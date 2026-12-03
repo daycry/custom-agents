@@ -1290,4 +1290,5 @@ def test_t4143_fix1_gap9_ledger_mixto_con_casillas_abiertas_no_se_cierra(tmp_pat
     tipos = [a["tipo"] for a in out["avisos"] if a["iniciativa"] == "2026-01-01-demo"]
     assert code == 0 and not out["desfases"] and "no-derivable" in tipos and "cierre-pendiente" not in tipos, out
     antes = snapshot(tmp_path)
-    assert run(roadmap / "2026-01-01-demo", "--cerrar")[0] == 0 and snapshot(tmp_path) == antes
+    code, out = run_json(roadmap / "2026-01-01-demo", "--cerrar")     # la Fase 6 tampoco lo cierra: lo rechaza
+    assert code == 1 and out["status"] == "open_tasks" and snapshot(tmp_path) == antes, out

@@ -96,6 +96,7 @@ _TABLA_ESTADO = re.compile(r"^\|[ \t]*(?:\*\*)?Estado(?:\*\*)?[ \t]*\|([^|\n]*)\
 _SEPARADOR_TABLA = re.compile(r"^\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)*\|?[ \t]*$")
 _FM_ESTADO = re.compile(r"^estado:[ \t]*([^\s#]+)", re.M)
 _ENLACE_CARPETA = re.compile(r"\((\d{4}-\d{2}-\d{2}-[^/)\s]+)/")
+_CASILLA_HEREDADA_ABIERTA = re.compile(r"^[ \t]*[-*][ \t]+\[ \][ \t]+C-\d+", re.M)   # T-43 fix1 (gap 9)
 _ESCAPADO = "\x00"
 
 # Comprobación de sesión (gap 6 del fix1): mismo tope que la instantánea de progress-report, caché por firma
@@ -105,7 +106,8 @@ TOPE_SESION = 128
 PLAZO_SESION = 2.0
 CACHE_NOMBRE = ".roadmap-sync.cache"   # nombre histórico (fix1); la caché vive fuera del proyecto (fix2)
 CACHE_ENV = "CUSTOM_AGENTS_CACHE_DIR"
-CACHE_VERSION = 5   # fix3: caché de usuario, sha y vocabulario cerrado · T-43: `estados` y avisos no-derivable/no-verificable
+CACHE_VERSION = 6   # fix3: caché de usuario, sha y vocabulario cerrado · T-43: `estados` y avisos no-derivable/no-verificable
+                    # · T-43 fix1: `retro` de las no derivables/no verificables y ledgers mixtos
 CACHE_MAX = 4 * 1024 * 1024   # tope del fichero de caché (128 iniciativas ocupan decenas de KB)
 
 
@@ -287,9 +289,15 @@ def analizar(carpeta, root, cerrar=False, presentes=None, previos=None):
     elif ledger and not ledger.get("grande") and not LINT.estados_tareas(ledger["text"]):
         sin_derivar = ("no-derivable", "tasks.md sin tareas `### T-XX` (ledger heredado): estado no derivable; "
                                        "no se escribe ni se propone nada de esta iniciativa")
+    elif ledger and not ledger.get("grande") and _CASILLA_HEREDADA_ABIERTA.search(ledger["text"]):
+        # T-43 fix1 (gap 9): ledger mixto (`### T-XX` + checklist heredada con casillas `C-NN` abiertas): las tareas al
+        # 100 % no bastan para cerrarlo; el trabajo abierto de la checklist no se ignora.
+        sin_derivar = ("no-derivable", "tasks.md mixto: tareas `### T-XX` y casillas `C-NN` abiertas de la checklist "
+                                       "heredada; estado no derivable: no se escribe ni se propone nada")
     if sin_derivar:
         avisos.append({"iniciativa": nombre, "tipo": sin_derivar[0], "detalle": sin_derivar[1]})
-        return _plan(nombre, docs, [], avisos, nuevos, False, False, None)
+        # T-43 fix1 (gap 4): la retro hecha sigue contando (`retro_abiertas`): `progress-report` no vuelve a pedirla.
+        return _plan(nombre, docs, [], avisos, nuevos, False, _retro_abierta(root, carpeta), None)
     # Un ledger > 256 KiB no se deriva: su cabecera `completado` se acepta tal cual (ya cerrado y archivable).
     cerrado = bool(ledger and ledger.get("grande") and estados["ledger"] == "completado")
     if ledger and not ledger.get("grande"):
@@ -450,38 +458,111 @@ def _texto_plano(celda):
 
 
 # T-43: `<artefacto> <token>` dentro de una celda `Estado` descriptiva («spec `implementada` · plan `completado` …»).
-_PAR_ESTADO = re.compile(r"(?<![\w-])(spec|especificación|evaluación|evaluacion|evaluation|eval|diseño|design|plan|"
-                         r"ledger|tasks)[ \t]*:?[ \t]*`?(" + _ESTADOS_ALT + r")(?![\w-])", re.I)
+# fix1 (gap 5): solo el PAR «artefacto `estado`» (token entre comillas invertidas) o «artefacto: estado»; «el diseño
+# completado por Ana» es prosa y no se toca.
+_PAR_ESTADO = re.compile(r"(?<![\w-])(?P<art>spec|especificación|evaluación|evaluacion|evaluation|eval|diseño|design|"
+                         r"plan|ledger|tasks)(?P<sep>[ \t]*:[ \t]*|[ \t]+)(?P<bt>`?)(?P<tok>" + _ESTADOS_ALT
+                         + r")(?P=bt)(?![\w-])", re.I)
+# Vocabulario y orden de cada artefacto en la celda (CONVENTIONS): un token solo SUBE dentro del vocabulario de SU
+# artefacto; los terminales (cancelación, obsolescencia) se escriben si lo derivado lo es.
+_VOCAB_CELDA = {"spec": RANGO_SPEC, "evaluacion": {"borrador": 0, "en-progreso": 1, "en-revision": 2, "completado": 3},
+                "design": {"borrador": 0, "aprobado": 1}, "plan": RANGO, "ledger": RANGO}
+_TERMINAL_CELDA = {"spec": {"obsoleta"}, "evaluacion": {"cancelado"}, "design": {"obsoleto"}, "plan": {"cancelado"},
+                   "ledger": {"cancelado"}}
+# Etiqueta o token suelto con que empieza la celda, seguido de un separador o del final (gap 8).
+_TRAS_ETIQUETA = re.compile(r"[ \t]*(?:·|;|,|—|–|\(|$)|[ \t]+-[ \t]")
+_TOKEN_INICIAL = re.compile(r"(`?)(" + _ESTADOS_ALT + r")\1(?![\w-])", re.I)
 _CLAVE_PAR = {"spec": "spec", "especificación": "spec", "evaluación": "evaluacion", "evaluacion": "evaluacion",
               "evaluation": "evaluacion", "eval": "evaluacion", "diseño": "design", "design": "design",
               "plan": "plan", "ledger": "ledger", "tasks": "ledger"}
 
 
+def _token_nuevo(clave, actual, derivado):
+    """El token que la celda debe llevar para el artefacto `clave`, o None si no se toca (fix1, gap 5): nunca rebaja,
+    nunca escribe un estado fuera del vocabulario de ESE artefacto y nunca toca un token que no es de su vocabulario."""
+    rango, actual = _VOCAB_CELDA[clave], actual.lower()
+    if not derivado or derivado == actual or actual not in rango:
+        return None
+    if derivado in _TERMINAL_CELDA[clave]:
+        return derivado
+    return derivado if derivado in rango and rango[derivado] > rango[actual] else None
+
+
+def _etiqueta_inicial(celda):
+    """Fin de la etiqueta del plugin o del token de estado suelto con que empieza `celda` (seguido de un separador o
+    del final), o None."""
+    bajo = celda.lower()
+    for e in sorted((e for e in _ETIQUETAS if e), key=len, reverse=True):
+        if bajo.startswith(e) and _TRAS_ETIQUETA.match(celda, len(e)):
+            return len(e)
+    m = _TOKEN_INICIAL.match(celda)
+    return m.end() if m and _TRAS_ETIQUETA.match(celda, m.end()) else None
+
+
 def _celda_estado(previa, plan):
     """La celda `Estado` de una fila existente con lo derivado, sin borrar texto (T-43). Vacía → la etiqueta. Una
-    sola palabra de estado (formato del plugin) → la etiqueta. Con pares `<artefacto> <estado>` → solo cambian los
-    tokens que discrepan de lo derivado (si concuerdan, la celda queda igual: no es desfase). Si empieza por una
-    etiqueta (`<etiqueta> · texto`) → solo esa palabra. Cualquier otro texto → se antepone `<etiqueta> · `."""
+    sola palabra de estado (formato del plugin) → la etiqueta. Con pares «artefacto `estado`» → solo suben los tokens
+    que van por detrás de lo derivado, dentro del vocabulario de su artefacto (si concuerdan, la celda queda igual: no
+    es desfase); la prosa no se toca (fix1, gap 5). Si empieza por una etiqueta o un token suelto (`<etiqueta> · texto`)
+    → solo esa palabra, también con pares (gap 8). Sin pares ni etiqueta → se antepone `<etiqueta> · `. Las mayúsculas
+    no cuentan como discrepancia (gap 6)."""
     valor, plano = plan["etiqueta"], _texto_plano(previa)
     if plano in _VACIA:
         return valor
-    if plano == valor:
+    if plano.lower() == valor:
         return previa
-    pares = list(_PAR_ESTADO.finditer(previa))
-    if pares:
-        estados, nueva = plan.get("estados") or {}, previa
-        for m in reversed(pares):
-            derivado = estados.get(_CLAVE_PAR[m.group(1).lower()])
-            if derivado and derivado != m.group(2):
-                nueva = nueva[:m.start(2)] + derivado + nueva[m.end(2):]
-        return nueva
     etiquetas = sorted((e for e in _ETIQUETAS if e), key=len, reverse=True)
     if plano.lower() in etiquetas or _TOKEN.fullmatch(plano):
         return valor
-    for e in etiquetas:
-        if previa.strip().startswith(e + " · "):
-            return valor + previa.strip()[len(e):]
-    return f"{valor} · {previa.strip()}"
+    estados, nueva, hay_pares = plan.get("estados") or {}, previa, False
+    for m in reversed(list(_PAR_ESTADO.finditer(previa))):
+        if ":" not in m.group("sep") and not m.group("bt"):
+            continue
+        hay_pares = True
+        clave = _CLAVE_PAR[m.group("art").lower()]
+        nuevo = _token_nuevo(clave, m.group("tok"), estados.get(clave))
+        if nuevo:
+            nueva = nueva[:m.start("tok")] + nuevo + nueva[m.end("tok"):]
+    fin = _etiqueta_inicial(nueva)
+    if fin is not None:
+        return nueva if nueva[:fin].strip("`").lower() == valor else valor + nueva[fin:]
+    return nueva if hay_pares else f"{valor} · {previa.strip()}"
+
+
+def _tramos_celdas(linea):
+    """(inicio, fin) del contenido de cada celda de `linea` (sin el relleno de espacios), o None si no casa con
+    `_celdas` (fix1, gap 7: la fila se edita celda a celda y conserva su alineación)."""
+    cortes, en_codigo, i = [], False, 0
+    while i < len(linea):
+        if linea.startswith("\\|", i):
+            i += 2
+            continue
+        if linea[i] == "`":
+            en_codigo = not en_codigo
+        elif linea[i] == "|" and not en_codigo:
+            cortes.append(i)
+        i += 1
+    if len(cortes) < 2 or linea[:cortes[0]].strip() or linea[cortes[-1] + 1:].strip():
+        return None
+    tramos = []
+    for a, b in zip(cortes, cortes[1:]):
+        trozo = linea[a + 1:b]
+        izquierda = len(trozo) - len(trozo.lstrip())
+        inicio = a + 1 + (izquierda if trozo.strip() else min(1, len(trozo)))
+        tramos.append((inicio, inicio + len(trozo.strip())))
+    return tramos if [linea[a:b] for a, b in tramos] == _celdas(linea) else None
+
+
+def _fila_editada(linea, viejas, nuevas):
+    """`linea` con SOLO las celdas que cambian sustituidas (el relleno del resto se conserva); sin tramos fiables, la
+    fila normalizada de siempre."""
+    tramos = _tramos_celdas(linea)
+    if tramos is None or len(tramos) != len(viejas) or len(nuevas) != len(viejas):
+        return _fila(nuevas)
+    for (a, b), vieja, nueva in reversed(list(zip(tramos, viejas, nuevas))):
+        if vieja != nueva:
+            linea = linea[:a] + nueva + linea[b:]
+    return linea
 
 
 def _celda_nueva(nombre, plan, columna, disp, i):
@@ -561,6 +642,7 @@ def editar_indice(text, planes):
             continue
         fila_i = propias[0]
         celdas = _celdas(lineas[fila_i])
+        viejas = list(celdas)
         if len(celdas) < 3 or len(celdas) <= max([ident, disp["estado"] or 0] + list(disp["enlaces"])):
             problemas.append(f"{nombre}: su fila tiene menos columnas que la cabecera; no se escribe")
             continue
@@ -588,14 +670,14 @@ def editar_indice(text, planes):
                 if propio and celdas[col].strip() in _VACIA:
                     celdas[col] = f"[{propio[0][1]}]({nombre}/{fichero})"
                     puestos += propio
-        nueva = _fila(celdas)
-        if nueva != lineas[fila_i]:
-            lineas[fila_i] = nueva
+        if celdas != viejas:
+            lineas[fila_i] = _fila_editada(lineas[fila_i], viejas, celdas)
             de = previa if previa not in (None, "") else "sin marca"
             if puestos:
                 de += " · faltan " + ", ".join(label for _, label in puestos)
-            cambios.append({"iniciativa": nombre, "tipo": "indice", "artefacto": "README.md",
-                            "de": de, "a": plan["etiqueta"]})
+            # fix1 (gap 5): `a` es lo que de verdad se escribe (la celda Estado entera, o el valor de la marca).
+            a = celdas[disp["estado"]] if disp["estado"] is not None else plan["etiqueta"]
+            cambios.append({"iniciativa": nombre, "tipo": "indice", "artefacto": "README.md", "de": de, "a": a})
     if nuevas:
         lineas[cabecera + 2:cabecera + 2] = list(reversed(nuevas))
     return "\n".join(lineas), cambios, problemas
