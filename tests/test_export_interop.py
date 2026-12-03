@@ -428,8 +428,9 @@ def test_codex_hooks_solo_eventos_que_dispara():
     desconocidos = set(h) - CODEX_EVENTOS_OK
     assert not desconocidos, "eventos que Codex no conoce: %s" % desconocidos
     assert h["PostToolUse"][0]["matcher"] == "^apply_patch$"
-    assert len(h["PostToolUse"][0]["hooks"]) == 2
-    assert h["PostToolUse"][0]["hooks"][1]["command"].endswith('ledger-post.py --runtime=codex')
+    # plugin-audit-2 T-24: un solo launcher por edición (`post-edit`), también en Codex.
+    assert len(h["PostToolUse"][0]["hooks"]) == 1
+    assert h["PostToolUse"][0]["hooks"][0]["command"].endswith('post-edit --runtime=codex')
     for grupo in h.get("SessionStart", []):
         assert "compact" in grupo.get("matcher", "")
 
@@ -832,3 +833,14 @@ def test_fix2_gap6_check_sanea_el_nombre_obsoleto_simulado(tmp_path, capsys, mon
     obsoleto = salida.splitlines()[0]
     assert obsoleto.startswith("OBSOLETO") and "uno" in obsoleto and "DOS" in obsoleto and obsoleto.endswith(".md")
     assert not any(control in salida for control in "\r\x1b\x00\x07\x85\x9b\u202e\u2066\u2028")
+
+
+def test_codex_async_prompt_is_not_propagated_without_m_d():
+    """plugin-audit-2 T-24: Codex solo marca `async` donde ya lo hacía el exportador (el grupo de actividad);
+    ninguna suite demuestra que Codex honre `async` en `UserPromptSubmit`, así que no se propaga sin M-D."""
+    hooks = json.loads(MOD.codex_hooks_json(ROOT))["hooks"]
+    asincronos = [(evento, h["command"]) for evento, grupos in hooks.items() for g in grupos for h in g["hooks"]
+                  if h.get("async")]
+    assert asincronos and all(c.endswith(" agent-activity --runtime=codex") for _, c in asincronos)
+    assert [h.get("async") for g in hooks["UserPromptSubmit"] for h in g["hooks"]] == [None]
+    assert json.loads(leer("interop/codex/hooks.json"))["hooks"] == hooks

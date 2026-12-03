@@ -890,7 +890,7 @@ RED: `tests/test_suites_no_pytest.py::test_el_bucle_de_ci_solo_ejecuta_lo_que_py
 
 - **Descripción**: `UserPromptSubmit` es síncrono y no emite nada (`hooks/hooks.json:105-115`; 1,2-2,1 s por prompt medidos), cada edición lanza `node` por tres handlers y `SessionStart` compila 6.700 líneas de Python antes de comprobar si hay proyecto. Se marca `async`, se unen los handlers de `PostToolUse` en uno y se carga perezosamente.
 - **Changelog**: Los hooks añaden menos latencia por prompt y por edición.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.2h · real —
 - **Dependencias**: T-23
@@ -906,6 +906,8 @@ RED: `tests/test_suites_no_pytest.py::test_el_bucle_de_ci_solo_ejecuta_lo_que_py
 - [ ] Medido (`test_bench_hooks.py`): el turno ya no espera al hook de `UserPromptSubmit` en Claude (hoy 1,2-2,1 s) y una edición dispara un solo `node`.
 - [ ] Codex: `interop/codex/hooks.json` solo marca `async` donde ya lo hace el exportador (`:103`, actividad); ninguna suite demuestra que lo honre en `UserPromptSubmit`: no se propaga sin M-D.
 - [ ] OpenCode no cambia: su catálogo de bindings (`hooks/opencode-plugin.js:28-34`) ya tiene un `post` único y no existe `async`; `SessionStart` sin proyecto no importa módulos pesados.
+
+RED: `tests/test_hooks_config.py::test_async_prompt_{capture_does_not_hold_the_turn,one_post_edit_handler}` fallaron con AssertionError (`[None] != [True]`, handlers `mark-docs-pending.sh`+`ledger-post.py`), `tests/test_bench_hooks.py::test_turn_waits_on_no_prompt_hook_and_one_node_per_edit` con AttributeError (`launches` no existe), `tests/test_session_context.py::test_lazy_loading_*` (5 casos) con AssertionError (carga journal/progress/knowledge sin proyecto), `test_export_interop.py::test_codex_hooks_solo_eventos_que_dispara` (2 handlers) y `hook-runtime.test.mjs` «post-edit is the single edit handler» (`unknown hook`) · 2026-12-03.
 
 ### T-25 — Retirar los cuatro alias shell de hooks y apuntar sus tests al lanzador (4.2)
 

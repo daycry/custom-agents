@@ -430,3 +430,25 @@ def test_t20_runtime_codex_y_runtime_opencode_conservan_el_indice_completo(tmp_p
 def test_t20_runtime_sesion_indice_false_sigue_mandando(tmp_path, monkeypatch, runtime):
     context = _t20_contexto(tmp_path, monkeypatch, runtime, dev_json='{"sesion":{"indice":false}}')
     assert 'Plugin custom-agents' not in context
+
+
+@pytest.mark.parametrize('layout,expected', [
+    ((), {'index'}),
+    (('.claude',), {'index', 'journal'}),
+    (('docs/roadmap',), {'index', 'progress'}),
+    (('docs/knowledge/journal',), {'index', 'progress'}),
+    (('docs/roadmap', 'docs/knowledge'), {'index', 'progress', 'knowledge'}),
+])
+def test_lazy_loading_imports_only_the_services_the_project_has(tmp_path, monkeypatch, layout, expected):
+    """plugin-audit-2 T-24 (4.8): SessionStart sin proyecto no compila journal/progress/knowledge
+    (≈6.250 de las 6.700 líneas); cada servicio se carga solo si existe lo que lee."""
+    module = native_module()
+    for relative in layout:
+        (tmp_path / relative).mkdir(parents=True)
+    loaded, real = [], module._load
+    def record(name, filename):
+        loaded.append(name)
+        return real(name, filename)
+    monkeypatch.setattr(module, '_load', record)
+    module.compose({'session_id': 'lazy'}, root=str(tmp_path))
+    assert set(loaded) == expected

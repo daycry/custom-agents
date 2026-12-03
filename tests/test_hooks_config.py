@@ -53,3 +53,30 @@ def test_session_start_declares_thirty_second_timeout():
     with open(HOOKS_JSON, encoding="utf-8") as source:
         config = json.load(source)
     assert config["hooks"]["SessionStart"][0]["hooks"][0].get("timeout") == 30
+
+
+def _registered(config, event):
+    return [(g.get("matcher"), h) for g in config["hooks"].get(event, []) for h in g["hooks"]]
+
+
+def test_async_prompt_capture_does_not_hold_the_turn():
+    """plugin-audit-2 T-24 (4.8): la captura de `UserPromptSubmit` no emite nada (su stdout sería contexto),
+    así que el turno no espera por ella (`async: true`); conserva su `timeout: 5`."""
+    with open(HOOKS_JSON, encoding="utf-8") as source:
+        config = json.load(source)
+    hooks = [h for _, h in _registered(config, "UserPromptSubmit")]
+    assert [h.get("async") for h in hooks] == [True]
+    assert hooks[0]["command"].endswith(" user-prompt-capture.sh") and hooks[0]["timeout"] == 5
+
+
+def test_async_prompt_one_post_edit_handler():
+    """plugin-audit-2 T-24 (4.8): una edición lanza UN solo `node` síncrono (`post-edit`: marca de
+    documentación en el propio launcher + `ledger-post.py` solo si toca un `tasks.md`); la actividad
+    opcional sigue en su grupo asíncrono de toda herramienta."""
+    with open(HOOKS_JSON, encoding="utf-8") as source:
+        config = json.load(source)
+    edit = [h for matcher, h in _registered(config, "PostToolUse") if matcher == "Write|Edit|MultiEdit"]
+    assert [h["command"].rsplit(" ", 1)[-1] for h in edit] == ["post-edit"]
+    assert not edit[0].get("async")
+    commands = [h["command"] for _, h in _registered(config, "PostToolUse")]
+    assert not any(c.endswith((" mark-docs-pending.sh", " ledger-post.py")) for c in commands)

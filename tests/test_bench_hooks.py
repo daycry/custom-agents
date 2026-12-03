@@ -221,3 +221,16 @@ def test_fail_fast_retains_first_failure_and_reports_incomplete_inventory(bench,
     assert report["hooks"][0]["muestras_ms"] == [20]
     assert report["hooks"][0]["fallo"] == "cleanup timeout"
     assert f"Casos ejecutados: 1/{report['casos_previstos']}" in bench.markdown(report)
+
+
+def test_turn_waits_on_no_prompt_hook_and_one_node_per_edit(bench):
+    """plugin-audit-2 T-24 (4.8): medido sobre el registro real de Claude Code. El turno no espera por
+    ningún launcher en `UserPromptSubmit` (antes 1, 1,2-2,1 s) y una edición dispara un solo `node`
+    síncrono (antes 2: `mark-docs-pending.sh` + `ledger-post.py`). La actividad opcional (`async`, toda
+    herramienta) se cuenta aparte."""
+    launches = bench.launches(ROOT, "UserPromptSubmit")
+    assert launches == {"sincronos": [], "asincronos": ["user-prompt-capture.sh"]}
+    for tool in ("Write", "Edit", "MultiEdit"):
+        launches = bench.launches(ROOT, "PostToolUse", tool)
+        assert launches == {"sincronos": ["post-edit"], "asincronos": ["agent-activity"]}, tool
+    assert bench.launches(ROOT, "PostToolUse", "Read") == {"sincronos": [], "asincronos": ["agent-activity"]}

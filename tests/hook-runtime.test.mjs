@@ -376,3 +376,35 @@ for (const mode of ['flat', 'cache', 'precedence']) for (const agent of ['implem
     assert.equal(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision, 'deny', result.stderr);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+// plugin-audit-2 T-24 (4.8): one launcher per edit. `post-edit` marks documentation inside the launcher
+// and starts `ledger-post.py` only for a roadmap `tasks.md`; any other doc edit starts no child at all.
+for (const runtime of ['claude', 'codex']) test(`${runtime}: post-edit is the single edit handler (docs marker + ledger)`, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'custom-agents-post-edit-'));
+  try {
+    const ledger = join(dir, 'docs', 'roadmap', 'demo', 'tasks.md');
+    mkdirSync(dirname(ledger), { recursive: true });
+    writeFileSync(ledger, '# Ledger roto\n\n### T-01 — tarea\n- **Estado**: nonsense\n');
+    const run = payload => spawnSync(process.execPath, [runner, 'post-edit', `--runtime=${runtime}`], {
+      cwd: dir, input: JSON.stringify(payload), encoding: 'utf8', timeout: 30000,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: dir, CUSTOM_AGENTS_PYTHON: process.env.TEST_PYTHON || 'python' },
+    });
+    const sensitive = run({ tool_name: 'Edit', tool_input: { file_path: join(dir, 'docs', 'security-scan', 'x.md') } });
+    assert.equal(sensitive.status, 0, sensitive.stderr);
+    assert.equal(sensitive.stdout, '');
+    assert.equal(existsSync(join(dir, '.claude', '.confluence-pending')), false);
+    const guide = run({ tool_name: 'Write', tool_input: { file_path: join(dir, 'docs', 'guide.md') } });
+    assert.equal(guide.status, 0, guide.stderr);
+    assert.equal(guide.stdout, '');
+    assert.ok(existsSync(join(dir, '.claude', '.confluence-pending')));
+    rmSync(join(dir, '.claude', '.confluence-pending'));
+    const payload = runtime === 'codex'
+      ? { tool_name: 'apply_patch', tool_input: { command: '*** Begin Patch\n*** Update File: docs/roadmap/demo/tasks.md\n@@\n-a\n+b\n*** End Patch' } }
+      : { tool_name: 'Edit', tool_input: { file_path: ledger } };
+    const edited = run(payload);
+    assert.equal(edited.status, 0, edited.stderr);
+    assert.equal(edited.stderr, '');
+    assert.match(JSON.parse(edited.stdout).systemMessage, /ledger-lint:/);
+    assert.ok(existsSync(join(dir, '.claude', '.confluence-pending')));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
