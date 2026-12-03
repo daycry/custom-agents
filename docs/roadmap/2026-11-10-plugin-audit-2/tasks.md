@@ -1250,7 +1250,7 @@ RED fix2: `agent-kits/shared/test_roadmap_sync.py::test_t43_fix2_gap{1,2,3}_*` (
 
 - **Descripción**: El ledger de esta iniciativa está en ~254 KB con un tope de lectura de 256 KiB y quedan 16 tareas. `ledger-archive.py` conserva a propósito la última sección de revisión que cubre cada tarea («ninguna sección posterior la supera»), así que las revisiones finales de las Fases 1-3 (~35 KB) no se pueden archivar. Nuevo modo: cuando TODAS las tareas de una fase están `completado`/`cancelado` (con `Cerrada`), sus secciones de revisión (incluidas las finales) pasan literales a `execution-history.md` con SHA-256, y en su lugar queda una línea por sección en «Historial archivado» con la cabecera, el SHA y el **veredicto final** de cada tarea, de modo que `ledger-lint`, `task-brief.py`, `reconcile`, `verdict`, `roadmap-sync.py` y `jira-flow` sigan viendo cada tarea cerrada como aprobada (sin rebajas ni avisos nuevos). Una fase con alguna tarea abierta no se toca. Idempotente, con `--dry-run`.
 - **Changelog**: ledger-archive puede archivar las revisiones de una fase ya cerrada sin perder el veredicto de sus tareas.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 0.8h · real 0.46h (medido)
 - **Archivos**: `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/test_ledger_archive.py`, `agent-kits/shared/ledger-lint.py` (si el veredicto archivado necesita lectura), `agent-kits/shared/ledger-write.py`, `agent-kits/shared/task-brief.py`, `tests/test_phase3_review_contract.py`, `tests/fixtures/plugin-audit-2-review-attempt2-phase3.md` (fixture literal: la sección se archivó), `skills/jira-sync/scripts/jira-flow.py` (copias idénticas del parser, si cambian), `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `docs/roadmap/2026-11-10-plugin-audit-2/tasks.md`, `docs/roadmap/2026-11-10-plugin-audit-2/execution-history.md`
@@ -1409,3 +1409,15 @@ Escrita a mano por el orquestador (`ledger-write.py review/verdict` solo admiten
 **Veredicto del plugin**: limpio (T-23) — aplicado con `ledger-write.py state --state completado` por la limitación de intentos > 9.
 
 **T-23 cerrada (2026-12-03)** según el criterio del usuario: 0 Critical y 0 Important tras el ciclo 7 (intentos 20 y 21). Deuda aceptada: gap 5 del intento 20 y los residuales de los gaps 15 y 16 del intento 19.
+
+## Revisión de dos lentes — intento 1: Fase 6 (T-44) — archivo de las revisiones de una fase cerrada (T-44)
+
+**Veredicto del plugin**: gaps (T-44)
+
+Lentes: A+B (Opus, contexto fresco); C y D no aplican (`review-lens-select.py --base 98d307b`). Diff `98d307b..ce3edfa`. Archivo real `a4f7beb` comprobado: 11/11 secciones literales con SHA; lint, brief ×16, jira-flow ×16, reconcile y roadmap-sync sin cambios de estado ni avisos nuevos. RED verificado (`fcb47b2`: 7 failed). Observación: el `git stash` del implementer no era un fallo de la guardia (solo se vetan `stash drop|clear`, `test_guardrail_check.py:143,156`). Resultado: 1 Important, 2 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | `fases_cerradas` solo mira filas sin corrección (`gap_pendiente`) e ignora `**Veredicto del plugin**: gaps (T-NN)`, a diferencia de `ledger-lint` (`blocking_tasks`): una tarea cuya última revisión acabó en «gaps» y se cerró a mano (caso T-23) se archiva como «aprobado» y desaparece el aviso del lint; el veredicto del puntero sale del estado de la tarea, no del de la sección | T-44 | pendiente (fix1) | `agent-kits/shared/ledger-archive.py:291,338` (filtro `cand`); `ledger-lint.py:1231` |
+| 2 | Minor | `veredictos_archivados` acepta cualquier línea `- … · veredicto final: …` en «Historial archivado» sin exigir el formato del puntero ni que su SHA esté en `execution-history.md`: un puntero inventado fija la numeración de `review` y da «aprobado» en `jira-flow` | T-44 | pendiente (fix1) | `agent-kits/shared/ledger-lint.py:637-651` (y copias en `task-brief.py`, `jira-flow.py`) |
+| 3 | Minor | La Verificación pedía «libera ≥ 25 KB» y liberó 24.799 B (CRLF): la sección compartida con la Fase 6 abierta se conserva por diseño | T-44 | pendiente (fix1): cifra ajustada a «≥ 24 KB» por decisión del usuario (2026-12-03) | `tasks.md` Verificación de T-44 |
