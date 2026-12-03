@@ -1165,3 +1165,129 @@ def test_t43_la_comprobacion_de_sesion_respeta_la_celda_descriptiva(tmp_path):
     informe = _mod().comprobar(tmp_path)
     assert not informe["desfases"], informe
     assert not _mod().comprobar(tmp_path)["desfases"]          # segunda vez, desde la caché
+
+
+# ---------------------------------------------------------------- T-43 fix1 (revisión intento 1, gaps 4-9)
+
+def _filas_demo(roadmap):
+    return [l for l in (roadmap / "README.md").read_text(encoding="utf-8").splitlines() if "2026-01-01-demo/" in l]
+
+
+def test_t4143_fix1_gap4_no_verificable_con_retro_hecha_conserva_la_retro(tmp_path):
+    """Gap 4: un ledger no verificable no pierde `retro=True`: `retro_abiertas` la incluye y el bloque de sesión de
+    `progress-report.py` no vuelve a pedir /retro de una iniciativa que ya la tiene."""
+    roadmap = _proyecto_slug(tmp_path, _fila_slug("spec `implementada` · plan `completado` (74/74)"), filas_cal=CAL_DEMO)
+    relleno = "\n".join(f"<!-- relleno {n} {'x' * 200} -->" for n in range(1400))
+    iniciativa(roadmap, "2026-01-01-demo", retro=RETRO, spec=artefacto("spec", "implementada"),
+               plan=artefacto("plan", "completado"),
+               tasks=ledger("en-progreso", ("completado", "completado")) + relleno + "\n")
+    iniciativa(roadmap, "2026-01-02-otra", spec=artefacto("spec", "aprobada"),
+               tasks=ledger("en-progreso", ("completado",)) + relleno + "\n")
+    code, out = run_json(roadmap, "--check")
+    assert code == 0 and "2026-01-01-demo" in out["retro_abiertas"], out
+    assert "2026-01-02-otra" not in out["retro_abiertas"], out
+    assert "2026-01-01-demo" in _mod().comprobar(tmp_path)["retro_abiertas"]
+    r = subprocess.run([sys.executable, str(KIT / "progress-report.py"), "session", "--root", str(tmp_path)],
+                       capture_output=True, encoding="utf-8", errors="replace", timeout=60)
+    assert "/retro demo" not in r.stdout, r.stdout
+
+
+def test_t4143_fix1_gap5_la_celda_nunca_rebaja_un_estado(tmp_path):
+    """Gap 5: el plan derivado es `aprobado` (sin retro) y la celda dice `completado`: no se rebaja ni es desfase."""
+    celda = "spec `aprobada` · plan `completado` (2/2 tareas)"
+    roadmap = _proyecto_slug(tmp_path, _fila_slug(celda))
+    iniciativa(roadmap, "2026-01-01-demo", spec=artefacto("spec", "aprobada"), plan=artefacto("plan", "aprobado"),
+               tasks=ledger("completado", ("completado", "completado")))
+    code, out = run_json(roadmap, "--check")
+    assert not [d for d in out["desfases"] if d["tipo"] == "indice"], out
+    run(roadmap)
+    assert _filas_demo(roadmap) == [_fila_slug(celda)]
+
+
+def test_t4143_fix1_gap5_la_prosa_de_la_celda_no_se_toca(tmp_path):
+    """Gap 5: «el diseño completado por Ana» es prosa, no el par «artefacto `estado`»: no pasa a «aprobado»."""
+    celda = "en curso; el diseño completado por Ana"
+    roadmap = _proyecto_slug(tmp_path, _fila_slug(celda))
+    iniciativa(roadmap, "2026-01-01-demo", spec=artefacto("spec", "aprobada"), design=artefacto("design", "aprobado"),
+               plan=artefacto("plan", "en-progreso"), tasks=ledger("en-progreso", ("completado", "en-progreso")))
+    code, out = run_json(roadmap, "--check")
+    assert code == 0 and not out["desfases"], out
+    run(roadmap)
+    assert _filas_demo(roadmap) == [_fila_slug(celda)]
+
+
+def test_t4143_fix1_gap5_fuera_de_vocabulario_no_se_escribe_y_a_dice_lo_escrito(tmp_path):
+    """Gap 5: un token que no es estado de ESE artefacto (`spec` `completado`) no se toca; el `a` del desfase es la
+    celda que de verdad se escribe, no la etiqueta."""
+    celda = "spec `completado` · plan `borrador` (nota)"
+    roadmap = _proyecto_slug(tmp_path, _fila_slug(celda))
+    iniciativa(roadmap, "2026-01-01-demo", spec=artefacto("spec", "aprobada"), plan=artefacto("plan", "en-progreso"),
+               tasks=ledger("en-progreso", ("completado", "en-progreso")))
+    code, out = run_json(roadmap, "--check")
+    esperada = "spec `completado` · plan `en-progreso` (nota)"
+    indice = [d for d in out["desfases"] if d["tipo"] == "indice"]
+    assert code == 1 and [d["a"] for d in indice] == [esperada], out
+    run(roadmap)
+    assert _filas_demo(roadmap) == [_fila_slug(esperada)]
+
+
+def test_t4143_fix1_gap6_mayusculas_concordantes_no_son_desfase(tmp_path):
+    celda = "Spec `Aprobada` · Plan `En-progreso`"
+    roadmap = _proyecto_slug(tmp_path, _fila_slug(celda))
+    iniciativa(roadmap, "2026-01-01-demo", spec=artefacto("spec", "aprobada"), plan=artefacto("plan", "en-progreso"),
+               tasks=ledger("en-progreso", ("completado", "en-progreso")))
+    code, out = run_json(roadmap, "--check")
+    assert code == 0 and not out["desfases"], out
+    antes = snapshot(tmp_path)
+    assert run(roadmap)[0] == 0 and snapshot(tmp_path) == antes
+
+
+def _alinear(fila_):
+    return fila_.replace("| ", "|  ").replace(" |", "  |")
+
+
+def test_t4143_fix1_gap7_tabla_alineada_con_espacios(tmp_path):
+    """Gap 7: una fila alineada con espacios que concuerda no es desfase; si discrepa, solo cambia su celda y el
+    relleno del resto de la fila se conserva."""
+    roadmap = _proyecto_slug(tmp_path, _alinear(_fila_slug(ESTADO_KG)), filas_cal=CAL_DEMO)
+    _cerrada(roadmap)
+    code, out = run_json(roadmap, "--check")
+    assert code == 0 and not out["desfases"], out
+    antes = snapshot(tmp_path)
+    assert run(roadmap)[0] == 0 and snapshot(tmp_path) == antes
+    (tmp_path / "b").mkdir()
+    roadmap = _proyecto_slug(tmp_path / "b", _alinear(_fila_slug("spec `aprobada` · plan `borrador` (nota)")))
+    iniciativa(roadmap, "2026-01-01-demo", spec=artefacto("spec", "aprobada"), plan=artefacto("plan", "en-progreso"),
+               tasks=ledger("en-progreso", ("completado", "en-progreso")))
+    run(roadmap)
+    assert _filas_demo(roadmap) == [_alinear(_fila_slug("spec `aprobada` · plan `en-progreso` (nota)"))]
+
+
+def test_t4143_fix1_gap8_etiqueta_inicial_y_token_suelto_se_actualizan(tmp_path):
+    """Gap 8: con pares en la celda, la etiqueta inicial también se pone al día; un token suelto al principio (sin
+    artefacto) hace de etiqueta y se sustituye, sin anteponer otra palabra contradictoria."""
+    roadmap = _proyecto_slug(tmp_path, _fila_slug("en curso · spec `aprobada`"), filas_cal=CAL_DEMO)
+    _cerrada(roadmap)
+    run(roadmap)
+    assert _filas_demo(roadmap) == [_fila_slug("cerrada · spec `implementada`")]
+    (tmp_path / "b").mkdir()
+    roadmap = _proyecto_slug(tmp_path / "b", _fila_slug("`en-progreso` · 3/8 tareas"), filas_cal=CAL_DEMO)
+    _cerrada(roadmap)
+    run(roadmap)
+    assert _filas_demo(roadmap) == [_fila_slug("cerrada · 3/8 tareas")]
+    assert run_json(roadmap, "--check")[0] == 0
+
+
+def test_t4143_fix1_gap9_ledger_mixto_con_casillas_abiertas_no_se_cierra(tmp_path):
+    """Gap 9: `### T-XX` al 100 % pero casillas `C-NN` abiertas de la checklist heredada: ni cierre ni propuesta;
+    aviso `no-derivable` y nada escrito."""
+    mixto = (LEDGER_C01.replace("- [x] C-02", "- [ ] C-02")
+             + "\n### T-01 — tarea\n\n- **Estado**: completado\n\n**Criterios de aceptación**\n- [x] c1\n")
+    roadmap = _proyecto_slug(tmp_path, _fila_slug("spec `aprobada` · checklist (1/2)"))
+    iniciativa(roadmap, "2026-01-01-demo", spec=artefacto("spec", "aprobada"), plan=artefacto("plan", "borrador"),
+               tasks=mixto)
+    code, out = run_json(roadmap, "--check")
+    tipos = [a["tipo"] for a in out["avisos"] if a["iniciativa"] == "2026-01-01-demo"]
+    assert code == 0 and not out["desfases"] and "no-derivable" in tipos and "cierre-pendiente" not in tipos, out
+    antes = snapshot(tmp_path)
+    assert run(roadmap / "2026-01-01-demo", "--cerrar")[0] == 0 and snapshot(tmp_path) == antes
