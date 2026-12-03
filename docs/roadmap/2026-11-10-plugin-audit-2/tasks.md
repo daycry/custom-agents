@@ -935,7 +935,7 @@ Evidencia (2026-12-03): `UserPromptSubmit` `async` (Claude; el exportador lo qui
 
 - **Descripción**: `journal.py:262-553` replica `redact.py` y `task-brief.py:662-922` replica `ledger-lint.py`, módulos que ya se importan entre sí en `agent-kits/shared`. Se borran las copias intra-`shared` (−550 líneas) y se conservan las que cruzan a `skills/`. ADR-016 y `copias.json` las declaran: se enmiendan.
 - **Changelog**: journal y task-brief usan directamente redact y ledger-lint en lugar de llevar su propia copia.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 4h · real —
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: T-19, T-08
@@ -948,6 +948,8 @@ Evidencia (2026-12-03): `UserPromptSubmit` `async` (Claude; el exportador lo qui
 - [ ] Las copias borradas salen de `copias.json` y queda escrita la propuesta de enmienda de ADR-016.
 - [ ] Cuando el módulo canónico falta (kit suelto), journal y task-brief degradan con aviso (lo que antes cubría la copia).
 - [ ] Las copias que cruzan a `skills/` siguen guardadas por el test de identidad.
+
+RED: `tests/test_copias_declaradas.py::test_t26_no_quedan_copias_dentro_de_agent_kits_shared` falló con AssertionError (6 copias intra-`shared`: `revision_hdr_pattern`, `sin_vallas`, `secciones_revision` en `task-brief.py`; `redact_redactar` en `journal.py`), `agent-kits/shared/test_task_brief.py::test_t26_sin_ledger_lint_degrada_con_aviso_y_sin_copia_local` con `hasattr(tb, 'secciones_revision')`, `test_t26_kit_suelto_sin_ledger_lint_genera_el_brief` sin el aviso «ledger-lint.py no disponible» y `agent-kits/shared/test_redact.py::test_t26_journal_sin_redact_redacta_todo_y_avisa` con el centinela `--8<-- redact` aún en `journal.py` · 2026-12-03.
 
 ### T-27 — Instalador: comprobaciones duplicadas y ramas muertas (4.10)
 

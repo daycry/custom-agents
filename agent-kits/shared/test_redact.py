@@ -680,3 +680,25 @@ def test_2_2_idem_en_el_respaldo_de_journal():
     exec(compile(source[start:end], 'journal_backup_fix2', 'exec'), namespace)
     for texto in ("curl -sSu admin:S3cretPw1 x", 'mysql -p"S3cret Pw1" db', "cp -pr /var/lib/mysql /b"):
         assert namespace['redactar'](texto) == redact.redactar(texto), texto
+
+
+# ------------------------------------------------------------------ plugin-audit-2 T-26 (4.3)
+
+def test_t26_journal_sin_redact_redacta_todo_y_avisa(tmp_path):
+    """journal.py ya no replica `redact.py`: lo importa. Sin el módulo canónico (kit suelto) degrada
+    hacia lo seguro —el texto se redacta ENTERO, nunca se persiste sin redactar— y la CLI lo avisa."""
+    assert "--8<-- redact" not in Path(HERE, 'journal.py').read_text(encoding='utf8')
+    bundle = tmp_path / 'owned-journal'
+    bundle.mkdir()
+    for filename in ('journal.py', 'journal-capture.py', 'journal-prompt.py'):
+        (bundle / filename).write_bytes(Path(HERE, filename).read_bytes())
+    spec = importlib.util.spec_from_file_location('owned_journal_t26', bundle / 'journal.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module._redact_mod is None
+    assert module.redactar('decidimos usar token=abc1234567') == module.REDACTADO
+    assert module.redactar('') == ''
+    assert 'redact.py no disponible' in module.AVISO_SIN_REDACT
+    r = subprocess.run([sys.executable, str(bundle / 'journal.py'), 'status', '--root', str(tmp_path)],
+                       capture_output=True, text=True, encoding='utf-8', errors='replace')
+    assert 'Traceback' not in r.stderr and 'redact.py no disponible' in r.stderr

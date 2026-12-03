@@ -435,8 +435,26 @@ def test_los_tests_de_identidad_previos_no_se_han_borrado():
     previos = {
         "tests/test_console_encoding.py": "test_linter_y_suite_replican_el_mismo_bloque",
         "tests/test_knowledge_index.py": "test_los_tres_scripts_replican_el_mismo_bloque_de_celdas",
-        "agent-kits/shared/test_task_brief.py": "_REVISION_HDR_FALLBACK",
         "skills/jira-sync/scripts/test_jira_flow.py": "_REVISION_HDR_FALLBACK",
     }
     for rel, marca in previos.items():
         assert marca in _texto(rel), f"{rel}: ha desaparecido `{marca}` (guardarrail previo borrado, no absorbido)"
+
+
+# ------------------------------------------------------------------ plugin-audit-2 T-26 (4.3)
+
+def test_t26_no_quedan_copias_dentro_de_agent_kits_shared():
+    """`journal.py` y `task-brief.py` importan `redact.py`/`ledger-lint.py` (mismo kit) en vez de
+    replicarlos: ningún bloque declara una copia intra-`shared` de un canónico de `shared`, y los dos
+    ficheros no llevan centinelas ni respaldos `_*_FALLBACK`. Las copias que cruzan a `skills/` siguen."""
+    intra = [(b["id"], c["ruta"]) for b in DATOS["bloques"] for c in b["copias"]
+             if (b.get("canonico") or "").startswith("agent-kits/shared/") and c["ruta"] != b["canonico"]
+             and c["ruta"].startswith("agent-kits/shared/")]
+    assert intra == []
+    for rel in ("agent-kits/shared/journal.py", "agent-kits/shared/task-brief.py"):
+        texto = _texto(rel)
+        assert "--8<--" not in texto and "_FALLBACK" not in texto, rel
+    cruzan = {(b["id"], c["ruta"]) for b in DATOS["bloques"] for c in b["copias"]}
+    assert {("secciones_revision", "skills/jira-sync/scripts/jira-flow.py"),
+            ("revision_hdr_pattern", "skills/jira-sync/scripts/jira-flow.py"),
+            ("sin_vallas", "skills/changelog-sync/scripts/changelog-sync.py")} <= cruzan

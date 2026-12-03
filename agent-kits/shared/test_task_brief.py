@@ -1343,25 +1343,9 @@ def test_brief_budget_persona_larga_no_declara_minimo_falso(capsys):
     assert 'P' * 1300 in '\n'.join(mounted)
 
 
-def test_brief_portable_revisiones_sin_ledger_lint_conservan_el_contrato(monkeypatch):
-    """A partial kit must select the same pending gaps as the canonical parser."""
-    canonical = tb._ledger_lint_mod()
+def test_brief_portable_sin_ledger_lint_conserva_el_parser_de_verificacion(monkeypatch):
+    """A partial kit keeps the local minimal `Verificación` parser (gaps de revisión: test_t26_*)."""
     monkeypatch.setattr(tb, '_ledger_lint_mod', lambda: None)
-    root = Path(__file__).resolve().parents[2]
-    texts = [TASKS_CON_GAPS, TASKS_INTENTO_2_LIMPIO, TASKS_MULTIFASE, TASKS_FXP]
-    texts += [p.read_text(encoding='utf8') for p in (root / 'docs/roadmap').glob('*/tasks.md')]
-    assert tb._gaps_pendientes_de_tarea(TASKS_CON_GAPS, 'T-01')['filas'][0]['gap'] == 'Falta manejar el caso vacío'
-    assert tb._gaps_pendientes_de_tarea(TASKS_INTENTO_2_LIMPIO, 'T-01') is None
-    for text in texts:
-        local = tb.secciones_revision(text)
-        authoritative = canonical.secciones_revision(text)
-        assert local == authoritative
-        for tid in ('T-01', 'T-02', 'T-04', 'T-99'):
-            assert tb.filas_pendientes_de_tarea(local, tid) == canonical.filas_pendientes_de_tarea(authoritative, tid)
-            attempt = tb.ultimo_intento_para(local, {tid})
-            assert attempt == canonical.ultimo_intento_para(authoritative, {tid})
-            if attempt is not None:
-                assert tb.seleccionar_seccion(local, attempt, {tid}) == canonical.seleccionar_seccion(authoritative, attempt, {tid})
     parser = tb._parse_verificacion_fn()
     parsed, _ = parser(['- **Verificación** (ejecutada 2026-10-06): `pytest -q` → verde'], 0)
     assert parsed['items'] == ['`pytest -q` → verde']
@@ -1452,16 +1436,6 @@ def test_gaps_cabecera_sin_dos_puntos_se_lee_igual_que_jira_flow(inic):
     assert rc == 0
     assert "## Gaps pendientes de revisión (intento 1" in out
     assert "Falta manejar el caso vacío" in out
-
-
-def test_la_regex_de_cabecera_es_la_canonica_del_kit():
-    """El fallback local debe ser copia LITERAL del patrón de ledger-lint.py: si divergen, este test
-    lo caza antes de que los dos consumidores vuelvan a leer cabeceras distintas."""
-    spec = importlib.util.spec_from_file_location(
-        "ledger_lint_t", Path(__file__).parent / "ledger-lint.py")
-    ll = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(ll)
-    assert tb._REVISION_HDR_FALLBACK == ll.REVISION_HDR_PATTERN
 
 
 def test_gaps_sin_seccion_de_revision_no_inyecta(inic):
@@ -2225,3 +2199,35 @@ def test_fix2_gap10_ledger_pequeno_con_intentos_se_cita_entero(tmp_path):
     rc, out = _run([str(tmp_path), "--fase", "2"])
     assert rc == 0 and tb._neutraliza_encabezados(texto) in out
     assert f"tasks.md:1-{len(texto.splitlines())}" in out.splitlines()[0]
+
+
+# ------------------------------------------------------------------ plugin-audit-2 T-26 (4.3)
+
+def test_t26_sin_ledger_lint_degrada_con_aviso_y_sin_copia_local(monkeypatch, capsys):
+    """task-brief importa el parser de `ledger-lint.py` (mismo kit) en vez de replicarlo: sin el módulo
+    canónico no inyecta gaps de revisión y lo AVISA por stderr, sin traceback."""
+    for nombre in ("secciones_revision", "filas_pendientes_de_tarea", "leer_historial",
+                   "veredictos_archivados", "_REVISION_HDR_FALLBACK"):
+        assert not hasattr(tb, nombre), nombre
+    monkeypatch.setattr(tb, "_ledger_lint_mod", lambda: None)
+    monkeypatch.setattr(tb, "_AVISO_KIT_PARCIAL", [])
+    assert tb._gaps_pendientes_de_tarea(TASKS, "T-01") is None
+    assert tb.sin_vallas("a\n```\nb\n```\nc") == "a\n```\nb\n```\nc"
+    err = capsys.readouterr().err
+    assert err.count("ledger-lint.py no disponible") == 1
+
+
+def test_t26_kit_suelto_sin_ledger_lint_genera_el_brief(tmp_path):
+    """Un kit sin `ledger-lint.py` (instalación parcial) sigue generando el brief: exit 0, aviso y sin traceback."""
+    kit = tmp_path / "kit"
+    shutil.copytree(Path(__file__).parent, kit,
+                    ignore=shutil.ignore_patterns("ledger-lint.py", "test_*", "__pycache__", "*.pyc"))
+    d = tmp_path / "2026-01-01-juguete"
+    d.mkdir()
+    (d / "tasks.md").write_text(TASKS, encoding="utf-8")
+    (d / "improvement-plan.md").write_text(PLAN, encoding="utf-8")
+    r = subprocess.run([sys.executable, str(kit / "task-brief.py"), str(d), "T-01", "--sin-lint"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    assert r.returncode == 0, r.stderr
+    assert "Traceback" not in r.stderr and "ledger-lint.py no disponible" in r.stderr
+    assert "T-01" in r.stdout
