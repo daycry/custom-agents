@@ -2551,3 +2551,75 @@ Lentes: A+B (Opus, contexto fresco); C y D no aplican (`review-lens-select.py --
 | 11 | Minor | El GREEN reescribe el assert del RED del panel (`en-progreso`→`borrador`): anotar en la tarea la lectura del criterio 2 (estado declarado + aviso) | T-43 | corregido (fix1, ledger: lectura del criterio 2 anotada en T-43; cubre `test_t43_ledger_sin_tareas_txx_conserva_el_estado_que_declara_y_avisa`) | `tests/test_dashboard_estado.py:122` |
 | 12 | Minor | Falta en el ledger la evidencia del criterio 4 de T-43 | T-43 | corregido por el orquestador (evidencia de la sesión kairos pegada en la tarea) | `tasks.md` T-43 |
 
+
+## Archivado 2026-11-27 — T-41 — Evidencia: RED ac5af0d (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `d42f8b1c5c13ba33193bd2ecdd43db82b949ea0adeb787b122697a376546c8cf`.
+
+- **Evidencia**: RED `ac5af0d` · GREEN `39b9c00` + `138d224`. Borrado: `RETIRADOS`/`VERSION_RETIRADA` y su mensaje (cargador); `_tipos_retirados`, situación `retirado` y aviso `retirados_ilegibles` (panel); 5 asserts sueltos de «no aparece»; los nombres en tests, comentarios y una `reason`. Lista blanca: `docs/roadmap/`, `docs/knowledge/`, los CHANGELOG, el test y `agent-kits/shared/fixtures/task-brief-historical-t08.md` (bloque T-08 literal, SHA-256 `1cafcb31…14a5d9`, lo comprueba el test): el `git grep` de la Verificación devuelve SOLO esa copia. Suites que leen lo tocado: 2418 passed, 5 skipped (Windows); Linux (python:3.11-slim, no root, sin git: recorrido de disco) 273 passed tras `138d224`; interop 88 al día; lint 0 errores; evals 0 errores.
+
+## Archivado 2026-11-27 — T-41 — Evidencia fix1 (2026-12- (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `04194a9e462c36723dd049195c64d1097a9764bbeec7b0f036cf9f1284d535b8`.
+
+- **Evidencia fix1** (2026-12-03): RED `05b76f8` · GREEN `fa58a63` + ledger. Gap 1: c1 y `git grep` exceptúan la fixture (decisión del usuario). Gap 2: doctor-reference, `docs/en/reference/doctor.md` y los README dicen el aviso genérico (`doctor-reference.md` 11.719 → 11.725, TOKEN-EFFICIENCY ES/EN). Gap 3: el recorrido incluye lo versionado de `.claude/` (`taxonomy.json` limpio, `63237ad`). Gap 10: `sin_adaptador` + aviso; situación desconocida solo en su tarjeta. Windows: suites que leen lo tocado 3595 passed, 20 skipped (+ gap 1 antes del ledger); Linux (node:22-bookworm-slim, no root, git) 323 passed, 1 skipped; lint 0 errores; evals 0; interop 88 al día.
+
+## Archivado 2026-11-27 — T-18 — Evidencia: archivada LIT (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `b9fe38b85a003497ba39096bfa644d17758972e1a3c8b4961b08738bccd367ea`.
+
+- **Evidencia**: archivada LITERALMENTE (bytes sin cambios) en [execution-history.md](execution-history.md), sección «Archivado 2026-11-26 — Evidencia de T-18» · SHA-256 `559ade3c10d4a6a229851f68e5ea881aa6c1a72812f4ecf2d590ff47ca22c5f2`. Tarea cerrada; se movió por el tope de lectura de 256 KiB.
+
+## Archivado 2026-11-27 — T-18 — Verificación ejecutada ( (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `957e3d5f7d4298f3f7fc1d61c4bf1bb9b416cefeea6d683cd893c735017d8292`.
+
+- **Verificación ejecutada** (2026-11-27): `git show :agents/evaluator.md | tr -d '\r' | wc -c` → `15313`; footprint arriba; `export-interop.py --check` → `88 ficheros al día`; `lint_plugin.py` → `0 errores · 16 avisos`; `evals/check.py` → `0 errores`; pytest de runtimes (cabecera) → `153 passed`; 94 ficheros de tests que leen lo tocado → `5314 passed, 1 failed, 16 skipped` (`test_real_opencode_v2_adapter_location_and_idle`, carga: `1 passed` aislado).
+
+## Archivado 2026-11-27 — T-19 — Evidencia: archivada LIT (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `be4a5533c3bb10b19f25c037f886966f92c7276788cbc0062339c76107a55617`.
+
+- **Evidencia**: archivada LITERALMENTE (bytes sin cambios) en [execution-history.md](execution-history.md), sección «Archivado 2026-11-26 — Evidencia de T-19» · SHA-256 `bd6e01159d9cd6f9b38a7ab220c21af3a9f7611dfb18aae39667c8dc77115ae5`. Tarea cerrada; se movió por el tope de lectura de 256 KiB.
+
+## Archivado 2026-11-27 — T-19 — Verificación ejecutada ( (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `50341006419b2990bae0ea0b18f77d0fb43392491a0b5bd01a86751fd5fb3bcb`.
+
+- **Verificación ejecutada** (2026-11-27): footprint arriba; `export-interop.py --check` → `88 ficheros al día`; `lint_plugin.py` → `0 errores · 16 avisos`; `evals/check.py` → `0 errores`; `test_task_brief.py` y `test_guardrail_check.py` en la suite; 103 ficheros que leen lo tocado (con los de runtimes) → `6368 passed, 29 failed, 12 skipped, 1 xfailed`: 22 de `test_git_verification` ya rojos en `ebf2ac2`, 2 de `test_native_guardrail_dispatch` corregidos (`passed`), 5 por carga (`test_lite_profile` ×3, `test_hook_processes`, `test_project_pieces`: `passed` aislados).
+
+## Archivado 2026-11-27 — T-19 — Verificación ejecutada fix (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `2a471a8a9432006633347edce369ccd62f250fac4973e96fa4ddbf574c8369bb`.
+
+- **Verificación ejecutada fix1** (2026-11-27): Windows 5.256 + 2.798 passed (rojos de carga `passed` aislados); Linux `t23m:ci` no root 4.525 + 633 passed; lint 0 errores; evals 0; interop 88 al día.
+
+## Archivado 2026-11-27 — T-22 — Evidencia: archivada LIT (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `b595af8cd2fe06e05d0b5ec36da9f42be1fc1ce6c6ec1a17d522adcd06e61964`.
+
+- **Evidencia**: archivada LITERALMENTE (bytes sin cambios) en [execution-history.md](execution-history.md), sección «Archivado 2026-11-26 — Evidencia de T-22» · SHA-256 `4d42be18d31949f1a6692aa1d9cd386e97359bf2e04ebeedb57d29ba3e67c5cd`. Tarea cerrada; se movió por el tope de lectura de 256 KiB.
+
+## Archivado 2026-11-27 — T-22 — Verificación ejecutada ( (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `6e2048b17b033253eb0017709b19f1d352d7bbfcf5273700f22a3201576a238e`.
+
+- **Verificación ejecutada** (2026-11-27): grep y footprint arriba; `export-interop.py --check` → `88 ficheros al día`; `lint_plugin.py` → `0 errores · 16 avisos`; `evals/check.py` → `0 errores`; `--diet-check project-extensions` → 0 párrafos perdidos; `agents/evaluator.md` 15.313 bytes LF; 112 ficheros que leen lo tocado (con runtimes y tokens) → `7192 passed, 5 failed, 13 skipped, 2 xfailed`: 2 por la cita de `scripts/release.py` en el paquete portable (corregidos, `passed`) y 3 por carga (`passed` aislados).
+
+## Archivado 2026-11-27 — T-43 — Evidencia: RED 39747d9 (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `194fa6320ae3ba203882c9a50d76eb992fcf5757de91d8de5da9630294dc7655`.
+
+- **Evidencia**: RED `39747d9` · GREEN `e47b0b4`. Celda `Estado`: pares `<artefacto> <estado>` comparados con lo derivado (concuerda → sin desfase; discrepa → solo esos tokens); palabra sola o vacía → la etiqueta; `<etiqueta> · texto` → solo la palabra; otro texto → se antepone. Ledger sin `### T-XX` → aviso `no-derivable`; > 256 KiB sin cerrar o ilegible → `no-verificable` (sustituye al aviso `no-escrito` y al desfase `no-verificable` de T-42 fix3: dos asserts de T-42 actualizados); en ambos, ni escritura ni fila del índice. Caché v5 (`estados`). Panel: «no derivable» + aviso; un estado DECLARADO se respeta (`test_dashboard` vía rápida de T-42). Verificación: `-k t43` 9 passed; `--check` exit 0 (0 desfases, 71); suites que leen lo tocado 2015 passed, 12 skipped + 1 fallo de carga en `test_hook_processes` h29 (pasa solo); Linux 137 passed, 1 skipped.
+
+## Archivado 2026-11-27 — T-43 — Evidencia fix1 (2026-12- (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `09868fad08ecd99c83119d0a880c65fab4fd7f8c6a506db8b4068c79c7da7483`.
+
+- **Evidencia fix1** (2026-12-03): RED `6e65617` · GREEN `6fcdfdc`. Celda: solo pares «artefacto `estado`» o `artefacto: estado`, que suben dentro de su vocabulario (nunca rebajan ni tocan prosa), sin distinguir mayúsculas; fila editada celda a celda (alineación intacta); etiqueta o token suelto inicial → etiqueta; `a` = celda escrita. Ledger mixto con `C-NN` abiertas → `no-derivable`. No derivable/no verificable conserva `retro`. Caché v6. `-k t4143` 8 passed; `--check` exit 0 (0 desfases, 71); mismas suites que T-41 (Windows y Linux).
+
+## Archivado 2026-11-27 — T-43 — Evidencia fix2 (2026-12- (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `b4839947b35c82449cd1f4129d52640f8086bace4aea39dae718a4f24771a089`.
+
+- **Evidencia fix2** (2026-12-03): RED `c34fcd8` · GREEN `bcc1472`. Iniciativa `retomada` (tarea abierta en el ledger en curso): la celda baja `ledger` `completado` y corrige terminales; ningún otro caso rebaja. `cierre_bloqueado` (motivo de `--cerrar`): la sesión da motivo y remedio, no el comando. Caché v7. `-k t43_fix2` 10 passed; `--check` exit 0 dos veces (0 desfases, 71); 40 suites que leen lo tocado: Windows 2225 passed, 14 skipped; Linux (node:22, no root) 2192 passed, 16 skipped.
