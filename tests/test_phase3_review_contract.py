@@ -1,5 +1,6 @@
 """Contratos de prosa de la tanda A de plugin-audit-2."""
 
+import hashlib
 import re
 from pathlib import Path
 
@@ -9,6 +10,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 ROADMAP = "docs/roadmap/2026-11-10-plugin-audit-2"
 PROMPTS = "skills/adversarial-review/references/lens-prompts.md"
+REVISION_INTENTO2_FASE3 = "tests/fixtures/plugin-audit-2-review-attempt2-phase3.md"
+REVISION_INTENTO2_FASE3_SHA256 = "8a947be0de7372ee1a481bb47eef881e43a3b811aac82162982f6e630017c616"
 
 
 def _read(path):
@@ -97,8 +100,14 @@ def test_fix3_gap1_t21_conserva_medidas_y_traza_del_intento2():
     assert all(dato in evidencia and dato not in fix1 for dato in original)
     assert all(dato in fix1 and dato not in evidencia for dato in revision)
 
-    filas = ledger.split("## Revisión de dos lentes — intento 2: Fase 3", 1)[1]
-    intento2 = filas.split("## Revisión de dos lentes — intento 3: Fase 3", 1)[0]
+    # T-44: la sección se archivó con su fase (`ledger-archive.py --fases-cerradas`); la fixture es
+    # su copia byte a byte (LF) y el ledger conserva el puntero con el mismo SHA-256.
+    intento2 = (ROOT / REVISION_INTENTO2_FASE3).read_bytes().replace(b"\r\n", b"\n")
+    sha = hashlib.sha256(intento2).hexdigest()
+    assert sha == REVISION_INTENTO2_FASE3_SHA256
+    intento2 = intento2.decode("utf-8")
+    assert intento2.startswith("## Revisión de dos lentes — intento 2: Fase 3 (T-13, T-14, T-20, T-21)")
+    assert f"SHA-256 `{sha}`" in ledger or intento2 in ledger
     gap8 = next(line for line in intento2.splitlines() if line.startswith("| 8 |"))
     assert "test `test_fix3_gap1_t21_conserva_medidas_y_traza_del_intento2`" in gap8
 

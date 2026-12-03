@@ -569,3 +569,229 @@ def test_h36_mismas_secciones_y_bloques_en_todos_los_ledgers_del_repo():
                 assert s[clave] == esperado, (carpeta, s["cabecera"][:60])
         vistos += 1
     assert vistos >= 10
+
+
+# ------------------------------------------------- T-44: `--fases-cerradas` (fase con todo cerrado) ----
+
+FC_CABECERA = """---
+tasks: demo
+estado: en-progreso
+verificacion: obligatoria
+creado: 2026-01-01
+---
+# Checklist — demo
+
+> **⚠️ Ledger canónico de progreso.** Fuente única de verdad.
+
+## Resumen de progreso
+
+| Fase | Completadas | Total | Progreso |
+|---|---|---|---|
+| Fase 1 — Uno | {f1} | 2 | x% |
+| Fase 2 — Dos | 0 | 1 | 0% |
+
+## Fase 1 — Uno
+
+### T-01 — Tarea uno
+
+- **Estado**: {e01}
+- **Verificación**: `pytest -q` → verde
+{c01}
+**Criterios de aceptación**
+- [{x01}] c1
+
+### T-02 — Tarea dos
+
+- **Estado**: completado
+- **Verificación**: `pytest -q` → verde
+- **Cerrada**: 2026-01-03
+
+**Criterios de aceptación**
+- [x] c1
+
+## Fase 2 — Dos
+
+### T-03 — Tarea tres
+
+- **Estado**: en-progreso
+- **Verificación**: `pytest -q` → verde
+
+**Criterios de aceptación**
+- [ ] c1
+"""
+
+FC_RA = ("## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02) — 1 Important\n\n" + TABLA +
+         "| 1 | Important | gap a | T-01 | corregido en abc123 | test verde |\n\n")
+FC_RB = ("## Revisión de dos lentes — intento 2: Fase 1 (T-01) — verificación del fix1\n\n"
+         "**Veredicto del plugin**: limpio\n\n")
+FC_RC = ("## Revisión de dos lentes — intento 1: Fase 2 (T-03) — 1 Important\n\n" + TABLA +
+         "| 1 | Important | gap c | T-03 | pendiente | — |\n")
+
+
+def ledger_fc(t01_abierta=False, cerrada_t01=True, extra=""):
+    e01, x01 = ("en-progreso", " ") if t01_abierta else ("completado", "x")
+    c01 = "- **Cerrada**: 2026-01-02\n" if cerrada_t01 and not t01_abierta else ""
+    f1 = 1 if t01_abierta else 2
+    base = FC_CABECERA.format(e01=e01, x01=x01, c01=c01, f1=f1)
+    return base + "\n" + FC_RA + FC_RB + extra + FC_RC
+
+
+def _mod_ruta(nombre, ruta):
+    spec = importlib.util.spec_from_file_location(nombre, ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _jira_flow():
+    raiz = os.path.dirname(os.path.dirname(HERE))
+    return _mod_ruta("jira_flow_fase_cerrada",
+                     os.path.join(raiz, "skills", "jira-sync", "scripts", "jira-flow.py"))
+
+
+def _cli(script, *args):
+    r = subprocess.run([sys.executable, os.path.join(HERE, script), *args],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return r.returncode, r.stdout, r.stderr
+
+
+def test_fase_cerrada_archiva_sus_revisiones_literales_con_sha_y_veredicto_final():
+    with tempfile.TemporaryDirectory() as tmp:
+        carpeta = _carpeta(tmp, ledger_fc())
+        d = run_json(carpeta, "--fases-cerradas", "--apply")
+        assert d["aplicado"] is True
+        nuevo = leer(os.path.join(carpeta, "tasks.md")).decode("utf-8")
+        vivo, historial = nuevo.split("## Historial archivado")
+        assert FC_RA.splitlines()[0] not in vivo and FC_RB.splitlines()[0] not in vivo
+        assert FC_RC in vivo                                     # la fase abierta no se toca
+        hist = leer(os.path.join(carpeta, "execution-history.md")).decode("utf-8")
+        sha_a = hashlib.sha256(FC_RA.encode("utf-8")).hexdigest()
+        sha_b = hashlib.sha256(FC_RB.encode("utf-8")).hexdigest()
+        assert FC_RA in hist and FC_RB in hist
+        assert f"SHA-256 del bloque: `{sha_a}`." in hist and f"SHA-256 del bloque: `{sha_b}`." in hist
+        lineas = [ln for ln in historial.splitlines() if ln.startswith("- ")]
+        assert lineas == [
+            f"- {FECHA} · «{FC_RA.splitlines()[0][3:]}» → [execution-history.md](execution-history.md) · "
+            f"SHA-256 `{sha_a}` · veredicto final: T-02 aprobado (intento 1)",
+            f"- {FECHA} · «{FC_RB.splitlines()[0][3:]}» → [execution-history.md](execution-history.md) · "
+            f"SHA-256 `{sha_b}` · veredicto final: T-01 aprobado (intento 2)",
+        ], lineas
+        assert [f["fase"][:6] for f in d["fases_cerradas"]["archivadas"]] == ["Fase 1"]
+        assert d["fases_cerradas"]["veredictos"] == {"T-01": "aprobado (intento 2)",
+                                                     "T-02": "aprobado (intento 1)"}
+
+
+def test_fase_cerrada_ninguna_herramienta_rebaja_ni_avisa():
+    mod = _lint_mod()
+    jf = _jira_flow()
+    with tempfile.TemporaryDirectory() as tmp:
+        carpeta = _carpeta(tmp, ledger_fc())
+        path = os.path.join(carpeta, "tasks.md")
+        antes = leer(path).decode("utf-8")
+        err_a, avisos_a = mod.lint(path)
+        rs_antes = _cli("roadmap-sync.py", carpeta, "--check", "--json")
+        run_json(carpeta, "--fases-cerradas", "--apply")
+        despues = leer(path).decode("utf-8")
+        assert despues != antes
+        # ledger-lint: ni más incoherencias ni avisos nuevos
+        err_d, avisos_d = mod.lint(path)
+        assert err_d == err_a == [] and set(avisos_d) <= set(avisos_a), (avisos_a, avisos_d)
+        # parser: el veredicto archivado se lee
+        assert mod.veredictos_archivados(despues) == {
+            "T-01": {"veredicto": "aprobado", "intento": 2},
+            "T-02": {"veredicto": "aprobado", "intento": 1}}
+        # jira-flow `aprobado`: misma evidencia (intento) antes y después, sin rechazo
+        for t, n in (("T-01", 2), ("T-02", 1)):
+            info_a, razon_a = jf.evidencia_aprobado(antes, [t], True)
+            info_d, razon_d = jf.evidencia_aprobado(despues, [t], True)
+            assert razon_a is None and razon_d is None, (razon_a, razon_d)
+            assert info_a["intento"] == info_d["intento"] == n and info_d["gaps"] == 0
+        # task-brief: sin gaps pendientes para la tarea cerrada
+        tb = _mod_ruta("task_brief_fase_cerrada", os.path.join(HERE, "task-brief.py"))
+        assert tb._gaps_pendientes_de_tarea(despues, "T-01") is None
+        # reconcile: no cambia ningún estado
+        code, out, err = _cli("ledger-write.py", "reconcile", path, "--tasks", "T-01,T-02,T-03",
+                              "--dry-run", "--json")
+        assert code == 0, (out, err)
+        assert json.loads(out)["changed"] is False, out
+        # una revisión nueva de la tarea sigue la numeración archivada (intento 3, no 1)
+        code, out, _ = _cli("ledger-write.py", "review", path, "--tasks", "T-01", "--attempt", "1",
+                            "--summary", "Fase 1", "--dry-run", "--json")
+        assert code == 1 and "review_sequence" in out, out
+        code, out, _ = _cli("ledger-write.py", "review", path, "--tasks", "T-01", "--attempt", "3",
+                            "--summary", "Fase 1", "--dry-run", "--json")
+        assert code == 0, out
+        # roadmap-sync: mismo diagnóstico
+        rs_despues = _cli("roadmap-sync.py", carpeta, "--check", "--json")
+        assert rs_despues[:2] == rs_antes[:2], (rs_antes, rs_despues)
+
+
+def test_fase_cerrada_fase_con_tarea_abierta_no_se_toca():
+    with tempfile.TemporaryDirectory() as tmp:
+        carpeta = _carpeta(tmp, ledger_fc(t01_abierta=True))
+        antes = leer(os.path.join(carpeta, "tasks.md"))
+        d = run_json(carpeta, "--fases-cerradas", "--apply")
+        assert d["secciones"] == [] and d["aplicado"] is False
+        assert leer(os.path.join(carpeta, "tasks.md")) == antes
+        motivos = {f["fase"][:6]: f["motivo"] for f in d["fases_cerradas"]["omitidas"]}
+        assert "T-01" in motivos["Fase 1"] and "T-03" in motivos["Fase 2"], motivos
+
+
+def test_fase_cerrada_tarea_sin_campo_cerrada_no_se_toca():
+    with tempfile.TemporaryDirectory() as tmp:
+        carpeta = _carpeta(tmp, ledger_fc(cerrada_t01=False))
+        d = run_json(carpeta, "--fases-cerradas")
+        assert d["secciones"] == []
+        motivos = {f["fase"][:6]: f["motivo"] for f in d["fases_cerradas"]["omitidas"]}
+        assert "Cerrada" in motivos["Fase 1"], motivos
+
+
+def test_fase_cerrada_seccion_que_cita_una_tarea_abierta_se_queda_con_su_historia():
+    cruzada = ("## Revisión de dos lentes — intento 3: Fase 1 y Fase 2 (T-01, T-03) — cruce\n\n"
+               "**Veredicto del plugin**: limpio\n\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        carpeta = _carpeta(tmp, ledger_fc(extra=cruzada))
+        d = run_json(carpeta, "--fases-cerradas", "--apply")
+        nuevo = leer(os.path.join(carpeta, "tasks.md")).decode("utf-8")
+        # T-01 sigue citada en vivo: ninguna de sus secciones se archiva (tampoco la de T-01 y T-02)
+        assert FC_RB in nuevo and cruzada in nuevo and FC_RA in nuevo
+        assert d["fases_cerradas"]["veredictos"] == {}
+
+
+def test_fase_cerrada_gap_pendiente_en_fase_cerrada_no_se_archiva():
+    pendiente = ("## Revisión de dos lentes — intento 3: Fase 1 (T-02) — un Minor\n\n" + TABLA +
+                 "| 1 | Minor | gap m | T-02 | pendiente | — |\n\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        carpeta = _carpeta(tmp, ledger_fc(extra=pendiente))
+        antes = leer(os.path.join(carpeta, "tasks.md"))
+        d = run_json(carpeta, "--fases-cerradas", "--apply")
+        assert d["secciones"] == [] and leer(os.path.join(carpeta, "tasks.md")) == antes
+        motivos = {f["fase"][:6]: f["motivo"] for f in d["fases_cerradas"]["omitidas"]}
+        assert "pendiente" in motivos["Fase 1"], motivos
+
+
+def test_fase_cerrada_dry_run_no_escribe_y_segunda_ejecucion_no_hace_nada():
+    with tempfile.TemporaryDirectory() as tmp:
+        carpeta = _carpeta(tmp, ledger_fc(), newline="\r\n")
+        path = os.path.join(carpeta, "tasks.md")
+        antes = leer(path)
+        seco = run_json(carpeta, "--fases-cerradas")
+        assert seco["aplicado"] is False and len(seco["secciones"]) == 2
+        assert leer(path) == antes and not os.path.exists(os.path.join(carpeta, "execution-history.md"))
+        run_json(carpeta, "--fases-cerradas", "--apply")
+        t1 = leer(path)
+        h1 = leer(os.path.join(carpeta, "execution-history.md"))
+        assert b"\r\n" in t1 and t1.count(b"\n") == t1.count(b"\r\n")   # CRLF conservado
+        assert seco["bytes_despues"] == len(t1)
+        d = run_json(carpeta, "--fases-cerradas", "--apply")
+        assert d["secciones"] == [] and d["aplicado"] is False
+        assert leer(path) == t1 and leer(os.path.join(carpeta, "execution-history.md")) == h1
+        # el modo normal posterior tampoco toca nada ni pierde los veredictos
+        assert run_json(carpeta, "--apply")["aplicado"] is False and leer(path) == t1
+
+
+def test_fase_cerrada_sin_la_opcion_el_modo_normal_no_archiva_las_finales():
+    with tempfile.TemporaryDirectory() as tmp:
+        carpeta = _carpeta(tmp, ledger_fc())
+        d = run_json(carpeta)
+        assert d["secciones"] == [] and "fases_cerradas" not in d
