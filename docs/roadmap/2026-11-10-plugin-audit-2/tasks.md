@@ -977,7 +977,7 @@ Evidencia (2026-12-03): `task-brief.py` −514/+32 (1.977 → 1.495 líneas) y `
 
 - **Descripción**: El índice FTS5 (`knowledge-find.py:967-998`, `usar_indice`) no ahorra lectura ni parseo (`knowledge-index.sqlite` y sus `.tmp` aparecen en `.claude/`). Se borra tras comprobar con un test de caracterización que el orden de resultados no cambia. Hasta −280 líneas.
 - **Changelog**: La búsqueda de memoria técnica ya no mantiene un índice SQLite que no acelera nada.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.2h · real —
 - **Archivos**: `agent-kits/shared/{knowledge-find,doctor}.py`, `agent-kits/shared/{test_doctor,test_knowledge_view}.py`, `agent-kits/shared/{README,doctor-reference}.md`, `commands/doctor.md`, `docs/{observability,reference/doctor}.md`, `docs/en/{observability,reference/doctor}.md`, `tests/{test_knowledge_find,test_knowledge_candidates,test_memory_local_recovery}.py`, `.gitignore`, `interop/**` (regenerado)
@@ -989,6 +989,8 @@ Evidencia (2026-12-03): `task-brief.py` −514/+32 (1.977 → 1.495 líneas) y `
 **Criterios de aceptación**
 - [ ] El orden de resultados es idéntico (corpus de caracterización) y no se crean ficheros `.sqlite` ni `/doctor` los espera.
 - [ ] El tiempo de búsqueda del corpus de ejemplo no empeora (medida anotada en `testing/perf.md`); si el golden revela otro orden o tiempo, la tarea se cancela con motivo.
+
+RED: `tests/test_knowledge_find.py::test_t28_la_consulta_no_crea_ningun_sqlite` falló con AssertionError (`['knowledge-index.sqlite'] != []`) y `agent-kits/shared/test_doctor.py::test_t28_doctor_ya_no_comprueba_el_indice_fts5` con la línea «índice de búsqueda (FTS5)» aún emitida · 2026-12-03. Caracterización ANTES del borrado: `pytest -q tests/test_knowledge_find.py -k orden_caracterizacion` → 2 passed (8 consultas; golden idéntico con índice y con `--no-index`).
 
 ### T-29 — Reducir serve_panel a servidor de revisión de plan (4.7)
 

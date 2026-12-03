@@ -1173,3 +1173,35 @@ def test_proceso_vivo_windows_error_api_es_desconocido(monkeypatch):
     assert kf._proceso_vivo(42) is None
     monkeypatch.setattr(kf, 'os', SimpleNamespace(name='other', getpid=lambda: 1))
     assert kf._proceso_vivo(42) is None
+
+
+# =============================================================== plugin-audit-2 T-28 (4.6): sin índice FTS5
+
+# Golden del orden ACTUAL (2026-12-03, con índice y con `--no-index`, idénticos) sobre el corpus sintético.
+ORDEN_CARACTERIZACION = [
+    (["consola"], ["GOT-001", "ADR-002", "ADR-003"]),
+    (["evaluator revision"], ["LES-001", "GOT-001", "ADR-001", "ADR-003", "LES-002"]),
+    (["utf-8 ascii consola windows"], ["ADR-002", "ADR-003", "GOT-001"]),
+    (["--area", "estimacion"], ["LES-001", "LES-002"]),
+    (["--tipo", "adr"], ["ADR-001", "ADR-003", "ADR-002"]),
+    (["--contexto", "consola windows utf-8", "--tipo-tarea", "fix"], ["ADR-003", "GOT-001", "ADR-002"]),
+    (["guardia deny agente"], ["ADR-001"]),
+    (["medir datos reales"], ["LES-002", "LES-001"]),
+]
+
+
+@pytest.mark.parametrize("extra", [[], ["--no-index"]])
+def test_orden_caracterizacion_identico_con_y_sin_indice(proyecto, extra):
+    """El borrado del índice no puede cambiar el orden: misma relevancia, mismos desempates."""
+    for consulta, esperado in ORDEN_CARACTERIZACION:
+        data = _consulta_json(proyecto, *consulta, *extra, "--limit", "0")
+        assert [a["id"] for a in data["aciertos"]] == esperado, consulta
+
+
+def test_t28_la_consulta_no_crea_ningun_sqlite(proyecto):
+    """plugin-audit-2 T-28: knowledge-find ya no escribe caché en `.claude/` (ni `.sqlite` ni temporales)."""
+    for consulta, _esperado in ORDEN_CARACTERIZACION:
+        _consulta_json(proyecto, *consulta)
+    code, _out, err = run("--contexto", "x", "--root", str(proyecto))
+    assert code == 0, err
+    assert sorted(p.name for p in (proyecto / ".claude").iterdir()) == []

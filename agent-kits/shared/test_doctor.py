@@ -1023,22 +1023,16 @@ def test_calibracion_desfasada_avisa_con_dias_e_iniciativas_cerradas(tmp_path):
     assert sin and "3 iniciativa" in sin[0]["detalle"]
 
 
-def test_indice_fts5_ausente_informa_valido_ok_y_corrupto_avisa_sin_escribir(tmp_path):
+def test_t28_doctor_ya_no_comprueba_el_indice_fts5(tmp_path):
+    """plugin-audit-2 T-28: knowledge-find ya no tiene índice SQLite, así que /doctor no lo espera ni lo
+    comprueba (ni ausente, ni con un `.sqlite` viejo que haya quedado en `.claude/`)."""
     proj = proyecto(tmp_path)
     memoria(proj, journal=1)
     antes = snapshot(proj)
-    inf = diag(proj)
-    fts = por_que(inf, "índice de búsqueda (FTS5)")
-    assert fts and fts[0]["estado"] == doctor.INFO and "primera consulta" in fts[0]["arreglo"] + fts[0]["detalle"]
-    assert snapshot(proj) == antes, "el doctor NO construye el índice: es de solo lectura"
-    # lo construye una consulta real → válido
-    subprocess.run([sys.executable, os.path.join(HERE, "knowledge-find.py"), "--root", str(proj), "--limit", "0"],
-                   capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
-    assert por_que(diag(proj), "índice de búsqueda (FTS5)", doctor.OK)
-    # corrupto → ⚠️ con el arreglo (se reconstruye solo; si no, bórralo)
+    assert not [l for l in lineas(diag(proj)) if "índice de búsqueda" in l["que"]]
+    assert snapshot(proj) == antes
     (proj / ".claude" / "knowledge-index.sqlite").write_bytes(b"basura")
-    av = por_que(diag(proj), "índice de búsqueda (FTS5)", doctor.AVISO)
-    assert av and "knowledge-index.sqlite" in av[0]["arreglo"]
+    assert not [l for l in lineas(diag(proj)) if "FTS5" in l["que"] or "knowledge-index.sqlite" in l.get("arreglo", "")]
 
 
 def test_repo_real_la_memoria_curada_se_ve_y_su_indice_pasa_el_lint(tmp_path):
