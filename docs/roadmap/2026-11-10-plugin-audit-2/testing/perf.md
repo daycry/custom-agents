@@ -21,6 +21,18 @@ Después del ciclo de corrección 1 desapareció el bucle de scripts. Las suites
 - paso serie: 14 passed;
 - envoltorios: 57 s en total, dentro del paso en paralelo (45 s el de `test_lint_plugin`). Fuente: medida de la Lente D en el intento 2 de la revisión (Windows, `pytest` de los tres envoltorios → `3 passed in 57.38s`), no la evidencia de la tarea.
 
+### Medida emparejada final (2026-12-03, orquestador)
+
+Entorno: Docker en Windows, imagen `node:22-bookworm-slim` con `python3-pytest`, `python3-pytest-xdist` y `python3-yaml`, `docker run --init -m 1g --cpus 4`, usuario no root, árbol de `git archive` de `86f5741` en LF. Las dos formas ejecutan los mismos 14.337 tests.
+
+| Paso | Serie | Paralelo |
+|---|---|---|
+| pytest `tests agent-kits/shared` | 1.314 s | 363 s con `-n 4 -m "not serie"` |
+| Paso serie (`-m serie`, 58 tests) | — | 100 s |
+| **Total** | **1.314 s** | **463 s (35 %)** |
+
+Notas: `-n auto` dentro del contenedor ve 12 CPU (`--cpus 4` no cambia `nproc`) y con 1 GiB el proceso muere por memoria; la medida usa `-n 4`, como la primera. Los 10 rojos y 4 errores son los mismos en las dos formas y son del entorno, no del código: 9 tests diferenciales del guardarraíl fallan con el bash de `node:22-bookworm-slim` y pasan en `python:3.11-slim`; `test_hooks_shell::…ejecutables` falla porque el montaje desde Windows deja `hooks.json` con bit ejecutable; los 4 errores de `test_npm_payload` son el Python 3.11.2 de bookworm (o la falta de `npm` en `python:3.11-slim`). Salen igual en `ebf2ac2`.
+
 ## T-07 — code-health sobre este repo
 
 | Momento | Ficheros | Tiempo | Resultado |
