@@ -706,6 +706,8 @@ def test_fase_cerrada_ninguna_herramienta_rebaja_ni_avisa():
             info_d, razon_d = jf.evidencia_aprobado(despues, [t], True)
             assert razon_a is None and razon_d is None, (razon_a, razon_d)
             assert info_a["intento"] == info_d["intento"] == n and info_d["gaps"] == 0
+        jf._cargar_ledger_lint = lambda: None           # respaldo local (skill sin el kit)
+        assert jf.evidencia_aprobado(despues, ["T-01", "T-02"], True)[0]["intento"] == 2
         # task-brief: sin gaps pendientes para la tarea cerrada
         tb = _mod_ruta("task_brief_fase_cerrada", os.path.join(HERE, "task-brief.py"))
         assert tb._gaps_pendientes_de_tarea(despues, "T-01") is None
@@ -750,12 +752,15 @@ def test_fase_cerrada_seccion_que_cita_una_tarea_abierta_se_queda_con_su_histori
     cruzada = ("## Revisión de dos lentes — intento 3: Fase 1 y Fase 2 (T-01, T-03) — cruce\n\n"
                "**Veredicto del plugin**: limpio\n\n")
     with tempfile.TemporaryDirectory() as tmp:
+        normal = run_json(_carpeta(os.path.join(tmp, "n"), ledger_fc(extra=cruzada)), "--apply")
         carpeta = _carpeta(tmp, ledger_fc(extra=cruzada))
         d = run_json(carpeta, "--fases-cerradas", "--apply")
         nuevo = leer(os.path.join(carpeta, "tasks.md")).decode("utf-8")
-        # T-01 sigue citada en vivo: ninguna de sus secciones se archiva (tampoco la de T-01 y T-02)
-        assert FC_RB in nuevo and cruzada in nuevo and FC_RA in nuevo
-        assert d["fases_cerradas"]["veredictos"] == {}
+        # T-01 sigue citada en vivo: el modo de fases no archiva nada más que el normal (que solo
+        # quita la sección de T-01 superada por la cruzada); la de T-01 y T-02 se queda.
+        assert cruzada in nuevo and FC_RA in nuevo
+        assert d["secciones"] == normal["secciones"]
+        assert d["fases_cerradas"]["veredictos"] == {} and "veredicto final" not in nuevo
 
 
 def test_fase_cerrada_gap_pendiente_en_fase_cerrada_no_se_archiva():

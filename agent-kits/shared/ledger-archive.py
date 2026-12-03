@@ -31,6 +31,17 @@ D) `Notas` (párrafo `**Notas**: …`, hasta la línea en blanco) de las tareas 
    tabla de resumen, las secciones de revisión ni lo que hay dentro de una valla de código. No se
    archivan `Verificación ejecutada` (la lee `ledger-view.py` como `verificacion_salida` para el
    panel, con su tope) ni `Evidencia TDD` (la exige la disciplina `tdd` en el ledger y pesa poco).
+E) `--fases-cerradas` (T-44, opt-in): además de (A), una fase con TODAS sus tareas `completado`/
+   `cancelado` con `- **Cerrada**:` y sin filas de gap pendientes archiva también sus secciones de
+   revisión FINALES (las que (A) conserva). Se archiva una sección cuando todas sus menciones
+   efectivas son tareas de fases cerradas cuyas secciones citantes salen enteras (una tarea citada
+   aún por una sección que se queda, p. ej. compartida con una fase abierta, conserva su historia
+   viva). Su puntero en `## Historial archivado` termina en `· veredicto final: T-NN aprobado
+   (intento N)` (`cancelado` para las canceladas) en la sección más reciente de cada tarea: lo leen
+   `veredictos_archivados` de `ledger-lint.py` (y sus copias en `task-brief.py`/`jira-flow.py`),
+   `jira-flow aprobado` y `ledger-write review` (la numeración sigue), y los invariantes de (A).
+   Una fase con alguna tarea abierta, sin `Cerrada` o con un gap pendiente no se toca (motivo en
+   `fases_cerradas.omitidas`).
 C) Histórico: una sección `## Archivado AAAA-MM-DD — <qué> (bytes sin cambios)` por bloque, con
    `SHA-256 del bloque: `<sha>`.` y el bloque tal cual. IDEMPOTENTE: un SHA que ya está en el
    histórico no se vuelve a añadir (cubre un corte entre las dos escrituras). El SHA se calcula
@@ -45,7 +56,7 @@ C) Histórico: una sección `## Archivado AAAA-MM-DD — <qué> (bytes sin cambi
 El parser es el de `ledger-lint.py` (cargado con importlib, sin duplicarlo).
 
 Uso:
-  ledger-archive.py <carpeta-iniciativa> [--apply] [--verificacion-max N] [--notas-max N] [--json] [--fecha AAAA-MM-DD]
+  ledger-archive.py <carpeta-iniciativa> [--apply] [--fases-cerradas] [--verificacion-max N] [--notas-max N] [--json] [--fecha AAAA-MM-DD]
   Sin --apply: plan en seco (no escribe nada). Lo ejecuta el ORQUESTADOR cuando `ledger-lint` avisa
   del tamaño (el implementer no: su guardia solo le deja escribir `tasks.md` en `docs/roadmap/`).
 Exit: 0 éxito (también «nada que archivar») · 1 la verificación posterior falla (nada escrito) ·
@@ -157,17 +168,24 @@ def sin_almohadillas(cabecera):
 
 
 def invariantes(texto):
-    """Lo que `jira-flow aprobado`, `task-brief.py` y `ledger-lint` deciden sobre cada tarea."""
+    """Lo que `jira-flow aprobado`, `task-brief.py` y `ledger-lint` deciden sobre cada tarea. Una
+    tarea sin sección viva cuyo veredicto final quedó en `## Historial archivado` (modo
+    `--fases-cerradas`) cuenta con ese intento y sin filas pendientes, como la leen esas piezas."""
     secs = LL.secciones_revision(texto)
+    archivados = LL.veredictos_archivados(texto)
     ids = [t["id"] for t in LL.parse_ledger(texto)["tareas"]]
-    tareas = set(ids)
+    tareas = set(ids) | set(archivados)
     for s in secs:
         tareas |= LL.menciones(s)
-    out = {"__tareas__": ids, "__max__": max((s["intento"] for s in secs), default=None)}
+    intentos = [s["intento"] for s in secs] + [v["intento"] for v in archivados.values()]
+    out = {"__tareas__": ids, "__max__": max(intentos, default=None)}
     for t in sorted(tareas):
         intento, filas = LL.filas_pendientes_de_tarea(secs, t)
+        ultimo = LL.ultimo_intento_para(secs, [t])
+        if intento is None and ultimo is None and t in archivados:
+            intento = ultimo = archivados[t]["intento"]
         out[t] = {"pendientes": (intento, [(f["gap"], f["tarea"], f["grado"]) for f in filas]),
-                  "ultimo_intento": LL.ultimo_intento_para(secs, [t])}
+                  "ultimo_intento": ultimo}
     return out
 
 
@@ -252,6 +270,80 @@ def seleccionar_revisiones(texto, base):
         archivadas += nuevas
         if not nuevas:
             return cur, archivadas, omitidas
+
+
+# ------------------------------------------------------- fases cerradas (T-44, opt-in) ----
+
+_CERRADOS = ("completado", "cancelado")
+
+
+def fases_cerradas(texto):
+    """([fases cerradas], [{fase, motivo}]): una fase es archivable si TODAS sus tareas están
+    `completado`/`cancelado` con `- **Cerrada**:` y ninguna tiene filas de gap pendientes."""
+    secs = LL.secciones_revision(texto)
+    cerradas, omitidas = [], []
+    for f in LL.parse_ledger(texto)["fases"]:
+        ts = f["tareas"]
+        if not ts:
+            continue
+        abiertas = [t["id"] for t in ts if t["estado"] not in _CERRADOS]
+        sin_fecha = [t["id"] for t in ts if not t["cerrada"]]
+        pendientes = [t["id"] for t in ts if LL.filas_pendientes_de_tarea(secs, t["id"])[1]]
+        motivo = (f"tarea(s) abierta(s): {', '.join(abiertas)}" if abiertas else
+                  f"sin campo `Cerrada`: {', '.join(sin_fecha)}" if sin_fecha else
+                  f"gap(s) pendiente(s) en revisión: {', '.join(pendientes)}" if pendientes else None)
+        if motivo:
+            omitidas.append({"fase": f["nombre"], "motivo": motivo})
+        else:
+            cerradas.append(f)
+    return cerradas, omitidas
+
+
+def archivar_fases_cerradas(texto):
+    """(texto sin las secciones, [archivadas con `veredictos`], informe). Se archiva una sección
+    cuando TODAS sus menciones efectivas son tareas de fases cerradas cuyas secciones citantes se
+    archivan enteras (una tarea citada aún por una sección que se queda conserva toda su historia
+    viva); sin filas pendientes ni revisión abierta. Cada tarea archivada deja su veredicto final
+    (`aprobado`/`cancelado` + su último intento) en la línea de su sección más reciente."""
+    cerradas, omitidas = fases_cerradas(texto)
+    estados = {t["id"]: t["estado"] for f in cerradas for t in f["tareas"]}
+    secs = bloques_revision(texto)
+    efectivas = LL._menciones_efectivas(secs)
+    cand = {i for i, (s, e) in enumerate(zip(secs, efectivas))
+            if e and e <= set(estados) and not s.get("abierta")
+            and not any(LL.gap_pendiente(f) for f in s["filas"])}
+    while True:                                   # punto fijo: quitar una sección puede soltar tareas
+        citantes = {t: {i for i, e in enumerate(efectivas) if t in e} for t in estados}
+        tareas = {t for t, c in citantes.items() if c and c <= cand}
+        nuevo = {i for i in cand if efectivas[i] <= tareas}
+        if nuevo == cand:
+            break
+        cand = nuevo
+    informe = {"archivadas": [], "omitidas": omitidas, "veredictos": {}}
+    if not cand:
+        return texto, [], informe
+    partes, cursor = [], 0
+    for i in sorted(cand):
+        partes.append(texto[cursor:secs[i]["a"]])
+        cursor = secs[i]["b"]
+    restante = "".join(partes) + texto[cursor:]
+    quedan = [e for i, e in enumerate(efectivas) if i not in cand]
+    if LL._menciones_efectivas(LL.secciones_revision(restante)) != quedan:
+        informe["omitidas"].append({"fase": "—", "motivo": "invariante: cambiaría la herencia de una "
+                                                            "ronda anónima que se queda"})
+        return texto, [], informe
+    veredictos = {}
+    for t in sorted(tareas):
+        n = LL.ultimo_intento_para(secs, [t])
+        v = "aprobado" if estados[t] == "completado" else "cancelado"
+        veredictos.setdefault(max(citantes[t]), []).append(f"{t} {v} (intento {n})")
+        informe["veredictos"][t] = f"{v} (intento {n})"
+    archivadas = [{"cabecera": sin_almohadillas(secs[i]["cabecera"]),
+                   "bloque": texto[secs[i]["a"]:secs[i]["b"]], "veredictos": veredictos.get(i, [])}
+                  for i in sorted(cand)]
+    informe["archivadas"] = [{"fase": f["nombre"], "tareas": [t["id"] for t in f["tareas"] if t["id"] in tareas]}
+                             for f in cerradas if any(t["id"] in tareas for t in f["tareas"])]
+    return restante, archivadas, informe
 
 
 # ------------------------------------------------------------------------ Verificación ----
@@ -431,19 +523,31 @@ def slug_de(carpeta):
     return re.sub(r"^\d{4}-\d{2}-\d{2}-", "", os.path.basename(os.path.normpath(carpeta)))
 
 
-def planificar(carpeta, maximo, fecha, notas_max=NOTAS_MAX):
+def linea_historial(fecha, a):
+    """Puntero de una sección archivada; con `veredictos` (modo `--fases-cerradas`), el veredicto
+    final de cada tarea que cierra, que leen `LL.veredictos_archivados` y sus copias."""
+    linea = f"- {fecha} · «{a['cabecera']}» → {PUNTERO} · SHA-256 `{a['sha']}`"
+    if a.get("veredictos"):
+        linea += " · veredicto final: " + ", ".join(a["veredictos"])
+    return linea
+
+
+def planificar(carpeta, maximo, fecha, notas_max=NOTAS_MAX, fases=False):
     """Calcula todo sin escribir. Devuelve un dict con el plan y los bytes resultantes."""
     tasks = os.path.join(carpeta, "tasks.md")
     source_raw, source_identity = IO.read(tasks, MAX_ARCHIVE_BYTES)
     texto, bom, nl = _decode_texto(source_raw)
     base = invariantes(texto)
     tras_a, archivadas, omitidas = seleccionar_revisiones(texto, base)
+    fases_info = None
+    if fases:
+        tras_a, por_fase, fases_info = archivar_fases_cerradas(tras_a)
+        archivadas += por_fase
     tras_b, recortes = recortar_verificaciones(tras_a, maximo)
     tras_b, notas = recortar_notas(tras_b, notas_max)
     for a in archivadas:
         a["sha"] = sha256(a["bloque"])
-    final = anadir_historial(tras_b, [
-        f"- {fecha} · «{a['cabecera']}» → {PUNTERO} · SHA-256 `{a['sha']}`" for a in archivadas])
+    final = anadir_historial(tras_b, [linea_historial(fecha, a) for a in archivadas])
     antes = a_bytes(texto, bom, nl)
     despues = a_bytes(final, bom, nl) if (archivadas or recortes or notas) else antes
     entradas = ([{"titulo": a["cabecera"], "bloque": a["bloque"], "sha": a["sha"]} for a in archivadas]
@@ -453,8 +557,10 @@ def planificar(carpeta, maximo, fecha, notas_max=NOTAS_MAX):
                    for r in notas])
     return {"source_raw": source_raw, "source_identity": source_identity, "tasks": tasks, "texto": texto, "final": final, "nl": nl, "base": base,
             "antes": antes, "despues": despues, "archivadas": archivadas, "recortes": recortes,
-            "notas": notas,
-            "omitidas": omitidas, "entradas": entradas}
+            "notas": notas, "fases": fases_info,
+            "omitidas": [o for o in omitidas
+                         if not any(o["cabecera"] == a["cabecera"] for a in archivadas)],
+            "entradas": entradas}
 
 
 def verificar(plan):
@@ -532,7 +638,7 @@ def bloque_en_fichero(bloque, nl):
 
 def informe(plan, aplicado):
     nl = plan["nl"]
-    return {
+    d = {
         "aplicado": aplicado,
         "secciones": [{"cabecera": a["cabecera"], "sha256": a["sha"],
                        "bytes": bloque_en_fichero(a["bloque"], nl)} for a in plan["archivadas"]],
@@ -544,6 +650,9 @@ def informe(plan, aplicado):
         "bytes_despues": len(plan["despues"]),
         "omitidas": plan["omitidas"],
     }
+    if plan.get("fases") is not None:
+        d["fases_cerradas"] = plan["fases"]
+    return d
 
 
 def imprimir(d, carpeta):
@@ -567,6 +676,14 @@ def imprimir(d, carpeta):
         print(f"  secciones de revisión que se quedan ({len(d['omitidas'])}):")
         for o in d["omitidas"]:
             print(f"    - «{o['cabecera'][:90]}»: {o['motivo']}")
+    fc = d.get("fases_cerradas")
+    if fc is not None:
+        for f in fc["archivadas"]:
+            print(f"  fase cerrada archivada: «{f['fase'][:60]}» ({', '.join(f['tareas'])})")
+        for f in fc["omitidas"]:
+            print(f"  fase que se queda: «{f['fase'][:60]}»: {f['motivo']}")
+        for tarea, v in fc["veredictos"].items():
+            print(f"    - {tarea}: veredicto final {v}")
     a, b = d["bytes_antes"], d["bytes_despues"]
     pct = f" ({(a - b) * 100 / a:.0f} % menos)" if a and b < a else ""
     print(f"  bytes: {a} → {b}{pct}")
@@ -582,6 +699,10 @@ def main(argv=None):
     ap.add_argument("--notas-max", type=int, default=NOTAS_MAX,
                     help=f"caracteres de `Notas` (tareas completado) a partir de los que se recorta "
                          f"(por defecto {NOTAS_MAX})")
+    ap.add_argument("--fases-cerradas", action="store_true",
+                    help="archiva también TODAS las secciones de revisión (incluidas las finales) de "
+                         "las fases con todas sus tareas completado/cancelado con `Cerrada`; deja el "
+                         "veredicto final de cada tarea en «Historial archivado»")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--history-max-bytes", type=int, default=MAX_ARCHIVE_BYTES,
                     help="explicit history I/O budget in bytes (default 8388608, maximum 134217728)")
@@ -605,7 +726,8 @@ def main(argv=None):
         print(f"ledger-archive: no existe {os.path.join(carpeta, 'tasks.md')}", file=sys.stderr)
         return 2
     try:
-        plan = planificar(carpeta, args.verificacion_max, fecha, args.notas_max)
+        plan = planificar(carpeta, args.verificacion_max, fecha, args.notas_max,
+                          fases=args.fases_cerradas)
     except (OSError, ValueError) as e:
         print(f"ledger-archive: ledger ilegible ({e})", file=sys.stderr)
         return 2

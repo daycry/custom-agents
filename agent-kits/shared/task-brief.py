@@ -1141,6 +1141,33 @@ def filas_pendientes_de_tarea(secciones, tarea):
     return intento, pendientes
 
 
+# T-44 (plugin-audit-2): veredicto final de las tareas cuyas secciones de revision se archivaron
+# con su fase cerrada (`ledger-archive.py --fases-cerradas`). Su linea de `## Historial archivado`
+# termina en `· veredicto final: T-NN aprobado (intento N), ...`: sin esta lectura, una tarea
+# cerrada sin ninguna seccion viva quedaba «sin evidencia» para `jira-flow aprobado` y su
+# numeracion de intentos volvia a 1 en `ledger-write review`.
+_HISTORIAL_ARCHIVADO_RE = re.compile(r"^##[ \t]+Historial archivado[ \t]*$")
+_VEREDICTO_FINAL_RE = re.compile(r"[ \t]\u00b7[ \t]+veredicto final:[ \t]+(.+?)[ \t]*$")
+_VEREDICTO_TAREA_RE = re.compile(r"^(T-[0-9]+)[ \t]+(aprobado|cancelado)[ \t]+\(intento[ \t]+([0-9]+)\)$")
+
+
+def veredictos_archivados(texto):
+    """{tarea: {"veredicto", "intento"}} de las lineas `- ... · veredicto final: ...` de la seccion
+    `## Historial archivado` (fuera de vallas). Una tarea repetida conserva su intento mas alto."""
+    out = {}
+    dentro = False
+    for ln in sin_vallas(texto).splitlines():
+        if ln.startswith("## "):
+            dentro = bool(_HISTORIAL_ARCHIVADO_RE.match(ln))
+            continue
+        marca = _VEREDICTO_FINAL_RE.search(ln) if dentro and ln.startswith("- ") else None
+        for item in (marca[1].split(",") if marca else ()):
+            v = _VEREDICTO_TAREA_RE.match(item.strip())
+            if v and (v[1] not in out or int(v[3]) > out[v[1]]["intento"]):
+                out[v[1]] = {"veredicto": v[2], "intento": int(v[3])}
+    return out
+
+
 # --8<-- fin secciones_revision
 
 

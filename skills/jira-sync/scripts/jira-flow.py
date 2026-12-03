@@ -739,6 +739,33 @@ def filas_pendientes_de_tarea(secciones, tarea):
     return intento, pendientes
 
 
+# T-44 (plugin-audit-2): veredicto final de las tareas cuyas secciones de revision se archivaron
+# con su fase cerrada (`ledger-archive.py --fases-cerradas`). Su linea de `## Historial archivado`
+# termina en `· veredicto final: T-NN aprobado (intento N), ...`: sin esta lectura, una tarea
+# cerrada sin ninguna seccion viva quedaba «sin evidencia» para `jira-flow aprobado` y su
+# numeracion de intentos volvia a 1 en `ledger-write review`.
+_HISTORIAL_ARCHIVADO_RE = re.compile(r"^##[ \t]+Historial archivado[ \t]*$")
+_VEREDICTO_FINAL_RE = re.compile(r"[ \t]\u00b7[ \t]+veredicto final:[ \t]+(.+?)[ \t]*$")
+_VEREDICTO_TAREA_RE = re.compile(r"^(T-[0-9]+)[ \t]+(aprobado|cancelado)[ \t]+\(intento[ \t]+([0-9]+)\)$")
+
+
+def veredictos_archivados(texto):
+    """{tarea: {"veredicto", "intento"}} de las lineas `- ... · veredicto final: ...` de la seccion
+    `## Historial archivado` (fuera de vallas). Una tarea repetida conserva su intento mas alto."""
+    out = {}
+    dentro = False
+    for ln in sin_vallas(texto).splitlines():
+        if ln.startswith("## "):
+            dentro = bool(_HISTORIAL_ARCHIVADO_RE.match(ln))
+            continue
+        marca = _VEREDICTO_FINAL_RE.search(ln) if dentro and ln.startswith("- ") else None
+        for item in (marca[1].split(",") if marca else ()):
+            v = _VEREDICTO_TAREA_RE.match(item.strip())
+            if v and (v[1] not in out or int(v[3]) > out[v[1]]["intento"]):
+                out[v[1]] = {"veredicto": v[2], "intento": int(v[3])}
+    return out
+
+
 # --8<-- fin secciones_revision
 
 
@@ -972,17 +999,24 @@ def evidencia_aprobado(texto, tareas, qa_verde):
     ledger_lint = _cargar_ledger_lint()
     if ledger_lint is not None:
         secciones = ledger_lint.secciones_revision(texto)
+        archivados = ledger_lint.veredictos_archivados(texto)
     else:
         secciones = secciones_revision(texto)
-    if not secciones:
+        archivados = veredictos_archivados(texto)
+    if not secciones and not archivados:
         return None, ("`aprobado` sin evidencia: el ledger no tiene ninguna sección `## Revisión de "
                       "dos lentes — intento N`. Sin revisión de dos lentes no hay Done")
-    intentos, pendientes = [], []
+    intentos, pendientes, vivas = [], [], []
     for t in tareas:
         if ledger_lint is not None:
             intento_t, filas_t = ledger_lint.filas_pendientes_de_tarea(secciones, t)
         else:
             intento_t, filas_t = filas_pendientes_de_tarea(secciones, t)
+        if intento_t is not None:
+            vivas.append(t)
+        elif archivados.get(t, {}).get("veredicto") == "aprobado":
+            # T-44: revisión archivada con su fase cerrada; el veredicto final queda en el puntero.
+            intento_t, filas_t = archivados[t]["intento"], []
         if intento_t is None:
             return None, (f"`aprobado` sin evidencia: ninguna sección `## Revisión de dos lentes — "
                           f"intento N` menciona {t} en la cabecera o en la columna Tarea — no se "
@@ -998,7 +1032,11 @@ def evidencia_aprobado(texto, tareas, qa_verde):
                       f"{detalle}. Corrígelos (o anótalos como `descartado (rebatido)` con "
                       f"evidencia) y vuelve a intentarlo")
     intento = max(intentos)
-    resumen, _filas_pub, _aviso_pub = seccion_revision(texto, intento, tareas)
+    if vivas:
+        resumen, _filas_pub, _aviso_pub = seccion_revision(texto, max(
+            i for t, i in zip(tareas, intentos) if t in vivas), vivas)
+    else:
+        resumen = f"revisión archivada con su fase: veredicto final aprobado (intento {intento})"
     info = {"intento": intento, "resumen": resumen or "", "gaps": len(pendientes)}
     return info, None
 
