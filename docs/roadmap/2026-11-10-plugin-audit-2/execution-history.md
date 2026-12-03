@@ -2835,3 +2835,20 @@ Lentes: A+B+C (Opus, con traspaso del intento 1). C por `review-lens-select.py -
 
 **Tanda B2 de la Fase 3 cerrada (2026-11-27)** según el criterio del usuario: 0 Critical y 0 Important tras los intentos 1 (fix1) y 2. Deuda aceptada: gaps 2-6 de este intento. Pendiente fuera de la tanda: el entorno Docker de la máquina da 11 rojos de procesos en la puerta Node también en `0d00e2e`; confirmar con la CI real antes del cierre de la iniciativa.
 
+
+## Archivado 2026-12-03 — Revisión de dos lentes — intento 1: Fase 6 (T-44) — archivo de las revisiones de una fase cerrada (T-44) (bytes sin cambios)
+
+SHA-256 del bloque: `da3d6675e3efaa3b0c132e0fa838347237e52fa6083de3eea16292ccb27e4963`.
+
+## Revisión de dos lentes — intento 1: Fase 6 (T-44) — archivo de las revisiones de una fase cerrada (T-44)
+
+**Veredicto del plugin**: gaps (T-44)
+
+Lentes: A+B (Opus, contexto fresco); C y D no aplican (`review-lens-select.py --base 98d307b`). Diff `98d307b..ce3edfa`. Archivo real `a4f7beb` comprobado: 11/11 secciones literales con SHA; lint, brief ×16, jira-flow ×16, reconcile y roadmap-sync sin cambios de estado ni avisos nuevos. RED verificado (`fcb47b2`: 7 failed). Observación: el `git stash` del implementer no era un fallo de la guardia (solo se vetan `stash drop|clear`, `test_guardrail_check.py:143,156`). Resultado: 1 Important, 2 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | `fases_cerradas` solo mira filas sin corrección (`gap_pendiente`) e ignora `**Veredicto del plugin**: gaps (T-NN)`, a diferencia de `ledger-lint` (`blocking_tasks`): una tarea cuya última revisión acabó en «gaps» y se cerró a mano (caso T-23) se archiva como «aprobado» y desaparece el aviso del lint; el veredicto del puntero sale del estado de la tarea, no del de la sección | T-44 | corregido (fix1, acde9fb; test test_fase_cerrada_fix1_gap1_ultima_revision_con_gaps_no_se_archiva_y_el_lint_sigue_avisando) | `agent-kits/shared/ledger-archive.py:291,338` (filtro `cand`); `ledger-lint.py:1231` |
+| 2 | Minor | `veredictos_archivados` acepta cualquier línea `- … · veredicto final: …` en «Historial archivado» sin exigir el formato del puntero ni que su SHA esté en `execution-history.md`: un puntero inventado fija la numeración de `review` y da «aprobado» en `jira-flow` | T-44 | corregido (fix1, acde9fb; test test_fase_cerrada_fix1_gap2_puntero_inventado_no_cuenta_como_veredicto) | `agent-kits/shared/ledger-lint.py:637-651` (y copias en `task-brief.py`, `jira-flow.py`) |
+| 3 | Minor | La Verificación pedía «libera ≥ 25 KB» y liberó 24.799 B (CRLF): la sección compartida con la Fase 6 abierta se conserva por diseño | T-44 | corregido (fix1, a7dc63f; test n/a: cifra decidida por el usuario, «≥ 24 KB», 2026-12-03) | `tasks.md` Verificación de T-44 |
+

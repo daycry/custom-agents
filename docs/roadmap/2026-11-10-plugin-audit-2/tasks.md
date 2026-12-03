@@ -43,8 +43,8 @@ changelog: Changed
 | Fase 3 — Tokens | 12 | 12 | 100.0% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
 | Fase 4 — Simplificación del código | 1 | 8 | 12.5% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
 | Fase 5 — Alcance y entrenamiento | 0 | 5 | 0% | 0 / 26h | 0 / 6.5h | 0 / 1.62h | 0 / 1800k |
-| Fase 6 — Higiene del roadmap | 2 | 6 | 33.3% | 0 / 10h | 0 / 2.5h | 0 / 0.62h | 0 / 750k |
-| **TOTAL** | **27** | **44** | **61.4%** | **0 / 154.5h** | **0 / 40.1h** | **0 / 10.02h** | **0 / 10470k** |
+| Fase 6 — Higiene del roadmap | 3 | 6 | 50.0% | 0 / 10h | 0 / 2.5h | 0 / 0.62h | 0 / 750k |
+| **TOTAL** | **28** | **44** | **63.6%** | **0 / 154.5h** | **0 / 40.1h** | **0 / 10.02h** | **0 / 10470k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -1250,7 +1250,8 @@ RED fix2: `agent-kits/shared/test_roadmap_sync.py::test_t43_fix2_gap{1,2,3}_*` (
 
 - **Descripción**: El ledger de esta iniciativa está en ~254 KB con un tope de lectura de 256 KiB y quedan 16 tareas. `ledger-archive.py` conserva a propósito la última sección de revisión que cubre cada tarea («ninguna sección posterior la supera»), así que las revisiones finales de las Fases 1-3 (~35 KB) no se pueden archivar. Nuevo modo: cuando TODAS las tareas de una fase están `completado`/`cancelado` (con `Cerrada`), sus secciones de revisión (incluidas las finales) pasan literales a `execution-history.md` con SHA-256, y en su lugar queda una línea por sección en «Historial archivado» con la cabecera, el SHA y el **veredicto final** de cada tarea, de modo que `ledger-lint`, `task-brief.py`, `reconcile`, `verdict`, `roadmap-sync.py` y `jira-flow` sigan viendo cada tarea cerrada como aprobada (sin rebajas ni avisos nuevos). Una fase con alguna tarea abierta no se toca. Idempotente, con `--dry-run`.
 - **Changelog**: ledger-archive puede archivar las revisiones de una fase ya cerrada sin perder el veredicto de sus tareas.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-03
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 0.8h · real 0.65h (medido: 0.46h + fix1 0.19h)
 - **Archivos**: `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/test_ledger_archive.py`, `agent-kits/shared/ledger-lint.py` (si el veredicto archivado necesita lectura), `agent-kits/shared/ledger-write.py`, `agent-kits/shared/task-brief.py`, `tests/test_phase3_review_contract.py`, `tests/fixtures/plugin-audit-2-review-attempt2-phase3.md` (fixture literal: la sección se archivó), `skills/jira-sync/scripts/jira-flow.py` (copias idénticas del parser, si cambian), `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `docs/roadmap/2026-11-10-plugin-audit-2/tasks.md`, `docs/roadmap/2026-11-10-plugin-audit-2/execution-history.md`
@@ -1318,6 +1319,7 @@ RED: `agent-kits/shared/test_ledger_archive.py -k fix1` falló con 4 failed: sin
 - 2026-12-03 · «Revisión de dos lentes — intento 8: Fase 3 (T-40) — verificación del fix7 (T-40)» → [execution-history.md](execution-history.md) · SHA-256 `91a3c1031e75aa2b9f29559d7e338a2d83b41dd8a033945c2dabd43076f14581` · veredicto final: T-40 aprobado (intento 8)
 - 2026-12-03 · «Revisión de dos lentes — intento 2: Fase 3 (T-15, T-16, T-17) — tanda B1, verificación del fix1 (T-15, T-16, T-17)» → [execution-history.md](execution-history.md) · SHA-256 `88994310f2f8f1d86e39f4ef5d89514ea6acee66cf51ac5284f7b8597b49f571` · veredicto final: T-15 aprobado (intento 2), T-16 aprobado (intento 2), T-17 aprobado (intento 2)
 - 2026-12-03 · «Revisión de dos lentes — intento 2: Fase 3 (T-18, T-19, T-22) — tanda B2, verificación del fix1 (T-18, T-19, T-22)» → [execution-history.md](execution-history.md) · SHA-256 `bebd90684f2779641ae1cacaaf5b9a0e69887ac4cbcd856d07aaa00ff237463c` · veredicto final: T-18 aprobado (intento 2), T-19 aprobado (intento 2), T-22 aprobado (intento 2)
+- 2026-12-03 · «Revisión de dos lentes — intento 1: Fase 6 (T-44) — archivo de las revisiones de una fase cerrada (T-44)» → [execution-history.md](execution-history.md) · SHA-256 `da3d6675e3efaa3b0c132e0fa838347237e52fa6083de3eea16292ccb27e4963`
 
 
 ## Revisión de dos lentes — intento 18: Fase 1 (T-06, T-07, T-23) — verificación dirigida del fix17: 4 Important, 13 Minor
@@ -1414,14 +1416,16 @@ Escrita a mano por el orquestador (`ledger-write.py review/verdict` solo admiten
 
 **T-23 cerrada (2026-12-03)** según el criterio del usuario: 0 Critical y 0 Important tras el ciclo 7 (intentos 20 y 21). Deuda aceptada: gap 5 del intento 20 y los residuales de los gaps 15 y 16 del intento 19.
 
-## Revisión de dos lentes — intento 1: Fase 6 (T-44) — archivo de las revisiones de una fase cerrada (T-44)
+## Revisión de dos lentes — intento 2: Fase 6 (T-44) — verificación del fix1 (T-44)
 
-**Veredicto del plugin**: gaps (T-44)
+**Veredicto del plugin**: limpio
 
-Lentes: A+B (Opus, contexto fresco); C y D no aplican (`review-lens-select.py --base 98d307b`). Diff `98d307b..ce3edfa`. Archivo real `a4f7beb` comprobado: 11/11 secciones literales con SHA; lint, brief ×16, jira-flow ×16, reconcile y roadmap-sync sin cambios de estado ni avisos nuevos. RED verificado (`fcb47b2`: 7 failed). Observación: el `git stash` del implementer no era un fallo de la guardia (solo se vetan `stash drop|clear`, `test_guardrail_check.py:143,156`). Resultado: 1 Important, 2 Minor.
+Lentes: A+B (Opus, con traspaso del intento 1). Diff `91d4c25..9ef0a13`. Gaps 1-3 del intento 1 verificados (`eec8cd8`: 4 failed con el código previo; HEAD en verde). Ledger real: las tres copias del parser leen los 16 punteros del archivo `a4f7beb`; `jira-flow aprobado` y la numeración de `review` correctos (T-12→2, T-21→5, T-18→3, T-40→9); `--fases-cerradas` sin `--apply` → nada que archivar. Linux (`docker run --init`, no root): 558 passed. Resultado: 0 Critical, 0 Important, 3 Minor.
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | `fases_cerradas` solo mira filas sin corrección (`gap_pendiente`) e ignora `**Veredicto del plugin**: gaps (T-NN)`, a diferencia de `ledger-lint` (`blocking_tasks`): una tarea cuya última revisión acabó en «gaps» y se cerró a mano (caso T-23) se archiva como «aprobado» y desaparece el aviso del lint; el veredicto del puntero sale del estado de la tarea, no del de la sección | T-44 | corregido (fix1, acde9fb; test test_fase_cerrada_fix1_gap1_ultima_revision_con_gaps_no_se_archiva_y_el_lint_sigue_avisando) | `agent-kits/shared/ledger-archive.py:291,338` (filtro `cand`); `ledger-lint.py:1231` |
-| 2 | Minor | `veredictos_archivados` acepta cualquier línea `- … · veredicto final: …` en «Historial archivado» sin exigir el formato del puntero ni que su SHA esté en `execution-history.md`: un puntero inventado fija la numeración de `review` y da «aprobado» en `jira-flow` | T-44 | corregido (fix1, acde9fb; test test_fase_cerrada_fix1_gap2_puntero_inventado_no_cuenta_como_veredicto) | `agent-kits/shared/ledger-lint.py:637-651` (y copias en `task-brief.py`, `jira-flow.py`) |
-| 3 | Minor | La Verificación pedía «libera ≥ 25 KB» y liberó 24.799 B (CRLF): la sección compartida con la Fase 6 abierta se conserva por diseño | T-44 | corregido (fix1, a7dc63f; test n/a: cifra decidida por el usuario, «≥ 24 KB», 2026-12-03) | `tasks.md` Verificación de T-44 |
+| 1 | Minor | Con `execution-history.md` ilegible (no UTF-8, enlace o > 128 MiB) `leer_historial` devuelve None y `review` reinicia la numeración en silencio (`jira-flow` sí falla cerrado) | T-44 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `agent-kits/shared/ledger-write.py:321-323`; `ledger-lint.py:644-654` |
+| 2 | Minor | El SHA del puntero no queda atado a la sección ni a la tarea: un puntero con formato exacto que reutiliza un SHA real del histórico cuenta como veredicto | T-44 | deuda aceptada (va con la T-14 de auditoria-astra, registros estructurados de revisión) | `ledger-lint.py:675` (y copias en `task-brief.py:1192`, `jira-flow.py:790`) |
+| 3 | Minor | Una fase con una tarea `cancelado` cuya última revisión acabó en gaps no se archiva nunca | T-44 | deuda aceptada | `agent-kits/shared/ledger-archive.py:301-307,315` |
+
+**T-44 cerrada (2026-12-03)** según el criterio del usuario: 0 Critical y 0 Important tras los intentos 1 (fix1) y 2. Deuda aceptada: los 3 Minor de este intento.
