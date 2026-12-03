@@ -350,3 +350,26 @@ def test_t41_un_type_sin_adaptador_y_activo_sale_configurado_sin_lista_de_retira
     assert filas['memoria-a']['situacion'] == 'configurado' and filas['memoria-a']['tipo'] == 'antiguo'
     assert filas['memoria-b']['situacion'] == 'configurado'
     assert 'retirados_ilegibles' not in json.dumps(datos)
+
+
+def test_t4143_fix1_gap10_un_type_sin_adaptador_del_plugin_lo_dice(tmp_path, monkeypatch):
+    """Gap 10 (T-41): un backend activo cuyo `type` no tiene adaptador en el plugin sigue `configurado` (lo declara el
+    proyecto), pero con `sin_adaptador: true` para que la pagina lo avise; con adaptador, o deshabilitado, `false`.
+    El panel solo mira si el fichero existe: no carga codigo del marco."""
+    from memoria_fixture import crear_proyecto
+    modulo = _cargar()
+    destino = tmp_path / 'falso' / 'skills' / 'knowledge-services' / 'backends'
+    destino.mkdir(parents=True)
+    (destino / '__init__.py').write_text('raise SystemExit("el panel no ejecuta el cargador")' + chr(10), encoding='utf8')
+    (destino / 'propio.py').write_text('raise SystemExit("el panel no ejecuta adaptadores")' + chr(10), encoding='utf8')
+    monkeypatch.setattr(modulo, 'HERE', tmp_path / 'falso' / 'skills' / 'plugin-panel' / 'scripts')
+    proyecto = crear_proyecto(tmp_path / 'p')
+    ks = proyecto / '.claude/knowledge-services'
+    config = json.loads((ks / 'taxonomy.json').read_text(encoding='utf8'))
+    config['backends']['memoria-a']['type'] = 'propio'
+    config['backends']['memoria-c'] = {'type': 'otro', 'enabled': False, 'config': {}}
+    (ks / 'taxonomy.json').write_text(json.dumps(config), encoding='utf8')
+    filas = {b['backend']: b for b in modulo.memoria(proyecto)['backends']}
+    assert filas['memoria-a']['situacion'] == 'configurado' and filas['memoria-a']['sin_adaptador'] is False
+    assert filas['memoria-b']['situacion'] == 'configurado' and filas['memoria-b']['sin_adaptador'] is True
+    assert filas['memoria-c']['situacion'] == 'deshabilitado' and filas['memoria-c']['sin_adaptador'] is False

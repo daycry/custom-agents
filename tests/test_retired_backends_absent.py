@@ -79,3 +79,93 @@ def test_el_patron_reconoce_las_tres_formas():
     for texto in ("Kwipu", "GRAPHITI", "markdown-export", "markdown_export"):
         assert PATRON.search(texto), texto
     assert not PATRON.search("markdown export de un backend propio")
+
+
+# ---------------------------------------------------------------- T-41 fix1 (revision intento 1, gaps 1-3)
+
+FIXTURE_HISTORICA = "agent-kits/shared/fixtures/task-brief-historical-t08.md"
+LEDGER = os.path.join(ROOT, "docs", "roadmap", "2026-11-10-plugin-audit-2", "tasks.md")
+
+
+def _bloque_t41():
+    try:
+        with open(LEDGER, encoding="utf-8") as f:
+            texto = f.read()
+    except OSError:
+        return None
+    inicio = texto.find("### T-41 ")
+    if inicio < 0:
+        return None
+    fin = texto.find("\n### ", inicio + 1)
+    return texto[inicio:fin if fin > 0 else len(texto)]
+
+
+def test_t4143_fix1_gap1_criterio_1_y_verificacion_de_t41_admiten_la_fixture_historica():
+    """Gap 1 (decision del usuario del 2026-12-03, «Enmendar el criterio 1»): la copia literal que exige el criterio 4
+    es historia; el criterio 1 y el `git grep` de la Verificacion la exceptuan, igual que la `LISTA_BLANCA`."""
+    import pytest
+    bloque = _bloque_t41()
+    if bloque is None:
+        pytest.skip("T-41 archivada o ledger ausente (clon sin docs/roadmap)")
+    assert FIXTURE_HISTORICA in LISTA_BLANCA
+    criterio = next(l for l in bloque.splitlines() if l.startswith("- [") and "Ningún fichero vivo" in l)
+    assert FIXTURE_HISTORICA in criterio and "enmendado por decisión del usuario del 2026-12-03" in criterio, criterio
+    grep = next(l for l in bloque.splitlines() if "git grep -ilE" in l)
+    assert "':!" + FIXTURE_HISTORICA + "'" in grep, grep
+
+
+# Frases que describen un aviso «retirado» que el cargador ya no da (T-41 lo borro): ningun texto vivo las usa.
+FRASES_RETIRADO = ("retirado desde la versión", "retired since version", "como «retirado»", "as «retirado»",
+                   "**retirado**", "**retired**")
+TEXTOS_DEL_AVISO = (("agent-kits/shared/doctor-reference.md", "aviso genérico de adaptador ausente"),
+                    ("docs/en/reference/doctor.md", "generic missing-adapter message"),
+                    ("docs/README.md", "aviso genérico de adaptador ausente"),
+                    ("docs/en/README.md", "generic missing-adapter message"))
+
+
+def test_t4143_fix1_gap2_los_textos_vivos_describen_el_aviso_generico_no_el_retirado():
+    """Gap 2: `/doctor` lee `doctor-reference.md`; los README y la referencia EN dicen lo mismo. Un `type` sin adaptador
+    da el aviso generico de adaptador ausente: ningun texto vivo (fuera de la historia) describe un aviso «retirado»."""
+    for ruta, frase in TEXTOS_DEL_AVISO:
+        with open(os.path.join(ROOT, ruta), encoding="utf-8") as f:
+            assert frase in f.read(), ruta
+    culpables = []
+    for ruta in _ficheros_vivos(ROOT):
+        if _en_lista_blanca(ruta) or not ruta.endswith(".md"):
+            continue
+        try:
+            with open(os.path.join(ROOT, ruta), encoding="utf-8") as f:
+                texto = f.read()
+        except (OSError, UnicodeError):
+            continue
+        culpables += [f"{ruta}: {fr}" for fr in FRASES_RETIRADO if fr in texto]
+    assert culpables == [], culpables
+
+
+def _git(raiz, *args):
+    subprocess.run(["git", "-C", str(raiz), *args], check=True, capture_output=True, timeout=60)
+
+
+def test_t4143_fix1_gap3_el_recorrido_incluye_lo_versionado_de_claude_y_no_lo_local(tmp_path, monkeypatch):
+    """Gap 3: `.claude/knowledge-services/taxonomy.json` esta versionado (nombraba los backends retirados): el test lo
+    recorre. Lo local no versionado de `.claude/` (p. ej. `settings.json`) sigue fuera. Sin git, el recorrido de disco
+    incluye esa configuracion versionada."""
+    import pytest
+    for rel in (".claude/knowledge-services/taxonomy.json", ".claude/settings.json", "a.md"):
+        destino = tmp_path / rel
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text("{}\n", encoding="utf-8")
+    try:
+        _git(tmp_path, "init", "-q")
+        _git(tmp_path, "add", "--", "a.md", ".claude/knowledge-services/taxonomy.json")
+    except (OSError, subprocess.SubprocessError):
+        pytest.skip("git no disponible")
+    vivos = _ficheros_vivos(str(tmp_path))
+    assert ".claude/knowledge-services/taxonomy.json" in vivos and "a.md" in vivos, vivos
+    assert ".claude/settings.json" not in vivos, vivos
+
+    def sin_git(*a, **k):
+        raise OSError("sin git")
+    monkeypatch.setattr(subprocess, "run", sin_git)
+    vivos = _ficheros_vivos(str(tmp_path))
+    assert ".claude/knowledge-services/taxonomy.json" in vivos and ".claude/settings.json" not in vivos, vivos

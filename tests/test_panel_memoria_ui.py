@@ -389,3 +389,19 @@ def test_el_js_de_memoria_no_usa_innerhtml_ni_red_ajena():
         assert not re.search(r'innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|XMLHttpRequest|'
                              r'WebSocket|localStorage|sessionStorage|https?://(?!www\.w3\.org/2000/svg)', fuente), nombre
     assert 'fetch(' not in (ASSETS / 'panel-graph.js').read_text(encoding='utf8')
+
+
+def test_t4143_fix1_gap10_sin_adaptador_con_aviso_y_situacion_antigua_sin_tumbar_la_pagina(tmp_path, memoria):
+    """Gap 10 (T-41): un backend `sin_adaptador` lleva un aviso visible; una respuesta de un servidor anterior con una
+    situacion que esta pagina no conoce (`retirado`) no invalida toda la pagina: solo esa tarjeta lo dice."""
+    otro = json.loads(json.dumps(memoria))
+    otro['backends'] = [{'backend': 'memoria-a', 'tipo': 'externo', 'situacion': 'configurado', 'entradas': None,
+                         'ultima': None, 'interrumpida': False, 'ui_url': None, 'sin_adaptador': True},
+                        {'backend': 'memoria-b', 'tipo': 'antiguo', 'situacion': 'retirado', 'entradas': None,
+                         'ultima': None, 'interrumpida': False, 'ui_url': None}]
+    _correr(tmp_path, LIBRES + '''
+const t=ids['memoria-backends'].textContent;
+assert.match(t,/memoria-a · externo · sin adaptador en el plugin/);
+assert.match(t,/memoria-b: situación «retirado» no reconocida/);
+assert.ok(filasTabla().length>0,'la tabla de entradas se dibuja: la respuesta no se invalida entera');
+''', datos=_exportado(otro))
