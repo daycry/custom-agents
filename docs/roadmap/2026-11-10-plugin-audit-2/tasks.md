@@ -39,12 +39,12 @@ changelog: Changed
 | Fase | Completadas | Total | Progreso | H. humanas (real/est) | H. IA ejec. (real/est) | Supervisión (real/est) | Tokens (real/est) |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Defectos | 7 | 8 | 87.5% | 0 / 16h | 0 / 5.0h | 0 / 1.25h | 0 / 1090k |
-| Fase 2 — Retirada decidida (Kwipu, Graphiti, plugin-dev) | 4 | 5 | 80.0% | 0 / 32h | 0 / 7.9h | 0 / 1.98h | 0 / 2100k |
+| Fase 2 — Retirada decidida (Kwipu, Graphiti, plugin-dev) | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.9h | 0 / 1.98h | 0 / 2100k |
 | Fase 3 — Tokens | 12 | 12 | 100.0% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
 | Fase 4 — Simplificación del código | 0 | 8 | 0.0% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
 | Fase 5 — Alcance y entrenamiento | 0 | 5 | 0% | 0 / 26h | 0 / 6.5h | 0 / 1.62h | 0 / 1800k |
-| Fase 6 — Higiene del roadmap | 1 | 5 | 20.0% | 0 / 10h | 0 / 2.5h | 0 / 0.62h | 0 / 750k |
-| **TOTAL** | **24** | **43** | **55.8%** | **0 / 154.5h** | **0 / 40.1h** | **0 / 10.02h** | **0 / 10470k** |
+| Fase 6 — Higiene del roadmap | 2 | 5 | 40.0% | 0 / 10h | 0 / 2.5h | 0 / 0.62h | 0 / 750k |
+| **TOTAL** | **26** | **43** | **60.5%** | **0 / 154.5h** | **0 / 40.1h** | **0 / 10.02h** | **0 / 10470k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -289,7 +289,7 @@ RED: `python scripts/check-handbook.py` → exit 1 con `source_changed:docs/guid
 
 ## Fase 2 — Retirada decidida (Kwipu, Graphiti, plugin-dev)
 
-**Estado**: en-revision · **Est.**: 32h humanas · **Real**: ≈ 3.1h IA medidas (T-08 1.43 + T-09 0.4 + T-10 1.33 + T-11 0.35; las ventanas de T-08 y T-10 se solapan) · 1600 € · 2100k tokens · Decidida por el usuario el 2026-11-10. Nota de `scope-check.py`: sus 6 «criterios aprobados alterados» de T-08, T-10 y T-11 son la replanificación del usuario del 2026-11-19 (commit `21ad63f`), posterior a la base `fb3bb37`; no los ha tocado quien los cumple. Pendiente (usuario): la verificación manual M-B de T-11.
+**Estado**: completado · **Est.**: 32h humanas · **Real**: ≈ 3.1h IA medidas (T-08 1.43 + T-09 0.4 + T-10 1.33 + T-11 0.35; las ventanas de T-08 y T-10 se solapan) · 1600 € · 2100k tokens · Decidida por el usuario el 2026-11-10. Nota de `scope-check.py`: sus 6 «criterios aprobados alterados» de T-08, T-10 y T-11 son la replanificación del usuario del 2026-11-19 (commit `21ad63f`), posterior a la base `fb3bb37`; no los ha tocado quien los cumple. Pendiente (usuario): la verificación manual M-B de T-11.
 
 ### T-08 — Retirar Kwipu y Graphiti: código, tests y configuración (decidido)
 
@@ -406,7 +406,8 @@ TDD n/a: documentación, ejemplos y evals sin código testeable; el rojo medible
 
 - **Descripción**: T-08 y T-09 retiraron los adaptadores, pero el código vivo aún los nombra. El cargador de `knowledge-services` mantiene `RETIRADOS = ("kwipu", "graphiti", "markdown-export")` con un mensaje propio de «retirado», el panel (`panel_data.py`) lee esa constante, y unos 15 tests y fixtures los citan (asserts sueltos de «no aparece», plantillas 3.x con esos `type`, un test que lee el ledger histórico `2026-09-15-graphiti-memory`). El usuario decide (2026-11-26) que todo lo relacionado con Graphiti y Kwipu se elimina porque ya no existen: un `type` desconocido recibe el mismo mensaje que cualquier adaptador ausente, sin lista de retirados. Quedan como se escribieron los registros fechados (`docs/roadmap/**`, `docs/knowledge/**`, secciones publicadas del CHANGELOG) y la entrada `[Unreleased]`/`[Sin publicar]` que anuncia la retirada a quien actualice. Los asserts dispersos se sustituyen por UN test de no regresión que recorre el árbol vivo con una lista blanca de esas rutas históricas (es el único sitio que puede nombrarlos). El test que lee el ledger histórico pasa a una fixture copiada, sin el nombre en el test.
 - **Changelog**: El cargador de backends de memoria ya no conserva una lista de backends retirados: un `type` sin adaptador recibe siempre el mismo aviso.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-03
 - **Tiempo humano**: est. 2h · real —
 - **Tiempo IA (ejec.)**: est. 0.6h · real 0.41h (medido)
 - **Archivos**: `skills/knowledge-services/backends/__init__.py`, `skills/knowledge-services/backends/README.md`, `skills/knowledge-services/scripts/test_knowledge_sync.py`, `skills/plugin-panel/scripts/panel_data.py`, `tests/test_panel_data.py`, `agent-kits/shared/test_capabilities.py`, `agent-kits/shared/test_doctor.py`, `agent-kits/shared/test_knowledge_schema.py`, `agent-kits/shared/test_knowledge_portability.py`, `agent-kits/shared/test_task_brief.py`, `agent-kits/shared/fixtures/**`, `skills/training-data-services/scripts/test_case_schema.py`, `tests/test_knowledge_router.py`, `tests/test_knowledge_router_read.py`, `tests/test_hook_network_egress.py`, `tests/test_sync_write_gate.py`, `tests/test_doctor_notes_in_docs.py`, `tests/fixtures/dev-cycle-modular-replacements.json`, `tests/test_retired_backends_absent.py`, `CHANGELOG.md`, `CHANGELOG.es.md`, `skills/knowledge-services/SKILL.md`, `skills/knowledge-services/references/add-backend.md` y `skills/plugin-panel/assets/page-memoria.js` (añadidos: decían que un `type` retirado recibía «retirado» y la página pintaba esa situación), `tests/test_knowledge_services.py` (añadido: su lista de términos de red citaba el módulo del adaptador retirado). Añadidos fix1: `agent-kits/shared/doctor-reference.md`, `docs/en/reference/doctor.md`, `docs/README.md`, `docs/en/README.md` (gap 2: describían el aviso «retirado»), `docs/TOKEN-EFFICIENCY.md` + `docs/en/TOKEN-EFFICIENCY.md` (cifra medida de `doctor-reference.md`, `test_f4fix2_misc`), `tests/test_panel_memoria_ui.py` (gap 10: arnés Node de la página)
@@ -1215,7 +1216,8 @@ RED: `agent-kits/shared/test_roadmap_sync.py::test_t42_fix1_gap1_sync_no_cierra_
 
 - **Descripción**: Validando `roadmap-sync.py` (T-42, `ebf2ac2`) con `--check` sobre el `docs/roadmap` de otro proyecto consumidor (knowledge-graphs), la sesión kairos encontró tres fallos que en modo escritura destruirían información o harían retroceder estados. (1) Su índice tiene la columna `Estado` con texto descriptivo («spec `implementada` · evaluación `completado` · plan `completado` (38/38 tareas…; retro hecha)»); el script la compara con una palabra canónica (cerrada · en curso · planificada) y lo cuenta como desfase (5 de 6); sin `--check` sustituiría la celda por la palabra. (2) Ledgers anteriores al formato `T-XX` (checkboxes `- [x] C-01 …`) se derivan como «vía rápida» con 0/0 tareas y de ahí «planificada»; deben ser «no derivable» y no tocar el índice. (3) Con un ledger no verificable (> 256 KiB) el script propone escribir la fila del índice («en curso») aunque la iniciativa esté completada (74/74, PR fusionado): retroceso; con un ledger no verificable no se escribe nada de esa iniciativa. Corrección: una celda Estado que contiene estados de los artefactos (spec/plan/ledger) concordantes con lo derivado NO es desfase y no se reescribe; si discrepa, el modo escritura solo actualiza los tokens de estado dentro de la celda (como `con_estado` en T-42 gap 3) o antepone la palabra, nunca borra el texto; ledgers sin tareas `T-XX` → `no-derivable` (aviso, sin escritura, sin «vía rápida»), también en `build_dashboard.py`; ledger no verificable → ni escritura ni propuesta para esa iniciativa (solo el aviso `no-verificable`).
 - **Changelog**: roadmap-sync ya no reescribe la columna Estado descriptiva de un índice ni deriva estados de ledgers antiguos o demasiado grandes para verificarlos.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-03
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 0.8h · real 0.22h (medido)
 - **Archivos**: `agent-kits/shared/roadmap-sync.py`, `agent-kits/shared/test_roadmap_sync.py`, `skills/roadmap-dashboard/scripts/build_dashboard.py`, `tests/test_dashboard_estado.py`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `docs/observability.md`, `docs/en/observability.md`, `agent-kits/shared/progress-report.py` (fix2, gap 2: el bloque de sesión proponía el `--cerrar` que fallaba)
@@ -1493,3 +1495,16 @@ Lentes: A+B (Opus, con traspaso del intento 1); C y D no aplican (`review-lens-s
 | 3 | Minor | Un token terminal en la celda (`cancelado`) nunca se corrige si la iniciativa se retoma (queda fuera del rango) | T-43 | corregido (fix2, bcc1472; test test_t43_fix2_gap3_token_terminal_se_corrige_al_retomar) | `roadmap-sync.py:482` |
 | 4 | Minor | Sin git, de `.claude/` solo se recorre `taxonomy.json`; con git también `jira.json`, `confluence.json`, `rates.json` | T-41 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_retired_backends_absent.py:37` |
 | 5 | Minor | El GREEN `6fcdfdc` reescribe la última aserción del RED del gap 9 (`--cerrar` exit 0 → exit 1 `open_tasks`) sin anotarlo en T-43 | T-43 | corregido (fix2, bcc1472; nota en T-43; test test_t4143_fix1_gap9_ledger_mixto_con_casillas_abiertas_no_se_cierra) | `agent-kits/shared/test_roadmap_sync.py:1293-1294` |
+
+## Revisión de dos lentes — intento 3: Fase 2 y Fase 6 (T-41, T-43) — verificación del fix2 (T-41, T-43)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B+D (Opus, con traspaso del intento 2). D por `review-lens-select.py --base 7e7ea65` (ruta `progress-report.py`); C no aplica. `scope-check --base 7e7ea65` → exit 0. Diff `7e7ea65..f24ad07`. Gaps 1, 2, 3 y 5 del intento 2 verificados (`-k t43_fix2`: 8 failed en `c34fcd8`, verdes en HEAD). Lente D: sin lecturas nuevas; `session` igual que la base en frío y en caliente. Linux (`node:22-bookworm-slim`, `docker run --init`, no root): puerta Node `604 · 571 · 0 fail · 33 skipped`; `test_roadmap_sync` + `test_progress_report` + `test_retired_backends_absent` `138 passed, 1 skipped`. Nota: los 11 rojos de procesos del 2026-11-27 eran del contenedor sin `--init` (zombis sin recoger), no del código. Resultado: 0 Critical, 0 Important, 2 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | Una iniciativa que la comprobación de sesión no llegó a analizar (recorte de 128 o plazo) no sale en `cierre_bloqueado` y la sesión puede proponer un `--cerrar` que falla (sin escritura; el error da el motivo; el mismo bloque dice «omitida por plazo») | T-43 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `agent-kits/shared/progress-report.py:1116-1119,1131-1137,1192,1218` |
+| 2 | Minor | La docstring dice que `bloqueo`/`cierre_bloqueado` es «el `status` con que `--cerrar` rechazaría», pero con casillas abiertas da `casillas_abiertas` y `--cerrar` responde `open_tasks` | T-43 | deuda aceptada | `agent-kits/shared/roadmap-sync.py:376,823` |
+
+**T-41 y T-43 cerradas (2026-12-03)** según el criterio del usuario: 0 Critical y 0 Important tras 3 intentos. Deuda aceptada: gap 4 del intento 2 y los 2 Minor de este intento.
