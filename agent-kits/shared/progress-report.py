@@ -1101,6 +1101,23 @@ def cmd_active(args):
 
 PLAZO_COMPROBACION = 2.0   # T-42 fix1 (gap 6): plazo de la comprobación de desfases del bloque de sesión
 
+# T-43 fix2 (gap 2): por qué `roadmap-sync.py --cerrar` rechazaría el cierre (`cierre_bloqueado` de la comprobación,
+# vocabulario cerrado) y el remedio; el bloque de sesión nunca propone un comando que va a fallar.
+CIERRE_BLOQUEADO = {
+    "too_large": "tasks.md > 256 KiB, no se puede verificar: archívalo con ledger-archive.py y vuelve a cerrar",
+    "casillas_abiertas": "casillas `C-NN` abiertas en la checklist heredada: ciérralas y vuelve a cerrar",
+    "no_derivable": "ledger sin tareas `### T-XX`: estado no derivable; ciérralo a mano",
+    "open_tasks": "tareas abiertas en el ledger: ciérralas y vuelve a cerrar",
+    "unreadable_ledger": "tasks.md ilegible: revísalo y vuelve a cerrar",
+    "sin_estado": "tasks.md sin campo `estado`: añádelo y vuelve a cerrar",
+}
+
+
+def _cierre_bloqueado(r, informe):
+    """El motivo y remedio si `--cerrar` rechazaría cerrar la iniciativa de `r`, o None."""
+    codigo = (informe or {}).get("cierre_bloqueado", {}).get(_carpeta_de(r))
+    return CIERRE_BLOQUEADO.get(codigo, "el cierre no es posible aún") if codigo else None
+
 
 def _carpeta_de(r):
     return os.path.basename(os.path.dirname(os.path.abspath(r["path"])))
@@ -1172,9 +1189,14 @@ def cmd_session(args):
     if sin_retro:
         out.append(f"{len(sin_retro)} al 100 % pendientes de cierre: "
                    + ", ".join("/retro " + r["slug"] for r in sin_retro))
-    if con_retro:
-        out.append(f"{len(con_retro)} al 100 % con retro hecha — falta el cierre: " + "; ".join(
-            f"roadmap-sync.py docs/roadmap/{_carpeta_de(r)} --cerrar" for r in con_retro))
+    bloqueadas = [r for r in con_retro if _cierre_bloqueado(r, informe)]
+    cerrables_ya = [r for r in con_retro if r not in bloqueadas]
+    if cerrables_ya:
+        out.append(f"{len(cerrables_ya)} al 100 % con retro hecha — falta el cierre: " + "; ".join(
+            f"roadmap-sync.py docs/roadmap/{_carpeta_de(r)} --cerrar" for r in cerrables_ya))
+    if bloqueadas:
+        out.append(f"{len(bloqueadas)} al 100 % con retro hecha — cierre bloqueado: " + "; ".join(
+            f"{_carpeta_de(r)}: {_cierre_bloqueado(r, informe)}" for r in bloqueadas))
     huerf = marcadores_huerfanos(args.root, in_process=getattr(args, 'in_process', False))
     if huerf is None:
         out.append("usage-meter: no disponible")
@@ -1191,8 +1213,12 @@ def cmd_session(args):
     if unica["en_progreso"]:
         cola = "retoma desde la tarea en-progreso"
     elif unica.get("total") and unica["completadas"] == unica["total"]:
-        cola = (f"al 100 % con retro hecha — falta el cierre: roadmap-sync.py docs/roadmap/{_carpeta_de(unica)} --cerrar"
-                if _retro_hecha(args.root, unica, informe) else "al 100 %: /retro " + unica["slug"])
+        if not _retro_hecha(args.root, unica, informe):
+            cola = "al 100 %: /retro " + unica["slug"]
+        elif _cierre_bloqueado(unica, informe):
+            cola = "al 100 % con retro hecha — cierre bloqueado: " + _cierre_bloqueado(unica, informe)
+        else:
+            cola = f"al 100 % con retro hecha — falta el cierre: roadmap-sync.py docs/roadmap/{_carpeta_de(unica)} --cerrar"
     else:
         cola = "sin tarea en-progreso"
     out.append(f"Ledger canónico: {rel} — {cola}")

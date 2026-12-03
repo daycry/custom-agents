@@ -25,7 +25,8 @@ artefactos, con la tabla de transiciones de `agent-kits/dev-cycle/references/pha
 
 Proyectos con otros formatos (T-43): una celda `Estado` descriptiva del índice («spec `implementada` · plan
 `completado` (38/38 tareas…)») que concuerda con lo derivado no es desfase; si discrepa, solo cambian sus tokens de
-estado (o, sin tokens, se antepone la palabra): nunca se borra texto. Un ledger sin tareas `### T-XX` (checklist
+estado (o, sin tokens, se antepone la palabra): nunca se borra texto; solo suben, salvo con la iniciativa retomada
+(tarea abierta en el ledger, fix2): entonces el `ledger` `completado` baja y un token terminal se corrige. Un ledger sin tareas `### T-XX` (checklist
 heredada) es el aviso `no-derivable` y uno > 256 KiB sin cerrar (o ilegible), `no-verificable`: de esa iniciativa
 no se escribe ni se propone nada, fila del índice incluida.
 
@@ -106,8 +107,9 @@ TOPE_SESION = 128
 PLAZO_SESION = 2.0
 CACHE_NOMBRE = ".roadmap-sync.cache"   # nombre histórico (fix1); la caché vive fuera del proyecto (fix2)
 CACHE_ENV = "CUSTOM_AGENTS_CACHE_DIR"
-CACHE_VERSION = 6   # fix3: caché de usuario, sha y vocabulario cerrado · T-43: `estados` y avisos no-derivable/no-verificable
+CACHE_VERSION = 7   # fix3: caché de usuario, sha y vocabulario cerrado · T-43: `estados` y avisos no-derivable/no-verificable
                     # · T-43 fix1: `retro` de las no derivables/no verificables y ledgers mixtos
+                    # · T-43 fix2: `retomada` (celda Estado) y `bloqueo` (cierre que `--cerrar` rechazaría)
 CACHE_MAX = 4 * 1024 * 1024   # tope del fichero de caché (128 iniciativas ocupan decenas de KB)
 
 
@@ -280,26 +282,31 @@ def analizar(carpeta, root, cerrar=False, presentes=None, previos=None):
     # T-43: de una iniciativa cuyo ledger no se puede verificar (> 256 KiB sin cerrar, o ilegible) o que no tiene
     # tareas `### T-XX` (checklist heredada) no se escribe ni se propone NADA, fila del índice incluida: lo derivado
     # sería falso (p. ej. «en curso» para una iniciativa cerrada). Solo el aviso.
+    # T-43 fix2 (gap 2): el tercer elemento es el motivo por el que `--cerrar` rechazaría el cierre (`bloqueo`).
     sin_derivar = None
     if ledger and ledger.get("grande") and estados["ledger"] not in ("completado", "cancelado"):
         sin_derivar = ("no-verificable", "tasks.md > 256 KiB sin cerrar: no se puede verificar; no se escribe ni se "
-                                         "propone nada de esta iniciativa (archívalo con ledger-archive.py)")
+                                         "propone nada de esta iniciativa (archívalo con ledger-archive.py)", "too_large")
     elif ledger_ilegible:
-        sin_derivar = ("no-verificable", "tasks.md ilegible: no se escribe ni se propone nada de esta iniciativa")
+        sin_derivar = ("no-verificable", "tasks.md ilegible: no se escribe ni se propone nada de esta iniciativa",
+                       "unreadable_ledger")
     elif ledger and not ledger.get("grande") and not LINT.estados_tareas(ledger["text"]):
         sin_derivar = ("no-derivable", "tasks.md sin tareas `### T-XX` (ledger heredado): estado no derivable; "
-                                       "no se escribe ni se propone nada de esta iniciativa")
+                                       "no se escribe ni se propone nada de esta iniciativa", "no_derivable")
     elif ledger and not ledger.get("grande") and _CASILLA_HEREDADA_ABIERTA.search(ledger["text"]):
         # T-43 fix1 (gap 9): ledger mixto (`### T-XX` + checklist heredada con casillas `C-NN` abiertas): las tareas al
         # 100 % no bastan para cerrarlo; el trabajo abierto de la checklist no se ignora.
         sin_derivar = ("no-derivable", "tasks.md mixto: tareas `### T-XX` y casillas `C-NN` abiertas de la checklist "
-                                       "heredada; estado no derivable: no se escribe ni se propone nada")
+                                       "heredada; estado no derivable: no se escribe ni se propone nada",
+                       "casillas_abiertas")
     if sin_derivar:
         avisos.append({"iniciativa": nombre, "tipo": sin_derivar[0], "detalle": sin_derivar[1]})
         # T-43 fix1 (gap 4): la retro hecha sigue contando (`retro_abiertas`): `progress-report` no vuelve a pedirla.
-        return _plan(nombre, docs, [], avisos, nuevos, False, _retro_abierta(root, carpeta), None)
+        return _plan(nombre, docs, [], avisos, nuevos, False, _retro_abierta(root, carpeta), None,
+                     bloqueo=sin_derivar[2])
     # Un ledger > 256 KiB no se deriva: su cabecera `completado` se acepta tal cual (ya cerrado y archivable).
     cerrado = bool(ledger and ledger.get("grande") and estados["ledger"] == "completado")
+    abiertas = 0
     if ledger and not ledger.get("grande"):
         objetivo, abiertas = objetivo_ledger(ledger["text"])
         cerrable = objetivo == "completado"
@@ -344,18 +351,31 @@ def analizar(carpeta, root, cerrar=False, presentes=None, previos=None):
     elif ledger and estados["spec"] == "implementada" and nuevos["ledger"] != "completado":
         avisos.append({"iniciativa": nombre, "tipo": "adelantado",
                        "detalle": "spec `implementada` con el ledger sin cerrar: no se rebaja"})
-    return _plan(nombre, docs, cambios, avisos, nuevos, cerrable, retro, etiqueta(nuevos, docs, retro))
+    # T-43 fix2 (gaps 1 y 3): iniciativa retomada con evidencia = trabajo abierto en un ledger derivable que va en
+    # curso (tarea reabierta o nueva): la celda Estado puede bajar su `ledger` `completado` y corregir sus terminales.
+    retomada = bool(abiertas and nuevos["ledger"] in ("en-progreso", "en-revision"))
+    # T-43 fix2 (gap 2): motivo por el que `--cerrar` rechazaría el cierre (el mismo orden de comprobación).
+    bloqueo = None
+    if ledger and ledger.get("grande"):
+        bloqueo = "too_large"
+    elif ledger and not cerrable:
+        bloqueo = "open_tasks"
+    elif any(c.get("motivo") == "sin-estado" for c in cambios):
+        bloqueo = "sin_estado"
+    return _plan(nombre, docs, cambios, avisos, nuevos, cerrable, retro, etiqueta(nuevos, docs, retro),
+                 retomada=retomada, bloqueo=bloqueo)
 
 
 # Artefactos cuyo estado puede citar la celda `Estado` descriptiva de un índice (T-43).
 _DERIVADOS = ("spec", "evaluacion", "design", "plan", "ledger")
 
 
-def _plan(nombre, docs, cambios, avisos, nuevos, cerrable, retro, etiqueta_):
+def _plan(nombre, docs, cambios, avisos, nuevos, cerrable, retro, etiqueta_, retomada=False, bloqueo=None):
     """El plan de una iniciativa. `etiqueta` None = sin fila del índice (no derivable o no verificable, T-43);
-    `estados` = lo derivado por artefacto, con el que se compara una celda `Estado` descriptiva."""
+    `estados` = lo derivado por artefacto, con el que se compara una celda `Estado` descriptiva; `retomada` = trabajo
+    abierto en el ledger (fix2, gaps 1 y 3); `bloqueo` = el `status` con que `--cerrar` rechazaría el cierre (gap 2)."""
     return {"nombre": nombre, "docs": docs, "cambios": cambios, "avisos": avisos, "nuevos": nuevos,
-            "cerrable": cerrable, "retro": retro, "etiqueta": etiqueta_,
+            "cerrable": cerrable, "retro": retro, "etiqueta": etiqueta_, "retomada": retomada, "bloqueo": bloqueo,
             "estados": {c: (nuevos.get(c) if nuevos.get(c) in _ESTADOS else None) for c in _DERIVADOS},
             "enlaces": [[fichero, label] for clave, fichero, label in ARTEFACTOS if docs.get(clave)],
             "titulo": next((titulo_de(docs[c]["text"]) for c in ("spec", "ledger", "plan", "evaluacion")
@@ -366,7 +386,7 @@ def _plan(nombre, docs, cambios, avisos, nuevos, cerrable, retro, etiqueta_):
 def _resumen(plan):
     """La parte serializable de un plan (la que guarda la caché de la comprobación de sesión)."""
     return {k: plan[k] for k in ("nombre", "cambios", "avisos", "etiqueta", "enlaces", "titulo", "retro",
-                                 "cerrable", "vigente", "estados")}
+                                 "cerrable", "vigente", "estados", "retomada", "bloqueo")}
 
 
 def etiqueta(estados, docs, retro):
@@ -477,11 +497,19 @@ _CLAVE_PAR = {"spec": "spec", "especificación": "spec", "evaluación": "evaluac
               "plan": "plan", "ledger": "ledger", "tasks": "ledger"}
 
 
-def _token_nuevo(clave, actual, derivado):
+def _token_nuevo(clave, actual, derivado, retomada=False):
     """El token que la celda debe llevar para el artefacto `clave`, o None si no se toca (fix1, gap 5): nunca rebaja,
-    nunca escribe un estado fuera del vocabulario de ESE artefacto y nunca toca un token que no es de su vocabulario."""
+    nunca escribe un estado fuera del vocabulario de ESE artefacto y nunca toca un token que no es de su vocabulario.
+    Única excepción (fix2, gaps 1 y 3), la de la tarea reabierta: con la iniciativa `retomada` (trabajo abierto en el
+    ledger), el `ledger` `completado` de la celda baja a lo derivado y un token terminal (`cancelado`, `obsoleta`…)
+    pasa al estado derivado de su artefacto."""
     rango, actual = _VOCAB_CELDA[clave], actual.lower()
-    if not derivado or derivado == actual or actual not in rango:
+    if not derivado or derivado == actual:
+        return None
+    if retomada and derivado in rango and (actual in _TERMINAL_CELDA[clave]
+                                           or (clave == "ledger" and actual == "completado")):
+        return derivado
+    if actual not in rango:
         return None
     if derivado in _TERMINAL_CELDA[clave]:
         return derivado
@@ -520,7 +548,7 @@ def _celda_estado(previa, plan):
             continue
         hay_pares = True
         clave = _CLAVE_PAR[m.group("art").lower()]
-        nuevo = _token_nuevo(clave, m.group("tok"), estados.get(clave))
+        nuevo = _token_nuevo(clave, m.group("tok"), estados.get(clave), bool(plan.get("retomada")))
         if nuevo:
             nueva = nueva[:m.start("tok")] + nuevo + nueva[m.end("tok"):]
     fin = _etiqueta_inicial(nueva)
@@ -792,6 +820,8 @@ def _informe(planes, desfases, avisos, pendientes, escribir, **extra):
                "cambios": desfases, "changed": bool(escribir and desfases and not pendientes),
                "pendientes": pendientes, "iniciativas": len(planes),
                "retro_abiertas": sorted(p["nombre"] for p in planes if p["retro"]),
+               # T-43 fix2 (gap 2): con la retro hecha, las que `--cerrar` rechazaría y por qué (`status` de su error).
+               "cierre_bloqueado": {p["nombre"]: p["bloqueo"] for p in planes if p["retro"] and p.get("bloqueo")},
                "omitida": False, "recortadas": 0}
     informe.update(extra)
     return informe
@@ -888,6 +918,8 @@ _ETIQUETAS = frozenset({None, "cancelada", "cerrada", "completada, retro pendien
                         "evaluada", "solo spec"})
 _ENLACES = frozenset((fichero, label) for _, fichero, label in ARTEFACTOS)
 _DE = re.compile(r"[\w-]{1,40}")
+_BLOQUEOS = frozenset({None, "too_large", "unreadable_ledger", "no_derivable", "casillas_abiertas", "open_tasks",
+                       "sin_estado"})
 
 
 def _texto_corto(valor, tope=400):
@@ -925,7 +957,8 @@ def _plan_valido(plan, nombre=None):
             and all(v is None or v in _ESTADOS for v in estados.values())):
         return False
     return (plan.get("etiqueta") in _ETIQUETAS and (plan.get("titulo") is None or _texto_corto(plan.get("titulo")))
-            and all(isinstance(plan.get(k), bool) for k in ("retro", "cerrable", "vigente")))
+            and all(isinstance(plan.get(k), bool) for k in ("retro", "cerrable", "vigente", "retomada"))
+            and plan.get("bloqueo", "?") in _BLOQUEOS)
 
 
 def _mkdir_private(path, **kwargs):
