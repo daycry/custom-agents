@@ -23,8 +23,8 @@ backend name appears in `agent-kits/shared/doctor.py`). If the project declares 
 the **live** network check that adapter does (`health()` + `verify()`), under the same time cap as any other capability
 and always against the declared **local** endpoint. There is one
 row per backend declared with `enabled: true` (the `knowledge-gate` capability lists them through the generic
-`health.backends` contract; no per-backend code). A **retired** `type` (the ones the plugin bundled up to 3.x) or one
-**without an adapter** shows as a ⚠️ «unavailable» row —the retired one saying «retired since version 4.0.0»— and
+`health.backends` contract; no per-backend code). A `type` **without an adapter** shows as a ⚠️ «unavailable» row with the
+generic missing-adapter message (the same for any `type`: there is no list of retired backends) and
 points to the guide `skills/knowledge-services/references/add-backend.md`. `/doctor` registers no MCP server and touches no global configuration: it only reads.
 
 `/doctor` trims the adapter read window to **200 entries** (it is a diagnosis, not an exhaustive verification). Two different rows come out of that:

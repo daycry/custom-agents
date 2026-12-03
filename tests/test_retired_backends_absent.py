@@ -29,26 +29,35 @@ LISTA_BLANCA = (
 )
 
 # Sin git (tarball exportado): recorrido del disco sin lo que nunca es fuente del plugin.
-_DIRS_FUERA = {".git", ".venv", "venv", "node_modules", "dist", "__pycache__", ".pytest_cache", ".claude"}
+_DIRS_FUERA = {".git", ".venv", "venv", "node_modules", "dist", "__pycache__", ".pytest_cache"}
+
+# fix1 (gap 3): `.claude/` es la configuracion local del proyecto; lo VERSIONADO de ella si se recorre (con git, por
+# `ls-files --cached`; sin git, esta configuracion conocida, la que declara los backends). Lo local no versionado
+# (`settings.json`, estados, cachés) sigue fuera.
+_CLAUDE_VERSIONADO_SIN_GIT = (".claude/knowledge-services/taxonomy.json",)
 
 
 def _en_lista_blanca(ruta):
     return any(ruta == p or (p.endswith("/") and ruta.startswith(p)) for p in LISTA_BLANCA)
 
 
-def _ficheros_vivos():
+def _git_ls(root, *args):
+    salida = subprocess.run(["git", "-C", root, "ls-files", "-z", *args],
+                            capture_output=True, check=True, timeout=60).stdout
+    return [r.decode("utf-8", "replace") for r in salida.split(b"\0") if r]
+
+
+def _ficheros_vivos(root=ROOT):
     try:
-        salida = subprocess.run(
-            ["git", "-C", ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-            capture_output=True, check=True, timeout=60).stdout
-        rutas = [r.decode("utf-8", "replace") for r in salida.split(b"\0") if r]
+        versionados = _git_ls(root, "--cached")
+        nuevos = [r for r in _git_ls(root, "--others", "--exclude-standard") if not r.startswith(".claude/")]
+        return sorted(set(versionados) | set(nuevos))
     except (OSError, subprocess.SubprocessError):
         rutas = []
-        for base, dirs, ficheros in os.walk(ROOT):
+        for base, dirs, ficheros in os.walk(root):
             dirs[:] = [d for d in dirs if d not in _DIRS_FUERA]
-            rutas += [os.path.relpath(os.path.join(base, f), ROOT).replace(os.sep, "/") for f in ficheros]
-    # `.claude/` es la configuracion local del proyecto consumidor, no codigo del plugin.
-    return sorted(r for r in rutas if not r.startswith(".claude/"))
+            rutas += [os.path.relpath(os.path.join(base, f), root).replace(os.sep, "/") for f in ficheros]
+        return sorted(r for r in rutas if not r.startswith(".claude/") or r in _CLAUDE_VERSIONADO_SIN_GIT)
 
 
 def _nombra_retirados(ruta):

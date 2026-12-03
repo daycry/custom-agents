@@ -288,7 +288,8 @@ def test_backends_sin_ninguna_conexion_y_con_la_fecha_de_la_outbox_nunca_el_mtim
     filas = {b['backend']: b for b in _cargar().memoria(proyecto)['backends']}
     assert filas['memoria-a'] == {'backend': 'memoria-a', 'tipo': 'externo', 'situacion': 'configurado', 'entradas': None,
                                   'ultima': '2026-10-02T11:30:00Z', 'ultima_parcial': False, 'interrumpida': False,
-                                  'ui_url': None, 'ui_url_no_local': False}
+                                  'ui_url': None, 'ui_url_no_local': False,
+                                  'sin_adaptador': True}   # T-41 fix1: `externo` no tiene adaptador en el plugin
     assert filas['memoria-b']['entradas'] is None and filas['memoria-b']['interrumpida'] is False
     assert filas['memoria-b']['ultima'] is None            # sin outbox de memoria-b: "sin datos", no el mtime
     assert all('1970' not in json.dumps(f) for f in filas.values())

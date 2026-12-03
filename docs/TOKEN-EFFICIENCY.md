@@ -137,6 +137,7 @@ tamaño): `agents/implementer.md` pasa a 29.280 caracteres (+330: da la ruta
 rápida pasa a 6.012 (−39: `dev-cycle` nombra un solo implementador, T-04).
 Con la retirada de los backends incluidos (T-09/T-10), `commands/doctor.md` pasa a 5.807 (+107: cita la guía
 para añadir un backend) y `doctor-reference.md` a 11.719 (−410: sin la tabla del backend retirado, con la fila por backend declarado).
+Al borrar los restos (T-41 fix1), `doctor-reference.md` pasa a 11.725 (+6: describe el aviso genérico de adaptador ausente).
 
 ## Lecturas que pasan a ser bajo demanda (plugin-audit-2, fase 3)
 

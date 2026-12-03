@@ -74,10 +74,11 @@
   function urlUi(v) { return typeof v === 'string' && /^https?:\/\/[^\s?#@\\]{1,190}$/.test(v); }
   function validaBackend(b) {
     return objeto(b) && typeof b.backend === 'string' && /^[a-z][a-z0-9_-]{0,31}$/.test(b.backend) && texto(b.tipo, 40)
-      && incluye(SITUACIONES_BACKEND, b.situacion) && enteroONulo(b.entradas) && (b.ultima === null || iso(b.ultima))
+      && typeof b.situacion === 'string' && /^[a-z_]{1,32}$/.test(b.situacion) && enteroONulo(b.entradas) && (b.ultima === null || iso(b.ultima))
       && typeof b.interrumpida === 'boolean' && (b.ultima === null || /Z$/.test(b.ultima)) && (b.ui_url === null || urlUi(b.ui_url))
       && (b.ultima_parcial === undefined || typeof b.ultima_parcial === 'boolean')
-      && (b.ui_url_no_local === undefined || typeof b.ui_url_no_local === 'boolean');
+      && (b.ui_url_no_local === undefined || typeof b.ui_url_no_local === 'boolean')
+      && (b.sin_adaptador === undefined || typeof b.sin_adaptador === 'boolean');
   }
   function validaSesion(s) {
     return objeto(s) && (s.fecha === null || /^\d{4}-\d{2}-\d{2}$/.test(s.fecha)) && texto(s.iniciativa, 80) && texto(s.resumen, 240)
@@ -440,7 +441,15 @@
         contenedor.appendChild(tarjeta);
         return;
       }
-      tarjeta.appendChild(el('h3', '', etiquetaBackend(b) + ' · ' + (b.tipo || 'tipo sin datos') + (b.situacion === 'deshabilitado' ? ' · deshabilitado' : '')));
+      if (!incluye(SITUACIONES_BACKEND, b.situacion)) {
+        /* T-41 fix1 (gap 10): una situacion que esta version no conoce (p. ej. la respuesta de un servidor anterior)
+           solo afecta a su tarjeta; el resto de la pagina se dibuja. */
+        tarjeta.appendChild(el('h3', '', etiquetaBackend(b) + ': situación «' + b.situacion + '» no reconocida por esta versión del panel'));
+        contenedor.appendChild(tarjeta);
+        return;
+      }
+      tarjeta.appendChild(el('h3', '', etiquetaBackend(b) + ' · ' + (b.tipo || 'tipo sin datos') + (b.situacion === 'deshabilitado' ? ' · deshabilitado' : '') + (b.sin_adaptador ? ' · sin adaptador en el plugin' : '')));
+      if (b.sin_adaptador) { tarjeta.appendChild(el('p', 'ausencia', 'el plugin no trae adaptador para este type: knowledge-sync necesita uno propio (--backends-dir); compruébalo con /doctor.')); }
       tarjeta.appendChild(el('p', '', b.entradas === null ? 'entradas: sin datos' : b.entradas + (b.entradas === 1 ? ' entrada publicada' : ' entradas publicadas')));
       tarjeta.appendChild(el('p', '', 'última publicación: ' + (b.ultima_parcial ? (b.ultima === null ? 'sin datos (listado parcial)' : 'al menos ' + b.ultima) : dato(b.ultima))));
       if (b.interrumpida) { tarjeta.appendChild(el('p', 'ausencia', 'publicación interrumpida: queda un manifiesto pendiente (.pending.json); la siguiente publicación lo retoma.')); }

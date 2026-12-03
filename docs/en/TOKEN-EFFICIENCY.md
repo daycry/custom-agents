@@ -130,6 +130,7 @@ Later change (initiative [plugin-audit-2](../roadmap/2026-11-10-plugin-audit-2/t
 saving 6,012 (−39: `dev-cycle` names a single implementer, T-04).
 With the bundled backends retired (T-09/T-10), `commands/doctor.md` becomes 5,807 (+107: it cites the
 add-a-backend guide) and `doctor-reference.md` 11,719 (−410: without the retired backend table, with the row per declared backend).
+Removing the leftovers (T-41 fix1) takes `doctor-reference.md` to 11,725 (+6: it describes the generic missing-adapter message).
 
 ## Reads that become on demand (plugin-audit-2, phase 3)
 

@@ -929,6 +929,21 @@ def _ultima_publicacion(reader, project, backend):
     return mejor, (not listado['complete']) or len(todos) > MEM_OUTBOX_LEIDOS
 
 
+_TIPO_ADAPTADOR = re.compile(r'[a-z][a-z0-9-]{0,39}', re.ASCII)   # la forma que acepta el cargador de knowledge-services
+
+
+def _sin_adaptador_en_el_plugin(tipo):
+    """T-41 fix1 (gap 10): ¿el plugin NO trae adaptador para `tipo`? Mismo nombre de fichero que busca el cargador
+    (`<type>.py` o `backend_<type>.py`, `-` por `_`) en `skills/knowledge-services/backends/`; solo se comprueba que el
+    fichero exista, nunca se carga. Un adaptador del proyecto (`--backends-dir`) no se ve desde aqui: la pagina lo
+    dice como «sin adaptador en el plugin» y `/doctor` o `knowledge-sync.py --check` dan el diagnostico."""
+    if not _TIPO_ADAPTADOR.fullmatch(tipo or ''):
+        return True
+    base = tipo.replace('-', '_')
+    carpeta = HERE.parent.parent / 'knowledge-services' / 'backends'
+    return not any((carpeta / nombre).is_file() for nombre in (f'{base}.py', f'backend_{base}.py'))
+
+
 def _fila_backend(project, reader, ident, cfg):
     tipo = cfg.get('type') if isinstance(cfg.get('type'), str) else ''
     conf = cfg.get('config') if isinstance(cfg.get('config'), dict) else {}
@@ -937,7 +952,8 @@ def _fila_backend(project, reader, ident, cfg):
         situacion = 'deshabilitado'
     fila = {'backend': ident, 'tipo': tipo[:40], 'situacion': situacion,
             'entradas': None, 'ultima': None, 'ultima_parcial': False, 'interrumpida': False, 'ui_url': None,
-            'ui_url_no_local': False}
+            'ui_url_no_local': False,
+            'sin_adaptador': situacion == 'configurado' and _sin_adaptador_en_el_plugin(tipo)}
     fila['ultima'], fila['ultima_parcial'] = _ultima_publicacion(reader, project, ident)
     url = conf.get('ui_url')
     if isinstance(url, str) and _URL_UI.fullmatch(url):
