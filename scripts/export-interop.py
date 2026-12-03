@@ -405,6 +405,7 @@ _HOOK_RUNTIME_TARGETS = {
     "ledger-lint-warn.sh": "Check ledger consistency",
     "progress-line.sh": "Report task progress",
     "ledger-post.py": "Check ledger and report progress",
+    "post-edit": "Mark documentation and check ledger",
 }
 
 
@@ -477,7 +478,8 @@ def codex_hooks_json(root):
 
     - `SessionStart`: matcher `startup|resume|clear|compact`.
     - `SessionEnd`: exec form a shell form y timeout máximo 3 s (contrato Codex).
-    - `UserPromptSubmit`: captura del turno con launcher compartido.
+    - `UserPromptSubmit`: captura del turno con launcher compartido. Sin `async` (plugin-audit-2 T-24): ninguna
+      suite demuestra que Codex lo honre en este evento; solo el grupo de actividad lo conserva (pendiente de M-D).
     - `SubagentStop`: existe en Codex; se mantiene.
     - `PostToolUse`: apply_patch; run-hook.mjs convierte tool_input.command a edits[].file_path.
       Excepción: un grupo SOLO de `agent-activity` (panel-redesign T-45) conserva su matcher (sin
@@ -502,6 +504,9 @@ def codex_hooks_json(root):
             elif "matcher" in g:
                 ng["matcher"] = g["matcher"]
             ng["hooks"] = [_hook_a_shell_form(h, evento) for h in g.get("hooks", [])]
+            if not (evento == "PostToolUse" and _grupo_de_actividad(g)):
+                for hook in ng["hooks"]:
+                    hook.pop("async", None)
             launcher = 'node "${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs" '
             for hook in ng["hooks"]:
                 command = hook.get("command", "")

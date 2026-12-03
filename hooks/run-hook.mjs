@@ -174,10 +174,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(here);
 const known = new Set(['session-journal.sh', 'user-prompt-capture.sh', 'session-context.sh',
   'subagent-progress.sh', 'mark-docs-pending.sh', 'ledger-lint-warn.sh', 'progress-line.sh', 'ledger-post.py',
-  'implementer-guardrail.sh', 'architect-guardrail.sh', 'native-guardrail', 'agent-activity']);
+  'implementer-guardrail.sh', 'architect-guardrail.sh', 'native-guardrail', 'agent-activity', 'post-edit']);
 const hook = process.argv[2];
 const runtime = process.argv[3] || '--runtime=claude';
 const activity = hook === 'agent-activity';
+// plugin-audit-2 T-24 (4.8): `post-edit` is the single registered edit handler. It marks documentation inside this
+// launcher and starts `ledger-post.py` only for a roadmap `tasks.md`; the two separate targets stay for OpenCode.
+const postEdit = hook === 'post-edit';
+const ledgerHook = hook === 'ledger-post.py' || postEdit;
 const warn = message => { if (!activity) process.stderr.write(`custom-agents hooks: ${message}\n`); };
 const windows = process.platform === 'win32';
 // NoDefaultCurrentDirectoryInExePath: hook children never resolve commands from the project cwd (Windows).
@@ -302,13 +306,13 @@ function postPaths(payload) {
   return paths.length ? paths : null;
 }
 
-function postApplies(paths) {
+function postApplies(paths, kind = hook) {
   const project=resolve(env.CLAUDE_PROJECT_DIR || process.cwd());
   return paths.some(path => {
     const local=relative(project,resolve(project,path.replaceAll('\\','/')));
     if(isAbsolute(local) || local==='..' || local.startsWith('..'+sep))return false;
     const value=local.split(sep).join('/');
-    if(hook==='mark-docs-pending.sh')return value.startsWith('docs/')
+    if(kind==='mark-docs-pending.sh')return value.startsWith('docs/')
       && !value.startsWith('docs/security-scan/') && !value.startsWith('docs/confluence/');
     return value.startsWith('docs/roadmap/') && value.split('/').at(-1)==='tasks.md';
   });
@@ -350,7 +354,7 @@ async function main() {
     setTimeout(() => process.exit(0), 1000).unref();
     return;
   }
-  const post = ['mark-docs-pending.sh', 'ledger-lint-warn.sh', 'progress-line.sh', 'ledger-post.py'].includes(hook);
+  const post = ['mark-docs-pending.sh', 'ledger-lint-warn.sh', 'progress-line.sh', 'ledger-post.py', 'post-edit'].includes(hook);
   let input, guardDeadline;
   if (guard) {
     guardDeadline = performance.now() + childBudgetMs(hook, runtime, process.env);
@@ -392,18 +396,22 @@ async function main() {
         input = JSON.stringify(payload);
         paths = normalized.length ? normalized : null;
       } else paths = postPaths(payload);
-      if (paths && !postApplies(paths)) return;
+      if (postEdit) {
+        if (!paths) warn('documentation paths unavailable; hook skipped');
+        else {
+          if (postApplies(paths, 'mark-docs-pending.sh')) markDocumentation();
+          if (!postApplies(paths, 'ledger-post.py')) return;
+        }
+      } else if (paths && !postApplies(paths)) return;
       if (hook === 'mark-docs-pending.sh') {
         if (paths) markDocumentation();
         else warn('documentation paths unavailable; hook skipped');
         return;
       }
     } catch {
-      if (hook === 'mark-docs-pending.sh') {
-        warn('documentation input unavailable; hook skipped');
-        return;
-      }
-      // Other hooks retain their existing conservative shell fallback.
+      if (hook === 'mark-docs-pending.sh' || postEdit) warn('documentation input unavailable; hook skipped');
+      if (hook === 'mark-docs-pending.sh') return;
+      // Other hooks (and the ledger half of post-edit) retain their existing conservative fallback.
     }
   }
   const py = python();
@@ -411,13 +419,13 @@ async function main() {
   let command, args;
   // Capture and native guards use contained Python without shell startup.
   // T-14: SubagentStop (H-30) and the prompt capture (H-31) also run in one contained Python.
-  if (guard || activity || hook === 'session-journal.sh' || hook === 'user-prompt-capture.sh' || hook === 'ledger-post.py'
+  if (guard || activity || hook === 'session-journal.sh' || hook === 'user-prompt-capture.sh' || ledgerHook
       || hook === 'session-context.sh' || hook === 'subagent-progress.sh') {
     command = py.command;
     args = activity
       ? [...py.args, '-I', '-S', ...(!windows ? ['-X', 'utf8', '-B'] : []), join(root, 'agent-kits', 'shared', 'agent-activity-store.py'),
         '--runtime', runtime.slice('--runtime='.length), '--root', env.CLAUDE_PROJECT_DIR || process.cwd()]
-      : hook === 'ledger-post.py'
+      : ledgerHook
       ? [...py.args, '-I', '-S', join(here, 'ledger-post.py')]
       : hook === 'session-context.sh'
       ? [...py.args, '-I', '-S', join(here, 'session-context.py'), runtime]
@@ -444,7 +452,7 @@ async function main() {
     if (hook === 'session-context.sh') args.push(runtime);
   }
   if (windows) {
-    const mode = guard || activity || ['session-journal.sh', 'user-prompt-capture.sh', 'ledger-post.py', 'session-context.sh',
+    const mode = guard || activity || ledgerHook || ['session-journal.sh', 'user-prompt-capture.sh', 'session-context.sh',
       'subagent-progress.sh'].includes(hook) ? 'python' : 'exec';
     args = [...py.args, '-I', '-S', ...(activity ? ['-X', 'utf8', '-B'] : []), join(here, 'runtime-supervisor.py'), 'run', String(process.pid), mode, command, ...args];
     command = py.command;

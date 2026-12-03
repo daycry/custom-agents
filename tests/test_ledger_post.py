@@ -231,5 +231,7 @@ def test_symlink_ledger_is_not_followed(tmp_path):
 def test_native_registration_uses_one_combined_ledger_handler():
     config = json.loads((ROOT / 'hooks/hooks.json').read_text(encoding='utf-8'))
     commands = [h['command'] for group in config['hooks']['PostToolUse'] for h in group['hooks']]
-    assert sum('ledger-post.py' in command for command in commands) == 1
+    # plugin-audit-2 T-24: the single edit handler `post-edit` starts ledger-post.py (run-hook.mjs).
+    assert sum(command.endswith(' post-edit') for command in commands) == 1
+    assert not any('ledger-post.py' in command for command in commands)
     assert not any('ledger-lint-warn.sh' in command or 'progress-line.sh' in command for command in commands)

@@ -53,6 +53,32 @@ def registered_hooks(root):
     return cases
 
 
+def _matches(matcher, tool):
+    """Claude Code matcher: absent, empty or `*` = every tool; letters/digits/`_`/`|` = exact names; else a regex."""
+    if not matcher or matcher == "*":
+        return True
+    if tool is None:
+        return False
+    if re.fullmatch(r"[A-Za-z0-9_|]+", matcher):
+        return tool in matcher.split("|")
+    return re.search(matcher, tool) is not None
+
+
+def launches(root, event, tool=None):
+    """Launchers one event starts in Claude Code, split by whether the turn waits on them (plugin-audit-2 T-24).
+    Counted from the registry (each handler is one `node`), so the result is deterministic, not a wall clock."""
+    config = json.loads((root / "hooks/hooks.json").read_text(encoding="utf-8"))
+    result = {"sincronos": [], "asincronos": []}
+    targets = {case["registro"]: case for case in registered_hooks(root)}
+    for g, group in enumerate(config["hooks"].get(event, [])):
+        if not _matches(group.get("matcher"), tool):
+            continue
+        for h, _handler in enumerate(group["hooks"]):
+            case = targets[f"{event}:{g}:{h}"]
+            result["asincronos" if case["async"] else "sincronos"].append(case["hook"])
+    return result
+
+
 def load_payload(root, runtime, event, project):
     path = root / "tests/fixtures/bench-hooks" / (runtime + ".json")
     fixtures = json.loads(path.read_text(encoding="utf-8"))

@@ -467,11 +467,16 @@ a `journal-prompt.py` (captura ligera), sin Bash; SubagentStop, a `subagent-prog
 usan Bash con un adaptador `python3` al intérprete seleccionado. Si falta una herramienta,
 se avisa por stderr y se continúa con exit 0. Las guardias de implementer y architect conservan su alcance por agente.
 
-Los tres handlers PostToolUse comprueban las rutas reconocidas antes de arrancar
-dependencias. Una edición de código no lanza el negocio de documentación; una
-spec o un diseño no lanza lint/progreso de tasks.md. Se mantienen los patrones
-y exclusiones de los scripts; entradas incompletas, desconocidas o con rutas
-multilínea conservan la ejecución anterior. Los handlers siguen independientes.
+En Claude Code y Codex una edición lanza un solo handler PostToolUse, `post-edit`
+(plugin-audit-2 T-24): marca `docs/` en el propio launcher y arranca `ledger-post.py`
+solo si la ruta es un `tasks.md` de `docs/roadmap/`. Una edición de código no lanza
+nada más; una spec o un diseño no lanza lint/progreso de tasks.md. Se mantienen los
+patrones y exclusiones; entradas incompletas, desconocidas o con rutas multilínea
+conservan la ejecución anterior. OpenCode conserva su binding `post` con los dos
+handlers. La actividad opt-in sigue en su grupo `async` de toda herramienta.
+`UserPromptSubmit` es `async` en Claude Code (la captura no emite nada); el exportador
+no lo propaga a Codex mientras ninguna prueba demuestre que lo honra (paso manual M-D).
+`SessionStart` carga cada servicio solo si existe lo que lee: sin proyecto, solo el índice.
 
 Codex limita SessionEnd a 3 s; el exportador ajusta ese timeout. Claude Code dispone
 de 1,5 s por defecto, aunque nuestro plugin declare 5 s. El deadline interno del

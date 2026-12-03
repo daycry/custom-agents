@@ -808,7 +808,7 @@ def test_hooks_json_registra_user_prompt_submit_y_ningun_post_tool_use_de_captur
 def test_hooks_json_solo_la_actividad_es_asincrona_y_toda_herramienta_la_dispara():
     """panel-redesign T-45 (O5, I-05): `agent-activity` se registra en `PostToolUse` y en
     `PostToolUseFailure` en un grupo propio, sin matcher (toda herramienta), `async: true` y
-    `timeout: 5`. Ningún otro hook es asíncrono: los que informan (`systemMessage`) necesitan que el
+    `timeout: 5`. Fuera de la actividad, solo la captura del prompt (que no emite nada) es asíncrona: los que informan (`systemMessage`) necesitan que el
     runtime espere su salida, y el inicio/fin de subagente conserva su registro síncrono."""
     data = json.load(open(os.path.join(HOOKS, "hooks.json"), encoding="utf-8"))["hooks"]
     for evento in ("PostToolUse", "PostToolUseFailure"):
@@ -816,8 +816,9 @@ def test_hooks_json_solo_la_actividad_es_asincrona_y_toda_herramienta_la_dispara
         assert len(act) == 1 and "matcher" not in act[0], evento
         assert [(h.get("async"), h.get("timeout")) for h in act[0]["hooks"]] == [(True, 5)], evento
     asincronos = [(ev, h["command"]) for ev, gs in data.items() for g in gs for h in g["hooks"] if h.get("async")]
-    assert sorted(ev for ev, _ in asincronos) == ["PostToolUse", "PostToolUseFailure"]
-    assert all(c.endswith(" agent-activity") for _, c in asincronos)
+    # plugin-audit-2 T-24: la captura del prompt tampoco emite nada (su stdout sería contexto): asíncrona.
+    assert sorted(ev for ev, _ in asincronos) == ["PostToolUse", "PostToolUseFailure", "UserPromptSubmit"]
+    assert all(c.endswith((" agent-activity", " user-prompt-capture.sh")) for _, c in asincronos)
     for evento in ("SubagentStart", "SubagentStop"):
         assert not any(h.get("async") for g in data[evento] for h in g["hooks"])
 

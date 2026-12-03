@@ -460,11 +460,16 @@ invokes `journal-prompt.py` (lightweight capture), without Bash; SubagentStop in
 Bash with a `python3` adapter for the selected interpreter. Missing tools produce a stderr warning
 and exit 0. The implementer and architect guards remain scoped to their agents.
 
-The three PostToolUse handlers check recognized paths before starting dependencies.
-Code edits skip documentation business code; specs and designs skip tasks.md lint
-and progress. Script patterns and exclusions remain unchanged. Incomplete or
-unknown input and multiline paths keep the existing execution path. Handlers
-remain independent.
+In Claude Code and Codex an edit starts a single PostToolUse handler, `post-edit`
+(plugin-audit-2 T-24): it marks `docs/` inside the launcher and starts `ledger-post.py`
+only when the path is a `tasks.md` under `docs/roadmap/`. Code edits start nothing else;
+specs and designs skip tasks.md lint and progress. Patterns and exclusions remain
+unchanged; incomplete or unknown input and multiline paths keep the existing execution
+path. OpenCode keeps its `post` binding with both handlers. Opt-in activity stays in its
+`async` all-tools group. `UserPromptSubmit` is `async` in Claude Code (the capture emits
+nothing); the exporter does not carry it to Codex until a test shows Codex honors it
+(manual step M-D). `SessionStart` loads each service only when what it reads exists:
+without a project, only the index.
 
 Codex caps SessionEnd at 3 s; the exporter adjusts that timeout. Claude Code has
 1.5 s by default even though this plugin declares 5 s. The internal child deadline
