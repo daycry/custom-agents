@@ -890,9 +890,9 @@ RED: `tests/test_suites_no_pytest.py::test_el_bucle_de_ci_solo_ejecuta_lo_que_py
 
 - **Descripción**: `UserPromptSubmit` es síncrono y no emite nada (`hooks/hooks.json:105-115`; 1,2-2,1 s por prompt medidos), cada edición lanza `node` por tres handlers y `SessionStart` compila 6.700 líneas de Python antes de comprobar si hay proyecto. Se marca `async`, se unen los handlers de `PostToolUse` en uno y se carga perezosamente.
 - **Changelog**: Los hooks añaden menos latencia por prompt y por edición.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 1.2h · real —
+- **Tiempo IA (ejec.)**: est. 1.2h · real 0.72h (medido)
 - **Dependencias**: T-23
 - **Archivos**: `hooks/hooks.json`, `hooks/run-hook.mjs`, `hooks/session-context.py`, `hooks/ledger-post.py`, `hooks/opencode-plugin.js`, `scripts/export-interop.py`, `interop/codex/hooks.json`, `interop/opencode/plugins/custom-agents/**`, `tests/{test_hooks_config,test_bench_hooks,test_session_context,test_export_interop}.py`, `tests/{opencode-plugin,hook-runtime,hook-budget}.test.mjs`, `docs/{,en/}INTEROP.md`, `docs/{,en/}observability.md`, `scripts/bench-hooks.py`, `tests/{test_hook_network_egress,test_hooks_shell,test_ledger_post}.py` (nota: `launches()` mide el registro; el egress fija los SHA de `run-hook.mjs` y `session-context.py`; los otros dos leían el registro viejo)
 - **Runtimes**: Claude: `async` y handler único; Codex y OpenCode: solo lo que el exportador y el adaptador soportan (ver criterio).
@@ -909,7 +909,7 @@ RED: `tests/test_suites_no_pytest.py::test_el_bucle_de_ci_solo_ejecuta_lo_que_py
 
 RED: `tests/test_hooks_config.py::test_async_prompt_{capture_does_not_hold_the_turn,one_post_edit_handler}` fallaron con AssertionError (`[None] != [True]`, handlers `mark-docs-pending.sh`+`ledger-post.py`), `tests/test_bench_hooks.py::test_turn_waits_on_no_prompt_hook_and_one_node_per_edit` con AttributeError (`launches` no existe), `tests/test_session_context.py::test_lazy_loading_*` (5 casos) con AssertionError (carga journal/progress/knowledge sin proyecto), `test_export_interop.py::test_codex_hooks_solo_eventos_que_dispara` (2 handlers) y `hook-runtime.test.mjs` «post-edit is the single edit handler» (`unknown hook`) · 2026-12-03.
 
-Evidencia (2026-12-03): `UserPromptSubmit` `async` (Claude; el exportador lo quita en Codex, M-D pendiente); un único handler `post-edit` (marca `docs/` en el launcher y lanza `ledger-post.py` solo con un `tasks.md`); `session-context.py` carga journal/progress/knowledge solo si existe lo que leen. Medido (Windows, bench-hooks, 8 muestras): `launches()` turno de prompt 1 → 0 síncronos (captura 1.349 → 1.131 ms, ya en segundo plano); edición 2 → 1 `node` síncronos (`mark-docs` 996 + `ledger-post` 1.593 ms → `post-edit` 884 ms); `SessionStart` sin proyecto 621 → 421 ms (pareado, 16). Verificación: `-k async_prompt` 2 passed; bench+session_context+export_interop 192 passed; egress 90 passed; puertas de runtimes 154 passed, `export-interop --check` 88 al día; node opencode-plugin/hook-runtime/hook-budget/post-preflight/docs-marker/codex-native-install 315 pass.
+Evidencia (2026-12-03): `UserPromptSubmit` `async` (Claude; el exportador lo quita en Codex, M-D pendiente); un solo handler `post-edit` (marca `docs/` en el launcher; `ledger-post.py` solo con un `tasks.md`); `session-context.py` carga journal/progress/knowledge solo si existe lo que leen. Medido (Windows, bench-hooks): `launches()` prompt 1 → 0 síncronos; edición 2 → 1 `node` síncronos (996 + 1.593 ms → 884 ms); `SessionStart` sin proyecto 621 → 421 ms (pareado). Windows: `-k async_prompt` 2 passed; bench+session_context+export_interop 192; egress 90; runtimes 154, `--check` 88 al día; node 315 pass (installer cortado por mi `timeout` de 1.200 s). Linux (`docker --init`, no root, `0684e02`): pytest 438 passed; node 376 pass/0 fail, installer incluido.
 
 ### T-25 — Retirar los cuatro alias shell de hooks y apuntar sus tests al lanzador (4.2)
 
