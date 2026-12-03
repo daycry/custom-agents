@@ -628,24 +628,50 @@ def filas_pendientes_de_tarea(secciones, tarea):
 # con su fase cerrada (`ledger-archive.py --fases-cerradas`). Su linea de `## Historial archivado`
 # termina en `· veredicto final: T-NN aprobado (intento N), ...`: sin esta lectura, una tarea
 # cerrada sin ninguna seccion viva quedaba «sin evidencia» para `jira-flow aprobado` y su
-# numeracion de intentos volvia a 1 en `ledger-write review`.
+# numeracion de intentos volvia a 1 en `ledger-write review`. T-44-fix1: solo cuenta un puntero
+# con el formato EXACTO que escribe el archivo y cuyo SHA-256 figura en el `execution-history.md`
+# de la misma carpeta (`leer_historial`); sin acceso al historico, ningun puntero cuenta.
 _HISTORIAL_ARCHIVADO_RE = re.compile(r"^##[ \t]+Historial archivado[ \t]*$")
-_VEREDICTO_FINAL_RE = re.compile(r"[ \t]\u00b7[ \t]+veredicto final:[ \t]+(.+?)[ \t]*$")
-_VEREDICTO_TAREA_RE = re.compile(r"^(T-[0-9]+)[ \t]+(aprobado|cancelado)[ \t]+\(intento[ \t]+([0-9]+)\)$")
+_PUNTERO_VEREDICTO_RE = re.compile(
+    r"^- [0-9]{4}-[0-9]{2}-[0-9]{2} · «.+» → "
+    r"\[execution-history\.md\]\(execution-history\.md\) · SHA-256 `([0-9a-f]{64})` · "
+    r"veredicto final: (T-[0-9]+ (?:aprobado|cancelado) \(intento [0-9]+\)"
+    r"(?:, T-[0-9]+ (?:aprobado|cancelado) \(intento [0-9]+\))*)$")
+_VEREDICTO_TAREA_RE = re.compile(r"^(T-[0-9]+) (aprobado|cancelado) \(intento ([0-9]+)\)$")
+_HISTORIAL_MAX = 128 * 1024 * 1024
 
 
-def veredictos_archivados(texto):
-    """{tarea: {"veredicto", "intento"}} de las lineas `- ... · veredicto final: ...` de la seccion
-    `## Historial archivado` (fuera de vallas). Una tarea repetida conserva su intento mas alto."""
+def leer_historial(ruta_ledger):
+    """Texto de `execution-history.md` junto a `ruta_ledger`, o None si no existe, es un enlace,
+    pasa de 128 MiB o no se puede leer como UTF-8 (sin historico, ningun puntero cuenta)."""
+    ruta = os.path.join(os.path.dirname(os.path.abspath(ruta_ledger)), "execution-history.md")
+    try:
+        if os.path.islink(ruta) or not os.path.isfile(ruta) or os.path.getsize(ruta) > _HISTORIAL_MAX:
+            return None
+        with open(ruta, "rb") as fh:
+            return fh.read(_HISTORIAL_MAX + 1).decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def veredictos_archivados(texto, historial):
+    """{tarea: {"veredicto", "intento"}} de los punteros de `## Historial archivado` (fuera de
+    vallas) con el formato exacto del archivo y cuyo SHA-256 aparece como `SHA-256 del bloque`
+    en `historial` (texto de `execution-history.md`; None → {}). Una tarea repetida conserva su
+    intento mas alto."""
     out = {}
+    if not historial:
+        return out
     dentro = False
     for ln in sin_vallas(texto).splitlines():
         if ln.startswith("## "):
             dentro = bool(_HISTORIAL_ARCHIVADO_RE.match(ln))
             continue
-        marca = _VEREDICTO_FINAL_RE.search(ln) if dentro and ln.startswith("- ") else None
-        for item in (marca[1].split(",") if marca else ()):
-            v = _VEREDICTO_TAREA_RE.match(item.strip())
+        marca = _PUNTERO_VEREDICTO_RE.match(ln) if dentro else None
+        if not marca or f"SHA-256 del bloque: `{marca[1]}`." not in historial:
+            continue
+        for item in marca[2].split(", "):
+            v = _VEREDICTO_TAREA_RE.match(item)
             if v and (v[1] not in out or int(v[3]) > out[v[1]]["intento"]):
                 out[v[1]] = {"veredicto": v[2], "intento": int(v[3])}
     return out

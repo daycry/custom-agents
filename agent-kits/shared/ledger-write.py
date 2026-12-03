@@ -316,8 +316,11 @@ def transform(text, parsed, args):
     if any(section["cabecera"] == header for section in sections):
         return text
     prior = LINT.ultimo_intento_para(sections, set(tasks))
-    # T-44: a task whose reviews were archived with its closed phase keeps its numbering.
-    archived = [v["intento"] for task, v in LINT.veredictos_archivados(text).items() if task in tasks]
+    # T-44: a task whose reviews were archived with its closed phase keeps its numbering; only a
+    # pointer whose SHA-256 is in this folder's execution-history.md counts (T-44-fix1).
+    history = LINT.leer_historial(args.path)
+    archived = [v["intento"] for task, v in LINT.veredictos_archivados(text, history).items()
+                if task in tasks]
     prior = max([prior or 0, *archived]) or None
     need(args.attempt == (prior or 0) + 1, "review_sequence", 1)
     text = set_states(text, parsed, {task: "en-revision" for task in tasks

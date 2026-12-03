@@ -844,7 +844,8 @@ def test_fase_cerrada_fix1_gap1_veredicto_del_puntero_sale_de_la_seccion_no_del_
 
 
 def _ledger_con_puntero(tmp, sha, historial, linea=None):
-    carpeta = _carpeta(tmp, ledger_fc(t01_abierta=True) + "\n## Historial archivado\n\n" + (
+    sin_revisiones = FC_CABECERA.format(e01="en-progreso", x01=" ", c01="", f1=1)
+    carpeta = _carpeta(tmp, sin_revisiones + "\n## Historial archivado\n\n" + (
         linea or f"- 2026-01-05 · «Revisión de dos lentes — intento 7: Fase 9 (T-02)» → "
                   f"[execution-history.md](execution-history.md) · SHA-256 `{sha}` · "
                   f"veredicto final: T-02 aprobado (intento 7)") + "\n")
@@ -868,6 +869,7 @@ def test_fase_cerrada_fix1_gap2_puntero_inventado_no_cuenta_como_veredicto():
         texto = leer(path).decode("utf-8")
         for m in (mod, jf, tb):
             assert m.veredictos_archivados(texto, m.leer_historial(path)) == esperado, m
+        assert jf.evidencia_aprobado(texto, ["T-02"], True, jf.leer_historial(path))[0]["intento"] == 7
         # SHA inventado (no está en el histórico) → no cuenta
         _, path = _ledger_con_puntero(os.path.join(tmp, "inv"), "b" * 64, hist)
         texto = leer(path).decode("utf-8")
