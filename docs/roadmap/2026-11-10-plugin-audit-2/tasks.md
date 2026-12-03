@@ -1301,6 +1301,17 @@ RED: `agent-kits/shared/test_ledger_archive.py -k fase_cerrada` falló con 7 fai
 - 2026-11-27 · «Revisión de dos lentes — intento 3: Fase 6 (T-42) — verificación del fix2 (T-42)» → [execution-history.md](execution-history.md) · SHA-256 `084a20e234827cdc2ba8bc67377e36e1117fcc5dc40f0b5c35ef55075d2ccdb2`
 - 2026-11-27 · «Revisión de dos lentes — intento 1: Fase 3 (T-18, T-19, T-22) — tanda B2 (T-18, T-19, T-22)» → [execution-history.md](execution-history.md) · SHA-256 `4cdd7e2d24f95f929c0b440a8ee8a2d61724d1277b453e7d422087a4e91f88a6`
 - 2026-12-03 · «Revisión de dos lentes — intento 1: Fase 2 y Fase 6 (T-41, T-43) — restos retirados y roadmap-sync con roadmaps ajenos (T-41, T-43)» → [execution-history.md](execution-history.md) · SHA-256 `08c3fc63f3ab5cbdc4484e124b7adfd2bfea1bf29510377f4cc7bebc08a8d212`
+- 2026-12-03 · «Revisión de dos lentes — intento 2: Fase 2 y Fase 6 (T-41, T-43) — verificación del fix1 (T-41, T-43)» → [execution-history.md](execution-history.md) · SHA-256 `9354b17253d6ff1064c33fd9ffa11c411277d10be357202dbb95b853725385af`
+- 2026-12-03 · «Revisión de dos lentes — intento 20: Fase 4 (T-23) — verificación del fix24 y medida emparejada — ciclo 7, abierto con OK del usuario: «Sí, ciclo nuevo para T‑23» (T-23)» → [execution-history.md](execution-history.md) · SHA-256 `4acc16cf51fc4df5d72a4786e5d68f5f1dfa9e12bd61279f09b4e674c911d9f2`
+- 2026-12-03 · «Revisión de dos lentes — intento 2: Fase 2 (T-08, T-09, T-10, T-11) — 2 Important, 5 Minor (corrección: fix2)» → [execution-history.md](execution-history.md) · SHA-256 `299a2b971e0ccecb39b87c5de6669dc9f66b24b13f3b5af137e4760b6f163389` · veredicto final: T-09 aprobado (intento 2)
+- 2026-12-03 · «Revisión de dos lentes — intento 3: Fase 2 (T-08, T-10, T-11) — verificación final del fix2: 0 Critical, 0 Important, 1 Minor (deuda aceptada); Fase 2 cerrada» → [execution-history.md](execution-history.md) · SHA-256 `cf6b3dc9b0d68a501066d333e51b320e7b3c665b8b6c2b034ec173e36055c045` · veredicto final: T-08 aprobado (intento 3), T-10 aprobado (intento 3), T-11 aprobado (intento 3)
+- 2026-12-03 · «Revisión de dos lentes — intento 1: Fase 3 (T-12, T-13, T-14, T-20, T-21) — tanda A: 5 Important, 5 Minor (corrección: fix1)» → [execution-history.md](execution-history.md) · SHA-256 `535c22851e9b25e3b908f249d7bd15f9dd30f4d6b19470e8e5201961ce173cfb` · veredicto final: T-12 aprobado (intento 1)
+- 2026-12-03 · «Revisión de dos lentes — intento 2: Fase 3 (T-13, T-14, T-20, T-21) — verificación del fix1: 2 Important, 8 Minor (corrección: fix2)» → [execution-history.md](execution-history.md) · SHA-256 `8a947be0de7372ee1a481bb47eef881e43a3b811aac82162982f6e630017c616` · veredicto final: T-13 aprobado (intento 2), T-20 aprobado (intento 2)
+- 2026-12-03 · «Revisión de dos lentes — intento 4: Fase 3 (T-14, T-21) — verificación del fix3: 0 Critical, 0 Important, 3 Minor (deuda aceptada); tanda A cerrada» → [execution-history.md](execution-history.md) · SHA-256 `1d5d7744b4c20a35cefa0517c6574d57c25b62927034f73b279f4c0b9821939f` · veredicto final: T-21 aprobado (intento 4)
+- 2026-12-03 · «Revisión de dos lentes — intento 4: Fase 3 (T-40) — verificación del fix3 — ciclo 2, abierto con OK del usuario: «Lista blanca + medir Codex» (T-40)» → [execution-history.md](execution-history.md) · SHA-256 `532c2986bcdc8079b9c0bde2c13fc0da7388aa12dc67f55fe05c2719e41c7493` · veredicto final: T-14 aprobado (intento 4)
+- 2026-12-03 · «Revisión de dos lentes — intento 8: Fase 3 (T-40) — verificación del fix7 (T-40)» → [execution-history.md](execution-history.md) · SHA-256 `91a3c1031e75aa2b9f29559d7e338a2d83b41dd8a033945c2dabd43076f14581` · veredicto final: T-40 aprobado (intento 8)
+- 2026-12-03 · «Revisión de dos lentes — intento 2: Fase 3 (T-15, T-16, T-17) — tanda B1, verificación del fix1 (T-15, T-16, T-17)» → [execution-history.md](execution-history.md) · SHA-256 `88994310f2f8f1d86e39f4ef5d89514ea6acee66cf51ac5284f7b8597b49f571` · veredicto final: T-15 aprobado (intento 2), T-16 aprobado (intento 2), T-17 aprobado (intento 2)
+- 2026-12-03 · «Revisión de dos lentes — intento 2: Fase 3 (T-18, T-19, T-22) — tanda B2, verificación del fix1 (T-18, T-19, T-22)» → [execution-history.md](execution-history.md) · SHA-256 `bebd90684f2779641ae1cacaaf5b9a0e69887ac4cbcd856d07aaa00ff237463c` · veredicto final: T-18 aprobado (intento 2), T-19 aprobado (intento 2), T-22 aprobado (intento 2)
 
 
 ## Revisión de dos lentes — intento 18: Fase 1 (T-06, T-07, T-23) — verificación dirigida del fix17: 4 Important, 13 Minor
@@ -1360,119 +1371,6 @@ Lente C dirigida sobre `8bc0009..36eb2f3` (fix25), con el criterio de cierre del
 
 **Fase 1 cerrada (2026-11-20)** según el criterio del usuario: 0 Critical y 0 Important tras los intentos 19 (fix24), 20 (fix25) y 21; la deuda aceptada son los residuales de los gaps 15 y 16 del intento 19 y los gaps 1 y 2 de este intento.
 
-## Revisión de dos lentes — intento 2: Fase 2 (T-08, T-09, T-10, T-11) — 2 Important, 5 Minor (corrección: fix2)
-
-Lentes B+C dirigidas sobre `36eb2f3..e0e7afb`. Cada gap verificado; ninguno rebatido. RED `2ad7a6e` · GREEN `de7efe1`. Verificación: `skills/knowledge-services/scripts` 76 passed; panel+doctor+capabilities+notas 361 passed/2 skipped (+ `test_f4fix2_misc` tras fijar la cifra 11.719 de `doctor-reference.md` en TOKEN-EFFICIENCY ES/EN: 9 passed); `tests/test_sync_write_gate.py` 13 passed; `test_project_pieces`+`test_project_extensions_skill`+`test_skill_size`+`test_export_skills` 223 passed/1 skipped; `test_console_encoding -k project-` 11 passed; lint 0 errores; evals 0 errores; export-interop `--check` 88 al día; `ledger-lint` 0 incoherencias.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | Temporales del adaptador siguen enlaces (CWE-59/73) | T-10 | `mkstemp` + rechazo de destinos enlazados | tests de enlace; 76 passed |
-| 2 | Important | `description` multilínea sin sangrar: verde falso | T-11 | skill + aviso en `project-pieces.py` | 2 tests + 223 passed |
-| 3 | Minor | CA-05: `--backend=x` y cadenas | T-08 | normaliza y trocea la cadena | 2 mutantes muertos |
-| 4 | Minor | `type` crudo en `/doctor` | T-09 | `_sanear_detalle` | RED/GREEN |
-| 5 | Minor | Alcance de `/doctor` mal documentado | T-08 | doc ES/EN + fila | test de fila |
-| 6 | Minor | `_tipos_retirados` degrada sin aviso | T-08 | formas literales + aviso | 9 tests |
-| 7 | Minor | Adaptador rechaza `\\?\` y clave hostil bloquea | T-10 | normaliza y ignora con aviso | 2 tests |
-
-## Revisión de dos lentes — intento 3: Fase 2 (T-08, T-10, T-11) — verificación final del fix2: 0 Critical, 0 Important, 1 Minor (deuda aceptada); Fase 2 cerrada
-
-Lente C (+B sobre los dos Important) dirigida sobre `df2c60e..bef4844`, con el criterio de cierre del usuario (2026-11-20). Important 1 (temporales del adaptador): cerrado; sondas en Windows con hardlinks y junctions (destino, `manifest.json`, `manifest.pending.json`, `dir` y subdirectorio enlazados, `revoke`/`rebuild`): ninguna escritura ni borrado fuera de `dir`; symlink real no verificable en esta máquina (WinError 1314), cubierto por `realpath`/`islink` en lectura. Important 2 (descripción multilínea): cerrado; las 5 plantillas YAML con `:`, `#`, comillas, tabulador, línea vacía, `>-` irregular, CRLF y BOM salen completas y sin aviso; la continuación sin sangrar da `partial` con 5 avisos; 0 falsos positivos sobre 59 piezas reales del repo y 40 proyectos generados. 16 tests dirigidos verdes.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | El aviso de línea sin clave no salta si la continuación sin sangrar empieza por `Palabra:` o `- ` (`_FRONTMATTER_LINE` la toma por clave o lista): verde truncado | T-11 | deuda aceptada por el usuario (2026-11-20, criterio de cierre): brecha residual del detector; la defensa principal es la regla de una sola línea de la skill | agent-kits/shared/project-pieces.py:190, :235 |
-
-**Fase 2 cerrada (2026-11-20)** según el criterio del usuario: 0 Critical y 0 Important tras los intentos 1 (fix1), 2 (fix2) y 3; deuda aceptada: el gap 1 de este intento. Pendiente del usuario: M-B (T-11).
-
-## Revisión de dos lentes — intento 1: Fase 3 (T-12, T-13, T-14, T-20, T-21) — tanda A: 5 Important, 5 Minor (corrección: fix1)
-
-Lentes A+B+C+D (Claude Opus 5.5, esfuerzo alto) sobre `ab7eeb2..4893637`; C por `hooks/session-context.*` y el flujo de `phase3-subagents.md:20`, D por `scripts/export-interop.py` (D: sin hallazgos). Criterios de A: todos ✓ salvo T-14 «la Lente A recibe la fase» (✗ parcial) y T-21 en lo instalado. T-15..T-19 y T-22 siguen en borrador (tanda B).
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | El prompt literal de la Lente A sigue mandando revisar «contra `improvement-plan.md` y `tasks.md`» y `reviewer.md` lista `tasks.md`: el revisor abre el ledger entero y el ahorro no se da | T-14 | corregido (fix1, f627de3) | `skills/adversarial-review/references/lens-prompts.md:17`; `agents/reviewer.md:72` |
-| 2 | Important | Huérfano `interop/opencode/commands/confluence-pull.md` (fuente retirada en T-03) con cabecera «ORQUESTA» y mapa de roles; `export-interop.py --check` no detecta generados sin fuente y el instalador copia la carpeta entera | T-21 (origen T-03) | corregido (fix1, f627de3) | `interop/opencode/commands/confluence-pull.md:8-9`; `install/providers.mjs:531` |
-| 3 | Important | `tests/test_hooks_shell.py` sigue exigiendo `Comandos:`/`Agentes:`/caché del índice a `session-context.sh` en runtime `claude` (por defecto): se salta en Windows y falla en la CI de Linux | T-20 | corregido (fix1, 31e26a7) | `hooks/session-context.sh:195-196` frente a `tests/test_hooks_shell.py:270,274,278,296,930,944,1058`; reproducido |
-| 4 | Important | `despacha_agentes` solo ve un rol entre acentos graves: `/spec-drift` («subagente de contexto fresco», lotes de 3) pierde la traducción a `spawn_agent`/`subagent`; tampoco ve «los agentes `x`», «Llama al `planner`», «Pasa … a `implementer`», «Despacha … al `reviewer`», «Handoff a `qa`» | T-21 | corregido (fix1, f627de3) | `scripts/export-interop.py:121-127`; `commands/spec-drift.md:19` → `False` |
-| 5 | Important | `--fase` corta la sección en cualquier `## ` aunque esté dentro de un bloque cercado (y toma un `## Fase N` citado como inicio): tareas y criterios omitidos con exit 0 | T-14 | corregido (fix1, f627de3) | `agent-kits/shared/task-brief.py:1566-1567,1580-1581`; reproducido (64 KB y 70 KB CRLF) |
-| 6 | Minor | La vista de fase entra en el prompt de la Lente A sin delimitadores ni `_neutraliza_encabezados` (CWE-1427) | T-14 | corregido (fix1, f627de3) | `task-brief.py:1578-1586` |
-| 7 | Minor | Aviso con unidades mezcladas (`//1024` frente a `//1000`: «58 KB (aviso a 60 KB)»); umbral en texto CRLF→LF frente a `getsize`; `--fase` ignora `--umbral-bytes`; `--umbral-bytes` ≤ 0 sin validar | T-14 | corregido (fix1, f627de3) | `ledger-lint.py:912-919`; `task-brief.py:1572-1575` |
-| 8 | Minor | k11: T-20 cerrada sin los evals reales de activación (`evals/run.py`) ni acción del usuario | T-20 | corregido por el orquestador (`4e3d58a`): M-C del plan los incluye | `tasks.md` (T-20, k11) |
-| 9 | Minor | `FLOWS.md` (ES/EN) sigue diciendo índice completo en todos los runtimes; `--fase` falta en `agent-kits/shared/README.md` y en E8 de `CONTRACTS.md` | T-20, T-14 | corregido (fix1, f627de3) | `docs/FLOWS.md:547`; `agent-kits/shared/README.md:59`; `docs/agents/CONTRACTS.md:79` |
-| 10 | Minor | `skill-index.py --solo-cabecera --json` imprime texto plano | T-20 | corregido (fix1, f627de3) | `agent-kits/shared/skill-index.py:443-445` |
-
-## Revisión de dos lentes — intento 2: Fase 3 (T-13, T-14, T-20, T-21) — verificación del fix1: 2 Important, 8 Minor (corrección: fix2)
-
-Lentes A+B+C (Claude Opus 5.5, esfuerzo alto) sobre `c40fd0f..e072004` (fix1 de Codex gpt-6.2-sol). D no se relanza: la Lente B midió `despacha_agentes` ampliada (lineal, 700 KB → 3,1 s). Del intento 1 quedan ✓ los gaps 2, 3, 4, 5 (escenario original), 6, 7 y 10; los gaps 1 y 9 están corregidos en contenido, pero sin test (gap 2 de abajo). Confirmado: el borrado de generados sin fuente de `export-interop.py` no sigue junctions, enlaces ni hardlinks, y el instalador no borra nada.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | `_lineas_con_fence` abre y cierra el cercado con cualquier ```/~~~ sin mirar carácter ni longitud (CommonMark), mientras `ledger-lint` sí lo hace (`sin_vallas`). Un cercado de 4 acentos con otro dentro sigue ocultando tareas y criterios con exit 0; `~~~` con ```` ```python ```` dentro deja el cercado abierto hasta el final; un cercado sin cerrar antes de `## Fase N` da exit 1 | T-14 | corregido (fix2, 04d719b; test `test_fix2_gap1_cercados_y_reparto_por_fase_como_ledger_lint`) | `agent-kits/shared/task-brief.py:267-278` (usa `:1573-1575`); reproducido (`scratchpad/probe_fase.py`) |
-| 2 | Important | Los gaps 1 y 9 del intento 1 constan `corregido` sin un test dedicado que los nombre: si el prompt de la Lente A vuelve a pedir `tasks.md`, nada falla | T-13, T-14, T-20 | corregido (fix2, 04d719b; test `test_intento1_gap1_lente_a_y_reviewer_piden_la_vista_de_fase`, `test_intento1_gap9_flujos_documentan_el_indice_por_runtime`, `test_intento1_gap9_contratos_documentan_la_vista_de_fase`) | `docs/CONSTITUTION.md:13`; `skills/adversarial-review/references/lens-prompts.md:17`; `agents/reviewer.md:72-75` |
-| 3 | Minor | Las marcas INICIO/FIN de la vista de fase se pueden falsificar desde el ledger (sin prefijo `> ` ni escape del literal de cierre); también cuando la vista es el ledger entero (CWE-1427) | T-14 | corregido (fix2, 04d719b; test `test_fix2_gap3_marcas_del_ledger_quedan_dentro_de_la_cita`) | `task-brief.py:1596-1598`, `:352`; reproducido (`scratchpad/lc2`) |
-| 4 | Minor | `_neutraliza_encabezados` escapa también dentro de bloques de código (`# comentario` → `\# comentario`) | T-14 | corregido (fix2, 04d719b; test `test_fix2_gap4_neutraliza_encabezados_solo_fuera_de_cercados`) | `task-brief.py:352-360` |
-| 5 | Minor | `despacha_agentes`: falsos positivos con negaciones y descripciones («no usa subagentes», «Sin subagentes en paralelo», «el formato de los agentes `planner` y `qa`», un bloque con `subagent_type:`, «pasa a la fase … `qa`»); falsos negativos con preguntas y gerundios («¿Despacho al `reviewer`?», «delegando al `planner`») | T-21 | corregido (fix2, 04d719b; test `test_fix2_gap5_distingue_despachos_de_descripciones_y_negaciones`) | `scripts/export-interop.py:125-131`, `:341-362`; `scratchpad/probe_desp.py` |
-| 6 | Minor | `--check` imprime sin sanear el nombre de un generado obsoleto (`OBSOLETO %s`; CWE-150/117) | T-21 | corregido (fix2, 04d719b; test `test_fix2_gap6_check_sanea_el_nombre_obsoleto_simulado`) | `scripts/export-interop.py:836` → `:959` |
-| 7 | Minor | El «modo sin plan» de la Lente A manda sustituir un texto que el fix1 eliminó | T-14 | corregido (fix2, 04d719b; test `test_fix2_gap7_modo_sin_plan_sustituye_el_texto_vigente_de_lente_a`) | `lens-prompts.md:18` |
-| 8 | Minor | La evidencia original de T-21 (11 de 15, −7.656/−7.238, GREEN `e8cceba`) se reescribió en su sitio en vez de añadirse al bloque fix1 | T-21 | corregido (fix2, 04d719b; test `test_fix3_gap1_t21_conserva_medidas_y_traza_del_intento2`) | `tasks.md` (T-21, Evidencia) |
-| 9 | Minor | Entradas de CHANGELOG como «Fixed» de funciones nunca publicadas, declaradas solo en T-21; `changelog-sync` saltará la iniciativa al cerrarla porque `plugin-audit-2` ya aparece en `[Unreleased]` | T-14, T-21 | corregido (fix2, 04d719b; test `test_fix2_gap9_changelogs_bilingues_en_changed_y_trazados_por_tarea`) | `CHANGELOG.md:14-17`, `CHANGELOG.es.md:14-17`; `skills/changelog-sync/SKILL.md:103` |
-| 10 | Minor | La vista `--fase` excluye las secciones `## Revisión … intento N` de esa fase y no lleva números de línea: la Lente A abre el ledger para ver la tabla anterior o citar | T-14 | corregido (fix2, 04d719b; test `test_fix2_gap10_vista_incluye_intentos_en_orden_con_rangos_y_ahorra_50_por_ciento`) | `task-brief.py:1558-1598` |
-
-## Revisión de dos lentes — intento 4: Fase 3 (T-14, T-21) — verificación del fix3: 0 Critical, 0 Important, 3 Minor (deuda aceptada); tanda A cerrada
-
-Ciclo nuevo autorizado por el usuario el 2026-11-23 («fix3 corto y cierro»). Lentes A y B+C (Claude Opus 5.5, esfuerzo alto) sobre `ea18413..cd5c270` (fix3 de Codex gpt-6.2-sol). Gaps 1, 2, 4, 5 y 7 del intento 3 ✓, cada uno con su test dedicado (`docs/CONSTITUTION.md:13`); RED `457e0e8` (27 failed) antes del GREEN `4369db5`; 595 tareas reales sin diferencias no buscadas; `export-interop --check` 88 al día; `--diet-check` 0 párrafos perdidos.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | `_neutraliza_encabezados` restaura parejas de cercado dentro de una lista que vuelve a la columna 0 o de un bloque HTML (`<!--`, `<pre>`), donde CommonMark no las ve como cercado: un `## Contrato de retorno` sale crudo en la cita (CWE-1427; misma clase del gap 2, se cerraría con lista blanca) | T-14 | deuda aceptada por el usuario (2026-11-23, criterio de cierre) | `agent-kits/shared/task-brief.py:361-371`; `scratchpad/r4/neut5.py` |
-| 2 | Minor | La excepción de «verde» de `despacha_agentes` solo acepta `` `X` verde `` literal: «Pasa a `qa` en verde/**verde**/(verde)» → True (latente: no cambia ninguno de los 15 comandos) | T-21 | deuda aceptada por el usuario (2026-11-23, criterio de cierre) | `scripts/export-interop.py:147` |
-| 3 | Minor | La excepción `nunca\b(?!\s+bloquea\s*:)` está hecha a medida de la frase del test: «Nunca degrada: despacha al `qa`» → False (latente) | T-21 | deuda aceptada por el usuario (2026-11-23, criterio de cierre) | `scripts/export-interop.py:162-163` |
-
-**Tanda A de la Fase 3 cerrada (2026-11-24)** según el criterio del usuario: 0 Critical y 0 Important tras los intentos 1 (fix1), 2 (fix2), 3 (fix3) y 4. La deuda aceptada son los gaps 3, 6 y 8 del intento 3 y los 3 Minor de este intento. Los estados de T-12, T-13, T-14, T-20 y T-21 los reconcilia la herramienta de T-40.
-
-## Revisión de dos lentes — intento 4: Fase 3 (T-40) — verificación del fix3 — ciclo 2, abierto con OK del usuario: «Lista blanca + medir Codex» (T-40)
-
-**Veredicto del plugin**: gaps (T-40)
-Lentes A y B (Claude Opus 5.5, esfuerzo alto) sobre `ebd9ad6..5eace02` (fix3 de Codex gpt-6.2-sol). Gap 2 ✓ (el test mata el mutante `return null`); gap 4 ✓ (Codex y OpenCode medidos sin falso «medido», privacidad: solo contadores, `fuente_id` en hash; la sesión del fix3 midió 22.483.064 tokens y 0,57 h); el «0,01 h» del fix2 marcado sin medir; RED `e3476b2` (39 failed) antes del GREEN; `a19989f` refactor sin cambio de conducta. Gap 1 ✓ en las formas de la lista blanca, salvo el gap 1 de abajo.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | Una celda no reconocida pierde los IDs que nombra: su alcance es cabecera ∪ filas reconocidas, sin los `T-NN` de la propia celda; el fix3 cambió la expectativa del test del fix2 a `None` y borró «si la nota es ambigua, también cuentan sus IDs» de `ledger-write.md` (puerta relajada, falla abierto). En el ledger real de panel-redesign T-16 deja de estar bloqueada | T-40 | corregido (fix4, `4f9b3ea`; test `test_fix4_gap1_ambiguous_cell_blocks_its_ids_and_section`) | `ledger-lint.py:310-332,380-404` (y copias en `task-brief.py`, `jira-flow.py`); `test_ledger_write_transitions.py:266-269`; `ledger-write.md:38-48`; `scratchpad/l4/scripts/named.py`, `scratchpad/la40-fix3-drop.py` |
-| 2 | Minor | Un rango aceptado se vuelve a expandir en cada consulta: 100 filas `T-01..T-9999` y 40 briefs → 44,4 s | T-40 | corregido (fix4, `4f9b3ea`; test `test_fix4_gap2_brief_queries_do_not_reparse_review_rows`) | `ledger-lint.py:365-367,406-408`; `scratchpad/l4/scripts/bench.py` |
-| 3 | Minor | `T-001` frente a la tarea `T-01` no se cruza con el catálogo ni avisa; `T-01–T-03–T-05` omite T-04 | T-40 | corregido (fix4, `4f9b3ea`; test `test_fix4_gap3_numeric_aliases_and_chained_ranges`) | `ledger-lint.py:349-375` |
-| 4 | Minor | Un rango en la cabecera solo cuenta como mención si la sección tiene alguna fila global (depende de una fila ajena) | T-40 | corregido (fix4, `4f9b3ea`; test `test_fix4_gap4_header_range_is_a_mention_without_rows`) | `ledger-lint.py:396-397,418-422` |
-| 5 | Minor | `_read_codex` recorre todas las sesiones de Codex en cada `close` (crece con el histórico); `CUSTOM_AGENTS_RUNTIME=codex` global hace que un close de Claude mida sesiones de Codex | T-40 | corregido (fix4, `4f9b3ea`; test `test_fix4_gap5_codex_limits_days_and_skips_stale_files`) | `usage-meter.py:626-628` y lectura de `sessions/AAAA/MM/DD/*.jsonl` |
-| 6 | Important | Rojo previo al fix3 que deja la CI en rojo: `tests/test_f4fix2_misc.py::test_f4fix2_5_*` (2 tests) — `docs/TOKEN-EFFICIENCY.md:156` dice 16.878 de `skills/adversarial-review/SKILL.md` y mide 17.691 (T-14 fix3 `4369db5` y T-40 `0599538`/`c13853e` cambiaron los ficheros sin actualizar las cifras) | T-40, T-14 | corregido (fix4, `4f9b3ea`; test `test_f4fix2_5_*`) | `docs/TOKEN-EFFICIENCY.md:156` (+ espejo EN) |
-
-
-## Revisión de dos lentes — intento 8: Fase 3 (T-40) — verificación del fix7 (T-40)
-
-**Veredicto del plugin**: limpio
-Lentes A y B (Claude Opus 5.5, esfuerzo medio) sobre `67cff01..3fa4f4d` (fix7 de Codex gpt-6.2-sol). Los cuatro gaps del intento 7 ✓ con test dedicado y rojo real (`eb4c04b`: 11 de 14 fallan); `check-handbook.py` exit 0; sin datos personales en `output/` (también en los flujos del PDF); `start`/`close` sin home guardan el marcador; tres copias idénticas; interop al día.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | Un marcador de Codex abierto antes del fix6 (sin `ventana_id`) que se cierra tras actualizar ya no prueba el índice heredado: aviso engañoso de «caché privada no disponible» y cobertura `parcial`. Solo afecta a ventanas abiertas durante la actualización | T-40 | deuda aceptada por el usuario (2026-11-20, criterio de cierre) | `agent-kits/shared/usage-meter.py:933-940` |
-
-**T-40 cerrada (2026-11-25)** según el criterio del usuario: 0 Critical y 0 Important tras 8 intentos en tres ciclos. El rediseño del registro de revisiones va a T-14 de `docs/roadmap/2026-11-24-auditoria-astra/`.
-
-
-## Revisión de dos lentes — intento 2: Fase 3 (T-15, T-16, T-17) — tanda B1, verificación del fix1 (T-15, T-16, T-17)
-
-**Veredicto del plugin**: limpio
-
-Lentes: A+B (Opus, contexto fresco, con traspaso del intento 1); C y D no aplican (`review-lens-select.py --base 54d3cd6`: sin motivos). `scope-check.py --base 54d3cd6` → solo marca `docs/roadmap/2026-11-26-kairos-memory/**` (otra iniciativa, fuera de esta revisión). Diff `54d3cd6..9f8af4a` (fix1 `647c9c0` RED, `a77c2f5` GREEN, `f59665a` ledger; `9f8af4a` cifra de T-17 por decisión del usuario). Gaps 1-8 del intento 1 verificados como corregidos (tests nuevos rojos en el árbol `647c9c0` y verdes en HEAD; mutante del gap 3 cazado). Puerta Node de la cabecera: en Linux con el entorno de la CI (`node:22`, `python`, procps, `chmod +x`, repo git) `604 tests · 571 pass · 0 fail · 33 skipped`; en Windows `installer.test.mjs` tarda 78 min con 4 rojos de procesos y tiempos (tests 30, 97, 125, 126), del entorno; la tanda no toca `install/`. Resultado: 0 Critical, 0 Important, 5 Minor.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | El test de enlaces relativos no detecta algunos formatos (espacios, `<…>`, título, definiciones de referencia, anclas, `..\`, `%20`); hoy no se escapa ninguno porque solo hay un enlace | T-16 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_dev_cycle_split.py:264-266` |
-| 2 | Minor | El aviso del gap 6 mide +628, no +666; el neto −4.817 cuadra con `context-footprint.py` | T-17 | corregido en el ledger y `testing/tokens.md` por el orquestador (`6a85d97`); `docs/TOKEN-EFFICIENCY.md:161` (ES/EN) conserva +666: deuda aceptada | `docs/TOKEN-EFFICIENCY.md:161`; `docs/en/TOKEN-EFFICIENCY.md:153` |
-| 3 | Minor | Gap 10 del intento 1 sin medidas en `testing/tokens.md` | T-15, T-16 | corregido por el orquestador (`6a85d97`) | `testing/tokens.md`, sección «Tanda B1» |
-| 4 | Minor | Nota k5 caducada y Verificación de T-16 que esperaba «≈10 KB menos» | T-16, T-17 | corregido por el orquestador (`6a85d97`) | `tasks.md` (Verificación de T-16 y nota k5) |
-| 5 | Minor | La guardia `len(core) <= 23000` cuenta caracteres y el criterio se midió en bytes LF (22.999) | T-16 | deuda aceptada | `tests/test_dev_cycle_split.py:175` |
-
-**Tanda B1 de la Fase 3 cerrada (2026-11-26)** según el criterio del usuario: 0 Critical y 0 Important tras los intentos 1 (fix1) y 2. Deuda aceptada: gap 9 del intento 1 y gaps 1, 2 (texto de TOKEN-EFFICIENCY) y 5 de este intento.
-
 ## Revisión de dos lentes — intento 4: Fase 6 (T-42) — verificación del fix3 — ciclo 2, abierto con OK del usuario: «Ciclo nuevo con fix3 acotado» (T-42)
 
 **Veredicto del plugin**: limpio
@@ -1489,37 +1387,6 @@ Lentes: A+B+C (Opus, con traspaso del intento 3). C añadida por el orquestador 
 
 **T-42 cerrada (2026-11-27)** según el criterio del usuario: 0 Critical y 0 Important tras 4 intentos en dos ciclos (el 2.º abierto con «Ciclo nuevo con fix3 acotado»). Deuda aceptada: los 5 Minor de este intento.
 
-## Revisión de dos lentes — intento 2: Fase 3 (T-18, T-19, T-22) — tanda B2, verificación del fix1 (T-18, T-19, T-22)
-
-**Veredicto del plugin**: limpio
-
-Lentes: A+B+C (Opus, con traspaso del intento 1). C por `review-lens-select.py --base cf650e9` (flujo `task-brief.py:284`: `dev.json` → brief) y por decisión del orquestador (cambio de `guardrail-check.py`). Diff `cf650e9..ffe304f`. Gaps 1-8 del intento 1 verificados (`test_b2_fix1.py` 14 failed en `a0e8484`, 26 passed en HEAD; `test_git_verification.py` 22 failed en `cf650e9` → 357 passed: causa en `3804a2a`, T-06 fix25, corregida en `guardrail-check.py` sin tocar el test). Lente C: ~90 órdenes de evasión y git 2.53 real con pre-commit: ninguna se salta los hooks. Linux: suites de la guardia `1117 passed`. Puerta Node en Linux: 11 rojos de árboles de procesos y plazos (tests 36, 284, 285, 534, 536, 537, 548, 566, 569, 570, 572) que salen IGUAL en el control `0d00e2e` (antes `0 fail`): cambio del entorno Docker de la máquina, no del diff (que no toca hooks, procesos ni el instalador). Resultado: 0 Critical, 0 Important, 6 Minor.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | Evidencias de criterios con las cifras previas al fix1 (15.841 → 15.855 bytes; −3.522 → −3.508) | T-19, T-22 | corregido por el orquestador (ledger) | `tasks.md` criterios de T-19 y T-22 |
-| 2 | Minor | El comentario de la lista blanca de egress dice «vacía a propósito» y ya tiene una entrada | T-19 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_hook_network_egress.py:96-98` |
-| 3 | Minor | La entrada nueva de la lista blanca de egress vale para todo el recorrido de hooks, no atada a `task-brief.py` (CWE-693; hoy no explotable) | T-19 | deuda aceptada | `tests/test_hook_network_egress.py:99-104,748` |
-| 4 | Minor | La orden del núcleo de `capability-check` omite `--cwd <paquete>` (monorepos) y el vocabulario de `--runtime` | T-18 | deuda aceptada | `agent-kits/shared/capability-check.md:25` |
-| 5 | Minor | Con `$UTSKILL` vacío, el gate de cobertura del brief sale con exit 2 y se trata como aviso: se pierde sin verse | T-19 | deuda aceptada | `agent-kits/shared/task-brief.py:126-128` |
-| 6 | Minor | `coberturaMinima: 80.0` se aplica sin brief y se descarta con brief (solo aviso; `/doctor` lo marca ❌) | T-19 | deuda aceptada | `task-brief.py:298` frente a `classic-flow.md:31` |
-
-**Tanda B2 de la Fase 3 cerrada (2026-11-27)** según el criterio del usuario: 0 Critical y 0 Important tras los intentos 1 (fix1) y 2. Deuda aceptada: gaps 2-6 de este intento. Pendiente fuera de la tanda: el entorno Docker de la máquina da 11 rojos de procesos en la puerta Node también en `0d00e2e`; confirmar con la CI real antes del cierre de la iniciativa.
-
-## Revisión de dos lentes — intento 2: Fase 2 y Fase 6 (T-41, T-43) — verificación del fix1 (T-41, T-43)
-
-**Veredicto del plugin**: gaps (T-43)
-
-Lentes: A+B (Opus, con traspaso del intento 1); C y D no aplican (`review-lens-select.py --base 001f2fe`). Diff `001f2fe..7e7ea65`. Los 12 gaps del intento 1 verificados (13 tests `t4143_fix1` rojos con el código de `001f2fe`, verdes en HEAD). Linux (implementer, `node:22-bookworm-slim`, no root): `323 passed, 1 skipped`. Resultado: 2 Important (T-43), 3 Minor. T-41 sin gaps bloqueantes.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | La regla «solo sube» de la celda Estado no recoge la excepción documentada de la tarea reabierta (el ledger sí baja `completado`→`en-progreso`): la celda queda desfasada («cerrada · ledger `completado`» → «en curso · ledger `completado`») y `--check` no lo detecta; en `001f2fe` se actualizaba (regresión del fix1) | T-43 | corregido (fix2, bcc1472; test test_t43_fix2_gap1_tarea_reabierta_rebaja_el_ledger_de_la_celda) | `agent-kits/shared/roadmap-sync.py:486` (`rango[derivado] > rango[actual]`) |
-| 2 | Important | `retro_abiertas` incluye iniciativas que `--cerrar` no puede cerrar (ledger mixto con casilla abierta → `open_tasks`; ledger > 256 KiB → `too_large`): el bloque de sesión propone en cada arranque un comando que falla | T-43 | corregido (fix2, bcc1472; test test_t43_fix2_gap2_la_sesion_no_propone_un_cierre_que_fallara) | `agent-kits/shared/roadmap-sync.py:300`; `progress-report.py:1115,1176,1194` |
-| 3 | Minor | Un token terminal en la celda (`cancelado`) nunca se corrige si la iniciativa se retoma (queda fuera del rango) | T-43 | corregido (fix2, bcc1472; test test_t43_fix2_gap3_token_terminal_se_corrige_al_retomar) | `roadmap-sync.py:482` |
-| 4 | Minor | Sin git, de `.claude/` solo se recorre `taxonomy.json`; con git también `jira.json`, `confluence.json`, `rates.json` | T-41 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_retired_backends_absent.py:37` |
-| 5 | Minor | El GREEN `6fcdfdc` reescribe la última aserción del RED del gap 9 (`--cerrar` exit 0 → exit 1 `open_tasks`) sin anotarlo en T-43 | T-43 | corregido (fix2, bcc1472; nota en T-43; test test_t4143_fix1_gap9_ledger_mixto_con_casillas_abiertas_no_se_cierra) | `agent-kits/shared/test_roadmap_sync.py:1293-1294` |
-
 ## Revisión de dos lentes — intento 3: Fase 2 y Fase 6 (T-41, T-43) — verificación del fix2 (T-41, T-43)
 
 **Veredicto del plugin**: limpio
@@ -1532,19 +1399,6 @@ Lentes: A+B+D (Opus, con traspaso del intento 2). D por `review-lens-select.py -
 | 2 | Minor | La docstring dice que `bloqueo`/`cierre_bloqueado` es «el `status` con que `--cerrar` rechazaría», pero con casillas abiertas da `casillas_abiertas` y `--cerrar` responde `open_tasks` | T-43 | deuda aceptada | `agent-kits/shared/roadmap-sync.py:376,823` |
 
 **T-41 y T-43 cerradas (2026-12-03)** según el criterio del usuario: 0 Critical y 0 Important tras 3 intentos. Deuda aceptada: gap 4 del intento 2 y los 2 Minor de este intento.
-
-## Revisión de dos lentes — intento 20: Fase 4 (T-23) — verificación del fix24 y medida emparejada — ciclo 7, abierto con OK del usuario: «Sí, ciclo nuevo para T‑23» (T-23)
-
-Escrita a mano por el orquestador: `ledger-write.py review` solo admite `--attempt` 1-9 y exige `último+1` (el último de T-23 es el 19); el estado se movió con `ledger-write.py state` (`a2e5e6a`). Lentes: A+B+D (Opus, contexto fresco). Diff `4818f4d^..96543e2` revisado tal como está en HEAD. Gaps 1-3, 12, 14-18, 21 y 25 del intento 19 verificados (RED con el código previo; mutantes de los gaps 14 y 17 cazados), salvo el gap 1 (abajo). Verificación 2: medida emparejada aceptada (35 %, mismos tests; rojos del entorno comprobados: 1.444 passed en `python:3.11-slim` con git). Resultado: 1 Important, 5 Minor.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | Gap 1 del intento 19 sin resolver: `_json` ordena las claves (`sort_keys=True`), así que una línea real empieza por `{"at":` y nunca por `{"id":"`; el filtro de `_TAIL_HEAD` solo tolera cortes de menos de 7 bytes y el test usa un `{"id":"` sintético. Con 40 bytes de una línea real cortada, `record` devuelve `ok` pero `history` y `fold_tail` dan `invalid_state`: la cola queda bloqueada hasta `state_budget` y las capturas fallan | T-23 | corregido (fix25, a32f04e; test `test_t23_fix25_gap1_un_prefijo_real_cortado_no_bloquea_la_cola`) | `agent-kits/shared/agent-activity-store.py:33,402`; `scratchpad/lb20/torn.py` |
-| 2 | Minor | Lectura cola→anillo: `plegado` solo guarda los ids del último pliegue; con 2 pliegues entre lecturas se reaplican filas (solo la vista) | T-23 | corregido (fix25, a32f04e; test `test_t23_fix25_gap2_dos_pliegues_entre_las_lecturas_no_reaplican_filas`) | `agent-activity-store.py:441,1022-1026` |
-| 3 | Minor | Sello por línea con la firma vieja si `dev.json` cambia entre `_enabled` y el cerrojo: ventanas legítimas caducan | T-23 | corregido (fix25, a32f04e; test `test_t23_fix25_gap3_el_sello_usa_la_firma_revalidada_bajo_el_cerrojo`) | `agent-activity-store.py:931,509-524,434-436` |
-| 4 | Minor | `StateIO.append` reabre el fichero para leer 1 byte dentro del cerrojo en cada append (~+12 ms p50) | T-23 | corregido (fix25, a32f04e; test `test_t23_fix25_gap4_el_append_no_reabre_el_fichero_dentro_del_cerrojo`) | `agent-kits/shared/local-state.py:147-152` |
-| 5 | Minor | La traza del intento 19 dice «solo el residual teórico del gap 15»; la fila 16 y el intento 21 dicen 15 y 16 | T-23 | deuda aceptada (registro histórico; la fila 16 es la fuente) | `tasks.md` intento 19 |
-| 6 | Minor | El cierre de T-23 decía «falta la medida emparejada» y la Evidencia solo citaba la medida vieja | T-23 | corregido por el orquestador (nota de cierre actualizada con la medida final) | `tasks.md` T-23 |
 
 ## Revisión de dos lentes — intento 21: Fase 4 (T-23) — verificación del fix25 (T-23)
 
