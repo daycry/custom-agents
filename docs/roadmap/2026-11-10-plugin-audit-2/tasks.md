@@ -43,8 +43,8 @@ changelog: Changed
 | Fase 3 — Tokens | 12 | 12 | 100.0% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
 | Fase 4 — Simplificación del código | 1 | 8 | 12.5% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
 | Fase 5 — Alcance y entrenamiento | 0 | 5 | 0% | 0 / 26h | 0 / 6.5h | 0 / 1.62h | 0 / 1800k |
-| Fase 6 — Higiene del roadmap | 2 | 5 | 40.0% | 0 / 10h | 0 / 2.5h | 0 / 0.62h | 0 / 750k |
-| **TOTAL** | **27** | **43** | **62.8%** | **0 / 154.5h** | **0 / 40.1h** | **0 / 10.02h** | **0 / 10470k** |
+| Fase 6 — Higiene del roadmap | 2 | 6 | 33.3% | 0 / 10h | 0 / 2.5h | 0 / 0.62h | 0 / 750k |
+| **TOTAL** | **27** | **44** | **61.4%** | **0 / 154.5h** | **0 / 40.1h** | **0 / 10.02h** | **0 / 10470k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -1245,6 +1245,24 @@ RED: `agent-kits/shared/test_roadmap_sync.py::test_t43_*` (6) y `tests/test_dash
 RED fix1: `agent-kits/shared/test_roadmap_sync.py::test_t4143_fix1_gap{4..9}_*` (8) fallaron con AssertionError (retro_abiertas vacía, plan rebajado a `aprobado`, prosa reescrita, `a` = etiqueta, desfase por mayúsculas y por relleno, etiqueta inicial sin tocar, `cierre-pendiente` en un ledger mixto) · 2026-12-03.
 
 RED fix2: `agent-kits/shared/test_roadmap_sync.py::test_t43_fix2_gap{1,2,3}_*` (8) fallaron con AssertionError/KeyError (celda con `ledger` `completado` sin bajar, terminal sin corregir, sin `cierre_bloqueado`) · 2026-12-03.
+
+### T-44 — ledger-archive archiva las revisiones de una fase cerrada (decidido por el usuario el 2026-12-03)
+
+- **Descripción**: El ledger de esta iniciativa está en ~254 KB con un tope de lectura de 256 KiB y quedan 16 tareas. `ledger-archive.py` conserva a propósito la última sección de revisión que cubre cada tarea («ninguna sección posterior la supera»), así que las revisiones finales de las Fases 1-3 (~35 KB) no se pueden archivar. Nuevo modo: cuando TODAS las tareas de una fase están `completado`/`cancelado` (con `Cerrada`), sus secciones de revisión (incluidas las finales) pasan literales a `execution-history.md` con SHA-256, y en su lugar queda una línea por sección en «Historial archivado» con la cabecera, el SHA y el **veredicto final** de cada tarea, de modo que `ledger-lint`, `task-brief.py`, `reconcile`, `verdict`, `roadmap-sync.py` y `jira-flow` sigan viendo cada tarea cerrada como aprobada (sin rebajas ni avisos nuevos). Una fase con alguna tarea abierta no se toca. Idempotente, con `--dry-run`.
+- **Changelog**: ledger-archive puede archivar las revisiones de una fase ya cerrada sin perder el veredicto de sus tareas.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3h · real —
+- **Tiempo IA (ejec.)**: est. 0.8h · real —
+- **Archivos**: `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/test_ledger_archive.py`, `agent-kits/shared/ledger-lint.py` (si el veredicto archivado necesita lectura), `agent-kits/shared/ledger-write.py`, `agent-kits/shared/task-brief.py`, `skills/jira-sync/scripts/jira-flow.py` (copias idénticas del parser, si cambian), `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `docs/roadmap/2026-11-10-plugin-audit-2/tasks.md`, `docs/roadmap/2026-11-10-plugin-audit-2/execution-history.md`
+- **Verificación**:
+  - `pytest -q -p no:xdist agent-kits/shared/test_ledger_archive.py -k fase_cerrada` → `passed`
+  - `python agent-kits/shared/ledger-archive.py docs/roadmap/2026-11-10-plugin-audit-2 --fases-cerradas --apply` → libera ≥ 25 KB; después `ledger-lint` 0 incoherencias, `roadmap-sync.py docs/roadmap --check` exit 0 y `tests/test_phase3_review_contract.py` + `agent-kits/shared/test_ledger_write_transitions.py` en verde
+
+**Criterios de aceptación**
+- [ ] Con todas las tareas de una fase cerradas, sus secciones de revisión se archivan literales (SHA-256) y queda un puntero con el veredicto final por tarea.
+- [ ] Ninguna herramienta (lint, brief, reconcile, verdict, roadmap-sync, jira-flow) rebaja ni avisa de una tarea cerrada cuya revisión se archivó así.
+- [ ] Una fase con alguna tarea abierta no se toca; idempotente; `--dry-run` no escribe.
+- [ ] Los tests que leen bloques concretos del ledger real siguen en verde (o se desacoplan con una fixture literal, con su SHA).
 
 ## Historial archivado
 
