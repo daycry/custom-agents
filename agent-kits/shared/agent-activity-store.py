@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Owned, opt-in activity metadata. Signals are neither liveness nor teardown."""
+import codecs
 import hashlib
 import hmac
 import importlib.util
@@ -30,7 +31,6 @@ EVENTS = 'events.json'
 TAIL = 'events.tail'
 TAIL_FOLD_BYTES = 8192
 TAIL_MAX_BYTES = 65536
-_TAIL_HEAD = b'{"id":"'
 PREPARE_ATTEMPTS = 6  # unlocked validation of a tool event: bounded retries against a concurrent writer (T-06 fix18d)
 MAX_PLEGADO = 512
 MAX_CLEAN = 8  # P-EI-1: own old temporaries removed per write
@@ -376,6 +376,110 @@ def _tail_line(marker, entry, now, stamp):
     return _json({'id': secrets.token_hex(8), 'at': now, 'c': stamp, 'e': row}) + b'\n'
 
 
+_JSON_NUMBER = re.compile(r'-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?')
+_JSON_NUMBER_PREFIX = re.compile(r'-|-?(?:0|[1-9][0-9]*)(?:\.[0-9]*)?|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?[eE][+-]?[0-9]*')
+_JSON_ESCAPES = '"\\/bfnrt'
+_JSON_WORDS = {'t': 'true', 'f': 'false', 'n': 'null'}
+_INCOMPLETE = object()  # a token the text ends inside of: still a valid prefix
+
+
+def _json_string_end(text, i):
+    """Index just after the string that opens at `text[i]`; `_INCOMPLETE` when the text ends inside it; None when it is invalid (control character, bad escape)."""
+    j, n = i + 1, len(text)
+    while j < n:
+        c = text[j]
+        if c == '"':
+            return j + 1
+        if c < ' ':
+            return None
+        if c == '\\':
+            if j + 1 == n:
+                return _INCOMPLETE
+            if text[j + 1] == 'u':
+                hexa = text[j + 2:j + 6]
+                if any(h not in '0123456789abcdefABCDEF' for h in hexa):
+                    return None
+                if len(hexa) < 4:
+                    return _INCOMPLETE
+                j += 6
+                continue
+            if text[j + 1] not in _JSON_ESCAPES:
+                return None
+            j += 2
+            continue
+        j += 1
+    return _INCOMPLETE
+
+
+def _json_scalar_end(text, i):
+    """Index just after the scalar (string, number, true/false/null) at `text[i]`; `_INCOMPLETE` when the text ends inside it; None when it is invalid."""
+    c, n = text[i], len(text)
+    if c == '"':
+        return _json_string_end(text, i)
+    if c == '-' or '0' <= c <= '9':
+        j = i
+        while j < n and text[j] in '+-.eE0123456789':
+            j += 1
+        if j == n:
+            return _INCOMPLETE if _JSON_NUMBER_PREFIX.fullmatch(text[i:]) else None
+        return j if _JSON_NUMBER.fullmatch(text[i:j]) else None
+    word = _JSON_WORDS.get(c)
+    if word is None:
+        return None
+    seen = text[i:i + len(word)]
+    if seen == word:
+        return i + len(word)
+    return _INCOMPLETE if i + len(seen) == n and word.startswith(seen) else None
+
+
+def _json_prefix(raw):
+    """True only when `raw` is a STRICT, incomplete prefix of one JSON object: what a write cut at any byte leaves (fix25, gap 1). Independent of the key order; a complete
+    document, trailing content, a bad token, a bad escape or a control character inside a string are False."""
+    if not raw.startswith(b'{'):
+        return False
+    try:
+        text = codecs.getincrementaldecoder('utf-8')().decode(raw, final=False)  # a cut inside a multi-byte character is still a prefix
+    except UnicodeDecodeError:
+        return False
+    stack, expect, i, n = [], 'value', 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in ' \t\r\n':
+            i += 1
+            continue
+        if expect == 'after' and not stack:
+            return False  # the object closed before the end: trailing content
+        if expect in ('value', 'value_or_close', 'key', 'key_or_close'):
+            if (c, expect) in ((']', 'value_or_close'), ('}', 'key_or_close')):
+                stack.pop()
+                expect, i = 'after', i + 1
+                continue
+            if expect.startswith('value') and c in '{[':
+                stack.append(c)
+                expect, i = ('key_or_close' if c == '{' else 'value_or_close'), i + 1
+                continue
+            if expect.startswith('key') and c != '"':
+                return False
+            end = _json_scalar_end(text, i)
+            if end is _INCOMPLETE:
+                return True
+            if end is None:
+                return False
+            expect, i = ('colon' if expect.startswith('key') else 'after'), end
+        elif expect == 'colon':
+            if c != ':':
+                return False
+            expect, i = 'value', i + 1
+        elif c == ',':
+            expect, i = ('key' if stack[-1] == '{' else 'value'), i + 1
+        elif c == ('}' if stack[-1] == '{' else ']'):
+            stack.pop()
+            i += 1
+        else:
+            return False
+    return bool(stack)
+
+
 def _read_tail(state, io):
     """The complete, validated lines of `events.tail` as `[{'id', 'at', 'entry'}]`. A final line without its newline is a torn append (a crash mid-write) and is ignored; any
     other malformed line fails closed. A concurrent append makes the signature change between the two stats: up to three attempts."""
@@ -397,9 +501,10 @@ def _read_tail(state, io):
             try:
                 row = _strict(line)
             except ValueError:
-                # fix24 (gap 1): a torn append (crash mid-write) followed by a later append is an intermediate line that is a strict prefix of a record. That one shape, and only that
-                # (it never parses as JSON), is skipped; any other malformed line, and any JSON of the wrong schema, still fails closed.
-                if _TAIL_HEAD.startswith(line) or line.startswith(_TAIL_HEAD):
+                # fix24/fix25 (gap 1): a torn append (a writer killed mid-write) left behind by an older writer is an intermediate line that is a STRICT PREFIX of a JSON object
+                # (`StateIO.append` now cuts a torn record back before appending, so new tails never hold one). That one shape, and only that (it never parses), is skipped, whatever
+                # the key order; any other malformed line, and any JSON of the wrong schema, still fails closed.
+                if _json_prefix(line):
                     continue
                 raise
             _need(type(row) is dict and set(row) in ({'id', 'at', 'e'}, {'id', 'at', 'c', 'e'}) and ('c' not in row or (type(row['c']) is str and _hex(row['c'])))
@@ -436,7 +541,9 @@ def _plegar(doc, marker, rows):
                 doc['config_sig'] = row['stamp']
             e = row['entry']
             _apply_tool(doc, e, e['run_key'], e['parent_key'], e['session_key'], row['at'])
-    doc['plegado'] = [row['id'] for row in rows][-MAX_PLEGADO:]
+    # fix25 (gap 2): the ids ACCUMULATE (the most recent MAX_PLEGADO), so a reader that read the tail before two or more folds still recognizes every line already in the ring
+    # (one fold holds at most TAIL_MAX_BYTES of lines, a few hundred bytes each: MAX_PLEGADO ids cover dozens of folds between the two reads of one reader).
+    doc['plegado'] = (list(doc.get('plegado', ())) + [row['id'] for row in rows if row['id'] not in hechos])[-MAX_PLEGADO:]
 
 
 def _view(doc, marker, rows, now):
@@ -528,6 +635,8 @@ def _update_events(root, state, io, config_signature, deadline, mutate, nowait=F
         doc, signature = _load_events(root, state, io, marker)
     rows = _read_tail(state, io)
     _plegar(doc, marker, rows)
+    if _signature(root / '.claude' / 'dev.json', io) != config_signature:  # fix25 (gap 3): the signature in force under the lock, not the one read before it
+        config_signature = _enabled(root, io)
     stamp = _stamp(config_signature)
     if doc['config_sig'] != stamp:  # any edit of dev.json invalidates the open attribution windows (2.5 e); the tail lines carry their own stamp (applied in `_plegar`, in order)
         doc['ventanas'] = _projection.expire_open(doc['ventanas'], now)
@@ -570,7 +679,7 @@ def _append_tool_event(root, state, io, config_signature, deadline, entry, prepa
     else:
         _clean_temps(state)
         marker, _, ignore_signature = _base(root, state, io)
-        _enabled(root, io)  # An observed opt-out before the write prevents it.
+        config_signature = _enabled(root, io)  # An observed opt-out before the write prevents it; fix25 (gap 3): the line is stamped with THIS signature, revalidated under the lock.
         _need(_ignore(state, io) == ignore_signature, 'unsafe_state')
     now = time.time()
     _need(type(now) in (int, float) and math.isfinite(now) and 0 <= now <= MAX_REVISION, 'invalid_clock')

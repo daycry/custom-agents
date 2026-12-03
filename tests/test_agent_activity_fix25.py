@@ -94,7 +94,7 @@ def test_t23_fix25_gap1_lo_que_no_es_un_prefijo_de_json_sigue_fallando_cerrado(a
     boot(api, project)
     assert api.record(project, entry(tool='T0'))['status'] == 'ok'
     good = tail(project).read_bytes()
-    for bad in (b'{"at":1}}', b'{"at" 1', b'{"at":tru', b'xx', b'{"at":"\\q'):
+    for bad in (b'{"at":1}}', b'{"at" 1', b'{"at":trx', b'xx', b'{"at":01', b'{"a\x01', b'{"at":"\\q'):
         tail(project).write_bytes(bad + b'\n' + good)
         assert api.history(project)['status'] == 'unavailable', bad
 
@@ -160,3 +160,35 @@ def test_t23_fix25_gap4_el_append_no_reabre_el_fichero_dentro_del_cerrojo(api, p
     monkeypatch.undo()
     assert [p for p, _ in opened].count(str(api._state_io.physical_system_path(tail(project)))) == 1, opened
     assert tools(api.history(project)) == ['T0', 'T1']
+
+
+def test_t23_fix25_gap1_todo_corte_de_una_linea_real_es_un_prefijo_y_la_linea_entera_no(api, project):
+    boot(api, project)
+    assert api.record(project, entry(tool='T0', resumen='linea con acentos \u00f1\u00e1 y "comillas" \\ barra'))['status'] == 'ok'
+    line = tail(project).read_bytes().rstrip(b'\n')
+    value = json.loads(line)
+    reordered = json.dumps({k: value[k] for k in reversed(sorted(value))}, ensure_ascii=False, separators=(', ', ': ')).encode()
+    for record in (line, reordered):
+        assert all(api._json_prefix(record[:cut]) for cut in range(1, len(record))), record
+        assert not api._json_prefix(record)
+
+
+def test_t23_fix25_gap3_el_pliegue_tambien_usa_la_firma_vigente_bajo_el_cerrojo(api, project, monkeypatch):
+    boot(api, project)
+    vieja = api._enabled(project, api._io())
+    import time
+    time.sleep(0.05)
+    (project / '.claude' / 'dev.json').write_text('{"sesion":{"actividad":true},"x":1}', encoding='utf-8')
+    assert api.record(project, entry(tool='S', window=('start', 'plan/T-01')))['status'] == 'ok'
+    assert api.fold_tail(project)['status'] == 'ok'          # el anillo ya lleva la firma nueva y la ventana abierta
+    real, calls = api._enabled, []
+
+    def stale(root, io):  # un plegador que leyo dev.json antes de la edicion
+        calls.append(1)
+        value = real(root, io)
+        return vieja if len(calls) == 1 else value
+    monkeypatch.setattr(api, '_enabled', stale)
+    assert api.count_oversize(project)['status'] == 'ok'
+    monkeypatch.setattr(api, '_enabled', real)
+    h = api.history(project)
+    assert [(w['tarea'], w['estado']) for w in h['ventanas']] == [('plan/T-01', 'abierta')], h['ventanas']

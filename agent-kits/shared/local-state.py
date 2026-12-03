@@ -128,7 +128,8 @@ class StateIO:
 
     def append(self, path, raw, deadline):
         """Add ONE record to an owned append-only leaf (T-23 fix18, D2): `O_APPEND` + `fsync`, no read. The leaf must be absent or a regular, unlinked, non-redirected file; the opened
-        handle must be the very file `lstat` saw (identity checked before the write). Returns the size after the write."""
+        handle must be the very file `lstat` saw (identity checked before the write). A torn last record (a writer killed mid-append) is cut back to the last newline on the SAME handle
+        before the write (fix25, gaps 1 and 4: never glued to the new record, never a second open inside the lock). Returns the size after the write."""
         path = physical_system_path(path)
         self.need(type(raw) is bytes and 0 < len(raw) <= self.maximum, 'state_budget')
         self.guard(deadline)
@@ -137,7 +138,7 @@ class StateIO:
             before = self.file(path)
         except FileNotFoundError:
             before = None
-        flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0)
+        flags = os.O_RDWR | os.O_APPEND | os.O_CREAT | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0)
         fd = os.open(path, flags, 0o600)
         try:
             opened = os.fstat(fd)
@@ -145,11 +146,11 @@ class StateIO:
             seen = self.file(path)
             self.need((seen[0], seen[1]) == (opened.st_dev, opened.st_ino) and (before is None or (before[0], before[1]) == (seen[0], seen[1])), 'unsafe_state')
             if opened.st_size > 0:
-                # fix24 (gap 1): a crash can leave a torn last line; appending right behind it would glue two records into one corrupt line forever. The owner holds the lock: read ONE byte.
-                with open(path, 'rb') as probe:
-                    probe.seek(-1, os.SEEK_END)
-                    if probe.read(1) != b'\n':
-                        raw = b'\n' + raw
+                # fix24/fix25 (gaps 1 and 4): a killed writer can leave a torn last record; appending behind it would glue two records into one corrupt line. The owner holds the lock:
+                # read ONE byte through this handle (O_APPEND writes always go to the end, whatever the offset) and, when it is torn, truncate back to the last newline.
+                os.lseek(fd, -1, os.SEEK_END)
+                if os.read(fd, 1) != b'\n':
+                    os.ftruncate(fd, _last_newline(fd, opened.st_size))
             view = memoryview(raw)
             while view:
                 view = view[os.write(fd, view):]
@@ -268,6 +269,25 @@ class StateIO:
 # all of the process's record locks on that file). Windows (`msvcrt.locking`, per handle) is unchanged.
 _HELD_GUARD = threading.Lock()
 _HELD = {}  # (st_dev, st_ino) -> {'byte0': bool, 'count': locks held, 'closing': deferred descriptors}
+
+
+def _last_newline(fd, size, chunk=4096):
+    """Offset just after the last newline of the first `size` bytes of `fd` (0 when there is none), scanned backwards in bounded chunks on the same descriptor."""
+    end = size
+    while end > 0:
+        start = max(0, end - chunk)
+        os.lseek(fd, start, os.SEEK_SET)
+        data = b''
+        while len(data) < end - start:
+            part = os.read(fd, end - start - len(data))
+            if not part:
+                break
+            data += part
+        found = data.rfind(b'\n')
+        if found >= 0:
+            return start + found + 1
+        end = start
+    return 0
 
 
 def _key(fd):
