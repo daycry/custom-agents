@@ -1292,3 +1292,121 @@ def test_t4143_fix1_gap9_ledger_mixto_con_casillas_abiertas_no_se_cierra(tmp_pat
     antes = snapshot(tmp_path)
     code, out = run_json(roadmap / "2026-01-01-demo", "--cerrar")     # la Fase 6 tampoco lo cierra: lo rechaza
     assert code == 1 and out["status"] == "open_tasks" and snapshot(tmp_path) == antes, out
+
+
+# ---------------------------------------------------------------- T-43 fix2 (revisión intento 2, gaps 1-3)
+
+def _reabierta(roadmap, nombre="2026-01-01-demo", ledger_estado="completado"):
+    """Iniciativa cerrada (spec `implementada`, plan `completado`, retro hecha) con una tarea reabierta."""
+    return iniciativa(roadmap, nombre, spec=artefacto("spec", "implementada"),
+                      evaluation=artefacto("evaluacion", "completado"), plan=artefacto("plan", "completado"),
+                      tasks=ledger(ledger_estado, ("completado", "en-progreso")), retro=RETRO)
+
+
+@pytest.mark.parametrize("celda,esperada", [
+    ("spec `implementada` · plan `completado` · ledger `completado`",
+     "spec `implementada` · plan `completado` · ledger `en-progreso`"),
+    ("cerrada · ledger `completado`", "en curso · ledger `en-progreso`"),
+])
+def test_t43_fix2_gap1_tarea_reabierta_rebaja_el_ledger_de_la_celda(tmp_path, celda, esperada):
+    """Gap 1: la reapertura con evidencia (tarea reabierta) es la excepción documentada a «solo sube»: el token del
+    ledger de la celda baja con el ledger y la etiqueta inicial no lo contradice; `--check` lo cuenta como desfase."""
+    roadmap = _proyecto_slug(tmp_path, _fila_slug(celda), filas_cal=CAL_DEMO)
+    _reabierta(roadmap)
+    code, out = run_json(roadmap, "--check")
+    indice = [d for d in out["desfases"] if d["tipo"] == "indice"]
+    assert code == 1 and [d["a"] for d in indice] == [esperada], out
+    assert run(roadmap)[0] == 0
+    assert _filas_demo(roadmap) == [_fila_slug(esperada)]
+    assert run_json(roadmap, "--check")[0] == 0
+
+
+def test_t43_fix2_gap1_ledger_ya_reabierto_con_la_celda_atrasada_es_desfase(tmp_path):
+    """Gap 1: el ledger ya está en `en-progreso` (lo reabrió otra herramienta) y la celda sigue en `completado`: la
+    misma evidencia (tarea abierta) hace que `--check` lo vea y la escritura lo corrija."""
+    roadmap = _proyecto_slug(tmp_path, _fila_slug("cerrada · ledger `completado`"), filas_cal=CAL_DEMO)
+    _reabierta(roadmap, ledger_estado="en-progreso")
+    code, out = run_json(roadmap, "--check")
+    assert code == 1 and [d["a"] for d in out["desfases"] if d["tipo"] == "indice"] == [
+        "en curso · ledger `en-progreso`"], out
+    run(roadmap)
+    assert _filas_demo(roadmap) == [_fila_slug("en curso · ledger `en-progreso`")]
+
+
+def test_t43_fix2_gap1_sin_reapertura_la_celda_sigue_sin_rebajar(tmp_path):
+    """Gap 1: ningún otro caso rebaja: el plan derivado `aprobado` no baja el `completado` de la celda, y sin tareas
+    abiertas el ledger tampoco."""
+    celda = "spec `aprobada` · plan `completado` · ledger `completado`"
+    roadmap = _proyecto_slug(tmp_path, _fila_slug(celda))
+    iniciativa(roadmap, "2026-01-01-demo", spec=artefacto("spec", "aprobada"), plan=artefacto("plan", "aprobado"),
+               tasks=ledger("completado", ("completado", "completado")))
+    code, out = run_json(roadmap, "--check")
+    assert not [d for d in out["desfases"] if d["tipo"] == "indice"], out
+    run(roadmap)
+    assert _filas_demo(roadmap) == [_fila_slug(celda)]
+
+
+@pytest.mark.parametrize("celda,esperada", [
+    ("ledger `cancelado` (retomada)", "ledger `en-progreso` (retomada)"),
+    ("spec `obsoleta` · evaluación `cancelado` · plan `cancelado`",
+     "spec `aprobada` · evaluación `completado` · plan `en-progreso`"),
+])
+def test_t43_fix2_gap3_token_terminal_se_corrige_al_retomar(tmp_path, celda, esperada):
+    """Gap 3: un token terminal de la celda (`cancelado`, `obsoleta`) se corrige cuando la iniciativa se retoma con
+    evidencia (tarea abierta en el ledger), con el mismo criterio que el gap 1."""
+    roadmap = _proyecto_slug(tmp_path, _fila_slug(celda))
+    iniciativa(roadmap, "2026-01-01-demo", spec=artefacto("spec", "aprobada"),
+               evaluation=artefacto("evaluacion", "completado"), plan=artefacto("plan", "en-progreso"),
+               tasks=ledger("en-progreso", ("completado", "en-progreso")))
+    code, out = run_json(roadmap, "--check")
+    assert code == 1 and [d["a"] for d in out["desfases"] if d["tipo"] == "indice"] == [esperada], out
+    run(roadmap)
+    assert _filas_demo(roadmap) == [_fila_slug(esperada)]
+    assert run_json(roadmap, "--check")[0] == 0
+
+
+def test_t43_fix2_gap3_token_terminal_sin_retomar_no_se_toca(tmp_path):
+    """Gap 3: sin trabajo abierto en el ledger, un `cancelado` de la celda no se corrige."""
+    celda = "plan `cancelado` (2/2 tareas)"
+    roadmap = _proyecto_slug(tmp_path, _fila_slug(celda))
+    iniciativa(roadmap, "2026-01-01-demo", spec=artefacto("spec", "aprobada"), plan=artefacto("plan", "aprobado"),
+               tasks=ledger("completado", ("completado", "completado")))
+    run(roadmap)
+    assert _filas_demo(roadmap) == [_fila_slug(celda)]
+
+
+def _sesion(root):
+    r = subprocess.run([sys.executable, str(KIT / "progress-report.py"), "session", "--root", str(root)],
+                       capture_output=True, encoding="utf-8", errors="replace", timeout=60)
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+@pytest.mark.parametrize("caso,remedio", [("mixto", "C-NN"), ("grande", "ledger-archive.py")])
+def test_t43_fix2_gap2_la_sesion_no_propone_un_cierre_que_fallara(tmp_path, caso, remedio):
+    """Gap 2: con retro hecha y tareas `T-XX` al 100 %, un ledger mixto con casillas `C-NN` abiertas o > 256 KiB no se
+    puede cerrar con `--cerrar` (`open_tasks` / `too_large`): el bloque de sesión no propone ese comando; dice el
+    motivo y el remedio. La retro sigue contando (no vuelve a pedir /retro)."""
+    roadmap = _proyecto_slug(tmp_path, _fila_slug("x"), filas_cal=CAL_DEMO)
+    if caso == "mixto":
+        tasks = (LEDGER_C01.replace("- [x] C-02", "- [ ] C-02")
+                 + "\n### T-01 — tarea\n\n- **Estado**: completado\n\n**Criterios de aceptación**\n- [x] c1\n")
+    else:
+        relleno = "\n".join(f"<!-- relleno {n} {'x' * 200} -->" for n in range(1400))
+        tasks = ledger("en-progreso", ("completado", "completado")) + relleno + "\n"
+    c = iniciativa(roadmap, "2026-01-01-demo", retro=RETRO, spec=artefacto("spec", "aprobada"), tasks=tasks)
+    assert run_json(c, "--cerrar")[0] == 1                      # el comando fallaría de verdad
+    informe = _mod().comprobar(tmp_path)
+    assert "2026-01-01-demo" in informe["retro_abiertas"], informe            # la retro sigue hecha (fix1, gap 4)
+    assert "2026-01-01-demo" in informe["cierre_bloqueado"], informe
+    salida = _sesion(tmp_path)
+    assert "--cerrar" not in salida and "/retro demo" not in salida, salida
+    assert "cierre bloqueado" in salida and remedio in salida, salida
+
+
+def test_t43_fix2_gap2_la_sesion_sigue_proponiendo_el_cierre_que_si_funciona(tmp_path):
+    """Gap 2: una iniciativa cerrable de verdad conserva el comando exacto."""
+    roadmap = proyecto(tmp_path, filas_cal=CAL_DEMO)
+    iniciativa(roadmap, "2026-01-01-demo", tasks=ledger("en-progreso"), retro=RETRO)
+    assert "2026-01-01-demo" not in _mod().comprobar(tmp_path)["cierre_bloqueado"]
+    assert "roadmap-sync.py docs/roadmap/2026-01-01-demo --cerrar" in _sesion(tmp_path)
