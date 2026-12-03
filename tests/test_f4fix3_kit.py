@@ -146,6 +146,7 @@ def test_f4fix3_5_the_drain_source_runs_only_the_replay(tmp_path, monkeypatch):
     hook = _load('hooks/session-context.py', 'f4fix3_hook3')
     calls = []
     monkeypatch.setattr(hook, '_load', lambda name, filename: type('M', (), {'main': staticmethod(lambda *a, **k: calls.append((name, a)) or 0)})())
+    (tmp_path / '.claude').mkdir()   # plugin-audit-2 T-24: the drained queue lives under `.claude/` (lazy loading)
     out = hook.compose({'source': 'drain', 'session_id': 's'}, root=str(tmp_path))
     assert out == ''
     assert [name for name, _ in calls] == ['journal'] and calls[0][1][0][0] == 'replay'
