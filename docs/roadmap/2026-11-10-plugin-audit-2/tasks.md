@@ -1250,19 +1250,21 @@ RED fix2: `agent-kits/shared/test_roadmap_sync.py::test_t43_fix2_gap{1,2,3}_*` (
 
 - **Descripción**: El ledger de esta iniciativa está en ~254 KB con un tope de lectura de 256 KiB y quedan 16 tareas. `ledger-archive.py` conserva a propósito la última sección de revisión que cubre cada tarea («ninguna sección posterior la supera»), así que las revisiones finales de las Fases 1-3 (~35 KB) no se pueden archivar. Nuevo modo: cuando TODAS las tareas de una fase están `completado`/`cancelado` (con `Cerrada`), sus secciones de revisión (incluidas las finales) pasan literales a `execution-history.md` con SHA-256, y en su lugar queda una línea por sección en «Historial archivado» con la cabecera, el SHA y el **veredicto final** de cada tarea, de modo que `ledger-lint`, `task-brief.py`, `reconcile`, `verdict`, `roadmap-sync.py` y `jira-flow` sigan viendo cada tarea cerrada como aprobada (sin rebajas ni avisos nuevos). Una fase con alguna tarea abierta no se toca. Idempotente, con `--dry-run`.
 - **Changelog**: ledger-archive puede archivar las revisiones de una fase ya cerrada sin perder el veredicto de sus tareas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3h · real —
-- **Tiempo IA (ejec.)**: est. 0.8h · real —
-- **Archivos**: `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/test_ledger_archive.py`, `agent-kits/shared/ledger-lint.py` (si el veredicto archivado necesita lectura), `agent-kits/shared/ledger-write.py`, `agent-kits/shared/task-brief.py`, `skills/jira-sync/scripts/jira-flow.py` (copias idénticas del parser, si cambian), `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `docs/roadmap/2026-11-10-plugin-audit-2/tasks.md`, `docs/roadmap/2026-11-10-plugin-audit-2/execution-history.md`
+- **Tiempo IA (ejec.)**: est. 0.8h · real 0.46h (medido)
+- **Archivos**: `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/test_ledger_archive.py`, `agent-kits/shared/ledger-lint.py` (si el veredicto archivado necesita lectura), `agent-kits/shared/ledger-write.py`, `agent-kits/shared/task-brief.py`, `tests/test_phase3_review_contract.py`, `tests/fixtures/plugin-audit-2-review-attempt2-phase3.md` (fixture literal: la sección se archivó), `skills/jira-sync/scripts/jira-flow.py` (copias idénticas del parser, si cambian), `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `docs/roadmap/2026-11-10-plugin-audit-2/tasks.md`, `docs/roadmap/2026-11-10-plugin-audit-2/execution-history.md`
 - **Verificación**:
   - `pytest -q -p no:xdist agent-kits/shared/test_ledger_archive.py -k fase_cerrada` → `passed`
   - `python agent-kits/shared/ledger-archive.py docs/roadmap/2026-11-10-plugin-audit-2 --fases-cerradas --apply` → libera ≥ 25 KB; después `ledger-lint` 0 incoherencias, `roadmap-sync.py docs/roadmap --check` exit 0 y `tests/test_phase3_review_contract.py` + `agent-kits/shared/test_ledger_write_transitions.py` en verde
 
+- **Evidencia**: `ledger-archive.py --fases-cerradas` (además del modo normal): fase con todas sus tareas cerradas con `Cerrada` y sin gaps pendientes → sus revisiones van literales a `execution-history.md` (SHA-256) y el puntero lleva `· veredicto final: T-NN aprobado (intento N)`; lo leen `veredictos_archivados` (bloque compartido) y `jira-flow aprobado`/`ledger-write review`. Aplicado (`a4f7beb`): Fases 2 y 3 (la 1 no: T-02 abierta), 11 secciones, 256.726 → 231.927 B (−24.799 B, bajo el ≥ 25 KB estimado: T-41 comparte revisión con la Fase 6 abierta). Después: lint 0 incoherencias, mismos avisos; roadmap-sync `--check` exit 0; reconcile T-12..T-22 sin cambios; brief T-14 sin gaps; 2.ª pasada 0. `-k fase_cerrada` 8 passed; 31 suites 2202 passed (1 carrera de concurrencia ajena, verde aislada); Linux 565 passed. Fixture SHA `8a947be0…`. RED `fcb47b2`, GREEN `0cb1a14`.
+
 **Criterios de aceptación**
-- [ ] Con todas las tareas de una fase cerradas, sus secciones de revisión se archivan literales (SHA-256) y queda un puntero con el veredicto final por tarea.
-- [ ] Ninguna herramienta (lint, brief, reconcile, verdict, roadmap-sync, jira-flow) rebaja ni avisa de una tarea cerrada cuya revisión se archivó así.
-- [ ] Una fase con alguna tarea abierta no se toca; idempotente; `--dry-run` no escribe.
-- [ ] Los tests que leen bloques concretos del ledger real siguen en verde (o se desacoplan con una fixture literal, con su SHA).
+- [x] Con todas las tareas de una fase cerradas, sus secciones de revisión se archivan literales (SHA-256) y queda un puntero con el veredicto final por tarea.
+- [x] Ninguna herramienta (lint, brief, reconcile, verdict, roadmap-sync, jira-flow) rebaja ni avisa de una tarea cerrada cuya revisión se archivó así.
+- [x] Una fase con alguna tarea abierta no se toca; idempotente; `--dry-run` no escribe.
+- [x] Los tests que leen bloques concretos del ledger real siguen en verde (o se desacoplan con una fixture literal, con su SHA).
 
 
 RED: `agent-kits/shared/test_ledger_archive.py -k fase_cerrada` falló con 7 failed: unrecognized arguments --fases-cerradas · 2026-12-03.
