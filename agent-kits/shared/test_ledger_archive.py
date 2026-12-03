@@ -696,18 +696,19 @@ def test_fase_cerrada_ninguna_herramienta_rebaja_ni_avisa():
         # ledger-lint: ni más incoherencias ni avisos nuevos
         err_d, avisos_d = mod.lint(path)
         assert err_d == err_a == [] and set(avisos_d) <= set(avisos_a), (avisos_a, avisos_d)
-        # parser: el veredicto archivado se lee
-        assert mod.veredictos_archivados(despues) == {
+        # parser: el veredicto archivado se lee (con el histórico de la carpeta, T-44-fix1)
+        assert mod.veredictos_archivados(despues, mod.leer_historial(path)) == {
             "T-01": {"veredicto": "aprobado", "intento": 2},
             "T-02": {"veredicto": "aprobado", "intento": 1}}
         # jira-flow `aprobado`: misma evidencia (intento) antes y después, sin rechazo
         for t, n in (("T-01", 2), ("T-02", 1)):
-            info_a, razon_a = jf.evidencia_aprobado(antes, [t], True)
-            info_d, razon_d = jf.evidencia_aprobado(despues, [t], True)
+            info_a, razon_a = jf.evidencia_aprobado(antes, [t], True, jf.leer_historial(path))
+            info_d, razon_d = jf.evidencia_aprobado(despues, [t], True, jf.leer_historial(path))
             assert razon_a is None and razon_d is None, (razon_a, razon_d)
             assert info_a["intento"] == info_d["intento"] == n and info_d["gaps"] == 0
         jf._cargar_ledger_lint = lambda: None           # respaldo local (skill sin el kit)
-        assert jf.evidencia_aprobado(despues, ["T-01", "T-02"], True)[0]["intento"] == 2
+        assert jf.evidencia_aprobado(despues, ["T-01", "T-02"], True,
+                                     jf.leer_historial(path))[0]["intento"] == 2
         # task-brief: sin gaps pendientes para la tarea cerrada
         tb = _mod_ruta("task_brief_fase_cerrada", os.path.join(HERE, "task-brief.py"))
         assert tb._gaps_pendientes_de_tarea(despues, "T-01") is None
@@ -800,3 +801,90 @@ def test_fase_cerrada_sin_la_opcion_el_modo_normal_no_archiva_las_finales():
         carpeta = _carpeta(tmp, ledger_fc())
         d = run_json(carpeta)
         assert d["secciones"] == [] and "fases_cerradas" not in d
+
+
+
+# ------------------------------------- T-44-fix1: veredicto de la última revisión y punteros ----
+
+FC_GAPS_T02 = ("## Revisión de dos lentes — intento 3: Fase 1 (T-02) — verificación del fix2\n\n"
+               "**Veredicto del plugin**: gaps (T-02)\n\n")
+
+
+def test_fase_cerrada_fix1_gap1_ultima_revision_con_gaps_no_se_archiva_y_el_lint_sigue_avisando():
+    """Caso T-23: última revisión con `Veredicto del plugin: gaps (T-02)` y la tarea `completado`
+    con `Cerrada` a mano. La fase no se considera cerrada, el motivo sale en el informe y el aviso
+    del lint sigue vivo (antes se archivaba como «aprobado» y el aviso desaparecía)."""
+    mod = _lint_mod()
+    with tempfile.TemporaryDirectory() as tmp:
+        carpeta = _carpeta(tmp, ledger_fc(extra=FC_GAPS_T02))
+        path = os.path.join(carpeta, "tasks.md")
+        antes = leer(path)
+        aviso = "T-02: completado con gap Critical/Important pendiente en su última revisión"
+        assert aviso in mod.lint(path)[1]
+        d = run_json(carpeta, "--fases-cerradas", "--apply")
+        assert d["secciones"] == [] and d["aplicado"] is False and leer(path) == antes
+        assert d["fases_cerradas"]["veredictos"] == {}
+        motivos = {f["fase"][:6]: f["motivo"] for f in d["fases_cerradas"]["omitidas"]}
+        assert "gaps" in motivos["Fase 1"] and "T-02" in motivos["Fase 1"], motivos
+        assert aviso in mod.lint(path)[1]
+
+
+def test_fase_cerrada_fix1_gap1_veredicto_del_puntero_sale_de_la_seccion_no_del_estado():
+    """El puntero dice lo que dijo la última revisión (`limpio`/sin filas bloqueantes → aprobado),
+    no lo que dice el campo Estado: una tarea `cancelado` con revisión limpia no cambia el texto."""
+    with tempfile.TemporaryDirectory() as tmp:
+        texto = ledger_fc().replace("- **Estado**: completado\n- **Verificación**: `pytest -q` → verde\n"
+                                    "- **Cerrada**: 2026-01-03", "- **Estado**: cancelado\n"
+                                    "- **Verificación**: `pytest -q` → verde\n- **Cerrada**: 2026-01-03")
+        assert texto != ledger_fc()
+        carpeta = _carpeta(tmp, texto)
+        d = run_json(carpeta, "--fases-cerradas")
+        assert d["fases_cerradas"]["veredictos"] == {"T-01": "aprobado (intento 2)",
+                                                     "T-02": "aprobado (intento 1)"}
+
+
+def _ledger_con_puntero(tmp, sha, historial, linea=None):
+    carpeta = _carpeta(tmp, ledger_fc(t01_abierta=True) + "\n## Historial archivado\n\n" + (
+        linea or f"- 2026-01-05 · «Revisión de dos lentes — intento 7: Fase 9 (T-02)» → "
+                  f"[execution-history.md](execution-history.md) · SHA-256 `{sha}` · "
+                  f"veredicto final: T-02 aprobado (intento 7)") + "\n")
+    if historial is not None:
+        with open(os.path.join(carpeta, "execution-history.md"), "w", encoding="utf-8") as fh:
+            fh.write(historial)
+    return carpeta, os.path.join(carpeta, "tasks.md")
+
+
+def test_fase_cerrada_fix1_gap2_puntero_inventado_no_cuenta_como_veredicto():
+    mod = _lint_mod()
+    jf = _jira_flow()
+    tb = _mod_ruta("task_brief_fix1", os.path.join(HERE, "task-brief.py"))
+    real = "a" * 64
+    hist = (f"# Historial de ejecución — demo\n\n## Archivado 2026-01-05 — x (bytes sin cambios)\n\n"
+            f"SHA-256 del bloque: `{real}`.\n\nbloque\n")
+    esperado = {"T-02": {"veredicto": "aprobado", "intento": 7}}
+    with tempfile.TemporaryDirectory() as tmp:
+        # SHA presente en el histórico de la carpeta y formato exacto → cuenta (las tres copias)
+        _, path = _ledger_con_puntero(os.path.join(tmp, "ok"), real, hist)
+        texto = leer(path).decode("utf-8")
+        for m in (mod, jf, tb):
+            assert m.veredictos_archivados(texto, m.leer_historial(path)) == esperado, m
+        # SHA inventado (no está en el histórico) → no cuenta
+        _, path = _ledger_con_puntero(os.path.join(tmp, "inv"), "b" * 64, hist)
+        texto = leer(path).decode("utf-8")
+        for m in (mod, jf, tb):
+            assert m.veredictos_archivados(texto, m.leer_historial(path)) == {}, m
+        info, razon = jf.evidencia_aprobado(texto, ["T-02"], True, jf.leer_historial(path))
+        assert info is None and "sin evidencia" in razon, razon
+        code, out, _ = _cli("ledger-write.py", "review", path, "--tasks", "T-02", "--attempt", "8",
+                            "--summary", "Fase 1", "--dry-run", "--json")
+        assert code == 1 and "review_sequence" in out, out
+        # sin acceso al histórico → no cuenta
+        _, path = _ledger_con_puntero(os.path.join(tmp, "sin"), real, None)
+        texto = leer(path).decode("utf-8")
+        assert mod.leer_historial(path) is None
+        assert mod.veredictos_archivados(texto, None) == {}
+        # formato distinto del que escribe el archivo (sin enlace) → no cuenta
+        _, path = _ledger_con_puntero(os.path.join(tmp, "fmt"), real, hist,
+                                      linea=f"- nota libre `{real}` · veredicto final: T-02 aprobado (intento 7)")
+        texto = leer(path).decode("utf-8")
+        assert mod.veredictos_archivados(texto, mod.leer_historial(path)) == {}
