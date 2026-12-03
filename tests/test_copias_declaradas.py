@@ -445,12 +445,13 @@ def test_los_tests_de_identidad_previos_no_se_han_borrado():
 
 def test_t26_no_quedan_copias_dentro_de_agent_kits_shared():
     """`journal.py` y `task-brief.py` importan `redact.py`/`ledger-lint.py` (mismo kit) en vez de
-    replicarlos: ningún bloque declara una copia intra-`shared` de un canónico de `shared`, y los dos
-    ficheros no llevan centinelas ni respaldos `_*_FALLBACK`. Las copias que cruzan a `skills/` siguen."""
-    intra = [(b["id"], c["ruta"]) for b in DATOS["bloques"] for c in b["copias"]
-             if (b.get("canonico") or "").startswith("agent-kits/shared/") and c["ruta"] != b["canonico"]
-             and c["ruta"].startswith("agent-kits/shared/")]
+    replicarlos: ningún bloque declara una copia en esos dos ficheros, y no llevan centinelas ni respaldos
+    `_*_FALLBACK`. Las copias que cruzan a `skills/` siguen. (Quedan fuera de T-26, y declaradas, las dos
+    intra-`shared` de otro tipo: `taxonomy_fallback`, plantilla JSON → Python, y `sanear_detalle` en doctor.)"""
+    retiradas = {"agent-kits/shared/journal.py", "agent-kits/shared/task-brief.py"}
+    intra = [(b["id"], c["ruta"]) for b in DATOS["bloques"] for c in b["copias"] if c["ruta"] in retiradas]
     assert intra == []
+    assert "redact_redactar" not in {b["id"] for b in DATOS["bloques"]}
     for rel in ("agent-kits/shared/journal.py", "agent-kits/shared/task-brief.py"):
         texto = _texto(rel)
         assert "--8<--" not in texto and "_FALLBACK" not in texto, rel

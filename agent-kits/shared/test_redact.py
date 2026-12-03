@@ -159,38 +159,15 @@ def test_unterminated_pem_preserves_content_but_later_secret_is_redacted_before_
     assert 'sk-' not in result[:12000]
 
 
-def test_journal_standalone_backup_has_helpers_in_its_own_globals():
-    import re
-    source = Path(HERE,'journal.py').read_text(encoding='utf8')
-    start = source.index('# --8<-- redact (redactar + constantes)')
-    end = source.index('# --8<-- fin redact (redactar + constantes)',start)
-    namespace = {'re':re}
-    exec(compile(source[start:end],'owned_journal_backup','exec'),namespace)
-    text = '-----BEGIN RSA PRIVATE KEY-----x-----END EC PRIVATE KEY----- token=abc1234567'
-    assert namespace['redactar'](text) == redact.redactar(text)
-
-
-def test_journal_real_fallback_without_redact_module(tmp_path):
-    """The shipped backup executes in journal's globals when its sibling is absent."""
-    bundle = tmp_path / 'owned-journal'
-    bundle.mkdir()
-    # the real bundle always carries the three modules (run-hook.mjs launches capture and prompt alone)
-    for filename in ('journal.py', 'journal-capture.py', 'journal-prompt.py'):
-        (bundle / filename).write_bytes(Path(HERE, filename).read_bytes())
-    assert not (bundle / 'redact.py').exists()
-    spec = importlib.util.spec_from_file_location('owned_journal_fallback', bundle / 'journal.py')
+def test_journal_usa_redact_del_mismo_kit():
+    """plugin-audit-2 T-26: con `redact.py` al lado, journal usa SUS símbolos (no una réplica)."""
+    spec = importlib.util.spec_from_file_location('journal_t26_mismo_kit', os.path.join(HERE, 'journal.py'))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert module._redact_mod is None
-    assert module._capture_mod is not None
-    assert module.redactar.__globals__ is module.__dict__
-    for text in (
-        '-----BEGIN RSA PRIVATE KEY-----x-----END EC PRIVATE KEY----- token=abc1234567',
-        '-----BEGIN PRIVATE KEY-----\nx' * 9000,
-        'token=' * 43000,
-        '{"token":"a\\\"b c"}',
-    ):
-        assert module.redactar(text) == redact.redactar(text)
+    assert module._redact_mod is not None
+    assert module.redactar.__module__ == module._redact_mod.__name__
+    text = '-----BEGIN RSA PRIVATE KEY-----x-----END EC PRIVATE KEY----- token=abc1234567'
+    assert module.redactar(text) == redact.redactar(text)
 
 
 def test_139_redacta_el_par_json_de_una_clave_sensible():
@@ -490,12 +467,11 @@ def test_anonimizar_es_pura_y_determinista(monkeypatch):
     assert redact.anonimizar("/srv/real/p/a /home/ana/p/b", ["/home/ana/p", Path("/srv/real/p")], None, None) == "./a ./b"
 
 
-def test_anonimizar_fuera_del_bloque_replicado_y_redactar_intacto():
+def test_anonimizar_despues_de_redactar_y_redactar_intacto():
+    # plugin-audit-2 T-26: redact.py ya no lleva centinelas (no hay copia en journal.py que comparar).
     fuente = Path(HERE, "redact.py").read_text(encoding="utf8")
-    inicio = fuente.index("# --8<-- redact (redactar + constantes)")
-    fin = fuente.index("# --8<-- fin redact (redactar + constantes)")
-    assert "def anonimizar" in fuente and "def anonimizar" not in fuente[inicio:fin]
-    assert fuente.index("def anonimizar") > fin
+    assert "--8<--" not in fuente
+    assert fuente.index("def anonimizar") > fuente.index("def redactar")
     # Orden fijo del saneado, documentado en el módulo (lo siguen panel_data.py y el almacén de actividad).
     assert "redactar → anonimizar → quitar controles → recortar" in redact.__doc__
 
@@ -606,18 +582,6 @@ def test_c1_redactar_dos_veces_es_una():
         assert redact.redactar(una) == una, una
 
 
-def test_c1_idem_en_el_respaldo_de_journal():
-    """El bloque replicado de journal.py (respaldo sin redact.py) redacta lo mismo."""
-    import re
-    source = Path(HERE, 'journal.py').read_text(encoding='utf8')
-    start = source.index('# --8<-- redact (redactar + constantes)')
-    end = source.index('# --8<-- fin redact (redactar + constantes)', start)
-    namespace = {'re': re}
-    exec(compile(source[start:end], 'journal_backup_c1', 'exec'), namespace)
-    for texto in ("DB_PASSWORD=Hunter2xyz! psql", "curl -u admin:S3cretPw! https://x.test", "mysql -pS3cretPw1 db"):
-        assert namespace['redactar'](texto) == redact.redactar(texto) != texto, texto
-
-
 # ---- panel-redesign T-42 fix2 (2-2 fugas, 2-3 falsos positivos): argumentos anclados al programa real -----
 @pytest.mark.parametrize("texto,secreto,conserva", [
     ("curl -su admin:S3cretPw1 https://x.test", "S3cretPw1", "admin:"),
@@ -669,17 +633,6 @@ def test_2_2_lineal_con_muchas_comillas_y_operadores():
         started = time.process_time()  # cuadratico antes de precalcular la posicion de comando: ~18 s
         salida = redact.redactar(texto)
         assert time.process_time() - started < 6.0 and "x:y" not in salida and "-pX" not in salida
-
-
-def test_2_2_idem_en_el_respaldo_de_journal():
-    import re
-    source = Path(HERE, 'journal.py').read_text(encoding='utf8')
-    start = source.index('# --8<-- redact (redactar + constantes)')
-    end = source.index('# --8<-- fin redact (redactar + constantes)', start)
-    namespace = {'re': re}
-    exec(compile(source[start:end], 'journal_backup_fix2', 'exec'), namespace)
-    for texto in ("curl -sSu admin:S3cretPw1 x", 'mysql -p"S3cret Pw1" db', "cp -pr /var/lib/mysql /b"):
-        assert namespace['redactar'](texto) == redact.redactar(texto), texto
 
 
 # ------------------------------------------------------------------ plugin-audit-2 T-26 (4.3)

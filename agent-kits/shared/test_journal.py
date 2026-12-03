@@ -860,40 +860,23 @@ def standalone_fallback_journal(tmp_path, monkeypatch):
     return module, proj
 
 
-@pytest.mark.parametrize("text,expected", [
-    ("before -----BEGIN RSA PRIVATE KEY-----\nowned-key-material\n-----END EC PRIVATE KEY----- after",
-     "before [secreto redactado] after"),
-    ("-----BEGIN PRIVATE KEY-----a-----BEGIN EC PRIVATE KEY-----b-----END PRIVATE KEY-----tail",
-     "[secreto redactado]tail"),
-    ("-----BEGIN PRIVATE KEY-----a-----END PRIVATE KEY----- "
-     "-----BEGIN DSA PRIVATE KEY-----b-----END DSA PRIVATE KEY-----",
-     "[secreto redactado] [secreto redactado]"),
-    ("-----BEGIN PRIVATE KEY-----unfinished -----BEGIN EC PRIVATE KEY-----unfinished",
-     "-----BEGIN PRIVATE KEY-----unfinished -----BEGIN EC PRIVATE KEY-----unfinished"),
-    ("-----BEGIN private key-----not a valid marker-----END private key-----",
-     "-----BEGIN private key-----not a valid marker-----END private key-----"),
+@pytest.mark.parametrize("text", [
+    "before -----BEGIN RSA PRIVATE KEY-----\nowned-key-material\n-----END EC PRIVATE KEY----- after",
+    "-----BEGIN PRIVATE KEY-----unfinished -----BEGIN EC PRIVATE KEY-----unfinished",
+    "api_key=Abcdef1234",
+    'Password="Abcdef1234" after',
+    "token=short password=lettersOnly pwd=1234567890 clave: FTS5",
+    "token_hint=Abcdef1234 password=abc token=Abcdef1234 password=",
+    '{"token":"a\\\"b c", "password_hint":"unchanged"}',
+    "texto sin secretos",
 ])
-def test_standalone_fallback_pem_marker_semantics(standalone_fallback_journal, text, expected):
+def test_standalone_fallback_redacts_everything(standalone_fallback_journal, text):
+    """plugin-audit-2 T-26: sin `redact.py` journal ya no lleva réplica; degrada hacia lo seguro
+    (todo texto no vacío se redacta entero; la precisión vuelve con el kit completo)."""
     module, _proj = standalone_fallback_journal
-    assert module.redactar(text) == expected
-
-
-@pytest.mark.parametrize("text,expected", [
-    ("api_key=Abcdef1234", "api_key=[secreto redactado]"),
-    ('Password="Abcdef1234" after', 'Password="[secreto redactado]" after'),
-    ("contraseña: Abcdef1234 pwd=Other5678", "contraseña: [secreto redactado] pwd=[secreto redactado]"),
-    ("token=short password=lettersOnly pwd=1234567890 clave: FTS5",
-     "token=short password=lettersOnly pwd=1234567890 clave: FTS5"),
-    ("token=token=token=token=", "token=token=token=token="),
-    ("token=token=Abcdef1234 end", "token=[secreto redactado] end"),
-    ("token_hint=Abcdef1234 password=abc token=Abcdef1234 password=",
-     "token_hint=Abcdef1234 password=abc token=[secreto redactado] password="),
-    ('{"token":"a\\\"b c", "password_hint":"unchanged"}',
-     '{"token":"[secreto redactado]", "password_hint":"unchanged"}'),
-])
-def test_standalone_fallback_assignments_preserve_precision(standalone_fallback_journal, text, expected):
-    module, _proj = standalone_fallback_journal
-    assert module.redactar(text) == expected
+    assert module.redactar(text) == module.REDACTADO
+    assert module.redactar("") == ""
+    assert module.es_clave_sensible("nota") is True
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -939,7 +922,7 @@ def test_standalone_fallback_capture_redacts_before_clip(standalone_fallback_jou
         assert " visible " in expected and module.REDACTADO in expected
 
 
-def test_standalone_fallback_selection_preserves_unicode_identity(standalone_fallback_journal):
+def test_standalone_fallback_selection_redacts_everything_it_shows(standalone_fallback_journal):
     module, proj = standalone_fallback_journal
     sid = "sesión-東京-📌"
     entry = dict(fecha="2026-10-09", session_id=sid, iniciativa="revisión-útil",
@@ -950,13 +933,12 @@ def test_standalone_fallback_selection_preserves_unicode_identity(standalone_fal
     result = module.select_entries(str(proj), session_id=sid)
     assert result["status"] == "ok" and result["complete"] is True
     selected = result["entries"][0]
-    assert selected["entry"] == os.path.basename(path)
-    assert selected["session_id"] == sid and selected["iniciativa"] == "revisión-útil"
-    assert selected["identity_resolvable"] is True
-    assert selected["resumen"] == "Decidimos usar password=[secreto redactado]"
-    assert selected["decisiones"] == ["Usar token=[secreto redactado]"]
+    # plugin-audit-2 T-26: sin redact.py la redacción es total (fail-closed): la selección sigue siendo
+    # exacta (lee el fichero escrito), pero lo que muestra —también identidad y título— sale redactado.
+    assert os.path.isfile(path)
+    assert selected["resumen"] == module.REDACTADO and selected["decisiones"] == [module.REDACTADO]
     visible = module.selected_text(result)
-    assert sid in visible and "Abcdef1234" not in visible and "Other5678" not in visible
+    assert "Abcdef1234" not in visible and "Other5678" not in visible and module.REDACTADO in visible
 
 
 def test_capture_siembra_gitignore_en_claude_idempotente_y_respetando_lo_que_habia(tmp_path):

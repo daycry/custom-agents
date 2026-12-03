@@ -1017,8 +1017,8 @@ def _respaldo_declarado(nombre, n, lineas, copias):
     La tolerancia vale solo en la ruta —y en el bloque— que DEFINE la constante, no en todas las
     rutas del bloque: hace falta que la copia de ESTE fichero liste el nombre en su propio
     `copias[i].respaldos` (no en el del bloque) y que la definición caiga dentro del rango de ESA
-    copia. Así, `_REVISION_HDR_FALLBACK` está tolerado en `task-brief.py` y `jira-flow.py`, que lo
-    definen, y NO en `ledger-lint.py`, que es el canónico: renombrar allí `REVISION_HDR_PATTERN` a
+    copia. Así, `_REVISION_HDR_FALLBACK` está tolerado en `jira-flow.py`, que lo
+    define, y NO en `ledger-lint.py`, que es el canónico: renombrar allí `REVISION_HDR_PATTERN` a
     `_REVISION_HDR_FALLBACK` da error, aunque caiga dentro del rango de su copia (gap B-3).
     """
     for nombres, inicio, fin in copias:

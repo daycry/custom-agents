@@ -24,14 +24,8 @@ redact = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(redact)
 
 
-def _respaldo_de_journal():
-    """The replicated block of journal.py (backup without redact.py), executed on its own."""
-    source = (SHARED / "journal.py").read_text(encoding="utf8")
-    start = source.index("# --8<-- redact (redactar + constantes)")
-    end = source.index("# --8<-- fin redact (redactar + constantes)", start)
-    namespace = {"re": re}
-    exec(compile(source[start:end], "journal_backup_fix3", "exec"), namespace)
-    return namespace["redactar"]
+# plugin-audit-2 T-26: journal.py ya no replica redact.py (lo importa; sin él, redacción total), así que
+# los casos «same in the journal backup» se retiraron con el bloque replicado.
 
 
 # ---- generative corpus: credential forms x wrappers ------------------------------------------------
@@ -110,13 +104,6 @@ def test_generative_corpus_leaves_no_secret_in_clear(texto, secretos):
         assert secreto not in salida, (texto, salida)
     assert redact.REDACTADO in salida
     assert redact.redactar(salida) == salida  # idempotent
-
-
-def test_generative_corpus_same_in_the_journal_backup():
-    respaldo = _respaldo_de_journal()
-    for caso in CASOS:
-        texto = caso.values[0]
-        assert respaldo(texto) == redact.redactar(texto), texto
 
 
 # ---- the reviewer's probe (gap 3-1, intento 3): 23 cases copied, not imported -------------------
@@ -649,10 +636,6 @@ def test_fix4_idempotent(texto):
     una = redact.redactar(texto)
     assert redact.redactar(una) == una, una
 
-
-@pytest.mark.parametrize("texto,secreto", FIX4)
-def test_fix4_same_in_the_journal_backup(texto, secreto):
-    assert secreto not in _respaldo_de_journal()(texto)
 
 
 # ---- fix6 (gaps 7 y 15): mediana en lugar de mínimo, umbral 6 y tope de CPU antes de medir lo grande --------------

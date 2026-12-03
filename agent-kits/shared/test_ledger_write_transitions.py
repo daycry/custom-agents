@@ -130,6 +130,10 @@ def load_script(path):
     spec = importlib.util.spec_from_file_location(path.stem, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    if path.name == "task-brief.py":
+        # plugin-audit-2 T-26: task-brief ya no replica el parser de revisiones; el que usa es el de
+        # ledger-lint.py que carga por ruta (mismo kit). Se prueba ESE módulo, el que el brief consulta.
+        return module._ledger_lint_mod()
     return module
 
 

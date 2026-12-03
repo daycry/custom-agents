@@ -219,8 +219,8 @@ REVISION_HDR_RE = re.compile(REVISION_HDR_PATTERN, re.M)
 
 # --8<-- secciones_revision (parser de secciones + seleccion) -- REPLICADO LITERAL en
 # agent-kits/shared/ledger-lint.py (canonico) y como respaldo local en
-# skills/jira-sync/scripts/jira-flow.py y agent-kits/shared/task-brief.py (sin este kit,
-# ADR-016, jira-review-comments T-03-fix1). Declarado en agent-kits/shared/copias.json.
+# skills/jira-sync/scripts/jira-flow.py (sin este kit, ADR-016, jira-review-comments
+# T-03-fix1; task-brief.py la importa, plugin-audit-2 T-26). Declarado en agent-kits/shared/copias.json.
 # ---------------------------------------------------------------------------------------------
 # Parser UNICO de SECCIONES de revision + seleccion entre varias del mismo intento
 # [jira-review-comments T-03-fix1, gaps #1/#2/#5]. Antes `jira-flow.py` y `task-brief.py` tenian
@@ -233,8 +233,8 @@ REVISION_HDR_RE = re.compile(REVISION_HDR_PATTERN, re.M)
 # TODAS las secciones de una vez (`secciones_revision`), calcula la mencion con el mismo criterio
 # (`menciones`: solo cabecera+resumen y columna `Tarea`, nunca `Correccion`/`Evidencia`) y elige
 # con el mismo criterio (`seleccionar_seccion`, `ultimo_intento_para`). `jira-flow.py` y
-# `task-brief.py` importan este modulo y, si el kit no viaja con el paquete, replican estas
-# funciones LITERALMENTE como respaldo local - DECLARADO en `agent-kits/shared/copias.json`
+# `task-brief.py` importan este modulo; `jira-flow.py`, si el kit no viaja con el paquete, replica
+# estas funciones LITERALMENTE como respaldo local - DECLARADO en `agent-kits/shared/copias.json`
 # (bloque `secciones_revision`, ADR-016): hay test que compara las cadenas.
 _HDR_CUALQUIERA_RE = re.compile(r"^##[ \t]+.*$", re.M)
 _OPEN_REVIEW = "Pendiente de revisión; sin veredicto."

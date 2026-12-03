@@ -310,8 +310,7 @@ def _seccion_cobertura(args):
 
 def _lineas_con_fence(text):
     """Conserva el texto y sus líneas usando la misma visibilidad que ledger-lint."""
-    mod = _ledger_lint_mod()
-    enmascara = getattr(mod, "sin_vallas", sin_vallas)  # respaldo existente del kit parcial
+    enmascara = sin_vallas
     lineas = text.splitlines()
     # Una línea vacía también puede estar cercada. Un espacio la distingue del resultado vacío
     # de la máscara sin que se interprete como apertura o cierre.
@@ -682,519 +681,38 @@ def _design_elegida(carpeta, strict=False):
     return opcion, cuerpo
 
 
-# Copia LITERAL de `REVISION_HDR_PATTERN` de ledger-lint.py, solo para cuando el kit no viaja
-# completo. `tests/` compara las dos cadenas: si divergen, el test falla (T-fix1).
-# DECLARADA en `agent-kits/shared/copias.json` (bloque `revision_hdr_pattern`, ADR-016): el registro
-# es la lista única de copias del repo y `scripts/lint_plugin.py` da error si aparece una `_*_FALLBACK`
-# sin fila.
-_REVISION_HDR_FALLBACK = \
-    r"^##\s+Revisi[oó]n de dos lentes\s*[\u2014\u2013-]\s*intento\s+(\d+)\s*(?::\s*(.*))?$"
+_AVISO_KIT_PARCIAL = []
+
+
+def _aviso_kit_parcial():
+    """plugin-audit-2 T-26: sin `ledger-lint.py` (kit parcial) el brief se genera igual, sin gaps de
+    revisión ni máscara de vallas, y lo dice UNA vez por stderr (antes lo cubría una copia local)."""
+    if not _AVISO_KIT_PARCIAL:
+        _AVISO_KIT_PARCIAL.append(True)
+        print("⚠️  ledger-lint.py no disponible junto a task-brief.py: brief sin gaps de revisión "
+              "ni máscara de vallas (instala el kit completo)", file=sys.stderr)
 
 
 def _revision_hdr_re():
     """Regex de `## Revisión de dos lentes — intento N`: la CANÓNICA de `ledger-lint.py`
-    (`REVISION_HDR_PATTERN`), para que este brief y `skills/jira-sync/scripts/jira-flow.py` lean
-    exactamente las mismas cabeceras. Antes cada uno tenía su criterio (aquí `:` opcional, allí
-    obligatorio) y una cabecera sin `:` daba brief CON gaps y Jira exit 2 (T-fix1)."""
+    (`REVISION_HDR_PATTERN`), la misma que lee `skills/jira-sync/scripts/jira-flow.py` (T-fix1).
+    Sin el módulo, una regex que no casa nada (y el aviso de kit parcial)."""
     mod = _ledger_lint_mod()
     pat = getattr(mod, "REVISION_HDR_PATTERN", None) if mod is not None else None
-    return re.compile(pat or _REVISION_HDR_FALLBACK, re.M)
-
-
-_REVISION_HDR_RE = _revision_hdr_re()
-
-
-VALLA_PATTERN = r"^[^\S\n]*(?:`{3,}|~{3,})"
-
-_VALLA_RE = re.compile(VALLA_PATTERN)
+    if not pat:
+        _aviso_kit_parcial()
+        return re.compile(r"(?!)")
+    return re.compile(pat, re.M)
 
 
 def sin_vallas(text):
-    """`text` con las líneas DENTRO de una valla de código vaciadas (mismo número de líneas)."""
-    # --8<-- sin_vallas (cuerpo) — REPLICADO LITERAL en agent-kits/shared/ledger-lint.py y en
-    # skills/changelog-sync/scripts/changelog-sync.py (dos copias independientes: la skill viaja sin
-    # este kit). DECLARADO en agent-kits/shared/copias.json (ADR-016), que lista la ÚNICA diferencia
-    # tolerada (el nombre de la regex de valla); tests/test_copias_declaradas.py compara el resto
-    # byte a byte — antes solo había un test CONDUCTUAL y una divergencia sin efecto pasaba.
-    out, cerco = [], None
-    for ln in text.split("\n"):
-        m = _VALLA_RE.match(ln)
-        if cerco is None:
-            if m:
-                cerco = m.group(0).strip()[0] * len(m.group(0).strip())
-                out.append("")
-                continue
-        else:
-            out.append("")
-            if m and m.group(0).strip()[0] == cerco[0] and len(m.group(0).strip()) >= len(cerco):
-                cerco = None
-            continue
-        out.append(ln)
-    # --8<-- fin sin_vallas (cuerpo)
-    return "\n".join(out)
-
-
-# --8<-- secciones_revision (parser de secciones + seleccion) -- REPLICADO LITERAL en
-# agent-kits/shared/ledger-lint.py (canonico) y como respaldo local en
-# skills/jira-sync/scripts/jira-flow.py y agent-kits/shared/task-brief.py (sin este kit,
-# ADR-016, jira-review-comments T-03-fix1). Declarado en agent-kits/shared/copias.json.
-# ---------------------------------------------------------------------------------------------
-# Parser UNICO de SECCIONES de revision + seleccion entre varias del mismo intento
-# [jira-review-comments T-03-fix1, gaps #1/#2/#5]. Antes `jira-flow.py` y `task-brief.py` tenian
-# CADA UNO su propio criterio de "que seccion es esta": `jira-flow` cortaba el cuerpo de una
-# seccion en la siguiente cabecera de REVISION (no en el siguiente `## ` cualquiera), asi que el
-# parrafo de contexto se tragaba fases enteras (bloques `### T-XX` de la fase siguiente) y una
-# "mencion" casaba con celdas `Correccion`/`Evidencia` que citan otras tareas de contexto; ademas
-# elegia la PRIMERA candidata que mencionaba la tarea, no la mas reciente. `task-brief.py` ni
-# siquiera filtraba por fase: usaba el intento MAXIMO GLOBAL del ledger. Fuente unica: parsea
-# TODAS las secciones de una vez (`secciones_revision`), calcula la mencion con el mismo criterio
-# (`menciones`: solo cabecera+resumen y columna `Tarea`, nunca `Correccion`/`Evidencia`) y elige
-# con el mismo criterio (`seleccionar_seccion`, `ultimo_intento_para`). `jira-flow.py` y
-# `task-brief.py` importan este modulo y, si el kit no viaja con el paquete, replican estas
-# funciones LITERALMENTE como respaldo local - DECLARADO en `agent-kits/shared/copias.json`
-# (bloque `secciones_revision`, ADR-016): hay test que compara las cadenas.
-_HDR_CUALQUIERA_RE = re.compile(r"^##[ \t]+.*$", re.M)
-_OPEN_REVIEW = "Pendiente de revisión; sin veredicto."
-_PLUGIN_VERDICT = re.compile(r"^\*\*Veredicto del plugin\*\*: (limpio|gaps)(?: \((T-\d+(?:, T-\d+)*)\))?$", re.M)
-_CELDA_ID = r"T-[0-9]+(?:-fix[1-9][0-9]*)?"
-_CELDA_ID_MD = rf"(?:`{_CELDA_ID}`|{_CELDA_ID})"
-_CELDA_RANGO = r"(?:[ \t]*(?:\.\.|–|-)[ \t]*|[ \t]+(?i:a)[ \t]+)"
-_CELDA_TRAMO = rf"({_CELDA_ID_MD})(?:{_CELDA_RANGO}({_CELDA_ID_MD}))?"
-_CELDA_CONTEXTO = rf"\([ \t]*(?i:origen|mensaje de|ver|cf\.)[ \t]+{_CELDA_ID_MD}[ \t]*\)"
-_CELDA_ITEM_RE = re.compile(rf"{_CELDA_TRAMO}(?:[ \t]*{_CELDA_CONTEXTO})*")
-_CELDA_SEPARADOR_RE = re.compile(r"(?:[ \t]*[,;+&/→–][ \t]*|[ \t]+(?i:y)[ \t]+)")
-_CELDA_SECCION_RE = re.compile(r"todas|Fase[ \t]+[0-9]+", re.I)
-_RANGO_CABECERA_RE = re.compile(rf"(?<![\w`]){_CELDA_ID_MD}(?:{_CELDA_RANGO}{_CELDA_ID_MD})+(?![\w`])")
-_MAX_TAREAS_POR_RANGO = 500
-_FASE_REVISION_RE = re.compile(r"\bFase[ \t]+([0-9]+)\b", re.I)
-_FASE_LEDGER_RE = re.compile(r"^##[ \t]+Fase[ \t]+([0-9]+)\b", re.I)
-_TAREA_LEDGER_RE = re.compile(r"^###[ \t]+(T-[0-9]+)\b")
-from bisect import bisect_right as _bisect_right
-
-
-def split_fila_md(ln):
-    """Divide una fila de tabla Markdown por `|`, ignorando los `|` dentro de un tramo
-    `` `codigo` `` (una celda de gap puede citar una regex con alternancia `a|b|c`; un split
-    ingenuo la trocearia). No es un parser Markdown completo: basta para code spans de una linea.
-    Trocea por `` ` `` y por `|` en vez de recorrer cada caracter (H-36, T-16): los tramos pares
-    quedan fuera de codigo; una comilla sin pareja deja el resto dentro, como antes."""
-    fila = ln.strip().strip("|")
-    if "`" not in fila:
-        return [c.strip() for c in fila.split("|")]
-    celdas, actual = [], []
-    for n, tramo in enumerate(fila.split("`")):
-        if n:
-            actual.append("`")
-        if n % 2:
-            actual.append(tramo)
-            continue
-        partes = tramo.split("|")
-        actual.append(partes[0])
-        for parte in partes[1:]:
-            celdas.append("".join(actual).strip())
-            actual = [parte]
-    celdas.append("".join(actual).strip())
-    return celdas
-
-
-def secciones_revision(texto):
-    """Lista de TODAS las secciones `## Revision de dos lentes - intento N` del ledger, en orden
-    de aparicion: [{"intento", "cabecera", "resumen", "filas", "inicio", "fin"}, ...]. `fin` es el
-    siguiente encabezado `## ` de CUALQUIER tipo (o fin de fichero) - no el siguiente `##
-    Revision`, que dejaba fases enteras dentro del cuerpo de una seccion (gap #1). Respeta
-    `sin_vallas()`: una cabecera citada dentro de una valla de codigo no cuenta como seccion."""
-    limpio = sin_vallas(texto)
-    cabeceras = [m.start() for m in _HDR_CUALQUIERA_RE.finditer(limpio)]
-    out = []
-    catalogo = None
-    for m in _REVISION_HDR_RE.finditer(limpio):
-        if catalogo is None:
-            fases, catalogo = _catalogo_de_tareas(limpio)
-            por_numero = {}
-            for tarea in catalogo:
-                por_numero.setdefault(_numero_tarea(tarea), set()).add(tarea)
-        intento = int(m.group(1))
-        resumen = (m.group(2) or "").strip()
-        cabecera = m.group(0).strip()
-        ids_cabecera, desconocidos, alias = _resolver_ids(_ids_con_rangos(cabecera, por_numero), por_numero)
-        k = _bisect_right(cabeceras, m.start())   # H-36: siguiente cabecera por bisección
-        fin = cabeceras[k] if k < len(cabeceras) else len(limpio)
-        cuerpo = limpio[m.end():fin]
-        parrafo = []
-        lineas = cuerpo.splitlines()
-        for ln in lineas:
-            s = ln.strip()
-            if s.startswith("|"):
-                break
-            if s:
-                parrafo.append(s)
-        if parrafo:
-            resumen = (resumen + " " + " ".join(parrafo)).strip()
-        filas = []
-        globales = []
-        celdas_tarea = {}
-        linea_cuerpo = limpio.count("\n", 0, m.end()) + 1
-        for linea, ln in enumerate(lineas, linea_cuerpo):
-            s = ln.strip()
-            if not s.startswith("|") or set(s.replace("|", "").strip()) <= {"-", " "}:
-                continue
-            celdas = split_fila_md(s)
-            if len(celdas) < 6 or celdas[0] in ("#", "") or not re.match(r"^\d+$", celdas[0]):
-                continue
-            fila = {"num": celdas[0], "grado": celdas[1], "gap": celdas[2],
-                    "tarea": celdas[3], "correccion": celdas[4], "evidencia": celdas[5]}
-            celda = fila["tarea"]
-            if celda not in celdas_tarea:
-                ids = ids_de_celda_tarea(celda)
-                citados = _ids_con_rangos(celda, por_numero) if ids is None else ids
-                celdas_tarea[celda] = (ids is None, not ids, *_resolver_ids(citados, por_numero))
-            ambigua, global_, fila["ids_tarea"], desconocidos_fila, alias_fila = celdas_tarea[celda]
-            if global_:
-                globales.append(fila)
-                if ambigua:
-                    fila["linea_tarea_no_reconocida"] = linea
-            if alias_fila:
-                fila["alias_ambiguos"] = (linea, alias_fila)
-            if desconocidos_fila:
-                fila["tareas_desconocidas"] = (linea, desconocidos_fila)
-            filas.append(fila)
-        section = {"intento": intento, "cabecera": cabecera, "resumen": resumen,
-                   "filas": filas, "inicio": m.start(), "fin": fin, "ids_cabecera": ids_cabecera}
-        if alias:
-            section["alias_ambiguos"] = (linea_cuerpo, alias)
-        if desconocidos:
-            section["tareas_desconocidas"] = (linea_cuerpo, desconocidos)
-        if globales:
-            fase = _FASE_REVISION_RE.search(cabecera)
-            alcance = set(ids_cabecera or (fases.get(fase[1], catalogo) if fase else catalogo))
-            for fila in filas:
-                if "linea_tarea_no_reconocida" not in fila:
-                    alcance.update(fila["ids_tarea"])
-            alcance = frozenset(alcance)
-            for fila in globales:
-                fila["ids_tarea"] = alcance | fila["ids_tarea"] if fila["ids_tarea"] else alcance
-        verdict = _PLUGIN_VERDICT.search(cuerpo)
-        if verdict:
-            section["veredicto"] = verdict[1]
-            section["gaps_plugin"] = _resolver_ids(ids_de_tarea(verdict[2] or ""), por_numero)[0]
-        if _OPEN_REVIEW in cuerpo.splitlines():
-            section["abierta"] = True
-        elif re.search(r"\b0\s+Critical\b.*\b0\s+Important\b|\bsin gaps\b", resumen, re.I):
-            section["veredicto_historico"] = True
-        out.append(section)
-    return out
-
-
-def ids_de_tarea(texto):
-    """IDs de tarea citados en texto libre (p. ej., la cabecera de una revisión)."""
-    return set(re.findall(r"\bT-[0-9]+\b", texto))
-
-
-def ids_de_celda_tarea(texto):
-    """IDs de una celda completa, vacío para toda la sección, None si no se reconoce."""
-    texto = texto.strip()
-    if _CELDA_SECCION_RE.fullmatch(texto):
-        return set()
-    ids = set()
-    pos = 0
-    while (item := _CELDA_ITEM_RE.match(texto, pos)):
-        primero, ultimo = (token.strip("`").split("-fix", 1)[0] if token else None
-                           for token in item.groups())
-        if ultimo is None:
-            ids.add(primero)
-        else:
-            ancho = min(len(primero) - 2, 6)
-            # Acota el tamaño del rango y de los IDs intermedios antes de expandir.
-            a, b = _numero_tarea(primero), _numero_tarea(ultimo)
-            if max(len(a), len(b)) > 6:
-                return None
-            inicio, fin = int(a), int(b)
-            if not 0 <= fin - inicio < _MAX_TAREAS_POR_RANGO:
-                return None
-            ids.update((primero, ultimo))
-            ids.update(f"T-{n:0{ancho}d}" for n in range(inicio + 1, fin))
-        if item.end() == len(texto):
-            return ids
-        separador = _CELDA_SEPARADOR_RE.match(texto, item.end())
-        if not separador or (ultimo is not None and separador[0].strip() == "–"):
-            break
-        pos = separador.end()
-    return None
-
-
-def _catalogo_de_tareas(texto):
-    """Tareas por fase y tareas del ledger para revisiones sin IDs en la cabecera."""
-    fases, todas, fase = {}, set(), None
-    for linea in texto.splitlines():
-        if linea.startswith("## "):
-            marca = _FASE_LEDGER_RE.match(linea)
-            fase = marca[1] if marca else None
-        elif (tarea := _TAREA_LEDGER_RE.match(linea)):
-            todas.add(tarea[1])
-            if fase:
-                fases.setdefault(fase, set()).add(tarea[1])
-    return fases, todas
-
-
-def _numero_tarea(tarea):
-    return tarea[2:].lstrip("0") or "0"
-
-
-def _orden_numero(numero):
-    return len(numero), numero
-
-
-def _ids_con_rangos(texto, por_numero):
-    """Conserva cada tramo, incluso solapado o inverso, de una mención libre."""
-    ids = ids_de_tarea(texto)
-    for rango in _RANGO_CABECERA_RE.finditer(texto):
-        extremos = re.findall(r"T-[0-9]+", rango[0])
-        for primero, ultimo in zip(extremos, extremos[1:]):
-            a, b = sorted((_numero_tarea(primero), _numero_tarea(ultimo)), key=_orden_numero)
-            if len(b) <= 6 and int(b) - int(a) < _MAX_TAREAS_POR_RANGO:
-                ancho = min(len(primero) - 2, 6)
-                ids.update(f"T-{n:0{ancho}d}" for n in range(int(a) + 1, int(b)))
-            else:
-                # Sin materializar el rango: solo pueden bloquearse tareas reales.
-                for numero, candidatas in por_numero.items():
-                    if _orden_numero(a) <= _orden_numero(numero) <= _orden_numero(b):
-                        ids.update(candidatas)
-    return ids
-
-
-def _resolver_ids(ids, por_numero):
-    resueltos, desconocidos, ambiguos = set(), [], []
-    for tarea in ids:
-        candidatas = por_numero.get(_numero_tarea(tarea), ())
-        if candidatas:
-            resueltos.update(candidatas)
-            if len(candidatas) > 1:
-                ambiguos.append(f"{tarea} ({', '.join(sorted(candidatas))})")
-        else:
-            resueltos.add(tarea)
-            desconocidos.append(tarea)
-    return frozenset(resueltos), tuple(sorted(desconocidos)), tuple(sorted(ambiguos))
-
-
-def tareas_de_fila(fila, por_defecto=()):
-    """Devuelve el alcance calculado al leer la sección."""
-    return fila["ids_tarea"] or frozenset(por_defecto)
-
-
-def menciones(seccion):
-    """IDs `T-NN` que una seccion MENCIONA, para elegir entre varias del mismo intento: SOLO la
-    LINEA de cabecera (`seccion["cabecera"]`, una sola linea: nunca el parrafo de contexto que le
-    sigue, que `secciones_revision` pega a `resumen` solo para renderizar el comentario) y la
-    columna `Tarea` de sus filas - NUNCA `Correccion`/`Evidencia`, que citan tests y otras tareas
-    de contexto y dan falsos positivos en un ledger real con fases que se referencian entre si
-    (gap #1: una fila de la Fase 1 cita "T-04" en su celda `Correccion`; el parrafo de contexto de
-    otra fase tambien puede citar "T-04" sin ser SU tarea)."""
-    ids = set(seccion["ids_cabecera"])
-    for f in seccion["filas"]:
-        ids.update(tareas_de_fila(f))
-    return ids
-
-
-def seleccionar_seccion(secciones, intento, tareas):
-    """(seccion, aviso) - entre las secciones de `secciones` con ese `intento`, prioriza en TRES
-    niveles (jira-review-comments T-03-fix2, gap #14, con el ledger REAL de knowledge-services
-    como caso de aceptacion: `T-04 --intento 2` tiene DOS candidatas con filas de T-04 - la Fase 2,
-    su seccion PROPIA -cabecera "Fase 2 (T-04, T-05, T-06)"-, con 13 filas; y la Fase 3, que solo
-    la cita en dos filas `T-02/T-04` como gap CRUZADO descubierto durante la revision de OTRA
-    fase-):
-      1) seccion PROPIA: alguna de `tareas` esta en la CABECERA -> entre esas, la ULTIMA (si mas
-         de una fase, insolito, declarase la misma tarea en su cabecera). Gana SIEMPRE sobre una
-         seccion ajena que solo la cite en una fila, tenga o no gaps propios (si no tiene filas es
-         el caso legitimo "sin gaps para T-XX": una fase que cerro limpia esa tarea).
-      2) sin seccion propia: seccion AJENA con FILAS que citan alguna de `tareas` (celda combinada
-         `T-02/T-04` u otra) -> la ULTIMA de esas, sin aviso (gaps cruzados reales: FX2 de la ronda
-         fix2, una fila `T-02/T-04` Critical sin secccion propia para ninguna de las dos).
-      3) ninguna la menciona de ningun modo -> la ULTIMA de ese intento, con aviso.
-    Sin candidatas para ese `intento` -> (None, None). Sin `tareas`, o con UNA SOLA candidata para
-    ese intento (ledger de una sola fase: no hay ambiguedad que resolver) -> esa candidata, sin
-    aviso."""
-    candidatas = [s for s in secciones if s["intento"] == intento]
-    if not candidatas:
-        return None, None
-    if not tareas or len(candidatas) == 1:
-        return candidatas[-1], None
-    tareas_set = set(tareas)
-    propias = [s for s in candidatas if s["ids_cabecera"] & tareas_set]
-    if propias:
-        return propias[-1], None
-    ajenas = [s for s in candidatas
-              if any(tareas_de_fila(f) & tareas_set for f in s["filas"])]
-    if ajenas:
-        return ajenas[-1], None
-    aviso = (f"el intento {intento} tiene {len(candidatas)} secciones «## Revisión de dos "
-             f"lentes — intento {intento}» (probablemente una por fase) y ninguna menciona "
-             f"{', '.join(tareas)} en la cabecera o en la columna Tarea: se usa la última "
-             f"(más reciente) — revisa si es la sección correcta")
-    return candidatas[-1], aviso
-
-
-def _menciones_efectivas(secciones):
-    """`menciones()` de cada seccion, EN ORDEN, con herencia para las rondas de cierre ANONIMAS
-    (`## Revision de dos lentes - intento N: sin gaps`, sin ningun T-NN en la cabecera NI filas):
-    heredan las menciones de la seccion INMEDIATAMENTE anterior, porque un "sin gaps" de cierre no
-    tiene por que repetir el nombre de la tarea que ya cerro limpia (ledger de una sola fase:
-    intento 1 cita T-01 en sus filas, intento 2 "sin gaps" no cita nada y aun asi es SU cierre).
-    Una seccion que si declara tareas en la cabecera (aunque sean DE OTRA fase, p.ej. "Fase 2
-    (T-04)") NO es anonima y NUNCA hereda - es la fase de otra tarea, no un cierre generico (gap
-    #16 de jira-review-comments fix2: numeracion CONTINUA entre fases, Fase 1 intento 1 (T-01) /
-    Fase 2 intento 2 (T-04), sin repetir numero; el intento 2 de Fase 2 no puede "servir" de cierre
-    para T-01). Tampoco hereda si hay una FRONTERA estructural con la seccion anterior - otro
-    encabezado `## ` (una `## Fase N`, un `### T-XX` nuevo...) entre el `fin` de la seccion previa
-    y el `inicio` de esta (`secciones_revision` ya calcula `fin` como el siguiente `## ` de
-    CUALQUIER tipo): sin esa frontera, "sin gaps" tras "sin gaps" en cabeceras igual de anonimas
-    (p.ej. "Fase 2 - sin gaps" dos veces, sin ningun T-NN en ninguna) haria que la Fase 2 heredara
-    las menciones de la Fase 1 anterior solo por venir despues en el fichero."""
-    out = []
-    previa = set()
-    fin_previa = None
-    for s in secciones:
-        m = menciones(s)
-        anonima = not s["ids_cabecera"] and not s["filas"]
-        sin_frontera = fin_previa is not None and fin_previa == s["inicio"]
-        eff = previa if (not m and anonima and sin_frontera) else m
-        out.append(eff)
-        previa = eff
-        fin_previa = s["fin"]
-    return out
-
-
-def ultimo_intento_para(secciones, tareas):
-    """Intento MAS ALTO relevante para `tareas`, restringido a las secciones cuyas menciones
-    EFECTIVAS (`_menciones_efectivas()`: `menciones()` con herencia solo para cierres anonimos, ver
-    arriba) casan con `tareas` - SIN el atajo anterior de usar el maximo GLOBAL cuando los numeros
-    de intento no se repiten (gap #16 de jira-review-comments fix2: con numeracion CONTINUA entre
-    fases, el atajo cogia la ultima fase aunque no mencionara la tarea pedida y dejaba inalcanzable
-    el aviso de "ninguna seccion menciona"). El maximo GLOBAL podia venir de otra fase sin que la
-    tarea pedida tenga nada que ver (gap #2: `aprobado` concedia Done con un Critical pendiente de
-    OTRA fase). `None` si ninguna seccion menciona esas tareas, ni directa ni por herencia (sin
-    evidencia: rechazo, no adivinar)."""
-    if not secciones:
-        return None
-    tareas_set = set(tareas)
-    efectivas = _menciones_efectivas(secciones)
-    candidatas = [s["intento"] for s, eff in zip(secciones, efectivas) if eff & tareas_set]
-    if not candidatas:
-        return None
-    return max(candidatas)
-
-
-# jira-review-comments T-03-fix3, gap #20 — criterio de "gap pendiente" de una fila (misma lista
-# que ya usaba `evidencia_aprobado`: sin corrección registrada, o placeholder de que sigue
-# abierta; `descartado (rebatido)` cierra la fila aunque no haya código). Antes vivía SOLO en
-# `jira-flow.py` (privado, `_gap_pendiente`); ahora es canónico aquí porque `filas_pendientes_de_
-# tarea` (abajo) lo necesita y la usan los dos llamadores por igual.
-GAP_PENDIENTE_RE = re.compile(r"^(?:|-+|—|–|n/?a|todo|pendiente\b.*|sin corregir\b.*|\?+)$", re.I)
-GAP_REBATIDO_RE = re.compile(r"rebatid|descartad", re.I)
-
-
-def gap_pendiente(fila):
-    """True si la fila de gap NO tiene corrección registrada (celda vacía o placeholder) y no está
-    `descartado (rebatido)`: una tarea con gaps así NO puede pasar a Done."""
-    correccion = re.sub(r"[`*_]", "", (fila.get("correccion") or "")).strip()
-    evidencia = (fila.get("evidencia") or "").strip()
-    if GAP_REBATIDO_RE.search(correccion) or GAP_REBATIDO_RE.search(evidencia):
-        return False
-    return bool(GAP_PENDIENTE_RE.match(correccion))
-
-
-def filas_pendientes_de_tarea(secciones, tarea):
-    """(intento, [filas]) — evidencia para DECIDIR sobre `tarea` (evento `aprobado`; gaps
-    pendientes del brief de `task-brief.py`; jira-review-comments T-03-fix3, gap #20).
-
-    Dos usos, dos reglas (arbitraje fix3, sustituye a (2) del fix2 para DECIDIR — PUBLICAR un
-    comentario de un intento concreto sigue siendo `seleccionar_seccion()`/`seccion_revision()`,
-    cabecera-primero, sin cambios):
-      - **Publicar un intento** (`revision`/`gaps`): UNA sección por intento, la dueña de la fase
-        (`seleccionar_seccion`).
-      - **Decidir sobre una tarea** (esta función): UNIÓN de TODAS las filas de TODAS las secciones
-        de revisión que MENCIONAN `tarea` EFECTIVAMENTE (`_menciones_efectivas()`: `menciones()` —
-        cabecera o columna `Tarea` — con herencia solo para cierres anónimos, igual que
-        `ultimo_intento_para`), en
-        CUALQUIER intento y CUALQUIER fase — no solo la sección "dueña". Antes `evidencia_aprobado`
-        miraba UNA sola sección por intento (cabecera-primero, vía `seccion_revision`): con la
-        sección propia de la fase limpia («Fase 2 (T-04, T-05) — sin gaps») y un Critical cruzado
-        `T-04/T-07` descubierto en la revisión de OTRA fase del MISMO intento, la regla
-        cabecera-primero elegía la limpia y `aprobado T-04` concedía Done sin ver el Critical.
-
-    Devuelve `(intento_reportado, filas)`: `intento_reportado` es el intento MÁS ALTO entre las
-    secciones que MENCIONAN `tarea`; `filas` son SOLO las PENDIENTES (`gap_pendiente()`) de esas
-    secciones, cada una anotada con `seccion` (su cabecera) e `intento` de origen, para que el
-    llamador cite fichero+sección al rechazar. `(None, [])` si NINGUNA sección menciona `tarea` —
-    sin evidencia, no se adivina."""
-    if not secciones:
-        return None, []
-    efectivas = _menciones_efectivas(secciones)
-    citantes = [s for s, eff in zip(secciones, efectivas) if tarea in eff]
-    if not citantes:
-        return None, []
-    intento = max(s["intento"] for s in citantes)
-    pendientes = []
-    for s in citantes:
-        for f in s["filas"]:
-            if tarea in tareas_de_fila(f) and gap_pendiente(f):
-                pendientes.append(dict(f, seccion=s["cabecera"], intento=s["intento"]))
-    return intento, pendientes
-
-
-# T-44 (plugin-audit-2): veredicto final de las tareas cuyas secciones de revision se archivaron
-# con su fase cerrada (`ledger-archive.py --fases-cerradas`). Su linea de `## Historial archivado`
-# termina en `· veredicto final: T-NN aprobado (intento N), ...`: sin esta lectura, una tarea
-# cerrada sin ninguna seccion viva quedaba «sin evidencia» para `jira-flow aprobado` y su
-# numeracion de intentos volvia a 1 en `ledger-write review`. T-44-fix1: solo cuenta un puntero
-# con el formato EXACTO que escribe el archivo y cuyo SHA-256 figura en el `execution-history.md`
-# de la misma carpeta (`leer_historial`); sin acceso al historico, ningun puntero cuenta.
-_HISTORIAL_ARCHIVADO_RE = re.compile(r"^##[ \t]+Historial archivado[ \t]*$")
-_PUNTERO_VEREDICTO_RE = re.compile(
-    r"^- [0-9]{4}-[0-9]{2}-[0-9]{2} · «.+» → "
-    r"\[execution-history\.md\]\(execution-history\.md\) · SHA-256 `([0-9a-f]{64})` · "
-    r"veredicto final: (T-[0-9]+ (?:aprobado|cancelado) \(intento [0-9]+\)"
-    r"(?:, T-[0-9]+ (?:aprobado|cancelado) \(intento [0-9]+\))*)$")
-_VEREDICTO_TAREA_RE = re.compile(r"^(T-[0-9]+) (aprobado|cancelado) \(intento ([0-9]+)\)$")
-_HISTORIAL_MAX = 128 * 1024 * 1024
-
-
-def leer_historial(ruta_ledger):
-    """Texto de `execution-history.md` junto a `ruta_ledger`, o None si no existe, es un enlace,
-    pasa de 128 MiB o no se puede leer como UTF-8 (sin historico, ningun puntero cuenta)."""
-    ruta = os.path.join(os.path.dirname(os.path.abspath(ruta_ledger)), "execution-history.md")
-    try:
-        if os.path.islink(ruta) or not os.path.isfile(ruta) or os.path.getsize(ruta) > _HISTORIAL_MAX:
-            return None
-        with open(ruta, "rb") as fh:
-            return fh.read(_HISTORIAL_MAX + 1).decode("utf-8")
-    except (OSError, UnicodeDecodeError):
-        return None
-
-
-def veredictos_archivados(texto, historial):
-    """{tarea: {"veredicto", "intento"}} de los punteros de `## Historial archivado` (fuera de
-    vallas) con el formato exacto del archivo y cuyo SHA-256 aparece como `SHA-256 del bloque`
-    en `historial` (texto de `execution-history.md`; None → {}). Una tarea repetida conserva su
-    intento mas alto."""
-    out = {}
-    if not historial:
-        return out
-    dentro = False
-    for ln in sin_vallas(texto).splitlines():
-        if ln.startswith("## "):
-            dentro = bool(_HISTORIAL_ARCHIVADO_RE.match(ln))
-            continue
-        marca = _PUNTERO_VEREDICTO_RE.match(ln) if dentro else None
-        if not marca or f"SHA-256 del bloque: `{marca[1]}`." not in historial:
-            continue
-        for item in marca[2].split(", "):
-            v = _VEREDICTO_TAREA_RE.match(item)
-            if v and (v[1] not in out or int(v[3]) > out[v[1]]["intento"]):
-                out[v[1]] = {"veredicto": v[2], "intento": int(v[3])}
-    return out
-
-
-# --8<-- fin secciones_revision
+    """`text` con las líneas DENTRO de una valla de código vaciadas (mismo número de líneas):
+    `sin_vallas` de `ledger-lint.py` (mismo kit, plugin-audit-2 T-26). Sin él, el texto tal cual."""
+    mod = _ledger_lint_mod()
+    if mod is None or not hasattr(mod, "sin_vallas"):
+        _aviso_kit_parcial()
+        return text
+    return mod.sin_vallas(text)
 
 
 def _gaps_pendientes_de_tarea(tasks_text, tid):
@@ -1207,14 +725,13 @@ def _gaps_pendientes_de_tarea(tasks_text, tid):
     antes este brief usaba el intento MÁXIMO GLOBAL y una coincidencia EXACTA de columna (gaps
     #1/#2/#5); luego, UNA sola sección por intento cabecera-primero (gap #20) - con una sección
     propia limpia y un gap cruzado en OTRA sección del MISMO intento, el brief no lo mostraba). Si
-    el kit no viaja con el paquete portable, usa la réplica local sentinelada más arriba."""
+    el kit no viaja completo, no inyecta gaps y lo avisa (plugin-audit-2 T-26: sin réplica local)."""
     ledger_lint = _ledger_lint_mod()
-    if ledger_lint is not None:
-        secciones = ledger_lint.secciones_revision(tasks_text)
-        intento, filas = ledger_lint.filas_pendientes_de_tarea(secciones, tid)
-    else:
-        secciones = secciones_revision(tasks_text)
-        intento, filas = filas_pendientes_de_tarea(secciones, tid)
+    if ledger_lint is None or not hasattr(ledger_lint, "filas_pendientes_de_tarea"):
+        _aviso_kit_parcial()
+        return None
+    secciones = ledger_lint.secciones_revision(tasks_text)
+    intento, filas = ledger_lint.filas_pendientes_de_tarea(secciones, tid)
     if intento is None or not filas:
         return None
     filas = [{"grado": f["grado"], "gap": f["gap"], "correccion": f["correccion"],
@@ -1859,11 +1376,12 @@ def _vista_fase(args):
         rangos = f"tasks.md:1-{len(lineas)}"
     else:
         bloques = [("cabecera", 0, encabezados[0])] if encabezados[0] else []
+        revision_re = _revision_hdr_re()
         for inicio, fin in zip(encabezados, encabezados[1:] + [len(lineas)]):
             if inicio == ini:
                 bloques.append(("fase", inicio, fin))
                 continue
-            revision = _REVISION_HDR_RE.match(lineas[inicio][0])
+            revision = revision_re.match(lineas[inicio][0])
             if revision and fase_re.match(revision[2] or ""):
                 bloques.append((f"intento {revision[1]}", inicio, fin))
         vista = "\n".join(linea for _, a, b in bloques for linea, _ in lineas[a:b]) + "\n"

@@ -262,309 +262,30 @@ def _load_module(name, filename):
 
 JIO = _load_module('journal_io', 'journal-io.py')
 
-# --8<-- redact (redactar + constantes) — REPLICADO LITERAL en agent-kits/shared/redact.py (canónico) y en agent-kits/shared/journal.py (respaldo local, ADR-016)
-REDACTADO = "[secreto redactado]"
-_CLAVES_SENSIBLES = r"api[_-]?key|secret[_-]?key|access[_-]?key|secret|token|passw(?:or)?d|pwd|clave|contrase[ñn]a"
-_CLAVE_SENSIBLE_RE = re.compile(r"(?i)(?:" + _CLAVES_SENSIBLES + r")")
-_PEM_BEGIN_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
-_PEM_END_RE = re.compile(r"-----END [A-Z ]*PRIVATE KEY-----")
-# Sin `\b` a la izquierda: la clave casa tambien tras `_`, `-` o un prefijo (`DB_PASSWORD=`, `API_TOKEN=`,
-# `AWS_SECRET_ACCESS_KEY=`, `PGPASSWORD=`; panel-redesign T-42 fix1, C-1). El `\b` final se mantiene:
-# `my_token_count=` o `tokens=` no son claves sensibles.
-_ASIGNACION_RE = re.compile(r"(?i)(?:" + _CLAVES_SENSIBLES + r")\b\s*[:=]\s*[\"']?")
-_ASIGNACION_FIN_RE = re.compile(r"[\s\"']")
-_ASIGNACION_LETRA_RE = re.compile(r"[A-Za-z]", re.I)
-_ASIGNACION_VARIADA_RE = re.compile(r"[0-9!@#$%^&*]")
-_SECRETOS_RE = (
-    re.compile(r"\b(?:sk-ant-|sk-|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|xox[baprs]-|glpat-|AKIA|ASIA)[A-Za-z0-9_\-]{16,}"),
-    re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),
-    re.compile(r"(?i)(?P<pre>\bbearer\s+)(?P<sec>[A-Za-z0-9._~+/=\-]{20,})"),
-    # `Authorization: Basic <base64>` (cabecera HTTP, tambien como par JSON o con `Proxy-`): panel-redesign T-42
-    re.compile(r"(?i)(?P<pre>\bauthorization[\"']?\s*[:=]\s*[\"']?basic\s+)(?P<sec>[A-Za-z0-9+/=_\-]{6,})"),
-    # par clave-valor JSON (o repr de Python) con la clave sensible ENTRECOMILLADA: el valor entero, sea
-    # cual sea su forma (#139 de training-data-services: `"password": "…"` no casaba con `password=`)
-    re.compile(r"(?i)(?P<pre>(?P<q>[\"'])(?:" + _CLAVES_SENSIBLES + r")(?P=q)\s*:\s*(?P<q2>[\"']))"
-               r"(?P<sec>(?:\\.|(?!(?P=q2))[^\\])+)(?=(?P=q2))"),
-)
-
-
-def _redactar_pem(texto):
-    """First valid BEGIN through the next valid END, independently of family.
-
-    An unterminated block remains intact. Search its missing END only once,
-    rather than retrying the entire remaining body at every nested BEGIN.
-    """
-    partes, cursor = [], 0
-    while True:
-        inicio = _PEM_BEGIN_RE.search(texto, cursor)
-        if inicio is None:
-            break
-        fin = _PEM_END_RE.search(texto, inicio.end())
-        if fin is None:
-            break
-        partes.extend((texto[cursor:inicio.start()], REDACTADO))
-        cursor = fin.end()
-    partes.append(texto[cursor:])
-    return "".join(partes)
-
-
-def _redactar_asignaciones(texto):
-    """Preserve the original >=8, letter and diverse-character classification.
-
-    Cache each whitespace/quote-delimited value's end and last qualifying
-    characters. Repeated sensitive prefixes inside a failed candidate reuse
-    that scan instead of rescanning the remaining suffix quadratically.
-    """
-    partes, cursor, posicion = [], 0, 0
-    token_fin = -1
-    ultima_letra = ultimo_variado = -1
-    while True:
-        prefijo = _ASIGNACION_RE.search(texto, posicion)
-        if prefijo is None:
-            break
-        inicio = prefijo.end()
-        if inicio >= token_fin:
-            fin = _ASIGNACION_FIN_RE.search(texto, inicio)
-            token_fin = fin.start() if fin else len(texto)
-            ultima_letra = ultimo_variado = -1
-            for match in _ASIGNACION_LETRA_RE.finditer(texto, inicio, token_fin):
-                ultima_letra = match.start()
-            for match in _ASIGNACION_VARIADA_RE.finditer(texto, inicio, token_fin):
-                ultimo_variado = match.start()
-        if token_fin - inicio >= 8 and ultima_letra >= inicio and ultimo_variado >= inicio:
-            partes.extend((texto[cursor:prefijo.start()], prefijo.group(), REDACTADO))
-            cursor = posicion = token_fin
-        else:
-            posicion = inicio
-    partes.append(texto[cursor:])
-    return "".join(partes)
-
-
-# Credenciales como argumento de un comando conocido (T-42 fix1 C-1, fix2 2-2/2-3, fix3 3-1): `curl -u|-U|
-# --user|--proxy-user usuario:clave` (tambien agrupadas, `-sSu`) y `mysql*`/`mariadb* -p<clave>|--password=`.
-# Se trocea como un shell: `|`, `;`, `&` y salto de linea separan comandos fuera de comillas (un `&` pegado por
-# los dos lados, como en una URL, no separa). Una credencial se tapa si el programa (`curl`, `mysql…`, por
-# nombre, con o sin ruta y en CUALQUIER posicion: tras `sudo -u x`, `--`, `timeout 10`, `xargs`, `$(`) aparece
-# ANTES en el mismo comando (las formas con `=`, en cualquier punto del comando); asi `cp -pr /var/lib/mysql`, `docker run -p3306:3306 mysql:8` o `docker run -u
-# 1000:1000 img curl …` no se tocan (el programa va despues). Una comilla solo agrupa si cierra en la misma
-# linea: la que no cierra (`can't`) es un caracter mas y no esconde nada. Lo que va entre comillas se trocea
-# ademas como comando anidado (`sh -c "…"`, `ssh host '…'`; dentro de `"…"`, `\"` vuelve a ser comilla).
-# fix4 (C4-1): si el texto lleva comillas se trocea OTRA vez con las comillas como un caracter mas
-# (`_TROZO_LITERAL_RE`, sin emparejar ni anidar) y se suman las dos pasadas: un apostrofo de la prosa que
-# cierra con la comilla de la credencial (`can't … -p'X'`) ya no la esconde. Una palabra que empieza por `-`
-# nunca es el programa (fix4 B4-1: `-pRoot!mysql`, `--password=mysql`).
-# Ante la duda, tapar de mas. Lineal (cada nivel de comillas recorre su texto una vez) e idempotente.
-_TROZO_RE = re.compile(r"[^\s\"'\\|;&]+")
-_TROZO_LITERAL_RE = re.compile(r"[^\s\\|;&]+")  # comillas como un caracter mas
-_DOBLE_CIERRE_RE = re.compile(r"(?:\\.|[^\"\\\n])*\"")
-_ESCAPE_DOBLE_RE = re.compile(r"\\([\"\\$`])")
-_PROGRAMA_RE = re.compile(r"(?i)(?<![\w.\-])(?:(?P<curl>curl)|mysql[a-z]*|mariadb(?:-[a-z]+)?)(?:\.exe)?(?![\w.\-:])")
-_VALOR_DE_OPCION = frozenset(("--name", "--hostname"))  # `docker run --name mysql -p3306:3306`: un nombre
-_CURL_SIN_ARGUMENTO = frozenset("0123456#aBfgGIijJkLlMnNOpqRsSvZ")
-_PROFUNDIDAD_MAX = 4
-
-
-def _desescapar(escape):
-    r"""`\"` -> `\x01"` y `\\` -> `\x01\x01` (mismo largo): dentro de `"…"`, lo escapado vuelve a ser texto."""
-    return "\x01" + ("\x01" if escape.group(1) == "\\" else escape.group(1))
-
-
-def _sin_comillas(palabra):
-    return palabra.replace('"', "").replace("'", "")
-
-
-def _programa(palabra, anterior):
-    """'curl', 'mysql' o None para una palabra (sin comillas) de un comando; `anterior`, la palabra previa."""
-    if palabra.startswith("-"):
-        return None  # `-pRoot!mysql`, `--password=mysql`: el valor de una opcion no es el programa
-    m = _PROGRAMA_RE.search(palabra)
-    if m is None or ":" in palabra[2:m.start()]:
-        return None  # `/data/x:/var/lib/mysql` (volumen) o `https://h/curl` (URL) no son el programa
-    if anterior in _VALOR_DE_OPCION:
-        return None
-    return "curl" if m.group("curl") else "mysql"
-
-
-def _tapar(texto, inicio, fin, base, cambios, curl):
-    """Tapa la clave de texto[inicio:fin] (tras el primer `:` en curl); respeta comillas e idempotencia."""
-    valor = texto[inicio:fin]
-    if curl:
-        dos_puntos = valor.find(":")
-        if dos_puntos < 0:
-            return
-        inicio += dos_puntos + 1
-    while inicio < fin and texto[inicio] in "\"'\x01":
-        inicio += 1
-    final = fin
-    while final > inicio and texto[final - 1] in "\"'\x01":
-        final -= 1
-    if final > inicio and not texto.startswith(REDACTADO, inicio):
-        cambios.append((base + inicio, base + final))
-
-
-def _redactar_comando(texto, palabras, base, cambios, heredado):
-    """Redacta un comando y devuelve, por palabra, los programas vistos ANTES de ella (y todos los del comando).
-
-    Las formas cortas o separadas (`-u x:y`, `-pX`) se anclan a un programa anterior; las de `=` (`--user=`,
-    `--proxy-user=`, `--password=`), a un programa en cualquier punto del comando, como fix1. `heredado` son
-    los programas del comando que envuelve a unas comillas (`curl '-u' 'a:X'`, `mysql "-pX"`)."""
-    limpias = [_sin_comillas(texto[a:b]) for a, b in palabras]
-    programas = [_programa(p, limpias[k - 1] if k else None) for k, p in enumerate(limpias)]
-    vistos, todos = heredado
-    todos = todos.union(programas)
-    antes, j = [], 0
-    while j < len(palabras):
-        a, b = palabras[j]
-        w = texto[a:b]
-        programa = programas[j]
-        antes.append(vistos)
-        j += 1
-        if programa is not None:
-            vistos = vistos | {programa}
-            continue
-        q = len(w) - len(w.lstrip("\"'\x01"))  # `"-pX"`: la opcion entre comillas tambien cuenta
-        a, w = a + q, w[q:]
-        if w.startswith("--password=") and "mysql" in todos:
-            _tapar(texto, a + 11, b, base, cambios, False)
-        elif w.startswith(("--user=", "--proxy-user=")) and "curl" in todos:
-            _tapar(texto, a + w.index("=") + 1, b, base, cambios, True)
-        if "mysql" in vistos and w.startswith("-p") and len(w.rstrip("\"'\x01")) > 2:
-            _tapar(texto, a + 2, b, base, cambios, False)
-        if "curl" not in vistos:
-            continue
-        if limpias[j - 1] in ("-u", "-U", "--user", "--proxy-user"):
-            if j < len(palabras):  # el valor se mira tambien como palabra: `-u -pX` tras curl y mysql
-                _tapar(texto, palabras[j][0], palabras[j][1], base, cambios, True)
-        elif w.startswith("-") and not w.startswith("--"):
-            for i in range(1, len(w)):
-                if w[i] in "uU":
-                    if i + 1 < len(w.rstrip("\"'\x01")):
-                        _tapar(texto, a + i + 1, b, base, cambios, True)
-                    elif j < len(palabras):
-                        _tapar(texto, palabras[j][0], palabras[j][1], base, cambios, True)
-                    break
-                if w[i] not in _CURL_SIN_ARGUMENTO:
-                    break
-    antes.append(vistos)
-    return antes, todos
-
-
-def _trocear(texto, base, profundidad, cambios, heredado=(frozenset(), frozenset()), trozo=_TROZO_RE):
-    """Trocea `texto` en comandos y redacta cada uno; el contenido de cada comilla cerrada, tambien, como
-    comando anidado que hereda los programas que su comando tenia antes de esa palabra."""
-    # Credential arguments always start with '-'; option-free quoted prose needs no scan.
-    if "-" not in texto:
-        return
-    palabras, pendientes, anidados, inicio, i, n = [], [], [], None, 0, len(texto)
-    fin_linea, sin_cierre = -1, {"'": -1, '"': -1}
-
-    def cerrar_comando():
-        antes, todos = _redactar_comando(texto, palabras, base, cambios, heredado)
-        anidados.extend((a, b, c, (antes[k], todos)) for a, b, c, k in pendientes)
-        palabras.clear()
-        pendientes.clear()
-
-    while i < n:
-        m = trozo.match(texto, i)
-        if m is not None:
-            inicio = i if inicio is None else inicio
-            i = m.end()
-            continue
-        c = texto[i]
-        if c == "\\":
-            salto = 2 if texto.startswith("\n", i + 1) else 3 if texto.startswith("\r\n", i + 1) else 0
-            if salto:  # continuacion de linea: separa palabras, no comandos
-                if inicio is not None:
-                    palabras.append((inicio, i))
-                    inicio = None
-                i += salto
-                continue
-            inicio = i if inicio is None else inicio
-            i += 2
-            continue
-        if c in "\"'":
-            inicio = i if inicio is None else inicio
-            if i >= fin_linea:
-                fin_linea = texto.find("\n", i)
-                fin_linea = n if fin_linea < 0 else fin_linea
-            cierre = -1
-            if i >= sin_cierre[c]:
-                if c == "'":
-                    cierre = texto.find("'", i + 1, fin_linea)
-                else:
-                    d = _DOBLE_CIERRE_RE.match(texto, i + 1, fin_linea)
-                    cierre = d.end() - 1 if d else -1
-                if cierre < 0:
-                    sin_cierre[c] = fin_linea  # ninguna comilla de este tipo cierra ya en esta linea
-            if cierre < 0:
-                i += 1  # una comilla que no cierra es un caracter mas
-            else:
-                if cierre > i + 1 and profundidad < _PROFUNDIDAD_MAX:
-                    pendientes.append((i + 1, cierre, c, len(palabras)))
-                i = cierre + 1
-            continue
-        if c == "&" and inicio is not None and i + 1 < n and not (texto[i + 1].isspace() or texto[i + 1] in "|;&"):
-            i += 1  # `&` pegado por los dos lados (`?a=1&b=2`): parte de la palabra
-            continue
-        if inicio is not None:
-            palabras.append((inicio, i))
-            inicio = None
-        if c in "|;&\n":
-            cerrar_comando()
-        i += 1
-    if inicio is not None:
-        palabras.append((inicio, n))
-    cerrar_comando()
-    for a, b, c, contexto in anidados:
-        interior = texto[a:b]
-        if c == '"':  # mismo largo: `\"` -> `\x01"`, para que la comilla escapada vuelva a agrupar
-            interior = _ESCAPE_DOBLE_RE.sub(_desescapar, interior)
-        _trocear(interior, base + a, profundidad + 1, cambios, contexto)
-
-
-def _redactar_argumentos(texto):
-    cambios = []
-    _trocear(texto, 0, 0, cambios)
-    if "'" in texto or '"' in texto:  # fix4 C4-1: segunda pasada ciega a las comillas, unida a la primera
-        _trocear(texto, 0, 0, cambios, trozo=_TROZO_LITERAL_RE)
-    partes, cursor = [], 0
-    for inicio, fin in sorted(cambios):
-        if inicio < cursor:  # solapa con lo ya tapado (comando y comando anidado): una sola marca
-            cursor = max(cursor, fin)
-            continue
-        partes.extend((texto[cursor:inicio], REDACTADO))
-        cursor = fin
-    partes.append(texto[cursor:])
-    return "".join(partes)
-
-
-def es_clave_sensible(clave):
-    """True si `clave` es EXACTAMENTE una clave sensible (`password`, `api_key`, `token`…, sin
-    distinguir mayusculas): `redactar_estructura` del recorder redacta entonces su valor textual."""
-    return isinstance(clave, str) and _CLAVE_SENSIBLE_RE.fullmatch(clave) is not None
-
-
-def redactar(texto):
-    """Sustituye los secretos evidentes (_SECRETOS_RE) por REDACTADO conservando el prefijo (`token=`, `Bearer `)."""
-    texto = _redactar_pem(str(texto))
-    for pat in _SECRETOS_RE[:-1]:
-        texto = pat.sub(lambda m: (m.group("pre") if "pre" in m.groupdict() else "") + REDACTADO, texto)
-    texto = _redactar_argumentos(texto)
-    texto = _redactar_asignaciones(texto)
-    texto = _SECRETOS_RE[-1].sub(lambda m: m.group("pre") + REDACTADO, texto)
-    return texto
-# --8<-- fin redact (redactar + constantes)
-
-# `redact.py` es la fuente ÚNICA (T-02, CA-11): si viaja junto a journal.py (caso normal, misma
-# carpeta agent-kits/shared/), sus símbolos SUSTITUYEN al respaldo de arriba. El respaldo solo se
-# usa si journal.py viaja SIN redact.py (paquete portable); ambos bloques están declarados y
-# comparados byte a byte en agent-kits/shared/copias.json (bloque `redact_redactar`).
+# `redact.py` es la fuente ÚNICA de la redacción (T-02, CA-11). Desde plugin-audit-2 T-26 journal.py ya no
+# lleva una réplica: la importa del mismo kit. Sin él (kit suelto) degrada hacia lo seguro —todo texto no vacío
+# se redacta ENTERO, nunca se persiste sin redactar— y la CLI lo avisa por stderr (`AVISO_SIN_REDACT`). El
+# aviso no sale al importar: `journal-prompt.py` (UserPromptSubmit) nunca escribe en stdout ni en stderr.
+AVISO_SIN_REDACT = ("⚠️  redact.py no disponible junto a journal.py: el texto se redacta entero "
+                    "(instala el kit completo)")
 _redact_mod = _load_module("redact", "redact.py")
 if _redact_mod is not None:
     redactar = _redact_mod.redactar
     REDACTADO = _redact_mod.REDACTADO
     _SECRETOS_RE = _redact_mod._SECRETOS_RE
     es_clave_sensible = _redact_mod.es_clave_sensible
+else:
+    REDACTADO = "[secreto redactado]"
+    _SECRETOS_RE = ()
+
+    def redactar(texto):
+        """Sin `redact.py`: redacción total (fail-closed)."""
+        texto = str(texto)
+        return REDACTADO if texto else texto
+
+    def es_clave_sensible(clave):
+        """Sin `redact.py`: toda clave se trata como sensible (fail-closed)."""
+        return True
 
 
 def hoy():
@@ -2865,6 +2586,8 @@ def main(argv=None):
     sp.set_defaults(fn=cmd_candidatas)
 
     a = p.parse_args(argv)
+    if _redact_mod is None:
+        print(AVISO_SIN_REDACT, file=sys.stderr)
     try:
         return a.fn(a)
     except Exception as e:  # noqa: BLE001 — la bitácora nunca bloquea una sesión

@@ -858,7 +858,8 @@ def _ledger_con_puntero(tmp, sha, historial, linea=None):
 def test_fase_cerrada_fix1_gap2_puntero_inventado_no_cuenta_como_veredicto():
     mod = _lint_mod()
     jf = _jira_flow()
-    tb = _mod_ruta("task_brief_fix1", os.path.join(HERE, "task-brief.py"))
+    # plugin-audit-2 T-26: task-brief ya no lleva copia del parser; usa el de ledger-lint.py (mismo kit).
+    tb = _mod_ruta("task_brief_fix1", os.path.join(HERE, "task-brief.py"))._ledger_lint_mod()
     real = "a" * 64
     hist = (f"# Historial de ejecución — demo\n\n## Archivado 2026-01-05 — x (bytes sin cambios)\n\n"
             f"SHA-256 del bloque: `{real}`.\n\nbloque\n")
