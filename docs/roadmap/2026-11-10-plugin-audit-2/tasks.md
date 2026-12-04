@@ -42,9 +42,9 @@ changelog: Changed
 | Fase 2 — Retirada decidida (Kwipu, Graphiti, plugin-dev) | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.9h | 0 / 1.98h | 0 / 2100k |
 | Fase 3 — Tokens | 12 | 12 | 100.0% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
 | Fase 4 — Simplificación del código | 8 | 8 | 100.0% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
-| Fase 5 — Alcance y entrenamiento | 0 | 5 | 0% | 0 / 26h | 0 / 6.5h | 0 / 1.62h | 0 / 1800k |
+| Fase 5 — Alcance y entrenamiento | 2 | 5 | 40.0% | 0 / 26h | 0 / 6.5h | 0 / 1.62h | 0 / 1800k |
 | Fase 6 — Higiene del roadmap | 3 | 7 | 42.9% | 0 / 34h | 0 / 9.5h | 0 / 2.37h | 0 / 2350k |
-| **TOTAL** | **35** | **45** | **77.8%** | **0 / 178.5h** | **0 / 47.1h** | **0 / 11.77h** | **0 / 12070k** |
+| **TOTAL** | **37** | **45** | **82.2%** | **0 / 178.5h** | **0 / 47.1h** | **0 / 11.77h** | **0 / 12070k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -1069,7 +1069,8 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 - **Descripción**: Evaluación corta, sin código de producción, que lee `skills/training-data-services/` (`SKILL.md`, `case_schema.py`, `case-recorder.py`, `dataset-assembler.py`, `dedup.py`, `propose-from-case.py`) y la spec y el design de `2026-09-16-dev-cycle-dataset`, y responde con `fichero:línea`: (1) qué campos del caso no se reconstruyen después desde ledger, git, brief y transcripciones; (2) qué aporta la marca Gold humana frente a «pasó revisión y qa» y si queda como paso opcional sobre el JSONL; (3) qué del ensamblado merece conservarse (dedup por shingles, benchmark por familia, exportación sin sobrescribir) y cuántas líneas son; (4) qué necesita de la skill la rama `docs/model-routing-discovery-2e32c1` (solo `git show` de su ledger y spec); (5) de dónde sale la trayectoria en Codex y OpenCode. Veredicto: (a) sustituir y retirar la captura en vivo, (b) conservar el ensamblado y retirar el grabador, (c) dejarlo. Medida previa: la skill tiene 6.400 líneas de código y 11.808 de test; (a) las retira casi todas, (b) retira ≈3.625 de código y ≈7.073 de test, (c) ninguna.
 - **Changelog**: Se documenta qué hace falta de training-data-services.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-04
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 0.8h · real —
 - **Archivos**: `docs/roadmap/2026-11-10-plugin-audit-2/testing/evaluacion-training.md` (nuevo; solo lectura del resto)
@@ -1084,7 +1085,7 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 TDD n/a: evaluación sin código.
 
-Evidencia (2026-12-04): informe en `scratchpad/evaluacion-training.md` (la guardia reserva `testing/` a qa: lo copia el orquestador a `testing/evaluacion-training.md`). `wc -l scripts/*.py`: código 6.400, test 11.897. (a) retira 6.400/11.897 (5.741/11.055 conservando `dedup.py`); (b) 3.625/7.114 pero no es corte limpio: `dataset-assembler.py:153` carga el grabador (56 símbolos); (c) 0. Routing (`git show` spec y tasks): sin uso funcional, solo la ruta de pytest en su T-35. Trayectoria: Claude, Codex y OpenCode tienen turnos locales (usage-meter solo lee tokens). Conclusión: (a) para el ciclo, pero hay datos irreconstruibles (Gold humano, `metrics` de dominio): T-32 vuelve al usuario.
+Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por el orquestador: la guardia reserva `testing/` a qa). `wc -l scripts/*.py`: código 6.400, test 11.897. (a) retira 6.400/11.897 (5.741/11.055 conservando `dedup.py`); (b) 3.625/7.114 pero no es corte limpio: `dataset-assembler.py:153` carga el grabador (56 símbolos); (c) 0. Routing (`git show` spec y tasks): sin uso funcional, solo la ruta de pytest en su T-35. Trayectoria: Claude, Codex y OpenCode tienen turnos locales (usage-meter solo lee tokens). Conclusión: (a) para el ciclo, pero hay datos irreconstruibles (Gold humano, `metrics` de dominio): T-32 vuelve al usuario.
 
 ### T-32 — Exportación a posteriori de casos de entrenamiento y retirada de la captura en vivo (opción a, condicionada a T-31)
 
@@ -1132,7 +1133,8 @@ Evidencia (2026-12-04): informe en `scratchpad/evaluacion-training.md` (la guard
 - **Descripción**: Hoy `retro-gate.py` exige `retro.md`, fila de calibración y entrevista incluso para un cambio de dos líneas. En la vía rápida la retro pasa a opcional (se ofrece si el cambio superó la estimación) y se conserva obligatoria en el flujo completo.
 - **Decidido por el usuario el 2026-11-10**: sí: la retro es opcional en la vía rápida (se ofrece si el cambio superó la estimación) y sigue obligatoria en el flujo completo.
 - **Changelog**: La vía rápida cierra sin entrevista de retro.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-04
 - **Tiempo humano**: est. 2h · real —
 - **Tiempo IA (ejec.)**: est. 0.5h · real 0.35h (medido)
 - **Dependencias**: T-16
@@ -1474,3 +1476,22 @@ Lentes: A+B (Opus, contexto fresco, re-evaluando solo los gaps 1-5 del intento 1
 | 6 | Minor | `_defined_tests` no recorre `evals/` ni `.mjs`: una cita real ahí daría falso rojo (visible) | T-30 | deuda aceptada → criterio de T-45 | `tests/test_test_names_by_behaviour.py:64` |
 
 **Tanda C4 de la Fase 4 cerrada (2026-12-04)** según el criterio del usuario: 0 Critical y 0 Important en el intento 2. Con T-30, la Fase 4 queda 8/8. Pendiente fuera de la tanda: M-D (async en Codex, manual del usuario).
+
+## Revisión de dos lentes — intento 1: Fase 5 (T-31, T-34) — tanda D1 (T-31, T-34)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B (Opus, contexto fresco; C y D no aplican por `review-lens-select.py --base f6a9682`). `scope-check --base f6a9682` → exit 0; `export-interop --check` → 88 al día. Diff `f6a9682..72b6ae3` + `testing/evaluacion-training.md`. A: `wc -l` de la skill 6.400/11.897 y las cifras de (a) y (b) cuadran; 12 citas del informe comprobadas, todas casan; `flujo: rapido` lo escribe `commands/dev-cycle.md:102` y `quick-implement` delega; RED de T-34 rehecho con `git archive 59fa7ab` (10 failed); el tope de 23.000 de `dev-cycle.md` no se toca; `test_source_snapshot` + `test_context_footprint` + `test_console_snapshots` → 51 passed. B: `-k via_rapida` con los scripts de `f6a9682` → 11 failed; `--sync` ×2 sobre CRLF+BOM → una sola marca; flujo completo con la marca copiada → exit 1; 134 passed. Resultado: 0 Critical, 0 Important, 8 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | La cabecera y la Fase 5 dicen «sin bloqueo por decisión» y T-32 da por hecha una premisa que T-31 refuta (Codex y OpenCode sí tienen trayectoria) | T-31 | corregido por el orquestador (decisión de T-32 llevada al usuario) | `tasks.md:31`; T-32 Runtimes |
+| 2 | Minor | Falta el tiempo IA real de T-31 | T-31 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tasks.md` T-31 Tiempo IA |
+| 3 | Minor | La Evidencia de T-31 citaba una ruta del scratchpad | T-31 | corregido por el orquestador (`testing/evaluacion-training.md`, comiteado) | `tasks.md` T-31 Evidencia |
+| 4 | Minor | «Ofrécela si superó la estimación» no lo calcula ningún script (veredicto en prosa) | T-34 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `retro-gate.py:215-217` |
+| 5 | Minor | `flujo` solo acepta `rapido` literal (`rápido`, comillas o mayúsculas bloquean; clave duplicada exime) | T-34 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `retro-gate.py:50` |
+| 6 | Minor | Exime con `retro.md` presente y sin fila de CALIBRATION: la fila no vuelve a pedirse | T-34 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `retro-gate.py:212` |
+| 7 | Minor | Con tareas abiertas y `--sync`, el mensaje dice que retro y fila están cuando no existen | T-34 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `retro-gate.py:271` |
+| 8 | Minor | La marca `exenta` se busca en todo el texto, no solo en la cabecera | T-34 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `retro-gate.py:179,185`; `roadmap-sync.py:238` |
+
+**Tanda D1 de la Fase 5 cerrada (2026-12-04)** según el criterio del usuario: 0 Critical y 0 Important en el intento 1. T-32 queda a decisión del usuario (conclusión de T-31).
