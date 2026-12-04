@@ -286,20 +286,27 @@ function escribirJson(p, obj, bom = false) {
   }
 }
 
+/** plugin-audit-2 T-27: la ÚNICA comprobación de «dentro de la raíz» del instalador. `ruta` queda dentro
+ * de `raiz` si la ruta relativa no sube (`..`) ni es absoluta (otra unidad en Windows); la propia raíz
+ * cuenta salvo con `propia: false` (cuando el destino tiene que ser algo de dentro). */
+export function dentroDeRaiz(raiz, ruta, { propia = true } = {}) {
+  const r = relative(raiz, ruta)
+  if (!r) return propia
+  return !(isAbsolute(r) || r === ".." || r.startsWith(`..${sep}`))
+}
+
 /** Retira únicamente una copia conocida; las modificaciones locales se conservan. */
 export function retirarArtefacto(paso, destino, dryRun = false) {
   const raiz = resolve(destino)
   const dentro = (p) => {
-    const r = relative(raiz, resolve(p))
-    if (!r || isAbsolute(r) || r === ".." || r.startsWith(`..${sep}`)) {
+    if (!dentroDeRaiz(raiz, resolve(p), { propia: false })) {
       throw new Error(`ruta fuera del destino: ${p}`)
     }
     // También se verifica el padre existente: una junction no amplía el destino autorizado.
     let padre = dirname(resolve(p))
     while (!existsSync(padre)) padre = dirname(padre)
     if (existsSync(raiz)) {
-      const real = relative(realpathSync(raiz), realpathSync(padre))
-      if (isAbsolute(real) || real === ".." || real.startsWith(`..${sep}`)) {
+      if (!dentroDeRaiz(realpathSync(raiz), realpathSync(padre))) {
         throw new Error(`ruta fuera del destino real: ${p}`)
       }
     }
@@ -498,19 +505,13 @@ export function planificarAgentesNativos(paso, previo = {}, root = ROOT) {
     }
   }
   const seguro = file => {
-    const abs = resolve(file), relativePath = relative(raiz,abs)
-    if (!relativePath || isAbsolute(relativePath) || relativePath === '..' || relativePath.startsWith(`..${sep}`)) throw new Error('native agent path outside destination')
+    const abs = resolve(file)
+    if (!dentroDeRaiz(raiz, abs, { propia: false })) throw new Error('native agent path outside destination')
     let parent = dirname(abs)
     while (!existsSync(parent)) parent = dirname(parent)
     const base = resolve(paso.nativeAgents.base || dirname(raiz))
-    if (existsSync(base)) {
-      const real = relative(realpathSync(base),realpathSync(parent))
-      if (isAbsolute(real) || real === '..' || real.startsWith(`..${sep}`)) throw new Error('native agent parent outside runtime base')
-    }
-    if (existsSync(raiz)) {
-      const real = relative(realpathSync(raiz),realpathSync(parent))
-      if (isAbsolute(real) || real === '..' || real.startsWith(`..${sep}`)) throw new Error('native agent parent outside real destination')
-    }
+    if (existsSync(base) && !dentroDeRaiz(realpathSync(base), realpathSync(parent))) throw new Error('native agent parent outside runtime base')
+    if (existsSync(raiz) && !dentroDeRaiz(realpathSync(raiz), realpathSync(parent))) throw new Error('native agent parent outside real destination')
     let st
     try { st = lstatSync(abs) } catch (e) { if (e.code !== 'ENOENT') throw e }
     if (st && (!st.isFile() || st.isSymbolicLink() || st.nlink > 1)) throw new Error('native agent is not a private regular file')
@@ -1737,7 +1738,7 @@ export function cargarModelosNativos(provider, opts, previous = null) {
   }
   if (typeof selected!=='string' || !selected || selected.includes('\0')) throw new Error('model config path is invalid')
   const project=resolve(opts.dir), absolute=resolve(project,selected), local=relative(project,absolute)
-  if (!local || isAbsolute(local) || local.split(sep).includes('..')) throw new Error('model config must stay inside the project')
+  if (!dentroDeRaiz(project, absolute, { propia: false })) throw new Error('model config must stay inside the project')
   try {
     // Never traverse consumer junctions/symlinks, including the project root.
     const parts=[project,...local.split(sep).slice(0,-1).map((_,i)=>join(project,...local.split(sep).slice(0,i+1)))]
