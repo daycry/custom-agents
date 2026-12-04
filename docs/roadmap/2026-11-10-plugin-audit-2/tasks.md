@@ -41,10 +41,10 @@ changelog: Changed
 | Fase 1 — Defectos | 7 | 8 | 87.5% | 0 / 16h | 0 / 5.0h | 0 / 1.25h | 0 / 1090k |
 | Fase 2 — Retirada decidida (Kwipu, Graphiti, plugin-dev) | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.9h | 0 / 1.98h | 0 / 2100k |
 | Fase 3 — Tokens | 12 | 12 | 100.0% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
-| Fase 4 — Simplificación del código | 4 | 8 | 50.0% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
+| Fase 4 — Simplificación del código | 6 | 8 | 75.0% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
 | Fase 5 — Alcance y entrenamiento | 0 | 5 | 0% | 0 / 26h | 0 / 6.5h | 0 / 1.62h | 0 / 1800k |
 | Fase 6 — Higiene del roadmap | 3 | 6 | 50.0% | 0 / 10h | 0 / 2.5h | 0 / 0.62h | 0 / 750k |
-| **TOTAL** | **31** | **44** | **70.5%** | **0 / 154.5h** | **0 / 40.1h** | **0 / 10.02h** | **0 / 10470k** |
+| **TOTAL** | **33** | **44** | **75.0%** | **0 / 154.5h** | **0 / 40.1h** | **0 / 10.02h** | **0 / 10470k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -916,7 +916,8 @@ Evidencia (2026-12-03): `UserPromptSubmit` `async` (Claude; el exportador lo qui
 
 - **Descripción**: `hooks/run-hook.mjs:331-345` ejecuta Python para cuatro alias shell: `session-context.sh` (330 líneas), `session-journal.sh` (86), `subagent-progress.sh` (41) y `user-prompt-capture.sh` (54): 511 líneas. NO lo son `mark-docs-pending.sh` (registrado en `hooks.json`, pasa por `runtime-entry.sh`), las dos guardias de copias locales ni `ledger-lint-warn.sh`/`progress-line.sh` (en `known`, `:130-132`): se quedan. Los tests de los cuatro pasan al lanzador; los nombres `*.sh` se CONSERVAN como identidades de hook (`interop/codex/hooks.json`, `hooks/opencode-plugin.js:29-33`), o se declara la ruptura.
 - **Changelog**: Los hooks ejecutan y se prueban por el mismo camino: se eliminan los scripts shell que nadie ejecuta.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-04
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.2h · real 1.14h (medido: 0.55h + fix1 0.59h)
 - **Dependencias**: T-24
@@ -966,7 +967,8 @@ Evidencia (2026-12-03): `task-brief.py` −514/+32 (1.977 → 1.495 líneas) y `
 
 - **Descripción**: `install/install.mjs` (3.010 líneas) repite 5 comprobaciones de «dentro de la raíz» (`:1624-1646`); el análisis cree inalcanzables unas ramas legacy (`:466-497`), pero `:464-470` es la detección de copia heredada de OpenCode: hay que probar con cobertura cuáles están muertas. El hallazgo 4.12 (capa bash del lanzador solo para guardrails) no se sostiene: `runtime-entry.sh` también ejecuta `mark-docs-pending.sh`, registrado en `hooks/hooks.json`; queda fuera.
 - **Changelog**: El instalador comprueba en un único sitio que cada ruta que escribe o borra queda dentro de su destino, sin cambiar lo que instala.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-04
 - **Tiempo humano**: est. 2.5h · real —
 - **Tiempo IA (ejec.)**: est. 0.7h · real 0.2h (medido)
 - **Dependencias**: T-25
@@ -980,7 +982,7 @@ Evidencia (2026-12-03): `task-brief.py` −514/+32 (1.977 → 1.495 líneas) y `
 
 **Criterios de aceptación**
 - [x] Una sola función comprueba «dentro de la raíz»; solo se retira lo que la cobertura prueba inalcanzable.
-- [ ] No se retira ninguna vía de instalación de Codex (nativo) ni de OpenCode (copia), incluida la detección de copia heredada; instalador y desinstalador dan el mismo manifiesto.
+- [x] No se retira ninguna vía de instalación de Codex (nativo) ni de OpenCode (copia), incluida la detección de copia heredada; instalador y desinstalador dan el mismo manifiesto. (Marcado por el orquestador en la revisión intento 2, 2026-12-04: el diff no toca ninguna vía (Lentes A y C); OpenCode: `T-27 OpenCode: el manifiesto de la instalacion…` en `tests/installer.test.mjs`; Codex nativo, sin copia de ficheros: `owned marketplace keys undo precisely…` en `tests/codex-native-install.test.mjs:139`; los 3 en verde. M-F, la lectura con instalación real, sigue pendiente del usuario.)
 
 
 RED: `tests/installer.test.mjs::T-27 dentroDeRaiz es la unica comprobacion de raiz del instalador` falló con install.mjs debe exportar dentroDeRaiz · 2026-12-04.
@@ -1485,7 +1487,7 @@ Lentes: A+B+C (Opus, contexto fresco; C por `review-lens-select.py --base 478a94
 | 3 | Minor | El panel pierde el título público de las 4 identidades («Contexto de sesión»…) y pinta el nombre crudo; el test nuevo solo mira `description` | T-25 | corregido (fix1, f08fb6a; test test_t25_fix1_gap3_alias_del_launcher_conservan_su_titulo_en_el_panel_real) | `skills/plugin-panel/scripts/build_panel.py:214,221-223`; `tests/test_plugin_panel.py:780` |
 | 4 | Minor | En Windows sin Git Bash, `env_de` usa `BASH` None: `TypeError` en vez de saltarse (perdió el `skipif`) | T-25 | corregido (fix1, f08fb6a; test test_t25_fix1_gap4_sin_bash_env_de_no_usa_bash_none) | `tests/test_session_context.py:194`; `tests/test_native_role_context.py:12`; `tests/test_hooks_shell.py:95` |
 | 5 | Minor | `docs/CONVENTIONS.md:216` (y EN) describe la suite de hooks como solo bash; 43 de 74 funciones van por `node hooks/run-hook.mjs` | T-25 | corregido (fix1, f08fb6a; test test_t25_fix1_gap5_conventions_describen_la_suite_de_hooks_como_es) | `docs/CONVENTIONS.md:216`, `docs/en/CONVENTIONS.md:216` |
-| 6 | Minor | La Evidencia pega «Verificación 1 → 882 passed»; el comando declarado da 151 passed | T-25 | corregido (fix1, Evidencia del Fix1 de T-25: 151 passed antes, 161 después; sin test: es una cifra del ledger) | `tasks.md` T-25 Evidencia |
+| 6 | Minor | La Evidencia pega «Verificación 1 → 882 passed»; el comando declarado da 151 passed | T-25 | anotado en el ledger (dato, no conducta: cifra real en el bloque Fix1 de T-25, 151 passed antes y 161 después; sin test posible, por eso no figura como corregido — Minor 2 del intento 2) | `tasks.md` T-25 Evidencia |
 | 7 | Minor | Dos tests modificados no estaban en `Archivos` de T-25 | T-25 | corregido por el orquestador (Archivos de T-25) | `tests/test_hook_network_egress.py`, `tests/test_native_role_context.py` |
 | 8 | Minor | Quedan comprobaciones de contención por prefijo fuera de `dentroDeRaiz` (`podarVacios`/`podarBajo`, filtro de prompts); el criterio habla de «las de raíz» del análisis (`:1624-1646`) | T-27 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `install/install.mjs:1721,2680,2686,2706` |
 
@@ -1493,4 +1495,13 @@ T-27 sin gaps Critical/Important: queda aprobada en este intento y se cierra con
 
 ## Revisión de dos lentes — intento 2: Fase 4 (T-25, T-27) — verificación del fix1 (T-25) (T-25, T-27)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: limpio
+Lentes: A+B+C (Opus, contexto fresco, re-evaluando solo los gaps 1-6 de T-25 con la tabla del intento 1 como traspaso; C por `review-lens-select.py --base a707296`: golden y `tests/test_session_context.py`). `scope-check --base a707296` → exit 0; `export-interop.py --check` → 88 al día. Diff `a707296..e8e366a`. RED verificados (`55e0bf4` 6 failed por la razón correcta; `85e3a6a` falla con el log CRLF). Gaps 1-6 del intento 1: corregidos (A y B). Golden: el shell de `478a949` sigue dando 30/30 (A); el diff del golden solo quita CRLF, el texto del índice y el hash de los 3 `replay` (A y B, comparación mecánica); mutantes de composición (índice duplicado, `--solo-cabecera` en codex) cazados (B, Linux). Lente C: sin hallazgos (golden sin rutas, usuarios ni secretos; títulos del panel constantes y escapados). Linux (A, `t23m:ci --init`): 277 passed, 2 skipped. Resultado: 0 Critical, 0 Important, 3 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | `<INDICE>` sustituye cualquier bloque que empiece por «Plugin custom-agents» y solo `startup` comprueba que sea la salida de `skill-index`: un texto de composición pegado al índice en `compact`/`resume`/`memory` no se compara (sonda de la Lente A: 13 passed) | T-25 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_session_context.py:195-196,289-299` |
+| 2 | Minor | El gap 6 del intento 1 figuraba como «corregido» sin test (constitución §1) | T-25 | corregido por el orquestador (reetiquetado: anotado, no corregido) | `docs/CONSTITUTION.md:13`; tabla del intento 1, gap 6 |
+| 3 | Minor | `_copia_del_plugin` llama a `git ls-files` con `check=True` sin alternativa si no hay `.git`: en una copia por `git archive` sin `git init` fallan 2 tests del gap 2 (en CI con checkout no) | T-25 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_session_context.py:264-266` |
+
+**Tanda C2 de la Fase 4 cerrada (2026-12-04)** según el criterio del usuario: 0 Critical y 0 Important en el intento 2. T-27 aprobada en el intento 1, se cierra con este veredicto. Pendiente fuera de la tanda: M-E (T-25) y M-F (T-27), manuales del usuario.
