@@ -1583,7 +1583,7 @@ def _journal(project, n_curadas=0):
                       + ("" if os.path.isdir(d) else " (ni existe `docs/knowledge/journal/`)"),
                       "comprueba que el hook `SessionEnd` está registrado (bloque Plugin de este informe) y que "
                       "`dev.json` no trae `sesion.journal: false`; la primera sesión cerrada con el plugin cargado "
-                      "escribe la entrada (`hooks/session-journal.sh` → `journal.py write`)")]
+                      "escribe la entrada (`hooks/run-hook.mjs session-journal.sh` → `journal.py write`)")]
     if not os.path.isdir(d):
         return [linea(INFO, "journal de sesión", "sin `docs/knowledge/journal/`",
                       "lo crea el hook `SessionEnd` al cerrar la primera sesión (opt-out: "

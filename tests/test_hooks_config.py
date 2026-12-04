@@ -95,7 +95,9 @@ def test_t25_los_cuatro_alias_shell_no_existen_y_conservan_su_identidad():
     opencode = open(os.path.join(ROOT, "hooks", "opencode-plugin.js"), encoding="utf-8").read()
     launcher = open(os.path.join(ROOT, "hooks", "run-hook.mjs"), encoding="utf-8").read()
     for nombre in T25_ALIAS:
-        assert nombre in registrados and nombre in codex and nombre in opencode, nombre
+        # OpenCode no tiene evento de fin de subagente: registra las otras tres identidades.
+        assert nombre in registrados and nombre in codex, nombre
+        assert (nombre in opencode) == (nombre != "subagent-progress.sh"), nombre
         assert "'" + nombre + "'" in launcher, f"el launcher ya no reconoce {nombre}"
     # El launcher solo pasa por bash (`runtime-entry.sh`) a los shells que quedan; los cuatro van a Python.
     assert registrados.count(".sh") == codex.count(".sh") == 4

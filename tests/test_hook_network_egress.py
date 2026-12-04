@@ -129,8 +129,16 @@ _CITAS_POR_NOMBRE = {
     ("hooks/ledger-post.py", "redact.py"): "agent-kits/shared/redact.py",
     ("agent-kits/shared/knowledge-find.py", "__init__.py"):
         "skills/knowledge-services/backends/__init__.py",
-    # plugin-audit-2 T-25: `session-context.sh` es la IDENTIDAD del hook; su codigo es `session-context.py`.
-    ("agent-kits/shared/knowledge-find.py", "session-context.sh"): "hooks/session-context.py",
+}
+# plugin-audit-2 T-25: estos cuatro nombres ya no son ficheros: son IDENTIDADES de hook que
+# `hooks/run-hook.mjs` lanza como un Python contenido. Una cita a la identidad (en `hooks.json`, en el
+# launcher o en un docstring) se recorre hasta el Python que el launcher ejecuta de verdad; el test
+# `test_t25_identidades_del_launcher_son_las_del_launcher` ata esta tabla al codigo del launcher.
+_IDENTIDADES_DEL_LAUNCHER = {
+    "session-context.sh": "hooks/session-context.py",
+    "session-journal.sh": "agent-kits/shared/journal-capture.py",
+    "subagent-progress.sh": "hooks/subagent-progress.py",
+    "user-prompt-capture.sh": "agent-kits/shared/journal-prompt.py",
 }
 # This reviewed owner constructs .py paths in _load(filename); text citations cannot
 # prove those edges. Pin the entire owner, then traverse its three real local modules.
@@ -596,7 +604,21 @@ def _resolver(ruta_rel, root=ROOT, citante=None):
         destino = _CITAS_POR_NOMBRE.get(clave)
         if destino and os.path.isfile(os.path.join(root, destino)):
             return os.path.normpath(os.path.join(root, destino))
+    destino = _IDENTIDADES_DEL_LAUNCHER.get(relativa.split("/")[-1]) if relativa.split("/")[0] in (
+        relativa.split("/")[-1], "hooks") else None
+    if destino and os.path.isfile(os.path.join(root, destino)):
+        return os.path.normpath(os.path.join(root, destino))
     return None
+
+
+def test_t25_identidades_del_launcher_son_las_del_launcher():
+    """Cada identidad sin fichero la reconoce el launcher y su destino es el Python que lanza."""
+    launcher = _texto(os.path.join(ROOT, "hooks", "run-hook.mjs"))
+    for identidad, destino in _IDENTIDADES_DEL_LAUNCHER.items():
+        assert not os.path.exists(os.path.join(ROOT, "hooks", identidad)), identidad
+        assert "'" + identidad + "'" in launcher, identidad
+        assert "'" + os.path.basename(destino) + "'" in launcher, destino
+        assert os.path.isfile(os.path.join(ROOT, destino)), destino
 
 
 def _valor_de_variable_shell(texto, variable):

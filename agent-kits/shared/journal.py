@@ -4,19 +4,19 @@ journal.py — memoria EPISÓDICA de sesión, determinista y sin MCP (agent-kits
 
 Una entrada por sesión en `docs/knowledge/journal/AAAA-MM-DD-<slug>.md` (bitácora cronológica,
 NO curada — a diferencia de `adr/`, `gotchas/` y `lessons/`, que son memoria curada con umbral;
-ver `knowledge-write.md`). Los turnos del usuario los acumula el hook `hooks/user-prompt-capture.sh`
+ver `knowledge-write.md`). Los turnos del usuario los acumula el hook `hooks/run-hook.mjs user-prompt-capture.sh`
 (UserPromptSubmit) con `capture` en un LOG CRUDO no versionado, del que `draft`/`write` extraen
 `decisiones` y `pendientes` (memory-retrieval F4).
 
-CAPTURA vs MATERIALIZACIÓN (session-end-durable-capture, T-03/T-04): el hook `hooks/session-journal.sh`
+CAPTURA vs MATERIALIZACIÓN (session-end-durable-capture, T-03/T-04): el hook `hooks/run-hook.mjs session-journal.sh`
 (SessionEnd) YA NO escribe la entrada directamente — el launcher llama a `journal-capture.py`,
 que deja un *envelope* atómico en la outbox local (`agent-kits/shared/outbox.py`), sin cargar la
 materialización, sin git, sin IA y sin red (CA-01 de la spec). `capture-end` reutiliza ese mismo
 writer; el tiempo total del launcher se verifica aparte para cada runtime. La entrada real la
 escribe `replay`, reclamando la outbox y reutilizando el
 camino de siempre (`draft`/`render`/`write`, git, log de prompts, resumen IA opt-in); lo invoca
-`hooks/session-context.sh` en SessionStart con presupuesto (T-05, iniciativa aparte) o `journal.py
-replay` a demanda. La última entrada materializada la reinyecta `hooks/session-context.sh`
+`hooks/run-hook.mjs session-context.sh` en SessionStart con presupuesto (T-05, iniciativa aparte) o `journal.py
+replay` a demanda. La última entrada materializada la reinyecta `hooks/run-hook.mjs session-context.sh`
 (SessionStart `startup|resume`, no `compact`).
 
 Subcomandos (exit 0 SIEMPRE salvo error de uso → 2; la bitácora nunca bloquea):

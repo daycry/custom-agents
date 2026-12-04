@@ -256,6 +256,7 @@ def test_progress_line_sin_flock_degrada_a_rename_atomico(tmp_path):
     os.unlink(tmp_path / "bin" / "flock") if (tmp_path / "bin" / "flock").exists() else None
     if os.name == "nt":
         shutil.copyfile(os.path.join(HOOKS, "runtime-bin", "python3"), tmp_path / "bin" / "python3")
+        env["CUSTOM_AGENTS_PYTHON"] = sys.executable.replace("\\", "/")   # el shim lo necesita (T-25: sin_python ya no lo pone)
     else:
         os.symlink(sys.executable, tmp_path / "bin" / "python3")   # con python3 pero sin flock
     rc1, out1, _ = hook("progress-line.sh", post_tool(str(led)), env)

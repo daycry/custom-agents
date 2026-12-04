@@ -4,7 +4,7 @@ skill-index.py — índice COMPACTO y DETERMINISTA de las piezas del plugin (com
 agentes) para inyectarlo como contexto al arrancar la sesión.
 Cierra la brecha de fiabilidad de activación: la `description` de una skill solo se ve cuando
 Claude la busca; este índice pone TODAS las piezas y las reglas de enrutado delante en cada
-arranque (`hooks/session-context.sh`, SessionStart `startup|resume|clear|compact`) a coste fijo y
+arranque (`hooks/run-hook.mjs session-context.sh`, SessionStart `startup|resume|clear|compact`) a coste fijo y
 medido: ≤ LIMITE_LINEAS líneas · ≤ LIMITE_CHARS caracteres · ≤ LIMITE_LINEA por línea (los tests
 lo afirman). Dentro de cada grupo van primero las piezas del ciclo (`PRIORIDAD`). Si hay más
 piezas de las que caben, los agentes y los comandos del ciclo se muestran SIEMPRE y las skills
