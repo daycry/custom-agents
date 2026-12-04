@@ -916,11 +916,11 @@ Evidencia (2026-12-03): `UserPromptSubmit` `async` (Claude; el exportador lo qui
 
 - **Descripción**: `hooks/run-hook.mjs:331-345` ejecuta Python para cuatro alias shell: `session-context.sh` (330 líneas), `session-journal.sh` (86), `subagent-progress.sh` (41) y `user-prompt-capture.sh` (54): 511 líneas. NO lo son `mark-docs-pending.sh` (registrado en `hooks.json`, pasa por `runtime-entry.sh`), las dos guardias de copias locales ni `ledger-lint-warn.sh`/`progress-line.sh` (en `known`, `:130-132`): se quedan. Los tests de los cuatro pasan al lanzador; los nombres `*.sh` se CONSERVAN como identidades de hook (`interop/codex/hooks.json`, `hooks/opencode-plugin.js:29-33`), o se declara la ruptura.
 - **Changelog**: Los hooks ejecutan y se prueban por el mismo camino: se eliminan los scripts shell que nadie ejecuta.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 1.2h · real —
+- **Tiempo IA (ejec.)**: est. 1.2h · real 0.55h (medido)
 - **Dependencias**: T-24
-- **Archivos**: `hooks/{session-context,session-journal,subagent-progress,user-prompt-capture}.sh` (borrar), `hooks/run-hook.mjs`, `tests/{test_hooks_shell,test_session_context,test_hooks_config,test_export_interop,test_ledger_post,test_memory_path,test_native_guard_launcher,test_console_encoding,test_plugin_panel}.py`, `tests/{hook-runtime,hook-budget,hook-post-preflight,opencode-plugin}.test.mjs`, `tests/fixtures/panel-redesign/bundle/hooks/**`, `agent-kits/shared/{README.md,doctor-reference.md,doctor.py,journal.py,progress-report.py,skill-index.py,test_doctor.py}`, `skills/plugin-panel/scripts/build_panel.py`, `docs/{CONVENTIONS,FLOWS,SPECIALIZATION,observability}.md`, `docs/en/{CONVENTIONS,FLOWS,SPECIALIZATION,observability}.md`, `evals/README.md`, `.gitignore`, `interop/**` (regenerado); en todos solo las líneas que citan los cuatro alias
+- **Archivos**: `hooks/{session-context,session-journal,subagent-progress,user-prompt-capture}.sh` (borrar), `hooks/run-hook.mjs`, `tests/{test_hooks_shell,test_session_context,test_hooks_config,test_export_interop,test_ledger_post,test_memory_path,test_native_guard_launcher,test_console_encoding,test_plugin_panel}.py`, `tests/{hook-runtime,hook-budget,hook-post-preflight,opencode-plugin}.test.mjs`, `tests/fixtures/panel-redesign/bundle/hooks/**`, `agent-kits/shared/{README.md,doctor-reference.md,doctor.py,journal.py,progress-report.py,skill-index.py,test_doctor.py}`, `skills/plugin-panel/scripts/build_panel.py`, `docs/{CONVENTIONS,FLOWS,SPECIALIZATION,observability}.md`, `docs/en/{CONVENTIONS,FLOWS,SPECIALIZATION,observability}.md`, `evals/README.md`, `.gitignore`, `interop/**` (regenerado); en todos solo las líneas que citan los cuatro alias; `tests/fixtures/session-context-golden.json` (nota T-25: la referencia fija que sustituye al oráculo shell de `test_session_context.py`)
 - **Runtimes**: Los `.sh` son identidades de hook: en Codex (`interop/codex/hooks.json`) y OpenCode (`hooks/opencode-plugin.js:29-33`, `tests/opencode-plugin.test.mjs`) se conservan los nombres; renombrarlos rompería instalaciones hechas.
 - **Verificación**:
   - `pytest -q tests/test_hooks_shell.py tests/test_session_context.py tests/test_hooks_config.py` → verde: los 74 casos de `test_hooks_shell.py` siguen o se sustituyen con motivo escrito; `test_session_context.py:174` (que compara con el shell) pasa a una referencia fija
@@ -929,8 +929,13 @@ Evidencia (2026-12-03): `UserPromptSubmit` `async` (Claude; el exportador lo qui
   - lectura (manual, instalación real; M-E) → una instalación previa de Codex u OpenCode se actualiza y los hooks siguen disparando con los mismos nombres
 
 **Criterios de aceptación**
-- [ ] Los cuatro `.sh` no existen y los hooks siguen funcionando en Claude, Codex y OpenCode con los mismos identificadores (`grep -c "\.sh" interop/codex/hooks.json hooks/hooks.json` igual que antes).
+- [x] Los cuatro `.sh` no existen y los hooks siguen funcionando en Claude, Codex y OpenCode con los mismos identificadores (`grep -c "\.sh" interop/codex/hooks.json hooks/hooks.json` igual que antes).
 - [ ] Los tests cubren Windows y Linux (comillas, `-I -S`, timeouts) y los casos que afloren se arreglan en el `.py`; los cinco shells que se quedan siguen con sus tests.
+
+
+RED: `tests/test_hooks_config.py::test_t25_los_cuatro_alias_shell_no_existen_y_conservan_su_identidad` falló con AssertionError: alias shell retirados que siguen en hooks/: los cuatro · 2026-12-04.
+
+Evidencia (2026-12-04): −513 líneas (los cuatro `.sh`: 332+86+41+54). `grep -c "\.sh" interop/codex/hooks.json hooks/hooks.json`: 4 y 4 antes → 4 y 4 después. `test_hooks_shell.py`: 74 funciones siguen, 43 por `node hooks/run-hook.mjs`, 7 con aserto ajustado, 0 retiradas (tabla para `testing/t25-tests-hooks.md`); oráculo shell → `tests/fixtures/session-context-golden.json` (30 casos, SHA-256 785d6ffa…). Windows: Verificación 1 → 882 passed; node (ítem 2 + budgets) 134/134; puertas de runtimes 154 passed y node 196 (+6 skip); 56 suites Python que leen lo tocado, verdes. Linux sin ejecutar (Docker parado): `test_hooks_shell`, `test_hook_processes`, `hook-runtime`, `opencode-plugin`.
 
 ### T-26 — Quitar las copias literales dentro de agent-kits/shared (4.3)
 
