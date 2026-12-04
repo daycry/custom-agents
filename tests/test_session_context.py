@@ -254,6 +254,13 @@ def test_t25_fix1_gap1_golden_lf_y_stdout_crlf_normalizado(tmp_path):
     assert _normalizar(SESSION_CRLF, tmp_path) == SESSION_CRLF.decode('utf-8').replace('\r\n', '\n')
 
 
+def test_t25_fix1_gap1_log_de_prompts_del_fixture_igual_en_todas_las_plataformas(tmp_path):
+    """El nombre del envelope en `done/` es `sha256(...·hash del log)`: el log del fixture no puede llevar el
+    CRLF de Windows, o el caso `replay` del golden solo casa en una plataforma (Linux: `done/271e5c…`)."""
+    (tmp_path / '.claude').mkdir()
+    assert chr(13).encode() not in legacy._log_prompts(tmp_path, 'closed-context').read_bytes()
+
+
 def _copia_del_plugin(destino):
     """Las piezas que leen el compositor y `skill-index.py` (lo versionado): una sonda nunca toca el repo."""
     listado = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-z', '--', 'hooks', 'agent-kits/shared',
