@@ -1359,6 +1359,9 @@ RED: `agent-kits/shared/test_ledger_archive.py -k fix1` falló con 4 failed: sin
 - 2026-12-03 · «Revisión de dos lentes — intento 2: Fase 3 (T-18, T-19, T-22) — tanda B2, verificación del fix1 (T-18, T-19, T-22)» → [execution-history.md](execution-history.md) · SHA-256 `bebd90684f2779641ae1cacaaf5b9a0e69887ac4cbcd856d07aaa00ff237463c` · veredicto final: T-18 aprobado (intento 2), T-19 aprobado (intento 2), T-22 aprobado (intento 2)
 - 2026-12-03 · «Revisión de dos lentes — intento 1: Fase 6 (T-44) — archivo de las revisiones de una fase cerrada (T-44)» → [execution-history.md](execution-history.md) · SHA-256 `da3d6675e3efaa3b0c132e0fa838347237e52fa6083de3eea16292ccb27e4963`
 - 2026-12-04 · «Revisión de dos lentes — intento 1: Fase 4 (T-25, T-27) — tanda C2 (T-25, T-27)» → [execution-history.md](execution-history.md) · SHA-256 `f24c281b64b5bc797b29ff4ef05d22b5714d5e858740d64c0c97df89595fe355`
+- 2026-12-04 · «Revisión de dos lentes — intento 19: Fase 1 (T-06, T-23) — 5 Important, 20 Minor (corrección: fix24)» → [execution-history.md](execution-history.md) · SHA-256 `29ed33b6d637aaf6f706343f72e636f10c8b2e21d82c878970e3faef40b8acf2`
+- 2026-12-04 · «Revisión de dos lentes — intento 21: Fase 1 (T-06) — verificación final de fix25: 0 Critical, 0 Important, 2 Minor (deuda aceptada); Fase 1 cerrada» → [execution-history.md](execution-history.md) · SHA-256 `1bcb6504a6453513207a6ec42c1faa3d17d990251f485eb56ddc6d722c30b7a5`
+- 2026-12-04 · «Revisión de dos lentes — intento 21: Fase 4 (T-23) — verificación del fix25 (T-23)» → [execution-history.md](execution-history.md) · SHA-256 `4486fcbb281cfecbb77e27f9b5180595e3d40cf78405af556c5cb29e800a026d`
 
 
 ## Revisión de dos lentes — intento 18: Fase 1 (T-06, T-07, T-23) — verificación dirigida del fix17: 4 Important, 13 Minor
@@ -1374,49 +1377,6 @@ Lentes A+B+C+D sobre `e371259..ae56211`: 4 Important y 13 Minor, corregidos en f
 | 3 | Important | Barrido del árbol de procesos en Windows | T-23 | corregido en fix18 | [traza](testing/intento18-traza.md) |
 | 4 | Important | Pérdida de eventos en ráfaga | T-23 | corregido en fix18 | [traza](testing/intento18-traza.md) |
 | 5 | Important | Envoltorios encadenados | T-06 | límite conocido | [decisión del usuario en la traza](testing/intento18-traza.md) |
-
-## Revisión de dos lentes — intento 19: Fase 1 (T-06, T-23) — 5 Important, 20 Minor (corrección: fix24)
-
-Lentes A+B+C+D sobre `ae56211..73f1ca6` + `c80eabb`. Informes en el scratchpad de la sesión (`lenteA19.md` a `lenteD19.md`, sondas en `lb19/`). Cada gap se verificó contra el código antes de corregirlo; dos rebatidos con evidencia (13 y 24). **Decisión del usuario (2026-11-20, «sí, aplica la lista blanca y cierra así la fase»):** la guarda de git pasa a lista blanca (gaps 4-11 y 24 cerrados por clase) y la Fase 1 se cierra con 0 Critical y 0 Important; los Minor sin corregir quedan como deuda ACEPTADA por el usuario (2026-11-20) sin abrir otro ciclo: solo el residual teórico del gap 15 (pid reutilizado con la raíz aún viva).
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | Línea cortada en `events.tail` + append posterior = línea pegada corrupta; `_read_tail` falla cerrado para siempre | T-23 | corregido en fix24 | RED `4818f4d`; `local-state.py` append + `_read_tail`; test gap1 x2 |
-| 2 | Important | Regresión 2.5 e: editar `dev.json` no caduca una ventana cuyo `start` sigue en la cola | T-23 | corregido en fix24 | sello `c` por línea + `_plegar`; test gap2 con umbral real |
-| 3 | Important | `history()` devuelve anillo + cola sin recortar a 500; el panel da `invalid_history` | T-23 | corregido en fix24 | `_view`; test gap3 incl. `serve_panel.activity_history` |
-| 4 | Important | DWIM de remota: `git checkout main --` con `origin/main` y un directorio `main` | T-06 | corregido en fix24 (por clase: lista blanca) | lista blanca: una ruta solo vale tras `--` (cierra el DWIM por clase); git real |
-| 5 | Important | Regla k5 (`-C` hacia worktree en main) no cubre `/c/…`, 8.3, `$PWD`, `"$VAR"`, `~/` | T-06 | corregido en fix24 (por clase: lista blanca) | `_expande_C` + lista blanca (`-C` irresoluble solo con lectura); control negativo 0 deny |
-| 6 | Minor | Refspec con origen `@`/`HEAD@{0}` se salta la clase | T-06 | corregido en fix24 (por clase: lista blanca) | `push` solo de la rama actual (lista blanca); `@:main` y gemelos deny |
-| 7 | Minor | `gc --prune=<fecha>` distinta de now/all → allow | T-06 | corregido en fix24 (por clase: lista blanca) | `gc` fuera de la lista blanca (deny por clase) |
-| 8 | Minor | `checkout -` y `checkout <sha>` con fichero homónimo → allow | T-06 | corregido en fix24 (por clase: lista blanca) | `checkout`: `-`/SHA sin `--` → deny por clase |
-| 9 | Minor | `git branch -m|-M` sobre/hacia la rama principal | T-06 | corregido en fix24 (por clase: lista blanca) | `branch -m|-M|-c|-C` fuera de la lista blanca |
-| 10 | Minor | `git fast-import --force` resetea refs | T-06 | corregido en fix24 (por clase: lista blanca) | `fast-import` fuera de la lista blanca |
-| 11 | Minor | `send-email --to-cmd|--cc-cmd|--header-cmd|--sendmail-cmd` ejecutan shell | T-06 | corregido en fix24 (por clase: lista blanca) | `send-email` fuera de la lista blanca |
-| 12 | Minor | Lectores sin cerrojo ven anillo viejo + cola truncada | T-23 | corregido en fix24 | lectura cola→anillo; test con pliegue entre lecturas |
-| 13 | Minor | Desfase de versiones entre runtimes (`events.tail`/`plegado`) | T-23 | descartado (rebatido) | ningún tag contiene `887706f` (v3.3.0 no lo escribe); falla cerrado, sin corrupción |
-| 14 | Minor | `promoverEntradaCodex` puede borrar la única copia | T-23 | corregido en fix24 | `install.mjs` + `install-promover-fix24.test.mjs` |
-| 15 | Minor | Barrido con raíz «viva» y `until=0` tras taskkill fallido | T-23 | corregido en fix24 (raíz ya muerta); residual: deuda aceptada por el usuario (2026-11-20) | `codex-plugin-state.mjs` + `process-tree-fix24.test.mjs`; residual: pid reutilizado durante los 1-4 s del CIM con la raíz aún viva (teórico, acotado por `since`, no reproducido) |
-| 16 | Minor | El pliegue entra en la ráfaga y D2 nunca lo ejecuta | T-23 | test añadido en fix24 (el pliegue ya cae dentro de la ráfaga); residual: **deuda aceptada por el usuario (2026-11-20, criterio de cierre de la Fase 1)**: con 4 quemadores la variante da 10/12 (1 evento perdido en 2 tandas; captura informativa, CA-42) | `test_fix24_d2_rafaga_con_la_cola_cerca_del_umbral_el_pliegue_cae_dentro_de_la_rafaga`: 12/12 en reposo, 10/12 con 4 quemadores; plegar tras soltar el cerrojo probado y revertido (10/12, sin beneficio) |
-| 17 | Minor | `cpSync` de 62 MB (+10 s) por instalación de ámbito proyecto | T-23 | corregido en fix24 | rename en el mismo volumen; copia de respaldo |
-| 18 | Minor | `INTEROP.md` ES/EN describen el enlace al namespace | T-23 | corregido en fix24 | docs ES y EN |
-| 19 | Minor | Ledger: tope de /doctor «9 s − arranque, 1-6 s» vs código 8 s / 1-5 s | T-23 | corregido en fix24 | nota de corrección en T-23 fix24 |
-| 20 | Minor | El RED de fix20 solo pasa con la escala x20 | T-06 | corregido en fix24 | docstring + nota en T-06 fix24 |
-| 21 | Minor | fix18b-4 borró la puerta de mediana de `session-end-budget` | T-23 | corregido en fix24 | restaurada en POSIX; Windows informa |
-| 22 | Minor | Horas de T-06/T-23 sin fix18d, fix19, fix20, fix21, fix22 | T-06/T-23 | corregido en fix24 | sumadas (medido fix20; estimado el resto, con derivación) |
-| 23 | Minor | El GREEN de fix20 está en `ae5af3a`, no en `e435cf3` | T-06 | corregido en fix24 | nota (sin reescribir historia) |
-| 24 | Minor | `git bisect reset` se deniega y antes el mensaje lo recomendaba | T-06 | descartado (rebatido) | corpus fix18:39 lo exige; ningún mensaje lo recomienda; test_gap24 |
-| 25 | Minor | Hijos de D2 del store heredan la escala (26 s, no el real) | T-23 | corregido en fix24 | hijos con `env` sin escala ni marca; cifras en T-23 fix24 |
-
-## Revisión de dos lentes — intento 21: Fase 1 (T-06) — verificación final de fix25: 0 Critical, 0 Important, 2 Minor (deuda aceptada); Fase 1 cerrada
-
-Lente C dirigida sobre `8bc0009..36eb2f3` (fix25), con el criterio de cierre del usuario (2026-11-20: 0 Critical y 0 Important cierran la fase; los Minor pasan a deuda aceptada). Unas 120 órdenes probadas una a una contra `check_git` de `36eb2f3` en un repo temporal (rama `feature/x`, worktree en `main`, remoto bare), y con git 2.53 real las que pasaban el guard. Denegadas, entre otras: `--update-refs`, `--upd`, `--end-of-options`, `--into-name`, `-sours`, `-fu`, `GIT_DIR`/`GIT_WORK_TREE`/`GIT_SEQUENCE_EDITOR`, `-c sequence.editor|core.hooksPath|alias`, `push --mirror|--all|--prune|--delete|+HEAD|:main|HEAD:main|--force-with-lease`, `remote add|set-url`, `notes --ref=refs/heads/main`, `reflog delete|expire`, `submodule foreach 'git branch -f main'`, `clean -fdx`, `stash drop|clear|branch`, `branch -d main`, `switch -C`, `checkout -B`, `worktree add` sin `-b`, `rebase -x 'git branch -f main'`. Pasan el guard pero git real las rechaza sin mover nada: `fetch|pull -j --refmap=…`, `rebase -- --update-refs`, `cherry-pick --empty --update-refs`.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | `HEAD:"$(git branch --show-current)"` (gap 6 del intento 20) supone que la sustitución corre en el mismo directorio que el push: `cd ../m && git -C ../r push origin HEAD:"$(git branch --show-current)"` (m = worktree en main) → allow e integra feature/x en el main remoto (CWE-863) | T-06 | deuda aceptada por el usuario (2026-11-20, criterio de cierre): cae en el límite ya declarado de `cd` hacia el worktree de la principal (k5, T-06), con el que ya se podía `cd ../m && git merge feature/x && git push origin HEAD` antes de fix25 | guardrail-check.py:2817-2819, :2945-2946; reproducido con git real |
-| 2 | Minor | `-C` hacia la principal «solo lee» se apoya en `_SUB_LECTURA`, que incluye `log`/`show`/`diff --output=<fichero>`: `git log -1 --format=%H feature/x --output=.git/refs/heads/main` → allow y main se mueve (CWE-73); misma familia: `grep --open-files-in-pager=sh`, `PAGER=sh git -p log`, `help -w` | T-06 | deuda aceptada por el usuario (2026-11-20, criterio de cierre): mismo poder que el límite aceptado `echo … > .git/refs/heads/main` (la shell escribe ahí sin git) y que el de envoltorios encadenados | guardrail-check.py:2715-2717, :2629; reproducido con git real |
-
-**Fase 1 cerrada (2026-11-20)** según el criterio del usuario: 0 Critical y 0 Important tras los intentos 19 (fix24), 20 (fix25) y 21; la deuda aceptada son los residuales de los gaps 15 y 16 del intento 19 y los gaps 1 y 2 de este intento.
 
 ## Revisión de dos lentes — intento 4: Fase 6 (T-42) — verificación del fix3 — ciclo 2, abierto con OK del usuario: «Ciclo nuevo con fix3 acotado» (T-42)
 
@@ -1446,14 +1406,6 @@ Lentes: A+B+D (Opus, con traspaso del intento 2). D por `review-lens-select.py -
 | 2 | Minor | La docstring dice que `bloqueo`/`cierre_bloqueado` es «el `status` con que `--cerrar` rechazaría», pero con casillas abiertas da `casillas_abiertas` y `--cerrar` responde `open_tasks` | T-43 | deuda aceptada | `agent-kits/shared/roadmap-sync.py:376,823` |
 
 **T-41 y T-43 cerradas (2026-12-03)** según el criterio del usuario: 0 Critical y 0 Important tras 3 intentos. Deuda aceptada: gap 4 del intento 2 y los 2 Minor de este intento.
-
-## Revisión de dos lentes — intento 21: Fase 4 (T-23) — verificación del fix25 (T-23)
-
-Escrita a mano por el orquestador (`ledger-write.py review/verdict` solo admiten intentos 1-9). Lentes: A+B+C (Opus, con traspaso del intento 20); C por decisión del orquestador (escritura de estado compartido de los hooks y huella de la puerta de egress), sin hallazgos. Diff `654a658..91731bf`. Gaps 1-4 del intento 20 verificados (`4e75fa9`: 8 failed / 2 passed con el código previo; HEAD 107 passed); las sondas de la Lente B (`lb20`) dan la salida correcta y 552 cortes de una línea real se reconocen como prefijo. Concurrencia: `append`/`truncate` de la cola solo bajo `io.locked` (cerrojo del sistema operativo). Windows: `O_RDWR|O_APPEND` + `ftruncate` con otro proceso abierto, correcto. Linux (`docker run --init`, no root): 131 passed. Medición de T-23 sin duplicar tras el doble `close`. Resultado: 0 Critical, 0 Important, 0 Minor nuevos.
-
-**Veredicto del plugin**: limpio (T-23) — aplicado con `ledger-write.py state --state completado` por la limitación de intentos > 9.
-
-**T-23 cerrada (2026-12-03)** según el criterio del usuario: 0 Critical y 0 Important tras el ciclo 7 (intentos 20 y 21). Deuda aceptada: gap 5 del intento 20 y los residuales de los gaps 15 y 16 del intento 19.
 
 ## Revisión de dos lentes — intento 2: Fase 6 (T-44) — verificación del fix1 (T-44)
 
