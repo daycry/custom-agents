@@ -16,7 +16,7 @@ The [complete handbook](CUSTOMIZATION.md) details workflows, agents, commands, s
 > arguments, or select it in `/skills`. In OpenCode, the short form is used: **`/setup`**.
 > This document uses the short form (`/setup`) for brevity.
 
-Bundle of custom agents for Claude Code covering the lifecycle of an initiative (requirements → budget → plan → implementation → tests → documentation) with time/cost accounting and optional traceability in Jira/Confluence. Agents: **analyst** (requirements gathering), **evaluator** (evaluates/budgets), **planner** (plans), **implementer** (implements), **qa** (Playwright E2E), **documenter** (documentation) and **nemesis** (SAST+DAST audit). Shared skills: **cybersecurity**, **to-pdf**, **confluence-publish**, **confluence-pull**, **roadmap-dashboard** and **jira-sync**. Commands: **/setup**, **/pm-cycle**, **/dev-cycle**, **/pm-backlog**, **/roadmap-status**, **/roadmap-metrics**, **/roadmap-brief**, **/roadmap-live**, **/retro**; the **confluence-pull** skill is invoked by name.
+Bundle of custom agents for Claude Code covering the lifecycle of an initiative (requirements → budget → plan → implementation → tests → documentation) with time/cost accounting and optional traceability in Jira/Confluence. Agents: **analyst** (requirements gathering), **evaluator** (evaluates/budgets), **planner** (plans), **implementer** (implements), **qa** (Playwright E2E), **documenter** (documentation) and **nemesis** (SAST+DAST audit). Shared skills: **cybersecurity**, **to-pdf**, **confluence-publish** (with its pull mode), **roadmap-dashboard** and **jira-sync**. Commands: **/setup**, **/pm-cycle**, **/dev-cycle**, **/pm-backlog**, **/roadmap-status**, **/roadmap-brief**, **/roadmap-live**, **/retro**; the pull mode of **confluence-publish** is requested in natural language («actualiza mis docs desde Confluence»).
 
 Contents (everything hangs from the bundle root, which is deployed as `.claude/`):
 - `agents/*.md` — agent definitions.
@@ -247,10 +247,10 @@ Every GitHub Release attaches the same package as `custom-agents-skills-portable
 
 ---
 
-## Atlassian connector (Jira & Confluence) — for `confluence-publish`, `confluence-pull` and `jira-sync`
+## Atlassian connector (Jira & Confluence) — for `confluence-publish` (and its pull mode) and `jira-sync`
 
 The same **official Atlassian connector (Rovo MCP)** serves three integrations, **all
-opt-in** and independent: **Confluence** (`confluence-publish` uploads `docs/`; `confluence-pull`
+opt-in** and independent: **Confluence** (`confluence-publish` uploads `docs/` and, in its pull mode,
 downloads it) and **Jira** (`jira-sync` pushes the plan to issues, logs hours and marks them *Done*; `/roadmap-live`
 reads live status). A single connector setup covers all three. Verified connector behaviors
 in [`atlassian-connector-notes.md` (Spanish)](../atlassian-connector-notes.md).

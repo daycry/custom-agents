@@ -8,7 +8,7 @@ un campo copiado o una respuesta que no superó el esquema.
 Relaciona resultados mediante ID estable, valida tipos, cardinalidad, duplicados,
 IDs ausentes y desconocidos. La posición de una lista no es identidad. El contenido
 del origen se transmite como datos sin autoridad sobre el prompt. Para llamadas
-LLM usa el contrato de presupuesto previo y reintentos de la skill `llm-pipeline`
+LLM usa el contrato de presupuesto previo y reintentos de [pipelines LLM](llm-application-pipelines.md)
 si está disponible; si falta, explicita esos contratos en el diseño consumidor.
 
 Elige un destino real del consumidor y su SDK/versión. Esta guía no aporta clientes

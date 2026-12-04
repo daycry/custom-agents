@@ -7,7 +7,7 @@ aprobada y el plan, `architect` abre **2-3 opciones de diseño** comparadas con 
 digestibles** y fija la elegida **solo tras su validación**. No estima (`evaluator`), no descompone en
 tareas (`planner`), no implementa (`implementer`).
 
-> **Coste medido:** arranca/cierra `usage-meter.py` sobre `design.md`; el frontmatter `generacion:` registra los tokens reales (fechas = contexto · tokens = medida · horas = tokens × ratio calibrado). `/roadmap-metrics` lo agrega como coste de proceso.
+> **Coste medido:** arranca/cierra `usage-meter.py` sobre `design.md`; el frontmatter `generacion:` registra los tokens reales (fechas = contexto · tokens = medida · horas = tokens × ratio calibrado). `/roadmap-status --metrics` lo agrega como coste de proceso.
 
 ## Entrada / salida
 - **Entrada:** `docs/roadmap/<fecha>-<slug>/spec.md` **aprobada** (si está en `borrador`, para y remite a `analyst`/`/pm-cycle`) y `evaluation.md` si existe (riesgos y complejidad por `C-XX` como insumo).

@@ -32,8 +32,8 @@ Project knowledge: [custom categories, project-owned templates, human/agent cont
 [![npx](https://img.shields.io/badge/install-npx-cb3837.svg?logo=npm&logoColor=white)](docs/en/INTEROP.md)
 [![SDD](https://img.shields.io/badge/methodology-Spec--Driven-2ea44f.svg)](docs/en/FLOWS.md)
 [![Agents](https://img.shields.io/badge/agents-10-0ea5e9.svg)](docs/en/README.md)
-[![Skills](https://img.shields.io/badge/skills-34-0ea5e9.svg)](docs/en/README.md)
-[![Commands](https://img.shields.io/badge/commands-15-0ea5e9.svg)](docs/en/README.md)
+[![Skills](https://img.shields.io/badge/skills-31-0ea5e9.svg)](docs/en/README.md)
+[![Commands](https://img.shields.io/badge/commands-14-0ea5e9.svg)](docs/en/README.md)
 [![Portable skills](https://img.shields.io/badge/portable%20skills-AGENTS.md%20%C2%B7%20Cursor-0ea5e9.svg)](docs/en/INSTALL.md#using-the-skills-outside-claude-code-portable-package)
 
 From idea to tested, documented code: `requirements → budget → plan → implementation → adversarial review → E2E → docs`, with **control gates** at every step, **real cost measured in tokens**, and learning that calibrates the next estimates. Ten agents, fifteen commands, self-contained (no dependencies on other plugins) — and it runs in **three runtimes**: Claude Code, Codex and OpenCode.
@@ -71,7 +71,7 @@ Most tooling around coding agents answers *how* to write the code. This plugin a
 | **Per-initiative budget** (hours · € · tokens) | The `evaluator` prices the spec before anything gets built, using the project's `rates.json` |
 | **REAL measured cost** per artifact and per task | `usage-meter.py` reads the actual tokens from the session transcript — measurement, not guesswork |
 | **Economic go/no-go gate** | `/pm-cycle` closes at the decision: nothing is built without an explicit *go* |
-| **Estimated vs actual + calibration** | `/roadmap-metrics` compares them; `/retro` turns each closure into a measured tokens/hour ratio in `CALIBRATION.md` that sharpens the next estimate |
+| **Estimated vs actual + calibration** | `/roadmap-status --metrics` compares them; `/retro` turns each closure into a measured tokens/hour ratio in `CALIBRATION.md` that sharpens the next estimate |
 | **Jira without friction** (opt-in) | One issue per task or per phase, issue type inferred from the hierarchy, worklog on completion with a daily cap, review outcome posted as a comment |
 | **Bidirectional Confluence** (opt-in) | `docs/` ⇄ Confluence, idempotent, with a **curated publish scope** (opt-out `exclude` over `include: ["**/*.md"]`, `confluence-scope.py`) so a PM without git always sees the current state — never the roadmap's execution board |
 | **spec → eval → plan → tasks chain** | One folder per initiative, artifacts linked both ways, `tasks.md` as the **canonical ledger** validated by `ledger-lint.py` |
@@ -118,7 +118,7 @@ See [selectors, receipts and portable dependencies](docs/en/CODE_CONTEXT.md).
 
 ## What makes it different
 
-**💶 Every initiative is born budgeted and dies measured.** The `evaluator` budgets (hours, €, tokens) BEFORE building and a go/no-go gate decides. During the cycle, `usage-meter` measures the **real tokens** consumed by each artifact and each task (`generacion:` frontmatter, AI hours billable to Jira). `/roadmap-metrics` shows estimated vs actual, and `/retro` turns every closure into **calibration** for better estimates next time.
+**💶 Every initiative is born budgeted and dies measured.** The `evaluator` budgets (hours, €, tokens) BEFORE building and a go/no-go gate decides. During the cycle, `usage-meter` measures the **real tokens** consumed by each artifact and each task (`generacion:` frontmatter, AI hours billable to Jira). `/roadmap-status --metrics` shows estimated vs actual, and `/retro` turns every closure into **calibration** for better estimates next time.
 
 **🔍 Quality is not an opinion: it's gates.** Adversarial review (skill `adversarial-review`, reusable on demand) with **two parallel lenses** on fresh context (spec conformance + code robustness) plus **conditional security and performance lenses** (Lens C/D) when the diff touches sensitive paths/lines or performance-risk patterns — N+1 queries, awaits or regex compiled inside a loop, blocking `sleep` (`review-lens-select.py`), a qa verdict issued by **script with exit code** (`qa-gate.py`), criteria↔tests coverage verified (`coverage-check.py`, with `[GWT]` Given/When/Then criteria that translate 1:1 to E2E), a validated ledger (`ledger-lint.py`) and **bounded** correction loops (max 3 attempts — and on the third one, the `debug-root-cause` skill diagnoses the root cause with evidence before asking you).
 
@@ -138,7 +138,7 @@ npx @daycry/custom-agents            # interactive menu; marks the runtimes it d
 
 | Runtime | Install | What you get |
 |---|---|---|
-| **Claude Code** | `/plugin marketplace add daycry/custom-agents` (or the installer) | Everything: 10 agents, 15 commands, 34 skills, hooks, status line |
+| **Claude Code** | `/plugin marketplace add daycry/custom-agents` (or the installer) | Everything: 10 agents, 14 commands, 31 skills, hooks, status line |
 | **Codex** | `codex plugin marketplace add daycry/custom-agents` (or the installer) | Skills, agents as `.toml`, generated command adapters (`$custom-agents:custom-agents-<name>`), session hooks |
 | **OpenCode** | `npx @daycry/custom-agents install -p opencode` | Skills, agents, commands, hook adapter |
 
@@ -220,7 +220,7 @@ and the `evaluator` ends with a question like *"Estimated 14 h · ≈730 € · 
 📋 login-2fa · T-04/12 (33%) · phase 2/4 · in progress: T-05 …
 ```
 
-`/roadmap-status` opens an HTML dashboard with every initiative, state, priority and budget; `/roadmap-metrics` shows actual vs estimated.
+`/roadmap-status` opens an HTML dashboard with every initiative, state, priority and budget; `/roadmap-status --metrics` shows actual vs estimated.
 
 </details>
 
@@ -230,7 +230,7 @@ Small change? `/dev-cycle fix the header typo, quick` — the **fast track** ski
 flowchart LR
     S["/setup<br/>(once)"] --> PM["/pm-cycle<br/>define and budget"]
     PM -->|go| DEV["/dev-cycle<br/>build with gates"]
-    DEV --> MET["/roadmap-metrics<br/>actual vs estimated<br/>+ process cost"]
+    DEV --> MET["/roadmap-status --metrics<br/>actual vs estimated<br/>+ process cost"]
     MET --> RET["/retro<br/>calibrate"]
     RET -.-> PM
     BL["/pm-backlog<br/>prioritize portfolio"] -.-> DEV
@@ -238,7 +238,7 @@ flowchart LR
 ```
 
 <details>
-<summary><b>The 10 agents and the 15 commands</b> (click to expand)</summary>
+<summary><b>The 10 agents and the 14 commands</b> (click to expand)</summary>
 
 | Agent | What it does |
 |--------|----------|
@@ -262,7 +262,7 @@ flowchart LR
 | `/dev-cycle` | Full development cycle (or fast track), with every gate. |
 | `/pm-backlog` | Prioritizes the portfolio of evaluated initiatives. |
 | `/roadmap-status` | Roadmap dashboard (HTML + md for Confluence). |
-| `/roadmap-metrics` | Actual vs estimated + measured **process cost**. |
+| `/roadmap-status --metrics` | Actual vs estimated + measured **process cost**. |
 | `/roadmap-live` | Live status reading from Jira. |
 | `/roadmap-brief` | Executive one-pager in Markdown; optional PDF. |
 | `/spec-drift` | Does the code still honor the implemented specs? |
@@ -276,7 +276,7 @@ Your agents, skills, personas, tool sources and MCP remain in native project/use
 folders. Discovery preserves your files and distinguishes declarations from
 session availability. [Extension guide](docs/en/PROJECT-EXTENSIONS.md).
 
-Shared skills: `jira-sync` · `confluence-publish` / `confluence-pull` · `roadmap-dashboard` · `debug-root-cause` · `adversarial-review` · `cybersecurity` · `to-pdf` · `rates-verify` · `project-extensions` · `quick-implement` · `tdd` · `code-health` · `dependency-upgrade` · `changelog-sync` · `unit-tests` · `api-contract` · `knowledge-services` · `training-data-services` · `research-first` · `plugin-panel` · `stack-practices` · `backend-practices` · `frontend-quality` · `delivery-practices` · `capability-audit` · `outcome-evals` · `voice-profile` · `content-production` · `relationship-planning` · `competitive-analysis` · `llm-pipeline` · `data-collection`. Deterministic scripts (all with tests): `usage-meter` · `task-brief` · `model-tier` · `journal` · `code-health` · `deps-inventory` · `worklog` · `qa-gate` · `ledger-lint` · `coverage-check` · `build_dashboard` · `lint_plugin`.
+Shared skills: `jira-sync` · `confluence-publish` · `roadmap-dashboard` · `debug-root-cause` · `adversarial-review` · `cybersecurity` · `to-pdf` · `rates-verify` · `project-extensions` · `quick-implement` · `tdd` · `code-health` · `dependency-upgrade` · `changelog-sync` · `unit-tests` · `api-contract` · `knowledge-services` · `training-data-services` · `research-first` · `plugin-panel` · `stack-practices` · `backend-practices` · `frontend-quality` · `delivery-practices` · `capability-audit` · `outcome-evals` · `voice-profile` · `content-production` · `relationship-planning` · `competitive-analysis`. Deterministic scripts (all with tests): `usage-meter` · `task-brief` · `model-tier` · `journal` · `code-health` · `deps-inventory` · `worklog` · `qa-gate` · `ledger-lint` · `coverage-check` · `build_dashboard` · `lint_plugin`.
 
 </details>
 

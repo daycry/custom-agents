@@ -256,7 +256,7 @@ The manifest declares two roots: `./skills/` for canonical capabilities and
 `./interop/codex/command-skills/` for generated adapters. Invoke
 `$custom-agents:custom-agents-dev-cycle <arguments>` or select the adapter in
 `/skills`. The adapter prefix avoids collisions with capabilities such as
-`confluence-pull`. Its map requires reading the complete `references/command.md`
+`confluence-publish`. Its map requires reading the complete `references/command.md`
 before acting; canonical bodies and shell recipes remain literal. Arguments come
 from the invoking user message, without prompt-composer substitution.
 

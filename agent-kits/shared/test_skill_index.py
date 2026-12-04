@@ -349,7 +349,7 @@ def test_h21_indice_del_repo_prioriza_las_piezas_del_ciclo_dentro_del_tope():
     skills = lineas[lineas.index("Skills:") + 1:lineas.index("Agentes:")]
     nombres = [l.split(" — ", 1)[0] for l in skills if " — " in l]
     assert nombres.index("tdd") < nombres.index("adversarial-review") + 3
-    assert "llm-pipeline" not in nombres, "una skill opcional no desplaza a las del ciclo"
+    assert "voice-profile" not in nombres, "una skill opcional no desplaza a las del ciclo"
 
 
 def test_h21_orden_de_prioridad_y_despues_alfabetico(tmp_path):

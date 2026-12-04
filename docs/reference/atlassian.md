@@ -24,8 +24,8 @@ operaciones y formato de contenidos. El plugin no configura uno automáticamente
 ## W-08. Configurar Atlassian para un equipo
 
 **Participantes:** responsable de área, administrador Atlassian y usuario del runtime.
-**Comando:** `/setup`. **Skills:** `jira-sync`, `confluence-publish` y
-`confluence-pull` solo para las funciones elegidas. **Tools:** conector real de la
+**Comando:** `/setup`. **Skills:** `jira-sync` y `confluence-publish`
+(con su modo pull) solo para las funciones elegidas. **Tools:** conector real de la
 sesión, al principio con lecturas de identidad/destinos.
 
 | Paso | Quién y qué hace | Comprobación | Salida |
@@ -191,8 +191,8 @@ que lo soporten, una vista previa y un recibo separado.
 
 ## W-12. Traer cambios de Confluence a docs
 
-**Entrada:** la skill `confluence-pull` o petición equivalente, módulo disponible y mapa
-previo. **Skill:** `confluence-pull`. **Tools:** lectura remota y escritura local
+**Entrada:** el modo pull de `confluence-publish` o petición equivalente, módulo disponible y mapa
+previo. **Skill:** `confluence-publish` (modo pull, `references/pull.md`). **Tools:** lectura remota y escritura local
 controlada. **No publica páginas durante el pull.**
 
 El adaptador lee preferencias y mapa de esta raíz, consulta páginas gestionadas,

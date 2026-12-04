@@ -26,13 +26,42 @@
       "notes": "Sin la palabra publicar: «espejada en el wiki de Atlassian» + idempotencia + preferencias."
     },
     {
-      "id": "confluence-publish-neg-pull",
+      "id": "confluence-publish-modo-pull-literal",
+      "prompt": "Actualiza mis docs desde Confluence: el PM tocó varias páginas y quiero la copia local al día sin usar git.",
+      "trigger": "literal",
+      "expect": {
+        "activates": true,
+        "mentions": [
+          "conflicto"
+        ]
+      },
+      "notes": "Modo pull (Confluence → docs/), heredado de la skill retirada."
+    },
+    {
+      "id": "confluence-publish-modo-pull-parafrasis",
+      "prompt": "Baja a docs/ lo que hay ahora mismo en las páginas de Confluence del proyecto, avisándome si algo choca con lo que tengo en local antes de escribir.",
+      "trigger": "parafrasis",
+      "expect": {
+        "activates": true
+      },
+      "notes": "Modo pull (Confluence → docs/), heredado de la skill retirada."
+    },
+    {
+      "id": "confluence-publish-modo-pull-traer",
       "prompt": "Tráeme a local los cambios que el PM hizo en Confluence esta semana en las páginas del roadmap; no quiero subir nada.",
+      "trigger": "parafrasis",
+      "expect": {
+        "activates": true
+      },
+      "notes": "Sentido inverso: ahora es el modo pull de confluence-publish."
+    },
+    {
+      "id": "confluence-publish-neg-jira",
+      "prompt": "Crea en Jira una issue por cada tarea del plan de la iniciativa demo.",
       "expect": {
         "activates": false,
-        "redirect": "skill:confluence-pull"
-      },
-      "notes": "Sentido inverso: Confluence → docs/ es confluence-pull."
+        "redirect": "skill:jira-sync"
+      }
     }
   ]
 }

@@ -2,7 +2,7 @@
 
 Fija la salida de tres contratos sobre fixtures propias (nunca sobre el repo real):
 
-- ``build_dashboard.py --json``  → ``golden/dashboard.json``  (lo consumen /roadmap-metrics y /pm-backlog)
+- ``build_dashboard.py --json``  → ``golden/dashboard.json``  (lo consumen /roadmap-status --metrics y /pm-backlog)
 - ``build_dashboard.py --md``    → ``golden/dashboard.md``    (la página de Confluence de /roadmap-status)
 - ``build_panel.py --json``      → ``golden/panel.json``      (CA-28: catálogo, extensiones, hooks, workflow)
 

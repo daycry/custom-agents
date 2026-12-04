@@ -148,9 +148,9 @@ test('reinstall preserves exclusions of a named profile',()=>{
   const proj=tmpProj()
   try {
     const args=['install','-p','claude-code','--mode','copy','--dir',proj,'-y','-q']
-    cli([...args,'--profile','developer','--without','application-data'])
+    cli([...args,'--profile','developer','--without','security'])
     cli(args)
-    assert.equal(existsSync(join(proj,'.claude/skills/llm-pipeline/SKILL.md')),false)
+    assert.equal(existsSync(join(proj,'.claude/skills/cybersecurity/SKILL.md')),false)
   } finally {rmSync(proj,{recursive:true,force:true})}
 })
 

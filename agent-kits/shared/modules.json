@@ -2,10 +2,7 @@
   "version": 1,
   "modules": {
     "application-data": {
-      "skills": [
-        "data-collection",
-        "llm-pipeline"
-      ],
+      "skills": [],
       "commands": [],
       "requires": []
     },
@@ -23,8 +20,7 @@
     },
     "confluence": {
       "skills": [
-        "confluence-publish",
-        "confluence-pull"
+        "confluence-publish"
       ],
       "commands": [],
       "requires": []
@@ -68,7 +64,6 @@
         "retro",
         "roadmap-brief",
         "roadmap-live",
-        "roadmap-metrics",
         "roadmap-status",
         "setup",
         "spec-drift",

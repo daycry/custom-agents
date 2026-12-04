@@ -182,14 +182,14 @@ def test_obsolete_generated_exports_are_removed_without_touching_unowned_files(t
 def test_retired_opencode_command_is_reported_and_removed_only_with_matching_marker(tmp_path, capsys):
     folder = tmp_path / "interop/opencode/commands"
     folder.mkdir(parents=True)
-    retired = folder / "confluence-pull.md"
-    marker = MOD.cabecera("html", "commands/confluence-pull.md")
+    retired = folder / "retired-demo.md"
+    marker = MOD.cabecera("html", "commands/retired-demo.md")
     retired.write_text("---\ndescription: Old command\n---\n\n" + marker, encoding="utf-8")
     foreign = folder / "local.md"
     foreign.write_text(marker, encoding="utf-8")
 
     assert MOD.comprobar(str(tmp_path), {}) == 1
-    assert "OBSOLETO      interop/opencode/commands/confluence-pull.md" in capsys.readouterr().out
+    assert "OBSOLETO      interop/opencode/commands/retired-demo.md" in capsys.readouterr().out
     assert MOD.escribir(str(tmp_path), {}, quiet=True) == 0
     assert not retired.exists()
     assert foreign.read_text(encoding="utf-8") == marker
@@ -764,7 +764,7 @@ def test_fix1_cabecera_orquesta_reconoce_redacciones_de_despacho(cuerpo):
 
 def test_fix1_cabecera_orquesta_ignora_descripciones_de_roles():
     comandos = {n: cuerpo for n, _, cuerpo in MOD.piezas(ROOT, "commands")}
-    for nombre in ("setup", "roadmap-metrics"):
+    for nombre in ("setup", "roadmap-status"):
         assert not MOD.despacha_agentes(comandos[nombre]), nombre
     assert not MOD.despacha_agentes("`planner` estima. Consulta con el usuario.")
     assert MOD.despacha_agentes("Entrega candidatos y SHA a `knowledge-curator` mediante el proceso.\n")
@@ -820,7 +820,7 @@ def test_fix3_gap5_recupera_despachos_sin_avisos_ni_descripciones(cuerpo, espera
 
 def test_fix2_gap5_los_15_comandos_conservan_el_conjunto_despachan():
     _, nombres, por_runtime = _comandos_exportados()
-    assert len(nombres) == 15
+    assert len(nombres) == 14   # el informe de métricas es ahora el modo --metrics de /roadmap-status
     for textos in por_runtime.values():
         assert {n for n, t in textos.items() if "ORQUESTA agentes" in t} == DESPACHAN
 

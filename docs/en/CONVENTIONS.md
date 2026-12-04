@@ -168,7 +168,7 @@ medido|estimado`. Rules: the meter **never blocks** (if it cannot read the trans
 to `estimado` with a warning); re-closing **replaces** the block (it does not accumulate); every agent **closes its
 marker before the handoff** (overlapping windows misallocate the cost); legacy artifacts
 without the block are valid. Durations presented to people use the human format `XhYm`
-(`usage-meter.py fmt`: `32m` · `1h 32m` · `18h`). `/roadmap-metrics` aggregates these blocks as
+(`usage-meter.py fmt`: `32m` · `1h 32m` · `18h`). `/roadmap-status --metrics` aggregates these blocks as
 **process cost** (separate from implementation cost) and `/retro` calibrates the ratio with them.
 
 When `close` persists a real measurement, also copy `fuente_id`, `ventana_id` and

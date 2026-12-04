@@ -114,7 +114,7 @@ Este fichero se llama `{marker}` (no `README.md`) A PROPÓSITO: así nunca
 pisa la copia real de un `docs/README.md` canónico ni ningún otro README
 del árbol. Los agentes siguen escribiendo TODO (ADRs, arquitectura,
 roadmap, gotchas) en sus sitios canónicos de `docs/`; esta carpeta es solo
-la vista derivada de "qué sube", nunca una entrada. `confluence-pull` nunca
+la vista derivada de "qué sube", nunca una entrada. El modo pull nunca
 escribe aquí: siempre resuelve el fichero canónico con el mapeo inverso
 (`--map`).
 """

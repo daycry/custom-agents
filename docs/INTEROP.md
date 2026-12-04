@@ -258,7 +258,7 @@ El manifiesto declara dos raíces: `./skills/` para las capacidades canónicas y
 `./interop/codex/command-skills/` para los adaptadores generados. Invoca
 `$custom-agents:custom-agents-dev-cycle <argumentos>` o selecciona el adaptador en
 `/skills`. El prefijo del adaptador evita colisiones con capacidades como
-`confluence-pull`. Su mapa exige leer `references/command.md` completa antes de
+`confluence-publish`. Su mapa exige leer `references/command.md` completa antes de
 actuar; el cuerpo canónico y sus recetas shell permanecen literales. Los argumentos
 son texto del mensaje invocante, sin sustitución del compositor de prompts.
 

@@ -4,12 +4,13 @@ description: >
   Publica docs/ en Confluence Cloud con el conector oficial, preferencias persistidas e
   idempotencia. Guía la selección de destino, previsualiza y pide confirmación. Úsala cuando el
   usuario diga "publica en Confluence", "sube la doc a Confluence", "sincroniza con Confluence",
-  "crea el espacio/árbol del proyecto en Confluence".
+  "crea el espacio/árbol del proyecto en Confluence". Modo pull (Confluence → docs/, sin pisar
+  lo local): "actualiza mis docs desde Confluence", "baja/trae la doc de Confluence",
+  "sincroniza desde Confluence", "ponme al día el roadmap".
 user-invocable: true
 ---
 
 # confluence-publish — publicar en Confluence con asistente guiado
-
 
 ## Adaptador opcional de proyecto
 
@@ -141,6 +142,10 @@ Antes de comparar: regenera `docs/roadmap/dashboard.md` (skill `roadmap-dashboar
 `docs/roadmap/`, y después el staging (D5). **Exclusión obligatoria: nunca publiques
 `docs/security-scan/**`.** → `references/publish-and-sync.md`.
 
+## Modo pull (Confluence → `docs/`)
+
+Trae a `docs/` lo cambiado en Confluence (misma config, alcance y manifiesto); confirma y no pisa lo local. → `references/pull.md`.
+
 ## Estado de sincronización — manifiesto `.claude/confluence-state.json` (sin git)
 
 Mapa `ruta → {hash, pageId}` por contenido, sin git ni fechas; clasifica crear / modificar / sin cambios /
@@ -182,7 +187,7 @@ staged → `references/config-and-policy.md`.
 - No reimplementa la API de Confluence ni instala nada: solo el conector Atlassian (Rovo MCP).
 - No escribe nada sin opt-in (`enabled: true`) ni sin el "sí" a la previsualización.
 - No publica `docs/security-scan/**` bajo ninguna configuración, ni el ledger `tasks.md` salvo `include` manual.
-- No baja contenido de Confluence a `docs/` (eso es `confluence-pull`) ni edita `docs/confluence/` a mano.
+- No mezcla la publicación con el modo pull (Confluence → `docs/`) en la misma pasada ni edita `docs/confluence/` a mano.
 
 ## Referencias (lectura bajo demanda)
 
@@ -192,4 +197,4 @@ staged → `references/config-and-policy.md`.
 | `references/publish-and-sync.md` | vayas a escribir en Confluence (**Publicar**), te invoque otro agente (**Modo sincronización**) o toques el manifiesto / dashboard / staging | algoritmo idempotente completo, regla por tipo de cambio, regeneración del dashboard y del staging (D5), formato del manifiesto y marca de pendiente |
 | `references/config-and-policy.md` | tengas que crear/explicar la config o decidir si un fichero entra en el espejo (**Qué sube y qué no**) | campos y defaults de `publish`, tabla normativa de exclusiones con razones, `docs/knowledge/**` y stubs, contrato de `docs/confluence/` |
 | `assets/confluence.example.json` | escribas `.claude/confluence.json` | formato con `_comment_exclude` por patrón |
-| `skills/confluence-pull/SKILL.md` | el usuario quiera el sentido inverso (Confluence → `docs/`) | la skill pareja; no mezcles sentidos en la misma pasada |
+| `references/pull.md` | el usuario quiera el sentido inverso (Confluence → `docs/`) | el modo pull completo: conjunto remoto, clasificación a tres versiones, frontmatter local, confirmación y manifiesto; no mezcles sentidos en la misma pasada |

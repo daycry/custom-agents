@@ -673,7 +673,7 @@ def contar_fuentes(inits):
 
     Un `generacion:` que no sea un mapa de artefactos (YAML a medio escribir, una lista, una
     cadena) se cuenta como UN bloque de fuente desconocida en vez de reventar el informe: este
-    script lo corre `/roadmap-metrics` sobre el roadmap del proyecto CONSUMIDOR, y ahí un
+    script lo corre `/roadmap-status --metrics` sobre el roadmap del proyecto CONSUMIDOR, y ahí un
     frontmatter mal escrito es cuestión de tiempo.
     """
     estimados = medidos = otros = total = 0
@@ -1081,7 +1081,7 @@ def vista_json(inits):
 
     No lee disco ni imprime: recibe las iniciativas de `scan()` y las devuelve (la misma lista,
     enriquecida en sitio). Clave ADITIVA por iniciativa (E7). El `--json` sigue siendo la LISTA de
-    iniciativas que ya consumían `/roadmap-metrics` y `/pm-backlog`: añadir un envoltorio
+    iniciativas que ya consumían `/roadmap-status --metrics` y `/pm-backlog`: añadir un envoltorio
     `{"proceso": …}` habría roto a todo consumidor existente, así que el agregado se deriva sumando
     `estimados` (y está escrito tal cual en la línea del informe de proceso, `--metrics-md`; `--md`
     es el DASHBOARD y esa línea no sale ahí).

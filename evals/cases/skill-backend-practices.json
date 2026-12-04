@@ -30,6 +30,60 @@
         "activates": false,
         "redirect": "skill:api-contract"
       }
+    },
+    {
+      "id": "backend-practices-llm-literal",
+      "prompt": "diseña un pipeline LLM",
+      "trigger": "literal",
+      "expect": {
+        "activates": true
+      },
+      "notes": "Heredado de la skill retirada: ahora es una referencia de backend-practices."
+    },
+    {
+      "id": "backend-practices-llm-parafrasis",
+      "prompt": "Revisa cómo reservar presupuesto y acotar reintentos de nuestras llamadas al modelo.",
+      "trigger": "parafrasis",
+      "expect": {
+        "activates": true
+      },
+      "notes": "Heredado de la skill retirada: ahora es una referencia de backend-practices."
+    },
+    {
+      "id": "backend-practices-llm-negativo",
+      "prompt": "Verifica las tarifas de tokens de Claude y actualiza rates.json.",
+      "expect": {
+        "activates": false,
+        "redirect": "skill:rates-verify"
+      },
+      "notes": "Heredado de la skill retirada: ahora es una referencia de backend-practices."
+    },
+    {
+      "id": "backend-practices-datos-literal",
+      "prompt": "diseña un recolector de datos",
+      "trigger": "literal",
+      "expect": {
+        "activates": true
+      },
+      "notes": "Heredado de la skill retirada: ahora es una referencia de backend-practices."
+    },
+    {
+      "id": "backend-practices-datos-parafrasis",
+      "prompt": "Define la normalización de fuentes RSS y su enriquecimiento opcional.",
+      "trigger": "parafrasis",
+      "expect": {
+        "activates": true
+      },
+      "notes": "Heredado de la skill retirada: ahora es una referencia de backend-practices."
+    },
+    {
+      "id": "backend-practices-datos-negativo",
+      "prompt": "Compara herramientas existentes antes de construir un crawler.",
+      "expect": {
+        "activates": false,
+        "redirect": "skill:research-first"
+      },
+      "notes": "Heredado de la skill retirada: ahora es una referencia de backend-practices."
     }
   ]
 }

@@ -49,7 +49,7 @@ flowchart TD
     PM(["👤 PM / product"]) --> S0["/setup"]
     PM --> P1["/pm-cycle<br/>defines and budgets"]
     PM --> P2["/pm-backlog<br/>prioritizes portfolio"]
-    PM --> P3["skill confluence-pull<br/>docs without git"]
+    PM --> P3["confluence-publish pull mode<br/>docs without git"]
     DEV(["👩‍💻 Dev / team"]) --> D1["/dev-cycle<br/>builds"]
     DEV --> D2["/retro<br/>learns"]
     DEV --> D3["/work-resume<br/>current ledger + selected history"]
@@ -57,7 +57,7 @@ flowchart TD
     TODOS(["👀 Anyone"]) --> V0["/doctor<br/>is it installed correctly?"]
     TODOS --> V2["/roadmap-status<br/>dashboard"]
     TODOS --> V5["/plugin-catalog<br/>plugin capabilities"]
-    TODOS --> V3["/roadmap-metrics<br/>actual vs estimated"]
+    TODOS --> V3["/roadmap-status --metrics<br/>actual vs estimated"]
     TODOS --> V4["/roadmap-live<br/>remote tracking"]
     P1 -->|go| D1
     D1 --> V3
@@ -446,7 +446,7 @@ flowchart LR
     A["local docs/: written by the agents<br/>evaluator · planner · qa · documenter"] -->|hook marks pending| C["confluence-publish<br/>hash+pageId manifest<br/>create/update without duplicating"]
     B["dashboard.md<br/>regenerated if the roadmap changes"] --> C
     C --> D[("🌐 Confluence<br/>page tree")]
-    D -->|"confluence-pull · PM without git"| E["local docs/ up to date<br/>preserves frontmatter<br/>warns about conflicts"]
+    D -->|"pull mode · PM without git"| E["local docs/ up to date<br/>preserves frontmatter<br/>warns about conflicts"]
     D -.->|deletion not allowed| F["obsolete page<br/>→ manual deletion"]
 ```
 
@@ -493,14 +493,14 @@ external publication nor global/native acceptance. Details: rule 10 of
 
 ## 6 · Visibility and learning (all read-only)
 
-> **Generation cost (usage-meter):** each artifact of the cycle (and each task) is **measured** with real tokens from the transcript (`agent-kits/shared/usage-meter.py`); the `generacion:` block in its frontmatter feeds the **process cost** section of `/roadmap-metrics`, and `/retro` uses it to calibrate the **tokens→hour ratio** used by the evaluator and by the meter itself. Dates = context · tokens = measurement · hours = derived.
+> **Generation cost (usage-meter):** each artifact of the cycle (and each task) is **measured** with real tokens from the transcript (`agent-kits/shared/usage-meter.py`); the `generacion:` block in its frontmatter feeds the **process cost** section of `/roadmap-status --metrics`, and `/retro` uses it to calibrate the **tokens→hour ratio** used by the evaluator and by the meter itself. Dates = context · tokens = measurement · hours = derived.
 
 ```mermaid
 flowchart TD
     M["usage-meter.py<br/>start/close per artifact and task<br/>(real tokens from the transcript)"] -->|generacion: block| R
     R[("docs/roadmap/*/<br/>spec · evaluation · plan · tasks")] --> S["/roadmap-status<br/>HTML + md dashboard"]
     R --> T["/pm-backlog<br/>prioritizes the portfolio<br/>BACKLOG.md"]
-    R --> U["/roadmap-metrics<br/>actual vs estimated<br/>+ process cost<br/>metrics.md"]
+    R --> U["/roadmap-status --metrics<br/>actual vs estimated<br/>+ process cost<br/>metrics.md"]
     S --> V["/roadmap-brief<br/>one-pager PDF<br/>for management"]
     T --> V
     U --> V

@@ -12,7 +12,7 @@ def test_core_role_uses_project_integration_contract(role):
     text=(ROOT/f'agents/{role}.md').read_text(encoding='utf-8')
     assert 'project-integrations.md' in text
     frontmatter=text.split('---',2)[1]
-    assert not re.search(r'^\s+- (jira-sync|confluence-publish|confluence-pull)\s*(?:#.*)?$',frontmatter,re.M)
+    assert not re.search(r'^\s+- (jira-sync|confluence-publish)\s*(?:#.*)?$',frontmatter,re.M)
 
 
 def test_setup_chooses_functions_before_vendors():

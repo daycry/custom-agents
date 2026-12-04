@@ -1,14 +1,7 @@
----
-name: confluence-pull
-description: >
-  Trae cambios de Confluence a docs/ mediante el conector y manifiesto compartidos. Previsualiza
-  conflictos, pide confirmación y respeta el frontmatter local. Úsala cuando el usuario diga
-  "actualiza mis docs desde Confluence", "baja/trae la doc de Confluence", "sincroniza desde
-  Confluence", "ponme al día el roadmap".
-user-invocable: true
----
+# Modo pull de confluence-publish — traer la doc desde Confluence (sentido inverso)
 
-# confluence-pull — traer la doc desde Confluence (sentido inverso)
+> Referencia de `confluence-publish`. Léela **solo** cuando el usuario quiera el sentido inverso
+> (Confluence → `docs/`). Aquí «esta skill» es el modo pull: nunca se mezcla con la publicación en la misma pasada.
 
 
 ## Adaptador opcional de proyecto
@@ -129,7 +122,7 @@ por `exclude` (doc interna del plugin, plan/ledger del roadmap, `**/testing/**`,
 `docs/security-scan/**`…) tampoco puede "bajar" de Confluence, porque nunca subió. La regla que
 sí es propia del pull: **el destino de escritura es SIEMPRE el fichero canónico de `docs/`**, con
 staging activo o sin él — `docs/confluence/` es una salida de `confluence-publish`, nunca una
-entrada de `confluence-pull` (ver Paso 1, punto 3).
+entrada del modo pull (ver Paso 1, punto 3).
 
 ## Relación con confluence-publish
 

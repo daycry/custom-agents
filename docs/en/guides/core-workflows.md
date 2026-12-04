@@ -297,7 +297,7 @@ flowchart TD
 | What should we prioritize? | `/pm-backlog` | Comparable proposals and priorities |
 | How are the plans progressing? | `/roadmap-status`, `roadmap-dashboard` | Portfolio from current records |
 | Where is the work of one initiative? | `/roadmap-brief` | A concrete brief with evidence |
-| Estimated versus observed? | `/roadmap-metrics` | Figures with sources and gaps |
+| Estimated versus observed? | `/roadmap-status --metrics` | Figures with sources and gaps |
 | Can I use a board? | `plugin-panel`, `/roadmap-live` where supported | A view of the same canonical records |
 | Did work drift from the agreement? | `/spec-drift` | Differences with evidence |
 | Continue where we stopped | `/work-resume` | Initiative selection and a permitted next step |

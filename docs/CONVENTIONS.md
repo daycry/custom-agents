@@ -168,7 +168,7 @@ medido|estimado`. Reglas: el meter **nunca bloquea** (si no puede leer la transc
 a `estimado` con aviso); re-cerrar **sustituye** el bloque (no acumula); cada agente **cierra su
 marcador antes del handoff** (ventanas solapadas reparten mal el coste); los artefactos legacy
 sin bloque son válidos. Las duraciones presentadas a personas van en formato humano `XhYm`
-(`usage-meter.py fmt`: `32m` · `1h 32m` · `18h`). `/roadmap-metrics` agrega estos bloques como
+(`usage-meter.py fmt`: `32m` · `1h 32m` · `18h`). `/roadmap-status --metrics` agrega estos bloques como
 **coste de proceso** (separado del de implementación) y `/retro` calibra con ellos el ratio.
 
 Cuando `close` persiste una medición real, copia también `fuente_id`, `ventana_id` y

@@ -1,30 +1,24 @@
----
-name: data-collection
-description: >
-  Diseña recolectores HTML, RSS o JSON con normalización, enriquecimiento opcional
-  y almacenamiento recuperable. Úsala cuando el usuario diga
-  "diseña un recolector de datos", "normaliza estas fuentes RSS" o
-  "añade enriquecimiento opcional al colector".
----
-
 # Recolección de datos
+
+> Referencia de `backend-practices`. Léela **solo** al diseñar
+> o revisar un recolector HTML, RSS o JSON con normalización y almacenamiento.
 
 Guía una implementación en el proyecto consumidor; no incorpora adaptadores ni
 activa servicios. Para decidir qué herramienta adoptar usa `research-first`.
 
 1. Identifica fuentes autorizadas, formato, resultado y almacenamiento elegido.
-   Lee [contratos de fuente](references/source-contracts.md) antes de recolectar.
+   Lee [contratos de fuente](data-source-contracts.md) antes de recolectar.
 2. Diseña normalización y enriquecimiento con
-   [persistencia y enriquecimiento](references/enrichment-storage.md).
+   [persistencia y enriquecimiento](data-enrichment-storage.md).
    Conserva identidad y procedencia desde el origen hasta la escritura.
 3. Si hay preferencias aprendidas de feedback o ejecución periódica, lee
-   [operación y feedback](references/feedback-operations.md). No lo activa por
+   [operación y feedback](data-feedback-operations.md). No lo activa por
    disponer de una clave o un almacén.
 4. Usa las versiones del consumidor y documentación oficial para servicios/SDK.
    Verifica sus contratos con fixtures pertinentes antes de ejecutar contra fuentes
    reales dentro del alcance autorizado.
 
-`llm-pipeline` puede guiar presupuesto y reintentos del enriquecimiento. El feedback
+[Pipelines LLM](llm-application-pipelines.md) puede guiar presupuesto y reintentos del enriquecimiento. El feedback
 de preferencias no es conocimiento aprobado, Gold ni entrenamiento del modelo;
 esas responsabilidades siguen en sus capacidades específicas.
 

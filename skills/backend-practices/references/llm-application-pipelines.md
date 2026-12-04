@@ -1,13 +1,7 @@
----
-name: llm-pipeline
-description: >
-  Diseña pipelines LLM de aplicaciones consumidoras con presupuesto previo,
-  reintentos acotados, caché y evaluación de calidad. Úsala cuando el usuario diga
-  "diseña un pipeline LLM", "limita el coste de estas llamadas al modelo" o
-  "revisa los reintentos de mi integración LLM".
----
-
 # Pipelines LLM de aplicación
+
+> Referencia de `backend-practices`. Léela **solo** al diseñar,
+> implementar o revisar llamadas a un modelo desde una aplicación consumidora.
 
 Guía el diseño, implementación o revisión en el proyecto consumidor. No instala
 un runner ni cambia modelos del plugin. `rates-verify` mantiene las tarifas Claude;
@@ -16,10 +10,10 @@ un runner ni cambia modelos del plugin. `rates-verify` mantiene las tarifas Clau
 1. Identifica proveedor, SDK y versión desde el proyecto, operación y carga real.
    Compara calidad, coste y latencia con un conjunto representativo antes de
    cambiar modelo. No promete que el más barato conserve el resultado.
-2. Para limitar gasto, lee [reservas de presupuesto](references/cost-control.md).
+2. Para limitar gasto, lee [reservas de presupuesto](llm-cost-control.md).
    Distingue estimación, límite de solicitud y coste facturado incierto.
 3. Para caché, cancelación o recuperación, lee
-   [caché y reintentos](references/cache-and-retries.md). Fija un solo dueño de
+   [caché y reintentos](llm-cache-and-retries.md). Fija un solo dueño de
    los reintentos y respeta el plazo total.
 4. Al implementar, comprueba el contrato oficial de esa versión del proveedor.
    Selecciona las pruebas que acrediten presupuesto concurrente, fallos y calidad;

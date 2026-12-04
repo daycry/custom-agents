@@ -54,7 +54,7 @@ flowchart TD
    department can use the confirmed functions without assuming the rest are ready.
 
 **Components:** `/setup` coordinates project preferences; `jira-sync` adapts task
-tracking; `confluence-publish` and `confluence-pull` adapt document operations.
+tracking; `confluence-publish` (with its pull mode) adapts document operations.
 Their official connector tools must exist and have the required permissions in
 the current runtime. Integration bindings select purpose, adapter, events and
 capabilities. They neither create credentials nor authorize effects on their own.
@@ -242,7 +242,7 @@ A correct summary can report one updated page and one pending conflict or permis
 ### A normal collaboration case
 
 A department lead edits the user guide directly in Confluence. The project needs
-to review that change and keep its local documents current. `confluence-pull`
+to review that change and keep its local documents current. The pull mode of `confluence-publish`
 uses the shared manifest to identify linked pages and documents.
 
 ```text

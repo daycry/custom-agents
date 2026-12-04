@@ -144,7 +144,7 @@ RUTAS_DEL_CONSUMIDOR = {
     "docs/roadmap/DRIFT.md",         # `/spec-drift`
     "docs/roadmap/brief.md",         # `/roadmap-brief`
     "docs/roadmap/dashboard.md",     # `/roadmap-status`
-    "docs/roadmap/metrics.md",       # `/roadmap-metrics`
+    "docs/roadmap/metrics.md",       # `/roadmap-status --metrics`
     "docs/security-scan/config.md",  # `nemesis`
     "docs/security-scan/STATE.md",   # `nemesis`
     "tests/E2E-example.spec.mjs",    # `qa` (ejemplo que escribe en el proyecto)

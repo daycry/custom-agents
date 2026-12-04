@@ -33,7 +33,7 @@ def test_export_core_materializes_only_portable_core(tmp_path):
 def test_explicit_integration_modules_are_delivered(tmp_path):
     result = exporter().exportar(str(ROOT), str(tmp_path/'package'), 'claude', quiet=True,
                                 profile='core', include=['jira', 'confluence'])
-    assert {'jira-sync', 'confluence-publish', 'confluence-pull'} <= set(result['skills'])
+    assert {'jira-sync', 'confluence-publish'} <= set(result['skills'])
 
 
 def test_invalid_selection_does_not_clear_existing_output(tmp_path):

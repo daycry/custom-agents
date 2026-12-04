@@ -88,7 +88,7 @@ Invocan a los agentes **por nombre** y con puertas de control sobre la carpeta d
 | `/plugin-catalog` | Consola local común (`--serve` abre `control_center.py`: sesiones/chat nativos, planes, notas, actividad y memoria por proyecto) y, sin `--serve`, inventario HTML/JSON del bundle y las extensiones con fuentes/conflictos (`build_panel.py`, que conserva un servidor informativo). |
 | `/work-context` | Selecciona guías y extensiones por tarea; manifiestos locales, IDs y procedencia explícita. |
 | `/work-resume` | Retoma dirigida de solo lectura: ledger actual primero y citas del journal después; identidad exacta, candidatos ambiguos y lectura acotada. Contrato: `docs/WORK-RESUME.md`. |
-| `/pm-backlog` · `/roadmap-status` · `/roadmap-metrics` · `/roadmap-live` · `/roadmap-brief` | Cartera y visibilidad (solo lectura): backlog priorizado · dashboard · real vs estimado + coste de proceso medido · Jira en vivo · one-pager PDF. |
+| `/pm-backlog` · `/roadmap-status [--metrics]` · `/roadmap-live` · `/roadmap-brief` | Cartera y visibilidad (solo lectura): backlog priorizado · dashboard (con `--metrics`, real vs estimado + coste de proceso medido) · Jira en vivo · one-pager PDF. |
 | `/spec-drift [slug]` | Gobernanza: deriva spec↔código de las specs `implementada` (vigente/derivado/no-verificable con evidencia) → `docs/roadmap/DRIFT.md`. Solo lectura; la corrección va por /pm-cycle. |
 | `/retro <slug>` | Cierre de aprendizaje: real vs estimado + causas + **ratio tokens/hora medido** → `docs/roadmap/CALIBRATION.md` (lo leen evaluator y usage-meter). Muestra las **candidatas a lección** del journal (`journal.py candidatas`, nacen `propuesta`) y es la **puerta** del cierre de `/dev-cycle` (`retro-gate.py`: sin `retro.md` + fila no hay cierre). |
 
@@ -99,22 +99,20 @@ Invocan a los agentes **por nombre** y con puertas de control sobre la carpeta d
 | Skill | Para qué (usuarios) |
 |---|---|
 | `jira-sync` | Plan → Jira (issue por tarea o por fase, tipo por jerarquía, idempotente); worklog al completar (IA+supervisión, tope jornada + banco, `worklog.py`); publica el resultado del revisor. Opt-in `.claude/jira.json`. (planner, implementer, /dev-cycle) |
-| `confluence-publish` / `confluence-pull` | Espejo `docs/` ↔ Confluence, opt-in, idempotente por manifiesto; nunca `docs/security-scan/`. (evaluator, planner, qa, documenter; `confluence-pull` es solo skill, sin comando propio) |
+| `confluence-publish` | Espejo `docs/` ↔ Confluence, opt-in, idempotente por manifiesto; nunca `docs/security-scan/`; el sentido inverso (Confluence → `docs/`) es su modo pull (`references/pull.md`). (evaluator, planner, qa, documenter) |
 | `research-first` | Compara soluciones existentes antes de integraciones o nuevas herramientas; fuentes originales y límites explícitos. (analyst, architect) |
 | `plugin-panel` | Consola local común y panel estático del bundle y las extensiones de proyecto/usuario; JSON determinista, metadatos redactados y modo servido informativo de progreso (`build_panel.py --serve`, distinto de la consola); disponibilidad sin verificar. (/plugin-catalog) |
 | `stack-practices` | Guías por versión para CodeIgniter 4, Laravel, Symfony, Next.js, React, Python, .NET/C#, C y Go; estado, persistencia, concurrencia y pruebas. (architect, planner, implementer, reviewer, qa) |
-| `backend-practices` | APIs, autorización por recurso, errores, idempotencia y migraciones compatibles. (analyst, architect, planner, implementer, reviewer, qa) |
+| `backend-practices` | APIs, autorización por recurso, errores, idempotencia y migraciones compatibles; referencias de pipelines LLM de aplicación y de recolectores HTML/RSS/JSON. (analyst, architect, planner, implementer, reviewer, qa) |
 | `frontend-quality` | Teclado, foco, formularios, estados remotos y rendimiento medido. (architect, planner, implementer, reviewer, qa) |
 | `delivery-practices` | Contenedores, readiness, recuperación y límites de acceso MCP. (architect, planner, implementer, reviewer, qa) |
 | `voice-profile` | Perfil de voz desde muestras autorizadas, con procedencia y variantes por canal. A demanda; no amplía permisos del rol. |
 | `content-production` | Artículos, newsletters y variantes por canal con hechos trazables y voz acordada. A demanda; no amplía permisos del rol. |
 | `relationship-planning` | Revisión de red y preparación de contactos; propuestas y acciones diferenciadas. A demanda; no amplía permisos del rol. |
 | `competitive-analysis` | Alcance, perfiles y mapas competitivos con fuentes y criterios explícitos. A demanda; no amplía permisos del rol. |
-| `llm-pipeline` | Guía de aplicaciones LLM: reserva previa, reintentos, caché y evaluación. A demanda; no amplía permisos del rol. |
-| `data-collection` | Guía de recolectores HTML/RSS/JSON con enriquecimiento opcional y recuperación. A demanda; no amplía permisos del rol. |
 | `capability-audit` | Auditoría semántica de utilidad, vigencia, solapes y coste de carga. (analyst, evaluator, architect, reviewer) |
 | `outcome-evals` | Corpus, checks y comparación reproducible de resultados; mediciones ausentes explícitas. (evaluator, planner, reviewer, qa) |
-| `roadmap-dashboard` | Escaneo de `docs/roadmap/` → HTML/md/JSON + métricas real-vs-estimado y coste de proceso (`build_dashboard.py`). (/roadmap-status, /pm-backlog, /roadmap-metrics) |
+| `roadmap-dashboard` | Escaneo de `docs/roadmap/` → HTML/md/JSON + métricas real-vs-estimado y coste de proceso (`build_dashboard.py`). (/roadmap-status y su modo --metrics, /pm-backlog) |
 | `debug-root-cause` | Causa raíz en 4 fases con evidencia; prohibido arreglar a ciegas. (/dev-cycle al 3.er rojo; a demanda) |
 | `adversarial-review` | Revisión adversarial del diff: lentes A (spec/plan) + B (corrección) + C seguridad y D rendimiento, condicionales (`review-lens-select.py`, con tests); fusión, Critical/Important/Minor, bucle acotado, rebate con evidencia, traza en el ledger. Fuente única del método. (/dev-cycle Fase 3, quick-implement; a demanda «revísame este diff») |
 | `rates-verify` | Actualiza `precioTokens` de `rates.json` desde la doc oficial, con fecha. (evaluator, /setup) |

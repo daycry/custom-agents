@@ -342,7 +342,7 @@ flowchart TD
 | «¿Qué iniciativas conviene priorizar?» | `/pm-backlog` | Comparación de propuestas y criterios, sin cambiar prioridades a escondidas |
 | «¿Cómo va el conjunto del roadmap?» | `/roadmap-status`, con `roadmap-dashboard` | Resumen de los registros locales; panel adicional si está disponible |
 | «Necesito un resumen para dirección» | `/roadmap-brief` | Breve explicativo en un formato disponible, con fecha y datos ausentes visibles |
-| «¿Qué se gastó frente a lo estimado?» | `/roadmap-metrics` | Comparación con la procedencia y cobertura de las medidas |
+| «¿Qué se gastó frente a lo estimado?» | `/roadmap-status --metrics` | Comparación con la procedencia y cobertura de las medidas |
 | «Consulta el tablero externo ahora» | `/roadmap-live` y adaptador compatible | Estado remoto consultado en ese momento; no una promesa de refresco continuo |
 | «¿Nos estamos saliendo de lo aprobado?» | `/spec-drift` | Diferencias entre requisitos, plan, trabajo y evidencia |
 | «Continuemos donde lo dejamos» | `/work-resume` | Selección de iniciativa y siguiente paso a partir del registro vigente |

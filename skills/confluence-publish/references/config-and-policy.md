@@ -1,6 +1,6 @@
 # confluence-publish — config `.claude/confluence.json` y política de publicación («qué sube y qué no»)
 
-> Referencia de la skill `confluence-publish` (y fuente normativa que cita `confluence-pull`). Léela **solo** cuando tengas que crear o explicar la config, o decidir si un fichero concreto entra en el espejo. La invariante `docs/security-scan/**` (nunca se publica) está también en el `SKILL.md`; aquí va la tabla completa de exclusiones y sus razones.
+> Referencia de la skill `confluence-publish` (y fuente normativa que cita su modo pull, `references/pull.md`). Léela **solo** cuando tengas que crear o explicar la config, o decidir si un fichero concreto entra en el espejo. La invariante `docs/security-scan/**` (nunca se publica) está también en el `SKILL.md`; aquí va la tabla completa de exclusiones y sus razones.
 
 ## Config `.claude/confluence.json` (gestión interna, no la pide el usuario)
 
@@ -85,9 +85,9 @@ Si un proyecto heredara un stub y no quisiera publicarlo, lo añade a su propio 
 - **Es la respuesta visual a "¿qué sube?"**: copia byte a byte de los `.md` en alcance, misma
   estructura de carpetas (sin el prefijo `docs/`). No hay que interpretar los `exclude`: lo que
   está ahí es exactamente lo que se publica.
-- **`confluence-pull` nunca escribe aquí.** Un cambio bajado de Confluence se escribe siempre en
+- **El modo pull nunca escribe aquí.** Un cambio bajado de Confluence se escribe siempre en
   el fichero **canónico** de `docs/`, resuelto con el mapeo inverso `confluence-scope.py --map`
-  (ver `skills/confluence-pull/SKILL.md`).
+  (ver `references/pull.md`).
 - **Degradación:** si `confluence-scope.py` falla o no está disponible, la skill vuelve a
   `publish.source = "docs"` y resuelve `include`/`exclude` en línea (comportamiento anterior a
   D5), sin bloquear el ciclo del agente que llamó.

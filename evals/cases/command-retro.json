@@ -30,7 +30,7 @@
       "prompt": "Informe real vs estimado de TODO el roadmap, sin escribir nada en los ficheros.",
       "expect": {
         "activates": false,
-        "redirect": "command:roadmap-metrics"
+        "redirect": "command:roadmap-status"
       }
     },
     {

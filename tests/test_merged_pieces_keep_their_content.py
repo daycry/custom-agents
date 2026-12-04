@@ -22,8 +22,28 @@ RETIRED_PATHS = ("skills/llm-pipeline", "skills/data-collection", "skills/conflu
                  "commands/roadmap-metrics.md", "evals/cases/skill-llm-pipeline.json",
                  "evals/cases/skill-data-collection.json", "evals/cases/skill-confluence-pull.json",
                  "evals/cases/command-roadmap-metrics.json")
-# Párrafos que nombraban la pieza retirada como entidad propia: {antiguo: (nuevo, motivo)}.
-REWORDED = {}
+_PIPELINES = "data-collection citaba la skill hermana; ahora es una referencia hermana de backend-practices"
+# Cambios declarados: (patrón regex del texto antiguo, texto nuevo, motivo). Los destinos de los enlaces
+# se comparan vacíos (`](…)` → `]()`): mover un fichero cambia la ruta, no el texto que se lee.
+REWORDED = (
+    (re.escape("`llm-pipeline` puede guiar"), "[Pipelines LLM]() puede guiar", _PIPELINES),
+    (re.escape("de la skill `llm-pipeline`"), "de [pipelines LLM]()", _PIPELINES),
+    (re.escape("# confluence-pull — traer"), "# Modo pull de confluence-publish — traer",
+     "el título nombra el modo de confluence-publish, no la skill retirada"),
+    (re.escape("entrada de `confluence-pull`"), "entrada del modo pull", "confluence-pull ya no existe como skill"),
+    (re.escape("# /roadmap-metrics — real vs estimado"), "## Modo `--metrics` — real vs estimado",
+     "el comando retirado es ahora un modo de /roadmap-status"),
+    (re.escape("## Pasos 1. Fija la raíz (`docs/roadmap` por defecto, o **$ARGUMENTS**). 2. Localiza el generador "
+               "de la skill **`roadmap-dashboard`** y ejecútalo en modo métricas:"),
+     "### Pasos del modo `--metrics` 1. Fija la raíz (`docs/roadmap` por defecto, o la ruta que acompañe a "
+     "`--metrics` en **$ARGUMENTS**). 2. Localiza el generador de la skill **`roadmap-dashboard`** con la receta "
+     "del paso 2 de «Pasos» (una sola receta por comando) y ejecútalo en modo métricas en lugar de su bloque `if`:",
+     "la raíz va detrás de --metrics y el comando reutiliza su única receta del kit (una por pieza)"),
+    (r"```bash R=.*--metrics-md docs/roadmap/metrics\.md ```",
+     '`python3 "$DASH" --root docs/roadmap --metrics-md docs/roadmap/metrics.md`',
+     "misma orden del generador; la receta que localiza el kit es la única del comando (tests/test_recipe_once.py)"),
+    (re.escape("## Notas -"), "### Notas del modo `--metrics` -", "las notas pasan a ser las del modo"),
+)
 
 
 def _norm(text):
@@ -35,6 +55,10 @@ def _folded(text):
     return _norm("".join(c for c in text if not unicodedata.combining(c)))
 
 
+def _unlinked(text):
+    return re.sub(r"\]\([^)]*\)", "]()", text)
+
+
 def _snapshot():
     return json.loads(SNAPSHOT.read_text(encoding="utf-8"))
 
@@ -44,7 +68,7 @@ def _corpus(home):
     for rel in HOMES[home]:
         path = ROOT / rel
         files += sorted(path.rglob("*.md")) if path.is_dir() else [path]
-    return _norm(" ".join(f.read_text(encoding="utf-8") for f in files))
+    return _unlinked(_norm(" ".join(f.read_text(encoding="utf-8") for f in files)))
 
 
 def _description(target):
@@ -55,13 +79,23 @@ def _description(target):
 
 
 def test_every_paragraph_of_a_merged_piece_lives_on_in_its_heir():
+    used = set()
     for piece, row in _snapshot().items():
         corpus = _corpus(row["heir"])
-        lost = [line for line in row["paragraphs"]
-                if line not in corpus and REWORDED.get(line, ("\0",))[0] not in corpus]
+        lost = []
+        for paragraph in map(_unlinked, row["paragraphs"]):
+            if paragraph in corpus:
+                continue
+            reworded = paragraph
+            for index, (pattern, new, _reason) in enumerate(REWORDED):
+                if re.search(pattern, reworded):
+                    reworded = re.sub(pattern, lambda _m, new=new: new, reworded)
+                    used.add(index)
+            if reworded not in corpus:
+                lost.append(paragraph)
         assert not lost, (piece, lost)
-    for old, (new, reason) in REWORDED.items():
-        assert new and reason and old != new
+    assert used == set(range(len(REWORDED))), "regla de REWORDED sin uso: quítala"
+    assert all(reason for _pattern, _new, reason in REWORDED)
 
 
 def test_heirs_inherit_the_triggers_of_the_merged_pieces_within_the_size_limit():
@@ -94,11 +128,9 @@ def test_the_metrics_mode_runs_the_same_generator_as_the_retired_command():
 
 
 RETIRED_NAMES = re.compile(r"llm-pipeline|data-collection|confluence-pull|roadmap-metrics")
-# Registros fechados (se conservan como se escribieron) y pruebas que fijan la AUSENCIA por nombre.
+# Registros fechados (se conservan como se escribieron) y la foto/prueba de esta fusión.
 HISTORY = ("docs/roadmap/", "docs/knowledge/", "CHANGELOG.md", "CHANGELOG.es.md",
-           "tests/fixtures/merged-pieces.json", "tests/test_merged_pieces_keep_their_content.py",
-           "tests/test_codex_command_transport.py", "tests/test_export_interop.py",
-           "tests/module-selection.test.mjs", "tests/test_module_selection.py")
+           "tests/fixtures/merged-pieces.json", "tests/test_merged_pieces_keep_their_content.py")
 
 
 def _live_files():

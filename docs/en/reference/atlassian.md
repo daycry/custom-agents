@@ -17,7 +17,7 @@ checked 2026-10-30. See the bundled shared transport contract before execution.
 ## W-08. Configure Atlassian
 
 **People:** department lead, Atlassian administrator, runtime user. **Command:** setup.
-**Skills:** jira-sync, confluence-publish and confluence-pull for selected functions.
+**Skills:** jira-sync and confluence-publish (with its pull mode) for selected functions.
 **Tools:** actual connector, starting with identity and destination reads.
 
 | Step | Actor/action | Check | Output |
@@ -129,8 +129,8 @@ authorized operations and receipts.
 
 ## W-12. Pull Confluence changes
 
-**Entry:** confluence-pull command/request, installed module and prior map.
-**Skill:** confluence-pull. **Tools:** remote reads and controlled local writes.
+**Entry:** pull-mode request to confluence-publish, installed module and prior map.
+**Skill:** confluence-publish (pull mode, `references/pull.md`). **Tools:** remote reads and controlled local writes.
 The pull never publishes remote pages in the same pass.
 
 Read this project's preferences/map, fetch managed pages, compare remote revision,

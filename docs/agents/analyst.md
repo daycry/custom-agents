@@ -8,7 +8,7 @@ entrada humana de la cadena: se sienta con la persona, pregunta bien y deja una 
 `discovery` paralela que producía la misma `spec.md` con el mismo handoff; se retiró por redundante
 y su checklist vive ahora dentro de este agente.
 
-> **Coste medido:** este agente arranca/cierra `usage-meter.py` sobre su artefacto: el frontmatter `generacion:` registra los tokens REALES consumidos al producirlo (fechas = contexto · tokens = medida · horas = tokens × ratio calibrado). `/roadmap-metrics` lo agrega como coste de proceso.
+> **Coste medido:** este agente arranca/cierra `usage-meter.py` sobre su artefacto: el frontmatter `generacion:` registra los tokens REALES consumidos al producirlo (fechas = contexto · tokens = medida · horas = tokens × ratio calibrado). `/roadmap-status --metrics` lo agrega como coste de proceso.
 
 ## Entrada / salida
 - **Entrada:** una idea, petición o requisitos sueltos (por chat), o una `spec.md` existente a afinar.

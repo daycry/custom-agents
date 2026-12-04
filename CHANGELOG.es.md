@@ -24,6 +24,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 - El arranque de Claude Code ya no repite el listado de skills; Codex y OpenCode lo conservan.
 - Los comandos de Codex y OpenCode que no despachan agentes ya no llevan la cabecera de orquestación.
 - El perfil lite del ciclo de desarrollo pasa a ser un preajuste de subagentes (secuencial, brief de 6.000 caracteres, writer del ledger obligatorio); un `perfil: lite` existente conserva el mismo brief.
+- `/roadmap-metrics` pasa a ser `/roadmap-status --metrics` (mismo informe, `docs/roadmap/metrics.md`); las skills `llm-pipeline` y `data-collection` pasan a referencias de `backend-practices`, y `confluence-pull` al modo pull de `confluence-publish`, que heredan sus disparadores. 14 comandos y 31 skills.
 
 ### Removed — CAMBIO ROMPEDOR, versión mayor (4.0.0): se retiran los backends Kwipu y Graphiti (`plugin-audit-2`, 2026-11-19)
 

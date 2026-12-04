@@ -561,7 +561,7 @@ def check(pkg_root):
             else:
                 continue
             if not os.path.exists(p) and skill_dir and not ref.startswith(("skills/", "agent-kits/")):
-                # una skill puede citar el fichero de otra por su ruta corta (confluence-pull → assets/ de confluence-publish)
+                # una skill puede citar el fichero de otra por su ruta corta (p. ej. una referencia → assets/ de otra skill)
                 if any(os.path.exists(os.path.join(skills_dir, s, ref)) for s in skills):
                     continue
             if not os.path.exists(p):

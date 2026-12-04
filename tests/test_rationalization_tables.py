@@ -25,8 +25,9 @@ PIEZAS = {
     "content-production": ("skills/content-production/SKILL.md", "## Salida y evidencia"),
     "relationship-planning": ("skills/relationship-planning/SKILL.md", "## Salida y evidencia"),
     "competitive-analysis": ("skills/competitive-analysis/SKILL.md", "## Salida y evidencia"),
-    "llm-pipeline": ("skills/llm-pipeline/SKILL.md", "## Salida y evidencia"),
-    "data-collection": ("skills/data-collection/SKILL.md", "## Salida y evidencia"),
+    # referencias de backend-practices (antes skills propias)
+    "llm-application-pipelines": ("skills/backend-practices/references/llm-application-pipelines.md", "## Salida y evidencia"),
+    "data-collectors": ("skills/backend-practices/references/data-collectors.md", "## Salida y evidencia"),
 
     "capability-audit": ("skills/capability-audit/SKILL.md", "## Salida y evidencia"),
     "outcome-evals": ("skills/outcome-evals/SKILL.md", "## Salida y evidencia"),
