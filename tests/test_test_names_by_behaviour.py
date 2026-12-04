@@ -10,6 +10,8 @@ import ast
 from pathlib import Path
 import re
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # iniciativa, fase, intento de revisión, tarea o gap en un nombre de test o de fichero
@@ -78,10 +80,42 @@ def test_renamed_files_and_their_tests_name_no_history():
     assert offenders == []
 
 
+def _cited_tests(text):
+    """Every test name CONTRACTS cites: `test_x`, `test_x*` (prefix) or `path.py::test_x`."""
+    return set(re.findall(r'(?:`|::)(test_[a-z0-9_]+\*?)`', text))
+
+
+def _unresolved_citations(text, defined):
+    cited = {name.rstrip('*') for name in _cited_tests(text)}
+    return sorted(name for name in cited if HISTORY.search(name) and name not in defined)
+
+
 def test_contracts_cite_existing_tests_and_no_new_history_names():
     text = (ROOT / 'docs/agents/CONTRACTS.md').read_text(encoding='utf-8')
-    cited = set(re.findall(r'`(test_[a-z0-9_]+)\*?`', text))
     defined = _defined_tests()
-    functions = {name for name in cited if name in defined or HISTORY.search(name)}
-    assert {name for name in functions if name not in defined} == set()
-    assert {name for name in functions if HISTORY.search(name)} == PENDING_IN_CONTRACTS
+    assert _unresolved_citations(text, defined) == []
+    assert {name for name in _cited_tests(text) if HISTORY.search(name)} == PENDING_IN_CONTRACTS
+
+
+@pytest.mark.parametrize('name', [
+    'test_f4_the_x', 'test_mutante_e4a_x', 'test_p5_x', 'test_x_still_fits_ca22', 'test_t9_x', 'test_t100_x',
+    'test_x_gap_3_y', 'test_h45_x', 'test_mutante_h7_x', 'test_b2_fix1.py'])
+def test_the_history_pattern_catches_the_shapes_this_rename_removed(name):
+    assert HISTORY.search(name), name
+
+
+@pytest.mark.parametrize('name', [
+    'test_prefix_is_kept', 'test_suffix_is_kept', 'test_fixture_loads', 'test_the_fix_is_applied',
+    'test_bench_reporta_e2e_p50_informativo', 'test_repo_rules_keep_the_e2_e3_mechanism',
+    'test_utf8_sha256_and_ipv4_are_words', 'test_a_gap_is_reported', 'test_the_phase_is_named'])
+def test_the_history_pattern_spares_behaviour_words(name):
+    assert not HISTORY.search(name), name
+
+
+def test_a_cited_name_that_no_test_defines_is_reported_even_without_history():
+    text = (ROOT / 'docs/agents/CONTRACTS.md').read_text(encoding='utf-8')
+    assert '`test_puente_taxonomia_ilegible_exit_2`' in text
+    defined = _defined_tests()
+    mutated = text.replace('test_puente_taxonomia_ilegible_exit_2', 'test_puente_que_ya_no_existe')
+    assert _unresolved_citations(mutated, defined) == ['test_puente_que_ya_no_existe']
+    assert _unresolved_citations('`tests/test_x.py::test_tampoco_existe`', defined) == ['test_tampoco_existe']
