@@ -41,10 +41,10 @@ changelog: Changed
 | Fase 1 — Defectos | 7 | 8 | 87.5% | 0 / 16h | 0 / 5.0h | 0 / 1.25h | 0 / 1090k |
 | Fase 2 — Retirada decidida (Kwipu, Graphiti, plugin-dev) | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.9h | 0 / 1.98h | 0 / 2100k |
 | Fase 3 — Tokens | 12 | 12 | 100.0% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
-| Fase 4 — Simplificación del código | 1 | 8 | 12.5% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
+| Fase 4 — Simplificación del código | 4 | 8 | 50.0% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
 | Fase 5 — Alcance y entrenamiento | 0 | 5 | 0% | 0 / 26h | 0 / 6.5h | 0 / 1.62h | 0 / 1800k |
 | Fase 6 — Higiene del roadmap | 3 | 6 | 50.0% | 0 / 10h | 0 / 2.5h | 0 / 0.62h | 0 / 750k |
-| **TOTAL** | **28** | **44** | **63.6%** | **0 / 154.5h** | **0 / 40.1h** | **0 / 10.02h** | **0 / 10470k** |
+| **TOTAL** | **31** | **44** | **70.5%** | **0 / 154.5h** | **0 / 40.1h** | **0 / 10.02h** | **0 / 10470k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -890,7 +890,8 @@ RED: `tests/test_suites_no_pytest.py::test_el_bucle_de_ci_solo_ejecuta_lo_que_py
 
 - **Descripción**: `UserPromptSubmit` es síncrono y no emite nada (`hooks/hooks.json:105-115`; 1,2-2,1 s por prompt medidos), cada edición lanza `node` por tres handlers y `SessionStart` compila 6.700 líneas de Python antes de comprobar si hay proyecto. Se marca `async`, se unen los handlers de `PostToolUse` en uno y se carga perezosamente.
 - **Changelog**: Los hooks añaden menos latencia por prompt y por edición.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-04
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.2h · real 0.72h (medido)
 - **Dependencias**: T-23
@@ -935,13 +936,14 @@ Evidencia (2026-12-03): `UserPromptSubmit` `async` (Claude; el exportador lo qui
 
 - **Descripción**: `journal.py:262-553` replica `redact.py` y `task-brief.py:662-922` replica `ledger-lint.py`, módulos que ya se importan entre sí en `agent-kits/shared`. Se borran las copias intra-`shared` (−550 líneas) y se conservan las que cruzan a `skills/`. ADR-016 y `copias.json` las declaran: se enmiendan.
 - **Changelog**: journal y task-brief usan directamente redact y ledger-lint en lugar de llevar su propia copia.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-04
 - **Tiempo humano**: est. 4h · real —
 - **Tiempo IA (ejec.)**: est. 1h · real 3.7h (medido; la ventana solapa el inicio de T-28 y el corte de sesión)
 - **Dependencias**: T-19, T-08
 - **Archivos**: `agent-kits/shared/copias.json`, `tests/test_copias_declaradas.py`, `agent-kits/shared/{journal,task-brief,redact,ledger-lint}.py`, `agent-kits/shared/test_{journal,task_brief}.py`, `docs/knowledge/adr/ADR-016-copias-declaradas-con-test-de-identidad.md` (enmienda vía `knowledge-curation.py propose`), `agent-kits/shared/{test_redact,test_ledger_write_transitions,test_ledger_archive}.py`, `agent-kits/shared/README.md`, `tests/test_redact_fix3.py`, `skills/jira-sync/scripts/jira-flow.py`, `scripts/lint_plugin.py`, `docs/agents/CONTRACTS.md` (nota: tests que comparaban las copias retiradas o cargaban el parser de task-brief; comentarios que nombraban a task-brief como respaldo, el de jira-flow idéntico al canónico)
 - **Verificación**:
-  - `pytest -q tests/test_copias_identidad.py` → verde con el registro reducido (rojo antes: el test aún exige las copias que se borran)
+  - `pytest -q tests/test_copias_declaradas.py (la Verificación citaba `test_copias_identidad.py`, que no existe; corregido por el orquestador en la revisión intento 1)` → verde con el registro reducido (rojo antes: el test aún exige las copias que se borran)
   - `pytest -q agent-kits/shared/test_journal.py agent-kits/shared/test_task_brief.py agent-kits/shared/test_journal_selection.py` → verde; sin el módulo canónico → aviso, no traceback
 
 **Criterios de aceptación**
@@ -977,7 +979,8 @@ Evidencia (2026-12-03): `task-brief.py` −514/+32 (1.977 → 1.495 líneas) y `
 
 - **Descripción**: El índice FTS5 (`knowledge-find.py:967-998`, `usar_indice`) no ahorra lectura ni parseo (`knowledge-index.sqlite` y sus `.tmp` aparecen en `.claude/`). Se borra tras comprobar con un test de caracterización que el orden de resultados no cambia. Hasta −280 líneas.
 - **Changelog**: La búsqueda de memoria técnica ya no mantiene un índice SQLite que no acelera nada.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-04
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.2h · real 3.58h (medido; la ventana incluye el corte de sesión y la espera de suites)
 - **Archivos**: `agent-kits/shared/{knowledge-find,doctor}.py`, `agent-kits/shared/{test_doctor,test_knowledge_view}.py`, `agent-kits/shared/{README,doctor-reference}.md`, `commands/doctor.md`, `docs/{observability,reference/doctor}.md`, `docs/en/{observability,reference/doctor}.md`, `tests/{test_knowledge_find,test_knowledge_candidates,test_memory_local_recovery}.py`, `.gitignore`, `interop/**` (regenerado), `tests/test_knowledge_approved_retrieval.py`, `docs/{,en/}TOKEN-EFFICIENCY.md` (nota: el primero comparaba caché y plano; las cifras de `doctor-reference.md` las fija `test_f4fix2_misc.py`)
@@ -1441,3 +1444,18 @@ Lentes: A+B (Opus, con traspaso del intento 1). Diff `91d4c25..9ef0a13`. Gaps 1-
 | 3 | Minor | Una fase con una tarea `cancelado` cuya última revisión acabó en gaps no se archiva nunca | T-44 | deuda aceptada | `agent-kits/shared/ledger-archive.py:301-307,315` |
 
 **T-44 cerrada (2026-12-03)** según el criterio del usuario: 0 Critical y 0 Important tras los intentos 1 (fix1) y 2. Deuda aceptada: los 3 Minor de este intento.
+
+## Revisión de dos lentes — intento 1: Fase 4 (T-24, T-26, T-28) — tanda C1 (T-24, T-26, T-28)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B+C+D (Opus, contexto fresco; C y D por `review-lens-select.py --base 4943dbf`: ruta `hooks/session-context.py` y `scripts/export-interop.py`). `scope-check --base 4943dbf` → 0 fuera de alcance. Diff `4943dbf..97a0150`. RED verificados en `git archive` (`c191e53` 8 failed, `aaad2d1` 4, `54a098e` 2; la caracterización del orden de T-28 en verde antes y después del borrado). Decisiones del implementer aceptadas por la Lente A: (a) `async` de `UserPromptSubmit` solo en Claude, sin propagarlo a Codex hasta M-D (criterio 2; M-D bloquea el cierre de la Fase 4, no la tarea); (b) sin `redact.py`, `journal.py` redacta todo y avisa (nunca persiste texto sin redactar). Lente C: los imports nuevos cargan por ruta fija junto al fichero (un `redact.py` plantado en el cwd o en `PYTHONPATH` no se carga). Lente D: sin regresión (import `journal.py` 327→241 ms; `knowledge-find` con 2.000 entradas 943→882 ms). Linux: T-24 y T-26 sí (implementer); T-28 no verificado (Docker parado; solo borra código). Resultado: 0 Critical, 0 Important, 4 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | Con `async`, dos capturas de prompt muy seguidas pueden escribirse en el log en orden inverso (el cerrojo impide perder ninguna; no verificable sin sesión real) | T-24 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `hooks/hooks.json:107`; `agent-kits/shared/journal-prompt.py:282-285` |
+| 2 | Minor | La Verificación de T-26 citaba `tests/test_copias_identidad.py`, que no existe | T-26 | corregido por el orquestador (`tests/test_copias_declaradas.py`) | `tasks.md` T-26 |
+| 3 | Minor | `PUBLIC_CHECK_TITLES` sigue aceptando el título «índice de búsqueda (FTS5)», que `/doctor` ya no emite (código muerto) | T-28 | deuda aceptada | `agent-kits/shared/diagnostic-report.py:27` |
+| 4 | Minor | `bench-hooks.launches(root, "SessionStart")` sin herramienta devuelve 0 lanzadores (`_matches` descarta el matcher con `tool` None) | T-24 | deuda aceptada | `scripts/bench-hooks.py` |
+
+**Tanda C1 de la Fase 4 cerrada (2026-12-04)** según el criterio del usuario: 0 Critical y 0 Important en el intento 1. Pendiente fuera de la tanda: M-D (verificación manual de `async` en Codex, acción del usuario) y la ejecución en Linux de T-28.
