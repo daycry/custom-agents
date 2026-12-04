@@ -163,5 +163,78 @@ def test_sin_argumentos_es_error_de_uso():
     assert run()[0] == 2
 
 
+# ---------------------------------------------------------------- vía rápida: retro opcional (plugin-audit-2 T-34)
+# La vía rápida se reconoce SOLO por el frontmatter del ledger (`flujo: rapido`), nunca por prosa libre.
+MARCA = "- **Retro**: exenta (vía rápida)"
+
+
+def ledger_rapido(estado="en-progreso", estados=("completado",), flujo="flujo: rapido\n", cuerpo=""):
+    tareas = "".join(f"### T-0{i} — t{i}\n\n- **Estado**: {e}\n\n**Criterios de aceptación**\n"
+                     f"- [{'x' if e == 'completado' else ' '}] c{i}\n\n" for i, e in enumerate(estados, 1))
+    return f"---\ntasks: demo\nestado: {estado}\n{flujo}---\n\n# Demo\n\n{cuerpo}## Fase 1 — Única\n\n{tareas}"
+
+
+def proyecto_rapido(tmp_path, texto, retro=False, fila=False):
+    proj, carpeta = proyecto(tmp_path, retro=retro, fila=fila)
+    (carpeta / "tasks.md").write_text(texto, encoding="utf-8")
+    return proj, carpeta
+
+
+def ficheros(root):
+    return {p: p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def test_via_rapida_sin_retro_abre_la_puerta_con_aviso_de_exencion(tmp_path):
+    proj, carpeta = proyecto_rapido(tmp_path, ledger_rapido())
+    rc, out, _ = run(str(carpeta))
+    assert rc == 0 and "⚠️" in out and "exenta (vía rápida)" in out and "/retro" in out
+    v = rg.veredicto(str(proj), str(carpeta))
+    assert v["abierta"] is True and v["exenta"] is True and v["faltan"] == ["retro.md", "fila en CALIBRATION.md"]
+
+
+def test_via_rapida_sin_sync_no_escribe_nada(tmp_path):
+    proj, carpeta = proyecto_rapido(tmp_path, ledger_rapido())
+    antes = ficheros(proj)
+    assert run(str(carpeta))[0] == 0 and ficheros(proj) == antes
+
+
+def test_via_rapida_con_sync_deja_la_marca_exenta_en_el_ledger_una_sola_vez(tmp_path):
+    proj, carpeta = proyecto_rapido(tmp_path, ledger_rapido())
+    rc, out, _ = run(str(carpeta), "--sync")
+    assert rc == 0, out
+    texto = (carpeta / "tasks.md").read_text(encoding="utf-8")
+    assert texto.count(MARCA) == 1 and "estado: completado" in texto
+    assert texto.index(MARCA) < texto.index("## Fase 1")            # cabecera del ledger, no campo de una tarea
+    antes = ficheros(proj)
+    assert run(str(carpeta), "--sync")[0] == 0 and ficheros(proj) == antes     # idempotente
+
+
+def test_via_rapida_con_tareas_abiertas_y_sync_no_escribe_la_marca(tmp_path):
+    proj, carpeta = proyecto_rapido(tmp_path, ledger_rapido(estados=("completado", "en-progreso")))
+    rc, out, _ = run(str(carpeta), "--sync")
+    assert rc == 1 and MARCA not in (carpeta / "tasks.md").read_text(encoding="utf-8")
+
+
+def test_via_rapida_con_retro_hecha_no_se_declara_exenta(tmp_path):
+    proj, carpeta = proyecto_rapido(tmp_path, ledger_rapido(), retro=True, fila=True)
+    assert rg.veredicto(str(proj), str(carpeta))["exenta"] is False
+    assert run(str(carpeta), "--sync")[0] == 0
+    assert MARCA not in (carpeta / "tasks.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("flujo, cuerpo", [
+    ("", "Vía rápida: sin spec ni plan.\n\n"),          # la prosa no declara nada
+    ("flujo: completo\n", ""),
+    ("flujo: rapido-ish\n", ""),
+    ("", "flujo: rapido\n\n"),                          # fuera del frontmatter no cuenta
+])
+def test_flujo_completo_sin_retro_sigue_bloqueando_aunque_la_prosa_diga_via_rapida(tmp_path, flujo, cuerpo):
+    proj, carpeta = proyecto_rapido(tmp_path, ledger_rapido(flujo=flujo, cuerpo=cuerpo))
+    rc, out, _ = run(str(carpeta), "--sync")
+    assert rc == 1 and "❌" in out
+    assert MARCA not in (carpeta / "tasks.md").read_text(encoding="utf-8")
+    assert rg.veredicto(str(proj), str(carpeta))["exenta"] is False
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main(["-q", __file__]))

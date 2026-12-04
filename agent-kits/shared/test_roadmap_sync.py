@@ -1410,3 +1410,31 @@ def test_t43_fix2_gap2_la_sesion_sigue_proponiendo_el_cierre_que_si_funciona(tmp
     iniciativa(roadmap, "2026-01-01-demo", tasks=ledger("en-progreso"), retro=RETRO)
     assert "2026-01-01-demo" not in _mod().comprobar(tmp_path)["cierre_bloqueado"]
     assert "roadmap-sync.py docs/roadmap/2026-01-01-demo --cerrar" in _sesion(tmp_path)
+
+
+# ---------------------------------------------------------------- vía rápida exenta de retro (plugin-audit-2 T-34)
+MARCA_EXENTA = "- **Retro**: exenta (vía rápida)"
+
+
+def ledger_rapido(marca=True, flujo="flujo: rapido\n"):
+    return (f"---\ntasks: demo\nestado: completado\n{flujo}---\n\n# Demo\n\n" + (MARCA_EXENTA + "\n\n" if marca else "")
+            + "## Fase 1 — Única\n\n### T-01 — t\n\n- **Estado**: completado\n\n**Criterios de aceptación**\n- [x] a\n")
+
+
+def test_via_rapida_exenta_no_cuenta_como_retro_pendiente(tmp_path):
+    roadmap = proyecto(tmp_path)
+    c = iniciativa(roadmap, "2026-01-01-demo", tasks=ledger_rapido(), spec=artefacto("spec", "aprobada"))
+    code, out = run_json(c)
+    assert code == 0
+    assert not [a for a in out["avisos"] if a["tipo"] == "retro-pendiente"]
+    assert "2026-01-01-demo" in out["retro_abiertas"]
+    assert "estado: implementada" in (c / "spec.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("marca, flujo", [(False, "flujo: rapido\n"), (True, "")])
+def test_via_rapida_sin_marca_o_marca_sin_flujo_rapido_sigue_retro_pendiente(tmp_path, marca, flujo):
+    roadmap = proyecto(tmp_path)
+    c = iniciativa(roadmap, "2026-01-01-demo", tasks=ledger_rapido(marca=marca, flujo=flujo))
+    code, out = run_json(c)
+    assert code == 0
+    assert [a["tipo"] for a in out["avisos"] if a["iniciativa"] == "2026-01-01-demo"] == ["retro-pendiente"]
