@@ -14,9 +14,13 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# iniciativa, fase, intento de revisión, tarea o gap en un nombre de test o de fichero
+# iniciativa, fase, intento de revisión, tarea, gap, hallazgo o mutante en un nombre de test o de fichero:
+# `f4`/`f4fix2`, `t9`/`t100`/`t10fix2`, `fix1`, `gap3`/`gap_3`, `h45` (hallazgo), `ca22` (criterio), `p5` (sonda,
+# un solo dígito: `p50`/`p95` son percentiles) y `e4a` (mutante, con letra: `e2_e3` son huecos de CONTRACTS y
+# `e2e` es una palabra). `prefix`, `suffix` o `fixture` no casan: `fix` exige dígitos detrás.
 HISTORY = re.compile(
-    r'(?i)(?:^|_)(?:f\d+fix\d*|t\d+fix\d*|fix\d+|gap\d+|t\d{2}|fase\d+|phase\d+|intento\d+)(?=_|$|\.)'
+    r'(?i)(?:^|_)(?:f\d+(?:fix\d*)?|t\d+(?:fix\d*)?|fix\d+|gap_?\d+|h\d+|ca\d+|p\d[a-z]?|(?!e2e)e\d+[a-z]'
+    r'|fase\d+|phase\d+|intento\d+)(?=_|$|\.)'
     r'|plugin_?audit')
 
 RENAMED_FILES = [
@@ -40,6 +44,12 @@ PENDING_IN_CONTRACTS = {
     'test_t10_doctor_py_no_nombra_ninguna_capacidad_concreta',
     'test_t10fix2_frescura_y_texto_vienen_del_ensamblador',
     'test_t10fix2_f2_el_ensamblado_real_escribe_la_marca_del_ultimo_ensamblado',
+}
+
+
+# literales `test_…` que CONTRACTS cita y NO son tests: cada uno nombra el fichero donde vive y el motivo
+NOT_TESTS_CITED = {
+    'test_plan_na': ('agent-kits/qa/coverage-check.py', 'clave del --json de coverage-check (fila E1), no un test'),
 }
 
 
@@ -86,8 +96,16 @@ def _cited_tests(text):
 
 
 def _unresolved_citations(text, defined):
-    cited = {name.rstrip('*') for name in _cited_tests(text)}
-    return sorted(name for name in cited if HISTORY.search(name) and name not in defined)
+    """Cited names no test defines (a `test_x*` prefix needs one test that starts with it), minus NOT_TESTS_CITED."""
+    unresolved = []
+    for name in _cited_tests(text):
+        if name.endswith('*'):
+            found = any(test.startswith(name[:-1]) for test in defined)
+        else:
+            found = name in defined or name in NOT_TESTS_CITED
+        if not found:
+            unresolved.append(name.rstrip('*'))
+    return sorted(unresolved)
 
 
 def test_contracts_cite_existing_tests_and_no_new_history_names():
@@ -119,3 +137,11 @@ def test_a_cited_name_that_no_test_defines_is_reported_even_without_history():
     mutated = text.replace('test_puente_taxonomia_ilegible_exit_2', 'test_puente_que_ya_no_existe')
     assert _unresolved_citations(mutated, defined) == ['test_puente_que_ya_no_existe']
     assert _unresolved_citations('`tests/test_x.py::test_tampoco_existe`', defined) == ['test_tampoco_existe']
+
+
+def test_every_non_test_citation_is_cited_and_lives_where_it_says():
+    text = (ROOT / 'docs/agents/CONTRACTS.md').read_text(encoding='utf-8')
+    for name, (rel, reason) in NOT_TESTS_CITED.items():
+        assert reason and f'`{name}`' in text, name
+        assert name in (ROOT / rel).read_text(encoding='utf-8'), (name, rel)
+        assert name not in _defined_tests(), name

@@ -972,7 +972,7 @@ def _hooks_json_con(comando):
     return {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": comando}]}]}}
 
 
-def test_mutante_h6_un_hook_que_pasa_intent_inline_no_pasa_la_puerta(tmp_path):
+def test_un_hook_que_pasa_intent_inline_no_pasa_la_puerta(tmp_path):
     """Mutante H6: `hooks.json` invoca `knowledge-find.py --intent relacional` en la propia cadena
     `command` (el flag que carga un adaptador con red). Con el escaneo anterior: 23 passed."""
     root = _repo_minimo(tmp_path, hooks_json=_hooks_json_con(
@@ -981,7 +981,7 @@ def test_mutante_h6_un_hook_que_pasa_intent_inline_no_pasa_la_puerta(tmp_path):
     assert _ofensores_de_flags_de_adaptador(root), "el mutante H6 sobrevive"
 
 
-def test_mutante_h7_un_hook_que_hace_curl_al_imds_no_pasa_la_puerta(tmp_path):
+def test_un_hook_que_hace_curl_al_imds_no_pasa_la_puerta(tmp_path):
     """Mutante H7: `hooks.json` con un `curl` al IMDS de nube escrito inline (sin fichero de por
     medio). Con el escaneo anterior: 23 passed."""
     root = _repo_minimo(tmp_path, hooks_json=_hooks_json_con(
