@@ -28,7 +28,7 @@ changelog: Changed
 
 # Segunda auditoría del plugin: defectos, retirada, tokens, código, alcance e higiene
 
-> Ledger canónico de progreso. Fuente única. Autorización: el usuario autorizó la ejecución del plan el 2026-11-11 («continua con la implementación de los planes»), en la rama `feat/plugin-audit-2` desde `fb3bb37` (v3.3.0). Decisiones del 2026-11-10 en el plan; no queda ninguna pendiente: la única puerta es la condición de T-32 sobre el veredicto de T-31.
+> Ledger canónico de progreso. Fuente única. Autorización: el usuario autorizó la ejecución del plan el 2026-11-11 («continua con la implementación de los planes»), en la rama `feat/plugin-audit-2` desde `fb3bb37` (v3.3.0). Decisiones del 2026-11-10 en el plan; no queda ninguna pendiente: la puerta de T-32 la cerró el usuario el 2026-12-04 (opción a).
 
 [Plan](improvement-plan.md) · [Análisis](analysis.md)
 
@@ -42,9 +42,9 @@ changelog: Changed
 | Fase 2 — Retirada decidida (Kwipu, Graphiti, plugin-dev) | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.9h | 0 / 1.98h | 0 / 2100k |
 | Fase 3 — Tokens | 12 | 12 | 100.0% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
 | Fase 4 — Simplificación del código | 8 | 8 | 100.0% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
-| Fase 5 — Alcance y entrenamiento | 2 | 5 | 40.0% | 0 / 26h | 0 / 6.5h | 0 / 1.62h | 0 / 1800k |
+| Fase 5 — Alcance y entrenamiento | 2 | 5 | 40.0% | 0 / 32h | 0 / 7.5h | 0 / 1.88h | 0 / 2300k |
 | Fase 6 — Higiene del roadmap | 3 | 7 | 42.9% | 0 / 34h | 0 / 9.5h | 0 / 2.37h | 0 / 2350k |
-| **TOTAL** | **37** | **45** | **82.2%** | **0 / 178.5h** | **0 / 47.1h** | **0 / 11.77h** | **0 / 12070k** |
+| **TOTAL** | **37** | **45** | **82.2%** | **0 / 184.5h** | **0 / 48.1h** | **0 / 12.02h** | **0 / 12570k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -1063,7 +1063,7 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 ## Fase 5 — Alcance y entrenamiento
 
-**Estado**: en-progreso · **Est.**: 26h humanas · **Real**: — · 1300 € · 1800k tokens · Sin bloqueo por decisión: T-32 solo se ejecuta si T-31 concluye (a).
+**Estado**: en-progreso · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
 
 ### T-31 — Evaluar training-data-services frente a una exportación a posteriori (sin código)
 
@@ -1087,26 +1087,26 @@ TDD n/a: evaluación sin código.
 
 Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por el orquestador: la guardia reserva `testing/` a qa). `wc -l scripts/*.py`: código 6.400, test 11.897. (a) retira 6.400/11.897 (5.741/11.055 conservando `dedup.py`); (b) 3.625/7.114 pero no es corte limpio: `dataset-assembler.py:153` carga el grabador (56 símbolos); (c) 0. Routing (`git show` spec y tasks): sin uso funcional, solo la ruta de pytest en su T-35. Trayectoria: Claude, Codex y OpenCode tienen turnos locales (usage-meter solo lee tokens). Conclusión: (a) para el ciclo, pero hay datos irreconstruibles (Gold humano, `metrics` de dominio): T-32 vuelve al usuario.
 
-### T-32 — Exportación a posteriori de casos de entrenamiento y retirada de la captura en vivo (opción a, condicionada a T-31)
+### T-32 — Exportación a posteriori de casos y retirada de la captura en vivo (opción a)
 
-- **Descripción**: Condición de ejecución (única puerta): solo se ejecuta si T-31 concluye (a) y no encuentra campos de un caso que no se puedan reconstruir después. Entonces, un script determinista recorre iniciativas cerradas y escribe JSONL con petición (`spec.md` y descripción de la tarea), contexto (brief de `task-brief.py`), respuesta (diff de los commits de la tarea), etiqueta de calidad (lentes y veredicto de qa del ledger) y trayectoria (transcripciones que ya lee `usage-meter.py`). Se retiran el grabador, el almacén de casos y lo que dependa: la capacidad `training` de `/setup`, `/doctor` y `capabilities.py` (36 menciones; hoy importa `case_schema.py`), la dependencia de `agents/qa.md` y la iniciativa `dev-cycle-dataset`, que se cierra como «superada por evaluación» con puntero a este plan.
-- **Decidido por el usuario el 2026-11-10**: opción (a), CONDICIONADA al veredicto de T-31, que es la única puerta que queda: si T-31 concluye (a), la tarea se ejecuta sin volver a preguntar; si concluye (b) o (c), o encuentra datos que no se pueden reconstruir después, la tarea se detiene y vuelve al usuario con la evidencia.
-- **Changelog**: Los casos de entrenamiento se exportan a posteriori desde el ledger y git; se retira la captura en vivo.
+- **Descripción**: `export-cases.py` (nuevo) escribe JSONL determinista de lo cerrado: petición, brief, diff, veredictos y trayectoria. Gold opcional: `gold.jsonl` `{case_id, content_hash, approved_by, approved_at}`. Se retiran los 5 scripts (6.400/11.897 líneas; `dedup.py` solo servía a la partición) y la capacidad `training`.
+- **Decidido por el usuario el 2026-12-04**: «Ejecutar T-32 como (a)»; acepta perder el caso genérico (`testing/evaluacion-training.md` §1).
+- **Changelog**: Casos de entrenamiento a posteriori, sin captura.
 - **Estado**: borrador
-- **Tiempo humano**: est. 10h · real —
-- **Tiempo IA (ejec.)**: est. 2.5h · real —
+- **Tiempo humano**: est. 16h · real —
+- **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-31; T-08
-- **Archivos**: `skills/training-data-services/**` (nuevo `scripts/export-cases.py`; se retiran grabador, `propose-from-case.py` y almacén), `agent-kits/shared/capabilities.py`, `agent-kits/shared/test_capabilities.py`, `agent-kits/shared/doctor-reference.md`, `commands/setup.md`, `commands/doctor.md`, `agents/qa.md`, `agent-kits/shared/modules.json`, `evals/cases/skill-training-data-services.json`, `docs/roadmap/2026-09-16-dev-cycle-dataset/{spec,improvement-plan,tasks}.md`, `docs/roadmap/README.md`, `CLAUDE.md`, `docs/{,en/}README.md`, `CHANGELOG.md`, `CHANGELOG.es.md`, `interop/**` (regenerado)
-- **Runtimes**: Claude: trayectoria desde las transcripciones que lee `usage-meter.py`; Codex y OpenCode: según T-31 (sin transcripción equivalente, el caso se exporta sin trayectoria).
+- **Archivos**: `skills/{training-data-services,outcome-evals,code-health}/**`, `agent-kits/shared/{capabilities.py,test_capabilities.py,test_doctor.py,doctor-reference.md,README.md,modules.json,copias.json,capability-catalog.json}`, `commands/{setup,doctor}.md`, `agents/qa.md`, `evals/cases/skill-*.json`, `tests/test_{training_data_services,gold_handoff_additional,ci_skill_suites}.py`, `ci.yml.MANUAL-COPY`, `{CLAUDE,README,README.es,CHANGELOG,CHANGELOG.es}.md`, `docs/{,en/}{README,CONVENTIONS}.md`, `docs/{agents/CONTRACTS,en/reference/doctor}.md`, `docs/roadmap/**`, `interop/**`
+- **Runtimes**: lector por formato (Claude jsonl, Codex `~/.codex/sessions`, OpenCode `opencode.db`) sin razonamiento; sin fuente, sin trayectoria.
 - **Verificación**:
-  - `pytest -q skills/training-data-services/scripts agent-kits/shared/test_capabilities.py agent-kits/shared/test_doctor.py` → verde (rojo antes: `export-cases.py` no existe y un test exige que `/doctor` ya no mida la capacidad `training`)
-  - `python skills/training-data-services/scripts/export-cases.py --help` y sobre una iniciativa cerrada de prueba → JSONL reproducible byte a byte; `git grep -l "case-recorder" -- . ':!docs/roadmap' ':!CHANGELOG*'` → vacío
-  - puertas de runtimes (cabecera) → verde
+  - `pytest -q skills/training-data-services/scripts agent-kits/shared/test_{capabilities,doctor}.py` → verde (rojo: sin exportador)
+  - `export-cases.py` dos veces → JSONL idéntico; no sobrescribe
+  - `git grep -l -E "case-recorder|case_schema|dedup\.py" -- . ':!docs/roadmap' ':!CHANGELOG*'` → vacío; runtimes → verde
 
 **Criterios de aceptación**
-- [ ] Puerta: T-31 concluye (a) sin datos irreconstruibles; si no, no se implementa nada y la tarea vuelve al usuario con la evidencia de `testing/evaluacion-training.md`.
-- [ ] La exportación es determinista, no sobrescribe y marca los casos sin trayectoria (según T-31); el Gold humano queda como paso opcional si T-31 lo justifica.
-- [ ] `/setup`, `/doctor`, `capabilities.py` y `qa.md` ya no citan el grabador ni la captura en vivo; `dev-cycle-dataset` queda cerrada como superada, con puntero.
+- [ ] Exportación determinista, sin sobrescribir; Gold solo con hash vigente (si no, `pending`).
+- [ ] Fixture por runtime; sin fuente, caso sin trayectoria.
+- [ ] `/setup`, `/doctor`, `capabilities.py` y `qa.md` sin el grabador; `dev-cycle-dataset` superada, con puntero.
 
 ### T-33 — Fusionar los modos lite y subagentes (3.5)
 

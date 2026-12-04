@@ -87,7 +87,7 @@ Qué cubre ya el repo y qué no (comprobado en código y tests):
 | `training-data-services` se queda y se congela: nada de refactor ni endurecimiento salvo borrar código sin llamante | T-31 evalúa su destino |
 | El conocimiento no se entrena: lo aporta la memoria al consultar (`docs/knowledge/` hoy, Kairos después); LoRA, como mucho, para formatos del plugin y fuera de este plan | Contexto de T-31 y T-32 |
 | `dev-cycle-dataset` no se ejecuta tal como está: «superada por evaluación» | La cierra T-32 con puntero a este plan, o T-36 si T-32 no se ejecuta |
-| Exportación a posteriori del entrenamiento: opción (a), **condicionada al veredicto de T-31** | T-32. Es la única puerta que queda: si T-31 concluye (a) y no halla datos irreconstruibles, se ejecuta sin volver a preguntar; si concluye (b) o (c), o halla datos irreconstruibles, se detiene y vuelve al usuario con la evidencia |
+| Exportación a posteriori del entrenamiento: opción (a), condicionada a T-31; **confirmada el 2026-12-04** («Ejecutar T-32 como (a)») tras T-31, aceptando perder el caso genérico (métricas opacas y petición o trayectoria sin T-XX) | T-32, con Gold opcional sobre el JSONL y un lector de trayectoria por runtime |
 | Modos de implementación: se fusiona `lite` con `subagentes`; el modo único se aplaza | T-33; el modo único queda fuera de alcance |
 | Retro fuera de la vía rápida: sí (opcional, se ofrece si el cambio superó la estimación; obligatoria en el flujo completo) | T-34 |
 | Fusiones: sí a las tres (`llm-pipeline` y `data-collection` en `backend-practices`; `confluence-pull` en `confluence-publish`; `/roadmap-metrics` en `/roadmap-status --metrics`) | T-35 |
@@ -104,7 +104,7 @@ Qué cubre ya el repo y qué no (comprobado en código y tests):
 | 2. Retirada decidida | Kwipu y Graphiti (código y docs), marco de `knowledge-services`, `plugin-dev` fuera del plugin | 3.2 (parte), decisiones | T-08…T-11 |
 | 3. Tokens | Ordenada por ahorro/esfuerzo; línea base tras la fase 2 | 2.1-2.14 (2.10 absorbida por T-08/T-09); estados de tarea en vivo (decisión del usuario, 2026-11-23) | T-12…T-22, T-40 |
 | 4. Simplificación | CI paralela, hooks, alias shell, copias, instalador, FTS5, panel, nombres de tests | 4.1-4.3, 4.6-4.8, 4.10, 4.11 | T-23…T-30 |
-| 5. Alcance y entrenamiento | Evaluación y exportación de casos (T-32 condicionada a T-31), fusión `lite`/`subagentes`, retro en la vía rápida, fusiones | 3.4-3.8 | T-31…T-35 |
+| 5. Alcance y entrenamiento | Evaluación y exportación de casos (T-32: opción (a) tras T-31), fusión `lite`/`subagentes`, retro en la vía rápida, fusiones | 3.4-3.8 | T-31…T-35 |
 | 6. Higiene | Cierres, estados rancios, memoria; resto del renombrado de tests | nivel 5; 4.11 (resto, decidido el 2026-12-04) | T-36, T-37, T-45 |
 
 La retirada va antes de tokens y simplificación para no adelgazar dos veces lo que se va a borrar (`/setup`, `/doctor`, `capabilities.py`, `knowledge-find.py`).
@@ -112,7 +112,7 @@ La retirada va antes de tokens y simplificación para no adelgazar dos veces lo 
 ## Fuera de alcance
 
 - **Revisado y justificado, no tocar:** `runtime-supervisor.py` con Job Objects, el prefiltro del guardarraíl en node, `redact.py` y `local-read.py`, `outbox.py` (lo usan el journal, `doctor.py` y `knowledge-schema.py`; su mención de Graphiti es solo un comentario), las cuatro `*-practices`, `tdd` frente a `unit-tests`, `roadmap-dashboard` frente a `plugin-panel`.
-- **Se conservan por decisión del usuario:** las cuatro skills de contenido y `training-data-services` (esta, pendiente de T-31; mientras tanto congelada: `case-recorder.py`, 3.343 líneas, no se refactoriza).
+- **Se conservan por decisión del usuario:** las cuatro skills de contenido. `training-data-services` sigue congelada hasta T-32, que retira su captura en vivo (`case-recorder.py`, 3.343 líneas, no se refactoriza).
 - **4.4 (módulo común `kit.py`) y 4.5 (partir `journal.py` y `doctor.py`):** ADR-016 descartó el módulo común para que las piezas viajen sueltas y partir ficheros de 2.900-3.200 líneas no reduce tokens ni errores. Se reevalúan tras T-26.
 - **4.9 (escáner JSON de la statusline):** opt-in y solo Claude Code; sin ganancia que lo justifique.
 - **4.12 (capa bash del lanzador):** no se sostiene: `runtime-entry.sh` también ejecuta `mark-docs-pending.sh`, registrado en `hooks/hooks.json`.
@@ -149,7 +149,7 @@ La skill `knowledge-services/` tiene 49 ficheros versionados: se borran 39 (18.2
 
 **ADR y memoria.** ADR-020 (Graphiti) y ADR-021 (alta Kwipu) quedan obsoletos y ADR-018 se mantiene con una nota, todo propuesto por `knowledge-curation.py propose`. La memoria aprobada que cita Kwipu o Graphiti (patrones y lecciones; no hay gotchas) la revisa T-37. Rompe a quien use esos backends: versión mayor y aviso en los dos CHANGELOG.
 
-**`training-data-services` (T-31 y T-32).** 6.400 líneas de código y 11.808 de test. Opción (a): casi todo; (b): ≈3.625 de código y ≈7.073 de test; (c): nada. T-31 lo confirma antes de tocar nada.
+**`training-data-services` (T-31 y T-32).** Medido por T-31: 6.400 líneas de código y 11.897 de test. Opción (a), decidida el 2026-12-04: se retiran todas, también `dedup.py` (sin la partición del ensamblador no tiene consumidor; conservarlo dejaría 659 + 842 líneas y una copia de `copias.json` sin uso). T-32 añade el exportador, `gold.jsonl` opcional y un lector por runtime (Claude, Codex y OpenCode), con fixture de cada formato. Se pierde el caso genérico de proyectos sin T-XX.
 
 ## Verificación de la evidencia del análisis
 
@@ -170,7 +170,7 @@ Fase 2 (T-08…T-11)   T-08 → T-09 ; T-08 → T-10 ; T-11 independiente
 Fase 3 (T-12…T-22, T-40) línea base tras la fase 2; T-12, T-13, T-14 primero;
                      T-12,T-13,T-11 → T-15 → T-16 → T-17 → T-18 → T-19 ; T-18,T-19,T-11 → T-22
 Fase 4 (T-23…T-30)   T-23 → T-24 → T-25 → T-27 ; T-23 → T-29 ; T-19,T-08 → T-26 → T-30
-Fase 5 (T-31…T-35)   T-31 → T-32 (puerta: veredicto de T-31) ; T-33 tras T-19 ; T-34 tras T-16 ; T-35 tras T-03, T-05 y T-16
+Fase 5 (T-31…T-35)   T-31 → T-32 (opción (a), decidida) ; T-33 tras T-19 ; T-34 tras T-16 ; T-35 tras T-03, T-05 y T-16
 Fase 6 (T-36, T-37, T-45)  T-36 tras T-08 ; T-37 tras T-08, T-09 y T-10 ; T-45 tras T-30
 ```
 
@@ -184,7 +184,7 @@ Cada fase es una entrega revisable por separado (revisión de dos lentes al cerr
 4. **T-31** (evaluación, sin código) en cuanto acabe la fase 2: su veredicto decide T-32 y no depende de nada más.
 5. **Fase 3** (tokens): T-12, T-13, T-14; después T-15 → T-16 → T-17 → T-18 → T-19 → T-21, T-22; T-20 independiente. T-40 (estados de tarea en vivo) va tras la revisión de T-12, T-13, T-14, T-20 y T-21 y antes de T-15.
 6. **Fase 4**: T-24 → T-25 → T-27, T-29, T-26 → T-30 (el renombrado de tests va al final: es mecánico y ruidoso), T-28 libre.
-7. **T-32 solo si T-31 lo permite**, T-33, T-34 y T-35 tras sus dependencias (T-19, T-16 y T-03/T-05/T-16).
+7. **T-32** (opción (a), decidida el 2026-12-04), T-33, T-34 y T-35 tras sus dependencias (T-19, T-16 y T-03/T-05/T-16).
 8. **Fase 6**: T-36 y T-37 al cerrar; T-45 tras T-30 (en tandas revisables); la retro de `plugin-audit-remediation` espera al merge del PR #32.
 
 Cada fase pasa la puerta «runtimes», se revisa con dos lentes y se archiva; las verificaciones manuales (M-A…M-F) se hacen en la fase de su tarea.
@@ -197,7 +197,7 @@ Cada fase pasa la puerta «runtimes», se revisa con dos lentes y se archiva; la
 | 2 | `git grep -il -E "graphiti\|kwipu"` solo devuelve lo declarado en `testing/retirada.md`; la suite «ningún hook hace red» íntegra con su nuevo nombre; `testing/retirada.md` con el commit recuperable y las líneas borradas; M-B resuelto |
 | 3 | Cifra objetivo medida por tarea en `testing/tokens.md`; puertas de tokens (vía rápida ≥ 6.000, `evaluator.md` ≤ 15.513 bytes en LF, `--diet-check`) y de runtimes en verde; M-C resuelto |
 | 4 | Misma conducta, demostrada por la suite que cada tarea nombra; CI replicada en Linux (`python:3.11-slim`, LF); tiempos en `testing/perf.md`; M-D, M-E y M-F resueltos |
-| 5 | `testing/evaluacion-training.md` con veredicto; T-32 ejecutada solo si el veredicto es (a) sin datos irreconstruibles, o devuelta al usuario con la evidencia |
+| 5 | `testing/evaluacion-training.md` con veredicto; T-32 ejecutada como (a): exportación reproducible, sin grabador y con un lector por runtime |
 | 6 | `retro-gate.py` exit 0 o exención escrita; candidatos de memoria resueltos |
 
 ## Riesgos
@@ -210,7 +210,7 @@ Cada fase pasa la puerta «runtimes», se revisa con dos lentes y se archiva; la
 | **Borrar un invariante de seguridad con un nombre engañoso** (`test_graphiti_security.py` guarda «ningún hook hace red») | Alta (ya ocurrió en la planificación) | T-08 lo divide, no lo borra; criterio y verificación de que la suite conserva todos sus tests genéricos |
 | **Cambio rompedor por la retirada** (T-08, T-09, T-10, T-32) | Alta (decidido) | Versión mayor, aviso en ambos CHANGELOG, commit recuperable anotado, mensaje de error claro |
 | **Retirar algo que usa otra pieza** (`capabilities.py` importa `training`; `outbox.py` lo usa el journal; shells con consumidores) | Media | Enumerar consumidores con `git grep` antes de borrar (hecho para T-08, T-10 y T-25) |
-| **T-31 contradice la opción (a)** o halla datos irreconstruibles | Media | T-32 se detiene y vuelve al usuario con la evidencia; hasta entonces `training-data-services` congelada |
+| **Datos irreconstruibles tras T-32** (Gold humano, caso genérico) | Ocurrió (T-31) | El usuario acepta perder el caso genérico; Gold pasa a `gold.jsonl` opcional atado al hash; sin fuente de sesión, el caso sale sin trayectoria |
 | **Verificaciones manuales sin ejecutar** (M-A…M-F) | Media | Son pasos explícitos de sus tareas; si el usuario no las hace, la tarea no se cierra con esa parte y se anota como no verificado |
 | **Puerta de la vía rápida** (margen 6.000 tokens) | Media | T-16 la mejora; ninguna tarea previa la consume |
 | **ADR-016** (T-26) y `copias.json` (T-08) | Media | Enmienda por `knowledge-curation.py propose`; `tests/test_copias_declaradas.py` en las dos tareas |
@@ -227,24 +227,24 @@ Método: horas humanas realistas por tarea (S ≈ 1,5-2 h, S-M ≈ 3 h, M ≈ 5-
 | 2. Retirada decidida | 4 | 32 | 7,9 | 1,98 | 9,88 | 2.100k | 1.600 | 38,4 | 1.920 |
 | 3. Tokens | 11 | 30 | 8,2 | 2,05 | 10,25 | 2.260k | 1.500 | 36 | 1.800 |
 | 4. Simplificación | 8 | 34,5 | 8,5 | 2,13 | 10,63 | 2.470k | 1.725 | 41,4 | 2.070 |
-| 5. Alcance y entrenamiento | 5 | 26 | 6,5 | 1,63 | 8,13 | 1.800k | 1.300 | 31,2 | 1.560 |
+| 5. Alcance y entrenamiento | 5 | 32 | 7,5 | 1,88 | 9,38 | 2.300k | 1.600 | 38,4 | 1.920 |
 | 6. Higiene | 3 | 31 | 8,7 | 2,18 | 10,88 | 2.100k | 1.550 | 37,2 | 1.860 |
-| **TOTAL** | **38** | **168,5** | **43,8** | **10,95** | **54,75** | **11.820k** | **8.425** | **202,2** | **10.110** |
+| **TOTAL** | **38** | **174,5** | **44,8** | **11,20** | **56,0** | **12.320k** | **8.725** | **209,4** | **10.470** |
 
 **Frente al presupuesto anterior** (36 tareas): 135 h → 144,5 h (+9,5), 9.620k → 10.220k tokens, 6.750 € → 7.225 € (8.100 € → 8.670 € con margen). Las decisiones de hoy solo cambian T-33 (4 h → 5 h: `lite` es un perfil con `execution-profile.py`, `tests/test_lite_profile.py` y 25 ficheros de docs, no solo prosa). Sube la fase 2 (21 → 32 h): T-08 pasa de 12 h a 14 h + 7 h de documentación (T-09) porque el alcance real son 137 ficheros y no 30, hay que dividir un test de seguridad y reapuntar otros dos, T-10 pasa a 6 h y T-11 a 5 h con 33 ficheros. Baja la fase 4 (37 → 34,5 h): T-25 cae a 5 h porque solo 4 de los shells son alias (511 líneas, no 860) y T-27 a 2,5 h sin el hallazgo 4.12. T-08 se parte porque su alcance pasaba de 16 h (21 h en total).
 
-Sin la fase 5 (la parte que espera decisiones; T-31 no espera): 142,5 h, 10.020k tokens, 7.125 € (8.550 € con margen).
+Sin la fase 5 (cifra histórica, de cuando la fase esperaba decisiones): 142,5 h, 10.020k tokens, 7.125 € (8.550 € con margen).
 
 ### Productividad IA
 
 | Medida | Base | Con margen |
 |---|---|---|
-| Horas humanas equivalentes | 168,5 | 202,2 |
-| Horas IA + supervisión | 54,75 | 65,7 |
-| Horas ahorradas | 113,75 | 136,5 |
-| Ahorro | 67,5 % | 67,5 % |
+| Horas humanas equivalentes | 174,5 | 209,4 |
+| Horas IA + supervisión | 56,0 | 67,2 |
+| Horas ahorradas | 118,5 | 142,2 |
+| Ahorro | 67,9 % | 67,9 % |
 | Multiplicador | 3,1× | 3,1× |
-| FTE ahorrado (160 h/mes) | 0,71 | 0,85 |
+| FTE ahorrado (160 h/mes) | 0,74 | 0,89 |
 
 Las horas IA son estimaciones aproximadas, igual que los tokens; `usage-meter.py` medirá las reales.
 
@@ -252,10 +252,9 @@ Las horas IA son estimaciones aproximadas, igual que los tokens; `usage-meter.py
 
 **Decisiones y gestión**
 - Revisar y hacer **merge del PR #32**; este plan puede ejecutarse en una rama nueva si sigue abierto. **Autorizar la ejecución del plan**: hoy está en `borrador` y no está autorizado.
-- **Release como versión mayor** con `python3 scripts/release.py X.0.0` (`--dry-run` antes): la retirada de Kwipu y Graphiti (T-08, T-09), del marco (T-10) y, si T-31 lo permite, de la captura en vivo (T-32) es un cambio rompedor. La lanza el usuario.
+- **Release como versión mayor** con `python3 scripts/release.py X.0.0` (`--dry-run` antes): la retirada de Kwipu y Graphiti (T-08, T-09), del marco (T-10) y de la captura en vivo (T-32) es un cambio rompedor. La lanza el usuario.
 - Copiar `ci.yml.MANUAL-COPY` a `.github/workflows/ci.yml` tras T-23 (y tras T-08 y T-10, que cambian las rutas de test); hoy los dos ficheros son idénticos.
 - Abrir la iniciativa de Kairos con `/pm-cycle` cuando T-10 esté hecho (el marco se recupera del commit anotado en T-08).
-- Si T-31 concluye (b) o (c), o halla datos irreconstruibles, decidir con su evidencia qué hacer con T-32.
 - **Migrar su `.claude/knowledge-services/taxonomy.json` local** (cambios sin comitear): quitar los backends `kwipu`/`graphiti` y las claves `routing` correspondientes; T-08 no lo toca. El pendiente de reindexar Kwipu deja de tener sentido.
 - **Regenerar los PDF** `output/pdf/custom-agents-manual-operativo.pdf` y `output/pdf/guia-resultados-calidad-custom-agents.pdf` (mencionan Kwipu y Graphiti; no se editan a mano y viajan en el paquete npm).
 - Decidir el destino de las **ramas**: `fix/graphiti-add-memory-uuid` (cerrar o cancelar por retirada), `model-routing-lab` (activa; T-31 la lee solo con `git show`), `graphiti-uuid-fix`, `sdd-proporcional`, `project-dashboard`; y de los 36 worktrees registrados.
@@ -292,3 +291,4 @@ Tarifa 50 €/h · supervisión 25 % de las horas IA · contingencia +20 % · FT
 - 2026-11-23: T-22 replanificada por el orquestador (regla 7): las reglas propias de este repo van a `skills/project-extensions/references/custom-agents-repo.md`, porque `plugin-dev` ya no existe tras T-11 y `docs/CONSTITUTION.md` no se toca; M-C añade los evals reales de activación (`evals/run.py`). Desde la Fase 3 implementa Codex (`gpt-6.2-sol`, esfuerzo alto) y revisa Claude Opus 5.5 (esfuerzo alto), por decisión del usuario.
 - 2026-11-23: T-40 añadida a la Fase 3 por decisión del usuario: el PLUGIN (no el orquestador ni el agente de memoria) mueve el estado de cada tarea en todo el ciclo —`en-progreso` al empezar (`usage-meter.py start`, `task-brief.py`), `en-revision` al terminar la implementación y al abrir la revisión (`ledger-write.py review`), y el veredicto (`ledger-write.py verdict`, nuevo) la devuelve a `en-progreso` o la cierra `completado`— con cualquier runtime o mezcla de proveedores, y cada transición se ve en vivo en la consola (tablero y Actividad, ≤ 7 s). `ledger-lint` y el hook posterior a la edición avisan de incoherencias. Se ejecuta tras cerrar la revisión de la tanda A y antes de la tanda B (T-15..T-19, T-22). Estimación: 6 h humanas, 1,5 h IA.
 - 2026-12-04: T-45 añadida a la Fase 6 por decisión del usuario («Tarea nueva aparte»): lo pendiente del 4.11 sale de T-30, que cierra con 8 ficheros y 75 funciones renombrados y la puerta `tests/test_test_names_by_behaviour.py`. T-45 renombra el resto (1.170 funciones en 79 ficheros, 38 ficheros, 75 títulos Node; `testing/renombrado.md`), mide los ficheros que fijan prosa (125 según el análisis) y lleva al linter solo los invariantes con puerta, y amplía la puerta de nombres a `tests/`, `agent-kits/` y `skills/`. Va en la Fase 6 para que la Fase 4 cierre sin ella. Estimación: 24 h humanas y 7 h IA (lineal sobre las 0,48 h medidas de T-30 para 75 funciones), 1.600k tokens. El presupuesto suma solo T-45 a la tabla de 37 tareas; las estimaciones de T-38 a T-44 están en `tasks.md`. El ledger pasa a 45 tareas.
+- 2026-12-04: T-32 ajustada a la decisión del usuario tras T-31 («Ejecutar T-32 como (a)»): se acepta perder el caso genérico; Gold pasa a `gold.jsonl` opcional; un lector de trayectoria por runtime (Claude, Codex y OpenCode) con fixtures, porque T-31 halló que Codex y OpenCode sí tienen sesiones legibles; `dedup.py` se retira. Re-estimada de 10 h a 16 h humanas y de 2,5 h a 3,5 h IA (+500k tokens): tres lectores con fixture, Gold y 38 ficheros que citan la skill; las horas IA se calibran con T-30 (0,48 h por 75 funciones) y T-34 (0,35 h medidas frente a 0,5 h). El presupuesto suma solo ese delta a la fase 5.
