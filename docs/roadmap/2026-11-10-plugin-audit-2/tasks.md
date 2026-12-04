@@ -1113,7 +1113,7 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: Hoy conviven el flujo clásico, el perfil `lite` (secuencial, techo de brief, writer obligatorio; `commands/dev-cycle.md:78-90`) y `subagentes` (lote paralelo y worktrees por tarea). `lite` pasa a ser un preajuste de `subagentes` descrito en `phase3-subagents.md`, sin prosa propia en `dev-cycle.md`; `execution-profile.py` sigue aceptando `perfil: lite` como alias. El modo único queda fuera de este plan (ver «fuera de alcance»).
 - **Decidido por el usuario el 2026-11-10**: se fusiona `lite` con `subagentes`; el modo único se aplaza y queda fuera de este plan (no hay datos de uso del lote paralelo).
 - **Changelog**: El perfil lite del ciclo de desarrollo pasa a ser un preajuste de subagentes.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.2h · real 0.48h (medido)
 - **Dependencias**: T-19
@@ -1162,11 +1162,11 @@ Evidencia (2026-12-04): vía rápida = SOLO `flujo: rapido` en el frontmatter de
 - **Descripción**: `llm-pipeline` y `data-collection` pasan a referencias de `backend-practices`, `confluence-pull` a modo de `confluence-publish` y `/roadmap-metrics` a `/roadmap-status --metrics` (16 → 15 comandos). Coherencia con T-03: T-03 retira solo el COMANDO `/confluence-pull` y añade la regla del linter contra colisiones; aquí desaparece también la SKILL y `confluence-publish` hereda sus disparadores. No se unen: T-03 va en la fase 1 y T-35 depende de ella.
 - **Decidido por el usuario el 2026-11-10**: sí a las tres: `llm-pipeline` y `data-collection` como referencias de `backend-practices`; `confluence-pull` como modo de `confluence-publish`; `/roadmap-metrics` dentro de `/roadmap-status --metrics`.
 - **Changelog**: Menos skills y un comando menos: las guías viven como referencias y las métricas se piden con /roadmap-status --metrics.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6h · real —
 - **Tiempo IA (ejec.)**: est. 1.5h · real 0.53h (medido)
 - **Dependencias**: T-03, T-05, T-16
-- **Archivos**: `skills/llm-pipeline/**`, `skills/data-collection/**`, `skills/backend-practices/SKILL.md`, `skills/backend-practices/references/`, `skills/confluence-pull/**`, `skills/confluence-publish/SKILL.md`, `agent-kits/shared/modules.json`, `evals/cases/skill-llm-pipeline.json`, `evals/cases/skill-data-collection.json`, `evals/cases/skill-confluence-pull.json`, `docs/README.md`, `CLAUDE.md`, `commands/roadmap-metrics.md` (borrar), `commands/roadmap-status.md`, `evals/cases/command-roadmap-metrics.json`, `docs/{,en/}FLOWS.md`, `interop/**` (regenerado); añadidos con nota (las piezas que describen o prueban lo retirado, E3): `skills/confluence-publish/{references,scripts}/**`, `skills/roadmap-dashboard/**`, `evals/cases/{command-retro,command-roadmap-status,skill-backend-practices,skill-confluence-publish}.json`, `tests/**`, `agent-kits/shared/test_skill_index.py`, `scripts/{lint_plugin,export-skills}.py`, `docs/**` (guías, referencias, CONVENTIONS, INSTALL, INTEROP, observability, agents, ejemplos; ES/EN), `README{,.es}.md`, `CHANGELOG{,.es}.md`, `.claude-plugin/*.json`, `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`, `output/pdf/**` (manuales regenerados)
+- **Archivos**: `skills/llm-pipeline/**`, `skills/data-collection/**`, `skills/backend-practices/SKILL.md`, `skills/backend-practices/references/`, `skills/confluence-pull/**`, `skills/confluence-publish/SKILL.md`, `agent-kits/shared/modules.json`, `evals/cases/skill-llm-pipeline.json`, `evals/cases/skill-data-collection.json`, `evals/cases/skill-confluence-pull.json`, `docs/README.md`, `CLAUDE.md`, `commands/roadmap-metrics.md` (borrar), `commands/roadmap-status.md`, `evals/cases/command-roadmap-metrics.json`, `docs/{,en/}FLOWS.md`, `interop/**` (regenerado); añadidos con nota (las piezas que describen o prueban lo retirado, E3): `skills/confluence-publish/{references,scripts}/**`, `skills/roadmap-dashboard/**`, `evals/cases/{command-retro,command-roadmap-status,skill-backend-practices,skill-confluence-publish}.json`, `tests/**`, `agent-kits/shared/test_skill_index.py`, `scripts/{lint_plugin,export-skills}.py`, `docs/**` (guías, referencias, CONVENTIONS, INSTALL, INTEROP, observability, agents, ejemplos; ES/EN), `README{,.es}.md`, `CHANGELOG{,.es}.md`, `.claude-plugin/*.json`, `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`, `output/pdf/**` (manuales regenerados), `docs/roadmap/2026-11-10-plugin-audit-2/testing/t35-fusion.md` (inventario; la guardia reserva `testing/` a qa y lo copió el orquestador)
 - **Runtimes**: Codex: desaparecen `custom-agents-roadmap-metrics`, el adaptador de `confluence-pull` y las skills fusionadas; OpenCode: desaparecen `/roadmap-metrics`, `/confluence-pull` y las skills fusionadas por nombre; Claude: los mismos nombres. El contenido sobrevive en referencias y modos.
 - **Verificación**:
   - `python scripts/lint_plugin.py --diet-check` → 0 párrafos perdidos · `python evals/check.py` → exit 0 · `pytest -q tests/test_skill_size.py tests/test_lint_plugin.py tests/test_export_interop.py` → verde
@@ -1179,7 +1179,7 @@ Evidencia (2026-12-04): vía rápida = SOLO `flujo: rapido` en el frontmatter de
 
 RED: `tests/test_merged_pieces_keep_their_content.py` (5 tests) falló: las piezas seguían existiendo por nombre y las herederas no tenían sus párrafos ni sus disparadores · 2026-12-04 (a3051c7).
 
-Evidencia (2026-12-04): foto previa `tests/fixtures/merged-pieces.json` (llm-pipeline 14 párrafos, data-collection 18, confluence-pull 18, /roadmap-metrics 7): todos viven en su heredera (8 reescrituras declaradas en `REWORDED`) y sus disparadores en la `description` (573 y 511 car.). `--diet-check`: backend-practices 0 perdidas; confluence-publish 2 reescritas porque nombraban la skill retirada. `--metrics-md` nuevo y de 3f97b66: idéntico (15.917 B). Comandos 15→14, skills 34→31. lint/evals 0 errores; interop 84; GREEN caa623a+68a800e. Win: 505 py, 267 node; Linux: 8.945 py, 575 node (único rojo, previo: knowledge-services `C:uera`).
+Evidencia (2026-12-04; inventario en `testing/t35-fusion.md`): foto previa `tests/fixtures/merged-pieces.json` (llm-pipeline 14 párrafos, data-collection 18, confluence-pull 18, /roadmap-metrics 7): todos viven en su heredera (8 reescrituras declaradas en `REWORDED`) y sus disparadores en la `description` (573 y 511 car.). `--diet-check`: backend-practices 0 perdidas; confluence-publish 2 reescritas porque nombraban la skill retirada. `--metrics-md` nuevo y de 3f97b66: idéntico (15.917 B). Comandos 15→14, skills 34→31. lint/evals 0 errores; interop 84; GREEN caa623a+68a800e. Win: 505 py, 267 node; Linux: 8.945 py, 575 node (único rojo, previo: knowledge-services `C:uera`).
 
 ## Fase 6 — Higiene del roadmap
 
@@ -1409,6 +1409,10 @@ RED: `agent-kits/shared/test_ledger_archive.py -k fix1` falló con 4 failed: sin
 - 2026-12-04 · «Revisión de dos lentes — intento 1: Fase 4 (T-24, T-26, T-28) — tanda C1 (T-24, T-26, T-28)» → [execution-history.md](execution-history.md) · SHA-256 `1be9c5b589208d08f5826ff16ca3a06dc5e1a34c63c163aa2cf1724096493f64` · veredicto final: T-24 aprobado (intento 1), T-26 aprobado (intento 1), T-28 aprobado (intento 1)
 - 2026-12-04 · «Revisión de dos lentes — intento 2: Fase 4 (T-25, T-27) — verificación del fix1 (T-25) (T-25, T-27)» → [execution-history.md](execution-history.md) · SHA-256 `23e43f8deb1970c5371ef6dee2cce72b58ed021efbd26d57180537fb7d60884d` · veredicto final: T-25 aprobado (intento 2), T-27 aprobado (intento 2)
 - 2026-12-04 · «Revisión de dos lentes — intento 1: Revisión intento 1 de la tanda C3 de la Fase 4 (T-29) (T-29)» → [execution-history.md](execution-history.md) · SHA-256 `65fb644cc960708dda69276fe486e7405811af623dc5539beb9e5af111e4dc1f` · veredicto final: T-29 aprobado (intento 1)
+- 2026-12-04 · «Revisión de dos lentes — intento 3: Fase 2 y Fase 6 (T-41, T-43) — verificación del fix2 (T-41, T-43)» → [execution-history.md](execution-history.md) · SHA-256 `a0bbdee6a96eb32c775fdd0221b7f6d75d822ebba72fc69070e9b975e748454b`
+- 2026-12-04 · «Revisión de dos lentes — intento 2: Fase 6 (T-44) — verificación del fix1 (T-44)» → [execution-history.md](execution-history.md) · SHA-256 `1b514c527df3035d1c5d79f02b8cda3edbd08e7f861aad2c90ac946447d47cdf`
+- 2026-12-04 · «Revisión de dos lentes — intento 2: Fase 4 (T-30) — verificación del fix1 (T-30)» → [execution-history.md](execution-history.md) · SHA-256 `cda045a397d5583f1ef830261670fab3f08a00712eb69eb20a50eed3faecfbe5`
+- 2026-12-04 · «Revisión de dos lentes — intento 1: Fase 5 (T-31, T-34) — tanda D1 (T-31, T-34)» → [execution-history.md](execution-history.md) · SHA-256 `49111fb8a7086572499cde6bafc5530df9273f5b46fc80a2dbaf10eb91a2b799`
 
 
 ## Revisión de dos lentes — intento 18: Fase 1 (T-06, T-07, T-23) — verificación dirigida del fix17: 4 Important, 13 Minor
@@ -1441,65 +1445,19 @@ Lentes: A+B+C (Opus, con traspaso del intento 3). C añadida por el orquestador 
 
 **T-42 cerrada (2026-11-27)** según el criterio del usuario: 0 Critical y 0 Important tras 4 intentos en dos ciclos (el 2.º abierto con «Ciclo nuevo con fix3 acotado»). Deuda aceptada: los 5 Minor de este intento.
 
-## Revisión de dos lentes — intento 3: Fase 2 y Fase 6 (T-41, T-43) — verificación del fix2 (T-41, T-43)
+## Revisión de dos lentes — intento 1: Fase 5 (T-33, T-35) — tanda D2 (T-33, T-35)
 
-**Veredicto del plugin**: limpio
+**Veredicto del plugin**: gaps (T-33, T-35)
 
-Lentes: A+B+D (Opus, con traspaso del intento 2). D por `review-lens-select.py --base 7e7ea65` (ruta `progress-report.py`); C no aplica. `scope-check --base 7e7ea65` → exit 0. Diff `7e7ea65..f24ad07`. Gaps 1, 2, 3 y 5 del intento 2 verificados (`-k t43_fix2`: 8 failed en `c34fcd8`, verdes en HEAD). Lente D: sin lecturas nuevas; `session` igual que la base en frío y en caliente. Linux (`node:22-bookworm-slim`, `docker run --init`, no root): puerta Node `604 · 571 · 0 fail · 33 skipped`; `test_roadmap_sync` + `test_progress_report` + `test_retired_backends_absent` `138 passed, 1 skipped`. Nota: los 11 rojos de procesos del 2026-11-27 eran del contenedor sin `--init` (zombis sin recoger), no del código. Resultado: 0 Critical, 0 Important, 2 Minor.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | Una iniciativa que la comprobación de sesión no llegó a analizar (recorte de 128 o plazo) no sale en `cierre_bloqueado` y la sesión puede proponer un `--cerrar` que falla (sin escritura; el error da el motivo; el mismo bloque dice «omitida por plazo») | T-43 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `agent-kits/shared/progress-report.py:1116-1119,1131-1137,1192,1218` |
-| 2 | Minor | La docstring dice que `bloqueo`/`cierre_bloqueado` es «el `status` con que `--cerrar` rechazaría», pero con casillas abiertas da `casillas_abiertas` y `--cerrar` responde `open_tasks` | T-43 | deuda aceptada | `agent-kits/shared/roadmap-sync.py:376,823` |
-
-**T-41 y T-43 cerradas (2026-12-03)** según el criterio del usuario: 0 Critical y 0 Important tras 3 intentos. Deuda aceptada: gap 4 del intento 2 y los 2 Minor de este intento.
-
-## Revisión de dos lentes — intento 2: Fase 6 (T-44) — verificación del fix1 (T-44)
-
-**Veredicto del plugin**: limpio
-
-Lentes: A+B (Opus, con traspaso del intento 1). Diff `91d4c25..9ef0a13`. Gaps 1-3 del intento 1 verificados (`eec8cd8`: 4 failed con el código previo; HEAD en verde). Ledger real: las tres copias del parser leen los 16 punteros del archivo `a4f7beb`; `jira-flow aprobado` y la numeración de `review` correctos (T-12→2, T-21→5, T-18→3, T-40→9); `--fases-cerradas` sin `--apply` → nada que archivar. Linux (`docker run --init`, no root): 558 passed. Resultado: 0 Critical, 0 Important, 3 Minor.
+Lentes: A+B+D (Opus, contexto fresco; C no aplica, D por ruta `scripts/export-skills.py` según `review-lens-select.py --base 3f97b66`). `scope-check --base 3f97b66` → exit 0 (109 ficheros, 0 fuera). Diff `3f97b66..5ed752a` + `testing/t35-fusion.md` (copiado por el orquestador). A: los criterios de T-33 y T-35 se cumplen; RED antes de GREEN en ambas; `export-interop --check` → 84 al día; recuentos reales 14 comandos y 31 skills; 551 py + 267 node en verde. B: foto de `merged-pieces.json` igual a `3f97b66` párrafo a párrafo; `REWORDED` exige el texto nuevo literal; instalación vieja + nueva de OpenCode reproducida en scratch. D: sin hallazgos. Resultado: 0 Critical, 2 Important, 6 Minor.
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Minor | Con `execution-history.md` ilegible (no UTF-8, enlace o > 128 MiB) `leer_historial` devuelve None y `review` reinicia la numeración en silencio (`jira-flow` sí falla cerrado) | T-44 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `agent-kits/shared/ledger-write.py:321-323`; `ledger-lint.py:644-654` |
-| 2 | Minor | El SHA del puntero no queda atado a la sección ni a la tarea: un puntero con formato exacto que reutiliza un SHA real del histórico cuenta como veredicto | T-44 | deuda aceptada (va con la T-14 de auditoria-astra, registros estructurados de revisión) | `ledger-lint.py:675` (y copias en `task-brief.py:1192`, `jira-flow.py:790`) |
-| 3 | Minor | Una fase con una tarea `cancelado` cuya última revisión acabó en gaps no se archiva nunca | T-44 | deuda aceptada | `agent-kits/shared/ledger-archive.py:301-307,315` |
-
-**T-44 cerrada (2026-12-03)** según el criterio del usuario: 0 Critical y 0 Important tras los intentos 1 (fix1) y 2. Deuda aceptada: los 3 Minor de este intento.
-
-## Revisión de dos lentes — intento 2: Fase 4 (T-30) — verificación del fix1 (T-30)
-
-**Veredicto del plugin**: limpio
-
-Lentes: A+B (Opus, contexto fresco, re-evaluando solo los gaps 1-5 del intento 1 con su tabla como traspaso; C y D no aplican por `review-lens-select.py --base 66b9107`). `scope-check --base 66b9107` → exit 0; `export-interop --check` → 88 al día. Diff `66b9107..1c67097`. RED `b29cd8c` (10 fallos) antes del GREEN `6743fef`. Gaps 1-5 del intento 1: corregidos (A y B); el resto del 4.11 va a T-45 (decisión del usuario, 2026-12-04). A: 122 passed; puerta 4 → 25 nodos; recuento con el patrón nuevo 1.358 funciones en 92 ficheros; E18 cita un test que existe y cubre más. B: 188 aciertos nuevos del patrón, todos históricos, sin falsos positivos sobre 5.771 tests reales; renombrado h6/h7 sin cambios de cuerpo; 116 passed. Resultado: 0 Critical, 0 Important, 6 Minor.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | T-45 llevaba la cifra vieja (1.170 en 79) | T-45 | corregido por el orquestador (1.358 en 92) | `tasks.md` T-45 Descripción |
-| 2 | Minor | E18 también elige por nombre histórico (`-k "router or f3fix1"`) y T-45 solo citaba E24 | T-45 | corregido por el orquestador (Descripción y criterio de T-45) | `docs/agents/CONTRACTS.md:89` |
-| 3 | Minor | Las horas IA reales de T-30 no suman el fix1 (`usage-meter close` no escribe horas) | T-30 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tasks.md` T-30 Tiempo IA |
-| 4 | Minor | `_cited_tests` conserva el `*` del prefijo y `HISTORY` no casa `test_t10*` (latente: 0 citas con estrella) | T-30 | deuda aceptada → criterio de T-45 | `tests/test_test_names_by_behaviour.py:95,115` |
-| 5 | Minor | El extractor pierde en silencio `test_x[param]`, `-k test_x` y mayúsculas (latente: 0 en CONTRACTS) | T-30 | deuda aceptada → criterio de T-45 | `tests/test_test_names_by_behaviour.py:95` |
-| 6 | Minor | `_defined_tests` no recorre `evals/` ni `.mjs`: una cita real ahí daría falso rojo (visible) | T-30 | deuda aceptada → criterio de T-45 | `tests/test_test_names_by_behaviour.py:64` |
-
-**Tanda C4 de la Fase 4 cerrada (2026-12-04)** según el criterio del usuario: 0 Critical y 0 Important en el intento 2. Con T-30, la Fase 4 queda 8/8. Pendiente fuera de la tanda: M-D (async en Codex, manual del usuario).
-
-## Revisión de dos lentes — intento 1: Fase 5 (T-31, T-34) — tanda D1 (T-31, T-34)
-
-**Veredicto del plugin**: limpio
-
-Lentes: A+B (Opus, contexto fresco; C y D no aplican por `review-lens-select.py --base f6a9682`). `scope-check --base f6a9682` → exit 0; `export-interop --check` → 88 al día. Diff `f6a9682..72b6ae3` + `testing/evaluacion-training.md`. A: `wc -l` de la skill 6.400/11.897 y las cifras de (a) y (b) cuadran; 12 citas del informe comprobadas, todas casan; `flujo: rapido` lo escribe `commands/dev-cycle.md:102` y `quick-implement` delega; RED de T-34 rehecho con `git archive 59fa7ab` (10 failed); el tope de 23.000 de `dev-cycle.md` no se toca; `test_source_snapshot` + `test_context_footprint` + `test_console_snapshots` → 51 passed. B: `-k via_rapida` con los scripts de `f6a9682` → 11 failed; `--sync` ×2 sobre CRLF+BOM → una sola marca; flujo completo con la marca copiada → exit 1; 134 passed. Resultado: 0 Critical, 0 Important, 8 Minor.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | La cabecera y la Fase 5 dicen «sin bloqueo por decisión» y T-32 da por hecha una premisa que T-31 refuta (Codex y OpenCode sí tienen trayectoria) | T-31 | corregido por el orquestador (decisión de T-32 llevada al usuario) | `tasks.md:31`; T-32 Runtimes |
-| 2 | Minor | Falta el tiempo IA real de T-31 | T-31 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tasks.md` T-31 Tiempo IA |
-| 3 | Minor | La Evidencia de T-31 citaba una ruta del scratchpad | T-31 | corregido por el orquestador (`testing/evaluacion-training.md`, comiteado) | `tasks.md` T-31 Evidencia |
-| 4 | Minor | «Ofrécela si superó la estimación» no lo calcula ningún script (veredicto en prosa) | T-34 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `retro-gate.py:215-217` |
-| 5 | Minor | `flujo` solo acepta `rapido` literal (`rápido`, comillas o mayúsculas bloquean; clave duplicada exime) | T-34 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `retro-gate.py:50` |
-| 6 | Minor | Exime con `retro.md` presente y sin fila de CALIBRATION: la fila no vuelve a pedirse | T-34 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `retro-gate.py:212` |
-| 7 | Minor | Con tareas abiertas y `--sync`, el mensaje dice que retro y fila están cuando no existen | T-34 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `retro-gate.py:271` |
-| 8 | Minor | La marca `exenta` se busca en todo el texto, no solo en la cabecera | T-34 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `retro-gate.py:179,185`; `roadmap-sync.py:238` |
-
-**Tanda D1 de la Fase 5 cerrada (2026-12-04)** según el criterio del usuario: 0 Critical y 0 Important en el intento 1. T-32 queda a decisión del usuario (conclusión de T-31).
+| 1 | Important | Al actualizar una instalación de OpenCode o Codex, el instalador no borra lo retirado: siguen `.opencode/skills/{llm-pipeline,data-collection,confluence-pull}` y `.opencode/commands/roadmap-metrics.md`, y el mismo disparador activa dos piezas | T-35 | pendiente (fix1) | `install/install.mjs:1974,2078-2097`; `install/providers.mjs:384,387,527,531`; solo `claude-code --mode copy` retira (`install/modules.mjs:139-146`) |
+| 2 | Important | Dos guías declaradas en T-33 siguen diciendo que lite trabaja «en el hilo actual», contra el preajuste de `subagentes` y `test_native_guardrail_dispatch.py:52`; el PDF de la guía arrastra el error | T-33 | pendiente (fix1) | `docs/guides/subscription-efficiency.md:216`; `docs/guides/quality-playbook.md:34` |
+| 3 | Minor | La Verificación de T-35 cita `lint_plugin.py --diet-check`, que no existe (es `tests/test_skill_size.py --diet-check`), y la Evidencia no declara las 2 reescrituras de `roadmap-dashboard` | T-35 | pendiente (fix1, prosa del ledger) | `tasks.md` T-35 Verificación y Evidencia |
+| 4 | Minor | El criterio «mismos flags efectivos» se marca sin decir que `subagentes` pasa a `true` por diseño | T-33 | pendiente (fix1, prosa del ledger) | `tasks.md` T-33 C1; `execution-profile.py:72` |
+| 5 | Minor | El módulo `application-data` queda vacío y sigue en los perfiles `developer` y `full`: `--without application-data` ya no excluye nada y no avisa | T-35 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `agent-kits/shared/modules.json:4-8,134,141` |
+| 6 | Minor | La retirada de `/roadmap-metrics` y de tres skills va en «Changed» y no en «Removed» del CHANGELOG | T-35 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `CHANGELOG.md:27`; `CHANGELOG.es.md` |
+| 7 | Minor | `_live_files` recorre también ficheros sin versionar: el test de referencias vivas depende del árbol local | T-35 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_merged_pieces_keep_their_content.py:131-135` |
+| 8 | Minor | Rojo de Linux previo a la tanda (desde T-10 fix2): `test_un_dir_que_se_sale_de_root_se_rechaza[C:uera]`; en POSIX `C:uera` es un nombre relativo y el adaptador de prueba lo acepta | T-10 | pendiente (fix1; ningún rojo «de siempre» se acepta) | `skills/knowledge-services/scripts/test_adaptador_prueba_contencion.py:55`; `fixtures/adaptador_prueba.py:66-73` |
