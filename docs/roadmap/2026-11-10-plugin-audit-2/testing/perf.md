@@ -33,6 +33,23 @@ Entorno: Docker en Windows, imagen `node:22-bookworm-slim` con `python3-pytest`,
 
 Notas: `-n auto` dentro del contenedor ve 12 CPU (`--cpus 4` no cambia `nproc`) y con 1 GiB el proceso muere por memoria; la medida usa `-n 4`, como la primera. Los 10 rojos y 4 errores son los mismos en las dos formas y son del entorno, no del código: 9 tests diferenciales del guardarraíl fallan con el bash de `node:22-bookworm-slim` y pasan en `python:3.11-slim`; `test_hooks_shell::…ejecutables` falla porque el montaje desde Windows deja `hooks.json` con bit ejecutable; los 4 errores de `test_npm_payload` son el Python 3.11.2 de bookworm (o la falta de `npm` en `python:3.11-slim`). Salen igual en `ebf2ac2`.
 
+## T-24 — hooks más ligeros (Windows, `scripts/bench-hooks.py`, 2026-12-03)
+
+| Medida | Antes | Después |
+|---|---|---|
+| Lanzadores síncronos por prompt (`UserPromptSubmit`) | 1 | 0 (captura `async` en Claude; el exportador la quita en Codex hasta M-D) |
+| `node` síncronos por edición (`PostToolUse`) | 2 (996 + 1.593 ms) | 1 (884 ms, handler único `post-edit`) |
+| `SessionStart` sin proyecto | 621 ms | 421 ms (mediciones pareadas) |
+
+## T-28 — sin índice FTS5 en `knowledge-find` (2026-12-03, muestras alternas)
+
+| Corpus | Con índice | Sin índice |
+|---|---|---|
+| Sintético | 397 ms | 355 ms |
+| Local (114 ficheros) | 777 ms | 705 ms |
+
+El orden de las 8 consultas de caracterización es idéntico.
+
 ## T-07 — code-health sobre este repo
 
 | Momento | Ficheros | Tiempo | Resultado |
