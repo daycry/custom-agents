@@ -80,3 +80,22 @@ def test_async_prompt_one_post_edit_handler():
     assert not edit[0].get("async")
     commands = [h["command"] for _, h in _registered(config, "PostToolUse")]
     assert not any(c.endswith((" mark-docs-pending.sh", " ledger-post.py")) for c in commands)
+
+
+# plugin-audit-2 T-25 (4.2): los cuatro alias shell que el launcher nunca ejecutaba (los lanza como un
+# Python contenido) se retiran; sus NOMBRES siguen siendo las identidades de hook en los tres runtimes.
+T25_ALIAS = ("session-context.sh", "session-journal.sh", "subagent-progress.sh", "user-prompt-capture.sh")
+
+
+def test_t25_los_cuatro_alias_shell_no_existen_y_conservan_su_identidad():
+    presentes = [nombre for nombre in T25_ALIAS if os.path.exists(os.path.join(ROOT, "hooks", nombre))]
+    assert presentes == [], f"alias shell retirados que siguen en hooks/: {presentes}"
+    registrados = open(HOOKS_JSON, encoding="utf-8").read()
+    codex = open(os.path.join(ROOT, "interop", "codex", "hooks.json"), encoding="utf-8").read()
+    opencode = open(os.path.join(ROOT, "hooks", "opencode-plugin.js"), encoding="utf-8").read()
+    launcher = open(os.path.join(ROOT, "hooks", "run-hook.mjs"), encoding="utf-8").read()
+    for nombre in T25_ALIAS:
+        assert nombre in registrados and nombre in codex and nombre in opencode, nombre
+        assert "'" + nombre + "'" in launcher, f"el launcher ya no reconoce {nombre}"
+    # El launcher solo pasa por bash (`runtime-entry.sh`) a los shells que quedan; los cuatro van a Python.
+    assert registrados.count(".sh") == codex.count(".sh") == 4

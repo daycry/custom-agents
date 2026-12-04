@@ -1,4 +1,4 @@
-"""Compare the native compositor with the retained shell on disposable consumers."""
+"""Compare the native compositor with the retired shell (fixed golden, T-25) on disposable consumers."""
 import importlib.util
 import json
 import os
@@ -130,11 +130,15 @@ def test_in_process_due_replay_never_spawns_another_python(tmp_path, monkeypatch
     assert len(legacy.entradas_journal(project)) == 1
 
 
-@pytest.mark.skipif(legacy.BASH is None, reason='shell oracle needs Bash')
-@pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
-@pytest.mark.parametrize('case', ['startup', 'resume', 'compact', 'off', 'history', 'ambiguous', 'invalid-config', 'memory', 'replay', 'meter'])
-def test_native_output_matches_shell_bytes(tmp_path, runtime, case):
-    assert NATIVE.is_file(), 'single-process session context compositor is absent'
+# plugin-audit-2 T-25: el oráculo era `hooks/session-context.sh`, retirado. Su salida quedó fijada ANTES del
+# borrado en `tests/fixtures/session-context-golden.json` (30 casos, generada con el shell; las rutas del
+# proyecto temporal van normalizadas a `<PROYECTO>` y la fecha de hoy a `<HOY>`): el compositor nativo se compara con esa referencia fija.
+GOLDEN = ROOT / 'tests/fixtures/session-context-golden.json'
+GOLDEN_CASES = ['startup', 'resume', 'compact', 'off', 'history', 'ambiguous', 'invalid-config', 'memory', 'replay', 'meter']
+
+
+def _preparar(tmp_path, case):
+    """Consumidor desechable del caso: (proyecto, payload SessionStart, entorno)."""
     project, _ = legacy.proyecto(tmp_path, activa=case != 'off')
     if case == 'off':
         (project / '.claude/dev.json').write_text('{"sesion":{"indice":false}}', encoding='utf-8')
@@ -159,24 +163,44 @@ def test_native_output_matches_shell_bytes(tmp_path, runtime, case):
         other = ledger.parent.parent / '2026-01-02-other/tasks.md'
         other.parent.mkdir()
         other.write_bytes(ledger.read_bytes())
-    native_project = tmp_path / 'native-consumer'
-    shutil.copytree(project, native_project)
+    env = legacy.env_de(project, tmp_path)
+    if case == 'replay':
+        legacy._log_prompts(project, 'closed-context')
+        assert legacy.hook('session-journal.sh', legacy.session_end(project, sid='closed-context'), env)[0] == 0
+        assert len(legacy.outbox_pendientes(project)) == 1
     source = case if case in ('startup', 'resume', 'compact') else 'startup'
     payload = json.dumps({'hook_event_name': 'SessionStart', 'source': source,
                           'session_id': 'context-equivalence'}, ensure_ascii=False).encode('utf-8')
-    old_env = legacy.env_de(project, tmp_path)
-    new_env = legacy.env_de(native_project, tmp_path)
-    if case == 'replay':
-        for consumer, env in [(project, old_env), (native_project, new_env)]:
-            legacy._log_prompts(consumer, 'closed-context')
-            assert legacy.hook('session-journal.sh', legacy.session_end(consumer, sid='closed-context'), env)[0] == 0
-            assert len(legacy.outbox_pendientes(consumer)) == 1
-    before = subprocess.run([legacy.BASH, str(ROOT / 'hooks/session-context.sh'), '--runtime=' + runtime],
-                            input=payload, env=old_env, cwd=project, capture_output=True, timeout=90)
+    return project, payload, env
+
+
+def _normalizar(stdout, project):
+    """Lo variable entre ejecuciones: la ruta del consumidor temporal (cruda y en JSON) y la fecha local de
+    hoy (la entrada que materializa `replay`)."""
+    import datetime
+    text = stdout.decode('utf-8').replace(datetime.date.today().isoformat(), '<HOY>')
+    for form in sorted({str(project), str(project).replace(chr(92), '/'),
+                        json.dumps(str(project))[1:-1]}, key=len, reverse=True):
+        text = text.replace(form, '<PROYECTO>')
+    return text
+
+
+def _artefactos(root):
+    import datetime
+    hoy = datetime.date.today().isoformat()
+    return sorted(p.relative_to(root).as_posix().replace(hoy, '<HOY>') for p in root.rglob('*') if p.is_file())
+
+
+@pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
+@pytest.mark.parametrize('case', GOLDEN_CASES)
+def test_native_output_matches_shell_golden(tmp_path, runtime, case):
+    assert NATIVE.is_file(), 'single-process session context compositor is absent'
+    golden = json.loads(GOLDEN.read_text(encoding='utf-8'))[runtime + '/' + case]
+    project, payload, env = _preparar(tmp_path, case)
     after = subprocess.run([sys.executable, '-I', '-S', str(NATIVE), '--runtime=' + runtime],
-                           input=payload, env=new_env, cwd=native_project, capture_output=True, timeout=90)
-    assert before.returncode == after.returncode == 0
-    assert before.stderr == after.stderr == b''
+                           input=payload, env=env, cwd=project, capture_output=True, timeout=90)
+    assert after.returncode == 0
+    assert after.stderr == b''
     # The retired shell oracle knows nothing of the kit line of H-45 (T-19), which the native
     # compositor puts first; every other byte must still match.
     import re
@@ -185,23 +209,24 @@ def test_native_output_matches_shell_bytes(tmp_path, runtime, case):
     assert removed == (1 if after.stdout.strip() else 0)
     if native_stdout.strip() == EMPTY_BLOCK.strip():      # f4fix1 gap 17: the kit line alone; the oracle printed nothing
         native_stdout = b''
-    assert before.stdout == native_stdout
-    # These fixtures have no due envelopes: both implementations retain the same
-    # owned cache and journal artefact names, without borrowing another consumer.
-    def artefacts(root):
-        return {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
+    assert _normalizar(native_stdout, project) == golden['stdout']
+    # Both implementations retain the same owned cache and journal artefact names.
+    assert _artefactos(project) == golden['artefactos']
     if case == 'replay':
-        for consumer in (project, native_project):
-            assert legacy.outbox_pendientes(consumer) == []
-            entries = legacy.entradas_journal(consumer)
-            assert len(entries) == 1
-            text = (consumer / 'docs/knowledge/journal' / entries[0]).read_text(encoding='utf-8')
-            assert 'closed-context' in text and 'decidimos recuperar' in text
-        assert b'closed-context' in before.stdout
-    else:
-        assert artefacts(project) == artefacts(native_project)
+        assert legacy.outbox_pendientes(project) == []
+        entries = legacy.entradas_journal(project)
+        assert len(entries) == 1
+        text = (project / 'docs/knowledge/journal' / entries[0]).read_text(encoding='utf-8')
+        assert 'closed-context' in text and 'decidimos recuperar' in text
+        assert 'closed-context' in golden['stdout']
     if case == 'memory':
-        assert 'Memoria técnica'.encode('utf-8') in before.stdout
+        assert 'Memoria técnica' in golden['stdout']
+
+
+def test_t25_golden_del_contexto_cubre_los_30_casos():
+    golden = json.loads(GOLDEN.read_text(encoding='utf-8'))
+    assert sorted(golden) == sorted(r + '/' + c for r in ('claude', 'codex', 'opencode') for c in GOLDEN_CASES)
+    assert all(set(v) == {'stdout', 'artefactos'} for v in golden.values())
 
 
 # ------------------------------------------------- H-14, H-27, H-48 (auditoría 2026-11-09)
@@ -313,7 +338,7 @@ def test_fix1_a5_ningun_documento_cita_el_matcher_sin_clear():
     viejo = 'startup|resume|compact'
     for rel in ('docs/CONVENTIONS.md', 'docs/en/CONVENTIONS.md', 'agent-kits/shared/README.md',
                 'agent-kits/shared/skill-index.py', 'skills/project-extensions/references/claude-code-contracts.md',
-                'docs/observability.md', 'docs/en/observability.md', 'hooks/session-context.sh'):
+                'docs/observability.md', 'docs/en/observability.md', 'hooks/session-context.py'):
         assert viejo not in (ROOT / rel).read_text(encoding='utf-8'), rel
 
 

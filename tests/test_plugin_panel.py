@@ -765,3 +765,29 @@ def test_opencode_activity_binding_keeps_closed_contract(panel, bundle, change):
     assert data['hooks'] == [] and data['hook_sources']['opencode']['status'] == 'invalid'
     assert data['counts']['agents'] == 1 and data['warnings']
     assert 'FOREIGN CODE' not in pagina(panel, data, 'catalogo')
+
+
+# plugin-audit-2 T-25: los alias `*.sh` que sirve `hooks/run-hook.mjs` dejan de ser ficheros; el panel del
+# plugin real conserva la descripción pública que declaraban (caracterización fijada antes del borrado).
+T25_DESCRIPCIONES = {
+    'session-context.sh': 'Recupera trabajo pendiente del journal y aporta contexto al iniciar, retomar o compactar una sesión.',
+    'session-journal.sh': 'Guarda un pequeño envelope local al cerrar la sesión para procesarlo después. El cierre no lee transcripciones ni ejecuta Git, IA o red.',
+    'subagent-progress.sh': 'Informa del estado de las iniciativas activas cuando termina un subagente.',
+    'user-prompt-capture.sh': 'Guarda localmente un checkpoint del turno del usuario con secretos redactados para recuperar sesiones interrumpidas.',
+}
+
+
+def test_t25_alias_del_launcher_conservan_su_descripcion_en_el_panel_real(panel):
+    data = panel.build_inventory(SCRIPT.parents[3], runtime='all')
+    vistos = {}
+    for hook in data['hooks']:
+        if hook.get('handler') in T25_DESCRIPCIONES:
+            vistos.setdefault(hook['handler'], set()).add(hook['description'])
+    assert vistos == {nombre: {texto} for nombre, texto in T25_DESCRIPCIONES.items()}
+
+
+def test_t25_alias_sin_launcher_no_inventa_descripcion(panel, tmp_path):
+    """Un bundle sin `hooks/run-hook.mjs` (fixture de catálogo) no recibe el texto del launcher."""
+    metadata = {}
+    fields = panel._handler_metadata(tmp_path, 'session-journal.sh', {}, metadata)
+    assert fields['description'] == 'Descripción pública no disponible en esta instantánea.'

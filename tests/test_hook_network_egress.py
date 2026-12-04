@@ -7,7 +7,7 @@ alcance y que un cambio futuro podria romper en silencio: **ninguna llamada de r
 Ningun script alcanzable desde `hooks/hooks.json` -recorrido TRANSITIVO de los `.sh`/`.py` que
 cita el CODIGO, no los comentarios- importa `urllib.request`/`http.client`/`socket` con fines de
 conexion, ni invoca `knowledge-sync.py`/`capabilities.py`, ni pasa `--intent`/`--backends-dir` a
-`knowledge-find.py`; ademas, el argv REAL que `hooks/session-context.sh` le pasa no llega a
+`knowledge-find.py`; ademas, el argv REAL que `hooks/session-context.py` le pasa no llega a
 `cargar_adaptador` (espia vivo, no solo lectura estatica). Tambien la cargan
 `tests/test_hook_launcher_security.py` y `tests/hook-budget.test.mjs`.
 
@@ -127,11 +127,10 @@ _CITAS_POR_NOMBRE = {
     ("hooks/ledger-post.py", "local-read.py"): "agent-kits/shared/local-read.py",
     ("hooks/ledger-post.py", "local-state.py"): "agent-kits/shared/local-state.py",
     ("hooks/ledger-post.py", "redact.py"): "agent-kits/shared/redact.py",
-    ("hooks/session-context.sh", "knowledge-find.py"): "agent-kits/shared/knowledge-find.py",
-    ("hooks/session-context.sh", "progress-report.py"): "agent-kits/shared/progress-report.py",
     ("agent-kits/shared/knowledge-find.py", "__init__.py"):
         "skills/knowledge-services/backends/__init__.py",
-    ("agent-kits/shared/knowledge-find.py", "session-context.sh"): "hooks/session-context.sh",
+    # plugin-audit-2 T-25: `session-context.sh` es la IDENTIDAD del hook; su codigo es `session-context.py`.
+    ("agent-kits/shared/knowledge-find.py", "session-context.sh"): "hooks/session-context.py",
 }
 # This reviewed owner constructs .py paths in _load(filename); text citations cannot
 # prove those edges. Pin the entire owner, then traverse its three real local modules.
@@ -844,7 +843,8 @@ def test_el_recorrido_alcanza_de_verdad_los_scripts_de_los_hooks():
     tambien los hooks del FRONTMATTER (ADR-007) y su cierre transitivo (`guardrail-check.py`),
     que antes quedaban fuera del recorrido."""
     alcanzables, _ = _recorrido_hooks()
-    for esperado in ("hooks/session-context.sh", "hooks/session-journal.sh",
+    # T-25: los alias `session-context.sh`/`session-journal.sh` ya no son ficheros; el launcher lanza su Python.
+    for esperado in ("hooks/session-context.py", "agent-kits/shared/journal-capture.py",
                      "agent-kits/shared/journal.py", "agent-kits/shared/outbox.py",
                      "agent-kits/shared/knowledge-find.py", "agent-kits/shared/skill-index.py",
                      # hooks declarados en el frontmatter de un agente, no en `hooks.json`
@@ -1269,16 +1269,15 @@ def test_f4fix3_ningun_hook_fuerza_ia_on_tampoco_con_continuacion(tmp_path):
 
 # ------------------------------------------------- espia VIVO sobre `cargar_adaptador` (gap #156)
 
-_LLAMADA_KF_RE = re.compile(
-    r"""run\(\s*os\.path\.join\(shared,\s*["']knowledge-find\.py["']\)\s*,(?P<args>[^)]*)\)""")
+_LLAMADA_KF_RE = re.compile(r"""\brun\(\s*knowledge\s*,(?P<args>[^)]*)\)""")   # T-25: hooks/session-context.py
 
 
 def _flags_reales_de_session_context():
-    """Flags REALES con los que `hooks/session-context.sh` invoca `knowledge-find.py`, leidos del
+    """Flags REALES con los que `hooks/session-context.py` invoca `knowledge-find.py`, leidos del
     propio hook: si manana cambian, este test los ve."""
-    texto = _texto(os.path.join(ROOT, "hooks", "session-context.sh"))
+    texto = _texto(os.path.join(ROOT, "hooks", "session-context.py"))
     m = _LLAMADA_KF_RE.search(texto)
-    assert m, "no se encontro la invocacion de knowledge-find.py en hooks/session-context.sh"
+    assert m, "no se encontro la invocacion de knowledge-find.py en hooks/session-context.py"
     return re.findall(r"""["'](--[\w-]+)["']""", m.group("args"))
 
 

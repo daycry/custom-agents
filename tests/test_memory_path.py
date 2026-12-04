@@ -7,7 +7,8 @@ los que le llega contexto, y que NO recibe las de otras áreas (si recibe todo, 
   1. el BRIEF del subagente (`agent-kits/shared/task-brief.py`, sección «Memoria técnica del proyecto»,
      T-05): una tarea `- **Tipo**: devops` trae el ADR de área «Hooks / …»; una `- **Tipo**: test` trae
      el gotcha de área «Tests / …»; ninguna trae la lección de «Estimación / calibración»;
-  2. el ARRANQUE de sesión (`hooks/session-context.sh`, bloque «Memoria técnica del área activa», T-06):
+  2. el ARRANQUE de sesión (hook `session-context.sh`: `hooks/run-hook.mjs` → `hooks/session-context.py`
+     desde plugin-audit-2 T-25; bloque «Memoria técnica del área activa», T-06):
      con una iniciativa activa cuyo título habla de hooks, el `additionalContext` trae ese ADR y no la
      lección.
 
@@ -30,7 +31,7 @@ MUTANTES (cómo verlo rojo — un test que pasa con y sin la inyección no prueb
   - brief:  en `task-brief.py`, haz que `_memoria_tecnica()` devuelva `None` en su primera línea (o
     comenta la llamada `memoria = _memoria_tecnica(...)` en `main()`). `test_el_brief_de_una_tarea_de_area_x_trae_la_entrada_de_area_x`
     falla con «brief de T-01 (tipo devops, área Hooks / implementer): no llegó ADR-001».
-  - hook:   en `session-context.sh`, borra el bloque `(4)` (o pon `MEMORIA_TOPE_CHARS = 0`).
+  - hook:   en `hooks/session-context.py`, haz que `_memory()` devuelva `''` (o pon `MEMORIA_TOPE_CHARS = 0`).
     `test_el_arranque_con_una_iniciativa_activa_de_area_x_inyecta_la_entrada_de_area_x` falla con
     «additionalContext (área Hooks / implementer): no llegó ADR-001».
   - tope:   sube `MEMORIA_TOPE_CHARS` en cualquiera de los dos → el test del tope falla por la constante.
@@ -52,8 +53,10 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BRIEF = os.path.join(ROOT, "agent-kits", "shared", "task-brief.py")
-HOOK = os.path.join(ROOT, "hooks", "session-context.sh")
+HOOK = os.path.join(ROOT, "hooks", "session-context.py")       # T-25: el compositor real del hook
+LAUNCHER = os.path.join(ROOT, "hooks", "run-hook.mjs")
 BASH = shutil.which("bash")
+NODE = shutil.which("node")
 
 BRIEF_TOPE = 2400      # spec CA-08: ≤ 600 tokens de memoria en el brief
 HOOK_TOPE = 1200       # spec CA-10: ≤ 300 tokens de memoria al arrancar
@@ -152,7 +155,7 @@ def _env(raiz, tmp_path):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
     path = os.environ.get("PATH", "/usr/bin:/bin")
-    if os.name == "nt":
+    if os.name == "nt" and BASH:
         # Match the native Python shim used by the launcher and shell fixtures.
         git_root = os.path.dirname(os.path.dirname(BASH))
         if os.path.basename(git_root).lower() == "usr":
@@ -182,10 +185,16 @@ def seccion_memoria(texto):
     return m.group(0) if m else ""
 
 
+def lanzar_arranque(raiz, tmp_path, source="startup"):
+    """T-25: el hook se lanza como lo lanza el runtime: `node hooks/run-hook.mjs session-context.sh`."""
+    return subprocess.run([NODE, LAUNCHER, "session-context.sh"],
+                          input=json.dumps({"hook_event_name": "SessionStart", "source": source}),
+                          capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          env=_env(raiz, tmp_path), cwd=str(raiz), timeout=60)
+
+
 def arranque(raiz, tmp_path, source="startup"):
-    r = subprocess.run([BASH, HOOK], input=json.dumps({"hook_event_name": "SessionStart", "source": source}),
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", env=_env(raiz, tmp_path),
-                       cwd=str(raiz), timeout=60)
+    r = lanzar_arranque(raiz, tmp_path, source)
     assert r.returncode == 0, r.stderr
     lineas = [l for l in r.stdout.splitlines() if l.strip()]
     assert len(lineas) == 1, r.stdout
@@ -232,7 +241,7 @@ def test_el_brief_respeta_el_tope_de_600_tokens(proyecto):
 
 # ------------------------------------------------------------------ camino 2: el arranque de sesión
 
-pytestmark_hook = pytest.mark.skipif(BASH is None, reason="sin bash: el hook no se puede lanzar")
+pytestmark_hook = pytest.mark.skipif(NODE is None, reason="sin node: el launcher del hook no se puede lanzar")
 
 
 @pytestmark_hook
@@ -249,7 +258,7 @@ def test_el_arranque_con_una_iniciativa_activa_de_area_x_inyecta_la_entrada_de_a
 @pytestmark_hook
 def test_el_arranque_respeta_el_tope_de_300_tokens_y_el_total_del_hook(proyecto, tmp_path):
     src = open(HOOK, encoding="utf-8").read()
-    m = re.search(r"^MEMORIA_TOPE_CHARS\s*=\s*(\d+)", src, re.M)
+    m = re.search(r"^\s*MEMORIA_TOPE_CHARS\s*=\s*(\d+)", src, re.M)
     assert m and int(m.group(1)) == HOOK_TOPE, "el tope del hook es una constante con test (spec CA-10)"
     raiz, _inic = proyecto
     ctx = arranque(raiz, tmp_path)
@@ -269,9 +278,7 @@ def test_sin_iniciativa_activa_el_arranque_no_inyecta_memoria(proyecto, tmp_path
                                    .replace("- [ ]", "- [x]").replace("| 0 | 2 | 0% |", "| 2 | 2 | 100% |")
                                    .replace("| **0** | **2** | **0%** |", "| **2** | **2** | **100%** |")
                                    .replace("**Estado**: en-progreso", "**Estado**: completado"), encoding="utf-8")
-    r = subprocess.run([BASH, HOOK], input=json.dumps({"hook_event_name": "SessionStart", "source": "startup"}),
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", env=_env(raiz, tmp_path),
-                       cwd=str(raiz), timeout=60)
+    r = lanzar_arranque(raiz, tmp_path)
     assert r.returncode == 0
     assert "Memoria técnica del área activa" not in r.stdout
 

@@ -13,6 +13,11 @@ un entorno controlado (CLAUDE_PLUGIN_ROOT, CLAUDE_PROJECT_DIR, HOME, PATH) y afi
   - `exit 0` SIEMPRE, también con stdin vacío.
 Se salta entera si no hay `bash`. Ejecutar: python3 -m pytest -q tests/test_hooks_shell.py
 (el bucle de la CI también la ejecuta como script: `python tests/test_hooks_shell.py`).
+
+plugin-audit-2 T-25 (4.2): `session-context.sh`, `session-journal.sh`, `subagent-progress.sh` y
+`user-prompt-capture.sh` ya no son ficheros: son IDENTIDADES de hook que `hooks/run-hook.mjs` lanza como
+un Python contenido (`-I -S`). Sus casos se ejecutan por el launcher, el mismo camino que usan Claude
+Code, Codex y OpenCode (`lanzador()`); el resto de hooks siguen siendo shells.
 """
 import json
 import os
@@ -36,6 +41,10 @@ except ImportError:  # el bucle de la CI ejecuta el fichero como script; sin pyt
 _NATIVE_PATH = os.pathsep.join(p for p in os.environ.get("PATH", "").split(os.pathsep)
                              if "system32" not in p.lower() and "windowsapps" not in p.lower())
 BASH = shutil.which("bash", path=_NATIVE_PATH)
+NODE = shutil.which("node")
+# plugin-audit-2 T-25: identidades de hook sin fichero shell; las sirve el launcher (`hooks/run-hook.mjs`).
+ALIAS_LANZADOR = frozenset(("session-context.sh", "session-journal.sh", "subagent-progress.sh",
+                            "user-prompt-capture.sh"))
 if pytest is not None:
     pytestmark = pytest.mark.skipif(BASH is None, reason="sin bash en PATH: la suite de shell no aplica")
 
@@ -107,14 +116,37 @@ def env_de(proj, tmp_path, sin_python=False, plugin_root=ROOT):
             "HOME": str(home), "PATH": path, "LC_ALL": "C.UTF-8", "LANG": "C.UTF-8"}
     if os.name == "nt":
         result["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
-        result["CUSTOM_AGENTS_PYTHON"] = sys.executable.replace("\\", "/")
+        if not sin_python:   # T-25: el launcher también respeta este override; sin Python no lo hay
+            result["CUSTOM_AGENTS_PYTHON"] = sys.executable.replace("\\", "/")
         for key in ("CLAUDE_PLUGIN_ROOT", "CLAUDE_PROJECT_DIR", "HOME"):
             result[key] = result[key].replace("\\", "/")
     return result
 
 
+def lanzador(nombre, payload, env, cwd=None, *, args=(), raiz=None):
+    """T-25: lanza la identidad `nombre` por `node <plugin>/hooks/run-hook.mjs nombre [--runtime=…]`, como
+    los runtimes. El launcher fija su propia raíz como CLAUDE_PLUGIN_ROOT: el plugin es el del entorno.
+    SessionEnd de Claude Code da 800 ms al hijo; aquí se declara el presupuesto ampliado del usuario
+    (`CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS`) para medir semántica, no la velocidad de la máquina: los
+    plazos los fijan `tests/hook-budget.test.mjs` y `tests/session-end-budget.test.mjs`."""
+    if NODE is None:
+        pytest.skip("sin node: el launcher de hooks no aplica")
+    raiz = raiz or env.get("CLAUDE_PLUGIN_ROOT") or ROOT
+    entorno = dict(env, CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS="5000")
+    data = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
+    r = subprocess.run([NODE, os.path.join(raiz, "hooks", "run-hook.mjs"), nombre, *args], input=data,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", env=entorno,
+                       cwd=cwd or env.get("CLAUDE_PROJECT_DIR") or ROOT, timeout=90)
+    return r.returncode, r.stdout, r.stderr
+
+
+SIN_PYTHON = "custom-agents hooks: Python unavailable; hook skipped\n"
+
+
 def hook(nombre, payload, env, cwd=None, *, args=()):
     """Lanza hooks/<nombre> con el payload por stdin. Devuelve (rc, stdout, stderr)."""
+    if nombre in ALIAS_LANZADOR:
+        return lanzador(nombre, payload, env, cwd, args=args)
     script = STATUSLINE if nombre == "statusline" else os.path.join(HOOKS, nombre)
     data = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
     r = subprocess.run([BASH, script, *args], input=data, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
@@ -274,7 +306,9 @@ def test_session_context_startup_indice_mas_roadmap_bajo_el_tope(tmp_path, args)
                                                   "session_id": "s-indice"}, env_de(proj, tmp_path), args=args)
         assert rc == 0, err
         ctx = un_json(out)["hookSpecificOutput"]["additionalContext"]
-        assert ctx.startswith("Plugin custom-agents") and len(ctx) < 10_000
+        # T-25: el compositor real (H-45, T-19) antepone la línea del kit, que el shell retirado no tenía.
+        assert ctx.startswith("Kit activo: SHAREDKIT=") and len(ctx) < 10_000
+        assert ctx.split(chr(10) * 2, 1)[1].startswith("Plugin custom-agents")
         if args:
             assert all(grupo in ctx for grupo in _GRUPOS_INDICE)
             assert "/dev-cycle" in ctx and "quick-implement" in ctx and "implementer" in ctx
@@ -308,18 +342,23 @@ def test_session_context_sin_activas_solo_indice(tmp_path):
     assert "demo" not in ctx and "Ledger canónico" not in ctx
 
 
-def test_session_context_sin_activas_e_indice_off_vacio(tmp_path):
+def test_session_context_sin_activas_e_indice_off_solo_la_linea_de_kit(tmp_path):
+    """T-25: el shell retirado no emitía nada; el compositor real (f4fix1 gap 17) emite solo la línea del kit."""
     proj, _ = proyecto(tmp_path, activa=False)
     (proj / ".claude" / "dev.json").write_text('{"sesion": {"indice": false}}', encoding="utf-8")
     # `session_id` presente (contrato oficial): sin él, `recover` se guarda con un aviso propio
-    # (gap 79) que ahora SÍ llega a la línea `Journal: …` (gap 84) y rompería el `""` esperado aquí.
-    assert hook("session-context.sh", {"hook_event_name": "SessionStart", "source": "startup",
-                                       "session_id": "s-vacio"}, env_de(proj, tmp_path)) == (0, "", "")
+    # (gap 79) que ahora SÍ llega a la línea `Journal: …` (gap 84) y rompería la salida esperada aquí.
+    rc, out, err = hook("session-context.sh", {"hook_event_name": "SessionStart", "source": "startup",
+                                               "session_id": "s-vacio"}, env_de(proj, tmp_path))
+    assert (rc, err) == (0, "")
+    ctx = un_json(out)["hookSpecificOutput"]["additionalContext"]
+    assert ctx.startswith("Kit activo: SHAREDKIT=") and chr(10) not in ctx
 
 
-def test_session_context_sin_python3_silencio(tmp_path):
+def test_session_context_sin_python3_no_emite_contexto(tmp_path):
+    """T-25: sin Python el launcher no emite contexto y lo dice una vez por stderr (el shell callaba)."""
     proj, _ = proyecto(tmp_path)
-    assert hook("session-context.sh", {"hook_event_name": "SessionStart", "source": "startup"}, env_de(proj, tmp_path, sin_python=True)) == (0, "", "")
+    assert hook("session-context.sh", {"hook_event_name": "SessionStart", "source": "startup"}, env_de(proj, tmp_path, sin_python=True)) == (0, "", SIN_PYTHON)
 
 
 # ------------------------------------------------------------- session-journal ----
@@ -405,7 +444,7 @@ def test_session_journal_stdin_vacio_sin_session_id_opt_out_y_sin_python3(tmp_pa
     assert hook("session-journal.sh", session_end(proj), env) == (0, "", "")
     assert outbox_pendientes(proj) == [] and entradas_journal(proj) == []           # nada escrito en los 3 casos
     (proj / ".claude" / "dev.json").unlink()
-    assert hook("session-journal.sh", session_end(proj), env_de(proj, tmp_path, sin_python=True)) == (0, "", "")
+    assert hook("session-journal.sh", session_end(proj), env_de(proj, tmp_path, sin_python=True)) == (0, "", SIN_PYTHON)
     assert outbox_pendientes(proj) == [] and entradas_journal(proj) == []
 
 
@@ -440,14 +479,9 @@ def test_session_journal_ruta_del_plugin_con_espacios_y_unicode(tmp_path):
 
 
 def test_session_journal_sin_claude_project_dir_no_aborta_bajo_set_u(tmp_path):
-    """Gap 30 de la revisión intento 2: `"${ROOT_ARGS[@]}"` sobre un array VACÍO abortaba bajo
-    `set -u` en bash < 4.4 (macOS `/bin/bash` 3.2) — sin `CLAUDE_PROJECT_DIR` el hook moría ANTES
-    de invocar `capture-end` y la sesión se perdía en silencio. Aquí se comprueba (a) que el script
-    ya NO usa el patrón de array arriesgado, y (b) que sin `CLAUDE_PROJECT_DIR` (cascada `cwd` del
-    payload) el envelope se escribe igualmente."""
-    src = open(os.path.join(HOOKS, "session-journal.sh"), encoding="utf-8").read()
-    codigo = "\n".join(l for l in src.splitlines() if not l.strip().startswith("#"))
-    assert 'ROOT_ARGS[@]' not in codigo, "session-journal.sh vuelve a expandir un array bajo set -u"
+    """Gap 30 de la revisión intento 2: sin `CLAUDE_PROJECT_DIR` (cascada `cwd` del payload) el
+    envelope se escribe igualmente. T-25: la mitad que leía el fuente del shell (sin `ROOT_ARGS[@]`
+    bajo `set -u`) se retira con el shell: el launcher solo añade `--root` si la variable existe."""
     proj, _ = proyecto(tmp_path)
     env = env_de(proj, tmp_path)
     del env["CLAUDE_PROJECT_DIR"]                    # simula el runtime que no la define
@@ -786,9 +820,10 @@ def test_user_prompt_capture_payload_roto_sin_session_id_o_repo_ajeno_exit_0_sin
     assert logs_capture(proj) == []                                          # journal apagado ⇒ captura apagada
 
 
-def test_user_prompt_capture_sin_python3_silencio(tmp_path):
+def test_user_prompt_capture_sin_python3_no_escribe(tmp_path):
+    """T-25: sin Python el launcher no escribe nada y lo dice una vez por stderr (el shell callaba)."""
     proj, _ = proyecto(tmp_path)
-    assert hook("user-prompt-capture.sh", prompt_submit(proj), env_de(proj, tmp_path, sin_python=True)) == (0, "", "")
+    assert hook("user-prompt-capture.sh", prompt_submit(proj), env_de(proj, tmp_path, sin_python=True)) == (0, "", SIN_PYTHON)
     assert logs_capture(proj) == []
 
 
@@ -1043,9 +1078,11 @@ def test_session_context_con_el_tope_apretando_el_y_n_mas_es_real_y_no_desaloja_
     assert una.count("\n- ") - 1 <= mostradas <= una.count("\n- ") and mostradas >= 1, (una, dos)
 
 
-def test_session_context_resuelve_el_kit_del_repo_del_plugin_antes_que_una_copia_instalada(tmp_path):
-    """Revisión intento 1 (MINOR 9): sin CLAUDE_PLUGIN_ROOT, dentro del repo del plugin, el `find` sobre
-    ~/.claude caía a una copia INSTALADA (anterior a la rama). `<proyecto>/agent-kits/shared` va primero."""
+def test_session_context_usa_el_kit_de_su_plugin_y_nunca_una_copia_ajena(tmp_path):
+    """Revisión intento 1 (MINOR 9): el índice nunca sale de una copia INSTALADA anterior ni de un kit
+    plantado en el proyecto. T-25: el shell lo resolvía con `find` cuando faltaba CLAUDE_PLUGIN_ROOT; el
+    launcher fija esa variable a su propia raíz y `session-context.py` lee el kit junto a sí mismo, así que
+    el caso «sin CLAUDE_PLUGIN_ROOT» ya no existe: se fija que ninguna de las dos copias ajenas gana."""
     proj, _ = proyecto(tmp_path)
     home = tmp_path / "home"
     instalado = home / ".claude" / "plugins" / "cache" / "mk" / "custom-agents" / "agent-kits" / "shared"
@@ -1055,20 +1092,13 @@ def test_session_context_resuelve_el_kit_del_repo_del_plugin_antes_que_una_copia
     del_repo.mkdir(parents=True)
     (del_repo / "skill-index.py").write_text("print('INDICE-DEL-REPO-DEL-PLUGIN')\n", encoding="utf-8")
     env = env_de(proj, tmp_path)
-    del env["CLAUDE_PLUGIN_ROOT"]
+    env["CLAUDE_PLUGIN_ROOT"] = str(tmp_path / "no-es-el-plugin")   # el launcher la sustituye por su raíz
     payload = {"hook_event_name": "SessionStart", "source": "startup"}
-    rc, out, err = hook("session-context.sh", payload, env, cwd=str(proj))
+    rc, out, err = lanzador("session-context.sh", payload, env, cwd=str(proj), args=("--runtime=codex",), raiz=ROOT)
     assert rc == 0, err
-    assert "INDICE-DEL-REPO-DEL-PLUGIN" in _ctx(out) and "INSTALADA" not in _ctx(out), _ctx(out)
-    # sin el kit en el proyecto, el find sobre ~/.claude sigue siendo el respaldo
-    shutil.rmtree(proj / "agent-kits")
-    rc, out, _ = hook("session-context.sh", payload, env, cwd=str(proj))
-    assert rc == 0 and "INDICE-DE-LA-COPIA-INSTALADA" in _ctx(out)
-    # y CLAUDE_PLUGIN_ROOT sigue mandando sobre los dos
-    (del_repo).mkdir(parents=True)
-    (del_repo / "skill-index.py").write_text("print('INDICE-DEL-REPO-DEL-PLUGIN')\n", encoding="utf-8")
-    rc, out, _ = hook("session-context.sh", payload, env_de(proj, tmp_path), cwd=str(proj))
-    assert rc == 0 and _LISTADO_NATIVO in _ctx(out) and "INDICE-DEL-REPO" not in _ctx(out)
+    ctx = _ctx(out)
+    assert "Comandos:" in ctx and "/dev-cycle" in ctx, ctx
+    assert "INDICE-DEL-REPO" not in ctx and "INSTALADA" not in ctx, ctx
 
 
 # -------------------------------------------------------- implementer-guardrail ----
