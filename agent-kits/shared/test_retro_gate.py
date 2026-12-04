@@ -236,5 +236,20 @@ def test_flujo_completo_sin_retro_sigue_bloqueando_aunque_la_prosa_diga_via_rapi
     assert rg.veredicto(str(proj), str(carpeta))["exenta"] is False
 
 
+def test_via_rapida_sin_secciones_la_marca_va_antes_de_la_primera_tarea_y_no_como_campo_suyo():
+    texto = "---\ntasks: demo\nflujo: rapido\n---\n\n# Demo\n\n### T-01 — t\n\n- **Estado**: completado\n"
+    nuevo = rg.con_exencion(texto)
+    assert nuevo.index(MARCA) < nuevo.index("### T-01") and rg.con_exencion(nuevo) == nuevo
+    sin_titulos = "---\ntasks: demo\nflujo: rapido\n---\n\nSolo texto.\n"
+    assert rg.con_exencion(sin_titulos).rstrip("\n").endswith(MARCA)
+
+
+def test_via_rapida_se_lee_con_crlf_y_bom_y_no_con_frontmatter_sin_cerrar():
+    assert rg.es_via_rapida("\ufeff---\r\nflujo: rapido   # vía rápida\r\n---\r\n# Demo\r\n")
+    assert not rg.es_via_rapida("---\nflujo: rapido\n# sin cierre del frontmatter\n")
+    assert rg.exenta_registrada("---\r\nflujo: rapido\r\n---\r\n\r\n" + MARCA + "\r\n")
+    assert not rg.exenta_registrada("---\nflujo: completo\n---\n\n" + MARCA + "\n")
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main(["-q", __file__]))
