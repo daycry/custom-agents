@@ -3,10 +3,10 @@
   "edition": "2026-12-04",
   "language": "es",
   "pdf": "output/pdf/guia-resultados-calidad-custom-agents.pdf",
-  "pdf_sha256": "995bb7571dea0065f9b952437b22a20940a38a7cf100a0a10470a01a1ec512d4",
+  "pdf_sha256": "b9dc07e5b57b7c2d9dde74a4823b41600002df69ecf2dc1d1d2041d9297dc16e",
   "source_hash_method": "sha256-utf8-lf",
   "sources": {
-    "docs/guides/quality-playbook.md": "2bc287e6ffb93e56d56ad4fca0849f58266298905712d9a4f27f9cc737e9f6a3"
+    "docs/guides/quality-playbook.md": "301ca071aa03c4a2dd9a1e554f114569281cc95b90f396f3a0c1966a525884a0"
   },
   "workflows": 0,
   "diagrams": [
@@ -14,31 +14,31 @@
       "source": "docs/guides/quality-playbook.md",
       "index": 1,
       "sha256": "29263d91cc8bf167ee249b64b30ddcd0e0548ede190431b498f398e5f9e3d63d",
-      "png_sha256": "f292b7af7c980973258ea442da109e6f1471fce7a121f475ea8c6fd0bd568a9f"
+      "png_sha256": "3f778069e2b7413d165df469b5df83e5b1d8a3ca3d92efab279dff85f7d5a77c"
     },
     {
       "source": "docs/guides/quality-playbook.md",
       "index": 2,
       "sha256": "2045145ee8f7e24dc8dcd3dfc466b0e8f7ca72fb49e374af9d3217c3071894a1",
-      "png_sha256": "f8ccaab87922af0aae184d2269ca34445fc14e84e6a9efd32b640288eed6f915"
+      "png_sha256": "4623c537191edd6db350474b6920e0141be4f65a9a861f6cfaa76a3f863aaddc"
     },
     {
       "source": "docs/guides/quality-playbook.md",
       "index": 3,
       "sha256": "ac09b53b09df89a4958fb0a547214b1a2aa54d5204203bf109b55e601c14ab22",
-      "png_sha256": "a788571ba2acda545bcf7a70e9254ca8cf99dd81ae118f9a8bd8e6357a6afcbe"
+      "png_sha256": "3bab72cc69a8f6c4627ca15db0973b5240eb0372fbb2df6b8d8466c9e81e7f74"
     },
     {
       "source": "docs/guides/quality-playbook.md",
       "index": 4,
       "sha256": "c210643bfc7b09e3148d7db4cb1ecc6ee98669b7ef3ccebc3bd594e957e7846d",
-      "png_sha256": "3f46cc5e9d5031a776a1898cfd5075c820f5ead8cee1219fc8e4d8cd26cef248"
+      "png_sha256": "80415d23fbfce3d2f6e022d43b7a2a8070f2e2963ca8a62bec6b420cf22cdf86"
     },
     {
       "source": "docs/guides/quality-playbook.md",
       "index": 5,
       "sha256": "bba850af863a3dc27d35c3981372bad952b3652d994bcc6f6d759162201edf4a",
-      "png_sha256": "1bc146c41b42259c019f970414ea8e915c63afee26ce05ca4a36853e257e1c6f"
+      "png_sha256": "900c77ac4a83a26bab3de2a74c6e40b03a6be283bba55ed326610061ee1a9022"
     }
   ],
   "renderer": "Chromium; offline resources; pre-rendered Mermaid PNG; final JavaScript disabled"

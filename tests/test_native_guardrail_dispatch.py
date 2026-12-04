@@ -165,3 +165,15 @@ def test_fix3b_changelog_y_docs_dicen_que_commit_gpgsign_solo_vale_verdadero():
                        ("docs/FLOWS.md", "solo a verdadero"), ("docs/en/FLOWS.md", "only set to true")):
         assert "`commit.gpgsign` (" + marca + ")" in (ROOT / rel).read_text(encoding="utf-8"), rel
 
+
+
+def test_guides_describe_lite_as_a_subagents_preset_not_the_current_thread():
+    # Las guías de usuario dicen lo mismo que phase3-subagents.md: lite despacha un `implementer`
+    # fresco por tarea; un párrafo que lo nombre no puede decir que implementa en el hilo actual.
+    malos = []
+    for guia in sorted((ROOT / "docs").glob("**/guides/*.md")):
+        for parrafo in guia.read_text(encoding="utf-8").split("\n\n"):
+            plano = " ".join(parrafo.split()).lower()
+            if "lite" in plano and ("hilo actual" in plano or "current thread" in plano):
+                malos.append(f"{guia.relative_to(ROOT).as_posix()}: {plano[:80]}")
+    assert not malos, malos
