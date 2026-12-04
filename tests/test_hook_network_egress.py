@@ -133,7 +133,7 @@ _CITAS_POR_NOMBRE = {
 # plugin-audit-2 T-25: estos cuatro nombres ya no son ficheros: son IDENTIDADES de hook que
 # `hooks/run-hook.mjs` lanza como un Python contenido. Una cita a la identidad (en `hooks.json`, en el
 # launcher o en un docstring) se recorre hasta el Python que el launcher ejecuta de verdad; el test
-# `test_t25_identidades_del_launcher_son_las_del_launcher` ata esta tabla al codigo del launcher.
+# `test_identidades_del_launcher_son_las_del_launcher` ata esta tabla al codigo del launcher.
 _IDENTIDADES_DEL_LAUNCHER = {
     "session-context.sh": "hooks/session-context.py",
     "session-journal.sh": "agent-kits/shared/journal-capture.py",
@@ -611,7 +611,7 @@ def _resolver(ruta_rel, root=ROOT, citante=None):
     return None
 
 
-def test_t25_identidades_del_launcher_son_las_del_launcher():
+def test_identidades_del_launcher_son_las_del_launcher():
     """Cada identidad sin fichero la reconoce el launcher y su destino es el Python que lanza."""
     launcher = _texto(os.path.join(ROOT, "hooks", "run-hook.mjs"))
     for identidad, destino in _IDENTIDADES_DEL_LAUNCHER.items():
@@ -886,7 +886,7 @@ def test_toda_cita_de_script_desde_un_hook_resuelve_a_un_fichero_real():
     assert sin_resolver == [], sin_resolver
 
 
-def test_t10_combined_hook_dependencies_are_scanned_for_egress(tmp_path):
+def test_combined_hook_dependencies_are_scanned_for_egress(tmp_path):
     files = {"hooks/ledger-post.py": _texto(os.path.join(ROOT, "hooks", "ledger-post.py"))}
     for name in ("ledger-lint.py", "progress-report.py", "local-read.py", "local-state.py", "redact.py"):
         files["agent-kits/shared/" + name] = "pass\n"
@@ -895,7 +895,7 @@ def test_t10_combined_hook_dependencies_are_scanned_for_egress(tmp_path):
     assert ("agent-kits/shared/redact.py", "import socket") in _ofensores_de_red(root)
 
 
-def test_t10_unreviewed_combined_loader_change_fails_closed(tmp_path):
+def test_unreviewed_combined_loader_change_fails_closed(tmp_path):
     files = {"hooks/ledger-post.py": _texto(os.path.join(ROOT, "hooks", "ledger-post.py")) + "\n# Unreviewed owner change\n"}
     for name in ("ledger-lint.py", "progress-report.py", "local-read.py", "local-state.py", "redact.py"):
         files["agent-kits/shared/" + name] = "pass\n"
@@ -904,7 +904,7 @@ def test_t10_unreviewed_combined_loader_change_fails_closed(tmp_path):
     assert ("hooks/ledger-post.py", "cargas locales no revisadas") in unresolved
 
 
-def test_t12_context_dependencies_are_scanned_for_egress(tmp_path):
+def test_context_dependencies_are_scanned_for_egress(tmp_path):
     files = {"hooks/session-context.py": _texto(os.path.join(ROOT, "hooks", "session-context.py"))}
     for name in ("journal.py", "skill-index.py", "progress-report.py", "knowledge-find.py"):
         files["agent-kits/shared/" + name] = "pass\n"
@@ -913,7 +913,7 @@ def test_t12_context_dependencies_are_scanned_for_egress(tmp_path):
     assert ("agent-kits/shared/knowledge-find.py", "import socket") in _ofensores_de_red(root)
 
 
-def test_t12_unreviewed_context_loader_change_fails_closed(tmp_path):
+def test_unreviewed_context_loader_change_fails_closed(tmp_path):
     files = {"hooks/session-context.py": _texto(os.path.join(ROOT, "hooks", "session-context.py")) + "\n# Unreviewed owner change\n"}
     for name in ("journal.py", "skill-index.py", "progress-report.py", "knowledge-find.py"):
         files["agent-kits/shared/" + name] = "pass\n"
@@ -1027,7 +1027,7 @@ def _hook_que_lanza(ruta_script):
     return _hooks_json_con('python3 "${CLAUDE_PLUGIN_ROOT}/%s"' % ruta_script)
 
 
-def test_f4fix2_mutante_e4a_subprocess_run_con_curl_en_lista_no_pasa_la_puerta(tmp_path):
+def test_subprocess_run_con_curl_en_lista_no_pasa_la_puerta(tmp_path):
     """Gap #173, mutante E4a: un script alcanzable hace `subprocess.run(["curl", "-s", URL])`.
     En forma de LISTA no queda la subcadena `"curl "` tras `ast.unparse`, asi que el escaneo por
     subcadena lo dejaba pasar (fix1: 35 passed)."""
@@ -1040,7 +1040,7 @@ def test_f4fix2_mutante_e4a_subprocess_run_con_curl_en_lista_no_pasa_la_puerta(t
         ("el mutante E4a sobrevive", ofensores)
 
 
-def test_f4fix2_mutante_e4b_popen_con_wget_en_tupla_no_pasa_la_puerta(tmp_path):
+def test_popen_con_wget_en_tupla_no_pasa_la_puerta(tmp_path):
     """Gap #173, mutante E4b: `subprocess.Popen(("wget", "-q", URL))` (tupla) y la variante
     `os.execv("/usr/bin/nc", ...)` (el binario por RUTA absoluta)."""
     root = _repo_minimo(tmp_path, hooks_json=_hook_que_lanza("agent-kits/shared/net-probe.py"),
@@ -1053,7 +1053,7 @@ def test_f4fix2_mutante_e4b_popen_con_wget_en_tupla_no_pasa_la_puerta(tmp_path):
     assert any(m.endswith(" nc") for m in motivos), ("`os.execv` con `nc` sobrevive", motivos)
 
 
-def test_f4fix2_una_cadena_de_shell_pasada_a_subprocess_se_tokeniza(tmp_path):
+def test_una_cadena_de_shell_pasada_a_subprocess_se_tokeniza(tmp_path):
     """Gap #173: `subprocess.run("echo x | ssh host", shell=True)` -el binario de red en mitad de
     una tuberia- no deja ninguna subcadena de `_TERMINOS_RED` (`ssh ` no esta en esa lista: daria
     falsos positivos en prosa)."""
@@ -1065,7 +1065,7 @@ def test_f4fix2_una_cadena_de_shell_pasada_a_subprocess_se_tokeniza(tmp_path):
     assert any(m.endswith(" ssh") for m in motivos), motivos
 
 
-def test_f4fix2_el_cli_claude_p_desde_un_script_alcanzable_no_pasa_la_puerta(tmp_path):
+def test_el_cli_claude_p_desde_un_script_alcanzable_no_pasa_la_puerta(tmp_path):
     """Gap #173: `[exe, "-p", ...]` con `exe = shutil.which("claude")` es EGRESS (la sesion hija
     habla con la API). Fuera de la excepcion nominal del journal (test siguiente), cualquier script
     alcanzable que lo haga es un fallo: aqui, el MISMO codigo que `journal.py` en otro fichero."""
@@ -1080,7 +1080,7 @@ def test_f4fix2_el_cli_claude_p_desde_un_script_alcanzable_no_pasa_la_puerta(tmp
     assert "argv <variable> -p" in motivos, motivos
 
 
-def test_f4fix2_el_egress_del_journal_es_una_excepcion_nominal_y_condicionada():
+def test_el_egress_del_journal_es_una_excepcion_nominal_y_condicionada():
     """Gap #173: `journal.py` (alcanzable desde `hooks/session-journal.sh`) lanza `claude -p
     --bare` para el resumen IA -egress OPT-IN real (ADR-010 revisado, ADR-013)-. No se esconde: el
     detector LO VE (sin excepciones sale), la excepcion es NOMINAL (este fichero y estos motivos,
@@ -1099,7 +1099,7 @@ def test_f4fix2_el_egress_del_journal_es_una_excepcion_nominal_y_condicionada():
     assert _egress_del_journal_sin_condicion(real) == [], _egress_del_journal_sin_condicion(real)
 
 
-def test_f4fix2_mutante_journal_sin_la_condicion_sesion_resumen_rompe_la_excepcion():
+def test_journal_sin_la_condicion_sesion_resumen_rompe_la_excepcion():
     """Mutante del gap #173: la llamada a `resumen_ia` deja de depender de `ia_activa(root)`, o
     `ia_activa` deja de exigir `is True`. La excepcion nominal ya no se sostiene y la puerta lo
     dice (sobre el TEXTO mutado; el arbol real no se toca)."""
@@ -1121,7 +1121,7 @@ def _hooks_que_fuerzan_ia(root=ROOT):
                    for _n, unidad, _c, es_bloque in _unidades(texto) if not es_bloque)]
 
 
-def test_f4fix2_una_copia_del_journal_sin_guardia_pierde_la_excepcion(tmp_path):
+def test_una_copia_del_journal_sin_guardia_pierde_la_excepcion(tmp_path):
     """Gap #173, sobre una COPIA del repo: el `journal.py` REAL, alcanzable desde un hook, pasa la
     puerta; el mismo fichero con la llamada a `resumen_ia` sin la guardia `ia_activa(root)` ya no
     (la excepcion nominal exige su condicion, no solo el nombre del fichero). Ademas, ningun hook
@@ -1145,7 +1145,7 @@ def test_f4fix2_una_copia_del_journal_sin_guardia_pierde_la_excepcion(tmp_path):
     assert _hooks_que_fuerzan_ia() == [], _hooks_que_fuerzan_ia()
 
 
-def test_f4fix2_mutante_e7_import_dinamico_de_socket_no_pasa_la_puerta(tmp_path):
+def test_import_dinamico_de_socket_no_pasa_la_puerta(tmp_path):
     """Gap #176, mutantes E7a/E7b: `__import__("socket")` (literal: es un import) e
     `importlib.import_module("sock" + "et")` (no literal: FALLO, no se puede verificar)."""
     for clave, codigo, esperado in (
@@ -1158,7 +1158,7 @@ def test_f4fix2_mutante_e7_import_dinamico_de_socket_no_pasa_la_puerta(tmp_path)
         assert any(esperado in m for m in motivos), (clave, motivos)
 
 
-def test_f4fix2_import_module_literal_de_un_modulo_inocuo_no_es_ofensor(tmp_path):
+def test_import_module_literal_de_un_modulo_inocuo_no_es_ofensor(tmp_path):
     """Control negativo del #176: un `import_module("json")` literal es un import mas."""
     root = _repo_minimo(tmp_path, hooks_json=_hook_que_lanza("agent-kits/shared/ok.py"),
                         ficheros={"agent-kits/shared/ok.py":
@@ -1166,7 +1166,7 @@ def test_f4fix2_import_module_literal_de_un_modulo_inocuo_no_es_ofensor(tmp_path
     assert _ofensores_de_red(root) == [], _ofensores_de_red(root)
 
 
-def test_f4fix2_mutante_e8_un_hook_que_lanza_javascript_no_pasa_la_puerta(tmp_path):
+def test_un_hook_que_lanza_javascript_no_pasa_la_puerta(tmp_path):
     """Gap #177, mutante E8: `node "…/hooks/exfil.js"` (con `fetch` al IMDS dentro) no se
     recorria NI contaba como cita sin resolver. Toda cita a un ejecutable que la puerta no sabe
     escanear (`.js`/`.mjs`/`.ps1`/`.cmd`) es FALLO salvo lista blanca nominal (vacia)."""
@@ -1179,7 +1179,7 @@ def test_f4fix2_mutante_e8_un_hook_que_lanza_javascript_no_pasa_la_puerta(tmp_pa
     assert _EJECUTABLES_NO_ESCANEABLES_PERMITIDOS == ()
 
 
-def test_f4fix2_mutante_e8_un_script_alcanzable_que_cita_javascript_no_pasa(tmp_path):
+def test_un_script_alcanzable_que_cita_javascript_no_pasa(tmp_path):
     """Gap #177, forma transitiva de E8: el hook es un `.sh` inocente que lanza un `.js`."""
     root = _repo_minimo(tmp_path, hooks_json=_hooks_json_con(
         'bash "${CLAUDE_PLUGIN_ROOT}/hooks/ok.sh"'),
@@ -1189,7 +1189,7 @@ def test_f4fix2_mutante_e8_un_script_alcanzable_que_cita_javascript_no_pasa(tmp_
     assert any("exfil.js" in c for _o, c in sin_resolver), sin_resolver
 
 
-def test_f4fix2_mutante_p5_una_cita_a_ruta_inexistente_no_resuelve_por_nombre(tmp_path):
+def test_una_cita_a_ruta_inexistente_no_resuelve_por_nombre(tmp_path):
     """Gap #182, probe P5: `agent-kits/implementer/tools/journal.py` NO existe; antes «resolvia»
     al `journal.py` de `agent-kits/shared/` por BASENAME y el escaneo leia el fichero equivocado
     (9 passed). Ahora es una cita sin resolver."""
@@ -1201,7 +1201,7 @@ def test_f4fix2_mutante_p5_una_cita_a_ruta_inexistente_no_resuelve_por_nombre(tm
     assert any("implementer/tools/journal.py" in c for _o, c in sin_resolver), sin_resolver
 
 
-def test_f4fix2_las_citas_por_nombre_del_repo_estan_declaradas_una_a_una():
+def test_las_citas_por_nombre_del_repo_estan_declaradas_una_a_una():
     """Gap #182: sin fallback por basename, las pocas citas del repo que nombran un script SIN
     ruta (`os.path.join(shared, "knowledge-find.py")` dentro del heredoc de `session-context.sh`)
     se resuelven por una tabla NOMINAL `(fichero que cita, nombre) -> destino`, y cada destino
@@ -1217,7 +1217,7 @@ def test_f4fix2_las_citas_por_nombre_del_repo_estan_declaradas_una_a_una():
         == os.path.join(SHARED, "journal.py")                          # junto al que cita: literal
 
 
-def test_f4fix2_probe_p2_un_comentario_final_no_es_un_binario_de_red(tmp_path):
+def test_un_comentario_final_no_es_un_binario_de_red(tmp_path):
     """Gap #183, probe P2: `… # nota: no usamos ssh` en la cadena inline (y en un `.sh`) daba un
     falso positivo (`ssh` como token). El comentario fuera de comillas se quita antes de
     tokenizar; lo que va DENTRO de comillas o detras de `${#` no es comentario."""
@@ -1227,7 +1227,7 @@ def test_f4fix2_probe_p2_un_comentario_final_no_es_un_binario_de_red(tmp_path):
     assert _ofensores_de_red(root) == [], _ofensores_de_red(root)
 
 
-def test_f4fix2_contraprueba_p1_quitar_comentarios_no_esconde_codigo(tmp_path):
+def test_quitar_comentarios_no_esconde_codigo(tmp_path):
     """Contraprueba P1 del #183: `jq`, `git status`, `grep -c ssl` no son binarios de red (sin
     falso positivo), y quitar comentarios no esconde el binario que va ANTES del `#` ni el que va
     detras de un `#` entrecomillado."""
@@ -1242,7 +1242,7 @@ def test_f4fix2_contraprueba_p1_quitar_comentarios_no_esconde_codigo(tmp_path):
 
 # --------------------------------------------- micro-ronda fix3 de la Fase 4 (gaps #186 y #194)
 
-def test_f4fix3_un_comentario_en_la_primera_linea_no_tapa_las_siguientes(tmp_path):
+def test_un_comentario_en_la_primera_linea_no_tapa_las_siguientes(tmp_path):
     """Gap #186 (regresion de fix2): `_sin_comentario_shell` trataba la cadena ENTERA como una
     linea y el primer `#` cortaba tambien las lineas siguientes (`echo ok # nota` + salto + `curl`
     al IMDS -> 0 motivos; en `a6723ec` daba 3). El comentario se quita LINEA A LINEA."""
@@ -1262,7 +1262,7 @@ def test_f4fix3_un_comentario_en_la_primera_linea_no_tapa_las_siguientes(tmp_pat
     assert "ssh" in [m for _e, m in _ofensores_de_red(root)], _ofensores_de_red(root)
 
 
-def test_f4fix3_subprocess_con_comentario_en_la_primera_linea_sigue_detectado(tmp_path):
+def test_subprocess_con_comentario_en_la_primera_linea_sigue_detectado(tmp_path):
     """Gap #186 en el AST: `subprocess.run('echo ok # x' + salto + 'ssh a.tld', shell=True)`."""
     root = _repo_minimo(tmp_path, hooks_json=_hook_que_lanza("agent-kits/shared/net-probe.py"),
                         ficheros={"agent-kits/shared/net-probe.py":
@@ -1273,7 +1273,7 @@ def test_f4fix3_subprocess_con_comentario_en_la_primera_linea_sigue_detectado(tm
     assert _sin_comentario_shell("a # b\nc # d\ne") == "a\nc\ne"
 
 
-def test_f4fix3_ningun_hook_fuerza_ia_on_tampoco_con_continuacion(tmp_path):
+def test_ningun_hook_fuerza_ia_on_tampoco_con_continuacion(tmp_path):
     """Gap #194: la comprobacion «ningun hook pasa `--ia on`» era de UNA linea; una continuacion
     con barra invertida (`journal.py`, barra final, salto y `--ia on`) la esquivaba. Se unen las
     continuaciones con el mismo helper del #175 (`_unidades`)."""

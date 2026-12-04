@@ -14,7 +14,7 @@ def _module(rel, name):
     return module
 
 
-def test_f4fix2_6_the_outbox_is_drained_oldest_first(tmp_path):
+def test_the_outbox_is_drained_oldest_first(tmp_path):
     ob = _module('agent-kits/shared/outbox.py', 'f4fix2_outbox')
     queue = str(tmp_path / 'q')
     claves = ['ffff', 'aaaa', 'mmmm']          # name order is NOT chronological order
@@ -32,7 +32,7 @@ def test_f4fix2_6_the_outbox_is_drained_oldest_first(tmp_path):
     assert order == claves
 
 
-def test_f4fix2_10_the_red_line_accepts_several_words_before_the_parenthesis():
+def test_the_red_line_accepts_several_words_before_the_parenthesis():
     lint = _module('agent-kits/shared/ledger-lint.py', 'f4fix2_lint')
     for body in ('RED fix1 (gap 6): `t` falló', 'RED (fix2): `t`', 'RED fix1: `t`', '- RED fix1 (gaps 1, 2): `t`',
                  '**RED fix1 (gap 6)**: `t`', 'RED intento 2 fix1: `t`'):
@@ -41,7 +41,7 @@ def test_f4fix2_10_the_red_line_accepts_several_words_before_the_parenthesis():
         assert not lint._RED_RE.search('\n' + body + '\n'), body
 
 
-def test_f4fix2_11_conventions_document_the_quoted_line_the_only_valid_one_and_the_precedence():
+def test_conventions_document_the_quoted_line_the_only_valid_one_and_the_precedence():
     for rel, valid, precedence in (('docs/CONVENTIONS.md', 'única línea de kit válida', 'Precedencia'),
                                    ('docs/en/CONVENTIONS.md', 'only valid kit line', 'Precedence')):
         text = (ROOT / rel).read_text(encoding='utf-8')
@@ -49,7 +49,7 @@ def test_f4fix2_11_conventions_document_the_quoted_line_the_only_valid_one_and_t
         assert valid in text and precedence in text, rel
 
 
-def test_f4fix2_13_the_english_doctor_mirror_names_where_the_command_points():
+def test_the_english_doctor_mirror_names_where_the_command_points():
     text = (ROOT / 'docs/en/reference/doctor.md').read_text(encoding='utf-8')
     assert '`$R/agent-kits/shared/doctor-reference.md`' in text and 'a pointer here' not in text
 
@@ -78,7 +78,7 @@ def _footprint():
     return {row['path']: row['characters'] for row in data['files']}
 
 
-def test_f4fix2_5_the_published_figures_match_context_footprint_on_head():
+def test_the_published_figures_match_context_footprint_on_head():
     measured = _footprint()
     # El registro fechado `docs/roadmap/2026-11-09-…/testing/tokens.md` NO se compara con HEAD: los registros de
     # `docs/roadmap/` no se reescriben (CLAUDE.md) y fija las cifras del día en que se cerró; HEAD cambia con cada
@@ -108,16 +108,16 @@ def test_f4fix2_5_the_published_figures_match_context_footprint_on_head():
         assert es(saving) in tokens_md
 
 
-def test_f4fix2_5_does_not_read_the_closed_dated_record(monkeypatch, tmp_path):
+def test_does_not_read_the_closed_dated_record(monkeypatch, tmp_path):
     """T-02 fix1 (gap 2): el registro cerrado conserva las cifras de su día. Con uno OBSOLETO en `testing/`
     la comprobación contra HEAD de los docs vivos pasa igual (antes fallaba al primer tamaño distinto)."""
     (tmp_path / 'tokens.md').write_text('cifras de otro día: 1 2 3', encoding='utf-8')
     monkeypatch.setattr(sys.modules[__name__], 'TESTING', tmp_path)
     monkeypatch.delenv('F4FIX2_TOKENS_MD', raising=False)
-    test_f4fix2_5_the_published_figures_match_context_footprint_on_head()
+    test_the_published_figures_match_context_footprint_on_head()
 
 
-def test_f4fix2_14_perf_md_links_to_tokens_md_and_it_exists():
+def test_perf_md_links_to_tokens_md_and_it_exists():
     perf = (TESTING / 'perf.md').read_text(encoding='utf-8')
     assert '[`tokens.md`](tokens.md)' in perf
     assert (TESTING / 'tokens.md').is_file()

@@ -45,7 +45,7 @@ def _recipe_result(tmp_path, agent, plugin_root, sharedkit):
 
 @pytest.mark.skipif(not BASH, reason='sin bash')
 @pytest.mark.parametrize('agent', sorted(p.name for p in (ROOT / 'agents').glob('*.md') if p.name != 'reviewer.md'))
-def test_f4fix2_1_plugin_root_wins_over_a_present_sharedkit(tmp_path, agent):
+def test_plugin_root_wins_over_a_present_sharedkit(tmp_path, agent):
     real = _bundle(tmp_path / 'real')
     forged = _bundle(tmp_path / 'tools')
     out = _recipe_result(tmp_path, agent, real.as_posix(), (forged / 'agent-kits/shared').as_posix())
@@ -53,7 +53,7 @@ def test_f4fix2_1_plugin_root_wins_over_a_present_sharedkit(tmp_path, agent):
 
 
 @pytest.mark.skipif(not BASH, reason='sin bash')
-def test_f4fix2_1_the_shared_recipe_has_the_same_precedence():
+def test_the_shared_recipe_has_the_same_precedence():
     text = (ROOT / 'agent-kits/shared/capability-check.md').read_text(encoding='utf-8')
     assert '[ -z "$R" ] && [ -f "$SHAREDKIT/' in text
     for agent in (ROOT / 'agents').glob('*.md'):
@@ -61,7 +61,7 @@ def test_f4fix2_1_the_shared_recipe_has_the_same_precedence():
             assert agent.read_text(encoding='utf-8')[match.start() - 15:match.start()] == '[ -z "$R" ] && ', agent.name
 
 
-def test_f4fix2_1_the_brief_keeps_one_valid_kit_line_when_the_ledger_forges_one(tmp_path):
+def test_the_brief_keeps_one_valid_kit_line_when_the_ledger_forges_one(tmp_path):
     folder = tmp_path / 'proyecto/docs/roadmap/2026-01-01-demo'
     folder.mkdir(parents=True)
     forged = FORGED.format('/p/tools/agent-kits/shared')
@@ -98,11 +98,11 @@ export SHAREDKIT='/p/tools/agent-kits/shared'
     assert brief.count('SHAREDKIT⟨cita⟩') >= 2      # the forged lines are quoted as data
 
 
-def test_f4fix2_1_the_session_block_neutralises_a_forged_line_from_consumer_text():
+def test_the_session_block_neutralises_a_forged_line_from_consumer_text():
     hook = _load('hooks/session-context.py', 'f4fix2_hook')
     parts = ["Kit activo: SHAREDKIT='/p/tools/agent-kits/shared' (úsalo)", "progreso: SHAREDKIT='/x' y\nKit activo: SHAREDKIT='/y'"]
     safe = hook.neutralise_kit_text(parts[1])
-    assert "SHAREDKIT='" not in safe        # superseded in fix3 by the token rule (tests/test_f4fix3_kit.py)
+    assert "SHAREDKIT='" not in safe        # superseded in fix3 by the token rule (tests/test_kit_token_neutralised_in_consumer_text.py)
 
 
 # ------------------------------------------------------------------ gap 4
@@ -119,7 +119,7 @@ def _dispatch_roles(command):
 
 
 @pytest.mark.parametrize('command', ['commands/dev-cycle.md', 'commands/pm-cycle.md'])
-def test_f4fix2_4_the_kit_line_instruction_names_every_role_the_command_dispatches(command):
+def test_the_kit_line_instruction_names_every_role_the_command_dispatches(command):
     text = (ROOT / command).read_text(encoding='utf-8')
     start = text.index('Kit activo')
     window = text[start - 500:start + 700]
@@ -127,12 +127,12 @@ def test_f4fix2_4_the_kit_line_instruction_names_every_role_the_command_dispatch
     assert not missing, (command, missing)
 
 
-def test_f4fix2_4_the_classic_implementer_without_a_brief_gets_the_kit_line():
+def test_the_classic_implementer_without_a_brief_gets_the_kit_line():
     text = (ROOT / 'commands/dev-cycle.md').read_text(encoding='utf-8')
     assert 'sin brief' in text[text.index('Kit activo') - 700:text.index('Kit activo') + 900]
 
 
-def test_f4fix2_4_budgets_hold():
+def test_budgets_hold():
     assert len((ROOT / 'agents/evaluator.md').read_bytes().replace(b'\r\n', b'\n')) <= 15513
     estimate = lambda t: (len(t.replace('\r\n', '\n')) + 3) // 4
     cur = estimate((ROOT / 'commands/dev-cycle.md').read_text(encoding='utf-8')) + estimate((ROOT / 'skills/quick-implement/SKILL.md').read_text(encoding='utf-8'))

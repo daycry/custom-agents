@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests'))
 
 
-def test_f4fix1_8_the_red_line_is_recognised_in_its_real_shapes():
+def test_the_red_line_is_recognised_in_its_real_shapes():
     spec = importlib.util.spec_from_file_location('f4fix1_lint', ROOT / 'agent-kits/shared/ledger-lint.py')
     lint = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(lint)
@@ -27,7 +27,7 @@ def _journal():
     return module
 
 
-def test_f4fix1_9_a_late_replay_from_the_queue_does_not_claim_the_current_initiative(tmp_path):
+def test_a_late_replay_from_the_queue_does_not_claim_the_current_initiative(tmp_path):
     import time
     journal = _journal()
     journal.iniciativa_activa = lambda root: 'demo'
@@ -39,7 +39,7 @@ def test_f4fix1_9_a_late_replay_from_the_queue_does_not_claim_the_current_initia
     assert 'regla_iniciativa' not in late      # not cited as the history of any initiative
 
 
-def test_f4fix1_4_the_doctor_notes_travel_with_every_runtime():
+def test_the_doctor_notes_travel_with_every_runtime():
     import re
     note = 'agent-kits/shared/doctor-reference.md'
     assert (ROOT / note).is_file()
@@ -63,7 +63,7 @@ def _sentences(path, start, end):
     return [s for s in re.split(r'(?<=[.!?])\s+', ' '.join(block.split())) if s]
 
 
-def test_f4fix1_15_the_declared_growth_is_not_one_long_nested_sentence():
+def test_the_declared_growth_is_not_one_long_nested_sentence():
     for path, start, end in (('docs/TOKEN-EFFICIENCY.md', 'Lo que sube se declara', '## Evitar contexto'),
                              ('docs/en/TOKEN-EFFICIENCY.md', 'What grows is declared', '## Tool results')):
         for sentence in _sentences(path, start, end):
@@ -71,7 +71,7 @@ def test_f4fix1_15_the_declared_growth_is_not_one_long_nested_sentence():
             assert sentence.count('«') <= 2, (path, sentence)
 
 
-def test_f4fix1_16_the_cache_is_not_attributed_to_codex():
+def test_the_cache_is_not_attributed_to_codex():
     ledger = (ROOT / 'docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md').read_text(encoding='utf-8')
     block = ledger[ledger.index('### T-20'):ledger.index('### T-21')]
     line = next(l for l in block.splitlines() if l.startswith('- **Changelog**'))
@@ -82,6 +82,6 @@ def test_f4fix1_16_the_cache_is_not_attributed_to_codex():
         assert bullet.index('Codex') > bullet.index('Agent'), changelog   # Codex only in the delegation clause
 
 
-def test_f4fix1_13_the_quick_path_margin_deviation_is_recorded():
+def test_the_quick_path_margin_deviation_is_recorded():
     ledger = (ROOT / 'docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md').read_text(encoding='utf-8')
     assert '6.158 → 6.066' in ledger

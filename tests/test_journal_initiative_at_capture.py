@@ -61,11 +61,11 @@ def _scenario(tmp_path, age_hours, **kw):
     return project, envelope
 
 
-# The two end-to-end tests of the scan-at-capture design were replaced in fix3 (tests/test_f4fix3_journal.py):
+# The two end-to-end tests of the scan-at-capture design were replaced in fix3 (tests/test_journal_single_current_initiative_rule.py):
 # the capture stores only the open marker and the single rule decides at replay.
 
 
-def test_f4fix2_2_an_old_envelope_without_initiative_uses_the_longer_threshold(tmp_path):
+def test_an_old_envelope_without_initiative_uses_the_longer_threshold(tmp_path):
     (tmp_path / 'a').mkdir()
     (tmp_path / 'b').mkdir()
     recent, _ = _scenario(tmp_path / 'a', 14, strip_initiative=True)
@@ -74,7 +74,7 @@ def test_f4fix2_2_an_old_envelope_without_initiative_uses_the_longer_threshold(t
     assert mark(recent) and not mark(old)
 
 
-def test_f4fix2_2_the_startup_block_says_when_it_omits_history(tmp_path):
+def test_the_startup_block_says_when_it_omits_history(tmp_path):
     project, _ = _scenario(tmp_path, 30, strip_initiative=True)
     # the unattributed entry belongs to the initiative named in its file, not to the current one: list by that slug
     entries = [p for p in (project / 'docs/knowledge/journal').glob('*.md') if p.name != 'README.md']

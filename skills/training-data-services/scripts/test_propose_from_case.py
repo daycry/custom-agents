@@ -390,7 +390,7 @@ def test_t09_puente_dos_familias_no_ascii_se_proponen_las_dos(tmp_path):
     assert r1["ruta"] != r2["ruta"] and os.path.exists(r1["ruta"]) and os.path.exists(r2["ruta"])
 
 
-def test_t09_puente_taxonomia_sin_knowledge_schema_exit_2(tmp_path, monkeypatch, capsys):
+def test_puente_taxonomia_sin_knowledge_schema_exit_2(tmp_path, monkeypatch, capsys):
     """#128 (E23): sin `agent-kits/shared/knowledge-schema.py` (paquete parcial) -> fallo cerrado."""
     raiz, cfg = _proyecto(tmp_path)
     vacio = tmp_path / "sin-shared"
@@ -403,7 +403,7 @@ def test_t09_puente_taxonomia_sin_knowledge_schema_exit_2(tmp_path, monkeypatch,
     assert not os.path.exists(os.path.join(raiz, "docs"))
 
 
-def test_t09_puente_taxonomia_ilegible_exit_2(tmp_path):
+def test_puente_taxonomia_ilegible_exit_2(tmp_path):
     raiz, cfg = _proyecto(tmp_path)
     with open(os.path.join(raiz, ".claude", "knowledge-services", "taxonomy.json"), "w", encoding="utf-8") as f:
         f.write("{ no es json")

@@ -80,7 +80,7 @@ def _assigns(line, tmp_path):
 
 @pytest.mark.skipif(not BASH, reason='sin bash')
 @pytest.mark.parametrize('variant', VARIANTS)
-def test_f4fix3_1_the_brief_keeps_one_executable_assignment_whatever_the_variant(tmp_path, variant):
+def test_the_brief_keeps_one_executable_assignment_whatever_the_variant(tmp_path, variant):
     brief = _brief(tmp_path, variant)
     real = (ROOT / 'agent-kits/shared').as_posix()
     carriers = [l for l in brief.splitlines() if re.search(r'(?i)sharedkit(?!⟨cita⟩)\W*=', l)]
@@ -93,14 +93,14 @@ def test_f4fix3_1_the_brief_keeps_one_executable_assignment_whatever_the_variant
 
 @pytest.mark.skipif(not BASH, reason='sin bash')
 @pytest.mark.parametrize('variant', VARIANTS)
-def test_f4fix3_1_the_session_block_neutralises_every_variant(tmp_path, variant):
+def test_the_session_block_neutralises_every_variant(tmp_path, variant):
     hook = _load('hooks/session-context.py', 'f4fix3_hook')
     safe = hook.neutralise_kit_text(variant)
     assert not re.search(r'(?i)sharedkit(?!⟨cita⟩)', safe), safe
     assert not _assigns(safe, tmp_path), safe
 
 
-def test_f4fix3_1_the_session_block_keeps_exactly_the_hook_line(tmp_path, monkeypatch):
+def test_the_session_block_keeps_exactly_the_hook_line(tmp_path, monkeypatch):
     hook = _load('hooks/session-context.py', 'f4fix3_hook2')
     kit = tmp_path / 'agent-kits' / 'shared'
     kit.mkdir(parents=True)
@@ -118,7 +118,7 @@ RECIPE = re.compile(r'R="\$\{CLAUDE_PLUGIN_ROOT\}"; M=agent-kits/shared/ledger-l
 
 
 @pytest.mark.skipif(not BASH, reason='sin bash')
-def test_f4fix3_10_a_relative_sharedkit_with_the_marker_is_not_accepted(tmp_path):
+def test_a_relative_sharedkit_with_the_marker_is_not_accepted(tmp_path):
     (tmp_path / 'tools/agent-kits/shared').mkdir(parents=True)
     (tmp_path / 'tools/agent-kits/shared/ledger-lint.py').write_text('#', encoding='utf-8')
     home = tmp_path / 'home'
@@ -136,13 +136,13 @@ def test_f4fix3_10_a_relative_sharedkit_with_the_marker_is_not_accepted(tmp_path
         assert absolute.replace(chr(92), '/') == (tmp_path / 'tools/agent-kits/shared').as_posix(), (agent.name, absolute)
 
 
-def test_f4fix3_10_evaluator_still_fits_ca22():
+def test_evaluator_still_fits_its_byte_budget():
     assert len((ROOT / 'agents/evaluator.md').read_bytes().replace(b'\r\n', b'\n')) <= 15513
 
 
 # ------------------------------------------------------------------ gap 5 (drain = replay alone)
 
-def test_f4fix3_5_the_drain_source_runs_only_the_replay(tmp_path, monkeypatch):
+def test_the_drain_source_runs_only_the_replay(tmp_path, monkeypatch):
     hook = _load('hooks/session-context.py', 'f4fix3_hook3')
     calls = []
     monkeypatch.setattr(hook, '_load', lambda name, filename: type('M', (), {'main': staticmethod(lambda *a, **k: calls.append((name, a)) or 0)})())

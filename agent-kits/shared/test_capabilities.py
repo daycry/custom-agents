@@ -347,7 +347,7 @@ def test_cli_lista_training(capsys, tmp_path):
     assert "training" in capsys.readouterr().out
 
 
-def test_f1fix1_gap02_training_root_en_docs_knowledge_absoluto_o_capitalizado_es_error(tmp_path):
+def test_training_root_en_docs_knowledge_absoluto_o_capitalizado_es_error(tmp_path):
     """gap #2: `capabilities` valida con la raiz del PROYECTO (via `cargar_config(root)`), asi que
     un `root` absoluto o con otra capitalizacion dentro de `<proyecto>/docs/knowledge/` es error."""
     root = str(tmp_path)

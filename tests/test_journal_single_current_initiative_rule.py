@@ -68,13 +68,13 @@ def _rule(project):
     return pr.iniciativa_vigente(str(project))
 
 
-def test_f4fix3_2_capture_reads_no_ledger_and_scans_no_roadmap():
+def test_capture_reads_no_ledger_and_scans_no_roadmap():
     source = (KIT / 'journal-capture.py').read_text(encoding='utf-8')
     assert '_iniciativa_al_capturar' not in source and 'scandir' not in source
     assert 'tasks.md' not in source
 
 
-def test_f4fix3_2_without_a_marker_the_single_rule_decides_at_0_2_and_14_hours(tmp_path):
+def test_without_a_marker_the_single_rule_decides_at_0_2_and_14_hours(tmp_path):
     scenarios = {
         'state in the table': lambda p: (_ledger(p, '2026-01-01-vieja', 'en-progreso', mtime=NOW - 100),
                                          _ledger(p, '2026-01-02-actual', table_estado='en-progreso', mtime=NOW)),
@@ -94,7 +94,7 @@ def test_f4fix3_2_without_a_marker_the_single_rule_decides_at_0_2_and_14_hours(t
             assert 'regla_iniciativa: "vigente"' in text, (name, hours)
 
 
-def test_f4fix3_2_an_open_marker_is_the_initiative_even_if_the_work_moves_before_the_replay(tmp_path):
+def test_an_open_marker_is_the_initiative_even_if_the_work_moves_before_the_replay(tmp_path):
     project = tmp_path / 'm'
     project.mkdir()
     _ledger(project, '2026-01-01-alfa', 'en-progreso', mtime=NOW)
@@ -107,7 +107,7 @@ def test_f4fix3_2_an_open_marker_is_the_initiative_even_if_the_work_moves_before
     assert 'iniciativa: "alfa"' in text and 'regla_iniciativa: "vigente"' in text
 
 
-def test_f4fix3_2_a_folder_with_accent_or_space_goes_to_the_single_rule_not_to_dead_letter(tmp_path):
+def test_a_folder_with_accent_or_space_goes_to_the_single_rule_not_to_dead_letter(tmp_path):
     for folder in ('2026-01-01-ñandú', '2026-01-01-mi plan'):
         project = tmp_path / ('p' + str(abs(hash(folder))))
         project.mkdir()
@@ -118,7 +118,7 @@ def test_f4fix3_2_a_folder_with_accent_or_space_goes_to_the_single_rule_not_to_d
         assert f'iniciativa: "{_rule(project)}"' in text, (folder, text)
 
 
-def test_f4fix3_2_an_old_envelope_with_an_invalid_slug_is_not_dead_lettered(tmp_path):
+def test_an_old_envelope_with_an_invalid_slug_is_not_dead_lettered(tmp_path):
     project = tmp_path / 'old'
     project.mkdir()
     _ledger(project, '2026-01-01-alfa', 'en-progreso', mtime=NOW)
@@ -135,7 +135,7 @@ def test_f4fix3_2_an_old_envelope_with_an_invalid_slug_is_not_dead_lettered(tmp_
     assert any('iniciativa' in str(a) for a in replay['avisos']), replay
 
 
-def test_f4fix3_2_capture_does_no_per_initiative_work_with_one_or_five_hundred_initiatives(tmp_path, monkeypatch):
+def test_capture_does_no_per_initiative_work_with_one_or_five_hundred_initiatives(tmp_path, monkeypatch):
     """The real property, without a clock: the teardown never lists or opens anything under docs/roadmap, whatever
     the number of initiatives, and both sides really write an envelope (a project without plugin trace would return early)."""
     import builtins

@@ -12,7 +12,7 @@ def _lint():
     return module
 
 
-def test_f4fix3_6_prose_that_denies_the_red_is_not_evidence():
+def test_prose_that_denies_the_red_is_not_evidence():
     lint = _lint()
     for body in ('RED no observado: el test no existía', 'RED sin observar: prosa', 'RED todavía no: pendiente',
                  '- RED nunca falló: ya pasaba', 'RED aún no (gap 6): luego', '**RED no observado**: x', 'RED ni siquiera: x'):
@@ -29,14 +29,14 @@ def _block(tid, nxt):
     return text[text.index(f'### {tid} —'):text.index(f'### {nxt} —')] if nxt else text[text.index(f'### {tid} —'):]
 
 
-def test_f4fix3_8_token_efficiency_describes_the_recipe_as_it_is():
+def test_token_efficiency_describes_the_recipe_as_it_is():
     for rel, old, new in (('docs/TOKEN-EFFICIENCY.md', 'respeta esa', 'sin `CLAUDE_PLUGIN_ROOT`'),
                           ('docs/en/TOKEN-EFFICIENCY.md', 'honours that path', 'without `CLAUDE_PLUGIN_ROOT`')):
         text = (ROOT / rel).read_text(encoding='utf-8')
         assert old not in text and new in text, rel
 
 
-def test_f4fix3_9_archivos_name_the_files_the_fix_cycles_touched():
+def test_archivos_name_the_files_the_fix_cycles_touched():
     assert 'agent-kits/shared/outbox.py' in _block('T-20', 'T-21').split('**Criterios')[0]
     t21 = _block('T-21', None).split('**Criterios')[0]
     for name in ('agent-kits/shared/journal-capture.py', 'agent-kits/shared/progress-report.py'):

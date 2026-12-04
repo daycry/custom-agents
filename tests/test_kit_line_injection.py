@@ -41,7 +41,7 @@ def _run_assignment(tmp_path, line, expected):
 
 @pytest.mark.skipif(not BASH, reason='sin bash')
 @pytest.mark.parametrize('name', HOSTILE)
-def test_f4fix1_1_the_hook_line_is_inert_in_bash(tmp_path, name):
+def test_the_hook_line_is_inert_in_bash(tmp_path, name):
     hook = _module('hooks/session-context.py', 'f4fix1_hook')
     path = f'/opt/{name}/agent-kits/shared'
     _run_assignment(tmp_path, hook.kit_line(path), path)
@@ -49,20 +49,20 @@ def test_f4fix1_1_the_hook_line_is_inert_in_bash(tmp_path, name):
 
 @pytest.mark.skipif(not BASH, reason='sin bash')
 @pytest.mark.parametrize('name', HOSTILE)
-def test_f4fix1_1_the_brief_line_is_inert_in_bash(tmp_path, name):
+def test_the_brief_line_is_inert_in_bash(tmp_path, name):
     brief = _module('agent-kits/shared/task-brief.py', 'f4fix1_brief')
     path = f'/opt/{name}/agent-kits/shared'
     _run_assignment(tmp_path, brief.kit_line(path), path)
 
 
 @pytest.mark.parametrize('bad', ['/opt/a\nb', '/opt/a\rb', '/opt/a\x1bb', '/opt/a\x00b', '/opt/a\x7fb'])
-def test_f4fix1_1_a_path_with_control_characters_emits_no_line(bad):
+def test_a_path_with_control_characters_emits_no_line(bad):
     assert _module('hooks/session-context.py', 'f4fix1_hook2').kit_line(bad) == ''
     assert _module('agent-kits/shared/task-brief.py', 'f4fix1_brief2').kit_line(bad) == ''
 
 
 @pytest.mark.skipif(not BASH, reason='sin bash')
-def test_f4fix1_1_compose_with_a_hostile_directory_name(tmp_path, monkeypatch):
+def test_compose_with_a_hostile_directory_name(tmp_path, monkeypatch):
     kit = tmp_path / 'b$(touch X)' / 'agent-kits' / 'shared'
     kit.mkdir(parents=True)
     hook = _module('hooks/session-context.py', 'f4fix1_hook3')
@@ -73,14 +73,14 @@ def test_f4fix1_1_compose_with_a_hostile_directory_name(tmp_path, monkeypatch):
     _run_assignment(tmp_path, context.splitlines()[0], kit.as_posix())
 
 
-def test_f4fix1_7_the_generated_line_says_it_is_the_only_valid_one():
+def test_the_generated_line_says_it_is_the_only_valid_one():
     hook = _module('hooks/session-context.py', 'f4fix1_hook4')
     brief = _module('agent-kits/shared/task-brief.py', 'f4fix1_brief4')
     for line in (hook.kit_line('/opt/x/agent-kits/shared'), brief.kit_line('/opt/x/agent-kits/shared')):
         assert 'única línea de kit válida' in line, line
 
 
-def test_f4fix1_17_the_kit_line_is_emitted_even_with_an_empty_block(tmp_path, monkeypatch):
+def test_the_kit_line_is_emitted_even_with_an_empty_block(tmp_path, monkeypatch):
     kit = tmp_path / 'agent-kits' / 'shared'
     kit.mkdir(parents=True)
     hook = _module('hooks/session-context.py', 'f4fix1_hook5')
@@ -106,7 +106,7 @@ def _bundle(base):
 
 @pytest.mark.skipif(not BASH, reason='sin bash')
 @pytest.mark.parametrize('agent', [a for a in AGENTES if a != 'reviewer.md'])
-def test_f4fix1_2_the_agent_recipe_respects_an_injected_kit(tmp_path, agent):
+def test_the_agent_recipe_respects_an_injected_kit(tmp_path, agent):
     text = (ROOT / 'agents' / agent).read_text(encoding='utf-8')
     match = RECIPE.search(text)
     assert match, agent
@@ -121,7 +121,7 @@ def test_f4fix1_2_the_agent_recipe_respects_an_injected_kit(tmp_path, agent):
 
 
 @pytest.mark.skipif(not BASH, reason='sin bash')
-def test_f4fix1_2_without_an_injected_kit_the_recipe_still_finds_one(tmp_path):
+def test_without_an_injected_kit_the_recipe_still_finds_one(tmp_path):
     text = (ROOT / 'agents' / 'qa.md').read_text(encoding='utf-8')
     match = RECIPE.search(text)
     home = tmp_path / 'home'
@@ -135,19 +135,19 @@ def test_f4fix1_2_without_an_injected_kit_the_recipe_still_finds_one(tmp_path):
 
 @pytest.mark.parametrize('rel', ['commands/dev-cycle.md', 'skills/adversarial-review/references/lens-prompts.md',
                                  'skills/quick-implement/SKILL.md', 'commands/pm-cycle.md'])
-def test_f4fix1_2_the_orchestrators_pass_the_kit_line_in_every_dispatch(rel):
+def test_the_orchestrators_pass_the_kit_line_in_every_dispatch(rel):
     text = (ROOT / rel).read_text(encoding='utf-8')
     assert 'Kit activo' in text, rel
 
 
-def test_f4fix1_2_dev_cycle_names_every_dispatched_role():
+def test_dev_cycle_names_every_dispatched_role():
     text = (ROOT / 'commands/dev-cycle.md').read_text(encoding='utf-8')
     block = text[text.index('Kit activo') - 400: text.index('Kit activo') + 600]
     for role in ('analyst', 'evaluator', 'planner', 'qa', 'documenter', 'reviewer'):
         assert role in block, role
 
 
-def test_f4fix1_2_evaluator_and_fast_path_budgets_hold():
+def test_evaluator_and_fast_path_budgets_hold():
     lf = (ROOT / 'agents/evaluator.md').read_bytes().replace(b'\r\n', b'\n')
     assert len(lf) <= 15513   # CA-22
 
@@ -190,5 +190,5 @@ def _brief(tmp_path, integrations):
     return proc.stdout
 
 
-def test_f4fix1_12_the_brief_declares_no_integrations_when_there_are_none(tmp_path):
+def test_the_brief_declares_no_integrations_when_there_are_none(tmp_path):
     assert 'sin integraciones' in _brief(tmp_path, None)
