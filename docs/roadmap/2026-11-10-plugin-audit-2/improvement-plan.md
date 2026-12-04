@@ -105,7 +105,7 @@ Qué cubre ya el repo y qué no (comprobado en código y tests):
 | 3. Tokens | Ordenada por ahorro/esfuerzo; línea base tras la fase 2 | 2.1-2.14 (2.10 absorbida por T-08/T-09); estados de tarea en vivo (decisión del usuario, 2026-11-23) | T-12…T-22, T-40 |
 | 4. Simplificación | CI paralela, hooks, alias shell, copias, instalador, FTS5, panel, nombres de tests | 4.1-4.3, 4.6-4.8, 4.10, 4.11 | T-23…T-30 |
 | 5. Alcance y entrenamiento | Evaluación y exportación de casos (T-32 condicionada a T-31), fusión `lite`/`subagentes`, retro en la vía rápida, fusiones | 3.4-3.8 | T-31…T-35 |
-| 6. Higiene | Cierres, estados rancios, memoria | nivel 5 | T-36, T-37 |
+| 6. Higiene | Cierres, estados rancios, memoria; resto del renombrado de tests | nivel 5; 4.11 (resto, decidido el 2026-12-04) | T-36, T-37, T-45 |
 
 La retirada va antes de tokens y simplificación para no adelgazar dos veces lo que se va a borrar (`/setup`, `/doctor`, `capabilities.py`, `knowledge-find.py`).
 
@@ -171,7 +171,7 @@ Fase 3 (T-12…T-22, T-40) línea base tras la fase 2; T-12, T-13, T-14 primero;
                      T-12,T-13,T-11 → T-15 → T-16 → T-17 → T-18 → T-19 ; T-18,T-19,T-11 → T-22
 Fase 4 (T-23…T-30)   T-23 → T-24 → T-25 → T-27 ; T-23 → T-29 ; T-19,T-08 → T-26 → T-30
 Fase 5 (T-31…T-35)   T-31 → T-32 (puerta: veredicto de T-31) ; T-33 tras T-19 ; T-34 tras T-16 ; T-35 tras T-03, T-05 y T-16
-Fase 6 (T-36, T-37)  T-36 tras T-08 ; T-37 tras T-08, T-09 y T-10
+Fase 6 (T-36, T-37, T-45)  T-36 tras T-08 ; T-37 tras T-08, T-09 y T-10 ; T-45 tras T-30
 ```
 
 Cada fase es una entrega revisable por separado (revisión de dos lentes al cerrarla, bucle acotado a 3) y se archiva al cerrarse.
@@ -185,7 +185,7 @@ Cada fase es una entrega revisable por separado (revisión de dos lentes al cerr
 5. **Fase 3** (tokens): T-12, T-13, T-14; después T-15 → T-16 → T-17 → T-18 → T-19 → T-21, T-22; T-20 independiente. T-40 (estados de tarea en vivo) va tras la revisión de T-12, T-13, T-14, T-20 y T-21 y antes de T-15.
 6. **Fase 4**: T-24 → T-25 → T-27, T-29, T-26 → T-30 (el renombrado de tests va al final: es mecánico y ruidoso), T-28 libre.
 7. **T-32 solo si T-31 lo permite**, T-33, T-34 y T-35 tras sus dependencias (T-19, T-16 y T-03/T-05/T-16).
-8. **Fase 6**: T-36 y T-37 al cerrar; la retro de `plugin-audit-remediation` espera al merge del PR #32.
+8. **Fase 6**: T-36 y T-37 al cerrar; T-45 tras T-30 (en tandas revisables); la retro de `plugin-audit-remediation` espera al merge del PR #32.
 
 Cada fase pasa la puerta «runtimes», se revisa con dos lentes y se archiva; las verificaciones manuales (M-A…M-F) se hacen en la fase de su tarea.
 
@@ -228,23 +228,23 @@ Método: horas humanas realistas por tarea (S ≈ 1,5-2 h, S-M ≈ 3 h, M ≈ 5-
 | 3. Tokens | 11 | 30 | 8,2 | 2,05 | 10,25 | 2.260k | 1.500 | 36 | 1.800 |
 | 4. Simplificación | 8 | 34,5 | 8,5 | 2,13 | 10,63 | 2.470k | 1.725 | 41,4 | 2.070 |
 | 5. Alcance y entrenamiento | 5 | 26 | 6,5 | 1,63 | 8,13 | 1.800k | 1.300 | 31,2 | 1.560 |
-| 6. Higiene | 2 | 7 | 1,7 | 0,43 | 2,13 | 500k | 350 | 8,4 | 420 |
-| **TOTAL** | **37** | **144,5** | **36,8** | **9,20** | **46,00** | **10.220k** | **7.225** | **173,4** | **8.670** |
+| 6. Higiene | 3 | 31 | 8,7 | 2,18 | 10,88 | 2.100k | 1.550 | 37,2 | 1.860 |
+| **TOTAL** | **38** | **168,5** | **43,8** | **10,95** | **54,75** | **11.820k** | **8.425** | **202,2** | **10.110** |
 
 **Frente al presupuesto anterior** (36 tareas): 135 h → 144,5 h (+9,5), 9.620k → 10.220k tokens, 6.750 € → 7.225 € (8.100 € → 8.670 € con margen). Las decisiones de hoy solo cambian T-33 (4 h → 5 h: `lite` es un perfil con `execution-profile.py`, `tests/test_lite_profile.py` y 25 ficheros de docs, no solo prosa). Sube la fase 2 (21 → 32 h): T-08 pasa de 12 h a 14 h + 7 h de documentación (T-09) porque el alcance real son 137 ficheros y no 30, hay que dividir un test de seguridad y reapuntar otros dos, T-10 pasa a 6 h y T-11 a 5 h con 33 ficheros. Baja la fase 4 (37 → 34,5 h): T-25 cae a 5 h porque solo 4 de los shells son alias (511 líneas, no 860) y T-27 a 2,5 h sin el hallazgo 4.12. T-08 se parte porque su alcance pasaba de 16 h (21 h en total).
 
-Sin la fase 5 (la parte que espera decisiones; T-31 no espera): 118,5 h, 8.420k tokens, 5.925 € (7.110 € con margen).
+Sin la fase 5 (la parte que espera decisiones; T-31 no espera): 142,5 h, 10.020k tokens, 7.125 € (8.550 € con margen).
 
 ### Productividad IA
 
 | Medida | Base | Con margen |
 |---|---|---|
-| Horas humanas equivalentes | 144,5 | 173,4 |
-| Horas IA + supervisión | 46,0 | 55,2 |
-| Horas ahorradas | 98,5 | 118,2 |
-| Ahorro | 68,2 % | 68,2 % |
+| Horas humanas equivalentes | 168,5 | 202,2 |
+| Horas IA + supervisión | 54,75 | 65,7 |
+| Horas ahorradas | 113,75 | 136,5 |
+| Ahorro | 67,5 % | 67,5 % |
 | Multiplicador | 3,1× | 3,1× |
-| FTE ahorrado (160 h/mes) | 0,62 | 0,74 |
+| FTE ahorrado (160 h/mes) | 0,71 | 0,85 |
 
 Las horas IA son estimaciones aproximadas, igual que los tokens; `usage-meter.py` medirá las reales.
 
@@ -291,3 +291,4 @@ Tarifa 50 €/h · supervisión 25 % de las horas IA · contingencia +20 % · FT
 - 2026-11-20: decisiones del usuario de los días 18 y 19 incorporadas (regla 7: cadena coherente con `tasks.md`): el marco de `knowledge-services` se conserva sin adaptadores incluidos (T-10, 2026-11-18); `plugin-dev` no sale a `.claude/skills/` sino que se generaliza en `project-extensions` (T-11, 2026-11-19) y el paso manual M-B pasa a comprobar que dispara en los tres runtimes; ningún texto promete Kairos. Las cifras de la opción (b) original quedan como histórico.
 - 2026-11-23: T-22 replanificada por el orquestador (regla 7): las reglas propias de este repo van a `skills/project-extensions/references/custom-agents-repo.md`, porque `plugin-dev` ya no existe tras T-11 y `docs/CONSTITUTION.md` no se toca; M-C añade los evals reales de activación (`evals/run.py`). Desde la Fase 3 implementa Codex (`gpt-6.2-sol`, esfuerzo alto) y revisa Claude Opus 5.5 (esfuerzo alto), por decisión del usuario.
 - 2026-11-23: T-40 añadida a la Fase 3 por decisión del usuario: el PLUGIN (no el orquestador ni el agente de memoria) mueve el estado de cada tarea en todo el ciclo —`en-progreso` al empezar (`usage-meter.py start`, `task-brief.py`), `en-revision` al terminar la implementación y al abrir la revisión (`ledger-write.py review`), y el veredicto (`ledger-write.py verdict`, nuevo) la devuelve a `en-progreso` o la cierra `completado`— con cualquier runtime o mezcla de proveedores, y cada transición se ve en vivo en la consola (tablero y Actividad, ≤ 7 s). `ledger-lint` y el hook posterior a la edición avisan de incoherencias. Se ejecuta tras cerrar la revisión de la tanda A y antes de la tanda B (T-15..T-19, T-22). Estimación: 6 h humanas, 1,5 h IA.
+- 2026-12-04: T-45 añadida a la Fase 6 por decisión del usuario («Tarea nueva aparte»): lo pendiente del 4.11 sale de T-30, que cierra con 8 ficheros y 75 funciones renombrados y la puerta `tests/test_test_names_by_behaviour.py`. T-45 renombra el resto (1.170 funciones en 79 ficheros, 38 ficheros, 75 títulos Node; `testing/renombrado.md`), mide los ficheros que fijan prosa (125 según el análisis) y lleva al linter solo los invariantes con puerta, y amplía la puerta de nombres a `tests/`, `agent-kits/` y `skills/`. Va en la Fase 6 para que la Fase 4 cierre sin ella. Estimación: 24 h humanas y 7 h IA (lineal sobre las 0,48 h medidas de T-30 para 75 funciones), 1.600k tokens. El presupuesto suma solo T-45 a la tabla de 37 tareas; las estimaciones de T-38 a T-44 están en `tasks.md`. El ledger pasa a 45 tareas.

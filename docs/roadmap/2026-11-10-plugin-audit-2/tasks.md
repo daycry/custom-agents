@@ -43,8 +43,8 @@ changelog: Changed
 | Fase 3 — Tokens | 12 | 12 | 100.0% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
 | Fase 4 — Simplificación del código | 7 | 8 | 87.5% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
 | Fase 5 — Alcance y entrenamiento | 0 | 5 | 0% | 0 / 26h | 0 / 6.5h | 0 / 1.62h | 0 / 1800k |
-| Fase 6 — Higiene del roadmap | 3 | 6 | 50.0% | 0 / 10h | 0 / 2.5h | 0 / 0.62h | 0 / 750k |
-| **TOTAL** | **34** | **44** | **77.3%** | **0 / 154.5h** | **0 / 40.1h** | **0 / 10.02h** | **0 / 10470k** |
+| Fase 6 — Higiene del roadmap | 3 | 7 | 42.9% | 0 / 34h | 0 / 9.5h | 0 / 2.37h | 0 / 2350k |
+| **TOTAL** | **34** | **45** | **75.6%** | **0 / 178.5h** | **0 / 47.1h** | **0 / 11.77h** | **0 / 12070k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -1311,6 +1311,28 @@ RED: `agent-kits/shared/test_ledger_archive.py -k fase_cerrada` falló con 7 fai
 
 
 RED: `agent-kits/shared/test_ledger_archive.py -k fix1` falló con 4 failed: sin leer_historial, T-02 con gaps archivada, veredicto cancelado desde Estado · 2026-12-03.
+
+### T-45 — Renombrar el resto de los tests por conducta y llevar la prosa al linter (resto de 4.11, decidido por el usuario el 2026-12-04)
+
+- **Descripción**: Lo que T-30 contó y no hizo (`testing/renombrado.md`): 1.170 funciones (79 ficheros), 38 ficheros y 75 títulos Node, en tandas revisables; E24 deja `-k t10` con toda su familia en su puerta. Luego se miden los ficheros que fijan prosa (el plan dice 125) y al linter pasan solo los invariantes con puerta.
+- **Changelog**: Todos los tests se nombran por lo que comprueban.
+- **Estado**: borrador
+- **Tiempo humano**: est. 24h · real —
+- **Tiempo IA (ejec.)**: est. 7h · real — (T-30: 0.48h por 75 funciones)
+- **Dependencias**: T-30
+- **Archivos**: `tests/test_*.py`, `tests/*.test.mjs`, `agent-kits/shared/test_*.py`, `skills/*/scripts/test_*.py`, `docs/agents/CONTRACTS.md`, `scripts/lint_plugin.py`, `docs/roadmap/2026-11-10-plugin-audit-2/testing/{renombrado,prosa}.md` (prosa: nuevo)
+- **Runtimes**: Sin diferencia (solo tests y linter); toca `skills/`: puerta común «runtimes».
+- **Verificación**:
+  - `python -m pytest --collect-only -q tests agent-kits/shared skills` por tanda → mismos nodos salvo el mapa
+  - `pytest -q tests/test_test_names_by_behaviour.py` → passed sobre `tests/`, `agent-kits/` y `skills/`
+  - `python scripts/lint_plugin.py` → sin avisos nuevos
+
+**Criterios de aceptación**
+- [ ] Cero aserciones cambiadas: el diff de cada test es solo el nombre.
+- [ ] Ninguna función, fichero ni título Node nombra iniciativa, fase, `fixN`, `gapN` ni `T-NN`.
+- [ ] CONTRACTS al día; E24 sin `-k t10`.
+- [ ] Prosa medida y listada en `testing/prosa.md`.
+- [ ] Puerta de nombres sobre `tests/`, `agent-kits/` y `skills/`.
 
 ## Historial archivado
 
