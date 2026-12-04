@@ -1162,11 +1162,11 @@ Evidencia (2026-12-04): vía rápida = SOLO `flujo: rapido` en el frontmatter de
 - **Descripción**: `llm-pipeline` y `data-collection` pasan a referencias de `backend-practices`, `confluence-pull` a modo de `confluence-publish` y `/roadmap-metrics` a `/roadmap-status --metrics` (16 → 15 comandos). Coherencia con T-03: T-03 retira solo el COMANDO `/confluence-pull` y añade la regla del linter contra colisiones; aquí desaparece también la SKILL y `confluence-publish` hereda sus disparadores. No se unen: T-03 va en la fase 1 y T-35 depende de ella.
 - **Decidido por el usuario el 2026-11-10**: sí a las tres: `llm-pipeline` y `data-collection` como referencias de `backend-practices`; `confluence-pull` como modo de `confluence-publish`; `/roadmap-metrics` dentro de `/roadmap-status --metrics`.
 - **Changelog**: Menos skills y un comando menos: las guías viven como referencias y las métricas se piden con /roadmap-status --metrics.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6h · real —
-- **Tiempo IA (ejec.)**: est. 1.5h · real —
+- **Tiempo IA (ejec.)**: est. 1.5h · real 0.53h (medido)
 - **Dependencias**: T-03, T-05, T-16
-- **Archivos**: `skills/llm-pipeline/**`, `skills/data-collection/**`, `skills/backend-practices/SKILL.md`, `skills/backend-practices/references/`, `skills/confluence-pull/**`, `skills/confluence-publish/SKILL.md`, `agent-kits/shared/modules.json`, `evals/cases/skill-llm-pipeline.json`, `evals/cases/skill-data-collection.json`, `evals/cases/skill-confluence-pull.json`, `docs/README.md`, `CLAUDE.md`, `commands/roadmap-metrics.md` (borrar), `commands/roadmap-status.md`, `evals/cases/command-roadmap-metrics.json`, `docs/{,en/}FLOWS.md`, `interop/**` (regenerado)
+- **Archivos**: `skills/llm-pipeline/**`, `skills/data-collection/**`, `skills/backend-practices/SKILL.md`, `skills/backend-practices/references/`, `skills/confluence-pull/**`, `skills/confluence-publish/SKILL.md`, `agent-kits/shared/modules.json`, `evals/cases/skill-llm-pipeline.json`, `evals/cases/skill-data-collection.json`, `evals/cases/skill-confluence-pull.json`, `docs/README.md`, `CLAUDE.md`, `commands/roadmap-metrics.md` (borrar), `commands/roadmap-status.md`, `evals/cases/command-roadmap-metrics.json`, `docs/{,en/}FLOWS.md`, `interop/**` (regenerado); añadidos con nota (las piezas que describen o prueban lo retirado, E3): `skills/confluence-publish/{references,scripts}/**`, `skills/roadmap-dashboard/**`, `evals/cases/{command-retro,command-roadmap-status,skill-backend-practices,skill-confluence-publish}.json`, `tests/**`, `agent-kits/shared/test_skill_index.py`, `scripts/{lint_plugin,export-skills}.py`, `docs/**` (guías, referencias, CONVENTIONS, INSTALL, INTEROP, observability, agents, ejemplos; ES/EN), `README{,.es}.md`, `CHANGELOG{,.es}.md`, `.claude-plugin/*.json`, `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`, `output/pdf/**` (manuales regenerados)
 - **Runtimes**: Codex: desaparecen `custom-agents-roadmap-metrics`, el adaptador de `confluence-pull` y las skills fusionadas; OpenCode: desaparecen `/roadmap-metrics`, `/confluence-pull` y las skills fusionadas por nombre; Claude: los mismos nombres. El contenido sobrevive en referencias y modos.
 - **Verificación**:
   - `python scripts/lint_plugin.py --diet-check` → 0 párrafos perdidos · `python evals/check.py` → exit 0 · `pytest -q tests/test_skill_size.py tests/test_lint_plugin.py tests/test_export_interop.py` → verde
@@ -1174,8 +1174,12 @@ Evidencia (2026-12-04): vía rápida = SOLO `flujo: rapido` en el frontmatter de
   - puertas de runtimes (cabecera) → verde
 
 **Criterios de aceptación**
-- [ ] Ningún criterio de las skills fusionadas se pierde; cada `description` ≤ 1.024 caracteres; sin referencias vivas a lo retirado.
-- [ ] Codex: desaparece `custom-agents-roadmap-metrics` y se redirige a `roadmap-status`; OpenCode: `/roadmap-metrics` desaparece y las skills fusionadas dejan de existir por nombre.
+- [x] Ningún criterio de las skills fusionadas se pierde; cada `description` ≤ 1.024 caracteres; sin referencias vivas a lo retirado.
+- [x] Codex: desaparece `custom-agents-roadmap-metrics` y se redirige a `roadmap-status`; OpenCode: `/roadmap-metrics` desaparece y las skills fusionadas dejan de existir por nombre.
+
+RED: `tests/test_merged_pieces_keep_their_content.py` (5 tests) falló: las piezas seguían existiendo por nombre y las herederas no tenían sus párrafos ni sus disparadores · 2026-12-04 (a3051c7).
+
+Evidencia (2026-12-04): foto previa `tests/fixtures/merged-pieces.json` (llm-pipeline 14 párrafos, data-collection 18, confluence-pull 18, /roadmap-metrics 7): todos viven en su heredera (8 reescrituras declaradas en `REWORDED`) y sus disparadores en la `description` (573 y 511 car.). `--diet-check`: backend-practices 0 perdidas; confluence-publish 2 reescritas porque nombraban la skill retirada. `--metrics-md` nuevo y de 3f97b66: idéntico (15.917 B). Comandos 15→14, skills 34→31. lint/evals 0 errores; interop 84; GREEN caa623a+68a800e. Win: 505 py, 267 node; Linux: 8.945 py, 575 node (único rojo, previo: knowledge-services `C:uera`).
 
 ## Fase 6 — Higiene del roadmap
 
