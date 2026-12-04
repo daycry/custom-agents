@@ -1490,3 +1490,7 @@ Lentes: A+B+C (Opus, contexto fresco; C por `review-lens-select.py --base 478a94
 | 8 | Minor | Quedan comprobaciones de contención por prefijo fuera de `dentroDeRaiz` (`podarVacios`/`podarBajo`, filtro de prompts); el criterio habla de «las de raíz» del análisis (`:1624-1646`) | T-27 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `install/install.mjs:1721,2680,2686,2706` |
 
 T-27 sin gaps Critical/Important: queda aprobada en este intento y se cierra con el veredicto del intento 2, que se abre sobre T-25 y T-27 (`ledger-write.py verdict` no admite un veredicto por tarea dentro de una sección compartida; criterio 2 pendiente de M-F, manual del usuario). T-25 vuelve a `en-progreso` para el fix1 (gaps 1-6).
+
+## Revisión de dos lentes — intento 2: Fase 4 (T-25, T-27) — verificación del fix1 (T-25) (T-25, T-27)
+
+Pendiente de revisión; sin veredicto.
