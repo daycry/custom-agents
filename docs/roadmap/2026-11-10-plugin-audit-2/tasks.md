@@ -977,9 +977,9 @@ Evidencia (2026-12-03): `task-brief.py` −514/+32 (1.977 → 1.495 líneas) y `
 
 - **Descripción**: El índice FTS5 (`knowledge-find.py:967-998`, `usar_indice`) no ahorra lectura ni parseo (`knowledge-index.sqlite` y sus `.tmp` aparecen en `.claude/`). Se borra tras comprobar con un test de caracterización que el orden de resultados no cambia. Hasta −280 líneas.
 - **Changelog**: La búsqueda de memoria técnica ya no mantiene un índice SQLite que no acelera nada.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 1.2h · real —
+- **Tiempo IA (ejec.)**: est. 1.2h · real 3.58h (medido; la ventana incluye el corte de sesión y la espera de suites)
 - **Archivos**: `agent-kits/shared/{knowledge-find,doctor}.py`, `agent-kits/shared/{test_doctor,test_knowledge_view}.py`, `agent-kits/shared/{README,doctor-reference}.md`, `commands/doctor.md`, `docs/{observability,reference/doctor}.md`, `docs/en/{observability,reference/doctor}.md`, `tests/{test_knowledge_find,test_knowledge_candidates,test_memory_local_recovery}.py`, `.gitignore`, `interop/**` (regenerado), `tests/test_knowledge_approved_retrieval.py`, `docs/{,en/}TOKEN-EFFICIENCY.md` (nota: el primero comparaba caché y plano; las cifras de `doctor-reference.md` las fija `test_f4fix2_misc.py`)
 - **Verificación**:
   - `pytest -q tests/test_knowledge_find.py -k orden_caracterizacion` → `passed` ANTES del borrado, sobre un corpus fijo (golden del orden actual)
@@ -992,7 +992,7 @@ Evidencia (2026-12-03): `task-brief.py` −514/+32 (1.977 → 1.495 líneas) y `
 
 RED: `tests/test_knowledge_find.py::test_t28_la_consulta_no_crea_ningun_sqlite` falló con AssertionError (`['knowledge-index.sqlite'] != []`) y `agent-kits/shared/test_doctor.py::test_t28_doctor_ya_no_comprueba_el_indice_fts5` con la línea «índice de búsqueda (FTS5)» aún emitida · 2026-12-03. Caracterización ANTES del borrado: `pytest -q tests/test_knowledge_find.py -k orden_caracterizacion` → 2 passed (8 consultas; golden idéntico con índice y con `--no-index`).
 
-Evidencia (2026-12-04): `knowledge-find.py` −258/+16 (2.063 → 1.830 líneas: sin `sqlite3`, caché, barrido de temporales ni `candidatos_fts`); `doctor.py` −50/+2 (sin la línea «índice de búsqueda (FTS5)»). El JSON conserva la clave `indice` (`n/a`; `degradado` con corpus parcial o ausente); `--no-index` se acepta sin efecto. `.gitignore` conserva la entrada (reescrita): instalaciones anteriores dejaron el `.sqlite` en `.claude/` y el plugin no lo borra. Golden de 8 consultas idéntico antes y después. Tiempo (Windows, subprocess alterno, 30 muestras, mediana): corpus sintético 397 → 355 ms; `docs/knowledge` local (114 ficheros) 777 → 705 ms. Windows: 32 suites que leen lo tocado, 2.166 passed. Para `testing/perf.md` (lo copia el orquestador: mi guardia solo escribe `tasks.md`).
+Evidencia (2026-12-04): `knowledge-find.py` −258/+16 (2.063 → 1.830 líneas: sin `sqlite3`, caché, barrido de temporales ni `candidatos_fts`); `doctor.py` −50/+2 (sin la línea «índice de búsqueda (FTS5)»). El JSON conserva la clave `indice` (`n/a`; `degradado` con corpus parcial o ausente); `--no-index` se acepta sin efecto. `.gitignore` conserva la entrada (reescrita): instalaciones anteriores dejaron el `.sqlite` en `.claude/` y el plugin no lo borra. Golden de 8 consultas idéntico antes y después. Tiempo (Windows, subprocess alterno, 30 muestras, mediana): corpus sintético 397 → 355 ms; `docs/knowledge` local (114 ficheros) 777 → 705 ms. Windows: 32 suites que leen lo tocado, 2.166 passed. Linux no ejecutado: Docker Desktop estaba parado (no lo arranco); el cambio solo borra código, sin procesos ni POSIX. Para `testing/perf.md` (lo copia el orquestador: mi guardia solo escribe `tasks.md`).
 
 ### T-29 — Reducir serve_panel a servidor de revisión de plan (4.7)
 
