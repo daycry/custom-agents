@@ -1113,11 +1113,11 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: Hoy conviven el flujo clásico, el perfil `lite` (secuencial, techo de brief, writer obligatorio; `commands/dev-cycle.md:78-90`) y `subagentes` (lote paralelo y worktrees por tarea). `lite` pasa a ser un preajuste de `subagentes` descrito en `phase3-subagents.md`, sin prosa propia en `dev-cycle.md`; `execution-profile.py` sigue aceptando `perfil: lite` como alias. El modo único queda fuera de este plan (ver «fuera de alcance»).
 - **Decidido por el usuario el 2026-11-10**: se fusiona `lite` con `subagentes`; el modo único se aplaza y queda fuera de este plan (no hay datos de uso del lote paralelo).
 - **Changelog**: El perfil lite del ciclo de desarrollo pasa a ser un preajuste de subagentes.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 1.2h · real —
+- **Tiempo IA (ejec.)**: est. 1.2h · real 0.48h (medido)
 - **Dependencias**: T-19
-- **Archivos**: `agent-kits/shared/{execution-profile,task-brief,doctor}.py`, `agent-kits/shared/{README,ledger-write}.md`, `agent-kits/dev-cycle/references/phase3-subagents.md`, `commands/{dev-cycle,setup,doctor}.md`, `agents/implementer.md`, `skills/{adversarial-review,tdd}/SKILL.md`, `tests/{test_lite_profile,test_native_guardrail_dispatch}.py`, `docs/{CONVENTIONS,FLOWS,INTEROP}.md`, `docs/en/{CONVENTIONS,FLOWS,INTEROP}.md`, `docs/agents/{CONTRACTS,implementer}.md`, `docs/guides/{audit-remediation,quality-playbook,subscription-efficiency}.md`, `docs/en/guides/audit-remediation.md`, `docs/{,en/}reference/core-workflows.md`, `interop/**` (regenerado)
+- **Archivos**: `agent-kits/shared/{execution-profile,task-brief,doctor}.py`, `agent-kits/shared/{README,ledger-write}.md`, `agent-kits/dev-cycle/references/phase3-subagents.md`, `commands/{dev-cycle,setup,doctor}.md`, `agents/implementer.md`, `skills/{adversarial-review,tdd}/SKILL.md`, `tests/{test_lite_profile,test_native_guardrail_dispatch}.py`, `docs/{CONVENTIONS,FLOWS,INTEROP}.md`, `docs/en/{CONVENTIONS,FLOWS,INTEROP}.md`, `docs/agents/{CONTRACTS,implementer}.md`, `docs/guides/{audit-remediation,quality-playbook,subscription-efficiency}.md`, `docs/en/guides/audit-remediation.md`, `docs/{,en/}reference/core-workflows.md`, `interop/**` (regenerado); añadidos en T-33: `CHANGELOG.md`, `CHANGELOG.es.md` (el 2.º criterio pide declarar la fusión), `tests/fixtures/lite-profile-characterization.json` (nuevo: brief y flags de un `perfil: lite` antiguo), `tests/fixtures/dev-cycle-modular-replacements.json` (cambia el párrafo de medición: «con subagentes o lite»), `docs/{,en/}TOKEN-EFFICIENCY.md` (cifra publicada de la vía rápida)
 - **Runtimes**: `dev.json` y `execution-profile.py` los leen los tres runtimes por igual; el cuerpo de `dev-cycle` se exporta a Codex (command-skill) y OpenCode (comando) y se regenera; sin diferencia de conducta.
 - **Verificación**:
   - `pytest -q tests/test_lite_profile.py -k preajuste` → `passed` (rojo antes: `perfil: lite` no equivale a `subagentes: true` + secuencial + techo de brief)
@@ -1125,8 +1125,12 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
   - puertas de runtimes (cabecera) → verde
 
 **Criterios de aceptación**
-- [ ] Un `dev.json` antiguo con `perfil: lite` sigue leyéndose sin error y produce el mismo brief y los mismos flags efectivos; `doctor.py` lo acepta.
-- [ ] `commands/dev-cycle.md` ya no tiene párrafo propio de `lite` y el ahorro de la vía rápida (`test_dev_cycle_split.py`) sigue ≥ 6.000; el lote paralelo y `worktree` se conservan y el CHANGELOG declara la fusión.
+- [x] Un `dev.json` antiguo con `perfil: lite` sigue leyéndose sin error y produce el mismo brief y los mismos flags efectivos; `doctor.py` lo acepta.
+- [x] `commands/dev-cycle.md` ya no tiene párrafo propio de `lite` y el ahorro de la vía rápida (`test_dev_cycle_split.py`) sigue ≥ 6.000; el lote paralelo y `worktree` se conservan y el CHANGELOG declara la fusión.
+
+RED: `tests/test_lite_profile.py::test_lite_preajuste_is_sequential_subagents_with_a_brief_ceiling` falló con `assert (False is True)` (lite publicaba `subagentes: false`) y `…::test_lite_preajuste_lives_in_the_subagents_reference_not_in_the_core` con `assert (3 == 1)` (tres párrafos del núcleo hablaban de lite) · 2026-12-04 (f5e1ef9).
+
+Evidencia (2026-12-04): caracterización antes de tocar (`tests/fixtures/lite-profile-characterization.json`, dos `dev.json` lite): brief idéntico byte a byte y flags iguales salvo `subagentes` (`false`→`true`: el despacho ya era un `implementer` nativo fresco por tarea, en secuencia). El preajuste vive en `phase3-subagents.md`; el núcleo solo lo enlaza. `perfil: lite` sigue válido en `doctor.py`. Ahorro vía rápida 7.714→7.764 (≥ 6.000; publicado en TOKEN-EFFICIENCY porque `test_the_published_figures_match_context_footprint_on_head` lo exige). Lote paralelo y `worktree` intactos. Verificación: `-k preajuste` 2 passed; las 5 suites 433 passed, 1 skipped; 61 suites que leen lo tocado: 4120 passed, 3 rojos corregidos en d792fbb (98 passed). `coverage-gate` sin medida en Windows (timeout).
 
 ### T-34 — Retro fuera de la vía rápida (3.6)
 
