@@ -101,3 +101,14 @@ def test_t25_los_cuatro_alias_shell_no_existen_y_conservan_su_identidad():
         assert "'" + nombre + "'" in launcher, f"el launcher ya no reconoce {nombre}"
     # El launcher solo pasa por bash (`runtime-entry.sh`) a los shells que quedan; los cuatro van a Python.
     assert registrados.count(".sh") == codex.count(".sh") == 4
+
+
+def test_t25_fix1_gap5_conventions_describen_la_suite_de_hooks_como_es():
+    """plugin-audit-2 T-25 fix1 (gap 5): la suite de hooks ya no lanza solo `bash`; los cuatro alias van por
+    `node hooks/run-hook.mjs` y los shells que quedan, por `bash`. Español y espejo inglés."""
+    for rel, viejo in (("docs/CONVENTIONS.md", "lanza cada `hooks/*.sh` con `bash`"),
+                       ("docs/en/CONVENTIONS.md", "runs every `hooks/*.sh` with `bash`")):
+        with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+            linea = next(l for l in f if "tests/test_hooks_shell.py" in l)
+        assert viejo not in linea, rel
+        assert "node hooks/run-hook.mjs" in linea and "`bash`" in linea, rel

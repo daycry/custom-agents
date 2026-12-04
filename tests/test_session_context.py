@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -134,6 +135,7 @@ def test_in_process_due_replay_never_spawns_another_python(tmp_path, monkeypatch
 # borrado en `tests/fixtures/session-context-golden.json` (30 casos, generada con el shell; las rutas del
 # proyecto temporal van normalizadas a `<PROYECTO>` y la fecha de hoy a `<HOY>`): el compositor nativo se compara con esa referencia fija.
 GOLDEN = ROOT / 'tests/fixtures/session-context-golden.json'
+INDICE, INDICE_INICIO = '<INDICE>', 'Plugin custom-agents'   # T-25 fix1 gap 2: el índice de piezas, por marcador
 GOLDEN_CASES = ['startup', 'resume', 'compact', 'off', 'history', 'ambiguous', 'invalid-config', 'memory', 'replay', 'meter']
 
 
@@ -227,6 +229,97 @@ def test_t25_golden_del_contexto_cubre_los_30_casos():
     golden = json.loads(GOLDEN.read_text(encoding='utf-8'))
     assert sorted(golden) == sorted(r + '/' + c for r in ('claude', 'codex', 'opencode') for c in GOLDEN_CASES)
     assert all(set(v) == {'stdout', 'artefactos'} for v in golden.values())
+
+
+# plugin-audit-2 T-25 fix1 (revisión intento 1, gaps 1, 2 y 4).
+SESSION_CRLF = ('{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": '
+                '"Roadmap en progreso"}}\r\n').encode('utf-8')
+
+
+def test_t25_fix1_gap1_golden_lf_y_stdout_crlf_normalizado(tmp_path):
+    """El golden se generó en Windows: `print` del shell escribía `\\r\\n`. La referencia no depende del fin de
+    línea de la plataforma: se guarda con LF y la comparación normaliza `\\r\\n` en el stdout observado."""
+    golden = json.loads(GOLDEN.read_text(encoding='utf-8'))
+    assert not [k for k, v in golden.items() if chr(13) in v['stdout']]
+    assert _normalizar(SESSION_CRLF, tmp_path) == SESSION_CRLF.decode('utf-8').replace('\r\n', '\n')
+
+
+def _copia_del_plugin(destino):
+    """Las piezas que leen el compositor y `skill-index.py` (lo versionado): una sonda nunca toca el repo."""
+    listado = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-z', '--', 'hooks', 'agent-kits/shared',
+                              'commands', 'agents', 'skills/*/SKILL.md', '.claude-plugin'],
+                             capture_output=True, check=True).stdout
+    for rel in filter(None, listado.decode('utf-8').split('\0')):
+        origen = ROOT / rel
+        if origen.is_file():
+            (destino / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(origen, destino / rel)
+    return destino
+
+
+def _componer(tmp_path, case, runtime, plugin=ROOT):
+    project, payload, env = _preparar(tmp_path, case)
+    env = dict(env, CLAUDE_PLUGIN_ROOT=str(plugin).replace(chr(92), '/') if os.name == 'nt' else str(plugin))
+    after = subprocess.run([sys.executable, '-I', '-S', str(plugin / 'hooks/session-context.py'), '--runtime=' + runtime],
+                           input=payload, env=env, cwd=project, capture_output=True, timeout=90)
+    assert after.returncode == 0 and after.stderr == b''
+    import re
+    kit_line = rb"Kit activo: SHAREDKIT='.*?' \(\xc3\xbasalo [^\n]*?\.(?:\\n\\n|(?=\x22}}))"
+    return re.sub(kit_line, b'', after.stdout, count=1), project, env
+
+
+def test_t25_fix1_gap2_el_golden_no_congela_el_catalogo():
+    """El índice de piezas es del catálogo EN VIVO: en el golden va como marcador, no como texto."""
+    golden = json.loads(GOLDEN.read_text(encoding='utf-8'))
+    for key, value in golden.items():
+        if not value['stdout']:
+            continue
+        context = json.loads(value['stdout'])['hookSpecificOutput']['additionalContext']
+        assert context.split('\n\n').count(INDICE) == 1, key
+        assert 'Plugin custom-agents' not in context and 'piezas más' not in context, key
+
+
+def test_t25_fix1_gap2_cambiar_una_description_no_rompe_el_golden(tmp_path):
+    plugin = _copia_del_plugin(tmp_path / 'plugin')
+    retro = plugin / 'commands/retro.md'
+    text = retro.read_text(encoding='utf-8')
+    retro.write_text(re.sub(r'(?m)^description: .*$', 'description: Sonda T-25 fix1 de una description cambiada.',
+                            text, count=1), encoding='utf-8')
+    stdout, project, _ = _componer(tmp_path / 'case', 'startup', 'codex', plugin)
+    assert b'Sonda T-25 fix1' in stdout
+    assert _normalizar(stdout, project) == json.loads(GOLDEN.read_text(encoding='utf-8'))['codex/startup']['stdout']
+
+
+def test_t25_fix1_gap2_el_golden_caza_un_cambio_de_composicion(tmp_path):
+    plugin = _copia_del_plugin(tmp_path / 'plugin')
+    native = plugin / 'hooks/session-context.py'
+    source = native.read_text(encoding='utf-8')
+    assert source.count('Memoria técnica del área activa') == 1
+    native.write_text(source.replace('Memoria técnica del área activa', 'Memoria técnica del área ALTERADA'), encoding='utf-8')
+    stdout, project, _ = _componer(tmp_path / 'case', 'memory', 'claude', plugin)
+    assert _normalizar(stdout, project) != json.loads(GOLDEN.read_text(encoding='utf-8'))['claude/memory']['stdout']
+
+
+@pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
+def test_t25_fix1_gap2_el_bloque_del_indice_es_la_salida_de_skill_index(tmp_path, runtime):
+    """Lo que el marcador sustituye es exactamente lo que imprime `skill-index.py` para ese runtime."""
+    stdout, project, env = _componer(tmp_path, 'startup', runtime)
+    context = json.loads(stdout)['hookSpecificOutput']['additionalContext']
+    bloques = [b for b in context.split('\n\n') if b.startswith(INDICE_INICIO)]
+    index = subprocess.run([sys.executable, '-I', '-S', str(ROOT / 'agent-kits/shared/skill-index.py'), '--runtime', runtime,
+                            *(('--solo-cabecera',) if runtime == 'claude' else ())],
+                           env=env, cwd=project, capture_output=True, timeout=90)
+    assert index.returncode == 0
+    assert bloques == [index.stdout.decode('utf-8').replace('\r\n', '\n').rstrip('\n')]
+
+
+def test_t25_fix1_gap4_sin_bash_env_de_no_usa_bash_none(tmp_path, monkeypatch):
+    """Windows sin Git Bash: los casos que solo necesitan Python o node no dependen de `BASH`."""
+    monkeypatch.setattr(legacy, 'BASH', None)
+    monkeypatch.setattr(legacy.os, 'name', 'nt')
+    env = legacy.env_de(tmp_path / 'proj', tmp_path)
+    monkeypatch.undo()
+    assert 'runtime-bin' in env['PATH'] and env['CUSTOM_AGENTS_PYTHON']
 
 
 # ------------------------------------------------- H-14, H-27, H-48 (auditoría 2026-11-09)

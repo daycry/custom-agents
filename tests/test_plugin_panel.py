@@ -791,3 +791,22 @@ def test_t25_alias_sin_launcher_no_inventa_descripcion(panel, tmp_path):
     metadata = {}
     fields = panel._handler_metadata(tmp_path, 'session-journal.sh', {}, metadata)
     assert fields['description'] == 'Descripción pública no disponible en esta instantánea.'
+
+
+# plugin-audit-2 T-25 fix1 (revisión intento 1, gap 3): el título público que declaraban los shells retirados
+# (`# panel-title:` en la base 478a949), no el nombre crudo de la identidad.
+T25_TITULOS = {
+    'session-context.sh': 'Contexto de sesión',
+    'session-journal.sh': 'Captura del cierre',
+    'subagent-progress.sh': 'Cierre de subagente',
+    'user-prompt-capture.sh': 'Checkpoint del turno',
+}
+
+
+def test_t25_fix1_gap3_alias_del_launcher_conservan_su_titulo_en_el_panel_real(panel):
+    data = panel.build_inventory(SCRIPT.parents[3], runtime='all')
+    vistos = {}
+    for hook in data['hooks']:
+        if hook.get('handler') in T25_TITULOS:
+            vistos.setdefault(hook['handler'], set()).add(hook['title'])
+    assert vistos == {nombre: {titulo} for nombre, titulo in T25_TITULOS.items()}
