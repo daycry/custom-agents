@@ -3899,3 +3899,47 @@ test("fix16 (gap 11): la copia temporal del config.toml es solo del usuario (060
       assert.deepEqual(readdirSync(tempRoot), [], "el finally limpia el directorio temporal")
     } finally { rmSync(tmp, { recursive: true, force: true }) }
   })
+
+// plugin-audit-2 T-27 (4.10): una sola función decide «dentro de la raíz»; las cinco copias del patrón
+// `isAbsolute(r) || r === '..' || r.startsWith('..' + sep)` del instalador pasan a llamarla.
+test('T-27 dentroDeRaiz es la unica comprobacion de raiz del instalador', () => {
+  const { dentroDeRaiz } = installerModule
+  assert.equal(typeof dentroDeRaiz, 'function', 'install.mjs debe exportar dentroDeRaiz')
+  const raiz = resolve(tmpdir(), 'ca-raiz-t27')
+  assert.equal(dentroDeRaiz(raiz, join(raiz, 'a', 'b.md')), true)
+  assert.equal(dentroDeRaiz(raiz, join(raiz, '..foo', 'x')), true, 'un nombre que empieza por .. sigue dentro')
+  assert.equal(dentroDeRaiz(raiz, raiz), true, 'la propia raiz cuenta por defecto')
+  assert.equal(dentroDeRaiz(raiz, raiz, { propia: false }), false, 'salvo cuando el destino debe ser un fichero de dentro')
+  assert.equal(dentroDeRaiz(raiz, dirname(raiz)), false)
+  assert.equal(dentroDeRaiz(raiz, join(raiz, '..', 'hermano')), false)
+  if (process.platform === 'win32') assert.equal(dentroDeRaiz(String.raw`C:\raiz`, String.raw`D:\raiz\x`), false, 'otra unidad queda fuera')
+  const fuente = readFileSync(join(ROOT, 'install', 'install.mjs'), 'utf8')
+  assert.equal((fuente.match(/\.\.\$\{sep\}/g) || []).length, 1, 'el patron de raiz vive solo en dentroDeRaiz')
+})
+
+// plugin-audit-2 T-27: instalador y desinstalador dan el mismo manifiesto. La instalación por copia de
+// OpenCode (su única vía) registra en el manifiesto EXACTAMENTE los ficheros que crea bajo `.opencode/`, y
+// la desinstalación retira ese mismo conjunto y nada más: el árbol del proyecto vuelve a como estaba.
+test('T-27 OpenCode: el manifiesto de la instalacion es exactamente lo que crea y lo que retira la desinstalacion', () => {
+  const proj = tmpProj()
+  try {
+    writeFileSync(join(proj, 'notas.txt'), 'del usuario\n')
+    const arbol = () => readdirSync(proj, { recursive: true, withFileTypes: true })
+      .filter(e => e.isFile()).map(e => resolve(e.parentPath ?? e.path, e.name)).sort()
+    const antes = arbol()
+    cli(['install', '-p', 'opencode', '--dir', proj, '-y', '-q'])
+    const dest = join(proj, '.opencode'), manPath = join(dest, MANIFEST)
+    const man = JSON.parse(readFileSync(manPath, 'utf8'))
+    assert.ok(Array.isArray(man.files) && man.files.length > 0)
+    const registrados = man.files.map(f => resolve(f)).sort()
+    const creados = arbol().filter(f => !antes.includes(f) && f !== resolve(manPath))
+    const bajoDestino = creados.filter(f => f.startsWith(resolve(dest) + (process.platform === 'win32' ? '\\' : '/')))
+    assert.deepEqual(registrados.filter(f => !bajoDestino.includes(f)), [], 'el manifiesto no declara ficheros que no existan')
+    assert.deepEqual(bajoDestino.filter(f => !registrados.includes(f)), [], 'todo lo creado bajo .opencode queda en el manifiesto')
+    cli(['uninstall', '-p', 'opencode', '--dir', proj, '-y', '-q'])
+    // La configuración de proyecto (`opencode.json`, fuera de `.opencode/` y del manifiesto de ficheros) se
+    // fusiona y la desinstalación no la borra; fuera de ella, el árbol vuelve a como estaba.
+    const config = resolve(proj, 'opencode.json')
+    assert.deepEqual(arbol().filter(f => f !== config), antes, 'la desinstalacion retira exactamente lo instalado')
+  } finally { rmSync(proj, { recursive: true, force: true }) }
+})
