@@ -41,10 +41,10 @@ changelog: Changed
 | Fase 1 — Defectos | 7 | 8 | 87.5% | 0 / 16h | 0 / 5.0h | 0 / 1.25h | 0 / 1090k |
 | Fase 2 — Retirada decidida (Kwipu, Graphiti, plugin-dev) | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.9h | 0 / 1.98h | 0 / 2100k |
 | Fase 3 — Tokens | 12 | 12 | 100.0% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
-| Fase 4 — Simplificación del código | 6 | 8 | 75.0% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
+| Fase 4 — Simplificación del código | 7 | 8 | 87.5% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
 | Fase 5 — Alcance y entrenamiento | 0 | 5 | 0% | 0 / 26h | 0 / 6.5h | 0 / 1.62h | 0 / 1800k |
 | Fase 6 — Higiene del roadmap | 3 | 6 | 50.0% | 0 / 10h | 0 / 2.5h | 0 / 0.62h | 0 / 750k |
-| **TOTAL** | **33** | **44** | **75.0%** | **0 / 154.5h** | **0 / 40.1h** | **0 / 10.02h** | **0 / 10470k** |
+| **TOTAL** | **34** | **44** | **77.3%** | **0 / 154.5h** | **0 / 40.1h** | **0 / 10.02h** | **0 / 10470k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -1015,11 +1015,12 @@ Evidencia (2026-12-04): `knowledge-find.py` −258/+16 (2.063 → 1.830 líneas:
 
 - **Descripción**: Hay dos servidores HTTP de panel; `serve_panel.py` (1.575 líneas) solo aporta la revisión de plan (`console_service.py:19` lo carga como `LEGACY`). Se reduce a esa función. Hasta −600-800 líneas.
 - **Changelog**: El servidor del panel se queda en el transporte y la revisión de planes; la consola, el panel servido y la copia exportada sanean con un único módulo de proyección.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-04
 - **Tiempo humano**: est. 6h · real —
 - **Tiempo IA (ejec.)**: est. 1.5h · real 0.66h (medido)
 - **Dependencias**: T-23
-- **Archivos**: `skills/plugin-panel/scripts/{serve_panel,console_service,build_panel,panel_data}.py`, `skills/plugin-panel/assets/page-cartera.js`, `tests/e2e/panel-csp-spike.mjs`, `tests/{test_console_encoding,test_console_service,test_panel_activity_server,test_panel_console_perf,test_panel_fix1,test_panel_fix2,test_panel_fix3,test_panel_large_roadmaps,test_panel_memoria_fix1,test_panel_memory_server,test_panel_pages,test_panel_plan_ui,test_panel_privacy,test_panel_review_panel_server,test_panel_review_server,test_panel_server}.py`, `tests/test_console_codex.py`, `tests/test_console_opencode.py`, `agent-kits/shared/README.md`, `docs/agents/CONTRACTS.md` (11 menciones), `docs/{,en/}FLOWS.md`, `docs/{,en/}PLUGIN-PANEL.md`, `tests/{test_panel_export,test_panel_fix4,test_agent_activity_fix24}.py` (nota T-29: llaman o parchean lo movido a `panel_data.py`)
+- **Archivos**: `skills/plugin-panel/scripts/{serve_panel,console_service,build_panel,panel_data}.py`, `skills/plugin-panel/assets/page-cartera.js`, `tests/e2e/panel-csp-spike.mjs`, `tests/{test_console_encoding,test_console_service,test_panel_activity_server,test_panel_console_perf,test_panel_fix1,test_panel_fix2,test_panel_fix3,test_panel_large_roadmaps,test_panel_memoria_fix1,test_panel_memory_server,test_panel_pages,test_panel_plan_ui,test_panel_privacy,test_panel_review_panel_server,test_panel_review_server,test_panel_server}.py`, `tests/test_console_codex.py`, `tests/test_console_opencode.py`, `agent-kits/shared/README.md`, `docs/agents/CONTRACTS.md` (11 menciones), `docs/{,en/}FLOWS.md`, `docs/{,en/}PLUGIN-PANEL.md`, `tests/{test_panel_export,test_panel_fix4,test_agent_activity_fix24}.py` (nota T-29: llaman o parchean lo movido a `panel_data.py`), `docs/roadmap/2026-11-10-plugin-audit-2/testing/t29-serve-panel.md` (inventario)
 - **Runtimes**: La consola lee sesiones de los tres runtimes (`tests/test_console_*`).
 - **Verificación**:
   - `pytest -q tests/test_panel_server.py tests/test_panel_review_server.py tests/test_panel_review_panel_server.py tests/test_panel_review_ui.py tests/test_plugin_panel.py tests/test_panel_contract_golden.py` → verde (los que cubren rutas retiradas se eliminan o reasignan con motivo)
@@ -1491,3 +1492,20 @@ Lentes: A+B+C (Opus, contexto fresco, re-evaluando solo los gaps 1-6 de T-25 con
 | 3 | Minor | `_copia_del_plugin` llama a `git ls-files` con `check=True` sin alternativa si no hay `.git`: en una copia por `git archive` sin `git init` fallan 2 tests del gap 2 (en CI con checkout no) | T-25 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_session_context.py:264-266` |
 
 **Tanda C2 de la Fase 4 cerrada (2026-12-04)** según el criterio del usuario: 0 Critical y 0 Important en el intento 2. T-27 aprobada en el intento 1, se cierra con este veredicto. Pendiente fuera de la tanda: M-E (T-25) y M-F (T-27), manuales del usuario.
+
+## Revisión de dos lentes — intento 1: Revisión intento 1 de la tanda C3 de la Fase 4 (T-29) (T-29)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B+D (Opus, contexto fresco; D por `review-lens-select.py --base 451835d`: ruta `tests/test_panel_export.py`; C no aplica). `scope-check --base 451835d` → exit 0; el diff no toca `commands/`, `agents/` ni `hooks/` (interop no aplica). Diff `451835d..9a1f6f9` + inventario `testing/t29-serve-panel.md`. RED `9a31b5f` antes del GREEN `b14b4f8`. A: Verificación 1 → 418 passed, 4 skipped; V2 → 3 passed (un error de plazo de pared con la máquina cargada, no reproducido en 2 reejecuciones; fixture fuera del diff). B: 44 piezas movidas idénticas por AST salvo `_ahora()`/`self._datos()`; MRO `PanelServer → RutasDatos → ThreadingMixIn`; ningún monkeypatch al módulo equivocado; 277 passed, 3 skipped. D: mismas recargas por petición (4,4 ms/carga antes y después), cachés y cerrojos iguales; `test_panel_console_perf` + `test_panel_large_roadmaps` → 29 passed. Resultado: 0 Critical, 0 Important, 4 Minor.
+
+**Desviación del plan (4.7)**: la premisa «`serve_panel.py` solo aporta la revisión de plan» era falsa (las páginas de `build_panel --serve` piden sus rutas de datos). Los criterios se cumplen en la letra (769 líneas), pero el código se traslada a `panel_data.py` (`RutasDatos`): neto +10, no −600-800, y sigue habiendo dos servidores. Queda para decisión del usuario si un recorte real entra en otra tarea.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | El objetivo de 4.7 (−600-800 líneas, un solo servidor) no se alcanza: el código pasa a un mixin que el servidor hereda | T-29 | anotado (desviación del plan, arriba) | `serve_panel.py:159`; `panel_data.py:1698` |
+| 2 | Minor | El criterio 1 cita el «contrato golden», que no cubre la revisión de plan (fija `dashboard`/`panel.json`); la prueba real son las suites `test_panel_review_*` | T-29 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_panel_contract_golden.py:107-119` |
+| 3 | Minor | Sin test de punta a punta con datos personales para la memoria y la actividad servidas por la consola (solo el catálogo); hueco previo, mitigado por la huella SHA-256 del saneado | T-29 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `console_service.py:117,132,142` |
+| 4 | Minor | Un fallo al cargar `panel_data.py` impide ahora importar `serve_panel` (antes las rutas daban «no disponible» y la revisión de plan seguía); impacto bajo, viajan juntos | T-29 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `serve_panel.py:49` |
+
+**Tanda C3 de la Fase 4 cerrada (2026-12-04)** según el criterio del usuario: 0 Critical y 0 Important en el intento 1. Siguiente: T-30 sola.
