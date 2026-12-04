@@ -479,7 +479,9 @@ resultado. [Evidencia](roadmap/2026-10-07-catalog-capabilities/testing/opencode-
 
 `dev.json` admite `perfil: normal|lite` (ausente = normal) y `paralelismo`
 (booleano, normal por defecto true). `execution-profile.py` del shared resuelve
-los flags efectivos en JSON sin escribir configuración. Lite despacha cada tarea
+los flags efectivos en JSON sin escribir configuración. Lite es un preajuste de
+`subagentes` (`subagentes: true`, `paralelismo: false`; detalle en
+`agent-kits/dev-cycle/references/phase3-subagents.md`): despacha cada tarea
 en secuencia y sin paralelismo al `implementer` nativo (su guardia no aplica al hilo
 principal ni a un subagente genérico), conserva los toggles pedidos para volver a
 normal y exige `ledger-write.py` operativo. Mantiene TDD elegido, revisores frescos

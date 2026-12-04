@@ -865,9 +865,9 @@ ni concede permisos. Cada categoría decide sus destinos con el routing existent
 
 ## Perfil lite
 
-El perfil efectivo se resuelve antes de despachar. Lite carga el núcleo y solo
-las referencias cuyas condiciones siguen activas; omite el detalle de subagentes
-de implementación. Cada tarea se despacha en secuencia al `implementer` nativo, cuya
+El perfil efectivo se resuelve antes de despachar. Lite es un preajuste de
+`subagentes` (`subagentes: true`, sin paralelismo): carga el núcleo, las referencias
+cuyas condiciones siguen activas y el preajuste de `phase3-subagents.md`. Cada tarea se despacha en secuencia al `implementer` nativo, cuya
 guardia no aplica al hilo principal. Cada revisor mantiene un contexto fresco propio.
 
 ```mermaid

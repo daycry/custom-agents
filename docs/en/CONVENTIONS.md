@@ -476,7 +476,9 @@ another process for the same event and must not share its assertion output file.
 
 `dev.json` accepts `perfil: normal|lite` (absent = normal) and `paralelismo`
 (boolean, normal default true). The shared `execution-profile.py` resolves effective
-flags as JSON without changing configuration. Lite dispatches each task
+flags as JSON without changing configuration. Lite is a preset of
+`subagentes` (`subagentes: true`, `paralelismo: false`; details in
+`agent-kits/dev-cycle/references/phase3-subagents.md`): it dispatches each task
 sequentially, without parallelism, to the native `implementer` (its guardrail does not
 apply to the main thread or to a generic subagent), preserves requested toggles for switching back
 to normal, and requires an operational `ledger-write.py`. Selected TDD, sequential

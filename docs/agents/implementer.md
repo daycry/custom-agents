@@ -31,7 +31,8 @@ El writer valida el ledger, conserva campos ajenos y publica tras bloqueo y
 comprobación de versión. Un conflicto exige releer; no sobrescribas su evidencia.
 El fallback manual de una instalación normal parcial conserva `ledger-lint.py`.
 
-`execution-profile.py` resuelve los flags efectivos. En lite, cada tarea se
+`execution-profile.py` resuelve los flags efectivos. Lite es un preajuste de
+`subagentes` (`subagentes: true`, sin paralelismo): cada tarea se
 despacha en secuencia, sin paralelismo, a esta identidad nativa (`implementer`), para
 que su guardia aplique: nunca al hilo principal ni a un subagente genérico. Consume el brief completo
 que genera `task-brief.py`: techo6000, exit2 y stdout vacío si falta el writer o

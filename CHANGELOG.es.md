@@ -23,6 +23,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 - Los ledgers avisan antes de crecer, se archivan por fase y la revisión lee solo la fase en curso.
 - El arranque de Claude Code ya no repite el listado de skills; Codex y OpenCode lo conservan.
 - Los comandos de Codex y OpenCode que no despachan agentes ya no llevan la cabecera de orquestación.
+- El perfil lite del ciclo de desarrollo pasa a ser un preajuste de subagentes (secuencial, brief de 6.000 caracteres, writer del ledger obligatorio); un `perfil: lite` existente conserva el mismo brief.
 
 ### Removed — CAMBIO ROMPEDOR, versión mayor (4.0.0): se retiran los backends Kwipu y Graphiti (`plugin-audit-2`, 2026-11-19)
 

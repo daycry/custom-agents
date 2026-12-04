@@ -45,11 +45,14 @@ def test_implementer_es_identidad_protegida_en_todos_los_runtimes():
 
 
 def test_lite_despacha_al_implementer_nativo_en_secuencia():
-    lite = _section(COMMAND.read_text(encoding="utf-8"), "## Perfil efectivo antes de despachar")
-    plano = " ".join(lite.split())
+    # `lite` es un preajuste de `subagentes`: su despacho vive en phase3-subagents.md, no en el núcleo.
+    texto = " ".join(SUBAGENTS.read_text(encoding="utf-8").split())
+    plano = texto[texto.index("**Preajuste `lite`"):texto.index("**TDD en modo subagentes:**")]
     assert "hilo actual" not in plano, "lite no puede implementar en el hilo principal (sin guardia)"
     assert "`implementer`" in plano and "native-roles.json" in plano, plano
     assert "secuencia" in plano and "task-brief.py" in plano, plano
+    perfil = " ".join(_section(COMMAND.read_text(encoding="utf-8"), "## Perfil efectivo antes de despachar").split())
+    assert "phase3-subagents.md" in perfil and "native-roles.json" in perfil, perfil
 
 
 def test_subagentes_despachan_subagent_type_implementer_con_el_brief():

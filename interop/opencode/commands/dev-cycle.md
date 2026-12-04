@@ -21,7 +21,7 @@ Mantén `docs/roadmap/<fecha>-<slug>/tasks.md` como **ledger canónico** de prog
 ciclo (ver regla 8 de `docs/CONVENTIONS.md`).
 
 Al escribirlo, lee
-`agent-kits/shared/ledger-write.md`: writer preferente y obligatorio en lite;
+`agent-kits/shared/ledger-write.md`: writer preferente y obligatorio si el perfil efectivo trae `writer_required: true`;
 conserva el fallback ordinario y las puertas del ciclo.
 
 ## Detalle por fase: lectura bajo demanda
@@ -86,14 +86,13 @@ la línea `Kit activo: SHAREDKIT=…` del contexto de sesión, tal cual y si exi
 
 Ejecuta `execution-profile.py --project <raíz del proyecto> --json` desde el
 `agent-kits/shared/` del mismo bundle. Consume sus flags efectivos (prevalecen sobre los toggles de dev.json), no los
-recalcules: `blocked: true`/exit 2 impide despachar. En `perfil: lite`, despacha
-cada tarea en secuencia, sin paralelismo, al `implementer` nativo (ID en `agent-kits/shared/native-roles.json`; con el bundle
-copiado, el agente `implementer` homónimo; nunca el hilo principal, que no tiene guardia) con el brief de
-`task-brief.py --dispatch --runtime <claude-code|codex|opencode>` como prompt; no abras `phase3-subagents.md`. Su exit 2 exige ajustar la tarea. El writer es obligatorio y los
-revisores frescos se despachan secuencialmente; invoca `adversarial-review` con
-ese perfil. TDD y cobertura (`tdd`, `tests.coberturaMinima`) llegan en el brief; QA y Knowledge Gate conservan todas sus puertas.
+recalcules: `blocked: true`/exit 2 impide despachar.
+
+`perfil: lite` es un preajuste de `subagentes` (secuencial, techo de brief,
+writer obligatorio): despacha con el preajuste descrito en `phase3-subagents.md`.
+
 El perfil
-normal conserva sus defaults y el fallback parcial de `ledger-write.md`, y implementa con el mismo `implementer` (flujo clásico: una sola ejecución; con `subagentes: true`, uno fresco por tarea).
+normal conserva sus defaults y el fallback parcial de `ledger-write.md`, y implementa con el mismo `implementer` nativo (ID en `agent-kits/shared/native-roles.json`; con el bundle copiado, el agente `implementer` homónimo; nunca el hilo principal, que no tiene guardia; flujo clásico: una sola ejecución; con `subagentes: true`, uno fresco por tarea).
 
 ## Fase 0 — Preparación
 1. Deriva un `<slug>` corto en kebab-case del objetivo y fija/crea la carpeta `docs/roadmap/<fecha>-<slug>/` (reutilízala si ya existe).
@@ -161,7 +160,7 @@ La autorización conversacional suficiente conserva su alcance y evita otro OK.
    Sin ese opt-in, despacha una sola ejecución del `implementer` sin brief (lee `classic-flow.md`). La revisión
    independiente conserva su propio método y no depende de este interruptor.
 
-   **Medición por tarea (usage-meter).** `usage-meter.py start --artefacto "<slug>/T-XX"` mueve a `en-progreso`; `close` con la misma clave mueve a `en-revision` antes de lanzar la revisión. Fija `--runtime claude|codex|opencode` en ambos comandos según el runtime que implementa. Lo ejecuta `implementer` en clásico; con subagentes o lite, lo coordinas por despacho. Registra `horas_ia` con `fuente: medido` como tiempo IA real `(medido)` para la imputación externa; el adaptador prioriza esos valores sin recalcular el ledger. Si degrada, anota `(estimado)` y sigue. Re-close de la MISMA ventana sustituye; una corrección usa `"<slug>/T-XX-fix<N>"` y **suma** sus horas. Los tokens de revisión llevan su propia imputación `[revisión]` por intento. Muestra duraciones `XhYm` (`usage-meter.py fmt`).
+   **Medición por tarea (usage-meter).** `usage-meter.py start --artefacto "<slug>/T-XX"` mueve a `en-progreso`; `close` con la misma clave mueve a `en-revision` antes de lanzar la revisión. Fija `--runtime claude|codex|opencode` en ambos comandos según el runtime que implementa. Lo ejecuta `implementer` en clásico; con subagentes, lo coordinas por despacho. Registra `horas_ia` con `fuente: medido` como tiempo IA real `(medido)` para la imputación externa; el adaptador prioriza esos valores sin recalcular el ledger. Si degrada, anota `(estimado)` y sigue. Re-close de la MISMA ventana sustituye; una corrección usa `"<slug>/T-XX-fix<N>"` y **suma** sus horas. Los tokens de revisión llevan su propia imputación `[revisión]` por intento. Muestra duraciones `XhYm` (`usage-meter.py fmt`).
 2. **Revisión adversarial — skill `adversarial-review` (fuente única del método; aquí solo se invoca).** Invócala por nombre pasándole: la carpeta de la iniciativa (`docs/roadmap/<fecha>-<slug>/`), el **nº de intento N** y, si N > 1, la **tabla de veredictos del intento anterior** (incluidos los `descartado (rebatido)` con su evidencia). La skill hace el resto: puerta previa `scope-check.py` (exit 1 → gap Important al `implementer` sin gastar revisores), `review-lens-select.py` para decidir si añade las **Lentes C** (seguridad) y **D** (rendimiento), condicionales, lentes A/B(/C/D) en paralelo con contexto fresco, fusión, graduación `Critical / Important / Minor`, arbitraje de los rebates con evidencia, sección «Revisión de dos lentes — intento N» en `tasks.md`, evidencia para Curator al cerrar sin gaps pendientes (sin promoción ni aprobación de memoria), y la proyección externa de CADA intento según `project-integrations.md` (el evento lo ejecuta la propia skill, sin duplicarla aquí). Espera de vuelta: veredicto por criterio ✓/✗, gaps graduados con su veredicto, qué lentes corrieron y el ledger actualizado (`ledger-lint` exit 0).
    - **Bucle reviewer→implementer ACOTADO.** Con Critical/Important, `ledger-write.py verdict` reabre las tareas afectadas; `implementer` corrige (`"<slug>/T-XX-fix<N>"`) y **relanzas la skill** con contador explícito sobre el nuevo diff. **Máximo 3 intentos**; al 3.º con gaps, PARA y pregunta (seguir / re-planificar con `planner` / aceptar como deuda). «Seguir» = ciclo nuevo de hasta 3 intentos con OK citado: `ledger-write.py review --runtime <runtime-revisor> --attempt 4 --new-cycle-ok "<cita>"`. Rebatir con evidencia **no consume intento**; lo Minor se anota sin bloquear.
    - **Tuyo (orquestador):** resuelve `review.worklog` por `project-integrations.md` con la medición propia de cada intento, si existe y el proyecto ha solicitado imputación. No dupliques el comentario que publica la skill de revisión ni inventes horas. Los tokens de revisión no se cargan a la tarea de implementación.

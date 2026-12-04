@@ -23,6 +23,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 - Ledgers warn before they grow too large, can be archived by phase, and reviews read only the current phase.
 - Claude Code startup no longer repeats the skill listing. Codex and OpenCode keep it.
 - Codex and OpenCode commands that do not dispatch agents no longer include the orchestration header.
+- The development cycle's lite profile is now a preset of subagents (sequential, 6,000-character brief, required ledger writer); an existing `perfil: lite` keeps the same brief.
 
 ### Removed — BREAKING CHANGE, major version (4.0.0): the Kwipu and Graphiti backends are retired (`plugin-audit-2`, 2026-11-19)
 

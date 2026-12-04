@@ -36,7 +36,7 @@ def test_normal_defaults_and_explicit_lite_effective_flags(tmp_path):
                       "tdd": True, "worktree": True})
     lite = module.resolve(tmp_path)
     assert lite["perfil"] == "lite" and lite["brief_max_chars"] == 6000
-    assert lite["subagentes"] is False and lite["paralelismo"] is False
+    assert lite["subagentes"] is True and lite["paralelismo"] is False
     assert lite["tdd"] is True and lite["worktree"] is True
     assert lite["reviewers"] == "fresh_sequential"
     assert lite["qa_gate"] is True and lite["review_required"] is True
@@ -124,7 +124,7 @@ def test_doctor_recognizes_profile_and_reports_effective_lite(tmp_path):
     assert not any(row["estado"] == "aviso" for row in doctor._dev_valida(data))
     rows = doctor._dev(str(ROOT), str(tmp_path))
     row = next(row for row in rows if row.get("perfil") == "lite")
-    assert row["subagentes"] is False and row["paralelismo"] is False
+    assert row["subagentes"] is True and row["paralelismo"] is False
     assert row["brief_max_chars"] == 6000 and row["writer_available"] is True
     assert row["reviewers"] == "fresh_sequential" and row["qa_gate"] is True
 

@@ -864,9 +864,9 @@ or grant permissions. Each category selects destinations through existing routin
 
 ## Lite profile
 
-Resolve the effective profile before dispatch. Lite loads the core and only
-references whose conditions remain active; it skips implementation subagent
-details. Each task is dispatched sequentially to the native `implementer`, whose
+Resolve the effective profile before dispatch. Lite is a preset of
+`subagentes` (`subagentes: true`, no parallelism): it loads the core, the references
+whose conditions remain active and the preset in `phase3-subagents.md`. Each task is dispatched sequentially to the native `implementer`, whose
 guardrail does not apply to the main thread. Each reviewer retains a separate fresh context.
 
 ```mermaid
