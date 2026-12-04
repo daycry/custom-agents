@@ -80,7 +80,8 @@ la línea `Kit activo: SHAREDKIT=…` del contexto de sesión, tal cual y si exi
 
 Ejecuta `execution-profile.py --project <raíz del proyecto> --json` desde el
 `agent-kits/shared/` del mismo bundle. Consume sus flags efectivos (prevalecen sobre los toggles de dev.json), no los
-recalcules: `blocked: true`/exit 2 impide despachar.
+recalcules: `blocked: true`/exit 2 impide despachar. Con despacho por brief, TDD y
+cobertura (`tdd`, `tests.coberturaMinima`) llegan en el brief.
 
 `perfil: lite` es un preajuste de `subagentes` (secuencial, techo de brief,
 writer obligatorio): despacha con el preajuste descrito en `phase3-subagents.md`.

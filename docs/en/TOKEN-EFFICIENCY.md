@@ -166,7 +166,7 @@ is 6,157 tokens. After T-15, the skill is at 16,949 characters and
 `skills/quick-implement/SKILL.md` at 6,224. The quick-path saving rises to
 6,385 tokens; with T-16, to 7,844; with T-17, to 7,860. With both fix1s it is 7,850; with the T-42 fix1 (Phase 1 and Phase 6 of `/dev-cycle`
 name `roadmap-sync.py gate` and `--cerrar`), 7,810. With its fix2 (the transition table is read at every artefact gate) it is 7,800. With the B2 batch fix1 (`/dev-cycle` says
-TDD and coverage arrive in the brief and that without `subagentes` it dispatches the implementer without a brief), 7,778. With T-34 (the light ledger declares `flujo: rapido` and the retro is optional on the fast path), 7,714.
+TDD and coverage arrive in the brief and that without `subagentes` it dispatches the implementer without a brief), 7,778. With T-34 (the light ledger declares `flujo: rapido` and the retro is optional on the fast path), 7,714. With T-33 (the lite profile becomes a preset of `subagentes` described in `phase3-subagents.md`), 7,764.
 
 ## Tool results and handoffs
 
