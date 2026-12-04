@@ -916,9 +916,9 @@ Evidencia (2026-12-03): `UserPromptSubmit` `async` (Claude; el exportador lo qui
 
 - **Descripción**: `hooks/run-hook.mjs:331-345` ejecuta Python para cuatro alias shell: `session-context.sh` (330 líneas), `session-journal.sh` (86), `subagent-progress.sh` (41) y `user-prompt-capture.sh` (54): 511 líneas. NO lo son `mark-docs-pending.sh` (registrado en `hooks.json`, pasa por `runtime-entry.sh`), las dos guardias de copias locales ni `ledger-lint-warn.sh`/`progress-line.sh` (en `known`, `:130-132`): se quedan. Los tests de los cuatro pasan al lanzador; los nombres `*.sh` se CONSERVAN como identidades de hook (`interop/codex/hooks.json`, `hooks/opencode-plugin.js:29-33`), o se declara la ruptura.
 - **Changelog**: Los hooks ejecutan y se prueban por el mismo camino: se eliminan los scripts shell que nadie ejecuta.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 1.2h · real 0.55h (medido)
+- **Tiempo IA (ejec.)**: est. 1.2h · real 1.14h (medido: 0.55h + fix1 0.59h)
 - **Dependencias**: T-24
 - **Archivos**: `hooks/{session-context,session-journal,subagent-progress,user-prompt-capture}.sh` (borrar), `hooks/run-hook.mjs`, `tests/{test_hooks_shell,test_session_context,test_hooks_config,test_export_interop,test_ledger_post,test_memory_path,test_native_guard_launcher,test_console_encoding,test_plugin_panel}.py`, `tests/{hook-runtime,hook-budget,hook-post-preflight,opencode-plugin}.test.mjs`, `tests/fixtures/panel-redesign/bundle/hooks/**`, `agent-kits/shared/{README.md,doctor-reference.md,doctor.py,journal.py,progress-report.py,skill-index.py,test_doctor.py}`, `skills/plugin-panel/scripts/build_panel.py`, `docs/{CONVENTIONS,FLOWS,SPECIALIZATION,observability}.md`, `docs/en/{CONVENTIONS,FLOWS,SPECIALIZATION,observability}.md`, `evals/README.md`, `.gitignore`, `interop/**` (regenerado); en todos solo las líneas que citan los cuatro alias; `tests/fixtures/session-context-golden.json` (nota T-25: la referencia fija que sustituye al oráculo shell de `test_session_context.py`); `docs/roadmap/2026-11-10-plugin-audit-2/testing/t25-tests-hooks.md` (tabla de los 74 casos de `test_hooks_shell.py`; la escribe el orquestador porque la guardia del implementer solo deja `tasks.md`); `tests/test_hook_network_egress.py` y `tests/test_native_role_context.py` (leían los shells retirados; añadidos por el orquestador en la revisión intento 1, Minor A2)
 - **Runtimes**: Los `.sh` son identidades de hook: en Codex (`interop/codex/hooks.json`) y OpenCode (`hooks/opencode-plugin.js:29-33`, `tests/opencode-plugin.test.mjs`) se conservan los nombres; renombrarlos rompería instalaciones hechas.
@@ -930,12 +930,14 @@ Evidencia (2026-12-03): `UserPromptSubmit` `async` (Claude; el exportador lo qui
 
 **Criterios de aceptación**
 - [x] Los cuatro `.sh` no existen y los hooks siguen funcionando en Claude, Codex y OpenCode con los mismos identificadores (`grep -c "\.sh" interop/codex/hooks.json hooks/hooks.json` igual que antes).
-- [ ] Los tests cubren Windows y Linux (comillas, `-I -S`, timeouts) y los casos que afloren se arreglan en el `.py`; los cinco shells que se quedan siguen con sus tests.
+- [x] Los tests cubren Windows y Linux (comillas, `-I -S`, timeouts) y los casos que afloren se arreglan en el `.py`; los cinco shells que se quedan siguen con sus tests.
 
 
 RED: `tests/test_hooks_config.py::test_t25_los_cuatro_alias_shell_no_existen_y_conservan_su_identidad` falló con AssertionError: alias shell retirados que siguen en hooks/: los cuatro · 2026-12-04.
 
 Evidencia (2026-12-04): −513 líneas (los cuatro `.sh`: 332+86+41+54). `grep -c "\.sh" interop/codex/hooks.json hooks/hooks.json`: 4 y 4 antes → 4 y 4 después. `test_hooks_shell.py`: 74 funciones siguen, 43 por `node hooks/run-hook.mjs`, 7 con aserto ajustado, 0 retiradas (tabla para `testing/t25-tests-hooks.md`); oráculo shell → `tests/fixtures/session-context-golden.json` (30 casos, SHA-256 785d6ffa…). Windows: Verificación 1 → 882 passed; node (ítem 2 + budgets) 134/134; puertas de runtimes 154 passed y node 196 (+6 skip); 56 suites Python que leen lo tocado, verdes. Linux sin ejecutar (Docker parado): `test_hooks_shell`, `test_hook_processes`, `hook-runtime`, `opencode-plugin`.
+
+Fix1 (gaps 1-6; RED 55e0bf4 y 85e3a6a, GREEN f08fb6a y 81e5b34): RED: `test_t25_fix1_gap1..5_*` fallaron (CR en el golden, catálogo en el golden, título crudo, `TypeError` de `env_de`, CONVENTIONS, log CRLF del fixture) · 2026-12-04. Gap 2: índice por marcador `<INDICE>` en `_normalizar` y un test de que ese bloque es la salida de `skill-index.py` (el catálogo no es conducta del compositor); shell 478a949 = golden, 30/30. Verificación 1: 151 passed antes del fix, 161 después; ítem 2 node 117/117. Linux `t23m:ci --init`: 269 + 187 passed.
 
 ### T-26 — Quitar las copias literales dentro de agent-kits/shared (4.3)
 
@@ -1478,12 +1480,12 @@ Lentes: A+B+C (Opus, contexto fresco; C por `review-lens-select.py --base 478a94
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | El golden se generó en Windows con `\r\n` dentro de `stdout` y `_normalizar` no lo normaliza: en Linux (CI `ubuntu-latest`) fallan 27 de 30 casos de `test_native_output_matches_shell_golden` | T-25 | pendiente (fix1) | `tests/fixtures/session-context-golden.json`; `tests/test_session_context.py:212`; Linux 27 failed |
-| 2 | Important | El golden congela el índice de piezas (descripciones y «… y N piezas más») de los casos codex/opencode; sin el shell solo se regenera desde el código bajo prueba: cualquier cambio de una `description` rompe ~20 casos | T-25 | pendiente (fix1) | `tests/test_session_context.py:198,212`; sonda: tocar `commands/retro.md` rompe `[startup-codex]` |
-| 3 | Minor | El panel pierde el título público de las 4 identidades («Contexto de sesión»…) y pinta el nombre crudo; el test nuevo solo mira `description` | T-25 | pendiente (fix1) | `skills/plugin-panel/scripts/build_panel.py:214,221-223`; `tests/test_plugin_panel.py:780` |
-| 4 | Minor | En Windows sin Git Bash, `env_de` usa `BASH` None: `TypeError` en vez de saltarse (perdió el `skipif`) | T-25 | pendiente (fix1) | `tests/test_session_context.py:194`; `tests/test_native_role_context.py:12`; `tests/test_hooks_shell.py:95` |
-| 5 | Minor | `docs/CONVENTIONS.md:216` (y EN) describe la suite de hooks como solo bash; 43 de 74 funciones van por `node hooks/run-hook.mjs` | T-25 | pendiente (fix1) | `docs/CONVENTIONS.md:216`, `docs/en/CONVENTIONS.md:216` |
-| 6 | Minor | La Evidencia pega «Verificación 1 → 882 passed»; el comando declarado da 151 passed | T-25 | pendiente (fix1: cifra real en la Evidencia del fix) | `tasks.md` T-25 Evidencia |
+| 1 | Important | El golden se generó en Windows con `\r\n` dentro de `stdout` y `_normalizar` no lo normaliza: en Linux (CI `ubuntu-latest`) fallan 27 de 30 casos de `test_native_output_matches_shell_golden` | T-25 | corregido (fix1, f08fb6a, 81e5b34; test test_t25_fix1_gap1_golden_lf_y_stdout_crlf_normalizado) | `tests/fixtures/session-context-golden.json`; `tests/test_session_context.py:212`; Linux 27 failed |
+| 2 | Important | El golden congela el índice de piezas (descripciones y «… y N piezas más») de los casos codex/opencode; sin el shell solo se regenera desde el código bajo prueba: cualquier cambio de una `description` rompe ~20 casos | T-25 | corregido (fix1, f08fb6a; test test_t25_fix1_gap2_cambiar_una_description_no_rompe_el_golden) | `tests/test_session_context.py:198,212`; sonda: tocar `commands/retro.md` rompe `[startup-codex]` |
+| 3 | Minor | El panel pierde el título público de las 4 identidades («Contexto de sesión»…) y pinta el nombre crudo; el test nuevo solo mira `description` | T-25 | corregido (fix1, f08fb6a; test test_t25_fix1_gap3_alias_del_launcher_conservan_su_titulo_en_el_panel_real) | `skills/plugin-panel/scripts/build_panel.py:214,221-223`; `tests/test_plugin_panel.py:780` |
+| 4 | Minor | En Windows sin Git Bash, `env_de` usa `BASH` None: `TypeError` en vez de saltarse (perdió el `skipif`) | T-25 | corregido (fix1, f08fb6a; test test_t25_fix1_gap4_sin_bash_env_de_no_usa_bash_none) | `tests/test_session_context.py:194`; `tests/test_native_role_context.py:12`; `tests/test_hooks_shell.py:95` |
+| 5 | Minor | `docs/CONVENTIONS.md:216` (y EN) describe la suite de hooks como solo bash; 43 de 74 funciones van por `node hooks/run-hook.mjs` | T-25 | corregido (fix1, f08fb6a; test test_t25_fix1_gap5_conventions_describen_la_suite_de_hooks_como_es) | `docs/CONVENTIONS.md:216`, `docs/en/CONVENTIONS.md:216` |
+| 6 | Minor | La Evidencia pega «Verificación 1 → 882 passed»; el comando declarado da 151 passed | T-25 | corregido (fix1, Evidencia del Fix1 de T-25: 151 passed antes, 161 después; sin test: es una cifra del ledger) | `tasks.md` T-25 Evidencia |
 | 7 | Minor | Dos tests modificados no estaban en `Archivos` de T-25 | T-25 | corregido por el orquestador (Archivos de T-25) | `tests/test_hook_network_egress.py`, `tests/test_native_role_context.py` |
 | 8 | Minor | Quedan comprobaciones de contención por prefijo fuera de `dentroDeRaiz` (`podarVacios`/`podarBajo`, filtro de prompts); el criterio habla de «las de raíz» del análisis (`:1624-1646`) | T-27 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `install/install.mjs:1721,2680,2686,2706` |
 
