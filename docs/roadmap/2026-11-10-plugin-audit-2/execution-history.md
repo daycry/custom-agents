@@ -2852,3 +2852,27 @@ Lentes: A+B (Opus, contexto fresco); C y D no aplican (`review-lens-select.py --
 | 2 | Minor | `veredictos_archivados` acepta cualquier línea `- … · veredicto final: …` en «Historial archivado» sin exigir el formato del puntero ni que su SHA esté en `execution-history.md`: un puntero inventado fija la numeración de `review` y da «aprobado» en `jira-flow` | T-44 | corregido (fix1, acde9fb; test test_fase_cerrada_fix1_gap2_puntero_inventado_no_cuenta_como_veredicto) | `agent-kits/shared/ledger-lint.py:637-651` (y copias en `task-brief.py`, `jira-flow.py`) |
 | 3 | Minor | La Verificación pedía «libera ≥ 25 KB» y liberó 24.799 B (CRLF): la sección compartida con la Fase 6 abierta se conserva por diseño | T-44 | corregido (fix1, a7dc63f; test n/a: cifra decidida por el usuario, «≥ 24 KB», 2026-12-03) | `tasks.md` Verificación de T-44 |
 
+
+## Archivado 2026-12-04 — T-21 — Verificación ejecutada ( (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `777196357529003753db77abb8fdc2940d3530516001bcfaaed2bfce624ff163`.
+
+- **Verificación ejecutada** (2026-11-20): `-k cabecera_orquesta` → `3 passed`; `export-interop.py` → `88 ficheros escritos` y `--check` → `88 ficheros al día`; pytest de runtimes de la cabecera → `pytest -q -n 3 agent-kits/shared/test_skill_index.py tests/test_session_context.py tests/test_hooks_config.py tests/test_native_role_context.py tests/test_export_interop.py tests/test_plugin_root_resolution.py tests/test_native_guardrail_dispatch.py tests/test_native_prefilter_parity.py tests/test_kit_path_injection.py` → `204 passed` (tras el GREEN de T-20); `node --test` de la cabecera → `263 tests: 254 pass, 3 fail, 6 skipped` con la máquina cargada; los 3 rojos, aislados: `claude: session context runs without Bash` exigía la caché del índice (corregido en `e93c90c`, `9 passed` con los de guardia) y los otros dos eran plazos agotados con carga (`copied implementer … (precedence)` 16,5 s sobre 15 s; `tool activity is dispatched …` 129 s): solos, `pass`. Consola: `node --test tests/console-inventory.test.mjs tests/console-live.test.mjs` → `10 pass`; `pytest -q -n 2 tests/test_console_{snapshots,service,state,encoding}.py tests/test_audit_console.py` → `744 passed, 4 failed` con node en paralelo, y los 4 (`--lf`) → `4 passed` solos.
+
+## Archivado 2026-12-04 — T-40 — Fuera de Archivos inicial (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `ff1c67e5b07feb42c7511298d0254817c4103f94321e024c1df66422120b20c6`.
+
+- **Fuera de Archivos inicial**: referencia de la consola (contrato de actividad); fixture de párrafos (reemplazos trazados); prueba de egreso (huella de fuente actualizada, escáner intacto).
+
+## Archivado 2026-12-04 — T-43 — Nota fix2 (gap 5): el GR (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `9dc2bf7757e7183fe8a59e18a0e31ff49ebed52fb386b606077aa41bce4d2f0e`.
+
+- **Nota fix2 (gap 5)**: el GREEN `6fcdfdc` cambió la última aserción del RED del gap 9 (`--cerrar` exit 0 sin escribir → exit 1 `open_tasks`): el RED la escribió mal; con casillas abiertas el contrato de `--cerrar` es rechazar (exit 1), no un éxito silencioso.
+
+## Archivado 2026-12-04 — T-44 — Evidencia fix1: gap 1: l (movido literal desde tasks.md por el tope de lectura del ledger; bytes sin cambios)
+
+SHA-256 del bloque: `4b7df0bb4838da1e869b08c07c530280b95cccc3a6f4e7d717d95096f105cc5d`.
+
+- **Evidencia fix1**: gap 1: la fase se queda si la última revisión de una tarea acabó en gaps (`latest_reviews` + `blocking_tasks` del lint); el veredicto del puntero sale de esa revisión, nunca del Estado. Gap 2: `veredictos_archivados(texto, historial)` exige el formato exacto y el SHA en `execution-history.md` (`leer_historial`). Gap 3: TDD n/a: cifra decidida por el usuario. Dry-run real: nada que archivar; pre-archivo: mismas 2 fases, 11 secciones y 16 «aprobado». RED `eec8cd8`, GREEN `acde9fb`; 14 suites 1311 passed; Linux 558 passed.
