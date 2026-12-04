@@ -314,7 +314,7 @@ REDEFINED_BY_THE_MERGE = {"subagentes"}
 
 def _normalized_brief(folder, stdout):
     text = stdout.replace(str(folder), "<FOLDER>").replace(str(folder).replace("\\", "/"), "<FOLDER>")
-    text = text.replace("<FOLDER>\tasks.md", "<FOLDER>/tasks.md")
+    text = text.replace("<FOLDER>\\", "<FOLDER>/")   # el separador del SO no forma parte del brief
     return "\n".join("Kit: <KIT>" if line.startswith("Kit: `SHAREDKIT=") else line
                      for line in text.split("\n"))
 
