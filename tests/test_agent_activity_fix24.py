@@ -115,7 +115,7 @@ def test_gap3_la_vista_recorta_a_500_como_el_pliegue(api, project):
     spec = importlib.util.spec_from_file_location('serve_panel_fix24', SHARED.parents[1] / 'skills' / 'plugin-panel' / 'scripts' / 'serve_panel.py')
     panel = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(panel)
-    value, reason = panel.activity_history(project)
+    value, reason = panel.D.activity_history(project)
     assert reason is None and len(value['events']) == 500, reason
 
 

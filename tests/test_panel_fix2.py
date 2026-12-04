@@ -36,7 +36,7 @@ def _scrub(texto):
 def _servir(monkeypatch, tmp_path, query, **kw):
     servicio = _cargar('serve_panel')
     validador = servicio._load_shared('knowledge-view.py')
-    monkeypatch.setattr(servicio, '_load_memory', lambda: types.SimpleNamespace(
+    monkeypatch.setattr(servicio.D, '_load_memory', lambda: types.SimpleNamespace(
         query=lambda root, **a: query(a), valid_request=validador.valid_request), raising=False)
     servidor = servicio.create_server(tmp_path, DATOS, scrub=_scrub, **kw)
     hilo = threading.Thread(target=servidor.serve_forever, daemon=True)

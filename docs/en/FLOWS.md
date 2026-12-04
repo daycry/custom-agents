@@ -581,7 +581,7 @@ flowchart LR
     L -->|"no sesion.actividad: true<br/>(dev.json ≤ 64 KiB)"| X(["exits 0<br/>no Python"])
     L -->|"opt-in"| S["agent-activity-store.py<br/>capture → record"]
     S -->|"allowlisted, redacted summary<br/>T-XX only from usage-meter.py start/close<br/>CAS, no retry<br/>appended to events.tail (the ring is not re-read)"| E[(".claude/agent-activity/events.json<br/>runs · windows · events<br/>500 / 256 KiB / 24 h")]
-    E -->|"history() without lock"| A["serve_panel.py<br/>api/actividad-runs<br/>api/actividad-run-key16 (≤ 64 KiB)"]
+    E -->|"history() without lock"| A["panel_data.py → serve_panel.py<br/>api/actividad-runs<br/>api/actividad-run-key16 (≤ 64 KiB)"]
     A --> P(["agentes.html: runs + timeline<br/>index.html: recent activity"])
 ```
 

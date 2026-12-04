@@ -1032,12 +1032,12 @@ def _scrubber(args):
 
 def _cartera_exportada(args, scrub):
     """Cartera para la copia estática: la proyecta `panel_data` y la limpia el MISMO saneador que el servidor
-    (`serve_panel._scrubbed`). Sin `--project` no hay roadmap que leer y la página lo dice."""
+    (`panel_data._scrubbed`). Sin `--project` no hay roadmap que leer y la página lo dice."""
     if not args.project:
         return None
     try:
-        servicio = _load_server()
-        return servicio._scrubbed(servicio._load_data().cartera(Path(args.project)), scrub)
+        data = _load_data()
+        return data._scrubbed(data.cartera(Path(args.project)), scrub)
     except (OSError, ValueError, ImportError, AttributeError, SyntaxError):
         return None
 
@@ -1048,8 +1048,7 @@ def _planes_exportados(args, scrub, cartera):
     if cartera is None or not args.project:
         return None
     try:
-        servicio = _load_server()
-        data = servicio._load_data()
+        data = _load_data()
         planes = []
         for fila in cartera.get('iniciativas', []):
             if not fila.get('tiene_plan'):
@@ -1058,13 +1057,13 @@ def _planes_exportados(args, scrub, cartera):
             if proyectado is None:
                 continue
             plan, proyectados = proyectado
-            limpio = servicio._scrubbed(plan, scrub)
+            limpio = data._scrubbed(plan, scrub)
             # Detalle de cada tarea del plan, incrustado: la copia estática no puede preguntar a `api/plan-<id16>-<T-XX>`.
             detalles = {}
             for fila_tarea in limpio.get('tareas') or []:
                 detalle = proyectados.get(fila_tarea['id'])
                 if detalle is not None:
-                    detalles[fila_tarea['id']] = servicio._scrubbed(detalle, scrub)
+                    detalles[fila_tarea['id']] = data._scrubbed(detalle, scrub)
             planes.append({'id': fila['id'], 'slug': fila['slug'], 'titulo': fila['titulo'],
                            'datos': {'plan': limpio, 'detalles': detalles}})
         return planes
@@ -1078,8 +1077,8 @@ def _memoria_exportada(args, scrub):
     if not args.project:
         return None
     try:
-        servicio = _load_server()
-        return servicio._scrub_memoria(servicio._load_data().memoria(Path(args.project), relaciones=True), scrub)
+        data = _load_data()
+        return data._scrub_memoria(data.memoria(Path(args.project), relaciones=True), scrub)
     except (OSError, ValueError, ImportError, AttributeError, SyntaxError):
         return None
 
@@ -1094,6 +1093,15 @@ def _export(args, data, cartera=None, planes=None, memoria=None):
     for warning in warnings:
         print(f'plugin-panel: aviso: {warning}', file=sys.stderr)
     return written
+
+
+def _load_data():
+    """panel_data.py del propio bundle: proyección y saneador único que comparten el servidor, la consola y la copia."""
+    path = Path(__file__).resolve().parent / 'panel_data.py'
+    spec = importlib.util.spec_from_file_location('panel_export_data', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _load_server():

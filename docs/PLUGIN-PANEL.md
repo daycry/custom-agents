@@ -103,7 +103,11 @@ abrir. Si el fichero no coincide con su huella, las páginas muestran solo las t
 Las tres páginas leen el roadmap con proyecciones de **solo lectura** y no recalculan
 cifras que ya tengan dueño: `roadmap-dashboard` (`scan` + `vista_json`) da la cartera,
 `progress-report.py` el «N de M tareas» y `agent-kits/shared/ledger-view.py` lo que dice
-el ledger de cada tarea. `skills/plugin-panel/scripts/panel_data.py` solo las proyecta.
+el ledger de cada tarea. `skills/plugin-panel/scripts/panel_data.py` solo las proyecta y es
+también el dueño de la proyección pública: el saneador único (`_scrubbed`, `_scrub_memoria`,
+`_scrub_history`), los cuerpos acotados a 64 KiB, el progreso y las rutas de datos del panel servido,
+que usan igual el servidor, la copia exportada y la consola. `serve_panel.py` queda como transporte
+HTTP y revisión de plan.
 Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
 
 | Página | Qué muestra | API servida |

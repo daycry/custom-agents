@@ -1,6 +1,6 @@
 /* Cartera del roadmap: carga, validación y formato compartidos por Inicio e Iniciativas.
    Servido: consulta `api/cartera` (ruta relativa, sin credenciales). Exportado: lee el JSON incrustado en
-   `panel-data` (clave `cartera`). Los topes de texto son los de `panel_data.TOPES` y `serve_panel._CAPS`.
+   `panel-data` (clave `cartera`). Los topes de texto son los de `panel_data.TOPES` y `panel_data._CAPS`.
    Un dato ausente es `null` y se dice; nunca se pinta como 0. Sin red salvo `api/cartera`, sin HTML insertado. */
 (function (raiz) {
   'use strict';

@@ -34,7 +34,7 @@ def ledger(project, folder='2026-10-09-example', title='Build feature', state='e
 
 def test_projection_reuses_canonical_counts_and_content_identity(service, tmp_path):
     path, text = ledger(tmp_path)
-    result = service.progress_snapshot(tmp_path)
+    result = service.D.progress_snapshot(tmp_path)
     assert result['source'] == 'canonical_ledger' and result['complete'] is True
     assert result['status'] == 'ok' and result['version'] == 1
     row, = result['initiatives']
@@ -52,18 +52,18 @@ def test_projection_reuses_canonical_counts_and_content_identity(service, tmp_pa
 def test_projection_redacts_before_truncating_and_removes_controls(service, tmp_path):
     secret = 'ghp_' + 'A' * 32
     ledger(tmp_path, title=secret + '\u202e' + '<script>alert(1)</script>' + 'x' * 250)
-    result = service.progress_snapshot(tmp_path)
+    result = service.D.progress_snapshot(tmp_path)
     title = result['initiatives'][0]['en_progreso'][0]['titulo']
     assert secret not in json.dumps(result) and '\u202e' not in title and len(title) <= 160
 
 
 def test_projection_absence_empty_and_malformed_are_distinct(service, tmp_path):
-    assert service.progress_snapshot(tmp_path)['status'] == 'not_found'
+    assert service.D.progress_snapshot(tmp_path)['status'] == 'not_found'
     roadmap = tmp_path / 'docs/roadmap'; roadmap.mkdir(parents=True)
-    assert service.progress_snapshot(tmp_path)['status'] == 'ok'
+    assert service.D.progress_snapshot(tmp_path)['status'] == 'ok'
     # fix3: solo nombres de carpeta de iniciativa
     bad = roadmap / '2026-10-09-broken/tasks.md'; bad.parent.mkdir(); bad.write_text('# no tasks', encoding='utf8')
-    result = service.progress_snapshot(tmp_path)
+    result = service.D.progress_snapshot(tmp_path)
     assert result['status'] == 'partial' and not result['complete']
     assert result['initiatives'] == [] and result['issues'] == [{'status': 'malformed'}]
 
@@ -71,37 +71,37 @@ def test_projection_absence_empty_and_malformed_are_distinct(service, tmp_path):
 def test_projection_bom_changes_and_no_caching_in_pure_compositor(service, tmp_path):
     path, text = ledger(tmp_path)
     path.write_bytes(b'\xef\xbb\xbf' + text.encode())
-    first = service.progress_snapshot(tmp_path)['initiatives'][0]
+    first = service.D.progress_snapshot(tmp_path)['initiatives'][0]
     path.write_text(text.replace('en-progreso', 'completado'), encoding='utf8')
-    second = service.progress_snapshot(tmp_path)['initiatives'][0]
+    second = service.D.progress_snapshot(tmp_path)['initiatives'][0]
     assert first['source_sha256'] != second['source_sha256']
     assert first['pct'] == 50 and second['pct'] == 100
 
 
 def test_projection_incomplete_listing_stays_partial(service, tmp_path, monkeypatch):
     ledger(tmp_path)
-    real = service._load_shared
+    real = service.D._load_shared
     reader = real('local-read.py')
     reader.list_names = lambda *a, **k: {'status': 'incomplete', 'complete': False, 'names': ['2026-10-09-example']}
-    monkeypatch.setattr(service, '_load_shared', lambda name: reader if name == 'local-read.py' else real(name))
-    result = service.progress_snapshot(tmp_path)
+    monkeypatch.setattr(service.D, '_load_shared', lambda name: reader if name == 'local-read.py' else real(name))
+    result = service.D.progress_snapshot(tmp_path)
     assert result['status'] == 'partial' and result['complete'] is False and len(result['initiatives']) == 1
 
 
 def test_projection_total_read_budget_is_enforced(service, tmp_path, monkeypatch):
-    real = service._load_shared; calls = []
+    real = service.D._load_shared; calls = []
     text = ledger(tmp_path)[1]
     def read(*a, **k):
         calls.append(k['max_bytes']); return {'status': 'ok', 'text': text, 'bytes': k['max_bytes']}
     reader = types.SimpleNamespace(list_names=lambda *a, **k: {'status': 'ok', 'complete': True,
                                     'names': [f'2026-10-{n % 28 + 1:02}-item{n:03}' for n in range(128)]}, read_text=read)
-    monkeypatch.setattr(service, '_load_shared', lambda name: reader if name == 'local-read.py' else real(name))
-    result = service.progress_snapshot(tmp_path)
+    monkeypatch.setattr(service.D, '_load_shared', lambda name: reader if name == 'local-read.py' else real(name))
+    result = service.D.progress_snapshot(tmp_path)
     # H-18: 1 MiB of whole ledgers (the newest four here), then only bounded headers of the rest,
     # within their own budget; the total never exceeds 1 MiB + 128 headers.
     full, heads = calls[:4], calls[4:]
-    assert sum(full) <= 1024 * 1024 and all(limit == service.HEAD_BYTES for limit in heads)
-    assert sum(calls) <= 1024 * 1024 + 128 * service.HEAD_BYTES
+    assert sum(full) <= 1024 * 1024 and all(limit == service.D.HEAD_BYTES for limit in heads)
+    assert sum(calls) <= 1024 * 1024 + 128 * service.D.HEAD_BYTES
     assert len(result['initiatives']) == 64 and {'status': 'row_budget'} in result['issues']
 
 
@@ -110,14 +110,14 @@ def test_projection_output_and_rows_remain_bounded(service, tmp_path):
         path, text = ledger(tmp_path, folder=f'2026-10-09-item-{n:03}', title='🙂' * 160)
         text += ''.join(f'### T-{t:02} — ' + '🙂' * 160 + '\n- **Estado**: en-progreso\n' for t in range(3, 10))
         path.write_text(text, encoding='utf8')
-    result = service.progress_snapshot(tmp_path)
+    result = service.D.progress_snapshot(tmp_path)
     assert len(json.dumps(result, ensure_ascii=False).encode()) <= 65536
     assert len(result['initiatives']) <= 64 and not result['complete']
 
 
 def test_projection_fails_closed_without_trusted_helper(service, tmp_path, monkeypatch):
-    monkeypatch.setattr(service, '_load_shared', lambda name: (_ for _ in ()).throw(ImportError('/private/path')))
-    result = service.progress_snapshot(tmp_path)
+    monkeypatch.setattr(service.D, '_load_shared', lambda name: (_ for _ in ()).throw(ImportError('/private/path')))
+    result = service.D.progress_snapshot(tmp_path)
     assert result['status'] == 'unavailable' and result['issues'] == [{'status': 'reader_unavailable'}]
     assert '/private/path' not in json.dumps(result)
 
@@ -125,15 +125,15 @@ def test_projection_fails_closed_without_trusted_helper(service, tmp_path, monke
 def test_projection_nonregular_ledger_is_not_absence_but_index_file_is_skipped(service, tmp_path):
     roadmap = tmp_path / 'docs/roadmap'; roadmap.mkdir(parents=True)
     (roadmap / 'README.md').write_text('index', encoding='utf8')
-    assert service.progress_snapshot(tmp_path)['complete'] is True
+    assert service.D.progress_snapshot(tmp_path)['complete'] is True
     (roadmap / '2026-10-09-broken/tasks.md').mkdir(parents=True)
-    result = service.progress_snapshot(tmp_path)
+    result = service.D.progress_snapshot(tmp_path)
     assert result['status'] == 'partial' and {'status': 'not_regular'} in result['issues']
 
 
 def test_review_b1_title_budget_marks_projection_partial(service, tmp_path):
     ledger(tmp_path, title='x' * 220)
-    result = service.progress_snapshot(tmp_path)
+    result = service.D.progress_snapshot(tmp_path)
     assert len(result['initiatives'][0]['en_progreso'][0]['titulo']) == 160
     assert result['status'] == 'partial' and not result['complete']
     assert {'status': 'text_budget'} in result['issues']
@@ -141,7 +141,7 @@ def test_review_b1_title_budget_marks_projection_partial(service, tmp_path):
 
 def test_review_b1_unknown_task_state_is_explicit(service, tmp_path):
     ledger(tmp_path, state='bloqueado')
-    result = service.progress_snapshot(tmp_path)
+    result = service.D.progress_snapshot(tmp_path)
     assert result['initiatives'][0]['total'] == 2
     assert result['status'] == 'partial' and not result['complete']
     assert {'status': 'unknown_task_state'} in result['issues']
@@ -962,7 +962,8 @@ def test_t29_serve_panel_es_transporte_y_revision_de_plan():
     assert lineas < 800, lineas
     # La consola y la copia exportada sanean con panel_data: ya no cargan el servidor del panel para eso.
     assert 'serve_panel' not in (T29_SCRIPTS / 'console_service.py').read_text(encoding='utf8')
-    assert '_load_server()._scrubbed' not in (T29_SCRIPTS / 'build_panel.py').read_text(encoding='utf8')
+    exportador = (T29_SCRIPTS / 'build_panel.py').read_text(encoding='utf8')
+    assert 'servicio._scrubbed' not in exportador and 'servicio._scrub_memoria' not in exportador
 
 
 def test_t29_plan_inventory_sin_llamantes_se_retira(service):

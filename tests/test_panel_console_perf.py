@@ -55,8 +55,8 @@ def test_h32_el_progreso_sin_cambios_no_se_recalcula_en_cada_sondeo(service, tmp
     try:
         primera = json.loads(server.snapshot())
         llamadas = []
-        real = service.progress_snapshot
-        monkeypatch.setattr(service, 'progress_snapshot', lambda *a, **k: (llamadas.append(1), real(*a, **k))[1])
+        real = service.D.progress_snapshot
+        monkeypatch.setattr(service.D, 'progress_snapshot', lambda *a, **k: (llamadas.append(1), real(*a, **k))[1])
         for _ in range(3):
             server._snapshot_at -= 30          # caduca el intervalo de sondeo
             assert json.loads(server.snapshot())['initiatives'] == primera['initiatives']
@@ -72,11 +72,11 @@ def test_h32_un_progreso_lento_no_bloquea_el_resto_de_rutas(service, tmp_path, m
     server, thread = _servidor(service, tmp_path)
     try:
         assert request(server, 'api/progress')[0] == 200
-        real = service.progress_snapshot
+        real = service.D.progress_snapshot
         empezado = threading.Event()
         def lento(*a, **k):
             empezado.set(); time.sleep(4); return real(*a, **k)
-        monkeypatch.setattr(service, 'progress_snapshot', lento)
+        monkeypatch.setattr(service.D, 'progress_snapshot', lento)
         path.write_text(text.replace('### T-02 — Build feature\n- **Estado**: en-progreso',
                                      '### T-02 — Build feature\n- **Estado**: completado'), encoding='utf8', newline='\n')
         server._snapshot_at -= 30
@@ -272,7 +272,7 @@ def test_fix2_7_dos_planes_nuevos_a_la_vez_conservan_su_id(service, tmp_path, mo
                 time.sleep(.2)
                 return Lento(frozenset.__or__(self, otro))
         server.plan_ids = Lento(server.plan_ids)
-        monkeypatch.setattr(service, 'plan_page_path', lambda project, ident: 'carpeta')
+        monkeypatch.setattr(service.D, 'plan_page_path', lambda project, ident: 'carpeta')
         monkeypatch.setattr(server, 'render_plan_page', lambda ident: 'pagina ' + ident)
         ids = ['a' * 16, 'b' * 16]
         hilos = [threading.Thread(target=server.plan_page, args=(f'plan-{i}.html',)) for i in ids]

@@ -16,7 +16,6 @@ C=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(C)
 STATE=C.sibling('console_state.py')
 SESSIONS=C.sibling('console_sessions.py')
 DATA=C.sibling('panel_data.py')
-LEGACY=C.sibling('serve_panel.py')
 SNAPSHOTS=C.sibling('console_snapshots.py')
 
 class Service:
@@ -31,7 +30,7 @@ class Service:
         C.need(ident in self.workspaces,'workspace_not_found',404)
         workspace=self.workspaces[ident];workspace.validate();return workspace
     def public(self,workspace,value):
-        return LEGACY._scrubbed(value,lambda text:C.scrub(text,workspace.root))
+        return DATA._scrubbed(value,lambda text:C.scrub(text,workspace.root))
     def snapshot(self,workspace,kind,compute,pending,max_age):
         def scoped():
             workspace.validate();value=compute();workspace.validate();return value
@@ -115,7 +114,7 @@ class Service:
     def memory(self,ident):
         workspace=self.workspace(ident)
         def compute():
-            value=LEGACY._scrub_memoria(DATA.memoria(workspace.root),lambda text:C.scrub(text,workspace.root))
+            value=DATA._scrub_memoria(DATA.memoria(workspace.root),lambda text:C.scrub(text,workspace.root))
             return DATA.ajustar_memoria(value,240*1024)
         return self.snapshot(workspace,'memory',compute,{'status':'calculating','complete':False,'entradas':[]},10)
     def memory_query(self,ident,payload):
@@ -124,23 +123,23 @@ class Service:
         return self.public(workspace,helper.query(workspace.root,**payload))
     def activity(self,ident):
         workspace=self.workspace(ident)
-        history,reason=LEGACY.activity_history(workspace.root)
-        value=DATA.actividad_runs(history,now=time.time()) if history is not None else LEGACY._unavailable_history(reason)
+        history,reason=DATA.activity_history(workspace.root)
+        value=DATA.actividad_runs(history,now=time.time()) if history is not None else DATA._unavailable_history(reason)
         try:
             value['task_transitions']=C.bundled('agent-activity-store.py').task_transitions(workspace.root)
         except (OSError, ImportError, C.ConsoleError):
             value['task_transitions']=[]
-        return LEGACY._scrub_history(value,lambda text:C.scrub(text,workspace.root))
+        return DATA._scrub_history(value,lambda text:C.scrub(text,workspace.root))
     def activity_run(self,ident,key16):
         workspace=self.workspace(ident)
         C.need(type(key16) is str and re.fullmatch('[a-f0-9]{16}',key16),'activity_run_not_found',404)
-        history,reason=LEGACY.activity_history(workspace.root)
+        history,reason=DATA.activity_history(workspace.root)
         C.need(history is not None,'activity_history_unavailable',503)
         value=DATA.actividad_run(history,key16,now=time.time())
         C.need(value is not None,'activity_run_not_found',404)
         value['metrics']={'duration_seconds':value['run'].get('duracion_s'),'tokens':None,'cost':None,
                           'source':'project_hooks','usage_reason':'not_reported_by_hook'}
-        return LEGACY._scrub_history(value,lambda text:C.scrub(text,workspace.root))
+        return DATA._scrub_history(value,lambda text:C.scrub(text,workspace.root))
     def native_peer(self,*args,**kwargs):
         return self._owned_native(C.sibling('console_transport.py').JsonPeer,args,kwargs)
     def native_command(self,*args,**kwargs):

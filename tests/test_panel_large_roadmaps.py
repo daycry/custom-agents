@@ -65,7 +65,7 @@ def test_h17_la_pagina_de_iniciativas_dice_cuantas_antiguas_quedan_fuera():
 def test_h18_progreso_sin_too_large_falso_y_de_la_mas_nueva_a_la_mas_antigua(tmp_path):
     for n in range(12):
         initiative(tmp_path, dated(n), padding=420)        # ~200 KiB cada uno: 12 superan 1 MiB
-    result = load('serve_panel.py').progress_snapshot(tmp_path)
+    result = load('serve_panel.py').D.progress_snapshot(tmp_path)
     assert {'status': 'too_large'} not in result['issues'], result['issues']
     titles = [row['title'] for row in result['initiatives']]
     assert titles == [f'iniciativa-{n:03}' for n in reversed(range(12))]
@@ -103,16 +103,16 @@ def test_h19_la_consola_explica_los_errores_del_plan():
 def test_h20_un_plan_creado_tras_arrancar_tiene_pagina(tmp_path):
     server = load('serve_panel.py')
     source = (SCRIPTS / 'serve_panel.py').read_text(encoding='utf-8')
-    assert hasattr(server, 'plan_page_path'), 'falta la resolución común de la página de un plan'
+    assert hasattr(server.D, 'plan_page_path'), 'falta la resolución común de la página de un plan'
     folder = '2026-11-02-nueva'
     initiative(tmp_path, folder).with_name('improvement-plan.md').write_text('# Plan\n', encoding='utf-8')
     initiative(tmp_path, '2026-11-03-sin-plan')
     ident = hashlib.sha256(folder.encode()).hexdigest()[:16]
-    assert server.plan_page_path(tmp_path, ident) is not None
-    assert server.plan_page_path(tmp_path, '0' * 16) is None
+    assert server.D.plan_page_path(tmp_path, ident) is not None
+    assert server.D.plan_page_path(tmp_path, '0' * 16) is None
     sin_plan = hashlib.sha256(b'2026-11-03-sin-plan').hexdigest()[:16]
-    assert server.plan_page_path(tmp_path, sin_plan) is None, 'como `tiene_plan`: sin improvement-plan.md no hay página'
-    assert server.plan_page_path(tmp_path, '../../etc/passwd') is None
+    assert server.D.plan_page_path(tmp_path, sin_plan) is None, 'como `tiene_plan`: sin improvement-plan.md no hay página'
+    assert server.D.plan_page_path(tmp_path, '../../etc/passwd') is None
     assert 'plan_page_path' in source
 
 
@@ -157,7 +157,7 @@ def test_fix1_b2_con_140_carpetas_no_desaparecen_las_mas_nuevas(tmp_path):
     slugs = {row['slug'] for row in result['iniciativas']}
     assert {dated(n) for n in range(130, 140)} <= slugs
     assert result['recorte']['omitidas'] == 140 - len(result['iniciativas']), result['recorte']
-    progress = load('serve_panel.py').progress_snapshot(tmp_path)
+    progress = load('serve_panel.py').D.progress_snapshot(tmp_path)
     assert progress['initiatives'][0]['title'] == 'iniciativa-139'
 
 
@@ -178,7 +178,7 @@ def test_fix1_c1_resumen_con_miles_de_espacios_no_bloquea(tmp_path):
     text = path.read_text(encoding='utf-8').replace('## Fase 1 — Trabajo', '|' + ' ' * 20000 + '\n\n## Fase 1 — Trabajo', 1)
     path.write_text(text, encoding='utf-8')
     started = time.monotonic()
-    result = load('serve_panel.py').progress_snapshot(tmp_path)
+    result = load('serve_panel.py').D.progress_snapshot(tmp_path)
     assert time.monotonic() - started < 5
     assert result['initiatives'][0]['fuente'] == 'resumen'
 
@@ -198,7 +198,7 @@ def test_fix2_d1_miles_de_carpetas_sin_ledger_no_se_recorren_enteras(tmp_path, m
         (tmp_path / 'docs/roadmap' / f'2024-{1 + n // 28 % 12:02}-{1 + n % 28:02}-vacia-{n:04}').mkdir(parents=True)
     initiative(tmp_path, '2026-11-01-real')
     for name in ('panel_data.py', 'serve_panel.py'):
-        module = load(name)
+        module = load(name) if name == 'panel_data.py' else load(name).D   # T-29: el progreso vive en panel_data
         reader = module._load_shared('local-read.py')
         calls = []
         real = reader.list_names
@@ -254,7 +254,7 @@ def test_fix3_b_progreso_no_se_queda_vacio_con_muchas_carpetas_nuevas_sin_ledger
     initiative(tmp_path, '2026-01-01-real')
     for n in range(600):
         (tmp_path / 'docs/roadmap' / f'2026-{2 + n // 28 % 10:02}-{1 + n % 28:02}-vacia-{n:04}').mkdir(parents=True)
-    result = load('serve_panel.py').progress_snapshot(tmp_path)
+    result = load('serve_panel.py').D.progress_snapshot(tmp_path)
     assert [row['title'] for row in result['initiatives']] == ['real']
 
 

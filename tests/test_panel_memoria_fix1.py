@@ -70,7 +70,7 @@ def _con_correos(tmp_path):
 def test_f4_1_el_correo_en_iniciativa_y_sucesor_no_sale_en_claro_y_los_ids_cerrados_quedan(tmp_path, relaciones):
     servicio = _servicio()
     datos = _panel_data().memoria(_con_correos(tmp_path), relaciones=relaciones)
-    limpio = servicio._scrub_memoria(datos, _scrub(servicio))
+    limpio = servicio.D._scrub_memoria(datos, _scrub(servicio))
     crudo = json.dumps(limpio, ensure_ascii=False)
     assert 'ana.perez' not in crudo and 'empresa.example' not in crudo
     por_id = {e['id']: e for e in limpio['entradas']}
@@ -168,7 +168,7 @@ def test_f4_10_una_url_que_anonimizar_alarga_se_descarta_y_la_pagina_sigue_valid
     servicio = _servicio()
     p = crear_proyecto(tmp_path)
     _backend(p, ui_url='http://localhost:9000/' + 'ana/' * 40)
-    limpio = servicio._scrub_memoria(_panel_data().memoria(p), _scrub(servicio))
+    limpio = servicio.D._scrub_memoria(_panel_data().memoria(p), _scrub(servicio))
     fila = next(b for b in limpio['backends'] if b['backend'] == 'memoria-a')
     assert fila['ui_url'] is None
     _valida_en_node(tmp_path, limpio)
@@ -277,7 +277,7 @@ def test_f4_6_el_tipo_y_la_categoria_alargados_por_anonimizar_siguen_dentro_del_
     config['backends']['memoria-a']['type'] = 'ana' * 13
     ks.write_text(json.dumps(config), encoding='utf8')
     (p / 'docs/knowledge/candidates/pending/2026-10-09-c.md').write_text('---\ncategory: ' + 'ana' * 13 + '\n---\n# C\n', encoding='utf8')
-    limpio = servicio._scrub_memoria(_panel_data().memoria(p), _scrub(servicio))
+    limpio = servicio.D._scrub_memoria(_panel_data().memoria(p), _scrub(servicio))
     _valida_en_node(tmp_path, limpio)
 
 

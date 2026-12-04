@@ -187,7 +187,7 @@ def test_memoria_anonimiza_texto_libre_y_conserva_vocabulario():
     dato = {'status': 'ok', 'selected': {'id': 'ADR-001', 'titular': nota, 'texto': nota, 'evidencia': nota,
                                          'estado': 'aceptada', 'tipo': 'adr', 'source_sha256': 'f' * 64},
             'entries': [{'id': 'ADR-001', 'titular': nota, 'ruta': 'docs/knowledge/x.md'}]}
-    limpio = servicio._scrubbed(copy.deepcopy(dato), scrub)
+    limpio = servicio.D._scrubbed(copy.deepcopy(dato), scrub)
     visible = json.dumps(limpio, ensure_ascii=False)
     for sensible in SENSIBLES:
         assert sensible not in visible, sensible
@@ -201,7 +201,7 @@ def test_scrubbed_no_toca_text_fuera_de_sections():
     valor = {'review': {'draft_comments': [{'text': 'mio'}], 'sections': [{'title': 'a', 'text': 'b'}],
                         'decision': {'comments': [{'text': 'mio'}]},
                         'feedback': {'results': [{'response_text': 'r'}], 'verifications': [{'note': 'n'}]}}}
-    limpio = servicio._scrubbed(valor, scrub)['review']
+    limpio = servicio.D._scrubbed(valor, scrub)['review']
     assert limpio['draft_comments'][0]['text'] == 'mio'
     assert limpio['decision']['comments'][0]['text'] == 'mio'
     assert limpio['sections'][0] == {'title': '<x>', 'text': '<x>'}

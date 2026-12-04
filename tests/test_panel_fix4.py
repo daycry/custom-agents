@@ -60,7 +60,7 @@ MEMORIA_INTACTO = {'id', 'origen', 'source_sha256', 'observed_at', 'operation', 
 def test_contrato_memoria_cada_campo_mostrado_anonimizado_y_el_resto_intacto():
     servicio = _cargar()
     dato = _memoria()
-    limpio = servicio._scrubbed(copy.deepcopy(dato), _scrub(servicio))
+    limpio = servicio.D._scrubbed(copy.deepcopy(dato), _scrub(servicio))
     sin_clasificar = {r[-1] for r, _ in _hojas(dato) if r[-1] not in MEMORIA_MOSTRADO | MEMORIA_INTACTO}
     assert not sin_clasificar, f'campo de texto sin clasificar en el contrato de api/memory: {sin_clasificar}'
     originales = dict(_hojas_con_indice(dato))
@@ -115,7 +115,7 @@ def _clasifica_revision(ruta):
 def test_contrato_revision_cada_campo_mostrado_anonimizado_y_el_resto_intacto():
     servicio = _cargar()
     dato = _revision_completa()
-    limpio = servicio._scrubbed(copy.deepcopy(dato), _scrub(servicio))
+    limpio = servicio.D._scrubbed(copy.deepcopy(dato), _scrub(servicio))
     antes = list(_hojas(dato)); despues = list(_hojas(limpio))
     sin_clasificar = {r[-1] for r, _ in antes if _clasifica_revision(r) is None}
     assert not sin_clasificar, f'campo de texto sin clasificar en el contrato de api/review: {sin_clasificar}'
@@ -158,7 +158,7 @@ def test_titular_de_160_pasa_el_validador_de_memoria_tras_anonimizar(tmp_path):
     dato = _memoria()
     dato['operation'] = 'search'; dato['selected'] = None; dato['related'] = None
     dato['entries'] = [_entrada(titular=titular, area='abc' * 53, evidencia='abc ' * 250, tipo='abc ' * 40)]
-    limpio = servicio._scrubbed(dato, scrub)
+    limpio = servicio.D._scrubbed(dato, scrub)
     fila = limpio['entries'][0]
     assert len(fila['titular']) <= 160 and len(fila['area']) <= 160 and len(fila['evidencia']) <= 1000
     assert not fila['titular'].endswith('<') and '<usuari' not in fila['titular'].replace('<usuario>', '')
@@ -173,7 +173,7 @@ def test_response_text_de_mil_caracteres_pasa_el_validador_de_revision_tras_anon
     texto = 'abc ' * 250                           # 1.000 caracteres; anonimizado ~3.000
     respuesta = _revision('Plan', 'x', texto)
     respuesta['review']['feedback']['verifications'] = []
-    cargado = servicio._scrubbed(copy.deepcopy(respuesta), _corto(servicio))
+    cargado = servicio.D._scrubbed(copy.deepcopy(respuesta), _corto(servicio))
     cortado = cargado['review']['feedback']['results'][0]['response_text']
     assert len(cortado) <= 1000 and len(cortado.encode('utf8')) <= 2048
     assert cortado.endswith('>') or '<' not in cortado[-9:]     # no parte una marca
@@ -188,12 +188,12 @@ def test_recorte_no_parte_una_marca_ni_un_caracter():
     servicio = _cargar()
     texto = 'x' * 155 + '<usuario>' + 'y' * 20
     for tope in range(150, 175):
-        corte = servicio._clip(texto, tope)
+        corte = servicio.D._clip(texto, tope)
         assert len(corte) <= tope
         assert corte in (texto[:tope], texto[:155])
         assert '<usuario>' in corte or '<' not in corte
-    assert servicio._clip('a\U0001F680' * 10, 5) == 'a\U0001F680a\U0001F680a'
-    assert len(servicio._clip('é' * 600, 1000, 1024).encode('utf8')) <= 1024
+    assert servicio.D._clip('a\U0001F680' * 10, 5) == 'a\U0001F680a\U0001F680a'
+    assert len(servicio.D._clip('é' * 600, 1000, 1024).encode('utf8')) <= 1024
 
 
 def test_recorte_no_parte_la_marca_del_redactor():
@@ -203,7 +203,7 @@ def test_recorte_no_parte_la_marca_del_redactor():
     assert marca == servicio._load_shared('redact.py').REDACTADO
     texto = 'x' * 150 + marca + 'y' * 20
     for tope in range(140, 190):
-        corte = servicio._clip(texto, tope)
+        corte = servicio.D._clip(texto, tope)
         assert len(corte) <= tope
         assert marca in corte or '[' not in corte, (tope, corte[-25:])
         assert corte in (texto[:tope], texto[:150])
@@ -245,7 +245,7 @@ def test_contrato_cartera_cada_campo_mostrado_anonimizado_y_el_resto_intacto(tmp
     servicio = _cargar()
     respuesta = servicio._load_data().cartera(_proyecto_cartera(tmp_path))
     assert respuesta['status'] == 'ok' and len(respuesta['iniciativas']) == 3
-    limpio = servicio._scrubbed(copy.deepcopy(respuesta), _scrub(servicio))
+    limpio = servicio.D._scrubbed(copy.deepcopy(respuesta), _scrub(servicio))
     antes, despues = list(_hojas(respuesta)), list(_hojas(limpio))
     sin_clasificar = {r[-1] for r, _ in antes if _clasifica_cartera(r) is None}
     assert not sin_clasificar, f'campo de texto sin clasificar en el contrato de api/cartera: {sin_clasificar}'
@@ -269,7 +269,7 @@ def test_cartera_de_160_pasa_el_validador_de_las_paginas_tras_anonimizar(tmp_pat
     (carpeta / 'spec.md').write_text('---\nestado: ' + 'abc ' * 12 + '\n---\n# ' + 'abc ' * 40 + '\n', encoding='utf8')
     (carpeta / 'evaluation.md').write_text('| **Coste** | ' + 'abc ' * 30 + ' 5 EUR |\n', encoding='utf8')
     respuesta = servicio._load_data().cartera(tmp_path)
-    limpio = servicio._scrubbed(respuesta, scrub)['iniciativas'][0]
+    limpio = servicio.D._scrubbed(respuesta, scrub)['iniciativas'][0]
     assert len(limpio['titulo']) <= 160 and len(limpio['slug']) <= 80
     assert len(limpio['coste']['est_texto']) <= 120 and len(limpio['literal']) <= 48
     assert '<usuari' not in limpio['titulo'].replace('<usuario>', '')
@@ -308,7 +308,7 @@ def test_contrato_plan_cada_campo_mostrado_anonimizado_y_el_resto_intacto(tmp_pa
     ident = hashlib.sha256(b'2026-10-01-plan').hexdigest()[:16]
     respuesta = servicio._load_data().plan(_proyecto_plan(tmp_path), ident)
     assert respuesta['status'] == 'ok' and [t['estado_tarea'] for t in respuesta['tareas']] == ['completado', None]
-    limpio = json.loads(servicio._plan_body(copy.deepcopy(respuesta), _scrub(servicio)))
+    limpio = json.loads(servicio.D._plan_body(copy.deepcopy(respuesta), _scrub(servicio)))
     antes, despues = list(_hojas(respuesta)), list(_hojas(limpio))
     sin_clasificar = {r[-1] for r, _ in antes if _clasifica_plan(r) is None}
     assert not sin_clasificar, f'campo de texto sin clasificar en el contrato de api/plan-<id16>: {sin_clasificar}'
@@ -331,7 +331,7 @@ def test_plan_de_160_pasa_el_validador_de_la_pagina_tras_anonimizar(tmp_path):
     carpeta.mkdir(parents=True)
     (carpeta / 'tasks.md').write_text('# L\n\n## Fase 1 — ' + 'abc ' * 40 + '\n\n### T-01 — ' + 'abc ' * 40 + '\n- **Estado**: completado\n', encoding='utf8')
     ident = hashlib.sha256(b'2026-10-01-abc').hexdigest()[:16]
-    fila = json.loads(servicio._plan_body(servicio._load_data().plan(tmp_path, ident), scrub))['tareas'][0]
+    fila = json.loads(servicio.D._plan_body(servicio._load_data().plan(tmp_path, ident), scrub))['tareas'][0]
     assert len(fila['titulo']) <= 160 and len(fila['fase_nombre']) <= 160
     assert '<usuari' not in fila['titulo'].replace('<usuario>', '')
 
@@ -372,7 +372,7 @@ def test_contrato_tarea_cada_campo_mostrado_anonimizado_y_el_resto_intacto(tmp_p
     ident = hashlib.sha256(b'2026-10-01-detalle').hexdigest()[:16]
     respuesta = servicio._load_data().tarea(_proyecto_tarea(tmp_path), ident, 'T-01')
     assert respuesta['status'] == 'ok' and respuesta['tarea']['archivado'] == {'enlace': 'execution-history.md'}
-    limpio = json.loads(servicio._tarea_body(copy.deepcopy(respuesta), _scrub(servicio)))
+    limpio = json.loads(servicio.D._tarea_body(copy.deepcopy(respuesta), _scrub(servicio)))
     antes, despues = list(_hojas(respuesta)), list(_hojas(limpio))
     sin_clasificar = {r[-1] for r, _ in antes if _clasifica_tarea(r) is None}
     assert not sin_clasificar, f'campo de texto sin clasificar en el contrato de api/plan-<id16>-<T-XX>: {sin_clasificar}'
@@ -401,7 +401,7 @@ def test_tarea_con_textos_de_los_topes_pasa_el_validador_de_la_pagina_tras_anoni
         '| # | Grado | Gap | Tarea | Corrección | Evidencia |\n|---|---|---|---|---|---|\n'
         f'| 1 | Minor | {larga} | T-01 | pendiente | e |\n', encoding='utf8')
     ident = hashlib.sha256(b'2026-10-01-abc').hexdigest()[:16]
-    t = json.loads(servicio._tarea_body(servicio._load_data().tarea(tmp_path, ident, 'T-01'), scrub))['tarea']
+    t = json.loads(servicio.D._tarea_body(servicio._load_data().tarea(tmp_path, ident, 'T-01'), scrub))['tarea']
     assert len(t['titulo']) <= 160 and len(t['descripcion']) <= 1500 and len(t['verificacion']) <= 2000
     assert len(t['salida']) <= 1000 and len(t['criterios'][0]['criterio']) <= 400 and len(t['gaps'][0]['gap']) <= 400
     for campo in ('titulo', 'descripcion', 'verificacion', 'salida'):
@@ -442,7 +442,7 @@ def _memoria_panel():
 def test_contrato_api_memoria_cada_campo_mostrado_anonimizado_y_el_resto_intacto():
     servicio = _cargar()
     dato = _memoria_panel()
-    limpio = servicio._scrubbed(copy.deepcopy(dato), _scrub(servicio))
+    limpio = servicio.D._scrubbed(copy.deepcopy(dato), _scrub(servicio))
     sin_clasificar = {r[-1] for r, _ in _hojas(dato) if r[-1] not in MEMORIA_PANEL_MOSTRADO | MEMORIA_PANEL_INTACTO}
     assert not sin_clasificar, f'campo de texto sin clasificar en el contrato de api/memoria: {sin_clasificar}'
     originales = dict(_hojas_con_indice(dato))
@@ -457,7 +457,7 @@ def test_contrato_api_memoria_cada_campo_mostrado_anonimizado_y_el_resto_intacto
     largo = _memoria_panel()
     largo['entradas'][0]['titular'] = 'abc ' * 40
     largo['journal']['sesiones'][0]['objetivo'] = 'abc ' * 60
-    recortado = servicio._scrubbed(largo, _corto(servicio))
+    recortado = servicio.D._scrubbed(largo, _corto(servicio))
     assert len(recortado['entradas'][0]['titular']) <= 160 and len(recortado['journal']['sesiones'][0]['objetivo']) <= 240
 
 
@@ -469,7 +469,7 @@ def test_contrato_api_memoria_la_identidad_no_cerrada_tambien_se_sanean_y_los_id
     dato['entradas'][0]['sustituida_por'] = ['ADR-002', PLANTADO]
     dato['relaciones']['ADR-001']['sucesion'][0]['id'] = PLANTADO
     dato['journal']['sesiones'][0]['iniciativa'] = PLANTADO
-    limpio = servicio._scrub_memoria(dato, _scrub(servicio))
+    limpio = servicio.D._scrub_memoria(dato, _scrub(servicio))
     crudo = json.dumps(limpio, ensure_ascii=False)
     for sensible in SENSIBLES:
         assert sensible not in crudo, sensible

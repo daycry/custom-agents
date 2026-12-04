@@ -210,8 +210,8 @@ def test_progress_snapshot_anonimiza_los_titulos_con_el_mismo_saneado(tmp_path):
     ruta.parent.mkdir(parents=True)
     ruta.write_text('---\nestado: en-progreso\n---\n# W\n## Fase 1 — Build\n'
                     '### T-01 — Avisar a jdoe@example.org\n- **Estado**: en-progreso\n', encoding='utf8', newline='\n')
-    assert 'jdoe@example.org' in json.dumps(servicio.progress_snapshot(tmp_path))
-    con = json.dumps(servicio.progress_snapshot(tmp_path, scrub=lambda t: t.replace('jdoe@example.org', '<correo>')))
+    assert 'jdoe@example.org' in json.dumps(servicio.D.progress_snapshot(tmp_path))
+    con = json.dumps(servicio.D.progress_snapshot(tmp_path, scrub=lambda t: t.replace('jdoe@example.org', '<correo>')))
     assert 'jdoe@example.org' not in con and '<correo>' in con
 
 

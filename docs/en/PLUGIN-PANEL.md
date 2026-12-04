@@ -101,7 +101,11 @@ generating or opening. If the file does not match its fingerprint, pages show ta
 The three pages read the roadmap through **read-only** projections and never recompute figures
 that already have an owner: `roadmap-dashboard` (`scan` + `vista_json`) provides the portfolio,
 `progress-report.py` the "N of M tasks", and `agent-kits/shared/ledger-view.py` what the ledger
-says about each task. `skills/plugin-panel/scripts/panel_data.py` only projects them.
+says about each task. `skills/plugin-panel/scripts/panel_data.py` only projects them and also
+owns the public projection: the single scrubber (`_scrubbed`, `_scrub_memoria`, `_scrub_history`),
+the bodies bounded to 64 KiB, the progress and the served panel's data routes, used alike by the
+server, the exported copy and the console. `serve_panel.py` stays as the HTTP transport and the
+plan review.
 A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
 
 | Page | What it shows | Served API |
