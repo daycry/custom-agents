@@ -1,6 +1,7 @@
 """Lite changes execution cost while retaining every quality gate."""
 import importlib.util
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -298,3 +299,65 @@ def test_a_f3_01_descriptors_explain_lite_and_writer_contracts():
         assert marker in shared, marker
     implementer = (ROOT / "docs/agents/implementer.md").read_text(encoding="utf-8")
     assert "ledger-write.py" in implementer and "lite" in implementer
+
+
+# --- `lite` como preajuste de `subagentes` -------------------------------------------------------
+
+CHARACTERIZATION = ROOT / "tests/fixtures/lite-profile-characterization.json"
+LEGACY_LITE = {"minimal": {"perfil": "lite"},
+               "full": {"perfil": "lite", "tdd": True, "subagentes": True, "paralelismo": True,
+                        "worktree": True, "tests": {"coberturaMinima": 80}}}
+# El único flag que la fusión redefine: `lite` ya despachaba un `implementer` nativo fresco por
+# tarea (eso es `subagentes`), pero lo publicaba como `false` y el núcleo lo describía aparte.
+REDEFINED_BY_THE_MERGE = {"subagentes"}
+
+
+def _normalized_brief(folder, stdout):
+    text = stdout.replace(str(folder), "<FOLDER>").replace(str(folder).replace("\\", "/"), "<FOLDER>")
+    text = text.replace("<FOLDER>\tasks.md", "<FOLDER>/tasks.md")
+    return "\n".join("Kit: <KIT>" if line.startswith("Kit: `SHAREDKIT=") else line
+                     for line in text.split("\n"))
+
+
+def _legacy_lite_capture(project, variant):
+    config(project, LEGACY_LITE[variant])
+    folder = brief_fixture(project)
+    result = run_brief(folder)
+    assert result.returncode == 0, result.stderr
+    return _normalized_brief(folder, result.stdout), profile_module().resolve(project)
+
+
+@pytest.mark.parametrize("variant", sorted(LEGACY_LITE))
+def test_legacy_lite_config_keeps_its_brief_byte_for_byte_and_its_effective_flags(tmp_path, variant):
+    golden = json.loads(CHARACTERIZATION.read_text(encoding="utf-8"))[variant]
+    brief, flags = _legacy_lite_capture(tmp_path, variant)
+    assert brief == golden["brief"]
+    kept = {key: value for key, value in golden["flags"].items() if key not in REDEFINED_BY_THE_MERGE}
+    assert {key: flags[key] for key in kept} == kept
+    assert set(flags) == set(golden["flags"])
+
+
+def test_lite_preajuste_is_sequential_subagents_with_a_brief_ceiling(tmp_path):
+    config(tmp_path, {"perfil": "lite"})
+    lite = profile_module().resolve(tmp_path)
+    config(tmp_path, {"subagentes": True, "paralelismo": False})
+    sequential = profile_module().resolve(tmp_path)
+    assert lite["subagentes"] is True and lite["paralelismo"] is False
+    for key in ("subagentes", "paralelismo", "reviewers", "review_required", "qa_gate", "tdd", "worktree"):
+        assert lite[key] == sequential[key], key
+    assert lite["brief_max_chars"] == 6000 and sequential["brief_max_chars"] == 10000
+    assert lite["writer_required"] is True and sequential["writer_required"] is False
+
+
+def test_lite_preajuste_lives_in_the_subagents_reference_not_in_the_core():
+    core = (ROOT / "commands/dev-cycle.md").read_text(encoding="utf-8")
+    own = [p for p in re.split(r"\n\s*\n", core) if re.search(r"(?<![\w-])lite(?![\w-])", p)]
+    assert len(own) == 1 and "phase3-subagents.md" in own[0], own
+    assert "preajuste" in own[0] and len(" ".join(own[0].split())) < 400, own[0]
+    reference = " ".join((ROOT / "agent-kits/dev-cycle/references/phase3-subagents.md")
+                         .read_text(encoding="utf-8").split())
+    preset = reference[reference.index("**Preajuste `lite`"):]
+    for marker in ("`subagentes: true`", "secuencia", "6000", "ledger-write.py", "`implementer`",
+                   "native-roles.json", "task-brief.py", "fresh_sequential", "qa-gate"):
+        assert marker in preset[:1500], marker
+    assert "lote paralelo" in reference and "worktree" in reference

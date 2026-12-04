@@ -1,0 +1,40 @@
+{
+ "full": {
+  "brief": "# Brief de implementación — T-01\n\nIniciativa: `<FOLDER>` · Ledger canónico: `<FOLDER>\\tasks.md`. **NO toques el ledger**: lo actualiza el orquestador; tú limítate a reportar tu estado final (contrato de abajo).\nKit: <KIT>\nIntegraciones: sin integraciones.\n\n## Contexto de fase\n\n> Fase 1 — Fixture\n\n## La tarea (de tasks.md — tus criterios de aceptación son EL contrato)\n\n### T-01 — Implement\n- **Estado**: en-progreso\n- **Verificación**: 1 ítem(s) → en la sección «Verificación» de este brief (no se repite aquí).\n**Criterios de aceptación**\n- [ ] Keep this entire criterion.\n## Verificación (ejecútala al terminar y pega la salida)\n\n- python verify.py → exit 0\n\nEjecuta EXACTAMENTE esa verificación (todos los ítems) cuando creas haber terminado y pega su salida real en tu informe (no «debería pasar»: el resultado). Si no pasa, la tarea NO está `DONE`.\n\n> (Sin improvement-plan.md — iniciativa de vía rápida: el ledger es todo el plan.)\n\n\n## TDD (activo en `.claude/dev.json`: sigue la skill `tdd`)\n\nRED-GREEN-REFACTOR según la skill **`tdd`**, fuente única del método. Lo esencial va aquí; abre\n`skills/tdd/SKILL.md` solo ante una duda (cómo correr UN test en este stack, si cabe `TDD n/a`).\n\n> **Ley dura.** El código escrito antes de su test se borra y se reescribe tras el rojo.\n\nPor criterio: test primero, córrelo SOLO y míralo fallar por la razón correcta (no un `ImportError`);\nel mínimo para el verde; refactoriza en verde. NO es TDD: tests después, `assert True`, assert trivial,\nun test que ya pasaba. Devuelve `RED: <fichero::test> falló con <error> · <AAAA-MM-DD>` por criterio;\nel orquestador lo registra con `ledger-write.py` según `ledger-write.md`. Sin código testeable:\n`TDD n/a: <motivo>`, nunca un test vacío.\n\n\n## Cobertura (activa en `.claude/dev.json`: `tests.coberturaMinima` = 80)\n\nTras el verde, `python3 \"$UTSKILL/scripts/coverage-gate.py\" . --changed-only --min 80` (`$UTSKILL`, de la receta\ndel núcleo) y devuelve su salida: exit 1 (bajo el umbral) es un gap de verificación — sube la cobertura o\ndevuelve `DONE_WITH_CONCERNS` con la excepción justificada; exit 2 (sin herramienta o stack) es aviso, no bloquea.\n\n\n## Contrato de retorno (obligatorio)\n\nTrabaja SOLO con este brief y los ficheros que referencia (no explores el repo entero).\nSustituye al flujo clásico del implementer: no leas `classic-flow.md`.\nSi un término no aparece en ellos, búscalo con sinónimos del dominio («rate limit» → `throttle`)\nantes de devolver NEEDS_CONTEXT.\nSi este flujo te encarga usage-meter start/close, fija --runtime claude|codex|opencode según tu runtime.\nAl terminar, tu última línea debe ser exactamente uno de estos estados:\n\n- `DONE` — tarea completa; todos los criterios de aceptación cumplidos y la **Verificación ejecutada\n  con su salida real pegada** (no «debería pasar»: el resultado).\n- `DONE_WITH_CONCERNS: <duda concreta>` — completa, pero con una duda que la revisión debe mirar.\n- `NEEDS_CONTEXT: <qué necesitas exactamente>` — te falta información; PROHIBIDO inventarla.\n- `BLOCKED: <bloqueo concreto>` — no puedes avanzar (dependencia, permiso, contradicción).\n\n## Perfil lite\n\nLo ejecuta la identidad nativa `implementer` (su guardia aplica), en secuencia y sin paralelismo. Usa ledger-write.py; revisión con contexto fresco secuencial y qa-gate obligatorios.\n\n",
+  "flags": {
+   "blocked": false,
+   "brief_max_chars": 6000,
+   "paralelismo": false,
+   "perfil": "lite",
+   "qa_gate": true,
+   "review_required": true,
+   "reviewers": "fresh_sequential",
+   "schema_version": 1,
+   "subagentes": false,
+   "tdd": true,
+   "warnings": [],
+   "worktree": true,
+   "writer_available": true,
+   "writer_required": true
+  }
+ },
+ "minimal": {
+  "brief": "# Brief de implementación — T-01\n\nIniciativa: `<FOLDER>` · Ledger canónico: `<FOLDER>\\tasks.md`. **NO toques el ledger**: lo actualiza el orquestador; tú limítate a reportar tu estado final (contrato de abajo).\nKit: <KIT>\nIntegraciones: sin integraciones.\n\n## Contexto de fase\n\n> Fase 1 — Fixture\n\n## La tarea (de tasks.md — tus criterios de aceptación son EL contrato)\n\n### T-01 — Implement\n- **Estado**: en-progreso\n- **Verificación**: 1 ítem(s) → en la sección «Verificación» de este brief (no se repite aquí).\n**Criterios de aceptación**\n- [ ] Keep this entire criterion.\n## Verificación (ejecútala al terminar y pega la salida)\n\n- python verify.py → exit 0\n\nEjecuta EXACTAMENTE esa verificación (todos los ítems) cuando creas haber terminado y pega su salida real en tu informe (no «debería pasar»: el resultado). Si no pasa, la tarea NO está `DONE`.\n\n> (Sin improvement-plan.md — iniciativa de vía rápida: el ledger es todo el plan.)\n\n\n## Contrato de retorno (obligatorio)\n\nTrabaja SOLO con este brief y los ficheros que referencia (no explores el repo entero).\nSustituye al flujo clásico del implementer: no leas `classic-flow.md`.\nSi un término no aparece en ellos, búscalo con sinónimos del dominio («rate limit» → `throttle`)\nantes de devolver NEEDS_CONTEXT.\nSi este flujo te encarga usage-meter start/close, fija --runtime claude|codex|opencode según tu runtime.\nAl terminar, tu última línea debe ser exactamente uno de estos estados:\n\n- `DONE` — tarea completa; todos los criterios de aceptación cumplidos y la **Verificación ejecutada\n  con su salida real pegada** (no «debería pasar»: el resultado).\n- `DONE_WITH_CONCERNS: <duda concreta>` — completa, pero con una duda que la revisión debe mirar.\n- `NEEDS_CONTEXT: <qué necesitas exactamente>` — te falta información; PROHIBIDO inventarla.\n- `BLOCKED: <bloqueo concreto>` — no puedes avanzar (dependencia, permiso, contradicción).\n\n## Perfil lite\n\nLo ejecuta la identidad nativa `implementer` (su guardia aplica), en secuencia y sin paralelismo. Usa ledger-write.py; revisión con contexto fresco secuencial y qa-gate obligatorios.\n\n",
+  "flags": {
+   "blocked": false,
+   "brief_max_chars": 6000,
+   "paralelismo": false,
+   "perfil": "lite",
+   "qa_gate": true,
+   "review_required": true,
+   "reviewers": "fresh_sequential",
+   "schema_version": 1,
+   "subagentes": false,
+   "tdd": false,
+   "warnings": [],
+   "worktree": false,
+   "writer_available": true,
+   "writer_required": true
+  }
+ }
+}
