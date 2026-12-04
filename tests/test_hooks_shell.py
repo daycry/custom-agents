@@ -558,7 +558,8 @@ def _log_prompts(proj, sid, mtime_hace_min=None):
     d = proj / ".claude"
     d.mkdir(exist_ok=True)
     p = d / f"session-prompts-{sid}.log"
-    p.write_text(json.dumps({"ts": "2026-09-17T00:00:00Z", "prompt": "decidimos recuperar"}) + "\n", encoding="utf-8")
+    # T-25 fix1: bytes LF en toda plataforma (como los escribe journal.py); el hash del log da el nombre del envelope.
+    p.write_bytes((json.dumps({"ts": "2026-09-17T00:00:00Z", "prompt": "decidimos recuperar"}) + "\n").encode("utf-8"))
     if mtime_hace_min is not None:
         t = _time.time() - mtime_hace_min * 60
         os.utime(p, (t, t))
