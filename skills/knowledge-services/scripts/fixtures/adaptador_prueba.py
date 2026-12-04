@@ -70,9 +70,9 @@ def _dir(cfg):
     if not isinstance(base, str) or not base.strip():
         raise ValueError("`dir` obligatorio en la config del adaptador de prueba")
     # `taxonomy.json` viaja entre sistemas: una ruta absoluta con forma de Windows (unidad `X:` o
-    # UNC `\\servidor\recurso`) se rechaza en cualquier SO, también en POSIX, donde sería un nombre
-    # relativo. `ntpath` aplica la regla de Windows sea cual sea el SO que ejecuta.
-    if ntpath.splitdrive(base)[0] or base[:2] in ("\\\\", "//"):
+    # UNC `\\servidor\recurso`) nunca pasa por relativa: en POSIX sería un nombre relativo y se
+    # rechaza; en Windows es absoluta y la contención de abajo exige que quede dentro de la raíz.
+    if (ntpath.splitdrive(base)[0] or base[:2] in ("\\\\", "//")) and not os.path.isabs(base):
         raise ValueError("`dir` debe quedar dentro de la raiz del proyecto")
     raiz = _real(cfg.get("_root") or ".")
     carpeta = _real(os.path.join(raiz, base))     # una ruta absoluta sustituye a `raiz`
