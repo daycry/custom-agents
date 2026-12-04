@@ -849,7 +849,7 @@ Medianas en s (226087 B, n=9, c34e9e0/5e397d0/af8dde3). Start cambio 0.191/0.833
 
 ## Fase 4 — Simplificación del código
 
-**Estado**: en-progreso · **Est.**: 34.5h humanas · **Real**: — · 1725 € · 2470k tokens
+**Estado**: en-revision · **Est.**: 34.5h humanas · **Real**: — · 1725 € · 2470k tokens
 
 ### T-23 — CI en paralelo y sin ejecuciones duplicadas (4.1)
 
@@ -1040,7 +1040,7 @@ Evidencia (2026-12-04): `serve_panel.py` 1.575 → 769 líneas (transporte HTTP 
 
 - **Descripción**: Entre 840 [V] y 1.275 [M] tests se llaman como la historia de la remediación (`test_f4fix2_5_*`; hay 8 ficheros `tests/test_f4fix*.py` y más funciones en otras suites) y 125 ficheros fijan prosa. Se renombran por conducta (sin cambiar aserciones) y los invariantes de prosa pasan al linter donde ya haya una puerta.
 - **Changelog**: Los tests se nombran por lo que comprueban y no por la iniciativa que los creó.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.2h · real 0.48h (medido)
 - **Dependencias**: T-26, T-08
@@ -1057,6 +1057,8 @@ Evidencia (2026-12-04): `serve_panel.py` 1.575 → 769 líneas (transporte HTTP 
 TDD n/a: renombrado sin cambio de conducta (el diff de cada test es solo el nombre). RED (puerta nueva): `tests/test_test_names_by_behaviour.py` 3 failed con AssertionError (`test_f4fix*` presentes, ficheros nuevos ausentes, `test_f1fix1_gap02_` citado) · 2026-12-04.
 
 Evidencia (2026-12-04): 952 funciones con `f4fix`/`fixN`/`gapN` (> 300) → alcance reducido: 8 ficheros `test_f4fix*`, 23 tests de `test_hook_network_egress.py` y 3 citados por CONTRACTS (E20, E23): 75 funciones, 145 nodos. Pendiente contado en `testing/renombrado.md`: 1.170 funciones (79 ficheros), 38 ficheros, 75 títulos Node; E24 sigue con `-k t10`. Collect `tests agent-kits/shared`: 14.355 → 14.359 (+4 de la puerta; resto, mismos nodos con el mapa). Linux (`-n 2`): base 14.256 passed/68 skipped/0 failed → head 14.260/68/0. Windows: 297 passed (12 suites). Lint sin avisos nuevos.
+
+Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas históricas y cita mutada) · 2026-12-04. Gap 1: la prosa al linter no se hizo → T-45 (`testing/renombrado.md`). Gap 2: recorte a 75 del orquestador (nota C4), aceptado por el usuario el 2026-12-04 → T-45. Gaps 3-4: `HISTORY` ampliado (+`mutante_h6/h7` renombrados); toda cita resuelta: E18 → sustituto de T-41; `test_plan_na` en lista blanca. Collect 14.359 → 14.380 (+21). 276 passed (6 suites). `export-interop --check` exit 0; sin `.mjs`: Node igual.
 
 ## Fase 5 — Alcance y entrenamiento
 
@@ -1496,8 +1498,8 @@ Lentes: A+B+C (Opus, contexto fresco; C por `review-lens-select.py --base e47710
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | La segunda mitad de la Descripción («125 ficheros fijan prosa; los invariantes de prosa pasan al linter donde ya haya una puerta») no está hecha ni contada como pendiente | T-30 | pendiente | `tasks.md` T-30 Descripción; `testing/renombrado.md` |
-| 2 | Minor | El recorte a 75 funciones (de ~1.245) lo decidió el orquestador, no el plan; ni la Descripción ni la Evidencia lo dicen y no hay tarea ni deuda de seguimiento | T-30 | pendiente | `testing/renombrado.md:7` |
-| 3 | Minor | `HISTORY` no caza formas históricas que este renombrado quitó (`f4` sin `fix`, `e4a`, `p5`, `ca22`, `t9`, `gap_3`) | T-30 | pendiente | `tests/test_test_names_by_behaviour.py:16-18` |
-| 4 | Minor | La comprobación de citas de CONTRACTS descarta en silencio un nombre inexistente sin patrón histórico (mutación de la Lente A no cazada; hoy ignora `test_plan_na`) | T-30 | pendiente | `tests/test_test_names_by_behaviour.py:81-87` |
-| 5 | Minor | Toca `skills/` y la Evidencia no recoge la puerta común de runtimes (la Lente A corrió `--check`: exit 0) | T-30 | pendiente | `tasks.md:35` |
+| 1 | Important | La segunda mitad de la Descripción («125 ficheros fijan prosa; los invariantes de prosa pasan al linter donde ya haya una puerta») no está hecha ni contada como pendiente | T-30 | corregido (fix1, 6743fef) | `tasks.md` T-30 Descripción; `testing/renombrado.md` |
+| 2 | Minor | El recorte a 75 funciones (de ~1.245) lo decidió el orquestador, no el plan; ni la Descripción ni la Evidencia lo dicen y no hay tarea ni deuda de seguimiento | T-30 | corregido (fix1, 6743fef) | `testing/renombrado.md:7` |
+| 3 | Minor | `HISTORY` no caza formas históricas que este renombrado quitó (`f4` sin `fix`, `e4a`, `p5`, `ca22`, `t9`, `gap_3`) | T-30 | corregido (fix1, 6743fef; test test_the_history_pattern_catches_the_shapes_this_rename_removed) | `tests/test_test_names_by_behaviour.py:16-18` |
+| 4 | Minor | La comprobación de citas de CONTRACTS descarta en silencio un nombre inexistente sin patrón histórico (mutación de la Lente A no cazada; hoy ignora `test_plan_na`) | T-30 | corregido (fix1, 6743fef; test test_a_cited_name_that_no_test_defines_is_reported_even_without_history) | `tests/test_test_names_by_behaviour.py:81-87` |
+| 5 | Minor | Toca `skills/` y la Evidencia no recoge la puerta común de runtimes (la Lente A corrió `--check`: exit 0) | T-30 | corregido (fix1, 6743fef) | `tasks.md:35` |
