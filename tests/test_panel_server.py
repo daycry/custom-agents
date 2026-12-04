@@ -901,3 +901,69 @@ def test_el_progreso_marca_que_iniciativas_tienen_pagina_de_plan(service, tmp_pa
         assert json.loads(server.snapshot())['initiatives'][0]['tiene_plan'] is False
     finally:
         server.server_close()
+
+
+# --- T-29 (plugin-audit-2): serve_panel queda en transporte + revisión de plan; la proyección pública
+# (saneador único, cuerpos acotados, progreso, actividad) vive en panel_data, que la consola ya carga. -----------
+T29_SCRIPTS = ROOT / 'skills/plugin-panel/scripts'
+T29_PUBLICA = ('_scrubbed', '_scrub_memoria', '_clip', '_plan_body', '_tarea_body', 'progress_snapshot',
+               'activity_snapshot', 'activity_history', '_scrub_history', '_unavailable_history')
+
+
+def _t29_modulo(nombre):
+    spec = importlib.util.spec_from_file_location('t29_' + nombre, T29_SCRIPTS / (nombre + '.py'))
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def _t29_dueno():
+    """Caracterización: el dueño de la proyección pública tras T-29 (panel_data) o, antes, el servidor."""
+    datos = _t29_modulo('panel_data')
+    return datos if all(hasattr(datos, n) for n in T29_PUBLICA) else _t29_modulo('serve_panel')
+
+
+def test_t29_caracterizacion_del_saneado_publico_no_cambia_al_moverlo():
+    """Mismas entradas, mismos bytes antes y después de mover el saneador (huella fijada ANTES de moverlo)."""
+    m = _t29_dueno()
+    scrub = lambda t: t.replace('jdoe', '<usuario>').replace('a@b.es', '<correo>')
+    casos = {
+        'scrubbed': m._scrubbed({'titulo': 'jdoe ' * 40, 'id': 'jdoe', 'sections': [{'title': 'a@b.es', 'level': 1}],
+                                 'texto': 'ok jdoe', 'gap': 'x' * 500}, scrub),
+        'memoria': m._scrub_memoria({'status': 'ok', 'complete': True, 'issues': [],
+                                     'entradas': [{'id': 'ADR-001', 'iniciativa': 'jdoe-x', 'titular': 'jdoe'},
+                                                  {'id': 'jdoe-1'}, {'id': 'jdoe-1'}],
+                                     'conteos': {'adr': {'jdoe': 2}},
+                                     'backends': [{'ui_url': 'http://jdoe.test', 'tipo': 't' * 60}],
+                                     'journal': {'sesiones': [{'iniciativa': 'jdoe', 'resumen': 'a@b.es'}]}}, scrub),
+        'history': m._scrub_history({'runs': [{'tool': 'jdoe' * 30, 'resumen': 'a@b.es'}], 'recientes': [],
+                                     'eventos': 3, 'run': {'tarea': 'jdoe'}}, scrub),
+        'unavailable': [m._unavailable_history('state_missing'), m._unavailable_history('disabled', 'a' * 16)],
+        'clip': [m._clip('ab<usuario>cd', 4), m._clip('é' * 10, 8, 9)],
+    }
+    huella = hashlib.sha256(json.dumps(casos, ensure_ascii=True, sort_keys=True).encode()).hexdigest()
+    assert huella == '39f686ab27ff811e978d49ac3e73fcbbeb6cb1e1e5b3682cc0ff7bafbba7881b'
+
+
+def test_t29_ninguna_ruta_que_piden_las_paginas_desaparece_del_servidor():
+    """Criterio 2: las rutas `api/...` que piden las páginas servidas siguen en el transporte (no se retira ninguna)."""
+    pedidas = set()
+    for js in (T29_SCRIPTS.parent / 'assets').glob('*.js'):
+        pedidas |= set(re.findall(r"api/(?:review-summary|review-current|review-open|review|plan|actividad-runs|"
+                                  r"actividad-run|activity|progress|cartera|memoria|memory)\b", js.read_text(encoding='utf8')))
+    fuente = (T29_SCRIPTS / 'serve_panel.py').read_text(encoding='utf8')
+    assert len(pedidas) >= 11 and [r for r in sorted(pedidas) if r not in fuente] == []
+
+
+def test_t29_serve_panel_es_transporte_y_revision_de_plan():
+    datos = _t29_modulo('panel_data')
+    assert [n for n in T29_PUBLICA if not hasattr(datos, n)] == []
+    lineas = len((T29_SCRIPTS / 'serve_panel.py').read_text(encoding='utf8').splitlines())
+    assert lineas < 800, lineas
+    # La consola y la copia exportada sanean con panel_data: ya no cargan el servidor del panel para eso.
+    assert 'serve_panel' not in (T29_SCRIPTS / 'console_service.py').read_text(encoding='utf8')
+    assert '_load_server()._scrubbed' not in (T29_SCRIPTS / 'build_panel.py').read_text(encoding='utf8')
+
+
+def test_t29_plan_inventory_sin_llamantes_se_retira(service):
+    assert not hasattr(service, 'plan_inventory')
