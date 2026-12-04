@@ -1014,12 +1014,12 @@ Evidencia (2026-12-04): `knowledge-find.py` −258/+16 (2.063 → 1.830 líneas:
 ### T-29 — Reducir serve_panel a servidor de revisión de plan (4.7)
 
 - **Descripción**: Hay dos servidores HTTP de panel; `serve_panel.py` (1.575 líneas) solo aporta la revisión de plan (`console_service.py:19` lo carga como `LEGACY`). Se reduce a esa función. Hasta −600-800 líneas.
-- **Changelog**: El panel conserva un servidor y un módulo mínimo para la revisión de planes.
-- **Estado**: borrador
+- **Changelog**: El servidor del panel se queda en el transporte y la revisión de planes; la consola, el panel servido y la copia exportada sanean con un único módulo de proyección.
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6h · real —
-- **Tiempo IA (ejec.)**: est. 1.5h · real —
+- **Tiempo IA (ejec.)**: est. 1.5h · real 0.66h (medido)
 - **Dependencias**: T-23
-- **Archivos**: `skills/plugin-panel/scripts/{serve_panel,console_service,build_panel,panel_data}.py`, `skills/plugin-panel/assets/page-cartera.js`, `tests/e2e/panel-csp-spike.mjs`, `tests/{test_console_encoding,test_console_service,test_panel_activity_server,test_panel_console_perf,test_panel_fix1,test_panel_fix2,test_panel_fix3,test_panel_large_roadmaps,test_panel_memoria_fix1,test_panel_memory_server,test_panel_pages,test_panel_plan_ui,test_panel_privacy,test_panel_review_panel_server,test_panel_review_server,test_panel_server}.py`, `tests/test_console_codex.py`, `tests/test_console_opencode.py`, `agent-kits/shared/README.md`, `docs/agents/CONTRACTS.md` (11 menciones), `docs/{,en/}FLOWS.md`, `docs/{,en/}PLUGIN-PANEL.md`
+- **Archivos**: `skills/plugin-panel/scripts/{serve_panel,console_service,build_panel,panel_data}.py`, `skills/plugin-panel/assets/page-cartera.js`, `tests/e2e/panel-csp-spike.mjs`, `tests/{test_console_encoding,test_console_service,test_panel_activity_server,test_panel_console_perf,test_panel_fix1,test_panel_fix2,test_panel_fix3,test_panel_large_roadmaps,test_panel_memoria_fix1,test_panel_memory_server,test_panel_pages,test_panel_plan_ui,test_panel_privacy,test_panel_review_panel_server,test_panel_review_server,test_panel_server}.py`, `tests/test_console_codex.py`, `tests/test_console_opencode.py`, `agent-kits/shared/README.md`, `docs/agents/CONTRACTS.md` (11 menciones), `docs/{,en/}FLOWS.md`, `docs/{,en/}PLUGIN-PANEL.md`, `tests/{test_panel_export,test_panel_fix4,test_agent_activity_fix24}.py` (nota T-29: llaman o parchean lo movido a `panel_data.py`)
 - **Runtimes**: La consola lee sesiones de los tres runtimes (`tests/test_console_*`).
 - **Verificación**:
   - `pytest -q tests/test_panel_server.py tests/test_panel_review_server.py tests/test_panel_review_panel_server.py tests/test_panel_review_ui.py tests/test_plugin_panel.py tests/test_panel_contract_golden.py` → verde (los que cubren rutas retiradas se eliminan o reasignan con motivo)
@@ -1027,9 +1027,13 @@ Evidencia (2026-12-04): `knowledge-find.py` −258/+16 (2.063 → 1.830 líneas:
   - puertas de runtimes (cabecera) → verde
 
 **Criterios de aceptación**
-- [ ] La revisión de plan funciona igual (mismo contrato golden).
-- [ ] Las rutas HTTP retiradas no las usa ninguna página ni la consola (`grep` en `panel_pages.py`).
-- [ ] `wc -l skills/plugin-panel/scripts/serve_panel.py` < 800.
+- [x] La revisión de plan funciona igual (mismo contrato golden).
+- [x] Las rutas HTTP retiradas no las usa ninguna página ni la consola (`grep` en `panel_pages.py`).
+- [x] `wc -l skills/plugin-panel/scripts/serve_panel.py` < 800.
+
+RED: `tests/test_panel_server.py::test_t29_serve_panel_es_transporte_y_revision_de_plan` falló con AssertionError (`panel_data` sin los 10 nombres de la proyección pública) y `::test_t29_plan_inventory_sin_llamantes_se_retira` con `plan_inventory` aún presente · 2026-12-04. Caracterización ANTES de mover: `-k t29` → 2 passed (huella SHA-256 del saneado público; rutas que piden las páginas).
+
+Evidencia (2026-12-04): `serve_panel.py` 1.575 → 769 líneas (transporte HTTP + revisión de plan). A `panel_data.py` (1.107 → 1.923) pasan el saneador único, cuerpos acotados, progreso, actividad y `RutasDatos` (rutas de datos, mismos atributos y cachés); neto +10. Ninguna ruta retirada (todas las piden las páginas); se retira `plan_inventory` (sin llamantes). Consola y copia exportada ya no cargan el servidor. Inventario: `testing/t29-serve-panel.md`. Verificación: 418 passed/4 skipped y 14 passed. 48 suites afectadas: Windows 2.236/0 fail (base: los 2 RED); Linux (t23m:ci) 2.240/0. Puertas de runtimes: Python 154 passed; Node 260/0 fail (Linux).
 
 ### T-30 — Renombrar los tests por conducta (4.11)
 
