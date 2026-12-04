@@ -849,7 +849,7 @@ Medianas en s (226087 B, n=9, c34e9e0/5e397d0/af8dde3). Start cambio 0.191/0.833
 
 ## Fase 4 — Simplificación del código
 
-**Estado**: en-progreso · **Est.**: 34.5h humanas · **Real**: — · 1725 € · 2470k tokens
+**Estado**: en-revision · **Est.**: 34.5h humanas · **Real**: — · 1725 € · 2470k tokens
 
 ### T-23 — CI en paralelo y sin ejecuciones duplicadas (4.1)
 
@@ -1040,19 +1040,23 @@ Evidencia (2026-12-04): `serve_panel.py` 1.575 → 769 líneas (transporte HTTP 
 
 - **Descripción**: Entre 840 [V] y 1.275 [M] tests se llaman como la historia de la remediación (`test_f4fix2_5_*`; hay 8 ficheros `tests/test_f4fix*.py` y más funciones en otras suites) y 125 ficheros fijan prosa. Se renombran por conducta (sin cambiar aserciones) y los invariantes de prosa pasan al linter donde ya haya una puerta.
 - **Changelog**: Los tests se nombran por lo que comprueban y no por la iniciativa que los creó.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 1.2h · real —
+- **Tiempo IA (ejec.)**: est. 1.2h · real 0.48h (medido)
 - **Dependencias**: T-26, T-08
-- **Archivos**: `tests/test_f4fix1_kit.py`, `tests/test_f4fix1_misc.py`, `tests/test_f4fix2_{journal,kit,misc}.py`, `tests/test_f4fix3_{journal,kit,misc}.py`, `tests/test_hook_network_egress.py` (28 referencias a `test_f4fix`, tras T-08), `testing/renombrado.md` (mapa)
+- **Archivos**: `tests/test_f4fix1_kit.py`, `tests/test_f4fix1_misc.py`, `tests/test_f4fix2_{journal,kit,misc}.py`, `tests/test_f4fix3_{journal,kit,misc}.py`, `tests/test_hook_network_egress.py` (28 referencias a `test_f4fix`, tras T-08), `testing/renombrado.md` (mapa); añadidos en T-30: `tests/test_{kit_line_injection,red_line_replay_and_doc_notes,journal_initiative_at_capture,kit_line_precedence_and_roles,outbox_red_line_and_published_figures,journal_single_current_initiative_rule,kit_token_neutralised_in_consumer_text,red_evidence_and_recipe_docs}.py` (nombres nuevos), `tests/test_test_names_by_behaviour.py` (nuevo: puerta de nombres), `docs/agents/CONTRACTS.md`, `agent-kits/shared/test_capabilities.py`, `skills/training-data-services/scripts/test_propose_from_case.py` (tests citados por CONTRACTS), `docs/roadmap/2026-11-10-plugin-audit-2/testing/renombrado.md` (ruta completa del mapa)
 - **Verificación**:
   - `python -m pytest --collect-only -q tests agent-kits/shared` antes y después → mismo número de tests y mismos nodos salvo el renombrado (mapa en `testing/renombrado.md`)
   - `python -m pytest tests agent-kits/shared -n auto -q` en Linux → mismo resultado (CONTRACTS cita tests existentes)
 
 **Criterios de aceptación**
-- [ ] Cero aserciones cambiadas: el diff de cada test es solo el nombre.
-- [ ] Las filas de `docs/agents/CONTRACTS.md` que citan el test antiguo se actualizan (columna Puerta).
-- [ ] Ningún nombre nuevo menciona iniciativa, fase o `fixN`.
+- [x] Cero aserciones cambiadas: el diff de cada test es solo el nombre.
+- [x] Las filas de `docs/agents/CONTRACTS.md` que citan el test antiguo se actualizan (columna Puerta).
+- [x] Ningún nombre nuevo menciona iniciativa, fase o `fixN`.
+
+TDD n/a: renombrado sin cambio de conducta (el diff de cada test es solo el nombre). RED (puerta nueva): `tests/test_test_names_by_behaviour.py` 3 failed con AssertionError (`test_f4fix*` presentes, ficheros nuevos ausentes, `test_f1fix1_gap02_` citado) · 2026-12-04.
+
+Evidencia (2026-12-04): 952 funciones con `f4fix`/`fixN`/`gapN` (> 300) → alcance reducido: 8 ficheros `test_f4fix*`, 23 tests de `test_hook_network_egress.py` y 3 citados por CONTRACTS (E20, E23): 75 funciones, 145 nodos. Pendiente contado en `testing/renombrado.md`: 1.170 funciones (79 ficheros), 38 ficheros, 75 títulos Node; E24 sigue con `-k t10`. Collect `tests agent-kits/shared`: 14.355 → 14.359 (+4 de la puerta; resto, mismos nodos con el mapa). Linux (`-n 2`): base 14.256 passed/68 skipped/0 failed → head 14.260/68/0. Windows: 297 passed (12 suites). Lint sin avisos nuevos.
 
 ## Fase 5 — Alcance y entrenamiento
 
