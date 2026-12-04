@@ -176,7 +176,7 @@ ahorro de la vía rápida sube a 6.385 tokens; con T-16, a 7.844; con T-17, a 7.
 Con el fix1 de ambas queda en 7.850; con el fix1 de T-42 (la Fase 1 y la Fase 6 de `/dev-cycle`
 nombran `roadmap-sync.py gate` y `--cerrar`), en 7.810. Con su fix2 (la tabla de transiciones se
 consulta en cada puerta de artefacto) queda en 7.800. Con el fix1 de la tanda B2 (`/dev-cycle` dice que
-TDD y cobertura llegan en el brief y que sin `subagentes` despacha el implementer sin brief), en 7.778.
+TDD y cobertura llegan en el brief y que sin `subagentes` despacha el implementer sin brief), en 7.778. Con T-34 (el ledger ligero declara `flujo: rapido` y la retro es opcional en la vía rápida), en 7.714.
 
 ## Evitar contexto de poco valor durante la ejecución
 

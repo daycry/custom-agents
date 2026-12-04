@@ -384,7 +384,9 @@ lo que "ya no hay que volver a descubrir" cada vez, generalizando el patrón de 
   `/retro` puede citarlos en una propuesta explícita al servicio, nunca aprobarlos por repetición; (11) **la retro es una PUERTA
   del cierre**: `/dev-cycle` Fase 6 paso 8 ejecuta `agent-kits/shared/retro-gate.py` (exit 0 = `retro.md` con
   título y cuerpo, o frontmatter cerrado y cuerpo, más fila de la iniciativa en `CALIBRATION.md`) y sin ella la iniciativa no se declara cerrada
-  (`memory-retrieval` T-17, spec CA-23). **Resumen por IA opt-in** (`dev.json` `sesion.resumen: true`): tras
+  (`memory-retrieval` T-17, spec CA-23); en la **vía rápida** (frontmatter del ledger con `flujo: rapido`, única
+  señal) la retro es opcional: la puerta sale 0 con aviso y `--sync` escribe `- **Retro**: exenta (vía rápida)`
+  en el ledger, marca que `roadmap-sync.py` lee para no contarla como `retro-pendiente` (plugin-audit-2 T-34). **Resumen por IA opt-in** (`dev.json` `sesion.resumen: true`): tras
   escribir la entrada determinista, `claude -p --bare --output-format json` con los turnos por stdin y
   timeout 25 s re-escribe la misma entrada; cualquier fallo deja la determinista con el motivo en `avisos`,
   exit 0. La doc oficial de hooks (2026-09-03) sigue sin permitir que los hooks `prompt`/`agent` devuelvan

@@ -15,6 +15,8 @@ experiencia en **datos de calibración** para estimar mejor las próximas. Inici
 > **Puerta de cierre (memory-retrieval T-17, spec CA-23).** `/dev-cycle` Fase 6 no declara una iniciativa cerrada sin esta
 > retro: su paso 8 ejecuta `python3 "$SHAREDKIT/retro-gate.py" docs/roadmap/<fecha>-<slug>`, que exige `retro.md` con
 > frontmatter y la fila de la iniciativa en `CALIBRATION.md` (exit 1 si falta algo, con el comando para arreglarlo).
+> En la **vía rápida** (ledger con `flujo: rapido` en el frontmatter) la retro es opcional: se ofrece si el cambio superó la
+> estimación; sin ella, la puerta sale 0 con aviso y `--sync` deja `- **Retro**: exenta (vía rápida)` en el ledger.
 > Aquí no se automatiza *escribir* la retro —las causas las escribe quien las conoce—, solo *exigirla*.
 
 ## Pasos

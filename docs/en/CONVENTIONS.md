@@ -383,7 +383,10 @@ have to be re-discovered", generalizing the bookend pattern from `agents/nemesis
   evidence; `/retro` may cite them in an explicit service proposal, never approve by repetition; (11) **the
   retro is a GATE of the close**: `/dev-cycle` Phase 6 step 8 runs `agent-kits/shared/retro-gate.py` (exit 0 =
   `retro.md` with title and body, or closed frontmatter and body, plus the initiative's row in `CALIBRATION.md`) and without it the initiative is not
-  declared closed (`memory-retrieval` T-17, spec CA-23). **Opt-in AI summary** (`dev.json` `sesion.resumen:
+  declared closed (`memory-retrieval` T-17, spec CA-23); on the **fast path** (ledger frontmatter with `flujo: rapido`,
+  the only signal) the retro is optional: the gate exits 0 with a warning and `--sync` writes
+  `- **Retro**: exenta (vía rápida)` into the ledger, the mark `roadmap-sync.py` reads so it is not counted as
+  `retro-pendiente` (plugin-audit-2 T-34). **Opt-in AI summary** (`dev.json` `sesion.resumen:
   true`): after the deterministic entry is written, `claude -p --bare --output-format json` with the turns on
   stdin and a 25 s timeout rewrites the same entry; any failure leaves the deterministic one with the reason in
   `avisos`, exit 0. The official hooks docs (2026-09-03) still do not let `prompt`/`agent` hooks return text,

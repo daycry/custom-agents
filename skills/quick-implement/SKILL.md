@@ -75,7 +75,9 @@ solo van los nombres, para no mantener una copia que se desincronice:
    única del método: puerta `scope-check.py` antes de gastar revisores, lentes A/B + C (seguridad) y
    D (rendimiento) condicionales, bucle acotado a 3) y después `qa` con `qa-gate` (todo dentro de la Fase 3). Es lo que separa la vía rápida de "escribir código a lo loco": ahorra
    ceremonia, no seguridad. Solo se omiten a petición **explícita** del usuario.
-5. **Cierre**: estados finales del ledger y ritual de cierre de rama si hay rama.
+5. **Cierre**: estados finales del ledger y ritual de cierre de rama si hay rama. La retro es
+   opcional en la vía rápida (`flujo: rapido` en el frontmatter del ledger): `retro-gate.py` sale 0 con
+   aviso y deja `- **Retro**: exenta (vía rápida)`; se ofrece `/retro` si el cambio superó la estimación.
 
 Ante cualquier duda sobre el *cómo* de un hito, la respuesta está en `$DEVCYCLE`, no aquí.
 

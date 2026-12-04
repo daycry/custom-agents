@@ -230,15 +230,21 @@ def titulo_de(text):
 
 # ---------------------------------------------------------------- análisis de una iniciativa
 
-def _retro_abierta(root, carpeta):
+def _retro_abierta(root, carpeta, ledger=None):
     """La puerta de retro (`retro.md` con cuerpo + fila en CALIBRATION) con las comprobaciones de `retro-gate.py`,
-    sin `veredicto()`: este vuelve a abrir `tasks.md` para un aviso que aquí no se usa (H-28)."""
+    sin `veredicto()`: este vuelve a abrir `tasks.md` para un aviso que aquí no se usa (H-28). T-34: un ledger de vía
+    rápida (`flujo: rapido`) con la marca `- **Retro**: exenta (vía rápida)` cuenta como retro hecha (la misma marca
+    que escribe `retro-gate.py --sync`; se lee del texto ya cargado, sin otra apertura)."""
+    if ledger and RG.exenta_registrada(ledger["text"]):
+        return True
     return bool(RG.retro_ok(str(carpeta))[0] and RG.fila_calibracion(str(root), str(carpeta))[0])
 
 
-def analizar(carpeta, root, cerrar=False, presentes=None, previos=None):
+def analizar(carpeta, root, cerrar=False, presentes=None, previos=None, exenta=False):
     """Plan de cambios de UNA iniciativa (ver `_resumen` para la parte serializable). `presentes`: los ficheros que
-    ya se sabe que existen (la comprobación de sesión los lista con un `scandir`); los demás no se leen."""
+    ya se sabe que existen (la comprobación de sesión los lista con un `scandir`); los demás no se leen. `exenta`
+    (T-34, solo desde `retro-gate.py --sync`): la puerta ya eximió de retro a una vía rápida; si el ledger se puede
+    cerrar, el cierre escribe también la marca `- **Retro**: exenta (vía rápida)` y cuenta como retro hecha."""
     nombre = carpeta.name
     docs, avisos, cambios, ledger_ilegible = {}, [], [], False
     for clave, fichero, _ in ARTEFACTOS:
@@ -302,7 +308,7 @@ def analizar(carpeta, root, cerrar=False, presentes=None, previos=None):
     if sin_derivar:
         avisos.append({"iniciativa": nombre, "tipo": sin_derivar[0], "detalle": sin_derivar[1]})
         # T-43 fix1 (gap 4): la retro hecha sigue contando (`retro_abiertas`): `progress-report` no vuelve a pedirla.
-        return _plan(nombre, docs, [], avisos, nuevos, False, _retro_abierta(root, carpeta), None,
+        return _plan(nombre, docs, [], avisos, nuevos, False, _retro_abierta(root, carpeta, ledger), None,
                      bloqueo=sin_derivar[2])
     # Un ledger > 256 KiB no se deriva: su cabecera `completado` se acepta tal cual (ya cerrado y archivable).
     cerrado = bool(ledger and ledger.get("grande") and estados["ledger"] == "completado")
@@ -311,7 +317,11 @@ def analizar(carpeta, root, cerrar=False, presentes=None, previos=None):
         objetivo, abiertas = objetivo_ledger(ledger["text"])
         cerrable = objetivo == "completado"
         if cerrable:
-            retro = _retro_abierta(root, carpeta)
+            retro = _retro_abierta(root, carpeta, ledger)
+            if exenta and not retro and RG.es_via_rapida(ledger["text"]):
+                retro = True
+                cambios.append({"iniciativa": nombre, "tipo": "retro", "artefacto": "tasks.md",
+                                "de": "sin retro", "a": "exenta (vía rápida)"})
         if estados["ledger"] is None and not info["ledger"]["spans"] and not info["ledger"]["sin_token"]                 and objetivo:
             # fix2 (gap 5): sin campo `estado` no hay dónde escribir: es un desfase (lo arregla una persona).
             cambios.append({"iniciativa": nombre, "tipo": "ledger", "artefacto": "tasks.md", "de": None,
@@ -340,7 +350,7 @@ def analizar(carpeta, root, cerrar=False, presentes=None, previos=None):
             proponer("ledger", objetivo, RANGO)
     cerrado = cerrado or (cerrable and nuevos["ledger"] == "completado")
     if retro is None:
-        retro = cerrado and _retro_abierta(root, carpeta)
+        retro = cerrado and _retro_abierta(root, carpeta, ledger)
     if cerrado:
         if retro:
             proponer("plan", "completado", RANGO)
@@ -827,13 +837,14 @@ def _informe(planes, desfases, avisos, pendientes, escribir, **extra):
     return informe
 
 
-def sincronizar(objetivo, *, escribir=True, deadline=None, cerrar=False):
-    """Analiza (y, con `escribir`, aplica) la sincronización. Devuelve el informe (dict)."""
+def sincronizar(objetivo, *, escribir=True, deadline=None, cerrar=False, exenta=False):
+    """Analiza (y, con `escribir`, aplica) la sincronización. Devuelve el informe (dict). `exenta` (T-34): solo con
+    `cerrar`, desde `retro-gate.py --sync` cuando eximió de retro a una vía rápida."""
     deadline = deadline or time.monotonic() + 20
     root, carpetas, es_roadmap = _carpetas(objetivo)
     if cerrar and es_roadmap:
         raise SyncError("cerrar_needs_initiative", 2)
-    planes = [p for p in (analizar(c, root, cerrar=cerrar) for c in carpetas) if p["vigente"]]
+    planes = [p for p in (analizar(c, root, cerrar=cerrar, exenta=exenta and cerrar) for c in carpetas) if p["vigente"]]
     if cerrar:
         plan = planes[0] if planes else None
         if plan is None or not plan["docs"].get("ledger"):
@@ -864,8 +875,10 @@ def sincronizar(objetivo, *, escribir=True, deadline=None, cerrar=False):
                 doc = p["docs"].get(clave)
                 if doc and not doc.get("grande") and any(c["artefacto"] == fichero and c.get("motivo") != "sin-estado"
                                                          for c in p["cambios"]):
-                    salidas.append((doc, con_estado(doc["text"], p["nuevos"][clave]), clave == "ledger",
-                                    f"{p['nombre']}/{fichero}"))
+                    texto = con_estado(doc["text"], p["nuevos"][clave])
+                    if clave == "ledger" and any(c["tipo"] == "retro" for c in p["cambios"]):
+                        texto = RG.con_exencion(texto)          # T-34: en la misma escritura del cierre
+                    salidas.append((doc, texto, clave == "ledger", f"{p['nombre']}/{fichero}"))
         if indice is not None and indice_nuevo != indice["text"]:
             salidas.append((indice, indice_nuevo, False, "README.md"))
         if cerrar:

@@ -26,9 +26,9 @@
     {
       "before_sha256": "b30f4ec711db248b9d44bd90fce87c24f281089c1cb40bc9e1269065a517d368",
       "before_file": "commands/dev-cycle.md",
-      "after_sha256": "b8d5a5d309fd13fef709696f7fadabd59ea78adf5dbb2754408ccc42adef0759",
+      "after_sha256": "b27e3a8a770748b1339e1711d6f132b05fd8d29be4bd392b9fdeae464f962ed5",
       "after_file": "commands/dev-cycle.md",
-      "reason": "Full/quick paths and mandatory review/QA unchanged; external projection described without a Jira dependency. Audit H-6/H-7 token compensation: the fast-track rationale (cheap two-lens review and qa-gate versus expensive PM paperwork) is condensed to its conclusion; both gates stay in the same paragraph. Audit H-15: the light ledger declares `test-plan: n/a (sin UI)` when there is no UI and qa reads that marker from tasks.md in the quick path (no improvement-plan.md), so the quick path has an executable QA gate; the equivalent ledger and ADR remarks are condensed to keep the quick-path saving. Review phase 2 attempt 1, A3: the quick path has no QA route for a change with UI (qa needs the test-plan.md that planner writes and the quick path skips), so a UI change goes to the full flow."
+      "reason": "Full/quick paths and mandatory review/QA unchanged; external projection described without a Jira dependency. Audit H-6/H-7 token compensation: the fast-track rationale (cheap two-lens review and qa-gate versus expensive PM paperwork) is condensed to its conclusion; both gates stay in the same paragraph. Audit H-15: the light ledger declares `test-plan: n/a (sin UI)` when there is no UI and qa reads that marker from tasks.md in the quick path (no improvement-plan.md), so the quick path has an executable QA gate; the equivalent ledger and ADR remarks are condensed to keep the quick-path saving. Review phase 2 attempt 1, A3: the quick path has no QA route for a change with UI (qa needs the test-plan.md that planner writes and the quick path skips), so a UI change goes to the full flow. plugin-audit-2 T-34: fast path (ledger frontmatter `flujo: rapido`) makes the retro optional; retro-gate.py exits 0 with a warning and writes `- **Retro**: exenta (vía rápida)`; the full flow still requires it."
     },
     {
       "before_sha256": "ec7f72535e0c8c84027d5e33407cb6e6ef63dcee1c5894f6e6a650fcd7435c8c",
@@ -61,9 +61,9 @@
     {
       "before_sha256": "144a3a36420a1b4aae1dd64ab85f89ee7d07c720009177ea7fd40b3b29931d78",
       "before_file": "skills/quick-implement/SKILL.md",
-      "after_sha256": "b00c5900c3fe81bc26b1058916c01a663bc41820c6f76536acf097af9906a2c6",
+      "after_sha256": "e87530c6cd34765efb207704008cf872be7cd92508737dcfe6558bf216e0a23f",
       "after_file": "skills/quick-implement/SKILL.md",
-      "reason": "Plugin-root resolution fix: step 3 builds SHAREDKIT from the plugin root R already resolved for DEVCYCLE instead of a second lookup; same model-tier gate. Audit minors (T-21): the review sentence names Lens D (performance) next to Lens C, as adversarial-review and CLAUDE.md already do; nothing else in the paragraph changes. T-40: task handoffs call the writer, preserving measurement, review and QA gates."
+      "reason": "Plugin-root resolution fix: step 3 builds SHAREDKIT from the plugin root R already resolved for DEVCYCLE instead of a second lookup; same model-tier gate. Audit minors (T-21): the review sentence names Lens D (performance) next to Lens C, as adversarial-review and CLAUDE.md already do; nothing else in the paragraph changes. T-40: task handoffs call the writer, preserving measurement, review and QA gates. plugin-audit-2 T-34: fast path (ledger frontmatter `flujo: rapido`) makes the retro optional; retro-gate.py exits 0 with a warning and writes `- **Retro**: exenta (vía rápida)`; the full flow still requires it."
     },
     {
       "before_sha256": "f86c9ae830bdd207ddae88c7bfe3c0122b3d4654afca1308ac9b54255f103cca",
@@ -96,9 +96,9 @@
     {
       "before_sha256": "b39c0df4ccb4417476d468e4eede13a85fc2fb62f5d13525b8c5a3e1413e8039",
       "before_file": "commands/dev-cycle.md",
-      "after_sha256": "164778d0cc85433109c534cd401ad2a8fd8eda8b9fa4a492693ddbe2bb3bd319",
+      "after_sha256": "4ed43e1fb52181508bb124deb21b2f7a9f0f10fc26f8f614dcf2fead24c941e1",
       "after_file": "agent-kits/dev-cycle/references/phase6-close.md",
-      "reason": "Audit H-24/H-25: «seguir» after the 3rd attempt opens a new bounded cycle with the user's OK quoted by ledger-write.py --new-cycle-ok; the commit procedure has a single owner (implementer P4, where commit-selection.py now lives) and Phase 6 only verifies it and reuses it for the orchestrator's own artefacts. plugin-audit-2 T-16: moved verbatim with Phase 6 to phase6-close.md; its fix1 (review attempt 1, gap 4) repoints the COMMIT-SELECTION link to ../../../docs/ so it resolves from agent-kits/dev-cycle/references/, read on reaching Phase 6. plugin-audit-2 T-42: step 6 (plan states) is written by the plugin (roadmap-sync.py --cerrar, retro-gate.py --sync closes the whole initiative); fix2 (review attempt 2, gaps 1 and 8) moves it to step 3, before the PR summary and the merge, so the closed ledger travels in the branch; steps 7-9 keep their numbers and gates. plugin-audit-2 B2 fix1 (gap 1): step 1 no longer cites the implementer's P5 (gone from the core); it names the coverage gate in classic-flow.md P5 and in the brief's «Cobertura» section."
+      "reason": "Audit H-24/H-25: «seguir» after the 3rd attempt opens a new bounded cycle with the user's OK quoted by ledger-write.py --new-cycle-ok; the commit procedure has a single owner (implementer P4, where commit-selection.py now lives) and Phase 6 only verifies it and reuses it for the orchestrator's own artefacts. plugin-audit-2 T-16: moved verbatim with Phase 6 to phase6-close.md; its fix1 (review attempt 1, gap 4) repoints the COMMIT-SELECTION link to ../../../docs/ so it resolves from agent-kits/dev-cycle/references/, read on reaching Phase 6. plugin-audit-2 T-42: step 6 (plan states) is written by the plugin (roadmap-sync.py --cerrar, retro-gate.py --sync closes the whole initiative); fix2 (review attempt 2, gaps 1 and 8) moves it to step 3, before the PR summary and the merge, so the closed ledger travels in the branch; steps 7-9 keep their numbers and gates. plugin-audit-2 B2 fix1 (gap 1): step 1 no longer cites the implementer's P5 (gone from the core); it names the coverage gate in classic-flow.md P5 and in the brief's «Cobertura» section. plugin-audit-2 T-34: fast path (ledger frontmatter `flujo: rapido`) makes the retro optional; retro-gate.py exits 0 with a warning and writes `- **Retro**: exenta (vía rápida)`; the full flow still requires it."
     },
     {
       "before_sha256": "3d0e4510e4ef5e95d659b5f1e3e7e9f04a6e76fcc458e8516735814305bf2b5a",
@@ -145,9 +145,9 @@
     {
       "before_sha256": "ddb8674371d836e6d7a0e08e0359303aa8fb68ce4db0afc40a56ddc71f08f49e",
       "before_file": "commands/dev-cycle.md",
-      "after_sha256": "322dee6d9e6f13c242698eb01d989411c8f3cd9545823583f1783aff020bb52a",
+      "after_sha256": "a05f14727d2d060745e2b85223d65e3b53e059b6ca742d9c0e7a28ba959e650b",
       "after_file": "agent-kits/dev-cycle/references/phase6-close.md",
-      "reason": "T-40: task handoffs call the writer, preserving measurement, review and QA gates. plugin-audit-2 T-16: moved verbatim with Phase 6 to phase6-close.md, read on reaching Phase 6. plugin-audit-2 T-42 (recorded in fix2, review attempt 2, gap 1): the table now says the ledger stays en-progreso until --cerrar and that closing sets ledger and plan to completado."
+      "reason": "T-40: task handoffs call the writer, preserving measurement, review and QA gates. plugin-audit-2 T-16: moved verbatim with Phase 6 to phase6-close.md, read on reaching Phase 6. plugin-audit-2 T-42 (recorded in fix2, review attempt 2, gap 1): the table now says the ledger stays en-progreso until --cerrar and that closing sets ledger and plan to completado. plugin-audit-2 T-34: fast path (ledger frontmatter `flujo: rapido`) makes the retro optional; retro-gate.py exits 0 with a warning and writes `- **Retro**: exenta (vía rápida)`; the full flow still requires it."
     },
     {
       "before_sha256": "fa76f237fad8dad6495332589128c1f38175a5865c383e60c00a01be3ec79781",

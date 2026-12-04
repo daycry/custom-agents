@@ -341,6 +341,7 @@ flowchart TD
     RG -.->|"new proposal: service propose"| RH["Curator handoff<br/>or visible pending route/ID"]
     RG -->|"exit 0"| L(["closeout: retro-gate.py --sync → roadmap-sync.py --cerrar<br/>ledger and plan completado · spec implementada<br/>index row cerrada"])
     RG -.->|"exit 1"| P(["no closeout: retro missing,<br/>open tasks or unverifiable ledger<br/>(> 256 KiB: ledger-archive.py)"])
+    RG -.->|"fast path (flujo: rapido) without retro:<br/>exit 0 with a warning"| L
     style X fill:#fdecea,stroke:#ef9a9a
     style L fill:#e8f5e9,stroke:#81c784
 ```

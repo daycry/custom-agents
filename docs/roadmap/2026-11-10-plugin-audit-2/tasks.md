@@ -1132,11 +1132,11 @@ Evidencia (2026-12-04): informe en `scratchpad/evaluacion-training.md` (la guard
 - **Descripción**: Hoy `retro-gate.py` exige `retro.md`, fila de calibración y entrevista incluso para un cambio de dos líneas. En la vía rápida la retro pasa a opcional (se ofrece si el cambio superó la estimación) y se conserva obligatoria en el flujo completo.
 - **Decidido por el usuario el 2026-11-10**: sí: la retro es opcional en la vía rápida (se ofrece si el cambio superó la estimación) y sigue obligatoria en el flujo completo.
 - **Changelog**: La vía rápida cierra sin entrevista de retro.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 2h · real —
 - **Tiempo IA (ejec.)**: est. 0.5h · real —
 - **Dependencias**: T-16
-- **Archivos**: `agent-kits/shared/retro-gate.py`, `agent-kits/shared/test_retro_gate.py`, `commands/dev-cycle.md`, `agent-kits/dev-cycle/references/phase6-close.md`, `commands/retro.md`, `skills/quick-implement/SKILL.md`, `docs/{,en/}FLOWS.md`, `docs/{,en/}CONVENTIONS.md`, `interop/**` (regenerado)
+- **Archivos**: `agent-kits/shared/retro-gate.py`, `agent-kits/shared/test_retro_gate.py`, `commands/dev-cycle.md`, `agent-kits/dev-cycle/references/phase6-close.md`, `commands/retro.md`, `skills/quick-implement/SKILL.md`, `docs/{,en/}FLOWS.md`, `docs/{,en/}CONVENTIONS.md`, `interop/**` (regenerado); añadidos en T-34: `agent-kits/shared/roadmap-sync.py`, `agent-kits/shared/test_roadmap_sync.py` (la exención deja de contar como `retro-pendiente` por la misma marca), `tests/fixtures/dev-cycle-modular-replacements.json` (párrafos cambiados, con motivo), `docs/{,en/}TOKEN-EFFICIENCY.md` (ahorro de la vía rápida citado)
 - **Runtimes**: `retro-gate.py` es Python común; el cuerpo del comando se exporta a Codex y OpenCode y se regenera; sin diferencia por runtime.
 - **Verificación**:
   - `pytest -q agent-kits/shared/test_retro_gate.py -k via_rapida` → `passed` (rojo antes: la vía rápida sin retro da exit ≠ 0)
@@ -1144,8 +1144,12 @@ Evidencia (2026-12-04): informe en `scratchpad/evaluacion-training.md` (la guard
   - puertas de runtimes (cabecera) → verde
 
 **Criterios de aceptación**
-- [ ] Vía rápida: sin retro el gate sale 0 con aviso; flujo completo: sin retro sigue bloqueando.
-- [ ] La excepción queda en el ledger (`- **Retro**: exenta (vía rápida)`).
+- [x] Vía rápida: sin retro el gate sale 0 con aviso; flujo completo: sin retro sigue bloqueando.
+- [x] La excepción queda en el ledger (`- **Retro**: exenta (vía rápida)`).
+
+RED: `test_retro_gate.py` 9 failed (KeyError `exenta`; vía rápida sin retro daba exit 1) y `test_roadmap_sync.py` 1 failed (`retro-pendiente`) · 2026-12-04 (07ce13e); 1 failed (marca tras `### T-01`) · 2026-12-04 (59fa7ab).
+
+Evidencia (2026-12-04): vía rápida = SOLO `flujo: rapido` en el frontmatter del ledger (la prosa no cuenta). Sin retro: exit 0 con ⚠️; `--sync` escribe `- **Retro**: exenta (vía rápida)` en la misma escritura de `roadmap-sync --cerrar`, que por esa marca ya no avisa `retro-pendiente`. Flujo completo: exit 1. `-k via_rapida`: 15 passed. Windows: 1146 passed/9 skipped. Ahorro vía rápida 7.714. `export-interop --check` exit 0.
 
 ### T-35 — Fusionar skills y plegar /roadmap-metrics (3.4, 3.7)
 
