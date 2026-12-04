@@ -61,6 +61,12 @@ with the exact list of files written so `uninstall` touches nothing else. There 
 because in `project` scope both write to `<project>/.claude`: `.custom-agents-install.plugin.json`
 (plugin mode, the default) and `.custom-agents-install.json` (`--mode copy`). Requires Node 18+ and installs no dependencies.
 
+On **update** (installing again from a newer bundle), whatever the previous manifest recorded as its
+own and the new bundle no longer ships —a retired skill or command— is removed from disk and from the
+manifest, in OpenCode and Codex too. It is removed only if it still has the recorded bytes: a file
+you modified is kept with a warning (and stays in the manifest), and anything outside the manifest
+is left alone. It is the same rule `uninstall` follows.
+
 Safety limits: CLIs (`claude`, `codex`) are looked up only in **absolute** PATH entries, never in
 the current directory. An unreadable JSON file the installer has to merge stops that provider
 without rewriting the file. `uninstall` isolates each provider: one provider's unverifiable

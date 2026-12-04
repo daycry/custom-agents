@@ -9,7 +9,7 @@
 
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, chmodSync, symlinkSync, linkSync, truncateSync, copyFileSync, renameSync, utimesSync } from "node:fs"
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, chmodSync, symlinkSync, linkSync, truncateSync, copyFileSync, renameSync, utimesSync, cpSync } from "node:fs"
 import { mkdirP } from "../install/mkdir-p.mjs"
 import { tmpdir, homedir } from "node:os"
 import { join, dirname, resolve, delimiter } from "node:path"
@@ -106,8 +106,8 @@ const cli = (args, opts = {}) => {
     ['XDG_CONFIG_HOME',join(ownedHome,'.config')],['CLAUDE_CONFIG_DIR',join(ownedHome,'.claude')]]) {
     if(!requested[key] || requested[key]===process.env[key]) env[key]=fallback
   }
-  const {beforeImport,spawnAsync,...execOpts}=opts
-  const runner=beforeImport ? ['--input-type=module','-e',beforeImport,CLI,...args] : [CLI,...args]
+  const {beforeImport,spawnAsync,cli:bundleCli=CLI,...execOpts}=opts   // `cli`: el instalador de una copia del bundle
+  const runner=beforeImport ? ['--input-type=module','-e',beforeImport,bundleCli,...args] : [bundleCli,...args]
   if(spawnAsync) return spawn(process.execPath,runner,{env,stdio:['ignore','pipe','pipe']})   // fix15: para mandarle una señal al instalador
   return execFileSync(process.execPath,runner,{encoding:"utf8",...execOpts,env})
 }
@@ -856,8 +856,10 @@ test("Codex command adapters: upgrade preserves legacy and personal bytes while 
     assert.match(output,/legacy|legad/i,'upgrade must explain retained personal legacy projections')
     let man = JSON.parse(readFileSync(manPath,'utf8'))
     assert.ok(!man.files.includes(norm(owned)) && !man.files.includes(norm(edited)),'old global prompt claims must be released')
-    assert.ok(man.files.includes(norm(otherOwned)),'unrelated file ownership must remain')
-    for (const [path,body] of bytes) assert.equal(readFileSync(path,'utf8'),body,'upgrade must preserve existing bytes')
+    // Un fichero propio con los bytes registrados que el bundle ya no trae se retira al actualizar
+    // (antes seguía en el manifiesto hasta el `uninstall`); liberar los prompts legados no lo toca.
+    assert.ok(!man.files.includes(norm(otherOwned)) && !existsSync(otherOwned),'an owned file the bundle no longer ships is retired on upgrade')
+    for (const [path,body] of bytes) if (path!==otherOwned) assert.equal(readFileSync(path,'utf8'),body,'upgrade must preserve existing bytes')
     assert.ok(existsSync(join(dest,'interop','codex','command-skills','custom-agents-dev-cycle','SKILL.md')),'installed bundle is missing native adapters')
     for (const name of ['phase1-evaluation.md','phase2-planning.md','phase2-plan-review.md','phase3-subagents.md','phase3-jira.md','phase4-knowledge-gate.md','phase6-close.md']) {
       const relative = join('agent-kits','dev-cycle','references',name)
@@ -896,7 +898,9 @@ test("Codex command adapters: B01 home A to B upgrade and uninstall preserve his
     fixtureManifest(manPath,previous,{project,home})
     cli(recipe,{env:envFor(homeB),cwd:project})
     const upgraded = JSON.parse(readFileSync(manPath,'utf8'))
-    for (const [path,body] of bodies) assert.equal(readFileSync(path,'utf8'),body,'home switch upgrade must preserve every existing byte')
+    for (const [path,body] of bodies) if (path!==bundleOwned) assert.equal(readFileSync(path,'utf8'),body,'home switch upgrade must preserve every existing byte')
+    // El Markdown propio con los bytes registrados que el bundle ya no trae se retira al actualizar.
+    assert.ok(!existsSync(bundleOwned),'an owned file the bundle no longer ships is retired on upgrade')
     cli(['uninstall','-p','codex','--dir',project],{env:envFor(homeB),cwd:project})
     for (const path of [oldGenerated,oldEdited,personal]) {
       assert.ok(existsSync(path),'B01: uninstall after home A to B upgrade must preserve historical and personal prompts')
@@ -904,8 +908,7 @@ test("Codex command adapters: B01 home A to B upgrade and uninstall preserve his
     }
     assert.ok(!upgraded.files.includes(norm(oldGenerated)) && !upgraded.files.includes(norm(oldEdited)),
       'historical external prompt claims must be released even when CODEX_HOME changes')
-    assert.ok(upgraded.files.includes(norm(bundleOwned)),'current bundle Markdown ownership must remain')
-    assert.ok(!existsSync(bundleOwned),'current bundle ownership must still participate in uninstall')
+    assert.ok(!upgraded.files.includes(norm(bundleOwned)),'the retired bundle Markdown leaves the manifest')
   } finally {rmSync(tmp,{recursive:true,force:true})}
 })
 
@@ -3943,3 +3946,71 @@ test('T-27 OpenCode: el manifiesto de la instalacion es exactamente lo que crea 
     assert.deepEqual(arbol().filter(f => f !== config), antes, 'la desinstalacion retira exactamente lo instalado')
   } finally { rmSync(proj, { recursive: true, force: true }) }
 })
+
+
+// Una actualización retira lo que el bundle nuevo ya no trae: sin esto, una skill o un comando
+// retirados seguían en disco y su disparador activaba dos piezas. Solo se borra lo que el manifiesto
+// previo registró como propio y con los mismos bytes; lo modificado y lo ajeno se conservan.
+function bundleCopy(base) {
+  const bundle=join(base,'bundle')
+  const skip=src=>!/[\/](__pycache__|node_modules)([\/]|$)/.test(src) && !src.endsWith('.pyc')
+  for(const part of ['install','hooks','interop','.claude-plugin','.codex-plugin'])
+    cpSync(join(ROOT,part),join(bundle,part),{recursive:true,filter:skip})
+  for(const name of ['native-roles.json','modules.json','codex-plugin-state.mjs','capability-catalog.json'])
+    if(existsSync(join(ROOT,'agent-kits','shared',name)))
+      cpSync(join(ROOT,'agent-kits','shared',name),join(bundle,'agent-kits','shared',name))
+  cpSync(join(ROOT,'skills','tdd'),join(bundle,'skills','tdd'),{recursive:true,filter:skip})
+  copyFileSync(join(ROOT,'package.json'),join(bundle,'package.json'))
+  return bundle
+}
+
+for(const provider of ['opencode','codex']) {
+  test(`reinstalling ${provider} retires owned pieces the new bundle no longer ships and keeps foreign or edited files`,()=>{
+    const tmp=tmpProj()
+    try {
+      const bundle=bundleCopy(tmp), project=join(tmp,'project'), hogar=join(tmp,'home'), codex=join(hogar,'.codex'), bin=join(tmp,'bin')
+      for(const p of [project,codex,bin])mkdirSync(p,{recursive:true})
+      codexFalso(bin)
+      const env=conPath([bin,SIN_CLI].join(delimiter),{HOME:hogar,USERPROFILE:hogar,CODEX_HOME:codex})
+      const command=provider==='opencode'
+        ? ['interop/opencode/commands/retired-command.md','retired-command.md']
+        : ['interop/codex/command-skills/custom-agents-retired-command/SKILL.md','custom-agents-retired-command/SKILL.md']
+      const shipped={
+        'skills/retired-skill/SKILL.md':'---\nname: retired-skill\ndescription: retired\n---\nbody\n',
+        'skills/retired-skill/references/extra.md':'extra\n',
+        'skills/edited-skill/SKILL.md':'---\nname: edited-skill\ndescription: edited\n---\nbody\n',
+        [command[0]]:'---\ndescription: retired\n---\nbody\n',
+      }
+      for(const [path,text] of Object.entries(shipped)) {mkdirSync(dirname(join(bundle,path)),{recursive:true});writeFileSync(join(bundle,path),text)}
+      const cliBundle=join(bundle,'install','install.mjs')
+      const run=()=>cli(['install','-p',provider,'--dir',project,'-y','-q'],{env,cli:cliBundle})
+      run()
+      const dest=provider==='opencode' ? join(project,'.opencode') : join(project,'.codex','plugins','custom-agents')
+      const commandDir=provider==='opencode' ? join(dest,'commands') : join(dest,'interop','codex','command-skills')
+      const installed=[join(dest,'skills','retired-skill','SKILL.md'),join(dest,'skills','retired-skill','references','extra.md'),join(commandDir,command[1])]
+      for(const path of installed) assert.ok(existsSync(path),`first install must deliver ${path}`)
+      const edited=join(dest,'skills','edited-skill','SKILL.md')
+      writeFileSync(edited,'consumer changes\n')
+      const foreign=join(dest,'skills','consumer-skill','SKILL.md')
+      mkdirSync(dirname(foreign),{recursive:true});writeFileSync(foreign,'consumer skill\n')
+      for(const path of Object.keys(shipped)) rmSync(join(bundle,path))
+      run()
+      for(const path of installed) assert.equal(existsSync(path),false,`reinstall must retire ${path}`)
+      assert.equal(existsSync(join(dest,'skills','retired-skill')),false,'the emptied skill folder is pruned')
+      assert.equal(readFileSync(edited,'utf8'),'consumer changes\n','an edited owned file is preserved')
+      assert.equal(readFileSync(foreign,'utf8'),'consumer skill\n','a file outside the manifest survives')
+      assert.ok(existsSync(join(dest,'skills','tdd','SKILL.md')),'what the bundle still ships stays')
+      const manifest=JSON.parse(readFileSync(join(dest,MANIFEST),'utf8'))
+      // Rutas del manifiesto relativas al destino: en Windows `tmpdir()` puede dar la forma corta 8.3.
+      const marker=provider==='opencode' ? '/.opencode/' : '/plugins/custom-agents/'
+      const tail=path=>{const slashes=path.split(/[\\/]/).join('/');return slashes.slice(slashes.lastIndexOf(marker))}
+      const files=manifest.files.map(tail), hashed=Object.keys(manifest.artifactHashes).map(tail)
+      assert.ok(files.includes(tail(join(dest,'skills','tdd','SKILL.md'))),'manifest paths compare by their tail under the destination')
+      for(const path of installed) {
+        assert.equal(files.includes(tail(path)),false,`manifest files must drop ${path}`)
+        assert.equal(hashed.includes(tail(path)),false,`manifest hashes must drop ${path}`)
+      }
+      assert.ok(files.includes(tail(edited)),'the preserved edited file stays owned so uninstall can report it')
+    } finally {rmSync(tmp,{recursive:true,force:true})}
+  })
+}

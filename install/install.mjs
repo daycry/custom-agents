@@ -2341,6 +2341,12 @@ function ejecutar(provider, opts, selectedModels) {
     }
   }
 
+  // Actualización: lo que el manifiesto previo registró como propio y este bundle ya no trae (una
+  // skill o un comando retirados) se retira con el criterio de `uninstall`: solo con los mismos bytes
+  // registrados; lo modificado se conserva con aviso y sigue en el manifiesto. La copia por perfil de
+  // Claude Code ya lo hace en `planProfileCopies`.
+  if(!profileHashes) retirarObsoletos()
+
   const pending = nativePending || roleMigrationPending
   if(!opts.dryRun) {
     for(const stage of profileStages)cleanProfileStaging(stage,provider.destino(opts.scope,opts.dir,opts.modo))
@@ -2352,6 +2358,27 @@ function ejecutar(provider, opts, selectedModels) {
     : undefined)
   avisos.push(...drenarAvisosEscritura())
   return { n, avisos }
+  }
+
+  function retirarObsoletos() {
+    const previos=manPrevio?.artifactHashes || {}
+    const vigentes=new Set([...ownedFiles.keys()].map(path=>path.split(sep).join('/')))
+    const borrados=[]
+    for(const f of Object.keys(previos).sort()) {
+      if(vigentes.has(f) || retirados.has(f) || Object.hasOwn(nativeAgents,f)) continue
+      const abs=f.split('/').join(sep)
+      const hashes=[previos[f],...(manPrevio.estado==='incompleto' ? [manPrevio.artifactBeforeHashes?.[f]] : [])]
+        .filter(value=>typeof value==='string' && /^[a-f0-9]{64}$/.test(value))
+      try {
+        regularPath(abs,{file:true})
+        if(!existsSync(abs)) {retirados.add(f);continue}
+        if(hashes.length && retirarArtefacto({to:abs,sha256:hashes,hashBytes:true},dirname(abs),opts.dryRun)) {
+          retirados.add(f);borrados.push(f)
+          say(`  ${ARROW} ${rel(abs)} ${dim('(retirado: el bundle ya no lo trae)')}`)
+        } else avisos.push(`${rel(abs)} tiene cambios locales: conservado aunque el bundle ya no lo trae`)
+      } catch {avisos.push(`${rel(abs)}: ruta no verificable, conservada`)}
+    }
+    if(!opts.dryRun && borrados.length) podarVacios(provider.destino(opts.scope,opts.dir,opts.modo),borrados)
   }
 }
 

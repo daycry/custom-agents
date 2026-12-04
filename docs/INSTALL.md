@@ -61,6 +61,12 @@ lista exacta de ficheros escritos, para que `uninstall` no toque nada más. Hay 
 en `project` los dos escriben en `<proyecto>/.claude`: `.custom-agents-install.plugin.json` (modo
 plugin, el de por defecto) y `.custom-agents-install.json` (`--mode copy`). Requiere Node 18+ y no instala dependencias.
 
+Al **actualizar** (volver a instalar con un bundle nuevo), lo que el manifiesto anterior registró como
+propio y el bundle nuevo ya no trae —una skill o un comando retirados— se borra del disco y del
+manifiesto, también en OpenCode y Codex. Solo se borra si conserva los bytes registrados: un fichero
+que modificaste se conserva con un aviso (y sigue en el manifiesto) y lo que no está en el manifiesto
+no se toca. Es el mismo criterio de `uninstall`.
+
 Límites de seguridad: las CLI (`claude`, `codex`) se buscan solo en las entradas **absolutas** del
 PATH, nunca en el directorio actual. Un JSON ilegible que el instalador tenga que fusionar detiene
 ese proveedor sin reescribir el fichero. `uninstall` aísla cada proveedor: un manifiesto no
