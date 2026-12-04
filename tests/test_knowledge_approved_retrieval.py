@@ -194,16 +194,17 @@ def test_unavailable_backend_falls_back_to_approved_local_entry(consumer):
     _assert_record(records[ENTRY_ID])
 
 
-def test_cache_and_flat_results_match_and_approved_edit_invalidates_cache(consumer):
+def test_repeated_reads_match_and_approved_edit_is_seen(consumer):
+    """plugin-audit-2 T-28: sin caché, cada lectura ve el corpus aprobado actual."""
     _first_result, first = _run(consumer, "--area", "recuperacion", "--limit", "0")
     assert first["total"] == 2, first
     _cached_result, cached = _run(consumer, "--area", "recuperacion", "--limit", "0")
     _flat_result, flat = _run(consumer, "--no-index", "--area", "recuperacion", "--limit", "0")
     assert cached["aciertos"] == flat["aciertos"]
-    assert cached["indice"] == "cache"
+    assert cached["indice"] == "n/a"
     _write_entry(consumer[0], version=8, body="La decision cambia y conserva la procedencia.")
     _changed_result, changed = _run(consumer, "--area", "recuperacion", "--limit", "0")
-    assert changed["indice"] == "reconstruido"
+    assert changed["indice"] == "n/a"
     records = {item["id"]: item for item in changed["aciertos"]}
     _assert_record(records[ENTRY_ID], version=8)
     _changed_flat_result, changed_flat = _run(consumer, "--no-index", "--area", "recuperacion", "--limit", "0")

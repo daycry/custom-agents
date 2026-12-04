@@ -4,7 +4,7 @@ knowledge-find.py — recuperación DETERMINISTA de la memoria técnica del proy
 
 Sustituye «lee el índice de 3.685 tokens y decide» por «pregunta y recibe» (iniciativa
 `memory-retrieval`, `analysis.md` §3 R1). Tres capas, al estilo de las tres herramientas MCP de
-`claude-mem` pero sin modelo, sin servicio y sin dependencias (solo stdlib; `sqlite3` incluido):
+`claude-mem` pero sin modelo, sin servicio y sin dependencias (solo stdlib):
 
   1. consulta  → aciertos COMPACTOS, una línea por entrada (~25 tokens), ordenados por relevancia:
                  `ID · estado · área · titular · ruta`   (≤ LINEA_MAX = 120 caracteres, el ESTADO
@@ -32,7 +32,7 @@ entradas, casi todas singleton, con `/` y acentos). `--tipo` admite `adr` · `go
 Consulta libre: solo puntúan los tokens CON CONTENIDO. Se quitan las STOPWORDS (una sola lista ES+EN,
 la misma que usa el enrutado por área y el grafo de `--related`) y los tokens de un carácter; el resto
 se reduce a su RAÍZ (`raiz()`: `estimar`/`estimación` → `estim`, `tokens` → `token`, `horas` → `hora`)
-y casa por PREFIJO con los tokens de cada campo (el mismo `"raiz"*` que preselecciona la FTS5). Una
+y casa por PREFIJO con los tokens de cada campo (como un `"raiz"*`). Una
 consulta cuyos tokens con contenido no casan nada → 0 aciertos, exit 0; y una consulta hecha SOLO de
 stopwords («de», «cual es el») también → 0, nunca el corpus entero (medido antes del arreglo: «de» traía
 10 líneas y «quiero saber si el pato vuela hacia marte» las 32). `--json` dice en `consulta.tokens`
@@ -53,29 +53,20 @@ ruta completa); si aún no cabe, se recorta el área. En la salida humana la rut
 Salida `--json` de la capa 1 — CONTRATO (la consumen `task-brief.py` y `session-context.sh`; cambiar
 una clave rompe dos piezas):
   {"version": 1,
-   "indice": "construido" | "reconstruido" | "cache" | "degradado" | "n/a",   # "n/a" solo con --doctrina (sin índice)
+   "indice": "n/a" | "degradado",         # sin índice desde plugin-audit-2 T-28; "degradado" = corpus parcial o ausente
    "corpus": "proyecto" | "doctrina",     # de dónde se leyó (T-16): docs/knowledge/ del proyecto o los assets del plugin
    "consulta": {"texto": str, "area": str, "tipo": str, "limit": int[, "tokens": [str]]},   # `tokens` solo con
                                           # texto libre: las raíces con contenido que puntuaron (explicabilidad)
    "total": int,                          # aciertos ANTES de aplicar --limit
    "aciertos": [ {"id", "tipo", "estado", "estado_detalle", "area", "titular", "ruta", "linea",
                   "puntuacion", "iniciativa", "fecha", "origen"} ]}   # en este orden de claves; `origen` = "proyecto"|"doctrina"
-`indice_motivo` (solo con "degradado"/"n/a") dice por qué. Sin `docs/knowledge/` → `{"aciertos": [],
+`indice_motivo` (con "degradado" y con --doctrina) dice por qué. Sin `docs/knowledge/` → `{"aciertos": [],
 "total": 0, "indice": "degradado", …}` en JSON y NADA en texto. `corpus`/`origen` se añadieron en T-16
 (memory-retrieval) sin cambiar `version`: claves nuevas, ninguna renombrada — los consumidores las ignoran.
 
-Índice (capa 3, caché — NO es el almacén): SQLite con FTS5 en `<root>/.claude/knowledge-index.sqlite`
-(en `.gitignore`), reconstruible desde los ficheros. Guarda el hash sha256 del CONTENIDO del corpus
-(README + cada entrada, en bytes: tocar el mtime no invalida; cambiar una letra sí) y las entradas
-ya parseadas más una tabla FTS5 (`unicode61 remove_diacritics 2`, la misma segmentación que
-`tokens()`). Estados que informa `indice`:
-  "construido"   no existía → se crea y se responde;
-  "reconstruido" existía corrupto, o su hash no cuadra → se regenera (tmp + os.replace, atómico);
-  "cache"        hash idéntico → se usan las entradas y la FTS del índice sin parsear los ficheros;
-  "degradado"    no se puede usar ni escribir (`.claude/` no escribible, `sqlite3` sin FTS5, `--no-index`,
-                 sin corpus) → RECORRIDO PLANO de los ficheros con LOS MISMOS aciertos (misma función de
-                 relevancia; FTS5 solo preselecciona candidatos con `MATCH "tok"*`).
-El índice NUNCA cambia el exit code: cualquier error suyo cae al recorrido plano.
+Sin índice (plugin-audit-2 T-28): cada consulta recorre y parsea los ficheros (RECORRIDO PLANO, misma función de
+relevancia y mismos desempates que tenía la caché SQLite FTS5, que se retiró: no aceleraba de forma medible y dejaba
+`.claude/knowledge-index.sqlite` y sus temporales). `--no-index` se acepta y no cambia nada.
 
 Capa 1 ENRUTADA (Fase 2, «llegada»: la consumen `task-brief.py` T-05 y `session-context.sh` T-06) —
 `--contexto TEXTO` · `--tipo-tarea TIPO` · `--iniciativa SLUG`. El enrutado es POR ÁREA, nunca por texto
@@ -113,16 +104,12 @@ Exit codes:
 """
 import argparse
 import copy
-import hashlib
 import importlib.util
 import json
 import os
 import re
-import sqlite3
-import stat
 import sys
 import math
-import time
 import unicodedata
 from collections import Counter
 
@@ -204,10 +191,6 @@ PESO_AREA = 4
 PESO_CUERPO = 1
 CUERPO_REPETIDO = 3            # apariciones en el cuerpo a partir de las cuales suma un PESO_CUERPO más
 BONUS_TODAS_EN_CAMPOS = 3      # todas las raíces de la consulta casan en ID/titular/área
-INDICE_NOMBRE = "knowledge-index.sqlite"   # en <root>/.claude/ (+ .gitignore)
-INDICE_VERSION = "5"                        # quoted scalar identity changes parsed relations; old caches rebuild
-CAMPOS = ("id", "tipo", "estado", "estado_detalle", "area", "titular", "ruta", "ruta_corta", "iniciativa",
-          "fecha", "sucesores", "sustituye", "texto", "version", "evidencia", "enlaces", "category")
 
 # --8<-- sanear_detalle (funcion) — REPLICADO LITERAL en las DOS copias declaradas del bloque `sanear_detalle` de agent-kits/shared/copias.json
 # Gap #93 (Minor, fix5): la clase [\x00-\x1f\x7f] dejaba pasar tres familias que TAMBIEN
@@ -604,13 +587,6 @@ def _entrada_approved(root_rel, meta):
     }
 
 
-def hash_corpus(ficheros):
-    h = hashlib.sha256(f"knowledge-index v{INDICE_VERSION}\n".encode("utf-8"))
-    for rel, data in ficheros:
-        h.update(rel.encode("utf-8") + b"\0" + data + b"\0")
-    return h.hexdigest()
-
-
 def _texto(data):
     return data.decode("utf-8-sig", "replace")
 
@@ -718,194 +694,6 @@ def _titular_leccion(text):
     return None
 
 
-# ------------------------------------------------------------------ índice SQLite FTS5 (caché reconstruible)
-
-def fts5_disponible():
-    try:
-        con = sqlite3.connect(":memory:")
-        con.execute("CREATE VIRTUAL TABLE t USING fts5(x)")
-        con.close()
-        return True
-    except sqlite3.Error:
-        return False
-
-
-def ruta_indice(root):
-    return os.path.join(root, ".claude", INDICE_NOMBRE)
-
-
-def _fila_a_entrada(row):
-    e = dict(zip(CAMPOS, row))
-    e["sucesores"] = json.loads(e["sucesores"] or "[]")
-    e["sustituye"] = json.loads(e["sustituye"] or "[]")
-    e["enlaces"] = json.loads(e["enlaces"] or "[]")
-    if e["version"] is not None:
-        e["version"] = int(e["version"])
-    return e
-
-
-def leer_indice(path, h):
-    """Entradas del índice si existe, abre, y su hash coincide con `h`; si no, None (y por qué)."""
-    if not os.path.isfile(path):
-        return None, "construido"
-    try:
-        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-        try:
-            row = con.execute("SELECT valor FROM meta WHERE clave = 'hash'").fetchone()
-            if not row or row[0] != h:
-                return None, "reconstruido"
-            filas = con.execute(f"SELECT {', '.join(CAMPOS)} FROM entradas ORDER BY orden").fetchall()
-            return [_fila_a_entrada(r) for r in filas], "cache"
-        finally:
-            con.close()
-    except sqlite3.Error:
-        return None, "reconstruido"          # bytes basura, esquema viejo, fichero a medias…
-
-
-# A dead PID alone is insufficient: allow another process time to finish startup.
-TEMPORAL_EDAD_MIN = 3600  # seconds; cleanup happens only on index reconstruction.
-
-
-def _proceso_vivo(pid):
-    """True/live, False/confirmed dead, None/unknown. Never signal a Windows process."""
-    if not 0 < pid < 2**32:
-        return None
-    if pid == os.getpid():
-        return True
-    if os.name == 'nt':
-        try:
-            import ctypes
-            from ctypes import wintypes as wt
-            api = ctypes.WinDLL('kernel32', use_last_error=True)
-            api.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
-            api.OpenProcess.restype = wt.HANDLE
-            api.GetExitCodeProcess.argtypes = [wt.HANDLE, ctypes.POINTER(wt.DWORD)]
-            api.GetExitCodeProcess.restype = wt.BOOL
-            api.CloseHandle.argtypes = [wt.HANDLE]
-            api.CloseHandle.restype = wt.BOOL
-            handle = api.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
-            if not handle:
-                return False if ctypes.get_last_error() == 87 else None
-            try:
-                code = wt.DWORD()
-                if not api.GetExitCodeProcess(handle, ctypes.byref(code)):
-                    return None
-                return code.value == 259  # STILL_ACTIVE; ambiguity preserves the files.
-            finally:
-                api.CloseHandle(handle)
-        except (OSError, AttributeError, OverflowError):
-            return None
-    if os.name == 'posix':
-        try:
-            os.kill(pid, 0)
-            return True
-        except ProcessLookupError:
-            return False
-        except OSError:
-            return None
-    return None
-
-
-def _identidad_directorio_indice(directory):
-    """Reject a symlink/junction in the directory path; do not resolve deletion elsewhere."""
-    info = os.lstat(directory)
-    if (not stat.S_ISDIR(info.st_mode) or
-            getattr(info, 'st_file_attributes', 0) & 0x400 or
-            os.path.normcase(os.path.realpath(directory)) != os.path.normcase(directory)):
-        return None
-    return info.st_dev, info.st_ino
-
-
-def _temporal_regular(path):
-    info = os.lstat(path)
-    if not stat.S_ISREG(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
-        return None
-    return info.st_dev, info.st_ino, info.st_mtime_ns
-
-
-def barrer_temporales_indice(path):
-    """Delete only old regular sibling pairs belonging to confirmed dead PIDs. Best effort."""
-    directory = os.path.dirname(os.path.abspath(path))
-    pattern = re.compile(re.escape(os.path.basename(path)) + r'\.([1-9][0-9]{0,9})\.tmp(?:-journal)?\Z')
-    deleted = 0
-    warned = False
-    def warning():
-        nonlocal warned
-        if not warned:
-            print('knowledge-find: limpieza de temporales incompleta', file=sys.stderr)
-            warned = True
-    try:
-        identity = _identidad_directorio_indice(directory)
-        if identity is None:
-            return 0
-        groups = {}
-        with os.scandir(directory) as entries:
-            for entry in entries:
-                match = pattern.fullmatch(entry.name)
-                if match and 0 < int(match[1]) < 2**32:
-                    groups.setdefault(int(match[1]), []).append(entry.path)
-        cutoff = time.time() - TEMPORAL_EDAD_MIN
-        for pid, paths in groups.items():
-            if pid == os.getpid():
-                continue
-            try:
-                snapshots = [_temporal_regular(p) for p in paths]
-                if any(i is None or i[2] / 1e9 > cutoff for i in snapshots):
-                    continue
-                if _proceso_vivo(pid) is not False:
-                    continue
-                # Recheck the complete pair before deleting either sibling.
-                if (identity != _identidad_directorio_indice(directory) or
-                        snapshots != [_temporal_regular(p) for p in paths]):
-                    continue
-                for p in paths:
-                    if identity != _identidad_directorio_indice(directory):
-                        break
-                    os.unlink(p)  # direct child only, no recursive operation
-                    deleted += 1
-            except FileNotFoundError:
-                continue  # a concurrent cleanup won the race
-            except OSError:
-                warning()
-    except OSError:
-        warning()
-    return deleted
-
-
-def construir_indice(path, entradas, h):
-    """Escribe el índice ENTERO en un temporal y lo mueve encima (atómico). Lanza OSError/sqlite3.Error."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    barrer_temporales_indice(path)
-    tmp = f"{path}.{os.getpid()}.tmp"
-    try:
-        con = sqlite3.connect(tmp)
-        try:
-            con.executescript(
-                "CREATE TABLE meta(clave TEXT PRIMARY KEY, valor TEXT);"
-                "CREATE TABLE entradas(orden INTEGER PRIMARY KEY, " + ", ".join(f"{c} TEXT" for c in CAMPOS) + ");"
-                "CREATE VIRTUAL TABLE fts USING fts5(id, titular, area, texto, tokenize='unicode61 remove_diacritics 2');")
-            con.executemany("INSERT INTO meta VALUES (?, ?)", [("hash", h), ("version", INDICE_VERSION)])
-            con.executemany(
-                f"INSERT INTO entradas(orden, {', '.join(CAMPOS)}) VALUES ({', '.join('?' * (len(CAMPOS) + 1))})",
-                [(n,) + tuple(json.dumps(e.get(c, []), ensure_ascii=False) if c in ("sucesores", "sustituye", "enlaces") else e.get(c)
-                              for c in CAMPOS) for n, e in enumerate(entradas)])
-            con.executemany("INSERT INTO fts(id, titular, area, texto) VALUES (?, ?, ?, ?)",
-                            [(e["id"], e["titular"], e["area"], e["texto"]) for e in entradas])
-            con.commit()
-        finally:
-            con.close()
-        os.replace(tmp, path)
-    finally:
-        for temporary in (tmp, tmp + '-journal'):
-            try:
-                if _temporal_regular(temporary) is not None:
-                    os.unlink(temporary)
-            except FileNotFoundError:
-                pass
-            except OSError:
-                print('knowledge-find: limpieza de temporales incompleta', file=sys.stderr)
-
-
 # H-28 (T-13): el arranque consulta knowledge-find una vez por iniciativa activa en el MISMO proceso.
 # Quien lo compone activa esta memo (un dict) mientras dura su bloque y el corpus se lee y se parsea
 # una vez. Por defecto None: la CLI y cualquier otro uso leen el disco en cada consulta, como siempre.
@@ -913,17 +701,18 @@ _CORPUS_MEMO = None
 
 
 def abrir_corpus(root, usar_indice=True):
-    """(entradas, ruta_del_indice_o_None, {"indice": …[, "indice_motivo": …]}). Nunca lanza."""
+    """(entradas, None, {"indice": …[, "indice_motivo": …]}). Nunca lanza. `usar_indice` se acepta y se
+    ignora: desde plugin-audit-2 T-28 no hay índice SQLite (recorrido plano siempre, mismos aciertos)."""
     memo = _CORPUS_MEMO
     if not isinstance(memo, dict):
-        return _abrir_corpus(root, usar_indice)
-    clave = (os.path.abspath(str(root)), bool(usar_indice))
+        return _abrir_corpus(root)
+    clave = os.path.abspath(str(root))
     if clave not in memo:
-        memo[clave] = _abrir_corpus(root, usar_indice)
+        memo[clave] = _abrir_corpus(root)
     return copy.deepcopy(memo[clave])   # cada consulta recibe su copia: nada se comparte mutado
 
 
-def _abrir_corpus(root, usar_indice=True):
+def _abrir_corpus(root):
     ficheros = ficheros_corpus(root)
     read_info = {"corpus_read": ficheros.corpus_read}
     parsed = parsear_corpus(ficheros)
@@ -940,36 +729,7 @@ def _abrir_corpus(root, usar_indice=True):
         return parsed, None, dict(read_info, indice="degradado", indice_motivo="lectura parcial del corpus")
     if not ficheros:
         return [], None, dict(read_info, indice="degradado", indice_motivo="sin docs/knowledge/")
-    if not usar_indice:
-        return parsed, None, dict(read_info, indice="degradado", indice_motivo="--no-index")
-    try:
-        if not fts5_disponible():
-            return parsed, None, dict(read_info, indice="degradado", indice_motivo="sqlite3 sin FTS5")
-        path = ruta_indice(root)
-        h = hash_corpus(ficheros)
-        entradas, estado = leer_indice(path, h)
-        if entradas is not None:
-            return entradas, path, dict(read_info, indice=estado)
-        entradas = parsed
-        construir_indice(path, entradas, h)
-        return entradas, path, dict(read_info, indice=estado)
-    except Exception as e:  # noqa: BLE001 — el índice nunca bloquea ni cambia el exit code
-        return parsed, None, dict(read_info, indice="degradado", indice_motivo="indice no disponible")
-
-
-def candidatos_fts(path, toks):
-    """IDs que casan en la FTS con `"tok"* OR …` (preselección), o None = todos (sin tokens o error)."""
-    if not path or not toks:
-        return None
-    try:
-        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-        try:
-            q = " OR ".join(f'"{t}"*' for t in toks)
-            return {r[0] for r in con.execute("SELECT id FROM fts WHERE fts MATCH ?", (q,))}
-        finally:
-            con.close()
-    except sqlite3.Error:
-        return None
+    return parsed, None, dict(read_info, indice="n/a")
 
 
 # ------------------------------------------------------------------ relevancia
@@ -1830,7 +1590,7 @@ def _construir_parser():
                          "se sirve desde él; si no, cae al camino local de siempre (CA-12)")
     ap.add_argument("--backends-dir", action="append", default=[], dest="backends_dir",
                     help="carpeta extra donde buscar el adaptador del backend enrutado (repetible)")
-    ap.add_argument("--no-index", action="store_true", help="recorrido plano de los ficheros, sin leer ni escribir el índice")
+    ap.add_argument("--no-index", action="store_true", help="obsoleto (plugin-audit-2 T-28: ya no hay índice; se acepta y no cambia nada)")
     ap.add_argument("--doctrina", action="store_true",
                     help=f"busca en la DOCTRINA del plugin ({DOCTRINA_REL}: las lecciones ciertas para cualquier proyecto) "
                          "en vez de en la memoria del proyecto; misma sintaxis (texto, --area, --show, --related)")
@@ -1920,9 +1680,7 @@ def _ejecutar_consulta(args, entradas, path, texto, enrutado):
         consulta.update({"contexto": contexto, "tipo_tarea": tipo_tarea, "iniciativa": iniciativa, "claves": claves})
     else:
         toks = tokens_consulta(texto)
-        candidatos = candidatos_fts(path, toks)
-        aciertos, total = buscar(entradas, texto=texto, area=args.area, tipo=args.tipo, limit=args.limit,
-                                 candidatos=candidatos)
+        aciertos, total = buscar(entradas, texto=texto, area=args.area, tipo=args.tipo, limit=args.limit)
         if texto:
             consulta["tokens"] = toks
     return aciertos, total, consulta

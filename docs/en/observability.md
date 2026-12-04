@@ -132,12 +132,10 @@ timeout does not extend either limit. `UserPromptSubmit` invokes
 remains available and runs the same code), preserving the log, redaction and opt-outs
 without loading consumer packages or the ~3,000 lines of `journal.py`.
 
-Knowledge-index reconstruction sweeps only its own
-`knowledge-index.sqlite.<pid>.tmp` files and journals: every sibling must be
-at least one hour old and its PID confirmed dead. Live or uncertain owners
-and recent files are preserved. Links, junctions and unrelated names are
-excluded; cleanup stays within the index directory and I/O failures warn
-without blocking reconstruction. The `finally` cleans both owned files.
+`knowledge-find.py` no longer keeps a SQLite index (plugin-audit-2 T-28): each
+query walks the `docs/knowledge/` files with the same relevance and writes
+nothing under `.claude/`. The `knowledge-index.sqlite*` files left by earlier
+versions stay in `.gitignore`; the plugin does not delete them and `/doctor` no longer checks them.
 
 The statusline uses at most one isolated Python process per refresh. With
 unchanged ledger metadata, `.claude/statusline-cache` serves the roadmap

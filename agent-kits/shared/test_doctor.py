@@ -1031,6 +1031,7 @@ def test_t28_doctor_ya_no_comprueba_el_indice_fts5(tmp_path):
     antes = snapshot(proj)
     assert not [l for l in lineas(diag(proj)) if "índice de búsqueda" in l["que"]]
     assert snapshot(proj) == antes
+    (proj / ".claude").mkdir(exist_ok=True)
     (proj / ".claude" / "knowledge-index.sqlite").write_bytes(b"basura")
     assert not [l for l in lineas(diag(proj)) if "FTS5" in l["que"] or "knowledge-index.sqlite" in l.get("arreglo", "")]
 

@@ -77,9 +77,9 @@ desktop.ini
 # Caché por firma de la comprobación de desfases del bloque de sesión (roadmap-sync.py, T-42 fix1)
 .claude/.roadmap-sync.cache
 .claude/.roadmap-sync.cache.*
-# Índice SQLite FTS5 de la memoria técnica (knowledge-find.py): CACHÉ reconstruible por hash del
-# corpus, no el almacén — el almacén son los ficheros Markdown de docs/knowledge/ (memory-retrieval T-03).
-# `**/`: también en proyectos anidados (el fixture de evals tiene su propio docs/knowledge/, T-09).
+# Restos del índice SQLite FTS5 de knowledge-find.py (retirado en plugin-audit-2 T-28: ya no se crea).
+# Se siguen ignorando porque las instalaciones anteriores dejaron el fichero y sus temporales en
+# `.claude/`, y el plugin nunca borra lo que no ha creado en esta ejecución. `**/`: proyectos anidados.
 **/.claude/knowledge-index.sqlite
 **/.claude/knowledge-index.sqlite.*
 # Exportaciones de backends declarados en taxonomy.json (knowledge-services, ADR-018): SIEMPRE

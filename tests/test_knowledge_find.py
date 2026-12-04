@@ -226,7 +226,7 @@ def test_el_esquema_json_es_contrato(proyecto):
     assert set(data) - {"indice_motivo", "corpus_read"} == {"version", "indice", "corpus", "consulta", "total", "aciertos"}, \
         "`indice_motivo` es la única clave opcional (solo con `indice: degradado`)"
     assert data["version"] == 1 and data["corpus"] == "proyecto"          # `corpus`/`origen`: T-16 (la doctrina se distingue)
-    assert data["indice"] in {"construido", "reconstruido", "cache", "degradado"}
+    assert data["indice"] in {"n/a", "degradado"}   # plugin-audit-2 T-28: sin índice
     assert data["consulta"] == {"texto": "", "area": "estimacion", "tipo": "", "limit": 10}
     a = data["aciertos"][0]
     assert list(a) == ["id", "tipo", "estado", "estado_detalle", "area", "titular", "ruta", "linea",
@@ -569,10 +569,6 @@ def test_ca03_related_adr010_grafo_curado_en_menos_de_1600_caracteres(real):
 
 # =============================================================== T-03 · capa 3: --show <ID> + índice SQLite FTS5 reconstruible
 
-def _indice(proyecto):
-    return proyecto / ".claude" / kf.INDICE_NOMBRE
-
-
 def _consulta_json(proyecto, *args):
     code, out, err = run(*args, "--json", "--root", str(proyecto))
     assert code == 0, err
@@ -615,114 +611,28 @@ def test_ca04_show_adr012_la_entrada_mas_grande_cabe_en_10800_caracteres(real):
     assert code == 1 and out == "" and err.count("\n") == 1
 
 
-# --- los tres estados del índice
+# --- plugin-audit-2 T-28: el índice SQLite se retiró (los estados, el barrido de temporales y la
+# equivalencia índice/plano dejan de existir: la caracterización del orden vive al final del fichero)
 
-def test_indice_ausente_se_construye_y_lo_dice(proyecto):
-    assert not _indice(proyecto).exists()
-    data = _consulta_json(proyecto, "--area", "estimacion")
-    assert data["indice"] == "construido" and "indice_motivo" not in data
-    assert _indice(proyecto).is_file()
-    assert [a["id"] for a in data["aciertos"]] == ["LES-001", "LES-002"]
-
-
-def test_indice_valido_se_reutiliza_como_cache(proyecto):
-    _consulta_json(proyecto, "--area", "estimacion")
-    antes = _indice(proyecto).read_bytes()
-    data = _consulta_json(proyecto, "--area", "estimacion")
-    assert data["indice"] == "cache"
-    assert _indice(proyecto).read_bytes() == antes, "en modo caché el fichero no se toca"
-    # tocar el mtime de una entrada NO invalida: el hash es del CONTENIDO del corpus
-    p = proyecto / "docs" / "knowledge" / "adr" / "ADR-001-guardia-solo-agente.md"
-    os.utime(p, (0, 0))
-    assert _consulta_json(proyecto, "--area", "estimacion")["indice"] == "cache"
+def test_los_restos_del_indice_siguen_en_gitignore():
+    """Instalaciones anteriores dejaron `.claude/knowledge-index.sqlite` (y temporales); se siguen ignorando."""
+    for nombre in ("knowledge-index.sqlite", "knowledge-index.sqlite.6.tmp"):
+        r = subprocess.run(["git", "check-ignore", "-v", ".claude/" + nombre], cwd=ROOT,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        assert r.returncode == 0 and ".gitignore" in r.stdout, r.stdout + r.stderr
 
 
-def test_indice_corrupto_se_reconstruye_con_los_mismos_aciertos(proyecto):
-    ref = _consulta_json(proyecto, "consola cp1252")
-    _indice(proyecto).write_bytes(b"basura")
-    data = _consulta_json(proyecto, "consola cp1252")
-    assert data["indice"] == "reconstruido"
-    assert [a["id"] for a in data["aciertos"]] == [a["id"] for a in ref["aciertos"]] == ["GOT-001", "ADR-002", "ADR-003"]
-    assert _indice(proyecto).read_bytes()[:16] == b"SQLite format 3\x00"
-
-
-def test_hash_que_no_cuadra_se_reconstruye(proyecto):
-    _consulta_json(proyecto, "--tipo", "adr")
-    # alguien añade una entrada: el hash del corpus cambia y el índice viejo ya no vale
-    (proyecto / "docs" / "knowledge" / "gotchas" / "GOT-002-nuevo.md").write_text(
-        _fm(id="GOT-002", tipo="gotcha", area="Tests / CI", estado="propuesta", fuente="x") + "\n## Un gotcha nuevo\n",
-        encoding="utf-8")
-    data = _consulta_json(proyecto, "--tipo", "gotcha")
-    assert data["indice"] == "reconstruido"
-    assert [a["id"] for a in data["aciertos"]] == ["GOT-001", "GOT-002"]
-    assert _consulta_json(proyecto, "--tipo", "gotcha")["indice"] == "cache"
-
-
-# --- las dos degradaciones: mismo contrato, exit 0
-
-def test_claude_no_escribible_degrada_a_recorrido_plano_con_los_mismos_aciertos(proyecto):
-    ref = _consulta_json(proyecto, "consola cp1252")
-    shutil.rmtree(proyecto / ".claude")
-    (proyecto / ".claude").write_text("soy un fichero, no un directorio", encoding="utf-8")   # falla también como root
-    code, out, err = run("consola cp1252", "--json", "--root", str(proyecto))
-    assert code == 0, "el índice NUNCA cambia el exit code"
-    data = json.loads(out)
-    assert data["indice"] == "degradado" and data["indice_motivo"]
-    assert [a["id"] for a in data["aciertos"]] == [a["id"] for a in ref["aciertos"]]
-    assert [a["linea"] for a in data["aciertos"]] == [a["linea"] for a in ref["aciertos"]]
-    code, out, err = run("consola cp1252", "--root", str(proyecto))
-    assert code == 0 and out.startswith("GOT-001 · ") and "lectura parcial" in err, "la omision de config se declara"
-
-
-def test_sqlite_sin_fts5_degrada_a_recorrido_plano(proyecto, monkeypatch, capsys):
-    monkeypatch.setattr(kf, "fts5_disponible", lambda: False)
-    assert kf.main(["consola", "cp1252", "--json", "--root", str(proyecto)]) == 0
-    data = json.loads(capsys.readouterr().out)
-    assert data["indice"] == "degradado" and "FTS5" in data["indice_motivo"]
-    assert [a["id"] for a in data["aciertos"]] == ["GOT-001", "ADR-002", "ADR-003"]
-    assert not _indice(proyecto).exists(), "sin FTS5 no se deja un índice a medias"
-
-
-def test_no_index_fuerza_el_recorrido_plano(proyecto):
-    data = _consulta_json(proyecto, "--no-index", "--area", "estimacion")
-    assert data["indice"] == "degradado" and data["indice_motivo"] == "--no-index"
-    assert not _indice(proyecto).exists()
-
-
-@pytest.mark.parametrize("consulta", [["consola windows cp1252"], ["--area", "estimacion"], ["hook deny"],
-                                      ["--tipo", "adr"], ["revision"], ["cp1252", "--tipo", "adr"], []])
-def test_el_camino_con_indice_y_el_plano_dan_aciertos_identicos(proyecto, consulta):
-    con = _consulta_json(proyecto, *consulta)
-    sin = _consulta_json(proyecto, *consulta, "--no-index")
-    assert con["indice"] in ("construido", "cache") and sin["indice"] == "degradado"
-    assert [(a["id"], a["puntuacion"]) for a in con["aciertos"]] == [(a["id"], a["puntuacion"]) for a in sin["aciertos"]]
-    assert con["total"] == sin["total"]
-
-
-@pytest.mark.parametrize("consulta", [["consola windows cp1252"], ["--area", "estimacion"], ["hook de guardia"],
-                                      ["jira transición", "--limit", "0"], ["changelog"], ["--tipo", "gotcha"]])
-def test_sobre_el_corpus_real_indice_y_plano_coinciden(real, consulta):
-    code, out, err = run(*consulta, "--json", "--root", real)
-    assert code == 0, err
-    con = json.loads(out)
-    code, out, err = run(*consulta, "--json", "--no-index", "--root", real)
-    sin = json.loads(out)
-    assert [a["id"] for a in con["aciertos"]] == [a["id"] for a in sin["aciertos"]]
-    assert con["indice"] in ("construido", "reconstruido", "cache")
-
-
-def test_el_indice_esta_en_gitignore():
-    r = subprocess.run(["git", "check-ignore", "-v", ".claude/" + kf.INDICE_NOMBRE], cwd=ROOT,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
-    assert r.returncode == 0 and r.stdout.count("\n") == 1, r.stdout + r.stderr
-    assert ".gitignore" in r.stdout
+def test_el_json_declara_que_no_hay_indice(proyecto):
+    data = _consulta_json(proyecto, "consola")
+    assert data["indice"] == "n/a" and "indice_motivo" not in data
+    assert _consulta_json(proyecto, "consola", "--no-index") == data
 
 
 def test_sin_corpus_tampoco_se_crea_indice(tmp_path):
     (tmp_path / ".claude").mkdir()
     code, out, _ = run("--area", "x", "--json", "--root", str(tmp_path))
     assert code == 0 and json.loads(out)["aciertos"] == []
-    assert not (tmp_path / ".claude" / kf.INDICE_NOMBRE).exists()
+    assert list((tmp_path / ".claude").iterdir()) == []
 
 
 # =============================================================== T-05/T-06 · capa 1 ENRUTADA (llegada)
@@ -944,7 +854,7 @@ def test_bounded_view_cli_never_creates_index(proyecto):
     assert code == 0, err
     data = json.loads(out)
     assert data["source"] == "canonical_knowledge" and data["selected"]["id"] == "ADR-001"
-    assert not _indice(proyecto).exists()
+    assert list((proyecto / ".claude").iterdir()) == []
 
 
 def test_bounded_corpus_read_is_visible_and_oversize_not_cached(proyecto):
@@ -955,224 +865,8 @@ def test_bounded_corpus_read_is_visible_and_oversize_not_cached(proyecto):
     data = json.loads(out)
     assert not data["corpus_read"]["complete"]
     assert "read_too_large" in data["corpus_read"]["issues"]
-    assert data["indice"] == "degradado" and not _indice(proyecto).exists()
+    assert data["indice"] == "degradado" and list((proyecto / ".claude").iterdir()) == []
     assert "lectura parcial" in err
-
-
-# plugin-optimization T-04: own cache temporaries, never knowledge documents.
-def _temporary_pair(index, pid, age=7200):
-    stamp = __import__('time').time() - age
-    pair = [index.with_name(index.name + f'.{pid}.tmp' + suffix)
-            for suffix in ('', '-journal')]
-    for path in pair:
-        path.write_bytes(b'orphan fixture')
-        os.utime(path, (stamp, stamp))
-    return pair
-
-
-def test_indice_barre_tmp_huerfano_y_journal_antiguos(proyecto, monkeypatch):
-    index = _indice(proyecto)
-    pair = _temporary_pair(index, 2147483000)
-    monkeypatch.setattr(kf, '_proceso_vivo', lambda pid: False, raising=False)
-    kf.construir_indice(str(index), [], 'fixture')
-    assert not any(p.exists() for p in pair), 'dead old tmp and journal must be removed'
-    with kf.sqlite3.connect(index) as con:
-        assert con.execute("SELECT valor FROM meta WHERE clave='hash'").fetchone() == ('fixture',)
-
-
-@pytest.mark.parametrize('alive,age', [(True, 7200), (None, 7200), (False, 10)])
-def test_indice_preserva_tmp_vivo_dudoso_o_reciente(proyecto, monkeypatch, alive, age):
-    index = _indice(proyecto)
-    pair = _temporary_pair(index, 2147483000, age)
-    monkeypatch.setattr(kf, '_proceso_vivo', lambda pid: alive, raising=False)
-    kf.construir_indice(str(index), [], 'fixture')
-    assert all(p.read_bytes() == b'orphan fixture' for p in pair)
-
-
-def test_indice_preserva_pareja_si_un_journal_es_reciente(proyecto, monkeypatch):
-    index = _indice(proyecto)
-    pair = _temporary_pair(index, 2147483000)
-    os.utime(pair[1], None)
-    monkeypatch.setattr(kf, '_proceso_vivo', lambda pid: False, raising=False)
-    kf.construir_indice(str(index), [], 'fixture')
-    assert all(p.exists() for p in pair)
-
-
-@pytest.mark.parametrize('failure', [False, True])
-def test_indice_finally_limpia_tmp_y_journal_propios(proyecto, monkeypatch, failure):
-    from pathlib import Path
-    index = _indice(proyecto)
-    temporary = str(index) + f'.{os.getpid()}.tmp'
-    replace = kf.os.replace
-    def publish(source, target):
-        Path(source + '-journal').write_bytes(b'left after interrupted SQLite cleanup')
-        if failure:
-            raise OSError('simulated publish failure')
-        return replace(source, target)
-    monkeypatch.setattr(kf.os, 'replace', publish)
-    if failure:
-        with pytest.raises(OSError, match='simulated publish'):
-            kf.construir_indice(str(index), [], 'fixture')
-    else:
-        kf.construir_indice(str(index), [], 'fixture')
-    assert not Path(temporary).exists()
-    assert not Path(temporary + '-journal').exists()
-
-
-def test_indice_barrido_fallo_io_avisa_sin_impedir_construccion(proyecto, monkeypatch, capsys):
-    index = _indice(proyecto)
-    pair = _temporary_pair(index, 2147483000)
-    unlink = kf.os.unlink
-    def fail_one(path, *args, **kwargs):
-        if os.fspath(path) == str(pair[0]):
-            raise PermissionError('private path must not be logged')
-        return unlink(path, *args, **kwargs)
-    monkeypatch.setattr(kf.os, 'unlink', fail_one)
-    monkeypatch.setattr(kf, '_proceso_vivo', lambda pid: False, raising=False)
-    kf.construir_indice(str(index), [], 'fixture')
-    assert index.is_file() and pair[0].is_file()
-    err = capsys.readouterr().err
-    assert 'temporales' in err and 'private path' not in err
-
-
-def test_indice_barrido_no_toca_nombres_ajenos_ni_directorios(proyecto, monkeypatch):
-    index = _indice(proyecto)
-    others = [index.with_name(n) for n in ('other.sqlite.42.tmp', index.name + '.0.tmp',
-              index.name + '.abc.tmp', index.name + '.42.tmp.backup', index.name + '.4294967296.tmp')]
-    for p in others:
-        p.write_bytes(b'untouched');os.utime(p, (0, 0))
-    directory = index.with_name(index.name + '.42.tmp-journal')
-    directory.mkdir()
-    monkeypatch.setattr(kf, '_proceso_vivo', lambda pid: False, raising=False)
-    kf.construir_indice(str(index), [], 'fixture')
-    assert all(p.read_bytes() == b'untouched' for p in others) and directory.is_dir()
-
-
-def test_indice_barrido_no_sigue_enlace_de_fichero(proyecto, tmp_path, monkeypatch):
-    index = _indice(proyecto)
-    outside = tmp_path / 'outside';outside.write_bytes(b'untouched')
-    link = index.with_name(index.name + '.42.tmp')
-    try:
-        link.symlink_to(outside)
-    except OSError:
-        pytest.skip('symlinks unavailable')
-    os.utime(outside, (0, 0))
-    journal = index.with_name(link.name + '-journal');journal.write_bytes(b'untouched');os.utime(journal, (0, 0))
-    monkeypatch.setattr(kf, '_proceso_vivo', lambda pid: False, raising=False)
-    kf.construir_indice(str(index), [], 'fixture')
-    assert link.is_symlink() and outside.read_bytes() == b'untouched' and journal.exists()
-
-
-def test_indice_barrido_no_sigue_directorio_enlazado(proyecto, tmp_path, monkeypatch):
-    outside = tmp_path / 'outside-dir';outside.mkdir()
-    link = proyecto / 'linked-dir'
-    try:
-        link.symlink_to(outside, target_is_directory=True)
-    except OSError:
-        pytest.skip('symlinks unavailable')
-    pair = _temporary_pair(outside / kf.INDICE_NOMBRE, 42)
-    monkeypatch.setattr(kf, '_proceso_vivo', lambda pid: False, raising=False)
-    kf.construir_indice(str(link / kf.INDICE_NOMBRE), [], 'fixture')
-    assert all(p.exists() for p in pair)
-
-
-def test_proceso_vivo_no_mata_y_reconoce_pid_actual_y_terminado():
-    assert kf._proceso_vivo(os.getpid()) is True
-    child = subprocess.Popen([sys.executable, '-I', '-S', '-c', 'pass'])
-    child.wait(timeout=10)
-    assert kf._proceso_vivo(child.pid) is False
-    assert kf._proceso_vivo(0) is None
-    assert kf._proceso_vivo(2**32) is None
-
-
-@pytest.mark.parametrize('opened,error,code,query_ok,expected', [
-    (False, 87, 0, True, False), (False, 5, 0, True, None),
-    (True, 0, 259, True, True), (True, 0, 0, True, False),
-    (True, 0, 0, False, None)])
-def test_proceso_vivo_windows_solo_consulta_y_cierra_handle(monkeypatch, opened, error, code, query_ok, expected):
-    import ctypes
-    from types import SimpleNamespace
-    calls = []
-    def open_process(access, inherit, pid):
-        assert (access, inherit, pid) == (0x1000, False, 42)
-        calls.append('open')
-        return 123 if opened else 0
-    def exit_code(handle, pointer):
-        assert handle == 123
-        pointer._obj.value = code
-        return query_ok
-    def close(handle):
-        assert handle == 123
-        calls.append('close')
-        return True
-    api = SimpleNamespace(OpenProcess=open_process, GetExitCodeProcess=exit_code, CloseHandle=close)
-    monkeypatch.setattr(ctypes, 'WinDLL', lambda *a, **kw: api, raising=False)
-    monkeypatch.setattr(ctypes, 'get_last_error', lambda: error, raising=False)
-    monkeypatch.setattr(kf, 'os', SimpleNamespace(name='nt', getpid=lambda: 1))
-    assert kf._proceso_vivo(42) is expected
-    assert calls == (['open', 'close'] if opened else ['open'])
-
-
-@pytest.mark.parametrize('exception,expected', [(None, True), (ProcessLookupError, False), (PermissionError, None), (OSError, None)])
-def test_proceso_vivo_posix_usa_solo_senal_cero(monkeypatch, exception, expected):
-    from types import SimpleNamespace
-    def kill(pid, signal):
-        assert (pid, signal) == (42, 0)
-        if exception:
-            raise exception()
-    monkeypatch.setattr(kf, 'os', SimpleNamespace(name='posix', getpid=lambda: 1, kill=kill))
-    assert kf._proceso_vivo(42) is expected
-
-
-def test_indice_barrido_error_de_inventario_degrada(proyecto, monkeypatch, capsys):
-    index = _indice(proyecto)
-    def fail_scan(*args):
-        raise PermissionError('private fixture')
-    monkeypatch.setattr(kf.os, 'scandir', fail_scan)
-    kf.construir_indice(str(index), [], 'fixture')
-    assert index.is_file()
-    assert capsys.readouterr().err.strip() == 'knowledge-find: limpieza de temporales incompleta'
-
-
-@pytest.mark.parametrize('changed', [True, False])
-def test_indice_barrido_race_preserva_ficheros(proyecto, monkeypatch, changed):
-    index = _indice(proyecto)
-    pair = _temporary_pair(index, 42)
-    identity = kf._identidad_directorio_indice
-    regular = kf._temporal_regular
-    calls = []
-    def directory(path):
-        calls.append(path)
-        return None if changed and len(calls) > 1 else identity(path)
-    def inspect(path):
-        if not changed and str(path) == str(pair[0]):
-            raise FileNotFoundError()
-        return regular(path)
-    monkeypatch.setattr(kf, '_identidad_directorio_indice', directory)
-    monkeypatch.setattr(kf, '_temporal_regular', inspect)
-    monkeypatch.setattr(kf, '_proceso_vivo', lambda pid: False)
-    kf.construir_indice(str(index), [], 'fixture')
-    assert all(p.exists() for p in pair)
-
-
-def test_indice_no_borra_si_directorio_no_es_seguro(proyecto, monkeypatch):
-    index = _indice(proyecto)
-    pair = _temporary_pair(index, 42)
-    monkeypatch.setattr(kf, '_identidad_directorio_indice', lambda path: None)
-    kf.construir_indice(str(index), [], 'fixture')
-    assert all(p.exists() for p in pair)
-
-
-def test_proceso_vivo_windows_error_api_es_desconocido(monkeypatch):
-    import ctypes
-    from types import SimpleNamespace
-    def fail(*args, **kwargs):
-        raise OSError('unavailable')
-    monkeypatch.setattr(ctypes, 'WinDLL', fail, raising=False)
-    monkeypatch.setattr(kf, 'os', SimpleNamespace(name='nt', getpid=lambda: 1))
-    assert kf._proceso_vivo(42) is None
-    monkeypatch.setattr(kf, 'os', SimpleNamespace(name='other', getpid=lambda: 1))
-    assert kf._proceso_vivo(42) is None
 
 
 # =============================================================== plugin-audit-2 T-28 (4.6): sin índice FTS5

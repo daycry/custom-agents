@@ -130,12 +130,10 @@ su propio límite de 20 s. El timeout de registro no amplía esos límites.
 captura; `journal.py capture` sigue disponible y usa el mismo código): mantiene el log,
 la redacción y los opt-outs sin cargar paquetes del consumidor ni las ~3.000 líneas de `journal.py`.
 
-Al reconstruir el índice de conocimiento se barren solo sus temporales
-`knowledge-index.sqlite.<pid>.tmp` y `-journal`: ambos deben tener al menos
-una hora y el PID debe estar confirmado como muerto. PIDs vivos, dudosos o
-ficheros recientes se conservan. Se rechazan enlaces, junctions y nombres
-ajenos; la limpieza es local al directorio del índice y un fallo de E/S avisa
-sin impedir reconstruirlo. El `finally` limpia el temporal y el journal propios.
+`knowledge-find.py` ya no mantiene índice SQLite (plugin-audit-2 T-28): cada
+consulta recorre los ficheros de `docs/knowledge/` con la misma relevancia y no
+escribe nada en `.claude/`. Los `knowledge-index.sqlite*` que dejaron versiones
+anteriores siguen en `.gitignore`; el plugin no los borra y `/doctor` ya no los comprueba.
 
 La barra de estado usa como máximo un Python aislado por refresco. Con los
 metadatos de ledgers sin cambios sirve el segmento del roadmap desde

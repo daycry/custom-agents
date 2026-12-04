@@ -49,9 +49,8 @@ línea ⚠️/❌, el **arreglo sugerido** en llano:
                    memoria»); índice `README.md` (biyección ficheros ↔ filas, enlaces y «Área» con
                    `lint_knowledge_index`, copia LITERAL —bloque `--8<--`, identidad con test— del criterio
                    de `scripts/lint_plugin.py`: el MISMO que el linter y `tests/test_knowledge_index.py`,
-                   también si `plugin_root` resuelve a una copia instalada anterior) → ❌ nombrando fichero/ID; índice FTS5 `.claude/knowledge-index.sqlite` (caché de
-                   `knowledge-find.py`: ℹ️ ausente o desfasado —se (re)construye en la próxima consulta—,
-                   ⚠️ corrupto o `sqlite3` sin FTS5) — se LEE en modo `ro`, nunca se construye aquí;
+                   también si `plugin_root` resuelve a una copia instalada anterior) → ❌ nombrando fichero/ID (sin índice
+                   FTS5 que comprobar desde plugin-audit-2 T-28: `knowledge-find.py` recorre los ficheros);
                    journal (`docs/knowledge/journal/`): ⚠️ a 0 entradas CON memoria curada presente
                    (la episódica no se está escribiendo), ℹ️ en cualquier otro caso; y
                    `docs/roadmap/CALIBRATION.md`: ⚠️ si lleva > CALIBRACION_DIAS_MAX días sin fila y hay
@@ -2363,52 +2362,6 @@ def _indice_readme(project, n_curadas):
                   "`python3 scripts/lint_plugin.py` y `tests/test_knowledge_index.py` lo comprueban")]
 
 
-def _indice_fts5_desfasado_o_corrupto(path):
-    """El hash no cuadra: ¿desfasado (fichero abre bien) o corrupto (no abre / sin esquema)?"""
-    try:
-        import sqlite3
-        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-        try:
-            con.execute("SELECT valor FROM meta WHERE clave = 'hash'").fetchone()
-        finally:
-            con.close()
-        return linea(INFO, "índice de búsqueda (FTS5)", "desfasado respecto al corpus",
-                     "normal tras editar `docs/knowledge/`: se reconstruye solo en la próxima consulta")
-    except Exception:            # noqa: BLE001 — bytes basura, esquema viejo…
-        return linea(AVISO, "índice de búsqueda (FTS5)", "corrupto (no abre o no tiene el esquema)",
-                     "se reconstruye solo en la próxima consulta; si no, bórralo: `rm .claude/knowledge-index.sqlite` "
-                     "(es caché, no el almacén)")
-
-
-def _indice_fts5_leer(path, project, kf):
-    """Lectura efectiva de la caché ya confirmada FTS5-capaz."""
-    if not os.path.isfile(path):
-        return [linea(INFO, "índice de búsqueda (FTS5)", "sin `.claude/knowledge-index.sqlite`",
-                      "se construye en la primera consulta de `knowledge-find.py` (caché reconstruible, en .gitignore)")]
-    h = kf.hash_corpus(kf.ficheros_corpus(project))
-    entradas, estado = kf.leer_indice(path, h)
-    if entradas is not None:
-        return [linea(OK, "índice de búsqueda (FTS5)", f"válido · al día con el corpus ({len(entradas)} entrada(s))")]
-    return [_indice_fts5_desfasado_o_corrupto(path)]
-
-
-def _indice_fts5(project, kf):
-    """Caché de búsqueda: se LEE en `mode=ro`, nunca se construye aquí (solo lectura)."""
-    path = os.path.join(project, ".claude", "knowledge-index.sqlite")
-    if kf is None:
-        return [linea(INFO, "índice de búsqueda (FTS5)", "`knowledge-find.py` no está para comprobarlo",
-                      "instalación parcial: reinstala el plugin si quieres la búsqueda de memoria")]
-    try:
-        if not kf.fts5_disponible():
-            return [linea(AVISO, "índice de búsqueda (FTS5)", "`sqlite3` de este Python no trae FTS5",
-                          "las consultas de `knowledge-find.py` van en recorrido plano (mismos aciertos, más lentas); "
-                          "un Python con SQLite ≥ 3.9 compilado con FTS5 lo arregla")]
-        return _indice_fts5_leer(path, project, kf)
-    except Exception as e:           # noqa: BLE001
-        return [linea(INFO, "índice de búsqueda (FTS5)", f"no comprobable ({e.__class__.__name__})",
-                      "ejecuta `python3 agent-kits/shared/knowledge-find.py --limit 1 --json` y mira `indice`")]
-
-
 def _ledgers_cerrados(roadmap):
     """[(slug sin fecha, fecha de cierre)] de los `tasks.md` con `estado: completado`; la fecha es
     `actualizado:` del frontmatter (o la del nombre de la carpeta si falta)."""
@@ -2506,7 +2459,6 @@ def bloque_memoria(plugin_root, project, hoy=None):
         ls = [linea(OK, "memoria curada", f"{n} entrada(s): {por_tipo['adr']} ADR · {por_tipo['gotcha']} gotcha(s) · "
                                           f"{por_tipo['leccion']} lección(es) · estados: {det_estados}")]
     ls += _indice_readme(project, n)
-    ls += _indice_fts5(project, kf) if n else []
     ls += _journal(project, n) + _calibracion(project, hoy)
     return {"clave": "memoria", "titulo": "Memoria técnica (`docs/knowledge/`)", "lineas": ls}
 

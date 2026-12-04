@@ -626,14 +626,12 @@ def test_N02_cache_rebuild_and_readonly_view(lab, cache):
     actual = lab.cli(restored, 'knowledge-find.py', 'AtlasOwnWord', '--json')[0]
     assert actual['corpus_read']['complete'] is True, actual
     assert actual['aciertos'] == expected
-    if actual['indice'] not in ('construido', 'reconstruido', 'cache'):
-        reason = actual.get('indice_motivo', '')
-        issues = actual['corpus_read'].get('issues', [])
-        if reason == 'sqlite3 sin FTS5':
-            raise protocol.InfrastructureError('SQLite/FTS5 unavailable; cause=' + reason + '; issues=' + str(issues))
-        raise AssertionError('index rebuild failed: indice=' + str(actual['indice'])
-                             + '; motivo=' + reason + '; issues=' + str(issues))
-    assert index.read_bytes().startswith(b'SQLite format 3\x00')
+    # plugin-audit-2 T-28: no index any more; a leftover file is neither read, rebuilt nor deleted.
+    assert actual['indice'] == 'n/a'
+    if cache == 'corrupt':
+        assert index.read_bytes() == b'OWN invalid SQLite'
+    else:
+        assert not index.exists()
     assert state_bytes(restored) == canonical
 
 
