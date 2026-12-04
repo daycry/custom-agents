@@ -935,9 +935,9 @@ Evidencia (2026-12-03): `UserPromptSubmit` `async` (Claude; el exportador lo qui
 
 - **Descripción**: `journal.py:262-553` replica `redact.py` y `task-brief.py:662-922` replica `ledger-lint.py`, módulos que ya se importan entre sí en `agent-kits/shared`. Se borran las copias intra-`shared` (−550 líneas) y se conservan las que cruzan a `skills/`. ADR-016 y `copias.json` las declaran: se enmiendan.
 - **Changelog**: journal y task-brief usan directamente redact y ledger-lint en lugar de llevar su propia copia.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4h · real —
-- **Tiempo IA (ejec.)**: est. 1h · real —
+- **Tiempo IA (ejec.)**: est. 1h · real 3.7h (medido; la ventana solapa el inicio de T-28 y el corte de sesión)
 - **Dependencias**: T-19, T-08
 - **Archivos**: `agent-kits/shared/copias.json`, `tests/test_copias_declaradas.py`, `agent-kits/shared/{journal,task-brief,redact,ledger-lint}.py`, `agent-kits/shared/test_{journal,task_brief}.py`, `docs/knowledge/adr/ADR-016-copias-declaradas-con-test-de-identidad.md` (enmienda vía `knowledge-curation.py propose`), `agent-kits/shared/{test_redact,test_ledger_write_transitions,test_ledger_archive}.py`, `agent-kits/shared/README.md`, `tests/test_redact_fix3.py`, `skills/jira-sync/scripts/jira-flow.py`, `scripts/lint_plugin.py`, `docs/agents/CONTRACTS.md` (nota: tests que comparaban las copias retiradas o cargaban el parser de task-brief; comentarios que nombraban a task-brief como respaldo, el de jira-flow idéntico al canónico)
 - **Verificación**:
@@ -951,7 +951,7 @@ Evidencia (2026-12-03): `UserPromptSubmit` `async` (Claude; el exportador lo qui
 
 RED: `tests/test_copias_declaradas.py::test_t26_no_quedan_copias_dentro_de_agent_kits_shared` falló con AssertionError (6 copias intra-`shared`: `revision_hdr_pattern`, `sin_vallas`, `secciones_revision` en `task-brief.py`, `redact_redactar` en `journal.py` y dos fuera de T-26, `taxonomy_fallback` y `sanear_detalle`, por las que el test se acotó a esos dos ficheros), `agent-kits/shared/test_task_brief.py::test_t26_sin_ledger_lint_degrada_con_aviso_y_sin_copia_local` con `hasattr(tb, 'secciones_revision')`, `test_t26_kit_suelto_sin_ledger_lint_genera_el_brief` sin el aviso «ledger-lint.py no disponible» y `agent-kits/shared/test_redact.py::test_t26_journal_sin_redact_redacta_todo_y_avisa` con el centinela `--8<-- redact` aún en `journal.py` · 2026-12-03.
 
-Evidencia (2026-12-03): `task-brief.py` −514/+32 (1.977 → 1.495 líneas) y `journal.py` −297/+20 importan `ledger-lint.py`/`redact.py`; `copias.json` pierde `redact_redactar` y las copias de `task-brief.py` (siguen jira-flow, changelog-sync y coverage-check); `redact.py` sin centinelas. Sin el canónico: task-brief genera el brief sin gaps ni máscara de vallas y avisa una vez; journal redacta el texto ENTERO (fail-closed) y la CLI avisa (`AVISO_SIN_REDACT`). Enmienda de ADR-016 propuesta: `docs/knowledge/candidates/pending/2026-12-03-plugin-audit-2-adr016-sin-copias-intra-shared.md` · SHA-256 `a2040622…6b76`. Verificación: `tests/test_copias_identidad.py` no existe; su puerta es `tests/test_copias_declaradas.py` → 27 passed.
+Evidencia (2026-12-03): `task-brief.py` −514/+32 (1.977 → 1.495 líneas) y `journal.py` −297/+20 importan `ledger-lint.py`/`redact.py`; `copias.json` pierde `redact_redactar` y las copias de `task-brief.py` (siguen jira-flow, changelog-sync y coverage-check); `redact.py` sin centinelas. Sin el canónico: task-brief genera el brief sin gaps ni máscara de vallas y avisa una vez; journal redacta el texto ENTERO (fail-closed) y la CLI avisa (`AVISO_SIN_REDACT`). Enmienda de ADR-016 propuesta: `docs/knowledge/candidates/pending/2026-12-03-plugin-audit-2-adr016-sin-copias-intra-shared.md` · SHA-256 `a2040622…6b76`. Verificación: `tests/test_copias_identidad.py` no existe; su puerta es `tests/test_copias_declaradas.py` → 27 passed. Windows: 59 suites que leen lo tocado en verde tras adaptar las que probaban las copias. Linux (`docker --init`, no root, `ec7d74d`): 4.561 passed.
 
 ### T-27 — Instalador: comprobaciones duplicadas y ramas muertas (4.10)
 
