@@ -963,10 +963,10 @@ Evidencia (2026-12-03): `task-brief.py` −514/+32 (1.977 → 1.495 líneas) y `
 ### T-27 — Instalador: comprobaciones duplicadas y ramas muertas (4.10)
 
 - **Descripción**: `install/install.mjs` (3.010 líneas) repite 5 comprobaciones de «dentro de la raíz» (`:1624-1646`); el análisis cree inalcanzables unas ramas legacy (`:466-497`), pero `:464-470` es la detección de copia heredada de OpenCode: hay que probar con cobertura cuáles están muertas. El hallazgo 4.12 (capa bash del lanzador solo para guardrails) no se sostiene: `runtime-entry.sh` también ejecuta `mark-docs-pending.sh`, registrado en `hooks/hooks.json`; queda fuera.
-- **Changelog**: El instalador y el lanzador pierden código inalcanzable sin cambiar lo que instalan.
-- **Estado**: borrador
+- **Changelog**: El instalador comprueba en un único sitio que cada ruta que escribe o borra queda dentro de su destino, sin cambiar lo que instala.
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2.5h · real —
-- **Tiempo IA (ejec.)**: est. 0.7h · real —
+- **Tiempo IA (ejec.)**: est. 0.7h · real 0.2h (medido)
 - **Dependencias**: T-25
 - **Archivos**: `install/install.mjs`, `install/providers.mjs`, `tests/{installer,install-auth,codex-native-install}.test.mjs`, `docs/{,en/}INSTALL.md`
 - **Runtimes**: El instalador es la vía de Codex y OpenCode: no se retira ninguna vía de instalación.
@@ -977,8 +977,13 @@ Evidencia (2026-12-03): `task-brief.py` −514/+32 (1.977 → 1.495 líneas) y `
   - lectura (manual, instalación real; M-F) → instalar y desinstalar en un directorio temporal con OpenCode y Codex da el mismo manifiesto que antes
 
 **Criterios de aceptación**
-- [ ] Una sola función comprueba «dentro de la raíz»; solo se retira lo que la cobertura prueba inalcanzable.
+- [x] Una sola función comprueba «dentro de la raíz»; solo se retira lo que la cobertura prueba inalcanzable.
 - [ ] No se retira ninguna vía de instalación de Codex (nativo) ni de OpenCode (copia), incluida la detección de copia heredada; instalador y desinstalador dan el mismo manifiesto.
+
+
+RED: `tests/installer.test.mjs::T-27 dentroDeRaiz es la unica comprobacion de raiz del instalador` falló con install.mjs debe exportar dentroDeRaiz · 2026-12-04.
+
+Evidencia (2026-12-04): `install.mjs` +16/−15: las 5 comprobaciones de raíz y la de la config de modelos usan `dentroDeRaiz`. Cobertura 94,58 % líneas, ramas 86,21 → 86,28 %; `:466-497` cubierto y lo no cubierto (prompts TTY, errores, limpieza de staging) tiene vía real: no se retira nada. Windows: installer 187 pass/0 fail/6 skip (RED: 1 fail); install-auth + codex-native 18/18; puertas de runtimes, test_doctor + npm_payload (242) y fix18/19/24 (13) verdes. Manifiesto OpenCode install = uninstall (test); M-F pendiente. Linux sin ejecutar (Docker parado). Fuera de alcance: al desinstalar OpenCode, `opencode.json` conserva su entrada `plugins`.
 
 ### T-28 — Borrar el índice FTS5 de knowledge-find (4.6)
 
