@@ -110,7 +110,7 @@ def test_in_process_composition_keeps_memory_history_and_reentry(tmp_path, monke
     assert context.index('Plugin custom-agents') < context.index('Ledger canónico') < context.index('Selected history') < context.index('Memoria técnica')
 
 
-@pytest.mark.skipif(legacy.BASH is None, reason='capture fixture needs Bash')
+@pytest.mark.skipif(legacy.NODE is None, reason='the capture fixture runs session-journal.sh through the Node launcher')
 def test_in_process_due_replay_never_spawns_another_python(tmp_path, monkeypatch):
     module = native_module()
     project, _ = legacy.proyecto(tmp_path)
@@ -177,14 +177,24 @@ def _preparar(tmp_path, case):
 
 
 def _normalizar(stdout, project):
-    """Lo variable entre ejecuciones: la ruta del consumidor temporal (cruda y en JSON) y la fecha local de
-    hoy (la entrada que materializa `replay`)."""
+    """Lo variable entre ejecuciones: el fin de línea de la plataforma (`print` en Windows escribe CRLF), la
+    ruta del consumidor temporal (cruda y en JSON), la fecha local de hoy (la entrada que materializa `replay`) y
+    el índice de piezas, que es el catálogo EN VIVO del plugin (T-25 fix1, gaps 1 y 2): su bloque pasa a
+    `<INDICE>` y lo prueba aparte `test_t25_fix1_gap2_el_bloque_del_indice_es_la_salida_de_skill_index`."""
     import datetime
-    text = stdout.decode('utf-8').replace(datetime.date.today().isoformat(), '<HOY>')
+    text = stdout.decode('utf-8').replace('\r\n', '\n').replace(datetime.date.today().isoformat(), '<HOY>')
     for form in sorted({str(project), str(project).replace(chr(92), '/'),
                         json.dumps(str(project))[1:-1]}, key=len, reverse=True):
         text = text.replace(form, '<PROYECTO>')
-    return text
+    if not text.strip():
+        return text
+    block = json.loads(text)
+    output = block.get('hookSpecificOutput') if isinstance(block, dict) else None
+    if not isinstance(output, dict) or not isinstance(output.get('additionalContext'), str):
+        return text
+    output['additionalContext'] = '\n\n'.join(INDICE if part.startswith(INDICE_INICIO) else part
+                                              for part in output['additionalContext'].split('\n\n'))
+    return json.dumps(block, ensure_ascii=False) + '\n'
 
 
 def _artefactos(root):

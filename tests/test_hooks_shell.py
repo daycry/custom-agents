@@ -91,17 +91,20 @@ def env_de(proj, tmp_path, sin_python=False, plugin_root=ROOT):
     home.mkdir(exist_ok=True)
     path = os.environ.get("PATH", "/usr/bin:/bin")
     if os.name == "nt":
-        # Same Python shim and Git Bash environment as the production launcher.
-        git_root = os.path.dirname(os.path.dirname(BASH))
-        if os.path.basename(git_root).lower() == "usr":
-            git_root = os.path.dirname(git_root)
-        git_bin = os.path.join(git_root, "usr", "bin")
+        # Same Python shim and Git Bash environment as the production launcher. Without Git Bash (T-25 fix1,
+        # gap 4) the cases that only need Python or node still get an environment; the bash ones skip.
+        git_bin = ()
+        if BASH is not None:
+            git_root = os.path.dirname(os.path.dirname(BASH))
+            if os.path.basename(git_root).lower() == "usr":
+                git_root = os.path.dirname(git_root)
+            git_bin = (os.path.join(git_root, "usr", "bin"),)
         if sin_python:
             bindir = tmp_path / "bin"
             bindir.mkdir(exist_ok=True)
-            path = os.pathsep.join((str(bindir), git_bin))
+            path = os.pathsep.join((str(bindir), *git_bin))
         else:
-            path = os.pathsep.join((os.path.join(HOOKS, "runtime-bin"), git_bin, path))
+            path = os.pathsep.join((os.path.join(HOOKS, "runtime-bin"), *git_bin, path))
     elif sin_python:
         bindir = tmp_path / "bin"
         bindir.mkdir(exist_ok=True)

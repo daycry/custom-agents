@@ -177,12 +177,13 @@ HOOK_HANDLERS = frozenset(('native-guardrail', 'mark-docs-pending.sh', 'ledger-l
                          'progress-line.sh', 'subagent-progress.sh', 'session-context.sh',
                          'session-journal.sh', 'user-prompt-capture.sh', 'agent-activity', 'ledger-post.py'))
 # plugin-audit-2 T-25: identities that hooks/run-hook.mjs serves as contained Python, with no shell file of
-# their own. Their public text is the one the retired shells declared; only a bundle with the launcher gets it.
-LAUNCHER_DESCRIPTIONS = {
-    'session-context.sh': 'Recupera trabajo pendiente del journal y aporta contexto al iniciar, retomar o compactar una sesión.',
-    'session-journal.sh': 'Guarda un pequeño envelope local al cerrar la sesión para procesarlo después. El cierre no lee transcripciones ni ejecuta Git, IA o red.',
-    'subagent-progress.sh': 'Informa del estado de las iniciativas activas cuando termina un subagente.',
-    'user-prompt-capture.sh': 'Guarda localmente un checkpoint del turno del usuario con secretos redactados para recuperar sesiones interrumpidas.',
+# their own. Their public title and text are the ones the retired shells declared (`# panel-title:` and
+# `# panel-description:` at 478a949; title kept by fix1, gap 3); only a bundle with the launcher gets them.
+LAUNCHER_FIELDS = {
+    'session-context.sh': ('Contexto de sesión', 'Recupera trabajo pendiente del journal y aporta contexto al iniciar, retomar o compactar una sesión.'),
+    'session-journal.sh': ('Captura del cierre', 'Guarda un pequeño envelope local al cerrar la sesión para procesarlo después. El cierre no lee transcripciones ni ejecuta Git, IA o red.'),
+    'subagent-progress.sh': ('Cierre de subagente', 'Informa del estado de las iniciativas activas cuando termina un subagente.'),
+    'user-prompt-capture.sh': ('Checkpoint del turno', 'Guarda localmente un checkpoint del turno del usuario con secretos redactados para recuperar sesiones interrumpidas.'),
 }
 RUNTIME_NAMES = {'claude-code': 'claude', 'codex': 'codex', 'opencode': 'opencode'}
 HOOK_SOURCES = {'claude-code': 'hooks/hooks.json', 'codex': 'interop/codex/hooks.json',
@@ -218,9 +219,9 @@ def _handler_metadata(root, script, group, metadata):
         elif script == 'agent-activity':
             fields = {'title': 'Señales recientes de actividad',
                       'description': 'Observaciones de sesión opt-in; no acreditan liveness ni teardown.'}
-        elif (script in LAUNCHER_DESCRIPTIONS and not (root / 'hooks' / script).exists()
+        elif (script in LAUNCHER_FIELDS and not (root / 'hooks' / script).exists()
               and (root / 'hooks' / 'run-hook.mjs').is_file()):
-            fields['description'] = LAUNCHER_DESCRIPTIONS[script]
+            fields = dict(zip(('title', 'description'), LAUNCHER_FIELDS[script]))
         else:
             try:
                 for line in _read(root, root / 'hooks' / script).splitlines()[:8]:
