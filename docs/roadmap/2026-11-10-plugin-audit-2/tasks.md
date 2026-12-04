@@ -849,7 +849,7 @@ Medianas en s (226087 B, n=9, c34e9e0/5e397d0/af8dde3). Start cambio 0.191/0.833
 
 ## Fase 4 — Simplificación del código
 
-**Estado**: en-revision · **Est.**: 34.5h humanas · **Real**: — · 1725 € · 2470k tokens
+**Estado**: en-progreso · **Est.**: 34.5h humanas · **Real**: — · 1725 € · 2470k tokens
 
 ### T-23 — CI en paralelo y sin ejecuciones duplicadas (4.1)
 
@@ -1040,7 +1040,7 @@ Evidencia (2026-12-04): `serve_panel.py` 1.575 → 769 líneas (transporte HTTP 
 
 - **Descripción**: Entre 840 [V] y 1.275 [M] tests se llaman como la historia de la remediación (`test_f4fix2_5_*`; hay 8 ficheros `tests/test_f4fix*.py` y más funciones en otras suites) y 125 ficheros fijan prosa. Se renombran por conducta (sin cambiar aserciones) y los invariantes de prosa pasan al linter donde ya haya una puerta.
 - **Changelog**: Los tests se nombran por lo que comprueban y no por la iniciativa que los creó.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.2h · real 0.48h (medido)
 - **Dependencias**: T-26, T-08
@@ -1513,3 +1513,17 @@ Lentes: A+B+D (Opus, contexto fresco; D por `review-lens-select.py --base 451835
 | 4 | Minor | Un fallo al cargar `panel_data.py` impide ahora importar `serve_panel` (antes las rutas daban «no disponible» y la revisión de plan seguía); impacto bajo, viajan juntos | T-29 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `serve_panel.py:49` |
 
 **Tanda C3 de la Fase 4 cerrada (2026-12-04)** según el criterio del usuario: 0 Critical y 0 Important en el intento 1. Siguiente: T-30 sola.
+
+## Revisión de dos lentes — intento 1: Fase 4 (T-30) — tanda C4 (T-30)
+
+**Veredicto del plugin**: gaps (T-30)
+
+Lentes: A+B+C (Opus, contexto fresco; C por `review-lens-select.py --base e47710f`: ruta `tests/test_kit_token_neutralised_in_consumer_text.py` ~ token; D no aplica). `scope-check --base e47710f` → exit 0; el diff no toca `commands/`, `agents/` ni `hooks/` (`export-interop --check` exit 0). Diff `e47710f..100edb6`. RED `5e584d3` antes del GREEN `81a85b7`. A: collect de los 11 ficheros base/HEAD 293 → 293 con el mapa aplicado (diff vacío); `-k t10` de E24 166 = 166 idénticos; 0 citas de los 83 nombres antiguos fuera del registro; 297 passed. B: sin duplicados por AST; `-k taxonomia`/`-k training` eligen los mismos; ningún assert tocado. C: suites de seguridad 174 passed; la puerta nueva solo usa `ast`/`re`/`read_text`; sin hallazgos. Resultado: 0 Critical, 1 Important, 4 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | La segunda mitad de la Descripción («125 ficheros fijan prosa; los invariantes de prosa pasan al linter donde ya haya una puerta») no está hecha ni contada como pendiente | T-30 | pendiente | `tasks.md` T-30 Descripción; `testing/renombrado.md` |
+| 2 | Minor | El recorte a 75 funciones (de ~1.245) lo decidió el orquestador, no el plan; ni la Descripción ni la Evidencia lo dicen y no hay tarea ni deuda de seguimiento | T-30 | pendiente | `testing/renombrado.md:7` |
+| 3 | Minor | `HISTORY` no caza formas históricas que este renombrado quitó (`f4` sin `fix`, `e4a`, `p5`, `ca22`, `t9`, `gap_3`) | T-30 | pendiente | `tests/test_test_names_by_behaviour.py:16-18` |
+| 4 | Minor | La comprobación de citas de CONTRACTS descarta en silencio un nombre inexistente sin patrón histórico (mutación de la Lente A no cazada; hoy ignora `test_plan_na`) | T-30 | pendiente | `tests/test_test_names_by_behaviour.py:81-87` |
+| 5 | Minor | Toca `skills/` y la Evidencia no recoge la puerta común de runtimes (la Lente A corrió `--check`: exit 0) | T-30 | pendiente | `tasks.md:35` |
