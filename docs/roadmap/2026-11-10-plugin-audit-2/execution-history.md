@@ -2969,3 +2969,82 @@ Escrita a mano por el orquestador (`ledger-write.py review/verdict` solo admiten
 **Veredicto del plugin**: limpio (T-23) — aplicado con `ledger-write.py state --state completado` por la limitación de intentos > 9.
 
 **T-23 cerrada (2026-12-03)** según el criterio del usuario: 0 Critical y 0 Important tras el ciclo 7 (intentos 20 y 21). Deuda aceptada: gap 5 del intento 20 y los residuales de los gaps 15 y 16 del intento 19.
+
+## Archivado 2026-12-04 — Revisión de dos lentes — intento 1: Fase 4 (T-30) — tanda C4 (T-30) (bytes sin cambios)
+
+SHA-256 del bloque: `10b0fb15630dea5b2deb1468ca2a5bb02a3583b1bb0bee81547c4d111782fdf7`.
+
+## Revisión de dos lentes — intento 1: Fase 4 (T-30) — tanda C4 (T-30)
+
+**Veredicto del plugin**: gaps (T-30)
+
+Lentes: A+B+C (Opus, contexto fresco; C por `review-lens-select.py --base e47710f`: ruta `tests/test_kit_token_neutralised_in_consumer_text.py` ~ token; D no aplica). `scope-check --base e47710f` → exit 0; el diff no toca `commands/`, `agents/` ni `hooks/` (`export-interop --check` exit 0). Diff `e47710f..100edb6`. RED `5e584d3` antes del GREEN `81a85b7`. A: collect de los 11 ficheros base/HEAD 293 → 293 con el mapa aplicado (diff vacío); `-k t10` de E24 166 = 166 idénticos; 0 citas de los 83 nombres antiguos fuera del registro; 297 passed. B: sin duplicados por AST; `-k taxonomia`/`-k training` eligen los mismos; ningún assert tocado. C: suites de seguridad 174 passed; la puerta nueva solo usa `ast`/`re`/`read_text`; sin hallazgos. Resultado: 0 Critical, 1 Important, 4 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | La segunda mitad de la Descripción («125 ficheros fijan prosa; los invariantes de prosa pasan al linter donde ya haya una puerta») no está hecha ni contada como pendiente | T-30 | corregido (fix1, 6743fef) | `tasks.md` T-30 Descripción; `testing/renombrado.md` |
+| 2 | Minor | El recorte a 75 funciones (de ~1.245) lo decidió el orquestador, no el plan; ni la Descripción ni la Evidencia lo dicen y no hay tarea ni deuda de seguimiento | T-30 | corregido (fix1, 6743fef) | `testing/renombrado.md:7` |
+| 3 | Minor | `HISTORY` no caza formas históricas que este renombrado quitó (`f4` sin `fix`, `e4a`, `p5`, `ca22`, `t9`, `gap_3`) | T-30 | corregido (fix1, 6743fef; test test_the_history_pattern_catches_the_shapes_this_rename_removed) | `tests/test_test_names_by_behaviour.py:16-18` |
+| 4 | Minor | La comprobación de citas de CONTRACTS descarta en silencio un nombre inexistente sin patrón histórico (mutación de la Lente A no cazada; hoy ignora `test_plan_na`) | T-30 | corregido (fix1, 6743fef; test test_a_cited_name_that_no_test_defines_is_reported_even_without_history) | `tests/test_test_names_by_behaviour.py:81-87` |
+| 5 | Minor | Toca `skills/` y la Evidencia no recoge la puerta común de runtimes (la Lente A corrió `--check`: exit 0) | T-30 | corregido (fix1, 6743fef) | `tasks.md:35` |
+
+
+## Archivado 2026-12-04 — Revisión de dos lentes — intento 1: Fase 4 (T-24, T-26, T-28) — tanda C1 (T-24, T-26, T-28) (bytes sin cambios)
+
+SHA-256 del bloque: `1be9c5b589208d08f5826ff16ca3a06dc5e1a34c63c163aa2cf1724096493f64`.
+
+## Revisión de dos lentes — intento 1: Fase 4 (T-24, T-26, T-28) — tanda C1 (T-24, T-26, T-28)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B+C+D (Opus, contexto fresco; C y D por `review-lens-select.py --base 4943dbf`: ruta `hooks/session-context.py` y `scripts/export-interop.py`). `scope-check --base 4943dbf` → 0 fuera de alcance. Diff `4943dbf..97a0150`. RED verificados en `git archive` (`c191e53` 8 failed, `aaad2d1` 4, `54a098e` 2; la caracterización del orden de T-28 en verde antes y después del borrado). Decisiones del implementer aceptadas por la Lente A: (a) `async` de `UserPromptSubmit` solo en Claude, sin propagarlo a Codex hasta M-D (criterio 2; M-D bloquea el cierre de la Fase 4, no la tarea); (b) sin `redact.py`, `journal.py` redacta todo y avisa (nunca persiste texto sin redactar). Lente C: los imports nuevos cargan por ruta fija junto al fichero (un `redact.py` plantado en el cwd o en `PYTHONPATH` no se carga). Lente D: sin regresión (import `journal.py` 327→241 ms; `knowledge-find` con 2.000 entradas 943→882 ms). Linux: T-24 y T-26 sí (implementer); T-28 no verificado (Docker parado; solo borra código). Resultado: 0 Critical, 0 Important, 4 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | Con `async`, dos capturas de prompt muy seguidas pueden escribirse en el log en orden inverso (el cerrojo impide perder ninguna; no verificable sin sesión real) | T-24 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `hooks/hooks.json:107`; `agent-kits/shared/journal-prompt.py:282-285` |
+| 2 | Minor | La Verificación de T-26 citaba `tests/test_copias_identidad.py`, que no existe | T-26 | corregido por el orquestador (`tests/test_copias_declaradas.py`) | `tasks.md` T-26 |
+| 3 | Minor | `PUBLIC_CHECK_TITLES` sigue aceptando el título «índice de búsqueda (FTS5)», que `/doctor` ya no emite (código muerto) | T-28 | deuda aceptada | `agent-kits/shared/diagnostic-report.py:27` |
+| 4 | Minor | `bench-hooks.launches(root, "SessionStart")` sin herramienta devuelve 0 lanzadores (`_matches` descarta el matcher con `tool` None) | T-24 | deuda aceptada | `scripts/bench-hooks.py` |
+
+**Tanda C1 de la Fase 4 cerrada (2026-12-04)** según el criterio del usuario: 0 Critical y 0 Important en el intento 1. Pendiente fuera de la tanda: M-D (verificación manual de `async` en Codex, acción del usuario) y la ejecución en Linux de T-28.
+
+
+## Archivado 2026-12-04 — Revisión de dos lentes — intento 2: Fase 4 (T-25, T-27) — verificación del fix1 (T-25) (T-25, T-27) (bytes sin cambios)
+
+SHA-256 del bloque: `23e43f8deb1970c5371ef6dee2cce72b58ed021efbd26d57180537fb7d60884d`.
+
+## Revisión de dos lentes — intento 2: Fase 4 (T-25, T-27) — verificación del fix1 (T-25) (T-25, T-27)
+
+**Veredicto del plugin**: limpio
+Lentes: A+B+C (Opus, contexto fresco, re-evaluando solo los gaps 1-6 de T-25 con la tabla del intento 1 como traspaso; C por `review-lens-select.py --base a707296`: golden y `tests/test_session_context.py`). `scope-check --base a707296` → exit 0; `export-interop.py --check` → 88 al día. Diff `a707296..e8e366a`. RED verificados (`55e0bf4` 6 failed por la razón correcta; `85e3a6a` falla con el log CRLF). Gaps 1-6 del intento 1: corregidos (A y B). Golden: el shell de `478a949` sigue dando 30/30 (A); el diff del golden solo quita CRLF, el texto del índice y el hash de los 3 `replay` (A y B, comparación mecánica); mutantes de composición (índice duplicado, `--solo-cabecera` en codex) cazados (B, Linux). Lente C: sin hallazgos (golden sin rutas, usuarios ni secretos; títulos del panel constantes y escapados). Linux (A, `t23m:ci --init`): 277 passed, 2 skipped. Resultado: 0 Critical, 0 Important, 3 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | `<INDICE>` sustituye cualquier bloque que empiece por «Plugin custom-agents» y solo `startup` comprueba que sea la salida de `skill-index`: un texto de composición pegado al índice en `compact`/`resume`/`memory` no se compara (sonda de la Lente A: 13 passed) | T-25 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_session_context.py:195-196,289-299` |
+| 2 | Minor | El gap 6 del intento 1 figuraba como «corregido» sin test (constitución §1) | T-25 | corregido por el orquestador (reetiquetado: anotado, no corregido) | `docs/CONSTITUTION.md:13`; tabla del intento 1, gap 6 |
+| 3 | Minor | `_copia_del_plugin` llama a `git ls-files` con `check=True` sin alternativa si no hay `.git`: en una copia por `git archive` sin `git init` fallan 2 tests del gap 2 (en CI con checkout no) | T-25 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_session_context.py:264-266` |
+
+**Tanda C2 de la Fase 4 cerrada (2026-12-04)** según el criterio del usuario: 0 Critical y 0 Important en el intento 2. T-27 aprobada en el intento 1, se cierra con este veredicto. Pendiente fuera de la tanda: M-E (T-25) y M-F (T-27), manuales del usuario.
+
+
+## Archivado 2026-12-04 — Revisión de dos lentes — intento 1: Revisión intento 1 de la tanda C3 de la Fase 4 (T-29) (T-29) (bytes sin cambios)
+
+SHA-256 del bloque: `65fb644cc960708dda69276fe486e7405811af623dc5539beb9e5af111e4dc1f`.
+
+## Revisión de dos lentes — intento 1: Revisión intento 1 de la tanda C3 de la Fase 4 (T-29) (T-29)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B+D (Opus, contexto fresco; D por `review-lens-select.py --base 451835d`: ruta `tests/test_panel_export.py`; C no aplica). `scope-check --base 451835d` → exit 0; el diff no toca `commands/`, `agents/` ni `hooks/` (interop no aplica). Diff `451835d..9a1f6f9` + inventario `testing/t29-serve-panel.md`. RED `9a31b5f` antes del GREEN `b14b4f8`. A: Verificación 1 → 418 passed, 4 skipped; V2 → 3 passed (un error de plazo de pared con la máquina cargada, no reproducido en 2 reejecuciones; fixture fuera del diff). B: 44 piezas movidas idénticas por AST salvo `_ahora()`/`self._datos()`; MRO `PanelServer → RutasDatos → ThreadingMixIn`; ningún monkeypatch al módulo equivocado; 277 passed, 3 skipped. D: mismas recargas por petición (4,4 ms/carga antes y después), cachés y cerrojos iguales; `test_panel_console_perf` + `test_panel_large_roadmaps` → 29 passed. Resultado: 0 Critical, 0 Important, 4 Minor.
+
+**Desviación del plan (4.7)**: la premisa «`serve_panel.py` solo aporta la revisión de plan» era falsa (las páginas de `build_panel --serve` piden sus rutas de datos). Los criterios se cumplen en la letra (769 líneas), pero el código se traslada a `panel_data.py` (`RutasDatos`): neto +10, no −600-800, y sigue habiendo dos servidores. Queda para decisión del usuario si un recorte real entra en otra tarea.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | El objetivo de 4.7 (−600-800 líneas, un solo servidor) no se alcanza: el código pasa a un mixin que el servidor hereda | T-29 | anotado (desviación del plan, arriba) | `serve_panel.py:159`; `panel_data.py:1698` |
+| 2 | Minor | El criterio 1 cita el «contrato golden», que no cubre la revisión de plan (fija `dashboard`/`panel.json`); la prueba real son las suites `test_panel_review_*` | T-29 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_panel_contract_golden.py:107-119` |
+| 3 | Minor | Sin test de punta a punta con datos personales para la memoria y la actividad servidas por la consola (solo el catálogo); hueco previo, mitigado por la huella SHA-256 del saneado | T-29 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `console_service.py:117,132,142` |
+| 4 | Minor | Un fallo al cargar `panel_data.py` impide ahora importar `serve_panel` (antes las rutas daban «no disponible» y la revisión de plan seguía); impacto bajo, viajan juntos | T-29 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `serve_panel.py:49` |
+
+**Tanda C3 de la Fase 4 cerrada (2026-12-04)** según el criterio del usuario: 0 Critical y 0 Important en el intento 1. Siguiente: T-30 sola.
+
