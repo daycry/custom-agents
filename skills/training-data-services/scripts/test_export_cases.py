@@ -641,3 +641,167 @@ def test_a_destination_created_by_someone_else_mid_export_is_kept(tmp_path, monk
     assert ec.main(["--project-root", str(root), "--out", str(destino)]) == 1
     assert destino.read_bytes() == b"ajeno\n"
     assert os.listdir(salida) == ["casos.jsonl"]
+
+
+# ------------------------------------------------------------------ CLI en proceso y degradaciones
+
+def test_the_cli_exports_in_process_and_prints_a_summary_without_paths(tmp_path, monkeypatch, ec, capsys):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=("claude",))
+    destino = tmp_path / "casos.jsonl"
+    assert ec.main(["--project-root", str(root), "--out", str(destino), "--iniciativa", "demo"]) == 0
+    resumen = json.loads(capsys.readouterr().out)
+    assert resumen == {"casos": 4, "destino": "casos.jsonl", "gold": 0, "sin_trayectoria": 3}
+    assert ec.main(["--project-root", str(root), "--out", str(destino)]) == 1
+    assert ec.main(["--project-root", str(root), "--out", str(tmp_path / "y.jsonl"),
+                    "--gold", str(tmp_path / "no-existe.jsonl")]) == 2
+    assert not (tmp_path / "y.jsonl").exists()
+
+
+def test_without_redact_nothing_is_exported_and_the_exit_is_2(tmp_path, monkeypatch, ec, capsys):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    monkeypatch.setitem(ec._MODS, "redact.py", None)
+    assert ec.main(["--project-root", str(root), "--out", str(tmp_path / "x.jsonl")]) == 2
+    assert "redact.py" in capsys.readouterr().err
+    assert not (tmp_path / "x.jsonl").exists()
+
+
+def test_without_the_shared_ledger_parser_the_export_refuses(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    monkeypatch.setitem(ec._MODS, "ledger-lint.py", None)
+    with pytest.raises(FileNotFoundError):
+        ec.casos(str(root))
+
+
+def test_a_project_without_a_roadmap_is_an_input_error(tmp_path, ec):
+    with pytest.raises(FileNotFoundError):
+        ec.casos(str(tmp_path))
+
+
+def test_only_dated_initiative_folders_with_a_ledger_are_read(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    (root / "docs" / "roadmap" / "notas").mkdir()
+    (root / "docs" / "roadmap" / "2026-10-09-sin-ledger").mkdir()
+    assert {c["iniciativa"] for c in ec.casos(str(root))} == {"demo"}
+    assert ec.casos(str(root), iniciativa="abierta") == []
+
+
+def test_a_task_with_more_commits_than_the_cap_says_how_many_were_left_out(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    commits = [{"sha": f"{i:040d}", "asunto": f"T-01 (demo): paso {i}", "ficheros": 1, "inserciones": 1,
+                "borrados": 0} for i in range(3)]
+    monkeypatch.setattr(ec, "_commits_git", lambda _root: ({("demo", "T-01"): commits}, None))
+    monkeypatch.setattr(ec, "MAX_COMMITS", 2)
+    t1 = ec.casos(str(root))[0]
+    assert len(t1["diff"]["commits"]) == 2 and t1["diff"]["commits_omitidos"] == 1
+
+
+def test_commits_outside_the_cycle_subject_format_are_ignored(tmp_path, monkeypatch, ec):
+    if shutil.which("git") is None:
+        pytest.skip("sin git")
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    _git(root, "init", "-q")
+    for k, v in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false")):
+        _git(root, "config", k, v)
+    (root / "a.py").write_text("a = 1\n", encoding="utf-8")
+    _git(root, "add", "a.py")
+    _git(root, "commit", "-q", "-m", "arreglo suelto de T-01 sin formato")
+    assert ec.casos(str(root))[0]["diff"] == {"commits": []}
+
+
+def test_a_git_that_cannot_run_leaves_no_diff_and_says_why(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+
+    def falla(*_a, **_k):
+        raise OSError("git roto")
+    monkeypatch.setattr(ec.subprocess, "run", falla)
+    t1 = ec.casos(str(root))[0]
+    assert t1["diff"] is None and "OSError" in t1["diff_motivo"]
+
+
+def test_an_unreadable_opencode_database_degrades_to_a_reason(tmp_path, monkeypatch, ec):
+    root, home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    d = home / ".local" / "share" / "opencode"
+    d.mkdir(parents=True)
+    (d / "opencode.db").write_bytes(b"esto no es una base sqlite" * 10)
+    t3 = _por_tarea(ec.casos(str(root)))["T-03"]
+    assert t3["trayectoria"] is None and "opencode" in t3["trayectoria_motivo"]
+
+
+def test_opencode_messages_without_parts_or_a_time_are_handled(tmp_path, monkeypatch, ec):
+    root, home = _proyecto(tmp_path, monkeypatch, runtimes=("opencode",))
+    with _db(home / ".local" / "share" / "opencode" / "opencode.db") as con:
+        for tipo, data in (("assistant", {"time": {"created": _ms("2026-10-01T10:42:00Z")}, "content": "texto"}),
+                           ("system", {"time": {"created": _ms("2026-10-01T10:42:01Z")}}),
+                           ("assistant", {"time": {"created": "ayer"}}),
+                           ("assistant", {"time": {"created": _ms("2026-10-01T10:42:02Z")}, "content": [
+                               {"type": "reasoning", "text": "SECRET-REASONING"}, "no-es-dict"]})):
+            con.execute("INSERT INTO session_message (session_id, type, data) VALUES (?, ?, ?)",
+                        ("ses_1", tipo, json.dumps(data)))
+    t3 = _por_tarea(ec.casos(str(root)))["T-03"]
+    _sin_conversacion(t3)
+    assert t3["trayectoria"][0]["pasos"][-1] == {"rol": "assistant", "tipo": "texto"}
+    assert len(t3["trayectoria"][0]["pasos"]) == 4
+
+
+def test_non_conversation_records_and_foreign_rollouts_add_no_steps(tmp_path, monkeypatch, ec):
+    root, home = _proyecto(tmp_path, monkeypatch, runtimes=("claude", "codex"))
+    [sesion] = (home / ".claude" / "projects").glob("*/sesion.jsonl")
+    with open(sesion, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"type": "system", "timestamp": "2026-10-01T10:09:00Z", "content": "RAW-CONVERSATION"}) + "\n")
+        f.write("{no es json\n")
+    (sesion.parent / "notas.txt").write_text("no es una transcripción", encoding="utf-8")
+    dia = home / ".codex" / "sessions" / "2026" / "10" / "01"
+    (dia / "rollout-vacio.jsonl").write_text("", encoding="utf-8")
+    (dia / "leeme.txt").write_text("x", encoding="utf-8")
+    (home / ".codex" / "sessions" / "notas").mkdir()
+    casos = _por_tarea(ec.casos(str(root)))
+    assert len(casos["T-01"]["trayectoria"][0]["pasos"]) == 5
+    assert len(casos["T-02"]["trayectoria"][0]["pasos"]) == 6
+
+
+def test_a_transcript_older_than_the_window_is_not_opened(tmp_path, monkeypatch, ec):
+    root, home = _proyecto(tmp_path, monkeypatch, runtimes=("claude",))
+    [sesion] = (home / ".claude" / "projects").glob("*/sesion.jsonl")
+    viejo = datetime.datetime(2026, 9, 1, tzinfo=datetime.timezone.utc).timestamp()
+    os.utime(sesion, (viejo, viejo))
+    [ventana] = _por_tarea(ec.casos(str(root)))["T-01"]["trayectoria"]
+    assert ventana["pasos"] == [] and ventana["motivo"]
+
+
+def test_without_hard_links_the_export_is_copied_in_exclusive_mode(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    normal = tmp_path / "normal.jsonl"
+    ec.exportar(str(root), str(normal))
+    salida = tmp_path / "salida"
+    salida.mkdir()
+
+    def sin_enlaces(*_a, **_k):
+        raise OSError(1, "Operation not permitted")
+    monkeypatch.setattr(ec.os, "link", sin_enlaces)
+    ec.exportar(str(root), str(salida / "casos.jsonl"))
+    assert os.listdir(salida) == ["casos.jsonl"]
+    assert (salida / "casos.jsonl").read_bytes() == normal.read_bytes()
+
+
+def test_a_failed_copy_without_hard_links_removes_only_its_own_partial_export(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    salida = tmp_path / "salida"
+    salida.mkdir()
+    real_open = open
+    vistas = []
+
+    def abrir(ruta, modo="r", *a, **k):
+        f = real_open(ruta, modo, *a, **k)
+        if "x" in modo:
+            vistas.append(str(ruta))
+            if len(vistas) == 2:                 # el temporal se escribe bien; la copia falla a mitad
+                return _Disco(f)
+        return f
+
+    def sin_enlaces(*_a, **_k):
+        raise OSError(1, "Operation not permitted")
+    monkeypatch.setattr(ec, "open", abrir, raising=False)
+    monkeypatch.setattr(ec.os, "link", sin_enlaces)
+    with pytest.raises(OSError):
+        ec.exportar(str(root), str(salida / "casos.jsonl"))
+    assert os.listdir(salida) == []
