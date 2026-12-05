@@ -42,9 +42,9 @@ changelog: Changed
 | Fase 2 — Retirada decidida (Kwipu, Graphiti, plugin-dev) | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.9h | 0 / 1.98h | 0 / 2100k |
 | Fase 3 — Tokens | 12 | 12 | 100.0% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
 | Fase 4 — Simplificación del código | 8 | 8 | 100.0% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
-| Fase 5 — Alcance y entrenamiento | 2 | 5 | 40.0% | 0 / 32h | 0 / 7.5h | 0 / 1.88h | 0 / 2300k |
+| Fase 5 — Alcance y entrenamiento | 4 | 5 | 80.0% | 0 / 32h | 0 / 7.5h | 0 / 1.88h | 0 / 2300k |
 | Fase 6 — Higiene del roadmap | 3 | 7 | 42.9% | 0 / 34h | 0 / 9.5h | 0 / 2.37h | 0 / 2350k |
-| **TOTAL** | **37** | **45** | **82.2%** | **0 / 184.5h** | **0 / 48.1h** | **0 / 12.02h** | **0 / 12570k** |
+| **TOTAL** | **39** | **45** | **86.7%** | **0 / 184.5h** | **0 / 48.1h** | **0 / 12.02h** | **0 / 12570k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -367,7 +367,7 @@ TDD n/a: documentación, ejemplos y evals sin código testeable; el rojo medible
 
 **T-10 fix1 y fix2** — archivado LITERALMENTE (bytes sin cambios: RED, GREEN, gaps corregidos y verificaciones) en [execution-history.md](execution-history.md), sección «Archivado 2026-11-24 — T-10 fix1 y fix2» · SHA-256 `d7950dbe26c076f0497418cd41b647a4950a8bf76ab4484ce3d646be1d900449`. Tarea cerrada; se movió el 2026-11-24 por el tope de lectura de 256 KiB.
 
-**Fix1 de la tanda D2 (revisión de dos lentes de la Fase 5, intento 1: gap 8)** — rojo de Linux previo. RED: `test_adaptador_prueba_contencion.py::test_un_dir_que_se_sale_de_root_se_rechaza[C:uera]` falló en Linux (`t23m:ci`, c501c46) con `assert 'sano' == 'error'` · 2026-12-04. GREEN 82c9998+f1cde88: `_dir` rechaza un `dir` con unidad o UNC donde no es absoluto (POSIX; en Windows sigue la contención por raíz); `add-backend.md` lo dice. Fixture, test y guía ya estaban en `Archivos`. Windows 14 passed; Linux (`t23m:ci`, 2eb64b6): `pytest tests agent-kits/shared skills -n 2` 15429 passed, 73 skipped; installer `node --test` 228 pass, 0 fail.
+**Fix1 de la tanda D2 (revisión de dos lentes de la Fase 5, intento 1: gap 8)** — rojo de Linux previo. RED: `test_adaptador_prueba_contencion.py::test_un_dir_que_se_sale_de_root_se_rechaza[C:\fuera]` falló en Linux (`t23m:ci`, c501c46) con `assert 'sano' == 'error'` · 2026-12-04. GREEN 82c9998+f1cde88: `_dir` rechaza un `dir` con unidad o UNC donde no es absoluto (POSIX; en Windows sigue la contención por raíz); `add-backend.md` lo dice. Fixture, test y guía ya estaban en `Archivos`. Windows 14 passed; Linux (`t23m:ci`, 2eb64b6): `pytest tests agent-kits/shared skills -n 2` 15429 passed, 73 skipped; installer `node --test` 228 pass, 0 fail.
 
 **Criterios de aceptación**
 - [x] El marco (cargador, contrato de 6 funciones, routing fail-closed, `knowledge-sync.py`, outbox, `REGISTRO`/`registrar()`, `knowledge-find --intent`) sigue funcionando y probado, sin ningún adaptador concreto en `backends/`.
@@ -1115,7 +1115,8 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: Hoy conviven el flujo clásico, el perfil `lite` (secuencial, techo de brief, writer obligatorio; `commands/dev-cycle.md:78-90`) y `subagentes` (lote paralelo y worktrees por tarea). `lite` pasa a ser un preajuste de `subagentes` descrito en `phase3-subagents.md`, sin prosa propia en `dev-cycle.md`; `execution-profile.py` sigue aceptando `perfil: lite` como alias. El modo único queda fuera de este plan (ver «fuera de alcance»).
 - **Decidido por el usuario el 2026-11-10**: se fusiona `lite` con `subagentes`; el modo único se aplaza y queda fuera de este plan (no hay datos de uso del lote paralelo).
 - **Changelog**: El perfil lite del ciclo de desarrollo pasa a ser un preajuste de subagentes.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-05
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.2h · real 0.48h (medido)
 - **Dependencias**: T-19
@@ -1166,7 +1167,8 @@ Evidencia (2026-12-04): vía rápida = SOLO `flujo: rapido` en el frontmatter de
 - **Descripción**: `llm-pipeline` y `data-collection` pasan a referencias de `backend-practices`, `confluence-pull` a modo de `confluence-publish` y `/roadmap-metrics` a `/roadmap-status --metrics` (16 → 15 comandos). Coherencia con T-03: T-03 retira solo el COMANDO `/confluence-pull` y añade la regla del linter contra colisiones; aquí desaparece también la SKILL y `confluence-publish` hereda sus disparadores. No se unen: T-03 va en la fase 1 y T-35 depende de ella.
 - **Decidido por el usuario el 2026-11-10**: sí a las tres: `llm-pipeline` y `data-collection` como referencias de `backend-practices`; `confluence-pull` como modo de `confluence-publish`; `/roadmap-metrics` dentro de `/roadmap-status --metrics`.
 - **Changelog**: Menos skills y un comando menos: las guías viven como referencias y las métricas se piden con /roadmap-status --metrics.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-05
 - **Tiempo humano**: est. 6h · real —
 - **Tiempo IA (ejec.)**: est. 1.5h · real 0.53h (medido)
 - **Dependencias**: T-03, T-05, T-16
@@ -1183,7 +1185,7 @@ Evidencia (2026-12-04): vía rápida = SOLO `flujo: rapido` en el frontmatter de
 
 RED: `tests/test_merged_pieces_keep_their_content.py` (5 tests) falló: las piezas seguían existiendo por nombre y las herederas no tenían sus párrafos ni sus disparadores · 2026-12-04 (a3051c7).
 
-Evidencia (2026-12-04; inventario en `testing/t35-fusion.md`): foto previa `tests/fixtures/merged-pieces.json` (llm-pipeline 14 párrafos, data-collection 18, confluence-pull 18, /roadmap-metrics 7): todos viven en su heredera (8 reescrituras declaradas en `REWORDED`) y sus disparadores en la `description` (573 y 511 car.). `--diet-check`: backend-practices 0 perdidas; confluence-publish 2 reescritas porque nombraban la skill retirada. `--metrics-md` nuevo y de 3f97b66: idéntico (15.917 B). Comandos 15→14, skills 34→31. lint/evals 0 errores; interop 84; GREEN caa623a+68a800e. Win: 505 py, 267 node; Linux: 8.945 py, 575 node (único rojo, previo: knowledge-services `C:uera`).
+Evidencia (2026-12-04; inventario en `testing/t35-fusion.md`): foto previa `tests/fixtures/merged-pieces.json` (llm-pipeline 14 párrafos, data-collection 18, confluence-pull 18, /roadmap-metrics 7): todos viven en su heredera (8 reescrituras declaradas en `REWORDED`) y sus disparadores en la `description` (573 y 511 car.). `--diet-check`: backend-practices 0 perdidas; confluence-publish 2 reescritas porque nombraban la skill retirada. `--metrics-md` nuevo y de 3f97b66: idéntico (15.917 B). Comandos 15→14, skills 34→31. lint/evals 0 errores; interop 84; GREEN caa623a+68a800e. Win: 505 py, 267 node; Linux: 8.945 py, 575 node (único rojo, previo: knowledge-services `C:\fuera`).
 
 **Fix1 (revisión de dos lentes, intento 1: gaps 1 y 3)** — clave `plugin-audit-2/T-35-fix1`. RED: `tests/installer.test.mjs` «reinstalling {opencode,codex} retires owned pieces…» 2 fallos (`reinstall must retire …/skills/retired-skill/SKILL.md`) · 2026-12-04. GREEN 572c8bc: `retirarObsoletos` borra lo propio con bytes registrados que el bundle ya no trae y poda carpetas; lo editado se conserva con aviso; doc en `INSTALL.md` ES/EN. Dos tests de prompts legados pasan a esperar esa retirada. `--diet-check`: 2 reescrituras en `roadmap-dashboard` (nombraban `/roadmap-metrics`). IA fix1: 0.55h (medido).
 
@@ -1466,4 +1468,18 @@ Lentes: A+B+D (Opus, contexto fresco; C no aplica, D por ruta `scripts/export-sk
 | 5 | Minor | El módulo `application-data` queda vacío y sigue en los perfiles `developer` y `full`: `--without application-data` ya no excluye nada y no avisa | T-35 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `agent-kits/shared/modules.json:4-8,134,141` |
 | 6 | Minor | La retirada de `/roadmap-metrics` y de tres skills va en «Changed» y no en «Removed» del CHANGELOG | T-35 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `CHANGELOG.md:27`; `CHANGELOG.es.md` |
 | 7 | Minor | `_live_files` recorre también ficheros sin versionar: el test de referencias vivas depende del árbol local | T-35 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_merged_pieces_keep_their_content.py:131-135` |
-| 8 | Minor | Rojo de Linux previo a la tanda (desde T-10 fix2): `test_un_dir_que_se_sale_de_root_se_rechaza[C:uera]`; en POSIX `C:uera` es un nombre relativo y el adaptador de prueba lo acepta | T-10 | corregido (fix1, 82c9998+f1cde88; test test_un_dir_que_se_sale_de_root_se_rechaza) | `skills/knowledge-services/scripts/test_adaptador_prueba_contencion.py:55`; `fixtures/adaptador_prueba.py:66-73` |
+| 8 | Minor | Rojo de Linux previo a la tanda (desde T-10 fix2): `test_un_dir_que_se_sale_de_root_se_rechaza[C:\fuera]`; en POSIX `C:\fuera` es un nombre relativo y el adaptador de prueba lo acepta | T-10 | corregido (fix1, 82c9998+f1cde88; test test_un_dir_que_se_sale_de_root_se_rechaza) | `skills/knowledge-services/scripts/test_adaptador_prueba_contencion.py:55`; `fixtures/adaptador_prueba.py:66-73` |
+
+## Revisión de dos lentes — intento 2: Fase 5 (T-33, T-35) — verificación del fix1 (T-33, T-35)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B (Opus, contexto fresco; C y D no aplican según `review-lens-select.py --base c501c46`, pero B revisó la contención de la retirada del instalador como CWE-22/59). `scope-check --base c501c46` → exit 0 (15 ficheros, 0 fuera). Diff `c501c46..176efe9`. A: gaps 1-4 y 8 del intento 1 corregidos con test y RED; los dos tests legados de Codex cambian su expectativa por el gap 1 (siguen comprobando byte a byte los prompts personales y legados); `export-interop --check`, `evals/check.py` y `ledger-lint` → exit 0; diet-check real ejecutado. B: la retirada usa la misma contención que `uninstall` (`regularPath`, `retirarArtefacto`, hash registrado; manifiesto con HMAC), no retira si el plan falla y la poda no sube del destino. `node --test tests/installer.test.mjs` en Windows (A y B): 189 pass, 0 fail, 6 skipped; Linux (implementer): 228 pass, 0 fail; pytest 109 passed. Resultado: 0 Critical, 0 Important, 3 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | `add-backend.md` dice que se rechace «en cualquier SO» un `dir` absoluto con forma Windows; desde f1cde88 el adaptador solo lo rechaza donde no es absoluto | T-10 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `skills/knowledge-services/references/add-backend.md:62-63`; `fixtures/adaptador_prueba.py:75` |
+| 2 | Minor | El id `[C:\fuera]` se citaba con un carácter de control (salto de página) en el Fix1 de T-10, en la Evidencia de T-35 y en la traza del intento 1 | T-10 | corregido por el orquestador (prosa del ledger) | `tasks.md` T-10 Fix1, T-35 Evidencia, traza del intento 1 fila 8 |
+| 3 | Minor | En POSIX se rechaza un `dir` relativo legítimo de forma `x:data` con el mensaje «debe quedar dentro de la raiz» | T-10 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `skills/knowledge-services/scripts/fixtures/adaptador_prueba.py:75` |
+
+**Tanda D2 de la Fase 5 cerrada (2026-12-05)** según el criterio del usuario: 0 Critical y 0 Important en el intento 2. Queda T-32 (tanda D3).
