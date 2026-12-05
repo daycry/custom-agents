@@ -1065,7 +1065,7 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 ## Fase 5 — Alcance y entrenamiento
 
-**Estado**: en-revision · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
+**Estado**: en-progreso · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
 
 ### T-31 — Evaluar training-data-services frente a una exportación a posteriori (sin código)
 
@@ -1094,7 +1094,7 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: `export-cases.py` (nuevo) escribe JSONL determinista de lo cerrado: petición, brief, diff, veredictos y trayectoria. Gold opcional: `gold.jsonl` `{case_id, content_hash, approved_by, approved_at}`. Se retiran los 5 scripts (6.400/11.897 líneas; `dedup.py` solo servía a la partición) y la capacidad `training`.
 - **Decidido por el usuario el 2026-12-04**: «Ejecutar T-32 como (a)»; acepta perder el caso genérico (`testing/evaluacion-training.md` §1).
 - **Changelog**: Casos de entrenamiento a posteriori, sin captura.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 16h · real —
 - **Tiempo IA (ejec.)**: est. 3.5h · real 1.45h (medido: 1.01h + fix1 0.44h)
 - **Dependencias**: T-31; T-08
@@ -1491,3 +1491,23 @@ Lentes: A+B+C+D (Opus, contexto fresco; C por `fixtures/claude-session.jsonl` y 
 | 17 | Minor | Memoria pico del memo `_PASOS_FICHERO` sin medir con transcripciones reales | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:251-261` |
 | 18 | Minor | Esquema real de OpenCode solo probado con fixture (A lo contrastó en solo lectura: `name` cubierto) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:378` |
 | 19 | Minor | Un paso cae en dos casos si dos ventanas se solapan (tareas secuenciales: aceptable) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:264-265` |
+
+## Revisión de dos lentes — intento 2: Fase 5 (T-32) — verificación del fix1 (T-32)
+
+**Veredicto del plugin**: gaps (T-32)
+
+Lentes: A+B+C+D (Opus, contexto fresco; C por flujo de `.claude/` en `export-cases.py:342`, D por ruta). `scope-check --base e46a406` → exit 0. Diff `e46a406..40e9cfc` + `testing/t32-fix1.md` (copiado por el orquestador). Filas 1-10 del intento 1 corregidas (A, C y D lo verifican con casos hostiles y mutantes; RED `dbfb4cb` rehecho por A: 16 fallos de conducta). Cobertura (A, clon): 92,59 % ≥ 90. Export ×3 con otra cuenta y otro HOME → idéntico; 4.ª → exit 1. El hash distinto entre Windows y Linux se explica: `usage-state.json` no viaja (`.gitignore:56`) y la réplica sin commits deja `diff: null`. **Decisión del usuario (2026-12-05)**: un Gold aprobado sigue vigente si lo versionado no cambia; la trayectoria lleva su propio hash y sale marcada «no revisada» si no coincide con la aprobada. Resultado: 0 Critical, 3 Important, 9 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | El `content_hash` depende de la raíz y el HOME de quien exporta: `anonimizar` sustituye ese literal en el texto (una raíz corta como `/w` corrompe `\w`, `http://w/x`), y las rutas del home de otra máquina salen sin anonimizar | T-32 | pendiente (fix2) | `export-cases.py:139`; `SKILL.md` Garantías |
+| 2 | Important | `git log --shortstat` hereda `diff.renames` y `diff.algorithm` del usuario: otras cifras, otro hash (10 casos) | T-32 | pendiente (fix2) | `export-cases.py:226-227` |
+| 3 | Important | En un clon superficial `git log` sale con rc 0 y deja `diff.commits: []` sin motivo | T-32 | pendiente (fix2) | `export-cases.py:231-245`; `ci.yml.MANUAL-COPY:17` |
+| 4 | Minor | Gold no cubre la trayectoria y no avisa si cambia (decisión del usuario: hash propio y marca «no revisada») | T-32 | pendiente (fix2) | `export-cases.py:88,531-533`; `SKILL.md:62` |
+| 5 | Minor | En Windows con Python 3.9-3.11 se siguen las junctions (`Path.is_junction` es 3.12+; CWE-59) | T-32 | pendiente (fix2) | `export-cases.py:142-146` |
+| 6 | Minor | Lecturas fallidas de la trayectoria silenciadas (permiso, OneDrive) y `usage-state.json` ilegible sin aviso | T-32 | pendiente (fix2) | `export-cases.py:345-349,391-392` |
+| 7 | Minor | Motivo engañoso para un runtime sin lector | T-32 | pendiente (fix2) | `export-cases.py:522-523` |
+| 8 | Minor | OpenCode hace `fetchall` de todo el proyecto: pico ≈ 0,65 × la base | T-32 | pendiente (fix2) | `export-cases.py:478-483` |
+| 9 | Minor | El test de aperturas no fija el N+M de Claude ni de la consulta de OpenCode (un mutante pasa) | T-32 | pendiente (fix2) | `test_export_cases.py:488-493` |
+| 10 | Minor | La caché de pasos guarda la historia entera de cada transcripción durante la ejecución (~120-300 MB con un historial real) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:368-380` |
+| 11 | Minor | `redact.py` (previo al diff) no redacta un token pegado tras `_` o una letra (`mcp__srv__ghp_…`) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) (previo; para nemesis) | `agent-kits/shared/redact.py:45` |
