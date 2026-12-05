@@ -91,7 +91,7 @@ anidada se salta (aviso por stderr): nada de eso para el export.
   destino en exclusiva al final; un fallo a mitad no deja ni el destino ni el temporal.
 - **Redactado**: todo texto exportado (también herramienta, grado, runtime y la aprobación Gold)
   pasa por `redact.py` (`redactar` y correos). Las rutas de home de cualquier máquina
-  (`C:\Users\<x>`, también 8.3, `/home/<x>`, `/Users/<x>`, `/root`) se anonimizan a `~` por su forma;
+  (`C:\Users\<x>`, también 8.3, `/home/<x>`, `/Users/<x>` y el home de la cuenta root) se anonimizan a `~` por su forma;
   nunca se sustituye el literal de la raíz, el home o la cuenta de quien exporta (no toca `\w` ni
   `http://w/x`).
 - **Sin red, sin hooks**: se ejecuta a demanda; ningún hook lo invoca.
