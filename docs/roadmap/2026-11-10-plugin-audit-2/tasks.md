@@ -1065,7 +1065,7 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 ## Fase 5 — Alcance y entrenamiento
 
-**Estado**: en-revision · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
+**Estado**: en-progreso · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
 
 ### T-31 — Evaluar training-data-services frente a una exportación a posteriori (sin código)
 
@@ -1094,7 +1094,7 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: `export-cases.py` (nuevo) escribe JSONL determinista de lo cerrado: petición, brief, diff, veredictos y trayectoria. Gold opcional: `gold.jsonl` `{case_id, content_hash, approved_by, approved_at}`. Se retiran los 5 scripts (6.400/11.897 líneas; `dedup.py` solo servía a la partición) y la capacidad `training`.
 - **Decidido por el usuario el 2026-12-04**: «Ejecutar T-32 como (a)»; acepta perder el caso genérico (`testing/evaluacion-training.md` §1).
 - **Changelog**: Casos de entrenamiento a posteriori, sin captura.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 16h · real —
 - **Tiempo IA (ejec.)**: est. 3.5h · real 1.01h (medido)
 - **Dependencias**: T-31; T-08
@@ -1459,3 +1459,31 @@ Lentes: A+B+C (Opus, con traspaso del intento 3). C añadida por el orquestador 
 
 **T-42 cerrada (2026-11-27)** según el criterio del usuario: 0 Critical y 0 Important tras 4 intentos en dos ciclos (el 2.º abierto con «Ciclo nuevo con fix3 acotado»). Deuda aceptada: los 5 Minor de este intento.
 
+
+## Revisión de dos lentes — intento 1: Fase 5 (T-32) — tanda D3 (T-32)
+
+**Veredicto del plugin**: gaps (T-32)
+
+Lentes: A+B+C+D (Opus, contexto fresco; C por `fixtures/claude-session.jsonl` y flujo de `.claude/` en `export-cases.py:210`, D por ruta, según `review-lens-select.py --base cbc8722`). `scope-check --base cbc8722` → exit 0 (88 ficheros, 0 fuera). Diff `cbc8722..40baf6b`. A: los 3 criterios se cumplen (export ×2 idéntico, 3.ª exit 1; Gold por hash; fixture por runtime; capacidad retirada con aviso; `dev-cycle-dataset` superada); RED real; interop, evals y lint → exit 0; 1088 passed. B: 271 passed. C: SQL en `mode=ro` y parametrizado; diff como referencia. D: un solo `git log`. Linux (orquestador, `40baf6b`): 14.725 py y 577 node, 0 fallos. Resultado: 0 Critical, 5 Important, 14 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | El contenido y el `content_hash` dependen de la cuenta de quien exporta: `_limpio` sustituye `getpass.getuser()` como palabra (corrompe «root», «code», «test») y un Gold de una máquina sale `pending` en otra | T-32 | pendiente (fix1) | `export-cases.py:109-119,160,471-482` |
+| 2 | Important | Una trayectoria perdida o recortada sale como válida: ventana ilegible descartada sin motivo; transcripción borrada con la carpeta presente → `pasos: []` sin motivo | T-32 | pendiente (fix1) | `export-cases.py:303-314,419-428` |
+| 3 | Important | El nombre de herramienta sale sin redactar y, si no es cadena, se vuelca `str(...)[:80]` con la entrada cruda (secreto y conversación al dataset; CWE-200/359) | T-32 | pendiente (fix1) | `export-cases.py:271,289,329,378` |
+| 4 | Important | `leer_codex` abre la primera línea de todos los rollouts en cada ventana: 3.000 rollouts → 9-73 s por ventana; ~350 ventanas ≈ 50 min | T-32 | pendiente (fix1) | `export-cases.py:335-357` |
+| 5 | Important | Sin evidencia del gate de cobertura (`dev.json` `tests.coberturaMinima: 90`); medido en proceso: 84 % | T-32 | pendiente (fix1) | `skills/unit-tests/scripts/coverage-gate.py` |
+| 6 | Minor | `approved_at` y `grado` se exportan sin `redact.py` | T-32 | pendiente (fix1) (mismo arreglo que 3) | `export-cases.py:160,489` |
+| 7 | Minor | Se siguen enlaces en `docs/`, `docs/roadmap/` y `.claude/` (una junction exporta ledgers de otro árbol; CWE-59) | T-32 | pendiente (fix1) | `export-cases.py:132-141,210-211` |
+| 8 | Minor | JSON muy anidado → `RecursionError` sin capturar, exit 1 como «el destino ya existe» | T-32 | pendiente (fix1) | `export-cases.py:237-239,338,404,443` |
+| 9 | Minor | Un fallo de escritura deja un JSONL parcial que bloquea la siguiente ejecución; `SKILL.md` promete lo contrario | T-32 | pendiente (fix1) | `export-cases.py:500-501` |
+| 10 | Minor | `leer_claude` recorre el directorio por ventana; `leer_opencode` abre conexión y consulta sin índice por ventana; `_ventanas` relee `usage-state.json` por caso | T-32 | pendiente (fix1) (mismo arreglo que 4) | `export-cases.py:209-218,264-265,306-313,391-399` |
+| 11 | Minor | Líneas mal formadas o con BOM en `gold.jsonl` se ignoran sin aviso | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:441-446` |
+| 12 | Minor | Sin test que impida red o entrenamiento en la skill (se borró `test_ca08_…`) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_training_data_services.py` |
+| 13 | Minor | `outcome-evals` aún habla del «case store» | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `skills/outcome-evals/SKILL.md:28` |
+| 14 | Minor | El fallo cerrado sin `redact.py` (exit 2) no tiene test | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:111-113,524-526` |
+| 15 | Minor | El RED de ~11 tests fue «no existe el script», no el assert | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `test_export_cases.py:24-33` |
+| 16 | Minor | `capability-catalog.json` sigue enrutando la skill a `knowledge-curator` | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `agent-kits/shared/capability-catalog.json:17` |
+| 17 | Minor | Memoria pico del memo `_PASOS_FICHERO` sin medir con transcripciones reales | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:251-261` |
+| 18 | Minor | Esquema real de OpenCode solo probado con fixture (A lo contrastó en solo lectura: `name` cubierto) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:378` |
+| 19 | Minor | Un paso cae en dos casos si dos ventanas se solapan (tareas secuenciales: aceptable) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:264-265` |
