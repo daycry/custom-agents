@@ -1065,7 +1065,7 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 ## Fase 5 — Alcance y entrenamiento
 
-**Estado**: en-progreso · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
+**Estado**: en-revision · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
 
 ### T-31 — Evaluar training-data-services frente a una exportación a posteriori (sin código)
 
@@ -1094,11 +1094,11 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: `export-cases.py` (nuevo) escribe JSONL determinista de lo cerrado: petición, brief, diff, veredictos y trayectoria. Gold opcional: `gold.jsonl` `{case_id, content_hash, approved_by, approved_at}`. Se retiran los 5 scripts (6.400/11.897 líneas; `dedup.py` solo servía a la partición) y la capacidad `training`.
 - **Decidido por el usuario el 2026-12-04**: «Ejecutar T-32 como (a)»; acepta perder el caso genérico (`testing/evaluacion-training.md` §1).
 - **Changelog**: Casos de entrenamiento a posteriori, sin captura.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 16h · real —
-- **Tiempo IA (ejec.)**: est. 3.5h · real —
+- **Tiempo IA (ejec.)**: est. 3.5h · real 1.01h (medido)
 - **Dependencias**: T-31; T-08
-- **Archivos**: `skills/{training-data-services,outcome-evals,code-health}/**`, `agent-kits/shared/{capabilities.py,test_capabilities.py,test_doctor.py,doctor-reference.md,README.md,modules.json,copias.json,capability-catalog.json}`, `commands/{setup,doctor}.md`, `agents/qa.md`, `evals/cases/skill-*.json`, `tests/test_{training_data_services,gold_handoff_additional,ci_skill_suites}.py`, `ci.yml.MANUAL-COPY`, `{CLAUDE,README,README.es,CHANGELOG,CHANGELOG.es}.md`, `docs/{,en/}{README,CONVENTIONS}.md`, `docs/{agents/CONTRACTS,en/reference/doctor}.md`, `docs/roadmap/**`, `interop/**`
+- **Archivos**: `skills/{training-data-services,outcome-evals,code-health}/**`, `agent-kits/shared/{capabilities.py,test_capabilities.py,test_doctor.py,doctor-reference.md,README.md,modules.json,copias.json,capability-catalog.json}`, `commands/{setup,doctor}.md`, `agents/qa.md`, `evals/cases/skill-*.json`, `tests/test_{training_data_services,gold_handoff_additional,ci_skill_suites}.py`, `ci.yml.MANUAL-COPY`, `{CLAUDE,README,README.es,CHANGELOG,CHANGELOG.es}.md`, `docs/{,en/}{README,CONVENTIONS}.md`, `docs/{agents/CONTRACTS,en/reference/doctor}.md`, `docs/roadmap/**`, `interop/**`, `agent-kits/shared/doctor.py`, `tests/test_{console_encoding,hooks_shell,test_names_by_behaviour}.py`, `docs/{,en/}guides/audit-remediation.md`, `docs/{,en/}TOKEN-EFFICIENCY.md` (nota: regla «retirada» genérica en `/doctor`; tests y guías que citaban el grabador; cifra publicada de `doctor-reference.md`)
 - **Runtimes**: lector por formato (Claude jsonl, Codex `~/.codex/sessions`, OpenCode `opencode.db`) sin razonamiento; sin fuente, sin trayectoria.
 - **Verificación**:
   - `pytest -q skills/training-data-services/scripts agent-kits/shared/test_{capabilities,doctor}.py` → verde (rojo: sin exportador)
@@ -1106,9 +1106,13 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
   - `git grep -l -E "case-recorder|case_schema|dedup\.py" -- . ':!docs/roadmap' ':!CHANGELOG*'` → vacío; runtimes → verde
 
 **Criterios de aceptación**
-- [ ] Exportación determinista, sin sobrescribir; Gold solo con hash vigente (si no, `pending`).
-- [ ] Fixture por runtime; sin fuente, caso sin trayectoria.
-- [ ] `/setup`, `/doctor`, `capabilities.py` y `qa.md` sin el grabador; `dev-cycle-dataset` superada, con puntero.
+- [x] Exportación determinista, sin sobrescribir; Gold solo con hash vigente (si no, `pending`).
+- [x] Fixture por runtime; sin fuente, caso sin trayectoria.
+- [x] `/setup`, `/doctor`, `capabilities.py` y `qa.md` sin el grabador; `dev-cycle-dataset` superada, con puntero.
+
+RED: `test_export_cases.py` (17) falló sin exportador con «can't open file», exit 2; 4 tests de retirada con AssertionError; 2 de caracterización en verde antes de retirar · 2026-12-05 (7dc0126).
+
+Evidencia (2026-12-05): GREEN da87f08 + cifras b4652a2. Retira 6.400 l. de código, 11.897 de test de la skill y 829 más (tests de repo, assets, references). Lectores Claude/Codex/OpenCode sin razonamiento ni texto; sin fuente, `null` + motivo. Repo real: 527 casos, 2 ejecuciones idénticas (Windows y Linux), la 3.ª exit 1 sin tocar el destino. Verificación 1: 271 passed. Linux `t23m:ci`: 14.723 passed, 2 fallos de cifras, corregidos en b4652a2. Node 262/0. interop `--check` 84, evals 0 errores, grep vacío. Inventario: `testing/t32-retirada.md` (en el scratchpad por la guardia). ADR-019 obsoleto, sin editar (T-37).
 
 ### T-33 — Fusionar los modos lite y subagentes (3.5)
 
