@@ -1065,7 +1065,7 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 ## Fase 5 — Alcance y entrenamiento
 
-**Estado**: en-progreso · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
+**Estado**: en-revision · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
 
 ### T-31 — Evaluar training-data-services frente a una exportación a posteriori (sin código)
 
@@ -1094,9 +1094,9 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: `export-cases.py` (nuevo) escribe JSONL determinista de lo cerrado: petición, brief, diff, veredictos y trayectoria. Gold opcional: `gold.jsonl` `{case_id, content_hash, approved_by, approved_at}`. Se retiran los 5 scripts (6.400/11.897 líneas; `dedup.py` solo servía a la partición) y la capacidad `training`.
 - **Decidido por el usuario el 2026-12-04**: «Ejecutar T-32 como (a)»; acepta perder el caso genérico (`testing/evaluacion-training.md` §1).
 - **Changelog**: Casos de entrenamiento a posteriori, sin captura.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 16h · real —
-- **Tiempo IA (ejec.)**: est. 3.5h · real 1.01h (medido)
+- **Tiempo IA (ejec.)**: est. 3.5h · real 1.45h (medido: 1.01h + fix1 0.44h)
 - **Dependencias**: T-31; T-08
 - **Archivos**: `skills/{training-data-services,outcome-evals,code-health}/**`, `agent-kits/shared/{capabilities.py,test_capabilities.py,test_doctor.py,doctor-reference.md,README.md,modules.json,copias.json,capability-catalog.json}`, `commands/{setup,doctor}.md`, `agents/qa.md`, `evals/cases/skill-*.json`, `tests/test_{training_data_services,gold_handoff_additional,ci_skill_suites}.py`, `ci.yml.MANUAL-COPY`, `{CLAUDE,README,README.es,CHANGELOG,CHANGELOG.es}.md`, `docs/{,en/}{README,CONVENTIONS}.md`, `docs/{agents/CONTRACTS,en/reference/doctor}.md`, `docs/roadmap/**`, `interop/**`, `agent-kits/shared/doctor.py`, `tests/test_{console_encoding,hooks_shell,test_names_by_behaviour}.py`, `docs/{,en/}guides/audit-remediation.md`, `docs/{,en/}TOKEN-EFFICIENCY.md` (nota: regla «retirada» genérica en `/doctor`; tests y guías que citaban el grabador; cifra publicada de `doctor-reference.md`)
 - **Runtimes**: lector por formato (Claude jsonl, Codex `~/.codex/sessions`, OpenCode `opencode.db`) sin razonamiento; sin fuente, sin trayectoria.
@@ -1113,6 +1113,10 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 RED: `test_export_cases.py` (17) falló sin exportador con «can't open file», exit 2; 4 tests de retirada con AssertionError; 2 de caracterización en verde antes de retirar · 2026-12-05 (7dc0126).
 
 Evidencia (2026-12-05): GREEN da87f08 + cifras b4652a2. Retira 6.400 l. de código, 11.897 de test de la skill y 829 más (tests de repo, assets, references). Lectores Claude/Codex/OpenCode sin razonamiento ni texto; sin fuente, `null` + motivo. Repo real: 527 casos, 2 ejecuciones idénticas (Windows y Linux), la 3.ª exit 1 sin tocar el destino. Verificación 1: 271 passed. Linux `t23m:ci`: 14.723 passed, 2 fallos de cifras, corregidos en b4652a2. Node 262/0. interop `--check` 84, evals 0 errores, grep vacío. Inventario: `testing/t32-retirada.md` (copiado por el orquestador: la guardia reserva `testing/` a qa). `dev-cycle-dataset`: spec `obsoleta`, design `obsoleto` y plan `cancelado` los puso el orquestador (la guardia limita al implementer a `tasks.md`). ADR-019 obsoleto, sin editar (T-37).
+
+RED (fix1): 16 tests nuevos fallaron por assert contra e46a406 (bytes distintos con otra cuenta, hash con trayectoria, sin `motivo`, `sk-ant` en claro, 40 aperturas por rollout, enlaces seguidos, traceback, parcial) · 2026-12-05 (dbfb4cb).
+
+Fix1 (2026-12-05): GREEN 11bf35a. Cuenta no sustituida (solo rutas); trayectoria fuera del `content_hash` (Gold no la cubre, `SKILL.md`); `motivo` por ventana; herramienta, grado, Gold y runtime redactados. N=40 x M=1.000: 40.261 → 1.262 aperturas, 170 → 60 s en frío y 91 → 1,8 s en caliente. Gate 92,59 % (export-cases 95,06 %). Repo real: 527 casos, idéntico con otra cuenta y HOME; 3.ª exit 1. Detalle: `testing/t32-fix1.md`.
 
 ### T-33 — Fusionar los modos lite y subagentes (3.5)
 
@@ -1468,16 +1472,16 @@ Lentes: A+B+C+D (Opus, contexto fresco; C por `fixtures/claude-session.jsonl` y 
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | El contenido y el `content_hash` dependen de la cuenta de quien exporta: `_limpio` sustituye `getpass.getuser()` como palabra (corrompe «root», «code», «test») y un Gold de una máquina sale `pending` en otra | T-32 | pendiente (fix1) | `export-cases.py:109-119,160,471-482` |
-| 2 | Important | Una trayectoria perdida o recortada sale como válida: ventana ilegible descartada sin motivo; transcripción borrada con la carpeta presente → `pasos: []` sin motivo | T-32 | pendiente (fix1) | `export-cases.py:303-314,419-428` |
-| 3 | Important | El nombre de herramienta sale sin redactar y, si no es cadena, se vuelca `str(...)[:80]` con la entrada cruda (secreto y conversación al dataset; CWE-200/359) | T-32 | pendiente (fix1) | `export-cases.py:271,289,329,378` |
-| 4 | Important | `leer_codex` abre la primera línea de todos los rollouts en cada ventana: 3.000 rollouts → 9-73 s por ventana; ~350 ventanas ≈ 50 min | T-32 | pendiente (fix1) | `export-cases.py:335-357` |
-| 5 | Important | Sin evidencia del gate de cobertura (`dev.json` `tests.coberturaMinima: 90`); medido en proceso: 84 % | T-32 | pendiente (fix1) | `skills/unit-tests/scripts/coverage-gate.py` |
-| 6 | Minor | `approved_at` y `grado` se exportan sin `redact.py` | T-32 | pendiente (fix1) (mismo arreglo que 3) | `export-cases.py:160,489` |
-| 7 | Minor | Se siguen enlaces en `docs/`, `docs/roadmap/` y `.claude/` (una junction exporta ledgers de otro árbol; CWE-59) | T-32 | pendiente (fix1) | `export-cases.py:132-141,210-211` |
-| 8 | Minor | JSON muy anidado → `RecursionError` sin capturar, exit 1 como «el destino ya existe» | T-32 | pendiente (fix1) | `export-cases.py:237-239,338,404,443` |
-| 9 | Minor | Un fallo de escritura deja un JSONL parcial que bloquea la siguiente ejecución; `SKILL.md` promete lo contrario | T-32 | pendiente (fix1) | `export-cases.py:500-501` |
-| 10 | Minor | `leer_claude` recorre el directorio por ventana; `leer_opencode` abre conexión y consulta sin índice por ventana; `_ventanas` relee `usage-state.json` por caso | T-32 | pendiente (fix1) (mismo arreglo que 4) | `export-cases.py:209-218,264-265,306-313,391-399` |
+| 1 | Important | El contenido y el `content_hash` dependen de la cuenta de quien exporta: `_limpio` sustituye `getpass.getuser()` como palabra (corrompe «root», «code», «test») y un Gold de una máquina sale `pending` en otra | T-32 | corregido (fix1, 11bf35a; test test_the_export_does_not_depend_on_the_account_or_home_of_whoever_runs_it, test_the_trajectory_is_outside_the_content_hash_so_gold_survives_another_machine) | `export-cases.py:109-119,160,471-482` |
+| 2 | Important | Una trayectoria perdida o recortada sale como válida: ventana ilegible descartada sin motivo; transcripción borrada con la carpeta presente → `pasos: []` sin motivo | T-32 | corregido (fix1, 11bf35a; test test_an_unreadable_window_keeps_its_reason_when_another_window_is_read, test_a_deleted_transcript_with_its_folder_present_is_not_an_empty_valid_trajectory) | `export-cases.py:303-314,419-428` |
+| 3 | Important | El nombre de herramienta sale sin redactar y, si no es cadena, se vuelca `str(...)[:80]` con la entrada cruda (secreto y conversación al dataset; CWE-200/359) | T-32 | corregido (fix1, 11bf35a; test test_tool_names_are_redacted_and_non_string_names_are_not_dumped) | `export-cases.py:271,289,329,378` |
+| 4 | Important | `leer_codex` abre la primera línea de todos los rollouts en cada ventana: 3.000 rollouts → 9-73 s por ventana; ~350 ventanas ≈ 50 min | T-32 | corregido (fix1, 11bf35a; test test_sources_are_opened_once_per_run_not_once_per_window) | `export-cases.py:335-357` |
+| 5 | Important | Sin evidencia del gate de cobertura (`dev.json` `tests.coberturaMinima: 90`); medido en proceso: 84 % | T-32 | corregido (fix1, 11bf35a; test test_the_cli_exports_in_process_and_prints_a_summary_without_paths; gate 92,59 %) | `skills/unit-tests/scripts/coverage-gate.py` |
+| 6 | Minor | `approved_at` y `grado` se exportan sin `redact.py` | T-32 | corregido (fix1, 11bf35a; test test_grade_gold_approval_and_runtime_pass_through_redaction) | `export-cases.py:160,489` |
+| 7 | Minor | Se siguen enlaces en `docs/`, `docs/roadmap/` y `.claude/` (una junction exporta ledgers de otro árbol; CWE-59) | T-32 | corregido (fix1, 11bf35a; test test_a_linked_docs_or_roadmap_folder_is_not_followed, test_a_linked_claude_state_folder_is_not_followed, test_a_linked_runtime_projects_folder_is_not_followed) | `export-cases.py:132-141,210-211` |
+| 8 | Minor | JSON muy anidado → `RecursionError` sin capturar, exit 1 como «el destino ya existe» | T-32 | corregido (fix1, 11bf35a; test test_a_deeply_nested_json_line_is_skipped_with_a_warning_not_a_traceback, test_an_unexpected_input_failure_exits_2_not_the_existing_destination_code) | `export-cases.py:237-239,338,404,443` |
+| 9 | Minor | Un fallo de escritura deja un JSONL parcial que bloquea la siguiente ejecución; `SKILL.md` promete lo contrario | T-32 | corregido (fix1, 11bf35a; test test_a_failed_write_leaves_neither_a_partial_export_nor_a_temporary, test_a_destination_created_by_someone_else_mid_export_is_kept) | `export-cases.py:500-501` |
+| 10 | Minor | `leer_claude` recorre el directorio por ventana; `leer_opencode` abre conexión y consulta sin índice por ventana; `_ventanas` relee `usage-state.json` por caso | T-32 | corregido (fix1, 11bf35a; test test_sources_are_opened_once_per_run_not_once_per_window) | `export-cases.py:209-218,264-265,306-313,391-399` |
 | 11 | Minor | Líneas mal formadas o con BOM en `gold.jsonl` se ignoran sin aviso | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:441-446` |
 | 12 | Minor | Sin test que impida red o entrenamiento en la skill (se borró `test_ca08_…`) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_training_data_services.py` |
 | 13 | Minor | `outcome-evals` aún habla del «case store» | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `skills/outcome-evals/SKILL.md:28` |
