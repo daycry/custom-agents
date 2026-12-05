@@ -9,7 +9,7 @@
 
 ## Alcance y activación
 
-Solo lee; no toca nada. Sin red salvo la comprobación en vivo de capacidades opcionales activadas en `taxonomy.json`, acotada a hosts locales/privados y a un tope total de tiempo (p. ej. un backend de `knowledge-services` que el proyecto enchufe). Un `training.json` antiguo da un aviso: la captura de casos se retiró y la sustituye el exportador a posteriori de `training-data-services`.
+Solo lee; no toca nada. Sin red salvo la comprobación en vivo de capacidades opcionales activadas en `taxonomy.json`, acotada a hosts locales/privados y a un tope total de tiempo (p. ej. un backend de `knowledge-services` que el proyecto enchufe; `training` retirada: solo avisa).
 
 `--panel-json` solicita una proyección portable para plugin-panel; es excluyente
 con `--json`. Conserva fecha UTC, alcance por clave de ruta, estados, títulos

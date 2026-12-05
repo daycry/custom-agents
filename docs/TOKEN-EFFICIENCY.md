@@ -139,6 +139,7 @@ Con la retirada de los backends incluidos (T-09/T-10), `commands/doctor.md` pasa
 para añadir un backend) y `doctor-reference.md` a 11.719 (−410: sin la tabla del backend retirado, con la fila por backend declarado).
 Al borrar los restos (T-41 fix1), `doctor-reference.md` pasa a 11.725 (+6: describe el aviso genérico de adaptador ausente).
 Al retirar el índice FTS5 de `knowledge-find.py` (T-28), `doctor-reference.md` pasa a 11.712 (−13: el bloque de memoria ya no lo comprueba).
+Al retirar la captura de casos en vivo (T-32), `doctor-reference.md` pasa a 10.752 (−960: sin el recuento del case store; una capacidad retirada solo avisa).
 
 ## Lecturas que pasan a ser bajo demanda (plugin-audit-2, fase 3)
 
