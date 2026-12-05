@@ -159,6 +159,7 @@ def test_a_gold_entry_with_the_current_hash_marks_the_case_approved(tmp_path, mo
     t1 = ec.casos(str(root))[0]
     gold = tmp_path / "gold.jsonl"
     gold.write_text(json.dumps({"case_id": "demo/T-01", "content_hash": t1["content_hash"],
+                                "trayectoria_hash": t1["trayectoria_hash"],
                                 "approved_by": "revisora", "approved_at": "2026-10-03"}) + "\n", encoding="utf-8")
     destino = tmp_path / "casos.jsonl"
     ec.exportar(str(root), str(destino), gold=str(gold))
@@ -460,6 +461,9 @@ def test_sources_are_opened_once_per_run_not_once_per_window(tmp_path, monkeypat
                                                 "inicio": f"2026-10-01T{10 + k}:{minuto:02d}:00Z",
                                                 "ultimoCierre": f"2026-10-01T{10 + k}:{minuto + 5:02d}:00Z"}
     _estado(root, ventanas)
+    [sesion] = (home / ".claude" / "projects").glob("*/sesion.jsonl")
+    for k in range(2):                             # 2 transcripciones de Claude más: M = 3
+        shutil.copyfile(sesion, sesion.parent / f"sesion-{k}.jsonl")
     dia = home / ".codex" / "sessions" / "2026" / "10" / "01"
     [plantilla] = dia.glob("rollout-*.jsonl")
     texto = plantilla.read_text(encoding="utf-8")
@@ -477,9 +481,15 @@ def test_sources_are_opened_once_per_run_not_once_per_window(tmp_path, monkeypat
         aperturas[str(ruta)] = aperturas.get(str(ruta), 0) + 1
         return real_open(ruta, *a, **k)
     monkeypatch.setattr(ec, "open", contar, raising=False)
-    conexiones = []
+    conexiones, consultas = [], []
     real_connect = sqlite3.connect
-    monkeypatch.setattr(ec.sqlite3, "connect", lambda *a, **k: conexiones.append(1) or real_connect(*a, **k))
+
+    def conectar(*a, **k):
+        con = real_connect(*a, **k)
+        conexiones.append(1)
+        con.set_trace_callback(lambda sql: consultas.append(sql) if sql.lstrip().upper().startswith("SELECT") else None)
+        return con
+    monkeypatch.setattr(ec.sqlite3, "connect", conectar)
     recorridos = []
     real_walk = os.walk
     monkeypatch.setattr(ec.os, "walk", lambda *a, **k: recorridos.append(1) or real_walk(*a, **k))
@@ -489,7 +499,10 @@ def test_sources_are_opened_once_per_run_not_once_per_window(tmp_path, monkeypat
     assert len(rollouts) == 9
     assert max(rollouts.values()) <= 2, rollouts           # cabecera + lectura: crece con M, no con N × M
     assert sum(n for r, n in aperturas.items() if r.endswith("usage-state.json")) == 1
+    claude = {r: n for r, n in aperturas.items() if os.sep + "projects" + os.sep in r}
+    assert len(claude) == 3 and set(claude.values()) == {1}, claude   # 6 ventanas × 3 ficheros: 3 aperturas, no 18
     assert len(conexiones) == 1
+    assert len(consultas) == 1, consultas                                # una consulta para las 6 ventanas de OpenCode
     assert len(recorridos) <= 1
 
 
@@ -805,3 +818,245 @@ def test_a_failed_copy_without_hard_links_removes_only_its_own_partial_export(tm
     with pytest.raises(OSError):
         ec.exportar(str(root), str(salida / "casos.jsonl"))
     assert os.listdir(salida) == []
+
+
+# ------------------------------------------------------------------ fix2: el hash no depende de la máquina
+
+AJENAS = ("/home/ajeno/notas.md", "C:\\Users\\ajena\\a.txt", "C:/Users/ajena/b.txt", "C:\\Users\\AJENA~1\\c.txt",
+          "/Users/otra/d.txt", "/root/e.txt", "/c/Users/ajena/f.txt")
+INTACTAS = ("la regex \\w+ casa palabras", "ver http://w/x y docs/home/x", "el modo /w de la CLI")
+
+
+def _ledger_con(root, texto):
+    ledger = root / "docs" / "roadmap" / "2026-10-01-demo" / "tasks.md"
+    ledger.write_text(ledger.read_text(encoding="utf-8").replace(
+        "Añadir un parser de fechas ISO con zona.", "Añadir un parser de fechas ISO con zona. " + texto), encoding="utf-8")
+
+
+@pytest.mark.parametrize("raiz, home", [("/w", "/root"), ("C:\\Users\\larga\\OneDrive - Empresa\\repos\\proyecto",
+                                                          "C:\\Users\\larga")])
+def test_text_anonymization_depends_on_the_text_not_on_the_root_or_home_of_whoever_exports(
+        monkeypatch, ec, raiz, home):
+    for var in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(var, home)
+    texto = " · ".join(INTACTAS + AJENAS)
+    limpio = ec._limpio(texto, raiz)
+    for intacta in INTACTAS:
+        assert intacta in limpio, limpio
+    for nombre in ("ajeno", "ajena", "AJENA~1", "otra", "/root/"):
+        assert nombre not in limpio, limpio
+    assert "~/notas.md" in limpio and "~\\a.txt" in limpio and "~/e.txt" in limpio and "~\\c.txt" in limpio
+    assert limpio == ec._limpio(texto, "/otra/raiz")
+
+
+def test_the_content_hash_is_the_same_from_another_root_and_another_home(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    _ledger_con(root, " · ".join(INTACTAS + AJENAS))
+    otra = tmp_path / "otra" / "copia-mas-larga-del-proyecto"
+    shutil.copytree(root, otra)
+    hashes = []
+    for raiz, home in ((root, "/root"), (otra, "C:\\Users\\ajena")):
+        for var in ("HOME", "USERPROFILE"):
+            monkeypatch.setenv(var, home)
+        casos = ec.casos(str(raiz))
+        hashes.append([c["content_hash"] for c in casos])
+        request = casos[0]["request"]
+        assert "\\w+" in request and "http://w/x" in request and "ajena" not in request and "/root/" not in request
+    assert hashes[0] == hashes[1]
+
+
+# ------------------------------------------------------------------ fix2: git con opciones fijas y clon superficial
+
+def _repo(root):
+    _git(root, "init", "-q")
+    for k, v in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false"),
+                 ("core.autocrlf", "false")):
+        _git(root, "config", k, v)
+
+
+def test_git_log_figures_ignore_the_users_rename_and_diff_algorithm_settings(tmp_path, monkeypatch, ec):
+    if shutil.which("git") is None:
+        pytest.skip("sin git")
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    vacia, propia = tmp_path / "vacia.gitconfig", tmp_path / "propia.gitconfig"
+    vacia.write_text("", encoding="utf-8")
+    propia.write_text("[diff]\n\trenames = false\n\talgorithm = patience\n[log]\n\tshowRoot = false\n", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(vacia))
+    _repo(root)
+    (root / "a.txt").write_text("".join(f"linea {i}\n" for i in range(20)), encoding="utf-8")
+    (root / "f.txt").write_text("b\ne\na\nc\na\nd\nd\nd\nd\nb\n", encoding="utf-8")
+    _git(root, "add", "a.txt", "f.txt")
+    _git(root, "commit", "-q", "-m", "T-01 (demo): base")
+    _git(root, "mv", "a.txt", "b.txt")
+    _git(root, "commit", "-q", "-m", "T-01 (demo): renombra")
+    (root / "f.txt").write_text("a\nd\na\nd\nd\ne\na\nd\nc\nb\n", encoding="utf-8")
+    _git(root, "add", "f.txt")
+    _git(root, "commit", "-q", "-m", "T-01 (demo): reordena")
+    cifras = []
+    for config in (vacia, propia):
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+        commits = ec.casos(str(root))[0]["diff"]["commits"]
+        cifras.append([(c["ficheros"], c["inserciones"], c["borrados"]) for c in commits])
+    assert cifras[0] == cifras[1]
+    assert cifras[0] == [(2, 30, 0), (2, 20, 20), (1, 4, 4)]   # sin renombres (borrado + alta) y con myers
+
+
+def test_a_shallow_clone_says_its_diff_is_incomplete(tmp_path, monkeypatch, ec):
+    if shutil.which("git") is None:
+        pytest.skip("sin git")
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    _repo(root)
+    _git(root, "add", "docs")
+    _git(root, "commit", "-q", "-m", "T-01 (demo): ledger")
+    (root / "x.py").write_text("x = 1\n", encoding="utf-8")
+    _git(root, "add", "x.py")
+    _git(root, "commit", "-q", "-m", "T-02 (demo): x")
+    clon = tmp_path / "clon"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", root.as_uri(), str(clon)], check=True, capture_output=True)
+    t1 = ec.casos(str(clon))[0]
+    assert t1["diff"] is None
+    assert "superficial" in t1["diff_motivo"]
+    assert _por_tarea(ec.casos(str(root)))["T-01"]["diff"]["commits"]
+
+
+# ------------------------------------------------------------------ fix2: Gold y trayectoria (decisión del usuario 2026-12-05)
+
+def _gold(tmp_path, caso, **extra):
+    gold = tmp_path / "gold.jsonl"
+    gold.write_text(json.dumps(dict({"case_id": caso["case_id"], "content_hash": caso["content_hash"],
+                                     "approved_by": "revisora", "approved_at": "2026-10-03"}, **extra)) + "\n",
+                    encoding="utf-8")
+    return str(gold)
+
+
+def test_a_gold_approved_with_the_same_trajectory_has_no_unreviewed_mark(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=("claude",))
+    t1 = ec.casos(str(root))[0]
+    assert re.fullmatch(r"[0-9a-f]{64}", t1["trayectoria_hash"])
+    gold = _gold(tmp_path, t1, trayectoria_hash=t1["trayectoria_hash"])
+    assert ec.casos(str(root), gold=gold)[0]["validation"] == {
+        "status": "approved", "approved_by": "revisora", "approved_at": "2026-10-03"}
+
+
+@pytest.mark.parametrize("cambio", ["otra trayectoria", "sin hash en gold", "sin trayectoria"])
+def test_a_gold_with_another_or_missing_trajectory_stays_approved_but_marks_it_unreviewed(
+        tmp_path, monkeypatch, ec, cambio):
+    root, home = _proyecto(tmp_path, monkeypatch, runtimes=("claude",))
+    t1 = ec.casos(str(root))[0]
+    extra = {} if cambio == "sin hash en gold" else {"trayectoria_hash": t1["trayectoria_hash"]}
+    gold = _gold(tmp_path, t1, **extra)
+    if cambio == "otra trayectoria":
+        [sesion] = (home / ".claude" / "projects").glob("*/sesion.jsonl")
+        with open(sesion, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "assistant", "timestamp": "2026-10-01T10:09:00Z", "message": {
+                "role": "assistant", "content": [{"type": "tool_use", "id": "z", "name": "Grep"}]}}) + "\n")
+    elif cambio == "sin trayectoria":
+        shutil.rmtree(home / ".claude")
+    ahora = ec.casos(str(root), gold=gold)[0]
+    assert ahora["content_hash"] == t1["content_hash"]
+    assert ahora["validation"]["status"] == "approved"
+    assert ahora["validation"]["trayectoria"] == "no revisada"
+
+
+def test_a_change_in_the_versioned_content_sends_a_gold_case_back_to_pending(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=("claude",))
+    t1 = ec.casos(str(root))[0]
+    gold = _gold(tmp_path, t1, trayectoria_hash=t1["trayectoria_hash"])
+    _ledger_con(root, "Con un criterio más.")
+    assert ec.casos(str(root), gold=gold)[0]["validation"] == {"status": "pending"}
+
+
+# ------------------------------------------------------------------ fix2: junctions sin `Path.is_junction` (3.9-3.11)
+
+class _Lstat:
+    st_mode = 0o040755
+    st_reparse_tag = 0xA0000003          # IO_REPARSE_TAG_MOUNT_POINT: una junction de Windows
+    st_file_attributes = 0x410           # DIRECTORY | REPARSE_POINT
+
+
+def test_a_junction_is_detected_without_path_is_junction(monkeypatch, ec):
+    import pathlib
+    monkeypatch.setattr(ec, "Path", pathlib.PurePath)        # Python 3.9-3.11: Path sin is_junction
+    monkeypatch.setattr(ec.os.path, "islink", lambda _r: False)
+    monkeypatch.setattr(ec.os, "lstat", lambda _r: _Lstat())
+    assert ec._es_enlace("C:\\proyecto\\docs") is True
+
+
+def test_a_cloud_placeholder_is_not_mistaken_for_a_link(monkeypatch, ec):
+    import pathlib
+
+    class _Nube(_Lstat):
+        st_mode = 0o100644
+        st_reparse_tag = 0x9000001A      # IO_REPARSE_TAG_CLOUD_6: un fichero de OneDrive, no un enlace
+        st_file_attributes = 0x400
+    monkeypatch.setattr(ec, "Path", pathlib.PurePath)
+    monkeypatch.setattr(ec.os.path, "islink", lambda _r: False)
+    monkeypatch.setattr(ec.os, "lstat", lambda _r: _Nube())
+    assert ec._es_enlace("C:\\proyecto\\docs\\tasks.md") is False
+
+
+# ------------------------------------------------------------------ fix2: lecturas fallidas y runtime sin lector
+
+def _ilegible(monkeypatch, ec, *trozos):
+    real_open = open
+
+    def abrir(ruta, *a, **k):
+        if any(t in str(ruta) for t in trozos):
+            raise PermissionError(13, "Permission denied")
+        return real_open(ruta, *a, **k)
+    monkeypatch.setattr(ec, "open", abrir, raising=False)
+
+
+def test_an_unreadable_transcript_leaves_a_reason_not_a_silent_gap(tmp_path, monkeypatch, ec):
+    root, home = _proyecto(tmp_path, monkeypatch, runtimes=("claude", "codex"))
+    [sesion] = (home / ".claude" / "projects").glob("*/sesion.jsonl")
+    shutil.copyfile(sesion, sesion.parent / "otra.jsonl")
+    _ilegible(monkeypatch, ec, "sesion.jsonl", "rollout-")
+    casos = _por_tarea(ec.casos(str(root)))
+    [claude] = casos["T-01"]["trayectoria"]
+    assert len(claude["pasos"]) == 5                         # se lee la otra transcripción…
+    assert "ilegible" in claude["motivo"] and "PermissionError" in claude["motivo"]   # …y se dice que falta una
+    [codex] = casos["T-02"]["trayectoria"] or [None]
+    assert casos["T-02"]["trayectoria"] is None or codex["pasos"] is None
+    assert "ilegible" in casos["T-02"]["trayectoria_motivo"]
+
+
+def test_an_unreadable_usage_state_warns_and_says_why(tmp_path, monkeypatch, ec, capsys):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=("claude",))
+    _ilegible(monkeypatch, ec, "usage-state.json")
+    t1 = ec.casos(str(root))[0]
+    assert t1["trayectoria"] is None
+    assert "usage-state.json ilegible" in t1["trayectoria_motivo"] and "sin ventana" not in t1["trayectoria_motivo"]
+    assert "usage-state.json" in capsys.readouterr().err
+
+
+def test_a_runtime_without_a_reader_says_so_not_that_the_transcript_is_missing(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    _estado(root, {"demo/T-04": {"version": 2, "inicio": "2026-10-01T11:00:00Z",
+                                 "ultimoCierre": "2026-10-01T11:10:00Z", "runtime": "gemini"}})
+    t4 = _por_tarea(ec.casos(str(root)))["T-04"]
+    assert t4["trayectoria"] is None
+    assert t4["trayectoria_motivo"] == "runtime sin lector (gemini)"
+
+
+# ------------------------------------------------------------------ fix2: OpenCode sin cargar el proyecto entero
+
+def test_opencode_only_decodes_the_messages_inside_a_window(tmp_path, monkeypatch, ec):
+    root, home = _proyecto(tmp_path, monkeypatch, runtimes=("opencode",))
+    with _db(home / ".local" / "share" / "opencode" / "opencode.db") as con:
+        for i in range(40):                                  # fuera de toda ventana medida
+            con.execute("INSERT INTO session_message (session_id, type, data) VALUES (?, ?, ?)", (
+                "ses_1", "assistant", json.dumps({"time": {"created": _ms("2026-10-02T08:00:00Z") + i},
+                                                  "content": [{"type": "text", "text": "x" * 100}]})))
+    decodificados = []
+    real_json = ec._json
+
+    def contar(texto, donde):
+        if donde.startswith("opencode.db"):
+            decodificados.append(donde)
+        return real_json(texto, donde)
+    monkeypatch.setattr(ec, "_json", contar)
+    t3 = _por_tarea(ec.casos(str(root)))["T-03"]
+    assert len(t3["trayectoria"][0]["pasos"]) == 3
+    assert len(decodificados) <= 3, decodificados
