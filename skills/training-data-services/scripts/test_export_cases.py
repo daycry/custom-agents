@@ -4,6 +4,7 @@
 Fixtures sintéticas en `fixtures/` (un ledger cerrado, uno abierto, una transcripción por runtime y
 un `usage-state.json` con las ventanas medidas). Ningún dato real ni ruta de usuario.
 """
+import contextlib
 import datetime
 import importlib.util
 import json
@@ -270,8 +271,8 @@ def test_a_symlinked_transcript_is_not_followed(tmp_path, monkeypatch, ec):
         os.symlink(fuera, d / "sesion.jsonl")
     except (OSError, NotImplementedError):
         pytest.skip("sin permiso para crear enlaces simbólicos")
-    assert _por_tarea(ec.casos(str(root)))["T-01"]["trayectoria"] == [
-        {"ventana": "T-01", "runtime": "claude", "pasos": []}]
+    [ventana] = _por_tarea(ec.casos(str(root)))["T-01"]["trayectoria"]
+    assert ventana["pasos"] == [] and ventana["motivo"]
 
 
 # ------------------------------------------------------------------ diff (referencia acotada)
@@ -320,3 +321,323 @@ def test_a_missing_gold_file_is_a_usage_error(tmp_path, monkeypatch):
     assert r.returncode == 2
     assert "gold" in r.stderr and "no-existe.jsonl" in r.stderr
     assert not (tmp_path / "x.jsonl").exists()
+
+
+# ------------------------------------------------------------------ independencia de quién y dónde exporta
+
+def _env(home, usuario):
+    env = dict(os.environ)
+    for var in ("HOME", "USERPROFILE"):
+        env[var] = str(home)
+    for var in ("USER", "USERNAME", "LOGNAME", "LNAME"):
+        env[var] = usuario
+    env["CODEX_HOME"] = str(home / ".codex")
+    env["XDG_DATA_HOME"] = str(home / ".local" / "share")
+    return env
+
+
+def test_the_export_does_not_depend_on_the_account_or_home_of_whoever_runs_it(tmp_path, monkeypatch):
+    root, home = _proyecto(tmp_path, monkeypatch)
+    otro_home = tmp_path / "otro-home"
+    shutil.copytree(home, otro_home)
+    a, b = tmp_path / "a.jsonl", tmp_path / "b.jsonl"
+    # «fechas» y «config» son palabras del ledger: el nombre de la cuenta nunca se sustituye en el texto
+    for destino, h, usuario in ((a, home, "fechas"), (b, otro_home, "config")):
+        r = _run("--project-root", str(root), "--out", str(destino), env=_env(h, usuario))
+        assert r.returncode == 0, r.stderr
+    assert a.read_bytes() == b.read_bytes()
+    assert _por_tarea(_casos(a))["T-01"]["titulo"] == "Parser de fechas"
+    assert "<usuario>" not in a.read_text(encoding="utf-8")
+
+
+def test_the_trajectory_is_outside_the_content_hash_so_gold_survives_another_machine(tmp_path, monkeypatch, ec):
+    root, home = _proyecto(tmp_path, monkeypatch, runtimes=("claude",))
+    con = _por_tarea(ec.casos(str(root)))["T-01"]
+    assert con["trayectoria"]
+    gold = tmp_path / "gold.jsonl"
+    gold.write_text(json.dumps({"case_id": "demo/T-01", "content_hash": con["content_hash"],
+                                "approved_by": "revisora", "approved_at": "2026-10-03"}) + "\n", encoding="utf-8")
+    shutil.rmtree(home / ".claude")      # otra máquina: la transcripción local no existe
+    sin = _por_tarea(ec.casos(str(root), gold=str(gold)))["T-01"]
+    assert sin["trayectoria"] is None
+    assert sin["content_hash"] == con["content_hash"]
+    assert sin["validation"]["status"] == "approved"
+
+
+# ------------------------------------------------------------------ trayectoria perdida o parcial
+
+def _estado(root, cambios):
+    ruta = root / ".claude" / "usage-state.json"
+    estado = json.loads(ruta.read_text(encoding="utf-8"))
+    estado.update(cambios)
+    ruta.write_text(json.dumps(estado), encoding="utf-8")
+
+
+def test_an_unreadable_window_keeps_its_reason_when_another_window_is_read(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=("claude",))
+    _estado(root, {"demo/T-01-fix1": {"version": 2, "inicio": "2026-10-01T10:11:00Z",
+                                      "ultimoCierre": "2026-10-01T10:12:00Z", "runtime": "codex"}})
+    t1 = _por_tarea(ec.casos(str(root)))["T-01"]
+    leida, perdida = t1["trayectoria"]
+    assert leida["ventana"] == "T-01" and len(leida["pasos"]) == 5 and "motivo" not in leida
+    assert perdida["ventana"] == "T-01-fix1" and perdida["runtime"] == "codex"
+    assert perdida["pasos"] is None and perdida["motivo"]
+    assert "1 de 2" in t1["trayectoria_motivo"]
+
+
+def test_a_deleted_transcript_with_its_folder_present_is_not_an_empty_valid_trajectory(tmp_path, monkeypatch, ec):
+    root, home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    (home / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(str(root)))).mkdir(parents=True)
+    t1 = _por_tarea(ec.casos(str(root)))["T-01"]
+    [ventana] = t1["trayectoria"]
+    assert ventana["pasos"] == [] and ventana["motivo"]
+    assert t1["trayectoria_motivo"]
+
+
+# ------------------------------------------------------------------ redacción de todo lo exportado
+
+SECRETO = "sk-ant-api03-" + "A" * 40
+TOKEN = "ghp_" + "a" * 36
+
+
+def _db(ruta):
+    @contextlib.contextmanager
+    def _cm():
+        con = sqlite3.connect(ruta)
+        try:
+            yield con
+            con.commit()
+        finally:
+            con.close()
+    return _cm()
+
+
+def test_tool_names_are_redacted_and_non_string_names_are_not_dumped(tmp_path, monkeypatch, ec):
+    root, home = _proyecto(tmp_path, monkeypatch, runtimes=("claude", "opencode"))
+    [sesion] = (home / ".claude" / "projects").glob("*/sesion.jsonl")
+    with open(sesion, "a", encoding="utf-8") as f:
+        for i, nombre in enumerate((SECRETO, {"input": {"cmd": "RAW-CONVERSATION " + SECRETO}})):
+            f.write(json.dumps({"type": "assistant", "timestamp": f"2026-10-01T10:08:0{i}Z", "message": {
+                "role": "assistant", "content": [{"type": "tool_use", "id": f"x{i}", "name": nombre}]}}) + "\n")
+    with _db(home / ".local" / "share" / "opencode" / "opencode.db") as con:
+        con.execute("INSERT INTO session_message (session_id, type, data) VALUES (?, ?, ?)", (
+            "ses_1", "assistant", json.dumps({"time": {"created": _ms("2026-10-01T10:41:00Z")}, "content": [
+                {"type": "tool", "tool": {"input": {"x": "RAW-CONVERSATION " + SECRETO}}}]})))
+    casos = _por_tarea(ec.casos(str(root)))
+    texto = json.dumps(casos, ensure_ascii=False)
+    assert SECRETO not in texto and "sk-ant-api03" not in texto
+    assert "RAW-CONVERSATION" not in texto
+    desconocida = {"rol": "assistant", "tipo": "herramienta", "herramienta": "<desconocida>"}
+    assert desconocida in casos["T-01"]["trayectoria"][0]["pasos"]
+    assert desconocida in casos["T-03"]["trayectoria"][0]["pasos"]
+
+
+def test_grade_gold_approval_and_runtime_pass_through_redaction(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    ledger = root / "docs" / "roadmap" / "2026-10-01-demo" / "tasks.md"
+    ledger.write_text(ledger.read_text(encoding="utf-8").replace("| 1 | Important |", f"| 1 | Important {TOKEN} |"),
+                      encoding="utf-8")
+    _estado(root, {"demo/T-04": {"version": 2, "inicio": "2026-10-01T11:00:00Z",
+                                 "ultimoCierre": "2026-10-01T11:10:00Z", "runtime": SECRETO}})
+    t1 = ec.casos(str(root))[0]
+    gold = tmp_path / "gold.jsonl"
+    gold.write_text(json.dumps({"case_id": "demo/T-01", "content_hash": t1["content_hash"],
+                                "approved_by": TOKEN, "approved_at": "2026-10-03 " + SECRETO}) + "\n", encoding="utf-8")
+    casos = ec.casos(str(root), gold=str(gold))
+    texto = json.dumps(casos, ensure_ascii=False)
+    assert TOKEN not in texto and SECRETO not in texto
+    assert _por_tarea(casos)["T-01"]["validation"]["status"] == "approved"
+
+
+# ------------------------------------------------------------------ trabajo por ejecución, no por ventana
+
+def test_sources_are_opened_once_per_run_not_once_per_window(tmp_path, monkeypatch, ec):
+    root, home = _proyecto(tmp_path, monkeypatch)
+    ventanas = {}
+    for tarea, runtime, minuto in (("T-01", "claude", 0), ("T-02", "codex", 15), ("T-03", "opencode", 35)):
+        for k in range(1, 6):                     # 5 ventanas -fixN más por runtime
+            ventanas[f"demo/{tarea}-fix{k}"] = {"version": 2, "runtime": runtime,
+                                                "inicio": f"2026-10-01T{10 + k}:{minuto:02d}:00Z",
+                                                "ultimoCierre": f"2026-10-01T{10 + k}:{minuto + 5:02d}:00Z"}
+    _estado(root, ventanas)
+    dia = home / ".codex" / "sessions" / "2026" / "10" / "01"
+    [plantilla] = dia.glob("rollout-*.jsonl")
+    texto = plantilla.read_text(encoding="utf-8")
+    for k in range(8):                             # 8 rollouts más: 4 del proyecto y 4 de otro
+        destino = dia / f"rollout-2026-10-01T10-00-0{k}-x{k}.jsonl"
+        if k % 2:
+            destino.write_text(texto.replace(json.dumps(os.path.abspath(str(root)))[1:-1],
+                                             json.dumps(str(tmp_path / "otro"))[1:-1]), encoding="utf-8")
+        else:
+            destino.write_text(texto, encoding="utf-8")
+    aperturas = {}
+    real_open = open
+
+    def contar(ruta, *a, **k):
+        aperturas[str(ruta)] = aperturas.get(str(ruta), 0) + 1
+        return real_open(ruta, *a, **k)
+    monkeypatch.setattr(ec, "open", contar, raising=False)
+    conexiones = []
+    real_connect = sqlite3.connect
+    monkeypatch.setattr(ec.sqlite3, "connect", lambda *a, **k: conexiones.append(1) or real_connect(*a, **k))
+    recorridos = []
+    real_walk = os.walk
+    monkeypatch.setattr(ec.os, "walk", lambda *a, **k: recorridos.append(1) or real_walk(*a, **k))
+    casos = _por_tarea(ec.casos(str(root)))
+    assert len(casos["T-02"]["trayectoria"]) == 6
+    rollouts = {r: n for r, n in aperturas.items() if "rollout-" in r}
+    assert len(rollouts) == 9
+    assert max(rollouts.values()) <= 2, rollouts           # cabecera + lectura: crece con M, no con N × M
+    assert sum(n for r, n in aperturas.items() if r.endswith("usage-state.json")) == 1
+    assert len(conexiones) == 1
+    assert len(recorridos) <= 1
+
+
+# ------------------------------------------------------------------ enlaces dentro del proyecto y del runtime
+
+def _enlace_dir(enlace, objetivo):
+    try:
+        os.symlink(objetivo, enlace, target_is_directory=True)
+        return
+    except (OSError, NotImplementedError):
+        pass
+    if os.name == "nt":
+        r = subprocess.run(["cmd", "/c", "mklink", "/J", str(enlace), str(objetivo)], capture_output=True)
+        if r.returncode == 0:
+            return
+    pytest.skip("sin permiso para crear enlaces ni junctions (la prueba corre en Linux)")
+
+
+def _arbol_ajeno(tmp_path):
+    ajeno = tmp_path / "ajeno"
+    d = ajeno / "docs" / "roadmap" / "2026-10-05-ajena"
+    d.mkdir(parents=True)
+    shutil.copyfile(os.path.join(FIX, "ledger-closed.md"), d / "tasks.md")
+    (ajeno / ".claude").mkdir()
+    shutil.copyfile(os.path.join(FIX, "usage-state.json"), ajeno / ".claude" / "usage-state.json")
+    return ajeno
+
+
+@pytest.mark.parametrize("enlazado", ["docs", "docs/roadmap"])
+def test_a_linked_docs_or_roadmap_folder_is_not_followed(tmp_path, monkeypatch, ec, enlazado):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    ajeno = _arbol_ajeno(tmp_path)
+    shutil.rmtree(root / "docs")
+    if enlazado == "docs/roadmap":
+        (root / "docs").mkdir()
+    _enlace_dir(root / enlazado, ajeno / enlazado)
+    with pytest.raises(FileNotFoundError):
+        ec.casos(str(root))
+
+
+def test_a_linked_claude_state_folder_is_not_followed(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    ajeno = _arbol_ajeno(tmp_path)
+    shutil.rmtree(root / ".claude")
+    _enlace_dir(root / ".claude", ajeno / ".claude")
+    t1 = _por_tarea(ec.casos(str(root)))["T-01"]
+    assert t1["trayectoria"] is None and "sin ventana" in t1["trayectoria_motivo"]
+
+
+def test_a_linked_runtime_projects_folder_is_not_followed(tmp_path, monkeypatch, ec):
+    root, home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    fuera = tmp_path / "fuera-projects"
+    d = fuera / re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(str(root)))
+    d.mkdir(parents=True)
+    shutil.copyfile(os.path.join(FIX, "claude-session.jsonl"), d / "sesion.jsonl")
+    (home / ".claude").mkdir()
+    _enlace_dir(home / ".claude" / "projects", fuera)
+    t1 = _por_tarea(ec.casos(str(root)))["T-01"]
+    assert t1["trayectoria"] is None
+
+
+# ------------------------------------------------------------------ entrada hostil y códigos de salida
+
+PROFUNDO = "[" * 200000 + "]" * 200000
+
+
+def test_a_deeply_nested_json_line_is_skipped_with_a_warning_not_a_traceback(tmp_path, monkeypatch):
+    root, home = _proyecto(tmp_path, monkeypatch, runtimes=("claude",))
+    [sesion] = (home / ".claude" / "projects").glob("*/sesion.jsonl")
+    with open(sesion, "a", encoding="utf-8") as f:
+        f.write(PROFUNDO + "\n")
+    gold = tmp_path / "gold.jsonl"
+    gold.write_text(PROFUNDO + "\n", encoding="utf-8")
+    destino = tmp_path / "casos.jsonl"
+    r = _run("--project-root", str(root), "--out", str(destino), "--gold", str(gold), env=dict(os.environ))
+    assert r.returncode == 0, r.stderr
+    assert "Traceback" not in r.stderr and "aviso" in r.stderr
+    assert len(_por_tarea(_casos(destino))["T-01"]["trayectoria"][0]["pasos"]) == 5
+
+
+def test_a_deeply_nested_state_file_degrades_to_no_trajectory(tmp_path, monkeypatch):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    (root / ".claude" / "usage-state.json").write_text(PROFUNDO, encoding="utf-8")
+    destino = tmp_path / "casos.jsonl"
+    r = _run("--project-root", str(root), "--out", str(destino), env=dict(os.environ))
+    assert r.returncode == 0, r.stderr
+    assert "Traceback" not in r.stderr
+    assert all(c["trayectoria"] is None for c in _casos(destino))
+
+
+def test_an_unexpected_input_failure_exits_2_not_the_existing_destination_code(tmp_path, monkeypatch, ec, capsys):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+
+    def rompe(*_a, **_k):
+        raise RecursionError("maximum recursion depth exceeded")
+    monkeypatch.setattr(ec, "casos", rompe)
+    assert ec.main(["--project-root", str(root), "--out", str(tmp_path / "x.jsonl")]) == 2
+    assert "RecursionError" in capsys.readouterr().err
+    assert not (tmp_path / "x.jsonl").exists()
+
+
+# ------------------------------------------------------------------ escritura atómica sin sobrescribir
+
+class _Disco:
+    """Fichero que escribe la mitad y falla: simula un disco lleno a mitad del export."""
+
+    def __init__(self, f):
+        self.f = f
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.f.close()
+        return False
+
+    def write(self, datos):
+        self.f.write(datos[:len(datos) // 2])
+        self.f.flush()
+        raise OSError(28, "No space left on device")
+
+
+def test_a_failed_write_leaves_neither_a_partial_export_nor_a_temporary(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    salida = tmp_path / "salida"
+    salida.mkdir()
+    real_open = open
+
+    def abrir(ruta, modo="r", *a, **k):
+        f = real_open(ruta, modo, *a, **k)
+        return _Disco(f) if "x" in modo or "w" in modo else f
+    monkeypatch.setattr(ec, "open", abrir, raising=False)
+    assert ec.main(["--project-root", str(root), "--out", str(salida / "casos.jsonl")]) == 2
+    assert os.listdir(salida) == []
+
+
+def test_a_destination_created_by_someone_else_mid_export_is_kept(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    salida = tmp_path / "salida"
+    salida.mkdir()
+    destino = salida / "casos.jsonl"
+    real_link = os.link
+
+    def carrera(origen, enlace, *a, **k):
+        with open(enlace, "wb") as f:
+            f.write(b"ajeno\n")
+        return real_link(origen, enlace, *a, **k)
+    monkeypatch.setattr(ec.os, "link", carrera)
+    assert ec.main(["--project-root", str(root), "--out", str(destino)]) == 1
+    assert destino.read_bytes() == b"ajeno\n"
+    assert os.listdir(salida) == ["casos.jsonl"]
