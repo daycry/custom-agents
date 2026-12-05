@@ -35,16 +35,9 @@ RENAMED_FILES = [
 ]
 FULLY_CLEAN = RENAMED_FILES + ['tests/test_hook_network_egress.py']
 
-# citas de CONTRACTS que siguen con nombre histórico porque su puerta las elige por nombre (`-k t10`):
-# renombrarlas sueltas las sacaría de la puerta; van con su familia (pendiente en el mapa)
-PENDING_IN_CONTRACTS = {
-    'test_t10_training_doctor_pasa_su_tope_de_tiempo_al_recuento',
-    'test_t10_resumen_cuenta_por_estado_desde_cases_nunca_desde_el_indice',
-    'test_t10_estado_dataset_no_sigue_enlaces',
-    'test_t10_doctor_py_no_nombra_ninguna_capacidad_concreta',
-    'test_t10fix2_frescura_y_texto_vienen_del_ensamblador',
-    'test_t10fix2_f2_el_ensamblado_real_escribe_la_marca_del_ultimo_ensamblado',
-}
+# citas de CONTRACTS que siguen con nombre histórico porque su puerta las elige por nombre: ninguna desde
+# plugin-audit-2 T-32 (la familia `-k t10` era la de la arista E24, retirada con la captura de casos en vivo)
+PENDING_IN_CONTRACTS = set()
 
 
 # literales `test_…` que CONTRACTS cita y NO son tests: cada uno nombra el fichero donde vive y el motivo
@@ -132,10 +125,10 @@ def test_the_history_pattern_spares_behaviour_words(name):
 
 def test_a_cited_name_that_no_test_defines_is_reported_even_without_history():
     text = (ROOT / 'docs/agents/CONTRACTS.md').read_text(encoding='utf-8')
-    assert '`test_puente_taxonomia_ilegible_exit_2`' in text
+    assert '`test_a_gold_entry_with_a_stale_hash_leaves_the_case_pending`' in text
     defined = _defined_tests()
-    mutated = text.replace('test_puente_taxonomia_ilegible_exit_2', 'test_puente_que_ya_no_existe')
-    assert _unresolved_citations(mutated, defined) == ['test_puente_que_ya_no_existe']
+    mutated = text.replace('test_a_gold_entry_with_a_stale_hash_leaves_the_case_pending', 'test_gold_que_ya_no_existe')
+    assert _unresolved_citations(mutated, defined) == ['test_gold_que_ya_no_existe']
     assert _unresolved_citations('`tests/test_x.py::test_tampoco_existe`', defined) == ['test_tampoco_existe']
 
 

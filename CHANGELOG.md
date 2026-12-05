@@ -25,6 +25,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 - Codex and OpenCode commands that do not dispatch agents no longer include the orchestration header.
 - The development cycle's lite profile is now a preset of subagents (sequential, 6,000-character brief, required ledger writer); an existing `perfil: lite` keeps the same brief.
 - `/roadmap-metrics` becomes `/roadmap-status --metrics` (same report, `docs/roadmap/metrics.md`); the `llm-pipeline` and `data-collection` skills become references of `backend-practices`, and `confluence-pull` becomes the pull mode of `confluence-publish`, which inherit their triggers. 14 commands and 31 skills.
+- The training-data-services skill now exports closed cases after the fact (`export-cases.py`: deterministic JSONL with request, brief, commit references, review verdicts and the steps and tools of each runtime's local transcript, never reasoning); Gold is an optional human `gold.jsonl` bound to the case hash. Live case capture and the `training` capability are retired: an old `training.json` only gets a `/doctor` warning.
 
 ### Removed — BREAKING CHANGE, major version (4.0.0): the Kwipu and Graphiti backends are retired (`plugin-audit-2`, 2026-11-19)
 

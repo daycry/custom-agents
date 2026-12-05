@@ -68,7 +68,7 @@ La conclusión debe explicar qué cambió y en qué condiciones; no generalices 
 tres fixtures a todo el catálogo. Si no hay sesiones comparables, publica el
 protocolo y sus checks como preparados, sin anunciar una mejora de agentes.
 
-Usa `evals/` para fixtures y reportes de desarrollo. Si se capturan casos del
-consumidor, utiliza training-data-services opt-in y su case store externo; solo
-un humano marca Gold. Los resultados no pasan automáticamente a conocimiento
+Usa `evals/` para fixtures y reportes de desarrollo. Si hacen falta casos del
+ciclo, expórtalos a posteriori con training-data-services (`export-cases.py`);
+solo un humano marca Gold (`gold.jsonl`). Los resultados no pasan automáticamente a conocimiento
 aceptado: conserva Knowledge Gate y procedencia de cada propuesta.

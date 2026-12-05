@@ -14,7 +14,7 @@
     {"id":"unit-tests","roles":["implementer","qa"],"stacks":[],"areas":["testing"]},
     {"id":"code-health","roles":["evaluator","planner","reviewer"],"stacks":[],"areas":["performance","catalog"]},
     {"id":"knowledge-services","roles":["knowledge-curator","documenter","architect"],"stacks":[],"areas":["memory"]},
-    {"id":"training-data-services","roles":["knowledge-curator","qa"],"stacks":[],"areas":["evaluation"]},
+    {"id":"training-data-services","roles":["knowledge-curator"],"stacks":[],"areas":["evaluation"]},
     {"id":"plugin-panel","roles":["analyst","documenter"],"stacks":[],"areas":["catalog"]}
   ]
 }

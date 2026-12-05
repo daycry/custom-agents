@@ -1192,8 +1192,8 @@ def test_ledger_lint_warn_exit_0_con_ledger_coherente_e_incoherente(tmp_path):
 
 PROHIBIDO_RED_SHELL = ("curl ", "wget ", "/dev/tcp/", "/dev/udp/", " nc ", "ncat ", "http://", "https://")
 PROHIBIDO_RED_PY = ("import socket", "urllib.request", "http.client", "import requests", "from urllib", "from http ")
-CASE_STORE = ("training.json", "case-recorder", "dataset-assembler", "cases_index", "training-data-services",
-              "propose-from-case")
+CASE_STORE = ("training.json", "dataset-assembler", "cases_index", "training-data-services",
+              "propose-from-case", "export-cases")   # plugin-audit-2 T-32: tampoco el exportador a posteriori
 
 
 def _scripts_de_los_hooks():
@@ -1219,7 +1219,7 @@ def test_hooks_no_nombran_el_case_store_ni_hacen_red():
     assert len(scripts) >= 5, scripts
     for ruta in scripts:
         texto = open(ruta, encoding="utf-8").read()
-        for p in PROHIBIDO_RED_PY + ("case-recorder", "dataset-assembler", "cases_index", "training.json"):
+        for p in PROHIBIDO_RED_PY + ("dataset-assembler", "cases_index", "training.json", "export-cases"):
             assert p not in texto, (os.path.basename(ruta), p)
 
 
@@ -1241,8 +1241,9 @@ def test_hooks_no_tocan_el_case_store_con_la_capacidad_activa(tmp_path):
     d.mkdir(parents=True)
     (d / "training.json").write_text(json.dumps({"version": 1, "enabled": True, "root": "../store",
                                                  "id_prefix": "geo"}), encoding="utf-8")
-    ejemplo = os.path.join(ROOT, "skills", "training-data-services", "assets", "case-store-example")
-    shutil.copytree(ejemplo, str(tmp_path / "store"))
+    # plugin-audit-2 T-32: la captura en vivo se retiró; un store antiguo sigue sin tocarse.
+    (tmp_path / "store" / "cases" / "geo-ramp.steep" / "v001").mkdir(parents=True)
+    (tmp_path / "store" / "cases" / "geo-ramp.steep" / "v001" / "metadata.json").write_text("{}", encoding="utf-8")
     antes = _arbol(tmp_path / "store")
     env = env_de(proj, tmp_path)
     for nombre, payload in (("session-context.sh", {"hook_event_name": "SessionStart", "source": "startup",

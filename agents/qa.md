@@ -15,7 +15,6 @@ dependencies:
     - outcome-evals
     - api-contract
     - unit-tests
-    - training-data-services
     - to-pdf                 # el informe de testing/ es solo-local (D4): confluence-publish NO se invoca sobre él
   kits:                      # runner Playwright + guardrail + plantilla + fragmentos compartidos
     - agent-kits/qa

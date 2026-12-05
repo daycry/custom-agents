@@ -2147,8 +2147,7 @@ def test_linea_capacidad_taxonomy_invalida_reporta_fichero_y_campo():
     assert "taxonomy.json" in l["arreglo"]
 
 
-@pytest.mark.parametrize("filename,field", [("taxonomy.json", "categories"),
-                                           ("training.json", "id_prefix")])
+@pytest.mark.parametrize("filename,field", [("taxonomy.json", "categories")])
 def test_config_error_long_absolute_path_keeps_file_and_field(tmp_path, filename, field):
     project = tmp_path / ("project-" + "a" * 80) / ("package-" + "b" * 80)
     project.mkdir(parents=True)
@@ -2405,41 +2404,31 @@ def test_t10_sin_training_json_doctor_no_reporta_nada_de_la_capacidad(tmp_path):
     assert sorted(os.listdir(str(proj))) == antes
 
 
-def test_t10_training_desactivado_con_fichero_es_informativo(tmp_path):
-    proj = proyecto(tmp_path)
-    _training_json(proj, enabled=False, root="../store", id_prefix="geo")
-    [l] = _filas(proj, "training")
-    assert l["estado"] == doctor.INFO and l["detalle"] == "desactivado"
+def test_an_old_training_json_warns_that_the_capability_was_retired_whatever_its_content(tmp_path):
+    for cfg in ({"enabled": False}, {"enabled": True, "root": "../store", "id_prefix": "geo"},
+                {"enabled": True, "root": "../store"}):
+        proj = proyecto(tmp_path / str(len(os.listdir(str(tmp_path)))))
+        ruta = _training_json(proj, **cfg)
+        antes = ruta.read_bytes()
+        [l] = _filas(proj, "training")
+        assert l["estado"] == doctor.AVISO, (cfg, l)
+        assert "retirada" in l["detalle"] and "export-cases.py" in l["arreglo"], l
+        assert ruta.read_bytes() == antes and not (proj.parent / "store").exists()
+        assert doctor.diagnostico(str(proj))["exit"] in (0, 1)
+        assert not [y for x in diag(proj)["bloques"] for y in x["lineas"]
+                    if y["que"] == "training" and y["estado"] == doctor.ERROR]
 
 
-def test_t10_training_activo_informa_recuento_y_dataset_sin_bloquear(tmp_path):
-    proj = proyecto(tmp_path)
-    _training_json(proj, enabled=True, root="../store", id_prefix="geo")
-    v = tmp_path / "store" / "cases" / "ramp.steep" / "v001"
-    ejemplo = os.path.join(ROOT, "skills", "training-data-services", "assets", "case-store-example",
-                           "cases", "ramp.steep", "v002")
-    import shutil
-    shutil.copytree(ejemplo, str(v))
-    (v / "metadata.json").write_text(json.dumps({"case_id": "geo-ramp.steep", "family": "ramp", "variant": "steep",
-                                                  "version": 1, "created_at": "2026-09-23T10:00:00Z",
-                                                  "outcome": "success"}), encoding="utf-8")
-    [l] = _filas(proj, "training")
-    assert l["estado"] == doctor.INFO
-    assert "approved 1" in l["detalle"] and "(1 versiones)" in l["detalle"]
-    assert "dataset: desactualizado" in l["detalle"]
-    assert doctor.diagnostico(str(proj))["exit"] in (0, 1)
-    assert not [x for x in diag(proj)["bloques"] for y in x["lineas"]
-                if y["que"] == "training" and y["estado"] == doctor.ERROR]
-
-
-def test_t10_training_config_invalida_es_error_con_fichero_y_campo(tmp_path):
-    proj = proyecto(tmp_path)
-    ruta = _training_json(proj, enabled=True, root="../store")          # sin id_prefix
-    [l] = _filas(proj, "training")
-    assert l["estado"] == doctor.ERROR
-    assert "training.json" in l["detalle"] and "id_prefix" in l["detalle"]
-    assert "training.json" in l["arreglo"]
-    assert ruta.exists() and not (tmp_path / "store").exists()
+def test_a_retired_capability_row_is_a_sanitized_warning_with_its_own_fix():
+    """Regla GENERICA: `health.estado == "retirada"` -> aviso (nunca error) con el texto `doctor` de la
+    capacidad y el `arreglo` que declara su `health`, saneados como el resto de /doctor."""
+    cap = _cap("vieja", enabled=False, config_path="cfg/vieja.json",
+               health={"estado": "retirada", "arreglo": "usa la nueva\x1b[31m"})
+    cap["doctor"] = "vieja: retirada\u202e"
+    l = doctor._linea_capacidad(".", cap, None, None)
+    assert l["estado"] == doctor.AVISO
+    assert l["detalle"].startswith("vieja: retirada") and "\u202e" not in l["detalle"]
+    assert l["arreglo"].startswith("usa la nueva") and "\x1b" not in l["arreglo"]
 
 
 def test_t10_doctor_py_no_nombra_ninguna_capacidad_concreta():

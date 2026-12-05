@@ -45,7 +45,7 @@ Las cachés de Claude y su registro de marketplace son compartidos por el usuari
 
 El archivador de ledgers mantiene las lecturas acotadas. Su presupuesto predeterminado para `execution-history.md` es 8 MiB; si el histórico crece, se detiene antes de modificarlo y explica cómo ampliarlo explícitamente: `python agent-kits/shared/ledger-archive.py docs/roadmap/<iniciativa> --apply --history-max-bytes 16777216` permite 16 MiB. Se conserva íntegro el contenido anterior y sus enlaces. El máximo admitido es 128 MiB; alcanzar ese límite exige planificar el archivo histórico fuera de esta operación, sin truncarlo ni borrar sus referencias.
 
-La configuración del perfil, los snapshots de commit y las respuestas del diagnóstico tienen un límite explícito de 32 niveles de objetos/listas. Un JSON excesivamente profundo se rechaza con un aviso o un resultado inválido controlado; no se deduce que el perfil lite esté activo por poder decodificar el documento. Simplifica o externaliza esa estructura antes de continuar. El límite de 50 niveles del validador de datos de entrenamiento permanece igual.
+La configuración del perfil, los snapshots de commit y las respuestas del diagnóstico tienen un límite explícito de 32 niveles de objetos/listas. Un JSON excesivamente profundo se rechaza con un aviso o un resultado inválido controlado; no se deduce que el perfil lite esté activo por poder decodificar el documento. Simplifica o externaliza esa estructura antes de continuar.
 
 ## Publicación npm
 

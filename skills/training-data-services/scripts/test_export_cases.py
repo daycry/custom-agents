@@ -128,7 +128,7 @@ def test_only_closed_tasks_of_closed_initiatives_are_exported(tmp_path, monkeypa
     assert t1["brief"]["criterios"] == ["Una fecha con zona se normaliza a UTC.",
                                         "Una fecha inválida da error con el texto recibido."]
     assert "src/fechas.py" in t1["brief"]["archivos"]
-    assert t1["brief"]["verificacion"] == ["`pytest -q tests/test_fechas.py` → verde"]
+    assert t1["brief"]["verificacion"] == ["`pytest -q -k fechas` → verde"]
 
 
 def test_secrets_in_the_ledger_are_redacted_in_the_export(tmp_path, monkeypatch, ec):
@@ -293,12 +293,17 @@ def test_the_diff_references_the_task_commits_with_their_size(tmp_path, monkeypa
     (root / "config.py").write_text("c = 3\n", encoding="utf-8")
     _git(root, "add", "config.py")
     _git(root, "commit", "-q", "-m", "T-01, T-02 (otra): no es de esta iniciativa")
+    (root / "informe.py").write_text("d = 4\n", encoding="utf-8")
+    _git(root, "add", "informe.py")
+    _git(root, "commit", "-q", "-m", "feat(demo): lector e informe (T-02..T-03)")
     casos = _por_tarea(ec.casos(str(root)))
     [commit] = casos["T-01"]["diff"]["commits"]
     assert commit["asunto"] == "T-01 (demo): parser de fechas"
     assert (commit["ficheros"], commit["inserciones"], commit["borrados"]) == (1, 2, 0)
     assert re.fullmatch(r"[0-9a-f]{40}", commit["sha"])
-    assert casos["T-02"]["diff"] == {"commits": []}
+    for tarea in ("T-02", "T-03"):
+        assert [c["asunto"] for c in casos[tarea]["diff"]["commits"]] == ["feat(demo): lector e informe (T-02..T-03)"]
+    assert casos["T-04"]["diff"] == {"commits": []}
 
 
 def test_without_git_the_case_keeps_no_diff_and_says_why(tmp_path, monkeypatch, ec):

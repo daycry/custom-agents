@@ -13,9 +13,9 @@ verificacion: obligatoria
 
 - **Descripción**: Añadir un parser de fechas ISO con zona. Clave de prueba: token=abc123def456ghi789
 - **Estado**: completado
-- **Archivos**: `src/fechas.py`, `tests/test_fechas.py`
+- **Archivos**: `src/fechas.py`, `src/fechas_test.py`
 - **Verificación**:
-  - `pytest -q tests/test_fechas.py` → verde
+  - `pytest -q -k fechas` → verde
 
 **Criterios de aceptación**
 - [x] Una fecha con zona se normaliza a UTC.
@@ -27,7 +27,7 @@ verificacion: obligatoria
 - **Estado**: completado
 - **Archivos**: `src/config.py`
 - **Verificación**:
-  - `pytest -q tests/test_config.py` → verde
+  - `pytest -q -k config` → verde
 
 **Criterios de aceptación**
 - [x] Una clave desconocida se rechaza.
@@ -38,7 +38,7 @@ verificacion: obligatoria
 - **Estado**: completado
 - **Archivos**: `src/informe.py`
 - **Verificación**:
-  - `pytest -q tests/test_informe.py` → verde
+  - `pytest -q -k informe` → verde
 
 **Criterios de aceptación**
 - [x] El CSV conserva el orden de columnas.
@@ -49,7 +49,7 @@ verificacion: obligatoria
 - **Estado**: completado
 - **Archivos**: `src/cli.py`
 - **Verificación**:
-  - `pytest -q tests/test_cli.py` → verde
+  - `pytest -q -k cli` → verde
 
 **Criterios de aceptación**
 - [x] `--help` lista todas las órdenes.

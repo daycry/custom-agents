@@ -31,8 +31,8 @@ Formato: `agent-kits/shared/rationalization-table.md`.
 
 Salida: informe con corpus/revisiones, resultados por caso, faltantes y límites.
 No aprueba memoria, no entrena, no instala runners ni lanza sesiones que generen
-coste externo sin autorización vigente. training-data-services conserva su
-contrato opt-in y la promoción humana; no dupliques su almacenamiento.
+coste externo sin autorización vigente. Los casos cerrados del ciclo los exporta
+training-data-services a posteriori (Gold solo humano); no dupliques ese export.
 
 | Referencia | Cuándo leerla |
 |---|---|

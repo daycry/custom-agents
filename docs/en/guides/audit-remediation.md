@@ -45,7 +45,7 @@ Claude caches and their marketplace registration are shared at user scope. They 
 
 Ledger archival keeps reads bounded. The default budget for `execution-history.md` is 8 MiB; when history grows, it stops before changing it and explains how to increase the explicit budget: `python agent-kits/shared/ledger-archive.py docs/roadmap/<initiative> --apply --history-max-bytes 16777216` allows 16 MiB. Existing content and links are preserved. The ceiling is 128 MiB; reaching it requires planning historical archival outside this operation, without truncating records or removing their references.
 
-Profile configuration, commit snapshots and diagnostic responses have an explicit limit of 32 nested object/list levels. Excessively deep JSON produces a controlled warning or invalid result; successfully decoding a document does not establish that lite is active. Simplify or externalize the structure before continuing. The training-data validator retains its existing 50-level limit.
+Profile configuration, commit snapshots and diagnostic responses have an explicit limit of 32 nested object/list levels. Excessively deep JSON produces a controlled warning or invalid result; successfully decoding a document does not establish that lite is active. Simplify or externalize the structure before continuing.
 
 ## npm publication
 

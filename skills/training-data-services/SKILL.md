@@ -1,104 +1,92 @@
 ---
 name: training-data-services
 description: >
-  Captura casos fuera de Git con esquema validado y ensambla datasets solo con Gold aprobado por
-  humanos. Opt-in; el plugin no decide métricas, no marca Gold ni entrena. Úsala cuando el usuario
-  diga "guarda este intento como caso", "captura casos para entrenar un modelo local", "valida el
-  esquema del caso", "prepara un dataset con los casos aprobados", "activa training-data-services",
-  o al activar la capacidad `training` desde `/setup`.
+  Exporta a posteriori los casos cerrados del ciclo a JSONL determinista: petición, brief, diff como
+  referencia, veredictos de revisión y trayectoria (pasos y herramientas, sin razonamiento) leída de
+  la transcripción local de Claude Code, Codex u OpenCode. Gold opcional por gold.jsonl humano atado al
+  hash del caso. No aprueba, no calcula métricas ni entrena. Úsala cuando el usuario diga "exporta los
+  casos cerrados", "exporta casos para entrenar un modelo", "prepara el dataset de casos del ciclo"
+  o "marca este caso como Gold".
 ---
 
-# training-data-services — casos versionados y dataset Gold, sin saber nada del dominio
+# training-data-services — casos cerrados del ciclo, exportados después
 
-Algunos proyectos repiten tareas con una forma objetiva de medir el éxito y quieren conservar cada
-intento para entrenar después un modelo local más barato. Esta skill da el **mecanismo genérico**:
-esquema del caso, recorder determinista, puerta humana para Gold y ensamblador de dataset. Todo lo
-de dominio (métricas, simulación, herramientas) es del proyecto consumidor.
+Todo lo que un caso de entrenamiento necesita ya existe cuando una tarea se cierra: la petición y
+los criterios en el ledger, el cambio en git, la revisión en su traza y la sesión en la transcripción
+local del runtime. Esta skill lo **exporta después**, sin grabar nada durante el trabajo.
 
-> Regla central: **Gold es siempre una acción humana explícita** y **solo Gold se exporta**. El
-> conocimiento aprobado nunca alimenta hacia atrás al case store (anti-leakage).
+> Regla central: **Gold es siempre una decisión humana** (`gold.jsonl`), atada al contenido del caso;
+> el exportador nunca aprueba ni escribe ese fichero. Nunca sale razonamiento ni texto de la conversación.
 
 ## Cuándo NO usarla
 
-- Para curar o aprobar conocimiento (`docs/knowledge/candidates/`): `knowledge-curator` (esta skill,
-  como mucho, **propone** un caso Gold, `bridge_to_curator`); para publicarlo a un servicio externo: `knowledge-services`.
-- Para calcular una métrica, simular o evaluar semánticamente un resultado: código del proyecto.
+- Para curar o aprobar conocimiento (`docs/knowledge/candidates/`): `knowledge-curator`; para
+  proponer un candidato, el servicio `agent-kits/shared/knowledge-curation.py propose`.
+- Para calcular una métrica de dominio, simular o evaluar un resultado: código del proyecto
+  (`outcome-evals` compara resultados reproducibles).
 - Para lanzar un fine-tuning, servir un modelo o correr un benchmark: siempre fuera del plugin.
-- Sin `training.json` (o con `enabled: false`) no hay nada que hacer: la capacidad está apagada y
-  eso es correcto, no un error.
+- Para capturar casos en vivo: la captura y la capacidad `training` se retiraron en plugin-audit-2
+  T-32 (un `training.json` antiguo solo da un aviso en `/doctor`).
 
-## Piezas
+## Pieza
 
 | Fichero | Qué es |
 |---|---|
-| `scripts/case_schema.py` | Validador stdlib de `training.json` y del caso (exit 0 válido · 1 errores · 2 uso/JSON ilegible). Fuente única de los vocabularios cerrados y del mapeo de `outcome`. |
-| `scripts/case-recorder.py` | Recorder (API importable + CLI `record` · `set-status` · `index` · `list`; todos aceptan `--config <training.json>` y `--project-root <dir>`). Graba cada intento como versión inmutable `cases/<family>.<variant>/v<NNN>/`. La redacción la delega en `agent-kits/shared/redact.py` (fuente única); sin él se niega a grabar. Un caso `corrected` exige que la versión que corrige exista y sea `failure` o `corrected`. |
-| `scripts/dedup.py` | Near-duplicates deterministas (shingles de palabras + Jaccard, sin embeddings ni red; boilerplate por frecuencia documental con 20 casos o más; índice PPJoin, no todos los pares; muestreo por valor declarado por encima de 10⁷ shingles). `shingles` es copia declarada de `code-health` (`agent-kits/shared/copias.json`). |
-| `scripts/dataset-assembler.py` | Ensamblador en dos pasadas en streaming: solo Gold leído de `validation.json` en disco y atado a su contenido (`content_hash`), benchmark por familia COMPLETA declarada con `--benchmark` (sin ella, exit 1), near-duplicates que cruzan excluidos del lado de train, `exports/<export_id>/` con `train.jsonl`/`benchmark.jsonl` (chat, redactados, con procedencia) y `manifest.json` el último; nunca sobrescribe ni borra. Tras cada ensamblado real deja la marca `exports/.ultimo.json` (firma de la entrada); `--estado [--json]`, solo lectura: la frescura sin tope (exit 0/1/2). |
-| `scripts/propose-from-case.py` | Puente opt-in (`bridge_to_curator`): un caso Gold aporta evidencia y solicita `propose` al servicio compartido; no duplica IO, no aprueba ni escribe directamente candidates/approved/legado. |
-| `agent-kits/shared/knowledge-curation.py` + `agent-kits/shared/knowledge-curation-rules.py` | Servicio y reglas de propuesta/persistencia compartidos, requeridos en el cierre del bundle portable. Propose redacta y devuelve ruta/SHA; Curator juzga y solicita apply ligado al SHA. Sin bundle se informa pendiente, sin Write/Edit alternativo. |
-| `assets/` | Plantillas del case store: `training.example.json`, ejemplo completo `case-store-example/` (caso con par fallo → corrección) y `README.md` con la estructura y cada fichero de versión (`metadata.json`, `validation.json`, `cases_index.jsonl`…). Ubicación del case store: fuera de Git y de `docs/knowledge/` (decisión ADR-019 del registro de desarrollo del plugin, que no se distribuye). |
-| Capacidad `training` | Entrada de `agent-kits/shared/capabilities.py`: `deshabilitado` sin fichero, `error` con fichero y campo si la config es inválida, `declarado`/`ok` según exista `root`. Sin red. |
+| `scripts/export-cases.py` | Exportador stdlib. Exit 0 exportado · 1 el destino ya existe (no se toca) · 2 uso, sin `docs/roadmap/`, `gold.jsonl` ilegible o sin `agent-kits/shared/redact.py` (fallo cerrado). |
+| `scripts/fixtures/` | Fixtures sintéticas de los tests: un ledger cerrado y uno abierto, una transcripción por runtime y un `usage-state.json`. |
 
-## Config opt-in — `.claude/knowledge-services/training.json`
-
-| Clave | Obligatoria | Qué es |
-|---|---|---|
-| `version` | sí | `1` |
-| `enabled` | no (`false`) | Activa la capacidad `training` |
-| `root` | si `enabled` | Raíz del case store; la elige el proyecto (relativa a su raíz o absoluta, sin `~`); nunca dentro de `<proyecto>/docs/knowledge/` (resuelto con `realpath`, sin distinguir mayúsculas) |
-| `id_prefix` | si `enabled` | Slug (≤ 32) que prefija el `case_id`: `<id_prefix>-<family>.<variant>` (`family`/`variant` ≤ 64); cambiarlo deja fuera los casos del store: usa otro `root` |
-| `ids` | no | `family_pattern` / `variant_pattern` (regex, sin puntos por defecto) · `version_width` (dígitos de `v<NNN>`, 3 por defecto) |
-| `bridge_to_curator` | no (`false`) | Un caso Gold puede proponerse como candidato a `knowledge-curator` (nunca se aprueba solo) |
-
-Cualquier otra clave se rechaza (salvo `$comment`), para que una errata no pase en silencio.
-
-## Esquema del caso (mapa)
-
-Obligatorios `case_id`, `version`, `family`, `variant`, `request` (literal), `trajectory` (turnos
-`system|user|assistant|tool`, **sin chain-of-thought**), `validation` y `outcome`; `metrics` es opaco
-y `artifacts` solo referencias `{path, hash, kind}`. `validation.status` ∈ `pending · approved ·
-needs_changes · rejected` (`approved` ⇔ `approved_by_human: true`); `outcome` ∈ `success · failure ·
-corrected` (`corrected` exige `supersedes_case`). Detalle, límites y mapeo de `outcome` desde fuentes
-externas (`graphify`): `references/case-schema.md`.
+Usa, por ruta y sin copiarlos, tres scripts de `agent-kits/shared/`: `ledger-lint.py` (parser del
+ledger y de las trazas de revisión), `usage-meter.py` (dónde vive la transcripción de cada runtime) y
+`redact.py` (redacción y anonimización). Sin `ledger-lint.py` o `usage-meter.py`, exit 2.
 
 ## Proceso
 
-1. **Activar**: `training.json` con `enabled: true`, `root` e `id_prefix` (`/setup`, capacidad `training`).
-2. **Validar** antes de escribir: `scripts/case_schema.py config <training.json>` y
-   `case_schema.py case <caso.json> --config <training.json>` (lee `references/case-schema.md`).
-3. **Grabar** cada intento: `scripts/case-recorder.py record <caso.json>`; versión nueva e inmutable,
-   redactada antes de escribir; nunca sobrescribe ni borra.
-4. **Aprobar Gold**, siempre a mano: `set-status <case_id> <versión> approved --approved-by-human`
-   (o `record … --approved-by-human`); sin el flag, rechazo.
-5. **Consultar**: `list` (lee el índice, una caché), `index check` / `index rebuild`. Exit codes,
-   concurrencia, redacción y límites de los pasos 3-5: `references/recorder.md`.
-6. **Ensamblar** el dataset: `scripts/dataset-assembler.py --benchmark <family>[,…] [--dry-run]` →
-   `exports/<export_id>/` (solo Gold, benchmark por familia completa, near-duplicates, manifiesto con
-   hashes). Lee `references/dataset.md` al llegar aquí.
-7. **Proponer** (opcional) un caso Gold al Curator: `scripts/propose-from-case.py <case_id>
-   <versión> --category <KEY>` → servicio `propose` → pending + SHA (`references/dataset.md`).
-   Gold/revisión/QA no aprueban conocimiento; el gate valida contenido y Curator conserva el juicio.
+1. **Exportar**: `python3 <skill>/scripts/export-cases.py --out casos.jsonl [--project-root .]
+   [--iniciativa <slug>]`. El destino se crea en exclusiva: si existe, exit 1 (elige otro nombre).
+2. **Revisar** el JSONL: un caso por línea, en orden de carpeta y de tarea.
+3. **Aprobar Gold** (opcional y humano): por cada caso que sirva de ejemplo, añade a `gold.jsonl`
+   `{"case_id", "content_hash", "approved_by", "approved_at"}` copiando el `content_hash` del export.
+4. **Reexportar con Gold**: `--gold gold.jsonl`. Un caso sale `approved` solo si su `content_hash`
+   ACTUAL coincide; si el caso cambió (ledger, commits o trayectoria), vuelve a `pending`.
 
-## Referencias (bajo demanda)
+## Formato del caso
 
-| Fichero | Léelo al llegar a |
+| Campo | Contenido |
 |---|---|
-| `references/case-schema.md` | Paso 2: esquema completo del caso, reglas de `family`/`variant`, chain-of-thought, mapeo de `outcome`. |
-| `references/recorder.md` | Pasos 3-5: proceso detallado, exit codes (0/1/2/3), semántica de `index check`, redacción, concurrencia y límites declarados. |
-| `references/dataset.md` | Pasos 6-7: dedup, partición anti-leakage, formato del export y del manifiesto, puente al Curator. |
+| `case_id`, `iniciativa`, `tarea`, `titulo` | `<slug>/T-XX`, de las iniciativas con `estado: completado` y sus tareas `completado`. |
+| `request` | La `Descripción` de la tarea. |
+| `brief` | `criterios`, `archivos` y `verificacion` del ledger (los campos que inyecta `task-brief.py`; no el brief renderizado, que depende de la máquina). |
+| `diff` | Referencia acotada, nunca el parche: commits cuyo asunto es `T-XX (<slug>): …` o `tipo(<slug>): … (T-XX..T-YY)`, con `sha`, `asunto`, `ficheros`, `inserciones`, `borrados`, hasta 50 (`commits_omitidos`). Sin git: `null` y `diff_motivo`. |
+| `veredictos` | Cada «Revisión de dos lentes — intento N» que menciona la tarea: `intento`, `estado` y sus `gaps` (`grado`, `gap`, `estado`: corregido · rebatido · pendiente). |
+| `trayectoria` | Una entrada por ventana medida (`usage-state.json`: `<slug>/T-XX` y sus `-fixN`) con `runtime` y `pasos` (`rol`, `tipo`: texto · herramienta · resultado, y el nombre de la `herramienta`). Sin ventana o sin fuente legible: `null` y `trayectoria_motivo`. |
+| `content_hash` | sha256 del caso sin `content_hash` ni `validation`. |
+| `validation` | `{"status": "pending"}` o `{"status": "approved", "approved_by", "approved_at"}`. |
 
-## Degradación
+## Trayectoria por runtime
 
-- Sin `training.json` o con `enabled: false`: la capacidad no existe para el ciclo (CA-01). Inválido:
-  `/doctor` lo informa con fichero y campo; nada se bloquea. Activo: `/doctor` da el recuento por estado
-  y la frescura del dataset (firma de la entrada frente a la marca del último ensamblado, que registra
-  los Gold omitidos: ⚠️ `con_omisiones` hasta corregir la causa y reensamblar (si era transitoria, basta
-  con reensamblar); tope de 2 s, entre ~1 000 y ~2 000 versiones
-  en caliente según la carga, en sistemas de ficheros locales; «PARCIAL» si no llega:
-  `dataset-assembler.py --estado` la verifica sin tope). Sin `python3`: el resto sigue.
+| Runtime | Fuente (solo lectura) | Qué se descarta |
+|---|---|---|
+| Claude Code | `~/.claude/projects/<cwd codificado>/**/*.jsonl` | `thinking`, `redacted_thinking`, texto y entradas de herramienta |
+| Codex | `$CODEX_HOME/sessions/AAAA/MM/DD/rollout-*.jsonl` con `session_meta.cwd` del proyecto | `reasoning`, mensajes `developer`/`system`, eventos |
+| OpenCode | `$XDG_DATA_HOME/opencode/opencode.db` (`session_v2` + `session_message`, `mode=ro`) | partes `reasoning` y texto |
+
+La ventana sale de `.claude/usage-state.json` (`inicio` y `ultimoCierre` de `usage-meter.py`); la
+ruta de la transcripción la calcula el exportador, nunca la `transcriptDir` guardada. Ningún enlace
+simbólico se sigue y nada se lee fuera de la carpeta del runtime. Una transcripción que no está en
+esta máquina deja el caso sin trayectoria y lo dice: no para el export.
+
+## Garantías
+
+- **Determinista**: dos ejecuciones sobre el mismo estado dan los mismos bytes (orden estable, claves
+  ordenadas, sin fecha de ejecución). Una sesión activa o un commit nuevo cambian el caso, y su hash.
+- **Nunca sobrescribe ni borra**: el destino se abre en creación exclusiva; un error antes de
+  escribir no deja fichero.
+- **Redactado**: todo texto pasa por `redact.py` (`redactar` y `anonimizar`: raíz del proyecto, home,
+  usuario y correos).
+- **Sin red, sin hooks**: se ejecuta a demanda; ningún hook lo invoca.
 
 ## Scripts y rutas
 
-Rutas relativas dentro de la skill; desde fuera, `find` sobre las seis raíces de la regla 5 de `docs/CONVENTIONS.md`
-(`-path '*skills/training-data-services'`). Los tests viven junto a los scripts, solo en el repo; sin dependencias.
+Rutas relativas dentro de la skill; desde fuera, `find` sobre las seis raíces de la regla 5 de
+`docs/CONVENTIONS.md` (`-path '*skills/training-data-services'`). Los tests viven junto al script,
+solo en el repo; sin dependencias fuera de la stdlib.

@@ -342,12 +342,10 @@ def lineas_codigo(lines, ext, plazo=None):
 
 # ------------------------------------------------------------------ 1. duplicados
 
-# --8<-- shingles (ventana deslizante) COMPARTIDOS -- REPLICADO LITERAL en skills/code-health/scripts/code-health.py (canonico) y skills/training-data-services/scripts/dedup.py (ADR-016)
 def shingles(unidades, window):
     """Shingles de `window` unidades consecutivas (lineas normalizadas, palabras...), en orden, como
     la PROPIA cadena unida por `\\n` (nunca `hash()`: determinista entre procesos, PYTHONHASHSEED)."""
     return ["\n".join(unidades[k:k + window]) for k in range(len(unidades) - window + 1)]
-# --8<-- fin shingles (ventana deslizante) COMPARTIDOS
 
 
 def _agotado(plazo):

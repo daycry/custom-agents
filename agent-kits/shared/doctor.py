@@ -2048,6 +2048,11 @@ def _linea_capacidad(project, cap, backends_mod, backends_dir, tope_ms=CAPACIDAD
         if isinstance(entrada, _EntradaInvalida):                               # #179
             fichero, detalle = _config_error_parts(cap.get("config_path") or "?", entrada.detalle)
             return linea(ERROR, cap["id"], f"{fichero}: {detalle}", f"corrige `{fichero}`")
+    if estado == "retirada":
+        # Regla GENÉRICA: una capacidad retirada cuya config antigua sigue en el proyecto avisa (nunca ❌)
+        # con su propio texto y el arreglo que declara su `health` (p. ej. el exportador que la sustituye).
+        return linea(AVISO, cap["id"], _sanear_detalle(cap.get("doctor") or "capacidad retirada"),
+                     _sanear_detalle(salud.get("arreglo", "")))
     if not cap.get("enabled"):
         return linea(INFO, cap["id"], "desactivado", "opcional: sigue el `setup_step` del registro si quieres activarla")
     if backends_mod is not None:
