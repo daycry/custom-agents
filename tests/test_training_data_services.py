@@ -594,3 +594,79 @@ def test_187_campos_changelog_de_t01_a_t11_sin_avisos_de_changelog_sync(tmp_path
     avisos = [a for a in json.loads(r.stdout)["avisos"]
               if any(a.startswith(f"{SLUG} {t}:") for t in TAREAS_CHANGELOG_CORTO)]
     assert avisos == [], avisos
+
+
+# ------------------------------------------------------------------ retirada de la captura en vivo
+# La captura en vivo (grabador, esquema, ensamblador, dedup, puente) se retira y la sustituye la
+# exportación a posteriori (`export-cases.py`). Lo que se conserva: cero impacto sin `training.json`,
+# el Knowledge Gate intacto y un aviso (nunca un error) para el proyecto con un `training.json` antiguo.
+
+RETIRADOS = ("case-recorder.py", "case_schema.py", "dataset-assembler.py", "dedup.py", "propose-from-case.py")
+CITAS_DEL_GRABADOR = ("case-recorder", "case_schema", "dataset-assembler", "propose-from-case")
+
+
+def _proyecto_vacio(tmp_path, monkeypatch):
+    home = tmp_path / "usuario"
+    home.mkdir()
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(home))
+    proj = tmp_path / "proj"
+    (proj / ".claude").mkdir(parents=True)
+    return proj
+
+
+def _cargar_cap_doctor():
+    return (_load(os.path.join(SHARED, "capabilities.py"), "capabilities_retirada"),
+            _load(os.path.join(SHARED, "doctor.py"), "doctor_retirada"))
+
+
+def test_a_project_without_training_json_sees_no_training_row_in_doctor(tmp_path, monkeypatch):
+    proj = _proyecto_vacio(tmp_path, monkeypatch)
+    _cap, doc = _cargar_cap_doctor()
+    assert [l for l in doc.bloque_capacidades(None, str(proj))["lineas"] if "training" in l["que"]] == []
+
+
+def test_the_knowledge_gate_capability_is_still_registered_and_healthy(tmp_path, monkeypatch):
+    proj = _proyecto_vacio(tmp_path, monkeypatch)
+    cap, _doc = _cargar_cap_doctor()
+    gate = next(c for c in cap.enumerar(str(proj)) if c["id"] == "knowledge-gate")
+    assert gate["enabled"] is True and gate["health"]["estado"] == "ok"
+
+
+def test_the_live_capture_scripts_are_gone():
+    presentes = [n for n in RETIRADOS if os.path.exists(os.path.join(SCRIPTS, n))]
+    assert presentes == []
+    assert os.path.isfile(os.path.join(SCRIPTS, "export-cases.py"))
+
+
+def test_a_legacy_training_json_gets_a_retirement_warning_pointing_to_the_exporter(tmp_path, monkeypatch):
+    proj = _proyecto_vacio(tmp_path, monkeypatch)
+    d = proj / ".claude" / "knowledge-services"
+    d.mkdir()
+    (d / "training.json").write_text(json.dumps({"version": 1, "enabled": True, "root": "../store",
+                                                 "id_prefix": "demo"}), encoding="utf-8")
+    _cap, doc = _cargar_cap_doctor()
+    filas = [l for l in doc.bloque_capacidades(None, str(proj))["lineas"] if "training" in l["que"]]
+    assert len(filas) == 1, filas
+    [fila] = filas
+    assert fila["estado"] == doc.AVISO, fila
+    assert "retirad" in fila["detalle"] and "export-cases.py" in f"{fila['detalle']} {fila['arreglo']}", fila
+    assert not (tmp_path / "store").exists()
+
+
+def test_setup_doctor_capabilities_and_qa_no_longer_mention_the_recorder():
+    for rel in ("commands/setup.md", "commands/doctor.md", "agent-kits/shared/capabilities.py", "agents/qa.md"):
+        with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+            texto = f.read()
+        assert not [c for c in CITAS_DEL_GRABADOR if c in texto], rel
+    with open(os.path.join(ROOT, "agents", "qa.md"), encoding="utf-8") as f:
+        assert "training-data-services" not in f.read()
+
+
+def test_dev_cycle_dataset_is_closed_as_superseded_with_a_pointer():
+    ruta = os.path.join(ROOT, "docs", "roadmap", "2026-09-16-dev-cycle-dataset", "tasks.md")
+    with open(ruta, encoding="utf-8") as f:
+        texto = f.read()
+    assert re.search(r"^\| \*\*Estado\*\* \| cancelado", texto, re.M), "el ledger sigue abierto"
+    assert "plugin-audit-2" in texto and "T-32" in texto and "export-cases.py" in texto
+    assert not re.search(r"^- \*\*Estado\*\*: borrador", texto, re.M)

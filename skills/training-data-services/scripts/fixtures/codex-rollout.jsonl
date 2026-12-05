@@ -1,0 +1,10 @@
+{"timestamp":"2026-10-01T10:00:00Z","type":"session_meta","payload":{"id":"s1","cwd":"{{PROJECT}}"}}
+{"timestamp":"2026-10-01T10:00:01Z","type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"RAW-CONVERSATION instrucciones del sistema"}]}}
+{"timestamp":"2026-10-01T10:20:00Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"RAW-CONVERSATION lee la config"}]}}
+{"timestamp":"2026-10-01T10:20:01Z","type":"response_item","payload":{"type":"reasoning","summary":[{"type":"summary_text","text":"SECRET-REASONING"}],"encrypted_content":"SECRET-REASONING"}}
+{"timestamp":"2026-10-01T10:20:02Z","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"RAW-CONVERSATION\"]}","call_id":"c1"}}
+{"timestamp":"2026-10-01T10:20:03Z","type":"response_item","payload":{"type":"function_call_output","call_id":"c1","output":"RAW-CONVERSATION salida"}}
+{"timestamp":"2026-10-01T10:20:04Z","type":"response_item","payload":{"type":"custom_tool_call","name":"apply_patch","input":"RAW-CONVERSATION parche","call_id":"c2"}}
+{"timestamp":"2026-10-01T10:20:05Z","type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"c2","output":"RAW-CONVERSATION ok"}}
+{"timestamp":"2026-10-01T10:20:06Z","type":"event_msg","payload":{"type":"token_count","info":null}}
+{"timestamp":"2026-10-01T10:20:07Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"RAW-CONVERSATION hecho"}]}}

@@ -1,0 +1,11 @@
+{
+  "sessions": [
+    {"id": "ses_1", "directory": "{{PROJECT}}"},
+    {"id": "ses_otro", "directory": "{{OTHER}}"}
+  ],
+  "messages": [
+    {"session_id": "ses_1", "type": "user", "data": {"time": {"created": "2026-10-01T10:40:00Z"}, "content": [{"type": "text", "text": "RAW-CONVERSATION exporta a CSV"}]}},
+    {"session_id": "ses_1", "type": "assistant", "data": {"time": {"created": "2026-10-01T10:40:05Z"}, "content": [{"type": "reasoning", "text": "SECRET-REASONING"}, {"type": "tool", "tool": "read", "state": {"input": "RAW-CONVERSATION"}}, {"type": "text", "text": "RAW-CONVERSATION listo"}]}},
+    {"session_id": "ses_otro", "type": "assistant", "data": {"time": {"created": "2026-10-01T10:40:06Z"}, "content": [{"type": "tool", "tool": "write"}]}}
+  ]
+}
