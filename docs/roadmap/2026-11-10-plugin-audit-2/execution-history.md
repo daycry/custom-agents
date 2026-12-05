@@ -3127,3 +3127,42 @@ Lentes: A+B (Opus, contexto fresco; C y D no aplican por `review-lens-select.py 
 | 8 | Minor | La marca `exenta` se busca en todo el texto, no solo en la cabecera | T-34 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `retro-gate.py:179,185`; `roadmap-sync.py:238` |
 
 **Tanda D1 de la Fase 5 cerrada (2026-12-04)** según el criterio del usuario: 0 Critical y 0 Important en el intento 1. T-32 queda a decisión del usuario (conclusión de T-31).
+
+## Archivado 2026-12-05 — Revisión de dos lentes — intento 1: Fase 5 (T-33, T-35) — tanda D2 (T-33, T-35) (bytes sin cambios)
+
+SHA-256 del bloque: `4cc100044135f3f219ef1b90634b5ee22ca1e0e481c25da2476bc6f54a98ef26`.
+
+## Revisión de dos lentes — intento 1: Fase 5 (T-33, T-35) — tanda D2 (T-33, T-35)
+
+**Veredicto del plugin**: gaps (T-33, T-35)
+
+Lentes: A+B+D (Opus, contexto fresco; C no aplica, D por ruta `scripts/export-skills.py` según `review-lens-select.py --base 3f97b66`). `scope-check --base 3f97b66` → exit 0 (109 ficheros, 0 fuera). Diff `3f97b66..5ed752a` + `testing/t35-fusion.md` (copiado por el orquestador). A: los criterios de T-33 y T-35 se cumplen; RED antes de GREEN en ambas; `export-interop --check` → 84 al día; recuentos reales 14 comandos y 31 skills; 551 py + 267 node en verde. B: foto de `merged-pieces.json` igual a `3f97b66` párrafo a párrafo; `REWORDED` exige el texto nuevo literal; instalación vieja + nueva de OpenCode reproducida en scratch. D: sin hallazgos. Resultado: 0 Critical, 2 Important, 6 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Al actualizar una instalación de OpenCode o Codex, el instalador no borra lo retirado: siguen `.opencode/skills/{llm-pipeline,data-collection,confluence-pull}` y `.opencode/commands/roadmap-metrics.md`, y el mismo disparador activa dos piezas | T-35 | corregido (fix1, 572c8bc; test reinstalling opencode/codex retires owned pieces the new bundle no longer ships and keeps foreign or edited files) | `install/install.mjs:1974,2078-2097`; `install/providers.mjs:384,387,527,531`; solo `claude-code --mode copy` retira (`install/modules.mjs:139-146`) |
+| 2 | Important | Dos guías declaradas en T-33 siguen diciendo que lite trabaja «en el hilo actual», contra el preajuste de `subagentes` y `test_native_guardrail_dispatch.py:52`; el PDF de la guía arrastra el error | T-33 | corregido (fix1, 990f08d; test test_guides_describe_lite_as_a_subagents_preset_not_the_current_thread) | `docs/guides/subscription-efficiency.md:216`; `docs/guides/quality-playbook.md:34` |
+| 3 | Minor | La Verificación de T-35 cita `lint_plugin.py --diet-check`, que no existe (es `tests/test_skill_size.py --diet-check`), y la Evidencia no declara las 2 reescrituras de `roadmap-dashboard` | T-35 | corregido (fix1, 2eb64b6) | `tasks.md` T-35 Verificación y Evidencia |
+| 4 | Minor | El criterio «mismos flags efectivos» se marca sin decir que `subagentes` pasa a `true` por diseño | T-33 | corregido (fix1, 2eb64b6) | `tasks.md` T-33 C1; `execution-profile.py:72` |
+| 5 | Minor | El módulo `application-data` queda vacío y sigue en los perfiles `developer` y `full`: `--without application-data` ya no excluye nada y no avisa | T-35 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `agent-kits/shared/modules.json:4-8,134,141` |
+| 6 | Minor | La retirada de `/roadmap-metrics` y de tres skills va en «Changed» y no en «Removed» del CHANGELOG | T-35 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `CHANGELOG.md:27`; `CHANGELOG.es.md` |
+| 7 | Minor | `_live_files` recorre también ficheros sin versionar: el test de referencias vivas depende del árbol local | T-35 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_merged_pieces_keep_their_content.py:131-135` |
+| 8 | Minor | Rojo de Linux previo a la tanda (desde T-10 fix2): `test_un_dir_que_se_sale_de_root_se_rechaza[C:\fuera]`; en POSIX `C:\fuera` es un nombre relativo y el adaptador de prueba lo acepta | T-10 | corregido (fix1, 82c9998+f1cde88; test test_un_dir_que_se_sale_de_root_se_rechaza) | `skills/knowledge-services/scripts/test_adaptador_prueba_contencion.py:55`; `fixtures/adaptador_prueba.py:66-73` |
+
+## Archivado 2026-12-05 — Revisión de dos lentes — intento 2: Fase 5 (T-33, T-35) — verificación del fix1 (T-33, T-35) (bytes sin cambios)
+
+SHA-256 del bloque: `ccf5baacb0e4bb5773fc8b71c883431803bc643f1b3a3fb9f441ccc1514e2525`.
+
+## Revisión de dos lentes — intento 2: Fase 5 (T-33, T-35) — verificación del fix1 (T-33, T-35)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B (Opus, contexto fresco; C y D no aplican según `review-lens-select.py --base c501c46`, pero B revisó la contención de la retirada del instalador como CWE-22/59). `scope-check --base c501c46` → exit 0 (15 ficheros, 0 fuera). Diff `c501c46..176efe9`. A: gaps 1-4 y 8 del intento 1 corregidos con test y RED; los dos tests legados de Codex cambian su expectativa por el gap 1 (siguen comprobando byte a byte los prompts personales y legados); `export-interop --check`, `evals/check.py` y `ledger-lint` → exit 0; diet-check real ejecutado. B: la retirada usa la misma contención que `uninstall` (`regularPath`, `retirarArtefacto`, hash registrado; manifiesto con HMAC), no retira si el plan falla y la poda no sube del destino. `node --test tests/installer.test.mjs` en Windows (A y B): 189 pass, 0 fail, 6 skipped; Linux (implementer): 228 pass, 0 fail; pytest 109 passed. Resultado: 0 Critical, 0 Important, 3 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | `add-backend.md` dice que se rechace «en cualquier SO» un `dir` absoluto con forma Windows; desde f1cde88 el adaptador solo lo rechaza donde no es absoluto | T-10 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `skills/knowledge-services/references/add-backend.md:62-63`; `fixtures/adaptador_prueba.py:75` |
+| 2 | Minor | El id `[C:\fuera]` se citaba con un carácter de control (salto de página) en el Fix1 de T-10, en la Evidencia de T-35 y en la traza del intento 1 | T-10 | corregido por el orquestador (prosa del ledger) | `tasks.md` T-10 Fix1, T-35 Evidencia, traza del intento 1 fila 8 |
+| 3 | Minor | En POSIX se rechaza un `dir` relativo legítimo de forma `x:data` con el mensaje «debe quedar dentro de la raiz» | T-10 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `skills/knowledge-services/scripts/fixtures/adaptador_prueba.py:75` |
+
+**Tanda D2 de la Fase 5 cerrada (2026-12-05)** según el criterio del usuario: 0 Critical y 0 Important en el intento 2. Queda T-32 (tanda D3).
