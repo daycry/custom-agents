@@ -495,12 +495,12 @@ def test_sources_are_opened_once_per_run_not_once_per_window(tmp_path, monkeypat
     monkeypatch.setattr(ec.os, "walk", lambda *a, **k: recorridos.append(1) or real_walk(*a, **k))
     casos = _por_tarea(ec.casos(str(root)))
     assert len(casos["T-02"]["trayectoria"]) == 6
+    claude = {r: n for r, n in aperturas.items() if os.sep + "projects" + os.sep in r}
+    assert len(claude) == 3 and set(claude.values()) == {1}, claude   # 6 ventanas × 3 ficheros: 3 aperturas, no 18
     rollouts = {r: n for r, n in aperturas.items() if "rollout-" in r}
     assert len(rollouts) == 9
     assert max(rollouts.values()) <= 2, rollouts           # cabecera + lectura: crece con M, no con N × M
     assert sum(n for r, n in aperturas.items() if r.endswith("usage-state.json")) == 1
-    claude = {r: n for r, n in aperturas.items() if os.sep + "projects" + os.sep in r}
-    assert len(claude) == 3 and set(claude.values()) == {1}, claude   # 6 ventanas × 3 ficheros: 3 aperturas, no 18
     assert len(conexiones) == 1
     assert len(consultas) == 1, consultas                                # una consulta para las 6 ventanas de OpenCode
     assert len(recorridos) <= 1

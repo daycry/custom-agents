@@ -11,7 +11,9 @@ con `estado: completado`), en el orden de las carpetas y de las tareas:
     (criterios, `Archivos`, `Verificación`), no el brief renderizado (depende de la máquina);
   - `diff`: REFERENCIA acotada, nunca el parche: los commits de la tarea (asunto `T-XX (<slug>): …`
     o `tipo(<slug>): … (T-XX..T-YY)`), con sha, asunto y tamaño (`--shortstat`), en orden
-    cronológico y hasta 50; sin git, `null` y `diff_motivo`;
+    cronológico y hasta 50, con opciones de `git log` FIJAS (sin renombres, myers, sin diff externo:
+    no heredan la configuración de quien exporta); sin git o en un clon superficial (historia
+    recortada), `null` y `diff_motivo`;
   - `veredictos`: las secciones «Revisión de dos lentes — intento N» que mencionan la tarea
     (parser de `ledger-lint.py`), con grado, gap y si quedó corregido, rebatido o pendiente;
   - `trayectoria`: PASOS y HERRAMIENTAS de cada ventana medida de la tarea (`usage-state.json`,
@@ -19,9 +21,10 @@ con `estado: completado`), en el orden de las carpetas y de las tareas:
     el texto de la conversación ni el razonamiento (`thinking`, `reasoning`): solo `rol`, `tipo` y el
     nombre de la herramienta (redactado; uno que no es texto sale como `<desconocida>`). Una ventana
     sin fuente legible sale con `pasos: null` y su `motivo`; una cuya transcripción no tiene ninguna
-    entrada en la ventana (borrada o recortada), con `pasos: []` y su `motivo`; si falta alguna,
-    `trayectoria_motivo` dice cuántas. Sin ventanas o sin ninguna fuente: `null` y el motivo
-    (degrada, nunca para el export).
+    entrada en la ventana (borrada o recortada), con `pasos: []` y su `motivo`; una transcripción
+    ilegible (permiso, marcador de nube) o un runtime sin lector también dejan su `motivo`; si falta
+    alguna, `trayectoria_motivo` dice cuántas. Sin ventanas, con `usage-state.json` ilegible (aviso
+    por stderr) o sin ninguna fuente: `null` y el motivo (degrada, nunca para el export).
 
 Lectores por runtime (rutas de `usage-meter.py`, que es quien las conoce; no se duplican):
   - Claude Code: `~/.claude/projects/<cwd codificado>/**/*.jsonl`;
@@ -29,22 +32,27 @@ Lectores por runtime (rutas de `usage-meter.py`, que es quien las conoce; no se 
   - OpenCode: `$XDG_DATA_HOME/opencode/opencode.db` (sqlite3 de la stdlib, SOLO lectura).
 Cada fuente se lista y se abre UNA vez por ejecución (no una por ventana): `usage-state.json`, el
 directorio de Claude, la cabecera de cada rollout (tras podar por fecha de modificación) y una sola
-conexión y consulta a OpenCode. Nunca se sigue un enlace simbólico ni una junction (ni en `docs/`,
+conexión y consulta a OpenCode (se itera el cursor y solo se decodifica lo que cae en una ventana).
+Nunca se sigue un enlace simbólico ni una junction (ni en `docs/`,
 `docs/roadmap/` y `.claude/` del proyecto ni en las carpetas del runtime), ni la `transcriptDir`
 que guarde el estado (ruta de un tercero). Una línea JSON ilegible o demasiado anidada se salta
 (con aviso por stderr si es por anidamiento).
 
 Gold (opcional): `--gold gold.jsonl`, una línea `{case_id, content_hash, approved_by, approved_at}`
-por caso aprobado. La escribe una PERSONA: este script nunca aprueba ni escribe ese fichero. Un caso
-es `approved` solo si su `content_hash` ACTUAL coincide; si no (o sin entrada), `pending`.
-`content_hash` = sha256 del caso canónico sin `content_hash`, `validation`, `trayectoria` ni
-`trayectoria_motivo`: la trayectoria es local a cada máquina y Gold NO la cubre (un caso aprobado en
-una máquina sigue aprobado en otra que no tenga la transcripción).
+(y, opcional, `trayectoria_hash`) por caso aprobado. La escribe una PERSONA: este script nunca aprueba
+ni escribe ese fichero. Un caso es `approved` solo si su `content_hash` ACTUAL coincide; si no (o sin
+entrada), `pending`. `content_hash` = sha256 del caso canónico sin `content_hash`, `validation`,
+`trayectoria`, `trayectoria_motivo` ni `trayectoria_hash`: cubre lo VERSIONADO (petición, brief,
+diff, veredictos). La trayectoria, local a cada máquina, lleva su propio `trayectoria_hash`; si no
+coincide con el aprobado (o falta), el caso sigue `approved` con `validation.trayectoria: "no
+revisada"` (decisión del usuario, 2026-12-05).
 
-Determinista e independiente de quién exporta: dos ejecuciones sobre el mismo estado dan los mismos
-bytes (orden estable, claves ordenadas, sin fecha de ejecución) y el nombre de la cuenta no se toca
-en el texto. Todo texto exportado pasa por `agent-kits/shared/redact.py` (`redactar`, y `anonimizar`
-SOLO para las rutas de la raíz del proyecto y del home); sin él, exit 2 (fallo cerrado). El destino
+Determinista e independiente de quién y dónde exporta: dos ejecuciones sobre el mismo estado dan los
+mismos bytes (orden estable, claves ordenadas, sin fecha de ejecución), y el `content_hash` no
+depende de la raíz, el home ni la cuenta. Todo texto exportado pasa por `agent-kits/shared/redact.py`
+(`redactar` y los correos de `anonimizar`); las rutas de home, de cualquier máquina, se anonimizan
+por su forma (`C:\\Users\\<x>`, `/home/<x>`, `/Users/<x>`, `/root` → `~`), nunca sustituyendo un
+literal de quien exporta; sin `redact.py`, exit 2 (fallo cerrado). El destino
 se escribe en un temporal del mismo directorio y se crea en exclusiva al final: si existe, exit 1 y
 no se toca; un fallo a mitad no deja ni el destino ni el temporal.
 
@@ -62,6 +70,7 @@ import re
 import secrets
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 from contextlib import closing
@@ -85,7 +94,7 @@ _ASUNTO_RE = re.compile(r"^[^:()]*\((?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)\)!?\s*:")
 _TAREA_RE = re.compile(r"\bT-([0-9]+)(?:\.\.T-([0-9]+))?\b")
 _STAT_RE = re.compile(r"(\d+) (file|insertion|deletion)")
 _VENTANA_RE = re.compile(r"^(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)/(?P<tarea>T-[0-9]+)(?P<fix>-fix[0-9]+)?$")
-_FUERA_DEL_HASH = ("content_hash", "validation", "trayectoria", "trayectoria_motivo")
+_FUERA_DEL_HASH = ("content_hash", "validation", "trayectoria", "trayectoria_motivo", "trayectoria_hash")
 
 
 class SinRedaccion(Exception):
@@ -129,21 +138,43 @@ def _aviso(texto):
     print(f"export-cases: aviso: {texto}", file=sys.stderr)
 
 
-def _limpio(texto, root):
-    """Redacta secretos y anonimiza SOLO las rutas de la raíz y del home (fuente única: `redact.py`).
-    El nombre de la cuenta no se sustituye: casaría con palabras corrientes del texto («root», «test»)
-    y haría que el export dependiera de quién lo ejecuta."""
+# Ruta de un home CUALQUIERA, de la máquina que sea, por su forma (nunca por el home de quien exporta):
+# `C:\Users\<x>`, `C:/Users/<x>`, `/c/Users/<x>`, `/Users/<x>` (incluidos los nombres cortos 8.3
+# `XXXXXX~1`), `/home/<x>` y `/root`. Empieza en un límite de ruta: `docs/home/x`, `http://w/x` o `\w`
+# no casan.
+_COMPONENTE = r"[^\\/\s\"'`<>|:*?()\[\]{},;]+"
+_HOME_RE = re.compile(
+    r"(?<![\w.\-:/\\~])(?:"
+    r"(?:[A-Za-z]:|/[A-Za-z](?=[\\/]))?[\\/]+(?:Users|Documents and Settings)[\\/]+" + _COMPONENTE +
+    r"|/home/" + _COMPONENTE +
+    r"|/root(?![\w.\-~])"
+    r")", re.I)
+
+
+def _limpio(texto, raiz=None):
+    """Redacta secretos (`redact.redactar`), anonimiza las rutas de home por su FORMA (`_HOME_RE` → `~`)
+    y los correos (`redact.anonimizar` sin raíz, home ni usuario). El resultado depende solo del texto:
+    ni la raíz del proyecto (`raiz` se acepta y no se usa: sustituir su literal haría que `/w`
+    corrompiera `\\w` o `http://w/x`) ni el home o la cuenta de quien exporta."""
     red = _mod("redact.py")
     if red is None:
         raise SinRedaccion("no se encuentra agent-kits/shared/redact.py: no se exporta nada sin redactar")
-    return red.anonimizar(red.redactar(texto), root, os.path.expanduser("~"), "")
+    return red.anonimizar(_HOME_RE.sub(red.ANON_HOME, red.redactar(texto)), None, None, "")
+
+
+# Etiquetas de reparse que son un ENLACE (junction y enlace simbólico); un marcador de OneDrive u otra
+# nube también es un reparse point y no es un enlace. `os.lstat().st_reparse_tag` existe en Windows
+# desde Python 3.8 (`Path.is_junction` es 3.12+); fuera de Windows vale 0.
+_REPARSE_ENLACE = (stat.IO_REPARSE_TAG_MOUNT_POINT, stat.IO_REPARSE_TAG_SYMLINK)
 
 
 def _es_enlace(ruta):
+    if os.path.islink(ruta):
+        return True
     try:
-        return os.path.islink(ruta) or Path(ruta).is_junction()
-    except (OSError, AttributeError):
-        return os.path.islink(ruta)
+        return getattr(os.lstat(ruta), "st_reparse_tag", 0) in _REPARSE_ENLACE
+    except (OSError, ValueError):
+        return False
 
 
 def _sin_enlaces(desde, *partes):
@@ -218,14 +249,29 @@ def _tareas_del_asunto(asunto):
     return sorted(ids)
 
 
+# Opciones FIJAS: las cifras no heredan la configuración de quien exporta. Sin detección de renombres
+# (un renombre cuenta como borrado + alta), algoritmo myers, sin diff ni textconv externos, sin
+# `diff.relative`, con el commit raíz y la salida en UTF-8.
+_GIT_FIJO = ("-c", "core.quotepath=false", "-c", "i18n.logOutputEncoding=UTF-8", "-c", "log.showRoot=true",
+             "-c", "diff.relative=false")
+_LOG_FIJO = ("--no-merges", "--reverse", "--no-renames", "--diff-algorithm=myers", "--no-ext-diff",
+             "--no-textconv", "--format=%x1e%H%x1f%s", "--shortstat", "HEAD")
+SUPERFICIAL = "clon superficial: la historia está recortada y el diff saldría incompleto (git fetch --unshallow)"
+
+
+def _git(root, *args):
+    return subprocess.run(["git", "-C", root, *_GIT_FIJO, *args], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=120)
+
+
 def _commits_git(root):
-    """{(slug, T-XX): [commit, …]} en orden cronológico, o (None, motivo) sin git."""
+    """{(slug, T-XX): [commit, …]} en orden cronológico, o (None, motivo) sin git o en un clon superficial."""
     if shutil.which("git") is None:
         return None, "sin git en esta máquina"
     try:
-        r = subprocess.run(["git", "-C", root, "-c", "core.quotepath=false", "log", "--no-merges", "--reverse",
-                            "--format=%x1e%H%x1f%s", "--shortstat", "HEAD"],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+        if _git(root, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
+            return None, SUPERFICIAL
+        r = _git(root, "log", *_LOG_FIJO)
     except (OSError, subprocess.SubprocessError) as e:
         return None, f"git no disponible ({type(e).__name__})"
     if r.returncode != 0:
@@ -328,6 +374,7 @@ class _Ejecucion:
         self.home = self.meter._user_home()
         self.proyecto = self.meter._project_path(root)
         self._ventanas = None
+        self.estado_motivo = None          # por qué no hay ventanas cuando el estado existe y no se lee
         self._indices = {}
         self._filas = {}
         self._de_proyecto = {}
@@ -338,6 +385,22 @@ class _Ejecucion:
             self._ventanas = self._leer_ventanas()
         return self._ventanas.get((slug, tarea), [])
 
+    def intervalos(self, runtime):
+        """Ventanas de `runtime` fusionadas: ([inicios], [fines]) en ms, para filtrar con `bisect`."""
+        fusion = []
+        for ini, fin in sorted((round(w[2].timestamp() * 1000), round(w[3].timestamp() * 1000))
+                               for v in (self._ventanas or {}).values() for w in v if w[1] == runtime):
+            if fusion and ini <= fusion[-1][1]:
+                fusion[-1][1] = max(fusion[-1][1], fin)
+            else:
+                fusion.append([ini, fin])
+        return [a for a, _b in fusion], [b for _a, b in fusion]
+
+    def _ilegible(self, motivo):
+        self.estado_motivo = f".claude/usage-state.json ilegible ({motivo}): ninguna ventana medida se puede leer"
+        _aviso(self.estado_motivo)
+        return {}
+
     def _leer_ventanas(self):
         ruta = _sin_enlaces(self.root, ".claude", "usage-state.json")
         if ruta is None or not ruta.is_file():
@@ -345,10 +408,12 @@ class _Ejecucion:
         try:
             with open(ruta, "rb") as f:
                 estado = _json(f.read(), ".claude/usage-state.json")
-        except OSError:
-            return {}
+        except OSError as e:
+            return self._ilegible(type(e).__name__)
+        if not isinstance(estado, dict):
+            return self._ilegible("no es un objeto JSON legible")
         por_tarea = {}
-        for clave, marca in sorted(estado.items()) if isinstance(estado, dict) else ():
+        for clave, marca in sorted(estado.items()):
             m = _VENTANA_RE.match(clave) if isinstance(clave, str) else None
             if not m or not isinstance(marca, dict):
                 continue
@@ -366,43 +431,52 @@ class _Ejecucion:
 
     # ---- filas de un fichero JSONL (memoizadas por ruta, ordenadas por instante)
     def filas(self, ruta, rel, extraer):
+        """(tiempos, filas) del fichero, o el nombre del error si no se pudo leer (permiso, marcador de
+        OneDrive sin descargar…): el fallo también se memoiza, una vez por ejecución."""
         if ruta not in self._filas:
             filas = []
-            with open(ruta, "rb") as f:
-                for n, linea in enumerate(f):
-                    reg = _json(linea, f"{rel}:{n + 1}")
-                    ts = self.meter._parse_iso(reg.get("timestamp")) if isinstance(reg, dict) \
-                        and isinstance(reg.get("timestamp"), str) else None
-                    if ts is not None:
-                        filas.extend((ts, rel, n, k, paso) for k, paso in enumerate(extraer(reg)))
-            filas.sort(key=lambda f: f[:4])
-            self._filas[ruta] = ([f[0] for f in filas], filas)
+            try:
+                with open(ruta, "rb") as f:
+                    for n, linea in enumerate(f):
+                        reg = _json(linea, f"{rel}:{n + 1}")
+                        ts = self.meter._parse_iso(reg.get("timestamp")) if isinstance(reg, dict) \
+                            and isinstance(reg.get("timestamp"), str) else None
+                        if ts is not None:
+                            filas.extend((ts, rel, n, k, paso) for k, paso in enumerate(extraer(reg)))
+            except OSError as e:
+                self._filas[ruta] = type(e).__name__
+            else:
+                filas.sort(key=lambda f: f[:4])
+                self._filas[ruta] = ([f[0] for f in filas], filas)
         return self._filas[ruta]
 
-    def pasos_en(self, ficheros, inicio, fin, extraer):
-        """Pasos en [inicio, fin] de los ficheros cuya última escritura no es anterior a `inicio`
-        (los demás no pueden tener pasos de la ventana y no se abren)."""
-        filas = []
+    def pasos_en(self, ficheros, inicio, fin, extraer, errores=()):
+        """(pasos en [inicio, fin], errores de lectura) de los ficheros cuya última escritura no es
+        anterior a `inicio` (los demás no pueden tener pasos de la ventana y no se abren)."""
+        filas, errores = [], list(errores)
         for ruta, rel, mtime in ficheros:
             if mtime < inicio.timestamp():
                 continue
-            try:
-                tiempos, todas = self.filas(ruta, rel, extraer)
-            except OSError:
+            leido = self.filas(ruta, rel, extraer)
+            if isinstance(leido, str):
+                errores.append(leido)
                 continue
+            tiempos, todas = leido
             filas.extend(todas[bisect.bisect_left(tiempos, inicio):bisect.bisect_right(tiempos, fin)])
-        return [f[-1] for f in sorted(filas, key=lambda f: f[:4])]
+        return [f[-1] for f in sorted(filas, key=lambda f: f[:4])], errores
 
     def de_proyecto_codex(self, ruta, rel):
+        """True/False si la cabecera del rollout es (o no) del proyecto; el nombre del error si no se lee."""
         if ruta not in self._de_proyecto:
             try:
                 with open(ruta, "rb") as f:
                     primero = _json(f.readline(), rel)
-            except OSError:
-                primero = None
-            self._de_proyecto[ruta] = isinstance(primero, dict) and primero.get("type") == "session_meta" \
-                and isinstance(primero.get("payload"), dict) \
-                and self.meter._project_path(primero["payload"].get("cwd")) == self.proyecto
+            except OSError as e:
+                self._de_proyecto[ruta] = type(e).__name__
+            else:
+                self._de_proyecto[ruta] = isinstance(primero, dict) and primero.get("type") == "session_meta" \
+                    and isinstance(primero.get("payload"), dict) \
+                    and self.meter._project_path(primero["payload"].get("cwd")) == self.proyecto
         return self._de_proyecto[ruta]
 
 
@@ -463,8 +537,16 @@ def leer_codex(ej, inicio, fin):
     if ficheros is None:
         return None
     # poda por fecha ANTES de abrir la cabecera; la cabecera de cada rollout se lee una vez por ejecución
-    propios = [f for f in ficheros if f[2] >= inicio.timestamp() and ej.de_proyecto_codex(f[0], f[1])]
-    return ej.pasos_en(propios, inicio, fin, _pasos_codex)
+    propios, errores = [], []
+    for f in ficheros:
+        if f[2] < inicio.timestamp():
+            continue
+        es = ej.de_proyecto_codex(f[0], f[1])
+        if isinstance(es, str):
+            errores.append(es)          # cabecera ilegible: no se sabe de qué proyecto es
+        elif es:
+            propios.append(f)
+    return ej.pasos_en(propios, inicio, fin, _pasos_codex, errores)
 
 
 def leer_opencode(ej, inicio, fin):
@@ -472,23 +554,29 @@ def leer_opencode(ej, inicio, fin):
         db = _store(ej, "opencode", "opencode.db")
         if db is None or not db.is_file():
             return None
+        inicios, fines = ej.intervalos("opencode")
+        mensajes = []
         try:
             with closing(sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True, timeout=0.25)) as con:
                 con.create_function("project_path", 1, ej.meter._project_path)
-                filas = con.execute("""
+                cursor = con.execute("""
                     SELECT json_extract(m.data, '$.time.created') AS t, m.type, m.data
                     FROM session_v2 AS s JOIN session_message AS m ON m.session_id = s.id
                     WHERE project_path(s.directory) = ?
                     ORDER BY t, m.rowid
-                """, (ej.proyecto,)).fetchall()
+                """, (ej.proyecto,))
+                # se itera el cursor (nunca `fetchall` del proyecto entero) y solo se decodifica lo que
+                # cae en alguna ventana medida de OpenCode: la memoria crece con las ventanas, no con la base
+                for n, (t, tipo, data) in enumerate(cursor):
+                    if not isinstance(t, (int, float)) or isinstance(t, bool):
+                        continue
+                    i = bisect.bisect_right(inicios, t) - 1
+                    if i < 0 or t > fines[i]:
+                        continue
+                    data = _json(data, f"opencode.db mensaje {n + 1}")
+                    mensajes.append((t, _pasos_opencode(tipo, data if isinstance(data, dict) else {})))
         except sqlite3.Error:
             return None
-        mensajes = []
-        for n, (t, tipo, data) in enumerate(filas):
-            if not isinstance(t, (int, float)) or isinstance(t, bool):
-                continue
-            data = _json(data, f"opencode.db mensaje {n + 1}")
-            mensajes.append((t, _pasos_opencode(tipo, data if isinstance(data, dict) else {})))
         return [m[0] for m in mensajes], mensajes
     indice = ej._indice("opencode", construir)
     if indice is None:
@@ -496,51 +584,82 @@ def leer_opencode(ej, inicio, fin):
     tiempos, mensajes = indice
     desde = bisect.bisect_left(tiempos, round(inicio.timestamp() * 1000))
     hasta = bisect.bisect_right(tiempos, round(fin.timestamp() * 1000))
-    return [p for _t, pasos in mensajes[desde:hasta] for p in pasos]
+    return [p for _t, pasos in mensajes[desde:hasta] for p in pasos], []
 
 
 LECTORES = {"claude": leer_claude, "codex": leer_codex, "opencode": leer_opencode}
 
 
+def _ilegibles(errores):
+    n = len(errores)
+    return (f"{n} {'transcripción ilegible' if n == 1 else 'transcripciones ilegibles'} "
+            f"({', '.join(sorted(set(errores)))}: permiso o marcador de nube sin descargar)")
+
+
 def _trayectoria(ej, slug, tarea, limpio):
     ventanas = ej.ventanas(slug, tarea)
     if not ventanas:
-        return None, "sin ventana medida en .claude/usage-state.json"
+        return None, ej.estado_motivo or "sin ventana medida en .claude/usage-state.json"
     out = []
     for clave, runtime, inicio, fin in ventanas:
         entrada = {"ventana": limpio(clave), "runtime": limpio(runtime)}
         lector = LECTORES.get(runtime)
-        pasos = lector(ej, inicio, fin) if lector else None
-        if pasos is None:
-            entrada["pasos"], entrada["motivo"] = None, (SIN_FUENTE if lector else "runtime sin lector")
+        leido = lector(ej, inicio, fin) if lector else None
+        if lector is None:
+            entrada["pasos"], entrada["motivo"] = None, f"runtime sin lector ({entrada['runtime']})"
+        elif leido is None:
+            entrada["pasos"], entrada["motivo"] = None, f"{SIN_FUENTE} ({entrada['runtime']})"
         else:
+            pasos, errores = leido
             entrada["pasos"] = [dict(p, herramienta=limpio(p["herramienta"])[:MAX_HERRAMIENTA])
                                 if p.get("herramienta", DESCONOCIDA) != DESCONOCIDA else p for p in pasos]
-            if not pasos:
+            if errores:
+                entrada["motivo"] = _ilegibles(errores)
+                if not pasos:
+                    entrada["pasos"] = None
+            elif not pasos:
                 entrada["motivo"] = SIN_ENTRADAS
         out.append(entrada)
     if all(e["pasos"] is None for e in out):
-        return None, f"{SIN_FUENTE} (" + ", ".join(sorted({e['runtime'] for e in out})) + ")"
+        return None, "; ".join(sorted({e["motivo"] for e in out}))
     faltan = sum("motivo" in e for e in out)
-    return out, (f"{faltan} de {len(out)} ventanas sin pasos legibles (ver el `motivo` de cada una)"
+    return out, (f"{faltan} de {len(out)} ventanas incompletas o sin pasos (ver el `motivo` de cada una)"
                  if faltan else None)
 
 
 # ------------------------------------------------------------------ casos
 
+def _sha(valor):
+    return hashlib.sha256(json.dumps(valor, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
 def _hash(caso):
-    sin = {k: v for k, v in caso.items() if k not in _FUERA_DEL_HASH}
-    return hashlib.sha256(json.dumps(sin, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return _sha({k: v for k, v in caso.items() if k not in _FUERA_DEL_HASH})
+
+
+def _validacion(caso, e, limpio):
+    """Gold vigente mientras lo VERSIONADO no cambie (`content_hash`). La trayectoria va aparte: si su
+    hash no coincide con el `trayectoria_hash` aprobado (o falta alguno de los dos), el caso sigue
+    `approved` y lo dice con `trayectoria: "no revisada"` (decisión del usuario, 2026-12-05)."""
+    if not e or e["content_hash"] != caso["content_hash"]:
+        return {"status": "pending"}
+    v = {"status": "approved", "approved_by": limpio(e["approved_by"]), "approved_at": limpio(e["approved_at"])}
+    if caso["trayectoria_hash"] is None or e.get("trayectoria_hash") != caso["trayectoria_hash"]:
+        v["trayectoria"] = "no revisada"
+    return v
 
 
 def leer_gold(ruta):
-    """{case_id: entrada} de `gold.jsonl`; las líneas mal formadas se ignoran (no aprueban nada)."""
+    """{case_id: entrada} de `gold.jsonl`; las líneas mal formadas se ignoran (no aprueban nada).
+    `trayectoria_hash` es opcional: uno que no es texto cuenta como ausente."""
     gold = {}
     with open(ruta, "rb") as f:
         for n, linea in enumerate(f):
             e = _json(linea, f"gold.jsonl:{n + 1}")
             if isinstance(e, dict) and all(isinstance(e.get(k), str) and e.get(k)
                                            for k in ("case_id", "content_hash", "approved_by", "approved_at")):
+                if not isinstance(e.get("trayectoria_hash"), str):
+                    e.pop("trayectoria_hash", None)
                 gold[e["case_id"]] = e
     return gold
 
@@ -586,11 +705,9 @@ def casos(root, gold=None, iniciativa=None):
                 if len(lista) > MAX_COMMITS:
                     caso["diff"]["commits_omitidos"] = len(lista) - MAX_COMMITS
             caso["trayectoria"], caso["trayectoria_motivo"] = _trayectoria(ej, slug, t["id"], limpio)
+            caso["trayectoria_hash"] = None if caso["trayectoria"] is None else _sha(caso["trayectoria"])
             caso["content_hash"] = _hash(caso)
-            e = aprobados.get(caso["case_id"])
-            caso["validation"] = ({"status": "approved", "approved_by": _limpio(e["approved_by"], root),
-                                   "approved_at": _limpio(e["approved_at"], root)}
-                                  if e and e["content_hash"] == caso["content_hash"] else {"status": "pending"})
+            caso["validation"] = _validacion(caso, aprobados.get(caso["case_id"]), limpio)
             out.append(caso)
     return out
 

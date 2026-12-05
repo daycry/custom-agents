@@ -45,7 +45,8 @@ ledger y de las trazas de revisión), `usage-meter.py` (dónde vive la transcrip
    [--iniciativa <slug>]`. El destino se crea en exclusiva: si existe, exit 1 (elige otro nombre).
 2. **Revisar** el JSONL: un caso por línea, en orden de carpeta y de tarea.
 3. **Aprobar Gold** (opcional y humano): por cada caso que sirva de ejemplo, añade a `gold.jsonl`
-   `{"case_id", "content_hash", "approved_by", "approved_at"}` copiando el `content_hash` del export.
+   `{"case_id", "content_hash", "approved_by", "approved_at"}` copiando el `content_hash` del export
+   (y, si revisaste la trayectoria, su `trayectoria_hash`).
 4. **Reexportar con Gold**: `--gold gold.jsonl`. Un caso sale `approved` solo si su `content_hash`
    ACTUAL coincide; si el caso cambió (ledger o commits), vuelve a `pending`.
 
@@ -56,11 +57,12 @@ ledger y de las trazas de revisión), `usage-meter.py` (dónde vive la transcrip
 | `case_id`, `iniciativa`, `tarea`, `titulo` | `<slug>/T-XX`, de las iniciativas con `estado: completado` y sus tareas `completado`. |
 | `request` | La `Descripción` de la tarea. |
 | `brief` | `criterios`, `archivos` y `verificacion` del ledger (los campos que inyecta `task-brief.py`; no el brief renderizado, que depende de la máquina). |
-| `diff` | Referencia acotada, nunca el parche: commits cuyo asunto es `T-XX (<slug>): …` o `tipo(<slug>): … (T-XX..T-YY)`, con `sha`, `asunto`, `ficheros`, `inserciones`, `borrados`, hasta 50 (`commits_omitidos`). Sin git: `null` y `diff_motivo`. |
+| `diff` | Referencia acotada, nunca el parche: commits cuyo asunto es `T-XX (<slug>): …` o `tipo(<slug>): … (T-XX..T-YY)`, con `sha`, `asunto`, `ficheros`, `inserciones`, `borrados`, hasta 50 (`commits_omitidos`), con opciones de `git log` fijas (sin renombres, myers, sin diff externo) que no heredan tu configuración. Sin git o en un clon superficial (historia recortada): `null` y `diff_motivo`. |
 | `veredictos` | Cada «Revisión de dos lentes — intento N» que menciona la tarea: `intento`, `estado` y sus `gaps` (`grado`, `gap`, `estado`: corregido · rebatido · pendiente). |
-| `trayectoria` | Una entrada por ventana medida (`usage-state.json`: `<slug>/T-XX` y sus `-fixN`) con `runtime` y `pasos` (`rol`, `tipo`: texto · herramienta · resultado, y el nombre de la `herramienta`, redactado; uno que no es texto sale `<desconocida>`). Ventana sin fuente legible: `pasos: null` y su `motivo`; transcripción presente sin ninguna entrada en la ventana (borrada o recortada): `pasos: []` y su `motivo`; si falta alguna, `trayectoria_motivo` dice cuántas. Sin ventanas o sin ninguna fuente: `null` y `trayectoria_motivo`. |
-| `content_hash` | sha256 del caso sin `content_hash`, `validation`, `trayectoria` ni `trayectoria_motivo`. **Gold no cubre la trayectoria**: es local a cada máquina, así que un caso aprobado en una sigue `approved` en otra sin la transcripción (o con otra). |
-| `validation` | `{"status": "pending"}` o `{"status": "approved", "approved_by", "approved_at"}`. |
+| `trayectoria` | Una entrada por ventana medida (`usage-state.json`: `<slug>/T-XX` y sus `-fixN`) con `runtime` y `pasos` (`rol`, `tipo`: texto · herramienta · resultado, y el nombre de la `herramienta`, redactado; uno que no es texto sale `<desconocida>`). Ventana sin fuente legible: `pasos: null` y su `motivo`; transcripción presente sin ninguna entrada en la ventana (borrada o recortada): `pasos: []` y su `motivo`; transcripción ilegible (permiso, marcador de nube) o runtime sin lector: su `motivo`; si falta alguna, `trayectoria_motivo` dice cuántas. Sin ventanas, con `usage-state.json` ilegible (aviso por stderr) o sin ninguna fuente: `null` y `trayectoria_motivo`. |
+| `content_hash` | sha256 del caso sin `content_hash`, `validation`, `trayectoria`, `trayectoria_motivo` ni `trayectoria_hash`: cubre lo versionado (petición, brief, diff, veredictos). |
+| `trayectoria_hash` | sha256 de la `trayectoria` (`null` sin ella). Un Gold aprobado sigue vigente mientras lo versionado no cambie; si la trayectoria no coincide con el `trayectoria_hash` aprobado (o falta), el caso sigue `approved` pero con `validation.trayectoria: "no revisada"`. |
+| `validation` | `{"status": "pending"}` o `{"status": "approved", "approved_by", "approved_at"}` (+ `"trayectoria": "no revisada"` según la fila anterior). |
 
 ## Trayectoria por runtime
 
@@ -80,14 +82,18 @@ anidada se salta (aviso por stderr): nada de eso para el export.
 
 ## Garantías
 
-- **Determinista e independiente de quién exporta**: dos ejecuciones sobre el mismo estado dan los
-  mismos bytes (orden estable, claves ordenadas, sin fecha de ejecución), con cualquier cuenta y home.
-  Un commit nuevo cambia el caso y su hash; una sesión activa cambia la trayectoria, no el hash.
+- **Determinista e independiente de quién y dónde exporta**: dos ejecuciones sobre el mismo estado
+  dan los mismos bytes (orden estable, claves ordenadas, sin fecha de ejecución), y el `content_hash`
+  es el mismo con cualquier cuenta, home, raíz del proyecto o configuración de git. Un commit nuevo
+  cambia el caso y su hash; una sesión activa cambia la trayectoria y su `trayectoria_hash`, no el
+  `content_hash`.
 - **Nunca sobrescribe ni borra lo ajeno**: escribe en un temporal del mismo directorio y crea el
   destino en exclusiva al final; un fallo a mitad no deja ni el destino ni el temporal.
 - **Redactado**: todo texto exportado (también herramienta, grado, runtime y la aprobación Gold)
-  pasa por `redact.py`: `redactar` y `anonimizar` solo de rutas (raíz del proyecto y home) y
-  correos; el nombre de la cuenta no se sustituye como palabra.
+  pasa por `redact.py` (`redactar` y correos). Las rutas de home de cualquier máquina
+  (`C:\Users\<x>`, también 8.3, `/home/<x>`, `/Users/<x>`, `/root`) se anonimizan a `~` por su forma;
+  nunca se sustituye el literal de la raíz, el home o la cuenta de quien exporta (no toca `\w` ni
+  `http://w/x`).
 - **Sin red, sin hooks**: se ejecuta a demanda; ningún hook lo invoca.
 
 ## Scripts y rutas
