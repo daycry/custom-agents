@@ -7,6 +7,7 @@ y la tarea cambiada; `write` es idempotente por session_id; `latest` respeta n/m
 regenera el README; sin git degrada con aviso; el CLI nunca sale con exit ≠ 0 salvo uso."""
 import contextlib
 import importlib.util
+import inspect
 import json
 import os
 import shutil
@@ -3603,15 +3604,12 @@ def test_con_la_cola_aun_en_atasco_la_captura_pendiente_se_conserva_y_se_avisa(t
     assert any("atasco de E/S" in a for a in st["avisos"]), st["avisos"]
 
 
-def test_una_captura_pendiente_ajena_o_corrupta_por_atasco_se_ignora_sin_borrarla(tmp_path):
+def test_una_captura_pendiente_con_nombre_ajeno_se_ignora_sin_tocarla(tmp_path):
     proj, _ = proyecto(tmp_path, con_git=False)
-    for nombre, cuerpo in (("session-prompts-pendiente-zzzz.json", "{}"),
-                           ("session-prompts-pendiente-0123456789abcdef.json", "no es json"),
-                           ("session-prompts-pendiente-fedcba9876543210.json", json.dumps({"event_id": "0000000000000000"}))):
-        (proj / ".claude" / nombre).write_text(cuerpo, encoding="utf-8")
+    (proj / ".claude" / "session-prompts-pendiente-zzzz.json").write_text("{}", encoding="utf-8")
     r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
     assert r["materializados"] == 0 and not any("atasco" in a for a in r["avisos"]), r
-    assert len(_pendientes_de_captura(proj)) == 3
+    assert (proj / ".claude" / "session-prompts-pendiente-zzzz.json").read_text(encoding="utf-8") == "{}"
 
 
 def test_ante_un_atasco_el_plazo_de_produccion_de_la_e_s_del_journal_sigue_en_5_s(monkeypatch):
@@ -3642,3 +3640,234 @@ def test_sin_carpeta_claude_utilizable_no_hay_capturas_pendientes_por_atasco(tmp
     assert journal._capturas_pendientes(str(tmp_path)) == []                  # sin `.claude/`
     (tmp_path / ".claude").write_text("no es un directorio", encoding="utf-8")
     assert journal._capturas_pendientes(str(tmp_path)) == []                  # `.claude` que no es un directorio
+
+
+# ------------------------------------------------------------------ T-39 fix1: intención escrita por adelantado (write-ahead)
+# El lanzador mata al hijo de SessionEnd a los 0,8 s (Claude Code) o 2,2 s (Codex), mucho antes del plazo de 5 s: el `except` de
+# `capture_end` no llega a correr. Por eso el pendiente se crea ANTES de la E/S lenta y se borra al publicar; si el proceso muere o
+# falla, sobrevive y el `replay` siguiente lo adopta (también cuando la cola ya estaba inicializada y el fallo sube envuelto como
+# `OSError('unsafe outbox publication')`).
+
+def _cola_inicializada(proj):
+    assert journal.capture_end(str(proj), session_end_payload(proj, sid="previa"))      # inicializa la cola de verdad
+    assert outbox_pendientes(proj) and _pendientes_de_captura(proj) == []
+
+
+class _ObEspia:
+    """Envuelve el outbox real; `al_escribir(dir_, clave)` corre justo antes de delegar `escribir`."""
+    def __init__(self, real, al_escribir):
+        self.real, self.al_escribir = real, al_escribir
+
+    def __getattr__(self, name):
+        return getattr(self.real, name)
+
+    def escribir(self, dir_, clave, payload):
+        self.al_escribir(dir_, clave)
+        return self.real.escribir(dir_, clave, payload)
+
+
+def _envelope_pendiente(proj, monkeypatch, sid):
+    """Deja un pendiente VÁLIDO de `sid` (la publicación falla) y devuelve (nombre, envelope)."""
+    real = journal._capture_mod._outbox_mod()
+
+    def falla(*_a):
+        raise OSError("unsafe outbox publication")
+    with monkeypatch.context() as m:
+        m.setattr(journal._capture_mod, "_outbox_mod", lambda: _ObEspia(real, falla))
+        assert journal.capture_end(str(proj), session_end_payload(proj, sid=sid)) is None
+    nombres = [n for n in _pendientes_de_captura(proj)
+               if json.loads((proj / ".claude" / n).read_text(encoding="utf-8"))["session_id"] == sid]
+    assert len(nombres) == 1, f"sin pendiente de {sid}: {_pendientes_de_captura(proj)}"
+    nombre = nombres[0]
+    return nombre, json.loads((proj / ".claude" / nombre).read_text(encoding="utf-8"))
+
+
+def test_atasco_con_la_cola_ya_inicializada_deja_la_captura_pendiente_y_session_start_lo_dice(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _cola_inicializada(proj)
+    _cierre_atascado(proj, monkeypatch)                   # el atasco ocurre dentro de outbox._escribir_atomico
+    assert len(_pendientes_de_captura(proj)) == 1
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert any("atasco de E/S" in a and "de vuelta en la cola" in a for a in r["avisos"]), r["avisos"]
+    assert sorted(e["session_id"] for e in journal.entradas(str(proj))) == ["atascada", "previa"]
+    assert _pendientes_de_captura(proj) == []
+
+
+def test_el_pendiente_existe_antes_de_la_e_s_lenta_y_sobrevive_si_el_proceso_muere(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _cola_inicializada(proj)
+    vistos = []
+
+    class Muerte(BaseException):
+        """Un kill: ni `except (OSError, ValueError)` ni el código de después corren."""
+
+    def muere(_dir, clave):
+        vistos.append(_pendientes_de_captura(proj))
+        raise Muerte()
+    real = journal._capture_mod._outbox_mod()
+    monkeypatch.setattr(journal._capture_mod, "_outbox_mod", lambda: _ObEspia(real, muere))
+    with pytest.raises(Muerte):
+        journal.capture_end(str(proj), session_end_payload(proj, sid="muerta"))
+    monkeypatch.undo()
+    assert len(vistos) == 1 and len(vistos[0]) == 1, vistos      # write-ahead: el pendiente ya estaba al empezar la E/S
+    assert _pendientes_de_captura(proj) == vistos[0]
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert "muerta" in [e["session_id"] for e in journal.entradas(str(proj))], r
+    assert _pendientes_de_captura(proj) == []
+
+
+def test_un_kill_real_del_proceso_a_mitad_de_la_e_s_deja_el_pendiente(tmp_path):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _cola_inicializada(proj)
+    script = tmp_path / "hijo.py"
+    script.write_text(
+        "import importlib.util, os, sys\n"
+        "spec = importlib.util.spec_from_file_location('jc', sys.argv[1])\n"
+        "jc = importlib.util.module_from_spec(spec); spec.loader.exec_module(jc)\n"
+        "real = jc._outbox_mod()\n"
+        "class Ob:\n"
+        "    def __getattr__(self, n): return getattr(real, n)\n"
+        "    def escribir(self, *a): os._exit(137)\n"
+        "jc._outbox_mod = lambda: Ob()\n"
+        "jc.capture_end(sys.argv[2], {'hook_event_name': 'SessionEnd', 'session_id': 'matada', 'reason': 'other', 'cwd': sys.argv[2]})\n"
+        "sys.exit(0)\n", encoding="utf-8")
+    r = subprocess.run([sys.executable, str(script), os.path.join(HERE, "journal-capture.py"), str(proj)],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 137, r.stderr
+    assert len(_pendientes_de_captura(proj)) == 1
+    journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert "matada" in [e["session_id"] for e in journal.entradas(str(proj))]
+    assert _pendientes_de_captura(proj) == []
+
+
+@pytest.mark.parametrize("virgen", [True, False])
+def test_camino_feliz_no_deja_pendiente_aunque_lo_cree_por_adelantado(tmp_path, monkeypatch, virgen):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    if not virgen:
+        _cola_inicializada(proj)
+    vistos = []
+    real = journal._capture_mod._outbox_mod()
+    monkeypatch.setattr(journal._capture_mod, "_outbox_mod",
+                        lambda: _ObEspia(real, lambda *_a: vistos.append(_pendientes_de_captura(proj))))
+    assert journal.capture_end(str(proj), session_end_payload(proj, sid="feliz"))
+    assert len(vistos) == 1 and len(vistos[0]) == 1               # existía durante la E/S...
+    assert _pendientes_de_captura(proj) == []                     # ...y ya no
+
+
+def test_cualquier_fallo_de_publicacion_deja_el_pendiente_sin_comparar_cadenas(tmp_path, monkeypatch, capsys):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _cola_inicializada(proj)
+    _envelope_pendiente(proj, monkeypatch, "fallida")
+    assert "pendiente" in capsys.readouterr().err
+    assert len(_pendientes_de_captura(proj)) == 1
+
+
+def _pendiente_cuarentena(proj):
+    d = proj / ".claude"
+    return sorted(f for f in os.listdir(d) if f.startswith("session-prompts-pendiente-") and ".invalido" in f)
+
+
+_EID_A, _EID_B = "0123456789abcdef", "fedcba9876543210"
+
+
+def _plantar_invalidos(proj):
+    d = proj / ".claude"
+    (d / f"session-prompts-pendiente-{_EID_A}.json").write_bytes(b"")                                       # vacío
+    (d / f"session-prompts-pendiente-{_EID_B}.json").write_text('{"event_id": "fedcba98', encoding="utf-8")  # truncado
+    (d / "session-prompts-pendiente-1111111111111111.json").mkdir()                                          # directorio
+    (d / "session-prompts-pendiente-2222222222222222.json").write_text(json.dumps({"event_id": "0000000000000000"}),
+                                                                       encoding="utf-8")                     # event_id distinto
+    return 4
+
+
+def test_pendientes_invalidos_van_a_cuarentena_con_aviso_y_status_los_cuenta_aparte(tmp_path):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    n = _plantar_invalidos(proj)
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert _pendientes_de_captura(proj) == _pendiente_cuarentena(proj) and len(_pendiente_cuarentena(proj)) == n
+    assert not any(journal.CAPTURA_PENDIENTE_RE.match(f) for f in os.listdir(proj / ".claude"))
+    aviso = [a for a in r["avisos"] if "cuarentena" in a]
+    assert len(aviso) == 1 and os.path.join(".claude", f"session-prompts-pendiente-{_EID_A}.json.invalido") in aviso[0], r["avisos"]
+    assert str(tmp_path) not in aviso[0]
+    st = journal.status(str(proj))
+    assert not any("sin capturar" in a for a in st["avisos"]), st["avisos"]
+    assert any(f"{n} pendiente(s) en cuarentena" in a and ".invalido" in a for a in st["avisos"]), st["avisos"]
+    r2 = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert not any("cuarentena" in a for a in r2["avisos"])                  # una sola vez
+    assert (proj / ".claude" / "session-prompts-pendiente-1111111111111111.json.invalido").is_dir()
+
+
+def test_status_no_da_por_valido_un_pendiente_invalido(tmp_path):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _plantar_invalidos(proj)
+    st = journal.status(str(proj))
+    assert not any("cierre(s) sin capturar" in a for a in st["avisos"]), st["avisos"]
+    assert any("4 pendiente(s) inválido(s)" in a and "journal.py replay" in a for a in st["avisos"]), st["avisos"]
+
+
+def test_un_pendiente_que_es_un_enlace_va_a_cuarentena_sin_tocar_su_destino(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    nombre, env = _envelope_pendiente(proj, monkeypatch, "enlazada")
+    ajeno = tmp_path / "ajeno.json"
+    ajeno.write_text(json.dumps(env), encoding="utf-8")
+    enlace = proj / ".claude" / nombre
+    enlace.unlink()
+    try:
+        os.symlink(ajeno, enlace)
+    except (OSError, NotImplementedError):
+        pytest.skip("sin permiso para crear enlaces simbólicos")
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert any("cuarentena" in a for a in r["avisos"]), r["avisos"]
+    assert ajeno.read_text(encoding="utf-8") == json.dumps(env)              # el destino ajeno, intacto
+    assert os.path.islink(str(enlace) + ".invalido")
+    assert "enlazada" not in [e["session_id"] for e in journal.entradas(str(proj))]
+
+
+def test_guardar_pendiente_no_da_por_guardado_un_pendiente_invalido_con_el_mismo_nombre(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    nombre, env = _envelope_pendiente(proj, monkeypatch, "pisada")
+    path = proj / ".claude" / nombre
+    cm = journal._capture_mod
+    assert cm._guardar_pendiente(str(proj), env) == str(path)                # el mismo cierre: sí está guardado
+    path.write_bytes(b"")
+    assert cm._guardar_pendiente(str(proj), env) is None                     # vacío
+    path.write_text('{"event_id": "', encoding="utf-8")
+    assert cm._guardar_pendiente(str(proj), env) is None                     # truncado
+    path.write_text(json.dumps({**env, "event_id": "0000000000000000"}), encoding="utf-8")
+    assert cm._guardar_pendiente(str(proj), env) is None                     # otro envelope
+    path.unlink()
+    path.mkdir()
+    assert cm._guardar_pendiente(str(proj), env) is None                     # directorio
+
+
+def test_si_el_envelope_ya_esta_publicado_el_pendiente_se_borra_sin_aviso(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    nombre, env = _envelope_pendiente(proj, monkeypatch, "publicada")
+    ob = journal._outbox_mod()
+    ob.escribir(str(proj / ".claude" / "journal"), env["event_id"], env)    # el lanzador mató tras publicar
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert not any("atasco" in a or "de vuelta" in a for a in r["avisos"]), r["avisos"]
+    assert _pendientes_de_captura(proj) == []
+    assert [e["session_id"] for e in journal.entradas(str(proj))] == ["publicada"]
+
+
+def test_la_reposicion_respeta_max_n_y_lo_que_no_cabe_queda_para_el_proximo_arranque(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    for i in range(5):
+        _envelope_pendiente(proj, monkeypatch, f"p{i}")
+    r = journal.replay(str(proj), max_n=2, ia="no")
+    assert len(_pendientes_de_captura(proj)) == 3, r
+    assert any("3" in a and "próximo arranque" in a for a in r["avisos"]), r["avisos"]
+
+
+def test_la_reposicion_respeta_el_presupuesto_de_tiempo(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    for i in range(3):
+        _envelope_pendiente(proj, monkeypatch, f"t{i}")
+    resumen = {"avisos": []}
+    ob = journal._outbox_mod()
+    assert {"inicio", "budget_ms", "max_n"} <= set(inspect.signature(journal._reencolar_capturas_pendientes).parameters)
+    journal._reencolar_capturas_pendientes(str(proj), ob, journal._journal_queue_dir(str(proj)), resumen,
+                                           inicio=time.monotonic() - 10, budget_ms=1)
+    assert len(_pendientes_de_captura(proj)) == 3
+    assert any("3" in a and "próximo arranque" in a for a in resumen["avisos"]), resumen["avisos"]
