@@ -1065,7 +1065,7 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 ## Fase 5 — Alcance y entrenamiento
 
-**Estado**: en-progreso · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
+**Estado**: en-revision · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
 
 ### T-31 — Evaluar training-data-services frente a una exportación a posteriori (sin código)
 
@@ -1094,9 +1094,9 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: `export-cases.py` (nuevo) escribe JSONL determinista de lo cerrado: petición, brief, diff, veredictos y trayectoria. Gold opcional: `gold.jsonl` `{case_id, content_hash, approved_by, approved_at}`. Se retiran los 5 scripts (6.400/11.897 líneas; `dedup.py` solo servía a la partición) y la capacidad `training`.
 - **Decidido por el usuario el 2026-12-04**: «Ejecutar T-32 como (a)»; acepta perder el caso genérico (`testing/evaluacion-training.md` §1).
 - **Changelog**: Casos de entrenamiento a posteriori, sin captura.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 16h · real —
-- **Tiempo IA (ejec.)**: est. 3.5h · real 1.45h (medido: 1.01h + fix1 0.44h)
+- **Tiempo IA (ejec.)**: est. 3.5h · real 3.63h (medido: 1.01h + fix1 0.44h + fix2 2.18h)
 - **Dependencias**: T-31; T-08
 - **Archivos**: `skills/{training-data-services,outcome-evals,code-health}/**`, `agent-kits/shared/{capabilities.py,test_capabilities.py,test_doctor.py,doctor-reference.md,README.md,modules.json,copias.json,capability-catalog.json}`, `commands/{setup,doctor}.md`, `agents/qa.md`, `evals/cases/skill-*.json`, `tests/test_{training_data_services,gold_handoff_additional,ci_skill_suites}.py`, `ci.yml.MANUAL-COPY`, `{CLAUDE,README,README.es,CHANGELOG,CHANGELOG.es}.md`, `docs/{,en/}{README,CONVENTIONS}.md`, `docs/{agents/CONTRACTS,en/reference/doctor}.md`, `docs/roadmap/**`, `interop/**`, `agent-kits/shared/doctor.py`, `tests/test_{console_encoding,hooks_shell,test_names_by_behaviour}.py`, `docs/{,en/}guides/audit-remediation.md`, `docs/{,en/}TOKEN-EFFICIENCY.md` (nota: regla «retirada» genérica en `/doctor`; tests y guías que citaban el grabador; cifra publicada de `doctor-reference.md`)
 - **Runtimes**: lector por formato (Claude jsonl, Codex `~/.codex/sessions`, OpenCode `opencode.db`) sin razonamiento; sin fuente, sin trayectoria.
@@ -1117,6 +1117,10 @@ Evidencia (2026-12-05): GREEN da87f08 + cifras b4652a2. Retira 6.400 l. de códi
 RED (fix1): 16 tests nuevos fallaron por assert contra e46a406 (bytes distintos con otra cuenta, hash con trayectoria, sin `motivo`, `sk-ant` en claro, 40 aperturas por rollout, enlaces seguidos, traceback, parcial) · 2026-12-05 (dbfb4cb).
 
 Fix1 (2026-12-05): GREEN 11bf35a. Cuenta no sustituida (solo rutas); trayectoria fuera del `content_hash` (Gold no la cubre, `SKILL.md`); `motivo` por ventana; herramienta, grado, Gold y runtime redactados. N=40 x M=1.000: 40.261 → 1.262 aperturas, 170 → 60 s en frío y 91 → 1,8 s en caliente. Gate 92,59 % (export-cases 95,06 %). Repo real: 527 casos, idéntico con otra cuenta y HOME; 3.ª exit 1. Detalle: `testing/t32-fix1.md`.
+
+RED (fix2): 16 tests nuevos fallaron por assert contra 8f830b5 (hash con `/w` y HOME, cifras con otra config de git, clon superficial sin motivo, sin `trayectoria_hash`, junction sin `is_junction`, ilegibles sin motivo, runtime sin lector, 42 mensajes decodificados) · 2026-12-05 (13ab184); carga fuera de Windows: rojo por AttributeError, reproducido en Linux, y carpeta del runtime sin permiso: rojo por PermissionError · 2026-12-07 (c00a504, 6fa5b14).
+
+Fix2 (2026-12-07): GREEN 32de4c7, c00a504, 6fa5b14. Homes anonimizados por su forma (nunca el literal de raíz o HOME); `git log` con opciones fijas; clon superficial → `diff: null` + motivo; `trayectoria_hash` y `no revisada` (decisión del usuario); junctions por `st_reparse_tag`; ilegibles, carpeta sin permiso y runtime sin lector con motivo. OpenCode: pico 88,9 → 4,4 MB. Gate 92,97 % (export-cases 96,6 %). Repo real: 527 casos, ×2 idéntico, mismo `content_hash` desde otra raíz/HOME; Linux t23m:ci el mismo hash en los 527 (342 passed). Detalle: `testing/t32-fix2.md`.
 
 ### T-33 — Fusionar los modos lite y subagentes (3.5)
 
@@ -1473,14 +1477,14 @@ Lentes: A+B+C+D (Opus, contexto fresco; C por flujo de `.claude/` en `export-cas
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | El `content_hash` depende de la raíz y el HOME de quien exporta: `anonimizar` sustituye ese literal en el texto (una raíz corta como `/w` corrompe `\w`, `http://w/x`), y las rutas del home de otra máquina salen sin anonimizar | T-32 | pendiente (fix2) | `export-cases.py:139`; `SKILL.md` Garantías |
-| 2 | Important | `git log --shortstat` hereda `diff.renames` y `diff.algorithm` del usuario: otras cifras, otro hash (10 casos) | T-32 | pendiente (fix2) | `export-cases.py:226-227` |
-| 3 | Important | En un clon superficial `git log` sale con rc 0 y deja `diff.commits: []` sin motivo | T-32 | pendiente (fix2) | `export-cases.py:231-245`; `ci.yml.MANUAL-COPY:17` |
-| 4 | Minor | Gold no cubre la trayectoria y no avisa si cambia (decisión del usuario: hash propio y marca «no revisada») | T-32 | pendiente (fix2) | `export-cases.py:88,531-533`; `SKILL.md:62` |
-| 5 | Minor | En Windows con Python 3.9-3.11 se siguen las junctions (`Path.is_junction` es 3.12+; CWE-59) | T-32 | pendiente (fix2) | `export-cases.py:142-146` |
-| 6 | Minor | Lecturas fallidas de la trayectoria silenciadas (permiso, OneDrive) y `usage-state.json` ilegible sin aviso | T-32 | pendiente (fix2) | `export-cases.py:345-349,391-392` |
-| 7 | Minor | Motivo engañoso para un runtime sin lector | T-32 | pendiente (fix2) | `export-cases.py:522-523` |
-| 8 | Minor | OpenCode hace `fetchall` de todo el proyecto: pico ≈ 0,65 × la base | T-32 | pendiente (fix2) | `export-cases.py:478-483` |
-| 9 | Minor | El test de aperturas no fija el N+M de Claude ni de la consulta de OpenCode (un mutante pasa) | T-32 | pendiente (fix2) | `test_export_cases.py:488-493` |
+| 1 | Important | El `content_hash` depende de la raíz y el HOME de quien exporta: `anonimizar` sustituye ese literal en el texto (una raíz corta como `/w` corrompe `\w`, `http://w/x`), y las rutas del home de otra máquina salen sin anonimizar | T-32 | corregido (fix2, 32de4c7; test `test_the_content_hash_is_the_same_from_another_root_and_another_home`) | `export-cases.py:139`; `SKILL.md` Garantías |
+| 2 | Important | `git log --shortstat` hereda `diff.renames` y `diff.algorithm` del usuario: otras cifras, otro hash (10 casos) | T-32 | corregido (fix2, 32de4c7; test `test_git_log_figures_ignore_the_users_rename_and_diff_algorithm_settings`) | `export-cases.py:226-227` |
+| 3 | Important | En un clon superficial `git log` sale con rc 0 y deja `diff.commits: []` sin motivo | T-32 | corregido (fix2, 32de4c7; test `test_a_shallow_clone_says_its_diff_is_incomplete`) | `export-cases.py:231-245`; `ci.yml.MANUAL-COPY:17` |
+| 4 | Minor | Gold no cubre la trayectoria y no avisa si cambia (decisión del usuario: hash propio y marca «no revisada») | T-32 | corregido (fix2, 32de4c7; test `test_a_gold_with_another_or_missing_trajectory_stays_approved_but_marks_it_unreviewed`) | `export-cases.py:88,531-533`; `SKILL.md:62` |
+| 5 | Minor | En Windows con Python 3.9-3.11 se siguen las junctions (`Path.is_junction` es 3.12+; CWE-59) | T-32 | corregido (fix2, 32de4c7; test `test_a_junction_is_detected_without_path_is_junction`) | `export-cases.py:142-146` |
+| 6 | Minor | Lecturas fallidas de la trayectoria silenciadas (permiso, OneDrive) y `usage-state.json` ilegible sin aviso | T-32 | corregido (fix2, 32de4c7; test `test_an_unreadable_transcript_leaves_a_reason_not_a_silent_gap`) | `export-cases.py:345-349,391-392` |
+| 7 | Minor | Motivo engañoso para un runtime sin lector | T-32 | corregido (fix2, 32de4c7; test `test_a_runtime_without_a_reader_says_so_not_that_the_transcript_is_missing`) | `export-cases.py:522-523` |
+| 8 | Minor | OpenCode hace `fetchall` de todo el proyecto: pico ≈ 0,65 × la base | T-32 | corregido (fix2, 32de4c7; test `test_opencode_only_decodes_the_messages_inside_a_window`) | `export-cases.py:478-483` |
+| 9 | Minor | El test de aperturas no fija el N+M de Claude ni de la consulta de OpenCode (un mutante pasa) | T-32 | corregido (fix2, 32de4c7; test `test_sources_are_opened_once_per_run_not_once_per_window`) | `test_export_cases.py:488-493` |
 | 10 | Minor | La caché de pasos guarda la historia entera de cada transcripción durante la ejecución (~120-300 MB con un historial real) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:368-380` |
 | 11 | Minor | `redact.py` (previo al diff) no redacta un token pegado tras `_` o una letra (`mcp__srv__ghp_…`) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) (previo; para nemesis) | `agent-kits/shared/redact.py:45` |
