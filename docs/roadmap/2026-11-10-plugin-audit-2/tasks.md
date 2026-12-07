@@ -1065,7 +1065,7 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 ## Fase 5 — Alcance y entrenamiento
 
-**Estado**: en-progreso · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
+**Estado**: en-revision · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
 
 ### T-31 — Evaluar training-data-services frente a una exportación a posteriori (sin código)
 
@@ -1094,9 +1094,9 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: `export-cases.py` (nuevo) escribe JSONL determinista de lo cerrado: petición, brief, diff, veredictos y trayectoria. Gold opcional: `gold.jsonl` `{case_id, content_hash, approved_by, approved_at}`. Se retiran los 5 scripts (6.400/11.897 líneas; `dedup.py` solo servía a la partición) y la capacidad `training`.
 - **Decidido por el usuario el 2026-12-04**: «Ejecutar T-32 como (a)»; acepta perder el caso genérico (`testing/evaluacion-training.md` §1).
 - **Changelog**: Casos de entrenamiento a posteriori, sin captura.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 16h · real —
-- **Tiempo IA (ejec.)**: est. 3.5h · real 3.63h (medido: 1.01h + fix1 0.44h + fix2 2.18h)
+- **Tiempo IA (ejec.)**: est. 3.5h · real 3.97h (medido: 1.01h + fix1 0.44h + fix2 2.18h + fix3 0.34h)
 - **Dependencias**: T-31; T-08
 - **Archivos**: `skills/{training-data-services,outcome-evals,code-health}/**`, `agent-kits/shared/{capabilities.py,test_capabilities.py,test_doctor.py,doctor-reference.md,README.md,modules.json,copias.json,capability-catalog.json}`, `commands/{setup,doctor}.md`, `agents/qa.md`, `evals/cases/skill-*.json`, `tests/test_{training_data_services,gold_handoff_additional,ci_skill_suites}.py`, `ci.yml.MANUAL-COPY`, `{CLAUDE,README,README.es,CHANGELOG,CHANGELOG.es}.md`, `docs/{,en/}{README,CONVENTIONS}.md`, `docs/{agents/CONTRACTS,en/reference/doctor}.md`, `docs/roadmap/**`, `interop/**`, `agent-kits/shared/doctor.py`, `tests/test_{console_encoding,hooks_shell,test_names_by_behaviour}.py`, `docs/{,en/}guides/audit-remediation.md`, `docs/{,en/}TOKEN-EFFICIENCY.md` (nota: regla «retirada» genérica en `/doctor`; tests y guías que citaban el grabador; cifra publicada de `doctor-reference.md`)
 - **Runtimes**: lector por formato (Claude jsonl, Codex `~/.codex/sessions`, OpenCode `opencode.db`) sin razonamiento; sin fuente, sin trayectoria.
@@ -1121,6 +1121,10 @@ Fix1 (2026-12-05): GREEN 11bf35a. Cuenta no sustituida (solo rutas); trayectoria
 RED (fix2): 16 tests nuevos fallaron por assert contra 8f830b5 (hash con `/w` y HOME, cifras con otra config de git, clon superficial sin motivo, sin `trayectoria_hash`, junction sin `is_junction`, ilegibles sin motivo, runtime sin lector, 42 mensajes decodificados) · 2026-12-05 (13ab184); carga fuera de Windows: rojo por AttributeError, reproducido en Linux, y carpeta del runtime sin permiso: rojo por PermissionError · 2026-12-07 (c00a504, 6fa5b14).
 
 Fix2 (2026-12-07): GREEN 32de4c7, c00a504, 6fa5b14. Homes anonimizados por su forma (nunca el literal de raíz o HOME); `git log` con opciones fijas; clon superficial → `diff: null` + motivo; `trayectoria_hash` y `no revisada` (decisión del usuario); junctions por `st_reparse_tag`; ilegibles, carpeta sin permiso y runtime sin lector con motivo. OpenCode: pico 88,9 → 4,4 MB. Gate 92,97 % (export-cases 96,6 %). Repo real: 527 casos, ×2 idéntico, mismo `content_hash` desde otra raíz/HOME; Linux t23m:ci el mismo hash en los 527 (342 passed). Detalle: `testing/t32-fix2.md`.
+
+RED (fix3): 12 tests nuevos fallaron por assert contra 0d5fe49 (9 formas de home y la cuenta al final de una frase sin anonimizar; cifras con `.git/info/attributes` y `GIT_DIR`; atributos de la copia de trabajo) · 2026-12-07 (9375c18).
+
+Fix3 (2026-12-07): GREEN 992c83e. Homes tras `/` `\` `:` `=`, WSL, UNC y escape JSON; cuenta hasta el separador (espacios, apóstrofos) o el siguiente delimitador; lineal con 2 MB hostiles. `git log` en una vista que solo lee los objetos (atributos de HEAD, sin `GIT_*` ni idioma). Gate 90,14 %. Repo real: 527 casos, cifras y hashes = 0d5fe49; clon con otro HOME y Linux, 527/527 iguales. Detalle: `testing/t32-fix3.md`.
 
 ### T-33 — Fusionar los modos lite y subagentes (3.5)
 
@@ -1497,8 +1501,8 @@ Lentes: A+B+C+D (Opus, contexto fresco; D por ruta según `review-lens-select.py
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | Regresión de anonimización (A, B y C): el lookbehind deja fuera las rutas precedidas de `/`, `\` o `:` (`file:///C:/Users/<x>/…`, `\\?\C:\Users\<x>\…`, `PATH=/opt:/home/<x>`), y `_COMPONENTE` corta en el espacio o el apóstrofo (`C:\Users\John Smith` → `~ Smith`). La versión anterior las anonimizaba; C lo reproduce de extremo a extremo en el `request` exportado (CWE-359) | T-32 | pendiente (fix3 acotado: decisión del usuario, 2026-12-07) | `export-cases.py:145,147,162`; `SKILL.md:93-95` |
-| 2 | Important | Las cifras de `--shortstat` (y con ellas el `content_hash` y Gold) aún dependen de la configuración local: `core.attributesFile` o `.git/info/attributes` con `-diff`, `core.bigFileThreshold`, `diff.ignoreSubmodules`. Es la clase del gap 2 del intento 2, corregida forma a forma | T-32 | pendiente (fix3 acotado: decisión del usuario, 2026-12-07) | `export-cases.py:257-260`; `SKILL.md:87` |
+| 1 | Important | Regresión de anonimización (A, B y C): el lookbehind deja fuera las rutas precedidas de `/`, `\` o `:` (`file:///C:/Users/<x>/…`, `\\?\C:\Users\<x>\…`, `PATH=/opt:/home/<x>`), y `_COMPONENTE` corta en el espacio o el apóstrofo (`C:\Users\John Smith` → `~ Smith`). La versión anterior las anonimizaba; C lo reproduce de extremo a extremo en el `request` exportado (CWE-359) | T-32 | corregido (fix3, 992c83e; test `test_a_home_path_is_anonymized_whatever_precedes_it_or_the_account_contains`) | `export-cases.py:145,147,162`; `SKILL.md:93-95` |
+| 2 | Important | Las cifras de `--shortstat` (y con ellas el `content_hash` y Gold) aún dependen de la configuración local: `core.attributesFile` o `.git/info/attributes` con `-diff`, `core.bigFileThreshold`, `diff.ignoreSubmodules`. Es la clase del gap 2 del intento 2, corregida forma a forma | T-32 | corregido (fix3, 992c83e; test `test_git_figures_ignore_attributes_thresholds_submodule_and_environment_settings`) | `export-cases.py:257-260`; `SKILL.md:87` |
 | 3 | Minor | `re.I` en las formas POSIX cambia rutas web por `~` (`GET /users/me`, `/Home/Index`); determinista, sin fuga | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:146-151` |
 | 4 | Minor | Carpeta del runtime ilegible: `os.walk` sin `onerror` da «sin entradas»; el OSError de `construir` no se memoiza y se relista por ventana (Codex, 3.650 rollouts: 8 ventanas → 123 s); un día ilegible deja sin pasos a todas las ventanas de Codex (con motivo) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:429-432,488,531,611` |
 | 5 | Minor | La raíz ya no se anonimiza (decisión documentada): una raíz fuera del home sale literal y una bajo el home deja ver el resto del camino | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:154-162` |
