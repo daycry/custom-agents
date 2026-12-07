@@ -15,15 +15,31 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# iniciativa, fase, intento de revisión, tarea, gap, hallazgo o mutante en un nombre de test o de fichero:
-# `f4`/`f4fix2`, `t9`/`t100`/`t10fix2`, `fix1`/`fix3b`/`fix18d`, `gap3`/`gap_3`/`gap_a01`/`gap_i2`/`gapt10`/`gaps_1`/`gap_b` (gap con una sola letra),
-# `fase2fix2`, `h45` (hallazgo), `ca22` (criterio), `p5` (sonda, un solo dígito: `p50`/`p95` son percentiles) y
-# `e4a` (mutante, con letra: `e2_e3` son huecos de CONTRACTS y `e2e` es una palabra). `prefix`, `suffix` o
-# `fixture` no casan: `fix` exige dígitos detrás; `gap` exige dígitos o una sola letra (`a_gap_is_reported` es conducta).
-HISTORY = re.compile(
-    r'(?i)(?:^|_)(?:f\d+(?:fix\d*)?|t\d+(?:fix\d*)?|fix\d+[a-z]?|gaps?_?[a-z]?\d+|gap_[a-z]|h\d+|ca\d+|p\d[a-z]?'
-    r'|(?!e2e)e\d+[a-z]|(?:fase|phase)\d+(?:fix\d*)?|intento\d+)(?=_|$|\.)'
-    r'|plugin_?audit')
+# historia en un nombre de test o de fichero: el intento, la tarea, el gap, el hallazgo o el criterio que lo creó. Cada
+# familia es un token entero (entre `_`, el principio, el final o la extensión), así que `prefix`, `fixture`,
+# `a_gap_is_reported`, `fase_cerrada` o `el_primer_intento` no casan. Palabras con dígitos que SÍ son conducta y por eso
+# no casan: `utf8`, `sha256`, `md5`, `base64`, `ipv4`, `x86_64`, `py311`, `v1`, `e2e`, `i18n`, `a11y`, `p50`/`p95`
+# (percentiles), `h1`..`h6` (títulos HTML), `e2_e3`/`e17` (filas de CONTRACTS), `id16`, `exit_2` y los IDs de caso
+# del test-plan de qa (`E2E-01`, `A11Y-01`).
+_HISTORY_FAMILIES = (
+    r'f\d+(?:fix\d*[a-z]?)?',                      # fase o iniciativa: f4, f4fix2, f4fix2b
+    r't\d+[a-z]?(?:fix\d*[a-z]?)?',                # tarea: t9, t100, t45b, t10fix2
+    r'fix_?\d+[a-z]?',                             # ciclo de corrección: fix1, fix3b, fix18d, fix_12
+    r'gaps?_?[a-z]{0,2}\d+', r'gap_[a-z]',         # gap3, gap_3, gap_a01, gap_ab12, gapt10, gaps_1, gap_b
+    r'(?:fase|phase)_?\d+(?:fix\d*)?',             # fase2, fase_3, phase_2, fase2fix2
+    r'intento_?\d+',                               # intento de revisión: intento3, intento_3
+    r'(?:criterio|ca)_?\d+',                       # criterio de aceptación: criterio_2, ca22, CA_15
+    r'h(?:[7-9]|\d{2,})',                          # hallazgo: h7, h45 (h1..h6 son títulos HTML)
+    r'p\d[a-z]?',                                  # sonda: p5, p5a (p50, p95 son percentiles)
+    r'(?!e2e)e\d+[a-z]',                           # mutante: e4a (e2, e17 son filas de CONTRACTS)
+    r'(?!a11y)[abcdnor]\d+(?:[a-z]\d+)?',          # hallazgo de revisión o auditoría: R5, r4a3, B23, N01, A22, c1, d01, o1
+    r'(?:claude|block|fila)\d+',                   # etiqueta de hallazgo: Claude-05, block22, fila14
+    r'qa(?:_?a11y)?\d+',                           # hallazgo de qa: QA2, qa-a11y01 (`A11Y-01` es un ID de test-plan)
+    r'(?:bad|legit|paridad|parity|limite|propiedad|diferencial|differential|failclosed|scan)\d+',  # corpus de un intento
+    r'review_fix(?:es)?',                          # el fichero de las correcciones de una revisión
+    r'plugin_?audit',                              # la iniciativa
+)
+HISTORY = re.compile(r'(?i)(?:^|_)(?:' + '|'.join(_HISTORY_FAMILIES) + r')(?=_|$|\.)')
 
 # raíces que recorre la puerta y directorios que no son tests del repo (datos de prueba, dependencias, cachés)
 SCAN_ROOTS = ('tests', 'agent-kits', 'skills', 'evals')
@@ -37,7 +53,14 @@ NOT_TESTS_CITED = {
     'test_plan_na': ('agent-kits/qa/coverage-check.py', 'clave del --json de coverage-check (fila E1), no un test'),
 }
 
-NODE_TITLE_CALL = re.compile(r'(?<![\w.$])(?:test|it|describe)(?:\.(?:skip|only|todo))?\(')
+# `test(`/`it(`/`describe(`/`suite(` (y `.skip`/`.only`/`.todo`) y `<ctx>.test(`, el subtest de node:test; un `.test(`
+# precedido de `/`, `.` o de un nombre que no es un contexto de test es un `RegExp.test` o un método ajeno
+NODE_TITLE_CALL = re.compile(
+    r'(?<![\w.$/])(?:(?P<recv>[A-Za-z_$][\w$]*)\.)?(?:test|it|describe|suite)(?:\.(?:skip|only|todo))?\(')
+# el primer parámetro del callback de una llamada de test: el contexto con el que se abren subtests (`t.test(…)`)
+NODE_CONTEXT_PARAM = re.compile(
+    r'(?:async\s*)?(?:function\b[\s\w$]*\(\s*(?P<a>[A-Za-z_$][\w$]*)|\(\s*(?P<b>[A-Za-z_$][\w$]*)'
+    r'|(?P<c>[A-Za-z_$][\w$]*)\s*=>)')
 
 
 def _walk(root, pattern):
@@ -67,30 +90,80 @@ def _string_end(text, i):
     return i + 1
 
 
-def _node_titles(text):
-    """The title of every `test(…)`/`it(…)`/`describe(…)`: the literal pieces of its first argument, joined.
+def _skip_balanced(text, i):
+    """Index just past the bracketed group that opens at `text[i]` (strings inside it are skipped whole)."""
+    depth = 0
+    while i < len(text):
+        char = text[i]
+        if char in '\'"`':
+            i = _string_end(text, i)
+            continue
+        if char in '([{':
+            depth += 1
+        elif char in ')]}':
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return i
 
-    `'F001 '+view.id+' …'` gives `F001  …` (the variable parts are dropped, the literal ones kept), so a
-    history token in any literal piece of a built title is still seen."""
-    titles = []
-    for match in NODE_TITLE_CALL.finditer(text):
-        i, depth, pieces = match.end(), 0, []
-        while i < len(text):
-            char = text[i]
-            if char in '\'"`':
-                end = _string_end(text, i)
-                pieces.append(text[i + 1:end - 1])
-                i = end
-                continue
-            if char in '([{':
-                depth += 1
-            elif char in ')]}':
-                if depth == 0:
-                    break
-                depth -= 1
-            elif char == ',' and depth == 0:
+
+def _first_argument(text, i):
+    """The literal pieces of the call argument that starts at `text[i]`, and the index of the `,` or `)` that ends it."""
+    depth, pieces = 0, []
+    while i < len(text):
+        char = text[i]
+        if char in '\'"`':
+            end = _string_end(text, i)
+            pieces.append(text[i + 1:end - 1])
+            i = end
+            continue
+        if char in '([{':
+            depth += 1
+        elif char in ')]}':
+            if depth == 0:
                 break
+            depth -= 1
+        elif char == ',' and depth == 0:
+            break
+        i += 1
+    return pieces, i
+
+
+def _context_param(text, i):
+    """The first parameter of the callback that follows the title (after an optional options object), if any."""
+    if text[i:i + 1] != ',':
+        return None
+    i += 1
+    while i < len(text) and text[i].isspace():
+        i += 1
+    if text[i:i + 1] == '{':
+        i = _skip_balanced(text, i)
+        while i < len(text) and text[i] in ', \t\r\n':
             i += 1
+    match = NODE_CONTEXT_PARAM.match(text, i)
+    return match and (match['a'] or match['b'] or match['c'])
+
+
+def _node_titles(text):
+    """The title of every `test(…)`/`it(…)`/`describe(…)`/`suite(…)` and of every subtest `<ctx>.test(…)`: the literal
+    pieces of its first argument, joined.
+
+    `'F001 '+view.id+' …'` gives `F001  …` (the variable parts are dropped, the literal ones kept), so a history token
+    in any literal piece of a built title is still seen. A `<ctx>.test(…)` is a subtest only when `ctx` is the first
+    parameter of the callback of a test seen before it and its first argument opens with a string: `/re/.test(x)`,
+    `RE.test('x')` and `t.test(scope, …)` are not titles."""
+    titles, contexts = [], set()
+    for match in NODE_TITLE_CALL.finditer(text):
+        start = match.end()
+        while start < len(text) and text[start].isspace():
+            start += 1
+        if match['recv'] and (match['recv'] not in contexts or text[start:start + 1] not in ('\'', '"', '`')):
+            continue
+        pieces, end = _first_argument(text, start)
+        context = _context_param(text, end)
+        if context:
+            contexts.add(context)
         if pieces:
             titles.append(' '.join(pieces))
     return titles
@@ -147,8 +220,7 @@ def _cited_tests(text):
 
 def _k_selectors(text):
     """The `-k` expressions of the commands CONTRACTS cites (quotes stripped)."""
-    return [m.strip('"\'') for span in _backtick_spans(text)
-            for m in re.findall(r'(?:^|\s)-k\s*("[^"]*"|\'[^\']*\'|\S+)', span)]
+    return [m.strip('"\'') for span in _backtick_spans(text) for m in K_SELECTOR.findall(span)]
 
 
 def _node_name_patterns(text):
@@ -170,6 +242,52 @@ def _unresolved_citations(text, defined, titles=frozenset()):
             unresolved.append(name.rstrip('*'))
     unresolved += [pattern for pattern in _node_name_patterns(text)
                    if not any(re.search(pattern, title) for title in titles)]
+    return sorted(unresolved)
+
+
+def _test_index(root=ROOT):
+    """relpath → (the tests it defines, every name a pytest `-k` word can match in it: tests, classes and module)."""
+    index = {}
+    for path in _py_test_files(root):
+        text = path.read_text(encoding='utf-8')
+        tests = set(_py_test_names(text))
+        index[path.relative_to(root).as_posix()] = (
+            tests, tests | set(re.findall(r'^\s*class (\w+)', text, re.M)) | {path.stem, path.name})
+    return index
+
+
+# `path.py::test_x` (a `[param]` suffix cites its base test)
+PATH_NODE = re.compile(r'(?<![\w./-])([\w./-]+\.py)::(test_[A-Za-z0-9_]+)(?:\[[^\]`]*\])?')
+K_SELECTOR = re.compile(r'(?:^|\s)-k\s*("[^"]*"|\'[^\']*\'|\S+)')
+K_OPERATORS = {'and', 'or', 'not'}
+
+
+def _span_scope(span, index):
+    """The files a cited command collects: the `.py` files and directories it names, or every file if it names none."""
+    targets = [word.split('::')[0] for word in K_SELECTOR.sub(' ', span).split() if not word.startswith('-')]
+    targets = [target for target in targets if target.endswith('.py') or target.endswith('/')]
+    if not targets:
+        return list(index)
+    return [rel for rel in index
+            if any(rel == target or (target.endswith('/') and rel.startswith(target)) for target in targets)]
+
+
+def _unresolved_scoped_citations(text, index):
+    """`path.py::test_x` citations whose test is not defined IN that file, and `-k` words (minus `and`/`or`/`not`)
+    that no test, class or module of the files the command collects contains (case-insensitive, as pytest does)."""
+    unresolved = []
+    for span in _backtick_spans(text):
+        for path, name in PATH_NODE.findall(span):
+            if name not in index.get(path, (set(), set()))[0]:
+                unresolved.append(f'{path}::{name}')
+        selectors = K_SELECTOR.findall(span)
+        if not selectors:
+            continue
+        names = [name.casefold() for rel in _span_scope(span, index) for name in index[rel][1]]
+        for selector in selectors:
+            for word in re.findall(r'[A-Za-z0-9_]+', selector.strip('"\'')):
+                if word not in K_OPERATORS and not any(word.casefold() in name for name in names):
+                    unresolved.append(f'-k {word}')
     return sorted(unresolved)
 
 
@@ -212,6 +330,7 @@ def test_the_old_history_named_files_are_gone():
 def test_contracts_cite_existing_tests_and_no_history_selector():
     text = (ROOT / 'docs/agents/CONTRACTS.md').read_text(encoding='utf-8')
     assert _unresolved_citations(text, _defined_tests(), _defined_node_titles()) == []
+    assert _unresolved_scoped_citations(text, _test_index()) == []
     assert _history_citations(text) == []
 
 
@@ -243,9 +362,29 @@ def test_the_history_pattern_catches_gap_and_fix_with_a_letter(name):
     'test_bench_reporta_e2e_p50_informativo', 'test_repo_rules_keep_the_e2_e3_mechanism',
     'test_utf8_sha256_and_ipv4_are_words', 'test_a_gap_is_reported', 'test_the_phase_is_named',
     'test_gaps_are_listed', 'test_fixes_are_counted', 'test_the_gap_between_runs', 'test_fixed_width_rows',
-    'test_en_seco_propone_solo_el_intento_1', 'test_fase_cerrada_archiva_sus_revisiones'])
+    'test_en_seco_propone_solo_el_primer_intento', 'test_fase_cerrada_archiva_sus_revisiones',
+    'test_the_page_has_one_h1_and_h2_to_h6_headings', 'test_md5_base64_and_x86_64_are_words', 'test_py311_and_i18n',
+    'test_aria_label_passes_a11y', 'test_bench_p95_is_informative', 'test_unknown_id16_is_404', 'test_cli_exit_2',
+    'test_el_margen_esta_documentado_en_contracts_e17', 'test_marcador_version2_y_python3', 'test_0o700_directo',
+    'test_la_sonda_x4_extrapola_a_x16', 'test_consola_cp1252_y_utf16', 'test_reviews_are_listed', 'test_review_controller',
+    'test_the_criterio_is_cited', 'test_nowait_hace_un_solo_intento', 'test_a_scan_of_the_tree', 'test_bad_input_is_denied',
+    'test_limite_documentado_bash_lo_ejecuta', 'test_claude_md_states_the_rule', 'test_cache_and_caps'])
 def test_the_history_pattern_spares_behaviour_words(name):
     assert not HISTORY.search(name), name
+
+
+@pytest.mark.parametrize('name', [
+    'test_R5_brief_preserves_x', 'test_r13_failed_turn_x', 'test_r4a3_la_nota_x', 'test_N01_restore_x', 'test_n01_x',
+    'test_review_b23_b2_curator_x', 'test_B1_resume_x', 'test_b45_x', 'test_A22_2_block22_review_header_x',
+    'test_A23_QA4_1_cleanup_x', 'test_c1_curl_x', 'test_d01_reuses_x', 'test_o1_property_x', 'test_Claude06_renderer_x',
+    'test_fila14_preview_x', 'test_x_con_rol_fix_qa_a11y01', 'test_CA_15_aviso_x', 'test_check_cubre_el_criterio_2',
+    'test_non_regression_list_of_intento_3', 'test_en_seco_propone_solo_el_intento_1', 'test_x_cierra_la_fase_6',
+    'test_x_phase_2', 'test_x_fix_12', 'test_x_gap_ab12', 'test_t45b_x', 'test_f4fix2b_x',
+    'test_diferencial12_si_bash_x', 'test_limite7_x', 'test_bad6_x', 'test_legit7_x', 'test_paridad6_x',
+    'test_propiedad7_x', 'test_native_guard_failclosed7.py', 'test_native_guard_parity9.py', 'test_native_guard_scan8.py',
+    'test_guardrail_differential7.py', 'test_knowledge_portability_review_fixes.py'])
+def test_the_history_pattern_catches_review_and_audit_labels(name):
+    assert HISTORY.search(name), name
 
 
 @pytest.mark.parametrize('title, history', [
@@ -256,7 +395,14 @@ def test_the_history_pattern_spares_behaviour_words(name):
     ('F3 installer parses an explicit consumer model config', True),
     ('Windows (fix18, gap 3): el barrido con la raiz MUERTA', True),
     ('process-tree-fix24.test.mjs', True),
+    ('R1 unverified manifest cannot delete external files', True),
+    ('B6 canonical system alias ${alias} remains usable', True),
+    ('Codex command adapters: B22-2 direct legacy uninstall', True),
+    ('el panel viaja con sus assets y Chart.js vendorizado (D-A1)', True),
+    ('Claude-05 Jira JQL keeps label as one quoted literal: ', True),
     ('E2E-01 — la home responde y muestra el título', False),
+    ('A11Y-01 — {{página o flujo}}', False),
+    ('the page keeps one H1 and the A11Y labels', False),
     ('cleanup terminates its launcher tree and settles the pending hook', False),
     ('the cleanup confirmation is 10 s only for OpenCode informational hooks', False),
 ])
@@ -337,3 +483,56 @@ def test_every_non_test_citation_is_cited_and_lives_where_it_says():
         assert reason and f'`{name}`' in text, name
         assert name in (ROOT / rel).read_text(encoding='utf-8'), (name, rel)
         assert name not in _defined_tests(), name
+
+
+def test_a_subtest_and_a_suite_are_titles_and_a_regexp_test_is_not():
+    source = ("test('parent', async (t) => {\n"
+              "  await t.test('child one', () => {})\n"
+              "  await t.test(scope, () => {})\n"
+              "  if (/^x$/i.test('regex literal')) {}\n"
+              "  if (RE.test('constant regex')) {}\n"
+              "  assert.ok(re.test(value) && other.test('not a context'))\n"
+              "})\n"
+              "suite('a suite', () => { it('in suite', {skip}, async t2 => { await t2.test('grandchild') }) })\n"
+              "describe('group', function (ctx) { ctx.test(`ctx child`) })\n")
+    assert _node_titles(source) == ['parent', 'child one', 'a suite', 'in suite', 'grandchild', 'group', 'ctx child']
+
+
+def test_a_subtest_title_with_history_is_an_offender_and_a_regexp_test_is_not(tmp_path):
+    (tmp_path / 'tests').mkdir()
+    (tmp_path / 'tests' / 'x.test.mjs').write_text(
+        "test('parent', async (t) => { await t.test('fix3 child', () => {}); /r1/.test('R1 literal') })\n"
+        "suite('B6 suite', () => {})\n", encoding='utf-8')
+    assert _history_offenders(tmp_path) == ['tests/x.test.mjs::fix3 child', 'tests/x.test.mjs::B6 suite']
+
+
+def test_a_path_citation_must_name_a_test_of_that_file():
+    text = (ROOT / 'docs/agents/CONTRACTS.md').read_text(encoding='utf-8')
+    real = 'tests/test_knowledge_services.py::test_el_contrato_de_adaptador_documenta_consultar'
+    assert real in text
+    index = _test_index()
+    assert _unresolved_scoped_citations(text, index) == []
+    moved = 'tests/test_knowledge_router.py::test_el_contrato_de_adaptador_documenta_consultar'
+    assert _unresolved_scoped_citations(text.replace(real, moved), index) == [moved]
+    index = {'tests/test_a.py': ({'test_x'}, {'test_x', 'test_a', 'test_a.py'}),
+             'tests/test_b.py': ({'test_y'}, {'test_y', 'test_b', 'test_b.py'})}
+    assert _unresolved_scoped_citations('`tests/test_a.py::test_x[case-1]`', index) == []
+    assert _unresolved_scoped_citations('`tests/test_a.py::test_y`', index) == ['tests/test_a.py::test_y']
+    assert _unresolved_scoped_citations('`tests/test_z.py::test_x`', index) == ['tests/test_z.py::test_x']
+
+
+def test_every_k_word_must_select_a_test_of_the_files_the_command_collects():
+    text = (ROOT / 'docs/agents/CONTRACTS.md').read_text(encoding='utf-8')
+    index = _test_index()
+    for real, dead in (('-k fase_lente_a`', '-k fase_lente_inexistente`'), ('-k knowledge`', '-k sin_tal_conducta`'),
+                       ('-k panel_json`', '-k panel_yaml`')):
+        assert real in text, real
+        assert _unresolved_scoped_citations(text.replace(real, dead), index) == [dead[:-1]], dead
+    index = {'tests/test_a.py': ({'test_router_x'}, {'test_router_x', 'TestGroup', 'test_a', 'test_a.py'}),
+             'tests/test_b.py': ({'test_only_in_b'}, {'test_only_in_b', 'test_b', 'test_b.py'}),
+             'skills/s/test_c.py': ({'test_c_x'}, {'test_c_x', 'test_c', 'test_c.py'})}
+    assert _unresolved_scoped_citations('`pytest -k "ROUTER and not group or test_a" tests/test_a.py`', index) == []
+    assert _unresolved_scoped_citations('`pytest -k only_in_b tests/test_a.py`', index) == ['-k only_in_b']
+    assert _unresolved_scoped_citations('`pytest -k only_in_b tests/`', index) == []
+    assert _unresolved_scoped_citations('`pytest -k c_x tests/`', index) == ['-k c_x']
+    assert _unresolved_scoped_citations('`pytest -k c_x`', index) == []
