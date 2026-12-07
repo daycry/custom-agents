@@ -7,10 +7,10 @@ movimientos de `refs/heads/*` como clase. Punto 2: subcomandos que destruyen y o
 import pytest
 
 from test_guardrail_differential import necesita_bash
-from test_guardrail_fix12 import gc
-from test_guardrail_fix16 import _git, ejecuta_git, repo  # noqa: F401  (`repo` es un fixture)
-from test_guardrail_fix17 import _ejecutar17
-from test_guardrail_fix18_corpus import (CODIGO18, DESTRUYEN18, EN_OTRO_DIRECTORIO18, LIMITE18, MUEVEN_RAMAS18, PERMITIDAS18, RAMA_COMO_RUTA18)
+from test_guardrail_delimitacion_ansi_c_y_coste_lineal import gc
+from test_guardrail_git_en_cualquier_posicion import _git, ejecuta_git, repo  # noqa: F401  (`repo` es un fixture)
+from test_guardrail_reanclaje_y_rama_por_lista_blanca import _ejecutar17
+from test_guardrail_rama_sin_ambiguedad_de_ruta_corpus import (CODIGO18, DESTRUYEN18, EN_OTRO_DIRECTORIO18, LIMITE18, MUEVEN_RAMAS18, PERMITIDAS18, RAMA_COMO_RUTA18)
 
 
 def _id(o):

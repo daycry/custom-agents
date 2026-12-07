@@ -160,7 +160,7 @@ def test_git_operaciones_no_destructivas_siguen_permitidas(cmd):
     assert decide(bash(cmd)) is None, cmd
 
 
-def test_fix1_evasiones_git_refspec_mas_shell_c_y_rm_punto():
+def test_evasiones_git_refspec_mas_shell_c_y_rm_punto():
     # (2a) refspec con `+` = force
     assert decide(bash("git push origin +main"))
     assert decide(bash("git push origin main")), "fix24 (lista blanca): solo se empuja la rama actual; `origin main` empuja la rama local `main`"
@@ -182,7 +182,7 @@ def test_fix1_evasiones_git_refspec_mas_shell_c_y_rm_punto():
     assert decide(bash("rm -rf ./dist")) is None and decide(bash("rm -rf .cache")) is None
 
 
-def test_fix1_normpath_resuelve_dotdot_sin_falsos_positivos():
+def test_normpath_resuelve_dotdot_sin_falsos_positivos():
     # (3) `..` hacia fuera de docs/roadmap → NO es roadmap (antes: deny falso)
     assert decide(write("docs/roadmap/x/../../src/a.py")) is None
     assert gc.normalize_path("docs/roadmap/x/../../src/a.py", PROJ) == "docs/src/a.py"
@@ -516,7 +516,7 @@ def test_memory_scope_does_not_match_other_project_docs():
     "git -c alias.wipe='reset --hard' wipe", "git -c alias.x=status x",
     "git --config-env=alias.x=V x", "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.x GIT_CONFIG_VALUE_0=status git x",
 ])
-def test_fix1_formas_equivalentes_destructivas_se_deniegan(cmd):
+def test_formas_equivalentes_destructivas_se_deniegan(cmd):
     assert decide(bash(cmd)), cmd
 
 
@@ -525,7 +525,7 @@ def test_fix1_formas_equivalentes_destructivas_se_deniegan(cmd):
     "git push -u origin feature/x", "git clean -n", "git clean --dry-run", "git clean --dr -f",
     "git -c core.quotepath=false status", "git -c color.ui=never log --oneline",
 ])
-def test_fix1_formas_no_destructivas_siguen_permitidas(cmd):
+def test_formas_no_destructivas_siguen_permitidas(cmd):
     assert decide(bash(cmd)) is None, cmd
 
 
@@ -561,7 +561,7 @@ def test_fix1_formas_no_destructivas_siguen_permitidas(cmd):
     "git branch -D x", "git branch -df x", "git branch -fd x", "git branch -d -f x",
     "git branch --delete --force x", "git branch --del --forc x", "git branch -d --force x",
 ])
-def test_fix2_guardarrail_cerrado_por_diseno_deniega(cmd):
+def test_guardarrail_cerrado_por_diseno_deniega(cmd):
     assert decide(bash(cmd)), cmd
 
 
@@ -577,7 +577,7 @@ def test_fix2_guardarrail_cerrado_por_diseno_deniega(cmd):
     "git --no-pager log --oneline", "git -P status",
     "git --literal-pathspecs status", "git --exec-path",
 ])
-def test_fix2_formas_legitimas_siguen_permitidas(cmd):
+def test_reset_push_clean_simulado_y_config_de_lectura_siguen_permitidos(cmd):
     assert decide(bash(cmd)) is None, cmd
 
 
@@ -610,7 +610,7 @@ def test_fix2_formas_legitimas_siguen_permitidas(cmd):
     "git branch -f main HEAD~1", "git branch --force feature/x HEAD", "git branch -M viejo nuevo",
     "git branch -C a b", "git branch -fM a b", "git update-ref -d refs/heads/x", "git update-ref --stdin",
 ])
-def test_fix3_guardarrail_lista_blanca_y_analisis_real_deniega(cmd):
+def test_guardarrail_lista_blanca_y_analisis_real_deniega(cmd):
     assert decide(bash(cmd)), cmd
 
 
@@ -635,12 +635,12 @@ def test_fix3_guardarrail_lista_blanca_y_analisis_real_deniega(cmd):
     "git -C /r status", "git -P log", "git --no-pager log", "git --no-optional-locks status",
     "git --paginate log", "git --literal-pathspecs status", "git -C /r -c user.name=x commit -m y",
 ])
-def test_fix3_formas_legitimas_permitidas(cmd):
+def test_lista_blanca_de_config_entorno_y_opciones_globales_permitida(cmd):
     assert decide(bash(cmd)) is None, cmd
 
 
 
-def test_fix3_gap8_docs_describen_lista_blanca_y_que_no_es_sandbox():
+def test_docs_describen_lista_blanca_y_que_no_es_sandbox():
     """Revisión intento 3 (gap 8): docstring, prompt, doc del implementer y FLOWS ES/EN
     describen la lista blanca real y dicen que el guardarraíl no es un sandbox."""
     root = os.path.dirname(os.path.dirname(HERE))
@@ -834,7 +834,7 @@ def test_la_fuerza_en_un_cluster_se_sigue_denegando(cmd):
     "git checkout ':'",
     "git checkout ~+",
 ])
-def test_fix2_pathspec_no_literal_se_deniega(cmd):
+def test_pathspec_no_literal_se_deniega(cmd):
     razon = decide(bash(cmd), branch="feature/x")
     assert razon and "descarta" in razon, (cmd, razon)
 
@@ -856,11 +856,11 @@ def test_fix2_pathspec_no_literal_se_deniega(cmd):
     "git restore --staged ~+",
     "git restore --patch",
 ])
-def test_fix2_formas_acotadas_siguen_permitidas(cmd):
+def test_formas_acotadas_siguen_permitidas(cmd):
     assert decide(bash(cmd), branch="feature/x") is None, cmd
 
 
-def test_fix2_ruta_que_sale_del_directorio_actual_pero_queda_en_el_proyecto(tmp_path, monkeypatch):
+def test_ruta_que_sale_del_directorio_actual_pero_queda_en_el_proyecto(tmp_path, monkeypatch):
     """`../otro.py` desde un subdirectorio: dentro del proyecto y no es la raíz → permitido; `..` (la raíz),
     `../..` (fuera del proyecto) y `.` (el directorio actual) → denegados."""
     sub = tmp_path / "sub"
@@ -881,13 +881,13 @@ INCOMPLETAS = ["git checkout .\\", "git restore .\\", "git checkout HEAD -- .\\"
 
 
 @pytest.mark.parametrize("cmd", INCOMPLETAS)
-def test_fix3_gap1_orden_git_incompleta_falla_cerrado(cmd):
+def test_orden_git_incompleta_falla_cerrado(cmd):
     razon = decide(bash(cmd), branch="feature/x")
     assert razon, cmd
 
 
 @pytest.mark.parametrize("cmd", INCOMPLETAS)
-def test_fix3_gap1_orden_git_incompleta_de_punta_a_punta_por_el_hook(cmd, tmp_path):
+def test_orden_git_incompleta_de_punta_a_punta_por_el_hook(cmd, tmp_path):
     code, out, _ = run_cli(json.dumps(bash(cmd)), str(tmp_path), {"CLAUDE_AGENT_NAME": "implementer"})
     assert code == 0
     d = json.loads(out)["hookSpecificOutput"]
@@ -895,7 +895,7 @@ def test_fix3_gap1_orden_git_incompleta_de_punta_a_punta_por_el_hook(cmd, tmp_pa
 
 
 @pytest.mark.parametrize("cmd", ["echo hola\\", 'echo "sin cerrar', "ls src\\"])
-def test_fix3_gap1_orden_incompleta_sin_git_ni_cambio_de_base_no_se_deniega(cmd):
+def test_orden_incompleta_sin_git_ni_cambio_de_base_no_se_deniega(cmd):
     assert decide(bash(cmd), branch="feature/x") is None, cmd
 
 
@@ -905,7 +905,7 @@ def test_fix3_gap1_orden_incompleta_sin_git_ni_cambio_de_base_no_se_deniega(cmd)
     "cd .. && git restore proj", "cd .. ; git restore proj", "pushd .. && git restore proj",
     "(cd .. && git restore f)", "cd .. || git restore f",
 ])
-def test_fix3_gap3_cambio_de_base_deniega_restauracion(cmd):
+def test_cambio_de_base_deniega_restauracion(cmd):
     razon = decide(bash(cmd), branch="feature/x")
     assert razon and "base" in razon, (cmd, razon)
 
@@ -915,11 +915,11 @@ def test_fix3_gap3_cambio_de_base_deniega_restauracion(cmd):
     "pushd sub && git diff", "(cd sub && git log)", "env -C sub ls", "git -C .. restore --staged f",
     "git restore f",
 ])
-def test_fix3_gap3_cambio_de_base_no_rompe_lo_no_destructivo(cmd):
+def test_cambio_de_base_no_rompe_lo_no_destructivo(cmd):
     assert decide(bash(cmd), branch="feature/x") is None, cmd
 
 
-def test_fix3_gap4_mensaje_dice_dentro_del_proyecto():
+def test_mensaje_dice_dentro_del_proyecto():
     razon = decide(bash("git restore ."), branch="feature/x")
     assert razon and "dentro del proyecto" in razon and "dentro del directorio actual" not in razon
 
@@ -928,11 +928,11 @@ def test_fix3_gap4_mensaje_dice_dentro_del_proyecto():
     'git restore --source "$BASE" src/a.py', "git restore -s HEAD~1 src/a.py",
     "git restore --source HEAD src/a.py", "git restore src/a.py --source HEAD", "git restore -qs HEAD src/a.py",
 ])
-def test_fix3_gap8_valor_de_source_no_es_pathspec(cmd):
+def test_valor_de_source_no_es_pathspec(cmd):
     assert decide(bash(cmd), branch="feature/x") is None, cmd
 
 
-def test_fix3_gap8_el_pathspec_sigue_validandose_con_source():
+def test_el_pathspec_sigue_validandose_con_source():
     for cmd in ('git restore --source "$BASE" .', 'git restore -s HEAD ":/"', 'git restore --source HEAD "$X"'):
         razon = decide(bash(cmd), branch="feature/x")
         assert razon and "descarta" in razon, (cmd, razon)
@@ -948,13 +948,13 @@ HEREDOC_OCULTA = [
 
 
 @pytest.mark.parametrize("cmd", HEREDOC_OCULTA)
-def test_fix4_gap1_heredoc_no_traga_lo_que_sigue(cmd):
+def test_heredoc_no_traga_lo_que_sigue(cmd):
     razon = decide(bash(cmd), branch="feature/x")
     assert razon, cmd           # fix6: el cuerpo se analiza siempre (invariante de cierre o la propia orden)
 
 
 @pytest.mark.parametrize("cmd", HEREDOC_OCULTA[:2])
-def test_fix4_gap1_heredoc_de_punta_a_punta_por_el_hook(cmd, tmp_path):
+def test_heredoc_de_punta_a_punta_por_el_hook(cmd, tmp_path):
     code, out, _ = run_cli(json.dumps(bash(cmd)), str(tmp_path), {"CLAUDE_AGENT_NAME": "implementer"})
     assert code == 0
     assert json.loads(out)["hookSpecificOutput"]["permissionDecision"] == "deny", (cmd, out)
@@ -964,7 +964,7 @@ def test_fix4_gap1_heredoc_de_punta_a_punta_por_el_hook(cmd, tmp_path):
     "git commit -F - <<'EOF'\ngit restore . y it's texto\nEOF", "git log <<< 'git restore .'",
     "echo a <<EOF\nx\nEOF\ngit restore src/a.py",
 ])
-def test_fix4_gap1_el_cuerpo_del_heredoc_son_datos(cmd):
+def test_el_cuerpo_del_heredoc_son_datos(cmd):
     """Solo siguen siendo DATOS la forma exacta de `git commit` (el mensaje) y lo que no es un heredoc."""
     assert decide(bash(cmd), branch="feature/x") is None, cmd
 
@@ -974,7 +974,7 @@ def test_fix4_gap1_el_cuerpo_del_heredoc_son_datos(cmd):
     "git commit -F - <<EOF\ndon't\nEOF\ngit status", "cat <<EOF\nrm -rf /\nEOF",
     "cat <<'EOF'\n$(git restore .)\nEOF", "git commit -F - <<EOF\ndon't\nEOF",
 ])
-def test_fix6_el_cuerpo_de_un_heredoc_fuera_de_las_formas_exactas_se_analiza(cmd):
+def test_el_cuerpo_de_un_heredoc_fuera_de_las_formas_exactas_se_analiza(cmd):
     """Precio aceptado por el usuario (fix6, punto 2): un heredoc fuera de las dos formas exactas se analiza como
     órdenes aunque sea texto; el mensaje de deny dice cómo escribirlo."""
     razon = decide(bash(cmd), branch="feature/x")
@@ -982,12 +982,12 @@ def test_fix6_el_cuerpo_de_un_heredoc_fuera_de_las_formas_exactas_se_analiza(cmd
 
 
 @pytest.mark.parametrize("cmd", ["cat <<EOF\ngit restore .", "git commit -m x <<EOF\nit's", "cat <<EOF\nuna\nlinea"])
-def test_fix4_gap1_heredoc_sin_cierre_marca_la_orden_incompleta(cmd):
+def test_heredoc_sin_cierre_marca_la_orden_incompleta(cmd):
     _segs, incompleta = gc._segmentos(cmd)
     assert incompleta, cmd
 
 
-def test_fix4_gap1_heredoc_sin_cierre_con_git_destructivo_falla_cerrado():
+def test_heredoc_sin_cierre_con_git_destructivo_falla_cerrado():
     razon = decide(bash("git checkout feature/x <<EOF\nx"), branch="feature/x")
     assert razon and "incompleta" in razon
 
@@ -1003,17 +1003,17 @@ BASE_EN_CUALQUIER_PUNTO = [
 
 
 @pytest.mark.parametrize("cmd", BASE_EN_CUALQUIER_PUNTO)
-def test_fix4_gap3_cambio_de_base_en_cualquier_punto(cmd):
+def test_cambio_de_base_en_cualquier_punto(cmd):
     razon = decide(bash(cmd), branch="feature/x")
     assert razon and "base" in razon, (cmd, razon)
 
 
-def test_fix4_gap3_bash_c_hereda_el_cambio_de_base_del_exterior():
+def test_bash_c_hereda_el_cambio_de_base_del_exterior():
     razon = decide(bash("cd .. && bash -c 'git restore proj'"), branch="feature/x")
     assert razon and "base" in razon
 
 
-def test_fix4_gap4_cd_al_propio_directorio_no_cuenta(tmp_path, monkeypatch):
+def test_cd_al_propio_directorio_no_cuenta(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
     propio = str(tmp_path)
@@ -1030,14 +1030,14 @@ def test_fix4_gap4_cd_al_propio_directorio_no_cuenta(tmp_path, monkeypatch):
 
 # ------------------------------------------- fix5 (plugin-audit-2, fase 1, intento 5) ----
 @pytest.mark.parametrize("cmd", ["git status\\", 'git log "x', "git status <<EOF\nx", "echo $(git log"])
-def test_fix5_invariante_de_cierre_orden_incompleta_con_git_se_deniega_entera(cmd):
+def test_invariante_de_cierre_orden_incompleta_con_git_se_deniega_entera(cmd):
     """Diseño 1: si al terminar de tokenizar queda algo abierto y la orden contiene `git`, se deniega ENTERA
     (ya no se mira solo el último segmento)."""
     razon = decide(bash(cmd), branch="feature/x")
     assert razon and "incompleta" in razon, (cmd, razon)
 
 
-def test_fix5_invariante_de_cierre_con_cambio_de_base():
+def test_invariante_de_cierre_con_cambio_de_base():
     assert "incompleta" in (decide(bash('cd .. && echo "x'), branch="feature/x") or "")
 
 
@@ -1055,7 +1055,7 @@ FIX5_BAD = [
 
 
 @pytest.mark.parametrize("cmd", FIX5_BAD)
-def test_fix5_gaps_1_2_3_6_heredoc_aritmetica_y_sustituciones(cmd):
+def test_git_destructivo_en_heredoc_aritmetica_o_sustitucion_se_deniega(cmd):
     assert decide(bash(cmd), branch="feature/x"), cmd
 
 
@@ -1064,11 +1064,11 @@ def test_fix5_gaps_1_2_3_6_heredoc_aritmetica_y_sustituciones(cmd):
     "echo $((1<<2))\ngit status",
     "echo cd; git restore src/a.py", "git restore src/cd", "git commit -m 'cd' && git restore src/a.py",
 ])
-def test_fix5_lo_legitimo_sigue_permitido(cmd):
+def test_heredoc_aritmetica_y_cd_como_texto_siguen_permitidos(cmd):
     assert decide(bash(cmd), branch="feature/x") is None, cmd
 
 
-def test_fix5_gap7_cd_solo_cuenta_en_posicion_de_programa():
+def test_cd_solo_cuenta_en_posicion_de_programa():
     def base(c):
         return gc._cambia_base_en(gc._segmentos(c)[0])
     assert base("echo cd; git restore src/a.py") is False
@@ -1079,7 +1079,7 @@ def test_fix5_gap7_cd_solo_cuenta_en_posicion_de_programa():
     assert base("sudo env -C .. git status") is True
 
 
-def test_fix5_gap4_el_analisis_es_acotado_y_lineal(tmp_path, monkeypatch):
+def test_el_analisis_es_acotado_y_lineal(tmp_path, monkeypatch):
     """El `realpath` del destino se calcula UNA vez por destino distinto y con tope: 1.500 `cd dN` no
     pueden hacer 1.500 llamadas al sistema de ficheros."""
     llamadas = []
@@ -1093,7 +1093,7 @@ def test_fix5_gap4_el_analisis_es_acotado_y_lineal(tmp_path, monkeypatch):
     assert len(llamadas) <= 8, len(llamadas)
 
 
-def test_fix5_gap4_tope_de_entrada_deniega_si_hay_git_o_base():
+def test_tope_de_entrada_deniega_si_hay_git_o_base():
     grande = "echo " + " ".join(["cd ."] * 6000) + "; git push --force origin master"
     assert len(grande) > 30000
     assert gc.check_git(grande, "feature/x")
@@ -1101,7 +1101,7 @@ def test_fix5_gap4_tope_de_entrada_deniega_si_hay_git_o_base():
     assert "larga" in (gc.check_git("echo " + " ".join(["git"] * 6000), "feature/x") or "")
 
 
-def test_fix5_el_anidamiento_profundo_falla_cerrado_no_con_una_excepcion():
+def test_el_anidamiento_profundo_falla_cerrado_no_con_una_excepcion():
     anidada = "echo " + "$(" * 200 + "git restore ." + ")" * 200
     assert gc.check_git(anidada, "feature/x")
     profundo = "git push --force"
@@ -1117,12 +1117,12 @@ def test_fix5_el_anidamiento_profundo_falla_cerrado_no_con_una_excepcion():
     "git checkout @{-1}", "git checkout origin/main", "git checkout refs/heads/master", "git checkout master^0",
     "git checkout MASTER",
 ])
-def test_fix6_gap11_subcomandos_que_descartan_trabajo_o_salen_de_la_rama(cmd):
+def test_subcomandos_que_descartan_trabajo_o_salen_de_la_rama(cmd):
     assert decide(bash(cmd), branch="feature/x"), cmd
 
 
 @pytest.mark.parametrize("cmd", ["git rm --cached a.txt", "git worktree add ../wt -b feature/y", "git worktree list",
                                  "git checkout -b main2",
                                  "git reset --soft HEAD~1"])
-def test_fix6_gap11_lo_legitimo_cercano_sigue_permitido(cmd):
+def test_lo_legitimo_cercano_a_descartar_trabajo_sigue_permitido(cmd):
     assert decide(bash(cmd), branch="feature/x") is None, cmd

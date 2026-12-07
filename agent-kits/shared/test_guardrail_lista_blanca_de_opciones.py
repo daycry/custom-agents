@@ -8,9 +8,9 @@ El intento 20 mostro que la lista blanca de fix24 filtraba SUBCOMANDOS pero no s
 """
 import pytest
 
-from test_guardrail_fix12 import gc
-from test_guardrail_fix16 import _git, repo  # noqa: F401
-from test_guardrail_fix18 import con_worktrees, repo18  # noqa: F401  (fixtures)
+from test_guardrail_delimitacion_ansi_c_y_coste_lineal import gc
+from test_guardrail_git_en_cualquier_posicion import _git, repo  # noqa: F401
+from test_guardrail_rama_sin_ambiguedad_de_ruta import con_worktrees, repo18  # noqa: F401  (fixtures)
 
 
 def _id(o):
@@ -60,16 +60,16 @@ PERMITIDAS25 = [
 
 
 @pytest.mark.parametrize("orden", DENEGADAS25, ids=[_id(o) for o in DENEGADAS25])
-def test_fix25_deniega_la_clase(repo18, orden):
+def test_opciones_que_mueven_ramas_y_opciones_desconocidas_se_deniegan(repo18, orden):
     assert gc.check_git(orden, "feature/x"), orden
 
 
 @pytest.mark.parametrize("orden", PERMITIDAS25, ids=[_id(o) for o in PERMITIDAS25])
-def test_fix25_control_negativo_y_fluidez(repo18, orden):
+def test_ordenes_normales_y_rama_actual_siguen_permitidas(repo18, orden):
     assert gc.check_git(orden, "feature/x") is None, orden
 
 
-def test_fix25_cifras(repo18):
+def test_el_corpus_de_opciones_no_falla_en_ningun_sentido(repo18):
     den = [o for o in PERMITIDAS25 if gc.check_git(o, "feature/x")]
     no_den = [o for o in DENEGADAS25 if not gc.check_git(o, "feature/x")]
     print("fix25: corpus deny %d (sin denegar: %d) · control negativo %d (denegadas: %d)" % (len(DENEGADAS25), len(no_den), len(PERMITIDAS25), len(den)))

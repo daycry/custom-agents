@@ -72,7 +72,7 @@ HOSTILES_DE_COSTE = {
 
 
 @pytest.mark.parametrize("nombre", sorted(HOSTILES_DE_COSTE))
-def test_gap_11_la_lista_blanca_de_commit_es_lineal(nombre):
+def test_la_lista_blanca_de_commit_es_lineal(nombre):
     """Las posiciones de `git commit` salen de UNA pasada del tokenizador y las opciones se acotan a su línea:
     15 KB de formas costaban 6-14 s (retroceso de `_OPCIONES` y una relectura de `previo` por coincidencia)."""
     orden = HOSTILES_DE_COSTE[nombre]
@@ -82,7 +82,7 @@ def test_gap_11_la_lista_blanca_de_commit_es_lineal(nombre):
     assert time.process_time() - inicio < 0.3, nombre
 
 
-def test_gap_11_los_comentarios_no_prometen_lo_que_el_guard_no_cumple():
+def test_los_comentarios_no_prometen_lo_que_el_guard_no_cumple():
     with open(SCRIPT, encoding="utf-8") as f:
         assert "nunca agota el plazo" not in f.read()
 
@@ -97,7 +97,7 @@ BASE_EN_ENVOLTORIOS = [
 
 
 @pytest.mark.parametrize("cmd", BASE_EN_ENVOLTORIOS)
-def test_gap_3_el_cambio_de_base_dentro_de_un_envoltorio_se_ve(cmd):
+def test_el_cambio_de_base_dentro_de_un_envoltorio_se_ve(cmd):
     assert gc._cambia_base_en(gc._segmentos(cmd)[0]) is True, cmd
     razon = decide(bash(cmd))
     assert razon and "base" in razon, (cmd, razon)
@@ -128,7 +128,7 @@ def test_gaps_7_9_envoltorios_con_el_valor_de_la_opcion_separado(cmd):
     "stdbuf --frobnicate git status", "flock --frobnicate /tmp/l git status", "env --frobnicate git status",
     "xargs --frobnicate git status", "timeout -Z 30 git status",
 ])
-def test_gap_7_una_opcion_desconocida_de_un_envoltorio_con_git_se_deniega(cmd):
+def test_una_opcion_desconocida_de_un_envoltorio_con_git_se_deniega(cmd):
     razon = decide(bash(cmd))
     assert razon and "envoltorio" in razon, (cmd, razon)
 
@@ -153,7 +153,7 @@ def test_lo_legitimo_con_envoltorios_sigue_permitido(cmd):
     "echo . | xargs git reset --hard", "echo a | xargs git clean -f", "echo a | xargs git rm",
     "echo a | xargs git checkout-index -f", "echo a | xargs -n1 git restore --staged --worktree",
 ])
-def test_gap_4_xargs_con_un_subcomando_destructivo_de_ficheros_se_deniega(cmd):
+def test_xargs_con_un_subcomando_destructivo_de_ficheros_se_deniega(cmd):
     razon = decide(bash(cmd))
     assert razon and "xargs" in razon, (cmd, razon)
 
@@ -180,32 +180,32 @@ def test_gaps_5_6_lo_que_ya_se_leia_bien_sigue_igual(cmd):
     "git checkout refs/remotes/origin/master", "git switch --detach origin/HEAD", "git switch --detach",
     "git switch -d HEAD~1", "git checkout --detach HEAD~2", "git switch origin/main",
 ])
-def test_gap_8_checkout_o_switch_fuera_de_la_rama_de_trabajo(cmd):
+def test_checkout_o_switch_fuera_de_la_rama_de_trabajo(cmd):
     razon = decide(bash(cmd))
     assert razon and "rama de trabajo" in razon, (cmd, razon)
 
 
 @pytest.mark.parametrize("cmd", ["git checkout -b feature/z", "git switch -c feature/z", "git checkout feature/x"])
-def test_gap_8_crear_rama_o_quedarse_en_la_actual_sigue_permitido(cmd):
+def test_crear_rama_o_quedarse_en_la_actual_sigue_permitido(cmd):
     assert decide(bash(cmd)) is None, cmd
 
 
 # fix17 (punto 2, lista blanca): cambiar a OTRA rama de trabajo existente ya no se permite (antes, fix7 gap 8): sin leer las refs no se distingue de un tag o de una remota.
 # Falso deny declarado en docs/agents/implementer.md; crear una rama nueva con `-c`/`-b` sigue permitido.
 @pytest.mark.parametrize("cmd", ["git checkout feature/y", "git switch feature/y"])
-def test_gap_8_cambiar_a_otra_rama_de_trabajo_se_deniega_desde_fix17(cmd):
+def test_cambiar_a_otra_rama_de_trabajo_se_deniega(cmd):
     assert decide(bash(cmd)), cmd
 
 
 # --- gap 12: `source`/`.` con un fichero normal no es un cambio de base (límite conocido) -----------------------
-def test_gap_12_source_de_un_fichero_normal_no_es_un_cambio_de_base():
+def test_source_de_un_fichero_normal_no_es_un_cambio_de_base():
     for cmd in ("source .venv/bin/activate && git restore src/a.py", ". .venv/bin/activate && git restore src/a.py",
                 "source ./env.sh; git restore src/a.py"):
         assert decide(bash(cmd)) is None, cmd
         assert gc._cambia_base_en(gc._segmentos(cmd)[0]) is False, cmd
 
 
-def test_gap_12_el_mensaje_de_deny_nombra_la_causa_real():
+def test_el_mensaje_de_deny_nombra_la_causa_real():
     razon = decide(bash(". <(echo cd ..); git restore b.txt"))
     assert razon and "source" in razon and "eval" in razon, razon
     razon = decide(bash("eval 'cd ..'; git restore b.txt"))

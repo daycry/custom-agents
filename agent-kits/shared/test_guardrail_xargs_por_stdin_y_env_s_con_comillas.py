@@ -37,7 +37,7 @@ XARGS_SH_DENY = [
 
 
 @pytest.mark.parametrize("cmd", XARGS_SH_DENY)
-def test_gap1_xargs_hereda_rutas_por_stdin_al_recursar_en_la_shell(cmd):
+def test_xargs_hereda_rutas_por_stdin_al_recursar_en_la_shell(cmd):
     assert decide(cmd), cmd
 
 
@@ -48,7 +48,7 @@ def test_gap1_xargs_hereda_rutas_por_stdin_al_recursar_en_la_shell(cmd):
     "ls | xargs -I{} sh -c 'wc -l {}'",
     "git diff --name-only | xargs -I{} sh -c 'git diff --stat -- {}'",
 ])
-def test_gap1_xargs_con_shell_sin_git_destructivo_sigue_permitido(cmd):
+def test_xargs_con_shell_sin_git_destructivo_sigue_permitido(cmd):
     assert decide(cmd) is None, cmd
 
 
@@ -59,7 +59,7 @@ def test_gap1_xargs_con_shell_sin_git_destructivo_sigue_permitido(cmd):
     "xargs --max-lines=2 git restore .", "echo . | xargs --replace git restore {}", "xargs --frobnicate git status",
     "xargs --repl git restore {}",
 ])
-def test_gap2_opciones_largas_de_xargs_con_valor_opcional(cmd):
+def test_opciones_largas_de_xargs_con_valor_opcional(cmd):
     assert decide(cmd), cmd
 
 
@@ -67,7 +67,7 @@ def test_gap2_opciones_largas_de_xargs_con_valor_opcional(cmd):
     "xargs --replace echo {}", "xargs --replace git add {}", "xargs --eof git status", "xargs --max-lines git add",
     "xargs --max-lines=2 git add",
 ])
-def test_gap2_xargs_con_opcion_opcional_y_git_inocuo_sigue_permitido(cmd):
+def test_xargs_con_opcion_opcional_y_git_inocuo_sigue_permitido(cmd):
     assert decide(cmd) is None, cmd
 
 
@@ -78,14 +78,14 @@ def test_gap2_xargs_con_opcion_opcional_y_git_inocuo_sigue_permitido(cmd):
     "env -S 'git \"status' ; git restore .", "env -S 'git \"status'",
     "env -S 'echo \"hola'",    # fix9, punto 4: una comilla abierta se deniega SIEMPRE (con o sin git); antes era legitimo
 ])
-def test_gap4_env_s_con_comillas_dentro_del_valor(cmd):
+def test_env_s_con_comillas_dentro_del_valor(cmd):
     assert decide(cmd), cmd
 
 
 @pytest.mark.parametrize("cmd", [
     "env -S 'git status'", "env -S 'git log -1 --format=\"%h %s\"'", "env FOO=1 git status",
 ])
-def test_gap4_env_s_legitimo_sigue_permitido(cmd):
+def test_env_s_legitimo_sigue_permitido(cmd):
     assert decide(cmd) is None, cmd
 
 
@@ -95,7 +95,7 @@ def test_gap4_env_s_legitimo_sigue_permitido(cmd):
     "env " + "-S" * 4000 + " git status", "env --split-string=" + "-S" * 3900 + " git status",
     "env -S" + "-i" * 5800 + " git status",
 ], ids=["spaced", "x", "glued", "split-string", "sw-i"])
-def test_gap4_env_s_hostil_cuesta_menos_de_0_2_s_de_cpu(cmd):
+def test_env_s_hostil_cuesta_menos_de_0_2_s_de_cpu(cmd):
     t0 = time.process_time()
     razon = decide(cmd)
     assert time.process_time() - t0 < 0.2
@@ -109,7 +109,7 @@ from test_guardrail_differential import necesita_bash, plantilla_repo  # noqa: E
 
 
 @necesita_bash
-def test_gap12_el_estado_de_la_plantilla_se_calcula_una_vez(plantilla_repo, tmp_path, monkeypatch):
+def test_el_estado_de_la_plantilla_se_calcula_una_vez(plantilla_repo, tmp_path, monkeypatch):
     """La copia es idéntica a la plantilla: el estado «antes» no se vuelve a leer (2 procesos git por caso)."""
     llamadas = []
     real = _dif._estado
@@ -120,7 +120,7 @@ def test_gap12_el_estado_de_la_plantilla_se_calcula_una_vez(plantilla_repo, tmp_
     assert len(llamadas) <= 4, llamadas
 
 
-def test_gap12_tiene_guarda_su_resultado():
+def test_tiene_cachea_su_resultado():
     import test_guardrail_differential7 as d7
     d7._tiene("git")
     d7._tiene("git")

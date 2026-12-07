@@ -13,7 +13,7 @@ import time
 import pytest
 
 from test_guardrail_differential import BASH, necesita_bash
-from test_guardrail_fix12 import _cpu, _es_lineal, decide, gc
+from test_guardrail_delimitacion_ansi_c_y_coste_lineal import _cpu, _es_lineal, decide, gc
 
 BS = chr(92)
 

@@ -78,7 +78,7 @@ def test_la_forma_simple_con_git_destructivo_dentro_del_cuerpo_se_deniega():
 
 
 # Los dos tests de coste de este bloque (palabras de prefijo; patrones y cuerpos de prefijos) midieron con el reloj de pared
-# y fallaban con la maquina cargada: pasan a CPU del proceso + razon de linealidad en `test_guardrail_fix12.py` (fix12, punto 3).
+# y fallaban con la maquina cargada: pasan a CPU del proceso + razon de linealidad en `test_guardrail_delimitacion_ansi_c_y_coste_lineal.py` (fix12, punto 3).
 
 
 @pytest.mark.parametrize("orden", [

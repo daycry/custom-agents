@@ -13,8 +13,8 @@ import subprocess
 import pytest
 
 from test_guardrail_differential import BASH, necesita_bash
-from test_guardrail_fix12 import decide, gc
-from test_guardrail_fix16_corpus import BYPASS16, G1_PROBES16, LIMITE16, PROBES16
+from test_guardrail_delimitacion_ansi_c_y_coste_lineal import decide, gc
+from test_guardrail_git_en_cualquier_posicion_corpus import BYPASS16, G1_PROBES16, LIMITE16, PROBES16
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 NOMBRES_SHIM = ("git", "GIT", "Git", "git.exe", "GIT.EXE", "sudo", "doas", "su")

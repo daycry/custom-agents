@@ -13,9 +13,9 @@ import subprocess
 import pytest
 
 from test_guardrail_differential import BASH, necesita_bash
-from test_guardrail_fix12 import decide, gc
-from test_guardrail_fix16 import NOMBRES_SHIM, _git, ejecuta_git, repo  # noqa: F401  (`repo` es un fixture)
-from test_guardrail_fix17_corpus import (ENVOLTORIO_DETRAS_DE_DESCONOCIDO17, GIT_LANZA_GIT17, PERMITIDAS_RAMA17, PROGRAMAS17, SALIDAS_RAMA17)
+from test_guardrail_delimitacion_ansi_c_y_coste_lineal import decide, gc
+from test_guardrail_git_en_cualquier_posicion import NOMBRES_SHIM, _git, ejecuta_git, repo  # noqa: F401  (`repo` es un fixture)
+from test_guardrail_reanclaje_y_rama_por_lista_blanca_corpus import (ENVOLTORIO_DETRAS_DE_DESCONOCIDO17, GIT_LANZA_GIT17, PERMITIDAS_RAMA17, PROGRAMAS17, SALIDAS_RAMA17)
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 

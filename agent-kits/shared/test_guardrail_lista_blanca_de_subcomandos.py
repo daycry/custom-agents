@@ -13,9 +13,9 @@ import os
 
 import pytest
 
-from test_guardrail_fix12 import gc
-from test_guardrail_fix16 import _git, repo  # noqa: F401  (`repo` es un fixture)
-from test_guardrail_fix18 import con_worktrees, repo18  # noqa: F401  (fixtures)
+from test_guardrail_delimitacion_ansi_c_y_coste_lineal import gc
+from test_guardrail_git_en_cualquier_posicion import _git, repo  # noqa: F401  (`repo` es un fixture)
+from test_guardrail_rama_sin_ambiguedad_de_ruta import con_worktrees, repo18  # noqa: F401  (fixtures)
 
 
 def _id(o):

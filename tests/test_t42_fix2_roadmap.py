@@ -48,7 +48,7 @@ def test_t42_fix2_gap2_criterio_2_cita_los_tipos_que_cubre_el_test():
     # scope-check: un criterio aprobado no se reescribe, se amplía detrás; la enmienda dice los tipos reales.
     assert "Enmendado en fix2 por la revisión intento 2: los tipos reales son" in criterio
     test = (ROOT / "agent-kits/shared/test_roadmap_sync.py").read_text(encoding="utf-8")
-    assert "def test_t42_fix2_gap2_check_cubre_los_tipos_del_criterio_2" in test
+    assert "def test_check_cubre_los_tipos_del_criterio_2" in test
 
 
 ESCRIBE_INDICE = re.compile(r"(?i)\b(reg[ií]str\w*|actualiz\w*|añad\w*|escrib\w*|mant[eé]n\w*|mantien\w*|"

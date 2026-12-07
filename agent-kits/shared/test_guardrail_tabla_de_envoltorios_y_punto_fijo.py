@@ -13,8 +13,8 @@ import time
 import pytest
 
 from test_guardrail_differential import BASH, necesita_bash
-from test_guardrail_fix12 import _cpu, _es_lineal, decide, gc
-from test_guardrail_fix15_corpus import (BS, DOBLE15, ENVOLTORIOS15, HITS15, LEGITIMAS15, LIMITE15, LIMITE15_SOLO_ALLOW,
+from test_guardrail_delimitacion_ansi_c_y_coste_lineal import _cpu, _es_lineal, decide, gc
+from test_guardrail_tabla_de_envoltorios_y_punto_fijo_corpus import (BS, DOBLE15, ENVOLTORIOS15, HITS15, LEGITIMAS15, LIMITE15, LIMITE15_SOLO_ALLOW,
                                          SIN_PARIDAD15, codificado)
 
 NOMBRES_GIT = ("git", "GIT", "Git", "git.exe", "GIT.EXE")
@@ -181,7 +181,7 @@ def test_el_limite_esta_en_la_documentacion_del_rol():
 def _ejecutar15(tmp_path, ordenes, locale, binarios):
     """Cada orden en su `.sh`, con `git`, `GIT`, `Git`, `git.exe` y `GIT.EXE` FALSOS (y `sudo`/`doas`/`su` falsos): no corre ningun git real. fix17 (gap 6): se decide por el
     REGISTRO del shim (el arnes de fix15 miraba stdout y no veia `<( )`, `coproc` ni lo que redirige la salida). Devuelve ({indice: ¿bash ejecuto git?}, {binario ausente})."""
-    from test_guardrail_fix16 import _ejecutar16, ejecuta_git
+    from test_guardrail_git_en_cualquier_posicion import _ejecutar16, ejecuta_git
     registro = _ejecutar16(tmp_path, ordenes, "l15_" + (locale or "sin"), locale=locale)
     ausente = set()
     if binarios:

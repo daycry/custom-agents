@@ -44,7 +44,7 @@ XARGS_SUSTITUCION_DENY = [
 
 
 @pytest.mark.parametrize("cmd", XARGS_SUSTITUCION_DENY)
-def test_gap1_xargs_con_sustitucion_de_proceso_se_deniega(cmd):
+def test_xargs_con_sustitucion_de_proceso_se_deniega(cmd):
     assert decide(cmd), cmd
 
 
@@ -57,7 +57,7 @@ def test_gap1_xargs_con_sustitucion_de_proceso_se_deniega(cmd):
     "cat <(echo hi) >(cat)",
     "wc -l <(git diff --name-only)",
 ])
-def test_gap1_sustitucion_de_proceso_sin_git_destructivo_sigue_permitida(cmd):
+def test_sustitucion_de_proceso_sin_git_destructivo_sigue_permitida(cmd):
     assert decide(cmd) is None, cmd
 
 
@@ -68,11 +68,11 @@ def test_gap1_sustitucion_de_proceso_sin_git_destructivo_sigue_permitida(cmd):
     "cat <(echo $(git restore .))",
     "xargs -a <(git restore .) wc",
 ])
-def test_gap1_el_interior_de_la_sustitucion_se_analiza_como_segmento_propio(cmd):
+def test_el_interior_de_la_sustitucion_se_analiza_como_segmento_propio(cmd):
     assert decide(cmd), cmd
 
 
-def test_gap1_el_segmento_exterior_conserva_sus_argumentos_tras_la_sustitucion():
+def test_el_segmento_exterior_conserva_sus_argumentos_tras_la_sustitucion():
     segmentos, incompleta = gc._segmentos("xargs -a <(git diff --name-only) git restore")
     assert not incompleta
     exterior = [s for s in segmentos if s and s[0] == "xargs"]
@@ -80,7 +80,7 @@ def test_gap1_el_segmento_exterior_conserva_sus_argumentos_tras_la_sustitucion()
     assert any(s[:2] == ["git", "diff"] for s in segmentos), segmentos       # el interior, aparte
 
 
-def test_gap1_una_sustitucion_dentro_de_comillas_dobles_es_texto():
+def test_una_sustitucion_dentro_de_comillas_dobles_es_texto():
     segmentos, _ = gc._segmentos('echo "<(git restore .)"')
     assert segmentos == [["echo", "<(git restore .)"]], segmentos
 
@@ -101,7 +101,7 @@ ENV_S_NO_TROCEABLE_DENY = [
 
 
 @pytest.mark.parametrize("cmd", ENV_S_NO_TROCEABLE_DENY)
-def test_gap4_env_s_no_troceable_se_deniega_siempre(cmd):
+def test_env_s_no_troceable_se_deniega_siempre(cmd):
     assert decide(cmd), cmd
 
 
@@ -113,11 +113,11 @@ def _anidado(n):
 
 
 @pytest.mark.parametrize("n", [3, 4, 5, 6])
-def test_gap4_env_s_anidado_se_deniega_con_git(n):
+def test_env_s_anidado_se_deniega_con_git(n):
     assert decide(_anidado(n)), n
 
 
-def test_gap4_sin_git_un_valor_no_troceable_tambien_se_deniega():
+def test_sin_git_un_valor_no_troceable_tambien_se_deniega():
     """El ejemplo del gap sin `git` literal: antes solo se denegaba si aparecia `git`."""
     assert decide("env -S 'kubectl delete ns prod " + RELLENO + "'")
     assert decide("env -S 'echo \"hi'")
@@ -141,7 +141,7 @@ ENV_S_ESCAPES_DENY = [
 
 
 @pytest.mark.parametrize("cmd", ENV_S_ESCAPES_DENY)
-def test_gap4_escapes_de_gnu_env_antes_del_troceo(cmd):
+def test_escapes_de_gnu_env_antes_del_troceo(cmd):
     assert decide(cmd), cmd
 
 
@@ -157,11 +157,11 @@ def test_gap4_escapes_de_gnu_env_antes_del_troceo(cmd):
     "env -S 'echo " + BS + "#'",
     "env -i -S 'git status'",
 ])
-def test_gap4_env_s_legitimo_sigue_permitido(cmd):
+def test_env_s_legitimo_sigue_permitido(cmd):
     assert decide(cmd) is None, cmd
 
 
-def test_gap4_trocea_s_aplica_los_escapes_de_env():
+def test_trocea_s_aplica_los_escapes_de_env():
     assert gc._trocea_s("git restore" + BS + "_.", [0]) == ["git", "restore", "."]
     assert gc._trocea_s("git restore ." + BS + "c ignorado", [0]) == ["git", "restore", "."]
     assert gc._trocea_s('echo "a' + BS + '_b"', [0]) == ["echo", "a b"]
@@ -170,7 +170,7 @@ def test_gap4_trocea_s_aplica_los_escapes_de_env():
     assert gc._trocea_s("echo " + BS + '"q' + BS + '"', [0]) == ["echo", '"q"']
 
 
-def test_gap4_valor_no_troceable_se_marca_distinto_de_una_opcion_desconocida():
+def test_valor_no_troceable_se_marca_distinto_de_una_opcion_desconocida():
     resto, _b, _c, desconocida, _x = gc._desenvuelve(["env", "-S", "echo \"hi"])
     assert desconocida and getattr(desconocida, "siempre", False), desconocida
     resto, _b, _c, desconocida, _x = gc._desenvuelve(["env", "-S", "git " + BS + "x"])

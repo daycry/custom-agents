@@ -1625,7 +1625,7 @@ _MAX_ORDEN = 262144       # bytes: por encima, la orden se deniega sin analizarl
 # Recorte barato y lineal ANTES de tokenizar (T-06 fix6, punto 1): por encima de 16 KB o 4.000 palabras la orden se
 # deniega si su texto contiene `git` (sin distinguir mayúsculas: `GIT_DIR`) o algo que cambia la base. Por debajo de la
 # cota el análisis es lineal (una pasada del tokenizador, tablas con búsqueda binaria, lista blanca de commit acotada) y
-# las pruebas de coste (`test_guardrail_fix7.py`, `test_guardrail_check.py`) lo comprueban; si aun así el plazo del
+# las pruebas de coste (`test_guardrail_envoltorios_xargs_y_salida_de_rama.py`, `test_guardrail_check.py`) lo comprueban; si aun así el plazo del
 # lanzador se agotara, el lanzador deniega por el rol protegido (ADR-023).
 _MAX_TOKENS = 4000        # palabras (separadas por espacio) de la orden completa
 _MAX_VISIBLE = 16384      # caracteres de la orden completa

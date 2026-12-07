@@ -1023,7 +1023,7 @@ def test_calibracion_desfasada_avisa_con_dias_e_iniciativas_cerradas(tmp_path):
     assert sin and "3 iniciativa" in sin[0]["detalle"]
 
 
-def test_t28_doctor_ya_no_comprueba_el_indice_fts5(tmp_path):
+def test_doctor_ya_no_comprueba_el_indice_fts5(tmp_path):
     """plugin-audit-2 T-28: knowledge-find ya no tiene índice SQLite, así que /doctor no lo espera ni lo
     comprueba (ni ausente, ni con un `.sqlite` viejo que haya quedado en `.claude/`)."""
     proj = proyecto(tmp_path)
@@ -1619,7 +1619,7 @@ def _con_comandos(plug, *nombres, doc=None):
     return plug
 
 
-def test_t12_plugin_instalado_la_fila_dice_el_nombre_con_espacio_de_nombres(tmp_path, monkeypatch):
+def test_plugin_instalado_la_fila_dice_el_nombre_con_espacio_de_nombres(tmp_path, monkeypatch):
     cfg = _cfg_vacio(tmp_path, monkeypatch)
     cache = cfg / "plugins" / "cache" / "daycry" / "custom-agents" / "9.9.9"
     plug = _con_comandos(plugin(tmp_path, dest=cache), "dev-cycle", "doctor")
@@ -1637,7 +1637,7 @@ def test_t12_plugin_instalado_la_fila_dice_el_nombre_con_espacio_de_nombres(tmp_
     assert inf["resumen"][doctor.ERROR] == 0 and inf["exit"] == 0
 
 
-def test_t12_bundle_local_no_genera_ruido_y_dice_la_forma_corta(tmp_path, monkeypatch):
+def test_bundle_local_no_genera_ruido_y_dice_la_forma_corta(tmp_path, monkeypatch):
     _cfg_vacio(tmp_path, monkeypatch)
     proj = proyecto(tmp_path)
     plug = _con_comandos(plugin(tmp_path, dest=proj / ".claude"), "dev-cycle")
@@ -1651,7 +1651,7 @@ def test_t12_bundle_local_no_genera_ruido_y_dice_la_forma_corta(tmp_path, monkey
     assert inf["exit"] == 0
 
 
-def test_t12_doc_viva_que_solo_cita_la_forma_corta_es_aviso_con_el_fichero(tmp_path, monkeypatch):
+def test_doc_viva_que_solo_cita_la_forma_corta_es_aviso_con_el_fichero(tmp_path, monkeypatch):
     _cfg_vacio(tmp_path, monkeypatch)
     proj = proyecto(tmp_path)
     plug = _con_comandos(
@@ -1670,7 +1670,7 @@ def test_t12_doc_viva_que_solo_cita_la_forma_corta_es_aviso_con_el_fichero(tmp_p
     assert inf["resumen"][doctor.ERROR] == 0 and inf["exit"] == 0
 
 
-def test_t12_la_doc_viva_de_ESTE_repo_no_deja_aviso(tmp_path):
+def test_la_doc_viva_de_ESTE_repo_no_deja_aviso(tmp_path):
     """La puerta de no-regresión: los 7 ficheros de doc viva del repo citan la forma que funciona
     EN SU PRIMERA mención de un comando, no en una nota al pie (gap R4a-3)."""
     cmds = doctor._comandos_del_plugin(ROOT)
@@ -2239,7 +2239,7 @@ def _plugin_con_adaptador_de_prueba(tmp_path):
     return raiz
 
 
-def test_gap3_backends_heredados_sin_adaptador_salen_en_doctor_con_el_aviso_generico(tmp_path):
+def test_backends_heredados_sin_adaptador_salen_en_doctor_con_el_aviso_generico(tmp_path):
     """fix1 Fase 2 (gap 3) + T-41: plantilla heredada con backends `enabled: true` sin adaptador -> una
     fila por backend con el aviso generico de adaptador ausente y la guia; sin lista de retirados."""
     proj = proyecto(tmp_path)
@@ -2256,7 +2256,7 @@ def test_gap3_backends_heredados_sin_adaptador_salen_en_doctor_con_el_aviso_gene
     assert not any("apagado" in l["que"] for l in b["lineas"])
 
 
-def test_gap3_un_type_sin_adaptador_avisa_y_remite_a_la_guia(tmp_path):
+def test_un_type_sin_adaptador_avisa_y_remite_a_la_guia(tmp_path):
     proj = proyecto(tmp_path)
     _taxonomia_3x(proj, {"mio": {"type": "no-existe", "enabled": True, "config": {}}})
     b = doctor.bloque_capacidades(None, str(proj))
@@ -2265,7 +2265,7 @@ def test_gap3_un_type_sin_adaptador_avisa_y_remite_a_la_guia(tmp_path):
     assert "add-backend.md" in (fila["detalle"] + fila["arreglo"]), fila
 
 
-def test_gap3_un_adaptador_propio_en_backends_se_comprueba_en_vivo(tmp_path):
+def test_un_adaptador_propio_en_backends_se_comprueba_en_vivo(tmp_path):
     proj = proyecto(tmp_path)
     plugin = _plugin_con_adaptador_de_prueba(tmp_path)
     _taxonomia_3x(proj, {"mi-servicio": {"type": "mi-servicio", "enabled": True,
@@ -2322,7 +2322,7 @@ def test_bloque_capacidades_esta_en_diagnostico(tmp_path):
 
 # ------------------------------------------------------------------ fix1 gap #9 (training-data-services)
 
-def test_f1fix1_gap09_optin_sin_su_config_se_omite_salvo_verbose(tmp_path, monkeypatch):
+def test_optin_sin_su_config_se_omite_salvo_verbose(tmp_path, monkeypatch):
     """Regla GENERICA del contrato de capacidades: una capacidad desactivada cuyo `config_path` no
     existe en el proyecto no pinta nada en /doctor (cero impacto de un opt-in no configurado) salvo
     con `--verbose`; con su fichero, activa, o en error, sale siempre. Sin nombres de capacidad."""
@@ -2349,7 +2349,7 @@ def test_f1fix1_gap09_optin_sin_su_config_se_omite_salvo_verbose(tmp_path, monke
     assert verbose == {"a", "b", "c", "d", "e"}
 
 
-def test_f1fix1_gap09_todas_omitidas_deja_una_linea_informativa(tmp_path, monkeypatch):
+def test_todas_omitidas_deja_una_linea_informativa(tmp_path, monkeypatch):
     class _CapMod:
         @staticmethod
         def enumerar(project):
@@ -2362,7 +2362,7 @@ def test_f1fix1_gap09_todas_omitidas_deja_una_linea_informativa(tmp_path, monkey
     assert b["lineas"][0]["estado"] == doctor.INFO and "--verbose" in b["lineas"][0]["arreglo"]
 
 
-def test_f1fix1_gap09_proyecto_sin_config_no_pinta_desactivadas_y_verbose_si(tmp_path):
+def test_proyecto_sin_config_no_pinta_desactivadas_y_verbose_si(tmp_path):
     """Pipeline REAL (`capabilities.enumerar()`): sin ficheros de config de proyecto, ninguna fila
     `desactivado`; `--verbose` (CLI) las muestra."""
     proj = proyecto(tmp_path)
@@ -2394,7 +2394,7 @@ def _filas(proj, que, verbose=False):
     return [l for l in b["lineas"] if l["que"] == que]
 
 
-def test_t10_sin_training_json_doctor_no_reporta_nada_de_la_capacidad(tmp_path):
+def test_sin_training_json_doctor_no_reporta_nada_de_la_capacidad(tmp_path):
     proj = proyecto(tmp_path)
     antes = sorted(os.listdir(str(proj)))
     assert _filas(proj, "training") == []
@@ -2431,13 +2431,13 @@ def test_a_retired_capability_row_is_a_sanitized_warning_with_its_own_fix():
     assert l["arreglo"].startswith("usa la nueva") and "\x1b" not in l["arreglo"]
 
 
-def test_t10_doctor_py_no_nombra_ninguna_capacidad_concreta():
+def test_doctor_py_no_nombra_ninguna_capacidad_concreta():
     """CA-14: la capacidad llega por el registro; `doctor.py` no tiene codigo de `training`."""
     with open(SCRIPT, encoding="utf-8") as f:
         assert "training" not in f.read()
 
 
-def test_t10fix1_164_el_reloj_del_bloque_arranca_antes_de_enumerar(monkeypatch):
+def test_el_reloj_del_bloque_arranca_antes_de_enumerar(monkeypatch):
     """#164 (regla GENERICA del contrato de capacidades): lo que tarda `enumerar()` (una capacidad que
     recuenta al evaluarse) cuenta dentro del presupuesto TOTAL del bloque, y `enumerar()` recibe el
     plazo que queda (`plazo_s`) si lo acepta; un registro antiguo sin ese parametro sigue funcionando."""
@@ -2480,7 +2480,7 @@ def test_t10fix1_164_el_reloj_del_bloque_arranca_antes_de_enumerar(monkeypatch):
 # ------------------------------------------------------------------ T-10 fix1 #161: cobertura de doctor.py >= 90 %
 # (gate `coverage-gate.py --changed-only --min 90`): las ramas de degradacion que ningun test pisaba.
 
-def test_t10fix1_161_leer_json_correr_y_json_de_degradan_sin_lanzar(tmp_path, monkeypatch):
+def test_leer_json_correr_y_json_de_degradan_sin_lanzar(tmp_path, monkeypatch):
     roto = tmp_path / "roto.json"
     roto.write_text("{no es json", encoding="utf-8")
     datos, err = doctor._leer_json(str(roto))
@@ -2499,7 +2499,7 @@ def test_t10fix1_161_leer_json_correr_y_json_de_degradan_sin_lanzar(tmp_path, mo
     assert doctor._json_de("{roto") is None and doctor._json_de(None) is None
 
 
-def test_t10fix1_161_cargar_linter_sin_plugin_o_roto_es_none(tmp_path):
+def test_cargar_linter_sin_plugin_o_roto_es_none(tmp_path):
     assert doctor._cargar_linter(None) is None
     assert doctor._cargar_linter(str(tmp_path)) is None
     (tmp_path / "scripts").mkdir()
@@ -2507,7 +2507,7 @@ def test_t10fix1_161_cargar_linter_sin_plugin_o_roto_es_none(tmp_path):
     assert doctor._cargar_linter(str(tmp_path)) is None
 
 
-def test_t10fix1_161_hooks_json_roto_ausente_o_sin_raiz(tmp_path):
+def test_hooks_json_roto_ausente_o_sin_raiz(tmp_path):
     assert doctor._bloque_plugin_hooks(str(tmp_path))[0]["estado"] == doctor.AVISO
     (tmp_path / "hooks").mkdir()
     (tmp_path / "hooks" / "hooks.json").write_text("{roto", encoding="utf-8")
@@ -2517,7 +2517,7 @@ def test_t10fix1_161_hooks_json_roto_ausente_o_sin_raiz(tmp_path):
     assert l["estado"] == doctor.ERROR and "raíz `hooks`" in l["detalle"]
 
 
-def test_t10fix1_161_entradas_plugin_y_ruta_real(monkeypatch):
+def test_entradas_plugin_y_ruta_real(monkeypatch):
     datos = {"a": {"b": {doctor.PLUGIN_PREFIJO + "x": 1, "otro@y": 2}}}
     assert doctor._entradas_plugin(datos, "a", "b") == {doctor.PLUGIN_PREFIJO + "x": 1}
     assert doctor._entradas_plugin(datos, "a", "b", "c") == {}
@@ -2531,7 +2531,7 @@ def test_t10fix1_161_entradas_plugin_y_ruta_real(monkeypatch):
     assert doctor._ruta_real("x") == ""
 
 
-def test_t10fix1_161_dev_guardrails_regla_desconocida_y_no_booleana():
+def test_dev_guardrails_regla_desconocida_y_no_booleana():
     ls = doctor._dev_valida_guardrails([1])
     assert ls[0]["estado"] == doctor.ERROR
     ls = doctor._dev_valida_guardrails({"alcance": "si", "inventada": True})
@@ -2539,7 +2539,7 @@ def test_t10fix1_161_dev_guardrails_regla_desconocida_y_no_booleana():
     assert estados == {"dev.json `guardrails.alcance`": doctor.ERROR, "dev.json `guardrails.inventada`": doctor.AVISO}
 
 
-def test_t10fix1_161_marcadores_degradan_a_leer_el_estado(tmp_path, monkeypatch):
+def test_marcadores_degradan_a_leer_el_estado(tmp_path, monkeypatch):
     monkeypatch.setattr(doctor, "_correr", lambda cmd, cwd=None: ("", False))
     (tmp_path / ".claude").mkdir()
     (tmp_path / ".claude" / "usage-state.json").write_text("{roto", encoding="utf-8")
@@ -2550,7 +2550,7 @@ def test_t10fix1_161_marcadores_degradan_a_leer_el_estado(tmp_path, monkeypatch)
     assert l["estado"] == doctor.AVISO and "x/T-01" in l["detalle"]
 
 
-def test_t10fix1_161_informes_de_evals(tmp_path):
+def test_informes_de_evals(tmp_path):
     assert "sin `evals/reports/`" in doctor._informes(str(tmp_path))[0]["detalle"]
     d = tmp_path / "evals" / "reports"
     d.mkdir(parents=True)
@@ -2561,7 +2561,7 @@ def test_t10fix1_161_informes_de_evals(tmp_path):
     assert "2 informe(s)" in det and "fecha no legible" in det
 
 
-def test_t10fix1_161_lint_knowledge_index_ramas_de_error(tmp_path):
+def test_lint_knowledge_index_ramas_de_error(tmp_path):
     base = tmp_path / "docs" / "knowledge"
     (base / "adr").mkdir(parents=True)
     (base / "adr" / "ADR-001-x.md").write_text("---\nestado: aceptada\n---\n", encoding="utf-8")
@@ -2581,7 +2581,7 @@ def test_t10fix1_161_lint_knowledge_index_ramas_de_error(tmp_path):
         assert trozo in errs, trozo
 
 
-def test_t10fix1_161_curadas_sin_knowledge_find_usa_el_parser_local(tmp_path):
+def test_curadas_sin_knowledge_find_usa_el_parser_local(tmp_path):
     base = tmp_path / "docs" / "knowledge"
     for carpeta, fichero, estado in (("adr", "ADR-001-x.md", "aceptada"), ("gotchas", "GOT-001-y.md", None),
                                      ("lessons", "LES-001-z.md", "Propuesta")):
@@ -2599,14 +2599,14 @@ def test_t10fix1_161_curadas_sin_knowledge_find_usa_el_parser_local(tmp_path):
     assert doctor._frontmatter_estado(str(tmp_path / "no-existe.md")) == ""
 
 
-def test_t10fix1_161_main_rechaza_argumentos_invalidos(tmp_path, capsys):
+def test_main_rechaza_argumentos_invalidos(tmp_path, capsys):
     assert doctor.main(["--hoy", "ayer"]) == 2
     assert doctor.main(["--root", str(tmp_path / "no-existe")]) == 2
     assert doctor.main(["--root", str(tmp_path), "--plugin-root", str(tmp_path / "no-existe")]) == 2
     assert "❌ uso" in capsys.readouterr().err
 
 
-def test_t10fix1_161_acepta_plazo_por_firma():
+def test_acepta_plazo_por_firma():
     def con(project, plazo_s=None):
         return project
 
@@ -2632,7 +2632,7 @@ def _cap_mod_lento(capacidades, segundos):
     return _CapMod()
 
 
-def test_t10fix2_167_un_error_de_config_nunca_se_pierde_por_el_presupuesto(monkeypatch):
+def test_un_error_de_config_nunca_se_pierde_por_el_presupuesto(monkeypatch):
     """#167: si `enumerar()` gasta el presupuesto del bloque (una capacidad que recuenta), las
     capacidades SIN red se pintan igual (su fila ya esta calculada: coste cero) y un error de
     configuracion nunca se descarta. El recorte solo cuenta y nombra las que requieren red (backend
@@ -2659,7 +2659,7 @@ def test_t10fix2_167_un_error_de_config_nunca_se_pierde_por_el_presupuesto(monke
     assert "1 capacidad(es)" in recorte[0]["detalle"]
 
 
-def test_t10fix2_167_exit_1_con_config_invalida_aunque_el_bloque_se_agote(monkeypatch, tmp_path):
+def test_exit_1_con_config_invalida_aunque_el_bloque_se_agote(monkeypatch, tmp_path):
     """#167 (el escenario de la Lente B): config de una capacidad rota + un bloque que se agota en
     `enumerar()` -> el error sale y `/doctor` sale con exit 1 (antes: exit 0 y una sola linea de recorte)."""
     caps = [{"id": "gate", "enabled": False, "config_path": "t.json",
@@ -2672,7 +2672,7 @@ def test_t10fix2_167_exit_1_con_config_invalida_aunque_el_bloque_se_agote(monkey
     assert inf["exit"] == 1
 
 
-def test_t10fix2_167_una_capacidad_sin_red_detras_de_una_lenta_sale(monkeypatch):
+def test_una_capacidad_sin_red_detras_de_una_lenta_sale(monkeypatch):
     """#167: una capacidad sin red detras de una lenta (que ya gasto el presupuesto) pinta su fila."""
     import time as time_mod
     caps = [{"id": "lenta", "enabled": True, "health": {"estado": "declarado"}, "doctor": "lenta"},
@@ -2695,7 +2695,7 @@ def test_t10fix2_167_una_capacidad_sin_red_detras_de_una_lenta_sale(monkeypatch)
     assert not any("recortada" in l["detalle"] for l in bloque["lineas"]), bloque
 
 
-def test_t10fix2_m7_requiere_red_es_la_misma_condicion_de_linea_capacidad():
+def test_requiere_red_es_la_misma_condicion_de_linea_capacidad():
     """M7: `_requiere_red` = activa, sin `health` en `error`, con backend declarado (`type`) y con el
     cargador de backends disponible (`backends_mod is not None`)."""
     assert doctor._requiere_red(_cap(), {"type": "t"}, object()) is True
@@ -2706,7 +2706,7 @@ def test_t10fix2_m7_requiere_red_es_la_misma_condicion_de_linea_capacidad():
     assert doctor._requiere_red(_cap(), doctor._EntradaInvalida("x"), object()) is False
 
 
-def test_t10fix2_m7_la_entrada_del_backend_se_lee_una_vez_por_capacidad(monkeypatch):
+def test_la_entrada_del_backend_se_lee_una_vez_por_capacidad(monkeypatch):
     """M7 (D3-6): `bloque_capacidades` lee la entrada del backend UNA vez por capacidad y la pasa a
     `_requiere_red` y a `_linea_capacidad`."""
     caps = [{"id": f"c{i}", "enabled": True, "health": {"estado": "declarado"}, "doctor": f"c{i}"} for i in range(3)]
@@ -2724,7 +2724,7 @@ def test_t10fix2_m7_la_entrada_del_backend_se_lee_una_vez_por_capacidad(monkeypa
 
 @pytest.mark.parametrize("datos", [{"backends": []}, {"backends": {"midbackend": 1}}, {"backends": "x"},
                                    {"backends": {"midbackend": [1]}}])
-def test_t10fix2_179_backends_que_no_son_objetos_es_error_de_config(tmp_path, datos):
+def test_backends_que_no_son_objetos_es_error_de_config(tmp_path, datos):
     """#179: `backends` o `backends.<id>` de la config que no son objetos -> error de configuracion de
     ESA capacidad (fichero y campo, sin traceback): `/doctor` sale con exit 1."""
     d = tmp_path / ".claude" / "knowledge-services"
@@ -2744,7 +2744,7 @@ def test_t10fix2_179_backends_que_no_son_objetos_es_error_de_config(tmp_path, da
 # `dev.json`, `find` de `localizar_plugin`, errores de uso de `main`), con `tmp_path` y configs
 # sinteticas: nunca el `.claude/` del checkout.
 
-def test_t10fix3_185_modelos_sin_objeto_sin_script_y_sin_json(tmp_path, monkeypatch):
+def test_modelos_sin_objeto_sin_script_y_sin_json(tmp_path, monkeypatch):
     """#185: `_modelos` con `modelos` que no es un objeto (❌), sin `model-tier.py` (ℹ️), con una salida
     que no es JSON (⚠️) y con JSON (avisos -> ⚠️; sin avisos -> ✅ con los aplicados)."""
     assert doctor._modelos({}, None, str(tmp_path)) == []
@@ -2767,7 +2767,7 @@ def test_t10fix3_185_modelos_sin_objeto_sin_script_y_sin_json(tmp_path, monkeypa
     assert [x["estado"] for x in ls] == [doctor.AVISO] and "modelo raro" in ls[0]["detalle"]
 
 
-def test_t10fix3_185_localizar_plugin_por_find_en_el_claude_del_proyecto(tmp_path, monkeypatch):
+def test_localizar_plugin_por_find_en_el_claude_del_proyecto(tmp_path, monkeypatch):
     """#185: `localizar_plugin` sin `--plugin-root` ni `CLAUDE_PLUGIN_ROOT` y fuera del plugin busca con
     `find` bajo `$PWD/.claude` (y `$HOME/.claude`); un candidato que no es plugin se descarta."""
     plugin = tmp_path / "proj" / ".claude" / "plugins" / "ca"
@@ -2785,7 +2785,7 @@ def test_t10fix3_185_localizar_plugin_por_find_en_el_claude_del_proyecto(tmp_pat
     assert doctor.localizar_plugin(str(tmp_path / "no-plugin")) is None
 
 
-def test_t10fix3_185_main_errores_de_uso(tmp_path, capsys):
+def test_main_errores_de_uso(tmp_path, capsys):
     """#185: `main` con `--hoy` que no es una fecha, `--root` que no es un directorio y `--plugin-root`
     que no es un directorio -> exit 2 con el motivo en stderr, sin diagnosticar nada."""
     assert doctor.main(["--root", str(tmp_path), "--hoy", "ayer"]) == 2
@@ -2808,7 +2808,7 @@ def test_doctor_pinta_una_capacidad_nueva_sin_tocar_doctor_py(tmp_path):
     assert "capacidad-inventada" in json.dumps(l, ensure_ascii=False)
 
 
-def test_f3fix1_gap99_la_fila_de_backend_usa_el_id_que_declara_la_capacidad(tmp_path):
+def test_la_fila_de_backend_usa_el_id_que_declara_la_capacidad(tmp_path):
     """Gap #99: `/doctor` leia `backends.<cap_id>` de `taxonomy.json` (la clave literal de la
     capacidad), asi que con el backend declarado con OTRA clave no habia fila `(backend)` ni
     comprobacion en vivo. Ahora usa el `backend` que devuelve la propia capacidad."""
@@ -2826,7 +2826,7 @@ def test_f3fix1_gap99_la_fila_de_backend_usa_el_id_que_declara_la_capacidad(tmp_
     assert "(backend)" in texto and "sano" in texto
 
 
-def test_f3fix1_gap99_una_fila_por_backend_habilitado(tmp_path):
+def test_una_fila_por_backend_habilitado(tmp_path):
     destino = tmp_path / ".claude" / "knowledge-services"
     destino.mkdir(parents=True)
     (destino / "taxonomy.json").write_text(json.dumps({"backends": {
@@ -2845,7 +2845,7 @@ def test_f3fix1_gap99_una_fila_por_backend_habilitado(tmp_path):
 
 # ------------------------------------------------------------------ fix2 Fase 3 (#119, #122)
 
-def test_f3fix2_gap119_el_presupuesto_se_reevalua_dentro_del_bucle_por_backend(monkeypatch):
+def test_el_presupuesto_se_reevalua_dentro_del_bucle_por_backend(monkeypatch):
     """Gap #119: el bucle por backend de #99 hacia `health()`+`verify()` de red por CADA backend
     declarado, pero el presupuesto del bloque solo se miraba una vez por CAPACIDAD -> N x coste
     sin aviso (medido con blackhole TCP: 1 backend 3,14s, 2 -> 6,19s, 3 -> 9,24s)."""
@@ -2871,7 +2871,7 @@ def test_f3fix2_gap119_el_presupuesto_se_reevalua_dentro_del_bucle_por_backend(m
     assert "presupuesto" in texto, texto
 
 
-def test_f3fix2_gap119_el_tope_de_timeout_alcanza_al_timeout_ms_de_nivel_superior():
+def test_el_tope_de_timeout_alcanza_al_timeout_ms_de_nivel_superior():
     """`_cfg_con_timeout_topado` recortaba SOLO `health.timeout_ms`; el `timeout_ms` de nivel
     superior (el que usan `initialize`/`get_status` del adaptador) se colaba entero."""
     cfg = doctor._cfg_con_timeout_topado({"timeout_ms": 30000, "health": {"timeout_ms": 30000}})
@@ -2879,7 +2879,7 @@ def test_f3fix2_gap119_el_tope_de_timeout_alcanza_al_timeout_ms_de_nivel_superio
     assert cfg["health"]["timeout_ms"] <= doctor.CAPACIDAD_TIMEOUT_MS_TOPE, cfg
 
 
-def test_f3fix2_gap119_la_ventana_de_lectura_se_acota_para_el_diagnostico():
+def test_la_ventana_de_lectura_se_acota_para_el_diagnostico():
     """`/doctor` es un diagnostico, no una verificacion exhaustiva: la ventana de lectura que el
     adaptador use en `verify()` se recorta (15 MiB por backend en el escenario de referencia)."""
     cfg = doctor._cfg_con_timeout_topado({"max_episodes": 5000})
@@ -2888,7 +2888,7 @@ def test_f3fix2_gap119_la_ventana_de_lectura_se_acota_para_el_diagnostico():
     assert cfg_sin["max_episodes"] <= doctor.CAPACIDAD_VENTANA_TOPE, cfg_sin
 
 
-def test_f3fix2_gap122_la_etiqueta_multi_backend_sanea_la_clave(monkeypatch):
+def test_la_etiqueta_multi_backend_sanea_la_clave(monkeypatch):
     """Gap #107 reabierto por el camino NUEVO de #99: con UN backend la etiqueta es `cap["id"]`
     (saneado en origen), pero con VARIOS se interpola la clave CRUDA del backend."""
     hostil = "aaa\x1b[31m‮EVIL"
@@ -2917,7 +2917,7 @@ def _cap_backend(tmp_path, cfg_backend):
             "doctor": "capacidad-x: activa", "setup_step": "-"}
 
 
-def test_f3fix3_gap133_la_verificacion_incompleta_es_un_aviso_con_el_conteo(tmp_path):
+def test_la_verificacion_incompleta_es_un_aviso_con_el_conteo(tmp_path):
     """Gap #133: `/doctor` leia `verify().ok` y pintaba «OK — sano, sin desfase» con la ventana
     incompleta, tirando `no_verificado` y el `aviso`. Con `max_episodes` recortado a 200 (gap
     #119), TODA instalacion con mas episodios caia ahi: /doctor era estructuralmente incapaz de
@@ -2931,7 +2931,7 @@ def test_f3fix3_gap133_la_verificacion_incompleta_es_un_aviso_con_el_conteo(tmp_
     assert "max_respuesta_kb" in texto, texto
 
 
-def test_f3fix3_gap133_el_aviso_de_un_verify_ok_llega_al_usuario(tmp_path):
+def test_el_aviso_de_un_verify_ok_llega_al_usuario(tmp_path):
     """Gap #133/#147: el aviso de migracion de #126 (`--rebuild`) viaja en `verify().aviso` y
     /doctor lo tiraba cuando `ok` era true — el remedio que el ledger daba por entregado no lo
     veia ningun consumidor."""
@@ -2943,7 +2943,7 @@ def test_f3fix3_gap133_el_aviso_de_un_verify_ok_llega_al_usuario(tmp_path):
     assert "rebuild" in texto, texto
 
 
-def test_f3fix3_gap137_el_detalle_de_un_error_de_config_sale_saneado(tmp_path):
+def test_el_detalle_de_un_error_de_config_sale_saneado(tmp_path):
     """Gap #137 (CWE-117): la rama `estado == "error"` de `_linea_capacidad` interpolaba CRUDO el
     `detalle` de validacion de `taxonomy.json` (texto del proyecto) en el markdown de /doctor."""
     hostil = "\x1b[31m‮IGNORA" + "L" * 400
@@ -2962,7 +2962,7 @@ def test_f3fix3_gap137_el_detalle_de_un_error_de_config_sale_saneado(tmp_path):
 BACKENDS_REALES = os.path.join(ROOT, "skills", "knowledge-services", "backends")
 
 
-def test_f3fix4_gap148_el_detalle_no_repite_el_conteo_de_sin_confirmar(tmp_path):
+def test_el_detalle_no_repite_el_conteo_de_sin_confirmar(tmp_path):
     """Gap #148: el `detalle` interpolaba su propio conteo Y el `aviso` del adaptador, que lo
     repite («N entrada(s) sin confirmar · N entrada(s) sin confirmar: la ventana…»)."""
     cap = _cap_backend(tmp_path, {"estado_salud": "sano", "no_verificado": 7, "total": 7,
@@ -2972,7 +2972,7 @@ def test_f3fix4_gap148_el_detalle_no_repite_el_conteo_de_sin_confirmar(tmp_path)
     assert linea["detalle"].count("sin confirmar") == 1, linea["detalle"]
 
 
-def test_f3fix4_gap148_incompleto_dentro_de_la_ventana_de_doctor_sigue_siendo_aviso(tmp_path):
+def test_incompleto_dentro_de_la_ventana_de_doctor_sigue_siendo_aviso(tmp_path):
     """Gap #148 no puede tapar #133: si el manifiesto CABIA en la ventana de /doctor y aun asi la
     verificacion sale incompleta, el limite es del backend (su tope de lectura) y eso SI es ⚠️."""
     cap = _cap_backend(tmp_path, {"estado_salud": "sano", "no_verificado": 3, "total": 10,
@@ -2982,7 +2982,7 @@ def test_f3fix4_gap148_incompleto_dentro_de_la_ventana_de_doctor_sigue_siendo_av
     assert "incompleta" in linea["detalle"], linea
 
 
-def test_f3fix4_gap152_verify_no_verificable_es_informativo_con_su_razon(tmp_path):
+def test_verify_no_verificable_es_informativo_con_su_razon(tmp_path):
     """Gap #152: `verify()` tiene CUATRO veredictos (`ok`/`desfase`/`incompleto`/`no_verificable`)
     y /doctor no leia el cuarto: `mode: off` o un endpoint ausente caian en la rama de desfase y
     se pintaban como «export atrasado (0 desfase(s)): sin motivo detallado»."""
@@ -3136,7 +3136,7 @@ class _ModLento:
         return self.adaptador
 
 
-def test_ca16_tope_ms_estricto_backend_lento_no_pasa_de_tope_mas_margen():
+def test_tope_ms_estricto_backend_lento_no_pasa_de_tope_mas_margen():
     ad = _AdaptadorLento(pausa_s=2.0)          # health + verify = 4 s sin tope duro
     t0 = time.monotonic()
     l = doctor._linea_capacidad_backend("docs", "t", {}, _ModLento(ad), "d", tope_ms=400)
@@ -3145,13 +3145,13 @@ def test_ca16_tope_ms_estricto_backend_lento_no_pasa_de_tope_mas_margen():
     assert l["estado"] == doctor.AVISO and "no comprobado" in l["detalle"] and "tope" in l["detalle"], l
 
 
-def test_ca16_backend_rapido_no_se_ve_afectado_por_el_tope_duro():
+def test_backend_rapido_no_se_ve_afectado_por_el_tope_duro():
     ad = _AdaptadorLento(pausa_s=0.01)
     l = doctor._linea_capacidad_backend("docs", "t", {}, _ModLento(ad), "d", tope_ms=2000)
     assert l["estado"] == doctor.OK and ad.llamadas == ["health", "verify"], l
 
 
-def test_ca16_el_hilo_abandonado_es_daemon_y_no_bloquea_la_salida():
+def test_el_hilo_abandonado_es_daemon_y_no_bloquea_la_salida():
     import threading
     ad = _AdaptadorLento(pausa_s=1.0)
     doctor._linea_capacidad_backend("docs", "t", {}, _ModLento(ad), "d", tope_ms=300)
@@ -3159,7 +3159,7 @@ def test_ca16_el_hilo_abandonado_es_daemon_y_no_bloquea_la_salida():
     assert vivos and all(t.daemon for t in vivos)
 
 
-def test_ca16_el_margen_esta_documentado_en_contracts_e17():
+def test_el_margen_esta_documentado_en_contracts_e17():
     contrato = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "agents",
                                  "CONTRACTS.md"), encoding="utf-8").read()
     fila = next(l for l in contrato.splitlines() if l.startswith("| E17"))
@@ -3225,7 +3225,7 @@ def test_automatizaciones_en_md_sin_cambiar_veredictos_ni_bloques(tmp_path):
     assert len(inf["bloques"]) == 8
 
 
-def test_fix2_doctor_avisa_de_usage_state_ilegible_con_arreglo(tmp_path):
+def test_doctor_avisa_de_usage_state_ilegible_con_arreglo(tmp_path):
     """Revisión intento 2 (B3): /doctor no ignora los avisos de `usage-meter.py status`."""
     claude = tmp_path / ".claude"
     claude.mkdir()
@@ -3238,7 +3238,7 @@ def test_fix2_doctor_avisa_de_usage_state_ilegible_con_arreglo(tmp_path):
     assert "bórralo" in avisos[0]["arreglo"], avisos[0]
 
 
-def test_fix3_doctor_distingue_estado_ilegible_de_marcador_corrupto(tmp_path):
+def test_doctor_distingue_estado_ilegible_de_marcador_corrupto(tmp_path):
     """Revisión intento 3 (B5): solo el estado ilegible es fatal; un marcador corrupto descartado
     deja el fichero escribible: se propone respaldar y reparar (nunca borrar) y los huérfanos siguen."""
     claude = tmp_path / ".claude"
@@ -3256,7 +3256,7 @@ def test_fix3_doctor_distingue_estado_ilegible_de_marcador_corrupto(tmp_path):
     assert fatal and "ilegible" in fatal[0]["detalle"] and "respáldalo" in fatal[0]["arreglo"], fatal
 
 
-def test_fix3_b5_doctor_avisa_de_un_ledger_ilegible_en_vez_de_decir_ninguna(tmp_path):
+def test_doctor_avisa_de_un_ledger_ilegible_en_vez_de_decir_ninguna(tmp_path):
     """Revisión fase 2, intento 3 (B4/B5): `/doctor` lleva los avisos de la instantánea del roadmap."""
     roto = tmp_path / "docs" / "roadmap" / "2026-10-03-rota" / "tasks.md"
     roto.parent.mkdir(parents=True)
@@ -3275,7 +3275,7 @@ def _herramienta(monkeypatch, presentes):
     return {l["que"]: l for l in doctor._herramientas_opcionales()}
 
 
-def test_t21_sin_node_avisa_de_que_los_hooks_no_arrancan(monkeypatch):
+def test_sin_node_avisa_de_que_los_hooks_no_arrancan(monkeypatch):
     filas = _herramienta(monkeypatch, {"npm"})
     fila = filas["node/npm"]
     assert fila["estado"] == doctor.AVISO
@@ -3283,16 +3283,16 @@ def test_t21_sin_node_avisa_de_que_los_hooks_no_arrancan(monkeypatch):
     assert "node" in fila["arreglo"] and "no bloquea" in fila["detalle"] + fila["arreglo"]
 
 
-def test_t21_con_node_y_sin_npm_solo_informa_de_to_pdf(monkeypatch):
+def test_con_node_y_sin_npm_solo_informa_de_to_pdf(monkeypatch):
     fila = _herramienta(monkeypatch, {"node"})["node/npm"]
     assert fila["estado"] == doctor.INFO and "to-pdf" in fila["arreglo"]
 
 
-def test_t21_con_node_y_npm_sigue_ok(monkeypatch):
+def test_con_node_y_npm_sigue_ok(monkeypatch):
     assert _herramienta(monkeypatch, {"node", "npm"})["node/npm"]["estado"] == doctor.OK
 
 
-def test_fix2_un_type_hostil_no_lleva_controles_a_la_fila_del_backend(tmp_path):
+def test_un_type_hostil_no_lleva_controles_a_la_fila_del_backend(tmp_path):
     """Gap 4 (intento 2): ESC/OSC/BEL/bidi del `type` de la taxonomia no llegan a la terminal."""
     proj = proyecto(tmp_path)
     _taxonomia_3x(proj, {"mio": {"type": "bad\u001b]0;pwn\u0007type\u202e", "enabled": True, "config": {}}})
@@ -3305,7 +3305,7 @@ def test_fix2_un_type_hostil_no_lleva_controles_a_la_fila_del_backend(tmp_path):
             assert not any(c in texto for c in ("\u001b", "\u0007", "\u202e")), (campo, texto)
 
 
-def test_fix2_la_fila_de_un_adaptador_no_disponible_dice_que_solo_mira_backends_del_plugin(tmp_path):
+def test_la_fila_de_un_adaptador_no_disponible_dice_que_solo_mira_backends_del_plugin(tmp_path):
     """Gap 5: /doctor solo carga `backends/` del plugin; lo dice y remite a `--backends-dir`."""
     proj = proyecto(tmp_path)
     _taxonomia_3x(proj, {"mio": {"type": "no-existe", "enabled": True, "config": {}}})

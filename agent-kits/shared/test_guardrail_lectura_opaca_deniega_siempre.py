@@ -15,8 +15,8 @@ import time
 import pytest
 
 from test_guardrail_differential import BASH, necesita_bash
-from test_guardrail_fix12 import _cpu, _es_lineal, decide, gc
-from test_guardrail_fix14_corpus import ENV_S14, FORMAS14
+from test_guardrail_delimitacion_ansi_c_y_coste_lineal import _cpu, _es_lineal, decide, gc
+from test_guardrail_lectura_opaca_deniega_siempre_corpus import ENV_S14, FORMAS14
 
 BS = chr(92)
 
@@ -260,7 +260,7 @@ def _ejecutar_en_locale(tmp_path, ordenes, locale):
 @necesita_bash
 @pytest.mark.parametrize("locale", ["", "C.UTF-8"], ids=["LANG-sin-definir", "C.UTF-8"])
 def test_diferencial14_si_bash_ejecuta_git_el_guardarrail_deniega(tmp_path, locale):
-    from test_guardrail_fix14_corpus import SIN_PARIDAD14
+    from test_guardrail_lectura_opaca_deniega_siempre_corpus import SIN_PARIDAD14
     ordenes = TODAS14
     corre = _ejecutar_en_locale(tmp_path, ordenes, locale)
     divergencias = [o for k, o in enumerate(ordenes) if corre[k] and decide(o) is None]

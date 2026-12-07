@@ -138,7 +138,7 @@ def test_sin_retro_no_cierra_spec_y_avisa_retro_pendiente(tmp_path):
     assert [a["tipo"] for a in out["avisos"] if a["iniciativa"] == "2026-01-01-demo"] == ["retro-pendiente"]
 
 
-def test_t42_fix1_gap1_sync_no_cierra_la_evaluacion_sin_go(tmp_path):
+def test_sync_no_cierra_la_evaluacion_sin_go(tmp_path):
     """Gap 1: con la spec `aprobada` (la aprueba el analyst ANTES de evaluar) la evaluación espera la puerta;
     el sync no la deriva ni la cuenta como desfase, y `gate --decision no-go` sigue funcionando."""
     roadmap = proyecto(tmp_path)
@@ -344,7 +344,7 @@ def _mod():
     return mod
 
 
-def test_t42_fix1_gap2_verdict_limpio_sin_cierre_deja_el_ledger_en_progreso(tmp_path):
+def test_verdict_limpio_sin_cierre_deja_el_ledger_en_progreso(tmp_path):
     """Gap 2: tareas al 100 % sin la autorización de la Fase 6 → el ledger sigue `en-progreso` y sale un aviso
     `cierre-pendiente` (no un desfase); solo `--cerrar` lo pasa a `completado`."""
     roadmap = proyecto(tmp_path)
@@ -357,7 +357,7 @@ def test_t42_fix1_gap2_verdict_limpio_sin_cierre_deja_el_ledger_en_progreso(tmp_
     assert "estado: completado" in (c / "tasks.md").read_text(encoding="utf-8")
 
 
-def test_t42_fix1_gap2_cerrar_exige_todas_las_tareas_cerradas_y_una_iniciativa(tmp_path):
+def test_cerrar_exige_todas_las_tareas_cerradas_y_una_iniciativa(tmp_path):
     roadmap = proyecto(tmp_path)
     c = iniciativa(roadmap, "2026-01-01-demo", tasks=ledger("en-progreso", ("completado", "en-revision")))
     antes = snapshot(tmp_path)
@@ -366,7 +366,7 @@ def test_t42_fix1_gap2_cerrar_exige_todas_las_tareas_cerradas_y_una_iniciativa(t
     assert run_json(roadmap, "--cerrar")[0] == 2, "--cerrar es por iniciativa, nunca sobre todo el roadmap"
 
 
-def test_t42_fix1_gap2_tarea_reabierta_devuelve_el_ledger_a_en_progreso(tmp_path):
+def test_tarea_reabierta_devuelve_el_ledger_a_en_progreso(tmp_path):
     """Gap 2: qa reabre una tarea tras el cierre → el sync devuelve el ledger a `en-progreso` (excepción
     documentada a «nunca rebaja»: la evidencia es la tarea reabierta) y el bloque de sesión lo avisa."""
     roadmap = proyecto(tmp_path)
@@ -386,7 +386,7 @@ def test_t42_fix1_gap2_tarea_reabierta_devuelve_el_ledger_a_en_progreso(tmp_path
 ASTRA = Path(__file__).resolve().parents[2] / "docs" / "roadmap" / "2026-11-24-auditoria-astra" / "improvement-plan.md"
 
 
-def test_t42_fix1_gap3_conserva_el_resto_de_la_celda_y_salta_cabeceras(tmp_path):
+def test_conserva_el_resto_de_la_celda_y_salta_cabeceras(tmp_path):
     """Gap 3: solo se sustituye el TOKEN de estado (frontmatter con comillas y comentario, celda con prosa y
     emojis); una fila cabecera `| Estado | Significado |` no se toca; una celda sin token es aviso."""
     mod = _mod()
@@ -414,7 +414,7 @@ def test_t42_fix1_gap3_conserva_el_resto_de_la_celda_y_salta_cabeceras(tmp_path)
     assert any(a["tipo"] == "sin-estado" and "celda" in a["detalle"] for a in out["avisos"])
 
 
-def test_t42_fix1_gap4_fila_propia_por_su_enlace_no_por_la_primera_mencion(tmp_path):
+def test_fila_propia_por_su_enlace_no_por_la_primera_mencion(tmp_path):
     """Gap 4 (caso `ideas-externas`): otra fila cita la carpeta antes que la propia → la marca cae en la propia;
     dos filas candidatas → aviso, sin escribir; `--check` ve la marca de estado en la fila ajena."""
     otra = fila("2026-02-01-otra", "otra — sucede a [x](2026-01-01-tres/spec.md) · estado: solo spec",
@@ -443,7 +443,7 @@ def test_t42_fix1_gap4_fila_propia_por_su_enlace_no_por_la_primera_mencion(tmp_p
     assert any(a["tipo"] == "indice" and "2026-01-01-tres" in a["detalle"] for a in out["avisos"])
 
 
-def test_t42_fix1_gap7_pipe_escapado_en_el_titulo(tmp_path):
+def test_pipe_escapado_en_el_titulo(tmp_path):
     propia = fila("2026-01-01-seis", r"seis — a \| b", "[spec](2026-01-01-seis/spec.md)")
     roadmap = proyecto(tmp_path, filas_indice=propia)
     iniciativa(roadmap, "2026-01-01-seis", spec=artefacto("spec", "borrador"))
@@ -453,7 +453,7 @@ def test_t42_fix1_gap7_pipe_escapado_en_el_titulo(tmp_path):
             "[spec](2026-01-01-seis/spec.md) |") in texto
 
 
-def test_t42_fix1_gap8_indice_grande_degrada_con_aviso_y_json(tmp_path):
+def test_indice_grande_degrada_con_aviso_y_json(tmp_path):
     roadmap = proyecto(tmp_path)
     iniciativa(roadmap, "2026-01-01-cinco", spec=artefacto("spec", "borrador"))
     (roadmap / "README.md").write_text(INDICE.format(filas="") + ("x" * 100 + "\n") * 2700, encoding="utf-8")
@@ -463,7 +463,7 @@ def test_t42_fix1_gap8_indice_grande_degrada_con_aviso_y_json(tmp_path):
     assert any(a["tipo"] == "no-escrito" and "README.md" in a["detalle"] for a in out["avisos"])
 
 
-def test_t42_fix1_gap9_conserva_el_texto_tras_una_marca_previa(tmp_path):
+def test_conserva_el_texto_tras_una_marca_previa(tmp_path):
     propia = fila("2026-01-01-cuatro", "cuatro — demo · estado: ver nota · seguimiento en #12",
                   "[spec](2026-01-01-cuatro/spec.md)")
     roadmap = proyecto(tmp_path, filas_indice=propia)
@@ -473,7 +473,7 @@ def test_t42_fix1_gap9_conserva_el_texto_tras_una_marca_previa(tmp_path):
         roadmap / "README.md").read_text(encoding="utf-8")
 
 
-def test_t42_fix1_gap10_gate_escribe_ambos_o_ninguno(tmp_path, monkeypatch, capsys):
+def test_gate_escribe_ambos_o_ninguno(tmp_path, monkeypatch, capsys):
     mod = _mod()
     roadmap = proyecto(tmp_path)
     c = iniciativa(roadmap, "2026-01-01-demo", spec=artefacto("spec", "borrador"),
@@ -501,7 +501,7 @@ def test_t42_fix1_gap10_gate_escribe_ambos_o_ninguno(tmp_path, monkeypatch, caps
     assert out["escritos"] == ["spec.md"] and out["no_escritos"] == ["evaluation.md"]
 
 
-def test_t42_fix1_gap11_ledger_grande_sin_cerrar_avisa_no_verificable(tmp_path):
+def test_ledger_grande_sin_cerrar_avisa_no_verificable(tmp_path):
     """T-43: el aviso de un ledger > 256 KiB sin cerrar es `no-verificable` (antes `no-escrito`)."""
     roadmap = proyecto(tmp_path)
     grande = ledger("en-progreso") + ("relleno " * 40 + "\n") * 900
@@ -513,7 +513,7 @@ def test_t42_fix1_gap11_ledger_grande_sin_cerrar_avisa_no_verificable(tmp_path):
 
 # ---------------------------------------------------------------- fix1 gaps 6 y 15: comprobación de sesión acotada
 
-def test_t42_fix1_gap6_cache_por_firma_no_reanaliza_lo_que_no_cambia(tmp_path, monkeypatch):
+def test_cache_por_firma_no_reanaliza_lo_que_no_cambia(tmp_path, monkeypatch):
     roadmap = proyecto(tmp_path)
     (tmp_path / ".claude").mkdir()
     iniciativa(roadmap, "2026-01-01-uno", tasks=ledger("borrador", ("en-progreso",)))
@@ -536,8 +536,8 @@ def test_t42_fix1_gap6_cache_por_firma_no_reanaliza_lo_que_no_cambia(tmp_path, m
     assert set(snapshot(tmp_path)) == set(antes)
 
 
-def test_t42_fix1_gap6_tope_de_carpetas_y_plazo(tmp_path):
-    """fix3 (gap 1): ver `test_t42_fix3_gap1_plazo_sin_reloj` (el tope de 128 carpetas sigue aquí)."""
+def test_tope_de_carpetas_y_plazo(tmp_path):
+    """fix3 (gap 1): ver `test_plazo_sin_reloj` (el tope de 128 carpetas sigue aquí)."""
     roadmap = proyecto(tmp_path)
     for n in range(130):
         iniciativa(roadmap, f"2025-{1 + n // 28:02d}-{1 + n % 28:02d}-i{n}", spec=artefacto("spec", "borrador"))
@@ -545,7 +545,7 @@ def test_t42_fix1_gap6_tope_de_carpetas_y_plazo(tmp_path):
     assert informe["iniciativas"] == 128 and informe["recortadas"] == 2 and informe["omitida"] is False
 
 
-def test_t42_fix3_gap1_plazo_sin_reloj(tmp_path):
+def test_plazo_sin_reloj(tmp_path):
     """fix3 (gap 1): sin reloj. El contrato: con la caché completa no se consulta el plazo; el plazo acota solo el
     trabajo caro (`analizar`). Plazos absolutos (±inf) y caché aislada (fixture autouse), sin el valor por defecto."""
     roadmap = proyecto(tmp_path)
@@ -568,7 +568,7 @@ def test_t42_fix3_gap1_plazo_sin_reloj(tmp_path):
     assert tocada.name not in una["analizadas"]
 
 
-def test_t42_fix1_gap15_el_informe_trae_las_retros_abiertas(tmp_path):
+def test_el_informe_trae_las_retros_abiertas(tmp_path):
     roadmap = proyecto(tmp_path, filas_cal="| 2026-01-09 | demo | −1 % | −1 % | 1 | c | a |\n")
     iniciativa(roadmap, "2026-01-01-demo", tasks=ledger(), retro=RETRO)
     iniciativa(roadmap, "2026-01-02-otra", tasks=ledger())
@@ -584,7 +584,7 @@ def _estado(path):
     return next(l for l in path.read_text(encoding="utf-8").splitlines() if l.startswith("estado:"))
 
 
-def test_t42_fix2_gap2_retro_gate_sync_cierra_ledger_plan_y_spec(tmp_path):
+def test_retro_gate_sync_cierra_ledger_plan_y_spec(tmp_path):
     """Gap 2 (a): el cierre lo hace el plugin. Con la retro hecha (solo existe tras qa verde) y las tareas al
     100 %, `retro-gate.py --sync` cierra el ledger aunque se olvidara `--cerrar`, el plan y la spec."""
     roadmap = proyecto(tmp_path, filas_cal=CAL_DEMO)
@@ -600,7 +600,7 @@ def test_t42_fix2_gap2_retro_gate_sync_cierra_ledger_plan_y_spec(tmp_path):
     assert run_json(roadmap, "--check")[0] == 0
 
 
-def test_t42_fix2_gap2_retro_gate_sync_con_tareas_abiertas_no_abre_la_puerta(tmp_path):
+def test_retro_gate_sync_con_tareas_abiertas_no_abre_la_puerta(tmp_path):
     roadmap = proyecto(tmp_path, filas_cal=CAL_DEMO)
     c = iniciativa(roadmap, "2026-01-01-demo", tasks=ledger("en-progreso", ("completado", "en-revision")),
                    retro=RETRO, spec=artefacto("spec", "aprobada"), plan=artefacto("plan", "en-progreso"))
@@ -612,7 +612,7 @@ def test_t42_fix2_gap2_retro_gate_sync_con_tareas_abiertas_no_abre_la_puerta(tmp
     assert snapshot(tmp_path) == antes
 
 
-def test_t42_fix2_gap2_check_cuenta_el_cierre_olvidado_como_desfase(tmp_path):
+def test_check_cuenta_el_cierre_olvidado_como_desfase(tmp_path):
     """Gap 2 (b): tareas al 100 % + retro hecha + ledger/plan/spec sin cerrar = DESFASE (exit 1); sin retro sigue
     siendo el aviso `cierre-pendiente` (exit 0)."""
     roadmap = proyecto(tmp_path, filas_cal=CAL_DEMO)
@@ -631,7 +631,7 @@ def test_t42_fix2_gap2_check_cuenta_el_cierre_olvidado_como_desfase(tmp_path):
     assert code == 0 and [a["tipo"] for a in out["avisos"]] == ["cierre-pendiente"]
 
 
-def test_t42_fix2_gap2_el_bloque_de_sesion_da_el_comando_exacto(tmp_path):
+def test_el_bloque_de_sesion_da_el_comando_exacto(tmp_path):
     """Gap 2 (c): para el cierre olvidado, la sesión dice `roadmap-sync.py docs/roadmap/<carpeta> --cerrar`,
     no `/retro` ni un `<carpeta>` por rellenar."""
     roadmap = proyecto(tmp_path, filas_cal=CAL_DEMO)
@@ -643,7 +643,7 @@ def test_t42_fix2_gap2_el_bloque_de_sesion_da_el_comando_exacto(tmp_path):
     assert any(l.startswith("Roadmap desfasado:") for l in r.stdout.splitlines()), r.stdout
 
 
-def test_t42_fix2_gap2_check_cubre_los_tipos_del_criterio_2(tmp_path):
+def test_check_cubre_los_tipos_del_criterio_2(tmp_path):
     """Gap 2 (e): el criterio 2 (enmendado en fix2) cita los tipos reales: ledger rancio, ledger reabierto, cierre
     olvidado con retro hecha, plan, spec y fila del índice. `--check` los ve todos; la puesta al día los deja en 0."""
     cal = "".join(f"| 2026-01-09 | {s} | −1 % | −1 % | 1 | c | a |\n" for s in ("plan-rancio", "olvidado"))
@@ -663,7 +663,7 @@ def test_t42_fix2_gap2_check_cubre_los_tipos_del_criterio_2(tmp_path):
     assert run_json(roadmap, "--check")[0] == 0
 
 
-def test_t42_fix2_gap3_fila_con_el_enlace_en_iniciativa_no_se_duplica(tmp_path):
+def test_fila_con_el_enlace_en_iniciativa_no_se_duplica(tmp_path):
     """Gap 3: una fila que enlaza a la carpeta en «Iniciativa» con la última columna `—` es la propia: no se
     añade otra; dos filas así → aviso, sin escribir."""
     propia = "| 2026-01-01 | [bee](2026-01-01-bee/spec.md) | a | b | — |"
@@ -684,7 +684,7 @@ def test_t42_fix2_gap3_fila_con_el_enlace_en_iniciativa_no_se_duplica(tmp_path):
     assert any(a["tipo"] == "indice" and "2026-01-01-bee" in a["detalle"] for a in out["avisos"])
 
 
-def test_t42_fix2_gap4_cache_con_entrada_incompleta_se_descarta(tmp_path):
+def test_cache_con_entrada_incompleta_se_descarta(tmp_path):
     """Gap 4: una entrada de caché con la firma vigente pero incompleta (o de otra forma) se descarta y se
     recalcula: el aviso de desfases de la sesión sigue apareciendo."""
     roadmap = proyecto(tmp_path)
@@ -707,7 +707,7 @@ def test_t42_fix2_gap4_cache_con_entrada_incompleta_se_descarta(tmp_path):
         assert any(l.startswith("Roadmap desfasado:") for l in r.stdout.splitlines()), (roto, r.stdout)
 
 
-def test_t42_fix2_gap5_cerrar_sin_campo_estado_no_es_exito_silencioso(tmp_path):
+def test_cerrar_sin_campo_estado_no_es_exito_silencioso(tmp_path):
     roadmap = proyecto(tmp_path)
     texto = ("# Demo\n\n## Fase 1\n\n### T-01 — t\n\n- **Estado**: completado\n\n"
              "**Criterios de aceptación**\n- [x] a\n")
@@ -722,7 +722,7 @@ def test_t42_fix2_gap5_cerrar_sin_campo_estado_no_es_exito_silencioso(tmp_path):
     assert code == 1 and any(d["tipo"] == "ledger" and d.get("motivo") == "sin-estado" for d in out["desfases"])
 
 
-def test_t42_fix2_gap10_tarea_nueva_en_borrador_reabre_el_ledger(tmp_path):
+def test_tarea_nueva_en_borrador_reabre_el_ledger(tmp_path):
     """Gap 10: una tarea nueva en `borrador` (o reabierta) en un ledger `completado` es trabajo abierto: el ledger
     vuelve a `en-progreso`. Es lo correcto y la documentación lo dice (test de prosa en tests/)."""
     roadmap = proyecto(tmp_path)
@@ -741,7 +741,7 @@ Texto que no se toca.
 """
 
 
-def test_t42_fix2_gap11_indice_con_columna_slug(tmp_path):
+def test_indice_con_columna_slug(tmp_path):
     """Gap 11 (encontrado por la sesión kairos sobre un índice de otro proyecto): un índice que generó el plugin en
     versiones anteriores, `| Fecha | Slug | Estado | Coste estimado | Spec | Evaluación | Plan |`, se reconoce (no
     «sin tabla»), cada iniciativa encuentra su fila por el enlace a su carpeta (o por el slug y la fecha), el
@@ -809,7 +809,7 @@ def _proyecto_con_desfase(tmp_path):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="umask y modos POSIX")
-def test_t42_fix3_gap2_umask_022_la_cache_se_escribe_en_la_cache_de_usuario(tmp_path, monkeypatch):
+def test_umask_022_la_cache_se_escribe_en_la_cache_de_usuario(tmp_path, monkeypatch):
     """Gap 2: con umask 022 la caché SÍ se escribe (antes los padres nacían 0o755 y la comprobación la rechazaba),
     en `~/.cache/custom-agents/roadmap-sync/` (convención del índice de Codex de usage-meter), con 0o700 real."""
     home = _cache_por_defecto(monkeypatch, tmp_path)
@@ -829,7 +829,7 @@ def test_t42_fix3_gap2_umask_022_la_cache_se_escribe_en_la_cache_de_usuario(tmp_
 
 
 @pytest.mark.skipif(os.name == "nt", reason="XDG es POSIX")
-def test_t42_fix3_gap2_respeta_xdg_cache_home(tmp_path, monkeypatch):
+def test_respeta_xdg_cache_home(tmp_path, monkeypatch):
     _cache_por_defecto(monkeypatch, tmp_path)
     xdg = tmp_path / "xdg"
     xdg.mkdir()
@@ -842,7 +842,7 @@ def test_t42_fix3_gap2_respeta_xdg_cache_home(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(os.name != "nt", reason="LOCALAPPDATA es de Windows")
-def test_t42_fix3_gap2_windows_usa_localappdata(tmp_path, monkeypatch):
+def test_windows_usa_localappdata(tmp_path, monkeypatch):
     home = _cache_por_defecto(monkeypatch, tmp_path)
     (home / "AppData" / "Local").mkdir(parents=True)
     proj, _ = _proyecto_con_desfase(tmp_path)
@@ -871,7 +871,7 @@ def _plan_ajeno(ruta, nombre="2026-01-01-uno"):
 
 
 @pytest.mark.skipif(os.name == "nt" or not hasattr(os, "mkfifo"), reason="FIFO POSIX")
-def test_t42_fix3_gap4_fifo_en_la_ruta_de_la_cache_no_cuelga(tmp_path):
+def test_fifo_en_la_ruta_de_la_cache_no_cuelga(tmp_path):
     mod, proj, ruta = _cache_llena(tmp_path)
     ruta.unlink()
     os.mkfifo(ruta, 0o600)
@@ -885,7 +885,7 @@ def test_t42_fix3_gap4_fifo_en_la_ruta_de_la_cache_no_cuelga(tmp_path):
 
 @pytest.mark.skipif(os.name == "nt", reason="enlaces y modos POSIX")
 @pytest.mark.parametrize("caso", ["symlink-fichero", "symlink-dir", "permisos-abiertos", "ajeno"])
-def test_t42_fix3_gap4_cache_no_confiable_se_ignora(tmp_path, monkeypatch, caso):
+def test_cache_no_confiable_se_ignora(tmp_path, monkeypatch, caso):
     """Gap 4: una caché plantada (enlace, directorio con permisos abiertos o de otro usuario) NUNCA se lee: el
     desfase real sigue saliendo."""
     mod, proj, ruta = _cache_llena(tmp_path)
@@ -913,7 +913,7 @@ def test_t42_fix3_gap4_cache_no_confiable_se_ignora(tmp_path, monkeypatch, caso)
     assert _del_ledger(informe), (caso, informe)
 
 
-def test_t42_fix3_gap4_el_texto_de_la_cache_no_llega_al_aviso(tmp_path):
+def test_el_texto_de_la_cache_no_llega_al_aviso(tmp_path):
     """Gap 4: aunque la caché sea propia, lo que llega al aviso de sesión se deriva de las carpetas reales: una
     entrada con otro nombre de iniciativa o con un `motivo`/`tipo`/estado fuera del vocabulario se descarta."""
     mod, proj, ruta = _cache_llena(tmp_path)
@@ -928,7 +928,7 @@ def test_t42_fix3_gap4_el_texto_de_la_cache_no_llega_al_aviso(tmp_path):
         assert "rm -rf" not in json.dumps(informe) and "x\\ny" not in json.dumps(informe), trampa
 
 
-def test_t42_fix3_gap4_cache_enorme_se_ignora(tmp_path):
+def test_cache_enorme_se_ignora(tmp_path):
     mod, proj, ruta = _cache_llena(tmp_path)
     datos = _plan_ajeno(ruta)
     datos["relleno"] = "x" * (getattr(mod, "CACHE_MAX", 4 * 1024 * 1024) + 10)
@@ -936,7 +936,7 @@ def test_t42_fix3_gap4_cache_enorme_se_ignora(tmp_path):
     assert _del_ledger(mod.comprobar(proj, deadline=math.inf))
 
 
-def test_t42_fix3_gap6_bytes_de_la_instantanea_distintos_no_dejan_un_plan_rancio(tmp_path):
+def test_bytes_de_la_instantanea_distintos_no_dejan_un_plan_rancio(tmp_path):
     """Gap 6 (H-28): si el ledger cambió entre la instantánea (bytes de `previos`) y la firma, la entrada no sirve
     para la siguiente comprobación: la firma de la caché va con los mismos bytes analizados."""
     proj, roadmap = _proyecto_con_desfase(tmp_path)
@@ -950,7 +950,7 @@ def test_t42_fix3_gap6_bytes_de_la_instantanea_distintos_no_dejan_un_plan_rancio
     assert _del_ledger(mod.comprobar(proj, deadline=math.inf)), "sin previos no vale una entrada de otros bytes"
 
 
-def test_t42_fix3_gap7_sin_directorio_privado_no_hay_cache_ni_en_el_proyecto(tmp_path, monkeypatch):
+def test_sin_directorio_privado_no_hay_cache_ni_en_el_proyecto(tmp_path, monkeypatch):
     """Gap 7: sin un directorio de caché absoluto y fuera del proyecto, no hay caché (aviso en el informe), nunca en
     el cwd ni dentro del proyecto."""
     proj, _ = _proyecto_con_desfase(tmp_path)
@@ -980,7 +980,7 @@ def _grande_con_retro(roadmap):
     return c
 
 
-def test_t42_fix3_gap3_retro_gate_sync_no_abre_con_un_ledger_no_verificable(tmp_path):
+def test_retro_gate_sync_no_abre_con_un_ledger_no_verificable(tmp_path):
     """Gap 3: ledger > 256 KiB con una tarea abierta + retro + fila → la puerta NO se abre (exit 1, motivo
     explícito), nada escrito. T-43: `--check` ya no lo cuenta como desfase (de una iniciativa no verificable no se
     propone nada): sale el aviso `no-verificable`."""
@@ -999,7 +999,7 @@ def test_t42_fix3_gap3_retro_gate_sync_no_abre_con_un_ledger_no_verificable(tmp_
     assert any(a["tipo"] == "no-verificable" for a in out["avisos"]), out
 
 
-def test_t42_fix3_gap5_cerrar_es_todo_o_nada(tmp_path, monkeypatch):
+def test_cerrar_es_todo_o_nada(tmp_path, monkeypatch):
     """Gap 5: si una escritura del cierre falla, se restauran las ya hechas (o exit 3 `partial` con la lista)."""
     roadmap = proyecto(tmp_path, filas_cal=CAL_DEMO)
     c = iniciativa(roadmap, "2026-01-01-demo", tasks=ledger("en-progreso"), retro=RETRO,
@@ -1025,7 +1025,7 @@ def test_t42_fix3_gap5_cerrar_es_todo_o_nada(tmp_path, monkeypatch):
 
 @pytest.mark.skipif(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
                     reason="carpeta de solo lectura POSIX (root la escribe igual)")
-def test_t42_fix3_gap5_retro_gate_sync_no_abre_si_el_cierre_no_se_escribe(tmp_path):
+def test_retro_gate_sync_no_abre_si_el_cierre_no_se_escribe(tmp_path):
     roadmap = proyecto(tmp_path, filas_cal=CAL_DEMO)
     c = iniciativa(roadmap, "2026-01-01-demo", tasks=ledger("en-progreso"), retro=RETRO,
                    spec=artefacto("spec", "aprobada"), plan=artefacto("plan", "en-progreso"))
@@ -1039,7 +1039,7 @@ def test_t42_fix3_gap5_retro_gate_sync_no_abre_si_el_cierre_no_se_escribe(tmp_pa
     assert _estado(c / "tasks.md") == "estado: en-progreso"
 
 
-def test_t42_fix3_gap8_una_tabla_fecha_slug_anterior_no_secuestra_el_indice(tmp_path):
+def test_una_tabla_fecha_slug_anterior_no_secuestra_el_indice(tmp_path):
     """Gap 8: la tabla del índice es la que enlaza a carpetas de iniciativa (o tiene la cabecera completa conocida),
     no la primera `| Fecha | Slug |`."""
     mod = _mod()
@@ -1085,7 +1085,7 @@ ESTADO_KG = ("spec `implementada` · evaluación `completado` · plan `completad
              "(38/38 tareas, 8 fases; retro hecha)")
 
 
-def test_t43_celda_estado_descriptiva_que_concuerda_no_es_desfase_ni_se_reescribe(tmp_path):
+def test_celda_estado_descriptiva_que_concuerda_no_es_desfase_ni_se_reescribe(tmp_path):
     roadmap = _proyecto_slug(tmp_path, _fila_slug(ESTADO_KG), filas_cal=CAL_DEMO)
     _cerrada(roadmap)
     code, out = run_json(roadmap, "--check")
@@ -1094,7 +1094,7 @@ def test_t43_celda_estado_descriptiva_que_concuerda_no_es_desfase_ni_se_reescrib
     assert run(roadmap)[0] == 0 and snapshot(tmp_path) == antes
 
 
-def test_t43_celda_estado_descriptiva_que_discrepa_solo_cambia_sus_tokens(tmp_path):
+def test_celda_estado_descriptiva_que_discrepa_solo_cambia_sus_tokens(tmp_path):
     """Discrepa el plan: la escritura cambia SOLO ese token y conserva el texto del autor; luego, idempotente."""
     celda = "spec `aprobada` · evaluación `completado` · plan `borrador` (1/2 tareas; nota del autor)"
     roadmap = _proyecto_slug(tmp_path, _fila_slug(celda))
@@ -1110,7 +1110,7 @@ def test_t43_celda_estado_descriptiva_que_discrepa_solo_cambia_sus_tokens(tmp_pa
     assert run_json(roadmap, "--check")[0] == 0
 
 
-def test_t43_celda_descriptiva_sin_estados_antepone_la_palabra_y_no_borra_texto(tmp_path):
+def test_celda_descriptiva_sin_estados_antepone_la_palabra_y_no_borra_texto(tmp_path):
     roadmap = _proyecto_slug(tmp_path, _fila_slug("pendiente de revisar con el equipo"))
     iniciativa(roadmap, "2026-01-01-demo", spec=artefacto("spec", "aprobada"),
                plan=artefacto("plan", "en-progreso"), tasks=ledger("en-progreso", ("completado", "en-progreso")))
@@ -1125,7 +1125,7 @@ LEDGER_C01 = ("---\ntasks: demo\nestado: en-progreso\n---\n\n# Checklist — dem
               "- [x] C-01 primera comprobación\n- [x] C-02 segunda comprobación\n")
 
 
-def test_t43_ledger_sin_tareas_txx_es_no_derivable_sin_escritura(tmp_path):
+def test_ledger_sin_tareas_txx_es_no_derivable_sin_escritura(tmp_path):
     roadmap = _proyecto_slug(tmp_path, _fila_slug("spec `aprobada` · checklist heredada (2/2)"))
     iniciativa(roadmap, "2026-01-01-demo", spec=artefacto("spec", "aprobada"),
                evaluation=artefacto("evaluacion", "completado"), plan=artefacto("plan", "borrador"),
@@ -1137,7 +1137,7 @@ def test_t43_ledger_sin_tareas_txx_es_no_derivable_sin_escritura(tmp_path):
     assert run(roadmap)[0] == 0 and snapshot(tmp_path) == antes
 
 
-def test_t43_ledger_no_verificable_no_escribe_ni_propone_nada_indice_incluido(tmp_path):
+def test_ledger_no_verificable_no_escribe_ni_propone_nada_indice_incluido(tmp_path):
     """Ledger > 256 KiB con la cabecera atrasada y la retro hecha (iniciativa cerrada de verdad): solo el aviso
     `no-verificable`; ni fila del índice («en curso» sería un retroceso), ni ledger, plan o spec."""
     roadmap = _proyecto_slug(tmp_path, _fila_slug("spec `implementada` · plan `completado` (74/74; PR fusionado)"),
@@ -1158,7 +1158,7 @@ def test_t43_ledger_no_verificable_no_escribe_ni_propone_nada_indice_incluido(tm
     assert "2026-01-02-otra" not in (roadmap / "README.md").read_text(encoding="utf-8")
 
 
-def test_t43_la_comprobacion_de_sesion_respeta_la_celda_descriptiva(tmp_path):
+def test_la_comprobacion_de_sesion_respeta_la_celda_descriptiva(tmp_path):
     """El bloque de sesión (caché por firma) llega a la misma conclusión: sin desfase del índice."""
     roadmap = _proyecto_slug(tmp_path, _fila_slug(ESTADO_KG), filas_cal=CAL_DEMO)
     _cerrada(roadmap)
@@ -1173,7 +1173,7 @@ def _filas_demo(roadmap):
     return [l for l in (roadmap / "README.md").read_text(encoding="utf-8").splitlines() if "2026-01-01-demo/" in l]
 
 
-def test_t4143_fix1_gap4_no_verificable_con_retro_hecha_conserva_la_retro(tmp_path):
+def test_no_verificable_con_retro_hecha_conserva_la_retro(tmp_path):
     """Gap 4: un ledger no verificable no pierde `retro=True`: `retro_abiertas` la incluye y el bloque de sesión de
     `progress-report.py` no vuelve a pedir /retro de una iniciativa que ya la tiene."""
     roadmap = _proyecto_slug(tmp_path, _fila_slug("spec `implementada` · plan `completado` (74/74)"), filas_cal=CAL_DEMO)
@@ -1192,7 +1192,7 @@ def test_t4143_fix1_gap4_no_verificable_con_retro_hecha_conserva_la_retro(tmp_pa
     assert "/retro demo" not in r.stdout, r.stdout
 
 
-def test_t4143_fix1_gap5_la_celda_nunca_rebaja_un_estado(tmp_path):
+def test_la_celda_nunca_rebaja_un_estado(tmp_path):
     """Gap 5: el plan derivado es `aprobado` (sin retro) y la celda dice `completado`: no se rebaja ni es desfase."""
     celda = "spec `aprobada` · plan `completado` (2/2 tareas)"
     roadmap = _proyecto_slug(tmp_path, _fila_slug(celda))
@@ -1204,7 +1204,7 @@ def test_t4143_fix1_gap5_la_celda_nunca_rebaja_un_estado(tmp_path):
     assert _filas_demo(roadmap) == [_fila_slug(celda)]
 
 
-def test_t4143_fix1_gap5_la_prosa_de_la_celda_no_se_toca(tmp_path):
+def test_la_prosa_de_la_celda_no_se_toca(tmp_path):
     """Gap 5: «el diseño completado por Ana» es prosa, no el par «artefacto `estado`»: no pasa a «aprobado»."""
     celda = "en curso; el diseño completado por Ana"
     roadmap = _proyecto_slug(tmp_path, _fila_slug(celda))
@@ -1216,7 +1216,7 @@ def test_t4143_fix1_gap5_la_prosa_de_la_celda_no_se_toca(tmp_path):
     assert _filas_demo(roadmap) == [_fila_slug(celda)]
 
 
-def test_t4143_fix1_gap5_fuera_de_vocabulario_no_se_escribe_y_a_dice_lo_escrito(tmp_path):
+def test_fuera_de_vocabulario_no_se_escribe_y_a_dice_lo_escrito(tmp_path):
     """Gap 5: un token que no es estado de ESE artefacto (`spec` `completado`) no se toca; el `a` del desfase es la
     celda que de verdad se escribe, no la etiqueta."""
     celda = "spec `completado` · plan `borrador` (nota)"
@@ -1231,7 +1231,7 @@ def test_t4143_fix1_gap5_fuera_de_vocabulario_no_se_escribe_y_a_dice_lo_escrito(
     assert _filas_demo(roadmap) == [_fila_slug(esperada)]
 
 
-def test_t4143_fix1_gap6_mayusculas_concordantes_no_son_desfase(tmp_path):
+def test_mayusculas_concordantes_no_son_desfase(tmp_path):
     celda = "Spec `Aprobada` · Plan `En-progreso`"
     roadmap = _proyecto_slug(tmp_path, _fila_slug(celda))
     iniciativa(roadmap, "2026-01-01-demo", spec=artefacto("spec", "aprobada"), plan=artefacto("plan", "en-progreso"),
@@ -1246,7 +1246,7 @@ def _alinear(fila_):
     return fila_.replace("| ", "|  ").replace(" |", "  |")
 
 
-def test_t4143_fix1_gap7_tabla_alineada_con_espacios(tmp_path):
+def test_tabla_alineada_con_espacios(tmp_path):
     """Gap 7: una fila alineada con espacios que concuerda no es desfase; si discrepa, solo cambia su celda y el
     relleno del resto de la fila se conserva."""
     roadmap = _proyecto_slug(tmp_path, _alinear(_fila_slug(ESTADO_KG)), filas_cal=CAL_DEMO)
@@ -1263,7 +1263,7 @@ def test_t4143_fix1_gap7_tabla_alineada_con_espacios(tmp_path):
     assert _filas_demo(roadmap) == [_alinear(_fila_slug("spec `aprobada` · plan `en-progreso` (nota)"))]
 
 
-def test_t4143_fix1_gap8_etiqueta_inicial_y_token_suelto_se_actualizan(tmp_path):
+def test_etiqueta_inicial_y_token_suelto_se_actualizan(tmp_path):
     """Gap 8: con pares en la celda, la etiqueta inicial también se pone al día; un token suelto al principio (sin
     artefacto) hace de etiqueta y se sustituye, sin anteponer otra palabra contradictoria."""
     roadmap = _proyecto_slug(tmp_path, _fila_slug("en curso · spec `aprobada`"), filas_cal=CAL_DEMO)
@@ -1278,7 +1278,7 @@ def test_t4143_fix1_gap8_etiqueta_inicial_y_token_suelto_se_actualizan(tmp_path)
     assert run_json(roadmap, "--check")[0] == 0
 
 
-def test_t4143_fix1_gap9_ledger_mixto_con_casillas_abiertas_no_se_cierra(tmp_path):
+def test_ledger_mixto_con_casillas_abiertas_no_se_cierra(tmp_path):
     """Gap 9: `### T-XX` al 100 % pero casillas `C-NN` abiertas de la checklist heredada: ni cierre ni propuesta;
     aviso `no-derivable` y nada escrito."""
     mixto = (LEDGER_C01.replace("- [x] C-02", "- [ ] C-02")
@@ -1308,7 +1308,7 @@ def _reabierta(roadmap, nombre="2026-01-01-demo", ledger_estado="completado"):
      "spec `implementada` · plan `completado` · ledger `en-progreso`"),
     ("cerrada · ledger `completado`", "en curso · ledger `en-progreso`"),
 ])
-def test_t43_fix2_gap1_tarea_reabierta_rebaja_el_ledger_de_la_celda(tmp_path, celda, esperada):
+def test_tarea_reabierta_rebaja_el_ledger_de_la_celda(tmp_path, celda, esperada):
     """Gap 1: la reapertura con evidencia (tarea reabierta) es la excepción documentada a «solo sube»: el token del
     ledger de la celda baja con el ledger y la etiqueta inicial no lo contradice; `--check` lo cuenta como desfase."""
     roadmap = _proyecto_slug(tmp_path, _fila_slug(celda), filas_cal=CAL_DEMO)
@@ -1321,7 +1321,7 @@ def test_t43_fix2_gap1_tarea_reabierta_rebaja_el_ledger_de_la_celda(tmp_path, ce
     assert run_json(roadmap, "--check")[0] == 0
 
 
-def test_t43_fix2_gap1_ledger_ya_reabierto_con_la_celda_atrasada_es_desfase(tmp_path):
+def test_ledger_ya_reabierto_con_la_celda_atrasada_es_desfase(tmp_path):
     """Gap 1: el ledger ya está en `en-progreso` (lo reabrió otra herramienta) y la celda sigue en `completado`: la
     misma evidencia (tarea abierta) hace que `--check` lo vea y la escritura lo corrija."""
     roadmap = _proyecto_slug(tmp_path, _fila_slug("cerrada · ledger `completado`"), filas_cal=CAL_DEMO)
@@ -1333,7 +1333,7 @@ def test_t43_fix2_gap1_ledger_ya_reabierto_con_la_celda_atrasada_es_desfase(tmp_
     assert _filas_demo(roadmap) == [_fila_slug("en curso · ledger `en-progreso`")]
 
 
-def test_t43_fix2_gap1_sin_reapertura_la_celda_sigue_sin_rebajar(tmp_path):
+def test_sin_reapertura_la_celda_sigue_sin_rebajar(tmp_path):
     """Gap 1: ningún otro caso rebaja: el plan derivado `aprobado` no baja el `completado` de la celda, y sin tareas
     abiertas el ledger tampoco."""
     celda = "spec `aprobada` · plan `completado` · ledger `completado`"
@@ -1351,7 +1351,7 @@ def test_t43_fix2_gap1_sin_reapertura_la_celda_sigue_sin_rebajar(tmp_path):
     ("spec `obsoleta` · evaluación `cancelado` · plan `cancelado`",
      "spec `aprobada` · evaluación `completado` · plan `en-progreso`"),
 ])
-def test_t43_fix2_gap3_token_terminal_se_corrige_al_retomar(tmp_path, celda, esperada):
+def test_token_terminal_se_corrige_al_retomar(tmp_path, celda, esperada):
     """Gap 3: un token terminal de la celda (`cancelado`, `obsoleta`) se corrige cuando la iniciativa se retoma con
     evidencia (tarea abierta en el ledger), con el mismo criterio que el gap 1."""
     roadmap = _proyecto_slug(tmp_path, _fila_slug(celda))
@@ -1365,7 +1365,7 @@ def test_t43_fix2_gap3_token_terminal_se_corrige_al_retomar(tmp_path, celda, esp
     assert run_json(roadmap, "--check")[0] == 0
 
 
-def test_t43_fix2_gap3_token_terminal_sin_retomar_no_se_toca(tmp_path):
+def test_token_terminal_sin_retomar_no_se_toca(tmp_path):
     """Gap 3: sin trabajo abierto en el ledger, un `cancelado` de la celda no se corrige."""
     celda = "plan `cancelado` (2/2 tareas)"
     roadmap = _proyecto_slug(tmp_path, _fila_slug(celda))
@@ -1383,7 +1383,7 @@ def _sesion(root):
 
 
 @pytest.mark.parametrize("caso,remedio", [("mixto", "C-NN"), ("grande", "ledger-archive.py")])
-def test_t43_fix2_gap2_la_sesion_no_propone_un_cierre_que_fallara(tmp_path, caso, remedio):
+def test_la_sesion_no_propone_un_cierre_que_fallara(tmp_path, caso, remedio):
     """Gap 2: con retro hecha y tareas `T-XX` al 100 %, un ledger mixto con casillas `C-NN` abiertas o > 256 KiB no se
     puede cerrar con `--cerrar` (`open_tasks` / `too_large`): el bloque de sesión no propone ese comando; dice el
     motivo y el remedio. La retro sigue contando (no vuelve a pedir /retro)."""
@@ -1404,7 +1404,7 @@ def test_t43_fix2_gap2_la_sesion_no_propone_un_cierre_que_fallara(tmp_path, caso
     assert "cierre bloqueado" in salida and remedio in salida, salida
 
 
-def test_t43_fix2_gap2_la_sesion_sigue_proponiendo_el_cierre_que_si_funciona(tmp_path):
+def test_la_sesion_sigue_proponiendo_el_cierre_que_si_funciona(tmp_path):
     """Gap 2: una iniciativa cerrable de verdad conserva el comando exacto."""
     roadmap = proyecto(tmp_path, filas_cal=CAL_DEMO)
     iniciativa(roadmap, "2026-01-01-demo", tasks=ledger("en-progreso"), retro=RETRO)
