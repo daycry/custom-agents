@@ -1257,18 +1257,20 @@ Evidencia (2026-12-04; inventario en `testing/t35-fusion.md`): foto previa `test
 
 - **Descripción**: La E/S acotada del journal tiene un plazo fijo de 5 s (`journal-io.py`). Si el disco se atasca más en SessionEnd, `journal_io_deadline` sube como `OSError` y `capture_end` lo traga: la sesión pierde su entrada con solo un aviso en stderr. Decidir con el usuario: reintentar, dejarla en la cola con aviso en el SessionStart siguiente, o subir el plazo (en fix8 el plazo de producción NO cambió). **Decisión del usuario (2026-12-07): «Cola + aviso»**: la captura que no se escribe queda en la cola de recuperación del journal (la de `recover`) y el siguiente SessionStart lo dice en su línea del journal; el plazo de 5 s no cambia.
 - **Changelog**: Una sesión cuyo cierre coincide con un disco atascado ya no pierde su entrada del journal sin avisar.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3h · real —
-- **Tiempo IA (ejec.)**: est. 0.8h · real —
+- **Tiempo IA (ejec.)**: est. 0.8h · real 0.93h (medido)
 - **Archivos**: `agent-kits/shared/journal-capture.py`, `agent-kits/shared/journal-io.py`, `agent-kits/shared/test_journal.py`, `docs/FLOWS.md`, `docs/en/FLOWS.md`. Añadido (nota del implementer): `agent-kits/shared/journal.py` (el `replay` del materializador devuelve el pendiente a la cola y lo dice en `avisos`; `status` lo cuenta). `journal-io.py` sin cambios (el plazo de 5 s no cambia)
 - **Verificación**:
   - `pytest -q agent-kits/shared/test_journal.py -k atasco` → `passed` (rojo antes: un fsync que pasa de 5 s pierde la captura sin que `SessionStart` lo diga)
   - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-11-10-plugin-audit-2/tasks.md` → exit 0
 
+- **Evidencia**: commits 683376c (RED) y 0972baf (GREEN; por el índice compartido arrastró los ficheros de T-36, ver 279fdd7). `pytest -q agent-kits/shared/test_journal.py -k atasco` → `9 passed, 216 deselected`; `ledger-lint` → `0 incoherencias · 2 avisos` (exit 0). Suites del journal y hooks: Windows 506 passed, 10 skipped; Linux 515 passed, 1 skipped. Cobertura de las líneas añadidas 65/68 (95,6 %). Detalle: `testing/t39-journal.md`.
+
 **Criterios de aceptación**
-- [ ] Un atasco de E/S de más de 5 s en SessionEnd no pierde la captura: queda en la cola o se reintenta.
-- [ ] Si no se puede capturar, el siguiente SessionStart lo dice en la línea del journal.
-- [ ] El plazo de producción solo cambia con una decisión escrita del usuario.
+- [x] Un atasco de E/S de más de 5 s en SessionEnd no pierde la captura: queda en la cola o se reintenta. (`.claude/session-prompts-pendiente-<event_id>.json`, sin fsync; `replay` lo devuelve a la outbox, idempotente por `event_id`)
+- [x] Si no se puede capturar, el siguiente SessionStart lo dice en la línea del journal. (solo el número; desaparece en el arranque siguiente; `status` lo cuenta)
+- [x] El plazo de producción solo cambia con una decisión escrita del usuario. (sigue en 5 s: `journal-io.py` sin cambios, test que lo fija)
 
 
 RED: `agent-kits/shared/test_journal.py -k atasco` falló con 4 failed: sin captura pendiente tras el atasco, SessionStart sin aviso en la linea Journal, status sin aviso · 2026-12-07.

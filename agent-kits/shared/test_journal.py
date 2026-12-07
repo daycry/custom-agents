@@ -3636,3 +3636,9 @@ def test_si_ni_la_captura_pendiente_cabe_tras_un_atasco_se_omite_sin_lanzar(tmp_
     _cierre_atascado(proj, monkeypatch)
     assert _pendientes_de_captura(proj) == []
     assert "captura omitida" in capsys.readouterr().err
+
+
+def test_sin_carpeta_claude_utilizable_no_hay_capturas_pendientes_por_atasco(tmp_path):
+    assert journal._capturas_pendientes(str(tmp_path)) == []                  # sin `.claude/`
+    (tmp_path / ".claude").write_text("no es un directorio", encoding="utf-8")
+    assert journal._capturas_pendientes(str(tmp_path)) == []                  # `.claude` que no es un directorio
