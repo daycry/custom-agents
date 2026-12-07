@@ -3923,3 +3923,43 @@ def test_la_cuarentena_nunca_pisa_un_nombre_existente_ni_borra_nada(tmp_path, mo
         m.setattr(journal.os, "rename", no_renombra)
         assert journal._a_cuarentena(str(proj), ruta) is None
     assert journal._pendiente_en_curso(str(proj / ".claude" / "no-existe.json")) is False
+
+
+# ------------------------------------------------------------------ T-39, revisión intento 2 (gaps 1 y 2, Minor)
+# Un SessionStart concurrente (dos sesiones del mismo proyecto, `/clear`, el `drain` de OpenCode) puede correr `replay` entre el
+# write-ahead y la publicación de un SessionEnd SANO: el pendiente válido y reciente es de un cierre vivo y no se adopta todavía
+# (sin aviso falso «de vuelta en la cola» ni segunda copia en la cola). Y un pendiente cuyo contenido hace fallar la validación
+# con cualquier excepción (no solo un error de forma) es inválido: `status` nunca lanza y `replay` lo pone en cuarentena.
+
+def _rejuvenecer(path):
+    ahora = time.time()
+    os.utime(path, (ahora, ahora))
+
+
+def test_replay_no_adopta_el_pendiente_valido_de_un_session_end_que_aun_publica(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    nombre, _env = _envelope_pendiente(proj, monkeypatch, "en_curso")
+    _rejuvenecer(proj / ".claude" / nombre)                  # recién escrito por adelantado: el SessionEnd sigue publicando
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert not any("de vuelta" in a or "atasco" in a for a in r["avisos"]), r["avisos"]
+    assert _pendientes_de_captura(proj) == [nombre]
+    assert "en_curso" not in [e["session_id"] for e in journal.entradas(str(proj))]
+    viejo = time.time() - 3600                               # el SessionEnd murió: el arranque siguiente sí lo adopta
+    os.utime(proj / ".claude" / nombre, (viejo, viejo))
+    r2 = journal.replay(str(proj), con_recover=True, current_session_id="otra")
+    assert any("de vuelta en la cola" in a for a in r2["avisos"]), r2["avisos"]
+    assert "en_curso" in [e["session_id"] for e in journal.entradas(str(proj))]
+    assert _pendientes_de_captura(proj) == []
+
+
+def test_un_pendiente_que_hace_fallar_la_validacion_va_a_cuarentena_y_status_no_lanza(tmp_path):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    path = proj / ".claude" / f"session-prompts-pendiente-{_EID_A}.json"
+    path.write_text(json.dumps({"event_id": _EID_A, "session_id": "s", "schema_version": [1]}), encoding="utf-8")
+    viejo = time.time() - 3600
+    os.utime(path, (viejo, viejo))
+    st = journal.status(str(proj))                           # «nunca lanza»: antes, TypeError (lista no hashable)
+    assert any("1 pendiente(s) inválido(s)" in a for a in st["avisos"]), st["avisos"]
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert any("cuarentena" in a for a in r["avisos"]), r["avisos"]
+    assert _pendiente_cuarentena(proj) == [path.name + ".invalido"]
