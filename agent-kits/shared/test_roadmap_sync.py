@@ -11,6 +11,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -412,6 +413,29 @@ def test_conserva_el_resto_de_la_celda_y_salta_cabeceras(tmp_path):
     code, out = run_json(roadmap)
     assert code == 0 and "| **Estado** | ver nota |" in (c / "tasks.md").read_text(encoding="utf-8")
     assert any(a["tipo"] == "sin-estado" and "celda" in a["detalle"] for a in out["avisos"])
+
+
+def test_conserva_el_resto_de_la_celda_aunque_cambie_el_estado_del_plan_real(tmp_path):
+    """auditoria-astra T-12: el caso de arriba no puede depender del `estado` del plan de una iniciativa
+    real, que `roadmap-sync` mueve al arrancarla. Se simula sobre una copia del árbol: el plan de la
+    iniciativa queda en `aprobada` y el caso tiene que seguir en verde."""
+    copia = tmp_path / "repo"
+    shutil.copytree(KIT, copia / "agent-kits" / "shared",
+                    ignore=shutil.ignore_patterns("__pycache__", "test_*.py"))
+    shutil.copy2(Path(__file__), copia / "agent-kits" / "shared" / Path(__file__).name)
+    fixtures = KIT.parents[1] / "tests" / "fixtures"
+    if fixtures.is_dir():
+        shutil.copytree(fixtures, copia / "tests" / "fixtures")
+    plan = copia / "docs" / "roadmap" / "2026-11-24-auditoria-astra" / "improvement-plan.md"
+    plan.parent.mkdir(parents=True)
+    plan.write_text("---\nplan: auditoria-astra\nestado: aprobada\n---\n\n# Plan\n\n| | |\n|---|---|\n"
+                    "| **Estado** | aprobada |\n", encoding="utf-8")
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "no:xdist",
+                        str(copia / "agent-kits" / "shared" / Path(__file__).name),
+                        "-k", "conserva_el_resto_de_la_celda and not aunque_cambie"],
+                       cwd=copia, capture_output=True, encoding="utf-8", errors="replace", timeout=300)
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    assert "1 passed" in r.stdout, r.stdout[-2000:]
 
 
 def test_fila_propia_por_su_enlace_no_por_la_primera_mencion(tmp_path):
