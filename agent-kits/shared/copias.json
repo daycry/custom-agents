@@ -331,7 +331,7 @@
           ]
         }
       ],
-      "guardarrail_previo": "agent-kits/shared/test_knowledge_schema.py::test_default_fallback_coincide_con_el_template compara como DATOS el owner knowledge-taxonomy-local.py; tests/test_knowledge_approved_retrieval.py::test_a1_compatibility_fallback_is_forwarded_without_new_definition verifica identidad de reexport y linter sin definicion de respaldo en el wrapper"
+      "guardarrail_previo": "agent-kits/shared/test_knowledge_schema.py::test_default_fallback_coincide_con_el_template compara como DATOS el owner knowledge-taxonomy-local.py; tests/test_knowledge_approved_retrieval.py::test_compatibility_fallback_is_forwarded_without_new_definition verifica identidad de reexport y linter sin definicion de respaldo en el wrapper"
     },
     {
       "id": "sanear_detalle",

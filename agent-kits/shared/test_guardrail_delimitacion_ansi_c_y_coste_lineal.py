@@ -253,7 +253,7 @@ def _generar():
 
 
 @necesita_bash
-def test_diferencial12_si_bash_ejecuta_git_el_guardarrail_deniega(tmp_path):
+def test_diferencial_si_bash_ejecuta_git_el_guardarrail_deniega(tmp_path):
     ordenes = sorted(set(_generar()))
     for k, orden in enumerate(ordenes):
         (tmp_path / f"s_{k}.sh").write_bytes(("git() { echo GITRAN; }\n" + orden + "\n").encode("utf-8"))

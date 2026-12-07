@@ -5,7 +5,7 @@ import {mkdtempSync,mkdirSync,symlinkSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
-for(const alias of ['/tmp','/var','/etc'])test(`B6 canonical system alias ${alias} remains usable`,()=>{
+for(const alias of ['/tmp','/var','/etc'])test(`canonical system alias ${alias} remains usable`,()=>{
   const target=alias+'/project/.claude/manifest.json',calls=[]
   const result=auth.physicalSystemPath
     ? auth.physicalSystemPath(target,'darwin',path=>{calls.push(path);return '/private'+alias})
@@ -14,7 +14,7 @@ for(const alias of ['/tmp','/var','/etc'])test(`B6 canonical system alias ${alia
   assert.deepEqual(calls,[alias])
 })
 
-test('B6 resolving a system alias never resolves a project-owned link',()=>{
+test('resolving a system alias never resolves a project-owned link',()=>{
   const calls=[]
   const result=auth.physicalSystemPath
     ? auth.physicalSystemPath('/tmp/project/untrusted-link/file','darwin',path=>{calls.push(path);return '/private/tmp'})
@@ -23,7 +23,7 @@ test('B6 resolving a system alias never resolves a project-owned link',()=>{
   assert.deepEqual(calls,['/tmp'])
 })
 
-test('B6 unexpected system alias destinations are rejected',()=>{
+test('unexpected system alias destinations are rejected',()=>{
   assert.throws(()=>auth.physicalSystemPath?.('/tmp/project/file','darwin',()=>'/unrelated'),/unverified/)
 })
 

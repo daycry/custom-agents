@@ -38,7 +38,7 @@ def test_el_ledger_se_cierra_antes_del_merge_y_el_paso_9_dice_la_verdad():
     assert "tareas abiertas" in paso8, paso8
 
 
-def test_criterio_2_cita_los_tipos_que_cubre_el_test():
+def test_el_criterio_de_check_cita_los_tipos_que_cubre_el_test():
     ledger = (ROOT / "docs/roadmap/2026-11-10-plugin-audit-2/tasks.md").read_text(encoding="utf-8")
     bloque = ledger[ledger.index("### T-42 "):]
     bloque = bloque[:bloque.index("\n## ")]
@@ -48,7 +48,7 @@ def test_criterio_2_cita_los_tipos_que_cubre_el_test():
     # scope-check: un criterio aprobado no se reescribe, se amplía detrás; la enmienda dice los tipos reales.
     assert "Enmendado en fix2 por la revisión intento 2: los tipos reales son" in criterio
     test = (ROOT / "agent-kits/shared/test_roadmap_sync.py").read_text(encoding="utf-8")
-    assert "def test_check_cubre_los_tipos_del_criterio_2" in test
+    assert "def test_check_ve_ledger_rancio_reabierto_cierre_olvidado_plan_spec_e_indice" in test
 
 
 ESCRIBE_INDICE = re.compile(r"(?i)\b(reg[ií]str\w*|actualiz\w*|añad\w*|escrib\w*|mant[eé]n\w*|mantien\w*|"

@@ -12,7 +12,7 @@ from test_ledger_write import BASE
 import pytest
 
 
-def test_r13_failed_turn_allows_a_new_explicit_message(manager):
+def test_failed_turn_allows_a_new_explicit_message(manager):
     m, made = manager
     session = ready(m)
     made[0].emit({'type': 'status', 'status': 'failed', 'error': 'native_turn_failed'})
@@ -23,7 +23,7 @@ def test_r13_failed_turn_allows_a_new_explicit_message(manager):
     assert made[0].sent == ['Continue with a different approach.']
 
 
-def test_r13_dead_driver_is_closed_and_detached_before_resuming(manager):
+def test_dead_driver_is_closed_and_detached_before_resuming(manager):
     m, made = manager
     session = ready(m)
     made[0].emit({'type': 'status', 'status': 'disconnected', 'error': 'native_closed'})
@@ -37,7 +37,7 @@ def test_r13_dead_driver_is_closed_and_detached_before_resuming(manager):
     assert m.get('one', session['id'])['status'] == 'disconnected'
 
 
-def test_r13_verified_idle_poll_recovers_after_transient_monitor_failure(tmp_path):
+def test_verified_idle_poll_recovers_after_transient_monitor_failure(tmp_path):
     d, client, events = driver(tmp_path)
     try:
         d.start()
@@ -112,7 +112,7 @@ def test_pipe_reader_uses_bounded_buffer_fills(tmp_path):
     assert raw.calls < 32, 'The pipe performs approximately one raw read per byte.'
 
 
-def test_r14_long_plan_name_routes_to_the_canonical_directory(tmp_path):
+def test_long_plan_name_routes_to_the_canonical_directory(tmp_path):
     mod = load('console_service.py'); registry = load('console_workspaces.py')
     folder = '2026-11-05-' + 'long-plan-' * 12 + 'audit'
     path = tmp_path / 'docs/roadmap' / folder

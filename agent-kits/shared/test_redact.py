@@ -537,7 +537,7 @@ def test_authorization_basic_idem_en_el_respaldo_de_journal():
     ("PGPASSWORD=s3cretPass1 psql -U app", "s3cretPass1"),
     ("app --db-password=Hunter2xyz! run", "Hunter2xyz!"),
 ])
-def test_c1_clave_sensible_tras_prefijo_o_guion_bajo_se_redacta(texto, secreto):
+def test_clave_sensible_tras_prefijo_o_guion_bajo_se_redacta(texto, secreto):
     salida = redact.redactar(texto)
     assert secreto not in salida and redact.REDACTADO in salida, salida
 
@@ -550,7 +550,7 @@ def test_c1_clave_sensible_tras_prefijo_o_guion_bajo_se_redacta(texto, secreto):
     ("curl -s -u 'admin:hunter2' https://x.test", "hunter2"),
     ("curl.exe -u admin:123456 https://x.test", "123456"),
 ])
-def test_c1_curl_usuario_y_clave_se_redacta(texto, secreto):
+def test_curl_usuario_y_clave_se_redacta(texto, secreto):
     salida = redact.redactar(texto)
     assert secreto not in salida and redact.REDACTADO in salida, salida
     assert "admin:" in salida  # el usuario y el resto del comando se conservan
@@ -561,7 +561,7 @@ def test_c1_curl_usuario_y_clave_se_redacta(texto, secreto):
     ("mysqldump -h db -p'hunter2' appdb", "hunter2"),
     ("mariadb -proot -e 'select 1'", "root"),
 ])
-def test_c1_mysql_clave_pegada_a_p_se_redacta(texto, secreto):
+def test_mysql_clave_pegada_a_p_se_redacta(texto, secreto):
     salida = redact.redactar(texto)
     assert "-p" + secreto not in salida and "-p'" + secreto not in salida and redact.REDACTADO in salida, salida
 
@@ -571,11 +571,11 @@ def test_c1_mysql_clave_pegada_a_p_se_redacta(texto, secreto):
     "sort -u lista.txt", "docker run -u 1000:1000 img", "git push -u origin main", "mysql -p appdb",
     "my_token_count=12345678a", "tokens=12345678a", "mkdir -p x; mysql -p db", "curl https://x.test -o out",
 ])
-def test_c1_argumentos_corrientes_no_se_tocan(limpio):
+def test_argumentos_corrientes_no_se_tocan(limpio):
     assert redact.redactar(limpio) == limpio
 
 
-def test_c1_redactar_dos_veces_es_una():
+def test_redactar_dos_veces_es_una():
     for texto in ("DB_PASSWORD=Hunter2xyz! psql", "curl -u admin:S3cretPw! https://x.test",
                   "mysql -uroot -pS3cretPw1 appdb", "mysqldump -p'hunter2' db"):
         una = redact.redactar(texto)

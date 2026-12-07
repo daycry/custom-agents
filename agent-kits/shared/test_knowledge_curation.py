@@ -103,7 +103,7 @@ def _approved(root, name="sample.md"):
 
 
 @pytest.mark.parametrize("record_folder", ["operations", "receipts"])
-def test_review_b23_b1_recovers_record_link_before_staging_cleanup(service, root, monkeypatch, record_folder):
+def test_recovers_record_link_before_staging_cleanup(service, root, monkeypatch, record_folder):
     candidate, digest = _propose(service, root)
     policy_before = (root / ".claude/knowledge-services/taxonomy.json").read_bytes()
     real_link = service.os.link
@@ -141,7 +141,7 @@ def test_review_b23_b1_recovers_record_link_before_staging_cleanup(service, root
 
 
 @pytest.mark.parametrize("record_folder", ["operations", "receipts"])
-def test_review_b23_b1_does_not_adopt_foreign_record_hardlink(service, root, record_folder):
+def test_does_not_adopt_foreign_record_hardlink(service, root, record_folder):
     candidate, digest = _propose(service, root)
     applied, _ = _result(_apply(service, root, candidate, digest), 0)
     directory = root / (service.OPERATIONS if record_folder == "operations" else service.RECEIPTS)
@@ -156,7 +156,7 @@ def test_review_b23_b1_does_not_adopt_foreign_record_hardlink(service, root, rec
     assert foreign.exists() and record.stat().st_nlink == 2
 
 
-def test_review_d23_d1_apply_does_not_reload_unrelated_completed_history(service, root, monkeypatch):
+def test_apply_does_not_reload_unrelated_completed_history(service, root, monkeypatch):
     operations = []
     text = TEXT + "\n" + "Historical evidence. " * 3200
     for number in range(4):
@@ -185,7 +185,7 @@ def test_review_d23_d1_apply_does_not_reload_unrelated_completed_history(service
 
 
 @pytest.mark.parametrize("duplicate", [False, True])
-def test_review_d23_d1_recovery_rejects_misplaced_or_duplicate_intent(service, root, duplicate):
+def test_recovery_rejects_misplaced_or_duplicate_intent(service, root, duplicate):
     candidate, digest = _propose(service, root)
     result, _ = _result(_apply(service, root, candidate, digest), 0)
     operation_id = result["operation_id"]
@@ -205,7 +205,7 @@ def test_review_d23_d1_recovery_rejects_misplaced_or_duplicate_intent(service, r
 
 
 @pytest.mark.parametrize("field,expected_status", [("category", "invalid_category"), ("id", "invalid_final_id")])
-def test_review_b23_b4_invalid_metadata_diagnostics_redact_secrets(service, root, field, expected_status):
+def test_invalid_metadata_diagnostics_redact_secrets(service, root, field, expected_status):
     candidate, digest = _propose(service, root)
     secret = "ghp_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0"
     metadata = dict(META, **{field: secret})
@@ -218,7 +218,7 @@ def test_review_b23_b4_invalid_metadata_diagnostics_redact_secrets(service, root
 
 
 @pytest.mark.parametrize("state", ["pending", "needs_changes", "rejected", "approved"])
-def test_review_b23_b3_comparison_aliases_reserve_legacy_names(service, root, state):
+def test_comparison_aliases_reserve_legacy_names(service, root, state):
     legacy = "caso-" + "a" * 138 + "-0123456789.md"
     directory = root / (APPROVED if state == "approved" else "docs/knowledge/candidates/" + state)
     directory.mkdir(parents=True)
@@ -229,7 +229,7 @@ def test_review_b23_b3_comparison_aliases_reserve_legacy_names(service, root, st
     assert _tree(root) == before
 
 
-def test_review_b23_b3_comparison_alias_is_not_a_destination(service, root):
+def test_comparison_alias_is_not_a_destination(service, root):
     legacy = "caso-" + "a" * 138 + "-0123456789.md"
     result, _ = _result(service.propose(str(root), "compact.md", TEXT, producer="documenter", reserved_aliases=(legacy,)), 0)
     assert result["ruta"] == PENDING + "/compact.md"
@@ -237,7 +237,7 @@ def test_review_b23_b3_comparison_alias_is_not_a_destination(service, root):
 
 
 @pytest.mark.parametrize("aliases", ["single.md", ["../escape.md"], ["CON.md"], ["a" * 253 + ".md"], ["valid.md"] * 9])
-def test_review_b23_b3_invalid_comparison_aliases_have_no_effect(service, root, aliases):
+def test_invalid_comparison_aliases_have_no_effect(service, root, aliases):
     before = _tree(root)
     result, code = _result(service.propose(str(root), "compact.md", TEXT, producer="documenter", reserved_aliases=aliases))
     assert code != 0 and _tree(root) == before, result

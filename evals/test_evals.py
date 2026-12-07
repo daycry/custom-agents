@@ -714,7 +714,7 @@ def _cleanup_redaction_case(tmp_path, monkeypatch):
     return case, str(owned_cwd), secret_class
 
 
-def test_A23_QA4_1_cleanup_diagnostic_and_retained_cwd_use_real_shared_redactor(
+def test_cleanup_diagnostic_and_retained_cwd_use_real_shared_redactor(
         tmp_path, monkeypatch):
     shared = os.path.join(ROOT, "agent-kits", "shared", "redact.py")
     original_spec = importlib.util.spec_from_file_location
@@ -751,7 +751,7 @@ def test_A23_QA4_1_cleanup_diagnostic_and_retained_cwd_use_real_shared_redactor(
 
 
 @pytest.mark.parametrize("failure", ["missing", "import_error", "redaction_error", "invalid_result"])
-def test_A23_QA4_1_cleanup_redactor_failure_never_persists_consumer_text(
+def test_cleanup_redactor_failure_never_persists_consumer_text(
         tmp_path, monkeypatch, failure):
     original_spec = importlib.util.spec_from_file_location
 

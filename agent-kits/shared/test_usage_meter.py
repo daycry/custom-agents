@@ -419,7 +419,7 @@ def test_registro_con_timestamp_naive_entre_correctos_se_cuenta(entorno):
     assert res["tokens_reales"]["respuestas"] == 101
 
 
-def test_b4_marcadores_encadenados_dentro_de_60s_duplican_solape(entorno):
+def test_marcadores_encadenados_dentro_de_60s_duplican_solape(entorno):
     """B-4 (revisión R1, documentado — NO corregido, fuera de alcance declarado): un fichero de
     transcript ya EXISTENTE al hacer `start` queda correctamente baselineado (su contenido previo
     no cuenta) — el hueco está en un fichero NUEVO que aparece DESPUÉS del `start` del siguiente
@@ -464,7 +464,7 @@ def test_b4_marcadores_encadenados_dentro_de_60s_duplican_solape(entorno):
     assert res_close_b["tokens_reales"]["entrada"] == 105
 
 
-def test_b4_con_90s_de_separacion_no_hay_solape(entorno):
+def test_con_90s_de_separacion_no_hay_solape(entorno):
     """Contraste del mismo B-4: si B arranca fuera de la tolerancia de 60 s respecto a los
     timestamps ya medidos por A, no hay doble conteo (5, el valor correcto)."""
     tmp_path, tdir, state = entorno

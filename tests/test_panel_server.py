@@ -131,7 +131,7 @@ def test_projection_nonregular_ledger_is_not_absence_but_index_file_is_skipped(s
     assert result['status'] == 'partial' and {'status': 'not_regular'} in result['issues']
 
 
-def test_review_b1_title_budget_marks_projection_partial(service, tmp_path):
+def test_title_budget_marks_projection_partial(service, tmp_path):
     ledger(tmp_path, title='x' * 220)
     result = service.D.progress_snapshot(tmp_path)
     assert len(result['initiatives'][0]['en_progreso'][0]['titulo']) == 160
@@ -139,7 +139,7 @@ def test_review_b1_title_budget_marks_projection_partial(service, tmp_path):
     assert {'status': 'text_budget'} in result['issues']
 
 
-def test_review_b1_unknown_task_state_is_explicit(service, tmp_path):
+def test_unknown_task_state_is_explicit(service, tmp_path):
     ledger(tmp_path, state='bloqueado')
     result = service.D.progress_snapshot(tmp_path)
     assert result['initiatives'][0]['total'] == 2

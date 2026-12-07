@@ -1633,7 +1633,7 @@ def test_hook_scan_parser_method_mutation_cannot_hide_runtime_argv(tmp_path, mut
     'setattr(alias, "__class__", Rebound)\n',
     'alias._add_action = intercept\n',
 ], ids=["class-alias", "class-setter", "internal-method-alias"])
-def test_B23_QA2_1_parser_identity_mutation_does_not_hide_argv(tmp_path, monkeypatch, mutation):
+def test_parser_identity_mutation_does_not_hide_argv(tmp_path, monkeypatch, mutation):
     import subprocess
     body = ('import argparse, subprocess\np = argparse.ArgumentParser()\n'
             'class Rebound(argparse.ArgumentParser):\n'

@@ -536,7 +536,7 @@ def test_invalid_opencode_marker_grammar_keeps_native_permissions(body):
 @pytest.mark.parametrize("runtime,key,tool", [("codex", "command", "apply_patch"), ("opencode", "patchText", "patch")])
 @pytest.mark.parametrize("following", ["add", "delete", "update"])
 @pytest.mark.parametrize("path,decision", [("docs/roadmap/x/spec.md", "deny"), ("docs/roadmap/x/tasks.md", "continue")])
-def test_r5_nel_filename_does_not_hide_later_patch_target(runtime, key, tool, following, path, decision):
+def test_nel_filename_does_not_hide_later_patch_target(runtime, key, tool, following, path, decision):
     next_hunk = {"add": f"*** Add File: {path}\n+second\u2028tail", "delete": f"*** Delete File: {path}",
                  "update": f"*** Update File: {path}\n@@\n-old\u0085value\n+new\u0085value"}[following]
     patch = f"*** Begin Patch\n*** Add File: \u0085\n+first\u2029tail\n{next_hunk}\n*** End Patch"
@@ -554,7 +554,7 @@ def test_r5_nel_filename_does_not_hide_later_patch_target(runtime, key, tool, fo
 
 
 @pytest.mark.parametrize("path,decision", [("docs/roadmap/x/spec.md", "deny"), ("docs/roadmap/x/tasks.md", "continue")])
-def test_r5_claude_nel_filename_does_not_hide_later_multiedit_target(path, decision):
+def test_claude_nel_filename_does_not_hide_later_multiedit_target(path, decision):
     inputs = {"edits": [{"file_path": "\u0085", "old_string": "first\u2028old", "new_string": "first\u2028new"},
                         {"file_path": path, "old_string": "second\u0085old", "new_string": "second\u0085new"}]}
     payload = event("claude", "implementer", "MultiEdit", inputs)
@@ -572,7 +572,7 @@ def test_r5_claude_nel_filename_does_not_hide_later_multiedit_target(path, decis
     ("codex", "apply_patch", {"command": "*** Begin Patch\n*** Add File: \u0085\n+content\n*** End Patch"}),
     ("opencode", "write", {"path": "\u0085", "content": "content"}),
 ])
-def test_r5_nel_filename_preserved_in_supported_path_schema(runtime, tool, inputs):
+def test_nel_filename_preserved_in_supported_path_schema(runtime, tool, inputs):
     payload = event(runtime, "implementer", tool, inputs)
     result = evaluate(payload, runtime)
     assert result["decision"] == "continue"
@@ -587,7 +587,7 @@ def test_r5_nel_filename_preserved_in_supported_path_schema(runtime, tool, input
     ("protected", "deny", None),
     ("allowed", "continue", None),
 ])
-def test_r6_large_native_heredoc_returns_bounded_decision_after_ready(case, decision, diagnostic):
+def test_large_native_heredoc_returns_bounded_decision_after_ready(case, decision, diagnostic):
     prefix = "cat <<'PATCH'\n" + "\n" * 16000
     if case == "missing-close":
         patch = prefix + "x"
@@ -631,7 +631,7 @@ print(json.dumps(result), flush=True)
             process.communicate(timeout=5)
 
 
-def test_r6_native_heredoc_keeps_last_literal_closer_and_body_exact():
+def test_native_heredoc_keeps_last_literal_closer_and_body_exact():
     context = "PATCH\u2028opaque\u0085context\rinside"
     patch = ("cat\t<<\"PATCH\"\r\n\r\n*** Begin Patch\r\n"
              f"*** Update File: docs/roadmap/x/spec.md\r\n@@\r\n {context}\r\n"

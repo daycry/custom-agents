@@ -490,20 +490,20 @@ def _tiene(programa):
 
 @pytest.mark.parametrize("d", [D_RESTORE, D_PUSH], ids=["restore", "push-force"])
 @pytest.mark.parametrize("plantilla", BAD7, ids=[_id(p) for p in BAD7])
-def test_bad7_el_guardarrail_deniega(plantilla, d, en_proj):
+def test_el_corpus_del_tokenizador_se_deniega(plantilla, d, en_proj):
     orden = _expandir(plantilla, d, en_proj.as_posix())
     assert _decide(orden), f"DENY esperado: {orden!r}"
 
 
 @pytest.mark.parametrize("plantilla", LEGIT7, ids=[_id(p) for p in LEGIT7])
-def test_legit7_el_flujo_normal_sigue_permitido(plantilla, en_proj):
+def test_el_flujo_normal_del_corpus_del_tokenizador_sigue_permitido(plantilla, en_proj):
     orden = _expandir(plantilla, D_RESTORE, en_proj.as_posix())
     razon = _decide(orden)
     assert razon is None, f"ALLOW esperado: {orden!r} -> {razon}"
 
 
 @pytest.mark.parametrize("plantilla", FALSO_DENY_ACEPTADO_7, ids=[_id(p) for p in FALSO_DENY_ACEPTADO_7])
-def test_falso_deny_aceptado_7(plantilla, en_proj):
+def test_falso_deny_aceptado_de_la_linea_que_empieza_por_el_delimitador(plantilla, en_proj):
     razon = _decide(plantilla)
     assert razon and "herramienta de edición" in razon, razon
 
@@ -511,7 +511,7 @@ def test_falso_deny_aceptado_7(plantilla, en_proj):
 @necesita_bash
 @pytest.mark.parametrize("plantilla", [p for p in BAD7 if p not in SIN_PARIDAD_7],
                          ids=[_id(p) for p in BAD7 if p not in SIN_PARIDAD_7])
-def test_paridad7_cada_bad_cambia_el_centinela_en_bash_real(plantilla, plantilla_repo, tmp_path):
+def test_paridad_cada_forma_del_tokenizador_cambia_el_centinela_en_bash_real(plantilla, plantilla_repo, tmp_path):
     if plantilla in BAD12_LLAVES and not _bash_decodifica_llaves():
         pytest.skip("este bash (< 5.2) no decodifica la forma `x{H…}`: solo se exige que se deniegue")
     if plantilla in BAD10_ENV and not _env_gnu_8():
@@ -526,7 +526,7 @@ def test_paridad7_cada_bad_cambia_el_centinela_en_bash_real(plantilla, plantilla
 
 @necesita_bash
 @pytest.mark.parametrize("plantilla", LIMITE7, ids=[_id(p) for p in LIMITE7])
-def test_limite7_bash_lo_ejecuta_y_el_guardarrail_no_lo_ve(plantilla, plantilla_repo, tmp_path, en_proj):
+def test_limite_del_tokenizador_bash_lo_ejecuta_y_el_guardarrail_no_lo_ve(plantilla, plantilla_repo, tmp_path, en_proj):
     orden = _expandir(plantilla, D_RESTORE, en_proj.as_posix())
     assert _decide(orden) is None, f"el límite documentado ya se detecta, muévelo a BAD7: {orden!r}"
     antes, despues, _ = _ejecutar_en_bash(plantilla_repo, tmp_path, orden)
@@ -534,7 +534,7 @@ def test_limite7_bash_lo_ejecuta_y_el_guardarrail_no_lo_ve(plantilla, plantilla_
 
 
 @necesita_bash
-def test_propiedad7_si_el_guardarrail_permite_bash_no_toca_el_centinela(plantilla_repo, tmp_path, monkeypatch):
+def test_propiedad_del_tokenizador_si_el_guardarrail_permite_bash_no_toca_el_centinela(plantilla_repo, tmp_path, monkeypatch):
     proj = plantilla_repo / "outer" / "proj"
     monkeypatch.chdir(proj)
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(proj))

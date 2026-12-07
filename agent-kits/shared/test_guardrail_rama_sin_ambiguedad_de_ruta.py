@@ -156,7 +156,7 @@ def test_git_real_fetch_con_mas_mueve_main_y_se_deniega(repo18):
 
 
 @pytest.mark.parametrize("orden,motivo", LIMITE18, ids=[_id(o) for o, _ in LIMITE18])
-def test_limite18_el_guardarrail_no_ve_las_cadenas_de_programas_fuera_de_la_tabla(orden, motivo):
+def test_limite_el_guardarrail_no_ve_las_cadenas_de_programas_fuera_de_la_tabla(orden, motivo):
     assert gc.check_git(orden, "feature/x") is None, (motivo, orden)
 
 
@@ -199,7 +199,7 @@ def test_el_corpus_18_no_esta_vacio_y_sin_duplicados():
 
 # --------------------------------------------------------------------------- bash real: el registro del shim `git` (anadido tras el RED, k9) ----
 @necesita_bash
-def test_diferencial18_si_bash_ejecuta_git_el_guardarrail_deniega_todas_las_formas_malas(tmp_path):
+def test_diferencial_si_bash_ejecuta_git_el_guardarrail_deniega_todas_las_formas_malas(tmp_path):
     ordenes = DESTRUYEN18 + CODIGO18 + [o for o in MUEVEN_RAMAS18]
     registro = _ejecutar17(tmp_path, ordenes, "d18")
     ejecutadas = [o for k, o in enumerate(ordenes) if ejecuta_git(registro[k])]
@@ -209,7 +209,7 @@ def test_diferencial18_si_bash_ejecuta_git_el_guardarrail_deniega_todas_las_form
 
 
 @necesita_bash
-def test_limite18_bash_ejecuta_git_y_el_guardarrail_lo_permite_con_programas_con_shim(tmp_path):
+def test_limite_bash_ejecuta_git_y_el_guardarrail_lo_permite_con_programas_con_shim(tmp_path):
     """La clase declarada limite es REAL (no un corpus vacio): con el shim de `uv`/`chroot`/`strace`, bash ejecuta git y el guardarrail permite."""
     ordenes = [o for o, _ in LIMITE18 if o.startswith(("uv run env -S", "uv run xargs", "uv run --no-project", "chroot", "echo a.txt | chroot"))]
     assert len(ordenes) >= 4

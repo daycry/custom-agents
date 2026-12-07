@@ -224,7 +224,7 @@ def _sin_paridad17(orden, ausentes):
 
 
 @necesita_bash
-def test_diferencial17_si_bash_ejecuta_git_el_guardarrail_deniega(tmp_path):
+def test_diferencial_si_bash_ejecuta_git_el_guardarrail_deniega(tmp_path):
     ordenes = ENVOLTORIO_DETRAS_DE_DESCONOCIDO17
     reg = _ejecutar17(tmp_path, ordenes, "d17")
     ausentes = _ausentes17()

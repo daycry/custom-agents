@@ -32,7 +32,7 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const CLI = join(ROOT, "install", "install.mjs")
 
-test('B5 shared fallback cache supports two independent projects', () => {
+test('shared fallback cache supports two independent projects', () => {
   const fixture=mkdtempSync(join(tmpdir(),'ca-shared-cache-'))
   const bundle=join(fixture,'bundle'), home=join(fixture,'home')
   mkdirSync(join(bundle,'install'),{recursive:true})
@@ -875,7 +875,7 @@ test("Codex command adapters: upgrade preserves legacy and personal bytes while 
   } finally {rmSync(tmp,{recursive:true,force:true})}
 })
 
-test("Codex command adapters: B01 home A to B upgrade and uninstall preserve historical prompts and bundle ownership", () => {
+test("Codex command adapters: home A to B upgrade and uninstall preserve historical prompts and bundle ownership", () => {
   const tmp = tmpProj()
   try {
     const home = join(tmp,'home'), homeA = join(tmp,'codex-home-A'), homeB = join(tmp,'codex-home-B')
@@ -912,7 +912,7 @@ test("Codex command adapters: B01 home A to B upgrade and uninstall preserve his
   } finally {rmSync(tmp,{recursive:true,force:true})}
 })
 
-test("Codex command adapters: B22-2 direct legacy uninstall preserves external edited prompts and retires only bundle ownership", async (t) => {
+test("Codex command adapters: direct legacy uninstall preserves external edited prompts and retires only bundle ownership", async (t) => {
   for (const scope of ['project','user']) await t.test(scope, () => {
     const tmp = tmpProj()
     try {
@@ -1033,7 +1033,7 @@ test("ficherosDe enumera árboles y excluye caché de python", () => {
   assert.deepEqual(ficherosDe("no-existe-nada", "/dst"), [])
 })
 
-test("el panel viaja con sus assets y Chart.js vendorizado (D-A1)", () => {
+test("el panel viaja con sus assets y Chart.js vendorizado", () => {
   const dst = join("/dst", "skills", "plugin-panel", "assets")
   const fs_ = ficherosDe(join("skills", "plugin-panel", "assets"), dst).map((f) => f.replaceAll("\\", "/"))
   for (const rel of ["panel.css", "panel-core.js", "vendor/chart.js/chart.umd.min.js", "vendor/chart.js/PROVENANCE.json", "vendor/chart.js/LICENSE.md"]) {
@@ -2525,7 +2525,7 @@ test("matar el instalador a mitad de la copia deja manifiesto; uninstall no deja
 
 
 for(const variant of ['complete','partial','foreign','hardlink','replaced'])
-test(`B12: ${variant} hard kill at atomic profile publication preserves ownership`, async () => {
+test(`${variant} hard kill at atomic profile publication preserves ownership`, async () => {
   const tmp=tmpProj()
   let child
   try {
@@ -3557,7 +3557,7 @@ test('Codex clears local selection and uninstalls its unchanged explicit binding
 })
 
 // Audit R1-R3: adversarial manifests are data, never authority to mutate the host.
-test('R1 unverified manifest cannot delete external files or execute inverse commands',()=>{
+test('unverified manifest cannot delete external files or execute inverse commands',()=>{
   const project=tmpProj(), outside=join(project,'external.txt'), executed=join(project,'executed.txt')
   mkdirSync(join(project,'.claude'));writeFileSync(outside,'consumer bytes')
   const path=join(project,'.claude',MANIFEST)
@@ -3571,13 +3571,13 @@ test('R1 unverified manifest cannot delete external files or execute inverse com
   assert.equal(readFileSync(outside,'utf8'),'consumer bytes');assert.equal(existsSync(executed),false)
   assert.ok(existsSync(path),'rejected inventory must remain available for reconciliation')
 })
-test('R1 install rejects an unverified copy inventory before migration effects',()=>{
+test('install rejects an unverified copy inventory before migration effects',()=>{
   const project=tmpProj(), outside=join(project,'external.txt');mkdirSync(join(project,'.claude'));writeFileSync(outside,'consumer bytes')
   writeFileSync(join(project,'.claude',MANIFEST),JSON.stringify({plugin:'custom-agents',provider:'claude-code',scope:'project',modo:'copy',version:VERSION,files:[outside],registro:[]}))
   assert.throws(()=>cli(['install','-p','claude-code','--dir',project,'-y','-q']))
   assert.equal(readFileSync(outside,'utf8'),'consumer bytes')
 })
-test('R1 a modified authentic manifest is rejected before touching genuine installed files',()=>{
+test('a modified authentic manifest is rejected before touching genuine installed files',()=>{
   const project=tmpProj();cli(['install','-p','claude-code','--mode','copy','--profile','core','--dir',project,'-q'])
   const path=join(project,'.claude',MANIFEST), man=JSON.parse(readFileSync(path,'utf8'))
   const genuine=join(project,'.claude','skills','tdd','SKILL.md');const original=readFileSync(genuine)
@@ -3586,23 +3586,23 @@ test('R1 a modified authentic manifest is rejected before touching genuine insta
   assert.throws(()=>cli(['uninstall','-p','claude-code','--dir',project,'-q']))
   assert.deepEqual(readFileSync(genuine),original);assert.equal(readFileSync(outside,'utf8'),'consumer bytes')
 })
-test('R1 authentic receipts cannot be replayed into a different project',()=>{
+test('authentic receipts cannot be replayed into a different project',()=>{
   const a=tmpProj(), b=tmpProj();cli(['install','-p','claude-code','--mode','copy','--profile','core','--dir',a,'-q'])
   mkdirSync(join(b,'.claude'));writeFileSync(join(b,'.claude',MANIFEST),readFileSync(join(a,'.claude',MANIFEST)))
   const owned=join(a,'.claude','skills','tdd','SKILL.md');assert.throws(()=>cli(['uninstall','-p','claude-code','--dir',b,'-q']))
   assert.ok(existsSync(owned))
 })
-test('R2 default complete copy does not acquire or overwrite a consumer agent',()=>{
+test('default complete copy does not acquire or overwrite a consumer agent',()=>{
   const project=tmpProj(), target=join(project,'.claude','agents','planner.md');mkdirSync(dirname(target),{recursive:true});writeFileSync(target,'consumer planner')
   assert.throws(()=>cli(['install','-p','claude-code','--mode','copy','--dir',project,'-q']))
   assert.equal(readFileSync(target,'utf8'),'consumer planner')
 })
-test('R2 default complete copy uninstall preserves edited installed files',()=>{
+test('default complete copy uninstall preserves edited installed files',()=>{
   const project=tmpProj();cli(['install','-p','claude-code','--mode','copy','--dir',project,'-q'])
   const target=join(project,'.claude','agents','planner.md');writeFileSync(target,'consumer edit')
   cli(['uninstall','-p','claude-code','--dir',project,'-q']);assert.equal(readFileSync(target,'utf8'),'consumer edit')
 })
-test('R3 invalid uninstall scope fails before selecting any delivery',()=>{
+test('invalid uninstall scope fails before selecting any delivery',()=>{
   const project=tmpProj();cli(['install','-p','claude-code','--mode','copy','--profile','core','--dir',project,'-q'])
   const target=join(project,'.claude','skills','tdd','SKILL.md')
   assert.throws(()=>cli(['uninstall','-p','claude-code','--scope','uesr','--dir',project,'-q']),error=>error.status===2)

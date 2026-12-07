@@ -460,7 +460,7 @@ assert.ok(textoActividad().includes('La actividad de los agentes solo existe en 
 
 
 # --- T-50 fix1 (B1): «Actividad reciente» resumes after the tab was hidden ---------------------------------------
-def test_b1_actividad_reanuda_el_sondeo_al_volver_la_pestana(tmp_path):
+def test_actividad_reanuda_el_sondeo_al_volver_la_pestana(tmp_path):
     _correr(tmp_path, '''
 await settle();
 await responderA('api/actividad-runs',actividad());
@@ -474,7 +474,7 @@ assert.equal(pendientes(5000),1,'y queda programado el siguiente refresco');
 ''', datos=_servido(), extra=ACTIVIDAD_EXTRA)
 
 
-def test_b1_respuesta_llegada_con_la_pestana_oculta_no_detiene_el_sondeo(tmp_path):
+def test_respuesta_llegada_con_la_pestana_oculta_no_detiene_el_sondeo(tmp_path):
     _correr(tmp_path, '''
 await settle();
 document.hidden=true;docEvents.visibilitychange();

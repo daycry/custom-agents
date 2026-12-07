@@ -164,7 +164,7 @@ def test_metadata_is_redacted_before_summary(reader,locations):
     assert len(result['pieces'][0]['description'])<=480
 
 
-def test_o1_property_uses_full_content_lf_hash_and_detects_modification(reader,locations):
+def test_property_uses_full_content_lf_hash_and_detects_modification(reader,locations):
     project,home=locations
     path=put(project,'.claude/agents/billing.md',markdown('billing'))
     raw=path.read_bytes()

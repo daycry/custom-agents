@@ -17,7 +17,7 @@ def load(name):
 
 
 @pytest.mark.parametrize('profile', [None, 'core'])
-def test_r18_portable_router_has_a_catalog_matching_delivered_skills(tmp_path, profile):
+def test_portable_router_has_a_catalog_matching_delivered_skills(tmp_path, profile):
     mod = load('export-skills.py')
     out = tmp_path / 'portable'
     mod.exportar(str(ROOT), str(out), 'all', quiet=True, profile=profile)
@@ -30,7 +30,7 @@ def test_r18_portable_router_has_a_catalog_matching_delivered_skills(tmp_path, p
     assert result.returncode == 0, result.stderr
 
 
-def test_r19_preflight_rejects_hardlink_before_any_export_is_written(tmp_path):
+def test_preflight_rejects_hardlink_before_any_export_is_written(tmp_path):
     mod = load('export-interop.py')
     root = tmp_path / 'delivery'; root.mkdir()
     outside = tmp_path / 'unrelated.md'; outside.write_bytes(b'Unrelated canary.\n')

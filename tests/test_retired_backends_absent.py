@@ -109,7 +109,7 @@ def _bloque_t41():
     return texto[inicio:fin if fin > 0 else len(texto)]
 
 
-def test_criterio_1_y_verificacion_de_la_retirada_admiten_la_fixture_historica():
+def test_el_criterio_y_la_verificacion_de_la_retirada_admiten_la_fixture_historica():
     """Gap 1 (decision del usuario del 2026-12-03, «Enmendar el criterio 1»): la copia literal que exige el criterio 4
     es historia; el criterio 1 y el `git grep` de la Verificacion la exceptuan, igual que la `LISTA_BLANCA`."""
     import pytest

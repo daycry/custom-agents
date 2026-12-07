@@ -213,7 +213,7 @@ def test_paths_images_and_foreign_options_stay_intact(limpio):
     ('mysql -pS3c\\"ret appdb', "S3c"),
     ("mysql -p$'S3c\\'retPw1' db", "S3c"),
 ])
-def test_non_regression_list_of_intento_3(texto, secreto):
+def test_non_regression_secrets_stay_redacted(texto, secreto):
     salida = redact.redactar(texto)
     assert secreto not in salida, salida
 

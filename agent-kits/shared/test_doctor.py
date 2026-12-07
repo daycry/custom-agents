@@ -1678,7 +1678,7 @@ def test_la_doc_viva_de_ESTE_repo_no_deja_aviso(tmp_path):
     assert doctor._doc_viva_sin_namespace(ROOT, cmds) == []
 
 
-def test_r4a3_la_nota_al_pie_ya_no_satisface_la_comprobacion(tmp_path, monkeypatch):
+def test_la_nota_al_pie_ya_no_satisface_la_comprobacion(tmp_path, monkeypatch):
     """Gap R4a-3: antes bastaba con que `/custom-agents:` apareciera UNA vez en cualquier sitio, así
     que una nota decenas de líneas por debajo del primer comando tecleable colaba. Ahora se exige
     que la PRIMERA mención lo lleve (misma línea o antes)."""
@@ -1702,7 +1702,7 @@ def test_r4a3_la_nota_al_pie_ya_no_satisface_la_comprobacion(tmp_path, monkeypat
     assert inf["resumen"][doctor.ERROR] == 0 and inf["exit"] == 0
 
 
-def test_r4a10_sin_carpeta_commands_la_fila_lo_dice_y_no_inventa_un_nombre(tmp_path, monkeypatch):
+def test_sin_carpeta_commands_la_fila_lo_dice_y_no_inventa_un_nombre(tmp_path, monkeypatch):
     """Gap R4a-10: con un `plugin_root` sin `commands/` (instalación truncada, justo el caso para el
     que existe `/doctor`) la fila afirmaba `/custom-agents:dev-cycle` igual. Ahora dice que no
     puede confirmarlo."""
@@ -1723,7 +1723,7 @@ def test_r4a10_sin_carpeta_commands_la_fila_lo_dice_y_no_inventa_un_nombre(tmp_p
     assert inf["exit"] == 0
 
 
-def test_r4a18_la_fila_dice_de_que_runtime_es_el_espacio_de_nombres(tmp_path, monkeypatch):
+def test_la_fila_dice_de_que_runtime_es_el_espacio_de_nombres(tmp_path, monkeypatch):
     """Gap R4a-18 (multi-runtime): el prefijo `custom-agents:` es de Claude Code; en Codex y
     OpenCode el mismo comando se invoca sin prefijo. La fila lo dice en los tres modos."""
     _cfg_vacio(tmp_path, monkeypatch)
@@ -1736,7 +1736,7 @@ def test_r4a18_la_fila_dice_de_que_runtime_es_el_espacio_de_nombres(tmp_path, mo
         assert ls[0]["estado"] == doctor.INFO and ls[0]["arreglo"] == ""
 
 
-def test_r4a25_una_ruta_con_glob_no_cuenta_como_mencion_de_comando(tmp_path, monkeypatch):
+def test_una_ruta_con_glob_no_cuenta_como_mencion_de_comando(tmp_path, monkeypatch):
     """Gap R4a-25: el lookbehind dejaba pasar el `*`, así que una RUTA con glob
     (`commands/*/dev-cycle.md`) contaba como «mención corta de un comando» y sacaba un ⚠️ falso.
     Una ruta no es un comando tecleable: nadie escribe `commands/*/dev-cycle.md` en el picker."""
@@ -1755,7 +1755,7 @@ def test_r4a25_una_ruta_con_glob_no_cuenta_como_mencion_de_comando(tmp_path, mon
     assert inf["exit"] == 0
 
 
-def test_r4a37_una_ruta_relativa_o_del_home_tampoco_es_un_comando(tmp_path, monkeypatch):
+def test_una_ruta_relativa_o_del_home_tampoco_es_un_comando(tmp_path, monkeypatch):
     """Gap R4a-37: el lookbehind cerraba `*` pero no `.` ni `~`, así que `./dev-cycle` y
     `~/dev-cycle` —rutas, no comandos tecleables— seguían contando como mención corta."""
     _cfg_vacio(tmp_path, monkeypatch)
@@ -1776,7 +1776,7 @@ def test_r4a37_una_ruta_relativa_o_del_home_tampoco_es_un_comando(tmp_path, monk
         plugin(tmp_path / "otro"), "dev-cycle", "doctor",
         doc={"README.md": "Ejecuta `/dev-cycle` y listo.\n"})
     assert doctor._doc_viva_sin_namespace(str(plug2), ["dev-cycle", "doctor"]) == ["README.md"]
-def test_b45_la_mención_en_negrita_markdown_si_es_un_comando_tecleable(tmp_path, monkeypatch):
+def test_la_mención_en_negrita_markdown_si_es_un_comando_tecleable(tmp_path, monkeypatch):
     """Gap B4-5: el lookbehind que cierra `*` (R4a-25/R4a-37) se llevaba por delante la mención en
     NEGRITA —`**/dev-cycle**`, la forma que usan `docs/INSTALL.md` y su espejo en inglés—, que sí
     es tecleable. El `**` ahí es marcado markdown, no parte de una ruta."""

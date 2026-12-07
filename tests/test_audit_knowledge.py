@@ -17,7 +17,7 @@ def load(relative):
     return module
 
 
-def test_r9_replay_revalidates_before_sending(monkeypatch):
+def test_replay_revalidates_before_sending(monkeypatch):
     sync = load('skills/knowledge-services/scripts/knowledge-sync.py')
     item = {'payload': {'backend': 'graph', 'type': 'externo', 'ops': [{'tipo': 'upsert', 'id': 'withdrawn', 'cuerpo': 'Withdrawn private body'}]}}
     pending = [item, None]
@@ -32,7 +32,7 @@ def test_r9_replay_revalidates_before_sending(monkeypatch):
     assert sent == [], 'A withdrawn queued body crossed the adapter send boundary.'
 
 
-def test_r11_staging_excludes_security_reports_without_user_excludes(tmp_path):
+def test_staging_excludes_security_reports_without_user_excludes(tmp_path):
     mod = load('skills/confluence-publish/scripts/confluence-scope.py')
     report = tmp_path / 'docs/security-scan/private.md'
     report.parent.mkdir(parents=True)
@@ -44,7 +44,7 @@ def test_r11_staging_excludes_security_reports_without_user_excludes(tmp_path):
     assert report.read_text(encoding='utf8') == 'Sensitive security report.'
 
 
-def test_r12_categoryless_agent_proposal_has_immutable_origin(tmp_path):
+def test_categoryless_agent_proposal_has_immutable_origin(tmp_path):
     mod = load('agent-kits/shared/knowledge-curation.py')
     root = tmp_path / 'project'
     (root / 'docs/roadmap').mkdir(parents=True)

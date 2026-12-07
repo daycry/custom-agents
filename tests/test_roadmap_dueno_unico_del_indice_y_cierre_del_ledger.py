@@ -16,7 +16,7 @@ def plain(rel):
     return " ".join((ROOT / rel).read_text(encoding="utf-8").split())
 
 
-def test_el_ledger_lo_cierra_la_fase_6():
+def test_el_ledger_lo_cierra_la_fase_de_cierre():
     fase6 = plain("agent-kits/dev-cycle/references/phase6-close.md")
     paso6 = fase6[fase6.index("3. **Estados del plan"):][:900]
     assert "--cerrar" in paso6 and "qa" in paso6, paso6

@@ -582,7 +582,7 @@ def stable_view(data):
     return {k: v for k, v in data.items() if k != 'observed_at'}
 
 
-def test_N01_restore_preserves_bytes_authority_queries_and_queue_states(lab):
+def test_restore_preserves_bytes_authority_queries_and_queue_states(lab):
     root = lab.project(); lab.previous(root)
     lab.prompt(root, 'done'); lab.capture(root, 'done'); lab.replay(root)
     bad = lab.capture(root, 'dead-letter')
@@ -612,7 +612,7 @@ def test_N01_restore_preserves_bytes_authority_queries_and_queue_states(lab):
 
 
 @pytest.mark.parametrize('cache', ['absent', 'corrupt'])
-def test_N02_cache_rebuild_and_readonly_view(lab, cache):
+def test_cache_rebuild_and_readonly_view(lab, cache):
     root = lab.project(); restored, _ = lab.restore(root, 'N02')
     canonical = state_bytes(restored)
     index = restored / '.claude/knowledge-index.sqlite'
@@ -635,7 +635,7 @@ def test_N02_cache_rebuild_and_readonly_view(lab, cache):
     assert state_bytes(restored) == canonical
 
 
-def test_N03_cut_before_capture_publish_is_unconfirmed_and_log_recoverable(lab):
+def test_cut_before_capture_publish_is_unconfirmed_and_log_recoverable(lab):
     root = lab.project(); lab.prompt(root, 'uncaptured')
     log = root / '.claude/session-prompts-uncaptured.log'; before = log.read_bytes()
     child = lab.launch(root, 'journal-capture.py', (), stdin={'session_id': 'uncaptured', 'reason': 'other'},
@@ -669,7 +669,7 @@ def test_N03_cut_before_capture_publish_is_unconfirmed_and_log_recoverable(lab):
 
 
 @pytest.mark.parametrize('frontier', ['claim_after_claiming', 'journal_after_publish', 'done_before_envelope_move'])
-def test_N04_confirmed_capture_survives_cut_and_restart_once(lab, frontier):
+def test_confirmed_capture_survives_cut_and_restart_once(lab, frontier):
     root = lab.project(); previous, old = lab.previous(root)
     lab.prompt(root, 'interrupted'); event = lab.capture(root, 'interrupted')
     child = lab.launch(root, 'journal.py', ('replay', '--ia', 'no', '--max', '1', '--budget-ms', '4000'), frontier=frontier)
@@ -688,7 +688,7 @@ def test_N04_confirmed_capture_survives_cut_and_restart_once(lab, frontier):
     assert manifest['hash'] == protocol.digest(done.read_bytes())
 
 
-def test_N05_manifest_failure_visible_then_restored_replay_idempotent(lab):
+def test_manifest_failure_visible_then_restored_replay_idempotent(lab):
     root = lab.project(); previous, old = lab.previous(root)
     lab.prompt(root, 'manifest-failure'); bad = lab.capture(root, 'manifest-failure')
     lab.prompt(root, 'healthy'); good = lab.capture(root, 'healthy')
@@ -710,7 +710,7 @@ def test_N05_manifest_failure_visible_then_restored_replay_idempotent(lab):
         assert final.exists() and final.with_name(final.name + '.manifest.json').exists()
 
 
-def test_N06_torn_or_tampered_backup_rejected_before_destination_mutation(lab):
+def test_torn_or_tampered_backup_rejected_before_destination_mutation(lab):
     root = lab.project()
     canonical_sentinel = root / 'docs/knowledge/approved/adr/preserve.tmp-2026.md'
     sentinel_bytes = b'Synthetic canonical evidence; no human approval; preserve exact bytes.\n'
@@ -739,7 +739,7 @@ def test_N06_torn_or_tampered_backup_rejected_before_destination_mutation(lab):
     assert canonical_sentinel.read_bytes() == sentinel_bytes
 
 
-def test_N07_candidate_exclusion_legacy_authority_and_collision_after_restore(lab):
+def test_candidate_exclusion_legacy_authority_and_collision_after_restore(lab):
     root = lab.project(); restored, _ = lab.restore(root, 'N07')
     for key in ('legacy_accepted', 'legacy_proposal', 'legacy_obsolete'):
         gold = lab.gold['expected'][key]; entry = lab.query(restored, '--show', gold['id'])['selected']
@@ -753,7 +753,7 @@ def test_N07_candidate_exclusion_legacy_authority_and_collision_after_restore(la
     assert ambiguous['status'] == 'ambiguous' and ambiguous['selected'] is None
 
 
-def test_N08_view_status_are_readonly_offline_and_missing_outbox_is_degraded(lab):
+def test_view_status_are_readonly_offline_and_missing_outbox_is_degraded(lab):
     root = lab.project(); restored, _ = lab.restore(root, 'N08'); before = tree_bytes(restored)
     view, view_child, _ = lab.cli(restored, 'knowledge-find.py', '--view', 'AtlasOwnWord')
     status, status_child, _ = lab.cli(restored, 'journal.py', 'status', '--json')
@@ -773,7 +773,7 @@ def test_N08_view_status_are_readonly_offline_and_missing_outbox_is_degraded(lab
     assert tree_bytes(restored) == before
 
 
-def test_N09_project_scope_private_turn_and_redaction_survive_restore(lab):
+def test_project_scope_private_turn_and_redaction_survive_restore(lab):
     root = lab.project(); other = lab.project('boreal'); secret = 'sk-' + 'A' * 35
     lab.prompt(root, 'private', '<private>' + lab.gold['expected']['private_word'])
     assert not (root / '.claude/session-prompts-private.log').exists()

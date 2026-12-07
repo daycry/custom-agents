@@ -31,7 +31,7 @@ def project(tmp_path):
     return root
 
 
-def test_r23_capability_probe_does_not_write_bytecode_or_leak_global_flag(tmp_path):
+def test_capability_probe_does_not_write_bytecode_or_leak_global_flag(tmp_path):
     code = """
 import importlib.util,json,sys
 s=importlib.util.spec_from_file_location('probe',sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
@@ -48,7 +48,7 @@ print(json.dumps({'flag':sys.dont_write_bytecode}))
     assert not list(cache.rglob('knowledge*.pyc'))
 
 
-def test_r24_default_queue_cannot_follow_a_junction(tmp_path):
+def test_default_queue_cannot_follow_a_junction(tmp_path):
     mod = load('journal-capture'); root = project(tmp_path)
     (root / '.claude').mkdir(); outside = tmp_path / 'outside'; outside.mkdir()
     redirect(root / '.claude/journal', outside)
@@ -64,7 +64,7 @@ def test_recovered_claiming_counter_is_a_recognized_queue_control_file(tmp_path)
     assert mod.capture_end(str(root), {'session_id': 'after-recovery', 'reason': 'other'}) is not None
 
 
-def test_r24_capture_does_not_append_to_hardlinked_gitignore(tmp_path):
+def test_capture_does_not_append_to_hardlinked_gitignore(tmp_path):
     mod = load('journal'); root = project(tmp_path); (root / '.claude').mkdir()
     outside = tmp_path / 'canary'; outside.write_bytes(b'Unrelated ignore data.\n')
     os.link(outside, root / '.claude/.gitignore')
@@ -81,7 +81,7 @@ def entry():
                 avisos=[], decisiones=[], pendientes=[], ficheros_tocados=[], tareas_cambiadas=[], marcadores_cerrados=[])
 
 
-def test_r24_materialization_cannot_follow_journal_parent_junction(tmp_path):
+def test_materialization_cannot_follow_journal_parent_junction(tmp_path):
     mod = load('journal'); root = project(tmp_path); (root / 'docs/knowledge').mkdir()
     outside = tmp_path / 'outside'; outside.mkdir(); (outside / 'README.md').write_bytes(b'External canary.\n')
     redirect(root / 'docs/knowledge/journal', outside)
@@ -90,7 +90,7 @@ def test_r24_materialization_cannot_follow_journal_parent_junction(tmp_path):
     assert {p.name: p.read_bytes() for p in outside.iterdir()} == {'README.md': b'External canary.\n'}
 
 
-def test_r24_unowned_readme_is_preserved_before_materialization(tmp_path):
+def test_unowned_readme_is_preserved_before_materialization(tmp_path):
     mod = load('journal'); root = project(tmp_path); folder = root / 'docs/knowledge/journal'; folder.mkdir(parents=True)
     (folder / 'README.md').write_bytes(b'Manual project notes.\n')
     with pytest.raises((OSError, ValueError)):
@@ -98,7 +98,7 @@ def test_r24_unowned_readme_is_preserved_before_materialization(tmp_path):
     assert {p.name: p.read_bytes() for p in folder.iterdir()} == {'README.md': b'Manual project notes.\n'}
 
 
-def test_r24_entry_reader_is_bounded_and_rejects_hardlinks(tmp_path):
+def test_entry_reader_is_bounded_and_rejects_hardlinks(tmp_path):
     mod = load('journal')
     valid = tmp_path / 'valid.md'; valid.write_text('---\nfecha: 2026-11-05\nsession_id: audit\n---\nBody.', encoding='utf8')
     alias = tmp_path / 'alias.md'; os.link(valid, alias)
@@ -107,7 +107,7 @@ def test_r24_entry_reader_is_bounded_and_rejects_hardlinks(tmp_path):
     assert mod.parse_entry(str(large)) is None
 
 
-def test_r24_prompt_reader_does_not_follow_a_shared_log(tmp_path):
+def test_prompt_reader_does_not_follow_a_shared_log(tmp_path):
     mod = load('journal'); root = project(tmp_path); (root / '.claude').mkdir()
     outside = tmp_path / 'private-log'; outside.write_text('{"prompt":"Unrelated private prompt."}\n', encoding='utf8')
     os.link(outside, mod.log_path(str(root), 'audit'))

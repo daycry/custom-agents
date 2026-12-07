@@ -19,7 +19,7 @@ def load(relative, name):
     return module
 
 
-def test_R5_brief_preserves_heading_criteria_and_following_verification(tmp_path):
+def test_brief_preserves_heading_criteria_and_following_verification(tmp_path):
     tb = load('agent-kits/shared/task-brief.py', 'audit_brief_headers')
     lint = load('agent-kits/shared/ledger-lint.py', 'audit_brief_lint')
     text = ('## Fase 1\n\n### T-01 — Work\n- **Estado**: borrador\n'
@@ -40,7 +40,7 @@ def test_R5_brief_preserves_heading_criteria_and_following_verification(tmp_path
     ('src/adapter.py', 'src/'),
     ('src/adapter.py', '.'),
 ])
-def test_R6_design_paths_retain_related_approved_decisions(tmp_path, design, task):
+def test_design_paths_retain_related_approved_decisions(tmp_path, design, task):
     tb = load('agent-kits/shared/task-brief.py', 'audit_brief_design')
     (tmp_path / 'design.md').write_text(
         '## 5. Impacto en módulos y ficheros\n\n| Módulo | Cambio |\n|---|---|\n'
@@ -53,7 +53,7 @@ def test_R6_design_paths_retain_related_approved_decisions(tmp_path, design, tas
     ('docs/note.md', True), ('docs/confluence/note.md', False),
     ('docs/security-scan/note.md', False),
 ])
-def test_R4_document_marker_is_scoped_to_project_docs(tmp_path, path, marked):
+def test_document_marker_is_scoped_to_project_docs(tmp_path, path, marked):
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), CLAUDE_PLUGIN_ROOT=str(ROOT))
     result = subprocess.run(['node', str(ROOT / 'hooks/run-hook.mjs'), 'mark-docs-pending.sh', '--runtime=claude'],
                             input=json.dumps({'tool_name': 'Write', 'tool_input': {'file_path': path}}),

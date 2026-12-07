@@ -128,7 +128,7 @@ class TestCommitSelection(unittest.TestCase):
                         '--pathspec-from-file=-','--pathspec-file-nul',
                         '-m','T-01: reviewed task',data=self.pathspec(*paths))
 
-    def test_fila14_preview_is_readonly_and_separates_chosen_staged_and_excluded(self):
+    def test_preview_is_readonly_and_separates_chosen_staged_and_excluded(self):
         before = self.observed_state()
         snapshot = self.preview(self.A)
         after = self.observed_state()
@@ -150,7 +150,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertNotIn('B_FOREIGN_STAGED',snapshot['patch'])
         self.assertNotIn('C_EXCLUDED_FROM_COMMIT',snapshot['patch'])
 
-    def test_fila14_builtin_only_commits_reviewed_A_and_preserves_exact_B_staging(self):
+    def test_builtin_only_commits_reviewed_A_and_preserves_exact_B_staging(self):
         snapshot = self.preview(self.A)
         self.assertTrue(self.validate(snapshot)['valido'])
         reviewed_blob = snapshot['seleccionados'][0]['blob_commit']
@@ -169,7 +169,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertEqual(self.git('--literal-pathspecs','diff','--cached','--name-only','-z','--',self.A),b'')
         self.assertEqual(self.git('show',':'+self.A),self.git('show','HEAD:'+self.A))
 
-    def test_fila14_A_change_after_preview_invalidates_without_writes(self):
+    def test_A_change_after_preview_invalidates_without_writes(self):
         snapshot = self.preview(self.A)
         self.write(self.A,b'A_CHANGED_AFTER_PREVIEW\n')
         before = self.observed_state()
@@ -179,7 +179,7 @@ class TestCommitSelection(unittest.TestCase):
                             for row in result['motivos']))
         self.assertEqual(self.observed_state(),before)
 
-    def test_fila14_foreign_staging_in_A_is_conflict_and_not_silently_replaced(self):
+    def test_foreign_staging_in_A_is_conflict_and_not_silently_replaced(self):
         self.write(self.A,b'A_FOREIGN_STAGED\n')
         self.git('--literal-pathspecs','add','--pathspec-from-file=-',
                  '--pathspec-file-nul',data=self.pathspec(self.A))
@@ -194,7 +194,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertEqual(self.index_entry(self.A),foreign_entry)
         self.assertEqual(self.git('show',':'+self.A),b'A_FOREIGN_STAGED\n')
 
-    def test_fila14_new_selected_file_requires_explicit_intent_to_add_then_preserves_B(self):
+    def test_new_selected_file_requires_explicit_intent_to_add_then_preserves_B(self):
         self.write(self.NEW,b'NEW_TASK_REVIEWED\n')
         index_unregistered = (self.root/'.git/index').read_bytes()
         unregistered = self.preview(self.NEW)
@@ -219,7 +219,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertEqual(self.git('show',':'+self.B),self.b_staged_blob)
         self.assertEqual(self.git('--literal-pathspecs','diff','--cached','--name-only','-z','--',self.NEW),b'')
 
-    def test_fila14_index_change_after_preview_invalidates_even_if_A_is_unchanged(self):
+    def test_index_change_after_preview_invalidates_even_if_A_is_unchanged(self):
         snapshot = self.preview(self.A)
         self.write(self.B,b'B_NEW_FOREIGN_STAGING\n')
         self.git('--literal-pathspecs','add','--pathspec-from-file=-',
@@ -230,7 +230,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertIn('index_changed',[row['code'] for row in result['motivos']])
         self.assertEqual(self.observed_state(),before)
 
-    def test_fila14_HEAD_change_after_preview_invalidates_even_if_A_is_unchanged(self):
+    def test_HEAD_change_after_preview_invalidates_even_if_A_is_unchanged(self):
         snapshot = self.preview(self.A)
         self.git('commit','--only','--allow-empty','-m','fixture concurrent HEAD advance')
         before = self.observed_state()
@@ -240,7 +240,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertIn('head_changed',[row['code'] for row in result['motivos']])
         self.assertEqual(self.observed_state(),before)
 
-    def test_fila14_non_UTF8_plaintext_patch_keeps_exact_bytes_as_base64_and_SHA(self):
+    def test_non_UTF8_plaintext_patch_keeps_exact_bytes_as_base64_and_SHA(self):
         self.write(self.A,b'A_PLAIN_\xff_REVIEWED\n')  # No NUL: Git treats it as text.
         before = self.observed_state()
         snapshot = self.preview(self.A)
@@ -255,7 +255,7 @@ class TestCommitSelection(unittest.TestCase):
                          hashlib.sha256((self.root/self.A).read_bytes()).hexdigest())
         self.assertEqual(self.observed_state(),before)
 
-    def test_fila14_invalid_selections_are_rejected_without_repo_effects(self):
+    def test_invalid_selections_are_rejected_without_repo_effects(self):
         invalid = ([], [self.A,self.A], ['../outside.txt'], [str(self.root/self.A)],
                    ['src'], ['src/'], [':(glob)src/**'], ['src/x\0.txt'], [None])
         for paths in invalid:
@@ -264,7 +264,7 @@ class TestCommitSelection(unittest.TestCase):
                 with self.assertRaises(ValueError): self.preview(*paths)
                 self.assertEqual(self.observed_state(),before)
 
-    def test_fila14_selected_deletion_is_reviewed_and_only_commit_preserves_B(self):
+    def test_selected_deletion_is_reviewed_and_only_commit_preserves_B(self):
         (self.root/self.A).unlink()
         before = self.observed_state()
         snapshot = self.preview(self.A)
@@ -289,7 +289,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertEqual((self.root/self.B).read_bytes(),b'B_OTHER_WORKTREE_BYTES\n')
         self.assertEqual((self.root/self.C).read_bytes(),b'C_EXCLUDED_FROM_COMMIT\n')
 
-    def test_fila14_mode_only_foreign_staging_is_conflict_even_when_blob_is_same(self):
+    def test_mode_only_foreign_staging_is_conflict_even_when_blob_is_same(self):
         original = self.index_entry(self.A).split()
         snapshot_before = self.preview(self.A)
         # Actual Git-index mode transition, portable to Windows; no fake chmod claim.
@@ -312,7 +312,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertIn('index_changed',[row['code'] for row in self.validate(snapshot_before)['motivos']])
         self.assertEqual(self.observed_state(),before)
 
-    def test_fila14_malformed_and_altered_snapshots_are_rejected_readonly(self):
+    def test_malformed_and_altered_snapshots_are_rejected_readonly(self):
         snapshot = self.preview(self.A)
         malformed = (None, [], {}, {'schema_version':2}, {'schema_version':1})
         tampered = []
@@ -351,7 +351,7 @@ class TestCommitSelection(unittest.TestCase):
         command = '"'+sys.executable+'" -I -X utf8 -B "'+str(script)+'"'
         return command,script.with_suffix('.ran')
 
-    def test_fila14_external_diff_and_textconv_are_not_executed_by_reader(self):
+    def test_external_diff_and_textconv_are_not_executed_by_reader(self):
         command, marker = self.transformer_command('diff-canary')
         self.write('.gitattributes',b'*.txt diff=own-canary\n')
         self.git('config','diff.external',command)
@@ -366,7 +366,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertFalse(marker.exists())
         self.assertEqual(self.observed_state(),before)
 
-    def test_fila14_custom_clean_filter_is_reported_before_projecting_a_commit_blob(self):
+    def test_custom_clean_filter_is_reported_before_projecting_a_commit_blob(self):
         command, marker = self.transformer_command('clean-canary')
         self.write('.gitattributes',b'*.txt filter=own-canary\n')
         self.git('config','filter.own-canary.clean',command)
@@ -380,7 +380,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertFalse(marker.exists())
         self.assertEqual(self.observed_state(),before)
 
-    def test_fila14_unselected_custom_filter_is_not_executed_to_list_other_changes(self):
+    def test_unselected_custom_filter_is_not_executed_to_list_other_changes(self):
         command, marker = self.transformer_command('unselected-clean-canary')
         self.write('.gitattributes',('"'+self.B+'" filter=own-canary\n').encode('utf-8'))
         self.git('config','filter.own-canary.clean',command)
@@ -393,7 +393,7 @@ class TestCommitSelection(unittest.TestCase):
         # Reader may report a partial projection; never claim unsupported scan exact.
         self.assertEqual(self.observed_state(),before)
 
-    def test_fila14_reader_pins_optional_locks_itself_when_caller_omits_them(self):
+    def test_reader_pins_optional_locks_itself_when_caller_omits_them(self):
         before = self.observed_state()
         saved = os.environ.pop('GIT_OPTIONAL_LOCKS',None)
         original_run = self.scope.subprocess.run
@@ -414,7 +414,7 @@ class TestCommitSelection(unittest.TestCase):
             if saved is not None: os.environ['GIT_OPTIONAL_LOCKS']=saved
         self.assertEqual(self.observed_state(),before)
 
-    def test_fila14_unselected_huge_bodies_are_not_read_by_Python(self):
+    def test_unselected_huge_bodies_are_not_read_by_Python(self):
         # A real sparse large tracked C, not a mocked byte count. Its content is
         # outside the chosen scope; native Git may determine changed names.
         with (self.root/self.C).open('wb') as handle:
@@ -431,7 +431,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertIn(self.B,snapshot['no_seleccionados'])
         self.assertIn(self.C,snapshot['no_seleccionados'])
 
-    def test_fila14_descriptor_metadata_matches_safe_reader(self):
+    def test_descriptor_metadata_matches_safe_reader(self):
         local=self.scope._commit_reader()
         data=local.read_bytes(self.root,self.A,max_bytes=8*1024*1024,
                               include_digest=True,include_identity=True)
@@ -440,7 +440,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertEqual(local._identity(after),data['identity'])
         self.assertEqual(local._generation(after)[:2],data['generation'][:2])
 
-    def test_fila14_replaced_selected_directory_returns_explicit_invalid(self):
+    def test_replaced_selected_directory_returns_explicit_invalid(self):
         snapshot = self.preview(self.A)
         (self.root/self.A).unlink(); (self.root/self.A).mkdir()
         before = self.observed_state()
@@ -449,7 +449,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertIn('selected_unavailable',[row['code'] for row in result['motivos']])
         self.assertEqual(self.observed_state(),before)
 
-    def test_fila14_missing_index_returns_explicit_invalid_without_recreating_it(self):
+    def test_missing_index_returns_explicit_invalid_without_recreating_it(self):
         snapshot = self.preview(self.A)
         (self.root/'.git/index').unlink()
         result = self.validate(snapshot)
@@ -458,7 +458,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertFalse((self.root/'.git/index').exists())
         self.assertFalse((self.root/'.git/index.lock').exists())
 
-    def test_fila14_rehashed_snapshot_cannot_hide_other_staged_paths(self):
+    def test_rehashed_snapshot_cannot_hide_other_staged_paths(self):
         snapshot = self.preview(self.A)
         snapshot['staged_ajenos']=[]; snapshot['no_seleccionados']=[]; snapshot['limites']=[]
         body={key:value for key,value in snapshot.items() if key!='snapshot_id'}
@@ -470,7 +470,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertIn('view_changed',[row['code'] for row in result['motivos']])
         self.assertEqual(self.observed_state(),before)
 
-    def test_fila14_selected_hardlink_and_oversize_are_explicit_conflicts(self):
+    def test_selected_hardlink_and_oversize_are_explicit_conflicts(self):
         alias=self.root/'closed-home/linked-A.txt'
         os.link(self.root/self.A,alias)
         linked=self.preview(self.A)
@@ -484,7 +484,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertIsNone(large['seleccionados'][0]['blob_commit'])
         self.assertFalse(self.validate(large)['valido'])
 
-    def test_fila14_unselected_parent_redirect_is_metadata_only(self):
+    def test_unselected_parent_redirect_is_metadata_only(self):
         other='foreign/holder/private.txt'
         self.write(other,b'OWN_PRIVATE_SENTINEL\n')
         self.git('--literal-pathspecs','add','--pathspec-from-file=-',
@@ -508,7 +508,7 @@ class TestCommitSelection(unittest.TestCase):
         self.assertIn({'path':other,'code':'unselected_unavailable'},snapshot['limites'])
 
     @unittest.skipUnless(hasattr(os,'mkfifo'),'native FIFO unavailable on this Windows host')
-    def test_fila14_unselected_FIFO_is_metadata_only(self):
+    def test_unselected_FIFO_is_metadata_only(self):
         (self.root/self.C).unlink()
         os.mkfifo(self.root/self.C)
         self.addCleanup((self.root/self.C).unlink)

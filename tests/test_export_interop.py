@@ -107,7 +107,7 @@ def test_opencode_skill_examples_match_observed_native_tool_contract():
 
 
 @pytest.mark.parametrize("runtime", ["Codex", "OpenCode"])
-def test_review_b23_b2_curator_keeps_service_decisions_without_direct_edit_permissions(runtime):
+def test_curator_keeps_service_decisions_without_direct_edit_permissions(runtime):
     frontmatter = "description: Curator\ntools: Read, Glob, Grep, Bash"
     body = "Curator ejecuta knowledge-curation.py apply y recover.\n"
     rendered = (MOD.codex_agente if runtime == "Codex" else MOD.opencode_agente)("knowledge-curator", frontmatter, body)

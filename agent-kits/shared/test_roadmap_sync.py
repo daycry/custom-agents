@@ -643,7 +643,7 @@ def test_el_bloque_de_sesion_da_el_comando_exacto(tmp_path):
     assert any(l.startswith("Roadmap desfasado:") for l in r.stdout.splitlines()), r.stdout
 
 
-def test_check_cubre_los_tipos_del_criterio_2(tmp_path):
+def test_check_ve_ledger_rancio_reabierto_cierre_olvidado_plan_spec_e_indice(tmp_path):
     """Gap 2 (e): el criterio 2 (enmendado en fix2) cita los tipos reales: ledger rancio, ledger reabierto, cierre
     olvidado con retro hecha, plan, spec y fila del índice. `--check` los ve todos; la puesta al día los deja en 0."""
     cal = "".join(f"| 2026-01-09 | {s} | −1 % | −1 % | 1 | c | a |\n" for s in ("plan-rancio", "olvidado"))

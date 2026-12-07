@@ -237,7 +237,7 @@ def test_invalid_git_config_counter_is_denied_by_design(count):
     'git commit -n -m x\\\\',
     'git commit -n -m first\necho "unfinished',
 ])
-def test_review_b12_command_boundaries_and_wrapper_clusters_cannot_hide_denial(command):
+def test_command_boundaries_and_wrapper_clusters_cannot_hide_denial(command):
     assert GUARD.check_git(command, None)
 
 
@@ -248,7 +248,7 @@ def test_review_b12_command_boundaries_and_wrapper_clusters_cannot_hide_denial(c
     'git commit -m "escaped \\"quote\\""',
     'echo "git commit -n\ngit commit --no-verify"',
 ])
-def test_review_b12_quoted_text_and_line_continuation_preserve_permission(command):
+def test_quoted_text_and_line_continuation_preserve_permission(command):
     assert GUARD.check_git(command, None) is None
 
 

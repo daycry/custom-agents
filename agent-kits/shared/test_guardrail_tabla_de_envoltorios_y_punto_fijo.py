@@ -165,7 +165,7 @@ def test_la_tabla_de_envoltorios_declara_los_nuevos():
 
 # --------------------------------------------------------------------------- punto 4: limites declarados ----
 @pytest.mark.parametrize("orden,clase", LIMITE15 + LIMITE15_SOLO_ALLOW, ids=[_id(o) for o, _ in LIMITE15 + LIMITE15_SOLO_ALLOW])
-def test_limite15_el_guardarrail_no_ve_la_expansion_en_la_palabra_de_mando(orden, clase):
+def test_limite_el_guardarrail_no_ve_la_expansion_en_la_palabra_de_mando(orden, clase):
     """LIMITE declarado: bash expande la palabra de mando hasta `git` y el guardarrail lee lo que la orden DICE."""
     assert decide(orden) is None, (clase, orden)
 
@@ -202,7 +202,7 @@ BINARIO_DE = {o: b for o, b in ENVOLTORIOS15}
 
 @necesita_bash
 @pytest.mark.parametrize("locale", ["", "C.UTF-8"], ids=["LANG-sin-definir", "C.UTF-8"])
-def test_diferencial15_si_bash_ejecuta_git_el_guardarrail_deniega(tmp_path, locale):
+def test_diferencial_si_bash_ejecuta_git_el_guardarrail_deniega(tmp_path, locale):
     corre, ausente = _ejecutar15(tmp_path, CORPUS_BASH15, locale, [b for _, b in ENVOLTORIOS15 if not b.startswith("/")])
     divergencias = [o for k, o in enumerate(CORPUS_BASH15) if corre[k] and decide(o) is None]
     assert not divergencias, f"bash ejecuta git y el guardarrail PERMITE ({len(divergencias)}): {divergencias[:6]!r}"
@@ -219,7 +219,7 @@ def test_diferencial15_si_bash_ejecuta_git_el_guardarrail_deniega(tmp_path, loca
 
 
 @necesita_bash
-def test_limite15_bash_ejecuta_las_formas_de_llaves_y_parametros(tmp_path):
+def test_limite_bash_ejecuta_las_formas_de_llaves_y_parametros(tmp_path):
     ordenes = [o for o, _ in LIMITE15]
     corre, _ = _ejecutar15(tmp_path, ordenes, "", ["bash"])
     ejecutadas = [o for k, o in enumerate(ordenes) if corre[k]]

@@ -131,7 +131,7 @@ def test_configuration_rejects_serialized_taxonomy_over_read_budget(api, root, d
     assert tree(root) == before
 
 
-def test_B2_proposals_work_when_valid_taxonomy_omits_id_prefix(api, root, definition):
+def test_proposals_work_when_valid_taxonomy_omits_id_prefix(api, root, definition):
     path = root / api.TAXONOMY
     config = json.loads(path.read_text())
     del config['id_prefix']
@@ -150,7 +150,7 @@ def test_B2_proposals_work_when_valid_taxonomy_omits_id_prefix(api, root, defini
 
 @pytest.mark.parametrize('backend_name,group', [('externo', None), ('other-memory', None),
                                               ('other-memory', 'explicit-group')])
-def test_B2_policy_snapshot_supports_declared_backends_without_config_writes(api, root, definition, backend_name, group):
+def test_policy_snapshot_supports_declared_backends_without_config_writes(api, root, definition, backend_name, group):
     setup(api, root, definition)
     path = root / api.TAXONOMY
     config = json.loads(path.read_text())
@@ -169,7 +169,7 @@ def test_B2_policy_snapshot_supports_declared_backends_without_config_writes(api
     assert path.read_bytes() == original
 
 
-def test_D2_proposals_reuse_the_original_policy_bytes_snapshot(api, root, definition, monkeypatch):
+def test_proposals_reuse_the_original_policy_bytes_snapshot(api, root, definition, monkeypatch):
     setup(api, root, definition)
     add_document(root)
     second = root / 'docs/meetings/second.md'

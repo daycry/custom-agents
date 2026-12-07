@@ -109,7 +109,7 @@ def test_con_comillas_el_texto_de_echo_sigue_permitido():
 
 
 @pytest.mark.parametrize("orden,clase", LIMITE16, ids=[_id(o) for o, _ in LIMITE16])
-def test_limite16_el_guardarrail_no_ve_estas_formas(orden, clase):
+def test_limite_el_guardarrail_no_ve_estas_formas(orden, clase):
     assert decide(orden) is None, (clase, orden)
 
 
@@ -317,7 +317,7 @@ def ejecuta_priv(registro):
 
 
 @necesita_bash
-def test_diferencial16_si_bash_ejecuta_git_el_guardarrail_deniega(tmp_path):
+def test_diferencial_si_bash_ejecuta_git_el_guardarrail_deniega(tmp_path):
     corre = {k: ejecuta_git(v) for k, v in _ejecutar16(tmp_path, BYPASS16, "d16").items()}
     ejecutadas = [o for k, o in enumerate(BYPASS16) if corre[k]]
     divergencias = [o for o in ejecutadas if decide(o) is None]
@@ -341,7 +341,7 @@ def test_el_shim_cubre_las_cinco_grafias_de_git_y_sudo_doas_su(tmp_path):
 
 
 @necesita_bash
-def test_diferencial16_las_sondas_de_las_lentes_a_y_b_con_bash_real(tmp_path):
+def test_diferencial_cada_sonda_que_bash_ejecuta_con_git_se_deniega(tmp_path):
     """Las 97 sondas de la lente B y las 4 de la lente A: lo que bash ejecuta (registro del shim) el guardarrail lo deniega."""
     ordenes = PROBES16 + G1_PROBES16
     corre = {k: ejecuta_git(v) for k, v in _ejecutar16(tmp_path, ordenes, "p16").items()}

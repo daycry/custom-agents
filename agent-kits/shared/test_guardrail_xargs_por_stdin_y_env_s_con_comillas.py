@@ -121,7 +121,7 @@ def test_el_estado_de_la_plantilla_se_calcula_una_vez(plantilla_repo, tmp_path, 
 
 
 def test_tiene_cachea_su_resultado():
-    import test_guardrail_differential7 as d7
+    import test_guardrail_differential_tokenizador as d7
     d7._tiene("git")
     d7._tiene("git")
     assert d7._tiene.cache_info().hits >= 1

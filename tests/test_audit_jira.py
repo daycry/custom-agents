@@ -26,7 +26,7 @@ def plan(root, ledger, *extra, cwd=None):
     return json.loads(result.stdout)
 
 
-def test_r20_planned_comment_redacts_recognized_secret(tmp_path):
+def test_planned_comment_redacts_recognized_secret(tmp_path):
     root, ledger = fixture(tmp_path)
     secret = 'AuditSecret0123456789abcdef'
     text = ledger.read_text(encoding='utf8')
@@ -37,7 +37,7 @@ def test_r20_planned_comment_redacts_recognized_secret(tmp_path):
     assert secret not in json.dumps(output), 'A recognized secret entered a Jira publication plan.'
 
 
-def test_r22_nested_invocation_finds_parent_opt_in(tmp_path):
+def test_nested_invocation_finds_parent_opt_in(tmp_path):
     root, ledger = fixture(tmp_path); nested = root / 'src/module'; nested.mkdir(parents=True)
     output = plan(root, ledger, cwd=nested)
     assert output['jira'] == 'activado' and output['ops']
@@ -49,7 +49,7 @@ def test_explicit_nested_root_does_not_inherit_parent_publication_opt_in(tmp_pat
     assert output['jira'] != 'activado' and output['ops'] == []
 
 
-def test_r22_generated_commands_keep_config_and_state_from_foreign_cwd(tmp_path):
+def test_generated_commands_keep_config_and_state_from_foreign_cwd(tmp_path):
     root, ledger = fixture(tmp_path); selected = root / '.claude/chosen-state.json'
     foreign = tmp_path / 'foreign'; (foreign / '.claude').mkdir(parents=True)
     (foreign / '.claude/jira.json').write_text('{"enabled":true,"horasJornada":99}', encoding='utf8')

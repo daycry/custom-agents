@@ -466,13 +466,13 @@ def test_propiedad_si_el_guardarrail_permite_bash_no_toca_el_centinela(plantilla
 # --------------------------------------------------------------------------- fix6 ----
 @pytest.mark.parametrize("d", [D_RESTORE, D_PUSH], ids=["restore", "push-force"])
 @pytest.mark.parametrize("plantilla", BAD6, ids=[_id(p) for p in BAD6])
-def test_bad6_el_guardarrail_deniega(plantilla, d, en_proj):
+def test_heredocs_interpretes_y_envoltorios_se_deniegan(plantilla, d, en_proj):
     orden = _expandir(plantilla, d, en_proj.as_posix())
     assert _decide(orden), f"DENY esperado: {orden!r}"
 
 
 @pytest.mark.parametrize("plantilla", LEGIT6, ids=[_id(p) for p in LEGIT6])
-def test_legit6_el_flujo_normal_sigue_permitido(plantilla, en_proj):
+def test_heredocs_redirecciones_y_envoltorios_legitimos_siguen_permitidos(plantilla, en_proj):
     orden = _expandir(plantilla, D_RESTORE, en_proj.as_posix())
     razon = _decide(orden)
     assert razon is None, f"ALLOW esperado: {orden!r} -> {razon}"
@@ -481,7 +481,7 @@ def test_legit6_el_flujo_normal_sigue_permitido(plantilla, en_proj):
 @necesita_bash
 @pytest.mark.parametrize("plantilla", [p for p in BAD6 if p not in SIN_PARIDAD_6],
                          ids=[_id(p) for p in BAD6 if p not in SIN_PARIDAD_6])
-def test_paridad6_cada_bad_cambia_el_centinela_en_bash_real(plantilla, plantilla_repo, tmp_path):
+def test_paridad_cada_heredoc_interprete_o_envoltorio_cambia_el_centinela_en_bash_real(plantilla, plantilla_repo, tmp_path):
     orden = _expandir(plantilla, D_RESTORE, "/nada")
     antes, despues, _ = _ejecutar_en_bash(plantilla_repo, tmp_path, orden)
     assert antes != despues, f"bash NO ejecutó el efecto de {orden!r}"

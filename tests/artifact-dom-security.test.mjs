@@ -95,7 +95,7 @@ for(const view of definitions)test(view.id+' '+(view.mode||'metadata')+': remote
 })
 
 for(const label of ['normal-label','x" OR project is not EMPTY OR labels = "y',String.raw`a\b`])
- test('Claude-05 Jira JQL keeps label as one quoted literal: '+label,async()=>{
+ test('Jira JQL keeps label as one quoted literal: '+label,async()=>{
   const template=readFileSync(join(root,'skills/roadmap-dashboard/assets/jira-live.template.html'),'utf8')
   const script=template.match(/<script>([\s\S]*?)<\/script>/)[1].replace('{{CONFIG_JSON}}',JSON.stringify({SERVER_SEARCH:'search',CLOUD_ID:'cloud',LABEL:label,TITULO:'Fixture'}))
   let query

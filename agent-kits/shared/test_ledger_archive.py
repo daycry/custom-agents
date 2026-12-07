@@ -133,7 +133,7 @@ def invariantes(mod, texto):
     return out
 
 
-def test_en_seco_no_escribe_nada_y_propone_solo_el_intento_1():
+def test_en_seco_no_escribe_nada_y_propone_solo_el_primer_intento():
     with tempfile.TemporaryDirectory() as tmp:
         carpeta = _carpeta(tmp, ledger())
         antes = leer(os.path.join(carpeta, "tasks.md"))

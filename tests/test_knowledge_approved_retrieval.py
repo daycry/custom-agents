@@ -500,7 +500,7 @@ def test_approved_root_link_to_candidates_is_not_approval(consumer):
 
 @pytest.mark.parametrize("field", ["area", "titulo", "iniciativa", "fecha", "fuente", "evidencia"])
 @pytest.mark.parametrize("flat", [False, True])
-def test_b1_optional_lists_degrade_approved_and_preserve_legacy(consumer, field, flat):
+def test_optional_lists_degrade_approved_and_preserve_legacy(consumer, field, flat):
     project, _home, path, text = consumer
     _write_legacy(project)
     # Preserve full-index shape policy: optional retrieval labels are not approval criteria.
@@ -526,7 +526,7 @@ def test_b1_optional_lists_degrade_approved_and_preserve_legacy(consumer, field,
     ("knowledge-index.py", "knowledge-taxonomy-local.py"),
     ("knowledge-index.py", "knowledge-local.py"),
 ])
-def test_b2_partial_shared_kit_cli_and_api_fail_closed_without_traceback(consumer, script, missing):
+def test_partial_shared_kit_cli_and_api_fail_closed_without_traceback(consumer, script, missing):
     import importlib.util
     import shutil
     project, home, _path, _text = consumer
@@ -555,7 +555,7 @@ def test_b2_partial_shared_kit_cli_and_api_fail_closed_without_traceback(consume
     assert missing in result.stdout + result.stderr
 
 
-def test_a1_compatibility_fallback_is_forwarded_without_new_definition(consumer):
+def test_compatibility_fallback_is_forwarded_without_new_definition(consumer):
     import importlib.util
     import shutil
     schema_path = SCRIPT.with_name("knowledge-schema.py")
@@ -577,7 +577,7 @@ def test_a1_compatibility_fallback_is_forwarded_without_new_definition(consumer)
 
 
 @pytest.mark.parametrize("tags", [[[]], [{"area": "recuperacion"}], [7]])
-def test_b1_local_reader_rejects_non_scalar_tags_without_changing_full_index(consumer, monkeypatch, tags):
+def test_local_reader_rejects_non_scalar_tags_without_changing_full_index(consumer, monkeypatch, tags):
     import importlib.util
     spec = importlib.util.spec_from_file_location("b1_local_tags_fixture", SCRIPT.with_name("knowledge-local.py"))
     reader = importlib.util.module_from_spec(spec)

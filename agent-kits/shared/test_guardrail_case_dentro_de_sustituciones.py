@@ -3,7 +3,7 @@
 
 Gap 1: dentro de `$(...)`, `<(...)` y `>(...)` el `)` de un patron de `case` NO cierra la sustitucion. Gap 5: un LF, VT, FF o CR
 suelto en el valor de `env -S` es ambiguo entre coreutils 8.x y 9.x y se deniega si la orden lleva git. El corpus con bash real
-vive en `test_guardrail_differential7.py` (`BAD10_PARIDAD`, `BAD10_ENV`, `LEGIT10`); aqui, la lectura y sus limites.
+vive en `test_guardrail_differential_tokenizador.py` (`BAD10_PARIDAD`, `BAD10_ENV`, `LEGIT10`); aqui, la lectura y sus limites.
 """
 import importlib.util
 import os

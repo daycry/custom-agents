@@ -1294,7 +1294,7 @@ def test_real_cli_records_a_tool_event_silently(api, project):
 
 
 # ---- panel-redesign T-42 fix1 (C-1): prefixed secrets never reach events.json nor the history -----
-def test_c1_prefixed_and_argument_secrets_are_redacted_in_events_and_history(api, project):
+def test_prefixed_and_argument_secrets_are_redacted_in_events_and_history(api, project):
     secrets_in = {'DB_PASSWORD=Hunter2xyz! psql -h db': b'Hunter2xyz!',
                   'curl -u admin:S3cretPw! https://x.test': b'S3cretPw!',
                   'mysql -uroot -pMyS3cret9 appdb': b'MyS3cret9'}
@@ -1318,14 +1318,14 @@ def _spy_writes(api, monkeypatch):
     return calls
 
 
-def test_a2_codex_mcp_publishes_events_without_replace_retries(api, project, monkeypatch):
+def test_codex_mcp_publishes_events_without_replace_retries(api, project, monkeypatch):
     boot(api, project)
     calls = _spy_writes(api, monkeypatch)
     assert api.record(project, entry(runtime='codex', nowait=True))['status'] == 'ok'
     assert calls == [('events.json', False)]
 
 
-def test_a2_ordinary_tool_events_keep_the_bounded_replace_retries(api, project, monkeypatch):
+def test_ordinary_tool_events_keep_the_bounded_replace_retries(api, project, monkeypatch):
     boot(api, project)
     calls = _spy_writes(api, monkeypatch)
     assert api.record(project, entry())['status'] == 'ok'
@@ -1333,7 +1333,7 @@ def test_a2_ordinary_tool_events_keep_the_bounded_replace_retries(api, project, 
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='the sharing-violation backoff only exists on Windows')
-def test_a2_single_attempt_on_a_windows_sharing_violation(api, project, monkeypatch):
+def test_single_attempt_on_a_windows_sharing_violation(api, project, monkeypatch):
     """With `nowait`, a sharing violation (WinError 32) loses the event after ONE os.replace, no backoff."""
     boot(api, project)
     attempts, sleeps = [], []
@@ -1351,7 +1351,7 @@ def test_a2_single_attempt_on_a_windows_sharing_violation(api, project, monkeypa
 
 
 # ---- panel-redesign T-44 fix1 (C-2, CWE-1333): the apply_patch summary is linear on whitespace runs ---------
-def test_c2_patch_summary_with_a_long_whitespace_run_is_linear(api, project):
+def test_patch_summary_with_a_long_whitespace_run_is_linear(api, project):
     command = '*** Update File: a' + ' ' * 20000 + 'b\n*** Add File: c.py   \n'
     started = time.perf_counter()
     out = api.summarize(project, 'apply_patch', {'command': command})
@@ -1360,7 +1360,7 @@ def test_c2_patch_summary_with_a_long_whitespace_run_is_linear(api, project):
     assert out == '2 ficheros'
 
 
-def test_c2_patch_summary_keeps_the_trailing_space_and_cr_trim(api, project):
+def test_patch_summary_keeps_the_trailing_space_and_cr_trim(api, project):
     assert api.summarize(project, 'apply_patch', {'command': '*** Update File: docs/a.md  \r\n+x'}) == 'docs/a.md'
     assert api.summarize(project, 'apply_patch', {'command': '*** Delete File:    \n'}) == '—'
 
@@ -1374,7 +1374,7 @@ _BURST = ('import importlib.util,json,sys,time;'
 
 # serie: mide tiempo o contiende por un lock con procesos hermanos; falla bajo `-n auto` por la carga ajena (T-23, plugin-audit-2)
 @pytest.mark.serie
-def test_d2_burst_of_eight_parallel_tool_events_on_a_full_ring_loses_none(api, project, monkeypatch):
+def test_burst_of_eight_parallel_tool_events_on_a_full_ring_loses_none(api, project, monkeypatch):
     # plugin-audit-2 T-06 (user decision 2026-11-19): the subject is the CHILDREN's burst. The in-process setup (boot, fold_tail) is not, and under
     # 4 CPU burners `capture` ran out of even the x20 budget; it gets a generous injected budget. The children are other processes and do not inherit it.
     monkeypatch.setattr(api, 'LIFECYCLE_DEADLINE', 600.0)

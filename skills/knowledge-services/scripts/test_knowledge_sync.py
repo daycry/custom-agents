@@ -572,7 +572,7 @@ def test_causa_con_ansi_del_adaptador_se_sanea_antes_de_imprimirla(tmp_path, cap
     assert len(err) < 1000
 
 
-def test_la_causa_sanea_bidi_separadores_unicode_y_c1():
+def test_la_causa_sanea_bidi_separadores_unicode_y_controles_u0080_a_u009f():
     """Mutante #93: la clase `[\x00-\x1f\x7f]` de `_sanear_causa` dejaba pasar los controles bidi
     (`U+202E` RLO invierte visualmente lo que lee el humano), los separadores Unicode
     `U+2028`/`U+2029` (muchos visores los rompen como salto de linea, igual que el CRLF de #72)
@@ -657,7 +657,7 @@ def _taxonomia_grupos(root, backends):
     return d
 
 
-def test_CA_15_aviso_grupo_delegado_en_el_adaptador_y_exit_0(tmp_path, capsys):
+def test_aviso_grupo_delegado_en_el_adaptador_y_exit_0(tmp_path, capsys):
     root = str(tmp_path)
     dir_ad = _adaptador_tmp(tmp_path, "grupo", _ESTADO_GRUPO)
     _taxonomia_grupos(root, {"memoria": ("grupo", {"estado": "otro_origen", "aviso": "viene de x"})})
@@ -667,7 +667,7 @@ def test_CA_15_aviso_grupo_delegado_en_el_adaptador_y_exit_0(tmp_path, capsys):
     assert salida["grupo"]["estado"] == "otro_origen" and salida["backend"] == "memoria"
 
 
-def test_CA_15_un_estado_grupo_que_lanza_degrada_a_no_verificado_exit_0(tmp_path, capsys):
+def test_un_estado_grupo_que_lanza_degrada_a_no_verificado_exit_0(tmp_path, capsys):
     root = str(tmp_path)
     dir_ad = _adaptador_tmp(tmp_path, "grupo", _ESTADO_GRUPO)
     _taxonomia_grupos(root, {"memoria": ("grupo", {"fallar": True})})
@@ -676,7 +676,7 @@ def test_CA_15_un_estado_grupo_que_lanza_degrada_a_no_verificado_exit_0(tmp_path
     assert json.loads(capsys.readouterr().out)["grupo"]["estado"] == "no_verificado"
 
 
-def test_CA_15_aviso_grupo_es_excluyente_con_los_otros_modos(tmp_path, capsys):
+def test_aviso_grupo_es_excluyente_con_los_otros_modos(tmp_path, capsys):
     root = str(tmp_path)
     dir_ad = _adaptador_tmp(tmp_path, "grupo", _ESTADO_GRUPO)
     _taxonomia_grupos(root, {"memoria": ("grupo", {})})
@@ -684,13 +684,13 @@ def test_CA_15_aviso_grupo_es_excluyente_con_los_otros_modos(tmp_path, capsys):
                          "--backends-dir", dir_ad]) == 2
 
 
-def test_CA_15_consultar_servidor_sin_avisos_grupo_es_error_de_uso(tmp_path, capsys):
+def test_consultar_servidor_sin_avisos_grupo_es_error_de_uso(tmp_path, capsys):
     root = str(tmp_path)
     _taxonomia_grupos(root, {"memoria": ("grupo", {})})
     assert ks_sync.main(["--backend", "memoria", "--root", root, "--consultar-servidor"]) == 2
 
 
-def test_CA_15_aviso_grupo_adaptador_sin_la_funcion_sale_2(tmp_path, capsys):
+def test_aviso_grupo_adaptador_sin_la_funcion_sale_2(tmp_path, capsys):
     root = str(tmp_path)
     _taxonomy(root, _categorias())
     assert ks_sync.main(["--backend", "testx", "--root", root, "--avisos-grupo",

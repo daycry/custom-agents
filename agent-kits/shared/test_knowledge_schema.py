@@ -450,7 +450,7 @@ def _leer_tax(root):
         return json.load(f)
 
 
-def test_CA_14_propone_el_slug_de_la_carpeta_y_valida_la_forma(tmp_path):
+def test_propone_el_slug_de_la_carpeta_y_valida_la_forma(tmp_path):
     root = _proyecto(tmp_path, "Mi Proyecto_X", ks.default_taxonomy())
     r = ks.preparar_id_prefix(root)
     assert r["propuesta"] == "mi-proyecto-x" and r["id_prefix"] == "mi-proyecto-x"
@@ -460,7 +460,7 @@ def test_CA_14_propone_el_slug_de_la_carpeta_y_valida_la_forma(tmp_path):
     assert not ks.id_prefix_valido(None)
 
 
-def test_CA_14_carpeta_sin_alfanumericos_no_propone_ca(tmp_path):
+def test_carpeta_sin_alfanumericos_no_cae_al_prefijo_comun(tmp_path):
     """fix1 #3: sin slug ASCII ya no cae a `ca` (lo compartian todos esos proyectos)."""
     import re
     root = _proyecto(tmp_path, "---", ks.default_taxonomy())
@@ -468,14 +468,14 @@ def test_CA_14_carpeta_sin_alfanumericos_no_propone_ca(tmp_path):
     assert propuesta != "ca" and re.fullmatch(r"p-[0-9a-f]{8}", propuesta)
 
 
-def test_CA_14_sin_taxonomy_json_lo_crea_desde_la_plantilla(tmp_path):
+def test_sin_taxonomy_json_lo_crea_desde_la_plantilla(tmp_path):
     root = _proyecto(tmp_path, "carpeta")
     r = ks.preparar_id_prefix(root, "nuevo", aplicar=True)
     assert r["ok"] and r["escrito"]
     assert _leer_tax(root)["id_prefix"] == "nuevo"
 
 
-def test_CA_14_id_prefix_invalido_rechaza_y_no_guarda(tmp_path):
+def test_id_prefix_invalido_rechaza_y_no_guarda(tmp_path):
     root = _proyecto(tmp_path, "carpeta", ks.default_taxonomy())
     ruta = os.path.join(root, ks.PROJECT_TAXONOMY_REL)
     antes = open(ruta, encoding="utf-8").read()
@@ -484,14 +484,14 @@ def test_CA_14_id_prefix_invalido_rechaza_y_no_guarda(tmp_path):
     assert open(ruta, encoding="utf-8").read() == antes
 
 
-def test_CA_14_preparar_no_escribe_sin_aplicar(tmp_path):
+def test_preparar_no_escribe_sin_aplicar(tmp_path):
     root = _proyecto(tmp_path, "c", ks.default_taxonomy())
     r = ks.preparar_id_prefix(root, "otro")
     assert r["ok"] and r["escrito"] is False
     assert "id_prefix" not in _leer_tax(root)
 
 
-def test_CA_14_taxonomy_ilegible_o_invalida_no_se_pisa(tmp_path):
+def test_taxonomy_ilegible_o_invalida_no_se_pisa(tmp_path):
     root = _proyecto(tmp_path, "c")
     ruta = os.path.join(root, ks.PROJECT_TAXONOMY_REL)
     with open(ruta, "w", encoding="utf-8") as f:
@@ -504,7 +504,7 @@ def test_CA_14_taxonomy_ilegible_o_invalida_no_se_pisa(tmp_path):
     assert ks.preparar_id_prefix(root, "otro", aplicar=True)["ok"] is False
 
 
-def test_CA_14_cli_setup_id_prefix_exit_codes(tmp_path, capsys):
+def test_cli_setup_id_prefix_exit_codes(tmp_path, capsys):
     root = _proyecto(tmp_path, "c", ks.default_taxonomy())
     assert ks.main(["--setup-id-prefix", "--root", root]) == 0
     assert json.loads(capsys.readouterr().out)["propuesta"] == "c"
@@ -584,7 +584,7 @@ def test_preparar_id_prefix_rechaza_un_id_prefix_numerico(tmp_path):
     assert not (tmp_path / ".claude" / "knowledge-services" / "taxonomy.json").exists()
 
 
-def test_CA_14_instalacion_nueva_guarda_el_id_prefix_y_nada_mas(tmp_path):
+def test_instalacion_nueva_guarda_el_id_prefix_y_nada_mas(tmp_path):
     root = _proyecto(tmp_path, "carpeta", ks.default_taxonomy())
     r = ks.preparar_id_prefix(root, "nombre-elegido", aplicar=True)
     assert r["ok"] and r["escrito"] and "instalacion_previa" not in r

@@ -259,7 +259,7 @@ def _ejecutar_en_locale(tmp_path, ordenes, locale):
 
 @necesita_bash
 @pytest.mark.parametrize("locale", ["", "C.UTF-8"], ids=["LANG-sin-definir", "C.UTF-8"])
-def test_diferencial14_si_bash_ejecuta_git_el_guardarrail_deniega(tmp_path, locale):
+def test_diferencial_si_bash_ejecuta_git_el_guardarrail_deniega(tmp_path, locale):
     from test_guardrail_lectura_opaca_deniega_siempre_corpus import SIN_PARIDAD14
     ordenes = TODAS14
     corre = _ejecutar_en_locale(tmp_path, ordenes, locale)

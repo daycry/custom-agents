@@ -130,7 +130,7 @@ def test_retirement_does_not_follow_linked_export_directory(tmp_path):
 @pytest.mark.parametrize('document', ['README.md', 'README.es.md', 'docs/README.md',
                                     'docs/en/README.md', 'docs/INSTALL.md', 'docs/en/INSTALL.md',
                                     'docs/INTEROP.md', 'docs/en/INTEROP.md'])
-def test_A22_1_documented_native_invocations_resolve_to_packaged_adapters(document):
+def test_documented_native_invocations_resolve_to_packaged_adapters(document):
     text = (ROOT / document).read_text(encoding='utf-8')
     assert '/prompt:' not in text and '/prompts:' not in text, 'A22-1: obsolete personal prompt invocation'
     namespace = json.loads(MOD.codex_plugin_json(str(ROOT)))['name']
@@ -141,7 +141,7 @@ def test_A22_1_documented_native_invocations_resolve_to_packaged_adapters(docume
 
 
 @pytest.mark.parametrize('repair_header_only', [False, True])
-def test_A22_2_block22_review_header_and_rows_reach_ledger_consumers(repair_header_only):
+def test_review_header_and_rows_reach_ledger_consumers(repair_header_only):
     path = ROOT / 'agent-kits/shared/ledger-lint.py'
     spec = importlib.util.spec_from_file_location('transport_ledger_reader', path)
     ledger = importlib.util.module_from_spec(spec)

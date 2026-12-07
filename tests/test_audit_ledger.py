@@ -18,7 +18,7 @@ def load(relative, name):
     return module
 
 
-def test_R7_git_quoted_unicode_and_literal_arrow_are_real_paths(tmp_path):
+def test_git_quoted_unicode_and_literal_arrow_are_real_paths(tmp_path):
     def git(*args):
         result = subprocess.run(['git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
                                  '-c', 'core.quotePath=true', *args], cwd=tmp_path, capture_output=True,
@@ -37,7 +37,7 @@ def test_R7_git_quoted_unicode_and_literal_arrow_are_real_paths(tmp_path):
     assert sc.ficheros_cambiados(str(tmp_path), base) == ['gu\u00eda.md', untracked]
 
 
-def test_R8_old_calibration_cannot_close_a_new_initiative_with_same_slug(tmp_path):
+def test_old_calibration_cannot_close_a_new_initiative_with_same_slug(tmp_path):
     old = tmp_path / 'docs/roadmap/2026-01-10-auth'; old.mkdir(parents=True)
     new = tmp_path / 'docs/roadmap/2026-06-01-auth'; new.mkdir()
     (new / 'retro.md').write_text('# Retro\n\nCurrent retrospective.\n', encoding='utf-8')
@@ -46,7 +46,7 @@ def test_R8_old_calibration_cannot_close_a_new_initiative_with_same_slug(tmp_pat
     assert rg.veredicto(str(tmp_path), str(new))['abierta'] is False
 
 
-def test_R16_unicode_inside_fence_cannot_shift_state_mutation(tmp_path):
+def test_unicode_inside_fence_cannot_shift_state_mutation(tmp_path):
     fixture = load('tests/test_ledger_write.py', 'audit_writer_fixture')
     text = fixture.BASE.replace('### T-01', '```text\nfoo\u2028bar\n```\n\n### T-01', 1)
     text = text.replace('### T-02 — Second\n\n- **Estado**',
@@ -87,7 +87,7 @@ def test_archive_large_history_has_an_explicit_bounded_continuation(tmp_path):
     assert history.read_bytes() == after
 
 
-def test_R17_archive_rejects_a_successful_interleaved_ledger_update(tmp_path):
+def test_archive_rejects_a_successful_interleaved_ledger_update(tmp_path):
     module, path = archive_fixture(tmp_path)
     plan = module.planificar(str(tmp_path), 600, '2026-11-05')
     result = subprocess.run([sys.executable, str(ROOT / 'agent-kits/shared/ledger-write.py'),
@@ -102,7 +102,7 @@ def test_R17_archive_rejects_a_successful_interleaved_ledger_update(tmp_path):
 
 
 @pytest.mark.skipif(os.name == 'nt', reason='POSIX permissions')
-def test_R17_archive_preserves_ledger_mode(tmp_path):
+def test_archive_preserves_ledger_mode(tmp_path):
     module, path = archive_fixture(tmp_path)
     path.chmod(0o640)
     plan = module.planificar(str(tmp_path), 600, '2026-11-05')
@@ -110,7 +110,7 @@ def test_R17_archive_preserves_ledger_mode(tmp_path):
     assert path.stat().st_mode & 0o777 == 0o640
 
 
-def test_R17_archive_rejects_a_redirected_parent(tmp_path):
+def test_archive_rejects_a_redirected_parent(tmp_path):
     source = tmp_path / 'source'; source.mkdir()
     module, path = archive_fixture(source)
     redirected = tmp_path / 'redirected'

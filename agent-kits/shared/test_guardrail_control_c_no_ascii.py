@@ -120,7 +120,7 @@ def _ejecutar_en_locale(tmp_path, ordenes, locale):
 
 @necesita_bash
 @pytest.mark.parametrize("locale", ["", "C.UTF-8"], ids=["LANG-sin-definir", "C.UTF-8"])
-def test_diferencial13_si_bash_ejecuta_git_con_c_no_ascii_el_guardarrail_deniega(tmp_path, locale):
+def test_diferencial_si_bash_ejecuta_git_con_c_no_ascii_el_guardarrail_deniega(tmp_path, locale):
     ordenes = _generar_diferencial()
     corre = _ejecutar_en_locale(tmp_path, ordenes, locale)
     divergencias = [ordenes[k] for k, ejecuto in corre.items() if ejecuto and decide(ordenes[k]) is None]

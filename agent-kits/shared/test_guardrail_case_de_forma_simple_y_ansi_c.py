@@ -3,7 +3,7 @@
 
 Punto 1: dentro de `$(...)`, `<(...)`, `>(...)` y backticks el lector de `case` sigue SOLO la forma simple (lista blanca); cualquier
 otra aparicion de `case`/`esac` deja la lectura incompleta. Punto 2: coste lineal (saber si una palabra empieza orden es O(1)).
-Punto 3: `$'...'` se decodifica con la semantica de bash. El corpus con bash real vive en `test_guardrail_differential7.py`.
+Punto 3: `$'...'` se decodifica con la semantica de bash. El corpus con bash real vive en `test_guardrail_differential_tokenizador.py`.
 """
 import importlib.util
 import os
