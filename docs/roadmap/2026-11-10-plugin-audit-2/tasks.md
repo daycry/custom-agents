@@ -20,7 +20,7 @@ generacion:
   avisos: ["CALIBRATION: filas marcadas (estimado) fuera de la mediana (x8)"]
   # ventana compartida con improvement-plan.md
 tasks: plugin-audit-2
-estado: en-progreso
+estado: completado
 creado: 2026-11-10
 verificacion: obligatoria
 changelog: Changed
