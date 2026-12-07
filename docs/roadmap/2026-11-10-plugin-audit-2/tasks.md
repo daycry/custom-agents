@@ -1065,7 +1065,7 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 ## Fase 5 — Alcance y entrenamiento
 
-**Estado**: en-progreso · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
+**Estado**: en-revision · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
 
 ### T-31 — Evaluar training-data-services frente a una exportación a posteriori (sin código)
 
@@ -1094,9 +1094,9 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: `export-cases.py` (nuevo) escribe JSONL determinista de lo cerrado: petición, brief, diff, veredictos y trayectoria. Gold opcional: `gold.jsonl` `{case_id, content_hash, approved_by, approved_at}`. Se retiran los 5 scripts (6.400/11.897 líneas; `dedup.py` solo servía a la partición) y la capacidad `training`.
 - **Decidido por el usuario el 2026-12-04**: «Ejecutar T-32 como (a)»; acepta perder el caso genérico (`testing/evaluacion-training.md` §1).
 - **Changelog**: Casos de entrenamiento a posteriori, sin captura.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 16h · real —
-- **Tiempo IA (ejec.)**: est. 3.5h · real 3.97h (medido: 1.01h + fix1 0.44h + fix2 2.18h + fix3 0.34h)
+- **Tiempo IA (ejec.)**: est. 3.5h · real 4.23h (medido: 1.01h + fix1 0.44h + fix2 2.18h + fix3 0.34h + fix4 0.26h)
 - **Dependencias**: T-31; T-08
 - **Archivos**: `skills/{training-data-services,outcome-evals,code-health}/**`, `agent-kits/shared/{capabilities.py,test_capabilities.py,test_doctor.py,doctor-reference.md,README.md,modules.json,copias.json,capability-catalog.json}`, `commands/{setup,doctor}.md`, `agents/qa.md`, `evals/cases/skill-*.json`, `tests/test_{training_data_services,gold_handoff_additional,ci_skill_suites}.py`, `ci.yml.MANUAL-COPY`, `{CLAUDE,README,README.es,CHANGELOG,CHANGELOG.es}.md`, `docs/{,en/}{README,CONVENTIONS}.md`, `docs/{agents/CONTRACTS,en/reference/doctor}.md`, `docs/roadmap/**`, `interop/**`, `agent-kits/shared/doctor.py`, `tests/test_{console_encoding,hooks_shell,test_names_by_behaviour}.py`, `docs/{,en/}guides/audit-remediation.md`, `docs/{,en/}TOKEN-EFFICIENCY.md` (nota: regla «retirada» genérica en `/doctor`; tests y guías que citaban el grabador; cifra publicada de `doctor-reference.md`)
 - **Runtimes**: lector por formato (Claude jsonl, Codex `~/.codex/sessions`, OpenCode `opencode.db`) sin razonamiento; sin fuente, sin trayectoria.
@@ -1125,6 +1125,10 @@ Fix2 (2026-12-07): GREEN 32de4c7, c00a504, 6fa5b14. Homes anonimizados por su fo
 RED (fix3): 12 tests nuevos fallaron por assert contra 0d5fe49 (9 formas de home y la cuenta al final de una frase sin anonimizar; cifras con `.git/info/attributes` y `GIT_DIR`; atributos de la copia de trabajo) · 2026-12-07 (9375c18).
 
 Fix3 (2026-12-07): GREEN 992c83e. Homes tras `/` `\` `:` `=`, WSL, UNC y escape JSON; cuenta hasta el separador (espacios, apóstrofos) o el siguiente delimitador; lineal con 2 MB hostiles. `git log` en una vista que solo lee los objetos (atributos de HEAD, sin `GIT_*` ni idioma). Gate 90,14 %. Repo real: 527 casos, cifras y hashes = 0d5fe49; clon con otro HOME y Linux, 527/527 iguales. Detalle: `testing/t32-fix3.md`.
+
+RED (fix4): 15 tests nuevos fallaron por assert contra 8ed3768 (homes con 2-4 separadores, escape doble, MSYS tras `/`, `+`/`=` en la cuenta; motivo falso con otro propietario, clon parcial y git antiguo; plantilla de init) · 2026-12-07 (d1b59b2).
+
+Fix4 (2026-12-07): GREEN 00933bd. Homes con 1+ separadores por tramo (lineal), MSYS tras `://`, `+`/`=` en la cuenta. Otro propietario: solo el `safe.directory` del usuario (si no, motivo); clon parcial y git < 2.40 con motivo propio; vista sin plantilla. Gate 90,16 %. Repo real: 527 casos ×2 idéntico, 0 hashes distintos con 8ed3768; Linux 134 passed. Detalle: `testing/t32-fix4.md`.
 
 ### T-33 — Fusionar los modos lite y subagentes (3.5)
 
@@ -1483,10 +1487,10 @@ Lentes: A+B+C (Opus, contexto fresco; revisión corta de las filas 1-2 del inten
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | Regresión de privacidad (B y C; reproducida por el orquestador): `_SEP_HOME` pasa de `[\\/]+` a `{1,2}` y una ruta con 3 o más separadores (`C:\\\Users\\\ana`, JSON escapado dos veces, `C:///Users///ana`) deja el nombre de la cuenta; en `a716689` se tapaba (CWE-359) | T-32 | pendiente (fix4) | `export-cases.py:153-159` |
-| 2 | Important | Con `GIT_CONFIG_GLOBAL` a `os.devnull` deja de aplicarse el `safe.directory` global: un repo de otro propietario (OneDrive, shares, contenedores) sale con `diff: null` y el motivo falso «sin repositorio git o sin commits»; `SKILL.md` no lo dice (B y A; C: falla cerrado, sin rodeo de seguridad) | T-32 | pendiente (fix4) | `export-cases.py:279,299-304`; `SKILL.md:60,90-94` |
-| 3 | Minor | Mismo motivo falso cuando la vista no puede leer objetos (clon parcial `--filter=blob:none`, que antes daba cifras con descarga perezosa) o git es antiguo (< 2.31 por `--path-format`) | T-32 | pendiente (fix4) (mismo arreglo que 2) | `export-cases.py:297-316` |
-| 4 | Minor | La forma MSYS tras `/` (`file:///c/Users/ana/x`) deja la cuenta y `SKILL.md` promete «también tras `/`» | T-32 | pendiente (fix4) (mismo arreglo que 1) | `export-cases.py:156`; `SKILL.md:100-101` |
-| 5 | Minor | `_NO_CUENTA` corta la cuenta en `+` y `=` (`C:\Users\bob+alice` → `~+alice`) | T-32 | pendiente (fix4) (mismo arreglo que 1) | `export-cases.py:151` |
-| 6 | Minor | La vista hereda la plantilla de `git init` compilada en git (`info/attributes` del sistema): queda fuera de la lista blanca | T-32 | pendiente (fix4) (mismo arreglo que 2) | `export-cases.py:308` |
+| 1 | Important | Regresión de privacidad (B y C; reproducida por el orquestador): `_SEP_HOME` pasa de `[\\/]+` a `{1,2}` y una ruta con 3 o más separadores (`C:\\\Users\\\ana`, JSON escapado dos veces, `C:///Users///ana`) deja el nombre de la cuenta; en `a716689` se tapaba (CWE-359) | T-32 | corregido (fix4, 00933bd; test test_a_home_path_with_one_or_more_separators_in_a_row_loses_the_account) | `export-cases.py:153-159` |
+| 2 | Important | Con `GIT_CONFIG_GLOBAL` a `os.devnull` deja de aplicarse el `safe.directory` global: un repo de otro propietario (OneDrive, shares, contenedores) sale con `diff: null` y el motivo falso «sin repositorio git o sin commits»; `SKILL.md` no lo dice (B y A; C: falla cerrado, sin rodeo de seguridad) | T-32 | corregido (fix4, 00933bd; test test_a_repository_of_another_owner_says_so_and_honours_only_the_users_safe_directory) | `export-cases.py:279,299-304`; `SKILL.md:60,90-94` |
+| 3 | Minor | Mismo motivo falso cuando la vista no puede leer objetos (clon parcial `--filter=blob:none`, que antes daba cifras con descarga perezosa) o git es antiguo (< 2.31 por `--path-format`) | T-32 | corregido (fix4, 00933bd; test test_a_partial_clone_says_objects_are_missing_and_fetches_nothing, test_an_old_git_says_it_is_too_old_not_that_there_is_no_repository) | `export-cases.py:297-316` |
+| 4 | Minor | La forma MSYS tras `/` (`file:///c/Users/ana/x`) deja la cuenta y `SKILL.md` promete «también tras `/`» | T-32 | corregido (fix4, 00933bd; test test_escaped_twice_msys_after_a_slash_and_plus_or_equals_in_the_account_are_anonymized) | `export-cases.py:156`; `SKILL.md:100-101` |
+| 5 | Minor | `_NO_CUENTA` corta la cuenta en `+` y `=` (`C:\Users\bob+alice` → `~+alice`) | T-32 | corregido (fix4, 00933bd; test test_escaped_twice_msys_after_a_slash_and_plus_or_equals_in_the_account_are_anonymized) | `export-cases.py:151` |
+| 6 | Minor | La vista hereda la plantilla de `git init` compilada en git (`info/attributes` del sistema): queda fuera de la lista blanca | T-32 | corregido (fix4, 00933bd; test test_the_git_view_does_not_inherit_the_init_template) | `export-cases.py:308` |
 | 7 | Minor | `_COMPONENTE` puede empezar por espacio: «la ruta /home/ devuelve 200…» → «la ruta ~» (tapa prosa; sin fuga) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:152` |
