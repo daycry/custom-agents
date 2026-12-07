@@ -1065,7 +1065,7 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 ## Fase 5 — Alcance y entrenamiento
 
-**Estado**: en-revision · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
+**Estado**: en-progreso · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
 
 ### T-31 — Evaluar training-data-services frente a una exportación a posteriori (sin código)
 
@@ -1094,7 +1094,7 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: `export-cases.py` (nuevo) escribe JSONL determinista de lo cerrado: petición, brief, diff, veredictos y trayectoria. Gold opcional: `gold.jsonl` `{case_id, content_hash, approved_by, approved_at}`. Se retiran los 5 scripts (6.400/11.897 líneas; `dedup.py` solo servía a la partición) y la capacidad `training`.
 - **Decidido por el usuario el 2026-12-04**: «Ejecutar T-32 como (a)»; acepta perder el caso genérico (`testing/evaluacion-training.md` §1).
 - **Changelog**: Casos de entrenamiento a posteriori, sin captura.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 16h · real —
 - **Tiempo IA (ejec.)**: est. 3.5h · real 3.63h (medido: 1.01h + fix1 0.44h + fix2 2.18h)
 - **Dependencias**: T-31; T-08
@@ -1488,3 +1488,18 @@ Lentes: A+B+C+D (Opus, contexto fresco; C por flujo de `.claude/` en `export-cas
 | 9 | Minor | El test de aperturas no fija el N+M de Claude ni de la consulta de OpenCode (un mutante pasa) | T-32 | corregido (fix2, 32de4c7; test `test_sources_are_opened_once_per_run_not_once_per_window`) | `test_export_cases.py:488-493` |
 | 10 | Minor | La caché de pasos guarda la historia entera de cada transcripción durante la ejecución (~120-300 MB con un historial real) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:368-380` |
 | 11 | Minor | `redact.py` (previo al diff) no redacta un token pegado tras `_` o una letra (`mcp__srv__ghp_…`) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) (previo; para nemesis) | `agent-kits/shared/redact.py:45` |
+
+## Revisión de dos lentes — intento 3: Fase 5 (T-32) — verificación del fix2 (T-32)
+
+**Veredicto del plugin**: gaps (T-32)
+
+Lentes: A+B+C+D (Opus, contexto fresco; D por ruta según `review-lens-select.py --base 8f830b5`; C la lanza el orquestador porque el fix2 reescribe la anonimización y la detección de junctions). `scope-check --base 8f830b5` → exit 0 (6 ficheros, 0 fuera). Diff `8f830b5..bf89f80` + `testing/t32-fix2.md` (copiado por el orquestador). Filas 1-9 del intento 2 corregidas: las cuatro lentes las verifican, con el RED `13ab184` como mutante, dos mutantes del test de aperturas y un benchmark de OpenCode (pico del proceso 138,2 → 30,3 MB con una base de 101 MB). Cobertura en HEAD (A, clon): 90,19 % ≥ 90 (export-cases 96,62 %). `export-interop --check` → 84 al día. TDD: RED antes del GREEN; el rojo de c00a504 y 6fa5b14 es la excepción del propio defecto (A lo reproduce). Resultado: 0 Critical, 2 Important, 4 Minor. Es el intento 3 de 3: el bucle para y decide el usuario.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Regresión de anonimización (A, B y C): el lookbehind deja fuera las rutas precedidas de `/`, `\` o `:` (`file:///C:/Users/<x>/…`, `\\?\C:\Users\<x>\…`, `PATH=/opt:/home/<x>`), y `_COMPONENTE` corta en el espacio o el apóstrofo (`C:\Users\John Smith` → `~ Smith`). La versión anterior las anonimizaba; C lo reproduce de extremo a extremo en el `request` exportado (CWE-359) | T-32 | pendiente (decisión del usuario: intento 3 de 3) | `export-cases.py:145,147,162`; `SKILL.md:93-95` |
+| 2 | Important | Las cifras de `--shortstat` (y con ellas el `content_hash` y Gold) aún dependen de la configuración local: `core.attributesFile` o `.git/info/attributes` con `-diff`, `core.bigFileThreshold`, `diff.ignoreSubmodules`. Es la clase del gap 2 del intento 2, corregida forma a forma | T-32 | pendiente (decisión del usuario: intento 3 de 3) | `export-cases.py:257-260`; `SKILL.md:87` |
+| 3 | Minor | `re.I` en las formas POSIX cambia rutas web por `~` (`GET /users/me`, `/Home/Index`); determinista, sin fuga | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:146-151` |
+| 4 | Minor | Carpeta del runtime ilegible: `os.walk` sin `onerror` da «sin entradas»; el OSError de `construir` no se memoiza y se relista por ventana (Codex, 3.650 rollouts: 8 ventanas → 123 s); un día ilegible deja sin pasos a todas las ventanas de Codex (con motivo) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:429-432,488,531,611` |
+| 5 | Minor | La raíz ya no se anonimiza (decisión documentada): una raíz fuera del home sale literal y una bajo el home deja ver el resto del camino | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:154-162` |
+| 6 | Minor | Segunda fuente de anonimización fuera de `redact.py` (el panel anonimiza por literal, el export por forma) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:145-160`; `docs/CONSTITUTION.md:34` |
