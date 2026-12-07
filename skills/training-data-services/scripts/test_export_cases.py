@@ -1354,3 +1354,82 @@ def test_the_git_view_does_not_inherit_the_init_template(tmp_path, monkeypatch, 
     (plantilla / "info" / "attributes").write_text("*.txt -diff\n", encoding="utf-8")
     monkeypatch.setitem(ec._ENV_GIT, "GIT_TEMPLATE_DIR", str(plantilla))   # como una plantilla compilada en git
     assert _cifras(ec, root) == limpias
+
+
+# ------------------------------------------------------------------ ninguna llamada a git descarga ni ejecuta la config local
+
+def _clon_parcial_con_head_ausente(tmp_path, monkeypatch):
+    """Clon `--filter=blob:none` cuyo remoto es `ssh://example.invalid/x`, con `core.sshCommand` apuntando a
+    un marcador inocuo (solo escribe un fichero y sale con error) y `HEAD` en un commit que no tiene."""
+    root = _repo_sin_config_del_usuario(tmp_path, monkeypatch)
+    _git(root, "config", "uploadpack.allowFilter", "true")
+    clon = tmp_path / "clon"
+    subprocess.run(["git", "clone", "-q", "--filter=blob:none", root.as_uri(), str(clon)], check=True,
+                   capture_output=True)
+    marca = tmp_path / "ejecutado.txt"
+    marcador = tmp_path / "marcador.sh"
+    marcador.write_text(f"#!/bin/sh\necho ejecutado > '{marca.as_posix()}'\nexit 1\n", encoding="utf-8")
+    marcador.chmod(0o755)
+    _git(clon, "config", "remote.origin.url", "ssh://example.invalid/x")
+    _git(clon, "config", "core.sshCommand", f"sh '{marcador.as_posix()}'")
+    _git(clon, "config", "extensions.partialClone", "origin")      # el clon ya trae remote.origin.promisor=true
+    _git(clon, "config", "remote.origin.promisor", "true")
+    (clon / ".git" / "HEAD").write_text("1" * 40 + "\n", encoding="ascii")
+    return clon, marca
+
+
+@pytest.mark.parametrize("propietario", ["propio", "otro con safe.directory"])
+def test_a_partial_clone_with_head_missing_runs_no_command_of_its_config_and_says_why(
+        tmp_path, monkeypatch, ec, propietario):
+    _exige_git()
+    clon, marca = _clon_parcial_con_head_ausente(tmp_path, monkeypatch)
+    if propietario != "propio":
+        monkeypatch.setitem(ec._ENV_GIT, "GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+        confianza = tmp_path / "confianza.gitconfig"
+        confianza.write_text("[safe]\n\tdirectory = " + clon.resolve().as_posix() + "\n", encoding="utf-8")
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(confianza))
+    t1 = _por_tarea(ec.casos(str(clon)))["T-01"]
+    assert not marca.exists(), "una llamada a git ejecutó core.sshCommand del repositorio"
+    assert t1["diff"] is None and "clon parcial" in t1["diff_motivo"], t1["diff_motivo"]
+
+
+def test_a_system_safe_directory_is_ignored_when_the_user_disables_the_system_config(tmp_path, monkeypatch, ec):
+    _exige_git()
+    root = _repo_sin_config_del_usuario(tmp_path, monkeypatch)       # ya con GIT_CONFIG_NOSYSTEM=1
+    sistema = tmp_path / "sistema.gitconfig"
+    sistema.write_text("[safe]\n\tdirectory = *\n", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", str(sistema))
+    monkeypatch.setitem(ec._ENV_GIT, "GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+    t1 = _por_tarea(ec.casos(str(root)))["T-01"]
+    assert t1["diff"] is None and "otro propietario" in t1["diff_motivo"]
+    assert "safe.directory" in t1["diff_motivo"]
+
+
+@pytest.mark.parametrize("forma, queda", [
+    ("//c/Users/zuriana/x", "~/x"),
+    ("///c/Users/zuriana/x", "~/x"),
+    ("file:////c/Users/zuriana/x", "file://~/x"),
+    ("file://///c/Users/zuriana/x", "file://~/x"),
+    ("PATH=/opt:/c/Users/zuriana/bin", "PATH=/opt:~/bin"),
+])
+def test_an_msys_home_with_one_or_more_slashes_before_the_drive_loses_the_account(ec, forma, queda):
+    assert ec._limpio(f"antes {forma} después") == f"antes {queda} después"
+
+
+@pytest.mark.parametrize("texto", ["http://c/Users/x", "https://c/Users/x/y", "ver x//c/Users/x"])
+def test_a_url_whose_host_is_a_single_letter_stays_intact(ec, texto):
+    assert ec._limpio(texto) == texto
+
+
+def test_an_unrecognised_git_version_string_is_not_reported_as_too_old(tmp_path, monkeypatch, ec):
+    _exige_git()
+    root = _repo_sin_config_del_usuario(tmp_path, monkeypatch)
+    real = ec.subprocess.run
+
+    def version_rara(args, **k):
+        if list(args[1:]) == ["version"]:
+            return subprocess.CompletedProcess(args, 0, "git version de-compilacion-propia\n", "")
+        return real(args, **k)
+    monkeypatch.setattr(ec.subprocess, "run", version_rara)
+    motivo = _por_tarea(ec.casos(str(root)))["T-01"]["diff_motivo"]
+    assert "versión de git no reconocible" in motivo and "demasiado antiguo" not in motivo
