@@ -253,6 +253,7 @@ _FASE_REVISION_RE = re.compile(r"\bFase[ \t]+([0-9]+)\b", re.I)
 _FASE_LEDGER_RE = re.compile(r"^##[ \t]+Fase[ \t]+([0-9]+)\b", re.I)
 _TAREA_LEDGER_RE = re.compile(r"^###[ \t]+(T-[0-9]+)\b")
 from bisect import bisect_right as _bisect_right
+from bisect import bisect_left as _bisect_left
 
 
 def split_fila_md(ln):
@@ -280,18 +281,39 @@ def split_fila_md(ln):
     return celdas
 
 
+def _a_offset_original(texto, limpio):
+    """Traduce un desplazamiento de `limpio = sin_vallas(texto)` al MISMO punto de `texto`.
+    `sin_vallas` conserva el numero de lineas pero vacia las de dentro de una valla: un
+    desplazamiento de `limpio` usado para cortar `texto` caeria antes de la cabecera tantos
+    caracteres como tuvieran las vallas anteriores (plugin-audit-2 T-40). Las lineas FUERA de
+    valla son identicas en los dos textos, asi que linea + columna se conservan."""
+    if limpio == texto:
+        return lambda p: p
+    saltos = [p.start() for p in re.finditer("\n", limpio)]
+    lineas = [0] + [p.end() for p in re.finditer("\n", texto)]
+
+    def traducir(p):
+        if p >= len(limpio):
+            return len(texto)
+        k = _bisect_left(saltos, p)            # saltos de linea antes de `p` = su linea
+        return lineas[k] + p - (saltos[k - 1] + 1 if k else 0)
+    return traducir
+
+
 def secciones_revision(texto):
     """Lista de TODAS las secciones `## Revision de dos lentes - intento N` del ledger, en orden
     de aparicion: [{"intento", "cabecera", "resumen", "filas", "inicio", "fin"}, ...]. `fin` es el
     siguiente encabezado `## ` de CUALQUIER tipo (o fin de fichero) - no el siguiente `##
     Revision`, que dejaba fases enteras dentro del cuerpo de una seccion (gap #1). Respeta
-    `sin_vallas()`: una cabecera citada dentro de una valla de codigo no cuenta como seccion."""
+    `sin_vallas()`: una cabecera citada dentro de una valla de codigo no cuenta como seccion.
+    `inicio`/`fin` son desplazamientos en `texto` (el ORIGINAL): se pueden usar para cortarlo."""
     limpio = sin_vallas(texto)
     cabeceras = [m.start() for m in _HDR_CUALQUIERA_RE.finditer(limpio)]
     out = []
     catalogo = None
     for m in REVISION_HDR_RE.finditer(limpio):
         if catalogo is None:
+            original = _a_offset_original(texto, limpio)
             fases, catalogo = _catalogo_de_tareas(limpio)
             por_numero = {}
             for tarea in catalogo:
@@ -342,7 +364,8 @@ def secciones_revision(texto):
                 fila["tareas_desconocidas"] = (linea, desconocidos_fila)
             filas.append(fila)
         section = {"intento": intento, "cabecera": cabecera, "resumen": resumen,
-                   "filas": filas, "inicio": m.start(), "fin": fin, "ids_cabecera": ids_cabecera}
+                   "filas": filas, "inicio": original(m.start()), "fin": original(fin),
+                   "ids_cabecera": ids_cabecera}
         if alias:
             section["alias_ambiguos"] = (linea_cuerpo, alias)
         if desconocidos:
@@ -729,12 +752,32 @@ def _review_count_warnings(text, sections):
             later_evidence.update(scope)
     if not offsets:
         return
-    text = sin_vallas(text)
+    # `inicio` es un desplazamiento en el texto ORIGINAL (T-40): se cuentan sus saltos, no los de
+    # `sin_vallas(text)`, que tiene las mismas líneas pero otras longitudes.
     line, previous = 1, 0
     for offset in reversed(offsets):
         line += text.count("\n", previous, offset)
         yield f"línea {line}: recuento de gaps sin filas legibles suficientes"
         previous = offset
+
+
+_FILA_NUMERADA_RE = re.compile(r"^\|[ \t]*[0-9]+[ \t]*\|")
+
+
+def _split_row_warnings(text, sections):
+    """Fila `| N | …` de una sección de revisión sin `|` final y con menos de seis celdas: el
+    parser la salta en silencio, así que su gap deja de contar (plugin-audit-2 T-40: un veredicto
+    escrito en mitad de una fila la partió en dos). Las líneas de valla no cuentan."""
+    if not sections:
+        return
+    lineas = sin_vallas(text).split("\n")
+    for section in sections:
+        desde = text.count("\n", 0, section["inicio"])
+        hasta = desde + text.count("\n", section["inicio"], section["fin"])
+        for n, ln in enumerate(lineas[desde:hasta], desde + 1):
+            s = ln.strip()
+            if _FILA_NUMERADA_RE.match(s) and not s.endswith("|") and len(split_fila_md(s)) < 6:
+                yield f"línea {n}: fila de tabla de revisión partida (sin `|` final; el parser no la lee)"
 
 
 def unverified_fix(section, task):
@@ -1236,6 +1279,7 @@ def lint(path, *, text=None, parsed=None, umbral_bytes=None, closed_measurements
     sections = secciones_revision(text) if "dos lentes" in text else []
     reviews = latest_reviews(sections)
     warnings.extend(_review_count_warnings(text, sections))
+    warnings.extend(_split_row_warnings(text, sections))
     for section in sections:
         for elemento in (section, *section["filas"]):
             if "alias_ambiguos" in elemento:

@@ -67,7 +67,6 @@ Exit: 0 éxito (también «nada que archivar») · 1 la verificación posterior 
       2 error de uso (carpeta sin `tasks.md`, ledger o histórico ilegibles, fecha inválida).
 """
 import argparse
-import bisect
 import datetime
 import hashlib
 import importlib.util
@@ -142,28 +141,14 @@ def sha256(texto):
 
 # ------------------------------------------------------------------ secciones de revisión ----
 
-_SALTO_RE = re.compile("\n")
-
-
 def bloques_revision(texto):
-    """`secciones_revision()` con `a`/`b`: el rango del bloque en `texto`. `secciones_revision`
-    calcula `inicio`/`fin` sobre `sin_vallas(texto)`, que conserva el número de líneas pero no su
-    longitud: se traducen por número de línea (cabeceras y `fin` caen siempre a inicio de línea)."""
+    """`secciones_revision()` con `a`/`b`: el rango del bloque en `texto`. Desde plugin-audit-2
+    T-40, `inicio`/`fin` ya son desplazamientos en el texto ORIGINAL (antes lo eran en
+    `sin_vallas(texto)` y aquí se traducían por número de línea); `a`/`b` se conservan como
+    alias para no cambiar a los lectores de este módulo."""
     secs = LL.secciones_revision(texto)
-    if not secs:
-        return secs
-    limpio = LL.sin_vallas(texto)
-    # H-36 (T-16): índices de los saltos de línea por búsqueda, no enumerando cada carácter
-    nl_limpio = [m.start() for m in _SALTO_RE.finditer(limpio)]
-    inicios = [0] + [m.end() for m in _SALTO_RE.finditer(texto)]
-
-    def orig(p):
-        if p >= len(limpio):
-            return len(texto)
-        return inicios[bisect.bisect_left(nl_limpio, p)]
-
     for s in secs:
-        s["a"], s["b"] = orig(s["inicio"]), orig(s["fin"])
+        s["a"], s["b"] = s["inicio"], s["fin"]
     return secs
 
 

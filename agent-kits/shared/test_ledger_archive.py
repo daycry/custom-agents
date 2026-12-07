@@ -559,14 +559,12 @@ def test_mismas_secciones_y_bloques_en_todos_los_ledgers_del_repo():
             if ln.strip().startswith("|"):
                 assert mod.LL.split_fila_md(ln) == _split_fila_md_referencia(ln), (carpeta, ln[:80])
         secs = mod.bloques_revision(texto)
-        inicios = [0] + [i + 1 for i, c in enumerate(texto) if c == "\n"]
-        limpio = mod.LL.sin_vallas(texto)
-        nl = [i for i, c in enumerate(limpio) if c == "\n"]
-        import bisect
+        # T-40: `inicio`/`fin` ya son desplazamientos del texto ORIGINAL; `a`/`b`, sus alias. Cada
+        # bloque empieza en SU cabecera real y acaba en un inicio de línea (o en el EOF).
         for s in secs:
-            for clave, p in (("a", s["inicio"]), ("b", s["fin"])):
-                esperado = len(texto) if p >= len(limpio) else inicios[bisect.bisect_left(nl, p)]
-                assert s[clave] == esperado, (carpeta, s["cabecera"][:60])
+            assert (s["a"], s["b"]) == (s["inicio"], s["fin"]), carpeta
+            assert texto[s["a"]:].startswith(s["cabecera"]), (carpeta, s["cabecera"][:60])
+            assert s["b"] == len(texto) or texto[s["b"] - 1] == "\n", (carpeta, s["cabecera"][:60])
         vistos += 1
     assert vistos >= 10
 
