@@ -3198,3 +3198,46 @@ Lentes: A+B+C+D (Opus, contexto fresco; C por `fixtures/claude-session.jsonl` y 
 | 17 | Minor | Memoria pico del memo `_PASOS_FICHERO` sin medir con transcripciones reales | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:251-261` |
 | 18 | Minor | Esquema real de OpenCode solo probado con fixture (A lo contrastó en solo lectura: `name` cubierto) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:378` |
 | 19 | Minor | Un paso cae en dos casos si dos ventanas se solapan (tareas secuenciales: aceptable) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:264-265` |
+
+## Archivado 2026-12-07 — Revisión de dos lentes — intento 2: Fase 5 (T-32) — verificación del fix1 (T-32) (bytes sin cambios)
+
+SHA-256 del bloque: `38794166fae3459c58a3359713e81e8054337237a0513bd636ff6e512e26072d`.
+
+## Revisión de dos lentes — intento 2: Fase 5 (T-32) — verificación del fix1 (T-32)
+
+**Veredicto del plugin**: gaps (T-32)
+
+Lentes: A+B+C+D (Opus, contexto fresco; C por flujo de `.claude/` en `export-cases.py:342`, D por ruta). `scope-check --base e46a406` → exit 0. Diff `e46a406..40e9cfc` + `testing/t32-fix1.md` (copiado por el orquestador). Filas 1-10 del intento 1 corregidas (A, C y D lo verifican con casos hostiles y mutantes; RED `dbfb4cb` rehecho por A: 16 fallos de conducta). Cobertura (A, clon): 92,59 % ≥ 90. Export ×3 con otra cuenta y otro HOME → idéntico; 4.ª → exit 1. El hash distinto entre Windows y Linux se explica: `usage-state.json` no viaja (`.gitignore:56`) y la réplica sin commits deja `diff: null`. **Decisión del usuario (2026-12-05)**: un Gold aprobado sigue vigente si lo versionado no cambia; la trayectoria lleva su propio hash y sale marcada «no revisada» si no coincide con la aprobada. Resultado: 0 Critical, 3 Important, 9 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | El `content_hash` depende de la raíz y el HOME de quien exporta: `anonimizar` sustituye ese literal en el texto (una raíz corta como `/w` corrompe `\w`, `http://w/x`), y las rutas del home de otra máquina salen sin anonimizar | T-32 | corregido (fix2, 32de4c7; test `test_the_content_hash_is_the_same_from_another_root_and_another_home`) | `export-cases.py:139`; `SKILL.md` Garantías |
+| 2 | Important | `git log --shortstat` hereda `diff.renames` y `diff.algorithm` del usuario: otras cifras, otro hash (10 casos) | T-32 | corregido (fix2, 32de4c7; test `test_git_log_figures_ignore_the_users_rename_and_diff_algorithm_settings`) | `export-cases.py:226-227` |
+| 3 | Important | En un clon superficial `git log` sale con rc 0 y deja `diff.commits: []` sin motivo | T-32 | corregido (fix2, 32de4c7; test `test_a_shallow_clone_says_its_diff_is_incomplete`) | `export-cases.py:231-245`; `ci.yml.MANUAL-COPY:17` |
+| 4 | Minor | Gold no cubre la trayectoria y no avisa si cambia (decisión del usuario: hash propio y marca «no revisada») | T-32 | corregido (fix2, 32de4c7; test `test_a_gold_with_another_or_missing_trajectory_stays_approved_but_marks_it_unreviewed`) | `export-cases.py:88,531-533`; `SKILL.md:62` |
+| 5 | Minor | En Windows con Python 3.9-3.11 se siguen las junctions (`Path.is_junction` es 3.12+; CWE-59) | T-32 | corregido (fix2, 32de4c7; test `test_a_junction_is_detected_without_path_is_junction`) | `export-cases.py:142-146` |
+| 6 | Minor | Lecturas fallidas de la trayectoria silenciadas (permiso, OneDrive) y `usage-state.json` ilegible sin aviso | T-32 | corregido (fix2, 32de4c7; test `test_an_unreadable_transcript_leaves_a_reason_not_a_silent_gap`) | `export-cases.py:345-349,391-392` |
+| 7 | Minor | Motivo engañoso para un runtime sin lector | T-32 | corregido (fix2, 32de4c7; test `test_a_runtime_without_a_reader_says_so_not_that_the_transcript_is_missing`) | `export-cases.py:522-523` |
+| 8 | Minor | OpenCode hace `fetchall` de todo el proyecto: pico ≈ 0,65 × la base | T-32 | corregido (fix2, 32de4c7; test `test_opencode_only_decodes_the_messages_inside_a_window`) | `export-cases.py:478-483` |
+| 9 | Minor | El test de aperturas no fija el N+M de Claude ni de la consulta de OpenCode (un mutante pasa) | T-32 | corregido (fix2, 32de4c7; test `test_sources_are_opened_once_per_run_not_once_per_window`) | `test_export_cases.py:488-493` |
+| 10 | Minor | La caché de pasos guarda la historia entera de cada transcripción durante la ejecución (~120-300 MB con un historial real) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:368-380` |
+| 11 | Minor | `redact.py` (previo al diff) no redacta un token pegado tras `_` o una letra (`mcp__srv__ghp_…`) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) (previo; para nemesis) | `agent-kits/shared/redact.py:45` |
+
+## Archivado 2026-12-07 — Revisión de dos lentes — intento 3: Fase 5 (T-32) — verificación del fix2 (T-32) (bytes sin cambios)
+
+SHA-256 del bloque: `155372c29acd71fa1522e0e1769b29a50fcab6f2414edddae5450f9767985503`.
+
+## Revisión de dos lentes — intento 3: Fase 5 (T-32) — verificación del fix2 (T-32)
+
+**Veredicto del plugin**: gaps (T-32)
+
+Lentes: A+B+C+D (Opus, contexto fresco; D por ruta según `review-lens-select.py --base 8f830b5`; C la lanza el orquestador porque el fix2 reescribe la anonimización y la detección de junctions). `scope-check --base 8f830b5` → exit 0 (6 ficheros, 0 fuera). Diff `8f830b5..bf89f80` + `testing/t32-fix2.md` (copiado por el orquestador). Filas 1-9 del intento 2 corregidas: las cuatro lentes las verifican, con el RED `13ab184` como mutante, dos mutantes del test de aperturas y un benchmark de OpenCode (pico del proceso 138,2 → 30,3 MB con una base de 101 MB). Cobertura en HEAD (A, clon): 90,19 % ≥ 90 (export-cases 96,62 %). `export-interop --check` → 84 al día. TDD: RED antes del GREEN; el rojo de c00a504 y 6fa5b14 es la excepción del propio defecto (A lo reproduce). Resultado: 0 Critical, 2 Important, 4 Minor. Es el intento 3 de 3: el bucle para y decide el usuario.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Regresión de anonimización (A, B y C): el lookbehind deja fuera las rutas precedidas de `/`, `\` o `:` (`file:///C:/Users/<x>/…`, `\\?\C:\Users\<x>\…`, `PATH=/opt:/home/<x>`), y `_COMPONENTE` corta en el espacio o el apóstrofo (`C:\Users\John Smith` → `~ Smith`). La versión anterior las anonimizaba; C lo reproduce de extremo a extremo en el `request` exportado (CWE-359) | T-32 | corregido (fix3, 992c83e; test `test_a_home_path_is_anonymized_whatever_precedes_it_or_the_account_contains`) | `export-cases.py:145,147,162`; `SKILL.md:93-95` |
+| 2 | Important | Las cifras de `--shortstat` (y con ellas el `content_hash` y Gold) aún dependen de la configuración local: `core.attributesFile` o `.git/info/attributes` con `-diff`, `core.bigFileThreshold`, `diff.ignoreSubmodules`. Es la clase del gap 2 del intento 2, corregida forma a forma | T-32 | corregido (fix3, 992c83e; test `test_git_figures_ignore_attributes_thresholds_submodule_and_environment_settings`) | `export-cases.py:257-260`; `SKILL.md:87` |
+| 3 | Minor | `re.I` en las formas POSIX cambia rutas web por `~` (`GET /users/me`, `/Home/Index`); determinista, sin fuga | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:146-151` |
+| 4 | Minor | Carpeta del runtime ilegible: `os.walk` sin `onerror` da «sin entradas»; el OSError de `construir` no se memoiza y se relista por ventana (Codex, 3.650 rollouts: 8 ventanas → 123 s); un día ilegible deja sin pasos a todas las ventanas de Codex (con motivo) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:429-432,488,531,611` |
+| 5 | Minor | La raíz ya no se anonimiza (decisión documentada): una raíz fuera del home sale literal y una bajo el home deja ver el resto del camino | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:154-162` |
+| 6 | Minor | Segunda fuente de anonimización fuera de `redact.py` (el panel anonimiza por literal, el export por forma) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:145-160`; `docs/CONSTITUTION.md:34` |
