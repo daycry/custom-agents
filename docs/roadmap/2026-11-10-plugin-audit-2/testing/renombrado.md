@@ -2017,3 +2017,74 @@ Renombrado puro (solo el nombre) de lo que la puerta ampliada caza: etiquetas de
 - `agent-kits/shared/copias.json` (`guardarrail_previo`): cita `tests/test_knowledge_approved_retrieval.py::test_a1_…` → `test_compatibility_fallback_is_forwarded_without_new_definition`.
 - `tests/test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta.py`: la cadena `"def test_check_cubre_los_tipos_del_criterio_2"` que busca el test renombrado.
 - Docstrings de `test_guardrail_case_de_forma_simple_y_ansi_c.py` y `test_guardrail_case_dentro_de_sustituciones.py`, y el `import … as d7` de `test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py`: ruta del corpus renombrado.
+
+## T-45 fix2
+
+Filas 1 y 3 de la revisión intento 2. RED `f7a6869`; GREEN en el commit siguiente.
+
+### Puerta (`tests/test_test_names_by_behaviour.py`)
+
+- `HISTORY` gana cuatro familias de origen, siempre como token entero:
+  - `(review|revision|ronda|hallazgo|finding)s?_?N`: una revisión o un hallazgo con número;
+  - `regression`/`regresion` y sus plurales, salvo `no_regresion`/`non_regression` (un corpus de no regresión fija conducta, no un origen);
+  - `followup`/`follow_up`;
+  - `remediation`/`remediacion` (la iniciativa).
+- `ORIGIN_FILE` es nuevo y solo mira nombres de fichero. `test_audit_<área>` y `test_auditoria_…` son historia. `audit` es conducta cuando le sigue `_log`, `_trail`, `_hook`, `_record` o `_event`. Dentro de una función no se mira (por `audit.json` o la skill `capability-audit`).
+- Tests nuevos: positivos y negativos de las familias, del prefijo de fichero y de un repo sintético. Suman 40 nodos. `ALLOWED_HISTORY` sigue vacía.
+
+### Fila 1: reparto de los 7 `test_audit_*.py` (movimiento literal)
+
+| Antes | Después | Funciones |
+|---|---|---|
+| `tests/test_audit_briefs.py` | `tests/test_task_brief_keeps_criteria_and_related_design_decisions.py` | `test_brief_preserves_heading_criteria_and_following_verification`, `test_design_paths_retain_related_approved_decisions` |
+| | `tests/test_docs_pending_marker_is_scoped_to_project_docs.py` | `test_document_marker_is_scoped_to_project_docs` |
+| `tests/test_audit_console.py` | `tests/test_console_native_turns_recover_and_admit_one_at_a_time.py` | `test_failed_turn_allows_a_new_explicit_message`, `test_dead_driver_is_closed_and_detached_before_resuming`, `test_verified_idle_poll_recovers_after_transient_monitor_failure`, `test_idle_poll_cannot_release_a_message_waiting_for_driver_admission`, `test_opencode_rejects_a_second_turn_until_the_first_finishes` |
+| | `tests/test_console_bounds_large_approvals_and_pipe_reads.py` | `test_oversized_approval_is_not_scrubbed_under_the_session_lock`, `test_pipe_reader_uses_bounded_buffer_fills` |
+| | `tests/test_console_routes_a_long_plan_name_to_its_directory.py` | `test_long_plan_name_routes_to_the_canonical_directory` |
+| `tests/test_audit_exports.py` | `tests/test_exports_carry_the_router_catalog_and_refuse_hardlinks.py` | las 2 |
+| `tests/test_audit_jira.py` | `tests/test_jira_flow_plan_honours_opt_in_roots_and_redacts_secrets.py` | las 4 |
+| `tests/test_audit_journal.py` | `tests/test_journal_capture_refuses_shared_paths_and_keeps_every_capture.py` | las 15 de journal, journal-capture, journal-io y outbox |
+| | `tests/test_capability_probe_writes_no_bytecode.py` | `test_capability_probe_does_not_write_bytecode_or_leak_global_flag` |
+| `tests/test_audit_knowledge.py` | `tests/test_publication_revalidates_and_excludes_security_reports.py` | `test_replay_revalidates_before_sending`, `test_staging_excludes_security_reports_without_user_excludes` |
+| | `tests/test_curation_keeps_the_content_origin_of_a_proposal.py` | `test_categoryless_agent_proposal_has_immutable_origin` |
+| `tests/test_audit_ledger.py` | `tests/test_scope_check_reads_quoted_git_paths.py` | `test_git_quoted_unicode_and_literal_arrow_are_real_paths` |
+| | `tests/test_retro_gate_calibration_belongs_to_its_initiative.py` | `test_old_calibration_cannot_close_a_new_initiative_with_same_slug`, `test_calibration_does_not_rescan_roadmap_for_unrelated_rows` |
+| | `tests/test_ledger_state_and_archive_writes_are_guarded.py` | `test_unicode_inside_fence_cannot_shift_state_mutation` y las 4 `test_archive_*` |
+| | `tests/test_local_state_verifies_system_aliases.py` | `test_state_io_normalizes_only_verified_system_aliases` |
+
+- Cada función, helper (`load`, `fixture`, `plan`, `redirect`, `project`, `entry`, `archive_fixture`) y constante (`ROOT`, `SHARED`, `SCRIPT`) se copia con el texto exacto de su origen. `load` va duplicado en cada fichero que lo usa.
+- Cada fichero nuevo importa solo lo que usa, y siempre un subconjunto de los imports de su origen.
+- Docstrings:
+  - los que citaban R4-R6 o R7/R8/R16/R17 (briefs y ledger) se reescriben por conducta;
+  - el de knowledge se conserva tal cual en el fichero de publicación;
+  - el de console no cita R<n>, pero se reparte entre tres ficheros: cada uno dice su propia conducta;
+  - los ficheros sin docstring (exports, jira, journal) siguen sin él.
+- Las cadenas internas `audit_*`, como los nombres de módulo de `load(...)`, `AUD-1` o `AuditSecret…`, son cuerpo de test y no se tocan.
+
+### Misma clase en el resto del repo (funciones y un fichero)
+
+| Fichero | Antes | Después |
+|---|---|---|
+| `agent-kits/shared/test_knowledge_portability_regressions.py` | (fichero) | `agent-kits/shared/test_knowledge_portability_receipts_and_reservations.py` |
+| `tests/test_knowledge_approved_retrieval.py` | `test_quoted_links_regression_same_identity_related_and_readonly` | `test_quoted_links_keep_identity_and_relations_read_only` |
+| | `test_quoted_links_regression_unknown_or_malformed_fail_closed` | `test_quoted_links_unknown_or_malformed_fail_closed` |
+| `tests/test_knowledge_services.py` | `test_regresion_termino_tras_comilla_con_almohadilla_se_detecta` | `test_termino_tras_comilla_con_almohadilla_se_detecta` |
+| | `test_regresion_js_con_url_en_comillas_no_esconde_termino_posterior` | `test_js_con_url_en_comillas_no_esconde_termino_posterior` |
+| `agent-kits/shared/test_guardrail_delimitacion_ansi_c_y_coste_lineal.py` | `test_regresion_de_las_tres_ramas_de_deny_declaradas_sin_red` | `test_una_orden_con_lectura_incompleta_se_deniega_como_incompleta_u_opaca` |
+| `tests/test_native_guardrail_dispatch.py` | `test_changelog_de_la_remediacion_recoge_exit_3_doctor_y_configuracion_git` | `test_changelog_recoge_exit_3_doctor_y_configuracion_git` |
+| `tests/test_panel_console_perf.py` | `test_la_deuda_del_e2e_de_la_consola_queda_en_el_ledger_de_la_remediacion` | `test_la_deuda_del_e2e_de_la_consola_queda_en_su_ledger` |
+| `tests/test_quick_path_gates.py` | `test_el_aviso_de_ledger_lint_sin_red_queda_como_deuda_en_el_ledger_de_la_remediacion` | `test_el_aviso_de_ledger_lint_sin_red_queda_como_deuda_en_su_ledger` |
+| `tests/test_statusline_cache.py` | `test_la_deuda_de_la_ruta_corta_8_3_queda_en_el_ledger_de_la_remediacion` | `test_la_deuda_de_la_ruta_corta_8_3_queda_en_su_ledger` |
+| `agent-kits/shared/test_work_resume.py` | `test_deuda_de_recover_registrada_en_el_ledger_de_la_remediacion` | `test_deuda_de_recover_registrada_en_su_ledger` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_git_deny_operaciones_destructivas_auditoria` (a criterio: la puerta no caza `auditoria` suelto) | `test_git_deny_operaciones_que_borran_trabajo_ramas_remotas_o_stashes` |
+| `tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` | `test_probe_of_the_review_leaves_no_secret_in_clear` (a criterio) | `test_every_probe_secret_is_redacted_and_redaction_is_idempotent` |
+| `tests/test_cifras_medidas.py` (fila 3) | `test_las_cifras_que_la_revision_cazo_siguen_marcadas` (a criterio) | `test_cada_cifra_obligatoria_sigue_marcada_en_algun_fichero` |
+
+Se quedan por conducta:
+- `review` como función del plugin: `test_plan_review_*`, `test_review_jira_owner.py`, `test_review_controller`, `reviewer`.
+- `audit.json` y `first_audit_failure` (`test_memory_recovery_protocol.py`: un registro de auditoría).
+- `test_audit_and_outcomes_tables_prevent_unmeasured_verdicts` (las tablas de la skill `capability-audit`).
+- `non_regression` y el fichero `…_de_no_regresion_…`: un corpus de no regresión.
+- `follow` de enlaces simbólicos y `findings` sin número.
+
+Ninguna cita viva apuntaba a estos nombres; se comprobó con `git grep` fuera de `docs/roadmap`, CHANGELOG y `docs/knowledge`. No cambia ni CONTRACTS, ni CI, ni `copias.json`, ni `test_suites_no_pytest.py`.

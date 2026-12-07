@@ -853,6 +853,9 @@ Medianas en s (226087 B, n=9, c34e9e0/5e397d0/af8dde3). Start cambio 0.191/0.833
 ## Fase 4 — Simplificación del código
 
 **Estado**: completado · **Est.**: 34.5h humanas · **Real**: — · 1725 € · 2470k tokens
+- **Evidencia (corrección de offsets, revisión intento 2 de T-45, fila 2)**: (bd3ecdd) `inicio`/`fin` de `secciones_revision` traducidos al texto original por línea y columna (`ledger-lint.py` y su copia de respaldo en `jira-flow.py`; `sin_vallas` intacto); `ledger-archive.bloques_revision` usa `inicio`/`fin` directos; el aviso de recuento cuenta líneas reales; aviso nuevo de fila de revisión partida. `test_ledger_offsets.py` 11 passed; suites ledger, roadmap_sync, jira_flow y copias 417 passed, 10 skipped; ledger-lint 0 incoherencias; lint 0 errores y 16 avisos; interop 84 al día. Auditoría de las 53 versiones con archivado y las 413 de `tasks.md`: los SHA casan y cada bloque empieza en su cabecera; el único daño fue la fila 8 partida por `dd96550`, recompuesta en `aad09c0`. IA 0,47 h (medido).
+
+RED: `agent-kits/shared/test_ledger_offsets.py` falló con 9 AssertionError en 65580ab: `texto[inicio:]` no empieza en «## Revisión de dos lentes» (canónico y jira-flow), `verdict` escribe fuera de su sección y falta el aviso de fila partida · 2026-12-07.
 
 ### T-23 — CI en paralelo y sin ejecuciones duplicadas (4.1)
 
@@ -1429,6 +1432,9 @@ RED: `python -m pytest -q tests/test_lint_plugin.py -k reglas_del_repo` falló c
 - **Evidencia tanda fix1**: (16e738c) 5 ficheros, 177 funciones y 16 títulos Node renombrados por conducta; `HISTORY` por familias (R/B/N/A/C/D/O con número, Claude/QA/block/fila, corpus numerados, `criterio_N`/`CA_N`, `intento_N`, `fase_N`/`phase_N`, `fix_N`, `gap_ab12`, `t45b`, `f4fix2b`, `review_fixes`) sin falsos positivos en `utf8`, `sha256`, `h1`..`h6`, `a11y`, `E2E-01`; `ALLOWED_HISTORY` vacía; citas de CONTRACTS resueltas por fichero (`::`) y por palabra de `-k`; subtests `<ctx>.test` y `suite` (gaps 2 y 3); nodos 15119→15188 (+69 de la puerta); `rename_only` puro en 58 ficheros y 3 citas explicadas; `mjs_titles_only` 3/0; `pytest -n 2` 7002 passed, 39 skipped; en Linux (imagen de CI) puerta 132 passed, `serie` de `test_agent_activity_tail.py` 3/3 en tres pasadas (en Windows cae a ratos por plazo, carga de la máquina) y `node --test tests/*.test.mjs` 577 pass, 0 fail; lint 0 errores y 16 avisos; interop y evals al día; IA 0,69 h (medido).
 
 RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con AssertionError en `test_no_test_file_function_or_node_title_names_its_history` (fix1: 197 nombres con historia: etiquetas de revisión y auditoría, corpus numerados, criterio, intento y fase) en 4d32006 · 2026-12-07.
+- **Evidencia tanda fix2**: (17482c3) los 7 `tests/test_audit_*.py` repartidos por conducta en 15 ficheros (movimiento literal: `split_check` 47 = 47 funciones con AST igual, helpers idénticos, imports subconjunto); `test_knowledge_portability_regressions.py` y 13 funciones renombrados (fila 3 incluida); `HISTORY` con familias de origen (`review`/`revision`/`ronda`/`hallazgo` con número, `regresion` salvo `no_regresion`, `followup`, `remediation`) y `ORIGIN_FILE` para `test_audit_<área>` (salvo un registro de auditoría real), `ALLOWED_HISTORY` vacía; nodos iguales salvo +40 de la puerta; `rename_only` puro en 14 y 4 repartos; `pytest -n 2` 2296 passed, 2 skipped + serie 26 passed; lint 0 errores y 16 avisos, interop y evals al día; IA 0,31 h (medido).
+
+RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con AssertionError en `test_no_test_file_function_or_node_title_names_its_history` (fix2: 18 nombres con historia: 7 `test_audit_*.py`, `test_knowledge_portability_regressions.py` y 10 funciones con regresión o remediación) en f7a6869 · 2026-12-07.
 
 ## Historial archivado
 
