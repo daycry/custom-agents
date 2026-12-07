@@ -22,7 +22,7 @@ Ninguna pidió presupuesto (`evaluation.md` ausente o `evaluacion: no-aplica`) y
 | `2026-11-04-token-efficiency` | PR #28, v3.2.0 | 5 (T-05 añadida por el usuario) | 3 + 3 (ampliación T-05) | B-1 y B-2 Important (JSON profundo, recibo Unicode y límite CRLF) | No medidos | No |
 | `2026-11-04-user-handbooks` | PR #28, v3.2.0 | 3 | 2 | B1 y B2 Important (afirmaciones sobre CLI y skill) | No medidos | No |
 | `2026-11-05-npm-payload` | PR #29, v3.2.1 | 2 | 1 | Ninguno | No medidos | No |
-| `2026-11-05-audit-remediation` | PR #30, v3.2.2 | 10 | 3 | 1 Critical, 14 Important y 2 Minor en sus tablas | No medidos | No |
+| `2026-11-05-audit-remediation` | PR #30, v3.2.2 | 10 | 3 + 4 continuaciones explícitas (7) | 1 Critical, 14 Important y 2 Minor en sus tablas | No medidos | No |
 | `2026-11-06-external-session-discovery` | PR #30, v3.2.2 | 4 | 2 | Ninguno; el contraste final de contratos halló un caso válido descartado (RED y fix) | No medidos | No |
 | `2026-11-06-nemesis-remediation` | PR #30, v3.2.2 | 5 | 3 | 3 Important de las lentes y 2 del contraste con Claude CLI | No medidos | No |
 | `2026-10-27-opencode-reader-fixes` | v2.1.0 | 1 | Autorrevisión secuencial, sin revisión independiente | 1 gap propio corregido (flag `enabled` inválido) | No medidos | No |
@@ -31,7 +31,7 @@ Ninguna pidió presupuesto (`evaluation.md` ausente o `evaluacion: no-aplica`) y
 
 1. **Por qué no hay retro: el cierre no la exigía.** Las 8 se cerraron con el ledger `completado` y el PR mergeado, en ciclos que no pasaron por la puerta de la Fase 6. `retro-gate.py --sync` (plugin-audit-2 T-42) ya ata el cierre a la retro, así que el patrón no debería repetirse.
 2. **Por qué no hay medida.** Ningún ledger tiene marcadores de `usage-meter` ni bloques `generacion:`. El de `session-visibility`, de la misma época, lo dice explícitamente: «no medidos». Con eso no hay ratio que calibrar.
-3. **Dónde se fue el trabajo (cualitativo).** Igual que en las retros con medida: en la revisión y la corrección, no en escribir. Las 7 suman 20 intentos de revisión de dos lentes (media ≈ 2,9), y 6 de ellas necesitaron 2 o más (por gaps Important, por una ampliación del alcance o por un caso hallado en el contraste final).
+3. **Dónde se fue el trabajo (cualitativo).** Igual que en las retros con medida: en la revisión y la corrección, no en escribir. Las 7 suman 24 intentos de revisión de dos lentes, contando las 4 continuaciones explícitas de audit-remediation (media ≈ 3,4), y 6 de ellas necesitaron 2 o más (por gaps Important, por una ampliación del alcance o por un caso hallado en el contraste final).
 4. **Gaps recurrentes.**
    - Límites de tamaño y de plataforma: Unicode, CRLF en Windows y JSON profundo (token-efficiency).
    - Concurrencia y carreras bajo cerrojo (second-brain-foundation y audit-remediation).
@@ -50,7 +50,7 @@ Abrir `usage-meter` por tarea desde la primera tarea en todo ciclo, aunque sea u
 
 ## Fuera de esta retro
 
-- Las 24 iniciativas `completado` anteriores al 2026-10-31 sin retro: fuera de alcance (plugin-audit-2 T-36).
+- Las 25 iniciativas anteriores al 2026-10-31 que `roadmap-sync --check` da con la retro abierta (24 sin `retro.md` y `project-extensions`, con retro pero sin fila): fuera de alcance (plugin-audit-2 T-36).
 - `2026-10-31-control-center`, `2026-10-31-go-stack`, `2026-10-31-handbook-readability` y `2026-10-31-memory-integrations`: ya tenían `retro.md` y fila, con la puerta abierta. No se tocan.
 - `2026-11-02-kwipu-metadata`, `2026-11-02-session-visibility` y `2026-11-03-knowledge-verification` tienen retro propia en su carpeta.
 

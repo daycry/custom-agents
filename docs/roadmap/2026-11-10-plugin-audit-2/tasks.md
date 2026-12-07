@@ -1235,6 +1235,7 @@ Evidencia (2026-12-04; inventario en `testing/t35-fusion.md`): foto previa `test
 - [x] Las tres iniciativas con PR mergeado quedan `completado` con retro y fila.
 - [x] Las 7 restantes tienen una retro agrupada o una exención firmada por el usuario.
 - [x] Cada estado rancio se actualiza o queda con una nota fechada de por qué sigue abierto.
+TDD n/a: T-36 solo cambia documentos del roadmap (retros, CALIBRATION, estados e índice); no hay código que probar · 2026-12-07.
 - **Evidencia** (2026-12-07, orquestador; causas de las retros derivadas del ledger, sin entrevista por el objetivo del usuario): `kwipu-metadata`, `session-visibility` y `knowledge-verification` con `retro.md`, fila `(estimado)` y `retro-gate --sync` (índice `cerrada`); `plugin-audit-remediation` ya tenía retro, fila y release v3.3.0. Retro agrupada `docs/roadmap/RETRO-2026-12-07-agrupada.md` para second-brain-foundation, token-efficiency, user-handbooks, npm-payload, audit-remediation, external-session-discovery y nemesis-remediation (+ opencode-reader-fixes), con `retro.md` mínimo y fila cada una; ninguna calibra (sin `generacion:` ni horas reales; mediana sin cambios, 531798.5 con 6 muestras). Estados rancios: los movidos por T-42 (`ac32b0e`) y además spec de audit-remediation → `implementada`, spec de second-brain-foundation con `estado` y nota fechada, fila del índice de opencode-reader-fixes y notas en project-specialization y catalog-capabilities. `retro-gate` exit 0 en las 12; `ledger-lint` exit 0 en las 12; `roadmap-sync --check` 0 desfases (25 retros abiertas anteriores al 2026-10-31, fuera de alcance); `build_dashboard --json` 0 contradicciones. Ramas sin borrar (propuesta del orquestador): `fix/graphiti-add-memory-uuid`, `feature/sdd-proporcional`, `feature/project-dashboard`, `docs/guia-stack-conocimiento` → archivar con etiqueta; `docs/model-routing-discovery-2e32c1` se conserva. Commits: el trabajo entró en `0972baf` (índice compartido con el GREEN de T-39) y se traza en `279fdd7`.
 
 ### T-37 — Candidatos de memoria sin curar
@@ -1258,7 +1259,7 @@ Evidencia (2026-12-04; inventario en `testing/t35-fusion.md`): foto previa `test
 
 - **Descripción**: La E/S acotada del journal tiene un plazo fijo de 5 s (`journal-io.py`). Si el disco se atasca más en SessionEnd, `journal_io_deadline` sube como `OSError` y `capture_end` lo traga: la sesión pierde su entrada con solo un aviso en stderr. Decidir con el usuario: reintentar, dejarla en la cola con aviso en el SessionStart siguiente, o subir el plazo (en fix8 el plazo de producción NO cambió). **Decisión del usuario (2026-12-07): «Cola + aviso»**: la captura que no se escribe queda en la cola de recuperación del journal (la de `recover`) y el siguiente SessionStart lo dice en su línea del journal; el plazo de 5 s no cambia.
 - **Changelog**: Una sesión cuyo cierre coincide con un disco atascado ya no pierde su entrada del journal sin avisar.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 0.8h · real 0.93h (medido)
 - **Archivos**: `agent-kits/shared/journal-capture.py`, `agent-kits/shared/journal-io.py`, `agent-kits/shared/test_journal.py`, `docs/FLOWS.md`, `docs/en/FLOWS.md`. Añadido (nota del implementer): `agent-kits/shared/journal.py` (el `replay` del materializador devuelve el pendiente a la cola y lo dice en `avisos`; `status` lo cuenta). `journal-io.py` sin cambios (el plazo de 5 s no cambia)
@@ -1493,3 +1494,21 @@ Lentes: A+B+C (Opus, con traspaso del intento 3). C añadida por el orquestador 
 **T-42 cerrada (2026-11-27)** según el criterio del usuario: 0 Critical y 0 Important tras 4 intentos en dos ciclos (el 2.º abierto con «Ciclo nuevo con fix3 acotado»). Deuda aceptada: los 5 Minor de este intento.
 
 
+
+## Revisión de dos lentes — intento 1: Fase 6 (T-36, T-39) — cierres del roadmap y captura de SessionEnd ante un atasco (T-36, T-39)
+
+**Veredicto del plugin**: gaps (T-39)
+
+Lentes: A+B+C (Opus, contexto fresco; C la lanza el orquestador porque T-39 guarda en disco envelopes de sesión, aunque `review-lens-select --base 7e42284` da C y D `false`). `scope-check --base 7e42284` → exit 0 (26 ficheros, 0 fuera). Diff `7e42284..a7c8ed8`; el trabajo de T-36 entró en el GREEN de T-39 (`0972baf`) por el índice compartido y se traza en `279fdd7` (A: no rompe ningún criterio). T-36: `retro-gate` exit 0 en las 12, `ledger-lint` exit 0, `roadmap-sync --check` 0 desfases, mediana de CALIBRATION igual (531798.5, 6) y ningún parser roto (A y B). T-39: RED `683376c` con 4 fallos por assert; diff cubierto al 100 % (68/68 líneas, A con 525 tests de journal y hooks); el gate por fichero da 84,0 % por código anterior al diff. Resultado: 1 Critical, 2 Important, 6 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Critical | El pendiente solo se crea en la primera captura del proyecto: después el fsync atascado ocurre en `outbox._escribir_atomico`, que lo convierte en `OSError('unsafe outbox publication')`, y la comparación `str(error) == 'journal_io_deadline'` no casa; el cierre se pierde como antes. Los 9 tests parten de una cola sin inicializar (B, reproducido) | T-39 | pendiente (fix1) | `agent-kits/shared/journal-capture.py:362`; `agent-kits/shared/outbox.py:333` |
+| 2 | Important | En Claude Code el lanzador mata al hijo de SessionEnd a los 0,8 s (4,3 s como máximo) y en Codex a los 2,2 s: el plazo de 5 s nunca llega y no queda pendiente ni aviso; los tests llaman a `capture_end` sin el lanzador. T-39 no lleva la línea `Runtimes` de la puerta común (A) | T-39 | pendiente (fix1) | `agent-kits/shared/journal-capture.py:362`; `hooks/run-hook.mjs:13-33`; `tasks.md:35` |
+| 3 | Important | Un pendiente truncado, vacío o que no es nuestro (directorio, enlace) se da por guardado y nunca se recupera: `replay` lo descarta sin aviso y `status` lo cuenta por nombre, así que `/doctor` avisa para siempre con un remedio que no lo arregla (B y C; CWE-59/367) | T-39 | pendiente (fix1) | `agent-kits/shared/journal-capture.py:335-336`; `agent-kits/shared/journal.py:675,1116` |
+| 4 | Minor | Un atasco tras publicar el envelope deja envelope y pendiente: el arranque siguiente avisa «de vuelta en la cola» de un cierre que nunca faltó (B) | T-39 | pendiente (fix1) | `agent-kits/shared/journal.py` (rama `vueltas += 1`) |
+| 5 | Minor | La reposición de pendientes corre antes del bucle que respeta `budget_ms` y `max_n`: 200 pendientes → 24,66 s con `budget_ms=1` (C; CWE-400) | T-39 | pendiente (fix1) | `agent-kits/shared/journal.py:542,669-686` |
+| 6 | Minor | La retro agrupada contaba 3 intentos en audit-remediation (tiene 4 continuaciones más: 24 intentos, media ≈ 3,4) y 24 iniciativas fuera de alcance en vez de 25 (A) | T-36 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `docs/roadmap/RETRO-2026-12-07-agrupada.md:25,34,53` |
+| 7 | Minor | T-36 no tiene código y no llevaba `TDD n/a` con `tdd: true` (A) | T-36 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (T-36) |
+| 8 | Minor | El gate de cobertura por fichero da 84,0 % (< 90) por código de `journal.py` y `journal-capture.py` anterior al diff; las líneas del diff, 100 % | T-39 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `skills/unit-tests/scripts/coverage-gate.py` |
+| 9 | Minor | `_transcripts_permitidos_root` abarca todo `~/.claude/projects`: un envelope plantado puede nombrar una sesión de otro proyecto (previo al diff; C) | T-39 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) (previo) | `agent-kits/shared/journal.py` |
