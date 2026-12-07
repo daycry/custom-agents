@@ -40,11 +40,11 @@ changelog: Changed
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Defectos | 8 | 8 | 100.0% | 0 / 16h | 0 / 5.0h | 0 / 1.25h | 0 / 1090k |
 | Fase 2 — Retirada decidida (Kwipu, Graphiti, plugin-dev) | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.9h | 0 / 1.98h | 0 / 2100k |
-| Fase 3 — Tokens | 11 | 12 | 91.7% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
+| Fase 3 — Tokens | 12 | 12 | 100.0% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
 | Fase 4 — Simplificación del código | 8 | 8 | 100.0% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
 | Fase 5 — Alcance y entrenamiento | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.5h | 0 / 1.88h | 0 / 2300k |
-| Fase 6 — Higiene del roadmap | 6 | 7 | 85.7% | 0 / 34h | 0 / 9.5h | 0 / 2.37h | 0 / 2350k |
-| **TOTAL** | **43** | **45** | **95.6%** | **0 / 184.5h** | **0 / 48.1h** | **0 / 12.02h** | **0 / 12570k** |
+| Fase 6 — Higiene del roadmap | 7 | 7 | 100.0% | 0 / 34h | 0 / 9.5h | 0 / 2.37h | 0 / 2350k |
+| **TOTAL** | **45** | **45** | **100.0%** | **0 / 184.5h** | **0 / 48.1h** | **0 / 12.02h** | **0 / 12570k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -436,7 +436,7 @@ RED fix1: `tests/test_retired_backends_absent.py::test_t4143_fix1_gap{1,2,3}_*`,
 
 ## Fase 3 — Tokens
 
-**Estado**: en-progreso · **Est.**: 30h humanas · **Real**: — · 1500 € · 2260k tokens
+**Estado**: completado · **Est.**: 30h humanas · **Real**: — · 1500 € · 2260k tokens
 
 ### T-12 — TDD en el brief, skill bajo demanda (2.4)
 
@@ -777,7 +777,7 @@ RED fix1: `tests/test_retired_backends_absent.py::test_t4143_fix1_gap{1,2,3}_*`,
 
 - **Descripción**: Hoy el estado de las tareas solo se mueve si el agente se acuerda. `implementer.md` pasa de `en-progreso` a `completado` sin `en-revision`. `adversarial-review` dice en prosa que con gaps las tareas «vuelven a `en-progreso`», pero ningún script lo hace. `ledger-write.py review` abre la cabecera sin tocar estados. Cuando implementa otro proveedor (Codex u OpenCode, o uno implementa y otro revisa), nada mueve el estado: en esta misma iniciativa T-12..T-21 quedaron `completado` con gaps abiertos. El usuario pide que lo haga el PLUGIN, no el orquestador ni el agente de memoria, y que el dashboard muestre en vivo todo lo que pasa. Las transiciones se escriben dentro de los scripts que el flujo ya obliga a ejecutar en los traspasos, sea cual sea el runtime o el proveedor: inicio de tarea → `en-progreso`; fin de la implementación → `en-revision`; apertura de la revisión → `en-revision`; veredicto con Critical/Important → `en-progreso`; veredicto sin Critical/Important → `completado` (con criterios marcados). Cada transición emite además un evento de actividad (tarea, de→a, runtime, rol, fuente) que la consola muestra en vivo.
 - **Changelog**: Las tareas pasan solas por En marcha, En revisión y Completada en cualquier runtime, y el dashboard lo muestra en vivo.
-- **Estado**: en-progreso
+- **Estado**: completado
 - **Cerrada**: 2026-11-25
 - **Tiempo humano**: est. 6h · real —
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
@@ -1222,7 +1222,7 @@ RED: `tests/test_merged_pieces_keep_their_content.py` (5 tests) falló: las piez
 
 ## Fase 6 — Higiene del roadmap
 
-**Estado**: en-progreso · **Est.**: 10h humanas · **Real**: — · 500 € · 750k tokens
+**Estado**: completado · **Est.**: 10h humanas · **Real**: — · 500 € · 750k tokens
 
 ### T-36 — Cierres de iniciativas y estados rancios
 
@@ -1396,7 +1396,8 @@ RED: `agent-kits/shared/test_ledger_archive.py -k fix1` falló con 4 failed: sin
 
 - **Descripción**: Lo que T-30 contó y no hizo (`testing/renombrado.md`): 1.358 funciones (92 ficheros, con el patrón ampliado en el fix1 de T-30), 38 ficheros y 75 títulos Node, en tandas revisables; E24 (`-k t10`) y E18 (`-k "router or f3fix1"`) conservan toda su familia en su puerta. Luego se miden los ficheros que fijan prosa (el plan dice 125) y al linter pasan solo los invariantes con puerta.
 - **Changelog**: Todos los tests se nombran por lo que comprueban.
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-07
 - **Tiempo humano**: est. 24h · real —
 - **Tiempo IA (ejec.)**: est. 7h · real — (T-30: 0.48h por 75 funciones)
 - **Dependencias**: T-30
@@ -1408,11 +1409,11 @@ RED: `agent-kits/shared/test_ledger_archive.py -k fix1` falló con 4 failed: sin
   - `python scripts/lint_plugin.py` → sin avisos nuevos
 
 **Criterios de aceptación**
-- [ ] Cero aserciones cambiadas: el diff de cada test es solo el nombre.
-- [ ] Ninguna función, fichero ni título Node nombra iniciativa, fase, `fixN`, `gapN` ni `T-NN`.
-- [ ] CONTRACTS al día; E24 y E18 sin selector histórico (`-k t10`, `f3fix1`).
-- [ ] Prosa medida y listada en `testing/prosa.md`.
-- [ ] Puerta de nombres sobre `tests/`, `agent-kits/` y `skills/`; resuelve citas con `*`, `[param]` y de `evals/`/`.mjs` (Minor del intento 2 de T-30).
+- [x] Cero aserciones cambiadas: el diff de cada test es solo el nombre.
+- [x] Ninguna función, fichero ni título Node nombra iniciativa, fase, `fixN`, `gapN` ni `T-NN`.
+- [x] CONTRACTS al día; E24 y E18 sin selector histórico (`-k t10`, `f3fix1`).
+- [x] Prosa medida y listada en `testing/prosa.md`.
+- [x] Puerta de nombres sobre `tests/`, `agent-kits/` y `skills/`; resuelve citas con `*`, `[param]` y de `evals/`/`.mjs` (Minor del intento 2 de T-30).
 - **Evidencia tanda A1** (0b3e08c): 190 funciones y 19 ficheros (`test_roadmap_sync`, `test_doctor`, `test_guardrail_check` y los 19 `test_guardrail_fixN`/`_corpus`) renombrados; nodos 3728→3728; `pytest -n 2` 3762 passed, 9 skipped; `rename_only` (AST igual salvo nombres de test, imports y rutas) puro en 21 ficheros, con 2 excepciones explicadas en el mapa (un docstring y una cadena que nombran un test); lint 16→16 avisos; interop y ledger-lint exit 0; IA 1,36 h (medido). Mapa en `testing/renombrado.md`.
 
 RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con AssertionError en `test_renamed_files_and_their_tests_name_no_history` (tanda A1: 156 funciones con nombre histórico y 19 ficheros sin renombrar) en bbe11cf · 2026-12-07.
@@ -1506,58 +1507,11 @@ RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con Asse
 - 2026-12-07 · «Revisión de dos lentes — intento 1: Fase 6 (T-36, T-39) — cierres del roadmap y captura de SessionEnd ante un atasco (T-36, T-39)» → [execution-history.md](execution-history.md) · SHA-256 `ed064d5014ba8d0819d0e999a21aed228bcbb77e0616832ccbdcda319a30a798`
 - 2026-12-07 · «Revisión de dos lentes — intento 1: Fase 6 (T-45) y Fase 1 (T-02) — renombrado por conducta, puerta general de nombres, prosa al linter y M-A en sesión real (T-02, T-45)» → [execution-history.md](execution-history.md) · SHA-256 `05ec6996b8082dd65b459b87cb97da90114e4827fbfaeec62c267fc042314de8`
 - 2026-12-07 · «Revisión de dos lentes — intento 18: Fase 1 (T-06, T-07, T-23) — verificación dirigida del fix17: 4 Important, 13 Minor» → [execution-history.md](execution-history.md) · SHA-256 `f0be67dc7b403e2f8ff373bbff5290893adefcc6cd6997e41224684f9fd3316a` · veredicto final: T-06 aprobado (intento 18), T-07 aprobado (intento 18), T-23 aprobado (intento 18)
+- 2026-12-07 · «Revisión de dos lentes — intento 4: Fase 6 (T-42) — verificación del fix3 — ciclo 2, abierto con OK del usuario: «Ciclo nuevo con fix3 acotado» (T-42)» → [execution-history.md](execution-history.md) · SHA-256 `ba908f784966a86f6f61020dcb27811c0f36d30e24bb3676cbf93677eb63701a` · veredicto final: T-42 aprobado (intento 4)
+- 2026-12-07 · «Revisión de dos lentes — intento 2: Fase 6 (T-36, T-37, T-39) — fix1 de T-39 y curación de T-37 (T-36, T-37, T-39)» → [execution-history.md](execution-history.md) · SHA-256 `02b9ad97d5a15805acc27c05e29120e7398dd4b0664fd9d6a853567f03d43a28` · veredicto final: T-36 aprobado (intento 2), T-37 aprobado (intento 2), T-39 aprobado (intento 2)
+- 2026-12-07 · «Revisión de dos lentes — intento 3: Fase 1 (T-02) — cierre: sin gaps abiertos tras los intentos 1 y 2 (T-02)» → [execution-history.md](execution-history.md) · SHA-256 `af9efb042e48aa7a75f6ae4b5c16afc98500ca5b240e3095d2c00cb180018929`
+- 2026-12-07 · «Revisión de dos lentes — intento 2: Fase 6 (T-45) y Fase 1 (T-02) — fix1 de T-45: nombres con historia que quedaban (T-02, T-45)» → [execution-history.md](execution-history.md) · SHA-256 `d668b4e4180cd89664c15b90548cf590128e16c5ed07a9234368118a0a1a081c`
+- 2026-12-07 · «Revisión de dos lentes — intento 3: Fase 6 (T-45) — fix2: ficheros test_audit repartidos por conducta y familias de origen (T-45)» → [execution-history.md](execution-history.md) · SHA-256 `65b0a5cb3f99188856147a4121a98b82e8c61b3357e8681b643df87ce37d839e` · veredicto final: T-45 aprobado (intento 3)
+- 2026-12-07 · «Revisión de dos lentes — intento 9: Fase 3 (T-40) — offsets de las secciones de revisión sobre el texto real (T-40)» → [execution-history.md](execution-history.md) · SHA-256 `fb6e533688a2028634c35b25272552f154f73da01b86e639cd83241f7cd920bb` · veredicto final: T-02 aprobado (intento 9), T-40 aprobado (intento 9)
 
 
-## Revisión de dos lentes — intento 4: Fase 6 (T-42) — verificación del fix3 — ciclo 2, abierto con OK del usuario: «Ciclo nuevo con fix3 acotado» (T-42)
-
-**Veredicto del plugin**: limpio
-
-Lentes: A+B+C (Opus, con traspaso del intento 3). C añadida por el orquestador porque el gap 4 del intento 3 era de seguridad (`review-lens-select.py --base a8c1275` no la activaba); D no aplica. Diff `a8c1275..52a9f66`. Los 10 gaps del intento 3 verificados como corregidos (tests rojos en `53bc73e`, en Windows y en Linux `python:3.11-slim` sin root con umask 022; verdes en HEAD). Lente C: sin hallazgos (dos usuarios en Docker: enlace a `/etc/passwd`, FIFO, override compartido 0777, umask 022). Linux: `3876 passed` (implementer); `176 passed, 5 skipped` (Lente B); `test_npm_payload` en bookworm 3.11.2 es del entorno (la CI real con `setup-python` 3.11 da 5 passed). Resultado: 0 Critical, 0 Important, 5 Minor.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | Tests de sesión que escriben en la caché real del usuario (solo `test_roadmap_sync.py` la aísla) y la caché no se poda | T-42 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `agent-kits/shared/test_progress_report.py:562`; `tests/test_session_context.py:87,340`; `tests/test_hook_processes.py` |
-| 2 | Minor | `_preparar_dir` crea `roadmap-sync/` antes de comprobar el padre: si `custom-agents/` es un enlace o es ajeno, deja un directorio 0700 propio dentro (luego se rechaza y no se usa) | T-42 | deuda aceptada | `roadmap-sync.py` `_preparar_dir` |
-| 3 | Minor | `~/.cache/custom-agents/` creado 0775 por `usage-meter` con umask 002 deja la sesión sin caché de forma permanente (aviso `sin-cache`) | T-42 | deuda aceptada | `roadmap-sync.py:357`; `usage-meter.py:1187` |
-| 4 | Minor | `_escribir_cache` devuelve True aunque fallen `os.open`/`os.replace` (sin aviso `sin-cache`) | T-42 | deuda aceptada | `roadmap-sync.py:465-470` |
-| 5 | Minor | El docstring de `_base_cache` dice «como el índice de Codex», pero `usage-meter.py:770` usa siempre `~/.cache` (en Windows son raíces distintas) | T-42 | deuda aceptada | `roadmap-sync.py:302-306` |
-
-**T-42 cerrada (2026-11-27)** según el criterio del usuario: 0 Critical y 0 Important tras 4 intentos en dos ciclos (el 2.º abierto con «Ciclo nuevo con fix3 acotado»). Deuda aceptada: los 5 Minor de este intento.
-
-
-
-## Revisión de dos lentes — intento 2: Fase 6 (T-36, T-37, T-39) — fix1 de T-39 y curación de T-37 (T-36, T-37, T-39)
-
-**Veredicto del plugin**: limpio
-
-Lentes: A+B+C (Opus, contexto fresco; C la lanza el orquestador: el diff crea, valida y renombra ficheros de estado bajo `.claude/`, CWE-59/367; `review-lens-select --base 35eac92` da C y D `false`). B+C sobre `35eac92..5c115bf` (fix1 de T-39); A sobre `35eac92..63fb942` con T-36, T-37 y T-39. Los commits de T-45 (`bbe11cf`, `0b3e08c`) quedan fuera. Filas 1-5 del intento 1: bien corregidas (B y C, con tests que caen al mutar). T-36: los Minor 6 y 7 del intento 1, bien corregidos. T-37: 12 candidatos con decisión (8 aprobados, 4 «pide cambios» con motivo y pregunta), ADR-030 aprobado en una segunda pasada, `pending` → 0, los 27 aprobados en el índice y `curator-gate` exit 0 en los 9 (A, sobre copias). T-39: `journal-io.py` sin cambios (plazo de 5 s), Runtimes correcto frente a `hooks/run-hook.mjs:13-33`, FLOWS ES/EN en espejo, RED antes de GREEN en los dos ciclos, `scope-check --base 35eac92` sin nada fuera de alcance. Resultado: 0 Critical, 0 Important, 4 Minor (todos corregidos).
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | `replay` adoptaba en el acto el pendiente válido de un SessionEnd sano que aún publicaba (SessionStart concurrente: `/clear`, otra sesión, `drain` de OpenCode): aviso falso «de vuelta en la cola» y una posible segunda copia en la cola (B, reproducido) | T-39 | corregido (orquestador, 2026-12-07; RED e91632b, GREEN 63fb942) | `agent-kits/shared/journal.py:736-748` |
-| 2 | Minor | Un pendiente con JSON válido y `schema_version` no hashable lanzaba `TypeError` en `_validar_envelope`: `status` rompía «nunca lanza» y `replay` no drenaba mientras existiera (B y C; CWE-754/20, reproducido) | T-39 | corregido (orquestador, 2026-12-07; RED e91632b, GREEN 63fb942) | `agent-kits/shared/journal.py:404,679` |
-| 3 | Minor | Tras la fila 1, el criterio 2 seguía prometiendo que el siguiente SessionStart lo dice, sin la ventana de 5 s (A) | T-39 | corregido (orquestador, 2026-12-07; matiz en la Evidencia de la revisión intento 2, sin alterar el criterio aprobado) | `tasks.md` (T-39, Evidencia) |
-| 4 | Minor | El ledger no tenía línea `RED:` ni Evidencia de la corrección del orquestador (`e91632b` → `63fb942`) con `tdd: true` (A) | T-39 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (T-39) |
-
-## Revisión de dos lentes — intento 2: Fase 6 (T-45) y Fase 1 (T-02) — fix1 de T-45: nombres con historia que quedaban (T-02, T-45)
-
-**Veredicto del plugin**: gaps (T-45)
-
-Lentes: A+B (Opus, contexto fresco; C y D no, por el mismo motivo que el intento 1). Re-evaluación de lo corregido: el fix1 de T-45 (`4d32006` RED, `16e738c` GREEN) y el ledger (`dd96550`, `cdbb203`). Filas 1-6 y 8 del intento 1 bien corregidas. `rename_only` sale puro en 58 ficheros y 3 citas explicadas; `mjs_titles_only` da 3/0. La puerta pasa 132 tests en 5,4 s con `ALLOWED_HISTORY` vacía. `scope-check --base b87ed29` sale sin nada fuera de alcance ni criterios alterados, y ningún assert se debilita. En Linux (orquestador) la puerta pasa 132, Node da 577 pass y 0 fail, y el `serie` pasa 3/3. Resultado: 0 Critical, 2 Important y 6 Minor.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | Quedan 7 ficheros que nombran la auditoría que los creó, no su conducta: `tests/test_audit_{briefs,console,exports,jira,journal,knowledge,ledger}.py` (`4dabfd6`, audit-remediation; los docstrings citan R4-R17). Es la misma clase que `*review_fixes`, y `HISTORY` solo caza `plugin_?audit` (A) | T-45 | pendiente (fix2 de T-45) | `tests/test_audit_ledger.py:1`; `tests/test_test_names_by_behaviour.py:40` |
-| 2 | Important | `secciones_revision` (`ledger-lint.py`) da `inicio`/`fin` sobre el texto de `sin_vallas()`, que vacía las vallas de código. La valla de la Fase 1 desplaza 180 caracteres cualquier sección posterior, y `ledger-write.py verdict` aplica esos desplazamientos al texto real: con la sección al final y sin marcador «pendiente», insertó `**Veredicto del plugin**` en mitad de la fila 8 del intento 1. Cualquier consumidor que corte el ledger con esos desplazamientos queda expuesto, `ledger-archive.py` incluido (A, con la causa reproducida por el orquestador) | T-40 | pendiente (fix2 de T-45); la fila 8 se recompone a mano en el commit de esta traza | `agent-kits/shared/ledger-lint.py:283-345`; `agent-kits/shared/ledger-write.py:207-223` |
-| 3 | Minor | `test_las_cifras_que_la_revision_cazo_siguen_marcadas` nombra su origen, no su conducta (A) | T-45 | pendiente (fix2 de T-45) | `tests/test_cifras_medidas.py:278` |
-| 4 | Minor | Falsos positivos de `HISTORY` con una letra y una cifra que son términos del dominio: `c1`, `o1`, `n1` (N+1), `f5`, `c99`, `f32`, `b64`, `a4`, `r2`. Latente, y existe `ALLOWED_HISTORY` (B) | T-45 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_test_names_by_behaviour.py:25,34,35` |
-| 5 | Minor | Falsos negativos de `HISTORY`: `t_45`, `tarea_45`, `task45`, `review1`, `ronda2`, `attempt_2`, `hallazgo3`, `ca22b`. Ninguno existe hoy (B) | T-45 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_test_names_by_behaviour.py:24-41` |
-| 6 | Minor | Las citas no resuelven igual que pytest: IDs de `[param]` en `-k`, rutas `./` o relativas a `cd`, `::test_x*`, `-k "a and b"` con palabras en tests distintos y `::Clase::test` en otro fichero. Las 5 citas reales de CONTRACTS resuelven (B) | T-45 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_test_names_by_behaviour.py:255-289` |
-| 7 | Minor | Los contextos de subtest no se limitan a su callback, y unas opciones pasadas como identificador ocultan el callback. No se da en el repo (B) | T-45 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_test_names_by_behaviour.py:133-156` |
-| 8 | Minor | La fila 8 del intento 1 estaba partida por el marcador del veredicto (consecuencia de la fila 2) (A) | T-45 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (intento 1, fila 8) |
-
-## Revisión de dos lentes — intento 3: Fase 1 (T-02) — cierre: sin gaps abiertos tras los intentos 1 y 2 (T-02)
-
-**Veredicto del plugin**: limpio
-
-Sin lentes nuevas: no hay corrección de T-02 que re-evaluar. La Lente A de los intentos 1 y 2 (Opus, contexto fresco) dio ✓ al criterio 1 (`tests/test_agent_tools_skill.py` recorre `agents/*.md`) y al 2 (M-A en sesión real de Claude Code: un agente sin `Skill` en `tools:` sigue la skill por la ruta de su `SKILL.md`). Del intento 1, la fila 6 (la línea «Pendiente (usuario)») está corregida en `dd96550`, y la fila 7 (lectura en Codex y OpenCode) queda como deuda aceptada (criterio de cierre del usuario, 2026-11-20). La Lente B no encontró defectos en T-02. Resultado: 0 Critical, 0 Important, 0 Minor nuevos.
