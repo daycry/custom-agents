@@ -1222,7 +1222,7 @@ Evidencia (2026-12-04; inventario en `testing/t35-fusion.md`): foto previa `test
 
 - **Descripción**: Cerrar lo que quedó a medias: retro y estado de `session-visibility` y `knowledge-verification`; `kwipu-metadata` y la rama `fix/graphiti-add-memory-uuid` pasan a «cerrar o cancelar por retirada» (T-08); retro agrupada o exención escrita para 7 iniciativas `completado` sin retro; estados rancios de 6 planes/specs. `dev-cycle-dataset` se cierra como «superada por evaluación» (T-32 si se ejecuta; si no, aquí). La retro de `plugin-audit-remediation` espera al merge del PR #32. **Decisión del usuario (2026-12-07): «Retro agrupada»** para las 7 `completado` sin retro: una sola retro con los datos reales que existan y fila en CALIBRATION solo donde hay medida; las que no tienen datos quedan anotadas como no calibrables. `dev-cycle-dataset` ya la cerró T-32.
 - **Changelog**: El roadmap refleja el estado real.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4h · real —
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: T-08
@@ -1232,9 +1232,10 @@ Evidencia (2026-12-04; inventario en `testing/t35-fusion.md`): foto previa `test
   - `python agent-kits/shared/ledger-lint.py docs/roadmap/<iniciativa>/tasks.md` → exit 0 en cada una tocada · `python skills/roadmap-dashboard/scripts/build_dashboard.py --root docs/roadmap --json` → sin estados contradictorios
 
 **Criterios de aceptación**
-- [ ] Las tres iniciativas con PR mergeado quedan `completado` con retro y fila.
-- [ ] Las 7 restantes tienen una retro agrupada o una exención firmada por el usuario.
-- [ ] Cada estado rancio se actualiza o queda con una nota fechada de por qué sigue abierto.
+- [x] Las tres iniciativas con PR mergeado quedan `completado` con retro y fila.
+- [x] Las 7 restantes tienen una retro agrupada o una exención firmada por el usuario.
+- [x] Cada estado rancio se actualiza o queda con una nota fechada de por qué sigue abierto.
+- **Evidencia** (2026-12-07, orquestador; causas de las retros derivadas del ledger, sin entrevista por el objetivo del usuario): `kwipu-metadata`, `session-visibility` y `knowledge-verification` con `retro.md`, fila `(estimado)` y `retro-gate --sync` (índice `cerrada`); `plugin-audit-remediation` ya tenía retro, fila y release v3.3.0. Retro agrupada `docs/roadmap/RETRO-2026-12-07-agrupada.md` para second-brain-foundation, token-efficiency, user-handbooks, npm-payload, audit-remediation, external-session-discovery y nemesis-remediation (+ opencode-reader-fixes), con `retro.md` mínimo y fila cada una; ninguna calibra (sin `generacion:` ni horas reales; mediana sin cambios, 531798.5 con 6 muestras). Estados rancios: los movidos por T-42 (`ac32b0e`) y además spec de audit-remediation → `implementada`, spec de second-brain-foundation con `estado` y nota fechada, fila del índice de opencode-reader-fixes y notas en project-specialization y catalog-capabilities. `retro-gate` exit 0 en las 12; `ledger-lint` exit 0 en las 12; `roadmap-sync --check` 0 desfases (25 retros abiertas anteriores al 2026-10-31, fuera de alcance); `build_dashboard --json` 0 contradicciones. Ramas sin borrar (propuesta del orquestador): `fix/graphiti-add-memory-uuid`, `feature/sdd-proporcional`, `feature/project-dashboard`, `docs/guia-stack-conocimiento` → archivar con etiqueta; `docs/model-routing-discovery-2e32c1` se conserva. Commits: el trabajo entró en `0972baf` (índice compartido con el GREEN de T-39) y se traza en `279fdd7`.
 
 ### T-37 — Candidatos de memoria sin curar
 
