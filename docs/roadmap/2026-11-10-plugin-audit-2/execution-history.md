@@ -3497,3 +3497,28 @@ Lentes: A+B (Opus, contexto fresco). `review-lens-select --base 19bce3d` da C y 
 | 8 | Minor | `6e82670` corrige un test de T-32 (`completado`) sin dejar línea en su ledger (A) | T-32 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (T-32, Corrección posterior) |
 
 **Veredicto del plugin**: gaps (T-45)
+
+## Archivado 2026-12-07 — Revisión de dos lentes — intento 18: Fase 1 (T-06, T-07, T-23) — verificación dirigida del fix17: 4 Important, 13 Minor (bytes sin cambios)
+
+SHA-256 del bloque: `f0be67dc7b403e2f8ff373bbff5290893adefcc6cd6997e41224684f9fd3316a`.
+
+## Revisión de dos lentes — intento 18: Fase 1 (T-06, T-07, T-23) — verificación dirigida del fix17: 4 Important, 13 Minor
+
+Resultado archivado por tarea ([traza del intento 18](testing/intento18-traza.md)). T-07 sin gaps. T-06, gaps 1 y 2 corregidos y gap 5 como límite conocido. T-23, gaps 3 y 4 corregidos.
+
+Lentes A+B+C+D sobre `e371259..ae56211`: 4 Important y 13 Minor, corregidos en fix18 (gap 5 = límite conocido; gap 13 rebatido). Cuerpo completo movido literal a [testing/intento18-traza.md](testing/intento18-traza.md) (2026-11-20, tope de lectura del ledger); superado por los intentos 19-21.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Rama con nombre de ruta | T-06 | corregido en fix18 | [traza](testing/intento18-traza.md) |
+| 2 | Important | Operaciones forzadas sobre submódulos | T-06 | corregido en fix18 | [traza](testing/intento18-traza.md) |
+| 3 | Important | Barrido del árbol de procesos en Windows | T-23 | corregido en fix18 | [traza](testing/intento18-traza.md) |
+| 4 | Important | Pérdida de eventos en ráfaga | T-23 | corregido en fix18 | [traza](testing/intento18-traza.md) |
+| 5 | Important | Envoltorios encadenados | T-06 | límite conocido | [decisión del usuario en la traza](testing/intento18-traza.md) |
+
+
+## Archivado 2026-12-07 — T-23: «Fix25 de T-23 (intento 20, gaps 1-4) · R» (bytes sin cambios)
+
+SHA-256 del bloque: `9d94a38bf386ff9ebff1029e0de249864bc851c2dc5ea0aeed33098c165865ea`.
+
+**Fix25 de T-23** (intento 20, gaps 1-4) · RED `4e75fa9`, GREEN `a32f04e`. RED: `test_t23_fix25_*` falló con `invalid_state` tras un prefijo real de 40/1/7/120 B, `['T0','T1','T2','X','T0',…]`, ventana `caducada` y `StateIO.append reabre el fichero` · 2026-12-03. Gap 1: `append` recorta la línea cortada hasta el último `\n` en el mismo fd; el lector solo descarta un prefijo estricto de objeto JSON (`_json_prefix`, sin orden de clave). Gap 2: `plegado` acumula ids (512). Gap 3: firma revalidada bajo el cerrojo (línea y pliegue). Gap 4: `O_RDWR|O_APPEND` + `lseek`/`read`; Linux p50 2,57-2,64 ms (antes 2,62-3,77). Mutantes 5/5; Win 1.265 ✓; Linux `--init` 1.261 ✓; node fix24 ✓.

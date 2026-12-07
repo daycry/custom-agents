@@ -38,13 +38,13 @@ changelog: Changed
 
 | Fase | Completadas | Total | Progreso | H. humanas (real/est) | H. IA ejec. (real/est) | Supervisión (real/est) | Tokens (real/est) |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
-| Fase 1 — Defectos | 7 | 8 | 87.5% | 0 / 16h | 0 / 5.0h | 0 / 1.25h | 0 / 1090k |
+| Fase 1 — Defectos | 8 | 8 | 100.0% | 0 / 16h | 0 / 5.0h | 0 / 1.25h | 0 / 1090k |
 | Fase 2 — Retirada decidida (Kwipu, Graphiti, plugin-dev) | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.9h | 0 / 1.98h | 0 / 2100k |
 | Fase 3 — Tokens | 11 | 12 | 91.7% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
 | Fase 4 — Simplificación del código | 8 | 8 | 100.0% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
 | Fase 5 — Alcance y entrenamiento | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.5h | 0 / 1.88h | 0 / 2300k |
 | Fase 6 — Higiene del roadmap | 6 | 7 | 85.7% | 0 / 34h | 0 / 9.5h | 0 / 2.37h | 0 / 2350k |
-| **TOTAL** | **42** | **45** | **93.3%** | **0 / 184.5h** | **0 / 48.1h** | **0 / 12.02h** | **0 / 12570k** |
+| **TOTAL** | **43** | **45** | **95.6%** | **0 / 184.5h** | **0 / 48.1h** | **0 / 12.02h** | **0 / 12570k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -52,7 +52,7 @@ Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +2
 
 ## Fase 1 — Defectos
 
-**Estado**: en-revision · **Est.**: 15h humanas · **Real**: — · 750 € · 1090k tokens
+**Estado**: completado · **Est.**: 15h humanas · **Real**: — · 750 € · 1090k tokens
 
 ### T-01 — Aviso falso de progress-report (1.1)
 
@@ -79,7 +79,8 @@ Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +2
 
 - **Descripción**: El cuerpo de `implementer` ordena invocar `tdd`, `dependency-upgrade` y `debug-root-cause` y `qa` declara `to-pdf`, pero su `tools:` no incluye `Skill`, concepto solo de Claude Code. Solución común: el cuerpo da siempre la ruta `skills/<x>/SKILL.md` como vía que no depende de la herramienta (patrón de `nemesis`).
 - **Changelog**: Los agentes dicen dónde leer cada skill y funcionan igual en los tres runtimes.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-07
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 0.7h · real 0.4h (estimado)
 - **Archivos**: `agents/implementer.md`, `agents/qa.md`, `tests/test_agent_tools_skill.py` (nuevo), `tests/test_export_interop.py`, `tests/test_f4fix2_misc.py` (fix1), `docs/{,en/}TOKEN-EFFICIENCY.md` (el commit `14adaca` publica ahí el tamaño de implementer y el ahorro de la vía rápida; fix1, gap 8), `docs/agents/implementer.md`, `docs/agents/qa.md`, `evals/cases/agent-implementer.json`, `interop/**` (regenerado)
@@ -890,7 +891,7 @@ RED: `tests/test_suites_no_pytest.py::test_el_bucle_de_ci_solo_ejecuta_lo_que_py
 
 **fix18 a fix24 de T-23** (con fix18b, fix18c, fix18d y los rojos de suite de fix20 a fix23) — archivados LITERALMENTE (bytes sin cambios) en [execution-history.md](execution-history.md), sección «Archivado 2026-11-20 — T-23 fix18 a fix24» · SHA-256 `530a3319417d34a96ad58909359230ac9b9db8b67ea7eabe7093378ff36574fc`. Se movieron el 2026-11-20 por el tope de lectura de 256 KiB, antes de la Fase 3. La medida emparejada final se hizo el 2026-12-03 (orquestador): serie 1.314 s, paralelo 463 s = 35 %, mismos 14.337 tests, en `testing/perf.md` «Medida emparejada final»; T-23 pasó a revisión (intento 20).
 
-**Fix25 de T-23** (intento 20, gaps 1-4) · RED `4e75fa9`, GREEN `a32f04e`. RED: `test_t23_fix25_*` falló con `invalid_state` tras un prefijo real de 40/1/7/120 B, `['T0','T1','T2','X','T0',…]`, ventana `caducada` y `StateIO.append reabre el fichero` · 2026-12-03. Gap 1: `append` recorta la línea cortada hasta el último `\n` en el mismo fd; el lector solo descarta un prefijo estricto de objeto JSON (`_json_prefix`, sin orden de clave). Gap 2: `plegado` acumula ids (512). Gap 3: firma revalidada bajo el cerrojo (línea y pliegue). Gap 4: `O_RDWR|O_APPEND` + `lseek`/`read`; Linux p50 2,57-2,64 ms (antes 2,62-3,77). Mutantes 5/5; Win 1.265 ✓; Linux `--init` 1.261 ✓; node fix24 ✓.
+- **Bloque archivado** «Fix25 de T-23 (intento 20, gaps 1-4) · R» — LITERAL (bytes sin cambios) en [execution-history.md](execution-history.md) · SHA-256 `9d94a38bf386ff9ebff1029e0de249864bc851c2dc5ea0aeed33098c165865ea`. Tarea cerrada.
 
 ### T-24 — Hooks: UserPromptSubmit asíncrono, un handler post-edición, carga perezosa (4.8)
 
@@ -1504,21 +1505,8 @@ RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con Asse
 - 2026-12-07 · «Revisión de dos lentes — intento 6: Fase 5 (T-32) — verificación del fix5 (T-32)» → [execution-history.md](execution-history.md) · SHA-256 `2ef85ffbbe8b12d79acce99681404641ebd2c110fffb972df5b565b5ad32fd0a` · veredicto final: T-32 aprobado (intento 6)
 - 2026-12-07 · «Revisión de dos lentes — intento 1: Fase 6 (T-36, T-39) — cierres del roadmap y captura de SessionEnd ante un atasco (T-36, T-39)» → [execution-history.md](execution-history.md) · SHA-256 `ed064d5014ba8d0819d0e999a21aed228bcbb77e0616832ccbdcda319a30a798`
 - 2026-12-07 · «Revisión de dos lentes — intento 1: Fase 6 (T-45) y Fase 1 (T-02) — renombrado por conducta, puerta general de nombres, prosa al linter y M-A en sesión real (T-02, T-45)» → [execution-history.md](execution-history.md) · SHA-256 `05ec6996b8082dd65b459b87cb97da90114e4827fbfaeec62c267fc042314de8`
+- 2026-12-07 · «Revisión de dos lentes — intento 18: Fase 1 (T-06, T-07, T-23) — verificación dirigida del fix17: 4 Important, 13 Minor» → [execution-history.md](execution-history.md) · SHA-256 `f0be67dc7b403e2f8ff373bbff5290893adefcc6cd6997e41224684f9fd3316a` · veredicto final: T-06 aprobado (intento 18), T-07 aprobado (intento 18), T-23 aprobado (intento 18)
 
-
-## Revisión de dos lentes — intento 18: Fase 1 (T-06, T-07, T-23) — verificación dirigida del fix17: 4 Important, 13 Minor
-
-Resultado archivado por tarea ([traza del intento 18](testing/intento18-traza.md)). T-07 sin gaps. T-06, gaps 1 y 2 corregidos y gap 5 como límite conocido. T-23, gaps 3 y 4 corregidos.
-
-Lentes A+B+C+D sobre `e371259..ae56211`: 4 Important y 13 Minor, corregidos en fix18 (gap 5 = límite conocido; gap 13 rebatido). Cuerpo completo movido literal a [testing/intento18-traza.md](testing/intento18-traza.md) (2026-11-20, tope de lectura del ledger); superado por los intentos 19-21.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | Rama con nombre de ruta | T-06 | corregido en fix18 | [traza](testing/intento18-traza.md) |
-| 2 | Important | Operaciones forzadas sobre submódulos | T-06 | corregido en fix18 | [traza](testing/intento18-traza.md) |
-| 3 | Important | Barrido del árbol de procesos en Windows | T-23 | corregido en fix18 | [traza](testing/intento18-traza.md) |
-| 4 | Important | Pérdida de eventos en ráfaga | T-23 | corregido en fix18 | [traza](testing/intento18-traza.md) |
-| 5 | Important | Envoltorios encadenados | T-06 | límite conocido | [decisión del usuario en la traza](testing/intento18-traza.md) |
 
 ## Revisión de dos lentes — intento 4: Fase 6 (T-42) — verificación del fix3 — ciclo 2, abierto con OK del usuario: «Ciclo nuevo con fix3 acotado» (T-42)
 
@@ -1567,3 +1555,9 @@ Lentes: A+B (Opus, contexto fresco; C y D no, por el mismo motivo que el intento
 | 6 | Minor | Las citas no resuelven igual que pytest: IDs de `[param]` en `-k`, rutas `./` o relativas a `cd`, `::test_x*`, `-k "a and b"` con palabras en tests distintos y `::Clase::test` en otro fichero. Las 5 citas reales de CONTRACTS resuelven (B) | T-45 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_test_names_by_behaviour.py:255-289` |
 | 7 | Minor | Los contextos de subtest no se limitan a su callback, y unas opciones pasadas como identificador ocultan el callback. No se da en el repo (B) | T-45 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_test_names_by_behaviour.py:133-156` |
 | 8 | Minor | La fila 8 del intento 1 estaba partida por el marcador del veredicto (consecuencia de la fila 2) (A) | T-45 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (intento 1, fila 8) |
+
+## Revisión de dos lentes — intento 3: Fase 1 (T-02) — cierre: sin gaps abiertos tras los intentos 1 y 2 (T-02)
+
+**Veredicto del plugin**: limpio
+
+Sin lentes nuevas: no hay corrección de T-02 que re-evaluar. La Lente A de los intentos 1 y 2 (Opus, contexto fresco) dio ✓ al criterio 1 (`tests/test_agent_tools_skill.py` recorre `agents/*.md`) y al 2 (M-A en sesión real de Claude Code: un agente sin `Skill` en `tools:` sigue la skill por la ruta de su `SKILL.md`). Del intento 1, la fila 6 (la línea «Pendiente (usuario)») está corregida en `dd96550`, y la fila 7 (lectura en Codex y OpenCode) queda como deuda aceptada (criterio de cierre del usuario, 2026-11-20). La Lente B no encontró defectos en T-02. Resultado: 0 Critical, 0 Important, 0 Minor nuevos.
