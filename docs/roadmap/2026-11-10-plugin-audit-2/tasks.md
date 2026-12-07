@@ -43,8 +43,8 @@ changelog: Changed
 | Fase 3 — Tokens | 12 | 12 | 100.0% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
 | Fase 4 — Simplificación del código | 8 | 8 | 100.0% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
 | Fase 5 — Alcance y entrenamiento | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.5h | 0 / 1.88h | 0 / 2300k |
-| Fase 6 — Higiene del roadmap | 3 | 7 | 42.9% | 0 / 34h | 0 / 9.5h | 0 / 2.37h | 0 / 2350k |
-| **TOTAL** | **40** | **45** | **88.9%** | **0 / 184.5h** | **0 / 48.1h** | **0 / 12.02h** | **0 / 12570k** |
+| Fase 6 — Higiene del roadmap | 6 | 7 | 85.7% | 0 / 34h | 0 / 9.5h | 0 / 2.37h | 0 / 2350k |
+| **TOTAL** | **43** | **45** | **95.6%** | **0 / 184.5h** | **0 / 48.1h** | **0 / 12.02h** | **0 / 12570k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -1222,7 +1222,8 @@ RED: `tests/test_merged_pieces_keep_their_content.py` (5 tests) falló: las piez
 
 - **Descripción**: Cerrar lo que quedó a medias: retro y estado de `session-visibility` y `knowledge-verification`; `kwipu-metadata` y la rama `fix/graphiti-add-memory-uuid` pasan a «cerrar o cancelar por retirada» (T-08); retro agrupada o exención escrita para 7 iniciativas `completado` sin retro; estados rancios de 6 planes/specs. `dev-cycle-dataset` se cierra como «superada por evaluación» (T-32 si se ejecuta; si no, aquí). La retro de `plugin-audit-remediation` espera al merge del PR #32. **Decisión del usuario (2026-12-07): «Retro agrupada»** para las 7 `completado` sin retro: una sola retro con los datos reales que existan y fila en CALIBRATION solo donde hay medida; las que no tienen datos quedan anotadas como no calibrables. `dev-cycle-dataset` ya la cerró T-32.
 - **Changelog**: El roadmap refleja el estado real.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-07
 - **Tiempo humano**: est. 4h · real —
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: T-08
@@ -1242,7 +1243,8 @@ TDD n/a: T-36 solo cambia documentos del roadmap (retros, CALIBRATION, estados e
 
 - **Descripción**: Hay 6 candidatos en `docs/knowledge/candidates/pending/`: `knowledge-curator` (único que aprueba o rechaza, `curator-gate.py`) los resuelve, revisa la memoria aprobada que cita Kwipu o Graphiti (PAT-001, LES-018 y otras) y propone el ADR que sustituye a ADR-020 y ADR-021.
 - **Changelog**: Memoria pendiente resuelta.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-07
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 0.7h · real 0.47h (duración medida de las dos pasadas de knowledge-curator)
 - **Dependencias**: T-08, T-09, T-10
@@ -1261,7 +1263,8 @@ TDD n/a: T-37 solo cura memoria local (`docs/knowledge/`, no versionada); no hay
 
 - **Descripción**: La E/S acotada del journal tiene un plazo fijo de 5 s (`journal-io.py`). Si el disco se atasca más en SessionEnd, `journal_io_deadline` sube como `OSError` y `capture_end` lo traga: la sesión pierde su entrada con solo un aviso en stderr. Decidir con el usuario: reintentar, dejarla en la cola con aviso en el SessionStart siguiente, o subir el plazo (en fix8 el plazo de producción NO cambió). **Decisión del usuario (2026-12-07): «Cola + aviso»**: la captura que no se escribe queda en la cola de recuperación del journal (la de `recover`) y el siguiente SessionStart lo dice en su línea del journal; el plazo de 5 s no cambia.
 - **Changelog**: Una sesión cuyo cierre coincide con un disco atascado ya no pierde su entrada del journal sin avisar.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-07
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 0.8h · real 2.31h (medido)
 - **Archivos**: `agent-kits/shared/journal-capture.py`, `agent-kits/shared/journal-io.py`, `agent-kits/shared/test_journal.py`, `docs/FLOWS.md`, `docs/en/FLOWS.md`. Añadido (nota del implementer): `agent-kits/shared/journal.py` (el `replay` del materializador devuelve el pendiente a la cola y lo dice en `avisos`; `status` lo cuenta). `journal-io.py` sin cambios (el plazo de 5 s no cambia). fix1: los mismos ficheros; `outbox.py` sin cambios (`_localizar` se usa por el `GuardedOutbox`)
@@ -1271,11 +1274,12 @@ TDD n/a: T-37 solo cura memoria local (`docs/knowledge/`, no versionada); no hay
 
 - **Evidencia**: commits 683376c (RED) y 0972baf (GREEN; por el índice compartido arrastró los ficheros de T-36, ver 279fdd7). `pytest -q agent-kits/shared/test_journal.py -k atasco` → `9 passed, 216 deselected`; `ledger-lint` → `0 incoherencias · 2 avisos` (exit 0). Suites del journal y hooks: Windows 506 passed, 10 skipped; Linux 515 passed, 1 skipped. Cobertura de las líneas añadidas 65/68 (95,6 %). Detalle: `testing/t39-journal.md`.
 - **Evidencia (fix1)**: RED b87ed29 (13 tests fallan por assert), GREEN 93b4c54. Write-ahead: el pendiente se crea antes de publicar y se borra al publicar; sin comparar cadenas; inválidos a cuarentena `.invalido`; envelope ya en cola → borrado sin aviso; reposición con `budget_ms`/`max_n`. `pytest -n 2 agent-kits/shared/test_journal.py` → `230 passed, 11 skipped`; suites de journal y hooks → `1318 passed, 2 failed` (`test_h29_…` pasa solo: carga; `test_las_suites_tambien_decodifican…`: encoding del test nuevo, corregido; queda solo `test_export_cases.py`, ajeno). Diff 95/95 líneas (100 %); gate por fichero 81,7/79,4 % (deuda fila 8). Camino feliz +7,1 ms (mediana Windows). Tiempo IA: 0,93 h del intento inicial + 1,38 h de fix1, medido. Detalle: `testing/t39-fix1.md`.
+- **Evidencia (revisión intento 2, orquestador)**: RED e91632b (2 tests fallan: aviso falso «de vuelta» con un SessionEnd que aún publica; `TypeError` en `status` con `schema_version` no hashable), GREEN 63fb942 (`replay` no adopta un pendiente de menos de 5 s; validar el pendiente es lista blanca: cualquier excepción = inválido). `test_journal.py` + suites que citan FLOWS → `322 passed, 11 skipped`.
 - **Runtimes**: Claude: el lanzador mata al hijo a 0,8 s (4,3 s como máximo); Codex: a 2,2 s; OpenCode: 8 s. En los tres el pendiente ya existe antes de la E/S lenta: sobrevive al kill o al plazo de 5 s y el SessionStart siguiente lo repone y avisa.
 
 **Criterios de aceptación**
 - [x] Un atasco de E/S de más de 5 s en SessionEnd no pierde la captura: queda en la cola o se reintenta. (`.claude/session-prompts-pendiente-<event_id>.json`, sin fsync; `replay` lo devuelve a la outbox, idempotente por `event_id`)
-- [x] Si no se puede capturar, el siguiente SessionStart lo dice en la línea del journal. (solo el número; desaparece en el arranque siguiente; `status` lo cuenta)
+- [x] Si no se puede capturar, el siguiente SessionStart lo dice en la línea del journal. (solo el número; desaparece en el arranque siguiente; `status` lo cuenta. Ventana de 5 s, revisión intento 2: un pendiente de menos de 5 s puede ser el de un cierre que aún publica, así que el arranque que llega antes (p. ej. `/clear`) no lo adopta y avisa el siguiente; la captura no se pierde y `status` la cuenta)
 - [x] El plazo de producción solo cambia con una decisión escrita del usuario. (sigue en 5 s: `journal-io.py` sin cambios, test que lo fija)
 
 
@@ -1283,6 +1287,8 @@ RED: `agent-kits/shared/test_journal.py -k atasco` falló con 4 failed: sin capt
 
 
 RED: `agent-kits/shared/test_journal.py (fix1, 13 tests: write-ahead, cola inicializada, cuarentena, envelope publicado, presupuesto)` falló con 13 failed por AssertionError en b87ed29: sin pendiente tras fallo con la cola ya inicializada, pendiente inexistente durante la E/S, invalidos aceptados, aviso de vuelta falso, reposicion sin presupuesto · 2026-12-07.
+
+RED: `agent-kits/shared/test_journal.py -k "aun_publica or hace_fallar_la_validacion"` falló con 2 failed en e91632b: aviso falso de vuelta en la cola y TypeError en status · 2026-12-07.
 
 ### T-42 — El plugin mantiene el roadmap al día por sí mismo (decidido por el usuario el 2026-11-26)
 
@@ -1519,3 +1525,16 @@ Lentes: A+B+C (Opus, contexto fresco; C la lanza el orquestador porque T-39 guar
 | 7 | Minor | T-36 no tiene código y no llevaba `TDD n/a` con `tdd: true` (A) | T-36 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (T-36) |
 | 8 | Minor | El gate de cobertura por fichero da 84,0 % (< 90) por código de `journal.py` y `journal-capture.py` anterior al diff; las líneas del diff, 100 % | T-39 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `skills/unit-tests/scripts/coverage-gate.py` |
 | 9 | Minor | `_transcripts_permitidos_root` abarca todo `~/.claude/projects`: un envelope plantado puede nombrar una sesión de otro proyecto (previo al diff; C) | T-39 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) (previo) | `agent-kits/shared/journal.py` |
+
+## Revisión de dos lentes — intento 2: Fase 6 (T-36, T-37, T-39) — fix1 de T-39 y curación de T-37 (T-36, T-37, T-39)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B+C (Opus, contexto fresco; C la lanza el orquestador: el diff crea, valida y renombra ficheros de estado bajo `.claude/`, CWE-59/367; `review-lens-select --base 35eac92` da C y D `false`). B+C sobre `35eac92..5c115bf` (fix1 de T-39); A sobre `35eac92..63fb942` con T-36, T-37 y T-39. Los commits de T-45 (`bbe11cf`, `0b3e08c`) quedan fuera. Filas 1-5 del intento 1: bien corregidas (B y C, con tests que caen al mutar). T-36: los Minor 6 y 7 del intento 1, bien corregidos. T-37: 12 candidatos con decisión (8 aprobados, 4 «pide cambios» con motivo y pregunta), ADR-030 aprobado en una segunda pasada, `pending` → 0, los 27 aprobados en el índice y `curator-gate` exit 0 en los 9 (A, sobre copias). T-39: `journal-io.py` sin cambios (plazo de 5 s), Runtimes correcto frente a `hooks/run-hook.mjs:13-33`, FLOWS ES/EN en espejo, RED antes de GREEN en los dos ciclos, `scope-check --base 35eac92` sin nada fuera de alcance. Resultado: 0 Critical, 0 Important, 4 Minor (todos corregidos).
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | `replay` adoptaba en el acto el pendiente válido de un SessionEnd sano que aún publicaba (SessionStart concurrente: `/clear`, otra sesión, `drain` de OpenCode): aviso falso «de vuelta en la cola» y una posible segunda copia en la cola (B, reproducido) | T-39 | corregido (orquestador, 2026-12-07; RED e91632b, GREEN 63fb942) | `agent-kits/shared/journal.py:736-748` |
+| 2 | Minor | Un pendiente con JSON válido y `schema_version` no hashable lanzaba `TypeError` en `_validar_envelope`: `status` rompía «nunca lanza» y `replay` no drenaba mientras existiera (B y C; CWE-754/20, reproducido) | T-39 | corregido (orquestador, 2026-12-07; RED e91632b, GREEN 63fb942) | `agent-kits/shared/journal.py:404,679` |
+| 3 | Minor | Tras la fila 1, el criterio 2 seguía prometiendo que el siguiente SessionStart lo dice, sin la ventana de 5 s (A) | T-39 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (T-39, criterio 2) |
+| 4 | Minor | El ledger no tenía línea `RED:` ni Evidencia de la corrección del orquestador (`e91632b` → `63fb942`) con `tdd: true` (A) | T-39 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (T-39) |
