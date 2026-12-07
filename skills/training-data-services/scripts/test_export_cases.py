@@ -1082,3 +1082,123 @@ def test_an_unreadable_runtime_folder_degrades_to_a_reason_not_an_error(tmp_path
     t1 = _por_tarea(ec.casos(str(root)))["T-01"]
     assert t1["trayectoria"] is None
     assert "ilegible" in t1["trayectoria_motivo"] and "PermissionError" in t1["trayectoria_motivo"]
+
+
+# ------------------------------------------------------------------ fix3: homes por forma, con cualquier prefijo
+
+# (forma con la cuenta, lo que debe quedar): la cuenta desaparece y el resto queda igual.
+FORMAS_HOME = (
+    (r"file:///C:/Users/ajena/notas.md", r"file:///~/notas.md"),
+    (r"file:///home/ajena/notas.md", r"file://~/notas.md"),
+    (r"\\?\C:\Users\ajena\a.txt", r"\\?\~\a.txt"),
+    (r"PATH=/opt:/home/ajena/lib", r"PATH=/opt:~/lib"),
+    (r"ruta:C:\Users\ajena\x", r"ruta:~\x"),
+    (r"/mnt/c/Users/ajena/p", r"~/p"),
+    (r"\\srv\c$\Users\ajena\p", r"~\p"),
+    (r"C:\\Users\\ajena\\p", r"~\\p"),
+    (r"C:\Users\John Smith\Documents", r"~\Documents"),
+    (r"C:\Users\O'Brien\p", r"~\p"),
+    (r"/home/ana-maria.lopez/x", r"~/x"),
+    (r"C:\Users\AJENA~1\c.txt", r"~\c.txt"),
+)
+SIN_HOME = (r"la regex \w+ casa", "ver http://w/x", "https://api.github.com/users/x", "docs/home/x", "/rooted",
+            "el directorio /home a secas", r"'C:\Users' sin cuenta")
+
+
+@pytest.mark.parametrize("forma, queda", FORMAS_HOME)
+def test_a_home_path_is_anonymized_whatever_precedes_it_or_the_account_contains(ec, forma, queda):
+    assert ec._limpio(f"antes {forma} después") == f"antes {queda} después"
+
+
+@pytest.mark.parametrize("texto", SIN_HOME)
+def test_text_that_is_not_a_home_path_is_left_intact(ec, texto):
+    assert ec._limpio(texto) == texto
+
+
+def test_an_account_at_the_end_of_a_sentence_is_covered_up_to_the_next_delimiter(ec):
+    limpio = ec._limpio(r"el home es C:\Users\John Smith, y sigue `/home/O'Brien`.")
+    assert limpio == "el home es ~, y sigue `~`."
+
+
+HOSTILES = {"barras": ("", "/"), "invertidas": ("", "\\"), "unidad": ("C:", "\\"), "wsl": ("", "/mnt/"),
+            "unc": ("\\\\", "a"), "users": ("", "/Users"), "apostrofos": ("/home/", "a'"), "unc-repetido": ("", "\\\\s\\c$"),
+            "dobles": ("", "C:\\\\Users\\\\")}
+
+
+@pytest.mark.parametrize("hostil", sorted(HOSTILES))
+def test_hostile_two_megabyte_inputs_are_anonymized_in_linear_time(ec, hostil):
+    import time
+    cabeza, trozo = HOSTILES[hostil]
+    hostil = cabeza + trozo * (2_000_000 // len(trozo))
+    inicio = time.perf_counter()
+    ec._HOME_RE.sub("~", hostil)
+    assert time.perf_counter() - inicio < 5
+
+
+# ------------------------------------------------------------------ fix3: cifras de git sin configuración local
+
+def _commit_gitlink(root, sha, mensaje):
+    _git(root, "update-index", "--add", "--cacheinfo", f"160000,{sha},sub")
+    _git(root, "commit", "-q", "-m", mensaje)
+
+
+def test_git_figures_ignore_attributes_thresholds_submodule_and_environment_settings(tmp_path, monkeypatch, ec):
+    if shutil.which("git") is None:
+        pytest.skip("sin git")
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    for var in [v for v in os.environ if v.upper().startswith("GIT_")]:
+        monkeypatch.delenv(var)
+    vacia = tmp_path / "vacia.gitconfig"
+    vacia.write_text("", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(vacia))
+    _repo(root)
+    (root / "n.txt").write_text("a\nb\nc\n", encoding="utf-8")
+    (root / "d.dat").write_text("x\ny\n", encoding="utf-8")
+    _git(root, "add", "n.txt", "d.dat")
+    _git(root, "commit", "-q", "-m", "T-01 (demo): base")
+    base = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    _commit_gitlink(root, base, "T-01 (demo): submódulo")
+    (root / "n.txt").write_text("a\nB\nc\n", encoding="utf-8")
+    (root / "d.dat").write_text("x\ny\nz\n", encoding="utf-8")
+    _git(root, "add", "n.txt", "d.dat")
+    _commit_gitlink(root, "1" * 40, "T-01 (demo): cambia")
+
+    def cifras():
+        return [(c["ficheros"], c["inserciones"], c["borrados"]) for c in ec.casos(str(root))[0]["diff"]["commits"]]
+    limpias = cifras()
+    assert limpias == [(2, 5, 0), (1, 1, 0), (3, 3, 2)]
+
+    atributos = tmp_path / "atributos"
+    atributos.write_text("*.txt -diff\n", encoding="utf-8")
+    (tmp_path / "global.gitconfig").write_text(
+        "[core]\n\tattributesFile = " + atributos.as_posix() + "\n[diff]\n\tignoreSubmodules = all\n", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "global.gitconfig"))
+    (root / ".git" / "info").mkdir(exist_ok=True)
+    (root / ".git" / "info" / "attributes").write_text("*.dat -diff\n", encoding="utf-8")
+    for k, v in (("core.bigFileThreshold", "1"), ("diff.ignoreSubmodules", "all"), ("color.ui", "always")):
+        _git(root, "config", k, v)
+    otro = tmp_path / "otro"
+    otro.mkdir()
+    _repo(otro)
+    (otro / "o.txt").write_text("o\n", encoding="utf-8")
+    _git(otro, "add", "o.txt")
+    _git(otro, "commit", "-q", "-m", "T-01 (demo): de otro repositorio")
+    monkeypatch.setenv("GIT_DIR", str(otro / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(otro))
+    assert cifras() == limpias
+
+
+def test_versioned_attributes_count_and_an_uncommitted_edit_of_them_does_not(tmp_path, monkeypatch, ec):
+    if shutil.which("git") is None:
+        pytest.skip("sin git")
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    _repo(root)
+    (root / ".gitattributes").write_text("*.bin binary\n", encoding="utf-8")
+    (root / "x.bin").write_text("uno\ndos\n", encoding="utf-8")
+    _git(root, "add", ".gitattributes", "x.bin")
+    _git(root, "commit", "-q", "-m", "T-01 (demo): binario declarado")
+    esperado = [(2, 1, 0)]                    # x.bin es binario por lo versionado: cuenta el fichero, no líneas
+    assert [(c["ficheros"], c["inserciones"], c["borrados"]) for c in ec.casos(str(root))[0]["diff"]["commits"]] == esperado
+    (root / ".gitattributes").write_text("", encoding="utf-8")    # cambio local sin commit
+    assert [(c["ficheros"], c["inserciones"], c["borrados"]) for c in ec.casos(str(root))[0]["diff"]["commits"]] == esperado
