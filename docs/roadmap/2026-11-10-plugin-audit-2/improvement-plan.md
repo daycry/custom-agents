@@ -19,7 +19,7 @@ generacion:
   tarifa_verificada_el: 2026-10-20
   avisos: ["CALIBRATION: filas marcadas (estimado) fuera de la mediana (x8)"]
 plan: plugin-audit-2
-estado: aprobado
+estado: completado
 creado: 2026-11-10
 tasks: tasks.md
 analysis: analysis.md
@@ -39,7 +39,7 @@ rama: fix/plugin-audit-remediation
 | Evaluación | n/a: las cifras de este plan son su propia estimación |
 | Origen | [`analysis.md`](analysis.md) (hallazgos 1.x a 5, con evidencia `fichero:línea`) |
 | Ledger | [`tasks.md`](tasks.md), 37 tareas en 6 fases (tope de 80 KB; las fases se archivan al cerrarse) |
-| Estado | `borrador`. **La ejecución NO está autorizada**: el usuario pidió el plan, no implementarlo. No queda ninguna decisión pendiente |
+| Estado | `completado`. **La ejecución NO está autorizada**: el usuario pidió el plan, no implementarlo. No queda ninguna decisión pendiente |
 
 ## Objetivo
 
