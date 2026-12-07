@@ -1260,3 +1260,33 @@ def test_suite_legada_main():
     """T-23 fix1 (gap 1): los casos de `main()` solo colgaban de `__main__`; la CI ya no ejecuta scripts,
     así que pytest los recoge por aquí (`test_ningun_caso_de_la_ci_queda_solo_en_main`)."""
     main()
+
+
+# Invariante de clase con puerta (T-45, de `tests/test_repo_rules_out_of_agents.py`): ningún agente nombra
+# `export-interop` ni `CONTRACTS.md`; las reglas E2/E3 de ESTE repo viven en
+# `skills/project-extensions/references/custom-agents-repo.md` (CONTRACTS E2/E3, CLAUDE.md).
+def _lint_module():
+    spec = importlib.util.spec_from_file_location('repo_rules_lint', SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_un_agente_que_nombra_las_reglas_del_repo_es_error(tmp_path):
+    body = AGENT_OK.format(name='alpha') + 'Regenera con `python3 scripts/export-interop.py`.\n'
+    make_plugin(str(tmp_path), {'alpha': body, 'beta': AGENT_OK.format(name='beta') + 'Lee docs/agents/CONTRACTS.md.\n'})
+    code, out = run(str(tmp_path))
+    assert code == 1, out
+    assert 'alpha.md: nombra `export-interop`' in out and 'beta.md: nombra `CONTRACTS.md`' in out, out
+    assert 'custom-agents-repo.md' in out, out
+
+
+def test_un_agente_sin_reglas_del_repo_pasa(tmp_path):
+    make_plugin(str(tmp_path), {'alpha': AGENT_OK.format(name='alpha') + 'Regenera lo generado en la misma tarea.\n'})
+    code, out = run(str(tmp_path))
+    assert code == 0 and 'nombra `' not in out, out
+
+
+def test_ningun_agente_del_repo_nombra_las_reglas_del_repo():
+    check = getattr(_lint_module(), 'lint_agentes_sin_reglas_del_repo', None)
+    assert check is not None and check(os.path.join(ROOT, 'agents')) == []
