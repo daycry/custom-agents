@@ -1060,3 +1060,14 @@ def test_opencode_only_decodes_the_messages_inside_a_window(tmp_path, monkeypatc
     t3 = _por_tarea(ec.casos(str(root)))["T-03"]
     assert len(t3["trayectoria"][0]["pasos"]) == 3
     assert len(decodificados) <= 3, decodificados
+
+
+def test_the_exporter_loads_where_stat_has_no_windows_reparse_tags(tmp_path, monkeypatch):
+    import stat
+    for nombre in ("IO_REPARSE_TAG_MOUNT_POINT", "IO_REPARSE_TAG_SYMLINK"):
+        monkeypatch.delattr(stat, nombre, raising=False)      # Linux y macOS: solo existen en Windows
+    try:
+        mod = _load()
+    except AttributeError as e:
+        pytest.fail(f"el exportador no carga fuera de Windows: {e}")
+    assert mod._es_enlace(str(tmp_path)) is False

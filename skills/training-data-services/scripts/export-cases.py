@@ -164,8 +164,10 @@ def _limpio(texto, raiz=None):
 
 # Etiquetas de reparse que son un ENLACE (junction y enlace simbólico); un marcador de OneDrive u otra
 # nube también es un reparse point y no es un enlace. `os.lstat().st_reparse_tag` existe en Windows
-# desde Python 3.8 (`Path.is_junction` es 3.12+); fuera de Windows vale 0.
-_REPARSE_ENLACE = (stat.IO_REPARSE_TAG_MOUNT_POINT, stat.IO_REPARSE_TAG_SYMLINK)
+# desde Python 3.8 (`Path.is_junction` es 3.12+); fuera de Windows vale 0. Las constantes de `stat`
+# solo existen en Windows: fuera, sus valores documentados (no se usan, porque la etiqueta vale 0).
+_REPARSE_ENLACE = (getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003),
+                   getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C))
 
 
 def _es_enlace(ruta):
