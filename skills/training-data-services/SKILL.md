@@ -57,7 +57,7 @@ ledger y de las trazas de revisión), `usage-meter.py` (dónde vive la transcrip
 | `case_id`, `iniciativa`, `tarea`, `titulo` | `<slug>/T-XX`, de las iniciativas con `estado: completado` y sus tareas `completado`. |
 | `request` | La `Descripción` de la tarea. |
 | `brief` | `criterios`, `archivos` y `verificacion` del ledger (los campos que inyecta `task-brief.py`; no el brief renderizado, que depende de la máquina). |
-| `diff` | Referencia acotada, nunca el parche: commits cuyo asunto es `T-XX (<slug>): …` o `tipo(<slug>): … (T-XX..T-YY)`, con `sha`, `asunto`, `ficheros`, `inserciones`, `borrados`, hasta 50 (`commits_omitidos`), contadas con `git log` sobre una vista temporal que solo lee los objetos del repositorio (ver «Garantías»). Sin git, con git anterior a 2.40, en un repositorio de otro propietario no declarado en `safe.directory`, en un clon superficial (historia recortada) o parcial (faltan objetos; no se descargan): `null` y un `diff_motivo` distinto para cada caso. |
+| `diff` | Referencia acotada, nunca el parche: commits cuyo asunto es `T-XX (<slug>): …` o `tipo(<slug>): … (T-XX..T-YY)`, con `sha`, `asunto`, `ficheros`, `inserciones`, `borrados`, hasta 50 (`commits_omitidos`), contadas con `git log` sobre una vista temporal que solo lee los objetos del repositorio (ver «Garantías»). Sin git, con git anterior a 2.40 o con una versión que no se reconoce, en un repositorio de otro propietario no declarado en `safe.directory`, en un clon superficial (historia recortada) o parcial (faltan objetos; no se descargan): `null` y un `diff_motivo` distinto para cada caso. |
 | `veredictos` | Cada «Revisión de dos lentes — intento N» que menciona la tarea: `intento`, `estado` y sus `gaps` (`grado`, `gap`, `estado`: corregido · rebatido · pendiente). |
 | `trayectoria` | Una entrada por ventana medida (`usage-state.json`: `<slug>/T-XX` y sus `-fixN`) con `runtime` y `pasos` (`rol`, `tipo`: texto · herramienta · resultado, y el nombre de la `herramienta`, redactado; uno que no es texto sale `<desconocida>`). Ventana sin fuente legible: `pasos: null` y su `motivo`; transcripción presente sin ninguna entrada en la ventana (borrada o recortada): `pasos: []` y su `motivo`; transcripción ilegible (permiso, marcador de nube) o runtime sin lector: su `motivo`; si falta alguna, `trayectoria_motivo` dice cuántas. Sin ventanas, con `usage-state.json` ilegible (aviso por stderr) o sin ninguna fuente: `null` y `trayectoria_motivo`. |
 | `content_hash` | sha256 del caso sin `content_hash`, `validation`, `trayectoria`, `trayectoria_motivo` ni `trayectoria_hash`: cubre lo versionado (petición, brief, diff, veredictos). |
@@ -94,8 +94,15 @@ anidada se salta (aviso por stderr): nada de eso para el export.
   renombres, myers, sin diff ni textconv externos, submódulos contados, umbral de binarios por defecto.
   La vista nace con `--template=` vacío (ni la plantilla compilada en git entra). Única excepción, y
   no toca las cifras: si git rechaza el repositorio por ser de otro propietario, se leen SOLO los
-  valores de `safe.directory` de tu config global y de sistema (la decisión de confianza es tuya y
-  git solo la acepta de esos ámbitos) y se pasan con `-c`; sin ellos, `diff: null` y el motivo.
+  valores de `safe.directory` de tu config global y de sistema (la de sistema no, si tienes
+  `GIT_CONFIG_NOSYSTEM`; la decisión de confianza es tuya y git solo la acepta de esos ámbitos) y se
+  pasan con `-c`; sin ellos, `diff: null` y el motivo.
+- **Sin red ni comandos del repositorio**: ninguna llamada a git descarga ni ejecuta lo que diga la
+  config local (`core.sshCommand`, `ext::`, remote-helpers, `core.fsmonitor`), tampoco las previas a la
+  vista: sobre la raíz solo se lee la ref de HEAD (se pela en la vista, sin remoto), con
+  `GIT_NO_LAZY_FETCH=1`, `GIT_ALLOW_PROTOCOL=none` (ningún transporte, por encima de
+  `protocol.*.allow` del repo) y `core.fsmonitor=false`. Un clon parcial sin los objetos sale con
+  `diff: null` y su motivo.
 - **Nunca sobrescribe ni borra lo ajeno**: escribe en un temporal del mismo directorio y crea el
   destino en exclusiva al final; un fallo a mitad no deja ni el destino ni el temporal.
 - **Redactado**: todo texto exportado (también herramienta, grado, runtime y la aprobación Gold)
@@ -104,7 +111,9 @@ anidada se salta (aviso por stderr): nada de eso para el export.
   `\\<srv>\c$\Users\<x>`, MSYS `/c/Users/<x>`, `/home/<x>`, `/Users/<x>` y el home de la cuenta root)
   se anonimizan a `~` por su forma, con 1 o más separadores seguidos en cada tramo, también tras `/`,
   `\`, `:` o `=` (`file:///…`, `file:///c/Users/<x>`, `\\?\C:\…`, `PATH=/opt:/home/<x>`); la forma
-  MSYS tras un host (`http://w/c/Users/x`) no casa. La cuenta llega hasta el siguiente separador, con
+  MSYS admite 1 o más barras antes de la unidad (`//c/Users/<x>`, `file:////c/Users/<x>`; ante la duda
+  con el UNC de MSYS, se tapa), salvo exactamente dos tras `:`, que es una URL con host
+  (`http://c/Users/x`), y no casa tras un host (`http://w/c/Users/x`). La cuenta llega hasta el siguiente separador, con
   espacios, puntos, guiones, apóstrofos, `+` y `=` (`John Smith`, `O'Brien`, `bob+alice`); sin
   separador detrás, hasta la siguiente coma, comilla, paréntesis o fin de línea: ante la duda se tapa
   de más. Nunca se sustituye el literal de la raíz, el home o la cuenta de quien exporta (no toca

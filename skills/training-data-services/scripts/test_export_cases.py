@@ -1330,8 +1330,6 @@ def test_an_old_git_says_it_is_too_old_not_that_there_is_no_repository(tmp_path,
     def git_2_30(args, **k):
         if list(args[1:]) == ["version"]:
             return subprocess.CompletedProcess(args, 0, "git version 2.30.2\n", "")
-        if "--path-format=absolute" in args:       # git < 2.31 devuelve la opción tal cual
-            return subprocess.CompletedProcess(args, 0, "--path-format=absolute\n.git/objects\n", "")
         return real(args, **k)
     monkeypatch.setattr(ec.subprocess, "run", git_2_30)
     t1 = _por_tarea(ec.casos(str(root)))["T-01"]

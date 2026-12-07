@@ -146,8 +146,11 @@ def _aviso(texto):
 # dobles o cuádruples del escape JSON (`C:\\Users\\<x>`): cada tramo admite 1 o MÁS separadores
 # seguidos (`C:///Users///<x>`). Puede ir tras `/`, `\`, `:` o `=` (`file:///…`, `\\?\C:\…`,
 # `PATH=/opt:/home/<x>`), nunca en mitad de un nombre: `docs/home/x`, `http://w/x` o `\w` no casan. La
-# forma MSYS `/c/Users/<x>` casa sola o tras `://` (`file:///c/Users/<x>`), no tras un host
-# (`http://w/c/Users/x`). La cuenta llega hasta el siguiente separador de ruta y admite espacios,
+# forma MSYS `/c/Users/<x>` admite 1 o más barras delante de la unidad (`//c/Users/<x>`, que MSYS también
+# lee como UNC del servidor `c`: ante la duda, privacidad) al empezar una racha que no sigue a `:`; tras
+# `:`, una sola barra (`PATH=/opt:/c/Users/<x>`) o tres o más (`file:///c/…`, `file:////c/…`: host vacío,
+# ruta local); exactamente dos tras `:` es una URL con host (`http://c/Users/x`) y no casa, como tras un
+# host (`http://w/c/Users/x`). La cuenta llega hasta el siguiente separador de ruta y admite espacios,
 # puntos, guiones, apóstrofos, `+` y `=` (`John Smith`, `O'Brien`, `bob+alice`); si no hay separador
 # detrás, hasta el siguiente delimitador (comilla, coma, punto y coma, paréntesis, fin de línea…): ante
 # la duda se tapa de más antes que dejar el nombre. Tiempo lineal también con entradas hostiles: una
@@ -159,7 +162,8 @@ _COMPONENTE = rf"(?:[^{_NO_CUENTA}']|'(?=[^{_NO_CUENTA}'\s]))+"
 _SEP_HOME = r"[\\/]+"
 _HOME_RE = re.compile(
     r"(?<![\w.\-~])(?:"
-    r"(?:(?:[A-Za-z]:|/mnt/[A-Za-z]|(?:(?<!/)|(?<=://))/[A-Za-z]|[\\/]{2}[^\\/\s]+[\\/][A-Za-z]\$)" + _SEP_HOME
+    r"(?:(?:[A-Za-z]:|/mnt/[A-Za-z]|(?:(?<![/:])/+|(?<=:)/(?!/)|(?<=://)/+)[A-Za-z]"
+    r"|[\\/]{2}[^\\/\s]+[\\/][A-Za-z]\$)" + _SEP_HOME
     + r"|[\\/]{1,2})(?:Users|Documents and Settings)" + _SEP_HOME + _COMPONENTE +
     r"|/home" + _SEP_HOME + _COMPONENTE +
     r"|/root(?![\w.\-~])"
@@ -276,19 +280,29 @@ def _tareas_del_asunto(asunto):
 # fijas: sin renombres (un renombre cuenta como borrado + alta), myers, sin diff ni textconv externos,
 # submódulos siempre contados, sin color ni firmas, el umbral de binarios por defecto, sin
 # `diff.relative`, con el commit raíz y la salida en UTF-8.
+# Sin red ni comandos de la config local, tampoco en las llamadas sobre la raíz (que sí la leen): ninguna
+# pela ni lee objetos (`rev-parse --verify HEAD` solo lee la ref; `^{commit}` se pela en la vista, que no
+# tiene remoto); `GIT_NO_LAZY_FETCH=1` (2.45+) corta la descarga diferida de un clon parcial y
+# `GIT_ALLOW_PROTOCOL=none` (anterior a 2.40) no permite ningún transporte, por encima de cualquier
+# `protocol.*.allow` del repo, antes de lanzar `core.sshCommand`, `ext::` o un remote-helper;
+# `core.fsmonitor=false` por línea de órdenes manda sobre la config del repo. Las llamadas sobre la raíz
+# (`rev-parse --git-dir`, `--verify HEAD`, `--git-path objects`, `--show-object-format`,
+# `--is-shallow-repository`) no leen el índice ni lanzan hooks, pager, editor ni credenciales.
 _GIT_FIJO = ("--no-replace-objects", "-c", "core.quotepath=false", "-c", "i18n.logOutputEncoding=UTF-8",
              "-c", "log.showRoot=true", "-c", "diff.relative=false", "-c", f"core.attributesFile={os.devnull}",
-             "-c", "core.bigFileThreshold=512m", "-c", "color.ui=never")
+             "-c", "core.bigFileThreshold=512m", "-c", "color.ui=never", "-c", "core.fsmonitor=false")
 _LOG_FIJO = ("--no-merges", "--reverse", "--no-renames", "--diff-algorithm=myers", "--no-ext-diff",
              "--no-textconv", "--ignore-submodules=none", "--no-color", "--no-show-signature",
              "--format=%x1e%H%x1f%s", "--shortstat")
 _ENV_GIT = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_ATTR_NOSYSTEM": "1",
-            "GIT_NO_REPLACE_OBJECTS": "1", "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C"}
+            "GIT_NO_REPLACE_OBJECTS": "1", "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C",
+            "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "none"}
 SUPERFICIAL = "clon superficial: la historia está recortada y el diff saldría incompleto (git fetch --unshallow)"
 OTRO_PROPIETARIO = ("repositorio de otro propietario (safe.directory): git no lo abre si no lo declaras seguro "
                     "(git config --global --add safe.directory <ruta>)")
 PARCIAL = "clon parcial: faltan objetos y no se descargan (un clon completo o git fetch --refetch los trae)"
 ANTIGUO = "git demasiado antiguo (requiere 2.40+)"
+NO_RECONOCIBLE = "versión de git no reconocible (`git version` no dice mayor.menor)"
 SIN_REPO = "sin repositorio git o sin commits"
 
 
@@ -313,14 +327,26 @@ def _version_git():
     return (int(m[1]), int(m[2])) if m else None
 
 
+def _verdadero(valor):
+    """Booleano de git (`git_env_bool`): `true`/`yes`/`on` o un entero distinto de 0; ausente o vacío, falso."""
+    v = (valor or "").strip().lower()
+    if v in ("true", "yes", "on"):
+        return True
+    try:
+        return int(v, 0) != 0
+    except ValueError:
+        return False
+
+
 def _safe_directory():
     """Valores de `safe.directory` de la config de sistema y global del USUARIO (los ámbitos en que git la
-    respeta), en ese orden. Es la ÚNICA clave que se lee de su config y solo decide si se abre un
+    respeta; la de sistema no, si `GIT_CONFIG_NOSYSTEM` es verdadero), en ese orden. Es la ÚNICA clave que se lee de su config y solo decide si se abre un
     repositorio de otro propietario: el resto de su config sigue fuera de las cifras."""
     env = {k: v for k, v in os.environ.items() if k.upper() not in ("GIT_DIR", "GIT_WORK_TREE")}
     env["LC_ALL"] = "C"
     valores = []
-    for ambito in ("--system", "--global"):
+    # con `GIT_CONFIG_NOSYSTEM` verdadero su git no lee la config de sistema: tampoco se lee aquí
+    for ambito in ("--global",) if _verdadero(os.environ.get("GIT_CONFIG_NOSYSTEM")) else ("--system", "--global"):
         r = subprocess.run(["git", "config", "-z", "--includes", ambito, "--get-all", "safe.directory"],
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, env=env)
         if r.returncode == 0:
@@ -342,17 +368,15 @@ def _seguro(root):
 def _log_en_vista(root, seguro=()):
     """`git log` de HEAD leyendo del repositorio solo sus objetos (ver la lista blanca de arriba).
     Devuelve el `CompletedProcess` del log, o el motivo VERDADERO si no se puede: sin repositorio o
-    commits, git sin `--path-format`/`--attr-source`, clon parcial (faltan objetos: la vista no tiene
+    commits, git sin `--attr-source`, clon parcial (faltan objetos: la vista no tiene
     remoto, así que nada se descarga) u otro fallo del log."""
-    head = _git(root, *seguro, "rev-parse", "--verify", "-q", "HEAD^{commit}")
+    head = _git(root, *seguro, "rev-parse", "--verify", "-q", "HEAD")     # solo la ref: no lee el objeto
     objetos = _git(root, *seguro, "rev-parse", "--path-format=absolute", "--git-path", "objects")
     formato = _git(root, *seguro, "rev-parse", "--show-object-format")
     if head.returncode or objetos.returncode or formato.returncode:
         return SIN_REPO
     ruta_objetos = objetos.stdout.strip()
-    if ruta_objetos.startswith("--"):          # git < 2.31 devuelve la opción desconocida tal cual
-        return ANTIGUO
-    sha = head.stdout.strip()
+    parcial = any(Path(ruta_objetos, "pack").glob("*.promisor"))
     vista = tempfile.mkdtemp(prefix="export-cases-git-")
     try:
         # `--template=` vacío: ni la plantilla compilada en git (p. ej. un `info/attributes`) entra en la vista
@@ -360,6 +384,10 @@ def _log_en_vista(root, seguro=()):
                 ".").returncode:
             return "no se pudo preparar la vista de git"
         env = _entorno_git(GIT_DIR=vista, GIT_OBJECT_DIRECTORY=ruta_objetos)
+        pelado = _git(vista, "rev-parse", "--verify", "-q", head.stdout.strip() + "^{commit}", env=env)
+        if pelado.returncode:
+            return PARCIAL if parcial else SIN_REPO
+        sha = pelado.stdout.strip()
         r = _git(vista, f"--attr-source={sha}", "log", *_LOG_FIJO, sha, env=env)
     finally:
         shutil.rmtree(vista, ignore_errors=True)
@@ -367,7 +395,7 @@ def _log_en_vista(root, seguro=()):
         return r
     if "attr-source" in r.stderr or "unknown option" in r.stderr:
         return ANTIGUO
-    if any(Path(ruta_objetos, "pack").glob("*.promisor")):
+    if parcial:
         return PARCIAL
     return "git log no pudo leer la historia de HEAD"
 
@@ -379,7 +407,9 @@ def _commits_git(root):
         return None, "sin git en esta máquina"
     try:
         version = _version_git()
-        if version is None or version < (2, 40):
+        if version is None:
+            return None, NO_RECONOCIBLE
+        if version < (2, 40):
             return None, ANTIGUO
         seguro = _seguro(root)
         if isinstance(seguro, str):
