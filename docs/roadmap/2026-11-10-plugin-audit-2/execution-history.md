@@ -3442,3 +3442,25 @@ Evidencia (2026-12-04; inventario en `testing/t35-fusion.md`): foto previa `test
 SHA-256 del bloque: `692bb631ef4dd9bf918a5e17778a6b73118f9906a6e8f5090036424bbc15129e`.
 
 **Fix1 (revisión de dos lentes, intento 1: gaps 1 y 3)** — clave `plugin-audit-2/T-35-fix1`. RED: `tests/installer.test.mjs` «reinstalling {opencode,codex} retires owned pieces…» 2 fallos (`reinstall must retire …/skills/retired-skill/SKILL.md`) · 2026-12-04. GREEN 572c8bc: `retirarObsoletos` borra lo propio con bytes registrados que el bundle ya no trae y poda carpetas; lo editado se conserva con aviso; doc en `INSTALL.md` ES/EN. Dos tests de prompts legados pasan a esperar esa retirada. `--diet-check`: 2 reescrituras en `roadmap-dashboard` (nombraban `/roadmap-metrics`). IA fix1: 0.55h (medido).
+
+## Archivado 2026-12-07 — Revisión de dos lentes — intento 1: Fase 6 (T-36, T-39) — cierres del roadmap y captura de SessionEnd ante un atasco (T-36, T-39) (bytes sin cambios)
+
+SHA-256 del bloque: `ed064d5014ba8d0819d0e999a21aed228bcbb77e0616832ccbdcda319a30a798`.
+
+## Revisión de dos lentes — intento 1: Fase 6 (T-36, T-39) — cierres del roadmap y captura de SessionEnd ante un atasco (T-36, T-39)
+
+**Veredicto del plugin**: gaps (T-39)
+
+Lentes: A+B+C (Opus, contexto fresco; C la lanza el orquestador porque T-39 guarda en disco envelopes de sesión, aunque `review-lens-select --base 7e42284` da C y D `false`). `scope-check --base 7e42284` → exit 0 (26 ficheros, 0 fuera). Diff `7e42284..a7c8ed8`; el trabajo de T-36 entró en el GREEN de T-39 (`0972baf`) por el índice compartido y se traza en `279fdd7` (A: no rompe ningún criterio). T-36: `retro-gate` exit 0 en las 12, `ledger-lint` exit 0, `roadmap-sync --check` 0 desfases, mediana de CALIBRATION igual (531798.5, 6) y ningún parser roto (A y B). T-39: RED `683376c` con 4 fallos por assert; diff cubierto al 100 % (68/68 líneas, A con 525 tests de journal y hooks); el gate por fichero da 84,0 % por código anterior al diff. Resultado: 1 Critical, 2 Important, 6 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Critical | El pendiente solo se crea en la primera captura del proyecto: después el fsync atascado ocurre en `outbox._escribir_atomico`, que lo convierte en `OSError('unsafe outbox publication')`, y la comparación `str(error) == 'journal_io_deadline'` no casa; el cierre se pierde como antes. Los 9 tests parten de una cola sin inicializar (B, reproducido) | T-39 | corregido (fix1, `93b4c54`; detalle `testing/t39-fix1.md`) | `agent-kits/shared/journal-capture.py:362`; `agent-kits/shared/outbox.py:333` |
+| 2 | Important | En Claude Code el lanzador mata al hijo de SessionEnd a los 0,8 s (4,3 s como máximo) y en Codex a los 2,2 s: el plazo de 5 s nunca llega y no queda pendiente ni aviso; los tests llaman a `capture_end` sin el lanzador. T-39 no lleva la línea `Runtimes` de la puerta común (A) | T-39 | corregido (fix1, `93b4c54`; detalle `testing/t39-fix1.md`) | `agent-kits/shared/journal-capture.py:362`; `hooks/run-hook.mjs:13-33`; `tasks.md:35` |
+| 3 | Important | Un pendiente truncado, vacío o que no es nuestro (directorio, enlace) se da por guardado y nunca se recupera: `replay` lo descarta sin aviso y `status` lo cuenta por nombre, así que `/doctor` avisa para siempre con un remedio que no lo arregla (B y C; CWE-59/367) | T-39 | corregido (fix1, `93b4c54`; detalle `testing/t39-fix1.md`) | `agent-kits/shared/journal-capture.py:335-336`; `agent-kits/shared/journal.py:675,1116` |
+| 4 | Minor | Un atasco tras publicar el envelope deja envelope y pendiente: el arranque siguiente avisa «de vuelta en la cola» de un cierre que nunca faltó (B) | T-39 | corregido (fix1, `93b4c54`; detalle `testing/t39-fix1.md`) | `agent-kits/shared/journal.py` (rama `vueltas += 1`) |
+| 5 | Minor | La reposición de pendientes corre antes del bucle que respeta `budget_ms` y `max_n`: 200 pendientes → 24,66 s con `budget_ms=1` (C; CWE-400) | T-39 | corregido (fix1, `93b4c54`; detalle `testing/t39-fix1.md`) | `agent-kits/shared/journal.py:542,669-686` |
+| 6 | Minor | La retro agrupada contaba 3 intentos en audit-remediation (tiene 4 continuaciones más: 24 intentos, media ≈ 3,4) y 24 iniciativas fuera de alcance en vez de 25 (A) | T-36 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `docs/roadmap/RETRO-2026-12-07-agrupada.md:25,34,53` |
+| 7 | Minor | T-36 no tiene código y no llevaba `TDD n/a` con `tdd: true` (A) | T-36 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (T-36) |
+| 8 | Minor | El gate de cobertura por fichero da 84,0 % (< 90) por código de `journal.py` y `journal-capture.py` anterior al diff; las líneas del diff, 100 % | T-39 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `skills/unit-tests/scripts/coverage-gate.py` |
+| 9 | Minor | `_transcripts_permitidos_root` abarca todo `~/.claude/projects`: un envelope plantado puede nombrar una sesión de otro proyecto (previo al diff; C) | T-39 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) (previo) | `agent-kits/shared/journal.py` |
