@@ -55,11 +55,23 @@ RENAMED_FILES_A1 = [
     'agent-kits/shared/test_guardrail_tabla_de_envoltorios_y_punto_fijo_corpus.py',
     'agent-kits/shared/test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py',
 ]
+# T-45 tanda A2: el resto de `agent-kits/` (journal, ledger, medidor, brief, conocimiento; mapa en `renombrado.md`)
+RENAMED_FILES_A2 = [
+    'agent-kits/shared/test_journal_presupuesto_por_proceso_de_la_captura.py',
+    'agent-kits/shared/test_journal_plazo_desde_el_arranque_del_proceso.py',
+    'agent-kits/shared/test_journal_espera_minima_desde_la_primera_espera_real.py',
+]
+CLEAN_A2 = ['agent-kits/knowledge-curator/test_curator_gate.py'] + [f'agent-kits/shared/{name}.py' for name in (
+    'test_git_verification', 'test_journal', 'test_knowledge_index_canonico', 'test_knowledge_schema',
+    'test_ledger_archive', 'test_ledger_write_transitions', 'test_local_read', 'test_local_state', 'test_model_tier',
+    'test_plan_review_feedback', 'test_plan_review_feedback_cleanup', 'test_plan_review_feedback_contract',
+    'test_progress_report', 'test_redact', 'test_scope_check', 'test_skill_index', 'test_task_brief',
+    'test_usage_meter', 'test_usage_meter_runtimes', 'test_usage_meter_task_states', 'test_work_resume')]
 FULLY_CLEAN = RENAMED_FILES + ['tests/test_hook_network_egress.py'] + [
     'agent-kits/shared/test_roadmap_sync.py',
     'agent-kits/shared/test_doctor.py',
     'agent-kits/shared/test_guardrail_check.py',
-] + RENAMED_FILES_A1
+] + RENAMED_FILES_A1 + RENAMED_FILES_A2 + CLEAN_A2
 
 # citas de CONTRACTS que siguen con nombre histórico porque su puerta las elige por nombre: ninguna desde
 # plugin-audit-2 T-32 (la familia `-k t10` era la de la arista E24, retirada con la captura de casos en vivo)
