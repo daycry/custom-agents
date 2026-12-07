@@ -1242,9 +1242,9 @@ TDD n/a: T-36 solo cambia documentos del roadmap (retros, CALIBRATION, estados e
 
 - **Descripción**: Hay 6 candidatos en `docs/knowledge/candidates/pending/`: `knowledge-curator` (único que aprueba o rechaza, `curator-gate.py`) los resuelve, revisa la memoria aprobada que cita Kwipu o Graphiti (PAT-001, LES-018 y otras) y propone el ADR que sustituye a ADR-020 y ADR-021.
 - **Changelog**: Memoria pendiente resuelta.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3h · real —
-- **Tiempo IA (ejec.)**: est. 0.7h · real —
+- **Tiempo IA (ejec.)**: est. 0.7h · real 0.47h (duración medida de las dos pasadas de knowledge-curator)
 - **Dependencias**: T-08, T-09, T-10
 - **Archivos**: `docs/knowledge/candidates/pending/*`, `docs/knowledge/approved/**`, `docs/knowledge/README.md`
 - **Verificación**:
@@ -1252,8 +1252,10 @@ TDD n/a: T-36 solo cambia documentos del roadmap (retros, CALIBRATION, estados e
   - `python agent-kits/knowledge-curator/curator-gate.py` (ver `--help`) por candidato → exit 0 en los aprobados
 
 **Criterios de aceptación**
-- [ ] Cada candidato tiene decisión escrita.
-- [ ] El índice `docs/knowledge/README.md` incluye los aprobados.
+- [x] Cada candidato tiene decisión escrita.
+- [x] El índice `docs/knowledge/README.md` incluye los aprobados.
+- **Evidencia** (2026-12-07; `docs/knowledge/` es local y no se versiona): dos pasadas de `knowledge-curator` (opus). Había 12 candidatos, no 6. Se aprobaron 8 (GOT-025..027 y ADR-025..029) y 4 quedaron «pide cambios» con motivo y pregunta para el usuario en `needs_changes/` (panel D-A1, panel I-10, prefiltro de ADR-023 y revisión de ADR-007). En la segunda pasada se aprobó custom-agents.ADR-030 (Kairos sustituye a Kwipu y Graphiti; sucesor de ADR-020 y ADR-021). `curator-gate.py` y `knowledge-curation.py apply` dieron exit 0 en los 9 aprobados; `ls docs/knowledge/candidates/pending | wc -l` → 0. PAT-001, PAT-002, GOT-013 y LES-018..020 citan Kwipu o Graphiti y siguen vigentes: se anotan en el índice. `docs/knowledge/README.md` pasa a +24 filas; `knowledge-index.py` exit 0.
+TDD n/a: T-37 solo cura memoria local (`docs/knowledge/`, no versionada); no hay código que probar · 2026-12-07.
 
 ### T-39 — Captura de SessionEnd que no se pierde sin aviso ante un atasco de E/S (hallazgo de la revisión 8, gap 15)
 
@@ -1508,11 +1510,11 @@ Lentes: A+B+C (Opus, contexto fresco; C la lanza el orquestador porque T-39 guar
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Critical | El pendiente solo se crea en la primera captura del proyecto: después el fsync atascado ocurre en `outbox._escribir_atomico`, que lo convierte en `OSError('unsafe outbox publication')`, y la comparación `str(error) == 'journal_io_deadline'` no casa; el cierre se pierde como antes. Los 9 tests parten de una cola sin inicializar (B, reproducido) | T-39 | pendiente (fix1) | `agent-kits/shared/journal-capture.py:362`; `agent-kits/shared/outbox.py:333` |
-| 2 | Important | En Claude Code el lanzador mata al hijo de SessionEnd a los 0,8 s (4,3 s como máximo) y en Codex a los 2,2 s: el plazo de 5 s nunca llega y no queda pendiente ni aviso; los tests llaman a `capture_end` sin el lanzador. T-39 no lleva la línea `Runtimes` de la puerta común (A) | T-39 | pendiente (fix1) | `agent-kits/shared/journal-capture.py:362`; `hooks/run-hook.mjs:13-33`; `tasks.md:35` |
-| 3 | Important | Un pendiente truncado, vacío o que no es nuestro (directorio, enlace) se da por guardado y nunca se recupera: `replay` lo descarta sin aviso y `status` lo cuenta por nombre, así que `/doctor` avisa para siempre con un remedio que no lo arregla (B y C; CWE-59/367) | T-39 | pendiente (fix1) | `agent-kits/shared/journal-capture.py:335-336`; `agent-kits/shared/journal.py:675,1116` |
-| 4 | Minor | Un atasco tras publicar el envelope deja envelope y pendiente: el arranque siguiente avisa «de vuelta en la cola» de un cierre que nunca faltó (B) | T-39 | pendiente (fix1) | `agent-kits/shared/journal.py` (rama `vueltas += 1`) |
-| 5 | Minor | La reposición de pendientes corre antes del bucle que respeta `budget_ms` y `max_n`: 200 pendientes → 24,66 s con `budget_ms=1` (C; CWE-400) | T-39 | pendiente (fix1) | `agent-kits/shared/journal.py:542,669-686` |
+| 1 | Critical | El pendiente solo se crea en la primera captura del proyecto: después el fsync atascado ocurre en `outbox._escribir_atomico`, que lo convierte en `OSError('unsafe outbox publication')`, y la comparación `str(error) == 'journal_io_deadline'` no casa; el cierre se pierde como antes. Los 9 tests parten de una cola sin inicializar (B, reproducido) | T-39 | corregido (fix1, `93b4c54`; detalle `testing/t39-fix1.md`) | `agent-kits/shared/journal-capture.py:362`; `agent-kits/shared/outbox.py:333` |
+| 2 | Important | En Claude Code el lanzador mata al hijo de SessionEnd a los 0,8 s (4,3 s como máximo) y en Codex a los 2,2 s: el plazo de 5 s nunca llega y no queda pendiente ni aviso; los tests llaman a `capture_end` sin el lanzador. T-39 no lleva la línea `Runtimes` de la puerta común (A) | T-39 | corregido (fix1, `93b4c54`; detalle `testing/t39-fix1.md`) | `agent-kits/shared/journal-capture.py:362`; `hooks/run-hook.mjs:13-33`; `tasks.md:35` |
+| 3 | Important | Un pendiente truncado, vacío o que no es nuestro (directorio, enlace) se da por guardado y nunca se recupera: `replay` lo descarta sin aviso y `status` lo cuenta por nombre, así que `/doctor` avisa para siempre con un remedio que no lo arregla (B y C; CWE-59/367) | T-39 | corregido (fix1, `93b4c54`; detalle `testing/t39-fix1.md`) | `agent-kits/shared/journal-capture.py:335-336`; `agent-kits/shared/journal.py:675,1116` |
+| 4 | Minor | Un atasco tras publicar el envelope deja envelope y pendiente: el arranque siguiente avisa «de vuelta en la cola» de un cierre que nunca faltó (B) | T-39 | corregido (fix1, `93b4c54`; detalle `testing/t39-fix1.md`) | `agent-kits/shared/journal.py` (rama `vueltas += 1`) |
+| 5 | Minor | La reposición de pendientes corre antes del bucle que respeta `budget_ms` y `max_n`: 200 pendientes → 24,66 s con `budget_ms=1` (C; CWE-400) | T-39 | corregido (fix1, `93b4c54`; detalle `testing/t39-fix1.md`) | `agent-kits/shared/journal.py:542,669-686` |
 | 6 | Minor | La retro agrupada contaba 3 intentos en audit-remediation (tiene 4 continuaciones más: 24 intentos, media ≈ 3,4) y 24 iniciativas fuera de alcance en vez de 25 (A) | T-36 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `docs/roadmap/RETRO-2026-12-07-agrupada.md:25,34,53` |
 | 7 | Minor | T-36 no tiene código y no llevaba `TDD n/a` con `tdd: true` (A) | T-36 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (T-36) |
 | 8 | Minor | El gate de cobertura por fichero da 84,0 % (< 90) por código de `journal.py` y `journal-capture.py` anterior al diff; las líneas del diff, 100 % | T-39 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `skills/unit-tests/scripts/coverage-gate.py` |
