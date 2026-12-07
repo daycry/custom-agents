@@ -1454,3 +1454,343 @@ Queda fuera del patrón y sin renombrar (no casa con `HISTORY`): `test_gap_a01_�
 | `test_fix2_campos_internos_de_tasks_invalidos_exit2` | `test_campos_internos_de_tasks_invalidos_exit2` |
 | `test_fix2_contracts_describe_exit_real_de_usage_meter` | `test_contracts_describe_exit_real_de_usage_meter` |
 | `test_fix2_numeros_de_config_invalidos_exit2` | `test_numeros_de_config_invalidos_exit2` |
+
+## T-45 tanda D
+
+Fecha: 2026-12-07 · Rama `feat/plugin-audit-2` · base de la tanda `ac28b47`. La puerta de nombres (`tests/test_test_names_by_behaviour.py`) deja las listas por tanda (`FULLY_CLEAN`, `RENAMED_FILES_*`, `CLEAN_*`) y recorre TODO `tests/`, `agent-kits/`, `skills/` y `evals/` (sin `fixtures/`): 285 ficheros `test_*.py` y sus funciones, 38 `.mjs` y sus 406 títulos `test(…)`/`it(…)`/`describe(…)` (el título se lee con todas sus piezas literales, también los construidos con `+` o plantilla). `ALLOWED_HISTORY` (lista blanca con motivo) queda vacía. `HISTORY` caza además `gap` con letra y dígitos (`gap_a01`, `gap_i2_10`, `gapT10`, `gaps_1_2`), `gap` con una sola letra (`gap_b`), `fix` con letra (`fix3b`, `fix18d`) y `fase2fix2`; sin falsos positivos en `a_gap_is_reported`, `the_gap_between_runs`, `gaps_are_listed`, `fixes_are_counted`, `fixed_width_rows`, `intento_1` ni `fase_cerrada`.
+
+Renombrado puro: 142 títulos Node en 15 ficheros (`installer.test.mjs` 95, `console-live` 9, `opencode-plugin` 9, `opencode-realpath-*` 8, `process-tree-windows-sweep` 5 y el resto; el mensaje del commit GREEN dice 93 para `installer`: la cifra buena es 95), 10 ficheros `.mjs` y 42 funciones Python en 10 ficheros. Títulos Node: 406 antes y 406 después (recuento estático con el lector de la puerta, fichero a fichero, y `node --test` de los 17 ficheros tocados con el mismo número de tests que antes). Nodos de pytest (`tests agent-kits/shared agent-kits/knowledge-curator skills`): 15.040 antes; 15.071 después = +38 de la puerta (25 → 63), +3 del linter y −10 del test parametrizado que pasa al linter (uno por agente).
+
+Commits: RED `89dadba` (la puerta general falla por aserción: 188 nombres), GREEN `7a949e6`; linter: RED `78e8015`, GREEN `a0b5566`. `rename_only.py 89dadba 7a949e6` → 10 ficheros de test puros (el único no puro es la propia puerta). En los `.mjs` solo cambia la cadena del título; excepción por forma: en `tests/artifact-dom-security.test.mjs` el título era `'F001 '+view.id+…` y queda `view.id+…` (se quita la pieza literal entera, no se deja `''+`). Fuera de los tests: el comentario de `tests/codex-staging-isolated-home.test.mjs` que citaba `mkdir-p-fix19.test.mjs`. Ninguna referencia en `package.json`, CI, CONTRACTS ni docs (`node --test tests/*.test.mjs` usa el glob; el único `--test-name-pattern` del repo, en `tests/opencode-plugin.test.mjs`, apunta a un título sin historia).
+
+Citas de `docs/agents/CONTRACTS.md` (Minor 4-6 del intento 2 de T-30): el extractor lee dentro de cada tramo entre comillas invertidas `test_x`, `test_x*` (prefijo), `test_x[param]` (cita su test base), `ruta.py::test_x`, `-k test_x` y `-k "test_x or test_y"`, con mayúsculas (`test_CLAUDE_…`); una ruta `tests/test_x.py` no es una cita. `_defined_tests` recorre también `evals/`, y un `--test-name-pattern` citado tiene que casar con algún título Node. `HISTORY` se aplica a las citas sin el `*` y a cada palabra de los selectores `-k`. Cada caso con su test. CONTRACTS: 0 citas sin resolver y ningún selector histórico; E18 elige por fichero y `::` con nombres de conducta (tanda C) y E24 está retirada (no tiene selector).
+
+Fuera del patrón y sin renombrar (no casan `HISTORY` ni el criterio, que nombra iniciativa, fase, `fixN`, `gapN` y `T-NN`): etiquetas opacas de hallazgo en 162 funciones de 48 ficheros (`test_r11_…`, `test_review_b23_b1_…`, `test_N01_…`, `test_fila14_…`, `test_c1_…`, `test_139_…`, `test_diferencial12_…`/`limite15`/`paridad6`…), 5 ficheros (`test_guardrail_differential7.py`, `test_native_guard_failclosed7.py`, `test_native_guard_parity9.py`, `test_native_guard_scan8.py`, `test_knowledge_portability_review_fixes.py`) y 15 títulos Node (`R1 …`, `B6 …`, `B12: …`, `(D-A1)`…). Un patrón general de «letra(s) + dígitos» chocaría con `v1`/`v2`, `x4`, `utf8`, `sha256`, `cp1252`, `e2e`; se recomienda una tanda propia que las renombre a mano y amplíe `HISTORY` con las familias concretas.
+
+### Ficheros
+
+| Antes | Después |
+|---|---|
+| `tests/codex-staging-fix19.test.mjs` | `tests/codex-staging-isolated-home.test.mjs` |
+| `tests/install-promover-fix24.test.mjs` | `tests/install-codex-entry-promotion.test.mjs` |
+| `tests/mkdir-p-fix19.test.mjs` | `tests/mkdir-p-through-links.test.mjs` |
+| `tests/native-guard-adapter-fix8.test.mjs` | `tests/native-guard-adapter-real-path-location.test.mjs` |
+| `tests/native-guard-adapter-fix9.test.mjs` | `tests/native-guard-adapter-realpath-cache.test.mjs` |
+| `tests/opencode-realpath-fix10.test.mjs` | `tests/opencode-realpath-no-fail-open.test.mjs` |
+| `tests/opencode-realpath-fix11.test.mjs` | `tests/opencode-realpath-indeterminate.test.mjs` |
+| `tests/process-tree-fix17.test.mjs` | `tests/process-tree-identity-and-deadlines.test.mjs` |
+| `tests/process-tree-fix18.test.mjs` | `tests/process-tree-windows-sweep.test.mjs` |
+| `tests/process-tree-fix24.test.mjs` | `tests/process-tree-taskkill-failure.test.mjs` |
+
+### Funciones
+
+`tests/test_agent_activity_tail.py` (3)
+
+| Antes | Después |
+|---|---|
+| `test_fix18d_el_camino_caliente_no_lee_ni_lista_bajo_el_cerrojo` | `test_el_camino_caliente_no_lee_ni_lista_bajo_el_cerrojo` |
+| `test_fix18d_si_cambia_el_propietario_entre_la_validacion_y_el_cerrojo_se_revalida_dentro` | `test_si_cambia_el_propietario_entre_la_validacion_y_el_cerrojo_se_revalida_dentro` |
+| `test_fix18d_un_opt_out_entre_la_validacion_y_el_cerrojo_impide_la_escritura` | `test_un_opt_out_entre_la_validacion_y_el_cerrojo_impide_la_escritura` |
+
+`tests/test_integration_decoupling.py` (3)
+
+| Antes | Después |
+|---|---|
+| `test_gap_a01_confluence_skill_map_respects_constitution` | `test_confluence_skill_map_respects_constitution` |
+| `test_gap_a02_documenter_contract_has_no_direct_provider_callback` | `test_documenter_contract_has_no_direct_provider_callback` |
+| `test_gap_a03_core_outputs_degrade_without_optional_presentation_modules` | `test_core_outputs_degrade_without_optional_presentation_modules` |
+
+`tests/test_native_guardrail_dispatch.py` (1)
+
+| Antes | Después |
+|---|---|
+| `test_fix3b_changelog_y_docs_dicen_que_commit_gpgsign_solo_vale_verdadero` | `test_changelog_y_docs_dicen_que_commit_gpgsign_solo_vale_verdadero` |
+
+`tests/test_panel_review_server.py` (1)
+
+| Antes | Después |
+|---|---|
+| `test_gap_b1_c1_http_comments_do_not_reveal_tokens_or_poison_state` | `test_http_comments_do_not_reveal_tokens_or_poison_state` |
+
+`tests/test_sync_write_gate.py` (2)
+
+| Antes | Después |
+|---|---|
+| `test_fase2fix2_forma_con_igual_y_cadenas_de_ordenes_no_evaden_la_puerta` | `test_forma_con_igual_y_cadenas_de_ordenes_no_evaden_la_puerta` |
+| `test_fase2fix2_controles_negativos_de_la_cadena` | `test_la_solo_lectura_con_igual_encadenada_o_comentada_sigue_permitida` |
+
+`agent-kits/shared/test_doctor.py` (21)
+
+| Antes | Después |
+|---|---|
+| `test_gap_b1_un_alta_de_otro_proyecto_no_registra_esta_raiz` | `test_un_alta_de_otro_proyecto_no_registra_esta_raiz` |
+| `test_gap_b1_el_alta_de_ESTE_proyecto_si_cuenta_y_dice_su_scope_real` | `test_el_alta_de_ESTE_proyecto_si_cuenta_y_dice_su_scope_real` |
+| `test_gap_b3_otro_marketplace_no_influye_ni_para_bien_ni_para_mal` | `test_otro_marketplace_no_influye_ni_para_bien_ni_para_mal` |
+| `test_gap_a3_un_false_del_scope_que_manda_gana_a_cualquier_alta` | `test_un_false_del_scope_que_manda_gana_a_cualquier_alta` |
+| `test_gap_a3_el_scope_project_manda_sobre_el_de_usuario` | `test_el_scope_project_manda_sobre_el_de_usuario` |
+| `test_gap_a4_con_el_registro_en_error_los_hooks_no_pueden_salir_en_verde` | `test_con_el_registro_en_error_los_hooks_no_pueden_salir_en_verde` |
+| `test_gap_b7_en_enabled_plugins_solo_true_habilita` | `test_en_enabled_plugins_solo_true_habilita` |
+| `test_gap_b6_el_json_trae_modo_y_registro_tambien_sin_raiz` | `test_el_json_trae_modo_y_registro_tambien_sin_raiz` |
+| `test_gap_a2_codex_y_opencode_tienen_su_fila_de_registro` | `test_codex_y_opencode_tienen_su_fila_de_registro` |
+| `test_gap_i2_1_el_apagado_en_settings_local_manda_sobre_el_alta_de_user_y_de_project` | `test_el_apagado_en_settings_local_manda_sobre_el_alta_de_user_y_de_project` |
+| `test_gap_i2_1_el_alta_en_settings_local_gana_al_false_del_settings_compartido` | `test_el_alta_en_settings_local_gana_al_false_del_settings_compartido` |
+| `test_gap_i2_1_managed_settings_manda_sobre_todos_los_demas` | `test_managed_settings_manda_sobre_todos_los_demas` |
+| `test_gap_i2_1_sin_managed_settings_la_ruta_es_una_cadena_y_no_estorba` | `test_sin_managed_settings_la_ruta_es_una_cadena_y_no_estorba` |
+| `test_gap_i2_2_un_project_path_que_no_es_cadena_no_tumba_el_doctor` | `test_un_project_path_que_no_es_cadena_no_tumba_el_doctor` |
+| `test_gap_i2_6_local_es_scope_de_proyecto_y_un_scope_desconocido_no_cuenta` | `test_local_es_scope_de_proyecto_y_un_scope_desconocido_no_cuenta` |
+| `test_gap_i2_7_la_misma_carpeta_por_un_enlace_casa` | `test_la_misma_carpeta_por_un_enlace_casa` |
+| `test_gap_i2_10_el_mismo_settings_por_dos_caminos_se_cuenta_una_vez` | `test_el_mismo_settings_por_dos_caminos_se_cuenta_una_vez` |
+| `test_gap_i2_5_la_fila_de_codex_mira_la_clave_que_escribe_el_instalador` | `test_la_fila_de_codex_mira_la_clave_que_escribe_el_instalador` |
+| `test_gap_i2_11_la_fila_informativa_de_codex_nombra_lo_detectado` | `test_la_fila_informativa_de_codex_nombra_lo_detectado` |
+| `test_gap_i2_3_el_alta_de_opencode_se_compara_por_ruta_resuelta_no_por_nombre` | `test_el_alta_de_opencode_se_compara_por_ruta_resuelta_no_por_nombre` |
+| `test_gap_i2_8_un_opencode_json_ilegible_se_distingue_de_uno_ausente` | `test_un_opencode_json_ilegible_se_distingue_de_uno_ausente` |
+
+`agent-kits/shared/test_guardrail_check.py` (2)
+
+| Antes | Después |
+|---|---|
+| `test_fix3b_commit_gpgsign_solo_con_valor_verdadero` | `test_commit_gpgsign_solo_con_valor_verdadero` |
+| `test_fix3b_commit_gpgsign_verdadero_permitido` | `test_commit_gpgsign_verdadero_permitido` |
+
+`agent-kits/shared/test_guardrail_envoltorios_xargs_y_salida_de_rama.py` (4)
+
+| Antes | Después |
+|---|---|
+| `test_gaps_1_2_la_forma_exacta_no_vale_si_bash_la_lee_distinto` | `test_la_forma_exacta_no_vale_si_bash_la_lee_distinto` |
+| `test_gaps_7_9_envoltorios_con_el_valor_de_la_opcion_separado` | `test_envoltorios_con_el_valor_de_la_opcion_separado` |
+| `test_gaps_5_6_regresiones_del_tokenizador` | `test_el_tokenizador_deniega_las_formas_que_antes_dejaba_pasar` |
+| `test_gaps_5_6_lo_que_ya_se_leia_bien_sigue_igual` | `test_el_tokenizador_sigue_permitiendo_lo_que_ya_leia_bien` |
+
+`agent-kits/shared/test_knowledge_index_canonico.py` (3)
+
+| Antes | Después |
+|---|---|
+| `test_gapT10_comentario_en_medio_de_lista_de_bloque_no_trunca` | `test_comentario_en_medio_de_lista_de_bloque_no_trunca` |
+| `test_gapT10_item_vacio_en_medio_de_lista_de_bloque_no_trunca` | `test_item_vacio_en_medio_de_lista_de_bloque_no_trunca` |
+| `test_gapT10_realpath_de_la_carpeta_base_se_calcula_una_vez_por_carpeta` | `test_realpath_de_la_carpeta_base_se_calcula_una_vez_por_carpeta` |
+
+`agent-kits/shared/test_plan_review.py` (2)
+
+| Antes | Después |
+|---|---|
+| `test_gap_b1_c1_sanitized_plan_is_redacted_before_display` | `test_sanitized_plan_is_redacted_before_display` |
+| `test_gap_b1_c1_comment_roundtrip_keeps_receipts_readable` | `test_comment_roundtrip_keeps_receipts_readable` |
+
+### Títulos Node
+
+`tests/artifact-dom-security.test.mjs` (1)
+
+| Antes | Después |
+|---|---|
+| F001    metadata : remote metadata stays literal and cannot run handlers |   metadata : remote metadata stays literal and cannot run handlers |
+
+`tests/codex-query-deadline.test.mjs` (1)
+
+| Antes | Después |
+|---|---|
+| Codex state: a slow worker start does not consume the native query budget (fix16, gap 21) | Codex state: a slow worker start does not consume the native query budget |
+
+`tests/console-live.test.mjs` (9)
+
+| Antes | Después |
+|---|---|
+| f4fix1 gap 6: a poll with a new message only inserts that message | a poll with a new message only inserts that message |
+| f4fix1 gap 6: an unchanged list is not touched and a dropped node is the only removal | an unchanged list is not touched and a dropped node is the only removal |
+| f4fix1 gap 6: only the new assistant messages are announced, once | only the new assistant messages are announced, once |
+| f4fix1 gap 6: the log is not a live region and a separate one carries the news | the log is not a live region and a separate one carries the news |
+| f4fix2 gap 3: a streamed answer is announced as it grows, never only its first fragment | a streamed answer is announced as it grows, never only its first fragment |
+| f4fix2 gap 3: an empty first fragment does not hide the answer | an empty first fragment does not hide the answer |
+| T-40 fix1 gap 2: Activity renders a transition and keeps its row on an unchanged poll | Activity renders a transition and keeps its row on an unchanged poll |
+| T-40 fix2 gap 5: transition-only polling replaces one leading panel with the newest 20 rows | transition-only polling replaces one leading panel with the newest 20 rows |
+| T-40 fix3 gap 2: new activity keeps the unchanged transitions panel | new activity keeps the unchanged transitions panel |
+
+`tests/hook-budget.test.mjs` (1)
+
+| Antes | Después |
+|---|---|
+| hook budget: the cleanup confirmation is 10 s only for OpenCode informational hooks (fix16, gap 22); guard and the other runtimes keep 500 ms | hook budget: the cleanup confirmation is 10 s only for OpenCode informational hooks; guard and the other runtimes keep 500 ms |
+
+`tests/install-auth.test.mjs` (2)
+
+| Antes | Después |
+|---|---|
+| H-11 a linked trust anchor (HOME or dotfile) is resolved, not rejected | a linked trust anchor (HOME or dotfile) is resolved, not rejected |
+| H-11 a link below the anchor keeps failing with a dedicated error | a link below the anchor keeps failing with a dedicated error |
+
+`tests/install-codex-entry-promotion.test.mjs` (3)
+
+| Antes | Después |
+|---|---|
+| gap 14: si fallan el rename a destino Y la vuelta atras, la entrada anterior se conserva | si fallan el rename a destino Y la vuelta atras, la entrada anterior se conserva |
+| gap 17: en el mismo volumen se mueve por rename, sin copiar | en el mismo volumen se mueve por rename, sin copiar |
+| gap 17: si el rename no es posible (otro volumen), se copia como respaldo | si el rename no es posible (otro volumen), se copia como respaldo |
+
+`tests/installer.test.mjs` (95)
+
+| Antes | Después |
+|---|---|
+| gap B: concurrent edits after the first profile checkpoint survive reinstall | concurrent edits after the first profile checkpoint survive reinstall |
+| gap D: a complete profile writes bounded manifest checkpoints | a complete profile writes bounded manifest checkpoints |
+| gap B02: an aborted upgrade can retry without adopting or orphaning unchanged old files | an aborted upgrade can retry without adopting or orphaning unchanged old files |
+| gap B02: SIGTERM during module retirement keeps ownership and resumes the selected profile | SIGTERM during module retirement keeps ownership and resumes the selected profile |
+| gap 1: un JSON del registro que no parsea es un ERROR, no una excusa para sustituirlo | un JSON del registro que no parsea es un ERROR, no una excusa para sustituirlo |
+| gap 1: el BOM se tolera al leer y se conserva al escribir | el BOM se tolera al leer y se conserva al escribir |
+| gap 1: leerJsonEstricto y ponerRutaEstricta fallan donde el `\|\| {}` tragaba | leerJsonEstricto y ponerRutaEstricta fallan donde el `\|\| {}` tragaba |
+| gap 2: con el layout de npm (shim sin extensión + .cmd) se elige el .cmd, nunca el shim | con el layout de npm (shim sin extensión + .cmd) se elige el .cmd, nunca el shim |
+| gap 2: un `claude` que solo es shim degrada al respaldo diciéndolo, no revienta | un `claude` que solo es shim degrada al respaldo diciéndolo, no revienta |
+| gap 3: `./mi-clon` es una ruta, no un repo de GitHub | `./mi-clon` es una ruta, no un repo de GitHub |
+| gap 4: instalar como plugin encima de un `--mode copy` no deja huérfanos | instalar como plugin encima de un `--mode copy` no deja huérfanos |
+| gap 4: sin `-y`, el bundle previo no se borra: se avisa con el comando | sin `-y`, el bundle previo no se borra: se avisa con el comando |
+| gap 4: `status`/`uninstall` miran los dos nombres de manifiesto | `status`/`uninstall` miran los dos nombres de manifiesto |
+| gap 5: si un paso revienta, queda un manifiesto `incompleto` que uninstall acepta | si un paso revienta, queda un manifiesto `incompleto` que uninstall acepta |
+| gap 6: desinstalar no borra directorios vacíos que no son nuestros | desinstalar no borra directorios vacíos que no son nuestros |
+| gap 7: el marketplace del usuario NO se borra sin permiso; --force-marketplace lo permite | el marketplace del usuario NO se borra sin permiso; --force-marketplace lo permite |
+| gap 5 (fix15): ${senal} al instalador con una CLI colgada mata al instalador y a su grupo en menos de 3 s | ${senal} al instalador con una CLI colgada mata al instalador y a su grupo en menos de 3 s |
+| gap 8: una CLI colgada no bloquea el instalador (timeout) y se dice qué se está ejecutando | una CLI colgada no bloquea el instalador (timeout) y se dice qué se está ejecutando |
+| gap 8: el timeout por defecto son 120 s y se cambia por entorno | el timeout por defecto son 120 s y se cambia por entorno |
+| gap 9: las filas del menú se recortan al ancho de la terminal (una fila, una línea física) | las filas del menú se recortan al ancho de la terminal (una fila, una línea física) |
+| gap 20: Enter sin marcar nada no es «no he detectado ningún proveedor» | Enter sin marcar nada no es «no he detectado ningún proveedor» |
+| gap 10: si `stdout.write` revienta a media tecla, el modo raw y el cursor vuelven | si `stdout.write` revienta a media tecla, el modo raw y el cursor vuelven |
+| gap 11: la cabecera de tabla se compara normalizada (comillas y espacios) | la cabecera de tabla se compara normalizada (comillas y espacios) |
+| gap 11: un `[[tabla]]` con ese nombre es un error, no algo que tocar a ciegas | un `[[tabla]]` con ese nombre es un error, no algo que tocar a ciegas |
+| gap 17: la clave no cae dentro de un array ni de una cadena multilínea | la clave no cae dentro de un array ni de una cadena multilínea |
+| gap 18: al cambiar el valor se conserva el comentario de la línea | al cambiar el valor se conserva el comentario de la línea |
+| gap 16: desinstalar no RE-CREA la tabla que el usuario había borrado | desinstalar no RE-CREA la tabla que el usuario había borrado |
+| gap 14: un `%VAR%` en un argumento llega literal, no expandido | un `%VAR%` en un argumento llega literal, no expandido |
+| gap 15: los avisos acumulados se imprimen aunque el paso siguiente reviente | los avisos acumulados se imprimen aunque el paso siguiente reviente |
+| gap 19: un fichero del registro que YA existía se conserva (con su `version`) | un fichero del registro que YA existía se conserva (con su `version`) |
+| gap B-1: una clave con punto se modifica DONDE está, no se duplica la tabla | una clave con punto se modifica DONDE está, no se duplica la tabla |
+| gap B-1: una tabla en línea se edita DENTRO de las llaves | una tabla en línea se edita DENTRO de las llaves |
+| gap B-1: instalar sobre una clave con punto deja un config.toml que PARSEA | instalar sobre una clave con punto deja un config.toml que PARSEA |
+| gap B-1: instalar sobre una tabla en línea deja un config.toml que PARSEA | instalar sobre una tabla en línea deja un config.toml que PARSEA |
+| gap B-1: si la tabla NO está declarada, se crea la cabecera (comportamiento de siempre) | si la tabla NO está declarada, se crea la cabecera (comportamiento de siempre) |
+| gap B-1: lo que no se puede editar con seguridad es error del paso y NO toca el fichero | lo que no se puede editar con seguridad es error del paso y NO toca el fichero |
+| gap B-1: partirAsignacion lee claves con `@`, puntos y comillas | partirAsignacion lee claves con `@`, puntos y comillas |
+| gap B-2/B-13: un manifiesto autenticado de copy sin `files` avisa y NO impide instalar los demás | un manifiesto autenticado de copy sin `files` avisa y NO impide instalar los demás |
+| gap B-13: un manifiesto de copy ILEGIBLE se avisa con su ruta, no se ignora en silencio | un manifiesto de copy ILEGIBLE se avisa con su ruta, no se ignora en silencio |
+| gap B-3: dos fallos seguidos no pierden el registro del primero (nada de plugin fantasma) | dos fallos seguidos no pierden el registro del primero (nada de plugin fantasma) |
+| gap B-3: fusionarRegistro une sin duplicar y conserva `creado` | fusionarRegistro une sin duplicar y conserva `creado` |
+| gap B-4: matar el instalador a mitad de la copia deja manifiesto; uninstall no deja huérfanos | matar el instalador a mitad de la copia deja manifiesto; uninstall no deja huérfanos |
+| gap B-4: los manejadores de señal se ponen al empezar y se sueltan al terminar | los manejadores de señal se ponen al empezar y se sueltan al terminar |
+| gap B-5: una extensión que `correr()` no lanza es `no-ejecutable`, no `si` | una extensión que `correr()` no lanza es `no-ejecutable`, no `si` |
+| gap B-5: con un `claude.ps1` en el PATH se usa el respaldo, no se intenta lanzar | con un `claude.ps1` en el PATH se usa el respaldo, no se intenta lanzar |
+| gap B-6: se recorre en el ORDEN de PATHEXT, que es el del intérprete de comandos | se recorre en el ORDEN de PATHEXT, que es el del intérprete de comandos |
+| gap B-7: un fichero del registro VACÍO que ya existía es un error, no un `{}` | un fichero del registro VACÍO que ya existía es un error, no un `{}` |
+| gap B-7: un fichero que NO existe se crea (y no quedan temporales de la escritura atómica) | un fichero que NO existe se crea (y no quedan temporales de la escritura atómica) |
+| gap B-8: al migrar de copy a plugin, un fichero EDITADO por el usuario no se borra | al migrar de copy a plugin, un fichero EDITADO por el usuario no se borra |
+| gap A-1/B-10: uninstall retires the project instance and preserves populated shared caches | uninstall retires the project instance and preserves populated shared caches |
+| gap A-1/B-10: prefijoComun no se sube por encima de lo razonable | prefijoComun no se sube por encima de lo razonable |
+| gap B-9: una ruta acabada en barra invertida no se come el argumento siguiente | una ruta acabada en barra invertida no se come el argumento siguiente |
+| gap B-11: un timeout que no es un entero > 0 avisa y cae al defecto | un timeout que no es un entero > 0 avisa y cae al defecto |
+| gap B-12: al expirar se mata el ÁRBOL y el mensaje dice cómo subir el timeout | al expirar se mata el ÁRBOL y el mensaje dice cómo subir el timeout |
+| gap I3-1: forma «${forma.nombre}» — dos pasadas y uninstall dejan el TOML sano | forma «${forma.nombre}» — dos pasadas y uninstall dejan el TOML sano |
+| gap I3-1: `features.hooks` con [features.web] declarado cae en features, no en features.web | `features.hooks` con [features.web] declarado cae en features, no en features.web |
+| gap I3-1: la post-condicion NO escribe si la clave no habria quedado unica | la post-condicion NO escribe si la clave no habria quedado unica |
+| gap I3-1: instalar de verdad sobre la sub-tabla implicita — dos pasadas y uninstall | instalar de verdad sobre la sub-tabla implicita — dos pasadas y uninstall |
+| gap I3-2: con el destino abierto por otro proceso se escribe igual, y se dice | con el destino abierto por otro proceso se escribe igual, y se dice |
+| gap I3-3: el rename no puede cambiarle los permisos al fichero del usuario | el rename no puede cambiarle los permisos al fichero del usuario |
+| gap B-5: fusionar una lista sobre un valor del usuario no lo hace desaparecer | fusionar una lista sobre un valor del usuario no lo hace desaparecer |
+| gap A-3: leerRegistro mira TODOS los descriptores y un `false` explícito manda | leerRegistro mira TODOS los descriptores y un `false` explícito manda |
+| gap B-1: una entrada de `installed_plugins.json` solo vale para SU scope y SU proyecto | una entrada de `installed_plugins.json` solo vale para SU scope y SU proyecto |
+| gap B-2: instalado por la vía sin CLI en scope project, `status` lo ve (y el de otro proyecto, no) | instalado por la vía sin CLI en scope project, `status` lo ve (y el de otro proyecto, no) |
+| gap A-3: `status` dice que está APAGADO en vez de un «no» a secas | `status` dice que está APAGADO en vez de un «no» a secas |
+| gap I2-1: un `false` en `local` manda sobre el `true` de `project` y de `user` | un `false` en `local` manda sobre el `true` de `project` y de `user` |
+| gap I2-1: `status` ve el apagado de `.claude/settings.local.json` | `status` ve el apagado de `.claude/settings.local.json` |
+| gap I2-6: `local` es scope de proyecto (exige `projectPath`) y un scope raro no cuenta | `local` es scope de proyecto (exige `projectPath`) y un scope raro no cuenta |
+| gap I2-2/I2-7: `mismaRuta` no lanza con un valor que no es cadena y resuelve enlaces | `mismaRuta` no lanza con un valor que no es cadena y resuelve enlaces |
+| gap I2-4: los pasos `exec` se lanzan EN `--dir`, así que la CLI registra ese proyecto | los pasos `exec` se lanzan EN `--dir`, así que la CLI registra ese proyecto |
+| gap I2-4: ningún paso `exec` de ningún proveedor se queda sin `cwd` | ningún paso `exec` de ningún proveedor se queda sin `cwd` |
+| CA-12: uninstall (copy y plugin) nunca toca `.claude/journal/` — es estado, no payload del instalador | uninstall (copy y plugin) nunca toca `.claude/journal/` — es estado, no payload del instalador |
+| F3 installer parses an explicit consumer model config | installer parses an explicit consumer model config |
+| F3 native plan uses the projected model content and an explicit owned binding | native plan uses the projected model content and an explicit owned binding |
+| F3 a recorded unchanged model binding permits updating only the owned agent | a recorded unchanged model binding permits updating only the owned agent |
+| F3 explicit model config survives reinstall and clears through valid empty modelos | explicit model config survives reinstall and clears through valid empty modelos |
+| F3 invalid explicit model input fails before any installation writes | invalid explicit model input fails before any installation writes |
+| F3 Codex model binding lifecycle preserves global provider and consumer edits | Codex model binding lifecycle preserves global provider and consumer edits |
+| F3 Codex refuses a binding edited while native registration was running | Codex refuses a binding edited while native registration was running |
+| F3 Codex clears local selection and uninstalls its unchanged explicit binding | Codex clears local selection and uninstalls its unchanged explicit binding |
+| auditoría H-4: una CLI plantada en el directorio actual no se resuelve ni se ejecuta | una CLI plantada en el directorio actual no se resuelve ni se ejecuta |
+| auditoría H-9: un paso merge sobre JSON ilegible falla sin reescribir el fichero | un paso merge sobre JSON ilegible falla sin reescribir el fichero |
+| auditoría H-10: un manifiesto no verificable no impide desinstalar los demás proveedores | un manifiesto no verificable no impide desinstalar los demás proveedores |
+| auditoría H-11: un HOME enlazado y un dotfile enlazado no bloquean la instalación | un HOME enlazado y un dotfile enlazado no bloquean la instalación |
+| auditoría H-11: un enlace DENTRO del proyecto sigue rechazado, con un error propio | un enlace DENTRO del proyecto sigue rechazado, con un error propio |
+| auditoría H-13: desde un clon no se copian tests ni cachés de pytest (misma exclusión que npm) | desde un clon no se copian tests ni cachés de pytest (misma exclusión que npm) |
+| auditoría menor: avisa al escribir una ruta absoluta en configuración de proyecto compartida | avisa al escribir una ruta absoluta en configuración de proyecto compartida |
+| revisión intento 1 (gap 9): un manifiesto plugin no verificable no impide desinstalar la copy del mismo proveedor | un manifiesto plugin no verificable no impide desinstalar la copy del mismo proveedor |
+| revisión intento 1 (gap 10): correr no lanza el nombre pelado si la CLI no está en el PATH absoluto | correr no lanza el nombre pelado si la CLI no está en el PATH absoluto |
+| revisión intento 2 (C8): correr lanza las CLIs con NoDefaultCurrentDirectoryInExePath=1 | correr lanza las CLIs con NoDefaultCurrentDirectoryInExePath=1 |
+| fix16 (gap 11): Ctrl+C durante `codex plugin marketplace add` deja el manifiesto `incompleto` y uninstall lo encuentra | Ctrl+C durante `codex plugin marketplace add` deja el manifiesto `incompleto` y uninstall lo encuentra |
+| fix16 (gap 11): los restos `custom-agents-codex-*` de una ejecucion muerta se limpian al arrancar, sin seguir el enlace y sin tocar los de un instalador vivo | los restos `custom-agents-codex-*` de una ejecucion muerta se limpian al arrancar, sin seguir el enlace y sin tocar los de un instalador vivo |
+| fix16 (gap 11): la copia temporal del config.toml es solo del usuario (0600 en un directorio 0700) y lleva su marca de propietario | la copia temporal del config.toml es solo del usuario (0600 en un directorio 0700) y lleva su marca de propietario |
+| T-27 dentroDeRaiz es la unica comprobacion de raiz del instalador | dentroDeRaiz es la unica comprobacion de raiz del instalador |
+| T-27 OpenCode: el manifiesto de la instalacion es exactamente lo que crea y lo que retira la desinstalacion | OpenCode: el manifiesto de la instalacion es exactamente lo que crea y lo que retira la desinstalacion |
+
+`tests/native-guard-adapter-realpath-cache.test.mjs` (1)
+
+| Antes | Después |
+|---|---|
+| la ubicacion del plugin no se canoniza al cargar: pasa por la cache como las demas rutas (fix10) | la ubicacion del plugin no se canoniza al cargar: pasa por la cache como las demas rutas |
+
+`tests/opencode-plugin.test.mjs` (9)
+
+| Antes | Después |
+|---|---|
+| the cached context is invalidated by its signature, not by events (H-46) | the cached context is invalidated by its signature, not by events |
+| fix15 gap 13: activity events launch no handler  | activity events launch no handler  |
+| fix15 gap 13: with sesion.actividad true the activity handler is launched for events and tool calls | with sesion.actividad true the activity handler is launched for events and tool calls |
+| f4fix1 gap 3: the context survives real turn events when what it quotes did not change | the context survives real turn events when what it quotes did not change |
+| f4fix1 gap 11: a delegated session does not evict the parent context | a delegated session does not evict the parent context |
+| f4fix1 gap 10: a medium project tree still yields a reusable signature | a medium project tree still yields a reusable signature |
+| f4fix2 gap 6: a cache hit still drains a non-empty outbox, in the background | a cache hit still drains a non-empty outbox, in the background |
+| f4fix2 gap 7: the transient replay notice is not cached and the cost markers sign as present or absent | the transient replay notice is not cached and the cost markers sign as present or absent |
+| f4fix2 gaps 8 and 9: deep testing/ evidence and the confluence marker do not disable or invalidate the cache | deep testing/ evidence and the confluence marker do not disable or invalidate the cache |
+
+`tests/opencode-realpath-indeterminate.test.mjs` (4)
+
+| Antes | Después |
+|---|---|
+| fix11 gap 9: a failed first realpath and another path form still saves the own session | a failed first realpath and another path form still saves the own session |
+| fix11 gap 9: a failure on the session side only is also indeterminate | a failure on the session side only is also indeterminate |
+| fix11 gap 9: a path that does not exist (ENOENT) is a different project, not an indeterminate one | a path that does not exist (ENOENT) is a different project, not an indeterminate one |
+| fix11 gap 9: two existing different projects stay different when every realpath works | two existing different projects stay different when every realpath works |
+
+`tests/opencode-realpath-no-fail-open.test.mjs` (4)
+
+| Antes | Después |
+|---|---|
+| fix10 gap 2: a failed first realpath never leaves the project foreign for good | a failed first realpath never leaves the project foreign for good |
+| fix10 gap 2: equal paths still match when every realpath fails (union with resolve()) | equal paths still match when every realpath fails (union with resolve()) |
+| fix10 gap 3: a re-pointed link is followed once the cached entry expires | a re-pointed link is followed once the cached entry expires |
+| fix10 gap 4: a path that cannot be resolved costs one realpath per window | a path that cannot be resolved costs one realpath per window |
+
+`tests/process-tree-identity-and-deadlines.test.mjs` (3)
+
+| Antes | Después |
+|---|---|
+| Windows (fix17, gap 3): un proceso ANTERIOR al lanzamiento que cuelga del pid del arbol NO es un descendiente y sobrevive (pid reutilizado) | Windows: un proceso ANTERIOR al lanzamiento que cuelga del pid del arbol NO es un descendiente y sobrevive (pid reutilizado) |
+| Consulta nativa: codex colgado con un descendiente y un worker lento (+3 s) no deja huerfanos (gap 4) | Consulta nativa: codex colgado con un descendiente y un worker lento (+3 s) no deja huerfanos |
+| /doctor (fix18, gap 14): el arranque lento del helper se descuenta del plazo de la consulta y el total cabe en 10 s | /doctor: el arranque lento del helper se descuenta del plazo de la consulta y el total cabe en 10 s |
+
+`tests/process-tree-taskkill-failure.test.mjs` (2)
+
+| Antes | Después |
+|---|---|
+| Windows (fix24, gap 15): taskkill falla y la raiz ya murio -> el barrido va con rootAlive=false y un tope de fecha | Windows: taskkill falla y la raiz ya murio -> el barrido va con rootAlive=false y un tope de fecha |
+| Windows (fix24, gap 15): taskkill falla y la raiz sigue viva -> el barrido conserva rootAlive=true | Windows: taskkill falla y la raiz sigue viva -> el barrido conserva rootAlive=true |
+
+`tests/process-tree-windows-sweep.test.mjs` (5)
+
+| Antes | Después |
+|---|---|
+| Windows (fix18, gap 3): el barrido con la raiz MUERTA sobrevive al worker que sale y mata al descendiente huerfano | Windows: el barrido con la raiz MUERTA sobrevive al worker que sale y mata al descendiente huerfano |
+| Windows (fix18, gap 3): el barrido se lanza FUERA del job del worker (cmd /c start /b, detached) con -EncodedCommand y el pid ajeno no se mata | Windows: el barrido se lanza FUERA del job del worker (cmd /c start /b, detached) con -EncodedCommand y el pid ajeno no se mata |
+| Windows (fix18, gap 3): con la raiz VIVA se confia en taskkill /T: si acierta NO se lanza el barrido y si falla se cae a el | Windows: con la raiz VIVA se confia en taskkill /T: si acierta NO se lanza el barrido y si falla se cae a el |
+| Windows (fix18, gap 15): `correr(cmd, ["--version"])` no arranca un worker de node; una orden larga sigue con su worker | Windows: `correr(cmd, ["--version"])` no arranca un worker de node; una orden larga sigue con su worker |
+| Windows (fix18, gap 3): el proceso ajeno que reutiliza el pid de la raiz y su hijo sobreviven al barrido | Windows: el proceso ajeno que reutiliza el pid de la raiz y su hijo sobreviven al barrido |
+
+`tests/profile-delivery.test.mjs` (2)
+
+| Antes | Después |
+|---|---|
+| gap D: profile checkpoints scale with payload groups, not file count | profile checkpoints scale with payload groups, not file count |
+| gap B: a profile write revalidates ownership after preflight | a profile write revalidates ownership after preflight |

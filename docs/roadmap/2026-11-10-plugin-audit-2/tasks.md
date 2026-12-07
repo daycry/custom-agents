@@ -1420,6 +1420,11 @@ RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con Asse
 - **Evidencia tanda C**: (9aec6bd) 179 funciones en 33 ficheros de `tests/` y 8 ficheros renombrados; ya no queda ningún `.py` con nombre histórico; 1645 nodos antes y después; selector de E18 por fichero y `::` (45 → 45 nodos, los mismos con el mapa); `pytest -n 2` 559+1093 passed, serie 33 passed; `rename_only` puro salvo 2 docstrings con su propia ruta; lint 16→16 avisos; interop y ledger-lint exit 0; IA 0,3 h (medido).
 
 RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con AssertionError en `test_renamed_files_and_their_tests_name_no_history` (tanda C: los ficheros nuevos aún no existen) en 853b734 · 2026-12-07.
+- **Evidencia tanda D**: (7a949e6, a0b5566) puerta general sobre `tests/`, `agent-kits/`, `skills/` y `evals/` (285 `test_*.py` y 38 `.mjs`, `ALLOWED_HISTORY` vacía); 142 títulos Node, 10 ficheros `.mjs` y 42 funciones renombrados (406 títulos antes y después; `rename_only` puro en 10 ficheros); `HISTORY` caza gap/fix con letra; citas de CONTRACTS con `[param]`, `-k`, mayúsculas, `evals/` y `--test-name-pattern`; nodos 15040→15071 (+38 puerta, +3 linter, −10 movido); `pytest -n 2` 1303 passed, 3 skipped + serie 3 passed; `node --test` de 17 `.mjs` verde con los mismos tests; en Linux (imagen de CI, node 22) `node --test tests/*.test.mjs` 610 tests: 577 pass, 0 fail, 33 skipped, `installer.test.mjs` incluido; prosa medida en `testing/prosa.md` (109 ficheros y 651 aserciones; 107 pieza, 2 redacción, 1 invariante de clase al linter: `lint_agentes_sin_reglas_del_repo`); lint 16→16 avisos, evals 0 errores, interop y ledger-lint exit 0; IA 0,94 h (medido).
+
+RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con AssertionError en `test_no_test_file_function_or_node_title_names_its_history` (tanda D: 188 nombres con historia: títulos Node, ficheros .mjs y funciones gap/fix con letra) en 89dadba · 2026-12-07.
+
+RED: `python -m pytest -q tests/test_lint_plugin.py -k reglas_del_repo` falló con AssertionError en `test_un_agente_que_nombra_las_reglas_del_repo_es_error` y `test_ningun_agente_del_repo_nombra_las_reglas_del_repo` en 78e8015 · 2026-12-07.
 
 ## Historial archivado
 
