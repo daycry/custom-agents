@@ -67,11 +67,31 @@ CLEAN_A2 = ['agent-kits/knowledge-curator/test_curator_gate.py'] + [f'agent-kits
     'test_plan_review_feedback', 'test_plan_review_feedback_cleanup', 'test_plan_review_feedback_contract',
     'test_progress_report', 'test_redact', 'test_scope_check', 'test_skill_index', 'test_task_brief',
     'test_usage_meter', 'test_usage_meter_runtimes', 'test_usage_meter_task_states', 'test_work_resume')]
+# T-45 tanda B: `skills/` y los tests de panel, actividad, statusline y hooks (mapa en `renombrado.md`)
+RENAMED_FILES_B = [f'tests/{name}.py' for name in (
+    'test_panel_limpieza_de_la_exportacion_y_recorte_anonimizado',
+    'test_panel_api_servida_sin_datos_personales_y_rutas_cerradas',
+    'test_panel_saneado_servido_por_lista_blanca',
+    'test_panel_contrato_del_saneado_y_topes_tras_anonimizar',
+    'test_panel_memoria_saneado_cupos_y_cache',
+    'test_agent_activity_linea_cortada_sello_y_vista',
+    'test_agent_activity_prefijo_real_pliegues_y_firma_bajo_cerrojo',
+    'test_statusline_scan_lineal_bajo_el_tope')]
+CLEAN_B = [
+    'skills/adversarial-review/scripts/test_review_lens_select.py',
+    'skills/code-health/scripts/test_code_health.py',
+    'skills/jira-sync/scripts/test_jira_flow.py',
+    'skills/knowledge-services/scripts/test_knowledge_sync.py',
+] + [f'tests/{name}.py' for name in (
+    'test_panel_large_roadmaps', 'test_panel_memoria_ui', 'test_panel_console_perf', 'test_panel_inicio_ui',
+    'test_panel_server', 'test_plugin_panel', 'test_panel_data', 'test_panel_pages', 'test_agent_activity_tail',
+    'test_audit_console', 'test_control_center_http', 'test_statusline_cache', 'test_session_context',
+    'test_hook_processes', 'test_hooks_shell', 'test_hooks_config')]
 FULLY_CLEAN = RENAMED_FILES + ['tests/test_hook_network_egress.py'] + [
     'agent-kits/shared/test_roadmap_sync.py',
     'agent-kits/shared/test_doctor.py',
     'agent-kits/shared/test_guardrail_check.py',
-] + RENAMED_FILES_A1 + RENAMED_FILES_A2 + CLEAN_A2
+] + RENAMED_FILES_A1 + RENAMED_FILES_A2 + CLEAN_A2 + RENAMED_FILES_B + CLEAN_B
 
 # citas de CONTRACTS que siguen con nombre histórico porque su puerta las elige por nombre: ninguna desde
 # plugin-audit-2 T-32 (la familia `-k t10` era la de la arista E24, retirada con la captura de casos en vivo)
