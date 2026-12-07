@@ -3232,7 +3232,7 @@ def _texto_de_la_bitacora(proj):
     return "\n".join(p.read_text(encoding="utf-8") for p in sorted(carpeta.glob("*.md")) if p.name != "README.md")
 
 
-def test_t21_recover_huerfana_no_lleva_la_marca_de_iniciativa_vigente(tmp_path):
+def test_recover_huerfana_no_lleva_la_marca_de_iniciativa_vigente(tmp_path):
     """`recover` redacta la entrada AL RECUPERAR, cuando la iniciativa vigente puede ser otra distinta de la
     de la sesión: etiquetarla `regla_iniciativa: vigente` la citaría como historial de la equivocada."""
     proj, _ = proyecto(tmp_path, con_git=False)
@@ -3244,7 +3244,7 @@ def test_t21_recover_huerfana_no_lleva_la_marca_de_iniciativa_vigente(tmp_path):
 
 
 @pytest.mark.skipif(GIT is None, reason="sin git")
-def test_t21_draft_de_un_cierre_normal_conserva_la_marca(tmp_path):
+def test_draft_de_un_cierre_normal_conserva_la_marca(tmp_path):
     proj, _ = proyecto(tmp_path)
     assert journal.draft(str(proj), session_id="s-normal", reason="other")["regla_iniciativa"] == "vigente"
     assert "regla_iniciativa" not in journal.draft(str(proj), session_id="s-late", reason="orphan_recovery")

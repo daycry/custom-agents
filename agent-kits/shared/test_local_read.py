@@ -456,7 +456,7 @@ def test_file_change_after_read_is_reported_without_returning_stale_content(tmp_
 
 
 
-def test_fix3_root_behind_a_link_is_the_trust_anchor_and_below_links_stay_refused(tmp_path, reader):
+def test_root_behind_a_link_is_the_trust_anchor_and_below_links_stay_refused(tmp_path, reader):
     """Fase 2, revisión intento 3 (B): la raíz del proyecto se resuelve una vez (ancla de confianza,
     como el instalador); un enlace POR DEBAJO de ella sigue rechazado."""
     root = tmp_path / 'root'; (root / 'docs').mkdir(parents=True)

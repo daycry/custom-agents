@@ -514,7 +514,7 @@ def test_CA_14_cli_setup_id_prefix_exit_codes(tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)["escrito"] is True
 
 
-def test_fix1_3_mismo_nombre_no_ascii_en_rutas_distintas_da_valores_distintos(tmp_path):
+def test_mismo_nombre_no_ascii_en_rutas_distintas_da_valores_distintos(tmp_path):
     a = _proyecto(tmp_path / "uno", "知識")
     b = _proyecto(tmp_path / "dos", "知識")
     assert ks.proponer_id_prefix(a) != ks.proponer_id_prefix(b)
@@ -524,14 +524,14 @@ def test_fix1_3_mismo_nombre_no_ascii_en_rutas_distintas_da_valores_distintos(tm
     ("2048", "p-2048"), ("2024", "p-2024"), ("0x1f", "p-0x1f"), ("yes", "p-yes"), ("On", "p-on"),
     ("NULL", "p-null"), ("n", "p-n"), ("mi-proyecto", "mi-proyecto"),
 ])
-def test_fix1_2_la_propuesta_siempre_es_texto_en_yaml(tmp_path, carpeta, esperada):
+def test_la_propuesta_siempre_es_texto_en_yaml(tmp_path, carpeta, esperada):
     """#2: la propuesta es la clave que un backend externo puede escribir sin comillas: nunca un
     numero ni una palabra reservada de YAML 1.1 (antepone `p-`)."""
     root = _proyecto(tmp_path, carpeta)
     assert ks.proponer_id_prefix(root) == esperada
 
 
-def test_fix1_18_temporal_no_predecible_ni_sigue_lo_plantado(tmp_path):
+def test_temporal_no_predecible_ni_sigue_lo_plantado(tmp_path):
     """#18: el temporal era `taxonomy.json.<pid>.tmp`. Un directorio plantado con ese nombre hacia
     fallar la escritura; un enlace simbolico plantado desviaba la escritura a otro fichero."""
     root = _proyecto(tmp_path, "c", ks.default_taxonomy())
@@ -553,7 +553,7 @@ def test_fix1_18_temporal_no_predecible_ni_sigue_lo_plantado(tmp_path):
     assert not os.path.islink(ruta) and _leer_tax(root)["id_prefix"] == "otro-mas"
 
 
-def test_fix1_18_si_falla_el_reemplazo_no_quedan_temporales(tmp_path, monkeypatch):
+def test_si_falla_el_reemplazo_no_quedan_temporales(tmp_path, monkeypatch):
     root = _proyecto(tmp_path, "c", ks.default_taxonomy())
     d = os.path.dirname(os.path.join(root, ks.PROJECT_TAXONOMY_REL))
     antes = sorted(os.listdir(d))
@@ -570,15 +570,15 @@ def test_fix1_18_si_falla_el_reemplazo_no_quedan_temporales(tmp_path, monkeypatc
 # fix2 #24: `id_prefix_valido` aplica la regla del nombre de #2 (texto para YAML 1.1).
 @pytest.mark.parametrize("valor", ["2048", "0x1f", "0b101", "1abc", "yes", "No", "on", "true",
                                          "null", "y", "n", "off", "false"])
-def test_fix2_24_id_prefix_valido_rechaza_lo_que_yaml_no_lee_como_texto(valor):
+def test_id_prefix_valido_rechaza_lo_que_yaml_no_lee_como_texto(valor):
     assert not ks.id_prefix_valido(valor)
 
 
-def test_fix2_24_id_prefix_valido_admite_texto(tmp_path):
+def test_id_prefix_valido_admite_texto(tmp_path):
     assert ks.id_prefix_valido("abc-1") and ks.id_prefix_valido("p-2048") and ks.id_prefix_valido("yesno")
 
 
-def test_fix2_24_preparar_id_prefix_rechaza_un_id_prefix_numerico(tmp_path):
+def test_preparar_id_prefix_rechaza_un_id_prefix_numerico(tmp_path):
     salida = ks.preparar_id_prefix(str(tmp_path), id_prefix="2048", aplicar=True)
     assert salida["ok"] is False and salida["escrito"] is False and "YAML" in salida["error"]
     assert not (tmp_path / ".claude" / "knowledge-services" / "taxonomy.json").exists()
@@ -593,7 +593,7 @@ def test_CA_14_instalacion_nueva_guarda_el_id_prefix_y_nada_mas(tmp_path):
     assert guardado["backends"] == {}
 
 
-def test_fix1_3_carpetas_no_ascii_dan_id_prefix_distintos_estables_y_nunca_ca(tmp_path):
+def test_carpetas_no_ascii_dan_id_prefix_distintos_estables_y_nunca_ca(tmp_path):
     """#3: `知識` y `проект` compartian `ca` como `id_prefix`: se mezclaban sus identificadores."""
     a = _proyecto(tmp_path, "知識", ks.default_taxonomy())
     b = _proyecto(tmp_path, "проект", ks.default_taxonomy())

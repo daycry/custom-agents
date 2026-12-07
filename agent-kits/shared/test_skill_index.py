@@ -339,7 +339,7 @@ def test_exit_0_siempre_con_root_inexistente_y_cache_no_escribible(tmp_path):
 
 # ------------------------------------------------------------------ H-21 (auditoría 2026-11-09)
 
-def test_h21_indice_del_repo_prioriza_las_piezas_del_ciclo_dentro_del_tope():
+def test_indice_del_repo_prioriza_las_piezas_del_ciclo_dentro_del_tope():
     idx = si.construir(si.piezas(str(REPO)))
     lineas = idx["lineas"]
     for nombre in ("/setup", "/work-resume", "tdd", "unit-tests", "planner",
@@ -352,14 +352,14 @@ def test_h21_indice_del_repo_prioriza_las_piezas_del_ciclo_dentro_del_tope():
     assert "voice-profile" not in nombres, "una skill opcional no desplaza a las del ciclo"
 
 
-def test_h21_orden_de_prioridad_y_despues_alfabetico(tmp_path):
+def test_orden_de_prioridad_y_despues_alfabetico(tmp_path):
     ps = [("skill", nombre, "Algo concreto.", "", "") for nombre in ("zeta", "tdd", "alfa", "quick-implement")]
     lineas = si.construir(ps)["lineas"]
     skills = [l.split(" — ", 1)[0] for l in lineas[lineas.index("Skills:") + 1:]]
     assert skills == ["quick-implement", "tdd", "alfa", "zeta"]
 
 
-def test_h21_dev_json_con_bom_respeta_indice_false(tmp_path):
+def test_dev_json_con_bom_respeta_indice_false(tmp_path):
     root = plugin(tmp_path)
     proj = tmp_path / "proj"
     (proj / ".claude").mkdir(parents=True)
@@ -368,7 +368,7 @@ def test_h21_dev_json_con_bom_respeta_indice_false(tmp_path):
     assert run([], env) == (0, "", "")
 
 
-def test_fix1_a1_todos_los_agentes_y_los_comandos_del_ciclo_siempre_visibles():
+def test_todos_los_agentes_y_los_comandos_del_ciclo_siempre_visibles():
     """A1 (revisión fase 2): la cuota fija por grupo dejaba 5 agentes; se resumen las skills opcionales."""
     idx = si.construir(si.piezas(str(REPO)))
     lineas = idx["lineas"]
@@ -382,7 +382,7 @@ def test_fix1_a1_todos_los_agentes_y_los_comandos_del_ciclo_siempre_visibles():
 
 
 
-def test_fix2_a_m3_rama_proporcional_conserva_agentes_y_comandos_del_ciclo():
+def test_rama_proporcional_conserva_agentes_y_comandos_del_ciclo():
     """A-M3 (revisión fase 2 intento 2): con tantos agentes que la cuota fija no cabe, el reparto
     proporcional sigue mostrando los 10 agentes del plugin y los comandos clave."""
     reales = list(si.PRIORIDAD["agent"])
@@ -398,7 +398,7 @@ def test_fix2_a_m3_rama_proporcional_conserva_agentes_y_comandos_del_ciclo():
     assert idx["n_lineas"] <= si.LIMITE_LINEAS and idx["chars"] <= si.LIMITE_CHARS
 
 
-def test_fix2_a_m4_docstrings_sin_cesion_proporcional_del_ciclo():
+def test_docstrings_sin_cesion_proporcional_del_ciclo():
     fuente = (REPO / "agent-kits/shared/skill-index.py").read_text(encoding="utf-8")
     cupos = fuente[fuente.index("def _cupos"):][:900]
     assert "cede proporcionalmente" not in cupos
@@ -407,7 +407,7 @@ def test_fix2_a_m4_docstrings_sin_cesion_proporcional_del_ciclo():
 
 # --- plugin-audit-2 T-20: cabecera sola para el bloque de sesión de Claude Code ---
 @pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
-def test_t20_cabecera_sola_son_las_tres_lineas_de_cabecera_sin_listado(runtime):
+def test_cabecera_sola_son_las_tres_lineas_de_cabecera_sin_listado(runtime):
     texto = si.cabecera_sola(runtime)
     lineas = texto.splitlines()
     assert len(lineas) == 3 and lineas[0].startswith('Plugin custom-agents')
@@ -415,7 +415,7 @@ def test_t20_cabecera_sola_son_las_tres_lineas_de_cabecera_sin_listado(runtime):
     assert 'Skills:' not in texto and 'Comandos:' not in texto
 
 
-def test_t20_solo_cabecera_respeta_sesion_indice_false(tmp_path):
+def test_solo_cabecera_respeta_sesion_indice_false(tmp_path):
     proj = tmp_path / 'proj'
     (proj / '.claude').mkdir(parents=True)
     (proj / '.claude' / 'dev.json').write_text('{"sesion": {"indice": false}}', encoding='utf-8')
@@ -427,7 +427,7 @@ def test_t20_solo_cabecera_respeta_sesion_indice_false(tmp_path):
     assert rc == 0 and out.strip() == si.cabecera_sola('claude')
 
 
-def test_fix1_solo_cabecera_rechaza_json(tmp_path):
+def test_solo_cabecera_rechaza_json(tmp_path):
     rc, out, err = run(["--root", str(REPO), "--solo-cabecera", "--json"],
                        env_extra={"CLAUDE_PROJECT_DIR": str(tmp_path)})
     assert (rc, out) == (2, "")

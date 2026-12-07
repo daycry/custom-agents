@@ -78,7 +78,7 @@ def test_estado_tarea_busy_writer_is_nonblocking_and_next_handoff_recovers(ledge
     assert "- **Estado**: en-revision" in source(ledger)
 
 
-def test_fix1_gap3_parallel_close_and_start_preserve_both_markers(ledger):
+def test_parallel_close_and_start_preserve_both_markers(ledger):
     assert meter(ledger, "start", "T-01").returncode == 0
     # An isolated process stops at the actual handoff boundary. A second process
     # writes a different marker, then releases it. No timing assumptions.
@@ -107,7 +107,7 @@ sys.exit(meter.main(['close', '--artefacto', sys.argv[2], '--state', 'usage.json
     assert markers[first]["ultimoCierre"] and markers[first]["ledgerClose"] is True
 
 
-def test_fix2_gap7_start_reports_unsaved_marker_when_state_locked(ledger):
+def test_start_reports_unsaved_marker_when_state_locked(ledger):
     module = load_script(KIT / "usage-meter.py")
     path = ledger.parents[3] / "usage.json"
     with module._locked_state(path, []):
@@ -123,7 +123,7 @@ def test_fix2_gap7_start_reports_unsaved_marker_when_state_locked(ledger):
     assert f"{SLUG}/T-01" in json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_fix2_gap3_meter_handoff_avoids_second_interpreter(ledger, monkeypatch, capsys):
+def test_meter_handoff_avoids_second_interpreter(ledger, monkeypatch, capsys):
     module = load_script(KIT / "usage-meter.py")
     monkeypatch.chdir(ledger.parents[3])
 

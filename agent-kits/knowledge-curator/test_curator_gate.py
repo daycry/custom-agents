@@ -206,7 +206,7 @@ tags:
 """
 
 
-def test_ca10_utility_alto_sin_evidencia_sigue_sin_aprobar():
+def test_utility_alto_sin_evidencia_sigue_sin_aprobar():
     """CA-10 de `spec.md`: con `utility_scoring` activo, el score (`utility: 10`, el máximo) nunca
     decide un estado por sí solo — `curator-gate.py` ni siquiera lee `utility` (gap 147: no existe
     lógica alguna que lo use para saltarse la validación de evidencia), así que un candidato con
@@ -219,7 +219,7 @@ def test_ca10_utility_alto_sin_evidencia_sigue_sin_aprobar():
         assert any(e["campo"] == "evidencia" for e in veredicto["errores"])
 
 
-def test_ca10_utility_alto_con_evidencia_suficiente_aprueba_por_la_evidencia_no_por_el_score():
+def test_utility_alto_con_evidencia_suficiente_aprueba_por_la_evidencia_no_por_el_score():
     """Contraparte del mutante anterior: el mismo `utility: 10` con evidencia suficiente sí
     aprueba — pero por cumplir el contrato de evidencia, no porque el score decida nada (el campo
     `utility` es inerte para `curator-gate.py`, solo ordena la cola de revisión del Curator)."""

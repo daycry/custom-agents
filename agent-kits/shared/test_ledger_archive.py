@@ -513,7 +513,7 @@ def _split_fila_md_referencia(ln):
     return celdas
 
 
-def test_h36_bloques_revision_no_recorre_el_ledger_caracter_a_caracter(monkeypatch):
+def test_bloques_revision_no_recorre_el_ledger_caracter_a_caracter(monkeypatch):
     """H-36: `bloques_revision` enumeraba cada carácter del ledger dos veces por llamada (5,6 s con un
     ledger de 507 KB entre archive y lint); ahora indexa los saltos de línea con una búsqueda."""
     mod = _la_mod()
@@ -532,7 +532,7 @@ def test_h36_bloques_revision_no_recorre_el_ledger_caracter_a_caracter(monkeypat
     assert vistos[0] < len(texto) // 10, vistos[0]
 
 
-def test_h36_split_fila_md_trocea_sin_recorrer_cada_caracter():
+def test_split_fila_md_trocea_sin_recorrer_cada_caracter():
     """H-36: `split_fila_md` añadía cada carácter a una lista (3.112 llamadas, 2,3 s en el ledger de
     507 KB); ahora trocea por `` ` `` y por `|`. Se cuentan las llamadas a funciones nativas."""
     mod = _la_mod("ledger_archive_h36_split")
@@ -550,7 +550,7 @@ def test_h36_split_fila_md_trocea_sin_recorrer_cada_caracter():
     assert llamadas[0] < len(fila) // 4, (llamadas[0], len(fila))   # antes: una llamada por carácter
 
 
-def test_h36_mismas_secciones_y_bloques_en_todos_los_ledgers_del_repo():
+def test_mismas_secciones_y_bloques_en_todos_los_ledgers_del_repo():
     """La versión rápida devuelve exactamente lo mismo que la anterior en los ledgers reales."""
     mod = _la_mod("ledger_archive_h36_repo")
     vistos = 0
@@ -810,7 +810,7 @@ FC_GAPS_T02 = ("## Revisión de dos lentes — intento 3: Fase 1 (T-02) — veri
                "**Veredicto del plugin**: gaps (T-02)\n\n")
 
 
-def test_fase_cerrada_fix1_gap1_ultima_revision_con_gaps_no_se_archiva_y_el_lint_sigue_avisando():
+def test_fase_cerrada_ultima_revision_con_gaps_no_se_archiva_y_el_lint_sigue_avisando():
     """Caso T-23: última revisión con `Veredicto del plugin: gaps (T-02)` y la tarea `completado`
     con `Cerrada` a mano. La fase no se considera cerrada, el motivo sale en el informe y el aviso
     del lint sigue vivo (antes se archivaba como «aprobado» y el aviso desaparecía)."""
@@ -829,7 +829,7 @@ def test_fase_cerrada_fix1_gap1_ultima_revision_con_gaps_no_se_archiva_y_el_lint
         assert aviso in mod.lint(path)[1]
 
 
-def test_fase_cerrada_fix1_gap1_veredicto_del_puntero_sale_de_la_seccion_no_del_estado():
+def test_fase_cerrada_veredicto_del_puntero_sale_de_la_seccion_no_del_estado():
     """El puntero dice lo que dijo la última revisión (`limpio`/sin filas bloqueantes → aprobado),
     no lo que dice el campo Estado: una tarea `cancelado` con revisión limpia no cambia el texto."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -855,7 +855,7 @@ def _ledger_con_puntero(tmp, sha, historial, linea=None):
     return carpeta, os.path.join(carpeta, "tasks.md")
 
 
-def test_fase_cerrada_fix1_gap2_puntero_inventado_no_cuenta_como_veredicto():
+def test_fase_cerrada_puntero_inventado_no_cuenta_como_veredicto():
     mod = _lint_mod()
     jf = _jira_flow()
     # plugin-audit-2 T-26: task-brief ya no lleva copia del parser; usa el de ledger-lint.py (mismo kit).

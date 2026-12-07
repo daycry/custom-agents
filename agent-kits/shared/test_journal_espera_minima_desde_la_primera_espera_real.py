@@ -10,7 +10,7 @@ import re
 import pytest
 
 from test_journal import _reloj_inyectado, journal
-from test_journal_fix14 import _con_tmp_vivo
+from test_journal_presupuesto_por_proceso_de_la_captura import _con_tmp_vivo
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 

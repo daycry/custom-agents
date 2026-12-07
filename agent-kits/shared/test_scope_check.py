@@ -222,7 +222,7 @@ def test_master_como_principal_y_ledger_inexistente():
         assert r.returncode == 2 and "no existe" in r.stderr
 
 
-def test_fix1_doble_asterisco_cero_o_mas_directorios_y_asterisco_un_nivel():
+def test_doble_asterisco_cero_o_mas_directorios_y_asterisco_un_nivel():
     # (4) `notes/**/*.md` casa notes/x.md (cero directorios) y notes/a/b/c.md; `agents/*.md` NO cruza `/`
     with tempfile.TemporaryDirectory() as tmp:
         repo(tmp)
@@ -660,7 +660,7 @@ def test_criterio_prefijo_solo_en_frontera_de_palabra():
 
 # ------------------------------------------------- H-35 (auditoría 2026-11-09, T-16): isdir por patrón
 
-def test_h35_clasificar_consulta_el_disco_una_vez_por_patron(tmp_path, monkeypatch):
+def test_clasificar_consulta_el_disco_una_vez_por_patron(tmp_path, monkeypatch):
     """H-35: `casa()` hacía `os.path.isdir` por cada par fichero×patrón (1,9 s de 3,2 s en este repo);
     ahora una vez por patrón y pasada, con el mismo resultado."""
     mod = _mod()
@@ -685,7 +685,7 @@ def _avisos_con_glob_desproporcionado():
     return mod.avisos_de_exclusion(cambiados, [], quien, ["src/**"])
 
 
-def test_h49_every_warning_prints_its_own_remedy():
+def test_every_warning_prints_its_own_remedy():
     avisos = _avisos_con_glob_desproporcionado()
     assert len(avisos) == 2        # lista vacia + anchura del glob
     for aviso in avisos:
@@ -695,7 +695,7 @@ def test_h49_every_warning_prints_its_own_remedy():
         assert "gap important" in texto
 
 
-def test_h49_roles_do_not_repeat_the_remedy_the_script_prints():
+def test_roles_do_not_repeat_the_remedy_the_script_prints():
     from pathlib import Path
     raiz = Path(SCRIPT).resolve().parents[2]
     implementer = (raiz / "agents/implementer.md").read_text(encoding="utf-8")

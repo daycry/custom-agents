@@ -163,7 +163,7 @@ def test_cli_real_del_repo():
 
 
 @pytest.mark.parametrize("runtime,expected", [("codex", "qwen3:32b"), ("opencode", "ollama/qwen3:32b")])
-def test_f3_runtime_local_model_cli_keeps_provider_separate(plugin, runtime, expected):
+def test_runtime_local_model_cli_keeps_provider_separate(plugin, runtime, expected):
     """A consumer local id projects according to its native runtime, not Claude aliases."""
     import subprocess
     root, proj = plugin
@@ -182,7 +182,7 @@ def test_f3_runtime_local_model_cli_keeps_provider_separate(plugin, runtime, exp
     assert data["avisos"] == []
 
 
-def test_f3_claude_default_does_not_pass_a_local_id_to_agent_tool(plugin):
+def test_claude_default_does_not_pass_a_local_id_to_agent_tool(plugin):
     root, proj = plugin
     _dev(proj, {"modelos": {"architect": {"model": "ollama/qwen3:32b"}}})
     result = mt.resolver("architect", root=root, project=proj)
@@ -196,7 +196,7 @@ def test_f3_claude_default_does_not_pass_a_local_id_to_agent_tool(plugin):
     'ollama/model"quoted', "ollama/model with spaces", "ollama/model\nother",
     "ollama/../model", "ollama/model/../tag", "ollama/" + "x" * 260,
 ])
-def test_f3_unsafe_local_id_is_rejected_without_changing_the_native_model(plugin, model):
+def test_unsafe_local_id_is_rejected_without_changing_the_native_model(plugin, model):
     root, proj = plugin
     _dev(proj, {"modelos": {"architect": {"model": model}}})
     result = mt.resolver("architect", root=root, project=proj, runtime="codex")
@@ -206,7 +206,7 @@ def test_f3_unsafe_local_id_is_rejected_without_changing_the_native_model(plugin
 
 
 @pytest.mark.parametrize("runtime,expected", [("codex", "namespace/qwen3:32b"), ("opencode", "ollama/namespace/qwen3:32b")])
-def test_f3_namespaced_local_id_and_explicit_effort_survive_projection(plugin, runtime, expected):
+def test_namespaced_local_id_and_explicit_effort_survive_projection(plugin, runtime, expected):
     root, proj = plugin
     _dev(proj, {"modelos": {"architect": {"model": "ollama/namespace/qwen3:32b", "effort": "low"}}})
     result = mt.resolver("architect", root=root, project=proj, runtime=runtime)
@@ -216,7 +216,7 @@ def test_f3_namespaced_local_id_and_explicit_effort_survive_projection(plugin, r
 
 
 @pytest.mark.parametrize("runtime", ["codex", "opencode"])
-def test_f3_claude_alias_has_no_implicit_native_equivalent(plugin, runtime):
+def test_claude_alias_has_no_implicit_native_equivalent(plugin, runtime):
     root, proj = plugin
     _dev(proj, {"modelos": {"architect": {"model": "sonnet"}}})
     result = mt.resolver("architect", root=root, project=proj, runtime=runtime)

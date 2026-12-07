@@ -798,7 +798,7 @@ def test_state_corrupto_degrada_sin_crashear(entorno):
         assert rc == 0
 
 
-def test_fix1_state_ilegible_no_se_sobrescribe(entorno):
+def test_state_ilegible_no_se_sobrescribe(entorno):
     """Revisión intento 1 (gap 3): ilegible o raíz no objeto ≠ vacío. start/close no escriben y
     salen con exit 3 (la medición degrada: el ciclo sigue con estimación); status solo avisa."""
     _, tdir, state = entorno
@@ -814,7 +814,7 @@ def test_fix1_state_ilegible_no_se_sobrescribe(entorno):
         assert rc == 0 and res["marcadores"] == [] and res.get("avisos"), res
 
 
-def test_fix1_state_con_bom_conserva_marcadores(entorno):
+def test_state_con_bom_conserva_marcadores(entorno):
     _, tdir, state = entorno
     _write(tdir / "sesion.jsonl", [_rec("m1", inp=10)])
     previo = {"spec": {"version": 2, "inicio": "2026-11-09T00:00:00Z", "offsets": {}}}
@@ -1203,7 +1203,7 @@ def test_procedencia_cobertura_parcial_con_usage_no_numerico(entorno):
     assert res["fuente"] == "medido" and res["tokens_cobertura"] == "parcial"
 
 
-def test_fix3_status_marca_solo_el_estado_ilegible_como_fatal(entorno):
+def test_status_marca_solo_el_estado_ilegible_como_fatal(entorno):
     """Revisión intento 3 (B5): `status` distingue ilegible (start/close salen con 3) de marcador corrupto."""
     _, _tdir, state = entorno
     state.write_text("{ roto", encoding="utf-8")
@@ -1237,7 +1237,7 @@ def _cerrar(tdir, state, artefacto="a.md"):
                        "--transcript-dir", str(tdir)])[1]
 
 
-def test_h40_close_poda_los_offsets_de_transcripts_sin_cambios(entorno):
+def test_close_poda_los_offsets_de_transcripts_sin_cambios(entorno):
     """H-40: un marcador cerrado no guarda el tamaño de cada transcript antiguo (crecía sin límite:
     3,9 MB con ~120 marcadores); solo los ficheros tocados en la ventana, y re-cerrar mide igual."""
     _, tdir, state = entorno
@@ -1257,7 +1257,7 @@ def test_h40_close_poda_los_offsets_de_transcripts_sin_cambios(entorno):
     assert res2["revision_medicion"] == 2 and res2["ventana_id"] == res["ventana_id"]
 
 
-def test_h40_migracion_poda_los_marcadores_cerrados_existentes_sin_perder_la_medicion(entorno):
+def test_migracion_poda_los_marcadores_cerrados_existentes_sin_perder_la_medicion(entorno):
     """H-40: los marcadores ya cerrados con todos sus offsets se podan al siguiente start/close;
     los abiertos no se tocan y los campos de medición se conservan."""
     _, tdir, state = entorno
@@ -1291,7 +1291,7 @@ def test_h40_migracion_poda_los_marcadores_cerrados_existentes_sin_perder_la_med
 
 # ------------------------------------- revisión intento 1 (fase 3): B1 y D2 de la poda (T-13)
 
-def test_fix1_b1_un_timestamp_anidado_no_es_la_fecha_del_registro(entorno):
+def test_un_timestamp_anidado_no_es_la_fecha_del_registro(entorno):
     """B1: una línea JSON válida sin `timestamp` en la raíz (p. ej. `file-history-snapshot` con
     `snapshot.timestamp` de 20 minutos antes) no da fecha: se conserva el offset y re-cerrar mide
     lo mismo que con todos los offsets."""
@@ -1311,7 +1311,7 @@ def test_fix1_b1_un_timestamp_anidado_no_es_la_fecha_del_registro(entorno):
     assert _cerrar(tdir, state)["tokens_reales"]["entrada"] == 7
 
 
-def test_fix1_d2_la_migracion_abre_un_transcript_cada_vez_y_reintenta_tras_un_error(entorno, monkeypatch):
+def test_la_migracion_abre_un_transcript_cada_vez_y_reintenta_tras_un_error(entorno, monkeypatch):
     """D2: la migración dejaba abiertos todos los transcripts a la vez y, con un error de E/S
     (EMFILE), marcaba el marcador como podado y nunca lo reintentaba."""
     import builtins
@@ -1362,7 +1362,7 @@ import pytest as _pytest
 
 
 @_pytest.mark.parametrize("relleno_kib", [7.5, 30, 105])
-def test_fix2_b1_una_linea_larga_sin_fecha_en_la_raiz_no_da_la_anidada(entorno, relleno_kib):
+def test_una_linea_larga_sin_fecha_en_la_raiz_no_da_la_anidada(entorno, relleno_kib):
     """B1 (intento 2): si la cola de 4 KiB solo trae un trozo de la línea, la regex cogía el
     `snapshot.timestamp` anidado sin probar la cola de 64 KiB. Una línea que no se puede leer entera
     da None (se conserva el offset); nunca una regex sobre texto que puede ser anidado."""
@@ -1375,7 +1375,7 @@ def test_fix2_b1_una_linea_larga_sin_fecha_en_la_raiz_no_da_la_anidada(entorno, 
     assert um._ts_previo(f, f.stat().st_size) is None
 
 
-def test_fix2_b1_una_linea_larga_con_fecha_en_la_raiz_si_la_da(entorno):
+def test_una_linea_larga_con_fecha_en_la_raiz_si_la_da(entorno):
     _, tdir, _ = entorno
     ts = (datetime.now(timezone.utc) - timedelta(hours=2)).replace(microsecond=0)
     f = tdir / "sesion.jsonl"
@@ -1383,7 +1383,7 @@ def test_fix2_b1_una_linea_larga_con_fecha_en_la_raiz_si_la_da(entorno):
     assert um._ts_previo(f, f.stat().st_size) == ts
 
 
-def test_fix2_d_un_transcript_ilegible_no_se_reintenta_hasta_que_cambia(entorno, monkeypatch):
+def test_un_transcript_ilegible_no_se_reintenta_hasta_que_cambia(entorno, monkeypatch):
     """D (intento 2): un transcript que existe pero no se abre (EACCES, un directorio) hacía repetir
     la poda en cada start/close sin límite. Solo se reintenta si cambia su mtime."""
     import os as _os
@@ -1412,7 +1412,7 @@ def _marcador_viejo(tdir, nombre="t.jsonl"):
             "transcriptDir": str(tdir), "offsets": {nombre: 10}}
 
 
-def test_fix3_5_un_transcript_que_desaparece_tras_el_error_se_poda(entorno):
+def test_un_transcript_que_desaparece_tras_el_error_se_poda(entorno):
     """5: si el `stat` fallaba tras el error de lectura quedaba `poda_fallida=[clave, None]` y el
     fichero, que ya no existe, no se podaba nunca. Un fichero que no existe se descarta, como siempre."""
     _, tdir, _ = entorno
@@ -1426,7 +1426,7 @@ def test_fix3_5_un_transcript_que_desaparece_tras_el_error_se_poda(entorno):
     assert m["offsets_podados"] is True and m["offsets"] == {} and "poda_fallida" not in m
 
 
-def test_fix3_5_un_error_pasajero_en_un_transcript_viejo_tiene_tope(entorno):
+def test_un_error_pasajero_en_un_transcript_viejo_tiene_tope(entorno):
     """5: un error pasajero (EMFILE, un bloqueo de Windows) en un transcript que ya no cambia dejaba el
     marcador sin podar para siempre. Al tercer intento se poda conservando ese offset."""
     import errno

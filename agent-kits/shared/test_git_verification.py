@@ -105,7 +105,7 @@ ENV_CONFIG_NOW_DENIED = (
 
 @pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
 @pytest.mark.parametrize('command', ENV_CONFIG_NOW_DENIED)
-def test_fix2_any_git_config_environment_is_denied(runtime, command):
+def test_any_git_config_environment_is_denied(runtime, command):
     assert evaluate(command, runtime)['decision'] == 'deny'
 
 
@@ -176,7 +176,7 @@ def test_abbreviated_git_value_option_consumes_next_token(option):
 
 
 @pytest.mark.parametrize('option', ['--no-v', '--no-ver'])
-def test_fix2_ambiguous_git_verify_abbreviation_is_denied(option):
+def test_ambiguous_git_verify_abbreviation_is_denied(option):
     # Revisión intento 2: git rechaza un prefijo ambiguo; denegarlo de más es seguro.
     assert GUARD.check_git('git commit ' + option + ' -m x', None)
 
@@ -186,7 +186,7 @@ def test_literal_config_counter_with_long_leading_zero_prefix_is_supported():
                            'GIT_CONFIG_VALUE_0=alternate git commit -m x', None)
 
 
-def test_fix2_noncanonical_config_key_index_is_denied_by_design():
+def test_noncanonical_config_key_index_is_denied_by_design():
     assert GUARD.check_git('GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_00=core.hooksPath '
                            'GIT_CONFIG_VALUE_00=alternate git commit -m x', None)
 
@@ -222,7 +222,7 @@ def test_git_negated_negative_verify_option_restores_hooks(restore):
 
 
 @pytest.mark.parametrize('count', ['2147483648', '9999999999', '\u00a01', '1 ', '-1'])
-def test_fix2_invalid_git_config_counter_is_denied_by_design(count):
+def test_invalid_git_config_counter_is_denied_by_design(count):
     assert GUARD.check_git('GIT_CONFIG_COUNT="' + count + '" GIT_CONFIG_KEY_0=core.hooksPath '
                           'GIT_CONFIG_VALUE_0=alternate git commit -m x', None)
 

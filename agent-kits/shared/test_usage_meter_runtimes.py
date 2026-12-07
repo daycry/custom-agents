@@ -66,7 +66,7 @@ def codex_log(root, date, name, cwd, events, *, mtime="2026-11-20T10:00:00Z"):
     return path
 
 
-def test_fix3_gap4_codex_measures_window_and_project_without_duplicate_tokens(tmp_path, meter):
+def test_codex_measures_window_and_project_without_duplicate_tokens(tmp_path, meter):
     sessions = tmp_path / "sessions"
     meter("start", "codex", source=sessions)
     event = codex_usage(STAMP, 1100, 300, 100, 90, 1500)
@@ -85,7 +85,7 @@ def test_fix3_gap4_codex_measures_window_and_project_without_duplicate_tokens(tm
     assert receipt["medicion_persistida"]
 
 
-def test_fix3_gap4_codex_explicit_close_recovers_pre_fix_marker(tmp_path, meter, monkeypatch):
+def test_codex_explicit_close_recovers_pre_fix_marker(tmp_path, meter, monkeypatch):
     codex_home = tmp_path / "codex"
     monkeypatch.setenv("CODEX_HOME", str(codex_home))
     meter("start", None, source=tmp_path / "claude")
@@ -100,7 +100,7 @@ def test_fix3_gap4_codex_explicit_close_recovers_pre_fix_marker(tmp_path, meter,
 
 
 @pytest.mark.parametrize("thread_env", [False, True])
-def test_fix5_gap1_resumed_sessions(tmp_path, meter, monkeypatch, thread_env):
+def test_resumed_sessions(tmp_path, meter, monkeypatch, thread_env):
     sessions = tmp_path / "sessions"
     thread = "00000000-0000-0000-0000-000000000001"
     if thread_env:
@@ -143,7 +143,7 @@ def test_fix5_gap1_resumed_sessions(tmp_path, meter, monkeypatch, thread_env):
     assert opened.count(old) == 2 and opened.count(current) == 1
 
 
-def test_fix6_gap3_index_is_private_and_legacy_index_is_ignored(tmp_path, meter, private_cache):
+def test_index_is_private_and_legacy_index_is_ignored(tmp_path, meter, private_cache):
     meter("start", "codex", source=tmp_path / "sessions")
     assert not list(tmp_path.rglob("*.codex-index.json"))
     assert len(list(private_cache.rglob("*.codex-index.json"))) == 1
@@ -155,7 +155,7 @@ def test_fix6_gap3_index_is_private_and_legacy_index_is_ignored(tmp_path, meter,
     assert result.returncode == 0, result.stderr
 
 
-def test_fix6_gap3_prunes_expired_closed_index_and_preserves_repeat(tmp_path, meter, private_cache):
+def test_prunes_expired_closed_index_and_preserves_repeat(tmp_path, meter, private_cache):
     sessions = tmp_path / "sessions"
     cache = private_cache
     old = codex_log(sessions, "2026-11-20", "resumed", tmp_path,
@@ -181,7 +181,7 @@ def test_fix6_gap3_prunes_expired_closed_index_and_preserves_repeat(tmp_path, me
 
 @pytest.mark.parametrize("error", [RuntimeError, OSError, KeyError])
 @pytest.mark.parametrize("with_store", [True, False])
-def test_fix7_gap2_no_home_keeps_start_and_close_markers(tmp_path, meter, monkeypatch, error, with_store):
+def test_no_home_keeps_start_and_close_markers(tmp_path, meter, monkeypatch, error, with_store):
     def no_home(cls):
         raise error("home unavailable")
 
@@ -202,7 +202,7 @@ def test_fix7_gap2_no_home_keeps_start_and_close_markers(tmp_path, meter, monkey
     assert marker["ultimoCierre"] == END
 
 
-def test_fix7_gap4_prune_race_does_not_discard_new_index(tmp_path, meter, private_cache, monkeypatch):
+def test_prune_race_does_not_discard_new_index(tmp_path, meter, private_cache, monkeypatch):
     sessions = tmp_path / "sessions"
     meter("start", "codex", source=sessions)
     meter("close", "codex", at=END)
@@ -222,7 +222,7 @@ def test_fix7_gap4_prune_race_does_not_discard_new_index(tmp_path, meter, privat
         f'{marker["ventana_id"]}.codex-index.json']
 
 
-def test_fix7_gap4_prunes_abandoned_open_index(tmp_path, meter, private_cache):
+def test_prunes_abandoned_open_index(tmp_path, meter, private_cache):
     sessions = tmp_path / "sessions"
     meter("start", "codex", source=sessions, artifact="abandoned")
     stale, = private_cache.rglob("*.codex-index.json")
@@ -237,7 +237,7 @@ def test_fix7_gap4_prunes_abandoned_open_index(tmp_path, meter, private_cache):
     assert recent.is_file()
 
 
-def test_fix4_gap5_codex_limits_days_and_skips_stale_files(tmp_path, meter, monkeypatch):
+def test_codex_limits_days_and_skips_stale_files(tmp_path, meter, monkeypatch):
     sessions = tmp_path / "sessions"
     day = datetime.fromisoformat(START).date()
     stale = codex_usage("2026-11-20T09:00:00Z", 30, 0, 0, 5, 35)
@@ -261,7 +261,7 @@ def test_fix4_gap5_codex_limits_days_and_skips_stale_files(tmp_path, meter, monk
     assert receipt["tokens_reales"]["respuestas"] == 1
 
 
-def test_fix5_gap1_cold_history_warns_and_includes_thread(tmp_path, meter, monkeypatch):
+def test_cold_history_warns_and_includes_thread(tmp_path, meter, monkeypatch):
     sessions = tmp_path / "sessions"
     thread = "00000000-0000-0000-0000-000000000001"
     monkeypatch.setenv("CODEX_THREAD_ID", thread)
@@ -280,7 +280,7 @@ def test_fix5_gap1_cold_history_warns_and_includes_thread(tmp_path, meter, monke
         assert any("parcial" in warning for warning in receipt["avisos"])
 
 
-def test_fix4_gap5_explicit_claude_runtime_overrides_global_codex(tmp_path, meter, monkeypatch):
+def test_explicit_claude_runtime_overrides_global_codex(tmp_path, meter, monkeypatch):
     monkeypatch.setenv("CUSTOM_AGENTS_RUNTIME", "codex")
     source = tmp_path / "claude"
     source.mkdir()
@@ -321,7 +321,7 @@ def opencode_fixture(path, project):
                        (str(index), session, kind, 1, 2, json.dumps(data)))
 
 
-def test_fix3_gap4_opencode_measures_completed_messages_for_project_and_window(tmp_path, meter):
+def test_opencode_measures_completed_messages_for_project_and_window(tmp_path, meter):
     store = tmp_path / "opencode"
     meter("start", "opencode", source=store)
     store.mkdir()
@@ -337,7 +337,7 @@ def test_fix3_gap4_opencode_measures_completed_messages_for_project_and_window(t
 @pytest.mark.parametrize("runtime,expected", [
     ("codex", "estimado"), ("opencode", "no-disponible"),
 ])
-def test_fix3_gap4_missing_native_source_never_reports_measured_zero(tmp_path, meter, runtime, expected):
+def test_missing_native_source_never_reports_measured_zero(tmp_path, meter, runtime, expected):
     missing = tmp_path / "missing"
     meter("start", runtime, source=missing)
     receipt = meter("close", runtime, at=END)

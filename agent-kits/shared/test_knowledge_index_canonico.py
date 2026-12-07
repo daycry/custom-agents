@@ -201,7 +201,7 @@ def test_cli_exit_1_con_errores(tmp_path, capsys):
 
 # ------------------------------------------------------------------ revisión intento 1 (fix2)
 
-def test_gap4_knowledge_schema_ausente_degrada_sin_traceback(tmp_path, monkeypatch):
+def test_knowledge_schema_ausente_degrada_sin_traceback(tmp_path, monkeypatch):
     """Gap 4: si `knowledge-schema.py` no viaja junto a este fichero, `build_index` devuelve un
     error controlado en vez de dejar propagar el traceback de `importlib`."""
     root = str(tmp_path)
@@ -213,7 +213,7 @@ def test_gap4_knowledge_schema_ausente_degrada_sin_traceback(tmp_path, monkeypat
     assert "knowledge-schema.py" in errores[0]["mensaje"]
 
 
-def test_gap6_symlink_fuera_de_la_carpeta_aprobada_falla(tmp_path):
+def test_symlink_fuera_de_la_carpeta_aprobada_falla(tmp_path):
     """Gap 6: defensa en profundidad — una entrada cuya ruta resuelve fuera de `approved/<folder>/`
     (aquí simulado sin symlink real, monkeypatch de os.path.realpath sería frágil; se prueba con
     un symlink cuando la plataforma lo soporta, y se salta si no)."""
@@ -234,7 +234,7 @@ def test_gap6_symlink_fuera_de_la_carpeta_aprobada_falla(tmp_path):
     assert any("fuera de la carpeta aprobada" in e["mensaje"] for e in errores)
 
 
-def test_gap8_entrada_con_bom_se_lee_igual(tmp_path):
+def test_entrada_con_bom_se_lee_igual(tmp_path):
     """Gap 8: un `.md` guardado con BOM UTF-8 (utf-8-sig) no debe fallar ni contaminar el `id`."""
     root = str(tmp_path)
     _taxonomy(root, _cat())
@@ -248,7 +248,7 @@ def test_gap8_entrada_con_bom_se_lee_igual(tmp_path):
     assert "ADR-BOM" in indice
 
 
-def test_gap9_enlaces_en_lista_de_bloque_se_parsean(tmp_path):
+def test_enlaces_en_lista_de_bloque_se_parsean(tmp_path):
     """Gap 9: `enlaces:` como lista en bloque (YAML `- item` en líneas siguientes), no solo
     `[a, b]` inline."""
     root = str(tmp_path)
@@ -265,7 +265,7 @@ def test_gap9_enlaces_en_lista_de_bloque_se_parsean(tmp_path):
     assert indice["ADR-BLOQUE"]["enlaces"] == ["GOT-002"]
 
 
-def test_gap17_entrada_en_subcarpeta_se_indexa(tmp_path):
+def test_entrada_en_subcarpeta_se_indexa(tmp_path):
     """Gap 17: `build_index` recorre subcarpetas de cada `folder` declarado, no solo su nivel
     superior (una entrada puede vivir junto a sus adjuntos en un subdirectorio propio)."""
     root = str(tmp_path)
@@ -279,7 +279,7 @@ def test_gap17_entrada_en_subcarpeta_se_indexa(tmp_path):
     assert "ADR-030" in indice
 
 
-def test_gap3_estado_invalido_en_entrada_aprobada_falla(tmp_path):
+def test_estado_invalido_en_entrada_aprobada_falla(tmp_path):
     """Gap 3 (forma, no semántica de categoría — ver docstring del módulo): si una entrada
     declara `estado`, debe ser `aprobado` bajo `approved/`."""
     root = str(tmp_path)
@@ -292,7 +292,7 @@ def test_gap3_estado_invalido_en_entrada_aprobada_falla(tmp_path):
     assert any(e["campo"] == "estado" for e in errores)
 
 
-def test_gap43_estado_ausente_en_entrada_aprobada_falla(tmp_path):
+def test_estado_ausente_en_entrada_aprobada_falla(tmp_path):
     """Gap 43 (revisión intento 1): `estado` es OBLIGATORIO bajo `approved/`, no solo validado
     si está presente — una entrada sin `estado` en absoluto (p. ej. escrita a mano, saltándose
     `curator-gate.py`) debe reportar un error `campo == "estado"`, igual que si declarase un
@@ -304,7 +304,7 @@ def test_gap43_estado_ausente_en_entrada_aprobada_falla(tmp_path):
     assert any(e["campo"] == "estado" and "falta" in e["mensaje"] for e in errores)
 
 
-def test_gap3_fuentes_vacia_declarada_falla(tmp_path):
+def test_fuentes_vacia_declarada_falla(tmp_path):
     root = str(tmp_path)
     _taxonomy(root, _cat())
     d = os.path.join(root, "docs", "knowledge", "approved", "adr")
@@ -315,7 +315,7 @@ def test_gap3_fuentes_vacia_declarada_falla(tmp_path):
     assert any(e["campo"] == "fuentes" for e in errores)
 
 
-def test_gap3_tags_lista_valida_no_falla(tmp_path):
+def test_tags_lista_valida_no_falla(tmp_path):
     root = str(tmp_path)
     _taxonomy(root, _cat())
     d = os.path.join(root, "docs", "knowledge", "approved", "adr")
@@ -329,7 +329,7 @@ def test_gap3_tags_lista_valida_no_falla(tmp_path):
 
 # --------------------------------------------------------- gaps 25/26/30/31/33 (revision intento 2)
 
-def test_gap25_enlaces_en_lista_de_bloque_sin_sangria_se_parsean(tmp_path):
+def test_enlaces_en_lista_de_bloque_sin_sangria_se_parsean(tmp_path):
     """Gap 25: PyYAML por defecto emite los items de una secuencia de bloque SIN indentar respecto
     a su clave (`enlaces:\n- GOT-999`, no `enlaces:\n  - GOT-999`); el parser debe reconocer las
     dos formas."""
@@ -347,7 +347,7 @@ def test_gap25_enlaces_en_lista_de_bloque_sin_sangria_se_parsean(tmp_path):
     assert indice["ADR-BLOQUE-SIN-SANGRIA"]["enlaces"] == ["GOT-999"]
 
 
-def test_gap25_fuentes_en_lista_de_bloque_sin_sangria_no_es_falso_positivo(tmp_path):
+def test_fuentes_en_lista_de_bloque_sin_sangria_no_es_falso_positivo(tmp_path):
     """Gap 25: `fuentes`/`tags` en bloque SIN sangría no deben disparar el falso positivo del
     gap 3 ("declarado pero no es una lista")."""
     root = str(tmp_path)
@@ -362,7 +362,7 @@ def test_gap25_fuentes_en_lista_de_bloque_sin_sangria_no_es_falso_positivo(tmp_p
     assert errores == []
 
 
-def test_gap26_entrada_con_encoding_invalido_no_tumba_el_indice(tmp_path):
+def test_entrada_con_encoding_invalido_no_tumba_el_indice(tmp_path):
     """Gap 26: un `.md` en cp1252/latin-1 lanza `UnicodeDecodeError` con `utf-8-sig`; debe
     reportarse como error de ESA entrada (campo `encoding`) y el índice sigue con el resto."""
     root = str(tmp_path)
@@ -378,7 +378,7 @@ def test_gap26_entrada_con_encoding_invalido_no_tumba_el_indice(tmp_path):
     assert any(e["campo"] == "encoding" for e in errores)
 
 
-def test_gap30_carpetas_anidadas_no_duplican_el_mismo_fichero(tmp_path):
+def test_carpetas_anidadas_no_duplican_el_mismo_fichero(tmp_path):
     """Gap 30: `folder: "adr"` y `folder: "adr/legacy"` (config legal según `_folder_seguro`)
     caminan sobre el MISMO fichero físico bajo `adr/legacy/`; no debe reportarse como `id`
     duplicado contra sí mismo."""
@@ -399,7 +399,7 @@ def test_gap30_carpetas_anidadas_no_duplican_el_mismo_fichero(tmp_path):
     assert "ADR-LEGACY" in indice
 
 
-def test_gap31_ruta_segura_dentro_degrada_sin_traceback_si_commonpath_revienta(monkeypatch):
+def test_ruta_segura_dentro_degrada_sin_traceback_si_commonpath_revienta(monkeypatch):
     """Gap 31: `os.path.commonpath` lanza `ValueError` con un symlink a otra unidad de Windows;
     `_ruta_segura_dentro` debe degradar a `False` (fail-closed), no reventar."""
     def _commonpath_revienta(_rutas):
@@ -408,7 +408,7 @@ def test_gap31_ruta_segura_dentro_degrada_sin_traceback_si_commonpath_revienta(m
     assert ki._ruta_segura_dentro(os.getcwd(), os.path.join(os.getcwd(), "x")) is False
 
 
-def test_gap38_carpetas_anidadas_asignan_el_folder_mas_especifico(tmp_path):
+def test_carpetas_anidadas_asignan_el_folder_mas_especifico(tmp_path):
     """Gap 38 (cola del gap 30, revision intento 3): con `folder: "adr"` y `folder: "adr/legacy"`
     anidados, la entrada fisica bajo `adr/legacy/` debe indexarse con el `folder` MAS ESPECIFICO
     (`"adr/legacy"`), no con el de la carpeta exterior que `os.walk` recorre igual por
@@ -427,7 +427,7 @@ def test_gap38_carpetas_anidadas_asignan_el_folder_mas_especifico(tmp_path):
     assert indice["ADR-LEGACY"]["folder"] == "adr/legacy"
 
 
-def test_gap37_dedupe_no_debe_consumir_una_ruta_rechazada_por_contencion(tmp_path, monkeypatch):
+def test_dedupe_no_debe_consumir_una_ruta_rechazada_por_contencion(tmp_path, monkeypatch):
     """Gap 37 (Important, regresion del dedupe del gap 30, revision intento 3): antes de fix4 la
     `realpath` se registraba en `rutas_vistas_real` ANTES de que `_ruta_segura_dentro` rechazara la
     ruta. Con `folder: "adr"` y `folder: "lessons"` y una ruta ILEGITIMA bajo `adr/espejo/` cuya
@@ -474,7 +474,7 @@ def test_gap37_dedupe_no_debe_consumir_una_ruta_rechazada_por_contencion(tmp_pat
     assert any("fuera de la carpeta aprobada" in e["mensaje"] for e in errores)
 
 
-def test_gap37_dedupe_con_junction_real_si_la_plataforma_lo_soporta(tmp_path):
+def test_dedupe_con_junction_real_si_la_plataforma_lo_soporta(tmp_path):
     """Gap 37: variante con una junction/symlink REAL en vez de monkeypatch, para no depender
     solo de la simulacion. `mklink /J` en Windows (no requiere privilegios elevados, a diferencia
     de un symlink); `os.symlink` en POSIX. Se salta limpio si la plataforma/permiso no lo permite."""
@@ -527,7 +527,7 @@ def test_gap37_dedupe_con_junction_real_si_la_plataforma_lo_soporta(tmp_path):
     assert not otros, f"el unico error admisible es el de contencion: {otros}"
 
 
-def test_gap33_estado_presente_sin_valor_tiene_mensaje_propio(tmp_path):
+def test_estado_presente_sin_valor_tiene_mensaje_propio(tmp_path):
     """Gap 33: `estado:` sin valor (clave presente, cadena vacía tras el parser) es un mensaje
     DISTINTO de "valor inválido" — no debe confundirse con `estado: algo-mal-escrito`."""
     root = str(tmp_path)
@@ -544,7 +544,7 @@ def test_gap33_estado_presente_sin_valor_tiene_mensaje_propio(tmp_path):
 
 # --------------------------------------------------------- gaps 84/96 (revision Fase 3 intento 1)
 
-def test_gap84_category_obligatoria_en_approved_falta(tmp_path):
+def test_category_obligatoria_en_approved_falta(tmp_path):
     """Gap 84: una entrada `approved/` sin `category` es un error de índice (mismo criterio que
     `estado`), no una omision silenciosa aguas abajo (`knowledge-sync.py`)."""
     root = str(tmp_path)
@@ -554,7 +554,7 @@ def test_gap84_category_obligatoria_en_approved_falta(tmp_path):
     assert any(e["campo"] == "category" and "falta" in e["mensaje"] for e in errores)
 
 
-def test_gap84_category_no_declarada_en_taxonomia_falla(tmp_path):
+def test_category_no_declarada_en_taxonomia_falla(tmp_path):
     root = str(tmp_path)
     _taxonomy(root, _cat())
     _entry(root, "adr", "ADR-CATEGORY-MALA.md", "ADR-CATEGORY-MALA", category="NO-EXISTE")
@@ -562,7 +562,7 @@ def test_gap84_category_no_declarada_en_taxonomia_falla(tmp_path):
     assert any(e["campo"] == "category" and "no existe en la taxonomía" in e["mensaje"] for e in errores)
 
 
-def test_gap84_category_valida_indexa_el_campo(tmp_path):
+def test_category_valida_indexa_el_campo(tmp_path):
     root = str(tmp_path)
     _taxonomy(root, _cat())
     _entry(root, "adr", "ADR-CON-CATEGORY.md", "ADR-CON-CATEGORY")
@@ -572,7 +572,7 @@ def test_gap84_category_valida_indexa_el_campo(tmp_path):
     assert indice["ADR-CON-CATEGORY"]["cuerpo"]
 
 
-def test_gap96_id_con_ruta_de_escape_falla_y_no_se_escribe_nada(tmp_path):
+def test_id_con_ruta_de_escape_falla_y_no_se_escribe_nada(tmp_path):
     """Gap 96 (CWE-22): `id: "../../ESCAPE"` no debe indexarse — cualquier adaptador que componga
     `<export_dir>/<id>.<ext>` escribiria fuera de `export_dir` con un id asi."""
     root = str(tmp_path)
@@ -587,7 +587,7 @@ def test_gap96_id_con_ruta_de_escape_falla_y_no_se_escribe_nada(tmp_path):
     assert any(e["campo"] == "id" and "no cumple la forma" in e["mensaje"] for e in errores)
 
 
-def test_gap110_resumen_explicito_del_frontmatter_se_propaga_al_indice(tmp_path):
+def test_resumen_explicito_del_frontmatter_se_propaga_al_indice(tmp_path):
     """Gap 110 (revision de dos lentes, intento 2 fix2): un `resumen:` explicito en el
     frontmatter debe llegar hasta `knowledge-sync.py` -> adaptador (`_cuerpo_segun_modo`), que ya
     sabia usarlo pero nunca lo recibia porque el indice no lo extraia."""
@@ -679,7 +679,7 @@ def test_gapT10_realpath_de_la_carpeta_base_se_calcula_una_vez_por_carpeta(tmp_p
     assert len(llamadas) <= 1 + 2 * n
 
 
-def test_gap143_comentario_tras_guion_solo_no_produce_item_basura(tmp_path):
+def test_comentario_tras_guion_solo_no_produce_item_basura(tmp_path):
     """Gap 143 (revisión de dos lentes, Fase 4 intento 1): el fix heredado de T-10 (gap `#`
     intercalado) solo cubría un comentario en su PROPIA línea (`  # nota`, sin guion). Una línea
     `- # nota` SÍ casa con `_ITEM_BLOQUE_RE` (guion seguido de contenido) y antes de este fix
@@ -699,7 +699,7 @@ def test_gap143_comentario_tras_guion_solo_no_produce_item_basura(tmp_path):
     assert indice["ADR-COMENTARIO-CON-GUION"]["fuentes"] == ["https://a", "https://b"]
 
 
-def test_gap143_comentario_inline_tras_dos_espacios_se_recorta_del_item(tmp_path):
+def test_comentario_inline_tras_dos_espacios_se_recorta_del_item(tmp_path):
     """Gap 143: `- valor  # nota` arrastraba el comentario dentro del valor del item (`"valor  #
     nota"` en vez de `"valor"`), lo que en `enlaces:` producía un falso «enlace roto» porque el
     id nunca casaba con ninguna entrada real del índice. El comentario, marcado por DOS espacios
@@ -720,7 +720,7 @@ def test_gap143_comentario_inline_tras_dos_espacios_se_recorta_del_item(tmp_path
     assert indice["ADR-COMENTARIO-INLINE"]["fuentes"] == ["https://a", "https://b#fragmento"]
 
 
-def test_gap143_enlace_con_comentario_inline_no_es_falso_enlace_roto(tmp_path):
+def test_enlace_con_comentario_inline_no_es_falso_enlace_roto(tmp_path):
     """Gap 143: un `enlaces:` en lista de bloque con comentario inline (`- ADR-DESTINO  # nota`)
     arrastraba el comentario dentro del id citado, y como ese id compuesto nunca existe en el
     índice, `build_index` reportaba un falso `enlace roto`."""
@@ -746,7 +746,7 @@ def test_gap143_enlace_con_comentario_inline_no_es_falso_enlace_roto(tmp_path):
 # lentes, Fase 4 intento 2): `_recortar_comentario_inline` recorta con UN espacio antes de `#`
 # (YAML no exige dos), nunca dentro de comillas, y nunca si `#` va pegado al valor.
 
-def test_gap172_comentario_inline_con_un_solo_espacio_se_recorta(tmp_path):
+def test_comentario_inline_con_un_solo_espacio_se_recorta(tmp_path):
     """Gap 172: el recorte anterior exigia `"  #"` (DOS espacios); YAML marca un comentario con
     UNO solo. `- ADR-002 # ver` (un espacio) dejaba `"ADR-002 # ver"` entero como item, y en
     `enlaces:` eso producia un falso `enlace roto` porque ese id compuesto nunca existe."""
@@ -767,7 +767,7 @@ def test_gap172_comentario_inline_con_un_solo_espacio_se_recorta(tmp_path):
     assert indice["ADR-ORIGEN-172"]["enlaces"] == ["ADR-002"]
 
 
-def test_gap173_comentario_inline_tras_dos_espacios_sigue_funcionando(tmp_path):
+def test_comentario_inline_tras_dos_espacios_sigue_funcionando(tmp_path):
     """Gap 172/173: la forma anterior (DOS espacios) no debe romperse con el fix del espacio
     unico."""
     root = str(tmp_path)
@@ -785,7 +785,7 @@ def test_gap173_comentario_inline_tras_dos_espacios_sigue_funcionando(tmp_path):
     assert indice["ADR-DOSESPACIOS"]["fuentes"] == ["https://a"]
 
 
-def test_gap173_comentario_dentro_de_comillas_no_se_recorta(tmp_path):
+def test_comentario_dentro_de_comillas_no_se_recorta(tmp_path):
     """Gap 173: el recorte se aplicaba ANTES de quitar comillas — `- "a  # b"` perdia todo lo que
     seguia al `#` aunque estuviera DENTRO de la cadena entrecomillada (`-> "a"` en vez de
     `"a  # b"`). Un `#` dentro de comillas nunca es un comentario YAML."""
@@ -804,7 +804,7 @@ def test_gap173_comentario_dentro_de_comillas_no_se_recorta(tmp_path):
     assert indice["ADR-COMILLAS"]["fuentes"] == ["a  # b"]
 
 
-def test_gap173_hash_pegado_al_valor_url_con_fragmento_no_se_recorta(tmp_path):
+def test_hash_pegado_al_valor_url_con_fragmento_no_se_recorta(tmp_path):
     """Gap 173: `#` pegado al valor (fragmento de URL) no es un comentario."""
     root = str(tmp_path)
     _taxonomy(root, _cat())
@@ -821,7 +821,7 @@ def test_gap173_hash_pegado_al_valor_url_con_fragmento_no_se_recorta(tmp_path):
     assert indice["ADR-FRAGMENTO"]["fuentes"] == ["https://a#frag"]
 
 
-def test_gap173_hash_pegado_al_valor_lenguaje_csharp_no_se_recorta(tmp_path):
+def test_hash_pegado_al_valor_lenguaje_csharp_no_se_recorta(tmp_path):
     """Gap 173: `C#` (nombre de lenguaje) no debe perder la `#` — no hay espacio delante."""
     root = str(tmp_path)
     _taxonomy(root, _cat())
@@ -838,7 +838,7 @@ def test_gap173_hash_pegado_al_valor_lenguaje_csharp_no_se_recorta(tmp_path):
     assert indice["ADR-CSHARP"]["tags"] == ["C#"]
 
 
-def test_gap173_hash_pegado_al_valor_ancla_de_seccion_no_se_recorta(tmp_path):
+def test_hash_pegado_al_valor_ancla_de_seccion_no_se_recorta(tmp_path):
     """Gap 173: `ADR-001#sec` (ancla de sección) no debe perder la `#` — no hay espacio
     delante."""
     root = str(tmp_path)
@@ -858,7 +858,7 @@ def test_gap173_hash_pegado_al_valor_ancla_de_seccion_no_se_recorta(tmp_path):
     assert indice["ADR-ANCLA"]["fuentes"] == ["ADR-001#sec"]
 
 
-def test_gap183_apostrofo_en_medio_del_valor_no_abre_comillas(tmp_path):
+def test_apostrofo_en_medio_del_valor_no_abre_comillas(tmp_path):
     """Gap 183 (revisión Fase 4 intento 3): la versión anterior trataba CUALQUIER comilla como
     apertura de cadena, así que un apóstrofo dentro de una palabra normal (`Don't`, sin comillas
     de verdad envolviendo el valor) dejaba todo lo que seguía "dentro de comillas" sin cerrar

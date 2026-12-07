@@ -16,7 +16,7 @@ import time
 import pytest
 
 from test_journal import _reloj_inyectado, journal, proyecto, session_end_payload
-from test_journal_fix14 import _con_tmp_vivo
+from test_journal_presupuesto_por_proceso_de_la_captura import _con_tmp_vivo
 
 
 def _espera_en(JIO, reloj, fichero, desde):

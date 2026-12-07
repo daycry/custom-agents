@@ -222,7 +222,7 @@ _INTENT = ('import os,sys\nfd=os.open(sys.argv[1],os.O_RDWR)\n'
     'print("held",flush=True);sys.stdin.read()\n')
 
 
-def test_fix2_yield_waits_for_an_announced_intent_and_the_rest_ignore_it(tmp_path):
+def test_yield_waits_for_an_announced_intent_and_the_rest_ignore_it(tmp_path):
     import subprocess
     import sys
     io = owner()

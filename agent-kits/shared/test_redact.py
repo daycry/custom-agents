@@ -219,7 +219,7 @@ def _main(monkeypatch, capsys, *args, stdin=None):
     return rc, salida.out, salida.err
 
 
-def test_t10fix2_178_cli_en_proceso_capture_replay_status_recover_purge(tmp_path, monkeypatch, capsys):
+def test_cli_en_proceso_capture_replay_status_recover_purge(tmp_path, monkeypatch, capsys):
     proj, _ = proyecto(tmp_path, con_git=False)
     monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
     assert _main(monkeypatch, capsys, "capture", "--root", proj,
@@ -252,7 +252,7 @@ def test_t10fix2_178_cli_en_proceso_capture_replay_status_recover_purge(tmp_path
     assert rc == 0 and "degradado" in err
 
 
-def test_t10fix2_178_cli_en_proceso_draft_write_latest_index_candidatas(tmp_path, monkeypatch, capsys):
+def test_cli_en_proceso_draft_write_latest_index_candidatas(tmp_path, monkeypatch, capsys):
     proj, _ = proyecto(tmp_path, con_git=False)
     rc, out, _ = _main(monkeypatch, capsys, "draft", "--root", proj, "--session-id", "s1", "--reason", "other")
     assert rc == 0 and json.loads(out)["session_id"] == "s1"
@@ -290,7 +290,7 @@ def test_t10fix2_178_cli_en_proceso_draft_write_latest_index_candidatas(tmp_path
     assert rc == 0 and "inesperado" in err
 
 
-def test_t10fix2_178_status_con_cola_degradada_y_sin_outbox(tmp_path, monkeypatch):
+def test_status_con_cola_degradada_y_sin_outbox(tmp_path, monkeypatch):
     """#178: `status` nombra el remedio de cada degradacion y no lanza aunque `en_backoff`/`recover`
     fallen; sin `outbox.py`, contadores en 0 con el aviso."""
     proj, _ = proyecto(tmp_path, con_git=False)
@@ -319,7 +319,7 @@ def test_t10fix2_178_status_con_cola_degradada_y_sin_outbox(tmp_path, monkeypatc
     assert st["outbox"] == 0 and "degradado" in st["avisos"][0]
 
 
-def test_t10fix2_178_ultimo_dead_letter_ramas(tmp_path):
+def test_ultimo_dead_letter_ramas(tmp_path):
     d = tmp_path / "cola"
     assert journal._ultimo_dead_letter(str(d)) is None
     (d / "dead-letter").mkdir(parents=True)
@@ -332,7 +332,7 @@ def test_t10fix2_178_ultimo_dead_letter_ramas(tmp_path):
     assert journal._ultimo_dead_letter(str(d)) == {"clave": "a", "causa": "x", "intentos": 3, "en": None}
 
 
-def test_t10fix2_178_transcript_seguro_ramas(tmp_path, monkeypatch):
+def test_transcript_seguro_ramas(tmp_path, monkeypatch):
     permitido = tmp_path / "transcripts"
     permitido.mkdir()
     monkeypatch.setattr(journal._prompt_mod, "_transcripts_permitidos_root", lambda: str(permitido))
@@ -363,7 +363,7 @@ def test_t10fix2_178_transcript_seguro_ramas(tmp_path, monkeypatch):
     assert journal._transcript_seguro(str(bueno), "s1") is None
 
 
-def test_t10fix2_178_redactar_y_cerrojos(tmp_path, monkeypatch):
+def test_redactar_y_cerrojos(tmp_path, monkeypatch):
     assert "abc123XYZ789" not in journal.redactar("usa token=abc123XYZ789 ya")
     f = tmp_path / "cerrojo"
     f.write_bytes(b"x")
@@ -378,7 +378,7 @@ def test_t10fix2_178_redactar_y_cerrojos(tmp_path, monkeypatch):
     journal._desbloquear(10 ** 6)
 
 
-def test_t10fix2_178_dir_de_la_cola_y_enrich_ramas(tmp_path, monkeypatch, capsys):
+def test_dir_de_la_cola_y_enrich_ramas(tmp_path, monkeypatch, capsys):
     """#178: `sesion.journal.dir` absoluto o fuera del proyecto cae al default con aviso; `--enrich`
     ilegible o que no es un objeto se ignora con aviso."""
     proj, _ = proyecto(tmp_path, con_git=False)
@@ -637,7 +637,7 @@ def test_2_2_lineal_con_muchas_comillas_y_operadores():
 
 # ------------------------------------------------------------------ plugin-audit-2 T-26 (4.3)
 
-def test_t26_journal_sin_redact_redacta_todo_y_avisa(tmp_path):
+def test_journal_sin_redact_redacta_todo_y_avisa(tmp_path):
     """journal.py ya no replica `redact.py`: lo importa. Sin el módulo canónico (kit suelto) degrada
     hacia lo seguro —el texto se redacta ENTERO, nunca se persiste sin redactar— y la CLI lo avisa."""
     assert "--8<-- redact" not in Path(HERE, 'journal.py').read_text(encoding='utf8')
