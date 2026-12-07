@@ -283,7 +283,7 @@ def _tareas_del_asunto(asunto):
 # Sin red ni comandos de la config local, tampoco en las llamadas sobre la raíz (que sí la leen): ninguna
 # pela ni lee objetos (`rev-parse --verify HEAD` solo lee la ref; `^{commit}` se pela en la vista, que no
 # tiene remoto); `GIT_NO_LAZY_FETCH=1` (2.45+) corta la descarga diferida de un clon parcial y
-# `GIT_ALLOW_PROTOCOL=none` (anterior a 2.40) no permite ningún transporte, por encima de cualquier
+# `GIT_ALLOW_PROTOCOL=none` (existe desde mucho antes de 2.40) no permite ningún transporte, por encima de cualquier
 # `protocol.*.allow` del repo, antes de lanzar `core.sshCommand`, `ext::` o un remote-helper;
 # `core.fsmonitor=false` por línea de órdenes manda sobre la config del repo. Las llamadas sobre la raíz
 # (`rev-parse --git-dir`, `--verify HEAD`, `--git-path objects`, `--show-object-format`,
@@ -340,8 +340,9 @@ def _verdadero(valor):
 
 def _safe_directory():
     """Valores de `safe.directory` de la config de sistema y global del USUARIO (los ámbitos en que git la
-    respeta; la de sistema no, si `GIT_CONFIG_NOSYSTEM` es verdadero), en ese orden. Es la ÚNICA clave que se lee de su config y solo decide si se abre un
-    repositorio de otro propietario: el resto de su config sigue fuera de las cifras."""
+    respeta; la de sistema no, si `GIT_CONFIG_NOSYSTEM` es verdadero), en ese orden. Es la ÚNICA clave que
+    se lee de su config y solo decide si se abre un repositorio de otro propietario: el resto de su config
+    sigue fuera de las cifras."""
     env = {k: v for k, v in os.environ.items() if k.upper() not in ("GIT_DIR", "GIT_WORK_TREE")}
     env["LC_ALL"] = "C"
     valores = []
