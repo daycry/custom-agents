@@ -2,7 +2,9 @@
 
 - No agent prompt names `export-interop` or `CONTRACTS.md`: E2 (regenerate what is generated)
   and E3 (update what describes the piece) become a PROJECT rule in
-  `skills/project-extensions/references/custom-agents-repo.md`, which keeps the mechanism.
+  `skills/project-extensions/references/custom-agents-repo.md`, which keeps the mechanism. That
+  class invariant is an ERROR of `scripts/lint_plugin.py` (`lint_agentes_sin_reglas_del_repo`, tested in
+  `tests/test_lint_plugin.py`); this file keeps the mechanism and the generic gate.
 - planner and implementer keep a generic gate (generated files and describing pieces in the
   same task) so a consumer project loses nothing, plus one pointer to the repo rules.
 - qa reads `agent-kits/qa/references/sin-ui.md` only when the plan declares the marker; the
@@ -29,12 +31,6 @@ def lf(path):
 
 def flat(text):
     return ' '.join(text.split())
-
-
-@pytest.mark.parametrize('agent', sorted(p.name for p in (ROOT / 'agents').glob('*.md')))
-def test_no_agent_names_export_interop_or_contracts(agent):
-    text = lf(ROOT / 'agents' / agent)
-    assert 'export-interop' not in text and 'CONTRACTS.md' not in text, agent
 
 
 def test_repo_rules_keep_the_e2_e3_mechanism():

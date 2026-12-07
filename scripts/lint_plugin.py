@@ -38,6 +38,10 @@ Valida, sin dependencias externas (solo stdlib):
      `tests/test_copias_declaradas.py`; esto solo mira que no haya copias FUERA del registro.
      Tolerancias explícitas: `interop/**` (lo genera `export-interop.py`) y las carpetas de
      CONSOLE_SKIP_DIRS (`.venv/**`, `node_modules/**`, `dist/**`, `build/**`, `.git/**`…).
+ 12. Ningún `agents/*.md` nombra `export-interop` ni `CONTRACTS.md` (`lint_agentes_sin_reglas_del_repo`):
+     regenerar `interop/` (E2) y actualizar las piezas que describen (E3) son reglas de ESTE repo y viven en
+     `skills/project-extensions/references/custom-agents-repo.md` (CONTRACTS E2/E3, CLAUDE.md); un agente
+     genérico que las nombra se las impone al proyecto consumidor. ERROR: invariante de clase con puerta.
 
 Avisos (no rompen el build):
   - `description` sin frase-gatillo ("Úsalo/Úsala cuando…", "PROACTIVAMENTE", "Use when").
@@ -559,6 +563,28 @@ def _lint_agentes_frontmatter(agents_dir):
     return errors, warnings, agent_names, dep_graph
 
 
+# Reglas de ESTE repo que no caben en un agente genérico (CONTRACTS E2/E3, CLAUDE.md): regenerar `interop/` y
+# actualizar las piezas que describen viven en `skills/project-extensions/references/custom-agents-repo.md`;
+# un agente que las nombra se las impone a cualquier proyecto consumidor.
+REGLAS_DEL_REPO = ("export-interop", "CONTRACTS.md")
+REGLAS_DEL_REPO_CASA = "skills/project-extensions/references/custom-agents-repo.md"
+
+
+def lint_agentes_sin_reglas_del_repo(agents_dir):
+    """ERRORES: un `agents/*.md` que nombra `export-interop` o `CONTRACTS.md` (fichero y token)."""
+    errors = []
+    for fn in sorted(os.listdir(agents_dir)):
+        if not fn.endswith(".md"):
+            continue
+        with open(os.path.join(agents_dir, fn), "rb") as fh:
+            text = fh.read().decode("utf-8")
+        for token in REGLAS_DEL_REPO:
+            if token in text:
+                errors.append(f"{fn}: nombra `{token}` — las reglas de este repo (E2/E3) viven en "
+                              f"`{REGLAS_DEL_REPO_CASA}`, no en un agente genérico")
+    return errors
+
+
 def _lint_agente_referencias_deps(fn, deps, skills_dir, kits_dir, agent_names):
     """`dependencies.skills/kits/agents` de un agente apuntan a artefactos que EXISTEN."""
     errors = []
@@ -743,6 +769,7 @@ def lint(root):
     warnings.extend(ref_warn)
 
     errors.extend(_lint_ciclos_agentes(dep_graph))
+    errors.extend(lint_agentes_sin_reglas_del_repo(agents_dir))
 
     _lint_estructura_global(root, commands_dir, skills_dir, errors, warnings)
     # --- Citas que envejecen (T-16, C-07): rutas, /comandos y filas de la matriz de contratos ---
