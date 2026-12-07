@@ -73,6 +73,7 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import tempfile
 from contextlib import closing
 from pathlib import Path
 
@@ -139,13 +140,21 @@ def _aviso(texto):
 
 
 # Ruta de un home CUALQUIERA, de la máquina que sea, por su forma (nunca por el home de quien exporta):
-# `C:\Users\<x>`, `C:/Users/<x>`, `/c/Users/<x>`, `/Users/<x>` (incluidos los nombres cortos 8.3
-# `XXXXXX~1`), `/home/<x>` y `/root`. Empieza en un límite de ruta: `docs/home/x`, `http://w/x` o `\w`
-# no casan.
-_COMPONENTE = r"[^\\/\s\"'`<>|:*?()\[\]{},;]+"
+# `C:\Users\<x>`, `C:/Users/<x>`, `/c/Users/<x>`, WSL `/mnt/c/Users/<x>`, UNC `\\<srv>\c$\Users\<x>`,
+# `/Users/<x>` (incluidos los nombres cortos 8.3 `XXXXXX~1`), `/home/<x>` y `/root`, también con las barras
+# dobles del escape JSON (`C:\\Users\\<x>`). Puede ir tras `/`, `\`, `:` o `=` (`file:///…`, `\\?\C:\…`,
+# `PATH=/opt:/home/<x>`), nunca en mitad de un nombre: `docs/home/x`, `http://w/x` o `\w` no casan.
+# La cuenta llega hasta el siguiente separador de ruta y admite espacios, puntos, guiones y apóstrofos
+# (`John Smith`, `O'Brien`); si no hay separador detrás, hasta el siguiente delimitador (comilla, coma,
+# punto y coma, paréntesis, fin de línea…): ante la duda se tapa de más antes que dejar el nombre. Sin
+# cuantificadores abiertos seguidos de otra condición: tiempo lineal también con entradas hostiles.
+_NO_CUENTA = r"\\/\"`<>|:*?;,=+()\[\]{}\t\n\r\f\v"
+_COMPONENTE = rf"(?:[^{_NO_CUENTA}']|'(?=[^{_NO_CUENTA}'\s]))+"
+_SEP_HOME = r"[\\/]{1,2}"
 _HOME_RE = re.compile(
-    r"(?<![\w.\-:/\\~])(?:"
-    r"(?:[A-Za-z]:|/[A-Za-z](?=[\\/]))?[\\/]+(?:Users|Documents and Settings)[\\/]+" + _COMPONENTE +
+    r"(?<![\w.\-~])(?:"
+    r"(?:[A-Za-z]:|/mnt/[A-Za-z](?=[\\/])|(?<!/)/[A-Za-z](?=[\\/])|[\\/]{2}[^\\/\s]+[\\/][A-Za-z]\$)?"
+    + _SEP_HOME + r"(?:Users|Documents and Settings)" + _SEP_HOME + _COMPONENTE +
     r"|/home/" + _COMPONENTE +
     r"|/root(?![\w.\-~])"
     r")", re.I)
@@ -251,19 +260,60 @@ def _tareas_del_asunto(asunto):
     return sorted(ids)
 
 
-# Opciones FIJAS: las cifras no heredan la configuración de quien exporta. Sin detección de renombres
-# (un renombre cuenta como borrado + alta), algoritmo myers, sin diff ni textconv externos, sin
+# Lista blanca: las cifras no dependen de NINGUNA configuración local. Del repositorio solo se leen sus
+# OBJETOS: `git log` corre sobre una vista temporal (repositorio vacío propio con `GIT_OBJECT_DIRECTORY`
+# apuntando a los objetos), así que ni su config (`core.bigFileThreshold`, `diff.ignoreSubmodules`,
+# `color.ui`…), ni `.git/info/attributes`, ni refs `replace` ni injertos entran. Los atributos salen
+# del árbol de HEAD (`--attr-source`, git 2.40+: lo versionado, no la copia de trabajo). El entorno no
+# hereda ninguna variable `GIT_*` (`GIT_DIR`, `GIT_CONFIG_*`…), ni el idioma (`--shortstat` se traduce)
+# ni `XDG_CONFIG_HOME`; sin config de sistema ni global, ni atributos de sistema o de usuario. Y opciones
+# fijas: sin renombres (un renombre cuenta como borrado + alta), myers, sin diff ni textconv externos,
+# submódulos siempre contados, sin color ni firmas, el umbral de binarios por defecto, sin
 # `diff.relative`, con el commit raíz y la salida en UTF-8.
-_GIT_FIJO = ("-c", "core.quotepath=false", "-c", "i18n.logOutputEncoding=UTF-8", "-c", "log.showRoot=true",
-             "-c", "diff.relative=false")
+_GIT_FIJO = ("--no-replace-objects", "-c", "core.quotepath=false", "-c", "i18n.logOutputEncoding=UTF-8",
+             "-c", "log.showRoot=true", "-c", "diff.relative=false", "-c", f"core.attributesFile={os.devnull}",
+             "-c", "core.bigFileThreshold=512m", "-c", "color.ui=never")
 _LOG_FIJO = ("--no-merges", "--reverse", "--no-renames", "--diff-algorithm=myers", "--no-ext-diff",
-             "--no-textconv", "--format=%x1e%H%x1f%s", "--shortstat", "HEAD")
+             "--no-textconv", "--ignore-submodules=none", "--no-color", "--no-show-signature",
+             "--format=%x1e%H%x1f%s", "--shortstat")
+_ENV_GIT = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_ATTR_NOSYSTEM": "1",
+            "GIT_NO_REPLACE_OBJECTS": "1", "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C"}
 SUPERFICIAL = "clon superficial: la historia está recortada y el diff saldría incompleto (git fetch --unshallow)"
 
 
-def _git(root, *args):
+def _entorno_git(**extra):
+    fuera = ("GIT_", "LC_", "LANG")
+    env = {k: v for k, v in os.environ.items()
+           if not k.upper().startswith(fuera) and k.upper() not in ("XDG_CONFIG_HOME", "LANGUAGE")}
+    env.update(_ENV_GIT, **extra)
+    return env
+
+
+def _git(root, *args, env=None):
     return subprocess.run(["git", "-C", root, *_GIT_FIJO, *args], capture_output=True, text=True,
-                          encoding="utf-8", errors="replace", timeout=120)
+                          encoding="utf-8", errors="replace", timeout=120, env=env or _entorno_git())
+
+
+def _log_en_vista(root):
+    """`git log` de HEAD leyendo del repositorio solo sus objetos (ver la lista blanca de arriba).
+    Devuelve el `CompletedProcess` del log, o un motivo si no hay repositorio, commits o git 2.40+."""
+    head = _git(root, "rev-parse", "--verify", "-q", "HEAD^{commit}")
+    objetos = _git(root, "rev-parse", "--path-format=absolute", "--git-path", "objects")
+    formato = _git(root, "rev-parse", "--show-object-format")
+    if head.returncode or objetos.returncode or formato.returncode:
+        return "sin repositorio git o sin commits"
+    sha = head.stdout.strip()
+    vista = tempfile.mkdtemp(prefix="export-cases-git-")
+    try:
+        if _git(vista, "init", "-q", "--bare", f"--object-format={formato.stdout.strip()}", ".").returncode:
+            return "no se pudo preparar la vista de git"
+        env = _entorno_git(GIT_DIR=vista, GIT_OBJECT_DIRECTORY=objetos.stdout.strip())
+        r = _git(vista, f"--attr-source={sha}", "log", *_LOG_FIJO, sha, env=env)
+    finally:
+        shutil.rmtree(vista, ignore_errors=True)
+    if r.returncode and "attr-source" in r.stderr:
+        return "git demasiado antiguo: hace falta 2.40+ (--attr-source)"
+    return r if r.returncode == 0 else "sin repositorio git o sin commits"
 
 
 def _commits_git(root):
@@ -273,11 +323,11 @@ def _commits_git(root):
     try:
         if _git(root, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
             return None, SUPERFICIAL
-        r = _git(root, "log", *_LOG_FIJO)
+        r = _log_en_vista(root)
     except (OSError, subprocess.SubprocessError) as e:
         return None, f"git no disponible ({type(e).__name__})"
-    if r.returncode != 0:
-        return None, "sin repositorio git o sin commits"
+    if isinstance(r, str):
+        return None, r
     por_tarea = {}
     for trozo in r.stdout.split("\x1e")[1:]:
         cabeza, _sep, resto = trozo.partition("\n")
