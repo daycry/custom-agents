@@ -3298,3 +3298,147 @@ Resultado: 0 Critical, 0 Important, 2 Minor (deuda). Ciclo 2 cerrado limpio.
 |---|---|---|---|---|---|
 | 1 | Minor | `_verdadero` lee `GIT_CONFIG_NOSYSTEM` con `int(v, 0)`: `01`, `010` y `1k` (verdaderos para git) salen falsos y se lee el `safe.directory` de sistema que el git del usuario ignora (B y C; CWE-284; valor raro y config del administrador; abrir el repo solo lee objetos) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:330-337,350` |
 | 2 | Minor | `git config --includes --global` corre en el cwd del proceso y aplica sus `includeIf gitdir:`: exportando desde un repo que casa el patrón, un `safe.directory=*` condicional se aplica a otra raíz (C; CWE-284; previo al diff) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) (previo) | `export-cases.py:351` |
+
+## Archivado 2026-12-07 — T-10: «Fix1 de la tanda D2 (revisión de dos len» (bytes sin cambios)
+
+SHA-256 del bloque: `076590f4a2a94813af460123ff0e09d79263d5b85ca3c4c277bc8bae0c32b5f8`.
+
+**Fix1 de la tanda D2 (revisión de dos lentes de la Fase 5, intento 1: gap 8)** — rojo de Linux previo. RED: `test_adaptador_prueba_contencion.py::test_un_dir_que_se_sale_de_root_se_rechaza[C:\fuera]` falló en Linux (`t23m:ci`, c501c46) con `assert 'sano' == 'error'` · 2026-12-04. GREEN 82c9998+f1cde88: `_dir` rechaza un `dir` con unidad o UNC donde no es absoluto (POSIX; en Windows sigue la contención por raíz); `add-backend.md` lo dice. Fixture, test y guía ya estaban en `Archivos`. Windows 14 passed; Linux (`t23m:ci`, 2eb64b6): `pytest tests agent-kits/shared skills -n 2` 15429 passed, 73 skipped; installer `node --test` 228 pass, 0 fail.
+
+## Archivado 2026-12-07 — T-12: «- Verificación ejecutada (2026-11-20): -» (bytes sin cambios)
+
+SHA-256 del bloque: `3f97dcb66fefd845b032905ff0083ff024c11b6e97895927991b4288dcd9b990`.
+
+- **Verificación ejecutada** (2026-11-20): `-k tdd_resumido` → `1 passed`; implementer 29.280 → 29.268 caracteres y brief de T-12 7.271 → 7.398 (en la Evidencia); `export-interop.py --check` → `88 ficheros al día`; `pytest -q -n 3 tests/test_export_interop.py tests/test_plugin_root_resolution.py tests/test_native_role_context.py tests/test_native_guardrail_dispatch.py tests/test_native_prefilter_parity.py` → `102 passed`; `node --test` de la cabecera, en la pasada común del cierre de la tanda (ver T-20).
+
+## Archivado 2026-12-07 — T-13: «- Verificación ejecutada (2026-11-20): S» (bytes sin cambios)
+
+SHA-256 del bloque: `26cfb4efa0d5d7862fb87716a7c38cd513508f6fef49b7136c6921f3ab8e54fd`.
+
+- **Verificación ejecutada** (2026-11-20): `SKILL.md` 18.104 → 16.471 caracteres y `lentes.md` 3.012 medido aparte; `export-interop.py --check` → `88 ficheros al día`; las pytest de runtimes de la cabecera y `node --test`, en la pasada común del cierre de la tanda (ver T-20).
+
+## Archivado 2026-12-07 — T-24: «Evidencia (2026-12-03): UserPromptSubmit» (bytes sin cambios)
+
+SHA-256 del bloque: `987d2c428069dfcc46e9ff8e7b5f0ab7a1b2c038288124ff2556b7fc6df039ad`.
+
+Evidencia (2026-12-03): `UserPromptSubmit` `async` (Claude; el exportador lo quita en Codex, M-D pendiente); un solo handler `post-edit` (marca `docs/` en el launcher; `ledger-post.py` solo con un `tasks.md`); `session-context.py` carga journal/progress/knowledge solo si existe lo que leen. Medido (Windows, bench-hooks): `launches()` prompt 1 → 0 síncronos; edición 2 → 1 `node` síncronos (996 + 1.593 ms → 884 ms); `SessionStart` sin proyecto 621 → 421 ms (pareado). Windows: `-k async_prompt` 2 passed; bench+session_context+export_interop 192; egress 90; runtimes 154, `--check` 88 al día; node 315 pass (installer cortado por mi `timeout` de 1.200 s). Linux (`docker --init`, no root, `0684e02`): pytest 438 passed; node 376 pass/0 fail, installer incluido. f4fix1-3 + kit_path_injection en verde tras ajustar el `drain`.
+
+## Archivado 2026-12-07 — T-25: «Evidencia (2026-12-04): −513 líneas (los» (bytes sin cambios)
+
+SHA-256 del bloque: `f02a5f38e5453bcd1bee7e750b566b909d900af12630f3d654844470686d9394`.
+
+Evidencia (2026-12-04): −513 líneas (los cuatro `.sh`: 332+86+41+54). `grep -c "\.sh" interop/codex/hooks.json hooks/hooks.json`: 4 y 4 antes → 4 y 4 después. `test_hooks_shell.py`: 74 funciones siguen, 43 por `node hooks/run-hook.mjs`, 7 con aserto ajustado, 0 retiradas (tabla para `testing/t25-tests-hooks.md`); oráculo shell → `tests/fixtures/session-context-golden.json` (30 casos, SHA-256 785d6ffa…). Windows: Verificación 1 → 882 passed; node (ítem 2 + budgets) 134/134; puertas de runtimes 154 passed y node 196 (+6 skip); 56 suites Python que leen lo tocado, verdes. Linux sin ejecutar (Docker parado): `test_hooks_shell`, `test_hook_processes`, `hook-runtime`, `opencode-plugin`.
+
+## Archivado 2026-12-07 — T-25: «Fix1 (gaps 1-6; RED 55e0bf4 y 85e3a6a, G» (bytes sin cambios)
+
+SHA-256 del bloque: `f986b0085e42f1ee2e8cb798bdb1ca5e79a9057aff8ebd6136080e9b240ed5bf`.
+
+Fix1 (gaps 1-6; RED 55e0bf4 y 85e3a6a, GREEN f08fb6a y 81e5b34): RED: `test_t25_fix1_gap1..5_*` fallaron (CR en el golden, catálogo en el golden, título crudo, `TypeError` de `env_de`, CONVENTIONS, log CRLF del fixture) · 2026-12-04. Gap 2: índice por marcador `<INDICE>` en `_normalizar` y un test de que ese bloque es la salida de `skill-index.py` (el catálogo no es conducta del compositor); shell 478a949 = golden, 30/30. Verificación 1: 151 passed antes del fix, 161 después; ítem 2 node 117/117. Linux `t23m:ci --init`: 269 + 187 passed.
+
+## Archivado 2026-12-07 — T-26: «Evidencia (2026-12-03): task-brief.py −5» (bytes sin cambios)
+
+SHA-256 del bloque: `2e6dd3020995f093a82ae1068dacdb7691ce418cff0fd4a8282e9d63568933e8`.
+
+Evidencia (2026-12-03): `task-brief.py` −514/+32 (1.977 → 1.495 líneas) y `journal.py` −297/+20 importan `ledger-lint.py`/`redact.py`; `copias.json` pierde `redact_redactar` y las copias de `task-brief.py` (siguen jira-flow, changelog-sync y coverage-check); `redact.py` sin centinelas. Sin el canónico: task-brief genera el brief sin gaps ni máscara de vallas y avisa una vez; journal redacta el texto ENTERO (fail-closed) y la CLI avisa (`AVISO_SIN_REDACT`). Enmienda de ADR-016 propuesta: `docs/knowledge/candidates/pending/2026-12-03-plugin-audit-2-adr016-sin-copias-intra-shared.md` · SHA-256 `a2040622…6b76`. Verificación: `tests/test_copias_identidad.py` no existe; su puerta es `tests/test_copias_declaradas.py` → 27 passed. Windows: 59 suites que leen lo tocado en verde tras adaptar las que probaban las copias. Linux (`docker --init`, no root, `ec7d74d`): 4.561 passed.
+
+## Archivado 2026-12-07 — T-27: «Evidencia (2026-12-04): install.mjs +16/» (bytes sin cambios)
+
+SHA-256 del bloque: `9f3d19fc267bf4b2f64e6e9b7ca64d202b38c3bf92f1f1062ed480218bb587a7`.
+
+Evidencia (2026-12-04): `install.mjs` +16/−15: las 5 comprobaciones de raíz y la de la config de modelos usan `dentroDeRaiz`. Cobertura 94,58 % líneas, ramas 86,21 → 86,28 %; `:466-497` cubierto y lo no cubierto (prompts TTY, errores, limpieza de staging) tiene vía real: no se retira nada. Windows: installer 187 pass/0 fail/6 skip (RED: 1 fail); install-auth + codex-native 18/18; puertas de runtimes, test_doctor + npm_payload (242) y fix18/19/24 (13) verdes. Manifiesto OpenCode install = uninstall (test); M-F pendiente. Linux sin ejecutar (Docker parado). Fuera de alcance: al desinstalar OpenCode, `opencode.json` conserva su entrada `plugins`.
+
+## Archivado 2026-12-07 — T-28: «Evidencia (2026-12-04): knowledge-find.p» (bytes sin cambios)
+
+SHA-256 del bloque: `eb4f473ee91f536166f0e53b825b8d07dc0d17bf6c0e8c730bd49d812a5acc8c`.
+
+Evidencia (2026-12-04): `knowledge-find.py` −258/+16 (2.063 → 1.830 líneas: sin `sqlite3`, caché, barrido de temporales ni `candidatos_fts`); `doctor.py` −50/+2 (sin la línea «índice de búsqueda (FTS5)»). El JSON conserva la clave `indice` (`n/a`; `degradado` con corpus parcial o ausente); `--no-index` se acepta sin efecto. `.gitignore` conserva la entrada (reescrita): instalaciones anteriores dejaron el `.sqlite` en `.claude/` y el plugin no lo borra. Golden de 8 consultas idéntico antes y después. Tiempo (Windows, subprocess alterno, 30 muestras, mediana): corpus sintético 397 → 355 ms; `docs/knowledge` local (114 ficheros) 777 → 705 ms. Windows: 32 suites que leen lo tocado, 2.166 passed. Linux no ejecutado: Docker Desktop estaba parado (no lo arranco); el cambio solo borra código, sin procesos ni POSIX. Para `testing/perf.md` (lo copia el orquestador: mi guardia solo escribe `tasks.md`).
+
+## Archivado 2026-12-07 — T-29: «Evidencia (2026-12-04): serve_panel.py 1» (bytes sin cambios)
+
+SHA-256 del bloque: `af6ce48f314daf28804677011b8b65ee6e00af653c06a1ea8c788ec3eaa2cb63`.
+
+Evidencia (2026-12-04): `serve_panel.py` 1.575 → 769 líneas (transporte HTTP + revisión de plan). A `panel_data.py` (1.107 → 1.923) pasan el saneador único, cuerpos acotados, progreso, actividad y `RutasDatos` (rutas de datos, mismos atributos y cachés); neto +10. Ninguna ruta retirada (todas las piden las páginas); se retira `plan_inventory` (sin llamantes). Consola y copia exportada ya no cargan el servidor. Inventario: `testing/t29-serve-panel.md`. Verificación: 418 passed/4 skipped y 14 passed. 48 suites afectadas: Windows 2.236/0 fail (base: los 2 RED); Linux (t23m:ci) 2.240/0. Puertas de runtimes: Python 154 passed; Node 260/0 fail (Linux).
+
+## Archivado 2026-12-07 — T-30: «Evidencia (2026-12-04): 952 funciones co» (bytes sin cambios)
+
+SHA-256 del bloque: `705160e655d3829e51221567734bc6c15d62b0e734ab08a6396cce23f774e47a`.
+
+Evidencia (2026-12-04): 952 funciones con `f4fix`/`fixN`/`gapN` (> 300) → alcance reducido: 8 ficheros `test_f4fix*`, 23 tests de `test_hook_network_egress.py` y 3 citados por CONTRACTS (E20, E23): 75 funciones, 145 nodos. Pendiente contado en `testing/renombrado.md`: 1.170 funciones (79 ficheros), 38 ficheros, 75 títulos Node; E24 sigue con `-k t10`. Collect `tests agent-kits/shared`: 14.355 → 14.359 (+4 de la puerta; resto, mismos nodos con el mapa). Linux (`-n 2`): base 14.256 passed/68 skipped/0 failed → head 14.260/68/0. Windows: 297 passed (12 suites). Lint sin avisos nuevos.
+
+## Archivado 2026-12-07 — T-30: «Fix1 (RED b29cd8c, GREEN 6743fef): RED:» (bytes sin cambios)
+
+SHA-256 del bloque: `241a2b34bc12f03e0acfe93439491355926a335be9292741009fb882be09a7d0`.
+
+Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas históricas y cita mutada) · 2026-12-04. Gap 1: la prosa al linter no se hizo → T-45 (`testing/renombrado.md`). Gap 2: recorte a 75 del orquestador (nota C4), aceptado por el usuario el 2026-12-04 → T-45. Gaps 3-4: `HISTORY` ampliado (+`mutante_h6/h7` renombrados); toda cita resuelta: E18 → sustituto de T-41; `test_plan_na` en lista blanca. Collect 14.359 → 14.380 (+21). 276 passed (6 suites). `export-interop --check` exit 0; sin `.mjs`: Node igual.
+
+## Archivado 2026-12-07 — T-31: «Evidencia (2026-12-04): informe en testi» (bytes sin cambios)
+
+SHA-256 del bloque: `6673bb345cf049f2313ea85af2c36ecc6f15779a48b356c4967d2390f4558f78`.
+
+Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por el orquestador: la guardia reserva `testing/` a qa). `wc -l scripts/*.py`: código 6.400, test 11.897. (a) retira 6.400/11.897 (5.741/11.055 conservando `dedup.py`); (b) 3.625/7.114 pero no es corte limpio: `dataset-assembler.py:153` carga el grabador (56 símbolos); (c) 0. Routing (`git show` spec y tasks): sin uso funcional, solo la ruta de pytest en su T-35. Trayectoria: Claude, Codex y OpenCode tienen turnos locales (usage-meter solo lee tokens). Conclusión: (a) para el ciclo, pero hay datos irreconstruibles (Gold humano, `metrics` de dominio): T-32 vuelve al usuario.
+
+## Archivado 2026-12-07 — T-32: «Evidencia (2026-12-05): GREEN da87f08 +» (bytes sin cambios)
+
+SHA-256 del bloque: `e41c98cecbda669c230a332a579281924bc56dafe5576a0ed86c0217f85a0c58`.
+
+Evidencia (2026-12-05): GREEN da87f08 + cifras b4652a2. Retira 6.400 l. de código, 11.897 de test de la skill y 829 más (tests de repo, assets, references). Lectores Claude/Codex/OpenCode sin razonamiento ni texto; sin fuente, `null` + motivo. Repo real: 527 casos, 2 ejecuciones idénticas (Windows y Linux), la 3.ª exit 1 sin tocar el destino. Verificación 1: 271 passed. Linux `t23m:ci`: 14.723 passed, 2 fallos de cifras, corregidos en b4652a2. Node 262/0. interop `--check` 84, evals 0 errores, grep vacío. Inventario: `testing/t32-retirada.md` (copiado por el orquestador: la guardia reserva `testing/` a qa). `dev-cycle-dataset`: spec `obsoleta`, design `obsoleto` y plan `cancelado` los puso el orquestador (la guardia limita al implementer a `tasks.md`). ADR-019 obsoleto, sin editar (T-37).
+
+## Archivado 2026-12-07 — T-32: «Fix1 (2026-12-05): GREEN 11bf35a. Cuenta» (bytes sin cambios)
+
+SHA-256 del bloque: `684b685c11a44e246e300ccab035309409ac1b50709bcc34f380781e63372161`.
+
+Fix1 (2026-12-05): GREEN 11bf35a. Cuenta no sustituida (solo rutas); trayectoria fuera del `content_hash` (Gold no la cubre, `SKILL.md`); `motivo` por ventana; herramienta, grado, Gold y runtime redactados. N=40 x M=1.000: 40.261 → 1.262 aperturas, 170 → 60 s en frío y 91 → 1,8 s en caliente. Gate 92,59 % (export-cases 95,06 %). Repo real: 527 casos, idéntico con otra cuenta y HOME; 3.ª exit 1. Detalle: `testing/t32-fix1.md`.
+
+## Archivado 2026-12-07 — T-32: «Fix2 (2026-12-07): GREEN 32de4c7, c00a50» (bytes sin cambios)
+
+SHA-256 del bloque: `8fa6a45c06af460c19deb454f2b98f60e197e1aacf95abf662202214d0962b54`.
+
+Fix2 (2026-12-07): GREEN 32de4c7, c00a504, 6fa5b14. Homes anonimizados por su forma (nunca el literal de raíz o HOME); `git log` con opciones fijas; clon superficial → `diff: null` + motivo; `trayectoria_hash` y `no revisada` (decisión del usuario); junctions por `st_reparse_tag`; ilegibles, carpeta sin permiso y runtime sin lector con motivo. OpenCode: pico 88,9 → 4,4 MB. Gate 92,97 % (export-cases 96,6 %). Repo real: 527 casos, ×2 idéntico, mismo `content_hash` desde otra raíz/HOME; Linux t23m:ci el mismo hash en los 527 (342 passed). Detalle: `testing/t32-fix2.md`.
+
+## Archivado 2026-12-07 — T-32: «Fix3 (2026-12-07): GREEN 992c83e. Homes» (bytes sin cambios)
+
+SHA-256 del bloque: `ebaca76733ee56e4f9b0e653e7dea7629c527bdd6cced441c3c0bee6059c1c82`.
+
+Fix3 (2026-12-07): GREEN 992c83e. Homes tras `/` `\` `:` `=`, WSL, UNC y escape JSON; cuenta hasta el separador (espacios, apóstrofos) o el siguiente delimitador; lineal con 2 MB hostiles. `git log` en una vista que solo lee los objetos (atributos de HEAD, sin `GIT_*` ni idioma). Gate 90,14 %. Repo real: 527 casos, cifras y hashes = 0d5fe49; clon con otro HOME y Linux, 527/527 iguales. Detalle: `testing/t32-fix3.md`.
+
+## Archivado 2026-12-07 — T-32: «Fix4 (2026-12-07): GREEN 00933bd. Homes» (bytes sin cambios)
+
+SHA-256 del bloque: `7f3860835f66f79309a532ff5b35b4a74611c0916e6ef6d18a20860d1791a454`.
+
+Fix4 (2026-12-07): GREEN 00933bd. Homes con 1+ separadores por tramo (lineal), MSYS tras `://`, `+`/`=` en la cuenta. Otro propietario: solo el `safe.directory` del usuario (si no, motivo); clon parcial y git < 2.40 con motivo propio; vista sin plantilla. Gate 90,16 %. Repo real: 527 casos ×2 idéntico, 0 hashes distintos con 8ed3768; Linux 134 passed. Detalle: `testing/t32-fix4.md`.
+
+## Archivado 2026-12-07 — T-32: «Fix5 (2026-12-07): GREEN 2b6cb3e, fb26a7» (bytes sin cambios)
+
+SHA-256 del bloque: `86ee5f86992b5245dacc49a5ccb24a600ecd9f8be9c0319e33ffc12a5c50576b`.
+
+Fix5 (2026-12-07): GREEN 2b6cb3e, fb26a74. HEAD se pela en la vista; git con `GIT_NO_LAZY_FETCH`, `GIT_ALLOW_PROTOCOL=none` y `core.fsmonitor=false`: sin red ni comandos del repo. `GIT_CONFIG_NOSYSTEM` respetado; MSYS con 1+ barras; versión ilegible con motivo. Gate 90,09 %. Repo real: 527 casos ×2 idéntico, 0 hashes distintos con f6ba9c3; Linux 146 passed. Detalle: `testing/t32-fix5.md`.
+
+## Archivado 2026-12-07 — T-33: «Evidencia (2026-12-04): caracterización» (bytes sin cambios)
+
+SHA-256 del bloque: `ec536266bea445efa0ef285dd0e562a356a7c85c07543c69f1c4661d2c3b8627`.
+
+Evidencia (2026-12-04): caracterización antes de tocar (`tests/fixtures/lite-profile-characterization.json`, dos `dev.json` lite): brief idéntico byte a byte y flags iguales salvo `subagentes` (`false`→`true`: el despacho ya era un `implementer` nativo fresco por tarea, en secuencia). El preajuste vive en `phase3-subagents.md`; el núcleo solo lo enlaza. `perfil: lite` sigue válido en `doctor.py`. Ahorro vía rápida 7.714→7.764 (≥ 6.000; publicado en TOKEN-EFFICIENCY porque `test_the_published_figures_match_context_footprint_on_head` lo exige). Lote paralelo y `worktree` intactos. Verificación: `-k preajuste` 2 passed; las 5 suites 433 passed, 1 skipped; 61 suites que leen lo tocado: 4120 passed, 3 rojos corregidos en d792fbb (98 passed). `coverage-gate` sin medida en Windows (timeout).
+
+## Archivado 2026-12-07 — T-33: «Fix1 (revisión de dos lentes, intento 1:» (bytes sin cambios)
+
+SHA-256 del bloque: `99512c85276ecf548279bcbade4ed603bf652ba3c85a2a4a5cc2065d013dd42d`.
+
+**Fix1 (revisión de dos lentes, intento 1: gaps 2 y 4)** — clave `plugin-audit-2/T-33-fix1`. RED: `tests/test_native_guardrail_dispatch.py::test_guides_describe_lite_as_a_subagents_preset_not_the_current_thread` falló con AssertionError (`quality-playbook.md` y `subscription-efficiency.md` decían «hilo actual»; sin espejo EN) · 2026-12-04. GREEN 990f08d: lite es preajuste de `subagentes` en las dos guías; sus PDF regenerados (`build-handbook.py`; `check-handbook` verde). C1: `subagentes` pasa a `true` por diseño (`REDEFINED_BY_THE_MERGE`, `tests/test_lite_profile.py::test_legacy_lite_config_keeps_its_brief_byte_for_byte_and_its_effective_flags`). IA fix1: 0.38h (medido; las guías se editaron dentro de la ventana de T-35-fix1).
+
+## Archivado 2026-12-07 — T-34: «Evidencia (2026-12-04): vía rápida = SOL» (bytes sin cambios)
+
+SHA-256 del bloque: `38f51a8f9fdfd0de09c77983c14fedaf01e4c864dde115cb28bd596b3c3d664b`.
+
+Evidencia (2026-12-04): vía rápida = SOLO `flujo: rapido` en el frontmatter del ledger (la prosa no cuenta). Sin retro: exit 0 con ⚠️; `--sync` escribe `- **Retro**: exenta (vía rápida)` en la misma escritura de `roadmap-sync --cerrar`, que por esa marca ya no avisa `retro-pendiente`. Flujo completo: exit 1. `-k via_rapida`: 15 passed. Windows: 1146 passed/9 skipped. Ahorro vía rápida 7.714. `export-interop --check` exit 0.
+
+## Archivado 2026-12-07 — T-35: «Evidencia (2026-12-04; inventario en tes» (bytes sin cambios)
+
+SHA-256 del bloque: `0d924ccc265f6020b295af5065e740bd8e913dd9d46ec34ebab4cd38cd203dd4`.
+
+Evidencia (2026-12-04; inventario en `testing/t35-fusion.md`): foto previa `tests/fixtures/merged-pieces.json` (llm-pipeline 14 párrafos, data-collection 18, confluence-pull 18, /roadmap-metrics 7): todos viven en su heredera (8 reescrituras declaradas en `REWORDED`) y sus disparadores en la `description` (573 y 511 car.). `--diet-check`: backend-practices 0 perdidas; confluence-publish 2 reescritas porque nombraban la skill retirada. `--metrics-md` nuevo y de 3f97b66: idéntico (15.917 B). Comandos 15→14, skills 34→31. lint/evals 0 errores; interop 84; GREEN caa623a+68a800e. Win: 505 py, 267 node; Linux: 8.945 py, 575 node (único rojo, previo: knowledge-services `C:\fuera`).
+
+## Archivado 2026-12-07 — T-35: «Fix1 (revisión de dos lentes, intento 1:» (bytes sin cambios)
+
+SHA-256 del bloque: `692bb631ef4dd9bf918a5e17778a6b73118f9906a6e8f5090036424bbc15129e`.
+
+**Fix1 (revisión de dos lentes, intento 1: gaps 1 y 3)** — clave `plugin-audit-2/T-35-fix1`. RED: `tests/installer.test.mjs` «reinstalling {opencode,codex} retires owned pieces…» 2 fallos (`reinstall must retire …/skills/retired-skill/SKILL.md`) · 2026-12-04. GREEN 572c8bc: `retirarObsoletos` borra lo propio con bytes registrados que el bundle ya no trae y poda carpetas; lo editado se conserva con aviso; doc en `INSTALL.md` ES/EN. Dos tests de prompts legados pasan a esperar esa retirada. `--diet-check`: 2 reescrituras en `roadmap-dashboard` (nombraban `/roadmap-metrics`). IA fix1: 0.55h (medido).
