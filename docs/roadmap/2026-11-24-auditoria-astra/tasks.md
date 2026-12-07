@@ -1,13 +1,21 @@
 ---
 generacion:
-  inicio: 2026-11-24T16:55:00Z
-  fin: 2026-11-24T17:25:00Z
-  fuente: estimado        # el planner no arrancó usage-meter: estimación a juicio (degradación sin bloqueo)
-  tokens_reales: { entrada: 0, salida: 0, cache_creacion: 0, cache_lectura: 0 }
-  eur: null
-  horas_ia: 0.5
-  duracion: 30m
-  ratio_usado: null
+  inicio: 2026-12-07T23:29:34Z
+  fin: 2026-12-07T23:38:27Z
+  fuente: medido          # replan 2026-12-08 (clave 2026-11-24-auditoria-astra/replan); la creación del 2026-11-24 fue estimada (30m, sin meter)
+  tokens_reales: { entrada: 44, salida: 60604, cache_creacion: 119083, cache_lectura: 2216753, respuestas: 22 }
+  eur: 2.07
+  horas_ia: 0.34
+  duracion: 20m
+  duracion_reloj: 9m
+  ratio_usado: 531798.5
+  ratio_origen: "CALIBRATION.md (mediana de 6)"
+  tokens_procedencia: transcript
+  tokens_cobertura: completa
+  coste_procedencia: estimado_tarifa
+  fuente_id: src-d2ceb5c719af848b4c213bb2d521d0f003976923acb613d7512912ccbeb6a09e
+  ventana_id: win-cd6ba6b402b2489d90910e3eb895e1c2
+  revision_medicion: 1
   # ventana compartida con improvement-plan.md
 tasks: auditoria-astra
 estado: borrador
@@ -16,20 +24,20 @@ verificacion: obligatoria
 changelog: Fixed
 ---
 
-# Checklist de Tareas — Corrección de la auditoría astra (gpt-6.2-astra sobre `78616e2`)
+# Checklist de Tareas — Corrección de la auditoría astra (gpt-6.2-astra sobre `78616e2`, revalidada sobre `1094b63`)
 
 | | |
 |---|---|
 | **Estado** | borrador |
-| **Fecha** | 2026-11-24 |
+| **Fecha** | 2026-11-24 (replanificado el 2026-12-08) |
 | **Plan** | [`improvement-plan.md`](./improvement-plan.md) |
 | **Diseño** | n/a |
 
 > **⚠️ Ledger canónico de progreso.** Este fichero es la **fuente única de verdad** del avance del plan. **Cualquier** implementador —el agente `implementer`, el chat principal, o un orquestador SDD externo— **debe** marcar aquí cada tarea (checkbox + estado) al completarla y actualizar el resumen. Los ledgers propios de otras herramientas son **espejo**, no fuente.
 
-> **Autorización.** Ninguna todavía: el usuario pidió el plan («crea un plan con las correcciones y las tareas detalladas»), no su ejecución. Decisión pendiente del usuario: la de T-13 (opción A o B del plan). Dependencias externas: `plugin-audit-2` T-40 (en curso) bloquea T-02, T-04, T-11 y T-12.
+> **Autorización.** Ninguna todavía: el plan está en `borrador` y espera el OK del orquestador tras la revalidación del 2026-12-08 contra `1094b63`. La decisión de T-13 está tomada (2026-11-24). Sin dependencias externas: `plugin-audit-2` está cerrada (T-40 `completado`).
 
-> **Puertas comunes.** *Runtimes* (todo funciona en Claude Code, Codex y OpenCode; la cierra toda tarea que toque un agente, comando, skill, hook, el instalador o un manifiesto): `python scripts/export-interop.py --check` → exit 0 · `pytest -q tests/test_export_interop.py tests/test_plugin_root_resolution.py tests/test_native_role_context.py tests/test_native_guardrail_dispatch.py tests/test_native_prefilter_parity.py` → verde · `node --test tests/opencode-plugin.test.mjs tests/codex-native-install.test.mjs tests/installer.test.mjs tests/hook-runtime.test.mjs` → verde. *Tokens* (toda tarea sobre `agents/`, `commands/` o `skills/`): `pytest -q tests/test_context_footprint.py tests/test_source_snapshot.py` → verde (vía rápida ≥ 6.000; `agents/evaluator.md` ≤ 15.513 bytes en LF; `--diet-check` sin párrafos perdidos) y `docs/TOKEN-EFFICIENCY.md` + `docs/en/TOKEN-EFFICIENCY.md` al día si cambia una cifra. *Bilingüe*: todo doc con espejo en `docs/en/` (README, INSTALL, CONVENTIONS, FLOWS, observability) y los `CHANGELOG*.md` se actualizan juntos. *TDD*: cada tarea escribe primero el test RED (falla por la razón correcta; se anota `RED:` en el ledger) y después el GREEN; los tests NO leen ledgers reales de iniciativas (ver T-12). *Windows*: el entorno local es Windows; lo que solo se puede comprobar en POSIX (permisos `0600`, `umask`, `python3` sin `x`) se prueba con la imagen `python:3.11-slim` (CRLF normalizado con `git -c core.autocrlf=false archive`) antes del push. *Implementación*: Codex `gpt-6.2-sol` (esfuerzo alto) implementa y Claude Opus 5.5 (esfuerzo alto) revisa con `adversarial-review`.
+> **Puertas comunes.** *Runtimes* (todo funciona en Claude Code, Codex y OpenCode; la cierra toda tarea que toque un agente, comando, skill, hook, el instalador o un manifiesto): `python scripts/export-interop.py --check` → exit 0 · `pytest -q tests/test_export_interop.py tests/test_plugin_root_resolution.py tests/test_native_role_context.py tests/test_native_guardrail_dispatch.py tests/test_native_prefilter_parity.py` → verde · `node --test tests/opencode-plugin.test.mjs tests/codex-native-install.test.mjs tests/installer.test.mjs tests/hook-runtime.test.mjs` → verde. *Tokens* (toda tarea sobre `agents/`, `commands/` o `skills/`): `pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py` → verde (vía rápida ≥ 6.000; `agents/evaluator.md` ≤ 15.513 bytes en LF; `--diet-check` sin párrafos perdidos) y `docs/TOKEN-EFFICIENCY.md` + `docs/en/TOKEN-EFFICIENCY.md` al día si cambia una cifra. *Bilingüe*: todo doc con espejo en `docs/en/` (README, INSTALL, CONVENTIONS, FLOWS, observability) y los `CHANGELOG*.md` se actualizan juntos. *TDD*: cada tarea escribe primero el test RED (falla por la razón correcta; se anota `RED:` en el ledger) y después el GREEN; los tests NO leen ledgers ni planes reales de iniciativas (T-12, fase 0). *Windows*: el entorno local es Windows; lo que solo se puede comprobar en POSIX (permisos `0600`, `umask`, `python3` sin `x`, symlinks) se prueba con la imagen `python:3.11-slim` (CRLF normalizado con `git -c core.autocrlf=false archive`) antes del push. *Implementación*: Claude Opus 5.5 (esfuerzo alto) implementa y revisa con `adversarial-review` (lentes A+B y las condicionales), decisión del usuario del 2026-11-26.
 
 ---
 
@@ -37,33 +45,77 @@ changelog: Fixed
 
 | Fase | Completadas | Total | Progreso | H. humanas (real/est) | H. IA ejec. (real/est) | Supervisión (real/est) | Tokens (real/est) |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
-| Fase 1 — Puertas que aprueban lo que no deben | 0 | 2 | 0% | 0 / 11h | 0 / 2.8h | 0 / 0.7h | 0 / 1260k |
-| Fase 2 — Pérdida de datos y robustez | 0 | 3 | 0% | 0 / 20h | 0 / 4.9h | 0 / 1.22h | 0 / 2080k |
-| Fase 3 — Alcance y publicación | 0 | 2 | 0% | 0 / 11h | 0 / 2.6h | 0 / 0.65h | 0 / 1090k |
-| Fase 4 — Rendimiento de la consola | 0 | 1 | 0% | 0 / 7h | 0 / 1.8h | 0 / 0.45h | 0 / 750k |
-| Fase 5 — Resto de Minor y deuda de pruebas | 0 | 6 | 0% | 0 / 56h | 0 / 13.8h | 0 / 3.45h | 0 / 5360k |
-| **TOTAL** | **0** | **14** | **0%** | **0 / 105h** | **0 / 25.9h** | **0 / 6.47h** | **0 / 10540k** |
+| Fase 0 — Tests desacoplados de ledgers y planes reales | 0 | 1 | 0% | 0 / 12h | 0 / 2.91h | 0 / 0.73h | 0 / 1700k |
+| Fase 1 — Puertas que aprueban lo que no deben | 0 | 3 | 0% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
+| Fase 2 — Alcance y rendimiento de la consola | 0 | 2 | 0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
+| Fase 3 — Pérdida de datos y privacidad | 0 | 2 | 0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
+| Fase 4 — Idempotencia, publicación y resto de Minor | 0 | 5 | 0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
+| Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
+| **TOTAL** | **0** | **14** | **0%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
-> Estimaciones BASE (el +20 % de contingencia está en el plan); horas IA y tokens son estimaciones aproximadas, a juicio del planner; tokens al precio de `.claude/rates.json` (Claude Opus 5.5; el precio de `gpt-6.2-sol` es ⚠️ verificar). Supervisión = 25 % de las horas IA.
+> Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
+
+---
+
+## Fase 0 — Tests desacoplados de ledgers y planes reales
+
+**Estado**: borrador · **Estimado**: 12h · **Real**: — · **Coste est.**: 609.2 € · **Tokens est.**: 1700k
+
+### T-12 — Tests desacoplados del ledger y el plan reales de una iniciativa (hallazgo del orquestador)
+
+- **Descripción**: Unos 40 ficheros de test citan carpetas reales de `docs/roadmap/` y una veintena lee su contenido. Los más urgentes: `agent-kits/shared/test_roadmap_sync.py:386` copia el `improvement-plan.md` de ESTA iniciativa y comprueba que solo cambian dos tokens de `estado`, así que el primer cambio de estado del plan (`roadmap-sync` al arrancar) pone la suite en rojo. Además leen el ledger cerrado de `plugin-audit-2` `agent-kits/shared/test_ledger_write_transitions.py:250,264` (`test_ledger_records_verification`, `test_ledger_discloses_concurrent_doc_assertion`), `tests/test_review_phase_view_prose_contracts.py:11,54,72,94`, `tests/test_retired_backends_absent.py:96` y `tests/test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta.py:42`; y otros ledgers reales `test_ledger_write_transitions.py:360` (panel-redesign) y `:546-548` (windows-console, plugin-audit-remediation). Hay que pasar todo eso a fixtures sintéticos o copias literales fijas, conservando lo que verifican, y poner una guardia que impida acoplamientos nuevos. Va primera (fase 0) porque protege a las demás.
+- **Changelog**: Las pruebas del repo ya no dependen del ledger ni del plan reales de una iniciativa, así que cambiar su estado, cerrarla o archivarla no las rompe.
+- **Estado**: borrador
+- **Tiempo humano**: est. 12h · real —
+- **Tiempo IA (ejec.)**: est. 2.91h · real —
+- **Supervisión**: est. 0.73h (≈25 % IA) · real —
+- **Previsión IA**: 1500k in / 200k out tok · 9.2 €
+- **Dependencias**: ninguna
+- **Tipo**: test
+- **Archivos**: `tests/test_no_real_ledger_coupling.py` (nuevo), `tests/fixtures/**`, `agent-kits/shared/fixtures/**`, `agent-kits/shared/test_roadmap_sync.py` (línea 386), `agent-kits/shared/test_ledger_write_transitions.py` (líneas 250-275, 358-365, 540-560), `tests/test_review_phase_view_prose_contracts.py`, `tests/test_retired_backends_absent.py`, `tests/test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta.py`, `agent-kits/shared/test_journal.py`, `agent-kits/shared/test_ledger_view.py`, `agent-kits/shared/test_work_resume.py`, `agent-kits/shared/test_task_brief.py`, `skills/jira-sync/scripts/test_jira_flow.py`, `tests/hook-runtime.test.mjs`, `tests/test_cifras_medidas.py`, `tests/test_console_encoding.py`, `tests/test_hook_processes.py`, `tests/test_hooks_shell.py`, `tests/test_native_guardrail_dispatch.py`, `tests/test_panel_console_perf.py`, `tests/test_quick_path_gates.py`, `tests/test_red_evidence_and_recipe_docs.py`, `tests/test_red_line_replay_and_doc_notes.py`, `tests/test_statusline_cache.py`, `tests/test_training_data_services.py`, `tests/test_codex_command_transport.py`, `CONTRIBUTING.md`
+- **Runtimes**: Solo tests y fixtures: sin diferencia entre runtimes; no se regenera `interop/` (`hook-runtime.test.mjs` cambia solo su fuente de datos).
+- **Verificación**:
+  - `python -m pytest -q tests/test_no_real_ledger_coupling.py` → `passed` (rojo antes: la guardia lista los tests que leen `tasks.md` o `improvement-plan.md` de carpetas reales fuera de la lista blanca)
+  - `python -m pytest -q agent-kits/shared/test_roadmap_sync.py -k "conserva_el_resto_de_la_celda"` → `passed` también con `estado: aprobada` en `docs/roadmap/2026-11-24-auditoria-astra/improvement-plan.md` (se prueba sobre una copia del árbol, sin tocar el plan real)
+  - `python -m pytest -q -n 3 agent-kits/shared/test_ledger_write_transitions.py tests/test_review_phase_view_prose_contracts.py tests/test_retired_backends_absent.py tests/test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta.py` → verde también con la raíz de roadmap apuntada a un directorio vacío
+  - `node --test tests/hook-runtime.test.mjs` → verde
+
+**Criterios de aceptación**
+
+- [ ] El inventario de `git grep` sobre `tests/`, `agent-kits/**/test_*.py` y `skills/**/test_*.py` queda en el ledger (pegado como evidencia), con cada fichero clasificado: lee contenido de un ledger o plan real · usa un fixture o evidencia de `testing/` de una iniciativa · solo cita la ruta (docstring, cadena de ejemplo o `skipif`).
+- [ ] Los ficheros que leen el contenido de un `tasks.md` o `improvement-plan.md` real leen ahora un fixture sintético o una copia literal fija en `tests/fixtures/` o `agent-kits/shared/fixtures/`, y siguen comprobando lo mismo (límite de 2.500 bytes, recibo `reconcile`, divulgación, prosa de fase 3 y tokens de estado).
+- [ ] `test_roadmap_sync.py` ya no depende del estado del plan de esta iniciativa: cambiar `estado` del plan real a cualquier valor del vocabulario no lo rompe.
+- [ ] Una guardia (`tests/test_no_real_ledger_coupling.py`) falla si un test nuevo lee el contenido de un ledger o plan real fuera de una lista blanca revisada y justificada línea a línea.
+- [ ] Renombrar o archivar cualquier carpeta de `docs/roadmap/` (simulado sobre una copia) no hace fallar ninguna prueba fuera de la lista blanca.
+
+**Subtareas**
+
+- [ ] Inventario `git grep` y clasificación (≈40 ficheros; ≈22 leen contenido)
+- [ ] RED: guardia del acoplamiento y caso de `test_roadmap_sync.py:386` con el estado cambiado
+- [ ] Fixtures sintéticos o copias literales fijas y reescritura de los tests que leen contenido
+- [ ] Lista blanca justificada para fixtures de `testing/` que no son ledgers
+- [ ] Nota en `CONTRIBUTING.md`
+
+**Notas**: Hallazgo del orquestador, fuera de la auditoría de astra; ampliado en la revalidación del 2026-12-08 (antes, 3 tests y ~17 ficheros). Patrón a reflejar: `agent-kits/shared/fixtures/ledger-archived-attempt.md` (copia literal fija que introdujo `c08b9d8`) y `tests/fixtures/plugin-audit-2-review-attempt2-phase3.md`. El antiguo criterio «comprobación de cierre de T-40» desaparece: `plugin-audit-2` ya está cerrada.
 
 ---
 
 ## Fase 1 — Puertas que aprueban lo que no deben
 
-**Estado**: borrador · **Estimado**: 11h · **Real**: — · **Coste est.**: 557.0 € · **Tokens est.**: 1260k
+**Estado**: borrador · **Estimado**: 27h · **Real**: — · **Coste est.**: 1368.03 € · **Tokens est.**: 3260k
 
 ### T-01 — qa-gate: un verde que contradice sus propios resultados (hallazgos 1 y 6)
 
-- **Descripción**: `agent-kits/qa/qa-gate.py` confía en `stats` aunque contradiga los `results[].status` individuales (un test `failed` con resumen de un aprobado da `VERDE`, exit 0), y una justificación de flaky cubre varias ejecuciones distintas del mismo `fichero::título` (móvil y escritorio). La auditoría los dio como Critical; la verificación los reajusta a Important (el informe de entrada lo genera Playwright, no un tercero).
+- **Descripción**: `agent-kits/qa/qa-gate.py` confía en `stats` aunque contradiga los `results[].status` individuales (un test `failed` con resumen de un aprobado da `VERDE`, exit 0), y una justificación de flaky cubre varias ejecuciones distintas del mismo `fichero::título` (móvil y escritorio). Además `stats.expected:"3"` lanza `TypeError`. La auditoría los dio como Critical; la verificación los reajusta a Important (el informe de entrada lo genera Playwright, no un tercero).
 - **Changelog**: La puerta de QA ya no da verde cuando un test individual falló o cuando una justificación de flaky es ambigua entre proyectos.
 - **Estado**: borrador
 - **Tiempo humano**: est. 4h · real —
-- **Tiempo IA (ejec.)**: est. 1.0h · real —
-- **Supervisión**: est. 0.25h (≈25 % IA) · real —
-- **Previsión IA**: 400k in / 60k out tok · 2.58 €
-- **Dependencias**: ninguna
+- **Tiempo IA (ejec.)**: est. 0.87h · real —
+- **Supervisión**: est. 0.22h (≈25 % IA) · real —
+- **Previsión IA**: 450k in / 60k out tok · 2.76 €
+- **Dependencias**: T-12
 - **Tipo**: test
-- **Archivos**: `agent-kits/qa/qa-gate.py`, `tests/test_qa_gate.py`, `agent-kits/qa/README.md`, `docs/agents/qa.md`
+- **Archivos**: `agent-kits/qa/qa-gate.py` (líneas 38, 112-122, 133-139), `tests/test_qa_gate.py`, `agent-kits/qa/README.md`, `docs/agents/qa.md`
 - **Runtimes**: Sin diferencia: `qa-gate.py` es un script de kit que llaman igual los tres runtimes; no toca `agents/` ni `commands/`, así que no hay regeneración de `interop/`.
 - **Verificación**:
   - `python -m pytest -q tests/test_qa_gate.py -k "stats_incoherente or flaky_ambiguo or recuentos_por_test"` → `passed` (rojo antes del arreglo: el informe con un `failed` y `stats` de un aprobado devuelve VERDE)
@@ -80,70 +132,185 @@ changelog: Fixed
 
 **Subtareas**
 
-- [ ] RED: fixture del informe `failed` + `stats` de un aprobado (reproducido por la auditoría: `qa-gate.py:115-122`)
-- [ ] RED: móvil y escritorio con el mismo `fichero::título`, justificación solo para móvil (`qa-gate.py:39,139-143`)
+- [ ] RED: fixture del informe `failed` + `stats` de un aprobado (`qa-gate.py:112-122`)
+- [ ] RED: móvil y escritorio con el mismo `fichero::título`, justificación solo para móvil (`qa-gate.py:38,133-139`)
+- [ ] RED: `stats.expected:"3"` sin `TypeError`
 - [ ] Recuentos desde `results[]` y validación de tipos
 - [ ] Identidad ampliada y rechazo de ambigüedad
 - [ ] Actualizar `docs/agents/qa.md` y el README del kit
 
-**Notas**: Grado reajustado: Important (auditoría: Critical para #1). Agrupa #1+#6 por compartir fichero y fixtures.
+**Notas**: Grado reajustado: Important (auditoría: Critical para #1). Agrupa #1+#6 por compartir fichero y fixtures. Patrón de tests: `tests/test_qa_gate.py` (fixtures de informe JSON en el propio fichero).
+
+### T-14 — Registro estructurado de revisión (reducido tras T-44 de plugin-audit-2; diseño común con T-02)
+
+- **Descripción**: El veredicto de una revisión sigue saliendo de filas en prosa más la marca `**Veredicto del plugin**` (`agent-kits/shared/ledger-lint.py:241`, consumida en `:385-389`), no existe un resultado «indeterminada» y un recuento escrito en palabras pasa sin aviso (falla abierto). **Diseño común con T-02 (decisión del replan del 2026-12-08): T-14 define y escribe el registro; T-02 lo consume.** `ledger-write.py review` escribe en `tasks.md` un registro versionado por revisión (identificador, alcance explícito, lentes que corrieron, resultado por tarea, IDs de hallazgos) del que se generan la tabla y sus totales; tres resultados por tarea (limpia, con hallazgos, indeterminada). Una traza histórica incompleta impide aprobaciones nuevas sin cambiar el estado existente y se despeja con evidencia archivada verificable o una revisión posterior completa que cubra la tarea. `task-brief.py`, `jira-flow.py` y `reconcile` consumen esa decisión desde un lector único. Migración en seco tarea por tarea: nunca «fase cerrada ⇒ todas aprobadas». **Fuera de alcance** (ya resuelto): el resultado por tarea y el SHA en los punteros archivados de `ledger-archive.py` (T-44, `veredictos_archivados` en `ledger-lint.py:680`, consumido por `jira-flow.py:1051` y `ledger-write.py:322`) y el bloqueo sin convergencia de los recuentos de cabecera, que T-40 fix6 dejó como aviso (`ledger-lint.py:737-764`, `warnings.extend` en `:1281`).
+- **Changelog**: Las revisiones se registran de forma estructurada y la aprobación de cada tarea ya no depende de interpretar la prosa de la cabecera.
+- **Estado**: borrador
+- **Tiempo humano**: est. 18h · real —
+- **Tiempo IA (ejec.)**: est. 3.53h · real —
+- **Supervisión**: est. 0.88h (≈25 % IA) · real —
+- **Previsión IA**: 1800k in / 260k out tok · 11.41 €
+- **Dependencias**: T-12
+- **Tipo**: scripts
+- **Archivos**: `agent-kits/shared/ledger-write.py`, `agent-kits/shared/ledger-lint.py` (líneas 241, 385-389, 680, 737-764), `agent-kits/shared/task-brief.py`, `skills/jira-sync/scripts/jira-flow.py` (línea 1051), `agent-kits/shared/ledger-write.md`, `skills/adversarial-review/SKILL.md` (§6 «Salida y traza»), `agent-kits/shared/test_ledger_write_transitions.py`, `tests/test_ledger_lint.py`, `agent-kits/shared/test_task_brief.py`, `skills/jira-sync/scripts/test_jira_flow.py`, `tests/test_ledger_single_parser.py`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `interop/**` (regenerado si cambia la prosa exportada)
+- **Runtimes**: Scripts de `agent-kits/shared/` que usan igual Claude Code, Codex y OpenCode; la skill `adversarial-review` viaja sin traducir y se comprueba `export-interop.py --check`. Skill tocada: puertas de runtimes y de tokens.
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py tests/test_ledger_lint.py skills/jira-sync/scripts/test_jira_flow.py -k "registro_estructurado or indeterminada or reclasificada or recuento_en_palabras"` → `passed` (rojo antes: la aprobación depende de la prosa de la cabecera y un recuento en palabras pasa sin aviso)
+  - `python -m pytest -q -n 3 agent-kits/shared/test_ledger_write_transitions.py tests/test_ledger_lint.py tests/test_ledger_single_parser.py agent-kits/shared/test_task_brief.py skills/jira-sync/scripts/test_jira_flow.py` → sin regresiones
+  - comparación en seco de la migración sobre todos los ledgers de `docs/roadmap/` → ninguna tarea pasa a aprobada sin evidencia identificable (salida pegada)
+  - puertas de runtimes y de tokens (cabecera) → verde
+
+**Criterios de aceptación**
+
+- [ ] El veredicto por tarea sale del registro estructurado mediante un lector único: variar la redacción de la cabecera no cambia el resultado (test).
+- [ ] El registro declara las lentes que corrieron y el resultado de cada una; es el contrato que consume `verdict` en T-02.
+- [ ] Una fila reclasificada de gravedad, una tabla parcial, un recuento en palabras o un Critical cruzado de otra fase se tratan correctamente (tests); ninguno falla abierto.
+- [ ] Una traza histórica incompleta deja la tarea «indeterminada»: impide aprobaciones nuevas sin bloquear para siempre; una revisión posterior completa o evidencia archivada verificable la despeja.
+- [ ] writer, lint, brief y Jira dan la misma decisión con y sin kit (copias declaradas); los punteros archivados de T-44 se siguen leyendo sin cambios.
+- [ ] Migración en seco revisada antes de aplicar; ninguna aprobación recuperada sin evidencia.
+
+**Subtareas**
+
+- [ ] Diseño del registro con T-02 (formato, lentes, resultado por tarea) y nota en `ledger-write.md`
+- [ ] RED: prosa variada, recuento en palabras, tabla parcial y traza incompleta
+- [ ] Escritura del registro en `review` y lector único en `ledger-lint.py`
+- [ ] Consumo en `task-brief.py`, `jira-flow.py` y `reconcile`
+- [ ] Migración en seco sobre `docs/roadmap/` y revisión
+- [ ] Alinear `adversarial-review` §6 y `CONVENTIONS` ES/EN; regenerar `interop/`
+
+**Notas**: Rediseño propuesto por gpt-6.2-astra tras T-40 de `plugin-audit-2`; reducido en la revalidación del 2026-12-08 (de 32 h a 18 h) al quitar lo que ya cubrió T-44 y T-40 fix6. Va antes que T-02 en la fase: T-02 depende de él. Patrón a reflejar: `veredictos_archivados` (`ledger-lint.py:680`) para el lector único compartido por writer, brief y Jira. Parser con historial de rondas: presupuestadas ~3 rondas de revisión (`CALIBRATION.md`, `plugin-audit-2`).
 
 ### T-02 — ledger-write: verdict limpio sin evidencia de las lentes y `Cerrada` obsoleta (hallazgos 2 y 18)
 
-- **Descripción**: `ledger-write.py verdict`/`prepare` cierra una revisión como limpia con solo las casillas marcadas: acepta una sección de revisión vacía («sin veredicto») y `test_ledger_write_transitions.py:74-87` incluso espera ese cierre. Hay que exigir la tabla de criterios ✓/✗ de la Lente A y las lentes que corrieron (A y B como mínimo) antes de pasar las tareas a `completado`, y alinear `adversarial-review` §6. Además una tarea reabierta conserva la `Cerrada` de su primer cierre: la fecha debe ser la del cierre vigente.
+- **Descripción**: `ledger-write.py verdict` (`:187-224`) cierra una revisión como limpia con solo las casillas marcadas: tras `review` la sección dice «Pendiente de revisión; sin veredicto.» y `verdict --result limpio` da exit 0 con la tarea en `completado`; `test_verdict_clean_is_all_or_nothing_and_updates_summary` (`test_ledger_write_transitions.py:74`) incluso espera ese cierre. **Diseño común con T-14:** la evidencia de las lentes que exige `verdict` limpio ES el registro estructurado de T-14 (lentes que corrieron y su resultado por tarea); `verdict` rechaza el cierre si el registro falta, está incompleto o deja la tarea indeterminada. Además, una tarea reabierta conserva la `Cerrada` de su primer cierre porque solo se escribe si `cerrada is None` (`ledger-write.py:170-172`): la fecha debe ser la del cierre vigente.
 - **Changelog**: Una revisión sin resultados de las lentes ya no cierra tareas, y la fecha de cierre refleja el último cierre.
 - **Estado**: borrador
-- **Tiempo humano**: est. 7h · real —
-- **Tiempo IA (ejec.)**: est. 1.8h · real —
-- **Supervisión**: est. 0.45h (≈25 % IA) · real —
-- **Previsión IA**: 700k in / 100k out tok · 4.42 €
-- **Dependencias**: plugin-audit-2 T-40 (cierra los cambios en curso de `ledger-write.py`, `ledger-lint.py` y `task-brief.py`)
+- **Tiempo humano**: est. 5h · real —
+- **Tiempo IA (ejec.)**: est. 1.18h · real —
+- **Supervisión**: est. 0.29h (≈25 % IA) · real —
+- **Previsión IA**: 600k in / 90k out tok · 3.86 €
+- **Dependencias**: T-14 (registro estructurado de revisión = evidencia de lentes), T-12
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/ledger-write.py`, `agent-kits/shared/ledger-write.md`, `agent-kits/shared/test_ledger_write_transitions.py` (líneas 74-87), `agent-kits/shared/ledger-lint.py`, `skills/adversarial-review/SKILL.md` (§6), `skills/adversarial-review/references/`, `agents/implementer.md` (línea 102), `docs/agents/implementer.md`, `docs/FLOWS.md`, `docs/en/FLOWS.md`, `interop/**` (regenerado: `agents/` tocados)
-- **Runtimes**: Sin diferencia en el script (lo llaman los tres runtimes). La prosa de `agents/implementer.md` y la skill viajan a Codex/OpenCode vía `export-interop.py`; regenerar `interop/` y pasar las puertas de runtimes y de tokens.
+- **Archivos**: `agent-kits/shared/ledger-write.py` (líneas 170-172, 187-224), `agent-kits/shared/ledger-write.md`, `agent-kits/shared/test_ledger_write_transitions.py` (test de la línea 74), `agent-kits/shared/ledger-lint.py`, `tests/test_ledger_lint.py`, `skills/adversarial-review/SKILL.md` (§6 «Salida y traza»), `skills/adversarial-review/references/**`, `agent-kits/implementer/references/classic-flow.md` (línea 25), `docs/agents/implementer.md`, `docs/FLOWS.md`, `docs/en/FLOWS.md`, `interop/**` (regenerado si cambia la prosa exportada)
+- **Runtimes**: Sin diferencia en el script (lo llaman los tres runtimes). La skill y la referencia del implementer viajan a Codex/OpenCode; comprobar `export-interop.py --check` y pasar las puertas de runtimes y de tokens.
 - **Verificación**:
-  - `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py -k "verdict_sin_lentes or reabierta_actualiza_cerrada"` → `passed` (rojo antes: `prepare` con la sección «sin veredicto» devuelve las dos tareas `completado`)
-  - `python -m pytest -q -n 3 agent-kits/shared/test_ledger_write_transitions.py agent-kits/shared/test_ledger_lint.py` → sin regresiones
+  - `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py -k "verdict_sin_lentes or reabierta_actualiza_cerrada or verdict_clean_is_all_or_nothing"` → `passed` (rojo antes: `verdict --result limpio` tras «sin veredicto» devuelve la tarea `completado`)
+  - `python -m pytest -q -n 3 agent-kits/shared/test_ledger_write_transitions.py tests/test_ledger_lint.py` → sin regresiones
   - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-11-24-auditoria-astra/tasks.md` → exit 0
   - puertas de runtimes y de tokens (cabecera) → verde
 
 **Criterios de aceptación**
 
-- [ ] `verdict` limpio rechaza (exit ≠ 0, motivo explícito) una sección de revisión sin tabla de criterios ✓/✗ y sin resultado de las lentes aplicables (A+B mínimo; C/D si `review-lens-select` las marcó).
-- [ ] El test de `test_ledger_write_transitions.py:74-87` deja de esperar el cierre sin evidencia y pasa a esperar el rechazo; existe una regresión de «revisión vacía».
+- [ ] `verdict` limpio rechaza (exit ≠ 0, motivo explícito) una revisión sin registro estructurado de T-14 o cuyo registro no cubre las lentes aplicables (A+B mínimo; C/D si `review-lens-select` las marcó) o deja la tarea indeterminada.
+- [ ] `test_verdict_clean_is_all_or_nothing_and_updates_summary` deja de esperar el cierre sin evidencia y pasa a esperar el rechazo; existe una regresión de «revisión vacía».
 - [ ] El cierre con evidencia completa sigue pasando a `completado` (flujo feliz intacto).
 - [ ] `Cerrada` es la fecha del cierre vigente: se retira al reabrir y se escribe en la transición final; los cierres anteriores quedan en el registro de revisiones del ledger, no se borran.
-- [ ] `adversarial-review` §6 y `agents/implementer.md:102` describen la misma regla (fuente única, sin duplicar texto largo).
+- [ ] `adversarial-review` §6 y `agent-kits/implementer/references/classic-flow.md:25` describen la misma regla (fuente única, sin duplicar texto largo).
 
 **Subtareas**
 
-- [ ] Esperar a que T-40 cierre y rebasar sobre su estado de `ledger-write.py`
 - [ ] RED: revisión vacía y reapertura con `Cerrada` antigua
-- [ ] Validación de evidencia en `verdict`/`prepare`
+- [ ] Validación de evidencia en `verdict` contra el registro de T-14
 - [ ] Fecha de cierre vigente en la transición final
-- [ ] Reescribir el test de las líneas 74-87
-- [ ] Alinear skill, implementer y docs; regenerar `interop/`
+- [ ] Reescribir `test_verdict_clean_is_all_or_nothing_and_updates_summary`
+- [ ] Alinear skill, `classic-flow.md` y docs; regenerar `interop/`
 
-**Notas**: Grado reajustado: #2 Important (auditoría: Critical), #18 Minor. Es la puerta que más importa de la fase 1: el cierre no puede apoyarse solo en casillas.
+**Notas**: Grado reajustado: #2 Important (auditoría: Critical), #18 Minor. Es la puerta que más importa de la fase 1: el cierre no puede apoyarse solo en casillas. La regla que antes estaba en `agents/implementer.md:102` vive ahora en `agent-kits/implementer/references/classic-flow.md:25` (plugin-audit-2 T-19).
 
 ---
 
-## Fase 2 — Pérdida de datos y robustez
+## Fase 2 — Alcance y rendimiento de la consola
 
-**Estado**: borrador · **Estimado**: 20h · **Real**: — · **Coste est.**: 1011.77 € · **Tokens est.**: 2080k
+**Estado**: borrador · **Estimado**: 14h · **Real**: — · **Coste est.**: 709.38 € · **Tokens est.**: 1710k
+
+### T-06 — scope-check: renombrados, rutas con espacios y presupuesto de llaves (hallazgos 7, 14 y 17)
+
+- **Descripción**: `scope-check.py` descarta la ruta de origen de un renombrado (`:306-307`; el diff de `:300` no lleva `--no-renames`): `git mv secret/a.txt allowed/a.txt` con solo `allowed/a.txt` declarado sale «en alcance (2), fuera (0)», también con renombrados ya comiteados. No admite espacios en rutas entre acentos graves (`:344` descarta los tokens con espacio: `docs/User Guide.md` queda fuera de alcance) y expande las llaves del campo `Archivos` sin límite (`:316-323`; 20 grupos de 2 alternativas son 1.048.576 patrones).
+- **Changelog**: La puerta de alcance ya no deja pasar renombrados desde fuera del alcance, acepta rutas con espacios y rechaza expansiones de llaves desproporcionadas.
+- **Estado**: borrador
+- **Tiempo humano**: est. 7h · real —
+- **Tiempo IA (ejec.)**: est. 1.56h · real —
+- **Supervisión**: est. 0.39h (≈25 % IA) · real —
+- **Previsión IA**: 800k in / 110k out tok · 4.97 €
+- **Dependencias**: T-12
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/scope-check.py` (líneas 300-348, ≈865, 910), `agent-kits/shared/test_scope_check.py`, `agent-kits/shared/test_scope_check_commit_selection.py`, `agent-kits/shared/test_scope_check_commit_selection_deep.py`, `agent-kits/qa/coverage-check.py` (consume los helpers de git, arista E12 de `docs/agents/CONTRACTS.md`), `docs/COMMIT-SELECTION.md`, `docs/agents/planner.md`, `docs/agents/implementer.md`
+- **Runtimes**: Script de kit idéntico en los tres runtimes; `coverage-check.py` lo reutiliza, se comprueba que no se rompe la arista E12. No toca agentes ni comandos.
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_scope_check.py -k "renombrado_origen or ruta_con_espacios or presupuesto_llaves"` → `passed` (rojo antes de cada arreglo)
+  - `python -m pytest -q -n 3 agent-kits/shared/test_scope_check.py agent-kits/shared/test_scope_check_commit_selection.py agent-kits/shared/test_scope_check_commit_selection_deep.py` → sin regresiones
+  - `python -m pytest -q tests/test_coverage_check.py` → sin regresiones de la arista con `coverage-check.py`
+
+**Criterios de aceptación**
+
+- [ ] `git diff` y `git status` se invocan con `--no-renames` (o se clasifican ambos extremos), incluidos los renombrados comiteados; un movimiento desde una ruta no declarada sale como fuera de alcance.
+- [ ] Una ruta con espacios entre acentos graves en `Archivos` se declara y compara exacta con el nombre que devuelve Git.
+- [ ] Una entrada cuyo producto de llaves supera 1024 patrones termina con exit 2 y nombra la entrada que lo superó; antes de expandir se calcula el tamaño.
+- [ ] El JSON de 15 claves de `scope-check` (contrato E6) no cambia.
+
+**Subtareas**
+
+- [ ] RED: renombrado cuyo origen está fuera de alcance (sin comitear y comiteado)
+- [ ] RED: `docs/User Guide.md` declarado
+- [ ] RED: 20 grupos de 2 alternativas
+- [ ] `--no-renames` y clasificación de ambos extremos
+- [ ] Parser de rutas con espacios
+- [ ] Presupuesto de expansión y mensaje
+
+**Notas**: Grados reajustados: #7 Important (CONFIRMADO+, afecta también a renombrados comiteados), #14 y #17 Minor. Es una puerta de alcance: diseñar por lista blanca desde el primer Important y presupuestar ~3 rondas (lección de `plugin-audit-2` T-06 en `CALIBRATION.md`). La verificación de la arista E12 usa `tests/test_coverage_check.py`, que es el test de `coverage-check.py` (antes se citaba `tests/test_qa_gate.py`).
+
+### T-08 — Consola: no releer ni reproyectar el ledger en cada sondeo (hallazgo 15)
+
+- **Descripción**: La vista de detalle de la consola sondea cada 2 s (`control-center.js:327-331`, `console-plans.js:121`) y cada respuesta de `plan`/`task` llama a `DATA.plan`/`DATA.tarea` sin caché (`console_service.py:42-50`), así que vuelve a leer y proyectar el ledger completo (167-296 ms; 8-15 % de un núcleo por pestaña, con 200 KiB). Hay que cachear plan y tarea por firma del ledger, tomando como modelo la caché por firma de `panel_data.py:1790-1806` (`firma_ledger` en `:459`, `_vista` en `:441`), y responder a los sondeos sin cambios con una validación barata.
+- **Changelog**: La consola deja de releer el ledger entero en cada sondeo y consume mucha menos CPU con varias pestañas abiertas.
+- **Estado**: borrador
+- **Tiempo humano**: est. 7h · real —
+- **Tiempo IA (ejec.)**: est. 1.37h · real —
+- **Supervisión**: est. 0.34h (≈25 % IA) · real —
+- **Previsión IA**: 700k in / 100k out tok · 4.42 €
+- **Dependencias**: T-12
+- **Tipo**: backend
+- **Archivos**: `skills/plugin-panel/scripts/console_service.py` (líneas 42-50), `skills/plugin-panel/scripts/panel_data.py` (líneas 441, 459, 1790-1806), `skills/plugin-panel/assets/control-center.js` (líneas 327-331), `skills/plugin-panel/assets/console-plans.js` (línea 121), `tests/test_panel_console_perf.py`, `tests/test_console_service.py`, `tests/test_panel_large_roadmaps.py`, `tests/console-live.test.mjs`, `docs/PLUGIN-PANEL.md`
+- **Runtimes**: La consola es común y local; el origen de datos son ledgers y sesiones de los tres runtimes. El cambio no toca la lectura por runtime. Si cambia el `SKILL.md` de `plugin-panel`, puertas de tokens.
+- **Verificación**:
+  - `python -m pytest -q tests/test_panel_console_perf.py -k "cache_por_firma or sondeo_sin_cambios"` → `passed` (rojo antes: dos sondeos seguidos leen y proyectan dos veces)
+  - `python -m pytest -q tests/test_console_service.py tests/test_panel_large_roadmaps.py tests/test_panel_plan_ui.py` → sin regresiones
+  - `node --test tests/console-live.test.mjs` → verde
+
+**Criterios de aceptación**
+
+- [ ] Con el ledger sin cambios, un segundo sondeo no vuelve a leer ni proyectar (contador de lecturas = 1) y responde con una validación por firma.
+- [ ] Un cambio del ledger invalida la caché y el sondeo siguiente devuelve el contenido nuevo (sin datos obsoletos).
+- [ ] La caché está acotada (entradas y bytes) y no incluye rutas absolutas ni contenido sin redactar.
+- [ ] Hay una medición reproducible antes/después con el ledger grande de prueba (`test_panel_large_roadmaps.py`); no se afirman cifras sin medirlas.
+
+**Subtareas**
+
+- [ ] RED: contador de lecturas y proyecciones por sondeo
+- [ ] Caché por `firma_ledger` en `console_service.py`, siguiendo `panel_data.py:1790-1806`
+- [ ] Validación barata de sondeo sin cambios en el cliente y el servicio
+- [ ] Medición antes/después
+
+**Notas**: Grado reajustado: Important. Único hallazgo de rendimiento vivo (#16 descartado; su residuo lo corrigió `plugin-audit-2` T-40). La caché de `serve_panel.py:876` que citaba el plan ya no existe (plugin-audit-2 T-29): el modelo vigente es `panel_data.py:1790-1806`.
+
+---
+
+## Fase 3 — Pérdida de datos y privacidad
+
+**Estado**: borrador · **Estimado**: 14h · **Real**: — · **Coste est.**: 710.86 € · **Tokens est.**: 1950k
 
 ### T-03 — Instalador: escritura atómica sin pérdida de datos y desinstalación de OpenCode (hallazgos 3, 10, 11 y 12)
 
-- **Descripción**: `escribirAtomico` de `install/install.mjs` cae a escritura directa si fallan tres sustituciones en Windows (puede truncar `settings.json` y avisa después de escribir), no comprueba que la configuración no cambió entre leer y publicar (puede restaurar contenido anterior a la edición del usuario) y crea el temporal con permisos amplios en POSIX (el modo original se aplica tras el rename y un fallo de `chmod` se silencia). Además `uninstall` de OpenCode deja en `plugins` la ruta del adaptador retirado.
+- **Descripción**: `escribirAtomico` de `install/install.mjs` cae a escritura directa no atómica si fallan los reemplazos en Windows (`:261-268`; puede truncar `settings.json`) y avisa después de escribir; crea el temporal con `writeFileSync` sin `0600` (`:237`) y aplica el modo original con `chmod` tras el rename, con el fallo silenciado (`:244`, `:264`). El `merge` (`:2099-2122`) no revalida que la configuración no cambió entre leer y publicar (puede restaurar contenido anterior a la edición del usuario). Además `uninstall` de OpenCode (`install/providers.mjs:548-572`, que usa `merge`) deja en `plugins` la ruta del adaptador retirado y `notaDesinstalar` solo avisa.
 - **Changelog**: El instalador ya no puede dejar una configuración truncada, pisar una edición concurrente ni ampliar permisos, y al desinstalar OpenCode retira su propia entrada.
 - **Estado**: borrador
 - **Tiempo humano**: est. 10h · real —
-- **Tiempo IA (ejec.)**: est. 2.5h · real —
-- **Supervisión**: est. 0.62h (≈25 % IA) · real —
-- **Previsión IA**: 900k in / 140k out tok · 5.89 €
-- **Dependencias**: ninguna
+- **Tiempo IA (ejec.)**: est. 2.16h · real —
+- **Supervisión**: est. 0.54h (≈25 % IA) · real —
+- **Previsión IA**: 1100k in / 160k out tok · 6.99 €
+- **Dependencias**: T-12
 - **Tipo**: devops
-- **Archivos**: `install/install.mjs` (líneas 237-263, 2101-2122, 2293), `install/providers.mjs` (líneas 549-569), `tests/installer.test.mjs` (línea ~1011), `tests/codex-native-install.test.mjs`, `docs/INSTALL.md`, `docs/en/INSTALL.md`, `docs/INTEROP.md`
+- **Archivos**: `install/install.mjs` (líneas 220-268, 2099-2122, ≈2292), `install/providers.mjs` (líneas 548-572), `tests/installer.test.mjs` (línea 1014), `tests/codex-native-install.test.mjs`, `docs/INSTALL.md`, `docs/en/INSTALL.md`, `docs/INTEROP.md`, `docs/en/INTEROP.md`
 - **Runtimes**: El instalador es multi-proveedor: Claude Code, Codex y OpenCode pasan por `escribirAtomico`; la entrada del adaptador (#12) es solo de OpenCode y se prueba además con Codex y Claude para confirmar que no se tocan. No cambia `agents/`/`commands/`/`skills/`/`hooks/`, pero se corren las puertas de runtimes (incluye `installer.test.mjs`).
 - **Verificación**:
   - `node --test --test-name-pattern="escrituraDirecta|conflicto de edicion|temporal 0600|desinstala plugins" tests/installer.test.mjs` → pasan (rojo antes de cada arreglo)
@@ -156,12 +323,12 @@ changelog: Fixed
 - [ ] Si fallan los reemplazos atómicos NO se escribe in situ sobre la configuración del usuario: se conserva el original, se crea un `.bak` o se informa del bloqueo con opción de reintentar, y el aviso se emite antes de cualquier escritura.
 - [ ] Antes de publicar una fusión se revalida la identidad de la versión leída (tamaño/mtime/hash); si cambió, se repite la fusión o se devuelve conflicto sin pisar la edición.
 - [ ] El temporal nace `0600` (`openSync` con `wx` + `fchmod`) y se comprueba antes del rename; un fallo de `chmod` avisa, no se silencia.
-- [ ] El instalador registra como `json-set` con `scopedEntries` la entrada exacta que añade a `plugins` de OpenCode; `uninstall` la retira si sigue intacta y conserva las demás entradas del usuario; se actualiza el test de `installer.test.mjs:~1011`.
+- [ ] El instalador registra como `json-set` con `scopedEntries` la entrada exacta que añade a `plugins` de OpenCode; `uninstall` la retira si sigue intacta y conserva las demás entradas del usuario; se actualiza el test de `installer.test.mjs:1014`, que hoy espera que la entrada quede colgando.
 - [ ] `docs/INSTALL.md` y su espejo EN describen el comportamiento ante bloqueo y la desinstalación.
 
 **Subtareas**
 
-- [ ] RED: escritura directa tras tres fallos (#3) y aviso ordenado
+- [ ] RED: escritura directa tras los fallos de reemplazo (#3) y aviso ordenado
 - [ ] RED: edición concurrente entre lectura y publicación (#10)
 - [ ] RED: temporal con `umask 022` sobre un fichero `0600` (#11, POSIX)
 - [ ] RED: `uninstall` deja la ruta en `plugins` (#12)
@@ -169,54 +336,61 @@ changelog: Fixed
 - [ ] Registro `scopedEntries` y retirada en `providers.mjs`
 - [ ] Docs ES/EN
 
-**Notas**: Grados reajustados: #3 Important, #10-#12 Minor. Agrupa los cuatro por vivir en `escribirAtomico` y el manifiesto de desinstalación. Tarea grande: si el revisor lo pide, #12 se separa.
+**Notas**: Grados reajustados: #3 Important, #10-#12 Minor. Agrupa los cuatro por vivir en `escribirAtomico` y el manifiesto de desinstalación. Escribe en la configuración de runtimes ajenos: presupuestar 3 rondas de revisión y citar la doc del tercero antes de cerrar decisiones (lección de `installer-registro-real` en `CALIBRATION.md`). Si el revisor lo pide, #12 se separa.
 
-### T-04 — jira-sync: idempotencia de la creación tras un timeout (hallazgo 5)
+### T-13 — Journal: el texto de los turnos no se persiste; solo la extracción mínima (hallazgo 4, decisión 2026-11-24)
 
-- **Descripción**: Si Jira crea el issue de `T-01` pero se pierde la respuesta antes de guardar `issueKey` en el manifiesto, al reanudar el procedimiento vuelve a crearlo. Hay que persistir la intención antes del envío con una identidad buscable (label + resumen) y reconciliar por JQL antes de repetir el alta.
-- **Changelog**: Reanudar tras un corte ya no duplica issues en Jira: se reconcilian las altas inciertas antes de crear.
+- **Descripción**: `journal-prompt.py:279` guarda por defecto el texto de cada turno (redactado solo de secretos, `rec = {..., "prompt": texto}`) en `.claude/session-prompts-<sesión>.log`, y `journal.py:1605-1606` copia el primer turno o el primer prompt (`primer_prompt`, `:1487`) al resumen. Eso contradice `docs/CONSTITUTION.md:34` («nunca se guardan … conversaciones crudas») aunque luego se borre. **Decisión (2026-11-24): el usuario la delegó en gpt-6.2-astra («lo que considere Astra»), que eligió una variante de la opción B: extraer en memoria en cada `UserPromptSubmit` y persistir solo decisiones y pendientes (redactados y acotados), el contador y la marca de actividad; nunca el texto crudo.** No se borra el log en `SessionEnd` porque `SessionEnd` solo encola y `replay`/`recover` (`journal.py:1045`) lo necesitan para las sesiones huérfanas. La identidad de sesión la sirve `hooks/run-hook.mjs` (`:27`, `:175`, `:422`) y el hook está registrado en `hooks/hooks.json:94`. Los pendientes `session-prompts-pendiente-*.json` de plugin-audit-2 T-39 solo llevan el recuento de turnos (`journal.py:1631`), pero entran en las pruebas.
+- **Changelog**: El plugin ya no guarda el texto de los turnos: solo las decisiones y los pendientes extraídos para el journal.
 - **Estado**: borrador
-- **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 1.2h · real —
-- **Supervisión**: est. 0.3h (≈25 % IA) · real —
-- **Previsión IA**: 450k in / 70k out tok · 2.94 €
-- **Dependencias**: plugin-audit-2 T-40 (toca `jira-flow.py`)
-- **Tipo**: backend
-- **Archivos**: `skills/jira-sync/SKILL.md`, `skills/jira-sync/references/create-and-writeback.md`, `skills/jira-sync/scripts/jira-flow.py`, `skills/jira-sync/scripts/test_jira_flow.py`, `tests/test_audit_jira.py`, `docs/CUSTOMIZATION.md`
-- **Runtimes**: `jira-flow.py` y la skill son idénticos en los tres runtimes (los conectores los pone cada runtime; el script no llama a red). Skill tocada: puertas de runtimes y de tokens.
+- **Tiempo humano**: est. 4h · real —
+- **Tiempo IA (ejec.)**: est. 1.18h · real —
+- **Supervisión**: est. 0.29h (≈25 % IA) · real —
+- **Previsión IA**: 600k in / 90k out tok · 3.86 €
+- **Dependencias**: T-12
+- **Tipo**: hooks
+- **Archivos**: `agent-kits/shared/journal-prompt.py` (línea 279), `agent-kits/shared/journal.py` (líneas 1045, 1487, 1605-1606, 1631, 2243), `agent-kits/shared/test_journal.py`, `agent-kits/shared/test_journal_*.py`, `tests/test_journal_initiative_at_capture.py`, `hooks/run-hook.mjs` (solo si cambia la llamada a la captura), `hooks/hooks.json` (línea 94, ídem), `CLAUDE.md` (párrafo de memoria técnica), `docs/observability.md`, `docs/en/observability.md`, `interop/**` (regenerado si cambian hooks)
+- **Runtimes**: La captura y el cierre corren como hooks en Claude Code, Codex y el adaptador de OpenCode: probar los tres con salida 0 y regenerar `interop/` si cambia algo de `hooks/`.
 - **Verificación**:
-  - `python -m pytest -q skills/jira-sync/scripts/test_jira_flow.py -k "intencion_pendiente or reconciliar_alta"` → `passed` (rojo antes: un manifiesto con alta incierta genera un segundo `create`)
-  - `python -m pytest -q skills/jira-sync/scripts/test_jira_flow.py tests/test_audit_jira.py` → sin regresiones
-  - puertas de runtimes y de tokens (cabecera) → verde
+  - `python -m pytest -q agent-kits/shared/test_journal.py agent-kits/shared/test_journal_selection.py -k "sin_texto_crudo or recover or replay or private or captura or pendiente"` → `passed` (rojo antes: el log guarda el turno literal)
+  - prueba de punta a punta: cierre normal, corte sin `SessionEnd` + `recover`, reanudación de una sesión huérfana, fallo de escritura y reintento → journal correcto y ningún fichero con texto crudo del usuario
+  - puertas de runtimes (cabecera) → verde
 
 **Criterios de aceptación**
 
-- [ ] Antes de cada alta el manifiesto registra una intención pendiente con una identidad buscable (label + resumen estable).
-- [ ] Una tarea con intención pendiente y sin `issueKey` se reconcilia por JQL (label + resumen) antes de crear; si existe, se adopta la clave; si hay varias, se pide decisión.
-- [ ] El flujo sin interrupciones no cambia (idempotencia ya existente intacta) y sigue siendo opt-in de `.claude/jira.json`.
-- [ ] `SKILL.md` se mantiene ≤ 200 líneas; el detalle vive en `references/`.
+- [ ] La decisión consta en el changelog del plan (2026-11-24, delegada en astra).
+- [ ] En cada turno, respetando `<private>` y `sesion.captura: false`, se extraen decisiones y pendientes en memoria y se guardan atómicamente solo esos campos (redactados y acotados), el contador y la marca de actividad; ningún fichero contiene el texto crudo del turno.
+- [ ] `replay`, `recover` y el resumen IA opt-in (`resumen_ia`, `journal.py:2243`) consumen ese estado; la copia del primer turno o del transcript (`journal.py:1605-1606`) se sustituye por un resumen basado en la iniciativa y los datos extraídos.
+- [ ] El estado se retira tras confirmar la escritura del journal; una sesión huérfana reanudada integra los turnos posteriores sin perder ni duplicar; los logs heredados se convierten y se borran solo tras confirmar la conversión; los pendientes `session-prompts-pendiente-*.json` siguen sin texto crudo (test).
+- [ ] Probado: cierre normal, corte sin `SessionEnd`, reanudación, fallo de escritura y reintento, ambos opt-outs, ausencia de texto crudo y salida 0 en los tres runtimes; `CLAUDE.md` y `observability` ES/EN actualizados y la revisión de ADR-010 propuesta con `knowledge-curation.py propose` (no se edita la memoria a mano).
 
 **Subtareas**
 
-- [ ] RED: manifiesto con intención pendiente y sin clave
-- [ ] Campo de intención y label en `jira-flow.py`
-- [ ] Procedimiento de reconciliación en `create-and-writeback.md`
-- [ ] Pruebas con respuesta perdida simulada
+- [ ] RED: tests de ausencia de texto crudo, recover, reanudación y pendientes de T-39
+- [ ] Captura mínima en `journal-prompt.py`
+- [ ] `replay`/`recover`/resumen sobre el estado mínimo; migración de logs heredados
+- [ ] Docs ES/EN y `CLAUDE.md`; propuesta de revisión de ADR-010; interop si aplica
 
-**Notas**: Grado reajustado: Minor (auditoría: Important). Depende de T-40 solo por tocar el mismo `jira-flow.py`.
+**Notas**: Grado reajustado: Minor. El script shell de journal de `hooks/` que citaba el plan se retiró en plugin-audit-2 T-25 (ahora lo sirve `hooks/run-hook.mjs`). La estimación sube de 3 h a 4 h por la variante elegida y los pendientes de T-39.
+
+---
+
+## Fase 4 — Idempotencia, publicación y resto de Minor
+
+**Estado**: borrador · **Estimado**: 23h · **Real**: — · **Coste est.**: 1164.48 € · **Tokens est.**: 2595k
 
 ### T-05 — knowledge-sync y outbox: identidad única por publicación (hallazgo 8)
 
-- **Descripción**: Dos procesos del mismo backend pueden generar la clave `sync-<ms>` en el mismo milisegundo, uno reclama el sobre del otro y aplica sus propias `ops` en memoria, dejando el recibo asociado al lote equivocado. Clave con pid y uuid, publicación del sobre con creación exclusiva y aplicación de las `ops` del sobre realmente reclamado.
+- **Descripción**: Dos procesos del mismo backend pueden generar la clave `sync-<ms>` en el mismo milisegundo (`knowledge-sync.py:532`); con la misma clave, `outbox.py:383-385` devuelve el sobre existente y el proceso aplica sus propias `ops` en memoria (`knowledge-sync.py:556`), dejando el recibo asociado al lote equivocado. Clave con pid y uuid, publicación del sobre con creación exclusiva y aplicación de las `ops` del sobre realmente reclamado.
 - **Changelog**: Dos publicaciones simultáneas de conocimiento al mismo backend ya no se cruzan ni asocian el recibo al lote equivocado.
 - **Estado**: borrador
 - **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 1.2h · real —
-- **Supervisión**: est. 0.3h (≈25 % IA) · real —
+- **Tiempo IA (ejec.)**: est. 0.89h · real —
+- **Supervisión**: est. 0.22h (≈25 % IA) · real —
 - **Previsión IA**: 450k in / 70k out tok · 2.94 €
-- **Dependencias**: ninguna
+- **Dependencias**: T-12
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/scripts/knowledge-sync.py` (líneas 532-556), `agent-kits/shared/outbox.py` (línea 383), `skills/knowledge-services/scripts/test_knowledge_sync.py`, `skills/knowledge-services/scripts/test_knowledge_sync_replay.py`, `agent-kits/shared/test_outbox.py`, `skills/knowledge-services/SKILL.md`
+- **Archivos**: `skills/knowledge-services/scripts/knowledge-sync.py` (líneas 532-556), `agent-kits/shared/outbox.py` (líneas 383-385), `skills/knowledge-services/scripts/test_knowledge_sync.py`, `skills/knowledge-services/scripts/test_knowledge_sync_replay.py`, `agent-kits/shared/test_outbox.py`, `skills/knowledge-services/SKILL.md`
 - **Runtimes**: Scripts de kit sin dependencia de runtime. La skill `knowledge-services` solo si cambia prosa: entonces puertas de tokens y runtimes.
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_outbox.py skills/knowledge-services/scripts/test_knowledge_sync.py -k "clave_unica or creacion_exclusiva or ops_del_sobre"` → `passed` (rojo antes: dos claves iguales en el mismo milisegundo reclaman el mismo sobre)
@@ -237,60 +411,18 @@ changelog: Fixed
 
 **Notas**: Grado reajustado: Minor (auditoría: Important).
 
----
-
-## Fase 3 — Alcance y publicación
-
-**Estado**: borrador · **Estimado**: 11h · **Real**: — · **Coste est.**: 556.07 € · **Tokens est.**: 1090k
-
-### T-06 — scope-check: renombrados, rutas con espacios y presupuesto de llaves (hallazgos 7, 14 y 17)
-
-- **Descripción**: `scope-check.py` descarta la ruta de origen de un renombrado (mover un fichero de una carpeta no declarada a una permitida pasa como en alcance, también con renombrados ya comiteados), no admite espacios en rutas entre acentos graves (`docs/User Guide.md` queda fuera de alcance) y expande las llaves del campo `Archivos` sin límite (20 grupos de 2 alternativas son 1.048.576 patrones).
-- **Changelog**: La puerta de alcance ya no deja pasar renombrados desde fuera del alcance, acepta rutas con espacios y rechaza expansiones de llaves desproporcionadas.
-- **Estado**: borrador
-- **Tiempo humano**: est. 7h · real —
-- **Tiempo IA (ejec.)**: est. 1.6h · real —
-- **Supervisión**: est. 0.4h (≈25 % IA) · real —
-- **Previsión IA**: 600k in / 90k out tok · 3.86 €
-- **Dependencias**: ninguna
-- **Tipo**: backend
-- **Archivos**: `agent-kits/shared/scope-check.py` (líneas 301-348, 867, 910), `agent-kits/shared/test_scope_check.py`, `agent-kits/shared/test_scope_check_commit_selection.py`, `agent-kits/shared/test_scope_check_commit_selection_deep.py`, `agent-kits/qa/coverage-check.py` (consume los helpers de git, arista E12 de `docs/agents/CONTRACTS.md`), `docs/COMMIT-SELECTION.md`, `docs/agents/planner.md`, `docs/agents/implementer.md`
-- **Runtimes**: Script de kit idéntico en los tres runtimes; `coverage-check.py` lo reutiliza, se comprueba que no se rompe la arista E12. No toca agentes ni comandos.
-- **Verificación**:
-  - `python -m pytest -q agent-kits/shared/test_scope_check.py -k "renombrado_origen or ruta_con_espacios or presupuesto_llaves"` → `passed` (rojo antes de cada arreglo)
-  - `python -m pytest -q -n 3 agent-kits/shared/test_scope_check.py agent-kits/shared/test_scope_check_commit_selection.py agent-kits/shared/test_scope_check_commit_selection_deep.py` → sin regresiones
-  - `python -m pytest -q tests/test_qa_gate.py` → sin regresiones de la arista con `coverage-check.py`
-
-**Criterios de aceptación**
-
-- [ ] `git diff` y `git status` se invocan con `--no-renames` (o se clasifican ambos extremos), incluidos los renombrados comiteados; un movimiento desde una ruta no declarada sale como fuera de alcance.
-- [ ] Una ruta con espacios entre acentos graves en `Archivos` se declara y compara exacta con el nombre que devuelve Git.
-- [ ] Una entrada cuyo producto de llaves supera 1024 patrones termina con exit 2 y nombra la entrada que lo superó; antes de expandir se calcula el tamaño.
-- [ ] El JSON de 15 claves de `scope-check` (contrato E6) no cambia.
-
-**Subtareas**
-
-- [ ] RED: renombrado cuyo origen está fuera de alcance
-- [ ] RED: `docs/User Guide.md` declarado
-- [ ] RED: 20 grupos de 2 alternativas
-- [ ] `--no-renames` y clasificación de ambos extremos
-- [ ] Parser de rutas con espacios
-- [ ] Presupuesto de expansión y mensaje
-
-**Notas**: Grados reajustados: #7 Important (CONFIRMADO+, afecta también a renombrados comiteados), #14 y #17 Minor.
-
 ### T-07 — Publicación: verificador obligatorio ausente y exports enlazados (hallazgos 13 y 22)
 
-- **Descripción**: `scripts/release.py` omite sin fallo un verificador requerido ausente (p. ej. `export-interop.py`) y puede etiquetar con exports antiguos; `export-interop.py --check` declara al día un destino enlazado que el escritor rechaza. Ambos deben aplicar la misma regla estricta.
+- **Descripción**: `scripts/release.py:313-315` trata un verificador requerido ausente (p. ej. `export-interop.py`) como «check omitido» y puede etiquetar con exports antiguos; `export-interop.py --check` (`comprobar`, `:984-987`) usa `os.path.isfile`, que sigue enlaces, sin `_regular_export_path` (`:887`), y declara al día un destino enlazado que el escritor rechaza. Ambos deben aplicar la misma regla estricta.
 - **Changelog**: Una release ya no se publica si falta un verificador obligatorio y la comprobación de exports rechaza enlaces como lo hace el escritor.
 - **Estado**: borrador
 - **Tiempo humano**: est. 4h · real —
-- **Tiempo IA (ejec.)**: est. 1.0h · real —
-- **Supervisión**: est. 0.25h (≈25 % IA) · real —
-- **Previsión IA**: 350k in / 50k out tok · 2.21 €
-- **Dependencias**: ninguna
+- **Tiempo IA (ejec.)**: est. 0.74h · real —
+- **Supervisión**: est. 0.18h (≈25 % IA) · real —
+- **Previsión IA**: 380k in / 55k out tok · 2.41 €
+- **Dependencias**: T-12
 - **Tipo**: devops
-- **Archivos**: `scripts/release.py` (líneas 310-315, 528), `scripts/export-interop.py` (líneas 895-979, `_regular_export_path`), `tests/test_release.py`, `tests/test_export_interop.py`, `docs/INTEROP.md`, `docs/en/INTEROP.md`
+- **Archivos**: `scripts/release.py` (líneas 313-315), `scripts/export-interop.py` (líneas ≈887-990: `_regular_export_path` y `comprobar`), `tests/test_release.py`, `tests/test_export_interop.py`, `docs/INTEROP.md`, `docs/en/INTEROP.md`
 - **Runtimes**: `export-interop.py` es el generador de los dos runtimes no nativos: se verifica que `interop/` regenerado queda idéntico (`--check`) y que la regla endurecida no rompe los árboles de Codex y OpenCode.
 - **Verificación**:
   - `python -m pytest -q tests/test_release.py tests/test_export_interop.py -k "verificador_ausente or destino_enlazado"` → `passed` (rojo antes: `run_checks` omite el verificador; `--check` acepta el enlace)
@@ -312,64 +444,18 @@ changelog: Fixed
 
 **Notas**: Grado reajustado: ambos Minor. Un test con symlink se salta con motivo en Windows sin privilegios; confirmar en Linux.
 
----
-
-## Fase 4 — Rendimiento de la consola
-
-**Estado**: borrador · **Estimado**: 7h · **Real**: — · **Coste est.**: 354.23 € · **Tokens est.**: 750k
-
-### T-08 — Consola: no releer ni reproyectar el ledger en cada sondeo (hallazgo 15)
-
-- **Descripción**: La vista de detalle de la consola sondea cada 2 s y cada respuesta vuelve a leer y proyectar el ledger completo (167-296 ms; 8-15 % de un núcleo por pestaña, con 200 KiB). Hay que cachear plan y tarea por firma del ledger (como ya hace `serve_panel.py:876`) y responder a los sondeos sin cambios con una validación barata.
-- **Changelog**: La consola deja de releer el ledger entero en cada sondeo y consume mucha menos CPU con varias pestañas abiertas.
-- **Estado**: borrador
-- **Tiempo humano**: est. 7h · real —
-- **Tiempo IA (ejec.)**: est. 1.8h · real —
-- **Supervisión**: est. 0.45h (≈25 % IA) · real —
-- **Previsión IA**: 650k in / 100k out tok · 4.23 €
-- **Dependencias**: ninguna
-- **Tipo**: backend
-- **Archivos**: `skills/plugin-panel/scripts/console_service.py` (línea 44), `skills/plugin-panel/scripts/panel_data.py` (línea 445), `skills/plugin-panel/assets/control-center.js` (línea 327), `skills/plugin-panel/assets/console-plans.js` (línea 121), `tests/test_panel_console_perf.py`, `tests/test_console_service.py`, `tests/test_panel_large_roadmaps.py`, `docs/PLUGIN-PANEL.md`
-- **Runtimes**: La consola es común y local; el origen de datos son ledgers y sesiones de los tres runtimes. El cambio no toca la lectura por runtime. Si cambia el `SKILL.md` de `plugin-panel`, puertas de tokens.
-- **Verificación**:
-  - `python -m pytest -q tests/test_panel_console_perf.py -k "cache_por_firma or sondeo_sin_cambios"` → `passed` (rojo antes: dos sondeos seguidos leen y proyectan dos veces)
-  - `python -m pytest -q tests/test_console_service.py tests/test_panel_large_roadmaps.py tests/test_panel_plan_ui.py` → sin regresiones
-  - `node --test tests/console-live.test.mjs` → verde
-
-**Criterios de aceptación**
-
-- [ ] Con el ledger sin cambios, un segundo sondeo no vuelve a leer ni proyectar (contador de lecturas = 1) y responde con una validación por firma.
-- [ ] Un cambio del ledger invalida la caché y el sondeo siguiente devuelve el contenido nuevo (sin datos obsoletos).
-- [ ] La caché está acotada (entradas y bytes) y no incluye rutas absolutas ni contenido sin redactar.
-- [ ] Hay una medición reproducible antes/después con el ledger grande de prueba (`test_panel_large_roadmaps.py`); no se afirman cifras sin medirlas.
-
-**Subtareas**
-
-- [ ] RED: contador de lecturas y proyecciones por sondeo
-- [ ] Caché por `firma_ledger` en `console_service.py`
-- [ ] Validación barata de sondeo sin cambios en el cliente y el servicio
-- [ ] Medición antes/después
-
-**Notas**: Grado reajustado: Important. Único hallazgo de rendimiento vivo (#16 está descartado; su residuo lo cubre `plugin-audit-2` T-40).
-
----
-
-## Fase 5 — Resto de Minor y deuda de pruebas
-
-**Estado**: borrador · **Estimado**: 24h · **Real**: — · **Coste est.**: 1213.81 € · **Tokens est.**: 2510k
-
 ### T-09 — Hooks: validación de grupos en el linter y lanzador con Python no ejecutable (hallazgos 19 y 20)
 
-- **Descripción**: `lint_plugin.py` acepta grupos de hooks inertes (`hooks: {}`) y lanza `TypeError` ante `hooks: null`; `hooks/run-hook.mjs` elige el primer `python3` del `PATH` aunque no sea ejecutable y eclipsa a un intérprete válido posterior.
+- **Descripción**: `lint_plugin.py` acepta grupos de hooks inertes (`hooks: {}` y `hooks: []` no dan error) y lanza `TypeError` ante `hooks: null` (`:1614`); `hooks/run-hook.mjs` (`:263-273`) elige el primer `python3` existente del `PATH` sin comprobar el bit de ejecución y eclipsa a un intérprete válido posterior.
 - **Changelog**: El linter da un error claro ante grupos de hooks inválidos y el lanzador de hooks salta un Python no ejecutable.
 - **Estado**: borrador
 - **Tiempo humano**: est. 4h · real —
-- **Tiempo IA (ejec.)**: est. 1.0h · real —
-- **Supervisión**: est. 0.25h (≈25 % IA) · real —
-- **Previsión IA**: 350k in / 50k out tok · 2.21 €
-- **Dependencias**: ninguna
+- **Tiempo IA (ejec.)**: est. 0.74h · real —
+- **Supervisión**: est. 0.18h (≈25 % IA) · real —
+- **Previsión IA**: 380k in / 55k out tok · 2.41 €
+- **Dependencias**: T-12
 - **Tipo**: hooks
-- **Archivos**: `scripts/lint_plugin.py` (líneas 1585-1587), `tests/test_lint_plugin.py`, `hooks/run-hook.mjs` (líneas 258-268), `tests/hook-runtime.test.mjs`, `docs/observability.md`, `docs/en/observability.md`, `docs/agents/CONTRACTS.md` (fila del lanzador), `interop/**` (regenerado: `hooks/` tocados)
+- **Archivos**: `scripts/lint_plugin.py` (línea 1614), `tests/test_lint_plugin.py`, `hooks/run-hook.mjs` (líneas 263-273), `tests/hook-runtime.test.mjs`, `docs/observability.md`, `docs/en/observability.md`, `docs/agents/CONTRACTS.md` (fila del lanzador), `interop/**` (regenerado: `hooks/` tocados)
 - **Runtimes**: `run-hook.mjs` lo usan los tres runtimes (Claude, Codex y el adaptador JS de OpenCode): se prueba con `--runtime` de cada uno y se regenera `interop/`. El caso de `python3` sin `x` solo es probable en POSIX (Linux).
 - **Verificación**:
   - `python -m pytest -q tests/test_lint_plugin.py -k "grupo_hooks_invalido"` → `passed` (rojo antes: `hooks: {}` sin error y `hooks: null` con `TypeError`)
@@ -392,53 +478,52 @@ changelog: Fixed
 
 **Notas**: Ambos Minor. Probar #20 en Linux (verificar en `python:3.11-slim` antes de push).
 
-### T-10 — Resolución de kits: un único preámbulo que respete `SHAREDKIT` (hallazgo 21)
+### T-04 — jira-sync: idempotencia de la creación tras un timeout (hallazgo 5)
 
-- **Descripción**: `quick-implement` propaga `SHAREDKIT` al subagente pero su propia receta de resolución lo omite: con el bundle en un directorio personalizado y sin `CLAUDE_PLUGIN_ROOT` declara instalación parcial y detiene el ciclo. El problema es sistémico: hay que fijar un preámbulo único de resolución `CLAUDE_PLUGIN_ROOT` → `SHAREDKIT` → `find` en las raíces y aplicarlo a todas las recetas afectadas (`quick-implement`, `adversarial-review`, `tdd`, `dev-cycle` y trece más), con un test que lo vigile.
-- **Changelog**: Las recetas del plugin resuelven sus kits desde `SHAREDKIT` cuando está definido, sin declarar una instalación parcial.
+- **Descripción**: Si Jira crea el issue de `T-01` pero se pierde la respuesta antes de guardar `issueKey` en el manifiesto, al reanudar el procedimiento vuelve a crearlo. Ni `jira-flow.py` ni `create-and-writeback.md:14-16` registran la intención antes de crear ni reconcilian por JQL: el alta es prosa de la skill, no del script. Hay que persistir la intención antes del envío con una identidad buscable (label + resumen) y reconciliar por JQL antes de repetir el alta.
+- **Changelog**: Reanudar tras un corte ya no duplica issues en Jira: se reconcilian las altas inciertas antes de crear.
 - **Estado**: borrador
-- **Tiempo humano**: est. 8h · real —
-- **Tiempo IA (ejec.)**: est. 2.0h · real —
-- **Supervisión**: est. 0.5h (≈25 % IA) · real —
-- **Previsión IA**: 800k in / 110k out tok · 4.97 €
-- **Dependencias**: ninguna
-- **Tipo**: docs
-- **Archivos**: `skills/quick-implement/SKILL.md`, `skills/adversarial-review/SKILL.md`, `skills/tdd/SKILL.md`, `commands/dev-cycle.md`, `agent-kits/shared/kit-resolution.md` (nuevo, fuente única del preámbulo), las 13 recetas restantes que enumerará el test, `tests/test_plugin_root_resolution.py`, `docs/CONVENTIONS.md` (regla 5), `docs/en/CONVENTIONS.md`, `docs/agents/CONTRACTS.md`, `evals/cases/`, `interop/**` (regenerado: `commands/` tocados)
-- **Runtimes**: Tarea transversal a los tres runtimes: el orden `CLAUDE_PLUGIN_ROOT` → `SHAREDKIT` → `find` en las seis raíces (`.claude`/`.codex`/`.opencode`, proyecto y usuario) debe valer en cada uno; `test_plugin_root_resolution.py` se amplía con un caso por runtime. Regenerar `interop/` y pasar las puertas de tokens: la fuente única evita crecer el texto repetido.
+- **Tiempo humano**: est. 5h · real —
+- **Tiempo IA (ejec.)**: est. 0.98h · real —
+- **Supervisión**: est. 0.24h (≈25 % IA) · real —
+- **Previsión IA**: 500k in / 75k out tok · 3.22 €
+- **Dependencias**: T-12
+- **Tipo**: backend
+- **Archivos**: `skills/jira-sync/SKILL.md`, `skills/jira-sync/references/create-and-writeback.md` (líneas 14-16), `skills/jira-sync/scripts/jira-flow.py`, `skills/jira-sync/scripts/test_jira_flow.py`, `tests/test_jira_flow_plan_honours_opt_in_roots_and_redacts_secrets.py`, `docs/CUSTOMIZATION.md`
+- **Runtimes**: `jira-flow.py` y la skill son idénticos en los tres runtimes (los conectores los pone cada runtime; el script no llama a red). Skill tocada: puertas de runtimes y de tokens.
 - **Verificación**:
-  - `python -m pytest -q tests/test_plugin_root_resolution.py -k "sharedkit_antes_de_find"` → `passed` (rojo antes: la receta de `quick-implement` sin `CLAUDE_PLUGIN_ROOT` ni raíces convencionales falla)
-  - `python -m pytest -q tests/test_plugin_root_resolution.py tests/test_export_interop.py` → verde
-  - puertas de runtimes y de tokens (cabecera) → verde: la vía rápida no pierde su margen ≥ 6.000 y `--diet-check` sin párrafos perdidos
+  - `python -m pytest -q skills/jira-sync/scripts/test_jira_flow.py -k "intencion_pendiente or reconciliar_alta"` → `passed` (rojo antes: un manifiesto con alta incierta genera un segundo `create`)
+  - `python -m pytest -q skills/jira-sync/scripts/test_jira_flow.py tests/test_jira_flow_plan_honours_opt_in_roots_and_redacts_secrets.py` → sin regresiones
+  - puertas de runtimes y de tokens (cabecera) → verde
 
 **Criterios de aceptación**
 
-- [ ] Existe una fuente única del preámbulo; cada receta la referencia con una línea, no la copia entera.
-- [ ] Con `SHAREDKIT` válido y sin `CLAUDE_PLUGIN_ROOT` ni copia en las raíces, las recetas resuelven el comando desde el kit inyectado.
-- [ ] El test enumera las recetas afectadas y falla si una receta nueva resuelve sin el preámbulo.
-- [ ] Los tres runtimes conservan sus raíces; el tamaño de las piezas tocadas no aumenta de forma neta (medido con `context-footprint.py`: tamaño de fichero, no consumo facturado).
+- [ ] Antes de cada alta el manifiesto registra una intención pendiente con una identidad buscable (label + resumen estable).
+- [ ] Una tarea con intención pendiente y sin `issueKey` se reconcilia por JQL (label + resumen) antes de crear; si existe, se adopta la clave; si hay varias, se pide decisión.
+- [ ] El flujo sin interrupciones no cambia (idempotencia ya existente intacta) y sigue siendo opt-in de `.claude/jira.json`.
+- [ ] `SKILL.md` se mantiene ≤ 200 líneas; el detalle vive en `references/`.
 
 **Subtareas**
 
-- [ ] RED: el caso `SHAREDKIT`-solo para `quick-implement`
-- [ ] Redactar `agent-kits/shared/kit-resolution.md`
-- [ ] Inventario de las 17 recetas y sustitución mínima
-- [ ] Ampliar el test y los casos de `evals/`
-- [ ] Regenerar `interop/` y medir tokens
+- [ ] RED: manifiesto con intención pendiente y sin clave
+- [ ] Campo de intención y label en `jira-flow.py`
+- [ ] Procedimiento de reconciliación en `create-and-writeback.md`
+- [ ] Pruebas con respuesta perdida simulada
 
-**Notas**: Grado reajustado: Minor (sistémico). La tarea más amplia en ficheros de la fase 5: si el revisor lo pide, se parte por skills / comandos.
+**Notas**: Grado reajustado: Minor (auditoría: Important). El antiguo test de auditoría de Jira pasó a llamarse `tests/test_jira_flow_plan_honours_opt_in_roots_and_redacts_secrets.py` (plugin-audit-2 T-45, `17482c3`).
 
 ### T-11 — usage-meter: atribución de tokens por sesión en tareas simultáneas (hallazgo 9)
 
-- **Descripción**: Dos sesiones sobre tareas distintas del mismo checkout comparten ventana en `usage-meter.py` y ambas se imputan los eventos de las dos, publicándose como `medido`. Con `CODEX_THREAD_ID` debe contar solo esa sesión (y sus subagentes); si hay varias sesiones sin identidad, atribuir por proyecto y marcar la cobertura como parcial, también para OpenCode. El residuo de sesiones antiguas reanudadas (#16) lo corrige `plugin-audit-2` T-40, no esta tarea.
+- **Descripción**: Dos sesiones sobre tareas distintas del mismo checkout comparten ventana en `usage-meter.py` y ambas se imputan los eventos de las dos, publicándose como `medido`. En Codex (`:825-880`) se leen todos los `nearby` del mismo `cwd` y `CODEX_THREAD_ID` solo fuerza a incluir el activo; OpenCode (`:883-915`) suma todas las sesiones del directorio; `_procedencia` (`:1105-1113`) nunca marca `parcial` con varias sesiones. Con `CODEX_THREAD_ID` debe contar solo esa sesión (y sus subagentes); si hay varias sesiones sin identidad, atribuir por proyecto y marcar la cobertura como parcial, también para OpenCode. El residuo de sesiones antiguas reanudadas (#16) ya lo corrigió `plugin-audit-2` T-40.
 - **Changelog**: La medición de tokens ya no atribuye a una tarea los eventos de otra sesión simultánea y avisa cuando solo puede atribuir por proyecto.
 - **Estado**: borrador
 - **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 1.2h · real —
-- **Supervisión**: est. 0.3h (≈25 % IA) · real —
-- **Previsión IA**: 500k in / 70k out tok · 3.13 €
-- **Dependencias**: plugin-audit-2 T-40 (cierra los cambios en curso de `usage-meter.py` y el fix de #16)
+- **Tiempo IA (ejec.)**: est. 1.08h · real —
+- **Supervisión**: est. 0.27h (≈25 % IA) · real —
+- **Previsión IA**: 550k in / 80k out tok · 3.5 €
+- **Dependencias**: T-12
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/usage-meter.py` (líneas 674-700, 1132), `agent-kits/shared/test_usage_meter.py`, `agent-kits/shared/test_usage_meter_runtimes.py`, `agent-kits/shared/test_usage_meter_task_states.py`, `docs/agents/CONTRACTS.md` (arista E7)
+- **Archivos**: `agent-kits/shared/usage-meter.py` (líneas 684-915, 1105-1113), `agent-kits/shared/test_usage_meter.py`, `agent-kits/shared/test_usage_meter_runtimes.py`, `agent-kits/shared/test_usage_meter_task_states.py`, `docs/agents/CONTRACTS.md` (arista E7)
 - **Runtimes**: La arista E7 cubre Claude (transcript), Codex (`CODEX_THREAD_ID`) y OpenCode: un test por runtime con dos sesiones solapadas; sin identidad de sesión, cobertura `parcial`.
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_usage_meter_runtimes.py -k "sesiones_simultaneas"` → `passed` (rojo antes: la suma de las dos ventanas duplica los eventos solapados)
@@ -454,107 +539,51 @@ changelog: Fixed
 
 **Subtareas**
 
-- [ ] Esperar el cierre de T-40 y rebasar
-- [ ] RED: dos sesiones solapadas en el mismo directorio
+- [ ] RED: dos sesiones solapadas en el mismo directorio (Codex y OpenCode)
 - [ ] Vincular la ventana a la sesión
-- [ ] Cobertura parcial y aviso
+- [ ] Cobertura parcial en `_procedencia` y aviso
 - [ ] Test por runtime
 
 **Notas**: Grado reajustado: Minor (auditoría: Important).
 
-### T-12 — Tests desacoplados del ledger real de una iniciativa (hallazgo del orquestador)
+---
 
-- **Descripción**: `test_fix2_gap1_ledger_records_verification` y `test_fix2_gap6_ledger_discloses_concurrent_doc_assertion` (`agent-kits/shared/test_ledger_write_transitions.py:246-262`) y `tests/test_phase3_review_contract.py` (`ROADMAP = docs/roadmap/2026-11-10-plugin-audit-2`) leen el `tasks.md` real de `plugin-audit-2`: impiden archivar ese ledger y se romperán al cerrarlo. Hay que moverlos a fixtures sintéticos conservando lo que verifican, y trasladar los hechos de esa iniciativa a una comprobación de su cierre. Se inventarían además los otros ficheros de tests que citan ledgers reales para clasificar los que leen contenido.
-- **Changelog**: Las pruebas del repo ya no dependen del ledger real de una iniciativa, de modo que cerrarla o archivarla no las rompe.
+## Fase 5 — Resolución de kits
+
+**Estado**: borrador · **Estimado**: 12h · **Real**: — · **Coste est.**: 608.83 € · **Tokens est.**: 1600k
+
+### T-10 — Resolución de kits: un único preámbulo que respete `SHAREDKIT` (hallazgo 21)
+
+- **Descripción**: `quick-implement` propaga `SHAREDKIT` al subagente pero su propia receta (`skills/quick-implement/SKILL.md:21`) resuelve `CLAUDE_PLUGIN_ROOT` → `$PWD` → `find`, sin `SHAREDKIT`: con el bundle en un directorio personalizado y sin `CLAUDE_PLUGIN_ROOT` declara instalación parcial y detiene el ciclo. El problema es sistémico: solo los agentes llevan `case "$SHAREDKIT"`; **33 recetas** resuelven sin él (inventario del 2026-12-08): 9 comandos (`dev-cycle`, `doctor`, `pm-backlog`, `pm-cycle`, `retro`, `roadmap-brief`, `roadmap-status`, `setup`, `work-resume`), 20 skills o referencias (`adversarial-review`, `api-contract`, `changelog-sync`, `code-health`, `debug-root-cause`, `dependency-upgrade`, `knowledge-services`, `quick-implement`, `roadmap-dashboard`, `tdd`, `to-pdf`, `unit-tests`, tres referencias de `confluence-publish`, cuatro de `jira-sync` y una de `project-extensions`) y 4 ficheros de `agent-kits/` (`agent-kits/dev-cycle/references/phase3-subagents.md`, `agent-kits/evaluator/references/code-health.md`, `agent-kits/shared/README.md`, `agent-kits/shared/knowledge-check-governed.md`). Hay que fijar un preámbulo único `CLAUDE_PLUGIN_ROOT` → `SHAREDKIT` → `find` en las raíces, aplicarlo a todas y vigilarlo con un test.
+- **Changelog**: Las recetas del plugin resuelven sus kits desde `SHAREDKIT` cuando está definido, sin declarar una instalación parcial.
 - **Estado**: borrador
-- **Tiempo humano**: est. 4h · real —
-- **Tiempo IA (ejec.)**: est. 1.0h · real —
-- **Supervisión**: est. 0.25h (≈25 % IA) · real —
-- **Previsión IA**: 350k in / 50k out tok · 2.21 €
-- **Dependencias**: T-02, plugin-audit-2 T-40 (mismo fichero de tests y ledger citado)
-- **Tipo**: test
-- **Archivos**: `agent-kits/shared/test_ledger_write_transitions.py` (líneas 246-262), `tests/test_phase3_review_contract.py`, `tests/test_no_real_ledger_coupling.py` (nuevo), `tests/fixtures/`, `CONTRIBUTING.md`
-- **Runtimes**: Solo tests de prosa y scripts: sin diferencia entre runtimes; no se regenera `interop/`.
+- **Tiempo humano**: est. 12h · real —
+- **Tiempo IA (ejec.)**: est. 2.74h · real —
+- **Supervisión**: est. 0.69h (≈25 % IA) · real —
+- **Previsión IA**: 1400k in / 200k out tok · 8.83 €
+- **Dependencias**: T-12
+- **Tipo**: docs
+- **Archivos**: `agent-kits/shared/kit-resolution.md` (nuevo, fuente única del preámbulo), `commands/dev-cycle.md`, `commands/doctor.md`, `commands/pm-backlog.md`, `commands/pm-cycle.md`, `commands/retro.md`, `commands/roadmap-brief.md`, `commands/roadmap-status.md`, `commands/setup.md`, `commands/work-resume.md`, `skills/adversarial-review/SKILL.md`, `skills/api-contract/SKILL.md`, `skills/changelog-sync/SKILL.md`, `skills/code-health/SKILL.md`, `skills/debug-root-cause/SKILL.md`, `skills/dependency-upgrade/SKILL.md`, `skills/knowledge-services/SKILL.md`, `skills/quick-implement/SKILL.md`, `skills/roadmap-dashboard/SKILL.md`, `skills/tdd/SKILL.md`, `skills/to-pdf/SKILL.md`, `skills/unit-tests/SKILL.md`, `skills/confluence-publish/references/{publish-and-sync,pull,wizard}.md`, `skills/jira-sync/references/{create-and-writeback,destination-and-types,progress-sync,review-publish}.md`, `skills/project-extensions/references/verify-inventory.md`, `agent-kits/dev-cycle/references/phase3-subagents.md`, `agent-kits/evaluator/references/code-health.md`, `agent-kits/shared/README.md`, `agent-kits/shared/knowledge-check-governed.md`, `tests/test_plugin_root_resolution.py`, `docs/CONVENTIONS.md` (regla 5), `docs/en/CONVENTIONS.md`, `docs/agents/CONTRACTS.md`, `docs/TOKEN-EFFICIENCY.md`, `docs/en/TOKEN-EFFICIENCY.md`, `evals/cases/**`, `interop/**` (regenerado: `commands/` tocados)
+- **Runtimes**: Tarea transversal a los tres runtimes: el orden `CLAUDE_PLUGIN_ROOT` → `SHAREDKIT` → `find` en las seis raíces (`.claude`/`.codex`/`.opencode`, proyecto y usuario) debe valer en cada uno; `test_plugin_root_resolution.py` se amplía con un caso por runtime. Regenerar `interop/` y pasar las puertas de tokens: la fuente única evita crecer el texto repetido.
 - **Verificación**:
-  - `python -m pytest -q tests/test_no_real_ledger_coupling.py` → `passed` (rojo antes: la guardia detecta los tres tests que leen `docs/roadmap/2026-11-10-plugin-audit-2/tasks.md`)
-  - `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py tests/test_phase3_review_contract.py` → verde también con el directorio de `plugin-audit-2` renombrado temporalmente (se simula apuntando la raíz de prueba a un directorio vacío)
-  - `git grep -nE "docs/roadmap/20[0-9]{2}-[0-9]{2}-[0-9]{2}-" -- agent-kits/shared/test_ledger_write_transitions.py tests/test_phase3_review_contract.py` → sin lecturas de ledgers reales
+  - `python -m pytest -q tests/test_plugin_root_resolution.py -k "sharedkit_antes_de_find"` → `passed` (rojo antes: la receta de `quick-implement` sin `CLAUDE_PLUGIN_ROOT` ni raíces convencionales falla)
+  - `python -m pytest -q tests/test_plugin_root_resolution.py tests/test_export_interop.py` → verde
+  - `git grep -lE 'maxdepth [0-9]+ -path' -- commands skills agent-kits | xargs grep -L 'SHAREDKIT'` → vacío (o solo la lista blanca del test)
+  - puertas de runtimes y de tokens (cabecera) → verde: la vía rápida no pierde su margen ≥ 6.000 y `--diet-check` sin párrafos perdidos
 
 **Criterios de aceptación**
 
-- [ ] Los tres tests leen un fixture sintético con el mismo formato (bloque `Fix2`, recibo `reconcile`, aserción de TDD n/a) y siguen comprobando el límite de 2.500 bytes, el recibo y la divulgación.
-- [ ] Los hechos propios de `plugin-audit-2` T-40 pasan a una comprobación de cierre (un paso del ledger de esa iniciativa, no una prueba permanente).
-- [ ] Una guardia detecta cualquier test nuevo que lea el contenido de `tasks.md` de una iniciativa real fuera de una lista blanca revisada; los demás ficheros del inventario (~17) quedan clasificados: solo ruta/forma vs lectura de contenido.
-- [ ] Archivar `docs/roadmap/2026-11-10-plugin-audit-2/` no hace fallar ninguna prueba.
+- [ ] Existe una fuente única del preámbulo; cada receta la referencia con una línea, no la copia entera.
+- [ ] Con `SHAREDKIT` válido y sin `CLAUDE_PLUGIN_ROOT` ni copia en las raíces, las recetas resuelven el comando desde el kit inyectado.
+- [ ] El test enumera las 33 recetas del inventario y falla si una receta nueva resuelve sin el preámbulo.
+- [ ] Los tres runtimes conservan sus raíces; el tamaño de las piezas tocadas no aumenta de forma neta (medido con `agent-kits/shared/context-footprint.py`: tamaño de fichero, no consumo facturado).
 
 **Subtareas**
 
-- [ ] Inventario `git grep` y clasificación
-- [ ] RED: guardia del acoplamiento
-- [ ] Fixtures sintéticos y reescritura de los tres tests
-- [ ] Comprobación de cierre de T-40
-- [ ] Nota en `CONTRIBUTING.md`
+- [ ] RED: el caso `SHAREDKIT`-solo para `quick-implement`
+- [ ] Redactar `agent-kits/shared/kit-resolution.md`
+- [ ] Sustitución mínima en las 33 recetas (comandos, skills y referencias, `agent-kits/`)
+- [ ] Ampliar el test y los casos de `evals/`
+- [ ] Regenerar `interop/` y medir tokens
 
-**Notas**: Hallazgo del orquestador, fuera de la auditoría de astra. Los demás ficheros del inventario se migran solo si leen contenido del ledger; el resto queda en la lista blanca documentada.
-
-### T-13 — Journal: el texto de los turnos no se persiste; solo la extracción mínima (hallazgo 4, decisión 2026-11-24)
-
-- **Descripción**: `journal-prompt.py:279` guarda por defecto el texto de cada turno (redactado solo de secretos) en `.claude/session-prompts-<sesión>.log`, lo que contradice `docs/CONSTITUTION.md:35` aunque luego se borre. **Decisión (2026-11-24): el usuario la delegó en gpt-6.2-astra («lo que considere Astra»), que eligió una variante de la opción B: extraer en memoria en cada `UserPromptSubmit` y persistir solo decisiones y pendientes (redactados y acotados), el contador y la marca de actividad; nunca el texto crudo.** No se borra el log en `SessionEnd` porque `SessionEnd` solo encola y `replay`/`recover` lo necesitan para las sesiones huérfanas (`hooks/session-journal.sh:5-10`, `journal.py:1165-1179`).
-- **Changelog**: El plugin ya no guarda el texto de los turnos: solo las decisiones y los pendientes extraídos para el journal.
-- **Estado**: borrador
-- **Tiempo humano**: est. 3h · real —
-- **Tiempo IA (ejec.)**: est. 0.6h · real —
-- **Supervisión**: est. 0.15h (≈25 % IA) · real —
-- **Previsión IA**: 200k in / 30k out tok · 1.29 €
-- **Dependencias**: —
-- **Tipo**: hooks
-- **Archivos**: `agent-kits/shared/journal-prompt.py`, `agent-kits/shared/journal.py`, `agent-kits/shared/test_journal*.py`, `hooks/session-journal.sh`, `hooks/` (lo que llame a la captura), `docs/knowledge/adr/ADR-010-*.md` (nota de revisión), `CLAUDE.md` (párrafo de memoria técnica), `docs/observability.md`, `docs/en/observability.md`, `interop/**` (regenerado si cambian hooks)
-- **Runtimes**: La captura y el cierre corren como hooks en Claude Code, Codex y el adaptador de OpenCode: probar los tres con salida 0 y regenerar `interop/`.
-- **Verificación**:
-  - `python -m pytest -q agent-kits/shared/test_journal*.py -k "sin_texto_crudo or recover or replay or private or captura"` → `passed` (rojo antes: el log guarda el turno literal)
-  - prueba de punta a punta: cierre normal, corte sin `SessionEnd` + `recover`, reanudación de una sesión huérfana, fallo de escritura y reintento → journal correcto y ningún fichero con texto crudo del usuario
-  - puertas de runtimes (cabecera) → verde
-
-**Criterios de aceptación**
-
-- [ ] La decisión consta en el changelog del plan (2026-11-24, delegada en astra).
-- [ ] En cada turno, respetando `<private>` y `sesion.captura: false`, se extraen decisiones y pendientes en memoria y se guardan atómicamente solo esos campos (redactados y acotados), el contador y la marca de actividad; ningún fichero contiene el texto crudo del turno.
-- [ ] `replay`, `recover` y el resumen IA opt-in consumen ese estado; la copia del primer prompt o del transcript se sustituye por un resumen basado en la iniciativa y los datos extraídos (`journal.py:1753-1755`, `:2447`).
-- [ ] El estado se retira tras confirmar la escritura del journal; una sesión huérfana reanudada integra los turnos posteriores sin perder ni duplicar (`journal.py:1137-1143`); los logs heredados se convierten y se borran solo tras confirmar la conversión.
-- [ ] Probado: cierre normal, corte sin `SessionEnd`, reanudación, fallo de escritura y reintento, ambos opt-outs, ausencia de texto crudo y salida 0 en los tres runtimes; ADR-010, `CLAUDE.md` y `observability` ES/EN actualizados.
-
-**Subtareas**
-
-- [ ] RED: tests de ausencia de texto crudo, recover y reanudación
-- [ ] Captura mínima en `journal-prompt.py`
-- [ ] `replay`/`recover`/resumen sobre el estado mínimo; migración de logs heredados
-- [ ] Docs ES/EN, ADR-010, `CLAUDE.md`; interop
-
-**Notas**: Grado reajustado: Minor. La estimación original (opción B) se conserva; la variante elegida puede costar algo más (revisar al empezar).
-
-### T-14 — Registros estructurados de revisión (rediseño propuesto por gpt-6.2-astra tras T-40 de plugin-audit-2)
-
-- **Descripción**: La regla de T-40 que compara los recuentos declarados en la cabecera de una revisión con las filas de su tabla no converge con texto libre (6 intentos: bloquea de más con filas reclasificadas o con una revisión posterior limpia, y falla abierto con recuentos en palabras). Diseño de astra: `ledger-write.py review/verdict` escriben en `tasks.md` un registro versionado por revisión (identificador, alcance explícito, resultado por tarea, IDs de hallazgos) del que se genera la tabla y sus totales; tres resultados por tarea (limpia, con hallazgos, indeterminada): una traza histórica incompleta impide aprobaciones nuevas sin cambiar el estado existente y se despeja con evidencia archivada verificable o una revisión posterior completa que cubra la tarea; `task-brief.py`, `jira-flow.py` y `reconcile` consumen esa decisión; `ledger-archive.py` conserva el resultado por tarea y un hash del detalle. Migración en seco tarea por tarea: nunca «fase cerrada ⇒ todas aprobadas».
-- **Changelog**: Las revisiones se registran de forma estructurada y la aprobación de cada tarea ya no depende de interpretar la prosa de la cabecera.
-- **Estado**: borrador
-- **Tiempo humano**: est. 32h · real —
-- **Tiempo IA (ejec.)**: est. 8h · real —
-- **Supervisión**: est. 2h (≈25 % IA) · real —
-- **Previsión IA**: 2500k in / 350k out tok · 16 €
-- **Dependencias**: plugin-audit-2 T-40 (cerrada con el fix6); T-02 de esta iniciativa (mismo `ledger-write.py`)
-- **Tipo**: scripts
-- **Archivos**: `agent-kits/shared/ledger-write.py`, `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/task-brief.py`, `skills/jira-sync/scripts/jira-flow.py`, `agent-kits/shared/ledger-write.md`, `skills/adversarial-review/SKILL.md` (§6), tests de esos scripts, `docs/CONVENTIONS.md` + `docs/en/CONVENTIONS.md`, `interop/**` (regenerado)
-- **Runtimes**: Scripts de `agent-kits/shared/` que usan igual Claude Code, Codex y OpenCode; la prosa de `adversarial-review` se regenera a interop.
-- **Verificación**:
-  - `pytest -q agent-kits/shared/test_ledger_write*.py tests/test_ledger_lint.py skills/jira-sync/scripts/test_jira_flow.py -k "registro_estructurado or indeterminada or reclasificada"` → `passed` (rojo antes: la aprobación depende de la prosa de la cabecera)
-  - comparación en seco de la migración sobre todos los ledgers de `docs/roadmap/` → ninguna tarea pasa a aprobada sin evidencia identificable (salida pegada)
-  - puertas de runtimes y tokens → verde
-
-**Criterios de aceptación**
-
-- [ ] El veredicto por tarea sale del registro estructurado, no de la prosa: variar la redacción de la cabecera no cambia el resultado (test).
-- [ ] Una fila reclasificada de gravedad, una tabla parcial o un Critical cruzado de otra fase se tratan correctamente (tests).
-- [ ] Una traza histórica incompleta deja la tarea «indeterminada»: impide aprobaciones nuevas sin bloquear para siempre; una revisión posterior completa o evidencia archivada verificable la despeja.
-- [ ] writer, lint, brief y Jira dan la misma decisión con y sin kit (copias declaradas).
-- [ ] Migración en seco revisada antes de aplicar; ninguna aprobación recuperada sin evidencia.
-
+**Notas**: Grado reajustado: Minor (sistémico). Va al final porque toca 9 comandos y 20 skills que otras tareas también editan (`adversarial-review`, `jira-sync`, `knowledge-services`). Patrón a reflejar: el `case "$SHAREDKIT"` de los agentes (p. ej. `agents/planner.md`). Inventario de 2026-12-08 con `git grep -lE 'maxdepth [0-9]+ -path'` sin `case "$SHAREDKIT"`; antes se estimaban 17. Si el revisor lo pide, se parte por comandos / skills.
