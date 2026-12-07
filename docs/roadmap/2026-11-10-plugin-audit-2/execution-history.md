@@ -3261,3 +3261,40 @@ Lentes: A+B+C (Opus, contexto fresco; revisión corta de las filas 1-2 del inten
 | 5 | Minor | `_NO_CUENTA` corta la cuenta en `+` y `=` (`C:\Users\bob+alice` → `~+alice`) | T-32 | corregido (fix4, 00933bd; test test_escaped_twice_msys_after_a_slash_and_plus_or_equals_in_the_account_are_anonymized) | `export-cases.py:151` |
 | 6 | Minor | La vista hereda la plantilla de `git init` compilada en git (`info/attributes` del sistema): queda fuera de la lista blanca | T-32 | corregido (fix4, 00933bd; test test_the_git_view_does_not_inherit_the_init_template) | `export-cases.py:308` |
 | 7 | Minor | `_COMPONENTE` puede empezar por espacio: «la ruta /home/ devuelve 200…» → «la ruta ~» (tapa prosa; sin fuga) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:152` |
+
+## Archivado 2026-12-07 — Revisión de dos lentes — intento 5: Fase 5 (T-32) — verificación del fix4 (T-32) (bytes sin cambios)
+
+SHA-256 del bloque: `5d87b0aec03a460a20e5bf1c941d3a36ccd36014a95554b682663d78983edc15`.
+
+## Revisión de dos lentes — intento 5: Fase 5 (T-32) — verificación del fix4 (T-32)
+
+**Veredicto del plugin**: gaps (T-32)
+
+Lentes: A+B+C (Opus, contexto fresco; revisión corta del fix4; C la lanza el orquestador por privacidad y confianza en repositorios de git). `scope-check --base 8ed3768` → exit 0. Diff `8ed3768..c026731` + `testing/t32-fix4.md` (copiado por el orquestador). Filas 1-6 del intento 4 corregidas: A pasa el código de `8ed3768` contra el test nuevo (15 fallos por assert), repite la cobertura de export-cases (96 %) y el export real (527 casos, 0 `content_hash` y 0 `diff` distintos, ×2 idéntico); B reproduce `safe.directory` (`*`, entradas vacías, idioma) y clones `blob:none`/`tree:0` sin descarga en la vista; C compara los dos `_HOME_RE` en 1.398.600 formas (0 regresiones, lineal con 2 MB) y confirma que la config local de un repo ajeno no ejecuta nada en la vista. Resultado: 0 Critical, 1 Important, 3 Minor (ciclo 2, intento 5 de 6).
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Descarga diferida fuera de la vista (C): `rev-parse --verify HEAD^{commit}` corre sobre la raíz con su config local; en un clon parcial con el commit ausente git intenta el `fetch` y ejecuta `core.sshCommand` del repo, también en un repo ajeno admitido por `safe.directory`. Desmiente «clon parcial: faltan objetos y no se descargan» de `SKILL.md` (CWE-15/CWE-829; ya pasaba en `8ed3768`, el fix4 lo reabre con su promesa) | T-32 | corregido (fix5, 2b6cb3e; test test_a_partial_clone_with_head_missing_runs_no_command_of_its_config_and_says_why) | `export-cases.py:285,347`; `SKILL.md` |
+| 2 | Minor | `_safe_directory` lee `git config --system` aunque el usuario tenga `GIT_CONFIG_NOSYSTEM=1`: abre repos que su git rechaza; encadenado con 1 ejecuta código (B y C; CWE-284) | T-32 | corregido (fix5, 2b6cb3e; test test_a_system_safe_directory_is_ignored_when_the_user_disables_the_system_config) | `export-cases.py:319-331` |
+| 3 | Minor | La forma MSYS solo admite una barra antes de la unidad (`//c/Users/ana`, `file:////c/Users/ana`) y `SKILL.md` promete «1 o más separadores en cada tramo» | T-32 | corregido (fix5, 2b6cb3e; test test_an_msys_home_with_one_or_more_slashes_before_the_drive_loses_the_account) | `export-cases.py:162`; `SKILL.md:105` |
+| 4 | Minor | `_version_git` da «demasiado antiguo» cuando no reconoce la cadena de versión, aunque el git sea nuevo; la rama de `--path-format` (< 2.31) es inalcanzable y `t32-fix4.md` dice que el test la cubre | T-32 | corregido (fix5, 2b6cb3e; test test_an_unrecognised_git_version_string_is_not_reported_as_too_old) | `export-cases.py:353-354,386-388` |
+
+
+## Archivado 2026-12-07 — Revisión de dos lentes — intento 6: Fase 5 (T-32) — verificación del fix5 (T-32) (bytes sin cambios)
+
+SHA-256 del bloque: `2ef85ffbbe8b12d79acce99681404641ebd2c110fffb972df5b565b5ad32fd0a`.
+
+## Revisión de dos lentes — intento 6: Fase 5 (T-32) — verificación del fix5 (T-32)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B+C (Opus, contexto fresco; revisión corta del fix5, último intento del ciclo 2; C la lanza el orquestador por red, comandos de la config del repo y `safe.directory`). `scope-check --base f6ba9c3` → exit 0. Diff `f6ba9c3..b354424`. Filas 1-4 del intento 5 corregidas:
+- **A:** el código de `f6ba9c3` contra el test nuevo da 8 fallos por assert. Cobertura de export-cases en HEAD: 96 %. Export real: 527 casos, ×2 idéntico, 0 `content_hash` y 0 `diff` distintos respecto a `f6ba9c3`.
+- **B:** 14 tipos de repositorio con las mismas cifras que antes (HEAD separado, worktrees, sha256, reftable, alternates, `packed-refs`, tag anotado). `GIT_ALLOW_PROTOCOL=none` bloquea todo transporte, también con `protocol.file.allow=always`.
+- **C:** repo con `core.sshCommand`, `core.fsmonitor`, hooks, `diff.external`, alias, `uploadpack`, `credential.helper`, `protocol.*.allow` e `include.path`, en clon parcial con HEAD ausente (ssh, `ext::`, file, y sin `GIT_NO_LAZY_FETCH` para emular 2.40-2.44): el marcador no se ejecuta en ningún caso. La anonimización comparada con `f6ba9c3` en 800.000 cadenas: 0 regresiones.
+Resultado: 0 Critical, 0 Important, 2 Minor (deuda). Ciclo 2 cerrado limpio.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | `_verdadero` lee `GIT_CONFIG_NOSYSTEM` con `int(v, 0)`: `01`, `010` y `1k` (verdaderos para git) salen falsos y se lee el `safe.directory` de sistema que el git del usuario ignora (B y C; CWE-284; valor raro y config del administrador; abrir el repo solo lee objetos) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:330-337,350` |
+| 2 | Minor | `git config --includes --global` corre en el cwd del proceso y aplica sus `includeIf gitdir:`: exportando desde un repo que casa el patrón, un `safe.directory=*` condicional se aplica a otra raíz (C; CWE-284; previo al diff) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) (previo) | `export-cases.py:351` |
