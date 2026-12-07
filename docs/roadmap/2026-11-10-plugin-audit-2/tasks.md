@@ -42,9 +42,9 @@ changelog: Changed
 | Fase 2 — Retirada decidida (Kwipu, Graphiti, plugin-dev) | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.9h | 0 / 1.98h | 0 / 2100k |
 | Fase 3 — Tokens | 12 | 12 | 100.0% | 0 / 36h | 1.1 / 9.7h | 0 / 2.42h | 0 / 2260k |
 | Fase 4 — Simplificación del código | 8 | 8 | 100.0% | 0 / 34.5h | 0 / 8.5h | 0 / 2.12h | 0 / 2470k |
-| Fase 5 — Alcance y entrenamiento | 4 | 5 | 80.0% | 0 / 32h | 0 / 7.5h | 0 / 1.88h | 0 / 2300k |
+| Fase 5 — Alcance y entrenamiento | 5 | 5 | 100.0% | 0 / 32h | 0 / 7.5h | 0 / 1.88h | 0 / 2300k |
 | Fase 6 — Higiene del roadmap | 3 | 7 | 42.9% | 0 / 34h | 0 / 9.5h | 0 / 2.37h | 0 / 2350k |
-| **TOTAL** | **39** | **45** | **86.7%** | **0 / 184.5h** | **0 / 48.1h** | **0 / 12.02h** | **0 / 12570k** |
+| **TOTAL** | **40** | **45** | **88.9%** | **0 / 184.5h** | **0 / 48.1h** | **0 / 12.02h** | **0 / 12570k** |
 
 Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +20 % está en el plan); tokens al precio de `.claude/rates.json`.
 
@@ -1065,7 +1065,7 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 ## Fase 5 — Alcance y entrenamiento
 
-**Estado**: en-revision · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
+**Estado**: completado · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
 
 ### T-31 — Evaluar training-data-services frente a una exportación a posteriori (sin código)
 
@@ -1094,7 +1094,8 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: `export-cases.py` (nuevo) escribe JSONL determinista de lo cerrado: petición, brief, diff, veredictos y trayectoria. Gold opcional: `gold.jsonl` `{case_id, content_hash, approved_by, approved_at}`. Se retiran los 5 scripts (6.400/11.897 líneas; `dedup.py` solo servía a la partición) y la capacidad `training`.
 - **Decidido por el usuario el 2026-12-04**: «Ejecutar T-32 como (a)»; acepta perder el caso genérico (`testing/evaluacion-training.md` §1).
 - **Changelog**: Casos de entrenamiento a posteriori, sin captura.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-07
 - **Tiempo humano**: est. 16h · real —
 - **Tiempo IA (ejec.)**: est. 3.5h · real 4.45h (medido: 1.01h + fix1 0.44h + fix2 2.18h + fix3 0.34h + fix4 0.26h + fix5 0.22h)
 - **Dependencias**: T-31; T-08
@@ -1496,3 +1497,18 @@ Lentes: A+B+C (Opus, contexto fresco; revisión corta del fix4; C la lanza el or
 | 2 | Minor | `_safe_directory` lee `git config --system` aunque el usuario tenga `GIT_CONFIG_NOSYSTEM=1`: abre repos que su git rechaza; encadenado con 1 ejecuta código (B y C; CWE-284) | T-32 | corregido (fix5, 2b6cb3e; test test_a_system_safe_directory_is_ignored_when_the_user_disables_the_system_config) | `export-cases.py:319-331` |
 | 3 | Minor | La forma MSYS solo admite una barra antes de la unidad (`//c/Users/ana`, `file:////c/Users/ana`) y `SKILL.md` promete «1 o más separadores en cada tramo» | T-32 | corregido (fix5, 2b6cb3e; test test_an_msys_home_with_one_or_more_slashes_before_the_drive_loses_the_account) | `export-cases.py:162`; `SKILL.md:105` |
 | 4 | Minor | `_version_git` da «demasiado antiguo» cuando no reconoce la cadena de versión, aunque el git sea nuevo; la rama de `--path-format` (< 2.31) es inalcanzable y `t32-fix4.md` dice que el test la cubre | T-32 | corregido (fix5, 2b6cb3e; test test_an_unrecognised_git_version_string_is_not_reported_as_too_old) | `export-cases.py:353-354,386-388` |
+
+## Revisión de dos lentes — intento 6: Fase 5 (T-32) — verificación del fix5 (T-32)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B+C (Opus, contexto fresco; revisión corta del fix5, último intento del ciclo 2; C la lanza el orquestador por red, comandos de la config del repo y `safe.directory`). `scope-check --base f6ba9c3` → exit 0. Diff `f6ba9c3..b354424`. Filas 1-4 del intento 5 corregidas:
+- **A:** el código de `f6ba9c3` contra el test nuevo da 8 fallos por assert. Cobertura de export-cases en HEAD: 96 %. Export real: 527 casos, ×2 idéntico, 0 `content_hash` y 0 `diff` distintos respecto a `f6ba9c3`.
+- **B:** 14 tipos de repositorio con las mismas cifras que antes (HEAD separado, worktrees, sha256, reftable, alternates, `packed-refs`, tag anotado). `GIT_ALLOW_PROTOCOL=none` bloquea todo transporte, también con `protocol.file.allow=always`.
+- **C:** repo con `core.sshCommand`, `core.fsmonitor`, hooks, `diff.external`, alias, `uploadpack`, `credential.helper`, `protocol.*.allow` e `include.path`, en clon parcial con HEAD ausente (ssh, `ext::`, file, y sin `GIT_NO_LAZY_FETCH` para emular 2.40-2.44): el marcador no se ejecuta en ningún caso. La anonimización comparada con `f6ba9c3` en 800.000 cadenas: 0 regresiones.
+Resultado: 0 Critical, 0 Important, 2 Minor (deuda). Ciclo 2 cerrado limpio.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | `_verdadero` lee `GIT_CONFIG_NOSYSTEM` con `int(v, 0)`: `01`, `010` y `1k` (verdaderos para git) salen falsos y se lee el `safe.directory` de sistema que el git del usuario ignora (B y C; CWE-284; valor raro y config del administrador; abrir el repo solo lee objetos) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:330-337,350` |
+| 2 | Minor | `git config --includes --global` corre en el cwd del proceso y aplica sus `includeIf gitdir:`: exportando desde un repo que casa el patrón, un `safe.directory=*` condicional se aplica a otra raíz (C; CWE-284; previo al diff) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) (previo) | `export-cases.py:351` |
