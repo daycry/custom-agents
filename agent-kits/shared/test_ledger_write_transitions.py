@@ -622,8 +622,17 @@ def test_minor_rows_without_verdict_cannot_hide_warning(ledger):
     assert any("recuento de gaps" in warning for warning in lint.lint(ledger, text=text)[1])
 
 
-def test_archived_attempt_no_synthetic_block():
-    ledger = KIT.parents[1] / "docs/roadmap/2026-11-10-plugin-audit-2/tasks.md"
+ARCHIVED_ATTEMPT = KIT / "fixtures" / "ledger-archived-attempt.md"
+
+
+@pytest.fixture
+def archived_ledger(ledger):
+    ledger.write_text(ARCHIVED_ATTEMPT.read_text(encoding="utf-8"), encoding="utf-8")
+    return ledger
+
+
+def test_archived_attempt_no_synthetic_block(archived_ledger):
+    ledger = archived_ledger
     lint = load_script(KIT / "ledger-lint.py")
     sections = lint.secciones_revision(source(ledger))
     archived = next(s for s in sections if s["intento"] == 18)
@@ -632,8 +641,8 @@ def test_archived_attempt_no_synthetic_block():
         assert all(row["intento"] != 18 for row in lint.filas_pendientes_de_tarea(sections, task)[1])
 
 
-def test_archived_attempt_keeps_per_task_results():
-    ledger = KIT.parents[1] / "docs/roadmap/2026-11-10-plugin-audit-2/tasks.md"
+def test_archived_attempt_keeps_per_task_results(archived_ledger):
+    ledger = archived_ledger
     lint = load_script(KIT / "ledger-lint.py")
     text = source(ledger)
     attempt = next(s for s in lint.secciones_revision(text) if s["intento"] == 18)
