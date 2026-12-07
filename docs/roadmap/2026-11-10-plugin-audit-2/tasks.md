@@ -1394,7 +1394,7 @@ RED: `agent-kits/shared/test_ledger_archive.py -k fix1` falló con 4 failed: sin
 - **Tiempo humano**: est. 24h · real —
 - **Tiempo IA (ejec.)**: est. 7h · real — (T-30: 0.48h por 75 funciones)
 - **Dependencias**: T-30
-- **Archivos**: `tests/test_*.py`, `tests/*.test.mjs`, `agent-kits/shared/test_*.py`, `skills/*/scripts/test_*.py`, `docs/agents/CONTRACTS.md`, `scripts/lint_plugin.py`, `docs/roadmap/2026-11-10-plugin-audit-2/testing/{renombrado,prosa}.md` (prosa: nuevo). Añadido en la tanda A1 (citas de ruta de tests renombrados): `agent-kits/shared/guardrail-check.py` (un comentario), `docs/agents/implementer.md`
+- **Archivos**: `tests/test_*.py`, `tests/*.test.mjs`, `agent-kits/shared/test_*.py`, `skills/*/scripts/test_*.py`, `docs/agents/CONTRACTS.md`, `scripts/lint_plugin.py`, `docs/roadmap/2026-11-10-plugin-audit-2/testing/{renombrado,prosa}.md` (prosa: nuevo). Añadido en la tanda A1 (citas de ruta de tests renombrados): `agent-kits/shared/guardrail-check.py` (un comentario), `docs/agents/implementer.md`; en la tanda C, `agent-kits/shared/ledger-lint.py` (un docstring)
 - **Runtimes**: Sin diferencia (solo tests y linter); toca `skills/`: puerta común «runtimes».
 - **Verificación**:
   - `python -m pytest --collect-only -q tests agent-kits/shared skills` por tanda → mismos nodos salvo el mapa
@@ -1416,6 +1416,9 @@ RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con Asse
 - **Evidencia tanda B**: (6fb13f3) 216 funciones (62 en `skills/`, 154 en panel, actividad, statusline y hooks de `tests/`) y 8 ficheros renombrados; 1059 nodos antes y después; `pytest -n 2` 243+696+293 passed, serie 6 passed; `rename_only` puro salvo 2 docstrings que citaban nombres viejos (explicado en el mapa); lint 16→16 avisos; `export-interop --check` exit 0; IA 0,18 h (medido). Ya no queda ningún nombre histórico en `skills/`.
 
 RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con AssertionError en `test_renamed_files_and_their_tests_name_no_history` (tanda B: los ficheros nuevos aún no existen) en 4aec82d · 2026-12-07.
+- **Evidencia tanda C**: (9aec6bd) 179 funciones en 33 ficheros de `tests/` y 8 ficheros renombrados; ya no queda ningún `.py` con nombre histórico; 1645 nodos antes y después; selector de E18 por fichero y `::` (45 → 45 nodos, los mismos con el mapa); `pytest -n 2` 559+1093 passed, serie 33 passed; `rename_only` puro salvo 2 docstrings con su propia ruta; lint 16→16 avisos; interop y ledger-lint exit 0; IA 0,3 h (medido).
+
+RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con AssertionError en `test_renamed_files_and_their_tests_name_no_history` (tanda C: los ficheros nuevos aún no existen) en 853b734 · 2026-12-07.
 
 ## Historial archivado
 

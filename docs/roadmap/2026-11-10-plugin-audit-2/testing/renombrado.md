@@ -1076,3 +1076,381 @@ Nombres no derivados del prefijo: en `test_jira_flow.py` las tareas del fixture 
 |---|---|
 | `test_t25_fix1_gap5_conventions_describen_la_suite_de_hooks_como_es` | `test_conventions_describen_la_suite_de_hooks_como_es` |
 | `test_t25_los_cuatro_alias_shell_no_existen_y_conservan_su_identidad` | `test_los_cuatro_alias_shell_no_existen_y_conservan_su_identidad` |
+
+## T-45 tanda C
+
+Fecha: 2026-12-07 · Rama `feat/plugin-audit-2` · base de la tanda `853b734` (commit RED). Renombrado puro de 179 funciones en 33 ficheros de `tests/` (conocimiento: `test_knowledge_router.py` 18, `test_knowledge_find.py` 10, `test_knowledge_services.py` 9; ledger, roadmap, vía rápida, interop, guardarraíl, redacción y resto) y de 8 ficheros (`test_b2_fix1.py`, `test_redact_fix3.py`, `test_t42_fix1_roadmap_owner.py`, `test_t42_fix2_roadmap.py`, `test_phase3_review_contract.py`, y solo por nombre `test_docs_alignment_t21.py`, `test_fix9_plazos_inyectados.py`, `test_local_state_fix3.py`). Con el patrón `HISTORY` de la puerta no queda ninguna función ni fichero `.py` con nombre histórico en `tests/` (recuento: 0). Nodos de pytest de la tanda: 1.645 antes y 1.645 después (33 de ellos `serie`).
+
+Commits: RED `853b734` (la puerta `FULLY_CLEAN` crece con `RENAMED_FILES_C` y `CLEAN_C`, 36 ficheros), GREEN `9aec6bd`. `rename_only.py 853b734 9aec6bd` → exit 1: 35 ficheros de test puros y 2 con cambio no puro, que son las dos excepciones de abajo (docstrings con la ruta del propio fichero). Comprobación complementaria: aplicar SOLO este mapa (funciones, ficheros y citas de ruta) al fuente de la base da los 40 ficheros del commit byte a byte, salvo `docs/agents/CONTRACTS.md` (cambio de selector de E18, abajo).
+
+Puerta de E18 (`docs/agents/CONTRACTS.md`): elegía con `-k "router or f3fix1"` sobre `tests/test_knowledge_router.py tests/test_knowledge_services.py`: 45 nodos (los 41 del router, que casaban por el nombre del módulo, y 4 `test_f3fix1_*` de `test_knowledge_services.py`). Ahora: `tests/test_knowledge_router.py` entero más los 4 por `::` con su nombre nuevo (`test_el_contrato_de_adaptador_documenta_consultar`, `test_ningun_hook_invoca_el_nucleo_con_intent`, `test_doctor_md_cualifica_la_iniciativa_del_criterio`, `test_e18_declara_la_arista_de_lectura`). `--collect-only` antes y después: 45 y 45, y los nodos de antes con el mapa aplicado son exactamente los de después. La nota de la misma celda «va fuera del `-k`» pasa a «va fuera de esta puerta» (ya no hay `-k`).
+
+Excepciones necesarias por referencia (no por conducta):
+
+- el docstring de `tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` y el de `tests/test_local_state_one_posix_lock_type.py` citan su propia orden `Run: python -m pytest -q tests/<fichero>`; pasan a la ruta nueva (`rename_only.py` los marca no puros);
+- fuera de los tests: el comentario de `agent-kits/shared/guardrail-check.py` (línea ~2785) y el docstring de `agent-kits/shared/ledger-lint.py` (línea ~882) citan la ruta del fichero renombrado; `tests/test_suites_no_pytest.py` nombra `test_redact_fix3.py` en dos conjuntos esperados (`rename_only.py` ya normaliza esas cadenas).
+
+Sin tocar, a propósito: `tests/fixtures/plugin-audit-2-review-attempt2-phase3.md` (copia fechada fijada por SHA-256 que cita nombres viejos) y la aserción de `tests/test_review_phase_view_prose_contracts.py` que comprueba que esa fixture conserva `test_fix3_gap1_t21_conserva_medidas_y_traza_del_intento2` (es dato del cuerpo, no una referencia); los literales `test_b2_fix1.py` de `tests/test_test_names_by_behaviour.py` (ejemplos del patrón); el nombre de módulo `"redact_fix3"` que se pasa a `spec_from_file_location`; la prosa de historia de los docstrings, incluida la línea «Cada test nombra su gap: `test_b2_fix1_gapN_…`» del antiguo `test_b2_fix1.py`. `lint_plugin.py` da los mismos 16 avisos antes y después.
+
+Nombres no derivados del prefijo: en `test_dev_cycle_split.py` `phase2`/`phase6` (los ficheros `phase2-planning.md` y `phase6-close.md`) pasan a `planning`/`close`/`closing`; `test_CLAUDE_FENCE_F1_*` → `test_CLAUDE_FENCE_*`; `test_gaps_a04_a05_phase3_…` → `test_review_phase_…`; `…_no_remite_a_p3` → `test_la_tabla_de_racionalizacion_no_remite_a_un_paso_por_numero`; `…_queda_como_deuda_en_t21` → `…_en_el_ledger_de_la_remediacion`; `test_fix3_gap1_t21_conserva_medidas_y_traza_del_intento2` → `test_la_evidencia_conserva_las_medidas_originales_y_la_correccion_las_revisadas`; `test_fix2_changelog_de_fase_1_recoge_los_cambios_del_intento_2` → `test_changelog_de_la_remediacion_recoge_exit_3_doctor_y_configuracion_git`; `test_fix4_idempotent` → `test_idempotent_on_the_apostrophe_and_slash_password_cases` (ya existe `test_idempotent_on_the_whole_corpus`); `…_de_t41_…` → `…_de_la_retirada_…`; `test_174_el_bullet_de_t11_…` → `test_el_bullet_de_la_tarea_de_ci_…`; `test_187_campos_changelog_de_t01_a_t11_…` → `test_campos_changelog_de_la_iniciativa_cortos_…`; `probe_p3`/`probe_p6_y_p4`, `m18`, `gap178` y las etiquetas de hallazgo (`a2`…`a4`, `a_m2`, `b01`, `b02`, `b3`, `b6`, `d2`, `a_f3_0N`, `b_f3_01`) se quitan como el resto de la historia.
+
+Queda fuera del patrón y sin renombrar (no casa con `HISTORY`): `test_gap_a01_…`/`test_gap_a02_…`/`test_gap_a03_…` de `tests/test_integration_decoupling.py` y `test_fix3b_…` de `tests/test_native_guardrail_dispatch.py`.
+
+### Ficheros
+
+| Antes | Después |
+|---|---|
+| `tests/test_b2_fix1.py` | `tests/test_gate_de_cobertura_en_el_brief_y_commit_por_lista_blanca.py` |
+| `tests/test_redact_fix3.py` | `tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` |
+| `tests/test_t42_fix2_roadmap.py` | `tests/test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta.py` |
+| `tests/test_t42_fix1_roadmap_owner.py` | `tests/test_roadmap_dueno_unico_del_indice_y_cierre_del_ledger.py` |
+| `tests/test_docs_alignment_t21.py` | `tests/test_docs_alignment_with_code_and_shipped_paths.py` |
+| `tests/test_fix9_plazos_inyectados.py` | `tests/test_plazos_de_pared_inyectados.py` |
+| `tests/test_local_state_fix3.py` | `tests/test_local_state_one_posix_lock_type.py` |
+| `tests/test_phase3_review_contract.py` | `tests/test_review_phase_view_prose_contracts.py` |
+
+### Funciones
+
+`tests/test_gate_de_cobertura_en_el_brief_y_commit_por_lista_blanca.py` (11)
+
+| Antes | Después |
+|---|---|
+| `test_b2_fix1_gap1_el_brief_lleva_el_gate_de_cobertura` | `test_el_brief_lleva_el_gate_de_cobertura` |
+| `test_b2_fix1_gap1_las_referencias_al_gate_dicen_la_verdad` | `test_las_referencias_al_gate_dicen_la_verdad` |
+| `test_b2_fix1_gap1_sin_umbral_valido_no_hay_gate_en_el_brief` | `test_sin_umbral_valido_no_hay_gate_en_el_brief` |
+| `test_b2_fix1_gap2_el_nucleo_nombra_la_comprobacion_de_piezas_propias` | `test_el_nucleo_nombra_la_comprobacion_de_piezas_propias` |
+| `test_b2_fix1_gap4_commit_restaura_hooks_y_abrevia_solo_en_la_lista_blanca` | `test_commit_restaura_hooks_y_abrevia_solo_en_la_lista_blanca` |
+| `test_b2_fix1_gap4_lo_que_salta_hooks_o_no_es_unico_sigue_denegado` | `test_lo_que_salta_hooks_o_no_es_unico_sigue_denegado` |
+| `test_b2_fix1_gap4_ninguna_opcion_real_fuera_de_la_lista_es_prefijo_de_una_permitida` | `test_ninguna_opcion_real_fuera_de_la_lista_es_prefijo_de_una_permitida` |
+| `test_b2_fix1_gap5_work_context_apunta_al_detalle` | `test_work_context_apunta_al_detalle` |
+| `test_b2_fix1_gap6_la_racionalizacion_no_remite_a_p3` | `test_la_tabla_de_racionalizacion_no_remite_a_un_paso_por_numero` |
+| `test_b2_fix1_gap7_el_doc_no_cita_constitution_check_como_dependencia` | `test_el_doc_no_cita_constitution_check_como_dependencia` |
+| `test_b2_fix1_gap8_sin_brief_incluye_dev_cycle_con_subagentes_false` | `test_sin_brief_incluye_dev_cycle_con_subagentes_false` |
+
+`tests/test_copias_declaradas.py` (1)
+
+| Antes | Después |
+|---|---|
+| `test_t26_no_quedan_copias_dentro_de_agent_kits_shared` | `test_no_quedan_copias_dentro_de_agent_kits_shared` |
+
+`tests/test_dashboard_estado.py` (3)
+
+| Antes | Después |
+|---|---|
+| `test_t42_fix1_gap14_contar_tareas_usa_el_parser_canonico_del_ledger` | `test_contar_tareas_usa_el_parser_canonico_del_ledger` |
+| `test_t43_ledger_sin_tareas_txx_conserva_el_estado_que_declara_y_avisa` | `test_ledger_sin_tareas_txx_conserva_el_estado_que_declara_y_avisa` |
+| `test_t43_ledger_sin_tareas_txx_es_no_derivable_nunca_via_rapida_ni_planificada` | `test_ledger_sin_tareas_txx_es_no_derivable_nunca_via_rapida_ni_planificada` |
+
+`tests/test_dev_cycle_split.py` (7)
+
+| Antes | Después |
+|---|---|
+| `test_default_phase2_load_leaves_the_optional_visual_review_out` | `test_default_planning_load_leaves_the_optional_visual_review_out` |
+| `test_fix1_gap3_only_paragraphs_declared_with_after_file_phase6_leave_the_core` | `test_only_paragraphs_declared_with_after_file_close_leave_the_core` |
+| `test_fix1_gap4_relative_links_in_kit_references_resolve` | `test_relative_links_in_kit_references_resolve` |
+| `test_fix1_gap5_one_reading_condition_for_phase6_close` | `test_one_reading_condition_for_the_close_file` |
+| `test_fix1_gap8_phase6_and_transition_sentences_are_short` | `test_closing_and_transition_sentences_are_short` |
+| `test_phase6_closing_and_state_table_load_only_at_closing` | `test_closing_ritual_and_state_table_load_only_at_closing` |
+| `test_t42_fix2_gap1_transitions_keep_the_reading_condition_with_the_gate` | `test_transitions_keep_the_reading_condition_with_the_gate` |
+
+`tests/test_doctrina_viaja.py` (2)
+
+| Antes | Después |
+|---|---|
+| `test_ca21_doctrina_en_un_proyecto_sin_memoria_y_la_memoria_sigue_naciendo_vacia` | `test_doctrina_en_un_proyecto_sin_memoria_y_la_memoria_sigue_naciendo_vacia` |
+| `test_ca22_el_prompt_del_evaluator_no_engorda_y_cita_la_doctrina_en_vez_de_los_ficheros` | `test_el_prompt_del_evaluator_no_engorda_y_cita_la_doctrina_en_vez_de_los_ficheros` |
+
+`tests/test_export_interop.py` (6)
+
+| Antes | Después |
+|---|---|
+| `test_fix1_cabecera_orquesta_ignora_descripciones_de_roles` | `test_cabecera_orquesta_ignora_descripciones_de_roles` |
+| `test_fix1_cabecera_orquesta_reconoce_redacciones_de_despacho` | `test_cabecera_orquesta_reconoce_redacciones_de_despacho` |
+| `test_fix2_gap5_distingue_despachos_de_descripciones_y_negaciones` | `test_distingue_despachos_de_descripciones_y_negaciones` |
+| `test_fix2_gap5_los_15_comandos_conservan_el_conjunto_despachan` | `test_los_15_comandos_conservan_el_conjunto_despachan` |
+| `test_fix2_gap6_check_sanea_el_nombre_obsoleto_simulado` | `test_check_sanea_el_nombre_obsoleto_simulado` |
+| `test_fix3_gap5_recupera_despachos_sin_avisos_ni_descripciones` | `test_recupera_despachos_sin_avisos_ni_descripciones` |
+
+`tests/test_handbook_integrity.py` (3)
+
+| Antes | Después |
+|---|---|
+| `test_CLAUDE_FENCE_F1_commonmark_line_endings_normalize_to_lf` | `test_CLAUDE_FENCE_commonmark_line_endings_normalize_to_lf` |
+| `test_CLAUDE_FENCE_F1_non_commonmark_separator_cannot_close_outer_literal` | `test_CLAUDE_FENCE_non_commonmark_separator_cannot_close_outer_literal` |
+| `test_CLAUDE_FENCE_F1_non_line_separator_bytes_remain_in_graph_body` | `test_CLAUDE_FENCE_non_line_separator_bytes_remain_in_graph_body` |
+
+`tests/test_integration_decoupling.py` (1)
+
+| Antes | Después |
+|---|---|
+| `test_gaps_a04_a05_phase3_descriptions_use_the_optional_adapter` | `test_review_phase_descriptions_use_the_optional_adapter` |
+
+`tests/test_knowledge_find.py` (10)
+
+| Antes | Después |
+|---|---|
+| `test_ca01_area_estimacion_devuelve_las_9_entradas_en_menos_de_1200_caracteres` | `test_area_estimacion_devuelve_las_9_entradas_en_menos_de_1200_caracteres` |
+| `test_ca02_consola_windows_cp1252_pone_got005_primero` | `test_consola_windows_cp1252_pone_got005_primero` |
+| `test_ca03_related_adr010_grafo_curado_en_menos_de_1600_caracteres` | `test_related_adr010_grafo_curado_en_menos_de_1600_caracteres` |
+| `test_ca04_show_adr012_la_entrada_mas_grande_cabe_en_10800_caracteres` | `test_show_adr012_la_entrada_mas_grande_cabe_en_10800_caracteres` |
+| `test_f3fix3_gap143_el_area_tambien_sale_del_tag_area_del_frontmatter` | `test_el_area_tambien_sale_del_tag_area_del_frontmatter` |
+| `test_f3fix3_gap143_el_filtro_area_encuentra_la_entrada_que_solo_trae_el_tag` | `test_el_filtro_area_encuentra_la_entrada_que_solo_trae_el_tag` |
+| `test_f3fix4_gap150_el_area_sale_del_tag_en_lista_de_bloque_como_en_approved` | `test_el_area_sale_del_tag_en_lista_de_bloque_como_en_approved` |
+| `test_f3fix4_gap150_el_filtro_area_encuentra_la_entrada_con_tags_en_bloque` | `test_el_filtro_area_encuentra_la_entrada_con_tags_en_bloque` |
+| `test_f3fix4_gap150_el_parser_de_tags_no_confunde_guiones_internos_ni_otros_tags` | `test_el_parser_de_tags_no_confunde_guiones_internos_ni_otros_tags` |
+| `test_t28_la_consulta_no_crea_ningun_sqlite` | `test_la_consulta_no_crea_ningun_sqlite` |
+
+`tests/test_knowledge_router.py` (18)
+
+| Antes | Después |
+|---|---|
+| `test_f3fix1_gap101_el_argv_del_hook_no_carga_ningun_adaptador` | `test_el_argv_del_hook_no_carga_ningun_adaptador` |
+| `test_f3fix1_gap102_cero_aciertos_sin_motivo_si_es_una_respuesta_autorizada` | `test_cero_aciertos_sin_motivo_si_es_una_respuesta_autorizada` |
+| `test_f3fix1_gap102_cli_con_backend_caido_sirve_lo_local_y_avisa` | `test_cli_con_backend_caido_sirve_lo_local_y_avisa` |
+| `test_f3fix1_gap102_un_backend_que_no_pudo_servir_cae_a_local` | `test_un_backend_que_no_pudo_servir_cae_a_local` |
+| `test_f3fix1_gap103_el_enrutado_pasa_texto_derivado_y_claves_al_backend` | `test_el_enrutado_pasa_texto_derivado_y_claves_al_backend` |
+| `test_f3fix1_gap103_si_el_backend_no_sirve_nada_se_sirve_lo_local` | `test_si_el_backend_no_sirve_nada_se_sirve_lo_local` |
+| `test_f3fix1_gap104_el_nucleo_postfiltra_area_en_los_aciertos_remotos` | `test_el_nucleo_postfiltra_area_en_los_aciertos_remotos` |
+| `test_f3fix1_gap104_el_nucleo_postfiltra_tipo_en_los_aciertos_remotos` | `test_el_nucleo_postfiltra_tipo_en_los_aciertos_remotos` |
+| `test_f3fix1_gap110_el_docstring_documenta_intent_backends_dir_y_los_exit_2` | `test_el_docstring_documenta_intent_backends_dir_y_los_exit_2` |
+| `test_f3fix1_gap114_limit_cero_no_trunca_los_aciertos_remotos` | `test_limit_cero_no_trunca_los_aciertos_remotos` |
+| `test_f3fix1_gap115_el_json_publica_descartados_y_motivo_del_router` | `test_el_json_publica_descartados_y_motivo_del_router` |
+| `test_f3fix1_gap116_m18_una_taxonomia_que_no_es_objeto_degrada_con_motivo` | `test_una_taxonomia_que_no_es_objeto_degrada_con_motivo` |
+| `test_f3fix1_gap98_el_nucleo_sanea_el_texto_que_viene_del_backend` | `test_el_nucleo_sanea_el_texto_que_viene_del_backend` |
+| `test_f3fix2_gap123_el_motivo_del_backend_sale_saneado` | `test_el_motivo_del_backend_sale_saneado` |
+| `test_f3fix3_gap138_la_razon_de_puede_leer_sale_saneada_y_acotada` | `test_la_razon_de_puede_leer_sale_saneada_y_acotada` |
+| `test_f3fix3_gap141_el_mensaje_desglosa_los_descartes_del_nucleo_y_del_post_filtro` | `test_el_mensaje_desglosa_los_descartes_del_nucleo_y_del_post_filtro` |
+| `test_f3fix3_gap142_el_motivo_del_backend_que_sirvio_tambien_sale_en_texto` | `test_el_motivo_del_backend_que_sirvio_tambien_sale_en_texto` |
+| `test_f3fix4_gap151_cada_descarte_sale_con_su_conteo_exacto_en_su_propia_linea` | `test_cada_descarte_sale_con_su_conteo_exacto_en_su_propia_linea` |
+
+`tests/test_knowledge_services.py` (9)
+
+| Antes | Después |
+|---|---|
+| `test_f3fix1_gap100_el_contrato_de_adaptador_documenta_consultar` | `test_el_contrato_de_adaptador_documenta_consultar` |
+| `test_f3fix1_gap101_ningun_hook_invoca_el_nucleo_con_intent` | `test_ningun_hook_invoca_el_nucleo_con_intent` |
+| `test_f3fix1_gap112_doctor_md_cualifica_la_iniciativa_del_criterio` | `test_doctor_md_cualifica_la_iniciativa_del_criterio` |
+| `test_f3fix1_gap113_e18_declara_la_arista_de_lectura` | `test_e18_declara_la_arista_de_lectura` |
+| `test_gap181_ciclo_de_invocaciones_no_cuelga` | `test_ciclo_de_invocaciones_no_cuelga` |
+| `test_gap181_docstring_de_script_seguido_no_arrastra_menciones_de_otros_ficheros` | `test_docstring_de_script_seguido_no_arrastra_menciones_de_otros_ficheros` |
+| `test_gap181_seguimiento_transitivo_de_dos_saltos_muere` | `test_seguimiento_transitivo_de_dos_saltos_muere` |
+| `test_regresion_gap178_js_con_url_en_comillas_no_esconde_termino_posterior` | `test_regresion_js_con_url_en_comillas_no_esconde_termino_posterior` |
+| `test_regresion_gap178_termino_tras_comilla_con_almohadilla_se_detecta` | `test_regresion_termino_tras_comilla_con_almohadilla_se_detecta` |
+
+`tests/test_ledger_lint.py` (5)
+
+| Antes | Después |
+|---|---|
+| `test_fix1_umbral_tokens_mide_en_bytes_sin_redondear` | `test_umbral_tokens_mide_en_bytes_sin_redondear` |
+| `test_fix1_umbral_tokens_rechaza_valores_no_positivos` | `test_umbral_tokens_rechaza_valores_no_positivos` |
+| `test_t21_la_evidencia_del_rojo_o_tdd_na_silencia_el_aviso` | `test_la_evidencia_del_rojo_o_tdd_na_silencia_el_aviso` |
+| `test_t21_sin_tdd_true_no_hay_aviso` | `test_sin_tdd_true_no_hay_aviso` |
+| `test_t21_tdd_true_avisa_de_la_tarea_completada_sin_red_ni_tdd_na` | `test_tdd_true_avisa_de_la_tarea_completada_sin_red_ni_tdd_na` |
+
+`tests/test_ledger_post.py` (3)
+
+| Antes | Después |
+|---|---|
+| `test_f2_b01_keeps_explicit_invalid_edit_paths_rejected` | `test_keeps_explicit_invalid_edit_paths_rejected` |
+| `test_f2_b01_standard_multiedit_keeps_the_top_level_ledger` | `test_standard_multiedit_keeps_the_top_level_ledger` |
+| `test_f2_b02_repeated_first_ledger_does_not_hide_second_progress` | `test_repeated_first_ledger_does_not_hide_second_progress` |
+
+`tests/test_ledger_single_parser.py` (7)
+
+| Antes | Después |
+|---|---|
+| `test_fix1_b6_copias_declaradas_en_copias_json` | `test_copias_declaradas_en_copias_json` |
+| `test_fix1_b6_respaldos_sin_kit_siguen_el_criterio_de_bloques_de_tarea` | `test_respaldos_sin_kit_siguen_el_criterio_de_bloques_de_tarea` |
+| `test_fix1_d2_batch_carga_ledger_lint_y_trocea_una_vez` | `test_batch_carga_ledger_lint_y_trocea_una_vez` |
+| `test_h22_scope_check_ignora_archivos_en_bloques_de_codigo_y_secciones_posteriores` | `test_scope_check_ignora_archivos_en_bloques_de_codigo_y_secciones_posteriores` |
+| `test_h23_coverage_check_no_crea_tareas_fantasma_desde_un_bloque_de_codigo` | `test_coverage_check_no_crea_tareas_fantasma_desde_un_bloque_de_codigo` |
+| `test_h23_coverage_check_sin_el_kit_compartido_aplica_el_mismo_troceo` | `test_coverage_check_sin_el_kit_compartido_aplica_el_mismo_troceo` |
+| `test_h26_jira_flow_lleva_la_verificacion_entera_y_no_cruza_lineas` | `test_jira_flow_lleva_la_verificacion_entera_y_no_cruza_lineas` |
+
+`tests/test_ledger_write.py` (5)
+
+| Antes | Después |
+|---|---|
+| `test_b_f3_01_review_sequence_covers_every_canonical_numeric_task_id` | `test_review_sequence_covers_every_canonical_numeric_task_id` |
+| `test_fix1_b3_un_t_nn_dentro_de_la_cita_no_atribuye_el_intento_a_otra_tarea` | `test_un_t_nn_dentro_de_la_cita_no_atribuye_el_intento_a_otra_tarea` |
+| `test_h24_dentro_del_ciclo_nuevo_no_se_repite_el_ok_y_al_sexto_vuelve_a_parar` | `test_dentro_del_ciclo_nuevo_no_se_repite_el_ok_y_al_sexto_vuelve_a_parar` |
+| `test_h24_el_ok_es_una_cita_de_una_linea_sin_secretos` | `test_el_ok_es_una_cita_de_una_linea_sin_secretos` |
+| `test_h24_seguir_abre_un_ciclo_nuevo_solo_con_el_ok_del_usuario` | `test_seguir_abre_un_ciclo_nuevo_solo_con_el_ok_del_usuario` |
+
+`tests/test_lite_profile.py` (5)
+
+| Antes | Después |
+|---|---|
+| `test_a_f3_01_descriptors_explain_lite_and_writer_contracts` | `test_descriptors_explain_lite_and_writer_contracts` |
+| `test_a_f3_02_empty_approved_decision_cannot_dispatch_lite` | `test_empty_approved_decision_cannot_dispatch_lite` |
+| `test_a_f3_02_lite_includes_the_approved_applicable_design` | `test_lite_includes_the_approved_applicable_design` |
+| `test_a_f3_02_unavailable_design_file_blocks_without_a_partial_brief` | `test_unavailable_design_file_blocks_without_a_partial_brief` |
+| `test_a_f3_02_unreadable_approved_design_section_blocks_lite_dispatch` | `test_unreadable_approved_design_section_blocks_lite_dispatch` |
+
+`tests/test_model_runtime_projection.py` (5)
+
+| Antes | Después |
+|---|---|
+| `test_f3_explicit_consumer_projection_contains_native_model_without_provider_override` | `test_explicit_consumer_projection_contains_native_model_without_provider_override` |
+| `test_f3_invalid_explicit_mapping_fails_without_a_partial_projection` | `test_invalid_explicit_mapping_fails_without_a_partial_projection` |
+| `test_f3_opencode_effort_is_not_silently_presented_as_applied` | `test_opencode_effort_is_not_silently_presented_as_applied` |
+| `test_f3_oversized_explicit_config_is_rejected` | `test_oversized_explicit_config_is_rejected` |
+| `test_f3_shared_hardlink_config_is_not_read_as_an_owned_input` | `test_shared_hardlink_config_is_not_read_as_an_owned_input` |
+
+`tests/test_native_guardrail_dispatch.py` (5)
+
+| Antes | Después |
+|---|---|
+| `test_fix2_changelog_de_fase_1_recoge_los_cambios_del_intento_2` | `test_changelog_de_la_remediacion_recoge_exit_3_doctor_y_configuracion_git` |
+| `test_fix2_gap12_changelog_headers_carry_slug_for_changelog_sync` | `test_changelog_headers_carry_slug_for_changelog_sync` |
+| `test_fix2_gap5_lens_select_doc_says_error_enables_c_and_d_in_auto` | `test_lens_select_doc_says_error_enables_c_and_d_in_auto` |
+| `test_fix2_gap6_implementer_lists_name_every_denied_family` | `test_implementer_lists_name_every_denied_family` |
+| `test_fix3_changelog_describe_la_lista_blanca_y_el_limite` | `test_changelog_describe_la_lista_blanca_y_el_limite` |
+
+`tests/test_review_phase_view_prose_contracts.py` (8)
+
+| Antes | Después |
+|---|---|
+| `test_fix2_gap7_modo_sin_plan_sustituye_el_texto_vigente_de_lente_a` | `test_modo_sin_plan_sustituye_el_texto_vigente_de_lente_a` |
+| `test_fix2_gap9_changelogs_bilingues_en_changed_y_trazados_por_tarea` | `test_changelogs_bilingues_en_changed_y_trazados_por_tarea` |
+| `test_fix3_gap1_t21_conserva_medidas_y_traza_del_intento2` | `test_la_evidencia_conserva_las_medidas_originales_y_la_correccion_las_revisadas` |
+| `test_fix3_gap7_vista_documenta_cabecera_fase_intentos_y_rangos` | `test_vista_documenta_cabecera_fase_intentos_y_rangos` |
+| `test_intento1_gap1_lente_a_y_reviewer_piden_la_vista_de_fase` | `test_lente_a_y_reviewer_piden_la_vista_de_fase` |
+| `test_intento1_gap8_m_c_incluye_evals_reales_de_activacion` | `test_m_c_incluye_evals_reales_de_activacion` |
+| `test_intento1_gap9_contratos_documentan_la_vista_de_fase` | `test_contratos_documentan_la_vista_de_fase` |
+| `test_intento1_gap9_flujos_documentan_el_indice_por_runtime` | `test_flujos_documentan_el_indice_por_runtime` |
+
+`tests/test_project_extensions_skill.py` (6)
+
+| Antes | Después |
+|---|---|
+| `test_fix2_la_skill_exige_la_descripcion_en_una_linea` | `test_la_skill_exige_la_descripcion_en_una_linea` |
+| `test_gap10_el_hook_de_plantilla_calla_con_una_entrada_que_no_es_el_contrato` | `test_el_hook_de_plantilla_calla_con_una_entrada_que_no_es_el_contrato` |
+| `test_gap11_el_paso_3_dice_como_verificar_un_hook_que_el_inventario_no_lista` | `test_el_paso_3_dice_como_verificar_un_hook_que_el_inventario_no_lista` |
+| `test_gap12_las_plantillas_mcp_fijan_la_version_y_opencode_no_nace_activo` | `test_las_plantillas_mcp_fijan_la_version_y_opencode_no_nace_activo` |
+| `test_gap13_el_hook_de_plantilla_sanea_la_ruta_antes_del_mensaje` | `test_el_hook_de_plantilla_sanea_la_ruta_antes_del_mensaje` |
+| `test_gap9_una_descripcion_con_comillas_dobles_no_invalida_el_frontmatter` | `test_una_descripcion_con_comillas_dobles_no_invalida_el_frontmatter` |
+
+`tests/test_project_pieces.py` (2)
+
+| Antes | Después |
+|---|---|
+| `test_fix2_claves_desconocidas_y_listas_sin_sangrar_no_avisan` | `test_claves_desconocidas_y_listas_sin_sangrar_no_avisan` |
+| `test_fix2_una_linea_del_frontmatter_sin_clave_avisa_en_vez_de_truncar` | `test_una_linea_del_frontmatter_sin_clave_avisa_en_vez_de_truncar` |
+
+`tests/test_qa_gate.py` (2)
+
+| Antes | Después |
+|---|---|
+| `test_fix2_sin_ningun_passed_no_es_flaky_ni_se_justifica` | `test_sin_ningun_passed_no_es_flaky_ni_se_justifica` |
+| `test_fix3_flaky_es_el_resultado_esperado_tras_un_fallo` | `test_flaky_es_el_resultado_esperado_tras_un_fallo` |
+
+`tests/test_quick_path_gates.py` (10)
+
+| Antes | Después |
+|---|---|
+| `test_fix1_a2_el_aviso_de_ledger_lint_sin_red_queda_como_deuda_en_t21` | `test_el_aviso_de_ledger_lint_sin_red_queda_como_deuda_en_el_ledger_de_la_remediacion` |
+| `test_fix1_a3_la_via_rapida_con_interfaz_va_al_flujo_completo` | `test_la_via_rapida_con_interfaz_va_al_flujo_completo` |
+| `test_fix1_a4_las_piezas_dicen_que_el_marcador_tambien_vale_en_tasks_md` | `test_las_piezas_dicen_que_el_marcador_tambien_vale_en_tasks_md` |
+| `test_fix2_a_m2_modo_rapido_explicito_y_recomendacion_excluyen_la_interfaz` | `test_modo_rapido_explicito_y_recomendacion_excluyen_la_interfaz` |
+| `test_h15_dev_cycle_qa_lee_el_marcador_del_ledger_ligero` | `test_dev_cycle_qa_lee_el_marcador_del_ledger_ligero` |
+| `test_h15_implementer_acepta_el_ledger_ligero_sin_plan` | `test_implementer_acepta_el_ledger_ligero_sin_plan` |
+| `test_h15_qa_acepta_el_marcador_en_el_tasks_md_ligero` | `test_qa_acepta_el_marcador_en_el_tasks_md_ligero` |
+| `test_h15_quick_implement_resuelve_dev_cycle_en_el_plugin_de_codex` | `test_quick_implement_resuelve_dev_cycle_en_el_plugin_de_codex` |
+| `test_h16_lente_a_comprueba_la_evidencia_tdd` | `test_lente_a_comprueba_la_evidencia_tdd` |
+| `test_h16_tdd_apunta_al_criterio_real_de_la_lente_a` | `test_tdd_apunta_al_criterio_real_de_la_lente_a` |
+
+`tests/test_recipe_once.py` (1)
+
+| Antes | Después |
+|---|---|
+| `test_fix1_gap6_la_receta_avisa_de_reutilizar_la_ruta_si_hay_usos_en_otras_llamadas` | `test_la_receta_avisa_de_reutilizar_la_ruta_si_hay_usos_en_otras_llamadas` |
+
+`tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` (9)
+
+| Antes | Después |
+|---|---|
+| `test_fix4_apostrophe_and_option_value_naming_the_program` | `test_apostrophe_and_option_value_naming_the_program` |
+| `test_fix4_idempotent` | `test_idempotent_on_the_apostrophe_and_slash_password_cases` |
+| `test_fix4_slash_only_password_is_covered` | `test_slash_only_password_is_covered` |
+| `test_fix8_la_confirmacion_x4_de_la_sonda_espera_la_pausa` | `test_la_confirmacion_x4_de_la_sonda_espera_la_pausa` |
+| `test_fix8_margen_de_la_demo_entre_la_muestra_tipica_y_el_tope` | `test_margen_de_la_demo_entre_la_muestra_tipica_y_el_tope` |
+| `test_fix8_un_grande_que_pasa_del_tope_en_las_dos_muestras_sigue_siendo_inf` | `test_un_grande_que_pasa_del_tope_en_las_dos_muestras_sigue_siendo_inf` |
+| `test_fix8_un_inf_por_tope_se_confirma_con_una_segunda_muestra_tras_la_pausa` | `test_un_inf_por_tope_se_confirma_con_una_segunda_muestra_tras_la_pausa` |
+| `test_fix9_la_demo_del_cuadratico_crece_lo_bastante_para_superar_el_umbral` | `test_la_demo_del_cuadratico_crece_lo_bastante_para_superar_el_umbral` |
+| `test_fix9_la_sonda_x4_extrapola_al_crecimiento_real_y_no_siempre_a_x16` | `test_la_sonda_x4_extrapola_al_crecimiento_real_y_no_siempre_a_x16` |
+
+`tests/test_release.py` (2)
+
+| Antes | Después |
+|---|---|
+| `test_t21_copia_manual_pendiente_aborta_como_la_divergente` | `test_copia_manual_pendiente_aborta_como_la_divergente` |
+| `test_t21_el_docstring_habla_de_los_cinco_manifiestos` | `test_el_docstring_habla_de_los_cinco_manifiestos` |
+
+`tests/test_retired_backends_absent.py` (3)
+
+| Antes | Después |
+|---|---|
+| `test_t4143_fix1_gap1_criterio_1_y_verificacion_de_t41_admiten_la_fixture_historica` | `test_criterio_1_y_verificacion_de_la_retirada_admiten_la_fixture_historica` |
+| `test_t4143_fix1_gap2_los_textos_vivos_describen_el_aviso_generico_no_el_retirado` | `test_los_textos_vivos_describen_el_aviso_generico_no_el_retirado` |
+| `test_t4143_fix1_gap3_el_recorrido_incluye_lo_versionado_de_claude_y_no_lo_local` | `test_el_recorrido_incluye_lo_versionado_de_claude_y_no_lo_local` |
+
+`tests/test_review_cycle_owner.py` (2)
+
+| Antes | Después |
+|---|---|
+| `test_h24_dev_cycle_y_la_skill_describen_el_ciclo_nuevo_con_el_writer` | `test_dev_cycle_y_la_skill_describen_el_ciclo_nuevo_con_el_writer` |
+| `test_h25_un_solo_dueno_del_commit` | `test_un_solo_dueno_del_commit` |
+
+`tests/test_sync_write_gate.py` (6)
+
+| Antes | Después |
+|---|---|
+| `test_ca05_ninguna_pieza_ajena_invoca_el_sincronizador_en_modo_escritura` | `test_ninguna_pieza_ajena_invoca_el_sincronizador_en_modo_escritura` |
+| `test_f4fix2_probe_p3_una_variable_en_prosa_no_es_una_invocacion` | `test_una_variable_en_prosa_no_es_una_invocacion` |
+| `test_f4fix2_probe_p6_y_p4_la_invocacion_multilinea_no_evade_la_puerta` | `test_la_invocacion_multilinea_no_evade_la_puerta` |
+| `test_f4fix2_un_bloque_que_parte_la_publicacion_en_dos_lineas_es_una_unidad` | `test_un_bloque_que_parte_la_publicacion_en_dos_lineas_es_una_unidad` |
+| `test_f4fix2_una_invocacion_multilinea_de_solo_lectura_sigue_siendo_legitima` | `test_una_invocacion_multilinea_de_solo_lectura_sigue_siendo_legitima` |
+| `test_f4fix3_una_valla_sin_cerrar_cuenta_como_bloque_hasta_el_final` | `test_una_valla_sin_cerrar_cuenta_como_bloque_hasta_el_final` |
+
+`tests/test_roadmap_dueno_unico_del_indice_y_cierre_del_ledger.py` (5)
+
+| Antes | Después |
+|---|---|
+| `test_t42_fix1_gap12_la_marca_es_la_fuente_del_indice` | `test_la_marca_es_la_fuente_del_indice` |
+| `test_t42_fix1_gap13_un_solo_dueno_de_la_fila_del_indice` | `test_un_solo_dueno_de_la_fila_del_indice` |
+| `test_t42_fix1_gap16_arista_ledger_write_roadmap_sync_en_contracts` | `test_arista_ledger_write_roadmap_sync_en_contracts` |
+| `test_t42_fix1_gap2_el_ledger_lo_cierra_la_fase_6` | `test_el_ledger_lo_cierra_la_fase_6` |
+| `test_t42_fix1_gap5_la_puerta_go_de_dev_cycle_usa_la_herramienta` | `test_la_puerta_go_de_dev_cycle_usa_la_herramienta` |
+
+`tests/test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta.py` (9)
+
+| Antes | Después |
+|---|---|
+| `test_t42_fix2_gap10_la_doc_dice_que_una_tarea_nueva_reabre_el_ledger` | `test_la_doc_dice_que_una_tarea_nueva_reabre_el_ledger` |
+| `test_t42_fix2_gap2_criterio_2_cita_los_tipos_que_cubre_el_test` | `test_criterio_2_cita_los_tipos_que_cubre_el_test` |
+| `test_t42_fix2_gap2_el_ledger_se_cierra_antes_del_merge_y_el_paso_9_dice_la_verdad` | `test_el_ledger_se_cierra_antes_del_merge_y_el_paso_9_dice_la_verdad` |
+| `test_t42_fix2_gap6_ninguna_pieza_escribe_el_indice_salvo_roadmap_sync` | `test_ninguna_pieza_escribe_el_indice_salvo_roadmap_sync` |
+| `test_t42_fix2_gap6_puerta_de_tokens_del_evaluator` | `test_puerta_de_tokens_del_evaluator` |
+| `test_t42_fix2_gap7_flows_muestra_gate_y_el_cierre_del_ledger` | `test_flows_muestra_gate_y_el_cierre_del_ledger` |
+| `test_t42_fix2_gap9_el_panel_cuenta_con_el_parser_canonico_ligero` | `test_el_panel_cuenta_con_el_parser_canonico_ligero` |
+| `test_t42_fix3_gap10_flows_exit_1_de_retro_gate_sync` | `test_flows_exit_1_de_retro_gate_sync` |
+| `test_t42_fix3_gap9_el_detector_del_duenyo_unico_cubre_estas_lineas` | `test_el_detector_del_duenyo_unico_cubre_estas_lineas` |
+
+`tests/test_training_data_services.py` (2)
+
+| Antes | Después |
+|---|---|
+| `test_174_el_bullet_de_t11_cuenta_lo_nuevo_de_la_ci` | `test_el_bullet_de_la_tarea_de_ci_cuenta_lo_nuevo_de_la_ci` |
+| `test_187_campos_changelog_de_t01_a_t11_sin_avisos_de_changelog_sync` | `test_campos_changelog_de_la_iniciativa_cortos_y_sin_avisos_de_changelog_sync` |
+
+`tests/test_worklog.py` (6)
+
+| Antes | Después |
+|---|---|
+| `test_fix1_campos_de_tipo_equivocado_exit2_sin_traceback` | `test_campos_de_tipo_equivocado_exit2_sin_traceback` |
+| `test_fix1_horas_no_finitas_exit2` | `test_horas_no_finitas_exit2` |
+| `test_fix1_replace_con_permission_error_reintenta_y_sale_limpio` | `test_replace_con_permission_error_reintenta_y_sale_limpio` |
+| `test_fix2_campos_internos_de_tasks_invalidos_exit2` | `test_campos_internos_de_tasks_invalidos_exit2` |
+| `test_fix2_contracts_describe_exit_real_de_usage_meter` | `test_contracts_describe_exit_real_de_usage_meter` |
+| `test_fix2_numeros_de_config_invalidos_exit2` | `test_numeros_de_config_invalidos_exit2` |
