@@ -465,7 +465,7 @@ class _LineaContada(str):
         return str.__getitem__(self, clave)
 
 
-def test_h37_sin_comentario_no_recorre_las_lineas_sin_marcador_ni_comillas():
+def test_sin_comentario_no_recorre_las_lineas_sin_marcador_ni_comillas():
     """H-37: `sin_comentario` recorría cada carácter de cada línea (10 s del informe en este repo);
     una línea sin marcador ni comillas sale entera y una sin comillas se corta en el marcador."""
     _LineaContada.accesos = 0
@@ -477,7 +477,7 @@ def test_h37_sin_comentario_no_recorre_las_lineas_sin_marcador_ni_comillas():
     assert _LineaContada.accesos <= 1
 
 
-def test_h37_sin_comentario_igual_que_antes_en_el_codigo_del_repo():
+def test_sin_comentario_igual_que_antes_en_el_codigo_del_repo():
     def referencia(line, marker):
         out, i, q = [], 0, None
         while i < len(line):
@@ -613,7 +613,7 @@ def _cod(root):
     return {rel: ch.lineas_codigo(ch.leer(p), e) for rel, p, e in ch.ficheros(str(root), {"py"}, False)}
 
 
-def test_fix1_gap5_baseline_parcial_contra_completo_no_es_comparable_en_los_dos_sentidos(tmp_path):
+def test_baseline_parcial_contra_completo_no_es_comparable_en_los_dos_sentidos(tmp_path):
     root = _repo_grande(tmp_path, n=30)
     completo = ch.analizar(str(root), {"py"}, 8, 6, False, 90, 10)
     parcial = ch.analizar(str(root), {"py"}, 8, 6, False, 90, 10, max_files=10)
@@ -624,7 +624,7 @@ def test_fix1_gap5_baseline_parcial_contra_completo_no_es_comparable_en_los_dos_
     assert not any(c["tendencia"].startswith("no comparable") for c in ch.comparar(completo, completo))
 
 
-def test_fix1_gap5_la_cli_avisa_de_la_comparacion_parcial(tmp_path):
+def test_la_cli_avisa_de_la_comparacion_parcial(tmp_path):
     root = _repo_grande(tmp_path, n=30)
     rc, js_parcial, _ = run(str(root), "--json", "--max-files", "10")
     base = tmp_path / "base.json"
@@ -635,7 +635,7 @@ def test_fix1_gap5_la_cli_avisa_de_la_comparacion_parcial(tmp_path):
     assert any("baseline" in a and "parcial" in a for a in r["avisos"]), r["avisos"]
 
 
-def test_fix1_gap6_la_memoria_del_emparejado_esta_acotada_con_copias_de_una_plantilla(tmp_path):
+def test_la_memoria_del_emparejado_esta_acotada_con_copias_de_una_plantilla(tmp_path):
     """60 copias de una plantilla de 500 líneas: 493 ventanas × C(50,2) pares = 604 K pares en un `set` de
     tuplas (75 MiB medidos). Con el tope total de pares la memoria no crece y el informe se declara parcial."""
     root = _clon_de_plantilla(tmp_path, 60, 500)
@@ -648,7 +648,7 @@ def test_fix1_gap6_la_memoria_del_emparejado_esta_acotada_con_copias_de_una_plan
     assert d["parcial"] is True and d["pares_tope"] is True and d["pares"] <= ch.MAX_PARES_DEFAULT, d
 
 
-def test_fix1_gap6_el_tope_de_pares_es_un_parametro_y_el_aviso_lo_cita(tmp_path):
+def test_el_tope_de_pares_es_un_parametro_y_el_aviso_lo_cita(tmp_path):
     root = _clon_de_plantilla(tmp_path, 20, 60)
     d = ch.duplicados(_cod(root), 8, 10, max_occ=0, max_pares=100)
     assert d["pares_tope"] is True and d["pares"] <= 100 and d["parcial"] is True
@@ -658,7 +658,7 @@ def test_fix1_gap6_el_tope_de_pares_es_un_parametro_y_el_aviso_lo_cita(tmp_path)
 
 @pytest.mark.serie
 @pytest.mark.skipif(GIT is None, reason="sin git")
-def test_fix1_gap7_git_blame_respeta_el_plazo_y_lo_declara(tmp_path, monkeypatch):
+def test_git_blame_respeta_el_plazo_y_lo_declara(tmp_path, monkeypatch):
     root = tmp_path / "todos"
     (root / "src").mkdir(parents=True)
     for i in range(12):
@@ -685,7 +685,7 @@ def test_fix1_gap7_git_blame_respeta_el_plazo_y_lo_declara(tmp_path, monkeypatch
     assert r["marcadores"]["total"] == 12 and r["marcadores"]["edad_parcial"] > 0
 
 
-def test_fix1_gap12_la_cli_permite_quitar_o_cambiar_el_tope_por_ventana(tmp_path):
+def test_la_cli_permite_quitar_o_cambiar_el_tope_por_ventana(tmp_path):
     root = _clon_de_plantilla(tmp_path, 60, 40)
     rc, out, _ = run(str(root), "--json")
     assert rc == 0 and json.loads(out)["duplicados"]["recortadas"] > 0
@@ -698,7 +698,7 @@ def test_fix1_gap12_la_cli_permite_quitar_o_cambiar_el_tope_por_ventana(tmp_path
 
 
 @pytest.mark.skipif(GIT is None, reason="sin git")
-def test_fix1_gap13_las_carpetas_ocultas_versionadas_se_cuentan_y_avisan(tmp_path):
+def test_las_carpetas_ocultas_versionadas_se_cuentan_y_avisan(tmp_path):
     root = fixture(tmp_path)
     env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x",
            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@x"}
@@ -713,7 +713,7 @@ def test_fix1_gap13_las_carpetas_ocultas_versionadas_se_cuentan_y_avisan(tmp_pat
     assert not any(f["fichero"].startswith(".oculta/") for f in r["tamano"]["top_ficheros"])
 
 
-def test_fix1_gap17_un_fichero_enorme_se_omite_y_lineas_codigo_respeta_el_plazo(tmp_path):
+def test_un_fichero_enorme_se_omite_y_lineas_codigo_respeta_el_plazo(tmp_path):
     root = tmp_path / "enorme"
     (root / "src").mkdir(parents=True)
     (root / "src" / "pequeno.py").write_text("x = 1\n", encoding="utf-8")
@@ -727,7 +727,7 @@ def test_fix1_gap17_un_fichero_enorme_se_omite_y_lineas_codigo_respeta_el_plazo(
     assert r2["parcial"] is True
 
 
-def test_fix1_gap18_el_tope_por_ventana_no_pierde_la_duplicacion_entre_ficheros():
+def test_el_tope_por_ventana_no_pierde_la_duplicacion_entre_ficheros():
     """Las 50 primeras ocurrencias eran todas del fichero `a` (el mismo bloque repetido): el par a↔b se perdía."""
     a = [(i, f"L{i % 8}") for i in range(800)]
     b = [(i, f"L{i % 8}") for i in range(8)]
@@ -735,7 +735,7 @@ def test_fix1_gap18_el_tope_por_ventana_no_pierde_la_duplicacion_entre_ficheros(
     assert d["bloques"] >= 1 and any(x["b"].startswith("b:") for x in d["top"]), d
 
 
-def test_fix1_gap18_con_el_plazo_vencido_los_duplicados_no_se_dan_como_cero(tmp_path):
+def test_con_el_plazo_vencido_los_duplicados_no_se_dan_como_cero(tmp_path):
     root = _repo_grande(tmp_path, n=20)
     r = ch.analizar(str(root), {"py"}, 8, 6, False, 90, 10, max_seconds=1e-9)
     assert r["duplicados"]["pct"] is None and r["resumen"]["duplicado_pct"] is None
@@ -744,7 +744,7 @@ def test_fix1_gap18_con_el_plazo_vencido_los_duplicados_no_se_dan_como_cero(tmp_
 
 
 # ---- T-07 fix2 (intento 2: gaps 2, 3 y 4) ----
-def test_fix2_gap2_dos_parciales_con_distinta_cobertura_no_son_comparables(tmp_path):
+def test_dos_parciales_con_distinta_cobertura_no_son_comparables(tmp_path):
     root = _repo_grande(tmp_path, n=30)
     p10 = ch.analizar(str(root), {"py"}, 8, 6, False, 90, 10, max_files=10)
     p10b = ch.analizar(str(root), {"py"}, 8, 6, False, 90, 10, max_files=10)
@@ -756,7 +756,7 @@ def test_fix2_gap2_dos_parciales_con_distinta_cobertura_no_son_comparables(tmp_p
     assert not any(c["tendencia"].startswith("no comparable") for c in ch.comparar(p10b, p10))
 
 
-def test_fix2_gap2_la_cli_avisa_cuando_los_dos_son_parciales_con_distinta_cobertura(tmp_path):
+def test_la_cli_avisa_cuando_los_dos_son_parciales_con_distinta_cobertura(tmp_path):
     root = _repo_grande(tmp_path, n=30)
     rc, js, _ = run(str(root), "--json", "--max-files", "10")
     base = tmp_path / "base.json"
@@ -785,7 +785,7 @@ def _repo_con_todos(tmp_path, ficheros=1, por_fichero=1, git_commit=True):
 @pytest.mark.skipif(GIT is None, reason="sin git")
 @pytest.mark.parametrize("fallo", [OSError(206, "línea de comandos demasiado larga"),
                                    subprocess.TimeoutExpired("git", 1)])
-def test_fix2_gap3_un_blame_cortado_o_con_oserror_marca_parcial_y_avisa(tmp_path, monkeypatch, fallo):
+def test_un_blame_cortado_o_con_oserror_marca_parcial_y_avisa(tmp_path, monkeypatch, fallo):
     root = _repo_con_todos(tmp_path, ficheros=2, por_fichero=3)
     original = subprocess.run
 
@@ -800,7 +800,7 @@ def test_fix2_gap3_un_blame_cortado_o_con_oserror_marca_parcial_y_avisa(tmp_path
 
 
 @pytest.mark.skipif(GIT is None, reason="sin git")
-def test_fix2_gap3_un_fichero_sin_seguimiento_no_es_un_informe_parcial(tmp_path):
+def test_un_fichero_sin_seguimiento_no_es_un_informe_parcial(tmp_path):
     """`git blame` sale con error en un fichero sin versionar: no es un corte por tiempo ni por la línea de comandos."""
     root = _repo_con_todos(tmp_path, ficheros=1, por_fichero=1)
     (root / "src" / "nuevo.py").write_text("# TODO: sin versionar\nx = 1\n", encoding="utf-8")
@@ -811,7 +811,7 @@ def test_fix2_gap3_un_fichero_sin_seguimiento_no_es_un_informe_parcial(tmp_path)
 
 
 @pytest.mark.skipif(GIT is None, reason="sin git")
-def test_fix2_gap3_los_L_del_blame_se_trocean_y_todas_las_edades_se_calculan(tmp_path, monkeypatch):
+def test_los_L_del_blame_se_trocean_y_todas_las_edades_se_calculan(tmp_path, monkeypatch):
     root = _repo_con_todos(tmp_path, ficheros=1, por_fichero=450)
     original, llamadas = ch.git, []
 
@@ -830,7 +830,7 @@ def test_fix2_gap3_los_L_del_blame_se_trocean_y_todas_las_edades_se_calculan(tmp
 
 
 @pytest.mark.serie
-def test_fix2_gap4_sin_tope_por_ventana_el_plazo_acota_tambien_el_doble_bucle():
+def test_sin_tope_por_ventana_el_plazo_acota_tambien_el_doble_bucle():
     """150 copias de 300 líneas, `max_occ=0`: 11 K pares × 293 ventanas = 3,3 M iteraciones en UNA pasada por
     ventana; el plazo solo se miraba cada 512 ventanas, es decir, nunca."""
     cod = {f"f{i:03d}.py": [(k, f"x{k} = a + {k}") for k in range(300)] for i in range(150)}
@@ -841,7 +841,7 @@ def test_fix2_gap4_sin_tope_por_ventana_el_plazo_acota_tambien_el_doble_bucle():
 
 
 @pytest.mark.serie
-def test_fix2_gap4_los_pares_del_mismo_fichero_cuentan_para_el_tope():
+def test_los_pares_del_mismo_fichero_cuentan_para_el_tope():
     """Un fichero con 3000 líneas idénticas: 1 ventana con 3000 ocurrencias del MISMO fichero (4,5 M pares que
     nunca se retienen). El tope de pares tiene que cortar este trabajo también."""
     cod = {"a.py": [(k, "x = 1") for k in range(3000)]}
@@ -852,7 +852,7 @@ def test_fix2_gap4_los_pares_del_mismo_fichero_cuentan_para_el_tope():
 
 
 # ---- T-07 fix3 (intento 3: gaps 6 y 7) ----
-def test_fix3_gap6_dos_parciales_con_la_misma_cobertura_pero_distinto_motivo_no_son_comparables(tmp_path):
+def test_dos_parciales_con_la_misma_cobertura_pero_distinto_motivo_no_son_comparables(tmp_path):
     """Mismos ficheros y líneas, cortados por motivos distintos (tope de ocurrencias frente a tope de pares):
     el % duplicado mide cosas distintas y comparar daría una mejora falsa."""
     root = _repo_clonado(tmp_path, 8)
@@ -872,7 +872,7 @@ def _cobertura_igual(a, b):
     return (a["resumen"]["ficheros"], a["resumen"]["lineas"]) == (b["resumen"]["ficheros"], b["resumen"]["lineas"])
 
 
-def test_fix3_gap6_un_informe_completo_declara_motivos_vacios(tmp_path):
+def test_un_informe_completo_declara_motivos_vacios(tmp_path):
     r = ch.analizar(str(_repo_grande(tmp_path, n=3)), {"py"}, 8, 6, False, 90, 10)
     assert r["parcial"] is False and r["parcial_motivos"] == []
 
@@ -891,7 +891,7 @@ def _repo_con_salto_de_pagina(tmp_path):
 
 
 @pytest.mark.skipif(GIT is None, reason="sin git")
-def test_fix4_gap5_la_numeracion_de_lineas_es_la_de_git_aunque_haya_x0c_o_x1c(tmp_path):
+def test_la_numeracion_de_lineas_es_la_de_git_aunque_haya_x0c_o_x1c(tmp_path):
     """Un salto de pagina o un separador de archivo es salto de linea para `str.splitlines` pero NO para
     git: los TODO se numeran como git (solo por LF), con `fichero:linea` correcto y su edad real."""
     root = _repo_con_salto_de_pagina(tmp_path)
@@ -902,7 +902,7 @@ def test_fix4_gap5_la_numeracion_de_lineas_es_la_de_git_aunque_haya_x0c_o_x1c(tm
     assert all(e is not None for e in edades.values()) and m["edad_parcial"] == 0, m
 
 
-def test_fix4_gap5_leer_numera_como_git(tmp_path):
+def test_leer_numera_como_git(tmp_path):
     ff, cr, lf = chr(12), chr(13), chr(10)
     f = tmp_path / "x.txt"
     f.write_bytes(("a" + ff + "b" + lf + "c" + cr + lf + "d" + cr + "e" + lf).encode())
@@ -912,7 +912,7 @@ def test_fix4_gap5_leer_numera_como_git(tmp_path):
 
 
 @pytest.mark.skipif(GIT is None, reason="sin git")
-def test_fix3_gap7_un_blame_con_error_se_reintenta_por_linea_y_lo_que_queda_marca_parcial(tmp_path, monkeypatch):
+def test_un_blame_con_error_se_reintenta_por_linea_y_lo_que_queda_marca_parcial(tmp_path, monkeypatch):
     """Un trozo de `blame` con error se reintenta línea a línea: la línea que sí se puede medir conserva
     su edad y la que sigue sin edad marca el informe parcial con aviso."""
     root = _repo_con_salto_de_pagina(tmp_path)
@@ -934,7 +934,7 @@ def test_fix3_gap7_un_blame_con_error_se_reintenta_por_linea_y_lo_que_queda_marc
     assert r["parcial"] is True and any("antigüedad" in a for a in r["avisos"]), r["avisos"]
 
 
-def test_fix5_gap8_un_fichero_con_separador_solo_cr_marca_el_informe_parcial_con_aviso(tmp_path):
+def test_un_fichero_con_separador_solo_cr_marca_el_informe_parcial_con_aviso(tmp_path):
     """Un fichero con saltos de línea solo CR (Mac clásico) queda en UNA línea para git y para `leer`: los
     TODO se colapsan. Ya no es silencioso: `parcial: true`, motivo `separador-cr` y aviso con el fichero."""
     root = tmp_path / "r"
@@ -948,7 +948,7 @@ def test_fix5_gap8_un_fichero_con_separador_solo_cr_marca_el_informe_parcial_con
     assert any("src/mac.py" in a and "CR" in a for a in r["avisos"]), r["avisos"]
 
 
-def test_fix5_gap8_crlf_y_lf_no_son_parciales(tmp_path):
+def test_crlf_y_lf_no_son_parciales(tmp_path):
     root = tmp_path / "r"
     (root / "src").mkdir(parents=True)
     (root / "src" / "w.py").write_bytes(b"# TODO: uno\r\nx = 1\r\n")
@@ -957,7 +957,7 @@ def test_fix5_gap8_crlf_y_lf_no_son_parciales(tmp_path):
     assert "separador-cr" not in r["parcial_motivos"], r["parcial_motivos"]
 
 
-def test_fix6_gap14_cr_doble_o_suelto_dentro_de_una_linea_con_lf_no_marca_parcial(tmp_path):
+def test_cr_doble_o_suelto_dentro_de_una_linea_con_lf_no_marca_parcial(tmp_path):
     """`\r\r\n` (CRLF con un CR de más) y un CR suelto dentro de una línea de un fichero con LF no son un separador
     Mac: git y `leer` parten por LF y las líneas salen bien. Solo un fichero con CR y NINGÚN LF es parcial."""
     root = tmp_path / "r"
@@ -970,7 +970,7 @@ def test_fix6_gap14_cr_doble_o_suelto_dentro_de_una_linea_con_lf_no_marca_parcia
     assert len(ch.leer(str(root / "src" / "stray.py"))) == 3
 
 
-def test_fix6_gap14_un_fichero_solo_cr_sigue_siendo_parcial(tmp_path):
+def test_un_fichero_solo_cr_sigue_siendo_parcial(tmp_path):
     root = tmp_path / "r"
     (root / "src").mkdir(parents=True)
     (root / "src" / "mac.py").write_bytes(b"# TODO: uno\rx = 1\r# TODO: dos\ry = 2\r")

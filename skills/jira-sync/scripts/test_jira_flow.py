@@ -734,7 +734,7 @@ def ledger_fx2(tmp_path):
     return str(p)
 
 
-def test_fx2_gaps_fila_combinada_aparece_en_el_brief_de_t04(ledger_fx2):
+def test_gaps_fila_combinada_aparece_en_el_brief_de_la_segunda_tarea_de_la_celda(ledger_fx2):
     """(FX2) El evento `gaps` para T-04 debe mostrar la fila combinada `T-02/T-04`, aunque el texto
     exacto de la celda `Tarea` nunca sea `T-04` a solas (gap #14)."""
     plan = _plan_json("--ledger", ledger_fx2, "--event", "gaps", "--actor", "reviewer",
@@ -744,7 +744,7 @@ def test_fx2_gaps_fila_combinada_aparece_en_el_brief_de_t04(ledger_fx2):
     assert "corrupción de datos" in cuerpo
 
 
-def test_fx2_gaps_fila_combinada_aparece_tambien_en_el_brief_de_t02(ledger_fx2):
+def test_gaps_fila_combinada_aparece_tambien_en_el_brief_de_la_primera_tarea_de_la_celda(ledger_fx2):
     """(FX2) La misma fila combinada, para T-02: no solo T-04 se beneficia del `ids_de_tarea` por
     regex — las dos mitades de la celda cuentan (gap #14)."""
     plan = _plan_json("--ledger", ledger_fx2, "--event", "gaps", "--actor", "reviewer",
@@ -754,7 +754,7 @@ def test_fx2_gaps_fila_combinada_aparece_tambien_en_el_brief_de_t02(ledger_fx2):
     assert "corrupción de datos" in cuerpo
 
 
-def test_fx2_aprobado_t04_rechaza_por_la_fila_combinada_pendiente(ledger_fx2):
+def test_aprobado_rechaza_por_la_fila_combinada_pendiente(ledger_fx2):
     """(FX2, gap #15) `aprobado --task T-04` debe RECHAZAR: la fila `T-02/T-04` Critical no tiene
     corrección registrada (`—`/`—`). Si `evidencia_aprobado` comparase la celda `Tarea` con `==`
     en vez de por `ids_de_tarea`, esta fila jamás filtraría para `T-04` y `aprobado` la aprobaría
@@ -765,7 +765,7 @@ def test_fx2_aprobado_t04_rechaza_por_la_fila_combinada_pendiente(ledger_fx2):
     assert "bloqueado" in err and "corrupción de datos" in err
 
 
-def test_fx2_aprobado_t02_rechaza_por_la_misma_fila_combinada(ledger_fx2):
+def test_aprobado_de_la_otra_tarea_de_la_celda_rechaza_por_la_misma_fila_combinada(ledger_fx2):
     """(FX2, gap #15) Simétrico: `aprobado --task T-02` también debe rechazar por la misma fila
     combinada, aunque T-02 ya esté "completado" como tarea documental."""
     code, out, err = _run("--ledger", ledger_fx2, "--event", "aprobado", "--actor", "orquestador",
@@ -774,7 +774,7 @@ def test_fx2_aprobado_t02_rechaza_por_la_misma_fila_combinada(ledger_fx2):
     assert "bloqueado" in err and "corrupción de datos" in err
 
 
-def test_fx2_aprobado_t05_no_se_bloquea_por_el_critical_de_otras_tareas(ledger_fx2):
+def test_aprobado_no_se_bloquea_por_el_critical_de_otras_tareas(ledger_fx2):
     """(FX2) Control: T-05 SÍ tiene su propio gap, pero está corregido — su `aprobado` no debe
     bloquearse por el Critical combinado de T-02/T-04, que no lo menciona."""
     code, out, err = _run("--ledger", ledger_fx2, "--event", "aprobado", "--actor", "orquestador",
@@ -845,7 +845,7 @@ def ledger_fx3(tmp_path):
     return str(p)
 
 
-def test_fx3_aprobado_t01_rechaza_citando_el_critical_de_la_fase_1(ledger_fx3):
+def test_aprobado_mira_el_intento_mas_alto_de_las_secciones_que_citan_la_tarea_y_no_el_global(ledger_fx3):
     """(FX3, gap #16) `aprobado --task T-01` debe mirar el intento MÁS ALTO ENTRE LAS SECCIONES QUE
     MENCIONAN T-01 (solo el 1, la Fase 1) — NUNCA el máximo GLOBAL del ledger (2, de la Fase 2, que
     no menciona T-01 en absoluto). El atajo antiguo (`len(intentos) == len(set(intentos))` →
@@ -858,7 +858,7 @@ def test_fx3_aprobado_t01_rechaza_citando_el_critical_de_la_fase_1(ledger_fx3):
     assert "bloqueado" in err and "rompe todo" in err
 
 
-def test_fx3_aprobado_t04_usa_su_propio_intento_2_sin_gaps(ledger_fx3):
+def test_aprobado_usa_su_propio_intento_sin_gaps_aunque_otra_fase_tenga_un_critical(ledger_fx3):
     """(FX3) Control: T-04 SÍ debe resolver limpio con su propio intento 2 («sin gaps»), sin que el
     Critical pendiente de la Fase 1 (T-01, intento 1) lo bloquee — el bloqueo es por tarea."""
     plan = _plan_json("--ledger", ledger_fx3, "--event", "aprobado", "--actor", "orquestador",
@@ -941,7 +941,7 @@ def ledger_fxp(tmp_path):
     return str(p)
 
 
-def test_fxp_aprobado_t04_rechaza_por_el_critical_cruzado_de_otra_seccion_del_mismo_intento(ledger_fxp):
+def test_aprobado_rechaza_por_el_critical_cruzado_de_otra_seccion_del_mismo_intento(ledger_fxp):
     """(FXP, gap #20) La sección PROPIA de T-04 («Fase 2 … — sin gaps») está limpia, pero OTRA
     sección del MISMO intento (la de la Fase 1, T-07) tiene una fila `T-04/T-07` Critical sin
     corregir. `aprobado --task T-04` debe rechazar citando ese Critical — no basta con mirar la
@@ -952,7 +952,7 @@ def test_fxp_aprobado_t04_rechaza_por_el_critical_cruzado_de_otra_seccion_del_mi
     assert "bloqueado" in err and "inconsistencia cruzada" in err
 
 
-def test_fxp_aprobado_t07_rechaza_por_el_mismo_critical_cruzado(ledger_fxp):
+def test_aprobado_de_la_tarea_duena_de_la_seccion_rechaza_por_el_mismo_critical_cruzado(ledger_fxp):
     """(FXP) Control simétrico: T-07 (la tarea "propietaria" de la sección con el gap) también
     debe rechazar por la misma fila — el bloqueo es por tarea mencionada, no por sección dueña."""
     code, out, err = _run("--ledger", ledger_fxp, "--event", "aprobado", "--actor", "orquestador",
@@ -961,7 +961,7 @@ def test_fxp_aprobado_t07_rechaza_por_el_mismo_critical_cruzado(ledger_fxp):
     assert "bloqueado" in err and "inconsistencia cruzada" in err
 
 
-def test_fxp_aprobado_t05_no_se_bloquea_por_el_critical_cruzado_de_otra_tarea(ledger_fxp):
+def test_aprobado_no_se_bloquea_por_el_critical_cruzado_de_otra_tarea(ledger_fxp):
     """(FXP) Control negativo: T-05 no aparece en la fila cruzada `T-04/T-07`, así que su
     `aprobado` debe seguir aceptándose."""
     plan = _plan_json("--ledger", ledger_fxp, "--event", "aprobado", "--actor", "orquestador",
@@ -1372,7 +1372,7 @@ def ledger_m2b(tmp_path):
     return str(p)
 
 
-def test_m2b_gaps_de_t04_elige_la_ultima_seccion_ajena_no_la_primera(ledger_m2b):
+def test_gaps_sin_seccion_propia_elige_la_ultima_seccion_ajena_no_la_primera(ledger_m2b):
     """(fix3, gap #21) Ninguna cabecera del intento 1 nombra T-04: dos secciones AJENAS la citan
     solo por fila. `seleccionar_seccion` debe traer la ULTIMA (Fase 2, gap Critical reciente), no
     la PRIMERA (Fase 1, gap Minor ya corregido) -- mata el mutante `ajenas[-1] -> ajenas[0]`."""

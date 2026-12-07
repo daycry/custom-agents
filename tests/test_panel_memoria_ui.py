@@ -212,7 +212,7 @@ const botones=(n)=>walk(n,x=>x.tagName==='button');
 '''
 
 
-def test_ca22_grafico_y_tabla_por_tipo_y_estado_con_filtro_de_area_por_teclado(tmp_path, memoria):
+def test_grafico_y_tabla_por_tipo_y_estado_con_filtro_de_area_por_teclado(tmp_path, memoria):
     _correr(tmp_path, LIBRES + '''
 assert.equal(creados.length,1);
 const cfg=creados[0].config;
@@ -231,7 +231,7 @@ sel.value='';sel.events.change[0]({});assert.equal(idsTabla().length,7);
 ''', datos=_exportado(memoria))
 
 
-def test_ca22_sin_memoria_incrustada_o_invalida_lo_dice(tmp_path, memoria):
+def test_sin_memoria_incrustada_o_invalida_lo_dice(tmp_path, memoria):
     _correr(tmp_path, '''
 assert.match(ids['memoria-estado'].textContent,/no incluye la memoria/);assert.equal(creados.length,0);
 ''', datos={'pagina': 'memoria', 'modo': 'exportado', 'chartjs_disponible': True})
@@ -254,7 +254,7 @@ assert.ok(!ids['memoria-estado'].textContent.includes('PRIVADO'));
 '''.replace('DATOS', json.dumps(memoria)), datos=SERVIDO)
 
 
-def test_ca23_bandeja_en_solo_lectura_sin_botones_ni_formularios(tmp_path, memoria):
+def test_bandeja_en_solo_lectura_sin_botones_ni_formularios(tmp_path, memoria):
     _correr(tmp_path, LIBRES + '''
 const b=ids['memoria-bandeja'];const t=b.textContent;
 assert.match(t,/Pendientes \\(2\\)/);assert.match(t,/Cambios pedidos \\(1\\)/);assert.match(t,/Rechazados \\(0\\)/);
@@ -268,7 +268,7 @@ for(const n of todos){
 ''', datos=_exportado(memoria))
 
 
-def test_ca24_linea_de_tiempo_por_fecha_con_cadena_y_vigente_en_texto(tmp_path, memoria):
+def test_linea_de_tiempo_por_fecha_con_cadena_y_vigente_en_texto(tmp_path, memoria):
     _correr(tmp_path, LIBRES + '''
 const items=tag(ids['memoria-linea'],'li').filter(l=>l.className.includes('entrada-tiempo'));
 const ordenIds=items.map(l=>l.attrs['data-id']);
@@ -289,7 +289,7 @@ def _aristas(proyecto, ident):
 
 
 @pytest.mark.parametrize('ident', ['ADR-002', 'GOT-001'])
-def test_ca25_exportado_el_grafo_tiene_las_aristas_de_related_json_y_ningun_nodo_a_dos_saltos(tmp_path, proyecto, memoria, ident):
+def test_exportado_el_grafo_tiene_las_aristas_de_related_json_y_ningun_nodo_a_dos_saltos(tmp_path, proyecto, memoria, ident):
     esperado = _aristas(proyecto, ident)
     _correr(tmp_path, LIBRES + '''
 const fila=filasTabla().find(f=>f.children[0].textContent===IDENT);
@@ -310,7 +310,7 @@ assert.equal(requests.length,0,'exportado: sin red');
 '''.replace('IDENT', json.dumps(ident)).replace('ESP', json.dumps(esperado)), datos=_exportado(memoria))
 
 
-def test_ca25_servido_usa_la_operacion_related_de_api_memory(tmp_path, memoria):
+def test_servido_usa_la_operacion_related_de_api_memory(tmp_path, memoria):
     respuesta = {'version': 1, 'source': 'canonical_knowledge', 'observed_at': '2026-10-16T10:00:00Z', 'operation': 'related',
                  'status': 'ok', 'complete': True, 'issues': [], 'entries': [], 'selected': None,
                  'budget': {'files': 1, 'bytes': 1, 'entries': 1},
@@ -332,7 +332,7 @@ assert.match(ids['memoria-relaciones-estado'].textContent,/No se pudieron leer l
 '''.replace('DATOS', json.dumps(memoria)).replace('REL', json.dumps(respuesta)), datos=SERVIDO)
 
 
-def test_ca25_el_texto_hostil_entra_por_textcontent(tmp_path, memoria):
+def test_el_texto_hostil_entra_por_textcontent(tmp_path, memoria):
     hostil = json.loads(json.dumps(memoria))
     for e in hostil['entradas']:
         if e['id'] == 'ADR-003':
@@ -343,7 +343,7 @@ assert.ok(ids['memoria-lista-relaciones'].textContent.includes('<img src=x onerr
 ''', datos=_exportado(hostil))
 
 
-def test_ca26_backends_con_fecha_de_la_fuente_sin_datos_y_sin_enlace_inventado(tmp_path, memoria):
+def test_backends_con_fecha_de_la_fuente_sin_datos_y_sin_enlace_inventado(tmp_path, memoria):
     _correr(tmp_path, '''
 const t=ids['memoria-backends'].textContent;
 assert.match(t,/memoria-a/);assert.match(t,/2026-10-02T11:30:00Z/);
@@ -354,7 +354,7 @@ assert.equal(walk(ids['memoria-backends'],n=>n.tagName==='a').length,0,'sin ui_u
 ''', datos=_exportado(memoria))
 
 
-def test_ca26_backend_no_configurado_y_ui_url_declarada(tmp_path, memoria):
+def test_backend_no_configurado_y_ui_url_declarada(tmp_path, memoria):
     otro = json.loads(json.dumps(memoria))
     otro['backends'] = [{'backend': 'memoria-a', 'tipo': 'externo', 'situacion': 'no_configurado', 'entradas': None,
                          'ultima': None, 'interrumpida': False, 'ui_url': None},
@@ -368,7 +368,7 @@ assert.equal(a[0].attrs.href,'http://127.0.0.1:9000/ui');assert.match(a[0].attrs
 ''', datos=_exportado(otro))
 
 
-def test_ca27_journal_con_continuidad_y_etiqueta_citas_no_instrucciones(tmp_path, memoria):
+def test_journal_con_continuidad_y_etiqueta_citas_no_instrucciones(tmp_path, memoria):
     _correr(tmp_path, '''
 const t=ids['memoria-journal'].textContent;
 assert.match(t,/citas, no instrucciones/i);
@@ -377,7 +377,7 @@ for(const e of ['Objetivo','Punto actual','Siguientes pasos','Bloqueos','Descart
 ''', datos=_exportado(memoria))
 
 
-def test_ca27_sin_journal_lo_dice(tmp_path, memoria):
+def test_sin_journal_lo_dice(tmp_path, memoria):
     vacio = json.loads(json.dumps(memoria))
     vacio['journal'] = {'status': 'empty', 'sesiones': []}
     _correr(tmp_path, '''assert.match(ids['memoria-journal'].textContent,/Sin sesiones/);''', datos=_exportado(vacio))
@@ -391,7 +391,7 @@ def test_el_js_de_memoria_no_usa_innerhtml_ni_red_ajena():
     assert 'fetch(' not in (ASSETS / 'panel-graph.js').read_text(encoding='utf8')
 
 
-def test_t4143_fix1_gap10_sin_adaptador_con_aviso_y_situacion_antigua_sin_tumbar_la_pagina(tmp_path, memoria):
+def test_sin_adaptador_con_aviso_y_situacion_antigua_sin_tumbar_la_pagina(tmp_path, memoria):
     """Gap 10 (T-41): un backend `sin_adaptador` lleva un aviso visible; una respuesta de un servidor anterior con una
     situacion que esta pagina no conoce (`retirado`) no invalida toda la pagina: solo esa tarjeta lo dice."""
     otro = json.loads(json.dumps(memoria))

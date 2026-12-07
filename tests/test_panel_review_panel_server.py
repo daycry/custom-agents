@@ -321,7 +321,7 @@ def test_without_scope_the_plan_explains_activation_and_review_js_is_not_served(
 
 
 def test_new_responses_carry_only_closed_vocabulary_and_no_free_text(scoped):
-    """Contract for `test_panel_fix4`: the three new APIs return ids, numbers and closed words, never user text or paths,
+    """Contract for `test_panel_contrato_del_saneado_y_topes_tras_anonimizar`: the three new APIs return ids, numbers and closed words, never user text or paths,
     so they bypass `_scrubbed` on purpose; an unlisted key fails here and must be classified there."""
     summary = json.loads(send(scoped, 'api/review-summary')[2])
     assert set(summary) == {'schema_version', 'status', 'reason', 'complete', 'observed_at', 'initiatives', 'omitted', 'approval_granted'}

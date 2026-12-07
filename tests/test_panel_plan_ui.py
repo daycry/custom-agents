@@ -16,7 +16,7 @@ import threading
 
 import pytest
 
-from test_panel_fix3 import SENSIBLES, _scrub
+from test_panel_saneado_servido_por_lista_blanca import SENSIBLES, _scrub
 from test_panel_inicio_ui import ASSETS, HARNESS, ROOT, SCRIPTS, proyecto  # noqa: F401
 from test_panel_live_ui import inventory, panel  # noqa: F401
 from test_panel_server import request

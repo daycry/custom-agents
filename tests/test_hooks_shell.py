@@ -531,7 +531,7 @@ def test_session_context_history_uses_current_initiative_not_latest_global(tmp_p
     assert 'UNRELATED HISTORY MUST NOT APPEAR' not in context
 
 
-def test_h14_session_context_two_active_inject_only_the_initiative_in_progress(tmp_path):
+def test_session_context_two_active_inject_only_the_initiative_in_progress(tmp_path):
     # H-14 (auditoría 2026-11-09): con dos activas el arranque ya no se queda en «Journal:
     # ambiguous»; cita la iniciativa en curso y nunca el historial de una no activa.
     proj, led = proyecto(tmp_path)
@@ -1359,7 +1359,7 @@ def test_setup_5bis_find_jobs_temporal_no_gana_al_plugin_instalado(tmp_path):
     assert "/plugins/cache/daycry/custom-agents/1.0.0/" in ruta and "/jobs/" not in ruta, (r.stdout, r.stderr)
 
 
-def test_fix1_12_todo_find_de_setup_excluye_los_temporales_de_jobs():
+def test_todo_find_de_setup_excluye_los_temporales_de_jobs():
     """setup-statusline-polish fix1 #12: cada `find` de seis raíces de `/setup` excluye
     `~/.claude/jobs` (el de `KPA` en 5-sexies reintroducía el patrón que corrige T-06)."""
     md = open(os.path.join(ROOT, "commands", "setup.md"), encoding="utf-8").read()
@@ -1386,7 +1386,7 @@ def _statusline_linea(proj, tmp_path):
     return out.strip()
 
 
-def test_statusline_ca01_en_curso_varias_activas_marca_la_del_marcador_abierto(tmp_path):
+def test_statusline_en_curso_varias_activas_marca_la_del_marcador_abierto(tmp_path):
     proj = _varias_activas(tmp_path, ["a", "b", "c", "training-data-services"])
     (proj / ".claude" / "usage-state.json").write_text(
         json.dumps({"training-data-services/F1-F3": {"inicio": "2026-09-29T10:00:00Z"}}), encoding="utf-8")
@@ -1394,14 +1394,14 @@ def test_statusline_ca01_en_curso_varias_activas_marca_la_del_marcador_abierto(t
     assert "📋 4 activas · ▶ training-data-services T-03/4 75%" in linea, linea
 
 
-def test_statusline_ca02_en_curso_sin_marcador_marca_el_tasks_md_mas_reciente(tmp_path):
+def test_statusline_en_curso_sin_marcador_marca_el_tasks_md_mas_reciente(tmp_path):
     proj = _varias_activas(tmp_path, ["a", "b", "c"])
     os.utime(proj / "docs" / "roadmap" / "2026-01-02-b" / "tasks.md", (4_000_000_000, 4_000_000_000))
     linea = _statusline_linea(proj, tmp_path)
     assert "📋 3 activas · ▶ b T-03/4" in linea, linea
 
 
-def test_statusline_ca03_en_curso_una_sola_activa_salida_identica_sin_flecha(tmp_path):
+def test_statusline_en_curso_una_sola_activa_salida_identica_sin_flecha(tmp_path):
     proj = _varias_activas(tmp_path, ["a"])
     (proj / ".claude" / "usage-state.json").write_text(
         json.dumps({"a/F1": {"inicio": "2026-09-29T10:00:00Z"}}), encoding="utf-8")

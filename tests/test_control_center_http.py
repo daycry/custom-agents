@@ -246,7 +246,7 @@ def test_native_session_routes_use_the_registered_project_and_single_use_control
     assert request(server,path.replace('/one/','/two/'),cookie=cookie)[0]==404
 
 
-def test_t21_cookie_is_scoped_by_port_so_two_consoles_do_not_overwrite_each_other(server):
+def test_cookie_is_scoped_by_port_so_two_consoles_do_not_overwrite_each_other(server):
     """Cookies are per host, not per port: two consoles on 127.0.0.1 shared `ca_console` and logging in
     to one logged the other out (audit, minors)."""
     status, headers, _ = request(server, '/api/bootstrap', 'POST', {'token': server.token})

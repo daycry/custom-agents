@@ -190,7 +190,7 @@ def test_lector_degrada_sin_reintentar_y_cache_no_sobrevive_main(tmp_path, monke
     assert mod._leer_fichero(tmp_path) == ("", [])
 
 
-def test_f2_d01_minified_bundle_scans_text_linearly(tmp_path, monkeypatch):
+def test_minified_bundle_scans_text_linearly(tmp_path, monkeypatch):
     """Count scanned characters instead of imposing a host-dependent deadline."""
     body = 'x' * (4 * 1024 * 1024)
     path = tmp_path / 'sdk.js'
@@ -406,7 +406,7 @@ def test_el_propio_script_no_se_dispara_a_si_mismo():
 
 # ---------------------------------------------- revisión de dos lentes, intento 1 (T-fix1) ----
 
-def test_fix1_files_conserva_prefijo_punto_solo_quita_dot_slash():
+def test_files_conserva_prefijo_punto_solo_quita_dot_slash():
     """Gap I1: `.lstrip("./")` borraba caracteres → `.env` quedaba `env` y `.github/…` `github/…`."""
     d = tempfile.mkdtemp(prefix="rls-nogit-")
     write(d, ".env", "X=1\n")
@@ -418,7 +418,7 @@ def test_fix1_files_conserva_prefijo_punto_solo_quita_dot_slash():
     assert ficheros == {".env", ".github/workflows/ci.yml"}
 
 
-def test_fix1_ruta_no_ascii_con_quotepath_por_defecto():
+def test_ruta_no_ascii_con_quotepath_por_defecto():
     """Gap I2: con core.quotepath por defecto git escribe "app/caf\\303\\251.py" y la cabecera +++ no casaba."""
     d = repo_git()
     write(d, "app/café.py", "x = 1\n")
@@ -431,7 +431,7 @@ def test_fix1_ruta_no_ascii_con_quotepath_por_defecto():
     assert m and m[0]["fichero"] == "app/café.py" and m[0]["linea"] == 2
 
 
-def test_fix1_linea_anadida_que_empieza_por_mas_mas_no_es_cabecera():
+def test_linea_anadida_que_empieza_por_mas_mas_no_es_cabecera():
     """Gap M3: una línea añadida `++ x` aparece como `+++ x` en el diff y se tomaba por cabecera."""
     d = repo_git()
     write(d, "src/app.py", "def main():\n    return 1\n++ marcador\nz = " + EVAL + "\n")
@@ -442,7 +442,7 @@ def test_fix1_linea_anadida_que_empieza_por_mas_mas_no_es_cabecera():
     assert m and m[0]["fichero"] == "src/app.py" and m[0]["linea"] == 4
 
 
-def test_fix1_revision_no_dict_avisa_y_degrada_a_auto():
+def test_revision_no_dict_avisa_y_degrada_a_auto():
     """Gap M4: `"revision": "x"` degradaba a auto SIN aviso."""
     d = repo_git()
     dev_json(d, json.dumps({"revision": "x"}))
@@ -452,7 +452,7 @@ def test_fix1_revision_no_dict_avisa_y_degrada_a_auto():
     assert code == 0 and data["modo"] == "auto" and "revision" in err
 
 
-def test_fix1_ruta_anclada_a_inicio_de_token_y_sin_prosa_ni_docs():
+def test_ruta_anclada_a_inicio_de_token_y_sin_prosa_ni_docs():
     """Gap M6: `author.md ~ auth`, `token-diet/tasks.md ~ token`, `oracle.py ~ acl` eran falsos positivos."""
     d = tempfile.mkdtemp(prefix="rls-nogit-")
     positivos = ["src/authentication.py", "src/authz.py", "sessions/store.py", "hooks/session-context.sh",
@@ -470,7 +470,7 @@ def test_fix1_ruta_anclada_a_inicio_de_token_y_sin_prosa_ni_docs():
     assert disparan == set(positivos), disparan ^ set(positivos)
 
 
-def test_fix1_repo_sin_commits_no_rompe():
+def test_repo_sin_commits_no_rompe():
     d = tempfile.mkdtemp(prefix="rls-empty-")
     sh(d, "git", "init", "-q", "-b", "master")
     write(d, "auth/login.py", "x = 1\n")
@@ -755,7 +755,7 @@ def _motivos_flujo(data):
     return [m for m in (data["motivos"] or []) if m.get("tipo") == "flujo"]
 
 
-def test_fixture_f1_dispara_lente_c_con_tipo_flujo():
+def test_el_brief_real_de_task_brief_dispara_lente_c_con_tipo_flujo():
     """El caso real de F1 pasa de `false` a `true`, con motivo `tipo: flujo`, fichero y linea."""
     d = repo_git()
     write(d, "agent-kits/shared/task-brief.py", F1_TASK_BRIEF)
@@ -873,7 +873,7 @@ def test_error_respeta_nunca_explicito():
     assert code == 0 and data["lente_c"] is False and data["lente_d"] is False, data
 
 
-def test_fix1_git_roto_no_es_fuera_de_repo_y_falla_cerrado():
+def test_git_roto_no_es_fuera_de_repo_y_falla_cerrado():
     """Revisión intento 1 (gap 7): un `.git` presente pero inservible es un error, no «sin repo»."""
     d = tempfile.mkdtemp(prefix="rls-broken-")
     write(d, ".git", "gitdir: ./no-existe-este-gitdir\n")

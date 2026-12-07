@@ -75,7 +75,7 @@ def test_opencode_rejects_a_second_turn_until_the_first_finishes(tmp_path):
         d.close()
 
 
-def test_p1_oversized_approval_is_not_scrubbed_under_the_session_lock(manager, monkeypatch):
+def test_oversized_approval_is_not_scrubbed_under_the_session_lock(manager, monkeypatch):
     m, made = manager
     session = ready(m)
     mod = sys.modules.get(type(m).__module__)
@@ -93,7 +93,7 @@ def test_p1_oversized_approval_is_not_scrubbed_under_the_session_lock(manager, m
     assert pending['truncated'] and pending['choices'] == ['deny']
 
 
-def test_p2_pipe_reader_uses_bounded_buffer_fills(tmp_path):
+def test_pipe_reader_uses_bounded_buffer_fills(tmp_path):
     mod = load('console_transport.py')
     payload = b'{"text":"' + b'X' * 65536 + b'"}\n'
     class Raw(io.RawIOBase):

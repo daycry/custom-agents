@@ -777,7 +777,7 @@ T25_DESCRIPCIONES = {
 }
 
 
-def test_t25_alias_del_launcher_conservan_su_descripcion_en_el_panel_real(panel):
+def test_alias_del_launcher_conservan_su_descripcion_en_el_panel_real(panel):
     data = panel.build_inventory(SCRIPT.parents[3], runtime='all')
     vistos = {}
     for hook in data['hooks']:
@@ -786,7 +786,7 @@ def test_t25_alias_del_launcher_conservan_su_descripcion_en_el_panel_real(panel)
     assert vistos == {nombre: {texto} for nombre, texto in T25_DESCRIPCIONES.items()}
 
 
-def test_t25_alias_sin_launcher_no_inventa_descripcion(panel, tmp_path):
+def test_alias_sin_launcher_no_inventa_descripcion(panel, tmp_path):
     """Un bundle sin `hooks/run-hook.mjs` (fixture de catálogo) no recibe el texto del launcher."""
     metadata = {}
     fields = panel._handler_metadata(tmp_path, 'session-journal.sh', {}, metadata)
@@ -803,7 +803,7 @@ T25_TITULOS = {
 }
 
 
-def test_t25_fix1_gap3_alias_del_launcher_conservan_su_titulo_en_el_panel_real(panel):
+def test_alias_del_launcher_conservan_su_titulo_en_el_panel_real(panel):
     data = panel.build_inventory(SCRIPT.parents[3], runtime='all')
     vistos = {}
     for hook in data['hooks']:

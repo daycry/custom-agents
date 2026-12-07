@@ -923,7 +923,7 @@ def _t29_dueno():
     return datos if all(hasattr(datos, n) for n in T29_PUBLICA) else _t29_modulo('serve_panel')
 
 
-def test_t29_caracterizacion_del_saneado_publico_no_cambia_al_moverlo():
+def test_caracterizacion_del_saneado_publico_no_cambia_al_moverlo():
     """Mismas entradas, mismos bytes antes y después de mover el saneador (huella fijada ANTES de moverlo)."""
     m = _t29_dueno()
     scrub = lambda t: t.replace('jdoe', '<usuario>').replace('a@b.es', '<correo>')
@@ -945,7 +945,7 @@ def test_t29_caracterizacion_del_saneado_publico_no_cambia_al_moverlo():
     assert huella == '39f686ab27ff811e978d49ac3e73fcbbeb6cb1e1e5b3682cc0ff7bafbba7881b'
 
 
-def test_t29_ninguna_ruta_que_piden_las_paginas_desaparece_del_servidor():
+def test_ninguna_ruta_que_piden_las_paginas_desaparece_del_servidor():
     """Criterio 2: las rutas `api/...` que piden las páginas servidas siguen en el transporte (no se retira ninguna)."""
     pedidas = set()
     for js in (T29_SCRIPTS.parent / 'assets').glob('*.js'):
@@ -955,7 +955,7 @@ def test_t29_ninguna_ruta_que_piden_las_paginas_desaparece_del_servidor():
     assert len(pedidas) >= 11 and [r for r in sorted(pedidas) if r not in fuente] == []
 
 
-def test_t29_serve_panel_es_transporte_y_revision_de_plan():
+def test_serve_panel_es_transporte_y_revision_de_plan():
     datos = _t29_modulo('panel_data')
     assert [n for n in T29_PUBLICA if not hasattr(datos, n)] == []
     lineas = len((T29_SCRIPTS / 'serve_panel.py').read_text(encoding='utf8').splitlines())
@@ -966,5 +966,5 @@ def test_t29_serve_panel_es_transporte_y_revision_de_plan():
     assert 'servicio._scrubbed' not in exportador and 'servicio._scrub_memoria' not in exportador
 
 
-def test_t29_plan_inventory_sin_llamantes_se_retira(service):
+def test_plan_inventory_sin_llamantes_se_retira(service):
     assert not hasattr(service, 'plan_inventory')

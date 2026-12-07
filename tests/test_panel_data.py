@@ -329,7 +329,7 @@ def test_backend_deshabilitado_se_dice_como_tal(tmp_path):
     assert fila['situacion'] == 'deshabilitado' and fila['entradas'] is None
 
 
-def test_t41_un_type_sin_adaptador_y_activo_sale_configurado_sin_lista_de_retirados(tmp_path, monkeypatch):
+def test_un_type_sin_adaptador_y_activo_sale_configurado_sin_lista_de_retirados(tmp_path, monkeypatch):
     """T-41: el panel no lee ninguna lista de retirados del cargador; un backend declarado y activo sale
     `configurado` aunque su `type` figure en una lista asi (el motivo de un adaptador ausente lo da
     `/doctor` por el cargador, no el panel)."""
@@ -353,7 +353,7 @@ def test_t41_un_type_sin_adaptador_y_activo_sale_configurado_sin_lista_de_retira
     assert 'retirados_ilegibles' not in json.dumps(datos)
 
 
-def test_t4143_fix1_gap10_un_type_sin_adaptador_del_plugin_lo_dice(tmp_path, monkeypatch):
+def test_un_type_sin_adaptador_del_plugin_lo_dice(tmp_path, monkeypatch):
     """Gap 10 (T-41): un backend activo cuyo `type` no tiene adaptador en el plugin sigue `configurado` (lo declara el
     proyecto), pero con `sin_adaptador: true` para que la pagina lo avise; con adaptador, o deshabilitado, `false`.
     El panel solo mira si el fichero existe: no carga codigo del marco."""

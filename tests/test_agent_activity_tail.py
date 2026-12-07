@@ -275,7 +275,7 @@ def test_fix18d_un_opt_out_entre_la_validacion_y_el_cerrojo_impide_la_escritura(
     assert tail_lines(project) == []
 
 
-def test_fix20_la_espera_del_cerrojo_cuenta_desde_que_acaba_la_preparacion_sin_cerrojo(api, project, monkeypatch):
+def test_la_espera_del_cerrojo_cuenta_desde_que_acaba_la_preparacion_sin_cerrojo(api, project, monkeypatch):
     """T-06 fix20 (D2): la validacion previa de fix18d corre ANTES del cerrojo y bajo carga cuesta 0,2-0,6 s por proceso; `TOOL_LOCK_WAIT` (1 s) es la espera DEL cerrojo y debe medirse desde que se
     empieza a esperarlo, no desde el arranque del hook (si no, 8 hooks en rafaga perdian eventos con `state_busy` sin haber esperado el segundo entero). Reloj falso: la preparacion consume 0,9 s y el
     cerrojo esta ocupado 0,5 s despues; con la espera desde el arranque solo quedaban 0,1 s y el evento se perdia.
@@ -348,7 +348,7 @@ def test_d2_rafaga_sobre_el_anillo_lleno_con_la_espera_REAL_no_pierde_ninguno(ap
 
 
 @pytest.mark.serie
-def test_fix24_d2_rafaga_con_la_cola_cerca_del_umbral_el_pliegue_cae_dentro_de_la_rafaga(api, project, monkeypatch):
+def test_rafaga_con_la_cola_cerca_del_umbral_el_pliegue_cae_dentro_de_la_rafaga(api, project, monkeypatch):
     """T-23 fix24 (gap 16, D2 de la lente D): `test_d2_rafaga_...` arranca con la cola VACIA, asi que el pliegue (cola -> anillo, p50 180 ms / max 265 ms con el anillo lleno) nunca ocurre dentro de la
     rafaga, y en produccion ~40 % de las rafagas lo pagan. Aqui la cola empieza a ~1,5 KB de `TAIL_FOLD_BYTES`: la rafaga de 8 (~3,4 KB) cruza el umbral y UNO de los hijos pliega con el cerrojo
     cogido. Plazos reales (sin escala) y 8 de 8 sin perdidos; la preparacion en este proceso lleva plazo amplio inyectado, como en el D2 original."""

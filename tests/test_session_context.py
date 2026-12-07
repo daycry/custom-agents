@@ -180,7 +180,7 @@ def _normalizar(stdout, project):
     """Lo variable entre ejecuciones: el fin de línea de la plataforma (`print` en Windows escribe CRLF), la
     ruta del consumidor temporal (cruda y en JSON), la fecha local de hoy (la entrada que materializa `replay`) y
     el índice de piezas, que es el catálogo EN VIVO del plugin (T-25 fix1, gaps 1 y 2): su bloque pasa a
-    `<INDICE>` y lo prueba aparte `test_t25_fix1_gap2_el_bloque_del_indice_es_la_salida_de_skill_index`."""
+    `<INDICE>` y lo prueba aparte `test_el_bloque_del_indice_es_la_salida_de_skill_index`."""
     import datetime
     text = stdout.decode('utf-8').replace('\r\n', '\n').replace(datetime.date.today().isoformat(), '<HOY>')
     for form in sorted({str(project), str(project).replace(chr(92), '/'),
@@ -235,7 +235,7 @@ def test_native_output_matches_shell_golden(tmp_path, runtime, case):
         assert 'Memoria técnica' in golden['stdout']
 
 
-def test_t25_golden_del_contexto_cubre_los_30_casos():
+def test_golden_del_contexto_cubre_los_30_casos():
     golden = json.loads(GOLDEN.read_text(encoding='utf-8'))
     assert sorted(golden) == sorted(r + '/' + c for r in ('claude', 'codex', 'opencode') for c in GOLDEN_CASES)
     assert all(set(v) == {'stdout', 'artefactos'} for v in golden.values())
@@ -246,7 +246,7 @@ SESSION_CRLF = ('{"hookSpecificOutput": {"hookEventName": "SessionStart", "addit
                 '"Roadmap en progreso"}}\r\n').encode('utf-8')
 
 
-def test_t25_fix1_gap1_golden_lf_y_stdout_crlf_normalizado(tmp_path):
+def test_golden_lf_y_stdout_crlf_normalizado(tmp_path):
     """El golden se generó en Windows: `print` del shell escribía `\\r\\n`. La referencia no depende del fin de
     línea de la plataforma: se guarda con LF y la comparación normaliza `\\r\\n` en el stdout observado."""
     golden = json.loads(GOLDEN.read_text(encoding='utf-8'))
@@ -254,7 +254,7 @@ def test_t25_fix1_gap1_golden_lf_y_stdout_crlf_normalizado(tmp_path):
     assert _normalizar(SESSION_CRLF, tmp_path) == SESSION_CRLF.decode('utf-8').replace('\r\n', '\n')
 
 
-def test_t25_fix1_gap1_log_de_prompts_del_fixture_igual_en_todas_las_plataformas(tmp_path):
+def test_log_de_prompts_del_fixture_igual_en_todas_las_plataformas(tmp_path):
     """El nombre del envelope en `done/` es `sha256(...·hash del log)`: el log del fixture no puede llevar el
     CRLF de Windows, o el caso `replay` del golden solo casa en una plataforma (Linux: `done/271e5c…`)."""
     (tmp_path / '.claude').mkdir()
@@ -285,7 +285,7 @@ def _componer(tmp_path, case, runtime, plugin=ROOT):
     return re.sub(kit_line, b'', after.stdout, count=1), project, env
 
 
-def test_t25_fix1_gap2_el_golden_no_congela_el_catalogo():
+def test_el_golden_no_congela_el_catalogo():
     """El índice de piezas es del catálogo EN VIVO: en el golden va como marcador, no como texto."""
     golden = json.loads(GOLDEN.read_text(encoding='utf-8'))
     for key, value in golden.items():
@@ -296,7 +296,7 @@ def test_t25_fix1_gap2_el_golden_no_congela_el_catalogo():
         assert 'Plugin custom-agents' not in context and 'piezas más' not in context, key
 
 
-def test_t25_fix1_gap2_cambiar_una_description_no_rompe_el_golden(tmp_path):
+def test_cambiar_una_description_no_rompe_el_golden(tmp_path):
     plugin = _copia_del_plugin(tmp_path / 'plugin')
     retro = plugin / 'commands/retro.md'
     text = retro.read_text(encoding='utf-8')
@@ -307,7 +307,7 @@ def test_t25_fix1_gap2_cambiar_una_description_no_rompe_el_golden(tmp_path):
     assert _normalizar(stdout, project) == json.loads(GOLDEN.read_text(encoding='utf-8'))['codex/startup']['stdout']
 
 
-def test_t25_fix1_gap2_el_golden_caza_un_cambio_de_composicion(tmp_path):
+def test_el_golden_caza_un_cambio_de_composicion(tmp_path):
     plugin = _copia_del_plugin(tmp_path / 'plugin')
     native = plugin / 'hooks/session-context.py'
     source = native.read_text(encoding='utf-8')
@@ -318,7 +318,7 @@ def test_t25_fix1_gap2_el_golden_caza_un_cambio_de_composicion(tmp_path):
 
 
 @pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
-def test_t25_fix1_gap2_el_bloque_del_indice_es_la_salida_de_skill_index(tmp_path, runtime):
+def test_el_bloque_del_indice_es_la_salida_de_skill_index(tmp_path, runtime):
     """Lo que el marcador sustituye es exactamente lo que imprime `skill-index.py` para ese runtime."""
     stdout, project, env = _componer(tmp_path, 'startup', runtime)
     context = json.loads(stdout)['hookSpecificOutput']['additionalContext']
@@ -330,7 +330,7 @@ def test_t25_fix1_gap2_el_bloque_del_indice_es_la_salida_de_skill_index(tmp_path
     assert bloques == [index.stdout.decode('utf-8').replace('\r\n', '\n').rstrip('\n')]
 
 
-def test_t25_fix1_gap4_sin_bash_env_de_no_usa_bash_none(tmp_path, monkeypatch):
+def test_sin_bash_env_de_no_usa_bash_none(tmp_path, monkeypatch):
     """Windows sin Git Bash: los casos que solo necesitan Python o node no dependen de `BASH`."""
     monkeypatch.setattr(legacy, 'BASH', None)
     monkeypatch.setattr(legacy.os, 'name', 'nt')
@@ -341,7 +341,7 @@ def test_t25_fix1_gap4_sin_bash_env_de_no_usa_bash_none(tmp_path, monkeypatch):
 
 # ------------------------------------------------- H-14, H-27, H-48 (auditoría 2026-11-09)
 
-def test_h48_memoria_consulta_primero_la_iniciativa_en_curso(tmp_path):
+def test_memoria_consulta_primero_la_iniciativa_en_curso(tmp_path):
     module = native_module()
     consultas = []
     def progress(_args):
@@ -360,7 +360,7 @@ def test_h48_memoria_consulta_primero_la_iniciativa_en_curso(tmp_path):
     assert 'fuera: cerrada' in text
 
 
-def test_h48_pie_de_memoria_sin_ruta_absoluta(tmp_path):
+def test_pie_de_memoria_sin_ruta_absoluta(tmp_path):
     module = native_module()
     def progress(_args):
         print(json.dumps({'activas': [{'slug': 'demo', 'path': 'missing/tasks.md'}]}))
@@ -375,13 +375,13 @@ def test_h48_pie_de_memoria_sin_ruta_absoluta(tmp_path):
     assert str(module.SHARED) not in text and str(module.SHARED).replace(chr(92), '/') not in text
 
 
-def test_h27_session_start_de_claude_reinyecta_tras_clear():
+def test_session_start_de_claude_reinyecta_tras_clear():
     hooks = json.loads((ROOT / 'hooks/hooks.json').read_text(encoding='utf-8'))
     matchers = [entry['matcher'] for entry in hooks['hooks']['SessionStart']]
     assert any('clear' in matcher.split('|') for matcher in matchers), matchers
 
 
-def test_h14_compose_con_ledgers_grandes_y_dos_activas_reinyecta_el_journal(tmp_path, monkeypatch):
+def test_compose_con_ledgers_grandes_y_dos_activas_reinyecta_el_journal(tmp_path, monkeypatch):
     module = native_module()
     project, led = legacy.proyecto(tmp_path)
     (project / '.claude/dev.json').write_text('{"sesion":{"indice":false,"memoria":false}}', encoding='utf-8')
@@ -408,7 +408,7 @@ def test_h14_compose_con_ledgers_grandes_y_dos_activas_reinyecta_el_journal(tmp_
 
 # ------------------------------------------------- revisión intento 1 (fase 2): B4, memoria, A5
 
-def test_fix1_b4_memoria_agrupa_al_final_solo_las_completas_de_verdad(tmp_path):
+def test_memoria_agrupa_al_final_solo_las_completas_de_verdad(tmp_path):
     module = native_module()
     consultas = []
     def progress(_args):
@@ -426,7 +426,7 @@ def test_fix1_b4_memoria_agrupa_al_final_solo_las_completas_de_verdad(tmp_path):
     assert consultas == ['otra', 'casi'], '199/200 no está al 100 %'
 
 
-def test_fix1_memoria_no_desaparece_si_la_en_curso_no_tiene_aciertos(tmp_path):
+def test_memoria_no_desaparece_si_la_en_curso_no_tiene_aciertos(tmp_path):
     module = native_module()
     def progress(_args):
         print(json.dumps({'activas': [
@@ -444,7 +444,7 @@ def test_fix1_memoria_no_desaparece_si_la_en_curso_no_tiene_aciertos(tmp_path):
     assert 'ADR-009' in text
 
 
-def test_fix1_a5_ningun_documento_cita_el_matcher_sin_clear():
+def test_ningun_documento_cita_el_matcher_sin_clear():
     viejo = 'startup|resume|compact'
     for rel in ('docs/CONVENTIONS.md', 'docs/en/CONVENTIONS.md', 'agent-kits/shared/README.md',
                 'agent-kits/shared/skill-index.py', 'skills/project-extensions/references/claude-code-contracts.md',
@@ -472,7 +472,7 @@ print(json.dumps({'opens': opens, 'out': out}))
 '''
 
 
-def test_h28_compose_lee_cada_ledger_y_usage_state_una_sola_vez(tmp_path):
+def test_compose_lee_cada_ledger_y_usage_state_una_sola_vez(tmp_path):
     """H-28: el arranque abre cada `tasks.md` y `usage-state.json` UNA vez (antes: el bloque de
     sesión, el historial y la memoria releían los ledgers y el estado del meter se cargaba dos
     veces, una por `_leer_usage_state` y otra por el `status` del meter)."""
@@ -505,7 +505,7 @@ def test_h28_compose_lee_cada_ledger_y_usage_state_una_sola_vez(tmp_path):
     assert len(ledgers) == 3 and max(ledgers.values()) == 1, ledgers
 
 
-def test_h28_compose_lee_el_corpus_de_la_memoria_una_sola_vez(tmp_path):
+def test_compose_lee_el_corpus_de_la_memoria_una_sola_vez(tmp_path):
     """H-28: con dos iniciativas activas la memoria consulta dos veces knowledge-find; el corpus de
     `docs/knowledge/` se lee y se parsea una vez por arranque, no una vez por consulta."""
     project, led = legacy.proyecto(tmp_path)
@@ -543,7 +543,7 @@ def _t20_indice(runtime):
     return si, si.generar(str(ROOT), usar_cache=False, runtime=runtime)['texto']
 
 
-def test_t20_runtime_claude_solo_trae_la_cabecera_del_indice(tmp_path, monkeypatch):
+def test_runtime_claude_solo_trae_la_cabecera_del_indice(tmp_path, monkeypatch):
     context = _t20_contexto(tmp_path, monkeypatch, 'claude')
     si, completo = _t20_indice('claude')
     assert 'Plugin custom-agents' in context
@@ -555,14 +555,14 @@ def test_t20_runtime_claude_solo_trae_la_cabecera_del_indice(tmp_path, monkeypat
 
 
 @pytest.mark.parametrize('runtime', ['codex', 'opencode'])
-def test_t20_runtime_codex_y_runtime_opencode_conservan_el_indice_completo(tmp_path, monkeypatch, runtime):
+def test_runtime_codex_y_runtime_opencode_conservan_el_indice_completo(tmp_path, monkeypatch, runtime):
     context = _t20_contexto(tmp_path, monkeypatch, runtime)
     _si, completo = _t20_indice(runtime)
     assert completo in context and 'Skills:' in context
 
 
 @pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
-def test_t20_runtime_sesion_indice_false_sigue_mandando(tmp_path, monkeypatch, runtime):
+def test_runtime_sesion_indice_false_sigue_mandando(tmp_path, monkeypatch, runtime):
     context = _t20_contexto(tmp_path, monkeypatch, runtime, dev_json='{"sesion":{"indice":false}}')
     assert 'Plugin custom-agents' not in context
 

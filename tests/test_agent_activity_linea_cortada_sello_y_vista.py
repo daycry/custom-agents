@@ -54,7 +54,7 @@ def tools(history):
     return [e['tool'] for e in history['events']]
 
 
-def test_gap1_un_append_tras_una_linea_cortada_no_corrompe_la_cola(api, project):
+def test_un_append_tras_una_linea_cortada_no_corrompe_la_cola(api, project):
     boot(api, project)
     assert api.record(project, entry(tool='T0'))['status'] == 'ok'
     with open(state(project) / 'events.tail', 'ab') as handle:
@@ -67,7 +67,7 @@ def test_gap1_un_append_tras_una_linea_cortada_no_corrompe_la_cola(api, project)
     assert tools(api.history(project)) == ['T0', 'T1']
 
 
-def test_gap1_una_linea_intermedia_que_no_es_una_cortada_reconocible_sigue_fallando_cerrado(api, project):
+def test_una_linea_intermedia_que_no_es_una_cortada_reconocible_sigue_fallando_cerrado(api, project):
     boot(api, project)
     assert api.record(project, entry(tool='T0'))['status'] == 'ok'
     with open(state(project) / 'events.tail', 'ab') as handle:
@@ -79,7 +79,7 @@ def test_gap1_una_linea_intermedia_que_no_es_una_cortada_reconocible_sigue_falla
     assert api.history(project)['status'] == 'unavailable'
 
 
-def test_gap2_editar_dev_json_caduca_una_ventana_cuyo_start_sigue_en_la_cola(api, project, monkeypatch):
+def test_editar_dev_json_caduca_una_ventana_cuyo_start_sigue_en_la_cola(api, project, monkeypatch):
     real = time.time
     off = [0.0]
     monkeypatch.setattr(api.time, 'time', lambda: real() + off[0])
@@ -99,7 +99,7 @@ def test_gap2_editar_dev_json_caduca_una_ventana_cuyo_start_sigue_en_la_cola(api
     assert [(e['tool'], e['tarea']) for e in h['events']] == [('S', None), ('E2', None), ('E3', None)]
 
 
-def test_gap3_la_vista_recorta_a_500_como_el_pliegue(api, project):
+def test_la_vista_recorta_a_500_como_el_pliegue(api, project):
     boot(api, project)
     now = time.time()
     heavy = [{'schema_version': 1, 'runtime': 'claude', 'run_key': 'a' * 64, 'role': None, 'tool': 'Bash', 'resumen': 'x',
@@ -119,7 +119,7 @@ def test_gap3_la_vista_recorta_a_500_como_el_pliegue(api, project):
     assert reason is None and len(value['events']) == 500, reason
 
 
-def test_gap12_un_pliegue_entre_las_dos_lecturas_no_hace_perder_eventos(api, project, monkeypatch):
+def test_un_pliegue_entre_las_dos_lecturas_no_hace_perder_eventos(api, project, monkeypatch):
     boot(api, project)
     for i in range(3):
         assert api.record(project, entry(tool='T%d' % i))['status'] == 'ok'

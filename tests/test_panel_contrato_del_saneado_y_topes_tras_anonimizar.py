@@ -10,7 +10,7 @@ import subprocess
 
 import pytest
 
-from test_panel_fix3 import (CORREO, RUTA, SCRIPTS, SEC, SENSIBLES, _cargar, _pedir, _producer, _propietario,
+from test_panel_saneado_servido_por_lista_blanca import (CORREO, RUTA, SCRIPTS, SEC, SENSIBLES, _cargar, _pedir, _producer, _propietario,
                              _revision, _scrub, _servir, _parar)
 from test_panel_live_ui import HARNESS as HARNESS_MEMORIA
 from test_panel_memory_ui import SETUP as SETUP_MEMORIA

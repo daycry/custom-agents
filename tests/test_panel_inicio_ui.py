@@ -204,7 +204,7 @@ def _exportado(cartera, **extra):
     return {'pagina': 'inicio', 'modo': 'exportado', 'chartjs_disponible': True, 'cartera': cartera, **extra}
 
 
-def test_ca01_estados_iguales_a_dashboard_json_y_la_ilegible_aparte(tmp_path, cartera, esperado):
+def test_estados_iguales_a_dashboard_json_y_la_ilegible_aparte(tmp_path, cartera, esperado):
     _correr(tmp_path, '''
 const fig=ids['grafico-estados'].children[0];
 const f=filas(fig);
@@ -219,7 +219,7 @@ assert.equal(creados.length,1);assert.deepEqual(creados[0].config.data.datasets[
 '''.replace('ESP', json.dumps(esperado['estados'])).replace('TOTAL', str(esperado['iniciativas'])), datos=_exportado(cartera))
 
 
-def test_ca02_avance_global_igual_a_la_suma_de_progress_report_y_el_ledger_grande_va_aparte(tmp_path, cartera, esperado):
+def test_avance_global_igual_a_la_suma_de_progress_report_y_el_ledger_grande_va_aparte(tmp_path, cartera, esperado):
     _correr(tmp_path, '''
 assert.equal(ids['avance-global'].textContent.startsWith(EXP),true,ids['avance-global'].textContent);
 const aparte=ids['avance-fuera-de-tope'].textContent;
@@ -229,7 +229,7 @@ assert.ok(!ids['avance-global'].textContent.includes('2026-01-14-epsilon'));
             datos=_exportado(cartera))
 
 
-def test_ca03_sin_estimacion_no_suma_cero_y_la_procedencia_se_cuenta_por_tipo(tmp_path, cartera, esperado):
+def test_sin_estimacion_no_suma_cero_y_la_procedencia_se_cuenta_por_tipo(tmp_path, cartera, esperado):
     _correr(tmp_path, '''
 const coste=ids['coste-cartera'].textContent;
 assert.match(coste,/Coste real/);assert.match(coste,/Coste estimado/);
@@ -416,7 +416,7 @@ def _servido(**extra):
     return {'pagina': 'inicio', 'modo': 'servido', 'chartjs_disponible': True, **extra}
 
 
-def test_ca04_servido_muestra_los_ultimos_eventos_con_enlace_a_agentes(tmp_path):
+def test_servido_muestra_los_ultimos_eventos_con_enlace_a_agentes(tmp_path):
     _correr(tmp_path, '''
 await settle();
 assert.equal(pedidos('api/actividad-runs').length,1);
@@ -429,7 +429,7 @@ assert.ok(t.includes('puede tener huecos'));
 ''', datos=_servido(), extra=ACTIVIDAD_EXTRA)
 
 
-def test_ca04_servido_con_la_captura_desactivada_dice_como_activarla(tmp_path):
+def test_servido_con_la_captura_desactivada_dice_como_activarla(tmp_path):
     _correr(tmp_path, '''
 await settle();
 await responderA('api/actividad-runs',{schema_version:1,status:'unavailable',reason:'disabled',collection_complete:false,recortado:0,descartados_por_tamano:0,eventos:0,runs:[],recientes:[],activar:'TEXTO-DEL-SERVIDOR'});
@@ -439,7 +439,7 @@ assert.ok(!t.includes('TEXTO-DEL-SERVIDOR'));assert.equal(walk(seccion(),n=>n.ta
 ''', datos=_servido(), extra=ACTIVIDAD_EXTRA)
 
 
-def test_ca04_sin_eventos_y_datos_fuera_de_forma_no_se_pintan(tmp_path):
+def test_sin_eventos_y_datos_fuera_de_forma_no_se_pintan(tmp_path):
     _correr(tmp_path, '''
 await settle();
 await responderA('api/actividad-runs',actividad({recientes:[]}));

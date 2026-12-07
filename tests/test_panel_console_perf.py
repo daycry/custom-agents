@@ -47,7 +47,7 @@ def _parar(server, thread):
 
 # ------------------------------------------------------------------ H-32: progreso del panel servido
 
-def test_h32_el_progreso_sin_cambios_no_se_recalcula_en_cada_sondeo(service, tmp_path, monkeypatch):
+def test_el_progreso_sin_cambios_no_se_recalcula_en_cada_sondeo(service, tmp_path, monkeypatch):
     """H-32: el progreso (~0,5-0,7 s con el roadmap real) se recalculaba cada 2 s de sondeo aunque
     ningún ledger hubiera cambiado. Con la firma igual se sirve la misma versión."""
     ledger(tmp_path)
@@ -65,7 +65,7 @@ def test_h32_el_progreso_sin_cambios_no_se_recalcula_en_cada_sondeo(service, tmp
         _parar(server, thread)
 
 
-def test_h32_un_progreso_lento_no_bloquea_el_resto_de_rutas(service, tmp_path, monkeypatch):
+def test_un_progreso_lento_no_bloquea_el_resto_de_rutas(service, tmp_path, monkeypatch):
     """H-32: el servidor era de un solo hilo y el cálculo del progreso bloqueaba todas las rutas
     (también el envío de una revisión). El recálculo va en segundo plano y se sirve la última versión."""
     path, text = ledger(tmp_path)
@@ -129,7 +129,7 @@ def _esperar(funcion):
     return valor
 
 
-def test_h33_el_resumen_no_relanza_los_cli_de_sesiones_nativas(consola, monkeypatch):
+def test_el_resumen_no_relanza_los_cli_de_sesiones_nativas(consola, monkeypatch):
     """H-33: Inicio pedía `native-sessions` cada 2 s y cada 15 s relanzaba hasta 3 CLIs (codex
     app-server, claude agents, opencode serve). Fuera de la vista Sesiones solo se lee lo ya observado."""
     module, service = consola
@@ -143,7 +143,7 @@ def test_h33_el_resumen_no_relanza_los_cli_de_sesiones_nativas(consola, monkeypa
     assert len(llamadas) == 3
 
 
-def test_h33_sin_cambios_el_descubrimiento_espacia_los_relanzamientos(consola, monkeypatch):
+def test_sin_cambios_el_descubrimiento_espacia_los_relanzamientos(consola, monkeypatch):
     """H-33: con el mismo resultado, cada nuevo descubrimiento espera el doble (15 → 30 → 60 s, tope
     120 s); un cambio vuelve a 15 s."""
     module, service = consola
@@ -161,7 +161,7 @@ def test_h33_sin_cambios_el_descubrimiento_espacia_los_relanzamientos(consola, m
     assert momentos == [0, 15, 45, 105], momentos
 
 
-def test_h34_runtimes_cacheado_y_modulos_hermanos_cargados_una_vez(consola, monkeypatch):
+def test_runtimes_cacheado_y_modulos_hermanos_cargados_una_vez(consola, monkeypatch):
     """H-34: `runtimes` buscaba los ejecutables (~600 ms en vivo) en cada sondeo de 2 s y cargaba de
     nuevo `console_transport.py` en cada llamada."""
     module, service = consola
@@ -175,7 +175,7 @@ def test_h34_runtimes_cacheado_y_modulos_hermanos_cargados_una_vez(consola, monk
     assert {r['id']: r['installed'] for r in segunda['runtimes']} == {'claude-code': True, 'codex': True, 'opencode': True}
 
 
-def test_h34_el_catalogo_sigue_cargando_su_constructor_de_nuevo(consola):
+def test_el_catalogo_sigue_cargando_su_constructor_de_nuevo(consola):
     """El constructor del catálogo guarda su saneador en el módulo: cada catálogo necesita uno propio."""
     module, _ = consola
     assert module.C.sibling('build_panel.py') is not module.C.sibling('build_panel.py')
@@ -213,7 +213,7 @@ console.log(JSON.stringify({signal: !!signal, plazo: plazo ? plazo[1] : null, ab
 
 # ------------------------------------------------- revisión intento 1 (fase 3): T-15
 
-def test_fix1_b3_sin_consultar_sesiones_el_recuento_de_inicio_es_parcial():
+def test_sin_consultar_sesiones_el_recuento_de_inicio_es_parcial():
     """B3: Inicio lee `native-sessions/cached`; sin visitar Sesiones (`not_requested`) mostraba solo
     las sesiones gestionadas como si fueran el total «incluidas externas». Ahora dice «≥ N»."""
     node = shutil.which('node')
@@ -236,7 +236,7 @@ def test_fix1_b3_sin_consultar_sesiones_el_recuento_de_inicio_es_parcial():
     assert 'sessionCountLabel(' in contexto
 
 
-def test_fix1_a4_una_ruta_lenta_no_bloquea_la_portada(service, tmp_path, monkeypatch):
+def test_una_ruta_lenta_no_bloquea_la_portada(service, tmp_path, monkeypatch):
     """A4: el servidor era de un solo hilo: además del progreso, un plan grande o la primera
     instantánea serializaban el resto. Ahora atiende con hilos acotados."""
     ledger(tmp_path)
@@ -261,7 +261,7 @@ def test_fix1_a4_una_ruta_lenta_no_bloquea_la_portada(service, tmp_path, monkeyp
 
 # ------------------------------------------------- revisión intento 2 (fase 3): T-15
 
-def test_fix2_7_dos_planes_nuevos_a_la_vez_conservan_su_id(service, tmp_path, monkeypatch):
+def test_dos_planes_nuevos_a_la_vez_conservan_su_id(service, tmp_path, monkeypatch):
     """7: con los hilos de A4, `plan_page` actualizaba `plan_ids` sin cerrojo: con dos planes nuevos a
     la vez uno perdía su id y `api/plan-<id>` daba 404 hasta reiniciar."""
     ledger(tmp_path)
@@ -285,7 +285,7 @@ def test_fix2_7_dos_planes_nuevos_a_la_vez_conservan_su_id(service, tmp_path, mo
         _parar(server, thread)
 
 
-def test_fix2_4_la_deuda_del_e2e_de_la_consola_queda_en_t21():
+def test_la_deuda_del_e2e_de_la_consola_queda_en_el_ledger_de_la_remediacion():
     """4: la deuda A5 (e2e de `control-center.mjs`) se vigila como las demás deudas de T-21."""
     ledger = ' '.join((ROOT / 'docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md').read_text(encoding='utf-8').split())
     t21 = ledger[ledger.index('### T-21'):]

@@ -54,7 +54,7 @@ def tools(history):
 
 
 @pytest.mark.parametrize('cut', [40, 1, 7, 120])
-def test_t23_fix25_gap1_un_prefijo_real_cortado_no_bloquea_la_cola(api, project, cut):
+def test_un_prefijo_real_cortado_no_bloquea_la_cola(api, project, cut):
     boot(api, project)
     assert api.record(project, entry(tool='T0'))['status'] == 'ok'
     real = tail(project).read_bytes()
@@ -74,7 +74,7 @@ def test_t23_fix25_gap1_un_prefijo_real_cortado_no_bloquea_la_cola(api, project,
 
 
 @pytest.mark.parametrize('reordenar', [False, True])
-def test_t23_fix25_gap1_una_linea_cortada_intermedia_se_descarta_sin_depender_del_orden_de_claves(api, project, reordenar):
+def test_una_linea_cortada_intermedia_se_descarta_sin_depender_del_orden_de_claves(api, project, reordenar):
     boot(api, project)
     assert api.record(project, entry(tool='T0'))['status'] == 'ok'
     assert api.record(project, entry(tool='T1'))['status'] == 'ok'
@@ -90,7 +90,7 @@ def test_t23_fix25_gap1_una_linea_cortada_intermedia_se_descarta_sin_depender_de
     assert tools(api.history(project)) == ['T0', 'T1']
 
 
-def test_t23_fix25_gap1_lo_que_no_es_un_prefijo_de_json_sigue_fallando_cerrado(api, project):
+def test_lo_que_no_es_un_prefijo_de_json_sigue_fallando_cerrado(api, project):
     boot(api, project)
     assert api.record(project, entry(tool='T0'))['status'] == 'ok'
     good = tail(project).read_bytes()
@@ -99,7 +99,7 @@ def test_t23_fix25_gap1_lo_que_no_es_un_prefijo_de_json_sigue_fallando_cerrado(a
         assert api.history(project)['status'] == 'unavailable', bad
 
 
-def test_t23_fix25_gap2_dos_pliegues_entre_las_lecturas_no_reaplican_filas(api, project, monkeypatch):
+def test_dos_pliegues_entre_las_lecturas_no_reaplican_filas(api, project, monkeypatch):
     boot(api, project)
     for i in range(3):
         assert api.record(project, entry(tool='T%d' % i))['status'] == 'ok'
@@ -118,7 +118,7 @@ def test_t23_fix25_gap2_dos_pliegues_entre_las_lecturas_no_reaplican_filas(api, 
     assert h['status'] == 'ok' and tools(h) == ['T0', 'T1', 'T2', 'X'], tools(h)
 
 
-def test_t23_fix25_gap3_el_sello_usa_la_firma_revalidada_bajo_el_cerrojo(api, project, monkeypatch):
+def test_el_sello_usa_la_firma_revalidada_bajo_el_cerrojo(api, project, monkeypatch):
     boot(api, project)
     assert api.fold_tail(project)['status'] == 'ok'
     vieja = api._enabled(project, api._io())
@@ -142,7 +142,7 @@ def test_t23_fix25_gap3_el_sello_usa_la_firma_revalidada_bajo_el_cerrojo(api, pr
     assert [(w['tarea'], w['estado']) for w in h['ventanas']] == [('plan/T-01', 'abierta')], h['ventanas']
 
 
-def test_t23_fix25_gap4_el_append_no_reabre_el_fichero_dentro_del_cerrojo(api, project, monkeypatch):
+def test_el_append_no_reabre_el_fichero_dentro_del_cerrojo(api, project, monkeypatch):
     boot(api, project)
     assert api.record(project, entry(tool='T0'))['status'] == 'ok'
     opened = []
@@ -162,7 +162,7 @@ def test_t23_fix25_gap4_el_append_no_reabre_el_fichero_dentro_del_cerrojo(api, p
     assert tools(api.history(project)) == ['T0', 'T1']
 
 
-def test_t23_fix25_gap1_todo_corte_de_una_linea_real_es_un_prefijo_y_la_linea_entera_no(api, project):
+def test_todo_corte_de_una_linea_real_es_un_prefijo_y_la_linea_entera_no(api, project):
     boot(api, project)
     assert api.record(project, entry(tool='T0', resumen='linea con acentos \u00f1\u00e1 y "comillas" \\ barra'))['status'] == 'ok'
     line = tail(project).read_bytes().rstrip(b'\n')
@@ -173,7 +173,7 @@ def test_t23_fix25_gap1_todo_corte_de_una_linea_real_es_un_prefijo_y_la_linea_en
         assert not api._json_prefix(record)
 
 
-def test_t23_fix25_gap3_el_pliegue_tambien_usa_la_firma_vigente_bajo_el_cerrojo(api, project, monkeypatch):
+def test_el_pliegue_tambien_usa_la_firma_vigente_bajo_el_cerrojo(api, project, monkeypatch):
     boot(api, project)
     vieja = api._enabled(project, api._io())
     import time

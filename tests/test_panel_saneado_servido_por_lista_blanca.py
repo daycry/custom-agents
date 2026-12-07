@@ -215,7 +215,7 @@ import hashlib
 import sys
 
 from test_panel_export import bundle, entorno, panel, _exportar  # noqa: E402,F401
-from test_panel_fix2 import CHART, CHART_SHA, _manifiesto, _sha  # noqa: E402,F401
+from test_panel_api_servida_sin_datos_personales_y_rutas_cerradas import CHART, CHART_SHA, _manifiesto, _sha  # noqa: E402,F401
 
 
 def _nombre_corto(ruta):

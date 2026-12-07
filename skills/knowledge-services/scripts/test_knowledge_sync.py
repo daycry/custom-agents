@@ -523,7 +523,7 @@ def _adaptador_tmp(tmp_path, tipo, cuerpo_extra=""):
     return str(d)
 
 
-def test_fix4_gap77_propose_config_delega_en_la_funcion_opcional_del_adaptador(tmp_path, capsys):
+def test_propose_config_delega_en_la_funcion_opcional_del_adaptador(tmp_path, capsys):
     """El nucleo llama a `proponer_config(taxonomy, cfg)` SI el adaptador la define; el contenido
     de la propuesta es cosa del backend."""
     root = str(tmp_path)
@@ -538,7 +538,7 @@ def test_fix4_gap77_propose_config_delega_en_la_funcion_opcional_del_adaptador(t
     assert "PROPUESTA DEL ADAPTADOR" in capsys.readouterr().out
 
 
-def test_fix4_gap77_propose_config_en_un_backend_que_no_la_define_lo_dice_sin_traceback(tmp_path, capsys):
+def test_propose_config_en_un_backend_que_no_la_define_lo_dice_sin_traceback(tmp_path, capsys):
     root = str(tmp_path)
     _taxonomy(root, _categorias())
     rc = ks_sync.main(["--backend", "testx", "--root", root, "--propose-config",
@@ -547,7 +547,7 @@ def test_fix4_gap77_propose_config_en_un_backend_que_no_la_define_lo_dice_sin_tr
     assert "no propone configuraci" in capsys.readouterr().err
 
 
-def test_fix4_gap72_causa_con_ansi_del_adaptador_se_sanea_antes_de_imprimirla(tmp_path, capsys):
+def test_causa_con_ansi_del_adaptador_se_sanea_antes_de_imprimirla(tmp_path, capsys):
     """Gap #72 (Important, CWE-117): `knowledge-sync.py` interpolaba `{e}` tal cual (`:183`,
     `:387`, `:450`), asi que el texto CRUDO del servidor (secuencias ANSI, CRLF, 3 000
     caracteres) llegaba a stderr y a la `causa` persistida en la dead-letter. Mutante: quitar
@@ -572,7 +572,7 @@ def test_fix4_gap72_causa_con_ansi_del_adaptador_se_sanea_antes_de_imprimirla(tm
     assert len(err) < 1000
 
 
-def test_fix5_gap93_la_causa_sanea_bidi_separadores_unicode_y_c1():
+def test_la_causa_sanea_bidi_separadores_unicode_y_c1():
     """Mutante #93: la clase `[\x00-\x1f\x7f]` de `_sanear_causa` dejaba pasar los controles bidi
     (`U+202E` RLO invierte visualmente lo que lee el humano), los separadores Unicode
     `U+2028`/`U+2029` (muchos visores los rompen como salto de linea, igual que el CRLF de #72)
@@ -584,7 +584,7 @@ def test_fix5_gap93_la_causa_sanea_bidi_separadores_unicode_y_c1():
     assert "abcdefg" == saneada.replace(" ", "")
 
 
-def test_t14_gap25_la_causa_sanea_cc_cf_zl_zp_completos():
+def test_la_causa_sanea_cc_cf_zl_zp_completos():
     """#25 (intento 3): U+200E/U+200F/U+061C (Cf) pasaban; la clase debe cubrir Cc/Cf/Zl/Zp."""
     import unicodedata
     mezcla = "a‎b‏c؜d​e⁠f﻿g h ij\x1bk­l"
@@ -595,7 +595,7 @@ def test_t14_gap25_la_causa_sanea_cc_cf_zl_zp_completos():
     assert ks_sync._sanear_causa("ñandú 知識") == "ñandú 知識"
 
 
-def test_t14_gap25_avisos_grupo_json_sin_backend_sale_en_ascii(tmp_path, capsys):
+def test_avisos_grupo_json_sin_backend_sale_en_ascii(tmp_path, capsys):
     root = str(tmp_path)
     d = os.path.join(root, ".claude", "knowledge-services")
     os.makedirs(d)
@@ -612,7 +612,7 @@ def test_t14_gap25_avisos_grupo_json_sin_backend_sale_en_ascii(tmp_path, capsys)
 
 # ------------------------------------------------------------------ fix3 Fase 3 (#133)
 
-def test_f3fix3_gap133_check_imprime_el_veredicto_incompleto_y_sale_no_cero(tmp_path, capsys):
+def test_check_imprime_el_veredicto_incompleto_y_sale_no_cero(tmp_path, capsys):
     """Gap #133: `--check` imprimia `verify: ok []` y salia 0 con la verificacion INCOMPLETA (el
     tercer veredicto del gap #120), tirando `no_verificado` y el `aviso` -incluido el remedio de
     migracion `--rebuild`-. «No he podido mirarlo» no es «esta todo bien»."""
@@ -629,7 +629,7 @@ def test_f3fix3_gap133_check_imprime_el_veredicto_incompleto_y_sale_no_cero(tmp_
     assert "rebuild" in salida, salida
 
 
-def test_f3fix3_gap133_check_sin_desfase_sigue_saliendo_cero(tmp_path, capsys):
+def test_check_sin_desfase_sigue_saliendo_cero(tmp_path, capsys):
     root = str(tmp_path)
     _taxonomy(root, _categorias(), backend_cfg={"estado_salud": "sano"})
     assert ks_sync.main(["--backend", "testx", "--root", root, "--check",
@@ -700,7 +700,7 @@ def test_CA_15_aviso_grupo_adaptador_sin_la_funcion_sale_2(tmp_path, capsys):
 
 # ------------------------------------------------------------------ aviso de grupo sin --backend
 
-def test_fix1_4_avisos_grupo_sin_backend_recorre_los_que_avisan_y_sale_0(tmp_path, capsys):
+def test_avisos_grupo_sin_backend_recorre_los_que_avisan_y_sale_0(tmp_path, capsys):
     """#4: el id del backend lo elige el proyecto; sin `--backend` se recorren todos los backends
     cuyo adaptador avisa de grupo, y siempre exit 0."""
     root = str(tmp_path)
@@ -718,7 +718,7 @@ def test_fix1_4_avisos_grupo_sin_backend_recorre_los_que_avisan_y_sale_0(tmp_pat
     assert "memoria-a" in texto and "memoria-b" in texto and "sin-aviso" not in texto
 
 
-def test_fix1_4_avisos_grupo_sin_backend_nunca_bloquea(tmp_path, capsys):
+def test_avisos_grupo_sin_backend_nunca_bloquea(tmp_path, capsys):
     root = str(tmp_path)
     assert ks_sync.main(["--root", root, "--avisos-grupo"]) == 0             # sin taxonomy.json
     capsys.readouterr()
@@ -737,12 +737,12 @@ def test_fix1_4_avisos_grupo_sin_backend_nunca_bloquea(tmp_path, capsys):
     capsys.readouterr()
 
 
-def test_fix1_4_sin_backend_fuera_de_avisos_grupo_es_error_de_uso(tmp_path, capsys):
+def test_sin_backend_fuera_de_avisos_grupo_es_error_de_uso(tmp_path, capsys):
     assert ks_sync.main(["--root", str(tmp_path), "--dry-run"]) == 2
     assert "--backend" in capsys.readouterr().err
 
 
-def test_fix1_4_setup_no_invoca_scripts_por_ruta_relativa_del_repo():
+def test_setup_no_invoca_scripts_por_ruta_relativa_del_repo():
     """#4: en un proyecto consumidor `skills/...` no existe; todo script se localiza con el `find`
     de seis raíces (regla 5)."""
     import re
@@ -756,7 +756,7 @@ def test_fix1_4_setup_no_invoca_scripts_por_ruta_relativa_del_repo():
         assert not re.search(r"python3?\s+(\./)?(skills|agent-kits)/", texto), rel
 
 
-def test_fix2_22_avisos_grupo_sanea_el_id_del_backend(tmp_path, capsys):
+def test_avisos_grupo_sanea_el_id_del_backend(tmp_path, capsys):
     """#22: el recorrido de `--avisos-grupo` sin `--backend` imprimía el id del backend crudo."""
     root = str(tmp_path)
     dir_ad = _adaptador_tmp(tmp_path, "grupo", _ESTADO_GRUPO)
@@ -793,7 +793,7 @@ def test_un_type_sin_adaptador_sale_con_el_aviso_generico_sin_traceback(tmp_path
     assert "Traceback" not in err and "kairos" not in err.lower()
 
 
-def test_t41_el_cargador_no_guarda_lista_de_retirados():
+def test_el_cargador_no_guarda_lista_de_retirados():
     """T-41: el cargador no conserva `RETIRADOS` ni la version de la retirada; ningun `type`
     recibe un mensaje propio."""
     ruta = os.path.join(HERE, "..", "backends", "__init__.py")

@@ -87,7 +87,7 @@ def test_async_prompt_one_post_edit_handler():
 T25_ALIAS = ("session-context.sh", "session-journal.sh", "subagent-progress.sh", "user-prompt-capture.sh")
 
 
-def test_t25_los_cuatro_alias_shell_no_existen_y_conservan_su_identidad():
+def test_los_cuatro_alias_shell_no_existen_y_conservan_su_identidad():
     presentes = [nombre for nombre in T25_ALIAS if os.path.exists(os.path.join(ROOT, "hooks", nombre))]
     assert presentes == [], f"alias shell retirados que siguen en hooks/: {presentes}"
     registrados = open(HOOKS_JSON, encoding="utf-8").read()
@@ -103,7 +103,7 @@ def test_t25_los_cuatro_alias_shell_no_existen_y_conservan_su_identidad():
     assert registrados.count(".sh") == codex.count(".sh") == 4
 
 
-def test_t25_fix1_gap5_conventions_describen_la_suite_de_hooks_como_es():
+def test_conventions_describen_la_suite_de_hooks_como_es():
     """plugin-audit-2 T-25 fix1 (gap 5): la suite de hooks ya no lanza solo `bash`; los cuatro alias van por
     `node hooks/run-hook.mjs` y los shells que quedan, por `bash`. Español y espejo inglés."""
     for rel, viejo in (("docs/CONVENTIONS.md", "lanza cada `hooks/*.sh` con `bash`"),
