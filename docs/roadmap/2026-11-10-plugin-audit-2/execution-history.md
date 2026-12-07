@@ -3241,3 +3241,23 @@ Lentes: A+B+C+D (Opus, contexto fresco; D por ruta según `review-lens-select.py
 | 4 | Minor | Carpeta del runtime ilegible: `os.walk` sin `onerror` da «sin entradas»; el OSError de `construir` no se memoiza y se relista por ventana (Codex, 3.650 rollouts: 8 ventanas → 123 s); un día ilegible deja sin pasos a todas las ventanas de Codex (con motivo) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:429-432,488,531,611` |
 | 5 | Minor | La raíz ya no se anonimiza (decisión documentada): una raíz fuera del home sale literal y una bajo el home deja ver el resto del camino | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:154-162` |
 | 6 | Minor | Segunda fuente de anonimización fuera de `redact.py` (el panel anonimiza por literal, el export por forma) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:145-160`; `docs/CONSTITUTION.md:34` |
+
+## Archivado 2026-12-07 — Revisión de dos lentes — intento 4: Fase 5 (T-32) — verificación del fix3 — ciclo 2, abierto con OK del usuario: «Fix3 acotado, respuesta del usuario 2026-12-07» (T-32) (bytes sin cambios)
+
+SHA-256 del bloque: `d02e8281b5c467f306da557c0074c6b86903bd61d1360cae129d6ae54af589f0`.
+
+## Revisión de dos lentes — intento 4: Fase 5 (T-32) — verificación del fix3 — ciclo 2, abierto con OK del usuario: «Fix3 acotado, respuesta del usuario 2026-12-07» (T-32)
+
+**Veredicto del plugin**: gaps (T-32)
+
+Lentes: A+B+C (Opus, contexto fresco; revisión corta de las filas 1-2 del intento 3, según la decisión del usuario; C la lanza el orquestador por privacidad y ejecución de git). `scope-check --base a716689` → exit 0. Diff `a716689..43150fe` + `testing/t32-fix3.md` (copiado por el orquestador). Filas 1-2 del intento 3 corregidas en lo pedido: A pasa el código de `0d5fe49` contra el test nuevo (12 fallos por assert) y 40 formas extra; C compara los dos `_HOME_RE` sobre 85 entradas y confirma que la vista de git no ejecuta nada de la config local (`core.fsmonitor`, `diff.external`, `core.sshCommand`, `alias.log`…) ni deja temporales. Cobertura de export-cases en HEAD (A): 96 %. Resultado: 0 Critical, 2 Important, 5 Minor. El ciclo 2 lo abrió el OK del usuario; sigue en el intento 5.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Regresión de privacidad (B y C; reproducida por el orquestador): `_SEP_HOME` pasa de `[\\/]+` a `{1,2}` y una ruta con 3 o más separadores (`C:\\\Users\\\ana`, JSON escapado dos veces, `C:///Users///ana`) deja el nombre de la cuenta; en `a716689` se tapaba (CWE-359) | T-32 | corregido (fix4, 00933bd; test test_a_home_path_with_one_or_more_separators_in_a_row_loses_the_account) | `export-cases.py:153-159` |
+| 2 | Important | Con `GIT_CONFIG_GLOBAL` a `os.devnull` deja de aplicarse el `safe.directory` global: un repo de otro propietario (OneDrive, shares, contenedores) sale con `diff: null` y el motivo falso «sin repositorio git o sin commits»; `SKILL.md` no lo dice (B y A; C: falla cerrado, sin rodeo de seguridad) | T-32 | corregido (fix4, 00933bd; test test_a_repository_of_another_owner_says_so_and_honours_only_the_users_safe_directory) | `export-cases.py:279,299-304`; `SKILL.md:60,90-94` |
+| 3 | Minor | Mismo motivo falso cuando la vista no puede leer objetos (clon parcial `--filter=blob:none`, que antes daba cifras con descarga perezosa) o git es antiguo (< 2.31 por `--path-format`) | T-32 | corregido (fix4, 00933bd; test test_a_partial_clone_says_objects_are_missing_and_fetches_nothing, test_an_old_git_says_it_is_too_old_not_that_there_is_no_repository) | `export-cases.py:297-316` |
+| 4 | Minor | La forma MSYS tras `/` (`file:///c/Users/ana/x`) deja la cuenta y `SKILL.md` promete «también tras `/`» | T-32 | corregido (fix4, 00933bd; test test_escaped_twice_msys_after_a_slash_and_plus_or_equals_in_the_account_are_anonymized) | `export-cases.py:156`; `SKILL.md:100-101` |
+| 5 | Minor | `_NO_CUENTA` corta la cuenta en `+` y `=` (`C:\Users\bob+alice` → `~+alice`) | T-32 | corregido (fix4, 00933bd; test test_escaped_twice_msys_after_a_slash_and_plus_or_equals_in_the_account_are_anonymized) | `export-cases.py:151` |
+| 6 | Minor | La vista hereda la plantilla de `git init` compilada en git (`info/attributes` del sistema): queda fuera de la lista blanca | T-32 | corregido (fix4, 00933bd; test test_the_git_view_does_not_inherit_the_init_template) | `export-cases.py:308` |
+| 7 | Minor | `_COMPONENTE` puede empezar por espacio: «la ruta /home/ devuelve 200…» → «la ruta ~» (tapa prosa; sin fuga) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:152` |
