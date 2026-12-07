@@ -535,7 +535,8 @@ flowchart TD
 > launcher kills the process (0.8 s in Claude Code, 2.2 s in Codex) or I/O fails or stalls (the 5 s deadline of
 > `journal-io.py`, unchanged), the pending file survives and the next startup's `replay` returns it to the queue,
 > within its budget, and says so in the `Journal` line (only the count). If the envelope was already queued it is
-> deleted silently; an invalid pending file is quarantined (`.invalido`) with its relative path in the notice. Only then is the
+> deleted silently; an invalid pending file is quarantined (`.invalido`) with its relative path in the notice. A pending
+> file younger than 5 s is left alone: it may belong to a close that is still publishing (`/clear`, another session); the next start decides. Only then is the
 > deterministic entry written under `docs/knowledge/journal/` (idempotent by `session_id`, atomic); on
 > startup/resume, `SessionStart` re-injects it compacted. AI summary is **opt-in** (`sesion.resumen`) and
 > always degrades. `/doctor` diagnoses the queue (`journal.py status`: pending, orphans, dead-letter with

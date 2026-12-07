@@ -401,7 +401,7 @@ def _validar_envelope(payload):
     if not isinstance(sid, str) or not sid.strip() or len(sid) > SESSION_ID_MAX or "\n" in sid:
         return "envelope sin session_id válido"
     sv = payload.get("schema_version")
-    if sv not in SCHEMA_ACEPTADOS:
+    if not isinstance(sv, (int, str)) or sv not in SCHEMA_ACEPTADOS:     # una lista o un dict no son hashables: TypeError
         return f"schema_version {sv!r} no soportado (acepta {sorted(SCHEMA_ACEPTADOS)})"
     reason = payload.get("reason")
     if not isinstance(reason, str) or not _REASON_RE.match(reason):
@@ -669,14 +669,18 @@ def _capturas_pendientes(root):
     return [(m.group(1), os.path.join(d, fn)) for fn in _listar_claude(root) for m in [CAPTURA_PENDIENTE_RE.match(fn)] if m]
 
 
-PENDIENTE_EN_CURSO_S = 5.0   # un fichero regular inválido más reciente que esto puede ser el write-ahead de un SessionEnd que aún
-                             # escribe sus bytes (creación exclusiva + write): no se pone en cuarentena todavía.
+PENDIENTE_EN_CURSO_S = 5.0   # un pendiente (fichero regular) más reciente que esto puede ser el write-ahead de un SessionEnd que aún
+                             # escribe sus bytes o publica su envelope: `replay` ni lo adopta ni lo pone en cuarentena todavía.
 
 
 def _pendiente_valido(eid, path):
-    """Envelope del pendiente si es nuestro y valida su esquema; `None` si no."""
-    env = pendiente_propio(path, eid)
-    return env if env is not None and not _validar_envelope(env) else None
+    """Envelope del pendiente si es nuestro y valida su esquema; `None` si no. Lista blanca: CUALQUIER excepción al leerlo o
+    validarlo lo hace inválido (un contenido inesperado nunca rompe `status` ni el `replay`)."""
+    try:
+        env = pendiente_propio(path, eid)
+        return env if env is not None and not _validar_envelope(env) else None
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _pendiente_en_curso(path):
@@ -732,12 +736,14 @@ def _reencolar_capturas_pendientes(root, ob, dir_, resumen, inicio=None, budget_
                                      "quedan para el próximo arranque")
             break
         hechas += 1
+        if _pendiente_en_curso(path):
+            continue        # escrito hace < PENDIENTE_EN_CURSO_S: puede ser el write-ahead de un SessionEnd que aún publica
+                            # (un SessionStart concurrente: `/clear`, otra sesión, `drain`); lo decide el arranque siguiente
         env = _pendiente_valido(eid, path)
         if env is None:
-            if not _pendiente_en_curso(path):
-                rel = _a_cuarentena(root, path)
-                if rel:
-                    cuarentena.append(rel)
+            rel = _a_cuarentena(root, path)
+            if rel:
+                cuarentena.append(rel)
             continue
         try:
             if ob._localizar(dir_, eid) is not None:

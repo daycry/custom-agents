@@ -534,7 +534,8 @@ flowchart TD
 > mata el proceso (0,8 s en Claude Code, 2,2 s en Codex) o la E/S falla o se atasca (plazo de 5 s de `journal-io.py`,
 > que no cambia), el pendiente sobrevive y el `replay` del arranque siguiente lo devuelve a la cola, dentro de su
 > presupuesto, y lo dice en la línea `Journal` (solo el número). Si el envelope ya estaba en la cola, lo borra sin
-> avisar; un pendiente inválido pasa a cuarentena (`.invalido`) con su ruta relativa en el aviso.
+> avisar; un pendiente inválido pasa a cuarentena (`.invalido`) con su ruta relativa en el aviso. Un pendiente de menos
+> de 5 s no se toca: puede ser el de un cierre que aún publica (`/clear`, otra sesión); lo decide el arranque siguiente.
 > Solo entonces se escribe la entrada determinista en `docs/knowledge/journal/` (idempotente
 > por `session_id`, atómica); al arrancar/retomar, `SessionStart` la reinyecta compactada. Resumen por
 > IA **opt-in** (`sesion.resumen`), degradando siempre. `/doctor` diagnostica la cola (`journal.py

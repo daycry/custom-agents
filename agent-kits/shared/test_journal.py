@@ -3543,9 +3543,19 @@ def _pendientes_de_captura(proj):
     return sorted(f for f in os.listdir(d) if f.startswith("session-prompts-pendiente-")) if d.is_dir() else []
 
 
+def _envejecer_pendientes(proj):
+    """El SessionEnd que dejó el pendiente ya murió: `replay` no adopta un pendiente de menos de PENDIENTE_EN_CURSO_S (puede ser
+    el write-ahead de un cierre que aún publica; revisión intento 2 de T-39, gap 1)."""
+    viejo = time.time() - 3600
+    for n in _pendientes_de_captura(proj):
+        if (proj / ".claude" / n).is_file():
+            os.utime(proj / ".claude" / n, (viejo, viejo))
+
+
 def _cierre_atascado(proj, monkeypatch, sid="atascada"):
     with _atasco_de_fsync(monkeypatch):
         assert journal.capture_end(str(proj), session_end_payload(proj, sid=sid)) is None
+    _envejecer_pendientes(proj)
     return sid
 
 
@@ -3675,6 +3685,7 @@ def _envelope_pendiente(proj, monkeypatch, sid):
     with monkeypatch.context() as m:
         m.setattr(journal._capture_mod, "_outbox_mod", lambda: _ObEspia(real, falla))
         assert journal.capture_end(str(proj), session_end_payload(proj, sid=sid)) is None
+    _envejecer_pendientes(proj)
     nombres = [n for n in _pendientes_de_captura(proj)
                if json.loads((proj / ".claude" / n).read_text(encoding="utf-8"))["session_id"] == sid]
     assert len(nombres) == 1, f"sin pendiente de {sid}: {_pendientes_de_captura(proj)}"
@@ -3711,6 +3722,7 @@ def test_el_pendiente_existe_antes_de_la_e_s_lenta_y_sobrevive_si_el_proceso_mue
     monkeypatch.undo()
     assert len(vistos) == 1 and len(vistos[0]) == 1, vistos      # write-ahead: el pendiente ya estaba al empezar la E/S
     assert _pendientes_de_captura(proj) == vistos[0]
+    _envejecer_pendientes(proj)
     r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
     assert "muerta" in [e["session_id"] for e in journal.entradas(str(proj))], r
     assert _pendientes_de_captura(proj) == []
@@ -3735,6 +3747,7 @@ def test_un_kill_real_del_proceso_a_mitad_de_la_e_s_deja_el_pendiente(tmp_path):
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     assert r.returncode == 137, r.stderr
     assert len(_pendientes_de_captura(proj)) == 1
+    _envejecer_pendientes(proj)
     journal.replay(str(proj), con_recover=True, current_session_id="nueva")
     assert "matada" in [e["session_id"] for e in journal.entradas(str(proj))]
     assert _pendientes_de_captura(proj) == []
