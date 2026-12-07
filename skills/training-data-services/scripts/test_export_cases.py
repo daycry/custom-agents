@@ -282,9 +282,26 @@ def _git(root, *args):
     subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
 
 
-def test_the_diff_references_the_task_commits_with_their_size(tmp_path, monkeypatch, ec):
+def _version_git():
+    try:
+        salida = subprocess.run(["git", "version"], capture_output=True, text=True).stdout
+    except OSError:
+        return None
+    m = re.search(r"(\d+)\.(\d+)", salida)
+    return (int(m[1]), int(m[2])) if m else None
+
+
+def _exige_git():
+    """Salta (con motivo) sin git o con git < 2.40: ahí el exportador da `diff: null` por diseño."""
     if shutil.which("git") is None:
         pytest.skip("sin git")
+    version = _version_git()
+    if version is None or version < (2, 40):
+        pytest.skip(f"git {version} < 2.40: el exportador no cuenta cifras (requiere --attr-source)")
+
+
+def test_the_diff_references_the_task_commits_with_their_size(tmp_path, monkeypatch, ec):
+    _exige_git()
     root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
     _git(root, "init", "-q")
     for k, v in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false")):
@@ -709,8 +726,7 @@ def test_a_task_with_more_commits_than_the_cap_says_how_many_were_left_out(tmp_p
 
 
 def test_commits_outside_the_cycle_subject_format_are_ignored(tmp_path, monkeypatch, ec):
-    if shutil.which("git") is None:
-        pytest.skip("sin git")
+    _exige_git()
     root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
     _git(root, "init", "-q")
     for k, v in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false")):
@@ -875,8 +891,7 @@ def _repo(root):
 
 
 def test_git_log_figures_ignore_the_users_rename_and_diff_algorithm_settings(tmp_path, monkeypatch, ec):
-    if shutil.which("git") is None:
-        pytest.skip("sin git")
+    _exige_git()
     root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     vacia, propia = tmp_path / "vacia.gitconfig", tmp_path / "propia.gitconfig"
@@ -903,8 +918,7 @@ def test_git_log_figures_ignore_the_users_rename_and_diff_algorithm_settings(tmp
 
 
 def test_a_shallow_clone_says_its_diff_is_incomplete(tmp_path, monkeypatch, ec):
-    if shutil.which("git") is None:
-        pytest.skip("sin git")
+    _exige_git()
     root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
     _repo(root)
     _git(root, "add", "docs")
@@ -1143,8 +1157,7 @@ def _commit_gitlink(root, sha, mensaje):
 
 
 def test_git_figures_ignore_attributes_thresholds_submodule_and_environment_settings(tmp_path, monkeypatch, ec):
-    if shutil.which("git") is None:
-        pytest.skip("sin git")
+    _exige_git()
     root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
     for var in [v for v in os.environ if v.upper().startswith("GIT_")]:
         monkeypatch.delenv(var)
@@ -1190,8 +1203,7 @@ def test_git_figures_ignore_attributes_thresholds_submodule_and_environment_sett
 
 
 def test_versioned_attributes_count_and_an_uncommitted_edit_of_them_does_not(tmp_path, monkeypatch, ec):
-    if shutil.which("git") is None:
-        pytest.skip("sin git")
+    _exige_git()
     root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
     _repo(root)
     (root / ".gitattributes").write_text("*.bin binary\n", encoding="utf-8")
@@ -1202,3 +1214,143 @@ def test_versioned_attributes_count_and_an_uncommitted_edit_of_them_does_not(tmp
     assert [(c["ficheros"], c["inserciones"], c["borrados"]) for c in ec.casos(str(root))[0]["diff"]["commits"]] == esperado
     (root / ".gitattributes").write_text("", encoding="utf-8")    # cambio local sin commit
     assert [(c["ficheros"], c["inserciones"], c["borrados"]) for c in ec.casos(str(root))[0]["diff"]["commits"]] == esperado
+
+
+# ------------------------------------------------------------------ fix4: separadores repetidos, MSYS tras `/`, `+` y `=`
+
+def _formas_con_separadores(sep):
+    return (f"C:{sep}Users{sep}zuriana{sep}x", f"D:{sep}Documents and Settings{sep}zuriana{sep}x",
+            f"{sep}Users{sep}zuriana{sep}x", f"/mnt/c{sep}Users{sep}zuriana{sep}x",
+            f"{sep}home{sep}zuriana{sep}x" if sep[0] == "/" else f"/home{sep}zuriana{sep}x")
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 4])
+@pytest.mark.parametrize("barra", ["\\", "/"])
+def test_a_home_path_with_one_or_more_separators_in_a_row_loses_the_account(ec, barra, n):
+    sep = barra * n
+    for forma in _formas_con_separadores(sep):
+        limpio = ec._limpio(f"antes {forma} después")
+        assert "zuriana" not in limpio, forma
+        assert limpio.startswith("antes ") and limpio.endswith(f"{sep}x después"), (forma, limpio)
+
+
+@pytest.mark.parametrize("forma, queda", [
+    (json.dumps(json.dumps(r"C:\Users\zuriana\x")), json.dumps(json.dumps("~\\x"))),
+    (r"file:///c/Users/zuriana/x", r"file://~/x"),
+    (r"C:\Users\bob+zuriana\x", r"~\x"),
+    (r"C:\Users\bob=zuriana\x", r"~\x"),
+])
+def test_escaped_twice_msys_after_a_slash_and_plus_or_equals_in_the_account_are_anonymized(ec, forma, queda):
+    limpio = ec._limpio(f"antes {forma} después")
+    assert "zuriana" not in limpio and "bob" not in limpio
+    assert limpio == f"antes {queda} después"
+
+
+@pytest.mark.parametrize("texto", ["ver http://w/Users/x", "https://host/c/Users/x", "http://w/c/Users/x",
+                                   "docs/Users/x", "a=b+c"])
+def test_urls_with_a_host_and_relative_users_folders_stay_intact(ec, texto):
+    assert ec._limpio(texto) == texto
+
+
+HOSTILES_FIX4 = {"unidad-barras": ("C:", "/"), "users-tras-unidad": ("C:\\Users", "\\"),
+                 "home-barras": ("/home", "/"), "mezcla": ("C:", "\\/"), "msys": (":///", "c/"),
+                 "home-repetido": ("", "/home/"), "users-repetido": ("", "C:\\Users\\")}
+
+
+@pytest.mark.parametrize("hostil", sorted(HOSTILES_FIX4))
+def test_runs_of_separators_two_megabytes_long_are_anonymized_in_linear_time(ec, hostil):
+    import time
+    cabeza, trozo = HOSTILES_FIX4[hostil]
+    texto = cabeza + trozo * (2_000_000 // len(trozo))
+    inicio = time.perf_counter()
+    ec._HOME_RE.sub("~", texto)
+    assert time.perf_counter() - inicio < 5
+
+
+# ------------------------------------------------------------------ fix4: motivos verdaderos cuando git no da cifras
+
+def _repo_sin_config_del_usuario(tmp_path, monkeypatch):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=())
+    for var in [v for v in os.environ if v.upper().startswith("GIT_")]:
+        monkeypatch.delenv(var)
+    vacia = tmp_path / "vacia.gitconfig"
+    vacia.write_text("", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(vacia))
+    _repo(root)
+    _git(root, "add", "docs")
+    _git(root, "commit", "-q", "-m", "T-01 (demo): ledger")
+    (root / "n.txt").write_text("a\nb\nc\n", encoding="utf-8")
+    _git(root, "add", "n.txt")
+    _git(root, "commit", "-q", "-m", "T-01 (demo): base")
+    (root / "n.txt").write_text("a\nB\nc\nd\n", encoding="utf-8")
+    _git(root, "add", "n.txt")
+    _git(root, "commit", "-q", "-m", "T-01 (demo): cambia")
+    return root
+
+
+def _cifras(ec, root):
+    commits = _por_tarea(ec.casos(str(root)))["T-01"]["diff"]["commits"]
+    return [(c["ficheros"], c["inserciones"], c["borrados"]) for c in commits]
+
+
+def test_a_repository_of_another_owner_says_so_and_honours_only_the_users_safe_directory(tmp_path, monkeypatch, ec):
+    _exige_git()
+    root = _repo_sin_config_del_usuario(tmp_path, monkeypatch)
+    limpias = _cifras(ec, root)
+    monkeypatch.setitem(ec._ENV_GIT, "GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+    t1 = _por_tarea(ec.casos(str(root)))["T-01"]
+    assert t1["diff"] is None
+    assert "otro propietario" in t1["diff_motivo"] and "safe.directory" in t1["diff_motivo"]
+    confianza = tmp_path / "confianza.gitconfig"     # safe.directory y, además, config que NO debe entrar
+    confianza.write_text("[safe]\n\tdirectory = " + root.resolve().as_posix() + "\n[core]\n\tbigFileThreshold = 1\n"
+                         "[diff]\n\trenames = copies\n\talgorithm = patience\n", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(confianza))
+    assert _cifras(ec, root) == limpias
+
+
+def test_a_partial_clone_says_objects_are_missing_and_fetches_nothing(tmp_path, monkeypatch, ec):
+    _exige_git()
+    root = _repo_sin_config_del_usuario(tmp_path, monkeypatch)
+    _git(root, "config", "uploadpack.allowFilter", "true")
+    clon = tmp_path / "clon"
+    subprocess.run(["git", "clone", "-q", "--filter=blob:none", root.as_uri(), str(clon)], check=True,
+                   capture_output=True)
+    packs = sorted(p.name for p in (clon / ".git" / "objects" / "pack").iterdir())
+    t1 = _por_tarea(ec.casos(str(clon)))["T-01"]
+    assert t1["diff"] is None and "clon parcial" in t1["diff_motivo"]
+    assert sorted(p.name for p in (clon / ".git" / "objects" / "pack").iterdir()) == packs
+
+
+def test_an_old_git_says_it_is_too_old_not_that_there_is_no_repository(tmp_path, monkeypatch, ec):
+    _exige_git()
+    root = _repo_sin_config_del_usuario(tmp_path, monkeypatch)
+    real = ec.subprocess.run
+
+    def git_2_30(args, **k):
+        if list(args[1:]) == ["version"]:
+            return subprocess.CompletedProcess(args, 0, "git version 2.30.2\n", "")
+        if "--path-format=absolute" in args:       # git < 2.31 devuelve la opción tal cual
+            return subprocess.CompletedProcess(args, 0, "--path-format=absolute\n.git/objects\n", "")
+        return real(args, **k)
+    monkeypatch.setattr(ec.subprocess, "run", git_2_30)
+    t1 = _por_tarea(ec.casos(str(root)))["T-01"]
+    assert t1["diff"] is None and "demasiado antiguo (requiere 2.40+)" in t1["diff_motivo"]
+
+    def opcion_desconocida(args, **k):
+        if "log" in args:
+            return subprocess.CompletedProcess(args, 129, "", "error: unknown option `attr-source=abc'\n")
+        return real(args, **k)
+    monkeypatch.setattr(ec.subprocess, "run", opcion_desconocida)
+    assert "demasiado antiguo (requiere 2.40+)" in _por_tarea(ec.casos(str(root)))["T-01"]["diff_motivo"]
+
+
+def test_the_git_view_does_not_inherit_the_init_template(tmp_path, monkeypatch, ec):
+    _exige_git()
+    root = _repo_sin_config_del_usuario(tmp_path, monkeypatch)
+    limpias = _cifras(ec, root)
+    plantilla = tmp_path / "plantilla"
+    (plantilla / "info").mkdir(parents=True)
+    (plantilla / "info" / "attributes").write_text("*.txt -diff\n", encoding="utf-8")
+    monkeypatch.setitem(ec._ENV_GIT, "GIT_TEMPLATE_DIR", str(plantilla))   # como una plantilla compilada en git
+    assert _cifras(ec, root) == limpias
