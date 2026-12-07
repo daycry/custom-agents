@@ -352,3 +352,365 @@ Sin tocar, a propósito: los nombres internos de `spec_from_file_location("guard
 | `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap4_env_s_legitimo_sigue_permitido` | `test_env_s_legitimo_sigue_permitido` |
 | `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap4_trocea_s_aplica_los_escapes_de_env` | `test_trocea_s_aplica_los_escapes_de_env` |
 | `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap4_valor_no_troceable_se_marca_distinto_de_una_opcion_desconocida` | `test_valor_no_troceable_se_marca_distinto_de_una_opcion_desconocida` |
+
+## T-45 tanda A2
+
+Fecha: 2026-12-07 · Rama `feat/plugin-audit-2` · base de la tanda `7597cd2` (commit RED). Renombrado puro de 226 funciones en 22 ficheros de `agent-kits/` y de 3 ficheros (`agent-kits/shared/test_journal_fix14.py`, `test_journal_fix15.py` y `test_journal_fix16.py`, sin funciones con nombre histórico). Con el patrón `HISTORY` de la puerta no queda ningún fichero ni función con nombre histórico en `agent-kits/` (recuento: 0). Nodos de pytest de la tanda: 1.802 antes y 1.802 después.
+
+Commits: RED `7597cd2` (la puerta `FULLY_CLEAN` crece con `RENAMED_FILES_A2` y `CLEAN_A2`, 25 ficheros), GREEN `3688af3`. `rename_only.py 7597cd2 3688af3` → exit 1: 24 ficheros de test puros y 1 con cambio no puro, que es la excepción de abajo. Comprobación complementaria: aplicar SOLO este mapa (funciones y módulos `test_journal_fixN`) al fuente de la base da los 25 `.py` del commit byte a byte (exit 0).
+
+Excepciones necesarias por referencia (no por conducta):
+
+- el docstring de `agent-kits/shared/test_journal_presupuesto_por_proceso_de_la_captura.py` cita la ruta del antiguo `test_journal_fix15.py`; pasa a citar `test_journal_plazo_desde_el_arranque_del_proceso.py` (es lo único que `rename_only.py` marca como no puro);
+- los `from test_journal_fix14 import _con_tmp_vivo` de los otros dos ficheros del journal pasan al módulo nuevo (`rename_only.py` ya los normaliza);
+- `agent-kits/shared/test_plan_review_feedback_cleanup.py` llama por nombre a dos tests de `test_plan_review_feedback_contract.py` (`target.test_two_real_cli_processes_and_restart`, `target.test_real_cross_process_lock_busy_and_recovery`).
+
+Sin tocar, a propósito: `tests/fixtures/plugin-audit-2-review-attempt2-phase3.md` cita cuatro nombres viejos de `test_task_brief.py` (es un registro de revisión copiado como fixture: dato, no referencia); la prosa de historia de los docstrings (`fix14`, `intento 15`, `gap 9`…). Fuera de los tests no hay ninguna cita de los nombres viejos (búsqueda `git grep -w` por cada nombre, excluidos roadmap, CHANGELOG y knowledge).
+
+Nombres no derivados del prefijo: `test_prefijo_t1_vs_t13` → `test_id_prefijo_de_otro_elige_su_propia_tarea`; `test_fix6_gap4_attempt18_archived_task_results` → `test_archived_attempt_keeps_per_task_results`; `…_cell_blocks_T16_and_the_section` → `…_cell_blocks_its_scope_task_and_the_section`; `test_fix3_deuda_de_recover_registrada_en_t21` → `…_en_el_ledger_de_la_remediacion`. Las etiquetas de hallazgo de revisión (`b4`, `a_m3`, `bi1`, `bm3`, `cd`, `minor_b_t01`…) se quitan como el resto de la historia.
+
+### Ficheros
+
+| Antes | Después |
+|---|---|
+| `agent-kits/shared/test_journal_fix14.py` | `agent-kits/shared/test_journal_presupuesto_por_proceso_de_la_captura.py` |
+| `agent-kits/shared/test_journal_fix15.py` | `agent-kits/shared/test_journal_plazo_desde_el_arranque_del_proceso.py` |
+| `agent-kits/shared/test_journal_fix16.py` | `agent-kits/shared/test_journal_espera_minima_desde_la_primera_espera_real.py` |
+
+### Funciones
+
+`agent-kits/knowledge-curator/test_curator_gate.py` (2)
+
+| Antes | Después |
+|---|---|
+| `test_ca10_utility_alto_sin_evidencia_sigue_sin_aprobar` | `test_utility_alto_sin_evidencia_sigue_sin_aprobar` |
+| `test_ca10_utility_alto_con_evidencia_suficiente_aprueba_por_la_evidencia_no_por_el_score` | `test_utility_alto_con_evidencia_suficiente_aprueba_por_la_evidencia_no_por_el_score` |
+
+`agent-kits/shared/test_git_verification.py` (4)
+
+| Antes | Después |
+|---|---|
+| `test_fix2_any_git_config_environment_is_denied` | `test_any_git_config_environment_is_denied` |
+| `test_fix2_ambiguous_git_verify_abbreviation_is_denied` | `test_ambiguous_git_verify_abbreviation_is_denied` |
+| `test_fix2_noncanonical_config_key_index_is_denied_by_design` | `test_noncanonical_config_key_index_is_denied_by_design` |
+| `test_fix2_invalid_git_config_counter_is_denied_by_design` | `test_invalid_git_config_counter_is_denied_by_design` |
+
+`agent-kits/shared/test_journal.py` (2)
+
+| Antes | Después |
+|---|---|
+| `test_t21_recover_huerfana_no_lleva_la_marca_de_iniciativa_vigente` | `test_recover_huerfana_no_lleva_la_marca_de_iniciativa_vigente` |
+| `test_t21_draft_de_un_cierre_normal_conserva_la_marca` | `test_draft_de_un_cierre_normal_conserva_la_marca` |
+
+`agent-kits/shared/test_knowledge_index_canonico.py` (33)
+
+| Antes | Después |
+|---|---|
+| `test_gap4_knowledge_schema_ausente_degrada_sin_traceback` | `test_knowledge_schema_ausente_degrada_sin_traceback` |
+| `test_gap6_symlink_fuera_de_la_carpeta_aprobada_falla` | `test_symlink_fuera_de_la_carpeta_aprobada_falla` |
+| `test_gap8_entrada_con_bom_se_lee_igual` | `test_entrada_con_bom_se_lee_igual` |
+| `test_gap9_enlaces_en_lista_de_bloque_se_parsean` | `test_enlaces_en_lista_de_bloque_se_parsean` |
+| `test_gap17_entrada_en_subcarpeta_se_indexa` | `test_entrada_en_subcarpeta_se_indexa` |
+| `test_gap3_estado_invalido_en_entrada_aprobada_falla` | `test_estado_invalido_en_entrada_aprobada_falla` |
+| `test_gap43_estado_ausente_en_entrada_aprobada_falla` | `test_estado_ausente_en_entrada_aprobada_falla` |
+| `test_gap3_fuentes_vacia_declarada_falla` | `test_fuentes_vacia_declarada_falla` |
+| `test_gap3_tags_lista_valida_no_falla` | `test_tags_lista_valida_no_falla` |
+| `test_gap25_enlaces_en_lista_de_bloque_sin_sangria_se_parsean` | `test_enlaces_en_lista_de_bloque_sin_sangria_se_parsean` |
+| `test_gap25_fuentes_en_lista_de_bloque_sin_sangria_no_es_falso_positivo` | `test_fuentes_en_lista_de_bloque_sin_sangria_no_es_falso_positivo` |
+| `test_gap26_entrada_con_encoding_invalido_no_tumba_el_indice` | `test_entrada_con_encoding_invalido_no_tumba_el_indice` |
+| `test_gap30_carpetas_anidadas_no_duplican_el_mismo_fichero` | `test_carpetas_anidadas_no_duplican_el_mismo_fichero` |
+| `test_gap31_ruta_segura_dentro_degrada_sin_traceback_si_commonpath_revienta` | `test_ruta_segura_dentro_degrada_sin_traceback_si_commonpath_revienta` |
+| `test_gap38_carpetas_anidadas_asignan_el_folder_mas_especifico` | `test_carpetas_anidadas_asignan_el_folder_mas_especifico` |
+| `test_gap37_dedupe_no_debe_consumir_una_ruta_rechazada_por_contencion` | `test_dedupe_no_debe_consumir_una_ruta_rechazada_por_contencion` |
+| `test_gap37_dedupe_con_junction_real_si_la_plataforma_lo_soporta` | `test_dedupe_con_junction_real_si_la_plataforma_lo_soporta` |
+| `test_gap33_estado_presente_sin_valor_tiene_mensaje_propio` | `test_estado_presente_sin_valor_tiene_mensaje_propio` |
+| `test_gap84_category_obligatoria_en_approved_falta` | `test_category_obligatoria_en_approved_falta` |
+| `test_gap84_category_no_declarada_en_taxonomia_falla` | `test_category_no_declarada_en_taxonomia_falla` |
+| `test_gap84_category_valida_indexa_el_campo` | `test_category_valida_indexa_el_campo` |
+| `test_gap96_id_con_ruta_de_escape_falla_y_no_se_escribe_nada` | `test_id_con_ruta_de_escape_falla_y_no_se_escribe_nada` |
+| `test_gap110_resumen_explicito_del_frontmatter_se_propaga_al_indice` | `test_resumen_explicito_del_frontmatter_se_propaga_al_indice` |
+| `test_gap143_comentario_tras_guion_solo_no_produce_item_basura` | `test_comentario_tras_guion_solo_no_produce_item_basura` |
+| `test_gap143_comentario_inline_tras_dos_espacios_se_recorta_del_item` | `test_comentario_inline_tras_dos_espacios_se_recorta_del_item` |
+| `test_gap143_enlace_con_comentario_inline_no_es_falso_enlace_roto` | `test_enlace_con_comentario_inline_no_es_falso_enlace_roto` |
+| `test_gap172_comentario_inline_con_un_solo_espacio_se_recorta` | `test_comentario_inline_con_un_solo_espacio_se_recorta` |
+| `test_gap173_comentario_inline_tras_dos_espacios_sigue_funcionando` | `test_comentario_inline_tras_dos_espacios_sigue_funcionando` |
+| `test_gap173_comentario_dentro_de_comillas_no_se_recorta` | `test_comentario_dentro_de_comillas_no_se_recorta` |
+| `test_gap173_hash_pegado_al_valor_url_con_fragmento_no_se_recorta` | `test_hash_pegado_al_valor_url_con_fragmento_no_se_recorta` |
+| `test_gap173_hash_pegado_al_valor_lenguaje_csharp_no_se_recorta` | `test_hash_pegado_al_valor_lenguaje_csharp_no_se_recorta` |
+| `test_gap173_hash_pegado_al_valor_ancla_de_seccion_no_se_recorta` | `test_hash_pegado_al_valor_ancla_de_seccion_no_se_recorta` |
+| `test_gap183_apostrofo_en_medio_del_valor_no_abre_comillas` | `test_apostrofo_en_medio_del_valor_no_abre_comillas` |
+
+`agent-kits/shared/test_knowledge_schema.py` (8)
+
+| Antes | Después |
+|---|---|
+| `test_fix1_3_mismo_nombre_no_ascii_en_rutas_distintas_da_valores_distintos` | `test_mismo_nombre_no_ascii_en_rutas_distintas_da_valores_distintos` |
+| `test_fix1_2_la_propuesta_siempre_es_texto_en_yaml` | `test_la_propuesta_siempre_es_texto_en_yaml` |
+| `test_fix1_18_temporal_no_predecible_ni_sigue_lo_plantado` | `test_temporal_no_predecible_ni_sigue_lo_plantado` |
+| `test_fix1_18_si_falla_el_reemplazo_no_quedan_temporales` | `test_si_falla_el_reemplazo_no_quedan_temporales` |
+| `test_fix2_24_id_prefix_valido_rechaza_lo_que_yaml_no_lee_como_texto` | `test_id_prefix_valido_rechaza_lo_que_yaml_no_lee_como_texto` |
+| `test_fix2_24_id_prefix_valido_admite_texto` | `test_id_prefix_valido_admite_texto` |
+| `test_fix2_24_preparar_id_prefix_rechaza_un_id_prefix_numerico` | `test_preparar_id_prefix_rechaza_un_id_prefix_numerico` |
+| `test_fix1_3_carpetas_no_ascii_dan_id_prefix_distintos_estables_y_nunca_ca` | `test_carpetas_no_ascii_dan_id_prefix_distintos_estables_y_nunca_ca` |
+
+`agent-kits/shared/test_ledger_archive.py` (6)
+
+| Antes | Después |
+|---|---|
+| `test_h36_bloques_revision_no_recorre_el_ledger_caracter_a_caracter` | `test_bloques_revision_no_recorre_el_ledger_caracter_a_caracter` |
+| `test_h36_split_fila_md_trocea_sin_recorrer_cada_caracter` | `test_split_fila_md_trocea_sin_recorrer_cada_caracter` |
+| `test_h36_mismas_secciones_y_bloques_en_todos_los_ledgers_del_repo` | `test_mismas_secciones_y_bloques_en_todos_los_ledgers_del_repo` |
+| `test_fase_cerrada_fix1_gap1_ultima_revision_con_gaps_no_se_archiva_y_el_lint_sigue_avisando` | `test_fase_cerrada_ultima_revision_con_gaps_no_se_archiva_y_el_lint_sigue_avisando` |
+| `test_fase_cerrada_fix1_gap1_veredicto_del_puntero_sale_de_la_seccion_no_del_estado` | `test_fase_cerrada_veredicto_del_puntero_sale_de_la_seccion_no_del_estado` |
+| `test_fase_cerrada_fix1_gap2_puntero_inventado_no_cuenta_como_veredicto` | `test_fase_cerrada_puntero_inventado_no_cuenta_como_veredicto` |
+
+`agent-kits/shared/test_ledger_write_transitions.py` (34)
+
+| Antes | Después |
+|---|---|
+| `test_fix1_gap4_reconcile_requires_later_verification_covering_task` | `test_reconcile_requires_later_verification_covering_task` |
+| `test_fix1_gap5_start_and_dispatch_preserve_open_review` | `test_start_and_dispatch_preserve_open_review` |
+| `test_fix1_gap6_review_rejects_summary_with_undeclared_task` | `test_review_rejects_summary_with_undeclared_task` |
+| `test_fix1_gap7_reconcile_writes_closing_date` | `test_reconcile_writes_closing_date` |
+| `test_fix1_gap8_task_cell_context_does_not_participate_in_review` | `test_task_cell_context_does_not_participate_in_review` |
+| `test_fix1_gap9_phase_state_uses_all_nonterminal_tasks` | `test_phase_state_uses_all_nonterminal_tasks` |
+| `test_fix1_gap10_writer_validates_each_input_snapshot_once` | `test_writer_validates_each_input_snapshot_once` |
+| `test_fix1_gap1_implementer_docs_describe_plugin_owned_states` | `test_implementer_docs_describe_plugin_owned_states` |
+| `test_fix1_gap11_shared_readme_documents_runtime_handoffs` | `test_shared_readme_documents_runtime_handoffs` |
+| `test_fix2_gap1_ledger_records_verification` | `test_ledger_records_verification` |
+| `test_fix2_gap6_ledger_discloses_concurrent_doc_assertion` | `test_ledger_discloses_concurrent_doc_assertion` |
+| `test_fix2_gap2_task_cells_count_ids_unless_explicit_context` | `test_task_cells_count_ids_unless_explicit_context` |
+| `test_fix2_gap2_critical_cell_blocks_clean_verdict_brief_and_jira` | `test_critical_cell_blocks_clean_verdict_brief_and_jira` |
+| `test_fix3_gap1_task_cell_whitelist` | `test_task_cell_whitelist` |
+| `test_fix3_gap1_section_wide_or_range_blocks_all_consumers` | `test_section_wide_or_range_blocks_all_consumers` |
+| `test_fix4_gap1_real_panel_redesign_cell_blocks_T16_and_the_section` | `test_real_panel_redesign_cell_blocks_its_scope_task_and_the_section` |
+| `test_fix4_gap1_ambiguous_cell_blocks_its_ids_and_section` | `test_ambiguous_cell_blocks_its_ids_and_section` |
+| `test_fix4_gap2_range_expansion_is_bounded_and_warns` | `test_range_expansion_is_bounded_and_warns` |
+| `test_fix4_gap2_brief_queries_do_not_reparse_review_rows` | `test_brief_queries_do_not_reparse_review_rows` |
+| `test_fix4_gap3_numeric_aliases_and_chained_ranges` | `test_numeric_aliases_and_chained_ranges` |
+| `test_fix4_gap3_unknown_id_warns_with_its_line` | `test_unknown_id_warns_with_its_line` |
+| `test_fix4_gap4_header_range_is_a_mention_without_rows` | `test_header_range_is_a_mention_without_rows` |
+| `test_fix2_gap3_noop_handoff_only_reads_once` | `test_noop_handoff_only_reads_once` |
+| `test_fix2_gap3_changed_handoff_validates_once` | `test_changed_handoff_validates_once` |
+| `test_fix2_gap4_phase_state_respects_cancellation` | `test_phase_state_respects_cancellation` |
+| `test_fix6_gap1_real_reclassified_counts` | `test_real_reclassified_counts` |
+| `test_fix6_gap1_counts_only_warn` | `test_counts_only_warn` |
+| `test_fix6_gap2_count_wording_preserves_rows` | `test_count_wording_preserves_rows` |
+| `test_fix6_gap2_later_evidence_covers_warning` | `test_later_evidence_covers_warning` |
+| `test_fix7_gap3_minor_rows_without_verdict_cannot_hide_warning` | `test_minor_rows_without_verdict_cannot_hide_warning` |
+| `test_fix6_gap2_archived_attempt_no_synthetic_block` | `test_archived_attempt_no_synthetic_block` |
+| `test_fix6_gap4_attempt18_archived_task_results` | `test_archived_attempt_keeps_per_task_results` |
+| `test_fix5_gap3_embedded_ranges` | `test_embedded_ranges` |
+| `test_fix5_gap4_ambiguous_alias` | `test_ambiguous_alias` |
+
+`agent-kits/shared/test_local_read.py` (1)
+
+| Antes | Después |
+|---|---|
+| `test_fix3_root_behind_a_link_is_the_trust_anchor_and_below_links_stay_refused` | `test_root_behind_a_link_is_the_trust_anchor_and_below_links_stay_refused` |
+
+`agent-kits/shared/test_local_state.py` (1)
+
+| Antes | Después |
+|---|---|
+| `test_fix2_yield_waits_for_an_announced_intent_and_the_rest_ignore_it` | `test_yield_waits_for_an_announced_intent_and_the_rest_ignore_it` |
+
+`agent-kits/shared/test_model_tier.py` (5)
+
+| Antes | Después |
+|---|---|
+| `test_f3_runtime_local_model_cli_keeps_provider_separate` | `test_runtime_local_model_cli_keeps_provider_separate` |
+| `test_f3_claude_default_does_not_pass_a_local_id_to_agent_tool` | `test_claude_default_does_not_pass_a_local_id_to_agent_tool` |
+| `test_f3_unsafe_local_id_is_rejected_without_changing_the_native_model` | `test_unsafe_local_id_is_rejected_without_changing_the_native_model` |
+| `test_f3_namespaced_local_id_and_explicit_effort_survive_projection` | `test_namespaced_local_id_and_explicit_effort_survive_projection` |
+| `test_f3_claude_alias_has_no_implicit_native_equivalent` | `test_claude_alias_has_no_implicit_native_equivalent` |
+
+`agent-kits/shared/test_plan_review_feedback.py` (3)
+
+| Antes | Después |
+|---|---|
+| `test_gap_f24_deadline_retry_after_durable_expires_without_losing_receipt` | `test_deadline_retry_after_durable_expires_without_losing_receipt` |
+| `test_gap_f24_corruption_reason_nontext_is_invalid_state_before_limits` | `test_corruption_reason_nontext_is_invalid_state_before_limits` |
+| `test_gap_f24_record_reason_uses_contracted_state_budget` | `test_record_reason_uses_contracted_state_budget` |
+
+`agent-kits/shared/test_plan_review_feedback_cleanup.py` (5)
+
+| Antes | Después |
+|---|---|
+| `test_minor_b_t01_finish_timeout_kills_and_drains` | `test_finish_timeout_kills_and_drains` |
+| `test_minor_b_t01_holder_readiness_timeout_closes_reader_and_child` | `test_holder_readiness_timeout_closes_reader_and_child` |
+| `test_minor_b_t01_pair_failed_setup_or_barrier_closes_all` | `test_pair_failed_setup_or_barrier_closes_all` |
+| `test_minor_b_t01_holder_bad_setup_and_communication_timeout_closes` | `test_holder_bad_setup_and_communication_timeout_closes` |
+| `test_minor_a_t02_done_before_reader_exit_does_not_kill_valid_holder` | `test_done_before_reader_exit_does_not_kill_valid_holder` |
+
+`agent-kits/shared/test_plan_review_feedback_contract.py` (14)
+
+| Antes | Después |
+|---|---|
+| `test_f07_two_real_cli_processes_and_restart` | `test_two_real_cli_processes_and_restart` |
+| `test_f21_original_stdin_16384_bytes` | `test_original_stdin_16384_bytes` |
+| `test_f21_text_actual_boundaries` | `test_text_actual_boundaries` |
+| `test_f21_real_redactor_expansion_rechecked` | `test_real_redactor_expansion_rechecked` |
+| `test_f21_input_limit_precedes_control_removal` | `test_input_limit_precedes_control_removal` |
+| `test_f21_feedback_aggregate_boundaries` | `test_feedback_aggregate_boundaries` |
+| `test_f21_record_writer_actual_98304_bytes` | `test_record_writer_actual_98304_bytes` |
+| `test_f21_envelope_actual_524288_bytes` | `test_envelope_actual_524288_bytes` |
+| `test_f21_envelope_optional_history_trims_without_truncating_current` | `test_envelope_optional_history_trims_without_truncating_current` |
+| `test_f21_history_actual_65536_bytes_whole_rows` | `test_history_actual_65536_bytes_whole_rows` |
+| `test_f21_inventory_accepts_64th_and_rejects_65th_without_purge` | `test_inventory_accepts_64th_and_rejects_65th_without_purge` |
+| `test_f23_deadline_before_commit_preserves_exact_bytes` | `test_deadline_before_commit_preserves_exact_bytes` |
+| `test_f23_real_cross_process_lock_busy_and_recovery` | `test_real_cross_process_lock_busy_and_recovery` |
+| `test_f23_io_failure_and_exact_retry_truth` | `test_io_failure_and_exact_retry_truth` |
+
+`agent-kits/shared/test_progress_report.py` (13)
+
+| Antes | Después |
+|---|---|
+| `test_ca01_en_curso_marcador_abierto_gana_con_las_dos_formas_de_clave` | `test_en_curso_marcador_abierto_gana_con_las_dos_formas_de_clave` |
+| `test_ca02_en_curso_sin_marcador_usa_el_tasks_md_mas_reciente` | `test_en_curso_sin_marcador_usa_el_tasks_md_mas_reciente` |
+| `test_ca03_una_sola_activa_salida_json_identica_sin_iniciativa_en_curso` | `test_una_sola_activa_salida_json_identica_sin_iniciativa_en_curso` |
+| `test_h48_session_compacta_las_iniciativas_al_100` | `test_session_compacta_las_iniciativas_al_100` |
+| `test_h48_session_sin_linea_opaca_de_revisiones` | `test_session_sin_linea_opaca_de_revisiones` |
+| `test_fix1_b4_ledger_canonico_es_la_pendiente_aunque_la_de_100_sea_mas_reciente` | `test_ledger_canonico_es_la_pendiente_aunque_la_de_100_sea_mas_reciente` |
+| `test_fix1_b5_revisiones_omitidas_por_ledger_grande_se_dicen` | `test_revisiones_omitidas_por_ledger_grande_se_dicen` |
+| `test_h28_estado_ledger_coincide_con_parse_ledger_en_los_ledgers_del_repo` | `test_estado_ledger_coincide_con_parse_ledger_en_los_ledgers_del_repo` |
+| `test_h28_lector_una_vez_sirve_prefijos_y_lectura_entera_como_local_read` | `test_lector_una_vez_sirve_prefijos_y_lectura_entera_como_local_read` |
+| `test_t42_pendiente_de_cierre_excluye_las_que_tienen_retro` | `test_pendiente_de_cierre_excluye_las_que_tienen_retro` |
+| `test_t42_session_avisa_del_desfase_sin_escribir` | `test_session_avisa_del_desfase_sin_escribir` |
+| `test_t42_fix1_gap15_session_reutiliza_el_veredicto_de_retro_del_informe` | `test_session_reutiliza_el_veredicto_de_retro_del_informe` |
+| `test_t42_fix1_gap6_session_degrada_por_plazo_sin_romper_el_bloque` | `test_session_degrada_por_plazo_sin_romper_el_bloque` |
+
+`agent-kits/shared/test_redact.py` (8)
+
+| Antes | Después |
+|---|---|
+| `test_t10fix2_178_cli_en_proceso_capture_replay_status_recover_purge` | `test_cli_en_proceso_capture_replay_status_recover_purge` |
+| `test_t10fix2_178_cli_en_proceso_draft_write_latest_index_candidatas` | `test_cli_en_proceso_draft_write_latest_index_candidatas` |
+| `test_t10fix2_178_status_con_cola_degradada_y_sin_outbox` | `test_status_con_cola_degradada_y_sin_outbox` |
+| `test_t10fix2_178_ultimo_dead_letter_ramas` | `test_ultimo_dead_letter_ramas` |
+| `test_t10fix2_178_transcript_seguro_ramas` | `test_transcript_seguro_ramas` |
+| `test_t10fix2_178_redactar_y_cerrojos` | `test_redactar_y_cerrojos` |
+| `test_t10fix2_178_dir_de_la_cola_y_enrich_ramas` | `test_dir_de_la_cola_y_enrich_ramas` |
+| `test_t26_journal_sin_redact_redacta_todo_y_avisa` | `test_journal_sin_redact_redacta_todo_y_avisa` |
+
+`agent-kits/shared/test_scope_check.py` (4)
+
+| Antes | Después |
+|---|---|
+| `test_fix1_doble_asterisco_cero_o_mas_directorios_y_asterisco_un_nivel` | `test_doble_asterisco_cero_o_mas_directorios_y_asterisco_un_nivel` |
+| `test_h35_clasificar_consulta_el_disco_una_vez_por_patron` | `test_clasificar_consulta_el_disco_una_vez_por_patron` |
+| `test_h49_every_warning_prints_its_own_remedy` | `test_every_warning_prints_its_own_remedy` |
+| `test_h49_roles_do_not_repeat_the_remedy_the_script_prints` | `test_roles_do_not_repeat_the_remedy_the_script_prints` |
+
+`agent-kits/shared/test_skill_index.py` (9)
+
+| Antes | Después |
+|---|---|
+| `test_h21_indice_del_repo_prioriza_las_piezas_del_ciclo_dentro_del_tope` | `test_indice_del_repo_prioriza_las_piezas_del_ciclo_dentro_del_tope` |
+| `test_h21_orden_de_prioridad_y_despues_alfabetico` | `test_orden_de_prioridad_y_despues_alfabetico` |
+| `test_h21_dev_json_con_bom_respeta_indice_false` | `test_dev_json_con_bom_respeta_indice_false` |
+| `test_fix1_a1_todos_los_agentes_y_los_comandos_del_ciclo_siempre_visibles` | `test_todos_los_agentes_y_los_comandos_del_ciclo_siempre_visibles` |
+| `test_fix2_a_m3_rama_proporcional_conserva_agentes_y_comandos_del_ciclo` | `test_rama_proporcional_conserva_agentes_y_comandos_del_ciclo` |
+| `test_fix2_a_m4_docstrings_sin_cesion_proporcional_del_ciclo` | `test_docstrings_sin_cesion_proporcional_del_ciclo` |
+| `test_t20_cabecera_sola_son_las_tres_lineas_de_cabecera_sin_listado` | `test_cabecera_sola_son_las_tres_lineas_de_cabecera_sin_listado` |
+| `test_t20_solo_cabecera_respeta_sesion_indice_false` | `test_solo_cabecera_respeta_sesion_indice_false` |
+| `test_fix1_solo_cabecera_rechaza_json` | `test_solo_cabecera_rechaza_json` |
+
+`agent-kits/shared/test_task_brief.py` (22)
+
+| Antes | Después |
+|---|---|
+| `test_t19_el_brief_sustituye_al_flujo_clasico_del_implementer` | `test_el_brief_sustituye_al_flujo_clasico_del_implementer` |
+| `test_prefijo_t1_vs_t13` | `test_id_prefijo_de_otro_elige_su_propia_tarea` |
+| `test_ca08_el_brief_completo_cabe_en_el_tope_sobre_un_ledger_de_tmp_path` | `test_el_brief_completo_cabe_en_el_tope_sobre_un_ledger_de_tmp_path` |
+| `test_ca08_el_brief_cubre_todos_los_ledgers_con_y_sin_design` | `test_el_brief_cubre_todos_los_ledgers_con_y_sin_design` |
+| `test_aviso_ca08_mide_sobre_el_brief_montado_no_reestima_fragmentos` | `test_aviso_mide_sobre_el_brief_montado_no_reestima_fragmentos` |
+| `test_h38_el_brief_valida_el_ledger_sin_lanzar_ledger_lint` | `test_el_brief_valida_el_ledger_sin_lanzar_ledger_lint` |
+| `test_h38_un_ledger_invalido_se_sigue_rechazando_en_proceso` | `test_un_ledger_invalido_se_sigue_rechazando_en_proceso` |
+| `test_fix1_fase_lente_a_ignora_encabezados_cercados` | `test_fase_lente_a_ignora_encabezados_cercados` |
+| `test_fix1_fase_lente_a_delimita_y_neutraliza_la_cita` | `test_fase_lente_a_delimita_y_neutraliza_la_cita` |
+| `test_fix1_fase_lente_a_usa_umbral_configurable_y_bytes_crlf` | `test_fase_lente_a_usa_umbral_configurable_y_bytes_crlf` |
+| `test_fix1_fase_lente_a_rechaza_umbral_no_positivo` | `test_fase_lente_a_rechaza_umbral_no_positivo` |
+| `test_fix2_gap1_cercados_y_reparto_por_fase_como_ledger_lint` | `test_cercados_y_reparto_por_fase_como_ledger_lint` |
+| `test_fix2_gap1_cercado_sin_cerrar_antes_de_la_fase` | `test_cercado_sin_cerrar_antes_de_la_fase` |
+| `test_fix2_gap3_marcas_del_ledger_quedan_dentro_de_la_cita` | `test_marcas_del_ledger_quedan_dentro_de_la_cita` |
+| `test_fix2_gap4_neutraliza_encabezados_solo_fuera_de_cercados` | `test_neutraliza_encabezados_solo_fuera_de_cercados` |
+| `test_fix3_gap2_solo_un_cercado_valido_protege_encabezados` | `test_solo_un_cercado_valido_protege_encabezados` |
+| `test_fix3_gap4_verificacion_con_blanco_cercado_conserva_dos_items` | `test_verificacion_con_blanco_cercado_conserva_dos_items` |
+| `test_fix3_gap4_verificacion_real_t08_historica_conserva_cuatro_items` | `test_verificacion_real_historica_conserva_cuatro_items` |
+| `test_fix2_gap10_vista_incluye_intentos_en_orden_con_rangos_y_ahorra_50_por_ciento` | `test_vista_incluye_intentos_en_orden_con_rangos_y_ahorra_50_por_ciento` |
+| `test_fix2_gap10_ledger_pequeno_con_intentos_se_cita_entero` | `test_ledger_pequeno_con_intentos_se_cita_entero` |
+| `test_t26_sin_ledger_lint_degrada_con_aviso_y_sin_copia_local` | `test_sin_ledger_lint_degrada_con_aviso_y_sin_copia_local` |
+| `test_t26_kit_suelto_sin_ledger_lint_genera_el_brief` | `test_kit_suelto_sin_ledger_lint_genera_el_brief` |
+
+`agent-kits/shared/test_usage_meter.py` (12)
+
+| Antes | Después |
+|---|---|
+| `test_fix1_state_ilegible_no_se_sobrescribe` | `test_state_ilegible_no_se_sobrescribe` |
+| `test_fix1_state_con_bom_conserva_marcadores` | `test_state_con_bom_conserva_marcadores` |
+| `test_fix3_status_marca_solo_el_estado_ilegible_como_fatal` | `test_status_marca_solo_el_estado_ilegible_como_fatal` |
+| `test_h40_close_poda_los_offsets_de_transcripts_sin_cambios` | `test_close_poda_los_offsets_de_transcripts_sin_cambios` |
+| `test_h40_migracion_poda_los_marcadores_cerrados_existentes_sin_perder_la_medicion` | `test_migracion_poda_los_marcadores_cerrados_existentes_sin_perder_la_medicion` |
+| `test_fix1_b1_un_timestamp_anidado_no_es_la_fecha_del_registro` | `test_un_timestamp_anidado_no_es_la_fecha_del_registro` |
+| `test_fix1_d2_la_migracion_abre_un_transcript_cada_vez_y_reintenta_tras_un_error` | `test_la_migracion_abre_un_transcript_cada_vez_y_reintenta_tras_un_error` |
+| `test_fix2_b1_una_linea_larga_sin_fecha_en_la_raiz_no_da_la_anidada` | `test_una_linea_larga_sin_fecha_en_la_raiz_no_da_la_anidada` |
+| `test_fix2_b1_una_linea_larga_con_fecha_en_la_raiz_si_la_da` | `test_una_linea_larga_con_fecha_en_la_raiz_si_la_da` |
+| `test_fix2_d_un_transcript_ilegible_no_se_reintenta_hasta_que_cambia` | `test_un_transcript_ilegible_no_se_reintenta_hasta_que_cambia` |
+| `test_fix3_5_un_transcript_que_desaparece_tras_el_error_se_poda` | `test_un_transcript_que_desaparece_tras_el_error_se_poda` |
+| `test_fix3_5_un_error_pasajero_en_un_transcript_viejo_tiene_tope` | `test_un_error_pasajero_en_un_transcript_viejo_tiene_tope` |
+
+`agent-kits/shared/test_usage_meter_runtimes.py` (13)
+
+| Antes | Después |
+|---|---|
+| `test_fix3_gap4_codex_measures_window_and_project_without_duplicate_tokens` | `test_codex_measures_window_and_project_without_duplicate_tokens` |
+| `test_fix3_gap4_codex_explicit_close_recovers_pre_fix_marker` | `test_codex_explicit_close_recovers_pre_fix_marker` |
+| `test_fix5_gap1_resumed_sessions` | `test_resumed_sessions` |
+| `test_fix6_gap3_index_is_private_and_legacy_index_is_ignored` | `test_index_is_private_and_legacy_index_is_ignored` |
+| `test_fix6_gap3_prunes_expired_closed_index_and_preserves_repeat` | `test_prunes_expired_closed_index_and_preserves_repeat` |
+| `test_fix7_gap2_no_home_keeps_start_and_close_markers` | `test_no_home_keeps_start_and_close_markers` |
+| `test_fix7_gap4_prune_race_does_not_discard_new_index` | `test_prune_race_does_not_discard_new_index` |
+| `test_fix7_gap4_prunes_abandoned_open_index` | `test_prunes_abandoned_open_index` |
+| `test_fix4_gap5_codex_limits_days_and_skips_stale_files` | `test_codex_limits_days_and_skips_stale_files` |
+| `test_fix5_gap1_cold_history_warns_and_includes_thread` | `test_cold_history_warns_and_includes_thread` |
+| `test_fix4_gap5_explicit_claude_runtime_overrides_global_codex` | `test_explicit_claude_runtime_overrides_global_codex` |
+| `test_fix3_gap4_opencode_measures_completed_messages_for_project_and_window` | `test_opencode_measures_completed_messages_for_project_and_window` |
+| `test_fix3_gap4_missing_native_source_never_reports_measured_zero` | `test_missing_native_source_never_reports_measured_zero` |
+
+`agent-kits/shared/test_usage_meter_task_states.py` (3)
+
+| Antes | Después |
+|---|---|
+| `test_fix1_gap3_parallel_close_and_start_preserve_both_markers` | `test_parallel_close_and_start_preserve_both_markers` |
+| `test_fix2_gap7_start_reports_unsaved_marker_when_state_locked` | `test_start_reports_unsaved_marker_when_state_locked` |
+| `test_fix2_gap3_meter_handoff_avoids_second_interpreter` | `test_meter_handoff_avoids_second_interpreter` |
+
+`agent-kits/shared/test_work_resume.py` (24)
+
+| Antes | Después |
+|---|---|
+| `test_h48_history_only_failure_injects_no_opaque_line` | `test_history_only_failure_injects_no_opaque_line` |
+| `test_h14_history_only_with_more_than_1_mib_of_ledgers_reinjects_journal` | `test_history_only_with_more_than_1_mib_of_ledgers_reinjects_journal` |
+| `test_h14_history_only_with_two_active_uses_the_initiative_in_progress` | `test_history_only_with_two_active_uses_the_initiative_in_progress` |
+| `test_h14_history_only_never_injects_history_of_a_non_active_initiative` | `test_history_only_never_injects_history_of_a_non_active_initiative` |
+| `test_fix1_b1_escritor_y_lector_del_journal_eligen_la_misma_iniciativa` | `test_escritor_y_lector_del_journal_eligen_la_misma_iniciativa` |
+| `test_fix1_b1_marcador_abierto_manda_en_escritor_y_lector` | `test_marcador_abierto_manda_en_escritor_y_lector` |
+| `test_fix1_c2_la_seleccion_usa_el_lector_acotado_y_no_el_escaneo_completo` | `test_la_seleccion_usa_el_lector_acotado_y_no_el_escaneo_completo` |
+| `test_fix1_d1_usage_state_se_lee_una_vez_por_proceso_si_no_cambia` | `test_usage_state_se_lee_una_vez_por_proceso_si_no_cambia` |
+| `test_fix2_bi1_estado_en_la_tabla_de_cabecera_cuenta` | `test_estado_en_la_tabla_de_cabecera_cuenta` |
+| `test_fix2_bi1_estado_fuera_del_prefijo_no_se_da_por_inactivo` | `test_estado_fuera_del_prefijo_no_se_da_por_inactivo` |
+| `test_fix2_bi2_el_marcador_abierto_manda_aunque_este_al_100` | `test_el_marcador_abierto_manda_aunque_este_al_100` |
+| `test_fix2_bi2_empate_determinista_por_nombre` | `test_empate_determinista_por_nombre` |
+| `test_fix2_bm3_session_y_active_usan_la_misma_instantanea_acotada` | `test_session_y_active_usan_la_misma_instantanea_acotada` |
+| `test_fix2_bm4_solo_se_reinyectan_entradas_con_la_regla_vigente` | `test_solo_se_reinyectan_entradas_con_la_regla_vigente` |
+| `test_fix2_cd_el_tope_de_la_regla_esta_documentado` | `test_el_tope_de_la_regla_esta_documentado` |
+| `test_fix3_a_session_nombra_la_vigente_con_marcador_abierto` | `test_session_nombra_la_vigente_con_marcador_abierto` |
+| `test_fix3_b_la_raiz_del_proyecto_bajo_un_enlace_es_ancla_de_confianza` | `test_la_raiz_del_proyecto_bajo_un_enlace_es_ancla_de_confianza` |
+| `test_fix3_b3_activa_mayor_de_256_kib_se_lee_entera` | `test_activa_mayor_de_256_kib_se_lee_entera` |
+| `test_fix3_b4_listado_recortado_se_avisa` | `test_listado_recortado_se_avisa` |
+| `test_fix3_b5_ledger_con_codificacion_invalida_se_avisa` | `test_ledger_con_codificacion_invalida_se_avisa` |
+| `test_fix3_c1_la_firma_no_atraviesa_una_carpeta_enlazada` | `test_la_firma_no_atraviesa_una_carpeta_enlazada` |
+| `test_fix3_a3_la_retoma_explicita_cita_entradas_sin_regla` | `test_la_retoma_explicita_cita_entradas_sin_regla` |
+| `test_fix3_a4_docs_con_la_regla_real_y_el_campo_del_journal` | `test_docs_con_la_regla_real_y_el_campo_del_journal` |
+| `test_fix3_deuda_de_recover_registrada_en_t21` | `test_deuda_de_recover_registrada_en_el_ledger_de_la_remediacion` |

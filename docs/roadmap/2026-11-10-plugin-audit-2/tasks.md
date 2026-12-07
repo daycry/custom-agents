@@ -1410,6 +1410,9 @@ RED: `agent-kits/shared/test_ledger_archive.py -k fix1` falló con 4 failed: sin
 - **Evidencia tanda A1** (0b3e08c): 190 funciones y 19 ficheros (`test_roadmap_sync`, `test_doctor`, `test_guardrail_check` y los 19 `test_guardrail_fixN`/`_corpus`) renombrados; nodos 3728→3728; `pytest -n 2` 3762 passed, 9 skipped; `rename_only` (AST igual salvo nombres de test, imports y rutas) puro en 21 ficheros, con 2 excepciones explicadas en el mapa (un docstring y una cadena que nombran un test); lint 16→16 avisos; interop y ledger-lint exit 0; IA 1,36 h (medido). Mapa en `testing/renombrado.md`.
 
 RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con AssertionError en `test_renamed_files_and_their_tests_name_no_history` (tanda A1: 156 funciones con nombre histórico y 19 ficheros sin renombrar) en bbe11cf · 2026-12-07.
+- **Evidencia tanda A2**: (3688af3) 226 funciones en 22 ficheros de `agent-kits/` y los 3 `test_journal_fixN` renombrados; 1802 nodos antes y después; `pytest -n 2` 1800 passed, 18 skipped + serie 9 passed; `rename_only` puro salvo un docstring que cita la ruta vieja (explicado en el mapa); lint 16→16 avisos; ledger-lint exit 0; IA 0,31 h (medido). Ya no queda ningún nombre histórico en `agent-kits/`.
+
+RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con AssertionError en `test_renamed_files_and_their_tests_name_no_history` (tanda A2: los ficheros nuevos aún no existen) en 7597cd2 · 2026-12-07.
 
 ## Historial archivado
 
