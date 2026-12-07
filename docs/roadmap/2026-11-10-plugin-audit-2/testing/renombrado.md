@@ -1794,3 +1794,226 @@ Fuera del patrón y sin renombrar (no casan `HISTORY` ni el criterio, que nombra
 |---|---|
 | gap D: profile checkpoints scale with payload groups, not file count | profile checkpoints scale with payload groups, not file count |
 | gap B: a profile write revalidates ownership after preflight | a profile write revalidates ownership after preflight |
+
+## T-45 fix1
+
+Renombrado puro (solo el nombre) de lo que la puerta ampliada caza: etiquetas de hallazgo de revisión o auditoría (`R<n>`, `B<n>`, `N01`, `A22`, `c1`, `d01`, `o1`, `Claude06`, `QA2`, `block22`, `fila14`, `qa_a11y01`), corpus numerados de un intento (`bad6`, `legit7`, `paridad7`, `limite15`, `diferencial12`, `propiedad7`), `CA_14`/`criterio_2`, `intento_3`, `fase_6` y los ficheros `*failclosed7`/`*parity9`/`*scan8`/`*differential7`/`*review_fixes`.
+
+### Ficheros
+
+| Antes | Después |
+|---|---|
+| `tests/test_native_guard_failclosed7.py` | `tests/test_native_guard_clave_del_rol_tras_tool_input_y_evaluador_caido.py` |
+| `tests/test_native_guard_parity9.py` | `tests/test_native_guard_escaneres_del_rol_coinciden.py` |
+| `tests/test_native_guard_scan8.py` | `tests/test_native_guard_escaner_del_rol_sin_tope.py` |
+| `agent-kits/shared/test_guardrail_differential7.py` | `agent-kits/shared/test_guardrail_differential_tokenizador.py` |
+| `agent-kits/shared/test_knowledge_portability_review_fixes.py` | `agent-kits/shared/test_knowledge_portability_git_metadata_and_stage_failures.py` |
+
+### Funciones (177)
+
+| Fichero | Antes | Después |
+|---|---|---|
+| `agent-kits/shared/test_doctor.py` | `test_b45_la_mención_en_negrita_markdown_si_es_un_comando_tecleable` | `test_la_mención_en_negrita_markdown_si_es_un_comando_tecleable` |
+| `agent-kits/shared/test_doctor.py` | `test_r4a10_sin_carpeta_commands_la_fila_lo_dice_y_no_inventa_un_nombre` | `test_sin_carpeta_commands_la_fila_lo_dice_y_no_inventa_un_nombre` |
+| `agent-kits/shared/test_doctor.py` | `test_r4a18_la_fila_dice_de_que_runtime_es_el_espacio_de_nombres` | `test_la_fila_dice_de_que_runtime_es_el_espacio_de_nombres` |
+| `agent-kits/shared/test_doctor.py` | `test_r4a25_una_ruta_con_glob_no_cuenta_como_mencion_de_comando` | `test_una_ruta_con_glob_no_cuenta_como_mencion_de_comando` |
+| `agent-kits/shared/test_doctor.py` | `test_r4a37_una_ruta_relativa_o_del_home_tampoco_es_un_comando` | `test_una_ruta_relativa_o_del_home_tampoco_es_un_comando` |
+| `agent-kits/shared/test_doctor.py` | `test_r4a3_la_nota_al_pie_ya_no_satisface_la_comprobacion` | `test_la_nota_al_pie_ya_no_satisface_la_comprobacion` |
+| `agent-kits/shared/test_git_verification.py` | `test_review_b12_command_boundaries_and_wrapper_clusters_cannot_hide_denial` | `test_command_boundaries_and_wrapper_clusters_cannot_hide_denial` |
+| `agent-kits/shared/test_git_verification.py` | `test_review_b12_quoted_text_and_line_continuation_preserve_permission` | `test_quoted_text_and_line_continuation_preserve_permission` |
+| `agent-kits/shared/test_guardrail_control_c_no_ascii.py` | `test_diferencial13_si_bash_ejecuta_git_con_c_no_ascii_el_guardarrail_deniega` | `test_diferencial_si_bash_ejecuta_git_con_c_no_ascii_el_guardarrail_deniega` |
+| `agent-kits/shared/test_guardrail_delimitacion_ansi_c_y_coste_lineal.py` | `test_diferencial12_si_bash_ejecuta_git_el_guardarrail_deniega` | `test_diferencial_si_bash_ejecuta_git_el_guardarrail_deniega` |
+| `agent-kits/shared/test_guardrail_differential.py` | `test_bad6_el_guardarrail_deniega` | `test_heredocs_interpretes_y_envoltorios_se_deniegan` |
+| `agent-kits/shared/test_guardrail_differential.py` | `test_legit6_el_flujo_normal_sigue_permitido` | `test_heredocs_redirecciones_y_envoltorios_legitimos_siguen_permitidos` |
+| `agent-kits/shared/test_guardrail_differential.py` | `test_paridad6_cada_bad_cambia_el_centinela_en_bash_real` | `test_paridad_cada_heredoc_interprete_o_envoltorio_cambia_el_centinela_en_bash_real` |
+| `agent-kits/shared/test_guardrail_differential7.py` | `test_bad7_el_guardarrail_deniega` | `test_el_corpus_del_tokenizador_se_deniega` |
+| `agent-kits/shared/test_guardrail_differential7.py` | `test_falso_deny_aceptado_7` | `test_falso_deny_aceptado_de_la_linea_que_empieza_por_el_delimitador` |
+| `agent-kits/shared/test_guardrail_differential7.py` | `test_legit7_el_flujo_normal_sigue_permitido` | `test_el_flujo_normal_del_corpus_del_tokenizador_sigue_permitido` |
+| `agent-kits/shared/test_guardrail_differential7.py` | `test_limite7_bash_lo_ejecuta_y_el_guardarrail_no_lo_ve` | `test_limite_del_tokenizador_bash_lo_ejecuta_y_el_guardarrail_no_lo_ve` |
+| `agent-kits/shared/test_guardrail_differential7.py` | `test_paridad7_cada_bad_cambia_el_centinela_en_bash_real` | `test_paridad_cada_forma_del_tokenizador_cambia_el_centinela_en_bash_real` |
+| `agent-kits/shared/test_guardrail_differential7.py` | `test_propiedad7_si_el_guardarrail_permite_bash_no_toca_el_centinela` | `test_propiedad_del_tokenizador_si_el_guardarrail_permite_bash_no_toca_el_centinela` |
+| `agent-kits/shared/test_guardrail_git_en_cualquier_posicion.py` | `test_diferencial16_las_sondas_de_las_lentes_a_y_b_con_bash_real` | `test_diferencial_cada_sonda_que_bash_ejecuta_con_git_se_deniega` |
+| `agent-kits/shared/test_guardrail_git_en_cualquier_posicion.py` | `test_diferencial16_si_bash_ejecuta_git_el_guardarrail_deniega` | `test_diferencial_si_bash_ejecuta_git_el_guardarrail_deniega` |
+| `agent-kits/shared/test_guardrail_git_en_cualquier_posicion.py` | `test_limite16_el_guardarrail_no_ve_estas_formas` | `test_limite_el_guardarrail_no_ve_estas_formas` |
+| `agent-kits/shared/test_guardrail_lectura_opaca_deniega_siempre.py` | `test_diferencial14_si_bash_ejecuta_git_el_guardarrail_deniega` | `test_diferencial_si_bash_ejecuta_git_el_guardarrail_deniega` |
+| `agent-kits/shared/test_guardrail_rama_sin_ambiguedad_de_ruta.py` | `test_diferencial18_si_bash_ejecuta_git_el_guardarrail_deniega_todas_las_formas_malas` | `test_diferencial_si_bash_ejecuta_git_el_guardarrail_deniega_todas_las_formas_malas` |
+| `agent-kits/shared/test_guardrail_rama_sin_ambiguedad_de_ruta.py` | `test_limite18_bash_ejecuta_git_y_el_guardarrail_lo_permite_con_programas_con_shim` | `test_limite_bash_ejecuta_git_y_el_guardarrail_lo_permite_con_programas_con_shim` |
+| `agent-kits/shared/test_guardrail_rama_sin_ambiguedad_de_ruta.py` | `test_limite18_el_guardarrail_no_ve_las_cadenas_de_programas_fuera_de_la_tabla` | `test_limite_el_guardarrail_no_ve_las_cadenas_de_programas_fuera_de_la_tabla` |
+| `agent-kits/shared/test_guardrail_reanclaje_y_rama_por_lista_blanca.py` | `test_diferencial17_si_bash_ejecuta_git_el_guardarrail_deniega` | `test_diferencial_si_bash_ejecuta_git_el_guardarrail_deniega` |
+| `agent-kits/shared/test_guardrail_tabla_de_envoltorios_y_punto_fijo.py` | `test_diferencial15_si_bash_ejecuta_git_el_guardarrail_deniega` | `test_diferencial_si_bash_ejecuta_git_el_guardarrail_deniega` |
+| `agent-kits/shared/test_guardrail_tabla_de_envoltorios_y_punto_fijo.py` | `test_limite15_bash_ejecuta_las_formas_de_llaves_y_parametros` | `test_limite_bash_ejecuta_las_formas_de_llaves_y_parametros` |
+| `agent-kits/shared/test_guardrail_tabla_de_envoltorios_y_punto_fijo.py` | `test_limite15_el_guardarrail_no_ve_la_expansion_en_la_palabra_de_mando` | `test_limite_el_guardarrail_no_ve_la_expansion_en_la_palabra_de_mando` |
+| `agent-kits/shared/test_knowledge_curation.py` | `test_review_b23_b1_does_not_adopt_foreign_record_hardlink` | `test_does_not_adopt_foreign_record_hardlink` |
+| `agent-kits/shared/test_knowledge_curation.py` | `test_review_b23_b1_recovers_record_link_before_staging_cleanup` | `test_recovers_record_link_before_staging_cleanup` |
+| `agent-kits/shared/test_knowledge_curation.py` | `test_review_b23_b3_comparison_alias_is_not_a_destination` | `test_comparison_alias_is_not_a_destination` |
+| `agent-kits/shared/test_knowledge_curation.py` | `test_review_b23_b3_comparison_aliases_reserve_legacy_names` | `test_comparison_aliases_reserve_legacy_names` |
+| `agent-kits/shared/test_knowledge_curation.py` | `test_review_b23_b3_invalid_comparison_aliases_have_no_effect` | `test_invalid_comparison_aliases_have_no_effect` |
+| `agent-kits/shared/test_knowledge_curation.py` | `test_review_b23_b4_invalid_metadata_diagnostics_redact_secrets` | `test_invalid_metadata_diagnostics_redact_secrets` |
+| `agent-kits/shared/test_knowledge_curation.py` | `test_review_d23_d1_apply_does_not_reload_unrelated_completed_history` | `test_apply_does_not_reload_unrelated_completed_history` |
+| `agent-kits/shared/test_knowledge_curation.py` | `test_review_d23_d1_recovery_rejects_misplaced_or_duplicate_intent` | `test_recovery_rejects_misplaced_or_duplicate_intent` |
+| `agent-kits/shared/test_knowledge_schema.py` | `test_CA_14_carpeta_sin_alfanumericos_no_propone_ca` | `test_carpeta_sin_alfanumericos_no_cae_al_prefijo_comun` |
+| `agent-kits/shared/test_knowledge_schema.py` | `test_CA_14_cli_setup_id_prefix_exit_codes` | `test_cli_setup_id_prefix_exit_codes` |
+| `agent-kits/shared/test_knowledge_schema.py` | `test_CA_14_id_prefix_invalido_rechaza_y_no_guarda` | `test_id_prefix_invalido_rechaza_y_no_guarda` |
+| `agent-kits/shared/test_knowledge_schema.py` | `test_CA_14_instalacion_nueva_guarda_el_id_prefix_y_nada_mas` | `test_instalacion_nueva_guarda_el_id_prefix_y_nada_mas` |
+| `agent-kits/shared/test_knowledge_schema.py` | `test_CA_14_preparar_no_escribe_sin_aplicar` | `test_preparar_no_escribe_sin_aplicar` |
+| `agent-kits/shared/test_knowledge_schema.py` | `test_CA_14_propone_el_slug_de_la_carpeta_y_valida_la_forma` | `test_propone_el_slug_de_la_carpeta_y_valida_la_forma` |
+| `agent-kits/shared/test_knowledge_schema.py` | `test_CA_14_sin_taxonomy_json_lo_crea_desde_la_plantilla` | `test_sin_taxonomy_json_lo_crea_desde_la_plantilla` |
+| `agent-kits/shared/test_knowledge_schema.py` | `test_CA_14_taxonomy_ilegible_o_invalida_no_se_pisa` | `test_taxonomy_ilegible_o_invalida_no_se_pisa` |
+| `agent-kits/shared/test_ledger_archive.py` | `test_en_seco_no_escribe_nada_y_propone_solo_el_intento_1` | `test_en_seco_no_escribe_nada_y_propone_solo_el_primer_intento` |
+| `agent-kits/shared/test_native_guardrail.py` | `test_r5_claude_nel_filename_does_not_hide_later_multiedit_target` | `test_claude_nel_filename_does_not_hide_later_multiedit_target` |
+| `agent-kits/shared/test_native_guardrail.py` | `test_r5_nel_filename_does_not_hide_later_patch_target` | `test_nel_filename_does_not_hide_later_patch_target` |
+| `agent-kits/shared/test_native_guardrail.py` | `test_r5_nel_filename_preserved_in_supported_path_schema` | `test_nel_filename_preserved_in_supported_path_schema` |
+| `agent-kits/shared/test_native_guardrail.py` | `test_r6_large_native_heredoc_returns_bounded_decision_after_ready` | `test_large_native_heredoc_returns_bounded_decision_after_ready` |
+| `agent-kits/shared/test_native_guardrail.py` | `test_r6_native_heredoc_keeps_last_literal_closer_and_body_exact` | `test_native_heredoc_keeps_last_literal_closer_and_body_exact` |
+| `agent-kits/shared/test_redact.py` | `test_c1_argumentos_corrientes_no_se_tocan` | `test_argumentos_corrientes_no_se_tocan` |
+| `agent-kits/shared/test_redact.py` | `test_c1_clave_sensible_tras_prefijo_o_guion_bajo_se_redacta` | `test_clave_sensible_tras_prefijo_o_guion_bajo_se_redacta` |
+| `agent-kits/shared/test_redact.py` | `test_c1_curl_usuario_y_clave_se_redacta` | `test_curl_usuario_y_clave_se_redacta` |
+| `agent-kits/shared/test_redact.py` | `test_c1_mysql_clave_pegada_a_p_se_redacta` | `test_mysql_clave_pegada_a_p_se_redacta` |
+| `agent-kits/shared/test_redact.py` | `test_c1_redactar_dos_veces_es_una` | `test_redactar_dos_veces_es_una` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_check_cubre_los_tipos_del_criterio_2` | `test_check_ve_ledger_rancio_reabierto_cierre_olvidado_plan_spec_e_indice` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_A_change_after_preview_invalidates_without_writes` | `test_A_change_after_preview_invalidates_without_writes` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_HEAD_change_after_preview_invalidates_even_if_A_is_unchanged` | `test_HEAD_change_after_preview_invalidates_even_if_A_is_unchanged` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_builtin_only_commits_reviewed_A_and_preserves_exact_B_staging` | `test_builtin_only_commits_reviewed_A_and_preserves_exact_B_staging` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_custom_clean_filter_is_reported_before_projecting_a_commit_blob` | `test_custom_clean_filter_is_reported_before_projecting_a_commit_blob` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_descriptor_metadata_matches_safe_reader` | `test_descriptor_metadata_matches_safe_reader` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_external_diff_and_textconv_are_not_executed_by_reader` | `test_external_diff_and_textconv_are_not_executed_by_reader` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_foreign_staging_in_A_is_conflict_and_not_silently_replaced` | `test_foreign_staging_in_A_is_conflict_and_not_silently_replaced` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_index_change_after_preview_invalidates_even_if_A_is_unchanged` | `test_index_change_after_preview_invalidates_even_if_A_is_unchanged` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_invalid_selections_are_rejected_without_repo_effects` | `test_invalid_selections_are_rejected_without_repo_effects` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_malformed_and_altered_snapshots_are_rejected_readonly` | `test_malformed_and_altered_snapshots_are_rejected_readonly` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_missing_index_returns_explicit_invalid_without_recreating_it` | `test_missing_index_returns_explicit_invalid_without_recreating_it` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_mode_only_foreign_staging_is_conflict_even_when_blob_is_same` | `test_mode_only_foreign_staging_is_conflict_even_when_blob_is_same` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_new_selected_file_requires_explicit_intent_to_add_then_preserves_B` | `test_new_selected_file_requires_explicit_intent_to_add_then_preserves_B` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_non_UTF8_plaintext_patch_keeps_exact_bytes_as_base64_and_SHA` | `test_non_UTF8_plaintext_patch_keeps_exact_bytes_as_base64_and_SHA` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_preview_is_readonly_and_separates_chosen_staged_and_excluded` | `test_preview_is_readonly_and_separates_chosen_staged_and_excluded` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_reader_pins_optional_locks_itself_when_caller_omits_them` | `test_reader_pins_optional_locks_itself_when_caller_omits_them` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_rehashed_snapshot_cannot_hide_other_staged_paths` | `test_rehashed_snapshot_cannot_hide_other_staged_paths` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_replaced_selected_directory_returns_explicit_invalid` | `test_replaced_selected_directory_returns_explicit_invalid` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_selected_deletion_is_reviewed_and_only_commit_preserves_B` | `test_selected_deletion_is_reviewed_and_only_commit_preserves_B` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_selected_hardlink_and_oversize_are_explicit_conflicts` | `test_selected_hardlink_and_oversize_are_explicit_conflicts` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_unselected_FIFO_is_metadata_only` | `test_unselected_FIFO_is_metadata_only` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_unselected_custom_filter_is_not_executed_to_list_other_changes` | `test_unselected_custom_filter_is_not_executed_to_list_other_changes` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_unselected_huge_bodies_are_not_read_by_Python` | `test_unselected_huge_bodies_are_not_read_by_Python` |
+| `agent-kits/shared/test_scope_check_commit_selection.py` | `test_fila14_unselected_parent_redirect_is_metadata_only` | `test_unselected_parent_redirect_is_metadata_only` |
+| `agent-kits/shared/test_usage_meter.py` | `test_b4_con_90s_de_separacion_no_hay_solape` | `test_con_90s_de_separacion_no_hay_solape` |
+| `agent-kits/shared/test_usage_meter.py` | `test_b4_marcadores_encadenados_dentro_de_60s_duplican_solape` | `test_marcadores_encadenados_dentro_de_60s_duplican_solape` |
+| `evals/test_evals.py` | `test_A23_QA4_1_cleanup_diagnostic_and_retained_cwd_use_real_shared_redactor` | `test_cleanup_diagnostic_and_retained_cwd_use_real_shared_redactor` |
+| `evals/test_evals.py` | `test_A23_QA4_1_cleanup_redactor_failure_never_persists_consumer_text` | `test_cleanup_redactor_failure_never_persists_consumer_text` |
+| `skills/knowledge-category-template/scripts/test_category_template.py` | `test_B2_policy_snapshot_supports_declared_backends_without_config_writes` | `test_policy_snapshot_supports_declared_backends_without_config_writes` |
+| `skills/knowledge-category-template/scripts/test_category_template.py` | `test_B2_proposals_work_when_valid_taxonomy_omits_id_prefix` | `test_proposals_work_when_valid_taxonomy_omits_id_prefix` |
+| `skills/knowledge-category-template/scripts/test_category_template.py` | `test_D2_proposals_reuse_the_original_policy_bytes_snapshot` | `test_proposals_reuse_the_original_policy_bytes_snapshot` |
+| `skills/knowledge-services/scripts/test_knowledge_sync.py` | `test_CA_15_aviso_grupo_adaptador_sin_la_funcion_sale_2` | `test_aviso_grupo_adaptador_sin_la_funcion_sale_2` |
+| `skills/knowledge-services/scripts/test_knowledge_sync.py` | `test_CA_15_aviso_grupo_delegado_en_el_adaptador_y_exit_0` | `test_aviso_grupo_delegado_en_el_adaptador_y_exit_0` |
+| `skills/knowledge-services/scripts/test_knowledge_sync.py` | `test_CA_15_aviso_grupo_es_excluyente_con_los_otros_modos` | `test_aviso_grupo_es_excluyente_con_los_otros_modos` |
+| `skills/knowledge-services/scripts/test_knowledge_sync.py` | `test_CA_15_consultar_servidor_sin_avisos_grupo_es_error_de_uso` | `test_consultar_servidor_sin_avisos_grupo_es_error_de_uso` |
+| `skills/knowledge-services/scripts/test_knowledge_sync.py` | `test_CA_15_un_estado_grupo_que_lanza_degrada_a_no_verificado_exit_0` | `test_un_estado_grupo_que_lanza_degrada_a_no_verificado_exit_0` |
+| `skills/knowledge-services/scripts/test_knowledge_sync.py` | `test_la_causa_sanea_bidi_separadores_unicode_y_c1` | `test_la_causa_sanea_bidi_separadores_unicode_y_controles_u0080_a_u009f` |
+| `tests/test_agent_activity_store.py` | `test_a2_codex_mcp_publishes_events_without_replace_retries` | `test_codex_mcp_publishes_events_without_replace_retries` |
+| `tests/test_agent_activity_store.py` | `test_a2_ordinary_tool_events_keep_the_bounded_replace_retries` | `test_ordinary_tool_events_keep_the_bounded_replace_retries` |
+| `tests/test_agent_activity_store.py` | `test_a2_single_attempt_on_a_windows_sharing_violation` | `test_single_attempt_on_a_windows_sharing_violation` |
+| `tests/test_agent_activity_store.py` | `test_c1_prefixed_and_argument_secrets_are_redacted_in_events_and_history` | `test_prefixed_and_argument_secrets_are_redacted_in_events_and_history` |
+| `tests/test_agent_activity_store.py` | `test_c2_patch_summary_keeps_the_trailing_space_and_cr_trim` | `test_patch_summary_keeps_the_trailing_space_and_cr_trim` |
+| `tests/test_agent_activity_store.py` | `test_c2_patch_summary_with_a_long_whitespace_run_is_linear` | `test_patch_summary_with_a_long_whitespace_run_is_linear` |
+| `tests/test_agent_activity_store.py` | `test_d2_burst_of_eight_parallel_tool_events_on_a_full_ring_loses_none` | `test_burst_of_eight_parallel_tool_events_on_a_full_ring_loses_none` |
+| `tests/test_agent_activity_tail.py` | `test_d2_rafaga_sobre_el_anillo_lleno_con_la_espera_REAL_no_pierde_ninguno` | `test_rafaga_sobre_el_anillo_lleno_con_la_espera_REAL_no_pierde_ninguno` |
+| `tests/test_artifact_renderer.py` | `test_Claude06_renderer_references_explicitly_pass_a_json_file_path` | `test_renderer_references_explicitly_pass_a_json_file_path` |
+| `tests/test_audit_briefs.py` | `test_R4_document_marker_is_scoped_to_project_docs` | `test_document_marker_is_scoped_to_project_docs` |
+| `tests/test_audit_briefs.py` | `test_R5_brief_preserves_heading_criteria_and_following_verification` | `test_brief_preserves_heading_criteria_and_following_verification` |
+| `tests/test_audit_briefs.py` | `test_R6_design_paths_retain_related_approved_decisions` | `test_design_paths_retain_related_approved_decisions` |
+| `tests/test_audit_console.py` | `test_r13_dead_driver_is_closed_and_detached_before_resuming` | `test_dead_driver_is_closed_and_detached_before_resuming` |
+| `tests/test_audit_console.py` | `test_r13_failed_turn_allows_a_new_explicit_message` | `test_failed_turn_allows_a_new_explicit_message` |
+| `tests/test_audit_console.py` | `test_r13_verified_idle_poll_recovers_after_transient_monitor_failure` | `test_verified_idle_poll_recovers_after_transient_monitor_failure` |
+| `tests/test_audit_console.py` | `test_r14_long_plan_name_routes_to_the_canonical_directory` | `test_long_plan_name_routes_to_the_canonical_directory` |
+| `tests/test_audit_exports.py` | `test_r18_portable_router_has_a_catalog_matching_delivered_skills` | `test_portable_router_has_a_catalog_matching_delivered_skills` |
+| `tests/test_audit_exports.py` | `test_r19_preflight_rejects_hardlink_before_any_export_is_written` | `test_preflight_rejects_hardlink_before_any_export_is_written` |
+| `tests/test_audit_jira.py` | `test_r20_planned_comment_redacts_recognized_secret` | `test_planned_comment_redacts_recognized_secret` |
+| `tests/test_audit_jira.py` | `test_r22_generated_commands_keep_config_and_state_from_foreign_cwd` | `test_generated_commands_keep_config_and_state_from_foreign_cwd` |
+| `tests/test_audit_jira.py` | `test_r22_nested_invocation_finds_parent_opt_in` | `test_nested_invocation_finds_parent_opt_in` |
+| `tests/test_audit_journal.py` | `test_r23_capability_probe_does_not_write_bytecode_or_leak_global_flag` | `test_capability_probe_does_not_write_bytecode_or_leak_global_flag` |
+| `tests/test_audit_journal.py` | `test_r24_capture_does_not_append_to_hardlinked_gitignore` | `test_capture_does_not_append_to_hardlinked_gitignore` |
+| `tests/test_audit_journal.py` | `test_r24_default_queue_cannot_follow_a_junction` | `test_default_queue_cannot_follow_a_junction` |
+| `tests/test_audit_journal.py` | `test_r24_entry_reader_is_bounded_and_rejects_hardlinks` | `test_entry_reader_is_bounded_and_rejects_hardlinks` |
+| `tests/test_audit_journal.py` | `test_r24_materialization_cannot_follow_journal_parent_junction` | `test_materialization_cannot_follow_journal_parent_junction` |
+| `tests/test_audit_journal.py` | `test_r24_prompt_reader_does_not_follow_a_shared_log` | `test_prompt_reader_does_not_follow_a_shared_log` |
+| `tests/test_audit_journal.py` | `test_r24_unowned_readme_is_preserved_before_materialization` | `test_unowned_readme_is_preserved_before_materialization` |
+| `tests/test_audit_knowledge.py` | `test_r11_staging_excludes_security_reports_without_user_excludes` | `test_staging_excludes_security_reports_without_user_excludes` |
+| `tests/test_audit_knowledge.py` | `test_r12_categoryless_agent_proposal_has_immutable_origin` | `test_categoryless_agent_proposal_has_immutable_origin` |
+| `tests/test_audit_knowledge.py` | `test_r9_replay_revalidates_before_sending` | `test_replay_revalidates_before_sending` |
+| `tests/test_audit_ledger.py` | `test_R16_unicode_inside_fence_cannot_shift_state_mutation` | `test_unicode_inside_fence_cannot_shift_state_mutation` |
+| `tests/test_audit_ledger.py` | `test_R17_archive_preserves_ledger_mode` | `test_archive_preserves_ledger_mode` |
+| `tests/test_audit_ledger.py` | `test_R17_archive_rejects_a_redirected_parent` | `test_archive_rejects_a_redirected_parent` |
+| `tests/test_audit_ledger.py` | `test_R17_archive_rejects_a_successful_interleaved_ledger_update` | `test_archive_rejects_a_successful_interleaved_ledger_update` |
+| `tests/test_audit_ledger.py` | `test_R7_git_quoted_unicode_and_literal_arrow_are_real_paths` | `test_git_quoted_unicode_and_literal_arrow_are_real_paths` |
+| `tests/test_audit_ledger.py` | `test_R8_old_calibration_cannot_close_a_new_initiative_with_same_slug` | `test_old_calibration_cannot_close_a_new_initiative_with_same_slug` |
+| `tests/test_code_context.py` | `test_d01_reuses_source_availability_within_each_query` | `test_reuses_source_availability_within_each_query` |
+| `tests/test_code_context.py` | `test_d01_reuses_unavailable_source_failures` | `test_reuses_unavailable_source_failures` |
+| `tests/test_codex_command_transport.py` | `test_A22_1_documented_native_invocations_resolve_to_packaged_adapters` | `test_documented_native_invocations_resolve_to_packaged_adapters` |
+| `tests/test_codex_command_transport.py` | `test_A22_2_block22_review_header_and_rows_reach_ledger_consumers` | `test_review_header_and_rows_reach_ledger_consumers` |
+| `tests/test_export_interop.py` | `test_review_b23_b2_curator_keeps_service_decisions_without_direct_edit_permissions` | `test_curator_keeps_service_decisions_without_direct_edit_permissions` |
+| `tests/test_hook_network_egress.py` | `test_B23_QA2_1_parser_identity_mutation_does_not_hide_argv` | `test_parser_identity_mutation_does_not_hide_argv` |
+| `tests/test_knowledge_approved_retrieval.py` | `test_a1_compatibility_fallback_is_forwarded_without_new_definition` | `test_compatibility_fallback_is_forwarded_without_new_definition` |
+| `tests/test_knowledge_approved_retrieval.py` | `test_b1_local_reader_rejects_non_scalar_tags_without_changing_full_index` | `test_local_reader_rejects_non_scalar_tags_without_changing_full_index` |
+| `tests/test_knowledge_approved_retrieval.py` | `test_b1_optional_lists_degrade_approved_and_preserve_legacy` | `test_optional_lists_degrade_approved_and_preserve_legacy` |
+| `tests/test_knowledge_approved_retrieval.py` | `test_b2_partial_shared_kit_cli_and_api_fail_closed_without_traceback` | `test_partial_shared_kit_cli_and_api_fail_closed_without_traceback` |
+| `tests/test_knowledge_category_documentation.py` | `test_A2_curator_contract_and_catalog_descriptions_expose_new_fields` | `test_curator_contract_and_catalog_descriptions_expose_new_fields` |
+| `tests/test_knowledge_category_documentation.py` | `test_A3_category_index_links_resolve_to_existing_workflow_headings` | `test_category_index_links_resolve_to_existing_workflow_headings` |
+| `tests/test_memory_local_recovery.py` | `test_N01_restore_preserves_bytes_authority_queries_and_queue_states` | `test_restore_preserves_bytes_authority_queries_and_queue_states` |
+| `tests/test_memory_local_recovery.py` | `test_N02_cache_rebuild_and_readonly_view` | `test_cache_rebuild_and_readonly_view` |
+| `tests/test_memory_local_recovery.py` | `test_N03_cut_before_capture_publish_is_unconfirmed_and_log_recoverable` | `test_cut_before_capture_publish_is_unconfirmed_and_log_recoverable` |
+| `tests/test_memory_local_recovery.py` | `test_N04_confirmed_capture_survives_cut_and_restart_once` | `test_confirmed_capture_survives_cut_and_restart_once` |
+| `tests/test_memory_local_recovery.py` | `test_N05_manifest_failure_visible_then_restored_replay_idempotent` | `test_manifest_failure_visible_then_restored_replay_idempotent` |
+| `tests/test_memory_local_recovery.py` | `test_N06_torn_or_tampered_backup_rejected_before_destination_mutation` | `test_torn_or_tampered_backup_rejected_before_destination_mutation` |
+| `tests/test_memory_local_recovery.py` | `test_N07_candidate_exclusion_legacy_authority_and_collision_after_restore` | `test_candidate_exclusion_legacy_authority_and_collision_after_restore` |
+| `tests/test_memory_local_recovery.py` | `test_N08_view_status_are_readonly_offline_and_missing_outbox_is_degraded` | `test_view_status_are_readonly_offline_and_missing_outbox_is_degraded` |
+| `tests/test_memory_local_recovery.py` | `test_N09_project_scope_private_turn_and_redaction_survive_restore` | `test_project_scope_private_turn_and_redaction_survive_restore` |
+| `tests/test_nemesis_tools.py` | `test_A01_catalog_describes_current_pinned_installer` | `test_catalog_describes_current_pinned_installer` |
+| `tests/test_nemesis_tools.py` | `test_B1_source_python_imports_its_verified_sibling_with_isolation` | `test_source_python_imports_its_verified_sibling_with_isolation` |
+| `tests/test_nemesis_tools.py` | `test_B2_requirements_checkout_is_explicitly_lf` | `test_requirements_checkout_is_explicitly_lf` |
+| `tests/test_nemesis_tools.py` | `test_Claude04_agent_passes_only_explicitly_authorized_tool_names` | `test_agent_passes_only_explicitly_authorized_tool_names` |
+| `tests/test_outcome_evals.py` | `test_b02_cli_redacts_quoted_secret_before_json_serialization` | `test_cli_redacts_quoted_secret_before_json_serialization` |
+| `tests/test_outcome_evals.py` | `test_b02_redaction_collision_cannot_drop_a_variant` | `test_redaction_collision_cannot_drop_a_variant` |
+| `tests/test_outcome_evals.py` | `test_b03_cli_rejects_extreme_negative_metric_without_traceback` | `test_cli_rejects_extreme_negative_metric_without_traceback` |
+| `tests/test_panel_activity_server.py` | `test_d1_history_validation_loads_agent_activity_once_per_request` | `test_history_validation_loads_agent_activity_once_per_request` |
+| `tests/test_panel_inicio_ui.py` | `test_b1_actividad_reanuda_el_sondeo_al_volver_la_pestana` | `test_actividad_reanuda_el_sondeo_al_volver_la_pestana` |
+| `tests/test_panel_inicio_ui.py` | `test_b1_respuesta_llegada_con_la_pestana_oculta_no_detiene_el_sondeo` | `test_respuesta_llegada_con_la_pestana_oculta_no_detiene_el_sondeo` |
+| `tests/test_panel_memoria_ui.py` | `test_aria_label_solo_en_elementos_con_rol_fix_qa_a11y01` | `test_aria_label_solo_en_elementos_con_rol` |
+| `tests/test_panel_server.py` | `test_review_b1_title_budget_marks_projection_partial` | `test_title_budget_marks_projection_partial` |
+| `tests/test_panel_server.py` | `test_review_b1_unknown_task_state_is_explicit` | `test_unknown_task_state_is_explicit` |
+| `tests/test_plan_review_caller.py` | `test_B1_invalid_open_exit_zero_never_starts_server` | `test_invalid_open_exit_zero_never_starts_server` |
+| `tests/test_plan_review_open.py` | `test_B1_resume_validates_real_owner_historical_consumer` | `test_resume_validates_real_owner_historical_consumer` |
+| `tests/test_plan_review_open.py` | `test_B3_json_boundaries_fail_closed` | `test_json_boundaries_fail_closed` |
+| `tests/test_project_pieces.py` | `test_o1_property_uses_full_content_lf_hash_and_detects_modification` | `test_property_uses_full_content_lf_hash_and_detects_modification` |
+| `tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` | `test_non_regression_list_of_intento_3` | `test_non_regression_secrets_stay_redacted` |
+| `tests/test_retired_backends_absent.py` | `test_criterio_1_y_verificacion_de_la_retirada_admiten_la_fixture_historica` | `test_el_criterio_y_la_verificacion_de_la_retirada_admiten_la_fixture_historica` |
+| `tests/test_roadmap_dueno_unico_del_indice_y_cierre_del_ledger.py` | `test_el_ledger_lo_cierra_la_fase_6` | `test_el_ledger_lo_cierra_la_fase_de_cierre` |
+| `tests/test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta.py` | `test_criterio_2_cita_los_tipos_que_cubre_el_test` | `test_el_criterio_de_check_cita_los_tipos_que_cubre_el_test` |
+| `tests/test_token_efficiency_distribution.py` | `test_A1_delegation_transmits_read_rules_and_returns_findings` | `test_delegation_transmits_read_rules_and_returns_findings` |
+| `tests/test_user_handbooks.py` | `test_B1_codex_cli_effort_uses_documented_model_command` | `test_codex_cli_effort_uses_documented_model_command` |
+| `tests/test_user_handbooks.py` | `test_B2_api_contract_is_not_presented_as_response_validation` | `test_api_contract_is_not_presented_as_response_validation` |
+
+### Títulos Node (16)
+
+| Fichero | Antes (prefijo) | Después |
+|---|---|---|
+| `tests/artifact-dom-security.test.mjs` | `Claude-05 Jira JQL keeps label` | `Jira JQL keeps label` |
+| `tests/install-auth.test.mjs` | `B6 canonical system alias` | `canonical system alias` |
+| `tests/install-auth.test.mjs` | `B6 resolving a system alias` | `resolving a system alias` |
+| `tests/install-auth.test.mjs` | `B6 unexpected system alias` | `unexpected system alias` |
+| `tests/installer.test.mjs` | `B5 shared fallback cache` | `shared fallback cache` |
+| `tests/installer.test.mjs` | `Codex command adapters: B01 home A to B` | `Codex command adapters: home A to B` |
+| `tests/installer.test.mjs` | `Codex command adapters: B22-2 direct legacy` | `Codex command adapters: direct legacy` |
+| `tests/installer.test.mjs` | `Chart.js vendorizado (D-A1)` | `Chart.js vendorizado` |
+| `tests/installer.test.mjs` | `B12: ${variant} hard kill` | `${variant} hard kill` |
+| `tests/installer.test.mjs` | `R1 unverified manifest` | `unverified manifest` |
+| `tests/installer.test.mjs` | `R1 install rejects` | `install rejects` |
+| `tests/installer.test.mjs` | `R1 a modified authentic manifest` | `a modified authentic manifest` |
+| `tests/installer.test.mjs` | `R1 authentic receipts` | `authentic receipts` |
+| `tests/installer.test.mjs` | `R2 default complete copy does not` | `default complete copy does not` |
+| `tests/installer.test.mjs` | `R2 default complete copy uninstall` | `default complete copy uninstall` |
+| `tests/installer.test.mjs` | `R3 invalid uninstall scope` | `invalid uninstall scope` |
+
+### Citas actualizadas fuera de su fichero (cambio no puro, explicado)
+
+- `agent-kits/shared/copias.json` (`guardarrail_previo`): cita `tests/test_knowledge_approved_retrieval.py::test_a1_…` → `test_compatibility_fallback_is_forwarded_without_new_definition`.
+- `tests/test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta.py`: la cadena `"def test_check_cubre_los_tipos_del_criterio_2"` que busca el test renombrado.
+- Docstrings de `test_guardrail_case_de_forma_simple_y_ansi_c.py` y `test_guardrail_case_dentro_de_sustituciones.py`, y el `import … as d7` de `test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py`: ruta del corpus renombrado.

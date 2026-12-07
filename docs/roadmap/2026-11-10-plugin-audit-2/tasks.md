@@ -1396,7 +1396,7 @@ RED: `agent-kits/shared/test_ledger_archive.py -k fix1` falló con 4 failed: sin
 - **Tiempo humano**: est. 24h · real —
 - **Tiempo IA (ejec.)**: est. 7h · real — (T-30: 0.48h por 75 funciones)
 - **Dependencias**: T-30
-- **Archivos**: `tests/test_*.py`, `tests/*.test.mjs`, `agent-kits/shared/test_*.py`, `skills/*/scripts/test_*.py`, `docs/agents/CONTRACTS.md`, `scripts/lint_plugin.py`, `docs/roadmap/2026-11-10-plugin-audit-2/testing/{renombrado,prosa}.md` (prosa: nuevo). Añadido en la tanda A1 (citas de ruta de tests renombrados): `agent-kits/shared/guardrail-check.py` (un comentario), `docs/agents/implementer.md`; en la tanda C, `agent-kits/shared/ledger-lint.py` (un docstring); en la tanda A2, `agent-kits/knowledge-curator/test_*.py` (un renombrado; revisión intento 1)
+- **Archivos**: `tests/test_*.py`, `tests/*.test.mjs`, `agent-kits/shared/test_*.py`, `skills/*/scripts/test_*.py`, `docs/agents/CONTRACTS.md`, `scripts/lint_plugin.py`, `docs/roadmap/2026-11-10-plugin-audit-2/testing/{renombrado,prosa}.md` (prosa: nuevo). Añadido en la tanda A1 (citas de ruta de tests renombrados): `agent-kits/shared/guardrail-check.py` (un comentario), `docs/agents/implementer.md`; en la tanda C, `agent-kits/shared/ledger-lint.py` (un docstring); en la tanda A2, `agent-kits/knowledge-curator/test_*.py` (un renombrado; revisión intento 1); en el fix1, `evals/test_evals.py` (la puerta recorre `evals/`) y `agent-kits/shared/copias.json` (cita de ruta)
 - **Runtimes**: Sin diferencia (solo tests y linter); toca `skills/`: puerta común «runtimes».
 - **Verificación**:
   - `python -m pytest --collect-only -q tests agent-kits/shared skills` por tanda → mismos nodos salvo el mapa
@@ -1426,6 +1426,9 @@ RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con Asse
 RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con AssertionError en `test_no_test_file_function_or_node_title_names_its_history` (tanda D: 188 nombres con historia: títulos Node, ficheros .mjs y funciones gap/fix con letra) en 89dadba · 2026-12-07.
 
 RED: `python -m pytest -q tests/test_lint_plugin.py -k reglas_del_repo` falló con AssertionError en `test_un_agente_que_nombra_las_reglas_del_repo_es_error` y `test_ningun_agente_del_repo_nombra_las_reglas_del_repo` en 78e8015 · 2026-12-07.
+- **Evidencia tanda fix1**: (16e738c) 5 ficheros, 177 funciones y 16 títulos Node renombrados por conducta; `HISTORY` por familias (R/B/N/A/C/D/O con número, Claude/QA/block/fila, corpus numerados, `criterio_N`/`CA_N`, `intento_N`, `fase_N`/`phase_N`, `fix_N`, `gap_ab12`, `t45b`, `f4fix2b`, `review_fixes`) sin falsos positivos en `utf8`, `sha256`, `h1`..`h6`, `a11y`, `E2E-01`; `ALLOWED_HISTORY` vacía; citas de CONTRACTS resueltas por fichero (`::`) y por palabra de `-k`; subtests `<ctx>.test` y `suite` (gaps 2 y 3); nodos 15119→15188 (+69 de la puerta); `rename_only` puro en 58 ficheros y 3 citas explicadas; `mjs_titles_only` 3/0; `pytest -n 2` 7002 passed, 39 skipped; en Linux (imagen de CI) puerta 132 passed, `serie` de `test_agent_activity_tail.py` 3/3 en tres pasadas (en Windows cae a ratos por plazo, carga de la máquina) y `node --test tests/*.test.mjs` 577 pass, 0 fail; lint 0 errores y 16 avisos; interop y evals al día; IA 0,69 h (medido).
+
+RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con AssertionError en `test_no_test_file_function_or_node_title_names_its_history` (fix1: 197 nombres con historia: etiquetas de revisión y auditoría, corpus numerados, criterio, intento y fase) en 4d32006 · 2026-12-07.
 
 ## Historial archivado
 
