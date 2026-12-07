@@ -1259,15 +1259,17 @@ TDD n/a: T-36 solo cambia documentos del roadmap (retros, CALIBRATION, estados e
 
 - **Descripción**: La E/S acotada del journal tiene un plazo fijo de 5 s (`journal-io.py`). Si el disco se atasca más en SessionEnd, `journal_io_deadline` sube como `OSError` y `capture_end` lo traga: la sesión pierde su entrada con solo un aviso en stderr. Decidir con el usuario: reintentar, dejarla en la cola con aviso en el SessionStart siguiente, o subir el plazo (en fix8 el plazo de producción NO cambió). **Decisión del usuario (2026-12-07): «Cola + aviso»**: la captura que no se escribe queda en la cola de recuperación del journal (la de `recover`) y el siguiente SessionStart lo dice en su línea del journal; el plazo de 5 s no cambia.
 - **Changelog**: Una sesión cuyo cierre coincide con un disco atascado ya no pierde su entrada del journal sin avisar.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3h · real —
-- **Tiempo IA (ejec.)**: est. 0.8h · real 0.93h (medido)
-- **Archivos**: `agent-kits/shared/journal-capture.py`, `agent-kits/shared/journal-io.py`, `agent-kits/shared/test_journal.py`, `docs/FLOWS.md`, `docs/en/FLOWS.md`. Añadido (nota del implementer): `agent-kits/shared/journal.py` (el `replay` del materializador devuelve el pendiente a la cola y lo dice en `avisos`; `status` lo cuenta). `journal-io.py` sin cambios (el plazo de 5 s no cambia)
+- **Tiempo IA (ejec.)**: est. 0.8h · real 2.31h (medido)
+- **Archivos**: `agent-kits/shared/journal-capture.py`, `agent-kits/shared/journal-io.py`, `agent-kits/shared/test_journal.py`, `docs/FLOWS.md`, `docs/en/FLOWS.md`. Añadido (nota del implementer): `agent-kits/shared/journal.py` (el `replay` del materializador devuelve el pendiente a la cola y lo dice en `avisos`; `status` lo cuenta). `journal-io.py` sin cambios (el plazo de 5 s no cambia). fix1: los mismos ficheros; `outbox.py` sin cambios (`_localizar` se usa por el `GuardedOutbox`)
 - **Verificación**:
   - `pytest -q agent-kits/shared/test_journal.py -k atasco` → `passed` (rojo antes: un fsync que pasa de 5 s pierde la captura sin que `SessionStart` lo diga)
   - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-11-10-plugin-audit-2/tasks.md` → exit 0
 
 - **Evidencia**: commits 683376c (RED) y 0972baf (GREEN; por el índice compartido arrastró los ficheros de T-36, ver 279fdd7). `pytest -q agent-kits/shared/test_journal.py -k atasco` → `9 passed, 216 deselected`; `ledger-lint` → `0 incoherencias · 2 avisos` (exit 0). Suites del journal y hooks: Windows 506 passed, 10 skipped; Linux 515 passed, 1 skipped. Cobertura de las líneas añadidas 65/68 (95,6 %). Detalle: `testing/t39-journal.md`.
+- **Evidencia (fix1)**: RED b87ed29 (13 tests fallan por assert), GREEN 93b4c54. Write-ahead: el pendiente se crea antes de publicar y se borra al publicar; sin comparar cadenas; inválidos a cuarentena `.invalido`; envelope ya en cola → borrado sin aviso; reposición con `budget_ms`/`max_n`. `pytest -n 2 agent-kits/shared/test_journal.py` → `230 passed, 11 skipped`; suites de journal y hooks → `1318 passed, 2 failed` (`test_h29_…` pasa solo: carga; `test_las_suites_tambien_decodifican…`: encoding del test nuevo, corregido; queda solo `test_export_cases.py`, ajeno). Diff 95/95 líneas (100 %); gate por fichero 81,7/79,4 % (deuda fila 8). Camino feliz +7,1 ms (mediana Windows). Tiempo IA: 0,93 h del intento inicial + 1,38 h de fix1, medido. Detalle: `testing/t39-fix1.md`.
+- **Runtimes**: Claude: el lanzador mata al hijo a 0,8 s (4,3 s como máximo); Codex: a 2,2 s; OpenCode: 8 s. En los tres el pendiente ya existe antes de la E/S lenta: sobrevive al kill o al plazo de 5 s y el SessionStart siguiente lo repone y avisa.
 
 **Criterios de aceptación**
 - [x] Un atasco de E/S de más de 5 s en SessionEnd no pierde la captura: queda en la cola o se reintenta. (`.claude/session-prompts-pendiente-<event_id>.json`, sin fsync; `replay` lo devuelve a la outbox, idempotente por `event_id`)
@@ -1276,6 +1278,9 @@ TDD n/a: T-36 solo cambia documentos del roadmap (retros, CALIBRATION, estados e
 
 
 RED: `agent-kits/shared/test_journal.py -k atasco` falló con 4 failed: sin captura pendiente tras el atasco, SessionStart sin aviso en la linea Journal, status sin aviso · 2026-12-07.
+
+
+RED: `agent-kits/shared/test_journal.py (fix1, 13 tests: write-ahead, cola inicializada, cuarentena, envelope publicado, presupuesto)` falló con 13 failed por AssertionError en b87ed29: sin pendiente tras fallo con la cola ya inicializada, pendiente inexistente durante la E/S, invalidos aceptados, aviso de vuelta falso, reposicion sin presupuesto · 2026-12-07.
 
 ### T-42 — El plugin mantiene el roadmap al día por sí mismo (decidido por el usuario el 2026-11-26)
 
