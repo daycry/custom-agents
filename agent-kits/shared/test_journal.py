@@ -3515,3 +3515,105 @@ def test_una_inicializacion_que_pasa_de_medio_segundo_agota_el_tope_con_unsafe_s
     with pytest.raises(ValueError, match="unsafe_state"):
         JIO.read_settled(f)
 
+
+
+# ------------------------------------------------------------------ atasco de E/S en SessionEnd: cola + aviso (plugin-audit-2)
+# Decisión del usuario (2026-12-07): la captura que no se escribe por un atasco de E/S queda en la cola de recuperación del
+# journal y el SessionStart siguiente lo dice en su línea del journal. El plazo de producción (5 s) no cambia. El atasco se
+# simula: el fsync avanza un reloj inyectado 6 s, sin esperar de verdad.
+
+@contextlib.contextmanager
+def _atasco_de_fsync(monkeypatch, segundos=6.0):
+    avance = [0.0]
+    real_monotonic, real_fsync = time.monotonic, os.fsync
+
+    def lento(fd):
+        avance[0] += segundos
+        return real_fsync(fd)
+    with monkeypatch.context() as m:
+        m.delenv("CUSTOM_AGENTS_JOURNAL_IO_DEADLINE_SCALE", raising=False)
+        m.setattr(time, "monotonic", lambda: real_monotonic() + avance[0])
+        m.setattr(os, "fsync", lento)
+        yield
+
+
+def _pendientes_de_captura(proj):
+    d = proj / ".claude"
+    return sorted(f for f in os.listdir(d) if f.startswith("session-prompts-pendiente-")) if d.is_dir() else []
+
+
+def _cierre_atascado(proj, monkeypatch, sid="atascada"):
+    with _atasco_de_fsync(monkeypatch):
+        assert journal.capture_end(str(proj), session_end_payload(proj, sid=sid)) is None
+    return sid
+
+
+def test_un_atasco_de_e_s_en_session_end_deja_la_captura_pendiente_en_vez_de_perderla(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _cierre_atascado(proj, monkeypatch)
+    assert outbox_pendientes(proj) == []                  # el envelope no llegó a la outbox...
+    assert len(_pendientes_de_captura(proj)) == 1         # ...pero la captura no se perdió
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert r["materializados"] == 1, r
+    assert [e["session_id"] for e in journal.entradas(str(proj))] == ["atascada"]
+    assert _pendientes_de_captura(proj) == []
+
+
+def test_tras_un_atasco_de_e_s_el_arranque_siguiente_lo_dice_en_la_linea_del_journal(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _cierre_atascado(proj, monkeypatch)
+    spec_sc = importlib.util.spec_from_file_location("session_context_atasco", os.path.join(ROOT, "hooks", "session-context.py"))
+    sc = importlib.util.module_from_spec(spec_sc)
+    spec_sc.loader.exec_module(sc)
+    texto = json.loads(sc.compose({"source": "startup", "session_id": "nueva"}, root=str(proj)))
+    lineas = [ln for ln in texto["hookSpecificOutput"]["additionalContext"].splitlines() if ln.startswith("Journal")]
+    assert len(lineas) == 1 and "atasco de E/S" in lineas[0], lineas
+    assert str(tmp_path) not in lineas[0] and "atascada" not in lineas[0]      # sin rutas ni identificadores
+    segundo = sc.compose({"source": "startup", "session_id": "otra"}, root=str(proj))
+    assert "atasco de E/S" not in segundo                                       # ya materializada: el aviso desaparece
+
+
+def test_una_captura_pendiente_por_atasco_no_se_duplica_si_session_end_luego_escribe(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _cierre_atascado(proj, monkeypatch)
+    assert len(_pendientes_de_captura(proj)) == 1
+    assert journal.capture_end(str(proj), session_end_payload(proj, sid="atascada"))    # el mismo cierre, ya sin atasco
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert r["materializados"] == 1, r
+    assert len(journal.entradas(str(proj))) == 1 and _pendientes_de_captura(proj) == []
+    assert outbox_pendientes(proj, "done") and outbox_pendientes(proj) == []
+
+
+def test_con_la_cola_aun_en_atasco_la_captura_pendiente_se_conserva_y_se_avisa(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _cierre_atascado(proj, monkeypatch)
+    real = journal._outbox_mod()
+
+    class Atascada:
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def escribir(self, *a, **k):
+            raise ValueError("journal_io_deadline")
+    monkeypatch.setattr(journal, "_outbox_mod", lambda: Atascada())
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert any("atasco de E/S" in a and "pendiente" in a for a in r["avisos"]), r["avisos"]
+    assert len(_pendientes_de_captura(proj)) == 1
+    st = journal.status(str(proj))
+    assert any("atasco de E/S" in a for a in st["avisos"]), st["avisos"]
+
+
+def test_una_captura_pendiente_ajena_o_corrupta_por_atasco_se_ignora_sin_borrarla(tmp_path):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    for nombre, cuerpo in (("session-prompts-pendiente-zzzz.json", "{}"),
+                           ("session-prompts-pendiente-0123456789abcdef.json", "no es json"),
+                           ("session-prompts-pendiente-fedcba9876543210.json", json.dumps({"event_id": "0000000000000000"}))):
+        (proj / ".claude" / nombre).write_text(cuerpo, encoding="utf-8")
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert r["materializados"] == 0 and not any("atasco" in a for a in r["avisos"]), r
+    assert len(_pendientes_de_captura(proj)) == 3
+
+
+def test_ante_un_atasco_el_plazo_de_produccion_de_la_e_s_del_journal_sigue_en_5_s(monkeypatch):
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    assert journal._capture_mod.JIO.deadline_seconds() == 5.0
