@@ -284,7 +284,7 @@ def _git(root, *args):
 
 def _version_git():
     try:
-        salida = subprocess.run(["git", "version"], capture_output=True, text=True).stdout
+        salida = subprocess.run(["git", "version"], capture_output=True, text=True, encoding="utf-8").stdout
     except OSError:
         return None
     m = re.search(r"(\d+)\.(\d+)", salida)
@@ -1170,7 +1170,7 @@ def test_git_figures_ignore_attributes_thresholds_submodule_and_environment_sett
     (root / "d.dat").write_text("x\ny\n", encoding="utf-8")
     _git(root, "add", "n.txt", "d.dat")
     _git(root, "commit", "-q", "-m", "T-01 (demo): base")
-    base = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    base = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
     _commit_gitlink(root, base, "T-01 (demo): submódulo")
     (root / "n.txt").write_text("a\nB\nc\n", encoding="utf-8")
     (root / "d.dat").write_text("x\ny\nz\n", encoding="utf-8")
