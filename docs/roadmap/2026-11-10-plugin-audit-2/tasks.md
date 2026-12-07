@@ -84,7 +84,7 @@ Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +2
 - **Tiempo IA (ejec.)**: est. 0.7h · real 0.4h (estimado)
 - **Archivos**: `agents/implementer.md`, `agents/qa.md`, `tests/test_agent_tools_skill.py` (nuevo), `tests/test_export_interop.py`, `tests/test_f4fix2_misc.py` (fix1), `docs/{,en/}TOKEN-EFFICIENCY.md` (el commit `14adaca` publica ahí el tamaño de implementer y el ahorro de la vía rápida; fix1, gap 8), `docs/agents/implementer.md`, `docs/agents/qa.md`, `evals/cases/agent-implementer.json`, `interop/**` (regenerado)
 - **Evidencia**: GREEN: `tests/test_agent_tools_skill.py` → `12 passed` (recorre `agents/*.md`; implementer y qa llevan ahora la ruta `skills/<x>/SKILL.md` de cada skill que ordenan invocar); `Skill` NO se añade a `tools:` (el criterio no depende de ella). Puertas de runtimes: `export-interop.py --check` → `88 ficheros al día`; `pytest -q` de las 5 suites de la cabecera + `test_agent_tools_skill.py` → `112 passed`; `node --test` opencode-plugin, codex-native-install y hook-runtime → verde; `installer.test.mjs` no termina en Windows en 900 s (carga de la máquina): verificado en Linux (`python:3.11-slim`, Node 22, HEAD `14adaca`): `node --test --test-concurrency=2 tests/*.test.mjs` → `tests 537 · pass 512 · fail 0` (incluye `installer.test.mjs`, `opencode-plugin`, `codex-native-install`, `hook-runtime`).
-- **Pendiente (usuario)**: M-A (sesión real de Claude Code): comprobar si un agente sin `Skill` en `tools:` puede invocar una skill; en Codex y OpenCode, que sigue la skill leyendo `skills/tdd/SKILL.md` por su ruta. Hasta entonces el 2.º criterio queda sin marcar y la tarea `en-progreso`.
+- **M-A (antes pendiente del usuario)**: hecho en Claude Code el 2026-12-07 (línea M-A, abajo); la parte de Codex y OpenCode queda como deuda aceptada en la revisión intento 1 de T-45/T-02.
 - **Runtimes**: Claude: `Skill` en `tools:` opcional; Codex: agente sin `tools`, skill por `$custom-agents:X` (`docs/INTEROP.md:79`); OpenCode: `skill: allow` fijo (`scripts/export-interop.py:589`). La ruta del `SKILL.md` vale en los tres.
 - **Verificación**:
   - `pytest -q tests/test_agent_tools_skill.py` → `passed` (rojo antes: implementer y qa nombran skills sin ruta del `SKILL.md`)
@@ -1135,6 +1135,7 @@ RED (fix4): 15 tests nuevos fallaron por assert contra 8ed3768 (homes con 2-4 se
 RED (fix5): 8 tests nuevos fallaron por assert contra f6ba9c3 (clon parcial con HEAD ausente ejecuta `core.sshCommand`, propio y ajeno; `safe.directory` de sistema con `GIT_CONFIG_NOSYSTEM`; MSYS con 2+ barras; versión no reconocible como antigua) · 2026-12-07 (b00018b).
 
 - **Bloque archivado** «Fix5 (2026-12-07): GREEN 2b6cb3e, fb26a7» — LITERAL (bytes sin cambios) en [execution-history.md](execution-history.md) · SHA-256 `86ee5f86992b5245dacc49a5ccb24a600ecd9f8be9c0319e33ffc12a5c50576b`. Tarea cerrada.
+- **Corrección posterior (2026-12-07, orquestador)**: `6e82670` añade `encoding="utf-8"` a 2 `subprocess.run` en modo texto de `test_export_cases.py` (`test_console_encoding::test_las_suites_tambien_decodifican_a_sus_hijos_como_utf8` estaba rojo desde `2b6cb3e`); `834 passed`.
 
 ### T-33 — Fusionar los modos lite y subagentes (3.5)
 
@@ -1238,7 +1239,7 @@ RED: `tests/test_merged_pieces_keep_their_content.py` (5 tests) falló: las piez
 - [x] Las 7 restantes tienen una retro agrupada o una exención firmada por el usuario.
 - [x] Cada estado rancio se actualiza o queda con una nota fechada de por qué sigue abierto.
 TDD n/a: T-36 solo cambia documentos del roadmap (retros, CALIBRATION, estados e índice); no hay código que probar · 2026-12-07.
-- **Evidencia** (2026-12-07, orquestador; causas de las retros derivadas del ledger, sin entrevista por el objetivo del usuario): `kwipu-metadata`, `session-visibility` y `knowledge-verification` con `retro.md`, fila `(estimado)` y `retro-gate --sync` (índice `cerrada`); `plugin-audit-remediation` ya tenía retro, fila y release v3.3.0. Retro agrupada `docs/roadmap/RETRO-2026-12-07-agrupada.md` para second-brain-foundation, token-efficiency, user-handbooks, npm-payload, audit-remediation, external-session-discovery y nemesis-remediation (+ opencode-reader-fixes), con `retro.md` mínimo y fila cada una; ninguna calibra (sin `generacion:` ni horas reales; mediana sin cambios, 531798.5 con 6 muestras). Estados rancios: los movidos por T-42 (`ac32b0e`) y además spec de audit-remediation → `implementada`, spec de second-brain-foundation con `estado` y nota fechada, fila del índice de opencode-reader-fixes y notas en project-specialization y catalog-capabilities. `retro-gate` exit 0 en las 12; `ledger-lint` exit 0 en las 12; `roadmap-sync --check` 0 desfases (25 retros abiertas anteriores al 2026-10-31, fuera de alcance); `build_dashboard --json` 0 contradicciones. Ramas sin borrar (propuesta del orquestador): `fix/graphiti-add-memory-uuid`, `feature/sdd-proporcional`, `feature/project-dashboard`, `docs/guia-stack-conocimiento` → archivar con etiqueta; `docs/model-routing-discovery-2e32c1` se conserva. Commits: el trabajo entró en `0972baf` (índice compartido con el GREEN de T-39) y se traza en `279fdd7`.
+- **Bloque archivado** «- Evidencia (2026-12-07, orquestador; ca» — LITERAL (bytes sin cambios) en [execution-history.md](execution-history.md) · SHA-256 `978bfc3aa4602434da4dc0ea925de52c9acb463343073663b685f812a88d745f`. Tarea cerrada.
 
 ### T-37 — Candidatos de memoria sin curar
 
@@ -1257,7 +1258,7 @@ TDD n/a: T-36 solo cambia documentos del roadmap (retros, CALIBRATION, estados e
 **Criterios de aceptación**
 - [x] Cada candidato tiene decisión escrita.
 - [x] El índice `docs/knowledge/README.md` incluye los aprobados.
-- **Evidencia** (2026-12-07; `docs/knowledge/` es local y no se versiona): dos pasadas de `knowledge-curator` (opus). Había 12 candidatos, no 6. Se aprobaron 8 (GOT-025..027 y ADR-025..029) y 4 quedaron «pide cambios» con motivo y pregunta para el usuario en `needs_changes/` (panel D-A1, panel I-10, prefiltro de ADR-023 y revisión de ADR-007). En la segunda pasada se aprobó custom-agents.ADR-030 (Kairos sustituye a Kwipu y Graphiti; sucesor de ADR-020 y ADR-021). `curator-gate.py` y `knowledge-curation.py apply` dieron exit 0 en los 9 aprobados; `ls docs/knowledge/candidates/pending | wc -l` → 0. PAT-001, PAT-002, GOT-013 y LES-018..020 citan Kwipu o Graphiti y siguen vigentes: se anotan en el índice. `docs/knowledge/README.md` pasa a +24 filas; `knowledge-index.py` exit 0.
+- **Bloque archivado** «- Evidencia (2026-12-07; docs/knowledge/» — LITERAL (bytes sin cambios) en [execution-history.md](execution-history.md) · SHA-256 `38a8979f590a6e535e24f52ccb25476f3347d1d13f229d392372fff2ba322ccc`. Tarea cerrada.
 TDD n/a: T-37 solo cura memoria local (`docs/knowledge/`, no versionada); no hay código que probar · 2026-12-07.
 
 ### T-39 — Captura de SessionEnd que no se pierde sin aviso ante un atasco de E/S (hallazgo de la revisión 8, gap 15)
@@ -1395,7 +1396,7 @@ RED: `agent-kits/shared/test_ledger_archive.py -k fix1` falló con 4 failed: sin
 - **Tiempo humano**: est. 24h · real —
 - **Tiempo IA (ejec.)**: est. 7h · real — (T-30: 0.48h por 75 funciones)
 - **Dependencias**: T-30
-- **Archivos**: `tests/test_*.py`, `tests/*.test.mjs`, `agent-kits/shared/test_*.py`, `skills/*/scripts/test_*.py`, `docs/agents/CONTRACTS.md`, `scripts/lint_plugin.py`, `docs/roadmap/2026-11-10-plugin-audit-2/testing/{renombrado,prosa}.md` (prosa: nuevo). Añadido en la tanda A1 (citas de ruta de tests renombrados): `agent-kits/shared/guardrail-check.py` (un comentario), `docs/agents/implementer.md`; en la tanda C, `agent-kits/shared/ledger-lint.py` (un docstring)
+- **Archivos**: `tests/test_*.py`, `tests/*.test.mjs`, `agent-kits/shared/test_*.py`, `skills/*/scripts/test_*.py`, `docs/agents/CONTRACTS.md`, `scripts/lint_plugin.py`, `docs/roadmap/2026-11-10-plugin-audit-2/testing/{renombrado,prosa}.md` (prosa: nuevo). Añadido en la tanda A1 (citas de ruta de tests renombrados): `agent-kits/shared/guardrail-check.py` (un comentario), `docs/agents/implementer.md`; en la tanda C, `agent-kits/shared/ledger-lint.py` (un docstring); en la tanda A2, `agent-kits/knowledge-curator/test_*.py` (un renombrado; revisión intento 1)
 - **Runtimes**: Sin diferencia (solo tests y linter); toca `skills/`: puerta común «runtimes».
 - **Verificación**:
   - `python -m pytest --collect-only -q tests agent-kits/shared skills` por tanda → mismos nodos salvo el mapa
@@ -1539,3 +1540,22 @@ Lentes: A+B+C (Opus, contexto fresco; C la lanza el orquestador: el diff crea, v
 | 2 | Minor | Un pendiente con JSON válido y `schema_version` no hashable lanzaba `TypeError` en `_validar_envelope`: `status` rompía «nunca lanza» y `replay` no drenaba mientras existiera (B y C; CWE-754/20, reproducido) | T-39 | corregido (orquestador, 2026-12-07; RED e91632b, GREEN 63fb942) | `agent-kits/shared/journal.py:404,679` |
 | 3 | Minor | Tras la fila 1, el criterio 2 seguía prometiendo que el siguiente SessionStart lo dice, sin la ventana de 5 s (A) | T-39 | corregido (orquestador, 2026-12-07; matiz en la Evidencia de la revisión intento 2, sin alterar el criterio aprobado) | `tasks.md` (T-39, Evidencia) |
 | 4 | Minor | El ledger no tenía línea `RED:` ni Evidencia de la corrección del orquestador (`e91632b` → `63fb942`) con `tdd: true` (A) | T-39 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (T-39) |
+
+## Revisión de dos lentes — intento 1: Fase 6 (T-45) y Fase 1 (T-02) — renombrado por conducta, puerta general de nombres, prosa al linter y M-A en sesión real (T-02, T-45)
+
+Lentes: A+B (Opus, contexto fresco). `review-lens-select --base 19bce3d` da C y D `true` solo por la RUTA de ficheros de test renombrados (`install-auth.test.mjs`, `test_session_context.py`, `test_progress_report.py`…). El orquestador no las lanza: fuera de los tests, el diff solo cambia una comprobación del linter (subcadena sobre `agents/*.md`), comentarios y docstrings. B midió la puerta: 63 tests en 7,17 s. Diff de T-45: `bbe11cf..a0b5566` (sin los commits de T-39/T-37, ya revisados), más `2609610`. De T-02, `43bc9ae`. Extra de T-32: `6e82670`. Criterio 1 de T-45 ✓: `rename_only` es puro en las 5 tandas (A1 21, A2 24, B 28, C 35, D 10 ficheros) salvo las citas explicadas en el mapa, y `mjs_titles_only` da 16 ficheros solo con títulos y 2 excepciones conocidas. Criterios 3, 4 y 5 ✓. El único test borrado lo cubre exactamente la comprobación 12 de `lint_plugin.py`, que corre en `ci.yml`, `headless.yml` y `release.py`. `scope-check --base b87ed29` → exit 0, sin criterios alterados. TDD: `RED:` en cada tanda. T-02 ✓ (criterio 2, M-A en Claude Code). Resultado: 0 Critical, 1 Important (A y B), 7 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | El criterio 2 se dio por cumplido por la letra de `HISTORY`. Quedan nombres con historia: 5 ficheros que conservan el número de su fix o intento (`*failclosed7`, `*parity9`, `*scan8`, `*differential7`, `*review_fixes`); unas 162 funciones con etiqueta de hallazgo o criterio (`test_r13_…`, `test_R5_…`, `test_N01_…`, `review_b23_b2`, `intento_3`); y 15 títulos Node (`'R1 …'`, `B6`). Además, `HISTORY` no caza `R<n>`, `intento_<n>`, `fix_12`, `gap_ab12`, `fase_3`, `phase_2`, `t45b` ni `f4fix2b` (A y B) | T-45 | pendiente (fix1 de T-45) | `tests/test_test_names_by_behaviour.py:23`; `tests/test_native_guard_failclosed7.py:1`; `tests/test_audit_console.py:15`; `tests/installer.test.mjs:3560` |
+| 2 | Minor | Las citas de CONTRACTS solo comprueban que existan los nombres `test_*`. Una palabra de `-k` que no empieza por `test_` no se busca, y `ruta.py::test_x` se da por buena si `test_x` existe en cualquier fichero. Si un selector deja de recoger nodos, la puerta no lo ve (latente; B) | T-45 | pendiente (fix1 de T-45) | `tests/test_test_names_by_behaviour.py:148,160` |
+| 3 | Minor | `NODE_TITLE_CALL` excluye `x.test(` y `suite(`: los subtests `t.test('…')` de node:test no se revisan (latente; B) | T-45 | pendiente (fix1 de T-45) | `tests/test_test_names_by_behaviour.py:40` |
+| 4 | Minor | Las evidencias de la tanda D (`tasks.md`, `testing/prosa.md`, sección D de `renombrado.md`) estaban sin comitear al revisar (A) | T-45 | corregido (orquestador, 2026-12-07; `2609610`) | `git show 2609610` |
+| 5 | Minor | `Archivos` no declaraba `agent-kits/knowledge-curator/test_*.py`, renombrado en `3688af3` (A) | T-45 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (T-45, Archivos) |
+| 6 | Minor | La línea «Pendiente (usuario)» de T-02 seguía diciendo `en-progreso` y el criterio sin marcar (A) | T-02 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (T-02) |
+| 7 | Minor | La Verificación 4 de T-02 pide también la lectura en Codex y OpenCode. No se ejecutó (solo Opus trabaja desde el 2026-11-26); la sustituye `test_export_interop -k skill` (A) | T-02 | deuda aceptada (criterio de cierre del usuario, 2026-11-20); queda como pregunta al usuario al cierre | `tasks.md` (T-02, línea M-A) |
+| 8 | Minor | `6e82670` corrige u
+
+**Veredicto del plugin**: gaps (T-45)
+
+n test de T-32 (`completado`) sin dejar línea en su ledger (A) | T-32 | corregido (orquestador, 2026-12-07; en el commit de esta traza) | `tasks.md` (T-32, Corrección posterior) |
