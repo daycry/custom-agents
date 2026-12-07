@@ -137,7 +137,7 @@ test('a native move out of docs preserves the deleted source notification', asyn
   } finally { await cleanup?.(); rmSync(dir,{recursive:true,force:true}); }
 });
 
-test('the cached context is invalidated by its signature, not by events (H-46)', async () => {
+test('the cached context is invalidated by its signature, not by events', async () => {
   const dir = project(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, `import fs from 'node:fs';
@@ -481,7 +481,7 @@ for (const [titulo, preparar] of [
   ['with sesion.actividad false', dir => writeFileSync(join(dir, '.claude', 'dev.json'), JSON.stringify({ sesion: { actividad: false } }))],
   ['with sesion absent', dir => writeFileSync(join(dir, '.claude', 'dev.json'), '{}')],
 ]) {
-  test('fix15 gap 13: activity events launch no handler ' + titulo, async () => {
+  test('activity events launch no handler ' + titulo, async () => {
     const dir = project(); let cleanup;
     try {
       preparar(dir);
@@ -499,7 +499,7 @@ for (const [titulo, preparar] of [
   });
 }
 
-test('fix15 gap 13: with sesion.actividad true the activity handler is launched for events and tool calls', async () => {
+test('with sesion.actividad true the activity handler is launched for events and tool calls', async () => {
   const dir = projectActividad(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, traza());
@@ -675,7 +675,7 @@ async function runFlowTurn(ctx, dir, sessionID, captured) {
   await until(() => lineas('captures.log') >= captured && lineas('captures.exit') >= captured, 120000);
 }
 
-test('f4fix1 gap 3: the context survives real turn events when what it quotes did not change', async () => {
+test('the context survives real turn events when what it quotes did not change', async () => {
   const dir = project(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, flowLauncher);
@@ -700,7 +700,7 @@ test('f4fix1 gap 3: the context survives real turn events when what it quotes di
   } finally { await cleanup?.(); rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('f4fix1 gap 11: a delegated session does not evict the parent context', async () => {
+test('a delegated session does not evict the parent context', async () => {
   const dir = project(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, flowLauncher);
@@ -716,7 +716,7 @@ test('f4fix1 gap 11: a delegated session does not evict the parent context', asy
   } finally { await cleanup?.(); rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('f4fix1 gap 10: a medium project tree still yields a reusable signature', async () => {
+test('a medium project tree still yields a reusable signature', async () => {
   const dir = project(); let cleanup;
   try {
     mkdirSync(join(dir, 'docs', 'knowledge', 'adr'), { recursive: true });
@@ -747,7 +747,7 @@ const countLauncher = `import fs from 'node:fs';
 const ask = async (ctx, sessionID = 'f2') => { const event = { sessionID, system: [] }; await ctx.hooks.get('session.context')(event); return event.system[0].text; };
 const runs = dir => Number(readFileSync(join(dir, 'runs'), 'utf8'));
 
-test('f4fix2 gap 6: a cache hit still drains a non-empty outbox, in the background', async () => {
+test('a cache hit still drains a non-empty outbox, in the background', async () => {
   const dir = project(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, countLauncher);
@@ -767,7 +767,7 @@ test('f4fix2 gap 6: a cache hit still drains a non-empty outbox, in the backgrou
   } finally { await cleanup?.(); rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('f4fix2 gap 7: the transient replay notice is not cached and the cost markers sign as present or absent', async () => {
+test('the transient replay notice is not cached and the cost markers sign as present or absent', async () => {
   const dir = project(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, countLauncher);
@@ -792,7 +792,7 @@ test('f4fix2 gap 7: the transient replay notice is not cached and the cost marke
   } finally { await cleanup?.(); rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('f4fix2 gaps 8 and 9: deep testing/ evidence and the confluence marker do not disable or invalidate the cache', async () => {
+test('deep testing/ evidence and the confluence marker do not disable or invalidate the cache', async () => {
   const dir = project(); let cleanup;
   try {
     const deep = join(dir, 'docs', 'roadmap', 'x', 'testing', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i');

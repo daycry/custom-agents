@@ -26,7 +26,7 @@ function contarRealpath() {
 
 // fix10 (gap 2, punto 2): la ruta real de la ubicacion YA NO se fija al cargar (un fallo pasajero de `realpath` en `setup` la dejaba
 // como `resolve()` para siempre y la sesion propia salia ajena): `setup` no la resuelve y pasa por la misma cache que el resto.
-test('la ubicacion del plugin no se canoniza al cargar: pasa por la cache como las demas rutas (fix10)', async () => {
+test('la ubicacion del plugin no se canoniza al cargar: pasa por la cache como las demas rutas', async () => {
   const directory = ownedProject();
   const medida = contarRealpath();
   const ctx = opencodeContext(directory);

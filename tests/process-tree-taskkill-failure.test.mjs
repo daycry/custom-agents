@@ -19,7 +19,7 @@ function barrido(deps,opciones) {
   return Buffer.from(b64,'base64').toString('utf16le')
 }
 
-test('Windows (fix24, gap 15): taskkill falla y la raiz ya murio -> el barrido va con rootAlive=false y un tope de fecha',{skip:!win && 'el barrido CIM es de Windows'},()=>{
+test('Windows: taskkill falla y la raiz ya murio -> el barrido va con rootAlive=false y un tope de fecha',{skip:!win && 'el barrido CIM es de Windows'},()=>{
   let mirada=0
   const script=barrido({spawnSync:()=>({status:1}),alive:()=>++mirada===1},{until:0,rootAlive:true})
   assert.match(script,/\$rootAlive=\$false/,'la raiz que ya no esta viva no se trata como raiz viva (su pid puede ser de un ajeno)')
@@ -27,7 +27,7 @@ test('Windows (fix24, gap 15): taskkill falla y la raiz ya murio -> el barrido v
   assert.ok(until>Date.now()-60000,'tope de fecha = el instante del fallo (nada creado despues pertenece a la raiz)')
 })
 
-test('Windows (fix24, gap 15): taskkill falla y la raiz sigue viva -> el barrido conserva rootAlive=true',{skip:!win && 'el barrido CIM es de Windows'},()=>{
+test('Windows: taskkill falla y la raiz sigue viva -> el barrido conserva rootAlive=true',{skip:!win && 'el barrido CIM es de Windows'},()=>{
   const script=barrido({spawnSync:()=>({status:1}),alive:()=>true},{until:0,rootAlive:true})
   assert.match(script,/\$rootAlive=\$true/)
 })

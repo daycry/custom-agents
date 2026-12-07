@@ -360,7 +360,7 @@ def test_aviso_de_grupo_del_sincronizador_es_solo_lectura_para_la_puerta(tmp_pat
 
 # ------------------------------------------------ fix2 de la Fase 2 (gap 3 del intento 2)
 
-def test_fase2fix2_forma_con_igual_y_cadenas_de_ordenes_no_evaden_la_puerta(tmp_path):
+def test_forma_con_igual_y_cadenas_de_ordenes_no_evaden_la_puerta(tmp_path):
     """`--backend=x`, `--check && ... --backend x --root .` y `# luego --check` son escritura."""
     formas = (
         'python3 "$KS/knowledge-sync.py" --backend=miservicio\n',
@@ -377,7 +377,7 @@ def test_fase2fix2_forma_con_igual_y_cadenas_de_ordenes_no_evaden_la_puerta(tmp_
         assert _ofensores_de_sincronizador(root), ("el mutante sobrevive", texto)
 
 
-def test_fase2fix2_controles_negativos_de_la_cadena(tmp_path):
+def test_la_solo_lectura_con_igual_encadenada_o_comentada_sigue_permitida(tmp_path):
     """La solo lectura con `=`, encadenada o comentada sigue siendo legitima."""
     formas = (
         'python3 "$KS/knowledge-sync.py" --backend=miservicio --check\n',

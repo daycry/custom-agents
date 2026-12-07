@@ -15,7 +15,7 @@ function parent(children){
  return node
 }
 
-test('f4fix1 gap 6: a poll with a new message only inserts that message',()=>{
+test('a poll with a new message only inserts that message',()=>{
  const [a,b,c]=['a','b','c'].map(name=>({name}))
  const root=parent([a,b])
  reconcileChildren(root,[a,b,c])
@@ -23,7 +23,7 @@ test('f4fix1 gap 6: a poll with a new message only inserts that message',()=>{
  assert.deepEqual(root.children,[a,b,c])
 })
 
-test('f4fix1 gap 6: an unchanged list is not touched and a dropped node is the only removal',()=>{
+test('an unchanged list is not touched and a dropped node is the only removal',()=>{
  const [a,b,c]=['a','b','c'].map(name=>({name}))
  const root=parent([a,b,c])
  reconcileChildren(root,[a,b,c])
@@ -33,7 +33,7 @@ test('f4fix1 gap 6: an unchanged list is not touched and a dropped node is the o
  assert.deepEqual(root.children,[a,c])
 })
 
-test('f4fix1 gap 6: only the new assistant messages are announced, once',()=>{
+test('only the new assistant messages are announced, once',()=>{
  const seen=new Map()
  const history=[{id:'1',role:'user',text:'hola'},{id:'2',role:'assistant',text:'respuesta uno'}]
  assert.deepEqual(newMessageAnnouncements(seen,history),['respuesta uno'])      // the first call reads history
@@ -44,7 +44,7 @@ test('f4fix1 gap 6: only the new assistant messages are announced, once',()=>{
  assert.equal(fresh[0].length,280)
 })
 
-test('f4fix1 gap 6: the log is not a live region and a separate one carries the news',()=>{
+test('the log is not a live region and a separate one carries the news',()=>{
  const html=readFileSync(new URL('../skills/plugin-panel/assets/control-center.html',import.meta.url),'utf8')
  const log=html.match(/<div id="chat-messages"[^>]*>/)[0]
  assert.ok(!log.includes('aria-live="polite"'))
@@ -55,7 +55,7 @@ test('f4fix1 gap 6: the log is not a live region and a separate one carries the 
  assert.ok(!/root\.replaceChildren\(\.\.\.desired\)/.test(sessions))
 })
 
-test('f4fix2 gap 3: a streamed answer is announced as it grows, never only its first fragment',()=>{
+test('a streamed answer is announced as it grows, never only its first fragment',()=>{
  const seen=new Map()
  const turn=text=>[{id:'u',role:'user',text:'hola'},{id:'a',role:'assistant',text}]
  assert.deepEqual(newMessageAnnouncements(seen,turn('Primera parte.')),['Primera parte.'])
@@ -64,7 +64,7 @@ test('f4fix2 gap 3: a streamed answer is announced as it grows, never only its f
  assert.deepEqual(newMessageAnnouncements(seen,turn('Primera parte. Segunda parte. Final.')),['Final.'])
 })
 
-test('f4fix2 gap 3: an empty first fragment does not hide the answer',()=>{
+test('an empty first fragment does not hide the answer',()=>{
  const seen=new Map()
  const turn=text=>[{id:'a',role:'assistant',text}]
  assert.deepEqual(newMessageAnnouncements(seen,turn('')),[])
@@ -100,7 +100,7 @@ function activityFixture(t){
  return {root,now}
 }
 
-test('T-40 fix1 gap 2: Activity renders a transition and keeps its row on an unchanged poll',async t=>{
+test('Activity renders a transition and keeps its row on an unchanged poll',async t=>{
  const {root,now}=activityFixture(t)
  const observed_at=now/1000-120
  const history={status:'ok',task_transitions:[{task:'T-40',from:'en-progreso',to:'en-revision',
@@ -118,7 +118,7 @@ test('T-40 fix1 gap 2: Activity renders a transition and keeps its row on an unc
  assert.ok(row()===initial,'an unchanged transition row was replaced')
 })
 
-test('T-40 fix2 gap 5: transition-only polling replaces one leading panel with the newest 20 rows',async t=>{
+test('transition-only polling replaces one leading panel with the newest 20 rows',async t=>{
  const {root,now}=activityFixture(t)
  const transition=id=>({task:`T-${id}`,from:'en-progreso',to:'en-revision',role:'implementer',
   runtime:'codex',source:'usage-meter',observed_at:now/1000-120+id})
@@ -144,7 +144,7 @@ test('T-40 fix2 gap 5: transition-only polling replaces one leading panel with t
  assert.deepEqual(root.children,activity)
 })
 
-test('T-40 fix3 gap 2: new activity keeps the unchanged transitions panel',async t=>{
+test('new activity keeps the unchanged transitions panel',async t=>{
  const {root,now}=activityFixture(t)
  const history={status:'ok',task_transitions:[{task:'T-40',from:'en-progreso',to:'en-revision',
   role:'implementer',runtime:'codex',source:'usage-meter',observed_at:now/1000-120}]}

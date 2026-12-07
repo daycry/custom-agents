@@ -29,7 +29,7 @@ test('B6 unexpected system alias destinations are rejected',()=>{
 
 // Auditoría H-11: los enlaces de la disposición del usuario (HOME, dotfiles, el propio --dir)
 // no bloquean; un enlace en un segmento que crea o borra el instalador sí, con error propio.
-test('H-11 a linked trust anchor (HOME or dotfile) is resolved, not rejected',()=>{
+test('a linked trust anchor (HOME or dotfile) is resolved, not rejected',()=>{
   const root=mkdtempSync(join(tmpdir(),'ca-auth-link-'))
   try {
     const real=join(root,'real'),link=join(root,'link');mkdirSync(join(real,'.claude'),{recursive:true})
@@ -42,7 +42,7 @@ test('H-11 a linked trust anchor (HOME or dotfile) is resolved, not rejected',()
   } finally {auth.setTrustAnchors?.([]);rmSync(root,{recursive:true,force:true})}
 })
 
-test('H-11 a link below the anchor keeps failing with a dedicated error',()=>{
+test('a link below the anchor keeps failing with a dedicated error',()=>{
   const root=mkdtempSync(join(tmpdir(),'ca-auth-link-'))
   try {
     const outside=join(root,'outside'),project=join(root,'project');mkdirSync(outside);mkdirSync(project)

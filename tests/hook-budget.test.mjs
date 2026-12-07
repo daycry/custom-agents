@@ -112,7 +112,7 @@ test('activity opt-in: the launcher checks it before discovering or spawning Pyt
   assert.ok(check < main.indexOf('spawn('), 'opt-in check must precede any spawn')
 })
 
-test('hook budget: the cleanup confirmation is 10 s only for OpenCode informational hooks (fix16, gap 22); guard and the other runtimes keep 500 ms', () => {
+test('hook budget: the cleanup confirmation is 10 s only for OpenCode informational hooks; guard and the other runtimes keep 500 ms', () => {
   const src = readFileSync(new URL('../hooks/run-hook.mjs', import.meta.url), 'utf8')
   assert.match(src, /warn\('child cleanup confirmation timed out'\); abandon\(\);\s*\}, confirmMs\)/)
   assert.match(src, /const confirmMs = cleanupConfirmationMs\(runtime, guard, performance\.now\(\)\);/)

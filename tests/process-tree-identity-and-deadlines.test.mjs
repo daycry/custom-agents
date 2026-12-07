@@ -54,7 +54,7 @@ async function victimaHuerfana(root) {
   return {padre:pid,victima:v}
 }
 
-test('Windows (fix17, gap 3): un proceso ANTERIOR al lanzamiento que cuelga del pid del arbol NO es un descendiente y sobrevive (pid reutilizado)',{skip:!win && 'solo Windows reutiliza pids con padres huerfanos'},async t=>{
+test('Windows: un proceso ANTERIOR al lanzamiento que cuelga del pid del arbol NO es un descendiente y sobrevive (pid reutilizado)',{skip:!win && 'solo Windows reutiliza pids con padres huerfanos'},async t=>{
   const root=mkdtempSync(join(tmpdir(),'ca-reuse-'));let v
   try {
     const t0=Date.now()-500
@@ -125,7 +125,7 @@ test('queryPlan: el plazo de la consulta se recorta al tope exterior menos 2 s d
   for(const limit of [1000,3000,6000,20000,60000]) assert.ok(mod.queryPlan({launchedAt:0,readyAt:0,limit}).outerKill<=Math.max(limit+3000,7000))
 })
 
-test('Consulta nativa: codex colgado con un descendiente y un worker lento (+3 s) no deja huerfanos (gap 4)',async()=>{
+test('Consulta nativa: codex colgado con un descendiente y un worker lento (+3 s) no deja huerfanos',async()=>{
   const root=mkdtempSync(join(tmpdir(),'ca-slowhang-')),bin=join(root,'bin'),flag=join(root,'nieto.pid');let nieto
   mkdirSync(bin)
   // Windows: el `codex.cmd` real de npm (cmd.exe -> node -> descendiente), la forma en que la lente D vio los huerfanos (con `codex.exe` copia de node no aparecen).
@@ -180,7 +180,7 @@ const MODULO=join(dirname(fileURLToPath(import.meta.url)),'..','agent-kits','sha
 
 // --- gap 14 (anadido tras el RED, k11): el arranque lento de node del PROPIO helper no se suma al tope exterior. doctor.py corta a los 10 s desde que lanza al helper; el tope de la consulta
 // (limite + 3 s = 9 s) cuenta desde que el helper arranca el worker: con 1,5 s de arranque el total pasaba de 10 s (10,5 s sin el descuento; con el descuento, 9 s).
-test('/doctor (fix18, gap 14): el arranque lento del helper se descuenta del plazo de la consulta y el total cabe en 10 s',async t=>{
+test('/doctor: el arranque lento del helper se descuenta del plazo de la consulta y el total cabe en 10 s',async t=>{
   const root=mkdtempSync(join(tmpdir(),'ca-doctor18b-')),bin=join(root,'bin'),flag=join(root,'nieto.pid');let nieto
   mkdirSync(bin)
   const executable=join(bin,win?'codex.cmd':'codex')

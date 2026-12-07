@@ -30,11 +30,11 @@ def test_core_workflow_has_no_direct_jira_flow_execution():
         assert 'jira-flow.py' not in text
 
 
-def test_gap_a01_confluence_skill_map_respects_constitution():
+def test_confluence_skill_map_respects_constitution():
     assert len((ROOT/'skills/confluence-publish/SKILL.md').read_text(encoding='utf-8').splitlines())<=200
 
 
-def test_gap_a02_documenter_contract_has_no_direct_provider_callback():
+def test_documenter_contract_has_no_direct_provider_callback():
     text=(ROOT/'docs/agents/documenter.md').read_text(encoding='utf-8')
     assert 'invoca la skill compartida `confluence-publish`' not in text
     for file in ['docs/agents/ROLES.md','docs/agents/CONTRACTS.md']:
@@ -43,7 +43,7 @@ def test_gap_a02_documenter_contract_has_no_direct_provider_callback():
         assert 'tabla única en `commands/dev-cycle.md`' not in text
 
 
-def test_gap_a03_core_outputs_degrade_without_optional_presentation_modules():
+def test_core_outputs_degrade_without_optional_presentation_modules():
     qa=(ROOT/'agents/qa.md').read_text(encoding='utf-8')
     assert 'PDF opcional' in qa
     assert 'plantilla `report.md` + PDF vía' not in qa

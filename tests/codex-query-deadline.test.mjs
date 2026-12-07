@@ -58,7 +58,7 @@ require('node:module').syncBuiltinESMExports();`)
 // fix16 (gap 21): el plazo del producto (3 s) corre desde que el WORKER esta listo, no desde antes de lanzarlo: un arranque lento del worker (carga de CPU)
 // ya no consume el plazo de codex. El worker arranca 2,5 s tarde (preload solo para `--query-worker`) y codex tarda 0,6 s: con el plazo fijado antes
 // del lanzamiento (3 s desde el padre) le quedan 0,5 s a codex y da `cli-timeout`.
-test('Codex state: a slow worker start does not consume the native query budget (fix16, gap 21)',async()=>{
+test('Codex state: a slow worker start does not consume the native query budget',async()=>{
   const {queryCodexPlugin,runCodexQuery}=await import('../agent-kits/shared/codex-plugin-state.mjs')
   const root=mkdtempSync(join(tmpdir(),'ca-deadline-ready-')),bin=join(root,'bin')
   mkdirSync(bin)

@@ -61,7 +61,7 @@ test('binary file ownership compares exact bytes',()=>{
   } finally {rmSync(temp,{recursive:true,force:true})}
 })
 
-test('gap D: profile checkpoints scale with payload groups, not file count',()=>{
+test('profile checkpoints scale with payload groups, not file count',()=>{
   const temp=mkdtempSync(join(tmpdir(),'ca-profile-'))
   try {
     mkdirSync(join(temp,'source/assets'),{recursive:true})
@@ -74,7 +74,7 @@ test('gap D: profile checkpoints scale with payload groups, not file count',()=>
   } finally {rmSync(temp,{recursive:true,force:true})}
 })
 
-test('gap B: a profile write revalidates ownership after preflight',()=>{
+test('a profile write revalidates ownership after preflight',()=>{
   assert.equal(typeof delivery.verifyProfileTarget,'function')
   const temp=mkdtempSync(join(tmpdir(),'ca-profile-'))
   try {

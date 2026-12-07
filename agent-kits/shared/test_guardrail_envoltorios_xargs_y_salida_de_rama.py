@@ -44,7 +44,7 @@ FORMA_QUE_NO_VALE = [
 
 
 @pytest.mark.parametrize("cmd", FORMA_QUE_NO_VALE)
-def test_gaps_1_2_la_forma_exacta_no_vale_si_bash_la_lee_distinto(cmd):
+def test_la_forma_exacta_no_vale_si_bash_la_lee_distinto(cmd):
     assert decide(bash(cmd)), cmd
 
 
@@ -119,7 +119,7 @@ ENVOLTORIOS_CON_VALOR_SEPARADO = [
 
 
 @pytest.mark.parametrize("cmd", ENVOLTORIOS_CON_VALOR_SEPARADO)
-def test_gaps_7_9_envoltorios_con_el_valor_de_la_opcion_separado(cmd):
+def test_envoltorios_con_el_valor_de_la_opcion_separado(cmd):
     assert decide(bash(cmd)), cmd
 
 
@@ -164,13 +164,13 @@ def test_xargs_con_un_subcomando_destructivo_de_ficheros_se_deniega(cmd):
     'echo $$"x"; git reset --hard', "echo \\>& git reset --hard", "echo a\\<& git reset --hard",
     "ls 2>&1 >&2& git reset --hard",
 ])
-def test_gaps_5_6_regresiones_del_tokenizador(cmd):
+def test_el_tokenizador_deniega_las_formas_que_antes_dejaba_pasar(cmd):
     assert decide(bash(cmd)), cmd
 
 
 @pytest.mark.parametrize("cmd", ["echo $'a\\'b'; git status", "git log 2>&1 >/dev/null", "ls &>/dev/null; git status",
                                  "echo $$; git status"])
-def test_gaps_5_6_lo_que_ya_se_leia_bien_sigue_igual(cmd):
+def test_el_tokenizador_sigue_permitiendo_lo_que_ya_leia_bien(cmd):
     assert decide(bash(cmd)) is None, cmd
 
 

@@ -28,7 +28,7 @@ function removeTree(root) {
 }
 
 // --- gap 3: el barrido de respaldo sobrevive al worker
-test('Windows (fix18, gap 3): el barrido con la raiz MUERTA sobrevive al worker que sale y mata al descendiente huerfano',{skip:!win && 'el barrido CIM es de Windows'},async()=>{
+test('Windows: el barrido con la raiz MUERTA sobrevive al worker que sale y mata al descendiente huerfano',{skip:!win && 'el barrido CIM es de Windows'},async()=>{
   const root=mkdtempSync(join(tmpdir(),'ca-sweep18-')),flag=join(root,'n.pid');let nieto,raiz
   try {
     const since=Date.now()-200
@@ -46,7 +46,7 @@ test('Windows (fix18, gap 3): el barrido con la raiz MUERTA sobrevive al worker 
   } finally {if(nieto)quiet(nieto);removeTree(root)}
 })
 
-test('Windows (fix18, gap 3): el barrido se lanza FUERA del job del worker (cmd /c start /b, detached) con -EncodedCommand y el pid ajeno no se mata',{skip:!win && 'solo Windows'},()=>{
+test('Windows: el barrido se lanza FUERA del job del worker (cmd /c start /b, detached) con -EncodedCommand y el pid ajeno no se mata',{skip:!win && 'solo Windows'},()=>{
   const llamadas=[]
   const fake=(file,args,options)=>{
     const h={pid:900000+llamadas.length,on(){return h},unref(){},stdout:null}
@@ -62,7 +62,7 @@ test('Windows (fix18, gap 3): el barrido se lanza FUERA del job del worker (cmd 
   assert.doesNotMatch(linea,/DETACHED_PROCESS/)
 })
 
-test('Windows (fix18, gap 3): con la raiz VIVA se confia en taskkill /T: si acierta NO se lanza el barrido y si falla se cae a el',{skip:!win && 'solo Windows'},()=>{
+test('Windows: con la raiz VIVA se confia en taskkill /T: si acierta NO se lanza el barrido y si falla se cae a el',{skip:!win && 'solo Windows'},()=>{
   const registro=(llamadas,tipo)=>(file,args,options)=>{llamadas.push({tipo,file:String(file),args,options});return {pid:910000+llamadas.length,status:0,on(){return this},unref(){}}}
   // a) taskkill acierta (exit 0): ni un solo proceso mas (ni PowerShell, ni cmd)
   const a=[]
@@ -100,7 +100,7 @@ test('todos los llamadores de terminateProcessTree pasan since/until y rootAlive
 })
 
 // --- gap 15: las sondas del instalador no arrancan un worker
-test('Windows (fix18, gap 15): `correr(cmd, ["--version"])` no arranca un worker de node; una orden larga sigue con su worker',{skip:!win && 'solo Windows usa el worker'},async()=>{
+test('Windows: `correr(cmd, ["--version"])` no arranca un worker de node; una orden larga sigue con su worker',{skip:!win && 'solo Windows usa el worker'},async()=>{
   const root=mkdtempSync(join(tmpdir(),'ca-probe18-')),bin=join(root,'bin'),log=join(root,'arranques.txt')
   mkdirSync(bin)
   writeFileSync(join(bin,'sonda-ca18.cmd'),'@echo off\r\necho sonda 1.2.3\r\n')
@@ -123,7 +123,7 @@ console.log(correr('sonda-ca18',['otra','cosa'],${JSON.stringify(root)}).trim())
 
 // --- gap 3 (identidad de la raiz, anadido tras el RED, k12): un pid REUTILIZADO. La raiz salio en `until`; un proceso AJENO que recibio su pid despues (con su propio hijo) NO es la raiz ni desciende
 // de ella: con `rootAlive:false` (lo que los llamadores deciden por el evento `exit` de su handle) ni el ni su hijo mueren.
-test('Windows (fix18, gap 3): el proceso ajeno que reutiliza el pid de la raiz y su hijo sobreviven al barrido',{skip:!win && 'solo Windows reutiliza pids'},async()=>{
+test('Windows: el proceso ajeno que reutiliza el pid de la raiz y su hijo sobreviven al barrido',{skip:!win && 'solo Windows reutiliza pids'},async()=>{
   const root=mkdtempSync(join(tmpdir(),'ca-reuse18-')),flag=join(root,'h.pid');let ajeno,hijo
   try {
     const since=Date.now()-3000,until=Date.now()-1000      // la raiz «salio» hace 1 s; el ajeno nace despues

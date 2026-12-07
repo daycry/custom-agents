@@ -1066,7 +1066,7 @@ def _instalados(cfg, entradas, clave="custom-agents@daycry"):
         json.dumps({"version": 2, "plugins": {clave: entradas}}), encoding="utf-8")
 
 
-def test_gap_b1_un_alta_de_otro_proyecto_no_registra_esta_raiz(tmp_path, monkeypatch):
+def test_un_alta_de_otro_proyecto_no_registra_esta_raiz(tmp_path, monkeypatch):
     """Una entrada de scope `project` vale para SU `projectPath`, no para cualquiera."""
     cfg = _cfg_vacio(tmp_path, monkeypatch)
     proj = proyecto(tmp_path)
@@ -1080,7 +1080,7 @@ def test_gap_b1_un_alta_de_otro_proyecto_no_registra_esta_raiz(tmp_path, monkeyp
     assert doctor.registro_plugin(str(proj), str(cfg)) == [], "no aplica a esta raiz: no se cuenta"
 
 
-def test_gap_b1_el_alta_de_ESTE_proyecto_si_cuenta_y_dice_su_scope_real(tmp_path, monkeypatch):
+def test_el_alta_de_ESTE_proyecto_si_cuenta_y_dice_su_scope_real(tmp_path, monkeypatch):
     cfg = _cfg_vacio(tmp_path, monkeypatch)
     proj = proyecto(tmp_path)
     _instalados(cfg, [{"scope": "project", "projectPath": str(proj), "version": "9.9.9"}])
@@ -1091,7 +1091,7 @@ def test_gap_b1_el_alta_de_ESTE_proyecto_si_cuenta_y_dice_su_scope_real(tmp_path
     assert fila(inf, "raíz del plugin")["detalle"].endswith("instalación: plugin")
 
 
-def test_gap_b3_otro_marketplace_no_influye_ni_para_bien_ni_para_mal(tmp_path, monkeypatch):
+def test_otro_marketplace_no_influye_ni_para_bien_ni_para_mal(tmp_path, monkeypatch):
     """`custom-agents@otro: false` no dice NADA de `custom-agents@daycry`."""
     cfg = _cfg_vacio(tmp_path, monkeypatch)
     (cfg / "settings.json").write_text(json.dumps({"enabledPlugins": {
@@ -1110,7 +1110,7 @@ def test_gap_b3_otro_marketplace_no_influye_ni_para_bien_ni_para_mal(tmp_path, m
     assert fila(inf2, "registro del plugin")["estado"] == doctor.INFO and inf2["exit"] == 0
 
 
-def test_gap_a3_un_false_del_scope_que_manda_gana_a_cualquier_alta(tmp_path, monkeypatch):
+def test_un_false_del_scope_que_manda_gana_a_cualquier_alta(tmp_path, monkeypatch):
     cfg = _cfg_vacio(tmp_path, monkeypatch)
     _instalados(cfg, [{"scope": "user", "version": "9.9.9"}])
     (cfg / "settings.json").write_text(json.dumps(
@@ -1123,7 +1123,7 @@ def test_gap_a3_un_false_del_scope_que_manda_gana_a_cualquier_alta(tmp_path, mon
     assert est["habilitado"] is False, "el alta de installed_plugins no resucita un apagado"
 
 
-def test_gap_a3_el_scope_project_manda_sobre_el_de_usuario(tmp_path, monkeypatch):
+def test_el_scope_project_manda_sobre_el_de_usuario(tmp_path, monkeypatch):
     cfg = _cfg_vacio(tmp_path, monkeypatch)
     (cfg / "settings.json").write_text(json.dumps(
         {"enabledPlugins": {"custom-agents@daycry": False}}), encoding="utf-8")
@@ -1133,7 +1133,7 @@ def test_gap_a3_el_scope_project_manda_sobre_el_de_usuario(tmp_path, monkeypatch
     assert fila(diag(proj, plugin(tmp_path)), "registro del plugin")["estado"] == doctor.OK
 
 
-def test_gap_a4_con_el_registro_en_error_los_hooks_no_pueden_salir_en_verde(tmp_path, monkeypatch):
+def test_con_el_registro_en_error_los_hooks_no_pueden_salir_en_verde(tmp_path, monkeypatch):
     """El caso peor: plugin instalado en el cache, APAGADO, y el informe diciendo «plugin» y ✅."""
     cfg = _cfg_vacio(tmp_path, monkeypatch)
     cache = cfg / "plugins" / "cache" / "daycry" / "custom-agents" / "9.9.9"
@@ -1150,7 +1150,7 @@ def test_gap_a4_con_el_registro_en_error_los_hooks_no_pueden_salir_en_verde(tmp_
     assert inf["exit"] == 1
 
 
-def test_gap_b7_en_enabled_plugins_solo_true_habilita(tmp_path, monkeypatch):
+def test_en_enabled_plugins_solo_true_habilita(tmp_path, monkeypatch):
     cfg = _cfg_vacio(tmp_path, monkeypatch)
     proj, plug = proyecto(tmp_path), plugin(tmp_path)
     for valor in (0, None, "", "false", "true"):
@@ -1163,7 +1163,7 @@ def test_gap_b7_en_enabled_plugins_solo_true_habilita(tmp_path, monkeypatch):
         assert aviso["arreglo"]
 
 
-def test_gap_b6_el_json_trae_modo_y_registro_tambien_sin_raiz(tmp_path, monkeypatch):
+def test_el_json_trae_modo_y_registro_tambien_sin_raiz(tmp_path, monkeypatch):
     """La rama corta (raíz no localizable) tenía OTRA forma: `bloque["modo"]` reventaba."""
     _cfg_vacio(tmp_path, monkeypatch)
     vacia = tmp_path / "sin-plugin"
@@ -1175,7 +1175,7 @@ def test_gap_b6_el_json_trae_modo_y_registro_tambien_sin_raiz(tmp_path, monkeypa
     assert plug_b["modo"] == "desconocido" and plug_b["registro"] == []
 
 
-def test_gap_a2_codex_y_opencode_tienen_su_fila_de_registro(tmp_path, monkeypatch):
+def test_codex_y_opencode_tienen_su_fila_de_registro(tmp_path, monkeypatch):
     """D5 pedía comprobar el registro en los tres runtimes, no solo en Claude Code."""
     _cfg_vacio(tmp_path, monkeypatch)
     proj, plug = proyecto(tmp_path), plugin(tmp_path)
@@ -1230,7 +1230,7 @@ def _enabled(path, valor, clave="custom-agents@daycry"):
     path.write_text(json.dumps({"enabledPlugins": {clave: valor}}), encoding="utf-8")
 
 
-def test_gap_i2_1_el_apagado_en_settings_local_manda_sobre_el_alta_de_user_y_de_project(tmp_path, monkeypatch):
+def test_el_apagado_en_settings_local_manda_sobre_el_alta_de_user_y_de_project(tmp_path, monkeypatch):
     """El falso positivo de la iniciativa, en el fichero que mas manda de los tres del usuario."""
     cfg = _cfg_vacio(tmp_path, monkeypatch)
     cache = cfg / "plugins" / "cache" / "daycry" / "custom-agents" / "9.9.9"
@@ -1255,7 +1255,7 @@ def test_gap_i2_1_el_apagado_en_settings_local_manda_sobre_el_alta_de_user_y_de_
     assert inf["exit"] == 1
 
 
-def test_gap_i2_1_el_alta_en_settings_local_gana_al_false_del_settings_compartido(tmp_path, monkeypatch):
+def test_el_alta_en_settings_local_gana_al_false_del_settings_compartido(tmp_path, monkeypatch):
     """Y al reves: `local` manda tambien para ACTIVAR (`claude plugin enable --scope local`)."""
     cfg = _cfg_vacio(tmp_path, monkeypatch)
     proj = proyecto(tmp_path, settings__json={"enabledPlugins": {"custom-agents@daycry": False}})
@@ -1268,7 +1268,7 @@ def test_gap_i2_1_el_alta_en_settings_local_gana_al_false_del_settings_compartid
     assert "manda" in registro["detalle"] and "settings.local.json" in registro["detalle"]
 
 
-def test_gap_i2_1_managed_settings_manda_sobre_todos_los_demas(tmp_path, monkeypatch):
+def test_managed_settings_manda_sobre_todos_los_demas(tmp_path, monkeypatch):
     """El nivel de la plataforma esta por encima de todo; su ruta depende del sistema, asi que se
     declara (`managed_settings_path`) y se puede inyectar."""
     cfg = _cfg_vacio(tmp_path, monkeypatch)
@@ -1284,7 +1284,7 @@ def test_gap_i2_1_managed_settings_manda_sobre_todos_los_demas(tmp_path, monkeyp
     assert registro["estado"] == doctor.ERROR and str(gestionado) in registro["detalle"]
 
 
-def test_gap_i2_1_sin_managed_settings_la_ruta_es_una_cadena_y_no_estorba(tmp_path, monkeypatch):
+def test_sin_managed_settings_la_ruta_es_una_cadena_y_no_estorba(tmp_path, monkeypatch):
     """En una maquina sin ajustes gestionados (lo normal) la funcion no lanza ni inventa fuentes."""
     assert isinstance(doctor.managed_settings_path(), str)
     cfg = _cfg_vacio(tmp_path, monkeypatch)
@@ -1294,7 +1294,7 @@ def test_gap_i2_1_sin_managed_settings_la_ruta_es_una_cadena_y_no_estorba(tmp_pa
 
 
 @pytest.mark.parametrize("ruta", [123, None, ["x"], {"a": 1}, True])
-def test_gap_i2_2_un_project_path_que_no_es_cadena_no_tumba_el_doctor(tmp_path, monkeypatch, ruta):
+def test_un_project_path_que_no_es_cadena_no_tumba_el_doctor(tmp_path, monkeypatch, ruta):
     """`os.path.abspath(123)` lanzaba y el informe ENTERO se quedaba sin salir (stdout vacio,
     exit 1) por un fichero del usuario mal formado, que es justo cuando se usa `/doctor`."""
     cfg = _cfg_vacio(tmp_path, monkeypatch)
@@ -1314,7 +1314,7 @@ def test_gap_i2_2_un_project_path_que_no_es_cadena_no_tumba_el_doctor(tmp_path, 
     assert "Traceback" not in r.stderr and len(r.stdout.splitlines()) > 5
 
 
-def test_gap_i2_6_local_es_scope_de_proyecto_y_un_scope_desconocido_no_cuenta(tmp_path, monkeypatch):
+def test_local_es_scope_de_proyecto_y_un_scope_desconocido_no_cuenta(tmp_path, monkeypatch):
     """Caer a `user` era el lado permisivo: una entrada con un scope raro valia para TODOS."""
     cfg = _cfg_vacio(tmp_path, monkeypatch)
     proj = proyecto(tmp_path)
@@ -1333,7 +1333,7 @@ def test_gap_i2_6_local_es_scope_de_proyecto_y_un_scope_desconocido_no_cuenta(tm
     assert est["habilitado"] is True and est["aplican"][0]["scope"] == "local"
 
 
-def test_gap_i2_7_la_misma_carpeta_por_un_enlace_casa(tmp_path, monkeypatch):
+def test_la_misma_carpeta_por_un_enlace_casa(tmp_path, monkeypatch):
     """Junction, `subst` o symlink: el `projectPath` grabado y el `--root` son la MISMA carpeta."""
     cfg = _cfg_vacio(tmp_path, monkeypatch)
     proj = proyecto(tmp_path)
@@ -1358,7 +1358,7 @@ def test_gap_i2_7_la_misma_carpeta_por_un_enlace_casa(tmp_path, monkeypatch):
     assert doctor._misma_ruta(str(enlace), str(proj))
 
 
-def test_gap_i2_10_el_mismo_settings_por_dos_caminos_se_cuenta_una_vez(tmp_path, monkeypatch):
+def test_el_mismo_settings_por_dos_caminos_se_cuenta_una_vez(tmp_path, monkeypatch):
     """Con `CLAUDE_CONFIG_DIR` en el `.claude/` del proyecto, `user` y `project` son el MISMO
     fichero: se lista una vez y con el scope mas especifico, no como si fueran dos altas."""
     proj = proyecto(tmp_path, settings__json={"enabledPlugins": {"custom-agents@daycry": True}})
@@ -1371,7 +1371,7 @@ def test_gap_i2_10_el_mismo_settings_por_dos_caminos_se_cuenta_una_vez(tmp_path,
     assert registro["estado"] == doctor.OK and "scope user" not in registro["detalle"]
 
 
-def test_gap_i2_5_la_fila_de_codex_mira_la_clave_que_escribe_el_instalador(tmp_path, monkeypatch):
+def test_la_fila_de_codex_mira_la_clave_que_escribe_el_instalador(tmp_path, monkeypatch):
     """Con un fork, la clave deducida de la raiz de Claude Code no es la que el instalador escribe
     en `config.toml` (siempre `custom-agents@daycry`): se miran las dos y se dice cual se vio."""
     cfg = _cfg_vacio(tmp_path, monkeypatch)
@@ -1386,7 +1386,7 @@ def test_gap_i2_5_la_fila_de_codex_mira_la_clave_que_escribe_el_instalador(tmp_p
     assert codex["estado"] == doctor.OK and "custom-agents@daycry" in codex["detalle"]
 
 
-def test_gap_i2_11_la_fila_informativa_de_codex_nombra_lo_detectado(tmp_path, monkeypatch):
+def test_la_fila_informativa_de_codex_nombra_lo_detectado(tmp_path, monkeypatch):
     """Se afirmaba «Codex esta en esta maquina (<CODEX_HOME>)» mirando un directorio que puede no
     existir: lo detectado es el `.codex` del proyecto."""
     _cfg_vacio(tmp_path, monkeypatch)
@@ -1398,7 +1398,7 @@ def test_gap_i2_11_la_fila_informativa_de_codex_nombra_lo_detectado(tmp_path, mo
     assert os.environ["CODEX_HOME"] not in codex["detalle"], "no se nombra lo que no se ha visto"
 
 
-def test_gap_i2_3_el_alta_de_opencode_se_compara_por_ruta_resuelta_no_por_nombre(tmp_path, monkeypatch):
+def test_el_alta_de_opencode_se_compara_por_ruta_resuelta_no_por_nombre(tmp_path, monkeypatch):
     """Casar por basename daba OK a cualquier `custom-agents` de cualquier sitio, y
     `status` (ruta exacta) decia lo contrario sobre el MISMO `opencode.json`."""
     _cfg_vacio(tmp_path, monkeypatch)
@@ -1426,7 +1426,7 @@ def test_gap_i2_3_el_alta_de_opencode_se_compara_por_ruta_resuelta_no_por_nombre
     assert fila(diag(proj, plug), "registro en OpenCode")["estado"] == doctor.OK
 
 
-def test_gap_i2_8_un_opencode_json_ilegible_se_distingue_de_uno_ausente(tmp_path, monkeypatch):
+def test_un_opencode_json_ilegible_se_distingue_de_uno_ausente(tmp_path, monkeypatch):
     """«Reinstala» no arregla un JSON roto del usuario; el gemelo de Codex ya lo distinguia."""
     _cfg_vacio(tmp_path, monkeypatch)
     proj = proyecto(tmp_path)

@@ -661,7 +661,7 @@ def test_docs_describen_lista_blanca_y_que_no_es_sandbox():
     "git config commit.gpgsign false", "git config --global commit.gpgsign no",
     "git config set commit.gpgsign 0", "git config commit.gpgsign", "git config --unset commit.gpgsign",
 ])
-def test_fix3b_commit_gpgsign_solo_con_valor_verdadero(cmd):
+def test_commit_gpgsign_solo_con_valor_verdadero(cmd):
     """Revisión fix3b: `commit.gpgsign` falso, vacío, sin valor o desde el entorno desactiva
     (o no garantiza) la firma: se deniega como `--no-verify`. Lecturas permitidas aparte."""
     if cmd == "git config commit.gpgsign":
@@ -675,7 +675,7 @@ def test_fix3b_commit_gpgsign_solo_con_valor_verdadero(cmd):
     "git -c commit.gpgsign=on commit -m x", "git -c commit.gpgsign=1 commit -m x",
     "git config commit.gpgsign true", "git config set commit.gpgsign on", "git config --get commit.gpgsign",
 ])
-def test_fix3b_commit_gpgsign_verdadero_permitido(cmd):
+def test_commit_gpgsign_verdadero_permitido(cmd):
     assert decide(bash(cmd)) is None, cmd
 
 

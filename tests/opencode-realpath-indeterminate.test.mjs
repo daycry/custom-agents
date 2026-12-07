@@ -34,7 +34,7 @@ function patchRealpath(impl) {
 }
 const eio = () => Object.assign(new Error('EIO'), { code: 'EIO' });
 
-test('fix11 gap 9: a failed first realpath and another path form still saves the own session', async () => {
+test('a failed first realpath and another path form still saves the own session', async () => {
   const p = project('a'), j = `${p}-link`; let cleanup, restore;
   try {
     link(p, j);
@@ -53,7 +53,7 @@ test('fix11 gap 9: a failed first realpath and another path form still saves the
   } finally { restore?.(); await cleanup?.(); unlink(j); rmSync(p, { recursive: true, force: true }); }
 });
 
-test('fix11 gap 9: a failure on the session side only is also indeterminate', async () => {
+test('a failure on the session side only is also indeterminate', async () => {
   const p = project('b'), j = `${p}-link`; let cleanup, restore;
   try {
     link(p, j);
@@ -66,7 +66,7 @@ test('fix11 gap 9: a failure on the session side only is also indeterminate', as
   } finally { restore?.(); await cleanup?.(); unlink(j); rmSync(p, { recursive: true, force: true }); }
 });
 
-test('fix11 gap 9: a path that does not exist (ENOENT) is a different project, not an indeterminate one', async () => {
+test('a path that does not exist (ENOENT) is a different project, not an indeterminate one', async () => {
   const p = project('c'); let cleanup;
   try {
     const ctx = opencodeContext(p);
@@ -77,7 +77,7 @@ test('fix11 gap 9: a path that does not exist (ENOENT) is a different project, n
   } finally { await cleanup?.(); rmSync(p, { recursive: true, force: true }); }
 });
 
-test('fix11 gap 9: two existing different projects stay different when every realpath works', async () => {
+test('two existing different projects stay different when every realpath works', async () => {
   const p = project('d'), x = project('x'); let cleanup;
   try {
     const ctx = opencodeContext(p);

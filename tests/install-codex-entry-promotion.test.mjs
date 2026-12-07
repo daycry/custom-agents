@@ -16,7 +16,7 @@ function entradas(raiz) {
   return {desde,hasta}
 }
 
-test('gap 14: si fallan el rename a destino Y la vuelta atras, la entrada anterior se conserva',()=>conRaiz(raiz=>{
+test('si fallan el rename a destino Y la vuelta atras, la entrada anterior se conserva',()=>conRaiz(raiz=>{
   const {desde,hasta}=entradas(raiz)
   const ops={renameSync:(a,b)=>{
     if(String(a).includes('.old-') && b===hasta) throw Object.assign(new Error('EPERM vuelta atras'),{code:'EPERM'})
@@ -30,7 +30,7 @@ test('gap 14: si fallan el rename a destino Y la vuelta atras, la entrada anteri
   assert.equal(readFileSync(join(dir,vieja,'viejo.txt'),'utf8'),'viejo')
 }))
 
-test('gap 17: en el mismo volumen se mueve por rename, sin copiar',()=>conRaiz(raiz=>{
+test('en el mismo volumen se mueve por rename, sin copiar',()=>conRaiz(raiz=>{
   const {desde,hasta}=entradas(raiz)
   let copias=0
   installer.promoverEntradaCodex(desde,hasta,{cpSync:(...a)=>{copias++;return cpSync(...a)}})
@@ -40,7 +40,7 @@ test('gap 17: en el mismo volumen se mueve por rename, sin copiar',()=>conRaiz(r
   assert.deepEqual(readdirSync(join(raiz,'cache','custom-agents')),['1.0.0'],'sin restos .new-/.old-')
 }))
 
-test('gap 17: si el rename no es posible (otro volumen), se copia como respaldo',()=>conRaiz(raiz=>{
+test('si el rename no es posible (otro volumen), se copia como respaldo',()=>conRaiz(raiz=>{
   const {desde,hasta}=entradas(raiz)
   let copias=0
   const ops={cpSync:(...a)=>{copias++;return cpSync(...a)},renameSync:(a,b)=>{

@@ -35,7 +35,7 @@ function patchRealpath(impl) {
 }
 const eio = () => Object.assign(new Error('EIO'), { code: 'EIO' });
 
-test('fix10 gap 2: a failed first realpath never leaves the project foreign for good', async () => {
+test('a failed first realpath never leaves the project foreign for good', async () => {
   const p = project('a'), j = `${p}-link`; let cleanup, restore;
   try {
     link(p, j);
@@ -53,7 +53,7 @@ test('fix10 gap 2: a failed first realpath never leaves the project foreign for 
   } finally { restore?.(); await cleanup?.(); unlink(j); rmSync(p, { recursive: true, force: true }); }
 });
 
-test('fix10 gap 2: equal paths still match when every realpath fails (union with resolve())', async () => {
+test('equal paths still match when every realpath fails (union with resolve())', async () => {
   const p = project('b'); let cleanup, restore;
   try {
     restore = patchRealpath(() => { throw eio(); });
@@ -65,7 +65,7 @@ test('fix10 gap 2: equal paths still match when every realpath fails (union with
   } finally { restore?.(); await cleanup?.(); rmSync(p, { recursive: true, force: true }); }
 });
 
-test('fix10 gap 3: a re-pointed link is followed once the cached entry expires', async () => {
+test('a re-pointed link is followed once the cached entry expires', async () => {
   const p = project('c'), x = project('x'), j = `${p}-link`; let cleanup;
   try {
     link(x, j);
@@ -83,7 +83,7 @@ test('fix10 gap 3: a re-pointed link is followed once the cached entry expires',
   } finally { await cleanup?.(); unlink(j); rmSync(p, { recursive: true, force: true }); rmSync(x, { recursive: true, force: true }); }
 });
 
-test('fix10 gap 4: a path that cannot be resolved costs one realpath per window', async () => {
+test('a path that cannot be resolved costs one realpath per window', async () => {
   const p = project('d'); let cleanup, restore;
   const gone = join(tmpdir(), `custom-agents-fix10-gone-${process.pid}`);
   try {

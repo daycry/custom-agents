@@ -41,7 +41,7 @@ definitions.push({...definitions[0],mode:'epic',
  action:'pickProject("DEMO",window.fixturePayload);document.querySelector("#epicname").value=window.fixturePayload;chooseNewEpic();window.literalText=document.querySelector("#bhint").textContent.includes(window.fixturePayload);',
  expected:'createEpicName'})
 
-for(const view of definitions)test('F001 '+view.id+' '+(view.mode||'metadata')+': remote metadata stays literal and cannot run handlers',{skip:!browser},()=>{
+for(const view of definitions)test(view.id+' '+(view.mode||'metadata')+': remote metadata stays literal and cannot run handlers',{skip:!browser},()=>{
  const temp=mkdtempSync(join(tmpdir(),'ca-artifact-dom-'))
  try {
   let html=readFileSync(join(root,view.path),'utf8')

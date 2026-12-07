@@ -1,6 +1,6 @@
 // fix19 (plugin-audit-2, T-23): el home aislado del instalador (scope project) ya no enlaza la cache real con una
 // junction: en Windows con KB5135385 el `codex` nativo no puede crear directorios a traves de ella
-// (ver mkdir-p-fix19.test.mjs). La entrada instalada se promueve a la cache real solo si el add tiene exito.
+// (ver mkdir-p-through-links.test.mjs). La entrada instalada se promueve a la cache real solo si el add tiene exito.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,existsSync,rmSync,symlinkSync,lstatSync,readdirSync,realpathSync} from 'node:fs'

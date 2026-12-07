@@ -232,7 +232,7 @@ def _lecturas_bajo_cerrojo(api, monkeypatch):
     return bajo
 
 
-def test_fix18d_el_camino_caliente_no_lee_ni_lista_bajo_el_cerrojo(api, project, monkeypatch):
+def test_el_camino_caliente_no_lee_ni_lista_bajo_el_cerrojo(api, project, monkeypatch):
     """T-06 fix18d (D2): con la maquina saturada leer un fichero cuesta 25-120 ms y el cerrojo retenia 150-250 ms por escritor (8 x 200 ms > 1 s de espera). La validacion va ANTES del cerrojo;
     dentro solo se comparan firmas `stat`. Mutante: volver a llamar a `_base`/`_enabled`/`_clean_temps` dentro del cerrojo (el codigo previo) hace que este test falle."""
     boot(api, project)
@@ -243,7 +243,7 @@ def test_fix18d_el_camino_caliente_no_lee_ni_lista_bajo_el_cerrojo(api, project,
     assert len(tail_lines(project)) == 2
 
 
-def test_fix18d_si_cambia_el_propietario_entre_la_validacion_y_el_cerrojo_se_revalida_dentro(api, project, monkeypatch):
+def test_si_cambia_el_propietario_entre_la_validacion_y_el_cerrojo_se_revalida_dentro(api, project, monkeypatch):
     """La firma `stat` de `owner.json` cambia tras la validacion previa: el cerrojo ya no puede fiarse de ella y repite la validacion completa (como antes de fix18d) -- el evento se registra."""
     boot(api, project)
     original = api._prepare_tool_event
@@ -261,7 +261,7 @@ def test_fix18d_si_cambia_el_propietario_entre_la_validacion_y_el_cerrojo_se_rev
     assert tools(api.history(project)) == ['T1']
 
 
-def test_fix18d_un_opt_out_entre_la_validacion_y_el_cerrojo_impide_la_escritura(api, project, monkeypatch):
+def test_un_opt_out_entre_la_validacion_y_el_cerrojo_impide_la_escritura(api, project, monkeypatch):
     boot(api, project)
     original = api._prepare_tool_event
 

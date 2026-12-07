@@ -16,12 +16,12 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 # iniciativa, fase, intento de revisión, tarea, gap, hallazgo o mutante en un nombre de test o de fichero:
-# `f4`/`f4fix2`, `t9`/`t100`/`t10fix2`, `fix1`/`fix3b`/`fix18d`, `gap3`/`gap_3`/`gap_a01`/`gap_i2`/`gapt10`/`gaps_1`,
+# `f4`/`f4fix2`, `t9`/`t100`/`t10fix2`, `fix1`/`fix3b`/`fix18d`, `gap3`/`gap_3`/`gap_a01`/`gap_i2`/`gapt10`/`gaps_1`/`gap_b` (gap con una sola letra),
 # `fase2fix2`, `h45` (hallazgo), `ca22` (criterio), `p5` (sonda, un solo dígito: `p50`/`p95` son percentiles) y
 # `e4a` (mutante, con letra: `e2_e3` son huecos de CONTRACTS y `e2e` es una palabra). `prefix`, `suffix` o
-# `fixture` no casan: `fix` exige dígitos detrás; `gap` solo casa con dígitos (`a_gap_is_reported` es conducta).
+# `fixture` no casan: `fix` exige dígitos detrás; `gap` exige dígitos o una sola letra (`a_gap_is_reported` es conducta).
 HISTORY = re.compile(
-    r'(?i)(?:^|_)(?:f\d+(?:fix\d*)?|t\d+(?:fix\d*)?|fix\d+[a-z]?|gaps?_?[a-z]?\d+|h\d+|ca\d+|p\d[a-z]?'
+    r'(?i)(?:^|_)(?:f\d+(?:fix\d*)?|t\d+(?:fix\d*)?|fix\d+[a-z]?|gaps?_?[a-z]?\d+|gap_[a-z]|h\d+|ca\d+|p\d[a-z]?'
     r'|(?!e2e)e\d+[a-z]|(?:fase|phase)\d+(?:fix\d*)?|intento\d+)(?=_|$|\.)'
     r'|plugin_?audit')
 
@@ -233,7 +233,7 @@ def test_the_history_pattern_catches_the_shapes_this_rename_removed(name):
 
 @pytest.mark.parametrize('name', [
     'test_gap_a01_x', 'test_gap_b1_x', 'test_gap_i2_10_x', 'test_gapT10_x', 'test_gaps_1_2_x', 'test_gaps_7_9_x',
-    'test_fix3b_x', 'test_fix18d_x', 'test_fase2fix2_x', 'test_phase3fix1_x'])
+    'test_fix3b_x', 'test_fix18d_x', 'test_fase2fix2_x', 'test_phase3fix1_x', 'test_gap_b_x', 'test_x_gap_d'])
 def test_the_history_pattern_catches_gap_and_fix_with_a_letter(name):
     assert HISTORY.search(name), name
 
@@ -252,6 +252,7 @@ def test_the_history_pattern_spares_behaviour_words(name):
     ('f4fix1 gap 6: a poll with a new message only inserts that message', True),
     ('T-40 fix1 gap 2: Activity renders a transition', True),
     ('gap I3-1: la post-condicion NO escribe', True),
+    ('gap B: concurrent edits survive reinstall', True),
     ('F3 installer parses an explicit consumer model config', True),
     ('Windows (fix18, gap 3): el barrido con la raiz MUERTA', True),
     ('process-tree-fix24.test.mjs', True),
