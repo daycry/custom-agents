@@ -1065,7 +1065,7 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 ## Fase 5 — Alcance y entrenamiento
 
-**Estado**: en-progreso · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
+**Estado**: en-revision · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
 
 ### T-31 — Evaluar training-data-services frente a una exportación a posteriori (sin código)
 
@@ -1094,9 +1094,9 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: `export-cases.py` (nuevo) escribe JSONL determinista de lo cerrado: petición, brief, diff, veredictos y trayectoria. Gold opcional: `gold.jsonl` `{case_id, content_hash, approved_by, approved_at}`. Se retiran los 5 scripts (6.400/11.897 líneas; `dedup.py` solo servía a la partición) y la capacidad `training`.
 - **Decidido por el usuario el 2026-12-04**: «Ejecutar T-32 como (a)»; acepta perder el caso genérico (`testing/evaluacion-training.md` §1).
 - **Changelog**: Casos de entrenamiento a posteriori, sin captura.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 16h · real —
-- **Tiempo IA (ejec.)**: est. 3.5h · real 4.23h (medido: 1.01h + fix1 0.44h + fix2 2.18h + fix3 0.34h + fix4 0.26h)
+- **Tiempo IA (ejec.)**: est. 3.5h · real 4.45h (medido: 1.01h + fix1 0.44h + fix2 2.18h + fix3 0.34h + fix4 0.26h + fix5 0.22h)
 - **Dependencias**: T-31; T-08
 - **Archivos**: `skills/{training-data-services,outcome-evals,code-health}/**`, `agent-kits/shared/{capabilities.py,test_capabilities.py,test_doctor.py,doctor-reference.md,README.md,modules.json,copias.json,capability-catalog.json}`, `commands/{setup,doctor}.md`, `agents/qa.md`, `evals/cases/skill-*.json`, `tests/test_{training_data_services,gold_handoff_additional,ci_skill_suites}.py`, `ci.yml.MANUAL-COPY`, `{CLAUDE,README,README.es,CHANGELOG,CHANGELOG.es}.md`, `docs/{,en/}{README,CONVENTIONS}.md`, `docs/{agents/CONTRACTS,en/reference/doctor}.md`, `docs/roadmap/**`, `interop/**`, `agent-kits/shared/doctor.py`, `tests/test_{console_encoding,hooks_shell,test_names_by_behaviour}.py`, `docs/{,en/}guides/audit-remediation.md`, `docs/{,en/}TOKEN-EFFICIENCY.md` (nota: regla «retirada» genérica en `/doctor`; tests y guías que citaban el grabador; cifra publicada de `doctor-reference.md`)
 - **Runtimes**: lector por formato (Claude jsonl, Codex `~/.codex/sessions`, OpenCode `opencode.db`) sin razonamiento; sin fuente, sin trayectoria.
@@ -1129,6 +1129,10 @@ Fix3 (2026-12-07): GREEN 992c83e. Homes tras `/` `\` `:` `=`, WSL, UNC y escape 
 RED (fix4): 15 tests nuevos fallaron por assert contra 8ed3768 (homes con 2-4 separadores, escape doble, MSYS tras `/`, `+`/`=` en la cuenta; motivo falso con otro propietario, clon parcial y git antiguo; plantilla de init) · 2026-12-07 (d1b59b2).
 
 Fix4 (2026-12-07): GREEN 00933bd. Homes con 1+ separadores por tramo (lineal), MSYS tras `://`, `+`/`=` en la cuenta. Otro propietario: solo el `safe.directory` del usuario (si no, motivo); clon parcial y git < 2.40 con motivo propio; vista sin plantilla. Gate 90,16 %. Repo real: 527 casos ×2 idéntico, 0 hashes distintos con 8ed3768; Linux 134 passed. Detalle: `testing/t32-fix4.md`.
+
+RED (fix5): 8 tests nuevos fallaron por assert contra f6ba9c3 (clon parcial con HEAD ausente ejecuta `core.sshCommand`, propio y ajeno; `safe.directory` de sistema con `GIT_CONFIG_NOSYSTEM`; MSYS con 2+ barras; versión no reconocible como antigua) · 2026-12-07 (b00018b).
+
+Fix5 (2026-12-07): GREEN 2b6cb3e, fb26a74. HEAD se pela en la vista; git con `GIT_NO_LAZY_FETCH`, `GIT_ALLOW_PROTOCOL=none` y `core.fsmonitor=false`: sin red ni comandos del repo. `GIT_CONFIG_NOSYSTEM` respetado; MSYS con 1+ barras; versión ilegible con motivo. Gate 90,09 %. Repo real: 527 casos ×2 idéntico, 0 hashes distintos con f6ba9c3; Linux 146 passed. Detalle: `testing/t32-fix5.md`.
 
 ### T-33 — Fusionar los modos lite y subagentes (3.5)
 
@@ -1488,7 +1492,7 @@ Lentes: A+B+C (Opus, contexto fresco; revisión corta del fix4; C la lanza el or
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | Descarga diferida fuera de la vista (C): `rev-parse --verify HEAD^{commit}` corre sobre la raíz con su config local; en un clon parcial con el commit ausente git intenta el `fetch` y ejecuta `core.sshCommand` del repo, también en un repo ajeno admitido por `safe.directory`. Desmiente «clon parcial: faltan objetos y no se descargan» de `SKILL.md` (CWE-15/CWE-829; ya pasaba en `8ed3768`, el fix4 lo reabre con su promesa) | T-32 | pendiente (fix5) | `export-cases.py:285,347`; `SKILL.md` |
-| 2 | Minor | `_safe_directory` lee `git config --system` aunque el usuario tenga `GIT_CONFIG_NOSYSTEM=1`: abre repos que su git rechaza; encadenado con 1 ejecuta código (B y C; CWE-284) | T-32 | pendiente (fix5) | `export-cases.py:319-331` |
-| 3 | Minor | La forma MSYS solo admite una barra antes de la unidad (`//c/Users/ana`, `file:////c/Users/ana`) y `SKILL.md` promete «1 o más separadores en cada tramo» | T-32 | pendiente (fix5) | `export-cases.py:162`; `SKILL.md:105` |
-| 4 | Minor | `_version_git` da «demasiado antiguo» cuando no reconoce la cadena de versión, aunque el git sea nuevo; la rama de `--path-format` (< 2.31) es inalcanzable y `t32-fix4.md` dice que el test la cubre | T-32 | pendiente (fix5) | `export-cases.py:353-354,386-388` |
+| 1 | Important | Descarga diferida fuera de la vista (C): `rev-parse --verify HEAD^{commit}` corre sobre la raíz con su config local; en un clon parcial con el commit ausente git intenta el `fetch` y ejecuta `core.sshCommand` del repo, también en un repo ajeno admitido por `safe.directory`. Desmiente «clon parcial: faltan objetos y no se descargan» de `SKILL.md` (CWE-15/CWE-829; ya pasaba en `8ed3768`, el fix4 lo reabre con su promesa) | T-32 | corregido (fix5, 2b6cb3e; test test_a_partial_clone_with_head_missing_runs_no_command_of_its_config_and_says_why) | `export-cases.py:285,347`; `SKILL.md` |
+| 2 | Minor | `_safe_directory` lee `git config --system` aunque el usuario tenga `GIT_CONFIG_NOSYSTEM=1`: abre repos que su git rechaza; encadenado con 1 ejecuta código (B y C; CWE-284) | T-32 | corregido (fix5, 2b6cb3e; test test_a_system_safe_directory_is_ignored_when_the_user_disables_the_system_config) | `export-cases.py:319-331` |
+| 3 | Minor | La forma MSYS solo admite una barra antes de la unidad (`//c/Users/ana`, `file:////c/Users/ana`) y `SKILL.md` promete «1 o más separadores en cada tramo» | T-32 | corregido (fix5, 2b6cb3e; test test_an_msys_home_with_one_or_more_slashes_before_the_drive_loses_the_account) | `export-cases.py:162`; `SKILL.md:105` |
+| 4 | Minor | `_version_git` da «demasiado antiguo» cuando no reconoce la cadena de versión, aunque el git sea nuevo; la rama de `--path-format` (< 2.31) es inalcanzable y `t32-fix4.md` dice que el test la cubre | T-32 | corregido (fix5, 2b6cb3e; test test_an_unrecognised_git_version_string_is_not_reported_as_too_old) | `export-cases.py:353-354,386-388` |
