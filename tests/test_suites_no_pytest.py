@@ -135,7 +135,7 @@ def test_los_tests_de_tiempo_van_en_un_paso_serie_aparte():
             if f.startswith("test_") and f.endswith(".py") and "pytest.mark.serie" in open(
                     os.path.join(base, f), encoding="utf-8").read():
                 marcados.append(f)
-    esperados = {"test_redact_fix3.py", "test_redact.py", "test_plan_review_summary.py", "test_bench_session_end.py",
+    esperados = {"test_redact_corpus_de_no_regresion_y_coste_lineal.py", "test_redact.py", "test_plan_review_summary.py", "test_bench_session_end.py",
                  "test_agent_activity_store.py"}
     assert esperados <= set(marcados), (esperados - set(marcados), marcados)
     ini = open(os.path.join(ROOT, "pytest.ini"), encoding="utf-8").read() if os.path.isfile(
@@ -294,7 +294,7 @@ def test_el_paso_serie_solo_recoge_los_ficheros_con_el_marcador():
                 if f.startswith("test_") and f.endswith(".py") and "mark.serie" in open(
                         os.path.join(raiz, f), encoding="utf-8").read():
                     marcados.add(f)
-    assert {"test_redact_fix3.py", "test_agent_activity_store.py", "test_code_health.py"} <= marcados, marcados
+    assert {"test_redact_corpus_de_no_regresion_y_coste_lineal.py", "test_agent_activity_store.py", "test_code_health.py"} <= marcados, marcados
 
 
 def main():

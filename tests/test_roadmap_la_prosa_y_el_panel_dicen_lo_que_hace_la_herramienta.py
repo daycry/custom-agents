@@ -27,7 +27,7 @@ def _load(name, rel):
     return mod
 
 
-def test_t42_fix2_gap2_el_ledger_se_cierra_antes_del_merge_y_el_paso_9_dice_la_verdad():
+def test_el_ledger_se_cierra_antes_del_merge_y_el_paso_9_dice_la_verdad():
     fase6 = plain("agent-kits/dev-cycle/references/phase6-close.md")
     cierre = fase6.index("**Estados del plan")
     assert cierre < fase6.index("**Resumen de merge/PR") < fase6.index("**Integración según el flujo del repo**")
@@ -38,7 +38,7 @@ def test_t42_fix2_gap2_el_ledger_se_cierra_antes_del_merge_y_el_paso_9_dice_la_v
     assert "tareas abiertas" in paso8, paso8
 
 
-def test_t42_fix2_gap2_criterio_2_cita_los_tipos_que_cubre_el_test():
+def test_criterio_2_cita_los_tipos_que_cubre_el_test():
     ledger = (ROOT / "docs/roadmap/2026-11-10-plugin-audit-2/tasks.md").read_text(encoding="utf-8")
     bloque = ledger[ledger.index("### T-42 "):]
     bloque = bloque[:bloque.index("\n## ")]
@@ -58,19 +58,19 @@ PIEZAS = ("agents/evaluator.md", "agents/planner.md", "agents/analyst.md", "skil
 
 
 @pytest.mark.parametrize("rel", PIEZAS)
-def test_t42_fix2_gap6_ninguna_pieza_escribe_el_indice_salvo_roadmap_sync(rel):
+def test_ninguna_pieza_escribe_el_indice_salvo_roadmap_sync(rel):
     """Cualquier frase que hable del índice del roadmap con un verbo de escritura nombra a `roadmap-sync.py`
     como quien la escribe (no solo «Mantén»: «regístrala en», «actualiza», «escribes … su fila»)."""
     malas = _frases_que_escriben_el_indice((ROOT / rel).read_text(encoding="utf-8"))
     assert not malas, malas
 
 
-def test_t42_fix2_gap6_puerta_de_tokens_del_evaluator():
+def test_puerta_de_tokens_del_evaluator():
     assert len((ROOT / "agents/evaluator.md").read_bytes().replace(b"\r\n", b"\n")) <= 15513
 
 
 @pytest.mark.parametrize("rel", ("docs/FLOWS.md", "docs/en/FLOWS.md"))
-def test_t42_fix2_gap7_flows_muestra_gate_y_el_cierre_del_ledger(rel):
+def test_flows_muestra_gate_y_el_cierre_del_ledger(rel):
     text = (ROOT / rel).read_text(encoding="utf-8")
     bloque = text[text.index('A["/dev-cycle'):]
     bloque = bloque[:bloque.index("```")]
@@ -79,7 +79,7 @@ def test_t42_fix2_gap7_flows_muestra_gate_y_el_cierre_del_ledger(rel):
     assert "retro-gate.py --sync" in bloque, rel
 
 
-def test_t42_fix2_gap9_el_panel_cuenta_con_el_parser_canonico_ligero(monkeypatch):
+def test_el_panel_cuenta_con_el_parser_canonico_ligero(monkeypatch):
     lint = _load("t42_fix2_lint", "agent-kits/shared/ledger-lint.py")
     ledgers = sorted((ROOT / "docs/roadmap").glob("*/tasks.md"))
     assert ledgers
@@ -99,7 +99,7 @@ def test_t42_fix2_gap9_el_panel_cuenta_con_el_parser_canonico_ligero(monkeypatch
     assert "estados_tareas" in rs
 
 
-def test_t42_fix2_gap10_la_doc_dice_que_una_tarea_nueva_reabre_el_ledger():
+def test_la_doc_dice_que_una_tarea_nueva_reabre_el_ledger():
     assert "tarea nueva" in plain("agent-kits/dev-cycle/references/phase6-close.md")
     assert "tarea nueva" in plain("docs/CONVENTIONS.md") and "borrador" in plain("docs/CONVENTIONS.md")
     assert "new task" in plain("docs/en/CONVENTIONS.md")
@@ -133,7 +133,7 @@ MUTANTES_GAP9 = {
 
 
 @pytest.mark.parametrize("rel", sorted(MUTANTES_GAP9))
-def test_t42_fix3_gap9_el_detector_del_duenyo_unico_cubre_estas_lineas(rel):
+def test_el_detector_del_duenyo_unico_cubre_estas_lineas(rel):
     """Gap 9: `skills/dependency-upgrade/SKILL.md:70` y `docs/agents/evaluator.md:12` hoy pasan; cualquier frase
     que mande mantener/editar/registrar el índice (o el «índice del roadmap») sin nombrar a `roadmap-sync.py` falla."""
     original, mutantes = MUTANTES_GAP9[rel]
@@ -145,7 +145,7 @@ def test_t42_fix3_gap9_el_detector_del_duenyo_unico_cubre_estas_lineas(rel):
 
 
 @pytest.mark.parametrize("rel,texto", (("docs/FLOWS.md", "ledger no verificable"), ("docs/en/FLOWS.md", "unverifiable ledger")))
-def test_t42_fix3_gap10_flows_exit_1_de_retro_gate_sync(rel, texto):
+def test_flows_exit_1_de_retro_gate_sync(rel, texto):
     """Gap 10: el exit 1 de `retro-gate --sync` también son tareas abiertas o un ledger no verificable: no cierra."""
     bloque = (ROOT / rel).read_text(encoding="utf-8")
     linea = next(l for l in bloque.splitlines() if 'RG -.->|"exit 1"|' in l)

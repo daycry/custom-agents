@@ -109,7 +109,7 @@ def test_adaptadores_generados_conservan_el_despacho_nativo():
 
 # --- Revisión intento 2: tests dedicados de los gaps de texto del intento 1 ---
 
-def test_fix2_gap5_lens_select_doc_says_error_enables_c_and_d_in_auto():
+def test_lens_select_doc_says_error_enables_c_and_d_in_auto():
     """Intento 1, gap 5: el docstring de review-lens-select y lens-c-heuristics ya no dicen «error → false»."""
     script = " ".join((ROOT / "skills/adversarial-review/scripts/review-lens-select.py").read_text(encoding="utf-8").split())
     heur = " ".join((ROOT / "skills/adversarial-review/references/lens-c-heuristics.md").read_text(encoding="utf-8").split())
@@ -119,7 +119,7 @@ def test_fix2_gap5_lens_select_doc_says_error_enables_c_and_d_in_auto():
     assert "devuelve `true` en las Lentes C y D" in heur
 
 
-def test_fix2_gap6_implementer_lists_name_every_denied_family():
+def test_implementer_lists_name_every_denied_family():
     """Intento 1, gap 6 (y intento 2): las listas del implementer nombran todas las familias denegadas."""
     for rel in ("agents/implementer.md", "docs/agents/implementer.md"):
         texto = " ".join((ROOT / rel).read_text(encoding="utf-8").split())
@@ -129,7 +129,7 @@ def test_fix2_gap6_implementer_lists_name_every_denied_family():
             assert familia in texto, (rel, familia)
 
 
-def test_fix2_gap12_changelog_headers_carry_slug_for_changelog_sync():
+def test_changelog_headers_carry_slug_for_changelog_sync():
     """Intento 1, gap 12: la cabecera de la fase lleva el slug entre acentos graves (idempotencia de changelog-sync)."""
     en = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     es = (ROOT / "CHANGELOG.es.md").read_text(encoding="utf-8")
@@ -139,7 +139,7 @@ def test_fix2_gap12_changelog_headers_carry_slug_for_changelog_sync():
         assert texto.index("`plugin-audit-remediation`") < texto.index("## [3.2.3]")
 
 
-def test_fix2_changelog_de_fase_1_recoge_los_cambios_del_intento_2():
+def test_changelog_de_la_remediacion_recoge_exit_3_doctor_y_configuracion_git():
     """Revisión intento 2 (documentación): la entrada ES/EN nombra exit 3, ⚠️ de doctor,
     la inyección de configuración git y NoDefaultCurrentDirectoryInExePath."""
     for rel in ("CHANGELOG.md", "CHANGELOG.es.md"):
@@ -150,7 +150,7 @@ def test_fix2_changelog_de_fase_1_recoge_los_cambios_del_intento_2():
             assert marca in seccion, (rel, marca)
 
 
-def test_fix3_changelog_describe_la_lista_blanca_y_el_limite():
+def test_changelog_describe_la_lista_blanca_y_el_limite():
     """Revisión intento 3: la entrada de la Fase 1 describe la lista blanca de configuración git."""
     for rel, marca in (("CHANGELOG.md", "allowlist"), ("CHANGELOG.es.md", "lista blanca")):
         texto = (ROOT / rel).read_text(encoding="utf-8")

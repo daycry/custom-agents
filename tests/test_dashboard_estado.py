@@ -103,7 +103,7 @@ def test_roadmap_real_sin_avisos_de_etiquetas():
     assert not [w for w in bd.warnings_for(inits) if "no se leyeron" in w]
 
 
-def test_t42_fix1_gap14_contar_tareas_usa_el_parser_canonico_del_ledger():
+def test_contar_tareas_usa_el_parser_canonico_del_ledger():
     """Gap 14 (ADR-016): el panel no tiene un segundo parser de estados de tarea; reutiliza `parse_ledger` de
     `ledger-lint.py`, que ignora las `### T-XX` citadas dentro de una valla de código."""
     texto = _ledger("en-progreso", ("completado", "en-progreso")) + (
@@ -118,7 +118,7 @@ def _ledger_c01(estado):
     return f"---\nestado: {estado}\n---\n\n# Checklist — demo\n\n- [x] C-01 primera\n- [x] C-02 segunda\n"
 
 
-def test_t43_ledger_sin_tareas_txx_es_no_derivable_nunca_via_rapida_ni_planificada(tmp_path):
+def test_ledger_sin_tareas_txx_es_no_derivable_nunca_via_rapida_ni_planificada(tmp_path):
     rec = _iniciativa(tmp_path, tasks=_ledger_c01("borrador"))
     assert rec["fase"] == "no derivable", rec["fase"]
     assert any("no derivable" in w for w in bd.warnings_for([rec]))
@@ -128,7 +128,7 @@ def test_t43_ledger_sin_tareas_txx_es_no_derivable_nunca_via_rapida_ni_planifica
 
 
 @pytest.mark.parametrize("estado, fase", [("completado", "completada"), ("en-progreso", "en curso")])
-def test_t43_ledger_sin_tareas_txx_conserva_el_estado_que_declara_y_avisa(tmp_path, estado, fase):
+def test_ledger_sin_tareas_txx_conserva_el_estado_que_declara_y_avisa(tmp_path, estado, fase):
     """T-42 (`test_dashboard`, vía rápida): la fase sale del estado DECLARADO del ledger; sin `### T-XX` no se deriva
     nada de un 0/0, pero lo declarado se respeta, con el aviso."""
     (tmp_path / "a").mkdir()

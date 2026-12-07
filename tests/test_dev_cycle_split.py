@@ -104,7 +104,7 @@ def test_quick_default_path_saves_at_least_6000_estimated_tokens():
     assert original['quick_default_estimate'] - current >= 6000
 
 
-def test_default_phase2_load_leaves_the_optional_visual_review_out():
+def test_default_planning_load_leaves_the_optional_visual_review_out():
     # H-43: ~15 K characters of optional review recipes were loaded in every full flow.
     planning = (KIT / 'phase2-planning.md').read_text(encoding='utf-8')
     assert len(planning) <= 6000
@@ -159,7 +159,7 @@ def test_private_kit_lookup_executes_in_real_shell(tmp_path, shell, layout):
     assert lines[-2].replace('\\', '/').endswith('/agent-kits/dev-cycle')
 
 
-def test_phase6_closing_and_state_table_load_only_at_closing():
+def test_closing_ritual_and_state_table_load_only_at_closing():
     """plugin-audit-2 T-16: Phase 6 and the transition table leave the first turn of every run."""
     core = COMMAND.read_text(encoding='utf-8')
     close = (KIT / 'phase6-close.md').read_text(encoding='utf-8')
@@ -182,7 +182,7 @@ def _declared_phase6(rows):
     return {row['after_sha256'] for row in rows if row['after_file'] == PHASE6}
 
 
-def test_fix1_gap3_only_paragraphs_declared_with_after_file_phase6_leave_the_core():
+def test_only_paragraphs_declared_with_after_file_close_leave_the_core():
     """plugin-audit-2 review attempt 1, gap 3: a mandatory core paragraph may leave the core only if
     the fixture declares it with `after_file: phase6-close.md` (exact, by hash). Being present in
     phase6-close.md is not enough: moving «Bucle de corrección de qa ACOTADO» there must fail."""
@@ -198,7 +198,7 @@ def test_fix1_gap3_only_paragraphs_declared_with_after_file_phase6_leave_the_cor
     assert left, 'the closing ritual (declared with after_file) is expected to have left the core'
 
 
-def test_fix1_gap4_relative_links_in_kit_references_resolve():
+def test_relative_links_in_kit_references_resolve():
     """plugin-audit-2 review attempt 1, gap 4: every relative Markdown link of a private kit
     reference resolves from that file (`../docs/COMMIT-SELECTION.md` did not after T-16)."""
     broken = []
@@ -217,7 +217,7 @@ def _phase6_core_mentions(core):
     return table_row, phase6, transitions
 
 
-def test_fix1_gap5_one_reading_condition_for_phase6_close():
+def test_one_reading_condition_for_the_close_file():
     """plugin-audit-2 review attempt 1, gap 5: the core gives ONE coherent reading condition for
     phase6-close.md: the transition table at every artefact gate, the closing ritual only in Phase 6."""
     core = COMMAND.read_text(encoding='utf-8')
@@ -232,7 +232,7 @@ def test_fix1_gap5_one_reading_condition_for_phase6_close():
     assert 'cada puerta' in ' '.join(head.split()), head
 
 
-def test_fix1_gap8_phase6_and_transition_sentences_are_short():
+def test_closing_and_transition_sentences_are_short():
     """plugin-audit-2 review attempt 1, gap 8 (docs-style rule 1): no sentence over 40 words in the
     core's Phase 6 and transition paragraphs."""
     _, phase6, transitions = _phase6_core_mentions(COMMAND.read_text(encoding='utf-8'))
@@ -241,7 +241,7 @@ def test_fix1_gap8_phase6_and_transition_sentences_are_short():
             assert len(sentence.split()) <= 40, sentence
 
 
-def test_t42_fix2_gap1_transitions_keep_the_reading_condition_with_the_gate():
+def test_transitions_keep_the_reading_condition_with_the_gate():
     """plugin-audit-2 T-42 review attempt 2, gap 1: the core transitions paragraph names the tool
     (`roadmap-sync.py gate`, `--cerrar`) AND keeps the reading condition of T-16 fix1 gap 5."""
     transitions = ' '.join(_phase6_core_mentions(COMMAND.read_text(encoding='utf-8'))[2].split())

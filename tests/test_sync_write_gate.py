@@ -214,7 +214,7 @@ def test_el_recorrido_de_piezas_no_esta_vacio():
     assert len(piezas) >= 100, len(piezas)
 
 
-def test_ca05_ninguna_pieza_ajena_invoca_el_sincronizador_en_modo_escritura():
+def test_ninguna_pieza_ajena_invoca_el_sincronizador_en_modo_escritura():
     """Fuera de la skill `knowledge-services`, una pieza puede NOMBRAR `knowledge-sync.py`, pero
     solo en un modo de SOLO LECTURA (`--check`/`--dry-run`/`--outbox-status`/`--propose-config`):
     una publicacion real (`--backend <id>` a secas, `apply`, `revoke` o `--rebuild`) es escritura
@@ -269,7 +269,7 @@ def test_una_linea_de_solo_lectura_sigue_siendo_legitima(tmp_path):
 
 # ------------------------------------------- mutantes de la puerta CA-05 (fix2 Fase 4)
 
-def test_f4fix2_probe_p6_y_p4_la_invocacion_multilinea_no_evade_la_puerta(tmp_path):
+def test_la_invocacion_multilinea_no_evade_la_puerta(tmp_path):
     """Gap #175, probes P6 y P4: la forma NATURAL de un bloque bash (continuaciones con barra
     invertida) partia la invocacion en lineas que, sueltas, no casaban (2 passed). Las
     continuaciones se unen y el bloque de codigo cuenta ademas como una unidad."""
@@ -290,7 +290,7 @@ def test_f4fix2_probe_p6_y_p4_la_invocacion_multilinea_no_evade_la_puerta(tmp_pa
     assert _ofensores_de_sincronizador(root), "la continuacion fuera de bloque sobrevive"
 
 
-def test_f4fix2_un_bloque_que_parte_la_publicacion_en_dos_lineas_es_una_unidad(tmp_path):
+def test_un_bloque_que_parte_la_publicacion_en_dos_lineas_es_una_unidad(tmp_path):
     """Gap #175 (bloque como unidad): dentro de un bloque ```bash```, la escritura en una linea
     y la invocacion en la anterior -sin barra- se leen juntas."""
     bloque = ('```bash\nKS_ARGS="--backend miservicio"\n'
@@ -299,7 +299,7 @@ def test_f4fix2_un_bloque_que_parte_la_publicacion_en_dos_lineas_es_una_unidad(t
     assert _ofensores_de_sincronizador(root), "el bloque partido sobrevive"
 
 
-def test_f4fix2_una_invocacion_multilinea_de_solo_lectura_sigue_siendo_legitima(tmp_path):
+def test_una_invocacion_multilinea_de_solo_lectura_sigue_siendo_legitima(tmp_path):
     """Control negativo del #175: el `--check` partido en continuaciones no es escritura."""
     root = _repo_de_piezas(tmp_path, {"commands/doctor.md":
                                       '```bash\npython3 "$KS/knowledge-sync.py" \\\n'
@@ -307,7 +307,7 @@ def test_f4fix2_una_invocacion_multilinea_de_solo_lectura_sigue_siendo_legitima(
     assert _ofensores_de_sincronizador(root) == [], _ofensores_de_sincronizador(root)
 
 
-def test_f4fix3_una_valla_sin_cerrar_cuenta_como_bloque_hasta_el_final(tmp_path):
+def test_una_valla_sin_cerrar_cuenta_como_bloque_hasta_el_final(tmp_path):
     """Gap #190(d): la rama «valla sin cerrar» de `_unidades` no tenia test (mutante T1 vivo). Un
     bloque ```bash que no se cierra se lee como bloque hasta el final del fichero, asi que la
     escritura partida en dos lineas sin continuacion se sigue viendo."""
@@ -320,7 +320,7 @@ def test_f4fix3_una_valla_sin_cerrar_cuenta_como_bloque_hasta_el_final(tmp_path)
     assert any(m.startswith("bloque: ") for m in motivos), motivos
 
 
-def test_f4fix2_probe_p3_una_variable_en_prosa_no_es_una_invocacion(tmp_path):
+def test_una_variable_en_prosa_no_es_una_invocacion(tmp_path):
     """Gap #181, probe P3: una linea de PROSA que menciona `--backend` y cita `$KS` rompia la
     suite. Una variable solo cuenta como la ruta del sincronizador si es `$…/…knowledge-sync.py`
     o si va en codigo (bloque, span de codigo con el `--backend`, o linea que arranca con el

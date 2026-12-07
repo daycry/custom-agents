@@ -7,7 +7,7 @@ intent on byte 1 then blocks the same process's `flock` of the whole file, and e
 ends in `state_busy`. These tests run anywhere (also on Windows) with a deterministic model of those
 semantics injected into `local-state.py`: a fake `fcntl` with one shared lock table and an `os` whose
 `close` drops every record lock of the process on that file, as POSIX does.
-Run: python -m pytest -q tests/test_local_state_fix3.py
+Run: python -m pytest -q tests/test_local_state_one_posix_lock_type.py
 """
 import errno
 import importlib.util

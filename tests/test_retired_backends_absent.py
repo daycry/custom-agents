@@ -109,7 +109,7 @@ def _bloque_t41():
     return texto[inicio:fin if fin > 0 else len(texto)]
 
 
-def test_t4143_fix1_gap1_criterio_1_y_verificacion_de_t41_admiten_la_fixture_historica():
+def test_criterio_1_y_verificacion_de_la_retirada_admiten_la_fixture_historica():
     """Gap 1 (decision del usuario del 2026-12-03, «Enmendar el criterio 1»): la copia literal que exige el criterio 4
     es historia; el criterio 1 y el `git grep` de la Verificacion la exceptuan, igual que la `LISTA_BLANCA`."""
     import pytest
@@ -132,7 +132,7 @@ TEXTOS_DEL_AVISO = (("agent-kits/shared/doctor-reference.md", "aviso genérico d
                     ("docs/en/README.md", "generic missing-adapter message"))
 
 
-def test_t4143_fix1_gap2_los_textos_vivos_describen_el_aviso_generico_no_el_retirado():
+def test_los_textos_vivos_describen_el_aviso_generico_no_el_retirado():
     """Gap 2: `/doctor` lee `doctor-reference.md`; los README y la referencia EN dicen lo mismo. Un `type` sin adaptador
     da el aviso generico de adaptador ausente: ningun texto vivo (fuera de la historia) describe un aviso «retirado»."""
     for ruta, frase in TEXTOS_DEL_AVISO:
@@ -155,7 +155,7 @@ def _git(raiz, *args):
     subprocess.run(["git", "-C", str(raiz), *args], check=True, capture_output=True, timeout=60)
 
 
-def test_t4143_fix1_gap3_el_recorrido_incluye_lo_versionado_de_claude_y_no_lo_local(tmp_path, monkeypatch):
+def test_el_recorrido_incluye_lo_versionado_de_claude_y_no_lo_local(tmp_path, monkeypatch):
     """Gap 3: `.claude/knowledge-services/taxonomy.json` esta versionado (nombraba los backends retirados): el test lo
     recorre. Lo local no versionado de `.claude/` (p. ej. `settings.json`) sigue fuera. Sin git, el recorrido de disco
     incluye esa configuracion versionada."""

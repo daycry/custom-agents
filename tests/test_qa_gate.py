@@ -184,7 +184,7 @@ def test_fallo_seguido_de_saltado_no_desaparece():
         assert data["counts"]["skipped"] == 0, (exp, data)
 
 
-def test_fix2_sin_ningun_passed_no_es_flaky_ni_se_justifica():
+def test_sin_ningun_passed_no_es_flaky_ni_se_justifica():
     """Revisión intento 2: `[failed, skipped]` con expectedStatus skipped NO es flaky (nunca pasó);
     una justificación de flaky no puede volverlo VERDE."""
     res = results([("ok", ["passed"], "passed"), ("nunca pasa", ["failed", "skipped"], "skipped")])
@@ -194,7 +194,7 @@ def test_fix2_sin_ningun_passed_no_es_flaky_ni_se_justifica():
     assert data["counts"]["flaky"] == 0 and data["counts"]["failed"] == 1, data
 
 
-def test_fix3_flaky_es_el_resultado_esperado_tras_un_fallo():
+def test_flaky_es_el_resultado_esperado_tras_un_fallo():
     """Revisión intento 3 (B10): con test.fail() (expectedStatus failed), `[timedOut, failed]` es
     flaky (obtuvo lo esperado al reintentar), no unexpected; `[failed, skipped]` sigue sin serlo."""
     code, out = run(results([("falla a propósito", ["timedOut", "failed"], "failed")]))

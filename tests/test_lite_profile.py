@@ -246,21 +246,21 @@ def approved_design_fixture(project, heading):
 
 
 @pytest.mark.parametrize("heading", ["## 4. Recomendación y opción elegida", "## 4. Recomendación · opción elegida y por qué"])
-def test_a_f3_02_lite_includes_the_approved_applicable_design(tmp_path, heading):
+def test_lite_includes_the_approved_applicable_design(tmp_path, heading):
     config(tmp_path, {"perfil": "lite"})
     result = run_brief(approved_design_fixture(tmp_path, heading))
     assert result.returncode == 0, result.stderr
     assert "MANDATORY_DESIGN_O1" in result.stdout
 
 
-def test_a_f3_02_unreadable_approved_design_section_blocks_lite_dispatch(tmp_path):
+def test_unreadable_approved_design_section_blocks_lite_dispatch(tmp_path):
     config(tmp_path, {"perfil": "lite"})
     result = run_brief(approved_design_fixture(tmp_path, "## 4. Unrecognized approved decision"))
     assert result.returncode == 2 and result.stdout == ""
     assert "design" in result.stderr.lower()
 
 
-def test_a_f3_02_empty_approved_decision_cannot_dispatch_lite(tmp_path):
+def test_empty_approved_decision_cannot_dispatch_lite(tmp_path):
     config(tmp_path, {"perfil": "lite"})
     folder = approved_design_fixture(tmp_path, "## 4. Opción elegida")
     path = folder / "design.md"
@@ -270,7 +270,7 @@ def test_a_f3_02_empty_approved_decision_cannot_dispatch_lite(tmp_path):
     assert result.returncode == 2 and result.stdout == ""
 
 
-def test_a_f3_02_unavailable_design_file_blocks_without_a_partial_brief(tmp_path, monkeypatch, capsys):
+def test_unavailable_design_file_blocks_without_a_partial_brief(tmp_path, monkeypatch, capsys):
     import builtins
     config(tmp_path, {"perfil": "lite"})
     folder = approved_design_fixture(tmp_path, "## 4. Opción elegida")
@@ -289,7 +289,7 @@ def test_a_f3_02_unavailable_design_file_blocks_without_a_partial_brief(tmp_path
     assert capsys.readouterr().out == ""
 
 
-def test_a_f3_01_descriptors_explain_lite_and_writer_contracts():
+def test_descriptors_explain_lite_and_writer_contracts():
     contracts = (ROOT / "docs/agents/CONTRACTS.md").read_text(encoding="utf-8")
     row = next(line for line in contracts.splitlines() if line.startswith("| E8 "))
     for marker in ("lite", "6000", "10000", "`2`", "stdout"):

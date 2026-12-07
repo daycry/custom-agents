@@ -1014,7 +1014,7 @@ def test_opencode_invalid_v1_timeout_override_is_not_silently_ignored(reader, lo
     assert result['partial'] and not result['pieces']
 
 
-def test_fix2_una_linea_del_frontmatter_sin_clave_avisa_en_vez_de_truncar(reader, locations):
+def test_una_linea_del_frontmatter_sin_clave_avisa_en_vez_de_truncar(reader, locations):
     """Gap 2 (intento 2): una descripcion `>-` cuya continuacion no esta sangrada dejaba la
     `description` truncada y `warnings=[]`; ahora la pieza sale con aviso, no como verde falso."""
     project, home = locations
@@ -1024,7 +1024,7 @@ def test_fix2_una_linea_del_frontmatter_sin_clave_avisa_en_vez_de_truncar(reader
     assert result['warnings'] and result['partial'], result
 
 
-def test_fix2_claves_desconocidas_y_listas_sin_sangrar_no_avisan(reader, locations):
+def test_claves_desconocidas_y_listas_sin_sangrar_no_avisan(reader, locations):
     project, home = locations
     put(project, '.claude/skills/y/SKILL.md',
         '---\nname: y\ndescription: Util\nargument-hint: <x>\nallowed-tools:\n- Bash\n---\nbody\n')

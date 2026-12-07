@@ -72,14 +72,14 @@ Ejemplo citado en la tarea:
 """
 
 
-def test_h22_scope_check_ignora_archivos_en_bloques_de_codigo_y_secciones_posteriores():
+def test_scope_check_ignora_archivos_en_bloques_de_codigo_y_secciones_posteriores():
     patrones = SCOPE.patrones_del_ledger(LEDGER, LINT.parse_ledger)
     assert patrones == [('src/real.py', 'T-01')], patrones
     sin_valla = LEDGER.split('Ejemplo citado', 1)[0] + '## Notas\n\n- **Archivos**: `docs/**`\n'
     assert SCOPE.patrones_del_ledger(sin_valla, LINT.parse_ledger) == [('src/real.py', 'T-01')]
 
 
-def test_h23_coverage_check_no_crea_tareas_fantasma_desde_un_bloque_de_codigo(tmp_path):
+def test_coverage_check_no_crea_tareas_fantasma_desde_un_bloque_de_codigo(tmp_path):
     tasks = tmp_path / 'tasks.md'
     tasks.write_text(LEDGER, encoding='utf-8')
     plan = tmp_path / 'test-plan.md'
@@ -91,7 +91,7 @@ def test_h23_coverage_check_no_crea_tareas_fantasma_desde_un_bloque_de_codigo(tm
     assert data['tasks_sin_cobertura'] == ['T-01'], data
 
 
-def test_h26_jira_flow_lleva_la_verificacion_entera_y_no_cruza_lineas():
+def test_jira_flow_lleva_la_verificacion_entera_y_no_cruza_lineas():
     detalle = JIRA.detalle_tarea(LEDGER, 'T-01', LINT)
     assert 'test_a.py' in detalle['verificacion'] and 'test_b.py' in detalle['verificacion'], detalle
     assert JIRA._campo('- **Descripción**:\n- **Archivos**: `x`', 'Descripción') is None
@@ -122,7 +122,7 @@ def test_los_ledgers_del_repo_siguen_validos():
     assert not malos, malos
 
 
-def test_h23_coverage_check_sin_el_kit_compartido_aplica_el_mismo_troceo(tmp_path):
+def test_coverage_check_sin_el_kit_compartido_aplica_el_mismo_troceo(tmp_path):
     kit = tmp_path / 'agent-kits/qa'
     kit.mkdir(parents=True)
     (kit / 'coverage-check.py').write_bytes((ROOT / 'agent-kits/qa/coverage-check.py').read_bytes())
@@ -141,7 +141,7 @@ def test_h23_coverage_check_sin_el_kit_compartido_aplica_el_mismo_troceo(tmp_pat
 LARGA = "````\n```\n### T-98 — dentro de una valla de cuatro\n```\n````\n"
 
 
-def test_fix1_b6_respaldos_sin_kit_siguen_el_criterio_de_bloques_de_tarea():
+def test_respaldos_sin_kit_siguen_el_criterio_de_bloques_de_tarea():
     texto = LEDGER.replace("Ejemplo citado en la tarea:", LARGA + "\n### Fase 2 — Otra\n- **Archivos**: `fase/**`\n")
     canon = LINT.bloques_de_tarea(texto)
     cov = load('agent-kits/qa/coverage-check.py', 'fix1_cov')
@@ -150,14 +150,14 @@ def test_fix1_b6_respaldos_sin_kit_siguen_el_criterio_de_bloques_de_tarea():
     assert 'T-98' not in canon and 'fase/**' not in canon['T-01']
 
 
-def test_fix1_b6_copias_declaradas_en_copias_json():
+def test_copias_declaradas_en_copias_json():
     registro = json.loads((ROOT / 'agent-kits/shared/copias.json').read_text(encoding='utf-8'))
     por_id = {b['id']: {c['ruta'] for c in b['copias']} for b in registro['bloques']}
     assert 'agent-kits/qa/coverage-check.py' in por_id['sin_vallas']
     assert {'agent-kits/qa/coverage-check.py', 'skills/jira-sync/scripts/jira-flow.py'} <= por_id['bloques_de_tarea']
 
 
-def test_fix1_d2_batch_carga_ledger_lint_y_trocea_una_vez(monkeypatch):
+def test_batch_carga_ledger_lint_y_trocea_una_vez(monkeypatch):
     jira = load('skills/jira-sync/scripts/jira-flow.py', 'fix1_jira_batch')
     cargas, troceos = [], []
     real_cargar = jira._cargar_ledger_lint

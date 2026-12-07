@@ -104,18 +104,18 @@ def test_CLAUDE_TOOL_2_checker_rejects_drift_in_either_extra_edition(tmp_path,so
 
 
 @pytest.mark.parametrize('separator',['\x0b','\x0c','\x1c','\x1d','\x1e','\x85','\u2028','\u2029'])
-def test_CLAUDE_FENCE_F1_non_commonmark_separator_cannot_close_outer_literal(separator):
+def test_CLAUDE_FENCE_non_commonmark_separator_cannot_close_outer_literal(separator):
     text='```text\nfoo'+separator+'```\n```mermaid\ngraph TD\n```\n```'
     assert api().mermaid_blocks(text)==[]
 
 
 @pytest.mark.parametrize('separator',['\x0b','\x0c','\x1c','\x1d','\x1e','\x85','\u2028','\u2029'])
-def test_CLAUDE_FENCE_F1_non_line_separator_bytes_remain_in_graph_body(separator):
+def test_CLAUDE_FENCE_non_line_separator_bytes_remain_in_graph_body(separator):
     code='flowchart LR\n A["foo'+separator+'bar"] --> B\n'
     assert api().mermaid_blocks('```mermaid\n'+code+'```\n')==[code]
 
 
 @pytest.mark.parametrize('line_end',['\n','\r\n','\r'])
-def test_CLAUDE_FENCE_F1_commonmark_line_endings_normalize_to_lf(line_end):
+def test_CLAUDE_FENCE_commonmark_line_endings_normalize_to_lf(line_end):
     text=line_end.join(['```mermaid','flowchart LR',' A --> B','```',''])
     assert api().mermaid_blocks(text)==['flowchart LR\n A --> B\n']

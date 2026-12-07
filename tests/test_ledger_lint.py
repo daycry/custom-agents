@@ -538,14 +538,14 @@ def _ledger_tdd(tmp, tdd, cuerpo):
     return r.stdout
 
 
-def test_t21_tdd_true_avisa_de_la_tarea_completada_sin_red_ni_tdd_na():
+def test_tdd_true_avisa_de_la_tarea_completada_sin_red_ni_tdd_na():
     with tempfile.TemporaryDirectory() as tmp:
         out = _ledger_tdd(tmp, True, "")
     assert "T-01" in out and "RED:" in out and "TDD n/a" in out, out
     assert "incoherencias" in out and "0 incoherencias" in out      # es un aviso, nunca un error
 
 
-def test_t21_la_evidencia_del_rojo_o_tdd_na_silencia_el_aviso():
+def test_la_evidencia_del_rojo_o_tdd_na_silencia_el_aviso():
     for cuerpo in ("\nRED: `pytest` falló con 1 failed · 2026-11-10.\n", "\nRED fix1: `pytest` falló · 2026-11-10.\n",
                    "\nTDD n/a: solo prosa.\n"):
         with tempfile.TemporaryDirectory() as tmp:
@@ -553,7 +553,7 @@ def test_t21_la_evidencia_del_rojo_o_tdd_na_silencia_el_aviso():
         assert "sin evidencia" not in out, (cuerpo, out)
 
 
-def test_t21_sin_tdd_true_no_hay_aviso():
+def test_sin_tdd_true_no_hay_aviso():
     for tdd in (False, None):
         with tempfile.TemporaryDirectory() as tmp:
             out = _ledger_tdd(tmp, tdd, "")
@@ -608,7 +608,7 @@ def test_umbral_tokens_un_ledger_pequeno_no_avisa():
     assert code == 0 and "ledger-archive.py" not in out, out
 
 
-def test_fix1_umbral_tokens_mide_en_bytes_sin_redondear():
+def test_umbral_tokens_mide_en_bytes_sin_redondear():
     with tempfile.TemporaryDirectory() as tmp:
         p = os.path.join(tmp, "tasks.md")
         raw = _ledger_de(59).encode("utf-8")
@@ -620,7 +620,7 @@ def test_fix1_umbral_tokens_mide_en_bytes_sin_redondear():
     assert f"ledger de {len(raw)} bytes (aviso a 60000 bytes" in r.stdout
 
 
-def test_fix1_umbral_tokens_rechaza_valores_no_positivos():
+def test_umbral_tokens_rechaza_valores_no_positivos():
     for valor in ("0", "-1"):
         code, out = _run_args(doc(), "--umbral-bytes", valor)
         assert code == 2 and not out

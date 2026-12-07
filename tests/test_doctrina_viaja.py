@@ -119,7 +119,7 @@ def test_el_paquete_portable_declara_que_la_doctrina_no_viaja_en_el():
 
 # ------------------------------------------------------------------ T-16: --doctrina (CA-21) y el prompt (CA-22)
 
-def test_ca21_doctrina_en_un_proyecto_sin_memoria_y_la_memoria_sigue_naciendo_vacia(tmp_path):
+def test_doctrina_en_un_proyecto_sin_memoria_y_la_memoria_sigue_naciendo_vacia(tmp_path):
     proj = tmp_path / "consumidor"
     (proj / "src").mkdir(parents=True)
     rc, out, err = run("--doctrina", "--area", "estimacion", "--limit", "0", "--root", str(proj))
@@ -225,7 +225,7 @@ def test_carpeta_de_doctrina_vacia_avisa_con_motivo_util(tmp_path):
     assert r.returncode == 0 and r.stdout.strip() == "" and "vacía" in r.stderr and "0 aciertos" in r.stderr
 
 
-def test_ca22_el_prompt_del_evaluator_no_engorda_y_cita_la_doctrina_en_vez_de_los_ficheros():
+def test_el_prompt_del_evaluator_no_engorda_y_cita_la_doctrina_en_vez_de_los_ficheros():
     raw = open(EVALUATOR, "rb").read().replace(b"\r\n", b"\n")   # el checkout de Windows añade CR: la medida es la de git (LF)
     assert len(raw) <= TOPE_EVALUATOR, f"{len(raw)} > {TOPE_EVALUATOR} bytes (spec CA-22)"
     t = raw.decode("utf-8")

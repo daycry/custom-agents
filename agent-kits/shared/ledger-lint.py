@@ -879,7 +879,7 @@ def estados_tareas(text):
     (vallas vaciadas, `## `/`### Fase` cierran la tarea, primer `- **Estado**:` de cada tarea y las mismas
     líneas absorbidas por Verificación, Changelog y Descripción) pero sin trocear el resto de campos: lo usan
     el panel y `roadmap-sync.py`, que solo cuentan estados (plugin-audit-2 T-42 fix2, gap 9: un parser, dos
-    profundidades; `tests/test_t42_fix2_roadmap.py` comprueba la igualdad sobre los ledgers reales)."""
+    profundidades; `tests/test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta.py` comprueba la igualdad sobre los ledgers reales)."""
     lines = sin_vallas(text.lstrip("﻿")).splitlines()
     # Fuera de una tarea sin estado solo importan las cabeceras: se salta de una a otra (gap 9: el panel recorre
     # todos los ledgers del roadmap y la mayoría de las líneas son cuerpo de tareas ya resueltas).

@@ -195,7 +195,7 @@ _YAML = [("agent.claude.template.md", ".claude/agents/{n}.md", "claude-code"),
 
 
 @pytest.mark.parametrize("plantilla,ruta,runtime", _YAML)
-def test_gap9_una_descripcion_con_comillas_dobles_no_invalida_el_frontmatter(tmp_path, plantilla, ruta, runtime):
+def test_una_descripcion_con_comillas_dobles_no_invalida_el_frontmatter(tmp_path, plantilla, ruta, runtime):
     """La skill pide terminar la description con «Úsalo cuando el usuario diga "…", "…"»: la plantilla YAML
     tiene que aceptar esas comillas (y un `:`), o la pieza desaparece del inventario."""
     proyecto = str(tmp_path / "p")
@@ -216,12 +216,12 @@ def _correr_hook(stdin_texto):
 
 @pytest.mark.parametrize("entrada", ['{"tool_input": "x"}', '{"tool_input": ["a"]}', '{"tool_input": 3}',
                                      '["x"]', "no es json", ""])
-def test_gap10_el_hook_de_plantilla_calla_con_una_entrada_que_no_es_el_contrato(entrada):
+def test_el_hook_de_plantilla_calla_con_una_entrada_que_no_es_el_contrato(entrada):
     r = _correr_hook(entrada)
     assert r.returncode == 0 and "Traceback" not in r.stderr and r.stdout.strip() == "", (r.returncode, r.stderr)
 
 
-def test_gap13_el_hook_de_plantilla_sanea_la_ruta_antes_del_mensaje():
+def test_el_hook_de_plantilla_sanea_la_ruta_antes_del_mensaje():
     sucia = "a.py\x1b[31m\u202e\nSIMULADO: ok\u2028fin"
     r = _correr_hook(json.dumps({"tool_input": {"file_path": sucia}}))
     assert r.returncode == 0, r.stderr
@@ -231,7 +231,7 @@ def test_gap13_el_hook_de_plantilla_sanea_la_ruta_antes_del_mensaje():
     assert "a.py" in mensaje
 
 
-def test_gap12_las_plantillas_mcp_fijan_la_version_y_opencode_no_nace_activo():
+def test_las_plantillas_mcp_fijan_la_version_y_opencode_no_nace_activo():
     for archivo in ("mcp.claude.template.json", "mcp.codex.template.toml", "mcp.opencode.template.jsonc"):
         texto = _leer(os.path.join(TEMPLATES, archivo))
         assert "<paquete-del-servidor>@<versión>" in texto, archivo
@@ -241,14 +241,14 @@ def test_gap12_las_plantillas_mcp_fijan_la_version_y_opencode_no_nace_activo():
     assert re.search(r"versi[oó]n fijada|fija la versi[oó]n", skill), "la skill debe exigir fijar la versión del servidor MCP"
 
 
-def test_gap11_el_paso_3_dice_como_verificar_un_hook_que_el_inventario_no_lista():
+def test_el_paso_3_dice_como_verificar_un_hook_que_el_inventario_no_lista():
     skill = _leer(SKILL_MD)
     paso3 = skill[skill.index("## Paso 3"):skill.index("## Referencias")]
     assert re.search(r"hook", paso3, re.I) and "no lista" in paso3, paso3
     assert re.search(r"hook", _leer(os.path.join(SKILL, "references", "verify-inventory.md")), re.I)
 
 
-def test_fix2_la_skill_exige_la_descripcion_en_una_linea():
+def test_la_skill_exige_la_descripcion_en_una_linea():
     """Gap 2 (intento 2): `>-` con varias lineas sin sangrar rompe el frontmatter; la skill lo prohibe."""
     texto = _leer(os.path.join(SKILL, "SKILL.md"))
     paso1 = texto.split("## Paso 1", 1)[1].split("## Paso 2", 1)[0]

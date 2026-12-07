@@ -58,7 +58,7 @@ def test_gap_a03_core_outputs_degrade_without_optional_presentation_modules():
         assert 'disponible' in text
 
 
-def test_gaps_a04_a05_phase3_descriptions_use_the_optional_adapter():
+def test_review_phase_descriptions_use_the_optional_adapter():
     for file,old in [('docs/FLOWS.md','subagentes o Jira'),('docs/en/FLOWS.md','subagents or Jira')]:
         text=(ROOT/file).read_text(encoding='utf-8')
         assert old not in text

@@ -20,7 +20,7 @@ def run_projection(config, runtime):
 
 
 @pytest.mark.parametrize("runtime,expected", [("codex", "qwen3:32b"), ("opencode", "ollama/qwen3:32b")])
-def test_f3_explicit_consumer_projection_contains_native_model_without_provider_override(tmp_path, runtime, expected):
+def test_explicit_consumer_projection_contains_native_model_without_provider_override(tmp_path, runtime, expected):
     config = tmp_path / "dev.json"
     config.write_text(json.dumps({"modelos": {"architect": {"model": "ollama/qwen3:32b"}}}), encoding="utf-8")
     before = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -59,7 +59,7 @@ def test_f3_explicit_consumer_projection_contains_native_model_without_provider_
     {"modelos": {"architect": {"model": "ollama/model with spaces"}}},
     {"modelos": {"architect": {"model": "ollama/qwen3:32b", "api_key": "fixture-should-not-be-echoed"}}},
 ])
-def test_f3_invalid_explicit_mapping_fails_without_a_partial_projection(tmp_path, data):
+def test_invalid_explicit_mapping_fails_without_a_partial_projection(tmp_path, data):
     config = tmp_path / "dev.json"
     config.write_text(json.dumps(data), encoding="utf-8")
     result = run_projection(config, "codex")
@@ -69,7 +69,7 @@ def test_f3_invalid_explicit_mapping_fails_without_a_partial_projection(tmp_path
     assert "fixture-should-not-be-echoed" not in result.stderr
 
 
-def test_f3_oversized_explicit_config_is_rejected(tmp_path):
+def test_oversized_explicit_config_is_rejected(tmp_path):
     config = tmp_path / "dev.json"
     config.write_text(json.dumps({"modelos": {}, "padding": "x" * 262144}), encoding="utf-8")
     result = run_projection(config, "codex")
@@ -77,7 +77,7 @@ def test_f3_oversized_explicit_config_is_rejected(tmp_path):
     assert result.stdout == ""
 
 
-def test_f3_shared_hardlink_config_is_not_read_as_an_owned_input(tmp_path):
+def test_shared_hardlink_config_is_not_read_as_an_owned_input(tmp_path):
     import os
     config = tmp_path / "dev.json"
     config.write_text(json.dumps({"modelos": {"architect": {"model": "ollama/qwen3:32b"}}}), encoding="utf-8")
@@ -87,7 +87,7 @@ def test_f3_shared_hardlink_config_is_not_read_as_an_owned_input(tmp_path):
     assert result.stdout == ""
 
 
-def test_f3_opencode_effort_is_not_silently_presented_as_applied(tmp_path):
+def test_opencode_effort_is_not_silently_presented_as_applied(tmp_path):
     config = tmp_path / "dev.json"
     config.write_text(json.dumps({"modelos": {"architect": {"model": "ollama/qwen3:32b", "effort": "low"}}}), encoding="utf-8")
     result = run_projection(config, "opencode")

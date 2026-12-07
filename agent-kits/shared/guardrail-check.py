@@ -2782,7 +2782,7 @@ _OPCIONES_WORKTREE = {
 _SUB_NUMERICAS = frozenset(("stash",))
 # b2 fix1 (gap 4): git acepta prefijos unicos de las opciones largas (`--mess` = `--message`). En `commit` (el unico con capa propia de hooks) un prefijo
 # vale si casa con UNA sola opcion de su lista blanca: si en git fuera ambiguo, git falla; ninguna opcion real de commit fuera de la lista es prefijo de
-# una permitida (lo fija `tests/test_b2_fix1.py`), asi que git no puede resolverlo a otra. En los demas subcomandos el prefijo sigue denegado
+# una permitida (lo fija `tests/test_gate_de_cobertura_en_el_brief_y_commit_por_lista_blanca.py`), asi que git no puede resolverlo a otra. En los demas subcomandos el prefijo sigue denegado
 # (`git merge --no-verify` es exacta y prefijo de `--no-verify-signatures`).
 _SUB_ABREVIA = frozenset(("commit",))
 

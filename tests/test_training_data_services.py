@@ -153,7 +153,7 @@ def test_166_el_test_de_150_sigue_pasando_despues_del_cierre(tmp_path):
     _comprobar_11_bajo_added(tmp_path / "otra", cerrados, ledger)
 
 
-def test_174_el_bullet_de_t11_cuenta_lo_nuevo_de_la_ci(tmp_path):
+def test_el_bullet_de_la_tarea_de_ci_cuenta_lo_nuevo_de_la_ci(tmp_path):
     """#174: el campo **Changelog** de T-11 nombra lo nuevo de #94: la CI ejecuta tambien las suites de
     `training-data-services` y `knowledge-services` (y un test de repo lo vigila)."""
     with open(LEDGER, encoding="utf-8") as f:
@@ -181,7 +181,7 @@ def test_174_el_bullet_de_t11_cuenta_lo_nuevo_de_la_ci(tmp_path):
 TAREAS_CHANGELOG_CORTO = tuple(f"T-{n:02d}" for n in range(1, 12))
 
 
-def test_187_campos_changelog_de_t01_a_t11_sin_avisos_de_changelog_sync(tmp_path):
+def test_campos_changelog_de_la_iniciativa_cortos_y_sin_avisos_de_changelog_sync(tmp_path):
     """#187: los campos **Changelog** de T-01…T-11 tienen <= 200 caracteres (una o dos frases) y
     `changelog-sync --dry-run --only training-data-services` no da ningun aviso para ellos."""
     with open(LEDGER, encoding="utf-8") as f:

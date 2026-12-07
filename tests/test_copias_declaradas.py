@@ -443,7 +443,7 @@ def test_los_tests_de_identidad_previos_no_se_han_borrado():
 
 # ------------------------------------------------------------------ plugin-audit-2 T-26 (4.3)
 
-def test_t26_no_quedan_copias_dentro_de_agent_kits_shared():
+def test_no_quedan_copias_dentro_de_agent_kits_shared():
     """`journal.py` y `task-brief.py` importan `redact.py`/`ledger-lint.py` (mismo kit) en vez de
     replicarlos: ningún bloque declara una copia en esos dos ficheros, y no llevan centinelas ni respaldos
     `_*_FALLBACK`. Las copias que cruzan a `skills/` siguen. (Quedan fuera de T-26, y declaradas, las dos

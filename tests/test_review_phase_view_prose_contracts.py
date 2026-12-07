@@ -22,7 +22,7 @@ def _literal_lente_a():
     return next(line for line in _read(PROMPTS).splitlines() if line.startswith("- **Lente A —"))
 
 
-def test_intento1_gap1_lente_a_y_reviewer_piden_la_vista_de_fase():
+def test_lente_a_y_reviewer_piden_la_vista_de_fase():
     prompt = _literal_lente_a()
     reviewer = " ".join(_read("agents/reviewer.md").split())
     for texto in (prompt, reviewer):
@@ -36,7 +36,7 @@ def test_intento1_gap1_lente_a_y_reviewer_piden_la_vista_de_fase():
     ("docs/FLOWS.md", "cabecera de piezas en Claude Code", "índice completo en Codex y OpenCode"),
     ("docs/en/FLOWS.md", "catalog header in Claude Code", "full index in Codex and OpenCode"),
 ])
-def test_intento1_gap9_flujos_documentan_el_indice_por_runtime(path, claude, otros):
+def test_flujos_documentan_el_indice_por_runtime(path, claude, otros):
     flecha = next(line for line in _read(path).splitlines() if 'H3 -->|"additionalContext:' in line)
     assert claude in flecha and otros in flecha
 
@@ -45,18 +45,18 @@ def test_intento1_gap9_flujos_documentan_el_indice_por_runtime(path, claude, otr
     ("agent-kits/shared/README.md", "| `task-brief.py`"),
     ("docs/agents/CONTRACTS.md", "| E8 ·"),
 ])
-def test_intento1_gap9_contratos_documentan_la_vista_de_fase(path, inicio):
+def test_contratos_documentan_la_vista_de_fase(path, inicio):
     fila = next(line for line in _read(path).splitlines() if line.startswith(inicio))
     assert "--fase N" in fila and "Lente A" in fila
 
 
-def test_intento1_gap8_m_c_incluye_evals_reales_de_activacion():
+def test_m_c_incluye_evals_reales_de_activacion():
     fila = next(line for line in _read(f"{ROADMAP}/improvement-plan.md").splitlines()
                 if line.startswith("| M-C |"))
     assert "T-20" in fila and "`python evals/run.py`" in fila and "línea base" in fila
 
 
-def test_fix2_gap7_modo_sin_plan_sustituye_el_texto_vigente_de_lente_a():
+def test_modo_sin_plan_sustituye_el_texto_vigente_de_lente_a():
     modo = next(line for line in _read(PROMPTS).splitlines() if "*Modo sin plan:*" in line)
     original, reemplazo = re.findall(r"«([^»]*)»", modo)[:2]
     assert original in _literal_lente_a()
@@ -66,7 +66,7 @@ def test_fix2_gap7_modo_sin_plan_sustituye_el_texto_vigente_de_lente_a():
     assert "(5) y (5b) no aplican sin ledger" in modo
 
 
-def test_fix2_gap9_changelogs_bilingues_en_changed_y_trazados_por_tarea():
+def test_changelogs_bilingues_en_changed_y_trazados_por_tarea():
     en = _read("CHANGELOG.md").split("## [Unreleased]\n", 1)[1].split("\n## ", 1)[0]
     es = _read("CHANGELOG.es.md").split("## [Sin publicar]\n", 1)[1].split("\n## ", 1)[0]
     ledger = _read(f"{ROADMAP}/tasks.md")
@@ -90,7 +90,7 @@ def test_fix2_gap9_changelogs_bilingues_en_changed_y_trazados_por_tarea():
     assert "changelog-sync" in ledger.split("### T-14 —", 1)[1].split("\n### ", 1)[0]
 
 
-def test_fix3_gap1_t21_conserva_medidas_y_traza_del_intento2():
+def test_la_evidencia_conserva_las_medidas_originales_y_la_correccion_las_revisadas():
     ledger = _read(f"{ROADMAP}/tasks.md")
     tarea = ledger.split("### T-21 —", 1)[1].split("\n### T-22 —", 1)[0]
     evidencia = tarea.split("- **Evidencia**", 1)[1].split("\n- **Runtimes**", 1)[0]
@@ -117,7 +117,7 @@ def test_fix3_gap1_t21_conserva_medidas_y_traza_del_intento2():
     ("docs/CONVENTIONS.md", "- **Historia cerrada", ("cabecera", "## Fase N", "Revisión")),
     ("docs/en/CONVENTIONS.md", "- **Closed history", ("header", "## Fase N", "Revisión")),
 ])
-def test_fix3_gap7_vista_documenta_cabecera_fase_intentos_y_rangos(path, inicio, terminos):
+def test_vista_documenta_cabecera_fase_intentos_y_rangos(path, inicio, terminos):
     texto = _read(path).split(f"\n{inicio}", 1)[1]
     parrafo = re.split(r"\n(?:\n|- \*\*)", texto, maxsplit=1)[0]
     for literal in (*terminos, "--fase", "intento K: Fase N", "tasks.md:A-B"):

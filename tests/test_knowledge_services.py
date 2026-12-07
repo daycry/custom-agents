@@ -803,7 +803,7 @@ def test_mutante_script_invocado_por_frontmatter_con_socket_muere(tmp_path):
     assert ("agent-kits/shared/ayudante2.py", "socket") in ofensores
 
 
-def test_gap181_seguimiento_transitivo_de_dos_saltos_muere(tmp_path):
+def test_seguimiento_transitivo_de_dos_saltos_muere(tmp_path):
     """Gap 181 (revisión Fase 4 intento 3): el seguimiento de invocaciones era de UN SOLO NIVEL —
     `hooks/invoca.sh` invoca `nivel1.py` (limpio), que a su vez invoca `nivel2.py` (con
     `urllib`); antes de este fix `nivel2.py` nunca se escaneaba porque nadie seguía lo que
@@ -828,7 +828,7 @@ def test_gap181_seguimiento_transitivo_de_dos_saltos_muere(tmp_path):
     assert all(etiqueta != "agent-kits/shared/nivel1.py" for etiqueta, _termino in ofensores)
 
 
-def test_gap181_ciclo_de_invocaciones_no_cuelga(tmp_path):
+def test_ciclo_de_invocaciones_no_cuelga(tmp_path):
     """Gap 181: un ciclo real de invocaciones (A invoca B, B invoca A) no debe colgar el escaneo
     ni recursión infinita — `vistos` corta el ciclo antes de perseguirlo de nuevo, y el ofensor de
     `curl` en `nivel_b.py` se detecta igualmente."""
@@ -851,7 +851,7 @@ def test_gap181_ciclo_de_invocaciones_no_cuelga(tmp_path):
     assert ("agent-kits/shared/nivel_b.py", "curl") in ofensores
 
 
-def test_gap181_docstring_de_script_seguido_no_arrastra_menciones_de_otros_ficheros(tmp_path):
+def test_docstring_de_script_seguido_no_arrastra_menciones_de_otros_ficheros(tmp_path):
     """Gap 181 (hallado al implementar el seguimiento transitivo, no en la lista original de la
     revisión): un script seguido transitivamente puede tener un DOCSTRING extenso (patrón real de
     este repo) que MENCIONE de pasada la ruta de otro fichero real — sin invocarlo. Antes del
@@ -913,7 +913,7 @@ def test_falso_positivo_comentario_en_frontmatter_no_rompe_la_suite(tmp_path):
     assert ofensores == []
 
 
-def test_regresion_gap178_termino_tras_comilla_con_almohadilla_se_detecta(tmp_path):
+def test_regresion_termino_tras_comilla_con_almohadilla_se_detecta(tmp_path):
     """Gap 178 (revisión Fase 4 intento 3): `sed "s/#.*//" x; curl …` tiene un `#` DENTRO de una
     cadena entrecomillada (`"s/#.*//"`) — el corte naive en el primer `#` de la línea perdía el
     `curl` que viene después del `;`. Con la cadena reconocida, el `#` interior no cuenta como
@@ -925,7 +925,7 @@ def test_regresion_gap178_termino_tras_comilla_con_almohadilla_se_detecta(tmp_pa
     assert ("malo.sh", "curl") in ofensores
 
 
-def test_regresion_gap178_js_con_url_en_comillas_no_esconde_termino_posterior(tmp_path):
+def test_regresion_js_con_url_en_comillas_no_esconde_termino_posterior(tmp_path):
     """Gap 178, mismo criterio en `.js` (marcador `//`): una URL entrecomillada (`"https://evil"`)
     no debe cortar la línea antes de un `curl` que aparezca después — ni por estar dentro de
     comillas, ni porque la `//` de `https://` va precedida de `:`."""
@@ -968,7 +968,7 @@ def _texto(*partes):
         return f.read()
 
 
-def test_f3fix1_gap100_el_contrato_de_adaptador_documenta_consultar():
+def test_el_contrato_de_adaptador_documenta_consultar():
     """#100: `consultar(cfg, consulta)` es la funcion OPCIONAL que hace ENRUTABLE a un backend;
     la fuente unica del contrato (`backends/README.md`) no la mencionaba."""
     readme = _texto("skills", "knowledge-services", "backends", "README.md")
@@ -979,7 +979,7 @@ def test_f3fix1_gap100_el_contrato_de_adaptador_documenta_consultar():
     assert "futuro router" not in readme
 
 
-def test_f3fix1_gap101_ningun_hook_invoca_el_nucleo_con_intent():
+def test_ningun_hook_invoca_el_nucleo_con_intent():
     """#101: el invariante «ninguna llamada desde hooks» no tenia puerta. `--intent` (y
     `--backends-dir`) son los unicos flags de `knowledge-find.py` que pueden cargar un adaptador
     de backend -codigo con capacidad de red-: ningun hook puede usarlos."""
@@ -999,7 +999,7 @@ def test_f3fix1_gap101_ningun_hook_invoca_el_nucleo_con_intent():
     assert ofensores == [], ofensores
 
 
-def test_f3fix1_gap112_doctor_md_cualifica_la_iniciativa_del_criterio():
+def test_doctor_md_cualifica_la_iniciativa_del_criterio():
     """#112: en la spec de otra iniciativa, CA-14 es OTRO criterio."""
     # The notes moved out of the command into docs/ (audit H-44).
     doctor_md = _texto("agent-kits", "shared", "doctor-reference.md")
@@ -1009,7 +1009,7 @@ def test_f3fix1_gap112_doctor_md_cualifica_la_iniciativa_del_criterio():
             assert "knowledge-services" in linea, linea
 
 
-def test_f3fix1_gap113_e18_declara_la_arista_de_lectura():
+def test_e18_declara_la_arista_de_lectura():
     """#113: E18 decia «ningun agente distinto de `knowledge-sync.py` invoca el adaptador
     directamente» y T-07/T-08 anadieron dos invocaciones de SOLO LECTURA."""
     contratos = _texto("docs", "agents", "CONTRACTS.md")

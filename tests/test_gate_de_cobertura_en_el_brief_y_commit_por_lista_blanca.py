@@ -56,7 +56,7 @@ def _brief(folder):
     {"subagentes": True, "tests": {"coberturaMinima": 80}},
     {"perfil": "lite", "tests": {"coberturaMinima": 80}},
 ], ids=["subagentes", "lite"])
-def test_b2_fix1_gap1_el_brief_lleva_el_gate_de_cobertura(tmp_path, dev):
+def test_el_brief_lleva_el_gate_de_cobertura(tmp_path, dev):
     out = _brief(_proyecto(tmp_path, dev))
     assert "## Cobertura" in out
     assert "coverage-gate.py" in out and "--changed-only --min 80" in out
@@ -68,11 +68,11 @@ def test_b2_fix1_gap1_el_brief_lleva_el_gate_de_cobertura(tmp_path, dev):
 @pytest.mark.parametrize("dev", [{"subagentes": True}, {"subagentes": True, "tests": {"coberturaMinima": "80"}},
                                  {"subagentes": True, "tests": {"coberturaMinima": 130}}],
                          ids=["sin-clave", "texto", "fuera-de-rango"])
-def test_b2_fix1_gap1_sin_umbral_valido_no_hay_gate_en_el_brief(tmp_path, dev):
+def test_sin_umbral_valido_no_hay_gate_en_el_brief(tmp_path, dev):
     assert "coverage-gate.py" not in _brief(_proyecto(tmp_path, dev))
 
 
-def test_b2_fix1_gap1_las_referencias_al_gate_dicen_la_verdad():
+def test_las_referencias_al_gate_dicen_la_verdad():
     cierre = _lf("agent-kits/dev-cycle/references/phase6-close.md")
     assert "P5 del implementer" not in cierre
     assert "classic-flow.md" in cierre and "«Cobertura» del brief" in cierre
@@ -83,7 +83,7 @@ def test_b2_fix1_gap1_las_referencias_al_gate_dicen_la_verdad():
 
 # ---- gap 2: la condición del detalle de capability-check se evalúa con el núcleo ---------------
 
-def test_b2_fix1_gap2_el_nucleo_nombra_la_comprobacion_de_piezas_propias(tmp_path):
+def test_el_nucleo_nombra_la_comprobacion_de_piezas_propias(tmp_path):
     nucleo = _lf("agent-kits/shared/capability-check.md")
     m = re.search(r'python3 "\$SHAREDKIT/project-pieces\.py" ([^`\n]+)', nucleo)
     assert m, "el núcleo no nombra project-pieces.py"
@@ -112,7 +112,7 @@ _COMMIT_FUERA = ("unified", "inter-hunk-context", "ahead-behind", "no-ahead-behi
     "git commit --no-verify --verify -m x", "git commit --no-veri --veri -m x", "git commit -n --verify -m x",
     "git commit --mess --no-verify", "git commit --c --no-verify", "git commit --no-verify --no-no-veri -m x",
 ])
-def test_b2_fix1_gap4_commit_restaura_hooks_y_abrevia_solo_en_la_lista_blanca(orden):
+def test_commit_restaura_hooks_y_abrevia_solo_en_la_lista_blanca(orden):
     assert GUARD.check_git(orden, None) is None, orden
 
 
@@ -120,11 +120,11 @@ def test_b2_fix1_gap4_commit_restaura_hooks_y_abrevia_solo_en_la_lista_blanca(or
     "git commit --no-verify -m x", "git commit -n -m x", "git commit --no-v -m x", "git commit --unif=3 -m x",
     "git commit --s -m x", "git commit --unknown", "git merge --no-verify main", "git rebase --update-r main",
 ])
-def test_b2_fix1_gap4_lo_que_salta_hooks_o_no_es_unico_sigue_denegado(orden):
+def test_lo_que_salta_hooks_o_no_es_unico_sigue_denegado(orden):
     assert GUARD.check_git(orden, "feature/x"), orden
 
 
-def test_b2_fix1_gap4_ninguna_opcion_real_fuera_de_la_lista_es_prefijo_de_una_permitida():
+def test_ninguna_opcion_real_fuera_de_la_lista_es_prefijo_de_una_permitida():
     _sin, _con, _peg, largas, valor = GUARD._OPCIONES["commit"]
     for fuera in _COMMIT_FUERA:
         assert not any(w != fuera and w.startswith(fuera) for w in largas | valor), fuera
@@ -132,25 +132,25 @@ def test_b2_fix1_gap4_ninguna_opcion_real_fuera_de_la_lista_es_prefijo_de_una_pe
 
 # ---- gaps 5-8: punteros que siguen al detalle y casos «sin brief» -------------------------------
 
-def test_b2_fix1_gap5_work_context_apunta_al_detalle():
+def test_work_context_apunta_al_detalle():
     wc = _lf("commands/work-context.md")
     assert "su sección de extensiones" not in wc
     assert "capability-check-detail.md" in wc
 
 
-def test_b2_fix1_gap6_la_racionalizacion_no_remite_a_p3():
+def test_la_tabla_de_racionalizacion_no_remite_a_un_paso_por_numero():
     imp = _lf("agents/implementer.md")
     tabla = imp.split("## Racionalizaciones que NO valen")[1].split("## ANTES DE CERRAR")[0]
     assert "(P3)" not in tabla
 
 
-def test_b2_fix1_gap7_el_doc_no_cita_constitution_check_como_dependencia():
+def test_el_doc_no_cita_constitution_check_como_dependencia():
     doc = _lf("docs/agents/implementer.md")
     deps = doc.split("## Dependencias")[1].split("\n## ")[0]
     assert "constitution-check.md" not in deps
 
 
-def test_b2_fix1_gap8_sin_brief_incluye_dev_cycle_con_subagentes_false():
+def test_sin_brief_incluye_dev_cycle_con_subagentes_false():
     imp = _lf("agents/implementer.md")
     parrafo = next(p for p in imp.split("\n\n") if p.startswith("**Con brief o sin él.**"))
     assert "`subagentes: false`" in parrafo

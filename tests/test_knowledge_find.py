@@ -291,7 +291,7 @@ def _filas_de_area_en_el_indice(area_literal):
         return sum(1 for l in f if l.startswith("|") and f"| {area_literal} |" in l)
 
 
-def test_ca01_area_estimacion_devuelve_las_9_entradas_en_menos_de_1200_caracteres(real):
+def test_area_estimacion_devuelve_las_9_entradas_en_menos_de_1200_caracteres(real):
     esperadas = _filas_de_area_en_el_indice("Estimación / calibración")
     assert esperadas == 9, "la línea base de la spec (CA-01) son 9; si el corpus cambió, revisa la cifra"
     code, out, err = run("--area", "estimacion", "--json", "--root", real)
@@ -306,7 +306,7 @@ def test_ca01_area_estimacion_devuelve_las_9_entradas_en_menos_de_1200_caractere
     assert out.count("\n") == 9
 
 
-def test_ca02_consola_windows_cp1252_pone_got005_primero(real):
+def test_consola_windows_cp1252_pone_got005_primero(real):
     code, out, err = run("consola windows cp1252", "--limit", "5", "--root", real)
     assert code == 0, err
     lineas = out.rstrip("\n").split("\n")
@@ -548,7 +548,7 @@ def test_related_se_topa_a_1600_caracteres_y_lo_dice(tmp_path):
     assert re.search(r"… y \d+ más", out), "el recorte se declara, no se esconde"
 
 
-def test_ca03_related_adr010_grafo_curado_en_menos_de_1600_caracteres(real):
+def test_related_adr010_grafo_curado_en_menos_de_1600_caracteres(real):
     code, out, err = run("--related", "ADR-010", "--root", real)
     assert code == 0, err
     assert len(out) <= 1600, len(out)
@@ -601,7 +601,7 @@ def test_show_y_related_son_excluyentes(proyecto):
     assert code == 2 and "not allowed" in err
 
 
-def test_ca04_show_adr012_la_entrada_mas_grande_cabe_en_10800_caracteres(real):
+def test_show_adr012_la_entrada_mas_grande_cabe_en_10800_caracteres(real):
     code, out, err = run("--show", "ADR-012", "--root", real)
     assert code == 0, err
     ruta = next(f for f in os.listdir(os.path.join(KNOWLEDGE_REAL, "adr")) if f.startswith("ADR-012-"))
@@ -773,7 +773,7 @@ def test_intent_vacio_es_error_de_uso(proyecto):
 
 # --------------------------------------------------------------- fix3 Fase 3 (#143)
 
-def test_f3fix3_gap143_el_area_tambien_sale_del_tag_area_del_frontmatter():
+def test_el_area_tambien_sale_del_tag_area_del_frontmatter():
     """Gap #143: el adaptador de grafo deriva el `area` de los `tags` `area:<v>` y el índice local
     solo leía el campo `area:` del frontmatter — y las entradas reales de `approved/` traen el tag
     y NO el campo, así que `--area X` devolvía cosas distintas según el camino (local o enrutado).
@@ -788,7 +788,7 @@ def test_f3fix3_gap143_el_area_tambien_sale_del_tag_area_del_frontmatter():
     assert fila2["area"] == "Scripts / consola", fila2
 
 
-def test_f3fix3_gap143_el_filtro_area_encuentra_la_entrada_que_solo_trae_el_tag(tmp_path):
+def test_el_filtro_area_encuentra_la_entrada_que_solo_trae_el_tag(tmp_path):
     kn = tmp_path / "docs" / "knowledge" / "gotchas"
     kn.mkdir(parents=True)
     (kn / "GOT-010-tags.md").write_text(
@@ -821,7 +821,7 @@ _FM_REAL_APPROVED = (
     "---\n\n# GOT-012\n\ncuerpo\n")
 
 
-def test_f3fix4_gap150_el_area_sale_del_tag_en_lista_de_bloque_como_en_approved():
+def test_el_area_sale_del_tag_en_lista_de_bloque_como_en_approved():
     """Gap #150 (#143 parcial): TODAS las entradas reales de `docs/knowledge/approved/` declaran
     los tags como lista de BLOQUE (`tags:\n  - area:x`), no en línea. El `frontmatter()` aplana
     esa lista sin comas, así que el parser de tags devolvía un área compuesta basura
@@ -831,14 +831,14 @@ def test_f3fix4_gap150_el_area_sale_del_tag_en_lista_de_bloque_como_en_approved(
     assert fila["area"] == "publicacion-atomica", fila
 
 
-def test_f3fix4_gap150_el_parser_de_tags_no_confunde_guiones_internos_ni_otros_tags():
+def test_el_parser_de_tags_no_confunde_guiones_internos_ni_otros_tags():
     """Los guiones DENTRO del valor (`root-cause`) no parten el tag, y solo los `area:` cuentan."""
     assert kf._area_de_tags("- agente:x - area:root-cause - riesgo:y") == "root-cause"
     assert kf._area_de_tags("[area:memoria tecnica, agente:implementer]") == "memoria tecnica"
     assert kf._area_de_tags("- agente:implementer - riesgo:z") == ""
 
 
-def test_f3fix4_gap150_el_filtro_area_encuentra_la_entrada_con_tags_en_bloque(tmp_path):
+def test_el_filtro_area_encuentra_la_entrada_con_tags_en_bloque(tmp_path):
     kn = tmp_path / "docs" / "knowledge" / "gotchas"
     kn.mkdir(parents=True)
     (kn / "GOT-012-bloque.md").write_text(_FM_REAL_APPROVED, encoding="utf-8")
@@ -892,7 +892,7 @@ def test_orden_caracterizacion_identico_con_y_sin_indice(proyecto, extra):
         assert [a["id"] for a in data["aciertos"]] == esperado, consulta
 
 
-def test_t28_la_consulta_no_crea_ningun_sqlite(proyecto):
+def test_la_consulta_no_crea_ningun_sqlite(proyecto):
     """plugin-audit-2 T-28: knowledge-find ya no escribe caché en `.claude/` (ni `.sqlite` ni temporales)."""
     for consulta, _esperado in ORDEN_CARACTERIZACION:
         _consulta_json(proyecto, *consulta)

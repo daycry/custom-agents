@@ -16,7 +16,7 @@ def plain(rel):
     return " ".join((ROOT / rel).read_text(encoding="utf-8").split())
 
 
-def test_t42_fix1_gap2_el_ledger_lo_cierra_la_fase_6():
+def test_el_ledger_lo_cierra_la_fase_6():
     fase6 = plain("agent-kits/dev-cycle/references/phase6-close.md")
     paso6 = fase6[fase6.index("3. **Estados del plan"):][:900]
     assert "--cerrar" in paso6 and "qa" in paso6, paso6
@@ -26,7 +26,7 @@ def test_t42_fix1_gap2_el_ledger_lo_cierra_la_fase_6():
         assert "--cerrar" in text and "reabierta" in text, rel
 
 
-def test_t42_fix1_gap5_la_puerta_go_de_dev_cycle_usa_la_herramienta():
+def test_la_puerta_go_de_dev_cycle_usa_la_herramienta():
     fase1 = plain("agent-kits/dev-cycle/references/phase1-evaluation.md")
     assert "roadmap-sync.py\" gate" in fase1 or "roadmap-sync.py gate" in fase1, fase1
     assert "--decision go" in fase1 and "no-go" in fase1
@@ -38,12 +38,12 @@ def test_t42_fix1_gap5_la_puerta_go_de_dev_cycle_usa_la_herramienta():
     assert "Cuando el usuario aprueba (go): spec → `aprobada` y evaluación → `completado`" not in evaluator
 
 
-def test_t42_fix1_gap12_la_marca_es_la_fuente_del_indice():
+def test_la_marca_es_la_fuente_del_indice():
     assert "la marca es la fuente" in plain("docs/CONVENTIONS.md").lower()
     assert "the marker is the source" in plain("docs/en/CONVENTIONS.md").lower()
 
 
-def test_t42_fix1_gap13_un_solo_dueno_de_la_fila_del_indice():
+def test_un_solo_dueno_de_la_fila_del_indice():
     for rel in ("agents/evaluator.md", "agents/planner.md"):
         text = plain(rel)
         assert not re.search(r"[Mm]ant[eé]n (el índice )?`docs/roadmap/README\.md`", text), rel
@@ -54,7 +54,7 @@ def test_t42_fix1_gap13_un_solo_dueno_de_la_fila_del_indice():
         assert "roadmap-sync" in text and ("dueña única" in text or "single owner" in text), rel
 
 
-def test_t42_fix1_gap16_arista_ledger_write_roadmap_sync_en_contracts():
+def test_arista_ledger_write_roadmap_sync_en_contracts():
     filas = [l for l in (ROOT / "docs/agents/CONTRACTS.md").read_text(encoding="utf-8").splitlines()
              if l.startswith("| E") and "roadmap-sync.py" in l and "ledger-write.py" in l]
     assert filas, "falta la arista"

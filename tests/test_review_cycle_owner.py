@@ -9,14 +9,14 @@ def plain(rel):
     return ' '.join((ROOT / rel).read_text(encoding='utf-8').split())
 
 
-def test_h24_dev_cycle_y_la_skill_describen_el_ciclo_nuevo_con_el_writer():
+def test_dev_cycle_y_la_skill_describen_el_ciclo_nuevo_con_el_writer():
     for rel in ('commands/dev-cycle.md', 'skills/adversarial-review/SKILL.md', 'agent-kits/shared/ledger-write.md'):
         text = plain(rel)
         assert '--new-cycle-ok' in text, rel
         assert 'ciclo' in text and 'OK del usuario' in text, rel
 
 
-def test_h25_un_solo_dueno_del_commit():
+def test_un_solo_dueno_del_commit():
     implementer = plain('agents/implementer.md')
     # plugin-audit-2 T-16: la Fase 6 vive en la referencia que el núcleo abre al llegar al cierre.
     core = plain('agent-kits/dev-cycle/references/phase6-close.md')

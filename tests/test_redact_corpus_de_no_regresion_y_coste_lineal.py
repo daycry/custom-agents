@@ -4,7 +4,7 @@ fix2 anchored `curl -u` / `mysql -p` credentials to the program in command posit
 secrets that fix1 (`96ae4f7`) covered: inside quotes (`sh -c "…"`, `ssh host '…'`), after a prose
 apostrophe (`can't`), after `--` or a long option, and with an absolute path out of command
 position. Guarantee: everything fix1 covered stays covered; fix2's additions on top; ante la duda,
-tapar de más. Run: python -m pytest -q tests/test_redact_fix3.py
+tapar de más. Run: python -m pytest -q tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py
 """
 import importlib.util
 import itertools
@@ -462,13 +462,13 @@ def test_la_puerta_rechaza_la_regex_cuadratica_que_antes_quedaba_bajo_el_suelo()
     assert tg > tc                                          # el grande cuesta de verdad más que el pequeño
 
 
-def test_fix9_la_demo_del_cuadratico_crece_lo_bastante_para_superar_el_umbral():
+def test_la_demo_del_cuadratico_crece_lo_bastante_para_superar_el_umbral():
     """Gap 6: con crecimiento `c` un cuadrático da una razón ≈ `c` (`(c² · t) / t / c`); si `c` no supera el umbral de la puerta, ni
     el cuadrático real puede salir rojo en la demo. El margen medido (peor de 10 ensayos) va en el ledger."""
     assert CRECIMIENTO_DEMO > RAZON_RELATIVA_MAX, (CRECIMIENTO_DEMO, RAZON_RELATIVA_MAX)
 
 
-def test_fix9_la_sonda_x4_extrapola_al_crecimiento_real_y_no_siempre_a_x16(monkeypatch):
+def test_la_sonda_x4_extrapola_al_crecimiento_real_y_no_siempre_a_x16(monkeypatch):
     """Gap 6: con `crecimiento=8` el caso grande es ×8 (64× el pequeño), no ×16 (256×): la sonda ×4 prometía el coste de ×16 y
     una demo que costaba 1,3 s salía `inf` con un tope de 3 s. Un cuadrático medido a ×8 da una razón finita ≈ 8."""
     _con_reloj_simulado(monkeypatch, lambda n: 1e-9 * n * n)
@@ -617,12 +617,12 @@ FIX4 = [
 
 
 @pytest.mark.parametrize("texto,secreto", FIX4)
-def test_fix4_apostrophe_and_option_value_naming_the_program(texto, secreto):
+def test_apostrophe_and_option_value_naming_the_program(texto, secreto):
     salida = redact.redactar(texto)
     assert secreto not in salida, salida
 
 
-def test_fix4_slash_only_password_is_covered():
+def test_slash_only_password_is_covered():
     salida = redact.redactar("mysql -uroot -p/mysql db")
     assert "-p/mysql" not in salida, salida
 
@@ -632,7 +632,7 @@ NO_IDEMPOTENTES_FIX3 = ['--user=a:b!curl -p/mysql " password=Abcd1234!mysql curl
 
 
 @pytest.mark.parametrize("texto", [t for t, _ in FIX4] + ["mysql -uroot -p/mysql db"] + NO_IDEMPOTENTES_FIX3)
-def test_fix4_idempotent(texto):
+def test_idempotent_on_the_apostrophe_and_slash_password_cases(texto):
     una = redact.redactar(texto)
     assert redact.redactar(una) == una, una
 
@@ -679,7 +679,7 @@ def test_el_umbral_es_6_y_la_demostracion_real_no_reintenta():
 
 
 # ---- fix8 (gaps 10 y 11): demo con reloj real más barata y confirmaciones con pausa ---------------------------------
-def test_fix8_margen_de_la_demo_entre_la_muestra_tipica_y_el_tope():
+def test_margen_de_la_demo_entre_la_muestra_tipica_y_el_tope():
     """Gap 10: una muestra típica de la demo cuesta `SUELO_DEMO_CUADRATICO × CRECIMIENTO_DEMO²` s nominales (cuadrático ×4 = 16×) y,
     medida en Windows, unas 3 veces más (el reloj de ticks y la caché): el tope de la demo (`TOPE_CPU_DEMO`) da al menos
     5× de margen para que la rama `tg > tope` no sea un azar de la carga."""
@@ -688,7 +688,7 @@ def test_fix8_margen_de_la_demo_entre_la_muestra_tipica_y_el_tope():
     assert tipica <= 12.0, tipica  # gap 11 / fix9: coste de la demo por debajo de 15 s; con ×12 una muestra mide 1,5-3 s (la pesimista ×3 da 6,7)
 
 
-def test_fix8_un_inf_por_tope_se_confirma_con_una_segunda_muestra_tras_la_pausa(monkeypatch):
+def test_un_inf_por_tope_se_confirma_con_una_segunda_muestra_tras_la_pausa(monkeypatch):
     """Gap 10: un caso grande que pasa del tope por UNA muestra inflada por la carga (aquí 10×, la primera) no vuelve
     rojo un lineal: se espera `pausa` y se toma una segunda muestra; si no pasa del tope, el caso sigue por la mediana."""
     dormidos, grandes = [], [0]
@@ -708,7 +708,7 @@ def test_fix8_un_inf_por_tope_se_confirma_con_una_segunda_muestra_tras_la_pausa(
     assert relativa is not None and math.isfinite(relativa) and _es_lineal(relativa), relativa
 
 
-def test_fix8_un_grande_que_pasa_del_tope_en_las_dos_muestras_sigue_siendo_inf(monkeypatch):
+def test_un_grande_que_pasa_del_tope_en_las_dos_muestras_sigue_siendo_inf(monkeypatch):
     def falso(funcion, *args):
         n = len(args[0])
         return (11.0 if n == 12000 * CRECIMIENTO else 2e-6 * n), args[0]
@@ -717,7 +717,7 @@ def test_fix8_un_grande_que_pasa_del_tope_en_las_dos_muestras_sigue_siendo_inf(m
     assert relativa == float("inf")
 
 
-def test_fix8_la_confirmacion_x4_de_la_sonda_espera_la_pausa(monkeypatch):
+def test_la_confirmacion_x4_de_la_sonda_espera_la_pausa(monkeypatch):
     """Gap 10: la segunda muestra ×4 se toma tras `pausa`, igual que las rondas: una ráfaga de carga no cubre las dos."""
     dormidos, x4 = [], [0]
 

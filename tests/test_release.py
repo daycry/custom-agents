@@ -333,7 +333,7 @@ def test_copia_manual_divergente_aborta(repo):
     assert _versions(repo) == ("1.1.0", "1.1.0", "1.1.0")
 
 
-def test_t21_copia_manual_pendiente_aborta_como_la_divergente(repo):
+def test_copia_manual_pendiente_aborta_como_la_divergente(repo):
     """Una `.MANUAL-COPY` cuyo destino en `.github/` no existe tampoco está «al día»: aborta."""
     (repo / ".github" / "workflows" / "ci.yml").unlink()
     git(repo, "add", "-A"); git(repo, "commit", "-q", "-m", "sin la copia")
@@ -343,7 +343,7 @@ def test_t21_copia_manual_pendiente_aborta_como_la_divergente(repo):
     assert _versions(repo) == ("1.1.0", "1.1.0", "1.1.0")
 
 
-def test_t21_el_docstring_habla_de_los_cinco_manifiestos():
+def test_el_docstring_habla_de_los_cinco_manifiestos():
     with open(SCRIPT, encoding="utf-8") as f:
         texto = f.read()
     assert "TRES sitios" not in texto and "las 3 versiones" not in texto

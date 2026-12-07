@@ -82,7 +82,7 @@ def bloque_de_la_receta(texto):
 
 
 @pytest.mark.parametrize('pieza', piezas(), ids=lambda p: f'{p.parent.name}/{p.name}')
-def test_fix1_gap6_la_receta_avisa_de_reutilizar_la_ruta_si_hay_usos_en_otras_llamadas(pieza):
+def test_la_receta_avisa_de_reutilizar_la_ruta_si_hay_usos_en_otras_llamadas(pieza):
     """plugin-audit-2 revisión intento 1, gap 6: si la pieza usa sus variables de kit fuera del bloque
     de la receta, junto a la receta dice que la ruta absoluta se reutiliza en cada llamada porque las
     variables no sobreviven entre llamadas de Bash (analyst y qa no lo decían)."""

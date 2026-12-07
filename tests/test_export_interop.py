@@ -758,11 +758,11 @@ def test_cabecera_orquesta_detecta_el_despacho_en_el_cuerpo():
     "Lanza subagentes por lotes.",
     "Delega en `reviewer`.",
 ])
-def test_fix1_cabecera_orquesta_reconoce_redacciones_de_despacho(cuerpo):
+def test_cabecera_orquesta_reconoce_redacciones_de_despacho(cuerpo):
     assert MOD.despacha_agentes(cuerpo)
 
 
-def test_fix1_cabecera_orquesta_ignora_descripciones_de_roles():
+def test_cabecera_orquesta_ignora_descripciones_de_roles():
     comandos = {n: cuerpo for n, _, cuerpo in MOD.piezas(ROOT, "commands")}
     for nombre in ("setup", "roadmap-status"):
         assert not MOD.despacha_agentes(comandos[nombre]), nombre
@@ -793,7 +793,7 @@ def test_fix1_cabecera_orquesta_ignora_descripciones_de_roles():
     ("~~~md\n```python\nDespacha a `reviewer`.\n~~~", False),
     ("¿Cada tarea implementada por un subagente de contexto fresco (más calidad por tarea, más tokens)?", False),
 ])
-def test_fix2_gap5_distingue_despachos_de_descripciones_y_negaciones(cuerpo, esperado):
+def test_distingue_despachos_de_descripciones_y_negaciones(cuerpo, esperado):
     assert MOD.despacha_agentes(cuerpo) is esperado
 
 
@@ -814,18 +814,18 @@ def test_fix2_gap5_distingue_despachos_de_descripciones_y_negaciones(cuerpo, esp
     ("Pasa a `qa` verde.", False),
     ("Lanza un aviso a `qa`.", False),
 ])
-def test_fix3_gap5_recupera_despachos_sin_avisos_ni_descripciones(cuerpo, esperado):
+def test_recupera_despachos_sin_avisos_ni_descripciones(cuerpo, esperado):
     assert MOD.despacha_agentes(cuerpo) is esperado
 
 
-def test_fix2_gap5_los_15_comandos_conservan_el_conjunto_despachan():
+def test_los_15_comandos_conservan_el_conjunto_despachan():
     _, nombres, por_runtime = _comandos_exportados()
     assert len(nombres) == 14   # el informe de métricas es ahora el modo --metrics de /roadmap-status
     for textos in por_runtime.values():
         assert {n for n, t in textos.items() if "ORQUESTA agentes" in t} == DESPACHAN
 
 
-def test_fix2_gap6_check_sanea_el_nombre_obsoleto_simulado(tmp_path, capsys, monkeypatch):
+def test_check_sanea_el_nombre_obsoleto_simulado(tmp_path, capsys, monkeypatch):
     nombre = "interop/opencode/commands/uno\nDOS\r\x1b[31m\x00\x07\x85\x9b\u202e\u2066\u2028.md"
     monkeypatch.setattr(MOD, "obsoletos", lambda _root, _plan: [nombre])
     assert MOD.comprobar(tmp_path, {}) == 1
