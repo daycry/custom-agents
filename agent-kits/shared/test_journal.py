@@ -3732,7 +3732,7 @@ def test_un_kill_real_del_proceso_a_mitad_de_la_e_s_deja_el_pendiente(tmp_path):
         "jc.capture_end(sys.argv[2], {'hook_event_name': 'SessionEnd', 'session_id': 'matada', 'reason': 'other', 'cwd': sys.argv[2]})\n"
         "sys.exit(0)\n", encoding="utf-8")
     r = subprocess.run([sys.executable, str(script), os.path.join(HERE, "journal-capture.py"), str(proj)],
-                       capture_output=True, text=True, timeout=60)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     assert r.returncode == 137, r.stderr
     assert len(_pendientes_de_captura(proj)) == 1
     journal.replay(str(proj), con_recover=True, current_session_id="nueva")
@@ -3777,7 +3777,19 @@ def _plantar_invalidos(proj):
     (d / "session-prompts-pendiente-1111111111111111.json").mkdir()                                          # directorio
     (d / "session-prompts-pendiente-2222222222222222.json").write_text(json.dumps({"event_id": "0000000000000000"}),
                                                                        encoding="utf-8")                     # event_id distinto
+    viejo = time.time() - 3600                      # no es el write-ahead de un SessionEnd que aún escribe (PENDIENTE_EN_CURSO_S)
+    for f in d.iterdir():
+        if f.is_file():
+            os.utime(f, (viejo, viejo))
     return 4
+
+
+def test_un_pendiente_invalido_reciente_no_va_a_cuarentena_porque_puede_estar_escribiendose(tmp_path):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    (proj / ".claude" / f"session-prompts-pendiente-{_EID_A}.json").write_bytes(b"")   # recién creado, aún sin bytes
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert not any("cuarentena" in a for a in r["avisos"]), r["avisos"]
+    assert _pendientes_de_captura(proj) == [f"session-prompts-pendiente-{_EID_A}.json"]
 
 
 def test_pendientes_invalidos_van_a_cuarentena_con_aviso_y_status_los_cuenta_aparte(tmp_path):
@@ -3871,3 +3883,43 @@ def test_la_reposicion_respeta_el_presupuesto_de_tiempo(tmp_path, monkeypatch):
                                            inicio=time.monotonic() - 10, budget_ms=1)
     assert len(_pendientes_de_captura(proj)) == 3
     assert any("3" in a and "próximo arranque" in a for a in resumen["avisos"]), resumen["avisos"]
+
+
+def test_un_write_ahead_a_medias_no_deja_un_pendiente_truncado_y_la_captura_sigue(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _, env = _envelope_pendiente(proj, monkeypatch, "llena")
+    (proj / ".claude" / f"session-prompts-pendiente-{env['event_id']}.json").unlink()
+    cm = journal._capture_mod
+
+    def disco_lleno(*_a):
+        raise OSError(28, "No space left on device")
+    with monkeypatch.context() as m:
+        m.setattr(cm.os, "write", disco_lleno)
+        with pytest.raises(OSError):
+            cm._guardar_pendiente(str(proj), env)
+    assert _pendientes_de_captura(proj) == []
+    with monkeypatch.context() as m:
+        m.setattr(cm, "_guardar_pendiente", lambda *_a: (_ for _ in ()).throw(OSError(28, "lleno")))
+        assert journal.capture_end(str(proj), session_end_payload(proj, sid="llena"))    # sin red de seguridad, publica igual
+    assert _pendientes_de_captura(proj) == [] and outbox_pendientes(proj)
+
+
+def test_la_cuarentena_nunca_pisa_un_nombre_existente_ni_borra_nada(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _plantar_invalidos(proj)
+    previo = proj / ".claude" / f"session-prompts-pendiente-{_EID_A}.json.invalido"
+    previo.write_text("cuarentena anterior", encoding="utf-8")
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert previo.read_text(encoding="utf-8") == "cuarentena anterior"                      # intacto
+    assert (proj / ".claude" / f"session-prompts-pendiente-{_EID_A}.json.invalido-1").read_bytes() == b""
+    assert any(".invalido-1" in a for a in r["avisos"]), r["avisos"]
+    ruta = str(proj / ".claude" / "otro.json")
+    with monkeypatch.context() as m:                       # sin nombre libre o sin poder renombrar: se queda donde está
+        m.setattr(journal.os.path, "lexists", lambda _p: True)
+        assert journal._a_cuarentena(str(proj), ruta) is None
+    def no_renombra(*_a):
+        raise PermissionError("en uso")
+    with monkeypatch.context() as m:
+        m.setattr(journal.os, "rename", no_renombra)
+        assert journal._a_cuarentena(str(proj), ruta) is None
+    assert journal._pendiente_en_curso(str(proj / ".claude" / "no-existe.json")) is False

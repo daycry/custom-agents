@@ -529,9 +529,12 @@ flowchart TD
 > --budget-ms 300 --max 3` (drena la outbox reutilizando git/log de prompts/IA opt-in, nunca bloquea
 > el arranque) y `journal.py recover` (una sesión con log sin envelope y sin sesión viva pasada la
 > ventana configurada se materializa como `recuperado_sin_cierre`, CA-07) — o `journal.py replay/recover`
-> a demanda. Si la E/S se atasca en el cierre (plazo de 5 s de `journal-io.py`, que no cambia), el envelope
-> queda pendiente en `.claude/session-prompts-pendiente-<event_id>.json` (sin fsync, no versionado) y el `replay`
-> del arranque siguiente lo devuelve a la cola y lo dice en la línea `Journal` (solo el número, sin rutas).
+> a demanda. Antes de publicar, la captura escribe el envelope por adelantado en
+> `.claude/session-prompts-pendiente-<event_id>.json` (sin fsync, no versionado) y lo borra al publicar: si el lanzador
+> mata el proceso (0,8 s en Claude Code, 2,2 s en Codex) o la E/S falla o se atasca (plazo de 5 s de `journal-io.py`,
+> que no cambia), el pendiente sobrevive y el `replay` del arranque siguiente lo devuelve a la cola, dentro de su
+> presupuesto, y lo dice en la línea `Journal` (solo el número). Si el envelope ya estaba en la cola, lo borra sin
+> avisar; un pendiente inválido pasa a cuarentena (`.invalido`) con su ruta relativa en el aviso.
 > Solo entonces se escribe la entrada determinista en `docs/knowledge/journal/` (idempotente
 > por `session_id`, atómica); al arrancar/retomar, `SessionStart` la reinyecta compactada. Resumen por
 > IA **opt-in** (`sesion.resumen`), degradando siempre. `/doctor` diagnostica la cola (`journal.py
@@ -554,7 +557,7 @@ flowchart LR
     H5 -->|"journal-prompt.py, captura ligera (sin stdout, exit 0; opt-out private; secretos redactados)"| LOG[(".claude/session-prompts-sid.log<br/>no versionado · 0600 · purga 30 d<br/>= checkpoint de la sesión")]
     SE["Claude: cierre / clear<br/>Codex: cierre del hilo principal"] --> H4["captura compartida<br/>Claude: registro 5 s · Codex: registro 3 s<br/>OpenCode: adapter 20 s"]
     H4 -->|"journal-capture.py<br/>(envelope atómico ≤ 64 KiB, sin materializador/git/IA/red)"| OB[(".claude/journal/outbox/<br/>event_id.json")]
-    H4 -.->|"atasco de E/S (plazo de 5 s)"| PEND[(".claude/session-prompts-pendiente-<br/>event_id.json")]
+    H4 -.->|"write-ahead: sobrevive si el proceso muere o la E/S falla"| PEND[(".claude/session-prompts-pendiente-<br/>event_id.json")]
     PEND -->|"journal.py replay: de vuelta a la cola<br/>+ aviso en la línea Journal"| OB
     OB -->|"journal.py replay --budget-ms 300 --max 3<br/>(claim → materializa con git/log/IA opt-in → done/dead-letter)"| H3
     LOG -->|"journal.py recover<br/>(sin envelope, sin sesión viva, ventana → recuperado_sin_cierre)"| H3
