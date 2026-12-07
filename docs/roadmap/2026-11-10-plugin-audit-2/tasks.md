@@ -1065,7 +1065,7 @@ Fix1 (RED b29cd8c, GREEN 6743fef): RED: 10 failed con AssertionError (formas his
 
 ## Fase 5 — Alcance y entrenamiento
 
-**Estado**: en-revision · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
+**Estado**: en-progreso · **Est.**: 32h humanas · **Real**: — · 1600 € · 2300k tokens · T-32: opción (a), decidida por el usuario el 2026-12-04 tras T-31.
 
 ### T-31 — Evaluar training-data-services frente a una exportación a posteriori (sin código)
 
@@ -1094,7 +1094,7 @@ Evidencia (2026-12-04): informe en `testing/evaluacion-training.md` (copiado por
 - **Descripción**: `export-cases.py` (nuevo) escribe JSONL determinista de lo cerrado: petición, brief, diff, veredictos y trayectoria. Gold opcional: `gold.jsonl` `{case_id, content_hash, approved_by, approved_at}`. Se retiran los 5 scripts (6.400/11.897 líneas; `dedup.py` solo servía a la partición) y la capacidad `training`.
 - **Decidido por el usuario el 2026-12-04**: «Ejecutar T-32 como (a)»; acepta perder el caso genérico (`testing/evaluacion-training.md` §1).
 - **Changelog**: Casos de entrenamiento a posteriori, sin captura.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 16h · real —
 - **Tiempo IA (ejec.)**: est. 3.5h · real 4.23h (medido: 1.01h + fix1 0.44h + fix2 2.18h + fix3 0.34h + fix4 0.26h)
 - **Dependencias**: T-31; T-08
@@ -1494,3 +1494,16 @@ Lentes: A+B+C (Opus, contexto fresco; revisión corta de las filas 1-2 del inten
 | 5 | Minor | `_NO_CUENTA` corta la cuenta en `+` y `=` (`C:\Users\bob+alice` → `~+alice`) | T-32 | corregido (fix4, 00933bd; test test_escaped_twice_msys_after_a_slash_and_plus_or_equals_in_the_account_are_anonymized) | `export-cases.py:151` |
 | 6 | Minor | La vista hereda la plantilla de `git init` compilada en git (`info/attributes` del sistema): queda fuera de la lista blanca | T-32 | corregido (fix4, 00933bd; test test_the_git_view_does_not_inherit_the_init_template) | `export-cases.py:308` |
 | 7 | Minor | `_COMPONENTE` puede empezar por espacio: «la ruta /home/ devuelve 200…» → «la ruta ~» (tapa prosa; sin fuga) | T-32 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `export-cases.py:152` |
+
+## Revisión de dos lentes — intento 5: Fase 5 (T-32) — verificación del fix4 (T-32)
+
+**Veredicto del plugin**: gaps (T-32)
+
+Lentes: A+B+C (Opus, contexto fresco; revisión corta del fix4; C la lanza el orquestador por privacidad y confianza en repositorios de git). `scope-check --base 8ed3768` → exit 0. Diff `8ed3768..c026731` + `testing/t32-fix4.md` (copiado por el orquestador). Filas 1-6 del intento 4 corregidas: A pasa el código de `8ed3768` contra el test nuevo (15 fallos por assert), repite la cobertura de export-cases (96 %) y el export real (527 casos, 0 `content_hash` y 0 `diff` distintos, ×2 idéntico); B reproduce `safe.directory` (`*`, entradas vacías, idioma) y clones `blob:none`/`tree:0` sin descarga en la vista; C compara los dos `_HOME_RE` en 1.398.600 formas (0 regresiones, lineal con 2 MB) y confirma que la config local de un repo ajeno no ejecuta nada en la vista. Resultado: 0 Critical, 1 Important, 3 Minor (ciclo 2, intento 5 de 6).
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Descarga diferida fuera de la vista (C): `rev-parse --verify HEAD^{commit}` corre sobre la raíz con su config local; en un clon parcial con el commit ausente git intenta el `fetch` y ejecuta `core.sshCommand` del repo, también en un repo ajeno admitido por `safe.directory`. Desmiente «clon parcial: faltan objetos y no se descargan» de `SKILL.md` (CWE-15/CWE-829; ya pasaba en `8ed3768`, el fix4 lo reabre con su promesa) | T-32 | pendiente (fix5) | `export-cases.py:285,347`; `SKILL.md` |
+| 2 | Minor | `_safe_directory` lee `git config --system` aunque el usuario tenga `GIT_CONFIG_NOSYSTEM=1`: abre repos que su git rechaza; encadenado con 1 ejecuta código (B y C; CWE-284) | T-32 | pendiente (fix5) | `export-cases.py:319-331` |
+| 3 | Minor | La forma MSYS solo admite una barra antes de la unidad (`//c/Users/ana`, `file:////c/Users/ana`) y `SKILL.md` promete «1 o más separadores en cada tramo» | T-32 | pendiente (fix5) | `export-cases.py:162`; `SKILL.md:105` |
+| 4 | Minor | `_version_git` da «demasiado antiguo» cuando no reconoce la cadena de versión, aunque el git sea nuevo; la rama de `--path-format` (< 2.31) es inalcanzable y `t32-fix4.md` dice que el test la cubre | T-32 | pendiente (fix5) | `export-cases.py:353-354,386-388` |
