@@ -37,9 +37,25 @@ _HISTORY_FAMILIES = (
     r'qa(?:_?a11y)?\d+',                           # hallazgo de qa: QA2, qa-a11y01 (`A11Y-01` es un ID de test-plan)
     r'(?:bad|legit|paridad|parity|limite|propiedad|diferencial|differential|failclosed|scan)\d+',  # corpus de un intento
     r'review_fix(?:es)?',                          # el fichero de las correcciones de una revisión
+    r'(?:review|revision|ronda|hallazgo|finding)s?_?\d+',  # revisión o hallazgo numerado: review1, ronda_2, hallazgo3
+    r'(?<!no_)(?<!non_)regres(?:s?ion)(?:es|s)?',  # el fallo que lo creó: regresion_de_x, regressions (`no_regresion` y
+                                                   # `non_regression` son un corpus que fija conducta, no un origen)
+    r'follow_?ups?',                               # la tanda que lo añadió: followup, follow_up
+    r'remedia(?:tion|cion)',                       # la iniciativa: plugin-audit-remediation, de_la_remediacion
     r'plugin_?audit',                              # la iniciativa
 )
 HISTORY = re.compile(r'(?i)(?:^|_)(?:' + '|'.join(_HISTORY_FAMILIES) + r')(?=_|$|\.)')
+
+# historia que solo un NOMBRE DE FICHERO cuenta: `test_audit_<área>.py` dice qué auditoría lo creó, no qué comprueba. Como
+# palabra dentro de una función (`audit.json`, la skill `capability-audit`) `audit` es conducta, y también lo es un fichero
+# que comprueba un registro de auditoría (`test_audit_log.py`, `_trail`, `_hook`, `_record`, `_event`).
+ORIGIN_FILE = re.compile(
+    r'(?i)^(?:test_)?(?:audit|auditoria)(?!_(?:log|trail|hook|record|event)s?(?:_|$|\.))(?=_|$|\.)')
+
+
+def _is_history_file(name):
+    """A test file name (`test_x.py`, or a Node file name read as a key) that names its history."""
+    return bool(HISTORY.search(name) or ORIGIN_FILE.search(name))
 
 # raíces que recorre la puerta y directorios que no son tests del repo (datos de prueba, dependencias, cachés)
 SCAN_ROOTS = ('tests', 'agent-kits', 'skills', 'evals')
@@ -179,13 +195,13 @@ def _history_offenders(root=ROOT):
     offenders = []
     for path in _py_test_files(root):
         rel = path.relative_to(root).as_posix()
-        if HISTORY.search(path.name):
+        if _is_history_file(path.name):
             offenders.append(rel)
         offenders += [f'{rel}::{name}' for name in _py_test_names(path.read_text(encoding='utf-8'))
                       if HISTORY.search(name)]
     for path in _node_test_files(root):
         rel = path.relative_to(root).as_posix()
-        if HISTORY.search(_title_key(path.name)):
+        if _is_history_file(_title_key(path.name)):
             offenders.append(rel)
         offenders += [f'{rel}::{title}' for title in _node_titles(path.read_text(encoding='utf-8'))
                       if HISTORY.search(_title_key(title))]
@@ -385,6 +401,45 @@ def test_the_history_pattern_spares_behaviour_words(name):
     'test_guardrail_differential7.py', 'test_knowledge_portability_review_fixes.py'])
 def test_the_history_pattern_catches_review_and_audit_labels(name):
     assert HISTORY.search(name), name
+
+
+@pytest.mark.parametrize('name', [
+    'test_changelog_de_la_remediacion_recoge_x', 'test_x_queda_en_el_ledger_de_la_remediacion',
+    'test_plugin_audit_remediation_x', 'test_regresion_de_las_tres_ramas_x', 'test_regresion_js_con_url_x',
+    'test_quoted_links_regression_same_identity', 'test_knowledge_portability_regressions.py', 'test_x_regresiones',
+    'test_x_followup', 'test_x_follow_up', 'test_followups.py', 'test_review1_x', 'test_x_revision_2',
+    'test_ronda2_x', 'test_hallazgo3_x', 'test_findings_12_x'])
+def test_the_history_pattern_catches_origin_families(name):
+    assert HISTORY.search(name), name
+
+
+@pytest.mark.parametrize('name', [
+    'test_non_regression_secrets_stay_redacted', 'test_redact_corpus_de_no_regresion_y_coste_lineal.py',
+    'test_audit_and_outcomes_tables_prevent_unmeasured_verdicts', 'test_child_finally_propagates_first_audit_failure',
+    'test_marker_does_not_follow_an_existing_file_symlink', 'test_redirected_state_not_followed',
+    'test_delegation_transmits_read_rules_and_returns_findings', 'test_el_hallazgo_se_reporta_con_su_linea',
+    'test_review_controller', 'test_plan_review_open.py', 'test_la_revision_queda_en_el_ledger'])
+def test_the_history_pattern_spares_origin_words_that_are_behaviour(name):
+    assert not HISTORY.search(name), name
+
+
+@pytest.mark.parametrize('name, history', [
+    ('test_audit_briefs.py', True), ('test_audit_ledger.py', True), ('test_auditoria_de_hooks.py', True),
+    ('test_audit.py', True), (_title_key('audit-console.test.mjs'), True),
+    ('test_audit_log.py', False), ('test_audit_trail_is_appended.py', False), ('test_audit_hooks.py', False),
+    ('test_capability_audit.py', False), ('test_audited_paths.py', False), ('test_auditor_role.py', False),
+    (_title_key('audit-log.test.mjs'), False),
+])
+def test_an_audit_prefix_names_the_origin_of_a_file_unless_it_tests_an_audit_record(name, history):
+    assert _is_history_file(name) is history, name
+
+
+def test_a_test_function_may_say_audit_when_it_tests_an_audit(tmp_path):
+    (tmp_path / 'tests').mkdir()
+    (tmp_path / 'tests' / 'test_audit_trail.py').write_text(
+        'def test_audit_and_outcomes_tables_prevent_unmeasured_verdicts():\n    pass\n', encoding='utf-8')
+    (tmp_path / 'tests' / 'test_audit_console.py').write_text('def test_x():\n    pass\n', encoding='utf-8')
+    assert _history_offenders(tmp_path) == ['tests/test_audit_console.py']
 
 
 @pytest.mark.parametrize('title, history', [
