@@ -3617,3 +3617,22 @@ def test_una_captura_pendiente_ajena_o_corrupta_por_atasco_se_ignora_sin_borrarl
 def test_ante_un_atasco_el_plazo_de_produccion_de_la_e_s_del_journal_sigue_en_5_s(monkeypatch):
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     assert journal._capture_mod.JIO.deadline_seconds() == 5.0
+
+
+def test_dos_atascos_del_mismo_cierre_dejan_una_sola_captura_pendiente(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _cierre_atascado(proj, monkeypatch)
+    _cierre_atascado(proj, monkeypatch)
+    assert len(_pendientes_de_captura(proj)) == 1
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert r["materializados"] == 1 and len(journal.entradas(str(proj))) == 1
+
+
+def test_si_ni_la_captura_pendiente_cabe_tras_un_atasco_se_omite_sin_lanzar(tmp_path, monkeypatch, capsys):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    def falla(*_a, **_k):
+        raise OSError("disco lleno")
+    monkeypatch.setattr(journal._capture_mod, "_guardar_pendiente", falla)
+    _cierre_atascado(proj, monkeypatch)
+    assert _pendientes_de_captura(proj) == []
+    assert "captura omitida" in capsys.readouterr().err

@@ -1,6 +1,6 @@
 ---
 plan: session-visibility
-estado: en-revision
+estado: completado
 creado: 2026-11-02
 ---
 

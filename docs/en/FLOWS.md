@@ -530,7 +530,9 @@ flowchart TD
 > runs afterwards, recoverably: `SessionStart` calls `journal.py replay --budget-ms 300 --max 3` (drains
 > the outbox reusing git/prompt log/opt-in AI, never blocks startup) and `journal.py recover` (a session
 > with a log but no envelope and no live session past the configured window is materialized as
-> `recuperado_sin_cierre`, CA-07) — or `journal.py replay/recover` on demand. Only then is the
+> `recuperado_sin_cierre`, CA-07) — or `journal.py replay/recover` on demand. If I/O stalls at closure (the 5 s deadline of `journal-io.py`, unchanged), the envelope stays
+> pending in `.claude/session-prompts-pendiente-<event_id>.json` (no fsync, unversioned) and the next startup's
+> `replay` returns it to the queue and says so in the `Journal` line (only the count, no paths). Only then is the
 > deterministic entry written under `docs/knowledge/journal/` (idempotent by `session_id`, atomic); on
 > startup/resume, `SessionStart` re-injects it compacted. AI summary is **opt-in** (`sesion.resumen`) and
 > always degrades. `/doctor` diagnoses the queue (`journal.py status`: pending, orphans, dead-letter with
@@ -552,6 +554,8 @@ flowchart LR
     H5 -->|"journal-prompt.py, lightweight capture (no stdout, exit 0; private opt-out; secrets redacted)"| LOG[(".claude/session-prompts-sid.log<br/>unversioned · 0600 · 30-day purge<br/>= session checkpoint")]
     SE["Claude: closure / clear<br/>Codex: main thread ends"] --> H4["shared capture<br/>Claude: registration 5 s · Codex: registration 3 s<br/>OpenCode: adapter 20 s"]
     H4 -->|"journal-capture.py<br/>(atomic envelope ≤ 64 KiB, no materializer/git/AI/network)"| OB[(".claude/journal/outbox/<br/>event_id.json")]
+    H4 -.->|"I/O stall (5 s deadline)"| PEND[(".claude/session-prompts-pendiente-<br/>event_id.json")]
+    PEND -->|"journal.py replay: back to the queue<br/>+ notice in the Journal line"| OB
     OB -->|"journal.py replay --budget-ms 300 --max 3<br/>(claim → materialize with git/log/opt-in AI → done/dead-letter)"| H3
     LOG -->|"journal.py recover<br/>(no envelope, no live session, window → recuperado_sin_cierre)"| H3
     H3 -->|"journal.py write (idempotent by session_id, atomic)"| J[("docs/knowledge/journal/<br/>YYYY-MM-DD-slug.md")]

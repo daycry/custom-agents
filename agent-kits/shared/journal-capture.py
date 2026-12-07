@@ -255,7 +255,7 @@ def _marcador_abierto_al_capturar(root):
         return None
 
 
-def _capture_end(root, payload):
+def _capture_end(root, payload, construido=None):
     """Lo que corre en el teardown de SessionEnd (CA-01 de la spec): escribe un envelope atómico en
     la outbox y NADA MÁS — no abre `transcript_path` (referencia no confiable), no ejecuta git, no
     llama a IA, no usa red. Devuelve la ruta escrita, o `None` si no se escribe (payload sin
@@ -290,6 +290,8 @@ def _capture_end(root, payload):
     iniciativa = _marcador_abierto_al_capturar(root)
     if iniciativa:
         envelope["iniciativa"] = iniciativa
+    if construido is not None:
+        construido["envelope"] = envelope   # si la E/S se atasca a partir de aqui, `capture_end` lo deja pendiente
     dir_ = _journal_queue_dir(root)
     _asegurar_gitignore_local(dir_)         # gap 9: nunca se cuela en `git status` del consumidor
     return ob.escribir(dir_, envelope["event_id"], envelope)
@@ -311,6 +313,36 @@ def _asegurar_gitignore_local(dirpath):
         else:
             JIO.read_settled(path)
 
+PENDIENTE_PREFIX = LOG_PREFIX + "pendiente-"   # `.claude/session-prompts-pendiente-<event_id>.json`: lo cubre la regla `session-prompts-*` del .gitignore local
+CAPTURA_PENDIENTE_RE = re.compile(r"^" + re.escape(PENDIENTE_PREFIX) + r"([0-9a-f]{16})\.json$")
+
+
+def pendiente_path(root, event_id):
+    return os.path.join(root, LOG_DIR_REL, f"{PENDIENTE_PREFIX}{event_id}.json")
+
+
+def _guardar_pendiente(root, envelope):
+    """Atasco de E/S en SessionEnd (plugin-audit-2 T-39, decision del usuario del 2026-12-07: cola + aviso): el envelope que
+    no cupo en el plazo de 5 s queda en `.claude/` para que el `replay` del SessionStart siguiente lo devuelva a la cola y lo
+    diga en la linea del journal. Creacion exclusiva SIN fsync (el atasco es el fsync) y sin seguir enlaces; si ya existe, el
+    mismo cierre ya estaba pendiente (idempotente por `event_id`). Devuelve la ruta, o `None` si ni esto se pudo escribir."""
+    raw = json.dumps(envelope, ensure_ascii=False).encode("utf-8")   # `event_id` de `_event_id` (16 hex) y campos ya acotados
+    JIO.directory(os.path.join(root, LOG_DIR_REL), create=True)
+    path = pendiente_path(root, envelope["event_id"])
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    try:
+        fd = os.open(path, flags, 0o600)
+    except FileExistsError:
+        return path
+    try:
+        view = memoryview(raw)
+        while view:
+            view = view[os.write(fd, view):]
+    finally:
+        os.close(fd)
+    return path
+
+
 def _sid_seguro(session_id):
     """`session_id` como trozo de nombre de fichero: nunca sale de `.claude/` (sin separadores)."""
     return _SID_RE.sub("_", str(session_id))[:80]
@@ -323,9 +355,18 @@ SCHEMA_ACEPTADOS = _schema_aceptados(SCHEMA_VERSION)
 
 def capture_end(root, payload, desde=None):
     JIO.begin_budget(desde=desde)  # fix14: UN plazo para todo el proceso de captura (esperas, reserva y recorrido de la cola); fix15: desde su arranque
+    construido = {}
     try:
-        return _capture_end(root, payload)
-    except (OSError, ValueError, AttributeError):
+        return _capture_end(root, payload, construido)
+    except (OSError, ValueError, AttributeError) as error:
+        if str(error) == 'journal_io_deadline' and construido.get('envelope'):
+            # T-39: el plazo de 5 s NO cambia; el cierre atascado queda pendiente y el SessionStart siguiente lo dice.
+            try:
+                if _guardar_pendiente(root, construido['envelope']):
+                    print('journal: atasco de E/S al cerrar; la captura queda pendiente para el próximo arranque', file=sys.stderr)
+                    return None
+            except (OSError, ValueError):
+                pass
         print('journal: captura omitida por almacenamiento inseguro o no disponible', file=sys.stderr)
         return None
     finally:

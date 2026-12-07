@@ -1,3 +1,8 @@
+---
+spec: second-brain-foundation
+estado: implementada      # añadido 2026-12-07 (plugin-audit-2 T-36): la spec no tenía campo `estado`; es el que deriva roadmap-sync (ledger completado, retro y fila)
+---
+
 # Categorías y captura de conocimiento por proyecto
 
 El usuario ha autorizado implementar categorías propias, plantillas externas al

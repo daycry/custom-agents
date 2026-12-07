@@ -38,6 +38,8 @@ Subcomandos (exit 0 SIEMPRE salvo error de uso → 2; la bitácora nunca bloquea
       versión actual y la anterior) va a `dead-letter/` con causa y NO bloquea a los demás.
       `--budget-ms`/`--max` acotan el trabajo (los usa `SessionStart`, T-05); sin ellos, drena toda
       la cola pendiente. Cada entrada escrita lleva `cierre: materializado` en el frontmatter.
+      Antes de drenar devuelve a la outbox los cierres que un atasco de E/S dejó pendientes en
+      `.claude/session-prompts-pendiente-<event_id>.json` y lo dice en `avisos` (T-39).
   status [--root DIR] [--json]
       Diagnóstico DETERMINISTA de solo lectura (T-06, CA-10), la fuente que lee la sección «Journal»
       de `/doctor` (no reimplementa nada): contadores por carpeta y degradaciones de `outbox.estado`,
@@ -337,6 +339,7 @@ for _capture_name in (
     '_sid_seguro',
     'capture_end',
     'log_path',
+    'CAPTURA_PENDIENTE_RE',
     'proyecto_con_plugin',
 ):
     globals()[_capture_name] = getattr(_capture_mod, _capture_name)
@@ -536,6 +539,7 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
         if reintentar_ahora:
             with contextlib.suppress(Exception):
                 resumen["liberados_backoff"] = ob.reintentar_ahora(dir_)
+        _reencolar_capturas_pendientes(root, ob, dir_, resumen)     # T-39: cierres atascados, primero a la cola
         procesados = 0
         while True:
             if max_n is not None and procesados >= max_n:
@@ -640,6 +644,50 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
             ob.limpiar_tmp_huerfanos(dir_)                            # gap 3/13/35: temporales huérfanos
         _rellenar_contadores_finales(ob, dir_, resumen)
     return resumen
+
+
+def _capturas_pendientes(root):
+    """`[(event_id, ruta)]` de los cierres que un atasco de E/S dejó en `.claude/` (`journal-capture._guardar_pendiente`),
+    ordenados por nombre. Solo cuenta el nombre exacto; sin `.claude/` o con un directorio redirigido, lista vacía."""
+    d = os.path.join(root, LOG_DIR_REL)
+    try:
+        if not JIO.directory(d):
+            return []
+        nombres = sorted(os.listdir(d))
+    except (OSError, ValueError):
+        return []
+    return [(m.group(1), os.path.join(d, fn)) for fn in nombres for m in [CAPTURA_PENDIENTE_RE.match(fn)] if m]
+
+
+def _reencolar_capturas_pendientes(root, ob, dir_, resumen):
+    """T-39 (decisión del usuario del 2026-12-07, «cola + aviso»): devuelve a la outbox, bajo el cerrojo de `replay`, el
+    envelope de cada cierre que SessionEnd no pudo escribir por un atasco de E/S, y lo dice en `avisos` (la línea del journal
+    de SessionStart). Idempotente por `event_id` (`ob.escribir` no duplica si SessionEnd llegó a escribirlo). Un fichero
+    ajeno o corrupto (nombre que no casa, JSON inválido, `event_id` distinto del nombre, envelope que no valida) ni se adopta
+    ni se borra. Si la cola sigue sin poder escribirse, el pendiente se conserva y el aviso lo nombra con su remedio."""
+    vueltas = pendientes = 0
+    for eid, path in _capturas_pendientes(root):
+        try:
+            raw = JIO.read(path, maximum=ENVELOPE_MAX_BYTES)
+            env = json.loads(raw.decode("utf-8")) if raw is not None else None
+        except (OSError, ValueError, UnicodeDecodeError):
+            continue
+        if not isinstance(env, dict) or env.get("event_id") != eid or _validar_envelope(env):
+            continue
+        try:
+            ob.escribir(dir_, eid, env)
+        except (OSError, ValueError):
+            pendientes += 1
+            continue
+        with contextlib.suppress(OSError, ValueError):
+            JIO.IO.file(path)
+            os.remove(path)                 # el pendiente es nuestro (nombre, `event_id` y envelope válidos) y ya está en la cola
+        vueltas += 1
+    if vueltas:
+        resumen["avisos"].append(f"{vueltas} cierre(s) sin capturar por atasco de E/S: de vuelta en la cola")
+    if pendientes:
+        resumen["avisos"].append(f"{pendientes} cierre(s) sin capturar por atasco de E/S: pendiente(s) — remedio: "
+                                 "`journal.py replay`")
 
 
 # ------------------------------------------------------------------ reconciliación en SessionStart: huérfanas (T-05)
@@ -1065,6 +1113,9 @@ def status(root):
                       " — remedio: `journal.py replay --reintentar-dead-letter`")
     if st.get("huerfanas"):
         avisos.append(f"{st['huerfanas']} sesión(es) huérfana(s) — remedio: `journal.py recover`")
+    pendientes = len(_capturas_pendientes(root))
+    if pendientes:
+        avisos.append(f"{pendientes} cierre(s) sin capturar por atasco de E/S — remedio: `journal.py replay`")
     if st.get("processing"):
         avisos.append(f"{st['processing']} en processing/ (reclamado, sin completar todavía) — "
                       "si persiste, remedio: `journal.py replay`")
