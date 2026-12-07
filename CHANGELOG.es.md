@@ -15,6 +15,16 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 - Las cabeceras y las tablas de revisión reconocen rangos de hasta 500 tareas y ajustan los IDs por número al ledger. Una celda Tarea no reconocida genera un aviso y se aplica a la sección de revisión y a todas las tareas que cita.
 - El medidor suma el uso del proyecto en sesiones locales de Codex y OpenCode y avisa cuando una ventana queda sin medir. La búsqueda de transcripciones de Codex se acota a las fechas de la medición.
+- El aviso de arranque ya no acusa de ilegibles a `CALIBRATION.md` y `README.md` del roadmap.
+- Se retira el comando `confluence-pull` duplicado y el linter vigila las colisiones de nombre entre comandos y skills.
+- Los comandos y el agente de seguridad dicen lo que hacen: el ADR se propone en lugar de escribirse, el implementer implementa y nemesis tiene alternativa en serie.
+- Los comandos de informe dicen qué escriben y usan un temporal portable; `plugin-panel` solo se activa con disparadores con sujeto.
+- El guardarraíl del implementer también deniega `git checkout -- .`, `git restore .` y `git checkout -f`.
+- `code-health` termina en un tiempo acotado sobre repos grandes y excluye directorios generados.
+- El manual PDF se regenera con un generador reproducible del repo y su verificación vuelve a verde.
+- Una sesión cuyo cierre coincide con un disco atascado ya no pierde su entrada del journal sin avisar: la captura queda en cola y el siguiente arranque lo dice.
+- `roadmap-sync` ya no reescribe la columna Estado descriptiva de un índice ni deriva estados de ledgers antiguos o demasiado grandes para verificarlos.
+- `ledger-write verdict` y `ledger-archive` localizan bien las secciones de revisión cuando el ledger tiene una valla de código antes de ellas; antes los desplazamientos se corrían y un veredicto podía caer en mitad de una fila de tabla.
 
 ### Changed
 
@@ -26,6 +36,18 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 - El perfil lite del ciclo de desarrollo pasa a ser un preajuste de subagentes (secuencial, brief de 6.000 caracteres, writer del ledger obligatorio); un `perfil: lite` existente conserva el mismo brief.
 - `/roadmap-metrics` pasa a ser `/roadmap-status --metrics` (mismo informe, `docs/roadmap/metrics.md`); las skills `llm-pipeline` y `data-collection` pasan a referencias de `backend-practices`, y `confluence-pull` al modo pull de `confluence-publish`, que heredan sus disparadores. 14 comandos y 31 skills.
 - La skill training-data-services exporta ahora los casos cerrados a posteriori (`export-cases.py`: JSONL determinista con petición, brief, referencias de commits, veredictos de revisión y los pasos y herramientas de la transcripción local de cada runtime, nunca el razonamiento); Gold es un `gold.jsonl` humano opcional atado al hash del caso. Se retiran la captura de casos en vivo y la capacidad `training`: un `training.json` antiguo solo da un aviso en `/doctor`.
+- Los agentes dicen dónde leer cada skill (`skills/<x>/SKILL.md`) y funcionan igual en los tres runtimes.
+- `plugin-dev` pasa a llamarse `project-extensions` y sirve en cualquier proyecto: crea agentes, skills, comandos, hooks, tools y MCP propios para Claude Code, Codex y OpenCode.
+- Los cuerpos de agentes, comandos y skills ya no repiten su description; `/dev-cycle` carga el cierre solo al llegar a esa fase; cada agente y comando resuelve el kit una sola vez; los fragmentos de conocimiento y capacidades se leen solo cuando aplican; el implementer carga un núcleo corto y lee el flujo clásico solo sin brief; los agentes genéricos dejan de cargar reglas que solo valen para el repositorio del plugin.
+- Las tareas pasan solas por En marcha, En revisión y Completada en cualquier runtime, y el dashboard lo muestra en vivo; el plugin mantiene al día el ledger, el plan, la spec y el índice de cada iniciativa, y el panel muestra la fase real.
+- `ledger-archive --fases-cerradas` archiva las revisiones de una fase cerrada sin perder el veredicto de cada tarea.
+- La vía rápida cierra sin entrevista de retro.
+- Los hooks añaden menos latencia por prompt y por edición, y se ejecutan y prueban por el mismo lanzador (se eliminan los scripts shell que nadie ejecutaba).
+- La CI es unas 2,5 veces más rápida: pytest corre en paralelo y ninguna suite se repite.
+- El instalador comprueba en un único sitio que cada ruta que escribe o borra queda dentro de su destino; lo que instala no cambia.
+- La búsqueda de memoria técnica ya no mantiene un índice SQLite que no aceleraba nada.
+- El servidor del panel se queda en el transporte y la revisión de planes; la consola, el panel servido y la copia exportada sanean con un único módulo.
+- Todos los tests se nombran por lo que comprueban, no por la iniciativa que los creó, y una puerta lo mantiene.
 
 ### Removed — CAMBIO ROMPEDOR, versión mayor (4.0.0): se retiran los backends Kwipu y Graphiti (`plugin-audit-2`, 2026-11-19)
 
