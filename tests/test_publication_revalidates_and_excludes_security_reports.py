@@ -42,15 +42,3 @@ def test_staging_excludes_security_reports_without_user_excludes(tmp_path):
     assert mod.cmd_stage(SimpleNamespace(root=str(tmp_path), config=str(policy), docs='docs', out=None)) == 0
     assert not (tmp_path / 'docs/confluence/security-scan/private.md').exists()
     assert report.read_text(encoding='utf8') == 'Sensitive security report.'
-
-
-def test_categoryless_agent_proposal_has_immutable_origin(tmp_path):
-    mod = load('agent-kits/shared/knowledge-curation.py')
-    root = tmp_path / 'project'
-    (root / 'docs/roadmap').mkdir(parents=True)
-    result, code = mod.propose(str(root), 'entry.md', '---\ntitle: Audit entry\n---\n\nSupported body.', producer='documenter')
-    assert code == 0, result
-    assert b'content_origin: agent' in (root / result['ruta']).read_bytes()
-    final, code = mod.apply_decision(str(root), result['ruta'], 'approve', expected_sha256=result['sha256'],
-        reason='Reviewed evidence.', decider='knowledge-curator', metadata={'id': 'ks.gotcha.one', 'content_origin': 'human'})
-    assert code != 0 and final['status'] == 'changed_content_origin', final

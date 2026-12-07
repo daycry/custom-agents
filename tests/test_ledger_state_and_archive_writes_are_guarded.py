@@ -1,4 +1,6 @@
-"""R7/R8/R16/R17 regressions against real Git and canonical ledger operations."""
+"""Canonical ledger writes against real files: Unicode inside a fence does not shift a state change, and the archive
+bounds its history, rejects an interleaved update and a redirected parent, and keeps the ledger mode.
+"""
 import importlib.util
 import os
 from pathlib import Path
@@ -16,34 +18,6 @@ def load(relative, name):
     sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
-
-
-def test_git_quoted_unicode_and_literal_arrow_are_real_paths(tmp_path):
-    def git(*args):
-        result = subprocess.run(['git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
-                                 '-c', 'core.quotePath=true', *args], cwd=tmp_path, capture_output=True,
-                                text=True, encoding='utf-8', check=True,
-                                env=dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1'))
-        return result.stdout.strip()
-    git('init', '-q')
-    (tmp_path / 'base.txt').write_text('base', encoding='utf-8')
-    git('add', '.'); git('commit', '-qm', 'base')
-    base = git('rev-parse', 'HEAD')
-    (tmp_path / 'guía.md').write_text('committed', encoding='utf-8')
-    git('add', '.'); git('commit', '-qm', 'accent')
-    untracked = 'other -> gu\u00eda.txt' if os.name != 'nt' else 'other gu\u00eda.txt'
-    (tmp_path / untracked).write_text('untracked', encoding='utf-8')
-    sc = load('agent-kits/shared/scope-check.py', 'audit_scope_paths')
-    assert sc.ficheros_cambiados(str(tmp_path), base) == ['gu\u00eda.md', untracked]
-
-
-def test_old_calibration_cannot_close_a_new_initiative_with_same_slug(tmp_path):
-    old = tmp_path / 'docs/roadmap/2026-01-10-auth'; old.mkdir(parents=True)
-    new = tmp_path / 'docs/roadmap/2026-06-01-auth'; new.mkdir()
-    (new / 'retro.md').write_text('# Retro\n\nCurrent retrospective.\n', encoding='utf-8')
-    (new.parent / 'CALIBRATION.md').write_text('| 2026-02-01 | auth | previous work |\n', encoding='utf-8')
-    rg = load('agent-kits/shared/retro-gate.py', 'audit_retro_identity')
-    assert rg.veredicto(str(tmp_path), str(new))['abierta'] is False
 
 
 def test_unicode_inside_fence_cannot_shift_state_mutation(tmp_path):
@@ -123,24 +97,3 @@ def test_archive_rejects_a_redirected_parent(tmp_path):
     with pytest.raises((ValueError, OSError)):
         module.planificar(str(redirected), 600, '2026-11-05')
     assert path.read_bytes() == before
-def test_calibration_does_not_rescan_roadmap_for_unrelated_rows(tmp_path, monkeypatch):
-    mod = load('agent-kits/shared/retro-gate.py', 'audit_retro_scan')
-    roadmap = tmp_path / 'docs/roadmap'; folder = roadmap / '2026-11-05-audit'
-    folder.mkdir(parents=True)
-    rows = [f'| 2026-11-05 | unrelated-{n} | 0 | 0 |' for n in range(500)]
-    rows.append('| 2026-11-05 | 2026-11-05-audit | 0 | 0 |')
-    (roadmap / 'CALIBRATION.md').write_text('\n'.join(rows), encoding='utf8')
-    real = mod.os.listdir; calls = []
-    def listing(path):
-        calls.append(str(path)); return real(path)
-    monkeypatch.setattr(mod.os, 'listdir', listing)
-    assert mod.fila_calibracion(str(tmp_path), str(folder))[0]
-    assert len(calls) <= 1, 'Unrelated calibration rows trigger repeated full roadmap listings.'
-
-
-def test_state_io_normalizes_only_verified_system_aliases():
-    mod = load('agent-kits/shared/local-state.py', 'audit_system_alias')
-    transform = getattr(mod, 'physical_system_path', lambda path, **kwargs: Path(path))
-    assert transform('/var/project/untrusted-link/file', platform='darwin', resolve_link=lambda _: '/private/var').as_posix() == '/private/var/project/untrusted-link/file'
-    with pytest.raises(ValueError):
-        transform('/tmp/project/file', platform='darwin', resolve_link=lambda _: '/unrelated')

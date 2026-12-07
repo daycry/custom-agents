@@ -139,7 +139,7 @@ def test_probe_has_23_cases():
 
 
 @pytest.mark.parametrize("texto,secreto", SONDA)
-def test_probe_of_the_review_leaves_no_secret_in_clear(texto, secreto):
+def test_every_probe_secret_is_redacted_and_redaction_is_idempotent(texto, secreto):
     salida = redact.redactar(texto)
     assert secreto not in salida, salida
     assert redact.redactar(salida) == salida

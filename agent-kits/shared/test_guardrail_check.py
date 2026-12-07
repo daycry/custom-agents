@@ -143,7 +143,7 @@ def test_git_deny_branch_D_y_rm_rf_peligroso():
     "git stash drop", "git stash drop stash@{1}", "git stash clear",
     'bash -c "git reset --hard"', "npm test && git stash clear",
 ])
-def test_git_deny_operaciones_destructivas_auditoria(cmd):
+def test_git_deny_operaciones_que_borran_trabajo_ramas_remotas_o_stashes(cmd):
     """Auditoría 2026-11-09 (H-12): borran trabajo sin comitear, ramas remotas o stashes."""
     assert decide(bash(cmd)), cmd
     assert decide(bash(cmd), branch="main"), cmd     # no depende de la rama

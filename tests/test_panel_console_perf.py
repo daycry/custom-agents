@@ -285,7 +285,7 @@ def test_dos_planes_nuevos_a_la_vez_conservan_su_id(service, tmp_path, monkeypat
         _parar(server, thread)
 
 
-def test_la_deuda_del_e2e_de_la_consola_queda_en_el_ledger_de_la_remediacion():
+def test_la_deuda_del_e2e_de_la_consola_queda_en_su_ledger():
     """4: la deuda A5 (e2e de `control-center.mjs`) se vigila como las demás deudas de T-21."""
     ledger = ' '.join((ROOT / 'docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md').read_text(encoding='utf-8').split())
     t21 = ledger[ledger.index('### T-21'):]

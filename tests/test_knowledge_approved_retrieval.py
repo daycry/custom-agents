@@ -40,7 +40,7 @@ def _quoted_links_canon(project):
     '[ fixture.ADR-201 , fixture.ADR-202 ]',
     '\n  - "fixture.ADR-201"\n  - \'fixture.ADR-202\'',
 ], ids=["double", "single", "mixed-whitespace", "plain", "block-control"])
-def test_quoted_links_regression_same_identity_related_and_readonly(consumer, quoted_links_view, links):
+def test_quoted_links_keep_identity_and_relations_read_only(consumer, quoted_links_view, links):
     project, _home, path, text = consumer
     _write_entry(project, "fixture.ADR-202", version=5)
     path.write_text(text.replace("---\n\n", "enlaces: " + links + "\n---\n\n", 1), encoding="utf-8")
@@ -62,7 +62,7 @@ def test_quoted_links_regression_same_identity_related_and_readonly(consumer, qu
     '\n  - "fixture.ADR-201""', '[" fixture.ADR-201 "]',
 ], ids=["unknown-double", "unknown-single", "unmatched-inline", "mismatched-inline",
         "unmatched-block", "mismatched-block", "extra-quote-block", "quoted-inner-whitespace"])
-def test_quoted_links_regression_unknown_or_malformed_fail_closed(consumer, quoted_links_view, links):
+def test_quoted_links_unknown_or_malformed_fail_closed(consumer, quoted_links_view, links):
     project, _home, path, text = consumer
     path.write_text(text.replace("---\n\n", "enlaces: " + links + "\n---\n\n", 1), encoding="utf-8")
     before = _quoted_links_canon(project)

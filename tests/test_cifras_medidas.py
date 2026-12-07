@@ -275,7 +275,7 @@ def test_cada_cifra_fechada_dice_su_cifra_y_su_fecha(rel, linea, fecha, par, ctx
 
 
 @pytest.mark.parametrize("clave", COBERTURA_MINIMA)
-def test_las_cifras_que_la_revision_cazo_siguen_marcadas(clave):
+def test_cada_cifra_obligatoria_sigue_marcada_en_algun_fichero(clave):
     """Guarda contra el escape fácil: borrar el marcador saca la cifra de la puerta. Vale marcada
     viva o fechada — lo que no vale es que desaparezca."""
     todas = [p for _r, _n, p, _c in MARCAS] + [p for _r, _n, _f, p, _c in FECHADAS]

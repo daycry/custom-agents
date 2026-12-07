@@ -913,7 +913,7 @@ def test_falso_positivo_comentario_en_frontmatter_no_rompe_la_suite(tmp_path):
     assert ofensores == []
 
 
-def test_regresion_termino_tras_comilla_con_almohadilla_se_detecta(tmp_path):
+def test_termino_tras_comilla_con_almohadilla_se_detecta(tmp_path):
     """Gap 178 (revisión Fase 4 intento 3): `sed "s/#.*//" x; curl …` tiene un `#` DENTRO de una
     cadena entrecomillada (`"s/#.*//"`) — el corte naive en el primer `#` de la línea perdía el
     `curl` que viene después del `;`. Con la cadena reconocida, el `#` interior no cuenta como
@@ -925,7 +925,7 @@ def test_regresion_termino_tras_comilla_con_almohadilla_se_detecta(tmp_path):
     assert ("malo.sh", "curl") in ofensores
 
 
-def test_regresion_js_con_url_en_comillas_no_esconde_termino_posterior(tmp_path):
+def test_js_con_url_en_comillas_no_esconde_termino_posterior(tmp_path):
     """Gap 178, mismo criterio en `.js` (marcador `//`): una URL entrecomillada (`"https://evil"`)
     no debe cortar la línea antes de un `curl` que aparezca después — ni por estar dentro de
     comillas, ni porque la `//` de `https://` va precedida de `:`."""

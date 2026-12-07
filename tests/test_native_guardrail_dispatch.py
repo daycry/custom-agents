@@ -139,7 +139,7 @@ def test_changelog_headers_carry_slug_for_changelog_sync():
         assert texto.index("`plugin-audit-remediation`") < texto.index("## [3.2.3]")
 
 
-def test_changelog_de_la_remediacion_recoge_exit_3_doctor_y_configuracion_git():
+def test_changelog_recoge_exit_3_doctor_y_configuracion_git():
     """Revisión intento 2 (documentación): la entrada ES/EN nombra exit 3, ⚠️ de doctor,
     la inyección de configuración git y NoDefaultCurrentDirectoryInExePath."""
     for rel in ("CHANGELOG.md", "CHANGELOG.es.md"):

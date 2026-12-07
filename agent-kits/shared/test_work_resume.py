@@ -778,7 +778,7 @@ def test_docs_con_la_regla_real_y_el_campo_del_journal():
     assert "regla_iniciativa" in (repo / "agent-kits/shared/README.md").read_text(encoding="utf-8")
 
 
-def test_deuda_de_recover_registrada_en_el_ledger_de_la_remediacion():
+def test_deuda_de_recover_registrada_en_su_ledger():
     ledger_txt = " ".join((HERE.parent.parent / "docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md")
                           .read_text(encoding="utf-8").split())
     t21 = ledger_txt[ledger_txt.index("### T-21"):]

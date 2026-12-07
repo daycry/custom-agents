@@ -168,7 +168,7 @@ def test_main_sigue_permitiendo_un_json_ilegible(tmp_path, monkeypatch, capsys):
     "echo $(case ; x in x) true;; esac); git status",                  # separador en el estado `w` (espera el sujeto)
     "echo $(case x ; in x) true;; esac); git status",                  # separador en el estado `i`
 ])
-def test_regresion_de_las_tres_ramas_de_deny_declaradas_sin_red(orden):
+def test_una_orden_con_lectura_incompleta_se_deniega_como_incompleta_u_opaca(orden):
     segs, incompleta = gc._segmentos(orden)
     assert incompleta, (orden, segs)
     razon = decide(orden)

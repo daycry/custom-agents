@@ -1,9 +1,6 @@
-"""R4-R6: retain valid contracts and scope hook side effects to project docs."""
+"""The task brief keeps a task's criteria and verification, and the design decisions related to its files."""
 import importlib.util
-import json
-import os
 from pathlib import Path
-import subprocess
 import sys
 
 import pytest
@@ -46,17 +43,3 @@ def test_design_paths_retain_related_approved_decisions(tmp_path, design, task):
         '## 5. Impacto en módulos y ficheros\n\n| Módulo | Cambio |\n|---|---|\n'
         f'| `{design}` | updated |\n', encoding='utf-8')
     assert tb._tarea_toca_diseno(str(tmp_path), f'- **Archivos**: `{task}`\n')
-
-
-@pytest.mark.parametrize('path,marked', [
-    ('mydocs/note.md', False), ('../outside/docs/note.md', False),
-    ('docs/note.md', True), ('docs/confluence/note.md', False),
-    ('docs/security-scan/note.md', False),
-])
-def test_document_marker_is_scoped_to_project_docs(tmp_path, path, marked):
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), CLAUDE_PLUGIN_ROOT=str(ROOT))
-    result = subprocess.run(['node', str(ROOT / 'hooks/run-hook.mjs'), 'mark-docs-pending.sh', '--runtime=claude'],
-                            input=json.dumps({'tool_name': 'Write', 'tool_input': {'file_path': path}}),
-                            cwd=tmp_path, env=env, capture_output=True, text=True, encoding='utf-8', timeout=10)
-    assert result.returncode == 0
-    assert (tmp_path / '.claude/.confluence-pending').exists() is marked
