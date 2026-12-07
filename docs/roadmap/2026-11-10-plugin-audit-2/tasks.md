@@ -1390,11 +1390,11 @@ RED: `agent-kits/shared/test_ledger_archive.py -k fix1` falló con 4 failed: sin
 
 - **Descripción**: Lo que T-30 contó y no hizo (`testing/renombrado.md`): 1.358 funciones (92 ficheros, con el patrón ampliado en el fix1 de T-30), 38 ficheros y 75 títulos Node, en tandas revisables; E24 (`-k t10`) y E18 (`-k "router or f3fix1"`) conservan toda su familia en su puerta. Luego se miden los ficheros que fijan prosa (el plan dice 125) y al linter pasan solo los invariantes con puerta.
 - **Changelog**: Todos los tests se nombran por lo que comprueban.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 24h · real —
 - **Tiempo IA (ejec.)**: est. 7h · real — (T-30: 0.48h por 75 funciones)
 - **Dependencias**: T-30
-- **Archivos**: `tests/test_*.py`, `tests/*.test.mjs`, `agent-kits/shared/test_*.py`, `skills/*/scripts/test_*.py`, `docs/agents/CONTRACTS.md`, `scripts/lint_plugin.py`, `docs/roadmap/2026-11-10-plugin-audit-2/testing/{renombrado,prosa}.md` (prosa: nuevo)
+- **Archivos**: `tests/test_*.py`, `tests/*.test.mjs`, `agent-kits/shared/test_*.py`, `skills/*/scripts/test_*.py`, `docs/agents/CONTRACTS.md`, `scripts/lint_plugin.py`, `docs/roadmap/2026-11-10-plugin-audit-2/testing/{renombrado,prosa}.md` (prosa: nuevo). Añadido en la tanda A1 (citas de ruta de tests renombrados): `agent-kits/shared/guardrail-check.py` (un comentario), `docs/agents/implementer.md`
 - **Runtimes**: Sin diferencia (solo tests y linter); toca `skills/`: puerta común «runtimes».
 - **Verificación**:
   - `python -m pytest --collect-only -q tests agent-kits/shared skills` por tanda → mismos nodos salvo el mapa
@@ -1407,6 +1407,9 @@ RED: `agent-kits/shared/test_ledger_archive.py -k fix1` falló con 4 failed: sin
 - [ ] CONTRACTS al día; E24 y E18 sin selector histórico (`-k t10`, `f3fix1`).
 - [ ] Prosa medida y listada en `testing/prosa.md`.
 - [ ] Puerta de nombres sobre `tests/`, `agent-kits/` y `skills/`; resuelve citas con `*`, `[param]` y de `evals/`/`.mjs` (Minor del intento 2 de T-30).
+- **Evidencia tanda A1** (0b3e08c): 190 funciones y 19 ficheros (`test_roadmap_sync`, `test_doctor`, `test_guardrail_check` y los 19 `test_guardrail_fixN`/`_corpus`) renombrados; nodos 3728→3728; `pytest -n 2` 3762 passed, 9 skipped; `rename_only` (AST igual salvo nombres de test, imports y rutas) puro en 21 ficheros, con 2 excepciones explicadas en el mapa (un docstring y una cadena que nombran un test); lint 16→16 avisos; interop y ledger-lint exit 0; IA 1,36 h (medido). Mapa en `testing/renombrado.md`.
+
+RED: `python -m pytest -q tests/test_test_names_by_behaviour.py` falló con AssertionError en `test_renamed_files_and_their_tests_name_no_history` (tanda A1: 156 funciones con nombre histórico y 19 ficheros sin renombrar) en bbe11cf · 2026-12-07.
 
 ## Historial archivado
 

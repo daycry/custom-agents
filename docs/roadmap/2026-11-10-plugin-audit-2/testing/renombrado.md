@@ -118,3 +118,237 @@ Fecha: 2026-12-04 · Rama `feat/plugin-audit-2` · base `e47710f`. Renombrado pu
 
 - La puerta comprueba ya toda cita `test_…` y `fichero.py::test_…`, tenga o no nombre histórico. Destapó una rota: E18 citaba `tests/test_knowledge_router.py::test_el_nucleo_no_nombra_ningun_backend_concreto`, retirado en T-41; ahora cita su sustituto `tests/test_retired_backends_absent.py::test_ningun_fichero_vivo_nombra_los_backends_retirados`.
 - Lista blanca explícita (`NOT_TESTS_CITED`): `test_plan_na`, clave del `--json` de `agent-kits/qa/coverage-check.py` (fila E1), no un test; la puerta exige que siga en ese fichero y en CONTRACTS.
+
+## T-45 tanda A1
+
+Fecha: 2026-12-07 · Rama `feat/plugin-audit-2` · base de la tanda `bbe11cf` (commit RED). Renombrado puro de 190 funciones y 19 ficheros: `agent-kits/shared/test_roadmap_sync.py` (59), `agent-kits/shared/test_doctor.py` (58), `agent-kits/shared/test_guardrail_check.py` (39) y los ficheros `test_guardrail_fix7..25.py` con sus `_corpus` (34 funciones en fix7, fix8, fix9 y fix25). Nodos de pytest de la tanda: 3.728 antes y 3.728 después.
+
+Commits: RED `bbe11cf` (la puerta `FULLY_CLEAN` crece con los 22 ficheros de la tanda), GREEN `0b3e08c`. `rename_only.py 0b3e08c~1 0b3e08c` → exit 1: 13 ficheros de test puros y 10 con cambio no puro, que son exactamente las excepciones de abajo (8 ficheros de guardarrail por sus `import`, `test_roadmap_sync.py` por un docstring y `tests/test_t42_fix2_roadmap.py` por una cadena). Comprobación complementaria: aplicar SOLO este mapa (funciones, módulos y la cita de `test_t42_fix2_roadmap.py`) al fuente de la base da los 24 `.py` del commit (los 23 de test y `guardrail-check.py`) byte a byte (exit 0).
+
+Excepciones necesarias por referencia (no por conducta), que `rename_only.py` marca como cambio no puro:
+
+- los `import`/`from ... import` entre ficheros de guardarrail (el módulo `test_guardrail_fixN` pasa a su nombre nuevo, también los dos imports dentro de funciones);
+- el docstring de `test_tope_de_carpetas_y_plazo` en `agent-kits/shared/test_roadmap_sync.py`, que nombra `test_plazo_sin_reloj`;
+- `tests/test_t42_fix2_roadmap.py`, que comprueba que existe `def test_check_cubre_los_tipos_del_criterio_2` en `agent-kits/shared/test_roadmap_sync.py`;
+- fuera de los tests (comentarios y doc, sin AST): el comentario de `agent-kits/shared/guardrail-check.py` y el de `test_guardrail_case_de_forma_simple_y_ansi_c.py` que citan una ruta, y las tres citas de ruta de `docs/agents/implementer.md`.
+
+Sin tocar, a propósito: los nombres internos de `spec_from_file_location("guardrail_check_fixN", ...)` (literal de cuerpo, no un nombre de test ni de fichero) y la prosa de historia de los docstrings y de `docs/agents/implementer.md`. Los selectores `-k knowledge` y `-k panel_json` de CONTRACTS sobre `test_doctor.py` siguen eligiendo los mismos tests.
+
+### Ficheros
+
+| Antes | Después |
+|---|---|
+| `agent-kits/shared/test_guardrail_fix7.py` | `agent-kits/shared/test_guardrail_envoltorios_xargs_y_salida_de_rama.py` |
+| `agent-kits/shared/test_guardrail_fix8.py` | `agent-kits/shared/test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py` |
+| `agent-kits/shared/test_guardrail_fix9.py` | `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` |
+| `agent-kits/shared/test_guardrail_fix10.py` | `agent-kits/shared/test_guardrail_case_dentro_de_sustituciones.py` |
+| `agent-kits/shared/test_guardrail_fix11.py` | `agent-kits/shared/test_guardrail_case_de_forma_simple_y_ansi_c.py` |
+| `agent-kits/shared/test_guardrail_fix12.py` | `agent-kits/shared/test_guardrail_delimitacion_ansi_c_y_coste_lineal.py` |
+| `agent-kits/shared/test_guardrail_fix13.py` | `agent-kits/shared/test_guardrail_control_c_no_ascii.py` |
+| `agent-kits/shared/test_guardrail_fix14.py` | `agent-kits/shared/test_guardrail_lectura_opaca_deniega_siempre.py` |
+| `agent-kits/shared/test_guardrail_fix14_corpus.py` | `agent-kits/shared/test_guardrail_lectura_opaca_deniega_siempre_corpus.py` |
+| `agent-kits/shared/test_guardrail_fix15.py` | `agent-kits/shared/test_guardrail_tabla_de_envoltorios_y_punto_fijo.py` |
+| `agent-kits/shared/test_guardrail_fix15_corpus.py` | `agent-kits/shared/test_guardrail_tabla_de_envoltorios_y_punto_fijo_corpus.py` |
+| `agent-kits/shared/test_guardrail_fix16.py` | `agent-kits/shared/test_guardrail_git_en_cualquier_posicion.py` |
+| `agent-kits/shared/test_guardrail_fix16_corpus.py` | `agent-kits/shared/test_guardrail_git_en_cualquier_posicion_corpus.py` |
+| `agent-kits/shared/test_guardrail_fix17.py` | `agent-kits/shared/test_guardrail_reanclaje_y_rama_por_lista_blanca.py` |
+| `agent-kits/shared/test_guardrail_fix17_corpus.py` | `agent-kits/shared/test_guardrail_reanclaje_y_rama_por_lista_blanca_corpus.py` |
+| `agent-kits/shared/test_guardrail_fix18.py` | `agent-kits/shared/test_guardrail_rama_sin_ambiguedad_de_ruta.py` |
+| `agent-kits/shared/test_guardrail_fix18_corpus.py` | `agent-kits/shared/test_guardrail_rama_sin_ambiguedad_de_ruta_corpus.py` |
+| `agent-kits/shared/test_guardrail_fix24.py` | `agent-kits/shared/test_guardrail_lista_blanca_de_subcomandos.py` |
+| `agent-kits/shared/test_guardrail_fix25.py` | `agent-kits/shared/test_guardrail_lista_blanca_de_opciones.py` |
+
+### Funciones
+
+| Fichero (después) | Antes | Después |
+|---|---|---|
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap1_sync_no_cierra_la_evaluacion_sin_go` | `test_sync_no_cierra_la_evaluacion_sin_go` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap2_verdict_limpio_sin_cierre_deja_el_ledger_en_progreso` | `test_verdict_limpio_sin_cierre_deja_el_ledger_en_progreso` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap2_cerrar_exige_todas_las_tareas_cerradas_y_una_iniciativa` | `test_cerrar_exige_todas_las_tareas_cerradas_y_una_iniciativa` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap2_tarea_reabierta_devuelve_el_ledger_a_en_progreso` | `test_tarea_reabierta_devuelve_el_ledger_a_en_progreso` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap3_conserva_el_resto_de_la_celda_y_salta_cabeceras` | `test_conserva_el_resto_de_la_celda_y_salta_cabeceras` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap4_fila_propia_por_su_enlace_no_por_la_primera_mencion` | `test_fila_propia_por_su_enlace_no_por_la_primera_mencion` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap7_pipe_escapado_en_el_titulo` | `test_pipe_escapado_en_el_titulo` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap8_indice_grande_degrada_con_aviso_y_json` | `test_indice_grande_degrada_con_aviso_y_json` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap9_conserva_el_texto_tras_una_marca_previa` | `test_conserva_el_texto_tras_una_marca_previa` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap10_gate_escribe_ambos_o_ninguno` | `test_gate_escribe_ambos_o_ninguno` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap11_ledger_grande_sin_cerrar_avisa_no_verificable` | `test_ledger_grande_sin_cerrar_avisa_no_verificable` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap6_cache_por_firma_no_reanaliza_lo_que_no_cambia` | `test_cache_por_firma_no_reanaliza_lo_que_no_cambia` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap6_tope_de_carpetas_y_plazo` | `test_tope_de_carpetas_y_plazo` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap1_plazo_sin_reloj` | `test_plazo_sin_reloj` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix1_gap15_el_informe_trae_las_retros_abiertas` | `test_el_informe_trae_las_retros_abiertas` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix2_gap2_retro_gate_sync_cierra_ledger_plan_y_spec` | `test_retro_gate_sync_cierra_ledger_plan_y_spec` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix2_gap2_retro_gate_sync_con_tareas_abiertas_no_abre_la_puerta` | `test_retro_gate_sync_con_tareas_abiertas_no_abre_la_puerta` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix2_gap2_check_cuenta_el_cierre_olvidado_como_desfase` | `test_check_cuenta_el_cierre_olvidado_como_desfase` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix2_gap2_el_bloque_de_sesion_da_el_comando_exacto` | `test_el_bloque_de_sesion_da_el_comando_exacto` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix2_gap2_check_cubre_los_tipos_del_criterio_2` | `test_check_cubre_los_tipos_del_criterio_2` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix2_gap3_fila_con_el_enlace_en_iniciativa_no_se_duplica` | `test_fila_con_el_enlace_en_iniciativa_no_se_duplica` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix2_gap4_cache_con_entrada_incompleta_se_descarta` | `test_cache_con_entrada_incompleta_se_descarta` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix2_gap5_cerrar_sin_campo_estado_no_es_exito_silencioso` | `test_cerrar_sin_campo_estado_no_es_exito_silencioso` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix2_gap10_tarea_nueva_en_borrador_reabre_el_ledger` | `test_tarea_nueva_en_borrador_reabre_el_ledger` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix2_gap11_indice_con_columna_slug` | `test_indice_con_columna_slug` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap2_umask_022_la_cache_se_escribe_en_la_cache_de_usuario` | `test_umask_022_la_cache_se_escribe_en_la_cache_de_usuario` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap2_respeta_xdg_cache_home` | `test_respeta_xdg_cache_home` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap2_windows_usa_localappdata` | `test_windows_usa_localappdata` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap4_fifo_en_la_ruta_de_la_cache_no_cuelga` | `test_fifo_en_la_ruta_de_la_cache_no_cuelga` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap4_cache_no_confiable_se_ignora` | `test_cache_no_confiable_se_ignora` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap4_el_texto_de_la_cache_no_llega_al_aviso` | `test_el_texto_de_la_cache_no_llega_al_aviso` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap4_cache_enorme_se_ignora` | `test_cache_enorme_se_ignora` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap6_bytes_de_la_instantanea_distintos_no_dejan_un_plan_rancio` | `test_bytes_de_la_instantanea_distintos_no_dejan_un_plan_rancio` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap7_sin_directorio_privado_no_hay_cache_ni_en_el_proyecto` | `test_sin_directorio_privado_no_hay_cache_ni_en_el_proyecto` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap3_retro_gate_sync_no_abre_con_un_ledger_no_verificable` | `test_retro_gate_sync_no_abre_con_un_ledger_no_verificable` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap5_cerrar_es_todo_o_nada` | `test_cerrar_es_todo_o_nada` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap5_retro_gate_sync_no_abre_si_el_cierre_no_se_escribe` | `test_retro_gate_sync_no_abre_si_el_cierre_no_se_escribe` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t42_fix3_gap8_una_tabla_fecha_slug_anterior_no_secuestra_el_indice` | `test_una_tabla_fecha_slug_anterior_no_secuestra_el_indice` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t43_celda_estado_descriptiva_que_concuerda_no_es_desfase_ni_se_reescribe` | `test_celda_estado_descriptiva_que_concuerda_no_es_desfase_ni_se_reescribe` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t43_celda_estado_descriptiva_que_discrepa_solo_cambia_sus_tokens` | `test_celda_estado_descriptiva_que_discrepa_solo_cambia_sus_tokens` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t43_celda_descriptiva_sin_estados_antepone_la_palabra_y_no_borra_texto` | `test_celda_descriptiva_sin_estados_antepone_la_palabra_y_no_borra_texto` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t43_ledger_sin_tareas_txx_es_no_derivable_sin_escritura` | `test_ledger_sin_tareas_txx_es_no_derivable_sin_escritura` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t43_ledger_no_verificable_no_escribe_ni_propone_nada_indice_incluido` | `test_ledger_no_verificable_no_escribe_ni_propone_nada_indice_incluido` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t43_la_comprobacion_de_sesion_respeta_la_celda_descriptiva` | `test_la_comprobacion_de_sesion_respeta_la_celda_descriptiva` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t4143_fix1_gap4_no_verificable_con_retro_hecha_conserva_la_retro` | `test_no_verificable_con_retro_hecha_conserva_la_retro` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t4143_fix1_gap5_la_celda_nunca_rebaja_un_estado` | `test_la_celda_nunca_rebaja_un_estado` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t4143_fix1_gap5_la_prosa_de_la_celda_no_se_toca` | `test_la_prosa_de_la_celda_no_se_toca` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t4143_fix1_gap5_fuera_de_vocabulario_no_se_escribe_y_a_dice_lo_escrito` | `test_fuera_de_vocabulario_no_se_escribe_y_a_dice_lo_escrito` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t4143_fix1_gap6_mayusculas_concordantes_no_son_desfase` | `test_mayusculas_concordantes_no_son_desfase` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t4143_fix1_gap7_tabla_alineada_con_espacios` | `test_tabla_alineada_con_espacios` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t4143_fix1_gap8_etiqueta_inicial_y_token_suelto_se_actualizan` | `test_etiqueta_inicial_y_token_suelto_se_actualizan` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t4143_fix1_gap9_ledger_mixto_con_casillas_abiertas_no_se_cierra` | `test_ledger_mixto_con_casillas_abiertas_no_se_cierra` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t43_fix2_gap1_tarea_reabierta_rebaja_el_ledger_de_la_celda` | `test_tarea_reabierta_rebaja_el_ledger_de_la_celda` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t43_fix2_gap1_ledger_ya_reabierto_con_la_celda_atrasada_es_desfase` | `test_ledger_ya_reabierto_con_la_celda_atrasada_es_desfase` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t43_fix2_gap1_sin_reapertura_la_celda_sigue_sin_rebajar` | `test_sin_reapertura_la_celda_sigue_sin_rebajar` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t43_fix2_gap3_token_terminal_se_corrige_al_retomar` | `test_token_terminal_se_corrige_al_retomar` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t43_fix2_gap3_token_terminal_sin_retomar_no_se_toca` | `test_token_terminal_sin_retomar_no_se_toca` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t43_fix2_gap2_la_sesion_no_propone_un_cierre_que_fallara` | `test_la_sesion_no_propone_un_cierre_que_fallara` |
+| `agent-kits/shared/test_roadmap_sync.py` | `test_t43_fix2_gap2_la_sesion_sigue_proponiendo_el_cierre_que_si_funciona` | `test_la_sesion_sigue_proponiendo_el_cierre_que_si_funciona` |
+| `agent-kits/shared/test_doctor.py` | `test_t28_doctor_ya_no_comprueba_el_indice_fts5` | `test_doctor_ya_no_comprueba_el_indice_fts5` |
+| `agent-kits/shared/test_doctor.py` | `test_t12_plugin_instalado_la_fila_dice_el_nombre_con_espacio_de_nombres` | `test_plugin_instalado_la_fila_dice_el_nombre_con_espacio_de_nombres` |
+| `agent-kits/shared/test_doctor.py` | `test_t12_bundle_local_no_genera_ruido_y_dice_la_forma_corta` | `test_bundle_local_no_genera_ruido_y_dice_la_forma_corta` |
+| `agent-kits/shared/test_doctor.py` | `test_t12_doc_viva_que_solo_cita_la_forma_corta_es_aviso_con_el_fichero` | `test_doc_viva_que_solo_cita_la_forma_corta_es_aviso_con_el_fichero` |
+| `agent-kits/shared/test_doctor.py` | `test_t12_la_doc_viva_de_ESTE_repo_no_deja_aviso` | `test_la_doc_viva_de_ESTE_repo_no_deja_aviso` |
+| `agent-kits/shared/test_doctor.py` | `test_gap3_backends_heredados_sin_adaptador_salen_en_doctor_con_el_aviso_generico` | `test_backends_heredados_sin_adaptador_salen_en_doctor_con_el_aviso_generico` |
+| `agent-kits/shared/test_doctor.py` | `test_gap3_un_type_sin_adaptador_avisa_y_remite_a_la_guia` | `test_un_type_sin_adaptador_avisa_y_remite_a_la_guia` |
+| `agent-kits/shared/test_doctor.py` | `test_gap3_un_adaptador_propio_en_backends_se_comprueba_en_vivo` | `test_un_adaptador_propio_en_backends_se_comprueba_en_vivo` |
+| `agent-kits/shared/test_doctor.py` | `test_f1fix1_gap09_optin_sin_su_config_se_omite_salvo_verbose` | `test_optin_sin_su_config_se_omite_salvo_verbose` |
+| `agent-kits/shared/test_doctor.py` | `test_f1fix1_gap09_todas_omitidas_deja_una_linea_informativa` | `test_todas_omitidas_deja_una_linea_informativa` |
+| `agent-kits/shared/test_doctor.py` | `test_f1fix1_gap09_proyecto_sin_config_no_pinta_desactivadas_y_verbose_si` | `test_proyecto_sin_config_no_pinta_desactivadas_y_verbose_si` |
+| `agent-kits/shared/test_doctor.py` | `test_t10_sin_training_json_doctor_no_reporta_nada_de_la_capacidad` | `test_sin_training_json_doctor_no_reporta_nada_de_la_capacidad` |
+| `agent-kits/shared/test_doctor.py` | `test_t10_doctor_py_no_nombra_ninguna_capacidad_concreta` | `test_doctor_py_no_nombra_ninguna_capacidad_concreta` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix1_164_el_reloj_del_bloque_arranca_antes_de_enumerar` | `test_el_reloj_del_bloque_arranca_antes_de_enumerar` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix1_161_leer_json_correr_y_json_de_degradan_sin_lanzar` | `test_leer_json_correr_y_json_de_degradan_sin_lanzar` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix1_161_cargar_linter_sin_plugin_o_roto_es_none` | `test_cargar_linter_sin_plugin_o_roto_es_none` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix1_161_hooks_json_roto_ausente_o_sin_raiz` | `test_hooks_json_roto_ausente_o_sin_raiz` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix1_161_entradas_plugin_y_ruta_real` | `test_entradas_plugin_y_ruta_real` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix1_161_dev_guardrails_regla_desconocida_y_no_booleana` | `test_dev_guardrails_regla_desconocida_y_no_booleana` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix1_161_marcadores_degradan_a_leer_el_estado` | `test_marcadores_degradan_a_leer_el_estado` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix1_161_informes_de_evals` | `test_informes_de_evals` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix1_161_lint_knowledge_index_ramas_de_error` | `test_lint_knowledge_index_ramas_de_error` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix1_161_curadas_sin_knowledge_find_usa_el_parser_local` | `test_curadas_sin_knowledge_find_usa_el_parser_local` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix1_161_main_rechaza_argumentos_invalidos` | `test_main_rechaza_argumentos_invalidos` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix1_161_acepta_plazo_por_firma` | `test_acepta_plazo_por_firma` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix2_167_un_error_de_config_nunca_se_pierde_por_el_presupuesto` | `test_un_error_de_config_nunca_se_pierde_por_el_presupuesto` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix2_167_exit_1_con_config_invalida_aunque_el_bloque_se_agote` | `test_exit_1_con_config_invalida_aunque_el_bloque_se_agote` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix2_167_una_capacidad_sin_red_detras_de_una_lenta_sale` | `test_una_capacidad_sin_red_detras_de_una_lenta_sale` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix2_m7_requiere_red_es_la_misma_condicion_de_linea_capacidad` | `test_requiere_red_es_la_misma_condicion_de_linea_capacidad` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix2_m7_la_entrada_del_backend_se_lee_una_vez_por_capacidad` | `test_la_entrada_del_backend_se_lee_una_vez_por_capacidad` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix2_179_backends_que_no_son_objetos_es_error_de_config` | `test_backends_que_no_son_objetos_es_error_de_config` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix3_185_modelos_sin_objeto_sin_script_y_sin_json` | `test_modelos_sin_objeto_sin_script_y_sin_json` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix3_185_localizar_plugin_por_find_en_el_claude_del_proyecto` | `test_localizar_plugin_por_find_en_el_claude_del_proyecto` |
+| `agent-kits/shared/test_doctor.py` | `test_t10fix3_185_main_errores_de_uso` | `test_main_errores_de_uso` |
+| `agent-kits/shared/test_doctor.py` | `test_f3fix1_gap99_la_fila_de_backend_usa_el_id_que_declara_la_capacidad` | `test_la_fila_de_backend_usa_el_id_que_declara_la_capacidad` |
+| `agent-kits/shared/test_doctor.py` | `test_f3fix1_gap99_una_fila_por_backend_habilitado` | `test_una_fila_por_backend_habilitado` |
+| `agent-kits/shared/test_doctor.py` | `test_f3fix2_gap119_el_presupuesto_se_reevalua_dentro_del_bucle_por_backend` | `test_el_presupuesto_se_reevalua_dentro_del_bucle_por_backend` |
+| `agent-kits/shared/test_doctor.py` | `test_f3fix2_gap119_el_tope_de_timeout_alcanza_al_timeout_ms_de_nivel_superior` | `test_el_tope_de_timeout_alcanza_al_timeout_ms_de_nivel_superior` |
+| `agent-kits/shared/test_doctor.py` | `test_f3fix2_gap119_la_ventana_de_lectura_se_acota_para_el_diagnostico` | `test_la_ventana_de_lectura_se_acota_para_el_diagnostico` |
+| `agent-kits/shared/test_doctor.py` | `test_f3fix2_gap122_la_etiqueta_multi_backend_sanea_la_clave` | `test_la_etiqueta_multi_backend_sanea_la_clave` |
+| `agent-kits/shared/test_doctor.py` | `test_f3fix3_gap133_la_verificacion_incompleta_es_un_aviso_con_el_conteo` | `test_la_verificacion_incompleta_es_un_aviso_con_el_conteo` |
+| `agent-kits/shared/test_doctor.py` | `test_f3fix3_gap133_el_aviso_de_un_verify_ok_llega_al_usuario` | `test_el_aviso_de_un_verify_ok_llega_al_usuario` |
+| `agent-kits/shared/test_doctor.py` | `test_f3fix3_gap137_el_detalle_de_un_error_de_config_sale_saneado` | `test_el_detalle_de_un_error_de_config_sale_saneado` |
+| `agent-kits/shared/test_doctor.py` | `test_f3fix4_gap148_el_detalle_no_repite_el_conteo_de_sin_confirmar` | `test_el_detalle_no_repite_el_conteo_de_sin_confirmar` |
+| `agent-kits/shared/test_doctor.py` | `test_f3fix4_gap148_incompleto_dentro_de_la_ventana_de_doctor_sigue_siendo_aviso` | `test_incompleto_dentro_de_la_ventana_de_doctor_sigue_siendo_aviso` |
+| `agent-kits/shared/test_doctor.py` | `test_f3fix4_gap152_verify_no_verificable_es_informativo_con_su_razon` | `test_verify_no_verificable_es_informativo_con_su_razon` |
+| `agent-kits/shared/test_doctor.py` | `test_ca16_tope_ms_estricto_backend_lento_no_pasa_de_tope_mas_margen` | `test_tope_ms_estricto_backend_lento_no_pasa_de_tope_mas_margen` |
+| `agent-kits/shared/test_doctor.py` | `test_ca16_backend_rapido_no_se_ve_afectado_por_el_tope_duro` | `test_backend_rapido_no_se_ve_afectado_por_el_tope_duro` |
+| `agent-kits/shared/test_doctor.py` | `test_ca16_el_hilo_abandonado_es_daemon_y_no_bloquea_la_salida` | `test_el_hilo_abandonado_es_daemon_y_no_bloquea_la_salida` |
+| `agent-kits/shared/test_doctor.py` | `test_ca16_el_margen_esta_documentado_en_contracts_e17` | `test_el_margen_esta_documentado_en_contracts_e17` |
+| `agent-kits/shared/test_doctor.py` | `test_fix2_doctor_avisa_de_usage_state_ilegible_con_arreglo` | `test_doctor_avisa_de_usage_state_ilegible_con_arreglo` |
+| `agent-kits/shared/test_doctor.py` | `test_fix3_doctor_distingue_estado_ilegible_de_marcador_corrupto` | `test_doctor_distingue_estado_ilegible_de_marcador_corrupto` |
+| `agent-kits/shared/test_doctor.py` | `test_fix3_b5_doctor_avisa_de_un_ledger_ilegible_en_vez_de_decir_ninguna` | `test_doctor_avisa_de_un_ledger_ilegible_en_vez_de_decir_ninguna` |
+| `agent-kits/shared/test_doctor.py` | `test_t21_sin_node_avisa_de_que_los_hooks_no_arrancan` | `test_sin_node_avisa_de_que_los_hooks_no_arrancan` |
+| `agent-kits/shared/test_doctor.py` | `test_t21_con_node_y_sin_npm_solo_informa_de_to_pdf` | `test_con_node_y_sin_npm_solo_informa_de_to_pdf` |
+| `agent-kits/shared/test_doctor.py` | `test_t21_con_node_y_npm_sigue_ok` | `test_con_node_y_npm_sigue_ok` |
+| `agent-kits/shared/test_doctor.py` | `test_fix2_un_type_hostil_no_lleva_controles_a_la_fila_del_backend` | `test_un_type_hostil_no_lleva_controles_a_la_fila_del_backend` |
+| `agent-kits/shared/test_doctor.py` | `test_fix2_la_fila_de_un_adaptador_no_disponible_dice_que_solo_mira_backends_del_plugin` | `test_la_fila_de_un_adaptador_no_disponible_dice_que_solo_mira_backends_del_plugin` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix1_evasiones_git_refspec_mas_shell_c_y_rm_punto` | `test_evasiones_git_refspec_mas_shell_c_y_rm_punto` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix1_normpath_resuelve_dotdot_sin_falsos_positivos` | `test_normpath_resuelve_dotdot_sin_falsos_positivos` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix1_formas_equivalentes_destructivas_se_deniegan` | `test_formas_equivalentes_destructivas_se_deniegan` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix1_formas_no_destructivas_siguen_permitidas` | `test_formas_no_destructivas_siguen_permitidas` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix2_guardarrail_cerrado_por_diseno_deniega` | `test_guardarrail_cerrado_por_diseno_deniega` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix2_formas_legitimas_siguen_permitidas` | `test_reset_push_clean_simulado_y_config_de_lectura_siguen_permitidos` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix3_guardarrail_lista_blanca_y_analisis_real_deniega` | `test_guardarrail_lista_blanca_y_analisis_real_deniega` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix3_formas_legitimas_permitidas` | `test_lista_blanca_de_config_entorno_y_opciones_globales_permitida` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix3_gap8_docs_describen_lista_blanca_y_que_no_es_sandbox` | `test_docs_describen_lista_blanca_y_que_no_es_sandbox` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix2_pathspec_no_literal_se_deniega` | `test_pathspec_no_literal_se_deniega` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix2_formas_acotadas_siguen_permitidas` | `test_formas_acotadas_siguen_permitidas` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix2_ruta_que_sale_del_directorio_actual_pero_queda_en_el_proyecto` | `test_ruta_que_sale_del_directorio_actual_pero_queda_en_el_proyecto` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix3_gap1_orden_git_incompleta_falla_cerrado` | `test_orden_git_incompleta_falla_cerrado` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix3_gap1_orden_git_incompleta_de_punta_a_punta_por_el_hook` | `test_orden_git_incompleta_de_punta_a_punta_por_el_hook` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix3_gap1_orden_incompleta_sin_git_ni_cambio_de_base_no_se_deniega` | `test_orden_incompleta_sin_git_ni_cambio_de_base_no_se_deniega` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix3_gap3_cambio_de_base_deniega_restauracion` | `test_cambio_de_base_deniega_restauracion` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix3_gap3_cambio_de_base_no_rompe_lo_no_destructivo` | `test_cambio_de_base_no_rompe_lo_no_destructivo` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix3_gap4_mensaje_dice_dentro_del_proyecto` | `test_mensaje_dice_dentro_del_proyecto` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix3_gap8_valor_de_source_no_es_pathspec` | `test_valor_de_source_no_es_pathspec` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix3_gap8_el_pathspec_sigue_validandose_con_source` | `test_el_pathspec_sigue_validandose_con_source` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix4_gap1_heredoc_no_traga_lo_que_sigue` | `test_heredoc_no_traga_lo_que_sigue` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix4_gap1_heredoc_de_punta_a_punta_por_el_hook` | `test_heredoc_de_punta_a_punta_por_el_hook` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix4_gap1_el_cuerpo_del_heredoc_son_datos` | `test_el_cuerpo_del_heredoc_son_datos` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix6_el_cuerpo_de_un_heredoc_fuera_de_las_formas_exactas_se_analiza` | `test_el_cuerpo_de_un_heredoc_fuera_de_las_formas_exactas_se_analiza` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix4_gap1_heredoc_sin_cierre_marca_la_orden_incompleta` | `test_heredoc_sin_cierre_marca_la_orden_incompleta` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix4_gap1_heredoc_sin_cierre_con_git_destructivo_falla_cerrado` | `test_heredoc_sin_cierre_con_git_destructivo_falla_cerrado` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix4_gap3_cambio_de_base_en_cualquier_punto` | `test_cambio_de_base_en_cualquier_punto` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix4_gap3_bash_c_hereda_el_cambio_de_base_del_exterior` | `test_bash_c_hereda_el_cambio_de_base_del_exterior` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix4_gap4_cd_al_propio_directorio_no_cuenta` | `test_cd_al_propio_directorio_no_cuenta` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix5_invariante_de_cierre_orden_incompleta_con_git_se_deniega_entera` | `test_invariante_de_cierre_orden_incompleta_con_git_se_deniega_entera` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix5_invariante_de_cierre_con_cambio_de_base` | `test_invariante_de_cierre_con_cambio_de_base` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix5_gaps_1_2_3_6_heredoc_aritmetica_y_sustituciones` | `test_git_destructivo_en_heredoc_aritmetica_o_sustitucion_se_deniega` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix5_lo_legitimo_sigue_permitido` | `test_heredoc_aritmetica_y_cd_como_texto_siguen_permitidos` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix5_gap7_cd_solo_cuenta_en_posicion_de_programa` | `test_cd_solo_cuenta_en_posicion_de_programa` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix5_gap4_el_analisis_es_acotado_y_lineal` | `test_el_analisis_es_acotado_y_lineal` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix5_gap4_tope_de_entrada_deniega_si_hay_git_o_base` | `test_tope_de_entrada_deniega_si_hay_git_o_base` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix5_el_anidamiento_profundo_falla_cerrado_no_con_una_excepcion` | `test_el_anidamiento_profundo_falla_cerrado_no_con_una_excepcion` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix6_gap11_subcomandos_que_descartan_trabajo_o_salen_de_la_rama` | `test_subcomandos_que_descartan_trabajo_o_salen_de_la_rama` |
+| `agent-kits/shared/test_guardrail_check.py` | `test_fix6_gap11_lo_legitimo_cercano_sigue_permitido` | `test_lo_legitimo_cercano_a_descartar_trabajo_sigue_permitido` |
+| `agent-kits/shared/test_guardrail_lista_blanca_de_opciones.py` | `test_fix25_deniega_la_clase` | `test_opciones_que_mueven_ramas_y_opciones_desconocidas_se_deniegan` |
+| `agent-kits/shared/test_guardrail_lista_blanca_de_opciones.py` | `test_fix25_control_negativo_y_fluidez` | `test_ordenes_normales_y_rama_actual_siguen_permitidas` |
+| `agent-kits/shared/test_guardrail_lista_blanca_de_opciones.py` | `test_fix25_cifras` | `test_el_corpus_de_opciones_no_falla_en_ningun_sentido` |
+| `agent-kits/shared/test_guardrail_envoltorios_xargs_y_salida_de_rama.py` | `test_gap_11_la_lista_blanca_de_commit_es_lineal` | `test_la_lista_blanca_de_commit_es_lineal` |
+| `agent-kits/shared/test_guardrail_envoltorios_xargs_y_salida_de_rama.py` | `test_gap_11_los_comentarios_no_prometen_lo_que_el_guard_no_cumple` | `test_los_comentarios_no_prometen_lo_que_el_guard_no_cumple` |
+| `agent-kits/shared/test_guardrail_envoltorios_xargs_y_salida_de_rama.py` | `test_gap_3_el_cambio_de_base_dentro_de_un_envoltorio_se_ve` | `test_el_cambio_de_base_dentro_de_un_envoltorio_se_ve` |
+| `agent-kits/shared/test_guardrail_envoltorios_xargs_y_salida_de_rama.py` | `test_gap_7_una_opcion_desconocida_de_un_envoltorio_con_git_se_deniega` | `test_una_opcion_desconocida_de_un_envoltorio_con_git_se_deniega` |
+| `agent-kits/shared/test_guardrail_envoltorios_xargs_y_salida_de_rama.py` | `test_gap_4_xargs_con_un_subcomando_destructivo_de_ficheros_se_deniega` | `test_xargs_con_un_subcomando_destructivo_de_ficheros_se_deniega` |
+| `agent-kits/shared/test_guardrail_envoltorios_xargs_y_salida_de_rama.py` | `test_gap_8_checkout_o_switch_fuera_de_la_rama_de_trabajo` | `test_checkout_o_switch_fuera_de_la_rama_de_trabajo` |
+| `agent-kits/shared/test_guardrail_envoltorios_xargs_y_salida_de_rama.py` | `test_gap_8_crear_rama_o_quedarse_en_la_actual_sigue_permitido` | `test_crear_rama_o_quedarse_en_la_actual_sigue_permitido` |
+| `agent-kits/shared/test_guardrail_envoltorios_xargs_y_salida_de_rama.py` | `test_gap_8_cambiar_a_otra_rama_de_trabajo_se_deniega_desde_fix17` | `test_cambiar_a_otra_rama_de_trabajo_se_deniega` |
+| `agent-kits/shared/test_guardrail_envoltorios_xargs_y_salida_de_rama.py` | `test_gap_12_source_de_un_fichero_normal_no_es_un_cambio_de_base` | `test_source_de_un_fichero_normal_no_es_un_cambio_de_base` |
+| `agent-kits/shared/test_guardrail_envoltorios_xargs_y_salida_de_rama.py` | `test_gap_12_el_mensaje_de_deny_nombra_la_causa_real` | `test_el_mensaje_de_deny_nombra_la_causa_real` |
+| `agent-kits/shared/test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py` | `test_gap1_xargs_hereda_rutas_por_stdin_al_recursar_en_la_shell` | `test_xargs_hereda_rutas_por_stdin_al_recursar_en_la_shell` |
+| `agent-kits/shared/test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py` | `test_gap1_xargs_con_shell_sin_git_destructivo_sigue_permitido` | `test_xargs_con_shell_sin_git_destructivo_sigue_permitido` |
+| `agent-kits/shared/test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py` | `test_gap2_opciones_largas_de_xargs_con_valor_opcional` | `test_opciones_largas_de_xargs_con_valor_opcional` |
+| `agent-kits/shared/test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py` | `test_gap2_xargs_con_opcion_opcional_y_git_inocuo_sigue_permitido` | `test_xargs_con_opcion_opcional_y_git_inocuo_sigue_permitido` |
+| `agent-kits/shared/test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py` | `test_gap4_env_s_con_comillas_dentro_del_valor` | `test_env_s_con_comillas_dentro_del_valor` |
+| `agent-kits/shared/test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py` | `test_gap4_env_s_legitimo_sigue_permitido` | `test_env_s_legitimo_sigue_permitido` |
+| `agent-kits/shared/test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py` | `test_gap4_env_s_hostil_cuesta_menos_de_0_2_s_de_cpu` | `test_env_s_hostil_cuesta_menos_de_0_2_s_de_cpu` |
+| `agent-kits/shared/test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py` | `test_gap12_el_estado_de_la_plantilla_se_calcula_una_vez` | `test_el_estado_de_la_plantilla_se_calcula_una_vez` |
+| `agent-kits/shared/test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py` | `test_gap12_tiene_guarda_su_resultado` | `test_tiene_cachea_su_resultado` |
+| `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap1_xargs_con_sustitucion_de_proceso_se_deniega` | `test_xargs_con_sustitucion_de_proceso_se_deniega` |
+| `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap1_sustitucion_de_proceso_sin_git_destructivo_sigue_permitida` | `test_sustitucion_de_proceso_sin_git_destructivo_sigue_permitida` |
+| `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap1_el_interior_de_la_sustitucion_se_analiza_como_segmento_propio` | `test_el_interior_de_la_sustitucion_se_analiza_como_segmento_propio` |
+| `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap1_el_segmento_exterior_conserva_sus_argumentos_tras_la_sustitucion` | `test_el_segmento_exterior_conserva_sus_argumentos_tras_la_sustitucion` |
+| `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap1_una_sustitucion_dentro_de_comillas_dobles_es_texto` | `test_una_sustitucion_dentro_de_comillas_dobles_es_texto` |
+| `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap4_env_s_no_troceable_se_deniega_siempre` | `test_env_s_no_troceable_se_deniega_siempre` |
+| `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap4_env_s_anidado_se_deniega_con_git` | `test_env_s_anidado_se_deniega_con_git` |
+| `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap4_sin_git_un_valor_no_troceable_tambien_se_deniega` | `test_sin_git_un_valor_no_troceable_tambien_se_deniega` |
+| `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap4_escapes_de_gnu_env_antes_del_troceo` | `test_escapes_de_gnu_env_antes_del_troceo` |
+| `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap4_env_s_legitimo_sigue_permitido` | `test_env_s_legitimo_sigue_permitido` |
+| `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap4_trocea_s_aplica_los_escapes_de_env` | `test_trocea_s_aplica_los_escapes_de_env` |
+| `agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py` | `test_gap4_valor_no_troceable_se_marca_distinto_de_una_opcion_desconocida` | `test_valor_no_troceable_se_marca_distinto_de_una_opcion_desconocida` |
