@@ -87,11 +87,29 @@ CLEAN_B = [
     'test_panel_server', 'test_plugin_panel', 'test_panel_data', 'test_panel_pages', 'test_agent_activity_tail',
     'test_audit_console', 'test_control_center_http', 'test_statusline_cache', 'test_session_context',
     'test_hook_processes', 'test_hooks_shell', 'test_hooks_config')]
+# T-45 tanda C: el resto de `tests/` (conocimiento, ledger, roadmap, interop, guardarrail y docs; mapa en `renombrado.md`)
+RENAMED_FILES_C = [f'tests/{name}.py' for name in (
+    'test_gate_de_cobertura_en_el_brief_y_commit_por_lista_blanca',
+    'test_docs_alignment_with_code_and_shipped_paths',
+    'test_plazos_de_pared_inyectados',
+    'test_local_state_one_posix_lock_type',
+    'test_review_phase_view_prose_contracts',
+    'test_redact_corpus_de_no_regresion_y_coste_lineal',
+    'test_roadmap_dueno_unico_del_indice_y_cierre_del_ledger',
+    'test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta')]
+CLEAN_C = [f'tests/{name}.py' for name in (
+    'test_copias_declaradas', 'test_dashboard_estado', 'test_dev_cycle_split', 'test_doctrina_viaja',
+    'test_export_interop', 'test_handbook_integrity', 'test_integration_decoupling', 'test_knowledge_find',
+    'test_knowledge_router', 'test_knowledge_services', 'test_ledger_lint', 'test_ledger_post',
+    'test_ledger_single_parser', 'test_ledger_write', 'test_lite_profile', 'test_model_runtime_projection',
+    'test_native_guardrail_dispatch', 'test_project_extensions_skill', 'test_project_pieces', 'test_qa_gate',
+    'test_quick_path_gates', 'test_recipe_once', 'test_release', 'test_retired_backends_absent',
+    'test_review_cycle_owner', 'test_sync_write_gate', 'test_training_data_services', 'test_worklog')]
 FULLY_CLEAN = RENAMED_FILES + ['tests/test_hook_network_egress.py'] + [
     'agent-kits/shared/test_roadmap_sync.py',
     'agent-kits/shared/test_doctor.py',
     'agent-kits/shared/test_guardrail_check.py',
-] + RENAMED_FILES_A1 + RENAMED_FILES_A2 + CLEAN_A2 + RENAMED_FILES_B + CLEAN_B
+] + RENAMED_FILES_A1 + RENAMED_FILES_A2 + CLEAN_A2 + RENAMED_FILES_B + CLEAN_B + RENAMED_FILES_C + CLEAN_C
 
 # citas de CONTRACTS que siguen con nombre histórico porque su puerta las elige por nombre: ninguna desde
 # plugin-audit-2 T-32 (la familia `-k t10` era la de la arista E24, retirada con la captura de casos en vivo)
