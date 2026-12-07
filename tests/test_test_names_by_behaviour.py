@@ -33,7 +33,33 @@ RENAMED_FILES = [
     'tests/test_kit_token_neutralised_in_consumer_text.py',
     'tests/test_red_evidence_and_recipe_docs.py',
 ]
-FULLY_CLEAN = RENAMED_FILES + ['tests/test_hook_network_egress.py']
+# T-45 tanda A1: guardarrail, doctor y roadmap-sync (mapa en el mismo `renombrado.md`)
+RENAMED_FILES_A1 = [
+    'agent-kits/shared/test_guardrail_case_de_forma_simple_y_ansi_c.py',
+    'agent-kits/shared/test_guardrail_case_dentro_de_sustituciones.py',
+    'agent-kits/shared/test_guardrail_control_c_no_ascii.py',
+    'agent-kits/shared/test_guardrail_delimitacion_ansi_c_y_coste_lineal.py',
+    'agent-kits/shared/test_guardrail_envoltorios_xargs_y_salida_de_rama.py',
+    'agent-kits/shared/test_guardrail_git_en_cualquier_posicion.py',
+    'agent-kits/shared/test_guardrail_git_en_cualquier_posicion_corpus.py',
+    'agent-kits/shared/test_guardrail_lectura_opaca_deniega_siempre.py',
+    'agent-kits/shared/test_guardrail_lectura_opaca_deniega_siempre_corpus.py',
+    'agent-kits/shared/test_guardrail_lista_blanca_de_opciones.py',
+    'agent-kits/shared/test_guardrail_lista_blanca_de_subcomandos.py',
+    'agent-kits/shared/test_guardrail_rama_sin_ambiguedad_de_ruta.py',
+    'agent-kits/shared/test_guardrail_rama_sin_ambiguedad_de_ruta_corpus.py',
+    'agent-kits/shared/test_guardrail_reanclaje_y_rama_por_lista_blanca.py',
+    'agent-kits/shared/test_guardrail_reanclaje_y_rama_por_lista_blanca_corpus.py',
+    'agent-kits/shared/test_guardrail_sustitucion_de_proceso_y_env_s_no_troceable.py',
+    'agent-kits/shared/test_guardrail_tabla_de_envoltorios_y_punto_fijo.py',
+    'agent-kits/shared/test_guardrail_tabla_de_envoltorios_y_punto_fijo_corpus.py',
+    'agent-kits/shared/test_guardrail_xargs_por_stdin_y_env_s_con_comillas.py',
+]
+FULLY_CLEAN = RENAMED_FILES + ['tests/test_hook_network_egress.py'] + [
+    'agent-kits/shared/test_roadmap_sync.py',
+    'agent-kits/shared/test_doctor.py',
+    'agent-kits/shared/test_guardrail_check.py',
+] + RENAMED_FILES_A1
 
 # citas de CONTRACTS que siguen con nombre histórico porque su puerta las elige por nombre: ninguna desde
 # plugin-audit-2 T-32 (la familia `-k t10` era la de la arista E24, retirada con la captura de casos en vivo)
