@@ -52,7 +52,7 @@ Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +2
 
 ## Fase 1 — Defectos
 
-**Estado**: borrador · **Est.**: 15h humanas · **Real**: — · 750 € · 1090k tokens
+**Estado**: en-revision · **Est.**: 15h humanas · **Real**: — · 750 € · 1090k tokens
 
 ### T-01 — Aviso falso de progress-report (1.1)
 
@@ -79,7 +79,7 @@ Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +2
 
 - **Descripción**: El cuerpo de `implementer` ordena invocar `tdd`, `dependency-upgrade` y `debug-root-cause` y `qa` declara `to-pdf`, pero su `tools:` no incluye `Skill`, concepto solo de Claude Code. Solución común: el cuerpo da siempre la ruta `skills/<x>/SKILL.md` como vía que no depende de la herramienta (patrón de `nemesis`).
 - **Changelog**: Los agentes dicen dónde leer cada skill y funcionan igual en los tres runtimes.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 0.7h · real 0.4h (estimado)
 - **Archivos**: `agents/implementer.md`, `agents/qa.md`, `tests/test_agent_tools_skill.py` (nuevo), `tests/test_export_interop.py`, `tests/test_f4fix2_misc.py` (fix1), `docs/{,en/}TOKEN-EFFICIENCY.md` (el commit `14adaca` publica ahí el tamaño de implementer y el ahorro de la vía rápida; fix1, gap 8), `docs/agents/implementer.md`, `docs/agents/qa.md`, `evals/cases/agent-implementer.json`, `interop/**` (regenerado)
@@ -94,7 +94,8 @@ Supervisión = 25 % de las horas IA (se suma por fase). Estimaciones BASE (el +2
 
 **Criterios de aceptación**
 - [x] Todo agente cuyo cuerpo ordena invocar una skill da la ruta de su `SKILL.md`; el test recorre `agents/*.md`.
-- [ ] `Skill` en `tools:` solo se añade si una prueba en sesión real de Claude Code la necesita (anotada); el criterio no depende de ella.
+- [x] `Skill` en `tools:` solo se añade si una prueba en sesión real de Claude Code la necesita (anotada); el criterio no depende de ella.
+- **M-A (Claude Code, sesión real, 2026-12-07, orquestador)**: se despachó `custom-agents:reviewer` (`tools: Read, Grep, Glob, Bash`). Su lista de herramientas es Read, Grep, Glob, Bash y SubagentHandback, sin `Skill`: no puede invocar una skill. Sí la sigue por su ruta: Glob + Read de `skills/tdd/SKILL.md` → «# tdd — test primero, con prueba de que falló». No hace falta añadir `Skill` a `tools:`; la ruta del `SKILL.md` es la vía que vale. Codex y OpenCode no se ejecutaron (decisión del usuario del 2026-11-26: solo Opus trabaja): los agentes generados conservan la ruta (`tests/test_export_interop.py -k skill`) y en los dos runtimes se lee con sus herramientas de fichero.
 
 
 RED: `tests/test_agent_tools_skill.py::test_toda_skill_que_el_agente_ordena_invocar_lleva_su_ruta[implementer.md|qa.md]` falló con AssertionError: implementer.md ordena invocar [adversarial-review, debug-root-cause, dependency-upgrade, tdd, unit-tests] y qa.md [to-pdf, unit-tests] sin dar skills/<x>/SKILL.md · 2026-11-11.
