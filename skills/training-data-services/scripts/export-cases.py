@@ -606,7 +606,10 @@ def _trayectoria(ej, slug, tarea, limpio):
     for clave, runtime, inicio, fin in ventanas:
         entrada = {"ventana": limpio(clave), "runtime": limpio(runtime)}
         lector = LECTORES.get(runtime)
-        leido = lector(ej, inicio, fin) if lector else None
+        try:
+            leido = lector(ej, inicio, fin) if lector else None
+        except OSError as e:        # carpeta del runtime sin permiso (otra cuenta, HOME ajeno): degrada
+            leido = ([], [type(e).__name__])
         if lector is None:
             entrada["pasos"], entrada["motivo"] = None, f"runtime sin lector ({entrada['runtime']})"
         elif leido is None:

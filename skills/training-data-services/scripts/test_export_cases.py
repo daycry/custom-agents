@@ -1071,3 +1071,14 @@ def test_the_exporter_loads_where_stat_has_no_windows_reparse_tags(tmp_path, mon
     except AttributeError as e:
         pytest.fail(f"el exportador no carga fuera de Windows: {e}")
     assert mod._es_enlace(str(tmp_path)) is False
+
+
+def test_an_unreadable_runtime_folder_degrades_to_a_reason_not_an_error(tmp_path, monkeypatch, ec):
+    root, _home = _proyecto(tmp_path, monkeypatch, runtimes=("claude",))
+
+    def sin_permiso(*_a, **_k):
+        raise PermissionError(13, "Permission denied")        # p. ej. HOME=/root para otra cuenta
+    monkeypatch.setattr(ec, "_ficheros", sin_permiso)
+    t1 = _por_tarea(ec.casos(str(root)))["T-01"]
+    assert t1["trayectoria"] is None
+    assert "ilegible" in t1["trayectoria_motivo"] and "PermissionError" in t1["trayectoria_motivo"]
