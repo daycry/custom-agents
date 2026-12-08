@@ -1053,6 +1053,80 @@ test("OpenCode: desinstala plugins — sin entradas del usuario la lista que cre
   }
 })
 
+// Un instalador anterior a T-03 escribía `plugins` con un `merge` que el manifiesto no apuntaba. Para
+// reproducirlo se instala y se re-firma el manifiesto sin el apunte `json-set` de `opencode.json`:
+// queda lo que deja la versión antigua (la entrada en `plugins` y un registro que no la menciona).
+function opencodeAnterior(proj, previo) {
+  if (previo) writeFileSync(join(proj, "opencode.json"), JSON.stringify(previo))
+  cli(["install", "-p", "opencode", "--dir", proj, "-q"])
+  const manPath = join(proj, ".opencode", MANIFEST)
+  const { ownership, ...man } = JSON.parse(readFileSync(manPath, "utf8"))
+  man.registro = (man.registro || []).filter((e) => e["json-set"] !== join(proj, "opencode.json"))
+  fixtureManifest(manPath, man, { project: proj })
+}
+
+test("OpenCode: desinstala plugins tras actualizar desde un instalador anterior a T-03 como una instalación limpia", () => {
+  const proj = tmpProj()
+  try {
+    opencodeAnterior(proj, { model: "x" })
+    const esperada = rutaPluginOpencode(join(proj, ".opencode"), "project")
+    assert.deepEqual(JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8")).plugins, [esperada])
+    cli(["install", "-p", "opencode", "--dir", proj, "-q"])   // la actualización a T-03
+    cli(["uninstall", "-p", "opencode", "--dir", proj, "-q"])
+    const tras = JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8"))
+    assert.equal(tras.plugins, undefined,
+      "la lista solo tenía nuestra entrada y la creó el instalador anterior: no se deja un `plugins: []`")
+    assert.equal(tras.model, "x")
+
+    // Con entradas del usuario la lista es suya: se retira solo la nuestra.
+    const otro = tmpProj()
+    try {
+      opencodeAnterior(otro, { plugins: ["./suyo.js"] })
+      cli(["install", "-p", "opencode", "--dir", otro, "-q"])
+      cli(["uninstall", "-p", "opencode", "--dir", otro, "-q"])
+      assert.deepEqual(JSON.parse(readFileSync(join(otro, "opencode.json"), "utf8")).plugins, ["./suyo.js"])
+    } finally {
+      rmSync(otro, { recursive: true, force: true })
+    }
+  } finally {
+    rmSync(proj, { recursive: true, force: true })
+  }
+})
+
+test("conflicto de edicion: uninstall conserva en el manifiesto lo pendiente y repetirlo lo termina", () => {
+  const proj = tmpProj()
+  try {
+    const cfg = join(proj, "opencode.json")
+    writeFileSync(cfg, JSON.stringify({ model: "x" }))
+    cli(["install", "-p", "opencode", "--dir", proj, "-q"])
+    const manPath = join(proj, ".opencode", MANIFEST)
+    const esperada = rutaPluginOpencode(join(proj, ".opencode"), "project")
+    // Una edición del usuario entre leer `opencode.json` y publicar el temporal: conflicto.
+    const wrapper = `import fs from 'node:fs';import {syncBuiltinESMExports} from 'node:module';import {pathToFileURL} from 'node:url';
+      const original=fs.openSync;let editado=false;
+      fs.openSync=(path,...args)=>{if(!editado && String(path).startsWith(${JSON.stringify(cfg + ".tmp-")})){editado=true;
+        const v=JSON.parse(fs.readFileSync(${JSON.stringify(cfg)},'utf8'));v.theme='suyo';fs.writeFileSync(${JSON.stringify(cfg)},JSON.stringify(v));}
+        return original(path,...args);};
+      syncBuiltinESMExports();await import(pathToFileURL(process.argv[1]).href);`
+    const out = cli(["uninstall", "-p", "opencode", "--dir", proj], { beforeImport: wrapper })
+    assert.match(out, /vuelve a ejecutar uninstall/)
+    const conflicto = JSON.parse(readFileSync(cfg, "utf8"))
+    assert.equal(conflicto.theme, "suyo", "la edición concurrente no se pisa")
+    assert.deepEqual(conflicto.plugins, [esperada])
+    assert.ok(existsSync(manPath), "sin manifiesto, «vuelve a ejecutar uninstall» ya no puede quitar la entrada")
+    assert.equal(existsSync(join(proj, ".opencode", "plugins", ADAPTADOR_OPENCODE)), false, "lo ya deshecho se queda deshecho")
+
+    cli(["uninstall", "-p", "opencode", "--dir", proj, "-q"])
+    const tras = JSON.parse(readFileSync(cfg, "utf8"))
+    assert.equal(tras.plugins, undefined, "el reintento termina lo pendiente")
+    assert.equal(tras.theme, "suyo")
+    assert.equal(tras.model, "x")
+    assert.equal(existsSync(manPath), false, "todo deshecho: el manifiesto ya sobra")
+  } finally {
+    rmSync(proj, { recursive: true, force: true })
+  }
+})
+
 test("scope user apunta al directorio global de cada runtime", () => {
   for (const p of PROVIDERS) {
     const dest = p.destino("user", "/proy")
@@ -3133,6 +3207,33 @@ test("escrituraDirecta: un error que no es de bloqueo no se reintenta y tampoco 
     assert.equal(intentos, 1)
     assert.equal(readFileSync(p, "utf8"), "{}\n")
     assert.deepEqual(readdirSync(tmp), ["a.json"])
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("escrituraDirecta: en win32 un original de solo lectura se diagnostica como tal y no se toca", {
+  skip: process.platform !== "win32" && "el atributo de solo lectura que bloquea el rename es de Windows; en POSIX el rename lo decide el directorio",
+}, () => {
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "settings.json")
+    writeFileSync(p, '{"mio":1}\n', "utf8")
+    chmodSync(p, 0o444)
+    let error = null
+    const t0 = Date.now()
+    try { escribirAtomico(p, '{"nuestro":1}\n') } catch (e) { error = e }
+    const ms = Date.now() - t0
+    chmodSync(p, 0o666)
+    assert.ok(error, "un original de solo lectura no se reemplaza")
+    assert.equal(error.code, "EPERM")
+    assert.match(error.message, /solo lectura/, "la causa es el atributo, no otro proceso")
+    assert.doesNotMatch(error.message, /otro proceso/)
+    assert.match(error.message, /attrib -R/, "el remedio correcto: quitar el atributo")
+    assert.match(error.message, /no lo he tocado/)
+    assert.ok(ms < 400, `un atributo no se arregla esperando: no se reintenta (${ms} ms)`)
+    assert.equal(readFileSync(p, "utf8"), '{"mio":1}\n')
+    assert.deepEqual(readdirSync(tmp), ["settings.json"])
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }
