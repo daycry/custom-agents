@@ -81,6 +81,22 @@ FICHEROS = [
 ]
 ESPEJOS = [("docs/CONVENTIONS.md", "docs/en/CONVENTIONS.md")]
 
+# Corpus BASE fijo (auditoria-astra T-12, revisión intento 1, gap 1). Las cifras `base_*` describen
+# los 13 ledgers cerrados antes de `CORPUS_BASE_HASTA`: una foto que no cambia. Se miden sobre sus
+# copias literales de `tests/fixtures/ledger-copies/<nombre>/tasks.md` (mismo blob que el original),
+# no sobre `docs/roadmap/`, para que renombrar o archivar una carpeta no ponga la puerta en rojo.
+# (fecha, nombre): la carpeta original es `<fecha>-<nombre>`.
+COPIAS = os.path.join(ROOT, "tests", "fixtures", "ledger-copies")
+CORPUS_BASE = (
+    ("2026-08-20", "knowledge-split"), ("2026-09-02", "adversarial-review"),
+    ("2026-09-02", "debt-cleanup"), ("2026-09-02", "deterministic-guardrails"),
+    ("2026-09-02", "live-visibility"), ("2026-09-03", "activation-reliability"),
+    ("2026-09-03", "distribution"), ("2026-09-03", "memory-health"),
+    ("2026-09-03", "parity-core"), ("2026-09-03", "plan-and-diet"),
+    ("2026-09-03", "roles-and-jira-flow"), ("2026-09-03", "superiority"),
+    ("2026-09-03", "windows-console"),
+)
+
 # Claves que TIENEN que estar marcadas en algún sitio: si desaparece el marcador, la cifra se
 # escaparía de la puerta sin que nada fallase. Son las que la revisión de dos lentes cazó mal.
 COBERTURA_MINIMA = ("base_ledgers", "base_tareas", "ledgers_cerrados", "tareas",
@@ -395,3 +411,12 @@ def test_una_marca_CITADA_entre_acentos_graves_no_cuenta_como_cifra():
     # y en un fichero de verdad: la propia traza de la revisión no aporta ni una marca
     de_la_traza = [x for x in MARCAS if x[2] == "clave=valor"]
     assert not de_la_traza, f"marca citada contada como cifra: {de_la_traza}"
+
+
+def test_el_corpus_base_se_mide_sobre_copias_fijas():
+    """Gap 1 (revisión intento 1 de auditoria-astra T-12): las cifras `base_*` son una foto de 13
+    ledgers cerrados; medirlas sobre `docs/roadmap/` vivo ponía 48 comprobaciones en rojo al
+    renombrar o archivar las carpetas."""
+    faltan = [n for _f, n in CORPUS_BASE if not os.path.isfile(os.path.join(COPIAS, n, "tasks.md"))]
+    assert not faltan, f"faltan las copias fijas del corpus base: {faltan}"
+    assert MEDIDO["base_ledgers"] == len(CORPUS_BASE) == 13

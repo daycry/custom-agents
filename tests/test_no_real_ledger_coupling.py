@@ -248,3 +248,71 @@ def test_el_detector_distingue_lectura_real_copia_temporal_y_cita():
           "const p = join(tmpdir(), '2026-05-05-real');\n")
     assert acoplamientos_js(js, {"2026-05-05-real"}) == [(2, "2026-05-05-real")]
 
+
+
+# Revisión intento 1, gap 3: la exención por temporal mira SOLO la ruta que forma el literal (sin
+# comentarios), no la línea: copiar el original real a un temporal sigue siendo leerlo.
+REAL = {"2026-05-05-real"}
+LECTURAS_PY = {
+    "copy": 'shutil.copy(ROOT / "docs/roadmap/2026-05-05-real/tasks.md", tmp_path / "tasks.md")\n',
+    "copytree": 'shutil.copytree(ROOT / "docs" / "roadmap" / "2026-05-05-real", tmp_path / "r")\n',
+    "write_text": '(tmp / "x.md").write_text((ROOT / "docs/roadmap/2026-05-05-real/tasks.md").read_text())\n',
+    "comentario": 'texto = (ROOT / "docs/roadmap/2026-05-05-real/tasks.md").read_text()  # tmp\n',
+    "join": 'datos = open(os.path.join(ROOT, "docs", "roadmap", "2026-05-05-real", "tasks.md")).read()  # tmp_path\n',
+}
+
+
+@pytest.mark.parametrize("caso", sorted(LECTURAS_PY))
+def test_copiar_o_leer_el_original_real_no_se_exime_por_un_temporal_en_la_linea(caso):
+    assert (1, "2026-05-05-real") in acoplamientos_py(LECTURAS_PY[caso], REAL), LECTURAS_PY[caso]
+
+
+TEMPORALES_PY = {
+    "division": 'd = tmp_path / "docs" / "roadmap" / "2026-05-05-real"\n',
+    "fstring": 'd = f"{tmp}/docs/roadmap/2026-05-05-real"\n',
+    "join": 'd = os.path.join(tempfile.mkdtemp(), "docs", "roadmap", "2026-05-05-real")\n',
+    "variable": 'proj = tmp_path / "p"\nd = proj / "docs/roadmap/2026-05-05-real"\n',
+}
+
+
+@pytest.mark.parametrize("caso", sorted(TEMPORALES_PY))
+def test_una_ruta_construida_en_un_temporal_sigue_exenta(caso):
+    assert acoplamientos_py(TEMPORALES_PY[caso], REAL) == [], TEMPORALES_PY[caso]
+
+
+LECTURAS_JS = {
+    "cpSync-slug": ("cpSync(join(root, 'docs', 'roadmap', '2026-05-05-real', 'tasks.md'), join(tmpdir(), 'x'));\n",
+                    [(1, "*"), (1, "2026-05-05-real")]),
+    "cpSync-variable": ("cpSync(join(root, 'docs', 'roadmap', slug, 'tasks.md'), join(tmpdir(), 'x'));\n",
+                        [(1, "*")]),
+    "readdirSync": ("const todas = readdirSync(join(root, 'docs', 'roadmap'));\n", [(1, "*")]),
+    "relativa": ("const todas = readdirSync('docs/roadmap');\n", [(1, "*")]),
+    "import-meta": ("const r = join(fileURLToPath(new URL('..', import.meta.url)), 'docs/roadmap');\n", [(1, "*")]),
+    "comentario-tmp": ("const t = readFileSync(join(ROOT, 'docs/roadmap/2026-05-05-real/tasks.md')); // tmp\n",
+                       [(1, "2026-05-05-real")]),
+}
+
+
+@pytest.mark.parametrize("caso", sorted(LECTURAS_JS))
+def test_mjs_detecta_la_raiz_del_roadmap_y_no_exime_por_la_linea(caso):
+    fuente, esperado = LECTURAS_JS[caso]
+    assert acoplamientos_js(fuente, REAL) == esperado, fuente
+
+
+TEMPORALES_JS = {
+    "mkdtemp": ("const dir = mkdtempSync(join(tmpdir(), 'x'));\n"
+                "mkdirSync(join(dir, 'docs', 'roadmap', '2026-05-05-real'), { recursive: true });\n"),
+    "tmpdir": "const p = join(tmpdir(), 'docs', 'roadmap', '2026-05-05-real');\n",
+    "comentario": "// readdirSync(join(root, 'docs', 'roadmap', '2026-05-05-real'))\n/* join(root, 'docs/roadmap') */\n",
+    "url": "const u = 'https://x.test/docs/roadmap'; mkdirSync(join(dir, 'docs', 'roadmap'));\n",
+}
+
+
+@pytest.mark.parametrize("caso", sorted(TEMPORALES_JS))
+def test_mjs_temporal_y_comentario_no_cuentan(caso):
+    assert acoplamientos_js(TEMPORALES_JS[caso], REAL) == [], TEMPORALES_JS[caso]
+
+
+def test_el_recorrido_incluye_los_tests_de_evals():
+    """Gap 5: CI ejecuta `evals/test_evals.py`; la guardia también lo recorre."""
+    assert "evals/test_evals.py" in {rel for rel, _p in ficheros_de_test()}
