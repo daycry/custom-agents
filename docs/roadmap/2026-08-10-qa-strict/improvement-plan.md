@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Fecha** | 2026-08-10 |
-| **Estado** | borrador |
+| **Estado** | completado |
 | **Tipo** | Infra (tooling del plugin: scripts, hooks, prompts y plantillas) |
 | **Prioridad** | Media |
 | **Solicitante** | daycry |

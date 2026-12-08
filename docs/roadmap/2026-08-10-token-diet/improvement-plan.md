@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Fecha** | 2026-08-10 |
-| **Estado** | borrador |
+| **Estado** | completado |
 | **Tipo** | Refactor / Infra (optimización de consumo de tokens) |
 | **Prioridad** | Media |
 | **Solicitante** | daycry |

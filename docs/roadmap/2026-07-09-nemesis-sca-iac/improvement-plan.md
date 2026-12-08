@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Fecha** | 2026-07-09 |
-| **Estado** | borrador |
+| **Estado** | completado |
 | **Tipo** | Nueva Funcionalidad |
 | **Prioridad** | Media |
 | **Solicitante** | daycry |
