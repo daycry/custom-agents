@@ -1290,3 +1290,46 @@ def test_un_agente_sin_reglas_del_repo_pasa(tmp_path):
 def test_ningun_agente_del_repo_nombra_las_reglas_del_repo():
     check = getattr(_lint_module(), 'lint_agentes_sin_reglas_del_repo', None)
     assert check is not None and check(os.path.join(ROOT, 'agents')) == []
+
+
+# T-09 (auditoria-astra, hallazgo 19): un grupo de hooks inerte o malformado es un error con el evento
+# afectado; nunca un `TypeError` ni un silencio (`hooks: {}`, `[]`, `null`, ausente, grupo o handler que no
+# son objetos).
+def _hooks_json(tmp, grupos, evento="PostToolUse"):
+    os.makedirs(os.path.join(tmp, "hooks"), exist_ok=True)
+    with open(os.path.join(tmp, "hooks", "hooks.json"), "w", encoding="utf-8") as f:
+        f.write(json.dumps({"hooks": {evento: grupos}}))
+
+
+GRUPOS_INVALIDOS = {
+    "objeto": [{"matcher": "Write", "hooks": {}}],
+    "lista_vacia": [{"matcher": "Write", "hooks": []}],
+    "null": [{"matcher": "Write", "hooks": None}],
+    "ausente": [{"matcher": "Write"}],
+    "grupo_no_objeto": ["Write"],
+    "handler_no_objeto": [{"hooks": ["bash x.sh"]}],
+}
+
+
+def test_grupo_hooks_invalido_es_error_con_el_evento(tmp_path):
+    lint = _lint_module()
+    for caso, grupos in GRUPOS_INVALIDOS.items():
+        tmp = str(tmp_path / caso)
+        _hooks_json(tmp, grupos, evento="SessionStart")
+        errs, _ = lint.lint_hooks(tmp)
+        assert len(errs) == 1, (caso, errs)
+        assert "[SessionStart]" in errs[0] and "grupo 1" in errs[0], (caso, errs)
+
+
+def test_grupo_hooks_invalido_null_no_rompe_el_linter(tmp_path):
+    make_plugin(str(tmp_path), {"alpha": AGENT_OK.format(name="alpha")})
+    _hooks_json(str(tmp_path), [{"hooks": None}])
+    code, out = run(str(tmp_path))
+    assert code == 1 and "Traceback" not in out and "[PostToolUse]" in out, out
+
+
+def test_grupo_hooks_valido_sigue_sin_errores(tmp_path):
+    tmp = str(tmp_path)
+    _hooks_json(tmp, [{"matcher": "Write", "hooks": [{"type": "command", "command": "true"}]}])
+    errs, _ = _lint_module().lint_hooks(tmp)
+    assert errs == [], errs

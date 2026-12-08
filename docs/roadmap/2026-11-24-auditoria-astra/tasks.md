@@ -639,7 +639,7 @@ RED: `test_outbox.py + test_knowledge_sync.py (fix1: drenaje_ajeno, motivo, espe
 
 - **Descripción**: `lint_plugin.py` acepta grupos de hooks inertes (`hooks: {}` y `hooks: []` no dan error) y lanza `TypeError` ante `hooks: null` (`:1614`); `hooks/run-hook.mjs` (`:263-273`) elige el primer `python3` existente del `PATH` sin comprobar el bit de ejecución y eclipsa a un intérprete válido posterior.
 - **Changelog**: El linter da un error claro ante grupos de hooks inválidos y el lanzador de hooks salta un Python no ejecutable.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 4h · real —
 - **Tiempo IA (ejec.)**: est. 0.74h · real —
 - **Supervisión**: est. 0.18h (≈25 % IA) · real —
@@ -661,13 +661,15 @@ RED: `test_outbox.py + test_knowledge_sync.py (fix1: drenaje_ajeno, motivo, espe
 
 **Subtareas**
 
-- [ ] RED del linter con `{}`, `null` y lista vacía
-- [ ] RED del lanzador con un `python3` sin `x` primero en `PATH`
+- [x] RED del linter con `{}`, `null` y lista vacía
+- [x] RED del lanzador con un `python3` sin `x` primero en `PATH`
 - [ ] Validación de tipos y mensaje
 - [ ] Selección de intérprete con reintento
 - [ ] Regenerar `interop/` y docs
 
 **Notas**: Ambos Minor. Probar #20 en Linux (verificar en `python:3.11-slim` antes de push).
+
+RED: `tests/test_lint_plugin.py -k grupo_hooks` falló con AssertionError: `('objeto', [])` (hooks:{} sin error) y la salida del linter con `hooks: null` trae `Traceback` (TypeError); `tests/hook-runtime.test.mjs --test-name-pattern="python no ejecutable"` falló con AssertionError en Windows: stderr `spawn …/directory/python3.exe ENOENT` + `hook failed (-4058)` en vez de pasar al intérprete válido siguiente; 3 failed, 2 passed · 2026-12-08.
 
 ### T-04 — jira-sync: idempotencia de la creación tras un timeout (hallazgo 5)
 

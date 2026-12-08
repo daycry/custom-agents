@@ -408,3 +408,53 @@ for (const runtime of ['claude', 'codex']) test(`${runtime}: post-edit is the si
     assert.ok(existsSync(join(dir, '.claude', '.confluence-pending')));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+// T-09 (auditoria-astra, hallazgo 20): a `python3` earlier in PATH that cannot start (no execute bit,
+// a directory, a broken interpreter) must not eclipse a valid interpreter later in PATH.
+test('python no ejecutable earlier in PATH falls through to the next valid interpreter', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'custom-agents-python-candidates-'));
+  try {
+    const located = spawnSync(process.env.TEST_PYTHON || 'python', ['-c', 'import sys;print(sys.executable)'], { encoding: 'utf8' });
+    assert.equal(located.status, 0, located.stderr);
+    const valid = dirname(located.stdout.trim());
+    const windows = process.platform === 'win32';
+    const name = windows ? 'python3.exe' : 'python3';
+    const decoys = {};
+    // Not executable (POSIX only: Windows has no execute bit).
+    if (!windows) { decoys.mode = join(dir, 'mode'); mkdirSync(decoys.mode); writeFileSync(join(decoys.mode, name), '#!/bin/sh\nexit 0\n', { mode: 0o644 }); }
+    // A directory named like the interpreter.
+    decoys.directory = join(dir, 'directory'); mkdirSync(join(decoys.directory, name), { recursive: true });
+    // Executable but unable to start (missing interpreter / invalid image).
+    decoys.broken = join(dir, 'broken'); mkdirSync(decoys.broken);
+    writeFileSync(join(decoys.broken, name), windows ? 'not a PE image' : '#!/nonexistent/interpreter\n', { mode: 0o755 });
+    for (const [label, decoy] of Object.entries(decoys)) {
+      const path = [decoy, valid].join(windows ? ';' : ':');
+      const env = { ...process.env, CLAUDE_PROJECT_DIR: dir, PATH: path, Path: path };
+      delete env.CUSTOM_AGENTS_PYTHON;
+      const result = spawnSync(process.execPath, [runner, 'session-context.sh', '--runtime=claude'], {
+        cwd: dir, input: JSON.stringify({ source: 'startup', session_id: `candidates-${label}` }),
+        encoding: 'utf8', timeout: 30000, env,
+      });
+      assert.ifError(result.error);
+      assert.equal(result.status, 0, `${label}: ${result.stderr}`);
+      assert.equal(result.stderr, '', label);
+      assert.equal(JSON.parse(result.stdout).hookSpecificOutput.hookEventName, 'SessionStart', label);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('python no ejecutable as the only candidate degrades silently with exit 0', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'custom-agents-python-none-'));
+  try {
+    const name = process.platform === 'win32' ? 'python3.exe' : 'python3';
+    writeFileSync(join(dir, name), process.platform === 'win32' ? 'not a PE image' : '#!/nonexistent/interpreter\n', { mode: 0o755 });
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: dir, PATH: dir, Path: dir };
+    delete env.CUSTOM_AGENTS_PYTHON;
+    const result = spawnSync(process.execPath, [runner, 'session-context.sh', '--runtime=claude'], {
+      cwd: dir, input: JSON.stringify({ source: 'startup', session_id: 'candidates-none' }), encoding: 'utf8', timeout: 30000, env,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, '');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
