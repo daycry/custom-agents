@@ -123,11 +123,11 @@ def test_transicion_brief_only_writes_on_explicit_dispatch(ledger):
     assert source(ledger).count("- **Estado**: en-progreso") == 1
 
 
-@pytest.mark.parametrize("correction, state", [("corregido en fix1", "completado"),
-                                               # T-14: a row still «pendiente» blocks writer, brief and
-                                               # Jira alike (union of the sections that cite the task)
-                                               ("pendiente", "borrador")])
-def test_transicion_reconcile_uses_latest_review_without_inventing_one(ledger, correction, state):
+@pytest.mark.parametrize("correction, missing", [("corregido en fix1", True),
+                                                 # T-14: a row still «pendiente» blocks writer, brief and
+                                                 # Jira alike (union of the sections that cite the task)
+                                                 ("pendiente", False)])
+def test_transicion_reconcile_uses_latest_review_without_inventing_one(ledger, correction, missing):
     ledger.write_text(BASE + f"""
 ## Revisión de dos lentes — intento 1: Fase 1 (T-01) — 1 Important
 
@@ -138,7 +138,10 @@ def test_transicion_reconcile_uses_latest_review_without_inventing_one(ledger, c
 """, encoding="utf-8")
     result = writer(ledger, "reconcile", "--tasks", "T-01,T-02")
     assert result.returncode == 0, result.stdout + result.stderr
-    assert json.loads(result.stdout)["states"] == {"T-01": state, "T-02": "borrador"}
+    receipt = json.loads(result.stdout)
+    # T-02 fix1: a clean decision read from prose only never closes; the receipt says why.
+    assert receipt["states"] == {"T-01": "borrador", "T-02": "borrador"}
+    assert any("T-01" in w and "review_record_missing" in w for w in receipt["warnings"]) is missing
     assert source(ledger).count("## Revisión de dos lentes") == 2
 
 
@@ -167,7 +170,10 @@ def test_reconcile_requires_later_verification_covering_task(ledger):
     args = ("--tasks", "T-01", "--dry-run")
     assert json.loads(writer(ledger, "reconcile", *args).stdout)["states"] == {"T-01": "en-progreso"}
     ledger.write_text(source(ledger) + attempt + "3: Fase 1 (T-01) — 0 Critical, 0 Important\n", encoding="utf-8")
-    assert json.loads(writer(ledger, "reconcile", *args).stdout)["states"] == {"T-01": "completado"}
+    receipt = json.loads(writer(ledger, "reconcile", *args).stdout)
+    # The later verification clears the fix (decision `limpia`), but prose is not lens evidence (T-02 fix1).
+    assert receipt["states"] == {"T-01": "en-progreso"}
+    assert any("review_record_missing" in w for w in receipt["warnings"])
 
 
 def test_start_and_dispatch_preserve_open_review(ledger):
@@ -198,13 +204,101 @@ def test_review_rejects_summary_with_undeclared_task(ledger, tmp_path):
     assert writer(ledger, "verdict", *args, "--result", "limpio").returncode == 0
 
 
-def test_reconcile_writes_closing_date(ledger):
-    ledger.write_text(BASE + "\n## Revisión de dos lentes — intento 1: Fase 1 (T-01) — sin gaps\n",
-                      encoding="utf-8")
+def closed_by_record(ledger, tmp_path):
+    """T-01 closed through review + record + verdict limpio, the only clean close (T-02)."""
+    first = ("--tasks", "T-01", "--attempt", "1")
+    assert writer(ledger, "review", *first, "--summary", "Fase 1").returncode == 0
+    assert writer(ledger, "record", *first, "--input", registro_entrada(tmp_path)).returncode == 0
+    assert writer(ledger, "verdict", *first, "--result", "limpio").returncode == 0
+    return source(ledger)
+
+
+def test_reconcile_writes_closing_date(ledger, tmp_path):
+    closed = closed_by_record(ledger, tmp_path)
+    # A manual reopening (correction) leaves the recorded clean review as the latest evidence.
+    assert writer(ledger, "state", "--task", "T-01", "--state", "en-revision").returncode == 0
+    assert "- **Cerrada**: " not in source(ledger).split("### T-02")[0]
     args = ("--tasks", "T-01")
     assert writer(ledger, "reconcile", *args).returncode == 0
-    assert "- **Cerrada**: " in source(ledger).split("### T-02")[0]
+    assert source(ledger) == closed
     assert json.loads(writer(ledger, "reconcile", *args).stdout)["changed"] is False
+
+
+@pytest.mark.parametrize("marker", ["Lentes A+B sin gaps.", "**Veredicto del plugin**: limpio"])
+def test_reconcile_no_cierra_con_traza_en_prosa(ledger, marker):
+    """T-02 fix1 (B, sondas 1 y 2): after `review_record_missing`, rewriting the open line in prose or
+    by hand with the plugin marker does not let `reconcile` close the task."""
+    args = ("--tasks", "T-01", "--attempt", "1")
+    assert writer(ledger, "review", *args, "--summary", "Fase 1").returncode == 0
+    first = writer(ledger, "verdict", *args, "--result", "limpio")
+    assert json.loads(first.stdout)["status"] == "review_record_missing"
+    ledger.write_text(source(ledger).replace("Pendiente de revisión; sin veredicto.", marker), encoding="utf-8")
+    before = source(ledger)
+    again = writer(ledger, "verdict", *args, "--result", "limpio")
+    assert again.returncode == 1 and json.loads(again.stdout)["status"] == "review_record_missing"
+    result = writer(ledger, "reconcile", "--tasks", "T-01")
+    assert result.returncode == 0, result.stdout
+    receipt = json.loads(result.stdout)
+    assert receipt["states"] == {"T-01": "en-revision"} and receipt["changed"] is False
+    warning = next(w for w in receipt["warnings"] if w.startswith("T-01"))
+    assert "review_record_missing" in warning and "`ledger-write.py record`" in warning
+    assert source(ledger) == before
+
+
+def legacy_closed(ledger):
+    """Section before T-02: plugin marker without a record, task already closed (sonda 5)."""
+    assert writer(ledger, "review", "--tasks", "T-01", "--attempt", "1", "--summary", "Fase 1").returncode == 0
+    text = source(ledger).replace("Pendiente de revisión; sin veredicto.", "**Veredicto del plugin**: limpio")
+    text = text.replace("- **Estado**: en-revision", "- **Estado**: completado\n- **Cerrada**: 2026-11-30", 1)
+    text = (text.replace("| Fase 1 — Fixture | 0 |", "| Fase 1 — Fixture | 1 |")
+            .replace("| **TOTAL** | **0** | **2** | **0.0%** |", "| **TOTAL** | **1** | **2** | **50.0%** |"))
+    ledger.write_text(text, encoding="utf-8")
+    return text
+
+
+def test_legado_cerrado_sin_registro_es_idempotente(ledger):
+    before = legacy_closed(ledger)
+    args = ("--tasks", "T-01", "--attempt", "1")
+    rerun = writer(ledger, "verdict", *args, "--result", "limpio")
+    assert rerun.returncode == 0, rerun.stdout                    # ledger-write.md: exit 0 idempotente
+    assert json.loads(rerun.stdout)["changed"] is False
+    result = json.loads(writer(ledger, "reconcile", "--tasks", "T-01").stdout)
+    assert result["changed"] is False and result["states"] == {"T-01": "completado"}
+    assert not any("review_record_missing" in w for w in result["warnings"])
+    assert source(ledger) == before
+    # The legacy marker never closes a task that is not closed already.
+    ledger.write_text(before.replace("- **Estado**: completado\n- **Cerrada**: 2026-11-30", "- **Estado**: en-revision", 1)
+                      .replace("| Fase 1 — Fixture | 1 |", "| Fase 1 — Fixture | 0 |")
+                      .replace("| **TOTAL** | **1** | **2** | **50.0%** |", "| **TOTAL** | **0** | **2** | **0.0%** |"),
+                      encoding="utf-8")
+    reopened = source(ledger)
+    refused = writer(ledger, "verdict", *args, "--result", "limpio")
+    assert json.loads(refused.stdout)["status"] == "review_record_missing"
+    assert source(ledger) == reopened
+
+
+def test_state_completado_con_revision_abierta_se_rechaza(ledger):
+    args = ("--tasks", "T-01", "--attempt", "1")
+    assert writer(ledger, "review", *args, "--summary", "Fase 1").returncode == 0
+    before = source(ledger)
+    result = writer(ledger, "state", "--task", "T-01", "--state", "completado")
+    assert result.returncode == 1
+    row = json.loads(result.stdout)
+    assert row["status"] == "review_open"
+    assert "`adversarial-review` §6" in row["message"] and "`verdict`" in row["message"]
+    assert source(ledger) == before
+    # Other states stay available as corrections while the review is open.
+    assert writer(ledger, "state", "--task", "T-01", "--state", "en-progreso").returncode == 0
+
+
+def test_state_completado_manual_remite_a_la_regla_de_revision(ledger):
+    result = writer(ledger, "state", "--task", "T-01", "--state", "completado")
+    assert result.returncode == 0, result.stdout
+    assert any("corrección manual" in w and "`adversarial-review` §6" in w
+               for w in json.loads(result.stdout)["warnings"])
+    doc = (KIT / "ledger-write.md").read_text(encoding="utf-8")
+    bullet = doc.split("- `state`", 1)[1].split("\n- `", 1)[0]
+    assert "`adversarial-review` §6" in bullet and "`review_open`" in bullet
 
 
 @pytest.mark.parametrize("script", ["agent-kits/shared/ledger-lint.py", "agent-kits/shared/task-brief.py",
@@ -1214,7 +1308,7 @@ def test_reabierta_actualiza_cerrada_en_el_cierre_vigente(ledger, tmp_path):
 
 
 @pytest.mark.parametrize("operation", ["state", "reconcile"])
-def test_reabierta_actualiza_cerrada_sin_fecha_rancia(ledger, operation):
+def test_reabierta_actualiza_cerrada_sin_fecha_rancia(ledger, tmp_path, operation):
     today = datetime.date.today().isoformat()
     if operation == "state":
         ledger.write_text(CLOSED_T01, encoding="utf-8")
@@ -1222,9 +1316,14 @@ def test_reabierta_actualiza_cerrada_sin_fecha_rancia(ledger, operation):
         assert cerradas(source(ledger), "T-01") == []
         return
     # Una fecha rancia en una tarea abierta (copiada a mano) se sustituye en el cierre, no se conserva.
-    stale = BASE.replace("- **Estado**: borrador", "- **Estado**: en-revision\n- **Cerrada**: 2026-01-01", 1)
-    ledger.write_text(stale + "\n## Revisión de dos lentes — intento 1: Fase 1 (T-01) — sin gaps\n",
+    # T-02 fix1: el cierre de reconcile parte del registro estructurado, no de una sección en prosa.
+    closed = closed_by_record(ledger, tmp_path)
+    stale = re.sub(r"- \*\*Estado\*\*: completado\n- \*\*Cerrada\*\*: \S+",
+                   "- **Estado**: en-revision\n- **Cerrada**: 2026-01-01", closed, count=1)
+    ledger.write_text(stale.replace("| Fase 1 — Fixture | 1 |", "| Fase 1 — Fixture | 0 |")
+                      .replace("| **TOTAL** | **1** | **2** | **50.0%** |", "| **TOTAL** | **0** | **2** | **0.0%** |"),
                       encoding="utf-8")
+    assert cerradas(source(ledger), "T-01") == ["2026-01-01"]
     assert writer(ledger, "reconcile", "--tasks", "T-01").returncode == 0
     assert "- **Estado**: completado" in source(ledger).split("### T-02")[0]
     assert cerradas(source(ledger), "T-01") == [today]
