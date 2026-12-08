@@ -393,9 +393,10 @@ RED: `agent-kits/shared/test_scope_check.py -k 'renombrado_origen or ruta_con_es
 
 **Notas**: Grado reajustado: Important. Único hallazgo de rendimiento vivo (#16 descartado; su residuo lo corrigió `plugin-audit-2` T-40). La caché de `serve_panel.py:876` que citaba el plan ya no existe (plugin-audit-2 T-29): el modelo vigente es `panel_data.py:1790-1806`.
 
----
 
 RED: `tests/test_panel_console_perf.py -k "cache_por_firma or sondeo_sin_cambios"` (73a21b4) falló con 2 failed por AssertionError: dos sondeos seguidos de plan proyectan dos veces (`assert 2 == 1`) y la consola no tiene caché de plan/tarea (`assert None is not None`) · 2026-12-08.
+
+---
 
 ## Fase 3 — Pérdida de datos y privacidad
 
