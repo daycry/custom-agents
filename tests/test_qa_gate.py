@@ -11,9 +11,50 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "agent-kits", "qa", "qa-gate.py")
 
 
+def outcome_referencia(statuses, expected):
+    """Oráculo: `computeTestCaseOutcome` de Playwright (lib/common/index.js), copiado regla a
+    regla. Un `skipped` con expectedStatus distinto de skipped es didNotRun y no cuenta."""
+    skipped = did_not_run = esperado = inesperado = 0
+    for s in statuses:
+        if s == "interrupted":
+            continue
+        if s == "skipped" and expected == "skipped":
+            skipped += 1
+        elif s == "skipped":
+            did_not_run += 1
+        elif s == expected:
+            esperado += 1
+        else:
+            inesperado += 1
+    if esperado == 0 and inesperado == 0:
+        return "skipped"
+    if inesperado == 0:
+        return "expected"
+    if esperado == 0 and skipped == 0:
+        return "unexpected"
+    return "flaky"
+
+
+def stats_de(data):
+    """`stats` como lo construye el reporter json (lib/runner/index.js): ++stats[outcome()]."""
+    stats = dict.fromkeys(("expected", "unexpected", "flaky", "skipped"), 0)
+
+    def recorrer(suite):
+        for spec in suite.get("specs", []):
+            for test in spec.get("tests", []):
+                stats[outcome_referencia([r["status"] for r in test["results"]],
+                                         test.get("expectedStatus", "passed"))] += 1
+        for hija in suite.get("suites", []):
+            recorrer(hija)
+    for suite in data.get("suites", []):
+        recorrer(suite)
+    return stats
+
+
 def results(specs):
-    """specs: lista de (titulo, [status_de_cada_intento], expectedStatus)."""
-    return {
+    """specs: lista de (titulo, [status_de_cada_intento], expectedStatus). Lleva `stats`
+    coherente, como el reporter real (fix1 de T-01: sin `stats` el informe es NO-VERDE)."""
+    data = {
         "suites": [{
             "title": "suite",
             "specs": [{
@@ -25,6 +66,8 @@ def results(specs):
             } for t, statuses, exp in specs],
         }],
     }
+    data["stats"] = stats_de(data)
+    return data
 
 
 def run(res_obj, justify=None, no_file=False):
@@ -113,6 +156,7 @@ def main():
         {"title": "guarda cambios", "file": "b.spec.mjs",
          "tests": [{"expectedStatus": "passed", "results": [{"status": "failed"}, {"status": "passed"}]}]},
     ]}]}
+    dup["stats"] = stats_de(dup)
     code, out = run(dup, justify={"guarda cambios": "timing conocido"})
     assert code == 1, out
     #     …pero justificados por fichero::título sí
@@ -222,15 +266,21 @@ def _spec(title, tests, file="a.spec.ts"):
         for p, st in tests]}
 
 
+SIN_STATS = object()
+
+
 def _informe(specs, stats=None, describes=()):
-    """Informe con la forma del reporter json: suite de fichero y, dentro, los describes."""
+    """Informe con la forma del reporter json: suite de fichero y, dentro, los describes.
+    `stats=None` → el que emitiría Playwright; `SIN_STATS` → sin el bloque."""
     hoja = {"title": describes[-1] if describes else "a.spec.ts", "file": "a.spec.ts",
             "specs": specs}
     for d in reversed(describes[:-1]):
         hoja = {"title": d, "file": "a.spec.ts", "suites": [hoja]}
     raiz = ({"title": "a.spec.ts", "file": "a.spec.ts", "suites": [hoja]} if describes else hoja)
     data = {"suites": [raiz]}
-    if stats is not None:
+    if stats is None:
+        data["stats"] = stats_de(data)
+    elif stats is not SIN_STATS:
         data["stats"] = stats
     return data
 
@@ -284,11 +334,15 @@ def test_recuentos_por_test_stats_tipos_invalidos_con_diagnostico():
         assert data["verdict"] == "NO-VERDE" and "stats" in data["reason"], (stats, data)
 
 
-def test_recuentos_por_test_sin_stats_derivan_de_results_con_diagnostico():
-    code, out = run(_informe([_spec("login", [("chromium", ["passed"])])]))
-    data = json.loads(out)
-    assert code == 0 and data["verdict"] == "VERDE", data
-    assert "ausente" in data.get("stats", ""), data
+def test_recuentos_por_test_sin_stats_es_rojo_con_diagnostico():
+    """Fix1 de T-01 (gap 3, C2): sin `stats` el informe se rechaza (el reporter json de
+    Playwright siempre lo emite); NO-VERDE con diagnóstico, exit 1, sin traceback."""
+    for informe in (_informe([_spec("login", [("chromium", ["passed"])])], stats=SIN_STATS),
+                    {"suites": [], "errors": []}, {}):
+        code, out = run(informe)
+        data = json.loads(out)
+        assert code == 1 and data["verdict"] == "NO-VERDE", data
+        assert "stats ausente" in data.get("reason", ""), data
 
 
 def test_flaky_ambiguo_entre_proyectos_no_se_justifica_de_golpe():
@@ -341,3 +395,80 @@ def test_flaky_ambiguo_justificacion_que_casa_con_otra_ejecucion_no_flaky():
     assert code == 1, out
     code, out = run(res, justify={"a.spec.ts::login::mobile": "red lenta QA-7"})
     assert code == 0, out
+
+
+# --- fix1 de T-01 (revisión intento 1): regla exacta de Playwright y --repeat-each ---
+
+def test_stats_incoherente_no_salta_con_skipped_no_final_serial():
+    """Gap 1: modo serial con reintentos. A=[failed, passed] y B=[skipped, passed] (B no corrió
+    en el primer intento: didNotRun). Playwright emite flaky 1 y expected 1; el gate debe
+    darlos por coherentes y pedir justificación solo para A."""
+    serial = _informe([_spec("A", [("chromium", ["failed", "passed"])]),
+                       _spec("B", [("chromium", ["skipped", "passed"])])],
+                      stats={"expected": 1, "unexpected": 0, "flaky": 1, "skipped": 0},
+                      describes=("grupo",))
+    code, out = run(serial)
+    data = json.loads(out)
+    assert "stats_incoherente" not in data, data
+    assert data["counts"]["flaky"] == 1 and data["counts"]["passed"] == 1, data
+    assert data["flaky_sin_justificar"] == ["a.spec.ts::grupo::A::chromium"], data
+    assert code == 1, data
+    code, out = run(serial, justify={"a.spec.ts::grupo::A::chromium": "red lenta QA-1"})
+    data = json.loads(out)
+    assert code == 0 and data["verdict"] == "VERDE", data
+
+
+def test_stats_incoherente_regla_outcome_de_playwright_combinaciones():
+    """Cada combinación de `computeTestCaseOutcome` con el valor LITERAL que da Playwright
+    (no derivado del oráculo): el `stats` de un solo test con ese valor es coherente."""
+    casos = [
+        (["passed"], "passed", "expected"),
+        (["failed"], "passed", "unexpected"),
+        (["failed", "passed"], "passed", "flaky"),
+        (["skipped", "passed"], "passed", "expected"),      # didNotRun + pasado
+        (["skipped", "failed"], "passed", "unexpected"),    # didNotRun + fallo
+        (["failed", "skipped"], "passed", "unexpected"),    # fallo + didNotRun
+        (["skipped", "failed", "passed"], "passed", "flaky"),
+        (["skipped"], "passed", "skipped"),                 # solo didNotRun
+        (["skipped", "skipped"], "passed", "skipped"),
+        (["skipped"], "skipped", "skipped"),
+        (["failed", "skipped"], "skipped", "flaky"),        # el skipped esperado cuenta
+        (["passed", "skipped"], "skipped", "flaky"),
+        (["interrupted"], "passed", "skipped"),             # interrumpidos ignorados
+        (["failed", "interrupted"], "passed", "unexpected"),
+        (["passed", "interrupted"], "passed", "expected"),
+        (["timedOut", "failed"], "failed", "flaky"),        # test.fail()
+        (["failed"], "failed", "expected"),
+    ]
+    for statuses, exp, outcome in casos:
+        assert outcome_referencia(statuses, exp) == outcome, (statuses, exp)
+        stats = dict.fromkeys(("expected", "unexpected", "flaky", "skipped"), 0)
+        stats[outcome] = 1
+        res = {"suites": [{"title": "a.spec.ts", "file": "a.spec.ts", "specs": [
+            {"title": "t", "file": "a.spec.ts", "tests": [
+                {"projectName": "c", "expectedStatus": exp,
+                 "results": [{"status": s} for s in statuses]}]}]}], "stats": stats}
+        code, out = run(res)
+        data = json.loads(out)
+        assert "stats_incoherente" not in data, (statuses, exp, data)
+
+
+def test_flaky_ambiguo_repeat_each_misma_identidad_se_cubre_entera():
+    """Gap 4: con --repeat-each las repeticiones comparten identidad; una justificación para
+    esa identidad las cubre todas (es el mismo test), no sale ambigua frente a sí misma."""
+    rep = _informe([_spec("r", [("chromium", ["passed"]), ("chromium", ["failed", "passed"]),
+                                ("chromium", ["failed", "passed"])])])
+    code, out = run(rep, justify={"a.spec.ts::r::chromium": "timing conocido QA-3"})
+    data = json.loads(out)
+    assert code == 0 and data["verdict"] == "VERDE", data
+    assert "justificaciones_ambiguas" not in data, data
+    #     por título también: todas las ejecuciones son el mismo test
+    code, out = run(rep, justify={"r": "timing conocido QA-3"})
+    assert code == 0, out
+    #     pero si el alias casa además con OTRO test (otro proyecto), sí es ambigua
+    mixto = _informe([_spec("r", [("chromium", ["failed", "passed"]),
+                                  ("chromium", ["failed", "passed"]),
+                                  ("firefox", ["passed"])])])
+    code, out = run(mixto, justify={"r": "timing"})
+    data = json.loads(out)
+    assert code == 1 and "r" in data.get("justificaciones_ambiguas", {}), data
