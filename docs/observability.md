@@ -15,6 +15,13 @@ no hay journal, índice de sesión, progreso en vivo ni guardias; `/doctor` lo a
 arreglo (instalar node y reiniciar la sesión). El resto del plugin (comandos, agentes y
 scripts de las puertas) solo necesita Python.
 
+
+**Qué Python usa el launcher.** `CUSTOM_AGENTS_PYTHON`, si está definido, es el único
+intérprete que se prueba. Si no, recorre el `PATH` (solo entradas absolutas) y acepta un
+`python3`/`python` solo si es un fichero regular con permiso de ejecución; uno que aun así
+no arranca (intérprete del shebang ausente, imagen inválida) se descarta y prueba el
+siguiente. Sin ninguno válido, el hook avisa por stderr y termina en exit 0.
+
 El marcador de documentación pendiente (`.claude/.confluence-pending`) se crea
 directamente en el launcher Node para los tres runtimes, sin Python ni shell.
 Conserva los filtros de `docs/` y excluye `docs/security-scan/` y `docs/confluence/`.

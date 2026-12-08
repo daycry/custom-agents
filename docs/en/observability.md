@@ -15,6 +15,13 @@ but there is no journal, session index, live progress or guards; `/doctor` warns
 with its fix (install node and restart the session). The rest of the plugin (commands,
 agents and the gate scripts) only needs Python.
 
+
+**Which Python the launcher uses.** `CUSTOM_AGENTS_PYTHON`, when set, is the only
+interpreter tried. Otherwise the launcher walks `PATH` (absolute entries only) and accepts a
+`python3`/`python` only if it is a regular file with execute permission; one that still
+fails to start (missing shebang interpreter, invalid image) is skipped and the next one is
+tried. With no valid interpreter the hook warns on stderr and exits 0.
+
 The pending documentation marker (`.claude/.confluence-pending`) is created
 directly by the Node launcher for all three runtimes, without Python or a shell.
 It retains the `docs/` filter and excludes `docs/security-scan/` and `docs/confluence/`.

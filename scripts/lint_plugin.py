@@ -1610,9 +1610,16 @@ def _lint_eventos_hooks(root, hooks, errs, warns):
             errs.append(f"hooks/hooks.json: `{evento}` debe ser una lista de grupos")
             continue
         cmds = []
-        for g in grupos:
-            for h in (g.get("hooks", []) if isinstance(g, dict) else []):
-                if isinstance(h, dict) and h.get("type") == "command":
+        for n, g in enumerate(grupos, 1):
+            # T-09 (auditoria-astra): un grupo sin handlers no dispara nada y `hooks: null` rompía el
+            # linter; ambos son error con el evento y el grupo afectados.
+            handlers = g.get("hooks") if isinstance(g, dict) else None
+            if not (isinstance(handlers, list) and handlers and all(isinstance(h, dict) for h in handlers)):
+                errs.append(f"hooks/hooks.json [{evento}] grupo {n}: `hooks` debe ser una lista no vacía "
+                            f"de handlers (objetos)")
+                continue
+            for h in handlers:
+                if h.get("type") == "command":
                     # Exec form (`command: bash`, `args: [...]`, session-end-durable-capture T-03):
                     # la ruta del script vive en `args`, no en `command`; se escanean los dos.
                     # --8<-- hook_cmd_con_args (cmds desde command+args) — REPLICADO LITERAL en scripts/lint_plugin.py y en agent-kits/shared/doctor.py

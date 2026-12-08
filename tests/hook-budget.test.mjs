@@ -108,7 +108,7 @@ test('activity opt-in: the launcher checks it before discovering or spawning Pyt
   const main = src.slice(src.indexOf('async function main()'))
   const check = main.indexOf('activityEnabled(')
   assert.ok(check > 0, 'main must call activityEnabled')
-  assert.ok(check < main.indexOf('const py = python();'), 'opt-in check must precede Python discovery')
+  assert.ok(check < main.indexOf('interpreters('), 'opt-in check must precede Python discovery')   // T-09: discovery is interpreters()
   assert.ok(check < main.indexOf('spawn('), 'opt-in check must precede any spawn')
 })
 

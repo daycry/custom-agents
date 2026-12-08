@@ -655,14 +655,14 @@ RED: `tests/test_export_interop.py -k "marcador_de_la_nube or no_es_directorio"`
 
 - **Descripción**: `lint_plugin.py` acepta grupos de hooks inertes (`hooks: {}` y `hooks: []` no dan error) y lanza `TypeError` ante `hooks: null` (`:1614`); `hooks/run-hook.mjs` (`:263-273`) elige el primer `python3` existente del `PATH` sin comprobar el bit de ejecución y eclipsa a un intérprete válido posterior.
 - **Changelog**: El linter da un error claro ante grupos de hooks inválidos y el lanzador de hooks salta un Python no ejecutable.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4h · real —
-- **Tiempo IA (ejec.)**: est. 0.74h · real —
+- **Tiempo IA (ejec.)**: est. 0.74h · real 0.79h (medido: 113k tok de salida, 305k de caché creada, 10,93 €, clave `2026-11-24-auditoria-astra/T-09`, 25 min de reloj; 5 transcripts, 4 de subagente: puede incluir implementers paralelos)
 - **Supervisión**: est. 0.18h (≈25 % IA) · real —
 - **Previsión IA**: 380k in / 55k out tok · 2.41 €
 - **Dependencias**: T-12
 - **Tipo**: hooks
-- **Archivos**: `scripts/lint_plugin.py` (línea 1614), `tests/test_lint_plugin.py`, `hooks/run-hook.mjs` (líneas 263-273), `tests/hook-runtime.test.mjs`, `docs/observability.md`, `docs/en/observability.md`, `docs/agents/CONTRACTS.md` (fila del lanzador), `interop/**` (regenerado: `hooks/` tocados)
+- **Archivos**: `scripts/lint_plugin.py` (línea 1614), `tests/test_lint_plugin.py`, `hooks/run-hook.mjs` (líneas 263-273), `tests/hook-runtime.test.mjs`, `docs/observability.md`, `docs/en/observability.md`, `docs/agents/CONTRACTS.md` (fila del lanzador), `interop/**` (regenerado: `hooks/` tocados), `tests/hook-budget.test.mjs`, `tests/codex-plugin-state.test.mjs`, `tests/test_hook_network_egress.py` (nota: los tres fijan la forma del lanzador — marcador de descubrimiento `interpreters(`, `candidates` como generador, huella revisada del launcher)
 - **Runtimes**: `run-hook.mjs` lo usan los tres runtimes (Claude, Codex y el adaptador JS de OpenCode): se prueba con `--runtime` de cada uno y se regenera `interop/`. El caso de `python3` sin `x` solo es probable en POSIX (Linux).
 - **Verificación**:
   - `python -m pytest -q tests/test_lint_plugin.py -k "grupo_hooks_invalido"` → `passed` (rojo antes: `hooks: {}` sin error y `hooks: null` con `TypeError`)
@@ -671,19 +671,30 @@ RED: `tests/test_export_interop.py -k "marcador_de_la_nube or no_es_directorio"`
 
 **Criterios de aceptación**
 
-- [ ] Un grupo cuyo `hooks` no es una lista no vacía de handlers produce un error con el evento afectado, nunca un `TypeError`.
-- [ ] El lanzador descarta candidatos que no sean fichero regular con permiso de ejecución y prueba el siguiente ante un fallo de arranque.
-- [ ] Los hooks siguen informando y terminando en exit 0 (invariante de `CLAUDE.md`); sin Python válido degradan en silencio.
+- [x] Un grupo cuyo `hooks` no es una lista no vacía de handlers produce un error con el evento afectado, nunca un `TypeError`.
+- [x] El lanzador descarta candidatos que no sean fichero regular con permiso de ejecución y prueba el siguiente ante un fallo de arranque.
+- [x] Los hooks siguen informando y terminando en exit 0 (invariante de `CLAUDE.md`); sin Python válido degradan en silencio.
 
 **Subtareas**
 
 - [x] RED del linter con `{}`, `null` y lista vacía
 - [x] RED del lanzador con un `python3` sin `x` primero en `PATH`
-- [ ] Validación de tipos y mensaje
-- [ ] Selección de intérprete con reintento
-- [ ] Regenerar `interop/` y docs
+- [x] Validación de tipos y mensaje
+- [x] Selección de intérprete con reintento
+- [x] Regenerar `interop/` y docs
 
 **Notas**: Ambos Minor. Probar #20 en Linux (verificar en `python:3.11-slim` antes de push).
+- Decisión (linter): un grupo es válido solo si `hooks` es una lista no vacía de objetos; si no, un error `hooks/hooks.json [<evento>] grupo <n>` y el grupo se salta (también grupo no objeto y `hooks` ausente).
+- Decisión (lanzador): `candidates()` pasa a generador perezoso y filtra con `startable()` (fichero regular + `X_OK` en POSIX); `interpreters()` recorre override → `PATH` → `py.exe`. `launch()` alimenta stdin en el evento `spawn`, y un intérprete que no arranca (evento `error` antes de `spawn` o `spawn` que lanza) se reintenta con el siguiente sin consumir la entrada. `CUSTOM_AGENTS_PYTHON` sigue siendo el único candidato si está definido. Sin candidato: `Python unavailable` + guard `interpreter-missing`; con candidatos que no arrancan: `could not start` + guard `start-failed` (el diagnóstico previo de un override roto). Presupuestos de `childBudgetMs` intactos; el camino feliz hace menos `stat` que antes (para en el primer candidato).
+- `docs/agents/CONTRACTS.md` no tiene fila propia del lanzador (solo E61, de actividad): sin cambio. `export-interop.py` no copia `run-hook.mjs`: la regeneración no cambia `interop/` y no requiere tocar el script (T-07).
+- Fuera de alcance, para deuda: `agent-kits/shared/doctor.py:375` y `:2695` repiten `g.get("hooks", [])` y lanzan el mismo `TypeError` con `hooks: null`.
+
+- **Evidencia** (RED `efcd1a5`, GREEN en el commit «T-09 … GREEN» que lo sigue, 2026-12-08, salida real de la `Verificación`):
+  - `python -m pytest -q tests/test_lint_plugin.py -k "grupo_hooks_invalido"` → `2 passed, 12 deselected in 2.80s`; `tests/test_lint_plugin.py` completo → `14 passed`.
+  - `node --test --test-name-pattern="python no ejecutable" tests/hook-runtime.test.mjs` → `pass 2, fail 0` en Windows (variantes directorio e imagen inválida; la de `python3` sin `x` corre solo en POSIX: pendiente de Linux).
+  - `node --test --test-concurrency=1` de `hook-runtime`, `opencode-plugin`, `session-end-budget`, `hook-budget`, `codex-plugin-state`, `hook-guard-{failclosed,delivery,prefilter}`, `hook-post-preflight`, `hook-docs-marker` → `tests 299, pass 297, fail 0, skipped 2`.
+  - `pytest -n 2` de `test_hook_launcher_security`, `test_hook_processes`, `test_hooks_config`, `test_export_interop`, `test_hook_network_egress`, `test_docs_pending_marker_is_scoped_to_project_docs`, `test_plugin_root_resolution`, `test_native_role_context`, `test_native_guardrail_dispatch`, `test_native_prefilter_parity` → verdes (300 passed, 1 skipped; la huella del launcher en `test_hook_network_egress` → `91 passed` tras revisarla); `test_hooks_shell` + `test_bench_hooks` → `112 passed`; `test_docs_alignment_with_code_and_shipped_paths` + `test_session_context` → `75 passed`.
+  - `python scripts/export-interop.py --check` → `84 ficheros al día`; `python scripts/lint_plugin.py` → `0 errores · 16 avisos` (los mismos). `installer.test.mjs` no ejecutado aquí (Linux).
 
 RED: `tests/test_lint_plugin.py -k grupo_hooks` falló con AssertionError: `('objeto', [])` (hooks:{} sin error) y la salida del linter con `hooks: null` trae `Traceback` (TypeError); `tests/hook-runtime.test.mjs --test-name-pattern="python no ejecutable"` falló con AssertionError en Windows: stderr `spawn …/directory/python3.exe ENOENT` + `hook failed (-4058)` en vez de pasar al intérprete válido siguiente; 3 failed, 2 passed · 2026-12-08.
 

@@ -1,6 +1,6 @@
 // Shared launcher for Claude Code, Codex and OpenCode. No shell interprets the payload.
 import { spawn, spawnSync } from 'node:child_process';
-import { constants, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync } from 'node:fs';
+import { accessSync, constants, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { dirname, delimiter, join, resolve, relative, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,6 +42,7 @@ function cleanupConfirmationMs(runtime, guard, uptimeMs) {
   return Math.max(250, Math.min(10000, OPENCODE_CATALOG_MS - 1000 - uptimeMs));
 }
 // child-budget:end
+const START_FAILED = Symbol('start-failed');   // launch(): the interpreter never started (T-09)
 const JOB_EMPTY = 1 << 24;   // hooks/runtime-supervisor.py JOB_EMPTY (H-29): the job holds no other process
 
 // activity-optin:start — agent-activity shortcut (panel-redesign T-46, design O5). Without
@@ -259,28 +260,47 @@ function absolutePathEntry(dir) {
   return windows ? /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(dir) : isAbsolute(dir);
 }
 
-function candidates(names) {
-  return (env.PATH || env.Path || '').split(delimiter).map(dir => dir.trim().replace(/^"|"$/g, ''))
-    .filter(dir => dir && absolutePathEntry(dir)).flatMap(dir =>
-    names.map(name => join(dir, name))).filter(path =>
-      existsSync(path) && (!windows || !/[/\\](WindowsApps|System32)[/\\]/i.test(path)));
+// T-09 (auditoria-astra): only a regular file the user may execute (POSIX execute bit) is a
+// candidate; a directory or a `python3` without `x` earlier in PATH no longer eclipses a valid one.
+function startable(path) {
+  try {
+    if (!statSync(path).isFile()) return false;
+    if (!windows) accessSync(path, constants.X_OK);
+    return true;
+  } catch { return false; }
 }
 
-function python() {
-  const override = env.CUSTOM_AGENTS_PYTHON;
-  if (override) return { command: override, args: [] };
-  const found = candidates(windows ? ['python3.exe', 'python.exe'] : ['python3', 'python'])[0];
-  if (found) return { command: found, args: [] };
+// Lazy: the usual case stops at the first PATH entry that holds the program.
+function* candidates(names) {
+  for (const raw of (env.PATH || env.Path || '').split(delimiter)) {
+    const dir = raw.trim().replace(/^"|"$/g, '');
+    if (!dir || !absolutePathEntry(dir)) continue;
+    for (const name of names) {
+      const path = join(dir, name);
+      if ((!windows || !/[/\\](WindowsApps|System32)[/\\]/i.test(path)) && startable(path)) yield path;
+    }
+  }
+}
+
+function first(iterable) {
+  for (const value of iterable) return value;
+  return undefined;
+}
+
+// Interpreters in preference order. An explicit CUSTOM_AGENTS_PYTHON is the only one tried; otherwise
+// main() moves on to the next one when a candidate fails to start (T-09).
+function* interpreters(override) {
+  if (override) { yield { command: override, args: [] }; return; }
+  for (const command of candidates(windows ? ['python3.exe', 'python.exe'] : ['python3', 'python'])) yield { command, args: [] };
   if (windows) {
-    const launcher = candidates(['py.exe'])[0];
+    const launcher = first(candidates(['py.exe']));
     if (launcher) {
       const result = spawnSync(launcher, ['-3', '-c', 'import sys;print(sys.executable)'],
         { encoding: 'utf8', timeout: 500, windowsHide: true });
       const executable = result.stdout?.trim();
-      if (result.status === 0 && executable && existsSync(executable)) return { command: executable, args: [] };
+      if (result.status === 0 && executable && existsSync(executable)) yield { command: executable, args: [] };
     }
   }
-  return null;
 }
 
 function postPaths(payload) {
@@ -414,53 +434,73 @@ async function main() {
       // Other hooks (and the ledger half of post-edit) retain their existing conservative fallback.
     }
   }
-  const py = python();
-  if (!py) { warn('Python unavailable; hook skipped'); if (guard) emitGuard(null, 'interpreter-missing'); return; }
-  let command, args;
-  // Capture and native guards use contained Python without shell startup.
-  // T-14: SubagentStop (H-30) and the prompt capture (H-31) also run in one contained Python.
-  if (guard || activity || hook === 'session-journal.sh' || hook === 'user-prompt-capture.sh' || ledgerHook
-      || hook === 'session-context.sh' || hook === 'subagent-progress.sh') {
-    command = py.command;
-    args = activity
-      ? [...py.args, '-I', '-S', ...(!windows ? ['-X', 'utf8', '-B'] : []), join(root, 'agent-kits', 'shared', 'agent-activity-store.py'),
-        '--runtime', runtime.slice('--runtime='.length), '--root', env.CLAUDE_PROJECT_DIR || process.cwd()]
-      : ledgerHook
-      ? [...py.args, '-I', '-S', join(here, 'ledger-post.py')]
-      : hook === 'session-context.sh'
-      ? [...py.args, '-I', '-S', join(here, 'session-context.py'), runtime]
-      : hook === 'subagent-progress.sh'
-      ? [...py.args, '-I', '-S', join(here, 'subagent-progress.py')]
-      : guard
-      ? [...py.args, '-I', '-S', join(root, 'agent-kits', 'shared', 'native-guardrail.py'),
-        '--runtime', runtime.slice('--runtime='.length), '--output', 'structured']
-      : hook === 'session-journal.sh'
-      ? [...py.args, '-I', '-S', join(root, 'agent-kits', 'shared', 'journal-capture.py')]
-      : [...py.args, '-I', '-S', join(root, 'agent-kits', 'shared', 'journal-prompt.py')];
-    if (guard) args.push('--project-dir', env.CLAUDE_PROJECT_DIR || process.cwd());
-    else if (activity) { /* The activity root is explicit above. */ }
-    else if (env.CLAUDE_PROJECT_DIR) args.push('--root', env.CLAUDE_PROJECT_DIR);
-  } else {
-    command = windows ? candidates(['bash.exe'])[0] : 'bash';
-    if (!command) { warn('Git Bash unavailable; hook skipped'); return; }
-    env.CUSTOM_AGENTS_PYTHON = windows ? py.command.replaceAll('\\', '/') : py.command;
-    if (windows) {
-      env.CLAUDE_PLUGIN_ROOT = root.replaceAll('\\', '/');
-      if (env.CLAUDE_PROJECT_DIR) env.CLAUDE_PROJECT_DIR = env.CLAUDE_PROJECT_DIR.replaceAll('\\', '/');
+  // Builds the child invocation for one interpreter; null when Git Bash is missing (Windows).
+  const invocation = py => {
+    let command, args;
+    // Capture and native guards use contained Python without shell startup.
+    // T-14: SubagentStop (H-30) and the prompt capture (H-31) also run in one contained Python.
+    if (guard || activity || hook === 'session-journal.sh' || hook === 'user-prompt-capture.sh' || ledgerHook
+        || hook === 'session-context.sh' || hook === 'subagent-progress.sh') {
+      command = py.command;
+      args = activity
+        ? [...py.args, '-I', '-S', ...(!windows ? ['-X', 'utf8', '-B'] : []), join(root, 'agent-kits', 'shared', 'agent-activity-store.py'),
+          '--runtime', runtime.slice('--runtime='.length), '--root', env.CLAUDE_PROJECT_DIR || process.cwd()]
+        : ledgerHook
+        ? [...py.args, '-I', '-S', join(here, 'ledger-post.py')]
+        : hook === 'session-context.sh'
+        ? [...py.args, '-I', '-S', join(here, 'session-context.py'), runtime]
+        : hook === 'subagent-progress.sh'
+        ? [...py.args, '-I', '-S', join(here, 'subagent-progress.py')]
+        : guard
+        ? [...py.args, '-I', '-S', join(root, 'agent-kits', 'shared', 'native-guardrail.py'),
+          '--runtime', runtime.slice('--runtime='.length), '--output', 'structured']
+        : hook === 'session-journal.sh'
+        ? [...py.args, '-I', '-S', join(root, 'agent-kits', 'shared', 'journal-capture.py')]
+        : [...py.args, '-I', '-S', join(root, 'agent-kits', 'shared', 'journal-prompt.py')];
+      if (guard) args.push('--project-dir', env.CLAUDE_PROJECT_DIR || process.cwd());
+      else if (activity) { /* The activity root is explicit above. */ }
+      else if (env.CLAUDE_PROJECT_DIR) args.push('--root', env.CLAUDE_PROJECT_DIR);
+    } else {
+      command = windows ? first(candidates(['bash.exe'])) : 'bash';
+      if (!command) return null;
+      env.CUSTOM_AGENTS_PYTHON = windows ? py.command.replaceAll('\\', '/') : py.command;
+      if (windows) {
+        env.CLAUDE_PLUGIN_ROOT = root.replaceAll('\\', '/');
+        if (env.CLAUDE_PROJECT_DIR) env.CLAUDE_PROJECT_DIR = env.CLAUDE_PROJECT_DIR.replaceAll('\\', '/');
+      }
+      args = [join(here, 'runtime-entry.sh'), hook];
+      if (hook === 'session-context.sh') args.push(runtime);
     }
-    args = [join(here, 'runtime-entry.sh'), hook];
-    if (hook === 'session-context.sh') args.push(runtime);
+    if (windows) {
+      const mode = guard || activity || ledgerHook || ['session-journal.sh', 'user-prompt-capture.sh', 'session-context.sh',
+        'subagent-progress.sh'].includes(hook) ? 'python' : 'exec';
+      args = [...py.args, '-I', '-S', ...(activity ? ['-X', 'utf8', '-B'] : []), join(here, 'runtime-supervisor.py'), 'run', String(process.pid), mode, command, ...args];
+      command = py.command;
+    }
+    return { command, args };
+  };
+  let tried = 0;
+  for (const py of interpreters(env.CUSTOM_AGENTS_PYTHON)) {
+    const call = invocation(py);
+    if (!call) { warn('Git Bash unavailable; hook skipped'); return; }
+    // Only an interpreter that never started is retried; a missing Bash is not a Python problem.
+    if (await launch(py, call.command, call.args, call.command === py.command) !== START_FAILED) return;
+    tried += 1;
   }
-  if (windows) {
-    const mode = guard || activity || ledgerHook || ['session-journal.sh', 'user-prompt-capture.sh', 'session-context.sh',
-      'subagent-progress.sh'].includes(hook) ? 'python' : 'exec';
-    args = [...py.args, '-I', '-S', ...(activity ? ['-X', 'utf8', '-B'] : []), join(here, 'runtime-supervisor.py'), 'run', String(process.pid), mode, command, ...args];
-    command = py.command;
-  }
-  await new Promise(resolve => {
+  if (!tried) { warn('Python unavailable; hook skipped'); if (guard) emitGuard(null, 'interpreter-missing'); }
+  else { warn(guard ? 'role guard could not start' : 'Python could not start; hook skipped'); if (guard) emitGuard(null, 'start-failed'); }
+
+  function launch(py, command, args, retryable) { return new Promise(resolve => {
     const inheritedGroup = !windows && runtime === '--runtime=opencode' && env.CUSTOM_AGENTS_HOOK_OWN_GROUP === '1';
-    const child = spawn(command, args, { env, windowsHide: true, detached: !windows && !inheritedGroup, stdio: ['pipe', 'pipe', 'pipe'] });
-    let timedOut = false, jobHandle, stopping, supervisionFailed = false, outputOverflow = false;
+    let child;
+    try {
+      child = spawn(command, args, { env, windowsHide: true, detached: !windows && !inheritedGroup, stdio: ['pipe', 'pipe', 'pipe'] });
+    } catch (error) {
+      // Some start failures (an invalid image on Windows) throw instead of emitting `error`.
+      if (retryable) { resolve(START_FAILED); return; }
+      throw error;
+    }
+    let timedOut = false, jobHandle, stopping, supervisionFailed = false, outputOverflow = false, spawned = false, startFailed = false;
     const abandon = () => {
       child.kill('SIGKILL');
       child.stdout.destroy(); child.stderr.destroy(); child.stdin.destroy();
@@ -536,9 +576,15 @@ async function main() {
     } else if (guard || activity) child.stderr.resume();
     else child.stderr.pipe(process.stderr);
     child.stdin.on('error', () => {});
-    if (post || guard) child.stdin.end(input, 'utf8');
-    else process.stdin.pipe(child.stdin);
-    child.on('error', error => { warn(guard ? 'role guard could not start' : error.message);
+    // stdin is fed once the child exists, so a failed start consumes none of the payload.
+    child.on('spawn', () => {
+      spawned = true;
+      if (post || guard) child.stdin.end(input, 'utf8');
+      else process.stdin.pipe(child.stdin);
+    });
+    child.on('error', error => {
+      if (!spawned && retryable) { startFailed = true; clearTimeout(timer); resolve(START_FAILED); return; }
+      warn(guard ? 'role guard could not start' : error.message);
       if (guard) emitGuard(null, 'start-failed'); clearTimeout(timer); resolve(); });
     child.on('exit', code => {
       clearTimeout(timer);
@@ -551,6 +597,7 @@ async function main() {
       void stop();
     });
     child.on('close', async code => {
+      if (startFailed) return;
       await stopping;
       if (windows && Number.isInteger(code) && code >= JOB_EMPTY && code < JOB_EMPTY + 256) code -= JOB_EMPTY;
       if (guard) {
@@ -578,7 +625,7 @@ async function main() {
       else if (code) warn(`hook failed (${code})`);
       clearTimeout(timer); resolve();
     });
-  });
+  }); }
 }
 
 main().catch(error => {
