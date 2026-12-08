@@ -49,9 +49,9 @@ changelog: Fixed
 | Fase 1 — Puertas que aprueban lo que no deben | 3 | 3 | 100.0% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
 | Fase 2 — Alcance y rendimiento de la consola | 2 | 2 | 100.0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
 | Fase 3 — Pérdida de datos y privacidad | 2 | 2 | 100.0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
-| Fase 4 — Idempotencia, publicación y resto de Minor | 4 | 5 | 80.0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
+| Fase 4 — Idempotencia, publicación y resto de Minor | 5 | 5 | 100.0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
 | Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
-| **TOTAL** | **12** | **14** | **85.7%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
+| **TOTAL** | **13** | **14** | **92.9%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
 > Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
 
@@ -547,7 +547,7 @@ RED fix1: `agent-kits/shared/test_journal.py -k "heredada or journal_apagado or 
 
 ## Fase 4 — Idempotencia, publicación y resto de Minor
 
-**Estado**: en-revision · **Estimado**: 23h · **Real**: — · **Coste est.**: 1164.48 € · **Tokens est.**: 2595k
+**Estado**: completado · **Estimado**: 23h · **Real**: — · **Coste est.**: 1164.48 € · **Tokens est.**: 2595k
 
 RED: `agent-kits/shared/test_journal.py::test_la_documentacion_avisa_de_que_apagar_el_journal_no_es_una_pausa` falló contra los docs de HEAD en afa41e3 · 2026-12-08 (fix2 del orquestador, revisión intento 2, gap 1; GREEN `cc02fb9`).
 
@@ -787,7 +787,8 @@ RED: `skills/jira-sync/scripts/test_jira_flow.py -k "con_bom or documenta_los_ca
 
 - **Descripción**: Dos sesiones sobre tareas distintas del mismo checkout comparten ventana en `usage-meter.py` y ambas se imputan los eventos de las dos, publicándose como `medido`. En Codex (`:825-880`) se leen todos los `nearby` del mismo `cwd` y `CODEX_THREAD_ID` solo fuerza a incluir el activo; OpenCode (`:883-915`) suma todas las sesiones del directorio; `_procedencia` (`:1105-1113`) nunca marca `parcial` con varias sesiones. Con `CODEX_THREAD_ID` debe contar solo esa sesión (y sus subagentes); si hay varias sesiones sin identidad, atribuir por proyecto y marcar la cobertura como parcial, también para OpenCode. El residuo de sesiones antiguas reanudadas (#16) ya lo corrigió `plugin-audit-2` T-40.
 - **Changelog**: La medición de tokens ya no atribuye a una tarea los eventos de otra sesión simultánea y avisa cuando solo puede atribuir por proyecto.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.08h · real 0.25h (medido: 51k tok de salida, 81k de caché creada, 2,80 €, clave `2026-11-24-auditoria-astra/T-11`, 18 min de reloj; `tokens_atribucion: agente`, 1 transcript de subagente — medido ya con la atribución de esta tarea: excluye al implementer paralelo de T-09 y al orquestador) + fix1 0.19h (medido: 35k tok de salida, 65k de caché creada, 1,83 €, clave `2026-11-24-auditoria-astra/T-11-fix1`; `tokens_atribucion: agente`, `completa`, 1 transcript de subagente, cerrado con el código del fix1) = 0.44h
 - **Supervisión**: est. 0.27h (≈25 % IA) · real —
@@ -853,20 +854,22 @@ RED: `agent-kits/shared/test_usage_meter_runtimes.py (fix1, commit 39d6c70)` fal
 
 ## Fase 5 — Resolución de kits
 
-**Estado**: borrador · **Estimado**: 12h · **Real**: — · **Coste est.**: 608.83 € · **Tokens est.**: 1600k
+**Estado**: en-revision · **Estimado**: 12h · **Real**: — · **Coste est.**: 608.83 € · **Tokens est.**: 1600k
+
+RED: `agent-kits/shared/test_usage_meter_runtimes.py -k "una_sola_orden or otra_clave_seguido"` falló con 4 AssertionError en e5873c3 · 2026-12-08 (fix2 del orquestador, revisión intento 2, gap B1; GREEN en el commit siguiente: 237 passed con egress).
 
 ### T-10 — Resolución de kits: un único preámbulo que respete `SHAREDKIT` (hallazgo 21)
 
 - **Descripción**: `quick-implement` propaga `SHAREDKIT` al subagente pero su propia receta (`skills/quick-implement/SKILL.md:21`) resuelve `CLAUDE_PLUGIN_ROOT` → `$PWD` → `find`, sin `SHAREDKIT`: con el bundle en un directorio personalizado y sin `CLAUDE_PLUGIN_ROOT` declara instalación parcial y detiene el ciclo. El problema es sistémico: solo los agentes llevan `case "$SHAREDKIT"`; **33 recetas** resuelven sin él (inventario del 2026-12-08): 9 comandos (`dev-cycle`, `doctor`, `pm-backlog`, `pm-cycle`, `retro`, `roadmap-brief`, `roadmap-status`, `setup`, `work-resume`), 20 skills o referencias (`adversarial-review`, `api-contract`, `changelog-sync`, `code-health`, `debug-root-cause`, `dependency-upgrade`, `knowledge-services`, `quick-implement`, `roadmap-dashboard`, `tdd`, `to-pdf`, `unit-tests`, tres referencias de `confluence-publish`, cuatro de `jira-sync` y una de `project-extensions`) y 4 ficheros de `agent-kits/` (`agent-kits/dev-cycle/references/phase3-subagents.md`, `agent-kits/evaluator/references/code-health.md`, `agent-kits/shared/README.md`, `agent-kits/shared/knowledge-check-governed.md`). Hay que fijar un preámbulo único `CLAUDE_PLUGIN_ROOT` → `SHAREDKIT` → `find` en las raíces, aplicarlo a todas y vigilarlo con un test.
 - **Changelog**: Las recetas del plugin resuelven sus kits desde `SHAREDKIT` cuando está definido, sin declarar una instalación parcial.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 12h · real —
-- **Tiempo IA (ejec.)**: est. 2.74h · real —
+- **Tiempo IA (ejec.)**: est. 2.74h · real 0.50h (medido: 80k tok de salida, 185k de caché creada, 16,4M de caché leída, 5,34 €, clave `2026-11-24-auditoria-astra/T-10`, 32 min de reloj; atribución `agente`, cobertura completa)
 - **Supervisión**: est. 0.69h (≈25 % IA) · real —
 - **Previsión IA**: 1400k in / 200k out tok · 8.83 €
 - **Dependencias**: T-12
 - **Tipo**: docs
-- **Archivos**: `agent-kits/shared/kit-resolution.md` (nuevo, fuente única del preámbulo), `commands/dev-cycle.md`, `commands/doctor.md`, `commands/pm-backlog.md`, `commands/pm-cycle.md`, `commands/retro.md`, `commands/roadmap-brief.md`, `commands/roadmap-status.md`, `commands/setup.md`, `commands/work-resume.md`, `skills/adversarial-review/SKILL.md`, `skills/api-contract/SKILL.md`, `skills/changelog-sync/SKILL.md`, `skills/code-health/SKILL.md`, `skills/debug-root-cause/SKILL.md`, `skills/dependency-upgrade/SKILL.md`, `skills/knowledge-services/SKILL.md`, `skills/quick-implement/SKILL.md`, `skills/roadmap-dashboard/SKILL.md`, `skills/tdd/SKILL.md`, `skills/to-pdf/SKILL.md`, `skills/unit-tests/SKILL.md`, `skills/confluence-publish/references/{publish-and-sync,pull,wizard}.md`, `skills/jira-sync/references/{create-and-writeback,destination-and-types,progress-sync,review-publish}.md`, `skills/project-extensions/references/verify-inventory.md`, `agent-kits/dev-cycle/references/phase3-subagents.md`, `agent-kits/evaluator/references/code-health.md`, `agent-kits/shared/README.md`, `agent-kits/shared/knowledge-check-governed.md`, `tests/test_plugin_root_resolution.py`, `docs/CONVENTIONS.md` (regla 5), `docs/en/CONVENTIONS.md`, `docs/agents/CONTRACTS.md`, `docs/TOKEN-EFFICIENCY.md`, `docs/en/TOKEN-EFFICIENCY.md`, `evals/cases/**`, `interop/**` (regenerado: `commands/` tocados)
+- **Archivos**: `agent-kits/shared/kit-resolution.md` (nuevo, fuente única del preámbulo), `commands/dev-cycle.md`, `commands/doctor.md`, `commands/pm-backlog.md`, `commands/pm-cycle.md`, `commands/retro.md`, `commands/roadmap-brief.md`, `commands/roadmap-status.md`, `commands/setup.md`, `commands/work-resume.md`, `skills/adversarial-review/SKILL.md`, `skills/api-contract/SKILL.md`, `skills/changelog-sync/SKILL.md`, `skills/code-health/SKILL.md`, `skills/debug-root-cause/SKILL.md`, `skills/dependency-upgrade/SKILL.md`, `skills/knowledge-services/SKILL.md`, `skills/quick-implement/SKILL.md`, `skills/roadmap-dashboard/SKILL.md`, `skills/tdd/SKILL.md`, `skills/to-pdf/SKILL.md`, `skills/unit-tests/SKILL.md`, `skills/confluence-publish/references/{publish-and-sync,pull,wizard}.md`, `skills/jira-sync/references/{create-and-writeback,destination-and-types,progress-sync,review-publish}.md`, `skills/project-extensions/references/verify-inventory.md`, `agent-kits/dev-cycle/references/phase3-subagents.md`, `agent-kits/evaluator/references/code-health.md`, `agent-kits/shared/README.md`, `agent-kits/shared/knowledge-check-governed.md`, `tests/test_plugin_root_resolution.py`, `docs/CONVENTIONS.md` (regla 5), `docs/en/CONVENTIONS.md`, `docs/agents/CONTRACTS.md`, `docs/TOKEN-EFFICIENCY.md`, `docs/en/TOKEN-EFFICIENCY.md`, `evals/cases/**`, `interop/**` (regenerado: `commands/` tocados), `agents/{analyst,architect,documenter,evaluator,implementer,knowledge-curator,nemesis,planner,qa,reviewer}.md` y `agent-kits/shared/capability-check.md` (nota T-10: pasan a la forma corta del preámbulo único, −41 caracteres cada uno; sin ellos habría dos preámbulos), `tests/test_recipe_once.py` (nota T-10: la consulta de `$SHAREDKIT` del preámbulo no cuenta como uso de la variable)
 - **Runtimes**: Tarea transversal a los tres runtimes: el orden `CLAUDE_PLUGIN_ROOT` → `SHAREDKIT` → `find` en las seis raíces (`.claude`/`.codex`/`.opencode`, proyecto y usuario) debe valer en cada uno; `test_plugin_root_resolution.py` se amplía con un caso por runtime. Regenerar `interop/` y pasar las puertas de tokens: la fuente única evita crecer el texto repetido.
 - **Verificación**:
   - `python -m pytest -q tests/test_plugin_root_resolution.py -k "sharedkit_antes_de_find"` → `passed` (rojo antes: la receta de `quick-implement` sin `CLAUDE_PLUGIN_ROOT` ni raíces convencionales falla)
@@ -874,20 +877,38 @@ RED: `agent-kits/shared/test_usage_meter_runtimes.py (fix1, commit 39d6c70)` fal
   - `git grep -lE 'maxdepth [0-9]+ -path' -- commands skills agent-kits | xargs grep -L 'SHAREDKIT'` → vacío (o solo la lista blanca del test)
   - puertas de runtimes y de tokens (cabecera) → verde: la vía rápida no pierde su margen ≥ 6.000 y `--diet-check` sin párrafos perdidos
 
+
+RED: `python -m pytest -q tests/test_plugin_root_resolution.py -k "sharedkit or preambulo"` (commit 99ce89e) falló con AssertionError: 9 failed (falta `kit-resolution.md`; `quick-implement` deja `DEVCYCLE` vacío con el bundle fuera de las raíces; cada receta del inventario, el comando de cada runtime y la receta PowerShell eligen la caché 10.1.0 del `find` en vez del kit inyectado) · 2026-12-08.
+
+- Decisión (forma del preámbulo): `case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac;` en vez de la de los agentes (`[ -z "$R" ] && [ -f "$SHAREDKIT/${M##*/}" ] && …`). Misma semántica: solo sin raíz y solo absoluto (gap 10 de T-19); el marcador lo comprueba el `[ -f "$R/$M" ]` que sigue, y un `SHAREDKIT` inválido cae al `find`. Son 65 caracteres por receta en vez de 106; los 10 agentes y `capability-check.md` pasan a ella para que haya un único preámbulo (−41 cada uno).
+- Decisión (variante de desarrollo): la consulta va antes de `[ -f "$PWD/$M" ] && R="$PWD"`, así que en el repo del plugin sigue ganando la copia de trabajo (`test_en_el_propio_repo_gana_la_copia_de_trabajo`).
+- Decisión (tamaño): seis recetas repetidas en la misma skill o referencia se funden (`adversarial-review`, `tdd`, `dependency-upgrade`: dos en una; `publish-and-sync.md`: tres en una al inicio de «Publicar»; `pull.md`: dos en una, con el aviso de que las variables no sobreviven entre llamadas de Bash), el README del kit cita el fragmento en vez de copiarlo (sigue en el inventario como puntero; el test lo comprueba) y las introducciones que reexplicaban la regla 5 pasan a una línea que cita `kit-resolution.md`. `context-footprint.py` sobre las 33 piezas: 311.976 → 311.925 caracteres (−51; +244 en las de entrada, −295 en las referencias). El fragmento (3.371) solo se lee para escribir o revisar una receta.
+- Decisión (PowerShell): la receta de `/dev-cycle` añade `if (!$R -and $SHAREDKIT -match '^(/|\w:)') { $R = Split-Path (Split-Path $SHAREDKIT) }` tras la variante de desarrollo; la línea siguiente ya descarta una raíz sin marcador.
+- Decisión (evals): no hay pieza nueva (el fragmento no es skill ni comando), así que no hay casos de activación que añadir.
+- Nota (`--diet-check` HEAD): los únicos «párrafos perdidos» de las 12 skills son las líneas de receta reescritas y dos introducciones sustituidas por la cita del fragmento (`knowledge-services`, `roadmap-dashboard`); su contenido (seis raíces, nada de rutas fijas) vive en `kit-resolution.md`.
+- **Evidencia** (RED `99ce89e`, GREEN `a040c4f`, 2026-12-08, Windows, salida real de la `Verificación`):
+  - `python -m pytest -q tests/test_plugin_root_resolution.py -k "sharedkit_antes_de_find"` → `8 passed, 20 deselected in 20.27s` (exit 0; incluye los 3 de PowerShell, ejecutados con `pwsh`).
+  - `python -m pytest -q tests/test_plugin_root_resolution.py tests/test_export_interop.py` (con las 3 suites nativas de la puerta de runtimes) → `169 passed, 1 skipped in 169.59s` (exit 0).
+  - `git grep -lE 'maxdepth [0-9]+ -path' -- commands skills agent-kits | xargs grep -L 'SHAREDKIT'` → vacío.
+  - `python scripts/export-interop.py --check` → `84 ficheros al día`.
+  - Tokens: `test_context_footprint.py`, `test_source_snapshot.py`, `test_skill_size.py`, `test_outbox_red_line_and_published_figures.py`, `test_repo_rules_out_of_agents.py`, `test_recipe_once.py`, `test_quick_path_gates.py`, `test_export_skills.py` → verdes (`355 passed, 2 skipped` en la tanda, y `7 passed` en la de cifras tras actualizar TOKEN-EFFICIENCY ES/EN). Vía rápida: ahorro 7.710 (≥ 6.000); `agents/evaluator.md` 14.990 caracteres; `skills/adversarial-review/SKILL.md` 17.103 (193 líneas).
+  - `node --test tests/opencode-plugin.test.mjs tests/codex-native-install.test.mjs tests/installer.test.mjs tests/hook-runtime.test.mjs` → en Windows, juntos, no terminan en 580 s (exit 124); por separado `opencode-plugin` y `codex-native-install` → exit 0. `installer` y `hook-runtime` quedan para Linux (T-10 no toca `.mjs`, `install/` ni `hooks/`).
+  - `python scripts/lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` (los mismos 16); `python evals/check.py` → `0 errores`.
+
 **Criterios de aceptación**
 
-- [ ] Existe una fuente única del preámbulo; cada receta la referencia con una línea, no la copia entera.
-- [ ] Con `SHAREDKIT` válido y sin `CLAUDE_PLUGIN_ROOT` ni copia en las raíces, las recetas resuelven el comando desde el kit inyectado.
-- [ ] El test enumera las 33 recetas del inventario y falla si una receta nueva resuelve sin el preámbulo.
-- [ ] Los tres runtimes conservan sus raíces; el tamaño de las piezas tocadas no aumenta de forma neta (medido con `agent-kits/shared/context-footprint.py`: tamaño de fichero, no consumo facturado).
+- [x] Existe una fuente única del preámbulo; cada receta la referencia con una línea, no la copia entera.
+- [x] Con `SHAREDKIT` válido y sin `CLAUDE_PLUGIN_ROOT` ni copia en las raíces, las recetas resuelven el comando desde el kit inyectado.
+- [x] El test enumera las 33 recetas del inventario y falla si una receta nueva resuelve sin el preámbulo.
+- [x] Los tres runtimes conservan sus raíces; el tamaño de las piezas tocadas no aumenta de forma neta (medido con `agent-kits/shared/context-footprint.py`: tamaño de fichero, no consumo facturado).
 
 **Subtareas**
 
-- [ ] RED: el caso `SHAREDKIT`-solo para `quick-implement`
-- [ ] Redactar `agent-kits/shared/kit-resolution.md`
-- [ ] Sustitución mínima en las 33 recetas (comandos, skills y referencias, `agent-kits/`)
-- [ ] Ampliar el test y los casos de `evals/`
-- [ ] Regenerar `interop/` y medir tokens
+- [x] RED: el caso `SHAREDKIT`-solo para `quick-implement`
+- [x] Redactar `agent-kits/shared/kit-resolution.md`
+- [x] Sustitución mínima en las 33 recetas (comandos, skills y referencias, `agent-kits/`)
+- [x] Ampliar el test y los casos de `evals/`
+- [x] Regenerar `interop/` y medir tokens
 
 **Notas**: Grado reajustado: Minor (sistémico). Va al final porque toca 9 comandos y 20 skills que otras tareas también editan (`adversarial-review`, `jira-sync`, `knowledge-services`). Patrón a reflejar: el `case "$SHAREDKIT"` de los agentes (p. ej. `agents/planner.md`). Inventario de 2026-12-08 con `git grep -lE 'maxdepth [0-9]+ -path'` sin `case "$SHAREDKIT"`; antes se estimaban 17. Si el revisor lo pide, se parte por comandos / skills.
 
@@ -1415,10 +1436,45 @@ Resultado: 0 Critical, 2 Important, 5 Minor.
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | Cuando el dueño de la ventana es la sesión principal, cuenta toda su carpeta como `completa` sin comprobar subagentes solapados. El orquestador que lanza `start` y despacha dos implementers en paralelo mide los tokens de los dos (10210 en lugar de unos 210), sin aviso: es el hallazgo 9. Sin dueño, ese mismo caso sí da `parcial` (B, sonda P2b) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:647-653` |
-| 2 | Important | CI en rojo: `tests/test_hook_network_egress.py` da 4 fallos por `usage-meter.py` (cadenas «ejecutable claude» y `'\.py'` sin resolver en la huella de egress) desde `9b94fd0` (revisor del intento 3 de T-09, fuera de lente) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:886,930,1097,1659` |
-| 3 | Minor | El test de C4 se escribió en la fase GREEN, sin rojo evidenciado (constitución §1): la línea `RED:` cuenta 14 y la evidencia, 15 (A) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/test_usage_meter_runtimes.py:605` |
-| 4 | Minor | Un marcador antiguo, sin `sesion`, toma la identidad de quien cierra y `validos` descarta el `start` real hecho en otra sesión (antes daba 730 y ahora 30) (B, sonda P3) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:531,641-645,1530` |
-| 5 | Minor | Si la tarea sigue en otra sesión, el cierre cuenta solo la sesión del marcador como `completa`, sin avisar de que la identidad del entorno es otra (relevo entre sesiones) (B, sonda P4) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:531,655` |
-| 6 | Minor | El `.*?` de `_patron_start` (con `re.S`) salta entre órdenes: un `start` de otra clave seguido de `--artefacto <clave>` en el mismo comando se toma como el arranque de esa clave (B, sonda P6) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:579` |
-| 7 | Minor | En Codex, `transcripts_leidos` incluye las sesiones excluidas; con identidad se excluye sin aviso el uso de otras sesiones; si el formato `thread_spawn` (sin contrastar) no aparece, los subagentes se pierden y sale `completa` (B) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:563-564,1063` |
+| 1 | Important | Cuando el dueño de la ventana es la sesión principal, cuenta toda su carpeta como `completa` sin comprobar subagentes solapados. El orquestador que lanza `start` y despacha dos implementers en paralelo mide los tokens de los dos (10210 en lugar de unos 210), sin aviso: es el hallazgo 9. Sin dueño, ese mismo caso sí da `parcial` (B, sonda P2b) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/usage-meter.py:647-653` |
+| 2 | Important | CI en rojo: `tests/test_hook_network_egress.py` da 4 fallos por `usage-meter.py` (cadenas «ejecutable claude» y `'\.py'` sin resolver en la huella de egress) desde `9b94fd0` (revisor del intento 3 de T-09, fuera de lente) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/usage-meter.py:886,930,1097,1659` |
+| 3 | Minor | El test de C4 se escribió en la fase GREEN, sin rojo evidenciado (constitución §1): la línea `RED:` cuenta 14 y la evidencia, 15 (A) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/test_usage_meter_runtimes.py:605` |
+| 4 | Minor | Un marcador antiguo, sin `sesion`, toma la identidad de quien cierra y `validos` descarta el `start` real hecho en otra sesión (antes daba 730 y ahora 30) (B, sonda P3) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/usage-meter.py:531,641-645,1530` |
+| 5 | Minor | Si la tarea sigue en otra sesión, el cierre cuenta solo la sesión del marcador como `completa`, sin avisar de que la identidad del entorno es otra (relevo entre sesiones) (B, sonda P4) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/usage-meter.py:531,655` |
+| 6 | Minor | El `.*?` de `_patron_start` (con `re.S`) salta entre órdenes: un `start` de otra clave seguido de `--artefacto <clave>` en el mismo comando se toma como el arranque de esa clave (B, sonda P6) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/usage-meter.py:579` |
+| 7 | Minor | En Codex, `transcripts_leidos` incluye las sesiones excluidas; con identidad se excluye sin aviso el uso de otras sesiones; si el formato `thread_spawn` (sin contrastar) no aparece, los subagentes se pierden y sale `completa` (B) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/usage-meter.py:563-564,1063` |
+
+## Revisión de dos lentes — intento 2: Fase 4 (T-11) — verificación del fix1 (T-11)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-11"],"hallazgos":[{"correccion":"e5873c3 y su GREEN","estado":"corregido","evidencia":"agent-kits/shared/usage-meter.py:610","gap":"un start valido en una sola orden con continuacion, 2>&1 o & entre comillas no se reconocia como dueno","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-11"]},{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20)","estado":"deuda","evidencia":"agent-kits/shared/usage-meter.py:574-575","gap":"en Codex _relevo toma por relevo un hilo hijo y su padre (falso aviso y parcial)","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-11"]},{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20)","estado":"deuda","evidencia":"agent-kits/shared/usage-meter.py:583-593","gap":"en Codex la regla de subagentes solapados de la fila 1 aun no se aplica","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-11"]}],"id":"R2:T-11","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-11":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"el medidor lee transcripts del usuario (criterio del orquestador)"},"D":{"marcada":false,"motivo":"lectura acotada a 256 KiB por fichero; medida en B"},"rango":"b22dcba..9eb53c5"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | un start valido en una sola orden con continuacion, 2>&1 o & entre comillas no se reconocia como dueno (B) | T-11 | corregido: e5873c3 y su GREEN | agent-kits/shared/usage-meter.py:610 |
+| 2 | Minor | en Codex _relevo toma por relevo un hilo hijo y su padre (falso aviso y parcial) (B) | T-11 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20) | agent-kits/shared/usage-meter.py:574-575 |
+| 3 | Minor | en Codex la regla de subagentes solapados de la fila 1 aun no se aplica (B) | T-11 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20) | agent-kits/shared/usage-meter.py:583-593 |
+
+Selección (`review-lens-select`, `b22dcba..9eb53c5`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-11 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre el fix1 (`39d6c70`, `74b6381`, `9eb53c5`), con transcripts sintéticos. Filas 1-7 del intento 1 ✓:
+- la sesión principal dueña con subagentes solapados da `parcial`; la decisión de no excluirlos es correcta, porque nada ata un subagente a la clave;
+- la puerta de egress queda verde corrigiendo el código, sin debilitar su detección;
+- el RED de C4 se reprodujo;
+- el relevo entre sesiones y los marcadores antiguos dan `parcial`;
+- `start` y `--artefacto` van en la misma orden;
+- `transcripts_leidos` en Codex cuenta solo lo incluido.
+
+`test_cold_history` se endurece. La Lente C no encuentra hallazgos.
+
+Resultado: 0 Critical, 0 Important y 3 Minor de la Lente B:
+- **1, corregido por el orquestador** (RED `e5873c3`, GREEN en el commit siguiente). La clase de caracteres de la fila 6 rechazaba un `start` válido escrito en una sola orden: continuación de bash o PowerShell, `2>&1`, o un `&` entre comillas. Sin dueño, el cierre sumaba la sesión principal como `completa`. Ahora `_ordenes` parte el comando orden a orden, fuera de comillas.
+- **2 y 3, deuda aceptada** (criterio de cierre del usuario, 2026-11-20):
+  - en Codex, `_relevo` toma por relevo un hilo hijo y su padre, lo que da un falso aviso y `parcial` aunque se cuenta el árbol correcto;
+  - en Codex, la regla de subagentes solapados de la fila 1 aún no se aplica (`completa` con dos hijos solapados). No es verificable contra Codex real.
