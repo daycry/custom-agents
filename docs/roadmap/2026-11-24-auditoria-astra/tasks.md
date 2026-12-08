@@ -59,13 +59,13 @@ changelog: Fixed
 
 ## Fase 0 — Tests desacoplados de ledgers y planes reales
 
-**Estado**: en-progreso · **Estimado**: 12h · **Real**: — · **Coste est.**: 609.2 € · **Tokens est.**: 1700k
+**Estado**: en-revision · **Estimado**: 12h · **Real**: — · **Coste est.**: 609.2 € · **Tokens est.**: 1700k
 
 ### T-12 — Tests desacoplados del ledger y el plan reales de una iniciativa (hallazgo del orquestador)
 
 - **Descripción**: Unos 40 ficheros de test citan carpetas reales de `docs/roadmap/` y una veintena lee su contenido. Los más urgentes: `agent-kits/shared/test_roadmap_sync.py:386` copia el `improvement-plan.md` de ESTA iniciativa y comprueba que solo cambian dos tokens de `estado`, así que el primer cambio de estado del plan (`roadmap-sync` al arrancar) pone la suite en rojo. Además leen el ledger cerrado de `plugin-audit-2` `agent-kits/shared/test_ledger_write_transitions.py:250,264` (`test_ledger_records_verification`, `test_ledger_discloses_concurrent_doc_assertion`), `tests/test_review_phase_view_prose_contracts.py:11,54,72,94`, `tests/test_retired_backends_absent.py:96` y `tests/test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta.py:42`; y otros ledgers reales `test_ledger_write_transitions.py:360` (panel-redesign) y `:546-548` (windows-console, plugin-audit-remediation). Hay que pasar todo eso a fixtures sintéticos o copias literales fijas, conservando lo que verifican, y poner una guardia que impida acoplamientos nuevos. Va primera (fase 0) porque protege a las demás.
 - **Changelog**: Las pruebas del repo ya no dependen del ledger ni del plan reales de una iniciativa, así que cambiar su estado, cerrarla o archivarla no las rompe.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 12h · real —
 - **Tiempo IA (ejec.)**: est. 2.91h · real 2.61h (medido: implementación 1.01h, 86k tok facturables, 8,32 €; fix1 1.60h, 181k tok facturables, 12,12 €, clave `T-12-fix1`)
 - **Supervisión**: est. 0.73h (≈25 % IA) · real —
@@ -673,3 +673,7 @@ Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre el fix1 (`86e0ca1`,
 |---|---|---|---|---|---|
 | 1 | Minor | El gap 2 del intento 1 (prompt de `qa`) se dio por corregido sin un test que lo nombre (`docs/CONSTITUTION.md:13`) (A) | T-01 | corregido (orquestador, 2026-12-08; RED `ab00a89`, GREEN `9c8b52c`): `test_el_prompt_de_qa_describe_la_identidad_del_flaky_y_la_coherencia_de_stats` | `agents/qa.md:90` |
 | 2 | Minor | El fix1 mide la ambigüedad por `uid`, que solo usa `projectName`. Dos proyectos sin nombre (o con el nombre repetido) comparten `uid`, así que una justificación cubría los dos: VERDE falso, que antes del fix1 era NO-VERDE (B, reproducido) | T-01 | corregido (orquestador, 2026-12-08; RED `ab00a89`, GREEN `9c8b52c`): la ambigüedad se mide por (`uid`, `projectId`); la sonda `unnamed.py` da NO-VERDE y `brute.py`, 0 discrepancias | `agent-kits/qa/qa-gate.py:113-116,157-162` |
+
+## Revisión de dos lentes — intento 2: Fase 0 (T-12) — verificación del fix1 (T-12)
+
+Pendiente de revisión; sin veredicto.
