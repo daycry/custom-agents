@@ -208,7 +208,11 @@ lo vigila para todos los agentes. Añadir `Skill` a `tools:` queda sujeto a una 
 
 Aparte, el alcance del **diff completo** lo comprueba `agent-kits/shared/scope-check.py`
 (ficheros cambiados vs. campos `Archivos` del ledger; exit 0 obligatorio en su DoD y como puerta
-previa a la revisión de dos lentes en `/dev-cycle`). Y **exit 0 no basta**: si el script imprime
+previa a la revisión de dos lentes en `/dev-cycle`). Un renombrado cuenta por sus **dos extremos**
+(el script pide el diff con `--no-renames`): mover un fichero desde una ruta no declarada sale fuera
+de alcance aunque el destino sí lo esté, así que el origen también va en `Archivos`. Una entrada de
+`Archivos` cuyas llaves generan más de 1024 patrones da exit 2 con la entrada y su tarea: se acota
+con un glob o una carpeta. Y **exit 0 no basta**: si el script imprime
 ⚠️ —por **stderr**, y en la clave `avisos` si se repite el comando con `--json`— es que un glob de
 `alcance.excluir` está apagando la puerta, y el DoD lo trata como gap Important —acotar el glob,
 declarar los ficheros o justificar la exclusión en el ledger—; la skill `adversarial-review` lee los
