@@ -72,9 +72,13 @@ the current directory. An unreadable JSON file the installer has to merge stops 
 without rewriting the file. Every write is atomic (a `0600` temporary file in the same directory,
 `fsync` and `rename`, keeping the original's permissions): if another program has the file open and
 the replacement is still blocked after a few retries, the installer **leaves it untouched** and
-stops with an error naming it; close that program and run it again. Before publishing it checks
+stops with an error naming it; close that program and run it again. On Windows, a file with the
+read-only attribute is not touched either: the error says so and gives the fix (`attrib -R`).
+Before publishing it checks
 that the file is still the one it read: if you edited it in the meantime, the merge is redone on
-your version or stops without overwriting it. `uninstall` isolates each provider: one provider's unverifiable
+your version or stops without overwriting it; in `uninstall`, whatever that edit kept from being
+undone stays recorded in the manifest and running `uninstall` again finishes it (the manifest is
+deleted once nothing is pending). `uninstall` isolates each provider: one provider's unverifiable
 manifest does not prevent uninstalling the others (exit code 1). Links in your own layout (HOME,
 dotfiles such as `~/.claude`, the `--dir` itself) are accepted; a link in what the installer
 creates or deletes is rejected with `linked path segment not created by the installer`. From a
@@ -88,7 +92,9 @@ registry it would (`plugins/installed_plugins.json` and `enabledPlugins`). That 
 hooks, status line and the `/custom-agents:` namespace. In Codex it enables the plugin in your
 `config.toml`, and in OpenCode it registers the hook adapter in `opencode.json`. `uninstall -p
 opencode` removes that `plugins` entry if it is still intact and keeps yours (an entry you changed
-is no longer the installer's and stays).
+is no longer the installer's and stays). If you upgrade from a version that wrote that entry
+without recording it and `plugins` held only ours, the list is treated as the installer's and
+uninstalling removes it entirely, as with a clean install.
 
 ```bash
 npx @daycry/custom-agents install -p claude-code --mode copy     # the "classic" install: bundle in .claude/

@@ -72,9 +72,13 @@ PATH, nunca en el directorio actual. Un JSON ilegible que el instalador tenga qu
 ese proveedor sin reescribir el fichero. Toda escritura es atómica (temporal `0600` en el mismo
 directorio, `fsync` y `rename`, con los permisos del original): si otro programa tiene el fichero
 abierto y el reemplazo sigue bloqueado tras unos reintentos, el instalador **no lo toca** y se
-detiene con un error que lo nombra; cierra ese programa y vuelve a ejecutarlo. Antes de publicar
+detiene con un error que lo nombra; cierra ese programa y vuelve a ejecutarlo. En Windows, un
+fichero con el atributo de solo lectura tampoco se toca: el error lo dice y da el remedio
+(`attrib -R`). Antes de publicar
 se comprueba que el fichero sigue siendo el que leyó: si lo editaste mientras tanto, la fusión se
-repite sobre tu versión o se detiene sin pisarla. `uninstall` aísla cada proveedor: un manifiesto no
+repite sobre tu versión o se detiene sin pisarla; en `uninstall`, lo que no se pudo deshacer por esa
+edición queda apuntado en el manifiesto y repetir `uninstall` lo termina (el manifiesto se borra
+cuando no queda nada pendiente). `uninstall` aísla cada proveedor: un manifiesto no
 verificable de uno no impide desinstalar los demás (el exit es 1). Los enlaces de tu disposición
 (HOME, dotfiles como `~/.claude`, la propia `--dir`) se aceptan; un enlace en lo que crea o borra
 el instalador se rechaza con `linked path segment not created by the installer`. Desde un clon se
@@ -88,7 +92,9 @@ ella (`plugins/installed_plugins.json` y `enabledPlugins`). Eso es lo que hace q
 statusline y namespace `/custom-agents:`. En Codex habilita el plugin en tu `config.toml`, y en
 OpenCode registra el adaptador de hooks en `opencode.json`. `uninstall -p opencode` retira esa
 entrada de `plugins` si sigue intacta y conserva las tuyas (una entrada que cambiaste ya no es la
-del instalador y se queda).
+del instalador y se queda). Si actualizas desde una versión que escribía esa entrada sin apuntarla
+y `plugins` solo contenía la nuestra, la lista se considera del instalador y desinstalar la retira
+entera, como en una instalación limpia.
 
 ```bash
 npx @daycry/custom-agents install -p claude-code --mode copy     # la instalación "de siempre": bundle en .claude/

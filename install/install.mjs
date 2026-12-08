@@ -234,7 +234,8 @@ export function leerJsonEstricto(p) {
  *   cambió desde que se leyó, el guard lanza y no se publica nada).
  * - Si el `rename` sigue bloqueado tras los reintentos (Windows: otro proceso tiene el destino
  *   abierto), NO se escribe in situ: se borra el temporal, el original queda intacto y el error lo
- *   dice antes de que se haya tocado nada (auditoria-astra T-03, hallazgo 3).
+ *   dice antes de que se haya tocado nada (auditoria-astra T-03, hallazgo 3). Un original con el
+ *   atributo de solo lectura (Windows) falla al primer intento con su propio diagnóstico.
  * - `options.ops` sustituye `renameSync`/`fchmodSync` (solo para provocar fallos en las pruebas).
  */
 export function escribirAtomico(p, contenido, options = {}) {
@@ -264,6 +265,14 @@ export function escribirAtomico(p, contenido, options = {}) {
         break
       } catch (e) {
         if (!BLOQUEO.includes(e.code)) throw e
+        // Windows no reemplaza un destino con el atributo de solo lectura (EPERM). No es un bloqueo
+        // pasajero: esperar no lo arregla y achacarlo a «otro proceso» manda al usuario a buscar mal.
+        if (!POSIX && e.code !== "EBUSY" && soloLectura(p)) {
+          throw Object.assign(new Error(`${p}: es de solo lectura (atributo «Solo lectura» de Windows) y no ` +
+            `se puede reemplazar; no lo he tocado (sigue como estaba) — si quieres que el instalador lo ` +
+            `actualice, quítale el atributo (\`attrib -R "${p}"\` o Propiedades > Solo lectura) y vuelve ` +
+            `a ejecutar el instalador`), { code: e.code })
+        }
         ultimo = e
         if (intento < INTENTOS_RENAME - 1) dormir(50 * 2 ** intento)
       }
@@ -287,6 +296,11 @@ export function escribirAtomico(p, contenido, options = {}) {
 const BLOQUEO = ["EPERM", "EACCES", "EBUSY"]
 const INTENTOS_RENAME = 5   // 50 + 100 + 200 + 400 ms: cubre un antivirus o un indexador de paso
 const POSIX = process.platform !== "win32"
+
+/** Sin ningún bit de escritura: en Windows, el atributo de solo lectura (Node lo expone como 0444). */
+function soloLectura(p) {
+  try { return (statSync(p).mode & 0o222) === 0 } catch { return false }
+}
 
 function modoDe(p) {
   try { return existsSync(p) ? statSync(p).mode & 0o7777 : null } catch { return null }
@@ -2412,7 +2426,12 @@ function ejecutar(provider, opts, selectedModels) {
           // «del usuario» y desinstalar dejaría un `plugins: []` que nadie puso).
           const antes = (manPrevio?.registro || []).find((r) => r["json-set"] === paso.to && r.scopedEntries?.[key])
           const heredada = antes?.scopedEntries[key].listaCreada === true && igualSalvo(antes.scopedEntries[key].entry, entry, [])
-          scopedEntries[key] = { entry, volatiles: [], listaCreada: old === undefined || heredada }
+          // Actualización desde un instalador anterior a la entrada con dueño (auditoria-astra T-03,
+          // fix1): su `merge` creaba la lista sin apuntarla. Se infiere SOLO si hay un manifiesto
+          // previo de este proveedor que no apunta la entrada y la lista es EXACTAMENTE `[entrada]`;
+          // con cualquier otra entrada la lista es del usuario y desinstalar la conserva.
+          const deMergeAntiguo = !!manPrevio && !antes && Array.isArray(old) && old.length === 1 && igualSalvo(old[0], entry, [])
+          scopedEntries[key] = { entry, volatiles: [], listaCreada: old === undefined || heredada || deMergeAntiguo }
         }
       }
       if(paso.scopedPlugin) {
@@ -2750,8 +2769,10 @@ function deshacerInstalacion(p, dest, file, man, opts) {
     try {cleanProfileStaging(stage,dest)}
     catch {say(`  ${WARN} unverifiable or modified profile staging preserved`)}
   }
-  for (const a of deshacerRegistro(man.registro || [])) say(`  ${WARN} ${dim(a)}`)
-  try { rmSync(join(dest, file), { force: true }) } catch { /* sigue */ }
+  const pendientes = []
+  for (const a of deshacerRegistro(man.registro || [], pendientes)) say(`  ${WARN} ${dim(a)}`)
+  if (pendientes.length) conservarPendientes(p, dest, file, man, pendientes, opts)
+  else try { rmSync(join(dest, file), { force: true }) } catch { /* sigue */ }
   podarVacios(dest, files)
   say(`  ${OK} ${n} fichero(s) borrado(s). ${dim("La configuración fusionada (opencode.json, marketplace.json) se conserva: solo se quitan las entradas que apuntó el manifiesto.")}`)
   const nota = typeof p.notaDesinstalar === "function"
@@ -2759,6 +2780,27 @@ function deshacerInstalacion(p, dest, file, man, opts) {
     : p.notaDesinstalar
   if (nota) say(`  ${WARN} ${dim(nota)}`)
   return n
+}
+
+/**
+ * Un conflicto en `uninstall` deja apuntes sin deshacer y el aviso pide repetir el comando: el
+ * manifiesto se reescribe SOLO con esos apuntes (`files` ya está resuelto: lo borrado está borrado y
+ * lo modificado se conservó a propósito) y estado `desinstalacion-pendiente`. Se borra cuando un
+ * reintento lo deshace todo (auditoria-astra T-03, fix1). Si ni eso se puede escribir, se conserva
+ * el manifiesto original: repetir `uninstall` con él sigue siendo posible.
+ */
+function conservarPendientes(p, dest, file, man, pendientes, opts) {
+  const path = join(dest, file)
+  try {
+    escribirJson(path, signManifest({
+      plugin: man.plugin, version: man.version, provider: man.provider, scope: man.scope,
+      ...(man.modo ? { modo: man.modo } : {}), installedAt: man.installedAt,
+      estado: "desinstalacion-pendiente", files: [], registro: pendientes,
+    }, manifestContext(p.id, opts.scope, opts.dir, path)))
+    say(`  ${WARN} ${dim(`${rel(path)}: conservo ${pendientes.length} apunte(s) pendiente(s) para el reintento`)}`)
+  } catch (e) {
+    say(`  ${WARN} ${dim(`${rel(path)}: no pude reducirlo a lo pendiente (${e?.message || e}); lo conservo entero`)}`)
+  }
 }
 
 function cmdUninstall(opts) {
@@ -2798,7 +2840,7 @@ function cmdUninstall(opts) {
  * sin borrar nunca el fichero), las claves TOML (a `false`, sin borrar la tabla) y el comando
  * inverso de la CLI si el paso declaró uno. Devuelve los avisos.
  */
-function deshacerRegistro(registro) {
+function deshacerRegistro(registro, pendientes = []) {
   const avisos = []
   for (const e of registro) {
     if (e["json-set"]) {
@@ -2831,13 +2873,14 @@ function deshacerRegistro(registro) {
       const cambiado = `${rel(e["json-set"])}: ha cambiado mientras lo desinstalaba — conservado; ` +
         `vuelve a ejecutar uninstall para quitar ${(e.claves || []).join(", ")}`
       if (e.creado && restantes.length === 0) {
-        if (huellaDe(e["json-set"]) !== leido.huella) { avisos.push(cambiado); continue }
+        if (huellaDe(e["json-set"]) !== leido.huella) { avisos.push(cambiado); pendientes.push(e); continue }
         try { rmSync(e["json-set"], { force: true }) } catch { /* sigue */ }
         continue
       }
       try { escribirJson(e["json-set"], actual, leido.bom, leido.huella) } catch (err) {
         if (err.code !== CONFLICTO) throw err
         avisos.push(cambiado)
+        pendientes.push(e)
       }
     } else if (e["toml-set"]) {
       if (!existsSync(e["toml-set"])) continue
@@ -2856,6 +2899,7 @@ function deshacerRegistro(registro) {
           if (err.code !== CONFLICTO) throw err
           avisos.push(`${rel(e["toml-set"])}: ha cambiado mientras lo desinstalaba — conservado; ` +
             `vuelve a ejecutar uninstall para restaurar [${e.tabla}] ${e.clave}`)
+          pendientes.push(e)
         }
       }
     } else if (e.deshacer) {
@@ -3029,9 +3073,10 @@ function cmdStatus(opts) {
     const filas = []
     for (const scope of ["project", "user"]) {
       const delScope = manifiestosVivos(p, scope, opts.dir).map(({ dest, man }) =>
-        `${man.estado === "incompleto" ? WARN : OK} ${scope}${man.modo ? `/${man.modo}` : ""}: ` +
+        `${man.estado ? WARN : OK} ${scope}${man.modo ? `/${man.modo}` : ""}: ` +
         `v${man.version}, ${(man.files || []).length} fichero(s) ${dim(rel(dest))}` +
-        (man.estado === "incompleto" ? ` ${yellow("(instalación incompleta)")}` : ""))
+        (man.estado === "incompleto" ? ` ${yellow("(instalación incompleta)")}` : "") +
+        (man.estado === "desinstalacion-pendiente" ? ` ${yellow("(desinstalación pendiente: repite uninstall)")}` : ""))
       // Registration declarations and installer payload are separate. For Codex, the boolean
       // proves only a declaration in this scope; native cache state is queried below.
       const { registrado, donde, apagadoEn, invalidoEn } = leerRegistro(

@@ -1748,11 +1748,14 @@ test("leerJsonEstricto y ponerRutaEstricta fallan donde el `|| {}` tragaba", () 
   const tmp = tmpProj()
   try {
     const f = join(tmp, "x.json")
-    assert.deepEqual(leerJsonEstricto(f), { existe: false, bom: false, valor: {} })
+    // `huella` (sha256 de los bytes leídos) es contrato: `json-set`, `merge` y `uninstall` la pasan a
+    // `escribirJson` para no publicar sobre una edición posterior (auditoria-astra T-03, #10).
+    assert.deepEqual(leerJsonEstricto(f), { existe: false, bom: false, valor: {}, huella: null })
     writeFileSync(f, "{,}")
     assert.throws(() => leerJsonEstricto(f), /no es JSON válido/)
     writeFileSync(f, "\uFEFF{\"a\":1}")
-    assert.deepEqual(leerJsonEstricto(f), { existe: true, bom: true, valor: { a: 1 } })
+    assert.deepEqual(leerJsonEstricto(f), { existe: true, bom: true, valor: { a: 1 },
+      huella: createHash("sha256").update(readFileSync(f)).digest("hex") })
     writeFileSync(f, "[1,2]")
     assert.throws(() => leerJsonEstricto(f), /no contiene un objeto JSON/)
     assert.throws(() => ponerRutaEstricta({ enabledPlugins: true }, "enabledPlugins.x", true, "settings.json"),
