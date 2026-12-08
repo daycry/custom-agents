@@ -71,7 +71,7 @@ def maquina(home, runtimes=("claude",), versiones=("2.0.0", "10.1.0", "3.2.2")):
 
 
 def _env(home):
-    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PLUGIN_ROOT"}
+    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PLUGIN_ROOT", "SHAREDKIT")}
     env.update(HOME=str(home), USERPROFILE=str(home))
     return env
 
@@ -327,3 +327,177 @@ def test_receta_unica_de_cada_pieza_resuelve_sin_claude_plugin_root(tmp_path, ru
         for v in variables:
             valor = re.search(rf"(?:^| ){v}=(\S*)", vistas[nombre])[1]
             assert raiz + "/" in valor, (nombre, v, valor)
+
+
+# auditoria-astra T-10 (hallazgo 21): un único preámbulo de resolución de kits, el de
+# `agent-kits/shared/kit-resolution.md`. Antes solo los agentes consultaban `SHAREDKIT` (la línea
+# `Kit activo: SHAREDKIT='…'` del hook, la única línea de kit válida); estas 33 recetas iban directas al
+# `find` y, con el bundle en un directorio propio y sin `CLAUDE_PLUGIN_ROOT`, no lo encontraban o
+# elegían otra instalación.
+FRAGMENTO = ROOT / "agent-kits" / "shared" / "kit-resolution.md"
+INVENTARIO = (
+    "agent-kits/dev-cycle/references/phase3-subagents.md", "agent-kits/evaluator/references/code-health.md",
+    "agent-kits/shared/README.md", "agent-kits/shared/knowledge-check-governed.md",
+    "commands/dev-cycle.md", "commands/doctor.md", "commands/pm-backlog.md", "commands/pm-cycle.md",
+    "commands/retro.md", "commands/roadmap-brief.md", "commands/roadmap-status.md", "commands/setup.md",
+    "commands/work-resume.md",
+    "skills/adversarial-review/SKILL.md", "skills/api-contract/SKILL.md", "skills/changelog-sync/SKILL.md",
+    "skills/code-health/SKILL.md", "skills/debug-root-cause/SKILL.md", "skills/dependency-upgrade/SKILL.md",
+    "skills/knowledge-services/SKILL.md", "skills/quick-implement/SKILL.md", "skills/roadmap-dashboard/SKILL.md",
+    "skills/tdd/SKILL.md", "skills/to-pdf/SKILL.md", "skills/unit-tests/SKILL.md",
+    "skills/confluence-publish/references/publish-and-sync.md", "skills/confluence-publish/references/pull.md",
+    "skills/confluence-publish/references/wizard.md",
+    "skills/jira-sync/references/create-and-writeback.md", "skills/jira-sync/references/destination-and-types.md",
+    "skills/jira-sync/references/progress-sync.md", "skills/jira-sync/references/review-publish.md",
+    "skills/project-extensions/references/verify-inventory.md",
+)
+INICIO = 'R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py;'
+
+
+def _preambulo():
+    """El preámbulo canónico: la receta del bloque bash de `kit-resolution.md`, hasta el `find`."""
+    assert FRAGMENTO.is_file(), "falta la fuente única agent-kits/shared/kit-resolution.md"
+    texto = FRAGMENTO.read_text(encoding="utf-8")
+    linea = next((l.strip() for l in texto.splitlines() if l.strip().startswith(INICIO) and BUCLE in l), None)
+    assert linea, "kit-resolution.md no trae la receta completa"
+    preambulo = linea.split(' [ -f "$R/$M" ] ||', 1)[0]
+    assert 'case "$SHAREDKIT" in /*|?:*)' in preambulo, preambulo
+    return preambulo
+
+
+def _kit_propio(tmp_path):
+    """Un bundle fuera de las seis raíces y la ruta de su `agent-kits/shared`, como la inyecta el hook."""
+    propio = bundle(tmp_path / "mis-kits" / "custom-agents")
+    (propio / "commands").mkdir()
+    (propio / "commands" / "dev-cycle.md").write_text("#\n", encoding="utf-8")
+    return propio, str(propio / "agent-kits" / "shared").replace("\\", "/")
+
+
+def _recetas_del_inventario():
+    """(fichero:línea, cuerpo ejecutable, variables) de cada receta de las 33 piezas del inventario."""
+    for rel in INVENTARIO:
+        for n, l in enumerate((ROOT / rel).read_text(encoding="utf-8").splitlines(), 1):
+            if BUCLE not in l:
+                continue
+            cuerpo = l[l.index('R="${CLAUDE_PLUGIN_ROOT}"'):]
+            cuerpo = re.split(r'`|\s+#\s', cuerpo, maxsplit=1)[0]
+            cuerpo = cuerpo[:list(RECETA_UNICA.finditer(cuerpo))[-1].end()]   # solo la receta, sin el comando que sigue
+            yield f"{rel}:{n}", cuerpo, RECETA_UNICA.findall(cuerpo)
+
+
+def test_toda_receta_usa_el_preambulo_unico():
+    """Toda resolución del plugin (las 33 recetas del inventario, los agentes y cualquier receta nueva)
+    empieza por el preámbulo de `kit-resolution.md`: `CLAUDE_PLUGIN_ROOT` → `SHAREDKIT` → `find`."""
+    preambulo = _preambulo()
+    con_receta, malas = set(), []
+    for d in PIEZAS:
+        for p in sorted((ROOT / d).rglob("*.md")):
+            rel = p.relative_to(ROOT).as_posix()
+            for n, linea in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+                if BUCLE in linea:
+                    con_receta.add(rel)
+                    if preambulo not in linea:
+                        malas.append(f"{rel}:{n}")
+    assert not malas, f"recetas que resuelven el kit sin el preámbulo de kit-resolution.md: {malas}"
+    assert set(INVENTARIO) <= con_receta, sorted(set(INVENTARIO) - con_receta)
+
+
+@pytest.mark.skipif(not BASH, reason="sin bash")
+def test_sharedkit_antes_de_find_en_quick_implement(tmp_path):
+    """El caso del hallazgo: bundle en un directorio propio, sin `CLAUDE_PLUGIN_ROOT` ni copia en las raíces.
+    Antes la receta de `quick-implement` dejaba `DEVCYCLE` vacío (instalación parcial y ciclo detenido)."""
+    home, proj = tmp_path / "home", tmp_path / "proj"
+    home.mkdir()
+    proj.mkdir()
+    _, kit = _kit_propio(tmp_path)
+    md = (ROOT / "skills" / "quick-implement" / "SKILL.md").read_text(encoding="utf-8")
+    linea = next(l.strip().lstrip("> ") for l in md.splitlines() if "DEVCYCLE=" in l and "M=agent-kits" in l)
+    env = _env(home)
+    env["SHAREDKIT"] = kit
+    r = subprocess.run([BASH, "-c", linea + '\nprintf "%s" "$DEVCYCLE"'], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", cwd=str(proj), env=env, timeout=120)
+    assert r.stdout.replace("\\", "/").endswith("/mis-kits/custom-agents/commands/dev-cycle.md"), (r.stdout, r.stderr)
+
+
+@pytest.mark.skipif(not BASH, reason="sin bash")
+def test_sharedkit_antes_de_find_en_cada_receta_del_inventario(tmp_path):
+    """Con `SHAREDKIT` absoluto y válido, cada receta del inventario resuelve TODAS sus variables desde el kit
+    inyectado aunque el `find` encontrase otra instalación (las cachés 10.1.0 de la máquina simulada)."""
+    home, proj = tmp_path / "home", tmp_path / "proj"
+    proj.mkdir()
+    maquina(home, runtimes=("claude", "codex", "opencode"))
+    _, kit = _kit_propio(tmp_path)
+    recetas = list(_recetas_del_inventario())
+    assert {n.rsplit(":", 1)[0] for n, _, _ in recetas} == set(INVENTARIO), recetas
+    script = []
+    for nombre, cuerpo, variables in recetas:
+        assert variables, nombre
+        eco = '"' + " ".join(f"{v}=${{{v}}}" for v in variables) + '"'
+        script.append(f'( {cuerpo}\nprintf "%s|%s\\n" "{nombre}" {eco} )')
+    env = _env(home)
+    env["SHAREDKIT"] = kit
+    # Por stdin: en Windows, un `-c` con muchas recetas llega troceado a bash (línea de órdenes de MSYS).
+    r = subprocess.run([BASH, "-s"], input="\n".join(script) + "\n", capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", cwd=str(proj), env=env, timeout=300)
+    assert r.stderr == "", r.stderr
+    vistas = dict(f.partition("|")[::2] for f in r.stdout.replace("\\", "/").splitlines())
+    assert set(vistas) == {n for n, _, _ in recetas}, r.stdout
+    malas = [(nombre, v, vistas[nombre]) for nombre, _, variables in recetas for v in variables
+             if "/mis-kits/custom-agents/" not in re.search(rf"(?:^| ){v}=(\S*)", vistas[nombre])[1]]
+    assert not malas, malas
+
+
+@pytest.mark.skipif(not BASH, reason="sin bash")
+@pytest.mark.parametrize("runtime", ["claude", "codex", "opencode"])
+def test_sharedkit_antes_de_find_en_el_comando_de_cada_runtime(tmp_path, runtime):
+    """El comando que lee cada runtime (el de Claude Code y los generados para Codex y OpenCode) usa antes
+    el kit inyectado y, sin él, conserva sus raíces."""
+    home, proj = tmp_path / "home", tmp_path / "proj"
+    proj.mkdir()
+    maquina(home, runtimes=("claude", "codex", "opencode"))
+    _, kit = _kit_propio(tmp_path)
+    md = ROOT.joinpath(*GENERADO[runtime][0]).read_text(encoding="utf-8")
+    linea = next(l.strip() for l in md.splitlines() if 'DOC="${R:+' in l)
+    env = _env(home)
+    env["SHAREDKIT"] = kit
+    con = subprocess.run([BASH, "-c", linea + '\nprintf "%s" "$DOC"'], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", cwd=str(proj), env=env, timeout=120)
+    assert con.stdout.replace("\\", "/").endswith("/mis-kits/custom-agents/agent-kits/shared/doctor.py"), con.stdout
+    sin = subprocess.run([BASH, "-c", linea + '\nprintf "%s" "$DOC"'], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", cwd=str(proj), env=_env(home), timeout=120)
+    propia = "/home/.config/opencode/agent-kits/shared/doctor.py" if runtime == "opencode" else _esperado(runtime)
+    assert sin.stdout.replace("\\", "/").endswith(propia), sin.stdout
+
+
+@pytest.mark.skipif(not BASH, reason="sin bash")
+def test_un_sharedkit_relativo_no_desplaza_al_find(tmp_path):
+    """Solo cuenta un `SHAREDKIT` absoluto: uno relativo (texto del consumidor) no elige el kit."""
+    home, proj = tmp_path / "home", tmp_path / "proj"
+    bundle(proj / "falso")
+    maquina(home)
+    md = (ROOT / "skills" / "roadmap-dashboard" / "SKILL.md").read_text(encoding="utf-8")
+    linea = next(l.strip() for l in md.splitlines() if 'DASHKIT="${R:+' in l)
+    env = _env(home)
+    env["SHAREDKIT"] = "falso/agent-kits/shared"
+    r = subprocess.run([BASH, "-c", linea + '\nprintf "%s" "$DASHKIT"'], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", cwd=str(proj), env=env, timeout=120)
+    ruta = r.stdout.replace("\\", "/")
+    assert "/" + "/".join(CACHE["claude"]) + "/10.1.0/skills/roadmap-dashboard/" in ruta, ruta
+
+
+@pytest.mark.skipif(not PWSH, reason="sin PowerShell")
+@pytest.mark.parametrize("runtime", ["claude", "codex", "opencode"])
+def test_sharedkit_antes_de_find_en_la_receta_powershell(tmp_path, runtime):
+    """La receta PowerShell de `/dev-cycle` (Codex en Windows) aplica la misma precedencia."""
+    home, proj = tmp_path / "home", tmp_path / "proj"
+    proj.mkdir()
+    maquina(home, runtimes=("claude", "codex", "opencode"))
+    _, kit = _kit_propio(tmp_path)
+    md = ROOT.joinpath(*GENERADO[runtime][1]).read_text(encoding="utf-8")
+    receta = re.search(r"```powershell\n(.*?)\n```", md, re.S)[1]
+    r = subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-Command",
+                        "$SHAREDKIT = '" + kit.replace("'", "''") + "'\n" + receta + "\nWrite-Output $DevCycleKit"],
+                       cwd=str(proj), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       timeout=180, env=_env(home))
+    assert r.returncode == 0 and r.stderr == "", r.stderr
+    assert r.stdout.strip().replace("\\", "/").endswith("/mis-kits/custom-agents/agent-kits/dev-cycle"), r.stdout
