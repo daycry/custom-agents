@@ -282,15 +282,15 @@ RED: `agent-kits/shared/test_ledger_write_transitions.py, tests/test_ledger_lint
 
 ## Fase 2 — Alcance y rendimiento de la consola
 
-**Estado**: borrador · **Estimado**: 14h · **Real**: — · **Coste est.**: 709.38 € · **Tokens est.**: 1710k
+**Estado**: en-progreso · **Estimado**: 14h · **Real**: — · **Coste est.**: 709.38 € · **Tokens est.**: 1710k
 
 ### T-06 — scope-check: renombrados, rutas con espacios y presupuesto de llaves (hallazgos 7, 14 y 17)
 
 - **Descripción**: `scope-check.py` descarta la ruta de origen de un renombrado (`:306-307`; el diff de `:300` no lleva `--no-renames`): `git mv secret/a.txt allowed/a.txt` con solo `allowed/a.txt` declarado sale «en alcance (2), fuera (0)», también con renombrados ya comiteados. No admite espacios en rutas entre acentos graves (`:344` descarta los tokens con espacio: `docs/User Guide.md` queda fuera de alcance) y expande las llaves del campo `Archivos` sin límite (`:316-323`; 20 grupos de 2 alternativas son 1.048.576 patrones).
 - **Changelog**: La puerta de alcance ya no deja pasar renombrados desde fuera del alcance, acepta rutas con espacios y rechaza expansiones de llaves desproporcionadas.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 7h · real —
-- **Tiempo IA (ejec.)**: est. 1.56h · real —
+- **Tiempo IA (ejec.)**: est. 1.56h · real 0.76h (medido; ventana compartida con otros agentes en paralelo, cota superior: hallazgo 9, T-11)
 - **Supervisión**: est. 0.39h (≈25 % IA) · real —
 - **Previsión IA**: 800k in / 110k out tok · 4.97 €
 - **Dependencias**: T-12
@@ -304,21 +304,31 @@ RED: `agent-kits/shared/test_ledger_write_transitions.py, tests/test_ledger_lint
 
 **Criterios de aceptación**
 
-- [ ] `git diff` y `git status` se invocan con `--no-renames` (o se clasifican ambos extremos), incluidos los renombrados comiteados; un movimiento desde una ruta no declarada sale como fuera de alcance.
-- [ ] Una ruta con espacios entre acentos graves en `Archivos` se declara y compara exacta con el nombre que devuelve Git.
-- [ ] Una entrada cuyo producto de llaves supera 1024 patrones termina con exit 2 y nombra la entrada que lo superó; antes de expandir se calcula el tamaño.
-- [ ] El JSON de 15 claves de `scope-check` (contrato E6) no cambia.
+- [x] `git diff` y `git status` se invocan con `--no-renames` (o se clasifican ambos extremos), incluidos los renombrados comiteados; un movimiento desde una ruta no declarada sale como fuera de alcance. (`ficheros_cambiados`: los dos con `--no-renames`, que manda sobre `diff.renames`/`status.renames=copies`; un registro R residual cuenta su origen; 4 tests `renombrado_origen`)
+- [x] Una ruta con espacios entre acentos graves en `Archivos` se declara y compara exacta con el nombre que devuelve Git. (`_es_ruta`, lista blanca: con `/` —en la raíz, `./`—, sin tramos con espacio al borde ni palabras `-x`; `docs/User  Guide.md` con dos espacios no casa; `git grep`, `pip install …` y `docs/ -k foo` siguen sin ser rutas)
+- [x] Una entrada cuyo producto de llaves supera 1024 patrones termina con exit 2 y nombra la entrada que lo superó; antes de expandir se calcula el tamaño. (`tamano_llaves`, lineal y con la semántica de la expansión, también anidada; 1024 justos pasan; 11 grupos → exit 2 con «2048», la entrada y T-02; 20 grupos → exit 2 en < 1 s)
+- [x] El JSON de 15 claves de `scope-check` (contrato E6) no cambia. (`main` no toca el `json.dumps`; los tests de claves del JSON siguen en verde y `patrones_del_ledger` da los mismos patrones que `HEAD` en los 70 ledgers reales de `docs/roadmap/`)
 
 **Subtareas**
 
-- [ ] RED: renombrado cuyo origen está fuera de alcance (sin comitear y comiteado)
-- [ ] RED: `docs/User Guide.md` declarado
-- [ ] RED: 20 grupos de 2 alternativas
-- [ ] `--no-renames` y clasificación de ambos extremos
-- [ ] Parser de rutas con espacios
-- [ ] Presupuesto de expansión y mensaje
+- [x] RED: renombrado cuyo origen está fuera de alcance (sin comitear y comiteado)
+- [x] RED: `docs/User Guide.md` declarado
+- [x] RED: 20 grupos de 2 alternativas
+- [x] `--no-renames` y clasificación de ambos extremos
+- [x] Parser de rutas con espacios
+- [x] Presupuesto de expansión y mensaje
+
+- **Evidencia** (GREEN `98e6bb9`, 2026-12-08, salida real de la `Verificación`):
+  - `python -m pytest -q agent-kits/shared/test_scope_check.py -k "renombrado_origen or ruta_con_espacios or presupuesto_llaves"` → `10 passed, 34 deselected in 19.88s` (RED en `1ba5c70`: 9 failed por assert)
+  - `python -m pytest -q -n 2 agent-kits/shared/test_scope_check.py agent-kits/shared/test_scope_check_commit_selection.py agent-kits/shared/test_scope_check_commit_selection_deep.py` → `70 passed, 2 skipped, 27 subtests passed in 92.94s` (`-n 2` y no `-n 3`: tope de memoria de la máquina)
+  - `python -m pytest -q tests/test_coverage_check.py tests/test_ledger_single_parser.py tests/test_scope_check_reads_quoted_git_paths.py` → verde (36 passed junto con `test_copias_declaradas`, cuyo único rojo, `[secciones_revision]`, viene de los cambios sin comitear de T-14 en `ledger-lint.py`/`jira-flow.py`, no de T-06)
+  - Corpus: `patrones_del_ledger` nuevo frente al de `HEAD` sobre los 70 `docs/roadmap/**/tasks.md` → 0 diferencias. Docs: `test_gate_de_cobertura…`, `test_lite_profile`, `test_roadmap_la_prosa…`, `test_docs_alignment…`, `test_red_evidence…` → `86 passed`.
+  - `scope-check.py … --base b22dcba` → los ficheros de T-06 en alcance; fuera solo `agent-kits/shared/ledger-archive.py` y `test_ledger_archive.py` (fix1 de T-14 en curso, `aabf68a` y sin comitear). `lint_plugin.py` → 0 errores, 16 avisos (sin nuevos). No toca `agents/`, `commands/`, `skills/` ni `hooks/`: sin interop ni puertas de tokens.
 
 **Notas**: Grados reajustados: #7 Important (CONFIRMADO+, afecta también a renombrados comiteados), #14 y #17 Minor. Es una puerta de alcance: diseñar por lista blanca desde el primer Important y presupuestar ~3 rondas (lección de `plugin-audit-2` T-06 en `CALIBRATION.md`). La verificación de la arista E12 usa `tests/test_coverage_check.py`, que es el test de `coverage-check.py` (antes se citaba `tests/test_qa_gate.py`).
+
+
+RED: `agent-kits/shared/test_scope_check.py -k 'renombrado_origen or ruta_con_espacios or presupuesto_llaves' (1ba5c70)` falló con 9 failed por AssertionError: origen del renombrado ausente de fuera_de_alcance (sin comitear y comiteado), 'docs/User Guide.md' no declarado, 11 grupos de llaves dan exit 0, 20 grupos superan 20 s, tamano_llaves inexistente · 2026-12-08.
 
 ### T-08 — Consola: no releer ni reproyectar el ledger en cada sondeo (hallazgo 15)
 
