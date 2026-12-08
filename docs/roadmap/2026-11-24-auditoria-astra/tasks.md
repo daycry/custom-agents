@@ -423,7 +423,7 @@ RED: `tests/test_panel_console_perf.py -k "cache_por_firma or sondeo_sin_cambios
 
 ## Fase 3 — Pérdida de datos y privacidad
 
-**Estado**: borrador · **Estimado**: 14h · **Real**: — · **Coste est.**: 710.86 € · **Tokens est.**: 1950k
+**Estado**: en-progreso · **Estimado**: 14h · **Real**: — · **Coste est.**: 710.86 € · **Tokens est.**: 1950k
 
 RED: `tests/test_panel_console_perf.py -k "error_transitorio or cambio_mientras"` falló con 2 AssertionError en b4fd4e3 · 2026-12-08 (fix1 del orquestador, revisión intento 1, gaps B-1 y B-2; GREEN `97d3c4e`: suites de consola y panel, 166 passed).
 
@@ -431,7 +431,7 @@ RED: `tests/test_panel_console_perf.py -k "error_transitorio or cambio_mientras"
 
 - **Descripción**: `escribirAtomico` de `install/install.mjs` cae a escritura directa no atómica si fallan los reemplazos en Windows (`:261-268`; puede truncar `settings.json`) y avisa después de escribir; crea el temporal con `writeFileSync` sin `0600` (`:237`) y aplica el modo original con `chmod` tras el rename, con el fallo silenciado (`:244`, `:264`). El `merge` (`:2099-2122`) no revalida que la configuración no cambió entre leer y publicar (puede restaurar contenido anterior a la edición del usuario). Además `uninstall` de OpenCode (`install/providers.mjs:548-572`, que usa `merge`) deja en `plugins` la ruta del adaptador retirado y `notaDesinstalar` solo avisa.
 - **Changelog**: El instalador ya no puede dejar una configuración truncada, pisar una edición concurrente ni ampliar permisos, y al desinstalar OpenCode retira su propia entrada.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 10h · real —
 - **Tiempo IA (ejec.)**: est. 2.16h · real —
 - **Supervisión**: est. 0.54h (≈25 % IA) · real —
@@ -869,3 +869,15 @@ Resultado: 0 Critical, 0 Important, 3 Minor, los tres corregidos por el orquesta
 | 1 | Minor | La documentación decía que un sondeo sin cambios «no vuelve a leer ni proyectar el ledger»; sí lo lee entero, para el hash (A) | T-08 | corregido (orquestador, 2026-12-08; RED `b4fd4e3`, GREEN `97d3c4e`): PLUGIN-PANEL ES/EN corregido | `docs/PLUGIN-PANEL.md:5`, `docs/en/PLUGIN-PANEL.md:5` |
 | 2 | Minor | Un error transitorio de la proyección (`sin_lectura` por un bloqueo de antivirus u OneDrive, con firma válida) quedaba guardado hasta 60 s; antes de T-08 se recuperaba en el sondeo siguiente (B) | T-08 | corregido (orquestador, 2026-12-08; RED `b4fd4e3`, GREEN `97d3c4e`): los estados transitorios no se guardan | `skills/plugin-panel/scripts/console_service.py:93` |
 | 3 | Minor | La firma solo se tomaba antes de proyectar: con A→B→A y el mismo `mtime_ns`, la proyección de B quedaba guardada con la firma de A (B) | T-08 | corregido (orquestador, 2026-12-08; RED `b4fd4e3`, GREEN `97d3c4e`): se guarda solo si la firma sigue igual tras proyectar | `skills/plugin-panel/scripts/console_service.py:88-94` |
+
+## Revisión de dos lentes — intento 1: Fase 1 (T-02) — verdict limpio con evidencia de las lentes y Cerrada vigente (T-02)
+
+**Veredicto del plugin**: gaps (T-02)
+
+Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre `5056a78`, `948898a` y `f1f5e3d`. A ✓ en C1-C5: `verdict limpio` exige el registro y las lentes que tocan; la regla tiene una sola fuente (§6) con un puntero en `classic-flow`; FLOWS y TOKEN-EFFICIENCY ES/EN están al día (17.431, medido); interop da 84 al día; `scope-check` no deja nada fuera de alcance y la Verificación da 220 passed. B comprobó sin defecto: un registro de otro intento da `invalid_record`; `handoff` y `--new-cycle-ok` no cierran; `Cerrada` se retira al reabrir. Resultado: 0 Critical, 1 Important, 2 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | `reconcile` cierra una tarea sin registro de lentes: lee una decisión `limpia` de una traza solo en prosa (fuente `prosa`) y escribe `completado` y `Cerrada`. Es la salida obvia cuando `verdict` responde `review_record_missing`, y un test fija esa conducta (B, sondas 1 y 2) | T-02 | pendiente (fix1 de T-02): cerrar exige fuente `registro` o `archivo`; las tareas legadas ya `completado` no cambian | `agent-kits/shared/ledger-write.py:303-306`; `agent-kits/shared/test_ledger_write_transitions.py:1224-1229` |
+| 2 | Minor | `state --state completado` cierra con solo las casillas aunque haya una revisión abierta sin registro; está documentado como corrección explícita, pero no remite a la regla de §6 (B) | T-02 | pendiente (fix1 de T-02) | `agent-kits/shared/ledger-write.py:411-412,666-667`; `agent-kits/shared/ledger-write.md:16-19` |
+| 3 | Minor | Repetir `verdict limpio` sobre una sección anterior a T-02 que ya tiene `**Veredicto del plugin**: limpio` devuelve `review_record_missing` en lugar de exit 0 idempotente (`ledger-write.md:98`) (B) | T-02 | pendiente (fix1 de T-02) | `agent-kits/shared/ledger-write.py:262-267` |
