@@ -94,7 +94,10 @@ python3 "$KSSKILL" --backend <id> --root . --outbox-status
   staging/dead-letter de `outbox.py`. El drenaje cede con `outbox.ceder_paso()` los envelopes de
   OTRO backend sin tocar su presupuesto de reintentos. El sync fresco es un lote
   `sync-<ms>-<pid>-<uuid8>` creado en exclusiva (`outbox.crear`) y reclamado por su clave; se
-  aplican las `ops` del sobre reclamado y el recibo lleva `lote`. Un fallo de `apply()` en el
+  aplican las `ops` del sobre reclamado y el recibo lleva `lote`. Si el drenaje de otra corrida
+  completó el lote con otra instantánea, las `ops` que su recibo no declara aplicadas van a un lote
+  nuevo; si no se aplican, sale ≠ 0. Sin enlaces duros (vfat, exFAT, FUSE, SMB) la creación
+  exclusiva usa `O_EXCL` del destino. Un fallo de `apply()` en el
   sync fresco reencola con backoff (nunca dead-letter directo por un solo fallo); la proyección
   puede quedar parcialmente actualizada; el diario del adaptador conserva el objetivo pendiente.
 - `--rebuild`: `rebuild(entries, cfg)` sobre TODAS las entradas ya enrutadas para ese backend

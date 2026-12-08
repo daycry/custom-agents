@@ -41,6 +41,11 @@ Gaps de la revisión de dos lentes corregidos en este fichero (Fase 3, intento 2
     `sync-<ms>-<pid>-<uuid8>`, creado con `outbox.crear` (exclusivo: una colisión con otro
     contenido genera otra clave o falla, nunca sobrescribe), y lo que se aplica son las `ops` del
     sobre reclamado; el recibo (`.manifest.json`) lleva `lote` con esa clave.
+  - T-05 fix1 (auditoria-astra): el drenaje replanifica con SU instantánea, así que un lote fresco
+    de otra corrida puede quedar completado sin sus `ops`. El recibo del drenaje lleva `huellas`
+    (sha256 corto de cada op aplicada); la corrida dueña publica lo que falte en un lote nuevo
+    (hasta `_MAX_RONDAS_LOTE`) y, si no lo consigue, sale con 1 sin recibo. Si no puede reclamar
+    su lote dice por qué: reencolado con backoff, cerrojo ocupado o `.claim.lock` no usable.
   - #125 (segunda mitad): tras `completar()`, se purga `done/` con `ob.purgar_antiguos(dir_outbox,
     "done", dias=RETENCION_DONE_DIAS)` — sin esto, `done/` crecía sin límite con un `.manifest.json`
     por corrida para siempre.
@@ -70,6 +75,7 @@ ronda `T-07-fix3`):
     por corrida real de publicación", nunca por cada envelope drenado individualmente).
 """
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -92,6 +98,7 @@ RETENCION_DONE_DIAS = 14  # gap 125 (segunda mitad): retención de `done/` tras 
 _MAX_CLAVES_LOTE = 3  # T-05: claves nuevas a probar si la creación exclusiva choca con otro lote
 _ESPERA_RECLAMO_S = 10.0  # T-05: `reclamar` no bloquea; espera máxima a que otra corrida suelte el cerrojo
 _PAUSA_RECLAMO_S = 0.05
+_MAX_RONDAS_LOTE = 3  # T-05 fix1: lotes nuevos con las ops que el drenaje de otra corrida no aplicó
 _CORTESIA_BACKOFF_S = 5  # gap 120: retraso NO punitivo (no toca `.intentos`) para ceder el turno
 _MAX_DRENAJE = 50  # gap 128: tope de vueltas drenando la outbox propia antes del sync fresco
 _PURGA_DONE_CADA_S = 24 * 3600  # gap 139: `purgar_antiguos(done)` abre y parsea CADA manifiesto de
@@ -204,9 +211,25 @@ def _drenar_outbox_propia(ob, adaptador, cfg, dir_outbox, backend_id, *, current
             ob.reencolar_o_dead_letter(item, _causa(e), backoff=True)  # gap #72: saneada
             fallidos += 1
             continue
-        ob.completar(item, manifiesto=_recibo(resultado, item.get("clave")))
+        ob.completar(item, manifiesto=_recibo(resultado, item.get("clave"), aplicadas=ops))
         drenados += 1
     return drenados, fallidos, cedidos
+
+
+def _huella_op(op):
+    """Identidad estable de una op (para cotejar recibos de drenaje con el sobre del lote)."""
+    canon = json.dumps(op, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str)
+    return hashlib.sha256(canon.encode("utf-8")).hexdigest()[:16]
+
+
+def _ops_sin_aplicar(ops, recibo):
+    """Las `ops` del lote que el recibo no declara aplicadas. Un recibo sin `huellas` (anterior a
+    T-05 fix1, o ilegible) no garantiza nada: todas cuentan como pendientes."""
+    huellas = recibo.get("huellas") if isinstance(recibo, dict) else None
+    if not isinstance(huellas, list):
+        return list(ops)
+    aplicadas = set(huellas)
+    return [op for op in ops if _huella_op(op) not in aplicadas]
 
 
 def _clave_lote():
@@ -230,28 +253,69 @@ def _crear_lote(ob, dir_outbox, sobre):
     raise AssertionError("inalcanzable")
 
 
-def _reclamar_lote(ob, dir_outbox, clave, espera_s=_ESPERA_RECLAMO_S, pausa_s=_PAUSA_RECLAMO_S):
-    """Reclama exactamente el sobre `clave`. `reclamar` no bloquea (otra corrida puede tener el
-    cerrojo): se reintenta con pausa hasta `espera_s`, medido con reloj monotónico. Devuelve
-    `(item, None)`, `(None, "done")` si el drenaje de otra corrida ya lo aplicó y completó,
-    `(None, "dead-letter")` o `(None, None)` si se agotó la espera."""
+def _reclamar_lote(ob, dir_outbox, clave, espera_s=None, pausa_s=None):
+    """Reclama exactamente el sobre `clave`. Devuelve `(item, None)` o `(None, estado)`, donde
+    `estado["motivo"]` es `done` (el drenaje de otra corrida lo completó), `dead-letter`, `backoff`
+    (reencolado tras fallar ese drenaje; trae `no_antes_de`), `cerrojo_inutilizable` o, agotada la
+    espera, `cerrojo_ocupado`/`en_curso`/`sin_pendientes`. Solo se espera (con pausa, hasta
+    `espera_s`, reloj monotónico) cuando otra corrida puede soltar el lote: cerrojo ocupado o
+    lote en `processing/` de otra corrida."""
+    espera_s = _ESPERA_RECLAMO_S if espera_s is None else espera_s
+    pausa_s = _PAUSA_RECLAMO_S if pausa_s is None else pausa_s
     limite = time.monotonic() + espera_s
     while True:
-        item = ob.reclamar(dir_outbox, clave=clave)
+        motivo = []
+        item = ob.reclamar(dir_outbox, clave=clave, motivo=motivo)
         if item is not None:
             return item, None
         for destino in ("done", "dead-letter"):
             if os.path.isfile(os.path.join(dir_outbox, destino, f"{clave}.json")):
-                return None, destino
-        if time.monotonic() >= limite:
-            return None, None
+                return None, {"motivo": destino}
+        estado = dict(motivo[-1]) if motivo else {"motivo": "sin_pendientes"}
+        if estado["motivo"] == "sin_pendientes" and os.path.isfile(
+                os.path.join(dir_outbox, "processing", f"{clave}.json")):
+            estado["motivo"] = "en_curso"
+        if estado["motivo"] in ("backoff", "cerrojo_inutilizable") or time.monotonic() >= limite:
+            return None, estado
         time.sleep(pausa_s)
 
 
-def _recibo(resultado, clave):
+def _sin_reclamar(clave, estado, espera_s):
+    """Diagnóstico de por qué la corrida no pudo reclamar su lote (siempre sale con 1)."""
+    motivo = estado.get("motivo")
+    if motivo == "dead-letter":
+        causa = "está en dead-letter"
+    elif motivo == "backoff":
+        causa = (f"lo reencoló con backoff hasta {estado.get('no_antes_de')} (intento "
+                 f"{estado.get('intentos')}) el drenaje fallido de una corrida concurrente; la próxima "
+                 "corrida lo reintentará")
+    elif motivo == "cerrojo_inutilizable":
+        causa = f"el cerrojo `.claim.lock` de la outbox no es usable ({estado.get('detalle', '')}); revísalo"
+    elif motivo == "cerrojo_ocupado":
+        causa = f"otra corrida mantiene ocupado el cerrojo `.claim.lock` más de {espera_s:g} s"
+    elif motivo == "en_curso":
+        causa = f"otra corrida lo está aplicando y no terminó en {espera_s:g} s"
+    else:
+        causa = "no está en la outbox"
+    return (f"knowledge-sync: no se pudo reclamar el lote `{clave}` de esta corrida: "
+            f"{_sanear_causa(causa)}; usa `--outbox-status` para inspeccionarla")
+
+
+def _recibo(resultado, clave, aplicadas=None):
     manifiesto = dict(resultado) if isinstance(resultado, dict) else {"resultado": str(resultado)}
     manifiesto["lote"] = clave
+    if aplicadas is not None:
+        manifiesto["huellas"] = [_huella_op(op) for op in aplicadas]
     return manifiesto
+
+
+def _leer_recibo(dir_outbox, clave):
+    try:
+        with open(os.path.join(dir_outbox, "done", f"{clave}.json.manifest.json"), encoding="utf-8") as fh:
+            recibo = json.load(fh)
+    except (OSError, ValueError):
+        return {"lote": clave}
+    return recibo if isinstance(recibo, dict) else {"lote": clave}
 
 
 def _asegurar_gitignore_local(dirpath):
@@ -579,32 +643,47 @@ def main(argv=None):
     # Staging del lote con identidad única y apply. Un fallo puede dejar una publicación parcial;
     # la outbox conserva el sobre para recuperación, sin repetir el apply fresco aquí.
     _asegurar_gitignore_local(dir_outbox)
-    try:
-        clave = _crear_lote(ob, dir_outbox, {"backend": args.backend, "type": tipo, "ops": ops})
-    except OSError as e:     # `ClaveOcupada` repetida o FS sin creación exclusiva: nunca se pisa nada
-        print(f"knowledge-sync: no se pudo crear el lote en la outbox: {_causa(e)}", file=sys.stderr)
-        return 1
-    item, destino = _reclamar_lote(ob, dir_outbox, clave)
-    if item is None:
-        if destino == "done":
-            # El drenaje de otra corrida concurrente lo aplicó (replanificado contra el corpus
-            # aprobado actual) y lo completó: el recibo del lote es el suyo.
-            recibo_path = os.path.join(dir_outbox, "done", f"{clave}.json.manifest.json")
-            try:
-                with open(recibo_path, encoding="utf-8") as fh:
-                    recibo = json.load(fh)
-            except (OSError, ValueError):
-                recibo = {"lote": clave}
-            print(f"knowledge-sync: el lote `{clave}` lo completó una corrida concurrente",
-                  file=sys.stderr)
-            print(json.dumps({"backend": args.backend, "lote": clave, "entradas": len(entradas),
+    return _publicar(ob, adaptador, cfg, dir_outbox, args, tipo, ops, len(entradas))
+
+
+def _publicar(ob, adaptador, cfg, dir_outbox, args, tipo, ops, n_entradas):
+    """Crea el lote, lo reclama y aplica sus `ops`. Si el drenaje de otra corrida lo completó con
+    otra instantánea, publica en un lote nuevo las `ops` que su recibo no declara aplicadas; sale
+    con 0 solo cuando todas constan aplicadas (T-05 fix1)."""
+    pendientes = ops
+    for ronda in range(_MAX_RONDAS_LOTE):
+        try:
+            clave = _crear_lote(ob, dir_outbox, {"backend": args.backend, "type": tipo, "ops": pendientes})
+        except OSError as e:     # `ClaveOcupada` repetida o FS sin creación exclusiva: nunca se pisa nada
+            print(f"knowledge-sync: no se pudo crear el lote en la outbox: {_causa(e)}", file=sys.stderr)
+            return 1
+        item, estado = _reclamar_lote(ob, dir_outbox, clave)
+        if item is not None:
+            return _aplicar_lote(ob, adaptador, cfg, dir_outbox, args, tipo, item, clave, n_entradas)
+        if estado["motivo"] != "done":
+            print(_sin_reclamar(clave, estado, _ESPERA_RECLAMO_S), file=sys.stderr)
+            return 1
+        recibo = _leer_recibo(dir_outbox, clave)
+        faltan = _ops_sin_aplicar(pendientes, recibo)
+        if not faltan:
+            print(f"knowledge-sync: el lote `{clave}` lo completó una corrida concurrente con las "
+                  "mismas operaciones", file=sys.stderr)
+            print(json.dumps({"backend": args.backend, "lote": clave, "entradas": n_entradas,
                               "apply": recibo}, ensure_ascii=False, indent=2)
                   if args.json else f"apply: {recibo}")
             return 0
-        print(f"knowledge-sync: no se pudo reclamar el lote `{clave}` de esta corrida en la outbox"
-              + (" (está en dead-letter)" if destino else " (otra corrida mantiene el cerrojo)")
-              + "; usa `--outbox-status` para inspeccionarla", file=sys.stderr)
-        return 1
+        print(f"knowledge-sync: el lote `{clave}` lo completó una corrida concurrente con otra "
+              f"instantánea; quedan {len(faltan)} de {len(pendientes)} operación(es) sin aplicar"
+              + ("; se publican en un lote nuevo" if ronda + 1 < _MAX_RONDAS_LOTE else ""),
+              file=sys.stderr)
+        pendientes = faltan
+    print(f"knowledge-sync: tras {_MAX_RONDAS_LOTE} lotes, el drenaje de una corrida concurrente se "
+          f"los llevó todos y quedan {len(pendientes)} operación(es) de esta corrida sin aplicar; "
+          "vuelve a ejecutar knowledge-sync cuando termine la otra corrida", file=sys.stderr)
+    return 1
+
+
+def _aplicar_lote(ob, adaptador, cfg, dir_outbox, args, tipo, item, clave, n_entradas):
     sobre = item.get("payload")
     if (not isinstance(sobre, dict) or sobre.get("backend") != args.backend
             or not isinstance(sobre.get("ops"), list)):
@@ -625,7 +704,7 @@ def main(argv=None):
     ob.completar(item, manifiesto=_recibo(resultado, clave))
     # gap 125 (segunda mitad): `done/` no crece sin límite — se purga lo ya viejo tras publicar.
     _purgar_done_con_throttle(ob, dir_outbox, RETENCION_DONE_DIAS, cada_s=_PURGA_DONE_CADA_S)
-    print(json.dumps({"backend": args.backend, "lote": clave, "entradas": len(entradas), "apply": resultado},
+    print(json.dumps({"backend": args.backend, "lote": clave, "entradas": n_entradas, "apply": resultado},
                       ensure_ascii=False, indent=2) if args.json else f"apply: {resultado}")
     return 0
 
