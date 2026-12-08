@@ -1019,3 +1019,51 @@ Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre el fix1 (`67e6c03
 - **Lente B:** 1 Minor, aceptado como deuda.
 
 Verificación en Linux (orquestador, imagen de CI): `node --test tests/*.test.mjs` sobre `590e084`: 621 tests, 587 pass, 0 fail, 34 skipped, `installer.test.mjs` incluido. Resultado: 0 Critical, 0 Important, 1 Minor.
+
+## Revisión de dos lentes — intento 1: Fase 3 (T-13) — journal: el texto de los turnos no se persiste (T-13)
+
+**Veredicto del plugin**: gaps (T-13)
+
+Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre `61fc820`, `59fd287` y `c43ff1d`. C se lanza porque la tarea es de privacidad.
+- **Lente A:** C1-C5 ✓ (con los gaps de C), docs ES/EN al día, ADR-010 como propuesta, `scope-check` sin nada fuera de alcance.
+- **Lente B, sin defectos de corrección:** `captura_hasta` usa la última aparición; la retirada va bajo cerrojo y conserva lo llegado después; un fallo de retirada no duplica; las ids heredadas son deterministas.
+- **Lente C:** un registro nuevo solo lleva `ts`, `id` aleatorio, las frases con marcador ya redactadas y `transcript`; ningún texto llega a los pendientes, a la cuarentena, a stderr ni a los avisos; la IA recibe solo lo extraído, por stdin.
+- **`unsafe_state` de `ledger-write state`:** reproducido. Es la conducta correcta ante otro escritor ajeno al cerrojo (la sincronización de OneDrive); basta con reintentar. No es un defecto de T-02.
+
+Resultado: 0 Critical, 1 Important, 2 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | El `id` de una línea heredada es `sha256(línea)[:16]` sin sal; la línea lleva `ts` y el texto del turno, y ese id pasa a `captura_hasta` en el frontmatter de la entrada del journal. Un turno corto o previsible se recupera por diccionario × segundos del día en menos de 1 s (C, sonda `probe_hash.py`; CWE-759) | T-13 | pendiente (fix1 de T-13) | `agent-kits/shared/journal-prompt.py:350-363`; `agent-kits/shared/journal.py:1671,1747` |
+| 2 | Minor | Con `sesion.journal: false`, los logs heredados conservan el texto para siempre: `recover` y `replay` salen antes de convertir, y `capture` sale antes de purgar; las docs dicen que «se convierten al arrancar» (C, sonda `probe_optout.py`; CWE-359) | T-13 | pendiente (fix1 de T-13) | `agent-kits/shared/journal.py:625,1092`; `agent-kits/shared/journal-prompt.py:385,400` |
+| 3 | Minor | El ledger dice que ninguno de los ficheros tocados tiene tests `serie`, pero `test_redact.py:57,629` los tiene: en serie pasan 8, así que la evidencia es inexacta (A) | T-13 | pendiente (fix1 de T-13) | `tasks.md` (T-13, Evidencia) |
+
+## Revisión de dos lentes — intento 1: Fase 4 (T-05) — knowledge-sync y outbox: identidad única por publicación (T-05)
+
+**Veredicto del plugin**: gaps (T-05)
+
+Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre `f67f5d0` y `133fdfd`. A: C1, C2 y C4 ✓; C3 ✓ en el camino principal. B, sin defecto en:
+- la exclusividad de la publicación (`os.link`, y `os.rename` en Windows, con FS sin enlaces simulado);
+- la limpieza de temporales;
+- la idempotencia y `ClaveOcupada`;
+- los sobres huérfanos, que recoge el drenaje siguiente;
+- el camino `with_io` del journal;
+- la prueba de dos procesos (15/15 en Windows; en Linux, según el orquestador, 138 passed tres veces seguidas).
+
+Resultado: 0 Critical, 1 Important, 4 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | La corrida B sale con código 0 y el recibo de su lote aunque sus `ops` nunca se aplicaron. El drenaje de una corrida concurrente A reclama el lote de B y replanifica con la instantánea de A, no con las `ops` del sobre, así que una entrada queda sin publicar con éxito declarado. Antes de T-05, B salía con 1 en ese cruce (B, sonda P1) | T-05 | pendiente (fix1 de T-05) | `skills/knowledge-services/scripts/knowledge-sync.py:180-206,589-605` |
+| 2 | Minor | Tras esperar 10 s, B achaca el fallo a «otra corrida mantiene el cerrojo» cuando el lote está reencolado con backoff (o `.claim.lock` no es usable). No se pierden datos (B, sonda P2) | T-05 | pendiente (fix1 de T-05) | `skills/knowledge-services/scripts/knowledge-sync.py:235-249,606-609` |
+| 3 | Minor | En un FS POSIX sin enlaces duros (vfat, exFAT, algunos FUSE), `crear` lanza `_SinCreacionExclusiva` y toda corrida sale con 1, cuando antes publicaba. El docstring lo documenta y `SKILL.md` no. Tampoco está verificado el errno de `os.link` en SMB (B, sonda P3) | T-05 | pendiente (fix1 de T-05) | `agent-kits/shared/outbox.py:424-425,485-498` |
+| 4 | Minor | El test modificado ya no caza lo mismo: antes cubría la limpieza del temporal de `_escribir_atomico`, que sigue en uso (manifiestos, `.causa.json`, sidecars), y ahora solo la de `_publicar_sin_pisar`. Un mutante sin esa limpieza pasa la suite (A) | T-05 | pendiente (fix1 de T-05) | `agent-kits/shared/test_outbox.py:281-299` |
+| 5 | Minor | Ramas nuevas sin test, contra la constitución §1 (TDD): reintento con clave nueva y propagación tras 3 intentos, salida 0 cuando otra corrida completó el lote, dead-letter de un sobre ilegible o de otro backend, y agotar la espera de 10 s (A) | T-05 | pendiente (fix1 de T-05) | `skills/knowledge-services/scripts/knowledge-sync.py:219-229,589-613` |
+
+## Revisión de dos lentes — intento 2: Fase 3 (T-13) — verificación del fix1 (T-13)
+
+Pendiente de revisión; sin veredicto.
+
+## Revisión de dos lentes — intento 2: Fase 4 (T-05) — verificación del fix1 (T-05)
+
+Pendiente de revisión; sin veredicto.
