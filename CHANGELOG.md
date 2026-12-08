@@ -11,6 +11,23 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Fixed — `auditoria-astra` initiative (2026-11-24)
+
+- **T-12 — Tests decoupled from a real initiative's ledger and plan.** The repo's tests no longer depend on a real initiative's ledger or plan, so changing its state, closing it or archiving it does not break them.
+- **T-01 — qa-gate: a green verdict that contradicted its own results.** The QA gate no longer passes when an individual test failed or when a flaky justification is ambiguous across projects.
+- **T-14 — Structured review record.** Reviews are recorded in a structured form, and approving a task no longer depends on interpreting the prose of the review header.
+- **T-02 — ledger-write: clean verdict without lens evidence and a stale `Cerrada` date.** A review without lens results no longer closes tasks, and the closing date reflects the latest closure.
+- **T-06 — scope-check: renames, paths with spaces and brace budget.** The scope gate no longer lets through renames from outside the scope, accepts paths with spaces and rejects disproportionate brace expansions.
+- **T-08 — Console: no re-reading or re-projecting the ledger on every poll.** The console stops re-reading the whole ledger on every poll and uses far less CPU with several tabs open.
+- **T-03 — Installer: atomic writes without data loss, and OpenCode uninstall.** The installer can no longer leave a truncated configuration, overwrite a concurrent edit or widen permissions, and uninstalling from OpenCode removes its own entry.
+- **T-13 — Journal: turn text is not persisted, only the minimal extraction.** The plugin no longer stores the text of turns: only the decisions and pending items extracted for the journal.
+- **T-05 — knowledge-sync and outbox: a unique identity per publication.** Two simultaneous knowledge publications to the same backend no longer cross over or attach the receipt to the wrong batch.
+- **T-07 — Publishing: missing mandatory verifier and linked exports.** A release is no longer published when a mandatory verifier is missing, and the exports check rejects links the same way the writer does.
+- **T-09 — Hooks: group validation in the linter, and a launcher that skips a non-executable Python.** The linter reports a clear error for invalid hook groups, and the hook launcher skips a Python that cannot be executed.
+- **T-04 — jira-sync: idempotent creation after a timeout.** Resuming after an interruption no longer duplicates Jira issues: uncertain creations are reconciled before creating.
+- **T-11 — usage-meter: per-session token attribution for simultaneous tasks.** Token measurement no longer attributes another simultaneous session's events to a task, and warns when it can only attribute by project.
+- **T-10 — Kit resolution: a single preamble that honours `SHAREDKIT`.** The plugin's recipes resolve their kits from `SHAREDKIT` when it is set, without reporting a partial installation.
+
 ### Fixed — `plugin-audit-2`
 
 - Review headers and gap tables recognize task ranges of up to 500 tasks and match IDs to the ledger by number. An unrecognized task cell triggers a lint warning and applies to the review section and every task it cites.

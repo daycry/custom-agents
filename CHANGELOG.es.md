@@ -11,6 +11,23 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Fixed — iniciativa `auditoria-astra` (2026-11-24)
+
+- **T-12 — Tests desacoplados del ledger y el plan reales de una iniciativa (hallazgo del orquestador)** Las pruebas del repo ya no dependen del ledger ni del plan reales de una iniciativa, así que cambiar su estado, cerrarla o archivarla no las rompe.
+- **T-01 — qa-gate: un verde que contradice sus propios resultados (hallazgos 1 y 6)** La puerta de QA ya no da verde cuando un test individual falló o cuando una justificación de flaky es ambigua entre proyectos.
+- **T-14 — Registro estructurado de revisión (reducido tras T-44 de plugin-audit-2; diseño común con T-02)** Las revisiones se registran de forma estructurada y la aprobación de cada tarea ya no depende de interpretar la prosa de la cabecera.
+- **T-02 — ledger-write: verdict limpio sin evidencia de las lentes y `Cerrada` obsoleta (hallazgos 2 y 18)** Una revisión sin resultados de las lentes ya no cierra tareas, y la fecha de cierre refleja el último cierre.
+- **T-06 — scope-check: renombrados, rutas con espacios y presupuesto de llaves (hallazgos 7, 14 y 17)** La puerta de alcance ya no deja pasar renombrados desde fuera del alcance, acepta rutas con espacios y rechaza expansiones de llaves desproporcionadas.
+- **T-08 — Consola: no releer ni reproyectar el ledger en cada sondeo (hallazgo 15)** La consola deja de releer el ledger entero en cada sondeo y consume mucha menos CPU con varias pestañas abiertas.
+- **T-03 — Instalador: escritura atómica sin pérdida de datos y desinstalación de OpenCode (hallazgos 3, 10, 11 y 12)** El instalador ya no puede dejar una configuración truncada, pisar una edición concurrente ni ampliar permisos, y al desinstalar OpenCode retira su propia entrada.
+- **T-13 — Journal: el texto de los turnos no se persiste; solo la extracción mínima (hallazgo 4, decisión 2026-11-24)** El plugin ya no guarda el texto de los turnos: solo las decisiones y los pendientes extraídos para el journal.
+- **T-05 — knowledge-sync y outbox: identidad única por publicación (hallazgo 8)** Dos publicaciones simultáneas de conocimiento al mismo backend ya no se cruzan ni asocian el recibo al lote equivocado.
+- **T-07 — Publicación: verificador obligatorio ausente y exports enlazados (hallazgos 13 y 22)** Una release ya no se publica si falta un verificador obligatorio y la comprobación de exports rechaza enlaces como lo hace el escritor.
+- **T-09 — Hooks: validación de grupos en el linter y lanzador con Python no ejecutable (hallazgos 19 y 20)** El linter da un error claro ante grupos de hooks inválidos y el lanzador de hooks salta un Python no ejecutable.
+- **T-04 — jira-sync: idempotencia de la creación tras un timeout (hallazgo 5)** Reanudar tras un corte ya no duplica issues en Jira: se reconcilian las altas inciertas antes de crear.
+- **T-11 — usage-meter: atribución de tokens por sesión en tareas simultáneas (hallazgo 9)** La medición de tokens ya no atribuye a una tarea los eventos de otra sesión simultánea y avisa cuando solo puede atribuir por proyecto.
+- **T-10 — Resolución de kits: un único preámbulo que respete `SHAREDKIT` (hallazgo 21)** Las recetas del plugin resuelven sus kits desde `SHAREDKIT` cuando está definido, sin declarar una instalación parcial.
+
 ### Fixed — `plugin-audit-2`
 
 - Las cabeceras y las tablas de revisión reconocen rangos de hasta 500 tareas y ajustan los IDs por número al ledger. Una celda Tarea no reconocida genera un aviso y se aplica a la sección de revisión y a todas las tareas que cita.
