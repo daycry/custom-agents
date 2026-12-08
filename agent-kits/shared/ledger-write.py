@@ -436,8 +436,10 @@ def transform(text, parsed, args):
         need(args.task in known, "unknown_task", 2)
         if args.operation == "state":
             if args.state == "completado" and known[args.task]["estado"] != "completado":
-                section = LINT.latest_reviews(LINT.secciones_revision(text)).get(args.task)
-                need(section is None or LINT.review_status(section) != "abierta",
+                # Any open review whose HEADER names the task blocks the manual close: a later section of another
+                # task that only cites it in a row must not hide its own open review.
+                need(not any(args.task in section.get("ids_cabecera", ()) and LINT.review_status(section) == "abierta"
+                             for section in LINT.secciones_revision(text)),
                      "review_open", 1, STATE_REVIEW_OPEN)
                 args.notes.append(f"{args.task}: {STATE_MANUAL_CLOSE}")
             return set_states(text, parsed, {args.task: args.state})
