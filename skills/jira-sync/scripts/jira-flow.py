@@ -845,7 +845,7 @@ def veredictos_archivados(texto, historial):
 # citado dentro de otra valla ``` o ~~~ no es el registro), su `alcance` tiene que ser el de la
 # cabecera de su seccion, y conserva la `seleccion` de `review-lens-select` (C/D marcadas, motivo y
 # rango del diff): una lente marcada no puede declararse `no-aplica`. Contrato v1 AMPLIADO, no v2:
-# ningun ledger tenia aun un registro escrito con la forma anterior (la rama no se habia publicado).
+# ningun ledger tenia aun un registro escrito con la forma anterior (la rama no tenia PR ni tag).
 REGISTRO_VALLA = "```revision-registro"
 REGISTRO_VERSION = 1
 LENTES = ("A", "B", "C", "D")
@@ -873,7 +873,12 @@ _GRADO_HACIA_RE = re.compile(r"(?:reclasificad[oa]s?|reclassified)[ \t]+(?:a|to|
 _PALABRAS_NUMERO = {"un": 1, "uno": 1, "una": 1, "one": 1, "a": 1, "an": 1, "dos": 2, "two": 2, "tres": 3, "three": 3,
                     "cuatro": 4, "four": 4, "cinco": 5, "five": 5, "seis": 6, "six": 6, "siete": 7,
                     "seven": 7, "ocho": 8, "eight": 8, "nueve": 9, "nine": 9, "diez": 10, "ten": 10,
-                    "once": 11, "eleven": 11, "doce": 12, "twelve": 12}
+                    "once": 11, "eleven": 11, "doce": 12, "twelve": 12,
+                    "cero": 0, "zero": 0, "ninguno": 0, "ninguna": 0, "ningún": 0, "ningun": 0,
+                    "none": 0, "no": 0}
+# `a`/`an` solo son el articulo de un recuento al inicio de una clausula («— an Important»); detras
+# de otra palabra son la preposicion castellana («de Minor a Important») y no cuentan.
+_ARTICULO_UNO = frozenset(("a", "an"))
 _PALABRAS_INCIERTAS = frozenset(("varios", "varias", "algunos", "algunas", "muchos", "muchas",
                                  "several", "some", "many", "multiple", "multiples", "múltiples"))
 # Un numero escrito que no esta en `_PALABRAS_NUMERO` (trece, veinte, thirteen, hundred, dozen…)
@@ -882,8 +887,9 @@ _NUMERO_NO_RECONOCIDO_RE = re.compile(
     r"(?:trece|catorce|quince|dieci\w*|veint\w*|treint\w*|cuarent\w*|cincuent\w*|sesent\w*|"
     r"setent\w*|ochent\w*|novent\w*|cien\w*|ciento\w*|doscient\w*|mil|miles|docenas?|"
     r"\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|dozens?)")
-_RECUENTO_RE = re.compile(r"(?<![\w#.-])([0-9]+|[^\W\d_]+)[ \t]+(?:Critical|Important)(?:e?s)?\b"
-                          r"|\b(?:Critical|Important)(?:e?s)?[ \t]*:[ \t]*([^\s,;.·)]+)", re.I)
+_GRADO_RECUENTO = r"(?:Critical|Important|Cr[ií]tic[oa])(?:e?s)?"
+_RECUENTO_RE = re.compile(r"(?<![\w#.-])([0-9]+|[^\W\d_]+)[ \t]+" + _GRADO_RECUENTO + r"\b"
+                          r"|\b" + _GRADO_RECUENTO + r"[ \t]*:[ \t]*([^\s,;.·)]+)", re.I)
 _FIX_SIN_VERIFICAR_RE = re.compile(r"\bcorregid[oa]s?\b.*\bfix\d+\b", re.I)
 
 
@@ -924,8 +930,11 @@ def _recuento_incompleto(cabecera, filas):
     valor tras `Grado:` que no es un numero (`Important: muchos`) tampoco se pueden contrastar.
     Falla cerrado. `a`/`an` cuentan uno («an Important»)."""
     declarados = 0
+    cabecera = re.sub(r"[*_`]", "", cabecera)
     for marca in _RECUENTO_RE.finditer(cabecera):
         palabra = (marca[1] or marca[2]).casefold()
+        if palabra in _ARTICULO_UNO and re.search(r"\w[ \t]*$", cabecera[:marca.start()]):
+            continue
         if palabra.isdigit():
             if len(palabra.lstrip("0")) > 6:
                 return True
