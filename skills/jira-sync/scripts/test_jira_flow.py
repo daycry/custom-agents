@@ -1889,3 +1889,16 @@ def test_issue_borrado_en_jira_se_recrea_de_forma_explicita(ledger):
     assert tarea["borrados"] == ["PROJ-1"]
     code, out, err = _alta(ledger, "--unidad", "T-02", "--no-existe", "PROJ-9")
     assert code == 2, "sin clave mapeada no hay nada que declarar borrado"
+
+
+def test_la_referencia_documenta_los_campos_del_alta_y_el_404_sin_permiso():
+    """T-04, revisión intento 2, gaps A1 y B2: el esquema del manifiesto nombra `primeraBusquedaVacia`
+    y `borrados` (quien lo repara a mano sabe qué controla la espera), y la referencia avisa de que un
+    404 también puede ser falta de permiso: antes de `--no-existe` hay que confirmarlo."""
+    refs = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "references")
+    with open(os.path.join(refs, "config.md"), encoding="utf-8") as f:
+        config = f.read()
+    assert "primeraBusquedaVacia" in config and "borrados" in config
+    with open(os.path.join(refs, "create-and-writeback.md"), encoding="utf-8") as f:
+        alta = " ".join(f.read().split())
+    assert "sin permiso" in alta and "--no-existe" in alta
