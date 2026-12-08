@@ -328,7 +328,7 @@ test('Edit paths escaped by JSON retain progress, lint and sensitive-doc exclusi
   try {
     const path = join(dir, 'docs', 'roadmap', 'demo', 'tasks.md');
     mkdirSync(dirname(path), { recursive: true });
-    cpSync(join(root, 'docs', 'roadmap', '2026-09-02-adversarial-review', 'tasks.md'), path);
+    cpSync(join(root, 'tests', 'fixtures', 'ledger-copies', 'adversarial-review', 'tasks.md'), path);
     const payload = { tool_name: 'Edit', tool_input: { file_path: path.replaceAll('/', '\\') } };
     const progress = invoke('progress-line.sh', payload, dir);
     assert.equal(progress.status, 0, progress.stderr);

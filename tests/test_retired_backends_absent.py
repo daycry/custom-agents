@@ -26,6 +26,7 @@ LISTA_BLANCA = (
     "CHANGELOG.es.md",
     "tests/test_retired_backends_absent.py",
     "agent-kits/shared/fixtures/task-brief-historical-t08.md",
+    "tests/fixtures/ledger-copies/",   # copias literales fijas de docs/roadmap/ (auditoria-astra T-12): historia
 )
 
 # Sin git (tarball exportado): recorrido del disco sin lo que nunca es fuente del plugin.
@@ -93,7 +94,7 @@ def test_el_patron_reconoce_las_tres_formas():
 # ---------------------------------------------------------------- T-41 fix1 (revision intento 1, gaps 1-3)
 
 FIXTURE_HISTORICA = "agent-kits/shared/fixtures/task-brief-historical-t08.md"
-LEDGER = os.path.join(ROOT, "docs", "roadmap", "2026-11-10-plugin-audit-2", "tasks.md")
+LEDGER = os.path.join(ROOT, "tests", "fixtures", "ledger-copies", "plugin-audit-2", "tasks.md")  # copia fija
 
 
 def _bloque_t41():

@@ -779,7 +779,7 @@ def test_docs_con_la_regla_real_y_el_campo_del_journal():
 
 
 def test_deuda_de_recover_registrada_en_su_ledger():
-    ledger_txt = " ".join((HERE.parent.parent / "docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md")
+    ledger_txt = " ".join((HERE.parent.parent / "tests/fixtures/ledger-copies/plugin-audit-remediation/tasks.md")
                           .read_text(encoding="utf-8").split())
     t21 = ledger_txt[ledger_txt.index("### T-21"):]
     assert "journal.py recover" in t21 and "regla_iniciativa" in t21

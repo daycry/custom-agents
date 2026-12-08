@@ -130,6 +130,7 @@ def test_the_metrics_mode_runs_the_same_generator_as_the_retired_command():
 RETIRED_NAMES = re.compile(r"llm-pipeline|data-collection|confluence-pull|roadmap-metrics")
 # Registros fechados (se conservan como se escribieron) y la foto/prueba de esta fusión.
 HISTORY = ("docs/roadmap/", "docs/knowledge/", "CHANGELOG.md", "CHANGELOG.es.md",
+           "tests/fixtures/ledger-copies/",   # copias literales de docs/roadmap/ (auditoria-astra T-12)
            "tests/fixtures/merged-pieces.json", "tests/test_merged_pieces_keep_their_content.py")
 
 

@@ -384,7 +384,8 @@ def test_tarea_reabierta_devuelve_el_ledger_a_en_progreso(tmp_path):
     assert "estado: en-progreso" in (c / "tasks.md").read_text(encoding="utf-8")
 
 
-ASTRA = Path(__file__).resolve().parents[2] / "docs" / "roadmap" / "2026-11-24-auditoria-astra" / "improvement-plan.md"
+# Copia literal fija del plan de auditoria-astra (en `borrador`, b22dcba): el plan vivo cambia de estado.
+PLAN_FIJO = KIT.parents[1] / "tests" / "fixtures" / "ledger-copies" / "auditoria-astra" / "improvement-plan.md"
 
 
 def test_conserva_el_resto_de_la_celda_y_salta_cabeceras(tmp_path):
@@ -392,7 +393,7 @@ def test_conserva_el_resto_de_la_celda_y_salta_cabeceras(tmp_path):
     emojis); una fila cabecera `| Estado | Significado |` no se toca; una celda sin token es aviso."""
     mod = _mod()
     copia = tmp_path / "improvement-plan.md"
-    copia.write_bytes(ASTRA.read_bytes())
+    copia.write_bytes(PLAN_FIJO.read_bytes())
     real = copia.read_text(encoding="utf-8")
     nuevo = mod.con_estado(real, "en-progreso")
     assert "estado: en-progreso\n" in nuevo and "| **Estado** | en-progreso |" in nuevo
@@ -426,7 +427,7 @@ def test_conserva_el_resto_de_la_celda_aunque_cambie_el_estado_del_plan_real(tmp
     fixtures = KIT.parents[1] / "tests" / "fixtures"
     if fixtures.is_dir():
         shutil.copytree(fixtures, copia / "tests" / "fixtures")
-    plan = copia / "docs" / "roadmap" / "2026-11-24-auditoria-astra" / "improvement-plan.md"
+    plan = tmp_path / "repo" / "docs" / "roadmap" / "2026-11-24-auditoria-astra" / "improvement-plan.md"
     plan.parent.mkdir(parents=True)
     plan.write_text("---\nplan: auditoria-astra\nestado: aprobada\n---\n\n# Plan\n\n| | |\n|---|---|\n"
                     "| **Estado** | aprobada |\n", encoding="utf-8")

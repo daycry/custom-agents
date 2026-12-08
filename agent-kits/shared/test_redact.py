@@ -436,7 +436,7 @@ def test_anonimizar_usuario_como_palabra_sin_distinguir_mayusculas():
 
 
 def test_anonimizar_sin_falsos_positivos_en_rutas_relativas_y_paquetes():
-    for limpio in ("docs/roadmap/2026-10-15-panel-redesign/tasks.md", r"skills\plugin-panel\assets\x.js",
+    for limpio in ("docs/roadmap/2026-01-15-demo/tasks.md", r"skills\plugin-panel\assets\x.js",
                    "home/ana/proj/a.py", "docs/home/ana/b.md", "@playwright/test", "chart.js@4.5.1",
                    '"root_id": "project"', "npm i left-pad@1.3.0", "--root roadmap"):
         assert redact.anonimizar(limpio, "/home/ana/proj", "/home/ana", "root") == limpio, limpio

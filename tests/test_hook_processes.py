@@ -15,7 +15,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 NODE = shutil.which('node')
-LEDGER_FUENTE = ROOT / 'docs' / 'roadmap' / '2026-09-02-adversarial-review' / 'tasks.md'
+LEDGER_FUENTE = ROOT / 'tests' / 'fixtures' / 'ledger-copies' / 'adversarial-review' / 'tasks.md'  # copia fija
 
 pytestmark = pytest.mark.skipif(NODE is None, reason='the launcher needs Node')
 

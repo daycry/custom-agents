@@ -72,7 +72,7 @@ def test_the_declared_growth_is_not_one_long_nested_sentence():
 
 
 def test_the_cache_is_not_attributed_to_codex():
-    ledger = (ROOT / 'docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md').read_text(encoding='utf-8')
+    ledger = (ROOT / 'tests/fixtures/ledger-copies/plugin-audit-remediation/tasks.md').read_text(encoding='utf-8')
     block = ledger[ledger.index('### T-20'):ledger.index('### T-21')]
     line = next(l for l in block.splitlines() if l.startswith('- **Changelog**'))
     assert 'OpenCode y Codex' not in line, line
@@ -83,5 +83,5 @@ def test_the_cache_is_not_attributed_to_codex():
 
 
 def test_the_quick_path_margin_deviation_is_recorded():
-    ledger = (ROOT / 'docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md').read_text(encoding='utf-8')
+    ledger = (ROOT / 'tests/fixtures/ledger-copies/plugin-audit-remediation/tasks.md').read_text(encoding='utf-8')
     assert '6.158 → 6.066' in ledger

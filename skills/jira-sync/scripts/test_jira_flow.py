@@ -1386,13 +1386,12 @@ def test_gaps_sin_seccion_propia_elige_la_ultima_seccion_ajena_no_la_primera(led
 
 # ------------------------------------- aceptacion sobre el ledger REAL (fix3, gap #22) ----------
 
+# Copia literal fija del ledger real de knowledge-services (b22dcba): el vivo puede archivarse o renombrarse.
 LEDGER_REAL_KNOWLEDGE_SERVICES = (
-    Path(__file__).resolve().parents[3] / "docs" / "roadmap" /
-    "2026-09-15-knowledge-services" / "tasks.md")
+    Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "ledger-copies" /
+    "knowledge-services" / "tasks.md")
 
 
-@pytest.mark.skipif(not LEDGER_REAL_KNOWLEDGE_SERVICES.is_file(),
-                    reason="ledger real de knowledge-services no esta en este arbol")
 def test_aprobado_sobre_el_ledger_real_de_knowledge_services_concede_done(tmp_path):
     """(fix3, gap #22 -- arbitraje fix2 (4) exigia un test de aceptacion sobre el ledger REAL en
     ESTE fichero y no habia ninguno; solo docstrings). La iniciativa `knowledge-services` esta
@@ -1416,8 +1415,6 @@ def test_aprobado_sobre_el_ledger_real_de_knowledge_services_concede_done(tmp_pa
         assert transicion["objetivo_logico"] == "done"
 
 
-@pytest.mark.skipif(not LEDGER_REAL_KNOWLEDGE_SERVICES.is_file(),
-                    reason="ledger real de knowledge-services no esta en este arbol")
 def test_gaps_sobre_el_ledger_real_de_knowledge_services_por_intento(tmp_path):
     """(fix3, gap #22) `--event gaps --task T-04` sobre las tres cabeceras reales de su Fase 2 --
     ninguna revienta ni devuelve `None`, y cada intento trae SU PROPIA tabla (no la de otra fase ni

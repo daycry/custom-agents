@@ -148,6 +148,7 @@ def test_paso_9_no_aparece_en_ningun_md_vivo_del_repo(): # gap #19
         os.path.join(ROOT, "docs", "roadmap"),
         os.path.join(ROOT, "docs", "knowledge"),
         os.path.join(ROOT, "interop"),
+        os.path.join(ROOT, "tests", "fixtures", "ledger-copies"),   # copias literales de docs/roadmap/ (T-12)
     )
     ofensivos = []
     for dirpath, dirnames, filenames in os.walk(ROOT):

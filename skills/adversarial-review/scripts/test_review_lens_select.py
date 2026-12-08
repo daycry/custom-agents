@@ -458,7 +458,7 @@ def test_ruta_anclada_a_inicio_de_token_y_sin_prosa_ni_docs():
     positivos = ["src/authentication.py", "src/authz.py", "sessions/store.py", "hooks/session-context.sh",
                  "lib/jwt_utils.py", "deploy/Dockerfile.prod", ".env.local", ".github/workflows/ci.yml",
                  "tests/test_auth.py", "app/crypto/keys.py"]
-    negativos = ["docs/author.md", "docs/roadmap/2026-08-10-token-diet/tasks.md", "src/oracle.py",
+    negativos = ["docs/author.md", "docs/roadmap/2026-01-10-demo/tasks.md", "src/oracle.py",
                  "docs/auth/README.md", "notes/session.txt", "src/encrypt.py", "lib/myacl.py",
                  # debt-cleanup T-03a: stems con límite final — ya no cuentan como prefijo
                  "src/tokenizer.py", "src/helmet.py"]

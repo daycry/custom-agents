@@ -31,7 +31,7 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOOKS = os.path.join(ROOT, "hooks")
 STATUSLINE = os.path.join(ROOT, "statusline", "roadmap-statusline.sh")
-LEDGER_FUENTE = os.path.join(ROOT, "docs", "roadmap", "2026-09-02-adversarial-review", "tasks.md")
+LEDGER_FUENTE = os.path.join(ROOT, "tests", "fixtures", "ledger-copies", "adversarial-review", "tasks.md")  # copia fija
 
 try:
     import pytest

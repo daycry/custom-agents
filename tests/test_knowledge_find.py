@@ -810,7 +810,7 @@ _FM_REAL_APPROVED = (
     "estado: aprobado\n"
     "evidencia: validated_case\n"
     "fuentes:\n"
-    "  - docs/roadmap/2026-09-15-knowledge-services/tasks.md (gaps #126, #127)\n"
+    "  - docs/roadmap/2026-01-15-demo/tasks.md (gaps #126, #127)\n"
     "enlaces:\n"
     "  - custom-agents.PAT-001\n"
     "tags:\n"

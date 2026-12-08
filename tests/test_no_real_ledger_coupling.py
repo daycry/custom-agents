@@ -213,10 +213,13 @@ def test_ningun_test_lee_una_iniciativa_real_fuera_de_la_lista_blanca():
 
 
 def test_la_lista_blanca_no_guarda_entradas_muertas_y_todas_se_justifican():
-    if not slugs_reales():
+    reales = slugs_reales()
+    if not reales:
         pytest.skip("sin docs/roadmap/ en este árbol: no hay iniciativas reales que detectar")
-    vivas = inventario()
-    muertas = sorted(k for k in LISTA_BLANCA if k not in vivas)
+    vivas = inventario(reales=reales)
+    # Una entrada cuyo slug ya no existe (iniciativa renombrada o archivada) no detecta nada ni tapa nada:
+    # no se exige borrarla aquí, para que archivar una carpeta no ponga esta guardia en rojo.
+    muertas = sorted(k for k in LISTA_BLANCA if k not in vivas and (k[1] == "*" or k[1] in reales))
     assert not muertas, f"entradas de la lista blanca que ya no detectan nada (bórralas): {muertas}"
     assert all(j.split(":", 1)[0] in ("testing/", "corpus", "doc") and len(j) > 30 for j in LISTA_BLANCA.values())
 

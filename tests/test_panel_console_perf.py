@@ -287,7 +287,7 @@ def test_dos_planes_nuevos_a_la_vez_conservan_su_id(service, tmp_path, monkeypat
 
 def test_la_deuda_del_e2e_de_la_consola_queda_en_su_ledger():
     """4: la deuda A5 (e2e de `control-center.mjs`) se vigila como las demás deudas de T-21."""
-    ledger = ' '.join((ROOT / 'docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md').read_text(encoding='utf-8').split())
+    ledger = ' '.join((ROOT / 'tests/fixtures/ledger-copies/plugin-audit-remediation/tasks.md').read_text(encoding='utf-8').split())
     t21 = ledger[ledger.index('### T-21'):]
     t21 = t21[:t21.index('## Revisión de dos lentes')] if '## Revisión de dos lentes' in t21 else t21
     assert 'tests/e2e/control-center.mjs' in t21 and 'puppeteer' in t21

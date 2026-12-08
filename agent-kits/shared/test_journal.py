@@ -24,7 +24,7 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SCRIPT = os.path.join(HERE, "journal.py")
-LEDGER_FUENTE = os.path.join(ROOT, "docs", "roadmap", "2026-09-02-adversarial-review", "tasks.md")
+LEDGER_FUENTE = os.path.join(ROOT, "tests", "fixtures", "ledger-copies", "adversarial-review", "tasks.md")  # copia fija
 GIT = shutil.which("git")
 
 spec = importlib.util.spec_from_file_location("journal", SCRIPT)

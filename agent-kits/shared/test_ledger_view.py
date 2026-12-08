@@ -313,9 +313,7 @@ def test_la_salida_json_cabe_en_utf8_y_es_estable():
 
 
 def test_el_ledger_real_de_la_iniciativa_se_proyecta_sin_desconocidos():
-    ruta = HERE.parents[1] / "docs/roadmap/2026-10-15-panel-redesign/tasks.md"
-    if not ruta.is_file():
-        pytest.skip("ledger no disponible")
+    ruta = HERE.parents[1] / "tests/fixtures/ledger-copies/panel-redesign/tasks.md"   # copia literal fija
     d = lv.proyectar(ruta.read_text(encoding="utf-8-sig"))
     assert d["status"] == "ok" and d["desconocidos"] == [] and len(d["tareas"]) >= 58
     t = tarea(d, "T-01")

@@ -21,7 +21,7 @@ def test_prose_that_denies_the_red_is_not_evidence():
         assert lint._RED_RE.search('\n' + body + '\n'), body
 
 
-TASKS = ROOT / 'docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md'
+TASKS = ROOT / 'tests/fixtures/ledger-copies/plugin-audit-remediation/tasks.md'  # copia fija
 
 
 def _block(tid, nxt):

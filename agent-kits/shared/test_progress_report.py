@@ -363,7 +363,7 @@ def _state(tmp_path, marcadores):
 
 def test_en_curso_marcador_abierto_gana_con_las_dos_formas_de_clave(tmp_path):
     root = _activas_n(tmp_path, ["a", "b", "c", "training-data-services"])
-    for clave in ("training-data-services/F1-F3", "docs/roadmap/2026-09-16-training-data-services/T-06"):
+    for clave in ("training-data-services/F1-F3", "docs/roadmap/2026-01-16-training-data-services/T-06"):
         _state(tmp_path, {clave: {"inicio": "2026-09-29T10:00:00Z"}})
         code, out, _ = run("active", "--root", str(root), "--json")
         d = json.loads(out)

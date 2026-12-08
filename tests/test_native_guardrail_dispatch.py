@@ -25,7 +25,7 @@ DOCS = [ROOT / p for p in ("docs/CONVENTIONS.md", "docs/en/CONVENTIONS.md",
 # tests/test_user_handbooks.py y tests/test_npm_payload.py: su corrección espera una edición nueva y
 # queda como deuda registrada en el ledger (T-05 → T-21), que este test vigila.
 HANDBOOKS = ("docs/guides/quality-playbook.md", "docs/guides/subscription-efficiency.md")
-LEDGER = ROOT / "docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md"
+LEDGER = ROOT / "tests/fixtures/ledger-copies/plugin-audit-remediation/tasks.md"  # copia fija
 
 
 def _section(text, start, end_re=r"\n## "):

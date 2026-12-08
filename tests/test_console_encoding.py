@@ -34,6 +34,7 @@ import ast
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -371,8 +372,10 @@ def _sin_debounce(w, carpeta):
 
 
 def _modos():
-    L = "docs/roadmap/2026-09-03-windows-console/tasks.md"      # este mismo ledger
-    INI = "docs/roadmap/2026-09-03-windows-console"
+    L = "tests/fixtures/ledger-copies/windows-console/tasks.md"   # copia literal fija del ledger de la consola
+    INI = "tests/fixtures/ledger-copies/windows-console"
+    # retro-gate y roadmap-sync exigen la carpeta bajo `docs/roadmap/` de un proyecto: la copia, en el taller.
+    EN_PROYECTO = lambda w: os.path.join(w, "consola", "docs", "roadmap", "2026-01-03-consola")
     # Con emoji EN EL PAYLOAD a propósito: bajo cp1252 el `sys.stdin.read()` reventaba y el
     # `except` del guardrail convertía el UnicodeDecodeError en «se permite» (T-04, CRITICAL 1).
     deny = ('{"tool_name":"Write","tool_input":'
@@ -411,7 +414,7 @@ def _modos():
         'hooks/ledger-post.py':
             [('ledger UTF-8', lambda w: ['--root', os.path.join(w, 'ledger-post')], (0,),
               json.dumps({'tool_name': 'Edit', 'tool_input': {
-                  'file_path': 'docs/roadmap/2026-09-03-windows-console/tasks.md'}}))],
+                  'file_path': 'docs/roadmap/2026-01-03-consola/tasks.md'}}))],
         'agent-kits/shared/agent-activity-store.py':
             [('hook UTF-8 opt-in', lambda w: ['--runtime', 'claude', '--root',
                 os.path.join(w, 'console-activity')], (0,), activity)],
@@ -546,10 +549,10 @@ def _modos():
             [("line", lambda w: ["line", L], (0,), None)],
         # Imprime ✅/❌/ℹ️ y acentos graves; sobre la iniciativa de fixture la puerta sale 0 o 1 (memory-retrieval T-17).
         "agent-kits/shared/retro-gate.py":
-            [("puerta", lambda w: [INI], (0, 1), None)],
+            [("puerta", lambda w: [EN_PROYECTO(w)], (0, 1), None)],
         # plugin-audit-2 T-42 (fix2): `--check` sobre una iniciativa (solo lee) imprime «→» y «·»; 1 = desfase.
         "agent-kits/shared/roadmap-sync.py":
-            [("--check", lambda w: [INI, "--check"], (0, 1), None)],
+            [("--check", lambda w: [EN_PROYECTO(w), "--check"], (0, 1), None)],
         "agent-kits/shared/scope-check.py":
             [("alcance", lambda w: [INI, "--base", "HEAD"], (0, 1), None)],
         "agent-kits/shared/skill-index.py":
@@ -635,10 +638,14 @@ def taller(tmp_path_factory):
         "- **Estado**: borrador\n- **Changelog**: Fixture.\n- **Verificación**: check\n\n"
         "**Criterios de aceptación**\n- [x] Comprobado.\n", encoding="utf-8")
     (w / 'session-context').mkdir()
-    ledger = w / 'ledger-post' / 'docs/roadmap/2026-09-03-windows-console/tasks.md'
+    consola = w / 'consola' / 'docs' / 'roadmap' / '2026-01-03-consola'
+    consola.mkdir(parents=True)
+    shutil.copyfile(os.path.join(ROOT, 'tests', 'fixtures', 'ledger-copies', 'windows-console', 'tasks.md'),
+                    consola / 'tasks.md')
+    ledger = w / 'ledger-post' / 'docs/roadmap/2026-01-03-consola/tasks.md'
     ledger.parent.mkdir(parents=True)
     ledger.write_text('# Ledger de revisión\n\n## T-01 — Comprobación\n\n- **Estado**: borrador\n', encoding='utf-8')
-    activa = w / 'subagent-progress' / 'docs/roadmap/2026-09-03-windows-console/tasks.md'
+    activa = w / 'subagent-progress' / 'docs/roadmap/2026-01-03-consola/tasks.md'
     activa.parent.mkdir(parents=True)
     activa.write_text('---\nestado: en-progreso\n---\n# Consola\n\n## Fase 1 — Núcleo\n\n'
                       '### T-01 — Comprobación\n\n- **Estado**: en-progreso\n', encoding='utf-8')
@@ -990,7 +997,7 @@ def _arranque_envuelto(script, caso):
     """Arranca `script` con `sys.stdin` en el estado `caso`, con datos de verdad en el pipe."""
     return subprocess.run(
         [sys.executable, "-c", _ENVOLTORIO, caso, script,
-         "docs/roadmap/2026-09-03-windows-console/tasks.md"],
+         "tests/fixtures/ledger-copies/windows-console/tasks.md"],
         cwd=ROOT, input=b"x\ny\n", capture_output=True, timeout=120,
         env=dict(os.environ, PYTHONIOENCODING="cp1252"))
 

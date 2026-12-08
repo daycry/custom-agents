@@ -103,7 +103,7 @@ def test_las_piezas_dicen_que_el_marcador_tambien_vale_en_tasks_md():
 
 
 def test_el_aviso_de_ledger_lint_sin_red_queda_como_deuda_en_su_ledger():
-    ledger = ' '.join(text('docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md').split())
+    ledger = ' '.join(text('tests/fixtures/ledger-copies/plugin-audit-remediation/tasks.md').split())
     t21 = ledger[ledger.index('### T-21'):]
     assert 'aviso de ledger-lint' in t21 and 'RED:' in t21
 

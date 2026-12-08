@@ -148,7 +148,7 @@ def test_review_header_and_rows_reach_ledger_consumers(repair_header_only):
     spec.loader.exec_module(ledger)
     # The closed Bloque22 review was archived out of tasks.md (ledger-archive.py, bytes unchanged):
     # the history keeps the original block, so the shared reader is checked against it.
-    text = (ROOT / 'docs/roadmap/2026-10-07-catalog-capabilities/execution-history.md').read_text(encoding='utf-8')
+    text = (ROOT / 'tests/fixtures/ledger-copies/catalog-capabilities/execution-history.md').read_text(encoding='utf-8')
     text = text.split('## Transporte nativo de comandos — Bloque22 en preparación', 1)[1]
     if repair_header_only:
         text = text.replace('intento 1 de 3: Bloque22', 'intento 1: Bloque22')

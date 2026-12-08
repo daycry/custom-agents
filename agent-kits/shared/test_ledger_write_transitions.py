@@ -8,6 +8,8 @@ import sys
 import pytest
 
 KIT = Path(__file__).resolve().parent
+# Copias literales fijas de ledgers reales (b22dcba): el ledger vivo se archiva, cambia de estado o se renombra.
+COPIES = KIT.parents[1] / "tests" / "fixtures" / "ledger-copies"
 SLUG = "2026-11-24-fixture"
 BASE = """# Fixture
 
@@ -248,7 +250,7 @@ def test_shared_readme_documents_runtime_handoffs():
 
 
 def test_ledger_records_verification():
-    path = KIT.parents[1] / "docs/roadmap/2026-11-10-plugin-audit-2/tasks.md"
+    path = COPIES / "plugin-audit-2" / "tasks.md"
     task = source(path).split("### T-40 —", 1)[1].split("\n## Fase 4", 1)[0]
     _, separator, block = task.partition("**Fix2**")
     assert separator, "missing T-40 Fix2 block"
@@ -262,7 +264,7 @@ def test_ledger_records_verification():
 
 
 def test_ledger_discloses_concurrent_doc_assertion():
-    path = KIT.parents[1] / "docs/roadmap/2026-11-10-plugin-audit-2/tasks.md"
+    path = COPIES / "plugin-audit-2" / "tasks.md"
     task = source(path).split("### T-40 —", 1)[1].split("\n## Fase 4", 1)[0]
     assert "TDD n/a: aserción de texto añadida con su doc" in task
 
@@ -357,7 +359,7 @@ def test_section_wide_or_range_blocks_all_consumers(ledger, cell, warns):
 
 
 def test_real_panel_redesign_cell_blocks_its_scope_task_and_the_section():
-    path = KIT.parents[1] / "docs/roadmap/2026-10-15-panel-redesign/tasks.md"
+    path = COPIES / "panel-redesign" / "tasks.md"
     lint = load_script(KIT / "ledger-lint.py")
     sections = lint.secciones_revision(source(path))
     section, row = next((section, row) for section in sections for row in section["filas"]
@@ -539,15 +541,14 @@ def test_phase_state_respects_cancellation(states, expected):
 
 
 def test_real_reclassified_counts(monkeypatch):
-    roadmap = KIT.parents[1] / "docs/roadmap"
     jira = load_script(KIT.parents[1] / "skills/jira-sync/scripts/jira-flow.py")
     brief = load_script(KIT / "task-brief.py")
     monkeypatch.setattr(jira, "_cargar_ledger_lint", lambda: None)
     for slug, tasks in (
-        ("2026-09-03-windows-console", ["T-04"]),
-        ("2026-11-09-plugin-audit-remediation", [f"T-{n:02}" for n in range(17, 22)]),
+        ("windows-console", ["T-04"]),
+        ("plugin-audit-remediation", [f"T-{n:02}" for n in range(17, 22)]),
     ):
-        text = source(roadmap / slug / "tasks.md")
+        text = source(COPIES / slug / "tasks.md")
         sections = brief.secciones_revision(text)
         for task in tasks:
             assert not brief.filas_pendientes_de_tarea(sections, task)[1], (slug, task)

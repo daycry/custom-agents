@@ -39,7 +39,7 @@ def _load(ruta, nombre):
 # ------------------------------------------------------------------ #150/#151: el CHANGELOG de la iniciativa
 
 SLUG = "training-data-services"
-LEDGER = os.path.join(ROOT, "docs", "roadmap", "2026-09-16-training-data-services", "tasks.md")
+LEDGER = os.path.join(ROOT, "tests", "fixtures", "ledger-copies", "training-data-services", "tasks.md")  # copia fija
 
 
 def _con_estado_completado(texto):
@@ -271,7 +271,7 @@ def test_setup_doctor_capabilities_and_qa_no_longer_mention_the_recorder():
 
 
 def test_dev_cycle_dataset_is_closed_as_superseded_with_a_pointer():
-    ruta = os.path.join(ROOT, "docs", "roadmap", "2026-09-16-dev-cycle-dataset", "tasks.md")
+    ruta = os.path.join(ROOT, "tests", "fixtures", "ledger-copies", "dev-cycle-dataset", "tasks.md")  # copia fija
     with open(ruta, encoding="utf-8") as f:
         texto = f.read()
     assert re.search(r"^\| \*\*Estado\*\* \| cancelado", texto, re.M), "el ledger sigue abierto"

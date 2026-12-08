@@ -8,7 +8,8 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ROADMAP = "docs/roadmap/2026-11-10-plugin-audit-2"
+# Copia literal fija del plan y el ledger de plugin-audit-2 (b22dcba): los vivos se archivan y cambian de estado.
+ROADMAP = "tests/fixtures/ledger-copies/plugin-audit-2"
 PROMPTS = "skills/adversarial-review/references/lens-prompts.md"
 REVISION_INTENTO2_FASE3 = "tests/fixtures/plugin-audit-2-review-attempt2-phase3.md"
 REVISION_INTENTO2_FASE3_SHA256 = "8a947be0de7372ee1a481bb47eef881e43a3b811aac82162982f6e630017c616"

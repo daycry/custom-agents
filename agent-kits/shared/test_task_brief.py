@@ -1591,13 +1591,12 @@ def test_fxp_gaps_muestra_el_critical_cruzado_de_otra_seccion_del_mismo_intento(
     assert "inconsistencia cruzada" in out
 
 
+# Copia literal fija del ledger real de knowledge-services (b22dcba): el vivo puede archivarse o renombrarse.
 LEDGER_REAL_KNOWLEDGE_SERVICES = (
-    Path(__file__).resolve().parents[2] / "docs" / "roadmap" /
-    "2026-09-15-knowledge-services" / "tasks.md")
+    Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "ledger-copies" /
+    "knowledge-services" / "tasks.md")
 
 
-@pytest.mark.skipif(not LEDGER_REAL_KNOWLEDGE_SERVICES.is_file(),
-                    reason="ledger real de knowledge-services no está en este árbol")
 def test_gaps_sobre_el_ledger_real_de_knowledge_services(tmp_path):
     """Ledger real de producción con 4 fases y 3 intentos cada una (12 secciones «## Revisión de
     dos lentes», ADR-016/gap #5): T-04 (Fase 2) y T-10 (Fase 4) no deben reventar ni devolver
