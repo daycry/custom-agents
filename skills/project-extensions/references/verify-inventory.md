@@ -6,11 +6,10 @@ servidores. Es el mismo lector que usan `/work-context` y el panel del plugin.
 
 ## Localizar el script
 
-Viene con el plugin, no con el proyecto: se resuelve en tiempo de ejecución sobre las seis raíces
-habituales (proyecto y usuario, para `.claude`, `.codex` y `.opencode`), nunca con una ruta fija:
+Viene con el plugin, no con el proyecto: resuélvelo con el preámbulo de `agent-kits/shared/kit-resolution.md`:
 
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; PIECES="${R:+$R/agent-kits/shared/project-pieces.py}"
+R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; PIECES="${R:+$R/agent-kits/shared/project-pieces.py}"
 python3 "$PIECES" --project . --project-only --json
 ```
 

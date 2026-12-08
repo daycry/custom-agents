@@ -31,11 +31,12 @@ Contrasta la procedencia con el núcleo antes de leer. Las variables no sobreviv
 entre bloques de shell: reasigna la ruta observada en cada uno.
 
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{codex,claude,opencode} ~/.{codex,claude}/plugins/cache/daycry ~/.{codex,claude,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DEVKIT="${R:+$R/agent-kits/dev-cycle}" SHAREDKIT="${R:+$R/agent-kits/shared}"
+R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{codex,claude,opencode} ~/.{codex,claude}/plugins/cache/daycry ~/.{codex,claude,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DEVKIT="${R:+$R/agent-kits/dev-cycle}" SHAREDKIT="${R:+$R/agent-kits/shared}"
 ```
 
 ```powershell
 $M = 'agent-kits/shared/ledger-lint.py'; $R = "${CLAUDE_PLUGIN_ROOT}"; if (Test-Path -LiteralPath "$PWD/$M") { $R = "$PWD" }
+if (!$R -and $SHAREDKIT -match '^(/|\w:)') { $R = Split-Path (Split-Path $SHAREDKIT) }
 if (!(Test-Path -LiteralPath "$R/$M")) { $R = $null }
 foreach ($d in $(if (!$R) { "$PWD/.codex", "$PWD/.claude", "$PWD/.opencode", "$HOME/.codex/plugins/cache/daycry", "$HOME/.claude/plugins/cache/daycry", "$HOME/.codex", "$HOME/.claude", "$HOME/.config/opencode" })) {
   $o = Get-ChildItem -LiteralPath $d -Filter ledger-lint.py -File -Recurse -Depth 4 -ea 0 |

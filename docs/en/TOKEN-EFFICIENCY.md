@@ -170,6 +170,8 @@ name `roadmap-sync.py gate` and `--cerrar`), 7,810. With its fix2 (the transitio
 TDD and coverage arrive in the brief and that without `subagentes` it dispatches the implementer without a brief), 7,778. With T-34 (the light ledger declares `flujo: rapido` and the retro is optional on the fast path), 7,714. With T-33 (the lite profile becomes a preset of `subagentes` described in `phase3-subagents.md`), 7,764.
 With auditoria-astra T-14's structured review record and its fix1 (the record keeps the `review-lens-select` selection), `skills/adversarial-review/SKILL.md` was at 17,259 characters. With auditoria-astra T-02 (`verdict limpio` requires that record and names the `review_record_missing` and `review_indeterminate` rejections), it is at 17,431; the quick-path saving does not change.
 
+With auditoria-astra T-10, every recipe consults the injected `SHAREDKIT` line before the `find` through the single preamble in `agent-kits/shared/kit-resolution.md` (3,371 characters, read only to write or review a recipe). The check adds 65 characters per recipe to the 33 pieces that lacked it and removes 41 from the 10 agents and `capability-check.md`, which move to the same short form. Six recipes repeated within one skill or reference are merged and the kit README cites the fragment instead of copying it: the 33 pieces shrink by 51 characters in total (+244 in entry files, −295 in references). `commands/doctor.md` stands at 5,310, `skills/adversarial-review/SKILL.md` at 17,103, `agents/implementer.md` at 15,615 and the `capability-check.md` core at 1,938; the quick-path saving moves to 7,710.
+
 ## Tool results and handoffs
 
 Keep full logs and exit codes while showing concise summaries and relevant

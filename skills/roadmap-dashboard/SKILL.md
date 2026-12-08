@@ -19,10 +19,10 @@ a `dashboard.md` y exporta el panel (skill `plugin-panel`, dueña de la presenta
 
 ## Cómo se ejecuta
 
-Localiza el script sin depender del scope (proyecto/usuario/plugin) — regla 5 de `docs/CONVENTIONS.md`:
+Localiza el script con el preámbulo de `agent-kits/shared/kit-resolution.md`:
 
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DASHKIT="${R:+$R/skills/roadmap-dashboard/scripts/build_dashboard.py}"
+R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DASHKIT="${R:+$R/skills/roadmap-dashboard/scripts/build_dashboard.py}"
 
 # Markdown (para Confluence) — lo usa /roadmap-status
 python3 "$DASHKIT" --root docs/roadmap --md docs/roadmap/dashboard.md

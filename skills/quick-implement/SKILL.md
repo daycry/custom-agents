@@ -18,7 +18,7 @@ Aporta lo que el comando no puede: un filtro de idoneidad en lenguaje natural qu
 > automáticamente.
 >
 > ```bash
-> R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DEVCYCLE="${R:+$R/commands/dev-cycle.md}"; [ -f "$DEVCYCLE" ] || DEVCYCLE="${R:+$R/interop/codex/command-skills/custom-agents-dev-cycle/references/command.md}"
+> R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DEVCYCLE="${R:+$R/commands/dev-cycle.md}"; [ -f "$DEVCYCLE" ] || DEVCYCLE="${R:+$R/interop/codex/command-skills/custom-agents-dev-cycle/references/command.md}"
 > ```
 >
 > Qué seguir de ese fichero, en este orden: **Fase 0** (preparación: carpeta de la iniciativa) → **Fase

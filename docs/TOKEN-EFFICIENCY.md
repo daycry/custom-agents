@@ -180,6 +180,8 @@ consulta en cada puerta de artefacto) queda en 7.800. Con el fix1 de la tanda B2
 TDD y cobertura llegan en el brief y que sin `subagentes` despacha el implementer sin brief), en 7.778. Con T-34 (el ledger ligero declara `flujo: rapido` y la retro es opcional en la vía rápida), en 7.714. Con T-33 (el perfil lite pasa a ser un preajuste de `subagentes` descrito en `phase3-subagents.md`), en 7.764.
 Con el registro estructurado de revisión de auditoria-astra T-14 y su fix1 (el registro guarda la selección de `review-lens-select`), `skills/adversarial-review/SKILL.md` quedó en 17.259 caracteres. Con auditoria-astra T-02 (`verdict limpio` exige ese registro y nombra los rechazos `review_record_missing` y `review_indeterminate`), queda en 17.431; el ahorro de la vía rápida no cambia.
 
+Con auditoria-astra T-10, toda receta consulta la línea `SHAREDKIT` inyectada antes del `find` con el preámbulo único de `agent-kits/shared/kit-resolution.md` (3.371 caracteres, que solo se lee para escribir o revisar una receta). La consulta suma 65 caracteres por receta en las 33 piezas que no la tenían y resta 41 en las de los 10 agentes y en `capability-check.md`, que pasan a la misma forma corta. Seis recetas repetidas en una misma skill o referencia se funden y el README del kit cita el fragmento en vez de copiarlo: las 33 piezas bajan 51 caracteres en total (+244 en las de entrada, −295 en las referencias). `commands/doctor.md` queda en 5.310, `skills/adversarial-review/SKILL.md` en 17.103, `agents/implementer.md` en 15.615 y el núcleo de `capability-check.md` en 1.938; el ahorro de la vía rápida pasa a 7.710.
+
 ## Evitar contexto de poco valor durante la ejecución
 
 Conserve logs completos y códigos de salida, pero envíe al modelo primero el

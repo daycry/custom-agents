@@ -16,6 +16,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MARCA = 'M=agent-kits/shared/ledger-lint.py'
 ASIGNA = re.compile(r'\b([A-Z][A-Z_]*)="\$\{R:\+\$R/[^"]+\}"')
 ABSOLUTO = 'case "$SHAREDKIT" in /*|?:*)'
+# auditoria-astra T-10: el preámbulo único (agent-kits/shared/kit-resolution.md) consulta `$SHAREDKIT`; esa
+# consulta no es un uso de la variable, así que no obliga a la pieza a definirla.
+CONSULTA = re.compile(r'case "\$SHAREDKIT" in .*?;; esac;')
 
 
 def piezas():
@@ -45,7 +48,7 @@ def test_como_mucho_una_receta_por_pieza(pieza):
 @pytest.mark.parametrize('pieza', piezas(), ids=lambda p: f'{p.parent.name}/{p.name}')
 def test_la_receta_define_todas_las_variables_de_kit_que_usa_la_pieza(pieza):
     texto = pieza.read_text(encoding='utf-8')
-    usadas = {v for v in variables_de_kit() if re.search(r'\$\{?' + v + r'\b', texto)}
+    usadas = {v for v in variables_de_kit() if re.search(r'\$\{?' + v + r'\b', CONSULTA.sub('', texto))}
     if not usadas:
         return
     linea = receta(texto)

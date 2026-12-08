@@ -95,10 +95,10 @@ Notes:
 ## 5. Paths inside the code
 
 - A kit's scripts locate each other with **relative paths** (`dirname "$BASH_SOURCE"`), never with absolute repo paths. That way renaming/moving the kit breaks nothing internal.
-- **When the agent (`.md`) invokes its toolkit or templates, do NOT use fixed paths** like `.claude/agent-kits/...`: they only work at project scope and break at user scope or as a plugin. Resolve the kit at runtime: first `${CLAUDE_PLUGIN_ROOT}`, which Claude Code substitutes when it loads command, skill and agent content (it does not reach the Bash environment or a `references/*.md` read with Read), and if that path does not exist, the bundle root by its marker, root by root:
+- **When the agent (`.md`) invokes its toolkit or templates, do NOT use fixed paths** like `.claude/agent-kits/...`: they only work at project scope and break at user scope or as a plugin. Resolve the kit at runtime: first `${CLAUDE_PLUGIN_ROOT}`, which Claude Code substitutes when it loads command, skill and agent content (it does not reach the Bash environment or a `references/*.md` read with Read), then the injected `SHAREDKIT` path and, if neither is valid, the bundle root by its marker, root by root. The single source of the preamble is [`agent-kits/shared/kit-resolution.md`](../../agent-kits/shared/kit-resolution.md): every recipe in agents, commands, skills and references copies it on one line, and `tests/test_plugin_root_resolution.py` fails if one resolves without it:
 
   ```bash
-  R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; MIKIT="${R:+$R/agent-kits/<nombre>}"
+  R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; MIKIT="${R:+$R/agent-kits/<nombre>}"
   # then use "$MIKIT/tools/..." , "$MIKIT/templates/..." , etc.
   ```
 

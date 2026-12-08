@@ -16,7 +16,7 @@ y lo deja en un PDF presentable. Lee el roadmap sin modificarlo y escribe solo `
 ## Pasos
 1. **Reúne los datos** (solo lectura; los temporales van a un directorio que pide al sistema, no a una ruta fija de Unix) con la skill `roadmap-dashboard`:
    ```bash
-   R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{opencode,claude,codex} ~/.config/opencode ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DASH="${R:+$R/skills/roadmap-dashboard/scripts/build_dashboard.py}"
+   R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{opencode,claude,codex} ~/.config/opencode ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DASH="${R:+$R/skills/roadmap-dashboard/scripts/build_dashboard.py}"
    TMPD="$(python3 -c 'import tempfile; print(tempfile.mkdtemp(prefix="roadmap-brief-"))')"   # temporal portable (Windows incluido)
    python3 "$DASH" --root docs/roadmap --json > "$TMPD/roadmap.json"      # estado/presupuesto por iniciativa
    python3 "$DASH" --root docs/roadmap --metrics-md "$TMPD/metrics.md"    # real vs estimado

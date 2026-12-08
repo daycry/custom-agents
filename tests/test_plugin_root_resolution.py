@@ -239,7 +239,9 @@ def test_toda_resolucion_del_plugin_usa_la_raiz_por_marcador():
                     if not all(c in linea for c in CONTRATO):
                         malas.append(f"{p.relative_to(ROOT)}:{n} (bucle sin el contrato completo)")
     # plugin-audit-2 T-17: una receta por agente/comando (eran 33 en 18 piezas) deja 51 resoluciones.
-    assert vistas >= 45, f"solo {vistas} resoluciones reconocidas: ¿cambió la forma y el test mira en vacío?"
+    # auditoria-astra T-10: 6 recetas duplicadas en la misma skill o referencia se funden y el README del kit
+    # cita kit-resolution.md en vez de copiarla (44 con la del propio fragmento).
+    assert vistas >= 40, f"solo {vistas} resoluciones reconocidas: ¿cambió la forma y el test mira en vacío?"
     assert not malas, malas
 
 
@@ -351,6 +353,9 @@ INVENTARIO = (
     "skills/jira-sync/references/progress-sync.md", "skills/jira-sync/references/review-publish.md",
     "skills/project-extensions/references/verify-inventory.md",
 )
+# Documentación del kit que, en vez de copiar la receta, cita la fuente única en una línea.
+PUNTERO = ("agent-kits/shared/README.md",)
+CON_RECETA = tuple(r for r in INVENTARIO if r not in PUNTERO)
 INICIO = 'R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py;'
 
 
@@ -375,7 +380,7 @@ def _kit_propio(tmp_path):
 
 def _recetas_del_inventario():
     """(fichero:línea, cuerpo ejecutable, variables) de cada receta de las 33 piezas del inventario."""
-    for rel in INVENTARIO:
+    for rel in CON_RECETA:
         for n, l in enumerate((ROOT / rel).read_text(encoding="utf-8").splitlines(), 1):
             if BUCLE not in l:
                 continue
@@ -399,7 +404,9 @@ def test_toda_receta_usa_el_preambulo_unico():
                     if preambulo not in linea:
                         malas.append(f"{rel}:{n}")
     assert not malas, f"recetas que resuelven el kit sin el preámbulo de kit-resolution.md: {malas}"
-    assert set(INVENTARIO) <= con_receta, sorted(set(INVENTARIO) - con_receta)
+    assert set(CON_RECETA) <= con_receta, sorted(set(CON_RECETA) - con_receta)
+    for rel in PUNTERO:
+        assert rel not in con_receta and "kit-resolution.md" in (ROOT / rel).read_text(encoding="utf-8"), rel
 
 
 @pytest.mark.skipif(not BASH, reason="sin bash")
@@ -428,7 +435,7 @@ def test_sharedkit_antes_de_find_en_cada_receta_del_inventario(tmp_path):
     maquina(home, runtimes=("claude", "codex", "opencode"))
     _, kit = _kit_propio(tmp_path)
     recetas = list(_recetas_del_inventario())
-    assert {n.rsplit(":", 1)[0] for n, _, _ in recetas} == set(INVENTARIO), recetas
+    assert {n.rsplit(":", 1)[0] for n, _, _ in recetas} == set(CON_RECETA), recetas
     script = []
     for nombre, cuerpo, variables in recetas:
         assert variables, nombre

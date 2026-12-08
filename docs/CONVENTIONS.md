@@ -95,10 +95,10 @@ Notas:
 ## 5. Rutas dentro del código
 
 - Los scripts de un kit se localizan entre sí con **rutas relativas** (`dirname "$BASH_SOURCE"`), nunca con rutas absolutas del repo. Así renombrar/mover el kit no rompe nada interno.
-- **Cuando el agente (`.md`) invoca su toolkit o plantillas, NO uses rutas fijas** tipo `.claude/agent-kits/...`: solo funcionan a nivel proyecto y se rompen a nivel usuario o como plugin. Resuelve el kit en tiempo de ejecución: primero `${CLAUDE_PLUGIN_ROOT}`, que Claude Code sustituye al cargar el contenido de comandos, skills y agentes (no llega al entorno de Bash ni a un `references/*.md` leído con Read), y si esa ruta no existe, la raíz del bundle por su marcador, raíz a raíz:
+- **Cuando el agente (`.md`) invoca su toolkit o plantillas, NO uses rutas fijas** tipo `.claude/agent-kits/...`: solo funcionan a nivel proyecto y se rompen a nivel usuario o como plugin. Resuelve el kit en tiempo de ejecución: primero `${CLAUDE_PLUGIN_ROOT}`, que Claude Code sustituye al cargar el contenido de comandos, skills y agentes (no llega al entorno de Bash ni a un `references/*.md` leído con Read), después la ruta inyectada `SHAREDKIT` y, si no hay ninguna válida, la raíz del bundle por su marcador, raíz a raíz. La fuente única del preámbulo es [`agent-kits/shared/kit-resolution.md`](../agent-kits/shared/kit-resolution.md): toda receta de agentes, comandos, skills y referencias lo copia en una línea, y `tests/test_plugin_root_resolution.py` falla si una resuelve sin él:
 
   ```bash
-  R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; MIKIT="${R:+$R/agent-kits/<nombre>}"
+  R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; MIKIT="${R:+$R/agent-kits/<nombre>}"
   # luego usa "$MIKIT/tools/..." , "$MIKIT/templates/..." , etc.
   ```
 
