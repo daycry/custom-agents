@@ -32,6 +32,7 @@ def meter(tmp_path, monkeypatch, capsys, private_cache):
     spec.loader.exec_module(mod)
     monkeypatch.delenv("CUSTOM_AGENTS_RUNTIME", raising=False)
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
 
     def run(command, runtime, *, at=START, source=None, artifact="fixture"):
         monkeypatch.setattr(mod, "_now_iso", lambda **_: at)
@@ -56,14 +57,25 @@ def codex_usage(time, input_tokens, cached, written, output, total):
                              "reasoning_output_tokens": 30, "total_tokens": input_tokens + output}}}}
 
 
-def codex_log(root, date, name, cwd, events, *, mtime="2026-11-20T10:00:00Z"):
+def codex_log(root, date, name, cwd, events, *, mtime="2026-11-20T10:00:00Z", meta=None):
     path = root.joinpath(*date.split("-"), name + ".jsonl")
     path.parent.mkdir(parents=True, exist_ok=True)
-    meta = {"type": "session_meta", "payload": {"cwd": str(cwd)}}
+    meta = {"type": "session_meta", "payload": {"cwd": str(cwd), **(meta or {})}}
     path.write_text("".join(json.dumps(row) + "\n" for row in [meta, *events]), encoding="utf-8")
     timestamp = datetime.fromisoformat(mtime).timestamp()
     os.utime(path, (timestamp, timestamp))
     return path
+
+
+THREAD = "00000000-0000-0000-0000-00000000000a"
+CHILD = "00000000-0000-0000-0000-00000000000b"
+GRANDCHILD = "00000000-0000-0000-0000-00000000000c"
+FOREIGN = "00000000-0000-0000-0000-00000000000f"
+
+
+def spawned(session, parent):
+    """Codex session_meta of a thread spawned by `parent` (synthetic, T-11)."""
+    return {"id": session, "source": {"subagent": {"thread_spawn": {"parent_thread_id": parent, "depth": 1}}}}
 
 
 def test_codex_measures_window_and_project_without_duplicate_tokens(tmp_path, meter):
@@ -125,7 +137,8 @@ def test_resumed_sessions(tmp_path, meter, monkeypatch, thread_env):
     with old.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(event) + "\n")
     os.utime(old, ns=(old_stat.st_atime_ns, old_stat.st_mtime_ns))
-    current = codex_log(sessions, str(day), "sibling", tmp_path, [event])
+    # T-11: a subagent spawned by the thread belongs to its session, with or without identity.
+    current = codex_log(sessions, str(day), "sibling", tmp_path, [event], meta=spawned(CHILD, thread))
     first = meter("close", None, at=END)
     assert first["tokens_reales"] == dict(entrada=200, salida=100, cache_creacion=0,
                                           cache_lectura=400, respuestas=2)
@@ -274,10 +287,12 @@ def test_cold_history_warns_and_includes_thread(tmp_path, meter, monkeypatch):
               "transcriptDir": str(sessions)}
     (tmp_path / "state.json").write_text(json.dumps({"fixture": marker}), encoding="utf-8")
     receipt = meter("close", None, at=END)
-    assert receipt["tokens_reales"]["respuestas"] >= 2
-    if receipt["tokens_reales"]["respuestas"] < 3:
-        assert receipt["tokens_cobertura"] == "parcial"
-        assert any("parcial" in warning for warning in receipt["avisos"])
+    # T-11: with CODEX_THREAD_ID only the thread counts, even from a cold historical directory;
+    # the unindexed history could hide one of its subagents, so coverage stays partial.
+    assert receipt["tokens_reales"]["respuestas"] == 1
+    assert receipt.get("tokens_atribucion") == "sesion"
+    assert receipt["tokens_cobertura"] == "parcial"
+    assert any("parcial" in warning for warning in receipt["avisos"])
 
 
 def test_explicit_claude_runtime_overrides_global_codex(tmp_path, meter, monkeypatch):
@@ -344,3 +359,244 @@ def test_missing_native_source_never_reports_measured_zero(tmp_path, meter, runt
     assert receipt["fuente"] == expected
     assert receipt["tokens_reales"] is None and receipt["horas_ia"] is None
     assert any(runtime.lower() in warning.lower() for warning in receipt["avisos"])
+
+
+# ------------------------------------------- T-11: overlapping sessions in the same project
+
+
+def codex_tree(sessions, cwd):
+    """Thread, its subagent, a nested subagent and a foreign session of the same cwd, all overlapping."""
+    codex_log(sessions, "2026-11-24", f"rollout-2026-11-24T11-00-00-{THREAD}", cwd,
+              [codex_usage(STAMP, 100, 0, 0, 10, 110)], mtime=STAMP)
+    codex_log(sessions, "2026-11-24", "rollout-child", cwd, [codex_usage(STAMP, 20, 0, 0, 2, 22)],
+              mtime=STAMP, meta=spawned(CHILD, THREAD))
+    codex_log(sessions, "2026-11-24", "rollout-grandchild", cwd, [codex_usage(STAMP, 3, 0, 0, 1, 4)],
+              mtime=STAMP, meta=spawned(GRANDCHILD, CHILD))
+    codex_log(sessions, "2026-11-24", f"rollout-2026-11-24T11-30-00-{FOREIGN}", cwd,
+              [codex_usage(STAMP, 5000, 0, 0, 500, 5500)], mtime=STAMP)
+
+
+def test_codex_sesiones_simultaneas_thread_counts_only_its_tree(tmp_path, meter, monkeypatch):
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("CODEX_THREAD_ID", THREAD)
+    meter("start", "codex", source=sessions)
+    codex_tree(sessions, tmp_path)
+    receipt = meter("close", None, at=END)
+    assert receipt["fuente"] == "medido"
+    assert receipt["tokens_reales"] == dict(entrada=123, salida=13, cache_creacion=0,
+                                            cache_lectura=0, respuestas=3)
+    assert receipt.get("tokens_atribucion") == "sesion"
+    assert receipt["tokens_cobertura"] == "completa"
+
+
+def test_codex_sesiones_simultaneas_without_identity_is_partial(tmp_path, meter):
+    sessions = tmp_path / "sessions"
+    meter("start", "codex", source=sessions)
+    codex_tree(sessions, tmp_path)
+    receipt = meter("close", None, at=END)
+    assert receipt["fuente"] == "medido"
+    assert receipt["tokens_reales"]["respuestas"] == 4
+    assert receipt.get("tokens_atribucion") == "proyecto"
+    assert receipt["tokens_cobertura"] == "parcial"
+    assert any("2 sesiones" in warning and "proyecto" in warning for warning in receipt["avisos"])
+
+
+def test_codex_sesiones_simultaneas_one_tree_without_identity_is_complete(tmp_path, meter):
+    sessions = tmp_path / "sessions"
+    meter("start", "codex", source=sessions)
+    codex_tree(sessions, tmp_path)
+    next(sessions.rglob(f"*-{FOREIGN}.jsonl")).unlink()
+    receipt = meter("close", None, at=END)
+    assert receipt["tokens_reales"]["respuestas"] == 3
+    assert receipt.get("tokens_atribucion") == "proyecto"
+    assert receipt["tokens_cobertura"] == "completa"
+
+
+def test_codex_sesiones_simultaneas_thread_not_found_degrades(tmp_path, meter, monkeypatch):
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("CODEX_THREAD_ID", "00000000-0000-0000-0000-0000000000ee")
+    meter("start", "codex", source=sessions)
+    codex_tree(sessions, tmp_path)
+    receipt = meter("close", None, at=END)
+    assert receipt["tokens_cobertura"] == "parcial"
+    assert receipt.get("tokens_atribucion") == "proyecto"
+    assert any("no localizada" in warning for warning in receipt["avisos"])
+
+
+def opencode_sessions(path, project, parent_column=True):
+    with sqlite3.connect(path) as db:
+        columns = "id TEXT PRIMARY KEY, directory TEXT" + (", parent_id TEXT" if parent_column else "")
+        db.executescript(f"""
+            CREATE TABLE session_v2 ({columns});
+            CREATE TABLE session_message (
+                id TEXT PRIMARY KEY, session_id TEXT, type TEXT, time_created INTEGER,
+                time_updated INTEGER, data TEXT);
+        """)
+        for session, parent in (("main", None), ("task", "main"), ("other", None)):
+            values = (session, str(project), parent) if parent_column else (session, str(project))
+            db.execute(f"INSERT INTO session_v2 VALUES ({', '.join('?' * len(values))})", values)
+        completed = int(datetime.fromisoformat(STAMP.replace("Z", "+00:00")).timestamp() * 1000)
+        for index, session in enumerate(("main", "task", "other")):
+            data = {"time": {"completed": completed}, "tokens": {
+                "input": 10 ** (index + 1), "output": 1, "reasoning": 0, "cache": {"read": 0, "write": 0}}}
+            db.execute("INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?)",
+                       (str(index), session, "assistant", 1, 2, json.dumps(data)))
+
+
+@pytest.mark.parametrize("parent_column", [True, False])
+def test_opencode_sesiones_simultaneas_without_identity_is_partial(tmp_path, meter, parent_column):
+    store = tmp_path / "opencode"
+    meter("start", "opencode", source=store)
+    store.mkdir()
+    opencode_sessions(store / "opencode.db", tmp_path, parent_column)
+    receipt = meter("close", "opencode", at=END)
+    assert receipt["fuente"] == "medido"
+    assert receipt["tokens_reales"]["entrada"] == 1110
+    assert receipt.get("tokens_atribucion") == "proyecto"
+    assert receipt["tokens_cobertura"] == "parcial"
+    expected = "2 sesiones" if parent_column else "3 sesiones"
+    assert any(expected in warning and "proyecto" in warning for warning in receipt["avisos"])
+
+
+def test_opencode_sesiones_simultaneas_child_session_is_same_tree(tmp_path, meter):
+    store = tmp_path / "opencode"
+    meter("start", "opencode", source=store)
+    store.mkdir()
+    opencode_sessions(store / "opencode.db", tmp_path)
+    with sqlite3.connect(store / "opencode.db") as db:
+        db.execute("DELETE FROM session_message WHERE session_id = 'other'")
+    receipt = meter("close", "opencode", at=END)
+    assert receipt["tokens_reales"]["entrada"] == 110
+    assert receipt.get("tokens_atribucion") == "proyecto"
+    assert receipt["tokens_cobertura"] == "completa"
+
+
+def claude_record(message, stamp=STAMP, tokens=10, command=None, prompt=None):
+    content = []
+    if command is not None:
+        content.append({"type": "tool_use", "name": "Bash", "input": {"command": command}})
+    if prompt is not None:
+        content.append({"type": "tool_use", "name": "Agent", "input": {"prompt": prompt}})
+    return json.dumps({"type": "assistant", "timestamp": stamp, "message": {
+        "id": message, "content": content, "usage": {"input_tokens": tokens, "output_tokens": 1}}}) + "\n"
+
+
+def append(path, *lines):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as stream:
+        stream.writelines(lines)
+
+
+SESSION = "11111111-1111-1111-1111-111111111111"
+OTHER = "22222222-2222-2222-2222-222222222222"
+START_CMD = 'python3 "$SHAREDKIT/usage-meter.py" start --runtime claude --artefacto "fixture"'
+BEFORE = "2026-11-24T11:59:58Z"
+
+
+def test_claude_sesiones_simultaneas_parallel_subagent_counts_only_its_transcript(tmp_path, meter):
+    """Session S dispatches subagents A (measures `fixture`) and B (another task) in parallel while a
+    second session X works on the same checkout. Only A's transcript belongs to the window."""
+    source = tmp_path / "claude"
+    main = source / f"{SESSION}.jsonl"
+    agent_a = source / SESSION / "subagents" / "agent-a.jsonl"
+    agent_b = source / SESSION / "subagents" / "agent-b.jsonl"
+    append(main, claude_record("s0", BEFORE, prompt=f"Run: {START_CMD}"))
+    append(agent_a, claude_record("a0", BEFORE, command=START_CMD))
+    append(agent_b, claude_record("b0", BEFORE, command=START_CMD.replace('"fixture"', '"fixture-2"')))
+    meter("start", "claude", source=source)
+    append(agent_a, claude_record("a1", tokens=100))
+    append(agent_b, claude_record("b1", tokens=1000))
+    append(main, claude_record("s1", tokens=10000))
+    append(source / f"{OTHER}.jsonl", claude_record("x1", tokens=50000))
+    receipt = meter("close", "claude", at=END)
+    assert receipt["fuente"] == "medido"
+    assert receipt["tokens_reales"]["entrada"] == 100
+    assert receipt.get("tokens_atribucion") == "agente"
+    assert receipt["tokens_cobertura"] == "completa"
+    assert receipt["transcripts_leidos"] == 1
+
+
+def test_claude_sesiones_simultaneas_owner_written_after_start(tmp_path, meter):
+    """Without eager flush the start call may reach the transcript after the snapshot."""
+    source = tmp_path / "claude"
+    agent_a = source / SESSION / "subagents" / "agent-a.jsonl"
+    meter("start", "claude", source=source)
+    append(agent_a, claude_record("a0", "2026-11-24T12:00:01Z", command=START_CMD),
+           claude_record("a1", tokens=100))
+    append(source / SESSION / "subagents" / "agent-b.jsonl", claude_record("b1", tokens=1000))
+    receipt = meter("close", "claude", at=END)
+    assert receipt["tokens_reales"]["entrada"] == 110
+    assert receipt.get("tokens_atribucion") == "agente"
+
+
+def test_claude_sesiones_simultaneas_session_identity_excludes_other_session(tmp_path, meter, monkeypatch):
+    source = tmp_path / "claude"
+    main = source / f"{SESSION}.jsonl"
+    append(main, claude_record("s0", BEFORE))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SESSION)
+    meter("start", "claude", source=source)
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID")   # the marker keeps the identity seen at start
+    append(main, claude_record("s1", tokens=100))
+    append(source / SESSION / "subagents" / "agent-a.jsonl", claude_record("a1", tokens=20))
+    append(source / f"{OTHER}.jsonl", claude_record("x1", tokens=50000))
+    receipt = meter("close", "claude", at=END)
+    assert receipt["tokens_reales"]["entrada"] == 120
+    assert receipt.get("tokens_atribucion") == "sesion"
+    assert receipt["tokens_cobertura"] == "completa"
+
+
+def test_claude_sesiones_simultaneas_without_identity_is_partial(tmp_path, meter):
+    source = tmp_path / "claude"
+    meter("start", "claude", source=source)
+    append(source / f"{SESSION}.jsonl", claude_record("s1", tokens=100))
+    append(source / f"{OTHER}.jsonl", claude_record("x1", tokens=50000))
+    receipt = meter("close", "claude", at=END)
+    assert receipt["fuente"] == "medido"
+    assert receipt["tokens_reales"]["entrada"] == 50100
+    assert receipt.get("tokens_atribucion") == "proyecto"
+    assert receipt["tokens_cobertura"] == "parcial"
+    assert any("2 sesiones" in warning and "proyecto" in warning for warning in receipt["avisos"])
+
+
+def subagents(source, plan):
+    for name, stamps in plan:
+        append(source / SESSION / "subagents" / f"agent-{name}.jsonl",
+               *(claude_record(f"{name}{i}", stamp) for i, stamp in enumerate(stamps)))
+
+
+def test_claude_sesiones_simultaneas_overlapping_subagents_without_owner_is_partial(tmp_path, meter,
+                                                                                     monkeypatch):
+    source = tmp_path / "claude"
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SESSION)
+    meter("start", "claude", source=source)
+    append(source / f"{SESSION}.jsonl", claude_record("s1", tokens=1))
+    subagents(source, [("a", ("2026-11-24T12:01:00Z", "2026-11-24T12:06:00Z")),
+                       ("b", ("2026-11-24T12:02:00Z", "2026-11-24T12:07:00Z"))])
+    receipt = meter("close", "claude", at=END)
+    assert receipt.get("tokens_atribucion") == "sesion"
+    assert receipt["tokens_cobertura"] == "parcial"
+    assert any("simultáneos" in warning for warning in receipt["avisos"])
+
+
+def test_claude_sesiones_simultaneas_sequential_subagents_stay_complete(tmp_path, meter, monkeypatch):
+    source = tmp_path / "claude"
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SESSION)
+    meter("start", "claude", source=source)
+    subagents(source, [("a", ("2026-11-24T12:01:00Z", "2026-11-24T12:02:00Z")),
+                       ("b", ("2026-11-24T12:03:00Z", "2026-11-24T12:04:00Z"))])
+    receipt = meter("close", "claude", at=END)
+    assert receipt["tokens_reales"]["respuestas"] == 4
+    assert receipt.get("tokens_atribucion") == "sesion"
+    assert receipt["tokens_cobertura"] == "completa"
+
+
+def test_claude_sesiones_simultaneas_unknown_identity_is_partial(tmp_path, meter, monkeypatch):
+    source = tmp_path / "claude"
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "33333333-3333-3333-3333-333333333333")
+    meter("start", "claude", source=source)
+    append(source / f"{SESSION}.jsonl", claude_record("s1", tokens=100))
+    receipt = meter("close", "claude", at=END)
+    assert receipt["fuente"] == "medido"
+    assert receipt.get("tokens_atribucion") == "proyecto"
+    assert receipt["tokens_cobertura"] == "parcial"
+    assert any("no localizada" in warning for warning in receipt["avisos"])

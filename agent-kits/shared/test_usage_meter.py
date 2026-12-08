@@ -67,6 +67,13 @@ def _rates(tmp, input_p=15.0, output_p=75.0, verificado=None, extra=None):
 HOY = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 
+@pytest.fixture(autouse=True)
+def _sin_identidad_de_sesion(monkeypatch):
+    """T-11: la identidad de sesión del runtime que lanza pytest no debe filtrar los transcripts sintéticos."""
+    for variable in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):
+        monkeypatch.delenv(variable, raising=False)
+
+
 @pytest.fixture()
 def entorno(tmp_path):
     tdir = tmp_path / "transcripts"
@@ -1161,7 +1168,7 @@ def test_procedencia_medida_completa_con_subagente_y_tarifa(entorno):
     rc, _ = _run(None, ["start", "--artefacto", "a.md", "--state", str(state), "--transcript-dir", str(tdir)])
     with open(tdir / "sesion.jsonl", "a", encoding="utf-8") as f:
         f.write(_rec("m1", inp=1000, out=100, cr=50) + "\n")
-    sub = tdir / "s1" / "subagents"
+    sub = tdir / "sesion" / "subagents"   # T-11: el subagente vive bajo la carpeta de SU sesión
     sub.mkdir(parents=True)
     _write(sub / "agent-x.jsonl", [_rec("s1", inp=10, out=1)])
     rc, res = _run(None, ["close", "--artefacto", "a.md", "--state", str(state), "--transcript-dir", str(tdir),
