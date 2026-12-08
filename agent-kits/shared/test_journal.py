@@ -4322,3 +4322,15 @@ def test_captura_desactivada_purga_los_logs_caducados(tmp_path, monkeypatch):
     viejo = _log_heredado(proj, "viejo", _turnos_t13(), minutos=(journal.LOG_RETENCION_DIAS + 1) * 1440)
     assert journal.capture(str(proj), _payload(sid="nueva", prompt=_DECISION_T13)) is None
     assert not viejo.exists() and _ficheros_con(tmp_path, _SENTINELA) == []
+
+
+def test_la_documentacion_avisa_de_que_apagar_el_journal_no_es_una_pausa():
+    """auditoria-astra T-13, revisión intento 2, gap 1: apagar el journal borra el estado de las sesiones que aún
+    no tienen entrada, y la documentación lo dice (ES y EN) para que nadie lo use como pausa."""
+    raiz = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    for rel, frase in (("docs/INSTALL.md", "apagarlo no es una pausa"),
+                       ("docs/en/INSTALL.md", "turning it off is not a pause"),
+                       ("docs/observability.md", "Apagarlo no es una pausa"),
+                       ("docs/en/observability.md", "Turning it off is not a pause")):
+        with open(os.path.join(raiz, rel), encoding="utf-8") as f:
+            assert frase in " ".join(f.read().split()), rel
