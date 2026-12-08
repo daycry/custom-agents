@@ -123,7 +123,7 @@ changelog: Fixed
 
 ## Fase 1 — Puertas que aprueban lo que no deben
 
-**Estado**: en-progreso · **Estimado**: 27h · **Real**: — · **Coste est.**: 1368.03 € · **Tokens est.**: 3260k
+**Estado**: en-revision · **Estimado**: 27h · **Real**: — · **Coste est.**: 1368.03 € · **Tokens est.**: 3260k
 
 ### T-01 — qa-gate: un verde que contradice sus propios resultados (hallazgos 1 y 6)
 
@@ -260,14 +260,14 @@ RED: `agent-kits/shared/test_ledger_write_transitions.py -k "cero_en_palabras or
 
 - **Descripción**: `ledger-write.py verdict` (`:187-224`) cierra una revisión como limpia con solo las casillas marcadas: tras `review` la sección dice «Pendiente de revisión; sin veredicto.» y `verdict --result limpio` da exit 0 con la tarea en `completado`; `test_verdict_clean_is_all_or_nothing_and_updates_summary` (`test_ledger_write_transitions.py:74`) incluso espera ese cierre. **Diseño común con T-14:** la evidencia de las lentes que exige `verdict` limpio ES el registro estructurado de T-14 (lentes que corrieron y su resultado por tarea); `verdict` rechaza el cierre si el registro falta, está incompleto o deja la tarea indeterminada. Además, una tarea reabierta conserva la `Cerrada` de su primer cierre porque solo se escribe si `cerrada is None` (`ledger-write.py:170-172`): la fecha debe ser la del cierre vigente.
 - **Changelog**: Una revisión sin resultados de las lentes ya no cierra tareas, y la fecha de cierre refleja el último cierre.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 1.18h · real —
+- **Tiempo IA (ejec.)**: est. 1.18h · real 0.99h (medido: 104k tok de salida, 422k de caché creada, 9,40 €, clave `2026-11-24-auditoria-astra/T-02`; la ventana leyó 4 transcripts de subagente y puede incluir parte del implementer de T-08, que corría en paralelo: es el defecto de atribución de T-11)
 - **Supervisión**: est. 0.29h (≈25 % IA) · real —
 - **Previsión IA**: 600k in / 90k out tok · 3.86 €
 - **Dependencias**: T-14 (registro estructurado de revisión = evidencia de lentes), T-12
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/ledger-write.py` (líneas 170-172, 187-224), `agent-kits/shared/ledger-write.md`, `agent-kits/shared/test_ledger_write_transitions.py` (test de la línea 74), `agent-kits/shared/ledger-lint.py`, `tests/test_ledger_lint.py`, `skills/adversarial-review/SKILL.md` (§6 «Salida y traza»), `skills/adversarial-review/references/**`, `agent-kits/implementer/references/classic-flow.md` (línea 25), `docs/agents/implementer.md`, `docs/FLOWS.md`, `docs/en/FLOWS.md`, `interop/**` (regenerado si cambia la prosa exportada)
+- **Archivos**: `agent-kits/shared/ledger-write.py` (líneas 170-172, 187-224), `agent-kits/shared/ledger-write.md`, `agent-kits/shared/test_ledger_write_transitions.py` (test de la línea 74), `agent-kits/shared/ledger-lint.py`, `tests/test_ledger_lint.py`, `skills/adversarial-review/SKILL.md` (§6 «Salida y traza»), `skills/adversarial-review/references/**`, `agent-kits/implementer/references/classic-flow.md` (línea 25), `docs/agents/implementer.md`, `docs/FLOWS.md`, `docs/en/FLOWS.md`, `interop/**` (regenerado si cambia la prosa exportada), `agent-kits/shared/test_ledger_offsets.py` y `agent-kits/shared/test_roadmap_sync.py` (nota T-02: sus pruebas de `verdict limpio` escriben antes el registro con `record`), `docs/TOKEN-EFFICIENCY.md` y `docs/en/TOKEN-EFFICIENCY.md` (cifra publicada de `skills/adversarial-review/SKILL.md`)
 - **Runtimes**: Sin diferencia en el script (lo llaman los tres runtimes). La skill y la referencia del implementer viajan a Codex/OpenCode; comprobar `export-interop.py --check` y pasar las puertas de runtimes y de tokens.
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py -k "verdict_sin_lentes or reabierta_actualiza_cerrada or verdict_clean_is_all_or_nothing"` → `passed` (rojo antes: `verdict --result limpio` tras «sin veredicto» devuelve la tarea `completado`)
@@ -277,23 +277,36 @@ RED: `agent-kits/shared/test_ledger_write_transitions.py -k "cero_en_palabras or
 
 **Criterios de aceptación**
 
-- [ ] `verdict` limpio rechaza (exit ≠ 0, motivo explícito) una revisión sin registro estructurado de T-14 o cuyo registro no cubre las lentes aplicables (A+B mínimo; C/D si `review-lens-select` las marcó) o deja la tarea indeterminada.
-- [ ] `test_verdict_clean_is_all_or_nothing_and_updates_summary` deja de esperar el cierre sin evidencia y pasa a esperar el rechazo; existe una regresión de «revisión vacía».
-- [ ] El cierre con evidencia completa sigue pasando a `completado` (flujo feliz intacto).
-- [ ] `Cerrada` es la fecha del cierre vigente: se retira al reabrir y se escribe en la transición final; los cierres anteriores quedan en el registro de revisiones del ledger, no se borran.
-- [ ] `adversarial-review` §6 y `agent-kits/implementer/references/classic-flow.md:25` describen la misma regla (fuente única, sin duplicar texto largo).
+- [x] `verdict` limpio rechaza (exit ≠ 0, motivo explícito) una revisión sin registro estructurado de T-14 o cuyo registro no cubre las lentes aplicables (A+B mínimo; C/D si `review-lens-select` las marcó) o deja la tarea indeterminada.
+- [x] `test_verdict_clean_is_all_or_nothing_and_updates_summary` deja de esperar el cierre sin evidencia y pasa a esperar el rechazo; existe una regresión de «revisión vacía».
+- [x] El cierre con evidencia completa sigue pasando a `completado` (flujo feliz intacto).
+- [x] `Cerrada` es la fecha del cierre vigente: se retira al reabrir y se escribe en la transición final; los cierres anteriores quedan en el registro de revisiones del ledger, no se borran.
+- [x] `adversarial-review` §6 y `agent-kits/implementer/references/classic-flow.md:25` describen la misma regla (fuente única, sin duplicar texto largo).
 
 **Subtareas**
 
-- [ ] RED: revisión vacía y reapertura con `Cerrada` antigua
-- [ ] Validación de evidencia en `verdict` contra el registro de T-14
-- [ ] Fecha de cierre vigente en la transición final
-- [ ] Reescribir `test_verdict_clean_is_all_or_nothing_and_updates_summary`
-- [ ] Alinear skill, `classic-flow.md` y docs; regenerar `interop/`
+- [x] RED: revisión vacía y reapertura con `Cerrada` antigua
+- [x] Validación de evidencia en `verdict` contra el registro de T-14
+- [x] Fecha de cierre vigente en la transición final
+- [x] Reescribir `test_verdict_clean_is_all_or_nothing_and_updates_summary`
+- [x] Alinear skill, `classic-flow.md` y docs; regenerar `interop/`
+
+- **Evidencia** (RED `5056a78`, GREEN `948898a`, 2026-12-08, salida real de la `Verificación`):
+  - `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py -k "verdict_sin_lentes or reabierta_actualiza_cerrada or verdict_clean_is_all_or_nothing"` → `14 passed, 195 deselected in 22.10s` (exit 0; RED: 15 failed por AssertionError, junto con `counts_only_warn` y `undeclared_task`)
+  - `python -m pytest -q -n 2 agent-kits/shared/test_ledger_write_transitions.py tests/test_ledger_lint.py` → `234 passed in 78.07s` (exit 0; `-n 2` por memoria)
+  - Regresión vecina (`test_ledger_offsets`, `test_ledger_archive`, `test_ledger_view`, `test_roadmap_sync`, `test_task_brief`, `test_usage_meter_task_states`, `test_jira_flow`, `tests/test_ledger_write`, `test_ledger_single_parser`, `test_copias_declaradas`, `test_outbox_red_line_and_published_figures`, `test_review_cycle_owner`, `test_review_jira_owner`, `test_review_phase_view_prose_contracts`) → `486 passed, 10 skipped, 3 failed`: dos de `test_outbox_red_line…` leyeron TOKEN-EFFICIENCY antes de actualizar la cifra y `test_cooperative_writers_preserve_each_others_red_evidence` (operación `red`, que T-02 no toca) agotó el lock con la máquina cargada; vueltos a correr → `8 passed` y el cooperativo 3/3 `passed`. `jira-flow.py` no cambia: `test_copias_declaradas` en verde.
+  - Prosa: `test_fragments_on_demand`, `test_gate_de_cobertura…`, `test_implementer_core`, `test_quick_path_gates`, `test_review_cycle_owner`, `test_repo_rules_out_of_agents`, tokens → `114 passed, 1 skipped`. La línea fijada de `classic-flow.md` (huella de T-19 en `tests/fixtures/implementer-core-lines.json`) queda intacta; la regla nueva va en el punto siguiente y remite a `adversarial-review` §6 (fuente única).
+  - Puertas: `export-interop.py --check` → `84 ficheros al día` (exit 0); runtimes y tokens pytest (`test_context_footprint`, `test_source_snapshot`, `test_outbox_red_line…`, los 5 de runtimes, `test_skill_size`) → `245 passed, 1 skipped`; `node --test tests/opencode-plugin.test.mjs tests/codex-native-install.test.mjs tests/hook-runtime.test.mjs` → `tests 74 · pass 74 · fail 0`; `tests/installer.test.mjs` no se ejecuta aquí (no termina en Windows; el instalador no se toca) → **pendiente en Linux**. TOKEN-EFFICIENCY ES/EN: `skills/adversarial-review/SKILL.md` 17.259 → 17.431 caracteres.
+  - `scope-check.py … --base b22dcba` → fuera 0 tras añadir `test_ledger_offsets.py` a `Archivos`; `lint_plugin.py` → 0 errores, 16 avisos (sin nuevos); `ledger-lint.py` de este ledger → exit 0.
+  - **Comando para el orquestador** (desde T-02, `verdict limpio` sin registro da `review_record_missing`, exit 1). Tras `review`, el JSON de `record` lleva las lentes fusionadas, los hallazgos y la `seleccion` que devolvió `review-lens-select` (una lente marcada no admite `no-aplica`):
+    `printf '%s' '{"lentes":{"A":"sin-hallazgos","B":"sin-hallazgos","C":"no-aplica","D":"no-aplica"},"hallazgos":[],"seleccion":{"rango":"<base>..<head>","C":{"marcada":false,"motivo":"<motivo>"},"D":{"marcada":false,"motivo":"<motivo>"}}}' | python3 "$SHAREDKIT/ledger-write.py" record docs/roadmap/<slug>/tasks.md --tasks T-NN --attempt N --input -`
+    y después `python3 "$SHAREDKIT/ledger-write.py" verdict docs/roadmap/<slug>/tasks.md --tasks T-NN --attempt N --result limpio --runtime claude`. Un hallazgo es `{"grado":"Important","tareas":["T-NN"],"origen":["B"],"estado":"pendiente","gap":"…","evidencia":"fichero:línea"}` con la lente de `origen` en `hallazgos`; con gaps, `--result gaps`. Comprobado en seco: sin `record` → `review_record_missing: verdict limpio exige el registro estructurado…` (exit 1); con `record` → `ok: changed`, tarea `completado` y `- **Cerrada**: 2026-12-08`.
 
 **Notas**: Grado reajustado: #2 Important (auditoría: Critical), #18 Minor. Es la puerta que más importa de la fase 1: el cierre no puede apoyarse solo en casillas. La regla que antes estaba en `agents/implementer.md:102` vive ahora en `agent-kits/implementer/references/classic-flow.md:25` (plugin-audit-2 T-19).
 
 **Diseño común con T-14 (fix1 de T-14, 2026-12-08; solo diseño, sin implementar):** el registro v1 lleva la `seleccion` de `review-lens-select` (C/D marcadas, motivo y rango del diff) y `validar_registro` ya rechaza una lente marcada declarada `no-aplica`; una marcada `no-ejecutada`/`fallida` deja la tarea `indeterminada`. Por eso «A+B y C/D si las marcó» se reduce, en `verdict limpio`, a exigir en la sección un registro VÁLIDO (nivel superior, alcance = cabecera) que cubra cada tarea con `decision_revision` = `limpia`; sin registro (solo prosa) o con `registro_error`, rechazo con motivo explícito. `verdict` no vuelve a calcular la selección: confía en la que guardó `record`, que es la salida del script.
+
+RED: `agent-kits/shared/test_ledger_write_transitions.py -k "verdict_sin_lentes or reabierta_actualiza_cerrada or verdict_clean_is_all_or_nothing or counts_only_warn or undeclared_task"` falló con 15 AssertionError en 5056a78: `verdict --result limpio` tras «sin veredicto» o con traza solo en prosa cerraba la tarea, `review_indeterminate` no nombraba la lente, reabrir conservaba `Cerrada: 2026-01-01` y el cierre siguiente no la reescribía · 2026-12-08.
 
 ---
 
