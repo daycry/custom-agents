@@ -49,9 +49,9 @@ changelog: Fixed
 | Fase 1 — Puertas que aprueban lo que no deben | 3 | 3 | 100.0% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
 | Fase 2 — Alcance y rendimiento de la consola | 2 | 2 | 100.0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
 | Fase 3 — Pérdida de datos y privacidad | 2 | 2 | 100.0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
-| Fase 4 — Idempotencia, publicación y resto de Minor | 0 | 5 | 0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
+| Fase 4 — Idempotencia, publicación y resto de Minor | 2 | 5 | 40.0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
 | Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
-| **TOTAL** | **8** | **14** | **57.1%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
+| **TOTAL** | **10** | **14** | **71.4%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
 > Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
 
@@ -555,7 +555,8 @@ RED: `agent-kits/shared/test_journal.py::test_la_documentacion_avisa_de_que_apag
 
 - **Descripción**: Dos procesos del mismo backend pueden generar la clave `sync-<ms>` en el mismo milisegundo (`knowledge-sync.py:532`); con la misma clave, `outbox.py:383-385` devuelve el sobre existente y el proceso aplica sus propias `ops` en memoria (`knowledge-sync.py:556`), dejando el recibo asociado al lote equivocado. Clave con pid y uuid, publicación del sobre con creación exclusiva y aplicación de las `ops` del sobre realmente reclamado.
 - **Changelog**: Dos publicaciones simultáneas de conocimiento al mismo backend ya no se cruzan ni asocian el recibo al lote equivocado.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 0.89h · real 0.42h (medido; usage-meter, ventana de 16 min de reloj, 3 transcripts leídos: puede incluir el subagente paralelo de T-13) + fix1 1.87h (medido; clave `2026-11-24-auditoria-astra/T-05-fix1`, 104k tok de salida, 889k de caché creada, 9,79 €, ventana de 21 min de reloj con 8 transcripts, 7 de subagente: incluye el fix1 paralelo de T-13)
 - **Supervisión**: est. 0.22h (≈25 % IA) · real —
@@ -606,7 +607,8 @@ RED: `test_outbox.py + test_knowledge_sync.py (fix1: drenaje_ajeno, motivo, espe
 
 - **Descripción**: `scripts/release.py:313-315` trata un verificador requerido ausente (p. ej. `export-interop.py`) como «check omitido» y puede etiquetar con exports antiguos; `export-interop.py --check` (`comprobar`, `:984-987`) usa `os.path.isfile`, que sigue enlaces, sin `_regular_export_path` (`:887`), y declara al día un destino enlazado que el escritor rechaza. Ambos deben aplicar la misma regla estricta.
 - **Changelog**: Una release ya no se publica si falta un verificador obligatorio y la comprobación de exports rechaza enlaces como lo hace el escritor.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 4h · real —
 - **Tiempo IA (ejec.)**: est. 0.74h · real 0.38h (medido: 57k tok de salida, 144k de caché creada, 3,26 €, clave `2026-11-24-auditoria-astra/T-07`, 11 min de reloj; 4 transcripts, 3 de subagente: puede incluir el revisor paralelo de T-05)
 - **Supervisión**: est. 0.18h (≈25 % IA) · real —
@@ -646,6 +648,8 @@ RED: `test_outbox.py + test_knowledge_sync.py (fix1: drenaje_ajeno, motivo, espe
 
 
 RED: `tests/test_release.py + tests/test_export_interop.py -k "verificador_ausente or destino_enlazado"` falló con AssertionError en aa1d53c: sin lint_plugin/evals check/export-interop el release etiqueta v1.2.3 (exit 0, «check omitido»); --check da «1 ficheros al día» con el export como hardlink o bajo una junction; 5 failed, 1 skipped (symlink sin privilegio en Windows) · 2026-12-08.
+
+RED: `tests/test_export_interop.py -k "marcador_de_la_nube or no_es_directorio"` y `tests/test_release.py -k verificador_ausente` fallaron con 5 AssertionError en c731465 · 2026-12-08 (fix1 del orquestador, revisión intento 1, Minor 1-3; GREEN en el commit siguiente: 139 passed, `export-interop --check` 84 al día).
 
 ### T-09 — Hooks: validación de grupos en el linter y lanzador con Python no ejecutable (hallazgos 19 y 20)
 
@@ -1071,11 +1075,11 @@ Resultado: 0 Critical, 1 Important, 4 Minor.
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | La corrida B sale con código 0 y el recibo de su lote aunque sus `ops` nunca se aplicaron. El drenaje de una corrida concurrente A reclama el lote de B y replanifica con la instantánea de A, no con las `ops` del sobre, así que una entrada queda sin publicar con éxito declarado. Antes de T-05, B salía con 1 en ese cruce (B, sonda P1) | T-05 | pendiente (fix1 de T-05) | `skills/knowledge-services/scripts/knowledge-sync.py:180-206,589-605` |
-| 2 | Minor | Tras esperar 10 s, B achaca el fallo a «otra corrida mantiene el cerrojo» cuando el lote está reencolado con backoff (o `.claim.lock` no es usable). No se pierden datos (B, sonda P2) | T-05 | pendiente (fix1 de T-05) | `skills/knowledge-services/scripts/knowledge-sync.py:235-249,606-609` |
-| 3 | Minor | En un FS POSIX sin enlaces duros (vfat, exFAT, algunos FUSE), `crear` lanza `_SinCreacionExclusiva` y toda corrida sale con 1, cuando antes publicaba. El docstring lo documenta y `SKILL.md` no. Tampoco está verificado el errno de `os.link` en SMB (B, sonda P3) | T-05 | pendiente (fix1 de T-05) | `agent-kits/shared/outbox.py:424-425,485-498` |
-| 4 | Minor | El test modificado ya no caza lo mismo: antes cubría la limpieza del temporal de `_escribir_atomico`, que sigue en uso (manifiestos, `.causa.json`, sidecars), y ahora solo la de `_publicar_sin_pisar`. Un mutante sin esa limpieza pasa la suite (A) | T-05 | pendiente (fix1 de T-05) | `agent-kits/shared/test_outbox.py:281-299` |
-| 5 | Minor | Ramas nuevas sin test, contra la constitución §1 (TDD): reintento con clave nueva y propagación tras 3 intentos, salida 0 cuando otra corrida completó el lote, dead-letter de un sobre ilegible o de otro backend, y agotar la espera de 10 s (A) | T-05 | pendiente (fix1 de T-05) | `skills/knowledge-services/scripts/knowledge-sync.py:219-229,589-613` |
+| 1 | Important | La corrida B sale con código 0 y el recibo de su lote aunque sus `ops` nunca se aplicaron. El drenaje de una corrida concurrente A reclama el lote de B y replanifica con la instantánea de A, no con las `ops` del sobre, así que una entrada queda sin publicar con éxito declarado. Antes de T-05, B salía con 1 en ese cruce (B, sonda P1) | T-05 | corregido en fix1 (`2023609`/`0d5a7c5`; verificado en el intento 2) | `skills/knowledge-services/scripts/knowledge-sync.py:180-206,589-605` |
+| 2 | Minor | Tras esperar 10 s, B achaca el fallo a «otra corrida mantiene el cerrojo» cuando el lote está reencolado con backoff (o `.claim.lock` no es usable). No se pierden datos (B, sonda P2) | T-05 | corregido en fix1 (`2023609`/`0d5a7c5`; verificado en el intento 2) | `skills/knowledge-services/scripts/knowledge-sync.py:235-249,606-609` |
+| 3 | Minor | En un FS POSIX sin enlaces duros (vfat, exFAT, algunos FUSE), `crear` lanza `_SinCreacionExclusiva` y toda corrida sale con 1, cuando antes publicaba. El docstring lo documenta y `SKILL.md` no. Tampoco está verificado el errno de `os.link` en SMB (B, sonda P3) | T-05 | corregido en fix1 (`2023609`/`0d5a7c5`; verificado en el intento 2) | `agent-kits/shared/outbox.py:424-425,485-498` |
+| 4 | Minor | El test modificado ya no caza lo mismo: antes cubría la limpieza del temporal de `_escribir_atomico`, que sigue en uso (manifiestos, `.causa.json`, sidecars), y ahora solo la de `_publicar_sin_pisar`. Un mutante sin esa limpieza pasa la suite (A) | T-05 | corregido en fix1 (`2023609`/`0d5a7c5`; verificado en el intento 2) | `agent-kits/shared/test_outbox.py:281-299` |
+| 5 | Minor | Ramas nuevas sin test, contra la constitución §1 (TDD): reintento con clave nueva y propagación tras 3 intentos, salida 0 cuando otra corrida completó el lote, dead-letter de un sobre ilegible o de otro backend, y agotar la espera de 10 s (A) | T-05 | corregido en fix1 (`2023609`/`0d5a7c5`; verificado en el intento 2) | `skills/knowledge-services/scripts/knowledge-sync.py:219-229,589-613` |
 
 ## Revisión de dos lentes — intento 2: Fase 3 (T-13) — verificación del fix1 (T-13)
 
@@ -1112,4 +1116,60 @@ Resultado: 0 Critical, 0 Important, 1 Minor, corregido.
 
 ## Revisión de dos lentes — intento 2: Fase 4 (T-05) — verificación del fix1 (T-05)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-05"],"hallazgos":[{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20)","estado":"deuda","evidencia":"agent-kits/shared/outbox.py:966,998","gap":"si falla utime (SMB/FUSE) el motivo anotado es sin_pendientes y la corrida espera 10 s diciendo que el lote no esta en la outbox","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-05"]},{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20)","estado":"deuda","evidencia":"agent-kits/shared/outbox.py:951","gap":"una reserva vacia que aparenta mas de CLAIMING_TTL_S (escritor parado >30 s o reloj SMB atrasado) la reclama un drenaje como ilegible y ceder_paso puede pisarla; la corrida sale con 1, sin exito falso","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-05"]},{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20)","estado":"deuda","evidencia":"skills/knowledge-services/scripts/knowledge-sync.py:200","gap":"una reserva huerfana (escritor muerto entre O_EXCL y replace) nunca va a dead-letter: se cede para siempre con intentos 0","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-05"]}],"id":"R2:T-05","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-05":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"cola local de publicacion, sin entrada externa nueva"},"D":{"marcada":false,"motivo":"esperas acotadas y sin bucles de E/S nuevos de coste relevante"},"rango":"b22dcba..47981cf"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | si falla utime (SMB/FUSE) el motivo anotado es sin_pendientes y la corrida espera 10 s diciendo que el lote no esta en la outbox (B) | T-05 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20) | agent-kits/shared/outbox.py:966,998 |
+| 2 | Minor | una reserva vacia que aparenta mas de CLAIMING_TTL_S (escritor parado >30 s o reloj SMB atrasado) la reclama un drenaje como ilegible y ceder_paso puede pisarla; la corrida sale con 1, sin exito falso (B) | T-05 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20) | agent-kits/shared/outbox.py:951 |
+| 3 | Minor | una reserva huerfana (escritor muerto entre O_EXCL y replace) nunca va a dead-letter: se cede para siempre con intentos 0 (B) | T-05 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20) | skills/knowledge-services/scripts/knowledge-sync.py:200 |
+
+Selección (`review-lens-select`, `b22dcba..47981cf`): C no marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-05 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre el fix1 (`2023609`, `0d5a7c5`, `47981cf`).
+- **Lente A, sin defectos:** filas 1-5 del intento 1 ✓.
+  - El recibo del drenaje lleva `huellas`; la corrida dueña publica lo que falte o sale con error.
+  - `reclamar` informa el motivo.
+  - En POSIX sin enlaces duros se usa `O_EXCL` + `replace`, con `EACCES` incluido.
+  - El mutante de `_escribir_atomico` cae.
+  - Las ramas nuevas tienen sus tests.
+- **Lente B:** no hay éxito falso. Un recibo ilegible republica de forma conservadora (las `ops` son idempotentes por contrato). La reclamación por clave es exclusiva. Los tests concurrentes pasan 5 de 5.
+
+Verificación en Linux (orquestador, réplica de CI): réplica de CI sobre `d54ef33`, con el fix1: pytest con 15308 passed; los 4 rojos eran de T-13/T-03, ya corregidos en `583129c`, y ninguno de T-05. Los tests de T-05 en Linux dan 138 passed tres veces seguidas.
+
+Resultado: 0 Critical, 0 Important, 3 Minor, aceptados como deuda (caminos degradados y latentes).
+
+## Revisión de dos lentes — intento 1: Fase 4 (T-07) — publicación: verificador obligatorio ausente y exports enlazados (T-07)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-07"],"hallazgos":[{"correccion":"c731465 y su GREEN","estado":"corregido","evidencia":"scripts/export-interop.py:900","gap":"--check declaraba irregular un marcador de la nube de OneDrive que el escritor acepta","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-07"]},{"correccion":"c731465 y su GREEN","estado":"corregido","evidencia":"scripts/export-interop.py:899","gap":"ENOTDIR/EACCES se tomaban por ausente","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-07"]},{"correccion":"c731465 y su GREEN","estado":"corregido","evidencia":"scripts/release.py:319-320","gap":"la pista git checkout no servia con el borrado ya comiteado","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-07"]}],"id":"R1:T-07","intento":1,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-07":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"scripts de release locales; los enlaces se tratan como integridad de la comprobacion"},"D":{"marcada":false,"motivo":"sin bucles de E/S nuevos de coste relevante"},"rango":"b22dcba..193e5d9"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | --check declaraba irregular un marcador de la nube de OneDrive que el escritor acepta (B) | T-07 | corregido: c731465 y su GREEN | scripts/export-interop.py:900 |
+| 2 | Minor | ENOTDIR/EACCES se tomaban por ausente (B) | T-07 | corregido: c731465 y su GREEN | scripts/export-interop.py:899 |
+| 3 | Minor | la pista git checkout no servia con el borrado ya comiteado (B) | T-07 | corregido: c731465 y su GREEN | scripts/release.py:319-320 |
+
+Selección (`review-lens-select`, `b22dcba..193e5d9`): C no marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-07 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre `aa1d53c`, `47b24e7` y `193e5d9`.
+- **Lente A:** C1-C3 ✓; INTEROP ES/EN en espejo; `interop/` intacto; ninguna puerta relajada.
+- **Lente B:** aparte de `--skip-checks`, no queda otra vía para publicar sin verificar. En Linux (orquestador), los tests de T-07, incluida la variante symlink, dan 138 passed.
+
+Resultado: 0 Critical, 0 Important, 3 Minor de la Lente B, que corrigió el orquestador (RED `c731465`, GREEN en el commit siguiente):
+1. `--check` declaraba irregular un marcador de la nube de OneDrive (etiqueta CLOUD) que el escritor acepta; en un repo en OneDrive habría bloqueado el release. Ahora usa la misma regla de redirección que `local-read._redirected`.
+2. ENOTDIR y EACCES se tomaban por `ausente` y el diagnóstico era engañoso. Ahora son `irregular`, y un componente intermedio que no es directorio también.
+3. La pista `git checkout -- <rel>` no servía si el borrado ya estaba comiteado. Ahora indica `git log --diff-filter=D` y `git restore --source`.
