@@ -277,6 +277,14 @@ def test_disparador_verdict_limpio_al_100_sincroniza_ledger_e_indice(tmp_path):
     r = _escritor(c / "tasks.md", "review", *tareas, "--summary", "Demo")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "estado: en-progreso" in (c / "tasks.md").read_text(encoding="utf-8")
+    # T-02 (auditoria-astra): el veredicto limpio exige antes el registro de las lentes.
+    entrada = tmp_path / "registro.json"
+    entrada.write_text(json.dumps({
+        "lentes": {"A": "sin-hallazgos", "B": "sin-hallazgos", "C": "no-aplica", "D": "no-aplica"},
+        "hallazgos": [], "seleccion": {"rango": "b22dcba..HEAD", "C": {"marcada": False, "motivo": "sin motivos"},
+                                       "D": {"marcada": False, "motivo": "sin motivos"}}}), encoding="utf-8")
+    r = _escritor(c / "tasks.md", "record", *tareas, "--input", str(entrada))
+    assert r.returncode == 0, r.stdout + r.stderr
     r = _escritor(c / "tasks.md", "verdict", *tareas, "--result", "limpio")
     assert r.returncode == 0, r.stdout + r.stderr
     # fix1 (gap 2): el veredicto de la Fase 3 no cierra el ledger (falta qa y la Fase 6); el índice sí.

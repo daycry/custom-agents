@@ -69,9 +69,22 @@ TABLA = ("\n| # | Grado | Gap | Tarea | Corrección | Evidencia |\n"
          "| 1 | Minor | Texto mejorable | T-02 | aceptado como deuda | — |\n")
 
 
+# T-02 (auditoria-astra): `verdict limpio` exige el registro estructurado de las lentes (T-14); es
+# además otra valla con contenido DENTRO de la sección que el veredicto tiene que respetar.
+REGISTRO = ("\n```revision-registro\n" + json.dumps({
+    "registro": "revision", "version": 1, "id": "R2:T-01,T-02", "intento": 2, "alcance": ["T-01", "T-02"],
+    "lentes": {"A": "sin-hallazgos", "B": "hallazgos", "C": "no-aplica", "D": "no-aplica"},
+    "hallazgos": [{"id": "H1", "grado": "Minor", "reclasificado_desde": None, "origen": ["B"],
+                   "tareas": ["T-02"], "estado": "deuda", "gap": "Texto mejorable", "correccion": "",
+                   "evidencia": "a.py:1"}],
+    "resultado": {"T-01": "limpia", "T-02": "limpia"},
+    "seleccion": {"rango": "b22dcba..HEAD", "C": {"marcada": False, "motivo": "sin motivos"},
+                  "D": {"marcada": False, "motivo": "sin motivos"}}}, ensure_ascii=False) + "\n```\n")
+
+
 def objetivo(con_pendiente):
     cuerpo = "\n## Revisión de dos lentes — intento 2: (T-01..T-02) — 0 Critical, 0 Important, 1 Minor\n"
-    cuerpo += TABLA
+    cuerpo += REGISTRO + TABLA
     if con_pendiente:
         cuerpo += "\n" + PENDIENTE + "\n"
     return cuerpo
