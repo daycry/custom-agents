@@ -608,6 +608,18 @@ def test_run_fixture_real_es_ledger_valido_y_se_copia(tmp_path):
     assert not os.path.lexists(cwd)
 
 
+def test_el_git_del_cwd_temporal_no_deja_mantenimiento_en_segundo_plano(tmp_path, monkeypatch):
+    # Un `git commit` puede lanzar `maintenance --auto` desacoplado (git reciente, Ubuntu 26.04): escribe en `.git`
+    # mientras `limpiar_cwd` borra y el caso falla con `cleanup_error` de forma intermitente.
+    vistos = []
+    monkeypatch.setattr(run.shutil, "which", lambda nombre: "/usr/bin/git")
+    monkeypatch.setattr(run.subprocess, "run", lambda args, **k: vistos.append(args))
+    run.preparar_cwd(str(tmp_path / "sin-fixture"), str(tmp_path))
+    assert vistos and all(a[0] == "git" for a in vistos)
+    for args in vistos:
+        assert "maintenance.auto=false" in args and "gc.auto=0" in args, args
+
+
 def test_casos_reales_cada_negativo_con_redirect_apunta_a_pieza_distinta():
     for fn in os.listdir(os.path.join(HERE, "cases")):
         d = json.load(open(os.path.join(HERE, "cases", fn), encoding="utf-8"))
