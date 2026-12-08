@@ -329,7 +329,8 @@ def test_cache_por_firma_sondeo_sin_cambios_no_relee_ni_reproyecta(consola, tmp_
     segundo = service.plan('one', ident)
     assert len(proyecciones) == 1, 'el segundo sondeo sin cambios no debe releer ni proyectar el ledger'
     assert segundo == primero
-    assert len(firmas) == 2, 'cada sondeo se valida por la firma del ledger'
+    # un fallo de caché firma antes y después de proyectar (fix1, gap B-2); un acierto, una vez
+    assert len(firmas) == 3, 'cada sondeo se valida por la firma del ledger'
     tarea = service.task('one', ident, 'T-03')
     assert service.task('one', ident, 'T-03') == tarea
     assert len(proyecciones) == 2

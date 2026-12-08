@@ -2,7 +2,7 @@
 
 The v3 operating console uses one server for registered projects: native sessions/chat, plans/kanban, notes, activity and memory. Read [the team workflows](guides/dashboard.md) and [the startup contract](../../skills/plugin-panel/references/control-center.md). This page retains the static generator and its informational `build_panel.py` server; `/plugin-catalog --serve` now opens `control_center.py`.
 
-The plan view polls every two seconds. The console keeps the already scrubbed answer of `plans/<id>` and `plans/<id>/tasks/<T-XX>` together with the signature of its `tasks.md` (mtime, size and a content hash): an unchanged poll only recomputes that signature and does not read or project the ledger again. Any change, including an atomic rename that keeps size and mtime, invalidates the entry. Without a signature nothing is stored. The cache holds at most 128 answers and 4 MiB, and each entry expires after 60 s.
+The plan view polls every two seconds. The console keeps the already scrubbed answer of `plans/<id>` and `plans/<id>/tasks/<T-XX>` together with the signature of its `tasks.md` (mtime, size and a content hash): an unchanged poll only recomputes that signature (it reads the file for the hash) and does not project the ledger again; an answer is stored only if the signature is unchanged after projecting, and a transient read error is not stored. Any change, including an atomic rename that keeps size and mtime, invalidates the entry. Without a signature nothing is stored. The cache holds at most 128 answers and 4 MiB, and each entry expires after 60 s.
 
 
 Hooks appear in one card per **runtime and event**. `PostToolUse` retains three

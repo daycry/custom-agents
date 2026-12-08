@@ -82,15 +82,20 @@ class Service:
         try:firma=DATA.firma_ledger(workspace.root,plan)
         except Exception:return None   # noqa: BLE001 - no signature means no cache; the projection reports the error
         return firma or None
+    # A transient state (`sin_lectura` while an antivirus or OneDrive holds the file, `unavailable`) is never kept:
+    # the next poll projects again and the view recovers in 2 s, not 60. Deterministic states for the same content
+    # (`ok`, `partial`, `fuera_de_tope`, `ilegible`…) are kept under their signature.
+    TRANSIENT=frozenset(('sin_lectura','unavailable'))
     def cached_ledger(self,workspace,key,plan,compute):
-        # The signature is taken BEFORE projecting: a ledger written during the projection changes the signature
-        # of the next poll, so a newer content is never kept under an older signature.
+        # The signature is taken BEFORE projecting and again AFTER: the answer is stored only when both match, so a
+        # projection of an intermediate content (A→B→A with the same coarse mtime) never stays under A's signature.
         firma=self.ledger_signature(workspace,plan)
         if firma is not None:
             hit=self.ledger_cache.get((workspace.id,)+key,firma)
             if hit is not None:return hit
         value=compute()
-        if firma is not None and value.get('status')!='unavailable':
+        if (firma is not None and value.get('status') not in self.TRANSIENT
+                and self.ledger_signature(workspace,plan)==firma):
             self.ledger_cache.put((workspace.id,)+key,firma,value)
         return value
     def plan(self,ident,plan):
