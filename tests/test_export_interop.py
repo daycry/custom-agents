@@ -196,6 +196,45 @@ def test_retired_opencode_command_is_reported_and_removed_only_with_matching_mar
     assert MOD.comprobar(str(tmp_path), {}) == 0
 
 
+def _enlazar(tipo, destino, enlace):
+    """Crea el enlace o salta con motivo (Windows sin privilegio de symlink).
+
+    Un directorio padre enlazado se prueba en Windows con una junction, que no pide privilegio."""
+    try:
+        if tipo == "hardlink":
+            os.link(destino, enlace)
+        elif tipo == "padre" and os.name == "nt":
+            import _winapi
+            _winapi.CreateJunction(str(destino), str(enlace))
+        else:
+            os.symlink(destino, enlace, target_is_directory=(tipo == "padre"))
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip("el sistema no permite crear el enlace (%s): se confirma en Linux" % exc)
+
+
+@pytest.mark.parametrize("tipo", ["symlink", "padre", "hardlink"])
+def test_check_rechaza_destino_enlazado_como_la_escritura(tmp_path, capsys, tipo):
+    """`--check` aplica `_regular_export_path` igual que `escribir`: un export con el contenido
+    correcto pero enlazado (él o un ancestro) no está al día (auditoria-astra T-07, hallazgo 22)."""
+    rel = "interop/codex/agents/custom-agents-demo.toml"
+    contenido = "export al dia\n"
+    raiz = tmp_path / "repo"
+    fuera = tmp_path / "fuera"
+    (fuera / "agents").mkdir(parents=True)
+    (fuera / "agents" / "custom-agents-demo.toml").write_text(contenido, encoding="utf8")
+    if tipo == "padre":
+        (raiz / "interop/codex").mkdir(parents=True)
+        _enlazar(tipo, fuera / "agents", raiz / "interop/codex/agents")
+    else:
+        (raiz / "interop/codex/agents").mkdir(parents=True)
+        _enlazar(tipo, fuera / "agents" / "custom-agents-demo.toml", raiz / rel)
+    assert MOD.leer(str(raiz / rel)) == contenido       # el contenido, por sí solo, «está al día»
+    assert MOD.comprobar(str(raiz), {rel: contenido}) == 1
+    salida = capsys.readouterr().out
+    assert "NO REGULAR    %s" % rel in salida, salida
+    assert "al día" not in salida
+
+
 @pytest.mark.parametrize('quote', ['', '"'])
 def test_codex_exports_known_launcher_runtime_and_pretool_registration(tmp_path, quote):
     (tmp_path / 'hooks').mkdir()

@@ -65,6 +65,7 @@ def repo(tmp_path):
     _w(r / "CHANGELOG.es.md", CHANGELOG_ES)
     _w(r / "scripts" / "lint_plugin.py", "import sys; sys.exit(0)\n")
     _w(r / "evals" / "check.py", "import sys; sys.exit(0)\n")
+    _w(r / "scripts" / "export-interop.py", "import sys; sys.exit(0)\n")
     _w(r / "ci.yml.MANUAL-COPY", "name: CI\n")
     _w(r / ".github" / "workflows" / "ci.yml", "name: CI\n")
     _w(r / "hooks" / "hook.sh", "#!/bin/sh\necho hi\n", 0o644)          # la trampa de Windows
@@ -221,6 +222,22 @@ def test_lint_fallando_aborta_y_skip_checks_lo_salta(repo):
     r = run(repo, "1.2.3", "--skip-checks")
     assert r.returncode == 0 and "--skip-checks" in r.stdout
     assert _versions(repo) == ("1.2.3", "1.2.3", "1.2.3")
+
+
+@pytest.mark.parametrize("rel", [os.path.join("scripts", "lint_plugin.py"),
+                                 os.path.join("evals", "check.py"),
+                                 os.path.join("scripts", "export-interop.py")])
+def test_verificador_ausente_bloquea_el_release_con_su_nombre(repo, rel):
+    """Un verificador obligatorio que no está no es un check «omitido»: sin `export-interop.py`
+    se etiquetaría una interop sin comprobar (auditoria-astra T-07, hallazgo 13)."""
+    (repo / rel).unlink()
+    git(repo, "add", "-A"); git(repo, "commit", "-q", "-m", "sin verificador")
+    antes = _snapshot(repo)
+    r = run(repo, "1.2.3")
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert f"{rel} no existe" in r.stderr, r.stderr
+    assert "check omitido" not in r.stdout + r.stderr
+    assert _snapshot(repo) == antes and "v1.2.3" not in git(repo, "tag").stdout
 
 
 # --- el check que CRASHEA no se disfraza de veredicto (windows-console T-02) -------------------
