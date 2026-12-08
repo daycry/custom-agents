@@ -1310,7 +1310,7 @@ def _resolver_issue(state_path, tid):
     if not state_path or not os.path.isfile(state_path):
         return None
     try:
-        with open(state_path, encoding="utf-8") as f:
+        with open(state_path, encoding="utf-8-sig") as f:
             st = json.load(f)
     except (json.JSONDecodeError, OSError):
         return None
@@ -1343,7 +1343,7 @@ def _jira_activo(root, *, search_parents=False):
     if not path or not os.path.isfile(path):
         return False, None, "sin `.claude/jira.json` (Jira no activado para este proyecto)"
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             cfg = json.load(f)
     except (json.JSONDecodeError, OSError) as e:
         return False, path, f"`{path}` ilegible ({type(e).__name__}) — se trata como no activado"
@@ -1369,7 +1369,7 @@ def _leer_estado(state_path):
     if not state_path or not os.path.isfile(state_path):
         return {}, None
     try:
-        with open(state_path, encoding="utf-8") as f:
+        with open(state_path, encoding="utf-8-sig") as f:
             st = json.load(f)
         if not isinstance(st, dict):
             raise ValueError("la raíz no es un objeto")
