@@ -170,7 +170,7 @@ function readGuardInput(deadline, scanner) {
   });
 }
 
-const fs = { constants, closeSync, fstatSync, openSync, readSync };
+const fs = { constants, closeSync, fstatSync, openSync, readSync, statSync };
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(here);
 const known = new Set(['session-journal.sh', 'user-prompt-capture.sh', 'session-context.sh',
@@ -263,38 +263,78 @@ function absolutePathEntry(dir) {
 // T-09 (auditoria-astra): a candidate must be a regular file; on POSIX the user also needs its execute
 // bit (Windows has none), and on Windows a stale venv redirector is skipped. A directory, a `python3`
 // without `x` or a venv whose base Python is gone no longer eclipses a valid interpreter later in PATH.
+// T-09 fix2: only «does not exist» rejects; any other stat error on Windows (EACCES, EPERM, …) leaves the
+// decision to spawn, whose start failure is retried. The venv check applies to Python candidates only.
 function startable(path) {
   try {
     if (!statSync(path).isFile()) return false;
+  } catch (error) { return windows && !VENV_ABSENT.has(error.code); }
+  try {
     if (!windows) accessSync(path, constants.X_OK);
-    return !windows || !staleVenv(path);
   } catch { return false; }
+  return !windows || !/^python/i.test(basename(path)) || !staleVenv(path);
 }
 
+// venv-check:start — stale Windows venv detection; tests/hook-runtime.test.mjs evaluates this block with an
+// injected `fs` and path functions.
 // T-09 fix1: a Windows venv `python.exe` is a redirector to the `home` of its pyvenv.cfg (next to it or one
 // level up, the first found). With that interpreter gone it starts, prints «No Python at …» and exits 103,
 // so the start-failure retry cannot see it, and retrying on a 103 would re-run a hook that really failed
 // with that code (and lose the stdin it consumed). Reading the cfg before spawning decides without running
-// anything. An unreadable or oversized cfg, or one without `home`, keeps the candidate.
+// anything.
+// T-09 fix2: it is only an optimisation, so it fails open and its synchronous work is bounded: one read of
+// at most 64 KiB, a linear parse, and at most two stats, only of a local drive path. The candidate is
+// dropped only when the base interpreter is certainly gone (ENOENT/ENOTDIR for both names); an unreadable
+// or oversized cfg, a cfg without `home`, a UNC, device or relative `home`, or any other error (App
+// Execution Aliases give EACCES) keeps it.
+const VENV_CFG_MAX = 65536;
+const VENV_ABSENT = new Set(['ENOENT', 'ENOTDIR']);
+
+// CPython's rule: the first `key = value` line whose key, trimmed and case-folded, is `home`.
+function venvHome(text) {
+  for (const line of text.split('\n')) {
+    const equal = line.indexOf('=');
+    if (equal >= 0 && line.slice(0, equal).trim().toLowerCase() === 'home') return line.slice(equal + 1).trim();
+  }
+  return '';
+}
+
+// The cfg text; null when it does not exist (try the next location); undefined when it cannot be used.
+function venvConfig(path) {
+  let fd;
+  try { fd = fs.openSync(path, 'r'); }
+  catch (error) { return VENV_ABSENT.has(error.code) ? null : undefined; }
+  try {
+    if (!fs.fstatSync(fd).isFile()) return undefined;
+    const buffer = Buffer.alloc(VENV_CFG_MAX + 1);
+    let size = 0;
+    for (let read; size < buffer.length && (read = fs.readSync(fd, buffer, size, buffer.length - size, size)); ) size += read;
+    return size > VENV_CFG_MAX ? undefined : buffer.toString('utf8', 0, size);
+  } catch { return undefined; }
+  finally { try { fs.closeSync(fd); } catch { /* Best effort. */ } }
+}
+
 function staleVenv(path) {
   for (const cfg of [join(dirname(path), 'pyvenv.cfg'), join(dirname(dirname(path)), 'pyvenv.cfg')]) {
-    let text;
-    try {
-      if (statSync(cfg).size > 65536) return false;
-      text = readFileSync(cfg, 'utf8');
-    } catch { continue; }
-    const home = /^[ \t]*home[ \t]*=[ \t]*(.*?)[ \t]*$/im.exec(text)?.[1];
-    if (!home) return false;
-    return ![basename(path), 'python.exe'].some(name => {
-      try { return statSync(join(home, name)).isFile(); } catch { return false; }
+    const text = venvConfig(cfg);
+    if (text === null) continue;
+    if (text === undefined) return false;
+    const home = venvHome(text);
+    if (!/^[A-Za-z]:[\\/]/.test(home)) return false;
+    return [basename(path), 'python.exe'].every(name => {
+      try { fs.statSync(join(home, name)); return false; }
+      catch (error) { return VENV_ABSENT.has(error.code); }
     });
   }
   return false;
 }
+// venv-check:end
 
-// Lazy: the usual case stops at the first PATH entry that holds the program.
-function* candidates(names) {
+// Lazy: the usual case stops at the first PATH entry that holds the program. With a deadline, the scan
+// stops once it is spent (T-09 fix2): skipped candidates cannot hold the hook past its budget.
+function* candidates(names, deadline = Infinity) {
   for (const raw of (env.PATH || env.Path || '').split(delimiter)) {
+    if (performance.now() >= deadline) return;
     const dir = raw.trim().replace(/^"|"$/g, '');
     if (!dir || !absolutePathEntry(dir)) continue;
     for (const name of names) {
@@ -314,7 +354,7 @@ function first(iterable) {
 // fallback) is bounded by what is left of the hook deadline.
 function* interpreters(override, deadline) {
   if (override) { yield { command: override, args: [] }; return; }
-  for (const command of candidates(windows ? ['python3.exe', 'python.exe'] : ['python3', 'python'])) yield { command, args: [] };
+  for (const command of candidates(windows ? ['python3.exe', 'python.exe'] : ['python3', 'python'], deadline)) yield { command, args: [] };
   if (windows) {
     const launcher = first(candidates(['py.exe']));
     const left = Math.min(500, Math.floor(deadline - performance.now()));
@@ -506,20 +546,21 @@ async function main() {
   // T-09 fix1: one absolute deadline for every attempt, like the guard's: the time spent on candidates
   // that could not start is discounted from the child budget, and none is started once it is spent.
   const deadline = guard ? guardDeadline : performance.now() + childBudgetMs(hook, runtime, process.env);
+  // T-09 fix2: the deadline is checked before EVERY attempt, the first included, and once the candidate
+  // scan stops on it (with or without attempts) nothing else is started.
   let tried = 0;
   for (const py of interpreters(env.CUSTOM_AGENTS_PYTHON, deadline)) {
-    if (tried && performance.now() >= deadline) {
-      warn(guard ? 'role guard could not start before its deadline' : 'no interpreter started within the hook budget; hook skipped');
-      if (guard) emitGuard(null, 'deadline');
-      return;
-    }
+    if (performance.now() >= deadline) break;
     const call = invocation(py);
     if (!call) { warn('Git Bash unavailable; hook skipped'); return; }
     // Only an interpreter that never started is retried; a missing Bash is not a Python problem.
     if (await launch(py, call.command, call.args, call.command === py.command) !== START_FAILED) return;
     tried += 1;
   }
-  if (!tried) { warn('Python unavailable; hook skipped'); if (guard) emitGuard(null, 'interpreter-missing'); }
+  if (performance.now() >= deadline) {
+    warn(guard ? 'role guard could not start before its deadline' : 'Python could not start before its deadline; hook skipped');
+    if (guard) emitGuard(null, 'deadline');
+  } else if (!tried) { warn('Python unavailable; hook skipped'); if (guard) emitGuard(null, 'interpreter-missing'); }
   else { warn(guard ? 'role guard could not start' : 'Python could not start; hook skipped'); if (guard) emitGuard(null, 'start-failed'); }
 
   function launch(py, command, args, retryable) { return new Promise(resolve => {
