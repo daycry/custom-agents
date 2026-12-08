@@ -47,11 +47,11 @@ changelog: Fixed
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 0 — Tests desacoplados de ledgers y planes reales | 1 | 1 | 100.0% | 0 / 12h | 0 / 2.91h | 0 / 0.73h | 0 / 1700k |
 | Fase 1 — Puertas que aprueban lo que no deben | 1 | 3 | 33.3% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
-| Fase 2 — Alcance y rendimiento de la consola | 0 | 2 | 0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
+| Fase 2 — Alcance y rendimiento de la consola | 1 | 2 | 50.0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
 | Fase 3 — Pérdida de datos y privacidad | 0 | 2 | 0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
 | Fase 4 — Idempotencia, publicación y resto de Minor | 0 | 5 | 0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
 | Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
-| **TOTAL** | **2** | **14** | **14.3%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
+| **TOTAL** | **3** | **14** | **21.4%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
 > Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
 
@@ -302,7 +302,8 @@ RED fix1: `agent-kits/shared/test_ledger_write_transitions.py, agent-kits/shared
 
 - **Descripción**: `scope-check.py` descarta la ruta de origen de un renombrado (`:306-307`; el diff de `:300` no lleva `--no-renames`): `git mv secret/a.txt allowed/a.txt` con solo `allowed/a.txt` declarado sale «en alcance (2), fuera (0)», también con renombrados ya comiteados. No admite espacios en rutas entre acentos graves (`:344` descarta los tokens con espacio: `docs/User Guide.md` queda fuera de alcance) y expande las llaves del campo `Archivos` sin límite (`:316-323`; 20 grupos de 2 alternativas son 1.048.576 patrones).
 - **Changelog**: La puerta de alcance ya no deja pasar renombrados desde fuera del alcance, acepta rutas con espacios y rechaza expansiones de llaves desproporcionadas.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 7h · real —
 - **Tiempo IA (ejec.)**: est. 1.56h · real 0.76h (medido; ventana compartida con otros agentes en paralelo, cota superior: hallazgo 9, T-11)
 - **Supervisión**: est. 0.39h (≈25 % IA) · real —
@@ -348,7 +349,7 @@ RED: `agent-kits/shared/test_scope_check.py -k 'renombrado_origen or ruta_con_es
 
 - **Descripción**: La vista de detalle de la consola sondea cada 2 s (`control-center.js:327-331`, `console-plans.js:121`) y cada respuesta de `plan`/`task` llama a `DATA.plan`/`DATA.tarea` sin caché (`console_service.py:42-50`), así que vuelve a leer y proyectar el ledger completo (167-296 ms; 8-15 % de un núcleo por pestaña, con 200 KiB). Hay que cachear plan y tarea por firma del ledger, tomando como modelo la caché por firma de `panel_data.py:1790-1806` (`firma_ledger` en `:459`, `_vista` en `:441`), y responder a los sondeos sin cambios con una validación barata.
 - **Changelog**: La consola deja de releer el ledger entero en cada sondeo y consume mucha menos CPU con varias pestañas abiertas.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 7h · real —
 - **Tiempo IA (ejec.)**: est. 1.37h · real —
 - **Supervisión**: est. 0.34h (≈25 % IA) · real —
@@ -749,4 +750,28 @@ Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre el fix2 (`3338c3b`,
 
 ## Revisión de dos lentes — intento 1: Fase 1 (T-14) — registro estructurado de revisión y lector único (T-14)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: gaps (T-14)
+
+Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre `5953e4b`, `2d71087` y `79b58bf`. C y D no aplican: son herramientas locales del ledger, sin red ni datos de usuario; B midió el rendimiento. C1-C6 ✓ en tests. La migración en seco da 0 aprobaciones recuperadas en 614 tareas. La copia de `jira-flow` es literal. «Indeterminada» nunca aprueba en writer, brief ni Jira. En 833 tareas de 89 ledgers ninguna gana Done (217 lo pierden por el endurecimiento declarado). El lector tarda ≤ 0,06 s en ledgers reales y 6 `record` simultáneos dejan una sola región. Resultado: 0 Critical, 3 Important, 3 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | `_leer_registro` busca la valla `revision-registro` en el texto original de la sección: un ejemplo de registro citado dentro de otra valla (```` ```` ```` o `~~~`) se toma por el real y aprueba una tarea con un Important `pendiente` (`decision_revision` → `limpia`; Jira da Done con y sin kit) (B, reproducido) | T-14 | pendiente (fix1 de T-14) | `agent-kits/shared/ledger-lint.py:886-893` (y la copia de `jira-flow.py`) |
+| 2 | Important | `ledger-archive --fases-cerradas` escribe «veredicto final: aprobado» con el criterio antiguo (`veredicto_ultima_revision`): una tarea `indeterminada` pasa a `limpia` (fuente archivo) tras archivar. Es un escritor de decisiones fuera del lector único (rompe C4 y C5) (B, reproducido) | T-14 | pendiente (fix1 de T-14) | `agent-kits/shared/ledger-archive.py:270-286` |
+| 3 | Important | `validar_registro` acepta en silencio un registro cuyo `alcance` no coincide con las tareas de la cabecera de su sección: un registro de T-01 en la sección de T-02 supera un Important pendiente (B, fuera de lente, reproducido; el orquestador lo gradúa Important porque falla abierto en la puerta de aprobación) | T-14 | pendiente (fix1 de T-14) | `agent-kits/shared/ledger-lint.py:826-851` |
+| 4 | Minor | `grado_de_celda` toma siempre el paréntesis como el grado anterior: «Minor (reclasificado a Important)» no bloquea y desactiva el aviso de recuento (B) | T-14 | pendiente (fix1 de T-14) | `agent-kits/shared/ledger-lint.py:751,763-780` |
+| 5 | Minor | El recuento en palabras deja pasar «an Important», «a Critical», «trece Important» e «Important: dos» (B) | T-14 | pendiente (fix1 de T-14) | `agent-kits/shared/ledger-lint.py:752-761` |
+| 6 | Minor | El contrato del registro no sirve a T-02 para exigir «C/D si `review-lens-select` las marcó»: C y D se declaran `no-aplica` sin la selección ni el rango del diff, con claves v1 cerradas (A) | T-14 | pendiente (fix1 de T-14) | `agent-kits/shared/ledger-lint.py:826-851` |
+
+## Revisión de dos lentes — intento 1: Fase 2 (T-06) — scope-check: renombrados, rutas con espacios y presupuesto de llaves (T-06)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre `1ba5c70`, `98e6bb9` y `32ee24a`. C y D no se lanzan: B cubrió las fronteras de seguridad de la puerta y midió el coste del tope (60 entradas de 1024 patrones se analizan en 0,33 s).
+- **Lente A:** C1-C4 ✓, con un test por criterio, la Verificación y la línea `RED:` en el ledger, y sin puertas relajadas.
+- **Lente B, sin defectos:** probó renombrados y copias con `renames=copies` (preparados, comiteados, en cadena y de solo mayúsculas), unicode con `core.quotepath`, ficheros sin seguimiento anidados y submódulos, y comparó con la versión de `b22dcba`. Ninguna sonda abre un falso negativo nuevo. `tamano_llaves` coincide con la expansión en 200.000 tokens aleatorios y en el recorrido exhaustivo de longitud ≤ 7. En los 70 ledgers reales, los patrones no cambian.
+- **Llamante E12:** `coverage-check.py` no sufre ninguna regresión.
+
+Nota de A: el criterio C4 dice «15 claves» y la salida tiene 17, igual en `b22dcba` y en HEAD; es texto del plan y el contrato no cambia.
+
+Resultado: 0 Critical, 0 Important, 0 Minor.
