@@ -606,9 +606,9 @@ RED: `test_outbox.py + test_knowledge_sync.py (fix1: drenaje_ajeno, motivo, espe
 
 - **Descripción**: `scripts/release.py:313-315` trata un verificador requerido ausente (p. ej. `export-interop.py`) como «check omitido» y puede etiquetar con exports antiguos; `export-interop.py --check` (`comprobar`, `:984-987`) usa `os.path.isfile`, que sigue enlaces, sin `_regular_export_path` (`:887`), y declara al día un destino enlazado que el escritor rechaza. Ambos deben aplicar la misma regla estricta.
 - **Changelog**: Una release ya no se publica si falta un verificador obligatorio y la comprobación de exports rechaza enlaces como lo hace el escritor.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4h · real —
-- **Tiempo IA (ejec.)**: est. 0.74h · real —
+- **Tiempo IA (ejec.)**: est. 0.74h · real 0.38h (medido: 57k tok de salida, 144k de caché creada, 3,26 €, clave `2026-11-24-auditoria-astra/T-07`, 11 min de reloj; 4 transcripts, 3 de subagente: puede incluir el revisor paralelo de T-05)
 - **Supervisión**: est. 0.18h (≈25 % IA) · real —
 - **Previsión IA**: 380k in / 55k out tok · 2.41 €
 - **Dependencias**: T-12
@@ -622,18 +622,30 @@ RED: `test_outbox.py + test_knowledge_sync.py (fix1: drenaje_ajeno, motivo, espe
 
 **Criterios de aceptación**
 
-- [ ] En el repositorio del plugin, un verificador obligatorio ausente cuenta como fallo de `run_checks` con su nombre en el mensaje.
-- [ ] `--check` aplica `_regular_export_path` (tipo, enlaces y ancestros) igual que la escritura; un export enlazado ya no se declara al día.
-- [ ] `interop/` no cambia de contenido por esta tarea.
+- [x] En el repositorio del plugin, un verificador obligatorio ausente cuenta como fallo de `run_checks` con su nombre en el mensaje.
+- [x] `--check` aplica `_regular_export_path` (tipo, enlaces y ancestros) igual que la escritura; un export enlazado ya no se declara al día.
+- [x] `interop/` no cambia de contenido por esta tarea.
 
 **Subtareas**
 
-- [ ] RED: simular la ausencia de `export-interop.py` y un export como symlink
-- [ ] Fallo por verificador ausente
-- [ ] Reusar `_regular_export_path` en `--check`
-- [ ] Nota en `docs/INTEROP.md` (+ EN)
+- [x] RED: simular la ausencia de `export-interop.py` y un export como symlink
+- [x] Fallo por verificador ausente
+- [x] Reusar `_regular_export_path` en `--check`
+- [x] Nota en `docs/INTEROP.md` (+ EN)
 
 **Notas**: Grado reajustado: ambos Minor. Un test con symlink se salta con motivo en Windows sin privilegios; confirmar en Linux.
+- Decisión: `_regular_export_path` se apoya ahora en `_export_path_state` (`regular`/`ausente`/`irregular`) para que `--check` distinga `FALTA` de `NO REGULAR` con una sola regla; la escritura y `obsoletos` no cambian de comportamiento. Los tres verificadores de `run_checks` son obligatorios (no solo `export-interop.py`): el criterio habla de «un verificador obligatorio» y los tres lo son; `--skip-checks` sigue siendo la salida consciente. La fixture `repo` de `tests/test_release.py` gana un `scripts/export-interop.py` que sale 0.
+- En Windows la variante `padre` usa una junction (sin privilegio) y la de hardlink, `os.link`: ambas corren aquí; solo `symlink` se salta (WinError 1314) y queda para Linux.
+
+- **Evidencia** (RED `aa1d53c`, GREEN `47b24e7`, 2026-12-08, salida real de la `Verificación`):
+  - `python -m pytest -q tests/test_release.py tests/test_export_interop.py -k "verificador_ausente or destino_enlazado" -rs` → `5 passed, 1 skipped, 132 deselected in 14.14s` (skip: `[WinError 1314] El cliente no dispone de un privilegio requerido`, variante symlink).
+  - `python -m pytest -q -n 2 tests/test_release.py tests/test_export_interop.py` → `137 passed, 1 skipped in 85.29s`.
+  - `python scripts/export-interop.py --check` → `export-interop --check: 84 ficheros al día`, exit 0; `git diff --stat aa1d53c~1 47b24e7 -- interop .codex-plugin .agents` → vacío.
+  - `python scripts/release.py --dry-run` → exit 0 (versiones 3.3.0 coinciden, CHANGELOG con [3.3.0]); `python scripts/release.py 3.3.1 --dry-run` → exit 0, `scripts\lint_plugin.py: OK`, `evals\check.py: OK`, `scripts\export-interop.py: OK`, `changelog-sync --check: PENDIENTE` (aviso previo, no de esta tarea), `--dry-run: no se ha tocado nada.`
+  - Puertas: `scope-check.py --base b22dcba` → exit 0, fuera de alcance (0); `lint_plugin.py` → 0 errores · 16 avisos (los de siempre); `test_context_footprint.py`, `test_source_snapshot.py`, `test_codex_command_transport.py`, `test_native_guard_escaner_del_rol_sin_tope.py` → `80 passed, 2 skipped`.
+
+
+RED: `tests/test_release.py + tests/test_export_interop.py -k "verificador_ausente or destino_enlazado"` falló con AssertionError en aa1d53c: sin lint_plugin/evals check/export-interop el release etiqueta v1.2.3 (exit 0, «check omitido»); --check da «1 ficheros al día» con el export como hardlink o bajo una junction; 5 failed, 1 skipped (symlink sin privilegio en Windows) · 2026-12-08.
 
 ### T-09 — Hooks: validación de grupos en el linter y lanzador con Python no ejecutable (hallazgos 19 y 20)
 
