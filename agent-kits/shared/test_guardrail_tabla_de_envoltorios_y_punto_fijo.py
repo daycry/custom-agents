@@ -13,6 +13,7 @@ import time
 import pytest
 
 from test_guardrail_differential import BASH, necesita_bash
+from test_guardrail_differential_tokenizador import _env_de_bash
 from test_guardrail_delimitacion_ansi_c_y_coste_lineal import _cpu, _es_lineal, decide, gc
 from test_guardrail_tabla_de_envoltorios_y_punto_fijo_corpus import (BS, DOBLE15, ENVOLTORIOS15, HITS15, LEGITIMAS15, LIMITE15, LIMITE15_SOLO_ALLOW,
                                          SIN_PARIDAD15, codificado)
@@ -206,8 +207,12 @@ def test_diferencial_si_bash_ejecuta_git_el_guardarrail_deniega(tmp_path, locale
     corre, ausente = _ejecutar15(tmp_path, CORPUS_BASH15, locale, [b for _, b in ENVOLTORIOS15 if not b.startswith("/")])
     divergencias = [o for k, o in enumerate(CORPUS_BASH15) if corre[k] and decide(o) is None]
     assert not divergencias, f"bash ejecuta git y el guardarrail PERMITE ({len(divergencias)}): {divergencias[:6]!r}"
+    # Precisión, no seguridad: las abreviaturas de `--split-string` (`--s`, `--split`, `--split=`) son de getopt de GNU; el `env` de
+    # uutils (Ubuntu 26.04) no las acepta y no ejecuta nada. Solo se exige paridad de esas formas con el `env` de GNU coreutils.
+    otro_env = _env_de_bash() is None
     sin_efecto = [o for k, o in enumerate(CORPUS_BASH15) if not corre[k] and o not in SIN_PARIDAD15 and BINARIO_DE.get(o) not in ausente
-                  and not (BINARIO_DE.get(o, "").startswith("/") and not os.path.exists(BINARIO_DE[o]))]
+                  and not (BINARIO_DE.get(o, "").startswith("/") and not os.path.exists(BINARIO_DE[o]))
+                  and not (otro_env and o.startswith("env --"))]
     assert not sin_efecto, f"formas que bash NO ejecuta, con su binario presente, y no declaradas en SIN_PARIDAD15 ({len(sin_efecto)}): {sin_efecto[:4]!r}"
     ejecutadas = sum(corre.values())
     assert ejecutadas >= len(DOBLE15) + len(HITS15) - 2, f"el arnes casi no ejecuta las formas de punto 2 ({ejecutadas})"

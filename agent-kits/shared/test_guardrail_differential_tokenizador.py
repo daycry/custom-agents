@@ -455,14 +455,29 @@ FALSO_DENY_ACEPTADO_7 += FALSO_DENY_ACEPTADO_8
 
 
 @functools.lru_cache(maxsize=None)
-def _env_gnu_8():
-    """True si el `env` de este bash es de coreutils 8.x (solo espacio y tabulador separan `-S`); False con 9.x o sin `env`."""
+def _version_env_gnu(primera_linea):
+    """Versión mayor del `env` de GNU coreutils a partir de la primera línea de `env --version`; None si es otro `env`
+    (el de uutils, por defecto en Ubuntu 26.04, numera 0.x y no separa `-S` ni abrevia opciones largas como GNU)."""
+    if "GNU coreutils" not in primera_linea:
+        return None
+    mayor = (primera_linea.split() or [""])[-1].split(".")[0]
+    return int(mayor) if mayor.isdigit() else None
+
+
+@functools.lru_cache(maxsize=None)
+def _env_de_bash():
+    """Versión mayor del `env` de GNU que ve este bash, o None (otro `env`, o sin `env`)."""
     try:
         r = subprocess.run([BASH, "-c", "env --version | head -1"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
-        palabras = (r.stdout.split() or [""])[-1].split(".")
-        return palabras[0].isdigit() and int(palabras[0]) < 9
     except (OSError, subprocess.SubprocessError):
-        return False
+        return None
+    return _version_env_gnu(r.stdout.strip())
+
+
+def _env_gnu_8():
+    """True si el `env` de este bash es de GNU coreutils 8.x (solo espacio y tabulador separan `-S`); False con 9.x, con otro `env` o sin `env`."""
+    mayor = _env_de_bash()
+    return mayor is not None and mayor < 9
 
 
 @pytest.mark.parametrize("linea, mayor", [
