@@ -346,9 +346,11 @@ deja solo eso, el contador de turnos y la marca de actividad: no versionado (el 
 `.claude/.gitignore`), `0600` y purga a 30 días. La entrada del journal (`docs/knowledge/journal/`, que **sí
 se versiona**) se escribe con ese estado y, una vez escrita, lo retira; su resumen es determinista (la
 iniciativa y lo extraído), nunca un turno tuyo. Los logs de versiones anteriores, que sí guardaban el texto, se
-convierten al arrancar la siguiente sesión. Controles: `<private>` en cualquier parte de un turno
-lo deja fuera de todo; `.claude/dev.json` `{"sesion": {"captura": false}}` apaga la captura (o
-`"journal": false` todo el journal); `{"sesion": {"resumen": true}}` activa el resumen por IA
+convierten (con identificadores aleatorios, nunca derivados del texto) al arrancar la siguiente sesión, o antes
+de escribir la entrada de esa sesión. Controles: `<private>` en cualquier parte de un turno
+lo deja fuera de todo; `.claude/dev.json` `{"sesion": {"captura": false}}` apaga la captura (los logs se siguen
+convirtiendo y purgando); `"journal": false` (o `{"activo": false}`) apaga todo el journal y **borra** los logs
+de captura, heredados incluidos, en el siguiente turno o arranque; `{"sesion": {"resumen": true}}` activa el resumen por IA
 (`claude -p --bare`, requiere `ANTHROPIC_API_KEY`; apagado por defecto). **Doctrina del plugin:** el
 `evaluator` estima desde el primer día con las 9 lecciones de calibración que viajan en
 `agent-kits/evaluator/assets/doctrina/` (`knowledge-find.py --doctrina`); nada se copia a tu

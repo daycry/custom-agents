@@ -345,8 +345,11 @@ activity mark in `.claude/session-prompts-<session_id>.log`: unversioned (the ho
 `.claude/.gitignore`), `0600` and a 30-day purge. The journal entry (`docs/knowledge/journal/`, which **is**
 versioned) is written from that state and, once written, removes it; its summary is deterministic (the
 initiative and the extracted data), never one of your turns. Logs from earlier versions, which did store the
-text, are converted when the next session starts. Controls: `<private>` anywhere in a turn keeps it out of everything; `.claude/dev.json`
-`{"sesion": {"captura": false}}` turns capture off (or `"journal": false` the whole journal);
+text, are converted (with random identifiers, never derived from the text) when the next session starts, or
+before that session's entry is written. Controls: `<private>` anywhere in a turn keeps it out of everything; `.claude/dev.json`
+`{"sesion": {"captura": false}}` turns capture off (logs are still converted and purged); `"journal": false` (or
+`{"activo": false}`) turns the whole journal off and **deletes** the capture logs, legacy ones included, on the
+next turn or startup;
 `{"sesion": {"resumen": true}}` enables the AI summary (`claude -p --bare`, needs `ANTHROPIC_API_KEY`; off by
 default). **Plugin doctrine:** the `evaluator` estimates from day one with the 9 calibration lessons that
 travel in `agent-kits/evaluator/assets/doctrina/` (`knowledge-find.py --doctrina`); nothing is copied into your

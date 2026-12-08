@@ -11,14 +11,14 @@ contexto y el exit 2 borra el prompt.
 auditoria-astra T-13 (decisión del 2026-11-24): el texto del turno NUNCA llega al disco. Se redacta y se
 acota en memoria, se extraen sus decisiones y pendientes (marcadores léxicos, sin modelo) y en
 `.claude/session-prompts-<sesión>.log` solo queda un registro por turno con `ts` (marca de actividad), `id`
-(identidad del registro), `decisiones`, `pendientes` y, si es seguro, `transcript` (señal de inactividad).
+(aleatorio, nunca derivado del texto), `decisiones`, `pendientes` y, si es seguro, `transcript` (señal de
+inactividad). Con el journal apagado, la captura borra los logs de captura en vez de escribir.
 El número de registros es el contador de turnos. Los logs anteriores (con `prompt`) los convierte
 `journal.py` (`registro_heredado`) y los retira tras confirmar la entrada del journal.
 """
 import argparse
 import contextlib
 import datetime as _dt
-import hashlib
 import importlib.util
 import json
 import os
@@ -281,7 +281,10 @@ def _rotar(path):
         pass
 
 
-def _purgar_logs(dirpath, excepto=None, ahora=None):
+def _purgar_logs(dirpath, excepto=None, ahora=None, todos=False):
+    """Borra los `session-prompts-*.log`/`.lock` con más de LOG_RETENCION_DIAS (mtime), salvo `excepto`. Con
+    `todos`, también los recientes: sin journal (`sesion.journal: false`) nadie consume el estado de la captura y el
+    opt-out no puede dejar en disco el texto de un log heredado (fix1 de T-13, CWE-359). Nunca lanza."""
     ahora = ahora or time.time()
     try:
         if not JIO.directory(dirpath):return
@@ -297,7 +300,7 @@ def _purgar_logs(dirpath, excepto=None, ahora=None):
         try:
             JIO.IO.dirs(os.path.dirname(os.path.abspath(p)))
             JIO.IO.file(p)
-            if ahora - os.stat(p).st_mtime > LOG_RETENCION_DIAS * 86400:
+            if todos or ahora - os.stat(p).st_mtime > LOG_RETENCION_DIAS * 86400:
                 os.remove(p)
         except (OSError, ValueError):
             pass
@@ -347,20 +350,19 @@ def registro_de_turno(texto, transcript=None, ts=None, ident=None):
     return rec
 
 
-def id_de_linea(raw):
-    """Identidad determinista de una línea heredada (sin `id`): la misma línea da siempre el mismo id, así que
-    una conversión que falla a medias y se repite no duplica ni pierde turnos."""
-    return hashlib.sha256(raw.rstrip(b"\r\n")).hexdigest()[:16]
-
-
-def registro_heredado(rec, raw):
+def registro_heredado(rec):
     """Convierte un registro anterior a T-13 (`{"ts", "prompt"[, "transcript"]}`) en uno mínimo, o None si no es
     un registro de turno. El texto heredado ya se redactó al capturarlo; las frases extraídas se redactan otra vez
-    por defensa en profundidad."""
+    por defensa en profundidad.
+
+    El `id` es aleatorio, como el de un turno nuevo (fix1 de T-13, CWE-759): uno derivado del contenido (un hash
+    sin sal de la línea, que lleva `ts` y el turno) acababa en `captura_hasta` de la entrada versionada y dejaba
+    recuperar un turno corto por diccionario × segundos del día. La identidad estable la da la conversión, que es
+    atómica y escribe los ids en el log (`journal.py`, `_migrar_log_heredado`): repetirla no duplica, y un id que
+    solo existe en memoria nunca se consume (`journal.capturas`)."""
     if not isinstance(rec, dict) or not isinstance(rec.get("prompt"), str) or not rec["prompt"].strip():
         return None
-    nuevo = registro_de_turno(rec["prompt"], ts=rec.get("ts") if isinstance(rec.get("ts"), str) else None,
-                              ident=id_de_linea(raw))
+    nuevo = registro_de_turno(rec["prompt"], ts=rec.get("ts") if isinstance(rec.get("ts"), str) else None)
     nuevo["decisiones"] = [redactar(x) for x in nuevo["decisiones"]]
     nuevo["pendientes"] = [redactar(x) for x in nuevo["pendientes"]]
     if isinstance(rec.get("transcript"), str):
@@ -381,10 +383,13 @@ def capture(root, payload):
         return None                                     # opt-out por turno: ni se crea, ni mtime, ni tamaño
     if not proyecto_con_plugin(root):
         return None
-    ses = _dev_sesion(root)
-    if not _journal_activo(root) or ses.get("captura") is False:
-        return None
     d = os.path.join(root, LOG_DIR_REL)
+    if not _journal_activo(root):
+        _purgar_logs(d, todos=True)                     # sin journal no hay consumidor: ni estado ni texto heredado
+        return None
+    if _dev_sesion(root).get("captura") is False:
+        _purgar_logs(d)                                 # el journal sigue (`recover` convierte); aquí, la retención
+        return None
     JIO.directory(d, create=True)
     _asegurar_gitignore(d)
     path = log_path(root, sid)

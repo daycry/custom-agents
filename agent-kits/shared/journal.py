@@ -357,7 +357,7 @@ for _prompt_name in ('PRIVATE_TAG', 'CAPTURA_MAX_CHARS', 'LOG_MAX_BYTES', 'LOG_R
                      '_desbloquear', '_cerrojo', '_abrir_log', '_rotar', '_purgar_logs', 'capture',
                      'MAX_ITEMS', 'ITEM_MAX_CHARS', '_FRASE_RE', 'DECISION_RE', 'PENDIENTE_RE', '_frases', '_acotar',
                      '_extraer', 'decisiones_de', 'pendientes_de', 'CLAVES_REGISTRO', '_texto_capturable',
-                     'registro_de_turno', 'registro_heredado', 'id_de_linea'):
+                     'registro_de_turno', 'registro_heredado'):
     globals()[_prompt_name] = getattr(_prompt_mod, _prompt_name)
 
 
@@ -622,7 +622,9 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
                 pass
             elif current_session_id == "":
                 resumen["avisos"].append("recover: --current-session-id vacío, se omite (guarda de sesión viva)")
-            elif proyecto_con_plugin(root) and _journal_activo(root):
+            elif proyecto_con_plugin(root) and not _journal_activo(root):
+                _retirar_logs_sin_journal(root)
+            elif proyecto_con_plugin(root):
                 sub = {"recuperadas": 0, "avisos": [], "candidatas": 0}
                 deadline = None
                 if budget_ms is not None:
@@ -1047,6 +1049,13 @@ def _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dr
             f"{saltadas_por_presupuesto} candidata(s) sin recuperar en esta pasada; repite `recover` o sube `--max`")
 
 
+def _retirar_logs_sin_journal(root):
+    """Con el journal apagado (`sesion.journal: false` o `{"activo": false}`) nadie consume el estado de la captura:
+    se borran los logs de captura, también los heredados con el texto de los turnos (fix1 de T-13, CWE-359; el
+    opt-out no puede dejar texto en disco para siempre). Lo mismo hace `capture` en cada turno. Nunca lanza."""
+    _purgar_logs(os.path.join(root, LOG_DIR_REL), todos=True)
+
+
 def recover(root, ventana_min=None, current_session_id=None, session_id=None, dry_run=False,
            source=None, budget_ms=None, max_n=None):
     """Materializa como `cierre: recuperado_sin_cierre` las sesiones HUÉRFANAS (CA-07): un log de
@@ -1089,7 +1098,11 @@ def recover(root, ventana_min=None, current_session_id=None, session_id=None, dr
     {"recuperadas", "avisos", "candidatas", "bloqueado"} (huérfanas vistas, se hayan recuperado o no
     por estar ya capturadas; `bloqueado: true` si el cerrojo no se consiguió dentro del presupuesto)."""
     resumen = {"recuperadas": 0, "avisos": [], "candidatas": 0, "bloqueado": False}
-    if not proyecto_con_plugin(root) or not _journal_activo(root):
+    if not proyecto_con_plugin(root):
+        return resumen
+    if not _journal_activo(root):
+        if not dry_run:
+            _retirar_logs_sin_journal(root)
         return resumen
     if source == "compact":
         return resumen
@@ -1312,13 +1325,13 @@ def _msg_seguro(ex):
 
 
 
-_ID_REGISTRO_RE = re.compile(r"[0-9a-f]{1,64}")   # ids que escribe la captura (`os.urandom` o `id_de_linea`)
+_ID_REGISTRO_RE = re.compile(r"[0-9a-f]{1,64}")   # ids que escribe la captura y la conversión (`os.urandom`)
 
 
 def _registros(data):
     """`[(linea, registro | None, heredado)]` de los bytes de un log: `registro` es el estado mínimo de la línea
-    (una línea heredada con `prompt` se convierte en memoria, con id determinista) o None si la línea no es un
-    registro de turno (rota, vacía, de otra forma)."""
+    (una línea heredada con `prompt` se convierte en memoria, con un id aleatorio que solo vale si se persiste) o
+    None si la línea no es un registro de turno (rota, vacía, de otra forma)."""
     out = []
     for raw in data.split(b"\n"):
         if not raw.strip():
@@ -1329,7 +1342,7 @@ def _registros(data):
             out.append((raw, None, False))
             continue
         if isinstance(rec, dict) and "prompt" in rec:
-            out.append((raw, registro_heredado(rec, raw), True))
+            out.append((raw, registro_heredado(rec), True))
         elif isinstance(rec, dict) and isinstance(rec.get("id"), str) and _ID_REGISTRO_RE.fullmatch(rec["id"]):
             limpio = {"ts": rec["ts"] if isinstance(rec.get("ts"), str) else "", "id": rec["id"],
                       "decisiones": [x for x in rec.get("decisiones") or [] if isinstance(x, str)][:MAX_ITEMS]
@@ -1351,15 +1364,29 @@ def _serializar(registros):
 
 def capturas(root, session_id):
     """Registros del estado mínimo de la sesión (`{"ts", "id", "decisiones", "pendientes"[, "transcript"]}`), en
-    orden, leídos solo de su log regular y no compartido. Las líneas heredadas se convierten en memoria."""
+    orden, leídos solo de su log regular y no compartido.
+
+    fix1 de T-13: un log con líneas heredadas se convierte EN DISCO antes de leerlo, porque su id es aleatorio y la
+    entrada guarda el último consumido (`captura_hasta`) para que la retirada y la escritura siguiente lo
+    encuentren. Si quedan líneas heredadas sin convertir (la conversión falló, u otro runtime con un plugin anterior
+    añadió una entre medias), lanza OSError: consumirlas con un id solo en memoria duplicaría turnos. Quien escribe
+    la entrada lo trata como un fallo transitorio (reencola o avisa) y la pasada siguiente reintenta."""
     if not session_id:
         return []
+    path = log_path(root, session_id)
     try:
-        data = JIO.read(log_path(root, session_id))
+        _migrar_log_heredado(path)
+    except (OSError, ValueError) as ex:
+        raise OSError(f"log anterior a la captura mínima sin convertir ({_msg_seguro(ex)})") from None
+    try:
+        data = JIO.read(path)
         if data is None:return []
     except (OSError, ValueError):
         return []
-    return [r for _raw, r, _her in _registros(data) if r is not None]
+    regs = _registros(data)
+    if any(her for _raw, _r, her in regs):
+        raise OSError("log anterior a la captura mínima sin convertir; se reintentará")
+    return [r for _raw, r, _her in regs if r is not None]
 
 
 def _reescribir_log(path, transformar):
