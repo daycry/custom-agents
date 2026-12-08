@@ -26,6 +26,7 @@ import {manifestContext,signManifest,readManifest,regularPath,setTrustAnchors} f
 import {
   readFileSync, writeFileSync, existsSync, mkdirSync, cpSync, statSync, rmSync, readdirSync, rmdirSync,
   renameSync, chmodSync, realpathSync, lstatSync, unlinkSync, mkdtempSync, symlinkSync, openSync, closeSync,
+  fchmodSync, fstatSync, fsyncSync,
 } from "node:fs"
 import { createHash, randomUUID } from "node:crypto"
 import { dirname, basename, join, resolve, relative, sep, isAbsolute } from "node:path"
@@ -185,9 +186,14 @@ function leerJson(p) {
  * vuelve a poner al escribir, para no cambiarle al usuario la codificación de su fichero.
  */
 export function leerJsonEstricto(p) {
-  if (!existsSync(p)) return { existe: false, bom: false, valor: {} }
-  let crudo
-  try { crudo = readFileSync(p, "utf8") } catch (e) {
+  if (!existsSync(p)) return { existe: false, bom: false, valor: {}, huella: null }
+  let crudo, huella
+  try {
+    const bytes = readFileSync(p)
+    crudo = bytes.toString("utf8")
+    // Identidad de ESTA lectura: quien publique después comprueba que el fichero sigue siendo este.
+    huella = createHash("sha256").update(bytes).digest("hex")
+  } catch (e) {
     throw new Error(`no puedo leer ${p}: ${e.message}`)
   }
   const bom = crudo.startsWith("﻿")
@@ -208,7 +214,7 @@ export function leerJsonEstricto(p) {
   if (!valor || typeof valor !== "object" || Array.isArray(valor)) {
     throw new Error(`${p} no contiene un objeto JSON — no toco el fichero`)
   }
-  return { existe: true, bom, valor }
+  return { existe: true, bom, valor, huella }
 }
 
 /**
@@ -216,58 +222,195 @@ export function leerJsonEstricto(p) {
  * volúmenes) y se renombra encima. Un `writeFileSync` directo trunca el fichero antes de escribirlo:
  * un Ctrl-C, un disco lleno o un antivirus a medias dejaban el `settings.json` del usuario en 0
  * bytes. Con `rename`, o está el contenido viejo o está el nuevo, nunca nada a medias.
+ *
+ * - El temporal nace `0600` (`wx`: nunca se reutiliza uno ajeno) y recibe con `fchmod` el modo
+ *   FINAL antes del `rename` (el del fichero que sustituye o `0666 & ~umask` si es nuevo): el
+ *   fichero del usuario no pasa nunca por un modo más abierto que el suyo. Un `fchmod` fallido se
+ *   AVISA y el temporal se queda en `0600`; si eso abriera permisos (un original de solo lectura),
+ *   no se publica.
+ * - `fsync` del temporal antes del `rename` (y del directorio después, en POSIX): un corte de
+ *   luz no deja el nombre nuevo apuntando a bloques sin escribir.
+ * - `options.guard()` se comprueba antes de CADA intento de `rename` (revalidación: si el fichero
+ *   cambió desde que se leyó, el guard lanza y no se publica nada).
+ * - Si el `rename` sigue bloqueado tras los reintentos (Windows: otro proceso tiene el destino
+ *   abierto), NO se escribe in situ: se borra el temporal, el original queda intacto y el error lo
+ *   dice antes de que se haya tocado nada (auditoria-astra T-03, hallazgo 3).
+ * - `options.ops` sustituye `renameSync`/`fchmodSync` (solo para provocar fallos en las pruebas).
  */
 export function escribirAtomico(p, contenido, options = {}) {
+  const ops = { renameSync, fchmodSync, ...options.ops }
   mkdirP(dirname(p))
-  const modo = (() => {
-    try { return existsSync(p) ? statSync(p).mode & 0o7777 : null } catch { return null }
-  })()
-  const tmp = options.temporaryDir ? join(options.temporaryDir,'payload.tmp') : `${p}.tmp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`
-  let ultimo = null
-  for (let intento = 0; intento < 3; intento++) {
-    let created=false
+  const objetivo = modoDe(p) ?? modoNuevo()
+  const tmp = options.temporaryDir ? join(options.temporaryDir, "payload.tmp")
+    : `${p}.tmp-${process.pid}-${randomUUID().slice(0, 8)}`
+  if (options.temporaryDir) options.guardTemporary()
+  const fd = openSync(tmp, "wx", 0o600)
+  let publicado = false
+  try {
     try {
-      if(options.temporaryDir) {
-        options.guardTemporary()
-        const fd=openSync(tmp,'wx',0o600)
-        created=true
-        try {writeFileSync(fd,contenido,"utf8")} finally {closeSync(fd)}
-      } else {
-        created=true
-        writeFileSync(tmp, contenido, "utf8")
-      }
-      if(options.guard)options.guard()
-      if(options.temporaryDir)options.guardTemporary()
-      renameSync(tmp, p)
-      // El `rename` sustituye el inodo: el fichero se queda con los permisos del temporal (0644).
-      // Un `settings.json` que el usuario tenía en 0600 no puede acabar siendo legible por todos.
-      if (modo !== null) { try { chmodSync(p, modo) } catch { /* FS sin permisos: nada que hacer */ } }
-      return
-    } catch (e) {
-      ultimo = e
+      writeFileSync(fd, contenido, "utf8")
+      fsyncSync(fd)
+      fijarModo(fd, objetivo, p, ops)
+    } finally {
+      closeSync(fd)
+    }
+    let ultimo = null
+    for (let intento = 0; intento < INTENTOS_RENAME; intento++) {
+      if (options.guard) options.guard()
+      if (options.temporaryDir) options.guardTemporary()
       try {
-        if(created) {
-          if(options.temporaryDir)options.guardTemporary()
-          rmSync(tmp, { force: true })
-        }
-      } catch { /* preserve an unavailable or redirected staging area */ }
-      if (!BLOQUEO.includes(e.code)) throw e
-      if (intento < 2) dormir(60 * (intento + 1))
+        ops.renameSync(tmp, p)
+        publicado = true
+        break
+      } catch (e) {
+        if (!BLOQUEO.includes(e.code)) throw e
+        ultimo = e
+        if (intento < INTENTOS_RENAME - 1) dormir(50 * 2 ** intento)
+      }
+    }
+    if (!publicado) {
+      throw Object.assign(new Error(`${p}: otro proceso lo tiene abierto o bloqueado (${ultimo.code}) tras ` +
+        `${INTENTOS_RENAME} intentos de reemplazo atómico; no lo he tocado (sigue como estaba) — cierra el ` +
+        `programa que lo tenga abierto y vuelve a ejecutar el instalador`), { code: ultimo.code })
+    }
+    sincronizarDirectorio(dirname(p))
+  } finally {
+    if (!publicado) {
+      try {
+        if (options.temporaryDir) options.guardTemporary()
+        rmSync(tmp, { force: true })
+      } catch { /* un staging redirigido o inaccesible se conserva: no se borra a ciegas */ }
     }
   }
-  // En Windows, `rename` sobre un destino que otro proceso tiene ABIERTO da EPERM donde un
-  // `writeFileSync` directo sí funciona. Antes que fallar la instalación, se escribe encima y se
-  // DICE que esa escritura no fue atómica (un corte a mitad puede dejar el fichero incompleto).
-  if(options.allowInplace===false)throw ultimo
-  if(options.guard)options.guard()
-  writeFileSync(p, contenido, "utf8")
-  if (modo !== null) { try { chmodSync(p, modo) } catch { /* idem */ } }
-  AVISOS_ESCRITURA.push(`${p}: otro proceso lo tiene abierto (${ultimo.code}); lo he escrito ` +
-    `DIRECTAMENTE, sin atomicidad — si algo lo corta a mitad puede quedar incompleto ` +
-    `(cierra el programa que lo tenga abierto y vuelve a ejecutar el instalador para dejarlo limpio)`)
 }
 
 const BLOQUEO = ["EPERM", "EACCES", "EBUSY"]
+const INTENTOS_RENAME = 5   // 50 + 100 + 200 + 400 ms: cubre un antivirus o un indexador de paso
+const POSIX = process.platform !== "win32"
+
+function modoDe(p) {
+  try { return existsSync(p) ? statSync(p).mode & 0o7777 : null } catch { return null }
+}
+
+/** El modo que tendría un fichero nuevo (lo que haría `writeFileSync`): `0666 & ~umask`. */
+function modoNuevo() {
+  let mascara = 0o022
+  try { mascara = process.umask() } catch { /* hilos de trabajo: sin umask legible */ }
+  return 0o666 & ~mascara
+}
+
+/** Pone al temporal el modo final ANTES del rename y comprueba que no queda más abierto. */
+function fijarModo(fd, objetivo, p, ops) {
+  try {
+    ops.fchmodSync(fd, objetivo)
+  } catch (e) {
+    AVISOS_ESCRITURA.push(`${p}: no he podido fijar los permisos ${objetivo.toString(8)} (${e.code || e.message}); ` +
+      `queda en 600, más restrictivo que antes — revísalo si otro usuario o programa lo necesita leer`)
+  }
+  // En Windows solo existe el bit de solo lectura: la comparación de bits solo tiene sentido en POSIX.
+  if (!POSIX) return
+  const real = fstatSync(fd).mode & 0o7777
+  if (real & ~objetivo) {
+    throw new Error(`${p}: el temporal quedó con permisos ${real.toString(8)}, más abiertos que ` +
+      `${objetivo.toString(8)}; no lo publico`)
+  }
+}
+
+/** `fsync` del directorio tras el rename (POSIX); en Windows no se puede abrir un directorio. */
+function sincronizarDirectorio(dir) {
+  if (!POSIX) return
+  let fd = null
+  try {
+    fd = openSync(dir, "r")
+    fsyncSync(fd)
+  } catch { /* FS sin fsync de directorios (algunos montajes de red): el rename ya está hecho */ } finally {
+    if (fd !== null) try { closeSync(fd) } catch { /* nada */ }
+  }
+}
+
+/** Huella de los bytes de un fichero (`null` si no existe): identidad de la versión leída. */
+export function huellaDe(p) {
+  return leerTexto(p).huella
+}
+
+/** Texto (`""` si no existe) y huella de UNA misma lectura: lo que se lee es lo que se revalida. */
+function leerTexto(p) {
+  let bytes
+  try { bytes = readFileSync(p) } catch (e) {
+    if (e.code === "ENOENT") return { texto: "", huella: null }
+    throw e
+  }
+  return { texto: bytes.toString("utf8"), huella: createHash("sha256").update(bytes).digest("hex") }
+}
+
+const CONFLICTO = "ECONFLICTO"
+
+/** Guard para `escribirAtomico`: el fichero sigue siendo el que se leyó, o no se publica. */
+function exigirHuella(p, huella) {
+  return () => {
+    if (huellaDe(p) !== huella) {
+      throw Object.assign(new Error(`${p} cambió mientras lo leía y lo escribía (otro programa o una ` +
+        `edición tuya); no lo he pisado — vuelve a ejecutar el instalador`), { code: CONFLICTO })
+    }
+  }
+}
+
+/**
+ * Lee `p` (estricto), calcula con `calcular(leido)` lo que hay que escribir y lo publica SOLO si el
+ * fichero sigue siendo el leído (huella sha256 de los bytes, comprobada antes del `rename`). Si
+ * cambió entremedias, la fusión se repite sobre lo nuevo; si no deja de cambiar, conflicto sin
+ * pisarlo (auditoria-astra T-03, hallazgo 10). `calcular` devuelve `{ valor, escribir, bom? }`.
+ * `antesDePublicar` es para las pruebas: simula la edición concurrente.
+ */
+export function publicarJson(p, calcular, { intentos = 3, antesDePublicar } = {}) {
+  for (let intento = 1; intento <= intentos; intento++) {
+    const leido = leerJsonEstricto(p)
+    const plan = calcular(leido)
+    if (!plan?.escribir) return { leido, plan, escrito: false }
+    if (antesDePublicar) antesDePublicar(intento)
+    try {
+      escribirJson(p, plan.valor, plan.bom ?? leido.bom, leido.huella)
+      return { leido, plan, escrito: true }
+    } catch (e) {
+      if (e.code !== CONFLICTO) throw e
+    }
+  }
+  throw Object.assign(new Error(`${p} cambió mientras lo fusionaba (${intentos} intentos); no lo he pisado — ` +
+    `vuelve a ejecutar el instalador cuando ningún otro programa lo esté editando`), { code: CONFLICTO })
+}
+
+/**
+ * Paso `merge`: fusión conservadora sobre la config del usuario, publicada con `publicarJson`.
+ * Lectura ESTRICTA (auditoría H-9): `leerJson` devolvía null ante un JSON ilegible y `cambia =
+ * !actual` reescribía el fichero ENTERO del usuario con solo lo nuestro. Devuelve lo que la
+ * ejecución necesita contar: `{ actual, anadidas, cambia, avisos, escrito }` (avisos sin prefijo).
+ */
+export function aplicarMerge(paso, { dryRun = false, antesDePublicar } = {}) {
+  let ultimo = null
+  const { escrito } = publicarJson(paso.to, (leido) => {
+    const actual = leido.existe ? leido.valor : null
+    const avisos = []
+    // `onlyIfMissing`: subárboles que NO se fusionan si el usuario ya tiene esa clave. Sirve
+    // para lo que no se puede fusionar sin cambiar la semántica de su configuración.
+    const aFusionar = { ...paso.merge }
+    for (const k of paso.onlyIfMissing || []) {
+      if (actual && k in actual) {
+        delete aFusionar[k]
+        if (paso.nota) avisos.push(paso.nota)
+      }
+    }
+    // `upsert`: arrays con identidad propia (p. ej. `plugins` por `name` en el marketplace de
+    // Codex) que se reemplazan en su sitio en vez de appendear por referencia. Los avisos de la
+    // fusión se recogen de ESTE intento (si se repite, los del anterior no valen).
+    const desde = AVISOS_ESCRITURA.length
+    const [fusionado, anadidas] = fusionar(actual, aFusionar, paso.upsert || {})
+    avisos.push(...AVISOS_ESCRITURA.splice(desde))
+    const cambia = !actual || anadidas.length > 0
+    ultimo = { actual, anadidas, cambia, avisos }
+    return { valor: fusionado, escribir: cambia && !dryRun }
+  }, { antesDePublicar })
+  return { ...ultimo, escrito }
+}
 
 /** Espera SÍNCRONA sin dependencias ni bucle de CPU (el instalador es todo síncrono). */
 function dormir(ms) {
@@ -278,11 +421,13 @@ function dormir(ms) {
 const AVISOS_ESCRITURA = []
 export function drenarAvisosEscritura() { return AVISOS_ESCRITURA.splice(0, AVISOS_ESCRITURA.length) }
 
-function escribirJson(p, obj, bom = false) {
+/** `huella` (de `leerJsonEstricto`/`huellaDe`): si se da, solo se publica sobre esa misma versión. */
+function escribirJson(p, obj, bom = false, huella) {
   try {
-    escribirAtomico(p, (bom ? "﻿" : "") + JSON.stringify(obj, null, 2) + "\n")
+    escribirAtomico(p, (bom ? "﻿" : "") + JSON.stringify(obj, null, 2) + "\n",
+      huella === undefined ? {} : { guard: exigirHuella(p, huella) })
   } catch (e) {
-    throw new Error(`no puedo escribir ${p}: ${e.message}`)
+    throw Object.assign(new Error(`no puedo escribir ${p}: ${e.message}`), { code: e.code })
   }
 }
 
@@ -1835,7 +1980,7 @@ function saveSharedCaches(files,provider,complete=false) {
     const receipt=signManifest({plugin:'custom-agents',provider:provider.id,scope:'user',modo:'shared-cache',version:VERSION,
       artifactHashes:cache.hashes,files:Object.keys(cache.hashes),
       ...(complete?{}:{estado:'incompleto',artifactBeforeHashes:cache.before})},cache.context)
-    escribirAtomico(cache.path,JSON.stringify(receipt,null,2)+'\n',{allowInplace:false,
+    escribirAtomico(cache.path,JSON.stringify(receipt,null,2)+'\n',{
       guard:()=>regularPath(cache.path,{file:true})})
   }
 }
@@ -1849,7 +1994,7 @@ function writeOwnedFile(path,files) {
     if(now!==record.before)throw new Error('delivery target changed after preflight')
   }
   if(record.reuse) {guard();return}
-  escribirAtomico(path,record.bytes,{allowInplace:false,guard:()=>{
+  escribirAtomico(path,record.bytes,{guard:()=>{
     regularPath(path,{file:true})
     const now=existsSync(path)?createHash('sha256').update(readFileSync(path)).digest('hex'):null
     if(now!==record.before)throw new Error('delivery target changed after preflight')
@@ -2042,7 +2187,7 @@ function ejecutar(provider, opts, selectedModels) {
         for(const file of paso.files) {
           const content=file.type==='write' ? Buffer.from(file.content) : readFileSync(join(ROOT,file.from))
           if(createHash('sha256').update(content).digest('hex')!==file.contentHash)throw new Error('profile source changed after preflight')
-          escribirAtomico(file.to,content,{guard:()=>verifyProfileTarget(file,destination),allowInplace:false,
+          escribirAtomico(file.to,content,{guard:()=>verifyProfileTarget(file,destination),
             temporaryDir:activeProfileStage.path,guardTemporary:()=>profileStagingDirectory(activeProfileStage,destination)})
           if(file.type==='copy')chmodSync(file.to,statSync(join(ROOT,file.from)).mode & 0o777)
         }
@@ -2097,30 +2242,13 @@ function ejecutar(provider, opts, selectedModels) {
       if (opts.dryRun) escritos.push(...destinos.filter(path=>!ownedFiles.get(path)?.shared))   // en disco ya se apuntaron antes de copiar
       n += destinos.length
     } else if (paso.type === "merge") {
-      // Lectura ESTRICTA (auditoría H-9), como `json-set`: `leerJson` devolvía null ante un JSON
-      // ilegible y `cambia = !actual` reescribía el fichero ENTERO del usuario con solo lo nuestro.
-      const leidoMerge = leerJsonEstricto(paso.to)
-      const actual = leidoMerge.existe ? leidoMerge.valor : null
-      // `onlyIfMissing`: subárboles que NO se fusionan si el usuario ya tiene esa clave. Sirve
-      // para lo que no se puede fusionar sin cambiar la semántica de su configuración.
-      const aFusionar = { ...paso.merge }
-      for (const k of paso.onlyIfMissing || []) {
-        if (actual && k in actual) {
-          delete aFusionar[k]
-          if (paso.nota) avisos.push(`${rel(paso.to)}: ${paso.nota}`)
-        }
-      }
-      // `upsert`: arrays con identidad propia (p. ej. `plugins` por `name` en el marketplace de
-      // Codex) que se reemplazan en su sitio en vez de appendear por referencia.
-      const [fusionado, anadidas] = fusionar(actual, aFusionar, paso.upsert || {})
+      // Leer, fusionar y publicar van en `aplicarMerge`: solo se publica sobre la versión leída.
+      const { actual, anadidas, cambia, avisos: deLaFusion } = aplicarMerge(paso, { dryRun: opts.dryRun })
       // Lo que la fusión haya tenido que decidir sobre la config del usuario se dice AQUÍ, junto
       // al fichero que lo provoca (gap B-5), no al final y sin contexto.
-      avisos.push(...drenarAvisosEscritura().map((a) => `${rel(paso.to)}: ${a}`))
-      const cambia = !actual || anadidas.length > 0
+      avisos.push(...deLaFusion.map((a) => `${rel(paso.to)}: ${a}`))
       if (opts.dryRun) {
         say(`  ${ARROW} ${rel(paso.to)} ${dim(cambia ? `(fusiona: ${anadidas.join(", ") || "crea el fichero"})` : "(ya está al día)")}`)
-      } else if (cambia) {
-        escribirJson(paso.to, fusionado)
       }
       if (actual && anadidas.length === 0) avisos.push(`${rel(paso.to)} ya tenía la configuración — respetada`)
       // Un `merge` NUNCA se apunta en el manifiesto, ni cuando el instalador crea el fichero:
@@ -2253,10 +2381,40 @@ function ejecutar(provider, opts, selectedModels) {
       // A diferencia de `merge`, esto SÍ pisa: son las claves del registro del runtime, las que
       // lo hacen cargar el plugin. Se apuntan en el manifiesto para poder quitarlas (y solo ellas).
       // Lectura ESTRICTA: un JSON ilegible es un error, no una excusa para empezar de cero.
-      const { existe, bom, valor: actual } = leerJsonEstricto(paso.to)
+      const { existe, bom, valor: actual, huella } = leerJsonEstricto(paso.to)
       if (paso.aviso) avisos.push(`${rel(paso.to)}: ${paso.aviso}`)
       const vol = paso.volatiles || []
       const scopedEntries={}
+      if (paso.arrayEntry) {
+        // `arrayEntry`: cada clave es UNA entrada que se añade a una lista del usuario (la ruta del
+        // adaptador en `plugins` de OpenCode). Se apunta esa entrada exacta: `uninstall` quita solo
+        // ella, si sigue intacta, y conserva las demás (auditoria-astra T-03, hallazgo 12).
+        paso.set = { ...paso.set }
+        for (const [key, entry] of Object.entries(paso.set)) {
+          const old = leerRuta(actual, key)
+          let rows = []
+          if (Array.isArray(old)) rows = [...old]
+          else if (old !== undefined && old !== null) {
+            if (typeof old === "object") {
+              // Un objeto no se convierte en lista sin cambiar lo que significa: no se toca.
+              avisos.push(`${rel(paso.to)}: ${key}: tu valor no es una lista y no puedo añadirle ` +
+                `${JSON.stringify(entry)} sin cambiar lo que significa — lo dejo como está`)
+              delete paso.set[key]
+              continue
+            }
+            rows = [old]
+            avisos.push(`${rel(paso.to)}: ${key}: tu valor ${JSON.stringify(old)} no era una lista; ` +
+              `lo conservo como primer elemento`)
+          }
+          if (!rows.some((row) => igualSalvo(row, entry, []))) rows.push(entry)
+          paso.set[key] = rows
+          // Quién creó la lista sobrevive a las reinstalaciones (si no, la 2.ª pasada la vería
+          // «del usuario» y desinstalar dejaría un `plugins: []` que nadie puso).
+          const antes = (manPrevio?.registro || []).find((r) => r["json-set"] === paso.to && r.scopedEntries?.[key])
+          const heredada = antes?.scopedEntries[key].listaCreada === true && igualSalvo(antes.scopedEntries[key].entry, entry, [])
+          scopedEntries[key] = { entry, volatiles: [], listaCreada: old === undefined || heredada }
+        }
+      }
       if(paso.scopedPlugin) {
         paso.set={...paso.set}
         for(const [key,value] of Object.entries(paso.set)) {
@@ -2291,7 +2449,8 @@ function ejecutar(provider, opts, selectedModels) {
       if (opts.dryRun) {
         say(`  ${ARROW} ${rel(paso.to)} ${dim(cambia ? `(pone ${claves.join(", ")})` : "(ya está al día)")}`)
       } else if (cambia) {
-        escribirJson(paso.to, out, bom)
+        // Solo sobre la versión leída: una edición entre leer y escribir es conflicto, no se pisa.
+        escribirJson(paso.to, out, bom, huella)
       }
       if(!paso.sharedRegistration)registro.push({
         "json-set": paso.to,
@@ -2306,7 +2465,7 @@ function ejecutar(provider, opts, selectedModels) {
       n += cambia ? 1 : 0
     } else if (paso.type === "toml-set") {
       if (paso.aviso) avisos.push(`${rel(paso.to)}: ${paso.aviso}`)
-      const previo = existsSync(paso.to) ? readFileSync(paso.to, "utf8") : ""
+      const { texto: previo, huella: huellaToml } = leerTexto(paso.to)
       if (paso.nativeBefore) {
         const prefix=normalizarTabla(paso.tabla)
         const current=rutasToml(previo).filter(row=>row.ruta===prefix || row.ruta.startsWith(`${prefix}.`))
@@ -2334,7 +2493,7 @@ function ejecutar(provider, opts, selectedModels) {
       if (opts.dryRun) {
         say(`  ${ARROW} ${rel(paso.to)} ${dim(`([${paso.tabla}] ${paso.clave} = ${paso.valor})`)}`)
       } else if (nuevo !== previo) {
-        escribirAtomico(paso.to, nuevo)
+        escribirAtomico(paso.to, nuevo, { guard: exigirHuella(paso.to, huellaToml) })
       }
       if (paso.deshacer !== false) registro.push({ "toml-set": paso.to, tabla: paso.tabla, clave: paso.clave,...(undo ? {restaurar:undo} : {}) })
       n += nuevo !== previo ? 1 : 0
@@ -2594,7 +2753,7 @@ function deshacerInstalacion(p, dest, file, man, opts) {
   for (const a of deshacerRegistro(man.registro || [])) say(`  ${WARN} ${dim(a)}`)
   try { rmSync(join(dest, file), { force: true }) } catch { /* sigue */ }
   podarVacios(dest, files)
-  say(`  ${OK} ${n} fichero(s) borrado(s). ${dim("La configuración fusionada (opencode.json, marketplace.json) NO se toca: es tuya.")}`)
+  say(`  ${OK} ${n} fichero(s) borrado(s). ${dim("La configuración fusionada (opencode.json, marketplace.json) se conserva: solo se quitan las entradas que apuntó el manifiesto.")}`)
   const nota = typeof p.notaDesinstalar === "function"
     ? p.notaDesinstalar(opts.scope, opts.dir)
     : p.notaDesinstalar
@@ -2656,7 +2815,8 @@ function deshacerRegistro(registro) {
         const rows=leerRuta(actual,k)
         if(!Array.isArray(rows)) {avisos.push(`${rel(e['json-set'])}: registro cambiado; conservado`);continue}
         const remaining=rows.filter(row=>!igualSalvo(row,scoped.entry,scoped.volatiles || []))
-        if(remaining.length)ponerRutaEstricta(actual,k,remaining)
+        // Una lista que ya era del usuario se queda (vacía); la que creó el instalador se va.
+        if(remaining.length || scoped.listaCreada===false)ponerRutaEstricta(actual,k,remaining)
         else quitarRuta(actual,k)
       }
       // Los objetos que creó ESTE paso y se han quedado vacíos se van con él (de dentro afuera).
@@ -2667,14 +2827,21 @@ function deshacerRegistro(registro) {
       // Si el fichero lo creó el instalador y ya no queda nada nuestro dentro, se borra: un
       // `known_marketplaces.json` vacío que el usuario nunca tuvo es basura, no configuración.
       const restantes = Object.keys(actual).filter((k) => !(e.noQuitar || []).includes(k))
+      // Como al instalar, solo sobre la versión leída: una edición a la vez no se pisa ni se borra.
+      const cambiado = `${rel(e["json-set"])}: ha cambiado mientras lo desinstalaba — conservado; ` +
+        `vuelve a ejecutar uninstall para quitar ${(e.claves || []).join(", ")}`
       if (e.creado && restantes.length === 0) {
+        if (huellaDe(e["json-set"]) !== leido.huella) { avisos.push(cambiado); continue }
         try { rmSync(e["json-set"], { force: true }) } catch { /* sigue */ }
         continue
       }
-      escribirJson(e["json-set"], actual, leido.bom)
+      try { escribirJson(e["json-set"], actual, leido.bom, leido.huella) } catch (err) {
+        if (err.code !== CONFLICTO) throw err
+        avisos.push(cambiado)
+      }
     } else if (e["toml-set"]) {
       if (!existsSync(e["toml-set"])) continue
-      const previo = readFileSync(e["toml-set"], "utf8")
+      const { texto: previo, huella: huellaToml } = leerTexto(e["toml-set"])
       // `soloSiExiste`: si el usuario ya borró la tabla, desinstalar NO se la vuelve a crear.
       let nuevo
       try {
@@ -2684,7 +2851,13 @@ function deshacerRegistro(registro) {
         avisos.push(err.message)
         continue
       }
-      if (nuevo !== previo) escribirAtomico(e["toml-set"], nuevo)
+      if (nuevo !== previo) {
+        try { escribirAtomico(e["toml-set"], nuevo, { guard: exigirHuella(e["toml-set"], huellaToml) }) } catch (err) {
+          if (err.code !== CONFLICTO) throw err
+          avisos.push(`${rel(e["toml-set"])}: ha cambiado mientras lo desinstalaba — conservado; ` +
+            `vuelve a ejecutar uninstall para restaurar [${e.tabla}] ${e.clave}`)
+        }
+      }
     } else if (e.deshacer) {
       const [cmd, ...args] = e.deshacer
       if (!enPath(cmd)) { avisos.push(`${cmd} no está en el PATH — ejecuta: ${e.deshacer.join(" ")}`); continue }

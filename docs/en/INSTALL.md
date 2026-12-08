@@ -69,7 +69,12 @@ is left alone. It is the same rule `uninstall` follows.
 
 Safety limits: CLIs (`claude`, `codex`) are looked up only in **absolute** PATH entries, never in
 the current directory. An unreadable JSON file the installer has to merge stops that provider
-without rewriting the file. `uninstall` isolates each provider: one provider's unverifiable
+without rewriting the file. Every write is atomic (a `0600` temporary file in the same directory,
+`fsync` and `rename`, keeping the original's permissions): if another program has the file open and
+the replacement is still blocked after a few retries, the installer **leaves it untouched** and
+stops with an error naming it; close that program and run it again. Before publishing it checks
+that the file is still the one it read: if you edited it in the meantime, the merge is redone on
+your version or stops without overwriting it. `uninstall` isolates each provider: one provider's unverifiable
 manifest does not prevent uninstalling the others (exit code 1). Links in your own layout (HOME,
 dotfiles such as `~/.claude`, the `--dir` itself) are accepted; a link in what the installer
 creates or deletes is rejected with `linked path segment not created by the installer`. From a
@@ -81,7 +86,9 @@ path is written into shareable project configuration (local `--source` without t
 marketplace add` + `claude plugin install` if the CLI is on your PATH and, if not, writes the same
 registry it would (`plugins/installed_plugins.json` and `enabledPlugins`). That is what gives you
 hooks, status line and the `/custom-agents:` namespace. In Codex it enables the plugin in your
-`config.toml`, and in OpenCode it registers the hook adapter in `opencode.json`.
+`config.toml`, and in OpenCode it registers the hook adapter in `opencode.json`. `uninstall -p
+opencode` removes that `plugins` entry if it is still intact and keeps yours (an entry you changed
+is no longer the installer's and stays).
 
 ```bash
 npx @daycry/custom-agents install -p claude-code --mode copy     # the "classic" install: bundle in .claude/

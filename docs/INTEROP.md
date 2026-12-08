@@ -151,7 +151,7 @@ sin él no hay hooks, ni statusline, ni namespace de comandos. El instalador esc
 |---|---|---|
 | **Claude Code** | con `--mode plugin` no copia nada en tu proyecto: el paquete va al caché de plugins | `claude plugin marketplace add` + `claude plugin install` si tienes la CLI en el PATH; si no, el mismo registro a mano: `plugins/known_marketplaces.json`, `plugins/installed_plugins.json` y `enabledPlugins` de `settings.json` (scope user) o `.claude/settings.json` con `extraKnownMarketplaces` (scope project) |
 | **Codex** | bundle bajo `.codex/plugins/custom-agents/` del scope, agentes `.toml` y adaptadores de comandos | caché mediante `codex plugin add` (CLI ≥ 0.161.0); registro `marketplaces.daycry`, `plugins."custom-agents@daycry".enabled` y `features.hooks` en el config del scope después del éxito |
-| **OpenCode** | agentes, comandos, skills, kits y el adaptador de hooks en `plugins/` | `plugins: ["./.opencode/plugins/custom-agents"]` en `opencode.json` (ruta absoluta en scope user), añadido a lo que ya tuvieras |
+| **OpenCode** | agentes, comandos, skills, kits y el adaptador de hooks en `plugins/` | `plugins: ["./.opencode/plugins/custom-agents"]` en `opencode.json` (ruta absoluta en scope user), añadido a lo que ya tuvieras; `uninstall` retira solo esa entrada si sigue intacta |
 
 **La vía preferida siempre es la CLI oficial del runtime.** El respaldo —escribir el registro
 nosotros— existe porque `claude` no está en el PATH de todo el mundo (instalación de escritorio en

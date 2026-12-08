@@ -9,7 +9,9 @@
 //   { type: "exec",  cmd, args }     ejecuta la CLI oficial del runtime (la vía que él bendice)
 //   { type: "json-set", to, set }    pone EXACTAMENTE unas claves en un JSON del usuario
 //                                    (a diferencia de `merge`, SÍ las sobrescribe; el manifiesto
-//                                    apunta cuáles para poder quitarlas al desinstalar)
+//                                    apunta cuáles para poder quitarlas al desinstalar; con
+//                                    `arrayEntry`, cada valor es UNA entrada que se añade a la
+//                                    lista del usuario y desinstalar quita solo esa entrada)
 //   { type: "toml-set", to, tabla, clave, valor }   pone una clave en una tabla de un TOML,
 //                                    sin reescribir ninguna otra línea del fichero
 //   { type: "retire", to, sha256, config } retira un artefacto conocido sin cambios locales
@@ -21,7 +23,7 @@
 //
 // El porqué de cada ruta está en `docs/INTEROP.md`; aquí solo vive la ruta.
 
-import { existsSync, statSync, accessSync, constants as fsConstants } from "node:fs"
+import { existsSync, statSync, accessSync, readFileSync, constants as fsConstants } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve, win32, posix } from "node:path"
 
@@ -545,14 +547,11 @@ const opencode = {
         to: join(base, "custom-agents-index.md"),
       },
       // El contexto V2 llega por hook; no se añaden instrucciones ni grants a la config ajena.
-      {
-        type: "merge",
-        to: cfg,
-        merge: {
-          $schema: "https://opencode.ai/config.json",
-          plugins: [adaptador],
-        },
-      },
+      { type: "merge", to: cfg, merge: { $schema: "https://opencode.ai/config.json" } },
+      // La entrada del adaptador en `plugins` SÍ es nuestra: va por `json-set` con `arrayEntry`, que
+      // apunta esa entrada exacta en el manifiesto. `uninstall` la retira si sigue intacta (el
+      // adaptador al que apunta se borra con él) y conserva las demás entradas del usuario.
+      { type: "json-set", to: cfg, arrayEntry: true, set: { plugins: adaptador } },
     ]
   },
   destino: (scope, dir) => (scope === "user" ? GLOBAL_DIR.opencode : join(dir, ".opencode")),
@@ -563,13 +562,19 @@ const opencode = {
       ruta: "plugins",
       valor: rutaPluginOpencode(scope === "user" ? GLOBAL_DIR.opencode : join(dir, ".opencode"), scope) },
   ],
-  // `plugins` se queda en `opencode.json` al desinstalar (es config del usuario),
-  // pero el paquete al que apunta SÍ se borra: hay que decírselo, porque un spec
+  // `uninstall` retira la entrada que apuntó el manifiesto. Si tras deshacerlo sigue ahí (un
+  // manifiesto de una versión que no la apuntaba, o un conflicto que la conservó), se dice: un spec
   // de ruta que no existe hace que OpenCode publique un «Failed to load plugin» al arrancar.
-  notaDesinstalar: (scope, dir) => "tu `opencode.json` conserva `plugins` "
-    + `(\`${rutaPluginOpencode(scope === "user" ? GLOBAL_DIR.opencode : join(dir, ".opencode"), scope)}\`): `
-    + "es tuyo y no lo toco, pero el adaptador ya no está — quita esa entrada de `plugins` o "
-    + "OpenCode se quejará al arrancar de un plugin que no puede cargar",
+  notaDesinstalar: (scope, dir) => {
+    const base = scope === "user" ? GLOBAL_DIR.opencode : join(dir, ".opencode")
+    const cfg = scope === "user" ? join(base, "opencode.json") : join(dir, "opencode.json")
+    const entrada = rutaPluginOpencode(base, scope)
+    let plugins
+    try { plugins = JSON.parse(readFileSync(cfg, "utf8").replace(/^﻿/, "")).plugins } catch { return null }
+    if (!Array.isArray(plugins) || !plugins.includes(entrada)) return null
+    return `tu \`opencode.json\` aún tiene \`${entrada}\` en \`plugins\` y el adaptador ya no está — `
+      + "quita esa entrada o OpenCode se quejará al arrancar de un plugin que no puede cargar"
+  },
 }
 
 export const PROVIDERS = [claudeCode, codex, opencode]

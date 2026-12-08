@@ -966,7 +966,11 @@ test("OpenCode V2: config en raíz, directorio nativo y sin grants ni instructio
   const merge = plan.find((s) => s.type === "merge")
   assert.match(merge.to, /[\\/]opencode\.json$/)
   assert.ok(!merge.to.includes(".opencode"), "el config de proyecto va en la RAÍZ, no en .opencode/")
-  assert.ok(Array.isArray(merge.merge.plugins))
+  assert.equal(merge.merge.plugins, undefined, "la entrada de `plugins` es nuestra: va por json-set, no por merge")
+  const registro = plan.find((s) => s.type === "json-set")
+  assert.equal(registro.to, merge.to)
+  assert.equal(registro.arrayEntry, true)
+  assert.equal(typeof registro.set.plugins, "string")
   assert.equal(merge.merge.permission, undefined)
   assert.equal(merge.merge.permissions, undefined)
   assert.equal(merge.merge.instructions, undefined)
@@ -976,9 +980,9 @@ test("OpenCode: el adaptador se REGISTRA en `plugin` con la ruta que resuelve al
   for (const scope of ["project", "user"]) {
     const plan = buildPlan(getProvider("opencode"), { root: ROOT, dir: "/proy", scope, version: "9.9.9" })
     const copia = plan.find((s) => s.type === "copy" && String(s.to).endsWith(ADAPTADOR_OPENCODE))
-    const merge = plan.find((s) => s.type === "merge")
-    const spec = merge.merge.plugins
-    assert.equal(spec.length, 1, `${scope}: una sola entrada`)
+    const merge = plan.find((s) => s.type === "json-set" && s.arrayEntry)
+    const spec = [merge.set.plugins]
+    assert.deepEqual(Object.keys(merge.set), ["plugins"], `${scope}: una sola entrada`)
     assert.ok(!spec[0].includes("\\"), `${scope}: la ruta del JSON va con "/"`)
     // OpenCode resuelve un spec con forma de ruta contra la CARPETA DEL CONFIG que lo declara:
     // el destino de esa resolución tiene que ser justo el fichero que acabamos de copiar.
@@ -1009,7 +1013,8 @@ test("OpenCode: `plugin` se une sin duplicar y conserva el del usuario; desinsta
     // el fichero registrado existe de verdad (si no, OpenCode falla al arrancar)
     assert.ok(existsSync(resolve(proj, esperada)), "`plugin` apunta a un fichero que no está")
 
-    cli(["uninstall", "-p", "opencode", "--dir", proj, "-q"])
+    const out = cli(["uninstall", "-p", "opencode", "--dir", proj])
+    assert.doesNotMatch(out, /aún tiene/, "retirada la entrada, no hay nada colgando de lo que avisar")
     const tras = JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8"))
     assert.deepEqual(tras.plugins, ["./suyo.js"], "uninstall tiene que retirar SU entrada (el adaptador ya no existe) y conservar las del usuario")
     assert.deepEqual(tras.plugin, ["otro"], "uninstall tocó una config que es del usuario")
@@ -1023,6 +1028,7 @@ test("OpenCode: desinstala plugins — sin entradas del usuario la lista que cre
   try {
     writeFileSync(join(proj, "opencode.json"), JSON.stringify({ model: "x" }))
     cli(["install", "-p", "opencode", "--dir", proj, "-q"])
+    cli(["install", "-p", "opencode", "--dir", proj, "-q"])   // la 2.ª pasada no adopta la lista como del usuario
     cli(["uninstall", "-p", "opencode", "--dir", proj, "-q"])
     const tras = JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8"))
     assert.equal(tras.plugins, undefined, "la lista `plugins` la creó el instalador: vacía no se deja")
@@ -1036,6 +1042,12 @@ test("OpenCode: desinstala plugins — sin entradas del usuario la lista que cre
     writeFileSync(join(proj, "opencode.json"), JSON.stringify(cfg))
     cli(["uninstall", "-p", "opencode", "--dir", proj, "-q"])
     assert.deepEqual(JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8")).plugins, [`${esperada}?v=2`])
+
+    // Una entrada exacta que el manifiesto no apuntaba (instalación de una versión anterior) se avisa.
+    const nota = getProvider("opencode").notaDesinstalar
+    assert.equal(nota("project", proj), null, "una entrada que no es la nuestra no merece aviso")
+    writeFileSync(join(proj, "opencode.json"), JSON.stringify({ plugins: [esperada] }))
+    assert.match(nota("project", proj), /aún tiene/)
   } finally {
     rmSync(proj, { recursive: true, force: true })
   }

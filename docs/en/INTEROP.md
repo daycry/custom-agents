@@ -152,7 +152,7 @@ those files:
 |---|---|---|
 | **Claude Code** | with `--mode plugin` nothing is copied into your project: the package goes to the plugin cache | `claude plugin marketplace add` + `claude plugin install` if the CLI is on your PATH; otherwise the same registry written directly: `plugins/known_marketplaces.json`, `plugins/installed_plugins.json` and `enabledPlugins` in `settings.json` (user scope), or `.claude/settings.json` with `extraKnownMarketplaces` (project scope) |
 | **Codex** | bundle under the scope's `.codex/plugins/custom-agents/`, `.toml` agents and command adapters | cache through `codex plugin add` (CLI ≥ 0.161.0); register `marketplaces.daycry`, `plugins."custom-agents@daycry".enabled` and `features.hooks` in the scope config after success |
-| **OpenCode** | agents, commands, skills, kits and the hook adapter under `plugins/` | `plugins: ["./.opencode/plugins/custom-agents"]` in `opencode.json` (absolute path in user scope), appended to whatever you already had |
+| **OpenCode** | agents, commands, skills, kits and the hook adapter under `plugins/` | `plugins: ["./.opencode/plugins/custom-agents"]` in `opencode.json` (absolute path in user scope), appended to whatever you already had; `uninstall` removes only that entry if it is still intact |
 
 **The runtime's official CLI is always the preferred route.** The fallback — writing the registry
 ourselves — exists because `claude` is not on everyone's PATH (desktop install on Windows, npm shims

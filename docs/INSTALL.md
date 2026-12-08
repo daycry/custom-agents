@@ -69,7 +69,12 @@ no se toca. Es el mismo criterio de `uninstall`.
 
 Límites de seguridad: las CLI (`claude`, `codex`) se buscan solo en las entradas **absolutas** del
 PATH, nunca en el directorio actual. Un JSON ilegible que el instalador tenga que fusionar detiene
-ese proveedor sin reescribir el fichero. `uninstall` aísla cada proveedor: un manifiesto no
+ese proveedor sin reescribir el fichero. Toda escritura es atómica (temporal `0600` en el mismo
+directorio, `fsync` y `rename`, con los permisos del original): si otro programa tiene el fichero
+abierto y el reemplazo sigue bloqueado tras unos reintentos, el instalador **no lo toca** y se
+detiene con un error que lo nombra; cierra ese programa y vuelve a ejecutarlo. Antes de publicar
+se comprueba que el fichero sigue siendo el que leyó: si lo editaste mientras tanto, la fusión se
+repite sobre tu versión o se detiene sin pisarla. `uninstall` aísla cada proveedor: un manifiesto no
 verificable de uno no impide desinstalar los demás (el exit es 1). Los enlaces de tu disposición
 (HOME, dotfiles como `~/.claude`, la propia `--dir`) se aceptan; un enlace en lo que crea o borra
 el instalador se rechaza con `linked path segment not created by the installer`. Desde un clon se
@@ -81,7 +86,9 @@ scope `project`), el resumen lo avisa.
 add` + `claude plugin install` si tienes la CLI en el PATH y, si no, escribe el mismo registro que
 ella (`plugins/installed_plugins.json` y `enabledPlugins`). Eso es lo que hace que haya hooks,
 statusline y namespace `/custom-agents:`. En Codex habilita el plugin en tu `config.toml`, y en
-OpenCode registra el adaptador de hooks en `opencode.json`.
+OpenCode registra el adaptador de hooks en `opencode.json`. `uninstall -p opencode` retira esa
+entrada de `plugins` si sigue intacta y conserva las tuyas (una entrada que cambiaste ya no es la
+del instalador y se queda).
 
 ```bash
 npx @daycry/custom-agents install -p claude-code --mode copy     # la instalación "de siempre": bundle en .claude/
