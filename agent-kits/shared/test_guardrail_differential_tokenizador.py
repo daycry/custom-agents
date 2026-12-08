@@ -465,6 +465,18 @@ def _env_gnu_8():
         return False
 
 
+@pytest.mark.parametrize("linea, mayor", [
+    ("env (GNU coreutils) 8.32", 8),
+    ("env (GNU coreutils) 9.4", 9),
+    ("env (uutils coreutils) 0.2.2", None),
+    ("env (uutils coreutils) 9.0.0", None),
+    ("", None),
+])
+def test_solo_el_env_de_gnu_coreutils_tiene_version_de_coreutils(linea, mayor):
+    # Ubuntu 26.04 trae el `env` de uutils: su versión 0.x no es la 8.x de GNU, ni separa `-S` ni abrevia opciones igual.
+    assert _version_env_gnu(linea) == mayor
+
+
 @functools.lru_cache(maxsize=None)
 def _bash_decodifica_llaves():
     """True si este bash decodifica la secuencia de escape hexadecimal con llaves como `g` (bash >= 5.2)."""
