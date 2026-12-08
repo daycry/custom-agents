@@ -303,7 +303,10 @@ def _reporta_error(rel, r):
 
 
 def run_checks(root):
-    """lint_plugin.py + evals/check.py. Devuelve lista de fallos (vacía = ok); scripts ausentes → aviso."""
+    """lint_plugin.py + evals/check.py + export-interop.py --check. Devuelve la lista de fallos
+    (vacía = ok). Los tres son obligatorios: uno ausente es un fallo con su nombre, no un check
+    omitido — sin `export-interop.py` se etiquetaría una interop sin comprobar (auditoria-astra T-07).
+    Quien publique a sabiendas sin checks tiene `--skip-checks`."""
     fallos = []
     # `export-interop.py` va con `--check`: no se publica una interop de Codex/OpenCode que no
     # refleje los agentes/comandos/hooks del repo (docs/INTEROP.md §5).
@@ -311,8 +314,10 @@ def run_checks(root):
                       (os.path.join("evals", "check.py"), []),
                       (os.path.join("scripts", "export-interop.py"), ["--check"])):
         p = os.path.join(root, rel)
-        if not os.path.exists(p):
-            print(f"⚠️  {rel} no existe; check omitido")
+        if not os.path.isfile(p):
+            print(f"  {rel}: NO EXISTE")
+            fallos.append(f"{rel} no existe: es un verificador obligatorio del release; restáuralo "
+                          f"(git checkout -- {rel.replace(os.sep, '/')}) o usa --skip-checks a sabiendas")
             continue
         r = _run([sys.executable, p, *args], root)
         estado = clasificar(r)
@@ -448,7 +453,7 @@ def do_release(root, new, args):
     # 2. checks previos
     fallos = []
     if args.skip_checks:
-        print("⚠️  --skip-checks: lint_plugin / evals/check / copias manuales NO se comprueban")
+        print("⚠️  --skip-checks: lint_plugin / evals/check / export-interop --check / copias manuales NO se comprueban")
     else:
         print("Checks previos:")
         fallos.extend(run_checks(root))

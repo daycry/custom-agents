@@ -535,6 +535,13 @@ node --test "tests/*.test.mjs"                # installer + hook adapter
 out-of-sync interop never ships. Generated files carry a "GENERADO" header and their source path; if
 you find yourself editing a file under `interop/`, you are editing the copy.
 
+`--check` validates every destination with the same rule as the writer: an export that is a
+symlink, a junction, a shared hardlink or sits under a linked directory is reported as
+`NO REGULAR` and fails even when its content matches. And in `release.py` the three verifiers
+(`lint_plugin.py`, `evals/check.py` and `export-interop.py --check`) are mandatory: if one is
+missing, the release stops naming it instead of skipping the check (only `--skip-checks` bypasses
+it, knowingly).
+
 When adding a new piece, the one thing to remember: **a skill's `description` cannot exceed 1,024
 characters** (OpenCode validates it and, past that, the skill does not load). The linter warns and
 `tests/test_export_interop.py` fails.

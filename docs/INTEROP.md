@@ -542,6 +542,13 @@ node --test "tests/*.test.mjs"                # instalador + adaptador de hooks
 que una interop desincronizada no se publica. Lo generado lleva cabecera «GENERADO» y ruta de
 origen; si te encuentras editando un fichero de `interop/`, estás editando la copia.
 
+`--check` valida cada destino con la misma regla que la escritura: un export que es un enlace
+simbólico, una junction, un hardlink compartido o que cuelga de un directorio enlazado sale como
+`NO REGULAR` y falla aunque su contenido coincida. Y en `release.py` los tres verificadores
+(`lint_plugin.py`, `evals/check.py` y `export-interop.py --check`) son obligatorios: si falta uno,
+el release se para con su nombre en vez de omitir el check (solo `--skip-checks` lo salta, a
+sabiendas).
+
 Al añadir una pieza nueva, lo único que hay que recordar: **la `description` de una skill no puede
 pasar de 1.024 caracteres** (OpenCode la valida y, si se pasa, la skill no carga). Lo avisa el
 linter y lo falla `tests/test_export_interop.py`.

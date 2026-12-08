@@ -884,22 +884,28 @@ def obsoletos(root, plan):
     return sorted(out)
 
 
-def _regular_export_path(root, path, directory=False):
-    """Do not read or retire exports through linked parents or shared hardlinks."""
+def _export_path_state(root, path, directory=False):
+    """`regular`, `ausente` or `irregular` (outside root, linked parent, link, shared hardlink)."""
     base = os.path.abspath(root)
     absolute = os.path.abspath(path)
     if os.path.commonpath((base, absolute)) != base:
-        return False
+        return "irregular"
     current = base
     for part in os.path.relpath(absolute, base).split(os.sep):
         current = os.path.join(current, part)
         try:
             info = os.lstat(current)
         except OSError:
-            return False
+            return "ausente"
         if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400):
-            return False
-    return stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+            return "irregular"
+    regular = stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+    return "regular" if regular else "irregular"
+
+
+def _regular_export_path(root, path, directory=False):
+    """Do not read or retire exports through linked parents or shared hardlinks."""
+    return _export_path_state(root, path, directory) == "regular"
 
 
 def escribir(root, plan, quiet=False):
@@ -976,22 +982,29 @@ def _ruta_para_consola(ruta):
 
 
 def comprobar(root, plan):
-    faltan, distintos = [], []
+    # Misma regla que la escritura (`_regular_export_path`): un destino enlazado —él, un ancestro o
+    # un hardlink compartido— no está al día aunque su contenido coincida (auditoria-astra T-07).
+    faltan, distintos, irregulares = [], [], []
     retirados = obsoletos(root, plan)
     absolutas = rutas_absolutas(plan)
     for rel, contenido in plan.items():
         p = os.path.join(root, rel.replace("/", os.sep))
-        if not os.path.isfile(p):
+        estado = _export_path_state(root, p)
+        if estado == "ausente":
             faltan.append(rel)
+        elif estado == "irregular":
+            irregulares.append(rel)
         elif leer(p) != contenido:
             distintos.append(rel)
-    if not faltan and not distintos and not retirados and not absolutas:
+    if not faltan and not distintos and not irregulares and not retirados and not absolutas:
         print("export-interop --check: %d ficheros al día" % len(plan))
         return 0
     for rel in faltan:
         print("FALTA         %s" % _ruta_para_consola(rel))
     for rel in distintos:
         print("DESINCRONIZADO %s" % _ruta_para_consola(rel))
+    for rel in irregulares:
+        print("NO REGULAR    %s" % _ruta_para_consola(rel))
     for rel in retirados:
         print("OBSOLETO      %s" % _ruta_para_consola(rel))
     for rel, n in absolutas:
@@ -999,6 +1012,10 @@ def comprobar(root, plan):
     if faltan or distintos or retirados:
         print("\nERROR: la interop de Codex/OpenCode no refleja las piezas del repo.\n"
               "       Arréglalo con: python3 scripts/export-interop.py")
+    if irregulares:
+        print("\nERROR: un destino NO REGULAR (enlace simbólico, junction, hardlink compartido o bajo "
+              "un directorio enlazado) no se lee ni se escribe; sustitúyelo por un fichero normal "
+              "dentro del repo y regenera.")
     if absolutas:
         print("\nERROR: lo generado lleva rutas de usuario absolutas; corrige la pieza de origen "
               "(rutas relativas, `~` o variables) y regenera.")
