@@ -4,8 +4,10 @@ Servidores efímeros en el puerto 0 y dobles en proceso: nada sobrevive al test 
 Los topes de tiempo son holgados (el doble lento tarda 4 s; se exige < 2 s) y solo distinguen
 «espera al cálculo» de «no espera»; lo que se comprueba de verdad son los recuentos.
 """
+import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -291,3 +293,100 @@ def test_la_deuda_del_e2e_de_la_consola_queda_en_su_ledger():
     t21 = ledger[ledger.index('### T-21'):]
     t21 = t21[:t21.index('## Revisión de dos lentes')] if '## Revisión de dos lentes' in t21 else t21
     assert 'tests/e2e/control-center.mjs' in t21 and 'puppeteer' in t21
+
+
+# ------------------------------------------------------------------ T-08 (auditoria-astra, hallazgo 15): plan y tarea
+
+def _ledger_grande(project, tareas=40, titulo='Build feature'):
+    """Ledger de ~100 KiB: la vista de detalle lo sondea cada 2 s."""
+    folder = '2026-10-09-example'
+    path = project / 'docs/roadmap' / folder / 'tasks.md'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partes = ['---\nestado: en-progreso\n---\n# Work\n## Fase 1 — Build\n']
+    for n in range(1, tareas + 1):
+        partes.append(f'### T-{n:02d} — {titulo} {n:02d}\n- **Estado**: en-progreso\n'
+                      f'- **Descripción**: {"relleno de la descripción " * 90}\n'
+                      '**Criterios de aceptación**\n\n- [ ] uno\n- [ ] dos\n\n')
+    path.write_text(''.join(partes), encoding='utf8', newline='\n')
+    return path, hashlib.sha256(folder.encode()).hexdigest()[:16]
+
+
+def _contar(module, monkeypatch, nombre):
+    llamadas = []
+    real = getattr(module.DATA, nombre)
+    monkeypatch.setattr(module.DATA, nombre, lambda *a, **k: (llamadas.append(1), real(*a, **k))[1])
+    return llamadas
+
+
+def test_cache_por_firma_sondeo_sin_cambios_no_relee_ni_reproyecta(consola, tmp_path, monkeypatch):
+    """Hallazgo 15: cada sondeo de 2 s de `plan`/`task` leía y proyectaba el ledger entero (~250 ms con 250 KB).
+    Con el ledger igual, el segundo sondeo solo valida la firma y responde lo mismo."""
+    module, service = consola
+    _, ident = _ledger_grande(tmp_path)
+    proyecciones = _contar(module, monkeypatch, '_vista')
+    firmas = _contar(module, monkeypatch, 'firma_ledger')
+    primero = service.plan('one', ident)
+    segundo = service.plan('one', ident)
+    assert len(proyecciones) == 1, 'el segundo sondeo sin cambios no debe releer ni proyectar el ledger'
+    assert segundo == primero
+    assert len(firmas) == 2, 'cada sondeo se valida por la firma del ledger'
+    tarea = service.task('one', ident, 'T-03')
+    assert service.task('one', ident, 'T-03') == tarea
+    assert len(proyecciones) == 2
+
+
+def test_cache_por_firma_un_cambio_invalida_aunque_conserve_tamano_y_mtime(consola, tmp_path, monkeypatch):
+    """Escritura atómica por rename (fichero nuevo) con el MISMO tamaño y el mtime restaurado: la firma lleva el hash
+    del contenido, así que el sondeo siguiente trae el contenido nuevo, nunca uno rancio."""
+    module, service = consola
+    path, ident = _ledger_grande(tmp_path)
+    proyecciones = _contar(module, monkeypatch, '_vista')
+    antes = service.plan('one', ident)
+    assert service.task('one', ident, 'T-02')['tarea']['titulo'].startswith('Build feature')
+    info = path.stat()
+    texto = path.read_text(encoding='utf8')
+    nuevo = path.with_name('tasks.md.tmp')
+    nuevo.write_text(texto.replace('Build feature', 'Built feature'), encoding='utf8', newline='\n')
+    os.replace(nuevo, path)
+    os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns))
+    assert path.stat().st_size == info.st_size and path.stat().st_mtime_ns == info.st_mtime_ns
+    despues = service.plan('one', ident)
+    assert despues['tareas'][0]['titulo'].startswith('Built feature') and despues != antes
+    assert service.task('one', ident, 'T-02')['tarea']['titulo'].startswith('Built feature')
+    assert len(proyecciones) == 4
+
+
+def test_cache_por_firma_sin_firma_no_cachea(consola, tmp_path, monkeypatch):
+    """Si la firma no se puede calcular (`()` o excepción), no hay validación posible: se proyecta cada vez."""
+    module, service = consola
+    _, ident = _ledger_grande(tmp_path, tareas=3)
+    proyecciones = _contar(module, monkeypatch, '_vista')
+    monkeypatch.setattr(module.DATA, 'firma_ledger', lambda *a, **k: ())
+    service.plan('one', ident); service.plan('one', ident)
+    def rota(*a, **k):
+        raise OSError('sin firma')
+    monkeypatch.setattr(module.DATA, 'firma_ledger', rota)
+    service.plan('one', ident); service.plan('one', ident)
+    assert len(proyecciones) == 4
+
+
+def test_cache_por_firma_acotada_y_sin_rutas_ni_secretos(consola, tmp_path, monkeypatch):
+    """La caché tiene tope de entradas y de bytes, y guarda SOLO la respuesta ya saneada (sin rutas absolutas del
+    proyecto ni secretos sin redactar)."""
+    module, service = consola
+    secreto = 'ghp_' + 'A' * 32
+    _, ident = _ledger_grande(tmp_path, tareas=12, titulo=secreto + ' ' + str(tmp_path))
+    cache = getattr(service, 'ledger_cache', None)
+    assert cache is not None, 'la consola necesita una caché de plan/tarea por firma'
+    cache.max_entries = 3
+    for n in range(1, 9):
+        service.task('one', ident, f'T-{n:02d}')
+    service.plan('one', ident)
+    assert len(cache) <= 3 and cache.bytes <= cache.max_bytes
+    guardado = repr(cache.snapshot())
+    assert secreto not in guardado and str(tmp_path) not in guardado
+    assert tmp_path.as_posix() not in guardado
+    cache.max_bytes = 512                 # una respuesta mayor que el tope no se guarda (ni expulsa a las demás)
+    cache.clear()
+    service.plan('one', ident)
+    assert len(cache) == 0 and cache.bytes == 0
