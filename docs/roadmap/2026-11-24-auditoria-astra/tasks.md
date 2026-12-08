@@ -1215,3 +1215,56 @@ Resultado: 0 Critical, 0 Important, 3 Minor de la Lente B, que corrigió el orqu
 1. `--check` declaraba irregular un marcador de la nube de OneDrive (etiqueta CLOUD) que el escritor acepta; en un repo en OneDrive habría bloqueado el release. Ahora usa la misma regla de redirección que `local-read._redirected`.
 2. ENOTDIR y EACCES se tomaban por `ausente` y el diagnóstico era engañoso. Ahora son `irregular`, y un componente intermedio que no es directorio también.
 3. La pista `git checkout -- <rel>` no servía si el borrado ya estaba comiteado. Ahora indica `git log --diff-filter=D` y `git restore --source`.
+
+## Revisión de dos lentes — intento 1: Fase 4 (T-09) — hooks: validación de grupos en el linter y lanzador con Python no ejecutable (T-09)
+
+**Veredicto del plugin**: gaps (T-09)
+
+Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre `efcd1a5` y `aba3f80`. C se lanza porque el lanzador decide qué binario ejecutar.
+
+- **Lente A:** C1-C3 ✓ en Windows (POSIX, en Linux). El linter no da falsos positivos sobre el `hooks.json` real. Los tests modificados siguen cazando lo mismo.
+- **Lente B:** sin defectos de corrección en lo principal:
+  - la búsqueda perezosa se detiene en el primer candidato válido;
+  - el reintento cubre tanto el `error` como la excepción;
+  - stdin se alimenta solo tras arrancar, sin pérdida;
+  - `CUSTOM_AGENTS_PYTHON` es el único candidato;
+  - el exit es siempre 0;
+  - el plazo del guard es absoluto;
+  - el linter cubre los 6 casos.
+- **Lente C:** sin hallazgos. Las entradas relativas del PATH siguen excluidas y saltar a otra entrada solo ocurre si la anterior no arranca, como `execvp`.
+
+Resultado: 0 Critical, 0 Important, 4 Minor (más uno de la misma clase, anotado como deuda por el implementer).
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | Ningún test distingue el filtro de `startable()`: con `existsSync` en su lugar los dos tests siguen en verde, porque el reintento tapa el directorio y el fichero sin `x` (A, mutación) | T-09 | pendiente (fix1 de T-09) | `tests/hook-runtime.test.mjs:414-460` |
+| 2 | Minor | La documentación ES/EN dice «con permiso de ejecución» y en Windows no se comprueba; tampoco menciona el respaldo de `py.exe` (A) | T-09 | pendiente (fix1 de T-09) | `docs/observability.md:19-23`; `hooks/run-hook.mjs:268` |
+| 3 | Minor | Un `python.exe` de un venv obsoleto (con el `home` de `pyvenv.cfg` borrado) arranca y sale con 103: no se reintenta y eclipsa al intérprete válido que viene después. Ya pasaba antes y contradice la doc (B, sonda `stalevenv.mjs`) | T-09 | pendiente (fix1 de T-09) | `hooks/run-hook.mjs:585-586` |
+| 4 | Minor | Para los hooks que no son el guard, el temporizador del hijo empieza de cero en cada intento: los fallidos no se descuentan de `childBudgetMs` (unos 50-60 ms por candidato roto en Windows) (B) | T-09 | pendiente (fix1 de T-09) | `hooks/run-hook.mjs:540-544` |
+| 5 | Minor | `doctor.py` lanza `TypeError` con `hooks: null`, la misma clase que el hallazgo 19; anotado como deuda por el implementer y fuera de su `Archivos` (A y B) | T-09 | pendiente (fix1 de T-09) | `agent-kits/shared/doctor.py:375,2695` |
+
+## Revisión de dos lentes — intento 1: Fase 4 (T-04) — jira-sync: idempotencia de la creación tras un timeout (T-04)
+
+**Veredicto del plugin**: gaps (T-04)
+
+Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre `787be81`, `406d7e7` y `ccc3a77`. Sin red. A da ✓ a C1-C4, a interop y a las puertas de tokens; `plan`/`confirmar` no cambian y la copia literal del lector sigue intacta. Resultado: 0 Critical, 2 Important, 7 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | El `summary` que se envía a Jira y el `resumen` que se guarda en el estado no pasan por `redact.py` (constitución §4); un token en el título de la tarea viaja en claro (A, sonda) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1873-1881`; `docs/CONSTITUTION.md:34` |
+| 2 | Important | Lectura-modificación-escritura del manifiesto sin cerrojo: dos `alta` en paralelo pierden una intención (8 de 10 ejecuciones), y luego `alta-confirmar` sale con 2 y `alta` devuelve `crear`, con un issue duplicado (B, sonda `probe2.py`) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1768-1813` |
+| 3 | Minor | La op pide pasar solo las «claves cuyo resumen casa», cuando la decisión es que manda la label; si el issue se renombra en Jira, el agente lo descarta y duplica (A) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1846`; `create-and-writeback.md:17` |
+| 4 | Minor | Se acepta `--sin-coincidencias` justo tras un timeout, aunque la búsqueda de Jira puede tardar en indexar; la referencia no lo advierte (B, no verificable sin red) | T-04 | pendiente (fix1 de T-04) | `create-and-writeback.md:17` |
+| 5 | Minor | `plan` lee un estado corrupto como `{}` y lo reescribe sin escritura atómica, borrando intenciones e `issueKey` (defecto previo, adyacente) (B) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1386-1397` |
+| 6 | Minor | La `etiqueta` guardada entra sin validar en la JQL y en las labels (solo con el manifiesto editado a mano) (B) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1838,1842` |
+| 7 | Minor | `fase-1` y `fase-01` son unidades distintas para la misma fase: dos labels y dos issues (B) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1725` |
+| 8 | Minor | Si el issue se borró en Jira, no hay salida: `existe` no tiene rama de «no existe» y `--sin-coincidencias` se rechaza (B) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1829-1832` |
+| 9 | Minor | Nota del revisor: lanzó por error la suite completa con `-n 2` y paró su propio proceso a los 3 minutos; no dejó cambios (sin defecto del código) | T-04 | sin acción | — |
+
+## Revisión de dos lentes — intento 2: Fase 4 (T-09) — verificación del fix1 (T-09)
+
+Pendiente de revisión; sin veredicto.
+
+## Revisión de dos lentes — intento 2: Fase 4 (T-04) — verificación del fix1 (T-04)
+
+Pendiente de revisión; sin veredicto.
