@@ -431,9 +431,9 @@ RED: `tests/test_panel_console_perf.py -k "error_transitorio or cambio_mientras"
 
 - **Descripción**: `escribirAtomico` de `install/install.mjs` cae a escritura directa no atómica si fallan los reemplazos en Windows (`:261-268`; puede truncar `settings.json`) y avisa después de escribir; crea el temporal con `writeFileSync` sin `0600` (`:237`) y aplica el modo original con `chmod` tras el rename, con el fallo silenciado (`:244`, `:264`). El `merge` (`:2099-2122`) no revalida que la configuración no cambió entre leer y publicar (puede restaurar contenido anterior a la edición del usuario). Además `uninstall` de OpenCode (`install/providers.mjs:548-572`, que usa `merge`) deja en `plugins` la ruta del adaptador retirado y `notaDesinstalar` solo avisa.
 - **Changelog**: El instalador ya no puede dejar una configuración truncada, pisar una edición concurrente ni ampliar permisos, y al desinstalar OpenCode retira su propia entrada.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 10h · real —
-- **Tiempo IA (ejec.)**: est. 2.16h · real —
+- **Tiempo IA (ejec.)**: est. 2.16h · real 1.18h (medido: 154k tok de salida, 473k de caché creada, 11,08 €, clave `2026-11-24-auditoria-astra/T-03`; la ventana leyó 5 transcripts de subagente y puede incluir parte del implementer de T-02, que corría en paralelo: defecto de atribución de T-11)
 - **Supervisión**: est. 0.54h (≈25 % IA) · real —
 - **Previsión IA**: 1100k in / 160k out tok · 6.99 €
 - **Dependencias**: T-12
@@ -448,23 +448,33 @@ RED: `tests/test_panel_console_perf.py -k "error_transitorio or cambio_mientras"
 
 **Criterios de aceptación**
 
-- [ ] Si fallan los reemplazos atómicos NO se escribe in situ sobre la configuración del usuario: se conserva el original, se crea un `.bak` o se informa del bloqueo con opción de reintentar, y el aviso se emite antes de cualquier escritura.
-- [ ] Antes de publicar una fusión se revalida la identidad de la versión leída (tamaño/mtime/hash); si cambió, se repite la fusión o se devuelve conflicto sin pisar la edición.
-- [ ] El temporal nace `0600` (`openSync` con `wx` + `fchmod`) y se comprueba antes del rename; un fallo de `chmod` avisa, no se silencia.
-- [ ] El instalador registra como `json-set` con `scopedEntries` la entrada exacta que añade a `plugins` de OpenCode; `uninstall` la retira si sigue intacta y conserva las demás entradas del usuario; se actualiza el test de `installer.test.mjs:1014`, que hoy espera que la entrada quede colgando.
-- [ ] `docs/INSTALL.md` y su espejo EN describen el comportamiento ante bloqueo y la desinstalación.
+- [x] Si fallan los reemplazos atómicos NO se escribe in situ sobre la configuración del usuario: se conserva el original, se crea un `.bak` o se informa del bloqueo con opción de reintentar, y el aviso se emite antes de cualquier escritura.
+- [x] Antes de publicar una fusión se revalida la identidad de la versión leída (tamaño/mtime/hash); si cambió, se repite la fusión o se devuelve conflicto sin pisar la edición.
+- [x] El temporal nace `0600` (`openSync` con `wx` + `fchmod`) y se comprueba antes del rename; un fallo de `chmod` avisa, no se silencia.
+- [x] El instalador registra como `json-set` con `scopedEntries` la entrada exacta que añade a `plugins` de OpenCode; `uninstall` la retira si sigue intacta y conserva las demás entradas del usuario; se actualiza el test de `installer.test.mjs:1014`, que hoy espera que la entrada quede colgando.
+- [x] `docs/INSTALL.md` y su espejo EN describen el comportamiento ante bloqueo y la desinstalación.
 
 **Subtareas**
 
-- [ ] RED: escritura directa tras los fallos de reemplazo (#3) y aviso ordenado
-- [ ] RED: edición concurrente entre lectura y publicación (#10)
-- [ ] RED: temporal con `umask 022` sobre un fichero `0600` (#11, POSIX)
-- [ ] RED: `uninstall` deja la ruta en `plugins` (#12)
-- [ ] Implementar `escribirAtomico` seguro y guardia de identidad
-- [ ] Registro `scopedEntries` y retirada en `providers.mjs`
-- [ ] Docs ES/EN
+- [x] RED: escritura directa tras los fallos de reemplazo (#3) y aviso ordenado
+- [x] RED: edición concurrente entre lectura y publicación (#10)
+- [x] RED: temporal con `umask 022` sobre un fichero `0600` (#11, POSIX)
+- [x] RED: `uninstall` deja la ruta en `plugins` (#12)
+- [x] Implementar `escribirAtomico` seguro y guardia de identidad
+- [x] Registro `scopedEntries` y retirada en `providers.mjs`
+- [x] Docs ES/EN
+
+- **Evidencia** (RED `38c53f7`, GREEN `7a41c04`, 2026-12-08, salida real de la `Verificación`):
+  - `node --test --test-name-pattern="escrituraDirecta|conflicto de edicion|temporal 0600|desinstala plugins" tests/installer.test.mjs` (win32) → `tests 10 · pass 9 · fail 0 · skipped 1` (exit 0; el caso POSIX `temporal 0600` se salta con motivo). Con `|OpenCode` → `tests 22 · pass 21 · fail 0 · skipped 1`.
+  - Linux (`node:22-bookworm-slim`, `umask 022`, `git archive` de `7a41c04` con CRLF normalizado), mismo filtro → `# pass 10 · # fail 0 · # skipped 0` (el `temporal 0600` corre y pasa); sobre `38c53f7` → `# pass 1 · # fail 9` (el único verde es el del destino abierto, que en POSIX no bloquea).
+  - `node --test tests/codex-native-install.test.mjs` → `tests 11 · pass 11 · fail 0`. `tests/installer.test.mjs` completo no termina en Windows: lo corre el orquestador en Linux. En Windows, por filtros: fusión/merge/json-set/manifiesto/permisos/rename/OpenCode → `tests 46 · pass 44 · fail 0 · skipped 2`; Claude/Codex/TOML/registro/settings/BOM/JSON/uninstall/actualiz → `tests 58 · pass 55 · fail 0 · skipped 3`.
+  - Puertas de runtimes: `python scripts/export-interop.py --check` → `84 ficheros al día`; `pytest -q -n 2 tests/test_export_interop.py tests/test_plugin_root_resolution.py tests/test_native_role_context.py tests/test_native_guardrail_dispatch.py tests/test_native_prefilter_parity.py` → `155 passed`; `node --test tests/opencode-plugin.test.mjs tests/hook-runtime.test.mjs` → `tests 63 · pass 63 · fail 0`; `pytest -q tests/test_npm_payload.py tests/test_implementer_core.py tests/test_red_line_replay_and_doc_notes.py` → `18 passed`.
+  - Decisiones: sin reemplazo atómico el paso falla con un error que nombra el fichero y dice «no lo he tocado» (sin `.bak`: el original no se modifica); 5 intentos de `rename` (50-400 ms) con el guard antes de cada uno. La identidad es la huella sha256 de los bytes leídos: `merge` repite la fusión hasta 3 veces y luego da `ECONFLICTO`; `json-set`, `toml-set` y `uninstall` no repiten (conflicto, o aviso en `uninstall`). Un fichero nuevo recibe `0666 & ~umask`, como antes. `notaDesinstalar` de OpenCode solo avisa si la entrada exacta sigue en `plugins` (manifiesto anterior a T-03 o conflicto). Doc de OpenCode: no se consultó; se conserva la clave `plugins` que ya usaba el instalador (`docs/INTEROP.md:154`).
 
 **Notas**: Grados reajustados: #3 Important, #10-#12 Minor. Agrupa los cuatro por vivir en `escribirAtomico` y el manifiesto de desinstalación. Escribe en la configuración de runtimes ajenos: presupuestar 3 rondas de revisión y citar la doc del tercero antes de cerrar decisiones (lección de `installer-registro-real` en `CALIBRATION.md`). Si el revisor lo pide, #12 se separa.
+
+
+RED: `tests/installer.test.mjs --test-name-pattern="escrituraDirecta|conflicto de edicion|temporal 0600|desinstala plugins"` falló con AssertionError en 38c53f7: 9 failed en win32 (1 skip POSIX con motivo) y 9 failed en Linux node:22 con umask 022 (el temporal 0600 incluido): rename bloqueado escribe in situ y avisa despues, un ENOSPC no detiene la escritura, falta la fusion que revalida la identidad, el chmod fallido no avisa, uninstall deja la entrada del adaptador en plugins · 2026-12-08.
 
 ### T-13 — Journal: el texto de los turnos no se persiste; solo la extracción mínima (hallazgo 4, decisión 2026-11-24)
 
