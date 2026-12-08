@@ -123,7 +123,7 @@ changelog: Fixed
 
 - **Descripción**: `agent-kits/qa/qa-gate.py` confía en `stats` aunque contradiga los `results[].status` individuales (un test `failed` con resumen de un aprobado da `VERDE`, exit 0), y una justificación de flaky cubre varias ejecuciones distintas del mismo `fichero::título` (móvil y escritorio). Además `stats.expected:"3"` lanza `TypeError`. La auditoría los dio como Critical; la verificación los reajusta a Important (el informe de entrada lo genera Playwright, no un tercero).
 - **Changelog**: La puerta de QA ya no da verde cuando un test individual falló o cuando una justificación de flaky es ambigua entre proyectos.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 4h · real —
 - **Tiempo IA (ejec.)**: est. 0.87h · real —
 - **Supervisión**: est. 0.22h (≈25 % IA) · real —
@@ -155,6 +155,9 @@ changelog: Fixed
 - [ ] Actualizar `docs/agents/qa.md` y el README del kit
 
 **Notas**: Grado reajustado: Important (auditoría: Critical para #1). Agrupa #1+#6 por compartir fichero y fixtures. Patrón de tests: `tests/test_qa_gate.py` (fixtures de informe JSON en el propio fichero).
+
+
+RED: `tests/test_qa_gate.py::test_stats_incoherente_con_un_failed_no_es_verde (+7: stats_incoherente, recuentos_por_test, flaky_ambiguo)` falló con AssertionError: un failed con stats de un aprobado da VERDE exit 0; a.spec.ts::login justifica mobile y desktop (VERDE); stats.expected '3' -> Traceback TypeError; 8 failed, 10 passed · 2026-12-08.
 
 ### T-14 — Registro estructurado de revisión (reducido tras T-44 de plugin-audit-2; diseño común con T-02)
 

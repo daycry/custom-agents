@@ -206,3 +206,134 @@ def test_flaky_es_el_resultado_esperado_tras_un_fallo():
     code, out = run(results([("nunca pasa", ["failed", "skipped"], "skipped")]),
                     justify={"nunca pasa": "x"})
     assert code == 1 and json.loads(out)["counts"]["flaky"] == 0, out
+
+
+# --- auditoria-astra T-01 (hallazgos 1 y 6): los recuentos salen de results[] y la
+# identidad de un flaky incluye describes y proyecto ---
+
+def _spec(title, tests, file="a.spec.ts"):
+    """tests: lista de (projectName, [status de cada intento])."""
+    return {"title": title, "file": file, "tests": [
+        {"projectName": p, "expectedStatus": "passed", "results": [{"status": s} for s in st]}
+        for p, st in tests]}
+
+
+def _informe(specs, stats=None, describes=()):
+    """Informe con la forma del reporter json: suite de fichero y, dentro, los describes."""
+    hoja = {"title": describes[-1] if describes else "a.spec.ts", "file": "a.spec.ts",
+            "specs": specs}
+    for d in reversed(describes[:-1]):
+        hoja = {"title": d, "file": "a.spec.ts", "suites": [hoja]}
+    raiz = ({"title": "a.spec.ts", "file": "a.spec.ts", "suites": [hoja]} if describes else hoja)
+    data = {"suites": [raiz]}
+    if stats is not None:
+        data["stats"] = stats
+    return data
+
+
+def test_stats_incoherente_con_un_failed_no_es_verde():
+    """Hallazgo 1: un test `failed` con `stats` de un aprobado daba VERDE con exit 0."""
+    res = _informe([_spec("login", [("chromium", ["failed"])])],
+                   stats={"expected": 1, "unexpected": 0, "flaky": 0, "skipped": 0})
+    code, out = run(res)
+    data = json.loads(out)
+    assert code == 1 and data["verdict"] == "NO-VERDE", data
+    assert "stats incoherente" in data.get("reason", ""), data
+    assert data["counts"]["failed"] == 1 and data["counts"]["passed"] == 0, data
+
+
+def test_stats_incoherente_sin_tests_que_lo_respalden():
+    """`stats` que declara aprobados que results[] no contiene: NO-VERDE, no un verde de resumen."""
+    code, out = run({"stats": {"expected": 3, "unexpected": 0, "flaky": 0, "skipped": 0},
+                     "suites": []})
+    data = json.loads(out)
+    assert code == 1 and "stats incoherente" in data.get("reason", ""), data
+
+
+def test_recuentos_por_test_coherentes_conservan_verde():
+    res = _informe([_spec("login", [("chromium", ["passed"]), ("firefox", ["passed"])]),
+                    _spec("perfil", [("chromium", ["skipped"])])],
+                   stats={"expected": 2, "unexpected": 0, "flaky": 0, "skipped": 1})
+    code, out = run(res)
+    data = json.loads(out)
+    assert code == 0 and data["verdict"] == "VERDE", data
+    assert data["counts"]["passed"] == 2 and data["counts"]["skipped"] == 1, data
+
+
+def test_recuentos_por_test_stats_tipos_invalidos_con_diagnostico():
+    """`stats.expected:"3"` lanzaba TypeError; también negativos, booleanos y stats no objeto."""
+    for stats in ({"expected": "3", "unexpected": 0, "flaky": 0},
+                  {"expected": -1, "unexpected": 0, "flaky": 0, "skipped": 0},
+                  {"expected": True, "unexpected": 0, "flaky": 0, "skipped": 0},
+                  {"expected": 1.5, "unexpected": 0, "flaky": 0, "skipped": 0},
+                  {"unexpected": 0},
+                  "texto"):
+        res = _informe([_spec("login", [("chromium", ["passed"])])], stats=stats)
+        with tempfile.TemporaryDirectory() as tmp:
+            rp = os.path.join(tmp, "results.json")
+            with open(rp, "w", encoding="utf-8") as f:
+                json.dump(res, f)
+            r = subprocess.run([sys.executable, SCRIPT, rp], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace")
+        assert r.returncode == 1 and "Traceback" not in r.stderr, (stats, r.stderr)
+        data = json.loads(r.stdout)
+        assert data["verdict"] == "NO-VERDE" and "stats" in data["reason"], (stats, data)
+
+
+def test_recuentos_por_test_sin_stats_derivan_de_results_con_diagnostico():
+    code, out = run(_informe([_spec("login", [("chromium", ["passed"])])]))
+    data = json.loads(out)
+    assert code == 0 and data["verdict"] == "VERDE", data
+    assert "ausente" in data.get("stats", ""), data
+
+
+def test_flaky_ambiguo_entre_proyectos_no_se_justifica_de_golpe():
+    """Hallazgo 6: móvil y escritorio con el mismo `fichero::título`; justificación solo móvil."""
+    res = _informe([_spec("login", [("mobile", ["failed", "passed"]),
+                                    ("desktop", ["failed", "passed"])])])
+    code, out = run(res, justify={"a.spec.ts::login": "solo movil: red lenta"})
+    data = json.loads(out)
+    assert code == 1 and data["verdict"] == "NO-VERDE", data
+    assert "a.spec.ts::login" in data.get("justificaciones_ambiguas", {}), data
+    assert sorted(data["flaky_sin_justificar"]) == ["a.spec.ts::login::desktop",
+                                                    "a.spec.ts::login::mobile"], data
+
+
+def test_flaky_ambiguo_justificacion_por_proyecto_sigue_valiendo():
+    res = _informe([_spec("login", [("mobile", ["failed", "passed"]),
+                                    ("desktop", ["failed", "passed"])])])
+    code, out = run(res, justify={"a.spec.ts::login::mobile": "red lenta en móvil QA-3",
+                                  "a.spec.ts::login::desktop": "animación de carga QA-4"})
+    data = json.loads(out)
+    assert code == 0 and data["verdict"] == "VERDE", data
+    #     solo uno justificado → el otro sigue sin justificar
+    code, out = run(res, justify={"a.spec.ts::login::mobile": "red lenta en móvil QA-3"})
+    data = json.loads(out)
+    assert code == 1 and data["flaky_sin_justificar"] == ["a.spec.ts::login::desktop"], data
+
+
+def test_flaky_ambiguo_identidad_incluye_describes():
+    """Mismo título y proyecto en dos describes distintos: la identidad los separa."""
+    dentro = _informe([_spec("guarda", [("chromium", ["failed", "passed"])])],
+                      describes=("perfil",))
+    fuera = _informe([_spec("guarda", [("chromium", ["failed", "passed"])])],
+                     describes=("ajustes",))
+    res = {"suites": dentro["suites"] + fuera["suites"]}
+    code, out = run(res, justify={"a.spec.ts::guarda::chromium": "x"})
+    data = json.loads(out)
+    assert code == 1 and data.get("justificaciones_ambiguas"), data
+    code, out = run(res, justify={"a.spec.ts::perfil::guarda::chromium": "timing QA-5",
+                                  "a.spec.ts::ajustes::guarda::chromium": "timing QA-6"})
+    data = json.loads(out)
+    assert code == 0, data
+
+
+def test_flaky_ambiguo_justificacion_que_casa_con_otra_ejecucion_no_flaky():
+    """La ambigüedad se mide sobre todas las ejecuciones: un motivo para móvil no vale si
+    `fichero::título` también nombra al escritorio, aunque este pasara."""
+    res = _informe([_spec("login", [("mobile", ["failed", "passed"]),
+                                    ("desktop", ["passed"])])])
+    code, out = run(res, justify={"a.spec.ts::login": "red lenta"})
+    assert code == 1, out
+    code, out = run(res, justify={"a.spec.ts::login::mobile": "red lenta QA-7"})
+    assert code == 0, out
