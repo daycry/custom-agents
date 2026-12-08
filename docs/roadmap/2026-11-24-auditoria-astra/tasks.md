@@ -655,14 +655,14 @@ RED: `tests/test_export_interop.py -k "marcador_de_la_nube or no_es_directorio"`
 
 - **Descripción**: `lint_plugin.py` acepta grupos de hooks inertes (`hooks: {}` y `hooks: []` no dan error) y lanza `TypeError` ante `hooks: null` (`:1614`); `hooks/run-hook.mjs` (`:263-273`) elige el primer `python3` existente del `PATH` sin comprobar el bit de ejecución y eclipsa a un intérprete válido posterior.
 - **Changelog**: El linter da un error claro ante grupos de hooks inválidos y el lanzador de hooks salta un Python no ejecutable.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 4h · real —
 - **Tiempo IA (ejec.)**: est. 0.74h · real 0.79h (medido: 113k tok de salida, 305k de caché creada, 10,93 €, clave `2026-11-24-auditoria-astra/T-09`, 25 min de reloj; 5 transcripts, 4 de subagente: puede incluir implementers paralelos)
 - **Supervisión**: est. 0.18h (≈25 % IA) · real —
 - **Previsión IA**: 380k in / 55k out tok · 2.41 €
 - **Dependencias**: T-12
 - **Tipo**: hooks
-- **Archivos**: `scripts/lint_plugin.py` (línea 1614), `tests/test_lint_plugin.py`, `hooks/run-hook.mjs` (líneas 263-273), `tests/hook-runtime.test.mjs`, `docs/observability.md`, `docs/en/observability.md`, `docs/agents/CONTRACTS.md` (fila del lanzador), `interop/**` (regenerado: `hooks/` tocados), `tests/hook-budget.test.mjs`, `tests/codex-plugin-state.test.mjs`, `tests/test_hook_network_egress.py` (nota: los tres fijan la forma del lanzador — marcador de descubrimiento `interpreters(`, `candidates` como generador, huella revisada del launcher)
+- **Archivos**: `scripts/lint_plugin.py` (línea 1614), `tests/test_lint_plugin.py`, `hooks/run-hook.mjs` (líneas 263-273), `tests/hook-runtime.test.mjs`, `docs/observability.md`, `docs/en/observability.md`, `docs/agents/CONTRACTS.md` (fila del lanzador), `interop/**` (regenerado: `hooks/` tocados), `tests/hook-budget.test.mjs`, `tests/codex-plugin-state.test.mjs`, `tests/test_hook_network_egress.py` (nota: los tres fijan la forma del lanzador — marcador de descubrimiento `interpreters(`, `candidates` como generador, huella revisada del launcher), `agent-kits/shared/doctor.py` (líneas 365-389 y 2680-2706), `agent-kits/shared/test_doctor.py` (nota: añadidos en el fix1, fila 5 de la revisión: `doctor.py` repetía el `TypeError` de `hooks: null`)
 - **Runtimes**: `run-hook.mjs` lo usan los tres runtimes (Claude, Codex y el adaptador JS de OpenCode): se prueba con `--runtime` de cada uno y se regenera `interop/`. El caso de `python3` sin `x` solo es probable en POSIX (Linux).
 - **Verificación**:
   - `python -m pytest -q tests/test_lint_plugin.py -k "grupo_hooks_invalido"` → `passed` (rojo antes: `hooks: {}` sin error y `hooks: null` con `TypeError`)

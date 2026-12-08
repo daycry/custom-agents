@@ -3197,6 +3197,25 @@ def test_automatizaciones_hook_sin_script_es_roto_con_firma_y_copia_no_cargado(t
     assert hook["estado"] == "no_cargado" and "copia" in hook["firma_fallo"]
 
 
+@pytest.mark.parametrize("grupo", [{"hooks": None}, {"hooks": {}}, {"hooks": []}, {"hooks": ["x"]}, {}, "grupo"])
+def test_grupo_hooks_invalido_lo_informan_el_bloque_y_las_automatizaciones(tmp_path, grupo):
+    """T-09 fix1 (fila 5): como el linter, un grupo cuyo `hooks` no es una lista no vacía de handlers es un
+    error con el evento y el grupo, nunca un `TypeError` (`hooks: null`), y no oculta los grupos válidos."""
+    plug = plugin(tmp_path)
+    datos = json.loads((plug / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    datos["hooks"]["PostToolUse"].append(grupo)
+    (plug / "hooks" / "hooks.json").write_text(json.dumps(datos), encoding="utf-8")
+    ls = doctor._bloque_plugin_hooks(str(plug))
+    errs = [l for l in ls if l["estado"] == doctor.ERROR]
+    assert len(errs) == 1, ls
+    err = errs[0]
+    assert "[PostToolUse] grupo 2" in err["detalle"] and "lista no vacía de handlers" in err["detalle"]
+    assert not any(l["estado"] == doctor.OK for l in ls)
+    autos = doctor._automatizaciones_hooks(str(plug), "plugin")
+    assert [a["estado"] for a in autos] == ["configurado", "roto"]
+    assert autos[1]["id"] == "PostToolUse:grupo 2" and "lista no vacía de handlers" in autos[1]["firma_fallo"]
+
+
 def test_automatizaciones_statusline_y_jobs_del_proyecto(tmp_path):
     proj = proyecto(tmp_path, settings__json={"statusLine": {"type": "command",
                                                             "command": str(tmp_path / "x" / "roadmap-statusline.sh")}})

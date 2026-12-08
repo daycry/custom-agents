@@ -458,3 +458,105 @@ test('python no ejecutable as the only candidate degrades silently with exit 0',
     assert.equal(result.stdout, '');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+// T-09 fix1 (fila 1): the regular-file/execute-bit filter is what skips these decoys, not the retry. With
+// only decoys in PATH no interpreter is even tried («Python unavailable»); a bare existence check would
+// try them and report «could not start».
+test('python no ejecutable that is not a regular executable file is never tried', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'custom-agents-python-filter-'));
+  try {
+    const windows = process.platform === 'win32';
+    const name = windows ? 'python3.exe' : 'python3';
+    const decoys = [join(dir, 'directory')];
+    mkdirSync(join(decoys[0], name), { recursive: true });
+    if (!windows) { decoys.push(join(dir, 'mode')); mkdirSync(decoys[1]); writeFileSync(join(decoys[1], name), '#!/bin/sh\nexit 0\n', { mode: 0o644 }); }
+    for (const decoy of decoys) {
+      const env = { ...process.env, CLAUDE_PROJECT_DIR: dir, PATH: decoy, Path: decoy };
+      delete env.CUSTOM_AGENTS_PYTHON;
+      const result = spawnSync(process.execPath, [runner, 'session-context.sh', '--runtime=claude'], {
+        cwd: dir, input: JSON.stringify({ source: 'startup', session_id: 'candidates-filter' }), encoding: 'utf8', timeout: 30000, env,
+      });
+      assert.ifError(result.error);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout, '');
+      assert.match(result.stderr, /Python unavailable; hook skipped/, decoy);
+      assert.doesNotMatch(result.stderr, /could not start/, decoy);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// T-09 fix1 (fila 3): a Windows venv `python.exe` whose base interpreter is gone starts, prints «No Python
+// at …» and exits 103. It is detected before spawning (pyvenv.cfg `home`), so it never eclipses the valid
+// interpreter later in PATH and no hook runs twice.
+test('python no ejecutable: a stale venv interpreter falls through to the next valid one', (t) => {
+  if (process.platform !== 'win32') { t.skip('venv redirector (pyvenv.cfg home) is a Windows launcher'); return; }
+  const located = spawnSync(process.env.TEST_PYTHON || 'python',
+    ['-c', 'import sys;print(sys.executable);print(sys.prefix!=sys.base_prefix);print(sys._base_executable)'], { encoding: 'utf8' });
+  assert.equal(located.status, 0, located.stderr);
+  const [executable, inVenv, base] = located.stdout.trim().split(/\r?\n/);
+  if (inVenv !== 'True') { t.skip('TEST_PYTHON is not a venv: no venv redirector to copy'); return; }
+  const dir = mkdtempSync(join(tmpdir(), 'custom-agents-python-stalevenv-'));
+  try {
+    const stale = join(dir, 'stale');
+    mkdirSync(join(stale, 'Scripts'), { recursive: true });
+    cpSync(executable, join(stale, 'Scripts', 'python.exe'));
+    writeFileSync(join(stale, 'pyvenv.cfg'), `home = ${join(dir, 'removed-python')}\ninclude-system-site-packages = false\n`);
+    const direct = spawnSync(join(stale, 'Scripts', 'python.exe'), ['-c', 'print(1)'], { encoding: 'utf8' });
+    assert.notEqual(direct.status, 0, 'precondition: the stale venv interpreter must fail to run');
+    const path = [join(stale, 'Scripts'), dirname(base)].join(';');
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: dir, PATH: path, Path: path };
+    delete env.CUSTOM_AGENTS_PYTHON;
+    const result = spawnSync(process.execPath, [runner, 'session-context.sh', '--runtime=claude'], {
+      cwd: dir, input: JSON.stringify({ source: 'startup', session_id: 'candidates-stale-venv' }), encoding: 'utf8', timeout: 30000, env,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, '');
+    assert.equal(JSON.parse(result.stdout).hookSpecificOutput.hookEventName, 'SessionStart');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// T-09 fix1 (fila 4): the child budget is an absolute deadline, like the guard's. Time spent on candidates
+// that could not start is discounted; once it is gone the valid interpreter is not started at all.
+test('python no ejecutable: failed starts are discounted from the absolute child budget', (t) => {
+  const windows = process.platform === 'win32';
+  const located = spawnSync(process.env.TEST_PYTHON || 'python', ['-c', 'import sys;print(sys.executable)'], { encoding: 'utf8' });
+  assert.equal(located.status, 0, located.stderr);
+  const valid = dirname(located.stdout.trim());
+  const dir = mkdtempSync(join(tmpdir(), 'custom-agents-python-deadline-'));
+  try {
+    const project = join(dir, 'p'); mkdirSync(project);
+    let made = 0;
+    const broken = count => {
+      for (; made < count; made += 1) {
+        const decoy = join(dir, String(made)); mkdirSync(decoy);
+        for (const name of windows ? ['python3.exe', 'python.exe'] : ['python3', 'python'])
+          writeFileSync(join(decoy, name), windows ? 'not a PE image' : '#!/nonexistent/interpreter\n', { mode: 0o755 });
+      }
+      return Array.from({ length: count }, (_, i) => join(dir, String(i)));
+    };
+    const run = dirs => {
+      const path = dirs.join(windows ? ';' : ':');
+      const env = { ...process.env, CLAUDE_PROJECT_DIR: project, PATH: path, Path: path };
+      delete env.CUSTOM_AGENTS_PYTHON; delete env.CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS;
+      const started = performance.now();
+      const result = spawnSync(process.execPath, [runner, 'session-journal.sh', '--runtime=claude'], {
+        cwd: project, encoding: 'utf8', timeout: 60000, env,
+        input: JSON.stringify({ session_id: 'deadline', hook_event_name: 'SessionEnd', reason: 'other', cwd: project }),
+      });
+      return { result, ms: performance.now() - started };
+    };
+    // Calibrate: the failed starts alone must take well over the 800 ms Claude SessionEnd child budget.
+    // The slope between two sizes excludes Node and launcher startup.
+    const small = run(broken(4)), large = run(broken(12));
+    assert.match(large.result.stderr, /could not start/);
+    const perDir = Math.max(0.05, (large.ms - small.ms) / 8);
+    const needed = Math.ceil(2400 / perDir);
+    if (needed > 3000) { t.skip(`failed starts too cheap here (${perDir.toFixed(2)} ms per entry)`); return; }
+    const { result } = run([...broken(needed), valid]);
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /no interpreter started within the hook budget; hook skipped/);
+    assert.doesNotMatch(result.stderr, /capture timed out/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
