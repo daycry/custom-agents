@@ -39,6 +39,13 @@ ERROR_DETAILS = {
                               "review-lens-select y el resultado de las lentes C/D que marcó."),
 }
 RECORD_INPUT_MAX = 64 * 1024
+# T-02 fix1: `state completado` is the explicit manual correction; the clean close of a review is
+# `record` + `verdict limpio` (single rule: adversarial-review §6).
+REVIEW_RULE = "`record` + `verdict` (`adversarial-review` §6)"
+STATE_REVIEW_OPEN = (f"La tarea tiene una revisión abierta sin veredicto: ciérrala primero con {REVIEW_RULE}; "
+                     "`state completado` es solo una corrección manual fuera de una revisión.")
+STATE_MANUAL_CLOSE = ("`state completado` es una corrección manual: no sustituye el cierre por revisión, "
+                      f"que exige {REVIEW_RULE}.")
 
 
 def load(name):
@@ -237,6 +244,11 @@ def verdict(text, parsed, known, tasks, args):
     existing = LINT._PLUGIN_VERDICT.search(LINT.sin_vallas(body))
     if existing:
         need(existing[0] == marker, "verdict_conflict", 1)
+        if all(known[task]["estado"] in ("completado", "cancelado") for task in tasks):
+            # T-02 fix1: repeating the verdict that already closed these tasks is an idempotent
+            # no-op, also for a section written before T-02 without a record. It never closes a
+            # task that is not closed already: that one follows the rule below.
+            return text
         written = text
     else:
         clean_lines = LINT.sin_vallas(body).split("\n")
@@ -287,7 +299,14 @@ def decide(text, path):
     return lambda task: LINT.decision_revision(sections, task, archived)
 
 
-def reconcile(text, parsed, known, tasks, path):
+def lens_evidence(section, task, decision):
+    """T-02 fix1: what may close `task` — the structured record of its latest review (T-14) or an
+    archived pointer verified by SHA. A clean decision read from prose is not lens evidence."""
+    record = section.get("registro")
+    return decision["fuente"] == "archivo" or (record is not None and task in record["alcance"])
+
+
+def reconcile(text, parsed, known, tasks, path, notes):
     latest = LINT.latest_reviews(LINT.secciones_revision(text))
     decided = decide(text, path)
     changes = {}
@@ -298,14 +317,21 @@ def reconcile(text, parsed, known, tasks, path):
             continue
         if LINT.blocking_tasks(section, {task}):
             changes[task] = "en-progreso"
-        elif status in ("abierta", "gaps"):
+            continue
+        if status in ("abierta", "gaps"):
             changes[task] = "en-revision"
-        elif decided(task)["resultado"] != "limpia":
+            continue
+        decision = decided(task)
+        if decision["resultado"] != "limpia":
             continue  # T-14: an indeterminate trace or an earlier gap keeps the current state
-        elif known[task]["checked"] and not known[task]["unchecked"]:
-            changes[task] = "completado"
-        else:
-            changes[task] = "en-revision"
+        if not lens_evidence(section, task, decision):
+            # A task closed before T-02 keeps its state; an open one is not closed from prose.
+            if known[task]["estado"] != "completado":
+                notes.append(f"{task}: no se cierra (review_record_missing): "
+                             + ERROR_DETAILS["review_record_missing"])
+            continue
+        complete = known[task]["checked"] and not known[task]["unchecked"]
+        changes[task] = "completado" if complete else "en-revision"
     return set_states(text, parsed, changes, close=True)
 
 
@@ -409,6 +435,11 @@ def transform(text, parsed, args):
     if args.operation in ("state", "red"):
         need(args.task in known, "unknown_task", 2)
         if args.operation == "state":
+            if args.state == "completado" and known[args.task]["estado"] != "completado":
+                section = LINT.latest_reviews(LINT.secciones_revision(text)).get(args.task)
+                need(section is None or LINT.review_status(section) != "abierta",
+                     "review_open", 1, STATE_REVIEW_OPEN)
+                args.notes.append(f"{args.task}: {STATE_MANUAL_CLOSE}")
             return set_states(text, parsed, {args.task: args.state})
         start, stop, clean = task_range(text, args.task)
         lines = _source_lines(text)
@@ -431,7 +462,7 @@ def transform(text, parsed, args):
     if args.operation == "verdict":
         return verdict(text, parsed, known, tasks, args)
     if args.operation == "reconcile":
-        return reconcile(text, parsed, known, tasks, args.path)
+        return reconcile(text, parsed, known, tasks, args.path, args.notes)
     if args.operation == "record":
         return record(text, known, tasks, args)
     summary = single_line(args.summary, 512)
@@ -491,6 +522,7 @@ def prepare(raw, args):
         need(states_from(parsed).get(args.task) == current, "ambiguous_state", 1)
         updated = set_states(text, parsed, {args.task: args.state})
     else:
+        args.notes = []   # writer notes for the receipt (reset: prepare may run again under the lock)
         updated = transform(text, parsed, args)
     updated_parsed = parsed
     if updated != text:
@@ -504,7 +536,7 @@ def prepare(raw, args):
             need(not errors, "invalid_result", 1)
     output = bom + updated.replace("\n", newline).encode("utf-8")
     need(len(output) <= MAX_BYTES, "ledger_budget")
-    return output, warnings, parsed, updated_parsed
+    return output, [*warnings, *getattr(args, "notes", ())], parsed, updated_parsed
 
 
 def states_from(parsed):

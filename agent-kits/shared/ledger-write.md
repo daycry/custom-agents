@@ -17,7 +17,10 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   el estado declarado de la fase y los contadores de progreso. Antes de
   `completado`, el responsable comprueba y marca todos sus criterios. El
   escritor rechaza un cierre sin criterios explícitos o con casillas pendientes.
-  El veredicto de QA y el cierre de la iniciativa conservan sus propias puertas.
+  `completado` por `state` es una corrección manual y lo avisa; el cierre de una
+  revisión sigue la regla de `adversarial-review` §6, y con una revisión abierta
+  de la tarea `state completado` da `review_open`: ciérrala antes. El veredicto
+  de QA y el cierre de la iniciativa conservan sus propias puertas.
 - `red` añade una evidencia de una sola línea en su tarea, sin duplicarla. Exige
   fecha `AAAA-MM-DD`; rechaza secretos y caracteres que creen líneas nuevas.
   Registra el fallo observado antes del código; el script no ejecuta el test.
@@ -47,6 +50,8 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   cierra con los criterios marcados y la fecha `Cerrada`, y no cierra una tarea con un
   gap bloqueante de otra sección (`blocking_gaps`). `Cerrada` es la del cierre vigente:
   un cierre la reescribe con la fecha del día y reabrir la tarea la retira.
+  Repetir el veredicto que ya cerró sus tareas no cambia nada, también en una
+  sección anterior al registro; sobre una tarea abierta aplica la regla anterior.
   La columna `Tarea` admite IDs sueltos, con comillas invertidas o sufijo
   `-fixN`, y listas separadas por `,`, `;`, `+`, `&`, `y`, `/`, `→` o
   `–`. Los rangos con `..`, ` a `, `–` o `-` incluyen hasta 500 tareas,
@@ -89,8 +94,11 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   Si `usage-meter.py start` agota la espera del lock del medidor o falla al
   guardar, devuelve `marker_saved: false` con un aviso y el traspaso continúa.
 - `reconcile` aplica revisiones ya registradas sin fabricar un intento.
-  Solo cierra una tarea con la decisión `limpia`. Una tarea indeterminada o con un
-  gap anterior conserva su estado. Si hay un cierre, el writer registra `Cerrada` del día.
+  Solo cierra una tarea con la decisión `limpia` y la evidencia de las lentes: el
+  registro de su última revisión o un puntero archivado verificable. Con traza solo
+  en prosa no la cierra y avisa con `review_record_missing`; una tarea ya
+  `completado` no cambia. Una tarea indeterminada o con un gap anterior conserva su
+  estado. Si hay un cierre, el writer registra `Cerrada` del día.
 - `--dry-run` calcula la salida y sus hashes sin crear estado ni escribir.
   `--expected-sha256 <hash>` rechaza una lectura obsoleta con exit3; tras ese
   conflicto, relee y revisa el cambio antes de preparar otra escritura.
