@@ -11,9 +11,11 @@
   - `parent` = la clave del padre (si aplica).
   - **Labels** (via `additional_fields`): `roadmap` y `<slug>` de la iniciativa, para poder filtrarla luego por JQL (`labels = "<slug>"`) — lo aprovecha el dashboard vivo desde Jira.
   - **`assignee`** (via `additional_fields`, siempre explícito): según `.claude/jira.json` (Paso 0-ter) — accountId propio si `"me"`, sin asignar si `"none"`. No dejes que el "asignado por defecto" del proyecto decida.
-- **Idempotencia — manifiesto `.claude/jira-state.json`:** mapea `carpeta+T-XX → issueKey`. Antes de crear, consulta el manifiesto:
-  - Ya tiene issueKey y existe (`getJiraIssue`) → **no dupliques** (salta o, si cambió el título, ofrece actualizar con `editJiraIssue`).
-  - No está → crea y registra `T-XX → issueKey`.
+- **Idempotencia — manifiesto `.claude/jira-state.json`, decidida por el script:** antes de cada alta, `scripts/jira-flow.py alta --root "$PROJECT_ROOT" --ledger tasks.md --unidad T-XX --json` (sin red). Sigue su `accion`:
+  - `existe` → ya hay `issueKey`: compruébalo con `getJiraIssue` y **no dupliques** (si cambió el título, ofrece `editJiraIssue`).
+  - `crear` → el script ya anotó la **intención pendiente** (label `ca-alta-<hash>` + resumen). Crea con el `summary` y **todas** las `labels` de la op y registra la clave con `jira-flow.py alta-confirmar --unidad T-XX --issue KEY`.
+  - `reconciliar` → un alta anterior no se confirmó (timeout, corte): **no crees**. Lanza la `jql` de la op con `searchJiraIssuesUsingJql` y repite `alta` con `--encontrados KEY` (adopta la clave), `--encontrados K1,K2` (`decidir`: pregunta cuál vale y confirma esa) o `--sin-coincidencias` (vuelve a `crear` con la misma label).
+  - Exit 2 (estado ilegible o intención no anotable) → no crees nada; repara el manifiesto primero.
 - Muestra progreso ligero si son muchas ("Creando… 3 de 6").
 
 **[modo fase]** Antes de agrupar, **valida el ledger** con el script compartido — un `tasks.md` mal formado (una `T-XX` fuera de fase, resumen descuadrado) crearía issues incorrectos:
@@ -27,7 +29,7 @@ Si da incoherencias duras, repórtalas y no vuelques hasta que el ledger esté l
   - `description` = objetivo de la fase + **checklist de sus tareas** en markdown (`- [ ] T-XX · <título>` una por tarea) + enlace de vuelta a la iniciativa.
   - `parent`, tipo, labels y `assignee` igual que en modo tarea (el tipo se descubre por jerarquía, Paso 2; el `assignee` sale de `.claude/jira.json`, Paso 0-ter).
 - **Fase sin tareas → no se crea issue** (avísalo).
-- **Idempotencia:** el manifiesto mapea `fase-N → issueKey`. Mismo criterio: si ya existe, no dupliques; si no, crea y registra `fase-N → issueKey`.
+- **Idempotencia:** el manifiesto mapea `fase-N → issueKey`. Mismo procedimiento con `jira-flow.py alta --unidad fase-N` y `alta-confirmar --unidad fase-N --issue KEY`.
 - Escribe la clave Jira en la **cabecera de cada fase** de `tasks.md` (Paso 6).
 
 ## Paso 6 — escribir de vuelta y cerrar

@@ -1706,6 +1706,212 @@ def confirmar(args):
     return dict(recibo, clave=args.clave), [], 0
 
 
+# ------------------------------------------- alta idempotente del Paso 5 (auditoria-astra T-04)
+# Si Jira crea el issue pero la respuesta se pierde antes de guardar `issueKey`, reanudar el Paso 5
+# lo creaba otra vez: la idempotencia solo miraba la clave del manifiesto. Ahora la INTENCIÓN se
+# anota antes del alta en `tasks[<unidad>].alta` con una identidad buscable (label
+# `ca-alta-<hash de carpeta+unidad>` + resumen) y, si hay intención sin clave, el siguiente `alta`
+# no crea: pide la búsqueda JQL por esa label y decide con lo encontrado (1 → adopta la clave,
+# 0 → vuelve a crear con la MISMA identidad, varias → decisión humana). Sin red: el agente ejecuta
+# `createJiraIssue`/`searchJiraIssuesUsingJql` y devuelve aquí el resultado. (Uso aquí y no en el
+# docstring del módulo: su rango está declarado en `copias.json`, bloque `imports_de_cabecera`.)
+#   jira-flow.py alta --ledger <tasks.md> --unidad <T-XX|fase-N> [--encontrados KEY[,KEY]]
+#                     [--sin-coincidencias] [--state PATH] [--root DIR] [--fecha YYYY-MM-DD] [--json]
+#   jira-flow.py alta-confirmar --ledger <tasks.md> --unidad <T-XX|fase-N> --issue KEY
+#                     [--state PATH] [--root DIR] [--json]
+# Exit 0 con `accion` (existe · crear · reconciliar · adoptada · decidir) · 2 error de uso, estado
+# ilegible o intención no anotable (entonces no hay `crear`).
+
+_UNIDAD_RE = re.compile(r"^(?:T-\d+|fase-\d+)$")
+_FASE_TITULO_RE = re.compile(r"^##[ \t]+Fase[ \t]+(\d+)\b[ \t]*(?:[—–:-][ \t]*)?(.*)$")
+_CLAVE_ISSUE_RE = re.compile(r"^[A-Z][A-Z0-9_]*-\d+$")
+
+
+def _etiqueta_alta(carpeta, unidad):
+    """Label estable por carpeta+unidad: sin espacios (Jira no los admite en labels) y única entre
+    iniciativas aunque dos ledgers tengan su propia `T-01`."""
+    import hashlib
+    return "ca-alta-" + hashlib.sha256(f"{carpeta}|{unidad}".encode("utf-8")).hexdigest()[:12]
+
+
+def _resumen_alta(texto, unidad):
+    """`T-XX · <título>` o `Fase N · <título>`, leído del ledger; None si la unidad no existe."""
+    if unidad.startswith("T-"):
+        bloque = _bloque_de_tarea(texto, unidad)
+        if bloque is None:
+            return None
+        m = re.match(r"###\s+T-\d+\s*(?:[—–:-]\s*)?(.*)", bloque.strip().splitlines()[0])
+        titulo = re.sub(r"\*\*(.+?)\*\*", r"\1", m.group(1) if m else "").strip()
+        return f"{unidad} · {titulo}" if titulo else unidad
+    numero = unidad.split("-", 1)[1]
+    for ln in sin_vallas(texto.lstrip("﻿")).splitlines():
+        m = _FASE_TITULO_RE.match(ln.strip())
+        if m and int(m.group(1)) == int(numero):
+            titulo = m.group(2).strip()
+            return f"Fase {int(numero)} · {titulo}" if titulo else f"Fase {int(numero)}"
+    return None
+
+
+def _leer_estado_estricto(state_path):
+    """Como `_leer_estado`, pero aquí un estado ilegible BLOQUEA: sin manifiesto no se puede saber
+    si el alta ya ocurrió, y crear a ciegas es justo el duplicado que se quiere evitar."""
+    estado, aviso = _leer_estado(state_path)
+    if aviso:
+        return None, (f"estado `{state_path}` ilegible o corrupto: no se crea nada sin poder "
+                      f"comprobar el manifiesto — repáralo o restáuralo antes del alta")
+    tareas = estado.setdefault("tasks", {})
+    if not isinstance(tareas, dict) or not all(isinstance(t, dict) for t in tareas.values()):
+        return None, f"estado `{state_path}`: `tasks` no es un objeto de objetos; no se crea nada"
+    return estado, None
+
+
+def _guardar_estado(state_path, estado):
+    """Escritura atómica (temporal + `os.replace`): un corte a mitad no deja el manifiesto partido.
+    Devuelve el error como texto, o None."""
+    tmp = f"{state_path}.{os.getpid()}.tmp"
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(state_path)), exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(estado, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, state_path)
+        return None
+    except OSError as e:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return f"no se pudo escribir `{state_path}` ({type(e).__name__})"
+
+
+def _contexto_alta(args):
+    """(contexto, plan_desactivado, errores, exit) común a `alta` y `alta-confirmar`."""
+    unidad = (args.unidad or "").strip()
+    if not _UNIDAD_RE.match(unidad):
+        return None, None, [f"`--unidad` debe ser `T-XX` o `fase-N`, no `{unidad}`"], 2
+    with open(args.ledger, encoding="utf-8", errors="replace") as f:
+        texto = f.read()
+    resumen = _resumen_alta(texto, unidad)
+    if resumen is None:
+        return None, None, [f"la unidad `{unidad}` no existe en {args.ledger}"], 2
+    root = args.root or os.getcwd()
+    activo, cfg_path, motivo = _jira_activo(root, search_parents=args.root is None)
+    if not activo:
+        return None, {"unidad": unidad, "jira": "desactivado", "ops": [],
+                      "avisos": [f"Jira desactivado: {motivo} — no se crea ni se anota nada"]}, [], 0
+    state_path = _resolver_estado(args, cfg_path)
+    estado, error = _leer_estado_estricto(state_path)
+    if error:
+        return None, None, [error], 2
+    carpeta = os.path.basename(os.path.dirname(os.path.abspath(args.ledger)))
+    return {"unidad": unidad, "resumen": resumen, "carpeta": carpeta, "state_path": state_path,
+            "estado": estado, "entrada": estado["tasks"].setdefault(unidad, {}),
+            "fecha": args.fecha or datetime.date.today().isoformat()}, None, [], 0
+
+
+def _sin_intencion(ctx, accion):
+    return (f"`{ctx['unidad']}` no tiene una intención de alta pendiente: no hay nada que {accion} "
+            f"— ejecuta antes `jira-flow.py alta --unidad {ctx['unidad']}`")
+
+
+def planificar_alta(args):
+    """Plan del alta de UNA unidad. Exit 0 con `accion` ∈ existe · crear · reconciliar · adoptada ·
+    decidir; 2 ante error de uso o si la intención no se puede anotar (entonces NO hay `crear`)."""
+    ctx, desactivado, errores, code = _contexto_alta(args)
+    if ctx is None:
+        return desactivado, errores, code
+    unidad, entrada = ctx["unidad"], ctx["entrada"]
+    intencion = entrada.get("alta") if isinstance(entrada.get("alta"), dict) else None
+    reconciliando = args.encontrados is not None or args.sin_coincidencias
+    if args.encontrados is not None and args.sin_coincidencias:
+        return None, ["`--encontrados` y `--sin-coincidencias` se excluyen"], 2
+    base = {"unidad": unidad, "jira": "activado", "resumen": ctx["resumen"], "ops": [], "avisos": []}
+
+    if entrada.get("issueKey"):
+        if reconciliando:
+            return None, [f"`{unidad}` ya tiene `{entrada['issueKey']}` en el manifiesto: no hay "
+                          f"nada que reconciliar"], 2
+        return dict(base, accion="existe", issueKey=entrada["issueKey"],
+                    avisos=["comprueba con `getJiraIssue` que sigue existiendo; no se crea otro"]), [], 0
+    if reconciliando and (intencion is None or intencion.get("estado") != "pendiente"):
+        return None, [_sin_intencion(ctx, "reconciliar")], 2
+
+    etiqueta = (intencion or {}).get("etiqueta") or _etiqueta_alta(ctx["carpeta"], unidad)
+    base["etiquetaIdempotencia"] = etiqueta
+
+    if intencion and not reconciliando:   # alta incierta: primero buscar, nunca crear a ciegas
+        jql = f'labels = "{etiqueta}" ORDER BY created ASC'
+        return dict(base, accion="reconciliar", ops=[{
+            "tipo": "buscar", "jql": jql, "resumen": intencion.get("resumen", ctx["resumen"]),
+            "instruccion": (f"`searchJiraIssuesUsingJql` con esta JQL y repite `alta --unidad {unidad}` "
+                            f"con `--encontrados KEY[,KEY…]` (claves cuyo resumen casa) o "
+                            f"`--sin-coincidencias`")}],
+            avisos=[f"un alta anterior de `{unidad}` ({intencion.get('fecha', '?')}) no se "
+                    f"confirmó: pudo llegar a Jira, se reconcilia antes de crear"]), [], 0
+
+    if args.encontrados is not None:
+        claves = [c.strip() for c in args.encontrados.split(",") if c.strip()]
+        malas = [c for c in claves if not _CLAVE_ISSUE_RE.match(c)]
+        if malas or not claves:
+            return None, [f"`--encontrados` espera claves Jira (`PROJ-123`), no {malas or 'nada'}; "
+                          f"sin resultados usa `--sin-coincidencias`"], 2
+        claves = list(dict.fromkeys(claves))
+        if len(claves) > 1:
+            return dict(base, accion="decidir", requiereDecision=True, candidatos=claves,
+                        avisos=[f"varios issues llevan `{etiqueta}`: elige el bueno y regístralo con "
+                                f"`alta-confirmar --issue KEY`; el resto son duplicados a cerrar a "
+                                f"mano"]), [], 0
+        entrada.pop("alta", None)
+        entrada["issueKey"] = claves[0]
+        error = _guardar_estado(ctx["state_path"], ctx["estado"])
+        if error:
+            return None, [error], 2
+        return dict(base, accion="adoptada", issueKey=claves[0]), [], 0
+
+    # crear (primera vez, o reintento tras una búsqueda sin coincidencias): la intención se anota
+    # ANTES de devolver la op; si no se puede anotar, no hay alta.
+    intentos = (intencion or {}).get("intentos", 0)
+    entrada["alta"] = {"estado": "pendiente", "etiqueta": etiqueta, "resumen": ctx["resumen"],
+                       "fecha": ctx["fecha"], "intentos": (intentos if isinstance(intentos, int) else 0) + 1}
+    error = _guardar_estado(ctx["state_path"], ctx["estado"])
+    if error:
+        return None, [f"{error}: sin la intención anotada no se crea el issue (un corte dejaría un "
+                      f"alta imposible de reconciliar)"], 2
+    return dict(base, accion="crear", reintento=intencion is not None, ops=[{
+        "tipo": "crear", "unidad": unidad, "summary": ctx["resumen"],
+        "labels": ["roadmap", ctx["carpeta"], etiqueta],
+        "instruccion": (f"`createJiraIssue` con este summary y estas labels (más descripción, padre y "
+                        f"assignee del Paso 5); con la clave devuelta, `alta-confirmar --unidad "
+                        f"{unidad} --issue KEY`")}],
+        confirmar=[sys.executable, os.path.join(HERE, "jira-flow.py"), "alta-confirmar", "--ledger",
+                   os.path.abspath(args.ledger), "--unidad", unidad, "--state",
+                   os.path.abspath(ctx["state_path"]), "--issue", "<KEY>"]), [], 0
+
+
+def confirmar_alta(args):
+    """Recibo del alta: registra `issueKey` y retira la intención. Idempotente con la misma clave;
+    otra clave distinta de la ya registrada es error (no se pisa un mapeo)."""
+    ctx, desactivado, errores, code = _contexto_alta(args)
+    if ctx is None:
+        return desactivado, errores, code
+    clave = (args.issue or "").strip()
+    if not _CLAVE_ISSUE_RE.match(clave):
+        return None, [f"`--issue` espera una clave Jira (`PROJ-123`), no `{clave}`"], 2
+    entrada = ctx["entrada"]
+    if entrada.get("issueKey"):
+        if entrada["issueKey"] == clave:
+            return {"unidad": ctx["unidad"], "issueKey": clave, "yaConfirmado": True}, [], 0
+        return None, [f"`{ctx['unidad']}` ya está mapeada a `{entrada['issueKey']}`: no se pisa "
+                      f"con `{clave}`"], 2
+    if not (isinstance(entrada.get("alta"), dict) and entrada["alta"].get("estado") == "pendiente"):
+        return None, [_sin_intencion(ctx, "confirmar")], 2
+    entrada.pop("alta")
+    entrada["issueKey"] = clave
+    error = _guardar_estado(ctx["state_path"], ctx["estado"])
+    if error:
+        return None, [error], 2
+    return {"unidad": ctx["unidad"], "issueKey": clave, "yaConfirmado": False}, [], 0
+
+
 def _transicion_op(issue_key, logico):
     """Op de transición con el destino LÓGICO (`en-curso` · `reabrir` · `done`) y la regla GOT-004
     para resolverlo: la categoría se descubre con `getTransitionsForJiraIssue`, nunca por el nombre
@@ -1755,7 +1961,7 @@ def _worklog_op(issue_key, tid, kind, intento, horas):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", choices=["plan", "confirmar"])
+    ap.add_argument("cmd", choices=["plan", "confirmar", "alta", "alta-confirmar"])
     ap.add_argument("--ledger", required=True)
     ap.add_argument("--event", choices=EVENTOS)
     ap.add_argument("--actor", choices=sorted(ROL))
@@ -1780,8 +1986,39 @@ def main():
     ap.add_argument("--ia-est", type=float, dest="ia_est")
     ap.add_argument("--sup-real", type=float, dest="sup_real")
     ap.add_argument("--sup-est", type=float, dest="sup_est")
+    ap.add_argument("--unidad", help="`alta`/`alta-confirmar`: `T-XX` (modo tarea) o `fase-N` (modo fase)")
+    ap.add_argument("--encontrados",
+                    help="`alta`: claves que devolvió la búsqueda JQL de la reconciliación (KEY[,KEY…])")
+    ap.add_argument("--sin-coincidencias", action="store_true", dest="sin_coincidencias",
+                    help="`alta`: la búsqueda JQL de la reconciliación no devolvió ningún issue")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
+
+    if args.cmd in ("alta", "alta-confirmar"):
+        if not args.unidad:
+            ap.error(f"`{args.cmd}` exige --unidad")
+        if args.cmd == "alta-confirmar" and not args.issue:
+            ap.error("`alta-confirmar` exige --issue")
+        if not os.path.isfile(args.ledger):
+            errores, code = [f"no existe el ledger {args.ledger}"], 2
+        else:
+            resultado, errores, code = (planificar_alta if args.cmd == "alta" else confirmar_alta)(args)
+        if code != 0:
+            print(json.dumps({"error": errores, "ops": []}, ensure_ascii=False) if args.json
+                  else "\n".join(f"jira-flow: {e}" for e in errores),
+                  file=sys.stdout if args.json else sys.stderr)
+            return code
+        if args.json:
+            print(json.dumps(resultado, ensure_ascii=False, indent=2))
+        else:
+            print(f"jira-flow: {args.cmd} {resultado['unidad']} · "
+                  f"{resultado.get('accion') or resultado.get('jira') or 'confirmado'}"
+                  + (f" · {resultado['issueKey']}" if resultado.get("issueKey") else ""))
+            for op in resultado.get("ops", []):
+                print(f"  - {op['tipo']}: {op.get('jql') or op.get('summary')}")
+            for a in resultado.get("avisos", []):
+                print(f"  ⚠️  {a}")
+        return 0
 
     if args.cmd == "confirmar":
         if not args.clave:

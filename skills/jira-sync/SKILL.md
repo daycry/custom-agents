@@ -88,8 +88,9 @@ cuelgan, y **espera "sí"**. "Simúlalo" → detente aquí con el informe. → `
 
 **[modo tarea]** un `createJiraIssue` por `T-XX` (`summary` = `"T-XX · <título>"`, labels `roadmap` +
 `<slug>`, `assignee` explícito). **[modo fase]** primero `ledger-lint.py` exit 0, luego un issue por fase
-con checklist. Manifiesto `.claude/jira-state.json` (`T-XX → issueKey` / `fase-N → issueKey`): si ya
-existe, **no dupliques**. → `references/create-and-writeback.md`.
+con checklist. Manifiesto `.claude/jira-state.json` (`T-XX → issueKey` / `fase-N → issueKey`): antes
+de cada alta, `scripts/jira-flow.py alta` anota la intención y, si una anterior quedó sin clave,
+pide reconciliar por JQL en vez de crear: **no dupliques**. → `references/create-and-writeback.md`.
 
 ## Paso 6 — escribir de vuelta y cerrar
 
