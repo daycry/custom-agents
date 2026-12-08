@@ -991,15 +991,15 @@ test("OpenCode: el adaptador se REGISTRA en `plugin` con la ruta que resuelve al
   assert.ok(rutaPluginOpencode(GLOBAL_DIR.opencode, "user").startsWith(GLOBAL_DIR.opencode.split(/[\\/]/).join("/")))
 })
 
-test("OpenCode: `plugin` se une sin duplicar y conserva el del usuario; uninstall lo deja y avisa", () => {
+test("OpenCode: `plugin` se une sin duplicar y conserva el del usuario; desinstala plugins: retira solo su entrada", () => {
   const proj = tmpProj()
   try {
-    writeFileSync(join(proj, "opencode.json"), JSON.stringify({ plugin: ["otro"] }))
+    writeFileSync(join(proj, "opencode.json"), JSON.stringify({ plugin: ["otro"], plugins: ["./suyo.js"] }))
     cli(["install", "-p", "opencode", "--dir", proj, "-q"])
     const esperada = rutaPluginOpencode(join(proj, ".opencode"), "project")
     const uno = JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8"))
     assert.deepEqual(uno.plugin, ["otro"], "se conserva la configuración previa del usuario")
-    assert.deepEqual(uno.plugins, [esperada])
+    assert.deepEqual(uno.plugins, ["./suyo.js", esperada])
 
     // reinstalar no duplica
     cli(["install", "-p", "opencode", "--dir", proj, "-q"])
@@ -1009,10 +1009,33 @@ test("OpenCode: `plugin` se une sin duplicar y conserva el del usuario; uninstal
     // el fichero registrado existe de verdad (si no, OpenCode falla al arrancar)
     assert.ok(existsSync(resolve(proj, esperada)), "`plugin` apunta a un fichero que no está")
 
-    const out = cli(["uninstall", "-p", "opencode", "--dir", proj])
+    cli(["uninstall", "-p", "opencode", "--dir", proj, "-q"])
     const tras = JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8"))
-    assert.deepEqual(tras.plugins, uno.plugins, "uninstall tocó una config que es del usuario")
-    assert.match(out, /plugin/, "hay que avisar de que la entrada de `plugin` queda colgando")
+    assert.deepEqual(tras.plugins, ["./suyo.js"], "uninstall tiene que retirar SU entrada (el adaptador ya no existe) y conservar las del usuario")
+    assert.deepEqual(tras.plugin, ["otro"], "uninstall tocó una config que es del usuario")
+  } finally {
+    rmSync(proj, { recursive: true, force: true })
+  }
+})
+
+test("OpenCode: desinstala plugins — sin entradas del usuario la lista que creó desaparece y una editada se conserva", () => {
+  const proj = tmpProj()
+  try {
+    writeFileSync(join(proj, "opencode.json"), JSON.stringify({ model: "x" }))
+    cli(["install", "-p", "opencode", "--dir", proj, "-q"])
+    cli(["uninstall", "-p", "opencode", "--dir", proj, "-q"])
+    const tras = JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8"))
+    assert.equal(tras.plugins, undefined, "la lista `plugins` la creó el instalador: vacía no se deja")
+    assert.equal(tras.model, "x")
+
+    // Una entrada que el usuario cambió ya no es la nuestra: se conserva tal cual.
+    cli(["install", "-p", "opencode", "--dir", proj, "-q"])
+    const esperada = rutaPluginOpencode(join(proj, ".opencode"), "project")
+    const cfg = JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8"))
+    cfg.plugins = cfg.plugins.map((x) => (x === esperada ? `${esperada}?v=2` : x))
+    writeFileSync(join(proj, "opencode.json"), JSON.stringify(cfg))
+    cli(["uninstall", "-p", "opencode", "--dir", proj, "-q"])
+    assert.deepEqual(JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8")).plugins, [`${esperada}?v=2`])
   } finally {
     rmSync(proj, { recursive: true, force: true })
   }
@@ -3004,28 +3027,30 @@ test("instalar de verdad sobre la sub-tabla implicita — dos pasadas y uninstal
   }
 })
 
-test("con el destino abierto por otro proceso se escribe igual, y se dice", () => {
+test("escrituraDirecta: con el destino abierto por otro proceso no se escribe in situ", () => {
   const tmp = tmpProj()
   try {
     const p = join(tmp, "settings.json")
     writeFileSync(p, "viejo\n", "utf8")
     drenarAvisosEscritura()
     const fd = openSync(p, "r")           // en Windows esto hace que el `rename` dé EPERM
+    let error = null
     try {
-      escribirAtomico(p, "nuevo\n")       // antes del arreglo: EPERM y la instalación al suelo
-      assert.equal(readFileSync(p, "utf8"), "nuevo\n")
+      escribirAtomico(p, "nuevo\n")
+    } catch (e) {
+      error = e
     } finally {
       closeSync(fd)
     }
-    const avisos = drenarAvisosEscritura()
-    if (process.platform === "win32") {
-      assert.equal(avisos.length, 1, "perder la atomicidad sin decirlo es peor que el fallo")
-      assert.match(avisos[0], /sin atomicidad/)
-      assert.match(avisos[0], /EPERM|EACCES|EBUSY/)
-      assert.ok(avisos[0].includes(p), "el aviso tiene que nombrar el fichero")
+    if (process.platform === "win32" && error) {
+      assert.equal(readFileSync(p, "utf8"), "viejo\n", "sin reemplazo atómico el original se conserva entero")
+      assert.match(error.message, /no lo he tocado/)
+      assert.ok(error.message.includes(p), "el error tiene que nombrar el fichero")
     } else {
-      assert.equal(avisos.length, 0, "en POSIX el rename con el fichero abierto funciona: no hay aviso")
+      assert.equal(error, null, "sin bloqueo el rename con el fichero abierto funciona")
+      assert.equal(readFileSync(p, "utf8"), "nuevo\n")
     }
+    assert.deepEqual(drenarAvisosEscritura(), [], "no hay escritura directa de la que avisar")
     assert.equal(readdirSync(tmp).length, 1, "no puede quedar ningun temporal por el camino")
   } finally {
     rmSync(tmp, { recursive: true, force: true })
@@ -3046,6 +3071,160 @@ test("el rename no puede cambiarle los permisos al fichero del usuario", () => {
     // En Windows solo existe el bit de solo-lectura (0600 se lee como 0666), así que la igualdad
     // de arriba es lo único comprobable ahí; el valor exacto solo se puede exigir en POSIX.
     if (process.platform !== "win32") assert.equal(despues, 0o600)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+// ============================================== auditoria-astra T-03 · escritura sin pérdida de datos
+//
+// #3: si el reemplazo atómico falla, NUNCA se escribe in situ. #10: una fusión no publica sobre una
+// edición hecha entre leer y escribir. #11: el temporal nace 0600 y un `chmod` fallido avisa. El
+// `rename` se inyecta (`ops`) para provocar el bloqueo y observar el temporal en cualquier sistema.
+
+const bloqueoEPERM = () => { throw Object.assign(new Error("EPERM: operation not permitted, rename"), { code: "EPERM" }) }
+
+test("escrituraDirecta: con el reemplazo atómico bloqueado se conserva el original y no queda nada a medias", () => {
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "settings.json")
+    writeFileSync(p, '{"mio":1}\n', "utf8")
+    drenarAvisosEscritura()
+    let intentos = 0
+    let error = null
+    try {
+      escribirAtomico(p, '{"nuestro":1}\n', { ops: { renameSync: () => { intentos++; bloqueoEPERM() } } })
+    } catch (e) { error = e }
+    assert.equal(readFileSync(p, "utf8"), '{"mio":1}\n', "el fichero del usuario se tiene que conservar intacto")
+    assert.ok(error, "un reemplazo imposible es un error del paso, no una escritura directa")
+    assert.equal(error.code, "EPERM")
+    assert.match(error.message, /no lo he tocado/)
+    assert.match(error.message, /vuelve a ejecutar el instalador/)
+    assert.ok(intentos >= 3, `un bloqueo pasajero (antivirus, indexador) merece reintentos: hubo ${intentos}`)
+    assert.deepEqual(readdirSync(tmp), ["settings.json"], "ni temporales ni copias a medias")
+    assert.deepEqual(drenarAvisosEscritura(), [], "no hubo escritura directa de la que avisar")
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("escrituraDirecta: un error que no es de bloqueo no se reintenta y tampoco escribe", () => {
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "a.json")
+    writeFileSync(p, "{}\n")
+    let intentos = 0
+    assert.throws(() => escribirAtomico(p, '{"b":1}\n', { ops: { renameSync: () => {
+      intentos++
+      throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" })
+    } } }), /ENOSPC/)
+    assert.equal(intentos, 1)
+    assert.equal(readFileSync(p, "utf8"), "{}\n")
+    assert.deepEqual(readdirSync(tmp), ["a.json"])
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("conflicto de edicion: una fusión se repite sobre la edición hecha entre leer y publicar", () => {
+  const aplicarMerge = installerModule.aplicarMerge
+  assert.equal(typeof aplicarMerge, "function", "falta la fusión que revalida la identidad del fichero antes de publicar")
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "opencode.json")
+    const paso = { type: "merge", to: p, merge: { $schema: "https://opencode.ai/config.json" } }
+    writeFileSync(p, JSON.stringify({ model: "a" }))
+    let llamadas = 0
+    const r = aplicarMerge(paso, { antesDePublicar: () => {
+      if (llamadas++ === 0) writeFileSync(p, JSON.stringify({ model: "editado", theme: "x" }))
+    } })
+    assert.equal(llamadas, 2, "la fusión se tiene que repetir sobre lo que el usuario dejó")
+    assert.equal(r.escrito, true)
+    assert.deepEqual(JSON.parse(readFileSync(p, "utf8")),
+      { model: "editado", theme: "x", $schema: "https://opencode.ai/config.json" }, "se pisó la edición del usuario")
+    assert.deepEqual(readdirSync(tmp), ["opencode.json"])
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("conflicto de edicion: si el fichero no deja de cambiar se devuelve conflicto sin pisarlo", () => {
+  const aplicarMerge = installerModule.aplicarMerge
+  assert.equal(typeof aplicarMerge, "function", "falta la fusión que revalida la identidad del fichero antes de publicar")
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "opencode.json")
+    writeFileSync(p, JSON.stringify({ model: "b" }))
+    let n = 0
+    assert.throws(() => aplicarMerge({ type: "merge", to: p, merge: { $schema: "S" } },
+      { antesDePublicar: () => writeFileSync(p, JSON.stringify({ model: `ed${++n}` })) }),
+    (e) => e.code === "ECONFLICTO" && /cambió mientras/.test(e.message) && e.message.includes(p))
+    assert.deepEqual(JSON.parse(readFileSync(p, "utf8")), { model: `ed${n}` }, "la última edición del usuario manda")
+    assert.deepEqual(readdirSync(tmp), ["opencode.json"])
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("conflicto de edicion: el guard de escribirAtomico se comprueba antes de cada reintento de rename", () => {
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "c.json")
+    writeFileSync(p, "{}\n")
+    let rename = 0, guard = 0
+    assert.throws(() => escribirAtomico(p, "{}\n", {
+      guard: () => { guard++; if (rename >= 1) throw Object.assign(new Error("cambió"), { code: "ECONFLICTO" }) },
+      ops: { renameSync: () => { rename++; bloqueoEPERM() } },
+    }), (e) => e.code === "ECONFLICTO")
+    assert.equal(rename, 1)
+    assert.equal(guard, 2)
+    assert.deepEqual(readdirSync(tmp), ["c.json"])
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("temporal 0600: con umask 022 el fichero 0600 del usuario no pasa nunca por 0644",
+  { skip: process.platform === "win32" ? "win32 no tiene bits de grupo/otros: el modo del temporal solo se comprueba en POSIX (Linux en CI)" : false }, () => {
+  const tmp = tmpProj()
+  const umaskPrevio = process.umask(0o022)
+  try {
+    const p = join(tmp, "settings.json")
+    writeFileSync(p, "{}\n")
+    chmodSync(p, 0o600)
+    let visto = null
+    escribirAtomico(p, '{"a":1}\n', { ops: { renameSync: (desde, hasta) => {
+      visto = statSync(desde).mode & 0o7777
+      renameSync(desde, hasta)
+    } } })
+    assert.notEqual(visto, null, "el rename inyectado no se usó")
+    assert.equal(visto.toString(8), "600", "el temporal era legible por otros antes del rename")
+    assert.equal((statSync(p).mode & 0o7777).toString(8), "600")
+    // Un fichero nuevo recibe el modo por defecto (0666 & ~umask), no 0600.
+    const nuevo = join(tmp, "nuevo.json")
+    escribirAtomico(nuevo, "{}\n")
+    assert.equal((statSync(nuevo).mode & 0o7777).toString(8), "644")
+  } finally {
+    process.umask(umaskPrevio)
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("temporal 0600: un fallo al fijar los permisos avisa, no se silencia", () => {
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "settings.json")
+    writeFileSync(p, "{}\n")
+    if (process.platform !== "win32") chmodSync(p, 0o644)
+    drenarAvisosEscritura()
+    escribirAtomico(p, '{"a":1}\n', { ops: { fchmodSync: () => { throw Object.assign(new Error("EPERM fchmod"), { code: "EPERM" }) } } })
+    assert.equal(readFileSync(p, "utf8"), '{"a":1}\n')
+    const avisos = drenarAvisosEscritura()
+    assert.equal(avisos.length, 1, "un chmod fallido se tiene que decir")
+    assert.ok(avisos[0].includes(p))
+    assert.match(avisos[0], /permisos/)
+    // y el resultado nunca es más permisivo que el original (0644)
+    if (process.platform !== "win32") assert.equal(statSync(p).mode & 0o7777 & ~0o644, 0)
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }
