@@ -605,11 +605,46 @@ def _patron_start(artefacto):
     if not artefacto:
         return None
     clave = re.escape(artefacto)
-    # `start` y `--artefacto <clave>` en la MISMA orden: sin `&&`, `;`, `|` ni salto de línea en medio
-    # (el `start` de otra clave seguido de otra orden con `--artefacto <clave>` no es este arranque).
-    regex = re.compile(r"usage-meter(?:[.]py)?[\"']?\s+start\b[^\r\n;&|]*?--artefacto(?:=|\s+)[\"']?"
-                       + clave + r"(?=[\"'\s;&|)]|$)")
+    # `start` y `--artefacto <clave>` en la MISMA orden: `_ordenes` parte el comando en órdenes (fuera de
+    # comillas, por `;`, `&&`, `||`, `|`, `&` y saltos de línea sin continuación), así que el `start` de otra
+    # clave seguido de otra orden con `--artefacto <clave>` no es este arranque.
+    regex = re.compile(r"usage-meter(?:[.]py)?[\"']?\s+start\b.*?--artefacto(?:=|\s+)[\"']?"
+                       + clave + r"(?=[\"'\s;&|)]|$)", re.S)
     return json.dumps(artefacto, ensure_ascii=False)[1:-1], regex
+
+
+def _ordenes(comando):
+    """Órdenes de un comando de shell, fuera de comillas. Separan `;`, `&&`, `||`, `|`, un `&` que no es parte
+    de una redirección (`2>&1`, `&>`) y un salto de línea; la continuación de bash (`\\` + salto) y la de
+    PowerShell (backtick + salto) unen la línea siguiente a la misma orden."""
+    ordenes, actual, comilla, i, n = [], [], None, 0, len(comando)
+    while i < n:
+        c = comando[i]
+        if comilla:
+            actual.append(c)
+            if c == comilla:
+                comilla = None
+            i += 1
+            continue
+        if c in "\"'":
+            comilla = c
+            actual.append(c)
+            i += 1
+            continue
+        if c in "\\`" and comando[i + 1:i + 2] in ("\n", "\r"):
+            i += 3 if comando[i + 1:i + 3] == "\r\n" else 2      # continuación: misma orden
+            actual.append(" ")
+            continue
+        redireccion = c == "&" and ((i > 0 and comando[i - 1] in "<>") or comando[i + 1:i + 2] == ">")
+        if c in ";|\r\n" or (c == "&" and not redireccion):
+            ordenes.append("".join(actual))
+            actual = []
+            i += 2 if comando[i:i + 2] in ("&&", "||") else 1
+            continue
+        actual.append(c)
+        i += 1
+    ordenes.append("".join(actual))
+    return [o for o in ordenes if o.strip()]
 
 
 def _es_start(rec, patron):
@@ -621,7 +656,7 @@ def _es_start(rec, patron):
     for item in contenido:
         entrada = item.get("input") if isinstance(item, dict) and item.get("type") == "tool_use" else None
         orden = entrada.get("command") if isinstance(entrada, dict) else None
-        if isinstance(orden, str) and patron[1].search(orden):
+        if isinstance(orden, str) and any(patron[1].search(una) for una in _ordenes(orden)):
             return True
     return False
 
