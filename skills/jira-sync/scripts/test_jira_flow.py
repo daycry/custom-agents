@@ -1521,3 +1521,162 @@ def test_aprobado_indeterminada_por_recuento_en_palabras_y_se_despeja(ledger, tm
                       "--qa-verde")
     assert [o["tipo"] for o in plan["ops"]] == ["etiqueta", "transicion", "comentario"]
     assert sin_kit.evidencia_aprobado(incompleto, ["T-01"], qa_verde=True)[0] is not None
+
+
+# ---------------------------------------------------------------- alta idempotente (auditoria-astra T-04)
+# Si Jira crea el issue pero la respuesta se pierde antes de guardar `issueKey`, reanudar el
+# Paso 5 volvía a crearlo. Ahora la intención se anota ANTES del alta con una identidad buscable
+# (label `ca-alta-…` + resumen) y una intención pendiente sin clave se reconcilia por JQL antes de
+# repetir el alta. Sin red: el «Jira» de estos tests es el propio manifiesto y lo que se le pasa.
+
+def _alta(ledger, *args, sub="alta"):
+    cwd = os.path.dirname(os.path.abspath(ledger))
+    r = subprocess.run([sys.executable, SCRIPT, sub, "--ledger", ledger, "--json", *args],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=cwd)
+    return r.returncode, r.stdout, r.stderr
+
+
+def _alta_json(ledger, *args, sub="alta"):
+    code, out, err = _alta(ledger, *args, sub=sub)
+    assert code == 0, f"exit {code}\n{out}\n{err}"
+    return json.loads(out)
+
+
+def _estado_alta(ledger):
+    p = os.path.join(os.path.dirname(os.path.abspath(ledger)), ".claude", "jira-state.json")
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _ops(plan, tipo):
+    return [o for o in plan["ops"] if o["tipo"] == tipo]
+
+
+def test_alta_registra_la_intencion_pendiente_antes_de_crear(ledger):
+    plan = _alta_json(ledger, "--unidad", "T-01", "--fecha", "2026-12-08")
+    assert plan["accion"] == "crear"
+    [crear] = _ops(plan, "crear")
+    intencion = _estado_alta(ledger)["tasks"]["T-01"]["alta"]
+    assert intencion["estado"] == "pendiente" and intencion["fecha"] == "2026-12-08"
+    assert intencion["etiqueta"].startswith("ca-alta-")
+    assert intencion["resumen"] == crear["summary"] == "T-01 · Endpoint de health-check"
+    slug = os.path.basename(os.path.dirname(os.path.abspath(ledger)))
+    assert crear["labels"] == ["roadmap", slug, intencion["etiqueta"]]
+    assert "issueKey" not in _estado_alta(ledger)["tasks"]["T-01"]
+
+
+def test_intencion_pendiente_sin_clave_reconcilia_por_jql_y_no_crea(ledger):
+    primero = _alta_json(ledger, "--unidad", "T-01")
+    etiqueta = primero["etiquetaIdempotencia"]
+    # Jira creó el issue pero la respuesta se perdió: no hay `alta-confirmar`.
+    segundo = _alta_json(ledger, "--unidad", "T-01")
+    assert segundo["accion"] == "reconciliar" and _ops(segundo, "crear") == []
+    [buscar] = _ops(segundo, "buscar")
+    assert f'labels = "{etiqueta}"' in buscar["jql"]
+    assert buscar["resumen"] == "T-01 · Endpoint de health-check"
+    assert segundo["etiquetaIdempotencia"] == etiqueta, "la identidad es estable entre ejecuciones"
+
+
+def test_reconciliar_alta_adopta_la_clave_unica(ledger):
+    _alta_json(ledger, "--unidad", "T-01")
+    plan = _alta_json(ledger, "--unidad", "T-01", "--encontrados", "PROJ-77")
+    assert plan["accion"] == "adoptada" and plan["issueKey"] == "PROJ-77" and plan["ops"] == []
+    tarea = _estado_alta(ledger)["tasks"]["T-01"]
+    assert tarea["issueKey"] == "PROJ-77" and "alta" not in tarea
+    evento = _plan_json("--ledger", ledger, "--event", "arrancar", "--actor", "implementer", "--task", "T-01")
+    assert evento["issueKey"] == "PROJ-77", "el ciclo de eventos resuelve la clave adoptada"
+
+
+def test_reconciliar_alta_con_varias_coincidencias_pide_decision(ledger):
+    _alta_json(ledger, "--unidad", "T-01")
+    plan = _alta_json(ledger, "--unidad", "T-01", "--encontrados", "PROJ-77,PROJ-78")
+    assert plan["accion"] == "decidir" and plan["requiereDecision"] is True
+    assert plan["candidatos"] == ["PROJ-77", "PROJ-78"] and plan["ops"] == []
+    tarea = _estado_alta(ledger)["tasks"]["T-01"]
+    assert "issueKey" not in tarea and tarea["alta"]["estado"] == "pendiente"
+
+
+def test_reconciliar_alta_sin_coincidencias_vuelve_a_crear_con_la_misma_identidad(ledger):
+    primero = _alta_json(ledger, "--unidad", "T-01")
+    plan = _alta_json(ledger, "--unidad", "T-01", "--sin-coincidencias")
+    assert plan["accion"] == "crear" and plan["reintento"] is True
+    [crear] = _ops(plan, "crear")
+    assert primero["etiquetaIdempotencia"] in crear["labels"]
+    assert _estado_alta(ledger)["tasks"]["T-01"]["alta"]["intentos"] == 2
+
+
+def test_reconciliar_alta_respuesta_perdida_no_duplica(ledger):
+    """Recorrido completo: alta → respuesta perdida → reanudar → JQL encuentra el issue → se adopta.
+    En todo el recorrido solo hay UN `crear`."""
+    creados = 0
+    for _ in range(3):
+        plan = _alta_json(ledger, "--unidad", "T-01")
+        creados += len(_ops(plan, "crear"))
+        if plan["accion"] == "reconciliar":
+            _alta_json(ledger, "--unidad", "T-01", "--encontrados", "PROJ-90")
+    assert creados == 1
+    assert plan["accion"] == "existe" and plan["issueKey"] == "PROJ-90"
+
+
+def test_alta_confirmar_registra_la_clave_y_la_siguiente_alta_no_crea(ledger):
+    _alta_json(ledger, "--unidad", "T-01")
+    recibo = _alta_json(ledger, "--unidad", "T-01", "--issue", "PROJ-59", sub="alta-confirmar")
+    assert recibo["issueKey"] == "PROJ-59"
+    tarea = _estado_alta(ledger)["tasks"]["T-01"]
+    assert tarea["issueKey"] == "PROJ-59" and "alta" not in tarea
+    otra = _alta_json(ledger, "--unidad", "T-01")
+    assert otra["accion"] == "existe" and otra["ops"] == []
+    again = _alta_json(ledger, "--unidad", "T-01", "--issue", "PROJ-59", sub="alta-confirmar")
+    assert again["issueKey"] == "PROJ-59", "confirmar dos veces la misma clave es idempotente"
+    code, out, err = _alta(ledger, "--unidad", "T-01", "--issue", "PROJ-60", sub="alta-confirmar")
+    assert code == 2 and "PROJ-59" in out + err
+
+
+def test_alta_de_fase_usa_el_resumen_de_la_fase(tmp_path):
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "jira.json").write_text('{"enabled": true}', encoding="utf-8")
+    p = tmp_path / "tasks.md"
+    p.write_text(LEDGER.replace("## Fase única", "## Fase 1 — Salud del servicio"), encoding="utf-8")
+    plan = _alta_json(str(p), "--unidad", "fase-1")
+    [crear] = _ops(plan, "crear")
+    assert crear["summary"] == "Fase 1 · Salud del servicio"
+    assert _estado_alta(str(p))["tasks"]["fase-1"]["alta"]["estado"] == "pendiente"
+    code, out, err = _alta(str(p), "--unidad", "fase-9")
+    assert code == 2 and "fase-9" in out + err
+
+
+def test_alta_sin_poder_registrar_la_intencion_no_crea(ledger, tmp_path):
+    estado_dir = tmp_path / "estado-es-un-directorio"
+    estado_dir.mkdir()
+    code, out, err = _alta(ledger, "--unidad", "T-01", "--state", str(estado_dir))
+    assert code == 2, f"exit {code}\n{out}\n{err}"
+    assert '"crear"' not in out and "intención" in out + err
+
+
+def test_alta_con_estado_corrupto_no_crea_ni_lo_sobrescribe(ledger):
+    p = os.path.join(os.path.dirname(ledger), ".claude", "jira-state.json")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write("{roto")
+    code, out, err = _alta(ledger, "--unidad", "T-01")
+    assert code == 2 and "corrupto" in out + err and '"crear"' not in out
+    with open(p, encoding="utf-8") as f:
+        assert f.read() == "{roto"
+
+
+def test_reconciliar_alta_sin_intencion_pendiente_es_error_de_uso(ledger):
+    code, out, err = _alta(ledger, "--unidad", "T-01", "--encontrados", "PROJ-1")
+    assert code == 2 and "intención" in out + err
+    code, out, err = _alta(ledger, "--unidad", "T-01", "--issue", "PROJ-1", sub="alta-confirmar")
+    assert code == 2 and "intención" in out + err
+
+
+def test_alta_con_jira_desactivado_no_anota_intencion(ledger, tmp_path):
+    (tmp_path / ".claude" / "jira.json").write_text('{"enabled": false}', encoding="utf-8")
+    plan = _alta_json(ledger, "--unidad", "T-01")
+    assert plan["jira"] == "desactivado" and plan["ops"] == []
+    assert not (tmp_path / ".claude" / "jira-state.json").exists()
+
+
+def test_alta_de_tarea_inexistente_es_error_de_uso(ledger):
+    code, out, err = _alta(ledger, "--unidad", "T-99")
+    assert code == 2 and "T-99" in out + err
