@@ -2,7 +2,7 @@
 
 Fuente única del preámbulo con el que agentes, comandos, skills y sus referencias localizan el
 bundle activo (regla 5 de `docs/CONVENTIONS.md`). Cada receta lo copia en **una línea** y no lo
-vuelve a explicar: el porqué vive aquí. `tests/test_plugin_root_resolution.py` falla si una receta
+vuelve a explicar: el porqué vive aquí. Nunca una ruta fija del repo ni de la caché del plugin: siempre este preámbulo. `tests/test_plugin_root_resolution.py` falla si una receta
 de `agents/`, `commands/`, `skills/` o `agent-kits/` resuelve el kit sin este preámbulo.
 
 ```bash

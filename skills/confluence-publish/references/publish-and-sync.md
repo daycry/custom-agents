@@ -15,7 +15,7 @@ R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT"
    comparar con el manifiesto: es la política materializada en disco, y siempre tiene que reflejar
    el `docs/` de HOY.
    ```bash
-   [ -n "$SCOPE" ] && python3 "$SCOPE" --stage --root "$PWD"
+   if [ -n "$SCOPE" ]; then python3 "$SCOPE" --stage --root "$PWD"; else echo "aviso: SCOPE vacío (otra llamada de Bash): sustituye la ruta absoluta resuelta arriba" >&2; fi
    ```
    Si el script falla o no se encuentra, **degrada sin bloquear**: usa `publish.source = "docs"` y
    resuelve `include`/`exclude` en línea, como antes de D5. Con el staging activo,
@@ -86,7 +86,7 @@ Con `publish.staging: true`, tras regenerar `dashboard.md` (si tocaba) pero **an
 qué se crea/actualiza, regenera `docs/confluence/`:
 
 ```bash
-[ -n "$SCOPE" ] && python3 "$SCOPE" --stage --root "$PWD"
+if [ -n "$SCOPE" ]; then python3 "$SCOPE" --stage --root "$PWD"; else echo "aviso: SCOPE vacío (otra llamada de Bash): sustituye la ruta absoluta resuelta arriba" >&2; fi
 ```
 
 Así `dashboard.md` (si cambió) entra en el staging de esta misma pasada. Si el script falla o no
