@@ -727,11 +727,13 @@ def _gaps_pendientes_de_tarea(tasks_text, tid):
     propia limpia y un gap cruzado en OTRA sección del MISMO intento, el brief no lo mostraba). Si
     el kit no viaja completo, no inyecta gaps y lo avisa (plugin-audit-2 T-26: sin réplica local)."""
     ledger_lint = _ledger_lint_mod()
-    if ledger_lint is None or not hasattr(ledger_lint, "filas_pendientes_de_tarea"):
+    if ledger_lint is None or not hasattr(ledger_lint, "decision_revision"):
         _aviso_kit_parcial()
         return None
-    secciones = ledger_lint.secciones_revision(tasks_text)
-    intento, filas = ledger_lint.filas_pendientes_de_tarea(secciones, tid)
+    # T-14 (auditoria-astra): lector único; con un registro estructurado, los gaps salen de su
+    # JSON y lo superado por una revisión posterior completa de la tarea ya no se reinyecta.
+    decision = ledger_lint.decision_revision(ledger_lint.secciones_revision(tasks_text), tid)
+    intento, filas = decision["intento"], decision["pendientes"]
     if intento is None or not filas:
         return None
     filas = [{"grado": f["grado"], "gap": f["gap"], "correccion": f["correccion"],

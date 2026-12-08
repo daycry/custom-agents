@@ -8,6 +8,7 @@ de los revisores. Los scripts de traspaso aplican los estados en todos los perfi
 python3 "$SHAREDKIT/ledger-write.py" state docs/roadmap/<iniciativa>/tasks.md --task T-01 --state en-progreso --json
 python3 "$SHAREDKIT/ledger-write.py" red docs/roadmap/<iniciativa>/tasks.md --task T-01 --test tests/test_x.py::test_x --error "resultado observado" --date AAAA-MM-DD --json
 python3 "$SHAREDKIT/ledger-write.py" review docs/roadmap/<iniciativa>/tasks.md --tasks T-01,T-02 --attempt 1 --summary "Fase actual" --runtime codex --json
+python3 "$SHAREDKIT/ledger-write.py" record docs/roadmap/<iniciativa>/tasks.md --tasks T-01,T-02 --attempt 1 --input registro.json --json
 python3 "$SHAREDKIT/ledger-write.py" verdict docs/roadmap/<iniciativa>/tasks.md --tasks T-01,T-02 --attempt 1 --result gaps --gap-tasks T-02 --runtime codex --json
 python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.md --tasks T-01,T-02 --dry-run --json
 ```
@@ -26,9 +27,20 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   por tareas; no cambies sus IDs para reiniciar el contador. Tras el 3.º con gaps,
   «seguir» abre un ciclo nuevo solo con el OK del usuario citado:
   `review --attempt 4 --new-cycle-ok "<cita>"` (intentos 4-6; el 7 abre el último).
-- Completa la tabla de evidencia y llama a `verdict` sobre la misma cabecera.
-  `gaps` reabre los IDs con Critical/Important pendientes (de la tabla o de
-  `--gap-tasks`); `limpio` cierra con los criterios marcados y fecha `Cerrada`.
+- `record` escribe el registro estructurado de la revisión abierta. La entrada JSON
+  (`--input <fichero>` o `-`) trae `lentes` (`A`-`D`: `sin-hallazgos`, `hallazgos`,
+  `no-aplica` solo en C/D, `no-ejecutada` o `fallida`) y `hallazgos` (`grado`,
+  `tareas`, `origen`, `estado`, `gap`, `evidencia` y, opcionalmente, `correccion` y
+  `reclasificado_desde`). Un Critical/Important solo admite `pendiente` o `rebatido`:
+  su corrección la verifica el intento siguiente. El writer valida, calcula el
+  resultado por tarea (`limpia`, `con-hallazgos` o `indeterminada` si una lente no
+  corrió) y genera la tabla y los totales. Repetirlo antes del veredicto reemplaza la
+  región. Después del veredicto da `record_after_verdict`.
+- Llama a `verdict` sobre la misma cabecera. Con registro, `gaps` reabre exactamente
+  las tareas que no quedan limpias y `limpio` exige que ninguna quede indeterminada
+  (`review_indeterminate`). Sin registro se leen la tabla o `--gap-tasks`, como
+  antes. `limpio` cierra con los criterios marcados y la fecha `Cerrada`, y no cierra
+  una tarea con un gap bloqueante de otra sección (`blocking_gaps`).
   La columna `Tarea` admite IDs sueltos, con comillas invertidas o sufijo
   `-fixN`, y listas separadas por `,`, `;`, `+`, `&`, `y`, `/`, `→` o
   `–`. Los rangos con `..`, ` a `, `–` o `-` incluyen hasta 500 tareas,
@@ -43,11 +55,21 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   la cabecera y las filas reconocidas. Los tramos inversos y encadenados incluyen sus tareas
   intermedias. Por encima del tope se consultan los IDs existentes en el catálogo.
   Las decisiones usan las filas legibles y conservan los requisitos explícitos
-  de cada operación. Si el total numérico de Critical e Important en la cabecera
-  supera el número de filas legibles de esos grados, `ledger-lint.py` emite un
+  de cada operación. Si el total de Critical e Important de la cabecera (en cifras
+  o en palabras) supera las filas legibles de esos grados, `ledger-lint.py` emite un
   aviso con la línea. El aviso se omite si revisiones posteriores cubren todas
   las tareas afectadas con un veredicto legible o el marcador `**Veredicto del plugin**`.
   Un rechazo conserva el ledger byte a byte. Valida después con `ledger-lint.py`.
+- Writer, `ledger-lint`, `task-brief.py` y `jira-flow.py` comparten un lector único
+  (`decision_revision`, `ledger-lint.py --decisiones`). Una traza en prosa incompleta
+  deja la tarea `indeterminada`. Son trazas incompletas un recuento mayor que las
+  filas, una fila partida, un grado no reconocido, una sección sin veredicto legible
+  y un `gaps` o un fix sin revisión posterior. Esa tarea conserva su estado y no
+  admite aprobaciones nuevas. La despeja una revisión posterior completa o un
+  puntero archivado verificable con un intento mayor. Un grado reclasificado
+  (`X → Y`, `~~X~~ Y` o `Y (reclasificado desde X)`) cuenta como Y.
+  `ledger-lint.py --migracion-revisiones <tasks.md…>` compara en seco la aprobación
+  antigua con la nueva y sale con exit 1 si alguna tarea pasa a aprobada.
 - `usage-meter.py start/close` y `task-brief.py --dispatch` usan el mismo writer.
   `handoff` acepta el ledger y `--task`, o `--artifact` del medidor en el proyecto actual.
   Los inicios y cierres conservan tareas terminales. El inicio desde `en-revision`
@@ -61,9 +83,8 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   Si `usage-meter.py start` agota la espera del lock del medidor o falla al
   guardar, devuelve `marker_saved: false` con un aviso y el traspaso continúa.
 - `reconcile` aplica revisiones ya registradas sin fabricar un intento.
-  Las tareas sin veredicto histórico interpretable conservan su estado. Un gap
-  histórico que consta como corregido en un fix requiere una revisión posterior
-  de la misma tarea. Si hay un cierre, el writer registra `Cerrada`.
+  Solo cierra una tarea con la decisión `limpia`. Una tarea indeterminada o con un
+  gap anterior conserva su estado. Si hay un cierre, el writer registra `Cerrada`.
 - `--dry-run` calcula la salida y sus hashes sin crear estado ni escribir.
   `--expected-sha256 <hash>` rechaza una lectura obsoleta con exit3; tras ese
   conflicto, relee y revisa el cambio antes de preparar otra escritura.

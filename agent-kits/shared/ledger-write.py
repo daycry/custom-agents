@@ -31,7 +31,10 @@ ERROR_DETAILS = {
     "review_open": "La tarea tiene una revisión abierta sin veredicto.",
     "review_not_reopened": "La revisión de la tarea requiere un veredicto con gaps para reabrirla.",
     "summary_task_outside_tasks": "--summary solo admite IDs de tarea declarados en --tasks.",
+    "review_indeterminate": "La traza de revisión de la tarea está incompleta (indeterminada): hace falta una revisión posterior completa.",
+    "record_after_verdict": "El registro de una revisión con veredicto no se reescribe; abre el intento siguiente.",
 }
+RECORD_INPUT_MAX = 64 * 1024
 
 
 def load(name):
@@ -45,14 +48,14 @@ LINT, READER, STATE, REDACT = (load(name) for name in ("ledger-lint", "local-rea
 
 
 class WriteError(Exception):
-    def __init__(self, status, code=2):
-        self.status, self.code = status, code
+    def __init__(self, status, code=2, detail=None):
+        self.status, self.code, self.detail = status, code, detail
         super().__init__(status)
 
 
-def need(condition, status, code=2):
+def need(condition, status, code=2, detail=None):
     if not condition:
-        raise WriteError(status, code)
+        raise WriteError(status, code, detail)
 
 
 def guard(deadline):
@@ -193,12 +196,21 @@ def verdict(text, parsed, known, tasks, args):
     section = selected[0]
     need(all(latest.get(task) is section for task in tasks), "superseded_review", 1)
     blocked = LINT.blocking_tasks(section, tasks)
+    need("registro_error" not in section, "invalid_record", 1, section.get("registro_error", (0, ""))[1])
     supplied = args.gap_tasks.split(",") if args.gap_tasks else []
     need(len(supplied) == len(set(supplied)) and set(supplied) <= set(tasks), "invalid_gap_tasks")
+    record = section.get("registro")
+    if record is not None:
+        # T-14: with a structured record the gaps are the tasks it does not leave clean.
+        blocked = {task for task in tasks if task not in record["alcance"]
+                   or LINT.resultado_de_registro(record, task) != "limpia"} | blocked
     if args.result == "gaps":
         gaps = set(supplied) if supplied else blocked
         need(gaps and (not blocked or gaps == blocked), "invalid_gap_tasks", 1)
+        need(record is None or gaps == blocked, "invalid_gap_tasks", 1)
     else:
+        need(record is None or all(task in record["alcance"] and LINT.resultado_de_registro(record, task)
+                                   != "indeterminada" for task in tasks), "review_indeterminate", 1)
         need(not supplied and not blocked, "blocking_gaps", 1)
         gaps = set()
     marker = "**Veredicto del plugin**: " + args.result
@@ -218,14 +230,29 @@ def verdict(text, parsed, known, tasks, args):
         body_lines[placeholder] = marker + "\n"
         body = "".join(body_lines)
     changes = {task: "en-progreso" for task in gaps if known[task]["estado"] != "cancelado"}
+    text = text[:section["inicio"]] + body + text[section["fin"]:]
     if args.result == "limpio":
         changes = {task: "completado" for task in tasks if known[task]["estado"] != "cancelado"}
-    text = text[:section["inicio"]] + body + text[section["fin"]:]
+        # T-14: the single reader decides on the ledger as it will be written (marker included):
+        # a cross-phase blocking gap or an incomplete trace never closes a task.
+        decided = decide(text, args.path)
+        for task in changes:
+            result = decided(task)["resultado"]
+            need(result != "indeterminada", "review_indeterminate", 1)
+            need(result == "limpia", "blocking_gaps", 1)
     return set_states(text, parsed, changes, close=True)
 
 
-def reconcile(text, parsed, known, tasks):
+def decide(text, path):
+    """Single-reader decision for each task of `text` (archived pointers verified by SHA)."""
+    sections = LINT.secciones_revision(text)
+    archived = LINT.veredictos_archivados(text, LINT.leer_historial(path))
+    return lambda task: LINT.decision_revision(sections, task, archived)
+
+
+def reconcile(text, parsed, known, tasks, path):
     latest = LINT.latest_reviews(LINT.secciones_revision(text))
+    decided = decide(text, path)
     changes = {}
     for task in tasks:
         section = latest.get(task)
@@ -236,13 +263,84 @@ def reconcile(text, parsed, known, tasks):
             changes[task] = "en-progreso"
         elif status in ("abierta", "gaps"):
             changes[task] = "en-revision"
-        elif status == "historica" and LINT.unverified_fix(section, task):
-            continue
+        elif decided(task)["resultado"] != "limpia":
+            continue  # T-14: an indeterminate trace or an earlier gap keeps the current state
         elif known[task]["checked"] and not known[task]["unchecked"]:
             changes[task] = "completado"
         else:
             changes[task] = "en-revision"
     return set_states(text, parsed, changes, close=True)
+
+
+def load_record_input(source):
+    """JSON body of `record --input <file|->`, bounded and decoded as UTF-8."""
+    try:
+        if source == "-":
+            raw = sys.stdin.buffer.read(RECORD_INPUT_MAX + 1)
+        else:
+            with open(source, "rb") as handle:
+                raw = handle.read(RECORD_INPUT_MAX + 1)
+    except OSError:
+        raise WriteError("invalid_record_input") from None
+    need(len(raw) <= RECORD_INPUT_MAX, "record_budget")
+    try:
+        return json.loads(raw.decode("utf-8-sig"))
+    except (UnicodeError, ValueError, RecursionError):
+        raise WriteError("invalid_record_input") from None
+
+
+def record(text, known, tasks, args):
+    """T-14: write the structured review record and the table/totals generated from it in the
+    open section of this attempt. Re-recording before the verdict replaces the generated region."""
+    sections = LINT.secciones_revision(text)
+    selected = [s for s in sections if s["intento"] == args.attempt and s["ids_cabecera"] == set(tasks)]
+    need(len(selected) == 1, "review_not_found_or_ambiguous", 1)
+    section = selected[0]
+    need(not section.get("veredicto"), "record_after_verdict", 1)
+    need(section.get("abierta"), "review_not_open", 1)
+    if not hasattr(args, "record_data"):
+        # Read once: the writer prepares again under the lock if the ledger changed (stdin is gone).
+        args.record_data = load_record_input(args.input)
+    data = args.record_data
+    need(isinstance(data, dict) and {"lentes", "hallazgos"} <= set(data)
+         <= {"lentes", "hallazgos", "resultado"} and isinstance(data["hallazgos"], list),
+         "invalid_record", 1, "la entrada admite lentes, hallazgos y, opcionalmente, resultado")
+    findings = []
+    for n, finding in enumerate(data["hallazgos"], 1):
+        need(isinstance(finding, dict), "invalid_record", 1, f"hallazgo {n}: no es un objeto")
+        findings.append({"id": f"H{n}", "reclasificado_desde": None, "correccion": "",
+                         "evidencia": "", **finding})
+    entry = {"registro": "revision", "version": LINT.REGISTRO_VERSION,
+             "id": f"R{args.attempt}:{','.join(tasks)}", "intento": args.attempt,
+             "alcance": list(tasks), "lentes": data["lentes"], "hallazgos": findings, "resultado": {}}
+    try:
+        entry["resultado"] = {task: LINT.resultado_de_registro(entry, task) for task in tasks}
+    except (KeyError, TypeError, AttributeError):
+        pass  # malformed lenses or findings: the validator names the problem
+    reason = LINT.validar_registro(entry, args.attempt, set(known))
+    need(reason is None, "invalid_record", 1, reason)
+    need(data.get("resultado", entry["resultado"]) == entry["resultado"], "invalid_record", 1,
+         "resultado distinto del derivado de lentes y hallazgos")
+    for finding in findings:
+        for key in ("gap", "correccion", "evidencia"):
+            if finding[key]:
+                single_line(finding[key], LINT._REGISTRO_TEXTO_MAX)
+    for cells in LINT.registro_filas(entry):
+        need(LINT.split_fila_md("| " + " | ".join(cells) + " |") == cells, "invalid_text", 2,
+             "una celda contiene `|` fuera de código o comillas invertidas desparejadas")
+    block = LINT.render_registro(entry)
+    region = LINT.registro_region(text, section)
+    if region is not None:
+        return text[:region[0]] + block + text[region[1]:]
+    body = text[section["inicio"]:section["fin"]]
+    lines = _source_lines(body)
+    clean = LINT.sin_vallas(body).split("\n")
+    placeholder = next(i for i, line in enumerate(clean) if line == LINT._OPEN_REVIEW)
+    lines[placeholder] = lines[placeholder].rstrip("\n") + "\n\n" + block
+    body = "".join(lines)
+    if section["fin"] < len(text) and not body.endswith("\n\n"):
+        body += "\n"
+    return text[:section["inicio"]] + body + text[section["fin"]:]
 
 
 def handoff_current(text, args):
@@ -294,7 +392,9 @@ def transform(text, parsed, args):
     if args.operation == "verdict":
         return verdict(text, parsed, known, tasks, args)
     if args.operation == "reconcile":
-        return reconcile(text, parsed, known, tasks)
+        return reconcile(text, parsed, known, tasks, args.path)
+    if args.operation == "record":
+        return record(text, known, tasks, args)
     summary = single_line(args.summary, 512)
     need(LINT.ids_de_tarea(summary) <= set(tasks), "summary_task_outside_tasks")
     # H-24: each review CYCLE has three attempts. «Seguir» after the third opens the next cycle
@@ -383,7 +483,7 @@ def _emit(path, before, after, args):
     runtime = args.runtime or os.environ.get("CUSTOM_AGENTS_RUNTIME")
     if runtime not in RUNTIMES:
         runtime = "unknown"
-    role = "reviewer" if args.operation in ("review", "verdict") else (
+    role = "reviewer" if args.operation in ("review", "record", "verdict") else (
         "implementer" if args.operation == "handoff" else "orchestrator")
     activity = load("agent-activity-store")
     return activity.record_task_transitions(project, path.parent.name, changed, runtime=runtime,
@@ -506,7 +606,7 @@ def measurement_handoff(artifact, state, runtime):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     subs = parser.add_subparsers(dest="operation", required=True)
-    for name in ("state", "handoff", "red", "review", "verdict", "reconcile"):
+    for name in ("state", "handoff", "red", "review", "record", "verdict", "reconcile"):
         sub = subs.add_parser(name)
         sub.add_argument("path", nargs="?" if name == "handoff" else None,
                          help="existing canonical tasks.md")
@@ -515,11 +615,11 @@ def main(argv=None):
         sub.add_argument("--json", action="store_true")
         sub.add_argument("--runtime", choices=sorted(RUNTIMES))
         sub.set_defaults(source="ledger-write")
-        if name in ("review", "verdict", "reconcile"):
+        if name in ("review", "record", "verdict", "reconcile"):
             sub.add_argument("--tasks", required=True, help="comma-separated task ids")
         else:
             sub.add_argument("--task", required=name != "handoff")
-        if name in ("review", "verdict"):
+        if name in ("review", "record", "verdict"):
             sub.add_argument("--attempt", type=int, choices=range(1, 10), metavar="1-9", required=True)
         if name == "review":
             sub.add_argument("--new-cycle-ok", help="user's OK quoted when attempt 4 or 7 opens a new cycle")
@@ -530,6 +630,9 @@ def main(argv=None):
             sub.add_argument("--artifact", help="usage-meter artifact key in the current project")
             sub.add_argument("--state", choices=("en-progreso", "en-revision"), required=True)
             sub.add_argument("--source", choices=("usage-meter", "task-brief"), required=True)
+        elif name == "record":
+            sub.add_argument("--input", required=True,
+                             help="JSON with lentes and hallazgos (file, or - for stdin)")
         elif name == "verdict":
             sub.add_argument("--result", choices=("gaps", "limpio"), required=True)
             sub.add_argument("--gap-tasks", help="comma-separated affected task ids")
@@ -547,7 +650,9 @@ def main(argv=None):
         row, code = write(args), 0
     except WriteError as error:
         row, code = {"schema_version": 1, "status": error.status}, error.code
-        if error.status in ERROR_DETAILS:
+        if error.detail:
+            row["message"] = error.detail
+        elif error.status in ERROR_DETAILS:
             row["message"] = ERROR_DETAILS[error.status]
     except (OSError, UnicodeError, ValueError):
         row, code = {"schema_version": 1, "status": "unavailable"}, 2

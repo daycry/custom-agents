@@ -1406,13 +1406,20 @@ def test_aprobado_sobre_el_ledger_real_de_knowledge_services_concede_done(tmp_pa
     (d / ".claude").mkdir()
     (d / ".claude" / "jira.json").write_text('{"enabled": true}', encoding="utf-8")
 
-    for tarea in ("T-04", "T-10"):
+    for tarea in ("T-05", "T-08"):
         plan = _plan_json("--ledger", str(ledger), "--event", "aprobado", "--actor", "orquestador",
                           "--task", tarea, "--qa-verde", "--json")
         tipos = [o["tipo"] for o in plan["ops"]]
         assert "transicion" in tipos, f"{tarea}: {plan}"
         transicion = next(o for o in plan["ops"] if o["tipo"] == "transicion")
         assert transicion["objetivo_logico"] == "done"
+    # auditoria-astra T-14: T-04 y T-10 cierran su último intento con un Important «corregido …
+    # (T-NN-fixN)» que ninguna revisión posterior verificó. El writer (`reconcile`) ya no las
+    # cerraba; con el lector único, Jira tampoco concede un Done nuevo (traza indeterminada).
+    for tarea in ("T-04", "T-10"):
+        code, out, err = _run("--ledger", str(ledger), "--event", "aprobado", "--actor", "orquestador",
+                              "--task", tarea, "--qa-verde")
+        assert code == 2 and "correccion en un fix sin revision posterior" in err, (tarea, err)
 
 
 def test_gaps_sobre_el_ledger_real_de_knowledge_services_por_intento(tmp_path):

@@ -920,3 +920,19 @@ def test_indeterminada_por_fila_partida():
     text = text.replace("| a.py:1 |", "\n| a.py:1 |")
     lint = load_script(KIT / "ledger-lint.py")
     assert api(lint, "decision_revision")(lint.secciones_revision(text), "T-01")["resultado"] == "indeterminada"
+
+
+def test_registro_estructurado_por_stdin_y_json_anidado_no_rompe_lectores(ledger, tmp_path):
+    tasks = ("--tasks", "T-01,T-02", "--attempt", "1")
+    assert writer(ledger, "review", *tasks, "--summary", "Fixture").returncode == 0
+    entrada = open(registro_entrada(tmp_path), encoding="utf-8").read()
+    result = subprocess.run([sys.executable, str(KIT / "ledger-write.py"), "record", str(ledger), *tasks,
+                             "--input", "-", "--json"], input=entrada, cwd=ledger.parents[3],
+                            capture_output=True, encoding="utf-8", timeout=15)
+    assert result.returncode == 0 and json.loads(result.stdout)["changed"] is True, result.stdout + result.stderr
+    lint = load_script(KIT / "ledger-lint.py")
+    nested = source(ledger).replace(source(ledger).split("```revision-registro\n")[1].split("\n```")[0],
+                                    "[" * 30000 + "]" * 30000)
+    section = lint.secciones_revision(nested)[0]
+    assert "registro_error" in section
+    assert lint.decision_revision([section], "T-01")["resultado"] == "indeterminada"

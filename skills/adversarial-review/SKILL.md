@@ -140,13 +140,15 @@ de la skill que lee el agente `reviewer`. Aplica también a la fusión.
   escenario y veredicto (`corregido` · `descartado (rebatido)` · `deuda aceptada` · `pendiente`),
   y qué lentes corrieron (A+B, o A+B+C/D con sus motivos).
 - **Con ledger, además:** sección **`## Revisión de dos lentes — intento N: …`** al final de
-  `tasks.md` (tabla `# · Grado · Gap · Tarea · Corrección · Evidencia`; ver
-  `docs/roadmap/2026-09-02-deterministic-guardrails/tasks.md` como referencia de formato).
+  `tasks.md`. Las lentes y los gaps fusionados se registran con `ledger-write.py record`
+  (JSON con `lentes` A-D y `hallazgos`): escribe el registro estructurado y genera de él la
+  tabla `# · Grado · Gap · Tarea · Corrección · Evidencia` y los totales. La decisión por
+  tarea (`limpia`, `con-hallazgos`, `indeterminada`) sale de ese registro, no de la cabecera.
   Al cerrar el bucle sin gaps pendientes, la revisión queda como evidencia para Curator;
   **no** promueve estados de memoria ni aprueba candidatos. Con gaps tras el 3.º intento,
   conserva la evidencia y las propuestas pendientes sin alterar el legado.
-  Tras completar la tabla, ejecuta `ledger-write.py verdict` con los mismos IDs e intento y
-  `--result gaps` (IDs con Critical/Important pendientes en `--gap-tasks`) o `--result limpio`.
+  Tras el registro, ejecuta `ledger-write.py verdict` con los mismos IDs e intento y
+  `--result gaps` (las tareas que el registro no deja limpias) o `--result limpio`.
   Usa el mismo `--runtime` de la apertura. El writer aplica los estados y comprueba
   los criterios antes del cierre. Conserva `ledger-lint.py` exit 0. Si el writer no está
   disponible, informa del traspaso pendiente según `agent-kits/shared/ledger-write.md`.
