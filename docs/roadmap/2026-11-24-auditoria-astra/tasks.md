@@ -786,14 +786,14 @@ RED: `skills/jira-sync/scripts/test_jira_flow.py -k "con_bom or documenta_los_ca
 
 - **Descripción**: Dos sesiones sobre tareas distintas del mismo checkout comparten ventana en `usage-meter.py` y ambas se imputan los eventos de las dos, publicándose como `medido`. En Codex (`:825-880`) se leen todos los `nearby` del mismo `cwd` y `CODEX_THREAD_ID` solo fuerza a incluir el activo; OpenCode (`:883-915`) suma todas las sesiones del directorio; `_procedencia` (`:1105-1113`) nunca marca `parcial` con varias sesiones. Con `CODEX_THREAD_ID` debe contar solo esa sesión (y sus subagentes); si hay varias sesiones sin identidad, atribuir por proyecto y marcar la cobertura como parcial, también para OpenCode. El residuo de sesiones antiguas reanudadas (#16) ya lo corrigió `plugin-audit-2` T-40.
 - **Changelog**: La medición de tokens ya no atribuye a una tarea los eventos de otra sesión simultánea y avisa cuando solo puede atribuir por proyecto.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 1.08h · real —
+- **Tiempo IA (ejec.)**: est. 1.08h · real 0.25h (medido: 51k tok de salida, 81k de caché creada, 2,80 €, clave `2026-11-24-auditoria-astra/T-11`, 18 min de reloj; `tokens_atribucion: agente`, 1 transcript de subagente — medido ya con la atribución de esta tarea: excluye al implementer paralelo de T-09 y al orquestador)
 - **Supervisión**: est. 0.27h (≈25 % IA) · real —
 - **Previsión IA**: 550k in / 80k out tok · 3.5 €
 - **Dependencias**: T-12
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/usage-meter.py` (líneas 684-915, 1105-1113), `agent-kits/shared/test_usage_meter.py`, `agent-kits/shared/test_usage_meter_runtimes.py`, `agent-kits/shared/test_usage_meter_task_states.py`, `docs/agents/CONTRACTS.md` (arista E7)
+- **Archivos**: `agent-kits/shared/usage-meter.py` (líneas 684-915, 1105-1113), `agent-kits/shared/test_usage_meter.py`, `agent-kits/shared/test_usage_meter_runtimes.py`, `agent-kits/shared/test_usage_meter_task_states.py`, `docs/agents/CONTRACTS.md` (arista E7), `docs/observability.md`, `docs/en/observability.md` (nota: añadidos en la implementación; el párrafo de procedencia y cobertura describe `tokens_cobertura` y ahora `tokens_atribucion`)
 - **Runtimes**: La arista E7 cubre Claude (transcript), Codex (`CODEX_THREAD_ID`) y OpenCode: un test por runtime con dos sesiones solapadas; sin identidad de sesión, cobertura `parcial`.
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_usage_meter_runtimes.py -k "sesiones_simultaneas"` → `passed` (rojo antes: la suma de las dos ventanas duplica los eventos solapados)
@@ -802,21 +802,37 @@ RED: `skills/jira-sync/scripts/test_jira_flow.py -k "con_bom or documenta_los_ca
 
 **Criterios de aceptación**
 
-- [ ] Con `CODEX_THREAD_ID` la ventana incluye solo los eventos de esa sesión y sus subagentes.
-- [ ] Con varias sesiones y sin identidad, el resultado declara `tokens_cobertura: parcial` y atribución por proyecto, y no se publica como `completa`.
-- [ ] El mismo criterio vale para OpenCode (test).
-- [ ] La degradación no bloquea el ciclo (`fuente: estimado` con aviso).
+- [x] Con `CODEX_THREAD_ID` la ventana incluye solo los eventos de esa sesión y sus subagentes.
+- [x] Con varias sesiones y sin identidad, el resultado declara `tokens_cobertura: parcial` y atribución por proyecto, y no se publica como `completa`.
+- [x] El mismo criterio vale para OpenCode (test).
+- [x] La degradación no bloquea el ciclo (`fuente: estimado` con aviso).
 
 **Subtareas**
 
-- [ ] RED: dos sesiones solapadas en el mismo directorio (Codex y OpenCode)
-- [ ] Vincular la ventana a la sesión
-- [ ] Cobertura parcial en `_procedencia` y aviso
-- [ ] Test por runtime
+- [x] RED: dos sesiones solapadas en el mismo directorio (Codex y OpenCode)
+- [x] Vincular la ventana a la sesión
+- [x] Cobertura parcial en `_procedencia` y aviso
+- [x] Test por runtime
 
 **Notas**: Grado reajustado: Minor (auditoría: Important).
+- Decisión (identidad): `start` guarda en el marcador `sesion` = `CLAUDE_CODE_SESSION_ID` (Claude) o `CODEX_THREAD_ID` (Codex), validada `[A-Za-z0-9][A-Za-z0-9_-]{0,127}`; `close` usa la del marcador y, si falta (marcador anterior), la del entorno. Nueva clave plana `tokens_atribucion` (`agente` · `sesion` · `proyecto`; `null` sin medida) y `tokens_cobertura: parcial` cuando la atribución es ambigua.
+- Decisión (Codex): cada rollout aporta `(sesión, padre)`: `session_meta.payload.id` (o el UUID del nombre) y `source.subagent.thread_spawn.parent_thread_id`; se guardan en el cursor para no reabrir ficheros sin cambios (un cursor antiguo sin `sesion` se relee una vez). Con identidad localizada cuentan el hilo y sus descendientes (cualquier profundidad); identidad no localizada → atribución por proyecto y `parcial`; sin identidad, más de un árbol de sesiones con uso en la ventana → `parcial`. Formato de `thread_spawn` tomado del protocolo de Codex sin poder contrastarlo con un rollout real (prohibido leer los del usuario): si no aparece, el subagente cuenta como sesión aparte (con identidad se excluye; sin ella, `parcial`).
+- Decisión (OpenCode): no hay identidad de sesión en el entorno; se agrupa por `session_v2.parent_id` (o `parentID`) si la columna existe y, si no, cada sesión es su árbol. Más de un árbol → `parcial` con aviso.
+- Decisión (Claude, el caso de esta iniciativa): el dueño de la ventana es el transcript con un `tool_use` de shell (`input.command`, nunca el `prompt` de un Agent) que ejecuta `usage-meter … start … --artefacto <clave>` (clave exacta, no prefijo), con la marca de tiempo más cercana antes de `inicio + 60 s`; se busca en los 256 KiB previos al offset y en la ventana. Dueño subagente → solo su transcript (`agente`); dueño la sesión principal → su carpeta entera (`sesion`, el lote del orquestador). Sin dueño: la sesión declarada (`sesion`, `parcial` si dos subagentes con uso se solapan en el tiempo) o el proyecto (`parcial` con dos sesiones). La clave escrita como variable (`--artefacto "$K"`) no se reconoce: degrada a sesión/proyecto con su cobertura real.
+- Tests ajustados: `test_resumed_sessions` (el «sibling» pasa a ser subagente del hilo: con o sin `CODEX_THREAD_ID` sigue `completa`), `test_cold_history_warns_and_includes_thread` (con identidad solo cuenta el hilo: `respuestas == 1`, `parcial` por el histórico sin índice) y `test_procedencia_medida_completa_con_subagente_y_tarifa` (el subagente vive bajo la carpeta de SU sesión, como en Claude Code). Fixture autouse en `test_usage_meter.py` y `delenv` en el de runtimes: la identidad del runtime que lanza pytest no filtra los transcripts sintéticos. `test_codex_sesiones_simultaneas_idle_thread_degrades_to_estimate` se añadió en el GREEN (criterio 4).
+
+- **Evidencia** (RED `fa0f942`, GREEN `9b94fd0`, 2026-12-08, Windows, salida real de la `Verificación`; datos solo sintéticos con HOME y transcripts de `tmp_path`):
+  - `python -m pytest -q agent-kits/shared/test_usage_meter_runtimes.py -k "sesiones_simultaneas"` → `15 passed, 20 deselected` (en RED: `14 failed`, todos por `AssertionError`).
+  - `python -m pytest -q -n 2 agent-kits/shared/test_usage_meter.py agent-kits/shared/test_usage_meter_runtimes.py agent-kits/shared/test_usage_meter_task_states.py` → `138 passed`.
+  - `python agent-kits/shared/usage-meter.py --help` → exit 0.
+  - Suites vecinas (`-n 2`): `test_implementer_core`, `test_console_encoding`, `test_worklog`, `test_dashboard`, `test_doctor`, `test_progress_report`, `test_ledger_write_transitions`, `test_context_footprint`, `test_source_snapshot` → `1283 passed, 2 skipped`.
+  - `python scripts/lint_plugin.py` → `0 errores · 16 avisos` (los mismos); `scope-check.py --base b22dcba` → exit 0.
+  - Medición real de esta tarea con el código nuevo: `tokens_atribucion: agente`, `transcripts_leidos: 1` (antes, el mismo cierre habría sumado los transcripts del orquestador y del implementer paralelo de T-09).
 
 ---
+
+
+RED: `agent-kits/shared/test_usage_meter_runtimes.py -k sesiones_simultaneas (commit fa0f942)` falló con AssertionError: 14 failed (Codex con CODEX_THREAD_ID suma la sesion ajena: entrada 5123 != 123; OpenCode y Claude sin identidad dan completa en vez de parcial y no emiten tokens_atribucion; el subagente paralelo cuenta 61100 en vez de 100) · 2026-12-08.
 
 ## Fase 5 — Resolución de kits
 
