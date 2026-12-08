@@ -8,13 +8,15 @@ cuanto el plugin hace su trabajo: `roadmap-sync` cambia el `estado`, `ledger-arc
 Qué detecta (análisis estático; Python por AST, `.mjs` por un léxico de cadenas y llamadas):
   · un literal que nombra una carpeta REAL de `docs/roadmap/` (clave = el slug), salvo si la RUTA que
     forma (`a / b`, `join(…)`, `Path(…)`, f-string) parte de un temporal (`tmp_path`, `tempfile`, `tmpdir()`
-    o una variable que solo se asigna desde uno): ahí el nombre es solo una carpeta del fixture. Que la
+    o una variable que, en SU ámbito, solo se vincula desde uno; un parámetro no lo es salvo los fixtures
+    `tmp_path`/`tmpdir`/`tmp_path_factory`): ahí el nombre es solo una carpeta del fixture. Que la
     línea nombre un temporal no exime: `shutil.copy(ROOT / "docs/roadmap/<slug>/…", tmp_path / …)` lee
     el original;
   · un literal que es la raíz del roadmap (`roadmap`, `docs/roadmap`) anclado a la raíz del repo
-    (`ROOT`, `HERE`, `KIT`, `parents[…]`, `__file__`; en `.mjs`, `root`, `__dirname`, `import.meta`) o
-    pasado como ruta relativa suelta (`--root docs/roadmap`, `readdirSync('docs/roadmap')` con `cwd` en
-    el repo) (clave `*`: el test recorre el corpus vivo).
+    (`ROOT`, `HERE`, `KIT`, `parents[…]`, `__file__`, o una variable o un parámetro al que llega una de
+    ellas; en `.mjs`, `root`, `__dirname`, `import.meta`) o pasado como ruta relativa suelta
+    (`--root docs/roadmap`, `readdirSync('docs/roadmap')` con `cwd` en el repo) (clave `*`: el test
+    recorre el corpus vivo).
 Los docstrings y los comentarios no cuentan: citar una iniciativa como origen de un caso es trazabilidad.
 
 Lista blanca: cada entrada se justifica en su línea y se revisa; una entrada que ya no detecta nada falla
@@ -77,6 +79,9 @@ LISTA_BLANCA = {
         "corpus: el archivado es idempotente sobre cada ledger vivo",
     ("agent-kits/shared/test_progress_report.py", "*"):
         "corpus: el informe de progreso lee todos los ledgers vivos sin desconocidos",
+    ("agent-kits/shared/test_task_brief.py", "*"):
+        "corpus: el brief cubre las tareas de todos los ledgers vivos, con y sin `design.md` (la raíz llega "
+        "por `raiz = parents[2]`, que el detector ve desde el fix2)",
     ("agent-kits/shared/test_retro_gate.py", "*"):
         "corpus: cada `retro.md` vivo cumple el formato de la puerta de retro",
     ("skills/changelog-sync/scripts/test_changelog_sync.py", "*"):
@@ -126,44 +131,283 @@ def _expresion_de_ruta(nodo, padres):
             return nodo
 
 
-def _nombres(expresion):
-    """Los identificadores de la expresión (variables, atributos y llamadas), sin cadenas ni comentarios:
-    un `tmp` dentro de una ruta o detrás de un `#` no convierte la ruta en temporal."""
-    return [n.id if isinstance(n, ast.Name) else n.attr
-            for n in ast.walk(expresion) if isinstance(n, (ast.Name, ast.Attribute))]
+FIXTURES_TEMPORALES = frozenset({"tmp_path", "tmpdir", "tmp_path_factory"})
+_COMPRENSIONES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
 
-def _es_temporal(expresion, temporales):
-    """¿La ruta parte de un temporal? Por el nombre (`tmp_path`, `tempfile.mkdtemp()`) o por una variable
-    temporal; un atributo (`os.path`) no es esa variable aunque se llame igual."""
-    return any(ANCLA_TEMPORAL.search(n) for n in _nombres(expresion)) or any(
-        isinstance(n, ast.Name) and n.id in temporales for n in ast.walk(expresion))
+class _Ambito:
+    """Un ámbito de Python (módulo, función o lambda, clase o comprensión) y sus vinculaciones:
+    nombre → [(clase, expresión)]. Clases: `valor` (`=`, anotada, `with … as`, `:=`), `elemento` (`for`,
+    comprensión), `aumentada`, `parametro`, `nombre` (`import`, `def`, `class`: temporal si el nombre lo
+    dice) y `nunca` (`except … as`, captura de `match`)."""
+
+    def __init__(self, padre=None, tipo="modulo"):
+        self.padre, self.tipo = padre, tipo
+        self.vinculos, self.temporales, self.raices = {}, set(), set()
+        self.globales, self.nolocales = set(), set()
+
+    def vincular(self, nombre, clase, expresion=None):
+        self.vinculos.setdefault(nombre, []).append((clase, expresion))
+
+    def resolver(self, nombre):
+        """El ámbito donde vive `nombre` visto desde aquí (reglas de Python: una clase no es visible desde
+        las funciones que contiene), o None si no se vincula en el fichero."""
+        if nombre in self.globales:
+            raiz = self
+            while raiz.padre:
+                raiz = raiz.padre
+            return raiz if nombre in raiz.vinculos else None
+        ambito, propio = self, True
+        while ambito:
+            if (propio or ambito.tipo != "clase") and nombre in ambito.vinculos:
+                return ambito
+            ambito, propio = ambito.padre, False
+        return None
 
 
-def _variables_temporales(arbol):
-    """Variables que SOLO se asignan desde un temporal (`proj = tmp_path / "p"`): la ruta construida
-    sobre ellas también lo es. Una que en algún sitio se asigna desde otra cosa no cuenta."""
-    asignaciones = {}
-    for nodo in ast.walk(arbol):
-        if isinstance(nodo, ast.Assign) and len(nodo.targets) == 1 and isinstance(nodo.targets[0], ast.Name):
-            asignaciones.setdefault(nodo.targets[0].id, []).append(nodo.value)
-    temporales = set()
-    for _vuelta in range(4):          # cadenas cortas: `proj = tmp_path / "p"; d = proj / "x"`
-        nuevas = {nombre for nombre, valores in asignaciones.items()
-                  if all(_es_temporal(v, temporales) for v in valores)}
-        if nuevas <= temporales:
-            break
-        temporales |= nuevas
-    return temporales
+class _TemporalesPy:
+    """Qué rutas parten de un temporal, POR ÁMBITO (revisión intento 2, fila 1): un nombre es temporal en
+    su ámbito solo si TODAS sus vinculaciones ahí vienen de un temporal. Un parámetro nunca lo es, salvo
+    los fixtures de pytest `tmp_path`, `tmpdir` y `tmp_path_factory`; un nombre que el fichero no vincula
+    (`tempfile`, `tmp_path` de un ámbito exterior inexistente) lo es si su nombre lo dice.
+
+    Con el mismo recorrido sabe qué rutas parten de la RAÍZ del repo: un nombre que la nombra (`ROOT`,
+    `__file__`) o una variable con ALGUNA vinculación anclada a ella; un parámetro, si alguna llamada del
+    fichero le pasa una ruta anclada (`def _todos(repo)` llamado con `_todos(ROOT)`, no con `tmp_path`)."""
+
+    def __init__(self, arbol):
+        self.raiz = _Ambito()
+        self.ambitos, self.ambito_de = [self.raiz], {}
+        self.funciones, self.llamadas = {}, {}
+        self._visitar(arbol, self.raiz)
+        self._reubicar_declaraciones()
+        self._punto_fijo()
+        self._punto_fijo_raices()
+
+    def es_raiz(self, expresion):
+        """¿La expresión parte de la raíz del repo? Un atributo cuenta por su nombre (`self.ROOT`)."""
+        for n in ast.walk(expresion):
+            if isinstance(n, ast.Attribute) and ANCLA_RAIZ.search(n.attr):
+                return True
+            if isinstance(n, ast.Name):
+                ambito = self.ambito_de.get(id(n), self.raiz).resolver(n.id)
+                if ANCLA_RAIZ.search(n.id) or ambito is not None and n.id in ambito.raices:
+                    return True
+        return False
+
+    def _punto_fijo_raices(self):
+        cambio = True
+        while cambio:
+            cambio = False
+            for ambito in self.ambitos:
+                for nombre, fuentes in ambito.vinculos.items():
+                    if nombre not in ambito.raices and any(self._fuente_raiz(ambito, nombre, c, e) for c, e in fuentes):
+                        ambito.raices.add(nombre)
+                        cambio = True
+
+    def _fuente_raiz(self, ambito, nombre, clase, expresion):
+        if clase == "parametro":
+            return any(self.es_raiz(argumento) for argumento in self._argumentos(ambito, nombre))
+        return clase not in ("nombre", "nunca") and self.es_raiz(expresion)
+
+    def _argumentos(self, interior, parametro):
+        """Lo que las llamadas del fichero pasan a `parametro` de la función cuyo cuerpo es `interior`:
+        por posición o por nombre; un método llamado como `x.metodo(…)` no cuenta su `self`."""
+        if id(interior) not in self.funciones:
+            return                                   # una lambda: sin nombre al que llamar
+        nombre, argumentos = self.funciones[id(interior)]
+        posicionales = [a.arg for a in (*argumentos.posonlyargs, *argumentos.args)]
+        for llamada in self.llamadas.get(nombre, ()):
+            desfase = 1 if isinstance(llamada.func, ast.Attribute) and interior.padre.tipo == "clase" else 0
+            i = posicionales.index(parametro) - desfase if parametro in posicionales else -1
+            if 0 <= i < len(llamada.args) and not any(isinstance(a, ast.Starred) for a in llamada.args[:i + 1]):
+                yield llamada.args[i]
+            yield from (k.value for k in llamada.keywords if k.arg == parametro)
+
+    # ---- consulta
+    def es_temporal(self, expresion):
+        """¿La expresión parte de un temporal? Un atributo (`tempfile.mkdtemp`, `self.tmp`) cuenta por su
+        nombre; una variable, por sus vinculaciones en el ámbito donde se resuelve."""
+        for n in ast.walk(expresion):
+            if isinstance(n, ast.Attribute) and ANCLA_TEMPORAL.search(n.attr):
+                return True
+            if isinstance(n, ast.Name) and self._nombre_temporal(n):
+                return True
+        return False
+
+    def _nombre_temporal(self, nodo):
+        ambito = self.ambito_de.get(id(nodo), self.raiz).resolver(nodo.id)
+        return bool(ANCLA_TEMPORAL.search(nodo.id)) if ambito is None else nodo.id in ambito.temporales
+
+    # ---- punto fijo (mínimo: una cadena `proj = tmp_path / "p"; d = proj / "x"` se resuelve sin ciclos)
+    def _punto_fijo(self):
+        cambio = True
+        while cambio:
+            cambio = False
+            for ambito in self.ambitos:
+                for nombre, fuentes in ambito.vinculos.items():
+                    if nombre not in ambito.temporales and self._todas_temporales(nombre, fuentes):
+                        ambito.temporales.add(nombre)
+                        cambio = True
+
+    def _todas_temporales(self, nombre, fuentes):
+        votos = [v for v in (self._fuente_temporal(nombre, c, e) for c, e in fuentes) if v is not None]
+        return bool(votos) and all(votos)
+
+    def _fuente_temporal(self, nombre, clase, expresion):
+        """True/False por vinculación; None = neutra (`d /= "q"` conserva lo que ya era `d`)."""
+        if clase == "parametro":
+            return nombre in FIXTURES_TEMPORALES
+        if clase == "nombre":
+            return bool(ANCLA_TEMPORAL.search(nombre))
+        if clase == "nunca":
+            return False
+        if clase == "aumentada":
+            sin_variables = not any(isinstance(n, ast.Name) for n in ast.walk(expresion))
+            return None if sin_variables else self.es_temporal(expresion)
+        if clase == "elemento" and isinstance(expresion, (ast.Tuple, ast.List, ast.Set)):
+            elementos = [e.value if isinstance(e, ast.Starred) else e for e in expresion.elts]
+            return bool(elementos) and all(self._valor_temporal(e) for e in elementos)
+        return self._valor_temporal(expresion)
+
+    def _valor_temporal(self, expresion):
+        """Un valor alternativo (`a if c else b`, `a or b`) es temporal solo si lo son todas sus ramas."""
+        if isinstance(expresion, ast.IfExp):
+            return self._valor_temporal(expresion.body) and self._valor_temporal(expresion.orelse)
+        if isinstance(expresion, ast.BoolOp):
+            return all(self._valor_temporal(v) for v in expresion.values)
+        return self.es_temporal(expresion)
+
+    # ---- recorrido
+    def _nuevo(self, padre, tipo):
+        ambito = _Ambito(padre, tipo)
+        self.ambitos.append(ambito)
+        return ambito
+
+    def _vincular(self, objetivo, valor, ambito, clase):
+        if isinstance(objetivo, ast.Name):
+            ambito.vincular(objetivo.id, clase, valor)
+        elif isinstance(objetivo, ast.Starred):
+            self._vincular(objetivo.value, valor, ambito, clase)
+        elif isinstance(objetivo, (ast.Tuple, ast.List)):
+            emparejable = clase == "valor" and isinstance(valor, (ast.Tuple, ast.List)) \
+                and len(valor.elts) == len(objetivo.elts) \
+                and not any(isinstance(e, ast.Starred) for e in valor.elts + objetivo.elts)
+            for i, elemento in enumerate(objetivo.elts):
+                self._vincular(elemento, valor.elts[i] if emparejable else valor, ambito, clase)
+
+    def _visitar(self, nodo, ambito):
+        if isinstance(nodo, ast.Call):
+            llamado = nodo.func.attr if isinstance(nodo.func, ast.Attribute) else getattr(nodo.func, "id", None)
+            self.llamadas.setdefault(llamado, []).append(nodo)
+        if isinstance(nodo, ast.Name):
+            self.ambito_de[id(nodo)] = ambito
+            return
+        if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            return self._funcion(nodo, ambito)
+        if isinstance(nodo, ast.ClassDef):
+            return self._clase(nodo, ambito)
+        if isinstance(nodo, _COMPRENSIONES):
+            return self._comprension(nodo, ambito)
+        self._vinculaciones(nodo, ambito)
+        for hijo in ast.iter_child_nodes(nodo):
+            self._visitar(hijo, ambito)
+
+    def _vinculaciones(self, nodo, ambito):
+        """Las vinculaciones que hace una sentencia o expresión sin abrir ámbito nuevo."""
+        if isinstance(nodo, ast.Assign):
+            for objetivo in nodo.targets:
+                self._vincular(objetivo, nodo.value, ambito, "valor")
+        elif isinstance(nodo, ast.AnnAssign) and nodo.value is not None:
+            self._vincular(nodo.target, nodo.value, ambito, "valor")
+        elif isinstance(nodo, ast.AugAssign):
+            self._vincular(nodo.target, nodo.value, ambito, "aumentada")
+        elif isinstance(nodo, ast.NamedExpr):
+            destino = ambito
+            while destino.tipo == "comprension":   # `:=` en una comprensión vincula en el ámbito que la contiene
+                destino = destino.padre
+            self._vincular(nodo.target, nodo.value, destino, "valor")
+        elif isinstance(nodo, (ast.For, ast.AsyncFor)):
+            self._vincular(nodo.target, nodo.iter, ambito, "elemento")
+        elif isinstance(nodo, (ast.With, ast.AsyncWith)):
+            for item in nodo.items:
+                if item.optional_vars is not None:
+                    self._vincular(item.optional_vars, item.context_expr, ambito, "valor")
+        elif isinstance(nodo, ast.ExceptHandler) and nodo.name:
+            ambito.vincular(nodo.name, "nunca")
+        elif isinstance(nodo, (ast.Import, ast.ImportFrom)):
+            for alias in nodo.names:
+                if alias.name != "*":
+                    ambito.vincular((alias.asname or alias.name).split(".")[0], "nombre")
+        elif isinstance(nodo, ast.Global):
+            ambito.globales.update(nodo.names)
+        elif isinstance(nodo, ast.Nonlocal):
+            ambito.nolocales.update(nodo.names)
+        elif isinstance(nodo, (ast.MatchAs, ast.MatchStar)) and nodo.name:
+            ambito.vincular(nodo.name, "nunca")
+        elif isinstance(nodo, ast.MatchMapping) and nodo.rest:
+            ambito.vincular(nodo.rest, "nunca")
+
+    def _funcion(self, nodo, ambito):
+        """Decoradores, valores por defecto y anotaciones se evalúan fuera; parámetros y cuerpo, dentro."""
+        argumentos = nodo.args
+        fuera = list(argumentos.defaults) + [d for d in argumentos.kw_defaults if d is not None]
+        parametros = [a for a in (*argumentos.posonlyargs, *argumentos.args, *argumentos.kwonlyargs,
+                                  argumentos.vararg, argumentos.kwarg) if a is not None]
+        fuera += [a.annotation for a in parametros if a.annotation is not None]
+        if not isinstance(nodo, ast.Lambda):
+            ambito.vincular(nodo.name, "nombre")
+            fuera += nodo.decorator_list + ([nodo.returns] if nodo.returns else [])
+        for expresion in fuera:
+            self._visitar(expresion, ambito)
+        interior = self._nuevo(ambito, "funcion")
+        if not isinstance(nodo, ast.Lambda):
+            self.funciones[id(interior)] = (nodo.name, argumentos)
+        for parametro in parametros:
+            interior.vincular(parametro.arg, "parametro")
+        for sentencia in (nodo.body if isinstance(nodo.body, list) else [nodo.body]):
+            self._visitar(sentencia, interior)
+
+    def _clase(self, nodo, ambito):
+        ambito.vincular(nodo.name, "nombre")
+        for expresion in (*nodo.decorator_list, *nodo.bases, *nodo.keywords):
+            self._visitar(expresion, ambito)
+        interior = self._nuevo(ambito, "clase")
+        for sentencia in nodo.body:
+            self._visitar(sentencia, interior)
+
+    def _comprension(self, nodo, ambito):
+        """El primer iterable se evalúa fuera; destinos, filtros y el resto, en el ámbito de la comprensión."""
+        self._visitar(nodo.generators[0].iter, ambito)
+        interior = self._nuevo(ambito, "comprension")
+        for i, generador in enumerate(nodo.generators):
+            if i:
+                self._visitar(generador.iter, interior)
+            self._vincular(generador.target, generador.iter, interior, "elemento")
+            for parte in (generador.target, *generador.ifs):
+                self._visitar(parte, interior)
+        for parte in ((nodo.key, nodo.value) if isinstance(nodo, ast.DictComp) else (nodo.elt,)):
+            self._visitar(parte, interior)
+
+    def _reubicar_declaraciones(self):
+        """`global x`/`nonlocal x`: las vinculaciones de `x` en esa función son del ámbito al que apunta."""
+        for ambito in self.ambitos:
+            for nombre in (ambito.globales | ambito.nolocales) & ambito.vinculos.keys():
+                fuentes = ambito.vinculos.pop(nombre)
+                destino = self.raiz if nombre in ambito.globales else ambito.padre
+                while nombre in ambito.nolocales and destino.padre and (
+                        destino.tipo == "clase" or nombre not in destino.vinculos):
+                    destino = destino.padre
+                destino.vinculos.setdefault(nombre, []).extend(fuentes)
 
 
-def _raiz_viva(nodo, expresion, padres):
+def _raiz_viva(nodo, expresion, padres, rutas):
     """El literal `roadmap`/`docs/roadmap` apunta al roadmap del repo: anclado a su raíz, o como argumento
     `--root docs/roadmap` relativo al `cwd` del repo. Comparado, parametrizado o como trozo de otra cadena
     no es una lectura."""
     if expresion is not nodo:
         texto = ast.unparse(expresion)
-        anclada = any(ANCLA_RAIZ.search(n) for n in _nombres(expresion)) or "parents[" in texto
+        anclada = rutas.es_raiz(expresion) or "parents[" in texto
         return anclada and "fixtures" not in texto
     padre = padres.get(nodo)
     hermanos = padre.elts if isinstance(padre, (ast.List, ast.Tuple)) else \
@@ -180,7 +424,7 @@ def acoplamientos_py(fuente, reales):
     intento 1, gap 3): en `shutil.copy(ROOT / "docs/roadmap/<slug>/tasks.md", tmp_path / …)` la ruta del
     literal es la del repo aunque la línea nombre un temporal, y un `# tmp` detrás no cuenta."""
     arbol = ast.parse(fuente)
-    docs, padres, temporales = _docstrings(arbol), _padres(arbol), _variables_temporales(arbol)
+    docs, padres, temporales = _docstrings(arbol), _padres(arbol), _TemporalesPy(arbol)
     hallados = []
     for nodo in ast.walk(arbol):
         if not (isinstance(nodo, ast.Constant) and isinstance(nodo.value, str)) or id(nodo) in docs:
@@ -191,10 +435,10 @@ def acoplamientos_py(fuente, reales):
         if not (slugs or raiz):
             continue
         expresion = _expresion_de_ruta(nodo, padres)
-        if _es_temporal(expresion, temporales):
+        if temporales.es_temporal(expresion):
             continue
         hallados.extend((nodo.lineno, slug) for slug in slugs)
-        if raiz and _raiz_viva(nodo, expresion, padres):
+        if raiz and _raiz_viva(nodo, expresion, padres, temporales):
             hallados.append((nodo.lineno, "*"))
     return sorted(set(hallados))
 
@@ -205,8 +449,13 @@ ANCLA_RAIZ_JS = re.compile(r"\b(?:ROOT|REPO\w*|repo\w*|root|HERE|KIT|__dirname)\
 FUNCIONES_RUTA_JS = ("join", "resolve")
 LECTURAS_JS = ("readdirSync", "readFileSync", "existsSync", "statSync", "cpSync", "opendirSync", "globSync",
                "readdir", "readFile", "opendir", "glob")
-DECLARACION_JS = re.compile(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([^;\n]*)")
 IDENTIFICADOR_JS = re.compile(r"[A-Za-z_$][\w$]*")
+PALABRAS_JS = frozenset({"if", "for", "while", "switch", "catch", "function", "return", "typeof", "await",
+                         "new", "do", "else", "try", "with", "yield", "delete", "void", "in", "of", "async",
+                         "const", "let", "var", "class", "instanceof"})
+DECLARACION_JS = re.compile(r"\b(?:const|let|var)\s+(?:([A-Za-z_$][\w$]*)|([{\[]))")
+ASIGNACION_JS = re.compile(r"(?<![\w$.])([A-Za-z_$][\w$]*)\s*(\+=|\|\|=|\?\?=|&&=|=(?![=>]))")
+PARAMETROS_JS = re.compile(r"(?<![\w$.])(function\b\s*\*?\s*[\w$]*|catch|[A-Za-z_$][\w$]*)\s*\(")
 
 
 def _sin_comentarios_js(fuente):
@@ -269,6 +518,276 @@ def _funcion(llamada):
     return llamada[0].rsplit(".", 1)[-1] if llamada else ""
 
 
+def _enmascarar_codigo_js(codigo):
+    """El código (ya sin comentarios) con el contenido de cada cadena en blanco y los saltos intactos: mismas
+    posiciones, sin los paréntesis, llaves ni identificadores de dentro de las cadenas."""
+    out, cadena, i, n = list(codigo), None, 0, len(codigo)
+    while i < n:
+        c = codigo[i]
+        if not cadena:
+            cadena = c if c in "'\"`" else None
+        elif c == cadena or c == "\n" and cadena != "`":
+            cadena = None
+        elif c != "\n":
+            out[i] = " "
+            if c == "\\" and i + 1 < n and codigo[i + 1] != "\n":
+                out[i + 1] = " "
+                i += 1
+        i += 1
+    return "".join(out)
+
+
+def _pareja(texto, i, paso=1):
+    """Índice del cierre que empareja la apertura `texto[i]` (`paso=-1`: la apertura de un cierre); el
+    borde del texto si no empareja."""
+    abre, cierra = ("([{", ")]}") if paso == 1 else (")]}", "([{")
+    nivel, j = 0, i
+    while 0 <= j < len(texto):
+        if texto[j] in abre:
+            nivel += 1
+        elif texto[j] in cierra:
+            nivel -= 1
+            if not nivel:
+                return j
+        j += paso
+    return j
+
+
+def _fin_expresion(texto, i):
+    """Fin de la expresión que empieza en `i`: `;` o `,` al nivel 0, un cierre que baja del nivel 0 o un
+    salto de línea al nivel 0 cuando ya hubo contenido."""
+    nivel, contenido = 0, False
+    for j in range(i, len(texto)):
+        c = texto[j]
+        if c in "([{":
+            nivel += 1
+        elif c in ")]}":
+            if not nivel:
+                return j
+            nivel -= 1
+        elif not nivel and (c in ";," or c == "\n" and contenido):
+            return j
+        contenido = contenido or not c.isspace()
+    return len(texto)
+
+
+def _partes(texto, inicio, fin, separador):
+    """[(inicio, fin)] de los trozos de `texto[inicio:fin]` separados por `separador` al nivel 0."""
+    partes, nivel, desde = [], 0, inicio
+    for j in range(inicio, fin):
+        c = texto[j]
+        nivel += (c in "([{") - (c in ")]}")
+        if not nivel and texto.startswith(separador, j):
+            if separador == "?" and (texto[j + 1:j + 2] in ("?", ".") or texto[j - 1:j] == "?"):
+                continue                                   # `??` y `?.` no son el ternario
+            partes.append((desde, j))
+            desde = j + len(separador)
+    return partes + [(desde, fin)]
+
+
+class _AmbitoJs:
+    def __init__(self, inicio, fin):
+        self.inicio, self.fin = inicio, fin
+        self.vinculos, self.temporales = {}, set()
+
+
+class _TemporalesJs:
+    """El criterio de `_TemporalesPy` sobre un `.mjs`, léxico y POR ÁMBITO (revisión intento 2, fila 1): el
+    módulo, cada bloque `{…}`, cada `for` (cabecera y cuerpo) y el cuerpo sin llaves de una flecha. Un
+    nombre es temporal en su ámbito solo si TODAS sus vinculaciones ahí (`const/let/var`, `=`, `+=`,
+    `for … of`) vienen de un temporal; un parámetro (`function`, flecha, método), un `catch (e)` o un
+    `for … in` nunca lo es. Un nombre que el fichero no vincula (`tmpdir`, `mkdtempSync`) lo es si su
+    nombre lo dice. Límites: `var` se trata como de bloque y una declaración con varios declaradores solo
+    ve el primero."""
+
+    def __init__(self, codigo):
+        self.texto = texto = _enmascarar_codigo_js(codigo)
+        self.ambitos, self.bloque, self.excluidos, self.declarados = [_AmbitoJs(0, len(texto) + 1)], {}, [], set()
+        self.por_nombre = {}
+        pila = []
+        for i, c in enumerate(texto):
+            if c == "{":
+                pila.append(i)
+            elif c == "}" and pila:
+                self._ambito(pila.pop(), i + 1)
+        for inicio in pila:
+            self._ambito(inicio, len(texto))
+        self._parametros()
+        self._bucles()
+        self._declaraciones()
+        self._asignaciones()
+        self._punto_fijo()
+
+    # ---- consulta
+    def es_temporal(self, inicio, fin):
+        """¿El tramo `[inicio, fin)` del código parte de un temporal? Una propiedad (`os.tmpdir`) cuenta
+        por su nombre; una variable, por sus vinculaciones en el ámbito donde se resuelve."""
+        for m in IDENTIFICADOR_JS.finditer(self.texto, inicio, fin):
+            nombre = m.group()
+            if nombre in PALABRAS_JS:
+                continue
+            if m.start() and self.texto[m.start() - 1] == ".":
+                if ANCLA_TEMPORAL.search(nombre):
+                    return True
+                continue
+            ambito = self._resolver(nombre, m.start())
+            if ANCLA_TEMPORAL.search(nombre) if ambito is None else nombre in ambito.temporales:
+                return True
+        return False
+
+    def _resolver(self, nombre, posicion):
+        candidatos = [a for a in self.por_nombre.get(nombre, ()) if a.inicio <= posicion < a.fin]
+        return min(candidatos, key=lambda a: a.fin - a.inicio, default=None)
+
+    def _vincular(self, ambito, nombre, vinculo):
+        if nombre not in ambito.vinculos:
+            self.por_nombre.setdefault(nombre, []).append(ambito)
+        ambito.vinculos.setdefault(nombre, []).append(vinculo)
+
+    def _interior(self, posicion):
+        return min((a for a in self.ambitos if a.inicio <= posicion < a.fin), key=lambda a: a.fin - a.inicio)
+
+    def _valor_temporal(self, inicio, fin):
+        """Un valor alternativo (`a || b`, `a ?? b`, `c ? a : b`) es temporal solo si lo son sus ramas."""
+        for separador in ("||", "??"):
+            ramas = _partes(self.texto, inicio, fin, separador)
+            if len(ramas) > 1:
+                return all(self._valor_temporal(a, b) for a, b in ramas)
+        condicion = _partes(self.texto, inicio, fin, "?")
+        if len(condicion) > 1:
+            ramas = _partes(self.texto, condicion[1][0], fin, ":")
+            if len(ramas) > 1:
+                return all(self._valor_temporal(a, b) for a, b in ramas)
+        return self.es_temporal(inicio, fin)
+
+    def _fuente_temporal(self, clase, inicio, fin):
+        """True/False por vinculación; None = neutra (`dir += '/x'` conserva lo que ya era `dir`)."""
+        if clase in ("parametro", "nunca"):
+            return False
+        if clase == "aumentada" and not IDENTIFICADOR_JS.search(self.texto, inicio, fin):
+            return None
+        tramo = self.texto[inicio:fin]
+        if clase == "elemento" and tramo.strip().startswith("[") and tramo.strip().endswith("]"):
+            abre = inicio + tramo.index("[")
+            elementos = [(a, b) for a, b in _partes(self.texto, abre + 1, _pareja(self.texto, abre), ",")
+                         if self.texto[a:b].strip()]
+            return bool(elementos) and all(self._valor_temporal(a, b) for a, b in elementos)
+        return self._valor_temporal(inicio, fin)
+
+    def _punto_fijo(self):
+        cambio = True
+        while cambio:
+            cambio = False
+            for ambito in self.ambitos:
+                for nombre, fuentes in ambito.vinculos.items():
+                    if nombre in ambito.temporales:
+                        continue
+                    votos = [v for v in (self._fuente_temporal(*f) for f in fuentes) if v is not None]
+                    if votos and all(votos):
+                        ambito.temporales.add(nombre)
+                        cambio = True
+
+    # ---- vinculaciones
+    def _ambito(self, inicio, fin):
+        ambito = _AmbitoJs(inicio, fin)
+        self.ambitos.append(ambito)
+        if self.texto[inicio:inicio + 1] == "{":
+            self.bloque[inicio] = ambito
+        return ambito
+
+    def _siguiente(self, posicion):
+        while posicion < len(self.texto) and self.texto[posicion].isspace():
+            posicion += 1
+        return posicion
+
+    def _cuerpo(self, posicion):
+        """El ámbito del cuerpo que empieza en `posicion`: su bloque `{…}` o, sin llaves, la expresión."""
+        posicion = self._siguiente(posicion)
+        return self.bloque.get(posicion) or self._ambito(posicion, _fin_expresion(self.texto, posicion))
+
+    def _vincular_parametros(self, apertura, cierre, ambito, clase):
+        """Los nombres que vincula `(…)`: sin valores por defecto ni claves de un patrón `{clave: nombre}`."""
+        self.excluidos.append((apertura, cierre))
+        for a, b in _partes(self.texto, apertura + 1, cierre, ","):
+            patron_fin = _partes(self.texto, a, b, "=")[0][1]
+            for m in IDENTIFICADOR_JS.finditer(self.texto, a, patron_fin):
+                if self.texto[m.end():patron_fin].lstrip()[:1] != ":" and m.group() not in PALABRAS_JS:
+                    self._vincular(ambito, m.group(), (clase, 0, 0))
+
+    def _parametros(self):
+        """`function f(…) {`, un método `nombre(…) {`, `catch (e) {` y las flechas `(…) =>`/`x =>`."""
+        texto = self.texto
+        for m in PARAMETROS_JS.finditer(texto):
+            if m.group(1) in PALABRAS_JS and m.group(1) != "catch":
+                continue
+            apertura = m.end() - 1
+            cierre = _pareja(texto, apertura)
+            cuerpo = self.bloque.get(self._siguiente(cierre + 1))
+            if cuerpo is not None:
+                self._vincular_parametros(apertura, cierre, cuerpo, "nunca" if m.group(1) == "catch" else "parametro")
+        for m in re.finditer(r"=>", texto):
+            antes = m.start() - 1
+            while antes >= 0 and texto[antes].isspace():
+                antes -= 1
+            cuerpo = self._cuerpo(m.end())
+            if antes >= 0 and texto[antes] == ")":
+                self._vincular_parametros(_pareja(texto, antes, -1), antes, cuerpo, "parametro")
+            else:
+                desde = antes
+                while desde >= 0 and (texto[desde].isalnum() or texto[desde] in "_$"):
+                    desde -= 1
+                nombre = texto[desde + 1:antes + 1]
+                if IDENTIFICADOR_JS.fullmatch(nombre) and nombre not in PALABRAS_JS:
+                    self._vincular(cuerpo, nombre, ("parametro", 0, 0))
+
+    def _bucles(self):
+        """`for (const x of e) …`: `x` vive en la cabecera y el cuerpo del `for`, vinculada a los elementos
+        de `e`; con `in` recorre claves (nunca temporal)."""
+        texto = self.texto
+        for m in re.finditer(r"(?<![\w$.])for\s*(?:await\s*)?\(", texto):
+            apertura = m.end() - 1
+            cierre = _pareja(texto, apertura)
+            ambito = self._ambito(m.start(), self._cuerpo(cierre + 1).fin)
+            cabecera = re.compile(r"\(\s*(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*)\s+(of|in)\b").match(
+                texto, apertura, cierre)
+            if cabecera:
+                self._vincular(ambito, cabecera.group(1),
+                              ("elemento" if cabecera.group(2) == "of" else "nunca", cabecera.end(), cierre))
+                self.declarados.add(cabecera.start(1))
+
+    def _declaraciones(self):
+        """`const/let/var nombre = valor` (o un patrón `{a, b}`/`[a, b]`) en su bloque más interior."""
+        texto = self.texto
+        for m in DECLARACION_JS.finditer(texto):
+            if m.group(1):
+                nombres, fin_patron = [(m.group(1), m.start(1))], m.end(1)
+            else:
+                fin_patron = _pareja(texto, m.start(2)) + 1
+                nombres = [(i.group(), i.start()) for i in IDENTIFICADOR_JS.finditer(texto, m.start(2), fin_patron)
+                           if texto[i.end():fin_patron].lstrip()[:1] != ":"]
+                self.excluidos.append((m.start(2), fin_patron))     # sus `a = 1` son valores por defecto
+            igual = re.compile(r"\s*=(?![=>])").match(texto, fin_patron)
+            if not igual:
+                continue                       # `for (const x of …)` lo vincula `_bucles`
+            fin = _fin_expresion(texto, igual.end())
+            ambito = self._interior(m.start())
+            for nombre, posicion in nombres:
+                self.declarados.add(posicion)
+                self._vincular(ambito, nombre, ("valor", igual.end(), fin))
+
+    def _asignaciones(self):
+        """`nombre = valor` y `nombre += valor` fuera de una declaración o de una lista de parámetros: se
+        suman a las vinculaciones del ámbito donde `nombre` se resuelve (el módulo si no se declara)."""
+        texto = self.texto
+        for m in ASIGNACION_JS.finditer(texto):
+            if m.start(1) in self.declarados or m.group(1) in PALABRAS_JS \
+                    or any(a < m.start() < c for a, c in self.excluidos):
+                continue
+            ambito = self._resolver(m.group(1), m.start()) or self.ambitos[0]
+            self._vincular(ambito, m.group(1),
+                          ("valor" if m.group(2) == "=" else "aumentada", m.end(), _fin_expresion(texto, m.end())))
+
+
 def acoplamientos_js(fuente, reales):
     """[(línea, clave)] de un fuente `.mjs`, fuera de comentarios: literales que nombran un slug real y la
     raíz del roadmap del repo (`join(root, 'docs', 'roadmap')`, `readdirSync('docs/roadmap')`).
@@ -276,19 +795,13 @@ def acoplamientos_js(fuente, reales):
     Como en Python, la exención por temporal mira la ruta que forma el literal (las llamadas `join(…)` o
     `resolve(…)` que lo envuelven), no la línea: `cpSync(join(root, …, '<slug>'), join(tmpdir(), …))` lee
     el original. Una variable que solo se declara desde un temporal (`const dir = mkdtempSync(…)`) es
-    temporal. Límite: una ruta partida en varias líneas solo se ve en la línea del literal."""
+    temporal en su ámbito (`_TemporalesJs`). Límite: una ruta partida en varias líneas solo se ve en la
+    línea del literal."""
     codigo = _sin_comentarios_js(fuente)
-    declaraciones = {}
-    for nombre, valor in DECLARACION_JS.findall(codigo):
-        declaraciones.setdefault(nombre, []).append(_enmascarar_js(valor))
-    temporales = {nombre for nombre, valores in declaraciones.items()
-                  if all(any(ANCLA_TEMPORAL.search(t) for t in IDENTIFICADOR_JS.findall(v)) for v in valores)}
-
-    def es_temporal(ruta):
-        return any(ANCLA_TEMPORAL.search(t) or t in temporales for t in IDENTIFICADOR_JS.findall(ruta))
-
-    hallados = []
-    for n, linea in enumerate(codigo.splitlines(), 1):
+    temporales = _TemporalesJs(codigo)
+    hallados, desplazamiento = [], 0
+    for n, linea in enumerate(codigo.split("\n"), 1):
+        inicio_linea, desplazamiento = desplazamiento, desplazamiento + len(linea) + 1
         enmascarada = _enmascarar_js(linea)
         for m in LITERAL_JS.finditer(linea):
             valor = m.group(2).replace("\\\\", "/")
@@ -302,7 +815,7 @@ def acoplamientos_js(fuente, reales):
                 ini, fin = llamada[1], llamada[2]
                 llamada = _llamada_que_contiene(enmascarada, ini, fin)
             ruta = enmascarada[ini:fin]
-            if es_temporal(ruta):
+            if temporales.es_temporal(inicio_linea + ini, inicio_linea + fin):
                 continue
             hallados.extend((n, slug) for slug in slugs)
             if not raiz or valor == "roadmap" and not re.search(r"""(['"`])docs\1\s*,\s*$""", linea[:m.start()]):
