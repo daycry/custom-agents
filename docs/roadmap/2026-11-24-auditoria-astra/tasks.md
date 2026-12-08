@@ -47,11 +47,11 @@ changelog: Fixed
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 0 — Tests desacoplados de ledgers y planes reales | 1 | 1 | 100.0% | 0 / 12h | 0 / 2.91h | 0 / 0.73h | 0 / 1700k |
 | Fase 1 — Puertas que aprueban lo que no deben | 2 | 3 | 66.7% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
-| Fase 2 — Alcance y rendimiento de la consola | 1 | 2 | 50.0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
+| Fase 2 — Alcance y rendimiento de la consola | 2 | 2 | 100.0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
 | Fase 3 — Pérdida de datos y privacidad | 0 | 2 | 0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
 | Fase 4 — Idempotencia, publicación y resto de Minor | 0 | 5 | 0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
 | Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
-| **TOTAL** | **4** | **14** | **28.6%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
+| **TOTAL** | **5** | **14** | **35.7%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
 > Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
 
@@ -260,7 +260,7 @@ RED: `agent-kits/shared/test_ledger_write_transitions.py -k "cero_en_palabras or
 
 - **Descripción**: `ledger-write.py verdict` (`:187-224`) cierra una revisión como limpia con solo las casillas marcadas: tras `review` la sección dice «Pendiente de revisión; sin veredicto.» y `verdict --result limpio` da exit 0 con la tarea en `completado`; `test_verdict_clean_is_all_or_nothing_and_updates_summary` (`test_ledger_write_transitions.py:74`) incluso espera ese cierre. **Diseño común con T-14:** la evidencia de las lentes que exige `verdict` limpio ES el registro estructurado de T-14 (lentes que corrieron y su resultado por tarea); `verdict` rechaza el cierre si el registro falta, está incompleto o deja la tarea indeterminada. Además, una tarea reabierta conserva la `Cerrada` de su primer cierre porque solo se escribe si `cerrada is None` (`ledger-write.py:170-172`): la fecha debe ser la del cierre vigente.
 - **Changelog**: Una revisión sin resultados de las lentes ya no cierra tareas, y la fecha de cierre refleja el último cierre.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.18h · real —
 - **Supervisión**: est. 0.29h (≈25 % IA) · real —
@@ -299,7 +299,7 @@ RED: `agent-kits/shared/test_ledger_write_transitions.py -k "cero_en_palabras or
 
 ## Fase 2 — Alcance y rendimiento de la consola
 
-**Estado**: en-progreso · **Estimado**: 14h · **Real**: — · **Coste est.**: 709.38 € · **Tokens est.**: 1710k
+**Estado**: completado · **Estimado**: 14h · **Real**: — · **Coste est.**: 709.38 € · **Tokens est.**: 1710k
 
 ### T-06 — scope-check: renombrados, rutas con espacios y presupuesto de llaves (hallazgos 7, 14 y 17)
 
@@ -352,7 +352,8 @@ RED: `agent-kits/shared/test_scope_check.py -k 'renombrado_origen or ruta_con_es
 
 - **Descripción**: La vista de detalle de la consola sondea cada 2 s (`control-center.js:327-331`, `console-plans.js:121`) y cada respuesta de `plan`/`task` llama a `DATA.plan`/`DATA.tarea` sin caché (`console_service.py:42-50`), así que vuelve a leer y proyectar el ledger completo (167-296 ms; 8-15 % de un núcleo por pestaña, con 200 KiB). Hay que cachear plan y tarea por firma del ledger, tomando como modelo la caché por firma de `panel_data.py:1790-1806` (`firma_ledger` en `:459`, `_vista` en `:441`), y responder a los sondeos sin cambios con una validación barata.
 - **Changelog**: La consola deja de releer el ledger entero en cada sondeo y consume mucha menos CPU con varias pestañas abiertas.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 7h · real —
 - **Tiempo IA (ejec.)**: est. 1.37h · real 0.53h (medido: 75k tok de salida, 207k de caché creada, 5,77 €, clave `2026-11-24-auditoria-astra/T-08`; ventana compartida con otros agentes en paralelo, cota superior: hallazgo 9, T-11)
 - **Supervisión**: est. 0.34h (≈25 % IA) · real —
@@ -401,6 +402,8 @@ RED: `tests/test_panel_console_perf.py -k "cache_por_firma or sondeo_sin_cambios
 ## Fase 3 — Pérdida de datos y privacidad
 
 **Estado**: borrador · **Estimado**: 14h · **Real**: — · **Coste est.**: 710.86 € · **Tokens est.**: 1950k
+
+RED: `tests/test_panel_console_perf.py -k "error_transitorio or cambio_mientras"` falló con 2 AssertionError en b4fd4e3 · 2026-12-08 (fix1 del orquestador, revisión intento 1, gaps B-1 y B-2; GREEN `97d3c4e`: suites de consola y panel, 166 passed).
 
 ### T-03 — Instalador: escritura atómica sin pérdida de datos y desinstalación de OpenCode (hallazgos 3, 10, 11 y 12)
 
@@ -812,3 +815,35 @@ Ningún escritor de decisiones queda fuera del lector único. La copia de `jira-
 | 1 | Minor | Regresión del fix1 que falla cerrado: el cero escrito («Important: cero», «Critical: ninguno», «Important: none») y el markdown tras `Grado:` («**Important:** 1») dejaban la tarea `indeterminada` (B) | T-14 | corregido (orquestador, 2026-12-08; RED `0152b58`, GREEN `ef83807`) | `agent-kits/shared/ledger-lint.py:774,824` |
 | 2 | Minor | «a» contaba uno también como preposición castellana («subido de Minor a Important») y dejaba la tarea `indeterminada`; falla cerrado (B) | T-14 | corregido (orquestador, 2026-12-08; RED `0152b58`, GREEN `ef83807`): «a»/«an» solo cuentan al inicio de una cláusula | `agent-kits/shared/ledger-lint.py:762` |
 | 3 | Minor | «dos críticos» y «un crítico» fallaban abierto: con solo filas Minor la tarea salía `limpia` y Jira daba Done (B) | T-14 | corregido (orquestador, 2026-12-08; RED `0152b58`, GREEN `ef83807`): `Cr[ií]tic[oa]s?` declara Critical | `agent-kits/shared/ledger-lint.py:774` |
+
+## Revisión de dos lentes — intento 1: Fase 2 (T-08) — consola: caché por firma del ledger (T-08)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-08"],"hallazgos":[{"correccion":"b4fd4e3/97d3c4e","estado":"corregido","evidencia":"docs/PLUGIN-PANEL.md:5","gap":"la doc decia que el sondeo no relee el ledger; lo lee para el hash","grado":"Minor","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-08"]},{"correccion":"b4fd4e3/97d3c4e","estado":"corregido","evidencia":"skills/plugin-panel/scripts/console_service.py:93","gap":"un error transitorio de lectura quedaba en cache hasta 60 s","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-08"]},{"correccion":"b4fd4e3/97d3c4e","estado":"corregido","evidencia":"skills/plugin-panel/scripts/console_service.py:88-94","gap":"proyeccion de un contenido intermedio guardada con la firma anterior","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-08"]}],"id":"R1:T-08","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-08":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"sin superficie de seguridad: cache local de respuestas ya saneadas"},"D":{"marcada":true,"motivo":"tarea de rendimiento (criterio del orquestador)"},"rango":"b22dcba..c897f3d"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | la doc decia que el sondeo no relee el ledger; lo lee para el hash (A) | T-08 | corregido: b4fd4e3/97d3c4e | docs/PLUGIN-PANEL.md:5 |
+| 2 | Minor | un error transitorio de lectura quedaba en cache hasta 60 s (B) | T-08 | corregido: b4fd4e3/97d3c4e | skills/plugin-panel/scripts/console_service.py:93 |
+| 3 | Minor | proyeccion de un contenido intermedio guardada con la firma anterior (B) | T-08 | corregido: b4fd4e3/97d3c4e | skills/plugin-panel/scripts/console_service.py:88-94 |
+
+Selección (`review-lens-select`, `b22dcba..c897f3d`): C no marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-08 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B+D (Opus, contexto fresco, en un solo agente) sobre `73a21b4`, `b236a51` y `c897f3d`. D se lanza porque la tarea es de rendimiento.
+- **Lente A:** C1-C4 ✓, con un test por criterio, la Verificación y la línea `RED:` en el ledger. No toca interop.
+- **Lente B:** un ledger borrado, sustituido por un directorio o con bytes inválidos nunca sirve la entrada vieja. Un rename atómico con el mismo tamaño y mtime invalida la entrada. 8 hilos × 4000 operaciones no dan errores. No se cruzan workspaces ni iniciativas. Se respetan los topes. Un acierto sale igual de saneado que una respuesta fresca.
+- **Lente D, sin gaps:** el sondeo con un ledger de 250 KB pasa de 131-185 ms a 11-23 ms (de un 6,4-8,8 % a un 0,6-1,1 % de un núcleo). El hash cuesta 0,22 ms, el 1,8 % de la firma.
+
+Resultado: 0 Critical, 0 Important, 3 Minor, los tres corregidos por el orquestador.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | La documentación decía que un sondeo sin cambios «no vuelve a leer ni proyectar el ledger»; sí lo lee entero, para el hash (A) | T-08 | corregido (orquestador, 2026-12-08; RED `b4fd4e3`, GREEN `97d3c4e`): PLUGIN-PANEL ES/EN corregido | `docs/PLUGIN-PANEL.md:5`, `docs/en/PLUGIN-PANEL.md:5` |
+| 2 | Minor | Un error transitorio de la proyección (`sin_lectura` por un bloqueo de antivirus u OneDrive, con firma válida) quedaba guardado hasta 60 s; antes de T-08 se recuperaba en el sondeo siguiente (B) | T-08 | corregido (orquestador, 2026-12-08; RED `b4fd4e3`, GREEN `97d3c4e`): los estados transitorios no se guardan | `skills/plugin-panel/scripts/console_service.py:93` |
+| 3 | Minor | La firma solo se tomaba antes de proyectar: con A→B→A y el mismo `mtime_ns`, la proyección de B quedaba guardada con la firma de A (B) | T-08 | corregido (orquestador, 2026-12-08; RED `b4fd4e3`, GREEN `97d3c4e`): se guarda solo si la firma sigue igual tras proyectar | `skills/plugin-panel/scripts/console_service.py:88-94` |
