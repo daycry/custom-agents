@@ -673,7 +673,8 @@ def taller(tmp_path_factory):
     (w / "api.json").write_text(json.dumps(
         {"openapi": "3.0.3", "info": {"title": "Demo", "version": "1.0.0"}, "paths": {}}), encoding="utf-8")
     (w / "results.json").write_text(json.dumps({"suites": [{"title": "s", "specs": [
-        {"title": "E2E-01 algo", "ok": True, "tests": [{"results": [{"status": "passed"}]}]}]}]}),
+        {"title": "E2E-01 algo", "ok": True, "tests": [{"results": [{"status": "passed"}]}]}]}],
+        "stats": {"expected": 1, "unexpected": 0, "flaky": 0, "skipped": 0}}),
         encoding="utf-8")
     # knowledge-services (gap 69): un sub-arbol PROPIO (no `w` directo: `w` es el `--root` de otros
     # modos, p. ej. `knowledge-index.py`, y una `taxonomy.json` de proyecto ahi les cambiaria SU

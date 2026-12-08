@@ -775,7 +775,7 @@ def test_renombrado_origen_helper_devuelve_los_dos_extremos(tmp_path):
     git(tmp, "commit", "-qm", "mueve b")
     mover(tmp, "secret/a.txt", "pub/a.txt")
     base = subprocess.run(["git", "merge-base", "main", "HEAD"], cwd=tmp, capture_output=True,
-                          text=True, check=True).stdout.strip()
+                          text=True, encoding="utf-8", check=True).stdout.strip()
     assert _mod().ficheros_cambiados(tmp, base) == ["pub/a.txt", "pub/b.txt", "secret/a.txt", "secret/b.txt"]
 
 
