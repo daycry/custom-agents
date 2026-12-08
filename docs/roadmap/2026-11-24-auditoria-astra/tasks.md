@@ -46,12 +46,12 @@ changelog: Fixed
 | Fase | Completadas | Total | Progreso | H. humanas (real/est) | H. IA ejec. (real/est) | Supervisión (real/est) | Tokens (real/est) |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 0 — Tests desacoplados de ledgers y planes reales | 1 | 1 | 100.0% | 0 / 12h | 0 / 2.91h | 0 / 0.73h | 0 / 1700k |
-| Fase 1 — Puertas que aprueban lo que no deben | 2 | 3 | 66.7% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
+| Fase 1 — Puertas que aprueban lo que no deben | 3 | 3 | 100.0% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
 | Fase 2 — Alcance y rendimiento de la consola | 2 | 2 | 100.0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
 | Fase 3 — Pérdida de datos y privacidad | 0 | 2 | 0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
 | Fase 4 — Idempotencia, publicación y resto de Minor | 0 | 5 | 0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
 | Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
-| **TOTAL** | **5** | **14** | **35.7%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
+| **TOTAL** | **6** | **14** | **42.9%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
 > Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
 
@@ -123,7 +123,7 @@ changelog: Fixed
 
 ## Fase 1 — Puertas que aprueban lo que no deben
 
-**Estado**: en-revision · **Estimado**: 27h · **Real**: — · **Coste est.**: 1368.03 € · **Tokens est.**: 3260k
+**Estado**: completado · **Estimado**: 27h · **Real**: — · **Coste est.**: 1368.03 € · **Tokens est.**: 3260k
 
 ### T-01 — qa-gate: un verde que contradice sus propios resultados (hallazgos 1 y 6)
 
@@ -260,7 +260,8 @@ RED: `agent-kits/shared/test_ledger_write_transitions.py -k "cero_en_palabras or
 
 - **Descripción**: `ledger-write.py verdict` (`:187-224`) cierra una revisión como limpia con solo las casillas marcadas: tras `review` la sección dice «Pendiente de revisión; sin veredicto.» y `verdict --result limpio` da exit 0 con la tarea en `completado`; `test_verdict_clean_is_all_or_nothing_and_updates_summary` (`test_ledger_write_transitions.py:74`) incluso espera ese cierre. **Diseño común con T-14:** la evidencia de las lentes que exige `verdict` limpio ES el registro estructurado de T-14 (lentes que corrieron y su resultado por tarea); `verdict` rechaza el cierre si el registro falta, está incompleto o deja la tarea indeterminada. Además, una tarea reabierta conserva la `Cerrada` de su primer cierre porque solo se escribe si `cerrada is None` (`ledger-write.py:170-172`): la fecha debe ser la del cierre vigente.
 - **Changelog**: Una revisión sin resultados de las lentes ya no cierra tareas, y la fecha de cierre refleja el último cierre.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.18h · real 0.99h (medido: 104k tok de salida, 422k de caché creada, 9,40 €, clave `2026-11-24-auditoria-astra/T-02`; la ventana leyó 4 transcripts de subagente y puede incluir parte del implementer de T-08, que corría en paralelo: es el defecto de atribución de T-11); fix1: 0.24h (medido: 44k tok de salida, 85k de caché creada, 3,51 €, clave `2026-11-24-auditoria-astra/T-02-fix1`)
 - **Supervisión**: est. 0.29h (≈25 % IA) · real —
@@ -322,6 +323,8 @@ RED: `agent-kits/shared/test_ledger_write_transitions.py -k 'reconcile or reabie
 ## Fase 2 — Alcance y rendimiento de la consola
 
 **Estado**: completado · **Estimado**: 14h · **Real**: — · **Coste est.**: 709.38 € · **Tokens est.**: 1710k
+
+RED: `agent-kits/shared/test_ledger_write_transitions.py::test_state_completado_ve_la_revision_propia_abierta_aunque_otra_seccion_cite_la_tarea` falló por assert en af9af02 · 2026-12-08 (fix2 del orquestador, revisión intento 2, gap 1; GREEN en el commit siguiente: 352 passed).
 
 ### T-06 — scope-check: renombrados, rutas con espacios y presupuesto de llaves (hallazgos 7, 14 y 17)
 
@@ -888,6 +891,38 @@ Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre `5056a78`, `948898a
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | `reconcile` cierra una tarea sin registro de lentes: lee una decisión `limpia` de una traza solo en prosa (fuente `prosa`) y escribe `completado` y `Cerrada`. Es la salida obvia cuando `verdict` responde `review_record_missing`, y un test fija esa conducta (B, sondas 1 y 2) | T-02 | pendiente (fix1 de T-02): cerrar exige fuente `registro` o `archivo`; las tareas legadas ya `completado` no cambian | `agent-kits/shared/ledger-write.py:303-306`; `agent-kits/shared/test_ledger_write_transitions.py:1224-1229` |
-| 2 | Minor | `state --state completado` cierra con solo las casillas aunque haya una revisión abierta sin registro; está documentado como corrección explícita, pero no remite a la regla de §6 (B) | T-02 | pendiente (fix1 de T-02) | `agent-kits/shared/ledger-write.py:411-412,666-667`; `agent-kits/shared/ledger-write.md:16-19` |
-| 3 | Minor | Repetir `verdict limpio` sobre una sección anterior a T-02 que ya tiene `**Veredicto del plugin**: limpio` devuelve `review_record_missing` en lugar de exit 0 idempotente (`ledger-write.md:98`) (B) | T-02 | pendiente (fix1 de T-02) | `agent-kits/shared/ledger-write.py:262-267` |
+| 1 | Important | `reconcile` cierra una tarea sin registro de lentes: lee una decisión `limpia` de una traza solo en prosa (fuente `prosa`) y escribe `completado` y `Cerrada`. Es la salida obvia cuando `verdict` responde `review_record_missing`, y un test fija esa conducta (B, sondas 1 y 2) | T-02 | corregido en fix1 (`f0a2ede`/`67dd46d`; verificado en el intento 2): cerrar exige fuente `registro` o `archivo`; las tareas legadas ya `completado` no cambian | `agent-kits/shared/ledger-write.py:303-306`; `agent-kits/shared/test_ledger_write_transitions.py:1224-1229` |
+| 2 | Minor | `state --state completado` cierra con solo las casillas aunque haya una revisión abierta sin registro; está documentado como corrección explícita, pero no remite a la regla de §6 (B) | T-02 | corregido en fix1 (`f0a2ede`/`67dd46d`; verificado en el intento 2) | `agent-kits/shared/ledger-write.py:411-412,666-667`; `agent-kits/shared/ledger-write.md:16-19` |
+| 3 | Minor | Repetir `verdict limpio` sobre una sección anterior a T-02 que ya tiene `**Veredicto del plugin**: limpio` devuelve `review_record_missing` en lugar de exit 0 idempotente (`ledger-write.md:98`) (B) | T-02 | corregido en fix1 (`f0a2ede`/`67dd46d`; verificado en el intento 2) | `agent-kits/shared/ledger-write.py:262-267` |
+
+## Revisión de dos lentes — intento 2: Fase 1 (T-02) — verificación del fix1 (T-02)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-02"],"hallazgos":[{"correccion":"af9af02 y su GREEN","estado":"corregido","evidencia":"agent-kits/shared/ledger-write.py:439-441","gap":"state completado miraba solo la ultima seccion que menciona la tarea y una seccion posterior de otra tarea tapaba su revision abierta","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R2:T-02","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-02":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"herramienta local del ledger, sin red ni datos de usuario"},"D":{"marcada":false,"motivo":"sin bucles de E/S nuevos"},"rango":"b22dcba..e64ea2b"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | state completado miraba solo la ultima seccion que menciona la tarea y una seccion posterior de otra tarea tapaba su revision abierta (B) | T-02 | corregido: af9af02 y su GREEN | agent-kits/shared/ledger-write.py:439-441 |
+
+Selección (`review-lens-select`, `b22dcba..e64ea2b`): C no marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-02 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre el fix1 (`f0a2ede`, `67dd46d`, `e64ea2b`). Filas 1-3 del intento 1 ✓:
+- `reconcile` exige el registro de la última revisión o un puntero archivado;
+- `state completado` se rechaza con la revisión abierta;
+- el `verdict` repetido no hace nada solo sobre tareas ya cerradas.
+
+Cada fila tiene su test, `scope-check` no deja nada fuera de alcance y la Verificación da 23 passed. B comprobó sin defecto: un intento posterior en prosa no se apoya en un registro anterior; una sección anónima escrita a mano no abre ninguna vía de cierre; `roadmap-sync` y `handoff` no escriben `completado`.
+
+B encontró 1 Minor, que corrigió el orquestador (RED `af9af02`, GREEN en el commit siguiente). `state completado` miraba solo la última sección que *menciona* la tarea, así que una sección posterior de otra tarea que la citaba en una fila tapaba su revisión propia abierta. Ahora cualquier revisión abierta cuya cabecera nombra la tarea bloquea el cierre manual.
+
+Resultado: 0 Critical, 0 Important, 1 Minor, corregido.
+
+## Revisión de dos lentes — intento 1: Fase 3 (T-03) — instalador: escritura atómica sin pérdida de datos y desinstalación de OpenCode (T-03)
+
+Pendiente de revisión; sin veredicto.
