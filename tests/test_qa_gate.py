@@ -473,3 +473,34 @@ def test_flaky_ambiguo_repeat_each_misma_identidad_se_cubre_entera():
     code, out = run(mixto, justify={"r": "timing"})
     data = json.loads(out)
     assert code == 1 and "r" in data.get("justificaciones_ambiguas", {}), data
+
+
+def test_flaky_ambiguo_proyectos_sin_nombre_se_distinguen_por_project_id():
+    """Revisión intento 2 de T-01, gap B1: dos proyectos sin `name` (o con el nombre repetido)
+    comparten `uid`, pero Playwright los distingue por `projectId`. Una justificación que casa
+    con los dos es ambigua: no puede cubrir escritorio y móvil con un mismo motivo."""
+    informe = _informe([_spec("login", [("", ["failed", "passed"]), ("", ["failed", "passed"])])])
+    hoja = informe["suites"][0]
+    while hoja.get("suites"):
+        hoja = hoja["suites"][0]
+    for n, test in enumerate(hoja["specs"][0]["tests"]):
+        test["projectId"] = "" if n == 0 else "1"
+    code, out = run(informe, justify={"a.spec.ts::login": "solo escritorio"})
+    data = json.loads(out)
+    assert code == 1 and "a.spec.ts::login" in data.get("justificaciones_ambiguas", {}), data
+    #     las repeticiones de UN proyecto (mismo projectId) siguen siendo el mismo test
+    for test in hoja["specs"][0]["tests"]:
+        test["projectId"] = "1"
+    code, out = run(informe, justify={"a.spec.ts::login": "timing conocido"})
+    assert code == 0, out
+
+
+def test_el_prompt_de_qa_describe_la_identidad_del_flaky_y_la_coherencia_de_stats():
+    """Revisión intento 1 de T-01, gap 2 (gap A1 del intento 2): el prompt del agente `qa`
+    dice la misma regla que el gate: la clave de flaky-justify.json es la identidad
+    `fichero::describes::título::proyecto` y el verde exige `stats` coherente."""
+    with open(os.path.join(ROOT, "agents", "qa.md"), encoding="utf-8") as f:
+        texto = " ".join(f.read().split())
+    assert "fichero::describes::título::proyecto" in texto, "clave de flaky-justify.json"
+    assert "`stats` presente y coherente" in texto, "el verde exige stats coherente"
+    assert "una clave por proyecto" in texto
