@@ -349,7 +349,7 @@ text, are converted (with random identifiers, never derived from the text) when 
 before that session's entry is written. Controls: `<private>` anywhere in a turn keeps it out of everything; `.claude/dev.json`
 `{"sesion": {"captura": false}}` turns capture off (logs are still converted and purged); `"journal": false` (or
 `{"activo": false}`) turns the whole journal off and **deletes** the capture logs, legacy ones included, on the
-next turn or startup;
+next turn or startup (turning it off is not a pause: sessions without an entry yet lose their state);
 `{"sesion": {"resumen": true}}` enables the AI summary (`claude -p --bare`, needs `ANTHROPIC_API_KEY`; off by
 default). **Plugin doctrine:** the `evaluator` estimates from day one with the 9 calibration lessons that
 travel in `agent-kits/evaluator/assets/doctrina/` (`knowledge-find.py --doctrina`); nothing is copied into your

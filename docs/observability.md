@@ -169,7 +169,7 @@ Reversión de la statusline: quitar la clave `statusLine` de `.claude/settings.j
 
 La captura respeta tanto `sesion.journal: false` como
 `sesion.journal: {"activo": false}`; con cualquiera de los dos, el siguiente turno
-o arranque borra los logs de captura (también los heredados con texto). Al alcanzar el tope, la rotación lee
+o arranque borra los logs de captura (también los heredados con texto). Apagarlo no es una pausa: las sesiones que aún no tienen entrada pierden su estado y, al volver a encenderlo, no se recuperan. Al alcanzar el tope, la rotación lee
 solo la cola del log y la guarda en un temporal privado con reemplazo atómico.
 Si falla la escritura, el fsync o el reemplazo, conserva el checkpoint anterior.
 Un corte brusco puede dejar un temporal ignorado, sin truncar el original.

@@ -172,7 +172,7 @@ Reverting the status line: remove the `statusLine` key from `.claude/settings.js
 
 Capture honors both `sesion.journal: false` and
 `sesion.journal: {"activo": false}`; with either, the next turn or startup
-deletes the capture logs (legacy ones with text included). At the size limit, rotation reads only
+deletes the capture logs (legacy ones with text included). Turning it off is not a pause: sessions without an entry yet lose their state and are not recovered when it is turned back on. At the size limit, rotation reads only
 the log tail and writes a private temporary file before replacing the original
 atomically. A write, fsync or replacement failure preserves the previous
 checkpoint. Abrupt termination may leave an ignored temporary file without
