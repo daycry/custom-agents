@@ -46,12 +46,12 @@ changelog: Fixed
 | Fase | Completadas | Total | Progreso | H. humanas (real/est) | H. IA ejec. (real/est) | Supervisión (real/est) | Tokens (real/est) |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 0 — Tests desacoplados de ledgers y planes reales | 0 | 1 | 0% | 0 / 12h | 0 / 2.91h | 0 / 0.73h | 0 / 1700k |
-| Fase 1 — Puertas que aprueban lo que no deben | 0 | 3 | 0% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
+| Fase 1 — Puertas que aprueban lo que no deben | 1 | 3 | 33.3% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
 | Fase 2 — Alcance y rendimiento de la consola | 0 | 2 | 0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
 | Fase 3 — Pérdida de datos y privacidad | 0 | 2 | 0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
 | Fase 4 — Idempotencia, publicación y resto de Minor | 0 | 5 | 0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
 | Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
-| **TOTAL** | **0** | **14** | **0%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
+| **TOTAL** | **1** | **14** | **7.1%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
 > Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
 
@@ -120,13 +120,14 @@ changelog: Fixed
 
 ## Fase 1 — Puertas que aprueban lo que no deben
 
-**Estado**: borrador · **Estimado**: 27h · **Real**: — · **Coste est.**: 1368.03 € · **Tokens est.**: 3260k
+**Estado**: en-progreso · **Estimado**: 27h · **Real**: — · **Coste est.**: 1368.03 € · **Tokens est.**: 3260k
 
 ### T-01 — qa-gate: un verde que contradice sus propios resultados (hallazgos 1 y 6)
 
 - **Descripción**: `agent-kits/qa/qa-gate.py` confía en `stats` aunque contradiga los `results[].status` individuales (un test `failed` con resumen de un aprobado da `VERDE`, exit 0), y una justificación de flaky cubre varias ejecuciones distintas del mismo `fichero::título` (móvil y escritorio). Además `stats.expected:"3"` lanza `TypeError`. La auditoría los dio como Critical; la verificación los reajusta a Important (el informe de entrada lo genera Playwright, no un tercero).
 - **Changelog**: La puerta de QA ya no da verde cuando un test individual falló o cuando una justificación de flaky es ambigua entre proyectos.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 4h · real —
 - **Tiempo IA (ejec.)**: est. 0.87h · real 0.36h (medido; usage-meter, 2026-12-08T01:14-01:21Z; la ventana se solapó con el implementer de T-12 fix1, puede incluir parte de sus tokens) + fix1 0.13h (medido; usage-meter `T-01-fix1`, 2026-12-08T01:31-01:46Z, 1.67 €; ventana solapada con el implementer de T-12 fix1) = 0.49h
 - **Supervisión**: est. 0.22h (≈25 % IA) · real —
@@ -176,6 +177,8 @@ changelog: Fixed
 
 RED: `tests/test_qa_gate.py::test_stats_incoherente_con_un_failed_no_es_verde (+7: stats_incoherente, recuentos_por_test, flaky_ambiguo)` falló con AssertionError: un failed con stats de un aprobado da VERDE exit 0; a.spec.ts::login justifica mobile y desktop (VERDE); stats.expected '3' -> Traceback TypeError; 8 failed, 10 passed · 2026-12-08.
 RED: `tests/test_qa_gate.py::test_stats_incoherente_no_salta_con_skipped_no_final_serial (+3: regla_outcome_de_playwright_combinaciones, sin_stats_es_rojo_con_diagnostico, repeat_each_misma_identidad_se_cubre_entera)` falló con AssertionError: serial A=[failed,passed] B=[skipped,passed] da stats_incoherente flaky stats 1 / results 2; [skipped,passed] cuenta flaky; sin stats da VERDE; --repeat-each con la misma identidad sale en flaky_sin_justificar; 4 failed, 17 passed · 2026-12-08 (fix1, `86e0ca1`).
+
+RED: `tests/test_qa_gate.py::test_flaky_ambiguo_proyectos_sin_nombre_se_distinguen_por_project_id` falló por assert (VERDE con una justificación que cubría dos proyectos sin nombre) en ab00a89 · 2026-12-08 (fix2 del orquestador, revisión intento 2, gap B1; GREEN `9c8b52c`, `tests/test_qa_gate.py` 23 passed).
 
 ### T-14 — Registro estructurado de revisión (reducido tras T-44 de plugin-audit-2; diseño común con T-02)
 
@@ -640,3 +643,33 @@ Lentes: A+B (Opus, contexto fresco) sobre `b22dcba..f237f85` y la parte de estad
 | 6 | Minor | La raíz del corpus solo se reconoce en algunas formas: no caza `ROOT.glob("docs/roadmap/*")`, `joinpath`, `ROOT_DIR`, `Path("docs/roadmap")` relativo ni `--root=docs/roadmap` (B) | T-12 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_no_real_ledger_coupling.py:31-33,117-137` |
 | 7 | Minor | La lista blanca es por (fichero, clave), no por línea: una lectura nueva en un fichero ya permitido no falla (B) | T-12 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_no_real_ledger_coupling.py:209` |
 | 8 | Minor | Las pruebas de registro de iniciativas cerradas (`test_dev_cycle_dataset_is_closed_as_superseded_with_a_pointer`, `test_deuda_de_recover_registrada_en_su_ledger`, `test_ledger_records_verification`…) leen una copia fija y ya no pueden fallar (A y B, fuera de lente) | T-12 | deuda aceptada (criterio de cierre del usuario, 2026-11-20); consecuencia aceptada del desacoplamiento (registros cerrados) | `tests/fixtures/ledger-copies/README.md` |
+
+## Revisión de dos lentes — intento 1: Fase 1 (T-01) — qa-gate: recuentos desde results[] y flaky por identidad completa (T-01)
+
+**Veredicto del plugin**: gaps (T-01)
+
+Lentes: A+B (Opus, contexto fresco, en un solo agente por el límite de dos en paralelo) sobre `364eae7` y `e84d9e8`. C y D no aplican: es un script de veredicto local, sin red ni datos de usuario. C1-C5 ✓: `tests/test_qa_gate.py` da 18 passed y `scope-check` no deja nada fuera de alcance; los casos históricos 8 y 9 se ajustan por C1 sin relajar ninguna puerta. Resultado: 0 Critical, 1 Important, 3 Minor (todos al fix1).
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | `outcome_playwright` cuenta un `skipped` no final como fallo cuando `expectedStatus` ≠ `skipped`. Playwright (`computeTestCaseOutcome`) lo ignora. En modo serial con reintentos (A=[failed,passed], B=[skipped,passed]), Playwright emite `flaky 1` y el gate calcula 2: «stats incoherente» y NO-VERDE sin salida, aunque los flaky estén justificados (B) | T-01 | corregido en fix1 (`86e0ca1`/`88c6ab3`; verificado en el intento 2) | `agent-kits/qa/qa-gate.py:80` |
+| 2 | Minor | El prompt del agente (`agents/qa.md:89`) sigue diciendo que la clave de `flaky-justify.json` es el título y que el verde es «0 failed, 0 flaky sin justificar», sin la coherencia de `stats`; contradice la conducta y `docs/agents/qa.md` (A) | T-01 | corregido en fix1 (`86e0ca1`/`88c6ab3`; verificado en el intento 2); `agents/qa.md` entra en `Archivos` y se regenera interop | `agents/qa.md:89` |
+| 3 | Minor | C2 pide rechazar `stats` ausente; el gate solo avisa «ausente» y da VERDE (A) | T-01 | corregido en fix1 (`86e0ca1`/`88c6ab3`; verificado en el intento 2): se rechaza (falla cerrado, como pide C2; el reporter JSON de Playwright siempre lo emite) | `agent-kits/qa/qa-gate.py:213-214` |
+| 4 | Minor | Con `--repeat-each`, dos ejecuciones comparten identidad y una justificación sale ambigua frente a sí misma: NO-VERDE (falla cerrado) (B) | T-01 | corregido en fix1 (`86e0ca1`/`88c6ab3`; verificado en el intento 2) | `agent-kits/qa/qa-gate.py:99,136` |
+
+## Revisión de dos lentes — intento 2: Fase 1 (T-01) — verificación del fix1 (T-01)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre el fix1 (`86e0ca1`, `88c6ab3`). Filas 1-4 del intento 1 ✓:
+- `outcome_playwright` coincide con `computeTestCaseOutcome` en todas las secuencias de hasta 4 resultados con cada `expectedStatus`, y `clasificar` nunca es más permisivo (B, fuerza bruta: 0 discrepancias);
+- el prompt de `qa` explica la identidad y la coherencia de `stats`, y `export-interop --check` sale con exit 0;
+- un informe sin `stats` da NO-VERDE;
+- las repeticiones de `--repeat-each` no salen ambiguas.
+
+`scope-check` no deja nada fuera de alcance ni criterios alterados. Resultado: 0 Critical, 0 Important, 2 Minor, los dos corregidos por el orquestador.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | El gap 2 del intento 1 (prompt de `qa`) se dio por corregido sin un test que lo nombre (`docs/CONSTITUTION.md:13`) (A) | T-01 | corregido (orquestador, 2026-12-08; RED `ab00a89`, GREEN `9c8b52c`): `test_el_prompt_de_qa_describe_la_identidad_del_flaky_y_la_coherencia_de_stats` | `agents/qa.md:90` |
+| 2 | Minor | El fix1 mide la ambigüedad por `uid`, que solo usa `projectName`. Dos proyectos sin nombre (o con el nombre repetido) comparten `uid`, así que una justificación cubría los dos: VERDE falso, que antes del fix1 era NO-VERDE (B, reproducido) | T-01 | corregido (orquestador, 2026-12-08; RED `ab00a89`, GREEN `9c8b52c`): la ambigüedad se mide por (`uid`, `projectId`); la sonda `unnamed.py` da NO-VERDE y `brute.py`, 0 discrepancias | `agent-kits/qa/qa-gate.py:113-116,157-162` |
