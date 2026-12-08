@@ -48,10 +48,10 @@ changelog: Fixed
 | Fase 0 — Tests desacoplados de ledgers y planes reales | 1 | 1 | 100.0% | 0 / 12h | 0 / 2.91h | 0 / 0.73h | 0 / 1700k |
 | Fase 1 — Puertas que aprueban lo que no deben | 3 | 3 | 100.0% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
 | Fase 2 — Alcance y rendimiento de la consola | 2 | 2 | 100.0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
-| Fase 3 — Pérdida de datos y privacidad | 1 | 2 | 50.0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
+| Fase 3 — Pérdida de datos y privacidad | 2 | 2 | 100.0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
 | Fase 4 — Idempotencia, publicación y resto de Minor | 0 | 5 | 0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
 | Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
-| **TOTAL** | **7** | **14** | **50.0%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
+| **TOTAL** | **8** | **14** | **57.1%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
 > Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
 
@@ -426,7 +426,7 @@ RED: `tests/test_panel_console_perf.py -k "cache_por_firma or sondeo_sin_cambios
 
 ## Fase 3 — Pérdida de datos y privacidad
 
-**Estado**: en-progreso · **Estimado**: 14h · **Real**: — · **Coste est.**: 710.86 € · **Tokens est.**: 1950k
+**Estado**: completado · **Estimado**: 14h · **Real**: — · **Coste est.**: 710.86 € · **Tokens est.**: 1950k
 
 RED: `tests/test_panel_console_perf.py -k "error_transitorio or cambio_mientras"` falló con 2 AssertionError en b4fd4e3 · 2026-12-08 (fix1 del orquestador, revisión intento 1, gaps B-1 y B-2; GREEN `97d3c4e`: suites de consola y panel, 166 passed).
 
@@ -491,7 +491,8 @@ RED: `tests/installer.test.mjs --test-name-pattern="anterior a T-03|uninstall co
 
 - **Descripción**: `journal-prompt.py:279` guarda por defecto el texto de cada turno (redactado solo de secretos, `rec = {..., "prompt": texto}`) en `.claude/session-prompts-<sesión>.log`, y `journal.py:1605-1606` copia el primer turno o el primer prompt (`primer_prompt`, `:1487`) al resumen. Eso contradice `docs/CONSTITUTION.md:34` («nunca se guardan … conversaciones crudas») aunque luego se borre. **Decisión (2026-11-24): el usuario la delegó en gpt-6.2-astra («lo que considere Astra»), que eligió una variante de la opción B: extraer en memoria en cada `UserPromptSubmit` y persistir solo decisiones y pendientes (redactados y acotados), el contador y la marca de actividad; nunca el texto crudo.** No se borra el log en `SessionEnd` porque `SessionEnd` solo encola y `replay`/`recover` (`journal.py:1045`) lo necesitan para las sesiones huérfanas. La identidad de sesión la sirve `hooks/run-hook.mjs` (`:27`, `:175`, `:422`) y el hook está registrado en `hooks/hooks.json:94`. Los pendientes `session-prompts-pendiente-*.json` de plugin-audit-2 T-39 solo llevan el recuento de turnos (`journal.py:1631`), pero entran en las pruebas.
 - **Changelog**: El plugin ya no guarda el texto de los turnos: solo las decisiones y los pendientes extraídos para el journal.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 4h · real —
 - **Tiempo IA (ejec.)**: est. 1.18h · real 3.03h (medido: 205k tok de salida, 1408k de caché creada, 21,41 €, clave `2026-11-24-auditoria-astra/T-13`; la ventana leyó 8 transcripts, 7 de subagente, y puede incluir la revisión de T-03 que corría en paralelo) + fix1 1.77h (medido: 100k tok de salida, 841k de caché creada, 8,57 €, clave `2026-11-24-auditoria-astra/T-13-fix1`, 20 min de reloj; 7 transcripts, 6 de subagente: puede incluir el implementer paralelo de T-05)
 - **Supervisión**: est. 0.29h (≈25 % IA) · real —
@@ -547,6 +548,8 @@ RED fix1: `agent-kits/shared/test_journal.py -k "heredada or journal_apagado or 
 ## Fase 4 — Idempotencia, publicación y resto de Minor
 
 **Estado**: en-progreso · **Estimado**: 23h · **Real**: — · **Coste est.**: 1164.48 € · **Tokens est.**: 2595k
+
+RED: `agent-kits/shared/test_journal.py::test_la_documentacion_avisa_de_que_apagar_el_journal_no_es_una_pausa` falló contra los docs de HEAD en afa41e3 · 2026-12-08 (fix2 del orquestador, revisión intento 2, gap 1; GREEN `cc02fb9`).
 
 ### T-05 — knowledge-sync y outbox: identidad única por publicación (hallazgo 8)
 
@@ -1034,9 +1037,9 @@ Resultado: 0 Critical, 1 Important, 2 Minor.
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | El `id` de una línea heredada es `sha256(línea)[:16]` sin sal; la línea lleva `ts` y el texto del turno, y ese id pasa a `captura_hasta` en el frontmatter de la entrada del journal. Un turno corto o previsible se recupera por diccionario × segundos del día en menos de 1 s (C, sonda `probe_hash.py`; CWE-759) | T-13 | pendiente (fix1 de T-13) | `agent-kits/shared/journal-prompt.py:350-363`; `agent-kits/shared/journal.py:1671,1747` |
-| 2 | Minor | Con `sesion.journal: false`, los logs heredados conservan el texto para siempre: `recover` y `replay` salen antes de convertir, y `capture` sale antes de purgar; las docs dicen que «se convierten al arrancar» (C, sonda `probe_optout.py`; CWE-359) | T-13 | pendiente (fix1 de T-13) | `agent-kits/shared/journal.py:625,1092`; `agent-kits/shared/journal-prompt.py:385,400` |
-| 3 | Minor | El ledger dice que ninguno de los ficheros tocados tiene tests `serie`, pero `test_redact.py:57,629` los tiene: en serie pasan 8, así que la evidencia es inexacta (A) | T-13 | pendiente (fix1 de T-13) | `tasks.md` (T-13, Evidencia) |
+| 1 | Important | El `id` de una línea heredada es `sha256(línea)[:16]` sin sal; la línea lleva `ts` y el texto del turno, y ese id pasa a `captura_hasta` en el frontmatter de la entrada del journal. Un turno corto o previsible se recupera por diccionario × segundos del día en menos de 1 s (C, sonda `probe_hash.py`; CWE-759) | T-13 | corregido en fix1 (`28f287a`/`e5f4298`; verificado en el intento 2) | `agent-kits/shared/journal-prompt.py:350-363`; `agent-kits/shared/journal.py:1671,1747` |
+| 2 | Minor | Con `sesion.journal: false`, los logs heredados conservan el texto para siempre: `recover` y `replay` salen antes de convertir, y `capture` sale antes de purgar; las docs dicen que «se convierten al arrancar» (C, sonda `probe_optout.py`; CWE-359) | T-13 | corregido en fix1 (`28f287a`/`e5f4298`; verificado en el intento 2) | `agent-kits/shared/journal.py:625,1092`; `agent-kits/shared/journal-prompt.py:385,400` |
+| 3 | Minor | El ledger dice que ninguno de los ficheros tocados tiene tests `serie`, pero `test_redact.py:57,629` los tiene: en serie pasan 8, así que la evidencia es inexacta (A) | T-13 | corregido en fix1 (`28f287a`/`e5f4298`; verificado en el intento 2) | `tasks.md` (T-13, Evidencia) |
 
 ## Revisión de dos lentes — intento 1: Fase 4 (T-05) — knowledge-sync y outbox: identidad única por publicación (T-05)
 
@@ -1062,7 +1065,36 @@ Resultado: 0 Critical, 1 Important, 4 Minor.
 
 ## Revisión de dos lentes — intento 2: Fase 3 (T-13) — verificación del fix1 (T-13)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-13"],"hallazgos":[{"correccion":"afa41e3/cc02fb9","estado":"corregido","evidencia":"docs/INSTALL.md:352","gap":"la documentacion no avisaba de que apagar el journal no es una pausa","grado":"Minor","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-13"]}],"id":"R2:T-13","intento":2,"lentes":{"A":"hallazgos","B":"sin-hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-13":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"tarea de privacidad del journal (criterio del orquestador)"},"D":{"marcada":false,"motivo":"sin bucles de E/S nuevos de coste relevante"},"rango":"b22dcba..8f0ae4d"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | la documentacion no avisaba de que apagar el journal no es una pausa (A) | T-13 | corregido: afa41e3/cc02fb9 | docs/INSTALL.md:352 |
+
+Selección (`review-lens-select`, `b22dcba..8f0ae4d`): C marcada · D no marcada.
+Lentes: A con hallazgos · B sin hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-13 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre el fix1 (`28f287a`, `e5f4298`, `8f0ae4d`). Las filas 1-3 del intento 1 quedan ✓:
+- el id de una línea heredada es aleatorio y se persiste en disco antes de consumirse; si quedan líneas sin convertir, salta `OSError` y la entrada no se escribe;
+- con el journal apagado, `capture`, `recover` y `replay` borran los logs;
+- la evidencia de los tests `serie` está corregida.
+
+Lente B, sin defectos de corrección:
+- `captura_hasta` es estable;
+- reanudar con 2 turnos nuevos da 4 turnos en una sola entrada;
+- 3 procesos concurrentes con 12 turnos cada uno, más 3 heredados, dan 39 turnos en 5 de 5 ejecuciones, también con un plugin anterior escribiendo a la vez.
+
+Lente C, sin hallazgos de privacidad: lo versionado es aleatorio, un mtime, un recuento o citas redactadas; `event_id` y `sequence` solo viven en la cola local, que está ignorada.
+
+La Lente A encontró 1 Minor, que corrigió el orquestador (RED `afa41e3`, GREEN `cc02fb9`): la documentación no avisaba de que apagar el journal no es una pausa (las sesiones sin entrada pierden su estado). Ahora lo dicen INSTALL y observability, en ES y en EN, con su test.
+
+Resultado: 0 Critical, 0 Important, 1 Minor, corregido.
 
 ## Revisión de dos lentes — intento 2: Fase 4 (T-05) — verificación del fix1 (T-05)
 
