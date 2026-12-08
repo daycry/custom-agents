@@ -68,9 +68,16 @@ def test_modo_sin_plan_sustituye_el_texto_vigente_de_lente_a():
 
 
 def test_changelogs_bilingues_en_changed_y_trazados_por_tarea():
-    en = _read("CHANGELOG.md").split("## [Unreleased]\n", 1)[1].split("\n## ", 1)[0]
-    es = _read("CHANGELOG.es.md").split("## [Sin publicar]\n", 1)[1].split("\n## ", 1)[0]
     ledger = _read(f"{ROADMAP}/tasks.md")
+
+    # Las notas viven en `[Unreleased]` hasta la release y después en la sección de su versión: se busca la que las contiene.
+    def seccion(fichero, linea):
+        return next((b for b in _read(fichero).split("\n## ") if f"- {linea}" in b.splitlines()), "")
+    fuente_12 = next(line.removeprefix("- **Changelog**: ") for line in
+                     ledger.split("### T-12 —", 1)[1].split("\n### ", 1)[0].splitlines() if line.startswith("- **Changelog**: "))
+    en = seccion("CHANGELOG.md", "Each task brief includes the essential TDD rule, so the subagent no longer loads the whole skill.")
+    es = seccion("CHANGELOG.es.md", fuente_12)
+    assert en and es, "las notas de plugin-audit-2 T-12 no están en ninguna sección de los CHANGELOG"
     traducciones = {
         "12": "Each task brief includes the essential TDD rule, so the subagent no longer loads the whole skill.",
         "13": "The reviewer reads only the lens table it needs, without loading the full adversarial review skill.",
