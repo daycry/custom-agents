@@ -2,6 +2,8 @@
 
 La consola operativa v3 usa un único servidor para proyectos registrados: sesiones/chat nativos, planes y kanban, notas, actividad y memoria. Lee [el recorrido para equipos](guides/dashboard.md) y [el contrato de arranque](../skills/plugin-panel/references/control-center.md). Esta página conserva el generador estático y su servidor informativo `build_panel.py`; el `--serve` de `/plugin-catalog` abre ahora `control_center.py`.
 
+La vista de un plan sondea cada dos segundos. La consola guarda la respuesta ya saneada de `plans/<id>` y `plans/<id>/tasks/<T-XX>` con la firma de su `tasks.md` (mtime, tamaño y hash del contenido): un sondeo sin cambios solo recalcula esa firma y no vuelve a leer ni proyectar el ledger. Un cambio, también una escritura atómica por renombrado con el mismo tamaño y mtime, invalida la entrada. Sin firma no se guarda nada. La caché está acotada a 128 respuestas y 4 MiB, y cada entrada caduca a los 60 s.
+
 
 [English](en/PLUGIN-PANEL.md) · **Español**
 

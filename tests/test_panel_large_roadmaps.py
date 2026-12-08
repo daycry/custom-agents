@@ -94,6 +94,25 @@ def test_continuar_y_revisar_un_plan_grande_o_de_via_rapida(tmp_path, padding):
         assert preview['sources']['docs/roadmap/' + folder + '/tasks.md']
 
 
+@pytest.mark.parametrize('padding', [520, 700])        # ~250 KB (se proyecta) y ~330 KiB (fuera de tope)
+def test_cache_por_firma_sondeo_sin_cambios_de_un_plan_grande(tmp_path, monkeypatch, padding):
+    """T-08 (auditoria-astra): la vista de un plan sondea cada 2 s; con un ledger grande sin cambios solo el primer
+    sondeo lee y proyecta (antes, ~250 ms por sondeo con 250 KB). Medición: `Evidencia` de T-08 en su ledger."""
+    folder = '2026-11-01-grande'
+    path = initiative(tmp_path, folder, padding=padding)
+    module, service = _console(tmp_path)
+    plan = hashlib.sha256(folder.encode()).hexdigest()[:16]
+    proyecciones = []
+    real = module.DATA._vista
+    monkeypatch.setattr(module.DATA, '_vista', lambda *a, **k: (proyecciones.append(1), real(*a, **k))[1])
+    respuestas = [service.plan('one', plan) for _ in range(5)]
+    assert len(proyecciones) == 1 and all(r == respuestas[0] for r in respuestas)
+    assert respuestas[0]['status'] == ('ok' if padding == 520 else 'fuera_de_tope')
+    path.write_text(path.read_text(encoding='utf-8') + 'cambio\n', encoding='utf-8')
+    service.plan('one', plan)
+    assert len(proyecciones) == 2
+
+
 def test_la_consola_explica_los_errores_del_plan():
     source = (ROOT / 'skills/plugin-panel/assets/control-center.js').read_text(encoding='utf-8')
     for code in ('plan_unavailable', 'plan_source_unavailable', 'plan_not_found'):

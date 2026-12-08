@@ -460,12 +460,13 @@ def firma_ledger(project, ident):
     """`(mtime, tamaño, hash)` del `tasks.md` de la iniciativa `ident`: cambia cuando cambia lo que `plan`/`tarea`
     proyectan (el hash cubre el mtime grueso). `None` si el id no se resuelve; `()` si no se puede leer (cuenta en
     `FIRMA_FALLOS`). Solo sirve para invalidar cachés; cualquier otra excepción sube al llamador."""
-    carpeta = _carpeta(project, ident, _load_shared('local-read.py'))
+    reader = _load_shared('local-read.py')             # una carga por firma: la consola la pide en cada sondeo (T-08)
+    carpeta = _carpeta(project, ident, reader)
     if carpeta is None:
         return None
     try:
         firma = _estado_fichero(os.path.join(str(project), 'docs', 'roadmap', carpeta, 'tasks.md'),
-                                _LecturaFirma(project, _load_shared('local-read.py')))
+                                _LecturaFirma(project, reader))
     except _SinFirma:
         FIRMA_FALLOS['oserror'] += 1
         return None                                     # redirigido, no regular o ilegible: el cálculo normal lo reporta

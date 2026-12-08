@@ -1,4 +1,5 @@
 """Console use cases composed from canonical local readers and native sessions."""
+from collections import OrderedDict
 import hashlib
 import importlib.util
 from pathlib import Path
@@ -18,6 +19,41 @@ SESSIONS=C.sibling('console_sessions.py')
 DATA=C.sibling('panel_data.py')
 SNAPSHOTS=C.sibling('console_snapshots.py')
 
+class LedgerCache:
+    """T-08 (hallazgo 15): plan and task answers already scrubbed, keyed by (workspace, plan, task) and validated by
+    the ledger signature (`panel_data.firma_ledger`: mtime, size and a content hash, so an atomic rename that keeps
+    size and mtime still invalidates). Bounded by entries and bytes (LRU); an answer larger than the byte budget is
+    not stored. It holds only public values: never paths, raw ledger text or unredacted content. Callers must treat
+    a returned value as read-only."""
+    def __init__(self,max_entries=128,max_bytes=4*1024*1024,max_age=None):
+        self.max_entries,self.max_bytes=max_entries,max_bytes
+        self.max_age=DATA.CACHE_MAX_AGE if max_age is None else max_age   # keeps `observed_at` honest
+        self._rows=OrderedDict();self.bytes=0;self._lock=threading.Lock()
+    def __len__(self):
+        with self._lock:return len(self._rows)
+    def get(self,key,firma):
+        with self._lock:
+            row=self._rows.get(key)
+            if row is None:return None
+            if row[0]!=firma or time.monotonic()-row[1]>=self.max_age:
+                self._drop(key);return None
+            self._rows.move_to_end(key);return row[2]
+    def put(self,key,firma,value):
+        size=len(C.encoded(value))
+        with self._lock:
+            self._drop(key)
+            if size>self.max_bytes:return
+            self._rows[key]=(firma,time.monotonic(),value,size);self.bytes+=size
+            while self._rows and (len(self._rows)>self.max_entries or self.bytes>self.max_bytes):
+                self._drop(next(iter(self._rows)))
+    def _drop(self,key):
+        row=self._rows.pop(key,None)
+        if row is not None:self.bytes-=row[3]
+    def clear(self):
+        with self._lock:self._rows.clear();self.bytes=0
+    def snapshot(self):
+        with self._lock:return [row[2] for row in self._rows.values()]
+
 class Service:
     def __init__(self,workspaces,sessions=None):
         self.workspaces=workspaces;self.sessions=sessions or SESSIONS.SessionManager(workspaces)
@@ -26,6 +62,7 @@ class Service:
         self.discovery_lock=threading.RLock();self.discovery_peers=set();self.closing=False
         # H-33/H-34 (T-15): discovery spacing per workspace and a short cache of installed runtimes.
         self.native_age={};self.native_last={};self.runtime_rows={}
+        self.ledger_cache=LedgerCache()
     def workspace(self,ident):
         C.need(ident in self.workspaces,'workspace_not_found',404)
         workspace=self.workspaces[ident];workspace.validate();return workspace
@@ -39,15 +76,38 @@ class Service:
         workspace=self.workspace(ident)
         return self.snapshot(workspace,'plans',lambda:self.public(workspace,DATA.cartera(workspace.root)),
                              {'status':'calculating','complete':False,'iniciativas':[],'totales':{}},5)
+    def ledger_signature(self,workspace,plan):
+        """Ledger signature of `plan`, or None when there is none to validate against (unresolved id, unreadable
+        or failed): then nothing is served from nor stored in the cache."""
+        try:firma=DATA.firma_ledger(workspace.root,plan)
+        except Exception:return None   # noqa: BLE001 - no signature means no cache; the projection reports the error
+        return firma or None
+    def cached_ledger(self,workspace,key,plan,compute):
+        # The signature is taken BEFORE projecting: a ledger written during the projection changes the signature
+        # of the next poll, so a newer content is never kept under an older signature.
+        firma=self.ledger_signature(workspace,plan)
+        if firma is not None:
+            hit=self.ledger_cache.get((workspace.id,)+key,firma)
+            if hit is not None:return hit
+        value=compute()
+        if firma is not None and value.get('status')!='unavailable':
+            self.ledger_cache.put((workspace.id,)+key,firma,value)
+        return value
     def plan(self,ident,plan):
-        workspace=self.workspace(ident);value=DATA.plan(workspace.root,plan)
-        C.need(value is not None,'plan_not_found',404)
-        return self.public(workspace,value)
+        workspace=self.workspace(ident)
+        def compute():
+            value=DATA.plan(workspace.root,plan)
+            C.need(value is not None,'plan_not_found',404)
+            return self.public(workspace,value)
+        return self.cached_ledger(workspace,(plan,None),plan,compute)
     def task(self,ident,plan,task):
-        workspace=self.workspace(ident);value=DATA.tarea(workspace.root,plan,task)
-        C.need(value is not None,'task_not_found',404)
-        C.need(value.get('tarea') is not None,'task_unavailable',503)
-        return self.public(workspace,value)
+        workspace=self.workspace(ident)
+        def compute():
+            value=DATA.tarea(workspace.root,plan,task)
+            C.need(value is not None,'task_not_found',404)
+            C.need(value.get('tarea') is not None,'task_unavailable',503)
+            return self.public(workspace,value)
+        return self.cached_ledger(workspace,(plan,task),plan,compute)
     def notes(self,ident,plan,task,payload=None):
         workspace=self.workspace(ident);self.task(ident,plan,task)
         owner=STATE.Notes(workspace.root)
