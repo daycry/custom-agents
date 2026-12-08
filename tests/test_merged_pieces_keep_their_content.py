@@ -43,6 +43,18 @@ REWORDED = (
      '`python3 "$DASH" --root docs/roadmap --metrics-md docs/roadmap/metrics.md`',
      "misma orden del generador; la receta que localiza el kit es la única del comando (tests/test_recipe_once.py)"),
     (re.escape("## Notas -"), "### Notas del modo `--metrics` -", "las notas pasan a ser las del modo"),
+    (re.escape('propios cálculos de ruta: ```bash R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f'),
+     'propios cálculos de ruta: Resuelve aquí también `DASH`, que el Paso 5 reutiliza como ruta absoluta (las '
+     'variables no sobreviven entre llamadas de Bash). ```bash R="${CLAUDE_PLUGIN_ROOT}"; '
+     'M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f',
+     "auditoria-astra T-10: preámbulo único de kit-resolution.md, que respeta SHAREDKIT y resuelve DASH una vez"),
+    (re.escape('confluence-scope.py}" python3 "$SCOPE" --map'),
+     'confluence-scope.py}" DASH="${R:+$R/skills/roadmap-dashboard/scripts/build_dashboard.py}" '
+     'python3 "$SCOPE" --map',
+     "auditoria-astra T-10: el Paso 1 resuelve también DASH para no repetir la receta en el Paso 5"),
+    (r'(\(el panel HTML local lo exporta `/roadmap-status`\): ```bash )R=.*?build_dashboard\.py\}" (\[ -d docs/roadmap \])',
+     '(el panel HTML local lo exporta `/roadmap-status`): ```bash [ -d docs/roadmap ]',
+     "auditoria-astra T-10: una sola receta por pieza; el Paso 5 reutiliza el DASH absoluto del Paso 1"),
 )
 
 

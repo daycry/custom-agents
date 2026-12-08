@@ -38,6 +38,13 @@
       "after_file": "agent-kits/shared/capability-check.md",
       "after_sha256": "a255ea24097c6382eca28970b7b2217cf37dc13ae591d12be618a54b18d1506c",
       "reason": "Pasos 1-4 condensados con las mismas puertas (áreas cerradas, sin acreditar tools, campos Capacidades/Procedencia, métodos fijos); el paso 5 pasa al párrafo final con sus dos referencias bajo demanda (T-18)."
+    },
+    {
+      "before_sha256": "40c451337f863981de0e0d3723b6995963d7af41f7f7f25242cbf474528fdb90",
+      "before_file": "agent-kits/shared/capability-check.md",
+      "after_sha256": "f438e1a1e52e965bcebaf594fe4d10e461ed3bc9176189d8af464b782bae303c",
+      "after_file": "agent-kits/shared/capability-check.md",
+      "reason": "auditoria-astra T-10: the kit recipe adopts the single preamble of agent-kits/shared/kit-resolution.md (`case \"$SHAREDKIT\" in /*|?:*) R=\"${R:-${SHAREDKIT%/*/*}}\";; esac`); same precedence and lookup target, prose unchanged."
     }
   ]
 }
