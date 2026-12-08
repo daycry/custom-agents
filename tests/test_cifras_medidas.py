@@ -58,6 +58,8 @@ import glob
 import importlib.util
 import os
 import re
+import shutil
+import tempfile
 import warnings
 
 import pytest
@@ -116,7 +118,8 @@ MINIMO_VIVAS_POR_FICHERO = {
 }
 
 # Claves que NO dependen del corpus completo y por eso pueden afirmarse en presente:
-#   · las `base_*` miden el corpus BASE, congelado por `CORPUS_BASE_HASTA` en `changelog-sync.py`;
+#   · las `base_*` miden el corpus BASE, congelado por `CORPUS_BASE_HASTA` en `changelog-sync.py` y
+#     medido aquí sobre sus copias fijas (`CORPUS_BASE`), no sobre `docs/roadmap/`;
 #   · estas siete son constantes del código (topes y tablas), no cuentas de ledgers.
 CONSTANTES_DE_CODIGO = ("resumen_max", "resumen_frases_max", "archivos_max",
                         "archivos_max_tocados", "corte_min_palabras", "abreviaturas",
@@ -140,10 +143,24 @@ RE_PAR = re.compile(r"^([a-z0-9_]+)=(-?\d+)$")
 
 
 def _medicion():
+    """`changelog-sync.py --medicion` sobre un árbol fijo: el corpus BASE desde sus copias literales y la
+    plantilla del `planner` del repo (`placeholder_plantilla`). Las cifras del corpus de HOY que salen de
+    aquí no valen como vivas: `test_una_cifra_del_corpus_no_puede_marcarse_como_viva` las obliga a ir
+    fechadas, así que medirlas sobre el corpus base no esconde nada."""
     spec = importlib.util.spec_from_file_location("changelog_sync_cifras", SCRIPT)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
-    return m.medicion(ROOT)
+    with tempfile.TemporaryDirectory() as tmp:
+        for fecha, nombre in CORPUS_BASE:
+            origen = os.path.join(COPIAS, nombre, "tasks.md")
+            if os.path.isfile(origen):
+                destino = os.path.join(tmp, "docs", "roadmap", f"{fecha}-{nombre}")
+                os.makedirs(destino)
+                shutil.copyfile(origen, os.path.join(destino, "tasks.md"))
+        plantilla = os.path.join("agent-kits", "planner", "templates", "tasks.md")
+        os.makedirs(os.path.dirname(os.path.join(tmp, plantilla)))
+        shutil.copyfile(os.path.join(ROOT, plantilla), os.path.join(tmp, plantilla))
+        return m.medicion(tmp)
 
 
 MEDIDO = _medicion()

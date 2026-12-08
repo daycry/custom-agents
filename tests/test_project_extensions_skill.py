@@ -170,7 +170,8 @@ def test_las_rutas_de_la_skill_son_las_de_docs_project_extensions():
 # ------------------------------------------------------------------ 4. nada sigue citando la skill antigua
 
 def test_ninguna_pieza_cita_ya_plugin_dev():
-    r = subprocess.run(["git", "grep", "-l", ANTIGUA, "--", ".", ":!docs/roadmap", ":!docs/knowledge", ":!CHANGELOG*"],
+    r = subprocess.run(["git", "grep", "-l", ANTIGUA, "--", ".", ":!docs/roadmap", ":!docs/knowledge", ":!CHANGELOG*",
+                        ":!tests/fixtures/ledger-copies"],   # copias literales de docs/roadmap/ (auditoria-astra T-12): historia
                        cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     assert r.stdout.strip() == "", r.stdout
 

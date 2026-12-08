@@ -5,13 +5,16 @@ cuanto el plugin hace su trabajo: `roadmap-sync` cambia el `estado`, `ledger-arc
 `execution-history.md` o el usuario archiva la carpeta. Los tests leen una copia literal fija
 (`tests/fixtures/ledger-copies/`) o un fixture sintético.
 
-Qué detecta (análisis estático; Python por AST, `.mjs` por literales de línea):
-  · un literal que nombra una carpeta REAL de `docs/roadmap/` (clave = el slug), salvo dentro de una
-    sentencia que construye la ruta en un temporal (`tmp_path`, `tempfile`…), donde el nombre es solo un
-    nombre de carpeta del fixture;
+Qué detecta (análisis estático; Python por AST, `.mjs` por un léxico de cadenas y llamadas):
+  · un literal que nombra una carpeta REAL de `docs/roadmap/` (clave = el slug), salvo si la RUTA que
+    forma (`a / b`, `join(…)`, `Path(…)`, f-string) parte de un temporal (`tmp_path`, `tempfile`, `tmpdir()`
+    o una variable que solo se asigna desde uno): ahí el nombre es solo una carpeta del fixture. Que la
+    línea nombre un temporal no exime: `shutil.copy(ROOT / "docs/roadmap/<slug>/…", tmp_path / …)` lee
+    el original;
   · un literal que es la raíz del roadmap (`roadmap`, `docs/roadmap`) anclado a la raíz del repo
-    (`ROOT`, `HERE`, `KIT`, `parents[…]`, `__file__`) o pasado como ruta relativa suelta (`--root
-    docs/roadmap` con `cwd` en el repo) (clave `*`: el test recorre el corpus vivo).
+    (`ROOT`, `HERE`, `KIT`, `parents[…]`, `__file__`; en `.mjs`, `root`, `__dirname`, `import.meta`) o
+    pasado como ruta relativa suelta (`--root docs/roadmap`, `readdirSync('docs/roadmap')` con `cwd` en
+    el repo) (clave `*`: el test recorre el corpus vivo).
 Los docstrings y los comentarios no cuentan: citar una iniciativa como origen de un caso es trazabilidad.
 
 Lista blanca: cada entrada se justifica en su línea y se revisa; una entrada que ya no detecta nada falla
@@ -33,9 +36,12 @@ ANCLA_TEMPORAL = re.compile(r"tmp|tempfile|mkdtemp", re.I)
 RAIZ_ROADMAP = {"roadmap", "docs/roadmap", "./docs/roadmap", "docs/roadmap/"}
 
 # (fichero, clave) → justificación. Categorías: «testing/» = evidencia o fixture que la propia iniciativa
-# versiona en su carpeta `testing/` (no es su ledger ni su plan); «corpus» = recorre TODAS las carpetas
-# vivas: renombrar o archivar una no lo rompe, porque no nombra ninguna; «doc» = el fichero es objeto
-# vigilado de una puerta documental y se salta si no existe.
+# versiona en su carpeta `testing/` (no es su ledger ni su plan; esa evidencia viaja con la carpeta, así
+# que renombrar o archivar la iniciativa pone el test en rojo: se mueve la ruta junto con la carpeta, o se
+# copia la evidencia a `tests/fixtures/`); «corpus» = recorre TODAS las carpetas
+# vivas sin nombrar ninguna: renombrar o archivar una no lo rompe, salvo que el test vigile justo la
+# coherencia del roadmap con sus carpetas (el índice): entonces el rojo ES el defecto y la entrada lo
+# dice; «doc» = el fichero es objeto vigilado de una puerta documental y se salta si no existe.
 LISTA_BLANCA = {
     ("tests/test_code_context.py", "2026-10-06-workflow-integration"):
         "testing/: lee el fixture de código `testing/fixtures/code-context` de esa iniciativa, no su ledger",
@@ -50,7 +56,8 @@ LISTA_BLANCA = {
     ("tests/test_console_encoding.py", "2026-11-04-token-efficiency"):
         "testing/: arranca el script `testing/audit-token-estimates.py` para vigilar su salida UTF-8",
     ("tests/test_cifras_medidas.py", "2026-09-04-changelog-brief"):
-        "doc: el ledger es uno de los documentos cuyas cifras vigila la puerta; `_recorrer` lo salta si falta",
+        "doc: el ledger es uno de los documentos cuyas cifras vigila la puerta; `_recorrer` lo salta si falta "
+        "(las cifras `base_*` se miden sobre copias fijas del corpus base, no sobre docs/roadmap/)",
     ("tests/test_console_encoding.py", "*"):
         "corpus: `build_dashboard.py --root docs/roadmap` sobre el roadmap vivo solo vigila la salida UTF-8",
     ("tests/test_dashboard_estado.py", "*"):
@@ -62,7 +69,8 @@ LISTA_BLANCA = {
     ("tests/test_review_jira_owner.py", "*"):
         "corpus: recorre los ledgers vivos para comprobar el dueño único de los comentarios de revisión",
     ("tests/test_roadmap_index.py", "*"):
-        "corpus: el índice `docs/roadmap/README.md` enlaza las carpetas que existen, sean las que sean",
+        "corpus: el índice `docs/roadmap/README.md` enlaza las carpetas que existen, sean las que sean; "
+        "renombrar o archivar una sin actualizar el índice lo pone en rojo a propósito (enlace roto = defecto)",
     ("tests/test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta.py", "*"):
         "corpus: el contador ligero del panel coincide con el parser canónico en todos los ledgers vivos",
     ("agent-kits/shared/test_ledger_archive.py", "*"):
@@ -102,14 +110,9 @@ def _padres(arbol):
     return padres
 
 
-def _sentencia(nodo, padres):
-    while nodo in padres and not isinstance(nodo, ast.stmt):
-        nodo = padres[nodo]
-    return nodo
-
-
 def _expresion_de_ruta(nodo, padres):
-    """La ruta completa que construye el literal: sube por `a / b` y por `join(…)`/`Path(…)`."""
+    """La ruta completa que construye el literal: sube por `a / b`, por `join(…)`/`Path(…)` y por las
+    f-strings. Lo que se haga después con ella (`copy`, `read_text`, `copytree`…) ya no es la ruta."""
     while True:
         padre = padres.get(nodo)
         if isinstance(padre, ast.BinOp) and isinstance(padre.op, ast.Div):
@@ -117,18 +120,51 @@ def _expresion_de_ruta(nodo, padres):
         elif isinstance(padre, ast.Call) and nodo in padre.args \
                 and ast.unparse(padre.func).endswith(("join", "Path")):
             nodo = padre
+        elif isinstance(padre, (ast.JoinedStr, ast.FormattedValue)):
+            nodo = padre
         else:
             return nodo
 
 
-def _raiz_viva(nodo, padres, fuente):
+def _nombres(expresion):
+    """Los identificadores de la expresión (variables, atributos y llamadas), sin cadenas ni comentarios:
+    un `tmp` dentro de una ruta o detrás de un `#` no convierte la ruta en temporal."""
+    return [n.id if isinstance(n, ast.Name) else n.attr
+            for n in ast.walk(expresion) if isinstance(n, (ast.Name, ast.Attribute))]
+
+
+def _es_temporal(expresion, temporales):
+    """¿La ruta parte de un temporal? Por el nombre (`tmp_path`, `tempfile.mkdtemp()`) o por una variable
+    temporal; un atributo (`os.path`) no es esa variable aunque se llame igual."""
+    return any(ANCLA_TEMPORAL.search(n) for n in _nombres(expresion)) or any(
+        isinstance(n, ast.Name) and n.id in temporales for n in ast.walk(expresion))
+
+
+def _variables_temporales(arbol):
+    """Variables que SOLO se asignan desde un temporal (`proj = tmp_path / "p"`): la ruta construida
+    sobre ellas también lo es. Una que en algún sitio se asigna desde otra cosa no cuenta."""
+    asignaciones = {}
+    for nodo in ast.walk(arbol):
+        if isinstance(nodo, ast.Assign) and len(nodo.targets) == 1 and isinstance(nodo.targets[0], ast.Name):
+            asignaciones.setdefault(nodo.targets[0].id, []).append(nodo.value)
+    temporales = set()
+    for _vuelta in range(4):          # cadenas cortas: `proj = tmp_path / "p"; d = proj / "x"`
+        nuevas = {nombre for nombre, valores in asignaciones.items()
+                  if all(_es_temporal(v, temporales) for v in valores)}
+        if nuevas <= temporales:
+            break
+        temporales |= nuevas
+    return temporales
+
+
+def _raiz_viva(nodo, expresion, padres):
     """El literal `roadmap`/`docs/roadmap` apunta al roadmap del repo: anclado a su raíz, o como argumento
     `--root docs/roadmap` relativo al `cwd` del repo. Comparado, parametrizado o como trozo de otra cadena
     no es una lectura."""
-    expresion = _expresion_de_ruta(nodo, padres)
     if expresion is not nodo:
-        texto = ast.get_source_segment(fuente, expresion) or ""
-        return bool(ANCLA_RAIZ.search(texto)) and "fixtures" not in texto
+        texto = ast.unparse(expresion)
+        anclada = any(ANCLA_RAIZ.search(n) for n in _nombres(expresion)) or "parents[" in texto
+        return anclada and "fixtures" not in texto
     padre = padres.get(nodo)
     hermanos = padre.elts if isinstance(padre, (ast.List, ast.Tuple)) else \
         padre.args if isinstance(padre, ast.Call) else []
@@ -138,9 +174,13 @@ def _raiz_viva(nodo, padres, fuente):
 
 
 def acoplamientos_py(fuente, reales):
-    """[(línea, clave)] de un fuente Python. `clave` = slug real o `*` (raíz del roadmap vivo)."""
+    """[(línea, clave)] de un fuente Python. `clave` = slug real o `*` (raíz del roadmap vivo).
+
+    La exención por temporal se decide sobre la RUTA que forma el literal, no sobre la línea (revisión,
+    intento 1, gap 3): en `shutil.copy(ROOT / "docs/roadmap/<slug>/tasks.md", tmp_path / …)` la ruta del
+    literal es la del repo aunque la línea nombre un temporal, y un `# tmp` detrás no cuenta."""
     arbol = ast.parse(fuente)
-    docs, padres, lineas = _docstrings(arbol), _padres(arbol), fuente.splitlines()
+    docs, padres, temporales = _docstrings(arbol), _padres(arbol), _variables_temporales(arbol)
     hallados = []
     for nodo in ast.walk(arbol):
         if not (isinstance(nodo, ast.Constant) and isinstance(nodo.value, str)) or id(nodo) in docs:
@@ -150,37 +190,136 @@ def acoplamientos_py(fuente, reales):
         raiz = valor in RAIZ_ROADMAP
         if not (slugs or raiz):
             continue
-        # La sentencia que contiene el literal; de una compuesta (`for`, `if`, `with`), solo su cabecera
-        # hasta el literal, para que un temporal del cuerpo no tape una lectura real de la cabecera.
-        stmt = _sentencia(nodo, padres)
-        fin = nodo.end_lineno if hasattr(stmt, "body") else stmt.end_lineno
-        sentencia = "\n".join(lineas[stmt.lineno - 1:fin])
-        if ANCLA_TEMPORAL.search(sentencia):
+        expresion = _expresion_de_ruta(nodo, padres)
+        if _es_temporal(expresion, temporales):
             continue
         hallados.extend((nodo.lineno, slug) for slug in slugs)
-        if raiz and _raiz_viva(nodo, padres, fuente):
+        if raiz and _raiz_viva(nodo, expresion, padres):
             hallados.append((nodo.lineno, "*"))
     return sorted(set(hallados))
 
 
+# ------------------------------------------------------------------ `.mjs` (léxico, sin parser)
 LITERAL_JS = re.compile(r"""(['"`])((?:\\.|(?!\1).)*)\1""")
+ANCLA_RAIZ_JS = re.compile(r"\b(?:ROOT|REPO\w*|repo\w*|root|HERE|KIT|__dirname)\b|import\.meta|process\.cwd")
+FUNCIONES_RUTA_JS = ("join", "resolve")
+LECTURAS_JS = ("readdirSync", "readFileSync", "existsSync", "statSync", "cpSync", "opendirSync", "globSync",
+               "readdir", "readFile", "opendir", "glob")
+DECLARACION_JS = re.compile(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([^;\n]*)")
+IDENTIFICADOR_JS = re.compile(r"[A-Za-z_$][\w$]*")
+
+
+def _sin_comentarios_js(fuente):
+    """El fuente con los comentarios `//` y `/* */` en blanco (mismas líneas y columnas). Las cadenas se
+    conservan; una `'` o `"` no cruza de línea. Límite: un literal de regex con comillas despista."""
+    out, i, n, cadena = [], 0, len(fuente), None
+    while i < n:
+        c = fuente[i]
+        if cadena:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(fuente[i + 1])
+                i += 2
+                continue
+            if c == cadena or (c == "\n" and cadena != "`"):
+                cadena = None
+        elif c in "'\"`":
+            cadena = c
+            out.append(c)
+        elif fuente.startswith("//", i) or fuente.startswith("/*", i):
+            cierre = "\n" if fuente[i + 1] == "/" else "*/"
+            fin = fuente.find(cierre, i + 2)
+            fin = n if fin < 0 else fin + (0 if cierre == "\n" else 2)
+            out.append("".join(ch if ch == "\n" else " " for ch in fuente[i:fin]))
+            i = fin
+            continue
+        else:
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _enmascarar_js(linea):
+    """La línea con el contenido de cada cadena sustituido por `_`: sus paréntesis e identificadores no
+    cuentan."""
+    return LITERAL_JS.sub(lambda m: m.group(1) + "_" * (len(m.group(0)) - 2) + m.group(1), linea)
+
+
+def _llamada_que_contiene(enmascarada, inicio, fin):
+    """(nombre, inicio, fin) de la llamada cuyos argumentos contienen `[inicio, fin)` en la misma línea, o
+    None. `fin` de la llamada incluye su `)`."""
+    nivel = 0
+    for i in range(inicio - 1, -1, -1):
+        c = enmascarada[i]
+        if c == ")":
+            nivel += 1
+        elif c == "(" and nivel:
+            nivel -= 1
+        elif c == "(":
+            nombre = re.search(r"([\w$.]*)\s*$", enmascarada[:i]).group(1)
+            nivel, j = 0, fin
+            while j < len(enmascarada) and (enmascarada[j] != ")" or nivel):
+                nivel += {"(": 1, ")": -1}.get(enmascarada[j], 0)
+                j += 1
+            return nombre, i - len(nombre), min(j + 1, len(enmascarada))
+    return None
+
+
+def _funcion(llamada):
+    return llamada[0].rsplit(".", 1)[-1] if llamada else ""
 
 
 def acoplamientos_js(fuente, reales):
-    """[(línea, clave)] de un fuente `.mjs`: literales que nombran un slug real, fuera de comentarios."""
+    """[(línea, clave)] de un fuente `.mjs`, fuera de comentarios: literales que nombran un slug real y la
+    raíz del roadmap del repo (`join(root, 'docs', 'roadmap')`, `readdirSync('docs/roadmap')`).
+
+    Como en Python, la exención por temporal mira la ruta que forma el literal (las llamadas `join(…)` o
+    `resolve(…)` que lo envuelven), no la línea: `cpSync(join(root, …, '<slug>'), join(tmpdir(), …))` lee
+    el original. Una variable que solo se declara desde un temporal (`const dir = mkdtempSync(…)`) es
+    temporal. Límite: una ruta partida en varias líneas solo se ve en la línea del literal."""
+    codigo = _sin_comentarios_js(fuente)
+    declaraciones = {}
+    for nombre, valor in DECLARACION_JS.findall(codigo):
+        declaraciones.setdefault(nombre, []).append(_enmascarar_js(valor))
+    temporales = {nombre for nombre, valores in declaraciones.items()
+                  if all(any(ANCLA_TEMPORAL.search(t) for t in IDENTIFICADOR_JS.findall(v)) for v in valores)}
+
+    def es_temporal(ruta):
+        return any(ANCLA_TEMPORAL.search(t) or t in temporales for t in IDENTIFICADOR_JS.findall(ruta))
+
     hallados = []
-    for n, linea in enumerate(fuente.splitlines(), 1):
-        codigo = linea.split("//", 1)[0] if not linea.lstrip().startswith("*") else ""
-        if ANCLA_TEMPORAL.search(codigo):
-            continue
-        for _q, valor in LITERAL_JS.findall(codigo):
-            hallados.extend((n, slug) for slug in reales if slug in valor)
+    for n, linea in enumerate(codigo.splitlines(), 1):
+        enmascarada = _enmascarar_js(linea)
+        for m in LITERAL_JS.finditer(linea):
+            valor = m.group(2).replace("\\\\", "/")
+            slugs = [slug for slug in reales if slug in valor]
+            raiz = valor in RAIZ_ROADMAP
+            if not (slugs or raiz):
+                continue
+            ini, fin = m.start(), m.end()
+            llamada = _llamada_que_contiene(enmascarada, ini, fin)
+            while _funcion(llamada) in FUNCIONES_RUTA_JS:
+                ini, fin = llamada[1], llamada[2]
+                llamada = _llamada_que_contiene(enmascarada, ini, fin)
+            ruta = enmascarada[ini:fin]
+            if es_temporal(ruta):
+                continue
+            hallados.extend((n, slug) for slug in slugs)
+            if not raiz or valor == "roadmap" and not re.search(r"""(['"`])docs\1\s*,\s*$""", linea[:m.start()]):
+                continue
+            if (ini, fin) != (m.start(), m.end()):
+                # dentro de `join(…)`/`resolve(…)`: cuenta si está anclada a la raíz del repo
+                if ANCLA_RAIZ_JS.search(ruta) and "fixtures" not in linea[ini:fin]:
+                    hallados.append((n, "*"))
+            elif valor != "roadmap" and (_funcion(llamada) in LECTURAS_JS
+                                         or re.search(r"""(['"`])--root\1\s*,\s*$""", linea[:m.start()])):
+                hallados.append((n, "*"))     # ruta relativa al `cwd` del repo
     return sorted(set(hallados))
 
 
 def ficheros_de_test(raiz=ROOT):
     patrones = ("tests/**/*.py", "tests/**/*.mjs", "agent-kits/**/test_*.py", "skills/**/test_*.py",
-                "agent-kits/**/*.test.mjs", "skills/**/*.test.mjs")
+                "evals/**/test_*.py", "agent-kits/**/*.test.mjs", "skills/**/*.test.mjs", "evals/**/*.test.mjs")
     vistos = set()
     for patron in patrones:
         for p in raiz.glob(patron):
@@ -246,7 +385,7 @@ def test_el_detector_distingue_lectura_real_copia_temporal_y_cita():
     js = ("// cita docs/roadmap/2026-05-05-real/tasks.md\n"
           "cpSync(join(root, 'docs', 'roadmap', '2026-05-05-real', 'tasks.md'), path);\n"
           "const p = join(tmpdir(), '2026-05-05-real');\n")
-    assert acoplamientos_js(js, {"2026-05-05-real"}) == [(2, "2026-05-05-real")]
+    assert acoplamientos_js(js, {"2026-05-05-real"}) == [(2, "*"), (2, "2026-05-05-real")]
 
 
 
