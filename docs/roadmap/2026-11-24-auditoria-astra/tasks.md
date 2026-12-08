@@ -537,13 +537,13 @@ RED: `agent-kits/shared/test_journal.py -k "sin_texto_crudo or huerfana_reanudad
 
 ## Fase 4 — Idempotencia, publicación y resto de Minor
 
-**Estado**: borrador · **Estimado**: 23h · **Real**: — · **Coste est.**: 1164.48 € · **Tokens est.**: 2595k
+**Estado**: en-progreso · **Estimado**: 23h · **Real**: — · **Coste est.**: 1164.48 € · **Tokens est.**: 2595k
 
 ### T-05 — knowledge-sync y outbox: identidad única por publicación (hallazgo 8)
 
 - **Descripción**: Dos procesos del mismo backend pueden generar la clave `sync-<ms>` en el mismo milisegundo (`knowledge-sync.py:532`); con la misma clave, `outbox.py:383-385` devuelve el sobre existente y el proceso aplica sus propias `ops` en memoria (`knowledge-sync.py:556`), dejando el recibo asociado al lote equivocado. Clave con pid y uuid, publicación del sobre con creación exclusiva y aplicación de las `ops` del sobre realmente reclamado.
 - **Changelog**: Dos publicaciones simultáneas de conocimiento al mismo backend ya no se cruzan ni asocian el recibo al lote equivocado.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 0.89h · real —
 - **Supervisión**: est. 0.22h (≈25 % IA) · real —
@@ -570,6 +570,9 @@ RED: `agent-kits/shared/test_journal.py -k "sin_texto_crudo or huerfana_reanudad
 - [ ] Aplicar el contenido reclamado en `knowledge-sync.py`
 
 **Notas**: Grado reajustado: Minor (auditoría: Important).
+
+
+RED: `test_outbox.py + test_knowledge_sync.py -k 'clave_unica or creacion_exclusiva or ops_del_sobre'` falló con 7 failed por assert: escribir pisa el sobre publicado en la ventana TOCTOU ({'lote': 'B'} == {'lote': 'A'}); outbox sin crear ni reclamar por clave; con reloj fijo la segunda publicacion choca (1 == 0); se aplican las ops en memoria (1 == 3); dos procesos concurrentes: 'no se pudo reclamar el envelope propio' (1 == 0) · 2026-12-08.
 
 ### T-07 — Publicación: verificador obligatorio ausente y exports enlazados (hallazgos 13 y 22)
 

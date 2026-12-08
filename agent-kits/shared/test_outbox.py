@@ -916,3 +916,58 @@ def test_ceder_paso_ruta_inexistente_devuelve_false_sin_lanzar(tmp_path):
     item = outbox.reclamar(str(d))
     os.remove(item["path"])  # recogido por otro proceso entre medias
     assert outbox.ceder_paso(item) is False
+
+
+# ------------------------------------------------------------------ T-05 (auditoria-astra): creación exclusiva
+
+def test_creacion_exclusiva_escribir_no_pisa_un_sobre_publicado_entre_la_comprobacion_y_la_escritura(tmp_path, monkeypatch):
+    """Dos productores comprueban la clave a la vez (ninguno ve el sobre del otro) y publican:
+    el primero manda. Con `os.replace`, el segundo pisaba el sobre ya publicado."""
+    d = tmp_path / "cola"
+    monkeypatch.setattr(outbox, "_localizar", lambda dir_, clave: None)   # ventana TOCTOU forzada
+    p1 = outbox.escribir(str(d), "ev1", {"lote": "A"})
+    p2 = outbox.escribir(str(d), "ev1", {"lote": "B"})
+    assert p1 == p2
+    with open(p1, encoding="utf-8") as fh:
+        assert json.load(fh) == {"lote": "A"}, "el segundo productor sobrescribió el sobre publicado"
+    assert [f for f in os.listdir(os.path.join(str(d), "outbox"))] == ["ev1.json"]
+
+
+def test_creacion_exclusiva_crear_con_el_mismo_lote_es_idempotente(tmp_path):
+    d = tmp_path / "cola"
+    crear = getattr(outbox, "crear", None)
+    assert crear is not None, "outbox no ofrece creación exclusiva (`crear`)"
+    p1 = crear(str(d), "sync-1", {"ops": [1, 2]})
+    p2 = crear(str(d), "sync-1", {"ops": [1, 2]})
+    assert p1 == p2
+    item = outbox.reclamar(str(d))
+    outbox.completar(item)
+    assert crear(str(d), "sync-1", {"ops": [1, 2]}).endswith(os.path.join("done", "sync-1.json"))
+
+
+def test_creacion_exclusiva_crear_con_otro_lote_falla_de_forma_explicita(tmp_path, monkeypatch):
+    d = tmp_path / "cola"
+    crear = getattr(outbox, "crear", None)
+    assert crear is not None, "outbox no ofrece creación exclusiva (`crear`)"
+    crear(str(d), "sync-1", {"ops": ["A"]})
+    with pytest.raises(getattr(outbox, "ClaveOcupada", FileExistsError)):
+        crear(str(d), "sync-1", {"ops": ["B"]})
+    monkeypatch.setattr(outbox, "_localizar", lambda dir_, clave: None)   # también en la carrera
+    with pytest.raises(FileExistsError):
+        crear(str(d), "sync-1", {"ops": ["B"]})
+    with open(os.path.join(str(d), "outbox", "sync-1.json"), encoding="utf-8") as fh:
+        assert json.load(fh) == {"ops": ["A"]}
+    assert sorted(os.listdir(os.path.join(str(d), "outbox"))) == ["sync-1.json"]
+
+
+def test_creacion_exclusiva_reclamar_por_clave_ignora_los_demas_pendientes(tmp_path):
+    d = tmp_path / "cola"
+    outbox.escribir(str(d), "a-primero", {"x": 1})
+    outbox.escribir(str(d), "b-mio", {"x": 2})
+    try:
+        item = outbox.reclamar(str(d), clave="b-mio")
+    except TypeError:
+        item = None
+    assert item is not None and item["clave"] == "b-mio" and item["payload"] == {"x": 2}
+    assert outbox.estado(str(d))["outbox"] == 1      # el ajeno sigue en la cola, sin cortesía
+    assert outbox._leer_sidecar(os.path.join(str(d), "outbox", "a-primero.json" + outbox.INTENTOS_SUFFIX))["no_antes_de"] == 0.0

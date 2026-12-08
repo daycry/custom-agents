@@ -803,3 +803,113 @@ def test_el_cargador_no_guarda_lista_de_retirados():
     assert not hasattr(mod, "RETIRADOS") and not hasattr(mod, "VERSION_RETIRADA")
     fuente = io.open(ruta, encoding="utf-8").read()
     assert "retirad" not in fuente.lower()
+
+
+# ------------------------------------------------------------------ T-05 (auditoria-astra): identidad del lote
+import re as _re
+import subprocess as _subprocess
+import textwrap as _textwrap
+import time as _time
+
+
+def _dir_outbox(root):
+    return os.path.join(root, ".claude", "knowledge-services", "_sync-outbox", "testx")
+
+
+def _sobres_done(root):
+    done = os.path.join(_dir_outbox(root), "done")
+    if not os.path.isdir(done):
+        return []
+    return sorted(n[:-len(".json")] for n in os.listdir(done)
+                  if n.startswith("sync-") and n.endswith(".json") and not n.endswith(".manifest.json"))
+
+
+def test_clave_unica_con_reloj_fijo_en_el_mismo_proceso(tmp_path, capsys, monkeypatch):
+    """Dos publicaciones en el mismo milisegundo (reloj fijo) y el mismo pid: cada una tiene su lote."""
+    root = str(tmp_path)
+    _taxonomy(root, _categorias())
+    _entrada(root, "gotchas", "e1.md", "e1", "ENRUTADA")
+    monkeypatch.setattr(ks_sync.time, "time", lambda: 1765180800.123)
+    argv = ["--backend", "testx", "--root", root, "--json", "--backends-dir", FIXTURES_BACKENDS]
+    assert ks_sync.main(argv) == 0
+    capsys.readouterr()
+    assert ks_sync.main(argv) == 0, "la segunda publicación del mismo milisegundo chocó con la primera"
+    lotes = _sobres_done(root)
+    assert len(lotes) == 2, lotes
+    for lote in lotes:
+        assert _re.fullmatch(rf"sync-1765180800123-{os.getpid()}-[0-9a-f]{{8}}", lote), lote
+
+
+def test_ops_del_sobre_reclamado_son_las_que_se_aplican_y_el_recibo_es_de_ese_lote(tmp_path, capsys, monkeypatch):
+    """Lo que se aplica es el contenido del sobre reclamado, no las `ops` que el proceso tiene en memoria."""
+    root = str(tmp_path)
+    _taxonomy(root, _categorias())
+    _entrada(root, "gotchas", "e1.md", "e1", "ENRUTADA")
+    original = ks_sync._cargar_por_ruta
+    lote_del_sobre = [{"accion": "upsert", "id": f"x{i}", "modo": "full"} for i in range(3)]
+
+    def cargar(ruta, nombre):
+        mod = original(ruta, nombre)
+        if nombre == "ks_outbox":
+            real = mod.reclamar
+
+            def reclamar(*a, **k):
+                item = real(*a, **k)
+                if item is not None and isinstance(item.get("payload"), dict):
+                    item["payload"]["ops"] = lote_del_sobre      # el sobre reclamado lleva este lote
+                    with open(item["path"], "w", encoding="utf-8") as fh:
+                        json.dump(item["payload"], fh)
+                return item
+            mod.reclamar = reclamar
+        return mod
+    monkeypatch.setattr(ks_sync, "_cargar_por_ruta", cargar)
+    assert ks_sync.main(["--backend", "testx", "--root", root, "--json",
+                         "--backends-dir", FIXTURES_BACKENDS]) == 0
+    salida = json.loads(capsys.readouterr().out)
+    assert salida["apply"]["aplicados"] == 3, "se aplicaron las ops en memoria, no las del sobre reclamado"
+    (lote,) = _sobres_done(root)
+    assert salida.get("lote") == lote
+    with open(os.path.join(_dir_outbox(root), "done", lote + ".json.manifest.json"), encoding="utf-8") as fh:
+        recibo = json.load(fh)
+    assert recibo.get("lote") == lote and recibo.get("aplicados") == 3
+
+
+_LANZADOR = _textwrap.dedent('''
+    import os, runpy, sys, time
+    fijo, salida, script = float(sys.argv[1]), sys.argv[2], sys.argv[3]
+    while not os.path.exists(salida):
+        time.sleep(0.002)
+    time.time = lambda: fijo          # mismo milisegundo en los dos procesos
+    sys.argv = [script] + sys.argv[4:]
+    runpy.run_path(script, run_name="__main__")
+''')
+
+
+def test_clave_unica_dos_procesos_concurrentes_con_reloj_fijo(tmp_path):
+    """Dos procesos publican a la vez, en el mismo milisegundo, al mismo backend: dos lotes, dos recibos."""
+    root = str(tmp_path / "proyecto")
+    os.makedirs(root)
+    _taxonomy(root, _categorias())
+    _entrada(root, "gotchas", "e1.md", "e1", "ENRUTADA")
+    lanzador = tmp_path / "lanzador.py"
+    lanzador.write_text(_LANZADOR, encoding="utf-8")
+    salida = tmp_path / "salida"
+    script = os.path.join(HERE, "knowledge-sync.py")
+    entorno = dict(os.environ, PYTHONIOENCODING="utf-8")
+    procs = [_subprocess.Popen([sys.executable, str(lanzador), "1765180800.123", str(salida), script,
+                                "--backend", "testx", "--root", root, "--json",
+                                "--backends-dir", FIXTURES_BACKENDS],
+                               stdout=_subprocess.PIPE, stderr=_subprocess.PIPE, env=entorno)
+             for _ in range(2)]
+    _time.sleep(0.5)                  # ambos importados y esperando la salida
+    salida.write_text("ya", encoding="utf-8")
+    resultados = [p.communicate(timeout=60) for p in procs]
+    for p, (out, err) in zip(procs, resultados):
+        assert p.returncode == 0, err.decode("utf-8", "replace")
+    lotes = _sobres_done(root)
+    assert len(lotes) == 2, f"dos publicaciones concurrentes compartieron lote: {lotes}"
+    informados = {json.loads(out.decode("utf-8"))["lote"] for out, _ in resultados}
+    assert informados == set(lotes)
+    for lote in lotes:
+        with open(os.path.join(_dir_outbox(root), "done", lote + ".json.manifest.json"), encoding="utf-8") as fh:
+            assert json.load(fh).get("lote") == lote
