@@ -54,11 +54,15 @@ def test_plugin_root_wins_over_a_present_sharedkit(tmp_path, agent):
 
 @pytest.mark.skipif(not BASH, reason='sin bash')
 def test_the_shared_recipe_has_the_same_precedence():
-    text = (ROOT / 'agent-kits/shared/capability-check.md').read_text(encoding='utf-8')
-    assert '[ -z "$R" ] && [ -f "$SHAREDKIT/' in text
+    # auditoria-astra T-10: one preamble everywhere (agent-kits/shared/kit-resolution.md). SHAREDKIT only fills R
+    # when nothing set it before (`${R:-…}`), so CLAUDE_PLUGIN_ROOT keeps precedence and a valid SHAREDKIT wins
+    # over the find; agents and the shared capability recipe use the same form.
+    forma = 'case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac;'
+    assert forma in (ROOT / 'agent-kits/shared/capability-check.md').read_text(encoding='utf-8')
     for agent in (ROOT / 'agents').glob('*.md'):
-        for match in re.finditer(r'\[ -f "\$SHAREDKIT/\$\{M##\*/\}" \]', agent.read_text(encoding='utf-8')):
-            assert agent.read_text(encoding='utf-8')[match.start() - 15:match.start()] == '[ -z "$R" ] && ', agent.name
+        text = agent.read_text(encoding='utf-8')
+        if 'SHAREDKIT' in text and 'R="${CLAUDE_PLUGIN_ROOT}"' in text:
+            assert forma in text, agent.name
 
 
 def test_the_brief_keeps_one_valid_kit_line_when_the_ledger_forges_one(tmp_path):

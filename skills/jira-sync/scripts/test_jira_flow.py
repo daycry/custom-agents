@@ -1858,7 +1858,7 @@ def test_etiqueta_del_manifiesto_invalida_no_entra_en_la_jql_ni_en_las_labels(le
         assert "etiqueta" in out + err and '"jql"' not in out and '"labels"' not in out
 
 
-def test_fase_1_y_fase_01_son_la_misma_unidad(tmp_path):
+def test_una_fase_con_cero_a_la_izquierda_es_la_misma_unidad(tmp_path):
     """Fila 7: `fase-1` y `fase-01` daban dos labels y dos issues para la misma fase."""
     (tmp_path / ".claude").mkdir()
     (tmp_path / ".claude" / "jira.json").write_text('{"enabled": true}', encoding="utf-8")
