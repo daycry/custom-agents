@@ -184,9 +184,9 @@ RED: `tests/test_qa_gate.py::test_flaky_ambiguo_proyectos_sin_nombre_se_distingu
 
 - **Descripción**: El veredicto de una revisión sigue saliendo de filas en prosa más la marca `**Veredicto del plugin**` (`agent-kits/shared/ledger-lint.py:241`, consumida en `:385-389`), no existe un resultado «indeterminada» y un recuento escrito en palabras pasa sin aviso (falla abierto). **Diseño común con T-02 (decisión del replan del 2026-12-08): T-14 define y escribe el registro; T-02 lo consume.** `ledger-write.py review` escribe en `tasks.md` un registro versionado por revisión (identificador, alcance explícito, lentes que corrieron, resultado por tarea, IDs de hallazgos) del que se generan la tabla y sus totales; tres resultados por tarea (limpia, con hallazgos, indeterminada). Una traza histórica incompleta impide aprobaciones nuevas sin cambiar el estado existente y se despeja con evidencia archivada verificable o una revisión posterior completa que cubra la tarea. `task-brief.py`, `jira-flow.py` y `reconcile` consumen esa decisión desde un lector único. Migración en seco tarea por tarea: nunca «fase cerrada ⇒ todas aprobadas». **Fuera de alcance** (ya resuelto): el resultado por tarea y el SHA en los punteros archivados de `ledger-archive.py` (T-44, `veredictos_archivados` en `ledger-lint.py:680`, consumido por `jira-flow.py:1051` y `ledger-write.py:322`) y el bloqueo sin convergencia de los recuentos de cabecera, que T-40 fix6 dejó como aviso (`ledger-lint.py:737-764`, `warnings.extend` en `:1281`).
 - **Changelog**: Las revisiones se registran de forma estructurada y la aprobación de cada tarea ya no depende de interpretar la prosa de la cabecera.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 18h · real —
-- **Tiempo IA (ejec.)**: est. 3.53h · real —
+- **Tiempo IA (ejec.)**: est. 3.53h · real 2.17h (medido: 261k tok de salida, 894k de caché creada, 16,91 €, clave `2026-11-24-auditoria-astra/T-14`; incluye el implementer cortado por red y su continuación)
 - **Supervisión**: est. 0.88h (≈25 % IA) · real —
 - **Previsión IA**: 1800k in / 260k out tok · 11.41 €
 - **Dependencias**: T-12
@@ -201,23 +201,42 @@ RED: `tests/test_qa_gate.py::test_flaky_ambiguo_proyectos_sin_nombre_se_distingu
 
 **Criterios de aceptación**
 
-- [ ] El veredicto por tarea sale del registro estructurado mediante un lector único: variar la redacción de la cabecera no cambia el resultado (test).
-- [ ] El registro declara las lentes que corrieron y el resultado de cada una; es el contrato que consume `verdict` en T-02.
-- [ ] Una fila reclasificada de gravedad, una tabla parcial, un recuento en palabras o un Critical cruzado de otra fase se tratan correctamente (tests); ninguno falla abierto.
-- [ ] Una traza histórica incompleta deja la tarea «indeterminada»: impide aprobaciones nuevas sin bloquear para siempre; una revisión posterior completa o evidencia archivada verificable la despeja.
-- [ ] writer, lint, brief y Jira dan la misma decisión con y sin kit (copias declaradas); los punteros archivados de T-44 se siguen leyendo sin cambios.
-- [ ] Migración en seco revisada antes de aplicar; ninguna aprobación recuperada sin evidencia.
+- [x] El veredicto por tarea sale del registro estructurado mediante un lector único: variar la redacción de la cabecera no cambia el resultado (test).
+- [x] El registro declara las lentes que corrieron y el resultado de cada una; es el contrato que consume `verdict` en T-02.
+- [x] Una fila reclasificada de gravedad, una tabla parcial, un recuento en palabras o un Critical cruzado de otra fase se tratan correctamente (tests); ninguno falla abierto.
+- [x] Una traza histórica incompleta deja la tarea «indeterminada»: impide aprobaciones nuevas sin bloquear para siempre; una revisión posterior completa o evidencia archivada verificable la despeja.
+- [x] writer, lint, brief y Jira dan la misma decisión con y sin kit (copias declaradas); los punteros archivados de T-44 se siguen leyendo sin cambios.
+- [x] Migración en seco revisada antes de aplicar; ninguna aprobación recuperada sin evidencia.
 
 **Subtareas**
 
-- [ ] Diseño del registro con T-02 (formato, lentes, resultado por tarea) y nota en `ledger-write.md`
-- [ ] RED: prosa variada, recuento en palabras, tabla parcial y traza incompleta
-- [ ] Escritura del registro en `review` y lector único en `ledger-lint.py`
-- [ ] Consumo en `task-brief.py`, `jira-flow.py` y `reconcile`
-- [ ] Migración en seco sobre `docs/roadmap/` y revisión
-- [ ] Alinear `adversarial-review` §6 y `CONVENTIONS` ES/EN; regenerar `interop/`
+- [x] Diseño del registro con T-02 (formato, lentes, resultado por tarea) y nota en `ledger-write.md`
+- [x] RED: prosa variada, recuento en palabras, tabla parcial y traza incompleta
+- [x] Escritura del registro en `review` y lector único en `ledger-lint.py` (como subcomando propio `record` sobre la sección que abre `review`: el registro se escribe cuando las lentes ya han corrido)
+- [x] Consumo en `task-brief.py`, `jira-flow.py` y `reconcile`
+- [x] Migración en seco sobre `docs/roadmap/` y revisión
+- [x] Alinear `adversarial-review` §6 y `CONVENTIONS` ES/EN; regenerar `interop/` (`--check` ya al día: la skill viaja sin traducir)
+
+- **Evidencia** (GREEN `2d71087`, 2026-12-08, salida real de la `Verificación`):
+  - `python -m pytest -q -n 2 agent-kits/shared/test_ledger_write_transitions.py tests/test_ledger_lint.py skills/jira-sync/scripts/test_jira_flow.py agent-kits/shared/test_task_brief.py -k "registro_estructurado or indeterminada or reclasificada or recuento_en_palabras or migracion or counts_only_warn or count_wording or real_reclassified_counts or reconcile_uses_latest"` → `62 passed in 29.53s` (exit 0; RED: 56 failed)
+  - `python -m pytest -q -n 2 agent-kits/shared/test_ledger_write_transitions.py tests/test_ledger_lint.py tests/test_ledger_single_parser.py agent-kits/shared/test_task_brief.py skills/jira-sync/scripts/test_jira_flow.py` → `404 passed in 359.64s` (exit 0; `-n 2` por memoria)
+  - Regresión vecina (`test_ledger_archive`, `test_roadmap_sync`, `test_ledger_offsets`, `test_ledger_view`, `tests/test_ledger_write`, `test_copias_declaradas`, `test_review_cycle_owner`, `test_review_jira_owner`, `test_review_phase_view_prose_contracts`, `test_test_names_by_behaviour`) → `418 passed, 10 skipped in 90.04s` (exit 0)
+  - `python agent-kits/shared/ledger-lint.py --migracion-revisiones docs/roadmap/*/tasks.md` → `migración en seco: 614 tareas en 70 ledgers · con-hallazgos 1 · indeterminada 174 · limpia 161 · sin-evidencia 278 · pasan a aprobadas sin evidencia: 0` (exit 0). Los cambios listados van todos de `aprobable` a `indeterminada` (cabecera con más gaps que filas o fix sin revisión posterior, p. ej. `plugin-audit-remediation` T-20/T-21); ninguna tarea cambia de estado (no se reescribe ningún ledger).
+  - Decisión de diseño visible: en la copia fija de `knowledge-services`, T-04 y T-10 cierran su último intento con un Important «corregido … (fixN)» sin revisión posterior; `reconcile` ya no las cerraba y ahora `jira-flow aprobado` tampoco concede Done (test ajustado en `test_jira_flow.py`; T-05/T-08 siguen dando Done).
+  - Puertas: `export-interop.py --check` → `84 ficheros al día` (exit 0); runtimes pytest (5 ficheros) → `155 passed`; tokens (`test_context_footprint.py` + `test_source_snapshot.py`) → `48 passed, 1 skipped`; `node --test` de los 4 `.mjs` → `tests 202 · pass 198 · fail 1 · skipped 3`: el «fail» es `tests/installer.test.mjs` entero cortado por `timeout 900` (no termina en 15 min en Windows; ningún subtest falló; el instalador no se toca aquí) → **pendiente de verificar en Linux**.
+  - `scope-check.py … --base b22dcba` → en alcance 74, fuera 0; `lint_plugin.py` → 0 errores, 16 avisos (sin nuevos); `ledger-lint.py` de este ledger → 0 incoherencias.
 
 **Notas**: Rediseño propuesto por gpt-6.2-astra tras T-40 de `plugin-audit-2`; reducido en la revalidación del 2026-12-08 (de 32 h a 18 h) al quitar lo que ya cubrió T-44 y T-40 fix6. Va antes que T-02 en la fase: T-02 depende de él. Patrón a reflejar: `veredictos_archivados` (`ledger-lint.py:680`) para el lector único compartido por writer, brief y Jira. Parser con historial de rondas: presupuestadas ~3 rondas de revisión (`CALIBRATION.md`, `plugin-audit-2`).
+
+**Diseño (2026-12-08, antes de codificar; contrato común con T-02):**
+1. **Formato.** Cada sección `## Revisión de dos lentes — intento N` puede llevar UN registro: una valla ```` ```revision-registro ```` con JSON `{"registro": "revision", "version": 1, "id": "R<N>:<alcance>", "intento": N, "alcance": [T-…], "lentes": {"A","B","C","D"}, "hallazgos": [{"id": "H<k>", "grado", "reclasificado_desde", "origen", "tareas", "estado", "gap", "correccion", "evidencia"}], "resultado": {T-…: …}}`. Lentes: `sin-hallazgos`, `hallazgos`, `no-aplica` (solo C/D), `no-ejecutada` y `fallida`. Estado de un hallazgo: `pendiente` o `rebatido`; un Minor admite además `corregido` y `deuda`. El fix de un Critical/Important lo verifica la revisión siguiente. Versión desconocida, claves de más o de menos, o `resultado` distinto del derivado → registro inválido → `indeterminada` (falla cerrado). La valla la ignoran los parsers de prosa (`sin_vallas`), así que no se lee dos veces.
+2. **Tabla y totales.** `ledger-write.py record --tasks … --attempt N --input <json|->` valida el registro (sin secretos, celdas que se vuelven a trocear igual) y escribe la región generada entre `<!-- registro de revisión … -->` y `<!-- fin del registro de revisión -->`: valla, tabla `# | Grado | Gap | Tarea | Corrección | Evidencia` y la línea «Lentes … · Resultado: X Critical, Y Important, Z Minor · Por tarea …». Solo con la sección abierta; repetirlo reemplaza la región y tras el veredicto da `record_after_verdict`. `ledger-lint` avisa si la región no coincide byte a byte con su render (tabla editada a mano); la decisión sale siempre del JSON, nunca de la tabla ni de la cabecera.
+3. **Estados por tarea.** Un registro da `limpia` (A y B corrieron y no hay Critical/Important `pendiente` que la cite), `con-hallazgos` o `indeterminada` (lente `no-ejecutada`/`fallida`). El lector único `decision_revision(secciones, tarea, archivados)` (bloque replicado `secciones_revision`, con copia literal en `jira-flow.py`) parte del último registro válido que cubre la tarea: lo anterior queda superado y lo posterior se suma (Critical cruzado de otra fase). Sin registro, lee la prosa como hoy y falla cerrado ante una traza incompleta: revisión abierta, recuento de cabecera (cifras o palabras: «dos», «cero», «varios»…) mayor que las filas legibles, fila partida, grado no reconocido (un reclasificado `X → Y`, `~~X~~ Y` o `Y (reclasificado desde X)` vale Y), sección sin veredicto legible, marca `gaps` o `corregido en fixN` sin revisión posterior. Esa traza deja la tarea `indeterminada` y no cambia su estado. La despeja una revisión posterior completa que cite la tarea o un puntero archivado verificable de T-44 con un intento mayor.
+4. **Migración en seco.** `ledger-lint.py --migracion-revisiones <tasks.md…>` compara, tarea por tarea, la aprobación antigua (filas pendientes + punteros) con la nueva decisión. Sale con exit 1 si alguna tarea pasa a aprobada. No reescribe ningún ledger: la prosa histórica se sigue leyendo en su sitio y una tarea `indeterminada` conserva su estado.
+5. **Consumidores.** `ledger-write` (`verdict limpio` rechaza `review_indeterminate`/`blocking_gaps` según la decisión tras escribir la marca; `reconcile` solo cierra con `limpia` y deja intacta una `indeterminada`), `task-brief` (gaps = `pendientes` de la decisión), `jira-flow aprobado` (bloquea `indeterminada` y `con-hallazgos`; conserva el bloqueo previo por un Minor sin corregir) y `ledger-lint --decisiones`. T-02 hará que `verdict limpio` exija un registro con lentes A+B (y C/D aplicables) que no deje la tarea indeterminada.
+
+
+RED: `agent-kits/shared/test_ledger_write_transitions.py, tests/test_ledger_lint.py, skills/jira-sync/scripts/test_jira_flow.py, agent-kits/shared/test_task_brief.py -k registro_estructurado|indeterminada|reclasificada|recuento_en_palabras|migracion (+ counts_only_warn, count_wording, real_reclassified_counts, reconcile_uses_latest)` falló con AssertionError contra HEAD: 56 failed, 5 passed; sin API de registro ni decision_revision, 'dos Important' y 'Important: 2' pasan sin aviso, una tabla parcial aprueba en Jira, 'Minor -> Important' no bloquea (RED 5953e4b) · 2026-12-08.
 
 ### T-02 — ledger-write: verdict limpio sin evidencia de las lentes y `Cerrada` obsoleta (hallazgos 2 y 18)
 
