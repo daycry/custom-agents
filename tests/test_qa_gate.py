@@ -377,6 +377,7 @@ def test_flaky_ambiguo_identidad_incluye_describes():
     fuera = _informe([_spec("guarda", [("chromium", ["failed", "passed"])])],
                      describes=("ajustes",))
     res = {"suites": dentro["suites"] + fuera["suites"]}
+    res["stats"] = stats_de(res)
     code, out = run(res, justify={"a.spec.ts::guarda::chromium": "x"})
     data = json.loads(out)
     assert code == 1 and data.get("justificaciones_ambiguas"), data

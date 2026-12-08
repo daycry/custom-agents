@@ -17,14 +17,16 @@ Salida: resumen JSON por stdout (para pegar como evidencia en el informe)
 Esquema soportado: reporter `json` de Playwright. Los recuentos se calculan
 SIEMPRE desde los `results[]` de cada test; el bloque `stats` solo se contrasta:
 si no es un objeto de enteros ≥ 0 o no coincide con el resultado de los tests
-(según la regla de Playwright), el veredicto es NO-VERDE («stats incoherente»).
-Sin `stats`, el resumen lo indica y los recuentos salen igual de `results[]`.
+(según `computeTestCaseOutcome` de Playwright), el veredicto es NO-VERDE
+(«stats incoherente»). Sin `stats` también es NO-VERDE: el reporter siempre lo
+emite, así que su ausencia es un informe incompleto.
 
 Identidad de una ejecución: `fichero::describe…::título::proyecto` (el proyecto
 se omite si Playwright no lo nombra). Una justificación vale con esa identidad,
 con `fichero::título::proyecto`, con `fichero::título` o con el título, pero
-solo si casa con UNA ejecución del informe: si nombra a varias (p. ej. móvil y
-escritorio) se rechaza como ambigua y se lista en `justificaciones_ambiguas`.
+solo si casa con UN test del informe: si nombra a varios (p. ej. móvil y
+escritorio) se rechaza como ambigua y se lista en `justificaciones_ambiguas`. Las
+repeticiones de `--repeat-each` comparten identidad y una justificación las cubre.
 """
 import argparse
 import json
@@ -61,6 +63,10 @@ def clasificar(statuses, expected):
         # ANTES que `expected`: con expectedStatus "skipped" un saltado casaría con
         # expected y contaría como pasado (falso verde con 0 ejecutados, H-3).
         return "skipped"
+    if expected != "skipped":
+        # Un salto que no es el resultado esperado es didNotRun (p. ej. el resto de un
+        # grupo serial tras un fallo): no es un intento y no cuenta (fix1 de T-01).
+        statuses = [s for s in statuses if s != "skipped"]
     if all(s == expected for s in statuses):
         return "expected"
     if statuses[-1] == expected and len(statuses) > 1 and expected != "skipped":
@@ -72,15 +78,26 @@ def clasificar(statuses, expected):
 
 
 def outcome_playwright(statuses, expected):
-    """`TestCase.outcome()` de Playwright: la regla con la que el reporter calcula `stats`.
-    Solo sirve para contrastar `stats`; el veredicto lo da `clasificar`."""
-    vivos = [s for s in statuses if s != "interrupted"]
-    if all(s == "skipped" for s in vivos):
+    """`computeTestCaseOutcome` de Playwright (`TestCase.outcome()`), regla a regla: la que
+    usa el reporter json para `stats`. Solo sirve para contrastar `stats`; el veredicto lo
+    da `clasificar`. Interrumpidos ignorados; un `skipped` no esperado es didNotRun."""
+    saltados = esperados = inesperados = 0
+    for s in statuses:
+        if s == "interrupted":
+            continue
+        if s == "skipped":
+            saltados += expected == "skipped"   # si no se esperaba: didNotRun, no cuenta
+        elif s == expected:
+            esperados += 1
+        else:
+            inesperados += 1
+    if not esperados and not inesperados:
         return "skipped"
-    fallos = sum(1 for s in vivos if s != expected)
-    if not fallos:
+    if not inesperados:
         return "expected"
-    return "unexpected" if fallos == len(vivos) else "flaky"
+    if not esperados and not saltados:
+        return "unexpected"
+    return "flaky"
 
 
 def walk_tests(suite, out, describes=()):
@@ -107,10 +124,11 @@ def walk_tests(suite, out, describes=()):
 
 
 def leer_stats(data, rojo):
-    """None sin `stats`; dict validado con él; rojo con diagnóstico si no es válido."""
-    stats = data.get("stats")
-    if stats is None:
-        return None
+    """`stats` validado; rojo con diagnóstico si falta o no es válido."""
+    if "stats" not in data or data["stats"] is None:
+        rojo("stats ausente: el reporter json de Playwright siempre lo emite; "
+             "informe incompleto (la ausencia de evidencia es rojo)")
+    stats = data["stats"]
     if not isinstance(stats, dict):
         rojo(f"stats malformado: debe ser un objeto, no {type(stats).__name__}")
     faltan = [k for k in STATS_REQUIRED if k not in stats]
@@ -128,16 +146,20 @@ def leer_stats(data, rojo):
 
 
 def justificar(tests, justif):
-    """{id(ejecución): motivo} de las claves que nombran UNA sola ejecución, y las ambiguas."""
+    """{id(ejecución): motivo} de las claves que nombran UN solo test, y las ambiguas.
+    Las repeticiones de `--repeat-each` comparten `uid`: son el mismo test y una clave
+    las cubre todas; solo es ambigua si casa con identidades distintas."""
     validas, ambiguas = {}, {}
     for clave, motivo in justif.items():
         if not str(motivo or "").strip():
             continue                     # un motivo vacío no justifica nada
         casan = [t for t in tests if clave in t.aliases]
-        if len(casan) > 1:
-            ambiguas[clave] = sorted(t.uid for t in casan)
-        elif casan:
-            validas.setdefault(id(casan[0]), motivo)
+        uids = sorted({t.uid for t in casan})
+        if len(uids) > 1:
+            ambiguas[clave] = uids
+            continue
+        for t in casan:
+            validas.setdefault(id(t), motivo)
     return validas, ambiguas
 
 
@@ -199,7 +221,7 @@ def main():
         counts[COUNT_NAME.get(t.gate, t.gate)] += 1
         playwright[t.playwright] += 1
     incoherencias = {clave: {"stats": valor, "results": playwright[clave]}
-                     for clave, valor in (stats or {}).items() if valor != playwright[clave]}
+                     for clave, valor in stats.items() if valor != playwright[clave]}
     if not tests and not incoherencias:
         rojo("results.json sin tests (¿ejecución vacía?)")
 
@@ -214,13 +236,9 @@ def main():
     if incoherencias:
         resumen["reason"] = "stats incoherente: el resumen contradice los results[] de los tests"
         resumen["stats_incoherente"] = incoherencias
-    if stats is None:
-        estado_stats = "ausente: recuentos derivados de results[]"
-    else:
-        estado_stats = "incoherente" if incoherencias else "coherente con results[]"
     resumen.update({
         "counts": counts,
-        "stats": estado_stats,
+        "stats": "incoherente" if incoherencias else "coherente con results[]",
         "flaky_sin_justificar": sin_justificar,
         "flaky_justificados": {t.uid: validas[id(t)] for t in flaky if id(t) in validas},
         "threshold": "verde ⟺ stats coherente, 0 failed, 0 flaky sin justificar, "
