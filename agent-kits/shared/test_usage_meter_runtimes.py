@@ -600,3 +600,19 @@ def test_claude_sesiones_simultaneas_unknown_identity_is_partial(tmp_path, meter
     assert receipt.get("tokens_atribucion") == "proyecto"
     assert receipt["tokens_cobertura"] == "parcial"
     assert any("no localizada" in warning for warning in receipt["avisos"])
+
+
+def test_codex_sesiones_simultaneas_idle_thread_degrades_to_estimate(tmp_path, meter, monkeypatch):
+    """The thread is located but did not use the model in the window: the foreign session's usage is
+    not borrowed; the close degrades to an estimate with a warning and never blocks."""
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("CODEX_THREAD_ID", THREAD)
+    meter("start", "codex", source=sessions)
+    codex_log(sessions, "2026-11-24", f"rollout-2026-11-24T11-00-00-{THREAD}", tmp_path,
+              [codex_usage("2026-11-24T11:00:00Z", 100, 0, 0, 10, 110)], mtime=STAMP)
+    codex_log(sessions, "2026-11-24", f"rollout-2026-11-24T11-30-00-{FOREIGN}", tmp_path,
+              [codex_usage(STAMP, 5000, 0, 0, 500, 5500)], mtime=STAMP)
+    receipt = meter("close", None, at=END)
+    assert receipt["fuente"] == "estimado"
+    assert receipt["tokens_reales"] is None and receipt["horas_ia"] is None
+    assert any("sin contadores" in warning for warning in receipt["avisos"])

@@ -49,7 +49,12 @@ o <slug>/T-03). `close` emite JSON por stdout; quien llama lo vuelca al bloque
 
 Contrato de procedencia y cobertura de `close` (D-086; claves PLANAS y aditivas, siempre presentes):
   tokens_procedencia    transcript | sin_medida   (de dónde salen los tokens; sin_medida ≠ 0 tokens)
-  tokens_cobertura      completa | parcial | sin_medida  (parcial: fichero ilegible o usage no numérico)
+  tokens_cobertura      completa | parcial | sin_medida  (parcial: fichero ilegible, usage no numérico o
+                        atribución ambigua: varias sesiones sin identidad, identidad no localizada o
+                        subagentes simultáneos sin dueño)
+  tokens_atribucion     agente | sesion | proyecto, o null sin medida (T-11: de quién son los tokens;
+                        identidad = CLAUDE_CODE_SESSION_ID / CODEX_THREAD_ID guardada en el `start` y, en
+                        Claude, el transcript que lanzó `start --artefacto <clave>`)
   transcripts_leidos · transcripts_subagente · transcripts_con_error   enteros, o null sin medida
   coste_procedencia     estimado_tarifa | sin_coste  (`eur` es tokens × precioTokens: NUNCA una factura)
   coste_cobertura       completa | incompleta | sin_coste  (incompleta: alguna clase de token sin precio)
@@ -509,7 +514,160 @@ def _migrar_cerrados(state):
             _podar_offsets(m, m.get("transcriptDir"), ts_previo, plan)
 
 
-def _sum_usage_window(tdir, offsets, inicio=None, cobertura=None, podados=False):
+# ------------------------------------------------ atribución por sesión (T-11)
+# Dos tareas simultáneas en el mismo checkout comparten la carpeta (o el almacén) de uso: sin una
+# identidad, cada ventana se imputaría los eventos de la otra. La identidad la da el runtime
+# (`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`; se guarda en el marcador al `start`) y, en Claude, el
+# transcript que contiene la llamada `usage-meter … start --artefacto <clave>` (el agente dueño). Sin
+# identidad se atribuye por proyecto y, si hay más de una sesión, la cobertura se declara parcial.
+
+_SESION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
+_SESION_ENV = {"claude": "CLAUDE_CODE_SESSION_ID", "codex": "CODEX_THREAD_ID"}
+_COLA_DUENO_BYTES = 256 * 1024   # la llamada a `start` precede al tamaño anotado en el marcador
+
+
+def _sesion_declarada(runtime, marcador=None):
+    """Identidad de sesión: la del marcador (vista en el `start`) o la del entorno; None si no es válida."""
+    valor = (marcador or {}).get("sesion") or os.environ.get(_SESION_ENV.get(runtime, ""), "")
+    return valor if isinstance(valor, str) and _SESION_RE.fullmatch(valor) else None
+
+
+def _desciende(nodo, ancestro, padres):
+    vistos = set()
+    while nodo is not None and nodo not in vistos:
+        if nodo == ancestro:
+            return True
+        vistos.add(nodo)
+        nodo = padres.get(nodo)
+    return False
+
+
+def _raiz(nodo, padres):
+    vistos = set()
+    while padres.get(nodo) is not None and nodo not in vistos:
+        vistos.add(nodo)
+        nodo = padres[nodo]
+    return nodo
+
+
+def _ambigua(cobertura, avisos, motivo):
+    cobertura["atribucion_ambigua"] = True
+    avisos.append(motivo + "; cobertura parcial")
+
+
+def _atribuir_sesiones(runtime, contribuyen, padres, identidad, cobertura, avisos):
+    """Sesiones que cuentan: con identidad localizada, ella y sus subagentes (`padres`: sesión → padre);
+    sin ella, todas, y más de un árbol de sesiones en la ventana declara la atribución ambigua."""
+    if identidad is not None:
+        if identidad in padres:
+            cobertura["atribucion"] = "sesion"
+            return {s for s in contribuyen if _desciende(s, identidad, padres)}
+        _ambigua(cobertura, avisos, f"{runtime}: identidad de sesión no localizada; atribución por proyecto")
+    cobertura["atribucion"] = "proyecto"
+    raices = {_raiz(s, padres) for s in contribuyen}
+    if len(raices) > 1:
+        _ambigua(cobertura, avisos, f"{runtime}: {len(raices)} sesiones simultáneas sin identidad de sesión; "
+                                    "atribución por proyecto")
+    return set(contribuyen)
+
+
+def _patron_start(artefacto):
+    """(prefiltro, regex) de la orden `usage-meter … start … --artefacto <clave>` en un tool_use."""
+    if not artefacto:
+        return None
+    clave = re.escape(artefacto)
+    regex = re.compile(r"usage-meter(?:\.py)?[\"']?\s+start\b.*?--artefacto(?:=|\s+)[\"']?" + clave
+                       + r"(?=[\"'\s;&|)]|$)", re.S)
+    return json.dumps(artefacto, ensure_ascii=False)[1:-1], regex
+
+
+def _es_start(rec, patron):
+    """¿El registro es una llamada de herramienta de shell que abrió ESTA ventana? Un `prompt` (Agent) que
+    cite la orden no cuenta: solo `input.command` de un tool_use del asistente."""
+    contenido = (rec.get("message") or {}).get("content") if isinstance(rec.get("message"), dict) else None
+    if rec.get("type") != "assistant" or not isinstance(contenido, list):
+        return False
+    for item in contenido:
+        entrada = item.get("input") if isinstance(item, dict) and item.get("type") == "tool_use" else None
+        orden = entrada.get("command") if isinstance(entrada, dict) else None
+        if isinstance(orden, str) and patron[1].search(orden):
+            return True
+    return False
+
+
+def _starts_en_cola(path, offset, patron):
+    """Timestamps de las llamadas a `start` en los últimos bytes previos a `offset` (no forman parte de
+    la ventana: solo identifican al transcript dueño)."""
+    desde = max(0, int(offset) - _COLA_DUENO_BYTES)
+    with open(path, "rb") as fh:
+        fh.seek(desde)
+        cola = fh.read(int(offset) - desde)
+    encontrados = []
+    for linea in cola.decode("utf-8", errors="replace").splitlines():
+        if "usage-meter" not in linea or patron[0] not in linea:
+            continue
+        try:
+            rec = json.loads(linea)
+        except ValueError:
+            continue
+        if isinstance(rec, dict) and _es_start(rec, patron):
+            encontrados.append(_parse_iso(rec.get("timestamp")))
+    return encontrados
+
+
+def _raiz_claude(clave):
+    """Sesión de un transcript: `<sesión>.jsonl` o `<sesión>/subagents/**`."""
+    partes = clave.split("/")
+    return partes[0] if len(partes) > 1 else clave[:-len(".jsonl")]
+
+
+def _solapados(intervalos):
+    """Cuántos intervalos [ini, fin] se solapan con algún otro."""
+    orden = sorted(intervalos)
+    solapan = set()
+    for i, (ini, fin) in enumerate(orden):
+        for j in range(i + 1, len(orden)):
+            if orden[j][0] > fin:
+                break
+            solapan.update((i, j))
+    return len(solapan)
+
+
+def _atribuir_claude(tdir, candidatos, contribuyen, intervalos, inicio_dt, sesion, cobertura, avisos):
+    """Transcripts que cuentan en Claude Code. El dueño es el que lanzó `start` (el más cercano antes del
+    inicio): un subagente cuenta solo su transcript; la sesión principal, su carpeta entera. Sin dueño,
+    la sesión declarada y, sin ella, el proyecto, con cobertura parcial si se mezclan trabajos."""
+    localizada = sesion is not None and ((tdir / f"{sesion}.jsonl").is_file() or (tdir / sesion).is_dir())
+    if sesion is not None and not localizada:
+        _ambigua(cobertura, avisos, "claude: identidad de sesión no localizada; atribución por proyecto")
+    limite = inicio_dt + timedelta(seconds=TIMESTAMP_TOLERANCIA_SEG) if inicio_dt else None
+    validos = [(ts, clave) for ts, clave in candidatos
+               if limite is not None and ts is not None and ts <= limite
+               and (not localizada or _raiz_claude(clave) == sesion)]
+    if validos:
+        dueno = max(validos)[1]
+        if "/" in dueno:
+            cobertura["atribucion"] = "agente"
+            return lambda clave: clave == dueno
+        cobertura["atribucion"] = "sesion"
+        return lambda clave: _raiz_claude(clave) == _raiz_claude(dueno)
+    if localizada:
+        cobertura["atribucion"] = "sesion"
+        hijos = [intervalos[c] for c in contribuyen
+                 if "/" in c and _raiz_claude(c) == sesion and c in intervalos]
+        if n := _solapados(hijos):
+            _ambigua(cobertura, avisos, f"claude: {n} subagentes simultáneos sin identidad de agente "
+                                        "(lanza `start` desde el agente que mide)")
+        return lambda clave: _raiz_claude(clave) == sesion
+    cobertura["atribucion"] = "proyecto"
+    raices = {_raiz_claude(c) for c in contribuyen}
+    if len(raices) > 1:
+        _ambigua(cobertura, avisos, f"claude: {len(raices)} sesiones simultáneas sin identidad de sesión; "
+                                    "atribución por proyecto")
+    return lambda clave: True
+
+
+def _sum_usage_window(tdir, offsets, inicio=None, cobertura=None, podados=False, artefacto=None, sesion=None):
     """Suma el usage de los registros NUEVOS (más allá del offset por fichero), con
     dedupe GLOBAL por message.id (registros repetidos de una misma respuesta, incluso
     entre el fichero principal y un subagente) y búsqueda RECURSIVA bajo la carpeta del
@@ -530,6 +688,9 @@ def _sum_usage_window(tdir, offsets, inicio=None, cobertura=None, podados=False)
 
     `podados` (H-40): los offsets son los de un marcador cerrado y podado (`_podar_offsets`); un
     fichero sin offset cuyo mtime es anterior a `inicio - tolerancia` no tiene nada de la ventana.
+
+    `artefacto`/`sesion` (T-11): atribución por sesión (`_atribuir_claude`); `leidos` y `subagente`
+    cuentan solo los transcripts atribuidos y `cobertura["atribucion"]` dice el ámbito.
     """
     seen = {}
     avisos = []
@@ -538,7 +699,9 @@ def _sum_usage_window(tdir, offsets, inicio=None, cobertura=None, podados=False)
     inicio_dt = _parse_iso(inicio) if inicio else None
     descartados_por_ventana = 0
     timestamps_no_comparables = 0
-    leidos, de_subagente, errores = 0, 0, 0
+    errores = 0
+    leidas, candidatos, intervalos = [], [], {}
+    patron = _patron_start(artefacto)
     corte = None
     if podados and inicio_dt is not None:
         corte = (inicio_dt - timedelta(seconds=TIMESTAMP_TOLERANCIA_SEG)).timestamp()
@@ -562,9 +725,10 @@ def _sum_usage_window(tdir, offsets, inicio=None, cobertura=None, podados=False)
                 start = 0
             if size <= start:
                 continue
+            if patron and start:
+                candidatos += [(ts, clave) for ts in _starts_en_cola(f, start, patron)]
             with open(f, encoding="utf-8", errors="replace") as fh:
-                leidos += 1
-                de_subagente += "subagents" in Path(clave).parts
+                leidas.append(clave)
                 if start:
                     # el marcador normalmente cae en frontera de línea (snapshot = tamaño
                     # del fichero tras una escritura completa); solo hay que descartar
@@ -579,6 +743,8 @@ def _sum_usage_window(tdir, offsets, inicio=None, cobertura=None, podados=False)
                         continue  # línea corrupta/incompleta: tolerante
                     if not isinstance(rec, dict) or rec.get("type") != "assistant":
                         continue
+                    if patron and patron[0] in line and _es_start(rec, patron):
+                        candidatos.append((_parse_iso(rec.get("timestamp")), clave))
                     ts_dt = _parse_iso(rec.get("timestamp")) if inicio_dt is not None else None
                     descarta, no_comparable = _ventana_descarta(ts_dt, inicio_dt) \
                         if ts_dt is not None else (False, False)
@@ -595,7 +761,10 @@ def _sum_usage_window(tdir, offsets, inicio=None, cobertura=None, podados=False)
                     # sin ningún id, clave única por posición para no colapsar respuestas distintas
                     mid = (msg.get("id") or rec.get("requestId") or rec.get("uuid")
                            or f"{clave}#{i}")
-                    seen[mid] = usage  # la última repetición gana (son idénticas)
+                    seen[mid] = (usage, clave)  # la última repetición gana (son idénticas)
+                    if ts_dt is not None:
+                        ini, fin = intervalos.get(clave, (ts_dt, ts_dt))
+                        intervalos[clave] = (min(ini, ts_dt), max(fin, ts_dt))
         except OSError as e:
             errores += 1
             avisos.append(f"no se pudo leer {clave}: {e}")
@@ -608,8 +777,12 @@ def _sum_usage_window(tdir, offsets, inicio=None, cobertura=None, podados=False)
         except (TypeError, ValueError):
             campos_malos += 1
             return 0
+    atribucion = cobertura if cobertura is not None else {}
+    contribuyen = {clave for _u, clave in seen.values()}
+    incluida = _atribuir_claude(tdir, candidatos, contribuyen, intervalos, inicio_dt, sesion, atribucion, avisos)
+    contadas = [u for u, clave in seen.values() if incluida(clave)]
     tokens = {"entrada": 0, "salida": 0, "cache_creacion": 0, "cache_lectura": 0}
-    for u in seen.values():
+    for u in contadas:
         tokens["entrada"] += _int(u, "input_tokens")
         tokens["salida"] += _int(u, "output_tokens")
         tokens["cache_creacion"] += _int(u, "cache_creation_input_tokens")
@@ -622,9 +795,10 @@ def _sum_usage_window(tdir, offsets, inicio=None, cobertura=None, podados=False)
     if timestamps_no_comparables:
         avisos.append(f"{timestamps_no_comparables} registro(s) con timestamp no comparable "
                        f"contados igualmente (nunca se descarta por un timestamp raro)")
-    tokens["respuestas"] = len(seen)
-    if cobertura is not None:
-        cobertura.update(leidos=leidos, subagente=de_subagente, errores=errores, campos_malos=campos_malos)
+    tokens["respuestas"] = len(contadas)
+    leidas = [clave for clave in leidas if incluida(clave)]
+    atribucion.update(leidos=len(leidas), subagente=sum("subagents" in Path(c).parts for c in leidas),
+                      errores=errores, campos_malos=campos_malos)
     return tokens, avisos
 
 
@@ -681,12 +855,30 @@ def _codex_counts(usage):
     return entrada - creacion - lectura, salida, creacion, lectura
 
 
-def _read_codex_session(stream, cwd, start, end, tokens, coverage, cursor):
+_CODEX_UUID_RE = re.compile(r"-([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})\.jsonl$")
+
+
+def _codex_ident(payload, name):
+    """(sesión, padre) de un rollout: el `id` de `session_meta` (o el UUID del nombre) y el hilo que lo
+    lanzó si es un subagente (`source.subagent.thread_spawn.parent_thread_id`)."""
+    sesion = payload.get("id")
+    if not isinstance(sesion, str) or not sesion:
+        match = _CODEX_UUID_RE.search(name)
+        sesion = match.group(1) if match else "fichero:" + name
+    origen = payload.get("source")
+    spawn = origen.get("subagent") if isinstance(origen, dict) else None
+    spawn = spawn.get("thread_spawn") if isinstance(spawn, dict) else None
+    padre = spawn.get("parent_thread_id") if isinstance(spawn, dict) else None
+    return sesion, padre if isinstance(padre, str) and padre else None
+
+
+def _read_codex_session(stream, cwd, start, end, tokens, coverage, cursor, ident):
     meta = json.loads(stream.readline())
     if meta.get("type") != "session_meta":
         raise ValueError("missing session metadata")
     if _project_path(meta["payload"].get("cwd")) != cwd:
         return None
+    ident["sesion"], ident["padre"] = _codex_ident(meta["payload"], Path(getattr(stream, "name", "")).name)
     if cursor:
         stream.seek(cursor["offset"])
     last_total = cursor["last_total"] if cursor else None
@@ -717,7 +909,7 @@ def _read_codex_session(stream, cwd, start, end, tokens, coverage, cursor):
             coverage["campos_malos"] += 1
 
     if cacheable and not coverage["campos_malos"]:
-        return {"offset": stream.tell(), "last_total": last_total, "tokens": tokens}
+        return {"offset": stream.tell(), "last_total": last_total, "tokens": tokens, **ident}
     return {}
 
 
@@ -808,7 +1000,7 @@ def _mark_codex_index_closed(args, marker, end, avisos):
         avisos.append("codex: no se pudo actualizar la caducidad del índice")
 
 
-def _read_codex(store, cwd, start, end, tokens, coverage, marker, index_path):
+def _read_codex(store, cwd, start, end, tokens, coverage, marker, index_path, avisos):
     if store is None or not store.is_dir():
         return False
     index = (_load_json(index_path) or {}) if index_path is not None else {}
@@ -822,12 +1014,12 @@ def _read_codex(store, cwd, start, end, tokens, coverage, marker, index_path):
     updated = {}
     first = (start.astimezone(timezone.utc).date() - timedelta(days=1)).strftime("%Y/%m/%d")
     last = (end.astimezone(timezone.utc).date() + timedelta(days=1)).strftime("%Y/%m/%d")
-    thread = os.environ.get("CODEX_THREAD_ID")
+    thread = _sesion_declarada("codex", marker)
     # The active thread can first appear after start in a historical directory.
     # Locate it by name even when that directory retained an older timestamp.
     thread_indexed = not thread or any(name.endswith(f"-{thread}.jsonl")
                                        for entry in baseline.values() for name in entry["files"])
-    seen = set()
+    seen, por_sesion, padres = set(), {}, {}
     for day in _codex_days(store):
         key = day.relative_to(store).as_posix()
         nearby = first <= key <= last
@@ -853,15 +1045,17 @@ def _read_codex(store, cwd, start, end, tokens, coverage, marker, index_path):
                         continue
                 old = cursors.get(relative)
                 counts = dict.fromkeys(tokens, 0)
-                if old and old["signature"] == signature:
+                ident = {}
+                if old and old["signature"] == signature and "sesion" in old:
                     current = old
+                    ident = {"sesion": old["sesion"], "padre": old.get("padre")}
                 else:
                     resume = old and old["signature"][0] == signature[0] and old["signature"][1] < signature[1]
                     if resume:
                         counts.update(old["tokens"])
                     with path.open("rb") as stream:
                         current = _read_codex_session(stream, cwd, start, end, counts, coverage,
-                                                      old if resume else None)
+                                                      old if resume else None, ident)
                     if current is None:  # another project
                         continue
                     if current:
@@ -870,17 +1064,34 @@ def _read_codex(store, cwd, start, end, tokens, coverage, marker, index_path):
                 if current:
                     updated[relative] = current
                     counts = current["tokens"]
+                padres.setdefault(ident["sesion"], ident["padre"])
+                suma = por_sesion.setdefault(ident["sesion"], dict.fromkeys(tokens, 0))
                 for field, value in counts.items():
-                    tokens[field] += value
+                    suma[field] += value
             except (OSError, AttributeError, KeyError, TypeError, ValueError):
                 coverage["errores"] += 1
     if set(cursors) - seen:
         coverage["errores"] += 1
     marker["codex_cache"] = {"store": store_id, "files": updated}
+    contribuyen = {sesion for sesion, suma in por_sesion.items() if suma["respuestas"]}
+    for sesion in _atribuir_sesiones("codex", contribuyen, padres, thread, coverage, avisos):
+        for field, value in por_sesion[sesion].items():
+            tokens[field] += value
     return True
 
 
-def _read_opencode(store, cwd, start, end, tokens, coverage):
+def _opencode_parents(db, cwd):
+    """sesión → sesión padre (subagentes de la herramienta `task`) del proyecto; sin columna de padre,
+    cada sesión es su propio árbol."""
+    columnas = {fila[1] for fila in db.execute("PRAGMA table_info(session_v2)")}
+    columna = next((c for c in ("parent_id", "parentID") if c in columnas), None)
+    if columna is None:
+        return {}
+    consulta = f'SELECT id, "{columna}" FROM session_v2 WHERE project_path(directory) = ?'
+    return dict(db.execute(consulta, (cwd,)))
+
+
+def _read_opencode(store, cwd, start, end, tokens, coverage, avisos):
     import sqlite3
     from contextlib import closing
 
@@ -901,17 +1112,23 @@ def _read_opencode(store, cwd, start, end, tokens, coverage):
                     AND json_extract(m.data, '$.time.completed') BETWEEN ? AND ?
                     AND json_type(m.data, '$.tokens') = 'object'
             """, (cwd, round(start.timestamp() * 1000), round(end.timestamp() * 1000)))
-            sessions = set()
+            por_sesion = {}
             for session, entrada, salida, razonamiento, creacion, lectura in rows:
                 # OpenCode stores reasoning separately. Codex includes it in output_tokens.
                 if type(salida) is int and type(razonamiento) is int and razonamiento >= 0:
                     salida += razonamiento
                 elif razonamiento is not None:
                     salida = None
-                _native_add(tokens, (entrada, salida, 0 if creacion is None else creacion,
-                                     0 if lectura is None else lectura), coverage)
-                sessions.add(session)
-            coverage["leidos"] = len(sessions)
+                suma = por_sesion.setdefault(session, dict.fromkeys(tokens, 0))
+                _native_add(suma, (entrada, salida, 0 if creacion is None else creacion,
+                                   0 if lectura is None else lectura), coverage)
+            contribuyen = {session for session, suma in por_sesion.items() if suma["respuestas"]}
+            incluidas = _atribuir_sesiones("opencode", contribuyen, _opencode_parents(db, cwd), None,
+                                           coverage, avisos)
+            for session in incluidas:
+                for field, value in por_sesion[session].items():
+                    tokens[field] += value
+            coverage["leidos"] = len(incluidas)
     except sqlite3.Error:
         return False
     return True
@@ -938,9 +1155,10 @@ def _native_window(runtime, store, marker, end, coverage, avisos, args):
                 index = _closed_codex_index(index)
                 if not index.is_file():
                     index = _legacy_codex_index_path(args, cwd)
-            available = _read_codex(store, cwd, start, end, tokens, coverage, marker, index)
+            available = _read_codex(store, cwd, start, end, tokens, coverage, marker, index, avisos)
         else:
-            available = store is not None and _read_opencode(store, cwd, start, end, tokens, coverage)
+            available = store is not None and _read_opencode(store, cwd, start, end, tokens, coverage,
+                                                             avisos)
     except (ImportError, OSError, AttributeError, KeyError, TypeError, ValueError):
         available = False
     if not available:
@@ -1108,15 +1326,17 @@ def _procedencia(medido, cobertura, eur, sin_precio, rates):
     separados. `eur` es SIEMPRE una estimación (tokens × precioTokens de rates.json), nunca una factura."""
     indice_incompleto = cobertura.get("historico_sin_indice") or cobertura.get("cache_privada_no_disponible")
     if medido:
-        parcial = cobertura.get("errores") or cobertura.get("campos_malos") or indice_incompleto
+        parcial = (cobertura.get("errores") or cobertura.get("campos_malos") or indice_incompleto
+                   or cobertura.get("atribucion_ambigua"))
         tokens = {"tokens_procedencia": "transcript",
                   "tokens_cobertura": "parcial" if parcial else "completa",
+                  "tokens_atribucion": cobertura.get("atribucion"),
                   "transcripts_leidos": cobertura.get("leidos", 0),
                   "transcripts_subagente": cobertura.get("subagente", 0),
                   "transcripts_con_error": cobertura.get("errores", 0)}
     else:
         tokens = {"tokens_procedencia": "sin_medida", "tokens_cobertura": "parcial" if indice_incompleto else "sin_medida",
-                  "transcripts_leidos": None, "transcripts_subagente": None, "transcripts_con_error": None}
+                  "tokens_atribucion": None, "transcripts_leidos": None, "transcripts_subagente": None, "transcripts_con_error": None}
     if eur is None:
         coste = {"coste_procedencia": "sin_coste", "coste_cobertura": "sin_coste", "coste_sin_precio": [],
                  "tarifa_verificada_el": None}
@@ -1171,6 +1391,8 @@ def cmd_start(args):
                         transcriptDir=str(Path(tdir).absolute()) if tdir else None)
     elif runtime == "claude" and (getattr(args, "runtime", None) or os.environ.get("CUSTOM_AGENTS_RUNTIME")):
         marcador["runtime"] = runtime
+    if sesion := _sesion_declarada(runtime):
+        marcador["sesion"] = sesion   # T-11: la ventana se atribuye a la sesión que la abrió
     if not tdir:
         marcador["aviso"] = "transcripciones no localizadas; close degradará a fuente=estimado"
     saved = False
@@ -1303,7 +1525,9 @@ def cmd_close(args):
             try:
                 tokens, avs = _sum_usage_window(tdir, marcador.get("offsets") or {},
                                                  inicio=marcador.get("inicio"), cobertura=cobertura,
-                                                 podados=bool(marcador.get("offsets_podados")))
+                                                 podados=bool(marcador.get("offsets_podados")),
+                                                 artefacto=args.artefacto,
+                                                 sesion=_sesion_declarada("claude", marcador))
                 avisos += avs
             except Exception as e:  # degradación total: nunca bloquear
                 avisos.append(f"lectura de transcripciones falló: {e}")
