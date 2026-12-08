@@ -291,6 +291,23 @@ def test_state_completado_con_revision_abierta_se_rechaza(ledger):
     assert writer(ledger, "state", "--task", "T-01", "--state", "en-progreso").returncode == 0
 
 
+def test_state_completado_ve_la_revision_propia_abierta_aunque_otra_seccion_cite_la_tarea(ledger):
+    """Revisión intento 2 de T-02, gap 1: una sección posterior de OTRA tarea que cita T-01 en una fila no tapa
+    la revisión propia de T-01, que sigue abierta: `state completado` la rechaza igual."""
+    assert writer(ledger, "review", "--tasks", "T-01", "--attempt", "1", "--summary", "Fase 1").returncode == 0
+    assert writer(ledger, "review", "--tasks", "T-02", "--attempt", "1", "--summary", "Fase 1").returncode == 0
+    text = source(ledger)
+    i = text.index("## Revisión de dos lentes — intento 1: Fase 1 (T-02)")
+    text = text[:i] + text[i:].replace("Pendiente de revisión; sin veredicto.",
+        "**Veredicto del plugin**: limpio\n\n| # | Grado | Gap | Tarea | Corrección | Evidencia |\n"
+        "|---|---|---|---|---|---|\n| 1 | Minor | x | T-01 | deuda | a.py:1 |", 1)
+    ledger.write_text(text, encoding="utf-8")
+    before = source(ledger)
+    result = writer(ledger, "state", "--task", "T-01", "--state", "completado")
+    assert result.returncode == 1 and json.loads(result.stdout)["status"] == "review_open", result.stdout
+    assert source(ledger) == before
+
+
 def test_state_completado_manual_remite_a_la_regla_de_revision(ledger):
     result = writer(ledger, "state", "--task", "T-01", "--state", "completado")
     assert result.returncode == 0, result.stdout
