@@ -1032,6 +1032,38 @@ def test_recuento_en_palabras_que_cuadra_queda_limpia(ledger, monkeypatch, cabec
     assert decisiones_de_todos(ledger, "T-01", monkeypatch)[0] == "limpia", cabecera
 
 
+@pytest.mark.parametrize("cabecera", ["Important: cero", "Critical: ninguno", "Important: none",
+                                      "**Important:** 0", "cero Important", "ningún Critical"])
+def test_recuento_cero_en_palabras_o_con_markdown_queda_limpia(ledger, monkeypatch, cabecera):
+    """Revisión intento 2 de T-14, gap 1: el cero escrito y el markdown tras `Grado:` son un
+    recuento legible (antes, cualquier valor no numérico tras `Grado:` quedaba indeterminado)."""
+    ledger.write_text(CERRADA + HISTORICA.format(cabecera=cabecera, grado="Minor", correccion="deuda aceptada"),
+                      encoding="utf-8")
+    assert decisiones_de_todos(ledger, "T-01", monkeypatch)[0] == "limpia", cabecera
+
+
+@pytest.mark.parametrize("cabecera", ["1 Important (subido de Minor a Important)",
+                                      "1 Important; se pasó a Important la fila 1"])
+def test_la_preposicion_a_no_cuenta_como_un_recuento(ledger, monkeypatch, cabecera):
+    """Revisión intento 2 de T-14, gap 2: «a» solo cuenta uno como artículo al inicio de un
+    recuento («— an Important»), no como preposición detrás de otra palabra («de Minor a Important»)."""
+    ledger.write_text(CERRADA + HISTORICA.format(cabecera=cabecera, grado="Important", correccion="corregido"),
+                      encoding="utf-8")
+    assert decisiones_de_todos(ledger, "T-01", monkeypatch)[0] == "limpia", cabecera
+
+
+@pytest.mark.parametrize("cabecera", ["dos críticos", "un crítico", "2 críticos", "dos criticos",
+                                      "Críticos: 1"])
+def test_recuento_de_criticos_en_castellano_no_falla_abierto(ledger, monkeypatch, cabecera):
+    """Revisión intento 2 de T-14, gap 3: «dos críticos» declara Critical; con solo filas Minor la
+    tarea no puede quedar limpia (antes daba `limpia` y Jira, Done)."""
+    ledger.write_text(CERRADA + HISTORICA.format(cabecera=cabecera, grado="Minor", correccion="deuda aceptada"),
+                      encoding="utf-8")
+    for sin_kit in (False, True):
+        resultado, _gaps, aprobado = decisiones_de_todos(ledger, "T-01", monkeypatch, sin_kit)
+        assert (resultado, aprobado) == ("indeterminada", False), cabecera
+
+
 def test_registro_estructurado_conserva_la_seleccion_de_lentes(ledger, tmp_path, monkeypatch):
     tasks = ("--tasks", "T-01,T-02", "--attempt", "1")
     assert writer(ledger, "review", *tasks, "--summary", "Fixture").returncode == 0
