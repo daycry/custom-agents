@@ -131,6 +131,57 @@ estimados: 6.051, tras sumar la instrucción de pasar la línea del kit a cada d
 El plan pedía ampliar ese margen y baja de 6.158 a 6.051; la desviación está
 registrada en el ledger de la iniciativa.
 
+Variación posterior (iniciativa [plugin-audit-2](roadmap/2026-11-10-plugin-audit-2/tasks.md), mismo método de
+tamaño): `agents/implementer.md` pasa a 29.280 caracteres (+330: da la ruta
+`skills/<x>/SKILL.md` de cada skill que ordena invocar, T-02). El ahorro de la vía
+rápida pasa a 6.012 (−39: `dev-cycle` nombra un solo implementador, T-04).
+Con la retirada de los backends incluidos (T-09/T-10), `commands/doctor.md` pasa a 5.807 (+107: cita la guía
+para añadir un backend) y `doctor-reference.md` a 11.719 (−410: sin la tabla del backend retirado, con la fila por backend declarado).
+Al borrar los restos (T-41 fix1), `doctor-reference.md` pasa a 11.725 (+6: describe el aviso genérico de adaptador ausente).
+Al retirar el índice FTS5 de `knowledge-find.py` (T-28), `doctor-reference.md` pasa a 11.712 (−13: el bloque de memoria ya no lo comprueba).
+Al retirar la captura de casos en vivo (T-32), `doctor-reference.md` pasa a 10.752 (−960: sin el recuento del case store; una capacidad retirada solo avisa).
+
+## Lecturas que pasan a ser bajo demanda (plugin-audit-2, fase 3)
+
+Mismo método de tamaño: caracteres UTF-8 con LF medidos con `context-footprint.py`
+(tokens = caracteres/4, sin tokenizer); no es consumo observado ni facturado.
+Ninguna puerta desaparece: el texto movido sigue en su fuente única y se abre
+cuando hace falta.
+
+| Qué cambia | Antes | Después |
+|---|---|---|
+| TDD en el brief del subagente: ley dura, formato `RED:` y qué no es TDD (T-12). | implementer 29.280 + brief 7.271 + skill 10.111 = 46.662. | 29.268 + 7.398 = 36.666 (−9.996). La sección «TDD» gana 127. La skill `tdd` (10.304) solo se abre ante una duda. |
+| Lo que lee el `reviewer`: la tabla del revisor y la graduación pasan a `adversarial-review/references/lentes.md` (T-13). | `SKILL.md` 18.104. | `lentes.md` 3.012 (−15.092 por lectura). El `SKILL.md` queda en 16.471 y `agents/reviewer.md` gana 184 (8.833). En fix1, citar la vista de fase deja `agents/reviewer.md` en 9.062 caracteres. |
+| Freno del ledger: `ledger-lint` avisa a 60.000 bytes (`--umbral-bytes N`) y nombra `ledger-archive.py` (T-14). | Aviso a 183.500 bytes. | Aviso a 60.000. |
+| La Lente A recibe `task-brief.py <carpeta> --fase <N>` (T-14). | Ledger entero: 100.414 (prueba de 4 fases) y 189.819 (ledger de plugin-audit-2). | 25.253 (−75 %) y 21.232 para la fase 3 (−89 %). Por debajo del umbral, el ledger entero. |
+| Cabecera «ORQUESTA agentes» y mapa de roles solo en los comandos exportados que despachan un rol (T-21). | 15 comandos por runtime con cabecera. | 5 la conservan. Los otros 10 pierden 696 (Codex) y 658 (OpenCode) caracteres: −6.960 y −6.580. |
+| Bloque de `SessionStart` en Claude Code: solo la cabecera del índice, porque Claude ya enseña su listado nativo de skills (T-20). | Índice de 3.378. | Cabecera de 331 (−3.047 por arranque y compactación). Codex (3.349) y OpenCode (3.499) sin cambio. |
+| Párrafos «Alcance y activación» que copiaban la description antigua en el cuerpo (T-15). | 25 párrafos. Informe completo de entrada: 509.586. | 495.189 (−14.397): se borran 19 y se reducen 2 a su guardarraíl. |
+| Los 2 párrafos reducidos y los 4 que se quedan (T-15). | — | `commands/doctor.md` 5.245 (sin red salvo capacidades opt-in). `agents/reviewer.md` 8.200 (la petición directa va a la skill). Quedan los de `evaluator`, `knowledge-services`, `project-extensions` y la referencia de `plugin-panel`. |
+| Fase 6 y tabla de transiciones de `/dev-cycle` a `agent-kits/dev-cycle/references/phase6-close.md` (T-16). | `commands/dev-cycle.md` 28.499. | 22.662 (−5.837). La referencia, 7.088, se abre en la Fase 6. |
+| Fix1 de T-16: una sola condición de lectura y frases cortas en el núcleo. | 22.599 (tras T-17). | 22.639 (+40). El ritual se lee solo en la Fase 6. La tabla de transiciones, en cada puerta de artefacto. |
+| Una receta del kit por agente y comando, que define todas sus variables (T-17). | 33 recetas en 18 piezas. `reviewer` y `/retro` usaban `$SHAREDKIT` sin receta. | 20 recetas, una por pieza: −5.483 entre agentes y comandos. Son −6.390 de recetas repetidas y +907 por las dos que faltaban. `agents/implementer.md` pasa de 29.077 a 28.268. |
+| Fix1 de T-17: 11 piezas avisan de que las variables no sobreviven entre llamadas de Bash. | −5.483. | −4.817 (+666 por el aviso). |
+| Fragmentos solo cuando aplican (T-18). La constitución y la consulta de memoria van en una línea por agente. | `capability-check.md` 5.597. Los agentes que escriben abrían además `constitution-check.md` y `knowledge-check.md`. | Núcleo de 1.975 (−3.622 por lectura). El detalle, 3.417, se abre con piezas propias o `--stack`. Sin aciertos no se abren 1.462 + 4.000. `agents/implementer.md` pasa a 28.208. |
+| Núcleo del implementer y flujo clásico en `agent-kits/implementer/references/classic-flow.md` (T-19). Las reglas duplicadas quedan una vez. | `agents/implementer.md` 28.208. | 16.263 (−11.945 por subagente). La referencia, 7.330, solo se lee sin brief. |
+| Reglas de este repositorio fuera de los agentes genéricos (T-22). E2/E3 pasan a `custom-agents-repo.md` y el QA sin UI, a `agent-kits/qa/references/sin-ui.md`. | planner 21.522, implementer 16.263 y qa 19.211. | 20.212, 15.642 y 17.620 (−3.522). La referencia sin UI, 2.247, se lee solo con el marcador. Tras el fix1 de la tanda B2, implementer 15.656 (−3.508 entre los tres) y núcleo de `capability-check.md` 1.979: nombra `project-pieces.py` para decidir si abre el detalle. |
+
+T-14 introdujo la lectura por fase de la Lente A. Su fix3 llevó
+`skills/adversarial-review/SKILL.md` a 17.046 caracteres. Con los traspasos de
+estado de T-40, la medición actual con `context-footprint.py` da 17.691
+caracteres para esa skill, 29.077 para `agents/implementer.md`, 28.499 para
+`commands/dev-cycle.md` y 7.135 para `skills/quick-implement/SKILL.md`.
+El ahorro estimado de la vía rápida es de 6.157 tokens. Tras T-15, la skill
+queda en 16.949 caracteres y `skills/quick-implement/SKILL.md` en 6.224. El
+ahorro de la vía rápida sube a 6.385 tokens; con T-16, a 7.844; con T-17, a 7.860.
+Con el fix1 de ambas queda en 7.850; con el fix1 de T-42 (la Fase 1 y la Fase 6 de `/dev-cycle`
+nombran `roadmap-sync.py gate` y `--cerrar`), en 7.810. Con su fix2 (la tabla de transiciones se
+consulta en cada puerta de artefacto) queda en 7.800. Con el fix1 de la tanda B2 (`/dev-cycle` dice que
+TDD y cobertura llegan en el brief y que sin `subagentes` despacha el implementer sin brief), en 7.778. Con T-34 (el ledger ligero declara `flujo: rapido` y la retro es opcional en la vía rápida), en 7.714. Con T-33 (el perfil lite pasa a ser un preajuste de `subagentes` descrito en `phase3-subagents.md`), en 7.764.
+Con el registro estructurado de revisión de auditoria-astra T-14 y su fix1 (el registro guarda la selección de `review-lens-select`), `skills/adversarial-review/SKILL.md` quedó en 17.259 caracteres. Con auditoria-astra T-02 (`verdict limpio` exige ese registro y nombra los rechazos `review_record_missing` y `review_indeterminate`), queda en 17.431; el ahorro de la vía rápida no cambia.
+
+Con auditoria-astra T-10, toda receta consulta la línea `SHAREDKIT` inyectada antes del `find` con el preámbulo único de `agent-kits/shared/kit-resolution.md` (3.371 caracteres, que solo se lee para escribir o revisar una receta). La consulta suma 65 caracteres por receta en las 33 piezas que no la tenían y resta 41 en las de los 10 agentes y en `capability-check.md`, que pasan a la misma forma corta. Seis recetas repetidas en una misma skill o referencia se funden y el README del kit cita el fragmento en vez de copiarlo: las 33 piezas bajan 51 caracteres en total (+244 en las de entrada, −295 en las referencias). `commands/doctor.md` queda en 5.310, `skills/adversarial-review/SKILL.md` en 17.103, `agents/implementer.md` en 15.615 y el núcleo de `capability-check.md` en 1.938; el ahorro de la vía rápida pasa a 7.710.
+
 ## Evitar contexto de poco valor durante la ejecución
 
 Conserve logs completos y códigos de salida, pero envíe al modelo primero el

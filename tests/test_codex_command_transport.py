@@ -52,7 +52,6 @@ def test_all_commands_have_one_distinct_native_adapter_and_no_personal_prompt_pr
         for path in (ROOT / 'skills').glob('*/SKILL.md')
     }
     assert len(adapter_names) == len(commands) and not adapter_names.intersection(canonical_names)
-    assert 'confluence-pull' in canonical_names and 'custom-agents-confluence-pull' in adapter_names
 
 
 def test_retire_only_owned_personal_prompt_exports(tmp_path, capsys):
@@ -131,7 +130,7 @@ def test_retirement_does_not_follow_linked_export_directory(tmp_path):
 @pytest.mark.parametrize('document', ['README.md', 'README.es.md', 'docs/README.md',
                                     'docs/en/README.md', 'docs/INSTALL.md', 'docs/en/INSTALL.md',
                                     'docs/INTEROP.md', 'docs/en/INTEROP.md'])
-def test_A22_1_documented_native_invocations_resolve_to_packaged_adapters(document):
+def test_documented_native_invocations_resolve_to_packaged_adapters(document):
     text = (ROOT / document).read_text(encoding='utf-8')
     assert '/prompt:' not in text and '/prompts:' not in text, 'A22-1: obsolete personal prompt invocation'
     namespace = json.loads(MOD.codex_plugin_json(str(ROOT)))['name']
@@ -142,14 +141,14 @@ def test_A22_1_documented_native_invocations_resolve_to_packaged_adapters(docume
 
 
 @pytest.mark.parametrize('repair_header_only', [False, True])
-def test_A22_2_block22_review_header_and_rows_reach_ledger_consumers(repair_header_only):
+def test_review_header_and_rows_reach_ledger_consumers(repair_header_only):
     path = ROOT / 'agent-kits/shared/ledger-lint.py'
     spec = importlib.util.spec_from_file_location('transport_ledger_reader', path)
     ledger = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ledger)
     # The closed Bloque22 review was archived out of tasks.md (ledger-archive.py, bytes unchanged):
     # the history keeps the original block, so the shared reader is checked against it.
-    text = (ROOT / 'docs/roadmap/2026-10-07-catalog-capabilities/execution-history.md').read_text(encoding='utf-8')
+    text = (ROOT / 'tests/fixtures/ledger-copies/catalog-capabilities/execution-history.md').read_text(encoding='utf-8')
     text = text.split('## Transporte nativo de comandos — Bloque22 en preparación', 1)[1]
     if repair_header_only:
         text = text.replace('intento 1 de 3: Bloque22', 'intento 1: Bloque22')

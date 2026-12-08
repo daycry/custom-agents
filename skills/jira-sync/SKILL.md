@@ -16,11 +16,6 @@ Aplica `agent-kits/shared/project-integrations.md` desde la raíz explícita del
 Antes de usar tools, lee `references/transport-contract.md`: versión real del conector,
 permisos, settings, recibos y resultado incierto. Sin capacidad, continúa localmente.
 
-## Alcance y activación
-
-Vuelca un plan (tasks.md de docs/roadmap/<fecha>-<slug>/) a Jira creando issues, vía el conector oficial de Atlassian (Rovo MCP). Se ofrece al CREAR el plan (opt-in). Asistente guiado para elegir destino: en Cowork/escritorio abre un ARTEFACTO interactivo (buscar proyecto / buscar issue padre por clave, texto o JQL); en CLI o VS Code hace lo mismo de forma CONVERSACIONAL (por texto, eligiendo por número). Determina el tipo de issue según la jerarquía del padre (no lo hardcodea), comprueba campos obligatorios, PREVISUALIZA y pide confirmación antes de crear nada, es idempotente (no duplica) y escribe las claves Jira de vuelta en tasks.md.
-
-
 Convierte las tareas de un plan (`docs/roadmap/<fecha>-<slug>/tasks.md`) en **issues de Jira**,
 usando el **conector oficial de Atlassian (Rovo MCP)** — sin integración propia. Se ofrece **al
 crear el plan** y es **opt-in**: si el usuario no quiere, no se hace nada.
@@ -93,8 +88,9 @@ cuelgan, y **espera "sí"**. "Simúlalo" → detente aquí con el informe. → `
 
 **[modo tarea]** un `createJiraIssue` por `T-XX` (`summary` = `"T-XX · <título>"`, labels `roadmap` +
 `<slug>`, `assignee` explícito). **[modo fase]** primero `ledger-lint.py` exit 0, luego un issue por fase
-con checklist. Manifiesto `.claude/jira-state.json` (`T-XX → issueKey` / `fase-N → issueKey`): si ya
-existe, **no dupliques**. → `references/create-and-writeback.md`.
+con checklist. Manifiesto `.claude/jira-state.json` (`T-XX → issueKey` / `fase-N → issueKey`): antes
+de cada alta, `scripts/jira-flow.py alta` anota la intención y, si una anterior quedó sin clave,
+pide reconciliar por JQL en vez de crear: **no dupliques**. → `references/create-and-writeback.md`.
 
 ## Paso 6 — escribir de vuelta y cerrar
 

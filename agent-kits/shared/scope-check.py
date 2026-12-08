@@ -15,8 +15,11 @@ Qué hace:
      con mensaje (hay que pasar `--base`).
   2. Alcance declarado = campos `- **Archivos**:` de TODAS las tareas del ledger `tasks.md`
      (tokens entre acentos graves; globs `*` (un nivel) y `**/` (cero o más directorios),
-     llaves `{a,b}`, carpetas con `/` final o existentes, «(nuevo)» y otros apuntes entre
-     paréntesis se ignoran, listas por coma).
+     llaves `{a,b}` —como mucho MAX_PATRONES_LLAVES patrones por entrada; si no, exit 2 nombrando la
+     entrada—, carpetas con `/` final o existentes, rutas con espacios si llevan `/` (`docs/User
+     Guide.md`, `./Raíz con espacios.md`), «(nuevo)» y otros apuntes entre paréntesis se ignoran,
+     listas por coma). Un renombrado cuenta por sus DOS extremos (`--no-renames`): el origen que
+     desaparece se clasifica como cualquier otra ruta.
      Siempre en alcance: el propio `tasks.md` de la iniciativa y su compañero `execution-history.md`
      (la historia cerrada que traslada `ledger-archive.py`), y `docs/knowledge/**` —CON UNA
      EXCEPCIÓN: `docs/knowledge/journal/**`, que no lo escribe nadie de la cadena sino el hook de
@@ -57,7 +60,8 @@ Exit: 0 nada fuera de alcance · 1 hay ficheros fuera o criterios aprobados alte
       2 error de uso (carpeta/ledger inválidos, sin git en el PATH, fuera de un repo, un `.git`
       presente con `git rev-parse` fallando —config rota, `safe.directory`, repo corrupto: se cita
       el stderr de git—, sin base determinable: el mensaje distingue los cinco, porque el remedio
-      no es el mismo).
+      no es el mismo; y una entrada de `Archivos` cuyas llaves pasan de MAX_PATRONES_LLAVES
+      patrones, con la entrada y su tarea en el mensaje).
 """
 import argparse
 import base64
@@ -294,23 +298,82 @@ def resolver_base(root, base):
 
 
 def ficheros_cambiados(root, base):
-    # NUL framing preserves Git paths verbatim, including quotes, arrows and UTF-8.
+    """Rutas cambiadas (comiteado `base..HEAD` ∪ `git status`), con los DOS extremos de un renombrado.
+
+    Un renombrado cambia dos rutas: la de origen desaparece y la de destino aparece. Si Git los
+    agrupa (`diff.renames`/`status.renames`, activos por defecto), solo publica el destino como
+    ruta cambiada y un `git mv` desde una ruta NO declarada pasaba por «en alcance» (hallazgo 7 de
+    auditoria-astra). Por eso los dos comandos van con `--no-renames`, que manda sobre la
+    configuración del repo: el origen sale como borrado y se clasifica como cualquier otra ruta. Si
+    aun así llegara un registro R, su origen también se cuenta; el de una copia (C) no, porque el
+    original no cambia. El encuadre NUL (`-z`) conserva las rutas tal cual: comillas, flechas,
+    espacios y UTF-8."""
     out = set()
     if base != "HEAD":
-        out.update(path for path in git(root, "diff", "--name-only", "-z", base, "HEAD").split("\0") if path)
-    records = iter(git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all").split("\0"))
+        out.update(path for path in git(root, "diff", "--no-renames", "--name-only", "-z", base,
+                                        "HEAD").split("\0") if path)
+    records = iter(git(root, "status", "--porcelain=v1", "-z", "--no-renames",
+                       "--untracked-files=all").split("\0"))
     for record in records:
         if len(record) < 4:
             continue
         out.add(record[3:])
-        if 'R' in record[:2] or 'C' in record[:2]:
-            next(records, None)  # -z supplies the old name as a separate record.
+        if "R" in record[:2] or "C" in record[:2]:
+            origen = next(records, None)  # con -z, el nombre de origen llega como registro aparte
+            if origen and "R" in record[:2]:
+                out.add(origen)
     return sorted(out)
 
 
 # --------------------------------------------------------------- ledger ----
 _TOKEN_RE = re.compile(r"`([^`\n]+)`")
-_PATH_OK = re.compile(r"^[\w./*?\[\]{},~@+\-]+$")
+_PATH_OK = re.compile(r"^[\w./*?\[\]{},~@+\- ]+$")
+
+# Tope de patrones que puede generar UNA entrada de `Archivos` con sus llaves: 10 grupos de dos
+# alternativas. Por encima, el coste de clasificar (patrones × ficheros) deja de ser el de una
+# puerta, y una entrada así es un error del plan, no un alcance (hallazgo 17 de auditoria-astra).
+MAX_PATRONES_LLAVES = 1024
+
+
+class LlavesDesproporcionadas(ValueError):
+    """Una entrada de `Archivos` cuyas llaves generan más de `MAX_PATRONES_LLAVES` patrones."""
+
+    def __init__(self, entrada, tarea, tamano):
+        self.entrada, self.tarea, self.tamano = entrada, tarea, tamano
+        super().__init__(
+            f"la entrada `{entrada}` del campo Archivos de {tarea} expande a {tamano} patrones por sus "
+            f"llaves (límite {MAX_PATRONES_LLAVES}): acótala con un glob (`*`, `**/`) o una carpeta, "
+            f"o pártela en varias entradas")
+
+
+def _es_ruta(tok):
+    """¿El token entre acentos graves es una ruta? Lista blanca: caracteres de ruta y, si lleva
+    espacios (`docs/User Guide.md`, hallazgo 14), además una `/` (una ruta de la raíz se escribe
+    `./Nombre con espacios.md`), ningún tramo entre barras que empiece o acabe en espacio y ninguna
+    palabra que empiece por `-`. Así `git grep`, `pip install x` o `knowledge-find.py --intent`
+    —órdenes citadas en el campo— siguen sin ser rutas."""
+    if not tok or tok != tok.strip() or not _PATH_OK.match(tok):
+        return False
+    if " " not in tok:
+        return True
+    return ("/" in tok and all(seg == seg.strip() for seg in tok.split("/"))
+            and not any(palabra.startswith("-") for palabra in tok.split()))
+
+
+def tamano_llaves(tok):
+    """Nº de patrones que dará `_expandir_llaves(tok)`, calculado SIN expandir (lineal en el token).
+
+    Misma semántica que la expansión: cada par `{…}` emparejado —también anidado— multiplica por
+    las alternativas de su propio nivel (comas + 1); una llave sin pareja es literal."""
+    total, comas = 1, []
+    for c in tok:
+        if c == "{":
+            comas.append(0)
+        elif c == "," and comas:
+            comas[-1] += 1
+        elif c == "}" and comas:
+            total *= comas.pop() + 1
+    return total
 
 
 def _expandir_llaves(tok):
@@ -324,7 +387,10 @@ def _expandir_llaves(tok):
 
 
 def patrones_del_ledger(text, parse_ledger):
-    """[(patrón, T-XX)] a partir de los campos Archivos de cada tarea (tokens en acentos graves)."""
+    """[(patrón, T-XX)] a partir de los campos Archivos de cada tarea (tokens en acentos graves).
+
+    Lanza `LlavesDesproporcionadas` si una entrada generaría más de `MAX_PATRONES_LLAVES` patrones:
+    el tamaño se calcula ANTES de expandir."""
     parsed = parse_ledger(text)
     ids = [t["id"] for t in parsed["tareas"]]
     patrones = []
@@ -340,11 +406,14 @@ def patrones_del_ledger(text, parse_ledger):
             campo = ln.split(":", 1)[1]
             for tok in _TOKEN_RE.findall(campo):
                 tok = tok.strip().replace("\\", "/")
+                if not _es_ruta(tok):
+                    continue          # «sus tests», «CI», órdenes, frases… no son rutas
                 tok = re.sub(r"^\./", "", tok)
-                if not tok or " " in tok or not _PATH_OK.match(tok):
-                    continue          # «sus tests», «CI», frases… no son rutas
-                if tok.startswith("/"):
+                if not tok or tok.startswith("/"):
                     continue          # rutas absolutas fuera del repo (/tmp/…) no cuentan
+                tamano = tamano_llaves(tok)
+                if tamano > MAX_PATRONES_LLAVES:
+                    raise LlavesDesproporcionadas(tok, tid, tamano)
                 for p in _expandir_llaves(tok):
                     patrones.append((p, tid))
     return patrones
@@ -862,7 +931,11 @@ def main():
 
     parse_ledger = _load_parse_ledger()
     text = open(tasks, encoding="utf-8", errors="replace").read()
-    patrones = patrones_del_ledger(text, parse_ledger)
+    try:
+        patrones = patrones_del_ledger(text, parse_ledger)
+    except LlavesDesproporcionadas as e:
+        print(f"scope-check: {e}", file=sys.stderr)
+        return 2
     excluir, avisos, excluir_usuario = leer_excluir(root)
     en, fuera, excl, sin_tocar, quien = clasificar(cambiados, patrones, tasks_rel, root,
                                                    excluir, excluir_usuario)

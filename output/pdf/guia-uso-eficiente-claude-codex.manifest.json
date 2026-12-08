@@ -1,31 +1,33 @@
 {
   "schema_version": 1,
-  "edition": "2026-11-04",
+  "edition": "2026-12-04",
   "language": "es",
   "pdf": "output/pdf/guia-uso-eficiente-claude-codex.pdf",
+  "pdf_sha256": "606abb7bfde0e5be0f0bae77174ccc9eafd88b02096160b21ccbd81051e67549",
   "source_hash_method": "sha256-utf8-lf",
   "sources": {
-    "docs/guides/subscription-efficiency.md": "c99c31d95454d244187426282eefc0237b548971a2a6f05d61f7d05d345cc754"
+    "docs/guides/subscription-efficiency.md": "1a5f13fd6f116cf58574ec7d4a264680780edf84182ca23afcd41405f7731bd1"
   },
+  "workflows": 0,
   "diagrams": [
     {
       "source": "docs/guides/subscription-efficiency.md",
       "index": 1,
       "sha256": "54c8c57b635fcecf07d6d226040441527b9183e218bc195da23da7f17728ca1a",
-      "png_sha256": "5b59e76c4124062387a3eada8de745bc7528231da157ad5b19f31692fc53fdcd"
+      "png_sha256": "b054817b54c2e2072d325aa8c9f69e3b5da1c6170239425e15694e410a578c13"
     },
     {
       "source": "docs/guides/subscription-efficiency.md",
       "index": 2,
       "sha256": "a4a10499700b930d3f1bbc2e5c28d250470e33ae3821f157886e59338b9314e0",
-      "png_sha256": "bc1ea82daaa8396c6cc4c797caa7ffca82b3574cf89031b7dd34971e5b96e192"
+      "png_sha256": "3806fa681018c5120e91b610925e134bfd3071492b4df3024483c0b7bccbdb2e"
     },
     {
       "source": "docs/guides/subscription-efficiency.md",
       "index": 3,
       "sha256": "2f8d51ea294c092619ea35083ad71bac949eec093d51c031c377a4334ec4b001",
-      "png_sha256": "59ee10500d9625be952a9d0171f57d67a99e8c7217566e6c7ef5d5ebcf88fb6d"
+      "png_sha256": "5be63c2e55eb52bfbdc6137edda4bd5d058322291c7b5e7b6a4b510e9def01bd"
     }
   ],
-  "pdf_sha256": "12c2cc22b78e1138e6b55702e277fe8d4de4a851b265382dec61195588f3aead"
+  "renderer": "Chromium; offline resources; pre-rendered Mermaid PNG; final JavaScript disabled"
 }

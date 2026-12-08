@@ -169,7 +169,6 @@ def test_missing_helper_is_unavailable_without_detail(view, tmp_path, monkeypatc
 def test_ordinary_find_uses_snapshot_and_never_caches_partial(view, tmp_path, monkeypatch):
     find = load('knowledge-find')
     entry(tmp_path).write_bytes(b'x'*(256*1024+1))
-    monkeypatch.setattr(find, 'construir_indice', lambda *a: pytest.fail('partial snapshot cached'))
     entries, path, info = find.abrir_corpus(str(tmp_path))
     assert entries == [] and path is None
     assert info['corpus_read']['complete'] is False
@@ -288,7 +287,6 @@ def test_ordinary_collision_not_cached_and_canonical_successor_unresolved(view, 
     entry(tmp_path)
     entry(tmp_path, approved=True, state='aprobado')
     entry(tmp_path, 'ADR-002', extra='sucesor: ADR-001\n')
-    monkeypatch.setattr(find, 'construir_indice', lambda *a: pytest.fail('collided snapshot cached'))
     entries, cache, info = find.abrir_corpus(str(tmp_path))
     assert not info['corpus_read']['complete'] and cache is None
     base = find.buscar_id(entries, 'ADR-002')
@@ -559,27 +557,19 @@ def test_real_relation_lists_preserve_quoted_items_and_reverse(view, tmp_path, d
         assert reverse['related']['sucesion'][0]['id'] == 'ADR-001'
 
 
-def test_old_cached_short_relation_rebuilds_for_quoted_identity(tmp_path):
+def test_quoted_identity_relation_is_resolved_on_every_read(tmp_path):
+    """plugin-audit-2 T-28: sin caché no hay relación vieja que reconstruir; cada lectura parsea la identidad citada."""
     find = load('knowledge-find')
-    if not find.fts5_disponible(): pytest.skip('sqlite without FTS5')
     entry(tmp_path, extra="sucesor: '[ADR-002]'\n")
     target = entry(tmp_path, 'ADR-003')
     target.write_text(target.read_text(encoding='utf-8').replace('id: ADR-003', "id: '[ADR-002]'"), encoding='utf-8', newline='')
     entry(tmp_path, 'ADR-002')
-    sources = find.ficheros_corpus(str(tmp_path))
-    old_entries = find.parsear_corpus(sources)
-    find.buscar_id(old_entries, 'ADR-001')['sucesores'] = ['ADR-002']
-    current_version = find.INDICE_VERSION
-    find.INDICE_VERSION = '4'
-    find.construir_indice(find.ruta_indice(str(tmp_path)), old_entries, find.hash_corpus(sources))
-    find.INDICE_VERSION = current_version
-    rebuilt, _, state = find.abrir_corpus(str(tmp_path))
-    assert state['indice'] == 'reconstruido'
-    assert find.buscar_id(rebuilt, 'ADR-001')['sucesores'] == ['[ADR-002]']
-    cached, _, state = find.abrir_corpus(str(tmp_path))
-    assert state['indice'] == 'cache'
-    assert find.buscar_id(cached, 'ADR-001')['sucesores'] == ['[ADR-002]']
-    assert find._relaciones_sucesion(cached, find.buscar_id(cached, '[ADR-002]'))[0][2] == 'ADR-001'
+    for _ in range(2):
+        entries, _, state = find.abrir_corpus(str(tmp_path))
+        assert state['indice'] == 'n/a'
+        assert find.buscar_id(entries, 'ADR-001')['sucesores'] == ['[ADR-002]']
+        assert find._relaciones_sucesion(entries, find.buscar_id(entries, '[ADR-002]'))[0][2] == 'ADR-001'
+    assert not (tmp_path / '.claude').exists() or list((tmp_path / '.claude').iterdir()) == []
 
 
 @pytest.mark.parametrize('declaration', [

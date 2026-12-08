@@ -1,6 +1,6 @@
 // OpenCode V2 server plugin. Business rules remain in the shared hook services.
 import { execFile, spawn } from 'node:child_process';
-import { constants, existsSync } from 'node:fs';
+import { closeSync, constants, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
 import { lstat, open, readdir, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
@@ -59,14 +59,49 @@ function summaryArgs(input) {
   return args;
 }
 const normalized = path => process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path);
+// Two locations are the same project when their paths agree after `resolve()` (lower case on Windows and macOS) OR after
+// `realpath` (symlinks, 8.3 names and directory case resolved: the same project reached through another path form is not
+// another project), and their workspace IDs do not CONTRADICT each other (T-06 fix8, gap 6): an ID present on one side only
+// never makes the session foreign. The union only widens which sessions are kept: a failed or stale `realpath` can no longer
+// turn the plugin's own session foreign for good (fix10, gap 2). A `realpath` that FAILED for either side (a cached failure
+// included) leaves the comparison INDETERMINATE and the session is kept (fix11, gap 9): keeping one too many only runs the
+// hook with the session's own cwd, dropping one loses the own session. `ENOENT`/`ENOTDIR` is not a failure of that kind: a
+// path that does not exist cannot be another form of a project that does.
+// `realpathSync.native` is a blocking system call (on SMB or a VPN it stalls the event loop on every tool call and every
+// event), so every resolution goes through ONE per-string cache, the plugin's own directory included (it is resolved again,
+// not fixed at `setup`: a re-pointed link is followed, gap 3). The cache keeps successes AND failures for a short window
+// (`CANONICAL_TTL_MS`): a path that cannot be resolved costs one blocking call per window, not one per tool call (gap 4).
+// It is bounded (a full cache is dropped as a whole: a project has a handful of distinct paths).
+const CANONICAL_CACHE_MAX = 64, CANONICAL_TTL_MS = 5000;
+const canonicalCache = new Map();
+const caseless = path => process.platform === 'win32' || process.platform === 'darwin' ? path.toLowerCase() : path;
+const canonical = path => {
+  const now = Date.now(), cached = canonicalCache.get(path);
+  if (cached !== undefined && now >= cached.at && now - cached.at < CANONICAL_TTL_MS) return cached;
+  let real, indeterminate = false;
+  try { real = realpathSync.native(path); } catch (error) {
+    real = resolve(path);
+    indeterminate = error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR';
+  }
+  const entry = { value: caseless(real), indeterminate, at: now };
+  if (!canonicalCache.has(path) && canonicalCache.size >= CANONICAL_CACHE_MAX) canonicalCache.clear();
+  canonicalCache.set(path, entry);
+  return entry;
+};
+const sameDirectory = (a, b) => {
+  if (caseless(resolve(a)) === caseless(resolve(b))) return true;
+  const x = canonical(a), y = canonical(b);
+  return x.indeterminate || y.indeterminate || x.value === y.value;
+};
 const sameLocation = (a, b) => typeof a?.directory === 'string' && typeof b?.directory === 'string'
-  && normalized(a.directory) === normalized(b.directory) && a.workspaceID === b.workspaceID;
+  && sameDirectory(a.directory, b.directory)
+  && (a.workspaceID == null || b.workspaceID == null || a.workspaceID === b.workspaceID);
 
 export default {
   id: 'custom-agents',
   async setup(ctx) {
     const location = ctx.location;
-    const roots = [join(here, '..', '..'), join(here, '..'), here,
+    const roots =[join(here, '..', '..'), join(here, '..'), here,
       join(location.directory, '.opencode'), join(location.directory, '.claude'),
       join(home, '.config', 'opencode'), join(home, '.claude')];
     const hooks = roots.map(root => join(root, 'hooks')).find(dir => existsSync(join(dir, 'run-hook.mjs')));
@@ -213,12 +248,17 @@ export default {
     const TRANSIENT_NOTICE = 'bloqueado (otro replay en curso)';
 
     // Session APIs may expose other locations. Never reuse the instance root without checking.
-    async function project(sessionID) {
-      if (!sessionID || controller.signal.aborted) return null;
+    // `{ directory }` for a session of this location; `{ foreign: true }` for a session whose KNOWN location differs
+    // (another workspace: the documented skip); `{}` when the project cannot be told (no session id, an aborted
+    // plugin, a session without a location). The guard fails closed on `{}` for the protected roles (T-06 fix7, 10c).
+    async function locate(sessionID) {
+      if (!sessionID || controller.signal.aborted) return {};
       const response = await ctx.session.get({ sessionID });
       const session = response?.data ?? response;
-      return sameLocation(session?.location, location) ? session.location.directory : null;
+      if (sameLocation(session?.location, location)) return { directory: session.location.directory };
+      return typeof session?.location?.directory === 'string' ? { foreign: true } : {};
     }
+    async function project(sessionID) { return (await locate(sessionID)).directory ?? null; }
 
     function run(script, payload) {
       return new Promise(resolveResult => {
@@ -270,14 +310,40 @@ export default {
       });
     }
 
+    // fix15 (gap 13): el opt-in `sesion.actividad: true` de `.claude/dev.json` se comprueba AQUÍ, antes de lanzar un `node` por evento o por
+    // herramienta (el hook sale en ~80 ms sin Python si está apagado, pero cada evento arrancaba un node). Solo lee un fichero regular de
+    // hasta 64 KiB; ausente (ENOENT) = apagado. Cualquier otra duda (enlace, tamaño, JSON ilegible) delega en el dueño (`agent-activity-store.py`,
+    // que revalida con su lector estricto), así que este filtro nunca activa lo que el store apagaría. SÍNCRONA a propósito: un fichero de
+    // hasta 64 KiB cuesta microsegundos y, sin `await`, la actividad conserva su turno delante de los handlers posteriores (T-47 fix1: con
+    // lecturas asíncronas la actividad arrancaba ~500 ms después de ellos).
+    function activityEnabled(cwd) {
+      let fd;
+      try {
+        const config = join(cwd, '.claude', 'dev.json');
+        const info = lstatSync(config);
+        if (!info.isFile() || info.isSymbolicLink() || info.size > 65536) return true;
+        fd = openSync(config, 'r');
+        const buffer = Buffer.alloc(65537);
+        const bytesRead = readSync(fd, buffer, 0, buffer.length, 0);
+        if (bytesRead > 65536) return true;
+        return JSON.parse(buffer.subarray(0, bytesRead).toString('utf8').replace(/^\uFEFF/, ''))?.sesion?.actividad === true;
+      } catch (error) { return error?.code !== 'ENOENT'; }
+      finally { if (fd !== undefined) try { closeSync(fd); } catch { /* ya cerrado */ } }
+    }
+
     const callbacks = { guard: async event => {
-      let decision;
+      let decision, protectedRole = false;
       try {
         const guardedIDs = await loadGuardedIDs();
         if (guardedIDs && (!Object.hasOwn(event || {}, 'agent')
             || (typeof event.agent === 'string' && !guardedIDs.has(event.agent)))) return;
-        const cwd = await project(event.sessionID);
-        if (!cwd) return;
+        protectedRole = !!guardedIDs && typeof event?.agent === 'string' && guardedIDs.has(event.agent);
+        const where = await locate(event.sessionID);
+        const cwd = where.directory;
+        if (!cwd) {
+          if (protectedRole && !where.foreign) throw new Error('project unavailable');
+          return;
+        }
         const output = await run(bindings.guard.handlers[0], {
           agent: event.agent, tool_name: event.tool, tool_input: event.input, cwd,
         });
@@ -287,7 +353,13 @@ export default {
           throw new Error('guard result');
         if (decision.diagnostic === 'guardrails-disabled') console.warn('custom-agents: role guards disabled by project configuration');
         else if (decision.diagnostic) warnGuard();
-      } catch { warnGuard(); return; }
+      } catch {
+        warnGuard();
+        // Fail closed for the protected role (T-06 fix6, ADR-023): no valid decision (deadline, bad output, error)
+        // denies the tool call for `implementer`/`architect`; every other identity keeps normal permissions.
+        if (protectedRole) throw new Error('custom-agents: the role guard could not decide, so the command is denied for this protected role - retry with a shorter command or ask the user');
+        return;
+      }
       // A before-hook Error is a native tool failure; no decision is cached by call ID.
       if (decision.decision === 'deny') throw new Error('custom-agents: ' + decision.reason.slice(0, 2048));
     },
@@ -338,7 +410,7 @@ export default {
         try {
           if (!event || typeof event.tool !== 'string' || !event.tool) return;
           const cwd = await project(event.sessionID);
-          if (!cwd) return;
+          if (!cwd || !activityEnabled(cwd)) return;
           const data = { sessionID: event.sessionID, tool: event.tool, status: event.status,
             ...(typeof event.agent === 'string' && event.agent ? { agent: event.agent } : {}), args: summaryArgs(event.input) };
           await run(bindings['tool-activity'].handlers[0], { type: 'tool.execute.after', data, cwd });
@@ -413,7 +485,7 @@ export default {
             const cwd = await project(event.data?.sessionID);
             if (cwd) {
               // Only metadata crosses this boundary; no prompt, response, error or transcript.
-              if (activity) await run(bindings.activity.handlers[0], { type: event.type,
+              if (activity && activityEnabled(cwd)) await run(bindings.activity.handlers[0], { type: event.type,
                 data: { sessionID: event.data.sessionID,
                   ...(event.type === 'session.status' ? { status: { type: event.data.status.type } } : {}) }, cwd });
               if (capture) await run(bindings.capture.handlers[0], {

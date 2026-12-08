@@ -176,6 +176,15 @@ def _catalog(root, kind, warnings):
 HOOK_HANDLERS = frozenset(('native-guardrail', 'mark-docs-pending.sh', 'ledger-lint-warn.sh',
                          'progress-line.sh', 'subagent-progress.sh', 'session-context.sh',
                          'session-journal.sh', 'user-prompt-capture.sh', 'agent-activity', 'ledger-post.py'))
+# plugin-audit-2 T-25: identities that hooks/run-hook.mjs serves as contained Python, with no shell file of
+# their own. Their public title and text are the ones the retired shells declared (`# panel-title:` and
+# `# panel-description:` at 478a949; title kept by fix1, gap 3); only a bundle with the launcher gets them.
+LAUNCHER_FIELDS = {
+    'session-context.sh': ('Contexto de sesión', 'Recupera trabajo pendiente del journal y aporta contexto al iniciar, retomar o compactar una sesión.'),
+    'session-journal.sh': ('Captura del cierre', 'Guarda un pequeño envelope local al cerrar la sesión para procesarlo después. El cierre no lee transcripciones ni ejecuta Git, IA o red.'),
+    'subagent-progress.sh': ('Cierre de subagente', 'Informa del estado de las iniciativas activas cuando termina un subagente.'),
+    'user-prompt-capture.sh': ('Checkpoint del turno', 'Guarda localmente un checkpoint del turno del usuario con secretos redactados para recuperar sesiones interrumpidas.'),
+}
 RUNTIME_NAMES = {'claude-code': 'claude', 'codex': 'codex', 'opencode': 'opencode'}
 HOOK_SOURCES = {'claude-code': 'hooks/hooks.json', 'codex': 'interop/codex/hooks.json',
                 'opencode': 'hooks/opencode-plugin.js'}
@@ -210,6 +219,9 @@ def _handler_metadata(root, script, group, metadata):
         elif script == 'agent-activity':
             fields = {'title': 'Señales recientes de actividad',
                       'description': 'Observaciones de sesión opt-in; no acreditan liveness ni teardown.'}
+        elif (script in LAUNCHER_FIELDS and not (root / 'hooks' / script).exists()
+              and (root / 'hooks' / 'run-hook.mjs').is_file()):
+            fields = dict(zip(('title', 'description'), LAUNCHER_FIELDS[script]))
         else:
             try:
                 for line in _read(root, root / 'hooks' / script).splitlines()[:8]:
@@ -1020,12 +1032,12 @@ def _scrubber(args):
 
 def _cartera_exportada(args, scrub):
     """Cartera para la copia estática: la proyecta `panel_data` y la limpia el MISMO saneador que el servidor
-    (`serve_panel._scrubbed`). Sin `--project` no hay roadmap que leer y la página lo dice."""
+    (`panel_data._scrubbed`). Sin `--project` no hay roadmap que leer y la página lo dice."""
     if not args.project:
         return None
     try:
-        servicio = _load_server()
-        return servicio._scrubbed(servicio._load_data().cartera(Path(args.project)), scrub)
+        data = _load_data()
+        return data._scrubbed(data.cartera(Path(args.project)), scrub)
     except (OSError, ValueError, ImportError, AttributeError, SyntaxError):
         return None
 
@@ -1036,8 +1048,7 @@ def _planes_exportados(args, scrub, cartera):
     if cartera is None or not args.project:
         return None
     try:
-        servicio = _load_server()
-        data = servicio._load_data()
+        data = _load_data()
         planes = []
         for fila in cartera.get('iniciativas', []):
             if not fila.get('tiene_plan'):
@@ -1046,13 +1057,13 @@ def _planes_exportados(args, scrub, cartera):
             if proyectado is None:
                 continue
             plan, proyectados = proyectado
-            limpio = servicio._scrubbed(plan, scrub)
+            limpio = data._scrubbed(plan, scrub)
             # Detalle de cada tarea del plan, incrustado: la copia estática no puede preguntar a `api/plan-<id16>-<T-XX>`.
             detalles = {}
             for fila_tarea in limpio.get('tareas') or []:
                 detalle = proyectados.get(fila_tarea['id'])
                 if detalle is not None:
-                    detalles[fila_tarea['id']] = servicio._scrubbed(detalle, scrub)
+                    detalles[fila_tarea['id']] = data._scrubbed(detalle, scrub)
             planes.append({'id': fila['id'], 'slug': fila['slug'], 'titulo': fila['titulo'],
                            'datos': {'plan': limpio, 'detalles': detalles}})
         return planes
@@ -1066,8 +1077,8 @@ def _memoria_exportada(args, scrub):
     if not args.project:
         return None
     try:
-        servicio = _load_server()
-        return servicio._scrub_memoria(servicio._load_data().memoria(Path(args.project), relaciones=True), scrub)
+        data = _load_data()
+        return data._scrub_memoria(data.memoria(Path(args.project), relaciones=True), scrub)
     except (OSError, ValueError, ImportError, AttributeError, SyntaxError):
         return None
 
@@ -1082,6 +1093,15 @@ def _export(args, data, cartera=None, planes=None, memoria=None):
     for warning in warnings:
         print(f'plugin-panel: aviso: {warning}', file=sys.stderr)
     return written
+
+
+def _load_data():
+    """panel_data.py del propio bundle: proyección y saneador único que comparten el servidor, la consola y la copia."""
+    path = Path(__file__).resolve().parent / 'panel_data.py'
+    spec = importlib.util.spec_from_file_location('panel_export_data', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _load_server():

@@ -11,16 +11,15 @@ Alta precisión antes que cobertura: «tokens por hora (479326)» o «password r
 
 `anonimizar(texto, raiz, home, usuario)` (panel-redesign T-04, CA-41) quita además los datos
 personales de lo que el panel publica: raíz del proyecto → `.`, home → `~`, correos → `<correo>` y
-usuario del sistema → `<usuario>`. Vive FUERA del bloque replicado (no tiene copia en journal.py).
+usuario del sistema → `<usuario>`.
 Orden fijo del saneado de todo texto persistido o exportado por el panel y el almacén de actividad:
 redactar → anonimizar → quitar controles → recortar. Redactar va primero porque sus patrones
 reconocen el secreto entero (`token=…`); recortar va al final para no partir un secreto ni una ruta
 antes de sustituirlos.
 
 `journal.py` importa `redactar`/`REDACTADO`/`_SECRETOS_RE` de aquí (misma carpeta,
-`agent-kits/shared/`); si viaja sin este fichero (paquete portable, ver `docs/CONVENTIONS.md` regla
-«compartido vs privado»), usa una copia local declarada en `agent-kits/shared/copias.json` (bloque
-`redact_redactar`, ADR-016), comparada byte a byte por `tests/test_copias_declaradas.py`.
+`agent-kits/shared/`). Desde plugin-audit-2 T-26 no lleva copia: si viaja sin este fichero, redacta
+el texto entero y lo avisa (fail-closed).
 """
 import re
 import sys
@@ -30,7 +29,6 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass  # noqa: BLE001 — sin reconfigure, ya leído o None (capsys, pythonw)
 
-# --8<-- redact (redactar + constantes) — REPLICADO LITERAL en agent-kits/shared/redact.py (canónico) y en agent-kits/shared/journal.py (respaldo local, ADR-016)
 REDACTADO = "[secreto redactado]"
 _CLAVES_SENSIBLES = r"api[_-]?key|secret[_-]?key|access[_-]?key|secret|token|passw(?:or)?d|pwd|clave|contrase[ñn]a"
 _CLAVE_SENSIBLE_RE = re.compile(r"(?i)(?:" + _CLAVES_SENSIBLES + r")")
@@ -321,7 +319,6 @@ def redactar(texto):
     texto = _redactar_asignaciones(texto)
     texto = _SECRETOS_RE[-1].sub(lambda m: m.group("pre") + REDACTADO, texto)
     return texto
-# --8<-- fin redact (redactar + constantes)
 
 
 # ---- anonimizar (panel-redesign T-04, CA-41) — FUERA del bloque replicado: solo vive aquí --------

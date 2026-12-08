@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Owned, opt-in activity metadata. Signals are neither liveness nor teardown."""
+import codecs
 import hashlib
 import hmac
 import importlib.util
@@ -24,6 +25,14 @@ MAX_BYTES = 65536
 MAX_EVENTS_FILE = 256 * 1024  # events.json, whole document (I-03)
 MAX_INPUT = 2 * 1024 * 1024  # tool events are parsed in memory and never persisted (I-03)
 EVENTS = 'events.json'
+# T-23 fix18 (gap 4, D2): tool events are APPENDED to `events.tail` (O_APPEND + fsync under the lock, no read of the ring: opening a freshly replaced file to read it costs 25-55 ms of
+# synchronous scanning, so every writer of a burst paid it inside the lock). The writer that finds the tail over TAIL_FOLD_BYTES (about 16 events), a lifecycle signal or an oversize count
+# FOLDS it into the ring: the ring is published by CAS BEFORE the tail is truncated, and the ids folded stay in `plegado`, so a crash between the two never duplicates an event.
+TAIL = 'events.tail'
+TAIL_FOLD_BYTES = 8192
+TAIL_MAX_BYTES = 65536
+PREPARE_ATTEMPTS = 6  # unlocked validation of a tool event: bounded retries against a concurrent writer (T-06 fix18d)
+MAX_PLEGADO = 512
 MAX_CLEAN = 8  # P-EI-1: own old temporaries removed per write
 CLEAN_AGE = 60
 MAX_REVISION = 2**53 - 1
@@ -33,8 +42,28 @@ IGNORE = b'*\n'
 # writer (byte 1 of `.lock`, `StateIO.intent`/`priority`). Lifecycle signals (synchronous) keep 100 ms and 1 s;
 # Codex MCP keeps a single attempt (P-EI-3). The ring is read and validated before the lock and reused only if
 # its signature is unchanged: a hold with a full 500-event ring went from p50 ~68 / p90 ~84 ms to ~23 / ~37 ms.
+
+
+def _deadline_scale():
+    """Multiplicador de los plazos de pared (1..60) que un test puede inyectar con
+    `CUSTOM_AGENTS_ACTIVITY_DEADLINE_SCALE`; sin la variable (o con un valor no numérico/menor que 1) valen los
+    plazos del diseño. Sirve para que la suite no dependa del reloj de la máquina; no relaja los hooks reales:
+    solo actúa si además hay una marca de test explícita (`PYTEST_CURRENT_TEST`, que pytest exporta y heredan los
+    subprocesos de la suite), porque con una escala >= 1,6 en un entorno de usuario el almacén excedería el
+    presupuesto de 2 s del lanzador y este mataría al hijo antes de su cierre limpio (T-23 fix6, gap 13)."""
+    if not os.environ.get('PYTEST_CURRENT_TEST'):
+        return 1.0
+    try:
+        scale = float(os.environ.get('CUSTOM_AGENTS_ACTIVITY_DEADLINE_SCALE', '1'))
+    except ValueError:
+        return 1.0
+    return min(scale, 60.0) if scale >= 1.0 else 1.0
+
+
+DEADLINE_SCALE = _deadline_scale()
 TOOL_LOCK_WAIT = 1.0
-TOOL_DEADLINE = 1.3
+TOOL_DEADLINE = 1.3 * DEADLINE_SCALE
+LIFECYCLE_DEADLINE = 1.0 * DEADLINE_SCALE   # señales de ciclo de vida, Codex MCP (un intento) y recuento de tamaño
 
 
 def _mkdir_private(path, **kwargs):
@@ -147,14 +176,15 @@ _TEMP = re.compile(r'\.tmp-[a-zA-Z0-9_-]+')
 
 
 def _inventory(state):
-    listing = _reader.list_names(state.parent, state.name, max_entries=len(FIXED_NAMES) + 1 + MAX_TEMPS + 2)
+    listing = _reader.list_names(state.parent, state.name, max_entries=len(FIXED_NAMES) + 2 + MAX_TEMPS + 2)
     if listing['status'] == 'ok' and not listing['complete']:
         raise _Failure('state_budget')
     _need(listing['status'] == 'ok' and listing['complete'], 'invalid_state')
     names = set(listing['names'])
     temps = {name for name in names if _TEMP.fullmatch(name)}
-    _need(names - temps - {EVENTS} == FIXED_NAMES, 'invalid_state')
+    _need(names - temps - {EVENTS, TAIL} == FIXED_NAMES, 'invalid_state')
     _need(len(temps) <= MAX_TEMPS, 'state_budget')
+    return temps
 
 
 def _ignore(state, io):
@@ -163,11 +193,13 @@ def _ignore(state, io):
     return signature
 
 
-def _base(root, state, io):
+def _base(root, state, io, temps=None):
     io.dirs(state)
     marker, owner_signature = _owner(root, state, io)
     ignore_signature = _ignore(state, io)
-    _inventory(state)
+    found = _inventory(state)
+    if temps is not None:
+        temps.extend(found)
     io.file(state / '.lock')
     return marker, owner_signature, ignore_signature
 
@@ -180,7 +212,7 @@ def _clean_temps(state):
         return
     names = set(listing['names'])
     temps = sorted(name for name in names if _TEMP.fullmatch(name))
-    if names - set(temps) - {EVENTS} != FIXED_NAMES:
+    if names - set(temps) - {EVENTS, TAIL} != FIXED_NAMES:
         return
     now, removed = time.time(), 0
     for name in temps:
@@ -215,6 +247,8 @@ def _read_snapshot(root, state, io):
 
 _DOC = frozenset(('schema_version', 'owner', 'scope_id', 'revision', 'config_sig', 'recortado',
     'descartados_por_tamano', 'runs', 'ventanas', 'events'))
+_DOC_PLEGADO = _DOC | {'plegado'}      # `plegado`: ids of the tail lines already folded into the ring (optional: absent until the first fold)
+_TAIL_ID = re.compile(r'[0-9a-f]{16}')
 _WINDOW_FIELDS = frozenset(('run_key', 'tarea', 'estado', 'abierta_at', 'fin_at'))
 _EVENT_FIELDS = frozenset(('schema_version', 'runtime', 'run_key', 'role', 'tool', 'resumen', 'tarea',
     'duracion_ms', 'resultado', 'observed_at', 'revision'))
@@ -254,10 +288,12 @@ def _new_events(marker):
 
 
 def _validate_events(value, marker):
-    _need(type(value) is dict and set(value) == _DOC and type(value['schema_version']) is int
+    _need(type(value) is dict and set(value) in (_DOC, _DOC_PLEGADO) and type(value['schema_version']) is int
         and value['schema_version'] == 1 and value['owner'] == OWNER and value['scope_id'] == marker['scope_id'],
         'invalid_state')
     _need(_count(value['revision']) and _count(value['recortado']) and _count(value['descartados_por_tamano']), 'invalid_state')
+    _need('plegado' not in value or (type(value['plegado']) is list and len(value['plegado']) <= MAX_PLEGADO
+        and all(type(i) is str and _TAIL_ID.fullmatch(i) for i in value['plegado'])), 'invalid_state')
     _need(value['config_sig'] is None or _hex(value['config_sig']), 'invalid_state')
     _need(_projection.project_runs(value['runs'], now=0)['status'] == 'ok', 'invalid_state')
     windows, events = value['ventanas'], value['events']
@@ -328,6 +364,266 @@ def _signature(path, io):
         return None
 
 
+def _stamp(config_signature):
+    return hashlib.sha256(repr(config_signature).encode('utf-8')).hexdigest()
+
+
+def _tail_line(marker, entry, now, stamp):
+    """One tail record: a random id (the key that recognizes a line already folded), the entry WITHOUT the raw session/agent (only their keyed pseudonyms, as the ring stores them) and no `nowait`."""
+    run_key, parent_key, session_key = _run_keys(marker, entry['runtime'], entry['scope'], entry['session'], entry['agent'])
+    row = {k: entry[k] for k in ('runtime', 'scope', 'role', 'tool', 'resumen', 'duracion_ms', 'resultado')}
+    row.update(run_key=run_key, parent_key=parent_key, session_key=session_key, window=list(entry['window']) if entry['window'] else None)
+    return _json({'id': secrets.token_hex(8), 'at': now, 'c': stamp, 'e': row}) + b'\n'
+
+
+_JSON_NUMBER = re.compile(r'-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?')
+_JSON_NUMBER_PREFIX = re.compile(r'-|-?(?:0|[1-9][0-9]*)(?:\.[0-9]*)?|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?[eE][+-]?[0-9]*')
+_JSON_ESCAPES = '"\\/bfnrt'
+_JSON_WORDS = {'t': 'true', 'f': 'false', 'n': 'null'}
+_INCOMPLETE = object()  # a token the text ends inside of: still a valid prefix
+
+
+def _json_string_end(text, i):
+    """Index just after the string that opens at `text[i]`; `_INCOMPLETE` when the text ends inside it; None when it is invalid (control character, bad escape)."""
+    j, n = i + 1, len(text)
+    while j < n:
+        c = text[j]
+        if c == '"':
+            return j + 1
+        if c < ' ':
+            return None
+        if c == '\\':
+            if j + 1 == n:
+                return _INCOMPLETE
+            if text[j + 1] == 'u':
+                hexa = text[j + 2:j + 6]
+                if any(h not in '0123456789abcdefABCDEF' for h in hexa):
+                    return None
+                if len(hexa) < 4:
+                    return _INCOMPLETE
+                j += 6
+                continue
+            if text[j + 1] not in _JSON_ESCAPES:
+                return None
+            j += 2
+            continue
+        j += 1
+    return _INCOMPLETE
+
+
+def _json_scalar_end(text, i):
+    """Index just after the scalar (string, number, true/false/null) at `text[i]`; `_INCOMPLETE` when the text ends inside it; None when it is invalid."""
+    c, n = text[i], len(text)
+    if c == '"':
+        return _json_string_end(text, i)
+    if c == '-' or '0' <= c <= '9':
+        j = i
+        while j < n and text[j] in '+-.eE0123456789':
+            j += 1
+        if j == n:
+            return _INCOMPLETE if _JSON_NUMBER_PREFIX.fullmatch(text[i:]) else None
+        return j if _JSON_NUMBER.fullmatch(text[i:j]) else None
+    word = _JSON_WORDS.get(c)
+    if word is None:
+        return None
+    seen = text[i:i + len(word)]
+    if seen == word:
+        return i + len(word)
+    return _INCOMPLETE if i + len(seen) == n and word.startswith(seen) else None
+
+
+def _json_prefix(raw):
+    """True only when `raw` is a STRICT, incomplete prefix of one JSON object: what a write cut at any byte leaves (fix25, gap 1). Independent of the key order; a complete
+    document, trailing content, a bad token, a bad escape or a control character inside a string are False."""
+    if not raw.startswith(b'{'):
+        return False
+    try:
+        text = codecs.getincrementaldecoder('utf-8')().decode(raw, final=False)  # a cut inside a multi-byte character is still a prefix
+    except UnicodeDecodeError:
+        return False
+    stack, expect, i, n = [], 'value', 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in ' \t\r\n':
+            i += 1
+            continue
+        if expect == 'after' and not stack:
+            return False  # the object closed before the end: trailing content
+        if expect in ('value', 'value_or_close', 'key', 'key_or_close'):
+            if (c, expect) in ((']', 'value_or_close'), ('}', 'key_or_close')):
+                stack.pop()
+                expect, i = 'after', i + 1
+                continue
+            if expect.startswith('value') and c in '{[':
+                stack.append(c)
+                expect, i = ('key_or_close' if c == '{' else 'value_or_close'), i + 1
+                continue
+            if expect.startswith('key') and c != '"':
+                return False
+            end = _json_scalar_end(text, i)
+            if end is _INCOMPLETE:
+                return True
+            if end is None:
+                return False
+            expect, i = ('colon' if expect.startswith('key') else 'after'), end
+        elif expect == 'colon':
+            if c != ':':
+                return False
+            expect, i = 'value', i + 1
+        elif c == ',':
+            expect, i = ('key' if stack[-1] == '{' else 'value'), i + 1
+        elif c == ('}' if stack[-1] == '{' else ']'):
+            stack.pop()
+            i += 1
+        else:
+            return False
+    return bool(stack)
+
+
+def _read_tail(state, io):
+    """The complete, validated lines of `events.tail` as `[{'id', 'at', 'entry'}]`. A final line without its newline is a torn append (a crash mid-write) and is ignored; any
+    other malformed line fails closed. A concurrent append makes the signature change between the two stats: up to three attempts."""
+    path = state / TAIL
+    if not path.exists():
+        return []
+    for attempt in range(3):
+        try:
+            raw, _signature = io.read(path, TAIL_MAX_BYTES)
+            break
+        except _Failure as exc:
+            if str(exc) != 'unsafe_state' or attempt == 2:
+                raise
+    lines = raw.split(b'\n')
+    lines.pop()                       # after the last newline: empty, or the torn final line
+    rows = []
+    for line in lines:
+        try:
+            try:
+                row = _strict(line)
+            except ValueError:
+                # fix24/fix25 (gap 1): a torn append (a writer killed mid-write) left behind by an older writer is an intermediate line that is a STRICT PREFIX of a JSON object
+                # (`StateIO.append` now cuts a torn record back before appending, so new tails never hold one). That one shape, and only that (it never parses), is skipped, whatever
+                # the key order; any other malformed line, and any JSON of the wrong schema, still fails closed.
+                if _json_prefix(line):
+                    continue
+                raise
+            _need(type(row) is dict and set(row) in ({'id', 'at', 'e'}, {'id', 'at', 'c', 'e'}) and ('c' not in row or (type(row['c']) is str and _hex(row['c'])))
+                and type(row['id']) is str and _TAIL_ID.fullmatch(row['id'])
+                and type(row['at']) in (int, float) and math.isfinite(row['at']) and 0 <= row['at'] <= MAX_REVISION and type(row['e']) is dict, 'invalid_state')
+            e = row['e']
+            _need(set(e) == {'runtime', 'scope', 'role', 'tool', 'resumen', 'duracion_ms', 'resultado', 'run_key', 'parent_key', 'session_key', 'window'}
+                and e['runtime'] in ('claude', 'codex', 'opencode') and e['scope'] in ('subagent', 'session')
+                and (e['role'] is None or e['role'] in _projection.ROLES) and _clean_text(e['tool'], 64) and _clean_text(e['resumen'], _projection.SUMMARY_MAX)
+                and _projection._opt_number(e['duracion_ms']) and e['resultado'] in (None, 'ok', 'error')
+                and type(e['run_key']) is str and _hex(e['run_key']) and type(e['session_key']) is str and _hex(e['session_key'])
+                and (e['parent_key'] is None or (type(e['parent_key']) is str and _hex(e['parent_key']))), 'invalid_state')
+            w = e['window']
+            _need(w is None or (type(w) is list and len(w) == 2 and w[0] in ('start', 'close') and _projection.normalize_tarea(w[1]) == w[1]), 'invalid_state')
+            e = dict(e, window=tuple(w) if w else None)
+            rows.append({'id': row['id'], 'at': row['at'], 'stamp': row.get('c'), 'entry': e})
+        except _Failure:
+            raise _Failure('invalid_state')
+        except (ValueError, TypeError, KeyError, RecursionError):
+            raise _Failure('invalid_state')
+    return rows
+
+
+def _plegar(doc, marker, rows):
+    """Apply the tail records in order (each one with the instant it was observed), skipping the ids a previous fold already published."""
+    if not rows:
+        return
+    hechos = set(doc.get('plegado', ()))
+    for row in rows:
+        if row['id'] not in hechos:
+            if row['stamp'] is not None and row['stamp'] != doc['config_sig']:
+                # fix24 (gap 2, design 2.5 e): the stamp travels with each tail line, so an edit of dev.json expires the open windows exactly where it happened, also for a `start` still in the tail.
+                doc['ventanas'] = _projection.expire_open(doc['ventanas'], row['at'])
+                doc['config_sig'] = row['stamp']
+            e = row['entry']
+            _apply_tool(doc, e, e['run_key'], e['parent_key'], e['session_key'], row['at'])
+    # fix25 (gap 2): the ids ACCUMULATE (the most recent MAX_PLEGADO), so a reader that read the tail before two or more folds still recognizes every line already in the ring
+    # (one fold holds at most TAIL_MAX_BYTES of lines, a few hundred bytes each: MAX_PLEGADO ids cover dozens of folds between the two reads of one reader).
+    doc['plegado'] = (list(doc.get('plegado', ())) + [row['id'] for row in rows if row['id'] not in hechos])[-MAX_PLEGADO:]
+
+
+def _view(doc, marker, rows, now):
+    """The ring with the tail applied, retained and capped exactly as the fold would publish it (nothing is written): a reader never sees more than the ring's own ceilings."""
+    if not rows:
+        return
+    _plegar(doc, marker, rows)
+    _prune(doc, now)
+    overhead = len(_json(dict(doc, events=[])))
+    doc['events'], trimmed = _projection.trim_events(doc['events'], now=now, overhead=overhead)
+    doc['recortado'] = min(MAX_REVISION, doc['recortado'] + trimmed)
+
+
+def events_document(project):
+    """The full validated history document (ring + tail applied, nothing written): what readers and tests see. Raises `_Failure`."""
+    io = _io(MAX_EVENTS_FILE)
+    root = _root(project, io)
+    _enabled(root, io)
+    state = root / '.claude' / 'agent-activity'
+    _need(state.exists(), 'state_missing')
+    marker, _o, _i = _base(root, state, io)
+    rows = _read_tail(state, io)  # fix24 (gap 12): the tail BEFORE the ring (the fold publishes the ring before it empties the tail; `plegado` recognizes what both hold)
+    doc, _ = _load_events(root, state, io, marker)
+    _view(doc, marker, rows, time.time())
+    return doc
+
+
+_TASK_STATE = '.ledger-write'
+_TASK_EVENTS = 'task-transitions.json'
+_TASK_IGNORED = b'*\n'
+
+
+def _task_events_read(root, io):
+    try:
+        raw, signature = io.read(root / _TASK_STATE / _TASK_EVENTS, MAX_BYTES, changed_status='state_busy')
+    except FileNotFoundError:
+        return [], None
+    value = _strict(raw)
+    _need(type(value) is list and len(value) <= _projection.TASK_EVENT_LIMIT
+          and all(_projection.valid_task_transition(row) for row in value), 'invalid_state')
+    return value, signature
+
+
+def task_transitions(project):
+    """Bounded ledger audit events, independent of optional native-hook capture."""
+    io = _io()
+    try:
+        rows, _ = _task_events_read(_root(project, io), io)
+        return _projection.recent_task_transitions(rows, now=time.time())
+    except (_Failure, OSError, ValueError, RecursionError):
+        return []
+
+
+def record_task_transitions(project, initiative, changes, *, runtime, role, source):
+    io = _io()
+    deadline = time.monotonic() + 1
+    try:
+        root = _root(project, io)
+        state = root / _TASK_STATE
+        now = time.time()
+        plan = hashlib.sha256(initiative.encode('utf-8')).hexdigest()[:16]
+        rows = [{'schema_version': 1, 'event': 'task.transition', 'plan': plan,
+                 'task': task, 'from': before, 'to': after, 'runtime': runtime,
+                 'role': role, 'source': source, 'observed_at': now}
+                for task, before, after in changes]
+        _need(all(_projection.valid_task_transition(row) for row in rows), 'invalid_event')
+        state.mkdir(exist_ok=True)
+        with io.locked(state, deadline, True, wait=.2):
+            try:
+                io.write(state / '.gitignore', _TASK_IGNORED, deadline)
+            except FileExistsError:
+                pass
+            old, signature = _task_events_read(root, io)
+            updated = _projection.recent_task_transitions(old + rows, now=now)
+            io.write(state / _TASK_EVENTS, _json(updated), deadline, expected=signature)
+        return True
+    except (_Failure, OSError, ValueError, RecursionError):
+        return False
+
+
 def _update_events(root, state, io, config_signature, deadline, mutate, nowait=False, preloaded=None):
     marker, _, ignore_signature = _base(root, state, io)
     now = time.time()
@@ -337,12 +633,75 @@ def _update_events(root, state, io, config_signature, deadline, mutate, nowait=F
         doc, signature = preloaded  # unchanged since it was read and validated: same CAS as the replace
     else:
         doc, signature = _load_events(root, state, io, marker)
-    stamp = hashlib.sha256(repr(config_signature).encode('utf-8')).hexdigest()
-    if doc['config_sig'] != stamp:  # any edit of dev.json invalidates the open attribution windows (2.5 e)
+    rows = _read_tail(state, io)
+    _plegar(doc, marker, rows)
+    if _signature(root / '.claude' / 'dev.json', io) != config_signature:  # fix25 (gap 3): the signature in force under the lock, not the one read before it
+        config_signature = _enabled(root, io)
+    stamp = _stamp(config_signature)
+    if doc['config_sig'] != stamp:  # any edit of dev.json invalidates the open attribution windows (2.5 e); the tail lines carry their own stamp (applied in `_plegar`, in order)
         doc['ventanas'] = _projection.expire_open(doc['ventanas'], now)
         doc['config_sig'] = stamp
     mutate(doc, marker, now)
     _publish_events(root, state, io, doc, signature, ignore_signature, deadline, now, nowait)
+    if rows:  # the ring is published (CAS) BEFORE the tail is emptied; a failure here leaves lines whose ids `plegado` recognizes
+        try:
+            io.truncate(state / TAIL, deadline)
+        except (_Failure, OSError):
+            pass
+
+
+def _prepare_tool_event(root, state, io):
+    """T-06 fix18d (D2): everything the hot path used to READ inside the lock (the owner marker, the ignore file, the inventory) is validated BEFORE it, unlocked and in parallel. A read of a
+    file costs 25-120 ms under CPU saturation (measured: a hold of 150-250 ms per writer, so a burst of 8 serialized to more than the 1 s wait). Returns what the locked step re-checks by `stat`, or None when the unlocked validation cannot conclude (the locked step then validates in full)."""
+    for attempt in range(PREPARE_ATTEMPTS):
+        temps = []
+        try:
+            marker, owner_signature, ignore_signature = _base(root, state, io, temps)
+            break
+        except _Failure as exc:
+            # Unlocked, the directory listing races with the writer holding the lock (it creates `events.tail`: the reader reports `changed_path`). A real foreign/corrupt state fails every attempt.
+            if str(exc) == 'invalid_state' and attempt < PREPARE_ATTEMPTS - 1:
+                time.sleep(0.002 * (attempt + 1))
+                continue
+            return None  # anything else (an over-budget inventory that the cleanup under the lock fixes, a foreign state): the full validation runs under the lock, as before fix18d
+    return {'marker': marker, 'owner': owner_signature, 'ignore': ignore_signature, 'temps': bool(temps)}
+
+
+def _append_tool_event(root, state, io, config_signature, deadline, entry, prepared):
+    """The hot path of a tool event: append one line under the lock, without reading or validating the ring; fold when the tail passes TAIL_FOLD_BYTES. Under the lock it only compares the
+    `stat` signatures of the files validated before it (owner marker, ignore file, `dev.json`): unchanged = the validation stands; changed = the full validation runs again here, as before."""
+    unchanged = (prepared is not None and io.file(state / 'owner.json') == prepared['owner'] and io.file(state / '.gitignore') == prepared['ignore']
+        and io.file(root / '.claude' / 'dev.json') == config_signature)
+    if unchanged:
+        marker = prepared['marker']
+        if prepared['temps']:
+            _clean_temps(state)
+    else:
+        _clean_temps(state)
+        marker, _, ignore_signature = _base(root, state, io)
+        config_signature = _enabled(root, io)  # An observed opt-out before the write prevents it; fix25 (gap 3): the line is stamped with THIS signature, revalidated under the lock.
+        _need(_ignore(state, io) == ignore_signature, 'unsafe_state')
+    now = time.time()
+    _need(type(now) in (int, float) and math.isfinite(now) and 0 <= now <= MAX_REVISION, 'invalid_clock')
+    line = _tail_line(marker, entry, now, _stamp(config_signature))
+
+    def tail_size():
+        try:
+            return io.file(state / TAIL)[2]
+        except FileNotFoundError:
+            return 0
+
+    def fold():
+        try:
+            _update_events(root, state, io, config_signature, deadline, lambda doc, marker, at: None, entry['nowait'])
+        except (_Failure, OSError, ValueError, TypeError, OverflowError, RecursionError, KeyError):
+            pass  # the events are durable in the tail; the next writer folds
+
+    if tail_size() + len(line) > TAIL_MAX_BYTES:
+        fold()
+        _need(tail_size() + len(line) <= TAIL_MAX_BYTES, 'state_budget')
+    if io.append(state / TAIL, line, deadline) >= TAIL_FOLD_BYTES:
+        fold()
 
 
 def _run_keys(marker, runtime, scope, session, agent):
@@ -378,18 +737,23 @@ def _lifecycle_mutation(runtime, scope, session, agent, role, event):
 def _tool_mutation(entry):
     def mutate(doc, marker, now):
         run_key, parent_key, session_key = _run_keys(marker, entry['runtime'], entry['scope'], entry['session'], entry['agent'])
-        _upsert_run(doc, run_key, entry['runtime'], entry['scope'], session_key, entry['role'], now)
-        window = entry['window']
-        tarea = None if window else _projection.attribute(doc['ventanas'], run_key=run_key, parent_key=parent_key, now=now)
-        _need(doc['revision'] < MAX_REVISION, 'revision_exhausted')
-        doc['revision'] += 1
-        doc['events'].append({'schema_version': 1, 'runtime': entry['runtime'], 'run_key': run_key, 'role': entry['role'],
-            'tool': entry['tool'], 'resumen': entry['resumen'], 'tarea': tarea, 'duracion_ms': entry['duracion_ms'],
-            'resultado': entry['resultado'], 'observed_at': now, 'revision': doc['revision']})
-        if window:
-            doc['ventanas'], _ = _projection.apply_window(doc['ventanas'], run_key=run_key, action=window[0],
-                tarea=window[1], now=now)
+        _apply_tool(doc, entry, run_key, parent_key, session_key, now)
     return mutate
+
+
+def _apply_tool(doc, entry, run_key, parent_key, session_key, now):
+    """One tool event on the document, from the PSEUDONYMS (`run_key`, `parent_key`, `session_key`): neither the ring nor the tail ever holds a raw session or agent id."""
+    _upsert_run(doc, run_key, entry['runtime'], entry['scope'], session_key, entry['role'], now)
+    window = entry['window']
+    tarea = None if window else _projection.attribute(doc['ventanas'], run_key=run_key, parent_key=parent_key, now=now)
+    _need(doc['revision'] < MAX_REVISION, 'revision_exhausted')
+    doc['revision'] += 1
+    doc['events'].append({'schema_version': 1, 'runtime': entry['runtime'], 'run_key': run_key, 'role': entry['role'],
+        'tool': entry['tool'], 'resumen': entry['resumen'], 'tarea': tarea, 'duracion_ms': entry['duracion_ms'],
+        'resultado': entry['resultado'], 'observed_at': now, 'revision': doc['revision']})
+    if window:
+        doc['ventanas'], _ = _projection.apply_window(doc['ventanas'], run_key=run_key, action=window[0],
+            tarea=window[1], now=now)
 
 
 def _id(value):
@@ -671,19 +1035,18 @@ def record(project, entry):
     try:
         started, io = time.monotonic(), _io(MAX_EVENTS_FILE)
         entry = _entry(entry)
-        deadline = started + (1 if entry['nowait'] else TOOL_DEADLINE)
+        deadline = started + (LIFECYCLE_DEADLINE if entry['nowait'] else TOOL_DEADLINE)
         root = _root(project, io)
         config_signature = _enabled(root, io)
         state = root / '.claude' / 'agent-activity'
         created = _ensure_state(root, state, io, deadline)
-        stop = min(deadline, started + (0 if entry['nowait'] else TOOL_LOCK_WAIT))
-        preloaded = _preload(root, state, io)
+        prepared = None if created else _prepare_tool_event(root, state, io)  # a state created by THIS call has no `.lock` yet: validated under it
+        # T-06 fix20: the wait is for the LOCK, so it counts from here, after the unlocked work (under load that work is 0.2-0.6 s per process and used to eat the wait of a burst); `deadline` still caps the whole call.
+        stop = min(deadline, time.monotonic() + (0 if entry['nowait'] else TOOL_LOCK_WAIT))
         while True:  # single non-blocking attempts that yield to a waiting lifecycle writer (2-1)
             try:
                 with io.locked(state, deadline, created, wait=0, priority='yield'):
-                    _clean_temps(state)
-                    _update_events(root, state, io, config_signature, deadline, _tool_mutation(entry),
-                        entry['nowait'], preloaded)
+                    _append_tool_event(root, state, io, config_signature, deadline, entry, prepared)
                 return {'status': 'ok', 'reason': None}
             except _Failure as exc:
                 if str(exc) != 'state_busy' or time.monotonic() >= stop:
@@ -696,10 +1059,28 @@ def record(project, entry):
         return {'status': 'unavailable', 'reason': 'invalid_state'}
 
 
+def fold_tail(project):
+    """Fold `events.tail` into the ring now, under the lock, and REPORT the outcome (the hot path folds best effort and never reports it). The explicit maintenance entry point."""
+    try:
+        deadline, io = time.monotonic() + LIFECYCLE_DEADLINE, _io(MAX_EVENTS_FILE)
+        root = _root(project, io)
+        config_signature = _enabled(root, io)
+        state = root / '.claude' / 'agent-activity'
+        _need(state.exists(), 'state_missing')
+        with io.locked(state, deadline, False):
+            _clean_temps(state)
+            _update_events(root, state, io, config_signature, deadline, lambda doc, marker, now: None)
+        return {'status': 'ok', 'reason': None}
+    except _Failure as exc:
+        return {'status': 'unavailable', 'reason': str(exc)}
+    except (OSError, ValueError, TypeError, OverflowError, RecursionError, KeyError):
+        return {'status': 'unavailable', 'reason': 'invalid_state'}
+
+
 def count_oversize(project):
     """An input over MAX_INPUT was not parsed: only an identity-less counter changes. Never initializes."""
     try:
-        deadline, io = time.monotonic() + 1, _io(MAX_EVENTS_FILE)
+        deadline, io = time.monotonic() + LIFECYCLE_DEADLINE, _io(MAX_EVENTS_FILE)
         root = _root(project, io)
         config_signature = _enabled(root, io)
         state = root / '.claude' / 'agent-activity'
@@ -720,7 +1101,7 @@ def count_oversize(project):
 def capture(project, *, runtime, payload):
     """Receive a native declaration; return an observable status without free text."""
     try:
-        deadline, io = time.monotonic() + 1, _io(MAX_EVENTS_FILE)
+        deadline, io = time.monotonic() + LIFECYCLE_DEADLINE, _io(MAX_EVENTS_FILE)
         root = _root(project, io)
         if _is_tool_event(runtime, payload):
             _need(runtime in ('claude', 'codex', 'opencode') and payload.get('hook_event_name') != 'PreToolUse', 'unsupported_event')
@@ -800,10 +1181,12 @@ def history(project):
         state = root / '.claude' / 'agent-activity'
         _need(state.exists(), 'state_missing')
         marker, owner_signature, ignore_signature = _base(root, state, io)
+        rows = _read_tail(state, io)  # fix24 (gap 12): tail first, then the ring (see `events_document`)
         doc, _ = _load_events(root, state, io, marker)
         _need(io.file(state / 'owner.json') == owner_signature and _ignore(state, io) == ignore_signature, 'unsafe_state')
         _enabled(root, io)
         now = time.time()
+        _view(doc, marker, rows, now)  # fix18: the history is the ring PLUS the tail (nothing is written here); fix24 (gap 3): trimmed like the fold would
         return {'status': 'ok', 'reason': None, 'runs': doc['runs'], 'ventanas': doc['ventanas'],
             'events': _projection.project_events(doc['events'], now=now), 'recortado': doc['recortado'],
             'descartados_por_tamano': doc['descartados_por_tamano'], 'collection_complete': False}

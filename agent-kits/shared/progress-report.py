@@ -449,7 +449,7 @@ def _resumen_acotado(reader, root, relative, absoluta, avisos=None):
         return None
 
 
-def instantanea(root):
+def instantanea(root, conservar=False):
     """INSTANTÁNEA única del roadmap (fix2 B-M3 + fix3): `{"activas": [...], "avisos": [...]}`. La
     usan el escritor del journal, el historial del arranque, el bloque `session`, `active --json`
     (memoria, statusline, `/doctor`).
@@ -504,10 +504,30 @@ def instantanea(root):
         if r and r.get("estado") == "en-progreso":
             out.append(r)
     activas_rel = {"docs/roadmap/" + os.path.basename(os.path.dirname(r["path"])) + "/tasks.md" for r in out}
-    lector.soltar(activas_rel)   # solo se conservan los bytes de las activas (retoma, título)
+    if not conservar:
+        lector.soltar(activas_rel)   # solo se conservan los bytes de las activas (retoma, título)
+    else:
+        lector.activas_rel = activas_rel   # el bloque de sesión los suelta tras la comprobación (T-42 fix2)
     _SNAPSHOT_MEMO.clear()
     _SNAPSHOT_MEMO[clave[0]] = (clave[1], out, avisos, lector)
     return {"activas": [dict(r) for r in out], "avisos": list(avisos)}
+
+
+def _bytes_previos(root):
+    """{carpeta: bytes} de los ledgers que la instantánea leyó ENTEROS: la comprobación de desfases del bloque de
+    sesión los reutiliza en vez de reabrirlos (H-28: una apertura por ledger y arranque; T-42 fix2)."""
+    lector = _lector_instantanea(root, None)
+    previos = {}
+    for relative, previo in (getattr(lector, "_leido", None) or {}).items():
+        if previo.get("status") == "ok" and len(previo.get("data") or b"") >= (previo.get("size") or 0):
+            previos[relative.split("/")[2]] = previo["data"]
+    return previos
+
+
+def _soltar_instantanea(root):
+    lector = _lector_instantanea(root, None)
+    if lector is not None and hasattr(lector, "activas_rel"):
+        lector.soltar(lector.activas_rel)
 
 
 def _lector_instantanea(root, reader):
@@ -1079,11 +1099,81 @@ def cmd_active(args):
     return 0
 
 
+PLAZO_COMPROBACION = 2.0   # T-42 fix1 (gap 6): plazo de la comprobación de desfases del bloque de sesión
+
+# T-43 fix2 (gap 2): por qué `roadmap-sync.py --cerrar` rechazaría el cierre (`cierre_bloqueado` de la comprobación,
+# vocabulario cerrado) y el remedio; el bloque de sesión nunca propone un comando que va a fallar.
+CIERRE_BLOQUEADO = {
+    "too_large": "tasks.md > 256 KiB, no se puede verificar: archívalo con ledger-archive.py y vuelve a cerrar",
+    "casillas_abiertas": "casillas `C-NN` abiertas en la checklist heredada: ciérralas y vuelve a cerrar",
+    "no_derivable": "ledger sin tareas `### T-XX`: estado no derivable; ciérralo a mano",
+    "open_tasks": "tareas abiertas en el ledger: ciérralas y vuelve a cerrar",
+    "unreadable_ledger": "tasks.md ilegible: revísalo y vuelve a cerrar",
+    "sin_estado": "tasks.md sin campo `estado`: añádelo y vuelve a cerrar",
+}
+
+
+def _cierre_bloqueado(r, informe):
+    """El motivo y remedio si `--cerrar` rechazaría cerrar la iniciativa de `r`, o None."""
+    codigo = (informe or {}).get("cierre_bloqueado", {}).get(_carpeta_de(r))
+    return CIERRE_BLOQUEADO.get(codigo, "el cierre no es posible aún") if codigo else None
+
+
+def _carpeta_de(r):
+    return os.path.basename(os.path.dirname(os.path.abspath(r["path"])))
+
+
+def _retro_hecha(root, r, informe=None):
+    """Puerta de retro abierta (retro.md + fila en CALIBRATION.md) para la iniciativa de `r` (T-42). fix1
+    (gap 15): reutiliza el veredicto que ya calculó la comprobación (`retro_abiertas`) y solo consulta
+    `retro-gate.py` para una iniciativa que la comprobación no analizó (recorte o plazo)."""
+    carpeta = os.path.basename(os.path.dirname(os.path.abspath(r["path"])))
+    if informe is not None and carpeta in informe.get("analizadas", ()):
+        return carpeta in informe.get("retro_abiertas", ())
+    try:
+        rg = _load_module("session_retro_gate", "retro-gate.py")
+        return bool(rg.veredicto(os.path.abspath(str(root)), os.path.dirname(os.path.abspath(r["path"])))["abierta"])
+    except Exception:  # noqa: BLE001 — el bloque de sesión informa; nunca falla por la puerta
+        return False
+
+
+def _aviso_desfase(root):
+    """T-42: (líneas, informe) — una línea si el roadmap está desfasado (`roadmap-sync.py comprobar`, SOLO
+    lectura: el hook avisa, no escribe). Las retros pendientes no cuentan: son trabajo de /retro. fix1 (gap 6):
+    acotada (caché por firma, 128 carpetas, plazo); con el plazo vencido lo dice y el bloque sigue."""
+    try:
+        if not os.path.isdir(os.path.join(str(root), "docs", "roadmap")):
+            return [], None
+        informe = _load_module("session_roadmap_sync", "roadmap-sync.py").comprobar(
+            root, deadline=time.monotonic() + PLAZO_COMPROBACION, previos=_bytes_previos(root))
+    except Exception:  # noqa: BLE001 — sin comprobación no hay aviso; el bloque sigue
+        return [], None
+    lineas = []
+    desfases = informe["desfases"]
+    if desfases:
+        n = len({d["iniciativa"] for d in desfases})
+        reabiertas = sum(d.get("motivo") == "reabierta" for d in desfases)
+        olvidados = sorted({d["iniciativa"] for d in desfases if d.get("motivo") == "cierre-olvidado"})
+        lineas.append(f"Roadmap desfasado: {len(desfases)} desfase(s) en {n} iniciativa(s)"
+                      + (f", {reabiertas} con tarea reabierta" if reabiertas else "")
+                      + " — ejecuta roadmap-sync.py docs/roadmap")
+        # fix2 (gap 2 c): el cierre olvidado (tareas al 100 % y retro hecha) tiene un comando exacto por carpeta.
+        for carpeta in olvidados[:3]:
+            lineas.append(f"Cierre olvidado (retro hecha): roadmap-sync.py docs/roadmap/{carpeta} --cerrar")
+    if informe.get("omitida"):
+        lineas.append("Roadmap: comprobación de desfases omitida por plazo — roadmap-sync.py docs/roadmap --check")
+    return lineas, informe
+
+
 def cmd_session(args):
-    snap = instantanea(args.root)   # fix2 B-M3: misma instantánea acotada que el journal
+    snap = instantanea(args.root, conservar=True)   # fix2 B-M3: misma instantánea acotada que el journal
     rs = snap["activas"]
+    try:
+        desfase, informe = _aviso_desfase(args.root)
+    finally:
+        _soltar_instantanea(args.root)
     if not rs:
-        print("\n".join([LINEA_NEUTRA] + snap["avisos"][:3]))
+        print("\n".join([LINEA_NEUTRA] + snap["avisos"][:3] + desfase))
         return 0
     out = ["Roadmap en progreso (ledger canónico = tasks.md):"]
     # H-48: las iniciativas al 100 % solo esperan su cierre; se compactan en una línea.
@@ -1093,9 +1183,20 @@ def cmd_session(args):
         out.append("- " + linea(r))
         for t in r["en_progreso"]:
             out.append(f"  · en-progreso: {t['id']} {t['titulo']}".rstrip())
-    if cerrables:
-        out.append(f"{len(cerrables)} al 100 % pendientes de cierre: "
-                   + ", ".join("/retro " + r["slug"] for r in cerrables))
+    # T-42: con retro.md y su fila en CALIBRATION ya no falta /retro: falta la sincronización (roadmap-sync).
+    con_retro = [r for r in cerrables if _retro_hecha(args.root, r, informe)]
+    sin_retro = [r for r in cerrables if r not in con_retro]
+    if sin_retro:
+        out.append(f"{len(sin_retro)} al 100 % pendientes de cierre: "
+                   + ", ".join("/retro " + r["slug"] for r in sin_retro))
+    bloqueadas = [r for r in con_retro if _cierre_bloqueado(r, informe)]
+    cerrables_ya = [r for r in con_retro if r not in bloqueadas]
+    if cerrables_ya:
+        out.append(f"{len(cerrables_ya)} al 100 % con retro hecha — falta el cierre: " + "; ".join(
+            f"roadmap-sync.py docs/roadmap/{_carpeta_de(r)} --cerrar" for r in cerrables_ya))
+    if bloqueadas:
+        out.append(f"{len(bloqueadas)} al 100 % con retro hecha — cierre bloqueado: " + "; ".join(
+            f"{_carpeta_de(r)}: {_cierre_bloqueado(r, informe)}" for r in bloqueadas))
     huerf = marcadores_huerfanos(args.root, in_process=getattr(args, 'in_process', False))
     if huerf is None:
         out.append("usage-meter: no disponible")
@@ -1104,6 +1205,7 @@ def cmd_session(args):
                    + (" …" if len(huerf) > 5 else ""))
     for aviso in snap["avisos"][:3]:
         out.append(aviso)
+    out += desfase
     # fix3 (A): la MISMA regla que el journal, la memoria y la statusline
     vigente = vigente_entre(rs, _leer_usage_state(os.path.join(args.root, "docs", "roadmap")), mtime=_lstat_mtime)
     unica = next(r for r in rs if r["slug"] == vigente)
@@ -1111,7 +1213,12 @@ def cmd_session(args):
     if unica["en_progreso"]:
         cola = "retoma desde la tarea en-progreso"
     elif unica.get("total") and unica["completadas"] == unica["total"]:
-        cola = "al 100 %: /retro " + unica["slug"]
+        if not _retro_hecha(args.root, unica, informe):
+            cola = "al 100 %: /retro " + unica["slug"]
+        elif _cierre_bloqueado(unica, informe):
+            cola = "al 100 % con retro hecha — cierre bloqueado: " + _cierre_bloqueado(unica, informe)
+        else:
+            cola = f"al 100 % con retro hecha — falta el cierre: roadmap-sync.py docs/roadmap/{_carpeta_de(unica)} --cerrar"
     else:
         cola = "sin tarea en-progreso"
     out.append(f"Ledger canónico: {rel} — {cola}")

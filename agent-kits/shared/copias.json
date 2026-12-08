@@ -4,7 +4,7 @@
   "gemelo_de_protocolo": "Este registro cubre los contratos de TEXTO IDENTICO (codigo replicado a proposito). Su gemelo para los contratos de PROTOCOLO -quien invoca a quien, con que flags, que exit codes, que ficheros y marcadores, y con que puerta ejecutable- es `docs/agents/CONTRACTS.md` (las doce aristas E1-E12: los diez huecos verificados del 8-bis de docs/roadmap/2026-09-09-plugin-refactor/analysis.md, mas E11 -la propuesta C-14 aceptada en la puerta del plan- y mas E12 -el acoplamiento entre kits nacido en T-13-). Dominios distintos, misma idea: lo que no esta declarado y vigilado, envejece. Si anades aqui un bloque que ademas cruza dos piezas por protocolo, mira si esa arista ya tiene fila alli.",
   "comparacion": "`tests/test_copias_declaradas.py` recorre este registro y compara los bloques BYTE A BYTE tras normalizar `\\r\\n` -> `\\n` (Windows core.autocrlf, GOT-007). Si divergen, el test FALLA con exit code (no avisa). Cada copia puede declarar `sustituciones` [[de, a]]: renombrados locales de IDENTIFICADOR que se normalizan ANTES de comparar (son la unica diferencia tolerada y quedan a la vista aqui). El esquema lo IMPONE -ambos lados tienen que casar `^[A-Za-z_][A-Za-z0-9_]*$`- y el reemplazo se aplica con FRONTERA DE PALABRA (`re.sub(r\"\\b\" + re.escape(de) + r\"\\b\", a, texto)`): con pares de subcadena arbitrarios, una `sustitucion` podia revertir una divergencia real de comportamiento (`\"strip()) > len(cerco)\"` -> `\"strip()) >= len(cerco)\"`) justo antes de comparar y dejar el test verde (gap B-2 del intento 2). Un bloque con `canonico_comparable: false` no compara contra su canonico -su texto tiene otra forma y congelarlo exigiria reescribirlo-: compara sus copias entre si Y declara `equivalencia` (funcion, cargador y corpus), que el mismo test ejecuta contra el canonico para que el respaldo no quede sin guardarrail. Los bloques `no_codigo: true` no se comparan (imports y docstrings de convencion: no son logica); declaran `contiene`, las subcadenas que TIENEN que seguir dentro del rango, para que el rango no derive en silencio cuando el fichero crece.",
   "delimitacion": "`inicio` y `fin` son la LINEA ENTERA del centinela (tras `strip`), y tanto el test como el linter casan POR IGUALDAD de linea, nunca por prefijo: con prefijo, un centinela nuevo que extendiera a uno declarado (`... COMPARTIDO v2`) se colaba como si estuviera declarado. En cada copia, el bloque va desde el texto `inicio` (incluido) hasta el texto `fin` (excluido), buscando `fin` a partir de `inicio`. Cada centinela declarado aparece EXACTAMENTE UNA VEZ en su ruta, y tanto el test como el linter lo exigen: si no, una segunda copia del mismo bloque pegada mas abajo en un fichero YA declarado quedaba invisible -el test se quedaba con la primera aparicion y el linter solo miraba pertenencia, no cuantas (gap B-4 del intento 2)-. Los centinelas siguen el formato `# --8<-- <bloque>` / `# --8<-- fin <bloque>` y su primera linea es IDENTICA en todas las copias (por eso entra en la comparacion). Una copia sin `fin` es de UNA linea: se compara la linea que contiene `inicio`, sin el salto final.",
-  "detecta": "`scripts/lint_plugin.py` (`comprobar_copias_declaradas`) recorre los `.py` del arbol -saltando `interop/**` (generado por export-interop.py), las cuatro raices de runtime donde el plugin se instala POR COPIA (`.claude/**`, `.codex/**`, `.opencode/**`, `.agents/**`, docs/INSTALL.md), `.venv/**`, `node_modules/**`, `dist/**`, `build/**`, `.git/**` y demas CONSOLE_SKIP_DIRS- y da ERROR si encuentra (a) una linea que case `^[ \\t]*#[ \\t]*--8<--` cuyo texto no sea IGUAL a un `inicio`/`fin` declarado PARA ESE FICHERO, (b) un centinela SI declarado para ese fichero que aparezca MAS VECES de las que el registro declara para esa ruta (`fichero:linea` de la aparicion sobrante: una segunda copia del bloque en un fichero ya declarado) o (c) una definicion de constante `_*_FALLBACK` fuera del rango declarado de una copia de ese fichero que liste el nombre en SU PROPIO `respaldos`. Definir cuenta en las TRES formas de Python (`_nombres_de_respaldo` en el linter): la SIMPLE (`_X_FALLBACK = ...`), la ANOTADA (`_X_FALLBACK: str = ...`) y la ENCADENADA (`_A_FALLBACK = _B_FALLBACK = ...`, que define las DOS y da un error POR NOMBRE). Lo que se mira es el LADO IZQUIERDO de la asignacion, asi que una mencion en el valor (`x = _PATRON_FALLBACK`) no es una definicion. Con el patron viejo -el nombre pegado al `=`- bastaba con anotar el tipo o con colgar la constante de una cadena de asignacion para meter una copia nueva sin fila en el registro (gap R3-3 del intento 3). `respaldos` es POR COPIA (`copias[i].respaldos`), no por bloque: la tolerancia vale solo en la ruta que DEFINE la constante -`agent-kits/shared/task-brief.py` y `skills/jira-sync/scripts/jira-flow.py`-, nunca en las demas rutas del bloque -`agent-kits/shared/ledger-lint.py`, que es el canonico y no tiene respaldo-. Es heuristica POR MARCADOR Y POR NOMBRE, no exhaustiva: una copia sin centinela y sin nombre `_*_FALLBACK` no se detecta (para esas, la puerta es la revision de dos lentes y `code-health`).",
+  "detecta": "`scripts/lint_plugin.py` (`comprobar_copias_declaradas`) recorre los `.py` del arbol -saltando `interop/**` (generado por export-interop.py), las cuatro raices de runtime donde el plugin se instala POR COPIA (`.claude/**`, `.codex/**`, `.opencode/**`, `.agents/**`, docs/INSTALL.md), `.venv/**`, `node_modules/**`, `dist/**`, `build/**`, `.git/**` y demas CONSOLE_SKIP_DIRS- y da ERROR si encuentra (a) una linea que case `^[ \\t]*#[ \\t]*--8<--` cuyo texto no sea IGUAL a un `inicio`/`fin` declarado PARA ESE FICHERO, (b) un centinela SI declarado para ese fichero que aparezca MAS VECES de las que el registro declara para esa ruta (`fichero:linea` de la aparicion sobrante: una segunda copia del bloque en un fichero ya declarado) o (c) una definicion de constante `_*_FALLBACK` fuera del rango declarado de una copia de ese fichero que liste el nombre en SU PROPIO `respaldos`. Definir cuenta en las TRES formas de Python (`_nombres_de_respaldo` en el linter): la SIMPLE (`_X_FALLBACK = ...`), la ANOTADA (`_X_FALLBACK: str = ...`) y la ENCADENADA (`_A_FALLBACK = _B_FALLBACK = ...`, que define las DOS y da un error POR NOMBRE). Lo que se mira es el LADO IZQUIERDO de la asignacion, asi que una mencion en el valor (`x = _PATRON_FALLBACK`) no es una definicion. Con el patron viejo -el nombre pegado al `=`- bastaba con anotar el tipo o con colgar la constante de una cadena de asignacion para meter una copia nueva sin fila en el registro (gap R3-3 del intento 3). `respaldos` es POR COPIA (`copias[i].respaldos`), no por bloque: la tolerancia vale solo en la ruta que DEFINE la constante -`skills/jira-sync/scripts/jira-flow.py`-, nunca en las demas rutas del bloque -`agent-kits/shared/ledger-lint.py`, que es el canonico y no tiene respaldo-. Es heuristica POR MARCADOR Y POR NOMBRE, no exhaustiva: una copia sin centinela y sin nombre `_*_FALLBACK` no se detecta (para esas, la puerta es la revision de dos lentes y `code-health`).",
   "bloques": [
     {
       "id": "criterio_de_consola",
@@ -71,19 +71,12 @@
     {
       "id": "revision_hdr_pattern",
       "mecanismo": "B",
-      "que_es": "Regex de la cabecera `## Revision de dos lentes - intento N`: UN solo criterio para el brief del implementer y para Jira (cuando divergian, la misma cabecera daba brief CON gaps y jira-flow exit 2).",
+      "que_es": "Regex de la cabecera `## Revision de dos lentes - intento N`: UN solo criterio para el brief del implementer y para Jira (cuando divergian, la misma cabecera daba brief CON gaps y jira-flow exit 2). task-brief.py la lee de ledger-lint.py sin respaldo local desde plugin-audit-2 T-26.",
       "canonico": "agent-kits/shared/ledger-lint.py",
       "copias": [
         {
           "ruta": "agent-kits/shared/ledger-lint.py",
           "inicio": "r\"^##\\s+Revisi[oó]n de dos lentes\\s*[\\u2014\\u2013-]\\s*intento\\s+(\\d+)\\s*(?::\\s*(.*))?$\""
-        },
-        {
-          "ruta": "agent-kits/shared/task-brief.py",
-          "inicio": "r\"^##\\s+Revisi[oó]n de dos lentes\\s*[\\u2014\\u2013-]\\s*intento\\s+(\\d+)\\s*(?::\\s*(.*))?$\"",
-          "respaldos": [
-            "_REVISION_HDR_FALLBACK"
-          ]
         },
         {
           "ruta": "skills/jira-sync/scripts/jira-flow.py",
@@ -93,7 +86,7 @@
           ]
         }
       ],
-      "guardarrail_previo": "agent-kits/shared/test_task_brief.py y skills/jira-sync/scripts/test_jira_flow.py comparan la cadena con la canonica (siguen vivos)"
+      "guardarrail_previo": "skills/jira-sync/scripts/test_jira_flow.py compara la cadena con la canonica (sigue vivo); el de agent-kits/shared/test_task_brief.py se retiro con la copia (plugin-audit-2 T-26)"
     },
     {
       "id": "glob_to_regex",
@@ -261,7 +254,7 @@
     {
       "id": "sin_vallas",
       "mecanismo": "D",
-      "que_es": "Vaciado de las lineas dentro de una valla de codigo conservando el numero de lineas: cuatro copias independientes (la skill changelog-sync viaja sin este kit; jira-flow.py y task-brief.py la usan tambien dentro del respaldo local de secciones_revision, jira-review-comments T-03-fix1), registradas como bloque.",
+      "que_es": "Vaciado de las lineas dentro de una valla de codigo conservando el numero de lineas: copias independientes (la skill changelog-sync viaja sin este kit; jira-flow.py la usa tambien dentro del respaldo local de secciones_revision, jira-review-comments T-03-fix1), registradas como bloque. task-brief.py la importa de ledger-lint.py (mismo kit) desde plugin-audit-2 T-26.",
       "canonico": "agent-kits/shared/ledger-lint.py",
       "copias": [
         {
@@ -286,36 +279,12 @@
           "fin": "# --8<-- fin sin_vallas (cuerpo)"
         },
         {
-          "ruta": "agent-kits/shared/task-brief.py",
-          "inicio": "# --8<-- sin_vallas (cuerpo) — REPLICADO LITERAL en agent-kits/shared/ledger-lint.py y en",
-          "fin": "# --8<-- fin sin_vallas (cuerpo)"
-        },
-        {
           "ruta": "agent-kits/qa/coverage-check.py",
           "inicio": "# --8<-- sin_vallas (cuerpo) — REPLICADO LITERAL en agent-kits/shared/ledger-lint.py y en",
           "fin": "# --8<-- fin sin_vallas (cuerpo)"
         }
       ],
       "guardarrail_previo": "solo CONDUCTUAL (skills/changelog-sync/scripts/test_changelog_sync.py comparaba resultados, no texto: una divergencia sin efecto pasaba)"
-    },
-    {
-      "id": "redact_redactar",
-      "mecanismo": "A",
-      "que_es": "Redaccion DETERMINISTA de secretos evidentes (redactar + REDACTADO + _SECRETOS_RE): fuente unica extraida de journal.py (session-end-durable-capture T-02, CA-11). journal.py sustituye este respaldo por los simbolos de redact.py en tiempo de carga si el fichero viaja junto a el (caso normal); el respaldo solo se ejecuta si journal.py viaja SIN redact.py (paquete portable).",
-      "canonico": "agent-kits/shared/redact.py",
-      "copias": [
-        {
-          "ruta": "agent-kits/shared/redact.py",
-          "inicio": "# --8<-- redact (redactar + constantes) — REPLICADO LITERAL en agent-kits/shared/redact.py (canónico) y en agent-kits/shared/journal.py (respaldo local, ADR-016)",
-          "fin": "# --8<-- fin redact (redactar + constantes)"
-        },
-        {
-          "ruta": "agent-kits/shared/journal.py",
-          "inicio": "# --8<-- redact (redactar + constantes) — REPLICADO LITERAL en agent-kits/shared/redact.py (canónico) y en agent-kits/shared/journal.py (respaldo local, ADR-016)",
-          "fin": "# --8<-- fin redact (redactar + constantes)"
-        }
-      ],
-      "guardarrail_previo": "ninguno (este es el hueco que cierra ADR-016 para esta iniciativa)"
     },
     {
       "id": "hook_cmd_con_args",
@@ -335,49 +304,6 @@
         }
       ],
       "guardarrail_previo": "ninguno (session-end-durable-capture T-fix1 lo declara al detectar la duplicacion)"
-    },
-    {
-      "id": "hosts_locales",
-      "mecanismo": "A",
-      "que_es": "Hosts/sufijos locales reconocidos SIN resolucion DNS (`localhost`, `host.docker.internal`, `*.test`/`*.local`/`*.internal`): el adaptador Kwipu ya los usaba en su chequeo runtime; el validador estatico de graphiti-memory (T-01-fix1, gap 15) los necesita para no empujar a un usuario dockerizado a `allow_remote: true`.",
-      "canonico": "skills/knowledge-services/backends/markdown_export.py",
-      "copias": [
-        {
-          "ruta": "skills/knowledge-services/backends/markdown_export.py",
-          "inicio": "# --8<-- hosts locales COMPARTIDO (graphiti-memory T-01-fix1) — REPLICADO LITERAL en skills/knowledge-services/backends/markdown_export.py, agent-kits/shared/knowledge-schema.py y skills/knowledge-services/backends/graphiti.py",
-          "fin": "# --8<-- fin hosts locales COMPARTIDO"
-        },
-        {
-          "ruta": "agent-kits/shared/knowledge-schema.py",
-          "inicio": "# --8<-- hosts locales COMPARTIDO (graphiti-memory T-01-fix1) — REPLICADO LITERAL en skills/knowledge-services/backends/markdown_export.py, agent-kits/shared/knowledge-schema.py y skills/knowledge-services/backends/graphiti.py",
-          "fin": "# --8<-- fin hosts locales COMPARTIDO"
-        },
-        {
-          "ruta": "skills/knowledge-services/backends/graphiti.py",
-          "inicio": "# --8<-- hosts locales COMPARTIDO (graphiti-memory T-01-fix1) — REPLICADO LITERAL en skills/knowledge-services/backends/markdown_export.py, agent-kits/shared/knowledge-schema.py y skills/knowledge-services/backends/graphiti.py",
-          "fin": "# --8<-- fin hosts locales COMPARTIDO"
-        }
-      ],
-      "guardarrail_previo": "ninguno (este es el hueco que cierra la ronda fix1 de graphiti-memory; T-04 de la Fase 2 anade la tercera copia)"
-    },
-    {
-      "id": "direccion_prohibida_siempre",
-      "mecanismo": "A",
-      "que_es": "Clasificacion de las direcciones IP que se rechazan SIEMPRE -link-local (metadatos de nube), no especificada y los prefijos de TRANSICION IPv6 6to4/Teredo (gap #71)- junto con el desenvoltorio previo de esas formas de transicion. El adaptador la aplica en tiempo de conexion y el validador estatico en frio: la MISMA regla en los dos sitios es la defensa en profundidad que pedia el arbitraje del gap #75 (CWE-1287/CWE-918); antes, el esquema tenia una reimplementacion propia y mas pobre (solo IPv4-mapeada).",
-      "canonico": "skills/knowledge-services/backends/graphiti.py",
-      "copias": [
-        {
-          "ruta": "skills/knowledge-services/backends/graphiti.py",
-          "inicio": "# --8<-- direccion prohibida siempre COMPARTIDO (graphiti-memory T-04-fix4, gaps #71/#75) - REPLICADO LITERAL en skills/knowledge-services/backends/graphiti.py y agent-kits/shared/knowledge-schema.py",
-          "fin": "# --8<-- fin direccion prohibida siempre COMPARTIDO"
-        },
-        {
-          "ruta": "agent-kits/shared/knowledge-schema.py",
-          "inicio": "# --8<-- direccion prohibida siempre COMPARTIDO (graphiti-memory T-04-fix4, gaps #71/#75) - REPLICADO LITERAL en skills/knowledge-services/backends/graphiti.py y agent-kits/shared/knowledge-schema.py",
-          "fin": "# --8<-- fin direccion prohibida siempre COMPARTIDO"
-        }
-      ],
-      "guardarrail_previo": "ninguno (la mitad de esquema de los gaps #53/#63 era una reimplementacion aparte, sin test propio ni registro; la ronda fix4 de graphiti-memory la unifica)"
     },
     {
       "id": "taxonomy_fallback",
@@ -405,41 +331,26 @@
           ]
         }
       ],
-      "guardarrail_previo": "agent-kits/shared/test_knowledge_schema.py::test_default_fallback_coincide_con_el_template compara como DATOS el owner knowledge-taxonomy-local.py; tests/test_knowledge_approved_retrieval.py::test_a1_compatibility_fallback_is_forwarded_without_new_definition verifica identidad de reexport y linter sin definicion de respaldo en el wrapper"
+      "guardarrail_previo": "agent-kits/shared/test_knowledge_schema.py::test_default_fallback_coincide_con_el_template compara como DATOS el owner knowledge-taxonomy-local.py; tests/test_knowledge_approved_retrieval.py::test_compatibility_fallback_is_forwarded_without_new_definition verifica identidad de reexport y linter sin definicion de respaldo en el wrapper"
     },
     {
       "id": "sanear_detalle",
       "mecanismo": "A",
-      "que_es": "Saneado de texto NO CONFIABLE (mensajes de red/servidor) antes de embeberlo en `detalle`/mensajes de error: recorta a 200 caracteres y sustituye caracteres de control/secuencias ANSI por un espacio (gaps 176/182 de markdown_export.py, reutilizado en graphiti.py gap #41 de la revisión Fase 2 intento 1 de graphiti-memory: mismo riesgo, CWE-117, contra el mismo tipo de servidor local). Gaps #98/#107 (fix1 de la Fase 3 de graphiti-memory): el nucleo `knowledge-find.py` sanea tambien lo que le sirve un backend por el router (`summary`/`fact`/`source_path` los genera el LLM del grafo y acaban en stdout y en el contexto del agente) y `capabilities.py` la clave y el `detalle` que interpola en la linea de `/doctor`. Gap #122 (fix2 de la Fase 3 de graphiti-memory): `doctor.py` interpola la CLAVE del backend en la etiqueta de la fila cuando una capacidad declara VARIOS (camino nuevo del gap #99), asi que necesita el mismo saneado — quinta copia.",
-      "canonico": "skills/knowledge-services/backends/markdown_export.py",
+      "que_es": "Saneado de texto NO CONFIABLE (mensajes de red/servidor/backend) antes de embeberlo en `detalle`/mensajes de error y en la linea de `/doctor`: recorta a 200 caracteres y sustituye caracteres de control, secuencias ANSI, controles C1, separadores Unicode de linea y controles bidi por un espacio (CWE-117). Dos copias: el router `knowledge-find.py` (saneado de lo que sirve un backend enchufado) y `doctor.py` (clave y detalle de cada fila). Antes tenia cinco: los dos adaptadores retirados en plugin-audit-2 T-08 y `capabilities.py` ya no lo usan.",
+      "canonico": "agent-kits/shared/knowledge-find.py",
       "copias": [
         {
-          "ruta": "skills/knowledge-services/backends/markdown_export.py",
-          "inicio": "# --8<-- sanear_detalle (funcion) — REPLICADO LITERAL en las CINCO copias declaradas del bloque `sanear_detalle` de agent-kits/shared/copias.json",
-          "fin": "# --8<-- fin sanear_detalle (funcion)"
-        },
-        {
-          "ruta": "skills/knowledge-services/backends/graphiti.py",
-          "inicio": "# --8<-- sanear_detalle (funcion) — REPLICADO LITERAL en las CINCO copias declaradas del bloque `sanear_detalle` de agent-kits/shared/copias.json",
-          "fin": "# --8<-- fin sanear_detalle (funcion)"
-        },
-        {
           "ruta": "agent-kits/shared/knowledge-find.py",
-          "inicio": "# --8<-- sanear_detalle (funcion) — REPLICADO LITERAL en las CINCO copias declaradas del bloque `sanear_detalle` de agent-kits/shared/copias.json",
-          "fin": "# --8<-- fin sanear_detalle (funcion)"
-        },
-        {
-          "ruta": "agent-kits/shared/capabilities.py",
-          "inicio": "# --8<-- sanear_detalle (funcion) — REPLICADO LITERAL en las CINCO copias declaradas del bloque `sanear_detalle` de agent-kits/shared/copias.json",
+          "inicio": "# --8<-- sanear_detalle (funcion) — REPLICADO LITERAL en las DOS copias declaradas del bloque `sanear_detalle` de agent-kits/shared/copias.json",
           "fin": "# --8<-- fin sanear_detalle (funcion)"
         },
         {
           "ruta": "agent-kits/shared/doctor.py",
-          "inicio": "# --8<-- sanear_detalle (funcion) — REPLICADO LITERAL en las CINCO copias declaradas del bloque `sanear_detalle` de agent-kits/shared/copias.json",
+          "inicio": "# --8<-- sanear_detalle (funcion) — REPLICADO LITERAL en las DOS copias declaradas del bloque `sanear_detalle` de agent-kits/shared/copias.json",
           "fin": "# --8<-- fin sanear_detalle (funcion)"
         }
       ],
-      "guardarrail_previo": "ninguno (este es el hueco que cierra el gap #41 de graphiti-memory)"
+      "guardarrail_previo": "ninguno (huecos que cerraron los gaps #41 y #176/#182 antes de la retirada de los adaptadores, plugin-audit-2 T-08)"
     },
     {
       "id": "imports_de_cabecera",
@@ -455,7 +366,7 @@
       "copias": [
         {
           "ruta": "scripts/export-skills.py",
-          "rango": "36-45"
+          "rango": "35-44"
         },
         {
           "ruta": "skills/jira-sync/scripts/jira-flow.py",
@@ -467,7 +378,7 @@
       "id": "docstring_uso_exit",
       "mecanismo": "no-codigo",
       "no_codigo": true,
-      "que_es": "Cola del docstring de cabecera con las secciones `Uso:` (linea de invocacion) y `Exit:` (codigos de salida) que exige la convencion de scripts del repo. El texto NO coincide y los rangos tienen tamanos distintos -en `code-health.py` el `Uso:` ocupa cuatro lineas y en `deps-inventory.py` una-: lo replicado es la PLANTILLA de documentacion, no logica. NO se compara ni se unifica.",
+      "que_es": "Cola del docstring de cabecera con las secciones `Uso:` (linea de invocacion) y `Exit:` (codigos de salida) que exige la convencion de scripts del repo. El texto NO coincide y los rangos tienen tamanos distintos -en `code-health.py` el `Uso:` ocupa cinco lineas y en `deps-inventory.py` una-: lo replicado es la PLANTILLA de documentacion, no logica. NO se compara ni se unifica.",
       "canonico": null,
       "contiene": [
         "Uso:",
@@ -476,7 +387,7 @@
       "copias": [
         {
           "ruta": "skills/code-health/scripts/code-health.py",
-          "rango": "26-30"
+          "rango": "26-31"
         },
         {
           "ruta": "skills/dependency-upgrade/scripts/deps-inventory.py",
@@ -487,7 +398,7 @@
     {
       "id": "secciones_revision",
       "mecanismo": "D",
-      "que_es": "Parser UNICO de secciones \"## Revision de dos lentes - intento N\" + seleccion entre varias del mismo intento (jira-review-comments T-03-fix1, gaps #1/#2/#5): split_fila_md, secciones_revision, menciones, seleccionar_seccion, ultimo_intento_para. Fuente unica en agent-kits/shared/ledger-lint.py; jira-flow.py y task-brief.py la importan y, si el kit no viaja con el paquete (skills standalone), replican estas funciones LITERALMENTE como respaldo local.",
+      "que_es": "Parser UNICO de secciones \"## Revision de dos lentes - intento N\" + seleccion entre varias del mismo intento (jira-review-comments T-03-fix1, gaps #1/#2/#5): split_fila_md, secciones_revision, menciones, seleccionar_seccion, ultimo_intento_para. Fuente unica en agent-kits/shared/ledger-lint.py; jira-flow.py la importa y, si el kit no viaja con el paquete (skill standalone), replica estas funciones LITERALMENTE como respaldo local; task-brief.py (mismo kit) solo la importa desde plugin-audit-2 T-26.",
       "canonico": "agent-kits/shared/ledger-lint.py",
       "copias": [
         {
@@ -505,77 +416,9 @@
               "REVISION_HDR_RE"
             ]
           ]
-        },
-        {
-          "ruta": "agent-kits/shared/task-brief.py",
-          "inicio": "# --8<-- secciones_revision (parser de secciones + seleccion) -- REPLICADO LITERAL en",
-          "fin": "# --8<-- fin secciones_revision",
-          "sustituciones": [
-            [
-              "_REVISION_HDR_RE",
-              "REVISION_HDR_RE"
-            ]
-          ]
         }
       ],
       "guardarrail_previo": "ninguno: cada pieza tenia su propio criterio de seleccion de seccion, divergente (gaps #1/#2/#5)"
-    },
-    {
-      "id": "shingles_ventana",
-      "mecanismo": "A",
-      "que_es": "Shingles de ventana deslizante como la PROPIA cadena (determinista entre procesos): la tecnica de duplicados de code-health, reutilizada por el dedup de casos de training-data-services (T-07, CA-10). Las dos skills son standalone (no se importan entre si), asi que la funcion se replica literal; la normalizacion NO se copia (la de code-health colapsa identificadores y numeros, inutil para lenguaje natural).",
-      "canonico": "skills/code-health/scripts/code-health.py",
-      "copias": [
-        {
-          "ruta": "skills/code-health/scripts/code-health.py",
-          "inicio": "# --8<-- shingles (ventana deslizante) COMPARTIDOS -- REPLICADO LITERAL en skills/code-health/scripts/code-health.py (canonico) y skills/training-data-services/scripts/dedup.py (ADR-016)",
-          "fin": "# --8<-- fin shingles (ventana deslizante) COMPARTIDOS"
-        },
-        {
-          "ruta": "skills/training-data-services/scripts/dedup.py",
-          "inicio": "# --8<-- shingles (ventana deslizante) COMPARTIDOS -- REPLICADO LITERAL en skills/code-health/scripts/code-health.py (canonico) y skills/training-data-services/scripts/dedup.py (ADR-016)",
-          "fin": "# --8<-- fin shingles (ventana deslizante) COMPARTIDOS"
-        }
-      ],
-      "guardarrail_previo": "ninguno (bloque nuevo en training-data-services T-07)"
-    },
-    {
-      "id": "group_id_por_defecto",
-      "mecanismo": "A",
-      "que_es": "Derivacion del `group_id` por defecto de un backend (slug Unicode del directorio del proyecto) y config EFECTIVA (declarada + defaults derivados). La aplicaba SOLO el validador al cargar la taxonomia, asi que el router de `knowledge-find.py` -que a proposito NO carga el validador, porque importa `urllib` y a este script lo invoca el hook `SessionStart`- servia al adaptador la config CRUDA: con la plantilla de fabrica (sin `group_id`) el backend cortaba con «sin group_id» y la consulta devolvia 0 en la configuracion NOMINAL (gap #97, Critical, revision Fase 3 intento 1 de graphiti-memory). El bloque no importa nada con capacidad de red.",
-      "canonico": "agent-kits/shared/knowledge-schema.py",
-      "copias": [
-        {
-          "ruta": "agent-kits/shared/knowledge-schema.py",
-          "inicio": "# --8<-- group_id por defecto COMPARTIDO (memoria de grafo, T-07-fix1) — REPLICADO LITERAL en agent-kits/shared/knowledge-schema.py y agent-kits/shared/knowledge-find.py",
-          "fin": "# --8<-- fin group_id por defecto COMPARTIDO"
-        },
-        {
-          "ruta": "agent-kits/shared/knowledge-find.py",
-          "inicio": "# --8<-- group_id por defecto COMPARTIDO (memoria de grafo, T-07-fix1) — REPLICADO LITERAL en agent-kits/shared/knowledge-schema.py y agent-kits/shared/knowledge-find.py",
-          "fin": "# --8<-- fin group_id por defecto COMPARTIDO"
-        }
-      ],
-      "guardarrail_previo": "ninguno: la derivacion vivia solo en el validador y el router tenia su propia regla (ninguna)"
-    },
-    {
-      "id": "modo_backend",
-      "mecanismo": "A",
-      "que_es": "`modo(cfg)` (enum `off|shadow|read` + default `shadow`): funcion PUBLICA OPCIONAL del contrato de adaptador. `capabilities.py` la necesita para publicar el estado de la capacidad sin hacer red y, cuando el adaptador no esta instalado, cae a este MISMO bloque como respaldo —antes duplicaba el enum sin declararlo y llamaba al simbolo PRIVADO `_modo` del adaptador, fuera del contrato E16 (gap #109, revision Fase 3 intento 1 de graphiti-memory; mismo patron que el gap #9 con `hosts_locales`).",
-      "canonico": "skills/knowledge-services/backends/graphiti.py",
-      "copias": [
-        {
-          "ruta": "skills/knowledge-services/backends/graphiti.py",
-          "inicio": "# --8<-- modo del backend (funcion publica del contrato, T-08-fix1) — REPLICADO LITERAL en las copias declaradas del bloque `modo_backend` de agent-kits/shared/copias.json",
-          "fin": "# --8<-- fin modo del backend"
-        },
-        {
-          "ruta": "agent-kits/shared/capabilities.py",
-          "inicio": "# --8<-- modo del backend (funcion publica del contrato, T-08-fix1) — REPLICADO LITERAL en las copias declaradas del bloque `modo_backend` de agent-kits/shared/copias.json",
-          "fin": "# --8<-- fin modo del backend"
-        }
-      ],
-      "guardarrail_previo": "ninguno: `capabilities._graphiti_modo` reimplementaba el enum y el default a mano"
     },
     {
       "id": "cloud_path_guard",

@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -10,6 +11,13 @@ import shutil
 from types import SimpleNamespace
 
 import pytest
+
+# T-23 fix5: el plazo de pared de 1,3 s del almacén ya no se mide contra el reloj de la máquina: la suite lo INYECTA
+# (`CUSTOM_AGENTS_ACTIVITY_DEADLINE_SCALE`, que heredan también los subprocesos) y el fichero corre en el paso
+# paralelo. Solo `test_la_suite_..._sin_serie` y el de la escala miran el plazo real.
+@pytest.fixture(autouse=True)
+def _plazos_inyectados(monkeypatch):
+    monkeypatch.setenv('CUSTOM_AGENTS_ACTIVITY_DEADLINE_SCALE', '20')
 
 SHARED = Path(__file__).resolve().parents[1] / 'agent-kits' / 'shared'
 
@@ -28,6 +36,10 @@ def load(name):
     spec = importlib.util.spec_from_file_location(name.replace('-', '_'), path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    if hasattr(module, 'TAIL_FOLD_BYTES'):
+        # fix18 (gap 4): the tests of this file pin what a tool event does to the RING (trim, retention, CAS, validation, windows): with a fold threshold of 1 byte every `record`
+        # appends and folds at once, which is the old one-write-per-event behavior. The tail itself is covered by test_agent_activity_tail.py (real threshold).
+        module.TAIL_FOLD_BYTES = 1
     return module
 
 
@@ -582,8 +594,14 @@ def events_path(project):
     return _state(project) / 'events.json'
 
 
-def doc(project):
+def ring_doc(project):
+    """events.json as written (the ring ONLY; fix18: tool events wait in events.tail until a fold)."""
     return json.loads(events_path(project).read_bytes())
+
+
+def doc(project):
+    """The history document the readers see: the ring with the tail applied (fix18, gap 4)."""
+    return load('agent-activity-store').events_document(project)
 
 
 def boot(api, project):
@@ -592,7 +610,7 @@ def boot(api, project):
 
 def seed(api, project, **fields):
     """Replace events.json with a valid document (same owner/scope) carrying `fields`."""
-    value = doc(project) if events_path(project).exists() else None
+    value = ring_doc(project) if events_path(project).exists() else None
     if value is None:
         scope = json.loads((_state(project) / 'owner.json').read_bytes())['scope_id']
         value = {'schema_version': 1, 'owner': 'custom-agents.agent-activity-v1', 'scope_id': scope, 'revision': 0,
@@ -681,7 +699,9 @@ def test_failed_write_never_breaks_the_caller(api, project, monkeypatch):
     def boom(*args, **kwargs):
         raise OSError('disk full')
     monkeypatch.setattr(api._state_io.StateIO, 'write', boom)
-    assert api.record(project, entry())['status'] == 'unavailable'
+    # fix18: the event is durable in the tail (an append is not a `write`); only the fold into the ring fails, and it reports it
+    assert api.record(project, entry())['status'] == 'ok'
+    assert api.fold_tail(project)['status'] == 'unavailable'
     assert api.capture(project, runtime='claude', payload=native(project, 'SubagentStop'))['status'] == 'unavailable'
 
 
@@ -763,17 +783,22 @@ def test_cas_failure_loses_the_event_and_removes_the_temporary(api, project, mon
     boot(api, project)
     original = api._state_io.StateIO.write
 
+    touches = []
+
     def write(io, path, raw, deadline, expected=None, retry=True):
         if Path(path).name == 'events.json':
-            os.utime(path, ns=(1, 1))  # foreign actor touches the file
+            touches.append(1)
+            os.utime(path, ns=(len(touches) * 10**9, len(touches) * 10**9))  # foreign actor touches the file (a different instant each time: fix18 runs two folds)
         return original(io, path, raw, deadline, expected, retry)
 
     monkeypatch.setattr(api._state_io.StateIO, 'write', write)
-    assert api.record(project, entry())['reason'] == 'unsafe_state'
+    assert api.record(project, entry())['status'] == 'ok'  # fix18: durable in the tail; the fold's CAS failed and said nothing
+    assert api.fold_tail(project)['reason'] == 'unsafe_state'
     assert not [p for p in _state(project).iterdir() if p.name.startswith('.tmp-')]
-    assert doc(project)['events'] == []
+    assert ring_doc(project)['events'] == [] and len(doc(project)['events']) == 1  # the ring was not touched; the event is NOT lost (it waits in the tail)
     monkeypatch.undo()
     assert api.record(project, entry())['status'] == 'ok'  # the next capture re-reads and continues
+    assert len(ring_doc(project)['events']) == 2
 
 
 # (c) torn writes
@@ -782,7 +807,8 @@ def test_truncated_events_json_is_never_repaired_and_does_not_block_the_snapshot
     events_path(project).write_bytes(b'{"schema_version":1,"owner"')
     broken = events_path(project).read_bytes()
     assert api.history(project)['reason'] == 'invalid_state'
-    assert api.record(project, entry())['reason'] == 'invalid_state'
+    assert api.record(project, entry())['status'] == 'ok'  # fix18: the hot path does not read the ring; the corruption is reported by the fold
+    assert api.fold_tail(project)['reason'] == 'invalid_state'
     assert api.capture(project, runtime='claude', payload=native(project, 'SubagentStop'))['status'] == 'ok'
     assert api.snapshot(project)['records'][0]['event'] == 'response_finished'
     assert events_path(project).read_bytes() == broken
@@ -801,7 +827,7 @@ def test_schema_corruption_of_events_is_invalid_state_and_preserved(api, project
     events_path(project).write_text(json.dumps(value), encoding='utf-8')
     before = files(project)
     assert api.history(project)['status'] == 'unavailable'
-    assert api.record(project, entry())['status'] == 'unavailable'
+    assert api.fold_tail(project)['status'] == 'unavailable'  # fix18: the fold (not the hot path) validates the ring
     assert files(project) == before
 
 
@@ -819,7 +845,7 @@ def test_hardlinked_events_json_is_unsafe_and_untouched(api, project):
     os.link(events_path(project), project / 'alias-events')
     before = files(project)
     assert api.history(project)['reason'] == 'unsafe_state'
-    assert api.record(project, entry())['reason'] == 'unsafe_state'
+    assert api.fold_tail(project)['reason'] == 'unsafe_state'
     assert files(project) == before
 
 
@@ -984,7 +1010,7 @@ def test_deleted_directory_reads_as_missing_and_is_recreated_with_a_new_scope(ap
     assert api.record(project, entry())['status'] == 'ok'  # the next capture recreates the directory
     assert json.loads((_state(project) / 'owner.json').read_bytes())['scope_id'] != first_scope
     assert len(api.history(project)['events']) == 1 and len(api.history(project)['runs']) == 1
-    assert sorted(p.name for p in _state(project).iterdir()) == ['.gitignore', '.lock', 'events.json', 'owner.json', 'snapshot.json']
+    assert sorted(p.name for p in _state(project).iterdir()) == ['.gitignore', '.lock', 'events.json', 'events.tail', 'owner.json', 'snapshot.json']
 
 
 def test_half_deleted_directory_is_reported_never_adopted(api, project):
@@ -1255,7 +1281,7 @@ def test_tool_input_over_two_mib_is_counted_and_never_parsed_into_an_event(api, 
 def test_tool_event_creates_the_store_when_the_first_signal_is_a_tool(api, project):
     assert not _state(project).exists()
     assert api.capture(project, runtime='claude', payload=tool_payload(project))['status'] == 'ok'
-    assert sorted(p.name for p in _state(project).iterdir()) == ['.gitignore', '.lock', 'events.json', 'owner.json', 'snapshot.json']
+    assert sorted(p.name for p in _state(project).iterdir()) == ['.gitignore', '.lock', 'events.json', 'events.tail', 'owner.json', 'snapshot.json']
     assert api.snapshot(project)['status'] == 'ok' and api.snapshot(project)['records'] == []
 
 
@@ -1268,7 +1294,7 @@ def test_real_cli_records_a_tool_event_silently(api, project):
 
 
 # ---- panel-redesign T-42 fix1 (C-1): prefixed secrets never reach events.json nor the history -----
-def test_c1_prefixed_and_argument_secrets_are_redacted_in_events_and_history(api, project):
+def test_prefixed_and_argument_secrets_are_redacted_in_events_and_history(api, project):
     secrets_in = {'DB_PASSWORD=Hunter2xyz! psql -h db': b'Hunter2xyz!',
                   'curl -u admin:S3cretPw! https://x.test': b'S3cretPw!',
                   'mysql -uroot -pMyS3cret9 appdb': b'MyS3cret9'}
@@ -1292,14 +1318,14 @@ def _spy_writes(api, monkeypatch):
     return calls
 
 
-def test_a2_codex_mcp_publishes_events_without_replace_retries(api, project, monkeypatch):
+def test_codex_mcp_publishes_events_without_replace_retries(api, project, monkeypatch):
     boot(api, project)
     calls = _spy_writes(api, monkeypatch)
     assert api.record(project, entry(runtime='codex', nowait=True))['status'] == 'ok'
     assert calls == [('events.json', False)]
 
 
-def test_a2_ordinary_tool_events_keep_the_bounded_replace_retries(api, project, monkeypatch):
+def test_ordinary_tool_events_keep_the_bounded_replace_retries(api, project, monkeypatch):
     boot(api, project)
     calls = _spy_writes(api, monkeypatch)
     assert api.record(project, entry())['status'] == 'ok'
@@ -1307,7 +1333,7 @@ def test_a2_ordinary_tool_events_keep_the_bounded_replace_retries(api, project, 
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='the sharing-violation backoff only exists on Windows')
-def test_a2_single_attempt_on_a_windows_sharing_violation(api, project, monkeypatch):
+def test_single_attempt_on_a_windows_sharing_violation(api, project, monkeypatch):
     """With `nowait`, a sharing violation (WinError 32) loses the event after ONE os.replace, no backoff."""
     boot(api, project)
     attempts, sleeps = [], []
@@ -1319,12 +1345,13 @@ def test_a2_single_attempt_on_a_windows_sharing_violation(api, project, monkeypa
         raise error
     monkeypatch.setattr(api._state_io.os, 'replace', busy)
     monkeypatch.setattr(api._state_io.time, 'sleep', sleeps.append)
-    assert api.record(project, entry(runtime='codex', nowait=True))['status'] == 'unavailable'
+    # fix18: the event is durable in the tail; the fold's ONE `os.replace` fails on the sharing violation, without backoff, and the event waits for the next fold
+    assert api.record(project, entry(runtime='codex', nowait=True))['status'] == 'ok'
     assert len(attempts) == 1 and sleeps == []
 
 
 # ---- panel-redesign T-44 fix1 (C-2, CWE-1333): the apply_patch summary is linear on whitespace runs ---------
-def test_c2_patch_summary_with_a_long_whitespace_run_is_linear(api, project):
+def test_patch_summary_with_a_long_whitespace_run_is_linear(api, project):
     command = '*** Update File: a' + ' ' * 20000 + 'b\n*** Add File: c.py   \n'
     started = time.perf_counter()
     out = api.summarize(project, 'apply_patch', {'command': command})
@@ -1333,7 +1360,7 @@ def test_c2_patch_summary_with_a_long_whitespace_run_is_linear(api, project):
     assert out == '2 ficheros'
 
 
-def test_c2_patch_summary_keeps_the_trailing_space_and_cr_trim(api, project):
+def test_patch_summary_keeps_the_trailing_space_and_cr_trim(api, project):
     assert api.summarize(project, 'apply_patch', {'command': '*** Update File: docs/a.md  \r\n+x'}) == 'docs/a.md'
     assert api.summarize(project, 'apply_patch', {'command': '*** Delete File:    \n'}) == '—'
 
@@ -1345,14 +1372,21 @@ _BURST = ('import importlib.util,json,sys,time;'
     'time.sleep(max(0,float(sys.argv[5])-time.time()));print(json.dumps(m.record(sys.argv[2],e)))')
 
 
-def test_d2_burst_of_eight_parallel_tool_events_on_a_full_ring_loses_none(api, project):
+# serie: mide tiempo o contiende por un lock con procesos hermanos; falla bajo `-n auto` por la carga ajena (T-23, plugin-audit-2)
+@pytest.mark.serie
+def test_burst_of_eight_parallel_tool_events_on_a_full_ring_loses_none(api, project, monkeypatch):
+    # plugin-audit-2 T-06 (user decision 2026-11-19): the subject is the CHILDREN's burst. The in-process setup (boot, fold_tail) is not, and under
+    # 4 CPU burners `capture` ran out of even the x20 budget; it gets a generous injected budget. The children are other processes and do not inherit it.
+    monkeypatch.setattr(api, 'LIFECYCLE_DEADLINE', 600.0)
     boot(api, project)
     now = time.time()
     heavy = [dict(old_event(i, now - 5), resumen=('git status %d ' % i).ljust(160, 'y')) for i in range(1, 501)]
     seed(api, project, revision=500, events=heavy)
     start = time.time() + 4  # every child is loaded before the common instant: they hit the lock together
+    # fix24 (gap 25): the children run with the REAL deadlines (1.3 s tool deadline, 1 s lock wait), like test_agent_activity_tail.py: no inherited scale and no test mark
+    env = {k: v for k, v in os.environ.items() if k not in ('PYTEST_CURRENT_TEST', 'CUSTOM_AGENTS_ACTIVITY_DEADLINE_SCALE')}
     children = [subprocess.Popen([sys.executable, '-I', '-X', 'utf8', '-B', '-c', _BURST, str(SHARED / 'agent-activity-store.py'),
-        str(project), json.dumps(entry()), str(index), repr(start)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=project)
+        str(project), json.dumps(entry()), str(index), repr(start)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=project, env=env)
         for index in range(8)]
     results = []
     for p in children:
@@ -1360,10 +1394,16 @@ def test_d2_burst_of_eight_parallel_tool_events_on_a_full_ring_loses_none(api, p
         assert p.returncode == 0, err
         results.append(json.loads(out))
     lost = [r for r in results if r['status'] != 'ok']
-    # design 2.5 (a): a lost event is only an exceptional gap. Measured margin (fix2, 2-4): 8 in parallel lose 0 even
-    # with 6 CPU hogs; 12 lose 0-2 and 16 lose 1-5 (CA-42: the capture is informative and may have gaps).
+    # design 2.5 (a): a lost event is only an exceptional gap (CA-42: the capture is informative and may have gaps).
+    # What this test proves is the yield-and-retry mechanism on a full ring; the real 1 s wait stays pinned by
+    # test_los_plazos_de_pared_se_pueden_inyectar_por_entorno. plugin-audit-2 T-23 (suite after fix17): with the real
+    # 1 s, every writer after the first re-read the 500-event ring inside the lock and held it 130-400 ms on a loaded
+    # Windows machine (8 writers lost 1-6 events in 7 of 8 probe runs). fix18 (D2): tool events are appended to
+    # events.tail without reading the ring, so the REAL 1 s wait is enough again and the children no longer scale
+    # TOOL_LOCK_WAIT; test_agent_activity_tail.py runs the burst with the real deadlines (no scale at all).
     assert lost == [], lost
-    value = doc(project)
+    assert api.fold_tail(project)['status'] == 'ok'   # fix18: the burst waits in events.tail (the view holds 508); the fold trims the ring to 500
+    value = ring_doc(project)
     assert len(value['events']) == 500 and value['recortado'] == 8
     assert sorted(e['tool'] for e in value['events'][-8:]) == sorted('T%d' % i for i in range(8))
 
@@ -1411,8 +1451,11 @@ def test_2_1_lifecycle_writer_is_not_blocked_by_another_waiting_lifecycle_writer
         child.communicate('', timeout=10)
 
 
-def test_2_1_the_ring_read_before_the_lock_is_reused_only_if_unchanged(api, project, monkeypatch):
+def test_2_1_the_tool_path_never_reads_the_ring_and_the_lifecycle_path_reads_it_before_the_lock(api, project, monkeypatch):
+    """fix18 (gap 4): a tool event is APPENDED to the tail: it reads and validates nothing of events.json (the 25-55 ms scan of a freshly replaced file, paid inside the lock by every writer of
+    a burst, is gone). The lifecycle write still preloads the ring outside the lock and reuses it only if its signature is unchanged."""
     boot(api, project)
+    api.TAIL_FOLD_BYTES = 8192            # the real threshold: three small events stay in the tail
     now = time.time()
     seed(api, project, revision=500, events=[dict(old_event(i, now - 5), resumen=('r %d ' % i).ljust(160, 'y')) for i in range(1, 501)])
     held, reads, original = [False], [], api._state_io.StateIO.read
@@ -1433,23 +1476,12 @@ def test_2_1_the_ring_read_before_the_lock_is_reused_only_if_unchanged(api, proj
 
     monkeypatch.setattr(api._state_io.StateIO, 'locked', locked)
     monkeypatch.setattr(api._state_io.StateIO, 'read', read)
-    assert api.record(project, entry(tool='A'))['status'] == 'ok'
-    assert ('events.json', True) not in reads and ('events.json', False) in reads  # read outside the hold
-    # Another writer replaces the ring between that read and the lock: the stale copy is never published.
-    first = [True]
-
-    @contextlib.contextmanager
-    def racing(io, *args, **kwargs):
-        if first[0]:
-            first[0] = False
-            assert api.record(project, entry(tool='B'))['status'] == 'ok'
-        with locked(io, *args, **kwargs):
-            yield
-
-    monkeypatch.setattr(api._state_io.StateIO, 'locked', racing)
+    for tool in ('A', 'B', 'C'):
+        assert api.record(project, entry(tool=tool))['status'] == 'ok'
+    assert not [r for r in reads if r[0] == 'events.json'], reads
     reads.clear()
-    assert api.record(project, entry(tool='C'))['status'] == 'ok'
-    assert ('events.json', True) in reads  # the changed ring is re-read under the lock
+    assert api.capture(project, runtime='claude', payload=native(project, 'SubagentStop'))['status'] == 'ok'
+    assert ('events.json', False) in reads and ('events.json', True) not in reads  # lifecycle: preloaded outside the hold, reused under it
     value = doc(project)
     assert [e['tool'] for e in value['events'][-3:]] == ['A', 'B', 'C'] and value['revision'] == 503
 
@@ -1467,6 +1499,8 @@ _HAMMER = ('import importlib.util,json,sys,time;'
     'print(n)\n')
 
 
+# serie: mide tiempo o contiende por un lock con procesos hermanos; falla bajo `-n auto` por la carga ajena (T-23, plugin-audit-2)
+@pytest.mark.serie
 def test_2_1_lifecycle_signals_survive_sustained_tool_contention_on_a_full_ring(api, project):
     """Eight writers contend against an announced lifecycle intent on a full ring.
 
@@ -1511,3 +1545,36 @@ def test_2_1_lifecycle_signals_survive_sustained_tool_contention_on_a_full_ring(
             holder.kill()
             holder.communicate(timeout=10)
             raise
+
+
+def test_los_plazos_de_pared_se_pueden_inyectar_por_entorno(monkeypatch):
+    monkeypatch.delenv('CUSTOM_AGENTS_ACTIVITY_DEADLINE_SCALE', raising=False)
+    real = load('agent-activity-store')
+    assert (real.TOOL_DEADLINE, real.LIFECYCLE_DEADLINE, real.TOOL_LOCK_WAIT) == (1.3, 1.0, 1.0)
+    monkeypatch.setenv('CUSTOM_AGENTS_ACTIVITY_DEADLINE_SCALE', '20')
+    escalado = load('agent-activity-store')
+    assert escalado.TOOL_DEADLINE == pytest.approx(26.0) and escalado.LIFECYCLE_DEADLINE == pytest.approx(20.0)
+    for valor, esperado in (('', 1.0), ('abc', 1.0), ('0.5', 1.0), ('nan', 1.0), ('-3', 1.0), ('inf', 60.0), ('1e9', 60.0)):
+        monkeypatch.setenv('CUSTOM_AGENTS_ACTIVITY_DEADLINE_SCALE', valor)
+        assert load('agent-activity-store').LIFECYCLE_DEADLINE == esperado, valor
+
+
+def test_la_escala_de_plazos_no_actua_en_produccion(monkeypatch):
+    """Gap 13 (intento 6): con la variable puesta FUERA de una suite (un entorno de usuario con escala >= 1,6) el
+    almacén excedía el presupuesto de 2 s del lanzador y este mataba al hijo antes de su cierre limpio. La escala solo
+    actúa si además hay una marca de test explícita: pytest exporta `PYTEST_CURRENT_TEST` (y los subprocesos de la
+    suite la heredan)."""
+    monkeypatch.setenv('CUSTOM_AGENTS_ACTIVITY_DEADLINE_SCALE', '20')
+    monkeypatch.delenv('PYTEST_CURRENT_TEST', raising=False)
+    produccion = load('agent-activity-store')
+    assert (produccion.TOOL_DEADLINE, produccion.LIFECYCLE_DEADLINE) == (1.3, 1.0)
+    monkeypatch.setenv('PYTEST_CURRENT_TEST', 'tests/x.py::t (call)')
+    assert load('agent-activity-store').LIFECYCLE_DEADLINE == pytest.approx(20.0)
+
+
+def test_los_ficheros_de_actividad_y_consola_no_corren_enteros_en_serie():
+    """T-23 fix5 (gap 5): 1.000 tests de estos dos ficheros en el paso serie lo llevaron de 60 s a 586 s. Solo un
+    test concreto con plazo de pared real puede llevar `@pytest.mark.serie`, no el fichero entero."""
+    for nombre in ('test_agent_activity_store.py', 'test_console_encoding.py'):
+        texto = (Path(__file__).parent / nombre).read_text(encoding='utf-8')
+        assert not re.search(r'^pytestmark\s*=.*serie', texto, re.M), nombre

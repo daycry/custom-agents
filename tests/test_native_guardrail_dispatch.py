@@ -25,7 +25,7 @@ DOCS = [ROOT / p for p in ("docs/CONVENTIONS.md", "docs/en/CONVENTIONS.md",
 # tests/test_user_handbooks.py y tests/test_npm_payload.py: su corrección espera una edición nueva y
 # queda como deuda registrada en el ledger (T-05 → T-21), que este test vigila.
 HANDBOOKS = ("docs/guides/quality-playbook.md", "docs/guides/subscription-efficiency.md")
-LEDGER = ROOT / "docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md"
+LEDGER = ROOT / "tests/fixtures/ledger-copies/plugin-audit-remediation/tasks.md"  # copia fija
 
 
 def _section(text, start, end_re=r"\n## "):
@@ -45,11 +45,14 @@ def test_implementer_es_identidad_protegida_en_todos_los_runtimes():
 
 
 def test_lite_despacha_al_implementer_nativo_en_secuencia():
-    lite = _section(COMMAND.read_text(encoding="utf-8"), "## Perfil efectivo antes de despachar")
-    plano = " ".join(lite.split())
+    # `lite` es un preajuste de `subagentes`: su despacho vive en phase3-subagents.md, no en el núcleo.
+    texto = " ".join(SUBAGENTS.read_text(encoding="utf-8").split())
+    plano = texto[texto.index("**Preajuste `lite`"):texto.index("**TDD en modo subagentes:**")]
     assert "hilo actual" not in plano, "lite no puede implementar en el hilo principal (sin guardia)"
     assert "`implementer`" in plano and "native-roles.json" in plano, plano
     assert "secuencia" in plano and "task-brief.py" in plano, plano
+    perfil = " ".join(_section(COMMAND.read_text(encoding="utf-8"), "## Perfil efectivo antes de despachar").split())
+    assert "phase3-subagents.md" in perfil and "native-roles.json" in perfil, perfil
 
 
 def test_subagentes_despachan_subagent_type_implementer_con_el_brief():
@@ -106,7 +109,7 @@ def test_adaptadores_generados_conservan_el_despacho_nativo():
 
 # --- Revisión intento 2: tests dedicados de los gaps de texto del intento 1 ---
 
-def test_fix2_gap5_lens_select_doc_says_error_enables_c_and_d_in_auto():
+def test_lens_select_doc_says_error_enables_c_and_d_in_auto():
     """Intento 1, gap 5: el docstring de review-lens-select y lens-c-heuristics ya no dicen «error → false»."""
     script = " ".join((ROOT / "skills/adversarial-review/scripts/review-lens-select.py").read_text(encoding="utf-8").split())
     heur = " ".join((ROOT / "skills/adversarial-review/references/lens-c-heuristics.md").read_text(encoding="utf-8").split())
@@ -116,7 +119,7 @@ def test_fix2_gap5_lens_select_doc_says_error_enables_c_and_d_in_auto():
     assert "devuelve `true` en las Lentes C y D" in heur
 
 
-def test_fix2_gap6_implementer_lists_name_every_denied_family():
+def test_implementer_lists_name_every_denied_family():
     """Intento 1, gap 6 (y intento 2): las listas del implementer nombran todas las familias denegadas."""
     for rel in ("agents/implementer.md", "docs/agents/implementer.md"):
         texto = " ".join((ROOT / rel).read_text(encoding="utf-8").split())
@@ -126,7 +129,7 @@ def test_fix2_gap6_implementer_lists_name_every_denied_family():
             assert familia in texto, (rel, familia)
 
 
-def test_fix2_gap12_changelog_headers_carry_slug_for_changelog_sync():
+def test_changelog_headers_carry_slug_for_changelog_sync():
     """Intento 1, gap 12: la cabecera de la fase lleva el slug entre acentos graves (idempotencia de changelog-sync)."""
     en = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     es = (ROOT / "CHANGELOG.es.md").read_text(encoding="utf-8")
@@ -136,7 +139,7 @@ def test_fix2_gap12_changelog_headers_carry_slug_for_changelog_sync():
         assert texto.index("`plugin-audit-remediation`") < texto.index("## [3.2.3]")
 
 
-def test_fix2_changelog_de_fase_1_recoge_los_cambios_del_intento_2():
+def test_changelog_recoge_exit_3_doctor_y_configuracion_git():
     """Revisión intento 2 (documentación): la entrada ES/EN nombra exit 3, ⚠️ de doctor,
     la inyección de configuración git y NoDefaultCurrentDirectoryInExePath."""
     for rel in ("CHANGELOG.md", "CHANGELOG.es.md"):
@@ -147,7 +150,7 @@ def test_fix2_changelog_de_fase_1_recoge_los_cambios_del_intento_2():
             assert marca in seccion, (rel, marca)
 
 
-def test_fix3_changelog_describe_la_lista_blanca_y_el_limite():
+def test_changelog_describe_la_lista_blanca_y_el_limite():
     """Revisión intento 3: la entrada de la Fase 1 describe la lista blanca de configuración git."""
     for rel, marca in (("CHANGELOG.md", "allowlist"), ("CHANGELOG.es.md", "lista blanca")):
         texto = (ROOT / rel).read_text(encoding="utf-8")
@@ -155,10 +158,22 @@ def test_fix3_changelog_describe_la_lista_blanca_y_el_limite():
         assert marca in seccion and "sandbox" in seccion and "`commit.gpgsign`" in seccion, rel
 
 
-def test_fix3b_changelog_y_docs_dicen_que_commit_gpgsign_solo_vale_verdadero():
+def test_changelog_y_docs_dicen_que_commit_gpgsign_solo_vale_verdadero():
     """Revisión fix3b: la lista blanca publicada aclara que `commit.gpgsign` solo se permite a verdadero."""
     for rel, marca in (("CHANGELOG.md", "only set to true"), ("CHANGELOG.es.md", "solo a verdadero"),
                        ("agents/implementer.md", "solo a verdadero"), ("docs/agents/implementer.md", "solo a verdadero"),
                        ("docs/FLOWS.md", "solo a verdadero"), ("docs/en/FLOWS.md", "only set to true")):
         assert "`commit.gpgsign` (" + marca + ")" in (ROOT / rel).read_text(encoding="utf-8"), rel
 
+
+
+def test_guides_describe_lite_as_a_subagents_preset_not_the_current_thread():
+    # Las guías de usuario dicen lo mismo que phase3-subagents.md: lite despacha un `implementer`
+    # fresco por tarea; un párrafo que lo nombre no puede decir que implementa en el hilo actual.
+    malos = []
+    for guia in sorted((ROOT / "docs").glob("**/guides/*.md")):
+        for parrafo in guia.read_text(encoding="utf-8").split("\n\n"):
+            plano = " ".join(parrafo.split()).lower()
+            if "lite" in plano and ("hilo actual" in plano or "current thread" in plano):
+                malos.append(f"{guia.relative_to(ROOT).as_posix()}: {plano[:80]}")
+    assert not malos, malos

@@ -9,11 +9,13 @@
 
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, chmodSync, symlinkSync, linkSync, truncateSync, copyFileSync, renameSync } from "node:fs"
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, chmodSync, symlinkSync, linkSync, truncateSync, copyFileSync, renameSync, utimesSync, cpSync } from "node:fs"
+import { mkdirP } from "../install/mkdir-p.mjs"
 import { tmpdir, homedir } from "node:os"
 import { join, dirname, resolve, delimiter } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
+import { connect } from "node:net"
 import { createHash } from 'node:crypto'
 import * as installerModule from '../install/install.mjs'
 import {signManifest,manifestContext} from '../install/manifest-auth.mjs'
@@ -30,11 +32,11 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const CLI = join(ROOT, "install", "install.mjs")
 
-test('B5 shared fallback cache supports two independent projects', () => {
+test('shared fallback cache supports two independent projects', () => {
   const fixture=mkdtempSync(join(tmpdir(),'ca-shared-cache-'))
   const bundle=join(fixture,'bundle'), home=join(fixture,'home')
   mkdirSync(join(bundle,'install'),{recursive:true})
-  for(const name of ['install.mjs','providers.mjs','modules.mjs','manifest-auth.mjs'])
+  for(const name of ['install.mjs','providers.mjs','modules.mjs','manifest-auth.mjs','mkdir-p.mjs'])
     copyFileSync(join(ROOT,'install',name),join(bundle,'install',name))
   mkdirSync(join(bundle,'agent-kits','shared'),{recursive:true})
   for(const name of ['modules.json','codex-plugin-state.mjs'])copyFileSync(join(ROOT,'agent-kits','shared',name),join(bundle,'agent-kits','shared',name))
@@ -95,17 +97,18 @@ const cli = (args, opts = {}) => {
   const merged={...process.env,...requested}
   const requestedPath=Object.entries(requested).find(([key])=>/^path$/i.test(key))?.[1]
   const inheritedPath=process.env.PATH || process.env.Path
-  const allowed=/^(?:SystemRoot|WINDIR|COMSPEC|PATHEXT|OS|PROCESSOR_ARCHITECTURE|NO_COLOR|CI|HOME|USERPROFILE|CODEX_HOME|APPDATA|LOCALAPPDATA|XDG_CONFIG_HOME|CLAUDE_CONFIG_DIR|CODEX_FAKE_LOG|CODEX_FAKE_FAIL_ADD|CUSTOM_AGENTS_EXEC_TIMEOUT_MS|CUSTOM_AGENTS_PYTHON|CODEX_FAKE_MODEL_RACE|MARCA|NODE_V8_COVERAGE)$/i
+  const allowed=/^(?:SystemRoot|WINDIR|COMSPEC|PATHEXT|OS|PROCESSOR_ARCHITECTURE|NO_COLOR|CI|HOME|USERPROFILE|CODEX_HOME|APPDATA|LOCALAPPDATA|XDG_CONFIG_HOME|CLAUDE_CONFIG_DIR|CODEX_FAKE_LOG|CODEX_FAKE_FAIL_ADD|CUSTOM_AGENTS_EXEC_TIMEOUT_MS|CUSTOM_AGENTS_CODEX_QUERY_TIMEOUT_MS|CUSTOM_AGENTS_PYTHON|CODEX_FAKE_MODEL_RACE|MARCA|NODE_V8_COVERAGE)$/i
   const env=Object.fromEntries(Object.entries(merged).filter(([key])=>allowed.test(key)))
-  const ownedTemp=join(ownedHome,'temp');mkdirSync(ownedTemp,{recursive:true})
+  const ownedTemp=join(ownedHome,'temp');mkdirP(ownedTemp)   // fix19: un HOME enlazado (junction) no admite mkdir a traves de el en Windows+KB5135385
   Object.assign(env,{NO_COLOR:"1",HOME:ownedHome,USERPROFILE:ownedHome,CODEX_HOME:ownedCodex,
     TEMP:ownedTemp,TMP:ownedTemp,PATH:requestedPath && requestedPath!==inheritedPath ? requestedPath : [SUITE_BIN,SAFE_SYSTEM_PATH].join(delimiter)})
   for(const [key,fallback] of [['APPDATA',join(ownedHome,'AppData/Roaming')],['LOCALAPPDATA',join(ownedHome,'AppData/Local')],
     ['XDG_CONFIG_HOME',join(ownedHome,'.config')],['CLAUDE_CONFIG_DIR',join(ownedHome,'.claude')]]) {
     if(!requested[key] || requested[key]===process.env[key]) env[key]=fallback
   }
-  const {beforeImport,...execOpts}=opts
-  const runner=beforeImport ? ['--input-type=module','-e',beforeImport,CLI,...args] : [CLI,...args]
+  const {beforeImport,spawnAsync,cli:bundleCli=CLI,...execOpts}=opts   // `cli`: el instalador de una copia del bundle
+  const runner=beforeImport ? ['--input-type=module','-e',beforeImport,bundleCli,...args] : [bundleCli,...args]
+  if(spawnAsync) return spawn(process.execPath,runner,{env,stdio:['ignore','pipe','pipe']})   // fix15: para mandarle una señal al instalador
   return execFileSync(process.execPath,runner,{encoding:"utf8",...execOpts,env})
 }
 
@@ -145,9 +148,9 @@ test('reinstall preserves exclusions of a named profile',()=>{
   const proj=tmpProj()
   try {
     const args=['install','-p','claude-code','--mode','copy','--dir',proj,'-y','-q']
-    cli([...args,'--profile','developer','--without','application-data'])
+    cli([...args,'--profile','developer','--without','security'])
     cli(args)
-    assert.equal(existsSync(join(proj,'.claude/skills/llm-pipeline/SKILL.md')),false)
+    assert.equal(existsSync(join(proj,'.claude/skills/cybersecurity/SKILL.md')),false)
   } finally {rmSync(proj,{recursive:true,force:true})}
 })
 
@@ -159,7 +162,7 @@ test('unsupported native partial profile fails before registering or writing',()
   } finally {rmSync(proj,{recursive:true,force:true})}
 })
 
-test('gap B: concurrent edits after the first profile checkpoint survive reinstall',()=>{
+test('concurrent edits after the first profile checkpoint survive reinstall',()=>{
   const proj=tmpProj()
   try {
     const args=['install','-p','claude-code','--mode','copy','--profile','core','--dir',proj,'-y','-q']
@@ -174,7 +177,7 @@ test('gap B: concurrent edits after the first profile checkpoint survive reinsta
   } finally {rmSync(proj,{recursive:true,force:true})}
 })
 
-test('gap D: a complete profile writes bounded manifest checkpoints',()=>{
+test('a complete profile writes bounded manifest checkpoints',()=>{
   const proj=tmpProj()
   try {
     const manifest=join(proj,'.claude',MANIFEST), metrics=join(proj,'metrics.json')
@@ -191,7 +194,7 @@ test('gap D: a complete profile writes bounded manifest checkpoints',()=>{
   } finally {rmSync(proj,{recursive:true,force:true})}
 })
 
-test('gap B02: an aborted upgrade can retry without adopting or orphaning unchanged old files',()=>{
+test('an aborted upgrade can retry without adopting or orphaning unchanged old files',()=>{
   const proj=tmpProj()
   try {
     const args=['install','-p','claude-code','--mode','copy','--profile','core','--dir',proj,'-y','-q']
@@ -216,7 +219,7 @@ test('gap B02: an aborted upgrade can retry without adopting or orphaning unchan
   } finally {rmSync(proj,{recursive:true,force:true})}
 })
 
-test('gap B02: SIGTERM during module retirement keeps ownership and resumes the selected profile',()=>{
+test('SIGTERM during module retirement keeps ownership and resumes the selected profile',()=>{
   const proj=tmpProj()
   try {
     const args=['install','-p','claude-code','--mode','copy','--dir',proj,'-y','-q']
@@ -853,10 +856,12 @@ test("Codex command adapters: upgrade preserves legacy and personal bytes while 
     assert.match(output,/legacy|legad/i,'upgrade must explain retained personal legacy projections')
     let man = JSON.parse(readFileSync(manPath,'utf8'))
     assert.ok(!man.files.includes(norm(owned)) && !man.files.includes(norm(edited)),'old global prompt claims must be released')
-    assert.ok(man.files.includes(norm(otherOwned)),'unrelated file ownership must remain')
-    for (const [path,body] of bytes) assert.equal(readFileSync(path,'utf8'),body,'upgrade must preserve existing bytes')
+    // Un fichero propio con los bytes registrados que el bundle ya no trae se retira al actualizar
+    // (antes seguía en el manifiesto hasta el `uninstall`); liberar los prompts legados no lo toca.
+    assert.ok(!man.files.includes(norm(otherOwned)) && !existsSync(otherOwned),'an owned file the bundle no longer ships is retired on upgrade')
+    for (const [path,body] of bytes) if (path!==otherOwned) assert.equal(readFileSync(path,'utf8'),body,'upgrade must preserve existing bytes')
     assert.ok(existsSync(join(dest,'interop','codex','command-skills','custom-agents-dev-cycle','SKILL.md')),'installed bundle is missing native adapters')
-    for (const name of ['phase1-evaluation.md','phase2-planning.md','phase2-plan-review.md','phase3-subagents.md','phase3-jira.md','phase4-knowledge-gate.md']) {
+    for (const name of ['phase1-evaluation.md','phase2-planning.md','phase2-plan-review.md','phase3-subagents.md','phase3-jira.md','phase4-knowledge-gate.md','phase6-close.md']) {
       const relative = join('agent-kits','dev-cycle','references',name)
       assert.equal(readFileSync(join(dest,relative),'utf8'),readFileSync(join(ROOT,relative),'utf8'),
         `installed bundle must retain canonical deferred phase ${name}`)
@@ -870,7 +875,7 @@ test("Codex command adapters: upgrade preserves legacy and personal bytes while 
   } finally {rmSync(tmp,{recursive:true,force:true})}
 })
 
-test("Codex command adapters: B01 home A to B upgrade and uninstall preserve historical prompts and bundle ownership", () => {
+test("Codex command adapters: home A to B upgrade and uninstall preserve historical prompts and bundle ownership", () => {
   const tmp = tmpProj()
   try {
     const home = join(tmp,'home'), homeA = join(tmp,'codex-home-A'), homeB = join(tmp,'codex-home-B')
@@ -893,7 +898,9 @@ test("Codex command adapters: B01 home A to B upgrade and uninstall preserve his
     fixtureManifest(manPath,previous,{project,home})
     cli(recipe,{env:envFor(homeB),cwd:project})
     const upgraded = JSON.parse(readFileSync(manPath,'utf8'))
-    for (const [path,body] of bodies) assert.equal(readFileSync(path,'utf8'),body,'home switch upgrade must preserve every existing byte')
+    for (const [path,body] of bodies) if (path!==bundleOwned) assert.equal(readFileSync(path,'utf8'),body,'home switch upgrade must preserve every existing byte')
+    // El Markdown propio con los bytes registrados que el bundle ya no trae se retira al actualizar.
+    assert.ok(!existsSync(bundleOwned),'an owned file the bundle no longer ships is retired on upgrade')
     cli(['uninstall','-p','codex','--dir',project],{env:envFor(homeB),cwd:project})
     for (const path of [oldGenerated,oldEdited,personal]) {
       assert.ok(existsSync(path),'B01: uninstall after home A to B upgrade must preserve historical and personal prompts')
@@ -901,12 +908,11 @@ test("Codex command adapters: B01 home A to B upgrade and uninstall preserve his
     }
     assert.ok(!upgraded.files.includes(norm(oldGenerated)) && !upgraded.files.includes(norm(oldEdited)),
       'historical external prompt claims must be released even when CODEX_HOME changes')
-    assert.ok(upgraded.files.includes(norm(bundleOwned)),'current bundle Markdown ownership must remain')
-    assert.ok(!existsSync(bundleOwned),'current bundle ownership must still participate in uninstall')
+    assert.ok(!upgraded.files.includes(norm(bundleOwned)),'the retired bundle Markdown leaves the manifest')
   } finally {rmSync(tmp,{recursive:true,force:true})}
 })
 
-test("Codex command adapters: B22-2 direct legacy uninstall preserves external edited prompts and retires only bundle ownership", async (t) => {
+test("Codex command adapters: direct legacy uninstall preserves external edited prompts and retires only bundle ownership", async (t) => {
   for (const scope of ['project','user']) await t.test(scope, () => {
     const tmp = tmpProj()
     try {
@@ -960,7 +966,11 @@ test("OpenCode V2: config en raíz, directorio nativo y sin grants ni instructio
   const merge = plan.find((s) => s.type === "merge")
   assert.match(merge.to, /[\\/]opencode\.json$/)
   assert.ok(!merge.to.includes(".opencode"), "el config de proyecto va en la RAÍZ, no en .opencode/")
-  assert.ok(Array.isArray(merge.merge.plugins))
+  assert.equal(merge.merge.plugins, undefined, "la entrada de `plugins` es nuestra: va por json-set, no por merge")
+  const registro = plan.find((s) => s.type === "json-set")
+  assert.equal(registro.to, merge.to)
+  assert.equal(registro.arrayEntry, true)
+  assert.equal(typeof registro.set.plugins, "string")
   assert.equal(merge.merge.permission, undefined)
   assert.equal(merge.merge.permissions, undefined)
   assert.equal(merge.merge.instructions, undefined)
@@ -970,9 +980,9 @@ test("OpenCode: el adaptador se REGISTRA en `plugin` con la ruta que resuelve al
   for (const scope of ["project", "user"]) {
     const plan = buildPlan(getProvider("opencode"), { root: ROOT, dir: "/proy", scope, version: "9.9.9" })
     const copia = plan.find((s) => s.type === "copy" && String(s.to).endsWith(ADAPTADOR_OPENCODE))
-    const merge = plan.find((s) => s.type === "merge")
-    const spec = merge.merge.plugins
-    assert.equal(spec.length, 1, `${scope}: una sola entrada`)
+    const merge = plan.find((s) => s.type === "json-set" && s.arrayEntry)
+    const spec = [merge.set.plugins]
+    assert.deepEqual(Object.keys(merge.set), ["plugins"], `${scope}: una sola entrada`)
     assert.ok(!spec[0].includes("\\"), `${scope}: la ruta del JSON va con "/"`)
     // OpenCode resuelve un spec con forma de ruta contra la CARPETA DEL CONFIG que lo declara:
     // el destino de esa resolución tiene que ser justo el fichero que acabamos de copiar.
@@ -985,15 +995,15 @@ test("OpenCode: el adaptador se REGISTRA en `plugin` con la ruta que resuelve al
   assert.ok(rutaPluginOpencode(GLOBAL_DIR.opencode, "user").startsWith(GLOBAL_DIR.opencode.split(/[\\/]/).join("/")))
 })
 
-test("OpenCode: `plugin` se une sin duplicar y conserva el del usuario; uninstall lo deja y avisa", () => {
+test("OpenCode: `plugin` se une sin duplicar y conserva el del usuario; desinstala plugins: retira solo su entrada", () => {
   const proj = tmpProj()
   try {
-    writeFileSync(join(proj, "opencode.json"), JSON.stringify({ plugin: ["otro"] }))
+    writeFileSync(join(proj, "opencode.json"), JSON.stringify({ plugin: ["otro"], plugins: ["./suyo.js"] }))
     cli(["install", "-p", "opencode", "--dir", proj, "-q"])
     const esperada = rutaPluginOpencode(join(proj, ".opencode"), "project")
     const uno = JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8"))
     assert.deepEqual(uno.plugin, ["otro"], "se conserva la configuración previa del usuario")
-    assert.deepEqual(uno.plugins, [esperada])
+    assert.deepEqual(uno.plugins, ["./suyo.js", esperada])
 
     // reinstalar no duplica
     cli(["install", "-p", "opencode", "--dir", proj, "-q"])
@@ -1004,9 +1014,114 @@ test("OpenCode: `plugin` se une sin duplicar y conserva el del usuario; uninstal
     assert.ok(existsSync(resolve(proj, esperada)), "`plugin` apunta a un fichero que no está")
 
     const out = cli(["uninstall", "-p", "opencode", "--dir", proj])
+    assert.doesNotMatch(out, /aún tiene/, "retirada la entrada, no hay nada colgando de lo que avisar")
     const tras = JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8"))
-    assert.deepEqual(tras.plugins, uno.plugins, "uninstall tocó una config que es del usuario")
-    assert.match(out, /plugin/, "hay que avisar de que la entrada de `plugin` queda colgando")
+    assert.deepEqual(tras.plugins, ["./suyo.js"], "uninstall tiene que retirar SU entrada (el adaptador ya no existe) y conservar las del usuario")
+    assert.deepEqual(tras.plugin, ["otro"], "uninstall tocó una config que es del usuario")
+  } finally {
+    rmSync(proj, { recursive: true, force: true })
+  }
+})
+
+test("OpenCode: desinstala plugins — sin entradas del usuario la lista que creó desaparece y una editada se conserva", () => {
+  const proj = tmpProj()
+  try {
+    writeFileSync(join(proj, "opencode.json"), JSON.stringify({ model: "x" }))
+    cli(["install", "-p", "opencode", "--dir", proj, "-q"])
+    cli(["install", "-p", "opencode", "--dir", proj, "-q"])   // la 2.ª pasada no adopta la lista como del usuario
+    cli(["uninstall", "-p", "opencode", "--dir", proj, "-q"])
+    const tras = JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8"))
+    assert.equal(tras.plugins, undefined, "la lista `plugins` la creó el instalador: vacía no se deja")
+    assert.equal(tras.model, "x")
+
+    // Una entrada que el usuario cambió ya no es la nuestra: se conserva tal cual.
+    cli(["install", "-p", "opencode", "--dir", proj, "-q"])
+    const esperada = rutaPluginOpencode(join(proj, ".opencode"), "project")
+    const cfg = JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8"))
+    cfg.plugins = cfg.plugins.map((x) => (x === esperada ? `${esperada}?v=2` : x))
+    writeFileSync(join(proj, "opencode.json"), JSON.stringify(cfg))
+    cli(["uninstall", "-p", "opencode", "--dir", proj, "-q"])
+    assert.deepEqual(JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8")).plugins, [`${esperada}?v=2`])
+
+    // Una entrada exacta que el manifiesto no apuntaba (instalación de una versión anterior) se avisa.
+    const nota = getProvider("opencode").notaDesinstalar
+    assert.equal(nota("project", proj), null, "una entrada que no es la nuestra no merece aviso")
+    writeFileSync(join(proj, "opencode.json"), JSON.stringify({ plugins: [esperada] }))
+    assert.match(nota("project", proj), /aún tiene/)
+  } finally {
+    rmSync(proj, { recursive: true, force: true })
+  }
+})
+
+// Un instalador anterior a T-03 escribía `plugins` con un `merge` que el manifiesto no apuntaba. Para
+// reproducirlo se instala y se re-firma el manifiesto sin el apunte `json-set` de `opencode.json`:
+// queda lo que deja la versión antigua (la entrada en `plugins` y un registro que no la menciona).
+function opencodeAnterior(proj, previo) {
+  if (previo) writeFileSync(join(proj, "opencode.json"), JSON.stringify(previo))
+  cli(["install", "-p", "opencode", "--dir", proj, "-q"])
+  const manPath = join(proj, ".opencode", MANIFEST)
+  const { ownership, ...man } = JSON.parse(readFileSync(manPath, "utf8"))
+  man.registro = (man.registro || []).filter((e) => e["json-set"] !== join(proj, "opencode.json"))
+  fixtureManifest(manPath, man, { project: proj })
+}
+
+test("OpenCode: desinstala plugins tras actualizar desde un instalador que no apuntaba la entrada, como una instalación limpia", () => {
+  const proj = tmpProj()
+  try {
+    opencodeAnterior(proj, { model: "x" })
+    const esperada = rutaPluginOpencode(join(proj, ".opencode"), "project")
+    assert.deepEqual(JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8")).plugins, [esperada])
+    cli(["install", "-p", "opencode", "--dir", proj, "-q"])   // la actualización a T-03
+    cli(["uninstall", "-p", "opencode", "--dir", proj, "-q"])
+    const tras = JSON.parse(readFileSync(join(proj, "opencode.json"), "utf8"))
+    assert.equal(tras.plugins, undefined,
+      "la lista solo tenía nuestra entrada y la creó el instalador anterior: no se deja un `plugins: []`")
+    assert.equal(tras.model, "x")
+
+    // Con entradas del usuario la lista es suya: se retira solo la nuestra.
+    const otro = tmpProj()
+    try {
+      opencodeAnterior(otro, { plugins: ["./suyo.js"] })
+      cli(["install", "-p", "opencode", "--dir", otro, "-q"])
+      cli(["uninstall", "-p", "opencode", "--dir", otro, "-q"])
+      assert.deepEqual(JSON.parse(readFileSync(join(otro, "opencode.json"), "utf8")).plugins, ["./suyo.js"])
+    } finally {
+      rmSync(otro, { recursive: true, force: true })
+    }
+  } finally {
+    rmSync(proj, { recursive: true, force: true })
+  }
+})
+
+test("conflicto de edicion: uninstall conserva en el manifiesto lo pendiente y repetirlo lo termina", () => {
+  const proj = tmpProj()
+  try {
+    const cfg = join(proj, "opencode.json")
+    writeFileSync(cfg, JSON.stringify({ model: "x" }))
+    cli(["install", "-p", "opencode", "--dir", proj, "-q"])
+    const manPath = join(proj, ".opencode", MANIFEST)
+    const esperada = rutaPluginOpencode(join(proj, ".opencode"), "project")
+    // Una edición del usuario entre leer `opencode.json` y publicar el temporal: conflicto.
+    const wrapper = `import fs from 'node:fs';import {syncBuiltinESMExports} from 'node:module';import {pathToFileURL} from 'node:url';
+      const original=fs.openSync;let editado=false;
+      fs.openSync=(path,...args)=>{if(!editado && String(path).startsWith(${JSON.stringify(cfg + ".tmp-")})){editado=true;
+        const v=JSON.parse(fs.readFileSync(${JSON.stringify(cfg)},'utf8'));v.theme='suyo';fs.writeFileSync(${JSON.stringify(cfg)},JSON.stringify(v));}
+        return original(path,...args);};
+      syncBuiltinESMExports();await import(pathToFileURL(process.argv[1]).href);`
+    const out = cli(["uninstall", "-p", "opencode", "--dir", proj], { beforeImport: wrapper })
+    assert.match(out, /vuelve a ejecutar uninstall/)
+    const conflicto = JSON.parse(readFileSync(cfg, "utf8"))
+    assert.equal(conflicto.theme, "suyo", "la edición concurrente no se pisa")
+    assert.deepEqual(conflicto.plugins, [esperada])
+    assert.ok(existsSync(manPath), "sin manifiesto, «vuelve a ejecutar uninstall» ya no puede quitar la entrada")
+    assert.equal(existsSync(join(proj, ".opencode", "plugins", ADAPTADOR_OPENCODE)), false, "lo ya deshecho se queda deshecho")
+
+    cli(["uninstall", "-p", "opencode", "--dir", proj, "-q"])
+    const tras = JSON.parse(readFileSync(cfg, "utf8"))
+    assert.equal(tras.plugins, undefined, "el reintento termina lo pendiente")
+    assert.equal(tras.theme, "suyo")
+    assert.equal(tras.model, "x")
+    assert.equal(existsSync(manPath), false, "todo deshecho: el manifiesto ya sobra")
   } finally {
     rmSync(proj, { recursive: true, force: true })
   }
@@ -1027,7 +1142,7 @@ test("ficherosDe enumera árboles y excluye caché de python", () => {
   assert.deepEqual(ficherosDe("no-existe-nada", "/dst"), [])
 })
 
-test("el panel viaja con sus assets y Chart.js vendorizado (D-A1)", () => {
+test("el panel viaja con sus assets y Chart.js vendorizado", () => {
   const dst = join("/dst", "skills", "plugin-panel", "assets")
   const fs_ = ficherosDe(join("skills", "plugin-panel", "assets"), dst).map((f) => f.replaceAll("\\", "/"))
   for (const rel of ["panel.css", "panel-core.js", "vendor/chart.js/chart.umd.min.js", "vendor/chart.js/PROVENANCE.json", "vendor/chart.js/LICENSE.md"]) {
@@ -1579,7 +1694,7 @@ import {
 
 // ------------------------------------------------------------------ gap 1 (Critical): JSON ilegible
 
-test("gap 1: un JSON del registro que no parsea es un ERROR, no una excusa para sustituirlo", () => {
+test("un JSON del registro que no parsea es un ERROR, no una excusa para sustituirlo", () => {
   const casos = {
     "BOM + coma final": "\uFEFF{\n  \"model\": \"opus\",\n}\n",
     "coma final": "{\n  \"model\": \"opus\",\n}\n",
@@ -1610,7 +1725,7 @@ test("gap 1: un JSON del registro que no parsea es un ERROR, no una excusa para 
   }
 })
 
-test("gap 1: el BOM se tolera al leer y se conserva al escribir", () => {
+test("el BOM se tolera al leer y se conserva al escribir", () => {
   const tmp = tmpProj()
   try {
     const cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -1629,15 +1744,18 @@ test("gap 1: el BOM se tolera al leer y se conserva al escribir", () => {
   }
 })
 
-test("gap 1: leerJsonEstricto y ponerRutaEstricta fallan donde el `|| {}` tragaba", () => {
+test("leerJsonEstricto y ponerRutaEstricta fallan donde el `|| {}` tragaba", () => {
   const tmp = tmpProj()
   try {
     const f = join(tmp, "x.json")
-    assert.deepEqual(leerJsonEstricto(f), { existe: false, bom: false, valor: {} })
+    // `huella` (sha256 de los bytes leídos) es contrato: `json-set`, `merge` y `uninstall` la pasan a
+    // `escribirJson` para no publicar sobre una edición posterior (auditoria-astra T-03, #10).
+    assert.deepEqual(leerJsonEstricto(f), { existe: false, bom: false, valor: {}, huella: null })
     writeFileSync(f, "{,}")
     assert.throws(() => leerJsonEstricto(f), /no es JSON válido/)
     writeFileSync(f, "\uFEFF{\"a\":1}")
-    assert.deepEqual(leerJsonEstricto(f), { existe: true, bom: true, valor: { a: 1 } })
+    assert.deepEqual(leerJsonEstricto(f), { existe: true, bom: true, valor: { a: 1 },
+      huella: createHash("sha256").update(readFileSync(f)).digest("hex") })
     writeFileSync(f, "[1,2]")
     assert.throws(() => leerJsonEstricto(f), /no contiene un objeto JSON/)
     assert.throws(() => ponerRutaEstricta({ enabledPlugins: true }, "enabledPlugins.x", true, "settings.json"),
@@ -1650,7 +1768,7 @@ test("gap 1: leerJsonEstricto y ponerRutaEstricta fallan donde el `|| {}` tragab
 
 // ------------------------------------------------------------------ gap 2 (Critical): el shim de npm
 
-test("gap 2: con el layout de npm (shim sin extensión + .cmd) se elige el .cmd, nunca el shim", () => {
+test("con el layout de npm (shim sin extensión + .cmd) se elige el .cmd, nunca el shim", () => {
   const npm = ["C:\\Users\\yo\\AppData\\Roaming\\npm\\claude", "C:\\Users\\yo\\AppData\\Roaming\\npm\\claude.cmd"]
   assert.deepEqual(elegirEjecutable(npm, "win32"), { ruta: npm[1], ejecutable: true },
     "el primer resultado de where.exe es el shim POSIX: cogerlo daba ENOENT")
@@ -1663,7 +1781,7 @@ test("gap 2: con el layout de npm (shim sin extensión + .cmd) se elige el .cmd,
     { ruta: "/usr/local/bin/claude", ejecutable: true })
 })
 
-test("gap 2: un `claude` que solo es shim degrada al respaldo diciéndolo, no revienta",
+test("un `claude` que solo es shim degrada al respaldo diciéndolo, no revienta",
   { skip: process.platform !== "win32" ? "solo en Windows" : false }, () => {
     const tmp = tmpProj()
     try {
@@ -1683,7 +1801,7 @@ test("gap 2: un `claude` que solo es shim degrada al respaldo diciéndolo, no re
 
 // ------------------------------------------------------------------ gap 3: clasificación de --source
 
-test("gap 3: `./mi-clon` es una ruta, no un repo de GitHub", () => {
+test("`./mi-clon` es una ruta, no un repo de GitHub", () => {
   assert.deepEqual(clasificarFuente("daycry/custom-agents"),
     { source: "github", repo: "daycry/custom-agents" })
   for (const ruta of ["./mi-clon", "../otro/clon"]) {
@@ -1708,7 +1826,7 @@ test("gap 3: `./mi-clon` es una ruta, no un repo de GitHub", () => {
 
 // ------------------------------------------------------------------ gap 4: un manifiesto por modo
 
-test("gap 4: instalar como plugin encima de un `--mode copy` no deja huérfanos", () => {
+test("instalar como plugin encima de un `--mode copy` no deja huérfanos", () => {
   const tmp = tmpProj()
   try {
     const proj = join(tmp, "proy"), cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -1736,7 +1854,7 @@ test("gap 4: instalar como plugin encima de un `--mode copy` no deja huérfanos"
   }
 })
 
-test("gap 4: sin `-y`, el bundle previo no se borra: se avisa con el comando", () => {
+test("sin `-y`, el bundle previo no se borra: se avisa con el comando", () => {
   const tmp = tmpProj()
   try {
     const proj = join(tmp, "proy"), cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -1752,7 +1870,7 @@ test("gap 4: sin `-y`, el bundle previo no se borra: se avisa con el comando", (
   }
 })
 
-test("gap 4: `status`/`uninstall` miran los dos nombres de manifiesto", () => {
+test("`status`/`uninstall` miran los dos nombres de manifiesto", () => {
   const sitios = sitiosManifiesto(getProvider("claude-code"), "project", "/proy")
   assert.deepEqual(sitios.map((s) => s.file).sort(), [MANIFEST, MANIFEST_PLUGIN].sort())
   assert.deepEqual(sitiosManifiesto(getProvider("opencode"), "project", "/proy").map((s) => s.file),
@@ -1761,7 +1879,7 @@ test("gap 4: `status`/`uninstall` miran los dos nombres de manifiesto", () => {
 
 // ------------------------------------------------------------------ gap 5: manifiesto parcial
 
-test("gap 5: si un paso revienta, queda un manifiesto `incompleto` que uninstall acepta", () => {
+test("si un paso revienta, queda un manifiesto `incompleto` que uninstall acepta", () => {
   const tmp = tmpProj()
   try {
     const cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -1794,7 +1912,7 @@ test("gap 5: si un paso revienta, queda un manifiesto `incompleto` que uninstall
 
 // ------------------------------------------------------------------ gap 6: poda acotada
 
-test("gap 6: desinstalar no borra directorios vacíos que no son nuestros", () => {
+test("desinstalar no borra directorios vacíos que no son nuestros", () => {
   const tmp = tmpProj()
   try {
     const cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -1857,7 +1975,7 @@ function codexOcupado(bin) {
   }
 }
 
-test("gap 7: el marketplace del usuario NO se borra sin permiso; --force-marketplace lo permite", () => {
+test("el marketplace del usuario NO se borra sin permiso; --force-marketplace lo permite", () => {
   const tmp = tmpProj()
   try {
     const hogar = join(tmp, "home"), bin = join(tmp, "bin"), log = join(tmp, "codex.log")
@@ -1884,50 +2002,172 @@ test("gap 7: el marketplace del usuario NO se borra sin permiso; --force-marketp
 
 // ------------------------------------------------------------------ gap 8: timeout y salida de la CLI
 
-/** Un `codex` que no termina nunca (para el timeout). */
+/** Segundos que el nieto de la CLI colgada seguiria vivo si nadie mata su ARBOL (fix14: ya no se busca por linea de ordenes). */
+const MARCA_HUERFANO = "3719"
+
+/** ¿Sigue vivo el nieto REGISTRADO `{pid, port}`? Windows reutiliza los PID enseguida (el último liberado es el primero que se
+ *  asigna), así que «hay un proceso con ese PID» no prueba que sea el stub: el stub registra además el puerto de un servidor que
+ *  mantiene abierto en 127.0.0.1 y solo él lo atiende (vivo = acepta la conexión). En Linux el PID se confirma por su línea de
+ *  órdenes (`sleep 3719`) y un zombi cuenta como muerto. Así nunca se da por vivo —ni se mata— un proceso ajeno que heredó el PID. */
+async function vivo({ pid, port }) {
+  if (process.platform === "win32") {
+    return await new Promise((resolve) => {
+      const s = connect({ host: "127.0.0.1", port })
+      const plazo = setTimeout(() => { s.destroy(); resolve(false) }, 1500)
+      s.on("connect", () => { clearTimeout(plazo); s.destroy(); resolve(true) })
+      s.on("error", () => { clearTimeout(plazo); resolve(false) })
+    })
+  }
+  try {
+    const args = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0")
+    if (!(args[0].endsWith("sleep") && args.includes(MARCA_HUERFANO))) return false
+    return readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1][0] !== "Z"
+  } catch { return false }
+}
+
+/** Lo que el STUB registró en `pids.txt` (su nieto: el `sleep` de Linux, el propio nodo de Windows con su puerto), como
+ *  `{pid, port}`. Fix14, gaps 5 y 6: ni se busca por línea de órdenes ni se mata nada que el stub no haya registrado. */
+function registrados(bin) {
+  const f = join(bin, "pids.txt")
+  if (!existsSync(f)) return []
+  return readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => {
+    const [pid, port] = l.trim().split(/\s+/).map(Number)
+    return { pid, port }
+  })
+}
+
+async function vivosDe(bin) {
+  const r = registrados(bin)
+  return (await Promise.all(r.map(async (x) => ((await vivo(x)) ? x : null)))).filter(Boolean)
+}
+
+async function matarHuerfanos(bin) {
+  for (const x of await vivosDe(bin)) {
+    try { process.kill(x.pid, "SIGKILL") } catch { /* ya no esta */ }
+  }
+}
+
+/** Un `codex` que no termina nunca (para el timeout), con un NIETO real en las dos plataformas (fix14, gap 5: con `exec sleep`
+ *  en Linux no habia nieto y el test no discriminaba). Cada lanzamiento se APENDA a `lanzamientos.txt`; `inicio.flag` solo se crea
+ *  la primera vez (el test mide desde el PRIMERO); el nieto escribe su PID en `pids.txt`. Windows: `cmd` -> nodo (el nieto);
+ *  Linux: `sh` -> `sleep` en segundo plano. */
 function codexColgado(bin) {
   const p = join(bin, process.platform === "win32" ? "codex.cmd" : "codex")
   if (process.platform === "win32") {
-    writeFileSync(p, [
-      "@echo off",
-      "if \"%~1\"==\"--version\" (echo codex-cli 0.130.0& exit /b 0)",
-      "ping -n 40 127.0.0.1 > nul",
-      "exit /b 0",
+    writeFileSync(join(bin, "colgado.cjs"), [
+      "const fs = require('fs'), path = require('path')",
+      "if (process.argv[2] === '--version') { console.log('codex-cli 0.130.0'); process.exit(0) }",
+      "fs.appendFileSync(path.join(__dirname, 'lanzamientos.txt'), 'x\\n')",
+      "const flag = path.join(__dirname, 'inicio.flag')",
+      "if (!fs.existsSync(flag)) fs.writeFileSync(flag, '')",
+      "const srv = require('net').createServer(() => {})",
+      "srv.listen(0, '127.0.0.1', () => {",
+      "  fs.appendFileSync(path.join(__dirname, 'pids.txt'), process.pid + ' ' + srv.address().port + '\\n')",
+      "  setTimeout(() => {}, " + MARCA_HUERFANO + "000)",
+      "})",
       "",
-    ].join("\r\n"))
+    ].join("\n"))
+    // fix15, gap 11: `--version` lo responde el propio `.cmd` SIN arrancar node (con carga node tarda una mediana de 3,7 s en arrancar y el
+    // plazo del test es de 8 s o mas): la sonda de version ya no consume el plazo del instalador.
+    writeFileSync(p, ["@echo off", "if \"%~1\"==\"--version\" (", "  echo codex-cli 0.130.0", "  exit /b 0", ")",
+      "\"" + process.execPath + "\" \"%~dp0colgado.cjs\" %*", "exit /b %errorlevel%", ""].join("\r\n"))
   } else {
     writeFileSync(p, [
       "#!/bin/sh",
       "if [ \"$1\" = \"--version\" ]; then echo 'codex-cli 0.130.0'; exit 0; fi",
-      "sleep 40",
+      "d=\"$(dirname \"$0\")\"",
+      "echo x >> \"$d/lanzamientos.txt\"",
+      "[ -e \"$d/inicio.flag\" ] || : > \"$d/inicio.flag\"",
+      "sleep " + MARCA_HUERFANO + " &",
+      "echo \"$! 0\" >> \"$d/pids.txt\"",
+      "wait",
       "",
     ].join("\n"))
     chmodSync(p, 0o755)
   }
 }
 
-test("gap 8: una CLI colgada no bloquea el instalador (timeout) y se dice qué se está ejecutando", () => {
+/** Plazo del `codex` colgado del test: 2 s en Linux; en Windows 10 s, porque arrancar node cuesta una mediana de 3,7 s con carga (medido) y
+ *  el plazo corre desde el lanzamiento (fix15, gap 11: con 2 s la sonda y el arranque agotaban el plazo y no se creaba `inicio.flag`). La cota
+ *  de 30 s desde que arranca la CLI colgada no se relaja. */
+const PLAZO_CLI_TEST = process.platform === "win32" ? "10000" : "2000"
+
+/** Espera (hasta `ms`) a que `cond()` sea verdadera; devuelve si lo fue. */
+async function esperar(cond, ms) {
+  const limite = Date.now() + ms
+  while (Date.now() < limite) {
+    if (await cond()) return true
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  return await cond()
+}
+
+// fix15, gap 5 (SOLO Linux/macOS: el `detached: true` de fix14 saca a la CLI del grupo de la terminal; en Windows no hay grupos). Una señal al
+// instalador mientras la CLI cuelga debe terminar al instalador Y a todo el grupo de la CLI en menos de 3 s, sin dejar huerfano al nieto.
+for (const senal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  test(`${senal} al instalador con una CLI colgada mata al instalador y a su grupo en menos de 3 s`,
+    { skip: process.platform === "win32" ? "Windows no tiene grupos de procesos POSIX: el arbol se mata con taskkill (otro test)" : false },
+    async () => {
+      const tmp = tmpProj()
+      let instalador
+      try {
+        const hogar = join(tmp, "home"), bin = join(tmp, "bin")
+        mkdirSync(join(hogar, ".codex"), { recursive: true })
+        mkdirSync(bin)
+        codexColgado(bin)
+        const env = conPath([bin, SIN_CLI].join(delimiter),
+          { HOME: hogar, USERPROFILE: hogar, CUSTOM_AGENTS_EXEC_TIMEOUT_MS: "120000" })
+        instalador = cli(["install", "-p", "codex", "--scope", "user", "-y"], { env, spawnAsync: true })
+        const cerrado = new Promise((resolver) => instalador.on("close", (codigo, s) => resolver({ codigo, s })))
+        assert.ok(await esperar(() => registrados(bin).length >= 1, 120_000), "la CLI colgada no llego a arrancar su nieto")
+        const t0 = Date.now()
+        instalador.kill(senal)
+        const fin = await Promise.race([cerrado, new Promise((r) => setTimeout(() => r(null), 3000))])
+        assert.ok(fin, `${senal}: el instalador sigue vivo 3 s despues (con el manejador activo y la CLI bloqueando, la señal no se atiende)`)
+        const quedan = await esperar(async () => (await vivosDe(bin)).length === 0, Math.max(0, 3000 - (Date.now() - t0)))
+        assert.ok(quedan, `${senal}: el grupo de la CLI sigue vivo (PIDs ${(await vivosDe(bin)).map((x) => x.pid).join(", ")}) 3 s despues: quedo huerfano`)
+      } finally {
+        try { instalador?.kill("SIGKILL") } catch { /* ya no esta */ }
+        await matarHuerfanos(join(tmp, "bin"))
+        rmSync(tmp, { recursive: true, force: true })
+      }
+    })
+}
+
+test("una CLI colgada no bloquea el instalador (timeout) y se dice qué se está ejecutando", async () => {
   const tmp = tmpProj()
+  let vivos = []
   try {
     const hogar = join(tmp, "home"), bin = join(tmp, "bin")
     mkdirSync(join(hogar, ".codex"), { recursive: true })
     mkdirSync(bin)
     codexColgado(bin)
     const env = conPath([bin, SIN_CLI].join(delimiter),
-      { HOME: hogar, USERPROFILE: hogar, CUSTOM_AGENTS_EXEC_TIMEOUT_MS: "2000" })
-    const t0 = Date.now()
+      { HOME: hogar, USERPROFILE: hogar, CUSTOM_AGENTS_EXEC_TIMEOUT_MS: PLAZO_CLI_TEST })
     const out = cli(["install", "-p", "codex", "--scope", "user", "-y"], { env })
-    const tardo = Date.now() - t0
-    assert.ok(tardo < 30_000, `el timeout no cortó: ${tardo} ms`)
+    const fin = Date.now()
+    vivos = await vivosDe(bin)
+    // Causa raiz (fix12, gap 2): el instalador entero tarda de 7 s (reposo) a 30 s (CPU saturada) o mas (antivirus) solo en
+    // colocar los 495 ficheros, ANTES de lanzar la CLI colgada: la cota de 30 s no mide el timeout sino el disco. Se mide
+    // desde que arranca el PRIMER `codex` colgado (el mtime de `inicio.flag`, que solo se crea una vez; `lanzamientos.txt` apenda
+    // uno por lanzamiento): plazo de 2 s + matar el arbol, cota de 30 s intacta.
+    const tardo = fin - statSync(join(bin, "inicio.flag")).mtimeMs
+    assert.ok(tardo < 30_000, `el timeout no cortó: ${tardo} ms desde que arrancó la CLI colgada`)
+    const lanzamientos = readFileSync(join(bin, "lanzamientos.txt"), "utf8").split("\n").filter(Boolean).length
+    assert.equal(lanzamientos, 1, "la CLI colgada se lanza UNA vez: un relanzamiento tras el timeout sumaría plazos (fix14, gap 6)")
+    assert.ok(registrados(bin).length >= 1, "el nieto de la CLI colgada se registró: sin él, el test no comprobaría el árbol")
+    // fix13, gap 9: matar el ARBOL de la CLI colgada. Un `matarArbol` que no hace nada deja el `ping`/`sleep` huerfano vivo.
+    assert.deepEqual(vivos, [], `la CLI colgada dejó procesos huérfanos vivos (PIDs ${vivos.map((x) => x.pid).join(", ")}): matarArbol no mató el árbol`)
     assert.match(out, /ejecutando/, "antes de lanzar hay que decir qué se lanza")
     assert.match(out, /codex plugin marketplace add/)
     assert.ok(!existsSync(join(hogar, ".codex", "config.toml")), "sin registro exitoso no se habilita")
   } finally {
+    await matarHuerfanos(join(tmp, "bin"))
     rmSync(tmp, { recursive: true, force: true })
   }
 })
 
-test("gap 8: el timeout por defecto son 120 s y se cambia por entorno", () => {
+test("el timeout por defecto son 120 s y se cambia por entorno", () => {
   const url = new URL("../install/install.mjs", import.meta.url).href
   const guion = `import { TIMEOUT_EXEC } from ${JSON.stringify(url)}; console.log(TIMEOUT_EXEC)`
   const leer = (extra) => execFileSync(process.execPath, ["--input-type=module", "-e", guion],
@@ -1938,7 +2178,7 @@ test("gap 8: el timeout por defecto son 120 s y se cambia por entorno", () => {
 
 // ------------------------------------------------------------------ gaps 9 y 20: el menú
 
-test("gap 9: las filas del menú se recortan al ancho de la terminal (una fila, una línea física)", () => {
+test("las filas del menú se recortan al ancho de la terminal (una fila, una línea física)", () => {
   const larga = "x".repeat(200)
   assert.equal(anchoVisible(cortarAnsi(larga, 79)), 79, "en 80 columnas, 79 visibles y ni una más")
   assert.ok(cortarAnsi(larga, 79).endsWith("…"))
@@ -1952,7 +2192,7 @@ test("gap 9: las filas del menú se recortan al ancho de la terminal (una fila, 
   assert.equal(cortarAnsi("abc", 0), "abc", "sin ancho conocido, no se recorta")
 })
 
-test("gap 20: Enter sin marcar nada no es «no he detectado ningún proveedor»", () => {
+test("Enter sin marcar nada no es «no he detectado ningún proveedor»", () => {
   assert.deepEqual(resultadoSeleccion({ sel: [] }), { vacio: true, ids: [] })
   assert.deepEqual(resultadoSeleccion({ sel: ["codex"] }), { ids: ["codex"] })
   assert.deepEqual(resultadoSeleccion({ cancelado: true }), { cancelado: true })
@@ -1960,7 +2200,7 @@ test("gap 20: Enter sin marcar nada no es «no he detectado ningún proveedor»"
 
 // ------------------------------------------------------------------ gap 10: la terminal siempre vuelve
 
-test("gap 10: si `stdout.write` revienta a media tecla, el modo raw y el cursor vuelven", () => {
+test("si `stdout.write` revienta a media tecla, el modo raw y el cursor vuelven", () => {
   const url = new URL("../install/install.mjs", import.meta.url).href
   const guion = [
     `import { multiselect } from ${JSON.stringify(url)}`,
@@ -1995,7 +2235,7 @@ test("gap 10: si `stdout.write` revienta a media tecla, el modo raw y el cursor 
 
 // ------------------------------------------------------------------ gaps 11, 16, 17, 18: el TOML
 
-test("gap 11: la cabecera de tabla se compara normalizada (comillas y espacios)", () => {
+test("la cabecera de tabla se compara normalizada (comillas y espacios)", () => {
   for (const cabecera of ['[plugins."custom-agents@daycry"]', "[plugins.'custom-agents@daycry']",
                           '[ plugins . "custom-agents@daycry" ]']) {
     const previo = `${cabecera}\nenabled = false\n`
@@ -2007,7 +2247,7 @@ test("gap 11: la cabecera de tabla se compara normalizada (comillas y espacios)"
   assert.equal(normalizarTabla('plugins."x@y"'), 'plugins."x@y"')
 })
 
-test("gap 11: un `[[tabla]]` con ese nombre es un error, no algo que tocar a ciegas", () => {
+test("un `[[tabla]]` con ese nombre es un error, no algo que tocar a ciegas", () => {
   const previo = '[[plugins."custom-agents@daycry"]]\nenabled = false\n'
   assert.throws(() => ponerToml(previo, 'plugins."custom-agents@daycry"', "enabled", true),
     /array de tablas/)
@@ -2015,7 +2255,7 @@ test("gap 11: un `[[tabla]]` con ese nombre es un error, no algo que tocar a cie
   assert.equal(existeTabla('[features]\n', "features"), true)
 })
 
-test("gap 17: la clave no cae dentro de un array ni de una cadena multilínea", () => {
+test("la clave no cae dentro de un array ni de una cadena multilínea", () => {
   const previo = [
     "[features]",
     "lista = [",
@@ -2038,7 +2278,7 @@ test("gap 17: la clave no cae dentro de un array ni de una cadena multilínea", 
   assert.equal(ponerToml(out, "features", "hooks", true), out, "idempotente")
 })
 
-test("gap 18: al cambiar el valor se conserva el comentario de la línea", () => {
+test("al cambiar el valor se conserva el comentario de la línea", () => {
   const previo = '[features]\nhooks = false  # lo apagué yo a propósito\n'
   assert.equal(ponerToml(previo, "features", "hooks", true),
     '[features]\nhooks = true  # lo apagué yo a propósito\n')
@@ -2047,7 +2287,7 @@ test("gap 18: al cambiar el valor se conserva el comentario de la línea", () =>
     '[tui]\ntheme = "verde"\n')
 })
 
-test("gap 16: desinstalar no RE-CREA la tabla que el usuario había borrado", () => {
+test("desinstalar no RE-CREA la tabla que el usuario había borrado", () => {
   const tmp = tmpProj()
   try {
     const hogar = join(tmp, "home")
@@ -2070,7 +2310,7 @@ test("gap 16: desinstalar no RE-CREA la tabla que el usuario había borrado", ()
 
 // ------------------------------------------------------------------ gap 14: `%VAR%` en cmd.exe
 
-test("gap 14: un `%VAR%` en un argumento llega literal, no expandido", () => {
+test("un `%VAR%` en un argumento llega literal, no expandido", () => {
   assert.equal(argCmd("normal"), '"normal"')
   assert.ok(argCmd("%MISECRETO%").includes("^%"), "el % tiene que salir de las comillas y escaparse")
   if (process.platform !== "win32") return
@@ -2093,7 +2333,7 @@ test("gap 14: un `%VAR%` en un argumento llega literal, no expandido", () => {
 
 // ------------------------------------------------------------------ gap 15: los avisos no se pierden
 
-test("gap 15: los avisos acumulados se imprimen aunque el paso siguiente reviente", () => {
+test("los avisos acumulados se imprimen aunque el paso siguiente reviente", () => {
   const tmp = tmpProj()
   try {
     const cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -2114,7 +2354,7 @@ test("gap 15: los avisos acumulados se imprimen aunque el paso siguiente revient
 
 // ------------------------------------------------------------------ gap 19: nada de ficheros huecos
 
-test("gap 19: un fichero del registro que YA existía se conserva (con su `version`)", () => {
+test("un fichero del registro que YA existía se conserva (con su `version`)", () => {
   const tmp = tmpProj()
   try {
     const cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -2193,7 +2433,7 @@ function instalarCodexCon(toml) {
 // ------------------------------------------------------------------ gap B-1 (Critical): las otras
 // dos formas VÁLIDAS de declarar la misma tabla en TOML
 
-test("gap B-1: una clave con punto se modifica DONDE está, no se duplica la tabla", () => {
+test("una clave con punto se modifica DONDE está, no se duplica la tabla", () => {
   assert.equal(ponerToml('plugins."custom-agents@daycry".enabled = false\n', TABLA, "enabled", true),
     'plugins."custom-agents@daycry".enabled = true\n')
   // La misma ruta con comillas simples y con comentario: se respeta todo menos el valor
@@ -2204,7 +2444,7 @@ test("gap B-1: una clave con punto se modifica DONDE está, no se duplica la tab
     'plugins."custom-agents@daycry".otra = 1\nplugins."custom-agents@daycry".enabled = true\n')
 })
 
-test("gap B-1: una tabla en línea se edita DENTRO de las llaves", () => {
+test("una tabla en línea se edita DENTRO de las llaves", () => {
   assert.equal(ponerToml('[plugins]\n"custom-agents@daycry" = { enabled = false }\n', TABLA, "enabled", true),
     '[plugins]\n"custom-agents@daycry" = { enabled = true }\n')
   assert.equal(ponerToml('[plugins]\n"custom-agents@daycry" = {}\n', TABLA, "enabled", true),
@@ -2216,7 +2456,7 @@ test("gap B-1: una tabla en línea se edita DENTRO de las llaves", () => {
   assert.equal(ponerEnTablaEnLinea(" { a = 1", "b", "true"), null, "sin cerrar: no se toca")
 })
 
-test("gap B-1: instalar sobre una clave con punto deja un config.toml que PARSEA", () => {
+test("instalar sobre una clave con punto deja un config.toml que PARSEA", () => {
   const caso = instalarCodexCon('# mi config\nplugins."custom-agents@daycry".enabled = false\n\n[tui]\ntheme = "dark"\n')
   try {
     assert.equal(caso.error, null, "esta forma se puede arreglar sola: el paso no puede fallar")
@@ -2232,7 +2472,7 @@ test("gap B-1: instalar sobre una clave con punto deja un config.toml que PARSEA
   }
 })
 
-test("gap B-1: instalar sobre una tabla en línea deja un config.toml que PARSEA", () => {
+test("instalar sobre una tabla en línea deja un config.toml que PARSEA", () => {
   const caso = instalarCodexCon('[plugins]\n"custom-agents@daycry" = { enabled = false }\n')
   try {
     assert.equal(caso.error, null)
@@ -2247,7 +2487,7 @@ test("gap B-1: instalar sobre una tabla en línea deja un config.toml que PARSEA
   }
 })
 
-test("gap B-1: si la tabla NO está declarada, se crea la cabecera (comportamiento de siempre)", () => {
+test("si la tabla NO está declarada, se crea la cabecera (comportamiento de siempre)", () => {
   const caso = instalarCodexCon('# mi config\n[tui]\ntheme = "dark"\n')
   try {
     assert.equal(caso.error, null)
@@ -2259,7 +2499,7 @@ test("gap B-1: si la tabla NO está declarada, se crea la cabecera (comportamien
   }
 })
 
-test("gap B-1: lo que no se puede editar con seguridad es error del paso y NO toca el fichero", () => {
+test("lo que no se puede editar con seguridad es error del paso y NO toca el fichero", () => {
   const previo = 'plugins = { "custom-agents@daycry" = { enabled = false } }\n'
   const caso = instalarCodexCon(previo)
   try {
@@ -2273,7 +2513,7 @@ test("gap B-1: lo que no se puede editar con seguridad es error del paso y NO to
   }
 })
 
-test("gap B-1: partirAsignacion lee claves con `@`, puntos y comillas", () => {
+test("partirAsignacion lee claves con `@`, puntos y comillas", () => {
   assert.deepEqual(partirAsignacion('  plugins."a@b".enabled = false # c'),
     { sangria: "  ", bruta: 'plugins."a@b".enabled', resto: " false # c" })
   assert.equal(partirAsignacion("# solo un comentario"), null)
@@ -2283,7 +2523,7 @@ test("gap B-1: partirAsignacion lee claves con `@`, puntos y comillas", () => {
 // ------------------------------------------------------------------ gaps B-2 y B-13: un manifiesto
 // de copy roto no puede tumbar el run entero
 
-test("gap B-2/B-13: un manifiesto autenticado de copy sin `files` avisa y NO impide instalar los demás", () => {
+test("un manifiesto autenticado de copy sin `files` avisa y NO impide instalar los demás", () => {
   const tmp = tmpProj()
   try {
     const proj = join(tmp, "proy"), cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -2305,7 +2545,7 @@ test("gap B-2/B-13: un manifiesto autenticado de copy sin `files` avisa y NO imp
   }
 })
 
-test("gap B-13: un manifiesto de copy ILEGIBLE se avisa con su ruta, no se ignora en silencio", () => {
+test("un manifiesto de copy ILEGIBLE se avisa con su ruta, no se ignora en silencio", () => {
   const tmp = tmpProj()
   try {
     const proj = join(tmp, "proy"), cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -2327,7 +2567,7 @@ test("gap B-13: un manifiesto de copy ILEGIBLE se avisa con su ruta, no se ignor
 // ------------------------------------------------------------------ gap B-3: el manifiesto parcial
 // no se pierde con un segundo fallo
 
-test("gap B-3: dos fallos seguidos no pierden el registro del primero (nada de plugin fantasma)", () => {
+test("dos fallos seguidos no pierden el registro del primero (nada de plugin fantasma)", () => {
   const tmp = tmpProj()
   try {
     const cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -2355,7 +2595,7 @@ test("gap B-3: dos fallos seguidos no pierden el registro del primero (nada de p
   }
 })
 
-test("gap B-3: fusionarRegistro une sin duplicar y conserva `creado`", () => {
+test("fusionarRegistro une sin duplicar y conserva `creado`", () => {
   const previo = [{ "json-set": "a.json", claves: ["x"], creado: true }, { exec: "claude plugin install" }]
   const nuevo = [{ "json-set": "a.json", claves: ["y"] }]
   const out = fusionarRegistro(previo, nuevo)
@@ -2367,7 +2607,7 @@ test("gap B-3: fusionarRegistro une sin duplicar y conserva `creado`", () => {
 
 // ------------------------------------------------------------------ gap B-4: señales y manifiesto
 
-test("gap B-4: matar el instalador a mitad de la copia deja manifiesto; uninstall no deja huérfanos", async () => {
+test("matar el instalador a mitad de la copia deja manifiesto; uninstall no deja huérfanos", async () => {
   const tmp = tmpProj()
   try {
     const proj = join(tmp, "proy"), cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -2397,7 +2637,7 @@ test("gap B-4: matar el instalador a mitad de la copia deja manifiesto; uninstal
 
 
 for(const variant of ['complete','partial','foreign','hardlink','replaced'])
-test(`B12: ${variant} hard kill at atomic profile publication preserves ownership`, async () => {
+test(`${variant} hard kill at atomic profile publication preserves ownership`, async () => {
   const tmp=tmpProj()
   let child
   try {
@@ -2470,7 +2710,7 @@ test(`B12: ${variant} hard kill at atomic profile publication preserves ownershi
   }
 })
 
-test("gap B-4: los manejadores de señal se ponen al empezar y se sueltan al terminar", () => {
+test("los manejadores de señal se ponen al empezar y se sueltan al terminar", () => {
   const url = new URL("../install/install.mjs", import.meta.url).href
   const urlProv = new URL("../install/providers.mjs", import.meta.url).href
   const guion = `
@@ -2494,7 +2734,7 @@ test("gap B-4: los manejadores de señal se ponen al empezar y se sueltan al ter
 
 // ------------------------------------------------------------------ gaps B-5 y B-6: qué se sabe lanzar
 
-test("gap B-5: una extensión que `correr()` no lanza es `no-ejecutable`, no `si`", () => {
+test("una extensión que `correr()` no lanza es `no-ejecutable`, no `si`", () => {
   const previo = process.env.PATHEXT
   try {
     process.env.PATHEXT = ".COM;.EXE;.BAT;.CMD;.VBS;.JS;.WS;.WSF;.MSC;.PS1"
@@ -2512,7 +2752,7 @@ test("gap B-5: una extensión que `correr()` no lanza es `no-ejecutable`, no `si
   }
 })
 
-test("gap B-5: con un `claude.ps1` en el PATH se usa el respaldo, no se intenta lanzar",
+test("con un `claude.ps1` en el PATH se usa el respaldo, no se intenta lanzar",
   { skip: process.platform !== "win32" ? "solo en Windows" : false }, () => {
     const tmp = tmpProj()
     try {
@@ -2531,7 +2771,7 @@ test("gap B-5: con un `claude.ps1` en el PATH se usa el respaldo, no se intenta 
     }
   })
 
-test("gap B-6: se recorre en el ORDEN de PATHEXT, que es el del intérprete de comandos", () => {
+test("se recorre en el ORDEN de PATHEXT, que es el del intérprete de comandos", () => {
   const previo = process.env.PATHEXT
   const candidatos = ["C:\\bin\\claude.cmd", "C:\\bin\\claude.exe"]
   try {
@@ -2550,7 +2790,7 @@ test("gap B-6: se recorre en el ORDEN de PATHEXT, que es el del intérprete de c
 
 // ------------------------------------------------------------------ gap B-7: escritura atómica
 
-test("gap B-7: un fichero del registro VACÍO que ya existía es un error, no un `{}`", () => {
+test("un fichero del registro VACÍO que ya existía es un error, no un `{}`", () => {
   const tmp = tmpProj()
   try {
     const cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -2568,7 +2808,7 @@ test("gap B-7: un fichero del registro VACÍO que ya existía es un error, no un
   }
 })
 
-test("gap B-7: un fichero que NO existe se crea (y no quedan temporales de la escritura atómica)", () => {
+test("un fichero que NO existe se crea (y no quedan temporales de la escritura atómica)", () => {
   const tmp = tmpProj()
   try {
     const cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -2587,7 +2827,7 @@ test("gap B-7: un fichero que NO existe se crea (y no quedan temporales de la es
 
 // ------------------------------------------------------------------ gap B-8: los cambios locales
 
-test("gap B-8: al migrar de copy a plugin, un fichero EDITADO por el usuario no se borra", () => {
+test("al migrar de copy a plugin, un fichero EDITADO por el usuario no se borra", () => {
   const tmp = tmpProj()
   try {
     const proj = join(tmp, "proy"), cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -2611,7 +2851,7 @@ test("gap B-8: al migrar de copy a plugin, un fichero EDITADO por el usuario no 
 
 // ------------------------------------------------------------------ gap A-1/B-10: poda por raíz
 
-test("gap A-1/B-10: uninstall retires the project instance and preserves populated shared caches", () => {
+test("uninstall retires the project instance and preserves populated shared caches", () => {
   const tmp = tmpProj()
   try {
     const proj = join(tmp, "proy"), cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -2632,7 +2872,7 @@ test("gap A-1/B-10: uninstall retires the project instance and preserves populat
   }
 })
 
-test("gap A-1/B-10: prefijoComun no se sube por encima de lo razonable", () => {
+test("prefijoComun no se sube por encima de lo razonable", () => {
   assert.equal(prefijoComun([join("C:", "a", "b", "c"), join("C:", "a", "b", "d")]), join("C:", "a", "b"))
   assert.equal(prefijoComun([join("C:", "a"), join("C:", "b")]), null, "dos segmentos es demasiado arriba")
   assert.equal(prefijoComun([]), null)
@@ -2640,7 +2880,7 @@ test("gap A-1/B-10: prefijoComun no se sube por encima de lo razonable", () => {
 
 // ------------------------------------------------------------------ gap B-9: barras antes de comillas
 
-test("gap B-9: una ruta acabada en barra invertida no se come el argumento siguiente", () => {
+test("una ruta acabada en barra invertida no se come el argumento siguiente", () => {
   assert.equal(argCmd("C:\\mi clon\\"), '"C:\\mi clon\\\\"',
     "regla MSVCRT: las barras que preceden a una comilla se duplican")
   assert.equal(argCmd("sin barras"), '"sin barras"')
@@ -2663,7 +2903,7 @@ test("gap B-9: una ruta acabada en barra invertida no se come el argumento sigui
 
 // ------------------------------------------------------------------ gap B-11: timeout validado
 
-test("gap B-11: un timeout que no es un entero > 0 avisa y cae al defecto", () => {
+test("un timeout que no es un entero > 0 avisa y cae al defecto", () => {
   assert.deepEqual(validarTimeout(undefined), { ms: 120_000, aviso: null })
   assert.deepEqual(validarTimeout(""), { ms: 120_000, aviso: null })
   assert.deepEqual(validarTimeout("5000"), { ms: 5000, aviso: null })
@@ -2682,7 +2922,7 @@ test("gap B-11: un timeout que no es un entero > 0 avisa y cae al defecto", () =
 
 // ------------------------------------------------------------------ gap B-12: matar el árbol
 
-test("gap B-12: al expirar se mata el ÁRBOL y el mensaje dice cómo subir el timeout",
+test("al expirar se mata el ÁRBOL y el mensaje dice cómo subir el timeout",
   { skip: process.platform !== "win32" ? "solo en Windows" : false }, () => {
     const tmp = tmpProj()
     try {
@@ -2802,7 +3042,7 @@ const FORMAS = [
 ]
 
 for (const forma of FORMAS) {
-  test(`gap I3-1: forma «${forma.nombre}» — dos pasadas y uninstall dejan el TOML sano`, () => {
+  test(`forma «${forma.nombre}» — dos pasadas y uninstall dejan el TOML sano`, () => {
     const p1 = ponerToml(forma.entrada, TABLA, "enabled", true, { fichero: "config.toml" })
     assert.equal(p1, forma.espera, "la primera pasada no coincide con el resultado fijado a mano")
 
@@ -2827,7 +3067,7 @@ for (const forma of FORMAS) {
   })
 }
 
-test("gap I3-1: `features.hooks` con [features.web] declarado cae en features, no en features.web", () => {
+test("`features.hooks` con [features.web] declarado cae en features, no en features.web", () => {
   const entrada = BASE_TOML + "\n[features.web]\nsearch = true\n"
   const p1 = ponerToml(entrada, "features", "hooks", true, { fichero: "config.toml" })
   assert.equal(p1, entrada + "\n[features]\nhooks = true\n")
@@ -2838,7 +3078,7 @@ test("gap I3-1: `features.hooks` con [features.web] declarado cae en features, n
   })
 })
 
-test("gap I3-1: la post-condicion NO escribe si la clave no habria quedado unica", () => {
+test("la post-condicion NO escribe si la clave no habria quedado unica", () => {
   // Un fichero con la clave declarada dos veces: el editor cambiaría UNA y el resultado seguiría
   // teniendo dos declaraciones. Antes se escribía igual; ahora el paso falla y no toca nada.
   const roto = '[plugins."custom-agents@daycry"]\nenabled = false\nenabled = false\n'
@@ -2847,7 +3087,7 @@ test("gap I3-1: la post-condicion NO escribe si la clave no habria quedado unica
       /config\.toml/.test(e.message) && /plugins\."custom-agents@daycry"\.enabled/.test(e.message))
 })
 
-test("gap I3-1: instalar de verdad sobre la sub-tabla implicita — dos pasadas y uninstall", () => {
+test("instalar de verdad sobre la sub-tabla implicita — dos pasadas y uninstall", () => {
   const caso = instalarCodexCon(BASE_TOML + '\n[plugins."custom-agents@daycry".env]\nMI_VAR = "1"\n')
   try {
     assert.equal(caso.error, null, "esta forma se arregla sola: el paso no puede fallar")
@@ -2876,35 +3116,37 @@ test("gap I3-1: instalar de verdad sobre la sub-tabla implicita — dos pasadas 
   }
 })
 
-test("gap I3-2: con el destino abierto por otro proceso se escribe igual, y se dice", () => {
+test("escrituraDirecta: con el destino abierto por otro proceso no se escribe in situ", () => {
   const tmp = tmpProj()
   try {
     const p = join(tmp, "settings.json")
     writeFileSync(p, "viejo\n", "utf8")
     drenarAvisosEscritura()
     const fd = openSync(p, "r")           // en Windows esto hace que el `rename` dé EPERM
+    let error = null
     try {
-      escribirAtomico(p, "nuevo\n")       // antes del arreglo: EPERM y la instalación al suelo
-      assert.equal(readFileSync(p, "utf8"), "nuevo\n")
+      escribirAtomico(p, "nuevo\n")
+    } catch (e) {
+      error = e
     } finally {
       closeSync(fd)
     }
-    const avisos = drenarAvisosEscritura()
-    if (process.platform === "win32") {
-      assert.equal(avisos.length, 1, "perder la atomicidad sin decirlo es peor que el fallo")
-      assert.match(avisos[0], /sin atomicidad/)
-      assert.match(avisos[0], /EPERM|EACCES|EBUSY/)
-      assert.ok(avisos[0].includes(p), "el aviso tiene que nombrar el fichero")
+    if (process.platform === "win32" && error) {
+      assert.equal(readFileSync(p, "utf8"), "viejo\n", "sin reemplazo atómico el original se conserva entero")
+      assert.match(error.message, /no lo he tocado/)
+      assert.ok(error.message.includes(p), "el error tiene que nombrar el fichero")
     } else {
-      assert.equal(avisos.length, 0, "en POSIX el rename con el fichero abierto funciona: no hay aviso")
+      assert.equal(error, null, "sin bloqueo el rename con el fichero abierto funciona")
+      assert.equal(readFileSync(p, "utf8"), "nuevo\n")
     }
+    assert.deepEqual(drenarAvisosEscritura(), [], "no hay escritura directa de la que avisar")
     assert.equal(readdirSync(tmp).length, 1, "no puede quedar ningun temporal por el camino")
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }
 })
 
-test("gap I3-3: el rename no puede cambiarle los permisos al fichero del usuario", () => {
+test("el rename no puede cambiarle los permisos al fichero del usuario", () => {
   const tmp = tmpProj()
   try {
     const p = join(tmp, "settings.json")
@@ -2923,13 +3165,194 @@ test("gap I3-3: el rename no puede cambiarle los permisos al fichero del usuario
   }
 })
 
+// ============================================== auditoria-astra T-03 · escritura sin pérdida de datos
+//
+// #3: si el reemplazo atómico falla, NUNCA se escribe in situ. #10: una fusión no publica sobre una
+// edición hecha entre leer y escribir. #11: el temporal nace 0600 y un `chmod` fallido avisa. El
+// `rename` se inyecta (`ops`) para provocar el bloqueo y observar el temporal en cualquier sistema.
+
+const bloqueoEPERM = () => { throw Object.assign(new Error("EPERM: operation not permitted, rename"), { code: "EPERM" }) }
+
+test("escrituraDirecta: con el reemplazo atómico bloqueado se conserva el original y no queda nada a medias", () => {
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "settings.json")
+    writeFileSync(p, '{"mio":1}\n', "utf8")
+    drenarAvisosEscritura()
+    let intentos = 0
+    let error = null
+    try {
+      escribirAtomico(p, '{"nuestro":1}\n', { ops: { renameSync: () => { intentos++; bloqueoEPERM() } } })
+    } catch (e) { error = e }
+    assert.equal(readFileSync(p, "utf8"), '{"mio":1}\n', "el fichero del usuario se tiene que conservar intacto")
+    assert.ok(error, "un reemplazo imposible es un error del paso, no una escritura directa")
+    assert.equal(error.code, "EPERM")
+    assert.match(error.message, /no lo he tocado/)
+    assert.match(error.message, /vuelve a ejecutar el instalador/)
+    assert.ok(intentos >= 3, `un bloqueo pasajero (antivirus, indexador) merece reintentos: hubo ${intentos}`)
+    assert.deepEqual(readdirSync(tmp), ["settings.json"], "ni temporales ni copias a medias")
+    assert.deepEqual(drenarAvisosEscritura(), [], "no hubo escritura directa de la que avisar")
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("escrituraDirecta: un error que no es de bloqueo no se reintenta y tampoco escribe", () => {
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "a.json")
+    writeFileSync(p, "{}\n")
+    let intentos = 0
+    assert.throws(() => escribirAtomico(p, '{"b":1}\n', { ops: { renameSync: () => {
+      intentos++
+      throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" })
+    } } }), /ENOSPC/)
+    assert.equal(intentos, 1)
+    assert.equal(readFileSync(p, "utf8"), "{}\n")
+    assert.deepEqual(readdirSync(tmp), ["a.json"])
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("escrituraDirecta: en win32 un original de solo lectura se diagnostica como tal y no se toca", {
+  skip: process.platform !== "win32" && "el atributo de solo lectura que bloquea el rename es de Windows; en POSIX el rename lo decide el directorio",
+}, () => {
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "settings.json")
+    writeFileSync(p, '{"mio":1}\n', "utf8")
+    chmodSync(p, 0o444)
+    let error = null
+    const t0 = Date.now()
+    try { escribirAtomico(p, '{"nuestro":1}\n') } catch (e) { error = e }
+    const ms = Date.now() - t0
+    chmodSync(p, 0o666)
+    assert.ok(error, "un original de solo lectura no se reemplaza")
+    assert.equal(error.code, "EPERM")
+    assert.match(error.message, /solo lectura/, "la causa es el atributo, no otro proceso")
+    assert.doesNotMatch(error.message, /otro proceso/)
+    assert.match(error.message, /attrib -R/, "el remedio correcto: quitar el atributo")
+    assert.match(error.message, /no lo he tocado/)
+    assert.ok(ms < 400, `un atributo no se arregla esperando: no se reintenta (${ms} ms)`)
+    assert.equal(readFileSync(p, "utf8"), '{"mio":1}\n')
+    assert.deepEqual(readdirSync(tmp), ["settings.json"])
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("conflicto de edicion: una fusión se repite sobre la edición hecha entre leer y publicar", () => {
+  const aplicarMerge = installerModule.aplicarMerge
+  assert.equal(typeof aplicarMerge, "function", "falta la fusión que revalida la identidad del fichero antes de publicar")
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "opencode.json")
+    const paso = { type: "merge", to: p, merge: { $schema: "https://opencode.ai/config.json" } }
+    writeFileSync(p, JSON.stringify({ model: "a" }))
+    let llamadas = 0
+    const r = aplicarMerge(paso, { antesDePublicar: () => {
+      if (llamadas++ === 0) writeFileSync(p, JSON.stringify({ model: "editado", theme: "x" }))
+    } })
+    assert.equal(llamadas, 2, "la fusión se tiene que repetir sobre lo que el usuario dejó")
+    assert.equal(r.escrito, true)
+    assert.deepEqual(JSON.parse(readFileSync(p, "utf8")),
+      { model: "editado", theme: "x", $schema: "https://opencode.ai/config.json" }, "se pisó la edición del usuario")
+    assert.deepEqual(readdirSync(tmp), ["opencode.json"])
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("conflicto de edicion: si el fichero no deja de cambiar se devuelve conflicto sin pisarlo", () => {
+  const aplicarMerge = installerModule.aplicarMerge
+  assert.equal(typeof aplicarMerge, "function", "falta la fusión que revalida la identidad del fichero antes de publicar")
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "opencode.json")
+    writeFileSync(p, JSON.stringify({ model: "b" }))
+    let n = 0
+    assert.throws(() => aplicarMerge({ type: "merge", to: p, merge: { $schema: "S" } },
+      { antesDePublicar: () => writeFileSync(p, JSON.stringify({ model: `ed${++n}` })) }),
+    (e) => e.code === "ECONFLICTO" && /cambió mientras/.test(e.message) && e.message.includes(p))
+    assert.deepEqual(JSON.parse(readFileSync(p, "utf8")), { model: `ed${n}` }, "la última edición del usuario manda")
+    assert.deepEqual(readdirSync(tmp), ["opencode.json"])
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("conflicto de edicion: el guard de escribirAtomico se comprueba antes de cada reintento de rename", () => {
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "c.json")
+    writeFileSync(p, "{}\n")
+    let rename = 0, guard = 0
+    assert.throws(() => escribirAtomico(p, "{}\n", {
+      guard: () => { guard++; if (rename >= 1) throw Object.assign(new Error("cambió"), { code: "ECONFLICTO" }) },
+      ops: { renameSync: () => { rename++; bloqueoEPERM() } },
+    }), (e) => e.code === "ECONFLICTO")
+    assert.equal(rename, 1)
+    assert.equal(guard, 2)
+    assert.deepEqual(readdirSync(tmp), ["c.json"])
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("temporal 0600: con umask 022 el fichero 0600 del usuario no pasa nunca por 0644",
+  { skip: process.platform === "win32" ? "win32 no tiene bits de grupo/otros: el modo del temporal solo se comprueba en POSIX (Linux en CI)" : false }, () => {
+  const tmp = tmpProj()
+  const umaskPrevio = process.umask(0o022)
+  try {
+    const p = join(tmp, "settings.json")
+    writeFileSync(p, "{}\n")
+    chmodSync(p, 0o600)
+    let visto = null
+    escribirAtomico(p, '{"a":1}\n', { ops: { renameSync: (desde, hasta) => {
+      visto = statSync(desde).mode & 0o7777
+      renameSync(desde, hasta)
+    } } })
+    assert.notEqual(visto, null, "el rename inyectado no se usó")
+    assert.equal(visto.toString(8), "600", "el temporal era legible por otros antes del rename")
+    assert.equal((statSync(p).mode & 0o7777).toString(8), "600")
+    // Un fichero nuevo recibe el modo por defecto (0666 & ~umask), no 0600.
+    const nuevo = join(tmp, "nuevo.json")
+    escribirAtomico(nuevo, "{}\n")
+    assert.equal((statSync(nuevo).mode & 0o7777).toString(8), "644")
+  } finally {
+    process.umask(umaskPrevio)
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("temporal 0600: un fallo al fijar los permisos avisa, no se silencia", () => {
+  const tmp = tmpProj()
+  try {
+    const p = join(tmp, "settings.json")
+    writeFileSync(p, "{}\n")
+    if (process.platform !== "win32") chmodSync(p, 0o644)
+    drenarAvisosEscritura()
+    escribirAtomico(p, '{"a":1}\n', { ops: { fchmodSync: () => { throw Object.assign(new Error("EPERM fchmod"), { code: "EPERM" }) } } })
+    assert.equal(readFileSync(p, "utf8"), '{"a":1}\n')
+    const avisos = drenarAvisosEscritura()
+    assert.equal(avisos.length, 1, "un chmod fallido se tiene que decir")
+    assert.ok(avisos[0].includes(p))
+    assert.match(avisos[0], /permisos/)
+    // y el resultado nunca es más permisivo que el original (0644)
+    if (process.platform !== "win32") assert.equal(statSync(p).mode & 0o7777 & ~0o644, 0)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
 // ============================================== revisión I2 · estado EFECTIVO del registro
 //
 // El hilo de los gaps B-1/B-2/A-3/B-7: «hay un apunte en algún fichero» no es «este plugin está
 // activo para esta carpeta». `leerRegistro` recorre TODOS los descriptores y resuelve con las
 // mismas reglas que `estado_plugin()` de `agent-kits/shared/doctor.py`.
 
-test("gap B-5: fusionar una lista sobre un valor del usuario no lo hace desaparecer", () => {
+test("fusionar una lista sobre un valor del usuario no lo hace desaparecer", () => {
   drenarAvisosEscritura()
   // escalar: se conserva DELANTE (sigue siendo suyo) y se avisa
   const [out, add] = fusionar({ plugin: "mi-plugin.js" }, { plugin: ["./nuestro.js"] })
@@ -2967,7 +3390,7 @@ test("OpenCode V2: conserva config heredada escalar y registra el paquete en plu
   }
 })
 
-test("gap A-3: leerRegistro mira TODOS los descriptores y un `false` explícito manda", () => {
+test("leerRegistro mira TODOS los descriptores y un `false` explícito manda", () => {
   const proj = tmpProj()
   try {
     const instalados = join(proj, "installed_plugins.json")
@@ -3002,7 +3425,7 @@ test("gap A-3: leerRegistro mira TODOS los descriptores y un `false` explícito 
   }
 })
 
-test("gap B-1: una entrada de `installed_plugins.json` solo vale para SU scope y SU proyecto", () => {
+test("una entrada de `installed_plugins.json` solo vale para SU scope y SU proyecto", () => {
   const proj = tmpProj()
   const otro = tmpProj()
   try {
@@ -3032,7 +3455,7 @@ test("gap B-1: una entrada de `installed_plugins.json` solo vale para SU scope y
   }
 })
 
-test("gap B-2: instalado por la vía sin CLI en scope project, `status` lo ve (y el de otro proyecto, no)", () => {
+test("instalado por la vía sin CLI en scope project, `status` lo ve (y el de otro proyecto, no)", () => {
   const proj = tmpProj()
   const otro = tmpProj()
   const cfg = tmpProj()
@@ -3054,7 +3477,7 @@ test("gap B-2: instalado por la vía sin CLI en scope project, `status` lo ve (y
   }
 })
 
-test("gap A-3: `status` dice que está APAGADO en vez de un «no» a secas", () => {
+test("`status` dice que está APAGADO en vez de un «no» a secas", () => {
   const proj = tmpProj()
   const cfg = tmpProj()
   const env = { ...process.env, NO_COLOR: "1", CLAUDE_CONFIG_DIR: cfg }
@@ -3080,7 +3503,7 @@ test("gap A-3: `status` dice que está APAGADO en vez de un «no» a secas", () 
 // User»). `.claude/settings.local.json` es donde escribe `claude plugin disable --scope local`:
 // leer solo `settings.json` daba «registrado: sí» con el plugin apagado.
 
-test("gap I2-1: un `false` en `local` manda sobre el `true` de `project` y de `user`", () => {
+test("un `false` en `local` manda sobre el `true` de `project` y de `user`", () => {
   const proj = tmpProj()
   try {
     const f = (n) => join(proj, n)
@@ -3116,7 +3539,7 @@ test("gap I2-1: un `false` en `local` manda sobre el `true` de `project` y de `u
   }
 })
 
-test("gap I2-1: `status` ve el apagado de `.claude/settings.local.json`", () => {
+test("`status` ve el apagado de `.claude/settings.local.json`", () => {
   const proj = tmpProj()
   const cfg = tmpProj()
   const hogar = tmpProj()
@@ -3143,7 +3566,7 @@ test("gap I2-1: `status` ve el apagado de `.claude/settings.local.json`", () => 
   }
 })
 
-test("gap I2-6: `local` es scope de proyecto (exige `projectPath`) y un scope raro no cuenta", () => {
+test("`local` es scope de proyecto (exige `projectPath`) y un scope raro no cuenta", () => {
   const proj = tmpProj()
   try {
     const instalados = join(proj, "installed_plugins.json")
@@ -3171,7 +3594,7 @@ test("gap I2-6: `local` es scope de proyecto (exige `projectPath`) y un scope ra
   }
 })
 
-test("gap I2-2/I2-7: `mismaRuta` no lanza con un valor que no es cadena y resuelve enlaces", () => {
+test("`mismaRuta` no lanza con un valor que no es cadena y resuelve enlaces", () => {
   const proj = tmpProj()
   try {
     for (const v of [123, null, undefined, ["x"], { a: 1 }, true]) {
@@ -3188,7 +3611,7 @@ test("gap I2-2/I2-7: `mismaRuta` no lanza con un valor que no es cadena y resuel
   }
 })
 
-test("gap I2-4: los pasos `exec` se lanzan EN `--dir`, así que la CLI registra ese proyecto", () => {
+test("los pasos `exec` se lanzan EN `--dir`, así que la CLI registra ese proyecto", () => {
   const proj = tmpProj()
   const cfg = tmpProj()
   const bin = mkdtempSync(join(tmpdir(), "ca-bin-"))
@@ -3212,7 +3635,7 @@ test("gap I2-4: los pasos `exec` se lanzan EN `--dir`, así que la CLI registra 
   }
 })
 
-test("gap I2-4: ningún paso `exec` de ningún proveedor se queda sin `cwd`", () => {
+test("ningún paso `exec` de ningún proveedor se queda sin `cwd`", () => {
   const dir = tmpProj()
   try {
     for (const p of PROVIDERS) {
@@ -3230,7 +3653,7 @@ test("gap I2-4: ningún paso `exec` de ningún proveedor se queda sin `cwd`", ()
 
 // ------------------------------------------------------------------ CA-12 (session-end-durable-capture T-06)
 
-test("CA-12: uninstall (copy y plugin) nunca toca `.claude/journal/` — es estado, no payload del instalador", () => {
+test("uninstall (copy y plugin) nunca toca `.claude/journal/` — es estado, no payload del instalador", () => {
   const tmp = tmpProj()
   try {
     const proj = join(tmp, "proy"), cfg = join(tmp, "claude"), hogar = join(tmp, "home")
@@ -3254,7 +3677,7 @@ test("CA-12: uninstall (copy y plugin) nunca toca `.claude/journal/` — es esta
 })
 
 
-test('F3 installer parses an explicit consumer model config', () => {
+test('installer parses an explicit consumer model config', () => {
   const options = parseArgs(['install','--models-config','.claude/dev.json','-p','codex'])
   assert.equal(options.cmd,'install')
   assert.equal(options.modelsConfig,'.claude/dev.json')
@@ -3271,7 +3694,7 @@ const modelProjectionFixture = () => {
   return f
 }
 
-test('F3 native plan uses the projected model content and an explicit owned binding', () => {
+test('native plan uses the projected model content and an explicit owned binding', () => {
   const f = modelProjectionFixture()
   try {
     const plan = installerModule.planificarAgentesNativos(f.step,f.manifest,f.root)
@@ -3286,7 +3709,7 @@ test('F3 native plan uses the projected model content and an explicit owned bind
   } finally {rmSync(f.root,{recursive:true,force:true})}
 })
 
-test('F3 a recorded unchanged model binding permits updating only the owned agent', () => {
+test('a recorded unchanged model binding permits updating only the owned agent', () => {
   const f = modelProjectionFixture()
   try {
     const previous = f.baseContent + 'model = "old-fixture-model"\n'
@@ -3311,7 +3734,7 @@ test('F3 a recorded unchanged model binding permits updating only the owned agen
 const projectionPython = () => execFileSync(process.platform==='win32'?'python':'python3',
   ['-c','import sys; print(sys.executable)'],{encoding:'utf8'}).trim()
 
-test('F3 explicit model config survives reinstall and clears through valid empty modelos', () => {
+test('explicit model config survives reinstall and clears through valid empty modelos', () => {
   const proj=tmpProj(), home=tmpProj(), python=projectionPython()
   const config=join(proj,'models.json'), env={HOME:home,CUSTOM_AGENTS_PYTHON:python}
   const args=['install','-p','opencode','--dir',proj,'-y']
@@ -3340,7 +3763,7 @@ test('F3 explicit model config survives reinstall and clears through valid empty
   } finally {rmSync(proj,{recursive:true,force:true});rmSync(home,{recursive:true,force:true})}
 })
 
-test('F3 invalid explicit model input fails before any installation writes', () => {
+test('invalid explicit model input fails before any installation writes', () => {
   const proj=tmpProj(), home=tmpProj(), outside=tmpProj(), python=projectionPython()
   const env={HOME:home,CUSTOM_AGENTS_PYTHON:python}
   try {
@@ -3357,7 +3780,7 @@ test('F3 invalid explicit model input fails before any installation writes', () 
 })
 
 
-test('F3 Codex model binding lifecycle preserves global provider and consumer edits', () => {
+test('Codex model binding lifecycle preserves global provider and consumer edits', () => {
   const temp=tmpProj(), project=join(temp,'project'), home=join(temp,'home'), bin=join(temp,'bin')
   for(const folder of [project,home,bin]) mkdirSync(folder,{recursive:true})
   codexFalso(bin)
@@ -3391,7 +3814,7 @@ test('F3 Codex model binding lifecycle preserves global provider and consumer ed
 })
 
 
-test('F3 Codex refuses a binding edited while native registration was running', () => {
+test('Codex refuses a binding edited while native registration was running', () => {
   const temp=tmpProj(), project=join(temp,'project'), home=join(temp,'home'), bin=join(temp,'bin')
   for(const folder of [project,home,bin]) mkdirSync(folder,{recursive:true})
   codexFalso(bin);mkdirSync(join(project,'.git'))
@@ -3408,7 +3831,7 @@ test('F3 Codex refuses a binding edited while native registration was running', 
 })
 
 
-test('F3 Codex clears local selection and uninstalls its unchanged explicit binding', () => {
+test('Codex clears local selection and uninstalls its unchanged explicit binding', () => {
   const temp=tmpProj(), project=join(temp,'project'), home=join(temp,'home'), bin=join(temp,'bin')
   for(const folder of [project,home,bin]) mkdirSync(folder,{recursive:true})
   codexFalso(bin);mkdirSync(join(project,'.git'))
@@ -3429,7 +3852,7 @@ test('F3 Codex clears local selection and uninstalls its unchanged explicit bind
 })
 
 // Audit R1-R3: adversarial manifests are data, never authority to mutate the host.
-test('R1 unverified manifest cannot delete external files or execute inverse commands',()=>{
+test('unverified manifest cannot delete external files or execute inverse commands',()=>{
   const project=tmpProj(), outside=join(project,'external.txt'), executed=join(project,'executed.txt')
   mkdirSync(join(project,'.claude'));writeFileSync(outside,'consumer bytes')
   const path=join(project,'.claude',MANIFEST)
@@ -3443,13 +3866,13 @@ test('R1 unverified manifest cannot delete external files or execute inverse com
   assert.equal(readFileSync(outside,'utf8'),'consumer bytes');assert.equal(existsSync(executed),false)
   assert.ok(existsSync(path),'rejected inventory must remain available for reconciliation')
 })
-test('R1 install rejects an unverified copy inventory before migration effects',()=>{
+test('install rejects an unverified copy inventory before migration effects',()=>{
   const project=tmpProj(), outside=join(project,'external.txt');mkdirSync(join(project,'.claude'));writeFileSync(outside,'consumer bytes')
   writeFileSync(join(project,'.claude',MANIFEST),JSON.stringify({plugin:'custom-agents',provider:'claude-code',scope:'project',modo:'copy',version:VERSION,files:[outside],registro:[]}))
   assert.throws(()=>cli(['install','-p','claude-code','--dir',project,'-y','-q']))
   assert.equal(readFileSync(outside,'utf8'),'consumer bytes')
 })
-test('R1 a modified authentic manifest is rejected before touching genuine installed files',()=>{
+test('a modified authentic manifest is rejected before touching genuine installed files',()=>{
   const project=tmpProj();cli(['install','-p','claude-code','--mode','copy','--profile','core','--dir',project,'-q'])
   const path=join(project,'.claude',MANIFEST), man=JSON.parse(readFileSync(path,'utf8'))
   const genuine=join(project,'.claude','skills','tdd','SKILL.md');const original=readFileSync(genuine)
@@ -3458,23 +3881,23 @@ test('R1 a modified authentic manifest is rejected before touching genuine insta
   assert.throws(()=>cli(['uninstall','-p','claude-code','--dir',project,'-q']))
   assert.deepEqual(readFileSync(genuine),original);assert.equal(readFileSync(outside,'utf8'),'consumer bytes')
 })
-test('R1 authentic receipts cannot be replayed into a different project',()=>{
+test('authentic receipts cannot be replayed into a different project',()=>{
   const a=tmpProj(), b=tmpProj();cli(['install','-p','claude-code','--mode','copy','--profile','core','--dir',a,'-q'])
   mkdirSync(join(b,'.claude'));writeFileSync(join(b,'.claude',MANIFEST),readFileSync(join(a,'.claude',MANIFEST)))
   const owned=join(a,'.claude','skills','tdd','SKILL.md');assert.throws(()=>cli(['uninstall','-p','claude-code','--dir',b,'-q']))
   assert.ok(existsSync(owned))
 })
-test('R2 default complete copy does not acquire or overwrite a consumer agent',()=>{
+test('default complete copy does not acquire or overwrite a consumer agent',()=>{
   const project=tmpProj(), target=join(project,'.claude','agents','planner.md');mkdirSync(dirname(target),{recursive:true});writeFileSync(target,'consumer planner')
   assert.throws(()=>cli(['install','-p','claude-code','--mode','copy','--dir',project,'-q']))
   assert.equal(readFileSync(target,'utf8'),'consumer planner')
 })
-test('R2 default complete copy uninstall preserves edited installed files',()=>{
+test('default complete copy uninstall preserves edited installed files',()=>{
   const project=tmpProj();cli(['install','-p','claude-code','--mode','copy','--dir',project,'-q'])
   const target=join(project,'.claude','agents','planner.md');writeFileSync(target,'consumer edit')
   cli(['uninstall','-p','claude-code','--dir',project,'-q']);assert.equal(readFileSync(target,'utf8'),'consumer edit')
 })
-test('R3 invalid uninstall scope fails before selecting any delivery',()=>{
+test('invalid uninstall scope fails before selecting any delivery',()=>{
   const project=tmpProj();cli(['install','-p','claude-code','--mode','copy','--profile','core','--dir',project,'-q'])
   const target=join(project,'.claude','skills','tdd','SKILL.md')
   assert.throws(()=>cli(['uninstall','-p','claude-code','--scope','uesr','--dir',project,'-q']),error=>error.status===2)
@@ -3483,7 +3906,7 @@ test('R3 invalid uninstall scope fails before selecting any delivery',()=>{
 
 // ---------------------------------------------------------------- auditoría 2026-11-09 (T-03)
 
-test("auditoría H-4: una CLI plantada en el directorio actual no se resuelve ni se ejecuta", () => {
+test("una CLI plantada en el directorio actual no se resuelve ni se ejecuta", () => {
   const dir = tmpProj(), vacio = tmpProj(), nombre = "ca-audit-probe"
   const win = process.platform === "win32"
   const previoCwd = process.cwd(), previoPath = process.env.PATH
@@ -3506,7 +3929,7 @@ test("auditoría H-4: una CLI plantada en el directorio actual no se resuelve ni
   }
 })
 
-test("auditoría H-9: un paso merge sobre JSON ilegible falla sin reescribir el fichero", () => {
+test("un paso merge sobre JSON ilegible falla sin reescribir el fichero", () => {
   const proj = tmpProj()
   try {
     // El marketplace de Codex se fusiona con un paso `merge` (no `json-set`) antes de cualquier CLI.
@@ -3521,7 +3944,7 @@ test("auditoría H-9: un paso merge sobre JSON ilegible falla sin reescribir el 
   } finally { rmSync(proj, { recursive: true, force: true }) }
 })
 
-test("auditoría H-10: un manifiesto no verificable no impide desinstalar los demás proveedores", () => {
+test("un manifiesto no verificable no impide desinstalar los demás proveedores", () => {
   const proj = tmpProj()
   try {
     cli(["install", "-p", "opencode", "--dir", proj, "-y", "-q"])
@@ -3540,7 +3963,7 @@ test("auditoría H-10: un manifiesto no verificable no impide desinstalar los de
   } finally { rmSync(proj, { recursive: true, force: true }) }
 })
 
-test("auditoría H-11: un HOME enlazado y un dotfile enlazado no bloquean la instalación", () => {
+test("un HOME enlazado y un dotfile enlazado no bloquean la instalación", () => {
   const raiz = tmpProj()
   try {
     const real = join(raiz, "home-real"), enlace = join(raiz, "home-enlazado"), dotfiles = join(raiz, "dotfiles", "claude")
@@ -3558,7 +3981,7 @@ test("auditoría H-11: un HOME enlazado y un dotfile enlazado no bloquean la ins
   } finally { rmSync(raiz, { recursive: true, force: true }) }
 })
 
-test("auditoría H-11: un enlace DENTRO del proyecto sigue rechazado, con un error propio", () => {
+test("un enlace DENTRO del proyecto sigue rechazado, con un error propio", () => {
   const raiz = tmpProj()
   try {
     const fuera = join(raiz, "fuera"), proj = join(raiz, "proy")
@@ -3574,7 +3997,7 @@ test("auditoría H-11: un enlace DENTRO del proyecto sigue rechazado, con un err
   } finally { rmSync(raiz, { recursive: true, force: true }) }
 })
 
-test("auditoría H-13: desde un clon no se copian tests ni cachés de pytest (misma exclusión que npm)", () => {
+test("desde un clon no se copian tests ni cachés de pytest (misma exclusión que npm)", () => {
   const fs_ = ficherosDe("skills", "/dst").map((f) => f.replaceAll("\\", "/"))
   assert.ok(fs_.length > 50)
   const tests = fs_.filter((f) => /\/test_[^/]*\.py$/.test(f))
@@ -3587,7 +4010,7 @@ test("auditoría H-13: desde un clon no se copian tests ni cachés de pytest (mi
     assert.equal(excluye(rel), false, rel)
 })
 
-test("auditoría menor: avisa al escribir una ruta absoluta en configuración de proyecto compartida", () => {
+test("avisa al escribir una ruta absoluta en configuración de proyecto compartida", () => {
   const codexPlan = buildPlan(getProvider("codex"), { root: ROOT, dir: join("/proy"), scope: "project", version: "9.9.9" })
   const fuente = codexPlan.find((p) => p.type === "toml-set" && p.clave === "source")
   assert.ok(fuente && /absolut/i.test(fuente.aviso || ""), JSON.stringify(fuente))
@@ -3610,7 +4033,7 @@ test("auditoría menor: avisa al escribir una ruta absoluta en configuración de
 
 // ---------------------------------------------------------------- revisión intento 1 (T-03 fix1)
 
-test("revisión intento 1 (gap 9): un manifiesto plugin no verificable no impide desinstalar la copy del mismo proveedor", () => {
+test("un manifiesto plugin no verificable no impide desinstalar la copy del mismo proveedor", () => {
   const proj = tmpProj()
   try {
     cli(["install", "-p", "claude-code", "--mode", "copy", "--profile", "core", "--dir", proj, "-q"])
@@ -3629,7 +4052,7 @@ test("revisión intento 1 (gap 9): un manifiesto plugin no verificable no impide
   } finally { rmSync(proj, { recursive: true, force: true }) }
 })
 
-test("revisión intento 1 (gap 10): correr no lanza el nombre pelado si la CLI no está en el PATH absoluto", () => {
+test("correr no lanza el nombre pelado si la CLI no está en el PATH absoluto", () => {
   assert.equal(typeof installerModule.correr, "function")
   const previoPath = process.env.PATH
   try {
@@ -3644,7 +4067,7 @@ test("revisión intento 1 (gap 10): correr no lanza el nombre pelado si la CLI n
 
 // ---------------------------------------------------------------- revisión intento 2 (T-03 fix2)
 
-test("revisión intento 2 (C8): correr lanza las CLIs con NoDefaultCurrentDirectoryInExePath=1", () => {
+test("correr lanza las CLIs con NoDefaultCurrentDirectoryInExePath=1", () => {
   const win = process.platform === "win32"
   const proj = tmpProj(), bin = tmpProj(), previoPath = process.env.PATH
   const previoNdcd = process.env.NoDefaultCurrentDirectoryInExePath
@@ -3671,3 +4094,218 @@ test("revisión intento 2 (C8): correr lanza las CLIs con NoDefaultCurrentDirect
     rmSync(proj, { recursive: true, force: true }); rmSync(bin, { recursive: true, force: true })
   }
 })
+
+// ------------------------------------------------------------------ fix16, punto 5: registro previo del instalador
+/** Un `codex` que acepta `--version` (0.200.0, sirve para la cache nativa) y cuelga en cualquier otra orden, con un nieto registrado. */
+function codexQueCuelga(bin) {
+  const p = join(bin, "codex")
+  // fix17 (gap 10): `remove` termina al instante (y se anota): con el fake colgado en `marketplace remove`, `uninstall` esperaba el plazo entero y el test no podia comprobar lo que deshace.
+  writeFileSync(p, ["#!/bin/sh", "if [ \"$1\" = \"--version\" ]; then echo 'codex-cli 0.200.0'; exit 0; fi", "d=\"$(dirname \"$0\")\"",
+    "case \"$*\" in *remove*) echo \"$*\" >> \"$d/acciones.txt\"; exit 0;; esac",
+    "echo x >> \"$d/lanzamientos.txt\"", "sleep " + MARCA_HUERFANO + " &", "echo \"$! 0\" >> \"$d/pids.txt\"", "wait", ""].join("\n"))
+  chmodSync(p, 0o755)
+}
+
+test("Ctrl+C durante `codex plugin marketplace add` deja el manifiesto `incompleto` y uninstall lo encuentra",
+  { skip: process.platform === "win32" ? "los manejadores de senal POSIX no existen en Windows" : false },
+  async () => {
+    const tmp = tmpProj()
+    let instalador
+    try {
+      const hogar = join(tmp, "home"), bin = join(tmp, "bin")
+      mkdirSync(join(hogar, ".codex"), { recursive: true })
+      mkdirSync(bin)
+      codexQueCuelga(bin)
+      const env = conPath([bin, SIN_CLI].join(delimiter), { HOME: hogar, USERPROFILE: hogar, CUSTOM_AGENTS_EXEC_TIMEOUT_MS: "120000" })
+      instalador = cli(["install", "-p", "codex", "--scope", "user", "-y"], { env, spawnAsync: true })
+      const cerrado = new Promise((resolver) => instalador.on("close", (codigo, s) => resolver({ codigo, s })))
+      assert.ok(await esperar(() => registrados(bin).length >= 1, 120_000), "la CLI colgada no llego a arrancar su nieto")
+      instalador.kill("SIGINT")
+      assert.ok(await Promise.race([cerrado, new Promise((r) => setTimeout(() => r(null), 5000))]), "el instalador sigue vivo tras SIGINT")
+      await esperar(async () => (await vivosDe(bin)).length === 0, 4000)
+      // el manifiesto `incompleto` YA estaba en disco ANTES de lanzar la CLI, con lo que iba a hacer (`registro`): una señal no deja ejecutar nada
+      const manifiestos = readdirSync(hogar, { recursive: true }).filter((f) => /\.custom-agents-install(\.plugin)?\.json$/.test(String(f)))
+      assert.ok(manifiestos.length >= 1, "no hay manifiesto tras la señal")
+      const man = JSON.parse(readFileSync(join(hogar, String(manifiestos[0])), "utf8"))
+      assert.equal(man.estado, "incompleto")
+      assert.ok((man.registro || []).some((e) => /marketplace add/.test(String(e.exec))), `el registro no recoge el \`marketplace add\` que iba a hacer: ${JSON.stringify(man.registro)}`)
+      const salida = cli(["uninstall", "-p", "codex", "--scope", "user", "-y"], { env })
+      assert.doesNotMatch(String(salida), /no encuentro ningún manifiesto/, "uninstall no encuentra el manifiesto que la senal debia dejar")
+      // fix17 (gap 10): no basta con encontrarlo: `uninstall` DESHACE lo registrado y retira el manifiesto `incompleto` (y los ficheros copiados antes de la señal)
+      const restantes = readdirSync(hogar, { recursive: true }).filter((f) => /\.custom-agents-install(\.plugin)?\.json$/.test(String(f)))
+      assert.deepEqual(restantes, [], "uninstall dejo el manifiesto `incompleto` tras deshacer lo registrado")
+      // fix18 (gap 13, REBATIDO con evidencia en la replica Linux): `uninstall` NO ejecuta `marketplace remove`. El registro `daycry` del marketplace es compartido por las instancias y
+      // sobrevive a la desinstalacion de una (install/providers.mjs:421-427: el `remove` solo existe como `siYaExiste` con `--force-marketplace`; test «Shared marketplace registration survives
+      // instance uninstall»). Lo que uninstall deshace aqui es el manifiesto `incompleto` y la cache (arriba). El fake de codex anota los `remove` en acciones.txt: no debe haber ninguno.
+      const acciones = existsSync(join(bin, "acciones.txt")) ? readFileSync(join(bin, "acciones.txt"), "utf8") : ""
+      assert.doesNotMatch(acciones, /marketplace remove/, `uninstall ejecuto \`marketplace remove\` sobre un registro compartido: ${JSON.stringify(acciones)}`)
+      assert.ok(!existsSync(join(hogar, ".codex", "plugins", "cache", "daycry")) || readdirSync(join(hogar, ".codex", "plugins", "cache", "daycry")).length === 0,
+        "uninstall dejo lo que el instalador habia colocado en la cache de codex")
+    } finally {
+      try { instalador?.kill("SIGKILL") } catch { /* ya no esta */ }
+      await matarHuerfanos(join(tmp, "bin"))
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+test("los restos `custom-agents-codex-*` de una ejecucion muerta se limpian al arrancar, sin seguir el enlace y sin tocar los de un instalador vivo",
+  { skip: process.platform === "win32" ? "el enlace de la cache y los permisos POSIX se verifican en Linux/macOS" : false },
+  () => {
+    const tmp = tmpProj()
+    try {
+      const hogar = join(tmp, "home"), temp = join(hogar, "temp")
+      mkdirSync(join(hogar, ".codex"), { recursive: true })
+      mkdirSync(temp, { recursive: true })
+      const decoy = join(tmp, "decoy"); mkdirSync(decoy); writeFileSync(join(decoy, "centinela.txt"), "x")
+      const resto = join(temp, "custom-agents-codex-muerto")
+      mkdirSync(join(resto, "plugins", "cache"), { recursive: true })
+      writeFileSync(join(resto, "config.toml"), "model = 'x'\n")
+      symlinkSync(decoy, join(resto, "plugins", "cache", "daycry"), "dir")
+      const viejo = new Date(Date.now() - 3600_000); utimesSync(resto, viejo, viejo)
+      const vivoDir = join(temp, "custom-agents-codex-vivo")
+      mkdirSync(vivoDir); writeFileSync(join(vivoDir, ".installer-pid"), String(process.pid))
+      utimesSync(vivoDir, viejo, viejo)
+      const ajeno = join(temp, "otro-directorio"); mkdirSync(ajeno)
+      // sin manifiesto `uninstall` sale con 1 («no encuentro ningún manifiesto»), pero la limpieza de restos ocurre ANTES de cualquier comando
+      try { cli(["uninstall", "-p", "codex", "--scope", "user", "-y"], { env: { HOME: hogar, USERPROFILE: hogar } }) } catch { /* exit 1 esperado */ }
+      assert.equal(existsSync(resto), false, "el resto de una ejecucion muerta debe limpiarse al arrancar")
+      assert.equal(existsSync(join(decoy, "centinela.txt")), true, "la limpieza no debe seguir el enlace de la cache")
+      assert.equal(existsSync(vivoDir), true, "un directorio cuyo instalador sigue vivo no se toca")
+      assert.equal(existsSync(ajeno), true)
+    } finally { rmSync(tmp, { recursive: true, force: true }) }
+  })
+
+test("la copia temporal del config.toml es solo del usuario (0600 en un directorio 0700) y lleva su marca de propietario",
+  { skip: process.platform === "win32" ? "permisos POSIX" : false },
+  () => {
+    const tmp = tmpProj()
+    try {
+      const home = join(tmp, "codex"), tempRoot = join(tmp, "t"), proyecto = join(tmp, "p")
+      mkdirSync(home, { recursive: true }); mkdirSync(tempRoot); mkdirSync(proyecto)
+      writeFileSync(join(home, "config.toml"), "model = 'x'\n")
+      let modos = null
+      try {
+        installerModule.instalarCodexNativo({ dir: proyecto, scope: "project", version: "1.0.0", marketplaceRoot: proyecto, home, tempRoot,
+          runner: (args, o) => {
+            const d = o.env.CODEX_HOME
+            modos = { dir: statSync(d).mode & 0o777, conf: statSync(join(d, "config.toml")).mode & 0o777, pid: existsSync(join(d, ".installer-pid")) }
+            throw new Error("parada")
+          } })
+      } catch { /* el runner corta la instalacion */ }
+      assert.deepEqual(modos && { dir: modos.dir, conf: modos.conf }, { dir: 0o700, conf: 0o600 })
+      assert.equal(modos.pid, true, "el directorio lleva su marca de propietario (`.installer-pid`)")
+      assert.deepEqual(readdirSync(tempRoot), [], "el finally limpia el directorio temporal")
+    } finally { rmSync(tmp, { recursive: true, force: true }) }
+  })
+
+// plugin-audit-2 T-27 (4.10): una sola función decide «dentro de la raíz»; las cinco copias del patrón
+// `isAbsolute(r) || r === '..' || r.startsWith('..' + sep)` del instalador pasan a llamarla.
+test('dentroDeRaiz es la unica comprobacion de raiz del instalador', () => {
+  const { dentroDeRaiz } = installerModule
+  assert.equal(typeof dentroDeRaiz, 'function', 'install.mjs debe exportar dentroDeRaiz')
+  const raiz = resolve(tmpdir(), 'ca-raiz-t27')
+  assert.equal(dentroDeRaiz(raiz, join(raiz, 'a', 'b.md')), true)
+  assert.equal(dentroDeRaiz(raiz, join(raiz, '..foo', 'x')), true, 'un nombre que empieza por .. sigue dentro')
+  assert.equal(dentroDeRaiz(raiz, raiz), true, 'la propia raiz cuenta por defecto')
+  assert.equal(dentroDeRaiz(raiz, raiz, { propia: false }), false, 'salvo cuando el destino debe ser un fichero de dentro')
+  assert.equal(dentroDeRaiz(raiz, dirname(raiz)), false)
+  assert.equal(dentroDeRaiz(raiz, join(raiz, '..', 'hermano')), false)
+  if (process.platform === 'win32') assert.equal(dentroDeRaiz(String.raw`C:\raiz`, String.raw`D:\raiz\x`), false, 'otra unidad queda fuera')
+  const fuente = readFileSync(join(ROOT, 'install', 'install.mjs'), 'utf8')
+  assert.equal((fuente.match(/\.\.\$\{sep\}/g) || []).length, 1, 'el patron de raiz vive solo en dentroDeRaiz')
+})
+
+// plugin-audit-2 T-27: instalador y desinstalador dan el mismo manifiesto. La instalación por copia de
+// OpenCode (su única vía) registra en el manifiesto EXACTAMENTE los ficheros que crea bajo `.opencode/`, y
+// la desinstalación retira ese mismo conjunto y nada más: el árbol del proyecto vuelve a como estaba.
+test('OpenCode: el manifiesto de la instalacion es exactamente lo que crea y lo que retira la desinstalacion', () => {
+  const proj = tmpProj()
+  try {
+    writeFileSync(join(proj, 'notas.txt'), 'del usuario\n')
+    const arbol = () => readdirSync(proj, { recursive: true, withFileTypes: true })
+      .filter(e => e.isFile()).map(e => resolve(e.parentPath ?? e.path, e.name)).sort()
+    const antes = arbol()
+    cli(['install', '-p', 'opencode', '--dir', proj, '-y', '-q'])
+    const dest = join(proj, '.opencode'), manPath = join(dest, MANIFEST)
+    const man = JSON.parse(readFileSync(manPath, 'utf8'))
+    assert.ok(Array.isArray(man.files) && man.files.length > 0)
+    const registrados = man.files.map(f => resolve(f)).sort()
+    const creados = arbol().filter(f => !antes.includes(f) && f !== resolve(manPath))
+    const bajoDestino = creados.filter(f => f.startsWith(resolve(dest) + (process.platform === 'win32' ? '\\' : '/')))
+    assert.deepEqual(registrados.filter(f => !bajoDestino.includes(f)), [], 'el manifiesto no declara ficheros que no existan')
+    assert.deepEqual(bajoDestino.filter(f => !registrados.includes(f)), [], 'todo lo creado bajo .opencode queda en el manifiesto')
+    cli(['uninstall', '-p', 'opencode', '--dir', proj, '-y', '-q'])
+    // La configuración de proyecto (`opencode.json`, fuera de `.opencode/` y del manifiesto de ficheros) se
+    // fusiona y la desinstalación no la borra; fuera de ella, el árbol vuelve a como estaba.
+    const config = resolve(proj, 'opencode.json')
+    assert.deepEqual(arbol().filter(f => f !== config), antes, 'la desinstalacion retira exactamente lo instalado')
+  } finally { rmSync(proj, { recursive: true, force: true }) }
+})
+
+
+// Una actualización retira lo que el bundle nuevo ya no trae: sin esto, una skill o un comando
+// retirados seguían en disco y su disparador activaba dos piezas. Solo se borra lo que el manifiesto
+// previo registró como propio y con los mismos bytes; lo modificado y lo ajeno se conservan.
+function bundleCopy(base) {
+  const bundle=join(base,'bundle')
+  const skip=src=>!/[\/](__pycache__|node_modules)([\/]|$)/.test(src) && !src.endsWith('.pyc')
+  for(const part of ['install','hooks','interop','.claude-plugin','.codex-plugin'])
+    cpSync(join(ROOT,part),join(bundle,part),{recursive:true,filter:skip})
+  for(const name of ['native-roles.json','modules.json','codex-plugin-state.mjs','capability-catalog.json'])
+    if(existsSync(join(ROOT,'agent-kits','shared',name)))
+      cpSync(join(ROOT,'agent-kits','shared',name),join(bundle,'agent-kits','shared',name))
+  cpSync(join(ROOT,'skills','tdd'),join(bundle,'skills','tdd'),{recursive:true,filter:skip})
+  copyFileSync(join(ROOT,'package.json'),join(bundle,'package.json'))
+  return bundle
+}
+
+for(const provider of ['opencode','codex']) {
+  test(`reinstalling ${provider} retires owned pieces the new bundle no longer ships and keeps foreign or edited files`,()=>{
+    const tmp=tmpProj()
+    try {
+      const bundle=bundleCopy(tmp), project=join(tmp,'project'), hogar=join(tmp,'home'), codex=join(hogar,'.codex'), bin=join(tmp,'bin')
+      for(const p of [project,codex,bin])mkdirSync(p,{recursive:true})
+      codexFalso(bin)
+      const env=conPath([bin,SIN_CLI].join(delimiter),{HOME:hogar,USERPROFILE:hogar,CODEX_HOME:codex})
+      const command=provider==='opencode'
+        ? ['interop/opencode/commands/retired-command.md','retired-command.md']
+        : ['interop/codex/command-skills/custom-agents-retired-command/SKILL.md','custom-agents-retired-command/SKILL.md']
+      const shipped={
+        'skills/retired-skill/SKILL.md':'---\nname: retired-skill\ndescription: retired\n---\nbody\n',
+        'skills/retired-skill/references/extra.md':'extra\n',
+        'skills/edited-skill/SKILL.md':'---\nname: edited-skill\ndescription: edited\n---\nbody\n',
+        [command[0]]:'---\ndescription: retired\n---\nbody\n',
+      }
+      for(const [path,text] of Object.entries(shipped)) {mkdirSync(dirname(join(bundle,path)),{recursive:true});writeFileSync(join(bundle,path),text)}
+      const cliBundle=join(bundle,'install','install.mjs')
+      const run=()=>cli(['install','-p',provider,'--dir',project,'-y','-q'],{env,cli:cliBundle})
+      run()
+      const dest=provider==='opencode' ? join(project,'.opencode') : join(project,'.codex','plugins','custom-agents')
+      const commandDir=provider==='opencode' ? join(dest,'commands') : join(dest,'interop','codex','command-skills')
+      const installed=[join(dest,'skills','retired-skill','SKILL.md'),join(dest,'skills','retired-skill','references','extra.md'),join(commandDir,command[1])]
+      for(const path of installed) assert.ok(existsSync(path),`first install must deliver ${path}`)
+      const edited=join(dest,'skills','edited-skill','SKILL.md')
+      writeFileSync(edited,'consumer changes\n')
+      const foreign=join(dest,'skills','consumer-skill','SKILL.md')
+      mkdirSync(dirname(foreign),{recursive:true});writeFileSync(foreign,'consumer skill\n')
+      for(const path of Object.keys(shipped)) rmSync(join(bundle,path))
+      run()
+      for(const path of installed) assert.equal(existsSync(path),false,`reinstall must retire ${path}`)
+      assert.equal(existsSync(join(dest,'skills','retired-skill')),false,'the emptied skill folder is pruned')
+      assert.equal(readFileSync(edited,'utf8'),'consumer changes\n','an edited owned file is preserved')
+      assert.equal(readFileSync(foreign,'utf8'),'consumer skill\n','a file outside the manifest survives')
+      assert.ok(existsSync(join(dest,'skills','tdd','SKILL.md')),'what the bundle still ships stays')
+      const manifest=JSON.parse(readFileSync(join(dest,MANIFEST),'utf8'))
+      // Rutas del manifiesto relativas al destino: en Windows `tmpdir()` puede dar la forma corta 8.3.
+      const marker=provider==='opencode' ? '/.opencode/' : '/plugins/custom-agents/'
+      const tail=path=>{const slashes=path.split(/[\\/]/).join('/');return slashes.slice(slashes.lastIndexOf(marker))}
+      const files=manifest.files.map(tail), hashed=Object.keys(manifest.artifactHashes).map(tail)
+      assert.ok(files.includes(tail(join(dest,'skills','tdd','SKILL.md'))),'manifest paths compare by their tail under the destination')
+      for(const path of installed) {
+        assert.equal(files.includes(tail(path)),false,`manifest files must drop ${path}`)
+        assert.equal(hashed.includes(tail(path)),false,`manifest hashes must drop ${path}`)
+      }
+      assert.ok(files.includes(tail(edited)),'the preserved edited file stays owned so uninstall can report it')
+    } finally {rmSync(tmp,{recursive:true,force:true})}
+  })
+}

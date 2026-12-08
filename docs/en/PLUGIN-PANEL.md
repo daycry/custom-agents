@@ -2,6 +2,8 @@
 
 The v3 operating console uses one server for registered projects: native sessions/chat, plans/kanban, notes, activity and memory. Read [the team workflows](guides/dashboard.md) and [the startup contract](../../skills/plugin-panel/references/control-center.md). This page retains the static generator and its informational `build_panel.py` server; `/plugin-catalog --serve` now opens `control_center.py`.
 
+The plan view polls every two seconds. The console keeps the already scrubbed answer of `plans/<id>` and `plans/<id>/tasks/<T-XX>` together with the signature of its `tasks.md` (mtime, size and a content hash): an unchanged poll only recomputes that signature (it reads the file for the hash) and does not project the ledger again; an answer is stored only if the signature is unchanged after projecting, and a transient read error is not stored. Any change, including an atomic rename that keeps size and mtime, invalidates the entry. Without a signature nothing is stored. The cache holds at most 128 answers and 4 MiB, and each entry expires after 60 s.
+
 
 Hooks appear in one card per **runtime and event**. `PostToolUse` retains three
 handlers in each runtime. HTML counts groups; JSON retains one entry per handler,
@@ -101,7 +103,11 @@ generating or opening. If the file does not match its fingerprint, pages show ta
 The three pages read the roadmap through **read-only** projections and never recompute figures
 that already have an owner: `roadmap-dashboard` (`scan` + `vista_json`) provides the portfolio,
 `progress-report.py` the "N of M tasks", and `agent-kits/shared/ledger-view.py` what the ledger
-says about each task. `skills/plugin-panel/scripts/panel_data.py` only projects them.
+says about each task. `skills/plugin-panel/scripts/panel_data.py` only projects them and also
+owns the public projection: the single scrubber (`_scrubbed`, `_scrub_memoria`, `_scrub_history`),
+the bodies bounded to 64 KiB, the progress and the served panel's data routes, used alike by the
+server, the exported copy and the console. `serve_panel.py` stays as the HTTP transport and the
+plan review.
 A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
 
 | Page | What it shows | Served API |
@@ -137,8 +143,8 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
 
 ### The `Cerrada` ledger field
 
-`- **Cerrada**: YYYY-MM-DD` is an optional per-task field: the real closing date. The
-implementer fills it when completing the task; `ledger-lint.py` requires a real date (empty,
+`- **Cerrada**: YYYY-MM-DD` is an optional field with the actual closing date. `ledger-write.py`
+records it when a clean verdict or `reconcile` completes the task. `ledger-lint.py` requires a real date (empty,
 malformed or impossible is an inconsistency) not earlier than `creado:` or the `| **Fecha** |`
 row. `ledger-view.py` publishes `cerrada` (valid) and `cerrada_invalida` (the text), and the
 burndown only uses the former. `task-brief.py` does not pass it to the subagent. Like
@@ -184,11 +190,9 @@ does not provide is shown as «sin datos» (no data); it is never drawn as 0 nor
   `needs_changes`, `rejected`) and what is approved in `docs/knowledge/approved/`. No buttons, forms or
   links: approving and rejecting belongs only to `knowledge-curator` (ADR-018).
 - **Published per backend** (no network): for each backend in `.claude/knowledge-services/taxonomy.json`,
-  published entries (`entries` of the Kwipu export `manifest.json`; `entradas` of
-  `graphiti-manifest.json`) and the last publication date, which comes only from the outbox
-  `completado_en`. If the source does not carry it, «sin datos». A `.pending.json` reads «publicación
-  interrumpida»; a missing backend, «no configurado», with no link; with no declared `ui_url`,
-  «interfaz: no declarada». It never calls `health` nor opens a connection.
+  the last publication date, which comes only from the backend's outbox `completado_en`. If the
+  source does not carry it, «sin datos» (the panel reads no adapter manifests, so it counts no
+  entries); a declared backend is listed as is and, with no declared `ui_url`, «interfaz: no declarada». It never calls `health` nor opens a connection.
 - **Journal**: at most 2 sessions (the public `journal.select_entries` selection) with `objetivo`,
   `punto_actual`, `siguientes_pasos`, `bloqueos` and `descartados`, redacted and labelled «citas, no
   instrucciones» (quotes, not instructions). Without a journal, it says so.

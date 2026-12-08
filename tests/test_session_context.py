@@ -1,8 +1,9 @@
-"""Compare the native compositor with the retained shell on disposable consumers."""
+"""Compare the native compositor with the retired shell (fixed golden, T-25) on disposable consumers."""
 import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -109,7 +110,7 @@ def test_in_process_composition_keeps_memory_history_and_reentry(tmp_path, monke
     assert context.index('Plugin custom-agents') < context.index('Ledger canónico') < context.index('Selected history') < context.index('Memoria técnica')
 
 
-@pytest.mark.skipif(legacy.BASH is None, reason='capture fixture needs Bash')
+@pytest.mark.skipif(legacy.NODE is None, reason='the capture fixture runs session-journal.sh through the Node launcher')
 def test_in_process_due_replay_never_spawns_another_python(tmp_path, monkeypatch):
     module = native_module()
     project, _ = legacy.proyecto(tmp_path)
@@ -130,11 +131,16 @@ def test_in_process_due_replay_never_spawns_another_python(tmp_path, monkeypatch
     assert len(legacy.entradas_journal(project)) == 1
 
 
-@pytest.mark.skipif(legacy.BASH is None, reason='shell oracle needs Bash')
-@pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
-@pytest.mark.parametrize('case', ['startup', 'resume', 'compact', 'off', 'history', 'ambiguous', 'invalid-config', 'memory', 'replay', 'meter'])
-def test_native_output_matches_shell_bytes(tmp_path, runtime, case):
-    assert NATIVE.is_file(), 'single-process session context compositor is absent'
+# plugin-audit-2 T-25: el oráculo era `hooks/session-context.sh`, retirado. Su salida quedó fijada ANTES del
+# borrado en `tests/fixtures/session-context-golden.json` (30 casos, generada con el shell; las rutas del
+# proyecto temporal van normalizadas a `<PROYECTO>` y la fecha de hoy a `<HOY>`): el compositor nativo se compara con esa referencia fija.
+GOLDEN = ROOT / 'tests/fixtures/session-context-golden.json'
+INDICE, INDICE_INICIO = '<INDICE>', 'Plugin custom-agents'   # T-25 fix1 gap 2: el índice de piezas, por marcador
+GOLDEN_CASES = ['startup', 'resume', 'compact', 'off', 'history', 'ambiguous', 'invalid-config', 'memory', 'replay', 'meter']
+
+
+def _preparar(tmp_path, case):
+    """Consumidor desechable del caso: (proyecto, payload SessionStart, entorno)."""
     project, _ = legacy.proyecto(tmp_path, activa=case != 'off')
     if case == 'off':
         (project / '.claude/dev.json').write_text('{"sesion":{"indice":false}}', encoding='utf-8')
@@ -159,24 +165,54 @@ def test_native_output_matches_shell_bytes(tmp_path, runtime, case):
         other = ledger.parent.parent / '2026-01-02-other/tasks.md'
         other.parent.mkdir()
         other.write_bytes(ledger.read_bytes())
-    native_project = tmp_path / 'native-consumer'
-    shutil.copytree(project, native_project)
+    env = legacy.env_de(project, tmp_path)
+    if case == 'replay':
+        legacy._log_prompts(project, 'closed-context')
+        assert legacy.hook('session-journal.sh', legacy.session_end(project, sid='closed-context'), env)[0] == 0
+        assert len(legacy.outbox_pendientes(project)) == 1
     source = case if case in ('startup', 'resume', 'compact') else 'startup'
     payload = json.dumps({'hook_event_name': 'SessionStart', 'source': source,
                           'session_id': 'context-equivalence'}, ensure_ascii=False).encode('utf-8')
-    old_env = legacy.env_de(project, tmp_path)
-    new_env = legacy.env_de(native_project, tmp_path)
-    if case == 'replay':
-        for consumer, env in [(project, old_env), (native_project, new_env)]:
-            legacy._log_prompts(consumer, 'closed-context')
-            assert legacy.hook('session-journal.sh', legacy.session_end(consumer, sid='closed-context'), env)[0] == 0
-            assert len(legacy.outbox_pendientes(consumer)) == 1
-    before = subprocess.run([legacy.BASH, str(ROOT / 'hooks/session-context.sh'), '--runtime=' + runtime],
-                            input=payload, env=old_env, cwd=project, capture_output=True, timeout=90)
+    return project, payload, env
+
+
+def _normalizar(stdout, project):
+    """Lo variable entre ejecuciones: el fin de línea de la plataforma (`print` en Windows escribe CRLF), la
+    ruta del consumidor temporal (cruda y en JSON), la fecha local de hoy (la entrada que materializa `replay`) y
+    el índice de piezas, que es el catálogo EN VIVO del plugin (T-25 fix1, gaps 1 y 2): su bloque pasa a
+    `<INDICE>` y lo prueba aparte `test_el_bloque_del_indice_es_la_salida_de_skill_index`."""
+    import datetime
+    text = stdout.decode('utf-8').replace('\r\n', '\n').replace(datetime.date.today().isoformat(), '<HOY>')
+    for form in sorted({str(project), str(project).replace(chr(92), '/'),
+                        json.dumps(str(project))[1:-1]}, key=len, reverse=True):
+        text = text.replace(form, '<PROYECTO>')
+    if not text.strip():
+        return text
+    block = json.loads(text)
+    output = block.get('hookSpecificOutput') if isinstance(block, dict) else None
+    if not isinstance(output, dict) or not isinstance(output.get('additionalContext'), str):
+        return text
+    output['additionalContext'] = '\n\n'.join(INDICE if part.startswith(INDICE_INICIO) else part
+                                              for part in output['additionalContext'].split('\n\n'))
+    return json.dumps(block, ensure_ascii=False) + '\n'
+
+
+def _artefactos(root):
+    import datetime
+    hoy = datetime.date.today().isoformat()
+    return sorted(p.relative_to(root).as_posix().replace(hoy, '<HOY>') for p in root.rglob('*') if p.is_file())
+
+
+@pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
+@pytest.mark.parametrize('case', GOLDEN_CASES)
+def test_native_output_matches_shell_golden(tmp_path, runtime, case):
+    assert NATIVE.is_file(), 'single-process session context compositor is absent'
+    golden = json.loads(GOLDEN.read_text(encoding='utf-8'))[runtime + '/' + case]
+    project, payload, env = _preparar(tmp_path, case)
     after = subprocess.run([sys.executable, '-I', '-S', str(NATIVE), '--runtime=' + runtime],
-                           input=payload, env=new_env, cwd=native_project, capture_output=True, timeout=90)
-    assert before.returncode == after.returncode == 0
-    assert before.stderr == after.stderr == b''
+                           input=payload, env=env, cwd=project, capture_output=True, timeout=90)
+    assert after.returncode == 0
+    assert after.stderr == b''
     # The retired shell oracle knows nothing of the kit line of H-45 (T-19), which the native
     # compositor puts first; every other byte must still match.
     import re
@@ -185,28 +221,127 @@ def test_native_output_matches_shell_bytes(tmp_path, runtime, case):
     assert removed == (1 if after.stdout.strip() else 0)
     if native_stdout.strip() == EMPTY_BLOCK.strip():      # f4fix1 gap 17: the kit line alone; the oracle printed nothing
         native_stdout = b''
-    assert before.stdout == native_stdout
-    # These fixtures have no due envelopes: both implementations retain the same
-    # owned cache and journal artefact names, without borrowing another consumer.
-    def artefacts(root):
-        return {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
+    assert _normalizar(native_stdout, project) == golden['stdout']
+    # Both implementations retain the same owned cache and journal artefact names.
+    assert _artefactos(project) == golden['artefactos']
     if case == 'replay':
-        for consumer in (project, native_project):
-            assert legacy.outbox_pendientes(consumer) == []
-            entries = legacy.entradas_journal(consumer)
-            assert len(entries) == 1
-            text = (consumer / 'docs/knowledge/journal' / entries[0]).read_text(encoding='utf-8')
-            assert 'closed-context' in text and 'decidimos recuperar' in text
-        assert b'closed-context' in before.stdout
-    else:
-        assert artefacts(project) == artefacts(native_project)
+        assert legacy.outbox_pendientes(project) == []
+        entries = legacy.entradas_journal(project)
+        assert len(entries) == 1
+        text = (project / 'docs/knowledge/journal' / entries[0]).read_text(encoding='utf-8')
+        assert 'closed-context' in text and 'decidimos recuperar' in text
+        assert 'closed-context' in golden['stdout']
     if case == 'memory':
-        assert 'Memoria técnica'.encode('utf-8') in before.stdout
+        assert 'Memoria técnica' in golden['stdout']
+
+
+def test_golden_del_contexto_cubre_los_30_casos():
+    golden = json.loads(GOLDEN.read_text(encoding='utf-8'))
+    assert sorted(golden) == sorted(r + '/' + c for r in ('claude', 'codex', 'opencode') for c in GOLDEN_CASES)
+    assert all(set(v) == {'stdout', 'artefactos'} for v in golden.values())
+
+
+# plugin-audit-2 T-25 fix1 (revisión intento 1, gaps 1, 2 y 4).
+SESSION_CRLF = ('{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": '
+                '"Roadmap en progreso"}}\r\n').encode('utf-8')
+
+
+def test_golden_lf_y_stdout_crlf_normalizado(tmp_path):
+    """El golden se generó en Windows: `print` del shell escribía `\\r\\n`. La referencia no depende del fin de
+    línea de la plataforma: se guarda con LF y la comparación normaliza `\\r\\n` en el stdout observado."""
+    golden = json.loads(GOLDEN.read_text(encoding='utf-8'))
+    assert not [k for k, v in golden.items() if chr(13) in v['stdout']]
+    assert _normalizar(SESSION_CRLF, tmp_path) == SESSION_CRLF.decode('utf-8').replace('\r\n', '\n')
+
+
+def test_log_de_prompts_del_fixture_igual_en_todas_las_plataformas(tmp_path):
+    """El nombre del envelope en `done/` es `sha256(...·hash del log)`: el log del fixture no puede llevar el
+    CRLF de Windows, o el caso `replay` del golden solo casa en una plataforma (Linux: `done/271e5c…`)."""
+    (tmp_path / '.claude').mkdir()
+    assert chr(13).encode() not in legacy._log_prompts(tmp_path, 'closed-context').read_bytes()
+
+
+def _copia_del_plugin(destino):
+    """Las piezas que leen el compositor y `skill-index.py` (lo versionado): una sonda nunca toca el repo."""
+    listado = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-z', '--', 'hooks', 'agent-kits/shared',
+                              'commands', 'agents', 'skills/*/SKILL.md', '.claude-plugin'],
+                             capture_output=True, check=True).stdout
+    for rel in filter(None, listado.decode('utf-8').split('\0')):
+        origen = ROOT / rel
+        if origen.is_file():
+            (destino / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(origen, destino / rel)
+    return destino
+
+
+def _componer(tmp_path, case, runtime, plugin=ROOT):
+    project, payload, env = _preparar(tmp_path, case)
+    env = dict(env, CLAUDE_PLUGIN_ROOT=str(plugin).replace(chr(92), '/') if os.name == 'nt' else str(plugin))
+    after = subprocess.run([sys.executable, '-I', '-S', str(plugin / 'hooks/session-context.py'), '--runtime=' + runtime],
+                           input=payload, env=env, cwd=project, capture_output=True, timeout=90)
+    assert after.returncode == 0 and after.stderr == b''
+    import re
+    kit_line = rb"Kit activo: SHAREDKIT='.*?' \(\xc3\xbasalo [^\n]*?\.(?:\\n\\n|(?=\x22}}))"
+    return re.sub(kit_line, b'', after.stdout, count=1), project, env
+
+
+def test_el_golden_no_congela_el_catalogo():
+    """El índice de piezas es del catálogo EN VIVO: en el golden va como marcador, no como texto."""
+    golden = json.loads(GOLDEN.read_text(encoding='utf-8'))
+    for key, value in golden.items():
+        if not value['stdout']:
+            continue
+        context = json.loads(value['stdout'])['hookSpecificOutput']['additionalContext']
+        assert context.split('\n\n').count(INDICE) == 1, key
+        assert 'Plugin custom-agents' not in context and 'piezas más' not in context, key
+
+
+def test_cambiar_una_description_no_rompe_el_golden(tmp_path):
+    plugin = _copia_del_plugin(tmp_path / 'plugin')
+    retro = plugin / 'commands/retro.md'
+    text = retro.read_text(encoding='utf-8')
+    retro.write_text(re.sub(r'(?m)^description: .*$', 'description: Sonda T-25 fix1 de una description cambiada.',
+                            text, count=1), encoding='utf-8')
+    stdout, project, _ = _componer(tmp_path / 'case', 'startup', 'codex', plugin)
+    assert b'Sonda T-25 fix1' in stdout
+    assert _normalizar(stdout, project) == json.loads(GOLDEN.read_text(encoding='utf-8'))['codex/startup']['stdout']
+
+
+def test_el_golden_caza_un_cambio_de_composicion(tmp_path):
+    plugin = _copia_del_plugin(tmp_path / 'plugin')
+    native = plugin / 'hooks/session-context.py'
+    source = native.read_text(encoding='utf-8')
+    assert source.count('Memoria técnica del área activa') == 1
+    native.write_text(source.replace('Memoria técnica del área activa', 'Memoria técnica del área ALTERADA'), encoding='utf-8')
+    stdout, project, _ = _componer(tmp_path / 'case', 'memory', 'claude', plugin)
+    assert _normalizar(stdout, project) != json.loads(GOLDEN.read_text(encoding='utf-8'))['claude/memory']['stdout']
+
+
+@pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
+def test_el_bloque_del_indice_es_la_salida_de_skill_index(tmp_path, runtime):
+    """Lo que el marcador sustituye es exactamente lo que imprime `skill-index.py` para ese runtime."""
+    stdout, project, env = _componer(tmp_path, 'startup', runtime)
+    context = json.loads(stdout)['hookSpecificOutput']['additionalContext']
+    bloques = [b for b in context.split('\n\n') if b.startswith(INDICE_INICIO)]
+    index = subprocess.run([sys.executable, '-I', '-S', str(ROOT / 'agent-kits/shared/skill-index.py'), '--runtime', runtime,
+                            *(('--solo-cabecera',) if runtime == 'claude' else ())],
+                           env=env, cwd=project, capture_output=True, timeout=90)
+    assert index.returncode == 0
+    assert bloques == [index.stdout.decode('utf-8').replace('\r\n', '\n').rstrip('\n')]
+
+
+def test_sin_bash_env_de_no_usa_bash_none(tmp_path, monkeypatch):
+    """Windows sin Git Bash: los casos que solo necesitan Python o node no dependen de `BASH`."""
+    monkeypatch.setattr(legacy, 'BASH', None)
+    monkeypatch.setattr(legacy.os, 'name', 'nt')
+    env = legacy.env_de(tmp_path / 'proj', tmp_path)
+    monkeypatch.undo()
+    assert 'runtime-bin' in env['PATH'] and env['CUSTOM_AGENTS_PYTHON']
 
 
 # ------------------------------------------------- H-14, H-27, H-48 (auditoría 2026-11-09)
 
-def test_h48_memoria_consulta_primero_la_iniciativa_en_curso(tmp_path):
+def test_memoria_consulta_primero_la_iniciativa_en_curso(tmp_path):
     module = native_module()
     consultas = []
     def progress(_args):
@@ -225,7 +360,7 @@ def test_h48_memoria_consulta_primero_la_iniciativa_en_curso(tmp_path):
     assert 'fuera: cerrada' in text
 
 
-def test_h48_pie_de_memoria_sin_ruta_absoluta(tmp_path):
+def test_pie_de_memoria_sin_ruta_absoluta(tmp_path):
     module = native_module()
     def progress(_args):
         print(json.dumps({'activas': [{'slug': 'demo', 'path': 'missing/tasks.md'}]}))
@@ -240,13 +375,13 @@ def test_h48_pie_de_memoria_sin_ruta_absoluta(tmp_path):
     assert str(module.SHARED) not in text and str(module.SHARED).replace(chr(92), '/') not in text
 
 
-def test_h27_session_start_de_claude_reinyecta_tras_clear():
+def test_session_start_de_claude_reinyecta_tras_clear():
     hooks = json.loads((ROOT / 'hooks/hooks.json').read_text(encoding='utf-8'))
     matchers = [entry['matcher'] for entry in hooks['hooks']['SessionStart']]
     assert any('clear' in matcher.split('|') for matcher in matchers), matchers
 
 
-def test_h14_compose_con_ledgers_grandes_y_dos_activas_reinyecta_el_journal(tmp_path, monkeypatch):
+def test_compose_con_ledgers_grandes_y_dos_activas_reinyecta_el_journal(tmp_path, monkeypatch):
     module = native_module()
     project, led = legacy.proyecto(tmp_path)
     (project / '.claude/dev.json').write_text('{"sesion":{"indice":false,"memoria":false}}', encoding='utf-8')
@@ -273,7 +408,7 @@ def test_h14_compose_con_ledgers_grandes_y_dos_activas_reinyecta_el_journal(tmp_
 
 # ------------------------------------------------- revisión intento 1 (fase 2): B4, memoria, A5
 
-def test_fix1_b4_memoria_agrupa_al_final_solo_las_completas_de_verdad(tmp_path):
+def test_memoria_agrupa_al_final_solo_las_completas_de_verdad(tmp_path):
     module = native_module()
     consultas = []
     def progress(_args):
@@ -291,7 +426,7 @@ def test_fix1_b4_memoria_agrupa_al_final_solo_las_completas_de_verdad(tmp_path):
     assert consultas == ['otra', 'casi'], '199/200 no está al 100 %'
 
 
-def test_fix1_memoria_no_desaparece_si_la_en_curso_no_tiene_aciertos(tmp_path):
+def test_memoria_no_desaparece_si_la_en_curso_no_tiene_aciertos(tmp_path):
     module = native_module()
     def progress(_args):
         print(json.dumps({'activas': [
@@ -309,11 +444,11 @@ def test_fix1_memoria_no_desaparece_si_la_en_curso_no_tiene_aciertos(tmp_path):
     assert 'ADR-009' in text
 
 
-def test_fix1_a5_ningun_documento_cita_el_matcher_sin_clear():
+def test_ningun_documento_cita_el_matcher_sin_clear():
     viejo = 'startup|resume|compact'
     for rel in ('docs/CONVENTIONS.md', 'docs/en/CONVENTIONS.md', 'agent-kits/shared/README.md',
-                'agent-kits/shared/skill-index.py', 'skills/plugin-dev/references/claude-code-contracts.md',
-                'docs/observability.md', 'docs/en/observability.md', 'hooks/session-context.sh'):
+                'agent-kits/shared/skill-index.py', 'skills/project-extensions/references/claude-code-contracts.md',
+                'docs/observability.md', 'docs/en/observability.md', 'hooks/session-context.py'):
         assert viejo not in (ROOT / rel).read_text(encoding='utf-8'), rel
 
 
@@ -337,7 +472,7 @@ print(json.dumps({'opens': opens, 'out': out}))
 '''
 
 
-def test_h28_compose_lee_cada_ledger_y_usage_state_una_sola_vez(tmp_path):
+def test_compose_lee_cada_ledger_y_usage_state_una_sola_vez(tmp_path):
     """H-28: el arranque abre cada `tasks.md` y `usage-state.json` UNA vez (antes: el bloque de
     sesión, el historial y la memoria releían los ledgers y el estado del meter se cargaba dos
     veces, una por `_leer_usage_state` y otra por el `status` del meter)."""
@@ -370,7 +505,7 @@ def test_h28_compose_lee_cada_ledger_y_usage_state_una_sola_vez(tmp_path):
     assert len(ledgers) == 3 and max(ledgers.values()) == 1, ledgers
 
 
-def test_h28_compose_lee_el_corpus_de_la_memoria_una_sola_vez(tmp_path):
+def test_compose_lee_el_corpus_de_la_memoria_una_sola_vez(tmp_path):
     """H-28: con dos iniciativas activas la memoria consulta dos veces knowledge-find; el corpus de
     `docs/knowledge/` se lee y se parsea una vez por arranque, no una vez por consulta."""
     project, led = legacy.proyecto(tmp_path)
@@ -388,3 +523,67 @@ def test_h28_compose_lee_el_corpus_de_la_memoria_una_sola_vez(tmp_path):
     context = json.loads(data['out'])['hookSpecificOutput']['additionalContext']
     assert 'Memoria técnica' in context and 'consultadas' not in context
     assert data['opens'] == {'adr/ADR-001-lentes-en-paralelo.md': 1}, data['opens']
+
+
+# --- plugin-audit-2 T-20: en Claude solo la cabecera del índice; Codex y OpenCode, el índice completo ---
+def _t20_contexto(tmp_path, monkeypatch, runtime, dev_json=None):
+    module = native_module()
+    project, _ = legacy.proyecto(tmp_path)
+    if dev_json is not None:
+        (project / '.claude/dev.json').write_text(dev_json, encoding='utf-8')
+    monkeypatch.setenv('CLAUDE_PLUGIN_ROOT', str(ROOT))
+    out = module.compose({'source': 'startup', 'session_id': 't20-' + runtime}, runtime=runtime, root=str(project))
+    return json.loads(out)['hookSpecificOutput']['additionalContext'] if out else ''
+
+
+def _t20_indice(runtime):
+    spec = importlib.util.spec_from_file_location('t20_skill_index', ROOT / 'agent-kits/shared/skill-index.py')
+    si = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(si)
+    return si, si.generar(str(ROOT), usar_cache=False, runtime=runtime)['texto']
+
+
+def test_runtime_claude_solo_trae_la_cabecera_del_indice(tmp_path, monkeypatch):
+    context = _t20_contexto(tmp_path, monkeypatch, 'claude')
+    si, completo = _t20_indice('claude')
+    assert 'Plugin custom-agents' in context
+    for grupo in ('Comandos:', 'Skills:', 'Agentes:'):
+        assert grupo not in context, grupo
+    cabecera = si.cabecera_sola('claude')
+    assert cabecera in context and len(cabecera.splitlines()) == 3
+    assert len(completo) - len(cabecera) >= 3000, 'el bloque de Claude baja ≈ 3,4 KB'
+
+
+@pytest.mark.parametrize('runtime', ['codex', 'opencode'])
+def test_runtime_codex_y_runtime_opencode_conservan_el_indice_completo(tmp_path, monkeypatch, runtime):
+    context = _t20_contexto(tmp_path, monkeypatch, runtime)
+    _si, completo = _t20_indice(runtime)
+    assert completo in context and 'Skills:' in context
+
+
+@pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
+def test_runtime_sesion_indice_false_sigue_mandando(tmp_path, monkeypatch, runtime):
+    context = _t20_contexto(tmp_path, monkeypatch, runtime, dev_json='{"sesion":{"indice":false}}')
+    assert 'Plugin custom-agents' not in context
+
+
+@pytest.mark.parametrize('layout,expected', [
+    ((), {'index'}),
+    (('.claude',), {'index', 'journal'}),
+    (('docs/roadmap',), {'index', 'progress'}),
+    (('docs/knowledge/journal',), {'index', 'progress'}),
+    (('docs/roadmap', 'docs/knowledge'), {'index', 'progress', 'knowledge'}),
+])
+def test_lazy_loading_imports_only_the_services_the_project_has(tmp_path, monkeypatch, layout, expected):
+    """plugin-audit-2 T-24 (4.8): SessionStart sin proyecto no compila journal/progress/knowledge
+    (≈6.250 de las 6.700 líneas); cada servicio se carga solo si existe lo que lee."""
+    module = native_module()
+    for relative in layout:
+        (tmp_path / relative).mkdir(parents=True)
+    loaded, real = [], module._load
+    def record(name, filename):
+        loaded.append(name)
+        return real(name, filename)
+    monkeypatch.setattr(module, '_load', record)
+    module.compose({'session_id': 'lazy'}, root=str(tmp_path))
+    assert set(loaded) == expected

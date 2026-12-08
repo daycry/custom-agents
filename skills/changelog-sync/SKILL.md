@@ -9,11 +9,6 @@ description: >
 
 # changelog-sync — el CHANGELOG sale del ledger, no de la memoria
 
-## Alcance y activación
-
-Genera las entradas `[Unreleased]` (EN) y `[Sin publicar]` (ES) del CHANGELOG a partir de los ledgers CERRADOS del roadmap (`docs/roadmap/*/tasks.md` con `estado: completado`), de forma DETERMINISTA e idempotente: un bullet por tarea `T-XX` con su título, un resumen de UNA o DOS frases y sus ficheros clave, con la categoría `Added|Changed|Fixed` deducida (o declarada en el frontmatter). El resumen sale de una ESCALERA: el campo `- **Changelog**:` de la tarea si está (la vía buena, lo escribe quien la cerró) → la primera frase de la `Descripción` si cabe en el tope → su oración principal → solo el título con puntero al ledger. Nunca trunca una frase con `…`. No crea la sección de versión (eso es el script de release del proyecto) ni inventa alcance.
-
-
 Al cerrar una iniciativa hay que dejar constancia en el CHANGELOG. Escribirlo «de memoria» al
 final del día es justo cuando se olvidan tareas y se inventa alcance (pasó en la v1.15.0: las
 notas se redactaron a mano cuatro veces — `LES-012`, del registro de desarrollo del plugin, que no se distribuye). Aquí la
@@ -28,10 +23,10 @@ tenía **mediana 447 y máximo 1.944 caracteres** (la foto del 2026-09-04, con e
 como nota de release (por eso las notas de la v1.16.0 se escribieron a mano). El campo opcional
 `- **Changelog**: <una o dos frases>` de cada `### T-XX` pone el resumen donde lo sabe una persona.
 
-Resolución de rutas (regla 5 de CONVENTIONS — nunca rutas fijas):
+Rutas (preámbulo de `agent-kits/shared/kit-resolution.md`):
 
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; CLS="${R:+$R/skills/changelog-sync/scripts/changelog-sync.py}"
+R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; CLS="${R:+$R/skills/changelog-sync/scripts/changelog-sync.py}"
 ```
 
 ## Cuándo usarla

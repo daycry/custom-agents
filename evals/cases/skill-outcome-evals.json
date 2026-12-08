@@ -25,7 +25,7 @@
     },
     {
       "id": "outcome-evals-negativo",
-      "prompt": "Captura casos de entrenamiento y prepara un dataset con aprobaciones Gold.",
+      "prompt": "Exporta los casos cerrados del ciclo a un dataset con aprobaciones Gold.",
       "expect": {
         "activates": false,
         "redirect": "skill:training-data-services"

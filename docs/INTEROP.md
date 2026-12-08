@@ -151,7 +151,7 @@ sin él no hay hooks, ni statusline, ni namespace de comandos. El instalador esc
 |---|---|---|
 | **Claude Code** | con `--mode plugin` no copia nada en tu proyecto: el paquete va al caché de plugins | `claude plugin marketplace add` + `claude plugin install` si tienes la CLI en el PATH; si no, el mismo registro a mano: `plugins/known_marketplaces.json`, `plugins/installed_plugins.json` y `enabledPlugins` de `settings.json` (scope user) o `.claude/settings.json` con `extraKnownMarketplaces` (scope project) |
 | **Codex** | bundle bajo `.codex/plugins/custom-agents/` del scope, agentes `.toml` y adaptadores de comandos | caché mediante `codex plugin add` (CLI ≥ 0.161.0); registro `marketplaces.daycry`, `plugins."custom-agents@daycry".enabled` y `features.hooks` en el config del scope después del éxito |
-| **OpenCode** | agentes, comandos, skills, kits y el adaptador de hooks en `plugins/` | `plugins: ["./.opencode/plugins/custom-agents"]` en `opencode.json` (ruta absoluta en scope user), añadido a lo que ya tuvieras |
+| **OpenCode** | agentes, comandos, skills, kits y el adaptador de hooks en `plugins/` | `plugins: ["./.opencode/plugins/custom-agents"]` en `opencode.json` (ruta absoluta en scope user), añadido a lo que ya tuvieras; `uninstall` retira solo esa entrada si sigue intacta |
 
 **La vía preferida siempre es la CLI oficial del runtime.** El respaldo —escribir el registro
 nosotros— existe porque `claude` no está en el PATH de todo el mundo (instalación de escritorio en
@@ -189,12 +189,16 @@ Una instalación habilitada no acredita confianza del hash de hooks ni su
 ejecución; eso requiere revisar una sesión del runtime.
 
 En scope project, `plugin add` trabaja con un `CODEX_HOME` temporal: copia
-regular de la configuración de usuario y un enlace limitado al namespace de
-caché `daycry`. Su setter cambia esa copia, y la activación se escribe en el
-proyecto al completar la instalación. Dos proyectos conservan sus propios
-orígenes y no cambian el marketplace ni la preferencia global del usuario.
-La caché de versión continúa compartida y una actualización puede cambiar
-el contenido usado por otros proyectos. Los conflictos de origen requieren
+regular de la configuración de usuario y un namespace de caché `daycry` que es
+un directorio real (sin enlace ni junction: en Windows el `codex` nativo no puede
+crear directorios a través de uno). Su setter cambia esa copia, y la activación se
+escribe en el proyecto al completar la instalación. Dos proyectos conservan sus
+propios orígenes y no cambian el marketplace ni la preferencia global del usuario.
+Si el `add` tiene éxito, la entrada instalada se promueve a la caché real por
+`rename` (copia solo como respaldo entre volúmenes) y, si el intercambio falla, la
+entrada anterior se restaura o se conserva en disco. En este ámbito no se podan
+las versiones viejas. La caché de versión continúa compartida y una actualización
+puede cambiar el contenido usado por otros proyectos. Los conflictos de origen requieren
 `--force-marketplace`; una configuración con rutas relativas que no puede
 preservarse en la copia se rechaza, sin reintentar contra el home real.
 No se usa `plugin remove` como rollback ni se fuerza `chmod` en el caché.
@@ -254,9 +258,16 @@ El manifiesto declara dos raíces: `./skills/` para las capacidades canónicas y
 `./interop/codex/command-skills/` para los adaptadores generados. Invoca
 `$custom-agents:custom-agents-dev-cycle <argumentos>` o selecciona el adaptador en
 `/skills`. El prefijo del adaptador evita colisiones con capacidades como
-`confluence-pull`. Su mapa exige leer `references/command.md` completa antes de
+`confluence-publish`. Su mapa exige leer `references/command.md` completa antes de
 actuar; el cuerpo canónico y sus recetas shell permanecen literales. Los argumentos
 son texto del mensaje invocante, sin sustitución del compositor de prompts.
+
+En Codex y OpenCode, la cabecera «Este comando ORQUESTA agentes» y el mapa de roles
+propios se incluyen cuando el comando despacha un rol propio o un subagente sin
+rol explícito. `despacha_agentes` reconoce menciones como «los agentes `X` y `Y`»,
+verbos de despacho con un rol en la misma cláusula y referencias a subagentes de
+contexto fresco, en paralelo o por lotes. Los cinco comandos con cabecera son
+`dev-cycle`, `pm-cycle`, `retro`, `knowledge-category-check` y `spec-drift`.
 
 La metadata declara `allow_implicit_invocation: false`. La prueba aislada con
 Codex0.161.0 acredita discovery de ambas raíces; la inyección de cuerpo se ensayó
@@ -328,7 +339,7 @@ sustituye, y aquí está dicho.
 | **Guardia por agente** (`implementer`, `architect`) | Dispatcher global `PreToolUse` por ID propio; `hooks:` del agente de plugin se ignora | Dispatcher `PreToolUse` por ID propio | V2 `tool.execute.before` por ID propio; validación final de los tres runtimes en el roadmap |
 | `reviewer` de solo lectura | Sin Write/Edit; Bash sigue sujeto a permisos y responsabilidad del rol | El TOML no impone sandbox independiente; hereda permisos del padre | Regla `edit` con efecto `deny` en `permissions`; no equivale a prohibir toda escritura desde shell |
 | Statusline del roadmap | ✅ opt-in | ❌ | ❌ |
-| **Memoria de grafo** (capacidad `graphiti`, opt-in) | ✅ `/doctor` la comprueba en vivo por su adaptador | ✅ igual: el adaptador habla HTTP con el endpoint declarado, no con el MCP del runtime | Mismo adaptador opt-in; no se activa ningún backend al instalar |
+| **Backends de memoria enchufados** (marco `knowledge-services`, opt-in) | ✅ `/doctor` los comprueba en vivo por su adaptador | ✅ igual: el adaptador del proyecto habla con el endpoint que declare en `taxonomy.json`, no con el MCP del runtime | El plugin no incluye adaptadores; instalar no activa ningún backend |
 | Permisos de OpenCode | — | — | El instalador conserva `permission`/`permissions` y no añade grants globales. |
 
 ### Identidad y actualización de agentes
@@ -361,8 +372,11 @@ La guardia evalúa todas las rutas de mutación soportadas, incluyendo origen y
 destino de movimientos. Claude admite Write/Edit/MultiEdit/NotebookEdit y las
 reglas de comandos Bash/PowerShell; Codex admite `apply_patch` y comandos emitidos
 como Bash; OpenCode V2 admite write/edit/patch/shell (`path`, `oldString`/`newString`,
-`patchText`). Entrada no reconocida o mayor de 64 KiB continúa con diagnóstico;
-no inspecciona toda escritura indirecta desde shell o MCP.
+`patchText`). Entrada no reconocida continúa con diagnóstico; la de más de 64 KiB se deniega
+para `implementer` y `architect` (falla cerrado, ADR-023) y continúa con
+diagnóstico para el resto. Límite del modelo de amenaza: la clave del rol se busca en todo el flujo, pero la lectura
+tiene un plazo de 4,5 s; un payload hostil de claves densas de 128 MiB o más lo agota antes de llegar al rol y continúa
+(ninguna herramienta de un agente honesto produce una entrada así). No inspecciona toda escritura indirecta desde shell o MCP.
 
 La consulta de rama reconoce también HEAD simbólico antes del primer commit:
 main/master conserva su protección y una feature conserva las reglas de cambio
@@ -402,7 +416,7 @@ suscripción, termina los procesos propios y espera su cierre.
 
 El journal mantiene la política compartida: solo captura proyectos con `docs/roadmap`,
 `docs/knowledge` o `.claude/dev.json`, respetando opt-outs de sesión y turno. El stream
-local V2 omite `location`; `session.get` verifica proyecto y workspace antes de escribir.
+local V2 omite `location`; `session.get` verifica proyecto y workspace antes de escribir. Dos ubicaciones son el mismo proyecto si coinciden tras `resolve()` o tras `realpath`; las resoluciones pasan por una caché acotada con caducidad de unos 5 s (también para los fallos), así que un fallo pasajero de `realpath` no deja la sesión propia como ajena y una ruta caída cuesta una llamada por ventana.
 Los eventos con ubicación ajena se descartan.
 
 La actualización retira el archivo antiguo solo si coincide con una copia conocida
@@ -453,16 +467,22 @@ a `journal-prompt.py` (captura ligera), sin Bash; SubagentStop, a `subagent-prog
 usan Bash con un adaptador `python3` al intérprete seleccionado. Si falta una herramienta,
 se avisa por stderr y se continúa con exit 0. Las guardias de implementer y architect conservan su alcance por agente.
 
-Los tres handlers PostToolUse comprueban las rutas reconocidas antes de arrancar
-dependencias. Una edición de código no lanza el negocio de documentación; una
-spec o un diseño no lanza lint/progreso de tasks.md. Se mantienen los patrones
-y exclusiones de los scripts; entradas incompletas, desconocidas o con rutas
-multilínea conservan la ejecución anterior. Los handlers siguen independientes.
+En Claude Code y Codex una edición lanza un solo handler PostToolUse, `post-edit`
+(plugin-audit-2 T-24): marca `docs/` en el propio launcher y arranca `ledger-post.py`
+solo si la ruta es un `tasks.md` de `docs/roadmap/`. Una edición de código no lanza
+nada más; una spec o un diseño no lanza lint/progreso de tasks.md. Se mantienen los
+patrones y exclusiones; entradas incompletas, desconocidas o con rutas multilínea
+conservan la ejecución anterior. OpenCode conserva su binding `post` con los dos
+handlers. La actividad opt-in sigue en su grupo `async` de toda herramienta.
+`UserPromptSubmit` es `async` en Claude Code (la captura no emite nada); el exportador
+no lo propaga a Codex mientras ninguna prueba demuestre que lo honra (paso manual M-D).
+`SessionStart` carga cada servicio solo si existe lo que lee: sin proyecto, solo el índice.
 
 Codex limita SessionEnd a 3 s; el exportador ajusta ese timeout. Claude Code dispone
 de 1,5 s por defecto, aunque nuestro plugin declare 5 s. El deadline interno del
-hijo es 800 ms en Claude y 2.200 ms en Codex/OpenCode, por argumento literal del
-adaptador. Se espera el cierre del árbol de procesos al agotar el tiempo. Las fixtures
+hijo es 800 ms en Claude, 2.200 ms en Codex y 8.000 ms en OpenCode (cuyo catálogo
+declara 20 s: arranque + captura + confirmación de la limpieza caben por
+construcción), por argumento literal del adaptador. Se espera el cierre del árbol de procesos al agotar el tiempo. Las fixtures
 headless finales Claude 2.1.287 y Codex 0.161.0 verifican captura y cierre; no acreditan
 latencia universal, salida TUI ni guardias. OpenCode V2 captura al terminar la ejecución y materializa
 con replay acotado en el siguiente contexto. Tras actualizar un plugin hay que iniciar una sesión nueva; las
@@ -490,8 +510,11 @@ Los tres huecos que más importan:
   incompleto y errores degradan; shell/MCP arbitrario necesita permisos del runtime.
   La matriz nativa final sigue abierta en el roadmap; un test del launcher no la sustituye.
   El launcher recoge un resultado estructurado acotado antes de entregar la decisión.
-  Una evaluación ausente o inválida avisa mediante `systemMessage` en Claude/Codex
-  y diagnóstico estructurado en OpenCode, conservando los permisos normales.
+  Una evaluación ausente o inválida (plazo, entrada de más de 64 KiB, error del
+  evaluador, intérprete ausente) **deniega** para `implementer` y `architect`
+  (falla cerrado, ADR-023) y, para cualquier otra identidad, avisa mediante
+  `systemMessage` en Claude/Codex y diagnóstico estructurado en OpenCode,
+  conservando los permisos normales.
   Un bloqueo completo se conserva aunque falle después el cierre del evaluador o
   la confirmación de limpieza. Esto no acredita resolver el arranque bajo carga.
 - **Los eventos difieren por runtime.** Codex entrega los cambios de apply_patch en
@@ -518,6 +541,13 @@ node --test "tests/*.test.mjs"                # instalador + adaptador de hooks
 **Al tocar un agente, un comando o un hook, regenera.** `--check` es puerta de `release.py`, así
 que una interop desincronizada no se publica. Lo generado lleva cabecera «GENERADO» y ruta de
 origen; si te encuentras editando un fichero de `interop/`, estás editando la copia.
+
+`--check` valida cada destino con la misma regla que la escritura: un export que es un enlace
+simbólico, una junction, un hardlink compartido o que cuelga de un directorio enlazado sale como
+`NO REGULAR` y falla aunque su contenido coincida. Y en `release.py` los tres verificadores
+(`lint_plugin.py`, `evals/check.py` y `export-interop.py --check`) son obligatorios: si falta uno,
+el release se para con su nombre en vez de omitir el check (solo `--skip-checks` lo salta, a
+sabiendas).
 
 Al añadir una pieza nueva, lo único que hay que recordar: **la `description` de una skill no puede
 pasar de 1.024 caracteres** (OpenCode la valida y, si se pasa, la skill no carga). Lo avisa el

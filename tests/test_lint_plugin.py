@@ -1191,3 +1191,145 @@ def test_repository_descriptions_fit_six_hundred():
         if len(data.get('description', '')) > 600:
             oversized.append((str(path.relative_to(ROOT)), len(data['description'])))
     assert not oversized, oversized
+
+
+def _comando_y_skill(tmp, invocable):
+    make_plugin(str(tmp), {'alpha': AGENT_OK.format(name='alpha')})
+    os.makedirs(os.path.join(str(tmp), 'commands'))
+    open(os.path.join(str(tmp), 'commands', 'duplo.md'), 'w', encoding='utf-8').write(
+        '---\ndescription: Hace algo con el comando. Úsalo cuando el usuario diga "haz duplo".\n---\n# /duplo\n')
+    os.makedirs(os.path.join(str(tmp), 'skills', 'duplo'))
+    open(os.path.join(str(tmp), 'skills', 'duplo', 'SKILL.md'), 'w', encoding='utf-8').write(
+        '---\nname: duplo\ndescription: Hace algo con la skill. Úsala cuando el usuario diga "haz duplo".\n'
+        f'user-invocable: {invocable}\n---\n# duplo\n')
+
+
+def test_colision_comando_skill_es_error(tmp_path):
+    """T-03 (plugin-audit-2): un comando y una skill `user-invocable` con el mismo nombre chocan en
+    Claude Code (`/duplo` dos veces): el linter lo da como ERROR."""
+    _comando_y_skill(tmp_path, 'true')
+    code, out = run(str(tmp_path))
+    assert code == 1 and 'colisión' in out and 'duplo' in out, out
+
+
+def test_colision_comando_skill_no_salta_si_la_skill_no_es_invocable(tmp_path):
+    _comando_y_skill(tmp_path, 'false')
+    code, out = run(str(tmp_path))
+    assert 'colisión' not in out, out
+
+
+def _skill(tmp, carpeta, texto, bom=False):
+    os.makedirs(os.path.join(str(tmp), 'skills', carpeta), exist_ok=True)
+    with open(os.path.join(str(tmp), 'skills', carpeta, 'SKILL.md'), 'wb') as fh:
+        fh.write((b'\xef\xbb\xbf' if bom else b'') + texto.encode('utf-8'))
+
+
+def _comando(tmp, nombre):
+    make_plugin(str(tmp), {'alpha': AGENT_OK.format(name='alpha')})
+    os.makedirs(os.path.join(str(tmp), 'commands'), exist_ok=True)
+    open(os.path.join(str(tmp), 'commands', nombre + '.md'), 'w', encoding='utf-8').write(
+        '---\ndescription: Hace algo con el comando. Úsalo cuando el usuario diga "haz duplo".\n---\n# /' + nombre + '\n')
+
+
+def test_colision_comando_skill_se_busca_por_name_y_no_por_carpeta(tmp_path):
+    """T-03 fix1 (gap 15): lo que se invoca es el `name:` de la skill; una carpeta con otro nombre
+    que declara `name: duplo` choca con `/duplo` igual."""
+    _comando(tmp_path, 'duplo')
+    _skill(tmp_path, 'otra-carpeta', '---\nname: duplo\ndescription: Hace algo. Úsala cuando digan "duplo".\n---\n# x\n')
+    code, out = run(str(tmp_path))
+    assert code == 1 and 'colisión' in out and 'duplo' in out, out
+
+
+def test_colision_comando_skill_no_salta_si_name_es_otro_aunque_la_carpeta_coincida(tmp_path):
+    _comando(tmp_path, 'duplo')
+    _skill(tmp_path, 'duplo', '---\nname: distinta\ndescription: Hace algo. Úsala cuando digan "distinta".\n---\n# x\n')
+    code, out = run(str(tmp_path))
+    assert 'colisión' not in out, out
+
+
+def test_colision_comando_skill_con_bom_y_user_invocable_false_no_cuenta_como_invocable(tmp_path):
+    """T-03 fix1 (gap 15): un `SKILL.md` con BOM no tenía frontmatter para el linter y se daba por invocable."""
+    _comando(tmp_path, 'duplo')
+    _skill(tmp_path, 'duplo', '---\nname: duplo\ndescription: Hace algo. Úsala cuando digan "duplo".\n'
+           'user-invocable: false\n---\n# x\n', bom=True)
+    code, out = run(str(tmp_path))
+    assert 'colisión' not in out, out
+
+
+def test_suite_legada_main():
+    """T-23 fix1 (gap 1): los casos de `main()` solo colgaban de `__main__`; la CI ya no ejecuta scripts,
+    así que pytest los recoge por aquí (`test_ningun_caso_de_la_ci_queda_solo_en_main`)."""
+    main()
+
+
+# Invariante de clase con puerta (T-45, de `tests/test_repo_rules_out_of_agents.py`): ningún agente nombra
+# `export-interop` ni `CONTRACTS.md`; las reglas E2/E3 de ESTE repo viven en
+# `skills/project-extensions/references/custom-agents-repo.md` (CONTRACTS E2/E3, CLAUDE.md).
+def _lint_module():
+    spec = importlib.util.spec_from_file_location('repo_rules_lint', SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_un_agente_que_nombra_las_reglas_del_repo_es_error(tmp_path):
+    body = AGENT_OK.format(name='alpha') + 'Regenera con `python3 scripts/export-interop.py`.\n'
+    make_plugin(str(tmp_path), {'alpha': body, 'beta': AGENT_OK.format(name='beta') + 'Lee docs/agents/CONTRACTS.md.\n'})
+    code, out = run(str(tmp_path))
+    assert code == 1, out
+    assert 'alpha.md: nombra `export-interop`' in out and 'beta.md: nombra `CONTRACTS.md`' in out, out
+    assert 'custom-agents-repo.md' in out, out
+
+
+def test_un_agente_sin_reglas_del_repo_pasa(tmp_path):
+    make_plugin(str(tmp_path), {'alpha': AGENT_OK.format(name='alpha') + 'Regenera lo generado en la misma tarea.\n'})
+    code, out = run(str(tmp_path))
+    assert code == 0 and 'nombra `' not in out, out
+
+
+def test_ningun_agente_del_repo_nombra_las_reglas_del_repo():
+    check = getattr(_lint_module(), 'lint_agentes_sin_reglas_del_repo', None)
+    assert check is not None and check(os.path.join(ROOT, 'agents')) == []
+
+
+# T-09 (auditoria-astra, hallazgo 19): un grupo de hooks inerte o malformado es un error con el evento
+# afectado; nunca un `TypeError` ni un silencio (`hooks: {}`, `[]`, `null`, ausente, grupo o handler que no
+# son objetos).
+def _hooks_json(tmp, grupos, evento="PostToolUse"):
+    os.makedirs(os.path.join(tmp, "hooks"), exist_ok=True)
+    with open(os.path.join(tmp, "hooks", "hooks.json"), "w", encoding="utf-8") as f:
+        f.write(json.dumps({"hooks": {evento: grupos}}))
+
+
+GRUPOS_INVALIDOS = {
+    "objeto": [{"matcher": "Write", "hooks": {}}],
+    "lista_vacia": [{"matcher": "Write", "hooks": []}],
+    "null": [{"matcher": "Write", "hooks": None}],
+    "ausente": [{"matcher": "Write"}],
+    "grupo_no_objeto": ["Write"],
+    "handler_no_objeto": [{"hooks": ["bash x.sh"]}],
+}
+
+
+def test_grupo_hooks_invalido_es_error_con_el_evento(tmp_path):
+    lint = _lint_module()
+    for caso, grupos in GRUPOS_INVALIDOS.items():
+        tmp = str(tmp_path / caso)
+        _hooks_json(tmp, grupos, evento="SessionStart")
+        errs, _ = lint.lint_hooks(tmp)
+        assert len(errs) == 1, (caso, errs)
+        assert "[SessionStart]" in errs[0] and "grupo 1" in errs[0], (caso, errs)
+
+
+def test_grupo_hooks_invalido_null_no_rompe_el_linter(tmp_path):
+    make_plugin(str(tmp_path), {"alpha": AGENT_OK.format(name="alpha")})
+    _hooks_json(str(tmp_path), [{"hooks": None}])
+    code, out = run(str(tmp_path))
+    assert code == 1 and "Traceback" not in out and "[PostToolUse]" in out, out
+
+
+def test_grupo_hooks_valido_sigue_sin_errores(tmp_path):
+    tmp = str(tmp_path)
+    _hooks_json(tmp, [{"matcher": "Write", "hooks": [{"type": "command", "command": "true"}]}])
+    errs, _ = _lint_module().lint_hooks(tmp)
+    assert errs == [], errs

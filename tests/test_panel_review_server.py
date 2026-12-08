@@ -281,7 +281,7 @@ def real_view(server):
 
 @pytest.mark.parametrize('control', ['\x00', '\u202e'], ids=['nul', 'bidi'])
 @pytest.mark.parametrize('operation', ['comments', 'submit'])
-def test_gap_b1_c1_http_comments_do_not_reveal_tokens_or_poison_state(real_review, control, operation):
+def test_http_comments_do_not_reveal_tokens_or_poison_state(real_review, control, operation):
     server, _, _ = real_review
     rid, view = real_view(server)
     token = 'sk-' + 'AbCd1234' * 6  # Synthetic credential-shaped fixture.

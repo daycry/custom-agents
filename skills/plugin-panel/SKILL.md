@@ -4,7 +4,7 @@ description: >
   Abre una consola local común para proyectos: sesiones y chat nativos, planes y kanban,
   comentarios, actividad, memoria e integraciones. El inventario incluye extensiones propias
   de proyecto y usuario y admite exportación HTML/JSON.
-  Úsala cuando el usuario diga "dashboard", "panel de capacidades", "control panel del plugin",
+  Úsala cuando el usuario diga "dashboard del proyecto", "panel de capacidades", "control panel del plugin",
   "panel del roadmap", "kanban de los planes", "dashboard del roadmap",
   "explora el catálogo del plugin" o "sesiones del proyecto".
 ---
@@ -84,7 +84,7 @@ Ver ejecución abre el detalle acotado del grupo. El tiempo observado puede incl
 esperas; los hooks actuales no proporcionan tokens ni coste. Ausencia no es cero.
 
 Memoria usa lecturas locales explícitas con `agent-kits/shared/knowledge-view.py`;
-la vista no conecta Kwipu ni Graphiti. Los backends son opcionales por proyecto.
+la vista no conecta ningún servicio externo. Los backends son opcionales por proyecto.
 Encontrar una integración, herramienta o MCP no demuestra conexión ni autorización.
 El catálogo excluye fuentes personales en esta consola compartida.
 

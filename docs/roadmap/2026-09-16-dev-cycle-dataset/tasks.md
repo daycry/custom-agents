@@ -1,15 +1,18 @@
 ---
+estado: cancelado          # superada por evaluación: plugin-audit-2 T-31/T-32 (export-cases.py), 2026-12-05
 verificacion: obligatoria
 ---
 
 # Checklist de Tareas - Dogfooding del dev-cycle
 
-| **Estado** | borrador |
+| **Estado** | cancelado |
 |---|---|
 | **Plan** | [improvement-plan.md](improvement-plan.md) |
 | **Diseno** | [design.md](design.md), O1 |
 
 > **Ledger canonico de progreso.** El dataset resultante vive fuera de Git; el avance de ESTA iniciativa sigue aqui.
+
+> **Superada por evaluación (2026-12-05).** No llegó a empezarse (0/8). La evaluación de `plugin-audit-2` T-31 (`docs/roadmap/2026-11-10-plugin-audit-2/testing/evaluacion-training.md`) concluyó que la captura en vivo de `training-data-services` no compensa y el usuario eligió la opción (a); `plugin-audit-2` T-32 la sustituyó por la exportación a posteriori `skills/training-data-services/scripts/export-cases.py`, que ya cubre lo que esta iniciativa iba a derivar del ciclo (petición, brief, veredictos de revisión, commits y Gold humano atado al hash). Todas sus tareas quedan `cancelado`.
 
 ## Resumen de progreso
 
@@ -24,7 +27,7 @@ verificacion: obligatoria
 ## Fase 1 - Opt-in y mapeo (modo metadata)
 
 ### T-01 - Opt-in `datasetCapture` en `.claude/dev.json`
-- **Estado**: borrador
+- **Estado**: cancelado
 - **Tiempo humano**: est. 3h · real -
 - **Prevision IA**: 30k in / 12k out tok
 - **Dependencias**: `training-data-services` implementado
@@ -36,7 +39,7 @@ verificacion: obligatoria
 - [ ] `/setup` explica el riesgo de `full-diff` en una frase antes de ofrecerlo.
 
 ### T-02 - Extraccion de campos con lista blanca (modo metadata)
-- **Estado**: borrador
+- **Estado**: cancelado
 - **Tiempo humano**: est. 4h · real -
 - **Prevision IA**: 40k in / 16k out tok
 - **Dependencias**: T-01
@@ -50,7 +53,7 @@ verificacion: obligatoria
 ## Fase 2 - Derivacion deterministica
 
 ### T-03 - Derivar `outcome`/`validation` de senales existentes
-- **Estado**: borrador
+- **Estado**: cancelado
 - **Tiempo humano**: est. 4h · real -
 - **Prevision IA**: 40k in / 16k out tok
 - **Dependencias**: T-02
@@ -62,7 +65,7 @@ verificacion: obligatoria
 - [ ] `T-XX-fix<N>` en `usage-meter` produce `outcome: corrected` con `supersedes_case` al intento original.
 
 ### T-04 - Familia = iniciativa completa
-- **Estado**: borrador
+- **Estado**: cancelado
 - **Tiempo humano**: est. 3h · real -
 - **Prevision IA**: 30k in / 12k out tok
 - **Dependencias**: T-03
@@ -75,7 +78,7 @@ verificacion: obligatoria
 ## Fase 3 - Hook Fase 6 y full-diff
 
 ### T-05 - Punto de aprobacion humana en el ritual de cierre
-- **Estado**: borrador
+- **Estado**: cancelado
 - **Tiempo humano**: est. 3h · real -
 - **Prevision IA**: 30k in / 12k out tok
 - **Dependencias**: T-03
@@ -86,7 +89,7 @@ verificacion: obligatoria
 - [ ] El flag humano se pide en el mismo paso donde ya se decide integrar la rama, no en un paso nuevo.
 
 ### T-06 - Modo `full-diff` opt-in separado
-- **Estado**: borrador
+- **Estado**: cancelado
 - **Tiempo humano**: est. 2h · real -
 - **Prevision IA**: 20k in / 8k out tok
 - **Dependencias**: T-01, T-02
@@ -99,7 +102,7 @@ verificacion: obligatoria
 ## Fase 4 - Regresion y cierre
 
 ### T-07 - Regresion de aislamiento y seguridad
-- **Estado**: borrador
+- **Estado**: cancelado
 - **Tiempo humano**: est. 2h · real -
 - **Prevision IA**: 20k in / 8k out tok
 - **Dependencias**: T-01 a T-06
@@ -110,7 +113,7 @@ verificacion: obligatoria
 - [ ] Mutante que fuerza incluir el diff en modo metadata hace fallar el test.
 
 ### T-08 - Documentacion, interop y cierre
-- **Estado**: borrador
+- **Estado**: cancelado
 - **Tiempo humano**: est. 1h · real -
 - **Prevision IA**: 10k in / 4k out tok
 - **Dependencias**: T-07

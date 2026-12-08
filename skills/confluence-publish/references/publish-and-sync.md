@@ -4,15 +4,18 @@
 
 ## Publicar (idempotente; por debajo)
 
-Resuelto el destino, ejecuta sin más preguntas:
+Resuelto el destino, resuelve una vez las rutas (el staging y el dashboard reutilizan estas rutas absolutas: las variables no sobreviven entre llamadas de Bash) y ejecuta sin más preguntas:
+
+```bash
+R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; SCOPE="${R:+$R/skills/confluence-publish/scripts/confluence-scope.py}" DASH="${R:+$R/skills/roadmap-dashboard/scripts/build_dashboard.py}"
+```
 
 0. **Regenerar el staging (si `publish.staging: true`, D5) — ANTES de calcular nada.** Igual que el
    dashboard se regenera antes de publicar (ver más abajo), el staging se regenera antes de
    comparar con el manifiesto: es la política materializada en disco, y siempre tiene que reflejar
    el `docs/` de HOY.
    ```bash
-   R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; SCOPE="${R:+$R/skills/confluence-publish/scripts/confluence-scope.py}"
-   [ -n "$SCOPE" ] && python3 "$SCOPE" --stage --root "$PWD"
+   if [ -n "$SCOPE" ]; then python3 "$SCOPE" --stage --root "$PWD"; else echo "aviso: SCOPE vacío (otra llamada de Bash): sustituye la ruta absoluta resuelta arriba" >&2; fi
    ```
    Si el script falla o no se encuentra, **degrada sin bloquear**: usa `publish.source = "docs"` y
    resuelve `include`/`exclude` en línea, como antes de D5. Con el staging activo,
@@ -64,7 +67,6 @@ cambiado respecto al manifiesto), **regenera el markdown del dashboard** con la 
 `roadmap-dashboard`, de modo que la página refleje el último estado:
 
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DASH="${R:+$R/skills/roadmap-dashboard/scripts/build_dashboard.py}"
 [ -d docs/roadmap ] && python3 "$DASH" --root docs/roadmap --md docs/roadmap/dashboard.md
 ```
 
@@ -84,8 +86,7 @@ Con `publish.staging: true`, tras regenerar `dashboard.md` (si tocaba) pero **an
 qué se crea/actualiza, regenera `docs/confluence/`:
 
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; SCOPE="${R:+$R/skills/confluence-publish/scripts/confluence-scope.py}"
-[ -n "$SCOPE" ] && python3 "$SCOPE" --stage --root "$PWD"
+if [ -n "$SCOPE" ]; then python3 "$SCOPE" --stage --root "$PWD"; else echo "aviso: SCOPE vacío (otra llamada de Bash): sustituye la ruta absoluta resuelta arriba" >&2; fi
 ```
 
 Así `dashboard.md` (si cambió) entra en el staging de esta misma pasada. Si el script falla o no

@@ -49,7 +49,7 @@ flowchart TD
     PM(["👤 PM / product"]) --> S0["/setup"]
     PM --> P1["/pm-cycle<br/>defines and budgets"]
     PM --> P2["/pm-backlog<br/>prioritizes portfolio"]
-    PM --> P3["/confluence-pull<br/>docs without git"]
+    PM --> P3["confluence-publish pull mode<br/>docs without git"]
     DEV(["👩‍💻 Dev / team"]) --> D1["/dev-cycle<br/>builds"]
     DEV --> D2["/retro<br/>learns"]
     DEV --> D3["/work-resume<br/>current ledger + selected history"]
@@ -57,7 +57,7 @@ flowchart TD
     TODOS(["👀 Anyone"]) --> V0["/doctor<br/>is it installed correctly?"]
     TODOS --> V2["/roadmap-status<br/>dashboard"]
     TODOS --> V5["/plugin-catalog<br/>plugin capabilities"]
-    TODOS --> V3["/roadmap-metrics<br/>actual vs estimated"]
+    TODOS --> V3["/roadmap-status --metrics<br/>actual vs estimated"]
     TODOS --> V4["/roadmap-live<br/>remote tracking"]
     P1 -->|go| D1
     D1 --> V3
@@ -94,7 +94,7 @@ flowchart LR
 ## Local memory, documentary reads and AST context
 
 `knowledge-find.py` retrieves local memory without Docker. An explicit `--intent`
-can request an authorized documentary read from `markdown-export`.
+can request an authorized read from a backend the project plugs in.
 The router requires backend, `read.enabled`, intent, a complete canonical corpus,
 routing and filters for the entire published set before importing the adapter or transmitting the question.
 
@@ -115,7 +115,7 @@ flowchart LR
 Binding checks chunk ID, version, hash, project and scope against the owned
 canonical corpus, projection and manifest. `source_nodes` are retrieved sources,
 without citations per claim. Observed stability does not guarantee atomicity or detect ABA.
-Details and opt-in: [Kwipu adapter](../../skills/knowledge-services/references/kwipu-adapter.md#cómo-habilitar-la-lectura-documental).
+Details and opt-in: [adapter contract](../../skills/knowledge-services/backends/README.md).
 
 ```mermaid
 flowchart LR
@@ -156,12 +156,10 @@ flowchart LR
   Pending -.-> Replay
 ```
 
-Markdown publishes per file with a pending manifest; a failure may leave updated
+An adapter that publishes per file keeps a pending manifest; a failure may leave updated
 or revoked files and does not roll back the batch. The CLI reports this possibility
-and `--outbox-status`. Only Windows retries final-manifest errors 5/32/33, at most
-four attempts while checking observed source and destination identities. Changes
-or persistent denials preserve pending state; these observations do not provide
-compare-and-swap against external writers. [Adapter contract](../../skills/knowledge-services/references/kwipu-adapter.md).
+and `--outbox-status`. There is no compare-and-swap against external writers.
+[Adapter contract](../../skills/knowledge-services/backends/README.md).
 
 ## Directed resume from existing records
 
@@ -278,7 +276,8 @@ flowchart TD
 
 The core in `commands/dev-cycle.md` retains the common gates and routes to
 `agent-kits/dev-cycle/references/` when each condition applies: evaluation and
-planning in full flow, enabled subagents, and pending knowledge proposals.
+planning in full flow, enabled subagents, pending knowledge proposals, and the
+close (Phase 6 and the transition table, `phase6-close.md`).
 `quick-implement` reads that core and the applicable references. Codex/OpenCode
 adapters retain deferred reading from the same bundle; the installer includes
 these references with the kits.
@@ -297,7 +296,7 @@ flowchart TD
     Q --> H
     Z -->|full| B{"folder with<br/>spec+evaluation<br/>from /pm-cycle?"}
     B -->|yes| AD
-    B -->|no| C["evaluator → go/no-go gate"]
+    B -->|no| C["evaluator → go/no-go gate<br/>roadmap-sync.py gate"]
     C -->|go| AD{"design.md present or<br/>requested by the user?"}
     AD -->|yes| AR["architect<br/>options → approved design.md"]
     AR --> D
@@ -319,13 +318,13 @@ flowchart TD
     H -.->|"response to an already consumed comment"| PF
     PF -.->|"human observation already received<br/>optional"| VF["CLI verify-result<br/>communicated annotation · unauthenticated<br/>no additional gate"]
     H["implementer<br/>task by task<br/>(dev.json opt-in: TDD ·<br/>worktree · fresh subagents)<br/>P5: coverage gate, unit-tests skill<br/>(coverage-gate.py --changed-only)"]
-    H --> SC{"scope-check.py<br/>changed files ⊆<br/>ledger's Archivos?"}
+    H -->|"start → en-progreso<br/>close → en-revision"| SC{"scope-check.py<br/>changed files ⊆<br/>ledger's Archivos?"}
     SC -.->|"exit 1: Important gap<br/>(no reviewers spent)"| H
     SC -->|exit 0| R["🔍 skill adversarial-review<br/>lenses A+B → reviewer agent<br/>(read-only, tier from model-tier.py)<br/>+ C security + D performance<br/>(conditional: review-lens-select.py)<br/>(merge + dedupe)"]
-    R -.->|gaps| H
-    R --> I["qa · local E2E<br/>verdict: qa-gate.py"]
+    R -.->|"verdict gaps → en-progreso"| H
+    R -->|"record + verdict limpio → completado"| I["qa · local E2E<br/>verdict: qa-gate.py"]
     I -->|"red (max 3 attempts,<br/>then ask)"| H
-    I -->|green| J["documenter<br/>once at the end<br/>states: orchestrator in Phase 6"]
+    I -->|green| J["documenter<br/>once at the end<br/>states: roadmap-sync in Phase 6"]
     J --> KG{"any candidates in<br/>pending or needs_changes?"}
     KG -->|yes| KC["knowledge-curator<br/>judgment + read-only gate<br/>service apply · original SHA"]
     KG -.->|"no: honest omission<br/>(one line, no failure)"| CP
@@ -334,13 +333,15 @@ flowchart TD
     CV -->|yes| GC["Native Git commit --only<br/>reviewed UTF-8/NUL list<br/>check tree and preserved staging"]
     CV -.->|no| CH["commit pending<br/>visible reason · new preview"]
     GC --> GV{"matching result and<br/>other staging preserved?"}
-    GV -->|yes| CS["changelog-sync skill<br/>[Unreleased] EN + [Sin publicar] ES<br/>from the closed ledger"]
+    GV -->|yes| CL["step 3: roadmap-sync.py --cerrar<br/>ledger completado before the PR"]
+    CL --> CS["changelog-sync skill<br/>[Unreleased] EN + [Sin publicar] ES<br/>from the closed ledger"]
     GV -.->|no| CE["report discrepancy<br/>without rewriting the commit"]
     CS --> K["optional: nemesis<br/>audit"]
-    K --> RG["step 8: /retro + retro-gate.py<br/>retro.md + row in CALIBRATION.md<br/>(gate: exit 0)"]
+    K --> RG["step 8: /retro + retro-gate.py --sync<br/>retro.md + row in CALIBRATION.md<br/>(gate: exit 0; open tasks → exit 1)"]
     RG -.->|"new proposal: service propose"| RH["Curator handoff<br/>or visible pending route/ID"]
-    RG -->|"exit 0"| L(["closeout: plan completado · retro<br/>spec implementada"])
-    RG -.->|"exit 1"| P(["closeout pending retro<br/>spec aprobada · plan completado"])
+    RG -->|"exit 0"| L(["closeout: retro-gate.py --sync → roadmap-sync.py --cerrar<br/>ledger and plan completado · spec implementada<br/>index row cerrada"])
+    RG -.->|"exit 1"| P(["no closeout: retro missing,<br/>open tasks or unverifiable ledger<br/>(> 256 KiB: ledger-archive.py)"])
+    RG -.->|"fast path (flujo: rapido) without retro:<br/>exit 0 with a warning"| L
     style X fill:#fdecea,stroke:#ef9a9a
     style L fill:#e8f5e9,stroke:#81c784
 ```
@@ -445,7 +446,7 @@ flowchart LR
     A["local docs/: written by the agents<br/>evaluator · planner · qa · documenter"] -->|hook marks pending| C["confluence-publish<br/>hash+pageId manifest<br/>create/update without duplicating"]
     B["dashboard.md<br/>regenerated if the roadmap changes"] --> C
     C --> D[("🌐 Confluence<br/>page tree")]
-    D -->|"confluence-pull · PM without git"| E["local docs/ up to date<br/>preserves frontmatter<br/>warns about conflicts"]
+    D -->|"pull mode · PM without git"| E["local docs/ up to date<br/>preserves frontmatter<br/>warns about conflicts"]
     D -.->|deletion not allowed| F["obsolete page<br/>→ manual deletion"]
 ```
 
@@ -492,14 +493,14 @@ external publication nor global/native acceptance. Details: rule 10 of
 
 ## 6 · Visibility and learning (all read-only)
 
-> **Generation cost (usage-meter):** each artifact of the cycle (and each task) is **measured** with real tokens from the transcript (`agent-kits/shared/usage-meter.py`); the `generacion:` block in its frontmatter feeds the **process cost** section of `/roadmap-metrics`, and `/retro` uses it to calibrate the **tokens→hour ratio** used by the evaluator and by the meter itself. Dates = context · tokens = measurement · hours = derived.
+> **Generation cost (usage-meter):** each artifact of the cycle (and each task) is **measured** with real tokens from the transcript (`agent-kits/shared/usage-meter.py`); the `generacion:` block in its frontmatter feeds the **process cost** section of `/roadmap-status --metrics`, and `/retro` uses it to calibrate the **tokens→hour ratio** used by the evaluator and by the meter itself. Dates = context · tokens = measurement · hours = derived.
 
 ```mermaid
 flowchart TD
     M["usage-meter.py<br/>start/close per artifact and task<br/>(real tokens from the transcript)"] -->|generacion: block| R
     R[("docs/roadmap/*/<br/>spec · evaluation · plan · tasks")] --> S["/roadmap-status<br/>HTML + md dashboard"]
     R --> T["/pm-backlog<br/>prioritizes the portfolio<br/>BACKLOG.md"]
-    R --> U["/roadmap-metrics<br/>actual vs estimated<br/>+ process cost<br/>metrics.md"]
+    R --> U["/roadmap-status --metrics<br/>actual vs estimated<br/>+ process cost<br/>metrics.md"]
     S --> V["/roadmap-brief<br/>one-pager PDF<br/>for management"]
     T --> V
     U --> V
@@ -518,18 +519,26 @@ flowchart TD
 > everything comes from `progress-report.py` over the **canonical ledger** (`tasks.md`). Hooks
 > **inform, they never decide** (always exit 0). Details: [`observability.md`](observability.md).
 > **Session journal** (memory-health + memory-retrieval F4 + **session-end-durable-capture**): on every
-> turn, `UserPromptSubmit` appends the user's text to a raw, unversioned log
-> (`.claude/session-prompts-<session_id>.log`, `<private>` opt-out, obvious secrets redacted — that log
-> is also the session's **checkpoint**). Claude registers `SessionEnd` with a 5 s timeout
+> turn, `UserPromptSubmit` extracts the decisions and pending items from the user's text in memory and
+> only that minimal state (with the counter and activity mark, **never the text**; auditoria-astra T-13)
+> reaches an unversioned log (`.claude/session-prompts-<session_id>.log`, `<private>` opt-out, obvious
+> secrets redacted — that log is also the session's **checkpoint**, and the confirmed entry removes what
+> it integrated). Claude registers `SessionEnd` with a 5 s timeout
 > in exec form; Codex registers it with 3 s and a shell command. That includes startup;
 > registration does not guarantee a completed closure. OpenCode captures on
 > `session.execution`, within its adapter budget, rather than as SessionEnd teardown.
 > The launcher invokes `journal-capture.py` to write only an **atomic envelope** (≤ 64 KiB, no
 > git/AI/network, CA-01) into a local **outbox** (`agent-kits/shared/outbox.py`). **Materialization**
 > runs afterwards, recoverably: `SessionStart` calls `journal.py replay --budget-ms 300 --max 3` (drains
-> the outbox reusing git/prompt log/opt-in AI, never blocks startup) and `journal.py recover` (a session
+> the outbox reusing git/capture state/opt-in AI, never blocks startup) and `journal.py recover` (a session
 > with a log but no envelope and no live session past the configured window is materialized as
-> `recuperado_sin_cierre`, CA-07) — or `journal.py replay/recover` on demand. Only then is the
+> `recuperado_sin_cierre`, CA-07) — or `journal.py replay/recover` on demand. Before publishing, capture writes the envelope ahead
+> to `.claude/session-prompts-pendiente-<event_id>.json` (no fsync, unversioned) and deletes it once published: if the
+> launcher kills the process (0.8 s in Claude Code, 2.2 s in Codex) or I/O fails or stalls (the 5 s deadline of
+> `journal-io.py`, unchanged), the pending file survives and the next startup's `replay` returns it to the queue,
+> within its budget, and says so in the `Journal` line (only the count). If the envelope was already queued it is
+> deleted silently; an invalid pending file is quarantined (`.invalido`) with its relative path in the notice. A pending
+> file younger than 5 s is left alone: it may belong to a close that is still publishing (`/clear`, another session); the next start decides. Only then is the
 > deterministic entry written under `docs/knowledge/journal/` (idempotent by `session_id`, atomic); on
 > startup/resume, `SessionStart` re-injects it compacted. AI summary is **opt-in** (`sesion.resumen`) and
 > always degrades. `/doctor` diagnoses the queue (`journal.py status`: pending, orphans, dead-letter with
@@ -546,11 +555,13 @@ flowchart LR
     OCP["OpenCode V2: session.prompt"] --> H5
     OCI["OpenCode V2: session.execution<br/>succeeded · failed · interrupted"] --> H4
     SS["session: startup · resume · compact"] --> H3["SessionStart hook<br/>session-context.sh"]
-    H3 -->|"additionalContext: piece index (≤ 45 lines, hash-cached)<br/>+ resume ≤ 15 lines (in-progress task)<br/>+ journal ≤ 25 lines (startup · resume only)"| C(["🧠 session context"])
+    H3 -->|"additionalContext: catalog header in Claude Code<br/>full index in Codex and OpenCode (≤ 45 lines, hash-cached)<br/>+ resume ≤ 15 lines (in-progress task)<br/>+ journal ≤ 25 lines (startup · resume only)"| C(["🧠 session context"])
     UP["user turn"] --> H5["UserPromptSubmit hook<br/>user-prompt-capture.sh (timeout 5)"]
-    H5 -->|"journal-prompt.py, lightweight capture (no stdout, exit 0; private opt-out; secrets redacted)"| LOG[(".claude/session-prompts-sid.log<br/>unversioned · 0600 · 30-day purge<br/>= session checkpoint")]
+    H5 -->|"journal-prompt.py, lightweight capture (no stdout, exit 0; private opt-out; extracted data only, no text)"| LOG[(".claude/session-prompts-sid.log<br/>unversioned · 0600 · 30-day purge<br/>= session checkpoint")]
     SE["Claude: closure / clear<br/>Codex: main thread ends"] --> H4["shared capture<br/>Claude: registration 5 s · Codex: registration 3 s<br/>OpenCode: adapter 20 s"]
     H4 -->|"journal-capture.py<br/>(atomic envelope ≤ 64 KiB, no materializer/git/AI/network)"| OB[(".claude/journal/outbox/<br/>event_id.json")]
+    H4 -.->|"write-ahead: survives a killed process or failed I/O"| PEND[(".claude/session-prompts-pendiente-<br/>event_id.json")]
+    PEND -->|"journal.py replay: back to the queue<br/>+ notice in the Journal line"| OB
     OB -->|"journal.py replay --budget-ms 300 --max 3<br/>(claim → materialize with git/log/opt-in AI → done/dead-letter)"| H3
     LOG -->|"journal.py recover<br/>(no envelope, no live session, window → recuperado_sin_cierre)"| H3
     H3 -->|"journal.py write (idempotent by session_id, atomic)"| J[("docs/knowledge/journal/<br/>YYYY-MM-DD-slug.md")]
@@ -580,8 +591,8 @@ flowchart LR
     CC & CX & OC --> L["hooks/run-hook.mjs agent-activity"]
     L -->|"no sesion.actividad: true<br/>(dev.json ≤ 64 KiB)"| X(["exits 0<br/>no Python"])
     L -->|"opt-in"| S["agent-activity-store.py<br/>capture → record"]
-    S -->|"allowlisted, redacted summary<br/>T-XX only from usage-meter.py start/close<br/>CAS, no retry"| E[(".claude/agent-activity/events.json<br/>runs · windows · events<br/>500 / 256 KiB / 24 h")]
-    E -->|"history() without lock"| A["serve_panel.py<br/>api/actividad-runs<br/>api/actividad-run-key16 (≤ 64 KiB)"]
+    S -->|"allowlisted, redacted summary<br/>T-XX only from usage-meter.py start/close<br/>CAS, no retry<br/>appended to events.tail (the ring is not re-read)"| E[(".claude/agent-activity/events.json<br/>runs · windows · events<br/>500 / 256 KiB / 24 h")]
+    E -->|"history() without lock"| A["panel_data.py → serve_panel.py<br/>api/actividad-runs<br/>api/actividad-run-key16 (≤ 64 KiB)"]
     A --> P(["agentes.html: runs + timeline<br/>index.html: recent activity"])
 ```
 
@@ -594,13 +605,14 @@ flowchart LR
 > The map does not prove prompt origin or an effective sandbox. ADR-023 and CONVENTIONS
 > rule 8; opt-out in `.claude/dev.json`.
 > The launcher validates one bounded structured response. Without a valid
-> evaluation, it warns through the native channel and retains normal permissions.
-> Complete denials survive later failures; startup under load remains under diagnosis.
+> evaluation it **fails closed for the protected role** (it denies `implementer` and
+> `architect`) and, for any other identity, warns through the native channel and
+> retains normal permissions (ADR-023). Complete denials survive later failures.
 
 ```mermaid
 flowchart LR
     T["owned implementer/architect attempt a mutation<br/>Claude · Codex · OpenCode"] --> W["pre-tool dispatcher<br/>native-guardrail.py + ID map"]
-    W -->|"no Python / timeout without decision<br/>missing or invalid response"| M(["Claude/Codex systemMessage<br/>OpenCode diagnostic<br/>exit 0 + normal permissions"])
+    W -->|"no Python / timeout without decision / input > 64 KiB<br/>missing or invalid response / evaluator error"| M(["protected role: ❌ deny (fails closed)<br/>other identity: native warning<br/>+ exit 0 and normal permissions"])
     W --> G["guardrail-check.py pre-tool<br/>(dev.json → guardrails)"]
     G -->|"implementer: roadmap ≠ tasks.md<br/>both: docs/security-scan/**"| D(["❌ deny + reason:<br/>«only tasks.md; planner changes the plan»"])
     G -->|"HEAD on main/master<br/>+ write outside the ledger"| D2(["❌ deny: «work on feature/<slug>»"])
@@ -629,10 +641,18 @@ removes sections) and denies `GIT_*`, `HOME` and `XDG_CONFIG_HOME` variables
 when the command runs git (in the same segment or exported earlier). Executable basename matching ignores case and
 handles Windows names ending in `.exe`.
 
-The guardrail prevents accidents and the known ways around these rules; it is
-not a sandbox. Wrappers (`nice`, `sudo`, `xargs`, `find -exec`), scripts the
-agent writes itself and hand-edited configuration files stay out of scope
-(ADR-023, ADR-007).
+The guardrail stops the mistakes of an honest agent; it is not a sandbox. A heredoc body
+is always analyzed as commands (except the two exact `git commit` message forms)
+and `timeout`, `nice`, `stdbuf`, `time`, `setsid`, `sudo`, `flock`, `env -S` and `xargs`
+are unwrapped by a single implementation (also with a detached option value, e.g.
+`timeout --kill-after 5 30`; an unknown wrapper option in a command with `git` is
+denied, and `xargs … git restore|checkout|reset|clean|rm` is always denied). The exact
+`git commit` form only holds when it starts a real statement (not after a comment)
+and no body line starts with the delimiter. Deliberate indirections (variables as the program, code piped to
+an interpreter, `find -exec`), scripts the agent writes itself and hand-edited
+configuration files stay out of scope by the user's decision (ADR-023, ADR-007).
+When it cannot decide (deadline, input over 64 KiB, error), the launcher denies
+for `implementer` and `architect` and keeps `continue` for every other role.
 
 Each command retains its own decision, including across lines. Quoting,
 comments and escaped line continuations keep flags separate from text.
@@ -687,7 +707,6 @@ flowchart LR
     A --> G[".claude/dev.json<br/>tdd · worktree · subagents · statusline<br/>revision.lenteSeguridad/lenteRendimiento ·<br/>tests.coberturaMinima<br/>(+ constitution decision)"]
     A -.->|"opt-in 5-bis"| SL[".claude/settings.json<br/>statusLine → roadmap-statusline.sh<br/>(absolute path)"]
     A --> H["docs/CONSTITUTION.md<br/>permanent principles (opt-in)<br/>read by ALL agents;<br/>lens A enforces them"]
-    A -.->|"opt-in 5-sexies"| KP["stack/kwipu/config/projects.yaml<br/>only APPENDS a marked block<br/>preview · confirmation · .bak copy<br/>(never runs build_view)"]
     C -.->|state| E[".claude/confluence-state.json"]
     D -.->|state| F[".claude/jira-state.json<br/>mapping · logged/day · bank"]
 ```
@@ -796,12 +815,16 @@ flowchart LR
 
 ## Reading native Codex plugin state
 
-The shared reader queries state and returns sanitized JSON. Its 3,000 ms
-deadline includes worker and CLI startup: synchronous process creation
-consumes that budget. Output received after the deadline is discarded and
-returns `unknown` with `cli-timeout`; the wrapper reserves a bounded margin
-for process cleanup and output collection. This read leaves project
-configuration unchanged.
+The shared reader queries state and returns sanitized JSON. Its 6,000 ms
+deadline (`CUSTOM_AGENTS_CODEX_QUERY_TIMEOUT_MS` raises it, from 1,000 to
+60,000) runs from the moment the worker is ready and is clipped to the outer
+cap (limit + 3 s, minimum 7 s) minus a 2 s cleanup reserve: with a slow worker
+the query expires earlier instead of receiving the SIGKILL mid-cleanup. The helper `/doctor` launches (10 s cap) discounts its own startup: outer cap = 8 s − startup (minimum 3 s) and limit = that cap − 3 s. Output
+received after the deadline is discarded and returns `unknown` with
+`cli-timeout`; on Windows the CLI tree is killed with the root alive
+(`taskkill /T`, without waiting for the fallback sweep) and only processes born after the launch count; with the root already dead, the identity sweep runs outside the worker's job
+(`cmd /c start /b`) and outlives its exit. This read
+leaves project configuration unchanged.
 
 OpenCode 2.0.12 on the current candidate has confirmed loading, context,
 write/post-tool handling, capture/replay across two loops and opt-in
@@ -843,7 +866,7 @@ flowchart LR
   Check -->|explicit proposal| Pending[Pending candidate]
   Pending --> Curator[knowledge-curator]
   Curator --> Approved[Approved knowledge]
-  Approved -->|authorized publication| Backend[Kwipu or Graphiti]
+  Approved -->|authorized publication| Backend[Project external service]
 ```
 
 Review preserves declared origin. This declaration does not authenticate a person
@@ -851,9 +874,9 @@ or grant permissions. Each category selects destinations through existing routin
 
 ## Lite profile
 
-Resolve the effective profile before dispatch. Lite loads the core and only
-references whose conditions remain active; it skips implementation subagent
-details. Each task is dispatched sequentially to the native `implementer`, whose
+Resolve the effective profile before dispatch. Lite is a preset of
+`subagentes` (`subagentes: true`, no parallelism): it loads the core, the references
+whose conditions remain active and the preset in `phase3-subagents.md`. Each task is dispatched sequentially to the native `implementer`, whose
 guardrail does not apply to the main thread. Each reviewer retains a separate fresh context.
 
 ```mermaid

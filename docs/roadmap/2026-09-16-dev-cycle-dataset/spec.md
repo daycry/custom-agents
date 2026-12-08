@@ -1,6 +1,6 @@
 ---
 spec: dev-cycle-dataset
-estado: aprobada
+estado: obsoleta          # superada por evaluación: plugin-audit-2 T-31/T-32 (`export-cases.py`), 2026-12-05
 creado: 2026-09-16
 actualizado: 2026-09-16
 evaluacion: evaluation.md

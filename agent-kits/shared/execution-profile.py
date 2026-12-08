@@ -68,7 +68,8 @@ def resolve(project, *, dev_json=None, shared_dir=None):
                         "ledger writer unavailable; ordinary manual fallback with ledger-lint")
     return {"schema_version": 1, "perfil": selected if valid else "unknown",
             "brief_max_chars": 6000 if lite else 10000,
-            "subagentes": False if lite else data.get("subagentes") is True,
+            # lite is a preset of subagentes: one fresh native implementer per task, in sequence
+            "subagentes": True if lite else data.get("subagentes") is True,
             "paralelismo": False if lite else data.get("paralelismo", True) is True,
             "tdd": data.get("tdd") is True, "worktree": data.get("worktree") is True,
             "reviewers": "fresh_sequential" if lite or data.get("paralelismo") is False else "fresh_parallel",

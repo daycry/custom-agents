@@ -213,7 +213,7 @@ Si ya existe un plan aprobado, indica su ruta y la tarea pendiente. No pidas al 
 
 ### Perfil lite
 
-Solicita al comando `setup` que configure únicamente el perfil `lite`, conservando las demás preferencias. Este perfil limita el contexto del despacho y realiza la implementación en el hilo actual. Mantiene revisores frescos secuenciales, el TDD elegido, revisión, QA y cobertura; no cambia por sí mismo tu plan comercial ni garantiza un modelo o un número de tokens.
+Solicita al comando `setup` que configure únicamente el perfil `lite`, conservando las demás preferencias. Este perfil es un preajuste de `subagentes`: limita el contexto del despacho con un techo de brief y cada tarea la implementa un `implementer` fresco, en secuencia (sin lote paralelo), nunca el hilo principal. Mantiene revisores frescos secuenciales, el TDD elegido, revisión, QA y cobertura; no cambia por sí mismo tu plan comercial ni garantiza un modelo o un número de tokens.
 
 ```text
 Configura únicamente el perfil lite de custom-agents para
@@ -239,7 +239,7 @@ Revisa `/mcp` y, en Claude Code, `/context` para entender qué está cargado. La
 
 Pide «recupera la decisión aprobada sobre reintentos de envío» en lugar de «carga toda nuestra memoria». Comprueba la identidad, versión, estado y fuente de cada resultado relevante. Una propuesta sin aprobar no tiene el mismo valor que una decisión aceptada; un dato obsoleto no debe imponerse al código actual.
 
-Kwipu y Graphiti son integraciones opcionales. La publicación, la indexación y la consulta son operaciones distintas, y sus servicios pueden tener costes propios. Configurar una URL no acredita que la conexión funcione ni concede permiso para enviar todo el proyecto. Consulta la [guía de memoria](memory.md) para el recorrido de aprobación y la configuración.
+Los servicios externos de memoria son integraciones opcionales. La publicación, la indexación y la consulta son operaciones distintas, y sus servicios pueden tener costes propios. Configurar una URL no acredita que la conexión funcione ni concede permiso para enviar todo el proyecto. Consulta la [guía de memoria](memory.md) para el recorrido de aprobación y la configuración.
 
 ### Esperar sin volver a preguntar al modelo
 

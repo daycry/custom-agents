@@ -11,6 +11,70 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Fixed — iniciativa `auditoria-astra` (2026-11-24)
+
+- **T-12 — Tests desacoplados del ledger y el plan reales de una iniciativa (hallazgo del orquestador)** Las pruebas del repo ya no dependen del ledger ni del plan reales de una iniciativa, así que cambiar su estado, cerrarla o archivarla no las rompe.
+- **T-01 — qa-gate: un verde que contradice sus propios resultados (hallazgos 1 y 6)** La puerta de QA ya no da verde cuando un test individual falló o cuando una justificación de flaky es ambigua entre proyectos.
+- **T-14 — Registro estructurado de revisión (reducido tras T-44 de plugin-audit-2; diseño común con T-02)** Las revisiones se registran de forma estructurada y la aprobación de cada tarea ya no depende de interpretar la prosa de la cabecera.
+- **T-02 — ledger-write: verdict limpio sin evidencia de las lentes y `Cerrada` obsoleta (hallazgos 2 y 18)** Una revisión sin resultados de las lentes ya no cierra tareas, y la fecha de cierre refleja el último cierre.
+- **T-06 — scope-check: renombrados, rutas con espacios y presupuesto de llaves (hallazgos 7, 14 y 17)** La puerta de alcance ya no deja pasar renombrados desde fuera del alcance, acepta rutas con espacios y rechaza expansiones de llaves desproporcionadas.
+- **T-08 — Consola: no releer ni reproyectar el ledger en cada sondeo (hallazgo 15)** La consola deja de releer el ledger entero en cada sondeo y consume mucha menos CPU con varias pestañas abiertas.
+- **T-03 — Instalador: escritura atómica sin pérdida de datos y desinstalación de OpenCode (hallazgos 3, 10, 11 y 12)** El instalador ya no puede dejar una configuración truncada, pisar una edición concurrente ni ampliar permisos, y al desinstalar OpenCode retira su propia entrada.
+- **T-13 — Journal: el texto de los turnos no se persiste; solo la extracción mínima (hallazgo 4, decisión 2026-11-24)** El plugin ya no guarda el texto de los turnos: solo las decisiones y los pendientes extraídos para el journal.
+- **T-05 — knowledge-sync y outbox: identidad única por publicación (hallazgo 8)** Dos publicaciones simultáneas de conocimiento al mismo backend ya no se cruzan ni asocian el recibo al lote equivocado.
+- **T-07 — Publicación: verificador obligatorio ausente y exports enlazados (hallazgos 13 y 22)** Una release ya no se publica si falta un verificador obligatorio y la comprobación de exports rechaza enlaces como lo hace el escritor.
+- **T-09 — Hooks: validación de grupos en el linter y lanzador con Python no ejecutable (hallazgos 19 y 20)** El linter da un error claro ante grupos de hooks inválidos y el lanzador de hooks salta un Python no ejecutable.
+- **T-04 — jira-sync: idempotencia de la creación tras un timeout (hallazgo 5)** Reanudar tras un corte ya no duplica issues en Jira: se reconcilian las altas inciertas antes de crear.
+- **T-11 — usage-meter: atribución de tokens por sesión en tareas simultáneas (hallazgo 9)** La medición de tokens ya no atribuye a una tarea los eventos de otra sesión simultánea y avisa cuando solo puede atribuir por proyecto.
+- **T-10 — Resolución de kits: un único preámbulo que respete `SHAREDKIT` (hallazgo 21)** Las recetas del plugin resuelven sus kits desde `SHAREDKIT` cuando está definido, sin declarar una instalación parcial.
+
+### Fixed — `plugin-audit-2`
+
+- Las cabeceras y las tablas de revisión reconocen rangos de hasta 500 tareas y ajustan los IDs por número al ledger. Una celda Tarea no reconocida genera un aviso y se aplica a la sección de revisión y a todas las tareas que cita.
+- El medidor suma el uso del proyecto en sesiones locales de Codex y OpenCode y avisa cuando una ventana queda sin medir. La búsqueda de transcripciones de Codex se acota a las fechas de la medición.
+- El aviso de arranque ya no acusa de ilegibles a `CALIBRATION.md` y `README.md` del roadmap.
+- Se retira el comando `confluence-pull` duplicado y el linter vigila las colisiones de nombre entre comandos y skills.
+- Los comandos y el agente de seguridad dicen lo que hacen: el ADR se propone en lugar de escribirse, el implementer implementa y nemesis tiene alternativa en serie.
+- Los comandos de informe dicen qué escriben y usan un temporal portable; `plugin-panel` solo se activa con disparadores con sujeto.
+- El guardarraíl del implementer también deniega `git checkout -- .`, `git restore .` y `git checkout -f`.
+- `code-health` termina en un tiempo acotado sobre repos grandes y excluye directorios generados.
+- El manual PDF se regenera con un generador reproducible del repo y su verificación vuelve a verde.
+- Una sesión cuyo cierre coincide con un disco atascado ya no pierde su entrada del journal sin avisar: la captura queda en cola y el siguiente arranque lo dice.
+- `roadmap-sync` ya no reescribe la columna Estado descriptiva de un índice ni deriva estados de ledgers antiguos o demasiado grandes para verificarlos.
+- `ledger-write verdict` y `ledger-archive` localizan bien las secciones de revisión cuando el ledger tiene una valla de código antes de ellas; antes los desplazamientos se corrían y un veredicto podía caer en mitad de una fila de tabla.
+
+### Changed
+
+- El brief de cada tarea trae la regla TDD esencial y el subagente ya no carga la skill completa.
+- El revisor lee solo la tabla de lentes que necesita, no toda la skill de revisión adversarial.
+- Los ledgers avisan antes de crecer, se archivan por fase y la revisión lee solo la fase en curso.
+- El arranque de Claude Code ya no repite el listado de skills; Codex y OpenCode lo conservan.
+- Los comandos de Codex y OpenCode que no despachan agentes ya no llevan la cabecera de orquestación.
+- El perfil lite del ciclo de desarrollo pasa a ser un preajuste de subagentes (secuencial, brief de 6.000 caracteres, writer del ledger obligatorio); un `perfil: lite` existente conserva el mismo brief.
+- `/roadmap-metrics` pasa a ser `/roadmap-status --metrics` (mismo informe, `docs/roadmap/metrics.md`); las skills `llm-pipeline` y `data-collection` pasan a referencias de `backend-practices`, y `confluence-pull` al modo pull de `confluence-publish`, que heredan sus disparadores. 14 comandos y 31 skills.
+- La skill training-data-services exporta ahora los casos cerrados a posteriori (`export-cases.py`: JSONL determinista con petición, brief, referencias de commits, veredictos de revisión y los pasos y herramientas de la transcripción local de cada runtime, nunca el razonamiento); Gold es un `gold.jsonl` humano opcional atado al hash del caso. Se retiran la captura de casos en vivo y la capacidad `training`: un `training.json` antiguo solo da un aviso en `/doctor`.
+- Los agentes dicen dónde leer cada skill (`skills/<x>/SKILL.md`) y funcionan igual en los tres runtimes.
+- `plugin-dev` pasa a llamarse `project-extensions` y sirve en cualquier proyecto: crea agentes, skills, comandos, hooks, tools y MCP propios para Claude Code, Codex y OpenCode.
+- Los cuerpos de agentes, comandos y skills ya no repiten su description; `/dev-cycle` carga el cierre solo al llegar a esa fase; cada agente y comando resuelve el kit una sola vez; los fragmentos de conocimiento y capacidades se leen solo cuando aplican; el implementer carga un núcleo corto y lee el flujo clásico solo sin brief; los agentes genéricos dejan de cargar reglas que solo valen para el repositorio del plugin.
+- Las tareas pasan solas por En marcha, En revisión y Completada en cualquier runtime, y el dashboard lo muestra en vivo; el plugin mantiene al día el ledger, el plan, la spec y el índice de cada iniciativa, y el panel muestra la fase real.
+- `ledger-archive --fases-cerradas` archiva las revisiones de una fase cerrada sin perder el veredicto de cada tarea.
+- La vía rápida cierra sin entrevista de retro.
+- Los hooks añaden menos latencia por prompt y por edición, y se ejecutan y prueban por el mismo lanzador (se eliminan los scripts shell que nadie ejecutaba).
+- La CI es unas 2,5 veces más rápida: pytest corre en paralelo y ninguna suite se repite.
+- El instalador comprueba en un único sitio que cada ruta que escribe o borra queda dentro de su destino; lo que instala no cambia.
+- La búsqueda de memoria técnica ya no mantiene un índice SQLite que no aceleraba nada.
+- El servidor del panel se queda en el transporte y la revisión de planes; la consola, el panel servido y la copia exportada sanean con un único módulo.
+- Todos los tests se nombran por lo que comprueban, no por la iniciativa que los creó, y una puerta lo mantiene.
+
+### Removed — CAMBIO ROMPEDOR, versión mayor (4.0.0): se retiran los backends Kwipu y Graphiti (`plugin-audit-2`, 2026-11-19)
+
+- **Cambio rompedor.** El plugin ya no incluye los adaptadores Kwipu (`markdown-export`) y Graphiti, `kwipu-project-add.py`, sus guías y ejemplos, ni las capacidades `kwipu`/`graphiti` de `/setup` y `/doctor`. Una `taxonomy.json` que aún los declare no es un error al cargar: `knowledge-sync.py --backend <id>` sale con código 2 y el mismo aviso «no se encontró un adaptador» que cualquier otro `type` sin adaptador, y `/doctor` no pinta fila para ellos. La plantilla de taxonomía por defecto ya no declara backends ni `routing`.
+- **Lo que no cambia.** La memoria local (`docs/knowledge/`: ADR, gotchas, lecciones, `approved/`, curación, journal y `knowledge-find.py`) funciona igual que antes, sin ningún servicio. El marco `knowledge-services` se conserva — cargador de adaptadores por `type` con el contrato de seis funciones, `routing` cerrado, `knowledge-sync.py`, la outbox de recuperación y el registro de capacidades — **sin adaptadores incluidos**: un proyecto puede enchufar un backend propio.
+- **Cómo migrar.** Si no usabas ninguno de los dos servicios, no hay nada que hacer. Si los usabas: sigue con la memoria local sola (quita los backends `kwipu`/`graphiti` y sus claves `routing.<id>` de `.claude/knowledge-services/taxonomy.json`, o déjalos: ya no publican nada), o escribe un adaptador para el servicio de memoria que prefieras y cárgalo desde `backends/<type>.py` o con `--backends-dir` (hay un adaptador de prueba en `skills/knowledge-services/scripts/fixtures/`). `kairos install` es una opción entre otras, nunca un requisito. Los datos ya publicados (la carpeta `kwipu-export/`, el grafo de Graphiti) no se tocan.
+- **Recuperar el código.** Los dos adaptadores están en el historial de git: etiqueta `v3.3.0` (commit `fb3bb37`) y commit `21ad63f` de la rama `plugin-audit-2` (justo antes de la retirada). El cliente MCP de Graphiti es `ClienteMCP` en `skills/knowledge-services/backends/graphiti.py` de ese commit; no envía cabecera `Authorization: Bearer`.
+- La suite de regresión «ningún hook hace red» pasa a ser `tests/test_hook_network_egress.py` (se quitaron las comprobaciones específicas de Graphiti); el panel del plugin ya no lee manifiestos de adaptador y lista los backends declarados con la fecha de su outbox.
+- El cargador de backends de memoria ya no conserva una lista de backends retirados: un `type` sin adaptador recibe siempre el mismo aviso, y el panel del plugin muestra cada backend declarado como configurado o deshabilitado.
+
 ## [3.3.0] - 2026-11-10
 
 ### Fixed — iniciativa `plugin-audit-remediation`, fase 1: seguridad y pérdida de datos (2026-11-09)

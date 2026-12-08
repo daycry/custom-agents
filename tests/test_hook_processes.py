@@ -15,7 +15,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 NODE = shutil.which('node')
-LEDGER_FUENTE = ROOT / 'docs' / 'roadmap' / '2026-09-02-adversarial-review' / 'tasks.md'
+LEDGER_FUENTE = ROOT / 'tests' / 'fixtures' / 'ledger-copies' / 'adversarial-review' / 'tasks.md'  # copia fija
 
 pytestmark = pytest.mark.skipif(NODE is None, reason='the launcher needs Node')
 
@@ -52,7 +52,7 @@ def _launch(bundle, hook, project, payload, *, sin_bash=False, **extra_env):
 
 # ------------------------------------------------------------------ H-31: captura ligera
 
-def test_h31_user_prompt_submit_captura_sin_cargar_journal_py(tmp_path):
+def test_user_prompt_submit_captura_sin_cargar_journal_py(tmp_path):
     """H-31: UserPromptSubmit añadía una línea al log importando `journal.py` entero (2.978 líneas,
     ~1 s en Windows). La captura usa un módulo ligero: `journal.py` ni se carga."""
     bundle = _bundle(tmp_path)
@@ -67,11 +67,12 @@ def test_h31_user_prompt_submit_captura_sin_cargar_journal_py(tmp_path):
     assert not marca.exists(), 'la captura cargó journal.py'
     log = project / '.claude' / 'session-prompts-h31.log'
     registro = json.loads(log.read_text(encoding='utf-8').splitlines()[-1])
-    assert registro['prompt'] == 'decidimos medir antes'
+    # auditoria-astra T-13: solo el estado mínimo del turno; el texto no se persiste
+    assert registro['decisiones'] == ['decidimos medir antes'] and 'prompt' not in registro
     assert 'session-prompts-*' in (project / '.claude' / '.gitignore').read_text(encoding='utf-8')
 
 
-def test_h31_la_captura_ligera_respeta_private_y_el_opt_out(tmp_path):
+def test_la_captura_ligera_respeta_private_y_el_opt_out(tmp_path):
     bundle = _bundle(tmp_path)
     project, _ = _project(tmp_path)
     _launch(bundle, 'user-prompt-capture.sh', project, {'session_id': 'p', 'prompt': 'algo <PRIVATE> secreto'})
@@ -90,7 +91,7 @@ def _esperado(project):
     return json.dumps({'systemMessage': salida.rstrip('\n')}, ensure_ascii=False) + '\n'
 
 
-def test_h30_subagent_stop_sin_bash_misma_salida_y_con_debounce(tmp_path):
+def test_subagent_stop_sin_bash_misma_salida_y_con_debounce(tmp_path):
     """H-30: SubagentStop encadenaba ~9 procesos (bash, cat, python3 dos veces…) y sin debounce
     repetía el mismo estado tras cada subagente. Ahora corre en Python, con la misma salida que el
     shell, y no repite la línea que el usuario ya vio (`.progress-last`, como `ledger-post.py`)."""
@@ -108,7 +109,7 @@ def test_h30_subagent_stop_sin_bash_misma_salida_y_con_debounce(tmp_path):
     assert tercera.stdout == _esperado(project) and tercera.stdout != primera.stdout
 
 
-def test_h30_subagent_stop_sin_activas_no_emite(tmp_path):
+def test_subagent_stop_sin_activas_no_emite(tmp_path):
     bundle = _bundle(tmp_path)
     project, _ = _project(tmp_path, activa=False)
     result = _launch(bundle, 'subagent-progress.sh', project, {'hook_event_name': 'SubagentStop'}, sin_bash=True)
@@ -124,7 +125,7 @@ def _supervisor_con_registro(bundle):
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='Job Objects only exist on Windows')
-def test_h29_sin_python_de_limpieza_cuando_el_job_queda_vacio(tmp_path):
+def test_sin_python_de_limpieza_cuando_el_job_queda_vacio(tmp_path):
     """H-29: en Windows cada hook lanzaba un segundo Python (`runtime-supervisor.py close`) aunque
     el hijo terminase limpio. El supervisor avisa de que su job quedó vacío y el lanzador no limpia."""
     bundle = _bundle(tmp_path)
@@ -137,7 +138,7 @@ def test_h29_sin_python_de_limpieza_cuando_el_job_queda_vacio(tmp_path):
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='Job Objects only exist on Windows')
-def test_h29_con_un_descendiente_vivo_la_limpieza_sigue(tmp_path):
+def test_con_un_descendiente_vivo_la_limpieza_sigue(tmp_path):
     bundle = _bundle(tmp_path)
     _supervisor_con_registro(bundle)
     log = tmp_path / 'supervisor.log'
@@ -163,7 +164,7 @@ def _captura_directa(project, raw):
                           input=raw, capture_output=True, timeout=60)
 
 
-def test_fix1_b4_un_prompt_enorme_se_recorta_y_no_se_descarta(tmp_path):
+def test_un_prompt_enorme_se_recorta_y_no_se_descarta(tmp_path):
     """B4: un payload de más de 2 MiB se descartaba entero; antes se guardaba recortado a 4.000
     caracteres, como ahora."""
     project, _ = _project(tmp_path)
@@ -171,19 +172,19 @@ def test_fix1_b4_un_prompt_enorme_se_recorta_y_no_se_descarta(tmp_path):
     result = _captura_directa(project, payload)
     assert (result.returncode, result.stdout, result.stderr) == (0, b'', b'')
     registro = json.loads((project / '.claude/session-prompts-grande.log').read_text(encoding='utf-8').splitlines()[-1])
-    assert registro['prompt'].startswith('decidimos x') and registro['prompt'].endswith('[recortado]')
+    assert registro['decisiones'][0].startswith('decidimos x') and 'prompt' not in registro   # T-13: solo lo extraído
 
 
-def test_fix1_b4_utf8_invalido_se_lee_con_reemplazo(tmp_path):
+def test_utf8_invalido_se_lee_con_reemplazo(tmp_path):
     """B4: un byte UTF-8 inválido hacía perder el turno; antes se leía con `errors=replace`."""
     project, _ = _project(tmp_path)
-    raw = b'{"session_id": "roto", "prompt": "hola \xff mundo"}'
+    raw = b'{"session_id": "roto", "prompt": "decidimos hola \xff mundo"}'
     assert _captura_directa(project, raw).returncode == 0
     registro = json.loads((project / '.claude/session-prompts-roto.log').read_text(encoding='utf-8').splitlines()[-1])
-    assert registro['prompt'] == 'hola \ufffd mundo'
+    assert registro['decisiones'] == ['decidimos hola \ufffd mundo'] and 'prompt' not in registro
 
 
-def test_fix1_b5_el_supervisor_conserva_el_codigo_original_si_no_marca():
+def test_el_supervisor_conserva_el_codigo_original_si_no_marca():
     """B5: cualquier código fuera de 0..255 pasaba a 1 aunque el job no estuviera vacío (se perdía
     p. ej. 0xC0000005). Solo un código que imite la marca se normaliza."""
     import importlib.util
@@ -198,7 +199,7 @@ def test_fix1_b5_el_supervisor_conserva_el_codigo_original_si_no_marca():
         assert sup.with_empty_job(2) == (2 | flag if vacio else 2)
 
 
-def test_fix1_bnota_subagent_stop_no_se_calla_por_la_linea_del_ledger(tmp_path):
+def test_subagent_stop_no_se_calla_por_la_linea_del_ledger(tmp_path):
     """B-nota: SubagentStop compartía `.progress-last` con ledger-post; tras editar el ledger dentro
     de un subagente (cuyo systemMessage puede no llegar al usuario) el cierre se callaba. Cada hook
     tiene ahora su propio último estado."""
@@ -210,7 +211,7 @@ def test_fix1_bnota_subagent_stop_no_se_calla_por_la_linea_del_ledger(tmp_path):
     assert result.stdout == _esperado(project), result.stderr
 
 
-def test_fix1_a6_flows_describen_los_hooks_reales():
+def test_flows_describen_los_hooks_reales():
     for rel in ('docs/FLOWS.md', 'docs/en/FLOWS.md'):
         texto = (ROOT / rel).read_text(encoding='utf-8')
         assert 'journal-prompt.py' in texto and 'subagent-progress.py' in texto, rel
@@ -219,13 +220,13 @@ def test_fix1_a6_flows_describen_los_hooks_reales():
 
 # ------------------------------------------------- revisión intento 2 (fase 3): T-14
 
-def test_fix2_5_el_ultimo_estado_de_subagent_stop_no_se_versiona():
+def test_el_ultimo_estado_de_subagent_stop_no_se_versiona():
     """5: `.claude/.progress-last-subagent` no casaba con `.claude/.progress-last.*` (exige un punto)."""
     r = subprocess.run(['git', 'check-ignore', '-q', '.claude/.progress-last-subagent'], cwd=ROOT)
     assert r.returncode == 0
 
 
-def test_fix2_6_un_prompt_de_varios_mib_lleno_de_secretos_se_captura_rapido_y_redactado(tmp_path):
+def test_un_prompt_de_varios_mib_lleno_de_secretos_se_captura_rapido_y_redactado(tmp_path):
     """6: la captura redactaba el prompt ENTERO antes de recortarlo a 4.000 caracteres (2 MiB → 8,4 s;
     más de ~5 MiB superaba el `timeout: 5` del hook). Ahora redacta una ventana algo mayor que lo que
     guarda; ningún secreto queda visible, tampoco el que cruza el corte."""
@@ -251,10 +252,12 @@ def test_fix2_6_un_prompt_de_varios_mib_lleno_de_secretos_se_captura_rapido_y_re
     texto = (project / '.claude/session-prompts-secretos.log').read_text(encoding='utf-8')
     registro = json.loads(texto.splitlines()[-1])
     assert 'hunter2' not in texto and 'A1b2A1b2' not in texto and 'ghp_A' not in texto
-    assert registro['prompt'].endswith('[recortado]') and len(registro['prompt']) <= 4000 + 20
+    assert 'prompt' not in registro                                   # T-13: el texto no llega al disco
+    en_memoria = jp._texto_capturable(prompt)                         # lo que se extrae, solo en memoria
+    assert en_memoria.endswith('[recortado]') and len(en_memoria) <= 4000 + 20 and 'hunter2' not in en_memoria
 
 
-def test_fix2_9_observability_nombra_la_captura_real():
+def test_observability_nombra_la_captura_real():
     for rel in ('docs/observability.md', 'docs/en/observability.md'):
         fila = next(l for l in (ROOT / rel).read_text(encoding='utf-8').splitlines() if 'UserPromptSubmit` hook' in l
                     or 'hook `UserPromptSubmit`' in l)
@@ -276,8 +279,12 @@ def _pem(n):
 
 
 def _capturado(project, jp, sid, prompt):
+    """auditoria-astra T-13: el texto redactado y acotado vive solo en memoria (`_texto_capturable`); al disco
+    llega el registro mínimo, sin texto."""
     jp.capture(str(project), {'session_id': sid, 'prompt': prompt})
-    return json.loads((project / f'.claude/session-prompts-{sid}.log').read_text(encoding='utf-8').splitlines()[-1])['prompt']
+    registro = json.loads((project / f'.claude/session-prompts-{sid}.log').read_text(encoding='utf-8').splitlines()[-1])
+    assert set(registro) <= set(jp.CLAVES_REGISTRO), registro
+    return jp._texto_capturable(prompt)
 
 
 def _esperado_completo(jp, prompt):
@@ -286,7 +293,7 @@ def _esperado_completo(jp, prompt):
 
 
 @pytest.mark.parametrize('caso', ['seis_pem', 'bearer_en_el_borde', 'password_en_el_borde'])
-def test_fix3_1_la_ventana_que_encoge_no_deja_ver_un_secreto_cortado(tmp_path, caso):
+def test_la_ventana_que_encoge_no_deja_ver_un_secreto_cortado(tmp_path, caso):
     """1 (CWE-532): la ventana de redacción encoge al redactar (un PEM de ~3,3 KiB queda en 19
     caracteres) y un secreto cortado en su borde acababa dentro de los 4.000 guardados sin redactar.
     El resultado es el mismo que redactar el turno entero y cortar a 4.000."""
@@ -310,17 +317,17 @@ def test_fix3_1_la_ventana_que_encoge_no_deja_ver_un_secreto_cortado(tmp_path, c
     assert guardado == _esperado_completo(jp, prompt)
 
 
-def test_fix3_7_un_turno_de_31_mib_se_captura_recortado(tmp_path):
+def test_un_turno_de_31_mib_se_captura_recortado(tmp_path):
     """7: el tope de lectura de 32 MiB no tenía test (bajarlo a 2 MiB devolvía el B4 de fix1)."""
     project, _ = _project(tmp_path)
     payload = json.dumps({'session_id': 'enorme', 'prompt': 'decidimos ' + 'y' * (31 * 1024 * 1024)}).encode()
     result = _captura_directa(project, payload)
     assert (result.returncode, result.stdout, result.stderr) == (0, b'', b'')
     registro = json.loads((project / '.claude/session-prompts-enorme.log').read_text(encoding='utf-8').splitlines()[-1])
-    assert registro['prompt'].startswith('decidimos y') and registro['prompt'].endswith('[recortado]')
+    assert registro['decisiones'][0].startswith('decidimos y') and 'prompt' not in registro   # T-13: solo lo extraído
 
 
-def test_fix3_1_pem_largo_sin_end_en_la_ventana_no_deja_ver_el_begin(tmp_path):
+def test_pem_largo_sin_end_en_la_ventana_no_deja_ver_el_begin(tmp_path):
     """1 (verificación del orquestador): un PEM de más de ~17 KB cuyo END queda fuera de la ventana no
     encoge al redactar; lo guardado mostraba `-----BEGIN PRIVATE KEY-----` y ~1.000 caracteres del
     cuerpo. Un BEGIN sin su END en lo guardado se sustituye, hasta el final, por el marcador."""

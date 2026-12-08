@@ -124,6 +124,54 @@ adding the instruction to pass the kit line to every dispatch. The plan asked fo
 wider margin and it fell from 6,158 to 6,051; the deviation is recorded in the
 initiative ledger.
 
+Later change (initiative [plugin-audit-2](../roadmap/2026-11-10-plugin-audit-2/tasks.md), same size method):
+`agents/implementer.md` becomes 29,280 characters (+330: it gives the
+`skills/<x>/SKILL.md` path of every skill it orders to invoke, T-02) and the quick-path
+saving 6,012 (−39: `dev-cycle` names a single implementer, T-04).
+With the bundled backends retired (T-09/T-10), `commands/doctor.md` becomes 5,807 (+107: it cites the
+add-a-backend guide) and `doctor-reference.md` 11,719 (−410: without the retired backend table, with the row per declared backend).
+Removing the leftovers (T-41 fix1) takes `doctor-reference.md` to 11,725 (+6: it describes the generic missing-adapter message).
+Retiring the `knowledge-find.py` FTS5 index (T-28) takes `doctor-reference.md` to 11,712 (−13: the memory block no longer checks it).
+Retiring live case capture (T-32) takes `doctor-reference.md` to 10,752 (−960: no case-store count; a retired capability only warns).
+
+## Reads that become on demand (plugin-audit-2, phase 3)
+
+Same size method: UTF-8 characters with LF measured with `context-footprint.py`
+(tokens = characters/4, no tokenizer); not observed or billed usage. No gate
+disappears: the moved text stays in its single source and is opened when needed.
+
+| What changes | Before | After |
+|---|---|---|
+| TDD in the subagent brief: hard law, `RED:` format and what is not TDD (T-12). | implementer 29,280 + brief 7,271 + skill 10,111 = 46,662. | 29,268 + 7,398 = 36,666 (−9,996). The «TDD» section gains 127. The `tdd` skill (10,304) is opened only when in doubt. |
+| What the `reviewer` reads: the reviewer table and the grading move to `adversarial-review/references/lentes.md` (T-13). | `SKILL.md` 18,104. | `lentes.md` 3,012 (−15,092 per read). `SKILL.md` stays at 16,471 and `agents/reviewer.md` gains 184 (8,833). In fix1, citing the phase view brings `agents/reviewer.md` to 9,062 characters. |
+| Ledger brake: `ledger-lint` warns at 60,000 bytes (`--umbral-bytes N`) and names `ledger-archive.py` (T-14). | Warning at 183,500 bytes. | Warning at 60,000. |
+| Lens A receives `task-brief.py <folder> --fase <N>` (T-14). | Whole ledger: 100,414 (4-phase test) and 189,819 (plugin-audit-2 ledger). | 25,253 (−75 %) and 21,232 for phase 3 (−89 %). Below the threshold, the whole ledger. |
+| «ORQUESTA agentes» header and role map only in exported commands that dispatch a role (T-21). | 15 commands per runtime with the header. | 5 keep it. The other 10 lose 696 (Codex) and 658 (OpenCode) characters: −6,960 and −6,580. |
+| `SessionStart` block in Claude Code: only the index header, because Claude already shows its native skill listing (T-20). | 3,378-character index. | 331-character header (−3,047 per start and compaction). Codex (3,349) and OpenCode (3,499) unchanged. |
+| «Alcance y activación» paragraphs that copied the old description into the body (T-15). | 25 paragraphs. Full entry report: 509,586. | 495,189 (−14,397): 19 deleted and 2 reduced to their guardrail. |
+| The 2 reduced paragraphs and the 4 that stay (T-15). | — | `commands/doctor.md` 5,245 (no network except opt-in capabilities). `agents/reviewer.md` 8,200 (a direct request goes to the skill). `evaluator`, `knowledge-services`, `project-extensions` and the `plugin-panel` reference keep theirs. |
+| `/dev-cycle` Phase 6 and transition table move to `agent-kits/dev-cycle/references/phase6-close.md` (T-16). | `commands/dev-cycle.md` 28,499. | 22,662 (−5,837). The reference, 7,088, is opened in Phase 6. |
+| T-16 fix1: one reading condition and short sentences in the core. | 22,599 (after T-17). | 22,639 (+40). The ritual is read only in Phase 6. The transition table, at every artefact gate. |
+| One kit recipe per agent and command, defining all its variables (T-17). | 33 recipes in 18 pieces. `reviewer` and `/retro` used `$SHAREDKIT` without a recipe. | 20 recipes, one per piece: −5,483 across agents and commands. That is −6,390 of repeated recipes and +907 for the two missing ones. `agents/implementer.md` goes from 29,077 to 28,268. |
+| T-17 fix1: 11 pieces warn that variables do not survive between Bash calls. | −5,483. | −4,817 (+666 for the warning). |
+| Fragments only when they apply (T-18). The constitution and the memory query fit in one line per agent. | `capability-check.md` 5,597. Writing agents also opened `constitution-check.md` and `knowledge-check.md`. | A 1,975 core (−3,622 per read). The detail, 3,417, is opened with own pieces or `--stack`. Without hits, 1,462 + 4,000 are not opened. `agents/implementer.md` goes to 28,208. |
+| Implementer core, with the classic flow in `agent-kits/implementer/references/classic-flow.md` (T-19). Duplicated rules stay once. | `agents/implementer.md` 28,208. | 16,263 (−11,945 per subagent). The reference, 7,330, is read only without a brief. |
+| This repository's rules leave the generic agents (T-22). E2/E3 move to `custom-agents-repo.md` and no-UI QA to `agent-kits/qa/references/sin-ui.md`. | planner 21,522, implementer 16,263 and qa 19,211. | 20,212, 15,642 and 17,620 (−3,522). The no-UI reference, 2,247, is read only with the marker. After the B2 batch fix1, implementer 15,656 (−3,508 across the three) and the `capability-check.md` core 1,979: it names `project-pieces.py` to decide whether to open the detail. |
+
+T-14 introduced per-phase reading for Lens A. Its fix3 brought
+`skills/adversarial-review/SKILL.md` to 17,046 characters. With T-40's task
+handoffs, `context-footprint.py` now measures 17,691 characters for that skill,
+29,077 for `agents/implementer.md`, 28,499 for `commands/dev-cycle.md`, and
+7,135 for `skills/quick-implement/SKILL.md`. The estimated quick-path saving
+is 6,157 tokens. After T-15, the skill is at 16,949 characters and
+`skills/quick-implement/SKILL.md` at 6,224. The quick-path saving rises to
+6,385 tokens; with T-16, to 7,844; with T-17, to 7,860. With both fix1s it is 7,850; with the T-42 fix1 (Phase 1 and Phase 6 of `/dev-cycle`
+name `roadmap-sync.py gate` and `--cerrar`), 7,810. With its fix2 (the transition table is read at every artefact gate) it is 7,800. With the B2 batch fix1 (`/dev-cycle` says
+TDD and coverage arrive in the brief and that without `subagentes` it dispatches the implementer without a brief), 7,778. With T-34 (the light ledger declares `flujo: rapido` and the retro is optional on the fast path), 7,714. With T-33 (the lite profile becomes a preset of `subagentes` described in `phase3-subagents.md`), 7,764.
+With auditoria-astra T-14's structured review record and its fix1 (the record keeps the `review-lens-select` selection), `skills/adversarial-review/SKILL.md` was at 17,259 characters. With auditoria-astra T-02 (`verdict limpio` requires that record and names the `review_record_missing` and `review_indeterminate` rejections), it is at 17,431; the quick-path saving does not change.
+
+With auditoria-astra T-10, every recipe consults the injected `SHAREDKIT` line before the `find` through the single preamble in `agent-kits/shared/kit-resolution.md` (3,371 characters, read only to write or review a recipe). The check adds 65 characters per recipe to the 33 pieces that lacked it and removes 41 from the 10 agents and `capability-check.md`, which move to the same short form. Six recipes repeated within one skill or reference are merged and the kit README cites the fragment instead of copying it: the 33 pieces shrink by 51 characters in total (+244 in entry files, −295 in references). `commands/doctor.md` stands at 5,310, `skills/adversarial-review/SKILL.md` at 17,103, `agents/implementer.md` at 15,615 and the `capability-check.md` core at 1,938; the quick-path saving moves to 7,710.
+
 ## Tool results and handoffs
 
 Keep full logs and exit codes while showing concise summaries and relevant

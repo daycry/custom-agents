@@ -361,9 +361,9 @@ def _state(tmp_path, marcadores):
     (d / "usage-state.json").write_text(json.dumps(marcadores), encoding="utf-8")
 
 
-def test_ca01_en_curso_marcador_abierto_gana_con_las_dos_formas_de_clave(tmp_path):
+def test_en_curso_marcador_abierto_gana_con_las_dos_formas_de_clave(tmp_path):
     root = _activas_n(tmp_path, ["a", "b", "c", "training-data-services"])
-    for clave in ("training-data-services/F1-F3", "docs/roadmap/2026-09-16-training-data-services/T-06"):
+    for clave in ("training-data-services/F1-F3", "docs/roadmap/2026-01-16-training-data-services/T-06"):
         _state(tmp_path, {clave: {"inicio": "2026-09-29T10:00:00Z"}})
         code, out, _ = run("active", "--root", str(root), "--json")
         d = json.loads(out)
@@ -371,7 +371,7 @@ def test_ca01_en_curso_marcador_abierto_gana_con_las_dos_formas_de_clave(tmp_pat
         assert d["iniciativa_en_curso"] == "training-data-services", (clave, d.get("iniciativa_en_curso"))
 
 
-def test_ca02_en_curso_sin_marcador_usa_el_tasks_md_mas_reciente(tmp_path):
+def test_en_curso_sin_marcador_usa_el_tasks_md_mas_reciente(tmp_path):
     import os
     root = _activas_n(tmp_path, ["a", "b", "c"])
     for i, s in enumerate(("a", "b", "c")):
@@ -412,7 +412,7 @@ def test_en_curso_usage_state_ausente_o_corrupto_cae_al_mas_reciente(tmp_path, c
     assert code == 0 and json.loads(out)["iniciativa_en_curso"] == "a"
 
 
-def test_ca03_una_sola_activa_salida_json_identica_sin_iniciativa_en_curso(tmp_path):
+def test_una_sola_activa_salida_json_identica_sin_iniciativa_en_curso(tmp_path):
     root = _activas_n(tmp_path, ["a"])
     _state(tmp_path, {"a/F1": {"inicio": "2026-09-29T10:00:00Z"}})
     code, out, _ = run("active", "--root", str(root), "--json")
@@ -446,7 +446,7 @@ def test_en_curso_helpers_directos(tmp_path):
 AL_100_ACTIVA = COMPLETADO.replace("estado: completado", "estado: en-progreso", 1)
 
 
-def test_h48_session_compacta_las_iniciativas_al_100(tmp_path):
+def test_session_compacta_las_iniciativas_al_100(tmp_path):
     ledger(tmp_path, "2026-09-01-cerrable", AL_100_ACTIVA)
     ledger(tmp_path, "2026-09-03-otra-cerrable", AL_100_ACTIVA)
     ledger(tmp_path, "2026-09-02-demo", DOS_FASES)
@@ -460,7 +460,7 @@ def test_h48_session_compacta_las_iniciativas_al_100(tmp_path):
     assert lines[-1].startswith("Ledger canónico: docs/roadmap/2026-09-02-demo/tasks.md")
 
 
-def test_h48_session_sin_linea_opaca_de_revisiones(tmp_path):
+def test_session_sin_linea_opaca_de_revisiones(tmp_path):
     ledger(tmp_path, "2026-09-02-demo", DOS_FASES)
     ledger(tmp_path, "2026-09-04-otra", DOS_FASES.replace("tasks: demo", "tasks: otra"))
     code, out, _ = run("session", "--root", str(tmp_path))
@@ -471,7 +471,7 @@ def test_h48_session_sin_linea_opaca_de_revisiones(tmp_path):
 
 # ------------------------------------------------- revisión intento 1 (fase 2): B4, B5
 
-def test_fix1_b4_ledger_canonico_es_la_pendiente_aunque_la_de_100_sea_mas_reciente(tmp_path):
+def test_ledger_canonico_es_la_pendiente_aunque_la_de_100_sea_mas_reciente(tmp_path):
     import os
     cerrable = ledger(tmp_path, "2026-09-05-cerrable", AL_100_ACTIVA)
     demo = ledger(tmp_path, "2026-09-02-demo", DOS_FASES)
@@ -482,7 +482,7 @@ def test_fix1_b4_ledger_canonico_es_la_pendiente_aunque_la_de_100_sea_mas_recien
     assert out.strip().splitlines()[-1].startswith("Ledger canónico: docs/roadmap/2026-09-02-demo/tasks.md")
 
 
-def test_fix1_b5_revisiones_omitidas_por_ledger_grande_se_dicen(tmp_path):
+def test_revisiones_omitidas_por_ledger_grande_se_dicen(tmp_path):
     p = ledger(tmp_path, "2026-09-02-demo", DOS_FASES)
     p.write_text(DOS_FASES + ("relleno " * 60 + "\n") * 700, encoding="utf-8")
     code, out, _ = run("session", "--root", str(tmp_path))
@@ -492,7 +492,7 @@ def test_fix1_b5_revisiones_omitidas_por_ledger_grande_se_dicen(tmp_path):
 
 # ---------------------------------------- H-28 (auditoría 2026-11-09, T-13): una pasada
 
-def test_h28_estado_ledger_coincide_con_parse_ledger_en_los_ledgers_del_repo():
+def test_estado_ledger_coincide_con_parse_ledger_en_los_ledgers_del_repo():
     """La lectura de cabecera del arranque usa `estado_ledger` (sin trocear tareas): mismo estado
     que `parse_ledger` en cada ledger del repo, entero y en el prefijo de 16 KiB."""
     roadmap = HERE.parents[1] / "docs" / "roadmap"
@@ -508,7 +508,7 @@ def test_h28_estado_ledger_coincide_con_parse_ledger_en_los_ledgers_del_repo():
     assert vistos >= 10
 
 
-def test_h28_lector_una_vez_sirve_prefijos_y_lectura_entera_como_local_read(tmp_path):
+def test_lector_una_vez_sirve_prefijos_y_lectura_entera_como_local_read(tmp_path):
     """`_LectorUnaVez` abre el ledger una vez y devuelve lo mismo que `local-read.read_text`."""
     reader = pr._load_module("t_local_read", "local-read.py")
     ledger = tmp_path / "docs" / "roadmap" / "2026-01-01-x" / "tasks.md"
@@ -530,3 +530,73 @@ def test_h28_lector_una_vez_sirve_prefijos_y_lectura_entera_como_local_read(tmp_
     finally:
         reader.read_bytes = original
     assert len(abiertos) == 1, abiertos
+
+
+# ------------------------------------------------------------------ T-42 (plugin-audit-2): roadmap al día
+
+CAL_T42 = ("# CALIBRATION\n\n| Fecha | Iniciativa | Desv. producción | Desv. tokens | tokens/hora (medido) | "
+           "Causa principal | Ajuste sugerido |\n|---|---|---|---|---|---|---|\n"
+           "| 2026-09-09 | con-retro | −1 % | −1 % | 1 | causa | ajuste |\n")
+
+
+def _ficheros(root):
+    return {p: p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def test_pendiente_de_cierre_excluye_las_que_tienen_retro(tmp_path):
+    ledger(tmp_path, "2026-09-01-con-retro", AL_100_ACTIVA)
+    (tmp_path / "docs" / "roadmap" / "2026-09-01-con-retro" / "retro.md").write_text(
+        "# Retro — con-retro\n\nCausas reales.\n", encoding="utf-8")
+    (tmp_path / "docs" / "roadmap" / "CALIBRATION.md").write_text(CAL_T42, encoding="utf-8")
+    ledger(tmp_path, "2026-09-03-sin-retro", AL_100_ACTIVA)
+    ledger(tmp_path, "2026-09-02-demo", DOS_FASES)
+    code, out, _ = run("session", "--root", str(tmp_path))
+    assert code == 0
+    assert "/retro con-retro" not in out
+    assert "1 al 100 % pendientes de cierre: /retro sin-retro" in out.splitlines()
+    # fix1 (gap 2): con la retro hecha falta el cierre (`--cerrar`), no /retro; fix2 (gap 2 c): carpeta exacta
+    assert "1 al 100 % con retro hecha — falta el cierre: roadmap-sync.py docs/roadmap/2026-09-01-con-retro --cerrar" \
+        in out.splitlines()
+
+
+def test_session_avisa_del_desfase_sin_escribir(tmp_path):
+    # fix1 (gap 2): un ledger al 100 % sin cerrar ya no es desfase; uno en `borrador` con tareas empezadas, sí.
+    ledger(tmp_path, "2026-09-01-cerrable", AL_100_ACTIVA.replace("estado: en-progreso", "estado: borrador", 1))
+    ledger(tmp_path, "2026-09-02-demo", DOS_FASES)
+    antes = _ficheros(tmp_path)
+    code, out, _ = run("session", "--root", str(tmp_path))
+    assert code == 0
+    assert any(l.startswith("Roadmap desfasado:") and "roadmap-sync.py docs/roadmap" in l for l in out.splitlines())
+    assert out.strip().splitlines()[-1].startswith("Ledger canónico:")
+    assert _ficheros(tmp_path) == antes, "el hook de SessionStart solo avisa: no escribe"
+
+
+def test_session_reutiliza_el_veredicto_de_retro_del_informe(tmp_path, monkeypatch, capsys):
+    """Gap 15: el bloque de sesión no vuelve a ejecutar `retro-gate.py` por iniciativa: usa las retros abiertas
+    que ya calculó la comprobación (`retro_abiertas`)."""
+    ledger(tmp_path, "2026-09-01-con-retro", AL_100_ACTIVA)
+    (tmp_path / "docs" / "roadmap" / "2026-09-01-con-retro" / "retro.md").write_text(
+        "# Retro — con-retro\n\nCausas reales.\n", encoding="utf-8")
+    (tmp_path / "docs" / "roadmap" / "CALIBRATION.md").write_text(CAL_T42, encoding="utf-8")
+    ledger(tmp_path, "2026-09-02-demo", DOS_FASES)
+    real = pr._load_module
+
+    def sin_retro_gate(name, filename):
+        if filename == "retro-gate.py":
+            raise AssertionError("retro-gate.py se volvió a cargar desde el bloque de sesión")
+        return real(name, filename)
+
+    monkeypatch.setattr(pr, "_load_module", sin_retro_gate)
+    assert pr.main(["session", "--root", str(tmp_path)], in_process=True) == 0
+    out = capsys.readouterr().out
+    assert "falta el cierre: roadmap-sync.py docs/roadmap/2026-09-01-con-retro --cerrar" in out
+
+
+def test_session_degrada_por_plazo_sin_romper_el_bloque(tmp_path, monkeypatch, capsys):
+    ledger(tmp_path, "2026-09-02-demo", DOS_FASES)
+    ledger(tmp_path, "2026-09-03-rancio", AL_100_ACTIVA.replace("estado: en-progreso", "estado: borrador", 1))
+    monkeypatch.setattr(pr, "PLAZO_COMPROBACION", 0.0)
+    assert pr.main(["session", "--root", str(tmp_path)], in_process=True) == 0
+    lineas = capsys.readouterr().out.strip().splitlines()
+    assert "Roadmap: comprobación de desfases omitida por plazo — roadmap-sync.py docs/roadmap --check" in lineas
+    assert lineas[-1].startswith("Ledger canónico:")

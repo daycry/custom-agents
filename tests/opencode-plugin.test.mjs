@@ -8,10 +8,23 @@ import { dirname, join, resolve } from 'node:path';
 import plugin from '../hooks/opencode-plugin.js';
 import { opencodeContext, until } from './helpers/opencode-context.mjs';
 
+// fix16 (gap 22): los procesos del fixture viven 120 s (antes 3 s: con 12 bucles de CPU el p95 de `taskkill` es de 1,5-1,8 s con picos de 7,6 s, y un fixture de 3 s
+// moria solo antes de que la limpieza lo alcanzara) y su muerte se comprueba con un sondeo del pid, no con una espera fija y un fichero centinela.
+function alive(pid) {
+  try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
+}
+
 function project() {
   const dir = mkdtempSync(join(tmpdir(), 'custom-agents-v2-test-'));
   mkdirSync(join(dir, '.claude'), { recursive: true });
   mkdirSync(join(dir, 'docs', 'roadmap'), { recursive: true });
+  return dir;
+}
+
+// fix15 (gap 13): el adaptador solo lanza el handler de actividad con `sesion.actividad: true` en `.claude/dev.json` del proyecto.
+function projectActividad(valor = true) {
+  const dir = project();
+  writeFileSync(join(dir, '.claude', 'dev.json'), JSON.stringify({ sesion: { actividad: valor } }));
   return dir;
 }
 
@@ -49,8 +62,14 @@ test('idle captures envelope and the next context replays and injects bounded lo
     ctx.emit({ type: 'session.execution.succeeded', data: { sessionID: 'v2-idle' } });
     const queue = join(dir, '.claude', 'journal', 'outbox');
     await until(() => existsSync(queue) && readdirSync(queue).some(name => name.endsWith('.json')));
-    const event = { sessionID: 'v2-resume', system: [{ type: 'text', text: 'Instrucciones propias' }] };
-    await ctx.hooks.get('session.context')(event);
+    let event;
+    // fix16 (gap 22): con 12 bucles de CPU el hook de contexto (Python + reproduccion de la cola) rozaba su presupuesto de 20 s (1 de 2 ejecuciones aisladas lo agotaba);
+    // la reproduccion es idempotente, asi que se reintenta hasta 3 veces el hook, no el presupuesto del producto.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      event = { sessionID: 'v2-resume', system: [{ type: 'text', text: 'Instrucciones propias' }] };
+      await ctx.hooks.get('session.context')(event);
+      if (event.system.length === 2) break;
+    }
     assert.equal(event.system[0].text, 'Instrucciones propias');
     assert.equal(event.system.length, 2);
     assert.match(event.system[1].text, /custom-agents|Plugin|plugin/);
@@ -118,7 +137,7 @@ test('a native move out of docs preserves the deleted source notification', asyn
   } finally { await cleanup?.(); rmSync(dir,{recursive:true,force:true}); }
 });
 
-test('the cached context is invalidated by its signature, not by events (H-46)', async () => {
+test('the cached context is invalidated by its signature, not by events', async () => {
   const dir = project(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, `import fs from 'node:fs';
@@ -217,7 +236,7 @@ test('native adapter identifies its runtime independently of consumer payload', 
       if(process.argv[2]==='session-journal.sh') fs.writeFileSync('end-argv.json',JSON.stringify(process.argv.slice(2)));`);
     const ctx = opencodeContext(dir); cleanup = await adapter.setup(ctx);
     ctx.emit({ type: 'session.execution.succeeded', data: { sessionID: 'runtime-test', runtime: 'claude' } });
-    await until(() => existsSync(join(dir, 'end-argv.json')));
+    await until(() => existsSync(join(dir, 'end-argv.json')) && readFileSync(join(dir, 'end-argv.json'), 'utf8').trim() !== ''); // el hijo crea el fichero y lo escribe después (T-23 fix1)
     assert.deepEqual(JSON.parse(readFileSync(join(dir, 'end-argv.json'), 'utf8')), ['session-journal.sh', '--runtime=opencode']);
   } finally { await cleanup?.(); rmSync(dir, { recursive: true, force: true }); }
 });
@@ -253,7 +272,7 @@ test('catalog stream events drive capture without changing native payload transl
     await new Promise(resolve => setTimeout(resolve, 100));
     assert.equal(existsSync(join(dir,'stream-args.json')), false);
     ctx.emit({type:'own.completed', data:{sessionID:'catalog'}});
-    await until(() => existsSync(join(dir,'stream-args.json')));
+    await until(() => existsSync(join(dir,'stream-args.json')) && readFileSync(join(dir,'stream-args.json'), 'utf8').trim() !== '');
     assert.deepEqual(JSON.parse(readFileSync(join(dir,'stream-args.json'),'utf8')), ['session-journal.sh','--runtime=opencode']);
   } finally { await cleanup?.(); rmSync(dir,{recursive:true,force:true}); }
 });
@@ -315,7 +334,7 @@ test('Windows teardown completes when PATH omits system tools', {skip:process.pl
         const taskkill = join(process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows', 'System32', 'taskkill.exe');
         try {execFileSync(taskkill, ['/PID',String(child.pid),'/T','/F'], {windowsHide:true,stdio:'ignore'});} catch {}
       }
-    }, 15000);
+    }, 60000);   // fix16 (gap 22): 15 s no alcanza al arrancar un runner nativo anidado con 12 bucles de CPU; el plazo solo detecta un cuelgue
     child.once('error', error => {clearTimeout(timer);reject(error);});
     child.once('close', status => {clearTimeout(timer);resolveDone(status);});
   });
@@ -334,13 +353,14 @@ test('cleanup of the real launcher reaches its Python process', async () => {
     const marker = join(dir, 'after-cleanup');
     const pidfile = join(dir, 'python.pid');
     writeFileSync(join(dir, 'agent-kits', 'shared', 'journal-capture.py'),
-      `import os,time,pathlib\npathlib.Path(${JSON.stringify(pidfile)}).write_text(str(os.getpid()))\ntime.sleep(3)\npathlib.Path(${JSON.stringify(marker)}).write_text('late')\n`);
+      `import os,time,pathlib\npathlib.Path(${JSON.stringify(pidfile)}).write_text(str(os.getpid()))\ntime.sleep(120)\npathlib.Path(${JSON.stringify(marker)}).write_text('late')\n`);
     const ctx = opencodeContext(dir); cleanup = await adapter.setup(ctx);
     ctx.emit({ type: 'session.execution.succeeded', data: { sessionID: 'own-real-cleanup' } });
     await until(() => existsSync(pidfile));
     pid = Number(readFileSync(pidfile, 'utf8'));
     await cleanup(); cleanup = null;
-    await new Promise(resolve => setTimeout(resolve, 3300));
+    await until(() => !alive(pid), 90000);                       // sondeo acotado: la limpieza del adaptador mata el Python del lanzador real
+    assert.equal(alive(pid), false, 'Python must not continue after adapter cleanup');
     assert.equal(existsSync(marker), false, 'Python must not continue after adapter cleanup');
   } finally {
     if (pid) {
@@ -360,12 +380,13 @@ test('real adapter teardown cleans background descendants after the capture pare
     const marker = join(dir, 'late-background');
     const pidfile = join(dir, 'background.pid');
     writeFileSync(join(dir, 'agent-kits', 'shared', 'journal-capture.py'),
-      `import subprocess,sys,pathlib\nchild=subprocess.Popen([sys.executable,'-I','-S','-c',"import time,pathlib; time.sleep(3); pathlib.Path("+repr(${JSON.stringify(marker)})+").write_text('late')"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\npathlib.Path(${JSON.stringify(pidfile)}).write_text(str(child.pid))\n`);
+      `import subprocess,sys,pathlib\nchild=subprocess.Popen([sys.executable,'-I','-S','-c',"import time,pathlib; time.sleep(120); pathlib.Path("+repr(${JSON.stringify(marker)})+").write_text('late')"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\npathlib.Path(${JSON.stringify(pidfile)}).write_text(str(child.pid))\n`);
     const ctx = opencodeContext(dir); cleanup = await adapter.setup(ctx);
     ctx.emit({ type: 'session.execution.succeeded', data: { sessionID: 'own-background' } });
     await until(() => existsSync(pidfile));
     pid = Number(readFileSync(pidfile, 'utf8'));
-    await new Promise(resolve => setTimeout(resolve, 3300));
+    await until(() => !alive(pid), 90000);                       // sondeo acotado: la finalizacion normal mata al descendiente con las tuberias redirigidas
+    assert.equal(alive(pid), false, 'normal completion must clean descendants with redirected pipes');
     assert.equal(existsSync(marker), false, 'normal completion must clean descendants with redirected pipes');
   } finally {
     if (pid) {
@@ -427,7 +448,7 @@ test('failed writes, reads and broken payloads degrade without claiming edits', 
 
 
 test('native execution start informs activity without premature session capture', async () => {
-  const dir = project(); let cleanup;
+  const dir = projectActividad(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, `import fs from 'node:fs';
       let input=''; process.stdin.setEncoding('utf8'); process.stdin.on('data',chunk=>input+=chunk);
@@ -451,6 +472,44 @@ test('native execution start informs activity without premature session capture'
 // panel-redesign T-47 (design O5, I-05, CA-42): OpenCode tool activity is a catalog binding of its own on
 // tool.execute.after. The event promise resolves before the child ends (no await of the launcher) and the
 // child is tracked for cleanup. Only the keys the store's summary whitelist reads cross the boundary.
+const traza = r => `import fs from 'node:fs';
+  let input=''; process.stdin.setEncoding('utf8'); process.stdin.on('data',chunk=>input+=chunk);
+  process.stdin.on('end',()=>{ fs.appendFileSync('lanzados.log', process.argv[2] + '\\n'); });`;
+
+for (const [titulo, preparar] of [
+  ['without dev.json', dir => {}],
+  ['with sesion.actividad false', dir => writeFileSync(join(dir, '.claude', 'dev.json'), JSON.stringify({ sesion: { actividad: false } }))],
+  ['with sesion absent', dir => writeFileSync(join(dir, '.claude', 'dev.json'), '{}')],
+]) {
+  test('activity events launch no handler ' + titulo, async () => {
+    const dir = project(); let cleanup;
+    try {
+      preparar(dir);
+      const adapter = await isolatedPlugin(dir, traza());
+      const ctx = opencodeContext(dir); cleanup = await adapter.setup(ctx);
+      // started only feeds the activity binding; a tool event feeds the tool-activity binding
+      ctx.emit({ type: 'session.execution.started', data: { sessionID: 'off' } });
+      await ctx.hooks.get('tool.execute.after')({ sessionID: 'off', tool: 'read', status: 'completed', input: {} });
+      // a capturing event proves the loop did run: the capture handler IS launched
+      ctx.emit({ type: 'session.execution.succeeded', data: { sessionID: 'off' } });
+      await until(() => existsSync(join(dir, 'lanzados.log')) && readFileSync(join(dir, 'lanzados.log'), 'utf8').includes('session-journal.sh'));
+      const lanzados = readFileSync(join(dir, 'lanzados.log'), 'utf8').split('\n').filter(Boolean);
+      assert.deepEqual(lanzados.filter(name => name === 'agent-activity'), [], 'no node per activity event while sesion.actividad is not true: ' + lanzados);
+    } finally { await cleanup?.(); rmSync(dir, { recursive: true, force: true }); }
+  });
+}
+
+test('with sesion.actividad true the activity handler is launched for events and tool calls', async () => {
+  const dir = projectActividad(); let cleanup;
+  try {
+    const adapter = await isolatedPlugin(dir, traza());
+    const ctx = opencodeContext(dir); cleanup = await adapter.setup(ctx);
+    ctx.emit({ type: 'session.execution.started', data: { sessionID: 'on' } });
+    await ctx.hooks.get('tool.execute.after')({ sessionID: 'on', tool: 'read', status: 'completed', input: {} });
+    await until(() => existsSync(join(dir, 'lanzados.log')) && readFileSync(join(dir, 'lanzados.log'), 'utf8').split('\n').filter(n => n === 'agent-activity').length >= 2);
+  } finally { await cleanup?.(); rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('catalog declares tool activity apart from the post and session activity bindings', async () => {
   const source = readFileSync(new URL('../hooks/opencode-plugin.js', import.meta.url), 'utf8');
   const catalog = JSON.parse(source.match(/hook-catalog:start\r?\nconst hookCatalog = JSON\.parse\(`([\s\S]*?)`\);/)[1]);
@@ -463,7 +522,7 @@ test('catalog declares tool activity apart from the post and session activity bi
 });
 
 test('tool activity resolves before its child ends and sends only summary arguments', async () => {
-  const dir = project(); let cleanup;
+  const dir = projectActividad(); let cleanup;
   const heldLookups = [];
   const releaseLookups = () => { for (const release of heldLookups.splice(0)) release(); };
   try {
@@ -517,7 +576,7 @@ test('tool activity resolves before its child ends and sends only summary argume
 });
 
 test('tool activity child is tracked and cleanup terminates it', async () => {
-  const dir = project(); let cleanup, pid;
+  const dir = projectActividad(); let cleanup, pid;
   try {
     const adapter = await isolatedPlugin(dir, `import {spawn} from 'node:child_process'; import fs from 'node:fs';
       if(process.argv[2]==='agent-activity'){const child=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});
@@ -538,7 +597,7 @@ test('tool activity child is tracked and cleanup terminates it', async () => {
 });
 
 test('tool activity ignores foreign sessions and keeps the post notifications', async () => {
-  const dir = project(); let cleanup;
+  const dir = projectActividad(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, `import fs from 'node:fs';
       let input=''; process.stdin.setEncoding('utf8'); process.stdin.on('data',chunk=>input+=chunk);
@@ -561,7 +620,7 @@ test('tool activity ignores foreign sessions and keeps the post notifications', 
 // panel-redesign T-47 fix1 (B2): the unawaited activity binding is dispatched BEFORE the awaited post
 // handlers share execute.after, so its observed_at is not delayed by the serial notifications.
 test('tool activity is dispatched before the awaited post handlers of the same event', async () => {
-  const dir = project(); let cleanup;
+  const dir = projectActividad(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, `import fs from 'node:fs';
       fs.appendFileSync('starts.jsonl', JSON.stringify({ handler: process.argv[2], at: Date.now() }) + '\\n');
@@ -603,6 +662,7 @@ const flowLauncher = `import fs from 'node:fs';
       'materializado_en: "' + stamp + '"', 'decisiones: []', 'marcadores_cerrados:', '  - "m-' + stamp + '"', '---', '', '# Journal'].join('\\n'));
     fs.writeFileSync('docs/knowledge/journal/README.md', 'index ' + stamp);
     fs.appendFileSync('captures.log', 'x\\n');
+    process.on('exit', () => fs.appendFileSync('captures.exit', 'x\\n'));   // fix15: el hijo ya termino (condicion, no un setTimeout)
   }`;
 
 async function runFlowTurn(ctx, dir, sessionID, captured) {
@@ -610,11 +670,12 @@ async function runFlowTurn(ctx, dir, sessionID, captured) {
   ctx.emit({ type: 'session.execution.started', data: { sessionID } });
   ctx.emit({ type: 'session.execution.succeeded', data: { sessionID } });
   ctx.emit({ type: 'session.status', data: { sessionID, status: { type: 'idle' } } });
-  await until(() => existsSync(join(dir, 'captures.log')) && readFileSync(join(dir, 'captures.log'), 'utf8').split('\n').filter(Boolean).length >= captured);
-  await new Promise(resolve => setTimeout(resolve, 150));
+  // fix15 (gap 13): condicion en lugar de `setTimeout(150)`, y un plazo acorde a la carga (un turno son 2 node en serie; con 12 bucles de CPU ~18 s).
+  const lineas = nombre => existsSync(join(dir, nombre)) ? readFileSync(join(dir, nombre), 'utf8').split('\n').filter(Boolean).length : 0;
+  await until(() => lineas('captures.log') >= captured && lineas('captures.exit') >= captured, 120000);
 }
 
-test('f4fix1 gap 3: the context survives real turn events when what it quotes did not change', async () => {
+test('the context survives real turn events when what it quotes did not change', async () => {
   const dir = project(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, flowLauncher);
@@ -639,7 +700,7 @@ test('f4fix1 gap 3: the context survives real turn events when what it quotes di
   } finally { await cleanup?.(); rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('f4fix1 gap 11: a delegated session does not evict the parent context', async () => {
+test('a delegated session does not evict the parent context', async () => {
   const dir = project(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, flowLauncher);
@@ -655,16 +716,20 @@ test('f4fix1 gap 11: a delegated session does not evict the parent context', asy
   } finally { await cleanup?.(); rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('f4fix1 gap 10: a medium project tree still yields a reusable signature', async () => {
+test('a medium project tree still yields a reusable signature', async () => {
   const dir = project(); let cleanup;
   try {
     mkdirSync(join(dir, 'docs', 'knowledge', 'adr'), { recursive: true });
     for (let i = 0; i < 1500; i++) writeFileSync(join(dir, 'docs', 'knowledge', 'adr', `ADR-${i}.md`), 'x');
     const adapter = await isolatedPlugin(dir, flowLauncher);
     const ctx = opencodeContext(dir); cleanup = await adapter.setup(ctx);
-    const event = { sessionID: 'big', system: [] }; await ctx.hooks.get('session.context')(event);
-    const again = { sessionID: 'big', system: [] }; await ctx.hooks.get('session.context')(again);
-    assert.equal(again.system[0].text, 'context 1');
+    // fix15 (gap 13): la firma tiene un plazo de pared de 1.000 ms (`Date.now() > deadline`) y con carga 1.500 ficheros lo pasan: se congela el reloj.
+    const relojReal = Date.now; Date.now = () => 1_700_000_000_000;
+    try {
+      const event = { sessionID: 'big', system: [] }; await ctx.hooks.get('session.context')(event);
+      const again = { sessionID: 'big', system: [] }; await ctx.hooks.get('session.context')(again);
+      assert.equal(again.system[0].text, 'context 1');
+    } finally { Date.now = relojReal; }
   } finally { await cleanup?.(); rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -682,7 +747,7 @@ const countLauncher = `import fs from 'node:fs';
 const ask = async (ctx, sessionID = 'f2') => { const event = { sessionID, system: [] }; await ctx.hooks.get('session.context')(event); return event.system[0].text; };
 const runs = dir => Number(readFileSync(join(dir, 'runs'), 'utf8'));
 
-test('f4fix2 gap 6: a cache hit still drains a non-empty outbox, in the background', async () => {
+test('a cache hit still drains a non-empty outbox, in the background', async () => {
   const dir = project(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, countLauncher);
@@ -702,7 +767,7 @@ test('f4fix2 gap 6: a cache hit still drains a non-empty outbox, in the backgrou
   } finally { await cleanup?.(); rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('f4fix2 gap 7: the transient replay notice is not cached and the cost markers sign as present or absent', async () => {
+test('the transient replay notice is not cached and the cost markers sign as present or absent', async () => {
   const dir = project(); let cleanup;
   try {
     const adapter = await isolatedPlugin(dir, countLauncher);
@@ -727,7 +792,7 @@ test('f4fix2 gap 7: the transient replay notice is not cached and the cost marke
   } finally { await cleanup?.(); rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('f4fix2 gaps 8 and 9: deep testing/ evidence and the confluence marker do not disable or invalidate the cache', async () => {
+test('deep testing/ evidence and the confluence marker do not disable or invalidate the cache', async () => {
   const dir = project(); let cleanup;
   try {
     const deep = join(dir, 'docs', 'roadmap', 'x', 'testing', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i');

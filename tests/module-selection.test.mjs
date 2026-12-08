@@ -9,9 +9,8 @@ const api=()=>{assert.equal(typeof selection.resolveSelection,'function','module
 test('core omits optional integrations and editorial skills',()=>{
   const result=api().resolveSelection({profile:'core'})
   assert.ok(result.skills.includes('tdd'))
-  for(const name of ['jira-sync','confluence-publish','confluence-pull','voice-profile','relationship-planning'])
+  for(const name of ['jira-sync','confluence-publish','voice-profile','relationship-planning'])
     assert.ok(!result.skills.includes(name),name)
-  assert.ok(!result.commands.includes('confluence-pull'))
 })
 test('explicit modules close dependencies without modifying the source catalog',()=>{
   const first=api().resolveSelection({profile:'core',include:['content','jira']})

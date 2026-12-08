@@ -20,7 +20,7 @@ def api():
 def test_core_is_not_the_complete_catalog():
     result=api().resolve_selection(profile='core')
     assert 'tdd' in result['skills']
-    assert not set(result['skills']) & {'jira-sync','confluence-publish','confluence-pull','voice-profile'}
+    assert not set(result['skills']) & {'jira-sync','confluence-publish','voice-profile'}
 
 def test_memory_services_are_opt_in_without_removing_local_memory_roles():
     core=api().resolve_selection(profile='core')

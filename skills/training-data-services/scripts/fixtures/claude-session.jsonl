@@ -1,0 +1,8 @@
+{"type":"summary","summary":"resumen que no es un paso"}
+{"type":"user","timestamp":"2026-10-01T10:05:00Z","uuid":"u1","message":{"role":"user","content":"RAW-CONVERSATION implementa el parser"}}
+{"type":"assistant","timestamp":"2026-10-01T10:06:00Z","uuid":"a1","message":{"id":"m1","role":"assistant","content":[{"type":"thinking","thinking":"SECRET-REASONING primero miro el fichero"}]}}
+{"type":"assistant","timestamp":"2026-10-01T10:06:01Z","uuid":"a2","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"RAW-CONVERSATION voy a leer el fichero"}]}}
+{"type":"assistant","timestamp":"2026-10-01T10:06:02Z","uuid":"a3","message":{"id":"m1","role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"RAW-CONVERSATION/src/fechas.py"}}]}}
+{"type":"user","timestamp":"2026-10-01T10:06:03Z","uuid":"u2","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"RAW-CONVERSATION contenido del fichero"}]}}
+{"type":"assistant","timestamp":"2026-10-01T10:07:00Z","uuid":"a4","message":{"id":"m2","role":"assistant","content":[{"type":"redacted_thinking","data":"SECRET-REASONING"},{"type":"tool_use","id":"t2","name":"Edit","input":{"old_string":"RAW-CONVERSATION"}}]}}
+{"type":"assistant","timestamp":"2026-10-01T12:00:00Z","uuid":"a5","message":{"id":"m3","role":"assistant","content":[{"type":"tool_use","id":"t3","name":"Bash","input":{"command":"fuera de la ventana"}}]}}

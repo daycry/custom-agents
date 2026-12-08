@@ -2,10 +2,7 @@
   "version": 1,
   "modules": {
     "application-data": {
-      "skills": [
-        "data-collection",
-        "llm-pipeline"
-      ],
+      "skills": [],
       "commands": [],
       "requires": []
     },
@@ -13,8 +10,8 @@
       "skills": [
         "capability-audit",
         "outcome-evals",
-        "plugin-dev",
-        "plugin-panel"
+        "plugin-panel",
+        "project-extensions"
       ],
       "commands": [
         "plugin-catalog"
@@ -23,12 +20,9 @@
     },
     "confluence": {
       "skills": [
-        "confluence-publish",
-        "confluence-pull"
+        "confluence-publish"
       ],
-      "commands": [
-        "confluence-pull"
-      ],
+      "commands": [],
       "requires": []
     },
     "content": {
@@ -70,7 +64,6 @@
         "retro",
         "roadmap-brief",
         "roadmap-live",
-        "roadmap-metrics",
         "roadmap-status",
         "setup",
         "spec-drift",

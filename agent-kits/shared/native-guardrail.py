@@ -4,10 +4,16 @@
 This adapter recognizes the supported mutation schemas; it is not a sandbox
 for arbitrary shells, custom tools, or incomplete payloads. Such inputs retain
 normal runtime permissions and receive a stable diagnostic where appropriate.
+
+Fail closed for the protected roles (ADR-023): when the evaluator cannot decide — input over 64 KiB with the role key
+anywhere in the stream, an exception inside the evaluator — the adapter (and, above it, the launcher) DENIES for
+`implementer`/`architect`; every other identity keeps normal permissions.
 """
 import argparse
 import importlib.util
+import io
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -49,6 +55,67 @@ def _evaluator():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+_TOO_LARGE_REASON = ("the role guard cannot evaluate an input over 64 KiB, so the call is denied for this protected "
+                     "role - send a smaller payload: split the command, or the file content, into several shorter "
+                     "operations")
+# The identity key is looked for in the WHOLE stream, with no size bound (T-06 fix8, gap 5): the runtime's key order is not
+# part of any contract, so it may come after `tool_input`. The scan keeps a sliding window (constant memory): only the
+# last `_WINDOW` bytes of each chunk travel to the next one, so a key split across two reads is still found.
+_CHUNK = 1024 * 1024
+_WINDOW = 1024                  # longer than any match: `"agent_type"` + 64 blanks + `:` + 64 blanks + 256 escapes + quotes
+
+
+def _role_scanner(runtime):
+    """`feed(bytes) -> role|None`: protected role named by an identity key in the chunks fed so far, or None.
+
+    One linear regex scan per chunk, no JSON parse of the whole payload. A quoted string value cannot forge the key because
+    JSON escapes its quotes; a nested object that repeats the key can only make the guard stricter (fail closed). Anything
+    unreadable returns None (normal permissions). Bytes are read as latin-1: the identities are ASCII and no UTF-8
+    continuation byte is a quote or a backslash, so the match is the same as over the decoded text."""
+    try:
+        mapping = _json_file(SHARED / "native-roles.json")
+        candidates = mapping["runtimes"][runtime]
+        key = "agent" if runtime == "opencode" else "agent_type"
+        # The escape alternative is a backslash plus the escaped character, exactly as in `makeRoleScanner` of hooks/run-hook.mjs
+        # (a lone `\.` here would match a literal dot and never consume an escape: T-06 fix9, gap 3).
+        pattern = re.compile(r'"' + key + r'"[ \t\n\r]{0,64}:[ \t\n\r]{0,64}("(?:[^"\\\r\n]|\\.){0,256}")')
+    except Exception:
+        return lambda chunk: None
+    tail = [b""]
+
+    def feed(chunk):
+        try:
+            data = tail[0] + chunk
+            tail[0] = data[-_WINDOW:]
+            for found in pattern.finditer(data.decode("latin-1")):
+                try:
+                    identity = json.loads(found.group(1))
+                except ValueError:
+                    continue
+                role = next((role for role in PROTECTED if identity == candidates.get(role)), None)
+                if role:
+                    return role
+        except Exception:
+            pass
+        return None
+    return feed
+
+
+def _role_of_stream(head, rest, runtime):
+    """Protected role named anywhere in `head` plus the rest of the binary stream `rest` (read in `_CHUNK`s until EOF)."""
+    feed = _role_scanner(runtime)
+    role = feed(head)
+    while not role:
+        chunk = rest.read(_CHUNK)
+        if not chunk:
+            return None
+        role = feed(chunk)
+    return role
+
+
+_role_of_prefix = lambda raw, runtime: _role_of_stream(raw, io.BytesIO(b""), runtime)   # the previous name, kept for callers
 
 
 def _operation(tool, path, **fields):
@@ -268,12 +335,23 @@ def evaluate(payload, runtime, project_dir, *, roles=None, cfg=None, branch_fn=N
     role = next((key for key in PROTECTED if identity == candidates[key]), None)
     if role is None:
         return _result()
+    # Only the schema validation BEFORE evaluating produces `input-unrecognized` (normal permissions, the documented
+    # contract). Any exception from the evaluator itself is `evaluator-unavailable`: the launcher denies the protected
+    # role (T-06 fix7, gap 10b).
     try:
         if cfg is None:
             cfg, active = read_config(project_dir)
             if not active:
                 return _result(role, diagnostic="guardrails-disabled")
+    except Exception:
+        return _result(role, diagnostic="evaluator-unavailable")
+    try:
         operations = normalize(payload, runtime)
+    except (ValueError, TypeError, KeyError):
+        return _result(role, diagnostic="input-unrecognized")
+    except Exception:
+        return _result(role, diagnostic="evaluator-unavailable")
+    try:
         if not operations:
             return _result(role)
         evaluator = _evaluator()
@@ -282,7 +360,12 @@ def evaluate(payload, runtime, project_dir, *, roles=None, cfg=None, branch_fn=N
         def query(directory):
             nonlocal branch_unavailable, queried, branch
             if not queried:
-                branch = branch_fn(directory) if branch_fn is not None else evaluator.current_branch(directory, timeout=0.5)
+                if branch_fn is not None:
+                    branch = branch_fn(directory)
+                else:
+                    # fix16 (gap 9): la rama se lee de `.git/HEAD` (0,8 ms; con 12 bucles de CPU 47 ms) y solo se recurre a `git` (tope 0,5 s) si no es concluyente
+                    barata = getattr(evaluator, "rama_barata", None)
+                    branch = barata(directory, timeout=0.5) if barata else evaluator.current_branch(directory, timeout=0.5)
                 queried = True
                 branch_unavailable = branch is None
             return branch
@@ -293,8 +376,6 @@ def evaluate(payload, runtime, project_dir, *, roles=None, cfg=None, branch_fn=N
                 reason = "".join(char if char.isprintable() else " " for char in reason)[:2048]
                 return _result(role, reason, "branch-unavailable" if branch_unavailable else None)
         return _result(role, diagnostic="branch-unavailable" if branch_unavailable else None)
-    except (ValueError, TypeError, KeyError):
-        return _result(role, diagnostic="input-unrecognized")
     except Exception:
         return _result(role, diagnostic="evaluator-unavailable")
 
@@ -308,7 +389,11 @@ def main():
     try:
         raw = sys.stdin.buffer.read(MAX_INPUT + 1)
         if len(raw) > MAX_INPUT:
-            result = _result(diagnostic="input-too-large")
+            # Fail closed for the protected role (T-06 fix6, ADR-023): the payload cannot be evaluated, so a protected
+            # identity is denied; any other identity (or none) keeps the diagnostic and normal permissions.
+            role = _role_of_stream(raw, sys.stdin.buffer, args.runtime)
+            result = (_result(role, _TOO_LARGE_REASON, "input-too-large") if role
+                      else _result(diagnostic="input-too-large"))
         else:
             try:
                 payload = json.loads(raw.decode("utf-8"))

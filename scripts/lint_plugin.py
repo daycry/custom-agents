@@ -38,6 +38,10 @@ Valida, sin dependencias externas (solo stdlib):
      `tests/test_copias_declaradas.py`; esto solo mira que no haya copias FUERA del registro.
      Tolerancias explícitas: `interop/**` (lo genera `export-interop.py`) y las carpetas de
      CONSOLE_SKIP_DIRS (`.venv/**`, `node_modules/**`, `dist/**`, `build/**`, `.git/**`…).
+ 12. Ningún `agents/*.md` nombra `export-interop` ni `CONTRACTS.md` (`lint_agentes_sin_reglas_del_repo`):
+     regenerar `interop/` (E2) y actualizar las piezas que describen (E3) son reglas de ESTE repo y viven en
+     `skills/project-extensions/references/custom-agents-repo.md` (CONTRACTS E2/E3, CLAUDE.md); un agente
+     genérico que las nombra se las impone al proyecto consumidor. ERROR: invariante de clase con puerta.
 
 Avisos (no rompen el build):
   - `description` sin frase-gatillo ("Úsalo/Úsala cuando…", "PROACTIVAMENTE", "Use when").
@@ -144,7 +148,7 @@ RUTAS_DEL_CONSUMIDOR = {
     "docs/roadmap/DRIFT.md",         # `/spec-drift`
     "docs/roadmap/brief.md",         # `/roadmap-brief`
     "docs/roadmap/dashboard.md",     # `/roadmap-status`
-    "docs/roadmap/metrics.md",       # `/roadmap-metrics`
+    "docs/roadmap/metrics.md",       # `/roadmap-status --metrics`
     "docs/security-scan/config.md",  # `nemesis`
     "docs/security-scan/STATE.md",   # `nemesis`
     "tests/E2E-example.spec.mjs",    # `qa` (ejemplo que escribe en el proyecto)
@@ -559,6 +563,28 @@ def _lint_agentes_frontmatter(agents_dir):
     return errors, warnings, agent_names, dep_graph
 
 
+# Reglas de ESTE repo que no caben en un agente genérico (CONTRACTS E2/E3, CLAUDE.md): regenerar `interop/` y
+# actualizar las piezas que describen viven en `skills/project-extensions/references/custom-agents-repo.md`;
+# un agente que las nombra se las impone a cualquier proyecto consumidor.
+REGLAS_DEL_REPO = ("export-interop", "CONTRACTS.md")
+REGLAS_DEL_REPO_CASA = "skills/project-extensions/references/custom-agents-repo.md"
+
+
+def lint_agentes_sin_reglas_del_repo(agents_dir):
+    """ERRORES: un `agents/*.md` que nombra `export-interop` o `CONTRACTS.md` (fichero y token)."""
+    errors = []
+    for fn in sorted(os.listdir(agents_dir)):
+        if not fn.endswith(".md"):
+            continue
+        with open(os.path.join(agents_dir, fn), "rb") as fh:
+            text = fh.read().decode("utf-8")
+        for token in REGLAS_DEL_REPO:
+            if token in text:
+                errors.append(f"{fn}: nombra `{token}` — las reglas de este repo (E2/E3) viven en "
+                              f"`{REGLAS_DEL_REPO_CASA}`, no en un agente genérico")
+    return errors
+
+
 def _lint_agente_referencias_deps(fn, deps, skills_dir, kits_dir, agent_names):
     """`dependencies.skills/kits/agents` de un agente apuntan a artefactos que EXISTEN."""
     errors = []
@@ -655,6 +681,38 @@ def _lint_namespacing(commands_dir, skills_dir):
     return warnings
 
 
+def _lint_colision_comando_skill(commands_dir, skills_dir):
+    """ERROR si un comando y una skill invocable por el usuario se llaman igual (T-03, plugin-audit-2).
+
+    En Claude Code ambos producen `/<nombre>`: la colisión es propia del runtime (Codex ya antepone
+    `custom-agents-` al adaptador del comando). Una skill es invocable salvo `user-invocable: false`.
+    """
+    errors = []
+    if not (os.path.isdir(commands_dir) and os.path.isdir(skills_dir)):
+        return errors
+    comandos = {f[:-3] for f in os.listdir(commands_dir) if f.endswith(".md")}
+    # Lo que se invoca es el `name:` del frontmatter (carpeta si falta), no el nombre de la carpeta; y un
+    # BOM no puede esconder el frontmatter (T-03 fix1, gap 15).
+    for carpeta in sorted(os.listdir(skills_dir)):
+        ruta = os.path.join(skills_dir, carpeta, "SKILL.md")
+        if not os.path.isfile(ruta):
+            continue
+        with open(ruta, encoding="utf-8-sig") as fh:
+            texto = fh.read().replace(chr(13) + chr(10), chr(10))
+        fin = texto.find(chr(10) + "---", 3) if texto.startswith("---") else -1
+        cabecera = texto[:fin] if fin > 0 else ""
+        m_nombre = re.search(r"^name:\s*(\S+)", cabecera, re.M)
+        nombre = m_nombre.group(1).strip("'\"") if m_nombre else carpeta
+        if nombre not in comandos:
+            continue
+        marca = re.search(r"^user-invocable:\s*(\S+)", cabecera, re.M)
+        if not (marca and marca.group(1).strip("'\"").lower() == "false"):
+            errors.append(
+                f"command `{nombre}`: colisión con la skill invocable `{nombre}` (`/{nombre}` dos veces en "
+                f"Claude Code) — borra el comando o marca la skill `user-invocable: false`")
+    return errors
+
+
 def _lint_estructura_global(root, commands_dir, skills_dir, errors, warnings):
     # --- hooks/hooks.json: JSON válido + commands que existen (ejecutable = aviso) ---
     h_err, h_warn = lint_hooks(root)
@@ -665,6 +723,7 @@ def _lint_estructura_global(root, commands_dir, skills_dir, errors, warnings):
     errors.extend(lint_knowledge_index(root))
 
     warnings.extend(_lint_namespacing(commands_dir, skills_dir))
+    errors.extend(_lint_colision_comando_skill(commands_dir, skills_dir))
 
     # --- Copias manuales de workflows: <x>.yml.MANUAL-COPY vs .github/workflows/<x>.yml ---
     warnings.extend(lint_manual_copies(root))
@@ -710,6 +769,7 @@ def lint(root):
     warnings.extend(ref_warn)
 
     errors.extend(_lint_ciclos_agentes(dep_graph))
+    errors.extend(lint_agentes_sin_reglas_del_repo(agents_dir))
 
     _lint_estructura_global(root, commands_dir, skills_dir, errors, warnings)
     # --- Citas que envejecen (T-16, C-07): rutas, /comandos y filas de la matriz de contratos ---
@@ -984,8 +1044,8 @@ def _respaldo_declarado(nombre, n, lineas, copias):
     La tolerancia vale solo en la ruta —y en el bloque— que DEFINE la constante, no en todas las
     rutas del bloque: hace falta que la copia de ESTE fichero liste el nombre en su propio
     `copias[i].respaldos` (no en el del bloque) y que la definición caiga dentro del rango de ESA
-    copia. Así, `_REVISION_HDR_FALLBACK` está tolerado en `task-brief.py` y `jira-flow.py`, que lo
-    definen, y NO en `ledger-lint.py`, que es el canónico: renombrar allí `REVISION_HDR_PATTERN` a
+    copia. Así, `_REVISION_HDR_FALLBACK` está tolerado en `jira-flow.py`, que lo
+    define, y NO en `ledger-lint.py`, que es el canónico: renombrar allí `REVISION_HDR_PATTERN` a
     `_REVISION_HDR_FALLBACK` da error, aunque caiga dentro del rango de su copia (gap B-3).
     """
     for nombres, inicio, fin in copias:
@@ -1443,7 +1503,7 @@ def lint_duplicate_triggers(root):
     Es la colisión más barata de cazar (copiar un disparador de una pieza a otra sin darse cuenta) —
     NO detecta solapes semánticos con frases distintas (los cuatro que resolvió ADR-011 lo eran;
     esos los sigue cazando la revisión humana en la puerta de "pieza nueva" de
-    skills/plugin-dev/SKILL.md)."""
+    skills/project-extensions/references/custom-agents-repo.md)."""
     check = _cargar_evals_check(root)
     repo = check.piezas(root) if check else _piezas_local(root)
     por_frase = {}
@@ -1550,9 +1610,16 @@ def _lint_eventos_hooks(root, hooks, errs, warns):
             errs.append(f"hooks/hooks.json: `{evento}` debe ser una lista de grupos")
             continue
         cmds = []
-        for g in grupos:
-            for h in (g.get("hooks", []) if isinstance(g, dict) else []):
-                if isinstance(h, dict) and h.get("type") == "command":
+        for n, g in enumerate(grupos, 1):
+            # T-09 (auditoria-astra): un grupo sin handlers no dispara nada y `hooks: null` rompía el
+            # linter; ambos son error con el evento y el grupo afectados.
+            handlers = g.get("hooks") if isinstance(g, dict) else None
+            if not (isinstance(handlers, list) and handlers and all(isinstance(h, dict) for h in handlers)):
+                errs.append(f"hooks/hooks.json [{evento}] grupo {n}: `hooks` debe ser una lista no vacía "
+                            f"de handlers (objetos)")
+                continue
+            for h in handlers:
+                if h.get("type") == "command":
                     # Exec form (`command: bash`, `args: [...]`, session-end-durable-capture T-03):
                     # la ruta del script vive en `args`, no en `command`; se escanean los dos.
                     # --8<-- hook_cmd_con_args (cmds desde command+args) — REPLICADO LITERAL en scripts/lint_plugin.py y en agent-kits/shared/doctor.py

@@ -10,11 +10,6 @@ description: >
 
 # dependency-upgrade — inventariar, clasificar y especificar el upgrade (no ejecutarlo)
 
-## Alcance y activación
-
-Prepara la ACTUALIZACIÓN de dependencias de un proyecto sin tocarlas: inventario DETERMINISTA con `deps-inventory.py` (manifiestos package.json · composer.json · requirements*.txt · pyproject.toml · go.mod · Gemfile · *.csproj y sus lockfiles; versión declarada y bloqueada; «latest» SOLO del `outdated` oficial (npm/composer/pip/go) si está en PATH — nunca inventado), clasifica cada salto en patch/minor/major («major = breaking probable»), lee el changelog/UPGRADING de los major y redacta la `spec.md` de una iniciativa «upgrade-<paquete|lote>» con la plantilla del evaluator, para que `evaluator` la presupueste y `planner` la planifique. NO actualiza nada por su cuenta y NO busca vulnerabilidades/CVE (eso es `nemesis` con la skill `cybersecurity`).
-
-
 Subir dependencias «a ojo» es la forma más cara de romper un proyecto. Esta skill separa tres cosas
 que suelen mezclarse: **qué hay** (inventario determinista), **qué se rompe** (changelog upstream de
 cada major) y **qué se decide** (una `spec.md` que `evaluator` presupuesta y `planner` planifica).
@@ -24,11 +19,10 @@ El upgrade en sí lo hace `implementer` dentro de la iniciativa, con suites y sm
 > la herramienta; si no está o no hay red, el informe dice `—` y lo avisa. **Esta skill no ejecuta
 > `npm update`, `composer update`, `pip install -U` ni `go get -u`.**
 
-Resolución de rutas (regla 5 de CONVENTIONS — nunca rutas fijas):
+Rutas (preámbulo de `agent-kits/shared/kit-resolution.md`):
 
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DUSKILL="${R:+$R/skills/dependency-upgrade}"
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; EVALKIT="${R:+$R/agent-kits/evaluator}"
+R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DUSKILL="${R:+$R/skills/dependency-upgrade}" EVALKIT="${R:+$R/agent-kits/evaluator}"
 python3 "$DUSKILL/scripts/deps-inventory.py" <ruta> [--json] [--no-outdated] [--timeout 60]
 ```
 
@@ -58,7 +52,7 @@ python3 "$DUSKILL/scripts/deps-inventory.py" <ruta> [--json] [--no-outdated] [--
    de qué buscar en un changelog.
 3. **Spec de la iniciativa.** Crea `docs/roadmap/<AAAA-MM-DD>-upgrade-<paquete|lote>/spec.md` con la
    plantilla `"$EVALKIT/templates/spec.md"` (`estado: borrador`; misma cadena spec → evaluación →
-   plan de la regla 7 de CONVENTIONS) y regístrala en `docs/roadmap/README.md`:
+   plan de la regla 7 de CONVENTIONS) y regístrala en `docs/roadmap/README.md` con `roadmap-sync.py`:
    - **Alcance:** la tabla del inventario (declarada · bloqueada · latest · salto) de lo que entra;
      **fuera de alcance** explícito (lo que se deja para otro lote, y por qué).
    - **Riesgos:** los breaking changes del paso 2 con su fichero afectado; dependencias transitivas
@@ -72,7 +66,7 @@ python3 "$DUSKILL/scripts/deps-inventory.py" <ruta> [--json] [--no-outdated] [--
 
 ## Guardrails
 
-- **Solo lectura del proyecto.** Escribes únicamente `spec.md` (y su fila en el índice del roadmap).
+- **Solo lectura del proyecto.** Escribes únicamente `spec.md`; su fila en el índice del roadmap la escribe `roadmap-sync.py`.
   Nada de `package.json`, lockfiles ni `vendor/`.
 - **Herramientas con timeout** (`--timeout`, 60 s): `npm outdated` puede colgarse sin red; el script
   lo convierte en aviso, no en bloqueo.

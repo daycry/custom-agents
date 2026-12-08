@@ -25,7 +25,7 @@ Las copias de perfil preparan cada archivo en un directorio privado cuya identid
 
 La outbox conserva la necesidad de reintentar, no el permiso para reenviar un cuerpo antiguo. Cada recuperación vuelve a planificar con las entradas que siguen aprobadas y enrutadas. Un contenido retirado no vuelve a enviarse por permanecer en una cola. Los recibos parciales del adaptador siguen participando en la recuperación.
 
-En Graphiti, `summary` envía el resumen explícito o el primer párrafo. No utiliza el cuerpo completo como sustituto. La proyección se compara además del hash y la versión originales. Cambiar una proyección de una identidad ya publicada exige incrementar la versión aprobada; el error explica este paso y evita declarar una sincronización correcta sin haber cambiado nada. Las identidades remotas son inmutables: ni este cambio ni un rebuild borran el historial que ya recibió el servidor. Evalúa por separado cualquier retirada de datos remotos según el procedimiento del backend.
+Una entrada `summary` envía el resumen explícito o el primer párrafo. No utiliza el cuerpo completo como sustituto. La proyección se compara además del hash y la versión originales. Cambiar una proyección de una identidad ya publicada exige incrementar la versión aprobada; el error explica este paso y evita declarar una sincronización correcta sin haber cambiado nada. Las identidades remotas son inmutables: ni este cambio ni un rebuild borran el historial que ya recibió el servidor. Evalúa por separado cualquier retirada de datos remotos según el procedimiento del backend.
 
 Confluence excluye siempre `docs/security-scan/**`, candidatos y journal, incluso si el proyecto define un `include` muy amplio y vacía sus exclusiones. Las propuestas de conocimiento registran `content_origin` desde su creación y la aprobación no puede convertir una propuesta declarada de agente en una humana. Estas etiquetas expresan procedencia declarada; no autentican personas.
 
@@ -45,7 +45,7 @@ Las cachés de Claude y su registro de marketplace son compartidos por el usuari
 
 El archivador de ledgers mantiene las lecturas acotadas. Su presupuesto predeterminado para `execution-history.md` es 8 MiB; si el histórico crece, se detiene antes de modificarlo y explica cómo ampliarlo explícitamente: `python agent-kits/shared/ledger-archive.py docs/roadmap/<iniciativa> --apply --history-max-bytes 16777216` permite 16 MiB. Se conserva íntegro el contenido anterior y sus enlaces. El máximo admitido es 128 MiB; alcanzar ese límite exige planificar el archivo histórico fuera de esta operación, sin truncarlo ni borrar sus referencias.
 
-La configuración del perfil, los snapshots de commit y las respuestas del diagnóstico tienen un límite explícito de 32 niveles de objetos/listas. Un JSON excesivamente profundo se rechaza con un aviso o un resultado inválido controlado; no se deduce que el perfil lite esté activo por poder decodificar el documento. Simplifica o externaliza esa estructura antes de continuar. El límite de 50 niveles del validador de datos de entrenamiento permanece igual.
+La configuración del perfil, los snapshots de commit y las respuestas del diagnóstico tienen un límite explícito de 32 niveles de objetos/listas. Un JSON excesivamente profundo se rechaza con un aviso o un resultado inválido controlado; no se deduce que el perfil lite esté activo por poder decodificar el documento. Simplifica o externaliza esa estructura antes de continuar.
 
 ## Publicación npm
 

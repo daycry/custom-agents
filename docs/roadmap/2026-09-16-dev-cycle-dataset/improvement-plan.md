@@ -9,7 +9,7 @@ test-plan: n/a (sin UI)
 
 | Metrica | Estimado |
 |---|---:|
-| Estado | borrador |
+| Estado | cancelado (superada por evaluación: plugin-audit-2 T-31/T-32 (`export-cases.py`), 2026-12-05) |
 | Tiempo humano | 26h |
 | Tokens | 360k |
 | Coste humano | 1,300 EUR + tokens por verificar |

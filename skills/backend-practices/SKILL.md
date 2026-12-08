@@ -2,9 +2,12 @@
 name: backend-practices
 description: >
   Diseño y revisión de límites backend: APIs, errores, autorización por recurso,
-  idempotencia, consultas y migraciones compatibles durante despliegues.
-  Úsala cuando el usuario diga "criterios backend", "diseña la API",
-  "revisa una migración" o "evita escrituras duplicadas".
+  idempotencia, consultas y migraciones compatibles durante despliegues; también
+  pipelines LLM de aplicación y recolectores HTML, RSS o JSON. Úsala cuando el usuario diga "criterios backend", "diseña la API",
+  "revisa una migración", "evita escrituras duplicadas", "diseña un pipeline LLM",
+  "limita el coste de estas llamadas al modelo", "revisa los reintentos de mi integración LLM",
+  "diseña un recolector de datos", "normaliza estas fuentes RSS" o
+  "añade enriquecimiento opcional al colector".
 ---
 
 # Contratos backend y datos
@@ -28,3 +31,5 @@ Las credenciales y los detalles internos de errores no van a las respuestas.
 | [Rendimiento de pipelines](references/pipeline-throughput.md) | Solo al acelerar o reestructurar una ingestión, exportación, ETL o backfill |
 | [Migraciones de base de datos](references/database-migrations.md) | Solo al escribir o revisar DDL o un backfill sobre una base con tráfico (bloqueos por motor, estado a medias, runner) |
 | [Regresiones por rama condicional](references/conditional-path-regressions.md) | Solo cuando el cambio depende de un flag, el entorno o el proveedor, o un verde no evitó un fallo por una rama no recorrida |
+| [Pipelines LLM de aplicación](references/llm-application-pipelines.md) | Solo al diseñar, implementar o revisar llamadas a un modelo de una aplicación: presupuesto previo, reintentos, caché, cancelación y evaluación de calidad |
+| [Recolección de datos](references/data-collectors.md) | Solo al diseñar o revisar un recolector HTML, RSS o JSON: contratos de fuente, normalización, enriquecimiento opcional, feedback y persistencia recuperable |

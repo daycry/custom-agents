@@ -56,7 +56,7 @@
       "contract_version": 1,
       "adapter": {
         "kind": "skill",
-        "name": "confluence-pull",
+        "name": "confluence-publish",
         "origin": "bundle"
       },
       "events": [],

@@ -16,7 +16,7 @@ El [manual completo](CUSTOMIZATION.md) detalla workflows, agentes, comandos, ski
 > argumentos, o selecciónalo en `/skills`. En OpenCode la forma es corta: **`/setup`**.
 > En este documento usamos la forma corta (`/setup`) por brevedad.
 
-Bundle de agentes custom para Claude Code que cubren el ciclo de una iniciativa (requisitos → presupuesto → plan → implementación → pruebas → documentación) con contabilidad de tiempo/coste y trazabilidad opcional en Jira/Confluence. Agentes: **analyst** (toma de requerimientos), **evaluator** (evalúa/presupuesta), **planner** (planes), **implementer** (implementa), **qa** (E2E Playwright), **documenter** (documentación) y **nemesis** (auditoría SAST+DAST). Skills compartidas: **cybersecurity**, **to-pdf**, **confluence-publish**, **confluence-pull**, **roadmap-dashboard** y **jira-sync**. Comandos: **/setup**, **/pm-cycle**, **/dev-cycle**, **/pm-backlog**, **/roadmap-status**, **/roadmap-metrics**, **/roadmap-brief**, **/roadmap-live**, **/retro** y **/confluence-pull**.
+Bundle de agentes custom para Claude Code que cubren el ciclo de una iniciativa (requisitos → presupuesto → plan → implementación → pruebas → documentación) con contabilidad de tiempo/coste y trazabilidad opcional en Jira/Confluence. Agentes: **analyst** (toma de requerimientos), **evaluator** (evalúa/presupuesta), **planner** (planes), **implementer** (implementa), **qa** (E2E Playwright), **documenter** (documentación) y **nemesis** (auditoría SAST+DAST). Skills compartidas: **cybersecurity**, **to-pdf**, **confluence-publish** (con su modo pull), **roadmap-dashboard** y **jira-sync**. Comandos: **/setup**, **/pm-cycle**, **/dev-cycle**, **/pm-backlog**, **/roadmap-status**, **/roadmap-brief**, **/roadmap-live**, **/retro**; el modo pull de **confluence-publish** se pide en lenguaje natural («actualiza mis docs desde Confluence»).
 
 Contenido (todo cuelga de la raíz del bundle, que se despliega como `.claude/`):
 - `agents/*.md` — definiciones de los agentes.
@@ -61,9 +61,24 @@ lista exacta de ficheros escritos, para que `uninstall` no toque nada más. Hay 
 en `project` los dos escriben en `<proyecto>/.claude`: `.custom-agents-install.plugin.json` (modo
 plugin, el de por defecto) y `.custom-agents-install.json` (`--mode copy`). Requiere Node 18+ y no instala dependencias.
 
+Al **actualizar** (volver a instalar con un bundle nuevo), lo que el manifiesto anterior registró como
+propio y el bundle nuevo ya no trae —una skill o un comando retirados— se borra del disco y del
+manifiesto, también en OpenCode y Codex. Solo se borra si conserva los bytes registrados: un fichero
+que modificaste se conserva con un aviso (y sigue en el manifiesto) y lo que no está en el manifiesto
+no se toca. Es el mismo criterio de `uninstall`.
+
 Límites de seguridad: las CLI (`claude`, `codex`) se buscan solo en las entradas **absolutas** del
 PATH, nunca en el directorio actual. Un JSON ilegible que el instalador tenga que fusionar detiene
-ese proveedor sin reescribir el fichero. `uninstall` aísla cada proveedor: un manifiesto no
+ese proveedor sin reescribir el fichero. Toda escritura es atómica (temporal `0600` en el mismo
+directorio, `fsync` y `rename`, con los permisos del original): si otro programa tiene el fichero
+abierto y el reemplazo sigue bloqueado tras unos reintentos, el instalador **no lo toca** y se
+detiene con un error que lo nombra; cierra ese programa y vuelve a ejecutarlo. En Windows, un
+fichero con el atributo de solo lectura tampoco se toca: el error lo dice y da el remedio
+(`attrib -R`). Antes de publicar
+se comprueba que el fichero sigue siendo el que leyó: si lo editaste mientras tanto, la fusión se
+repite sobre tu versión o se detiene sin pisarla; en `uninstall`, lo que no se pudo deshacer por esa
+edición queda apuntado en el manifiesto y repetir `uninstall` lo termina (el manifiesto se borra
+cuando no queda nada pendiente). `uninstall` aísla cada proveedor: un manifiesto no
 verificable de uno no impide desinstalar los demás (el exit es 1). Los enlaces de tu disposición
 (HOME, dotfiles como `~/.claude`, la propia `--dir`) se aceptan; un enlace en lo que crea o borra
 el instalador se rechaza con `linked path segment not created by the installer`. Desde un clon se
@@ -75,7 +90,11 @@ scope `project`), el resumen lo avisa.
 add` + `claude plugin install` si tienes la CLI en el PATH y, si no, escribe el mismo registro que
 ella (`plugins/installed_plugins.json` y `enabledPlugins`). Eso es lo que hace que haya hooks,
 statusline y namespace `/custom-agents:`. En Codex habilita el plugin en tu `config.toml`, y en
-OpenCode registra el adaptador de hooks en `opencode.json`.
+OpenCode registra el adaptador de hooks en `opencode.json`. `uninstall -p opencode` retira esa
+entrada de `plugins` si sigue intacta y conserva las tuyas (una entrada que cambiaste ya no es la
+del instalador y se queda). Si actualizas desde una versión que escribía esa entrada sin apuntarla
+y `plugins` solo contenía la nuestra, la lista se considera del instalador y desinstalar la retira
+entera, como en una instalación limpia.
 
 ```bash
 npx @daycry/custom-agents install -p claude-code --mode copy     # la instalación "de siempre": bundle en .claude/
@@ -243,14 +262,14 @@ Cada Release de GitHub adjunta el mismo paquete como `custom-agents-skills-porta
 | `agents-md` | + `AGENTS.md` raíz con el índice compacto de skills («lee `skills/<n>/SKILL.md` cuando aplique») | Codex, Copilot, Jules… leen `AGENTS.md` de la raíz del repo (markdown plano, sin frontmatter) |
 | `cursor` | + `.cursor/rules/custom-agents-skills.mdc` (frontmatter `description` + `alwaysApply: false` → regla *Agent-Selected*) | Cursor la adjunta cuando la petición casa con la descripción |
 
-**Qué viaja y qué no** lo documenta el `README.md` del paquete (ES+EN, tabla «qué viaja / qué no / por qué», hash sha256 del contenido). No viajan: `agents/`, `commands/`, `hooks/`, `statusline/`, los kits privados y las skills que son punteros a piezas que no viajan (`quick-implement`, `plugin-dev`). **Rutas:** en la copia, el `find` sobre `$PWD/.claude` y `$HOME/.claude` se reescribe a `find "${PORTABLE_ROOT:-.}"` — ejecuta desde la carpeta que contiene `skills/` y `agent-kits/shared/` o exporta `PORTABLE_ROOT`; una skill que cite algo que no viajó degrada con aviso, nunca bloquea. El paquete es determinista (misma entrada → mismo árbol y mismo hash) y `tests/test_export_skills.py` lo cubre.
+**Qué viaja y qué no** lo documenta el `README.md` del paquete (ES+EN, tabla «qué viaja / qué no / por qué», hash sha256 del contenido). No viajan: `agents/`, `commands/`, `hooks/`, `statusline/`, los kits privados y las skills que son punteros a piezas que no viajan (`quick-implement`). **Rutas:** en la copia, el `find` sobre `$PWD/.claude` y `$HOME/.claude` se reescribe a `find "${PORTABLE_ROOT:-.}"` — ejecuta desde la carpeta que contiene `skills/` y `agent-kits/shared/` o exporta `PORTABLE_ROOT`; una skill que cite algo que no viajó degrada con aviso, nunca bloquea. El paquete es determinista (misma entrada → mismo árbol y mismo hash) y `tests/test_export_skills.py` lo cubre.
 
 ---
 
-## Conector de Atlassian (Jira & Confluence) — para `confluence-publish`, `confluence-pull` y `jira-sync`
+## Conector de Atlassian (Jira & Confluence) — para `confluence-publish` (y su modo pull) y `jira-sync`
 
 El mismo **conector oficial de Atlassian (Rovo MCP)** da servicio a tres integraciones, **todas
-opt-in** e independientes: **Confluence** (`confluence-publish` sube `docs/`; `confluence-pull` los
+opt-in** e independientes: **Confluence** (`confluence-publish` sube `docs/` y, en su modo pull, los
 baja) y **Jira** (`jira-sync` vuelca el plan a issues, imputa horas y marca *Done*; `/roadmap-live`
 lee el estado en vivo). Un alta única del conector cubre las tres. Comportamientos verificados del
 conector en [`atlassian-connector-notes.md`](atlassian-connector-notes.md).
@@ -321,13 +340,17 @@ ya los tenía).
 
 **Lo que el plugin captura de cada sesión — y cómo apagarlo (`memory-retrieval`).** Con el plugin cargado
 y rastro suyo en el proyecto (`docs/roadmap/`, `docs/knowledge/` o `.claude/dev.json`), el hook
-`UserPromptSubmit` guarda **el texto de cada turno tuyo** en `.claude/session-prompts-<session_id>.log`:
-no versionado (el propio hook siembra `.claude/.gitignore`), con los secretos evidentes redactados antes de
-tocar el disco (claves con prefijo conocido, JWT, PEM, `token=…`), `0600` y purga a 30 días. Al cerrar la
-sesión, `SessionEnd` extrae de ahí `decisiones`/`pendientes` para la entrada del journal
-(`docs/knowledge/journal/`, que **sí se versiona**). Controles: `<private>` en cualquier parte de un turno
-lo deja fuera de todo; `.claude/dev.json` `{"sesion": {"captura": false}}` apaga la captura (o
-`"journal": false` todo el journal); `{"sesion": {"resumen": true}}` activa el resumen por IA
+`UserPromptSubmit` **no guarda el texto de tus turnos**: lo redacta (claves con prefijo conocido, JWT, PEM,
+`token=…`), extrae en memoria sus `decisiones`/`pendientes` y en `.claude/session-prompts-<session_id>.log`
+deja solo eso, el contador de turnos y la marca de actividad: no versionado (el propio hook siembra
+`.claude/.gitignore`), `0600` y purga a 30 días. La entrada del journal (`docs/knowledge/journal/`, que **sí
+se versiona**) se escribe con ese estado y, una vez escrita, lo retira; su resumen es determinista (la
+iniciativa y lo extraído), nunca un turno tuyo. Los logs de versiones anteriores, que sí guardaban el texto, se
+convierten (con identificadores aleatorios, nunca derivados del texto) al arrancar la siguiente sesión, o antes
+de escribir la entrada de esa sesión. Controles: `<private>` en cualquier parte de un turno
+lo deja fuera de todo; `.claude/dev.json` `{"sesion": {"captura": false}}` apaga la captura (los logs se siguen
+convirtiendo y purgando); `"journal": false` (o `{"activo": false}`) apaga todo el journal y **borra** los logs
+de captura, heredados incluidos, en el siguiente turno o arranque (apagarlo no es una pausa: las sesiones que aún no tienen entrada pierden su estado); `{"sesion": {"resumen": true}}` activa el resumen por IA
 (`claude -p --bare`, requiere `ANTHROPIC_API_KEY`; apagado por defecto). **Doctrina del plugin:** el
 `evaluator` estima desde el primer día con las 9 lecciones de calibración que viajan en
 `agent-kits/evaluator/assets/doctrina/` (`knowledge-find.py --doctrina`); nada se copia a tu

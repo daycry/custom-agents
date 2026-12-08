@@ -251,7 +251,7 @@ def test_horas_negativas_exit2():
 
 # --- Revisión de dos lentes, intento 1 (gap 8) ---
 
-def test_fix1_horas_no_finitas_exit2():
+def test_horas_no_finitas_exit2():
     with tempfile.TemporaryDirectory() as tmp:
         sp = _prep(tmp)
         for valor in ("nan", "inf", "-inf", "Infinity"):
@@ -262,7 +262,7 @@ def test_fix1_horas_no_finitas_exit2():
         assert not os.path.exists(sp)
 
 
-def test_fix1_campos_de_tipo_equivocado_exit2_sin_traceback():
+def test_campos_de_tipo_equivocado_exit2_sin_traceback():
     casos = [{"imputadoPorDia": None}, {"imputadoPorDia": []}, {"bancoHoras": {}},
              {"bancoHoras": [{"task": "T-1", "issueKey": "K"}]}, {"bancoHoras": ["x"]},
              {"tasks": []}, {"imputadoPorDia": {"2026-07-18": "mucho"}}]
@@ -279,7 +279,7 @@ def test_fix1_campos_de_tipo_equivocado_exit2_sin_traceback():
                 assert open(sp, "rb").read() == raw
 
 
-def test_fix1_replace_con_permission_error_reintenta_y_sale_limpio(monkeypatch):
+def test_replace_con_permission_error_reintenta_y_sale_limpio(monkeypatch):
     import importlib.util
     spec = importlib.util.spec_from_file_location("worklog_mod_fix1", SCRIPT)
     mod = importlib.util.module_from_spec(spec)
@@ -317,7 +317,7 @@ def test_fix1_replace_con_permission_error_reintenta_y_sale_limpio(monkeypatch):
 
 # --- Revisión de dos lentes, intento 2 (B4, A2) ---
 
-def test_fix2_campos_internos_de_tasks_invalidos_exit2():
+def test_campos_internos_de_tasks_invalidos_exit2():
     for tarea in ({"worklog": "mucho"}, {"worklog": -1}, {"worklogImpl": None},
                   {"worklogRevision": float("nan") if False else "nan"},
                   {"reviewAttempts": {}}, {"reviewAttempts": [{"intento": 1, "horas": -2}]},
@@ -332,7 +332,7 @@ def test_fix2_campos_internos_de_tasks_invalidos_exit2():
             assert open(sp, "rb").read() == raw
 
 
-def test_fix2_numeros_de_config_invalidos_exit2():
+def test_numeros_de_config_invalidos_exit2():
     casos = [("rates.json", {"horasJornada": 8, "ratioSupervision": "x"}),
              ("rates.json", {"horasJornada": 8, "ratioSupervision": -0.5}),
              ("rates.json", {"horasJornada": 0}), ("jira.json", {"horasJornada": -8}),
@@ -356,7 +356,7 @@ def test_fix2_numeros_de_config_invalidos_exit2():
         assert r.returncode == 2 and not os.path.exists(sp), r.stdout
 
 
-def test_fix2_contracts_describe_exit_real_de_usage_meter():
+def test_contracts_describe_exit_real_de_usage_meter():
     """Revisión intento 2 (A2): CONTRACTS.md ya no promete exit 0 siempre en usage-meter."""
     texto = open(os.path.join(ROOT, "docs", "agents", "CONTRACTS.md"), encoding="utf-8").read()
     fila = next(l for l in texto.splitlines() if l.startswith("| E7 "))

@@ -272,7 +272,7 @@ def test_history_only_no_history_injects_nothing(tmp_path, history, capsys):
 
 
 @pytest.mark.parametrize("status", ["ambiguous", "incomplete", "malformed"])
-def test_h48_history_only_failure_injects_no_opaque_line(tmp_path, history, capsys, status):
+def test_history_only_failure_injects_no_opaque_line(tmp_path, history, capsys, status):
     """H-48: a failed history selection no longer prints an opaque «Journal: <status>»
     line into the session block; /work-resume keeps reporting the status."""
     ledger(tmp_path, "2026-10-09-demo")
@@ -482,7 +482,7 @@ def _big_completed_ledgers(root, count=5, size=240 * 1024):
                         encoding="utf-8")
 
 
-def test_h14_history_only_with_more_than_1_mib_of_ledgers_reinjects_journal(tmp_path, capsys):
+def test_history_only_with_more_than_1_mib_of_ledgers_reinjects_journal(tmp_path, capsys):
     _big_completed_ledgers(tmp_path)
     ledger(tmp_path, "2026-10-09-demo")
     journal_entry(tmp_path, "demo.md", initiative="demo", summary="Entrada vigente de demo")
@@ -491,7 +491,7 @@ def test_h14_history_only_with_more_than_1_mib_of_ledgers_reinjects_journal(tmp_
     assert "Entrada vigente de demo" in out and "Journal: incomplete" not in out
 
 
-def test_h14_history_only_with_two_active_uses_the_initiative_in_progress(tmp_path, capsys):
+def test_history_only_with_two_active_uses_the_initiative_in_progress(tmp_path, capsys):
     ledger(tmp_path, "2026-10-08-demo")
     ledger(tmp_path, "2026-10-09-other")
     journal_entry(tmp_path, "demo.md", initiative="demo", sid="s-demo", summary="Historia de demo")
@@ -507,7 +507,7 @@ def test_h14_history_only_with_two_active_uses_the_initiative_in_progress(tmp_pa
     assert "Journal: ambiguous" not in out
 
 
-def test_h14_history_only_never_injects_history_of_a_non_active_initiative(tmp_path, capsys):
+def test_history_only_never_injects_history_of_a_non_active_initiative(tmp_path, capsys):
     _big_completed_ledgers(tmp_path)
     ledger(tmp_path, "2026-10-09-demo")
     journal_entry(tmp_path, "ajena.md", initiative="ajena", summary="Historia ajena")
@@ -539,7 +539,7 @@ def _entrada_journal(root):
     return entradas[0].read_text(encoding="utf-8")
 
 
-def test_fix1_b1_escritor_y_lector_del_journal_eligen_la_misma_iniciativa(tmp_path, capsys):
+def test_escritor_y_lector_del_journal_eligen_la_misma_iniciativa(tmp_path, capsys):
     """B1: el escritor etiquetaba con la primera activa alfabética y el lector con la en curso."""
     import os
     alfa = _al_100(tmp_path, "2026-10-01-alfa")          # al 100 %: no es «la en curso» si hay otra
@@ -560,7 +560,7 @@ def test_fix1_b1_escritor_y_lector_del_journal_eligen_la_misma_iniciativa(tmp_pa
     assert "s-b1" in capsys.readouterr().out
 
 
-def test_fix1_b1_marcador_abierto_manda_en_escritor_y_lector(tmp_path):
+def test_marcador_abierto_manda_en_escritor_y_lector(tmp_path):
     ledger(tmp_path, "2026-10-02-beta")
     ledger(tmp_path, "2026-10-03-gamma")
     state = tmp_path / ".claude" / "usage-state.json"
@@ -572,7 +572,7 @@ def test_fix1_b1_marcador_abierto_manda_en_escritor_y_lector(tmp_path):
     assert 'iniciativa: "beta"' in escrita
 
 
-def test_fix1_c2_la_seleccion_usa_el_lector_acotado_y_no_el_escaneo_completo(tmp_path, monkeypatch):
+def test_la_seleccion_usa_el_lector_acotado_y_no_el_escaneo_completo(tmp_path, monkeypatch):
     """C2/D1: ni `activas()` (open().read() sin tope, sigue enlaces) ni una segunda lectura del meter."""
     big = ledger(tmp_path, "2026-10-02-grande")
     big.write_text(big.read_text(encoding="utf-8") + ("relleno " * 60 + "\n") * 700, encoding="utf-8")
@@ -580,7 +580,7 @@ def test_fix1_c2_la_seleccion_usa_el_lector_acotado_y_no_el_escaneo_completo(tmp
     assert pr.iniciativa_vigente(tmp_path) == "grande"   # > 256 KiB: se lee su cabecera acotada
 
 
-def test_fix1_d1_usage_state_se_lee_una_vez_por_proceso_si_no_cambia(tmp_path, monkeypatch):
+def test_usage_state_se_lee_una_vez_por_proceso_si_no_cambia(tmp_path, monkeypatch):
     state = tmp_path / ".claude" / "usage-state.json"
     state.parent.mkdir()
     state.write_text("{}", encoding="utf-8")
@@ -610,17 +610,17 @@ def _plantilla(root, folder, *, estado="en-progreso", preambulo=0, tareas=1, hec
     return path
 
 
-def test_fix2_bi1_estado_en_la_tabla_de_cabecera_cuenta(tmp_path):
+def test_estado_en_la_tabla_de_cabecera_cuenta(tmp_path):
     _plantilla(tmp_path, "2026-10-02-plantilla")
     assert pr.iniciativa_vigente(tmp_path) == "plantilla"
 
 
-def test_fix2_bi1_estado_fuera_del_prefijo_no_se_da_por_inactivo(tmp_path):
+def test_estado_fuera_del_prefijo_no_se_da_por_inactivo(tmp_path):
     _plantilla(tmp_path, "2026-10-02-preambulo", preambulo=1200)   # la tabla queda más allá de 16 KiB
     assert pr.iniciativa_vigente(tmp_path) == "preambulo"
 
 
-def test_fix2_bi2_el_marcador_abierto_manda_aunque_este_al_100(tmp_path):
+def test_el_marcador_abierto_manda_aunque_este_al_100(tmp_path):
     import os
     a = _al_100(tmp_path, "2026-10-01-alfa")
     b = ledger(tmp_path, "2026-10-02-beta")
@@ -632,14 +632,14 @@ def test_fix2_bi2_el_marcador_abierto_manda_aunque_este_al_100(tmp_path):
     assert pr.iniciativa_vigente(tmp_path) == "alfa"
 
 
-def test_fix2_bi2_empate_determinista_por_nombre(tmp_path):
+def test_empate_determinista_por_nombre(tmp_path):
     import os
     for folder in ("2026-10-02-beta", "2026-10-03-gamma"):
         os.utime(ledger(tmp_path, folder), (1_500_000_000, 1_500_000_000))
     assert pr.iniciativa_vigente(tmp_path) == "gamma"
 
 
-def test_fix2_bm3_session_y_active_usan_la_misma_instantanea_acotada(tmp_path, monkeypatch, capsys):
+def test_session_y_active_usan_la_misma_instantanea_acotada(tmp_path, monkeypatch, capsys):
     ledger(tmp_path, "2026-10-02-beta")
     _plantilla(tmp_path, "2026-10-03-gamma", tareas=3, hechas=1)
     monkeypatch.setattr(pr, "activas", lambda *a, **k: pytest.fail("lectura completa sin tope"))
@@ -652,7 +652,7 @@ def test_fix2_bm3_session_y_active_usan_la_misma_instantanea_acotada(tmp_path, m
     assert {a["slug"] for a in datos["activas"]} == {"beta", "gamma"}
 
 
-def test_fix2_bm4_solo_se_reinyectan_entradas_con_la_regla_vigente(tmp_path, capsys):
+def test_solo_se_reinyectan_entradas_con_la_regla_vigente(tmp_path, capsys):
     ledger(tmp_path, "2026-10-02-beta")
     journal_entry(tmp_path, "vieja.md", initiative="beta", sid="s-vieja", summary="Etiquetada con la regla vieja",
                   regla=None)
@@ -669,7 +669,7 @@ def test_fix2_bm4_solo_se_reinyectan_entradas_con_la_regla_vigente(tmp_path, cap
     assert "s-nueva" in out and "s-vieja" not in out
 
 
-def test_fix2_cd_el_tope_de_la_regla_esta_documentado():
+def test_el_tope_de_la_regla_esta_documentado():
     for rel, clave in (("docs/WORK-RESUME.md", "128 carpetas más recientes"),
                        ("docs/en/WORK-RESUME.md", "128 most recent folders")):
         assert clave in (HERE.parent.parent / rel).read_text(encoding="utf-8"), rel
@@ -692,7 +692,7 @@ def _enlace_de_directorio(destino, enlace):
     return None
 
 
-def test_fix3_a_session_nombra_la_vigente_con_marcador_abierto(tmp_path, capsys):
+def test_session_nombra_la_vigente_con_marcador_abierto(tmp_path, capsys):
     _al_100(tmp_path, "2026-10-01-alfa")
     ledger(tmp_path, "2026-10-02-beta")
     state = tmp_path / ".claude" / "usage-state.json"
@@ -704,7 +704,7 @@ def test_fix3_a_session_nombra_la_vigente_con_marcador_abierto(tmp_path, capsys)
     assert "retoma desde la tarea en-progreso" not in ultima
 
 
-def test_fix3_b_la_raiz_del_proyecto_bajo_un_enlace_es_ancla_de_confianza(tmp_path, capsys):
+def test_la_raiz_del_proyecto_bajo_un_enlace_es_ancla_de_confianza(tmp_path, capsys):
     real = tmp_path / "real"
     real.mkdir()
     ledger(real, "2026-10-02-beta")
@@ -721,14 +721,14 @@ def test_fix3_b_la_raiz_del_proyecto_bajo_un_enlace_es_ancla_de_confianza(tmp_pa
         assert {r["slug"] for r in pr.activas_acotadas(real)} == {"beta"}
 
 
-def test_fix3_b3_activa_mayor_de_256_kib_se_lee_entera(tmp_path):
+def test_activa_mayor_de_256_kib_se_lee_entera(tmp_path):
     con = ledger(tmp_path, "2026-10-02-sin-tabla")
     con.write_text(con.read_text(encoding="utf-8").replace("- **Estado**: en-progreso\n", "- **Estado**: en-progreso\n\n" + ("relleno " * 60 + "\n") * 700, 1), encoding="utf-8")
     rs = pr.activas_acotadas(tmp_path)
     assert len(rs) == 1 and rs[0]["total"] == 1 and rs[0]["en_progreso"] == [{"id": "T-01", "titulo": "Continuar implementación"}]
 
 
-def test_fix3_b4_listado_recortado_se_avisa(tmp_path, capsys):
+def test_listado_recortado_se_avisa(tmp_path, capsys):
     for n in range(130):
         ledger(tmp_path, f"2025-{1 + n // 28:02}-{1 + n % 28:02}-vieja-{n:03}", state="completado")
     ledger(tmp_path, "2026-10-02-beta")
@@ -738,7 +738,7 @@ def test_fix3_b4_listado_recortado_se_avisa(tmp_path, capsys):
     assert any("recortado" in a for a in json.loads(capsys.readouterr().out)["avisos"])
 
 
-def test_fix3_b5_ledger_con_codificacion_invalida_se_avisa(tmp_path, capsys):
+def test_ledger_con_codificacion_invalida_se_avisa(tmp_path, capsys):
     ledger(tmp_path, "2026-10-02-beta")
     roto = tmp_path / "docs" / "roadmap" / "2026-10-03-rota" / "tasks.md"
     roto.parent.mkdir(parents=True)
@@ -747,7 +747,7 @@ def test_fix3_b5_ledger_con_codificacion_invalida_se_avisa(tmp_path, capsys):
     assert "2026-10-03-rota: tasks.md ilegible (invalid_encoding)" in capsys.readouterr().out
 
 
-def test_fix3_c1_la_firma_no_atraviesa_una_carpeta_enlazada(tmp_path, monkeypatch):
+def test_la_firma_no_atraviesa_una_carpeta_enlazada(tmp_path, monkeypatch):
     import os
     real = tmp_path / "fuera"
     ledger(real, "2026-10-03-gamma")
@@ -762,7 +762,7 @@ def test_fix3_c1_la_firma_no_atraviesa_una_carpeta_enlazada(tmp_path, monkeypatc
     assert not any("colada" in v and v.endswith("tasks.md") for v in vistos), vistos
 
 
-def test_fix3_a3_la_retoma_explicita_cita_entradas_sin_regla(tmp_path):
+def test_la_retoma_explicita_cita_entradas_sin_regla(tmp_path):
     ledger(tmp_path, "2026-10-02-beta")
     journal_entry(tmp_path, "vieja.md", initiative="beta", sid="s-vieja", summary="Sin regla", regla=None)
     result = pr.resume(tmp_path, initiative="beta")
@@ -770,7 +770,7 @@ def test_fix3_a3_la_retoma_explicita_cita_entradas_sin_regla(tmp_path):
     assert pr.resume(tmp_path, session_id="s-vieja")["history"][0]["session_id"] == "s-vieja"
 
 
-def test_fix3_a4_docs_con_la_regla_real_y_el_campo_del_journal():
+def test_docs_con_la_regla_real_y_el_campo_del_journal():
     repo = HERE.parent.parent
     for rel in ("docs/observability.md", "docs/en/observability.md"):
         texto = (repo / rel).read_text(encoding="utf-8")
@@ -778,8 +778,8 @@ def test_fix3_a4_docs_con_la_regla_real_y_el_campo_del_journal():
     assert "regla_iniciativa" in (repo / "agent-kits/shared/README.md").read_text(encoding="utf-8")
 
 
-def test_fix3_deuda_de_recover_registrada_en_t21():
-    ledger_txt = " ".join((HERE.parent.parent / "docs/roadmap/2026-11-09-plugin-audit-remediation/tasks.md")
+def test_deuda_de_recover_registrada_en_su_ledger():
+    ledger_txt = " ".join((HERE.parent.parent / "tests/fixtures/ledger-copies/plugin-audit-remediation/tasks.md")
                           .read_text(encoding="utf-8").split())
     t21 = ledger_txt[ledger_txt.index("### T-21"):]
     assert "journal.py recover" in t21 and "regla_iniciativa" in t21

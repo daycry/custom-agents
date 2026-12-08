@@ -6,7 +6,7 @@ Nace en la iniciativa `session-end-durable-capture` (C-05, `design.md` O1) para 
 `SessionEnd` (`journal.py capture-end`) sea instantánea: escribe un *envelope* aquí y la
 materialización (con git, IA opt-in, verificación) corre después, de forma recuperable
 (`journal.py replay`). El mismo contrato lo reutilizan otros exportadores de memoria
-(`knowledge-services` T-07, `graphiti-memory` T-05): una sola implementación de cola/staging
+(`knowledge-services` T-07): una sola implementación de cola/staging
 atómico para toda la cadena, con la MISMA idempotencia y el MISMO dead-letter.
 
 Solo stdlib; sin red; nunca ejecuta git ni IA (eso es responsabilidad del llamador, no de la cola).
@@ -26,7 +26,22 @@ Contrato (todas las funciones son deterministas, no lanzan por errores de disco 
       ruta ya existente (el primer envelope de una clave manda; capturar el mismo evento varias
       veces produce una única entrada lógica, CA-03 de la spec). `clave` debe casar
       `^[A-Za-z0-9._-]{1,64}$` (ValueError si no: evita escapar de la cola con `../`, CWE-22).
-  reclamar(dir, processing_ttl_s=PROCESSING_TTL_S) -> item | None
+      La publicación es exclusiva (temporal + `os.link`): aunque dos productores comprueben la
+      clave a la vez, el segundo nunca pisa el sobre del primero.
+  crear(dir, clave, payload) -> ruta
+      Como `escribir`, pero para productores que necesitan saber que el sobre es SUYO (un lote de
+      `knowledge-sync`): con el mismo contenido es idempotente (devuelve la ruta existente); con
+      OTRO contenido lanza `ClaveOcupada` (subclase de `FileExistsError`) y no toca nada. En un FS
+      sin enlaces duros (vfat, exFAT, FUSE, SMB) la exclusividad la da `O_CREAT|O_EXCL` del destino,
+      que queda vacío hasta que `os.replace` pone el contenido completo (Windows: `os.rename`, que
+      no sobrescribe). Con E/S delegada (`with_io`) falla con `OSError` explícito, nunca degrada a
+      sobrescribir.
+  reclamar(dir, processing_ttl_s=PROCESSING_TTL_S, clave=None, motivo=None) -> item | None
+      Con `clave`, solo puede entregar ESE sobre (el productor reclama su propio lote sin tocar ni
+      ceder el paso a los demás pendientes). Con `motivo` (lista), cuando no entrega nada añade
+      `{"motivo": ...}`: `cerrojo_ocupado`, `cerrojo_inutilizable`, `backoff` (con `intentos` y
+      `no_antes_de` ISO) o `sin_pendientes`. Un sobre vacío y reciente es una publicación a medio
+      escribir y no se reclama; pasado `claiming_ttl_s` se entrega como ilegible.
       Antes de nada, barre `processing/` (protegido con `try/except OSError`: un dead-letter/
       inutilizable no debe abortar el barrido ni el resto de la reclamación, gap 31 de la revisión
       intento 2): un item reclamado hace más de `processing_ttl_s` (un proceso murió entre el
@@ -102,6 +117,7 @@ Contrato (todas las funciones son deterministas, no lanzan por errores de disco 
 """
 import calendar
 import contextlib
+import errno
 import hashlib
 import json
 import math
@@ -373,21 +389,140 @@ def _localizar(dir_, clave):
     return None
 
 
-def escribir(dir_, clave, payload):
-    """Escribe `payload` en `outbox/<clave>.json` (tmp + rename atómico). Idempotente por clave:
-    si ya hay un envelope con esa clave en cualquier carpeta de la cola, no se reescribe.
-    `ValueError` si `clave` no casa `^[A-Za-z0-9._-]{1,64}$` (gap 23: sin esto, `../../ESCAPE`
-    crea fuera de la cola)."""
+class ClaveOcupada(FileExistsError):
+    """La clave ya existe en la cola con OTRO contenido: `crear` no la sobrescribe ni la reutiliza."""
+
+
+# errno con el que un sistema de ficheros dice «no admito enlaces duros» (FAT, algunos SMB/FUSE).
+# EACCES: SMB/CIFS lo devuelve para `link`; como el temporal ya se creó en la misma carpeta, no es
+# falta de permiso de escritura (y si lo fuera, la reserva con O_EXCL falla con el error real).
+_SIN_ENLACES_ERRNOS = frozenset(getattr(errno, n) for n in ("EPERM", "EACCES", "EOPNOTSUPP", "ENOTSUP", "ENOSYS",
+                                                            "EXDEV", "EINVAL", "EMLINK")
+                                if hasattr(errno, n))
+# Windows: `os.rename` falla si el destino existe, así que publica sin pisar en un solo paso.
+_RENAME_NO_PISA = os.name == "nt"
+
+
+class _SinCreacionExclusiva(OSError):
+    """No hay creación exclusiva disponible (E/S delegada con `with_io`)."""
+
+
+def _reservar_y_reemplazar(tmp, destino):
+    """Publicación exclusiva sin enlaces duros: `O_CREAT|O_EXCL` reserva el destino (vacío) y
+    `os.replace` pone encima el temporal completo, que es nuestro. Los lectores ignoran un sobre
+    vacío reciente (`_reclamar`). Devuelve False si el destino ya existía."""
+    try:
+        fd = os.open(destino, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return False
+    os.close(fd)
+    try:
+        os.replace(tmp, destino)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            if os.stat(destino).st_size == 0:
+                os.remove(destino)          # la reserva vacía era nuestra: no dejarla huérfana
+        raise
+    return True
+
+
+def _publicar_sin_pisar(destino, contenido, dir_raiz):
+    """Publica `contenido` en `destino` SOLO si no existe todavía; devuelve False si ya existía.
+
+    Temporal completo y sincronizado en la misma carpeta y después `os.link`, que es atómico y
+    falla con `FileExistsError` si el destino ya está (POSIX y NTFS): nunca hay un `.json` a
+    medias ni un sobre ajeno pisado, a diferencia de `os.replace`. Sin enlaces duros, Windows usa
+    `os.rename`, que tampoco sobrescribe; en otro sistema, `_reservar_y_reemplazar`."""
+    carpeta = os.path.dirname(destino) or "."
+    fd, tmp = tempfile.mkstemp(dir=carpeta, prefix=".tmp-", suffix=".json")
+    sincronizado = True
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(contenido)
+            fh.flush()
+            try:
+                os.fsync(fh.fileno())
+            except OSError:
+                sincronizado = False
+        try:
+            os.link(tmp, destino)
+        except FileExistsError:
+            return False
+        except OSError as error:
+            if error.errno not in _SIN_ENLACES_ERRNOS:
+                raise                   # disco lleno, E/S...: fallo real, no falta de soporte
+            if _RENAME_NO_PISA:
+                try:
+                    os.rename(tmp, destino)
+                except FileExistsError:
+                    return False
+            elif not _reservar_y_reemplazar(tmp, destino):
+                return False
+            tmp = None
+    finally:
+        if tmp is not None:
+            with contextlib.suppress(OSError):
+                os.remove(tmp)
+    if not (_fsync_dir(carpeta) and sincronizado):
+        _marcar_degradado(dir_raiz)
+    return True
+
+
+def _validar_clave(clave):
     if not isinstance(clave, str) or not _CLAVE_RE.match(clave):
         raise ValueError(f"clave de outbox inválida: {clave!r}")
+
+
+def escribir(dir_, clave, payload):
+    """Escribe `payload` en `outbox/<clave>.json` sin dejarlo nunca a medias. Idempotente por clave:
+    si ya hay un envelope con esa clave en cualquier carpeta de la cola, no se reescribe — y la
+    publicación es exclusiva, así que tampoco lo pisa otro productor que comprobó la clave a la
+    vez (T-05 auditoria-astra). `ValueError` si `clave` no casa `^[A-Za-z0-9._-]{1,64}$` (gap 23:
+    sin esto, `../../ESCAPE` crea fuera de la cola)."""
+    _validar_clave(clave)
     existente = _localizar(dir_, clave)
     if existente is not None:
         return existente
     outbox_dir = os.path.join(dir_, "outbox")
     _mkdir_privado(outbox_dir, dir_raiz=dir_)
     destino = os.path.join(outbox_dir, f"{clave}.json")
-    _escribir_atomico(destino, json.dumps(payload, ensure_ascii=False, indent=2), dir_raiz=dir_)
+    contenido = json.dumps(payload, ensure_ascii=False, indent=2)
+    if _IO.get() is None:
+        _publicar_sin_pisar(destino, contenido, dir_)
+        return destino
+    _escribir_atomico(destino, contenido, dir_raiz=dir_)
     return destino
+
+
+def _mismo_contenido(path, payload):
+    try:
+        with _open(path, encoding="utf-8") as fh:
+            return json.load(fh) == json.loads(json.dumps(payload, ensure_ascii=False))
+    except (OSError, ValueError):
+        return False
+
+
+def crear(dir_, clave, payload):
+    """Crea el sobre `clave` con creación EXCLUSIVA y devuelve su ruta.
+
+    Mismo contenido ya en la cola (en cualquier carpeta) -> idempotente, devuelve esa ruta.
+    Otro contenido -> `ClaveOcupada`; nunca sobrescribe ni deja que el llamador procese un lote
+    ajeno como propio. Sin creación exclusiva disponible -> `OSError` explícito."""
+    _validar_clave(clave)
+    if _IO.get() is not None:
+        raise _SinCreacionExclusiva("crear: la creación exclusiva no admite E/S delegada (with_io)")
+    contenido = json.dumps(payload, ensure_ascii=False, indent=2)
+    existente = _localizar(dir_, clave)
+    if existente is None:
+        outbox_dir = os.path.join(dir_, "outbox")
+        _mkdir_privado(outbox_dir, dir_raiz=dir_)
+        destino = os.path.join(outbox_dir, f"{clave}.json")
+        if _publicar_sin_pisar(destino, contenido, dir_):
+            return destino
+        existente = _localizar(dir_, clave) or destino
+    if _mismo_contenido(existente, payload):
+        return existente
+    raise ClaveOcupada(f"la clave `{clave}` ya existe en la cola con otro contenido")
 
 
 def _leer_sidecar(path):
@@ -683,9 +818,27 @@ def _mtime_ns(path):
         return 0
 
 
-def reclamar(dir_, processing_ttl_s=PROCESSING_TTL_S, errores=None, claiming_ttl_s=CLAIMING_TTL_S):
-    """Serializa el barrido y claim con un cerrojo de SO no bloqueante; sin él, no entrega items."""
+# errno de un cerrojo no bloqueante que otro proceso ya tiene (flock: EWOULDBLOCK/EAGAIN;
+# msvcrt.locking: EACCES/EDEADLOCK).
+_CERROJO_OCUPADO_ERRNOS = frozenset(getattr(errno, n) for n in ("EWOULDBLOCK", "EAGAIN", "EACCES", "EDEADLK",
+                                                                "EDEADLOCK")
+                                    if hasattr(errno, n))
+
+
+def _anotar(motivo, causa, **datos):
+    if motivo is not None:
+        motivo.append({"motivo": causa, **datos})
+
+
+def reclamar(dir_, processing_ttl_s=PROCESSING_TTL_S, errores=None, claiming_ttl_s=CLAIMING_TTL_S,
+             clave=None, motivo=None):
+    """Serializa el barrido y claim con un cerrojo de SO no bloqueante; sin él, no entrega items.
+    Con `clave`, solo puede entregar ese sobre. Con `motivo` (lista), anota por qué no entregó
+    nada: `cerrojo_ocupado`, `cerrojo_inutilizable`, `backoff` o `sin_pendientes`."""
+    if clave is not None:
+        _validar_clave(clave)
     if not os.path.isdir(dir_):
+        _anotar(motivo, "sin_pendientes")
         return None
     fd, unlock = None, None
     try:
@@ -696,13 +849,19 @@ def reclamar(dir_, processing_ttl_s=PROCESSING_TTL_S, errores=None, claiming_ttl
             except FileNotFoundError:
                 previo = None
             if previo is not None and (not stat.S_ISREG(previo.st_mode) or previo.st_nlink != 1):
+                _anotar(motivo, "cerrojo_inutilizable", detalle="no es un fichero regular con un solo enlace")
                 return None
             fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
             abierto, actual = os.fstat(fd), os.lstat(path)
             # Windows no ofrece O_NOFOLLOW: comprobar identidad antes de bloquear el descriptor.
             if (not stat.S_ISREG(actual.st_mode) or actual.st_nlink != 1
                     or (abierto.st_dev, abierto.st_ino) != (actual.st_dev, actual.st_ino)):
+                _anotar(motivo, "cerrojo_inutilizable", detalle="sustituido al abrirlo")
                 return None
+        except OSError as error:
+            _anotar(motivo, "cerrojo_inutilizable", detalle=f"{type(error).__name__}: {error}")
+            return None
+        try:
             if os.name == "nt":
                 import msvcrt
                 msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
@@ -711,9 +870,13 @@ def reclamar(dir_, processing_ttl_s=PROCESSING_TTL_S, errores=None, claiming_ttl
                 import fcntl
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 unlock = lambda: fcntl.flock(fd, fcntl.LOCK_UN)
-        except (OSError, ImportError):
+        except (OSError, ImportError) as error:
+            if isinstance(error, OSError) and error.errno in _CERROJO_OCUPADO_ERRNOS:
+                _anotar(motivo, "cerrojo_ocupado")
+            else:
+                _anotar(motivo, "cerrojo_inutilizable", detalle=f"{type(error).__name__}: {error}")
             return None
-        return _reclamar(dir_, processing_ttl_s, errores, claiming_ttl_s)
+        return _reclamar(dir_, processing_ttl_s, errores, claiming_ttl_s, clave=clave, motivo=motivo)
     finally:
         if unlock:
             with contextlib.suppress(OSError):
@@ -723,7 +886,8 @@ def reclamar(dir_, processing_ttl_s=PROCESSING_TTL_S, errores=None, claiming_ttl
                 os.close(fd)
 
 
-def _reclamar(dir_, processing_ttl_s=PROCESSING_TTL_S, errores=None, claiming_ttl_s=CLAIMING_TTL_S):
+def _reclamar(dir_, processing_ttl_s=PROCESSING_TTL_S, errores=None, claiming_ttl_s=CLAIMING_TTL_S,
+              clave=None, motivo=None):
     """Reclama UN envelope pendiente: primero re-encola/dead-letter los huérfanos de `processing/`
     (gap 1; si se pasa una lista en `errores`, se le añaden los errores del barrido — gap 52 de la
     revisión intento 3: antes `_reclamar_huerfanos` los calculaba y `reclamar` los descartaba, así
@@ -760,19 +924,32 @@ def _reclamar(dir_, processing_ttl_s=PROCESSING_TTL_S, errores=None, claiming_tt
     try:
         _guard_path(outbox_dir, directory=True)
         nombres = sorted((f for f in os.listdir(outbox_dir) if f.endswith(".json") and not f.startswith(".tmp-")
-                          and not f.endswith((".manifest.json", ".causa.json"))),
+                          and not f.endswith((".manifest.json", ".causa.json"))
+                          and (clave is None or f == f"{clave}.json")),
                          key=lambda f: (_mtime_ns(os.path.join(outbox_dir, f)), f))   # cronológico (fix2 gap 6), no por hash
     except OSError:
+        _anotar(motivo, "sin_pendientes")
         return None
     if not nombres:
+        _anotar(motivo, "sin_pendientes")
         return None
     ahora = time.time()
     _mkdir_privado(proc_dir, dir_raiz=dir_)
+    con_backoff = []
     for nombre in nombres:
         src = os.path.join(outbox_dir, nombre)
         sidecar = _leer_sidecar(src + INTENTOS_SUFFIX)
-        if _no_antes_de_valido(sidecar["no_antes_de"], ahora) > ahora:
+        no_antes_de = _no_antes_de_valido(sidecar["no_antes_de"], ahora)
+        if no_antes_de > ahora:
+            con_backoff.append((no_antes_de, sidecar["intentos"]))
             continue                # backoff pendiente (gap 26/51): no se reclama todavía
+        try:
+            _guard_path(src)
+            st = os.stat(src)
+        except OSError:
+            continue                # ya reclamado por otro proceso: siguiente candidato
+        if st.st_size == 0 and ahora - st.st_mtime <= claiming_ttl_s:
+            continue                # reservado con O_EXCL y aún sin contenido (FS sin enlaces duros)
         claiming = os.path.join(proc_dir, nombre + CLAIMING_SUFFIX)
         dst = os.path.join(proc_dir, nombre)
         try:
@@ -813,6 +990,12 @@ def _reclamar(dir_, processing_ttl_s=PROCESSING_TTL_S, errores=None, claiming_tt
         except (OSError, ValueError):
             payload = None          # envelope venenoso: el llamador decide (normalmente dead_letter)
         return {"clave": nombre[:-len(".json")], "path": dst, "payload": payload}
+    if con_backoff:
+        no_antes_de, intentos = min(con_backoff)
+        _anotar(motivo, "backoff", intentos=intentos,
+                no_antes_de=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(no_antes_de)))
+    else:
+        _anotar(motivo, "sin_pendientes")
     return None
 
 

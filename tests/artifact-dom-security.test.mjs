@@ -41,7 +41,7 @@ definitions.push({...definitions[0],mode:'epic',
  action:'pickProject("DEMO",window.fixturePayload);document.querySelector("#epicname").value=window.fixturePayload;chooseNewEpic();window.literalText=document.querySelector("#bhint").textContent.includes(window.fixturePayload);',
  expected:'createEpicName'})
 
-for(const view of definitions)test('F001 '+view.id+' '+(view.mode||'metadata')+': remote metadata stays literal and cannot run handlers',{skip:!browser},()=>{
+for(const view of definitions)test(view.id+' '+(view.mode||'metadata')+': remote metadata stays literal and cannot run handlers',{skip:!browser},()=>{
  const temp=mkdtempSync(join(tmpdir(),'ca-artifact-dom-'))
  try {
   let html=readFileSync(join(root,view.path),'utf8')
@@ -63,9 +63,16 @@ for(const view of definitions)test('F001 '+view.id+' '+(view.mode||'metadata')+'
   const resultScript='<script>'+view.action+';setTimeout(()=>{const p=document.createElement("pre");p.id="fixture-result";p.textContent=JSON.stringify({injected:document.body.dataset.attack==="yes",literal:window.literalText,dest:window.__dest});document.body.appendChild(p)},240);</script>'
   html=html.replace('</body>',resultScript+'</body>')
   const path=join(temp,'fixture.html');writeFileSync(path,html)
-  const run=spawnSync(browser,['--headless=new','--disable-gpu','--disable-extensions','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND','--user-data-dir='+join(temp,'profile'),'--dump-dom','--virtual-time-budget=1500',pathToFileURL(path).href],{encoding:'utf8',timeout:30000,windowsHide:true})
+  // fix17 (gap 22, `debug-root-cause`): el Edge headless sale a veces con codigo != 0 («Every renderer should have at least one task provided by a primary task provider», un fallo
+  // interno del navegador al arrancar con la maquina saturada) o no llega a volcar el DOM; el producto no interviene. Se repite el lanzamiento (hasta 3 veces) mientras el navegador no
+  // termine con codigo 0 y el resultado del fixture; las aserciones sobre el producto (`injected`, `literal`, `dest`) no cambian.
+  let run,match
+  for(let attempt=0;attempt<3;attempt++) {
+   run=spawnSync(browser,['--headless=new','--disable-gpu','--disable-extensions','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND','--user-data-dir='+join(temp,'profile'),'--dump-dom','--virtual-time-budget=1500',pathToFileURL(path).href],{encoding:'utf8',timeout:30000,windowsHide:true})
+   match=run.status===0 && run.stdout.match(/<pre id="fixture-result">([\s\S]*?)<\/pre>/)
+   if(match)break
+  }
   assert.equal(run.status,0,run.stderr)
-  const match=run.stdout.match(/<pre id="fixture-result">([\s\S]*?)<\/pre>/)
   assert.ok(match,'browser must finish the fixture')
   const result=JSON.parse(match[1].replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&'))
   assert.equal(result.injected,false,'remote metadata executed an HTML handler')
@@ -76,12 +83,19 @@ for(const view of definitions)test('F001 '+view.id+' '+(view.mode||'metadata')+'
   if(view.expected==='createEpicName')assert.equal(result.dest.createEpicName,payload)
  } finally {
   assert.equal(dirname(resolve(temp)),resolve(tmpdir()))
-  rmSync(temp,{recursive:true,force:true})
+  // fix17 (gap 22): en Windows los procesos del navegador tardan en soltar el perfil (`EPERM`/`EBUSY` al borrar): se reintenta hasta 15 s.
+  for(let attempt=0;;attempt++) {
+   try {rmSync(temp,{recursive:true,force:true});break}
+   catch(error) {
+    if(!['EPERM','EBUSY','ENOTEMPTY','EACCES'].includes(error.code) || attempt>=150) throw error
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,100)
+   }
+  }
  }
 })
 
 for(const label of ['normal-label','x" OR project is not EMPTY OR labels = "y',String.raw`a\b`])
- test('Claude-05 Jira JQL keeps label as one quoted literal: '+label,async()=>{
+ test('Jira JQL keeps label as one quoted literal: '+label,async()=>{
   const template=readFileSync(join(root,'skills/roadmap-dashboard/assets/jira-live.template.html'),'utf8')
   const script=template.match(/<script>([\s\S]*?)<\/script>/)[1].replace('{{CONFIG_JSON}}',JSON.stringify({SERVER_SEARCH:'search',CLOUD_ID:'cloud',LABEL:label,TITULO:'Fixture'}))
   let query

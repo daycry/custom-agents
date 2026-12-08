@@ -142,7 +142,7 @@ cycle rather than using the quick path to avoid required tests.
 | pm-backlog | PM role, roadmap-dashboard | Evaluations and portfolio priority | Does not silently implement/cancel |
 | roadmap-status | Roadmap-dashboard; optional plugin-panel | Local ledgers, summary/panel | Snapshot, not live process evidence |
 | roadmap-brief | Roadmap-dashboard; optional PDF | Executive summary/budget | Source/date shown; no fabricated metrics |
-| roadmap-metrics | Roadmap-dashboard | Estimate versus actual | Wall time is not measured AI effort |
+| roadmap-status --metrics | Roadmap-dashboard | Estimate versus actual | Wall time is not measured AI effort |
 | roadmap-live | Tracking adapter, task.read | Remote state at query time | No ledger mutation or constant polling claim |
 | spec-drift | Comparison command | Spec, plan, code, evidence | Reports drift, does not silently rewrite approved scope |
 | work-resume | Progress/history compositor | Current ledger, reviews, selected session | History does not override current state |

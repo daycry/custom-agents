@@ -303,6 +303,7 @@ def _scan_rec_base(name, path, r):
         "has_design": os.path.exists(r["design"]),
         "design_estado": None,
         "has_tasks": os.path.exists(r["tasks"]),
+        "ledger_estado": None, "tareas": None,
         "has_testing": os.path.isdir(r["testing"]),
         "via_rapida": False,
     }
@@ -328,8 +329,21 @@ def _scan_leer_eval(rec, eval_p):
     rec["prioridad"] = table_value(t, "Prioridad global")
     rec["caracteristicas"] = table_value(t, "Características") or \
         table_value(t, "Características evaluadas")
-    rec["coste"] = table_value_any(t, ("Coste",), ("Coste humano",))
-    rec["esfuerzo"] = table_value_any(t, ("Esfuerzo humano", "Tiempo humano"))
+    # T-42 (plugin-audit-2): las etiquetas reales del evaluator llevan sufijo («Esfuerzo humano (referencia)»,
+    # «Esfuerzo humano equivalente», «Coste (presupuesto humano + tokens)», «Coste de referencia (…)»): se leen
+    # por prefijo; si no hay tabla, la estimación en prosa; «No se solicitó presupuesto» se declara, no se avisa.
+    rec["coste"] = table_value_any(t, ("Coste",), ("Coste humano", "Coste (", "Coste de referencia"))
+    rec["esfuerzo"] = table_value_any(t, ("Esfuerzo humano", "Tiempo humano"),
+                                      ("Esfuerzo humano", "Tiempo humano", "Horas humanas"))
+    if not rec["esfuerzo"]:
+        m = re.search(r"\*\*(\d+(?:[.,]\d+)?\s*h\s+humanas)", t)
+        rec["esfuerzo"] = m.group(1) if m else None
+    if not rec["coste"]:
+        m = re.search(r"coste[^\n*]*?\*\*(\d[\d.,]*\s*(?:EUR|€))\*\*", t, re.I)
+        rec["coste"] = m.group(1) if m else None
+    if re.search(r"no se solicit[oó] presupuesto", t, re.I):
+        rec["coste"] = rec["coste"] or "no estimado"
+        rec["esfuerzo"] = rec["esfuerzo"] or "no estimado"
     rec["tokens"] = table_value(t, "Tokens IA")
     rec["multiplicador"] = table_value(t, "Multiplicador productividad")
 
@@ -337,6 +351,12 @@ def _scan_leer_eval(rec, eval_p):
 def _scan_leer_tasks(rec, tasks_p):
     tasks_text = open(tasks_p, encoding="utf-8", errors="replace").read()
     rec["progreso"] = parse_progress_totals(tasks_text)
+    rec["ledger_estado"] = parse_frontmatter(tasks_text).get("estado") or table_value(tasks_text, "Estado")
+    rec["tareas"] = contar_tareas(tasks_text)
+    # T-43: un ledger sin `### T-XX` (checklist heredada, `- [x] C-01 …`) no permite derivar la fase: ni «vía rápida»
+    # ni «planificada» por un 0/0. Marca interna: `_scan_una` la cambia por `ledger_sin_tareas: true` (clave aditiva,
+    # solo cuando aplica: el `--json` de los demás no cambia).
+    rec["_derivable"] = bool((_ESTADOS_TAREAS or _estados_locales)(tasks_text))
     # Vía rápida: o no hay spec, o el propio ledger la DECLARA en su fila Plan
     # («| **Plan** | n/a — **vía rápida** …»). Lo segundo cubre las vías rápidas
     # que nacen de una spec de backlog, que sí tienen spec.md.
@@ -365,16 +385,79 @@ def _scan_generacion(r):
     return gen or None
 
 
+def _load_parse_ledger():
+    """Parser CANÓNICO de estados de tarea (`ledger-lint.estados_tareas`, ADR-016; T-42 fix1, gap 14): el panel
+    no mantiene un segundo parser. fix2 (gap 9): la profundidad ligera del mismo parser (solo estados, mismas
+    reglas que `parse_ledger`), una vez por ledger y con la lectura ya hecha. Mismo bundle que `usage-meter.py`
+    (../../../agent-kits/shared); solo si el bundle está incompleto (paquete portable de la skill) devuelve
+    None y se usa el recuento local mínimo."""
+    import importlib.util
+    base = os.path.dirname(os.path.abspath(__file__))
+    cand = os.path.normpath(os.path.join(base, "..", "..", "..", "agent-kits", "shared", "ledger-lint.py"))
+    try:
+        spec = importlib.util.spec_from_file_location("dashboard_ledger_lint", cand)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.estados_tareas
+    except Exception:  # noqa: BLE001 — bundle incompleto: recuento local
+        return None
+
+
+_ESTADOS_TAREAS = _load_parse_ledger()
+
+
+def _estados_locales(text):
+    estados, actual = [], None
+    for linea in text.splitlines():
+        if re.match(r"^###\s+T-\d+", linea):
+            actual = len(estados)
+            estados.append("borrador")
+        elif actual is not None:
+            m = re.match(r"^\s*-\s*\*\*Estado\*\*\s*:\s*(.+)$", linea)
+            if m:
+                estados[actual] = _norm_estado(m.group(1)) or "borrador"
+                actual = None
+    return estados
+
+
+def contar_tareas(text):
+    """{completadas, abiertas, iniciadas, total} de las `### T-XX` del ledger (total sin las canceladas)."""
+    if _ESTADOS_TAREAS is not None:
+        estados = [e or "borrador" for e in _ESTADOS_TAREAS(text)]
+    else:
+        estados = _estados_locales(text)
+    vivas = [e for e in estados if e != "cancelado"]
+    return {"completadas": vivas.count("completado"), "total": len(vivas),
+            "abiertas": sum(e != "completado" for e in vivas),
+            "iniciadas": sum(e in ("en-progreso", "en-revision", "completado") for e in vivas)}
+
+
 def _scan_fase(rec):
-    """Fase derivada para ordenar/priorizar."""
-    if rec["has_testing"]:
-        return "en pruebas"
-    if rec["has_plan"]:
+    """Fase derivada de los ESTADOS y del progreso del ledger (T-42), no de los ficheros presentes:
+    cancelada · completada · en curso N/M · planificada · vía rápida · evaluada · solo spec. Un ledger sin
+    `### T-XX` (T-43) conserva el estado que DECLARA (completado → completada; en-progreso → en curso) y, si no
+    declara ninguno de esos, es «no derivable»: nunca «vía rápida» ni «planificada» por un 0/0."""
+    spec, ev = _norm_estado(rec.get("spec_estado")), _norm_estado(rec.get("eval_estado"))
+    ledger, t = _norm_estado(rec.get("ledger_estado")), rec.get("tareas")
+    if "cancelado" in (ev, ledger) or spec == "obsoleta":
+        return "cancelada"
+    if t and t["total"]:
+        if not t["abiertas"]:
+            return "completada"
+        if t["iniciadas"]:
+            return f"en curso {t['completadas']}/{t['total']}"
+    if ledger == "completado":
+        return "completada"
+    if ledger in ("en-progreso", "en-revision"):
+        return "en curso"
+    if rec.get("_derivable") is False:
+        return "no derivable"
+    if rec["has_plan"] or (rec["has_tasks"] and not rec.get("via_rapida")):
         return "planificada"
-    if rec["has_eval"]:
-        return "evaluada"
     if rec.get("via_rapida"):
         return "vía rápida"
+    if rec["has_eval"]:
+        return "evaluada"
     return "solo spec"
 
 
@@ -397,6 +480,8 @@ def _scan_una(path):
         _scan_leer_tasks(rec, r["tasks"])
     rec["generacion"] = _scan_generacion(r)
     rec["fase"] = _scan_fase(rec)
+    if rec.pop("_derivable", True) is False:
+        rec["ledger_sin_tareas"] = True
     return rec
 
 
@@ -434,6 +519,8 @@ def warnings_for(inits):
             if missing:
                 warns.append(f"{s}: evaluation.md presente pero no se leyeron "
                              f"{', '.join(missing)} (¿cambiaron las etiquetas de la tabla?)")
+        if r.get("ledger_sin_tareas"):
+            warns.append(f"{s}: tasks.md sin tareas `### T-XX` (ledger heredado): fase no derivable")
         if r["has_spec"] and not r["spec_estado"]:
             warns.append(f"{s}: spec.md sin 'estado' en el frontmatter")
         if _norm_estado(r["spec_estado"]) == "aprobada" and r["has_eval"] \
@@ -586,7 +673,7 @@ def contar_fuentes(inits):
 
     Un `generacion:` que no sea un mapa de artefactos (YAML a medio escribir, una lista, una
     cadena) se cuenta como UN bloque de fuente desconocida en vez de reventar el informe: este
-    script lo corre `/roadmap-metrics` sobre el roadmap del proyecto CONSUMIDOR, y ahí un
+    script lo corre `/roadmap-status --metrics` sobre el roadmap del proyecto CONSUMIDOR, y ahí un
     frontmatter mal escrito es cuestión de tiempo.
     """
     estimados = medidos = otros = total = 0
@@ -994,7 +1081,7 @@ def vista_json(inits):
 
     No lee disco ni imprime: recibe las iniciativas de `scan()` y las devuelve (la misma lista,
     enriquecida en sitio). Clave ADITIVA por iniciativa (E7). El `--json` sigue siendo la LISTA de
-    iniciativas que ya consumían `/roadmap-metrics` y `/pm-backlog`: añadir un envoltorio
+    iniciativas que ya consumían `/roadmap-status --metrics` y `/pm-backlog`: añadir un envoltorio
     `{"proceso": …}` habría roto a todo consumidor existente, así que el agregado se deriva sumando
     `estimados` (y está escrito tal cual en la línea del informe de proceso, `--metrics-md`; `--md`
     es el DASHBOARD y esa línea no sale ahí).

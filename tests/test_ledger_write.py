@@ -343,7 +343,7 @@ def test_atomic_replacement_during_preflight_is_a_conflict(tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize("task", ["T-1", "T-100", "T-1234"])
-def test_b_f3_01_review_sequence_covers_every_canonical_numeric_task_id(tmp_path, task):
+def test_review_sequence_covers_every_canonical_numeric_task_id(tmp_path, task):
     path = tmp_path / "tasks.md"
     path.write_text(BASE.replace("T-01", task), encoding="utf-8")
     for attempt in (1, 2, 3):
@@ -375,7 +375,7 @@ def _three_attempts(path):
                     "--summary", "Fixture").returncode == 0
 
 
-def test_h24_seguir_abre_un_ciclo_nuevo_solo_con_el_ok_del_usuario(tmp_path):
+def test_seguir_abre_un_ciclo_nuevo_solo_con_el_ok_del_usuario(tmp_path):
     path = tmp_path / "tasks.md"
     _three_attempts(path)
     before = path.read_bytes()
@@ -392,7 +392,7 @@ def test_h24_seguir_abre_un_ciclo_nuevo_solo_con_el_ok_del_usuario(tmp_path):
     assert lint(text, path)[0] == []
 
 
-def test_h24_dentro_del_ciclo_nuevo_no_se_repite_el_ok_y_al_sexto_vuelve_a_parar(tmp_path):
+def test_dentro_del_ciclo_nuevo_no_se_repite_el_ok_y_al_sexto_vuelve_a_parar(tmp_path):
     path = tmp_path / "tasks.md"
     _three_attempts(path)
     assert call(path, "review", "--attempt", "4", "--tasks", "T-01,T-02", "--summary", "Fixture",
@@ -406,7 +406,7 @@ def test_h24_dentro_del_ciclo_nuevo_no_se_repite_el_ok_y_al_sexto_vuelve_a_parar
     assert misplaced.returncode != 0
 
 
-def test_h24_el_ok_es_una_cita_de_una_linea_sin_secretos(tmp_path):
+def test_el_ok_es_una_cita_de_una_linea_sin_secretos(tmp_path):
     path = tmp_path / "tasks.md"
     _three_attempts(path)
     for bad in ("", "dos\nlineas", "x" * 300):
@@ -415,7 +415,7 @@ def test_h24_el_ok_es_una_cita_de_una_linea_sin_secretos(tmp_path):
         assert result.returncode != 0, bad
 
 
-def test_fix1_b3_un_t_nn_dentro_de_la_cita_no_atribuye_el_intento_a_otra_tarea(tmp_path):
+def test_un_t_nn_dentro_de_la_cita_no_atribuye_el_intento_a_otra_tarea(tmp_path):
     """B3 (revisión fase 2): `ids_de_tarea` contaba cualquier `T-NN` de la cita del OK."""
     path = tmp_path / "tasks.md"
     _three_attempts(path)

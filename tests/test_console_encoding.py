@@ -34,10 +34,17 @@ import ast
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
 import pytest
+
+# T-23 fix5: el plazo de pared de 1,3 s del almacén de actividad lo inyecta la suite (los subprocesos lo heredan);
+# el fichero corre en el paso paralelo, no entero en serie.
+@pytest.fixture(autouse=True)
+def _plazos_inyectados(monkeypatch):
+    monkeypatch.setenv('CUSTOM_AGENTS_ACTIVITY_DEADLINE_SCALE', '20')
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -341,27 +348,6 @@ SIN_SIMBOLOS_EN_LA_SALIDA = {
     # knowledge-services T-07: sin `__main__` (lo carga `knowledge-sync.py` por `importlib`, no
     # tiene CLI propia); arrancado sin argumentos no imprime nada.
     "skills/knowledge-services/backends/__init__.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
-    # T-08: adaptador Kwipu sin `__main__` (solo funciones del contrato de adaptador, consumidas
-    # por `knowledge-sync.py` vía `importlib`); arrancado sin argumentos no imprime nada.
-    "skills/knowledge-services/backends/markdown_export.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
-    # training-data-services T-01/T-02: los mensajes de `case_schema.py` (campo: mensaje, rutas) son
-    # ASCII a proposito; entra en SCRIPTS por el docstring. `case-recorder.py` (T-04) tiene CLI
-    # (`record`); sus mensajes (`error: ...`, `rechazado: ...`, `<campo>: <mensaje>`) son ASCII.
-    "skills/training-data-services/scripts/case_schema.py":
-        "sus veredictos (`OK <ruta>` / `<ruta>: <campo>: <mensaje>`) son ASCII puro",
-    "skills/training-data-services/scripts/case-recorder.py":
-        "sus veredictos (`error: ...` / `rechazado: ...` / JSON del caso grabado) son ASCII puro",
-    # training-data-services T-07: `dedup.py` entra por el docstring; su salida es ASCII (los ids no
-    # ASCII se escapan con `ascii()`, los errores son ASCII).
-    "skills/training-data-services/scripts/dedup.py":
-        "sus veredictos (`grupo: ...`, el resumen y `error: ...`) son ASCII puro (ids escapados con ascii())",
-    # graphiti-memory T-02: modulo PURO (sin red/disco), sin `__main__` (lo carga `graphiti.py`,
-    # T-04, o los tests, por `importlib`); arrancado sin argumentos no imprime nada.
-    "skills/knowledge-services/backends/graphiti_model.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
-    # graphiti-memory T-04-fix1 (gap #31): adaptador y proveedores sin `__main__` (los carga
-    # `backends/__init__.py::cargar_adaptador("graphiti", ...)`, igual que markdown_export.py).
-    "skills/knowledge-services/backends/graphiti.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
-    "skills/knowledge-services/backends/graphiti_providers.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
     # panel-redesign T-17/T-23: proyecciones puras del panel (`cartera`, `plan`, `tarea`), sin `__main__`
     # (las carga `serve_panel.py` / `build_panel.py` por `importlib`); arrancado no imprime nada.
     "skills/plugin-panel/scripts/panel_data.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
@@ -386,8 +372,10 @@ def _sin_debounce(w, carpeta):
 
 
 def _modos():
-    L = "docs/roadmap/2026-09-03-windows-console/tasks.md"      # este mismo ledger
-    INI = "docs/roadmap/2026-09-03-windows-console"
+    L = "tests/fixtures/ledger-copies/windows-console/tasks.md"   # copia literal fija del ledger de la consola
+    INI = "tests/fixtures/ledger-copies/windows-console"
+    # retro-gate y roadmap-sync exigen la carpeta bajo `docs/roadmap/` de un proyecto: la copia, en el taller.
+    EN_PROYECTO = lambda w: os.path.join(w, "consola", "docs", "roadmap", "2026-01-03-consola")
     # Con emoji EN EL PAYLOAD a propósito: bajo cp1252 el `sys.stdin.read()` reventaba y el
     # `except` del guardrail convertía el UnicodeDecodeError en «se permite» (T-04, CRITICAL 1).
     deny = ('{"tool_name":"Write","tool_input":'
@@ -426,7 +414,7 @@ def _modos():
         'hooks/ledger-post.py':
             [('ledger UTF-8', lambda w: ['--root', os.path.join(w, 'ledger-post')], (0,),
               json.dumps({'tool_name': 'Edit', 'tool_input': {
-                  'file_path': 'docs/roadmap/2026-09-03-windows-console/tasks.md'}}))],
+                  'file_path': 'docs/roadmap/2026-01-03-consola/tasks.md'}}))],
         'agent-kits/shared/agent-activity-store.py':
             [('hook UTF-8 opt-in', lambda w: ['--runtime', 'claude', '--root',
                 os.path.join(w, 'console-activity')], (0,), activity)],
@@ -517,12 +505,7 @@ def _modos():
                   "template_text": "---\ncategory: console-notes\n---\n# Reuni\u00f3n\n"}, ensure_ascii=False))],
         "skills/knowledge-services/scripts/knowledge-sync.py":
             [("taxonomia invalida", lambda w: [
-                "--backend", "kwipu", "--root", os.path.join(w, "kc-taxonomia-invalida"), "--check"], (2,), None)],
-        # setup-statusline-polish T-12: misma taxonomia INVALIDA del taller -> `Uso` con tilde
-        # ("no puede estar vacía") por stderr y exit 2, sin tocar ningun `projects.yaml`.
-        "skills/knowledge-services/scripts/kwipu-project-add.py":
-            [("taxonomia invalida", lambda w: [
-                "--stack", w, "--root", os.path.join(w, "kc-taxonomia-invalida")], (2,), None)],
+                "--backend", "docs", "--root", os.path.join(w, "kc-taxonomia-invalida"), "--check"], (2,), None)],
         # gap 69: la taxonomia rota del `taller` (`evidence_levels: []`) hace que `evaluar()`
         # reenvie el error de `knowledge-schema.validar()` con tilde ("no puede estar vacía");
         # `--decision reject` no exime esa comprobacion (se hace ANTES de mirar la decision).
@@ -553,29 +536,9 @@ def _modos():
             [("importar sin CLI", lambda w: [], (0,), None)],
         "skills/knowledge-services/backends/__init__.py":
             [("importar sin CLI", lambda w: [], (0,), None)],
-        "skills/knowledge-services/backends/markdown_export.py":
-            [("importar sin CLI", lambda w: [], (0,), None)],
-        # training-data-services T-01/T-02: ruta barata de uso (fichero ausente -> exit 2) y
-        # recorder (T-04) con `--config` ausente -> exit 2, sin tocar disco.
-        "skills/training-data-services/scripts/case_schema.py":
-            [("fichero ausente", lambda w: ["config", os.path.join(w, "no-existe-training.json")], (2,), None)],
-        # training-data-services T-07/T-09: dedup con fichero ausente (exit 2); el ensamblador y el
-        # puente imprimen `…` en su `--help`.
-        "skills/training-data-services/scripts/dedup.py":
-            [("fichero ausente", lambda w: [os.path.join(w, "no-existe-docs.jsonl")], (2,), None)],
-        "skills/training-data-services/scripts/dataset-assembler.py":
+        # plugin-audit-2 T-32: el exportador a posteriori imprime `—` y tildes en su `--help`.
+        "skills/training-data-services/scripts/export-cases.py":
             [("--help", lambda w: ["--help"], (0,), None)],
-        "skills/training-data-services/scripts/propose-from-case.py":
-            [("--help", lambda w: ["--help"], (0,), None)],
-        "skills/training-data-services/scripts/case-recorder.py":
-            [("config ausente", lambda w: ["record", os.path.join(w, "no-existe-caso.json"), "--config",
-                                            os.path.join(w, "no-existe-training.json")], (2,), None)],
-        "skills/knowledge-services/backends/graphiti_model.py":
-            [("importar sin CLI", lambda w: [], (0,), None)],
-        "skills/knowledge-services/backends/graphiti.py":
-            [("importar sin CLI", lambda w: [], (0,), None)],
-        "skills/knowledge-services/backends/graphiti_providers.py":
-            [("importar sin CLI", lambda w: [], (0,), None)],
         "agent-kits/shared/redact.py":
             [("importar sin CLI", lambda w: [], (0,), None)],
         "skills/plugin-panel/scripts/panel_data.py":
@@ -586,7 +549,10 @@ def _modos():
             [("line", lambda w: ["line", L], (0,), None)],
         # Imprime ✅/❌/ℹ️ y acentos graves; sobre la iniciativa de fixture la puerta sale 0 o 1 (memory-retrieval T-17).
         "agent-kits/shared/retro-gate.py":
-            [("puerta", lambda w: [INI], (0, 1), None)],
+            [("puerta", lambda w: [EN_PROYECTO(w)], (0, 1), None)],
+        # plugin-audit-2 T-42 (fix2): `--check` sobre una iniciativa (solo lee) imprime «→» y «·»; 1 = desfase.
+        "agent-kits/shared/roadmap-sync.py":
+            [("--check", lambda w: [EN_PROYECTO(w), "--check"], (0, 1), None)],
         "agent-kits/shared/scope-check.py":
             [("alcance", lambda w: [INI, "--base", "HEAD"], (0, 1), None)],
         "agent-kits/shared/skill-index.py":
@@ -644,6 +610,10 @@ def _modos():
                                                "--state", os.path.join(w, "w.json")], (0,), None)],
         "skills/roadmap-dashboard/scripts/build_dashboard.py":
             [("json", lambda w: ["--root", "docs/roadmap", "--json"], (0,), None)],
+        # plugin-audit-2 T-11 fix1: la plantilla de hook que `project-extensions` copia al proyecto del usuario
+        # LEE stdin (con emoji en la ruta) e imprime `systemMessage` con `ó`: misma regla que las piezas propias.
+        "skills/project-extensions/templates/hook-informativo.template.py":
+            [("evento UTF-8", lambda w: [], (0,), '{"tool_input":{"file_path":"docs/año 🐛.md"}}')],
         "skills/unit-tests/scripts/coverage-gate.py":
             # exit 2 = "no se detectó ningún stack soportado": es su error de USO, no un traceback, y
             # es la ruta barata (montar un proyecto con pytest real ejecutaría la suite entera).
@@ -668,10 +638,14 @@ def taller(tmp_path_factory):
         "- **Estado**: borrador\n- **Changelog**: Fixture.\n- **Verificación**: check\n\n"
         "**Criterios de aceptación**\n- [x] Comprobado.\n", encoding="utf-8")
     (w / 'session-context').mkdir()
-    ledger = w / 'ledger-post' / 'docs/roadmap/2026-09-03-windows-console/tasks.md'
+    consola = w / 'consola' / 'docs' / 'roadmap' / '2026-01-03-consola'
+    consola.mkdir(parents=True)
+    shutil.copyfile(os.path.join(ROOT, 'tests', 'fixtures', 'ledger-copies', 'windows-console', 'tasks.md'),
+                    consola / 'tasks.md')
+    ledger = w / 'ledger-post' / 'docs/roadmap/2026-01-03-consola/tasks.md'
     ledger.parent.mkdir(parents=True)
     ledger.write_text('# Ledger de revisión\n\n## T-01 — Comprobación\n\n- **Estado**: borrador\n', encoding='utf-8')
-    activa = w / 'subagent-progress' / 'docs/roadmap/2026-09-03-windows-console/tasks.md'
+    activa = w / 'subagent-progress' / 'docs/roadmap/2026-01-03-consola/tasks.md'
     activa.parent.mkdir(parents=True)
     activa.write_text('---\nestado: en-progreso\n---\n# Consola\n\n## Fase 1 — Núcleo\n\n'
                       '### T-01 — Comprobación\n\n- **Estado**: en-progreso\n', encoding='utf-8')
@@ -699,7 +673,8 @@ def taller(tmp_path_factory):
     (w / "api.json").write_text(json.dumps(
         {"openapi": "3.0.3", "info": {"title": "Demo", "version": "1.0.0"}, "paths": {}}), encoding="utf-8")
     (w / "results.json").write_text(json.dumps({"suites": [{"title": "s", "specs": [
-        {"title": "E2E-01 algo", "ok": True, "tests": [{"results": [{"status": "passed"}]}]}]}]}),
+        {"title": "E2E-01 algo", "ok": True, "tests": [{"results": [{"status": "passed"}]}]}]}],
+        "stats": {"expected": 1, "unexpected": 0, "flaky": 0, "skipped": 0}}),
         encoding="utf-8")
     # knowledge-services (gap 69): un sub-arbol PROPIO (no `w` directo: `w` es el `--root` de otros
     # modos, p. ej. `knowledge-index.py`, y una `taxonomy.json` de proyecto ahi les cambiaria SU
@@ -1023,7 +998,7 @@ def _arranque_envuelto(script, caso):
     """Arranca `script` con `sys.stdin` en el estado `caso`, con datos de verdad en el pipe."""
     return subprocess.run(
         [sys.executable, "-c", _ENVOLTORIO, caso, script,
-         "docs/roadmap/2026-09-03-windows-console/tasks.md"],
+         "tests/fixtures/ledger-copies/windows-console/tasks.md"],
         cwd=ROOT, input=b"x\ny\n", capture_output=True, timeout=120,
         env=dict(os.environ, PYTHONIOENCODING="cp1252"))
 
@@ -1459,13 +1434,15 @@ def test_todo_python_en_linea_del_repo_lleva_la_variable_incluido_el_que_no_la_n
     resumir en una línea el `bloqueado`/`errores` de `replay`, antes de componer el contexto), así
     que sube de 6 a 8. plugin-optimization T-05 mueve los DOS fragmentos en linea
     de statusline a `statusline-render.py`, cuyo arranque real y snippet UTF-8 se prueban
-    en esta suite: quedan 6 fragmentos shell, todos sujetos a la misma regla."""
+    en esta suite: quedan 6 fragmentos shell, todos sujetos a la misma regla. plugin-audit-2 T-25 retira
+    los cuatro alias shell que el launcher nunca ejecutaba (sus cinco fragmentos vivían en
+    `session-context.sh`, 4, y `subagent-progress.sh`, 1): queda 1, el de `progress-line.sh`."""
     sitios = []
     for rel in _shell_versionados() or []:
         texto = open(os.path.join(ROOT, rel), encoding="utf-8").read()
         sitios += [(rel, ENV_ESPERADA in (m.group("env") or ""))
                    for m in PY_EN_LINEA.finditer(texto)]
-    assert len(sitios) == 6, f"esperaba 6 python en línea versionados, hay {len(sitios)}"
+    assert len(sitios) == 1, f"esperaba 1 python en línea versionado, hay {len(sitios)}"
     assert all(ok for _, ok in sitios), f"sin la variable: {[r for r, ok in sitios if not ok]}"
 
 

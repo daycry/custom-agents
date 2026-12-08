@@ -10,18 +10,13 @@ description: >
 
 # unit-tests — la base de la pirámide, medida sin inventar nada
 
-## Alcance y activación
-
-Pirámide de pruebas y GATE de cobertura determinista, agnóstico de stack — `coverage-gate.py` detecta pytest/jest/vitest/phpunit/go, ejecuta su cobertura OFICIAL solo si la herramienta está en PATH y mide el % global o, con `--changed-only`, SOLO los ficheros de código del diff. Nunca inventa un porcentaje: sin herramienta/stack/parseo, avisa y sale con 2. Skill COMPARTIDA, no un agente nuevo (decisión: evitar roles duplicados — LES-013): la usan `implementer` (gate opt-in por fase) y `qa` (pirámide en el informe). NO es el método de escribir el test (eso es `tdd`) ni las pruebas E2E (`qa`).
-
-
 Un ciclo con `tdd` bien seguido y un `qa` en verde no dicen cuánto del código NUEVO queda sin
 probar. Esta skill mide eso: **cobertura del diff**, con la herramienta oficial de cada stack, y
 un gate que el `implementer` puede aplicar por fase si el proyecto lo pide.
 
-Resolución de rutas (regla 5 de CONVENTIONS — nunca rutas fijas):
+Rutas (preámbulo de `agent-kits/shared/kit-resolution.md`):
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; UTSKILL="${R:+$R/skills/unit-tests}"
+R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; UTSKILL="${R:+$R/skills/unit-tests}"
 python3 "$UTSKILL/scripts/coverage-gate.py" <ruta> [--min 80] [--changed-only [--base <ref>]] [--json]
 ```
 

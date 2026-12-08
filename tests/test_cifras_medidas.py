@@ -58,6 +58,8 @@ import glob
 import importlib.util
 import os
 import re
+import shutil
+import tempfile
 import warnings
 
 import pytest
@@ -81,6 +83,22 @@ FICHEROS = [
 ]
 ESPEJOS = [("docs/CONVENTIONS.md", "docs/en/CONVENTIONS.md")]
 
+# Corpus BASE fijo (auditoria-astra T-12, revisión intento 1, gap 1). Las cifras `base_*` describen
+# los 13 ledgers cerrados antes de `CORPUS_BASE_HASTA`: una foto que no cambia. Se miden sobre sus
+# copias literales de `tests/fixtures/ledger-copies/<nombre>/tasks.md` (mismo blob que el original),
+# no sobre `docs/roadmap/`, para que renombrar o archivar una carpeta no ponga la puerta en rojo.
+# (fecha, nombre): la carpeta original es `<fecha>-<nombre>`.
+COPIAS = os.path.join(ROOT, "tests", "fixtures", "ledger-copies")
+CORPUS_BASE = (
+    ("2026-08-20", "knowledge-split"), ("2026-09-02", "adversarial-review"),
+    ("2026-09-02", "debt-cleanup"), ("2026-09-02", "deterministic-guardrails"),
+    ("2026-09-02", "live-visibility"), ("2026-09-03", "activation-reliability"),
+    ("2026-09-03", "distribution"), ("2026-09-03", "memory-health"),
+    ("2026-09-03", "parity-core"), ("2026-09-03", "plan-and-diet"),
+    ("2026-09-03", "roles-and-jira-flow"), ("2026-09-03", "superiority"),
+    ("2026-09-03", "windows-console"),
+)
+
 # Claves que TIENEN que estar marcadas en algún sitio: si desaparece el marcador, la cifra se
 # escaparía de la puerta sin que nada fallase. Son las que la revisión de dos lentes cazó mal.
 COBERTURA_MINIMA = ("base_ledgers", "base_tareas", "ledgers_cerrados", "tareas",
@@ -100,7 +118,8 @@ MINIMO_VIVAS_POR_FICHERO = {
 }
 
 # Claves que NO dependen del corpus completo y por eso pueden afirmarse en presente:
-#   · las `base_*` miden el corpus BASE, congelado por `CORPUS_BASE_HASTA` en `changelog-sync.py`;
+#   · las `base_*` miden el corpus BASE, congelado por `CORPUS_BASE_HASTA` en `changelog-sync.py` y
+#     medido aquí sobre sus copias fijas (`CORPUS_BASE`), no sobre `docs/roadmap/`;
 #   · estas siete son constantes del código (topes y tablas), no cuentas de ledgers.
 CONSTANTES_DE_CODIGO = ("resumen_max", "resumen_frases_max", "archivos_max",
                         "archivos_max_tocados", "corte_min_palabras", "abreviaturas",
@@ -124,10 +143,24 @@ RE_PAR = re.compile(r"^([a-z0-9_]+)=(-?\d+)$")
 
 
 def _medicion():
+    """`changelog-sync.py --medicion` sobre un árbol fijo: el corpus BASE desde sus copias literales y la
+    plantilla del `planner` del repo (`placeholder_plantilla`). Las cifras del corpus de HOY que salen de
+    aquí no valen como vivas: `test_una_cifra_del_corpus_no_puede_marcarse_como_viva` las obliga a ir
+    fechadas, así que medirlas sobre el corpus base no esconde nada."""
     spec = importlib.util.spec_from_file_location("changelog_sync_cifras", SCRIPT)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
-    return m.medicion(ROOT)
+    with tempfile.TemporaryDirectory() as tmp:
+        for fecha, nombre in CORPUS_BASE:
+            origen = os.path.join(COPIAS, nombre, "tasks.md")
+            if os.path.isfile(origen):
+                destino = os.path.join(tmp, "docs", "roadmap", f"{fecha}-{nombre}")
+                os.makedirs(destino)
+                shutil.copyfile(origen, os.path.join(destino, "tasks.md"))
+        plantilla = os.path.join("agent-kits", "planner", "templates", "tasks.md")
+        os.makedirs(os.path.dirname(os.path.join(tmp, plantilla)))
+        shutil.copyfile(os.path.join(ROOT, plantilla), os.path.join(tmp, plantilla))
+        return m.medicion(tmp)
 
 
 MEDIDO = _medicion()
@@ -275,7 +308,7 @@ def test_cada_cifra_fechada_dice_su_cifra_y_su_fecha(rel, linea, fecha, par, ctx
 
 
 @pytest.mark.parametrize("clave", COBERTURA_MINIMA)
-def test_las_cifras_que_la_revision_cazo_siguen_marcadas(clave):
+def test_cada_cifra_obligatoria_sigue_marcada_en_algun_fichero(clave):
     """Guarda contra el escape fácil: borrar el marcador saca la cifra de la puerta. Vale marcada
     viva o fechada — lo que no vale es que desaparezca."""
     todas = [p for _r, _n, p, _c in MARCAS] + [p for _r, _n, _f, p, _c in FECHADAS]
@@ -395,3 +428,12 @@ def test_una_marca_CITADA_entre_acentos_graves_no_cuenta_como_cifra():
     # y en un fichero de verdad: la propia traza de la revisión no aporta ni una marca
     de_la_traza = [x for x in MARCAS if x[2] == "clave=valor"]
     assert not de_la_traza, f"marca citada contada como cifra: {de_la_traza}"
+
+
+def test_el_corpus_base_se_mide_sobre_copias_fijas():
+    """Gap 1 (revisión intento 1 de auditoria-astra T-12): las cifras `base_*` son una foto de 13
+    ledgers cerrados; medirlas sobre `docs/roadmap/` vivo ponía 48 comprobaciones en rojo al
+    renombrar o archivar las carpetas."""
+    faltan = [n for _f, n in CORPUS_BASE if not os.path.isfile(os.path.join(COPIAS, n, "tasks.md"))]
+    assert not faltan, f"faltan las copias fijas del corpus base: {faltan}"
+    assert MEDIDO["base_ledgers"] == len(CORPUS_BASE) == 13

@@ -10,10 +10,6 @@ description: >
 
 # adversarial-review — dos lentes (+ dos condicionales) contra el diff, con bucle acotado
 
-## Alcance y activación
-
-Revisión ADVERSARIAL de un diff con lentes de contexto fresco en paralelo — A (conformidad con spec/plan/constitución, ✓/✗ por criterio), B (defectos de corrección), C (seguridad, CONDICIONAL) y D (rendimiento, CONDICIONAL — ambas por `review-lens-select.py` sobre ficheros/líneas sensibles o costosas) — con fusión, graduación Critical/Important/Minor, bucle acotado a 3 intentos, rebate con evidencia y traza en el ledger («Revisión de dos lentes — intento N»). Fuente única del método que usan /dev-cycle (Fase 3) y quick-implement; también a demanda sobre una rama o rango sin ledger. NO sustituye a `qa` (E2E + qa-gate) ni a `nemesis` (auditoría de seguridad completa), y NO revisa estilo ni propone refactors.
-
 Patrón que más críticos reales ha cazado en este repo (la lección LES-010 del registro de desarrollo de este plugin, que no se distribuye): revisores
 de **contexto fresco** que NO han visto implementar, cada uno con una lente, sobre el **diff**. Fuente
 única del método: `/dev-cycle` y `quick-implement` la invocan y conservan solo lo suyo (intentos, horas).
@@ -22,10 +18,9 @@ de **contexto fresco** que NO han visto implementar, cada uno con una lente, sob
 > **corrección** o **seguridad introducida**, con `fichero:línea` y escenario. Estilo,
 > preferencias y sobre-ingeniería se descartan sin discusión.
 
-Resolución de rutas (regla 5 de CONVENTIONS — nunca rutas fijas):
+Rutas (preámbulo de `agent-kits/shared/kit-resolution.md`):
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; SHAREDKIT="${R:+$R/agent-kits/shared}"
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; REVSKILL="${R:+$R/skills/adversarial-review}"
+R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; SHAREDKIT="${R:+$R/agent-kits/shared}" REVSKILL="${R:+$R/skills/adversarial-review}"
 ```
 
 ## Cuándo NO usarla
@@ -72,9 +67,19 @@ aviso + ambas `true` en `auto`). Contrato = constantes del script (`RUTA_RE`/`CO
 `references/lens-c-heuristics.md`/`lens-d-heuristics.md` si un motivo sorprende.
 ### 2. Despachar lentes → agente `reviewer` (solo lectura, contexto fresco)
 
+Con ledger, ejecuta `ledger-write.py review` antes de lanzar las lentes para publicar la cabecera y `en-revision` juntos. Fija `--runtime claude|codex|opencode` según dónde se ejecuta la revisión.
+Abre la cabecera con el contrato `agent-kits/shared/ledger-write.md` (preferente, obligatorio en lite); `ledger-lint.py` exit 0 tras completar la tabla.
+
 Consume `reviewers` de `execution-profile.py`: `fresh_sequential` (siempre en lite) exige lentes secuenciales con contexto fresco propio; no suprimas lentes, intentos ni puertas. `fresh_parallel` conserva el despacho paralelo.
 Cada lente recibe SOLO: el diff (o cómo obtenerlo), las rutas de los artefactos contra los que
 revisa, y si N > 1 la tabla del intento anterior (ver §5). Despacho:
+
+**Lente A con ledger: solo la fase revisada.** Pásale la salida de `python3 "$SHAREDKIT/task-brief.py"
+<carpeta> --fase <N>` en lugar de `tasks.md` entero: cabecera del ledger + la sección `## Fase N` íntegra
+(todas sus tareas, criterios y verificaciones). Por debajo del umbral de `ledger-lint.py` es el ledger
+entero, como siempre. Fase inexistente → exit 1: pásale el ledger entero y dilo en la salida.
+La vista incluye también las secciones `## Revisión … intento K: Fase N` de esa fase. El comentario
+de apertura indica el rango `tasks.md:A-B` de cada bloque incluido.
 
 1. **Tier del revisor:** `python3 "$SHAREDKIT/model-tier.py" reviewer --json` → pasa `model` al Agent
    tool si `fuente.model` es `dev.json` (el `effort` de dev.json es informativo; sin script → frontmatter).
@@ -125,18 +130,8 @@ ni lo aprobado ni lo rebatido salvo evidencia nueva".
 
 ### Racionalizaciones del REVISOR que NO valen
 
-Formato y reglas: `"$SHAREDKIT/rationalization-table.md"`. Aplican a cada lente y a la fusión.
-
-| Excusa que el modelo se da | Por qué no vale | Qué hacer en su lugar |
-|---|---|---|
-| «Parece correcto; el implementador sabe lo que hace» | Confianza no es evidencia; la revisión existe para lo que él no puede ver desde dentro. | Lee el diff completo y verifica cada criterio con `fichero:línea`. |
-| «La suite está en verde, así que apruebo» | Los críticos de `LES-010` pasaban suites: el verde no cubre requisitos ni huecos de diseño. | Reproduce el escenario de cada criterio; ✓ solo con evidencia. |
-| «Este nombre/estructura no me gusta; lo reporto como gap» | Estilo, preferencias y refactors están excluidos por la regla dura. | Descártalo sin discusión; solo requisitos, corrección o seguridad introducida. |
-| «El diff es largo; reviso los ficheros importantes y extrapolo» | Los gaps aparecen donde nadie mira (BOM, rutas Windows, fixtures, evasiones). | Recorre TODO el diff; si no cabe, divídelo por ficheros y dilo en la salida. |
-| «Aquel gap rebatido en el intento anterior sigue pareciéndome gap» | Reabrir sin evidencia nueva rompe el traspaso y el bucle acotado a 3. | Re-evalúa SOLO lo corregido; reabre únicamente con evidencia nueva citada. |
-| «Es Critical, pero lo bajo a Minor para no bloquear el cierre» | La graduación sigue la definición, no el calendario; suavizarlo es deuda oculta. | Gradúa por definición; que el usuario decida si lo acepta como deuda. |
-| «Lo señalo sin línea ni escenario; ya lo encontrará el implementador» | Sin `fichero:línea` + escenario no es verificable ni rebatible. | Cada gap con `fichero:línea` y escenario concreto de fallo. |
-| «Encontré algo, con eso ya justifico la revisión» | Un revisor «siempre encuentra algo»; el objetivo es cobertura por criterio, no volumen. | Entrega la tabla ✓/✗ completa; «sin defectos» es una salida válida. |
+La tabla vive en `references/lentes.md` (junto con la graduación que aplica cada lente): es lo único
+de la skill que lee el agente `reviewer`. Aplica también a la fusión.
 
 ### 6. Salida y traza
 
@@ -144,12 +139,21 @@ Formato y reglas: `"$SHAREDKIT/rationalization-table.md"`. Aplican a cada lente 
   escenario y veredicto (`corregido` · `descartado (rebatido)` · `deuda aceptada` · `pendiente`),
   y qué lentes corrieron (A+B, o A+B+C/D con sus motivos).
 - **Con ledger, además:** sección **`## Revisión de dos lentes — intento N: …`** al final de
-  `tasks.md` (tabla `# · Grado · Gap · Tarea · Corrección · Evidencia`; ver
-  `docs/roadmap/2026-09-02-deterministic-guardrails/tasks.md` como referencia de formato).
+  `tasks.md`. Las lentes y los gaps fusionados se registran con `ledger-write.py record`
+  (JSON con `lentes` A-D, `hallazgos` y la `seleccion` de `review-lens-select`: C/D
+  marcadas con su motivo y el rango del diff; una lente marcada no admite `no-aplica`): escribe el registro estructurado y genera de él la
+  tabla `# · Grado · Gap · Tarea · Corrección · Evidencia` y los totales. La decisión por
+  tarea (`limpia`, `con-hallazgos`, `indeterminada`) sale de ese registro, no de la cabecera.
   Al cerrar el bucle sin gaps pendientes, la revisión queda como evidencia para Curator;
   **no** promueve estados de memoria ni aprueba candidatos. Con gaps tras el 3.º intento,
   conserva la evidencia y las propuestas pendientes sin alterar el legado.
-  Abre la cabecera con el contrato `agent-kits/shared/ledger-write.md` (preferente, obligatorio en lite); `ledger-lint.py` exit 0 tras completar la tabla.
+  Tras el registro, ejecuta `ledger-write.py verdict` con los mismos IDs e intento y
+  `--result gaps` (las tareas que el registro no deja limpias) o `--result limpio`, que
+  exige ese registro: sin él (solo prosa o revisión vacía) da `review_record_missing`, y
+  con A, B o una C/D marcada `no-ejecutada`/`fallida`, `review_indeterminate`.
+  Usa el mismo `--runtime` de la apertura. El writer aplica los estados y comprueba
+  los criterios antes del cierre. Conserva `ledger-lint.py` exit 0. Si el writer no está
+  disponible, informa del traspaso pendiente según `agent-kits/shared/ledger-write.md`.
 - **Proyección externa POR CADA intento (dueño: esta skill).** Después de registrar el veredicto en `tasks.md`, resuelve `review.completed` o `review.gaps` por `agent-kits/shared/project-integrations.md`, incluyendo intento, tareas, grados, evidencia y actor reviewer. El adaptador prepara comentarios firmados y, si su contrato y autorización lo permiten, reapertura por gaps. No publiques dos veces el mismo intento. Sin integración, la traza local basta; un fallo externo no bloquea la revisión. La cabecera local conserva `## Revisión de dos lentes — intento N: <Fase X (T-…)> — <resumen>` (es lo que casa `REVISION_HDR_PATTERN`). El worklog de revisión pertenece al orquestador; `task.done` solo al orquestador tras revisión sin gaps y QA verde.
 - **Mensaje final al orquestador:** disciplina de `"$SHAREDKIT/output-discipline.md"` (≤ ~12
   líneas: veredicto, nº de gaps por grado, lentes que corrieron, ruta del ledger actualizado,
@@ -169,6 +173,7 @@ Formato y reglas: `"$SHAREDKIT/rationalization-table.md"`. Aplican a cada lente 
   `model-tier.py` (tier del `reviewer`) y `docs-style.md` (Lente A en prosa).
 - Referencias propias (bajo demanda): `references/lens-prompts.md` (prompts literales + criterio
   docs-style) · `references/lens-c-heuristics.md` · `references/lens-d-heuristics.md`.
+- `references/lentes.md` — lo único que lee el agente `reviewer`: graduación y tabla del revisor.
 
 ## Qué NO hace
 

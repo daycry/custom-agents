@@ -50,6 +50,11 @@ def test_solo_stdlib():
         assert prohibido not in src
 
 
+RAZON_CPU_MAX = 25   # CPU del caso / CPU de la referencia lineal; el caso más caro da 5-8 con la máquina libre (réplica Linux)
+
+
+# serie: mide CPU del hijo relativa a una referencia lineal (antes < 1,5 s absolutos); bajo `-n auto` curl_args y mysql_args tardaron 1,72 s y 1,60 s (T-23 fix1)
+@pytest.mark.serie
 @pytest.mark.parametrize('case', ['pem', 'assignment', 'quoted_json', 'show', 'prefixed_assignment',
                                   'curl_args', 'mysql_args'])
 def test_bounded_memory_inputs_redact_without_superlinear_delay(tmp_path, case):
@@ -82,7 +87,12 @@ def test_bounded_memory_inputs_redact_without_superlinear_delay(tmp_path, case):
 script,fixture,case,root=sys.argv[1:]
 spec=importlib.util.spec_from_file_location('owned_redactor',script)
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-started=time.monotonic()
+def ref():
+    t=time.process_time();a=0
+    for i in range(1500000): a+=i&7
+    return time.process_time()-t
+r0=ref()
+started=time.process_time()   # CPU, no pared: la carga ajena no cambia el veredicto (T-23 fix4)
 if case=='show':
     result=module.query(root,operation='show',id='ADR-001')
     assert result['selected']['id']=='ADR-001' and len(result['selected']['texto'])<=12000
@@ -90,16 +100,21 @@ if case=='show':
 else:
     text=pathlib.Path(fixture).read_text(encoding='utf8')
     assert module.redactar(text)==text
-print(round(time.monotonic()-started,4))
+d=time.process_time()-started
+print(round(d,4),round(min(r0,ref()),4))   # CPU del caso y de una referencia lineal medida en el MISMO hijo
 '''
     script = str(Path(HERE) / ('knowledge-view.py' if case == 'show' else 'redact.py'))
     try:
         result = subprocess.run([sys.executable,'-X','utf8','-B','-c',program,script,str(fixture),case,str(root)],
-                                cwd=own,env=env,capture_output=True,encoding='utf8',errors='replace',timeout=3)
+                                cwd=own,env=env,capture_output=True,encoding='utf8',errors='replace',timeout=20)
     except subprocess.TimeoutExpired:
-        pytest.fail('owned bounded input exceeded 3s redaction deadline: ' + case)
+        pytest.fail('owned bounded input exceeded 20s redaction deadline (colgado): ' + case)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert float(result.stdout.strip()) < 1.5
+    # El veredicto es RELATIVO: CPU del caso / CPU de una referencia lineal medida en el mismo hijo (la carga de la
+    # máquina escala a las dos; con un tope absoluto de 1,5 s el caso `curl_args` dio 1,60 s y 3 s en réplicas
+    # cargadas, T-23 fix4/fix5b). El plazo de pared (20 s) solo evita un cuelgue.
+    cpu, referencia = (float(x) for x in result.stdout.split())
+    assert cpu < RAZON_CPU_MAX * max(referencia, 0.01), (case, cpu, referencia, round(cpu / max(referencia, 0.01), 1))
 
 
 @pytest.mark.parametrize('text', [
@@ -144,38 +159,15 @@ def test_unterminated_pem_preserves_content_but_later_secret_is_redacted_before_
     assert 'sk-' not in result[:12000]
 
 
-def test_journal_standalone_backup_has_helpers_in_its_own_globals():
-    import re
-    source = Path(HERE,'journal.py').read_text(encoding='utf8')
-    start = source.index('# --8<-- redact (redactar + constantes)')
-    end = source.index('# --8<-- fin redact (redactar + constantes)',start)
-    namespace = {'re':re}
-    exec(compile(source[start:end],'owned_journal_backup','exec'),namespace)
-    text = '-----BEGIN RSA PRIVATE KEY-----x-----END EC PRIVATE KEY----- token=abc1234567'
-    assert namespace['redactar'](text) == redact.redactar(text)
-
-
-def test_journal_real_fallback_without_redact_module(tmp_path):
-    """The shipped backup executes in journal's globals when its sibling is absent."""
-    bundle = tmp_path / 'owned-journal'
-    bundle.mkdir()
-    # the real bundle always carries the three modules (run-hook.mjs launches capture and prompt alone)
-    for filename in ('journal.py', 'journal-capture.py', 'journal-prompt.py'):
-        (bundle / filename).write_bytes(Path(HERE, filename).read_bytes())
-    assert not (bundle / 'redact.py').exists()
-    spec = importlib.util.spec_from_file_location('owned_journal_fallback', bundle / 'journal.py')
+def test_journal_usa_redact_del_mismo_kit():
+    """plugin-audit-2 T-26: con `redact.py` al lado, journal usa SUS símbolos (no una réplica)."""
+    spec = importlib.util.spec_from_file_location('journal_t26_mismo_kit', os.path.join(HERE, 'journal.py'))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert module._redact_mod is None
-    assert module._capture_mod is not None
-    assert module.redactar.__globals__ is module.__dict__
-    for text in (
-        '-----BEGIN RSA PRIVATE KEY-----x-----END EC PRIVATE KEY----- token=abc1234567',
-        '-----BEGIN PRIVATE KEY-----\nx' * 9000,
-        'token=' * 43000,
-        '{"token":"a\\\"b c"}',
-    ):
-        assert module.redactar(text) == redact.redactar(text)
+    assert module._redact_mod is not None
+    assert module.redactar.__module__ == module._redact_mod.__name__
+    text = '-----BEGIN RSA PRIVATE KEY-----x-----END EC PRIVATE KEY----- token=abc1234567'
+    assert module.redactar(text) == redact.redactar(text)
 
 
 def test_139_redacta_el_par_json_de_una_clave_sensible():
@@ -227,7 +219,7 @@ def _main(monkeypatch, capsys, *args, stdin=None):
     return rc, salida.out, salida.err
 
 
-def test_t10fix2_178_cli_en_proceso_capture_replay_status_recover_purge(tmp_path, monkeypatch, capsys):
+def test_cli_en_proceso_capture_replay_status_recover_purge(tmp_path, monkeypatch, capsys):
     proj, _ = proyecto(tmp_path, con_git=False)
     monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
     assert _main(monkeypatch, capsys, "capture", "--root", proj,
@@ -260,7 +252,7 @@ def test_t10fix2_178_cli_en_proceso_capture_replay_status_recover_purge(tmp_path
     assert rc == 0 and "degradado" in err
 
 
-def test_t10fix2_178_cli_en_proceso_draft_write_latest_index_candidatas(tmp_path, monkeypatch, capsys):
+def test_cli_en_proceso_draft_write_latest_index_candidatas(tmp_path, monkeypatch, capsys):
     proj, _ = proyecto(tmp_path, con_git=False)
     rc, out, _ = _main(monkeypatch, capsys, "draft", "--root", proj, "--session-id", "s1", "--reason", "other")
     assert rc == 0 and json.loads(out)["session_id"] == "s1"
@@ -298,7 +290,7 @@ def test_t10fix2_178_cli_en_proceso_draft_write_latest_index_candidatas(tmp_path
     assert rc == 0 and "inesperado" in err
 
 
-def test_t10fix2_178_status_con_cola_degradada_y_sin_outbox(tmp_path, monkeypatch):
+def test_status_con_cola_degradada_y_sin_outbox(tmp_path, monkeypatch):
     """#178: `status` nombra el remedio de cada degradacion y no lanza aunque `en_backoff`/`recover`
     fallen; sin `outbox.py`, contadores en 0 con el aviso."""
     proj, _ = proyecto(tmp_path, con_git=False)
@@ -327,7 +319,7 @@ def test_t10fix2_178_status_con_cola_degradada_y_sin_outbox(tmp_path, monkeypatc
     assert st["outbox"] == 0 and "degradado" in st["avisos"][0]
 
 
-def test_t10fix2_178_ultimo_dead_letter_ramas(tmp_path):
+def test_ultimo_dead_letter_ramas(tmp_path):
     d = tmp_path / "cola"
     assert journal._ultimo_dead_letter(str(d)) is None
     (d / "dead-letter").mkdir(parents=True)
@@ -340,7 +332,7 @@ def test_t10fix2_178_ultimo_dead_letter_ramas(tmp_path):
     assert journal._ultimo_dead_letter(str(d)) == {"clave": "a", "causa": "x", "intentos": 3, "en": None}
 
 
-def test_t10fix2_178_transcript_seguro_ramas(tmp_path, monkeypatch):
+def test_transcript_seguro_ramas(tmp_path, monkeypatch):
     permitido = tmp_path / "transcripts"
     permitido.mkdir()
     monkeypatch.setattr(journal._prompt_mod, "_transcripts_permitidos_root", lambda: str(permitido))
@@ -371,7 +363,7 @@ def test_t10fix2_178_transcript_seguro_ramas(tmp_path, monkeypatch):
     assert journal._transcript_seguro(str(bueno), "s1") is None
 
 
-def test_t10fix2_178_redactar_y_cerrojos(tmp_path, monkeypatch):
+def test_redactar_y_cerrojos(tmp_path, monkeypatch):
     assert "abc123XYZ789" not in journal.redactar("usa token=abc123XYZ789 ya")
     f = tmp_path / "cerrojo"
     f.write_bytes(b"x")
@@ -386,7 +378,7 @@ def test_t10fix2_178_redactar_y_cerrojos(tmp_path, monkeypatch):
     journal._desbloquear(10 ** 6)
 
 
-def test_t10fix2_178_dir_de_la_cola_y_enrich_ramas(tmp_path, monkeypatch, capsys):
+def test_dir_de_la_cola_y_enrich_ramas(tmp_path, monkeypatch, capsys):
     """#178: `sesion.journal.dir` absoluto o fuera del proyecto cae al default con aviso; `--enrich`
     ilegible o que no es un objeto se ignora con aviso."""
     proj, _ = proyecto(tmp_path, con_git=False)
@@ -444,7 +436,7 @@ def test_anonimizar_usuario_como_palabra_sin_distinguir_mayusculas():
 
 
 def test_anonimizar_sin_falsos_positivos_en_rutas_relativas_y_paquetes():
-    for limpio in ("docs/roadmap/2026-10-15-panel-redesign/tasks.md", r"skills\plugin-panel\assets\x.js",
+    for limpio in ("docs/roadmap/2026-01-15-demo/tasks.md", r"skills\plugin-panel\assets\x.js",
                    "home/ana/proj/a.py", "docs/home/ana/b.md", "@playwright/test", "chart.js@4.5.1",
                    '"root_id": "project"', "npm i left-pad@1.3.0", "--root roadmap"):
         assert redact.anonimizar(limpio, "/home/ana/proj", "/home/ana", "root") == limpio, limpio
@@ -475,12 +467,11 @@ def test_anonimizar_es_pura_y_determinista(monkeypatch):
     assert redact.anonimizar("/srv/real/p/a /home/ana/p/b", ["/home/ana/p", Path("/srv/real/p")], None, None) == "./a ./b"
 
 
-def test_anonimizar_fuera_del_bloque_replicado_y_redactar_intacto():
+def test_anonimizar_despues_de_redactar_y_redactar_intacto():
+    # plugin-audit-2 T-26: redact.py ya no lleva centinelas (no hay copia en journal.py que comparar).
     fuente = Path(HERE, "redact.py").read_text(encoding="utf8")
-    inicio = fuente.index("# --8<-- redact (redactar + constantes)")
-    fin = fuente.index("# --8<-- fin redact (redactar + constantes)")
-    assert "def anonimizar" in fuente and "def anonimizar" not in fuente[inicio:fin]
-    assert fuente.index("def anonimizar") > fin
+    assert "--8<--" not in fuente
+    assert fuente.index("def anonimizar") > fuente.index("def redactar")
     # Orden fijo del saneado, documentado en el módulo (lo siguen panel_data.py y el almacén de actividad).
     assert "redactar → anonimizar → quitar controles → recortar" in redact.__doc__
 
@@ -546,7 +537,7 @@ def test_authorization_basic_idem_en_el_respaldo_de_journal():
     ("PGPASSWORD=s3cretPass1 psql -U app", "s3cretPass1"),
     ("app --db-password=Hunter2xyz! run", "Hunter2xyz!"),
 ])
-def test_c1_clave_sensible_tras_prefijo_o_guion_bajo_se_redacta(texto, secreto):
+def test_clave_sensible_tras_prefijo_o_guion_bajo_se_redacta(texto, secreto):
     salida = redact.redactar(texto)
     assert secreto not in salida and redact.REDACTADO in salida, salida
 
@@ -559,7 +550,7 @@ def test_c1_clave_sensible_tras_prefijo_o_guion_bajo_se_redacta(texto, secreto):
     ("curl -s -u 'admin:hunter2' https://x.test", "hunter2"),
     ("curl.exe -u admin:123456 https://x.test", "123456"),
 ])
-def test_c1_curl_usuario_y_clave_se_redacta(texto, secreto):
+def test_curl_usuario_y_clave_se_redacta(texto, secreto):
     salida = redact.redactar(texto)
     assert secreto not in salida and redact.REDACTADO in salida, salida
     assert "admin:" in salida  # el usuario y el resto del comando se conservan
@@ -570,7 +561,7 @@ def test_c1_curl_usuario_y_clave_se_redacta(texto, secreto):
     ("mysqldump -h db -p'hunter2' appdb", "hunter2"),
     ("mariadb -proot -e 'select 1'", "root"),
 ])
-def test_c1_mysql_clave_pegada_a_p_se_redacta(texto, secreto):
+def test_mysql_clave_pegada_a_p_se_redacta(texto, secreto):
     salida = redact.redactar(texto)
     assert "-p" + secreto not in salida and "-p'" + secreto not in salida and redact.REDACTADO in salida, salida
 
@@ -580,27 +571,15 @@ def test_c1_mysql_clave_pegada_a_p_se_redacta(texto, secreto):
     "sort -u lista.txt", "docker run -u 1000:1000 img", "git push -u origin main", "mysql -p appdb",
     "my_token_count=12345678a", "tokens=12345678a", "mkdir -p x; mysql -p db", "curl https://x.test -o out",
 ])
-def test_c1_argumentos_corrientes_no_se_tocan(limpio):
+def test_argumentos_corrientes_no_se_tocan(limpio):
     assert redact.redactar(limpio) == limpio
 
 
-def test_c1_redactar_dos_veces_es_una():
+def test_redactar_dos_veces_es_una():
     for texto in ("DB_PASSWORD=Hunter2xyz! psql", "curl -u admin:S3cretPw! https://x.test",
                   "mysql -uroot -pS3cretPw1 appdb", "mysqldump -p'hunter2' db"):
         una = redact.redactar(texto)
         assert redact.redactar(una) == una, una
-
-
-def test_c1_idem_en_el_respaldo_de_journal():
-    """El bloque replicado de journal.py (respaldo sin redact.py) redacta lo mismo."""
-    import re
-    source = Path(HERE, 'journal.py').read_text(encoding='utf8')
-    start = source.index('# --8<-- redact (redactar + constantes)')
-    end = source.index('# --8<-- fin redact (redactar + constantes)', start)
-    namespace = {'re': re}
-    exec(compile(source[start:end], 'journal_backup_c1', 'exec'), namespace)
-    for texto in ("DB_PASSWORD=Hunter2xyz! psql", "curl -u admin:S3cretPw! https://x.test", "mysql -pS3cretPw1 db"):
-        assert namespace['redactar'](texto) == redact.redactar(texto) != texto, texto
 
 
 # ---- panel-redesign T-42 fix2 (2-2 fugas, 2-3 falsos positivos): argumentos anclados al programa real -----
@@ -643,20 +622,36 @@ def test_2_3_rutas_imagenes_y_opciones_ajenas_no_se_tocan(limpio):
     assert redact.redactar(limpio) == limpio
 
 
+# serie: mide tiempo de CPU; el cuadrático tardaba ~18 s en la máquina de desarrollo y una máquina lenta tarda 2,2 s
+# en lo lineal (contenedor sobre Docker Desktop, donde el tope de pared de 1,5 s fallaba; T-23 fix4). El tope está en el
+# punto medio geométrico de ambos (raíz de 2,2 × 18 ≈ 6,3 s → 6 s): 2,7× sobre lo lineal más lento medido y 3× bajo
+# el cuadrático (con 8 s eran 3,6× y 2,25×: demasiado cerca del cuadrático; T-23 fix5, gap 9).
+@pytest.mark.serie
 def test_2_2_lineal_con_muchas_comillas_y_operadores():
     for texto in (('curl "a&b" -u x:y ' * 2000) + ("'" * 5000) + ('&|;' * 5000), 'curl -u x:y ' * 30000,
                   'mysql ' * 60000, '/a/mysql ' * 40000, 'sudo -x ' * 45000 + '/a/mysql -pX'):
-        started = time.perf_counter()  # cuadratico antes de precalcular la posicion de comando: ~18 s
+        started = time.process_time()  # cuadratico antes de precalcular la posicion de comando: ~18 s
         salida = redact.redactar(texto)
-        assert time.perf_counter() - started < 1.5 and "x:y" not in salida and "-pX" not in salida
+        assert time.process_time() - started < 6.0 and "x:y" not in salida and "-pX" not in salida
 
 
-def test_2_2_idem_en_el_respaldo_de_journal():
-    import re
-    source = Path(HERE, 'journal.py').read_text(encoding='utf8')
-    start = source.index('# --8<-- redact (redactar + constantes)')
-    end = source.index('# --8<-- fin redact (redactar + constantes)', start)
-    namespace = {'re': re}
-    exec(compile(source[start:end], 'journal_backup_fix2', 'exec'), namespace)
-    for texto in ("curl -sSu admin:S3cretPw1 x", 'mysql -p"S3cret Pw1" db', "cp -pr /var/lib/mysql /b"):
-        assert namespace['redactar'](texto) == redact.redactar(texto), texto
+# ------------------------------------------------------------------ plugin-audit-2 T-26 (4.3)
+
+def test_journal_sin_redact_redacta_todo_y_avisa(tmp_path):
+    """journal.py ya no replica `redact.py`: lo importa. Sin el módulo canónico (kit suelto) degrada
+    hacia lo seguro —el texto se redacta ENTERO, nunca se persiste sin redactar— y la CLI lo avisa."""
+    assert "--8<-- redact" not in Path(HERE, 'journal.py').read_text(encoding='utf8')
+    bundle = tmp_path / 'owned-journal'
+    bundle.mkdir()
+    for filename in ('journal.py', 'journal-capture.py', 'journal-prompt.py'):
+        (bundle / filename).write_bytes(Path(HERE, filename).read_bytes())
+    spec = importlib.util.spec_from_file_location('owned_journal_t26', bundle / 'journal.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module._redact_mod is None
+    assert module.redactar('decidimos usar token=abc1234567') == module.REDACTADO
+    assert module.redactar('') == ''
+    assert 'redact.py no disponible' in module.AVISO_SIN_REDACT
+    r = subprocess.run([sys.executable, str(bundle / 'journal.py'), 'status', '--root', str(tmp_path)],
+                       capture_output=True, text=True, encoding='utf-8', errors='replace')
+    assert 'Traceback' not in r.stderr and 'redact.py no disponible' in r.stderr

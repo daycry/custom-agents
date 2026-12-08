@@ -54,6 +54,7 @@ desktop.ini
 # comiteado rompe los tests que suponen «sin dev.json» (task-brief cae al dev.json del cwd).
 .claude/dev.json
 .claude/usage-state.json
+**/.claude/usage-state.json.*.codex-index.json
 .claude/jira-state.json
 .claude/confluence-state.json
 # Cola de outbox de la captura durable de SessionEnd (session-end-durable-capture, `journal.py
@@ -73,15 +74,17 @@ desktop.ini
 # Caché del índice de piezas inyectado al arrancar (skill-index.py; se regenera por hash).
 .claude/.skill-index.cache
 .claude/.skill-index.cache.*
-# Índice SQLite FTS5 de la memoria técnica (knowledge-find.py): CACHÉ reconstruible por hash del
-# corpus, no el almacén — el almacén son los ficheros Markdown de docs/knowledge/ (memory-retrieval T-03).
-# `**/`: también en proyectos anidados (el fixture de evals tiene su propio docs/knowledge/, T-09).
+# Caché por firma de la comprobación de desfases del bloque de sesión (roadmap-sync.py, T-42 fix1)
+.claude/.roadmap-sync.cache
+.claude/.roadmap-sync.cache.*
+# Restos del índice SQLite FTS5 de knowledge-find.py (retirado en plugin-audit-2 T-28: ya no se crea).
+# Se siguen ignorando porque las instalaciones anteriores dejaron el fichero y sus temporales en
+# `.claude/`, y el plugin nunca borra lo que no ha creado en esta ejecución. `**/`: proyectos anidados.
 **/.claude/knowledge-index.sqlite
 **/.claude/knowledge-index.sqlite.*
 # Exportaciones de backends declarados en taxonomy.json (knowledge-services, ADR-018): SIEMPRE
 # reconstruibles desde docs/knowledge/approved/ (fuente de verdad); nunca versionar el derivado.
 # `**/`: también en proyectos anidados (p. ej. el fixture de evals con su propio `.claude/`).
-**/.claude/knowledge-services/kwipu-export/
 **/.claude/knowledge-services/*-export/
 
 # Papelera local (device_bash no puede borrar): nunca versionar

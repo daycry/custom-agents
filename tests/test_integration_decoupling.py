@@ -12,7 +12,7 @@ def test_core_role_uses_project_integration_contract(role):
     text=(ROOT/f'agents/{role}.md').read_text(encoding='utf-8')
     assert 'project-integrations.md' in text
     frontmatter=text.split('---',2)[1]
-    assert not re.search(r'^\s+- (jira-sync|confluence-publish|confluence-pull)\s*(?:#.*)?$',frontmatter,re.M)
+    assert not re.search(r'^\s+- (jira-sync|confluence-publish)\s*(?:#.*)?$',frontmatter,re.M)
 
 
 def test_setup_chooses_functions_before_vendors():
@@ -30,11 +30,11 @@ def test_core_workflow_has_no_direct_jira_flow_execution():
         assert 'jira-flow.py' not in text
 
 
-def test_gap_a01_confluence_skill_map_respects_constitution():
+def test_confluence_skill_map_respects_constitution():
     assert len((ROOT/'skills/confluence-publish/SKILL.md').read_text(encoding='utf-8').splitlines())<=200
 
 
-def test_gap_a02_documenter_contract_has_no_direct_provider_callback():
+def test_documenter_contract_has_no_direct_provider_callback():
     text=(ROOT/'docs/agents/documenter.md').read_text(encoding='utf-8')
     assert 'invoca la skill compartida `confluence-publish`' not in text
     for file in ['docs/agents/ROLES.md','docs/agents/CONTRACTS.md']:
@@ -43,7 +43,7 @@ def test_gap_a02_documenter_contract_has_no_direct_provider_callback():
         assert 'tabla única en `commands/dev-cycle.md`' not in text
 
 
-def test_gap_a03_core_outputs_degrade_without_optional_presentation_modules():
+def test_core_outputs_degrade_without_optional_presentation_modules():
     qa=(ROOT/'agents/qa.md').read_text(encoding='utf-8')
     assert 'PDF opcional' in qa
     assert 'plantilla `report.md` + PDF vía' not in qa
@@ -58,7 +58,7 @@ def test_gap_a03_core_outputs_degrade_without_optional_presentation_modules():
         assert 'disponible' in text
 
 
-def test_gaps_a04_a05_phase3_descriptions_use_the_optional_adapter():
+def test_review_phase_descriptions_use_the_optional_adapter():
     for file,old in [('docs/FLOWS.md','subagentes o Jira'),('docs/en/FLOWS.md','subagents or Jira')]:
         text=(ROOT/file).read_text(encoding='utf-8')
         assert old not in text

@@ -49,7 +49,7 @@ flowchart TD
     PM(["👤 PM / producto"]) --> S0["/setup"]
     PM --> P1["/pm-cycle<br/>define y presupuesta"]
     PM --> P2["/pm-backlog<br/>prioriza cartera"]
-    PM --> P3["/confluence-pull<br/>docs sin git"]
+    PM --> P3["confluence-publish modo pull<br/>docs sin git"]
     DEV(["👩‍💻 Dev / equipo"]) --> D1["/dev-cycle<br/>construye"]
     DEV --> D2["/retro<br/>aprende"]
     DEV --> D3["/work-resume<br/>ledger actual + historial seleccionado"]
@@ -57,7 +57,7 @@ flowchart TD
     TODOS(["👀 Cualquiera"]) --> V0["/doctor<br/>¿está bien instalado?"]
     TODOS --> V2["/roadmap-status<br/>dashboard"]
     TODOS --> V5["/plugin-catalog<br/>capacidades del plugin"]
-    TODOS --> V3["/roadmap-metrics<br/>real vs estimado"]
+    TODOS --> V3["/roadmap-status --metrics<br/>real vs estimado"]
     TODOS --> V4["/roadmap-live<br/>seguimiento remoto"]
     P1 -->|go| D1
     D1 --> V3
@@ -95,7 +95,7 @@ flowchart LR
 ## Memoria local, lectura documental y contexto AST
 
 `knowledge-find.py` recupera memoria local sin Docker. Un `--intent` explícito
-puede solicitar lectura documental autorizada de `markdown-export`.
+puede solicitar una lectura autorizada de un backend enchufado por el proyecto.
 El router exige backend, `read.enabled`, intent, canon completo, routing y filtros
 de todo el conjunto publicado antes de importar el adaptador o transmitir la pregunta.
 
@@ -116,7 +116,7 @@ flowchart LR
 El binding exige ID, versión, hash, proyecto y scope del chunk contra canon,
 proyección y manifiesto propios. `source_nodes` son fuentes recuperadas, sin citas
 por afirmación. La estabilidad observada no garantiza atomicidad ni detecta ABA.
-Detalle y opt-in: [adaptador Kwipu](../skills/knowledge-services/references/kwipu-adapter.md#cómo-habilitar-la-lectura-documental).
+Detalle y opt-in: [contrato de adaptador](../skills/knowledge-services/backends/README.md).
 
 ```mermaid
 flowchart LR
@@ -157,12 +157,10 @@ flowchart LR
   Pending -.-> Replay
 ```
 
-Markdown publica por archivo con un manifiesto pendiente; un fallo puede dejar
+Un adaptador que publica por archivo lleva un manifiesto pendiente; un fallo puede dejar
 archivos actualizados o revocados y no revierte el lote. El CLI muestra esa
-posibilidad y `--outbox-status`. Al finalizar el manifiesto, sólo Windows reintenta
-errores 5/32/33 hasta cuatro veces, comprobando identidades observadas de origen
-y destino. Un cambio o rechazo persistente conserva el pendiente; no proporciona
-CAS frente a escritores externos. [Contrato del adaptador](../skills/knowledge-services/references/kwipu-adapter.md).
+posibilidad y `--outbox-status`. No hay compare-and-swap frente a escritores externos.
+[Contrato del adaptador](../skills/knowledge-services/backends/README.md).
 
 ## Retoma dirigida sobre registros existentes
 
@@ -280,8 +278,8 @@ flowchart TD
 
 El núcleo de `commands/dev-cycle.md` conserva las puertas comunes y dirige a
 `agent-kits/dev-cycle/references/` al llegar a cada condición: evaluación/plan
-en flujo completo, subagentes habilitados, y curación con propuestas
-pendientes. `quick-implement` lee ese núcleo y las referencias que correspondan.
+en flujo completo, subagentes habilitados, curación con propuestas
+pendientes y el cierre (Fase 6 y tabla de transiciones, `phase6-close.md`). `quick-implement` lee ese núcleo y las referencias que correspondan.
 Los adaptadores de Codex/OpenCode conservan esta lectura bajo demanda y usan el
 kit del mismo bundle; el instalador transporta sus referencias junto a los kits.
 
@@ -299,7 +297,7 @@ flowchart TD
     Q --> H
     Z -->|completo| B{"¿carpeta con<br/>spec+evaluación<br/>de /pm-cycle?"}
     B -->|sí| AD
-    B -->|no| C["evaluator → puerta go/no-go"]
+    B -->|no| C["evaluator → puerta go/no-go<br/>roadmap-sync.py gate"]
     C -->|go| AD{"¿design.md o<br/>lo pide el usuario?"}
     AD -->|sí| AR["architect<br/>opciones → design.md aprobado"]
     AR --> D
@@ -321,13 +319,13 @@ flowchart TD
     H -.->|"respuesta a comentario ya consumido"| PF
     PF -.->|"observación humana ya recibida<br/>opcional"| VF["CLI verify-result<br/>anotación comunicada · no autenticada<br/>sin otra puerta"]
     H["implementer<br/>tarea a tarea<br/>(dev.json opt-in: TDD ·<br/>worktree · subagentes frescos)<br/>P5: gate de cobertura skill unit-tests<br/>(coverage-gate.py --changed-only)"]
-    H --> SC{"scope-check.py<br/>ficheros cambiados ⊆<br/>Archivos del ledger?"}
+    H -->|"start → en-progreso<br/>close → en-revision"| SC{"scope-check.py<br/>ficheros cambiados ⊆<br/>Archivos del ledger?"}
     SC -.->|"exit 1: gap Important<br/>(sin gastar revisores)"| H
     SC -->|exit 0| R["🔍 skill adversarial-review<br/>lentes A+B → agente reviewer<br/>(solo lectura, tier model-tier.py)<br/>+ C seguridad + D rendimiento<br/>(condicionales: review-lens-select.py)<br/>(fusión + dedupe)"]
-    R -.->|gaps| H
-    R --> I["qa · E2E local<br/>veredicto: qa-gate.py"]
+    R -.->|"verdict gaps → en-progreso"| H
+    R -->|"record + verdict limpio → completado"| I["qa · E2E local<br/>veredicto: qa-gate.py"]
     I -->|"rojo (máx. 3 intentos,<br/>luego preguntar)"| H
-    I -->|verde| J["documenter<br/>una vez al final<br/>estados: orquestador en Fase 6"]
+    I -->|verde| J["documenter<br/>una vez al final<br/>estados: roadmap-sync en Fase 6"]
     J --> KG{"¿hay candidatos en<br/>pending o needs_changes?"}
     KG -->|sí| KC["knowledge-curator<br/>juicio + gate solo lectura<br/>servicio apply · SHA original"]
     KG -.->|"no: omisión honesta<br/>(una línea, sin fallo)"| CP
@@ -336,13 +334,15 @@ flowchart TD
     CV -->|sí| GC["Git nativo commit --only<br/>lista UTF-8/NUL revisada<br/>verificar árbol y staging ajeno"]
     CV -.->|no| CH["commit pendiente<br/>motivo visible · nuevo preview"]
     GC --> GV{"¿resultado coincide<br/>y staging ajeno conservado?"}
-    GV -->|sí| CS["skill changelog-sync<br/>[Unreleased] EN + [Sin publicar] ES<br/>desde el ledger cerrado"]
+    GV -->|sí| CL["paso 3: roadmap-sync.py --cerrar<br/>ledger completado antes del PR"]
+    CL --> CS["skill changelog-sync<br/>[Unreleased] EN + [Sin publicar] ES<br/>desde el ledger cerrado"]
     GV -.->|no| CE["informar discrepancia<br/>sin reescribir el commit"]
     CS --> K["opcional: nemesis<br/>auditoría"]
-    K --> RG["paso 8: /retro + retro-gate.py<br/>retro.md + fila en CALIBRATION.md<br/>(puerta: exit 0)"]
+    K --> RG["paso 8: /retro + retro-gate.py --sync<br/>retro.md + fila en CALIBRATION.md<br/>(puerta: exit 0; tareas abiertas → exit 1)"]
     RG -.->|"propuesta nueva: servicio propose"| RH["handoff al Curator<br/>o ruta/ID pendiente visible"]
-    RG -->|"exit 0"| L(["cierre: plan completado · retro<br/>spec implementada"])
-    RG -.->|"exit 1"| P(["cierre pendiente de retro<br/>spec aprobada · plan completado"])
+    RG -->|"exit 0"| L(["cierre: retro-gate.py --sync → roadmap-sync.py --cerrar<br/>ledger y plan completado · spec implementada<br/>fila del índice cerrada"])
+    RG -.->|"exit 1"| P(["no cierra: falta la retro,<br/>tareas abiertas o ledger no verificable<br/>(> 256 KiB: ledger-archive.py)"])
+    RG -.->|"vía rápida (flujo: rapido) sin retro:<br/>exit 0 con aviso"| L
     style X fill:#fdecea,stroke:#ef9a9a
     style L fill:#e8f5e9,stroke:#81c784
 ```
@@ -445,7 +445,7 @@ flowchart LR
     A["docs/ local: escriben los agentes<br/>evaluator · planner · qa · documenter"] -->|hook marca pendiente| C["confluence-publish<br/>manifiesto hash+pageId<br/>crear/actualizar sin duplicar"]
     B["dashboard.md<br/>regenerado si cambia el roadmap"] --> C
     C --> D[("🌐 Confluence<br/>árbol de páginas")]
-    D -->|"confluence-pull · PM sin git"| E["docs/ local al día<br/>preserva frontmatter<br/>avisa de conflictos"]
+    D -->|"modo pull · PM sin git"| E["docs/ local al día<br/>preserva frontmatter<br/>avisa de conflictos"]
     D -.->|no permite borrar| F["página obsoleta<br/>→ borrado manual"]
 ```
 
@@ -491,14 +491,14 @@ no acredita publicación externa ni aceptación global/nativa. Detalle: regla 10
 
 ## 6 · Visibilidad y aprendizaje (todo solo-lectura)
 
-> **Coste de generación (usage-meter):** cada artefacto del ciclo (y cada tarea) se **mide** con tokens reales de la transcripción (`agent-kits/shared/usage-meter.py`); el bloque `generacion:` de su frontmatter alimenta la sección **coste de proceso** de `/roadmap-metrics`, y `/retro` calibra con ello el **ratio tokens→hora** que usan el evaluator y el propio meter. Fechas = contexto · tokens = medida · horas = derivadas.
+> **Coste de generación (usage-meter):** cada artefacto del ciclo (y cada tarea) se **mide** con tokens reales de la transcripción (`agent-kits/shared/usage-meter.py`); el bloque `generacion:` de su frontmatter alimenta la sección **coste de proceso** de `/roadmap-status --metrics`, y `/retro` calibra con ello el **ratio tokens→hora** que usan el evaluator y el propio meter. Fechas = contexto · tokens = medida · horas = derivadas.
 
 ```mermaid
 flowchart TD
     M["usage-meter.py<br/>start/close por artefacto y tarea<br/>(tokens reales de la transcripción)"] -->|bloque generacion:| R
     R[("docs/roadmap/*/<br/>spec · evaluación · plan · tasks")] --> S["/roadmap-status<br/>dashboard HTML + md"]
     R --> T["/pm-backlog<br/>prioriza la cartera<br/>BACKLOG.md"]
-    R --> U["/roadmap-metrics<br/>real vs estimado<br/>+ coste de proceso<br/>metrics.md"]
+    R --> U["/roadmap-status --metrics<br/>real vs estimado<br/>+ coste de proceso<br/>metrics.md"]
     S --> V["/roadmap-brief<br/>one-pager PDF<br/>para dirección"]
     T --> V
     U --> V
@@ -517,19 +517,28 @@ flowchart TD
 > todo sale de `progress-report.py` sobre el **ledger canónico** (`tasks.md`). Los hooks
 > **informan, no deciden** (siempre exit 0). Detalle: [`observability.md`](observability.md).
 > **Journal de sesión** (memory-health + memory-retrieval F4 + **session-end-durable-capture**): en cada
-> turno, `UserPromptSubmit` acumula el texto del usuario en un log crudo no versionado
-> (`.claude/session-prompts-<session_id>.log`, opt-out `<private>`, secretos evidentes redactados —
-> ese log es también el **checkpoint** de la sesión). Claude registra `SessionEnd` con timeout
+> turno, `UserPromptSubmit` extrae en memoria las decisiones y los pendientes del texto del usuario y
+> solo ese estado mínimo (con el contador y la marca de actividad, **nunca el texto**; auditoria-astra
+> T-13) llega a un log no versionado (`.claude/session-prompts-<session_id>.log`, opt-out `<private>`,
+> secretos evidentes redactados — ese log es también el **checkpoint** de la sesión y la entrada
+> confirmada retira lo que integró). Claude registra `SessionEnd` con timeout
 > de 5 s en exec form; Codex lo registra con 3 s y comando de shell. Ese tiempo incluye
 > el arranque; la declaración no garantiza que el cierre complete. OpenCode captura en
 > `session.execution`, con presupuesto propio del adapter, no como teardown SessionEnd.
 > El launcher invoca `journal-capture.py` y escribe solo un **envelope atómico**
 > (≤ 64 KiB, sin git/IA/red, CA-01) en la **outbox** local (`agent-kits/shared/outbox.py`). La
 > **materialización** corre después, de forma recuperable: `SessionStart` invoca `journal.py replay
-> --budget-ms 300 --max 3` (drena la outbox reutilizando git/log de prompts/IA opt-in, nunca bloquea
+> --budget-ms 300 --max 3` (drena la outbox reutilizando git/estado de la captura/IA opt-in, nunca bloquea
 > el arranque) y `journal.py recover` (una sesión con log sin envelope y sin sesión viva pasada la
 > ventana configurada se materializa como `recuperado_sin_cierre`, CA-07) — o `journal.py replay/recover`
-> a demanda. Solo entonces se escribe la entrada determinista en `docs/knowledge/journal/` (idempotente
+> a demanda. Antes de publicar, la captura escribe el envelope por adelantado en
+> `.claude/session-prompts-pendiente-<event_id>.json` (sin fsync, no versionado) y lo borra al publicar: si el lanzador
+> mata el proceso (0,8 s en Claude Code, 2,2 s en Codex) o la E/S falla o se atasca (plazo de 5 s de `journal-io.py`,
+> que no cambia), el pendiente sobrevive y el `replay` del arranque siguiente lo devuelve a la cola, dentro de su
+> presupuesto, y lo dice en la línea `Journal` (solo el número). Si el envelope ya estaba en la cola, lo borra sin
+> avisar; un pendiente inválido pasa a cuarentena (`.invalido`) con su ruta relativa en el aviso. Un pendiente de menos
+> de 5 s no se toca: puede ser el de un cierre que aún publica (`/clear`, otra sesión); lo decide el arranque siguiente.
+> Solo entonces se escribe la entrada determinista en `docs/knowledge/journal/` (idempotente
 > por `session_id`, atómica); al arrancar/retomar, `SessionStart` la reinyecta compactada. Resumen por
 > IA **opt-in** (`sesion.resumen`), degradando siempre. `/doctor` diagnostica la cola (`journal.py
 > status`: pendientes, huérfanas, dead-letter con remedio nombrado, triage del «Hook cancelled»). Lo
@@ -546,11 +555,13 @@ flowchart LR
     OCP["OpenCode V2: session.prompt"] --> H5
     OCI["OpenCode V2: session.execution<br/>succeeded · failed · interrupted"] --> H4
     SS["sesión: startup · resume · compact"] --> H3["hook SessionStart<br/>session-context.sh"]
-    H3 -->|"additionalContext: índice de piezas (≤ 45 líneas, caché por hash)<br/>+ retoma ≤ 15 líneas (tarea en-progreso)<br/>+ journal ≤ 25 líneas (solo startup · resume)"| C(["🧠 contexto de sesión"])
+    H3 -->|"additionalContext: cabecera de piezas en Claude Code<br/>índice completo en Codex y OpenCode (≤ 45 líneas, caché por hash)<br/>+ retoma ≤ 15 líneas (tarea en-progreso)<br/>+ journal ≤ 25 líneas (solo startup · resume)"| C(["🧠 contexto de sesión"])
     UP["turno del usuario"] --> H5["hook UserPromptSubmit<br/>user-prompt-capture.sh (timeout 5)"]
-    H5 -->|"journal-prompt.py, captura ligera (sin stdout, exit 0; opt-out private; secretos redactados)"| LOG[(".claude/session-prompts-sid.log<br/>no versionado · 0600 · purga 30 d<br/>= checkpoint de la sesión")]
+    H5 -->|"journal-prompt.py, captura ligera (sin stdout, exit 0; opt-out private; solo lo extraído, sin texto)"| LOG[(".claude/session-prompts-sid.log<br/>no versionado · 0600 · purga 30 d<br/>= checkpoint de la sesión")]
     SE["Claude: cierre / clear<br/>Codex: cierre del hilo principal"] --> H4["captura compartida<br/>Claude: registro 5 s · Codex: registro 3 s<br/>OpenCode: adapter 20 s"]
     H4 -->|"journal-capture.py<br/>(envelope atómico ≤ 64 KiB, sin materializador/git/IA/red)"| OB[(".claude/journal/outbox/<br/>event_id.json")]
+    H4 -.->|"write-ahead: sobrevive si el proceso muere o la E/S falla"| PEND[(".claude/session-prompts-pendiente-<br/>event_id.json")]
+    PEND -->|"journal.py replay: de vuelta a la cola<br/>+ aviso en la línea Journal"| OB
     OB -->|"journal.py replay --budget-ms 300 --max 3<br/>(claim → materializa con git/log/IA opt-in → done/dead-letter)"| H3
     LOG -->|"journal.py recover<br/>(sin envelope, sin sesión viva, ventana → recuperado_sin_cierre)"| H3
     H3 -->|"journal.py write (idempotente por session_id, atómico)"| J[("docs/knowledge/journal/<br/>AAAA-MM-DD-slug.md")]
@@ -580,8 +591,8 @@ flowchart LR
     CC & CX & OC --> L["hooks/run-hook.mjs agent-activity"]
     L -->|"sin sesion.actividad: true<br/>(dev.json ≤ 64 KiB)"| X(["sale con 0<br/>sin Python"])
     L -->|"opt-in"| S["agent-activity-store.py<br/>capture → record"]
-    S -->|"resumen por lista blanca, redactado<br/>T-XX solo por usage-meter.py start/close<br/>CAS, sin reintento"| E[(".claude/agent-activity/events.json<br/>runs · ventanas · eventos<br/>500 / 256 KiB / 24 h")]
-    E -->|"history() sin cerrojo"| A["serve_panel.py<br/>api/actividad-runs<br/>api/actividad-run-key16 (≤ 64 KiB)"]
+    S -->|"resumen por lista blanca, redactado<br/>T-XX solo por usage-meter.py start/close<br/>CAS, sin reintento<br/>añadido a events.tail (sin releer el anillo)"| E[(".claude/agent-activity/events.json<br/>runs · ventanas · eventos<br/>500 / 256 KiB / 24 h")]
+    E -->|"history() sin cerrojo"| A["panel_data.py → serve_panel.py<br/>api/actividad-runs<br/>api/actividad-run-key16 (≤ 64 KiB)"]
     A --> P(["agentes.html: runs + línea de tiempo<br/>index.html: actividad reciente"])
 ```
 
@@ -594,13 +605,14 @@ flowchart LR
 > wrapper. El mapa no acredita origen del prompt ni sandbox efectivo. ADR-023 y regla 8 de
 > CONVENTIONS; opt-out en `.claude/dev.json`.
 > El launcher valida una única respuesta estructurada acotada. Sin evaluación
-> válida, avisa en el canal nativo y conserva permisos normales. Un deny completo
-> se conserva ante fallos posteriores; el arranque bajo carga sigue en diagnóstico.
+> válida, **falla cerrado para el rol protegido** (deniega `implementer` y `architect`)
+> y conserva permisos normales, con aviso en el canal nativo, para cualquier otra
+> identidad (ADR-023). Un deny completo se conserva ante fallos posteriores.
 
 ```mermaid
 flowchart LR
     T["implementer/architect propios intentan una mutación<br/>Claude · Codex · OpenCode"] --> W["dispatcher previo<br/>native-guardrail.py + mapa de IDs"]
-    W -->|"sin Python / timeout sin decisión<br/>respuesta ausente o inválida"| M(["systemMessage Claude/Codex<br/>diagnóstico OpenCode<br/>exit 0 + permisos normales"])
+    W -->|"sin Python / timeout sin decisión / entrada > 64 KiB<br/>respuesta ausente o inválida / error del evaluador"| M(["rol protegido: ❌ deny (falla cerrado)<br/>otra identidad: aviso nativo<br/>+ exit 0 y permisos normales"])
     W --> G["guardrail-check.py pre-tool<br/>(dev.json → guardrails)"]
     G -->|"implementer: roadmap ≠ tasks.md<br/>ambos: docs/security-scan/**"| D(["❌ deny + razón:<br/>«solo tasks.md; el plan lo cambia planner»"])
     G -->|"implementer: HEAD en main/master<br/>+ escritura fuera del ledger"| D2(["❌ deny: «trabaja en feature/<slug>»"])
@@ -629,10 +641,20 @@ borrar secciones) y deniega las variables `GIT_*`, `HOME` y `XDG_CONFIG_HOME`
 cuando la orden ejecuta git (en el mismo segmento o exportadas antes). Compara el nombre base del ejecutable sin distinguir
 mayúsculas, incluidos nombres Windows con `.exe`.
 
-El guardarraíl evita accidentes y las formas conocidas de saltarse estas reglas;
-no es un sandbox. Quedan fuera los envoltorios (`nice`, `sudo`, `xargs`,
-`find -exec`), los scripts que escriba el propio agente y los ficheros de
-configuración editados a mano (ADR-023, ADR-007).
+El guardarraíl frena los errores de un agente honesto; no es un sandbox. El cuerpo de
+un heredoc se analiza siempre como órdenes (salvo las dos formas exactas de
+`git commit` con mensaje) y se desenvuelven `timeout`, `nice`, `stdbuf`, `time`,
+`setsid`, `sudo`, `flock`, `env -S` y `xargs` con una sola implementación (también con
+el valor de la opción separado, p. ej. `timeout --kill-after 5 30`; una opción
+desconocida de un envoltorio con `git` se deniega, y `xargs … git restore|checkout|reset|clean|rm`
+se deniega siempre). La forma exacta de `git commit` solo vale al empezar una sentencia
+real (no tras un comentario) y si ninguna línea del cuerpo empieza por el delimitador.
+Quedan fuera, por decisión del usuario, las
+indirecciones deliberadas (variables como programa, código por stdin hacia un
+intérprete, `find -exec`), los scripts que escriba el propio agente y los
+ficheros de configuración editados a mano (ADR-023, ADR-007). Si no puede decidir
+(plazo, entrada de más de 64 KiB, error), el lanzador deniega para `implementer`
+y `architect` y conserva `continue` para el resto.
 
 Cada orden conserva su propia decisión, también entre líneas. Comillas,
 comentarios y continuaciones escapadas mantienen la separación entre flags
@@ -688,7 +710,6 @@ flowchart LR
     A --> G[".claude/dev.json<br/>tdd · worktree · subagentes · statusline<br/>revision.lenteSeguridad/lenteRendimiento ·<br/>tests.coberturaMinima<br/>(+ decisión constitución)"]
     A -.->|"opt-in 5-bis"| SL[".claude/settings.json<br/>statusLine → roadmap-statusline.sh<br/>(ruta absoluta)"]
     A --> H["docs/CONSTITUTION.md<br/>principios permanentes (opt-in)<br/>los leen TODOS los agentes;<br/>la lente A los hace cumplir"]
-    A -.->|"opt-in 5-sexies"| KP["stack/kwipu/config/projects.yaml<br/>solo AÑADE un bloque marcado<br/>vista previa · confirmación · copia .bak<br/>(no ejecuta build_view)"]
     C -.->|estado| E[".claude/confluence-state.json"]
     D -.->|estado| F[".claude/jira-state.json<br/>mapeo · imputado/día · banco"]
 ```
@@ -797,11 +818,15 @@ flowchart LR
 ## Lectura del estado nativo de Codex
 
 El lector compartido consulta el estado y entrega JSON saneado. Su plazo de
-3.000 ms incluye el arranque del worker y de la CLI: el inicio síncrono del
-proceso consume ese presupuesto. Una salida recibida fuera de plazo se
-descarta y produce `unknown` con `cli-timeout`; el wrapper reserva un margen
-acotado para finalizar procesos y recoger su salida. Esta lectura no cambia
-la configuración del proyecto.
+6.000 ms (`CUSTOM_AGENTS_CODEX_QUERY_TIMEOUT_MS` lo sube, de 1.000 a 60.000)
+corre desde que el worker está listo y se recorta al tope exterior (límite +
+3 s, mínimo 7 s) menos 2 s de reserva para la limpieza: con un worker lento la
+consulta expira antes, en vez de recibir el SIGKILL a mitad de la limpieza. El helper que lanza `/doctor` (10 s de tope) descuenta su propio arranque: tope exterior = 8 s − arranque (mínimo 3 s) y límite = ese tope − 3 s. Una
+salida recibida fuera de plazo se descarta y produce `unknown` con
+`cli-timeout`; en Windows el árbol de la CLI se mata con la raíz viva
+(`taskkill /T`, sin esperar al barrido de respaldo) y solo cuentan los procesos nacidos tras el lanzamiento; con la raíz ya muerta, el barrido por identidad corre fuera del job del worker
+(`cmd /c start /b`) y sobrevive a su salida. Esta
+lectura no cambia la configuración del proyecto.
 
 OpenCode 2.0.12 sobre el candidato actual ha confirmado carga, contexto,
 escritura/post-tool, captura/replay de dos loops y actividad opt-in de
@@ -843,7 +868,7 @@ flowchart LR
   Check -->|propuesta explícita| Pending[Candidato pendiente]
   Pending --> Curator[knowledge-curator]
   Curator --> Approved[Conocimiento aprobado]
-  Approved -->|publicación autorizada| Backend[Kwipu o Graphiti]
+  Approved -->|publicación autorizada| Backend[Servicio externo del proyecto]
 ```
 
 El origen declarado se conserva durante la revisión; no autentica a la persona
@@ -851,9 +876,9 @@ ni concede permisos. Cada categoría decide sus destinos con el routing existent
 
 ## Perfil lite
 
-El perfil efectivo se resuelve antes de despachar. Lite carga el núcleo y solo
-las referencias cuyas condiciones siguen activas; omite el detalle de subagentes
-de implementación. Cada tarea se despacha en secuencia al `implementer` nativo, cuya
+El perfil efectivo se resuelve antes de despachar. Lite es un preajuste de
+`subagentes` (`subagentes: true`, sin paralelismo): carga el núcleo, las referencias
+cuyas condiciones siguen activas y el preajuste de `phase3-subagents.md`. Cada tarea se despacha en secuencia al `implementer` nativo, cuya
 guardia no aplica al hilo principal. Cada revisor mantiene un contexto fresco propio.
 
 ```mermaid

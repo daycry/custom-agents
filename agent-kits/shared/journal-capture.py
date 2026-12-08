@@ -4,6 +4,7 @@
 Only stdlib and the shared atomic outbox are loaded at teardown. journal.py
 reuses this policy and writer; replay/recover remain in the materializer.
 """
+import time as _tiempo
 import argparse
 import contextlib
 import datetime as _dt
@@ -20,6 +21,9 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass
 
+# fix15 (gap 9): marca MONOTONICA del arranque del proceso, tomada lo antes posible tras los imports de la libreria estandar y el snippet de
+# consola (el linter exige que ninguna otra sentencia de modulo vaya antes): el plazo de la captura cuenta desde aqui.
+_ARRANQUE = _tiempo.monotonic()
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG_DIR_REL = ".claude"
 LOG_PREFIX = "session-prompts-"
@@ -251,7 +255,7 @@ def _marcador_abierto_al_capturar(root):
         return None
 
 
-def _capture_end(root, payload):
+def _capture_end(root, payload, construido=None):
     """Lo que corre en el teardown de SessionEnd (CA-01 de la spec): escribe un envelope atómico en
     la outbox y NADA MÁS — no abre `transcript_path` (referencia no confiable), no ejecuta git, no
     llama a IA, no usa red. Devuelve la ruta escrita, o `None` si no se escribe (payload sin
@@ -286,9 +290,21 @@ def _capture_end(root, payload):
     iniciativa = _marcador_abierto_al_capturar(root)
     if iniciativa:
         envelope["iniciativa"] = iniciativa
+    # T-39 fix1: intencion escrita por adelantado (write-ahead). El lanzador mata al hijo de SessionEnd mucho antes del plazo de 5 s
+    # (0,8 s en Claude Code, 2,2 s en Codex): el `except` de `capture_end` no llega a correr. El pendiente se crea ANTES de la E/S
+    # lenta y se borra al publicar; si el proceso muere o falla, sobrevive y el `replay` del SessionStart siguiente lo adopta.
+    try:
+        pendiente = _guardar_pendiente(root, envelope)
+    except (OSError, ValueError):
+        pendiente = None                    # sin red de seguridad: la publicacion sigue siendo el camino normal
+    if construido is not None:
+        construido["pendiente"] = pendiente
     dir_ = _journal_queue_dir(root)
     _asegurar_gitignore_local(dir_)         # gap 9: nunca se cuela en `git status` del consumidor
-    return ob.escribir(dir_, envelope["event_id"], envelope)
+    ruta = ob.escribir(dir_, envelope["event_id"], envelope)
+    if pendiente:
+        borrar_pendiente(pendiente)         # publicado: si el borrado falla, `replay` lo ve ya en la cola y lo borra sin avisar
+    return ruta
 
 def _asegurar_gitignore_local(dirpath):
     JIO.queue(dirpath)
@@ -299,9 +315,68 @@ def _asegurar_gitignore_local(dirpath):
             try:
                 JIO.write(path, raw)
             except FileExistsError:
-                JIO.read(path)  # Another cooperating initializer won; never overwrite.
+                JIO.read_settled(path)  # Another cooperating initializer won; never overwrite (its two links settle first).
+            except ValueError as error:
+                if str(error) != 'unsafe_state' or not os.path.lexists(path):
+                    raise
+                JIO.read_settled(path)  # The winner linked between our check and `write`'s own: the same bounded wait (fix11, gap 8).
         else:
-            JIO.read(path)
+            JIO.read_settled(path)
+
+PENDIENTE_PREFIX = LOG_PREFIX + "pendiente-"   # `.claude/session-prompts-pendiente-<event_id>.json`: lo cubre la regla `session-prompts-*` del .gitignore local
+CAPTURA_PENDIENTE_RE = re.compile(r"^" + re.escape(PENDIENTE_PREFIX) + r"([0-9a-f]{16})\.json$")
+CUARENTENA_SUFIJO = ".invalido"   # un pendiente invalido se renombra a `<nombre>.invalido[-N]`: ya no casa CAPTURA_PENDIENTE_RE
+CAPTURA_CUARENTENA_RE = re.compile(r"^" + re.escape(PENDIENTE_PREFIX) + r"[0-9a-f]{16}\.json" + re.escape(CUARENTENA_SUFIJO) + r"(?:-\d+)?$")
+
+
+def pendiente_path(root, event_id):
+    return os.path.join(root, LOG_DIR_REL, f"{PENDIENTE_PREFIX}{event_id}.json")
+
+
+def pendiente_propio(path, event_id):
+    """Envelope del pendiente `path` si es un fichero regular de un solo enlace, sin redireccion, con un objeto JSON y el
+    `event_id` de su nombre; `None` si no (vacio, truncado, directorio, enlace, JSON roto o ajeno). CWE-59/367: no se adopta."""
+    try:
+        raw = JIO.read(path, maximum=ENVELOPE_MAX_BYTES)
+        env = json.loads(raw.decode("utf-8")) if raw is not None else None
+    except (OSError, ValueError):
+        return None
+    return env if isinstance(env, dict) and env.get("event_id") == event_id else None
+
+
+def borrar_pendiente(path):
+    """Borra el nombre del pendiente; nunca lanza. `os.remove` no sigue enlaces (quita el enlace, no su destino) ni borra
+    directorios, asi que no hace falta mas comprobacion en el camino feliz (un `lstat` menos en el cierre)."""
+    with contextlib.suppress(OSError):
+        os.remove(path)
+
+
+def _guardar_pendiente(root, envelope):
+    """Red de seguridad de la captura de SessionEnd (plugin-audit-2 T-39, decision del usuario del 2026-12-07: cola + aviso; fix1:
+    write-ahead). El envelope queda en `.claude/` ANTES de publicarlo, para que el `replay` del SessionStart siguiente lo devuelva
+    a la cola si el proceso muere o la publicacion falla. Creacion exclusiva SIN fsync (el atasco es el fsync) y sin seguir
+    enlaces. Si ya existe, solo cuenta como guardado si es un pendiente valido del MISMO cierre (`event_id` y `session_id`); un
+    fichero vacio, truncado, ajeno, un directorio o un enlace no se dan por buenos. Devuelve la ruta, o `None`."""
+    raw = json.dumps(envelope, ensure_ascii=False).encode("utf-8")   # `event_id` de `_event_id` (16 hex) y campos ya acotados
+    JIO.directory(os.path.join(root, LOG_DIR_REL), create=True)
+    path = pendiente_path(root, envelope["event_id"])
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    try:
+        fd = os.open(path, flags, 0o600)
+    except FileExistsError:
+        previo = pendiente_propio(path, envelope["event_id"])
+        return path if previo is not None and previo.get("session_id") == envelope["session_id"] else None
+    try:
+        view = memoryview(raw)
+        while view:
+            view = view[os.write(fd, view):]
+    except OSError:
+        os.close(fd)
+        borrar_pendiente(path)              # a medias (disco lleno): no dejar un pendiente truncado que acabaria en cuarentena
+        raise
+    os.close(fd)
+    return path
+
 
 def _sid_seguro(session_id):
     """`session_id` como trozo de nombre de fichero: nunca sale de `.claude/` (sin separadores)."""
@@ -313,12 +388,21 @@ def log_path(root, session_id):
 SCHEMA_ACEPTADOS = _schema_aceptados(SCHEMA_VERSION)
 
 
-def capture_end(root, payload):
+def capture_end(root, payload, desde=None):
+    JIO.begin_budget(desde=desde)  # fix14: UN plazo para todo el proceso de captura (esperas, reserva y recorrido de la cola); fix15: desde su arranque
+    construido = {}
     try:
-        return _capture_end(root, payload)
+        return _capture_end(root, payload, construido)
     except (OSError, ValueError, AttributeError):
+        if construido.get('pendiente'):
+            # T-39: el plazo de 5 s NO cambia; cualquier fallo de la publicacion (atasco del fsync, `unsafe outbox publication`
+            # con la cola ya inicializada, lo que sea) deja el pendiente escrito por adelantado y el SessionStart siguiente lo dice.
+            print('journal: la captura no se pudo publicar al cerrar; queda pendiente para el próximo arranque', file=sys.stderr)
+            return None
         print('journal: captura omitida por almacenamiento inseguro o no disponible', file=sys.stderr)
         return None
+    finally:
+        JIO.end_budget()
 
 
 def main(argv=None):
@@ -333,7 +417,7 @@ def main(argv=None):
         payload = json.loads(raw)
         root = args.root or os.environ.get("CLAUDE_PROJECT_DIR") or (payload.get("cwd") if isinstance(payload, dict) else None) or "."
         if os.path.isdir(str(root)):
-            capture_end(str(root), payload)
+            capture_end(str(root), payload, desde=_ARRANQUE)
     except Exception:
         pass  # Informational: durable capture never blocks termination.
     return 0

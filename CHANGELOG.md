@@ -11,6 +11,70 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Fixed — `auditoria-astra` initiative (2026-11-24)
+
+- **T-12 — Tests decoupled from a real initiative's ledger and plan.** The repo's tests no longer depend on a real initiative's ledger or plan, so changing its state, closing it or archiving it does not break them.
+- **T-01 — qa-gate: a green verdict that contradicted its own results.** The QA gate no longer passes when an individual test failed or when a flaky justification is ambiguous across projects.
+- **T-14 — Structured review record.** Reviews are recorded in a structured form, and approving a task no longer depends on interpreting the prose of the review header.
+- **T-02 — ledger-write: clean verdict without lens evidence and a stale `Cerrada` date.** A review without lens results no longer closes tasks, and the closing date reflects the latest closure.
+- **T-06 — scope-check: renames, paths with spaces and brace budget.** The scope gate no longer lets through renames from outside the scope, accepts paths with spaces and rejects disproportionate brace expansions.
+- **T-08 — Console: no re-reading or re-projecting the ledger on every poll.** The console stops re-reading the whole ledger on every poll and uses far less CPU with several tabs open.
+- **T-03 — Installer: atomic writes without data loss, and OpenCode uninstall.** The installer can no longer leave a truncated configuration, overwrite a concurrent edit or widen permissions, and uninstalling from OpenCode removes its own entry.
+- **T-13 — Journal: turn text is not persisted, only the minimal extraction.** The plugin no longer stores the text of turns: only the decisions and pending items extracted for the journal.
+- **T-05 — knowledge-sync and outbox: a unique identity per publication.** Two simultaneous knowledge publications to the same backend no longer cross over or attach the receipt to the wrong batch.
+- **T-07 — Publishing: missing mandatory verifier and linked exports.** A release is no longer published when a mandatory verifier is missing, and the exports check rejects links the same way the writer does.
+- **T-09 — Hooks: group validation in the linter, and a launcher that skips a non-executable Python.** The linter reports a clear error for invalid hook groups, and the hook launcher skips a Python that cannot be executed.
+- **T-04 — jira-sync: idempotent creation after a timeout.** Resuming after an interruption no longer duplicates Jira issues: uncertain creations are reconciled before creating.
+- **T-11 — usage-meter: per-session token attribution for simultaneous tasks.** Token measurement no longer attributes another simultaneous session's events to a task, and warns when it can only attribute by project.
+- **T-10 — Kit resolution: a single preamble that honours `SHAREDKIT`.** The plugin's recipes resolve their kits from `SHAREDKIT` when it is set, without reporting a partial installation.
+
+### Fixed — `plugin-audit-2`
+
+- Review headers and gap tables recognize task ranges of up to 500 tasks and match IDs to the ledger by number. An unrecognized task cell triggers a lint warning and applies to the review section and every task it cites.
+- The usage meter counts project usage in local Codex and OpenCode sessions and flags windows without a measurement. Codex transcript lookup is bounded by the measurement dates.
+- The startup notice no longer flags the roadmap's `CALIBRATION.md` and `README.md` as unreadable.
+- The duplicate `confluence-pull` command is removed, and the linter watches for name collisions between commands and skills.
+- Commands and the security agent say what they actually do: an ADR is proposed rather than written, the implementer implements, and nemesis has a serial fallback.
+- Report commands say what they write and use a portable temporary folder; `plugin-panel` only triggers on phrases with a subject.
+- The implementer's guardrail also denies `git checkout -- .`, `git restore .` and `git checkout -f`.
+- `code-health` finishes in bounded time on large repositories and skips generated directories.
+- The PDF handbook is rebuilt by a reproducible generator in the repo, and its check is green again.
+- A session whose end coincides with a stalled disk no longer loses its journal entry silently: the capture is queued and the next start reports it.
+- `roadmap-sync` no longer rewrites a descriptive Status column in an index, nor derives states from old or oversized ledgers it cannot verify.
+- `ledger-write verdict` and `ledger-archive` locate review sections correctly when the ledger contains a code fence before them; previously the offsets drifted and a verdict could land in the middle of a table row.
+
+### Changed
+
+- Each task brief includes the essential TDD rule, so the subagent no longer loads the whole skill.
+- The reviewer reads only the lens table it needs, without loading the full adversarial review skill.
+- Ledgers warn before they grow too large, can be archived by phase, and reviews read only the current phase.
+- Claude Code startup no longer repeats the skill listing. Codex and OpenCode keep it.
+- Codex and OpenCode commands that do not dispatch agents no longer include the orchestration header.
+- The development cycle's lite profile is now a preset of subagents (sequential, 6,000-character brief, required ledger writer); an existing `perfil: lite` keeps the same brief.
+- `/roadmap-metrics` becomes `/roadmap-status --metrics` (same report, `docs/roadmap/metrics.md`); the `llm-pipeline` and `data-collection` skills become references of `backend-practices`, and `confluence-pull` becomes the pull mode of `confluence-publish`, which inherit their triggers. 14 commands and 31 skills.
+- The training-data-services skill now exports closed cases after the fact (`export-cases.py`: deterministic JSONL with request, brief, commit references, review verdicts and the steps and tools of each runtime's local transcript, never reasoning); Gold is an optional human `gold.jsonl` bound to the case hash. Live case capture and the `training` capability are retired: an old `training.json` only gets a `/doctor` warning.
+- Agents say where to read each skill (`skills/<x>/SKILL.md`) and behave the same in the three runtimes.
+- `plugin-dev` is now `project-extensions` and works in any project: it creates your own agents, skills, commands, hooks, tools and MCP for Claude Code, Codex and OpenCode.
+- Agent, command and skill bodies no longer repeat their own description; `/dev-cycle` loads its closing ritual only when it reaches that phase; each agent and command resolves its kit once; knowledge and capability fragments are read only when they apply; the implementer loads a short core and reads the classic flow only without a brief; generic agents no longer load rules that only apply to the plugin's own repository.
+- Tasks move by themselves through In progress, In review and Done in any runtime, and the dashboard shows it live; the plugin keeps every initiative's ledger, plan, spec and index up to date, and the panel shows the real phase.
+- `ledger-archive --fases-cerradas` archives the reviews of a closed phase without losing each task's verdict.
+- The fast track closes without a retro interview.
+- Hooks add less latency per prompt and per edit, and run and are tested through the same launcher (the unused shell scripts are gone).
+- CI is about 2.5 times faster: pytest runs in parallel and no suite runs twice.
+- The installer checks in a single place that every path it writes or deletes stays inside its destination; what it installs does not change.
+- Technical memory search no longer keeps an SQLite index that did not speed anything up.
+- The panel server keeps only the transport and plan review; the console, the served panel and the exported copy sanitize through a single module.
+- Every test is named after what it checks, not after the initiative that created it, and a gate keeps it that way.
+
+### Removed — BREAKING CHANGE, major version (4.0.0): the Kwipu and Graphiti backends are retired (`plugin-audit-2`, 2026-11-19)
+
+- **Breaking change.** The plugin no longer bundles the Kwipu (`markdown-export`) and Graphiti adapters, `kwipu-project-add.py`, their guides and examples, nor the `kwipu`/`graphiti` capabilities of `/setup` and `/doctor`. A `taxonomy.json` that still declares them is not an error at load time: `knowledge-sync.py --backend <id>` exits with code 2 and the same «no adapter found» message as any other `type` without an adapter, and `/doctor` shows no row for them. The default taxonomy template now declares no backends and no `routing`.
+- **What does not change.** Local memory (`docs/knowledge/`: ADR, gotchas, lessons, `approved/`, curation, journal and `knowledge-find.py`) works exactly as before, with no service. The `knowledge-services` framework stays — adapter loader by `type` with the six-function contract, closed `routing`, `knowledge-sync.py`, the recovery outbox and the capability registry — **with no bundled adapters**: a project can plug in a backend of its own.
+- **How to migrate.** If you used neither service, there is nothing to do. If you did: keep working with local memory only (remove the `kwipu`/`graphiti` backends and their `routing.<id>` keys from `.claude/knowledge-services/taxonomy.json`, or leave them: they no longer publish anything), or write an adapter for the memory service you prefer and load it from `backends/<type>.py` or with `--backends-dir` (there is a test adapter in `skills/knowledge-services/scripts/fixtures/`). `kairos install` is one option among others, never a requirement. Data already published (the `kwipu-export/` folder, the Graphiti graph) is not touched.
+- **Recover the code.** Both adapters live in git history: tag `v3.3.0` (commit `fb3bb37`) and commit `21ad63f` of the `plugin-audit-2` branch (just before the removal). The Graphiti MCP client is `ClienteMCP` in `skills/knowledge-services/backends/graphiti.py` at that commit; it sends no `Authorization: Bearer` header.
+- The «no hook makes network calls» regression suite is now `tests/test_hook_network_egress.py` (the Graphiti-specific checks were dropped); the plugin panel no longer reads adapter manifests and lists the declared backends with the date of their outbox.
+- The memory backend loader no longer keeps a list of retired backends: a `type` without an adapter always gets the same notice, and the plugin panel shows every declared backend as configured or disabled.
+
 ## [3.3.0] - 2026-11-10
 
 ### Fixed — `plugin-audit-remediation` initiative, phase 1: security and data loss (2026-11-09)

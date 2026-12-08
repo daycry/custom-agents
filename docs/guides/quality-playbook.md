@@ -31,7 +31,7 @@ Escribe la necesidad o ruta después del comando. En Codex, selecciona el adapta
 
 Indica el stack y sus versiones mínimas, los comandos de prueba existentes y las restricciones relevantes. Configura únicamente las integraciones que el proyecto utilizará. Puedes pedir «conserva las demás preferencias» para evitar que una configuración parcial se convierta en una reconfiguración completa.
 
-Decide si quieres el perfil normal o el perfil lite. Lite reduce contexto y concentra la implementación en el hilo actual; conserva las puertas que le corresponden al proyecto. No equivale a desactivar TDD, revisión o QA. Consulta la [guía de uso eficiente](subscription-efficiency.md) para elegirlo con criterio.
+Decide si quieres el perfil normal o el perfil lite. Lite es un preajuste de `subagentes`: cada tarea la implementa un `implementer` fresco, en secuencia y con un techo de brief que reduce el contexto; conserva las puertas que le corresponden al proyecto. No equivale a desactivar TDD, revisión o QA. Consulta la [guía de uso eficiente](subscription-efficiency.md) para elegirlo con criterio.
 
 ### Qué autorizas y qué necesitas decidir
 
@@ -387,7 +387,7 @@ flowchart TD
     C -->|Aprobado| D[Corpus aprobado con identidad y versión]
     C -->|Rechazado o pendiente| E[No tratar como doctrina]
     D --> F[Recuperación local selectiva]
-    D --> G[Publicación opcional en Kwipu o Graphiti]
+    D --> G[Publicación opcional en un servicio externo]
     G --> H[Comprobar proyección e indexación según backend]
     F --> I[Aplicar si sigue vigente]
     H --> I
@@ -407,11 +407,11 @@ Si las personas dejan actas en una carpeta, el proceso de comprobación debe loc
 
 Consulta la [guía de categorías](knowledge-categories.md) para los campos, comandos y ejemplos exactos de la versión instalada. Utiliza `knowledge-category-check` mediante la forma de comando de tu cliente para comprobar las entradas configuradas; revisar no equivale a aprobar automáticamente.
 
-### Kwipu y Graphiti
+### Servicios externos de memoria
 
-Configura las conexiones y el routing por proyecto con `setup` y `knowledge-services`, conservando preferencias no relacionadas. Publica únicamente conocimiento aprobado y permitido para ese backend. Después verifica el contenido publicado, sus metadatos y el estado de sincronización; la indexación o extracción externa puede ser otra operación.
+Declara el backend propio del proyecto y su routing con `setup` y `knowledge-services` (el plugin no incluye adaptadores), conservando preferencias no relacionadas. Publica únicamente conocimiento aprobado y permitido para ese backend. Después verifica el contenido publicado, sus metadatos y el estado de sincronización; la indexación o extracción externa puede ser otra operación.
 
-Una entrada visible por nombre no demuestra que todas las relaciones se hayan extraído correctamente. Si Graphiti devuelve una salida incompleta o una operación expira, conserva el error y el recibo, distingue qué llegó al servicio y evita reenvíos ciegos. Consulta la [guía de memoria](memory.md) y la [operación de Graphiti](../knowledge-services-graphiti.md).
+Una entrada visible por nombre no demuestra que todas las relaciones se hayan extraído correctamente. Si el servicio devuelve una salida incompleta o una operación expira, conserva el error y el recibo, distingue qué llegó al servicio y evita reenvíos ciegos. Consulta la [guía de memoria](memory.md).
 
 ## 12. Personalizar con criterio
 
@@ -428,7 +428,7 @@ Personaliza cuando haya un consumidor y una necesidad concreta. Un procedimiento
 
 Antes de añadir una pieza, busca si ya existe una que cubra el caso. Define cuándo debe activarse y cuándo debe redirigir a otra. Incluye entradas, salida, permisos, errores, límites y verificación. Una descripción atractiva sin un procedimiento comprobable no mejora el catálogo.
 
-Para cambios del propio plugin, utiliza `plugin-dev` y sus convenciones. Para extensiones locales, consulta [extensiones de proyecto](../PROJECT-EXTENSIONS.md), [especialización](../SPECIALIZATION.md) y la [guía de personalización](customization.md). Verifica conflictos de nombres y disponibilidad efectiva en cada cliente.
+Para cambios del propio plugin, lee `skills/project-extensions/references/custom-agents-repo.md` y sus convenciones. Para extensiones locales, consulta [extensiones de proyecto](../PROJECT-EXTENSIONS.md), [especialización](../SPECIALIZATION.md) y la [guía de personalización](customization.md). Verifica conflictos de nombres y disponibilidad efectiva en cada cliente.
 
 ### Stack y versión importan
 

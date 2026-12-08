@@ -32,11 +32,11 @@ Conocimiento del proyecto: [categorías propias, plantillas, aportaciones humana
 [![npx](https://img.shields.io/badge/instalaci%C3%B3n-npx-cb3837.svg?logo=npm&logoColor=white)](docs/INTEROP.md)
 [![SDD](https://img.shields.io/badge/metodolog%C3%ADa-Spec--Driven-2ea44f.svg)](docs/FLOWS.md)
 [![Agentes](https://img.shields.io/badge/agentes-10-0ea5e9.svg)](docs/README.md)
-[![Skills](https://img.shields.io/badge/skills-34-0ea5e9.svg)](docs/README.md)
-[![Comandos](https://img.shields.io/badge/comandos-16-0ea5e9.svg)](docs/README.md)
+[![Skills](https://img.shields.io/badge/skills-31-0ea5e9.svg)](docs/README.md)
+[![Comandos](https://img.shields.io/badge/comandos-14-0ea5e9.svg)](docs/README.md)
 [![Skills portables](https://img.shields.io/badge/skills%20portables-AGENTS.md%20%C2%B7%20Cursor-0ea5e9.svg)](docs/INSTALL.md#usar-las-skills-fuera-de-claude-code-paquete-portable)
 
-De la idea al código probado y documentado: `requisitos → presupuesto → plan → implementación → revisión adversarial → E2E → docs`, con **puertas de control** en cada paso, **coste real medido en tokens** y aprendizaje que calibra las siguientes estimaciones. Diez agentes, dieciséis comandos, autosuficiente (sin dependencias de otros plugins) — y funciona en **tres runtimes**: Claude Code, Codex y OpenCode.
+De la idea al código probado y documentado: `requisitos → presupuesto → plan → implementación → revisión adversarial → E2E → docs`, con **puertas de control** en cada paso, **coste real medido en tokens** y aprendizaje que calibra las siguientes estimaciones. Diez agentes, catorce comandos, autosuficiente (sin dependencias de otros plugins) — y funciona en **tres runtimes**: Claude Code, Codex y OpenCode.
 
 > **Cómo se teclean los comandos.** En Claude Code instalado como plugin, el nombre real lleva el
 > espacio de nombres del plugin: **`/custom-agents:dev-cycle`**, `/custom-agents:retro`,
@@ -72,12 +72,12 @@ Casi todo el utillaje alrededor de los agentes de código responde a *cómo* esc
 | **Presupuesto por iniciativa** (horas · € · tokens) | El `evaluator` pone precio a la spec antes de construir nada, con el `rates.json` del proyecto |
 | **Coste REAL medido** por artefacto y por tarea | `usage-meter.py` lee los tokens reales de la transcripción de la sesión — medición, no estimación a ojo |
 | **Puerta económica go/no-go** | `/pm-cycle` cierra en la decisión: no se construye nada sin un *go* explícito |
-| **Real vs estimado + calibración** | `/roadmap-metrics` los compara; `/retro` convierte cada cierre en un ratio tokens/hora medido en `CALIBRATION.md` que afina la siguiente estimación |
+| **Real vs estimado + calibración** | `/roadmap-status --metrics` los compara; `/retro` convierte cada cierre en un ratio tokens/hora medido en `CALIBRATION.md` que afina la siguiente estimación |
 | **Jira sin fricción** (opt-in) | Un issue por tarea o por fase, tipo deducido de la jerarquía, worklog al completar con tope de jornada, resultado de la revisión publicado como comentario |
 | **Confluence bidireccional** (opt-in) | `docs/` ⇄ Confluence, idempotente, con **alcance de publicación curado** (`exclude` opt-out sobre `include: ["**/*.md"]`, `confluence-scope.py`) para que un PM sin git vea siempre el estado actual — nunca el tablero de ejecución del roadmap |
 | **Cadena spec → eval → plan → tasks** | Una carpeta por iniciativa, artefactos enlazados en ambos sentidos y `tasks.md` como **ledger canónico** validado por `ledger-lint.py` |
 | **Memoria técnica que sobrevive al chat** | `docs/knowledge/` recoge decisiones de diseño, trampas comprobadas y lecciones de proceso. `knowledge-find.py` recupera ADR/gotchas/lecciones legados y entradas válidas de `approved/`, conservando ID, versión y evidencia en JSON; el respaldo local también funciona al fallar una lectura autorizada del backend. Consultar no aprueba entradas ni activa servicios |
-| **Consulta documental opcional** | Kwipu requiere lectura habilitada e intent autorizado. Se comprueban canon, proyección y todos los chunks antes y después; un desfase devuelve búsqueda local. La respuesta generada conserva fuentes enlazadas, pero queda no verificada y sin autoridad |
+| **Lectura externa opcional** | Un backend que el proyecto enchufe puede servir un `knowledge-find.py --intent` explícito si su adaptador lo implementa y el intent está autorizado; cualquier rechazo o fallo devuelve búsqueda local con su motivo. La respuesta generada conserva fuentes enlazadas, pero queda no verificada y sin autoridad |
 | **Contexto de código con vigencia explícita** | Selectores AST exactos y recibos de bytes sobre los archivos declarados; cambios o lecturas incompletas suprimen el contexto. El productor usa Graphify externo elegido explícitamente. No instala dependencias ni certifica cobertura del repositorio; [contrato y límites](docs/CODE_CONTEXT.md) |
 | **Journal de sesión (memoria episódica, sin MCP)** | `SessionEnd` solo persiste un envelope local (sin git/IA/red durante la captura; el tiempo total del hook incluye también el arranque del launcher/shell y depende del contrato del runtime y del entorno); la entrada determinista en `docs/knowledge/journal/` (iniciativa activa, ficheros tocados, tareas que cambiaron de estado, marcadores del meter; idempotente por `session_id`) se materializa después en `SessionStart` o a demanda (`journal.py replay`/`recover`). Startup/resume selecciona historial mediante el resolver del ledger actual; `/work-resume` ofrece selección manual exacta con ambigüedad y límites visibles. `/doctor` muestra el estado de la cola (outbox/processing/done/dead-letter). Excluido de Confluence; sin resumen por IA salvo que lo actives |
 | **Salud del código medida** | `code-health.py` (skill `code-health`): duplicados por shingles de tokens con pares `fichero:línea`, funciones largas/anidamiento, hotspots (`git log` × tamaño) y TODO/FIXME envejecidos — Markdown o JSON, `--baseline` para ver si mejora; `evaluator` lo usa para fundamentar el riesgo, `planner` para abrir deuda medida |
@@ -100,7 +100,7 @@ Casi todo el utillaje alrededor de los agentes de código responde a *cómo* esc
 
 ## Lo que lo hace distinto
 
-**💶 Cada iniciativa nace presupuestada y muere medida.** El `evaluator` presupuesta (horas, €, tokens) ANTES de construir y una puerta go/no-go decide. Durante el ciclo, `usage-meter` mide los **tokens reales** consumidos por cada artefacto y cada tarea (frontmatter `generacion:`, horas-IA imputables a Jira). `/roadmap-metrics` enseña estimado vs real, y `/retro` convierte cada cierre en **calibración** para estimar mejor la siguiente.
+**💶 Cada iniciativa nace presupuestada y muere medida.** El `evaluator` presupuesta (horas, €, tokens) ANTES de construir y una puerta go/no-go decide. Durante el ciclo, `usage-meter` mide los **tokens reales** consumidos por cada artefacto y cada tarea (frontmatter `generacion:`, horas-IA imputables a Jira). `/roadmap-status --metrics` enseña estimado vs real, y `/retro` convierte cada cierre en **calibración** para estimar mejor la siguiente.
 
 **🔍 La calidad no es opinión: son puertas.** Revisión adversarial (skill `adversarial-review`, reutilizable a demanda) de **dos lentes en paralelo** con contexto fresco (conformidad con la spec + robustez del código) más **lentes de seguridad y rendimiento condicionales** (Lente C/D) cuando el diff toca rutas/líneas sensibles o patrones de riesgo de rendimiento — consultas N+1, `await` o regex compilada dentro de un bucle, `sleep` bloqueante (`review-lens-select.py`), veredicto de qa por **script con exit code** (`qa-gate.py`), cobertura criterios↔tests verificada (`coverage-check.py`, con criterios `[GWT]` Given/When/Then traducibles 1:1 a E2E), ledger validado (`ledger-lint.py`) y bucles de corrección **acotados** (máx. 3 intentos — y al tercero, la skill `debug-root-cause` diagnostica la causa raíz con evidencia antes de preguntarte).
 
@@ -120,7 +120,7 @@ npx @daycry/custom-agents            # menú interactivo; marca los runtimes que
 
 | Runtime | Instalación | Qué obtienes |
 |---|---|---|
-| **Claude Code** | `/plugin marketplace add daycry/custom-agents` (o el instalador) | Todo: 10 agentes, 16 comandos, 34 skills, hooks y statusline |
+| **Claude Code** | `/plugin marketplace add daycry/custom-agents` (o el instalador) | Todo: 10 agentes, 14 comandos, 31 skills, hooks y statusline |
 | **Codex** | `codex plugin marketplace add daycry/custom-agents` (o el instalador) | Skills, agentes como `.toml`, adaptadores de comandos generados (`$custom-agents:custom-agents-<nombre>`), hooks de sesión |
 | **OpenCode** | `npx @daycry/custom-agents install -p opencode` | Skills, agentes, comandos y adaptador de hooks |
 
@@ -202,7 +202,7 @@ y el `evaluator` termina con una pregunta como *«Estimado 14 h · ≈730 € ·
 📋 login-2fa · T-04/12 (33%) · fase 2/4 · en curso: T-05 …
 ```
 
-`/roadmap-status` abre un dashboard HTML con todas las iniciativas, estado, prioridad y presupuesto; `/roadmap-metrics` muestra real vs estimado.
+`/roadmap-status` abre un dashboard HTML con todas las iniciativas, estado, prioridad y presupuesto; `/roadmap-status --metrics` muestra real vs estimado.
 
 </details>
 
@@ -212,7 +212,7 @@ y el `evaluator` termina con una pregunta como *«Estimado 14 h · ≈730 € ·
 flowchart LR
     S["/setup<br/>(una vez)"] --> PM["/pm-cycle<br/>define y presupuesta"]
     PM -->|go| DEV["/dev-cycle<br/>construye con puertas"]
-    DEV --> MET["/roadmap-metrics<br/>real vs estimado<br/>+ coste de proceso"]
+    DEV --> MET["/roadmap-status --metrics<br/>real vs estimado<br/>+ coste de proceso"]
     MET --> RET["/retro<br/>calibra"]
     RET -.-> PM
     BL["/pm-backlog<br/>prioriza cartera"] -.-> DEV
@@ -220,7 +220,7 @@ flowchart LR
 ```
 
 <details>
-<summary><b>Los 10 agentes y los 15 comandos</b> (clic para desplegar)</summary>
+<summary><b>Los 10 agentes y los 14 comandos</b> (clic para desplegar)</summary>
 
 | Agente | Qué hace |
 |--------|----------|
@@ -244,12 +244,11 @@ flowchart LR
 | `/dev-cycle` | Ciclo de desarrollo completo (o vía rápida), con todas las puertas. |
 | `/pm-backlog` | Prioriza la cartera de iniciativas evaluadas. |
 | `/roadmap-status` | Dashboard del roadmap (HTML + md para Confluence). |
-| `/roadmap-metrics` | Real vs estimado + **coste de proceso** medido. |
+| `/roadmap-status --metrics` | Real vs estimado + **coste de proceso** medido. |
 | `/roadmap-live` | Estado en vivo leyendo Jira. |
 | `/roadmap-brief` | Resumen ejecutivo en Markdown; PDF opcional. |
 | `/spec-drift` | ¿El código sigue cumpliendo las specs implementadas? |
 | `/retro` | Cierra el bucle: desviaciones + causas → `CALIBRATION.md`. |
-| `/confluence-pull` | Confluence → `docs/` local (PM sin git). |
 | `/plugin-catalog` | Abre la consola común de proyectos con sesiones/chat nativos, planes y kanban, o exporta un inventario de capacidades. |
 | `/work-context` | Guías pertinentes y extensiones seleccionadas explícitamente para la tarea. |
 | `/work-resume` | Ledger actual e historial de sesión seleccionado en un dossier acotado de solo lectura. [Selección y límites](docs/WORK-RESUME.md). |
@@ -259,7 +258,7 @@ Tus agentes, skills, personas, fuentes de tools y MCP permanecen en las carpetas
 nativas del proyecto/usuario. El descubrimiento conserva tus archivos y distingue
 declaraciones de disponibilidad en sesión. [Guía de extensiones](docs/PROJECT-EXTENSIONS.md).
 
-Skills compartidas: `jira-sync` · `confluence-publish` / `confluence-pull` · `roadmap-dashboard` · `debug-root-cause` · `adversarial-review` · `cybersecurity` · `to-pdf` · `rates-verify` · `plugin-dev` · `quick-implement` · `tdd` · `code-health` · `dependency-upgrade` · `changelog-sync` · `unit-tests` · `api-contract` · `knowledge-services` · `training-data-services` · `research-first` · `plugin-panel` · `stack-practices` · `backend-practices` · `frontend-quality` · `delivery-practices` · `capability-audit` · `outcome-evals` · `voice-profile` · `content-production` · `relationship-planning` · `competitive-analysis` · `llm-pipeline` · `data-collection`. Scripts deterministas (todos con tests): `usage-meter` · `task-brief` · `model-tier` · `journal` · `code-health` · `deps-inventory` · `worklog` · `qa-gate` · `ledger-lint` · `coverage-check` · `build_dashboard` · `lint_plugin`.
+Skills compartidas: `jira-sync` · `confluence-publish` · `roadmap-dashboard` · `debug-root-cause` · `adversarial-review` · `cybersecurity` · `to-pdf` · `rates-verify` · `project-extensions` · `quick-implement` · `tdd` · `code-health` · `dependency-upgrade` · `changelog-sync` · `unit-tests` · `api-contract` · `knowledge-services` · `training-data-services` · `research-first` · `plugin-panel` · `stack-practices` · `backend-practices` · `frontend-quality` · `delivery-practices` · `capability-audit` · `outcome-evals` · `voice-profile` · `content-production` · `relationship-planning` · `competitive-analysis`. Scripts deterministas (todos con tests): `usage-meter` · `task-brief` · `model-tier` · `journal` · `code-health` · `deps-inventory` · `worklog` · `qa-gate` · `ledger-lint` · `coverage-check` · `build_dashboard` · `lint_plugin`.
 
 </details>
 

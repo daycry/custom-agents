@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_A2_curator_contract_and_catalog_descriptions_expose_new_fields():
+def test_curator_contract_and_catalog_descriptions_expose_new_fields():
     for name in ('docs/agents/knowledge-curator.md', 'agent-kits/knowledge-curator/README.md'):
         text = (ROOT / name).read_text(encoding='utf-8')
         for field in ('allowed_producers', 'required_metadata', 'required_sections', 'content_origin', 'proposed_by'):
@@ -15,7 +15,7 @@ def test_A2_curator_contract_and_catalog_descriptions_expose_new_fields():
     assert '`/knowledge-category-check`' in catalog
 
 
-def test_A3_category_index_links_resolve_to_existing_workflow_headings():
+def test_category_index_links_resolve_to_existing_workflow_headings():
     for name in ('docs/README.md', 'docs/en/README.md'):
         source = ROOT / name
         links = re.findall(r'\]\((guides/knowledge-categories\.md#[^)]+)\)', source.read_text(encoding='utf-8'))

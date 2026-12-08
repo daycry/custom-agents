@@ -53,6 +53,8 @@ import os
 import re
 import stat
 import sys
+import unicodedata
+from functools import lru_cache
 
 # Consola Windows (cp1252) o tuberías: reconfigurar ANTES de leer o imprimir nada (GOT-005).
 for _s in (sys.stdin, sys.stdout, sys.stderr):
@@ -108,6 +110,61 @@ PRE_COMANDO = """> **Adaptación a {runtime}** (fichero generado; la fuente es `
 > {delegaciones}
 > Las skills se invocan {skills}. Todo lo demás (puertas, artefactos, ledger) no cambia.
 """
+# plugin-audit-2 T-21: un comando que no despacha ningún rol no carga la cabecera de orquestación
+# ni el mapa de roles (≈600 caracteres por invocación en Codex y OpenCode).
+PRE_COMANDO_SIN_AGENTES = """> **Adaptación a {runtime}** (fichero generado; la fuente es `commands/{nombre}.md`).
+> Las skills se invocan {skills}. Todo lo demás (puertas, artefactos, ledger) no cambia.
+"""
+# Un verbo y su destino deben aparecer en la misma cláusula.
+_RAIZ_DESPACHO = r"(?:despach|lanz|invoc|deleg|entreg|llam)"
+_FORMA_DESPACHO = r"(?:a|ad(?:[oa]s?)?|an|ar|e|en|o|ando)"
+_VERBO_DESPACHO = rf"{_RAIZ_DESPACHO}{_FORMA_DESPACHO}|handoff"
+_HASTA_DESTINO = r"[^.,;:\n`]{0,60}?"
+_CORTE_CLAUSULA = re.compile(r"[.,;!?\n]+|\b(?:pero|sino(?:\s+que)?)\b", re.I)
+# «Nunca bloquea:» niega el bloqueo, no el despacho introducido tras los dos puntos.
+_NEGACION_DESPACHO = re.compile(
+    r"\b(?:no\b(?!\s+s[oó]lo\b)|sin\b(?!\s+embargo\b)|ni\b|nunca\b(?!\s+bloquea\s*:)|jamás\b)", re.I)
+
+
+@lru_cache(maxsize=1)
+def _sin_vallas():
+    ruta = os.path.join(ROOT_DEFAULT, "agent-kits", "shared", "ledger-lint.py")
+    spec = importlib.util.spec_from_file_location("ledger_lint_export", ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.sin_vallas
+
+
+def despacha_agentes(cuerpo, mapping=None):
+    roles = (mapping or native_roles(ROOT_DEFAULT))["runtimes"]["codex"]
+    rol = r"\*{0,2}`(?:%s)`" % "|".join(re.escape(r) for r in sorted(roles))
+    destino = r"\b(?:al?|en)\s+(?:(?:el|los|cada)\s+)?(?:agentes?\s+)?"
+    objetivo = (rf"(?!\s+a\s+la\s+fase\b)"
+                rf"(?:\s+(?:(?:el|los)\s+agentes?\s+)?{rol}|{_HASTA_DESTINO}{destino}{rol})")
+    patrones = (
+        rf"\b(?:usa|ejecuta)\s+(?:el|los|un|unos)\s+(?:sub)?agentes?\s+{rol}",
+        rf"\b(?:{_VERBO_DESPACHO})\b(?!\s+(?:un|el)\s+aviso\b){objetivo}",
+        rf"\bpas{_FORMA_DESPACHO}\b{objetivo}(?!\*{{0,2}}\s+verde\b)",
+        rf"\b(?:{_RAIZ_DESPACHO}{_FORMA_DESPACHO}|ejecuta|crea|usa)\b"
+        rf"{_HASTA_DESTINO}\bsubagentes?\b",
+        rf"\b(?:verifica|revisa)\b{_HASTA_DESTINO}\bcon\s+un\s+subagente\b",
+        rf"\b{_RAIZ_DESPACHO}[áa]ndo(?:lo|la|los|las|le|les)\b",
+        r"\bsubagent_type\s*:",
+    )
+    deteccion = re.compile("|".join(patrones), re.I)
+    for clausula in _CORTE_CLAUSULA.split(_sin_vallas()(cuerpo)):
+        despacho = deteccion.search(clausula)
+        if despacho and not _NEGACION_DESPACHO.search(clausula, 0, despacho.end()):
+            return True
+    return False
+
+
+def pre_comando(runtime, nombre, cuerpo, mapping=None):
+    if not despacha_agentes(cuerpo, mapping):
+        return PRE_COMANDO_SIN_AGENTES.format(runtime=runtime, nombre=nombre, skills=SKILLS_EN[runtime])
+    return PRE_COMANDO.format(runtime=runtime, nombre=nombre, delegar=DELEGAR[runtime],
+                              skills=SKILLS_EN[runtime],
+                              delegaciones=delegaciones(runtime.lower(), mapping))
 
 # El control declarado depende de carga/confianza y herramientas soportadas.
 GUARDRAIL_CON_HOOK = {
@@ -348,6 +405,7 @@ _HOOK_RUNTIME_TARGETS = {
     "ledger-lint-warn.sh": "Check ledger consistency",
     "progress-line.sh": "Report task progress",
     "ledger-post.py": "Check ledger and report progress",
+    "post-edit": "Mark documentation and check ledger",
 }
 
 
@@ -420,7 +478,8 @@ def codex_hooks_json(root):
 
     - `SessionStart`: matcher `startup|resume|clear|compact`.
     - `SessionEnd`: exec form a shell form y timeout máximo 3 s (contrato Codex).
-    - `UserPromptSubmit`: captura del turno con launcher compartido.
+    - `UserPromptSubmit`: captura del turno con launcher compartido. Sin `async` (plugin-audit-2 T-24): ninguna
+      suite demuestra que Codex lo honre en este evento; solo el grupo de actividad lo conserva (pendiente de M-D).
     - `SubagentStop`: existe en Codex; se mantiene.
     - `PostToolUse`: apply_patch; run-hook.mjs convierte tool_input.command a edits[].file_path.
       Excepción: un grupo SOLO de `agent-activity` (panel-redesign T-45) conserva su matcher (sin
@@ -445,6 +504,9 @@ def codex_hooks_json(root):
             elif "matcher" in g:
                 ng["matcher"] = g["matcher"]
             ng["hooks"] = [_hook_a_shell_form(h, evento) for h in g.get("hooks", [])]
+            if not (evento == "PostToolUse" and _grupo_de_actividad(g)):
+                for hook in ng["hooks"]:
+                    hook.pop("async", None)
             launcher = 'node "${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs" '
             for hook in ng["hooks"]:
                 command = hook.get("command", "")
@@ -524,9 +586,7 @@ def codex_command_skill(nombre, bloque, cuerpo, mapping=None):
     description = campo(bloque, "description")
     if not description.strip() or not cuerpo.strip():
         raise ValueError("command %s requires description and body" % nombre)
-    pre = PRE_COMANDO.format(runtime="Codex", nombre=nombre,
-                             delegar=DELEGAR["Codex"], skills=SKILLS_EN["Codex"],
-                             delegaciones=delegaciones("codex", mapping))
+    pre = pre_comando("Codex", nombre, cuerpo, mapping)
     hint = campo(bloque, "argument-hint")
     header = cabecera("html", "commands/%s.md" % nombre)
     label = "Núcleo y mapa de fases" if nombre == "dev-cycle" else "Comando completo"
@@ -611,9 +671,7 @@ def opencode_agente(nombre, bloque, cuerpo, mapping=None, model_override=None):
 
 def opencode_comando(nombre, bloque, cuerpo, mapping=None):
     cuerpo = raices_de_runtime(cuerpo, "opencode")
-    pre = PRE_COMANDO.format(runtime="OpenCode", nombre=nombre,
-                             delegar=DELEGAR["OpenCode"], skills=SKILLS_EN["OpenCode"],
-                             delegaciones=delegaciones("opencode", mapping))
+    pre = pre_comando("OpenCode", nombre, cuerpo, mapping)
     if nombre == "dev-cycle":
         pre += ("\nEste comando contiene el núcleo y mapa de fases. Lee los detalles sólo\n"
                 "cuando lo indique; `agent-kits/dev-cycle/references/` pertenece al mismo\n"
@@ -796,15 +854,17 @@ def obsoletos(root, plan):
             role = match.group(1)
             if filename in (role + extension, "custom-agents-" + role + extension):
                 out.append(relative)
-    prompts = os.path.join(root, "interop", "codex", "prompts")
-    if _regular_export_path(root, prompts, directory=True):
-        for filename in sorted(os.listdir(prompts)):
-            relative = "interop/codex/prompts/" + filename
-            path = os.path.join(prompts, filename)
+    for directory in ("interop/codex/prompts", "interop/opencode/commands"):
+        folder = os.path.join(root, directory)
+        if not _regular_export_path(root, folder, directory=True):
+            continue
+        for filename in sorted(os.listdir(folder)):
+            relative = f"{directory}/{filename}"
+            path = os.path.join(folder, filename)
             if relative in plan or not filename.endswith(".md") or not _regular_export_path(root, path):
                 continue
             _, text = partir_frontmatter(leer(path))
-            if text.startswith(cabecera("html", "commands/%s" % filename)):
+            if text.lstrip("\n").startswith(cabecera("html", "commands/%s" % filename)):
                 out.append(relative)
     adapters = os.path.join(root, "interop", "codex", "command-skills")
     if _regular_export_path(root, adapters, directory=True):
@@ -824,22 +884,44 @@ def obsoletos(root, plan):
     return sorted(out)
 
 
-def _regular_export_path(root, path, directory=False):
-    """Do not read or retire exports through linked parents or shared hardlinks."""
+def _redirected_entry(info):
+    """Same rule as the writer (`agent-kits/shared/local-read.py::_redirected`): a symlink or a reparse point that
+    redirects (junction, symlink) is irregular; a cloud placeholder (tag 0x9000001A, OneDrive) only describes where
+    the bytes live and is a regular file."""
+    if stat.S_ISLNK(info.st_mode):
+        return True
+    if not getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400):
+        return False
+    return (getattr(info, "st_reparse_tag", 0) & 0xFFFF0FFF) != 0x9000001A
+
+
+def _export_path_state(root, path, directory=False):
+    """`regular`, `ausente` or `irregular` (outside root, linked parent, link, shared hardlink)."""
     base = os.path.abspath(root)
     absolute = os.path.abspath(path)
     if os.path.commonpath((base, absolute)) != base:
-        return False
+        return "irregular"
     current = base
-    for part in os.path.relpath(absolute, base).split(os.sep):
+    parts = os.path.relpath(absolute, base).split(os.sep)
+    for index, part in enumerate(parts):
         current = os.path.join(current, part)
         try:
             info = os.lstat(current)
-        except OSError:
-            return False
-        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400):
-            return False
-    return stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+        except FileNotFoundError:
+            return "ausente"
+        except OSError:                    # ENOTDIR, EACCES…: the writer refuses it too (`unsafe_state`)
+            return "irregular"
+        if _redirected_entry(info):
+            return "irregular"
+        if index < len(parts) - 1 and not stat.S_ISDIR(info.st_mode):
+            return "irregular"             # an intermediate component that is a file (Windows reports ENOENT)
+    regular = stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+    return "regular" if regular else "irregular"
+
+
+def _regular_export_path(root, path, directory=False):
+    """Do not read or retire exports through linked parents or shared hardlinks."""
+    return _export_path_state(root, path, directory) == "regular"
 
 
 def escribir(root, plan, quiet=False):
@@ -909,30 +991,47 @@ def rutas_absolutas(plan):
             for n, linea in enumerate(contenido.splitlines(), 1) if RUTA_HOME_ABSOLUTA.search(linea)]
 
 
+def _ruta_para_consola(ruta):
+    """Escapa controles y separadores de línea sin ocultar el nombre del fichero."""
+    return "".join(ascii(c)[1:-1] if unicodedata.category(c) in {"Cc", "Cf", "Zl", "Zp", "Cs"} else c
+                   for c in ruta)
+
+
 def comprobar(root, plan):
-    faltan, distintos = [], []
+    # Misma regla que la escritura (`_regular_export_path`): un destino enlazado —él, un ancestro o
+    # un hardlink compartido— no está al día aunque su contenido coincida (auditoria-astra T-07).
+    faltan, distintos, irregulares = [], [], []
     retirados = obsoletos(root, plan)
     absolutas = rutas_absolutas(plan)
     for rel, contenido in plan.items():
         p = os.path.join(root, rel.replace("/", os.sep))
-        if not os.path.isfile(p):
+        estado = _export_path_state(root, p)
+        if estado == "ausente":
             faltan.append(rel)
+        elif estado == "irregular":
+            irregulares.append(rel)
         elif leer(p) != contenido:
             distintos.append(rel)
-    if not faltan and not distintos and not retirados and not absolutas:
+    if not faltan and not distintos and not irregulares and not retirados and not absolutas:
         print("export-interop --check: %d ficheros al día" % len(plan))
         return 0
     for rel in faltan:
-        print("FALTA         %s" % rel)
+        print("FALTA         %s" % _ruta_para_consola(rel))
     for rel in distintos:
-        print("DESINCRONIZADO %s" % rel)
+        print("DESINCRONIZADO %s" % _ruta_para_consola(rel))
+    for rel in irregulares:
+        print("NO REGULAR    %s" % _ruta_para_consola(rel))
     for rel in retirados:
-        print("OBSOLETO      %s" % rel)
+        print("OBSOLETO      %s" % _ruta_para_consola(rel))
     for rel, n in absolutas:
-        print("RUTA ABSOLUTA %s:%d" % (rel, n))
+        print("RUTA ABSOLUTA %s:%d" % (_ruta_para_consola(rel), n))
     if faltan or distintos or retirados:
         print("\nERROR: la interop de Codex/OpenCode no refleja las piezas del repo.\n"
               "       Arréglalo con: python3 scripts/export-interop.py")
+    if irregulares:
+        print("\nERROR: un destino NO REGULAR (enlace simbólico, junction, hardlink compartido o bajo "
+              "un directorio enlazado) no se lee ni se escribe; sustitúyelo por un fichero normal "
+              "dentro del repo y regenera.")
     if absolutas:
         print("\nERROR: lo generado lleva rutas de usuario absolutas; corrige la pieza de origen "
               "(rutas relativas, `~` o variables) y regenera.")

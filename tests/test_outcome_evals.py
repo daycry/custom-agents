@@ -28,7 +28,7 @@ def test_result_is_derived_from_junit_and_metrics_are_not_invented(tmp_path):
     assert result['comparable'] is False
 
 
-def test_b02_cli_redacts_quoted_secret_before_json_serialization(tmp_path, capsys):
+def test_cli_redacts_quoted_secret_before_json_serialization(tmp_path, capsys):
     manifest = make_run(tmp_path, result='token="Password123456".xml')
     assert report.main([str(manifest)]) == 0
     output = capsys.readouterr().out
@@ -36,14 +36,14 @@ def test_b02_cli_redacts_quoted_secret_before_json_serialization(tmp_path, capsy
     assert '[secreto redactado]' in json.loads(output)['runs'][0]['result']
 
 
-def test_b03_cli_rejects_extreme_negative_metric_without_traceback(tmp_path, capsys):
+def test_cli_rejects_extreme_negative_metric_without_traceback(tmp_path, capsys):
     manifest = make_run(tmp_path, measurements={'source': 'manual', 'tokens': -(10 ** 400), 'duration_seconds': None, 'cost_eur': None})
     assert report.main([str(manifest)]) == 2
     output = capsys.readouterr()
     assert output.out == '' and 'unavailable' in output.err and 'Traceback' not in output.err
 
 
-def test_b02_redaction_collision_cannot_drop_a_variant(tmp_path, capsys):
+def test_redaction_collision_cannot_drop_a_variant(tmp_path, capsys):
     manifest = make_run(tmp_path, variant='ghp_' + 'A' * 20)
     data = json.loads(manifest.read_text(encoding='utf-8'))
     data['runs'].append(dict(data['runs'][0], id='run-2', variant='ghp_' + 'B' * 20))

@@ -44,7 +44,7 @@ def test_documented_examples_are_valid_declarations(tmp_path):
 
 
 def test_bundle_adapters_link_the_project_port_and_reconciliation():
-    for name in ['jira-sync','confluence-publish','confluence-pull']:
+    for name in ['jira-sync','confluence-publish']:
         text=(ROOT/f'skills/{name}/SKILL.md').read_text(encoding='utf-8')
         assert 'project-integrations.md' in text
         assert 'incierto' in text.lower()

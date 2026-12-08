@@ -38,23 +38,31 @@ AVISOS (no rompen; formato/legacy):
     dos casos `changelog-sync` degrada el bullet al título, así que el campo no está escrito. Un
     `{{…}}` CITADO (entre acentos graves, o dentro de una frase que dice algo más) sí está escrito
     y se publica: el criterio es «el campo ES el placeholder», no «lo menciona».
-  - Ledger de más del 70 % del tope de lectura acotada (`local-read.py` `MAX_BYTES` = 256 KiB, que
-    usan la retoma y `plan-review.py`): el aviso da el comando `ledger-archive.py <carpeta> --apply`,
-    que traslada la historia cerrada a `execution-history.md` conservando los bytes con su SHA.
+  - Ledger de más de `UMBRAL_TAMANO_BYTES` (60.000 bytes por defecto, `--umbral-bytes N` lo cambia;
+    plugin-audit-2 T-14: freno de TOKENS, muy por debajo del tope de lectura acotada de 256 KiB de
+    `local-read.py`): el aviso da el comando `ledger-archive.py <carpeta> --apply`, que traslada la
+    historia cerrada a `execution-history.md` conservando los bytes con su SHA.
   - `Verificación` de más de `VERIFICACION_MAX` caracteres: narrativa acumulada, no un
     `comando → resultado` vigente (`ledger-archive.py` la recorta con el mismo umbral).
 
 Uso:
-  python3 ledger-lint.py <ruta/a/tasks.md> [--warn-only]
+  python3 ledger-lint.py <ruta/a/tasks.md> [--warn-only] [--umbral-bytes N]
   --warn-only: imprime todo como aviso y SIEMPRE exit 0 (modo hook).
+  --umbral-bytes N: tamaño a partir del cual avisa de archivar (por defecto UMBRAL_TAMANO_BYTES).
+  python3 ledger-lint.py <tasks.md> --decisiones: JSON con la decisión de revisión de cada tarea
+    (lector único `decision_revision`, T-14 de auditoria-astra).
+  python3 ledger-lint.py --migracion-revisiones <tasks.md>...: comparación en seco, tarea por tarea,
+    de la aprobación antigua y la nueva; exit 1 si alguna tarea pasaría a aprobada sin evidencia.
 
 Como módulo: `parse_ledger(text)` expone el parser estructural (fases, tareas, estados,
 horas IA) sin efectos secundarios — lo reutiliza `progress-report.py` (live-visibility).
 """
 import argparse
 import datetime
+import importlib.util
 import json
 import os
+from pathlib import Path
 import re
 import sys
 
@@ -66,10 +74,11 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
 ESTADOS = {"borrador", "en-progreso", "en-revision", "completado", "cancelado"}
 
 # Tamaño del ledger: el tope de lectura acotada es `MAX_BYTES` de `local-read.py` (256 KiB; lo usan
-# la retoma `progress-report.py resume` y `plan-review.py`). Al 70 % se avisa con el comando que
-# archiva la historia cerrada; `ledger-archive.py` reutiliza estas constantes.
+# la retoma `progress-report.py resume` y `plan-review.py`). El aviso salta mucho antes, por TOKENS
+# (plugin-audit-2 T-14): a 60.000 bytes una lectura ya cuesta ≈15 K tokens; antes avisaba a 183.500
+# (≈45 K). El aviso da el comando que archiva la historia cerrada.
 TOPE_LECTURA_BYTES = 256 * 1024
-UMBRAL_TAMANO_BYTES = 183_500          # 70 % de 256 KiB
+UMBRAL_TAMANO_BYTES = 60_000           # freno de tokens; configurable con --umbral-bytes
 VERIFICACION_MAX = 2000                # caracteres de `Verificación` antes de avisar / recortar
 # quita emojis/decoración al comparar estados: "completado ✅" → "completado"
 def norm_estado(s):
@@ -214,8 +223,8 @@ REVISION_HDR_RE = re.compile(REVISION_HDR_PATTERN, re.M)
 
 # --8<-- secciones_revision (parser de secciones + seleccion) -- REPLICADO LITERAL en
 # agent-kits/shared/ledger-lint.py (canonico) y como respaldo local en
-# skills/jira-sync/scripts/jira-flow.py y agent-kits/shared/task-brief.py (sin este kit,
-# ADR-016, jira-review-comments T-03-fix1). Declarado en agent-kits/shared/copias.json.
+# skills/jira-sync/scripts/jira-flow.py (sin este kit, ADR-016, jira-review-comments
+# T-03-fix1; task-brief.py la importa, plugin-audit-2 T-26). Declarado en agent-kits/shared/copias.json.
 # ---------------------------------------------------------------------------------------------
 # Parser UNICO de SECCIONES de revision + seleccion entre varias del mismo intento
 # [jira-review-comments T-03-fix1, gaps #1/#2/#5]. Antes `jira-flow.py` y `task-brief.py` tenian
@@ -228,11 +237,27 @@ REVISION_HDR_RE = re.compile(REVISION_HDR_PATTERN, re.M)
 # TODAS las secciones de una vez (`secciones_revision`), calcula la mencion con el mismo criterio
 # (`menciones`: solo cabecera+resumen y columna `Tarea`, nunca `Correccion`/`Evidencia`) y elige
 # con el mismo criterio (`seleccionar_seccion`, `ultimo_intento_para`). `jira-flow.py` y
-# `task-brief.py` importan este modulo y, si el kit no viaja con el paquete, replican estas
-# funciones LITERALMENTE como respaldo local - DECLARADO en `agent-kits/shared/copias.json`
+# `task-brief.py` importan este modulo; `jira-flow.py`, si el kit no viaja con el paquete, replica
+# estas funciones LITERALMENTE como respaldo local - DECLARADO en `agent-kits/shared/copias.json`
 # (bloque `secciones_revision`, ADR-016): hay test que compara las cadenas.
 _HDR_CUALQUIERA_RE = re.compile(r"^##[ \t]+.*$", re.M)
+_OPEN_REVIEW = "Pendiente de revisión; sin veredicto."
+_PLUGIN_VERDICT = re.compile(r"^\*\*Veredicto del plugin\*\*: (limpio|gaps)(?: \((T-\d+(?:, T-\d+)*)\))?$", re.M)
+_CELDA_ID = r"T-[0-9]+(?:-fix[1-9][0-9]*)?"
+_CELDA_ID_MD = rf"(?:`{_CELDA_ID}`|{_CELDA_ID})"
+_CELDA_RANGO = r"(?:[ \t]*(?:\.\.|–|-)[ \t]*|[ \t]+(?i:a)[ \t]+)"
+_CELDA_TRAMO = rf"({_CELDA_ID_MD})(?:{_CELDA_RANGO}({_CELDA_ID_MD}))?"
+_CELDA_CONTEXTO = rf"\([ \t]*(?i:origen|mensaje de|ver|cf\.)[ \t]+{_CELDA_ID_MD}[ \t]*\)"
+_CELDA_ITEM_RE = re.compile(rf"{_CELDA_TRAMO}(?:[ \t]*{_CELDA_CONTEXTO})*")
+_CELDA_SEPARADOR_RE = re.compile(r"(?:[ \t]*[,;+&/→–][ \t]*|[ \t]+(?i:y)[ \t]+)")
+_CELDA_SECCION_RE = re.compile(r"todas|Fase[ \t]+[0-9]+", re.I)
+_RANGO_CABECERA_RE = re.compile(rf"(?<![\w`]){_CELDA_ID_MD}(?:{_CELDA_RANGO}{_CELDA_ID_MD})+(?![\w`])")
+_MAX_TAREAS_POR_RANGO = 500
+_FASE_REVISION_RE = re.compile(r"\bFase[ \t]+([0-9]+)\b", re.I)
+_FASE_LEDGER_RE = re.compile(r"^##[ \t]+Fase[ \t]+([0-9]+)\b", re.I)
+_TAREA_LEDGER_RE = re.compile(r"^###[ \t]+(T-[0-9]+)\b")
 from bisect import bisect_right as _bisect_right
+from bisect import bisect_left as _bisect_left
 
 
 def split_fila_md(ln):
@@ -260,23 +285,55 @@ def split_fila_md(ln):
     return celdas
 
 
+def _a_offset_original(texto, limpio):
+    """Traduce un desplazamiento de `limpio = sin_vallas(texto)` al MISMO punto de `texto`.
+    `sin_vallas` conserva el numero de lineas pero vacia las de dentro de una valla: un
+    desplazamiento de `limpio` usado para cortar `texto` caeria antes de la cabecera tantos
+    caracteres como tuvieran las vallas anteriores (plugin-audit-2 T-40). Las lineas FUERA de
+    valla son identicas en los dos textos, asi que linea + columna se conservan."""
+    if limpio == texto:
+        return lambda p: p
+    saltos = [p.start() for p in re.finditer("\n", limpio)]
+    lineas = [0] + [p.end() for p in re.finditer("\n", texto)]
+
+    def traducir(p):
+        if p >= len(limpio):
+            return len(texto)
+        k = _bisect_left(saltos, p)            # saltos de linea antes de `p` = su linea
+        return lineas[k] + p - (saltos[k - 1] + 1 if k else 0)
+    return traducir
+
+
 def secciones_revision(texto):
     """Lista de TODAS las secciones `## Revision de dos lentes - intento N` del ledger, en orden
     de aparicion: [{"intento", "cabecera", "resumen", "filas", "inicio", "fin"}, ...]. `fin` es el
     siguiente encabezado `## ` de CUALQUIER tipo (o fin de fichero) - no el siguiente `##
     Revision`, que dejaba fases enteras dentro del cuerpo de una seccion (gap #1). Respeta
-    `sin_vallas()`: una cabecera citada dentro de una valla de codigo no cuenta como seccion."""
+    `sin_vallas()`: una cabecera citada dentro de una valla de codigo no cuenta como seccion.
+    `inicio`/`fin` son desplazamientos en `texto` (el ORIGINAL): se pueden usar para cortarlo."""
     limpio = sin_vallas(texto)
     cabeceras = [m.start() for m in _HDR_CUALQUIERA_RE.finditer(limpio)]
     out = []
+    catalogo = None
     for m in REVISION_HDR_RE.finditer(limpio):
+        if catalogo is None:
+            original = _a_offset_original(texto, limpio)
+            fases, catalogo = _catalogo_de_tareas(limpio)
+            todas = frozenset(catalogo)
+            con_registros = REGISTRO_VALLA in texto
+            por_numero = {}
+            for tarea in catalogo:
+                por_numero.setdefault(_numero_tarea(tarea), set()).add(tarea)
         intento = int(m.group(1))
         resumen = (m.group(2) or "").strip()
+        cabecera = m.group(0).strip()
+        ids_cabecera, desconocidos, alias = _resolver_ids(_ids_con_rangos(cabecera, por_numero), por_numero)
         k = _bisect_right(cabeceras, m.start())   # H-36: siguiente cabecera por bisección
         fin = cabeceras[k] if k < len(cabeceras) else len(limpio)
         cuerpo = limpio[m.end():fin]
         parrafo = []
-        for ln in cuerpo.splitlines():
+        lineas = cuerpo.splitlines()
+        for ln in lineas:
             s = ln.strip()
             if s.startswith("|"):
                 break
@@ -285,31 +342,166 @@ def secciones_revision(texto):
         if parrafo:
             resumen = (resumen + " " + " ".join(parrafo)).strip()
         filas = []
-        for ln in cuerpo.splitlines():
+        globales = []
+        celdas_tarea = {}
+        partidas = False
+        linea_cuerpo = limpio.count("\n", 0, m.end()) + 1
+        for linea, ln in enumerate(lineas, linea_cuerpo):
             s = ln.strip()
             if not s.startswith("|") or set(s.replace("|", "").strip()) <= {"-", " "}:
                 continue
             celdas = split_fila_md(s)
+            if len(celdas) < 6 and not s.endswith("|") and re.match(r"^\|[ \t]*[0-9]+[ \t]*\|", s):
+                partidas = True
             if len(celdas) < 6 or celdas[0] in ("#", "") or not re.match(r"^\d+$", celdas[0]):
                 continue
-            filas.append({"num": celdas[0], "grado": celdas[1], "gap": celdas[2],
-                          "tarea": celdas[3], "correccion": celdas[4], "evidencia": celdas[5]})
-        out.append({"intento": intento, "cabecera": m.group(0).strip(), "resumen": resumen,
-                     "filas": filas, "inicio": m.start(), "fin": fin})
+            fila = {"num": celdas[0], "grado": celdas[1], "gap": celdas[2],
+                    "tarea": celdas[3], "correccion": celdas[4], "evidencia": celdas[5]}
+            celda = fila["tarea"]
+            if celda not in celdas_tarea:
+                ids = ids_de_celda_tarea(celda)
+                citados = _ids_con_rangos(celda, por_numero) if ids is None else ids
+                celdas_tarea[celda] = (ids is None, not ids, *_resolver_ids(citados, por_numero))
+            ambigua, global_, fila["ids_tarea"], desconocidos_fila, alias_fila = celdas_tarea[celda]
+            if global_:
+                globales.append(fila)
+                if ambigua:
+                    fila["linea_tarea_no_reconocida"] = linea
+            if alias_fila:
+                fila["alias_ambiguos"] = (linea, alias_fila)
+            if desconocidos_fila:
+                fila["tareas_desconocidas"] = (linea, desconocidos_fila)
+            filas.append(fila)
+        fase = _FASE_REVISION_RE.search(cabecera)
+        section = {"intento": intento, "cabecera": cabecera, "resumen": resumen,
+                   "filas": filas, "inicio": original(m.start()), "fin": original(fin),
+                   "ids_cabecera": ids_cabecera,
+                   "alcance_implicito": frozenset(fases[fase[1]]) if fase and fase[1] in fases else todas}
+        if partidas:
+            section["filas_partidas"] = True
+        if con_registros:
+            _leer_registro(section, texto, original(m.end()), catalogo)
+        if "registro" not in section and _recuento_incompleto(cabecera, filas):
+            section["recuento_incompleto"] = True
+        if alias:
+            section["alias_ambiguos"] = (linea_cuerpo, alias)
+        if desconocidos:
+            section["tareas_desconocidas"] = (linea_cuerpo, desconocidos)
+        if globales:
+            fase = _FASE_REVISION_RE.search(cabecera)
+            alcance = set(ids_cabecera or (fases.get(fase[1], catalogo) if fase else catalogo))
+            for fila in filas:
+                if "linea_tarea_no_reconocida" not in fila:
+                    alcance.update(fila["ids_tarea"])
+            alcance = frozenset(alcance)
+            for fila in globales:
+                fila["ids_tarea"] = alcance | fila["ids_tarea"] if fila["ids_tarea"] else alcance
+        verdict = _PLUGIN_VERDICT.search(cuerpo)
+        if verdict:
+            section["veredicto"] = verdict[1]
+            section["gaps_plugin"] = _resolver_ids(ids_de_tarea(verdict[2] or ""), por_numero)[0]
+        if _OPEN_REVIEW in cuerpo.splitlines():
+            section["abierta"] = True
+        elif re.search(r"\b0\s+Critical\b.*\b0\s+Important\b|\bsin gaps\b", resumen, re.I):
+            section["veredicto_historico"] = True
+        out.append(section)
     return out
 
 
 def ids_de_tarea(texto):
-    """IDs numéricos `T-N...` citados en `texto` (regex `\\bT-\\d+\\b`), fuente UNICA de "que tareas cita
-    una celda o una cabecera" (jira-review-comments T-03-fix2, gaps #14/#15/#17). Antes cada sitio
-    -`menciones()` aqui, el filtro de filas de `revision`/`gaps` y de `aprobado` en `jira-flow.py`,
-    `_gaps_pendientes_de_tarea` en `task-brief.py`- comparaba la celda `Tarea` con `==`/`in` sobre
-    el texto ENTERO, asi que una celda combinada `T-02/T-04` (una fila de gap que afecta a dos
-    tareas a la vez) no contaba para NINGUNA de las dos: `--task T-04` no encontraba su propia
-    fila. Con esta funcion, `T-02/T-04` cuenta para T-02 Y para T-04 en TODOS los sitios por
-    igual - nunca cuenta si el id aparece dentro de otra palabra mas larga (limite `\\b`) ni si
-    solo aparece en `Correccion`/`Evidencia` (esta funcion no las mira; ver `menciones()`)."""
-    return set(re.findall(r"\bT-\d+\b", texto))
+    """IDs de tarea citados en texto libre (p. ej., la cabecera de una revisión)."""
+    return set(re.findall(r"\bT-[0-9]+\b", texto))
+
+
+def ids_de_celda_tarea(texto):
+    """IDs de una celda completa, vacío para toda la sección, None si no se reconoce."""
+    texto = texto.strip()
+    if _CELDA_SECCION_RE.fullmatch(texto):
+        return set()
+    ids = set()
+    pos = 0
+    while (item := _CELDA_ITEM_RE.match(texto, pos)):
+        primero, ultimo = (token.strip("`").split("-fix", 1)[0] if token else None
+                           for token in item.groups())
+        if ultimo is None:
+            ids.add(primero)
+        else:
+            ancho = min(len(primero) - 2, 6)
+            # Acota el tamaño del rango y de los IDs intermedios antes de expandir.
+            a, b = _numero_tarea(primero), _numero_tarea(ultimo)
+            if max(len(a), len(b)) > 6:
+                return None
+            inicio, fin = int(a), int(b)
+            if not 0 <= fin - inicio < _MAX_TAREAS_POR_RANGO:
+                return None
+            ids.update((primero, ultimo))
+            ids.update(f"T-{n:0{ancho}d}" for n in range(inicio + 1, fin))
+        if item.end() == len(texto):
+            return ids
+        separador = _CELDA_SEPARADOR_RE.match(texto, item.end())
+        if not separador or (ultimo is not None and separador[0].strip() == "–"):
+            break
+        pos = separador.end()
+    return None
+
+
+def _catalogo_de_tareas(texto):
+    """Tareas por fase y tareas del ledger para revisiones sin IDs en la cabecera."""
+    fases, todas, fase = {}, set(), None
+    for linea in texto.splitlines():
+        if linea.startswith("## "):
+            marca = _FASE_LEDGER_RE.match(linea)
+            fase = marca[1] if marca else None
+        elif (tarea := _TAREA_LEDGER_RE.match(linea)):
+            todas.add(tarea[1])
+            if fase:
+                fases.setdefault(fase, set()).add(tarea[1])
+    return fases, todas
+
+
+def _numero_tarea(tarea):
+    return tarea[2:].lstrip("0") or "0"
+
+
+def _orden_numero(numero):
+    return len(numero), numero
+
+
+def _ids_con_rangos(texto, por_numero):
+    """Conserva cada tramo, incluso solapado o inverso, de una mención libre."""
+    ids = ids_de_tarea(texto)
+    for rango in _RANGO_CABECERA_RE.finditer(texto):
+        extremos = re.findall(r"T-[0-9]+", rango[0])
+        for primero, ultimo in zip(extremos, extremos[1:]):
+            a, b = sorted((_numero_tarea(primero), _numero_tarea(ultimo)), key=_orden_numero)
+            if len(b) <= 6 and int(b) - int(a) < _MAX_TAREAS_POR_RANGO:
+                ancho = min(len(primero) - 2, 6)
+                ids.update(f"T-{n:0{ancho}d}" for n in range(int(a) + 1, int(b)))
+            else:
+                # Sin materializar el rango: solo pueden bloquearse tareas reales.
+                for numero, candidatas in por_numero.items():
+                    if _orden_numero(a) <= _orden_numero(numero) <= _orden_numero(b):
+                        ids.update(candidatas)
+    return ids
+
+
+def _resolver_ids(ids, por_numero):
+    resueltos, desconocidos, ambiguos = set(), [], []
+    for tarea in ids:
+        candidatas = por_numero.get(_numero_tarea(tarea), ())
+        if candidatas:
+            resueltos.update(candidatas)
+            if len(candidatas) > 1:
+                ambiguos.append(f"{tarea} ({', '.join(sorted(candidatas))})")
+        else:
+            resueltos.add(tarea)
+            desconocidos.append(tarea)
+    return frozenset(resueltos), tuple(sorted(desconocidos)), tuple(sorted(ambiguos))
+
+
+def tareas_de_fila(fila, por_defecto=()):
+    """Devuelve el alcance calculado al leer la sección."""
+    return fila["ids_tarea"] or frozenset(por_defecto)
 
 
 def menciones(seccion):
@@ -320,9 +512,14 @@ def menciones(seccion):
     de contexto y dan falsos positivos en un ledger real con fases que se referencian entre si
     (gap #1: una fila de la Fase 1 cita "T-04" en su celda `Correccion`; el parrafo de contexto de
     otra fase tambien puede citar "T-04" sin ser SU tarea)."""
-    ids = ids_de_tarea(seccion["cabecera"])
+    ids = set(seccion["ids_cabecera"])
     for f in seccion["filas"]:
-        ids |= ids_de_tarea(f["tarea"])
+        ids.update(tareas_de_fila(f))
+    registro = seccion.get("registro")
+    if registro is not None:
+        ids.update(registro["alcance"])
+        for hallazgo in registro["hallazgos"]:
+            ids.update(hallazgo["tareas"])
     return ids
 
 
@@ -350,11 +547,11 @@ def seleccionar_seccion(secciones, intento, tareas):
     if not tareas or len(candidatas) == 1:
         return candidatas[-1], None
     tareas_set = set(tareas)
-    propias = [s for s in candidatas if ids_de_tarea(s["cabecera"]) & tareas_set]
+    propias = [s for s in candidatas if s["ids_cabecera"] & tareas_set]
     if propias:
         return propias[-1], None
     ajenas = [s for s in candidatas
-              if any(ids_de_tarea(f["tarea"]) & tareas_set for f in s["filas"])]
+              if any(tareas_de_fila(f) & tareas_set for f in s["filas"])]
     if ajenas:
         return ajenas[-1], None
     aviso = (f"el intento {intento} tiene {len(candidatas)} secciones «## Revisión de dos "
@@ -385,7 +582,7 @@ def _menciones_efectivas(secciones):
     fin_previa = None
     for s in secciones:
         m = menciones(s)
-        anonima = not ids_de_tarea(s["cabecera"]) and not s["filas"]
+        anonima = not s["ids_cabecera"] and not s["filas"]
         sin_frontera = fin_previa is not None and fin_previa == s["inicio"]
         eff = previa if (not m and anonima and sin_frontera) else m
         out.append(eff)
@@ -467,12 +664,672 @@ def filas_pendientes_de_tarea(secciones, tarea):
     pendientes = []
     for s in citantes:
         for f in s["filas"]:
-            if tarea in ids_de_tarea(f["tarea"]) and gap_pendiente(f):
+            if tarea in tareas_de_fila(f) and gap_pendiente(f):
                 pendientes.append(dict(f, seccion=s["cabecera"], intento=s["intento"]))
     return intento, pendientes
 
 
+# T-44 (plugin-audit-2): veredicto final de las tareas cuyas secciones de revision se archivaron
+# con su fase cerrada (`ledger-archive.py --fases-cerradas`). Su linea de `## Historial archivado`
+# termina en `· veredicto final: T-NN aprobado (intento N), ...`: sin esta lectura, una tarea
+# cerrada sin ninguna seccion viva quedaba «sin evidencia» para `jira-flow aprobado` y su
+# numeracion de intentos volvia a 1 en `ledger-write review`. T-44-fix1: solo cuenta un puntero
+# con el formato EXACTO que escribe el archivo y cuyo SHA-256 figura en el `execution-history.md`
+# de la misma carpeta (`leer_historial`); sin acceso al historico, ningun puntero cuenta.
+_HISTORIAL_ARCHIVADO_RE = re.compile(r"^##[ \t]+Historial archivado[ \t]*$")
+_PUNTERO_VEREDICTO_RE = re.compile(
+    r"^- [0-9]{4}-[0-9]{2}-[0-9]{2} · «.+» → "
+    r"\[execution-history\.md\]\(execution-history\.md\) · SHA-256 `([0-9a-f]{64})` · "
+    r"veredicto final: (T-[0-9]+ (?:aprobado|cancelado) \(intento [0-9]+\)"
+    r"(?:, T-[0-9]+ (?:aprobado|cancelado) \(intento [0-9]+\))*)$")
+_VEREDICTO_TAREA_RE = re.compile(r"^(T-[0-9]+) (aprobado|cancelado) \(intento ([0-9]+)\)$")
+_HISTORIAL_MAX = 128 * 1024 * 1024
+
+
+def leer_historial(ruta_ledger):
+    """Texto de `execution-history.md` junto a `ruta_ledger`, o None si no existe, es un enlace,
+    pasa de 128 MiB o no se puede leer como UTF-8 (sin historico, ningun puntero cuenta)."""
+    ruta = os.path.join(os.path.dirname(os.path.abspath(ruta_ledger)), "execution-history.md")
+    try:
+        if os.path.islink(ruta) or not os.path.isfile(ruta) or os.path.getsize(ruta) > _HISTORIAL_MAX:
+            return None
+        with open(ruta, "rb") as fh:
+            return fh.read(_HISTORIAL_MAX + 1).decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def veredictos_archivados(texto, historial):
+    """{tarea: {"veredicto", "intento"}} de los punteros de `## Historial archivado` (fuera de
+    vallas) con el formato exacto del archivo y cuyo SHA-256 aparece como `SHA-256 del bloque`
+    en `historial` (texto de `execution-history.md`; None → {}). Una tarea repetida conserva su
+    intento mas alto."""
+    out = {}
+    if not historial:
+        return out
+    dentro = False
+    for ln in sin_vallas(texto).splitlines():
+        if ln.startswith("## "):
+            dentro = bool(_HISTORIAL_ARCHIVADO_RE.match(ln))
+            continue
+        marca = _PUNTERO_VEREDICTO_RE.match(ln) if dentro else None
+        if not marca or f"SHA-256 del bloque: `{marca[1]}`." not in historial:
+            continue
+        for item in marca[2].split(", "):
+            v = _VEREDICTO_TAREA_RE.match(item)
+            if v and (v[1] not in out or int(v[3]) > out[v[1]]["intento"]):
+                out[v[1]] = {"veredicto": v[2], "intento": int(v[3])}
+    return out
+
+
+# T-14 (auditoria-astra): REGISTRO ESTRUCTURADO de revision y LECTOR UNICO de la decision por
+# tarea. Una seccion de revision puede llevar UNA valla ```revision-registro con JSON (lo escribe
+# `ledger-write.py record`); la tabla y los totales se generan de el, asi que la decision sale del
+# JSON y nunca de la prosa de la cabecera. Sin registro se lee la prosa como antes, pero una traza
+# incompleta (recuento mayor que las filas, fila partida, grado no reconocido, seccion sin veredicto
+# legible, revision abierta, gaps o fix sin revision posterior) deja la tarea `indeterminada`: no
+# cambia su estado, impide aprobaciones nuevas y la despeja una revision posterior completa que la
+# cite o un puntero archivado verificable con un intento mayor.
+# fix1 (revision intento 1): el registro solo cuenta en el NIVEL SUPERIOR de la seccion (un ejemplo
+# citado dentro de otra valla ``` o ~~~ no es el registro), su `alcance` tiene que ser el de la
+# cabecera de su seccion, y conserva la `seleccion` de `review-lens-select` (C/D marcadas, motivo y
+# rango del diff): una lente marcada no puede declararse `no-aplica`. Contrato v1 AMPLIADO, no v2:
+# ningun ledger tenia aun un registro escrito con la forma anterior (la rama no tenia PR ni tag).
+REGISTRO_VALLA = "```revision-registro"
+REGISTRO_VERSION = 1
+LENTES = ("A", "B", "C", "D")
+LENTE_VALORES = ("sin-hallazgos", "hallazgos", "no-aplica", "no-ejecutada", "fallida")
+GRADOS = ("Critical", "Important", "Minor")
+ESTADOS_HALLAZGO = ("pendiente", "rebatido", "corregido", "deuda")
+RESULTADOS = ("limpia", "con-hallazgos", "indeterminada")
+_REGISTRO_MAX = 64 * 1024
+_REGISTRO_TEXTO_MAX = 2000
+_CLAVES_REGISTRO = frozenset(("registro", "version", "id", "intento", "alcance", "lentes",
+                              "hallazgos", "resultado", "seleccion"))
+_CLAVES_SELECCION = frozenset(("rango", "C", "D"))
+_LENTES_SELECCIONABLES = ("C", "D")
+_RANGO_DIFF_RE = re.compile(r"[0-9A-Za-z][\w./~^@{}-]{0,99}\.\.[0-9A-Za-z][\w./~^@{}-]{0,99}")
+_CLAVES_HALLAZGO = frozenset(("id", "grado", "reclasificado_desde", "origen", "tareas", "estado",
+                              "gap", "correccion", "evidencia"))
+_ID_TAREA_RE = re.compile(r"T-[0-9]+")
+_GRADO_CELDA_RE = re.compile(r"(critical|important|minor)(?:[ \t]*\((.*)\))?")
+_GRADO_CAMBIO_RE = re.compile(r"(?:~~[ \t]*(critical|important|minor)[ \t]*~~[ \t]*|"
+                              r"(critical|important|minor)[ \t]*(?:→|->)[ \t]*)"
+                              r"(critical|important|minor)(?:[ \t]*\((.*)\))?")
+_GRADO_PISTA_RE = re.compile(r"reclasificad|reclassified|\bantes\b|\bera\b|\bdesde\b|\bfrom\b|\bwas\b")
+_GRADO_HACIA_RE = re.compile(r"(?:reclasificad[oa]s?|reclassified)[ \t]+(?:a|to|as|como)[ \t]+"
+                             r"(critical|important|minor)\b")
+_PALABRAS_NUMERO = {"un": 1, "uno": 1, "una": 1, "one": 1, "a": 1, "an": 1, "dos": 2, "two": 2, "tres": 3, "three": 3,
+                    "cuatro": 4, "four": 4, "cinco": 5, "five": 5, "seis": 6, "six": 6, "siete": 7,
+                    "seven": 7, "ocho": 8, "eight": 8, "nueve": 9, "nine": 9, "diez": 10, "ten": 10,
+                    "once": 11, "eleven": 11, "doce": 12, "twelve": 12,
+                    "cero": 0, "zero": 0, "ninguno": 0, "ninguna": 0, "ningún": 0, "ningun": 0,
+                    "none": 0, "no": 0}
+# `a`/`an` solo son el articulo de un recuento al inicio de una clausula («— an Important»); detras
+# de otra palabra son la preposicion castellana («de Minor a Important») y no cuentan.
+_ARTICULO_UNO = frozenset(("a", "an"))
+_PALABRAS_INCIERTAS = frozenset(("varios", "varias", "algunos", "algunas", "muchos", "muchas",
+                                 "several", "some", "many", "multiple", "multiples", "múltiples"))
+# Un numero escrito que no esta en `_PALABRAS_NUMERO` (trece, veinte, thirteen, hundred, dozen…)
+# no se puede contrastar con las filas: falla cerrado como un cuantificador.
+_NUMERO_NO_RECONOCIDO_RE = re.compile(
+    r"(?:trece|catorce|quince|dieci\w*|veint\w*|treint\w*|cuarent\w*|cincuent\w*|sesent\w*|"
+    r"setent\w*|ochent\w*|novent\w*|cien\w*|ciento\w*|doscient\w*|mil|miles|docenas?|"
+    r"\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|dozens?)")
+_GRADO_RECUENTO = r"(?:Critical|Important|Cr[ií]tic[oa])(?:e?s)?"
+_RECUENTO_RE = re.compile(r"(?<![\w#.-])([0-9]+|[^\W\d_]+)[ \t]+" + _GRADO_RECUENTO + r"\b"
+                          r"|\b" + _GRADO_RECUENTO + r"[ \t]*:[ \t]*([^\s,;.·)]+)", re.I)
+_FIX_SIN_VERIFICAR_RE = re.compile(r"\bcorregid[oa]s?\b.*\bfix\d+\b", re.I)
+
+
+def grado_de_celda(celda):
+    """(grado efectivo, grado anterior) de una celda `Grado`, en minusculas; (None, None) si no se
+    reconoce. Una reclasificacion vale si se escribe `X → Y`, `~~X~~ Y`, `Y (reclasificado desde
+    X)` o `X (reclasificado a Y)` / `X (reclassified to Y)`: cuenta Y. Un parentesis que nombra otro
+    grado sin decir que es una reclasificacion, o que nombra mas de uno, es ambiguo y no se
+    reconoce (falla cerrado)."""
+    c = re.sub(r"[*_`]", "", celda).strip().casefold()
+    cambio = _GRADO_CAMBIO_RE.fullmatch(c)
+    if cambio:
+        return cambio[3], cambio[1] or cambio[2]
+    simple = _GRADO_CELDA_RE.fullmatch(c)
+    if not simple:
+        return None, None
+    nombrados = set(re.findall(r"critical|important|minor", simple[2] or ""))
+    otros = nombrados - {simple[1]}
+    if not otros:
+        return simple[1], None
+    hacia = _GRADO_HACIA_RE.search(simple[2])
+    if hacia:
+        return (hacia[1], simple[1]) if nombrados == {hacia[1]} else (None, None)
+    if len(otros) == 1 and _GRADO_PISTA_RE.search(simple[2]):
+        return simple[1], otros.pop()
+    return None, None
+
+
+def fila_bloqueante(fila):
+    """La fila es Critical o Important (grado efectivo, tras una reclasificacion)."""
+    return grado_de_celda(fila["grado"])[0] in ("critical", "important")
+
+
+def _recuento_incompleto(cabecera, filas):
+    """La cabecera declara mas Critical/Important (en cifras o en palabras) que las filas legibles
+    de esos grados, contando como legible una fila reclasificada desde uno de ellos; un cuantificador
+    sin numero (`varios Important`), un numero escrito fuera del lexico (`trece Important`) o un
+    valor tras `Grado:` que no es un numero (`Important: muchos`) tampoco se pueden contrastar.
+    Falla cerrado. `a`/`an` cuentan uno («an Important»)."""
+    declarados = 0
+    cabecera = re.sub(r"[*_`]", "", cabecera)
+    for marca in _RECUENTO_RE.finditer(cabecera):
+        palabra = (marca[1] or marca[2]).casefold()
+        if palabra in _ARTICULO_UNO and re.search(r"\w[ \t]*$", cabecera[:marca.start()]):
+            continue
+        if palabra.isdigit():
+            if len(palabra.lstrip("0")) > 6:
+                return True
+            declarados += int(palabra)
+        elif palabra in _PALABRAS_NUMERO:
+            declarados += _PALABRAS_NUMERO[palabra]
+        elif (palabra in _PALABRAS_INCIERTAS or marca[2] is not None
+              or _NUMERO_NO_RECONOCIDO_RE.fullmatch(palabra)):
+            return True
+    if not declarados:
+        return False
+    legibles = sum(1 for f in filas
+                   if {"critical", "important"} & set(grado_de_celda(f["grado"])))
+    return declarados > legibles
+
+
+def _texto_de_registro(valor):
+    return (isinstance(valor, str) and len(valor) <= _REGISTRO_TEXTO_MAX
+            and "\n" not in valor and "\r" not in valor
+            and all(ord(c) >= 32 and ord(c) != 127 for c in valor))
+
+
+def resultado_de_registro(registro, tarea):
+    """Resultado DERIVADO de un registro valido para una tarea de su alcance."""
+    if any(registro["lentes"][lente] in ("no-ejecutada", "fallida") for lente in LENTES):
+        return "indeterminada"
+    if any(h["estado"] == "pendiente" and h["grado"] in ("Critical", "Important")
+           and tarea in h["tareas"] for h in registro["hallazgos"]):
+        return "con-hallazgos"
+    return "limpia"
+
+
+def validar_registro(registro, intento=None, tareas_conocidas=None):
+    """Motivo por el que `registro` (JSON ya cargado) no es un registro v1 valido, o None. Con
+    `intento`, el del registro tiene que coincidir; con `tareas_conocidas`, cada ID tiene que ser
+    una tarea del ledger. `resultado` tiene que ser exactamente el derivado y `seleccion` la de
+    `review-lens-select` (`_problema_de_seleccion`)."""
+    if not isinstance(registro, dict) or set(registro) != _CLAVES_REGISTRO:
+        return "claves del registro distintas de las de la version 1"
+    if registro["registro"] != "revision" or registro["version"] != REGISTRO_VERSION:
+        return "version de registro no soportada"
+    numero = registro["intento"]
+    if type(numero) is not int or not 1 <= numero <= 99 or (intento is not None and numero != intento):
+        return "intento distinto del de la cabecera"
+    alcance = registro["alcance"]
+
+    def ids_validos(lista):
+        return (isinstance(lista, list) and lista and len(set(map(str, lista))) == len(lista)
+                and all(isinstance(t, str) and _ID_TAREA_RE.fullmatch(t)
+                        and (tareas_conocidas is None or t in tareas_conocidas) for t in lista))
+    if not ids_validos(alcance):
+        return "alcance vacio, repetido o con tareas desconocidas"
+    if registro["id"] != f"R{numero}:{','.join(alcance)}":
+        return "identificador distinto de R<intento>:<alcance>"
+    lentes = registro["lentes"]
+    if (not isinstance(lentes, dict) or set(lentes) != set(LENTES)
+            or any(lentes[lente] not in LENTE_VALORES for lente in LENTES)
+            or "no-aplica" in (lentes["A"], lentes["B"])):
+        return "lentes A-D incompletas o con un valor no admitido"
+    hallazgos = registro["hallazgos"]
+    if not isinstance(hallazgos, list):
+        return "hallazgos no es una lista"
+    con_hallazgos = set()
+    for n, h in enumerate(hallazgos, 1):
+        if not isinstance(h, dict) or set(h) != _CLAVES_HALLAZGO or h["id"] != f"H{n}":
+            return f"hallazgo {n}: claves o identificador no validos"
+        if h["grado"] not in GRADOS or h["estado"] not in ESTADOS_HALLAZGO:
+            return f"hallazgo {n}: grado o estado no admitido"
+        if h["reclasificado_desde"] is not None and (h["reclasificado_desde"] not in GRADOS
+                                                    or h["reclasificado_desde"] == h["grado"]):
+            return f"hallazgo {n}: reclasificacion no valida"
+        if h["grado"] != "Minor" and h["estado"] not in ("pendiente", "rebatido"):
+            return f"hallazgo {n}: un {h['grado']} solo se cierra en una revision posterior"
+        origen = h["origen"]
+        if (not isinstance(origen, list) or not origen or len(set(map(str, origen))) != len(origen)
+                or any(o not in LENTES + ("orquestador",) for o in origen)):
+            return f"hallazgo {n}: origen no valido"
+        if any(o in LENTES and lentes[o] != "hallazgos" for o in origen):
+            return f"hallazgo {n}: lo atribuye una lente que no declara hallazgos"
+        con_hallazgos.update(o for o in origen if o in LENTES)
+        if not ids_validos(h["tareas"]):
+            return f"hallazgo {n}: tareas no validas"
+        if not all(_texto_de_registro(h[k]) for k in ("gap", "correccion", "evidencia")) or not h["gap"].strip():
+            return f"hallazgo {n}: texto vacio, multilinea o demasiado largo"
+    if any(lentes[lente] == "hallazgos" and lente not in con_hallazgos for lente in LENTES):
+        return "una lente declara hallazgos que no figuran"
+    motivo = _problema_de_seleccion(registro["seleccion"], lentes)
+    if motivo:
+        return motivo
+    resultado = registro["resultado"]
+    if (not isinstance(resultado, dict) or set(resultado) != set(alcance)
+            or any(resultado[t] != resultado_de_registro(registro, t) for t in alcance)):
+        return "resultado por tarea distinto del derivado de lentes y hallazgos"
+    return None
+
+
+def _problema_de_seleccion(seleccion, lentes):
+    """Motivo por el que `seleccion` no es la de `review-lens-select`, o None: `{"rango":
+    "<base>..<head>", "C": {"marcada", "motivo"}, "D": {...}}`. Una lente marcada no puede
+    declararse `no-aplica` (T-02 exige su resultado); una no marcada puede haber corrido igual."""
+    if not isinstance(seleccion, dict) or set(seleccion) != _CLAVES_SELECCION:
+        return "seleccion de lentes ausente o con claves distintas de rango, C y D"
+    rango = seleccion["rango"]
+    if (not isinstance(rango, str) or not _RANGO_DIFF_RE.fullmatch(rango)
+            or _ID_TAREA_RE.search(rango)):
+        return "seleccion: rango del diff no valido (<base>..<head>, sin espacios ni IDs de tarea)"
+    for lente in _LENTES_SELECCIONABLES:
+        marca = seleccion[lente]
+        if (not isinstance(marca, dict) or set(marca) != {"marcada", "motivo"}
+                or type(marca["marcada"]) is not bool or not _texto_de_registro(marca["motivo"])
+                or not marca["motivo"].strip()):
+            return f"seleccion: lente {lente} sin marcada (true/false) o sin motivo"
+        if marca["marcada"] and lentes[lente] == "no-aplica":
+            return f"seleccion: la lente {lente} la marco review-lens-select y no puede ser no-aplica"
+    return None
+
+
+def _registro_de_nivel_superior(lineas):
+    """(apertura, cierre) de cada valla ```revision-registro del NIVEL SUPERIOR de `lineas` (cierre
+    None si no cierra). Misma logica de vallas que `sin_vallas` (apertura ``` o ~~~ de cualquier
+    longitud; la cierra una del mismo caracter y longitud >= la de apertura): un ejemplo citado
+    dentro de otra valla no es el registro (fix1, fila 1)."""
+    out, cerco, abierta = [], None, None
+    for i, ln in enumerate(lineas):
+        m = _VALLA_RE.match(ln)
+        if cerco is None:
+            if m:
+                cerco = m.group(0).strip()[0] * len(m.group(0).strip())
+                if ln.rstrip() == REGISTRO_VALLA:
+                    abierta = i
+                    out.append((i, None))
+        elif m and m.group(0).strip()[0] == cerco[0] and len(m.group(0).strip()) >= len(cerco):
+            cerco = None
+            if abierta is not None:
+                out[-1] = (abierta, i)
+                abierta = None
+    return out
+
+
+def _leer_registro(seccion, texto, desde, catalogo):
+    """Anota en `seccion` su registro (`registro` + `registro_linea`) o el motivo de que no valga
+    (`registro_error`). El JSON se lee del texto ORIGINAL: `sin_vallas` vacia la valla."""
+    cuerpo = texto[desde:seccion["fin"]]
+    if REGISTRO_VALLA not in cuerpo:
+        return
+    lineas = cuerpo.split("\n")
+    vallas = _registro_de_nivel_superior(lineas)
+    base = texto.count("\n", 0, desde) + 1
+    if len(vallas) != 1:
+        if vallas:
+            seccion["registro_error"] = (base + vallas[0][0], "mas de un registro en la seccion")
+        return
+    inicio, cierre = vallas[0]
+    if cierre is None:
+        seccion["registro_error"] = (base + inicio, "registro sin cierre de valla")
+        return
+    crudo = "\n".join(lineas[inicio + 1:cierre])
+    try:
+        registro = json.loads(crudo) if len(crudo) <= _REGISTRO_MAX else None
+    except (ValueError, RecursionError):
+        registro = None
+    motivo = ("JSON no legible o demasiado grande" if registro is None
+              else validar_registro(registro, seccion["intento"], catalogo))
+    if not motivo and set(registro["alcance"]) != seccion["ids_cabecera"]:
+        motivo = "alcance del registro distinto de las tareas de la cabecera de su seccion"
+    if motivo:
+        seccion["registro_error"] = (base + inicio, motivo)
+        return
+    seccion["registro"] = registro
+    seccion["registro_linea"] = base + inicio
+
+
+def _fila_de_hallazgo(h):
+    return {"num": h["id"][1:], "grado": h["grado"], "gap": h["gap"], "tarea": ", ".join(h["tareas"]),
+            "correccion": h["correccion"] or h["estado"], "evidencia": h["evidencia"]}
+
+
+def _problema_de_seccion(seccion, tarea):
+    """Motivo por el que la seccion no da una traza completa para `tarea` (la deja indeterminada
+    hasta una revision posterior completa: un `gaps` o un fix sin verificar tampoco aprueba), o
+    None si la traza es completa."""
+    if seccion.get("registro_error"):
+        return f"registro invalido: {seccion['registro_error'][1]}"
+    if seccion.get("abierta") and not seccion.get("veredicto"):
+        return "revision abierta sin veredicto"
+    registro = seccion.get("registro")
+    if registro is not None:
+        if tarea in registro["alcance"] and resultado_de_registro(registro, tarea) == "indeterminada":
+            return "el registro tiene lentes sin ejecutar o fallidas"
+        return None
+    if seccion.get("filas_partidas"):
+        return "fila de la tabla partida"
+    if seccion.get("recuento_incompleto"):
+        return "la cabecera declara mas gaps que filas legibles"
+    propias = [f for f in seccion["filas"] if tarea in tareas_de_fila(f)]
+    for f in propias:
+        if grado_de_celda(f["grado"])[0] is None:
+            return f"grado no reconocido «{f['grado'][:40]}»"
+    if not (seccion.get("veredicto") or seccion.get("veredicto_historico") or seccion["filas"]):
+        return "seccion sin veredicto legible"
+    if seccion.get("veredicto") == "gaps" and tarea in seccion.get("gaps_plugin", ()):
+        return "veredicto gaps sin revision posterior"
+    for f in propias:
+        if (fila_bloqueante(f) and _FIX_SIN_VERIFICAR_RE.search(f["correccion"])
+                and not GAP_REBATIDO_RE.search(f["correccion"])):
+            return "correccion en un fix sin revision posterior"
+    return None
+
+
+def decision_revision(secciones, tarea, archivados=None):
+    """LECTOR UNICO de la decision de revision de `tarea` (writer, lint, brief y Jira): dict con
+    `resultado` (`limpia`, `con-hallazgos`, `indeterminada` o None sin evidencia), `intento`,
+    `fuente` (`registro`, `prosa` o `archivo`), `pendientes` (filas sin corregir de cualquier grado,
+    con `seccion` e `intento`) y `motivos`. Parte del ULTIMO registro valido que cubre la tarea (lo
+    anterior queda superado; lo posterior se suma: un Critical cruzado de otra fase sigue contando)."""
+    efectivas = _menciones_efectivas(secciones)
+    base = None
+    for i, s in enumerate(secciones):
+        if s.get("registro") is not None and tarea in s["registro"]["alcance"]:
+            base = i
+    intentos, pendientes, problemas, completa = [], [], [], -1
+    for i in range(base or 0, len(secciones)):
+        s = secciones[i]
+        cita = tarea in efectivas[i]
+        if not cita and (efectivas[i] or tarea not in s["alcance_implicito"]):
+            continue
+        registro = s.get("registro")
+        if cita:
+            intentos.append(s["intento"])
+            if registro is not None:
+                filas = [_fila_de_hallazgo(h) for h in registro["hallazgos"]
+                         if tarea in h["tareas"] and h["estado"] == "pendiente"]
+            else:
+                filas = [f for f in s["filas"] if tarea in tareas_de_fila(f) and gap_pendiente(f)]
+            pendientes.extend(dict(f, seccion=s["cabecera"], intento=s["intento"]) for f in filas)
+        problema = _problema_de_seccion(s, tarea)
+        if problema:
+            problemas.append((i, problema))
+        elif cita and (registro is None or tarea in registro["alcance"]):
+            completa = i
+    abiertos = [p for p in problemas if p[0] > completa]
+    archivo = (archivados or {}).get(tarea)
+    aprobado = archivo if archivo and archivo.get("veredicto") == "aprobado" else None
+    out = {"tarea": tarea, "resultado": None, "intento": max(intentos) if intentos else None,
+           "fuente": "registro" if base is not None else ("prosa" if intentos else None),
+           "pendientes": pendientes,
+           "motivos": list(dict.fromkeys(f"intento {secciones[i]['intento']}: {motivo}"
+                                         for i, motivo in abiertos))}
+    if any(fila_bloqueante(f) for f in pendientes):
+        out["resultado"] = "con-hallazgos"
+    elif abiertos:
+        ultimo = max(secciones[i]["intento"] for i, _ in abiertos)
+        if aprobado and aprobado["intento"] > ultimo:
+            out.update(resultado="limpia", fuente="archivo", intento=aprobado["intento"], motivos=[])
+        else:
+            out["resultado"] = "indeterminada"
+    elif intentos:
+        out["resultado"] = "limpia"
+    elif aprobado:
+        out.update(resultado="limpia", fuente="archivo", intento=aprobado["intento"])
+    return out
+
+
 # --8<-- fin secciones_revision
+
+INITIATIVE_FOLDER = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(?:-[a-z0-9]+)*")
+TASK_ARTIFACT = re.compile(r"([a-z0-9]+(?:-[a-z0-9]+)*)/(T-[0-9]+)(?:-fix[1-9][0-9]*)?")
+
+
+def latest_reviews(sections):
+    return {task: section for section in sections for task in menciones(section)}
+
+
+def review_status(section):
+    """Machine verdict, with evidence-compatible reads of historical sections."""
+    if section.get("veredicto"):
+        return section["veredicto"]
+    if section.get("abierta"):
+        return "abierta"
+    if section["filas"] or section.get("veredicto_historico"):
+        return "historica"
+    return None
+
+
+def blocking_tasks(section, tasks):
+    """Tasks with a pending Critical/Important finding in this section. A section with a
+    structured record (T-14) is read from its JSON, never from the generated table."""
+    tasks = set(tasks)
+    blocked = set(section.get("gaps_plugin", ())) & tasks
+    record = section.get("registro")
+    if record is not None:
+        for finding in record["hallazgos"]:
+            if finding["estado"] == "pendiente" and finding["grado"] in ("Critical", "Important"):
+                blocked.update(tasks & set(finding["tareas"]))
+        return blocked
+    for row in section["filas"]:
+        if _blocking_severity(row) and gap_pendiente(row):
+            blocked.update(tasks & tareas_de_fila(row, tasks))
+    return blocked
+
+
+def _blocking_severity(row):
+    """Effective severity after a written reclassification (`X → Y`, `~~X~~ Y`, `Y (reclasificado
+    desde X)`). T-14: `Minor → Important` blocks; the literal comparison let it through."""
+    return fila_bloqueante(row)
+
+
+def _review_count_warnings(text, sections):
+    """Compare heading totals (digits or words, T-14) for diagnostics, using review order in the
+    ledger. A section with a structured record is never read from its heading."""
+    later_evidence = set()
+    offsets = []
+    for section, scope in reversed(list(zip(sections, _menciones_efectivas(sections)))):
+        if (not scope or scope - later_evidence) and section.get("recuento_incompleto"):
+            offsets.append(section["inicio"])
+        if section.get("veredicto") or section.get("veredicto_historico"):
+            later_evidence.update(scope)
+    if not offsets:
+        return
+    # `inicio` es un desplazamiento en el texto ORIGINAL (T-40): se cuentan sus saltos, no los de
+    # `sin_vallas(text)`, que tiene las mismas líneas pero otras longitudes.
+    line, previous = 1, 0
+    for offset in reversed(offsets):
+        line += text.count("\n", previous, offset)
+        yield f"línea {line}: recuento de gaps sin filas legibles suficientes"
+        previous = offset
+
+
+_FILA_NUMERADA_RE = re.compile(r"^\|[ \t]*[0-9]+[ \t]*\|")
+
+
+def _split_row_warnings(text, sections):
+    """Fila `| N | …` de una sección de revisión sin `|` final y con menos de seis celdas: el
+    parser la salta en silencio, así que su gap deja de contar (plugin-audit-2 T-40: un veredicto
+    escrito en mitad de una fila la partió en dos). Las líneas de valla no cuentan."""
+    if not sections:
+        return
+    lineas = sin_vallas(text).split("\n")
+    for section in sections:
+        desde = text.count("\n", 0, section["inicio"])
+        hasta = desde + text.count("\n", section["inicio"], section["fin"])
+        for n, ln in enumerate(lineas[desde:hasta], desde + 1):
+            s = ln.strip()
+            if _FILA_NUMERADA_RE.match(s) and not s.endswith("|") and len(split_fila_md(s)) < 6:
+                yield f"línea {n}: fila de tabla de revisión partida (sin `|` final; el parser no la lee)"
+
+
+def unverified_fix(section, task):
+    """A historical gap table records the correction, without a later review of it."""
+    for row in section["filas"]:
+        affected = tareas_de_fila(row, {task})
+        correction = row["correccion"]
+        if (_blocking_severity(row) and task in affected
+                and not GAP_REBATIDO_RE.search(correction)
+                and _FIX_SIN_VERIFICAR_RE.search(correction)):
+            return True
+    return False
+
+
+# T-14: the structured record and the table/totals generated from it live between these two
+# lines. `ledger-write.py record` is the only writer; lint warns if the region was edited by hand.
+REGISTRO_INICIO = "<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->"
+REGISTRO_FIN = "<!-- fin del registro de revisión -->"
+_CORRECCION_DE_ESTADO = {"pendiente": "pendiente", "rebatido": "descartado (rebatido)",
+                         "corregido": "corregido", "deuda": "deuda aceptada"}
+_LENTE_LEGIBLE = {"sin-hallazgos": "sin hallazgos", "hallazgos": "con hallazgos",
+                  "no-aplica": "no aplica", "no-ejecutada": "no ejecutada", "fallida": "fallida"}
+
+
+def registro_filas(record):
+    """Cells of the generated table, one list of six per finding."""
+    rows = []
+    for n, finding in enumerate(record["hallazgos"], 1):
+        grade = finding["grado"]
+        if finding["reclasificado_desde"]:
+            grade += f" (reclasificado desde {finding['reclasificado_desde']})"
+        correction = _CORRECCION_DE_ESTADO[finding["estado"]]
+        if finding["correccion"]:
+            correction += ": " + finding["correccion"]
+        rows.append([str(n), grade, f"{finding['gap']} ({', '.join(finding['origen'])})",
+                     ", ".join(finding["tareas"]), correction, finding["evidencia"] or "—"])
+    return rows
+
+
+def render_registro(record):
+    """Generated region: fenced JSON, table and totals. Deterministic (sorted keys, LF)."""
+    data = json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")).replace("`", "\\u0060")
+    lines = [REGISTRO_INICIO, REGISTRO_VALLA, data, "```", ""]
+    rows = registro_filas(record)
+    if rows:
+        lines += ["| # | Grado | Gap | Tarea | Corrección | Evidencia |", "|---|---|---|---|---|---|"]
+        lines += ["| " + " | ".join(cells) + " |" for cells in rows] + [""]
+    totals = {grade: sum(f["grado"] == grade for f in record["hallazgos"]) for grade in GRADOS}
+    lenses = " · ".join(f"{lens} {_LENTE_LEGIBLE[record['lentes'][lens]]}" for lens in LENTES)
+    selection = record["seleccion"]
+    marks = " · ".join(f"{lens} {'marcada' if selection[lens]['marcada'] else 'no marcada'}"
+                       for lens in _LENTES_SELECCIONABLES)
+    per_task = ", ".join(f"{task} {record['resultado'][task].replace('-', ' ')}"
+                         for task in record["alcance"])
+    lines += [f"Selección (`review-lens-select`, `{selection['rango']}`): {marks}.",
+              f"Lentes: {lenses}. Resultado: {totals['Critical']} Critical, "
+              f"{totals['Important']} Important, {totals['Minor']} Minor. Por tarea: {per_task}.",
+              REGISTRO_FIN]
+    return "\n".join(lines) + "\n"
+
+
+def registro_region(text, section):
+    """(start, end) offsets of the generated region inside the section, or None."""
+    body = text[section["inicio"]:section["fin"]]
+    lines = body.split("\n")
+    starts = [i for i, line in enumerate(lines) if line.rstrip() == REGISTRO_INICIO]
+    ends = [i for i, line in enumerate(lines) if line.rstrip() == REGISTRO_FIN]
+    if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
+        return None
+    offset = section["inicio"] + sum(len(line) + 1 for line in lines[:starts[0]])
+    length = sum(len(line) + 1 for line in lines[starts[0]:ends[0] + 1])
+    return offset, min(offset + length, section["fin"])
+
+
+def _record_warnings(text, sections):
+    for section in sections:
+        if "registro_error" in section:
+            line, reason = section["registro_error"]
+            yield f"línea {line}: registro de revisión no válido ({reason}); la revisión queda indeterminada"
+        elif section.get("registro") is not None:
+            region = registro_region(text, section)
+            if region is None or text[region[0]:region[1]] != render_registro(section["registro"]):
+                yield (f"línea {section['registro_linea']}: la tabla o los totales no coinciden con el "
+                       f"registro de revisión (editados a mano); la decisión sale del registro")
+
+
+def decisiones(text, path=None):
+    """Per-task review decision through the single reader, in ledger order."""
+    sections = secciones_revision(text) if "dos lentes" in text else []
+    archived = veredictos_archivados(text, leer_historial(path)) if path else {}
+    return [decision_revision(sections, task["id"], archived) for task in parse_ledger(text)["tareas"]]
+
+
+def _legacy_approval(sections, task, archived):
+    """Approval as `jira-flow aprobado` read it before T-14: cited and no pending row, or an
+    archived `aprobado` pointer. Used only by the dry-run migration report."""
+    attempt, rows = filas_pendientes_de_tarea(sections, task)
+    if attempt is None:
+        return archived.get(task, {}).get("veredicto") == "aprobado"
+    return not rows
+
+
+def migracion_revisiones(paths):
+    """Dry-run comparison, task by task, of the legacy approval and the new decision. Nothing is
+    written. Returns (rows, gained): `gained` lists tasks approvable now (clean, nothing pending,
+    as `jira-flow aprobado` reads it) that the legacy reading did not approve, unless a structured
+    record is the evidence. It must be empty: the migration never recovers an approval."""
+    rows, gained = [], []
+    for path in paths:
+        text = open(path, encoding="utf-8", errors="replace").read()
+        sections = secciones_revision(text) if "dos lentes" in text else []
+        archived = veredictos_archivados(text, leer_historial(path))
+        for task in parse_ledger(text)["tareas"]:
+            new = decision_revision(sections, task["id"], archived)
+            old = _legacy_approval(sections, task["id"], archived)
+            row = {"ledger": path, "tarea": task["id"], "estado": task["estado"],
+                   "antes": "aprobable" if old else "no-aprobable", "ahora": new["resultado"],
+                   "motivos": new["motivos"]}
+            rows.append(row)
+            approvable = new["resultado"] == "limpia" and not new["pendientes"]
+            if approvable and not old and new["fuente"] != "registro":
+                gained.append(row)
+    return rows, gained
+
+
+def ledger_project(path):
+    path = Path(path).absolute()
+    if (path.name == "tasks.md" and INITIATIVE_FOLDER.fullmatch(path.parent.name)
+            and path.parent.parent.name == "roadmap" and path.parents[2].name == "docs"):
+        return path.parents[3]
+
+
+def _closed_measurements(path):
+    """One bounded read of the default marker store, only for a canonical ledger."""
+    root = ledger_project(path)
+    if root is None:
+        return set()
+    try:
+        spec = importlib.util.spec_from_file_location("ledger_local_read", Path(__file__).with_name("local-read.py"))
+        reader = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(reader)
+        value = reader.read_text(root, ".claude/usage-state.json", max_bytes=TOPE_LECTURA_BYTES)
+        if value["status"] != "ok":
+            return set()
+        state = json.loads(value["text"])
+    except (OSError, ValueError, ImportError, RecursionError):
+        return set()
+    if not isinstance(state, dict):
+        return set()
+    folder = Path(path).parent.name
+    latest = {}
+    for order, (key, marker) in enumerate(state.items()):
+        match = TASK_ARTIFACT.fullmatch(key)
+        if not match or match[1] not in (folder, folder[11:]) or not isinstance(marker, dict):
+            continue
+        task = match[2]
+        start = marker.get("inicio")
+        observed = (start if isinstance(start, str) else "", order)
+        if task not in latest or observed > latest[task][0]:
+            latest[task] = (observed, marker.get("ultimoCierre"))
+    return {task for task, (_, closed) in latest.items() if isinstance(closed, str) and closed}
 
 def parse_verificacion(lines, i):
     """Parsea el campo Verificación que EMPIEZA en lines[i]. Devuelve (info, siguiente_i) o (None, i)
@@ -554,6 +1411,57 @@ def estado_ledger(text):
     text = text.lstrip("﻿")
     fm = _frontmatter_de(sin_vallas(text).splitlines()).get("estado")
     return norm_estado(fm) if fm else _estado_tabla_de(text)
+
+
+_FASE_RE = re.compile(r"^##\s+(Fase\b[^\n]*)")
+_TASK_RE = re.compile(r"^###\s+(T-\d+)\b\s*(?:[—–:-]\s*)?(.*)$")
+_ESTADO_RE = re.compile(r"^\s*-\s*\*\*Estado\*\*\s*:\s*(.+)$")
+_DESC_RE = re.compile(r"^\s*-\s*\*\*Descripci[oó]n\*\*\s*:\s*(.*)$", re.I)
+
+
+def estados_tareas(text):
+    """Estados (normalizados o None) de las `### T-XX` en orden, con la MISMA regla que `parse_ledger`
+    (vallas vaciadas, `## `/`### Fase` cierran la tarea, primer `- **Estado**:` de cada tarea y las mismas
+    líneas absorbidas por Verificación, Changelog y Descripción) pero sin trocear el resto de campos: lo usan
+    el panel y `roadmap-sync.py`, que solo cuentan estados (plugin-audit-2 T-42 fix2, gap 9: un parser, dos
+    profundidades; `tests/test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta.py` comprueba la igualdad sobre los ledgers reales)."""
+    lines = sin_vallas(text.lstrip("﻿")).splitlines()
+    # Fuera de una tarea sin estado solo importan las cabeceras: se salta de una a otra (gap 9: el panel recorre
+    # todos los ledgers del roadmap y la mayoría de las líneas son cuerpo de tareas ya resueltas).
+    cabeceras = [i for i, ln in enumerate(lines) if ln.startswith("##")]
+    estados, actual, idx, vistos, h = [], None, 0, set(), 0
+    while idx < len(lines):
+        ln = lines[idx]
+        idx += 1
+        if ln.startswith("##"):
+            if _FASE_RE.match(ln) or re.match(r"^##\s", ln) or re.match(r"^###\s+Fase\b", ln):
+                actual = None
+                continue
+            if _TASK_RE.match(ln):
+                estados.append(None)
+                actual, vistos = len(estados) - 1, set()
+                continue
+        if actual is None or estados[actual] is not None:
+            while h < len(cabeceras) and cabeceras[h] < idx:
+                h += 1
+            if h == len(cabeceras):
+                break
+            idx = cabeceras[h]
+            continue
+        m = _ESTADO_RE.match(ln)
+        if m:
+            estados[actual] = norm_estado(m.group(1))
+        elif "verif" not in vistos and VERIF_RE.match(ln):
+            vistos.add("verif")
+            idx = parse_verificacion(lines, idx - 1)[1]
+        else:
+            # Changelog y Descripción absorben sus continuaciones solo la primera vez (como `parse_ledger`).
+            campo = "changelog" if CHANGELOG_RE.match(ln) else "desc" if _DESC_RE.match(ln) else None
+            if campo and campo not in vistos:
+                vistos.add(campo)
+                while idx < len(lines) and es_continuacion(lines[idx]):
+                    idx += 1
+    return estados
 
 
 def parse_ledger(text):
@@ -812,7 +1720,7 @@ def _tdd_activo(path):
     return False
 
 
-def lint(path, *, text=None, parsed=None):
+def lint(path, *, text=None, parsed=None, umbral_bytes=None, closed_measurements=None):
     """Validate a ledger; a composing caller may supply matching text and its shared parse."""
     errors, warnings = [], []
     if text is None:
@@ -869,6 +1777,38 @@ def lint(path, *, text=None, parsed=None):
             errors.append(f"{t['id']}: marcado `completado` con {t['unchecked']} "
                           f"criterio(s) sin marcar `- [ ]` — incoherencia dura")
 
+    states = {t["id"]: t["estado"] for t in all_tasks}
+    sections = secciones_revision(text) if "dos lentes" in text else []
+    reviews = latest_reviews(sections)
+    warnings.extend(_review_count_warnings(text, sections))
+    warnings.extend(_split_row_warnings(text, sections))
+    warnings.extend(_record_warnings(text, sections))
+    for section in sections:
+        for elemento in (section, *section["filas"]):
+            if "alias_ambiguos" in elemento:
+                linea, detalles = elemento["alias_ambiguos"]
+                warnings.append(f"línea {linea}: alias ambiguo de tarea: {', '.join(detalles)}")
+            if "tareas_desconocidas" in elemento:
+                linea, ids = elemento["tareas_desconocidas"]
+                warnings.append(f"línea {linea}: ID de tarea desconocido: {', '.join(ids)}")
+        for row in section["filas"]:
+            if "linea_tarea_no_reconocida" in row:
+                warnings.append(f"línea {row['linea_tarea_no_reconocida']}: celda Tarea no reconocida "
+                                f"«{row['tarea']}»; el gap afecta a toda la sección y a los IDs citados")
+    closed = set()
+    if path and "en-progreso" in states.values():
+        closed = closed_measurements() if closed_measurements is not None else _closed_measurements(path)
+    for task, state in states.items():
+        section = reviews.get(task)
+        status = review_status(section) if section else None
+        if state == "completado" and section and blocking_tasks(section, {task}):
+            warnings.append(f"{task}: completado con gap Critical/Important pendiente en su última revisión")
+        if state == "en-progreso" and status == "abierta":
+            warnings.append(f"{task}: en-progreso con revisión abierta sin veredicto")
+        if state == "en-progreso" and task in closed and status != "gaps" and not (
+                section and blocking_tasks(section, {task})):
+            warnings.append(f"{task}: en-progreso con medición cerrada")
+
     # ---- `- **Cerrada**: AAAA-MM-DD` (panel-redesign T-22): opcional; si está, formato y orden ----
     # Solo se valida el FORMATO (una fecha real) y que no sea anterior a la creación del ledger: el campo
     # lo lee el burndown del panel y una fecha basura lo falsearía. Un ledger sin el campo valida idéntico.
@@ -908,9 +1848,11 @@ def lint(path, *, text=None, parsed=None):
         tam = os.path.getsize(path)
     except OSError:
         tam = 0
-    if tam > UMBRAL_TAMANO_BYTES:
+    umbral = UMBRAL_TAMANO_BYTES if umbral_bytes is None else umbral_bytes
+    if tam > umbral:
         carpeta = os.path.dirname(path) or "."
-        warnings.append(f"ledger de {tam // 1024} KB (tope de lectura 256 KiB): "
+        warnings.append(f"ledger de {tam} bytes (aviso a {umbral} bytes por tokens; tope de "
+                        f"lectura {TOPE_LECTURA_BYTES} bytes): archiva la historia cerrada con "
                         f"`python3 agent-kits/shared/ledger-archive.py {carpeta} --apply`")
 
     # ---- Changelog por tarea (changelog-brief): AVISO, nunca incoherencia ----
@@ -1012,23 +1954,53 @@ def norm_fase(s):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("tasks", help="ruta a tasks.md")
+    ap.add_argument("tasks", nargs="+", help="ruta a tasks.md (varias solo con --migracion-revisiones)")
     ap.add_argument("--warn-only", action="store_true",
                     help="modo hook: todo como aviso, siempre exit 0")
+    ap.add_argument("--umbral-bytes", type=int, default=None,
+                    help=f"avisa de archivar por encima de N bytes (por defecto {UMBRAL_TAMANO_BYTES})")
+    modo = ap.add_mutually_exclusive_group()
+    modo.add_argument("--decisiones", action="store_true",
+                      help="JSON con la decisión de revisión de cada tarea (lector único, T-14)")
+    modo.add_argument("--migracion-revisiones", action="store_true",
+                      help="comparación en seco, tarea por tarea, de la aprobación antigua y la nueva; "
+                           "exit 1 si alguna tarea pasaría a aprobada")
     args = ap.parse_args()
-
-    if not os.path.isfile(args.tasks):
-        print(f"⚠️  ledger-lint: no existe {args.tasks}")
+    if args.umbral_bytes is not None and args.umbral_bytes <= 0:
+        ap.error("--umbral-bytes debe ser positivo")
+    if len(args.tasks) > 1 and not args.migracion_revisiones:
+        ap.error("varias rutas solo con --migracion-revisiones")
+    missing = [path for path in args.tasks if not os.path.isfile(path)]
+    if missing:
+        print(f"⚠️  ledger-lint: no existe {missing[0]}")
         sys.exit(0 if args.warn_only else 1)
+    if args.migracion_revisiones:
+        rows, gained = migracion_revisiones(args.tasks)
+        for row in rows:
+            if (row["antes"] == "aprobable") != (row["ahora"] == "limpia"):
+                detail = f" ({'; '.join(row['motivos'])})" if row["motivos"] else ""
+                print(f"{row['ledger']} {row['tarea']} [{row['estado']}]: {row['antes']} → "
+                      f"{row['ahora'] or 'sin evidencia'}{detail}")
+        counts = {}
+        for row in rows:
+            counts[row["ahora"] or "sin-evidencia"] = counts.get(row["ahora"] or "sin-evidencia", 0) + 1
+        print(f"migración en seco: {len(rows)} tareas en {len(args.tasks)} ledgers · "
+              + " · ".join(f"{key} {value}" for key, value in sorted(counts.items()))
+              + f" · pasan a aprobadas sin evidencia: {len(gained)}")
+        sys.exit(1 if gained else 0)
+    if args.decisiones:
+        text = open(args.tasks[0], encoding="utf-8", errors="replace").read()
+        print(json.dumps(decisiones(text, args.tasks[0]), ensure_ascii=False, indent=1, default=sorted))
+        sys.exit(0)
 
-    errors, warnings = lint(args.tasks)
+    errors, warnings = lint(args.tasks[0], umbral_bytes=args.umbral_bytes)
     for w in warnings:
         print(f"⚠️  {w}")
     prefix = "⚠️ " if args.warn_only else "❌"
     for e in errors:
         print(f"{prefix} {e}")
     print(f"ledger-lint: {len(errors)} incoherencias · {len(warnings)} avisos "
-          f"({os.path.basename(args.tasks)})")
+          f"({os.path.basename(args.tasks[0])})")
     sys.exit(0 if (args.warn_only or not errors) else 1)
 
 

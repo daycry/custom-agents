@@ -196,7 +196,7 @@ flowchart TD
 
 ### Qué hacen los asistentes
 
-El implementador (`implementer`) marca el inicio de la tarea y realiza los cambios.
+El plugin pone la tarea **En marcha** al despacharla o iniciar la medición. El implementador realiza los cambios y registra qué criterios ha verificado. Al cerrar la medición, la tarea pasa a **En revisión**.
 Si el proyecto usa TDD, la skill `tdd` exige observar primero una prueba que falle por
 el comportamiento que falta. TDD significa desarrollar apoyándose en pruebas desde
 el principio; no significa escribir al final una prueba que siempre confirme el código.
@@ -204,7 +204,7 @@ el principio; no significa escribir al final una prueba que siempre confirme el 
 Después, `adversarial-review` organiza la revisión. Puede comparar el cambio con lo
 acordado y buscar errores de funcionamiento; añade miradas de seguridad o rendimiento
 cuando corresponden. El agente revisor (`reviewer`) devuelve hallazgos. El implementador
-corrige los que se confirman y la traza conserva los intentos, sin borrar el anterior.
+corrige los que se confirman. El plugin reabre las tareas afectadas por gaps Critical o Important, o marca **Completada** una tarea con veredicto limpio y todos sus criterios verificados. La traza conserva los intentos anteriores.
 
 QA (`qa`) ejecuta las pruebas aplicables y prepara su informe. La skill `unit-tests`
 utiliza el runner y el umbral del proyecto. Un runner es el programa que ejecuta
@@ -342,7 +342,7 @@ flowchart TD
 | «¿Qué iniciativas conviene priorizar?» | `/pm-backlog` | Comparación de propuestas y criterios, sin cambiar prioridades a escondidas |
 | «¿Cómo va el conjunto del roadmap?» | `/roadmap-status`, con `roadmap-dashboard` | Resumen de los registros locales; panel adicional si está disponible |
 | «Necesito un resumen para dirección» | `/roadmap-brief` | Breve explicativo en un formato disponible, con fecha y datos ausentes visibles |
-| «¿Qué se gastó frente a lo estimado?» | `/roadmap-metrics` | Comparación con la procedencia y cobertura de las medidas |
+| «¿Qué se gastó frente a lo estimado?» | `/roadmap-status --metrics` | Comparación con la procedencia y cobertura de las medidas |
 | «Consulta el tablero externo ahora» | `/roadmap-live` y adaptador compatible | Estado remoto consultado en ese momento; no una promesa de refresco continuo |
 | «¿Nos estamos saliendo de lo aprobado?» | `/spec-drift` | Diferencias entre requisitos, plan, trabajo y evidencia |
 | «Continuemos donde lo dejamos» | `/work-resume` | Selección de iniciativa y siguiente paso a partir del registro vigente |

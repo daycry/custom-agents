@@ -125,7 +125,7 @@ def test_duplicate_nodes_and_uncited_relations_do_not_invent_context(project):
     assert 'FAKE DUPLICATE' not in json.dumps(result)
 
 
-def test_d01_reuses_source_availability_within_each_query(project, monkeypatch):
+def test_reuses_source_availability_within_each_query(project, monkeypatch):
     loader = context._module
     checks = []
     def instrumented(name, filename):
@@ -148,7 +148,7 @@ def test_d01_reuses_source_availability_within_each_query(project, monkeypatch):
     assert len(checks) == 2  # No availability cache survives across queries.
 
 
-def test_d01_reuses_unavailable_source_failures(project, monkeypatch):
+def test_reuses_unavailable_source_failures(project, monkeypatch):
     loader = context._module
     checks = []
     def unavailable(name, filename):

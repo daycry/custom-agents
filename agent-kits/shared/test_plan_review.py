@@ -75,7 +75,7 @@ def test_raw_view_and_sections_bind_exact_full_redacted_content(owned):
 
 
 @pytest.mark.parametrize('control', ['\x00', '\u202e'], ids=['nul', 'bidi'])
-def test_gap_b1_c1_sanitized_plan_is_redacted_before_display(owned, control):
+def test_sanitized_plan_is_redacted_before_display(owned, control):
     token = 'sk-' + 'AbCd1234' * 6  # Synthetic credential-shaped fixture.
     raw = ('# Plan\nToken s' + control + token[1:] + '\n').encode('utf8')
     owned.plan.write_bytes(raw)
@@ -88,7 +88,7 @@ def test_gap_b1_c1_sanitized_plan_is_redacted_before_display(owned, control):
 
 @pytest.mark.parametrize('control', ['\x00', '\u202e'], ids=['nul', 'bidi'])
 @pytest.mark.parametrize('operation', ['save', 'submit'])
-def test_gap_b1_c1_comment_roundtrip_keeps_receipts_readable(owned, control, operation):
+def test_comment_roundtrip_keeps_receipts_readable(owned, control, operation):
     review = ready(owned)
     token = 'sk-' + 'AbCd1234' * 6  # Synthetic credential-shaped fixture.
     rows = comment(review, 's' + control + token[1:])

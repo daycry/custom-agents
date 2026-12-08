@@ -16,7 +16,7 @@ The [complete handbook](CUSTOMIZATION.md) details workflows, agents, commands, s
 > arguments, or select it in `/skills`. In OpenCode, the short form is used: **`/setup`**.
 > This document uses the short form (`/setup`) for brevity.
 
-Bundle of custom agents for Claude Code covering the lifecycle of an initiative (requirements → budget → plan → implementation → tests → documentation) with time/cost accounting and optional traceability in Jira/Confluence. Agents: **analyst** (requirements gathering), **evaluator** (evaluates/budgets), **planner** (plans), **implementer** (implements), **qa** (Playwright E2E), **documenter** (documentation) and **nemesis** (SAST+DAST audit). Shared skills: **cybersecurity**, **to-pdf**, **confluence-publish**, **confluence-pull**, **roadmap-dashboard** and **jira-sync**. Commands: **/setup**, **/pm-cycle**, **/dev-cycle**, **/pm-backlog**, **/roadmap-status**, **/roadmap-metrics**, **/roadmap-brief**, **/roadmap-live**, **/retro** and **/confluence-pull**.
+Bundle of custom agents for Claude Code covering the lifecycle of an initiative (requirements → budget → plan → implementation → tests → documentation) with time/cost accounting and optional traceability in Jira/Confluence. Agents: **analyst** (requirements gathering), **evaluator** (evaluates/budgets), **planner** (plans), **implementer** (implements), **qa** (Playwright E2E), **documenter** (documentation) and **nemesis** (SAST+DAST audit). Shared skills: **cybersecurity**, **to-pdf**, **confluence-publish** (with its pull mode), **roadmap-dashboard** and **jira-sync**. Commands: **/setup**, **/pm-cycle**, **/dev-cycle**, **/pm-backlog**, **/roadmap-status**, **/roadmap-brief**, **/roadmap-live**, **/retro**; the pull mode of **confluence-publish** is requested in natural language («actualiza mis docs desde Confluence»).
 
 Contents (everything hangs from the bundle root, which is deployed as `.claude/`):
 - `agents/*.md` — agent definitions.
@@ -61,9 +61,24 @@ with the exact list of files written so `uninstall` touches nothing else. There 
 because in `project` scope both write to `<project>/.claude`: `.custom-agents-install.plugin.json`
 (plugin mode, the default) and `.custom-agents-install.json` (`--mode copy`). Requires Node 18+ and installs no dependencies.
 
+On **update** (installing again from a newer bundle), whatever the previous manifest recorded as its
+own and the new bundle no longer ships —a retired skill or command— is removed from disk and from the
+manifest, in OpenCode and Codex too. It is removed only if it still has the recorded bytes: a file
+you modified is kept with a warning (and stays in the manifest), and anything outside the manifest
+is left alone. It is the same rule `uninstall` follows.
+
 Safety limits: CLIs (`claude`, `codex`) are looked up only in **absolute** PATH entries, never in
 the current directory. An unreadable JSON file the installer has to merge stops that provider
-without rewriting the file. `uninstall` isolates each provider: one provider's unverifiable
+without rewriting the file. Every write is atomic (a `0600` temporary file in the same directory,
+`fsync` and `rename`, keeping the original's permissions): if another program has the file open and
+the replacement is still blocked after a few retries, the installer **leaves it untouched** and
+stops with an error naming it; close that program and run it again. On Windows, a file with the
+read-only attribute is not touched either: the error says so and gives the fix (`attrib -R`).
+Before publishing it checks
+that the file is still the one it read: if you edited it in the meantime, the merge is redone on
+your version or stops without overwriting it; in `uninstall`, whatever that edit kept from being
+undone stays recorded in the manifest and running `uninstall` again finishes it (the manifest is
+deleted once nothing is pending). `uninstall` isolates each provider: one provider's unverifiable
 manifest does not prevent uninstalling the others (exit code 1). Links in your own layout (HOME,
 dotfiles such as `~/.claude`, the `--dir` itself) are accepted; a link in what the installer
 creates or deletes is rejected with `linked path segment not created by the installer`. From a
@@ -75,7 +90,11 @@ path is written into shareable project configuration (local `--source` without t
 marketplace add` + `claude plugin install` if the CLI is on your PATH and, if not, writes the same
 registry it would (`plugins/installed_plugins.json` and `enabledPlugins`). That is what gives you
 hooks, status line and the `/custom-agents:` namespace. In Codex it enables the plugin in your
-`config.toml`, and in OpenCode it registers the hook adapter in `opencode.json`.
+`config.toml`, and in OpenCode it registers the hook adapter in `opencode.json`. `uninstall -p
+opencode` removes that `plugins` entry if it is still intact and keeps yours (an entry you changed
+is no longer the installer's and stays). If you upgrade from a version that wrote that entry
+without recording it and `plugins` held only ours, the list is treated as the installer's and
+uninstalling removes it entirely, as with a clean install.
 
 ```bash
 npx @daycry/custom-agents install -p claude-code --mode copy     # the "classic" install: bundle in .claude/
@@ -243,14 +262,14 @@ Every GitHub Release attaches the same package as `custom-agents-skills-portable
 | `agents-md` | + a root `AGENTS.md` with the compact skill index ("read `skills/<n>/SKILL.md` when it applies") | Codex, Copilot, Jules… read `AGENTS.md` at the repo root (plain markdown, no frontmatter) |
 | `cursor` | + `.cursor/rules/custom-agents-skills.mdc` (frontmatter `description` + `alwaysApply: false` → *Agent-Selected* rule) | Cursor attaches it when the request matches the description |
 
-**What travels and what does not** is documented in the package's `README.md` (ES+EN, "what travels / what does not / why" table, sha256 content hash). Not included: `agents/`, `commands/`, `hooks/`, `statusline/`, private kits and the skills that are pointers to pieces that do not travel (`quick-implement`, `plugin-dev`). **Paths:** in the copy, the `find` over `$PWD/.claude` and `$HOME/.claude` is rewritten to `find "${PORTABLE_ROOT:-.}"` — run from the folder holding `skills/` and `agent-kits/shared/` or export `PORTABLE_ROOT`; a skill citing something that did not travel degrades with a warning, never blocks. The package is deterministic (same input → same tree and hash) and `tests/test_export_skills.py` covers it.
+**What travels and what does not** is documented in the package's `README.md` (ES+EN, "what travels / what does not / why" table, sha256 content hash). Not included: `agents/`, `commands/`, `hooks/`, `statusline/`, private kits and the skills that are pointers to pieces that do not travel (`quick-implement`). **Paths:** in the copy, the `find` over `$PWD/.claude` and `$HOME/.claude` is rewritten to `find "${PORTABLE_ROOT:-.}"` — run from the folder holding `skills/` and `agent-kits/shared/` or export `PORTABLE_ROOT`; a skill citing something that did not travel degrades with a warning, never blocks. The package is deterministic (same input → same tree and hash) and `tests/test_export_skills.py` covers it.
 
 ---
 
-## Atlassian connector (Jira & Confluence) — for `confluence-publish`, `confluence-pull` and `jira-sync`
+## Atlassian connector (Jira & Confluence) — for `confluence-publish` (and its pull mode) and `jira-sync`
 
 The same **official Atlassian connector (Rovo MCP)** serves three integrations, **all
-opt-in** and independent: **Confluence** (`confluence-publish` uploads `docs/`; `confluence-pull`
+opt-in** and independent: **Confluence** (`confluence-publish` uploads `docs/` and, in its pull mode,
 downloads it) and **Jira** (`jira-sync` pushes the plan to issues, logs hours and marks them *Done*; `/roadmap-live`
 reads live status). A single connector setup covers all three. Verified connector behaviors
 in [`atlassian-connector-notes.md` (Spanish)](../atlassian-connector-notes.md).
@@ -320,12 +339,17 @@ split, because remote writes cannot delete them from a disk that already had the
 
 **What the plugin captures from every session — and how to turn it off (`memory-retrieval`).** With the
 plugin loaded and a trace of it in the project (`docs/roadmap/`, `docs/knowledge/` or `.claude/dev.json`), the
-`UserPromptSubmit` hook stores **the text of each of your turns** in `.claude/session-prompts-<session_id>.log`:
-unversioned (the hook itself seeds `.claude/.gitignore`), with obvious secrets redacted before touching disk
-(known-prefix keys, JWT, PEM, `token=…`), `0600` and a 30-day purge. When the session ends, `SessionEnd`
-extracts `decisiones`/`pendientes` from it for the journal entry (`docs/knowledge/journal/`, which **is**
-versioned). Controls: `<private>` anywhere in a turn keeps it out of everything; `.claude/dev.json`
-`{"sesion": {"captura": false}}` turns capture off (or `"journal": false` the whole journal);
+`UserPromptSubmit` hook **does not store the text of your turns**: it redacts it (known-prefix keys, JWT, PEM,
+`token=…`), extracts its `decisiones`/`pendientes` in memory and leaves only that, the turn counter and the
+activity mark in `.claude/session-prompts-<session_id>.log`: unversioned (the hook itself seeds
+`.claude/.gitignore`), `0600` and a 30-day purge. The journal entry (`docs/knowledge/journal/`, which **is**
+versioned) is written from that state and, once written, removes it; its summary is deterministic (the
+initiative and the extracted data), never one of your turns. Logs from earlier versions, which did store the
+text, are converted (with random identifiers, never derived from the text) when the next session starts, or
+before that session's entry is written. Controls: `<private>` anywhere in a turn keeps it out of everything; `.claude/dev.json`
+`{"sesion": {"captura": false}}` turns capture off (logs are still converted and purged); `"journal": false` (or
+`{"activo": false}`) turns the whole journal off and **deletes** the capture logs, legacy ones included, on the
+next turn or startup (turning it off is not a pause: sessions without an entry yet lose their state);
 `{"sesion": {"resumen": true}}` enables the AI summary (`claude -p --bare`, needs `ANTHROPIC_API_KEY`; off by
 default). **Plugin doctrine:** the `evaluator` estimates from day one with the 9 calibration lessons that
 travel in `agent-kits/evaluator/assets/doctrina/` (`knowledge-find.py --doctrina`); nothing is copied into your

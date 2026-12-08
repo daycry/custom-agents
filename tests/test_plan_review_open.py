@@ -44,7 +44,7 @@ def check(tmp_path, value=None, raw=None):
 
 
 @pytest.mark.parametrize('first_runtime', ['codex', None])
-def test_B1_resume_validates_real_owner_historical_consumer(tmp_path, first_runtime):
+def test_resume_validates_real_owner_historical_consumer(tmp_path, first_runtime):
     """Cross-runtime and panel-first openings retain history and pass caller validation."""
     assert CHECK.is_file(), 'B1 requires executable opening validation'
     kit = tmp_path / 'bundle/agent-kits/shared'
@@ -119,7 +119,7 @@ def test_invalid_json_and_input_budget_fail_closed(tmp_path, raw):
 
 
 @pytest.mark.parametrize('boundary', ['overflow_positive', 'overflow_negative', 'depth'])
-def test_B3_json_boundaries_fail_closed(tmp_path, boundary):
+def test_json_boundaries_fail_closed(tmp_path, boundary):
     if boundary == 'depth':
         raw = b'[' * 12000 + b'0' + b']' * 12000
     else:

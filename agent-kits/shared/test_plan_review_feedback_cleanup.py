@@ -33,7 +33,7 @@ def first_communication_times_out(child, monkeypatch):
     monkeypatch.setattr(child, 'communicate', communicate)
 
 
-def test_minor_b_t01_finish_timeout_kills_and_drains(owned, monkeypatch):
+def test_finish_timeout_kills_and_drains(owned, monkeypatch):
     child = hanging_child(owned)
     first_communication_times_out(child, monkeypatch)
     try:
@@ -43,7 +43,7 @@ def test_minor_b_t01_finish_timeout_kills_and_drains(owned, monkeypatch):
     finally: external_cleanup([child])
 
 
-def test_minor_b_t01_holder_readiness_timeout_closes_reader_and_child(owned):
+def test_holder_readiness_timeout_closes_reader_and_child(owned):
     child = hanging_child(owned, line=None)
     try:
         with pytest.raises(subprocess.TimeoutExpired): target.readiness_line(child, timeout=0.05)
@@ -52,7 +52,7 @@ def test_minor_b_t01_holder_readiness_timeout_closes_reader_and_child(owned):
 
 
 @pytest.mark.parametrize('fault', ['second_popen', 'barrier'])
-def test_minor_b_t01_pair_failed_setup_or_barrier_closes_all(owned, monkeypatch, fault):
+def test_pair_failed_setup_or_barrier_closes_all(owned, monkeypatch, fault):
     children = []
     def spawn(*args):
         if fault == 'second_popen' and children: raise OSError('OWN second Popen setup failure')
@@ -66,13 +66,13 @@ def test_minor_b_t01_pair_failed_setup_or_barrier_closes_all(owned, monkeypatch,
         monkeypatch.setattr(target.threading, 'Barrier', BrokenBarrier)
     try:
         with pytest.raises((OSError, target.threading.BrokenBarrierError)):
-            target.test_f07_two_real_cli_processes_and_restart(owned, 'result', False)
+            target.test_two_real_cli_processes_and_restart(owned, 'result', False)
         assert len(children) == (1 if fault == 'second_popen' else 2)
         assert all(child.poll() is not None and child.stdout.closed and child.stderr.closed for child in children)
     finally: external_cleanup(children)
 
 
-def test_minor_b_t01_holder_bad_setup_and_communication_timeout_closes(owned, monkeypatch):
+def test_holder_bad_setup_and_communication_timeout_closes(owned, monkeypatch):
     children = []; original_popen = subprocess.Popen
     def spawn(argv, **kwargs):
         if str(argv[5]).endswith('lock_holder.py'):
@@ -85,13 +85,13 @@ def test_minor_b_t01_holder_bad_setup_and_communication_timeout_closes(owned, mo
     monkeypatch.setattr(subprocess, 'Popen', spawn)
     try:
         with pytest.raises((AssertionError, subprocess.TimeoutExpired)):
-            target.test_f23_real_cross_process_lock_busy_and_recovery(owned, 'result')
+            target.test_real_cross_process_lock_busy_and_recovery(owned, 'result')
         assert len(children) == 1
         assert children[0].poll() is not None and children[0].stdout.closed and children[0].stderr.closed
     finally: external_cleanup(children)
 
 
-def test_minor_a_t02_done_before_reader_exit_does_not_kill_valid_holder(owned, monkeypatch):
+def test_done_before_reader_exit_does_not_kill_valid_holder(owned, monkeypatch):
     """Force the exact normal interleaving: set completed, but wait for join to exit."""
     child = hanging_child(owned, line='locked')
     original_event = target.threading.Event; original_thread = target.threading.Thread

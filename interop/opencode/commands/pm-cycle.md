@@ -43,17 +43,17 @@ Este paso no inicia servicios ni genera piezas de proyecto.
 > **Modelo del agente (tiering configurable, capa 2).** Antes de despachar un agente por nombre, resuelve su tier efectivo y pasa `model` en el parámetro `model` del Agent tool (contrato oficial: el parámetro por invocación gana al frontmatter; el `effort` de `dev.json` es informativo porque el Agent tool no lo admite por invocación — el efectivo es el del frontmatter):
 >
 > ```bash
-> R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{opencode,claude,codex} ~/.config/opencode ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; SHAREDKIT="${R:+$R/agent-kits/shared}"
+> R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{opencode,claude,codex} ~/.config/opencode ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; SHAREDKIT="${R:+$R/agent-kits/shared}"
 > python3 "$SHAREDKIT/model-tier.py" evaluator --json     # {"model": "...", "effort": "...", "fuente": {...}}
 > ```
 >
-> Pasa a `analyst`, `evaluator` y `architect` la línea `Kit activo: SHAREDKIT=…` del contexto de sesión (tal cual, si existe).
+> Pasa a `analyst`, `evaluator` y `architect` la línea `Kit activo: SHAREDKIT=…` del contexto de sesión (tal cual, si existe). En la puerta go/no-go reutiliza esa ruta absoluta: las variables no sobreviven entre llamadas de Bash.
 > Sin `dev.json` `modelos.<agente>` (o sin el script — instalación parcial) → no pases `model`: el frontmatter del agente manda. Aplica a `evaluator` y, en Fase 2-bis, a `architect`.
 
 ## Fase 1 — Evaluar (agente `evaluator`)
 Invoca **`evaluator`** con el objetivo. El agente:
 - Crea/lee `spec.md` y produce `evaluation.md` (coste €, esfuerzo en horas, previsión de tokens, complejidad, riesgos, veredicto) con sus plantillas.
-- Enlaza spec↔evaluación (bidireccional) y mantiene el índice `docs/roadmap/README.md`.
+- Enlaza spec↔evaluación (bidireccional); la fila del índice `docs/roadmap/README.md` la escribe `roadmap-sync.py`.
 - Al terminar de evaluar, deja la evaluación en `en-revision`.
 
 > **Medición del coste de generación (usage-meter) — regla de no-solape.** Cada agente de la
@@ -68,7 +68,7 @@ Invoca **`evaluator`** con el objetivo. El agente:
 ## Fase 2 — Puerta go/no-go y CIERRE
 Muestra el veredicto y pregunta si se aprueba. Este es el **final del ciclo PM** en cualquier caso:
 
-- **Go (aprobada):** aplica spec → `aprobada` y evaluación → `completado`. **Cierra** con un
+- **Go (aprobada):** `python3 "$SHAREDKIT/roadmap-sync.py" gate docs/roadmap/<fecha>-<slug> --decision go` aplica spec → `aprobada` y evaluación → `completado`, y pone al día la fila del índice. **Cierra** con un
   resumen (iniciativa, coste €, esfuerzo, tokens, nº de características, veredicto y ruta de los
   artefactos) y **ofrece el handoff** en una línea, sin ejecutarlo:
 
@@ -77,8 +77,8 @@ Muestra el veredicto y pregunta si se aprueba. Este es el **final del ciclo PM**
   > (y el `design.md` **aprobado**, si hiciste el paso de diseño), así que arrancará directo en la
   > planificación (`planner`).
 
-- **No-go (se descarta):** aplica evaluación → `cancelado` (spec → `obsoleta` si se descarta la
-  idea). Cierra explicando por qué no conviene y qué haría falta para reconsiderarla.
+- **No-go (se descarta):** `roadmap-sync.py gate … --decision no-go` aplica evaluación → `cancelado`
+  (añade `--descartar` si se descarta la idea: spec → `obsoleta`). Cierra explicando por qué no conviene y qué haría falta para reconsiderarla.
 
 - **A revisar:** si el usuario pide ajustar la spec, itera con `evaluator` (spec sigue `borrador`
   / evaluación `en-revision`) y vuelve a esta puerta.
@@ -99,7 +99,7 @@ haces TÚ, igual que la puerta go/no-go):
    marcada; en CLI/VS Code, la misma información como **lista numerada** en texto y una pregunta
    («¿1, 2, 3 o una variante?»). Una opción por bloque; nada de volcar `design.md` entero.
 3. **Pasada 2.** Re-invoca **`architect`** con `elegida: O<n>` (o `variante: <texto>` → vuelve a la pasada 1
-   con la opción nueva). Fija `opcion_elegida`, escribe el ADR `propuesta`, enlaza `design:` en la spec y
+   con la opción nueva). Fija `opcion_elegida`, propone el ADR como candidato (`knowledge-curation.py propose`; elegir diseño no aprueba memoria, la aprueba el curator), enlaza `design:` en la spec y
    pasa `design.md` a `aprobado`. `/dev-cycle` lo recogerá en su Fase 2 y `planner` respetará la opción.
 
 Sigue siendo rol PM: no se crea plan aquí.
@@ -130,8 +130,9 @@ en-revision · completado · cancelado`. En pm-cycle solo se tocan **spec** y **
 | Puerta **go** (Fase 2) | `aprobada` | `completado` |
 | Puerta **no-go** | (`obsoleta` si se descarta) | `cancelado` |
 
-Aplica la transición **en el mismo paso** en que se cruza la puerta y mantén coherente el índice
-`docs/roadmap/README.md`. La transición final de la spec a `implementada` **no** ocurre aquí:
+Aplica la transición **en el mismo paso** en que se cruza la puerta con `roadmap-sync.py gate` (T-42):
+escribe spec, evaluación y la fila del índice `docs/roadmap/README.md`; no los edites a mano. Una
+decisión ya tomada no se reabre (exit 1). La transición final de la spec a `implementada` **no** ocurre aquí:
 la aplica `/dev-cycle` al cerrar el desarrollo.
 
 ## Reglas del orquestador

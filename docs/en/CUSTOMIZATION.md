@@ -40,7 +40,7 @@ Jira/Confluence and Redmine/a wiki. The process does not depend on either vendor
 | Use Redmine or another wiki | [4. Redmine and other tools](guides/redmine.md) | Configure another provider while preserving the method |
 | Adapt the product | [5. People, agents, skills and tools](guides/customization.md) | What can be customized and who maintains it |
 | Introduce it to a team | [6. Daily operation](guides/operations.md) | A pilot, common problems and a glossary |
-| Understand and connect memory | [7. Memory and optional integrations](guides/memory.md) | Local curation, Kwipu, Graphify and Graphiti with recovery |
+| Understand and connect memory | [7. Memory and optional integrations](guides/memory.md) | Local curation, your own external services and Graphify, with recovery |
 | Use one working console | [8. Shared dashboard](guides/dashboard.md) | Independent projects, sessions/chat, plans/kanban and activity |
 | Structure team knowledge | [9. Categories and templates](guides/knowledge-categories.md) | Human meeting notes, agent FAQs, inbox checks and proposals with sources |
 
@@ -84,5 +84,6 @@ The Spanish delivery PDF combines the explained guide, graphical diagrams,
 examples and technical appendices for department leads. Markdown remains the
 maintainable source. Advanced contracts are linked from each chapter; they are
 optional reading for administrators rather than prerequisites for the everyday
-workflows. External services, accounts, permissions and MCP connections must be
+workflows. Maintainers regenerate the editions with `python scripts/build-handbook.py`,
+which uses the already installed Node, Puppeteer, markdown-it and Mermaid and downloads nothing. External services, accounts, permissions and MCP connections must be
 configured and verified separately. Mentioning one does not install or authorize it.

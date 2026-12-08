@@ -5,9 +5,9 @@
     {
       "before_sha256": "0cb54a3904a6584fbda161ccc7c9f4af1e86c0837818bad258d0b5f0d88b794c",
       "before_file": "commands/dev-cycle.md",
-      "after_sha256": "efa522090025a0246ed4bbde061a50d30fe632581ce59f3180ee1a174a36a44b",
+      "after_sha256": "8c0b938c39d168b30aae94bb92febd893cc5e7fd2fc3ba1b83880c0433b08ed0",
       "after_file": "commands/dev-cycle.md",
-      "reason": "Neutral measurement handoff; retains start/close, measured/estimated distinction, fix windows and reviewer allocation. Audit H-15: the light ledger declares `test-plan: n/a (sin UI)` when there is no UI and qa reads that marker from tasks.md in the quick path (no improvement-plan.md), so the quick path has an executable QA gate; the equivalent ledger and ADR remarks are condensed to keep the quick-path saving. Audit H-24/H-25: «seguir» after the 3rd attempt opens a new bounded cycle with the user's OK quoted by ledger-write.py --new-cycle-ok; the commit procedure has a single owner (implementer P4, where commit-selection.py now lives) and Phase 6 only verifies it and reuses it for the orchestrator's own artefacts. Audit minors (T-21): the review sentence names Lens D (performance) next to Lens C, as adversarial-review and CLAUDE.md already do; nothing else in the paragraph changes."
+      "reason": "Neutral measurement handoff; retains start/close, measured/estimated distinction, fix windows and reviewer allocation. Audit H-15: the light ledger declares `test-plan: n/a (sin UI)` when there is no UI and qa reads that marker from tasks.md in the quick path (no improvement-plan.md), so the quick path has an executable QA gate; the equivalent ledger and ADR remarks are condensed to keep the quick-path saving. Audit H-24/H-25: «seguir» after the 3rd attempt opens a new bounded cycle with the user's OK quoted by ledger-write.py --new-cycle-ok; the commit procedure has a single owner (implementer P4, where commit-selection.py now lives) and Phase 6 only verifies it and reuses it for the orchestrator's own artefacts. Audit minors (T-21): the review sentence names Lens D (performance) next to Lens C, as adversarial-review and CLAUDE.md already do; nothing else in the paragraph changes. T-40: task handoffs call the writer, preserving measurement, review and QA gates. T-40 fix1: pass the runtime explicitly at dispatch and review. plugin-audit-2 T-33: «con subagentes o lite» becomes «con subagentes»; lite is now a preset of subagentes described in phase3-subagents.md, so the measurement coordinated per dispatch is the same."
     },
     {
       "before_sha256": "35918c8063f7a49bfec19df53fc6644fa3fccb6f806bdaffd2c8ab96658c9a6c",
@@ -19,51 +19,51 @@
     {
       "before_sha256": "91bd3371105209d7719c83213ab4afca86369a83ce0ec743c93d1b68d6469658",
       "before_file": "commands/dev-cycle.md",
-      "after_sha256": "1be066f56cdfd70db4077d4a928adbe051f266876a7623245adfaf28e0e47791",
+      "after_sha256": "99136ccb6d2666aac700797273a71d2bb7a0e03524f71279883decd64720c84b",
       "after_file": "commands/dev-cycle.md",
-      "reason": "Archive still preserves SHA and canonical semantics; names adapters instead of a provider script."
+      "reason": "Archive still preserves SHA and canonical semantics; names adapters instead of a provider script. plugin-audit-2 T-14: the warning fires at 60,000 bytes (token brake, --umbral-bytes) and phase close OFFERS archiving (dry-run plan, then --apply with the user's OK); the implementer still cannot run it."
     },
     {
       "before_sha256": "b30f4ec711db248b9d44bd90fce87c24f281089c1cb40bc9e1269065a517d368",
       "before_file": "commands/dev-cycle.md",
-      "after_sha256": "b8d5a5d309fd13fef709696f7fadabd59ea78adf5dbb2754408ccc42adef0759",
+      "after_sha256": "b27e3a8a770748b1339e1711d6f132b05fd8d29be4bd392b9fdeae464f962ed5",
       "after_file": "commands/dev-cycle.md",
-      "reason": "Full/quick paths and mandatory review/QA unchanged; external projection described without a Jira dependency. Audit H-6/H-7 token compensation: the fast-track rationale (cheap two-lens review and qa-gate versus expensive PM paperwork) is condensed to its conclusion; both gates stay in the same paragraph. Audit H-15: the light ledger declares `test-plan: n/a (sin UI)` when there is no UI and qa reads that marker from tasks.md in the quick path (no improvement-plan.md), so the quick path has an executable QA gate; the equivalent ledger and ADR remarks are condensed to keep the quick-path saving. Review phase 2 attempt 1, A3: the quick path has no QA route for a change with UI (qa needs the test-plan.md that planner writes and the quick path skips), so a UI change goes to the full flow."
+      "reason": "Full/quick paths and mandatory review/QA unchanged; external projection described without a Jira dependency. Audit H-6/H-7 token compensation: the fast-track rationale (cheap two-lens review and qa-gate versus expensive PM paperwork) is condensed to its conclusion; both gates stay in the same paragraph. Audit H-15: the light ledger declares `test-plan: n/a (sin UI)` when there is no UI and qa reads that marker from tasks.md in the quick path (no improvement-plan.md), so the quick path has an executable QA gate; the equivalent ledger and ADR remarks are condensed to keep the quick-path saving. Review phase 2 attempt 1, A3: the quick path has no QA route for a change with UI (qa needs the test-plan.md that planner writes and the quick path skips), so a UI change goes to the full flow. plugin-audit-2 T-34: fast path (ledger frontmatter `flujo: rapido`) makes the retro optional; retro-gate.py exits 0 with a warning and writes `- **Retro**: exenta (vía rápida)`; the full flow still requires it."
     },
     {
       "before_sha256": "ec7f72535e0c8c84027d5e33407cb6e6ef63dcee1c5894f6e6a650fcd7435c8c",
       "before_file": "commands/dev-cycle.md",
       "after_sha256": "813731f244f86dffd04acc9089a965281bcb2b8ee75aa1ac3469217a63d1279a",
-      "after_file": "commands/dev-cycle.md",
-      "reason": "Publication follows the optional documentation binding; summary, retrospective and final state gates preserved."
+      "after_file": "agent-kits/dev-cycle/references/phase6-close.md",
+      "reason": "Publication follows the optional documentation binding; summary, retrospective and final state gates preserved. plugin-audit-2 T-16: moved verbatim with Phase 6 to phase6-close.md, read on reaching Phase 6."
     },
     {
       "before_sha256": "3e536f113782a604a9ee984eb92eb9a561de5fe28f69616b53b13dbe61aca6fb",
       "before_file": "commands/dev-cycle.md",
-      "after_sha256": "426870b8e78f34b4623785c4dd524e6de277c49a30b106ed7ba97e0b14b96437",
+      "after_sha256": "f1617fedbc65c526cdc460f0074436ed6f049f4a04b4627184653e33d660e416",
       "after_file": "commands/dev-cycle.md",
-      "reason": "Plugin-root resolution fix: ${CLAUDE_PLUGIN_ROOT} first (own repo first where master preferred it), then the real-bundle marker agent-kits/shared/ledger-lint.py root by root (project, this plugin's marketplace caches, user) bounded to the install layout (-maxdepth 5, jobs/ and worktrees/ excluded per root), highest version within a cache, stop at the first hit, empty when nothing matches; same lookup target and gate."
+      "reason": "Plugin-root resolution fix: ${CLAUDE_PLUGIN_ROOT} first (own repo first where master preferred it), then the real-bundle marker agent-kits/shared/ledger-lint.py root by root (project, this plugin's marketplace caches, user) bounded to the install layout (-maxdepth 5, jobs/ and worktrees/ excluded per root), highest version within a cache, stop at the first hit, empty when nothing matches; same lookup target and gate. plugin-audit-2 T-17: SHAREDKIT comes from the single kit recipe; the per-step reassignment goes."
     },
     {
       "before_sha256": "cf0c8bae43b2fde085b10c67e8ed1407c07aa31c899e6733a4202353ce55286f",
       "before_file": "agent-kits/dev-cycle/references/phase3-subagents.md",
-      "after_sha256": "6a4dd4a17ae409bf09ec53219ebf07ed537e2fb21e66e0398ecfa28bd0143a89",
+      "after_sha256": "14c0d9c8a8325d31eac1738cb1ac81510931daed8ec5d136f00651390a013914",
       "after_file": "agent-kits/dev-cycle/references/phase3-subagents.md",
-      "reason": "Plugin-root resolution fix: ${CLAUDE_PLUGIN_ROOT} first (own repo first where master preferred it), then the real-bundle marker agent-kits/shared/ledger-lint.py root by root (project, this plugin's marketplace caches, user) bounded to the install layout (-maxdepth 5, jobs/ and worktrees/ excluded per root), highest version within a cache, stop at the first hit, empty when nothing matches; same lookup target and gate."
+      "reason": "Plugin-root resolution fix: ${CLAUDE_PLUGIN_ROOT} first (own repo first where master preferred it), then the real-bundle marker agent-kits/shared/ledger-lint.py root by root (project, this plugin's marketplace caches, user) bounded to the install layout (-maxdepth 5, jobs/ and worktrees/ excluded per root), highest version within a cache, stop at the first hit, empty when nothing matches; same lookup target and gate. T-40: task handoffs call the writer, preserving measurement, review and QA gates. Then auditoria-astra T-10: the kit recipe adopts the single preamble of agent-kits/shared/kit-resolution.md (`case \"$SHAREDKIT\" in /*|?:*) R=\"${R:-${SHAREDKIT%/*/*}}\";; esac`); same precedence and lookup target, prose unchanged."
     },
     {
       "before_sha256": "8e15bf0f237208675ea4ee570e0cdff09091b50d58b0fde63b3dd7122d297621",
       "before_file": "skills/quick-implement/SKILL.md",
-      "after_sha256": "afade3d0646dc786737a6dbbdabfdb853776655395a18f65f8715ba5a658a39a",
+      "after_sha256": "af5cccee080bee60cb114e24e6ba734324681474d80c9a65b2439bdb527edbf6",
       "after_file": "skills/quick-implement/SKILL.md",
-      "reason": "Plugin-root resolution fix: ${CLAUDE_PLUGIN_ROOT} first (own repo first where master preferred it), then the real-bundle marker agent-kits/shared/ledger-lint.py root by root (project, this plugin's marketplace caches, user) bounded to the install layout (-maxdepth 5, jobs/ and worktrees/ excluded per root), highest version within a cache, stop at the first hit, empty when nothing matches; same lookup target and gate. Audit H-15 (Codex): the Codex plugin ships no commands/, so DEVCYCLE falls back to the generated copy interop/codex/command-skills/custom-agents-dev-cycle/references/command.md; the historical preamble is condensed to its conclusion to keep the quick-path saving."
+      "reason": "Plugin-root resolution fix: ${CLAUDE_PLUGIN_ROOT} first (own repo first where master preferred it), then the real-bundle marker agent-kits/shared/ledger-lint.py root by root (project, this plugin's marketplace caches, user) bounded to the install layout (-maxdepth 5, jobs/ and worktrees/ excluded per root), highest version within a cache, stop at the first hit, empty when nothing matches; same lookup target and gate. Audit H-15 (Codex): the Codex plugin ships no commands/, so DEVCYCLE falls back to the generated copy interop/codex/command-skills/custom-agents-dev-cycle/references/command.md; the historical preamble is condensed to its conclusion to keep the quick-path saving. Then auditoria-astra T-10: the kit recipe adopts the single preamble of agent-kits/shared/kit-resolution.md (`case \"$SHAREDKIT\" in /*|?:*) R=\"${R:-${SHAREDKIT%/*/*}}\";; esac`); same precedence and lookup target, prose unchanged."
     },
     {
       "before_sha256": "144a3a36420a1b4aae1dd64ab85f89ee7d07c720009177ea7fd40b3b29931d78",
       "before_file": "skills/quick-implement/SKILL.md",
-      "after_sha256": "2252f994cf3847401eda297a89ec7e6feb6845d8510990e15b0378385fae6cf1",
+      "after_sha256": "e87530c6cd34765efb207704008cf872be7cd92508737dcfe6558bf216e0a23f",
       "after_file": "skills/quick-implement/SKILL.md",
-      "reason": "Plugin-root resolution fix: step 3 builds SHAREDKIT from the plugin root R already resolved for DEVCYCLE instead of a second lookup; same model-tier gate. Audit minors (T-21): the review sentence names Lens D (performance) next to Lens C, as adversarial-review and CLAUDE.md already do; nothing else in the paragraph changes."
+      "reason": "Plugin-root resolution fix: step 3 builds SHAREDKIT from the plugin root R already resolved for DEVCYCLE instead of a second lookup; same model-tier gate. Audit minors (T-21): the review sentence names Lens D (performance) next to Lens C, as adversarial-review and CLAUDE.md already do; nothing else in the paragraph changes. T-40: task handoffs call the writer, preserving measurement, review and QA gates. plugin-audit-2 T-34: fast path (ledger frontmatter `flujo: rapido`) makes the retro optional; retro-gate.py exits 0 with a warning and writes `- **Retro**: exenta (vía rápida)`; the full flow still requires it."
     },
     {
       "before_sha256": "f86c9ae830bdd207ddae88c7bfe3c0122b3d4654afca1308ac9b54255f103cca",
@@ -82,9 +82,9 @@
     {
       "before_sha256": "7c1d9803defe78ddcac981606263451619922a2c072121f82ee5d9263ced2d8a",
       "before_file": "agent-kits/dev-cycle/references/phase3-subagents.md",
-      "after_sha256": "72d6c4322d073410cce1bdbcdba7b0ba73c7e3c1ab5099c1b29a85b10e3dc03d",
+      "after_sha256": "b673efb013d5cc56c518081d173327e9da9b7d783842e6f997313a40fe40aca8",
       "after_file": "agent-kits/dev-cycle/references/phase3-subagents.md",
-      "reason": "Audit H-6/H-7: brief-only dispatch uses subagent_type = native implementer ID from native-roles.json with the brief as prompt, never a generic subagent (native-guardrail.py only protects that identity), with the bare `implementer` type when the bundle is copied into .claude/agents/; the fallback after the second attempt is a direct dispatch to the native implementer instead of the main context; return states, gates and parallel batch unchanged."
+      "reason": "Audit H-6/H-7: brief-only dispatch uses subagent_type = native implementer ID from native-roles.json with the brief as prompt, never a generic subagent (native-guardrail.py only protects that identity), with the bare `implementer` type when the bundle is copied into .claude/agents/; the fallback after the second attempt is a direct dispatch to the native implementer instead of the main context; return states, gates and parallel batch unchanged. plugin-audit-2 T-12: the parenthesis on tdd now says the brief carries the essential of the tdd skill (hard law, RED: format, what is not TDD) and the subagent opens the skill only when in doubt; the skill stays the single source. T-40: task handoffs call the writer, preserving measurement, review and QA gates. T-40 fix1: pass the runtime explicitly at dispatch and review."
     },
     {
       "before_sha256": "ecde50b4e2ea57a0e19584b95d03682b2a705e3e45e639bf191c697bcb02d382",
@@ -96,9 +96,9 @@
     {
       "before_sha256": "b39c0df4ccb4417476d468e4eede13a85fc2fb62f5d13525b8c5a3e1413e8039",
       "before_file": "commands/dev-cycle.md",
-      "after_sha256": "9781a471a3598ef35bd4fa8c559f45eaa777ffefe033d370f2c2f2c51f21802e",
-      "after_file": "commands/dev-cycle.md",
-      "reason": "Audit H-24/H-25: «seguir» after the 3rd attempt opens a new bounded cycle with the user's OK quoted by ledger-write.py --new-cycle-ok; the commit procedure has a single owner (implementer P4, where commit-selection.py now lives) and Phase 6 only verifies it and reuses it for the orchestrator's own artefacts."
+      "after_sha256": "4ed43e1fb52181508bb124deb21b2f7a9f0f10fc26f8f614dcf2fead24c941e1",
+      "after_file": "agent-kits/dev-cycle/references/phase6-close.md",
+      "reason": "Audit H-24/H-25: «seguir» after the 3rd attempt opens a new bounded cycle with the user's OK quoted by ledger-write.py --new-cycle-ok; the commit procedure has a single owner (implementer P4, where commit-selection.py now lives) and Phase 6 only verifies it and reuses it for the orchestrator's own artefacts. plugin-audit-2 T-16: moved verbatim with Phase 6 to phase6-close.md; its fix1 (review attempt 1, gap 4) repoints the COMMIT-SELECTION link to ../../../docs/ so it resolves from agent-kits/dev-cycle/references/, read on reaching Phase 6. plugin-audit-2 T-42: step 6 (plan states) is written by the plugin (roadmap-sync.py --cerrar, retro-gate.py --sync closes the whole initiative); fix2 (review attempt 2, gaps 1 and 8) moves it to step 3, before the PR summary and the merge, so the closed ledger travels in the branch; steps 7-9 keep their numbers and gates. plugin-audit-2 B2 fix1 (gap 1): step 1 no longer cites the implementer's P5 (gone from the core); it names the coverage gate in classic-flow.md P5 and in the brief's «Cobertura» section. plugin-audit-2 T-34: fast path (ledger frontmatter `flujo: rapido`) makes the retro optional; retro-gate.py exits 0 with a warning and writes `- **Retro**: exenta (vía rápida)`; the full flow still requires it."
     },
     {
       "before_sha256": "3d0e4510e4ef5e95d659b5f1e3e7e9f04a6e76fcc458e8516735814305bf2b5a",
@@ -127,6 +127,62 @@
       "after_sha256": "aab4d2bea59717c522d9a0d0c05158eb8803528a7bfba7b52ea9aa5d17a86986",
       "after_file": "commands/dev-cycle.md",
       "reason": "Audit H-41/H-42: the orchestrator applies capability-check and runs integration-route.py once per cycle and passes the selection (or «sin integraciones») to every dispatch, so roles do not re-read the fragments; method, ledger registration by planner, fact-driven re-selection, degradation without selector and the unchanged cycle gates are all kept."
+    },
+    {
+      "before_sha256": "6d1e6f5117ff94e8709a3f7876239770aa46c4c57b15b36e2d2c5013868d1133",
+      "before_file": "agent-kits/dev-cycle/references/phase4-knowledge-gate.md",
+      "after_sha256": "e970642498b0e88061fb68b5b44dd2eac716867378ef9dc27471b9c3648252be",
+      "after_file": "agent-kits/dev-cycle/references/phase4-knowledge-gate.md",
+      "reason": "plugin-audit-2 T-09: the bundled memory backends are retired (4.0.0); the bullet now says that no external backend conditions the close. Same rule kept: approved stays correct, the export via knowledge-sync.py is asynchronous and rebuildable, and its failure is noted without stopping the cycle."
+    },
+    {
+      "before_sha256": "eb241e01a5e64e2f3962054ce4a35b3d0223ea98adcede04de409ed11a4f1d09",
+      "before_file": "commands/dev-cycle.md",
+      "after_sha256": "e325dc0260e50ab94a5eedeb7ee66ce39fc31aa5782ef9f285a6e35cfe7cd579",
+      "after_file": "agent-kits/dev-cycle/references/phase6-close.md",
+      "reason": "T-40: task handoffs call the writer, preserving measurement, review and QA gates. plugin-audit-2 T-16: moved verbatim with Phase 6 to phase6-close.md, read on reaching Phase 6."
+    },
+    {
+      "before_sha256": "ddb8674371d836e6d7a0e08e0359303aa8fb68ce4db0afc40a56ddc71f08f49e",
+      "before_file": "commands/dev-cycle.md",
+      "after_sha256": "a05f14727d2d060745e2b85223d65e3b53e059b6ca742d9c0e7a28ba959e650b",
+      "after_file": "agent-kits/dev-cycle/references/phase6-close.md",
+      "reason": "T-40: task handoffs call the writer, preserving measurement, review and QA gates. plugin-audit-2 T-16: moved verbatim with Phase 6 to phase6-close.md, read on reaching Phase 6. plugin-audit-2 T-42 (recorded in fix2, review attempt 2, gap 1): the table now says the ledger stays en-progreso until --cerrar and that closing sets ledger and plan to completado. plugin-audit-2 T-34: fast path (ledger frontmatter `flujo: rapido`) makes the retro optional; retro-gate.py exits 0 with a warning and writes `- **Retro**: exenta (vía rápida)`; the full flow still requires it."
+    },
+    {
+      "before_sha256": "fa76f237fad8dad6495332589128c1f38175a5865c383e60c00a01be3ec79781",
+      "before_file": "commands/dev-cycle.md",
+      "after_sha256": "d207a06d5d87307a4c6b1a21faad397684f86fccb4e67633e9ca84e591a0ad6e",
+      "after_file": "agent-kits/dev-cycle/references/phase6-close.md",
+      "reason": "T-40: task handoffs call the writer, preserving measurement, review and QA gates. plugin-audit-2 T-16: moved verbatim with Phase 6 to phase6-close.md, read on reaching Phase 6. plugin-audit-2 T-42 (recorded in fix2, review attempt 2, gap 1): the sentence becomes the rule that the tool (ledger-write.py for tasks, roadmap-sync.py for the initiative) applies the table, not the orchestrator by hand."
+    },
+    {
+      "before_sha256": "866baa4dec03c18a3ac52811536349034a51a3f757e0ecb49e7aa094e63c082e",
+      "before_file": "commands/dev-cycle.md",
+      "after_sha256": "aa5749a10d975d3a443d8e85fdb197a583b7cae951f085751acff990e7a6d7bd",
+      "after_file": "agent-kits/dev-cycle/references/phase6-close.md",
+      "reason": "T-40: task handoffs call the writer, preserving measurement, review and QA gates. plugin-audit-2 T-16: moved verbatim with Phase 6 to phase6-close.md, read on reaching Phase 6. plugin-audit-2 T-42 (recorded in fix2, review attempt 2, gap 1): the orchestrator keeps validating criteria and evidence, reopening red QA and deciding the judgement gates; roadmap-sync.py --check tells it what fell behind."
+    },
+    {
+      "before_sha256": "60dc7ba69f3646db5fb050a57ed1a2dbae9e3fb3b3c01fb76b267d5272e17304",
+      "before_file": "skills/quick-implement/SKILL.md",
+      "after_sha256": "50a69c9711ec4a709d8fb332109f8b19e3b6e4d261a74408dff16fedb0afd70c",
+      "after_file": "skills/quick-implement/SKILL.md",
+      "reason": "plugin-audit-2 T-15: the «Alcance y activación» heading only introduced the old description; the suitability filter paragraph opens the body."
+    },
+    {
+      "before_sha256": "f18e24922ee389643ff1b0d9d204826864a2ec9fb3fdc2cd3b3b1b1fd9360d79",
+      "before_file": "skills/quick-implement/SKILL.md",
+      "after_sha256": "29e62396c02a94307ca7d0503e8f27caadba9decb7f7206663631f626fec719a",
+      "after_file": "skills/quick-implement/SKILL.md",
+      "reason": "plugin-audit-2 T-15: old description copied into the body; its do-not-use cases (unknowns, phases, budget, typed /dev-cycle, one-line change, ask when unsure) live in the description and the suitability table."
+    },
+    {
+      "before_sha256": "a76825d4ef6113891003b49fcbbf2aa8c9f96b6111d319124bfc1ed7e2bf50bc",
+      "before_file": "agent-kits/dev-cycle/references/phase1-evaluation.md",
+      "after_sha256": "0f93444fb50f9b3b275765399bd91ea6f2b3d72e0473bbb32a8b80d185279b83",
+      "after_file": "agent-kits/dev-cycle/references/phase1-evaluation.md",
+      "reason": "plugin-audit-2 T-42 fix1 (review attempt 1, gap 5), recorded in fix2 (review attempt 2, gap 1): the go/no-go gate keeps showing the verdict, asking and stopping on no-go; the state transition is now applied by roadmap-sync.py gate --decision go|no-go (all or nothing, like /pm-cycle) instead of by hand, and an already decided gate is not reopened."
     }
   ]
 }

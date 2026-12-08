@@ -5,8 +5,6 @@ description: "Selecciona las guías del plugin por rol, fase, stack y área desd
      Regenera con `python3 scripts/export-interop.py`; el porqué está en `docs/INTEROP.md`. -->
 
 > **Adaptación a OpenCode** (fichero generado; la fuente es `commands/work-context.md`).
-> Este comando ORQUESTA agentes. En OpenCode no hay herramienta Agent: usa `subagent` con el campo `agent` igual al ID nativo, definido en `.opencode/agents/`.
-> En el cuerpo, los roles propios se resuelven con este mapa: analyst → `custom-agents-analyst`; architect → `custom-agents-architect`; documenter → `custom-agents-documenter`; evaluator → `custom-agents-evaluator`; implementer → `custom-agents-implementer`; knowledge-curator → `custom-agents-knowledge-curator`; nemesis → `custom-agents-nemesis`; planner → `custom-agents-planner`; qa → `custom-agents-qa`; reviewer → `custom-agents-reviewer`. Conserva nombres y rutas de agentes del consumidor.
 > Las skills se invocan con la herramienta `skill` (`skill({ id: "nombre" })`). Todo lo demás (puertas, artefactos, ledger) no cambia.
 
 # /work-context — criterios para la tarea
@@ -14,7 +12,7 @@ description: "Selecciona las guías del plugin por rol, fase, stack y área desd
 Objetivo y filtros: **$ARGUMENTS**. Resuelve `agent-kits/shared/` con las raíces
 del runtime, como indica `agent-kits/shared/capability-check.md`. Usa ese método
 y ejecuta capability-route con el paquete, rol/fase y filtros pertinentes.
-Aplica también su sección de extensiones usando project-pieces del mismo bundle,
+Aplica también «Extensiones de proyecto y usuario» de `capability-check-detail.md` usando project-pieces del mismo bundle,
 la raíz de proyecto, el paquete como cwd y el runtime real de la sesión.
 
 Muestra stack detectado/declarado, fuentes, advertencias y mapas seleccionados.

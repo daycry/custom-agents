@@ -144,9 +144,12 @@ def preparar_cwd(fixture, base):
         _carpetas_escribibles(cwd)
     if shutil.which("git"):
         try:
-            for args in (["git", "init", "-q"], ["git", "add", "-A"],
-                         ["git", "-c", "user.email=evals@example.com", "-c", "user.name=evals",
-                          "commit", "-q", "-m", "fixture", "--allow-empty"]):
+            # Sin mantenimiento automático: un `git commit` reciente puede dejar `maintenance --auto` desacoplado
+            # escribiendo en `.git` mientras `limpiar_cwd` borra el directorio.
+            git = ["git", "-c", "maintenance.auto=false", "-c", "gc.auto=0"]
+            for args in (git + ["init", "-q"], git + ["add", "-A"],
+                         git + ["-c", "user.email=evals@example.com", "-c", "user.name=evals",
+                                "commit", "-q", "-m", "fixture", "--allow-empty"]):
                 subprocess.run(args, cwd=cwd, capture_output=True, timeout=30, check=False)
         except (OSError, subprocess.SubprocessError):
             pass

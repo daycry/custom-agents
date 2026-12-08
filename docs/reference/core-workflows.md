@@ -168,7 +168,7 @@ No se selecciona esta vía para ahorrar una prueba obligatoria.
 | `/pm-backlog` | Rol PM; datos de `roadmap-dashboard` | Evaluaciones y prioridades de cartera | Priorizar no implementa ni cancela tareas en silencio |
 | `/roadmap-status` | `roadmap-dashboard` y `plugin-panel` si está disponible | Ledgers locales; resumen/panel | Snapshot local, no despacho ni procesos vivos |
 | `/roadmap-brief` | `roadmap-dashboard`; PDF opcional | Resumen ejecutivo y presupuesto | Fuente y fecha visibles; no inventa mediciones |
-| `/roadmap-metrics` | `roadmap-dashboard` | Estimado frente a real | Datos ausentes se conservan; tiempo de reloj no es esfuerzo IA |
+| `/roadmap-status --metrics` | `roadmap-dashboard` | Estimado frente a real | Datos ausentes se conservan; tiempo de reloj no es esfuerzo IA |
 | `/roadmap-live` | Adaptador de seguimiento con `task.read` | Estado remoto consultado en ese momento | No modifica el ledger ni promete polling constante |
 | `/spec-drift` | Comando de comparación | Spec, plan, código y evidencia | Presenta desviaciones; no reescribe el alcance aprobado por sí solo |
 | `/work-resume` | Compositor de progreso e historial | Ledger actual, revisiones y sesión seleccionada | La historia no sustituye el estado actual; selección ambigua se aclara |

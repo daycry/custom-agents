@@ -1,4 +1,5 @@
 """Console use cases composed from canonical local readers and native sessions."""
+from collections import OrderedDict
 import hashlib
 import importlib.util
 from pathlib import Path
@@ -16,8 +17,42 @@ C=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(C)
 STATE=C.sibling('console_state.py')
 SESSIONS=C.sibling('console_sessions.py')
 DATA=C.sibling('panel_data.py')
-LEGACY=C.sibling('serve_panel.py')
 SNAPSHOTS=C.sibling('console_snapshots.py')
+
+class LedgerCache:
+    """T-08 (hallazgo 15): plan and task answers already scrubbed, keyed by (workspace, plan, task) and validated by
+    the ledger signature (`panel_data.firma_ledger`: mtime, size and a content hash, so an atomic rename that keeps
+    size and mtime still invalidates). Bounded by entries and bytes (LRU); an answer larger than the byte budget is
+    not stored. It holds only public values: never paths, raw ledger text or unredacted content. Callers must treat
+    a returned value as read-only."""
+    def __init__(self,max_entries=128,max_bytes=4*1024*1024,max_age=None):
+        self.max_entries,self.max_bytes=max_entries,max_bytes
+        self.max_age=DATA.CACHE_MAX_AGE if max_age is None else max_age   # keeps `observed_at` honest
+        self._rows=OrderedDict();self.bytes=0;self._lock=threading.Lock()
+    def __len__(self):
+        with self._lock:return len(self._rows)
+    def get(self,key,firma):
+        with self._lock:
+            row=self._rows.get(key)
+            if row is None:return None
+            if row[0]!=firma or time.monotonic()-row[1]>=self.max_age:
+                self._drop(key);return None
+            self._rows.move_to_end(key);return row[2]
+    def put(self,key,firma,value):
+        size=len(C.encoded(value))
+        with self._lock:
+            self._drop(key)
+            if size>self.max_bytes:return
+            self._rows[key]=(firma,time.monotonic(),value,size);self.bytes+=size
+            while self._rows and (len(self._rows)>self.max_entries or self.bytes>self.max_bytes):
+                self._drop(next(iter(self._rows)))
+    def _drop(self,key):
+        row=self._rows.pop(key,None)
+        if row is not None:self.bytes-=row[3]
+    def clear(self):
+        with self._lock:self._rows.clear();self.bytes=0
+    def snapshot(self):
+        with self._lock:return [row[2] for row in self._rows.values()]
 
 class Service:
     def __init__(self,workspaces,sessions=None):
@@ -27,11 +62,12 @@ class Service:
         self.discovery_lock=threading.RLock();self.discovery_peers=set();self.closing=False
         # H-33/H-34 (T-15): discovery spacing per workspace and a short cache of installed runtimes.
         self.native_age={};self.native_last={};self.runtime_rows={}
+        self.ledger_cache=LedgerCache()
     def workspace(self,ident):
         C.need(ident in self.workspaces,'workspace_not_found',404)
         workspace=self.workspaces[ident];workspace.validate();return workspace
     def public(self,workspace,value):
-        return LEGACY._scrubbed(value,lambda text:C.scrub(text,workspace.root))
+        return DATA._scrubbed(value,lambda text:C.scrub(text,workspace.root))
     def snapshot(self,workspace,kind,compute,pending,max_age):
         def scoped():
             workspace.validate();value=compute();workspace.validate();return value
@@ -40,15 +76,43 @@ class Service:
         workspace=self.workspace(ident)
         return self.snapshot(workspace,'plans',lambda:self.public(workspace,DATA.cartera(workspace.root)),
                              {'status':'calculating','complete':False,'iniciativas':[],'totales':{}},5)
+    def ledger_signature(self,workspace,plan):
+        """Ledger signature of `plan`, or None when there is none to validate against (unresolved id, unreadable
+        or failed): then nothing is served from nor stored in the cache."""
+        try:firma=DATA.firma_ledger(workspace.root,plan)
+        except Exception:return None   # noqa: BLE001 - no signature means no cache; the projection reports the error
+        return firma or None
+    # A transient state (`sin_lectura` while an antivirus or OneDrive holds the file, `unavailable`) is never kept:
+    # the next poll projects again and the view recovers in 2 s, not 60. Deterministic states for the same content
+    # (`ok`, `partial`, `fuera_de_tope`, `ilegible`…) are kept under their signature.
+    TRANSIENT=frozenset(('sin_lectura','unavailable'))
+    def cached_ledger(self,workspace,key,plan,compute):
+        # The signature is taken BEFORE projecting and again AFTER: the answer is stored only when both match, so a
+        # projection of an intermediate content (A→B→A with the same coarse mtime) never stays under A's signature.
+        firma=self.ledger_signature(workspace,plan)
+        if firma is not None:
+            hit=self.ledger_cache.get((workspace.id,)+key,firma)
+            if hit is not None:return hit
+        value=compute()
+        if (firma is not None and value.get('status') not in self.TRANSIENT
+                and self.ledger_signature(workspace,plan)==firma):
+            self.ledger_cache.put((workspace.id,)+key,firma,value)
+        return value
     def plan(self,ident,plan):
-        workspace=self.workspace(ident);value=DATA.plan(workspace.root,plan)
-        C.need(value is not None,'plan_not_found',404)
-        return self.public(workspace,value)
+        workspace=self.workspace(ident)
+        def compute():
+            value=DATA.plan(workspace.root,plan)
+            C.need(value is not None,'plan_not_found',404)
+            return self.public(workspace,value)
+        return self.cached_ledger(workspace,(plan,None),plan,compute)
     def task(self,ident,plan,task):
-        workspace=self.workspace(ident);value=DATA.tarea(workspace.root,plan,task)
-        C.need(value is not None,'task_not_found',404)
-        C.need(value.get('tarea') is not None,'task_unavailable',503)
-        return self.public(workspace,value)
+        workspace=self.workspace(ident)
+        def compute():
+            value=DATA.tarea(workspace.root,plan,task)
+            C.need(value is not None,'task_not_found',404)
+            C.need(value.get('tarea') is not None,'task_unavailable',503)
+            return self.public(workspace,value)
+        return self.cached_ledger(workspace,(plan,task),plan,compute)
     def notes(self,ident,plan,task,payload=None):
         workspace=self.workspace(ident);self.task(ident,plan,task)
         owner=STATE.Notes(workspace.root)
@@ -115,7 +179,7 @@ class Service:
     def memory(self,ident):
         workspace=self.workspace(ident)
         def compute():
-            value=LEGACY._scrub_memoria(DATA.memoria(workspace.root),lambda text:C.scrub(text,workspace.root))
+            value=DATA._scrub_memoria(DATA.memoria(workspace.root),lambda text:C.scrub(text,workspace.root))
             return DATA.ajustar_memoria(value,240*1024)
         return self.snapshot(workspace,'memory',compute,{'status':'calculating','complete':False,'entradas':[]},10)
     def memory_query(self,ident,payload):
@@ -124,21 +188,25 @@ class Service:
         return self.public(workspace,helper.query(workspace.root,**payload))
     def activity(self,ident):
         workspace=self.workspace(ident)
-        history,reason=LEGACY.activity_history(workspace.root)
-        value=DATA.actividad_runs(history,now=time.time()) if history is not None else LEGACY._unavailable_history(reason)
-        return LEGACY._scrub_history(value,lambda text:C.scrub(text,workspace.root))
+        history,reason=DATA.activity_history(workspace.root)
+        value=DATA.actividad_runs(history,now=time.time()) if history is not None else DATA._unavailable_history(reason)
+        try:
+            value['task_transitions']=C.bundled('agent-activity-store.py').task_transitions(workspace.root)
+        except (OSError, ImportError, C.ConsoleError):
+            value['task_transitions']=[]
+        return DATA._scrub_history(value,lambda text:C.scrub(text,workspace.root))
     def activity_run(self,ident,key16):
         workspace=self.workspace(ident)
         C.need(type(key16) is str and re.fullmatch('[a-f0-9]{16}',key16),'activity_run_not_found',404)
-        history,reason=LEGACY.activity_history(workspace.root)
+        history,reason=DATA.activity_history(workspace.root)
         C.need(history is not None,'activity_history_unavailable',503)
         value=DATA.actividad_run(history,key16,now=time.time())
         C.need(value is not None,'activity_run_not_found',404)
         value['metrics']={'duration_seconds':value['run'].get('duracion_s'),'tokens':None,'cost':None,
                           'source':'project_hooks','usage_reason':'not_reported_by_hook'}
-        return LEGACY._scrub_history(value,lambda text:C.scrub(text,workspace.root))
-    def native_peer(self,*args):
-        return self._owned_native(C.sibling('console_transport.py').JsonPeer,args,{})
+        return DATA._scrub_history(value,lambda text:C.scrub(text,workspace.root))
+    def native_peer(self,*args,**kwargs):
+        return self._owned_native(C.sibling('console_transport.py').JsonPeer,args,kwargs)
     def native_command(self,*args,**kwargs):
         return self._owned_native(C.sibling('console_transport.py').JsonCommand,args,kwargs)
     def native_process(self,*args,**kwargs):

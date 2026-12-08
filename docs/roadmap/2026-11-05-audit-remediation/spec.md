@@ -1,6 +1,6 @@
 ---
 spec: audit-remediation
-estado: aprobada
+estado: implementada
 plan: improvement-plan.md
 evaluacion: no-aplica
 ---

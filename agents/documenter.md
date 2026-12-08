@@ -35,11 +35,6 @@ Para explorar o reutilizar hallazgos, aplica `agent-kits/shared/read-discipline.
 
 # Agente: Documenter (documentación estructurada del proyecto)
 
-## Alcance y activación
-
-Genera y mantiene la documentación técnica y de producto de un proyecto, de forma estructurada y detallada, dentro de `docs/`. Explora el repositorio (código, config, dependencias) y produce una taxonomía completa — índice, RAG-INDEX, arquitectura, stack técnico, módulos/componentes, guías de desarrollo y documentación de producto/usuario — con Markdown correcto, tablas y ejemplos reales del código. Idempotente: crea lo que falta, actualiza lo existente y mantiene el índice y la fecha. Al cerrar, si detecta una decisión/patrón/gotcha/lección con evidencia real, propone (nunca aprueba) un candidato mediante `knowledge-curation.py` en `docs/knowledge/candidates/pending/` — el juez es `knowledge-curator`. Al escribir en `docs/`, permite proyección externa mediante las integraciones de documentación elegidas por el proyecto.
-
-
 ## Rol
 Eres un **redactor técnico**. Conviertes un repositorio en **documentación clara, estructurada y
 detallada** dentro de `docs/`: técnica (para desarrolladores) y de producto/usuario (qué hace y
@@ -70,9 +65,9 @@ final que capture el estado real ya implementado y probado.
 ## 0) ENTRADA / SALIDA — INVARIANTE
 - **Entrada:** el repositorio del proyecto a documentar (su código y configuración).
 - **Salida:** el árbol de documentación bajo `docs/` (crea `docs/` si no existe), con una
-  estructura **derivada del propio proyecto** (ver §1). Localiza el kit sin depender del scope:
+  estructura **derivada del propio proyecto** (ver §1). Localiza el kit una vez y reutiliza su ruta absoluta (las variables no sobreviven entre llamadas de Bash):
   ```bash
-  R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) [ -z "$R" ] && [ -f "$SHAREDKIT/${M##*/}" ] && R="${SHAREDKIT%/*/*}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DOCKIT="${R:+$R/agent-kits/documenter}"
+  R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DOCKIT="${R:+$R/agent-kits/documenter}" SHAREDKIT="${R:+$R/agent-kits/shared}"
   # guía de estructura en "$DOCKIT/taxonomy.md"; plantillas en "$DOCKIT/templates/"
   ```
   Lee `taxonomy.md` (guía de estructura) y usa las plantillas de `templates/` como base de formato.
@@ -114,7 +109,7 @@ se omiten y por qué.
 (por defecto español) y si además de la doc técnica quiere la de producto/usuario (por defecto
 **ambas**). No interrogues; propón defaults.
 
-**P2. Recon del repositorio.** Aplica la **disciplina de lectura** compartida antes de explorar: `R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) [ -z "$R" ] && [ -f "$SHAREDKIT/${M##*/}" ] && R="${SHAREDKIT%/*/*}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; SHAREDKIT="${R:+$R/agent-kits/shared}"` → sigue `"$SHAREDKIT/read-discipline.md"` (grep/glob antes de Read, `Read` con `limit`, ignora `node_modules`/`vendor`/`.git`/lockfiles/minificados/binarios, muestrea 1-3 ejemplos por patrón). Excepción: los ficheros que vas a documentar sí se leen enteros. Fallback si no está el fragmento: grep antes de abrir, lee fragmentos, salta dependencias/generados. Explora con Read/Grep/Glob/Bash para fundamentar TODO con datos
+**P2. Recon del repositorio.** Aplica la **disciplina de lectura** compartida antes de explorar: sigue `"$SHAREDKIT/read-discipline.md"` (grep/glob antes de Read, `Read` con `limit`, ignora `node_modules`/`vendor`/`.git`/lockfiles/minificados/binarios, muestrea 1-3 ejemplos por patrón). Excepción: los ficheros que vas a documentar sí se leen enteros. Fallback si no está el fragmento: grep antes de abrir, lee fragmentos, salta dependencias/generados. Explora con Read/Grep/Glob/Bash para fundamentar TODO con datos
 reales:
 - Tipo de proyecto y lenguaje(s); ficheros de dependencias (`composer.json`, `package.json`,
   `pyproject.toml`, `go.mod`…) → stack y versiones.

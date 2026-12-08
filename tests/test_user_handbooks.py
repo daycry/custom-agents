@@ -13,7 +13,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_B1_codex_cli_effort_uses_documented_model_command():
+def test_codex_cli_effort_uses_documented_model_command():
     """B1: do not recommend another surface's /reasoning as a CLI command."""
     source = (ROOT / "docs/guides/subscription-efficiency.md").read_text(encoding="utf-8")
     row = next(line for line in source.splitlines() if line.startswith("| Ajustar esfuerzo |"))
@@ -23,7 +23,7 @@ def test_B1_codex_cli_effort_uses_documented_model_command():
     assert "--reasoning=high" in codex_cell
 
 
-def test_B2_api_contract_is_not_presented_as_response_validation():
+def test_api_contract_is_not_presented_as_response_validation():
     """B2: a valid spec alone does not prove implementation conformance."""
     source = (ROOT / "docs/guides/quality-playbook.md").read_text(encoding="utf-8")
     row = next(line for line in source.splitlines() if line.startswith("| `api-contract` |"))

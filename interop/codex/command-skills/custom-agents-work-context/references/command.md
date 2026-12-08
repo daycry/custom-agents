@@ -2,8 +2,6 @@
      Regenera con `python3 scripts/export-interop.py`; el porqué está en `docs/INTEROP.md`. -->
 
 > **Adaptación a Codex** (fichero generado; la fuente es `commands/work-context.md`).
-> Este comando ORQUESTA agentes. En Codex no hay herramienta Agent: usa `spawn_agent` con `agent_type` igual al ID nativo del rol, si está disponible; las definiciones se copian a `.codex/agents/`.
-> En el cuerpo, los roles propios se resuelven con este mapa: analyst → `custom-agents-analyst`; architect → `custom-agents-architect`; documenter → `custom-agents-documenter`; evaluator → `custom-agents-evaluator`; implementer → `custom-agents-implementer`; knowledge-curator → `custom-agents-knowledge-curator`; nemesis → `custom-agents-nemesis`; planner → `custom-agents-planner`; qa → `custom-agents-qa`; reviewer → `custom-agents-reviewer`. Conserva nombres y rutas de agentes del consumidor.
 > Las skills se invocan mencionándolas con `$custom-agents:nombre` para las skills de este plugin; conserva el nombre nativo de las skills del consumidor. Todo lo demás (puertas, artefactos, ledger) no cambia.
 
 
@@ -12,7 +10,7 @@
 Objetivo y filtros: **$ARGUMENTS**. Resuelve `agent-kits/shared/` con las raíces
 del runtime, como indica `agent-kits/shared/capability-check.md`. Usa ese método
 y ejecuta capability-route con el paquete, rol/fase y filtros pertinentes.
-Aplica también su sección de extensiones usando project-pieces del mismo bundle,
+Aplica también «Extensiones de proyecto y usuario» de `capability-check-detail.md` usando project-pieces del mismo bundle,
 la raíz de proyecto, el paquete como cwd y el runtime real de la sesión.
 
 Muestra stack detectado/declarado, fuentes, advertencias y mapas seleccionados.

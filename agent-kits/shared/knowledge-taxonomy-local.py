@@ -35,55 +35,25 @@ _TAXONOMY_FALLBACK = { \
     {
       "key": "DECISION",
       "folder": "adr",
-      "min_evidence": "human_confirmed_rule",
-      "routing": {"kwipu": False}
+      "min_evidence": "human_confirmed_rule"
     },
     {
       "key": "PATTERN",
       "folder": "gotchas",
-      "min_evidence": "multiple_validated_cases",
-      "routing": {"kwipu": False}
+      "min_evidence": "multiple_validated_cases"
     },
     {
       "key": "GOTCHA",
       "folder": "gotchas",
-      "min_evidence": "validated_case",
-      "routing": {"kwipu": False}
+      "min_evidence": "validated_case"
     },
     {
       "key": "LESSON",
       "folder": "lessons",
-      "min_evidence": "single_case",
-      "routing": {"kwipu": False}
+      "min_evidence": "single_case"
     }
   ],
-  "backends": {
-    "kwipu": {
-      "type": "markdown-export",
-      "enabled": False,
-      "config": {
-        "export_dir": ".claude/knowledge-services/kwipu-export",
-        "health": {"url": "http://127.0.0.1:8765/health", "timeout_ms": 800}
-      }
-    },
-    "graphiti": {
-      "type": "graphiti",
-      "enabled": False,
-      "config": {
-        "mode": "shadow",
-        "endpoint": "http://127.0.0.1:8001/mcp",
-        "allow_remote": False,
-        "provider": {"llm": "none"},
-        "entity_map": {},
-        "relations": [],
-        "router": {"intents": {"temporal": False, "relacional": False, "evidencia": False}},
-        "telemetria": False,
-        "health": {"url": "http://127.0.0.1:8001/health", "timeout_ms": 3000},
-        "timeout_ms": 3000,
-        "concurrency": 1
-      }
-    }
-  },
+  "backends": {},
   "evidence_levels": [
     "observation",
     "single_case",
@@ -399,8 +369,8 @@ def categorias_por_backend(config, backend_id):
 
 def categorias_por_backend_con_valor(config, backend_id):
     """Como `categorias_por_backend`, pero devuelve pares `(categoria, valor)` — `valor` es el
-    `true`/`"summary"` literal de `routing[backend_id]` (gap 2/10): sin esto, el consumidor (el
-    adaptador `markdown-export` de T-08) no podia distinguir "entero" de "solo resumen" y
+    `true`/`"summary"` literal de `routing[backend_id]` (gap 2/10): sin esto, el consumidor (un
+    adaptador) no podia distinguir "entero" de "solo resumen" y
     `categorias_por_backend` los colapsaba a la misma lista."""
     out = []
     for cat in config.get("categories") or []:
@@ -411,61 +381,10 @@ def categorias_por_backend_con_valor(config, backend_id):
     return out
 
 
-DOCUMENTAL_READ_LIMITS = {
-    "timeout_ms": (5000, 30000),
-    "max_request_bytes": (8192, 65536),
-    "max_answer_chars": (4096, 65536),
-    "max_source_nodes": (64, 1024),
-    "max_response_bytes": (262144, 2097152),
-    "max_snapshot_bytes": (2097152, 2097152),
-}
-
-
-def documental_read_options(config, fichero="taxonomy.json", campo="config"):
-    """Validate opt-in documental limits and router without loading service code."""
-    errors = []
-    def error(path):
-        errors.append(_error("opción de lectura documental inválida", fichero, campo + "." + path))
-    if not isinstance(config, dict):
-        error("read")
-        return None, errors
-    read = config.get("read", {})
-    if not isinstance(read, dict):
-        error("read")
-        return None, errors
-    for key in read:
-        if key not in DOCUMENTAL_READ_LIMITS and key != "enabled":
-            error("read")
-    enabled = read.get("enabled", False)
-    if type(enabled) is not bool:
-        error("read.enabled")
-    options = {"enabled": enabled}
-    for key, (default, cap) in DOCUMENTAL_READ_LIMITS.items():
-        value = read.get(key, default)
-        if type(value) is not int or not 1 <= value <= cap:
-            error("read." + key)
-        options[key] = value
-    router = config.get("router", {})
-    if not isinstance(router, dict):
-        error("router")
-    else:
-        if any(key not in ("intents", "default") for key in router):
-            error("router")
-        if "default" in router and not isinstance(router["default"], str):
-            error("router.default")
-        intents = router.get("intents", {})
-        if not isinstance(intents, dict):
-            error("router.intents")
-        elif any(not isinstance(key, str) or re.fullmatch(r"[a-z][a-z0-9_-]*", key) is None
-                 or type(value) is not bool for key, value in intents.items()):
-            error("router.intents")
-    return (None if errors else options), errors
-
-
 def entradas_enrutadas(config, backend_id, indice):
     """Select already-validated approved records without files, adapters or effects.
 
-    Publication and explicit retrieval use the same routing and summary modes.
+    Publication uses the routing and summary modes declared per category.
     Returns entries, errors and IDs excluded by routing, in deterministic order.
     """
     errores = []

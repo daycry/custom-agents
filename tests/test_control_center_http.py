@@ -165,14 +165,14 @@ def test_integrations_view_never_exports_unvalidated_backend_settings(server):
     root=server.workspaces['one'].root
     config=root/'.claude/knowledge-services';config.mkdir(parents=True)
     secret='private-value-in-wrong-mode'
-    (config/'taxonomy.json').write_text(json.dumps({'backends':{'graphiti':{'type':'graphiti','enabled':False,'config':{'mode':{'private':secret}}}}}))
+    (config/'taxonomy.json').write_text(json.dumps({'backends':{'memoria':{'type':'externo','enabled':False,'config':{'mode':{'private':secret}}}}}))
     cookie=login(server)
     status,_,body=request(server,'/api/workspaces/one/integrations',cookie=cookie)
     assert status==200 and secret not in body.decode()
     assert json.loads(body)['memory_services'][0]['mode'] is None
 
 @pytest.mark.parametrize('contents',[
-    '{"backends":{"graphiti":42}}','x'*66000,
+    '{"backends":{"memoria":42}}','x'*66000,
     '{"backends":[]}','{"backends":false}','{"backends":0}','{"backends":""}','{"backends":null}',
 ],ids=['invalid-backend','oversized-config','empty-array','false','zero','empty-string','null'])
 def test_unreadable_or_malformed_memory_declarations_are_visible(server,contents):
@@ -246,7 +246,7 @@ def test_native_session_routes_use_the_registered_project_and_single_use_control
     assert request(server,path.replace('/one/','/two/'),cookie=cookie)[0]==404
 
 
-def test_t21_cookie_is_scoped_by_port_so_two_consoles_do_not_overwrite_each_other(server):
+def test_cookie_is_scoped_by_port_so_two_consoles_do_not_overwrite_each_other(server):
     """Cookies are per host, not per port: two consoles on 127.0.0.1 shared `ca_console` and logging in
     to one logged the other out (audit, minors)."""
     status, headers, _ = request(server, '/api/bootstrap', 'POST', {'token': server.token})

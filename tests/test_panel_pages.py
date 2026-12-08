@@ -99,7 +99,7 @@ def test_datos_en_json_con_escape_de_menor_mayor_y_ampersand(pp):
     assert '<img src=x' not in html
 
 
-def test_csp_solo_en_exportado_con_la_politica_decidida_en_t03(pp):
+def test_csp_solo_en_exportado_con_la_politica_decidida(pp):
     exportado = pp.render_page('inicio', modo='exportado', generado='x', datos={})
     csp = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">', exportado).group(1)
     assert csp == "default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src data:"

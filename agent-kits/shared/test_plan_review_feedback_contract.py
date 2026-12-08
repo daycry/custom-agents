@@ -78,7 +78,7 @@ def readiness_line(child, timeout=15):
 
 @pytest.mark.parametrize('operation', ['result', 'verify-result'])
 @pytest.mark.parametrize('same_id', [False, True], ids=['cas', 'dedup'])
-def test_f07_two_real_cli_processes_and_restart(owned, operation, same_id):
+def test_two_real_cli_processes_and_restart(owned, operation, same_id):
     r = consumed(owned)
     if operation == 'verify-result': assert result(owned, r)['status'] == 'ok'
     initial = json.loads(stored(owned, r).read_bytes())
@@ -136,7 +136,7 @@ def test_f07_two_real_cli_processes_and_restart(owned, operation, same_id):
 
 @pytest.mark.parametrize('operation', ['result', 'verify-result'])
 @pytest.mark.parametrize('extra', [0, 1], ids=['exact', 'plus1'])
-def test_f21_original_stdin_16384_bytes(owned, operation, extra):
+def test_original_stdin_16384_bytes(owned, operation, extra):
     r = consumed(owned)
     if operation == 'verify-result': assert result(owned, r)['status'] == 'ok'
     raw = json.dumps(payload(r, operation)).encode('utf8')
@@ -154,7 +154,7 @@ def test_f21_original_stdin_16384_bytes(owned, operation, extra):
     (False, 'codepoints', 1000), (False, 'utf8', 2048),
     (True, 'codepoints', 500), (True, 'utf8', 1024)])
 @pytest.mark.parametrize('extra', [0, 1], ids=['exact', 'plus1'])
-def test_f21_text_actual_boundaries(owned, verification, kind, limit, extra):
+def test_text_actual_boundaries(owned, verification, kind, limit, extra):
     r = consumed(owned)
     if verification: assert result(owned, r)['status'] == 'ok'
     text = 'x'*(limit+extra) if kind == 'codepoints' else '\U0001f680'*(limit//4)+'x'*extra
@@ -170,7 +170,7 @@ def test_f21_text_actual_boundaries(owned, verification, kind, limit, extra):
 @pytest.mark.parametrize('verification', [False, True], ids=['response', 'note'])
 @pytest.mark.parametrize('kind', ['codepoints', 'utf8'])
 @pytest.mark.parametrize('extra', [0, 1], ids=['exact', 'plus1'])
-def test_f21_real_redactor_expansion_rechecked(owned, verification, kind, extra):
+def test_real_redactor_expansion_rechecked(owned, verification, kind, extra):
     m = owned.module
     limit = (500 if verification else 1000) if kind == 'codepoints' else (1024 if verification else 2048)
     suffix = ' token=Abcd1234'; clean = m._helper('redact.py').redactar(suffix)
@@ -189,7 +189,7 @@ def test_f21_real_redactor_expansion_rechecked(owned, verification, kind, extra)
 
 
 @pytest.mark.parametrize('verification', [False, True], ids=['response', 'note'])
-def test_f21_input_limit_precedes_control_removal(owned, verification):
+def test_input_limit_precedes_control_removal(owned, verification):
     m = owned.module; limit = 500 if verification else 1000
     with pytest.raises(m._Failure) as failure: m._feedback_text('x'*limit+'\x00', verification)
     assert failure.value.reason == 'feedback_text_budget'
@@ -249,7 +249,7 @@ def test_fixture_retains_failed_setup_envelope(monkeypatch, stage):
 @pytest.mark.parametrize('quota,limit', [('response_bytes', 16384), ('note_bytes', 4096),
     ('results', 40), ('verifications', 40), ('feedback_json', 49152)])
 @pytest.mark.parametrize('extra', [0, 1], ids=['exact', 'plus1'])
-def test_f21_feedback_aggregate_boundaries(owned, quota, limit, extra):
+def test_feedback_aggregate_boundaries(owned, quota, limit, extra):
     m = owned.module; record = typed_record(owned); feedback = record['feedback']
     if quota == 'response_bytes':
         feedback['results'] = feedback['results'][:20]; feedback['verifications'] = []
@@ -288,7 +288,7 @@ def test_f21_feedback_aggregate_boundaries(owned, quota, limit, extra):
 
 
 @pytest.mark.parametrize('extra', [0, 1], ids=['exact', 'plus1'])
-def test_f21_record_writer_actual_98304_bytes(owned, extra):
+def test_record_writer_actual_98304_bytes(owned, extra):
     """Serialization primitive, deliberately not an accepted semantic review record."""
     m = owned.module; ready(owned)
     value = {'fixture_padding': ''}; value['fixture_padding'] = 'x'*(98304+extra-len(m._json(value)))
@@ -307,7 +307,7 @@ def test_f21_record_writer_actual_98304_bytes(owned, extra):
 
 
 @pytest.mark.parametrize('extra', [0, 1], ids=['exact', 'plus1'])
-def test_f21_envelope_actual_524288_bytes(owned, extra):
+def test_envelope_actual_524288_bytes(owned, extra):
     """Envelope serializer layer; padding is not a semantic plan/authorization."""
     m = owned.module; review = {'fixture_padding': ''}
     review['fixture_padding'] = 'x'*(524288+extra-len(m._json(m._envelope(review=review))))
@@ -318,7 +318,7 @@ def test_f21_envelope_actual_524288_bytes(owned, extra):
 
 
 @pytest.mark.parametrize('drop_to_null', [False, True], ids=['whole-row', 'null'])
-def test_f21_envelope_optional_history_trims_without_truncating_current(owned, drop_to_null):
+def test_envelope_optional_history_trims_without_truncating_current(owned, drop_to_null):
     m = owned.module
     final_history = None if drop_to_null else {'schema_version': 1, 'complete': False, 'reviews': []}
     review = {'fixture_current_text': '', 'feedback_history': final_history}
@@ -332,7 +332,7 @@ def test_f21_envelope_optional_history_trims_without_truncating_current(owned, d
 
 
 @pytest.mark.parametrize('extra', [0, 1], ids=['exact', 'plus1'])
-def test_f21_history_actual_65536_bytes_whole_rows(owned, extra):
+def test_history_actual_65536_bytes_whole_rows(owned, extra):
     m = owned.module; first = typed_record(owned)
     first['feedback']['results'] = first['feedback']['results'][:32]
     first['feedback']['verifications'] = first['feedback']['verifications'][:32]
@@ -364,7 +364,7 @@ def test_f21_history_actual_65536_bytes_whole_rows(owned, extra):
     assert all(row['feedback'] == expected[row['review_id']] for row in history['reviews'])
 
 
-def test_f21_inventory_accepts_64th_and_rejects_65th_without_purge(owned, monkeypatch):
+def test_inventory_accepts_64th_and_rejects_65th_without_purge(owned, monkeypatch):
     """Quota oracle: fixed unit clock isolates capacity from machine latency (reported separately)."""
     m = owned.module; r = ready(owned); base = json.loads(stored(owned, r).read_bytes())
     marker = json.loads((owned.state/'owner.json').read_bytes())
@@ -388,7 +388,7 @@ def test_f21_inventory_accepts_64th_and_rejects_65th_without_purge(owned, monkey
 
 @pytest.mark.parametrize('operation,stage', [('result', 'validation'), ('verify-result', 'validation'),
     ('result', 'observation'), ('result', 'pre_replace'), ('verify-result', 'pre_replace')])
-def test_f23_deadline_before_commit_preserves_exact_bytes(owned, monkeypatch, operation, stage):
+def test_deadline_before_commit_preserves_exact_bytes(owned, monkeypatch, operation, stage):
     m = owned.module; r = consumed(owned); fn = result if operation == 'result' else verify
     if operation == 'verify-result': assert result(owned, r)['status'] == 'ok'
     path = stored(owned, r); before = path.read_bytes(); stamp = path.stat().st_mtime_ns
@@ -421,7 +421,7 @@ def test_f23_deadline_before_commit_preserves_exact_bytes(owned, monkeypatch, op
 
 
 @pytest.mark.parametrize('operation', ['result', 'verify-result'])
-def test_f23_real_cross_process_lock_busy_and_recovery(owned, operation):
+def test_real_cross_process_lock_busy_and_recovery(owned, operation):
     r = consumed(owned)
     if operation == 'verify-result': assert result(owned, r)['status'] == 'ok'
     holder_source = owned.root/'lock_holder.py'
@@ -449,7 +449,7 @@ def test_f23_real_cross_process_lock_busy_and_recovery(owned, operation):
 @pytest.mark.parametrize('operation', ['result', 'verify-result'])
 @pytest.mark.parametrize('stage', ['temp_write', 'temp_flush', 'temp_fsync', 'replace',
     'directory_flush', 'dedup_fsync', 'postcommit_deadline'])
-def test_f23_io_failure_and_exact_retry_truth(owned, monkeypatch, operation, stage):
+def test_io_failure_and_exact_retry_truth(owned, monkeypatch, operation, stage):
     m = owned.module; r = consumed(owned); fn = result if operation == 'result' else verify
     if operation == 'verify-result': assert result(owned, r)['status'] == 'ok'
     if stage == 'dedup_fsync': assert fn(owned, r)['status'] == 'ok'

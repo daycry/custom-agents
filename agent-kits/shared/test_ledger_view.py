@@ -313,9 +313,7 @@ def test_la_salida_json_cabe_en_utf8_y_es_estable():
 
 
 def test_el_ledger_real_de_la_iniciativa_se_proyecta_sin_desconocidos():
-    ruta = HERE.parents[1] / "docs/roadmap/2026-10-15-panel-redesign/tasks.md"
-    if not ruta.is_file():
-        pytest.skip("ledger no disponible")
+    ruta = HERE.parents[1] / "tests/fixtures/ledger-copies/panel-redesign/tasks.md"   # copia literal fija
     d = lv.proyectar(ruta.read_text(encoding="utf-8-sig"))
     assert d["status"] == "ok" and d["desconocidos"] == [] and len(d["tareas"]) >= 58
     t = tarea(d, "T-01")
@@ -357,6 +355,7 @@ def test_un_guion_seguido_de_un_numero_no_es_un_rango():
 
 # --- fix2 de la Fase 2: cota agregada de la expansión de rangos (I2-3) ------------------------------------------------
 
+@pytest.mark.serie
 def test_cinco_mil_filas_con_un_rango_enorme_se_proyectan_en_menos_de_2_s():
     """I2-3 (caso adversario de la revisión): 5.000 filas `T-1..T-499` dentro de 256 KB no bloquean la proyección."""
     import time
@@ -404,6 +403,7 @@ def _ledger_grande(tareas, filas, secciones=3):
     return "# Ledger\n\n" + cuerpo
 
 
+@pytest.mark.serie   # aserción de tiempo de pared (`< 2 s`): bajo `-n auto` la carga ajena la rompía (10 s, fix7 de plugin-audit-2)
 def test_mil_tareas_y_330_filas_por_seccion_se_proyectan_en_menos_de_2_s():
     """I3-5: el índice id -> secciones/filas se construye una vez por proyección (antes: tareas x filas x ids)."""
     import time

@@ -49,9 +49,8 @@ línea ⚠️/❌, el **arreglo sugerido** en llano:
                    memoria»); índice `README.md` (biyección ficheros ↔ filas, enlaces y «Área» con
                    `lint_knowledge_index`, copia LITERAL —bloque `--8<--`, identidad con test— del criterio
                    de `scripts/lint_plugin.py`: el MISMO que el linter y `tests/test_knowledge_index.py`,
-                   también si `plugin_root` resuelve a una copia instalada anterior) → ❌ nombrando fichero/ID; índice FTS5 `.claude/knowledge-index.sqlite` (caché de
-                   `knowledge-find.py`: ℹ️ ausente o desfasado —se (re)construye en la próxima consulta—,
-                   ⚠️ corrupto o `sqlite3` sin FTS5) — se LEE en modo `ro`, nunca se construye aquí;
+                   también si `plugin_root` resuelve a una copia instalada anterior) → ❌ nombrando fichero/ID (sin índice
+                   FTS5 que comprobar desde plugin-audit-2 T-28: `knowledge-find.py` recorre los ficheros);
                    journal (`docs/knowledge/journal/`): ⚠️ a 0 entradas CON memoria curada presente
                    (la episódica no se está escribiendo), ℹ️ en cualquier otro caso; y
                    `docs/roadmap/CALIBRATION.md`: ⚠️ si lleva > CALIBRACION_DIAS_MAX días sin fila y hay
@@ -363,18 +362,41 @@ def _bloque_plugin_raiz(plugin_root, modo=None):
                                          + (f" · instalación: {modo}" if modo else ""))]
 
 
+def _handlers_de_grupo(g):
+    """Handlers de un grupo de `hooks/hooks.json`, o None si el grupo no es válido.
+
+    Mismo criterio que `scripts/lint_plugin.py` (T-09): un grupo vale solo si es un objeto cuyo `hooks`
+    es una lista no vacía de objetos; `hooks: null` ya no lanza `TypeError` (T-09 fix1)."""
+    handlers = g.get("hooks") if isinstance(g, dict) else None
+    if isinstance(handlers, list) and handlers and all(isinstance(h, dict) for h in handlers):
+        return handlers
+    return None
+
+
+def _grupo_invalido(evento, n):
+    return (f"hooks/hooks.json [{evento}] grupo {n}: `hooks` debe ser una lista no vacía "
+            f"de handlers (objetos)")
+
+
 def _bloque_plugin_hooks_recorrer(plugin_root, datos):
-    """Recorre `hooks.hooks` y devuelve (eventos, errs, warns, fuente)."""
+    """Recorre `hooks.hooks` y devuelve (eventos, errs, warns, fuente, invalidos).
+
+    `invalidos` son los errores de forma del registro (evento que no es lista, grupo sin handlers); `errs`
+    y `warns`, los de los scripts que citan los handlers válidos."""
     linter = _cargar_linter(plugin_root)
-    eventos, errs, warns = [], [], []
+    eventos, errs, warns, invalidos = [], [], [], []
     for evento, grupos in datos["hooks"].items():
         if not isinstance(grupos, list):
-            errs.append(f"hooks/hooks.json [{evento}]: `{evento}` debe ser una lista de grupos")
+            invalidos.append(f"hooks/hooks.json [{evento}]: `{evento}` debe ser una lista de grupos")
             continue
         cmds = []
-        for g in grupos:
-            for h in (g.get("hooks", []) if isinstance(g, dict) else []):
-                if isinstance(h, dict) and h.get("type") == "command":
+        for n, g in enumerate(grupos, 1):
+            handlers = _handlers_de_grupo(g)
+            if handlers is None:
+                invalidos.append(_grupo_invalido(evento, n))
+                continue
+            for h in handlers:
+                if h.get("type") == "command":
                     # --8<-- hook_cmd_con_args (cmds desde command+args) — REPLICADO LITERAL en scripts/lint_plugin.py y en agent-kits/shared/doctor.py
                     args = h.get("args") if isinstance(h.get("args"), list) else []
                     cmds.append(" ".join([str(h.get("command", ""))] + [str(a) for a in args]))
@@ -385,7 +407,7 @@ def _bloque_plugin_hooks_recorrer(plugin_root, datos):
         errs.extend(e)
         warns.extend(w)
     fuente = "criterio de `lint_plugin.py`" if linter else "comprobación local (linter no disponible)"
-    return eventos, errs, warns, fuente
+    return eventos, errs, warns, fuente, invalidos
 
 
 def _avisos_hooks_lineas(errs, warns):
@@ -402,7 +424,7 @@ def _avisos_hooks_lineas(errs, warns):
     return ls
 
 
-def _bloque_plugin_hooks_lineas(eventos, errs, warns, fuente, modo="plugin"):
+def _bloque_plugin_hooks_lineas(eventos, errs, warns, fuente, modo="plugin", invalidos=()):
     """Traduce el recuento de eventos/errores/avisos a líneas del informe.
 
     `modo` es el de `modo_instalacion()`: **en modo copia el ✅ no se puede dar**, por muy bien que
@@ -423,11 +445,14 @@ def _bloque_plugin_hooks_lineas(eventos, errs, warns, fuente, modo="plugin"):
                         f"no carga sus hooks ({fuente})",
                         "activa el plugin (`/plugin enable custom-agents@daycry` o `true` en "
                         "`enabledPlugins`); si no llegó a instalarse, " + ARREGLO_INSTALAR))
-    elif not errs and not warns:
+    elif not errs and not warns and not invalidos:
         ls.append(linea(OK, "hooks registrados", f"{' · '.join(eventos) or 'ninguno'} — todos "
                                                  f"existen y son ejecutables ({fuente})"))
     else:
         ls.append(linea(INFO, "hooks registrados", f"{' · '.join(eventos) or 'ninguno'} ({fuente})"))
+    ls.extend(linea(ERROR, "registro de hooks inválido", msg,
+                    "restaura `hooks/hooks.json` del plugin (`claude plugin update custom-agents`): ese "
+                    "evento o grupo no dispara ningún hook") for msg in invalidos)
     ls.extend(_avisos_hooks_lineas(errs, warns))
     return ls
 
@@ -447,8 +472,8 @@ def _bloque_plugin_hooks(plugin_root, modo="plugin"):
     if not isinstance(datos.get("hooks"), dict):
         return [linea(ERROR, "hooks/hooks.json", "falta la raíz `hooks` (objeto evento → grupos)",
                       "restaura el fichero del plugin: el registro de hooks es inválido tal cual está")]
-    eventos, errs, warns, fuente = _bloque_plugin_hooks_recorrer(plugin_root, datos)
-    return _bloque_plugin_hooks_lineas(eventos, errs, warns, fuente, modo)
+    eventos, errs, warns, fuente, invalidos = _bloque_plugin_hooks_recorrer(plugin_root, datos)
+    return _bloque_plugin_hooks_lineas(eventos, errs, warns, fuente, modo, invalidos)
 
 
 def claude_config_dir():
@@ -1584,7 +1609,7 @@ def _journal(project, n_curadas=0):
                       + ("" if os.path.isdir(d) else " (ni existe `docs/knowledge/journal/`)"),
                       "comprueba que el hook `SessionEnd` está registrado (bloque Plugin de este informe) y que "
                       "`dev.json` no trae `sesion.journal: false`; la primera sesión cerrada con el plugin cargado "
-                      "escribe la entrada (`hooks/session-journal.sh` → `journal.py write`)")]
+                      "escribe la entrada (`hooks/run-hook.mjs session-journal.sh` → `journal.py write`)")]
     if not os.path.isdir(d):
         return [linea(INFO, "journal de sesión", "sin `docs/knowledge/journal/`",
                       "lo crea el hook `SessionEnd` al cerrar la primera sesión (opt-out: "
@@ -1745,7 +1770,7 @@ def _requiere_red(cap, entrada, backends_mod):
             and isinstance(entrada, dict) and bool(entrada.get("type")))
 
 
-# --8<-- sanear_detalle (funcion) — REPLICADO LITERAL en las CINCO copias declaradas del bloque `sanear_detalle` de agent-kits/shared/copias.json
+# --8<-- sanear_detalle (funcion) — REPLICADO LITERAL en las DOS copias declaradas del bloque `sanear_detalle` de agent-kits/shared/copias.json
 # Gap #93 (Minor, fix5): la clase [\x00-\x1f\x7f] dejaba pasar tres familias que TAMBIEN
 # falsifican una linea de log o invierten visualmente el texto de un mensaje/`causa`: los
 # controles C1 (\x80-\x9f, entre ellos CSI \x9b), los separadores Unicode de linea/parrafo
@@ -1827,7 +1852,7 @@ def _cfg_con_timeout_topado(cfg_adaptador, tope_ms=CAPACIDAD_TIMEOUT_MS_TOPE):
     gap 133 (fix3): `tope_ms` se protege con un suelo (`_CAPACIDAD_TOPE_MS_MINIMO`) ANTES de
     aplicarlo — antes, un `tope_ms=0` (posible si `bloque_capacidades` llegaba a pasarlo, o si un
     llamador directo lo hacía) se escribía tal cual en `health_cfg["timeout_ms"]`, y
-    `markdown_export._timeout_s()` trata `valor <= 0` como "no configurado" y cae SILENCIOSAMENTE
+    un adaptador que normaliza el timeout trata `valor <= 0` como "no configurado" y cae SILENCIOSAMENTE
     al default de 800 ms — el recorte de `/doctor` desaparecía sin aviso justo en el caso límite."""
     cfg = dict(cfg_adaptador or {})
     health_cfg = dict(cfg.get("health") or {})
@@ -1983,7 +2008,7 @@ def _linea_capacidad_backend_sonda(cap_id, tipo, cfg_adaptador, backends_mod, ba
     `config` propia), vía el contrato de adaptador (`health`/`verify`) — `cfg_adaptador` es
     EXACTAMENTE lo que `knowledge-sync.py` le pasaría (`decl.get("config")`, nunca la entrada
     entera), MÁS `_root` (gap 111: la raíz real del proyecto diagnosticado, para que un backend
-    que resuelva rutas relativas — p. ej. `export_dir` de markdown_export.py, gap 88 — no caiga
+    que resuelva rutas relativas — p. ej. un `dir` de salida, gap 88 — no caiga
     al CWD del proceso de `/doctor`). `None` si no aplica (sin `type` declarado) — el llamador
     cae entonces al texto genérico `doctor` de la propia capacidad. Nunca lanza."""
     if not tipo:
@@ -1995,8 +2020,15 @@ def _linea_capacidad_backend_sonda(cap_id, tipo, cfg_adaptador, backends_mod, ba
     try:
         adaptador = backends_mod.cargar_adaptador(tipo, [backends_dir])
     except backends_mod.AdaptadorNoDisponible as e:
-        return linea(AVISO, f"{cap_id} (backend)", f"adaptador `{tipo}` no disponible: {e}",
-                     "revisa el campo `type` en `taxonomy.json`, o instala/añade el adaptador correspondiente")
+        # intento 2 (gap 4): el `type` y el mensaje del cargador llevan texto de `taxonomy.json` (del
+        # proyecto): se sanean como el resto de /doctor (controles C0/C1, ESC/OSC, bidi). Gap 5: /doctor
+        # solo carga `backends/` del plugin; un adaptador de carpeta propia se comprueba con el sincronizador.
+        return linea(AVISO, f"{cap_id} (backend)",
+                     f"adaptador `{_sanear_detalle(tipo)}` no disponible: {_sanear_detalle(e)}",
+                     "revisa el campo `type` en `taxonomy.json`, o añade el adaptador del backend "
+                     "(guía: `skills/knowledge-services/references/add-backend.md`); /doctor solo mira "
+                     "`backends/` del plugin: si tu adaptador está fuera, compruébalo con "
+                     "`knowledge-sync.py --backends-dir … --check`")
     try:
         salud = adaptador.health(cfg_adaptador) or {}
     except Exception as e:           # noqa: BLE001 — una capacidad opcional rota no tumba /doctor
@@ -2042,6 +2074,11 @@ def _linea_capacidad(project, cap, backends_mod, backends_dir, tope_ms=CAPACIDAD
         if isinstance(entrada, _EntradaInvalida):                               # #179
             fichero, detalle = _config_error_parts(cap.get("config_path") or "?", entrada.detalle)
             return linea(ERROR, cap["id"], f"{fichero}: {detalle}", f"corrige `{fichero}`")
+    if estado == "retirada":
+        # Regla GENÉRICA: una capacidad retirada cuya config antigua sigue en el proyecto avisa (nunca ❌)
+        # con su propio texto y el arreglo que declara su `health` (p. ej. el exportador que la sustituye).
+        return linea(AVISO, cap["id"], _sanear_detalle(cap.get("doctor") or "capacidad retirada"),
+                     _sanear_detalle(salud.get("arreglo", "")))
     if not cap.get("enabled"):
         return linea(INFO, cap["id"], "desactivado", "opcional: sigue el `setup_step` del registro si quieres activarla")
     if backends_mod is not None:
@@ -2356,52 +2393,6 @@ def _indice_readme(project, n_curadas):
                   "`python3 scripts/lint_plugin.py` y `tests/test_knowledge_index.py` lo comprueban")]
 
 
-def _indice_fts5_desfasado_o_corrupto(path):
-    """El hash no cuadra: ¿desfasado (fichero abre bien) o corrupto (no abre / sin esquema)?"""
-    try:
-        import sqlite3
-        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-        try:
-            con.execute("SELECT valor FROM meta WHERE clave = 'hash'").fetchone()
-        finally:
-            con.close()
-        return linea(INFO, "índice de búsqueda (FTS5)", "desfasado respecto al corpus",
-                     "normal tras editar `docs/knowledge/`: se reconstruye solo en la próxima consulta")
-    except Exception:            # noqa: BLE001 — bytes basura, esquema viejo…
-        return linea(AVISO, "índice de búsqueda (FTS5)", "corrupto (no abre o no tiene el esquema)",
-                     "se reconstruye solo en la próxima consulta; si no, bórralo: `rm .claude/knowledge-index.sqlite` "
-                     "(es caché, no el almacén)")
-
-
-def _indice_fts5_leer(path, project, kf):
-    """Lectura efectiva de la caché ya confirmada FTS5-capaz."""
-    if not os.path.isfile(path):
-        return [linea(INFO, "índice de búsqueda (FTS5)", "sin `.claude/knowledge-index.sqlite`",
-                      "se construye en la primera consulta de `knowledge-find.py` (caché reconstruible, en .gitignore)")]
-    h = kf.hash_corpus(kf.ficheros_corpus(project))
-    entradas, estado = kf.leer_indice(path, h)
-    if entradas is not None:
-        return [linea(OK, "índice de búsqueda (FTS5)", f"válido · al día con el corpus ({len(entradas)} entrada(s))")]
-    return [_indice_fts5_desfasado_o_corrupto(path)]
-
-
-def _indice_fts5(project, kf):
-    """Caché de búsqueda: se LEE en `mode=ro`, nunca se construye aquí (solo lectura)."""
-    path = os.path.join(project, ".claude", "knowledge-index.sqlite")
-    if kf is None:
-        return [linea(INFO, "índice de búsqueda (FTS5)", "`knowledge-find.py` no está para comprobarlo",
-                      "instalación parcial: reinstala el plugin si quieres la búsqueda de memoria")]
-    try:
-        if not kf.fts5_disponible():
-            return [linea(AVISO, "índice de búsqueda (FTS5)", "`sqlite3` de este Python no trae FTS5",
-                          "las consultas de `knowledge-find.py` van en recorrido plano (mismos aciertos, más lentas); "
-                          "un Python con SQLite ≥ 3.9 compilado con FTS5 lo arregla")]
-        return _indice_fts5_leer(path, project, kf)
-    except Exception as e:           # noqa: BLE001
-        return [linea(INFO, "índice de búsqueda (FTS5)", f"no comprobable ({e.__class__.__name__})",
-                      "ejecuta `python3 agent-kits/shared/knowledge-find.py --limit 1 --json` y mira `indice`")]
-
-
 def _ledgers_cerrados(roadmap):
     """[(slug sin fecha, fecha de cierre)] de los `tasks.md` con `estado: completado`; la fecha es
     `actualizado:` del frontmatter (o la del nombre de la carpeta si falta)."""
@@ -2499,7 +2490,6 @@ def bloque_memoria(plugin_root, project, hoy=None):
         ls = [linea(OK, "memoria curada", f"{n} entrada(s): {por_tipo['adr']} ADR · {por_tipo['gotcha']} gotcha(s) · "
                                           f"{por_tipo['leccion']} lección(es) · estados: {det_estados}")]
     ls += _indice_readme(project, n)
-    ls += _indice_fts5(project, kf) if n else []
     ls += _journal(project, n) + _calibracion(project, hoy)
     return {"clave": "memoria", "titulo": "Memoria técnica (`docs/knowledge/`)", "lineas": ls}
 
@@ -2727,9 +2717,18 @@ def _automatizaciones_hooks(plugin_root, modo):
                                 "hooks/hooks.json: " + (err or "falta la raíz `hooks`"))]
     out = []
     for evento, grupos in datos["hooks"].items():
-        for g in grupos if isinstance(grupos, list) else []:
-            for h in (g.get("hooks", []) if isinstance(g, dict) else []):
-                if not (isinstance(h, dict) and h.get("type") == "command"):
+        if not isinstance(grupos, list):
+            out.append(_automatizacion("hook", evento, "hooks/hooks.json", alcance, fecha, "roto",
+                                       f"hooks/hooks.json [{evento}]: `{evento}` debe ser una lista de grupos"))
+            continue
+        for n, g in enumerate(grupos, 1):
+            handlers = _handlers_de_grupo(g)
+            if handlers is None:
+                out.append(_automatizacion("hook", f"{evento}:grupo {n}", "hooks/hooks.json", alcance, fecha,
+                                           "roto", _grupo_invalido(evento, n)))
+                continue
+            for h in handlers:
+                if h.get("type") != "command":
                     continue
                 args = h.get("args") if isinstance(h.get("args"), list) else []
                 cmd = " ".join([str(h.get("command", ""))] + [str(a) for a in args])

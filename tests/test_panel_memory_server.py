@@ -25,7 +25,7 @@ def memory_server(tmp_path, monkeypatch):
                 'operation': args.get('operation', 'search'), 'status': 'ok', 'complete': True,
                 'issues': [], 'entries': [], 'selected': None, 'related': None,
                 'budget': {'files': 0, 'bytes': 0, 'entries': 0}}
-    monkeypatch.setattr(service, '_load_memory', lambda: types.SimpleNamespace(
+    monkeypatch.setattr(service.D, '_load_memory', lambda: types.SimpleNamespace(
         query=query, valid_request=validator.valid_request), raising=False)
     data = {'counts': dict.fromkeys(('agents', 'skills', 'commands', 'tools', 'hooks'), 0),
             'agents': [], 'skills': [], 'commands': [], 'tools': [], 'hooks': [],
@@ -111,14 +111,14 @@ def test_wrong_capability_never_queries(memory_server):
 
 def test_reader_unavailable_degrades_opaquely(memory_server, monkeypatch):
     def absent():raise ImportError('PRIVATE_EXPLANATION')
-    monkeypatch.setattr(memory_server.test_service, '_load_memory', absent)
+    monkeypatch.setattr(memory_server.test_service.D, '_load_memory', absent)
     status, _, raw = send(memory_server, {'operation': 'search'})
     assert status == 200 and json.loads(raw)['status'] == 'unavailable'
     assert b'PRIVATE_EXPLANATION' not in raw and memory_server.test_calls == []
 
 
 def test_response_budget_never_sends_oversized_data(memory_server, monkeypatch):
-    monkeypatch.setattr(memory_server.test_service, '_load_memory',
+    monkeypatch.setattr(memory_server.test_service.D, '_load_memory',
                         lambda: types.SimpleNamespace(valid_request=lambda **kw: True,
                             query=lambda *a, **kw: {'oversized': 'x' * 70000}))
     status, _, raw = send(memory_server, {'operation': 'search'})
@@ -161,7 +161,7 @@ def test_real_shared_reader_runs_from_http_without_cache_or_writes(memory_server
     path.write_text(source, encoding='utf8')
     before = {p.relative_to(server.project).as_posix(): p.read_bytes()
               for p in server.project.rglob('*') if p.is_file()}
-    monkeypatch.setattr(server.test_service, '_load_memory',
+    monkeypatch.setattr(server.test_service.D, '_load_memory',
                         lambda: server.test_service._load_shared('knowledge-view.py'))
     payload = {'operation': operation}
     if operation == 'search': payload['text'] = 'storage'

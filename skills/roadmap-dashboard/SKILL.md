@@ -1,6 +1,6 @@
 ---
 name: roadmap-dashboard
-description: Escanea docs/roadmap/<fecha>-<slug>/ y calcula los datos de cartera de cada iniciativa (spec/evaluación/plan/tasks/testing) con estados, prioridad y presupuesto (coste €, esfuerzo, tokens), como dashboard.md para Confluence, informe real-vs-estimado y resumen JSON que consumen otros comandos. No genera HTML (la presentación es de plugin-panel) y no modifica los ficheros del roadmap. Úsala cuando el usuario diga "estado del roadmap", "cómo van las iniciativas", o desde los comandos /roadmap-status, /pm-backlog y /roadmap-metrics.
+description: Escanea docs/roadmap/<fecha>-<slug>/ y calcula los datos de cartera de cada iniciativa (spec/evaluación/plan/tasks/testing) con estados, prioridad y presupuesto (coste €, esfuerzo, tokens), como dashboard.md para Confluence, informe real-vs-estimado y resumen JSON que consumen otros comandos. No genera HTML (la presentación es de plugin-panel) y no modifica los ficheros del roadmap. Úsala cuando el usuario diga "estado del roadmap", "cómo van las iniciativas", o desde los comandos /roadmap-status (también con --metrics) y /pm-backlog.
 ---
 
 # Skill: roadmap-dashboard
@@ -14,20 +14,20 @@ a `dashboard.md` y exporta el panel (skill `plugin-panel`, dueña de la presenta
 
 - **Markdown** (`--md RUTA`): el mismo estado en tablas Markdown, pensado para **publicarse como
   página de Confluence** (lo espeja `confluence-publish`). Lleva la marca `generado <fecha/hora>`.
-- **Métricas real vs estimado** (`--metrics-md RUTA`): informe que compara, por iniciativa y en total, la **producción** (Tiempo IA ejec. + Supervisión), horas humanas y tokens **reales vs estimados** (de la fila TOTAL de cada `tasks.md`), con desviaciones. Incluye además la sección **Coste de proceso**: lo que costó *producir* los artefactos del ciclo (spec/eval/plan/tasks) según el bloque `generacion:` de su frontmatter (medido por `usage-meter`, kit shared) — separado del coste de implementación; artefactos sin bloque salen como "sin datos", nunca como 0. Lo usa `/roadmap-metrics`.
+- **Métricas real vs estimado** (`--metrics-md RUTA`): informe que compara, por iniciativa y en total, la **producción** (Tiempo IA ejec. + Supervisión), horas humanas y tokens **reales vs estimados** (de la fila TOTAL de cada `tasks.md`), con desviaciones. Incluye además la sección **Coste de proceso**: lo que costó *producir* los artefactos del ciclo (spec/eval/plan/tasks) según el bloque `generacion:` de su frontmatter (medido por `usage-meter`, kit shared) — separado del coste de implementación; artefactos sin bloque salen como "sin datos", nunca como 0. Lo usa `/roadmap-status --metrics`.
 - **JSON** (`--json`): lista de iniciativas con todos esos campos (incluye `progreso`: real/est parseado de `tasks.md`), para consumir desde otro comando.
 
 ## Cómo se ejecuta
 
-Localiza el script sin depender del scope (proyecto/usuario/plugin) — regla 5 de `docs/CONVENTIONS.md`:
+Localiza el script con el preámbulo de `agent-kits/shared/kit-resolution.md`:
 
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DASHKIT="${R:+$R/skills/roadmap-dashboard/scripts/build_dashboard.py}"
+R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DASHKIT="${R:+$R/skills/roadmap-dashboard/scripts/build_dashboard.py}"
 
 # Markdown (para Confluence) — lo usa /roadmap-status
 python3 "$DASHKIT" --root docs/roadmap --md docs/roadmap/dashboard.md
 
-# Informe real vs estimado (lo usa /roadmap-metrics)
+# Informe real vs estimado (lo usa /roadmap-status --metrics)
 python3 "$DASHKIT" --root docs/roadmap --metrics-md docs/roadmap/metrics.md
 
 # Resumen JSON (lo usa /pm-backlog)

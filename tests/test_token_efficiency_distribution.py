@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 
-def test_A1_delegation_transmits_read_rules_and_returns_findings():
+def test_delegation_transmits_read_rules_and_returns_findings():
     root = Path(__file__).resolve().parents[1]
     shared = root / 'agent-kits/shared'
     core = ' '.join((shared / 'read-discipline.md').read_text(encoding='utf-8').split()).casefold()

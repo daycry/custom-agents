@@ -2,6 +2,8 @@
 
 La consola operativa v3 usa un único servidor para proyectos registrados: sesiones/chat nativos, planes y kanban, notas, actividad y memoria. Lee [el recorrido para equipos](guides/dashboard.md) y [el contrato de arranque](../skills/plugin-panel/references/control-center.md). Esta página conserva el generador estático y su servidor informativo `build_panel.py`; el `--serve` de `/plugin-catalog` abre ahora `control_center.py`.
 
+La vista de un plan sondea cada dos segundos. La consola guarda la respuesta ya saneada de `plans/<id>` y `plans/<id>/tasks/<T-XX>` con la firma de su `tasks.md` (mtime, tamaño y hash del contenido): un sondeo sin cambios solo recalcula esa firma (lee el fichero para el hash) y no vuelve a proyectar el ledger; una respuesta solo se guarda si la firma sigue igual tras proyectar, y un error transitorio de lectura no se guarda. Un cambio, también una escritura atómica por renombrado con el mismo tamaño y mtime, invalida la entrada. Sin firma no se guarda nada. La caché está acotada a 128 respuestas y 4 MiB, y cada entrada caduca a los 60 s.
+
 
 [English](en/PLUGIN-PANEL.md) · **Español**
 
@@ -103,7 +105,11 @@ abrir. Si el fichero no coincide con su huella, las páginas muestran solo las t
 Las tres páginas leen el roadmap con proyecciones de **solo lectura** y no recalculan
 cifras que ya tengan dueño: `roadmap-dashboard` (`scan` + `vista_json`) da la cartera,
 `progress-report.py` el «N de M tareas» y `agent-kits/shared/ledger-view.py` lo que dice
-el ledger de cada tarea. `skills/plugin-panel/scripts/panel_data.py` solo las proyecta.
+el ledger de cada tarea. `skills/plugin-panel/scripts/panel_data.py` solo las proyecta y es
+también el dueño de la proyección pública: el saneador único (`_scrubbed`, `_scrub_memoria`,
+`_scrub_history`), los cuerpos acotados a 64 KiB, el progreso y las rutas de datos del panel servido,
+que usan igual el servidor, la copia exportada y la consola. `serve_panel.py` queda como transporte
+HTTP y revisión de plan.
 Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
 
 | Página | Qué muestra | API servida |
@@ -137,8 +143,8 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
 
 ### Campo `Cerrada` del ledger
 
-`- **Cerrada**: AAAA-MM-DD` es un campo opcional de cada tarea: la fecha real de cierre. Lo
-rellena el implementer al completar la tarea; `ledger-lint.py` exige fecha real (vacío, mal
+`- **Cerrada**: AAAA-MM-DD` es un campo opcional con la fecha real de cierre. `ledger-write.py`
+lo registra si `verdict limpio` o `reconcile` completan la tarea. `ledger-lint.py` exige fecha real (vacío, mal
 formada o imposible → incoherencia) y no anterior a `creado:` ni a la fila `| **Fecha** |`.
 `ledger-view.py` publica `cerrada` (válida) y `cerrada_invalida` (el texto), y el burndown
 solo usa la primera. `task-brief.py` no lo pasa al subagente. Como `Changelog`, es
@@ -183,10 +189,9 @@ fuente no trae se muestra «sin datos»; nunca se pinta como 0 ni se infiere de 
   (`pending`, `needs_changes`, `rejected`) y lo aprobado en `docs/knowledge/approved/`. Sin botones,
   formularios ni enlaces: aprobar y rechazar es solo de `knowledge-curator` (ADR-018).
 - **Publicado por backend** (sin red): por cada backend de `.claude/knowledge-services/taxonomy.json`,
-  entradas publicadas (`entries` del `manifest.json` del export de Kwipu; `entradas` de
-  `graphiti-manifest.json`) y fecha de la última publicación, que sale solo de `completado_en` de la
-  outbox. Si la fuente no la trae, «sin datos». Un `.pending.json` se dice «publicación interrumpida»;
-  un backend ausente, «no configurado», sin enlace; sin `ui_url` declarado, «interfaz: no declarada».
+  la fecha de la última publicación, que sale solo de `completado_en` de la outbox del backend.
+  Si la fuente no la trae, «sin datos» (el panel no lee manifiestos de ningún adaptador, así que no
+  cuenta entradas); un backend declarado se lista tal cual y sin `ui_url` declarado, «interfaz: no declarada».
   Nunca llama a `health` ni abre una conexión.
 - **Journal**: como mucho 2 sesiones (la selección pública `journal.select_entries`) con `objetivo`,
   `punto_actual`, `siguientes_pasos`, `bloqueos` y `descartados`, redactadas y etiquetadas «citas, no

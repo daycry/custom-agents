@@ -107,7 +107,7 @@ def test_opencode_skill_examples_match_observed_native_tool_contract():
 
 
 @pytest.mark.parametrize("runtime", ["Codex", "OpenCode"])
-def test_review_b23_b2_curator_keeps_service_decisions_without_direct_edit_permissions(runtime):
+def test_curator_keeps_service_decisions_without_direct_edit_permissions(runtime):
     frontmatter = "description: Curator\ntools: Read, Glob, Grep, Bash"
     body = "Curator ejecuta knowledge-curation.py apply y recover.\n"
     rendered = (MOD.codex_agente if runtime == "Codex" else MOD.opencode_agente)("knowledge-curator", frontmatter, body)
@@ -177,6 +177,62 @@ def test_obsolete_generated_exports_are_removed_without_touching_unowned_files(t
     assert MOD.escribir(str(tmp_path), plan, quiet=True) == 0
     assert not own.exists() and user.read_text(encoding='utf8') == 'name = "consumer"\n'
     assert MOD.comprobar(str(tmp_path), plan) == 0
+
+
+def test_retired_opencode_command_is_reported_and_removed_only_with_matching_marker(tmp_path, capsys):
+    folder = tmp_path / "interop/opencode/commands"
+    folder.mkdir(parents=True)
+    retired = folder / "retired-demo.md"
+    marker = MOD.cabecera("html", "commands/retired-demo.md")
+    retired.write_text("---\ndescription: Old command\n---\n\n" + marker, encoding="utf-8")
+    foreign = folder / "local.md"
+    foreign.write_text(marker, encoding="utf-8")
+
+    assert MOD.comprobar(str(tmp_path), {}) == 1
+    assert "OBSOLETO      interop/opencode/commands/retired-demo.md" in capsys.readouterr().out
+    assert MOD.escribir(str(tmp_path), {}, quiet=True) == 0
+    assert not retired.exists()
+    assert foreign.read_text(encoding="utf-8") == marker
+    assert MOD.comprobar(str(tmp_path), {}) == 0
+
+
+def _enlazar(tipo, destino, enlace):
+    """Crea el enlace o salta con motivo (Windows sin privilegio de symlink).
+
+    Un directorio padre enlazado se prueba en Windows con una junction, que no pide privilegio."""
+    try:
+        if tipo == "hardlink":
+            os.link(destino, enlace)
+        elif tipo == "padre" and os.name == "nt":
+            import _winapi
+            _winapi.CreateJunction(str(destino), str(enlace))
+        else:
+            os.symlink(destino, enlace, target_is_directory=(tipo == "padre"))
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip("el sistema no permite crear el enlace (%s): se confirma en Linux" % exc)
+
+
+@pytest.mark.parametrize("tipo", ["symlink", "padre", "hardlink"])
+def test_check_rechaza_destino_enlazado_como_la_escritura(tmp_path, capsys, tipo):
+    """`--check` aplica `_regular_export_path` igual que `escribir`: un export con el contenido
+    correcto pero enlazado (él o un ancestro) no está al día (auditoria-astra T-07, hallazgo 22)."""
+    rel = "interop/codex/agents/custom-agents-demo.toml"
+    contenido = "export al dia\n"
+    raiz = tmp_path / "repo"
+    fuera = tmp_path / "fuera"
+    (fuera / "agents").mkdir(parents=True)
+    (fuera / "agents" / "custom-agents-demo.toml").write_text(contenido, encoding="utf8")
+    if tipo == "padre":
+        (raiz / "interop/codex").mkdir(parents=True)
+        _enlazar(tipo, fuera / "agents", raiz / "interop/codex/agents")
+    else:
+        (raiz / "interop/codex/agents").mkdir(parents=True)
+        _enlazar(tipo, fuera / "agents" / "custom-agents-demo.toml", raiz / rel)
+    assert MOD.leer(str(raiz / rel)) == contenido       # el contenido, por sí solo, «está al día»
+    assert MOD.comprobar(str(raiz), {rel: contenido}) == 1
+    salida = capsys.readouterr().out
+    assert "NO REGULAR    %s" % rel in salida, salida
+    assert "al día" not in salida
 
 
 @pytest.mark.parametrize('quote', ['', '"'])
@@ -411,8 +467,9 @@ def test_codex_hooks_solo_eventos_que_dispara():
     desconocidos = set(h) - CODEX_EVENTOS_OK
     assert not desconocidos, "eventos que Codex no conoce: %s" % desconocidos
     assert h["PostToolUse"][0]["matcher"] == "^apply_patch$"
-    assert len(h["PostToolUse"][0]["hooks"]) == 2
-    assert h["PostToolUse"][0]["hooks"][1]["command"].endswith('ledger-post.py --runtime=codex')
+    # plugin-audit-2 T-24: un solo launcher por edición (`post-edit`), también en Codex.
+    assert len(h["PostToolUse"][0]["hooks"]) == 1
+    assert h["PostToolUse"][0]["hooks"][0]["command"].endswith('post-edit --runtime=codex')
     for grupo in h.get("SessionStart", []):
         assert "compact" in grupo.get("matcher", "")
 
@@ -657,6 +714,25 @@ def _tests():
             and not inspect.signature(v).parameters]
 
 
+def _rutas_de_skill(texto):
+    return set(re.findall(r"skills/[a-z0-9-]+/SKILL\.md", texto))
+
+
+@pytest.mark.parametrize("agente", ["implementer", "qa"])
+def test_los_agentes_generados_conservan_la_ruta_skill_md_de_cada_skill(agente):
+    """T-02 fix1 (gap 9): el cuerpo de `implementer` y `qa` da la ruta `skills/<x>/SKILL.md` como vía que no
+    depende de la herramienta `Skill`; la traducción a Codex y OpenCode no puede perderla."""
+    fuente = open(os.path.join(ROOT, "agents", agente + ".md"), encoding="utf-8").read()
+    rutas = _rutas_de_skill(fuente)
+    assert rutas, f"agents/{agente}.md ya no da ninguna ruta skills/<x>/SKILL.md"
+    for generado in (f"interop/codex/agents/custom-agents-{agente}.toml",
+                     f"interop/opencode/agents/custom-agents-{agente}.md"):
+        texto = open(os.path.join(ROOT, generado), encoding="utf-8").read()
+        assert rutas <= _rutas_de_skill(texto), (generado, sorted(rutas - _rutas_de_skill(texto)))
+    # el detector no es decorativo: sin la ruta, el conjunto deja de incluirla
+    assert not rutas <= _rutas_de_skill(fuente.replace("SKILL.md", "SKILL"))
+
+
 if __name__ == "__main__":
     fallos = 0
     for nombre, fn in _tests():
@@ -668,3 +744,171 @@ if __name__ == "__main__":
             print("FAIL %s\n     %s" % (nombre, e))
     print("\ntest_export_interop: %d casos · %d fallo(s)" % (len(_tests()), fallos))
     sys.exit(1 if fallos else 0)
+
+
+# --- plugin-audit-2 T-21: la cabecera «ORQUESTA agentes» solo en comandos que despachan un rol ---
+DESPACHAN = {"dev-cycle", "pm-cycle", "retro", "knowledge-category-check", "spec-drift"}
+
+
+def _comandos_exportados():
+    gen = MOD.generar(ROOT)
+    nombres = sorted(n for n, _, _ in MOD.piezas(ROOT, "commands"))
+    return gen, nombres, {
+        "opencode": {n: gen["interop/opencode/commands/%s.md" % n] for n in nombres},
+        "codex": {n: gen["interop/codex/command-skills/custom-agents-%s/references/command.md" % n]
+                  for n in nombres},
+    }
+
+
+def test_cabecera_orquesta_solo_en_los_comandos_que_despachan_un_agente():
+    _, nombres, por_runtime = _comandos_exportados()
+    assert DESPACHAN <= set(nombres)
+    for runtime, textos in por_runtime.items():
+        con = {n for n, t in textos.items() if "ORQUESTA agentes" in t}
+        assert con == DESPACHAN, (runtime, sorted(con))
+        for n, t in textos.items():
+            assert "Adaptación a" in t and "Las skills se invocan" in t, (runtime, n)
+
+
+def test_cabecera_orquesta_conserva_la_misma_lista_de_roles():
+    _, _, por_runtime = _comandos_exportados()
+    for runtime, textos in por_runtime.items():
+        mapa = MOD.delegaciones(runtime)
+        for n in DESPACHAN:
+            assert mapa in textos[n], (runtime, n)
+        for n, t in textos.items():
+            if n not in DESPACHAN:
+                assert "los roles propios se resuelven con este mapa" not in t, (runtime, n)
+
+
+def test_cabecera_orquesta_detecta_el_despacho_en_el_cuerpo():
+    assert MOD.despacha_agentes("Invoca al `planner` con el objetivo.\n")
+    assert MOD.despacha_agentes("Usa el agente `reviewer` por lente.\n")
+
+
+@pytest.mark.parametrize("cuerpo", [
+    "Verifica cada spec con un subagente de contexto fresco.",
+    "Usa los agentes `planner` y `implementer`.",
+    "Llama al `planner`.",
+    "Pasa el brief a `implementer`.",
+    "Despacha cada lente al `reviewer`.",
+    "Handoff a `qa`.",
+    "Ejecuta subagentes en paralelo.",
+    "Lanza subagentes por lotes.",
+    "Delega en `reviewer`.",
+])
+def test_cabecera_orquesta_reconoce_redacciones_de_despacho(cuerpo):
+    assert MOD.despacha_agentes(cuerpo)
+
+
+def test_cabecera_orquesta_ignora_descripciones_de_roles():
+    comandos = {n: cuerpo for n, _, cuerpo in MOD.piezas(ROOT, "commands")}
+    for nombre in ("setup", "roadmap-status"):
+        assert not MOD.despacha_agentes(comandos[nombre]), nombre
+    assert not MOD.despacha_agentes("`planner` estima. Consulta con el usuario.")
+    assert MOD.despacha_agentes("Entrega candidatos y SHA a `knowledge-curator` mediante el proceso.\n")
+    assert not MOD.despacha_agentes("Mientras `/pm-cycle` y `planner` estiman, esto mide.\n")
+    assert not MOD.despacha_agentes("`lite` despacha cada tarea en secuencia, sin paralelismo, al `implementer` nativo.\n")
+    assert not MOD.despacha_agentes("Sin roles: solo lee el roadmap.\n")
+
+
+@pytest.mark.parametrize("cuerpo,esperado", [
+    ("Esta vía no usa subagentes.", False),
+    ("Sin subagentes en paralelo: todo en el hilo principal.", False),
+    ("Si el gate pasa a verde, informa a `qa` del resultado.", False),
+    ("El comando se llama igual que el agente `planner`.", False),
+    ("```\nsubagent_type: reviewer\n```", False),
+    ("¿Despacho al `reviewer` ahora?", True),
+    ("Compara con `subagentes: true` en dev.json.", False),
+    ("Cuando pasa la puerta, el ledger de `implementer` queda marcado.", False),
+    ("Crea la fila del `planner` en la tabla.", False),
+    ("Usa el formato de los agentes `planner` y `qa`.", False),
+    ("Pasa a la fase de verificación con `qa`.", False),
+    ("Continúa delegando al `planner`.", True),
+    ("Continúa invocándolo.", True),
+    ("No invoca a `planner`, pero llama al `reviewer`.", True),
+    ("No se despacha al `reviewer`.", False),
+    ("Sin embargo, invoca a `planner`.", True),
+    ("~~~md\n```python\nDespacha a `reviewer`.\n~~~", False),
+    ("¿Cada tarea implementada por un subagente de contexto fresco (más calidad por tarea, más tokens)?", False),
+])
+def test_distingue_despachos_de_descripciones_y_negaciones(cuerpo, esperado):
+    assert MOD.despacha_agentes(cuerpo) is esperado
+
+
+@pytest.mark.parametrize("cuerpo,esperado", [
+    ("Despacha las lentes al agente `reviewer`.", True),
+    ("Lentes despachadas al agente `reviewer`.", True),
+    ("Invoca el agente `planner`.", True),
+    ("Lanza el agente `qa`.", True),
+    ("Delega la tarea en el `planner`.", True),
+    ("Despacha a cada `reviewer`.", True),
+    ("Nunca bloquea: despacha al `qa`.", True),
+    ("Nunca invoca al `qa`.", False),
+    ("No hace falta: despacha al `reviewer` solo si hay diff.", False),
+    ("Sin delegar en el `planner`.", False),
+    ("El formato de los agentes `planner` y `qa`.", False),
+    ("```\nDespacha al agente `reviewer`.\n```", False),
+    ("Pasa a la fase de `qa`.", False),
+    ("Pasa a `qa` verde.", False),
+    ("Lanza un aviso a `qa`.", False),
+])
+def test_recupera_despachos_sin_avisos_ni_descripciones(cuerpo, esperado):
+    assert MOD.despacha_agentes(cuerpo) is esperado
+
+
+def test_los_15_comandos_conservan_el_conjunto_despachan():
+    _, nombres, por_runtime = _comandos_exportados()
+    assert len(nombres) == 14   # el informe de métricas es ahora el modo --metrics de /roadmap-status
+    for textos in por_runtime.values():
+        assert {n for n, t in textos.items() if "ORQUESTA agentes" in t} == DESPACHAN
+
+
+def test_check_sanea_el_nombre_obsoleto_simulado(tmp_path, capsys, monkeypatch):
+    nombre = "interop/opencode/commands/uno\nDOS\r\x1b[31m\x00\x07\x85\x9b\u202e\u2066\u2028.md"
+    monkeypatch.setattr(MOD, "obsoletos", lambda _root, _plan: [nombre])
+    assert MOD.comprobar(tmp_path, {}) == 1
+    salida = capsys.readouterr().out
+    obsoleto = salida.splitlines()[0]
+    assert obsoleto.startswith("OBSOLETO") and "uno" in obsoleto and "DOS" in obsoleto and obsoleto.endswith(".md")
+    assert not any(control in salida for control in "\r\x1b\x00\x07\x85\x9b\u202e\u2066\u2028")
+
+
+def test_codex_async_prompt_is_not_propagated_without_m_d():
+    """plugin-audit-2 T-24: Codex solo marca `async` donde ya lo hacía el exportador (el grupo de actividad);
+    ninguna suite demuestra que Codex honre `async` en `UserPromptSubmit`, así que no se propaga sin M-D."""
+    hooks = json.loads(MOD.codex_hooks_json(ROOT))["hooks"]
+    asincronos = [(evento, h["command"]) for evento, grupos in hooks.items() for g in grupos for h in g["hooks"]
+                  if h.get("async")]
+    assert asincronos and all(c.endswith(" agent-activity --runtime=codex") for _, c in asincronos)
+    assert [h.get("async") for g in hooks["UserPromptSubmit"] for h in g["hooks"]] == [None]
+    assert json.loads(leer("interop/codex/hooks.json"))["hooks"] == hooks
+
+
+def test_estado_de_export_acepta_un_marcador_de_la_nube_como_el_escritor(tmp_path, monkeypatch):
+    """auditoria-astra T-07, revisión intento 1, Minor 1: un export que OneDrive deja solo en la nube es un reparse
+    point con la etiqueta CLOUD (0x9000001A). El escritor (`local-read._redirected`) lo acepta como fichero, así
+    que `--check` no puede declararlo irregular y bloquear el release; un reparse de otro tipo sí lo es."""
+    f = tmp_path / "interop" / "a.md"
+    f.parent.mkdir()
+    f.write_text("x", encoding="utf-8")
+    real = os.lstat
+
+    class Info:
+        def __init__(self, base, tag):
+            self._b, self.st_file_attributes, self.st_reparse_tag = base, 0x400, tag
+
+        def __getattr__(self, name):
+            return getattr(self._b, name)
+
+    for tag, esperado in ((0x9000001A, "regular"), (0xA000000C, "irregular")):
+        monkeypatch.setattr(MOD.os, "lstat", lambda p, _t=tag: Info(real(p), _t) if str(p) == str(f) else real(p))
+        assert MOD._export_path_state(str(tmp_path), str(f)) == esperado, hex(tag)
+
+
+def test_estado_de_export_un_componente_que_no_es_directorio_es_irregular(tmp_path):
+    """auditoria-astra T-07, revisión intento 1, Minor 2: solo «no existe» es `ausente`; un componente intermedio
+    que es un fichero (ENOTDIR) es `irregular`, igual que lo trata el escritor (`unsafe_state`)."""
+    (tmp_path / "interop").write_text("no soy un directorio", encoding="utf-8")
+    assert MOD._export_path_state(str(tmp_path), str(tmp_path / "interop" / "a.md")) == "irregular"
+    assert MOD._export_path_state(str(tmp_path), str(tmp_path / "otro" / "a.md")) == "ausente"

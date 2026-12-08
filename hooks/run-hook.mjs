@@ -1,7 +1,7 @@
 // Shared launcher for Claude Code, Codex and OpenCode. No shell interprets the payload.
 import { spawn, spawnSync } from 'node:child_process';
-import { constants, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync } from 'node:fs';
-import { dirname, delimiter, join, resolve, relative, isAbsolute, sep } from 'node:path';
+import { accessSync, constants, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
+import { basename, dirname, delimiter, join, resolve, relative, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // child-budget:start — child budget per hook; tests/hook-budget.test.mjs evaluates this block.
@@ -25,11 +25,24 @@ function childBudgetMs(hook, runtime, env) {
   if (hook === 'native-guardrail') return 4500;
   if (hook === 'agent-activity') return 2000;
   if (hook !== 'session-journal.sh') return 20000;
+  // fix16 (gap 22): OpenCode no impone plazo al hook de captura (su catalogo declara 20 s): 8 s de presupuesto del producto (con 12 bucles de CPU la captura
+  // real tardaba 2,96-3,32 s y se perdia a los 2,2 s). Codex y los plazos del anfitrion (800 ms de SessionEnd de Claude Code, 4.500 ms del guard) no se tocan.
+  if (runtime === '--runtime=opencode') return 8000;
   if (runtime !== '--runtime=claude') return 2200;
   const budget = Math.min(sessionEndBudgetMs(env), SESSION_END_HOOK_TIMEOUT_MS);
   return Math.max(SESSION_END_CHILD_MS, budget - LAUNCHER_MARGIN_MS);
 }
+
+// fix17 (gap 20): la confirmacion de la limpieza de los hooks informativos de OpenCode (que no impone plazo) toma lo que queda de la ventana de 20 s del catalogo del adaptador, que corre
+// desde que lanza este launcher (`performance.now()` cuenta desde el arranque del proceso): arranque + captura (8 s) + confirmacion caben en 20 s POR CONSTRUCCION, con un tope de 10 s y un
+// minimo de 250 ms. El guard y los demas runtimes conservan 500 ms: su plazo lo impone el anfitrion.
+const OPENCODE_CATALOG_MS = 20000;
+function cleanupConfirmationMs(runtime, guard, uptimeMs) {
+  if (runtime !== '--runtime=opencode' || guard) return 500;
+  return Math.max(250, Math.min(10000, OPENCODE_CATALOG_MS - 1000 - uptimeMs));
+}
 // child-budget:end
+const START_FAILED = Symbol('start-failed');   // launch(): the interpreter never started (T-09)
 const JOB_EMPTY = 1 << 24;   // hooks/runtime-supervisor.py JOB_EMPTY (H-29): the job holds no other process
 
 // activity-optin:start — agent-activity shortcut (panel-redesign T-46, design O5). Without
@@ -100,22 +113,55 @@ function guardNeedsPython(payload, runtime, path) {
 }
 // native-prefilter:end
 
-function readGuardInput(deadline) {
+// Over GUARD_INPUT_MAX the role key is looked for in the WHOLE stream, with no size bound (T-06 fix8, gap 5): the key order
+// of a runtime payload is not a contract, so `agent_type`/`agent` may come after `tool_input`. Constant memory: the launcher
+// keeps only the first GUARD_INPUT_MAX + 1 bytes for the child plus a sliding window of the last GUARD_WINDOW bytes, so a key
+// split across two reads is still found. Same pattern and same identity policy as `protectedRoleOf`.
+const GUARD_WINDOW = 1024;   // longer than any match: key + 64 blanks + `:` + 64 blanks + up to 256 escaped characters + quotes
+
+function makeRoleScanner(name) {
+  const key = name === 'opencode' ? 'agent' : 'agent_type';
+  let roles = null, ids = null, tail = '', found = null;
+  try {
+    const mapping = JSON.parse(readFileSync(join(root, 'agent-kits', 'shared', 'native-roles.json'), 'utf8'));
+    roles = mapping?.runtimes?.[name]; ids = nativeProtectedIDs(mapping, name);
+  } catch { /* unreadable map: no role can be named */ }
+  const pattern = new RegExp('"' + key + '"[ \\t\\n\\r]{0,64}:[ \\t\\n\\r]{0,64}("(?:[^"\\\\\\r\\n]|\\\\.){0,256}")', 'g');
+  return {
+    feed(chunk) {
+      if (found || !ids || !roles) return;
+      try {
+        const text = tail + chunk.toString('latin1');
+        tail = text.slice(-GUARD_WINDOW);
+        for (const match of text.matchAll(pattern)) {
+          let identity;
+          try { identity = JSON.parse(match[1]); } catch { continue; }
+          const role = PROTECTED_GUARD_ROLES.find(r => typeof identity === 'string' && ids.has(identity) && roles[r] === identity) ?? null;
+          if (role) { found = role; return; }
+        }
+      } catch { /* a scanning failure leaves normal permissions, as before */ }
+    },
+    get role() { return found; },
+  };
+}
+
+function readGuardInput(deadline, scanner) {
   return new Promise(resolve => {
-    const chunks = [];
-    let size = 0, finished = false;
+    const head = [];
+    let kept = 0, total = 0, finished = false;
     const finish = available => {
       if (finished) return;
       finished = true; clearTimeout(timer);
       process.stdin.off('data', data); process.stdin.off('end', end); process.stdin.off('error', error);
-      // Drain oversized input without retaining it or keeping the launcher alive after its child.
+      // Drain anything still arriving without retaining it or keeping the launcher alive after its child.
       process.stdin.resume(); process.stdin.unref?.();
-      resolve({available, raw: Buffer.concat(chunks, size)});
+      resolve({available, raw: Buffer.concat(head, kept), total});
     };
     const data = chunk => {
-      const part = chunk.subarray(0, GUARD_INPUT_MAX + 1 - size);
-      chunks.push(part); size += part.length;
-      if (size > GUARD_INPUT_MAX) finish(true);
+      total += chunk.length;
+      scanner.feed(chunk);
+      const part = chunk.subarray(0, Math.max(0, GUARD_INPUT_MAX + 1 - kept));
+      if (part.length) { head.push(part); kept += part.length; }
     };
     const end = () => finish(true), error = () => finish(false);
     const timer = setTimeout(() => finish(false), Math.max(0, deadline - performance.now()));
@@ -124,15 +170,19 @@ function readGuardInput(deadline) {
   });
 }
 
-const fs = { constants, closeSync, fstatSync, openSync, readSync };
+const fs = { constants, closeSync, fstatSync, openSync, readSync, statSync };
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(here);
 const known = new Set(['session-journal.sh', 'user-prompt-capture.sh', 'session-context.sh',
   'subagent-progress.sh', 'mark-docs-pending.sh', 'ledger-lint-warn.sh', 'progress-line.sh', 'ledger-post.py',
-  'implementer-guardrail.sh', 'architect-guardrail.sh', 'native-guardrail', 'agent-activity']);
+  'implementer-guardrail.sh', 'architect-guardrail.sh', 'native-guardrail', 'agent-activity', 'post-edit']);
 const hook = process.argv[2];
 const runtime = process.argv[3] || '--runtime=claude';
 const activity = hook === 'agent-activity';
+// plugin-audit-2 T-24 (4.8): `post-edit` is the single registered edit handler. It marks documentation inside this
+// launcher and starts `ledger-post.py` only for a roadmap `tasks.md`; the two separate targets stay for OpenCode.
+const postEdit = hook === 'post-edit';
+const ledgerHook = hook === 'ledger-post.py' || postEdit;
 const warn = message => { if (!activity) process.stderr.write(`custom-agents hooks: ${message}\n`); };
 const windows = process.platform === 'win32';
 // NoDefaultCurrentDirectoryInExePath: hook children never resolve commands from the project cwd (Windows).
@@ -142,11 +192,42 @@ const guardMessage = 'custom-agents: role guard unavailable; normal permissions 
 const guardDiagnostics = new Set(['input-unrecognized', 'role-map-unavailable', 'guardrails-disabled',
   'branch-unavailable', 'evaluator-unavailable', 'input-too-large', 'input-invalid-json', 'input-unavailable']);
 let guardEmitted = false;
+let guardRole = null;   // protected role of the payload (ADR-023), known as soon as the input is captured
 
-function emitGuard(result) {
+// Fail closed for the protected role (T-06 fix6, point 1): when the evaluator cannot decide (deadline, input over
+// 64 KiB, error, missing interpreter) the launcher DENIES for `implementer`/`architect` and keeps `continue` for
+// every other identity. The role comes from the complete payload or, over 64 KiB, from an identity key found by one
+// bounded regex scan of the whole stream (no JSON parse of it; a quoted value cannot forge the key because JSON
+// escapes its quotes, and a nested repeat of the key can only make the guard stricter).
+function protectedRoleOf(raw, runtime) {
+  try {
+    const name = runtime.slice('--runtime='.length), key = name === 'opencode' ? 'agent' : 'agent_type';
+    const mapping = JSON.parse(readFileSync(join(root, 'agent-kits', 'shared', 'native-roles.json'), 'utf8'));
+    const roles = mapping?.runtimes?.[name], ids = nativeProtectedIDs(mapping, name);
+    if (!roles || !ids || !raw || !raw.length) return null;
+    const text = new TextDecoder('utf-8').decode(raw);
+    const roleOf = identity => PROTECTED_GUARD_ROLES.find(role => typeof identity === 'string' && ids.has(identity) && roles[role] === identity) ?? null;
+    if (raw.length <= GUARD_INPUT_MAX) {
+      try { return roleOf(JSON.parse(text)?.[key]); } catch { /* truncated or invalid: scan below */ }
+    }
+    const pattern = new RegExp('"' + key + '"[ \\t\\n\\r]{0,64}:[ \\t\\n\\r]{0,64}("(?:[^"\\\\\\r\\n]|\\\\.){0,256}")', 'g');
+    for (const found of text.matchAll(pattern)) {
+      let identity;
+      try { identity = JSON.parse(found[1]); } catch { continue; }
+      const role = roleOf(identity);
+      if (role) return role;
+    }
+    return null;
+  } catch { return null; }
+}
+
+function emitGuard(result, why = 'guard-unavailable') {
   if (guardEmitted) return;
   guardEmitted = true;
-  const value = result || { decision: 'continue', role: null, reason: null, diagnostic: 'guard-unavailable' };
+  const value = result || (guardRole
+    ? { decision: 'deny', role: guardRole, diagnostic: null,
+        reason: `custom-agents: the ${guardRole} role guard could not decide (${why}), so the call is denied — retry with a smaller payload (split the command, or the file content, into several shorter operations); the user can run it by hand.` }
+    : { decision: 'continue', role: null, reason: null, diagnostic: 'guard-unavailable' });
   if (runtime === '--runtime=opencode') {
     process.stdout.write(JSON.stringify(value) + '\n');
     return;
@@ -179,28 +260,111 @@ function absolutePathEntry(dir) {
   return windows ? /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(dir) : isAbsolute(dir);
 }
 
-function candidates(names) {
-  return (env.PATH || env.Path || '').split(delimiter).map(dir => dir.trim().replace(/^"|"$/g, ''))
-    .filter(dir => dir && absolutePathEntry(dir)).flatMap(dir =>
-    names.map(name => join(dir, name))).filter(path =>
-      existsSync(path) && (!windows || !/[/\\](WindowsApps|System32)[/\\]/i.test(path)));
+// T-09 (auditoria-astra): a candidate must be a regular file; on POSIX the user also needs its execute
+// bit (Windows has none), and on Windows a stale venv redirector is skipped. A directory, a `python3`
+// without `x` or a venv whose base Python is gone no longer eclipses a valid interpreter later in PATH.
+// T-09 fix2: only «does not exist» rejects; any other stat error on Windows (EACCES, EPERM, …) leaves the
+// decision to spawn, whose start failure is retried. The venv check applies to Python candidates only.
+function startable(path) {
+  try {
+    if (!statSync(path).isFile()) return false;
+  } catch (error) { return windows && !VENV_ABSENT.has(error.code); }
+  try {
+    if (!windows) accessSync(path, constants.X_OK);
+  } catch { return false; }
+  return !windows || !/^python/i.test(basename(path)) || !staleVenv(path);
 }
 
-function python() {
-  const override = env.CUSTOM_AGENTS_PYTHON;
-  if (override) return { command: override, args: [] };
-  const found = candidates(windows ? ['python3.exe', 'python.exe'] : ['python3', 'python'])[0];
-  if (found) return { command: found, args: [] };
-  if (windows) {
-    const launcher = candidates(['py.exe'])[0];
-    if (launcher) {
-      const result = spawnSync(launcher, ['-3', '-c', 'import sys;print(sys.executable)'],
-        { encoding: 'utf8', timeout: 500, windowsHide: true });
-      const executable = result.stdout?.trim();
-      if (result.status === 0 && executable && existsSync(executable)) return { command: executable, args: [] };
+// venv-check:start — stale Windows venv detection; tests/hook-runtime.test.mjs evaluates this block with an
+// injected `fs` and path functions.
+// T-09 fix1: a Windows venv `python.exe` is a redirector to the `home` of its pyvenv.cfg (next to it or one
+// level up, the first found). With that interpreter gone it starts, prints «No Python at …» and exits 103,
+// so the start-failure retry cannot see it, and retrying on a 103 would re-run a hook that really failed
+// with that code (and lose the stdin it consumed). Reading the cfg before spawning decides without running
+// anything.
+// T-09 fix2: it is only an optimisation, so it fails open and its synchronous work is bounded: one read of
+// at most 64 KiB, a linear parse, and at most two stats, only of a local drive path. The candidate is
+// dropped only when the base interpreter is certainly gone (ENOENT/ENOTDIR for both names); an unreadable
+// or oversized cfg, a cfg without `home`, a UNC, device or relative `home`, or any other error (App
+// Execution Aliases give EACCES) keeps it.
+const VENV_CFG_MAX = 65536;
+const VENV_ABSENT = new Set(['ENOENT', 'ENOTDIR']);
+
+// CPython's rule: the first `key = value` line whose key, trimmed and case-folded, is `home`.
+function venvHome(text) {
+  for (const line of text.split('\n')) {
+    const equal = line.indexOf('=');
+    if (equal >= 0 && line.slice(0, equal).trim().toLowerCase() === 'home') return line.slice(equal + 1).trim();
+  }
+  return '';
+}
+
+// The cfg text; null when it does not exist (try the next location); undefined when it cannot be used.
+function venvConfig(path) {
+  let fd;
+  try { fd = fs.openSync(path, 'r'); }
+  catch (error) { return VENV_ABSENT.has(error.code) ? null : undefined; }
+  try {
+    if (!fs.fstatSync(fd).isFile()) return undefined;
+    const buffer = Buffer.alloc(VENV_CFG_MAX + 1);
+    let size = 0;
+    for (let read; size < buffer.length && (read = fs.readSync(fd, buffer, size, buffer.length - size, size)); ) size += read;
+    return size > VENV_CFG_MAX ? undefined : buffer.toString('utf8', 0, size);
+  } catch { return undefined; }
+  finally { try { fs.closeSync(fd); } catch { /* Best effort. */ } }
+}
+
+function staleVenv(path) {
+  for (const cfg of [join(dirname(path), 'pyvenv.cfg'), join(dirname(dirname(path)), 'pyvenv.cfg')]) {
+    const text = venvConfig(cfg);
+    if (text === null) continue;
+    if (text === undefined) return false;
+    const home = venvHome(text);
+    if (!/^[A-Za-z]:[\\/]/.test(home)) return false;
+    return [basename(path), 'python.exe'].every(name => {
+      try { fs.statSync(join(home, name)); return false; }
+      catch (error) { return VENV_ABSENT.has(error.code); }
+    });
+  }
+  return false;
+}
+// venv-check:end
+
+// Lazy: the usual case stops at the first PATH entry that holds the program. With a deadline, the scan
+// stops once it is spent (T-09 fix2): skipped candidates cannot hold the hook past its budget.
+function* candidates(names, deadline = Infinity) {
+  for (const raw of (env.PATH || env.Path || '').split(delimiter)) {
+    if (performance.now() >= deadline) return;
+    const dir = raw.trim().replace(/^"|"$/g, '');
+    if (!dir || !absolutePathEntry(dir)) continue;
+    for (const name of names) {
+      const path = join(dir, name);
+      if ((!windows || !/[/\\](WindowsApps|System32)[/\\]/i.test(path)) && startable(path)) yield path;
     }
   }
-  return null;
+}
+
+function first(iterable) {
+  for (const value of iterable) return value;
+  return undefined;
+}
+
+// Interpreters in preference order. An explicit CUSTOM_AGENTS_PYTHON is the only one tried; otherwise
+// main() moves on to the next one when a candidate fails to start (T-09). The `py.exe` query (Windows
+// fallback) is bounded by what is left of the hook deadline.
+function* interpreters(override, deadline) {
+  if (override) { yield { command: override, args: [] }; return; }
+  for (const command of candidates(windows ? ['python3.exe', 'python.exe'] : ['python3', 'python'], deadline)) yield { command, args: [] };
+  if (windows) {
+    const launcher = first(candidates(['py.exe']));
+    const left = Math.min(500, Math.floor(deadline - performance.now()));
+    if (launcher && left > 0) {
+      const result = spawnSync(launcher, ['-3', '-c', 'import sys;print(sys.executable)'],
+        { encoding: 'utf8', timeout: left, windowsHide: true });
+      const executable = result.stdout?.trim();
+      if (result.status === 0 && executable && existsSync(executable)) yield { command: executable, args: [] };
+    }
+  }
 }
 
 function postPaths(payload) {
@@ -226,13 +390,13 @@ function postPaths(payload) {
   return paths.length ? paths : null;
 }
 
-function postApplies(paths) {
+function postApplies(paths, kind = hook) {
   const project=resolve(env.CLAUDE_PROJECT_DIR || process.cwd());
   return paths.some(path => {
     const local=relative(project,resolve(project,path.replaceAll('\\','/')));
     if(isAbsolute(local) || local==='..' || local.startsWith('..'+sep))return false;
     const value=local.split(sep).join('/');
-    if(hook==='mark-docs-pending.sh')return value.startsWith('docs/')
+    if(kind==='mark-docs-pending.sh')return value.startsWith('docs/')
       && !value.startsWith('docs/security-scan/') && !value.startsWith('docs/confluence/');
     return value.startsWith('docs/roadmap/') && value.split('/').at(-1)==='tasks.md';
   });
@@ -266,6 +430,7 @@ async function main() {
   if (!['--runtime=claude', '--runtime=codex', '--runtime=opencode'].includes(runtime)) {
     warn('unknown runtime'); return;
   }
+  env.CUSTOM_AGENTS_RUNTIME = runtime.slice('--runtime='.length);
   if (activity && !activityEnabled(join(env.CLAUDE_PROJECT_DIR || process.cwd(), '.claude', 'dev.json'))) {
     // Drain the payload so a large one never meets a closed pipe; the runtime closes stdin after writing.
     process.stdin.on('error', () => {});
@@ -273,13 +438,24 @@ async function main() {
     setTimeout(() => process.exit(0), 1000).unref();
     return;
   }
-  const post = ['mark-docs-pending.sh', 'ledger-lint-warn.sh', 'progress-line.sh', 'ledger-post.py'].includes(hook);
+  const post = ['mark-docs-pending.sh', 'ledger-lint-warn.sh', 'progress-line.sh', 'ledger-post.py', 'post-edit'].includes(hook);
   let input, guardDeadline;
   if (guard) {
     guardDeadline = performance.now() + childBudgetMs(hook, runtime, process.env);
-    const captured = await readGuardInput(guardDeadline);
+    const scanner = makeRoleScanner(runtime.slice('--runtime='.length));
+    const captured = await readGuardInput(guardDeadline, scanner);
     input = captured.raw;
-    if (!captured.available) { warn('role guard input unavailable or timed out'); emitGuard(); return; }
+    // Over 64 KiB the role comes from the scan of the whole stream; otherwise (or if the read was cut short) from the payload.
+    guardRole = captured.total > GUARD_INPUT_MAX ? scanner.role : (protectedRoleOf(input, runtime) ?? scanner.role);
+    if (!captured.available) { warn('role guard input unavailable or timed out'); emitGuard(null, 'input-unavailable'); return; }
+    if (input.length > GUARD_INPUT_MAX && guardRole) {
+      // Over 64 KiB the guard cannot evaluate the payload: the protected role is denied without starting the child
+      // (the key may sit after `tool_input`, beyond what the child receives); every other identity keeps the
+      // evaluator's own `input-too-large` diagnostic and normal permissions.
+      emitGuard(null, 'input over 64 KiB');
+      return;
+    }
+    if (input.length > GUARD_INPUT_MAX) input = input.subarray(0, GUARD_INPUT_MAX + 1);
     if (input.length <= GUARD_INPUT_MAX) {
       try {
         const payload = JSON.parse(new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(input));
@@ -304,67 +480,100 @@ async function main() {
         input = JSON.stringify(payload);
         paths = normalized.length ? normalized : null;
       } else paths = postPaths(payload);
-      if (paths && !postApplies(paths)) return;
+      if (postEdit) {
+        if (!paths) warn('documentation paths unavailable; hook skipped');
+        else {
+          if (postApplies(paths, 'mark-docs-pending.sh')) markDocumentation();
+          if (!postApplies(paths, 'ledger-post.py')) return;
+        }
+      } else if (paths && !postApplies(paths)) return;
       if (hook === 'mark-docs-pending.sh') {
         if (paths) markDocumentation();
         else warn('documentation paths unavailable; hook skipped');
         return;
       }
     } catch {
-      if (hook === 'mark-docs-pending.sh') {
-        warn('documentation input unavailable; hook skipped');
-        return;
+      if (hook === 'mark-docs-pending.sh' || postEdit) warn('documentation input unavailable; hook skipped');
+      if (hook === 'mark-docs-pending.sh') return;
+      // Other hooks (and the ledger half of post-edit) retain their existing conservative fallback.
+    }
+  }
+  // Builds the child invocation for one interpreter; null when Git Bash is missing (Windows).
+  const invocation = py => {
+    let command, args;
+    // Capture and native guards use contained Python without shell startup.
+    // T-14: SubagentStop (H-30) and the prompt capture (H-31) also run in one contained Python.
+    if (guard || activity || hook === 'session-journal.sh' || hook === 'user-prompt-capture.sh' || ledgerHook
+        || hook === 'session-context.sh' || hook === 'subagent-progress.sh') {
+      command = py.command;
+      args = activity
+        ? [...py.args, '-I', '-S', ...(!windows ? ['-X', 'utf8', '-B'] : []), join(root, 'agent-kits', 'shared', 'agent-activity-store.py'),
+          '--runtime', runtime.slice('--runtime='.length), '--root', env.CLAUDE_PROJECT_DIR || process.cwd()]
+        : ledgerHook
+        ? [...py.args, '-I', '-S', join(here, 'ledger-post.py')]
+        : hook === 'session-context.sh'
+        ? [...py.args, '-I', '-S', join(here, 'session-context.py'), runtime]
+        : hook === 'subagent-progress.sh'
+        ? [...py.args, '-I', '-S', join(here, 'subagent-progress.py')]
+        : guard
+        ? [...py.args, '-I', '-S', join(root, 'agent-kits', 'shared', 'native-guardrail.py'),
+          '--runtime', runtime.slice('--runtime='.length), '--output', 'structured']
+        : hook === 'session-journal.sh'
+        ? [...py.args, '-I', '-S', join(root, 'agent-kits', 'shared', 'journal-capture.py')]
+        : [...py.args, '-I', '-S', join(root, 'agent-kits', 'shared', 'journal-prompt.py')];
+      if (guard) args.push('--project-dir', env.CLAUDE_PROJECT_DIR || process.cwd());
+      else if (activity) { /* The activity root is explicit above. */ }
+      else if (env.CLAUDE_PROJECT_DIR) args.push('--root', env.CLAUDE_PROJECT_DIR);
+    } else {
+      command = windows ? first(candidates(['bash.exe'])) : 'bash';
+      if (!command) return null;
+      env.CUSTOM_AGENTS_PYTHON = windows ? py.command.replaceAll('\\', '/') : py.command;
+      if (windows) {
+        env.CLAUDE_PLUGIN_ROOT = root.replaceAll('\\', '/');
+        if (env.CLAUDE_PROJECT_DIR) env.CLAUDE_PROJECT_DIR = env.CLAUDE_PROJECT_DIR.replaceAll('\\', '/');
       }
-      // Other hooks retain their existing conservative shell fallback.
+      args = [join(here, 'runtime-entry.sh'), hook];
+      if (hook === 'session-context.sh') args.push(runtime);
     }
-  }
-  const py = python();
-  if (!py) { warn('Python unavailable; hook skipped'); if (guard) emitGuard(); return; }
-  let command, args;
-  // Capture and native guards use contained Python without shell startup.
-  // T-14: SubagentStop (H-30) and the prompt capture (H-31) also run in one contained Python.
-  if (guard || activity || hook === 'session-journal.sh' || hook === 'user-prompt-capture.sh' || hook === 'ledger-post.py'
-      || hook === 'session-context.sh' || hook === 'subagent-progress.sh') {
-    command = py.command;
-    args = activity
-      ? [...py.args, '-I', '-S', ...(!windows ? ['-X', 'utf8', '-B'] : []), join(root, 'agent-kits', 'shared', 'agent-activity-store.py'),
-        '--runtime', runtime.slice('--runtime='.length), '--root', env.CLAUDE_PROJECT_DIR || process.cwd()]
-      : hook === 'ledger-post.py'
-      ? [...py.args, '-I', '-S', join(here, 'ledger-post.py')]
-      : hook === 'session-context.sh'
-      ? [...py.args, '-I', '-S', join(here, 'session-context.py'), runtime]
-      : hook === 'subagent-progress.sh'
-      ? [...py.args, '-I', '-S', join(here, 'subagent-progress.py')]
-      : guard
-      ? [...py.args, '-I', '-S', join(root, 'agent-kits', 'shared', 'native-guardrail.py'),
-        '--runtime', runtime.slice('--runtime='.length), '--output', 'structured']
-      : hook === 'session-journal.sh'
-      ? [...py.args, '-I', '-S', join(root, 'agent-kits', 'shared', 'journal-capture.py')]
-      : [...py.args, '-I', '-S', join(root, 'agent-kits', 'shared', 'journal-prompt.py')];
-    if (guard) args.push('--project-dir', env.CLAUDE_PROJECT_DIR || process.cwd());
-    else if (activity) { /* The activity root is explicit above. */ }
-    else if (env.CLAUDE_PROJECT_DIR) args.push('--root', env.CLAUDE_PROJECT_DIR);
-  } else {
-    command = windows ? candidates(['bash.exe'])[0] : 'bash';
-    if (!command) { warn('Git Bash unavailable; hook skipped'); return; }
-    env.CUSTOM_AGENTS_PYTHON = windows ? py.command.replaceAll('\\', '/') : py.command;
     if (windows) {
-      env.CLAUDE_PLUGIN_ROOT = root.replaceAll('\\', '/');
-      if (env.CLAUDE_PROJECT_DIR) env.CLAUDE_PROJECT_DIR = env.CLAUDE_PROJECT_DIR.replaceAll('\\', '/');
+      const mode = guard || activity || ledgerHook || ['session-journal.sh', 'user-prompt-capture.sh', 'session-context.sh',
+        'subagent-progress.sh'].includes(hook) ? 'python' : 'exec';
+      args = [...py.args, '-I', '-S', ...(activity ? ['-X', 'utf8', '-B'] : []), join(here, 'runtime-supervisor.py'), 'run', String(process.pid), mode, command, ...args];
+      command = py.command;
     }
-    args = [join(here, 'runtime-entry.sh'), hook];
-    if (hook === 'session-context.sh') args.push(runtime);
+    return { command, args };
+  };
+  // T-09 fix1: one absolute deadline for every attempt, like the guard's: the time spent on candidates
+  // that could not start is discounted from the child budget, and none is started once it is spent.
+  const deadline = guard ? guardDeadline : performance.now() + childBudgetMs(hook, runtime, process.env);
+  // T-09 fix2: the deadline is checked before EVERY attempt, the first included, and once the candidate
+  // scan stops on it (with or without attempts) nothing else is started.
+  let tried = 0;
+  for (const py of interpreters(env.CUSTOM_AGENTS_PYTHON, deadline)) {
+    if (performance.now() >= deadline) break;
+    const call = invocation(py);
+    if (!call) { warn('Git Bash unavailable; hook skipped'); return; }
+    // Only an interpreter that never started is retried; a missing Bash is not a Python problem.
+    if (await launch(py, call.command, call.args, call.command === py.command) !== START_FAILED) return;
+    tried += 1;
   }
-  if (windows) {
-    const mode = guard || activity || ['session-journal.sh', 'user-prompt-capture.sh', 'ledger-post.py', 'session-context.sh',
-      'subagent-progress.sh'].includes(hook) ? 'python' : 'exec';
-    args = [...py.args, '-I', '-S', ...(activity ? ['-X', 'utf8', '-B'] : []), join(here, 'runtime-supervisor.py'), 'run', String(process.pid), mode, command, ...args];
-    command = py.command;
-  }
-  await new Promise(resolve => {
+  if (performance.now() >= deadline) {
+    warn(guard ? 'role guard could not start before its deadline' : 'Python could not start before its deadline; hook skipped');
+    if (guard) emitGuard(null, 'deadline');
+  } else if (!tried) { warn('Python unavailable; hook skipped'); if (guard) emitGuard(null, 'interpreter-missing'); }
+  else { warn(guard ? 'role guard could not start' : 'Python could not start; hook skipped'); if (guard) emitGuard(null, 'start-failed'); }
+
+  function launch(py, command, args, retryable) { return new Promise(resolve => {
     const inheritedGroup = !windows && runtime === '--runtime=opencode' && env.CUSTOM_AGENTS_HOOK_OWN_GROUP === '1';
-    const child = spawn(command, args, { env, windowsHide: true, detached: !windows && !inheritedGroup, stdio: ['pipe', 'pipe', 'pipe'] });
-    let timedOut = false, jobHandle, stopping, supervisionFailed = false, outputOverflow = false;
+    let child;
+    try {
+      child = spawn(command, args, { env, windowsHide: true, detached: !windows && !inheritedGroup, stdio: ['pipe', 'pipe', 'pipe'] });
+    } catch (error) {
+      // Some start failures (an invalid image on Windows) throw instead of emitting `error`.
+      if (retryable) { resolve(START_FAILED); return; }
+      throw error;
+    }
+    let timedOut = false, jobHandle, stopping, supervisionFailed = false, outputOverflow = false, spawned = false, startFailed = false;
     const abandon = () => {
       child.kill('SIGKILL');
       child.stdout.destroy(); child.stderr.destroy(); child.stdin.destroy();
@@ -372,13 +581,16 @@ async function main() {
     const stop = () => {
       if (stopping) return stopping;
       stopping = new Promise(done => {
+        // fix16 (gap 22): OpenCode (que no impone plazo a sus hooks informativos) espera hasta 10 s la confirmacion de la limpieza: 500 ms no alcanzaba (0,61-0,78 s medidos) y 2 s tampoco con 12 bucles de CPU
+        // (el arranque del supervisor en Python: p50 1,1 s, p95 2,0 s, max 2,5 s; con 2 s quedaban huerfanos). fix17 (gap 20): lo que queda de los 20 s del catalogo, con ese tope (`cleanupConfirmationMs`).
+        const confirmMs = cleanupConfirmationMs(runtime, guard, performance.now());
         if (inheritedGroup || (windows && jobHandle)) {
           const operation = inheritedGroup ? ['close-group', String(process.pid)] : ['close', String(process.pid), jobHandle];
           const cleanup = spawn(py.command, [...py.args, '-I', '-S', join(here, 'runtime-supervisor.py'),
             ...operation], { env, windowsHide: true, detached: inheritedGroup, stdio: 'ignore' });
           const cleanupTimer = setTimeout(() => {
             cleanup.kill('SIGKILL'); warn('child cleanup confirmation timed out'); abandon();
-          }, 500);
+          }, confirmMs);
           cleanup.on('error', () => { clearTimeout(cleanupTimer); warn('child job cleanup unavailable'); abandon(); done(); });
           cleanup.on('close', code => {
             clearTimeout(cleanupTimer);
@@ -402,7 +614,7 @@ async function main() {
       if (!child.pid) return;
       timedOut = true;
       void stop();
-    }, guard ? Math.max(0, guardDeadline - performance.now()) : childBudgetMs(hook, runtime, process.env));
+    }, Math.max(0, deadline - performance.now()));
     let output = '';
     if (guard) {
       let bytes = 0;
@@ -437,10 +649,16 @@ async function main() {
     } else if (guard || activity) child.stderr.resume();
     else child.stderr.pipe(process.stderr);
     child.stdin.on('error', () => {});
-    if (post || guard) child.stdin.end(input, 'utf8');
-    else process.stdin.pipe(child.stdin);
-    child.on('error', error => { warn(guard ? 'role guard could not start' : error.message);
-      if (guard) emitGuard(); clearTimeout(timer); resolve(); });
+    // stdin is fed once the child exists, so a failed start consumes none of the payload.
+    child.on('spawn', () => {
+      spawned = true;
+      if (post || guard) child.stdin.end(input, 'utf8');
+      else process.stdin.pipe(child.stdin);
+    });
+    child.on('error', error => {
+      if (!spawned && retryable) { startFailed = true; clearTimeout(timer); resolve(START_FAILED); return; }
+      warn(guard ? 'role guard could not start' : error.message);
+      if (guard) emitGuard(null, 'start-failed'); clearTimeout(timer); resolve(); });
     child.on('exit', code => {
       clearTimeout(timer);
       // H-29: the supervisor reports (only it can set JOB_EMPTY) that its job holds no other
@@ -452,13 +670,21 @@ async function main() {
       void stop();
     });
     child.on('close', async code => {
+      if (startFailed) return;
       await stopping;
       if (windows && Number.isInteger(code) && code >= JOB_EMPTY && code < JOB_EMPTY + 256) code -= JOB_EMPTY;
       if (guard) {
         const result = !outputOverflow && !supervisionFailed && (!windows || jobHandle) ? guardResult(output) : null;
         // A complete denial must never become permission to continue because
         // cleanup or the remaining evaluator lifetime exceeded its budget.
-        emitGuard(result && (result.decision === 'deny' || (!timedOut && code === 0)) ? result : null);
+        // The evaluator itself crashed for a protected role («evaluator-unavailable»): also fail closed. An
+        // unrecognized tool schema keeps its documented contract (normal permissions, native-guardrail.py header).
+        const undecided = result && result.decision === 'continue' && result.role
+          && result.diagnostic === 'evaluator-unavailable';
+        if (undecided && !guardRole) guardRole = result.role;
+        emitGuard(result && !undecided && (result.decision === 'deny' || (!timedOut && code === 0)) ? result : null,
+          timedOut ? 'deadline' : outputOverflow ? 'output-overflow' : undecided ? result.diagnostic
+            : code ? 'evaluator-error' : 'invalid-result');
       }
       if (post && output.trim()) {
         let message = output.trim();
@@ -472,10 +698,10 @@ async function main() {
       else if (code) warn(`hook failed (${code})`);
       clearTimeout(timer); resolve();
     });
-  });
+  }); }
 }
 
 main().catch(error => {
   warn(guard ? 'role guard unavailable' : error.message);
-  if (guard && ['--runtime=claude', '--runtime=codex', '--runtime=opencode'].includes(runtime)) emitGuard();
+  if (guard && ['--runtime=claude', '--runtime=codex', '--runtime=opencode'].includes(runtime)) emitGuard(null, 'launcher-error');
 }); // Informational hooks always exit 0.

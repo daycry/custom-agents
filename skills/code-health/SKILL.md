@@ -10,11 +10,6 @@ description: >
 
 # code-health — medir la salud del código antes de opinar sobre ella
 
-## Alcance y activación
-
-Informe DETERMINISTA y agnóstico de lenguaje de la salud de un árbol de código, con el script `code-health.py` (sin modelo, con tests): (1) duplicados por shingles de tokens normalizados entre ficheros con pares `fichero:línea`, (2) tamaño y complejidad aproximada (líneas, anidamiento, funciones largas), (3) hotspots — ficheros grandes Y que cambian mucho según `git log` — y (4) TODO/FIXME/HACK con su antigüedad por `git blame`. Lo usa `evaluator` para ajustar riesgo/complejidad de una spec y `planner` para abrir tareas de deuda; `/roadmap-brief` puede incluir el resumen. NO refactoriza (eso es `quick-implement`/`implementer`) ni busca vulnerabilidades (eso es `nemesis`/`cybersecurity`).
-
-
 Cuatro medidas **deterministas** (regex y tokens, sin modelo) sobre un árbol de código, para que
 `evaluator` fundamente complejidad y riesgo con números y `planner` abra deuda con `fichero:línea`,
 en vez de «el código está sucio». Todas son **heurísticas honestas**: sirven para ordenar y comparar
@@ -23,14 +18,16 @@ en vez de «el código está sucio». Todas son **heurísticas honestas**: sirve
 > **Regla.** El script decide los números; la prosa decide qué hacer con ellos. Nunca «estimes» un
 > porcentaje de duplicado: ejecuta el script y pega la salida.
 
-Resolución de rutas (regla 5 de CONVENTIONS — nunca rutas fijas):
+Rutas (preámbulo de `agent-kits/shared/kit-resolution.md`):
 
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; CHSKILL="${R:+$R/skills/code-health}"
-python3 "$CHSKILL/scripts/code-health.py" <ruta> [--json] [--exclude-tests] [--exclude-path PREFIJO ...] [--baseline informe.json]
+R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; CHSKILL="${R:+$R/skills/code-health}"
+python3 "$CHSKILL/scripts/code-health.py" <ruta> [--json] [--exclude-tests] [--exclude-path PREFIJO ...] [--baseline informe.json] [--max-files N] [--max-seconds S]
 ```
 
 `--exclude-path` (repetible, aditivo, default sin exclusiones) saca del informe un prefijo relativo a la raíz — usarlo para carpetas GENERADAS como `interop/` (`export-interop.py`), que duplican por construcción el fichero del que se generaron.
+
+**Topes** (`--max-files`, default 3000; `--max-seconds`, default 100; `--max-bytes`, default 2 MB por fichero; `--max-occ`, default 50; `--max-pairs`, default 100000; `0` = sin tope): si se alcanzan, el informe sale **parcial** (`parcial: true` en el JSON + aviso de cabecera con lo que se analizó) — nunca se rellena con datos inventados; acota con `--exclude-path`/`--langs`. El emparejado de duplicados es cuadrático por ventana de líneas: una ventana que aparece más de `--max-occ` veces (copias casi idénticas, plantillas, código generado) solo empareja esa cantidad de ocurrencias, **de ficheros distintos primero** (`recortadas` en `duplicados`), y un tope TOTAL de pares retenidos acota la memoria (`pares`/`pares_tope`). Si el plazo vence antes de medir duplicados, `duplicado_pct` es `null` (n/d), no un 0 %. La antigüedad de los TODO sale de `git blame` por fichero (en trozos de 200 `-L`) y respeta el plazo; un blame cortado (plazo, error del sistema) deja el informe parcial con aviso (`edad_parcial`); un blame con error en un fichero versionado (p. ej. un `-L` fuera de rango por un salto de página dentro de una línea) se reintenta línea a línea y lo que siga sin edad también deja el informe parcial; uno sobre un fichero sin versionar solo deja esa edad en blanco. Con `--max-occ 0` el plazo y el tope de pares también cortan el emparejado dentro de una misma ventana, y los pares del mismo fichero cuentan para ese tope. `--baseline` marca las tendencias «no comparable» si un informe es parcial y el otro completo, o si los dos son parciales con distinta cobertura (ficheros o líneas medidos) o distinto motivo de parcialidad (`parcial_motivos` en el JSON: `max-files`, `tiempo`, `max-bytes`, `max-occ`, `max-pairs`, `tiempo-duplicados`, `edad`, `separador-cr`: un fichero con saltos solo CR queda en una línea para git y para este informe, y se avisa). Las carpetas ocultas (`.pytest_cache`, `.mypy_cache`, `.tox`…) y `worktrees/`, `site-packages/` no se analizan; las ocultas versionadas con código se cuentan en el aviso de «excluidos».
 
 ## Cuándo NO usarla
 
@@ -52,7 +49,7 @@ python3 "$CHSKILL/scripts/code-health.py" <ruta> [--json] [--exclude-tests] [--e
 | 4 | **TODO/FIXME/HACK/XXX** | Regex por línea (la palabra seguida de `:`/`-` o abriendo el comentario — `(` NO es separador, así «TODO (ADRs, …» en prosa castellana no cuenta; tampoco cuentan las líneas que enumeran varios marcadores entre backticks, ni las que encadenan 2+ marcadores distintos separados solo por `/`, `,`, `\|` o espacios («TODO/FIXME/HACK en el código»), ni el propio fichero del detector — por ruta en ejecución o por firma de contenido si es otra copia del mismo script) + `git blame -L` para la antigüedad en días | Un TODO de 400 días es deuda olvidada o decisión no tomada: pregúntalo, no lo ignores. Sin git: solo recuento. **Escribe `TODO:` con dos puntos** (o `TODO(autor):`) si quieres que un marcador en castellano cuente: sin `:`/`-`/`(` justo tras la palabra («TODO en producción esto falla») se trata como prosa y NO se cuenta — límite conocido, no un bug |
 
 Extensiones por defecto: `py js ts tsx jsx php go java rb cs kt rs` (`--langs`). Siempre fuera:
-`vendor/ node_modules/ dist/ build/ .git/ __pycache__/ target/`; con `--exclude-tests` también
+`vendor/ node_modules/ dist/ build/ .git/ __pycache__/ target/` y toda carpeta oculta (`.*`); con `--exclude-tests` también
 `tests/`, `test_*.py`, `*.spec.*`/`*.test.*`. Con git, los ficheros **versionados** bajo esos
 directorios de terceros o de build (código incrustado, artefactos commiteados) se **cuentan** por
 directorio en un aviso de cabecera y en `excluidos_versionados` del JSON, sin analizarlos: decide si
@@ -111,5 +108,5 @@ cobertura de tests (`qa`), no detecta vulnerabilidades ni dependencias inseguras
 
 | Fichero | Qué es |
 |---|---|
-| `scripts/code-health.py` | El informe (MD/JSON, `--baseline`, `--exclude-tests`, `--exclude-path`, `--langs`, `--window`, `--min-lines`, `--since`, `--top`); exit 0 · 2 uso |
+| `scripts/code-health.py` | El informe (MD/JSON, `--baseline`, `--exclude-tests`, `--exclude-path`, `--langs`, `--window`, `--min-lines`, `--since`, `--top`, `--max-files`, `--max-seconds`); exit 0 · 2 uso |
 | Tests (junto al script; no viajan en el paquete portable) | 31 casos con fixture multi-lenguaje (py/js/php) generada en tmp y git real si está: `python3 -m pytest -q skills/code-health/scripts` |

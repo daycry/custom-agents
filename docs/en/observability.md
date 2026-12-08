@@ -15,6 +15,22 @@ but there is no journal, session index, live progress or guards; `/doctor` warns
 with its fix (install node and restart the session). The rest of the plugin (commands,
 agents and the gate scripts) only needs Python.
 
+
+**Which Python the launcher uses.** `CUSTOM_AGENTS_PYTHON`, when set, is the only
+interpreter tried. Otherwise the launcher walks `PATH` (absolute entries only) and accepts a
+`python3`/`python` only if it is a regular file. On POSIX it also requires the execute bit;
+on Windows, which has none, it skips a venv `python.exe` whose `pyvenv.cfg` `home` (a local
+drive path) certainly no longer holds an interpreter (it would exit 103, «No Python at»);
+any doubt (an unreadable cfg, a UNC or relative `home`, an error other than «does not
+exist», such as the `EACCES` of Microsoft Store aliases) keeps it. One that still fails to
+start (missing shebang interpreter, invalid image) is skipped and the next one is tried; a
+hook that started and failed is never re-run. On Windows, once `PATH` is exhausted, the
+fallback is the interpreter reported by `py.exe -3`. Every attempt shares one absolute
+deadline (the child budget): time spent searching and on candidates that fail to start is
+discounted and, once it is spent (before the first attempt too), none is launched. With no
+valid interpreter the hook warns on
+stderr and exits 0.
+
 The pending documentation marker (`.claude/.confluence-pending`) is created
 directly by the Node launcher for all three runtimes, without Python or a shell.
 It retains the `docs/` filter and excludes `docs/security-scan/` and `docs/confluence/`.
@@ -44,7 +60,7 @@ Two different questions need two different tools:
 
 | Question | Tool | What you get |
 |---|---|---|
-| **How much did it cost to produce this?** (a spec, a plan, task T-03, the whole initiative) | **This plugin** — `usage-meter.py` (shared kit) | Real tokens measured per artifact/task, € (with `rates.json`), AI-hours derived via a calibrated ratio, a `generacion:` (generation) block in the frontmatter, a **Process cost** section in `/roadmap-metrics`, calibration via `/retro`. It is cost **with business meaning**: it is logged to Jira, feeds the budget and calibrates future estimates. |
+| **How much did it cost to produce this?** (a spec, a plan, task T-03, the whole initiative) | **This plugin** — `usage-meter.py` (shared kit) | Real tokens measured per artifact/task, € (with `rates.json`), AI-hours derived via a calibrated ratio, a `generacion:` (generation) block in the frontmatter, a **Process cost** section in `/roadmap-status --metrics`, calibration via `/retro`. It is cost **with business meaning**: it is logged to Jira, feeds the budget and calibrates future estimates. |
 | **What is the agent doing RIGHT NOW?** (live sessions, tools, subagents, errors) | An **external session monitor** — e.g. [hoangsonww/Claude-Code-Agent-Monitor](https://github.com/hoangsonww/Claude-Code-Agent-Monitor) | Real-time dashboard via Claude Code hooks: per-session activity, agent kanban (Working/Waiting/Completed/Error), per-session token analytics, subagent orchestration DAGs, notifications. It is **operational activity**, with no notion of initiative/task/€. |
 
 They are **complementary, not competitors**: the monitor does not know what an initiative is nor
@@ -58,7 +74,34 @@ change); `duracion_reloj` is additive and measures wall-clock time (`fin − ini
 spotting long sessions with little real token usage (pauses, reading), but it **never** replaces
 `duracion` in any calculation.
 
-**Known limit: markers chained within the 60 s tolerance.** `close`'s window filter accepts records
+**Usage by runtime.** Run `usage-meter.py start --artefacto <key> --runtime codex` and
+`close` with the same key from the project root. You can also select `claude` or `opencode`.
+`--runtime` takes precedence over `CUSTOM_AGENTS_RUNTIME`. When you omit the
+flag, `close` uses the runtime stored in the marker. The environment variable is
+the fallback when both are absent. Claude Code is the default.
+
+- Codex reads `token_count` events from `CODEX_HOME/sessions` (default
+  `~/.codex/sessions`). At start it saves the inventory of local file names,
+  sizes and signatures under `~/.cache/custom-agents/codex-usage-index/`,
+  outside the project. Each start prunes that meter's indexes for windows left
+  open for more than 30 days or last closed more than 30 days ago. If the
+  private cache is unavailable, the meter saves the markers and reports
+  partial coverage. Close checks the active thread
+  (`CODEX_THREAD_ID`), the measurement dates, and new or changed files, including
+  older sessions that grow with an unchanged `mtime`. It counts events for the
+  project's `cwd` between start and close. Subsequent closes return cumulative
+  totals. The receipt reports partial coverage when historical activity cannot
+  be ruled out.
+- OpenCode reads the local version 2 SQLite database in read-only mode
+  (`$XDG_DATA_HOME/opencode/opencode.db` or `~/.local/share/opencode/opencode.db`).
+  It counts completed responses for the project directory within the window.
+
+The output contains aggregate counters. Use `--transcript-dir` to specify the source directory.
+A window without usage counters reports `fuente: estimado`, with a warning and null tokens and
+hours. A missing or incompatible OpenCode database reports `fuente: no-disponible`.
+Overlapping windows for the same project can share usage events.
+
+**Claude Code limit for markers chained within the 60 s tolerance.** `close`'s window filter accepts records
 up to 60 s before `inicio` (file clocks vs. `start`'s clock). If a second marker opens its `start`
 less than 60 s after the first marker's `close`, and the second `close` reads a transcript file the
 first marker did not have in its offset snapshot, the overlapping records get counted in BOTH
@@ -75,7 +118,8 @@ of possible overlap.
   **progress line** on `tasks.md`), `SubagentStop` (state of the active initiatives when a subagent
   finishes), `SessionStart` (plugin piece index + resume context on startup/resume/compaction +
   latest journal entry on startup/resume, plus draining the durable-capture outbox), `UserPromptSubmit`
-  (the user's turn into a raw, unversioned log with a `<private>` opt-out — also the session's
+  (the turn's minimal state —extracted decisions and pending items, counter and activity mark, never
+  the text— into an unversioned log with a `<private>` opt-out — also the session's
   checkpoint) and `SessionEnd` (an atomic envelope into the local outbox; `SessionStart` materializes
   it into a session log entry under `docs/knowledge/journal/`, with `decisiones`/`pendientes`
   extracted from that log).
@@ -105,12 +149,10 @@ timeout does not extend either limit. `UserPromptSubmit` invokes
 remains available and runs the same code), preserving the log, redaction and opt-outs
 without loading consumer packages or the ~3,000 lines of `journal.py`.
 
-Knowledge-index reconstruction sweeps only its own
-`knowledge-index.sqlite.<pid>.tmp` files and journals: every sibling must be
-at least one hour old and its PID confirmed dead. Live or uncertain owners
-and recent files are preserved. Links, junctions and unrelated names are
-excluded; cleanup stays within the index directory and I/O failures warn
-without blocking reconstruction. The `finally` cleans both owned files.
+`knowledge-find.py` no longer keeps a SQLite index (plugin-audit-2 T-28): each
+query walks the `docs/knowledge/` files with the same relevance and writes
+nothing under `.claude/`. The `knowledge-index.sqlite*` files left by earlier
+versions stay in `.gitignore`; the plugin does not delete them and `/doctor` no longer checks them.
 
 The statusline uses at most one isolated Python process per refresh. With
 unchanged ledger metadata, `.claude/statusline-cache` serves the roadmap
@@ -132,12 +174,12 @@ using only the canonical ledger: **how is the initiative going right now?** All 
 
 | When | Mechanism | What you see |
 |---|---|---|
-| Every edit of a `docs/roadmap/*/tasks.md` | `PostToolUse` hook → `progress-line.sh` | One line: `📋 <slug> · T-04/12 completadas (33%) · fase 2/4 «…» · en curso: T-05 … · IA real 1h 12m`. Debounced: if the state did not change, silence. |
+| Every edit of a `docs/roadmap/*/tasks.md` | `PostToolUse` hook → `post-edit` (one launcher per edit: marks `docs/` and starts `ledger-post.py`, lint + progress; plugin-audit-2 T-24) | One line: `📋 <slug> · T-04/12 completadas (33%) · fase 2/4 «…» · en curso: T-05 … · IA real 1h 12m`. Debounced: if the state did not change, silence. |
 | When a subagent finishes | `SubagentStop` hook → `subagent-progress.sh` (the launcher runs `subagent-progress.py` in one Python, without Bash) | The same lines, one per `en-progreso` initiative (only if there is any). Debounced: if it is exactly what was last shown (`.claude/.progress-last-subagent`, its own: the ledger line does not silence it), silence. |
-| On startup, resume or after context compaction | `SessionStart` hook → `session-context.sh` | (1) **Piece index** of the plugin (`agent-kits/shared/skill-index.py`): 3 routing-rule lines + one line ≤ 110 chars per command/skill/agent, generated DETERMINISTICALLY from the frontmatters, ≤ 45 lines / ≤ 3,500 chars, hash-cached in `.claude/.skill-index.cache`; it answers "the right skill did not fire": descriptions are only seen when Claude looks them up, the index puts them in front on every start. Informative (forces nothing); disable with `.claude/dev.json` `{"sesion": {"indice": false}}`. (2) Roadmap block ≤ 15 lines: active initiatives, in-progress tasks, open usage-meter markers and "resume from the in-progress task" (only if something is active). Also on `compact`, because compaction summarises the conversation and may drop the startup index (official hooks guide, "Re-inject context after compaction", verified 2026-09-03). Total < 10,000 chars (hook cap). Nothing to say → nothing injected. |
-| On every user turn | `UserPromptSubmit` hook → `user-prompt-capture.sh` | Nothing on screen (on this event stdout would be injected as context and exit 2 would erase the prompt: the hook never emits and always exits 0): `journal-prompt.py` appends the turn as one JSON line to `.claude/session-prompts-<session_id>.log` — **not versioned** (`capture` seeds `.claude/.gitignore` with `session-prompts-*`), **obvious secrets redacted** before touching disk, `0600`, a lock between overlapping turns, per-turn/per-file caps and a 30-day purge. Per-turn opt-out: `<private>` anywhere in the turn (the log is untouched and that turn never comes back from the transcript either). Per-project opt-out: `dev.json` `{"sesion": {"captura": false}}` (or `journal: false`). Only in projects with a trace of the plugin. `hooks.json` declares `timeout: 5` (official default 30). |
+| On startup, resume or after context compaction | `SessionStart` hook → `session-context.sh` | (1) **Piece index** of the plugin (`agent-kits/shared/skill-index.py`): 3 routing-rule lines + one line ≤ 110 chars per command/skill/agent, generated DETERMINISTICALLY from the frontmatters, ≤ 45 lines / ≤ 3,500 chars, hash-cached in `.claude/.skill-index.cache`; it answers "the right skill did not fire": descriptions are only seen when Claude looks them up, the index puts them in front on every start. In Claude Code, which already shows its native skill listing, only the 3 header lines come in (`skill-index.py --solo-cabecera`, plugin-audit-2 T-20); Codex and OpenCode get the full index. Informative (forces nothing); disable with `.claude/dev.json` `{"sesion": {"indice": false}}`. (2) Roadmap block ≤ 15 lines: active initiatives, in-progress tasks, open usage-meter markers and "resume from the in-progress task" (only if something is active). Also on `compact`, because compaction summarises the conversation and may drop the startup index (official hooks guide, "Re-inject context after compaction", verified 2026-09-03). Total < 10,000 chars (hook cap). Nothing to say → nothing injected. |
+| On every user turn | `UserPromptSubmit` hook → `user-prompt-capture.sh` (`async` in Claude Code: the turn does not wait for it; plugin-audit-2 T-24) | Nothing on screen (on this event stdout would be injected as context and exit 2 would erase the prompt: the hook never emits and always exits 0): `journal-prompt.py` redacts obvious secrets, caps the turn and extracts its decisions and pending items **in memory**; `.claude/session-prompts-<session_id>.log` only receives one JSON line per turn with `ts`, `id`, `decisiones`, `pendientes` and, when safe, `transcript` — **never the text of the turn** (auditoria-astra T-13, decision of 2026-11-24). **Not versioned** (`capture` seeds `.claude/.gitignore` with `session-prompts-*`), `0600`, a lock between overlapping turns, per-turn/per-file caps and a 30-day purge; the confirmed journal entry removes the records it integrated, and logs from before T-13 (with the text) are converted in place by `recover` (or by writing that session's entry), with random ids that are written to the log (never derived from the text: `captura_hasta` is versioned), keeping their mtime and only after the replacement is confirmed; without a confirmed conversion no entry is written and it is retried. Per-turn opt-out: `<private>` anywhere in the turn (the log is untouched and that turn never comes back from the transcript either). Per-project opt-out: `dev.json` `{"sesion": {"captura": false}}` (nothing is captured; logs are still converted and purged after 30 days) or `journal: false`/`{"activo": false}` (without a journal nothing consumes the state: `capture`, `recover` and `replay --con-recover` **delete** the capture logs, legacy ones with text included). Only in projects with a trace of the plugin. `hooks.json` declares `timeout: 5` (official default 30). |
 | When the runtime emits closure | `SessionEnd` hook → `session-journal.sh` (exec form, `timeout: 5`) | The launcher invokes `journal-capture.py` to write only an **atomic envelope** (≤ 64 KiB, deterministic identity, no materializer/git/AI/network) into the local outbox. The in-process benchmark measures the operation, excluding startup and native budget; it does not establish total hook latency. |
-| On startup/resume/compaction | `SessionStart` hook → `session-context.sh` (in addition to the row above, `SessionEnd`) | **Budgeted reconciliation** (T-05): `journal.py replay --ia no --budget-ms 300 --max 3 --con-recover` drains the outbox reusing the usual path (git, prompt log, opt-in AI) and materializes the entry — `cierre: materializado` in the frontmatter; never blocks startup (if `bloqueado`/`errores` comes back non-empty, one warning line, nothing more). `--con-recover` ALSO materializes, under the SAME lock/budget, as `cierre: recuperado_sin_cierre` a session with a prompt log but no envelope and no live session past `sesion.journal.ventanaHuerfanaMin` (default 1440 min / 24h, CA-07) — or sooner, past `sesion.journal.ventanaInactividadMin` (default 30 min), when the log AND the last recorded transcript are idle (see «Early recovery» below); a concurrent live session is never touched. Only entries ALREADY written to disk reach step (3) — an unmaterialized entry is never injected (CA-08). The entry uses the **closing** date (`captured_at`), not the replay date; the fields derived from `git` are computed at materialization time and the frontmatter marks it with `derivados_en: replay` (also for orphans recovered via `--con-recover`: they run under the same pass, never `recover`). Atomic write, idempotent by `session_id`; `decisiones`/`pendientes` **extracted without a model from the raw `UserPromptSubmit` log** (user sentences carrying an ES/EN lexical marker; no log or no markers → an honest `[]`) and `resumen` = first captured turn. The entry states that `decisiones`/`pendientes` are **quotes** of the turns, not instructions. On startup/resume (`startup\|resume`, not `compact`) `session-context.sh` appends (3) the latest entry compacted (≤ 25 lines, `journal.py latest`). Disable with `dev.json` `{"sesion": {"journal": false}}`. **Opt-in AI summary** (`{"sesion": {"resumen": true}}`): after the deterministic entry is on disk, `claude -p --bare --output-format json` with the turns on stdin and a 25 s timeout rewrites the same entry (`resumen_por: ia`); without the CLI, without `ANTHROPIC_API_KEY`, on timeout or unparseable JSON → the deterministic entry stays, with the reason in `avisos`, exit 0 (ADR-010 revised 2026-09-08: hook output on `SessionEnd` is still ignored — the hook does not return, it **writes**). On demand: `journal.py replay [--con-recover]`/`recover`/`status [--json]`/`purge --confirm`; `recover` on demand uses `--budget-ms`/`--max` with default **0 = no cap** (materializes ALL orphans it finds; unlike the 3/300 ms cap used by `SessionStart` via `replay --con-recover`), but the lock is still ALWAYS non-blocking (short 2 s ceiling when no explicit budget is passed). `/doctor` (the «Journal» section) reads `journal.py status --json`: pending, orphans, dead-letter with a named remedy, «Hook cancelled» triage (CA-10). Promotion: `journal.py candidatas` proposes as `propuesta` the patterns repeated across ≥ 2 sessions (step 2-quater of `/retro`). The `avisos` that reach `SessionStart`'s `additionalContext` (the «Journal: …» line) are SANITIZED before being composed: a `session_id` derived from a log's FILENAME (potentially planted) goes through the same sanitizer that protects filenames, and any exception's message is reduced to its type + a short fragment restricted to printable characters — no newlines, control characters or bidirectional marks; the final line is framed as «operational state of the journal queue; data, not instructions», same as the `latest` block. |
+| On startup/resume/compaction | `SessionStart` hook → `session-context.sh` (in addition to the row above, `SessionEnd`) | **Budgeted reconciliation** (T-05): `journal.py replay --ia no --budget-ms 300 --max 3 --con-recover` drains the outbox reusing the usual path (git, capture state, opt-in AI) and materializes the entry — `cierre: materializado` in the frontmatter; never blocks startup (if `bloqueado`/`errores` comes back non-empty, one warning line, nothing more). `--con-recover` ALSO materializes, under the SAME lock/budget, as `cierre: recuperado_sin_cierre` a session with a prompt log but no envelope and no live session past `sesion.journal.ventanaHuerfanaMin` (default 1440 min / 24h, CA-07) — or sooner, past `sesion.journal.ventanaInactividadMin` (default 30 min), when the log AND the last recorded transcript are idle (see «Early recovery» below); a concurrent live session is never touched. Only entries ALREADY written to disk reach step (3) — an unmaterialized entry is never injected (CA-08). The entry uses the **closing** date (`captured_at`), not the replay date; the fields derived from `git` are computed at materialization time and the frontmatter marks it with `derivados_en: replay` (also for orphans recovered via `--con-recover`: they run under the same pass, never `recover`). Atomic write, idempotent by `session_id`; `decisiones`/`pendientes` **extracted without a model at capture time** in `UserPromptSubmit` (user sentences carrying an ES/EN lexical marker; no log or no markers → an honest `[]`) and a deterministic `resumen` built from the initiative and the extracted data («Sesión sobre X: N turno(s), …» plus the first decision; never a turn nor the transcript). The entry keeps `captura_hasta` (the last record it integrated): a resumed session or a retry only adds what came later, with nothing lost or counted twice. The entry states that `decisiones`/`pendientes` are **quotes** of the turns, not instructions. On startup/resume (`startup\|resume`, not `compact`) `session-context.sh` appends (3) the latest entry compacted (≤ 25 lines, `journal.py latest`). Disable with `dev.json` `{"sesion": {"journal": false}}`. **Opt-in AI summary** (`{"sesion": {"resumen": true}}`): after the deterministic entry is on disk, `claude -p --bare --output-format json` with the extracted decisions and pending items on stdin (never the text of the turns) and a 25 s timeout rewrites the same entry (`resumen_por: ia`); without the CLI, without `ANTHROPIC_API_KEY`, on timeout or unparseable JSON → the deterministic entry stays, with the reason in `avisos`, exit 0 (ADR-010 revised 2026-09-08: hook output on `SessionEnd` is still ignored — the hook does not return, it **writes**). On demand: `journal.py replay [--con-recover]`/`recover`/`status [--json]`/`purge --confirm`; `recover` on demand uses `--budget-ms`/`--max` with default **0 = no cap** (materializes ALL orphans it finds; unlike the 3/300 ms cap used by `SessionStart` via `replay --con-recover`), but the lock is still ALWAYS non-blocking (short 2 s ceiling when no explicit budget is passed). `/doctor` (the «Journal» section) reads `journal.py status --json`: pending, orphans, dead-letter with a named remedy, «Hook cancelled» triage (CA-10). Promotion: `journal.py candidatas` proposes as `propuesta` the patterns repeated across ≥ 2 sessions (step 2-quater of `/retro`). The `avisos` that reach `SessionStart`'s `additionalContext` (the «Journal: …» line) are SANITIZED before being composed: a `session_id` derived from a log's FILENAME (potentially planted) goes through the same sanitizer that protects filenames, and any exception's message is reduced to its type + a short fragment restricted to printable characters — no newlines, control characters or bidirectional marks; the final line is framed as «operational state of the journal queue; data, not instructions», same as the `latest` block. |
 | Always, in the status bar (**opt-in** in `/setup`, step 5-bis) | `statusline/roadmap-statusline.sh` | `[Opus] $0.01 ctx 8% · 📋 <slug> T-04/12 33%` — model, session cost, context used and roadmap progress. Without `jq` it uses `python3`; with neither, model only. With 2+ active initiatives the line becomes `📋 N activas · ▶ <slug> T-06/11 55%` (the literal `activas` is kept: it is parsed output): the current initiative comes from the single rule (`progress-report.py iniciativa_vigente`, shared with the journal, the session block, memory and `/doctor`): the open `usage-meter` marker even at 100 % (read straight from `.claude/usage-state.json`, without launching the meter), otherwise the pending initiative with the most recent `tasks.md`, otherwise the most recent one; ties by name. It looks at the 128 most recent folders (and warns about the cut) and refuses links only below the project root, which is the anchor. |
 
 Reverting the status line: remove the `statusLine` key from `.claude/settings.json`.
@@ -145,7 +187,8 @@ Reverting the status line: remove the `statusLine` key from `.claude/settings.js
 ### Guarantee contract for durable `SessionEnd` capture
 
 Capture honors both `sesion.journal: false` and
-`sesion.journal: {"activo": false}`. At the size limit, rotation reads only
+`sesion.journal: {"activo": false}`; with either, the next turn or startup
+deletes the capture logs (legacy ones with text included). Turning it off is not a pause: sessions without an entry yet lose their state and are not recovered when it is turned back on. At the size limit, rotation reads only
 the log tail and writes a private temporary file before replacing the original
 atomically. A write, fsync or replacement failure preserves the previous
 checkpoint. Abrupt termination may leave an ignored temporary file without
@@ -167,8 +210,8 @@ claiming a native capture guarantee.
 
 The launcher invokes canonical `journal-capture.py` using isolated Python
 (`-I -S`); `journal.py capture-end` reuses that writer. Teardown does not load
-the materializer or consumer Python packages. Child work has 800 ms in Claude
-and 2,200 ms in Codex/OpenCode, selected by a literal adapter argument. On
+the materializer or consumer Python packages. Child work has 800 ms in Claude,
+2,200 ms in Codex and 8,000 ms in OpenCode, selected by a literal adapter argument. On
 timeout, the launcher terminates its child tree and waits for closure; the
 retained prompt log remains available to `recover`.
 
@@ -219,7 +262,7 @@ and what **nobody** guarantees:
 | Exit form | Guarantee |
 |---|---|
 | Runtime emits `SessionEnd` and capture completes | Durable envelope in the outbox; journal materialized on the next `SessionStart` or on demand (`journal.py replay`). Each exit form requires native evidence per runtime. |
-| Ctrl+C / closed terminal / process killed before the hook runs | Recovery up to the **last captured prompt** by `UserPromptSubmit` (the prompt log is the checkpoint): `journal.py recover` materializes it as `cierre: recuperado_sin_cierre` once the window passes (`sesion.journal.ventanaHuerfanaMin`, default 1440 min / 24h), or past `sesion.journal.ventanaInactividadMin` (default 30 min) when the log and the last recorded transcript stay unchanged; if the session continues afterwards, the entry is redone. |
+| Ctrl+C / closed terminal / process killed before the hook runs | Recovery up to the **last captured turn** by `UserPromptSubmit` (its minimal state is the checkpoint): `journal.py recover` materializes it as `cierre: recuperado_sin_cierre` once the window passes (`sesion.journal.ventanaHuerfanaMin`, default 1440 min / 24h), or past `sesion.journal.ventanaInactividadMin` (default 30 min) when the log and the last recorded transcript stay unchanged; if the session continues afterwards, the same entry integrates the later turns. |
 | Ctrl+C with the envelope already written | Same as a normal exit: the runtime's `Hook cancelled` warning is cosmetic (the entry already exists or is in the outbox) — `/doctor` tells it apart from an actual loss (CA-10). |
 | Disk full / permissions while capturing or materializing | A verifiable error (`journal.py status`: `durabilidad`/`permisos` `degradada(os)`, or the item ends up in `dead-letter/` with a cause), never a false success; the rest of the queue keeps processing. |
 | Corrupt envelope (poisoned JSON, unsupported schema, malformed fields) | `dead-letter/` with a structured cause; it does not block the others (`journal.py replay --reintentar-dead-letter` recovers it once the cause is fixed). |
@@ -288,8 +331,9 @@ installing or updating the plugin, in three steps (write down the actual result,
    criterion, say) → the `📋 <slug> · T-XX/N …` line must show up as a system message. Repeat the same
    edit without changing the state → silence (debounce).
 2. **Session context.** resume the session (`claude --resume`, `/clear` or wait for a compaction; the matcher is `startup|resume|clear|compact`, as in Codex; the journal is only quoted on `startup|resume`) → the piece index
-   (`Plugin custom-agents — índice de piezas…`, Comandos/Skills/Agentes blocks) and the `progress-report.py session` block
-   (active initiatives, task in progress, "resume from…"; those at 100 % go in one line «N al 100 % pendientes de cierre: /retro <slug>») come in as context; with nothing active only the index comes in,
+   (`Plugin custom-agents — índice de piezas…`, Comandos/Skills/Agentes blocks; in Claude Code only the header,
+   `Plugin custom-agents — sus comandos, skills y agentes ya están en el listado nativo…`) and the `progress-report.py session` block
+   (active initiatives, task in progress, "resume from…"; those at 100 % go in one line «N al 100 % pendientes de cierre: /retro <slug>»; if they already have a retro, «… falta el cierre: roadmap-sync.py docs/roadmap/<the actual folder> --cerrar» (or, when `--cerrar` would refuse it —ledger over 256 KiB, open `C-NN` boxes…—, «… cierre bloqueado: <folder>: <reason and remedy>», never a command that fails, T-43), and if the roadmap lags behind, «Roadmap desfasado: …» (a ledger with no `### T-XX` tasks or one that cannot be verified does not count: it only warns, T-43) —with «N con tarea reabierta» when QA reopened one, and one «Cierre olvidado (retro hecha): roadmap-sync.py docs/roadmap/<folder> --cerrar» line per forgotten closeout— or, past its deadline, «Roadmap: comprobación de desfases omitida por plazo» — a warning only, the hook never writes; the check looks at the 128 most recent folders and reuses, by signature, a private per-user cache outside the project (`~/.cache/custom-agents/roadmap-sync/`; `$XDG_CACHE_HOME` on POSIX, `%LOCALAPPDATA%` on Windows; owned 0700 directories without links, a bounded regular file; without that directory, no cache) —the block changes no project file—) come in as context; with nothing active only the index comes in,
    and with `dev.json` `sesion.indice: false` only the roadmap. Activation check: ask for something that matches a skill
    without naming it ("review this diff for me") and verify it gets invoked.
 3. **Implementer guard hook.** As `implementer` (e.g. `@implementer …`), try to write
@@ -314,6 +358,17 @@ guarantee that a `PostToolUse` `systemMessage` shows up. Since the docs also do 
 runs the hooks of a plugin loaded with `--plugin-dir`, when the plugin loads under `--bare` but leaves no
 witness the job retries WITHOUT `--bare` and records (`::warning::`) which mode produced the evidence.
 Steps 2 and 3 remain manual (an interactive session). Job details: `evals/README.md`.
+
+## Task transitions in the console
+
+The board reads `tasks.md`. **Activity** shows the plugin's handoffs with the
+task, previous and new states, runtime, role, source and recording time. An
+unidentified runtime is shown as unknown. Local history keeps up to 128 changes
+from the last 24 hours. Each event describes a recorded change. Tool capture
+remains opt-in.
+
+The post-edit hook warns about a completed task with pending gaps, an in-progress
+task in an open review, or an in-progress task with a closed measurement marker.
 
 ## Live agents: tool capture (opt-in)
 
@@ -366,7 +421,7 @@ project: `usage-meter.py start --artefacto "<slug>/T-XX"` before the first event
 `aprobado`.
 
 **Design rule (a rule of this repo — the «Determinismo» row of `CLAUDE.md` § «Reglas al trabajar
-aquí» and body rule 1 of the `plugin-dev` skill: «computations and verdicts go in scripts with tests
+aquí» and body rule 1 of `skills/project-extensions/references/custom-agents-repo.md`: «computations and verdicts go in scripts with tests
 and exit codes […], not in agent prose»; rule 8 of `CONVENTIONS.md` does not state it, it is where it
 is APPLIED to the ledger with `ledger-lint`/`qa-gate` —, taken to the integration layer):** whatever
 can be deterministic is not written by the model. And its corollary in context cost: the *one
@@ -375,16 +430,16 @@ the agent already at work.
 
 ## Where to look for what (cheat sheet)
 
-- Cost of an initiative (process + implementation): `/roadmap-metrics`.
+- Cost of an initiative (process + implementation): `/roadmap-status --metrics`.
 - Roadmap status: `/roadmap-status` (local) · `/roadmap-live` (from Jira).
 - Actual cost per artifact: the `generacion:` block in the frontmatter of spec/eval/plan/tasks.
 - Tokens→hour calibration: `docs/roadmap/CALIBRATION.md` (fed by `/retro`).
 - Progress of the initiative in flight: the hook's progress line, the session context and the opt-in status line (`progress-report.py line|active|session`).
 - Live session activity, tools, subagents: the external monitor. A bounded, opt-in view of the tools per run: Live agents in the served panel (`sesion.actividad: true`).
 
-**How many of those numbers are actually a measurement (`fuente: estimado` in aggregate).** Every `generacion:` block declares `fuente: medido` or `fuente: estimado`, but on its own it goes unnoticed: an `estimado` is a judgement call **shaped like a measurement**, and in aggregate it can be most of the roadmap without anyone noticing (edge E7 of [`docs/agents/CONTRACTS.md`](../agents/CONTRACTS.md)). The process report produced by `build_dashboard.py --metrics-md` — the one `/roadmap-metrics` consumes — closes the table with the line **«N de M bloques `generacion:` con `fuente: estimado`»**, and `--json` carries the additive keys `estimados`, `medidos` and `generacion_total` per initiative (the aggregate is their sum; `--json` is still the same LIST of initiatives it always was). The chain continues in `docs/roadmap/CALIBRATION.md`: a row whose `tokens/hora` was not measured is marked **`(estimado)`** in the cell with its reason, and `usage-meter.py` **drops it from the median** — without that filter, a row that inherited the current ratio fed it straight back into the median and calibration ran on its own output.
+**How many of those numbers are actually a measurement (`fuente: estimado` in aggregate).** Every `generacion:` block declares `fuente: medido` or `fuente: estimado`, but on its own it goes unnoticed: an `estimado` is a judgement call **shaped like a measurement**, and in aggregate it can be most of the roadmap without anyone noticing (edge E7 of [`docs/agents/CONTRACTS.md`](../agents/CONTRACTS.md)). The process report produced by `build_dashboard.py --metrics-md` — the one `/roadmap-status --metrics` consumes — closes the table with the line **«N de M bloques `generacion:` con `fuente: estimado`»**, and `--json` carries the additive keys `estimados`, `medidos` and `generacion_total` per initiative (the aggregate is their sum; `--json` is still the same LIST of initiatives it always was). The chain continues in `docs/roadmap/CALIBRATION.md`: a row whose `tokens/hora` was not measured is marked **`(estimado)`** in the cell with its reason, and `usage-meter.py` **drops it from the median** — without that filter, a row that inherited the current ratio fed it straight back into the median and calibration ran on its own output.
 
-**Provenance and coverage of each meter close.** `usage-meter.py close` adds flat keys that keep measured and estimated apart: `tokens_procedencia` (`transcript` · `sin_medida`), `tokens_cobertura` (`completa` · `parcial` when a transcript could not be read or a `usage` field was not numeric · `sin_medida`), `transcripts_leidos`/`transcripts_subagente`/`transcripts_con_error`, `coste_procedencia` (`estimado_tarifa` · `sin_coste`), `coste_cobertura` (`completa` · `incompleta` when a token class with tokens has no price and was valued at 0 · `sin_coste`), `coste_sin_precio` and `tarifa_verificada_el`. `eur` is always tokens × `precioTokens`, never an invoice; `sin_medida` and `sin_coste` do not mean zero. Once copied into the `generacion:` block, `build_dashboard.py` aggregates them: the `/roadmap-metrics` process report adds a **Procedencia** column per initiative and a **«Procedencia (cartera)»** line (tokens measured from transcripts with complete/partial coverage · unmeasured · unknown provenance; estimated cost complete · incomplete with its unpriced classes · no cost · unknown, with how many artifacts contribute to each case), the `/roadmap-status` card shows «Medición», and `--json` carries the additive `procedencia` key per initiative (`tokens`, `coste`, `transcripts`, `tarifas_verificadas_el`; the portfolio total is their sum). An older block without those keys counts as **unknown provenance**, never as measured even if it says `fuente: medido`; a missing value is `null`, never 0. Tokens per provenance add up only the windows the row total already adds (a shared window counts once).
+**Provenance and coverage of each meter close.** `usage-meter.py close` adds flat keys that keep measured and estimated apart: `tokens_procedencia` (`transcript` · `sin_medida`), `tokens_cobertura` (`completa` · `parcial` when a transcript could not be read, a `usage` field was not numeric or attribution is ambiguous —several sessions without identity, an identity that was not found, simultaneous subagents of a session counted as a whole (also when the main session ran `start`), a handover between sessions (a different session closes the window) or, in Codex, other threads with usage and no `thread_spawn` to tell subagents apart— · `sin_medida`), `tokens_atribucion` (`agente`: only the transcript that ran `start --artefacto <key>` · `sesion`: the `CLAUDE_CODE_SESSION_ID`/`CODEX_THREAD_ID` session seen at `start` and its subagents; a marker without identity never adopts the closing session's · `proyecto`: the whole directory, without identity), `transcripts_leidos` (only the transcripts or rollouts that count; sessions excluded by identity are warned about), `transcripts_leidos`/`transcripts_subagente`/`transcripts_con_error`, `coste_procedencia` (`estimado_tarifa` · `sin_coste`), `coste_cobertura` (`completa` · `incompleta` when a token class with tokens has no price and was valued at 0 · `sin_coste`), `coste_sin_precio` and `tarifa_verificada_el`. `eur` is always tokens × `precioTokens`, never an invoice; `sin_medida` and `sin_coste` do not mean zero. Once copied into the `generacion:` block, `build_dashboard.py` aggregates them: the `/roadmap-status --metrics` process report adds a **Procedencia** column per initiative and a **«Procedencia (cartera)»** line (tokens measured from transcripts with complete/partial coverage · unmeasured · unknown provenance; estimated cost complete · incomplete with its unpriced classes · no cost · unknown, with how many artifacts contribute to each case), the `/roadmap-status` card shows «Medición», and `--json` carries the additive `procedencia` key per initiative (`tokens`, `coste`, `transcripts`, `tarifas_verificadas_el`; the portfolio total is their sum). An older block without those keys counts as **unknown provenance**, never as measured even if it says `fuente: medido`; a missing value is `null`, never 0. Tokens per provenance add up only the windows the row total already adds (a shared window counts once).
 
 **Automation inventory in `/doctor`.** The «Automatizaciones» section (the `automatizaciones` key of `--json`) lists hooks, the statusline and `.github/workflows/` workflows with source, scope, configuration date, state (`configurado` · `no_configurado` · `no_cargado` · `roto`) and failure signature. `ejecucion` is always `no_verificada`: to know whether a hook really runs, look at its effect (the journal entry, the progress line), not at this table.
 

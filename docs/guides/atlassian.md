@@ -58,7 +58,7 @@ flowchart TD
 ### Qué piezas intervienen
 
 `/setup` coordina la preparación. `jira-sync` es la skill que adapta el plan a Jira;
-`confluence-publish` publica documentación y `confluence-pull` trae cambios de vuelta.
+`confluence-publish` publica documentación y, en su modo pull, trae cambios de vuelta.
 Las herramientas reales del conector deben existir y disponer de los permisos
 necesarios. Sus nombres y disponibilidad pueden variar según la integración instalada.
 
@@ -270,8 +270,8 @@ no una afirmación general de que «Confluence está sincronizado».
 ### Un caso cotidiano
 
 Un responsable mejora las instrucciones de uso directamente en Confluence. El
-proyecto local todavía conserva la versión anterior. `/confluence-pull`, mediante
-la skill del mismo nombre, permite revisar e incorporar la diferencia.
+proyecto local todavía conserva la versión anterior. El modo pull de `confluence-publish`
+permite revisar e incorporar la diferencia.
 
 ```text
 Revisa los cambios de Confluence del portal y compáralos con nuestros documentos.

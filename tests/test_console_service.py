@@ -67,7 +67,7 @@ def test_activity_execution_detail_uses_project_history_and_rejects_unknown_iden
     method=getattr(service,'activity_run',None)
     assert callable(method), 'Activity execution details are missing'
     reads=[]
-    monkeypatch.setattr(module.LEGACY,'activity_history',lambda root:(reads.append(root) or {'test':True},None))
+    monkeypatch.setattr(module.DATA,'activity_history',lambda root:(reads.append(root) or {'test':True},None))
     monkeypatch.setattr(module.DATA,'actividad_run',lambda history,key16,now: {'status':'ok','key16':key16,'run':{'role':'reviewer'},'eventos':[]} if key16=='a'*16 else None)
     try:
         assert method('one','a'*16)['run']['role']=='reviewer'

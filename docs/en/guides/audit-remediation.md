@@ -25,7 +25,7 @@ Profile copies prepare each file in a private directory whose identity is record
 
 The outbox retains the need to retry, not permission to resend old bodies. Recovery replans against entries that remain approved and routed. Withdrawn content is not sent simply because it remains queued. Adapter partial receipts still participate in recovery.
 
-Graphiti `summary` sends the explicit summary or first paragraph, never the full body as a fallback. Projection identity is compared alongside source hash and version. Changing a projection for an already published identity requires incrementing the approved version; an actionable error prevents silently reporting an unchanged synchronization as successful. Remote identities are immutable: neither this change nor a rebuild deletes history already received by the server. Evaluate remote data removal separately using the backend's procedures.
+A `summary` entry sends the explicit summary or first paragraph, never the full body as a fallback. Projection identity is compared alongside source hash and version. Changing a projection for an already published identity requires incrementing the approved version; an actionable error prevents silently reporting an unchanged synchronization as successful. Remote identities are immutable: neither this change nor a rebuild deletes history already received by the server. Evaluate remote data removal separately using the backend's procedures.
 
 Confluence always excludes `docs/security-scan/**`, candidates and journal, even when project policy includes all Markdown and removes exclusions. Knowledge proposals record `content_origin` on creation; approval cannot relabel an agent proposal as human. These are declared provenance labels, not authenticated personal identities.
 
@@ -45,7 +45,7 @@ Claude caches and their marketplace registration are shared at user scope. They 
 
 Ledger archival keeps reads bounded. The default budget for `execution-history.md` is 8 MiB; when history grows, it stops before changing it and explains how to increase the explicit budget: `python agent-kits/shared/ledger-archive.py docs/roadmap/<initiative> --apply --history-max-bytes 16777216` allows 16 MiB. Existing content and links are preserved. The ceiling is 128 MiB; reaching it requires planning historical archival outside this operation, without truncating records or removing their references.
 
-Profile configuration, commit snapshots and diagnostic responses have an explicit limit of 32 nested object/list levels. Excessively deep JSON produces a controlled warning or invalid result; successfully decoding a document does not establish that lite is active. Simplify or externalize the structure before continuing. The training-data validator retains its existing 50-level limit.
+Profile configuration, commit snapshots and diagnostic responses have an explicit limit of 32 nested object/list levels. Excessively deep JSON produces a controlled warning or invalid result; successfully decoding a document does not establish that lite is active. Simplify or externalize the structure before continuing.
 
 ## npm publication
 

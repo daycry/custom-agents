@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write selected canonical ledger fields, RED evidence or a review header.
+"""Write canonical task states, RED evidence and review handoffs.
 
 The canonical parser/linter owns interpretation; local-state owns cooperative
 locking and atomic publication. This tool does not judge evidence or approve QA.
@@ -7,12 +7,14 @@ Exit 0 success, 1 invalid ledger, 2 input/I/O, 3 conflict, 4 busy/timeout.
 """
 import argparse
 import datetime
+import functools
 import hashlib
 import importlib.util
 import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import time
 
@@ -23,6 +25,27 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 MAX_BYTES = 256 * 1024
+RUNTIMES = frozenset({"claude", "codex", "opencode", "unknown"})
+TASK_STATE_FIELD = re.compile(r"^\s*-\s*\*\*Estado\*\*\s*:\s*(.*)$")
+REOPENED = frozenset({"borrador", "en-progreso", "en-revision"})
+ERROR_DETAILS = {
+    "review_open": "La tarea tiene una revisión abierta sin veredicto.",
+    "review_not_reopened": "La revisión de la tarea requiere un veredicto con gaps para reabrirla.",
+    "summary_task_outside_tasks": "--summary solo admite IDs de tarea declarados en --tasks.",
+    "review_indeterminate": "La traza de revisión de la tarea está incompleta (indeterminada): hace falta una revisión posterior completa.",
+    "record_after_verdict": "El registro de una revisión con veredicto no se reescribe; abre el intento siguiente.",
+    "review_record_missing": ("verdict limpio exige el registro estructurado de la revisión: ejecuta antes "
+                              "`ledger-write.py record` con las lentes A y B, la selección de "
+                              "review-lens-select y el resultado de las lentes C/D que marcó."),
+}
+RECORD_INPUT_MAX = 64 * 1024
+# T-02 fix1: `state completado` is the explicit manual correction; the clean close of a review is
+# `record` + `verdict limpio` (single rule: adversarial-review §6).
+REVIEW_RULE = "`record` + `verdict` (`adversarial-review` §6)"
+STATE_REVIEW_OPEN = (f"La tarea tiene una revisión abierta sin veredicto: ciérrala primero con {REVIEW_RULE}; "
+                     "`state completado` es solo una corrección manual fuera de una revisión.")
+STATE_MANUAL_CLOSE = ("`state completado` es una corrección manual: no sustituye el cierre por revisión, "
+                      f"que exige {REVIEW_RULE}.")
 
 
 def load(name):
@@ -33,17 +56,18 @@ def load(name):
 
 
 LINT, READER, STATE, REDACT = (load(name) for name in ("ledger-lint", "local-read", "local-state", "redact"))
+CERRADA_FIELD = re.compile(LINT.CERRADA_FIELD_PATTERN, re.I)
 
 
 class WriteError(Exception):
-    def __init__(self, status, code=2):
-        self.status, self.code = status, code
+    def __init__(self, status, code=2, detail=None):
+        self.status, self.code, self.detail = status, code, detail
         super().__init__(status)
 
 
-def need(condition, status, code=2):
+def need(condition, status, code=2, detail=None):
     if not condition:
-        raise WriteError(status, code)
+        raise WriteError(status, code, detail)
 
 
 def guard(deadline):
@@ -73,10 +97,13 @@ def _source_lines(text):
     return [line + "\n" for line in pieces[:-1]] + ([pieces[-1]] if pieces[-1] else [])
 
 
-def task_range(text, task):
+def task_range(text, task, clean=None):
     """Locate editable lines only; task identity/meaning is validated by LINT."""
-    clean = LINT.sin_vallas(text).split("\n")
-    starts = [i for i, line in enumerate(clean) if re.match(r"^###\s+" + re.escape(task) + r"\b", line)]
+    if clean is None:
+        clean = LINT.sin_vallas(text).split("\n")
+    heading = re.compile(r"^###\s+" + re.escape(task) + r"\b")
+    starts = [i for i, line in enumerate(clean) if heading.match(line)]
+    need(starts, "unknown_task")
     need(len(starts) == 1, "ambiguous_task", 1)
     start = starts[0]
     stop = next((i for i in range(start + 1, len(clean))
@@ -84,19 +111,28 @@ def task_range(text, task):
     return start, stop, clean
 
 
-def summarize(text, previous):
-    parsed = LINT.parse_ledger(text)
-    def phase_counts(document):
+def summarize(text, previous, changes):
+    def phase_counts(document, overrides):
         return {LINT.norm_fase(phase["nombre"]):
-                (sum(task["estado"] == "completado" for task in phase["tareas"]), len(phase["tareas"]))
+                (completed(phase["tareas"], overrides), len(phase["tareas"]))
                 for phase in document["fases"]}
-    counts, prior_counts = phase_counts(parsed), phase_counts(previous)
-    done = sum(task["estado"] == "completado" for task in parsed["tareas"])
-    total = len(parsed["tareas"])
-    prior_total = (sum(task["estado"] == "completado" for task in previous["tareas"]), len(previous["tareas"]))
+
+    def completed(tasks, overrides):
+        return sum(overrides.get(task["id"], task["estado"]) == "completado" for task in tasks)
+
+    counts, prior_counts = phase_counts(previous, changes), phase_counts(previous, {})
+    done = completed(previous["tareas"], changes)
+    total = len(previous["tareas"])
+    prior_total = (completed(previous["tareas"], {}), total)
     lines = _source_lines(text)
     clean = LINT.sin_vallas(text).split("\n")
+    has_summary = any(line.strip() == "## Resumen de progreso" for line in clean)
+    summary = not has_summary
     for i, line in enumerate(clean):
+        if has_summary and line.startswith("## "):
+            summary = line.strip() == "## Resumen de progreso"
+        if not summary:
+            continue
         match = re.match(r"^\|(?P<label>[^|]+)\|(?P<done>[^|]+)\|(?P<total>[^|]+)\|(?P<pct>[^|]+)\|", line)
         if not match:
             continue
@@ -115,25 +151,300 @@ def summarize(text, previous):
     return "".join(lines)
 
 
-def transform(text, args):
-    parsed = LINT.parse_ledger(text)
-    errors, _ = LINT.lint(args.path, text=text, parsed=parsed)
-    need(not errors, "invalid_ledger", 1)
+def phase_state(tasks):
+    states = {task["estado"] or "borrador" for task in tasks}
+    if states == {"cancelado"}:
+        return "cancelado"
+    if states <= {"borrador", "cancelado"}:
+        return "borrador"
+    open_states = states - {"completado", "cancelado"}
+    if not open_states:
+        return "completado"
+    if open_states == {"en-revision"}:
+        return "en-revision"
+    return "en-progreso"
+
+
+def set_states(text, parsed, changes, *, close=False):
+    known = {task["id"]: task for task in parsed["tareas"]}
+    for task, state in changes.items():
+        current = known[task]
+        need(state != "completado" or (current["tiene_criterios"]
+             and current["checked"] > 0 and current["unchecked"] == 0), "unchecked_criteria", 1)
+    actual = {task: state for task, state in changes.items() if known[task]["estado"] != state}
+    if not actual:
+        return text
+    lines = _source_lines(text)
+    clean = LINT.sin_vallas(text).split("\n")
+    for task, state in actual.items():
+        start, stop, _ = task_range(text, task, clean)
+        hits = [i for i in range(start, stop) if TASK_STATE_FIELD.match(clean[i])]
+        need(len(hits) == 1, "ambiguous_state", 1)
+        i = hits[0]
+        lines[i] = re.sub(r"(:)[^\n]*", r"\1 " + state, lines[i], count=1)
+        # T-02: `Cerrada` is the date of the CURRENT close. A close (verdict/reconcile) writes today's
+        # date over any earlier one; reopening removes it. Earlier closes stay in the review sections.
+        closed = [j for j in range(start, stop) if CERRADA_FIELD.match(clean[j])]
+        if close and state == "completado":
+            date = datetime.date.today().isoformat()
+            if closed:
+                lines[closed[0]] = re.sub(r"(:)[^\n]*", r"\1 " + date, lines[closed[0]], count=1)
+            else:
+                lines[i] = lines[i].rstrip("\n") + f"\n- **Cerrada**: {date}\n"
+            closed = closed[1:]
+        elif state not in REOPENED:
+            closed = []
+        for j in closed:
+            lines[j] = ""
+    phases = {phase["nombre"]: phase_state([dict(t, estado=actual.get(t["id"], t["estado"]))
+              for t in phase["tareas"]]) for phase in parsed["fases"]
+              if phase["estados"] and any(t["id"] in actual for t in phase["tareas"])}
+    phase = None
+    for i, line in enumerate(clean):
+        if re.match(r"^#{2,3}\s", line):
+            phase = phases.get(line[3:].strip()) if line.startswith("## ") else None
+        if phase and re.match(r"^\s*\*\*Estado\*\*\s*:", line):
+            lines[i] = re.sub(r"(^\s*\*\*Estado\*\*\s*:\s*)[^·\n]*?(?=\s*(?:·|$))",
+                              lambda m: m[1] + phase, lines[i], count=1)
+            phase = None
+    return summarize("".join(lines), parsed, actual)
+
+
+def verdict(text, parsed, known, tasks, args):
+    sections = LINT.secciones_revision(text)
+    latest = LINT.latest_reviews(sections)
+    selected = [s for s in sections if s["intento"] == args.attempt
+                and s["ids_cabecera"] == set(tasks)]
+    need(len(selected) == 1, "review_not_found_or_ambiguous", 1)
+    section = selected[0]
+    need(all(latest.get(task) is section for task in tasks), "superseded_review", 1)
+    blocked = LINT.blocking_tasks(section, tasks)
+    need("registro_error" not in section, "invalid_record", 1, section.get("registro_error", (0, ""))[1])
+    supplied = args.gap_tasks.split(",") if args.gap_tasks else []
+    need(len(supplied) == len(set(supplied)) and set(supplied) <= set(tasks), "invalid_gap_tasks")
+    record = section.get("registro")
+    if record is not None:
+        # T-14: with a structured record the gaps are the tasks it does not leave clean.
+        blocked = {task for task in tasks if task not in record["alcance"]
+                   or LINT.resultado_de_registro(record, task) != "limpia"} | blocked
+    if args.result == "gaps":
+        gaps = set(supplied) if supplied else blocked
+        need(gaps and (not blocked or gaps == blocked), "invalid_gap_tasks", 1)
+        need(record is None or gaps == blocked, "invalid_gap_tasks", 1)
+    else:
+        for task in tasks:
+            if record is not None and LINT.resultado_de_registro(record, task) == "indeterminada":
+                raise WriteError("review_indeterminate", 1, indeterminate_detail(task, record))
+        need(not supplied and not blocked, "blocking_gaps", 1)
+        gaps = set()
+    marker = "**Veredicto del plugin**: " + args.result
+    if gaps:
+        marker += " (" + ", ".join(sorted(gaps)) + ")"
+    body = text[section["inicio"]:section["fin"]]
+    existing = LINT._PLUGIN_VERDICT.search(LINT.sin_vallas(body))
+    if existing:
+        need(existing[0] == marker, "verdict_conflict", 1)
+        if all(known[task]["estado"] in ("completado", "cancelado") for task in tasks):
+            # T-02 fix1: repeating the verdict that already closed these tasks is an idempotent
+            # no-op, also for a section written before T-02 without a record. It never closes a
+            # task that is not closed already: that one follows the rule below.
+            return text
+        written = text
+    else:
+        clean_lines = LINT.sin_vallas(body).split("\n")
+        placeholder = next((i for i, line in enumerate(clean_lines) if line == LINT._OPEN_REVIEW), None)
+        if placeholder is None:
+            body = body.rstrip("\n") + "\n\n" + marker + "\n\n"
+        else:
+            body_lines = _source_lines(body)
+            body_lines[placeholder] = marker + "\n"
+            body = "".join(body_lines)
+        written = text[:section["inicio"]] + body + text[section["fin"]:]
+    changes = {task: "en-progreso" for task in gaps if known[task]["estado"] != "cancelado"}
+    if args.result == "limpio":
+        changes = {task: "completado" for task in tasks if known[task]["estado"] != "cancelado"}
+        # T-14: the single reader decides on the ledger as it will be written (marker included):
+        # a cross-phase blocking gap or an incomplete trace never closes a task.
+        decided = decide(written, args.path)
+        for task in changes:
+            decision = decided(task)
+            if decision["resultado"] == "indeterminada":
+                raise WriteError("review_indeterminate", 1, indeterminate_detail(task, record, decision))
+            need(decision["resultado"] == "limpia", "blocking_gaps", 1)
+        # T-02: the lens evidence of a clean verdict IS the structured record (T-14): A and B with a
+        # result, and C/D with one when review-lens-select marked them (`validar_registro`). A trace
+        # in prose only, the boxes alone or an empty review never close a task.
+        need(record is not None, "review_record_missing", 1)
+    if existing:
+        return text
+    return set_states(written, parsed, changes, close=True)
+
+
+def indeterminate_detail(task, record, decision=None):
+    """Explicit reason for `review_indeterminate`: the lenses that did not run, or the reader's motives."""
+    lenses = [lens for lens in LINT.LENTES if record is not None
+              and record["lentes"][lens] in ("no-ejecutada", "fallida")]
+    if lenses:
+        reasons = [f"lente {lens} {record['lentes'][lens]}" for lens in lenses]
+    else:
+        reasons = (decision or {}).get("motivos") or []
+    suffix = f" ({task}: {'; '.join(reasons)})" if reasons else f" ({task})"
+    return ERROR_DETAILS["review_indeterminate"] + suffix
+
+
+def decide(text, path):
+    """Single-reader decision for each task of `text` (archived pointers verified by SHA)."""
+    sections = LINT.secciones_revision(text)
+    archived = LINT.veredictos_archivados(text, LINT.leer_historial(path))
+    return lambda task: LINT.decision_revision(sections, task, archived)
+
+
+def lens_evidence(section, task, decision):
+    """T-02 fix1: what may close `task` — the structured record of its latest review (T-14) or an
+    archived pointer verified by SHA. A clean decision read from prose is not lens evidence."""
+    record = section.get("registro")
+    return decision["fuente"] == "archivo" or (record is not None and task in record["alcance"])
+
+
+def reconcile(text, parsed, known, tasks, path, notes):
+    latest = LINT.latest_reviews(LINT.secciones_revision(text))
+    decided = decide(text, path)
+    changes = {}
+    for task in tasks:
+        section = latest.get(task)
+        status = LINT.review_status(section) if section else None
+        if not status or known[task]["estado"] == "cancelado":
+            continue
+        if LINT.blocking_tasks(section, {task}):
+            changes[task] = "en-progreso"
+            continue
+        if status in ("abierta", "gaps"):
+            changes[task] = "en-revision"
+            continue
+        decision = decided(task)
+        if decision["resultado"] != "limpia":
+            continue  # T-14: an indeterminate trace or an earlier gap keeps the current state
+        if not lens_evidence(section, task, decision):
+            # A task closed before T-02 keeps its state; an open one is not closed from prose.
+            if known[task]["estado"] != "completado":
+                notes.append(f"{task}: no se cierra (review_record_missing): "
+                             + ERROR_DETAILS["review_record_missing"])
+            continue
+        complete = known[task]["checked"] and not known[task]["unchecked"]
+        changes[task] = "completado" if complete else "en-revision"
+    return set_states(text, parsed, changes, close=True)
+
+
+def load_record_input(source):
+    """JSON body of `record --input <file|->`, bounded and decoded as UTF-8."""
+    try:
+        if source == "-":
+            raw = sys.stdin.buffer.read(RECORD_INPUT_MAX + 1)
+        else:
+            with open(source, "rb") as handle:
+                raw = handle.read(RECORD_INPUT_MAX + 1)
+    except OSError:
+        raise WriteError("invalid_record_input") from None
+    need(len(raw) <= RECORD_INPUT_MAX, "record_budget")
+    try:
+        return json.loads(raw.decode("utf-8-sig"))
+    except (UnicodeError, ValueError, RecursionError):
+        raise WriteError("invalid_record_input") from None
+
+
+def record(text, known, tasks, args):
+    """T-14: write the structured review record and the table/totals generated from it in the
+    open section of this attempt. Re-recording before the verdict replaces the generated region."""
+    sections = LINT.secciones_revision(text)
+    selected = [s for s in sections if s["intento"] == args.attempt and s["ids_cabecera"] == set(tasks)]
+    need(len(selected) == 1, "review_not_found_or_ambiguous", 1)
+    section = selected[0]
+    need(not section.get("veredicto"), "record_after_verdict", 1)
+    need(section.get("abierta"), "review_not_open", 1)
+    if not hasattr(args, "record_data"):
+        # Read once: the writer prepares again under the lock if the ledger changed (stdin is gone).
+        args.record_data = load_record_input(args.input)
+    data = args.record_data
+    need(isinstance(data, dict) and {"lentes", "hallazgos", "seleccion"} <= set(data)
+         <= {"lentes", "hallazgos", "seleccion", "resultado"} and isinstance(data["hallazgos"], list),
+         "invalid_record", 1, "la entrada admite lentes, hallazgos, seleccion (la de review-lens-select) "
+         "y, opcionalmente, resultado")
+    findings = []
+    for n, finding in enumerate(data["hallazgos"], 1):
+        need(isinstance(finding, dict), "invalid_record", 1, f"hallazgo {n}: no es un objeto")
+        findings.append({"id": f"H{n}", "reclasificado_desde": None, "correccion": "",
+                         "evidencia": "", **finding})
+    entry = {"registro": "revision", "version": LINT.REGISTRO_VERSION,
+             "id": f"R{args.attempt}:{','.join(tasks)}", "intento": args.attempt,
+             "alcance": list(tasks), "lentes": data["lentes"], "hallazgos": findings, "resultado": {},
+             "seleccion": data["seleccion"]}
+    try:
+        entry["resultado"] = {task: LINT.resultado_de_registro(entry, task) for task in tasks}
+    except (KeyError, TypeError, AttributeError):
+        pass  # malformed lenses or findings: the validator names the problem
+    reason = LINT.validar_registro(entry, args.attempt, set(known))
+    need(reason is None, "invalid_record", 1, reason)
+    need(data.get("resultado", entry["resultado"]) == entry["resultado"], "invalid_record", 1,
+         "resultado distinto del derivado de lentes y hallazgos")
+    for finding in findings:
+        for key in ("gap", "correccion", "evidencia"):
+            if finding[key]:
+                single_line(finding[key], LINT._REGISTRO_TEXTO_MAX)
+    for cells in LINT.registro_filas(entry):
+        need(LINT.split_fila_md("| " + " | ".join(cells) + " |") == cells, "invalid_text", 2,
+             "una celda contiene `|` fuera de código o comillas invertidas desparejadas")
+    block = LINT.render_registro(entry)
+    region = LINT.registro_region(text, section)
+    if region is not None:
+        return text[:region[0]] + block + text[region[1]:]
+    body = text[section["inicio"]:section["fin"]]
+    lines = _source_lines(body)
+    clean = LINT.sin_vallas(body).split("\n")
+    placeholder = next(i for i, line in enumerate(clean) if line == LINT._OPEN_REVIEW)
+    lines[placeholder] = lines[placeholder].rstrip("\n") + "\n\n" + block
+    body = "".join(lines)
+    if section["fin"] < len(text) and not body.endswith("\n\n"):
+        body += "\n"
+    return text[:section["inicio"]] + body + text[section["fin"]:]
+
+
+def handoff_current(text, args):
+    """Inspect the target without projecting or validating unrelated tasks."""
+    start, stop, clean = task_range(text, args.task)
+    matches = [m[1] for line in clean[start + 1:stop] if (m := TASK_STATE_FIELD.match(line))]
+    need(len(matches) == 1, "ambiguous_state", 1)
+    current = LINT.norm_estado(matches[0])
+    need(current in LINT.ESTADOS, "invalid_ledger", 1)
+    if current in (args.state, "completado", "cancelado"):
+        return None
+    if args.state == "en-progreso":
+        section = next((section for section in reversed(LINT.secciones_revision(text))
+                        if args.task in LINT.menciones(section)), None)
+        status = LINT.review_status(section) if section else None
+        need(status != "abierta", "review_open", 1)
+        if current == "en-revision":
+            need(status == "gaps" and LINT.blocking_tasks(section, {args.task}),
+                 "review_not_reopened", 1)
+        else:
+            need(current == "borrador", "invalid_handoff_state", 1)
+    return current
+
+
+def transform(text, parsed, args):
     known = {task["id"]: task for task in parsed["tareas"]}
     if args.operation in ("state", "red"):
         need(args.task in known, "unknown_task", 2)
+        if args.operation == "state":
+            if args.state == "completado" and known[args.task]["estado"] != "completado":
+                # Any open review whose HEADER names the task blocks the manual close: a later section of another
+                # task that only cites it in a row must not hide its own open review.
+                need(not any(args.task in section.get("ids_cabecera", ()) and LINT.review_status(section) == "abierta"
+                             for section in LINT.secciones_revision(text)),
+                     "review_open", 1, STATE_REVIEW_OPEN)
+                args.notes.append(f"{args.task}: {STATE_MANUAL_CLOSE}")
+            return set_states(text, parsed, {args.task: args.state})
         start, stop, clean = task_range(text, args.task)
         lines = _source_lines(text)
-        if args.operation == "state":
-            need(args.state != "completado" or (known[args.task]["tiene_criterios"]
-                 and known[args.task]["checked"] > 0 and known[args.task]["unchecked"] == 0), "unchecked_criteria", 1)
-            hits = [i for i in range(start, stop) if re.match(r"^\s*-\s*\*\*Estado\*\*\s*:", clean[i])]
-            need(len(hits) == 1, "ambiguous_state", 1)
-            if known[args.task]["estado"] == args.state:
-                return text
-            i = hits[0]
-            lines[i] = re.sub(r"(:)[^\n]*", r"\1 " + args.state, lines[i], count=1)
-            return summarize("".join(lines), parsed)
         single_line(args.test, 512)
         single_line(args.error, 2048)
         need("`" not in args.test, "invalid_test")
@@ -150,7 +461,14 @@ def transform(text, args):
         return prefix + ("\n" if prefix.endswith("\n") else "\n\n") + entry + "\n\n" + suffix
     tasks = args.tasks.split(",")
     need(tasks and len(set(tasks)) == len(tasks) and all(task in known for task in tasks), "unknown_task")
+    if args.operation == "verdict":
+        return verdict(text, parsed, known, tasks, args)
+    if args.operation == "reconcile":
+        return reconcile(text, parsed, known, tasks, args.path, args.notes)
+    if args.operation == "record":
+        return record(text, known, tasks, args)
     summary = single_line(args.summary, 512)
+    need(LINT.ids_de_tarea(summary) <= set(tasks), "summary_task_outside_tasks")
     # H-24: each review CYCLE has three attempts. «Seguir» after the third opens the next cycle
     # (attempts 4-6, then 7-9) only with the user's OK quoted in the header; inside a cycle the
     # sequence goes on without repeating it, and an OK anywhere else is rejected.
@@ -170,23 +488,79 @@ def transform(text, args):
     if any(section["cabecera"] == header for section in sections):
         return text
     prior = LINT.ultimo_intento_para(sections, set(tasks))
+    # T-44: a task whose reviews were archived with its closed phase keeps its numbering; only a
+    # pointer whose SHA-256 is in this folder's execution-history.md counts (T-44-fix1).
+    history = LINT.leer_historial(args.path)
+    archived = [v["intento"] for task, v in LINT.veredictos_archivados(text, history).items()
+                if task in tasks]
+    prior = max([prior or 0, *archived]) or None
     need(args.attempt == (prior or 0) + 1, "review_sequence", 1)
-    return text + ("\n" if text.endswith("\n") else "\n\n") + header + "\n\nPendiente de revisión; sin veredicto.\n"
+    text = set_states(text, parsed, {task: "en-revision" for task in tasks
+                                     if known[task]["estado"] != "cancelado"})
+    return text + ("\n" if text.endswith("\n") else "\n\n") + header + "\n\n" + LINT._OPEN_REVIEW + "\n"
 
 
-def prepare(raw, args):
+def decode(raw):
     need(len(raw) <= MAX_BYTES, "ledger_budget")
     bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
     decoded = raw.decode("utf-8-sig")
     newline = "\r\n" if "\r\n" in decoded else "\n"
     text = decoded.replace("\r\n", "\n")
     need("\r" not in text and not (newline == "\r\n" and "\n" in decoded.replace("\r\n", "")), "mixed_newlines")
-    updated = transform(text, args)
-    errors, warnings = LINT.lint(args.path, text=updated)
-    need(not errors, "invalid_result", 1)
+    return text, bom, newline
+
+
+def prepare(raw, args):
+    text, bom, newline = decode(raw)
+    handoff = args.operation == "handoff"
+    current = handoff_current(text, args) if handoff else None
+    if handoff and current is None:
+        return raw, [], None, None
+    closed = functools.cache(lambda: LINT._closed_measurements(args.path))
+    parsed = LINT.parse_ledger(text)
+    errors, warnings = LINT.lint(args.path, text=text, parsed=parsed, closed_measurements=closed)
+    need(not errors, "invalid_ledger", 1)
+    if handoff:
+        need(states_from(parsed).get(args.task) == current, "ambiguous_state", 1)
+        updated = set_states(text, parsed, {args.task: args.state})
+    else:
+        args.notes = []   # writer notes for the receipt (reset: prepare may run again under the lock)
+        updated = transform(text, parsed, args)
+    updated_parsed = parsed
+    if updated != text:
+        updated_parsed = LINT.parse_ledger(updated)
+        if handoff:
+            # Handoffs only change nonterminal states. Their closing dates,
+            # criteria and completed counts cannot change.
+            need(states_from(updated_parsed).get(args.task) == args.state, "invalid_result", 1)
+        else:
+            errors, warnings = LINT.lint(args.path, text=updated, parsed=updated_parsed, closed_measurements=closed)
+            need(not errors, "invalid_result", 1)
     output = bom + updated.replace("\n", newline).encode("utf-8")
     need(len(output) <= MAX_BYTES, "ledger_budget")
-    return output, warnings
+    return output, [*warnings, *getattr(args, "notes", ())], parsed, updated_parsed
+
+
+def states_from(parsed):
+    return {task["id"]: task["estado"] for task in parsed["tareas"]}
+
+
+def _emit(path, before, after, args):
+    project = LINT.ledger_project(path)
+    if project is None or args.operation == "red":
+        return
+    old, new = states_from(before), states_from(after)
+    changed = [(task, old[task], state) for task, state in new.items() if old[task] != state]
+    if not changed:
+        return
+    runtime = args.runtime or os.environ.get("CUSTOM_AGENTS_RUNTIME")
+    if runtime not in RUNTIMES:
+        runtime = "unknown"
+    role = "reviewer" if args.operation in ("review", "record", "verdict") else (
+        "implementer" if args.operation == "handoff" else "orchestrator")
+    activity = load("agent-activity-store")
+    return activity.record_task_transitions(project, path.parent.name, changed, runtime=runtime,
+                                            role=role, source=args.source)
 
 
 def write(args):
@@ -195,8 +569,13 @@ def write(args):
     raw, identity = IO.read(path, MAX_BYTES, changed_status="conflict")
     if args.expected_sha256:
         need(digest(raw) == args.expected_sha256, "conflict", 3)
-    output, warnings = prepare(raw, args)
-    if not args.dry_run and output != raw:
+    if args.operation == "handoff" and not args.dry_run:
+        # A no-op never takes the writer lock. A changing handoff validates
+        # only the snapshot under that lock, even if another writer raced us.
+        plan = None if handoff_current(decode(raw)[0], args) is not None else (raw, [], None, None)
+    else:
+        plan = prepare(raw, args)
+    if not args.dry_run and (plan is None or plan[0] != raw):
         state = path.parent / ".ledger-write"
         state.mkdir(exist_ok=True)
         deadline = time.monotonic() + 5
@@ -206,50 +585,155 @@ def write(args):
                     handle.write(b"*\n")
             except FileExistsError:
                 pass  # An existing consumer policy is never overwritten.
-            raw, identity = IO.read(path, MAX_BYTES, changed_status="conflict")
+            locked_raw, identity = IO.read(path, MAX_BYTES, changed_status="conflict")
             if args.expected_sha256:
-                need(digest(raw) == args.expected_sha256, "conflict", 3)
-            output, warnings = prepare(raw, args)
+                need(digest(locked_raw) == args.expected_sha256, "conflict", 3)
+            if locked_raw != raw or plan is None:
+                raw = locked_raw
+                plan = prepare(raw, args)
+            output, warnings, before, after = plan
             if output != raw:
                 mode = path.lstat().st_mode & 0o777 if os.name != "nt" else None
                 IO.write(path, output, deadline, expected=identity, mode=mode)
-    return {"schema_version": 1, "status": "ok", "operation": args.operation,
-            "changed": output != raw, "dry_run": args.dry_run,
-            "input_sha256": digest(raw), "output_sha256": digest(output), "warnings": warnings}
+                try:
+                    if _emit(path, before, after, args) is False:
+                        warnings.append("ledger: actividad de transición no disponible")
+                except (OSError, ValueError, ImportError, RuntimeError):
+                    warnings.append("ledger: actividad de transición no disponible")
+    output, warnings, _, after = plan
+    receipt = {"schema_version": 1, "status": "ok", "operation": args.operation,
+               "changed": output != raw, "dry_run": args.dry_run,
+               "input_sha256": digest(raw), "output_sha256": digest(output), "warnings": warnings}
+    if args.operation == "reconcile":
+        states = states_from(after)
+        receipt["states"] = {task: states[task] for task in args.tasks.split(",")}
+    if (args.operation == "verdict" and not args.dry_run and after is not None
+            and after["tareas"] and all(t["estado"] in ("completado", "cancelado") for t in after["tareas"])):
+        receipt["roadmap_sync"] = roadmap_sync(path, warnings)
+    return receipt
+
+
+def roadmap_sync(path, warnings):
+    """T-42: a verdict that leaves every task closed brings its initiative up to date through roadmap-sync.py
+    (index row; ledger `en-progreso` if it was behind). It never closes the ledger: that is Phase 6
+    (`roadmap-sync.py <folder> --cerrar`, after QA) — fix1, gap 2. Degrades to a warning."""
+    if not LINT.INITIATIVE_FOLDER.fullmatch(path.parent.name) or LINT.ledger_project(path) is None:
+        return None
+    try:
+        report = load("roadmap-sync").sincronizar(path.parent)
+    except Exception as error:  # noqa: BLE001 — the verdict is already written; the sync only degrades
+        warnings.append(f"roadmap: sincronización pendiente ({getattr(error, 'status', 'unavailable')})")
+        return None
+    warnings.extend(f"roadmap: {item}" for item in report["pendientes"])
+    return {"cambios": report["cambios"], "avisos": report["avisos"]}
+
+
+def task_handoff(path, task, state, source, runtime=None):
+    """Optional CLI bridge for callers: bounded, no raw errors or personal paths in warnings."""
+    args = [sys.executable, str(HERE / "ledger-write.py"), "handoff", str(path),
+            "--task", task, "--state", state, "--source", source, "--json"]
+    if runtime in RUNTIMES:
+        args += ["--runtime", runtime]
+    try:
+        result = subprocess.run(args, capture_output=True, encoding="utf-8", errors="replace", timeout=5)
+        row = json.loads(result.stdout)
+        if result.returncode:
+            return False, f"ledger: transición pendiente ({row['status']})"
+        warning = next((message for message in row["warnings"] if message.startswith("ledger:")), None)
+        return True, warning
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+        return False, "ledger: transición pendiente (writer no disponible)"
+
+
+def measurement_target(artifact):
+    match = LINT.TASK_ARTIFACT.fullmatch(artifact)
+    need(match, "invalid_artifact")
+    slug, task = match.groups()
+    root = Path.cwd()
+    folder = slug
+    if not LINT.INITIATIVE_FOLDER.fullmatch(slug):
+        listing = READER.list_names(root, "docs/roadmap", max_entries=512)
+        need(listing["status"] != "not_found", "roadmap_unavailable")
+        names = [name for name in listing["names"] if LINT.INITIATIVE_FOLDER.fullmatch(name)
+                 and name[11:] == slug]
+        need(listing["complete"] and len(names) == 1, "initiative_missing_or_ambiguous")
+        folder = names[0]
+    return str(root / "docs" / "roadmap" / folder / "tasks.md"), task
+
+
+def measurement_handoff(artifact, state, runtime):
+    """Run a meter handoff without a second interpreter or the CLI JSON round-trip."""
+    try:
+        path, task = measurement_target(artifact)
+        receipt = write(argparse.Namespace(operation="handoff", path=path, task=task, state=state,
+                                           source="usage-meter", runtime=runtime, dry_run=False,
+                                           expected_sha256=None))
+    except WriteError as error:
+        return False, f"ledger: transición pendiente ({error.status})"
+    except (OSError, ValueError):
+        return False, "ledger: transición pendiente (unavailable)"
+    warning = next((message for message in receipt["warnings"] if message.startswith("ledger:")), None)
+    return True, warning
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     subs = parser.add_subparsers(dest="operation", required=True)
-    for name in ("state", "red", "review"):
+    for name in ("state", "handoff", "red", "review", "record", "verdict", "reconcile"):
         sub = subs.add_parser(name)
-        sub.add_argument("path", help="existing canonical tasks.md")
+        sub.add_argument("path", nargs="?" if name == "handoff" else None,
+                         help="existing canonical tasks.md")
         sub.add_argument("--expected-sha256")
         sub.add_argument("--dry-run", action="store_true")
         sub.add_argument("--json", action="store_true")
-        if name == "review":
-            sub.add_argument("--attempt", type=int, choices=range(1, 10), metavar="1-9", required=True)
-            sub.add_argument("--new-cycle-ok", help="user's OK quoted when attempt 4 or 7 opens a new cycle")
+        sub.add_argument("--runtime", choices=sorted(RUNTIMES))
+        sub.set_defaults(source="ledger-write")
+        if name in ("review", "record", "verdict", "reconcile"):
             sub.add_argument("--tasks", required=True, help="comma-separated task ids")
-            sub.add_argument("--summary", required=True)
         else:
-            sub.add_argument("--task", required=True)
+            sub.add_argument("--task", required=name != "handoff")
+        if name in ("review", "record", "verdict"):
+            sub.add_argument("--attempt", type=int, choices=range(1, 10), metavar="1-9", required=True)
+        if name == "review":
+            sub.add_argument("--new-cycle-ok", help="user's OK quoted when attempt 4 or 7 opens a new cycle")
+            sub.add_argument("--summary", required=True)
         if name == "state":
             sub.add_argument("--state", choices=sorted(LINT.ESTADOS), required=True)
+        elif name == "handoff":
+            sub.add_argument("--artifact", help="usage-meter artifact key in the current project")
+            sub.add_argument("--state", choices=("en-progreso", "en-revision"), required=True)
+            sub.add_argument("--source", choices=("usage-meter", "task-brief"), required=True)
+        elif name == "record":
+            sub.add_argument("--input", required=True,
+                             help="JSON with lentes, hallazgos and seleccion (file, or - for stdin)")
+        elif name == "verdict":
+            sub.add_argument("--result", choices=("gaps", "limpio"), required=True)
+            sub.add_argument("--gap-tasks", help="comma-separated affected task ids")
         elif name == "red":
             for flag in ("--test", "--error", "--date"):
                 sub.add_argument(flag, required=True)
     args = parser.parse_args(argv)
     try:
+        if args.operation == "handoff":
+            if args.artifact is not None:
+                need(not args.path and not args.task and args.source == "usage-meter", "invalid_handoff_target")
+                args.path, args.task = measurement_target(args.artifact)
+            else:
+                need(args.path and args.task, "invalid_handoff_target")
         row, code = write(args), 0
     except WriteError as error:
         row, code = {"schema_version": 1, "status": error.status}, error.code
+        if error.detail:
+            row["message"] = error.detail
+        elif error.status in ERROR_DETAILS:
+            row["message"] = ERROR_DETAILS[error.status]
     except (OSError, UnicodeError, ValueError):
         row, code = {"schema_version": 1, "status": "unavailable"}, 2
     if args.json:
         print(json.dumps(row, ensure_ascii=False, sort_keys=True))
     else:
-        print(row["status"] + (": changed" if row.get("changed") else ""), file=sys.stdout if not code else sys.stderr)
+        detail = row.get("message") or ("changed" if row.get("changed") else "")
+        print(row["status"] + (f": {detail}" if detail else ""), file=sys.stdout if not code else sys.stderr)
     return code
 
 

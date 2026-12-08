@@ -537,7 +537,7 @@ def run():
         "| | |\n|---|---|\n| **Estado** | completado |\n")
     vr_inits = bd.scan(tmp)
     eq(len(vr_inits), 1, "vía rápida detectada")
-    eq(vr_inits[0]["fase"], "vía rápida", "fase derivada de vía rápida")
+    eq(vr_inits[0]["fase"], "completada", "T-42: la fase sale del estado del ledger (completado), no de los ficheros")
     contains(vr_inits[0]["titulo"], "Rapida (fixture)", "título desde el ledger")
     assert vr_inits[0]["generacion"], "generacion: de la vía rápida se agrega"
     shutil.rmtree(tmp)
@@ -557,7 +557,7 @@ def run():
     eq(len(vr2_inits), 1, "iniciativa de vía rápida con spec escaneada")
     assert vr2_inits[0]["via_rapida"], \
         "vía rápida declarada en el ledger (| **Plan** | n/a — vía rápida) debe detectarse aunque HAYA spec.md"
-    eq(vr2_inits[0]["fase"], "vía rápida", "fase de vía rápida con spec presente")
+    eq(vr2_inits[0]["fase"], "completada", "T-42: vía rápida con spec y ledger completado")
     w2 = bd.warnings_for(vr2_inits)
     assert not any("improvement-plan" in w for w in w2), \
         f"vía rápida declarada NO debe avisar de improvement-plan.md ausente; avisos={w2}"
@@ -641,12 +641,6 @@ def run():
         f"se esperaba un aviso de incoherencia para beta; avisos={warns}"
 
     _eval_variantes()
-    test_parser_lee_las_claves_de_procedencia()
-    test_procedencia_por_iniciativa_separa_medido_sin_medida_y_desconocido()
-    test_procedencia_ventana_compartida_no_duplica_tokens()
-    test_procedencia_en_el_total_de_cartera_y_en_el_informe()
-    test_procedencia_en_json_y_md()
-    test_vista_json_es_pura_y_coincide_con_el_json_de_la_cli()
     print(f"OK: {len(inits)} iniciativas, {len(warns)} aviso(s) esperado(s). Todo pasa.")
 
 
@@ -656,3 +650,9 @@ if __name__ == "__main__":
     except AssertionError as e:
         print(f"FALLO: {e}", file=sys.stderr)
         sys.exit(1)
+
+
+def test_suite_legada_run():
+    """T-23 fix1 (gap 1): los casos de `run()` solo colgaban de `__main__`; la CI ya no ejecuta scripts,
+    así que pytest los recoge por aquí (`test_ningun_caso_de_la_ci_queda_solo_en_main`)."""
+    run()

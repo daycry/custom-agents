@@ -1,0 +1,6 @@
+{
+  "demo/T-01": {"version": 2, "inicio": "2026-10-01T10:00:00Z", "ultimoCierre": "2026-10-01T10:10:00Z", "runtime": "claude", "transcriptDir": "/no/se/sigue"},
+  "demo/T-02": {"version": 2, "inicio": "2026-10-01T10:15:00Z", "ultimoCierre": "2026-10-01T10:30:00Z", "runtime": "codex"},
+  "demo/T-03": {"version": 2, "inicio": "2026-10-01T10:35:00Z", "ultimoCierre": "2026-10-01T10:45:00Z", "runtime": "opencode"},
+  "otra/T-01": {"version": 2, "inicio": "2026-10-01T09:00:00Z", "ultimoCierre": "2026-10-01T09:10:00Z", "runtime": "claude"}
+}

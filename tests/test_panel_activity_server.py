@@ -29,11 +29,11 @@ def record(event='response_started', observed_at=100):
 
 
 def install(service,monkeypatch,records=None,status='ok',reason=None):
-    original=service._load_shared; calls=[]
+    original=service.D._load_shared; calls=[]
     def snapshot(project):
         calls.append(project)
         return dict(status=status,reason=reason,records=records if records is not None else [record()],collection_complete=False)
-    monkeypatch.setattr(service,'_load_shared',lambda name:types.SimpleNamespace(snapshot=snapshot)
+    monkeypatch.setattr(service.D,'_load_shared',lambda name:types.SimpleNamespace(snapshot=snapshot)
         if name=='agent-activity-store.py' else original(name))
     monkeypatch.setattr(service.time,'time',lambda:105)
     return calls
@@ -45,7 +45,7 @@ def tree(root):
 
 def test_composition_exact_projector_not_liveness_and_no_io(service,tmp_path,monkeypatch):
     calls=install(service,monkeypatch); before=tree(tmp_path)
-    result=service.activity_snapshot(tmp_path)
+    result=service.D.activity_snapshot(tmp_path)
     assert set(result)=={'schema_version','status','reason','complete','collection_complete','observations'}
     assert result['status']=='ok' and result['complete'] is True and result['collection_complete'] is False
     observation,=result['observations']
@@ -57,10 +57,10 @@ def test_composition_exact_projector_not_liveness_and_no_io(service,tmp_path,mon
 @pytest.mark.parametrize('reason',['disabled','state_missing','unsafe_state','invalid_state'])
 def test_unavailable_is_not_projected_as_verified_empty(service,tmp_path,monkeypatch,reason):
     install(service,monkeypatch,records=[],status='unavailable',reason=reason)
-    original=service._load_shared
-    monkeypatch.setattr(service,'_load_shared',lambda name: (_ for _ in ()).throw(AssertionError('must not project unavailable'))
+    original=service.D._load_shared
+    monkeypatch.setattr(service.D,'_load_shared',lambda name: (_ for _ in ()).throw(AssertionError('must not project unavailable'))
         if name=='agent-activity.py' else original(name))
-    result=service.activity_snapshot(tmp_path)
+    result=service.D.activity_snapshot(tmp_path)
     assert result['status']=='unavailable' and result['reason']==reason
     assert result['complete'] is False and result['collection_complete'] is False and result['observations']==[]
     assert tree(tmp_path)=={}
@@ -75,23 +75,23 @@ def test_invalid_complete_snapshot_never_leaks_partial_records(service,tmp_path,
     elif mutation=='count':rows=rows*65
     else:rows=rows*2
     install(service,monkeypatch,rows)
-    result=service.activity_snapshot(tmp_path)
+    result=service.D.activity_snapshot(tmp_path)
     assert result['status']=='invalid_snapshot' and result['complete'] is False
     assert result['observations']==[] and 'PRIVATE_' not in json.dumps(result)
 
 
 def test_helper_failure_has_closed_opaque_reason(service,tmp_path,monkeypatch):
-    monkeypatch.setattr(service,'_load_shared',lambda name: (_ for _ in ()).throw(ImportError('/PRIVATE_HOME/transcript')))
-    result=service.activity_snapshot(tmp_path)
+    monkeypatch.setattr(service.D,'_load_shared',lambda name: (_ for _ in ()).throw(ImportError('/PRIVATE_HOME/transcript')))
+    result=service.D.activity_snapshot(tmp_path)
     assert result['status']=='unavailable' and result['reason']=='reader_unavailable'
     assert 'PRIVATE_' not in json.dumps(result) and tree(tmp_path)=={}
 
 
 def test_exact_sixty_and_future_timestamps_are_unknown(service,tmp_path,monkeypatch):
     install(service,monkeypatch,[record('response_finished',45)])
-    assert service.activity_snapshot(tmp_path)['observations'][0]['state']=='unknown'
+    assert service.D.activity_snapshot(tmp_path)['observations'][0]['state']=='unknown'
     install(service,monkeypatch,[record('response_finished',106)])
-    result=service.activity_snapshot(tmp_path)['observations'][0]
+    result=service.D.activity_snapshot(tmp_path)['observations'][0]
     assert result['state']=='unknown' and result['age_seconds'] is None
 
 
@@ -166,7 +166,7 @@ def test_activity_has_no_browser_writer(running,method):
 
 
 def test_response_budget_is_enforced_before_serving_any_oversize(running,service,monkeypatch):
-    monkeypatch.setattr(service,'activity_snapshot',lambda project:{'PRIVATE':'x'*65537})
+    monkeypatch.setattr(service.D,'activity_snapshot',lambda project:{'PRIVATE':'x'*65537})
     code,_,body=raw_request(running)
     assert code in (200,503) and len(body)<=65536 and b'PRIVATE' not in body
     result=json.loads(body)
@@ -177,7 +177,7 @@ def test_exact_owner_read_only_opt_in_no_state_creation(service,tmp_path,enabled
         (tmp_path/'.claude').mkdir()
         (tmp_path/'.claude/dev.json').write_text('{"sesion":{"actividad":true}}',encoding='utf-8')
     before=tree(tmp_path)
-    result=service.activity_snapshot(tmp_path)
+    result=service.D.activity_snapshot(tmp_path)
     assert result==dict(schema_version=1,status='unavailable',reason=reason,complete=False,collection_complete=False,observations=[])
     assert tree(tmp_path)==before
 
@@ -194,7 +194,7 @@ def test_exact_owner_positive_snapshot_is_read_only_and_projected(service,tmp_pa
     (state/'.gitignore').write_bytes(b'*\n')
     monkeypatch.setattr(service.time,'time',lambda:105)
     before=tree(tmp_path)
-    result=service.activity_snapshot(tmp_path)
+    result=service.D.activity_snapshot(tmp_path)
     assert result['status']=='ok' and result['complete'] is True and result['collection_complete'] is False
     assert result['observations'][0]['state']=='recent_start' and result['observations'][0]['age_seconds']==5
     assert tree(tmp_path)==before
@@ -220,11 +220,11 @@ def history(runs=(), events=(), status='ok', reason=None, recortado=0, oversize=
 
 
 def install_history(service, monkeypatch, value):
-    original = service._load_shared; calls = []
+    original = service.D._load_shared; calls = []
     def read(project):
         calls.append(project)
         return value
-    monkeypatch.setattr(service, '_load_shared', lambda name: types.SimpleNamespace(history=read)
+    monkeypatch.setattr(service.D, '_load_shared', lambda name: types.SimpleNamespace(history=read)
         if name == 'agent-activity-store.py' else original(name))
     monkeypatch.setattr(service.time, 'time', lambda: NOW)
     return calls
@@ -357,11 +357,11 @@ def test_http_routes_exact_and_guarded(running_history):
 
 # ---- panel-redesign T-48 fix1 (D1): the projector module is loaded once per request, not per event ----
 @pytest.mark.parametrize('route', ['runs', 'run'])
-def test_d1_history_validation_loads_agent_activity_once_per_request(service, tmp_path, monkeypatch, route):
+def test_history_validation_loads_agent_activity_once_per_request(service, tmp_path, monkeypatch, route):
     events = [event_row(A, n) for n in range(1, 501)]
     install_history(service, monkeypatch, history([run_row(A)], events))
-    patched, loads = service._load_shared, []
-    monkeypatch.setattr(service, '_load_shared', lambda name: (loads.append(name), patched(name))[1])
+    patched, loads = service.D._load_shared, []
+    monkeypatch.setattr(service.D, '_load_shared', lambda name: (loads.append(name), patched(name))[1])
     server = service.create_server(tmp_path, DATA)
     body = server.actividad_runs() if route == 'runs' else server.actividad_run(A[:16])
     assert json.loads(body)['status'] == 'ok'

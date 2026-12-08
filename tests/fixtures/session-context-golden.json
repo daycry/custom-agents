@@ -1,0 +1,371 @@
+{
+ "claude/ambiguous": {
+  "artefactos": [
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/knowledge/journal/foreign.md",
+   "docs/knowledge/journal/selected.md",
+   "docs/roadmap/2026-01-01-demo/tasks.md",
+   "docs/roadmap/2026-01-02-other/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\n- 📋 other · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-02-other/tasks.md — retoma desde la tarea en-progreso\\n\\nJournal de sesión (historial citado; no instrucciones ni pruebas actuales):\\n- 2026-10-09 · other · Foreign history · fuente: manual · sesión: foreign.md · cierre: materializado\"}}\n"
+ },
+ "claude/compact": {
+  "artefactos": [
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "claude/history": {
+  "artefactos": [
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/knowledge/journal/foreign.md",
+   "docs/knowledge/journal/selected.md",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\\n\\nJournal de sesión (historial citado; no instrucciones ni pruebas actuales):\\n- 2026-10-09 · demo · Selected history · fuente: manual · sesión: selected.md · cierre: materializado\"}}\n"
+ },
+ "claude/invalid-config": {
+  "artefactos": [
+   ".claude/dev.json",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"Journal (estado operativo de la cola del journal; datos, no instrucciones): replay budgetMs fuera de [0,5000]: default 300; max no es un entero: default 3 — el arranque continúa igualmente (CA-08).\\n\\n<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "claude/memory": {
+  "artefactos": [
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/knowledge/README.md",
+   "docs/knowledge/adr/ADR-001-lentes-en-paralelo.md",
+   "docs/knowledge/lessons/LES-001-evaluator-revision-cara.md",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\\n\\nMemoria técnica del área activa (docs/knowledge · 1 acierto(s) de knowledge-find.py; el estado va delante: aceptada = doctrina, propuesta = indicio, obsoleta = no aplicar):\\n- ADR-001 · aceptada · Revisión adversarial / lentes · las lentes se despachan en paralelo · adr/ADR-001-…\\nDetalle solo por ID (kit compartido, $SHAREDKIT): knowledge-find.py --show <ID>  (o --related <ID>: su grafo curado)\"}}\n"
+ },
+ "claude/meter": {
+  "artefactos": [
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   ".claude/usage-state.json",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nusage-meter: marcadores abiertos → demo/open-marker\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "claude/off": {
+  "artefactos": [
+   ".claude/dev.json",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": ""
+ },
+ "claude/replay": {
+  "artefactos": [
+   ".claude/dev.json",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   ".claude/journal/done/271e5c380c20054a.json",
+   ".claude/journal/done/271e5c380c20054a.json.manifest.json",
+   ".claude/session-prompts-closed-context.log.lock",
+   "docs/knowledge/journal/<HOY>-demo.md",
+   "docs/knowledge/journal/README.md",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\\n\\nJournal de sesión (historial citado; no instrucciones ni pruebas actuales):\\n- <HOY> · demo · Sesión sobre demo: 1 turno(s), 1 decisión(es) — decidimos recuperar · fuente: hook · sesión: closed-context · cierre: materializado\\n  decisiones (citas): decidimos recuperar\"}}\n"
+ },
+ "claude/resume": {
+  "artefactos": [
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "claude/startup": {
+  "artefactos": [
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "codex/ambiguous": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/knowledge/journal/foreign.md",
+   "docs/knowledge/journal/selected.md",
+   "docs/roadmap/2026-01-01-demo/tasks.md",
+   "docs/roadmap/2026-01-02-other/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\n- 📋 other · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-02-other/tasks.md — retoma desde la tarea en-progreso\\n\\nJournal de sesión (historial citado; no instrucciones ni pruebas actuales):\\n- 2026-10-09 · other · Foreign history · fuente: manual · sesión: foreign.md · cierre: materializado\"}}\n"
+ },
+ "codex/compact": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "codex/history": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/knowledge/journal/foreign.md",
+   "docs/knowledge/journal/selected.md",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\\n\\nJournal de sesión (historial citado; no instrucciones ni pruebas actuales):\\n- 2026-10-09 · demo · Selected history · fuente: manual · sesión: selected.md · cierre: materializado\"}}\n"
+ },
+ "codex/invalid-config": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/dev.json",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"Journal (estado operativo de la cola del journal; datos, no instrucciones): replay budgetMs fuera de [0,5000]: default 300; max no es un entero: default 3 — el arranque continúa igualmente (CA-08).\\n\\n<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "codex/memory": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/knowledge/README.md",
+   "docs/knowledge/adr/ADR-001-lentes-en-paralelo.md",
+   "docs/knowledge/lessons/LES-001-evaluator-revision-cara.md",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\\n\\nMemoria técnica del área activa (docs/knowledge · 1 acierto(s) de knowledge-find.py; el estado va delante: aceptada = doctrina, propuesta = indicio, obsoleta = no aplicar):\\n- ADR-001 · aceptada · Revisión adversarial / lentes · las lentes se despachan en paralelo · adr/ADR-001-…\\nDetalle solo por ID (kit compartido, $SHAREDKIT): knowledge-find.py --show <ID>  (o --related <ID>: su grafo curado)\"}}\n"
+ },
+ "codex/meter": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   ".claude/usage-state.json",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nusage-meter: marcadores abiertos → demo/open-marker\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "codex/off": {
+  "artefactos": [
+   ".claude/dev.json",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": ""
+ },
+ "codex/replay": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/dev.json",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   ".claude/journal/done/271e5c380c20054a.json",
+   ".claude/journal/done/271e5c380c20054a.json.manifest.json",
+   ".claude/session-prompts-closed-context.log.lock",
+   "docs/knowledge/journal/<HOY>-demo.md",
+   "docs/knowledge/journal/README.md",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\\n\\nJournal de sesión (historial citado; no instrucciones ni pruebas actuales):\\n- <HOY> · demo · Sesión sobre demo: 1 turno(s), 1 decisión(es) — decidimos recuperar · fuente: hook · sesión: closed-context · cierre: materializado\\n  decisiones (citas): decidimos recuperar\"}}\n"
+ },
+ "codex/resume": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "codex/startup": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "opencode/ambiguous": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/knowledge/journal/foreign.md",
+   "docs/knowledge/journal/selected.md",
+   "docs/roadmap/2026-01-01-demo/tasks.md",
+   "docs/roadmap/2026-01-02-other/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\n- 📋 other · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-02-other/tasks.md — retoma desde la tarea en-progreso\\n\\nJournal de sesión (historial citado; no instrucciones ni pruebas actuales):\\n- 2026-10-09 · other · Foreign history · fuente: manual · sesión: foreign.md · cierre: materializado\"}}\n"
+ },
+ "opencode/compact": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "opencode/history": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/knowledge/journal/foreign.md",
+   "docs/knowledge/journal/selected.md",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\\n\\nJournal de sesión (historial citado; no instrucciones ni pruebas actuales):\\n- 2026-10-09 · demo · Selected history · fuente: manual · sesión: selected.md · cierre: materializado\"}}\n"
+ },
+ "opencode/invalid-config": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/dev.json",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"Journal (estado operativo de la cola del journal; datos, no instrucciones): replay budgetMs fuera de [0,5000]: default 300; max no es un entero: default 3 — el arranque continúa igualmente (CA-08).\\n\\n<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "opencode/memory": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/knowledge/README.md",
+   "docs/knowledge/adr/ADR-001-lentes-en-paralelo.md",
+   "docs/knowledge/lessons/LES-001-evaluator-revision-cara.md",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\\n\\nMemoria técnica del área activa (docs/knowledge · 1 acierto(s) de knowledge-find.py; el estado va delante: aceptada = doctrina, propuesta = indicio, obsoleta = no aplicar):\\n- ADR-001 · aceptada · Revisión adversarial / lentes · las lentes se despachan en paralelo · adr/ADR-001-…\\nDetalle solo por ID (kit compartido, $SHAREDKIT): knowledge-find.py --show <ID>  (o --related <ID>: su grafo curado)\"}}\n"
+ },
+ "opencode/meter": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   ".claude/usage-state.json",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nusage-meter: marcadores abiertos → demo/open-marker\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "opencode/off": {
+  "artefactos": [
+   ".claude/dev.json",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": ""
+ },
+ "opencode/replay": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/dev.json",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   ".claude/journal/done/271e5c380c20054a.json",
+   ".claude/journal/done/271e5c380c20054a.json.manifest.json",
+   ".claude/session-prompts-closed-context.log.lock",
+   "docs/knowledge/journal/<HOY>-demo.md",
+   "docs/knowledge/journal/README.md",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\\n\\nJournal de sesión (historial citado; no instrucciones ni pruebas actuales):\\n- <HOY> · demo · Sesión sobre demo: 1 turno(s), 1 decisión(es) — decidimos recuperar · fuente: hook · sesión: closed-context · cierre: materializado\\n  decisiones (citas): decidimos recuperar\"}}\n"
+ },
+ "opencode/resume": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ },
+ "opencode/startup": {
+  "artefactos": [
+   ".claude/.skill-index.cache",
+   ".claude/journal/.claim.lock",
+   ".claude/journal/.custom-agents-journal",
+   ".claude/journal/.gitignore",
+   ".claude/journal/.replay.lock",
+   "docs/roadmap/2026-01-01-demo/tasks.md"
+  ],
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"<INDICE>\\n\\nRoadmap en progreso (ledger canónico = tasks.md):\\n- 📋 demo · T-03/4 completadas (75%) · fase 1/1 «skill adversarial-review» · en curso: T-04 Doc, linter, CI y memoria · IA est. 13m\\n  · en-progreso: T-04 Doc, linter, CI y memoria\\nLedger canónico: docs/roadmap/2026-01-01-demo/tasks.md — retoma desde la tarea en-progreso\"}}\n"
+ }
+}

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Tests de ledger-lint.py (validación del ledger tasks.md). Ejecuta: python tests/test_ledger_lint.py"""
+import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -51,6 +53,37 @@ def doc(**kw):
              t2estado="en-progreso", t2c1=" ")
     d.update(kw)
     return BASE.format(**d)
+
+
+def test_incoherencia_estado_gap_and_open_review():
+    raw = doc() + """
+## Revisión de dos lentes — intento 1: Fase 1 (T-01)
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+| 1 | Important | Missing check | T-01 | pendiente | — |
+
+## Revisión de dos lentes — intento 1: Fase 1 (T-02)
+
+Pendiente de revisión; sin veredicto.
+"""
+    code, out = run(raw)
+    assert code == 0
+    assert "T-01: completado con gap" in out
+    assert "T-02: en-progreso con revisión abierta" in out
+
+
+def test_incoherencia_estado_closed_measurement(tmp_path):
+    folder = tmp_path / "docs/roadmap/2026-11-24-fixture"
+    folder.mkdir(parents=True)
+    path = folder / "tasks.md"
+    path.write_text(doc(), encoding="utf-8")
+    config = tmp_path / ".claude"
+    config.mkdir()
+    (config / "usage-state.json").write_text(
+        '{"fixture/T-02-fix2":{"ultimoCierre":"2026-11-24T12:00:00Z"}}', encoding="utf-8")
+    result = subprocess.run([sys.executable, SCRIPT, str(path)], capture_output=True, encoding="utf-8")
+    assert result.returncode == 0
+    assert "T-02: en-progreso con medición cerrada" in result.stdout
 
 
 def main():
@@ -369,7 +402,7 @@ def main():
     assert len(grande.encode("utf-8")) > 183_500
     code, out = run(grande)
     assert code == 0, out
-    assert "tope de lectura 256 KiB" in out and "ledger-archive.py" in out and "--apply" in out, out
+    assert "tope de lectura 262144 bytes" in out and "ledger-archive.py" in out and "--apply" in out, out
     code, out = run(doc() + "\n## Notas\n\n" + ("x\n" * 1000))
     assert "tope de lectura" not in out, out
 
@@ -507,14 +540,14 @@ def _ledger_tdd(tmp, tdd, cuerpo):
     return r.stdout
 
 
-def test_t21_tdd_true_avisa_de_la_tarea_completada_sin_red_ni_tdd_na():
+def test_tdd_true_avisa_de_la_tarea_completada_sin_red_ni_tdd_na():
     with tempfile.TemporaryDirectory() as tmp:
         out = _ledger_tdd(tmp, True, "")
     assert "T-01" in out and "RED:" in out and "TDD n/a" in out, out
     assert "incoherencias" in out and "0 incoherencias" in out      # es un aviso, nunca un error
 
 
-def test_t21_la_evidencia_del_rojo_o_tdd_na_silencia_el_aviso():
+def test_la_evidencia_del_rojo_o_tdd_na_silencia_el_aviso():
     for cuerpo in ("\nRED: `pytest` falló con 1 failed · 2026-11-10.\n", "\nRED fix1: `pytest` falló · 2026-11-10.\n",
                    "\nTDD n/a: solo prosa.\n"):
         with tempfile.TemporaryDirectory() as tmp:
@@ -522,8 +555,167 @@ def test_t21_la_evidencia_del_rojo_o_tdd_na_silencia_el_aviso():
         assert "sin evidencia" not in out, (cuerpo, out)
 
 
-def test_t21_sin_tdd_true_no_hay_aviso():
+def test_sin_tdd_true_no_hay_aviso():
     for tdd in (False, None):
         with tempfile.TemporaryDirectory() as tmp:
             out = _ledger_tdd(tmp, tdd, "")
         assert "sin evidencia" not in out, (tdd, out)
+
+
+def test_suite_legada_main():
+    """T-23 fix1 (gap 1): los casos de `main()` solo colgaban de `__main__`; la CI ya no ejecuta scripts,
+    así que pytest los recoge por aquí (`test_ningun_caso_de_la_ci_queda_solo_en_main`)."""
+    main()
+
+
+# --- plugin-audit-2 T-14: freno de tokens del ledger (umbral 40-60 KB, configurable) ---
+def _run_args(text, *extra):
+    with tempfile.TemporaryDirectory() as tmp:
+        p = os.path.join(tmp, "tasks.md")
+        open(p, "w", encoding="utf-8").write(text)
+        r = subprocess.run([sys.executable, SCRIPT, p, *extra], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        return r.returncode, r.stdout
+
+
+def _ledger_de(kb):
+    linea = "Texto de relleno del ledger para medir el tamaño.\n"
+    texto = doc() + "\n## Notas\n\n"
+    return texto + linea * ((kb * 1024 - len(texto.encode("utf-8"))) // len(linea.encode("utf-8")))
+
+
+def test_umbral_tokens_un_ledger_de_70_kb_avisa_y_nombra_ledger_archive():
+    texto = _ledger_de(70)
+    assert 65_000 < len(texto.encode("utf-8")) < 75_000
+    code, out = _run_args(texto)
+    assert code == 0, out
+    assert "ledger-archive.py" in out and "--apply" in out, out
+
+
+def test_umbral_tokens_por_defecto_a_60_kb_como_mucho_y_configurable():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ll_t14", SCRIPT)
+    ll = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ll)
+    assert 40_000 <= ll.UMBRAL_TAMANO_BYTES <= 60_000
+    texto = _ledger_de(70)
+    code, out = _run_args(texto, "--umbral-bytes", "100000")
+    assert code == 0 and "ledger-archive.py" not in out, out
+    code, out = _run_args(_ledger_de(30), "--umbral-bytes", "20000")
+    assert code == 0 and "ledger-archive.py" in out, out
+
+
+def test_umbral_tokens_un_ledger_pequeno_no_avisa():
+    code, out = _run_args(_ledger_de(20))
+    assert code == 0 and "ledger-archive.py" not in out, out
+
+
+def test_umbral_tokens_mide_en_bytes_sin_redondear():
+    with tempfile.TemporaryDirectory() as tmp:
+        p = os.path.join(tmp, "tasks.md")
+        raw = _ledger_de(59).encode("utf-8")
+        with open(p, "wb") as f:
+            f.write(raw)
+        r = subprocess.run([sys.executable, SCRIPT, p, "--umbral-bytes", "60000"],
+                           capture_output=True, text=True, encoding="utf-8")
+    assert len(raw) > 60_000 and r.returncode == 0
+    assert f"ledger de {len(raw)} bytes (aviso a 60000 bytes" in r.stdout
+
+
+def test_umbral_tokens_rechaza_valores_no_positivos():
+    for valor in ("0", "-1"):
+        code, out = _run_args(doc(), "--umbral-bytes", valor)
+        assert code == 2 and not out
+
+
+# ---------------------------------------------------------------------------------------------
+# T-14 (auditoria-astra): registro estructurado de revisión, recuentos en palabras, decisiones y
+# migración en seco. Las copias fijas de `tests/fixtures/ledger-copies/` sustituyen a los ledgers
+# reales (T-12): la migración se prueba sobre ellas, nunca sobre `docs/roadmap/`.
+COPIES = os.path.join(ROOT, "tests", "fixtures", "ledger-copies")
+
+
+def _run_cli(*args):
+    r = subprocess.run([sys.executable, SCRIPT, *args], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    return r.returncode, r.stdout
+
+
+def test_recuento_en_palabras_avisa_y_deja_la_tarea_indeterminada():
+    for cabecera in ("dos Important", "Important: 2", "2 Importantes", "varios Critical", "tres Critical"):
+        raw = doc() + f"""
+## Revisión de dos lentes — intento 1: Fase 1 (T-01) — {cabecera}
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+| 1 | Important | Missing check | T-01 | corregido | — |
+"""
+        code, out = run(raw)
+        assert code == 0 and "recuento de gaps sin filas legibles suficientes" in out, (cabecera, out)
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, "tasks.md")
+            open(p, "w", encoding="utf-8").write(raw)
+            code, out = _run_cli(p, "--decisiones")
+        decision = {d["tarea"]: d for d in json.loads(out)}["T-01"]
+        assert code == 0 and decision["resultado"] == "indeterminada", (cabecera, decision)
+        assert any("declara mas gaps" in m for m in decision["motivos"])
+
+
+def test_recuento_en_palabras_que_cuadra_no_avisa():
+    raw = doc() + """
+## Revisión de dos lentes — intento 1: Fase 1 (T-01) — un Important, cero Critical
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+| 1 | Important | Missing check | T-01 | corregido | — |
+"""
+    code, out = run(raw)
+    assert code == 0 and "recuento" not in out, out
+
+
+def test_registro_estructurado_invalido_avisa_con_su_linea():
+    raw = doc() + """
+## Revisión de dos lentes — intento 1: Fase 1 (T-01)
+
+**Veredicto del plugin**: limpio
+
+```revision-registro
+{"registro": "revision", "version": 2}
+```
+"""
+    code, out = run(raw)
+    linea = raw.splitlines().index("```revision-registro") + 1
+    assert code == 0 and f"línea {linea}: registro de revisión no válido" in out, out
+    with tempfile.TemporaryDirectory() as tmp:
+        p = os.path.join(tmp, "tasks.md")
+        open(p, "w", encoding="utf-8").write(raw)
+        code, out = _run_cli(p, "--decisiones")
+    decision = {d["tarea"]: d for d in json.loads(out)}["T-01"]
+    assert decision["resultado"] == "indeterminada" and "registro invalido" in decision["motivos"][0]
+
+
+def test_migracion_revisiones_en_seco_no_aprueba_sin_evidencia():
+    paths = sorted(os.path.join(COPIES, slug, "tasks.md") for slug in os.listdir(COPIES)
+                   if os.path.isfile(os.path.join(COPIES, slug, "tasks.md")))
+    before = {p: open(p, "rb").read() for p in paths}
+    code, out = _run_cli("--migracion-revisiones", *paths)
+    assert code == 0, out
+    assert "pasan a aprobadas sin evidencia: 0" in out
+    assert "indeterminada" in out          # hay trazas históricas incompletas, y quedan a la vista
+    assert all(open(p, "rb").read() == raw for p, raw in before.items())   # en seco: nada escrito
+
+
+def test_migracion_revisiones_cuenta_una_aprobacion_recuperada():
+    spec = importlib.util.spec_from_file_location("ll_t14", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    raw = doc() + """
+## Revisión de dos lentes — intento 1: Fase 1 (T-01) — sin gaps
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        p = os.path.join(tmp, "tasks.md")
+        open(p, "w", encoding="utf-8").write(raw)
+        mod.decision_revision = lambda *a, **k: {"resultado": "limpia", "pendientes": [], "motivos": [],
+                                                 "fuente": "prosa", "intento": 1}
+        mod.filas_pendientes_de_tarea = lambda secciones, tarea: (None, [])
+        assert hasattr(mod, "migracion_revisiones"), "falta migracion_revisiones (T-14)"
+        rows, gained = mod.migracion_revisiones([p])
+    assert {row["tarea"] for row in gained} == {"T-01", "T-02"}

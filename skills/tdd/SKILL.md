@@ -10,11 +10,6 @@ description: >
 
 # tdd — test primero, con prueba de que falló
 
-## Alcance y activación
-
-Fuente ÚNICA del método RED-GREEN-REFACTOR del plugin — ley dura («el código escrito antes de su test se borra y se reescribe tras el rojo»), ciclo con EVIDENCIA obligatoria del rojo en el ledger (`RED: <test> falló con <error> · <fecha>`), qué NO es TDD (tests después, tests vacíos, asserts triviales, un test que ya pasaba), excepciones declaradas («TDD n/a: prosa/config») y comandos exactos para correr UN solo test rojo por stack. La sigue el `implementer` (y el subagente del brief) cuando `.claude/dev.json` tiene `tdd: true`; también a demanda. NO corre la suite completa ni da el verde de pruebas (eso es `qa` con `qa-gate`), ni depura fallos ajenos (`debug-root-cause`).
-
-
 El TDD de este plugin no es «tener tests»: es **ver el test fallar antes de escribir el código que lo
 hace pasar**, y dejar esa evidencia donde alguien pueda comprobarla (el ledger `tasks.md`). Sin rojo
 visto, no hubo TDD — hubo tests después.
@@ -24,10 +19,9 @@ visto, no hubo TDD — hubo tests después.
 > código está mal). Si te descubres implementando sin rojo, para, guarda la idea, borra el código y
 > empieza por el test.
 
-Resolución de rutas (regla 5 de CONVENTIONS — nunca rutas fijas):
+Rutas (preámbulo de `agent-kits/shared/kit-resolution.md`):
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; TDDSKILL="${R:+$R/skills/tdd}"
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; SHAREDKIT="${R:+$R/agent-kits/shared}"
+R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; TDDSKILL="${R:+$R/skills/tdd}" SHAREDKIT="${R:+$R/agent-kits/shared}"
 ```
 
 ## Cuándo aplica (y cuándo NO)
@@ -62,6 +56,9 @@ R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$PWD/$M" ] 
 
 En **modo subagentes** (`subagentes: true`), el subagente devuelve la evidencia del rojo en su
 informe y **el orquestador** la copia al ledger al validar el `DONE` (el subagente no toca el ledger).
+
+El brief de `task-brief.py` ya trae lo esencial (ley dura, formato `RED:`, qué NO es TDD, `TDD n/a`):
+el subagente abre esta skill solo ante una duda; sigue siendo la fuente única del método.
 
 ## Qué NO es TDD (aunque lo parezca)
 

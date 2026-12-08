@@ -21,7 +21,7 @@ Mantén `docs/roadmap/<fecha>-<slug>/tasks.md` como **ledger canónico** de prog
 ciclo (ver regla 8 de `docs/CONVENTIONS.md`).
 
 Al escribirlo, lee
-`agent-kits/shared/ledger-write.md`: writer preferente y obligatorio en lite;
+`agent-kits/shared/ledger-write.md`: writer preferente y obligatorio si el perfil efectivo trae `writer_required: true`;
 conserva el fallback ordinario y las puertas del ciclo.
 
 ## Detalle por fase: lectura bajo demanda
@@ -37,11 +37,12 @@ Contrasta la procedencia con el núcleo antes de leer. Las variables no sobreviv
 entre bloques de shell: reasigna la ruta observada en cada uno.
 
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{opencode,claude,codex} ~/.config/opencode ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DEVKIT="${R:+$R/agent-kits/dev-cycle}"
+R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$PWD/$M" ] && R="$PWD"; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{opencode,claude,codex} ~/.config/opencode ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; DEVKIT="${R:+$R/agent-kits/dev-cycle}" SHAREDKIT="${R:+$R/agent-kits/shared}"
 ```
 
 ```powershell
 $M = 'agent-kits/shared/ledger-lint.py'; $R = "${CLAUDE_PLUGIN_ROOT}"; if (Test-Path -LiteralPath "$PWD/$M") { $R = "$PWD" }
+if (!$R -and $SHAREDKIT -match '^(/|\w:)') { $R = Split-Path (Split-Path $SHAREDKIT) }
 if (!(Test-Path -LiteralPath "$R/$M")) { $R = $null }
 foreach ($d in $(if (!$R) { "$PWD/.opencode", "$PWD/.claude", "$PWD/.codex", "$HOME/.config/opencode", "$HOME/.claude/plugins/cache/daycry", "$HOME/.codex/plugins/cache/daycry", "$HOME/.claude", "$HOME/.codex" })) {
   $o = Get-ChildItem -LiteralPath $d -Filter ledger-lint.py -File -Recurse -Depth 4 -ea 0 |
@@ -59,6 +60,7 @@ $DevCycleKit = if ($R) { "$R/agent-kits/dev-cycle" }
 | `phase3-subagents.md` | Fase 3 con `subagentes: true` |
 | `agent-kits/shared/project-integrations.md` | Operaciones externas opt-in de este proyecto |
 | `phase4-knowledge-gate.md` | Gate tras QA/documentación, si hay candidatos o handoffs pendientes |
+| `phase6-close.md` | Ritual de cierre: solo en la Fase 6. Tabla de transiciones: en cada puerta de artefacto |
 
 En referencias exportadas, estas rutas pertenecen al bundle canónico; no son
 relativas a la carpeta `references/` del adaptador de Codex/OpenCode.
@@ -85,14 +87,14 @@ la línea `Kit activo: SHAREDKIT=…` del contexto de sesión, tal cual y si exi
 
 Ejecuta `execution-profile.py --project <raíz del proyecto> --json` desde el
 `agent-kits/shared/` del mismo bundle. Consume sus flags efectivos (prevalecen sobre los toggles de dev.json), no los
-recalcules: `blocked: true`/exit 2 impide despachar. En `perfil: lite`, despacha
-cada tarea en secuencia, sin paralelismo, al `implementer` nativo (ID en `agent-kits/shared/native-roles.json`;
-`implementer` con el bundle copiado; el hilo principal no tiene guardia) con el brief de
-`task-brief.py` como prompt; no abras `phase3-subagents.md`. Su exit 2 no entrega brief y exige ajustar la tarea. El writer es obligatorio y los
-revisores frescos se despachan secuencialmente; invoca `adversarial-review` con
-ese perfil. TDD, QA, cobertura y Knowledge Gate conservan todas sus puertas.
+recalcules: `blocked: true`/exit 2 impide despachar. Con despacho por brief, TDD y
+cobertura (`tdd`, `tests.coberturaMinima`) llegan en el brief.
+
+`perfil: lite` es un preajuste de `subagentes` (secuencial, techo de brief,
+writer obligatorio): despacha con el preajuste descrito en `phase3-subagents.md`.
+
 El perfil
-normal conserva sus defaults y el fallback parcial de `ledger-write.md`.
+normal conserva sus defaults y el fallback parcial de `ledger-write.md`, y implementa con el mismo `implementer` nativo (ID en `agent-kits/shared/native-roles.json`; con el bundle copiado, el agente `implementer` homónimo; nunca el hilo principal, que no tiene guardia; flujo clásico: una sola ejecución; con `subagentes: true`, uno fresco por tarea).
 
 ## Fase 0 — Preparación
 1. Deriva un `<slug>` corto en kebab-case del objetivo y fija/crea la carpeta `docs/roadmap/<fecha>-<slug>/` (reutilízala si ya existe).
@@ -104,7 +106,7 @@ normal conserva sus defaults y el fallback parcial de `ledger-write.md`.
 Antes de arrancar, **pregunta al usuario** cómo quiere abordarlo (una sola pregunta, con recomendación según el tamaño aparente del cambio):
 
 - **Flujo completo** (Fases 1→6): `evaluator` (spec + presupuesto) → `architect` (opcional: opciones de diseño) → `planner` → implementación → revisión → qa → documentación. Para trabajo no trivial, con incógnitas, multi-fichero, o cuando quieras el presupuesto en €/tokens y la traza PM completa.
-- **Vía rápida** (salta el papeleo PM, conserva la red de calidad): **omite Fases 1 y 2** (sin spec, sin evaluación, sin plan detallado). El orquestador crea directamente un **`tasks.md` ligero** en `docs/roadmap/<fecha>-<slug>/` (solo ese fichero: banner de ledger canónico + frontmatter con `verificacion: obligatoria` + una fase + las tareas mínimas con criterios de aceptación verificables y su campo `- **Verificación**: \`<comando>\` → <resultado esperado>` — `ledger-lint.py` exige el campo cuando el frontmatter lo declara —, más el campo `- **Changelog**: <una frase>` que se rellena al CERRAR cada tarea: qué cambia para quien USA el proyecto, sin jerga del ledger; es lo que `changelog-sync` copia tal cual a las notas de la Fase 6; sin interfaz, el frontmatter declara `test-plan: n/a (sin UI)`; con interfaz, flujo completo: el `test-plan.md` lo genera `planner`), va directo a **`implementer`**, y **mantiene las puertas de calidad**: la **revisión adversarial de dos lentes** (Fase 3) y **`qa`** con `qa-gate`. Cierra con `documenter` solo si el usuario lo pide. Para cambios pequeños/claros que se describen en una o dos frases. La vía rápida ahorra ceremonia, no seguridad. El `tasks.md` ligero es el **ledger canónico**: progreso, horas y proyecciones funcionan igual. Si el usuario pide algo **trivial de verdad** (un typo, una línea), puede pedir explícitamente saltarse también la revisión/qa — pero no es el defecto.
+- **Vía rápida** (salta el papeleo PM, conserva la red de calidad): **omite Fases 1 y 2** (sin spec, sin evaluación, sin plan detallado). El orquestador crea directamente un **`tasks.md` ligero** en `docs/roadmap/<fecha>-<slug>/` (solo ese fichero: banner de ledger canónico + frontmatter con `verificacion: obligatoria` y `flujo: rapido` (retro opcional) + una fase + las tareas mínimas con criterios de aceptación verificables y su campo `- **Verificación**: \`<comando>\` → <resultado esperado>` — `ledger-lint.py` exige el campo cuando el frontmatter lo declara —, más el campo `- **Changelog**: <una frase>` que se rellena al CERRAR cada tarea: qué cambia para quien USA el proyecto, sin jerga del ledger; es lo que `changelog-sync` copia tal cual a las notas de la Fase 6; sin interfaz, el frontmatter declara `test-plan: n/a (sin UI)`; con interfaz, flujo completo: el `test-plan.md` lo genera `planner`), va directo a **`implementer`**, y **mantiene las puertas de calidad**: la **revisión adversarial de dos lentes** (Fase 3) y **`qa`** con `qa-gate`. Cierra con `documenter` solo si el usuario lo pide. Para cambios pequeños/claros que se describen en una o dos frases. La vía rápida ahorra ceremonia, no seguridad. El `tasks.md` ligero es el **ledger canónico**: progreso, horas y proyecciones funcionan igual. Si el usuario pide algo **trivial de verdad** (un typo, una línea), puede pedir explícitamente saltarse también la revisión/qa — pero no es el defecto.
 
 **Si el usuario ya indica el modo, NO preguntes.** Respeta lo que pidió y arranca directo en ese modo:
 - **Vía rápida explícita:** el objetivo trae "vía rápida", "rápido", "directo", "sin papeleo", "solo impleméntalo", o el argumento `rapido`/`--rapido`/`--quick`. Si el cambio toca interfaz, avisa y usa el flujo completo: la vía rápida no tiene `test-plan.md`.
@@ -131,7 +133,6 @@ una contradicción nueva se comunica y resuelve antes del trabajo afectado.
 > **Modelo del agente (tiering configurable, capa 2).** Antes de despachar CUALQUIER agente por nombre (`evaluator`, `architect`, `planner`, `implementer`, `qa`, `documenter`, `nemesis`), resuelve su tier efectivo y pasa `model` en el parámetro `model` del Agent tool (contrato oficial sub-agents.md, verificado 2026-09-03: el parámetro por invocación tiene prioridad sobre el frontmatter):
 >
 > ```bash
-> SHAREDKIT="${R:+$R/agent-kits/shared}"   # R: la raíz observada al resolver DEVKIT, reasignada aquí
 > python3 "$SHAREDKIT/model-tier.py" <agente> --json     # {"model": "...", "effort": "...", "fuente": {"model": "frontmatter|dev.json", ...}}
 > ```
 >
@@ -158,12 +159,12 @@ La autorización conversacional suficiente conserva su alcance y evita otro OK.
 
    **Subagentes (opt-in).** Solo cuando `subagentes: true`, lee
    `"$DEVKIT/references/phase3-subagents.md"` antes de preparar el brief o despachar.
-   Sin ese opt-in, sigue el flujo clásico en el contexto principal. La revisión
+   Sin ese opt-in, despacha una sola ejecución del `implementer` sin brief (lee `classic-flow.md`). La revisión
    independiente conserva su propio método y no depende de este interruptor.
 
-   **Medición por tarea (usage-meter).** Al ARRANCAR cada `T-XX`: `usage-meter.py start --artefacto "<slug>/T-XX"`; al COMPLETARLA: `close` con la misma clave (en el flujo clásico lo ejecuta el `implementer` — su P3 lo trae; con `subagentes: true` lo coordinas tú por despacho). Las **horas-IA medidas** del JSON (`horas_ia`, con `fuente: medido`) se escriben como tiempo IA **real** de la tarea en `tasks.md` — anota `(medido)` junto al valor — y son las que usa la imputación externa (el adaptador consume mediciones reales antes que estimaciones, sin recalcular el ledger). Reglas: (a) si el meter degrada, deja la estimación a juicio marcada `(estimado)` y sigue; (b) re-medir la MISMA ventana (re-close inmediato) sustituye; pero una **corrección posterior** (gaps de revisión) se mide con clave nueva `"<slug>/T-XX-fix<N>"` y sus horas se **SUMAN** al real de la tarea en el ledger — la implementación original no se pierde; (c) los tokens del bucle de revisión (los revisores) NO van a la tarea — la revisión tiene su propia imputación `[revisión]` por intento (ver más abajo); cierra el marcador de la tarea ANTES de lanzar la revisión. Duraciones presentadas en formato `XhYm` (`usage-meter.py fmt`).
+   **Medición por tarea (usage-meter).** `usage-meter.py start --artefacto "<slug>/T-XX"` mueve a `en-progreso`; `close` con la misma clave mueve a `en-revision` antes de lanzar la revisión. Fija `--runtime claude|codex|opencode` en ambos comandos según el runtime que implementa. Lo ejecuta `implementer` en clásico; con subagentes, lo coordinas por despacho. Registra `horas_ia` con `fuente: medido` como tiempo IA real `(medido)` para la imputación externa; el adaptador prioriza esos valores sin recalcular el ledger. Si degrada, anota `(estimado)` y sigue. Re-close de la MISMA ventana sustituye; una corrección usa `"<slug>/T-XX-fix<N>"` y **suma** sus horas. Los tokens de revisión llevan su propia imputación `[revisión]` por intento. Muestra duraciones `XhYm` (`usage-meter.py fmt`).
 2. **Revisión adversarial — skill `adversarial-review` (fuente única del método; aquí solo se invoca).** Invócala por nombre pasándole: la carpeta de la iniciativa (`docs/roadmap/<fecha>-<slug>/`), el **nº de intento N** y, si N > 1, la **tabla de veredictos del intento anterior** (incluidos los `descartado (rebatido)` con su evidencia). La skill hace el resto: puerta previa `scope-check.py` (exit 1 → gap Important al `implementer` sin gastar revisores), `review-lens-select.py` para decidir si añade las **Lentes C** (seguridad) y **D** (rendimiento), condicionales, lentes A/B(/C/D) en paralelo con contexto fresco, fusión, graduación `Critical / Important / Minor`, arbitraje de los rebates con evidencia, sección «Revisión de dos lentes — intento N» en `tasks.md`, evidencia para Curator al cerrar sin gaps pendientes (sin promoción ni aprobación de memoria), y la proyección externa de CADA intento según `project-integrations.md` (el evento lo ejecuta la propia skill, sin duplicarla aquí). Espera de vuelta: veredicto por criterio ✓/✗, gaps graduados con su veredicto, qué lentes corrieron y el ledger actualizado (`ledger-lint` exit 0).
-   - **Tuyo (orquestador) — bucle reviewer→implementer ACOTADO (regla dura).** Si quedan gaps Critical/Important: las tareas afectadas vuelven a `en-progreso`, `implementer` corrige (ese tiempo es **implementación**, clave `"<slug>/T-XX-fix<N>"`) y **relanzas la skill** sobre el nuevo diff con contador explícito ("revisión, intento 2 de 3"). **Máximo 3 intentos**; al 3.º con gaps, PARA y pregunta (seguir / re-planificar con `planner` / aceptar como deuda). «Seguir» = ciclo nuevo de hasta 3 intentos con el OK del usuario citado: `ledger-write.py review --attempt 4 --new-cycle-ok "<cita>"`. Rebatir con evidencia **no consume intento**; lo Minor se anota sin bloquear.
+   - **Bucle reviewer→implementer ACOTADO.** Con Critical/Important, `ledger-write.py verdict` reabre las tareas afectadas; `implementer` corrige (`"<slug>/T-XX-fix<N>"`) y **relanzas la skill** con contador explícito sobre el nuevo diff. **Máximo 3 intentos**; al 3.º con gaps, PARA y pregunta (seguir / re-planificar con `planner` / aceptar como deuda). «Seguir» = ciclo nuevo de hasta 3 intentos con OK citado: `ledger-write.py review --runtime <runtime-revisor> --attempt 4 --new-cycle-ok "<cita>"`. Rebatir con evidencia **no consume intento**; lo Minor se anota sin bloquear.
    - **Tuyo (orquestador):** resuelve `review.worklog` por `project-integrations.md` con la medición propia de cada intento, si existe y el proyecto ha solicitado imputación. No dupliques el comentario que publica la skill de revisión ni inventes horas. Los tokens de revisión no se cargan a la tarea de implementación.
 3. **`qa`** → pruebas E2E (solo local), informe y evidencias. El veredicto verde/rojo lo da `qa-gate.py` (exit code), no una impresión. **Antes de despacharlo, lee el frontmatter de `improvement-plan.md` (en vía rápida, el de `tasks.md`):** con `test-plan: n/a (sin UI)` la iniciativa no tiene interfaz por diseño, así que invoca `qa` en **modo sin UI** (corre `ledger-lint.py` y `coverage-check.py` —que reconoce el marcador—, sin Playwright ni URL) y anota en el ledger «qa: sin UI por diseño (`test-plan: n/a (sin UI)`)». Sin marcador **y** sin `test-plan.md`, `qa` avisa UNA vez con el comando que lo fija y termina: no lo relances por eso.
 
@@ -175,7 +176,7 @@ Lee `agent-kits/shared/project-integrations.md` antes de proyectar un evento. Im
 
 Al salir debes tener: código implementado, revisión pasada, `qa-gate` en verde y `tasks.md` al día (validado con `ledger-lint.py`).
 
-**Ledger grande (al cerrar cada fase).** Si `ledger-lint.py` avisa del tamaño del ledger (70 % del tope de lectura de 256 KiB) o de una `Verificación` larga, ejecuta TÚ `python3 "$SHAREDKIT/ledger-archive.py" docs/roadmap/<fecha>-<slug> --apply` (sin `--apply` enseña el plan): traslada la historia cerrada a `execution-history.md` con su SHA sin cambiar lo que deciden los adaptadores ni `task-brief`. El `implementer` no puede: su guardia solo le deja escribir `tasks.md` en `docs/roadmap/`.
+**Ledger grande (al cerrar cada fase).** Si `ledger-lint.py` avisa del tamaño (60.000 bytes, `--umbral-bytes N`) o de una `Verificación` larga, OFRECE archivar: plan en seco de `python3 "$SHAREDKIT/ledger-archive.py" docs/roadmap/<fecha>-<slug>` y, con OK del usuario, TÚ con `--apply`: traslada la historia cerrada a `execution-history.md` con su SHA sin cambiar lo que deciden los adaptadores ni `task-brief`. El `implementer` no puede (su guardia).
 
 ## Fase 4 — Documentar (siempre, agente `documenter`)
 Con las pruebas en verde, invoca **`documenter`** para generar/actualizar la documentación del proyecto (una vez al final, no por tarea).
@@ -195,53 +196,22 @@ Si el usuario lo pide o la iniciativa lo amerita, invoca **`nemesis`** para audi
 
 ## Fase 6 — Sincronizar y cerrar
 
-**Ritual de cierre de rama (obligatorio, en orden):**
+El ritual de cierre de rama está en `"$DEVKIT/references/phase6-close.md"`:
+léelo solo al llegar a la Fase 6. Sus pasos van en orden: de la verificación final, los commits y
+el resumen del PR a `changelog-sync`, la puerta `retro-gate.py` y el cierre declarado. Sin
+`retro-gate.py` exit 0 no hay cierre ni spec `implementada`. Su tabla de transiciones se consulta
+antes, en cada puerta de artefacto.
 
-1. **Verificación final sobre la rama**: suites y lint del proyecto en verde (las mismas comprobaciones de P5 del implementer, una última vez sobre el estado final).
-2. **Commits ordenados**: un commit lógico por tarea (`T-XX: …`), sin restos de instrumentación temporal (logs/asserts de diagnóstico fuera del diff — regla de `debug-root-cause`). Los hace el `implementer`, dueño único de los commits y de su procedimiento de selección exacta (su P4); aquí compruebas el orden, la puerta de alcance del ledger y que no queda nada de la iniciativa sin comitear. Tus propios artefactos (trazas de revisión, CHANGELOG) siguen ese mismo procedimiento. Detalle y límites: [selección de commits](../docs/COMMIT-SELECTION.md). Esto no autoriza push, merge, PR ni release por sí mismo.
-3. **Resumen de merge/PR derivado del LEDGER** (no de memoria): título, qué se hizo tarea a tarea, criterios de aceptación cumplidos, veredicto de qa-gate y ruta de las evidencias. Es la descripción del PR o el mensaje del merge. Si el repo trae plantilla de PR (`pull_request_template.md`, en mayúsculas o minúsculas, en `.github/` o `docs/`, o la carpeta `.github/PULL_REQUEST_TEMPLATE/`), rellena SUS secciones con este resumen (N/A en las que no apliquen, sin borrarlas). Antes de crear el PR fija base y head explícitos (la base no se supone: `main` no siempre es la principal) y comprueba que la rama no tiene ya uno abierto (`gh pr list --head <rama> --state open`; sin `gh`, pregunta); si lo tiene, dilo y propón actualizar su descripción en vez de abrir otro.
-4. **Integración según el flujo del repo**: merge directo o PR — si no está claro cuál usa el equipo, **pregunta**; no mergees por defecto.
-5. **Limpieza**: rama integrada eliminada; worktrees retirados (`git worktree remove` + `prune`); marcadores de usage-meter sin huérfanos (`usage-meter.py status` limpio).
-6. **Estados del plan**: plan/tasks → `completado` (lo exigen `changelog-sync` y la retro) y fila del índice del roadmap al día con ese estado. Si `ledger-lint.py` avisa del tamaño, `ledger-archive.py … --apply` antes de cerrar (ver «Ledger grande» en la Fase 3). La spec **todavía no**: pasa a `implementada` en el paso 9, solo con la puerta del paso 8 abierta.
-7. **Notas de cambios**: con el ledger ya en `completado`, invoca la skill **`changelog-sync`** (determinista, idempotente) para generar las entradas `[Unreleased]`/`[Sin publicar]` de esta iniciativa en ambos CHANGELOG, y afina la redacción sin ampliar alcance. El bullet sale del campo `- **Changelog**:` de cada tarea, así que **antes de invocarla comprueba que las tareas cerradas lo traen** (`changelog-sync.py --check` te lista las que no; sin campo el bullet degrada al título). No crea la sección de versión: eso es del release.
-8. **Retro — PUERTA, no aviso (memory-retrieval T-17, spec CA-23).** Con el ledger ya en `completado`, ejecuta `/retro docs/roadmap/<fecha>-<slug>` (las causas de desviación las escribe quien las conoce: el usuario responde, tú registras; ahí también se muestran las candidatas a lección del journal) y después la puerta determinista `python3 "$SHAREDKIT/retro-gate.py" docs/roadmap/<fecha>-<slug>` (mismo `$SHAREDKIT` que el resto del ciclo) → **exit 0 obligatorio**: `retro.md` con título y cuerpo, o frontmatter cerrado y cuerpo, más la fila de la iniciativa en `docs/roadmap/CALIBRATION.md`. Con exit 1 la iniciativa **no se declara cerrada** ni la spec pasa a `implementada`: el resumen final dice «cierre pendiente de retro» y qué falta (el script lo lista con el comando exacto). Sin `python3`, comprueba a mano los dos ficheros y dilo. Es el patrón de `qa-gate`/`ledger-lint`: un aviso que se puede ignorar se ignorará (`LES-012`).
-9. **Cierre declarado**: solo con la puerta abierta, spec → `implementada` (tabla de abajo) y el resumen final. Con la puerta cerrada la spec se queda `aprobada` aunque el plan esté `completado` — es la señal visible (en `/roadmap-status`, en el índice) de que falta la retro.
+## Transiciones de estado
 
-La documentación puede proyectarse mediante el binding de documentación de `project-integrations.md`; el core no exige proveedor ni conexión. Cierra con un resumen: iniciativa, tareas completadas, estado de pruebas, coste medido (usage-meter), ruta de la doc y enlaces. La retro ya no es «siguiente paso natural»: es el paso 8 del ritual, y sin ella no hay paso 9 (la spec no pasa a `implementada`).
-
-## Transiciones de estado (OBLIGATORIAS en cada fase)
-Los artefactos nacen en `borrador`. En **cada fase/puerta** que se supera, actualiza su estado
-(frontmatter + cabecera) al que toque; **no dejes nada en `borrador`** al avanzar. Vocabularios:
-spec = `borrador · aprobada · implementada · obsoleta`; evaluación/plan/tareas = `borrador ·
-en-progreso · en-revision · completado · cancelado`; design = `borrador · aprobado · obsoleto`.
-
-> **Vía rápida:** no hay spec/evaluación/plan que transicionar — solo el `tasks.md` ligero, que sigue el vocabulario de tareas (`borrador → en-progreso → completado`). Todo lo demás de esta tabla se salta.
->
-> **`design.md` (opcional, agente `architect`):** vocabulario propio `borrador · aprobado · obsoleto`. Solo existe si se hizo el paso de diseño; la columna queda `—` si no.
-
-| Momento | spec | evaluación | design (opcional) | plan / tasks |
-|---|---|---|---|---|
-| Tras evaluar (Fase 1) | borrador | `en-revision` | — | — |
-| Puerta **go** | `aprobada` | `completado` | — | — |
-| Puerta **no-go** | (obsoleta si se descarta) | `cancelado` | — | — |
-| Diseño presentado (Fase 2-a) | aprobada | completado | `borrador` (opciones abiertas) | — |
-| Opción validada por el usuario | aprobada | completado | `aprobado` | — |
-| Plan creado (Fase 2-b) | aprobada | completado | aprobado (`plan:` relleno) | `borrador` |
-| Puerta OK del plan → arranca impl. | aprobada | completado | aprobado | `en-progreso` (plan y fase activa) |
-| Durante impl. (Fase 3) | aprobada | completado | aprobado | tareas `en-progreso`→`completado`; fase `completado` al cerrar |
-| qa en rojo | aprobada | completado | aprobado | tarea/plan → `en-progreso` (reabrir) |
-| Re-diseño (se descarta la opción) | aprobada | completado | `obsoleto` → nuevo `design.md` `borrador` | plan `en-revision` |
-| Cierre (revisión sin gaps + qa verde + documentado + retro-gate exit 0) | `implementada` | completado | aprobado | plan `completado` |
-| Cancelación en cualquier punto | (obsoleta) | `cancelado` | `obsoleto` | `cancelado` |
-
-Aplica la transición **en el mismo paso** en que se cruza la puerta, y mantén coherente la tabla
-de resumen de `tasks.md`.
-
-**Estas transiciones son responsabilidad del orquestador.** En el flujo normal,
-`implementer` registra el progreso de sus tareas según sus instrucciones; con subagentes frescos,
-lo registras tú después de validar sus retornos. QA entrega veredicto y evidencia: tú reabres las
-tareas afectadas con rojo y aplicas las transiciones de las puertas (go/no-go, OK del plan,
-cierre), garantizando que `tasks.md` refleje el progreso.
+Los artefactos nacen en `borrador` y cada puerta actualiza su estado en el mismo paso. **El plugin
+aplica las transiciones de tarea**: `usage-meter.py start` → `en-progreso`, `close`/`ledger-write.py
+review` → `en-revision`, `verdict` limpio → `completado` (con gaps, `en-progreso`). Fase y resumen
+los deriva el writer. Tú reabres el rojo de QA con `ledger-write.py state`. Las puertas de
+artefactos las aplica `roadmap-sync.py`: go/no-go con `roadmap-sync.py gate <carpeta> --decision go|no-go`
+(Fase 1, como `/pm-cycle`) y el cierre del ledger con `roadmap-sync.py <carpeta> --cerrar` (Fase 6, tras
+qa verde); el OK del plan es tuyo. La tabla completa está en `phase6-close.md`: la consultas en cada
+puerta de artefacto.
 
 ## Reglas del orquestador
 - **Invoca a los agentes por nombre**; no dependas de la auto-delegación.

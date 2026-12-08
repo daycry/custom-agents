@@ -152,7 +152,7 @@ def test_open_failure_never_starts_server(tmp_path, shell):
 
 
 @pytest.mark.parametrize('shell', ['bash', 'powershell'])
-def test_B1_invalid_open_exit_zero_never_starts_server(tmp_path, shell):
+def test_invalid_open_exit_zero_never_starts_server(tmp_path, shell):
     result, records, *_ = run_recipe(tmp_path, shell, ['prepare', 'open', 'serve'], invalid_open=True)
     assert result.returncode != 0
     assert len(records) == 1 and records[0]['argv'][0] == 'open'

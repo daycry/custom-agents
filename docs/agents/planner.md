@@ -2,7 +2,7 @@
 
 Agente que convierte una petición ("quiero hacer X") — o una **spec/evaluación aprobada** — en un **plan de implementación detallado y presupuestado**. No implementa: planifica. Su salida son dos ficheros Markdown por plan, guardados en `docs/roadmap/` del proyecto.
 
-> **Coste medido:** este agente arranca/cierra `usage-meter.py` sobre su artefacto: el frontmatter `generacion:` registra los tokens REALES consumidos al producirlo (fechas = contexto · tokens = medida · horas = tokens × ratio calibrado). `/roadmap-metrics` lo agrega como coste de proceso.
+> **Coste medido:** este agente arranca/cierra `usage-meter.py` sobre su artefacto: el frontmatter `generacion:` registra los tokens REALES consumidos al producirlo (fechas = contexto · tokens = medida · horas = tokens × ratio calibrado). `/roadmap-status --metrics` lo agrega como coste de proceso.
 
 Es el último eslabón de la cadena **spec → evaluación → plan**: cuando el plan nace de una spec/evaluación, las referencia (filas **Spec** y **Evaluación** del `improvement-plan.md`) y **actualiza hacia atrás** el `plan:` de la spec y la fila **Plan** de la evaluación al crearse. Comparte `<slug>` con ellas.
 
@@ -41,10 +41,10 @@ Los supuestos (tarifa, modelo, precio de tokens, tipo de cambio USD→EUR) queda
 1. **Recepción** — entiende la petición; pregunta solo lo bloqueante y rellena el checklist "Datos necesarios para un informe completo".
 2. **Recon** — explora el repo (Read/Grep/Glob) para fundamentar el impacto con rutas y módulos reales.
 3. **Descomposición** — fases → tareas con ID `T-01`, `T-02`…
-3-bis. **Alcance completo en `Archivos`** — el campo no lista solo lo que se edita a mano: si la tarea toca `commands/`, `agents/` o `hooks/` lleva el patrón `interop/**` (lo **generado**, que `implementer` regenera con `scripts/export-interop.py` y la Lente A comprueba con `--check`), y lleva las piezas que **describen** a lo tocado, copiadas de la columna «Piezas que describen» de [`CONTRACTS.md`](CONTRACTS.md) en vez de improvisarse por tarea. Son las aristas E2 y E3 de esa matriz, y quien las salta se las encuentra como gap de alcance en `scope-check.py`.
+3-bis. **Alcance completo en `Archivos`** — el campo no lista solo lo que se edita a mano: si la tarea toca `commands/`, `agents/` o `hooks/` lleva el patrón `interop/**` (lo **generado**, que `implementer` regenera con `scripts/export-interop.py` y la Lente A comprueba con `--check`), y lleva las piezas que **describen** a lo tocado, copiadas de la columna «Piezas que describen» de [`CONTRACTS.md`](CONTRACTS.md) en vez de improvisarse por tarea. Son las aristas E2 y E3 de esa matriz, y quien las salta se las encuentra como gap de alcance en `scope-check.py`. Desde plugin-audit-2 T-22 el agente genérico solo lleva la regla de proyecto («lo generado y lo que describe, en la misma tarea»); la receta exacta de este repositorio vive en [`custom-agents-repo.md`](../../skills/project-extensions/references/custom-agents-repo.md), así que un proyecto consumidor no carga reglas que no le aplican. Forma de las entradas que lee `scope-check.py`: una ruta con espacios va entera entre acentos graves y lleva una `/` (`docs/User Guide.md`; en la raíz, `./Guía de uso.md`); un renombrado declara origen y destino; y las llaves de una entrada no pueden generar más de 1024 patrones (si no, exit 2): para más, un glob o una carpeta.
 4. **Estimación** — tiempo, tokens y coste por tarea/fase, con método declarado.
 5. **Redacción** — rellena las dos plantillas (sustituye placeholders, elimina comentarios guía).
-6. **Cierre** — escribe los ficheros, actualiza `docs/roadmap/README.md` y resume ruta, tiempo, coste, tokens y nº de tareas.
+6. **Cierre** — escribe los ficheros (la fila de `docs/roadmap/README.md` la escribe `roadmap-sync.py`, dueño único) y resume ruta, tiempo, coste, tokens y nº de tareas.
 
 ---
 

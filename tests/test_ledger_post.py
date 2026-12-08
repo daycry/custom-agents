@@ -138,7 +138,7 @@ def test_edit_list_deduplicates_paths_but_checks_each_ledger_once(tmp_path):
     assert message.count('📋') == 1
 
 
-def test_f2_b01_standard_multiedit_keeps_the_top_level_ledger(tmp_path):
+def test_standard_multiedit_keeps_the_top_level_ledger(tmp_path):
     """Content edits share the top-level path; they do not each repeat it."""
     root, ledger = project(tmp_path)
     hook = service()
@@ -152,7 +152,7 @@ def test_f2_b01_standard_multiedit_keeps_the_top_level_ledger(tmp_path):
     assert parse.call_count == 1
 
 
-def test_f2_b02_repeated_first_ledger_does_not_hide_second_progress(tmp_path):
+def test_repeated_first_ledger_does_not_hide_second_progress(tmp_path):
     root, first = project(tmp_path)
     second = root / 'docs/roadmap/other/tasks.md'
     second.parent.mkdir(parents=True)
@@ -171,7 +171,7 @@ def test_f2_b02_repeated_first_ledger_does_not_hide_second_progress(tmp_path):
 
 
 @pytest.mark.parametrize('edits', [None, [None], [[]], [{'file_path': None}]])
-def test_f2_b01_keeps_explicit_invalid_edit_paths_rejected(tmp_path, edits):
+def test_keeps_explicit_invalid_edit_paths_rejected(tmp_path, edits):
     root, ledger = project(tmp_path)
     assert service().process_payload({'tool_input': {'file_path': str(ledger), 'edits': edits}}, root) == ''
     assert not (root / '.claude').exists()
@@ -231,5 +231,7 @@ def test_symlink_ledger_is_not_followed(tmp_path):
 def test_native_registration_uses_one_combined_ledger_handler():
     config = json.loads((ROOT / 'hooks/hooks.json').read_text(encoding='utf-8'))
     commands = [h['command'] for group in config['hooks']['PostToolUse'] for h in group['hooks']]
-    assert sum('ledger-post.py' in command for command in commands) == 1
+    # plugin-audit-2 T-24: the single edit handler `post-edit` starts ledger-post.py (run-hook.mjs).
+    assert sum(command.endswith(' post-edit') for command in commands) == 1
+    assert not any('ledger-post.py' in command for command in commands)
     assert not any('ledger-lint-warn.sh' in command or 'progress-line.sh' in command for command in commands)

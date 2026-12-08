@@ -523,16 +523,7 @@ def _adaptador_tmp(tmp_path, tipo, cuerpo_extra=""):
     return str(d)
 
 
-def test_fix4_gap77_el_nucleo_no_nombra_ningun_backend_concreto(tmp_path):
-    """Gap #77 (Important): `improvement-plan.md:17` declara el invariante «el nucleo de
-    `knowledge-sync.py` no lo nombra» (ADR-018, CA-12) y `--propose-config` lo rompio con
-    `if tipo != "graphiti"` + la carga de `graphiti_model.py` por ruta DESDE el nucleo. Mutante:
-    devolver cualquiera de esas dos lineas al nucleo."""
-    fuente = io.open(os.path.join(HERE, "knowledge-sync.py"), encoding="utf-8").read()
-    assert "graphiti" not in fuente.lower()
-
-
-def test_fix4_gap77_propose_config_delega_en_la_funcion_opcional_del_adaptador(tmp_path, capsys):
+def test_propose_config_delega_en_la_funcion_opcional_del_adaptador(tmp_path, capsys):
     """El nucleo llama a `proponer_config(taxonomy, cfg)` SI el adaptador la define; el contenido
     de la propuesta es cosa del backend."""
     root = str(tmp_path)
@@ -547,7 +538,7 @@ def test_fix4_gap77_propose_config_delega_en_la_funcion_opcional_del_adaptador(t
     assert "PROPUESTA DEL ADAPTADOR" in capsys.readouterr().out
 
 
-def test_fix4_gap77_propose_config_en_un_backend_que_no_la_define_lo_dice_sin_traceback(tmp_path, capsys):
+def test_propose_config_en_un_backend_que_no_la_define_lo_dice_sin_traceback(tmp_path, capsys):
     root = str(tmp_path)
     _taxonomy(root, _categorias())
     rc = ks_sync.main(["--backend", "testx", "--root", root, "--propose-config",
@@ -556,7 +547,7 @@ def test_fix4_gap77_propose_config_en_un_backend_que_no_la_define_lo_dice_sin_tr
     assert "no propone configuraci" in capsys.readouterr().err
 
 
-def test_fix4_gap72_causa_con_ansi_del_adaptador_se_sanea_antes_de_imprimirla(tmp_path, capsys):
+def test_causa_con_ansi_del_adaptador_se_sanea_antes_de_imprimirla(tmp_path, capsys):
     """Gap #72 (Important, CWE-117): `knowledge-sync.py` interpolaba `{e}` tal cual (`:183`,
     `:387`, `:450`), asi que el texto CRUDO del servidor (secuencias ANSI, CRLF, 3 000
     caracteres) llegaba a stderr y a la `causa` persistida en la dead-letter. Mutante: quitar
@@ -581,22 +572,22 @@ def test_fix4_gap72_causa_con_ansi_del_adaptador_se_sanea_antes_de_imprimirla(tm
     assert len(err) < 1000
 
 
-def test_fix5_gap93_la_causa_sanea_bidi_separadores_unicode_y_c1():
+def test_la_causa_sanea_bidi_separadores_unicode_y_controles_u0080_a_u009f():
     """Mutante #93: la clase `[\x00-\x1f\x7f]` de `_sanear_causa` dejaba pasar los controles bidi
     (`U+202E` RLO invierte visualmente lo que lee el humano), los separadores Unicode
     `U+2028`/`U+2029` (muchos visores los rompen como salto de linea, igual que el CRLF de #72)
     y los C1 `U+0080-U+009F` (entre ellos `U+009B`, el CSI de un caracter) — y esta causa se
     imprime por stderr y se persiste como `causa` en la dead-letter."""
-    saneada = ks_sync._sanear_causa("a‮b c d\u009be⁦f\u0080g")
-    for prohibido in ("‮", " ", " ", "\u009b", "⁦", "\u0080"):
+    saneada = ks_sync._sanear_causa("a\u202eb c d\u009be⁦f\u0080g")
+    for prohibido in ("\u202e", " ", " ", "\u009b", "⁦", "\u0080"):
         assert prohibido not in saneada, repr(prohibido)
     assert "abcdefg" == saneada.replace(" ", "")
 
 
-def test_t14_gap25_la_causa_sanea_cc_cf_zl_zp_completos():
+def test_la_causa_sanea_cc_cf_zl_zp_completos():
     """#25 (intento 3): U+200E/U+200F/U+061C (Cf) pasaban; la clase debe cubrir Cc/Cf/Zl/Zp."""
     import unicodedata
-    mezcla = "a‎b‏c؜d​e⁠f﻿g h ijk­l"
+    mezcla = "a‎b‏c؜d​e⁠f﻿g h ij\x1bk­l"
     saneada = ks_sync._sanear_causa(mezcla)
     for c in saneada:
         assert unicodedata.category(c) not in ("Cc", "Cf", "Zl", "Zp"), repr(c)
@@ -604,7 +595,7 @@ def test_t14_gap25_la_causa_sanea_cc_cf_zl_zp_completos():
     assert ks_sync._sanear_causa("ñandú 知識") == "ñandú 知識"
 
 
-def test_t14_gap25_avisos_grupo_json_sin_backend_sale_en_ascii(tmp_path, capsys):
+def test_avisos_grupo_json_sin_backend_sale_en_ascii(tmp_path, capsys):
     root = str(tmp_path)
     d = os.path.join(root, ".claude", "knowledge-services")
     os.makedirs(d)
@@ -621,7 +612,7 @@ def test_t14_gap25_avisos_grupo_json_sin_backend_sale_en_ascii(tmp_path, capsys)
 
 # ------------------------------------------------------------------ fix3 Fase 3 (#133)
 
-def test_f3fix3_gap133_check_imprime_el_veredicto_incompleto_y_sale_no_cero(tmp_path, capsys):
+def test_check_imprime_el_veredicto_incompleto_y_sale_no_cero(tmp_path, capsys):
     """Gap #133: `--check` imprimia `verify: ok []` y salia 0 con la verificacion INCOMPLETA (el
     tercer veredicto del gap #120), tirando `no_verificado` y el `aviso` -incluido el remedio de
     migracion `--rebuild`-. «No he podido mirarlo» no es «esta todo bien»."""
@@ -638,7 +629,7 @@ def test_f3fix3_gap133_check_imprime_el_veredicto_incompleto_y_sale_no_cero(tmp_
     assert "rebuild" in salida, salida
 
 
-def test_f3fix3_gap133_check_sin_desfase_sigue_saliendo_cero(tmp_path, capsys):
+def test_check_sin_desfase_sigue_saliendo_cero(tmp_path, capsys):
     root = str(tmp_path)
     _taxonomy(root, _categorias(), backend_cfg={"estado_salud": "sano"})
     assert ks_sync.main(["--backend", "testx", "--root", root, "--check",
@@ -646,60 +637,60 @@ def test_f3fix3_gap133_check_sin_desfase_sigue_saliendo_cero(tmp_path, capsys):
     assert "verify: ok" in capsys.readouterr().out
 
 
-# ------------------------------------------------------------------ setup-statusline-polish T-11 (CA-15)
+# ------------------------------------------------------------------ CA-15 (aviso de grupo, funcion OPCIONAL)
 
-def _taxonomia_graphiti_sync(root, endpoint="http://127.0.0.1:1", **extra):
-    cfg = {"mode": "shadow", "endpoint": endpoint, "group_id": "proy", "allow_remote": False,
-           "timeout_ms": 800, "provider": {"llm": "none"}}
-    cfg.update(extra)
+_ESTADO_GRUPO = (
+    "def estado_grupo(cfg, consultar_servidor=False):\n"
+    "    if cfg.get('fallar'):\n        raise RuntimeError('boom')\n"
+    "    return {'estado': cfg.get('estado', 'no_verificado'), 'origen': 'local',\n"
+    "            'aviso': cfg.get('aviso', '')}\n")
+
+
+def _taxonomia_grupos(root, backends):
     d = os.path.join(root, ".claude", "knowledge-services")
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "taxonomy.json"), "w", encoding="utf-8") as f:
-        json.dump({"version": 1, "id_prefix": "ks", "categories": [{"key": "X", "folder": "gotchas", "min_evidence": "observation"}],
-                   "backends": {"graphiti": {"type": "graphiti", "enabled": False,
-                                             "config": cfg}}}, f)
+        json.dump({"version": 1, "id_prefix": "ks",
+                   "categories": [{"key": "X", "folder": "gotchas", "min_evidence": "observation"}],
+                   "backends": {bid: {"type": tipo, "enabled": False, "config": cfg}
+                                for bid, (tipo, cfg) in backends.items()}}, f)
     return d
 
 
-def test_CA_15_aviso_grupo_sin_optin_no_verificado_y_exit_0(tmp_path, capsys):
+def test_aviso_grupo_delegado_en_el_adaptador_y_exit_0(tmp_path, capsys):
     root = str(tmp_path)
-    _taxonomia_graphiti_sync(root)
-    assert ks_sync.main(["--backend", "graphiti", "--root", root, "--avisos-grupo", "--json"]) == 0
+    dir_ad = _adaptador_tmp(tmp_path, "grupo", _ESTADO_GRUPO)
+    _taxonomia_grupos(root, {"memoria": ("grupo", {"estado": "otro_origen", "aviso": "viene de x"})})
+    assert ks_sync.main(["--backend", "memoria", "--root", root, "--avisos-grupo", "--json",
+                         "--backends-dir", dir_ad]) == 0
     salida = json.loads(capsys.readouterr().out)
-    assert salida["grupo"]["estado"] == "no_verificado" and salida["backend"] == "graphiti"
+    assert salida["grupo"]["estado"] == "otro_origen" and salida["backend"] == "memoria"
 
 
-def test_CA_15_aviso_grupo_servidor_caido_con_optin_no_verificado_exit_0(tmp_path, capsys):
+def test_un_estado_grupo_que_lanza_degrada_a_no_verificado_exit_0(tmp_path, capsys):
     root = str(tmp_path)
-    _taxonomia_graphiti_sync(root)
-    assert ks_sync.main(["--backend", "graphiti", "--root", root, "--avisos-grupo",
-                         "--consultar-servidor"]) == 0
-    assert "no_verificado" in capsys.readouterr().out
+    dir_ad = _adaptador_tmp(tmp_path, "grupo", _ESTADO_GRUPO)
+    _taxonomia_grupos(root, {"memoria": ("grupo", {"fallar": True})})
+    assert ks_sync.main(["--backend", "memoria", "--root", root, "--avisos-grupo", "--json",
+                         "--backends-dir", dir_ad]) == 0
+    assert json.loads(capsys.readouterr().out)["grupo"]["estado"] == "no_verificado"
 
 
-def test_CA_15_aviso_grupo_otro_origen_local_no_bloquea(tmp_path, capsys):
+def test_aviso_grupo_es_excluyente_con_los_otros_modos(tmp_path, capsys):
     root = str(tmp_path)
-    d = _taxonomia_graphiti_sync(root)
-    with open(os.path.join(d, "graphiti-manifest.json"), "w", encoding="utf-8") as f:
-        json.dump({"group_id": "viejo", "entradas": {"a": {"version": 1}}}, f)
-    assert ks_sync.main(["--backend", "graphiti", "--root", root, "--avisos-grupo"]) == 0
-    salida = capsys.readouterr().out
-    assert "otro_origen" in salida and "viejo" in salida
+    dir_ad = _adaptador_tmp(tmp_path, "grupo", _ESTADO_GRUPO)
+    _taxonomia_grupos(root, {"memoria": ("grupo", {})})
+    assert ks_sync.main(["--backend", "memoria", "--root", root, "--avisos-grupo", "--check",
+                         "--backends-dir", dir_ad]) == 2
 
 
-def test_CA_15_aviso_grupo_es_excluyente_con_los_otros_modos(tmp_path, capsys):
+def test_consultar_servidor_sin_avisos_grupo_es_error_de_uso(tmp_path, capsys):
     root = str(tmp_path)
-    _taxonomia_graphiti_sync(root)
-    assert ks_sync.main(["--backend", "graphiti", "--root", root, "--avisos-grupo", "--check"]) == 2
+    _taxonomia_grupos(root, {"memoria": ("grupo", {})})
+    assert ks_sync.main(["--backend", "memoria", "--root", root, "--consultar-servidor"]) == 2
 
 
-def test_CA_15_consultar_servidor_sin_avisos_grupo_es_error_de_uso(tmp_path, capsys):
-    root = str(tmp_path)
-    _taxonomia_graphiti_sync(root)
-    assert ks_sync.main(["--backend", "graphiti", "--root", root, "--consultar-servidor"]) == 2
-
-
-def test_CA_15_aviso_grupo_adaptador_sin_la_funcion_sale_2(tmp_path, capsys):
+def test_aviso_grupo_adaptador_sin_la_funcion_sale_2(tmp_path, capsys):
     root = str(tmp_path)
     _taxonomy(root, _categorias())
     assert ks_sync.main(["--backend", "testx", "--root", root, "--avisos-grupo",
@@ -707,42 +698,27 @@ def test_CA_15_aviso_grupo_adaptador_sin_la_funcion_sale_2(tmp_path, capsys):
     assert "estado_grupo" in capsys.readouterr().err
 
 
-# ------------------------------------------------------------------ setup-statusline-polish fix1 #4
+# ------------------------------------------------------------------ aviso de grupo sin --backend
 
-def _taxonomia_dos_grupos(root):
-    """Dos backends que avisan de grupo (ids elegidos por el proyecto) y uno que no."""
-    cfg = {"mode": "shadow", "endpoint": "http://127.0.0.1:1", "allow_remote": False,
-           "timeout_ms": 800, "provider": {"llm": "none"}}
-    d = os.path.join(root, ".claude", "knowledge-services")
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, "taxonomy.json"), "w", encoding="utf-8") as f:
-        json.dump({"version": 1, "id_prefix": "ks",
-                   "categories": [{"key": "X", "folder": "gotchas", "min_evidence": "observation"}],
-                   "backends": {
-                       "memoria-a": {"type": "graphiti", "enabled": False, "config": dict(cfg, group_id="a")},
-                       "memoria-b": {"type": "graphiti", "enabled": False, "config": dict(cfg, group_id="b")},
-                       "kwipu": {"type": "markdown-export", "enabled": False,
-                                 "config": {"export_dir": ".claude/knowledge-services/kwipu-export"}}}}, f)
-    return d
-
-
-def test_fix1_4_avisos_grupo_sin_backend_recorre_los_que_avisan_y_sale_0(tmp_path, capsys):
+def test_avisos_grupo_sin_backend_recorre_los_que_avisan_y_sale_0(tmp_path, capsys):
     """#4: el id del backend lo elige el proyecto; sin `--backend` se recorren todos los backends
-    cuyo adaptador avisa de grupo (hoy los de `type` de memoria de grafo), y siempre exit 0."""
+    cuyo adaptador avisa de grupo, y siempre exit 0."""
     root = str(tmp_path)
-    d = _taxonomia_dos_grupos(root)
-    with open(os.path.join(d, "graphiti-manifest.json"), "w", encoding="utf-8") as f:
-        json.dump({"group_id": "viejo", "entradas": {"x": {"version": 1}}}, f)
-    assert ks_sync.main(["--root", root, "--avisos-grupo", "--json"]) == 0
+    dir_ad = _adaptador_tmp(tmp_path, "grupo", _ESTADO_GRUPO)
+    _taxonomia_grupos(root, {"memoria-a": ("grupo", {"estado": "otro_origen"}),
+                             "memoria-b": ("grupo", {"estado": "otro_origen"}),
+                             "sin-aviso": ("test", {})})
+    argv = ["--root", root, "--avisos-grupo", "--backends-dir", dir_ad, "--backends-dir", FIXTURES_BACKENDS]
+    assert ks_sync.main(argv + ["--json"]) == 0
     salida = json.loads(capsys.readouterr().out)
     assert [g["backend"] for g in salida["grupos"]] == ["memoria-a", "memoria-b"]
     assert all(g["grupo"]["estado"] == "otro_origen" for g in salida["grupos"])
-    assert ks_sync.main(["--root", root, "--avisos-grupo"]) == 0
+    assert ks_sync.main(argv) == 0
     texto = capsys.readouterr().out
-    assert "memoria-a" in texto and "memoria-b" in texto and "kwipu" not in texto
+    assert "memoria-a" in texto and "memoria-b" in texto and "sin-aviso" not in texto
 
 
-def test_fix1_4_avisos_grupo_sin_backend_nunca_bloquea(tmp_path, capsys):
+def test_avisos_grupo_sin_backend_nunca_bloquea(tmp_path, capsys):
     root = str(tmp_path)
     assert ks_sync.main(["--root", root, "--avisos-grupo"]) == 0             # sin taxonomy.json
     capsys.readouterr()
@@ -753,9 +729,7 @@ def test_fix1_4_avisos_grupo_sin_backend_nunca_bloquea(tmp_path, capsys):
             {"key": "X", "folder": "gotchas", "min_evidence": "observation"}], "backends": {}}, f)
     assert ks_sync.main(["--root", root, "--avisos-grupo"]) == 0             # ninguno que avise
     assert "no hay backends" in capsys.readouterr().out
-    d = os.path.join(root, ".claude", "knowledge-services")
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, "taxonomy.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(d0, "taxonomy.json"), "w", encoding="utf-8") as f:
         f.write("{no json")
     assert ks_sync.main(["--root", root, "--avisos-grupo"]) == 0             # taxonomia rota
     capsys.readouterr()
@@ -763,14 +737,14 @@ def test_fix1_4_avisos_grupo_sin_backend_nunca_bloquea(tmp_path, capsys):
     capsys.readouterr()
 
 
-def test_fix1_4_sin_backend_fuera_de_avisos_grupo_es_error_de_uso(tmp_path, capsys):
+def test_sin_backend_fuera_de_avisos_grupo_es_error_de_uso(tmp_path, capsys):
     assert ks_sync.main(["--root", str(tmp_path), "--dry-run"]) == 2
     assert "--backend" in capsys.readouterr().err
 
 
-def test_fix1_4_setup_no_invoca_scripts_por_ruta_relativa_del_repo():
+def test_setup_no_invoca_scripts_por_ruta_relativa_del_repo():
     """#4: en un proyecto consumidor `skills/...` no existe; todo script se localiza con el `find`
-    de seis raíces (regla 5) y el paso de avisos no fija `--backend graphiti`."""
+    de seis raíces (regla 5)."""
     import re
     raiz = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
     for rel in (("commands", "setup.md"), ("interop", "codex", "prompts", "setup.md"),
@@ -780,21 +754,381 @@ def test_fix1_4_setup_no_invoca_scripts_por_ruta_relativa_del_repo():
             continue
         texto = open(ruta, encoding="utf-8").read()
         assert not re.search(r"python3?\s+(\./)?(skills|agent-kits)/", texto), rel
-        assert "--backend graphiti --avisos-grupo" not in texto, rel
-        assert "knowledge-sync.py" in texto and "--avisos-grupo" in texto, rel
 
 
-def test_fix2_22_avisos_grupo_sanea_el_id_del_backend(tmp_path, capsys):
+def test_avisos_grupo_sanea_el_id_del_backend(tmp_path, capsys):
     """#22: el recorrido de `--avisos-grupo` sin `--backend` imprimía el id del backend crudo."""
     root = str(tmp_path)
-    d = _taxonomia_dos_grupos(root)
-    ruta = os.path.join(d, "taxonomy.json")
-    with open(ruta, encoding="utf-8") as f:
-        tax = json.load(f)
-    tax["backends"]["mem\x1b[2Jx‮"] = tax["backends"].pop("memoria-a")
-    with open(ruta, "w", encoding="utf-8") as f:
-        json.dump(tax, f)
-    assert ks_sync.main(["--root", root, "--avisos-grupo"]) == 0
+    dir_ad = _adaptador_tmp(tmp_path, "grupo", _ESTADO_GRUPO)
+    _taxonomia_grupos(root, {"mem\x1b[2Jx\u202e": ("grupo", {}), "memoria-b": ("grupo", {})})
+    assert ks_sync.main(["--root", root, "--avisos-grupo", "--backends-dir", dir_ad]) == 0
     cap = capsys.readouterr()
-    assert "\x1b" not in cap.out and "‮" not in cap.out
+    assert "\x1b" not in cap.out and "\u202e" not in cap.out
     assert "mem" in cap.out and "memoria-b" in cap.out
+
+
+# ------------------------------------------------------------------ plugin-audit-2 T-08/T-10
+
+import pytest
+
+
+@pytest.mark.parametrize("bid,tipo", [("heredado", "antiguo"), ("otro", "otro-heredado")])
+def test_un_type_sin_adaptador_sale_con_el_aviso_generico_sin_traceback(tmp_path, capsys, bid, tipo):
+    """T-41: una taxonomia heredada que declara un `type` sin adaptador no rompe con traceback:
+    exit 2 con el MISMO aviso que cualquier adaptador ausente (sin lista de retirados) y el
+    camino para anadir un backend propio; sin prometer ningun sustituto."""
+    root = str(tmp_path)
+    d = os.path.join(root, ".claude", "knowledge-services")
+    os.makedirs(d, exist_ok=True)
+    categorias = [{"key": "ENRUTADA", "folder": "gotchas", "min_evidence": "observation",
+                   "routing": {bid: True}}]
+    cfg = {"version": 1, "id_prefix": "ca", "categories": categorias,
+           "backends": {bid: {"type": tipo, "enabled": True, "config": {}}}}
+    with open(os.path.join(d, "taxonomy.json"), "w", encoding="utf-8") as f:
+        json.dump(cfg, f)
+    assert ks_sync.main(["--backend", bid, "--root", root, "--check"]) == 2
+    err = capsys.readouterr().err
+    assert "no se encontró un adaptador" in err and "add-backend.md" in err
+    assert "retirado" not in err
+    assert "Traceback" not in err and "kairos" not in err.lower()
+
+
+def test_el_cargador_no_guarda_lista_de_retirados():
+    """T-41: el cargador no conserva `RETIRADOS` ni la version de la retirada; ningun `type`
+    recibe un mensaje propio."""
+    ruta = os.path.join(HERE, "..", "backends", "__init__.py")
+    spec = importlib.util.spec_from_file_location("ks_backends_t41", ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert not hasattr(mod, "RETIRADOS") and not hasattr(mod, "VERSION_RETIRADA")
+    fuente = io.open(ruta, encoding="utf-8").read()
+    assert "retirad" not in fuente.lower()
+
+
+# ------------------------------------------------------------------ T-05 (auditoria-astra): identidad del lote
+import re as _re
+import subprocess as _subprocess
+import textwrap as _textwrap
+import time as _time
+
+
+def _dir_outbox(root):
+    return os.path.join(root, ".claude", "knowledge-services", "_sync-outbox", "testx")
+
+
+def _sobres_done(root):
+    done = os.path.join(_dir_outbox(root), "done")
+    if not os.path.isdir(done):
+        return []
+    return sorted(n[:-len(".json")] for n in os.listdir(done)
+                  if n.startswith("sync-") and n.endswith(".json") and not n.endswith(".manifest.json"))
+
+
+def test_clave_unica_con_reloj_fijo_en_el_mismo_proceso(tmp_path, capsys, monkeypatch):
+    """Dos publicaciones en el mismo milisegundo (reloj fijo) y el mismo pid: cada una tiene su lote."""
+    root = str(tmp_path)
+    _taxonomy(root, _categorias())
+    _entrada(root, "gotchas", "e1.md", "e1", "ENRUTADA")
+    monkeypatch.setattr(ks_sync.time, "time", lambda: 1765180800.123)
+    argv = ["--backend", "testx", "--root", root, "--json", "--backends-dir", FIXTURES_BACKENDS]
+    assert ks_sync.main(argv) == 0
+    capsys.readouterr()
+    assert ks_sync.main(argv) == 0, "la segunda publicación del mismo milisegundo chocó con la primera"
+    lotes = _sobres_done(root)
+    assert len(lotes) == 2, lotes
+    for lote in lotes:
+        assert _re.fullmatch(rf"sync-1765180800123-{os.getpid()}-[0-9a-f]{{8}}", lote), lote
+
+
+def test_ops_del_sobre_reclamado_son_las_que_se_aplican_y_el_recibo_es_de_ese_lote(tmp_path, capsys, monkeypatch):
+    """Lo que se aplica es el contenido del sobre reclamado, no las `ops` que el proceso tiene en memoria."""
+    root = str(tmp_path)
+    _taxonomy(root, _categorias())
+    _entrada(root, "gotchas", "e1.md", "e1", "ENRUTADA")
+    original = ks_sync._cargar_por_ruta
+    lote_del_sobre = [{"accion": "upsert", "id": f"x{i}", "modo": "full"} for i in range(3)]
+
+    def cargar(ruta, nombre):
+        mod = original(ruta, nombre)
+        if nombre == "ks_outbox":
+            real = mod.reclamar
+
+            def reclamar(*a, **k):
+                item = real(*a, **k)
+                if item is not None and isinstance(item.get("payload"), dict):
+                    item["payload"]["ops"] = lote_del_sobre      # el sobre reclamado lleva este lote
+                    with open(item["path"], "w", encoding="utf-8") as fh:
+                        json.dump(item["payload"], fh)
+                return item
+            mod.reclamar = reclamar
+        return mod
+    monkeypatch.setattr(ks_sync, "_cargar_por_ruta", cargar)
+    assert ks_sync.main(["--backend", "testx", "--root", root, "--json",
+                         "--backends-dir", FIXTURES_BACKENDS]) == 0
+    salida = json.loads(capsys.readouterr().out)
+    assert salida["apply"]["aplicados"] == 3, "se aplicaron las ops en memoria, no las del sobre reclamado"
+    (lote,) = _sobres_done(root)
+    assert salida.get("lote") == lote
+    with open(os.path.join(_dir_outbox(root), "done", lote + ".json.manifest.json"), encoding="utf-8") as fh:
+        recibo = json.load(fh)
+    assert recibo.get("lote") == lote and recibo.get("aplicados") == 3
+
+
+_LANZADOR = _textwrap.dedent('''
+    import os, runpy, sys, time
+    fijo, salida, script = float(sys.argv[1]), sys.argv[2], sys.argv[3]
+    while not os.path.exists(salida):
+        time.sleep(0.002)
+    time.time = lambda: fijo          # mismo milisegundo en los dos procesos
+    sys.argv = [script] + sys.argv[4:]
+    runpy.run_path(script, run_name="__main__")
+''')
+
+
+def test_clave_unica_dos_procesos_concurrentes_con_reloj_fijo(tmp_path):
+    """Dos procesos publican a la vez, en el mismo milisegundo, al mismo backend: dos lotes, dos recibos."""
+    root = str(tmp_path / "proyecto")
+    os.makedirs(root)
+    _taxonomy(root, _categorias())
+    _entrada(root, "gotchas", "e1.md", "e1", "ENRUTADA")
+    lanzador = tmp_path / "lanzador.py"
+    lanzador.write_text(_LANZADOR, encoding="utf-8")
+    salida = tmp_path / "salida"
+    script = os.path.join(HERE, "knowledge-sync.py")
+    entorno = dict(os.environ, PYTHONIOENCODING="utf-8")
+    procs = [_subprocess.Popen([sys.executable, str(lanzador), "1765180800.123", str(salida), script,
+                                "--backend", "testx", "--root", root, "--json",
+                                "--backends-dir", FIXTURES_BACKENDS],
+                               stdout=_subprocess.PIPE, stderr=_subprocess.PIPE, env=entorno)
+             for _ in range(2)]
+    _time.sleep(0.5)                  # ambos importados y esperando la salida
+    salida.write_text("ya", encoding="utf-8")
+    resultados = [p.communicate(timeout=60) for p in procs]
+    for p, (out, err) in zip(procs, resultados):
+        assert p.returncode == 0, err.decode("utf-8", "replace")
+    lotes = _sobres_done(root)
+    assert len(lotes) == 2, f"dos publicaciones concurrentes compartieron lote: {lotes}"
+    informados = {json.loads(out.decode("utf-8"))["lote"] for out, _ in resultados}
+    assert informados == set(lotes)
+    for lote in lotes:
+        with open(os.path.join(_dir_outbox(root), "done", lote + ".json.manifest.json"), encoding="utf-8") as fh:
+            assert json.load(fh).get("lote") == lote
+
+
+# ------------------------------------------------------------------ T-05 fix1 (auditoria-astra)
+
+_ARGV_SYNC = ["--backend", "testx", "--json", "--backends-dir", FIXTURES_BACKENDS]
+
+
+def _parchear_outbox(monkeypatch, parche):
+    """Aplica `parche(mod)` al `outbox.py` que carga `knowledge-sync` en esta corrida."""
+    original = ks_sync._cargar_por_ruta
+
+    def cargar(ruta, nombre):
+        mod = original(ruta, nombre)
+        if nombre == "ks_outbox":
+            parche(mod)
+        return mod
+    monkeypatch.setattr(ks_sync, "_cargar_por_ruta", cargar)
+
+
+def _backend_test():
+    return ks_sync._cargar_por_ruta(os.path.join(FIXTURES_BACKENDS, "backend_test.py"), "bt_fix1")
+
+
+def _drenaje_concurrente(monkeypatch, entradas, veces=None, adaptador=None):
+    """Simula otra corrida cuyo drenaje (con SU instantánea `entradas`) reclama el lote recién
+    creado antes que su dueño. `veces=None`: en cada lote; si no, solo en los `veces` primeros."""
+    cuenta = {"n": 0}
+
+    def parche(ob):
+        real = ob.crear
+
+        def crear(d, clave, payload):
+            r = real(d, clave, payload)
+            if veces is None or cuenta["n"] < veces:
+                cuenta["n"] += 1
+                ks_sync._drenar_outbox_propia(ob, adaptador or _backend_test(), {}, d, "testx",
+                                              current_entries=entradas)
+            return r
+        ob.crear = crear
+    _parchear_outbox(monkeypatch, parche)
+    return cuenta
+
+
+def _proyecto(root, n):
+    _taxonomy(root, _categorias())
+    for i in range(n):
+        _entrada(root, "gotchas", f"e{i}.md", f"e{i}", "ENRUTADA")
+
+
+def _ops_de_lote(root, lote, carpeta="done"):
+    with open(os.path.join(_dir_outbox(root), carpeta, lote + ".json"), encoding="utf-8") as fh:
+        return json.load(fh)["ops"]
+
+
+def test_ops_del_sobre_drenaje_ajeno_con_otra_instantanea_no_da_exito_falso(tmp_path, capsys, monkeypatch):
+    """Fila 1 (sonda P1): el drenaje de otra corrida reclama el lote y replanifica con SU
+    instantánea (solo e0). La corrida dueña comprueba en el recibo qué ops se aplicaron y publica
+    lo que faltó en un lote nuevo: las dos entradas quedan publicadas."""
+    root = str(tmp_path)
+    _proyecto(root, 2)
+    cuenta = _drenaje_concurrente(monkeypatch, [{"id": "e0", "modo": "completo"}], veces=1)
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 0
+    assert cuenta["n"] == 1
+    salida = json.loads(capsys.readouterr().out)
+    lotes = _sobres_done(root)
+    assert len(lotes) == 2, lotes
+    assert [op["id"] for op in _ops_de_lote(root, salida["lote"])] == ["e1"]
+    with open(os.path.join(_dir_outbox(root), "done", salida["lote"] + ".json.manifest.json"),
+              encoding="utf-8") as fh:
+        assert json.load(fh)["aplicados"] == 1
+
+
+def test_ops_del_sobre_drenaje_ajeno_persistente_sale_con_error_claro(tmp_path, capsys, monkeypatch):
+    """Fila 1: si la otra corrida se lleva cada lote sin aplicar las ops propias, la corrida sale
+    con 1, sin recibo en la salida, y dice cuántas operaciones quedaron sin aplicar."""
+    root = str(tmp_path)
+    _proyecto(root, 2)
+    _drenaje_concurrente(monkeypatch, [{"id": "e0", "modo": "completo"}])
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 1
+    capturado = capsys.readouterr()
+    assert capturado.out == ""
+    assert "corrida concurrente" in capturado.err and "sin aplicar" in capturado.err
+
+
+def test_ops_del_sobre_drenaje_ajeno_con_la_misma_instantanea_sale_con_su_recibo(tmp_path, capsys, monkeypatch):
+    """Fila 5: otra corrida completó el lote con las mismas ops: sale 0 con el recibo de su lote."""
+    root = str(tmp_path)
+    _proyecto(root, 1)
+    _drenaje_concurrente(monkeypatch, [{"id": "e0", "modo": "completo"}])
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 0
+    capturado = capsys.readouterr()
+    salida = json.loads(capturado.out)
+    (lote,) = _sobres_done(root)
+    assert salida["lote"] == lote and salida["apply"]["lote"] == lote
+    assert salida["apply"]["aplicados"] == 1
+    assert "corrida concurrente" in capturado.err
+
+
+def test_clave_unica_reintenta_con_clave_nueva_y_propaga_tras_tres(tmp_path, capsys, monkeypatch):
+    """Fila 5: `ClaveOcupada` prueba otra clave; a la tercera, la corrida sale con 1 sin pisar nada."""
+    root = str(tmp_path)
+    _proyecto(root, 1)
+    vistas = []
+
+    def ocupada_dos_veces(ob):
+        real = ob.crear
+
+        def crear(d, clave, payload):
+            vistas.append(clave)
+            if len(vistas) <= 2:
+                raise ob.ClaveOcupada(clave)
+            return real(d, clave, payload)
+        ob.crear = crear
+    _parchear_outbox(monkeypatch, ocupada_dos_veces)
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 0
+    assert len(set(vistas)) == 3
+    assert json.loads(capsys.readouterr().out)["lote"] == vistas[-1]
+
+    vistas.clear()
+
+    def siempre_ocupada(ob):
+        def crear(d, clave, payload):
+            vistas.append(clave)
+            raise ob.ClaveOcupada(clave)
+        ob.crear = crear
+    _parchear_outbox(monkeypatch, siempre_ocupada)
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 1
+    assert len(set(vistas)) == ks_sync._MAX_CLAVES_LOTE == 3
+    assert "no se pudo crear el lote" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("payload", [None, {"backend": "otro", "ops": []}, {"backend": "testx", "ops": "x"}])
+def test_ops_del_sobre_ilegible_o_de_otro_backend_va_a_dead_letter(tmp_path, capsys, monkeypatch, payload):
+    """Fila 5: un sobre reclamado ilegible o de otro backend va a dead-letter y la corrida sale 1."""
+    root = str(tmp_path)
+    _proyecto(root, 1)
+
+    def parche(ob):
+        real = ob.reclamar
+
+        def reclamar(*a, **k):
+            item = real(*a, **k)
+            if item is not None and k.get("clave"):
+                item["payload"] = payload
+            return item
+        ob.reclamar = reclamar
+    _parchear_outbox(monkeypatch, parche)
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 1
+    assert "dead-letter" in capsys.readouterr().err
+    dl = os.path.join(_dir_outbox(root), "dead-letter")
+    assert [f for f in os.listdir(dl) if f.endswith(".causa.json")]
+
+
+def _bloquear(fd):
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _desbloquear(fd):
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    os.close(fd)
+
+
+def test_espera_agotada_con_el_cerrojo_ocupado_lo_dice(tmp_path, capsys, monkeypatch):
+    """Filas 2 y 5: otra corrida mantiene `.claim.lock`; tras la espera, el mensaje nombra el cerrojo."""
+    root = str(tmp_path)
+    _proyecto(root, 1)
+    monkeypatch.setattr(ks_sync, "_ESPERA_RECLAMO_S", 0.3)
+    d = _dir_outbox(root)
+    os.makedirs(d, exist_ok=True)
+    fd = os.open(os.path.join(d, ".claim.lock"), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        _bloquear(fd)
+        t0 = _time.monotonic()
+        assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 1
+        assert _time.monotonic() - t0 < 5
+    finally:
+        _desbloquear(fd)
+    err = capsys.readouterr().err
+    assert "cerrojo" in err and "ocupado" in err
+
+
+def test_lote_reencolado_con_backoff_por_otra_corrida_lo_dice_sin_esperar(tmp_path, capsys, monkeypatch):
+    """Fila 2 (sonda P2): el drenaje ajeno falla al aplicar y reencola el lote con backoff; la
+    corrida no espera en vano y dice que está reencolado, con la hora del próximo intento."""
+    root = str(tmp_path)
+    _proyecto(root, 1)
+
+    class Falla:
+        def plan(self, e, c):
+            return [{"x": 1}]
+
+        def apply(self, o, c):
+            raise RuntimeError("bridge caido")
+    _drenaje_concurrente(monkeypatch, [], adaptador=Falla())
+    t0 = _time.monotonic()
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 1
+    assert _time.monotonic() - t0 < ks_sync._ESPERA_RECLAMO_S / 2
+    err = capsys.readouterr().err
+    assert "backoff" in err and "cerrojo" not in err
+
+
+def test_cerrojo_no_usable_lo_dice(tmp_path, capsys, monkeypatch):
+    """Fila 2: `.claim.lock` no es un fichero regular; el mensaje lo nombra y no espera en vano."""
+    root = str(tmp_path)
+    _proyecto(root, 1)
+    d = _dir_outbox(root)
+    os.makedirs(os.path.join(d, ".claim.lock"))
+    t0 = _time.monotonic()
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 1
+    assert _time.monotonic() - t0 < ks_sync._ESPERA_RECLAMO_S / 2
+    err = capsys.readouterr().err
+    assert ".claim.lock" in err and "no es usable" in err

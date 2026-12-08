@@ -279,7 +279,7 @@ def test_history_order_uses_timestamp_instant_and_stable_id_tie(owned):
 
 
 @pytest.mark.parametrize('operation',['result','verify-result'])
-def test_gap_f24_deadline_retry_after_durable_expires_without_losing_receipt(owned,monkeypatch,operation):
+def test_deadline_retry_after_durable_expires_without_losing_receipt(owned,monkeypatch,operation):
     r=consumed(owned); committed=result(owned,r)
     if operation == 'verify-result': committed=verify(owned,r)
     path=stored(owned,r); before=path.read_bytes(); stamp=path.stat().st_mtime_ns
@@ -300,7 +300,7 @@ def test_gap_f24_deadline_retry_after_durable_expires_without_losing_receipt(own
 
 
 @pytest.mark.parametrize('field,bad', [('response_text',None),('response_text',7),('note',None),('note',7)])
-def test_gap_f24_corruption_reason_nontext_is_invalid_state_before_limits(owned,field,bad):
+def test_corruption_reason_nontext_is_invalid_state_before_limits(owned,field,bad):
     r=consumed(owned); result(owned,r); verify(owned,r)
     path=stored(owned,r); row=json.loads(path.read_bytes())
     row['feedback']['results' if field=='response_text' else 'verifications'][0][field]=bad
@@ -315,7 +315,7 @@ def test_gap_f24_corruption_reason_nontext_is_invalid_state_before_limits(owned,
     assert path.read_bytes()==before and path.stat().st_mtime_ns==stamp
 
 
-def test_gap_f24_record_reason_uses_contracted_state_budget(owned,monkeypatch):
+def test_record_reason_uses_contracted_state_budget(owned,monkeypatch):
     r=consumed(owned); before=stored(owned,r).read_bytes()
     monkeypatch.setattr(owned.module,'MAX_RECORD_BYTES',32)
     response=result(owned,r)

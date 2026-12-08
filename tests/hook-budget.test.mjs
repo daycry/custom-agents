@@ -1,12 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-// The launcher may only import Node builtins (tests/test_graphiti_security.py), so the budget
+// The launcher may only import Node builtins (tests/test_hook_network_egress.py), so the budget
 // function lives inside it between markers and is evaluated here from its source.
 const launcher = readFileSync(new URL('../hooks/run-hook.mjs', import.meta.url), 'utf8')
 const block = launcher.match(/\/\/ child-budget:start[\s\S]*?\/\/ child-budget:end/)
 if (!block) throw new Error('child-budget block not found in hooks/run-hook.mjs')
 const childBudgetMs = new Function(`${block[0]}\nreturn childBudgetMs`)()
+const cleanupConfirmationMs = new Function(`${block[0]}\nreturn cleanupConfirmationMs`)()
 
 // SessionEnd en Claude Code: 1,5 s globales por defecto. El hijo de la captura tiene 800 ms y el resto
 // es margen para arrancar el launcher y cerrar el árbol. Si el usuario eleva el presupuesto con
@@ -36,6 +37,9 @@ test('hook budget: invalid or lower values never shrink the default', () => {
 
 test('hook budget: other runtimes and hooks keep their budgets', () => {
   assert.equal(childBudgetMs('session-journal.sh', '--runtime=codex', {CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS: '5000'}), 2200)
+  // fix16 (gap 22): OpenCode no impone plazo al hook de captura (el catalogo declara 20 s): el presupuesto del producto sube a 8 s. Los 800 ms de SessionEnd de Claude
+  // Code y los 4.500 ms del guard (plazos del anfitrion) y los de Codex no se tocan.
+  assert.equal(childBudgetMs('session-journal.sh', '--runtime=opencode', {}), 8000)
   assert.equal(childBudgetMs('native-guardrail', '--runtime=claude', {}), 4500)
   assert.equal(childBudgetMs('agent-activity', '--runtime=claude', {}), 2000)
   assert.equal(childBudgetMs('progress-line.sh', '--runtime=claude', {}), 20000)
@@ -104,6 +108,30 @@ test('activity opt-in: the launcher checks it before discovering or spawning Pyt
   const main = src.slice(src.indexOf('async function main()'))
   const check = main.indexOf('activityEnabled(')
   assert.ok(check > 0, 'main must call activityEnabled')
-  assert.ok(check < main.indexOf('const py = python();'), 'opt-in check must precede Python discovery')
+  assert.ok(check < main.indexOf('interpreters('), 'opt-in check must precede Python discovery')   // T-09: discovery is interpreters()
   assert.ok(check < main.indexOf('spawn('), 'opt-in check must precede any spawn')
+})
+
+test('hook budget: the cleanup confirmation is 10 s only for OpenCode informational hooks; guard and the other runtimes keep 500 ms', () => {
+  const src = readFileSync(new URL('../hooks/run-hook.mjs', import.meta.url), 'utf8')
+  assert.match(src, /warn\('child cleanup confirmation timed out'\); abandon\(\);\s*\}, confirmMs\)/)
+  assert.match(src, /const confirmMs = cleanupConfirmationMs\(runtime, guard, performance\.now\(\)\);/)
+})
+
+// fix17 (gap 20): OpenCode no impone plazo a sus hooks informativos, pero su catalogo declara 20 s desde que el adaptador lanza el launcher. Arranque del launcher + captura (8 s) +
+// confirmacion de la limpieza debe caber en 20 s POR CONSTRUCCION: la confirmacion toma lo que queda (con un tope de 10 s), no un valor fijo.
+test('hook budget: OpenCode launcher start + capture + cleanup confirmation fits the 20 s catalog window by construction', () => {
+  for (const startup of [0, 800, 3700, 6000, 9000, 11000]) {
+    const capture = childBudgetMs('session-journal.sh', '--runtime=opencode', {})
+    const uptimeAtStop = startup + capture
+    const confirm = cleanupConfirmationMs('--runtime=opencode', false, uptimeAtStop)
+    assert.ok(uptimeAtStop + confirm <= 20000, `startup ${startup}: ${uptimeAtStop} + ${confirm} > 20000`)
+    assert.ok(confirm >= 250, `startup ${startup}: the confirmation keeps a minimum`)
+  }
+  assert.equal(cleanupConfirmationMs('--runtime=opencode', false, 3000), 10000, 'with room, the confirmation keeps its 10 s cap')
+})
+
+test('hook budget: the guard and the other runtimes keep the 500 ms confirmation (their window is imposed by the host)', () => {
+  for (const runtime of ['--runtime=claude', '--runtime=codex']) assert.equal(cleanupConfirmationMs(runtime, false, 12000), 500)
+  assert.equal(cleanupConfirmationMs('--runtime=opencode', true, 12000), 500)
 })

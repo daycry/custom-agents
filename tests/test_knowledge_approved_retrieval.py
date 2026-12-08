@@ -40,7 +40,7 @@ def _quoted_links_canon(project):
     '[ fixture.ADR-201 , fixture.ADR-202 ]',
     '\n  - "fixture.ADR-201"\n  - \'fixture.ADR-202\'',
 ], ids=["double", "single", "mixed-whitespace", "plain", "block-control"])
-def test_quoted_links_regression_same_identity_related_and_readonly(consumer, quoted_links_view, links):
+def test_quoted_links_keep_identity_and_relations_read_only(consumer, quoted_links_view, links):
     project, _home, path, text = consumer
     _write_entry(project, "fixture.ADR-202", version=5)
     path.write_text(text.replace("---\n\n", "enlaces: " + links + "\n---\n\n", 1), encoding="utf-8")
@@ -62,7 +62,7 @@ def test_quoted_links_regression_same_identity_related_and_readonly(consumer, qu
     '\n  - "fixture.ADR-201""', '[" fixture.ADR-201 "]',
 ], ids=["unknown-double", "unknown-single", "unmatched-inline", "mismatched-inline",
         "unmatched-block", "mismatched-block", "extra-quote-block", "quoted-inner-whitespace"])
-def test_quoted_links_regression_unknown_or_malformed_fail_closed(consumer, quoted_links_view, links):
+def test_quoted_links_unknown_or_malformed_fail_closed(consumer, quoted_links_view, links):
     project, _home, path, text = consumer
     path.write_text(text.replace("---\n\n", "enlaces: " + links + "\n---\n\n", 1), encoding="utf-8")
     before = _quoted_links_canon(project)
@@ -194,16 +194,17 @@ def test_unavailable_backend_falls_back_to_approved_local_entry(consumer):
     _assert_record(records[ENTRY_ID])
 
 
-def test_cache_and_flat_results_match_and_approved_edit_invalidates_cache(consumer):
+def test_repeated_reads_match_and_approved_edit_is_seen(consumer):
+    """plugin-audit-2 T-28: sin caché, cada lectura ve el corpus aprobado actual."""
     _first_result, first = _run(consumer, "--area", "recuperacion", "--limit", "0")
     assert first["total"] == 2, first
     _cached_result, cached = _run(consumer, "--area", "recuperacion", "--limit", "0")
     _flat_result, flat = _run(consumer, "--no-index", "--area", "recuperacion", "--limit", "0")
     assert cached["aciertos"] == flat["aciertos"]
-    assert cached["indice"] == "cache"
+    assert cached["indice"] == "n/a"
     _write_entry(consumer[0], version=8, body="La decision cambia y conserva la procedencia.")
     _changed_result, changed = _run(consumer, "--area", "recuperacion", "--limit", "0")
-    assert changed["indice"] == "reconstruido"
+    assert changed["indice"] == "n/a"
     records = {item["id"]: item for item in changed["aciertos"]}
     _assert_record(records[ENTRY_ID], version=8)
     _changed_flat_result, changed_flat = _run(consumer, "--no-index", "--area", "recuperacion", "--limit", "0")
@@ -310,7 +311,7 @@ def test_legacy_approved_exact_id_collision_is_ambiguous(consumer, mode):
 @pytest.mark.parametrize("problem", ["endpoint", "config-shape", "enabled"])
 def test_invalid_service_config_does_not_remove_valid_local_approved(consumer, problem):
     project = consumer[0]
-    _write_taxonomy(project, backend_type="graphiti")
+    _write_taxonomy(project, backend_type="externo")
     path = project / ".claude/knowledge-services/taxonomy.json"
     taxonomy = json.loads(path.read_text(encoding="utf-8"))
     backend = taxonomy["backends"]["fixture-backend"]
@@ -499,7 +500,7 @@ def test_approved_root_link_to_candidates_is_not_approval(consumer):
 
 @pytest.mark.parametrize("field", ["area", "titulo", "iniciativa", "fecha", "fuente", "evidencia"])
 @pytest.mark.parametrize("flat", [False, True])
-def test_b1_optional_lists_degrade_approved_and_preserve_legacy(consumer, field, flat):
+def test_optional_lists_degrade_approved_and_preserve_legacy(consumer, field, flat):
     project, _home, path, text = consumer
     _write_legacy(project)
     # Preserve full-index shape policy: optional retrieval labels are not approval criteria.
@@ -525,7 +526,7 @@ def test_b1_optional_lists_degrade_approved_and_preserve_legacy(consumer, field,
     ("knowledge-index.py", "knowledge-taxonomy-local.py"),
     ("knowledge-index.py", "knowledge-local.py"),
 ])
-def test_b2_partial_shared_kit_cli_and_api_fail_closed_without_traceback(consumer, script, missing):
+def test_partial_shared_kit_cli_and_api_fail_closed_without_traceback(consumer, script, missing):
     import importlib.util
     import shutil
     project, home, _path, _text = consumer
@@ -554,7 +555,7 @@ def test_b2_partial_shared_kit_cli_and_api_fail_closed_without_traceback(consume
     assert missing in result.stdout + result.stderr
 
 
-def test_a1_compatibility_fallback_is_forwarded_without_new_definition(consumer):
+def test_compatibility_fallback_is_forwarded_without_new_definition(consumer):
     import importlib.util
     import shutil
     schema_path = SCRIPT.with_name("knowledge-schema.py")
@@ -576,7 +577,7 @@ def test_a1_compatibility_fallback_is_forwarded_without_new_definition(consumer)
 
 
 @pytest.mark.parametrize("tags", [[[]], [{"area": "recuperacion"}], [7]])
-def test_b1_local_reader_rejects_non_scalar_tags_without_changing_full_index(consumer, monkeypatch, tags):
+def test_local_reader_rejects_non_scalar_tags_without_changing_full_index(consumer, monkeypatch, tags):
     import importlib.util
     spec = importlib.util.spec_from_file_location("b1_local_tags_fixture", SCRIPT.with_name("knowledge-local.py"))
     reader = importlib.util.module_from_spec(spec)

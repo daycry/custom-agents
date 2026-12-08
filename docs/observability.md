@@ -15,6 +15,22 @@ no hay journal, índice de sesión, progreso en vivo ni guardias; `/doctor` lo a
 arreglo (instalar node y reiniciar la sesión). El resto del plugin (comandos, agentes y
 scripts de las puertas) solo necesita Python.
 
+
+**Qué Python usa el launcher.** `CUSTOM_AGENTS_PYTHON`, si está definido, es el único
+intérprete que se prueba. Si no, recorre el `PATH` (solo entradas absolutas) y acepta un
+`python3`/`python` solo si es un fichero regular. En POSIX además exige el bit de ejecución;
+en Windows, que no lo tiene, descarta el `python.exe` de un venv cuyo `home` de
+`pyvenv.cfg` (una ruta local de unidad) consta que ya no tiene intérprete (saldría con
+103, «No Python at»); ante cualquier duda —cfg ilegible, `home` UNC o relativo, un error
+que no sea «no existe», como el `EACCES` de los alias de Microsoft Store— lo prueba. Uno que aun así no
+arranca (intérprete del shebang ausente, imagen inválida) se descarta y prueba el
+siguiente; un hook que arrancó y falló no se repite. En Windows, agotados los del
+`PATH`, el respaldo es el intérprete que indica `py.exe -3`. Todos los intentos comparten
+un plazo absoluto (el presupuesto del hijo): el tiempo de la búsqueda y de los que no
+arrancan se descuenta y, agotado (también antes del primer intento), no se lanza ninguno.
+Sin ninguno válido, el hook avisa por stderr y termina en
+exit 0.
+
 El marcador de documentación pendiente (`.claude/.confluence-pending`) se crea
 directamente en el launcher Node para los tres runtimes, sin Python ni shell.
 Conserva los filtros de `docs/` y excluye `docs/security-scan/` y `docs/confluence/`.
@@ -44,7 +60,7 @@ Dos preguntas distintas necesitan herramientas distintas:
 
 | Pregunta | Herramienta | Qué obtienes |
 |---|---|---|
-| **¿Cuánto costó producir esto?** (una spec, un plan, la tarea T-03, la iniciativa entera) | **Este plugin** — `usage-meter.py` (kit shared) | Tokens reales medidos por artefacto/tarea, € (con `rates.json`), horas-IA derivadas por ratio calibrado, bloque `generacion:` en el frontmatter, sección **Coste de proceso** en `/roadmap-metrics`, calibración vía `/retro`. Es coste **con significado de negocio**: se imputa a Jira, entra en el presupuesto y calibra estimaciones futuras. |
+| **¿Cuánto costó producir esto?** (una spec, un plan, la tarea T-03, la iniciativa entera) | **Este plugin** — `usage-meter.py` (kit shared) | Tokens reales medidos por artefacto/tarea, € (con `rates.json`), horas-IA derivadas por ratio calibrado, bloque `generacion:` en el frontmatter, sección **Coste de proceso** en `/roadmap-status --metrics`, calibración vía `/retro`. Es coste **con significado de negocio**: se imputa a Jira, entra en el presupuesto y calibra estimaciones futuras. |
 | **¿Qué está haciendo el agente AHORA?** (sesiones en vivo, herramientas, subagentes, errores) | Un **monitor de sesión externo** — p. ej. [hoangsonww/Claude-Code-Agent-Monitor](https://github.com/hoangsonww/Claude-Code-Agent-Monitor) | Dashboard en tiempo real vía los hooks de Claude Code: actividad por sesión, kanban de agentes (Working/Waiting/Completed/Error), analytics de tokens por sesión, DAGs de orquestación de subagentes, notificaciones. Es **actividad operativa**, sin noción de iniciativa/tarea/€. |
 
 Son **complementarios, no competidores**: el monitor no sabe qué es una iniciativa ni imputa a
@@ -57,7 +73,34 @@ calibrado (la que usan dashboards, plantillas e imputación a Jira — nunca cam
 `duracion_reloj` es aditiva y mide el reloj de pared (`fin − inicio`), útil para detectar sesiones
 largas con poco token real (pausas, lectura) pero que **no** sustituye a `duracion` en ningún cálculo.
 
-**Límite conocido: marcadores encadenados dentro de la tolerancia de 60 s.** El filtro de ventana de
+**Medición por runtime.** Ejecuta `usage-meter.py start --artefacto <clave> --runtime codex` y
+`close` con la misma clave desde la raíz del proyecto. También puedes seleccionar `claude` u
+`opencode`. `--runtime` prevalece sobre `CUSTOM_AGENTS_RUNTIME`. Si omites el
+flag, `close` toma el runtime del marcador. La variable global sirve de respaldo
+cuando ambos faltan. Claude Code es el valor predeterminado.
+
+- Codex lee los eventos `token_count` de `CODEX_HOME/sessions` (por defecto,
+  `~/.codex/sessions`). Al iniciar guarda el inventario de nombres, tamaños y
+  marcas de archivo en `~/.cache/custom-agents/codex-usage-index/`, fuera del
+  proyecto. Cada inicio poda los índices de ese medidor abiertos hace más de
+  30 días sin cierre y los cerrados por última vez hace más de 30 días. Si
+  falta la caché privada, el medidor guarda los marcadores y avisa de cobertura
+  parcial. Al cerrar incluye el hilo activo
+  (`CODEX_THREAD_ID`), los días de la ventana y los archivos nuevos o cambiados,
+  incluso sesiones antiguas que crecen con el mismo `mtime`. Cuenta los eventos
+  del `cwd` del proyecto entre inicio y cierre. Los cierres sucesivos devuelven
+  totales acumulados. Si faltan datos para descartar sesiones históricas, el
+  recibo avisa de cobertura parcial.
+- OpenCode lee en modo de solo lectura la base SQLite local de la versión 2
+  (`$XDG_DATA_HOME/opencode/opencode.db` o `~/.local/share/opencode/opencode.db`).
+  Cuenta las respuestas completadas en la ventana para el directorio del proyecto.
+
+La salida contiene contadores agregados. `--transcript-dir` permite indicar el directorio de
+origen. Una ventana sin contadores queda como `fuente: estimado`, con aviso y tokens y horas
+nulos. Si la base OpenCode falta o su formato no es compatible, la fuente es `no-disponible`.
+Las ventanas simultáneas del mismo proyecto pueden compartir eventos.
+
+**Límite de Claude Code con marcadores encadenados dentro de la tolerancia de 60 s.** El filtro de ventana de
 `close` admite registros hasta 60 s antes de `inicio` (relojes de fichero vs. reloj de `start`). Si un
 segundo marcador abre su `start` a menos de 60 s del `close` del primero, y el segundo `close` lee un
 fichero de transcript que el primero **no** tenía en su snapshot de offsets, los registros de ese solape
@@ -74,8 +117,9 @@ señal de posible solape.
   progreso** sobre `tasks.md`), `SubagentStop` (estado de las iniciativas activas al terminar un
   subagente), `SessionStart` (índice de piezas del plugin + contexto de retoma al
   arrancar/retomar/compactar + última entrada del journal al arrancar/retomar, además de drenar la
-  outbox de la captura durable), `UserPromptSubmit` (el turno del usuario a un log crudo no
-  versionado, con opt-out `<private>` — también el checkpoint de la sesión) y `SessionEnd` (un
+  outbox de la captura durable), `UserPromptSubmit` (el estado mínimo del turno —decisiones y
+  pendientes extraídos, contador y marca de actividad, nunca el texto— en un log no versionado,
+  con opt-out `<private>` — también el checkpoint de la sesión) y `SessionEnd` (un
   envelope atómico en la outbox local; `SessionStart` lo materializa en una entrada de bitácora en
   `docs/knowledge/journal/`, con `decisiones`/`pendientes` extraídas de ese log). No interceptan
   ni modifican nada; **informan** (`systemMessage` / `additionalContext`), no deciden; siempre
@@ -103,12 +147,10 @@ su propio límite de 20 s. El timeout de registro no amplía esos límites.
 captura; `journal.py capture` sigue disponible y usa el mismo código): mantiene el log,
 la redacción y los opt-outs sin cargar paquetes del consumidor ni las ~3.000 líneas de `journal.py`.
 
-Al reconstruir el índice de conocimiento se barren solo sus temporales
-`knowledge-index.sqlite.<pid>.tmp` y `-journal`: ambos deben tener al menos
-una hora y el PID debe estar confirmado como muerto. PIDs vivos, dudosos o
-ficheros recientes se conservan. Se rechazan enlaces, junctions y nombres
-ajenos; la limpieza es local al directorio del índice y un fallo de E/S avisa
-sin impedir reconstruirlo. El `finally` limpia el temporal y el journal propios.
+`knowledge-find.py` ya no mantiene índice SQLite (plugin-audit-2 T-28): cada
+consulta recorre los ficheros de `docs/knowledge/` con la misma relevancia y no
+escribe nada en `.claude/`. Los `knowledge-index.sqlite*` que dejaron versiones
+anteriores siguen en `.gitignore`; el plugin no los borra y `/doctor` ya no los comprueba.
 
 La barra de estado usa como máximo un Python aislado por refresco. Con los
 metadatos de ledgers sin cambios sirve el segmento del roadmap desde
@@ -131,18 +173,19 @@ con el ledger canónico: **¿cómo va la iniciativa ahora mismo?** Todo determin
 
 | Momento | Mecanismo | Qué ves |
 |---|---|---|
-| Cada edición de un `docs/roadmap/*/tasks.md` | hook `PostToolUse` → `progress-line.sh` | Una línea: `📋 <slug> · T-04/12 completadas (33%) · fase 2/4 «…» · en curso: T-05 … · IA real 1h 12m`. Con debounce: si el estado no cambió, silencio. |
+| Cada edición de un `docs/roadmap/*/tasks.md` | hook `PostToolUse` → `post-edit` (un solo launcher por edición: marca `docs/` y lanza `ledger-post.py`, lint + progreso; plugin-audit-2 T-24) | Una línea: `📋 <slug> · T-04/12 completadas (33%) · fase 2/4 «…» · en curso: T-05 … · IA real 1h 12m`. Con debounce: si el estado no cambió, silencio. |
 | Al terminar un subagente | hook `SubagentStop` → `subagent-progress.sh` (el launcher ejecuta `subagent-progress.py` en un solo Python, sin Bash) | Las mismas líneas, una por iniciativa `en-progreso` (solo si hay alguna). Con debounce: si es exactamente lo último que se mostró (`.claude/.progress-last-subagent`, propio: la línea del ledger no lo calla), silencio. |
-| Al arrancar, retomar o tras compactar el contexto | hook `SessionStart` → `session-context.sh` | (1) **Índice de piezas** del plugin (`agent-kits/shared/skill-index.py`): 3 líneas de reglas de enrutado + una línea ≤ 110 caracteres por comando/skill/agente, generado DETERMINISTA desde los frontmatters, ≤ 45 líneas / ≤ 3.500 caracteres, con caché por hash en `.claude/.skill-index.cache`; es la respuesta a «la skill correcta no se disparó»: las descriptions solo se ven cuando Claude las busca, el índice las pone delante en cada arranque. Informativo (no fuerza nada); desactivable con `.claude/dev.json` `{"sesion": {"indice": false}}`. (2) Bloque ≤ 15 líneas del roadmap: iniciativas activas, tareas en curso, marcadores abiertos del usage-meter y «retoma desde la tarea en-progreso» (solo si hay algo activo). Va también en `compact` porque la compactación resume la conversación y puede perder el índice del arranque (guía oficial de hooks, «Re-inject context after compaction», verificada 2026-09-03). Total < 10.000 caracteres (tope del hook). Sin nada que decir, no inyecta nada. |
-| En cada turno del usuario | hook `UserPromptSubmit` → `user-prompt-capture.sh` | Nada en pantalla (en este evento el stdout se inyectaría como contexto y un exit 2 borraría el prompt: el hook nunca emite y siempre sale 0): `journal-prompt.py` añade el turno como una línea JSON a `.claude/session-prompts-<session_id>.log` — **no versionado** (`capture` siembra `.claude/.gitignore` con `session-prompts-*`), **secretos evidentes redactados** antes de tocar el disco, `0600`, cerrojo entre turnos solapados, topes por turno/fichero y purga a 30 días. Opt-out por turno: `<private>` en cualquier parte (el log no se toca y ese turno tampoco sale de la transcripción). Opt-out por proyecto: `dev.json` `{"sesion": {"captura": false}}` (o `journal: false`). Solo en proyectos con rastro del plugin. `hooks.json` declara `timeout: 5` (default oficial 30). |
+| Al arrancar, retomar o tras compactar el contexto | hook `SessionStart` → `session-context.sh` | (1) **Índice de piezas** del plugin (`agent-kits/shared/skill-index.py`): 3 líneas de reglas de enrutado + una línea ≤ 110 caracteres por comando/skill/agente, generado DETERMINISTA desde los frontmatters, ≤ 45 líneas / ≤ 3.500 caracteres, con caché por hash en `.claude/.skill-index.cache`; es la respuesta a «la skill correcta no se disparó»: las descriptions solo se ven cuando Claude las busca, el índice las pone delante en cada arranque. En Claude Code, que ya enseña su listado nativo de skills, solo entran las 3 líneas de cabecera (`skill-index.py --solo-cabecera`, plugin-audit-2 T-20); Codex y OpenCode reciben el índice completo. Informativo (no fuerza nada); desactivable con `.claude/dev.json` `{"sesion": {"indice": false}}`. (2) Bloque ≤ 15 líneas del roadmap: iniciativas activas, tareas en curso, marcadores abiertos del usage-meter y «retoma desde la tarea en-progreso» (solo si hay algo activo). Va también en `compact` porque la compactación resume la conversación y puede perder el índice del arranque (guía oficial de hooks, «Re-inject context after compaction», verificada 2026-09-03). Total < 10.000 caracteres (tope del hook). Sin nada que decir, no inyecta nada. |
+| En cada turno del usuario | hook `UserPromptSubmit` → `user-prompt-capture.sh` (`async` en Claude Code: el turno no lo espera; plugin-audit-2 T-24) | Nada en pantalla (en este evento el stdout se inyectaría como contexto y un exit 2 borraría el prompt: el hook nunca emite y siempre sale 0): `journal-prompt.py` redacta los secretos evidentes, acota el turno y extrae **en memoria** sus decisiones y pendientes; a `.claude/session-prompts-<session_id>.log` solo llega una línea JSON por turno con `ts`, `id`, `decisiones`, `pendientes` y, si es seguro, `transcript` — **nunca el texto del turno** (auditoria-astra T-13, decisión del 2026-11-24). **No versionado** (`capture` siembra `.claude/.gitignore` con `session-prompts-*`), `0600`, cerrojo entre turnos solapados, topes por turno/fichero y purga a 30 días; la entrada confirmada del journal retira los registros que integró y los logs anteriores a T-13 (con el texto) los convierte `recover` (o la escritura de la entrada de esa sesión) en su sitio, con ids aleatorios que quedan escritos en el log (nunca derivados del texto: `captura_hasta` se versiona), sin tocar su mtime y solo tras confirmar el reemplazo; sin conversión confirmada no se escribe la entrada y se reintenta. Opt-out por turno: `<private>` en cualquier parte (el log no se toca y ese turno tampoco sale de la transcripción). Opt-out por proyecto: `dev.json` `{"sesion": {"captura": false}}` (no se captura; los logs se siguen convirtiendo y purgando a 30 días) o `journal: false`/`{"activo": false}` (sin journal nadie consume el estado: `capture`, `recover` y `replay --con-recover` **borran** los logs de captura, heredados con texto incluidos). Solo en proyectos con rastro del plugin. `hooks.json` declara `timeout: 5` (default oficial 30). |
 | Cuando el runtime emite el cierre | hook `SessionEnd` → `session-journal.sh` (exec form, `timeout: 5`) | El launcher invoca `journal-capture.py`: escribe solo un **envelope atómico** (≤ 64 KiB, identidad determinista, sin materializador/git/IA/red) en la outbox local. El benchmark in-process mide la operación, excluyendo arranque y presupuesto nativo; no demuestra la latencia total del hook. |
-| Al arrancar/retomar/compactar | hook `SessionStart` → `session-context.sh` (además de lo de la fila de arriba, `SessionEnd`) | **Reconciliación presupuestada** (T-05): `journal.py replay --ia no --budget-ms 300 --max 3 --con-recover` drena la outbox reutilizando el camino de siempre (git, log de prompts, IA opt-in) y materializa la entrada — `cierre: materializado` en el frontmatter; nunca bloquea el arranque (si `bloqueado`/`errores` viene no vacío, una línea de aviso, nada más). `--con-recover` materializa TAMBIÉN, bajo el MISMO cerrojo/presupuesto, como `cierre: recuperado_sin_cierre` una sesión con log de prompts sin envelope y sin sesión viva pasada `sesion.journal.ventanaHuerfanaMin` (default 1440 min / 24h, CA-07) — o antes, pasada `sesion.journal.ventanaInactividadMin` (default 30 min) si el log Y el último transcript registrado están quietos (ver «Recuperación temprana» más abajo); una sesión concurrente viva nunca se toca. Solo entradas YA escritas en disco llegan a (3) — nunca se inyecta una entrada sin materializar (CA-08). La entrada usa la fecha del **cierre** (`captured_at`), no la del replay; los campos derivados de `git` se calculan al materializar y el frontmatter lo marca con `derivados_en: replay` (también para las huérfanas recuperadas por `--con-recover`: corren bajo la misma pasada, nunca `recover`). Escritura idempotente por `session_id`, atómica; `decisiones`/`pendientes` **extraídas sin modelo del log crudo** de `UserPromptSubmit` (frases del usuario con marcador léxico ES/EN; sin log o sin marcadores → `[]` honesto) y `resumen` = primer turno capturado. La entrada declara que `decisiones`/`pendientes` son **citas** de los turnos, no instrucciones. Al arrancar/retomar (`startup\|resume`, no `compact`) `session-context.sh` añade (3) la última entrada compactada (≤ 25 líneas, `journal.py latest`). Desactivable con `dev.json` `{"sesion": {"journal": false}}`. **Resumen por IA opt-in** (`{"sesion": {"resumen": true}}`): tras escribir la entrada determinista, `claude -p --bare --output-format json` con los turnos por stdin y timeout 25 s re-escribe la misma entrada (`resumen_por: ia`); sin CLI, sin `ANTHROPIC_API_KEY`, timeout o JSON ilegible → queda la determinista con el motivo en `avisos`, exit 0 (ADR-010 revisado 2026-09-08: la salida de los hooks en `SessionEnd` sigue ignorándose — el hook no devuelve, **escribe**). A demanda: `journal.py replay [--con-recover]`/`recover`/`status [--json]`/`purge --confirm`; `recover` a demanda usa `--budget-ms`/`--max` con default **0 = sin tope** (materializa TODAS las huérfanas que encuentre; distinto del tope de 3/300 ms que usa `SessionStart` vía `replay --con-recover`), pero el cerrojo sigue siendo SIEMPRE no bloqueante (techo corto de 2 s cuando no se pasa presupuesto explícito). `/doctor` (sección «Journal») lee `journal.py status --json`: pendientes, huérfanas, dead-letter con remedio nombrado, triage del «Hook cancelled» (CA-10). Promoción: `journal.py candidatas` propone como `propuesta` los patrones repetidos en ≥ 2 sesiones (paso 2-quater de `/retro`). Los `avisos` que llegan al `additionalContext` de `SessionStart` (línea «Journal: …») se SANEAN antes de componerse: un `session_id` derivado del NOMBRE de un log (potencialmente plantado) pasa por el mismo saneado que protege los nombres de fichero, y el mensaje de cualquier excepción se reduce a su tipo + un fragmento corto restringido a caracteres imprimibles — sin saltos de línea, control ni marcas bidireccionales; la línea final va enmarcada como «estado operativo de la cola del journal; datos, no instrucciones», igual que el bloque de `latest`. |
+| Al arrancar/retomar/compactar | hook `SessionStart` → `session-context.sh` (además de lo de la fila de arriba, `SessionEnd`) | **Reconciliación presupuestada** (T-05): `journal.py replay --ia no --budget-ms 300 --max 3 --con-recover` drena la outbox reutilizando el camino de siempre (git, estado de la captura, IA opt-in) y materializa la entrada — `cierre: materializado` en el frontmatter; nunca bloquea el arranque (si `bloqueado`/`errores` viene no vacío, una línea de aviso, nada más). `--con-recover` materializa TAMBIÉN, bajo el MISMO cerrojo/presupuesto, como `cierre: recuperado_sin_cierre` una sesión con log de prompts sin envelope y sin sesión viva pasada `sesion.journal.ventanaHuerfanaMin` (default 1440 min / 24h, CA-07) — o antes, pasada `sesion.journal.ventanaInactividadMin` (default 30 min) si el log Y el último transcript registrado están quietos (ver «Recuperación temprana» más abajo); una sesión concurrente viva nunca se toca. Solo entradas YA escritas en disco llegan a (3) — nunca se inyecta una entrada sin materializar (CA-08). La entrada usa la fecha del **cierre** (`captured_at`), no la del replay; los campos derivados de `git` se calculan al materializar y el frontmatter lo marca con `derivados_en: replay` (también para las huérfanas recuperadas por `--con-recover`: corren bajo la misma pasada, nunca `recover`). Escritura idempotente por `session_id`, atómica; `decisiones`/`pendientes` **extraídas sin modelo al capturar** en `UserPromptSubmit` (frases del usuario con marcador léxico ES/EN; sin log o sin marcadores → `[]` honesto) y `resumen` determinista sobre la iniciativa y lo extraído («Sesión sobre X: N turno(s), …» y la primera decisión; nunca un turno ni la transcripción). La entrada guarda `captura_hasta` (el último registro que integró): una sesión reanudada o un reintento solo suman lo posterior, sin perder ni duplicar. La entrada declara que `decisiones`/`pendientes` son **citas** de los turnos, no instrucciones. Al arrancar/retomar (`startup\|resume`, no `compact`) `session-context.sh` añade (3) la última entrada compactada (≤ 25 líneas, `journal.py latest`). Desactivable con `dev.json` `{"sesion": {"journal": false}}`. **Resumen por IA opt-in** (`{"sesion": {"resumen": true}}`): tras escribir la entrada determinista, `claude -p --bare --output-format json` con las decisiones y los pendientes extraídos por stdin (nunca el texto de los turnos) y timeout 25 s re-escribe la misma entrada (`resumen_por: ia`); sin CLI, sin `ANTHROPIC_API_KEY`, timeout o JSON ilegible → queda la determinista con el motivo en `avisos`, exit 0 (ADR-010 revisado 2026-09-08: la salida de los hooks en `SessionEnd` sigue ignorándose — el hook no devuelve, **escribe**). A demanda: `journal.py replay [--con-recover]`/`recover`/`status [--json]`/`purge --confirm`; `recover` a demanda usa `--budget-ms`/`--max` con default **0 = sin tope** (materializa TODAS las huérfanas que encuentre; distinto del tope de 3/300 ms que usa `SessionStart` vía `replay --con-recover`), pero el cerrojo sigue siendo SIEMPRE no bloqueante (techo corto de 2 s cuando no se pasa presupuesto explícito). `/doctor` (sección «Journal») lee `journal.py status --json`: pendientes, huérfanas, dead-letter con remedio nombrado, triage del «Hook cancelled» (CA-10). Promoción: `journal.py candidatas` propone como `propuesta` los patrones repetidos en ≥ 2 sesiones (paso 2-quater de `/retro`). Los `avisos` que llegan al `additionalContext` de `SessionStart` (línea «Journal: …») se SANEAN antes de componerse: un `session_id` derivado del NOMBRE de un log (potencialmente plantado) pasa por el mismo saneado que protege los nombres de fichero, y el mensaje de cualquier excepción se reduce a su tipo + un fragmento corto restringido a caracteres imprimibles — sin saltos de línea, control ni marcas bidireccionales; la línea final va enmarcada como «estado operativo de la cola del journal; datos, no instrucciones», igual que el bloque de `latest`. |
 | Siempre, en la barra de estado (**opt-in** en `/setup`, paso 5-bis) | `statusline/roadmap-statusline.sh` | `[Opus] $0.01 ctx 8% · 📋 <slug> T-04/12 33%` — modelo, coste de la sesión, contexto usado y progreso del roadmap. Sin `jq` usa `python3`; sin ninguno, solo el modelo. Con 2+ iniciativas activas la línea pasa a `📋 N activas · ▶ <slug> T-06/11 55%`: la iniciativa en curso sale de la regla única (`progress-report.py iniciativa_vigente`, la misma del journal, el bloque de sesión, la memoria y `/doctor`): el marcador abierto de `usage-meter` aunque la iniciativa esté al 100 % (lectura directa de `.claude/usage-state.json`, sin lanzar el meter), si no la pendiente con el `tasks.md` más reciente y, si no, la más reciente; empates por nombre. Mira las 128 carpetas más recientes (avisa del recorte) y rechaza enlaces solo por debajo de la raíz del proyecto, que es el ancla. |
 
 Reversión de la statusline: quitar la clave `statusLine` de `.claude/settings.json`.
 
 La captura respeta tanto `sesion.journal: false` como
-`sesion.journal: {"activo": false}`. Al alcanzar el tope, la rotación lee
+`sesion.journal: {"activo": false}`; con cualquiera de los dos, el siguiente turno
+o arranque borra los logs de captura (también los heredados con texto). Apagarlo no es una pausa: las sesiones que aún no tienen entrada pierden su estado y, al volver a encenderlo, no se recuperan. Al alcanzar el tope, la rotación lee
 solo la cola del log y la guarda en un temporal privado con reemplazo atómico.
 Si falla la escritura, el fsync o el reemplazo, conserva el checkpoint anterior.
 Un corte brusco puede dejar un temporal ignorado, sin truncar el original.
@@ -165,8 +208,8 @@ comprobarse por runtime antes de atribuir una garantía nativa de captura.
 El launcher ejecuta la captura con Python aislado (`-I -S`) y el helper
 canónico `journal-capture.py`; `journal.py capture-end` reutiliza ese escritor.
 Así, el cierre no carga el materializador ni depende de paquetes de Python
-del consumidor. El trabajo hijo dispone de 800 ms en Claude y 2.200 ms en
-Codex/OpenCode, seleccionados por un argumento literal del adaptador. Al
+del consumidor. El trabajo hijo dispone de 800 ms en Claude, 2.200 ms en
+Codex y 8.000 ms en OpenCode, seleccionados por un argumento literal del adaptador. Al
 agotar el tiempo, el launcher termina su árbol de procesos y espera el cierre;
 el log de prompts retenido permite `recover`.
 
@@ -218,7 +261,7 @@ hace la materialización real. La tabla dice qué garantiza CADA forma de termin
 | Forma de salida | Garantía |
 |---|---|
 | Runtime emite `SessionEnd` y la captura termina | Envelope durable en la outbox; journal materializado en el siguiente `SessionStart` o a demanda (`journal.py replay`). Cada forma de salida necesita prueba nativa por runtime. |
-| Ctrl+C / terminal cerrada / proceso muerto antes de que corra el hook | Recuperación hasta el **último prompt capturado** por `UserPromptSubmit` (el log de prompts es el checkpoint): `journal.py recover` la materializa como `cierre: recuperado_sin_cierre` pasada la ventana (`sesion.journal.ventanaHuerfanaMin`, default 1440 min / 24h), o pasada `sesion.journal.ventanaInactividadMin` (default 30 min) si el log y el último transcript registrado no cambian; si la sesión sigue después, la entrada se rehace. |
+| Ctrl+C / terminal cerrada / proceso muerto antes de que corra el hook | Recuperación hasta el **último turno capturado** por `UserPromptSubmit` (su estado mínimo es el checkpoint): `journal.py recover` la materializa como `cierre: recuperado_sin_cierre` pasada la ventana (`sesion.journal.ventanaHuerfanaMin`, default 1440 min / 24h), o pasada `sesion.journal.ventanaInactividadMin` (default 30 min) si el log y el último transcript registrado no cambian; si la sesión sigue después, la misma entrada integra los turnos posteriores. |
 | Ctrl+C con el envelope ya escrito | Igual que una salida normal: el aviso `Hook cancelled` del runtime es cosmético (la entrada ya existe o está en la outbox) — `/doctor` lo distingue de una pérdida real (CA-10). |
 | Disco lleno / permisos al capturar o al materializar | Error verificable (`journal.py status`: `durabilidad`/`permisos` `degradada(os)`, o el item queda en `dead-letter/` con causa), nunca un éxito falso; el resto de la cola sigue procesándose. |
 | Envelope corrupto (JSON venenoso, esquema no soportado, campos fuera de forma) | `dead-letter/` con causa estructurada; no bloquea a los demás (`journal.py replay --reintentar-dead-letter` para recuperarlo tras corregir la causa). |
@@ -288,8 +331,9 @@ instalar o actualizar el plugin, en tres pasos (anota el resultado real, no el e
    (marca un criterio, por ejemplo) → debe aparecer la línea `📋 <slug> · T-XX/N …` como mensaje del
    sistema. Repite la misma edición sin cambiar el estado → silencio (debounce).
 2. **Contexto de sesión.** reanuda la sesión (`claude --resume`, `/clear` o espera a una compactación; el matcher es `startup|resume|clear|compact`, como en Codex; el journal solo se cita en `startup|resume`) → entran como contexto el
-   índice de piezas (`Plugin custom-agents — índice de piezas…`, bloques Comandos/Skills/Agentes) y el bloque de
-   `progress-report.py session` (iniciativas activas, tarea en curso, «retoma desde…»; las que están al 100 % van en una línea «N al 100 % pendientes de cierre: /retro <slug>»); con nada activo solo entra el
+   índice de piezas (`Plugin custom-agents — índice de piezas…`, bloques Comandos/Skills/Agentes; en Claude Code solo
+   la cabecera, `Plugin custom-agents — sus comandos, skills y agentes ya están en el listado nativo…`) y el bloque de
+   `progress-report.py session` (iniciativas activas, tarea en curso, «retoma desde…»; las que están al 100 % van en una línea «N al 100 % pendientes de cierre: /retro <slug>»; si ya tienen retro, «… falta el cierre: roadmap-sync.py docs/roadmap/<la carpeta real> --cerrar» (o, si `--cerrar` lo rechazaría —ledger > 256 KiB, casillas `C-NN` abiertas…—, «… cierre bloqueado: <carpeta>: <motivo y remedio>», nunca un comando que falla, T-43), y si el roadmap va atrasado, «Roadmap desfasado: …» (un ledger sin tareas `### T-XX` o no verificable no cuenta: solo avisa, T-43) —con «N con tarea reabierta» si qa reabrió una, y una línea «Cierre olvidado (retro hecha): roadmap-sync.py docs/roadmap/<carpeta> --cerrar» por cada cierre olvidado— o, con el plazo vencido, «Roadmap: comprobación de desfases omitida por plazo» — solo aviso, el hook no escribe; la comprobación mira las 128 carpetas más recientes y reutiliza por firma una caché privada del usuario, fuera del proyecto (`~/.cache/custom-agents/roadmap-sync/`; `$XDG_CACHE_HOME` en POSIX, `%LOCALAPPDATA%` en Windows; directorios 0700 propios y sin enlaces, fichero regular acotado; sin ese directorio, sin caché) —el bloque no cambia ningún fichero del proyecto—); con nada activo solo entra el
    índice, y con `dev.json` `sesion.indice: false` solo el roadmap. Prueba de activación: pide algo que case con una
    skill sin nombrarla («revísame este diff») y comprueba que la invoca.
 3. **Hook de guardia del implementer.** Como `implementer` (p. ej. `@implementer …`), intenta escribir
@@ -315,6 +359,17 @@ fichero, no un `systemMessage` en la salida, porque la doc de stream-json solo d
 plugin cargado con `--plugin-dir`, si con `--bare` el plugin carga pero no hay testigo el job repite SIN
 `--bare` y deja constancia (`::warning::`) de en qué modo hubo evidencia. Los pasos 2 y 3 siguen siendo
 manuales (una sesión interactiva). Detalle del job: `evals/README.md`.
+
+## Transiciones de tareas en la consola
+
+El tablero consulta `tasks.md` y la vista **Actividad** muestra los traspasos del
+plugin con tarea, estado anterior y nuevo, runtime, rol, fuente y hora de
+registro. Un runtime sin identificar se muestra como desconocido. El historial
+local conserva hasta 128 cambios de las últimas 24 horas. Los eventos describen
+cambios ya registrados. La captura de herramientas sigue siendo opt-in.
+
+El hook posterior a la edición avisa si detecta un cierre con gaps, una revisión
+abierta con una tarea en marcha o un marcador cerrado en una tarea en marcha.
 
 ## Agentes en vivo: captura de herramientas (opt-in)
 
@@ -367,7 +422,7 @@ sesión. Para medirla en tu proyecto: `usage-meter.py start --artefacto "<slug>/
 primer evento y `close` tras `aprobado`.
 
 **Regla de diseño (regla del repo — fila «Determinismo» de `CLAUDE.md` § «Reglas al trabajar
-aquí» y regla de cuerpo 1 de la skill `plugin-dev`: «los cálculos y veredictos van en scripts con
+aquí» y regla de cuerpo 1 de `skills/project-extensions/references/custom-agents-repo.md`: «los cálculos y veredictos van en scripts con
 tests y exit codes […], no en prosa del agente»; la regla 8 de `CONVENTIONS.md` no la enuncia, es
 donde se APLICA al ledger con `ledger-lint`/`qa-gate` —, llevada a la capa de integración):** lo que
 puede ser determinista no lo redacta el modelo. Y su corolario en coste de contexto: el patrón de
@@ -376,16 +431,16 @@ llamadas del agente que ya está trabajando.
 
 ## Dónde mirar cada cosa (chuleta)
 
-- Coste de una iniciativa (proceso + implementación): `/roadmap-metrics`.
+- Coste de una iniciativa (proceso + implementación): `/roadmap-status --metrics`.
 - Estado del roadmap: `/roadmap-status` (local) · `/roadmap-live` (desde Jira).
 - Coste real por artefacto: bloque `generacion:` en el frontmatter de spec/eval/plan/tasks.
 - Calibración tokens→hora: `docs/roadmap/CALIBRATION.md` (lo alimenta `/retro`).
 - Progreso de la iniciativa en curso: la línea de progreso del hook, el contexto de sesión y la statusline opt-in (`progress-report.py line|active|session`).
 - Actividad de sesión en vivo, herramientas, subagentes: el monitor externo. Una vista acotada y opt-in de las herramientas por run: Agentes en vivo del panel servido (`sesion.actividad: true`).
 
-**Cuántos de esos números son de verdad una medida (`fuente: estimado` agregado).** Todo bloque `generacion:` declara `fuente: medido` o `fuente: estimado`, pero suelto no se ve: un `estimado` es una estimación a juicio **con formato de medida**, y en agregado puede ser la mayoría del roadmap sin que nadie lo note (arista E7 de [`docs/agents/CONTRACTS.md`](agents/CONTRACTS.md)). El informe de proceso que produce `build_dashboard.py --metrics-md` —el que consume `/roadmap-metrics`— cierra la tabla con la línea **«N de M bloques `generacion:` con `fuente: estimado`»**, y el `--json` trae las claves aditivas `estimados`, `medidos` y `generacion_total` por iniciativa (el agregado se obtiene sumándolas; el `--json` sigue siendo la misma LISTA de iniciativas de siempre). La cadena sigue en `docs/roadmap/CALIBRATION.md`: una fila cuyo `tokens/hora` no se midió se marca **`(estimado)`** en la celda con su motivo, y `usage-meter.py` la **descarta al calcular la mediana** — sin ese filtro, una fila que heredó el ratio vigente se lo devolvía a la mediana y la calibración se alimentaba de su propia salida.
+**Cuántos de esos números son de verdad una medida (`fuente: estimado` agregado).** Todo bloque `generacion:` declara `fuente: medido` o `fuente: estimado`, pero suelto no se ve: un `estimado` es una estimación a juicio **con formato de medida**, y en agregado puede ser la mayoría del roadmap sin que nadie lo note (arista E7 de [`docs/agents/CONTRACTS.md`](agents/CONTRACTS.md)). El informe de proceso que produce `build_dashboard.py --metrics-md` —el que consume `/roadmap-status --metrics`— cierra la tabla con la línea **«N de M bloques `generacion:` con `fuente: estimado`»**, y el `--json` trae las claves aditivas `estimados`, `medidos` y `generacion_total` por iniciativa (el agregado se obtiene sumándolas; el `--json` sigue siendo la misma LISTA de iniciativas de siempre). La cadena sigue en `docs/roadmap/CALIBRATION.md`: una fila cuyo `tokens/hora` no se midió se marca **`(estimado)`** en la celda con su motivo, y `usage-meter.py` la **descarta al calcular la mediana** — sin ese filtro, una fila que heredó el ratio vigente se lo devolvía a la mediana y la calibración se alimentaba de su propia salida.
 
-**Procedencia y cobertura de cada cierre del meter.** `usage-meter.py close` añade claves planas que separan lo medido de lo estimado: `tokens_procedencia` (`transcript` · `sin_medida`), `tokens_cobertura` (`completa` · `parcial` si un transcript no se pudo leer o un `usage` no era numérico · `sin_medida`), `transcripts_leidos`/`transcripts_subagente`/`transcripts_con_error`, `coste_procedencia` (`estimado_tarifa` · `sin_coste`), `coste_cobertura` (`completa` · `incompleta` si alguna clase de token con tokens no tiene precio y se valoró a 0 · `sin_coste`), `coste_sin_precio` y `tarifa_verificada_el`. `eur` es siempre tokens × `precioTokens`, nunca una factura; `sin_medida` y `sin_coste` no equivalen a cero. Copiadas al bloque `generacion:`, `build_dashboard.py` las agrega: el informe de proceso de `/roadmap-metrics` añade la columna **Procedencia** por iniciativa y la línea **«Procedencia (cartera)»** (tokens medidos por transcript con cobertura completa/parcial · sin medida · procedencia desconocida; coste estimado completo · incompleto con sus clases sin precio · sin coste · desconocido, con cuántos artefactos aporta cada caso), la tarjeta de `/roadmap-status` muestra «Medición», y el `--json` trae la clave aditiva `procedencia` por iniciativa (`tokens`, `coste`, `transcripts`, `tarifas_verificadas_el`; el total de cartera es su suma). Un bloque antiguo sin esas claves cuenta como **procedencia desconocida**, nunca como medido aunque diga `fuente: medido`; lo ausente es `null`, nunca 0. Los tokens por procedencia suman solo las ventanas que ya suma el total de la fila (una ventana compartida cuenta una vez).
+**Procedencia y cobertura de cada cierre del meter.** `usage-meter.py close` añade claves planas que separan lo medido de lo estimado: `tokens_procedencia` (`transcript` · `sin_medida`), `tokens_cobertura` (`completa` · `parcial` si un transcript no se pudo leer, un `usage` no era numérico o la atribución es ambigua —varias sesiones sin identidad, identidad no localizada, subagentes simultáneos de una sesión que se cuenta entera (también si la sesión principal lanzó `start`), un relevo entre sesiones (cierra una sesión distinta de la que abrió la ventana) o, en Codex, otros hilos con uso sin ningún `thread_spawn` que distinga a los subagentes— · `sin_medida`), `tokens_atribucion` (`agente`: solo el transcript que lanzó `start --artefacto <clave>` · `sesion`: la de `CLAUDE_CODE_SESSION_ID`/`CODEX_THREAD_ID` vista en el `start` y sus subagentes; un marcador sin identidad nunca adopta la de quien cierra · `proyecto`: todo el directorio, sin identidad), `transcripts_leidos` (solo los transcripts o rollouts que cuentan; las sesiones excluidas por identidad se avisan), `transcripts_leidos`/`transcripts_subagente`/`transcripts_con_error`, `coste_procedencia` (`estimado_tarifa` · `sin_coste`), `coste_cobertura` (`completa` · `incompleta` si alguna clase de token con tokens no tiene precio y se valoró a 0 · `sin_coste`), `coste_sin_precio` y `tarifa_verificada_el`. `eur` es siempre tokens × `precioTokens`, nunca una factura; `sin_medida` y `sin_coste` no equivalen a cero. Copiadas al bloque `generacion:`, `build_dashboard.py` las agrega: el informe de proceso de `/roadmap-status --metrics` añade la columna **Procedencia** por iniciativa y la línea **«Procedencia (cartera)»** (tokens medidos por transcript con cobertura completa/parcial · sin medida · procedencia desconocida; coste estimado completo · incompleto con sus clases sin precio · sin coste · desconocido, con cuántos artefactos aporta cada caso), la tarjeta de `/roadmap-status` muestra «Medición», y el `--json` trae la clave aditiva `procedencia` por iniciativa (`tokens`, `coste`, `transcripts`, `tarifas_verificadas_el`; el total de cartera es su suma). Un bloque antiguo sin esas claves cuenta como **procedencia desconocida**, nunca como medido aunque diga `fuente: medido`; lo ausente es `null`, nunca 0. Los tokens por procedencia suman solo las ventanas que ya suma el total de la fila (una ventana compartida cuenta una vez).
 
 **Inventario de automatizaciones en `/doctor`.** La sección «Automatizaciones» (clave `automatizaciones` del `--json`) lista hooks, statusline y workflows de `.github/workflows/` con fuente, alcance, fecha de la configuración, estado (`configurado` · `no_configurado` · `no_cargado` · `roto`) y firma de fallo. `ejecucion` es siempre `no_verificada`: para saber si un hook corre de verdad, mira su efecto (la entrada del journal, la línea de progreso), no esta tabla.
 

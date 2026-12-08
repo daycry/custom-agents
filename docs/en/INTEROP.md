@@ -152,7 +152,7 @@ those files:
 |---|---|---|
 | **Claude Code** | with `--mode plugin` nothing is copied into your project: the package goes to the plugin cache | `claude plugin marketplace add` + `claude plugin install` if the CLI is on your PATH; otherwise the same registry written directly: `plugins/known_marketplaces.json`, `plugins/installed_plugins.json` and `enabledPlugins` in `settings.json` (user scope), or `.claude/settings.json` with `extraKnownMarketplaces` (project scope) |
 | **Codex** | bundle under the scope's `.codex/plugins/custom-agents/`, `.toml` agents and command adapters | cache through `codex plugin add` (CLI ≥ 0.161.0); register `marketplaces.daycry`, `plugins."custom-agents@daycry".enabled` and `features.hooks` in the scope config after success |
-| **OpenCode** | agents, commands, skills, kits and the hook adapter under `plugins/` | `plugins: ["./.opencode/plugins/custom-agents"]` in `opencode.json` (absolute path in user scope), appended to whatever you already had |
+| **OpenCode** | agents, commands, skills, kits and the hook adapter under `plugins/` | `plugins: ["./.opencode/plugins/custom-agents"]` in `opencode.json` (absolute path in user scope), appended to whatever you already had; `uninstall` removes only that entry if it is still intact |
 
 **The runtime's official CLI is always the preferred route.** The fallback — writing the registry
 ourselves — exists because `claude` is not on everyone's PATH (desktop install on Windows, npm shims
@@ -188,11 +188,15 @@ response leaves native state unknown. An enabled installation establishes
 neither hook-hash trust nor execution; inspect a native session for evidence.
 
 For project scope, `plugin add` uses a temporary `CODEX_HOME` with a regular
-copy of user configuration and a link limited to the `daycry` cache namespace.
-Its setter changes that copy; project activation follows installation success.
-Two projects retain their own sources without changing the user's marketplace
-or global enabled preference. Version cache remains shared; updating it can
-change content used by other projects. Source conflicts require
+copy of user configuration and a `daycry` cache namespace that is a real
+directory (no link or junction: on Windows the native `codex` cannot create
+directories through one). Its setter changes that copy; project activation
+follows installation success. Two projects retain their own sources without
+changing the user's marketplace or global enabled preference. When the `add`
+succeeds, the installed entry is promoted into the real cache by `rename` (copy
+only as a cross-volume fallback); if the swap fails, the previous entry is
+restored or kept on disk. Old versions are not pruned in this scope. Version
+cache remains shared; updating it can change content used by other projects. Source conflicts require
 `--force-marketplace`. Relative paths that cannot be preserved in the snapshot
 are rejected, with no retry against the real home. Neither `plugin remove`
 rollback nor forced cache `chmod` is used.
@@ -252,9 +256,16 @@ The manifest declares two roots: `./skills/` for canonical capabilities and
 `./interop/codex/command-skills/` for generated adapters. Invoke
 `$custom-agents:custom-agents-dev-cycle <arguments>` or select the adapter in
 `/skills`. The adapter prefix avoids collisions with capabilities such as
-`confluence-pull`. Its map requires reading the complete `references/command.md`
+`confluence-publish`. Its map requires reading the complete `references/command.md`
 before acting; canonical bodies and shell recipes remain literal. Arguments come
 from the invoking user message, without prompt-composer substitution.
+
+In Codex and OpenCode, the «Este comando ORQUESTA agentes» header and the map of
+owned roles appear when a command dispatches an owned role or an unnamed
+subagent. `despacha_agentes` recognises references like «los agentes `X` y `Y`»,
+dispatch verbs followed by a role in the same clause, and references to fresh-context,
+parallel or batched subagents. The five commands with the header are `dev-cycle`,
+`pm-cycle`, `retro`, `knowledge-category-check` and `spec-drift`.
 
 Metadata declares `allow_implicit_invocation: false`. An isolated Codex0.161.0
 probe establishes discovery of both roots; body injection used a separate
@@ -324,7 +335,7 @@ lost or substituted, and it is stated here.
 | **Per-agent guard** (`implementer`, `architect`) | Global `PreToolUse` dispatcher selects owned IDs; plugin agent `hooks:` is ignored | `PreToolUse` dispatcher selects owned IDs | V2 `tool.execute.before` selects owned IDs; final validation for all three runtimes remains in the roadmap |
 | Read-only `reviewer` | No Write/Edit; Bash remains subject to permissions and role responsibility | Role TOML does not impose an independent sandbox; inherits parent permissions | An `edit` rule with effect `deny` in `permissions`; does not prohibit every possible write through a shell |
 | Roadmap status line | ✅ opt-in | ❌ | ❌ |
-| **Graph memory** (`graphiti` capability, opt-in) | ✅ `/doctor` checks it live through its adapter | ✅ same: the adapter talks HTTP to the endpoint declared in `taxonomy.json`, not to the runtime's MCP | Same opt-in adapter; installing activates no backend |
+| **Plugged-in memory backends** (`knowledge-services` framework, opt-in) | ✅ `/doctor` checks them live through their adapter | ✅ same: the project's adapter talks to the endpoint it declares in `taxonomy.json`, not to the runtime's MCP | The plugin bundles no adapters; installing activates no backend |
 | OpenCode permissions | — | — | The installer preserves `permission`/`permissions` and adds no global grants. |
 
 ### Agent identity and upgrades
@@ -356,8 +367,12 @@ Guards evaluate all supported mutation targets, including move sources and
 destinations. Claude supports Write/Edit/MultiEdit/NotebookEdit and Bash/PowerShell
 command rules; Codex supports `apply_patch` and commands emitted as Bash; OpenCode
 V2 supports write/edit/patch/shell (`path`, `oldString`/`newString`, `patchText`).
-Unrecognized input or input above 64 KiB continues with diagnostics; arbitrary
-indirect shell/MCP writes are not comprehensively inspected.
+Unrecognized input continues with diagnostics; input above 64 KiB is denied for
+`implementer` and `architect` (fails closed, ADR-023) and continues with
+diagnostics for every other identity. Threat-model limit: the role key is looked for in the whole stream, but the read
+has a 4.5 s deadline; a hostile payload of dense keys of 128 MiB or more exhausts it before reaching the role and continues
+(no tool of an honest agent produces such an input). Arbitrary indirect shell/MCP writes are not
+comprehensively inspected.
 
 Branch lookup also recognizes symbolic HEAD before the first commit: main/master
 remains protected and a feature retains branch-switch rules. The fallback uses
@@ -395,7 +410,7 @@ owned processes and waits for them to close.
 
 The journal keeps its shared policy: capture only in projects with `docs/roadmap`,
 `docs/knowledge` or `.claude/dev.json`, respecting session and turn opt-outs. V2 local
-streams omit `location`; `session.get` verifies project and workspace before writing.
+streams omit `location`; `session.get` verifies project and workspace before writing. Two locations are the same project when they agree after `resolve()` or after `realpath`; resolutions go through a bounded cache that expires after about 5 s (failures included), so a transient `realpath` failure never leaves the plugin's own session foreign and an unreachable path costs one call per window.
 Events carrying a foreign location are discarded.
 
 An update retires the old file only when it matches a known copy (including CRLF/LF
@@ -445,16 +460,22 @@ invokes `journal-prompt.py` (lightweight capture), without Bash; SubagentStop in
 Bash with a `python3` adapter for the selected interpreter. Missing tools produce a stderr warning
 and exit 0. The implementer and architect guards remain scoped to their agents.
 
-The three PostToolUse handlers check recognized paths before starting dependencies.
-Code edits skip documentation business code; specs and designs skip tasks.md lint
-and progress. Script patterns and exclusions remain unchanged. Incomplete or
-unknown input and multiline paths keep the existing execution path. Handlers
-remain independent.
+In Claude Code and Codex an edit starts a single PostToolUse handler, `post-edit`
+(plugin-audit-2 T-24): it marks `docs/` inside the launcher and starts `ledger-post.py`
+only when the path is a `tasks.md` under `docs/roadmap/`. Code edits start nothing else;
+specs and designs skip tasks.md lint and progress. Patterns and exclusions remain
+unchanged; incomplete or unknown input and multiline paths keep the existing execution
+path. OpenCode keeps its `post` binding with both handlers. Opt-in activity stays in its
+`async` all-tools group. `UserPromptSubmit` is `async` in Claude Code (the capture emits
+nothing); the exporter does not carry it to Codex until a test shows Codex honors it
+(manual step M-D). `SessionStart` loads each service only when what it reads exists:
+without a project, only the index.
 
 Codex caps SessionEnd at 3 s; the exporter adjusts that timeout. Claude Code has
 1.5 s by default even though this plugin declares 5 s. The internal child deadline
-is 800 ms in Claude and 2,200 ms in Codex/OpenCode, selected by a literal adapter
-argument. Timeout waits for child-tree closure. Final headless Claude 2.1.287 and
+is 800 ms in Claude, 2,200 ms in Codex and 8,000 ms in OpenCode (whose catalog
+declares 20 s: startup + capture + cleanup confirmation fit by construction),
+selected by a literal adapter argument. Timeout waits for child-tree closure. Final headless Claude 2.1.287 and
 Codex 0.161.0 fixtures verify capture and closure; they establish no universal latency,
 TUI exit or functional guard guarantee. OpenCode V2 captures on execution end and materializes
 with bounded replay in the next `session.context`. Start a new session after updating a plugin; payload tests do not
@@ -482,8 +503,11 @@ The three gaps that matter most:
   degrade; arbitrary shell/MCP requires runtime permissions. The final native matrix
   remains open in the roadmap; launcher tests do not replace it.
   The launcher collects a bounded structured result before delivering the decision.
-  A missing or invalid evaluation emits `systemMessage` in Claude/Codex and a
-  structured diagnostic in OpenCode, retaining normal permissions. A complete
+  A missing or invalid evaluation (deadline, input over 64 KiB, evaluator
+  error, missing interpreter) **denies** for `implementer` and `architect`
+  (fails closed, ADR-023); for any other identity it emits `systemMessage` in
+  Claude/Codex and a structured diagnostic in OpenCode, retaining normal
+  permissions. A complete
   denial is retained even if evaluator termination or cleanup confirmation later
   fails. This does not establish a fix for startup under load.
 - **Events differ across runtimes.** Codex supplies apply_patch changes in `tool_input.command`;
@@ -510,6 +534,13 @@ node --test "tests/*.test.mjs"                # installer + hook adapter
 **When you touch an agent, a command or a hook, regenerate.** `--check` is a `release.py` gate, so an
 out-of-sync interop never ships. Generated files carry a "GENERADO" header and their source path; if
 you find yourself editing a file under `interop/`, you are editing the copy.
+
+`--check` validates every destination with the same rule as the writer: an export that is a
+symlink, a junction, a shared hardlink or sits under a linked directory is reported as
+`NO REGULAR` and fails even when its content matches. And in `release.py` the three verifiers
+(`lint_plugin.py`, `evals/check.py` and `export-interop.py --check`) are mandatory: if one is
+missing, the release stops naming it instead of skipping the check (only `--skip-checks` bypasses
+it, knowingly).
 
 When adding a new piece, the one thing to remember: **a skill's `description` cannot exceed 1,024
 characters** (OpenCode validates it and, past that, the skill does not load). The linter warns and

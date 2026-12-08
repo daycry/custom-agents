@@ -25,9 +25,9 @@ un **tema CSS moderno** y se renderiza con **Chromium headless** vía `puppeteer
 - Las dependencias (`markdown-it`, `mammoth`, `puppeteer`) se instalan **fuera del repo**, en
   `~/.claude/tool-cache/to-pdf/`. `puppeteer` descarga Chromium (~150 MB) en la primera instalación.
 
-## Paso 0 — localizar la skill (scope proyecto/usuario/plugin)
+## Paso 0 — localizar la skill (`agent-kits/shared/kit-resolution.md`)
 ```bash
-R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; PDFSKILL="${R:+$R/skills/to-pdf}"
+R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; PDFSKILL="${R:+$R/skills/to-pdf}"
 ```
 
 ## Paso 1 — preparar el entorno (idempotente; PIDE PERMISO antes de instalar)

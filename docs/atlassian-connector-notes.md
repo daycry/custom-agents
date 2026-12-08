@@ -1,7 +1,7 @@
 # Conector Atlassian (Rovo MCP) — hechos verificados
 
-Referencia **única** de los comportamientos del conector que las skills (`confluence-publish`,
-`confluence-pull`, `jira-sync`, `roadmap-dashboard`/live) asumen. Verificado contra una instancia
+Referencia **única** de los comportamientos del conector que las skills (`confluence-publish`
+y su modo pull, `jira-sync`, `roadmap-dashboard`/live) asumen. Verificado contra una instancia
 real (2026-07). Si el conector cambia, actualiza AQUÍ y revisa las skills que lo citan.
 
 ## Generales
@@ -19,7 +19,7 @@ real (2026-07). Si el conector cambia, actualiza AQUÍ y revisa las skills que l
 ## Confluence
 - **`createConfluencePage`** acepta `contentFormat: "markdown"` (tablas incluidas) y renderiza nativo; `spaceId` numérico o clave; `parentId` debe ser una **página**. Sin `parentId` → raíz del espacio.
 - **No existe borrado** de páginas por el conector: marcar obsoleto + borrado manual.
-- El frontmatter YAML de los .md **no sobrevive fiel** al viaje ida/vuelta → `confluence-pull` preserva el frontmatter local y solo reemplaza cuerpo.
+- El frontmatter YAML de los .md **no sobrevive fiel** al viaje ida/vuelta → el modo pull de `confluence-publish` preserva el frontmatter local y solo reemplaza cuerpo.
 - Árbol: `getConfluencePageDescendants` (por niveles, `depth`/`limit`); espacios: `getConfluenceSpaces` (trae `homepageId`).
 
 ## Artefactos (Cowork)

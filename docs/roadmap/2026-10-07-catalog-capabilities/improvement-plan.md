@@ -1,6 +1,6 @@
 ---
 plan: catalog-capabilities
-estado: en-progreso
+estado: completado
 creado: 2026-10-07
 spec: spec.md
 evaluacion: evaluation.md
@@ -10,6 +10,8 @@ test-plan: test-plan.md
 # Plan de comparación e integración funcional
 
 Base publicada: 6187b12. Rama feat/catalog-capabilities, sin integración en main.
+
+> **Nota 2026-12-07 (plugin-audit-2 T-36).** La frase anterior describe el estado al abrir el plan. La rama se integró después en `master` (PR #17) y se publicó en v2.0.0 (CA-9 de la spec). El plan está `completado` y su retro y su fila de CALIBRATION existen.
 Ledger canónico tasks.md; las fichas y matrices documentan decisiones, no crean
 otro registro de progreso. Cada fase conserva un ciclo de revisión acotado y
 los veredictos anteriores. Los tests no sustituyen la lectura de las piezas.

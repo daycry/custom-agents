@@ -50,18 +50,18 @@ class InstallerPolicy(unittest.TestCase):
         rendered=module.shim(argv).decode().splitlines()[1]
         self.assertEqual(shlex.split(rendered)[1:-1],argv)
 
-    def test_B2_requirements_checkout_is_explicitly_lf(self):
+    def test_requirements_checkout_is_explicitly_lf(self):
         repo=TOOLS.parents[2]
         result=subprocess.run(["git","check-attr","eol","--","agent-kits/nemesis/tools/wafw00f-requirements.txt"],cwd=repo,capture_output=True,encoding="utf-8",check=True)
         self.assertTrue(result.stdout.rstrip().endswith(": lf"),result.stdout)
 
-    def test_A01_catalog_describes_current_pinned_installer(self):
+    def test_catalog_describes_current_pinned_installer(self):
         catalog=(TOOLS/"catalog.md").read_text(encoding="utf-8")
         self.assertNotIn("Edita la sección **CATALOG**",catalog)
         self.assertIn("tools-lock.json",catalog)
         self.assertIn("wafw00f-requirements.txt",catalog)
 
-    def test_Claude04_agent_passes_only_explicitly_authorized_tool_names(self):
+    def test_agent_passes_only_explicitly_authorized_tool_names(self):
         agent=(TOOLS.parents[2]/"agents/nemesis.md").read_text(encoding="utf-8")
         command=next(row for row in agent.splitlines() if 'bash "$NEMKIT/tools/install-tools.sh"' in row)
         self.assertIn('--only "<nombres-autorizados-separados-por-coma>"',command)
@@ -188,7 +188,7 @@ class OfflineInstaller(unittest.TestCase):
         source.write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError,"modified"):installer.install("fixture")
         self.assertEqual(self.calls,[])
-    def test_B1_source_python_imports_its_verified_sibling_with_isolation(self):
+    def test_source_python_imports_its_verified_sibling_with_isolation(self):
         output=io.BytesIO()
         with tarfile.open(fileobj=output,mode="w:gz") as tar:
             for name,content in (("repo/tool.py",b"import sibling; print(sibling.VALUE)"),("repo/sibling.py",b"VALUE='verified sibling'")):
