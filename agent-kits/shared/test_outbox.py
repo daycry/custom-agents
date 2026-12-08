@@ -6,6 +6,7 @@ Cola atómica compartida (`agent-kits/shared/outbox.py`, ADR de la spec `session
 `escribir` (idempotente por clave, tmp+rename), `reclamar` (outbox -> processing, exclusivo con dos
 procesos), `completar` (-> done/ con manifiesto+hash), `dead_letter` (-> dead-letter/ con causa y
 contador de intentos), `estado` (contadores por carpeta) y `purgar` (borrado explícito)."""
+import errno
 import importlib.util
 import json
 import os
@@ -284,10 +285,12 @@ def test_escribir_no_deja_tmp_a_medias_tras_fallo_a_mitad(tmp_path, monkeypatch)
 
     real_replace = os.replace
 
-    def replace_que_falla(a, b):
-        raise OSError("disco lleno simulado")
+    def publicar_que_falla(a, b):
+        raise OSError(errno.ENOSPC, "disco lleno simulado")
 
-    monkeypatch.setattr(os, "replace", replace_que_falla)
+    # La publicación es `os.link` (exclusiva); `os.replace` es la vía con E/S delegada.
+    monkeypatch.setattr(os, "link", publicar_que_falla)
+    monkeypatch.setattr(os, "replace", publicar_que_falla)
     with pytest.raises(OSError):
         outbox.escribir(str(d), "ev1", {"a": 1})
     monkeypatch.setattr(os, "replace", real_replace)

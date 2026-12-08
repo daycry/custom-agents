@@ -34,10 +34,13 @@ Gaps de la revisión de dos lentes corregidos en este fichero (Fase 3, intento 2
     `reencolar_o_dead_letter` sin más — eso quema SU presupuesto de reintentos por una colisión que
     no es culpa suya (tres corridas separadas podían mandarlo a dead-letter sin que fallara nunca).
     Ahora se mueve de vuelta a `outbox/` con `os.replace` sin tocar sus sidecars `.intentos`/
-    `.claimed_at` (su historial de reintentos queda intacto), y el bucle de reclamo está acotado a
-    `_MAX_INTENTOS_RECLAMO` vueltas; si tras esas vueltas la corrida sigue sin poder reclamar su
-    propio envelope, sale con diagnóstico real apuntando al nuevo flag `--outbox-status` (antes
-    citaba un inexistente "`--check` de la outbox").
+    `.claimed_at` (su historial de reintentos queda intacto). Desde T-05 (auditoria-astra) la
+    corrida reclama SU lote por clave (`reclamar(..., clave=)`), sin tocar los demás pendientes;
+    si no lo consigue, sale con diagnóstico apuntando a `--outbox-status`.
+  - T-05 (auditoria-astra): cada publicación es un lote con identidad única
+    `sync-<ms>-<pid>-<uuid8>`, creado con `outbox.crear` (exclusivo: una colisión con otro
+    contenido genera otra clave o falla, nunca sobrescribe), y lo que se aplica son las `ops` del
+    sobre reclamado; el recibo (`.manifest.json`) lleva `lote` con esa clave.
   - #125 (segunda mitad): tras `completar()`, se purga `done/` con `ob.purgar_antiguos(dir_outbox,
     "done", dias=RETENCION_DONE_DIAS)` — sin esto, `done/` crecía sin límite con un `.manifest.json`
     por corrida para siempre.
@@ -74,6 +77,7 @@ import re
 import unicodedata
 import sys
 import time
+import uuid
 
 # Consola no UTF-8 (Windows cp1252) o tuberías: reconfigurar ANTES de leer/imprimir (GOT-005).
 for _s in (sys.stdin, sys.stdout, sys.stderr):
@@ -85,7 +89,9 @@ SHARED = os.path.normpath(os.path.join(HERE, "..", "..", "..", "agent-kits", "sh
 BACKENDS_DIR = os.path.normpath(os.path.join(HERE, "..", "backends"))
 
 RETENCION_DONE_DIAS = 14  # gap 125 (segunda mitad): retención de `done/` tras publicar
-_MAX_INTENTOS_RECLAMO = 10  # gap 120: tope de vueltas intentando reclamar el envelope propio
+_MAX_CLAVES_LOTE = 3  # T-05: claves nuevas a probar si la creación exclusiva choca con otro lote
+_ESPERA_RECLAMO_S = 10.0  # T-05: `reclamar` no bloquea; espera máxima a que otra corrida suelte el cerrojo
+_PAUSA_RECLAMO_S = 0.05
 _CORTESIA_BACKOFF_S = 5  # gap 120: retraso NO punitivo (no toca `.intentos`) para ceder el turno
 _MAX_DRENAJE = 50  # gap 128: tope de vueltas drenando la outbox propia antes del sync fresco
 _PURGA_DONE_CADA_S = 24 * 3600  # gap 139: `purgar_antiguos(done)` abre y parsea CADA manifiesto de
@@ -198,10 +204,54 @@ def _drenar_outbox_propia(ob, adaptador, cfg, dir_outbox, backend_id, *, current
             ob.reencolar_o_dead_letter(item, _causa(e), backoff=True)  # gap #72: saneada
             fallidos += 1
             continue
-        manifiesto = resultado if isinstance(resultado, dict) else {"resultado": str(resultado)}
-        ob.completar(item, manifiesto=manifiesto)
+        ob.completar(item, manifiesto=_recibo(resultado, item.get("clave")))
         drenados += 1
     return drenados, fallidos, cedidos
+
+
+def _clave_lote():
+    """Identidad del lote: `sync-<ms>-<pid>-<uuid8>`. El reloj ordena y da contexto; el pid y el
+    uuid la hacen única aunque dos procesos publiquen en el mismo milisegundo (T-05)."""
+    return f"sync-{int(time.time() * 1000)}-{os.getpid()}-{uuid.uuid4().hex[:8]}"
+
+
+def _crear_lote(ob, dir_outbox, sobre):
+    """Crea el sobre del lote con creación exclusiva y devuelve su clave. Reintentar con la misma
+    clave y el mismo sobre es idempotente; si la clave ya la tiene OTRO lote (`ClaveOcupada`), se
+    prueba una clave nueva y, tras `_MAX_CLAVES_LOTE`, el error se propaga: nunca se sobrescribe."""
+    for intento in range(_MAX_CLAVES_LOTE):
+        clave = _clave_lote()
+        try:
+            ob.crear(dir_outbox, clave, sobre)
+            return clave
+        except ob.ClaveOcupada:
+            if intento == _MAX_CLAVES_LOTE - 1:
+                raise
+    raise AssertionError("inalcanzable")
+
+
+def _reclamar_lote(ob, dir_outbox, clave, espera_s=_ESPERA_RECLAMO_S, pausa_s=_PAUSA_RECLAMO_S):
+    """Reclama exactamente el sobre `clave`. `reclamar` no bloquea (otra corrida puede tener el
+    cerrojo): se reintenta con pausa hasta `espera_s`, medido con reloj monotónico. Devuelve
+    `(item, None)`, `(None, "done")` si el drenaje de otra corrida ya lo aplicó y completó,
+    `(None, "dead-letter")` o `(None, None)` si se agotó la espera."""
+    limite = time.monotonic() + espera_s
+    while True:
+        item = ob.reclamar(dir_outbox, clave=clave)
+        if item is not None:
+            return item, None
+        for destino in ("done", "dead-letter"):
+            if os.path.isfile(os.path.join(dir_outbox, destino, f"{clave}.json")):
+                return None, destino
+        if time.monotonic() >= limite:
+            return None, None
+        time.sleep(pausa_s)
+
+
+def _recibo(resultado, clave):
+    manifiesto = dict(resultado) if isinstance(resultado, dict) else {"resultado": str(resultado)}
+    manifiesto["lote"] = clave
+    return manifiesto
 
 
 def _asegurar_gitignore_local(dirpath):
@@ -526,34 +576,44 @@ def main(argv=None):
                    + json.dumps(ops, ensure_ascii=False, indent=2))
         return 0
 
-    # Staging idempotente por clave y apply. Un fallo puede dejar una publicación parcial;
-    # la outbox conserva el envelope para recuperación, sin repetir el apply fresco aquí.
+    # Staging del lote con identidad única y apply. Un fallo puede dejar una publicación parcial;
+    # la outbox conserva el sobre para recuperación, sin repetir el apply fresco aquí.
     _asegurar_gitignore_local(dir_outbox)
-    clave = f"sync-{int(time.time() * 1000)}"
-    ob.escribir(dir_outbox, clave, {"backend": args.backend, "type": tipo, "ops": ops})
-    # gap 91: `reclamar` devuelve el PRIMERO pendiente alfabéticamente, no necesariamente el que
-    # acabamos de escribir (puede haber envelopes de OTRO backend/productor todavía en la cola tras
-    # el drenaje de arriba, que solo toca los propios). gap 120 (revisión intento 2 fix2): si el
-    # reclamado no es el nuestro, se repone en `outbox/` con `ob.ceder_paso` — SIN tocar su
-    # `.intentos` (no es un fallo SUYO, es una colisión de orden alfabético con la corrida actual;
-    # `reencolar_o_dead_letter` habría quemado su presupuesto de reintentos por algo que nunca
-    # falló) — y se reintenta, acotado a `_MAX_INTENTOS_RECLAMO` vueltas.
-    item = None
-    for _ in range(_MAX_INTENTOS_RECLAMO):
-        candidato = ob.reclamar(dir_outbox)
-        if candidato is None:
-            break
-        if candidato.get("clave") == clave:
-            item = candidato
-            break
-        ob.ceder_paso(candidato, cortesia_s=_CORTESIA_BACKOFF_S)
+    try:
+        clave = _crear_lote(ob, dir_outbox, {"backend": args.backend, "type": tipo, "ops": ops})
+    except OSError as e:     # `ClaveOcupada` repetida o FS sin creación exclusiva: nunca se pisa nada
+        print(f"knowledge-sync: no se pudo crear el lote en la outbox: {_causa(e)}", file=sys.stderr)
+        return 1
+    item, destino = _reclamar_lote(ob, dir_outbox, clave)
     if item is None:
-        print("knowledge-sync: no se pudo reclamar el envelope propio de esta corrida en la outbox "
-              "(otro envelope sigue bloqueando la cola; usa `--outbox-status` para inspeccionarla)",
-              file=sys.stderr)
+        if destino == "done":
+            # El drenaje de otra corrida concurrente lo aplicó (replanificado contra el corpus
+            # aprobado actual) y lo completó: el recibo del lote es el suyo.
+            recibo_path = os.path.join(dir_outbox, "done", f"{clave}.json.manifest.json")
+            try:
+                with open(recibo_path, encoding="utf-8") as fh:
+                    recibo = json.load(fh)
+            except (OSError, ValueError):
+                recibo = {"lote": clave}
+            print(f"knowledge-sync: el lote `{clave}` lo completó una corrida concurrente",
+                  file=sys.stderr)
+            print(json.dumps({"backend": args.backend, "lote": clave, "entradas": len(entradas),
+                              "apply": recibo}, ensure_ascii=False, indent=2)
+                  if args.json else f"apply: {recibo}")
+            return 0
+        print(f"knowledge-sync: no se pudo reclamar el lote `{clave}` de esta corrida en la outbox"
+              + (" (está en dead-letter)" if destino else " (otra corrida mantiene el cerrojo)")
+              + "; usa `--outbox-status` para inspeccionarla", file=sys.stderr)
+        return 1
+    sobre = item.get("payload")
+    if (not isinstance(sobre, dict) or sobre.get("backend") != args.backend
+            or not isinstance(sobre.get("ops"), list)):
+        ob.dead_letter(item, "sobre del lote ilegible o de otro backend")
+        print(f"knowledge-sync: el sobre reclamado del lote `{clave}` es ilegible o de otro backend "
+              "(enviado a dead-letter)", file=sys.stderr)
         return 1
     try:
-        resultado = adaptador.apply(ops, cfg)
+        resultado = adaptador.apply(sobre["ops"], cfg)
     except Exception as e:  # noqa: BLE001 - un fallo del adaptador se registra, no tumba el CLI
         # gap 116: reintenta con backoff antes de dead-letter (un fallo de `apply()` puede ser
         # transitorio — red intermitente al bridge — y no merece perder el envelope al primer golpe).
@@ -562,11 +622,10 @@ def main(argv=None):
               f" (la publicación puede haberse aplicado parcialmente; envelope: {veredicto}; "
               "consulta --outbox-status y verifica el backend antes de reintentar)", file=sys.stderr)
         return 1
-    manifiesto = resultado if isinstance(resultado, dict) else {"resultado": str(resultado)}
-    ob.completar(item, manifiesto=manifiesto)
+    ob.completar(item, manifiesto=_recibo(resultado, clave))
     # gap 125 (segunda mitad): `done/` no crece sin límite — se purga lo ya viejo tras publicar.
     _purgar_done_con_throttle(ob, dir_outbox, RETENCION_DONE_DIAS, cada_s=_PURGA_DONE_CADA_S)
-    print(json.dumps({"backend": args.backend, "entradas": len(entradas), "apply": resultado},
+    print(json.dumps({"backend": args.backend, "lote": clave, "entradas": len(entradas), "apply": resultado},
                       ensure_ascii=False, indent=2) if args.json else f"apply: {resultado}")
     return 0
 

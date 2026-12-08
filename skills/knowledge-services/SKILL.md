@@ -91,8 +91,10 @@ python3 "$KSSKILL" --backend <id> --root . --outbox-status
   mismo backend cuyo backoff ya venció (`_drenar_outbox_propia`, aplica sus `ops` de forma
   idempotente; si vuelve a fallar, incrementa `intentos` de verdad y escala a `dead-letter` al
   llegar a `MAX_INTENTOS`) — y LUEGO hace `plan()` + `apply()` reales del sync fresco, con
-  staging/dead-letter de `outbox.py`. Un envelope de OTRO backend que bloquee el reclamo se cede
-  con `outbox.ceder_paso()` sin tocar su presupuesto de reintentos. Un fallo de `apply()` en el
+  staging/dead-letter de `outbox.py`. El drenaje cede con `outbox.ceder_paso()` los envelopes de
+  OTRO backend sin tocar su presupuesto de reintentos. El sync fresco es un lote
+  `sync-<ms>-<pid>-<uuid8>` creado en exclusiva (`outbox.crear`) y reclamado por su clave; se
+  aplican las `ops` del sobre reclamado y el recibo lleva `lote`. Un fallo de `apply()` en el
   sync fresco reencola con backoff (nunca dead-letter directo por un solo fallo); la proyección
   puede quedar parcialmente actualizada; el diario del adaptador conserva el objetivo pendiente.
 - `--rebuild`: `rebuild(entries, cfg)` sobre TODAS las entradas ya enrutadas para ese backend

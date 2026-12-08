@@ -543,14 +543,14 @@ RED: `agent-kits/shared/test_journal.py -k "sin_texto_crudo or huerfana_reanudad
 
 - **Descripción**: Dos procesos del mismo backend pueden generar la clave `sync-<ms>` en el mismo milisegundo (`knowledge-sync.py:532`); con la misma clave, `outbox.py:383-385` devuelve el sobre existente y el proceso aplica sus propias `ops` en memoria (`knowledge-sync.py:556`), dejando el recibo asociado al lote equivocado. Clave con pid y uuid, publicación del sobre con creación exclusiva y aplicación de las `ops` del sobre realmente reclamado.
 - **Changelog**: Dos publicaciones simultáneas de conocimiento al mismo backend ya no se cruzan ni asocian el recibo al lote equivocado.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 0.89h · real —
+- **Tiempo IA (ejec.)**: est. 0.89h · real 0.42h (medido; usage-meter, ventana de 16 min de reloj, 3 transcripts leídos: puede incluir el subagente paralelo de T-13)
 - **Supervisión**: est. 0.22h (≈25 % IA) · real —
 - **Previsión IA**: 450k in / 70k out tok · 2.94 €
 - **Dependencias**: T-12
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/scripts/knowledge-sync.py` (líneas 532-556), `agent-kits/shared/outbox.py` (líneas 383-385), `skills/knowledge-services/scripts/test_knowledge_sync.py`, `skills/knowledge-services/scripts/test_knowledge_sync_replay.py`, `agent-kits/shared/test_outbox.py`, `skills/knowledge-services/SKILL.md`
+- **Archivos**: `skills/knowledge-services/scripts/knowledge-sync.py` (líneas 532-556 y docstring/constantes/helpers del lote), `agent-kits/shared/outbox.py` (líneas 383-385; también contrato del docstring y `reclamar`/`_reclamar` para el reclamo por clave), `skills/knowledge-services/scripts/test_knowledge_sync.py`, `skills/knowledge-services/scripts/test_knowledge_sync_replay.py`, `agent-kits/shared/test_outbox.py`, `skills/knowledge-services/SKILL.md`
 - **Runtimes**: Scripts de kit sin dependencia de runtime. La skill `knowledge-services` solo si cambia prosa: entonces puertas de tokens y runtimes.
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_outbox.py skills/knowledge-services/scripts/test_knowledge_sync.py -k "clave_unica or creacion_exclusiva or ops_del_sobre"` → `passed` (rojo antes: dos claves iguales en el mismo milisegundo reclaman el mismo sobre)
@@ -558,18 +558,23 @@ RED: `agent-kits/shared/test_journal.py -k "sin_texto_crudo or huerfana_reanudad
 
 **Criterios de aceptación**
 
-- [ ] La clave de sync es `sync-<ms>-<pid>-<uuid8>` y no colisiona aunque dos procesos arranquen en el mismo instante (test con reloj fijo).
-- [ ] El sobre se publica con creación exclusiva; una colisión reintenta o falla de forma explícita, nunca sobrescribe.
-- [ ] Las `ops` que se aplican son las del sobre efectivamente reclamado, y el recibo corresponde a ese lote.
-- [ ] El replay y la dead-letter existentes siguen en verde.
+- [x] La clave de sync es `sync-<ms>-<pid>-<uuid8>` y no colisiona aunque dos procesos arranquen en el mismo instante (test con reloj fijo).
+- [x] El sobre se publica con creación exclusiva; una colisión reintenta o falla de forma explícita, nunca sobrescribe.
+- [x] Las `ops` que se aplican son las del sobre efectivamente reclamado, y el recibo corresponde a ese lote.
+- [x] El replay y la dead-letter existentes siguen en verde.
 
 **Subtareas**
 
-- [ ] RED: reloj fijo y dos publicaciones concurrentes
-- [ ] Clave nueva y creación exclusiva en `outbox.py`
-- [ ] Aplicar el contenido reclamado en `knowledge-sync.py`
+- [x] RED: reloj fijo y dos publicaciones concurrentes
+- [x] Clave nueva y creación exclusiva en `outbox.py`
+- [x] Aplicar el contenido reclamado en `knowledge-sync.py`
 
-**Notas**: Grado reajustado: Minor (auditoría: Important).
+**Notas**: Grado reajustado: Minor (auditoría: Important). Implementación (2026-12-08): `outbox.crear` publica con temporal + `os.link` (exclusivo en POSIX y NTFS; sin enlaces duros, `os.rename` en Windows y error explícito en otro sistema); mismo contenido = idempotente, otro contenido = `ClaveOcupada` y `knowledge-sync` prueba otra clave (máx. 3). `escribir` usa la misma publicación exclusiva (el primero manda también en la carrera) salvo con E/S delegada (`with_io`, journal), que conserva su camino. `reclamar(..., clave=)` entrega solo el lote propio: desaparece el bucle de ceder el paso del sync fresco, que con dos corridas concurrentes dejaba el lote del otro en cortesía de 5 s y lo hacía fallar; como el cerrojo de `reclamar` no bloquea, la corrida reintenta con pausa de 50 ms hasta 10 s (reloj monotónico). Si el drenaje de una corrida concurrente ya completó el lote, la corrida informa ese recibo y sale 0. El recibo (`.manifest.json`) y la salida llevan `lote`, también en el drenaje. Un sobre reclamado ilegible o de otro backend va a dead-letter. Ajuste de test existente: `test_escribir_no_deja_tmp_a_medias_tras_fallo_a_mitad` simula el fallo en `os.link` (la publicación) además de `os.replace`, con `ENOSPC`.
+- **Evidencia** (GREEN, 2026-12-08, salida real de la `Verificación`):
+  - `python -m pytest -q agent-kits/shared/test_outbox.py skills/knowledge-services/scripts/test_knowledge_sync.py -k "clave_unica or creacion_exclusiva or ops_del_sobre"` → `7 passed, 102 deselected in 9.04s` (exit 0); el de dos procesos concurrentes, 5 de 5 en verde repetido.
+  - `python -m pytest -q -n 2 skills/knowledge-services/scripts agent-kits/shared/test_outbox.py` → `137 passed, 2 skipped in 15.59s` (exit 0; incluye replay y dead-letter).
+  - Consumidores de `outbox.py`/`knowledge-sync.py` (12 suites: journal capture, console encoding, redact, red evidence, knowledge-services, publication, memory recovery, hook egress, router, outbox red line, sync write gate, index canónico) → `1105 passed, 1 skipped in 370.23s` (exit 0).
+  - Puertas de tokens (cambia prosa de `SKILL.md`): `agent-kits/shared/test_source_snapshot.py` + `test_context_footprint.py` → `48 passed, 1 skipped`; `python scripts/export-interop.py --check` → `84 ficheros al día` (exit 0); `python scripts/lint_plugin.py` → `0 errores · 16 avisos` (los mismos de antes).
 
 
 RED: `test_outbox.py + test_knowledge_sync.py -k 'clave_unica or creacion_exclusiva or ops_del_sobre'` falló con 7 failed por assert: escribir pisa el sobre publicado en la ventana TOCTOU ({'lote': 'B'} == {'lote': 'A'}); outbox sin crear ni reclamar por clave; con reloj fijo la segunda publicacion choca (1 == 0); se aplican las ops en memoria (1 == 3); dos procesos concurrentes: 'no se pudo reclamar el envelope propio' (1 == 0) · 2026-12-08.
