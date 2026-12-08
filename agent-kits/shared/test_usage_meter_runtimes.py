@@ -287,10 +287,10 @@ def test_cold_history_warns_and_includes_thread(tmp_path, meter, monkeypatch):
               "transcriptDir": str(sessions)}
     (tmp_path / "state.json").write_text(json.dumps({"fixture": marker}), encoding="utf-8")
     receipt = meter("close", None, at=END)
-    # T-11: with CODEX_THREAD_ID only the thread counts, even from a cold historical directory;
-    # the unindexed history could hide one of its subagents, so coverage stays partial.
-    assert receipt["tokens_reales"]["respuestas"] == 1
-    assert receipt.get("tokens_atribucion") == "sesion"
+    # T-11 fix1: the marker predates T-11 (no `sesion`), so the closing CODEX_THREAD_ID only locates the
+    # active rollout in a cold directory, as before T-11; it never becomes the attribution identity.
+    assert receipt["tokens_reales"]["respuestas"] == 2
+    assert receipt.get("tokens_atribucion") == "proyecto"
     assert receipt["tokens_cobertura"] == "parcial"
     assert any("parcial" in warning for warning in receipt["avisos"])
 
@@ -616,3 +616,138 @@ def test_codex_sesiones_simultaneas_idle_thread_degrades_to_estimate(tmp_path, m
     assert receipt["fuente"] == "estimado"
     assert receipt["tokens_reales"] is None and receipt["horas_ia"] is None
     assert any("sin contadores" in warning for warning in receipt["avisos"])
+
+
+# ------------------------------------------- T-11 fix1: gaps 1 and 3-7 of review attempt 1
+
+
+def test_claude_sesiones_simultaneas_main_owner_with_overlapping_subagents_is_partial(tmp_path, meter,
+                                                                                     monkeypatch):
+    """Gap 1: the main session runs `start` and dispatches two implementers in parallel. Nothing ties
+    a subagent transcript to the task key, so the window cannot claim a complete measurement."""
+    source = tmp_path / "claude"
+    main = source / f"{SESSION}.jsonl"
+    append(main, claude_record("s0", BEFORE, command=START_CMD))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SESSION)
+    meter("start", "claude", source=source)
+    append(main, claude_record("s1", "2026-11-24T12:00:30Z", 10))
+    append(source / SESSION / "subagents" / "agent-a.jsonl",
+           claude_record("a1", "2026-11-24T12:01:00Z", 100), claude_record("a2", "2026-11-24T12:06:00Z", 100))
+    append(source / SESSION / "subagents" / "agent-b.jsonl",
+           claude_record("b1", "2026-11-24T12:02:00Z", 5000), claude_record("b2", "2026-11-24T12:07:00Z", 5000))
+    receipt = meter("close", "claude", at=END)
+    assert receipt["tokens_reales"]["entrada"] == 10210
+    assert receipt.get("tokens_atribucion") == "sesion"
+    assert receipt["tokens_cobertura"] == "parcial"
+    assert any("simultáneos" in warning for warning in receipt["avisos"])
+
+
+def test_claude_sesiones_simultaneas_main_owner_with_one_subagent_stays_complete(tmp_path, meter):
+    """The orchestrator plus ONE implementer at a time is the normal case: the session is the task."""
+    source = tmp_path / "claude"
+    main = source / f"{SESSION}.jsonl"
+    append(main, claude_record("s0", BEFORE, command=START_CMD))
+    meter("start", "claude", source=source)
+    append(main, claude_record("s1", "2026-11-24T12:00:30Z", 10))
+    append(source / SESSION / "subagents" / "agent-a.jsonl",
+           claude_record("a1", "2026-11-24T12:01:00Z", 100), claude_record("a2", "2026-11-24T12:06:00Z", 100))
+    receipt = meter("close", "claude", at=END)
+    assert receipt["tokens_reales"]["entrada"] == 210
+    assert receipt.get("tokens_atribucion") == "sesion"
+    assert receipt["tokens_cobertura"] == "completa"
+
+
+def test_claude_sesiones_simultaneas_old_marker_ignores_closing_identity(tmp_path, meter, monkeypatch):
+    """Gap 4: a marker without `sesion` never adopts the identity of whoever closes it. The `start`
+    found in session S still owns the window, and closing from another session is a handover."""
+    source = tmp_path / "claude"
+    main = source / f"{SESSION}.jsonl"
+    append(main, claude_record("s0", BEFORE, command=START_CMD))
+    append(source / f"{OTHER}.jsonl", claude_record("o0", "2026-11-20T10:00:00Z"))
+    meter("start", "claude", source=source)
+    assert "sesion" not in json.loads((tmp_path / "state.json").read_text("utf-8"))["fixture"]
+    append(main, claude_record("s1", tokens=700))
+    append(source / f"{OTHER}.jsonl", claude_record("o1", "2026-11-24T12:08:00Z", 30))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", OTHER)
+    receipt = meter("close", "claude", at=END)
+    assert receipt["tokens_reales"]["entrada"] == 700
+    assert receipt["tokens_cobertura"] == "parcial"
+    assert any("relevo" in warning for warning in receipt["avisos"])
+
+
+def test_claude_sesiones_simultaneas_old_marker_without_owner_is_project(tmp_path, meter, monkeypatch):
+    """Gap 4: without an owner, an old marker is attributed by project, as before T-11."""
+    source = tmp_path / "claude"
+    meter("start", "claude", source=source)
+    append(source / f"{SESSION}.jsonl", claude_record("s1", tokens=700))
+    append(source / f"{OTHER}.jsonl", claude_record("o1", "2026-11-24T12:08:00Z", 30))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", OTHER)
+    receipt = meter("close", "claude", at=END)
+    assert receipt["tokens_reales"]["entrada"] == 730
+    assert receipt.get("tokens_atribucion") == "proyecto"
+    assert receipt["tokens_cobertura"] == "parcial"
+
+
+def test_claude_sesiones_simultaneas_handover_to_other_session_is_partial(tmp_path, meter, monkeypatch):
+    """Gap 5: the window opened in S is closed from O. Only S counts, and the handover is declared."""
+    source = tmp_path / "claude"
+    main = source / f"{SESSION}.jsonl"
+    append(main, claude_record("s0", BEFORE, command=START_CMD))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SESSION)
+    meter("start", "claude", source=source)
+    append(main, claude_record("s1", "2026-11-24T12:01:00Z", 200))
+    append(source / f"{OTHER}.jsonl", claude_record("o1", "2026-11-24T12:08:00Z", 800))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", OTHER)
+    receipt = meter("close", "claude", at=END)
+    assert receipt["tokens_reales"]["entrada"] == 200
+    assert receipt.get("tokens_atribucion") == "sesion"
+    assert receipt["tokens_cobertura"] == "parcial"
+    assert any("relevo" in warning for warning in receipt["avisos"])
+
+
+@pytest.mark.parametrize("separator", [" && ", "; ", "\n", " | "])
+def test_claude_sesiones_simultaneas_start_pattern_stays_in_one_command(tmp_path, meter, separator):
+    """Gap 6: `start` of another key followed by `--artefacto <key>` in a later command is not the start."""
+    source = tmp_path / "claude"
+    agent_a = source / SESSION / "subagents" / "agent-a.jsonl"
+    agent_b = source / SESSION / "subagents" / "agent-b.jsonl"
+    append(agent_a, claude_record("a0", BEFORE, command=START_CMD))
+    append(agent_b, claude_record("b0", "2026-11-24T11:59:59Z", command=(
+        "python3 usage-meter.py start --artefacto other" + separator
+        + "python3 task-brief.py --artefacto fixture")))
+    meter("start", "claude", source=source)
+    append(agent_a, claude_record("a1", tokens=100))
+    append(agent_b, claude_record("b1", tokens=1000))
+    receipt = meter("close", "claude", at=END)
+    assert receipt["tokens_reales"]["entrada"] == 100
+    assert receipt.get("tokens_atribucion") == "agente"
+
+
+def test_codex_sesiones_simultaneas_counts_and_warns_only_included_sessions(tmp_path, meter, monkeypatch):
+    """Gap 7: `transcripts_leidos` counts the thread tree only and the excluded session is announced."""
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("CODEX_THREAD_ID", THREAD)
+    meter("start", "codex", source=sessions)
+    codex_tree(sessions, tmp_path)
+    receipt = meter("close", None, at=END)
+    assert receipt["tokens_reales"]["respuestas"] == 3
+    assert receipt["transcripts_leidos"] == 3
+    assert receipt["tokens_cobertura"] == "completa"
+    assert any("excluida" in warning and "1 sesión" in warning for warning in receipt["avisos"])
+
+
+def test_codex_sesiones_simultaneas_without_thread_spawn_is_partial(tmp_path, meter, monkeypatch):
+    """Gap 7: no rollout carries `thread_spawn`, so a subagent of the thread is indistinguishable from
+    a foreign session; with identity and more than one thread the coverage is partial."""
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("CODEX_THREAD_ID", THREAD)
+    meter("start", "codex", source=sessions)
+    codex_log(sessions, "2026-11-24", f"rollout-2026-11-24T11-00-00-{THREAD}", tmp_path,
+              [codex_usage(STAMP, 100, 0, 0, 10, 110)], mtime=STAMP)
+    codex_log(sessions, "2026-11-24", "rollout-child", tmp_path, [codex_usage(STAMP, 20, 0, 0, 2, 22)],
+              mtime=STAMP, meta={"id": CHILD})
+    receipt = meter("close", None, at=END)
+    assert receipt["tokens_reales"]["entrada"] == 100
+    assert receipt["transcripts_leidos"] == 1
+    assert receipt["tokens_cobertura"] == "parcial"
+    assert any("thread_spawn" in warning for warning in receipt["avisos"])
