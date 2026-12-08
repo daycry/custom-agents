@@ -49,9 +49,9 @@ changelog: Fixed
 | Fase 1 — Puertas que aprueban lo que no deben | 3 | 3 | 100.0% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
 | Fase 2 — Alcance y rendimiento de la consola | 2 | 2 | 100.0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
 | Fase 3 — Pérdida de datos y privacidad | 2 | 2 | 100.0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
-| Fase 4 — Idempotencia, publicación y resto de Minor | 2 | 5 | 40.0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
+| Fase 4 — Idempotencia, publicación y resto de Minor | 3 | 5 | 60.0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
 | Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
-| **TOTAL** | **10** | **14** | **71.4%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
+| **TOTAL** | **11** | **14** | **78.6%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
 > Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
 
@@ -655,7 +655,7 @@ RED: `tests/test_export_interop.py -k "marcador_de_la_nube or no_es_directorio"`
 
 - **Descripción**: `lint_plugin.py` acepta grupos de hooks inertes (`hooks: {}` y `hooks: []` no dan error) y lanza `TypeError` ante `hooks: null` (`:1614`); `hooks/run-hook.mjs` (`:263-273`) elige el primer `python3` existente del `PATH` sin comprobar el bit de ejecución y eclipsa a un intérprete válido posterior.
 - **Changelog**: El linter da un error claro ante grupos de hooks inválidos y el lanzador de hooks salta un Python no ejecutable.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 4h · real —
 - **Tiempo IA (ejec.)**: est. 0.74h · real 0.79h (medido: 113k tok de salida, 305k de caché creada, 10,93 €, clave `2026-11-24-auditoria-astra/T-09`, 25 min de reloj; 5 transcripts, 4 de subagente: puede incluir implementers paralelos) · fix1: real 0.94h (medido: 114k tok de salida, 383k de caché creada, 7,92 €, clave `2026-11-24-auditoria-astra/T-09-fix1`, 24 min de reloj; 5 transcripts, 4 de subagente: puede incluir el revisor paralelo de T-04)
 - **Supervisión**: est. 0.18h (≈25 % IA) · real —
@@ -715,7 +715,8 @@ RED: `tests/hook-runtime.test.mjs --test-name-pattern="python no ejecutable"` (f
 
 - **Descripción**: Si Jira crea el issue de `T-01` pero se pierde la respuesta antes de guardar `issueKey` en el manifiesto, al reanudar el procedimiento vuelve a crearlo. Ni `jira-flow.py` ni `create-and-writeback.md:14-16` registran la intención antes de crear ni reconcilian por JQL: el alta es prosa de la skill, no del script. Hay que persistir la intención antes del envío con una identidad buscable (label + resumen) y reconciliar por JQL antes de repetir el alta.
 - **Changelog**: Reanudar tras un corte ya no duplica issues en Jira: se reconcilian las altas inciertas antes de crear.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 0.98h · real 0.68h (medido: implementación 0.41h — 62k tok de salida, 154k de caché creada, 3,66 €, clave `2026-11-24-auditoria-astra/T-04`, 11 min de reloj, 4 transcripts, 3 de subagente; fix1 0.27h — 57k tok de salida, 87k de caché creada, 3,27 €, clave `2026-11-24-auditoria-astra/T-04-fix1`, 13 min de reloj, 3 transcripts, 2 de subagente; ambas pueden incluir el implementer paralelo de T-09)
 - **Supervisión**: est. 0.24h (≈25 % IA) · real —
@@ -762,6 +763,8 @@ RED: `tests/hook-runtime.test.mjs --test-name-pattern="python no ejecutable"` (f
 RED: `skills/jira-sync/scripts/test_jira_flow.py -k 'alta or intencion_pendiente or reconciliar_alta' (13 tests, commit 787be81)` falló con AssertionError: exit 2 (jira-flow.py no tenia alta/alta-confirmar: una alta incierta se volvia a crear) · 2026-12-08.
 
 RED fix1: `skills/jira-sync/scripts/test_jira_flow.py` (12 tests de las filas 1-8, commit 158e5c3) falló con AssertionError: summary con el token en claro, intenciones perdidas y varios `crear` en paralelo, `--sin-coincidencias` recreaba a la primera, `plan` con estado corrupto salía con exit 0, etiqueta sin validar, `fase-01` distinta de `fase-1` y sin `--no-existe` · 2026-12-08.
+
+RED: `skills/jira-sync/scripts/test_jira_flow.py -k "con_bom or documenta_los_campos"` falló por assert en 47f6dc5 y 3655492 · 2026-12-08 (fix2 del orquestador, revisión intento 2, gaps A1, B1 y B2; GREEN en el commit siguiente: 136 passed con copias declaradas).
 
 ### T-11 — usage-meter: atribución de tokens por sesión en tareas simultáneas (hallazgo 9)
 
@@ -1237,11 +1240,11 @@ Resultado: 0 Critical, 0 Important, 4 Minor (más uno de la misma clase, anotado
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Minor | Ningún test distingue el filtro de `startable()`: con `existsSync` en su lugar los dos tests siguen en verde, porque el reintento tapa el directorio y el fichero sin `x` (A, mutación) | T-09 | pendiente (fix1 de T-09) | `tests/hook-runtime.test.mjs:414-460` |
-| 2 | Minor | La documentación ES/EN dice «con permiso de ejecución» y en Windows no se comprueba; tampoco menciona el respaldo de `py.exe` (A) | T-09 | pendiente (fix1 de T-09) | `docs/observability.md:19-23`; `hooks/run-hook.mjs:268` |
-| 3 | Minor | Un `python.exe` de un venv obsoleto (con el `home` de `pyvenv.cfg` borrado) arranca y sale con 103: no se reintenta y eclipsa al intérprete válido que viene después. Ya pasaba antes y contradice la doc (B, sonda `stalevenv.mjs`) | T-09 | pendiente (fix1 de T-09) | `hooks/run-hook.mjs:585-586` |
-| 4 | Minor | Para los hooks que no son el guard, el temporizador del hijo empieza de cero en cada intento: los fallidos no se descuentan de `childBudgetMs` (unos 50-60 ms por candidato roto en Windows) (B) | T-09 | pendiente (fix1 de T-09) | `hooks/run-hook.mjs:540-544` |
-| 5 | Minor | `doctor.py` lanza `TypeError` con `hooks: null`, la misma clase que el hallazgo 19; anotado como deuda por el implementer y fuera de su `Archivos` (A y B) | T-09 | pendiente (fix1 de T-09) | `agent-kits/shared/doctor.py:375,2695` |
+| 1 | Minor | Ningún test distingue el filtro de `startable()`: con `existsSync` en su lugar los dos tests siguen en verde, porque el reintento tapa el directorio y el fichero sin `x` (A, mutación) | T-09 | corregido en fix1 (`a346616`/`7bb4d94`; verificado en el intento 2; la fila 3 abre los gaps 1 y 2 del intento 2) | `tests/hook-runtime.test.mjs:414-460` |
+| 2 | Minor | La documentación ES/EN dice «con permiso de ejecución» y en Windows no se comprueba; tampoco menciona el respaldo de `py.exe` (A) | T-09 | corregido en fix1 (`a346616`/`7bb4d94`; verificado en el intento 2; la fila 3 abre los gaps 1 y 2 del intento 2) | `docs/observability.md:19-23`; `hooks/run-hook.mjs:268` |
+| 3 | Minor | Un `python.exe` de un venv obsoleto (con el `home` de `pyvenv.cfg` borrado) arranca y sale con 103: no se reintenta y eclipsa al intérprete válido que viene después. Ya pasaba antes y contradice la doc (B, sonda `stalevenv.mjs`) | T-09 | corregido en fix1 (`a346616`/`7bb4d94`; verificado en el intento 2; la fila 3 abre los gaps 1 y 2 del intento 2) | `hooks/run-hook.mjs:585-586` |
+| 4 | Minor | Para los hooks que no son el guard, el temporizador del hijo empieza de cero en cada intento: los fallidos no se descuentan de `childBudgetMs` (unos 50-60 ms por candidato roto en Windows) (B) | T-09 | corregido en fix1 (`a346616`/`7bb4d94`; verificado en el intento 2; la fila 3 abre los gaps 1 y 2 del intento 2) | `hooks/run-hook.mjs:540-544` |
+| 5 | Minor | `doctor.py` lanza `TypeError` con `hooks: null`, la misma clase que el hallazgo 19; anotado como deuda por el implementer y fuera de su `Archivos` (A y B) | T-09 | corregido en fix1 (`a346616`/`7bb4d94`; verificado en el intento 2; la fila 3 abre los gaps 1 y 2 del intento 2) | `agent-kits/shared/doctor.py:375,2695` |
 
 ## Revisión de dos lentes — intento 1: Fase 4 (T-04) — jira-sync: idempotencia de la creación tras un timeout (T-04)
 
@@ -1251,20 +1254,66 @@ Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre `787be81`, `406d7e7
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | El `summary` que se envía a Jira y el `resumen` que se guarda en el estado no pasan por `redact.py` (constitución §4); un token en el título de la tarea viaja en claro (A, sonda) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1873-1881`; `docs/CONSTITUTION.md:34` |
-| 2 | Important | Lectura-modificación-escritura del manifiesto sin cerrojo: dos `alta` en paralelo pierden una intención (8 de 10 ejecuciones), y luego `alta-confirmar` sale con 2 y `alta` devuelve `crear`, con un issue duplicado (B, sonda `probe2.py`) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1768-1813` |
-| 3 | Minor | La op pide pasar solo las «claves cuyo resumen casa», cuando la decisión es que manda la label; si el issue se renombra en Jira, el agente lo descarta y duplica (A) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1846`; `create-and-writeback.md:17` |
-| 4 | Minor | Se acepta `--sin-coincidencias` justo tras un timeout, aunque la búsqueda de Jira puede tardar en indexar; la referencia no lo advierte (B, no verificable sin red) | T-04 | pendiente (fix1 de T-04) | `create-and-writeback.md:17` |
-| 5 | Minor | `plan` lee un estado corrupto como `{}` y lo reescribe sin escritura atómica, borrando intenciones e `issueKey` (defecto previo, adyacente) (B) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1386-1397` |
-| 6 | Minor | La `etiqueta` guardada entra sin validar en la JQL y en las labels (solo con el manifiesto editado a mano) (B) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1838,1842` |
-| 7 | Minor | `fase-1` y `fase-01` son unidades distintas para la misma fase: dos labels y dos issues (B) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1725` |
-| 8 | Minor | Si el issue se borró en Jira, no hay salida: `existe` no tiene rama de «no existe» y `--sin-coincidencias` se rechaza (B) | T-04 | pendiente (fix1 de T-04) | `skills/jira-sync/scripts/jira-flow.py:1829-1832` |
+| 1 | Important | El `summary` que se envía a Jira y el `resumen` que se guarda en el estado no pasan por `redact.py` (constitución §4); un token en el título de la tarea viaja en claro (A, sonda) | T-04 | corregido en fix1 (`158e5c3`/`5d002d3`; verificado en el intento 2) | `skills/jira-sync/scripts/jira-flow.py:1873-1881`; `docs/CONSTITUTION.md:34` |
+| 2 | Important | Lectura-modificación-escritura del manifiesto sin cerrojo: dos `alta` en paralelo pierden una intención (8 de 10 ejecuciones), y luego `alta-confirmar` sale con 2 y `alta` devuelve `crear`, con un issue duplicado (B, sonda `probe2.py`) | T-04 | corregido en fix1 (`158e5c3`/`5d002d3`; verificado en el intento 2) | `skills/jira-sync/scripts/jira-flow.py:1768-1813` |
+| 3 | Minor | La op pide pasar solo las «claves cuyo resumen casa», cuando la decisión es que manda la label; si el issue se renombra en Jira, el agente lo descarta y duplica (A) | T-04 | corregido en fix1 (`158e5c3`/`5d002d3`; verificado en el intento 2) | `skills/jira-sync/scripts/jira-flow.py:1846`; `create-and-writeback.md:17` |
+| 4 | Minor | Se acepta `--sin-coincidencias` justo tras un timeout, aunque la búsqueda de Jira puede tardar en indexar; la referencia no lo advierte (B, no verificable sin red) | T-04 | corregido en fix1 (`158e5c3`/`5d002d3`; verificado en el intento 2) | `create-and-writeback.md:17` |
+| 5 | Minor | `plan` lee un estado corrupto como `{}` y lo reescribe sin escritura atómica, borrando intenciones e `issueKey` (defecto previo, adyacente) (B) | T-04 | corregido en fix1 (`158e5c3`/`5d002d3`; verificado en el intento 2) | `skills/jira-sync/scripts/jira-flow.py:1386-1397` |
+| 6 | Minor | La `etiqueta` guardada entra sin validar en la JQL y en las labels (solo con el manifiesto editado a mano) (B) | T-04 | corregido en fix1 (`158e5c3`/`5d002d3`; verificado en el intento 2) | `skills/jira-sync/scripts/jira-flow.py:1838,1842` |
+| 7 | Minor | `fase-1` y `fase-01` son unidades distintas para la misma fase: dos labels y dos issues (B) | T-04 | corregido en fix1 (`158e5c3`/`5d002d3`; verificado en el intento 2) | `skills/jira-sync/scripts/jira-flow.py:1725` |
+| 8 | Minor | Si el issue se borró en Jira, no hay salida: `existe` no tiene rama de «no existe» y `--sin-coincidencias` se rechaza (B) | T-04 | corregido en fix1 (`158e5c3`/`5d002d3`; verificado en el intento 2) | `skills/jira-sync/scripts/jira-flow.py:1829-1832` |
 | 9 | Minor | Nota del revisor: lanzó por error la suite completa con `-n 2` y paró su propio proceso a los 3 minutos; no dejó cambios (sin defecto del código) | T-04 | sin acción | — |
 
 ## Revisión de dos lentes — intento 2: Fase 4 (T-09) — verificación del fix1 (T-09)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: gaps (T-09)
+
+Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre el fix1 (`a346616`, `7bb4d94`, `272d536`). Filas 1, 2 y 5 del intento 1 ✓:
+- el test del filtro `startable()` cae con la mutación;
+- la documentación ES/EN dice lo que hace el lanzador;
+- `doctor.py` sigue el criterio del linter.
+
+Las filas 3 y 4 abren gaps. Los venv de uv (normal y `--relocatable`) siguen siendo candidatos. Resultado: 0 Critical, 2 Important, 1 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Un venv válido cuyo `home` es una carpeta de App Execution Alias (Python de Microsoft Store, `%LOCALAPPDATA%\Microsoft\WindowsApps\PythonSoftwareFoundation.Python.3.X_…`) se descarta como obsoleto: `statSync` da `EACCES` sobre los alias y el `catch` lo toma por «no hay intérprete». A esos usuarios no les queda ninguna vía, y la guardia del implementer deniega hasta un `Read` (`interpreter-missing`). Es una regresión respecto a `aba3f80` (B, sondas `aliashome.mjs` y `aliasguard.mjs`) | T-09 | pendiente (fix2 de T-09) | `hooks/run-hook.mjs:270,289` |
+| 2 | Important | La regex de `home` tarda un tiempo cuadrático y corre síncrona antes de que pueda dispararse ningún temporizador. Un `pyvenv.cfg` de 64 KiB bloquea unos 13 s por candidato y la guardia responde después del timeout del anfitrión (10 s), que deja pasar la escritura (ADR-023). El rol protegido puede escribir `.venv/pyvenv.cfg`. Un `home` UNC inalcanzable bloquearía igual con el `statSync` síncrono (C, sondas `redos.mjs` y `redosguard.mjs`: 29,8 s hasta el `deny`; CWE-1333 → CWE-636) | T-09 | pendiente (fix2 de T-09) | `hooks/run-hook.mjs:283,286` |
+| 3 | Minor | El control del plazo solo actúa desde el segundo intento (`tried &&`): con el plazo ya agotado, el primer candidato se lanza igual y muere al instante, y el mensaje dice «timed out» en lugar de «could not start before its deadline» (B) | T-09 | pendiente (fix2 de T-09) | `hooks/run-hook.mjs:511` |
 
 ## Revisión de dos lentes — intento 2: Fase 4 (T-04) — verificación del fix1 (T-04)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-04"],"hallazgos":[{"correccion":"3655492 y su GREEN","estado":"corregido","evidencia":"skills/jira-sync/references/config.md:18","gap":"config.md no documentaba primeraBusquedaVacia ni borrados","grado":"Minor","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"47f6dc5 y su GREEN","estado":"corregido","evidencia":"skills/jira-sync/scripts/jira-flow.py:1372","gap":"un manifiesto con BOM se trataba como corrupto en plan/confirmar","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"3655492 y su GREEN","estado":"corregido","evidencia":"skills/jira-sync/references/create-and-writeback.md:15","gap":"un 404 por falta de permiso se trataba como borrado","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-04"]}],"id":"R2:T-04","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-04":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"sin red ni superficie nueva; la redaccion y la etiqueta validada ya estan cubiertas por B"},"D":{"marcada":false,"motivo":"sin bucles de E/S nuevos de coste relevante"},"rango":"b22dcba..6f373ed"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | config.md no documentaba primeraBusquedaVacia ni borrados (A) | T-04 | corregido: 3655492 y su GREEN | skills/jira-sync/references/config.md:18 |
+| 2 | Minor | un manifiesto con BOM se trataba como corrupto en plan/confirmar (B) | T-04 | corregido: 47f6dc5 y su GREEN | skills/jira-sync/scripts/jira-flow.py:1372 |
+| 3 | Minor | un 404 por falta de permiso se trataba como borrado (B) | T-04 | corregido: 3655492 y su GREEN | skills/jira-sync/references/create-and-writeback.md:15 |
+
+Selección (`review-lens-select`, `b22dcba..6f373ed`): C no marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-04 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre el fix1 (`158e5c3`, `5d002d3`, `6f373ed`). Sin red.
+
+Filas 1-8 del intento 1 ✓, cada una con su test:
+- el `summary` y el `resumen` van redactados;
+- un cerrojo de bytes del sistema operativo pierde 0 intenciones de 10, sin bloqueos mutuos, y se libera si el proceso muere;
+- `reconfirmar` cuenta la espera en el propio script y no se puede saltar sin editar el manifiesto;
+- `--no-existe` nunca retira una clave equivocada;
+- `fase-01` se normaliza.
+
+El cambio de contrato de `plan` con un estado corrupto (exit 2) no viola «lo opcional degrada»: Jira solo deja de publicar, con diagnóstico, y el ledger sigue. La copia literal del lector sigue intacta e interop da 84 al día.
+
+Resultado: 0 Critical, 0 Important y 3 Minor, que corrigió el orquestador (RED `47f6dc5` y `3655492`, GREEN en el commit siguiente):
+- A1: `config.md` no documentaba `primeraBusquedaVacia` ni `borrados`;
+- B1: `plan` y `confirmar` leían el manifiesto con `utf-8` y la transacción con `utf-8-sig`, así que un manifiesto con BOM, como el que deja PowerShell 5.1 al repararlo a mano, se tomaba por corrupto;
+- B2: la referencia no avisaba de que Jira también da 404 sin permiso de lectura antes de `--no-existe`.
+
+Fuera de lente, anterior al fix1 y anotado: `plan` decide si un evento ya se publicó sin tener el cerrojo, así que dos `plan` simultáneos del mismo evento podrían publicar dos veces.
