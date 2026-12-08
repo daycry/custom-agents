@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Tests de ledger-lint.py (validación del ledger tasks.md). Ejecuta: python tests/test_ledger_lint.py"""
+import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -624,3 +626,96 @@ def test_umbral_tokens_rechaza_valores_no_positivos():
     for valor in ("0", "-1"):
         code, out = _run_args(doc(), "--umbral-bytes", valor)
         assert code == 2 and not out
+
+
+# ---------------------------------------------------------------------------------------------
+# T-14 (auditoria-astra): registro estructurado de revisión, recuentos en palabras, decisiones y
+# migración en seco. Las copias fijas de `tests/fixtures/ledger-copies/` sustituyen a los ledgers
+# reales (T-12): la migración se prueba sobre ellas, nunca sobre `docs/roadmap/`.
+COPIES = os.path.join(ROOT, "tests", "fixtures", "ledger-copies")
+
+
+def _run_cli(*args):
+    r = subprocess.run([sys.executable, SCRIPT, *args], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    return r.returncode, r.stdout
+
+
+def test_recuento_en_palabras_avisa_y_deja_la_tarea_indeterminada():
+    for cabecera in ("dos Important", "Important: 2", "2 Importantes", "varios Critical", "tres Critical"):
+        raw = doc() + f"""
+## Revisión de dos lentes — intento 1: Fase 1 (T-01) — {cabecera}
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+| 1 | Important | Missing check | T-01 | corregido | — |
+"""
+        code, out = run(raw)
+        assert code == 0 and "recuento de gaps sin filas legibles suficientes" in out, (cabecera, out)
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, "tasks.md")
+            open(p, "w", encoding="utf-8").write(raw)
+            code, out = _run_cli(p, "--decisiones")
+        decision = {d["tarea"]: d for d in json.loads(out)}["T-01"]
+        assert code == 0 and decision["resultado"] == "indeterminada", (cabecera, decision)
+        assert any("declara mas gaps" in m for m in decision["motivos"])
+
+
+def test_recuento_en_palabras_que_cuadra_no_avisa():
+    raw = doc() + """
+## Revisión de dos lentes — intento 1: Fase 1 (T-01) — un Important, cero Critical
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+| 1 | Important | Missing check | T-01 | corregido | — |
+"""
+    code, out = run(raw)
+    assert code == 0 and "recuento" not in out, out
+
+
+def test_registro_estructurado_invalido_avisa_con_su_linea():
+    raw = doc() + """
+## Revisión de dos lentes — intento 1: Fase 1 (T-01)
+
+**Veredicto del plugin**: limpio
+
+```revision-registro
+{"registro": "revision", "version": 2}
+```
+"""
+    code, out = run(raw)
+    linea = raw.splitlines().index("```revision-registro") + 1
+    assert code == 0 and f"línea {linea}: registro de revisión no válido" in out, out
+    with tempfile.TemporaryDirectory() as tmp:
+        p = os.path.join(tmp, "tasks.md")
+        open(p, "w", encoding="utf-8").write(raw)
+        code, out = _run_cli(p, "--decisiones")
+    decision = {d["tarea"]: d for d in json.loads(out)}["T-01"]
+    assert decision["resultado"] == "indeterminada" and "registro invalido" in decision["motivos"][0]
+
+
+def test_migracion_revisiones_en_seco_no_aprueba_sin_evidencia():
+    paths = sorted(os.path.join(COPIES, slug, "tasks.md") for slug in os.listdir(COPIES)
+                   if os.path.isfile(os.path.join(COPIES, slug, "tasks.md")))
+    before = {p: open(p, "rb").read() for p in paths}
+    code, out = _run_cli("--migracion-revisiones", *paths)
+    assert code == 0, out
+    assert "pasan a aprobadas sin evidencia: 0" in out
+    assert "indeterminada" in out          # hay trazas históricas incompletas, y quedan a la vista
+    assert all(open(p, "rb").read() == raw for p, raw in before.items())   # en seco: nada escrito
+
+
+def test_migracion_revisiones_cuenta_una_aprobacion_recuperada():
+    spec = importlib.util.spec_from_file_location("ll_t14", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    raw = doc() + """
+## Revisión de dos lentes — intento 1: Fase 1 (T-01) — sin gaps
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        p = os.path.join(tmp, "tasks.md")
+        open(p, "w", encoding="utf-8").write(raw)
+        mod.decision_revision = lambda *a, **k: {"resultado": "limpia", "pendientes": [], "motivos": [],
+                                                 "fuente": "prosa", "intento": 1}
+        mod.filas_pendientes_de_tarea = lambda secciones, tarea: (None, [])
+        assert hasattr(mod, "migracion_revisiones"), "falta migracion_revisiones (T-14)"
+        rows, gained = mod.migracion_revisiones([p])
+    assert {row["tarea"] for row in gained} == {"T-01", "T-02"}

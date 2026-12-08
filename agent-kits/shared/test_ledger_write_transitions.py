@@ -113,18 +113,22 @@ def test_transicion_brief_only_writes_on_explicit_dispatch(ledger):
     assert source(ledger).count("- **Estado**: en-progreso") == 1
 
 
-def test_transicion_reconcile_uses_latest_review_without_inventing_one(ledger):
-    ledger.write_text(BASE + """
+@pytest.mark.parametrize("correction, state", [("corregido en fix1", "completado"),
+                                               # T-14: a row still «pendiente» blocks writer, brief and
+                                               # Jira alike (union of the sections that cite the task)
+                                               ("pendiente", "borrador")])
+def test_transicion_reconcile_uses_latest_review_without_inventing_one(ledger, correction, state):
+    ledger.write_text(BASE + f"""
 ## Revisión de dos lentes — intento 1: Fase 1 (T-01) — 1 Important
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
-| 1 | Important | Missing check | T-01 | pendiente | — |
+| 1 | Important | Missing check | T-01 | {correction} | — |
 
 ## Revisión de dos lentes — intento 2: Fase 1 (T-01) — 0 Critical, 0 Important
 """, encoding="utf-8")
     result = writer(ledger, "reconcile", "--tasks", "T-01,T-02")
     assert result.returncode == 0, result.stdout + result.stderr
-    assert json.loads(result.stdout)["states"] == {"T-01": "completado", "T-02": "borrador"}
+    assert json.loads(result.stdout)["states"] == {"T-01": state, "T-02": "borrador"}
     assert source(ledger).count("## Revisión de dos lentes") == 2
 
 
@@ -544,15 +548,22 @@ def test_real_reclassified_counts(monkeypatch):
     jira = load_script(KIT.parents[1] / "skills/jira-sync/scripts/jira-flow.py")
     brief = load_script(KIT / "task-brief.py")
     monkeypatch.setattr(jira, "_cargar_ledger_lint", lambda: None)
-    for slug, tasks in (
-        ("windows-console", ["T-04"]),
-        ("plugin-audit-remediation", [f"T-{n:02}" for n in range(17, 22)]),
+    # T-14: the plugin-audit-remediation Phase 4 heading of attempt 3 declares 3 Important and its
+    # table keeps 2 (the third was reclassified without saying so): an incomplete trace is
+    # `indeterminada` and blocks a NEW approval; its tasks keep their state.
+    for slug, tasks, approvable in (
+        ("windows-console", ["T-04"], True),
+        ("plugin-audit-remediation", [f"T-{n:02}" for n in range(17, 22)], False),
     ):
         text = source(COPIES / slug / "tasks.md")
         sections = brief.secciones_revision(text)
         for task in tasks:
             assert not brief.filas_pendientes_de_tarea(sections, task)[1], (slug, task)
-            assert jira.evidencia_aprobado(text, [task], qa_verde=True)[0] is not None, (slug, task)
+            info, reason = jira.evidencia_aprobado(text, [task], qa_verde=True)
+            assert (info is not None) == approvable, (slug, task, reason)
+            assert approvable or "declara mas gaps que filas legibles" in reason
+            assert api(brief, "decision_revision")(sections, task)["resultado"] == (
+                "limpia" if approvable else "indeterminada")
             assert jira.evidencia_aprobado(text, [task], qa_verde=False)[0] is None
 
 
@@ -576,13 +587,17 @@ def test_counts_only_warn(ledger, heading, rows, warns):
     brief = load_script(KIT / "task-brief.py")
     jira = load_script(KIT.parents[1] / "skills/jira-sync/scripts/jira-flow.py")
     assert not brief.filas_pendientes_de_tarea(brief.secciones_revision(text), "T-02")[1]
-    assert jira.evidencia_aprobado(text, ["T-02"], qa_verde=True)[0] is not None
+    # T-14: a heading that declares more gaps than readable rows (or a section with no readable
+    # verdict) leaves the trace `indeterminada`: no new approval, no clean verdict.
+    approvable = not warns and bool(rows)
+    assert (jira.evidencia_aprobado(text, ["T-02"], qa_verde=True)[0] is not None) == approvable
     assert any(f"línea {header_line}:" in w and "recuento" in w for w in lint.lint(ledger)[1]) == warns
     blocked = ("Important", "pendiente") in rows
     result = writer(ledger, "verdict", "--tasks", "T-01,T-02", "--attempt", "1", "--result", "limpio")
-    assert (result.returncode != 0) == blocked, result.stdout + result.stderr
-    if blocked:
-        assert json.loads(result.stdout)["status"] == "blocking_gaps" and source(ledger) == text
+    assert (result.returncode != 0) == (blocked or warns), result.stdout + result.stderr
+    if blocked or warns:
+        status = "blocking_gaps" if blocked else "review_indeterminate"
+        assert json.loads(result.stdout)["status"] == status and source(ledger) == text
 
 
 @pytest.mark.parametrize("heading", ["2 Important", "dos Important", "2 Importantes", "Important: 2"])
@@ -595,7 +610,11 @@ def test_count_wording_preserves_rows(heading, correction, monkeypatch):
     text += review_table("T-01", correction)
     rows = brief.filas_pendientes_de_tarea(brief.secciones_revision(text), "T-01")[1]
     assert [row["num"] for row in rows] == (["1"] if correction == "pendiente" else [])
-    assert (jira.evidencia_aprobado(text, ["T-01"], qa_verde=True)[0] is None) == bool(rows)
+    # T-14: «dos Important», «2 Importantes» or «Important: 2» against one readable row no longer
+    # passes: the corrected row leaves the trace indeterminate, the pending one blocks it.
+    decision = api(brief, "decision_revision")(brief.secciones_revision(text), "T-01")["resultado"]
+    assert decision == ("con-hallazgos" if rows else "indeterminada")
+    assert jira.evidencia_aprobado(text, ["T-01"], qa_verde=True)[0] is None
 
 
 @pytest.mark.parametrize("later, warns", [
@@ -678,3 +697,226 @@ def test_ambiguous_alias(ledger, alias):
     line = len(text.rstrip().splitlines())
     assert any(f"línea {line}:" in w and "ambigu" in w and "T-01" in w and "T-1" in w
                for w in lint.lint(ledger, text=text)[1])
+
+
+# ---------------------------------------------------------------------------------------------
+# T-14 (auditoria-astra): registro estructurado de revisión y lector único de la decisión.
+
+def api(module, name):
+    """La API de T-14 existe (un RED que falla por assert, no por AttributeError)."""
+    assert hasattr(module, name), f"falta {name} (T-14)"
+    return getattr(module, name)
+
+
+def registro_entrada(tmp_path, hallazgos=(), **lentes):
+    data = {"lentes": {"A": "sin-hallazgos", "B": "sin-hallazgos", "C": "no-aplica", "D": "no-aplica",
+                       **lentes}, "hallazgos": list(hallazgos)}
+    path = tmp_path / f"registro-{len(list(tmp_path.iterdir()))}.json"
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return str(path)
+
+
+def hallazgo(grado="Important", tareas=("T-02",), estado="pendiente", origen=("B",), **extra):
+    return {"grado": grado, "tareas": list(tareas), "estado": estado, "origen": list(origen),
+            "gap": "falta validar `a|b`", "evidencia": "x.py:3", **extra}
+
+
+def decisiones_de_todos(ledger, task, monkeypatch, sin_kit=False):
+    """(lint, brief con gaps, Jira aprueba, writer reconcile en seco) sobre el MISMO ledger."""
+    text = source(ledger)
+    lint = load_script(KIT / "ledger-lint.py")
+    jira = load_script(KIT.parents[1] / "skills/jira-sync/scripts/jira-flow.py")
+    if sin_kit:
+        monkeypatch.setattr(jira, "_cargar_ledger_lint", lambda: None)
+    spec = importlib.util.spec_from_file_location("tb_t14", KIT / "task-brief.py")
+    brief = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(brief)
+    decision = api(lint, "decision_revision")(lint.secciones_revision(text), task)
+    info, _razon = jira.evidencia_aprobado(text, [task], qa_verde=True)
+    return decision["resultado"], bool(brief._gaps_pendientes_de_tarea(text, task)), info is not None
+
+
+@pytest.mark.parametrize("summary", ["Fixture sin gaps", "Fixture — 0 Critical, 0 Important",
+                                     "Fixture — 3 Important, dos Critical", "Fixture — varios Important"])
+def test_registro_estructurado_decide_sin_leer_la_cabecera(ledger, tmp_path, monkeypatch, summary):
+    tasks = ("--tasks", "T-01,T-02", "--attempt", "1")
+    assert writer(ledger, "review", *tasks, "--summary", summary).returncode == 0
+    entrada = registro_entrada(tmp_path, [hallazgo()], B="hallazgos")
+    result = writer(ledger, "record", *tasks, "--input", entrada)
+    assert result.returncode == 0, result.stdout + result.stderr
+    text = source(ledger)
+    assert "```revision-registro" in text
+    assert "| 1 | Important | falta validar `a|b` (B) | T-02 | pendiente | x.py:3 |" in text
+    assert "Resultado: 0 Critical, 1 Important, 0 Minor. Por tarea: T-01 limpia, T-02 con hallazgos." in text
+    assert json.loads(writer(ledger, "record", *tasks, "--input", entrada).stdout)["changed"] is False
+    for sin_kit in (False, True):
+        assert decisiones_de_todos(ledger, "T-02", monkeypatch, sin_kit) == ("con-hallazgos", True, False)
+        assert decisiones_de_todos(ledger, "T-01", monkeypatch, sin_kit) == ("indeterminada", False, False)
+    failed = writer(ledger, "verdict", *tasks, "--result", "limpio")
+    assert json.loads(failed.stdout)["status"] == "blocking_gaps"
+    wrong = writer(ledger, "verdict", *tasks, "--result", "gaps", "--gap-tasks", "T-01")
+    assert json.loads(wrong.stdout)["status"] == "invalid_gap_tasks"
+    assert writer(ledger, "verdict", *tasks, "--result", "gaps").returncode == 0
+    assert "- **Estado**: en-progreso" in source(ledger).split("### T-02")[1]
+    for sin_kit in (False, True):
+        assert decisiones_de_todos(ledger, "T-01", monkeypatch, sin_kit) == ("limpia", False, True)
+        assert decisiones_de_todos(ledger, "T-02", monkeypatch, sin_kit) == ("con-hallazgos", True, False)
+    after = writer(ledger, "record", *tasks, "--input", entrada)
+    assert json.loads(after.stdout)["status"] == "record_after_verdict"
+    lint = load_script(KIT / "ledger-lint.py")
+    assert not any("recuento" in w or "registro" in w for w in lint.lint(ledger)[1])
+
+
+def test_registro_estructurado_rerecord_replaces_region_and_lint_sees_hand_edits(ledger, tmp_path):
+    tasks = ("--tasks", "T-01,T-02", "--attempt", "1")
+    assert writer(ledger, "review", *tasks, "--summary", "Fixture").returncode == 0
+    first = registro_entrada(tmp_path, [hallazgo()], B="hallazgos")
+    assert writer(ledger, "record", *tasks, "--input", first).returncode == 0
+    assert writer(ledger, "record", *tasks, "--input", registro_entrada(tmp_path)).returncode == 0
+    text = source(ledger)
+    assert text.count("```revision-registro") == 1 and "| 1 |" not in text
+    assert "Por tarea: T-01 limpia, T-02 limpia." in text
+    lint = load_script(KIT / "ledger-lint.py")
+    assert not any("registro" in w for w in lint.lint(ledger)[1])
+    ledger.write_text(text.replace("T-02 limpia.", "T-02 limpia, revisada."), encoding="utf-8")
+    assert any("no coinciden con el registro" in w for w in lint.lint(ledger)[1])
+
+
+@pytest.mark.parametrize("lentes, hallazgos, resultado, motivo", [
+    ({"B": "hallazgos"}, [hallazgo()], {"T-01": "limpia", "T-02": "limpia"}, "resultado"),
+    ({"A": "no-aplica"}, [], None, "lentes"),
+    ({"B": "hallazgos"}, [hallazgo(estado="corregido")], None, "revision posterior"),
+    ({}, [hallazgo()], None, "no declara hallazgos"),
+    ({"B": "hallazgos"}, [hallazgo(tareas=("T-09",))], None, "tareas"),
+])
+def test_registro_estructurado_rechaza_un_registro_incoherente(ledger, tmp_path, lentes, hallazgos, resultado, motivo):
+    tasks = ("--tasks", "T-01,T-02", "--attempt", "1")
+    assert writer(ledger, "review", *tasks, "--summary", "Fixture").returncode == 0
+    before = ledger.read_bytes()
+    data = {"lentes": {"A": "sin-hallazgos", "B": "sin-hallazgos", "C": "no-aplica", "D": "no-aplica", **lentes},
+            "hallazgos": hallazgos}
+    if resultado:
+        data["resultado"] = resultado
+    path = tmp_path / "malo.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    result = writer(ledger, "record", *tasks, "--input", str(path))
+    assert result.returncode == 1, result.stdout + result.stderr
+    row = json.loads(result.stdout)
+    assert (result.returncode, row["status"]) == (1, "invalid_record") and motivo in row["message"], row
+    assert ledger.read_bytes() == before
+
+
+def test_indeterminada_por_lente_fallida_y_se_despeja_con_revision_posterior(ledger, tmp_path):
+    ledger.write_text(source(ledger).replace("- [ ] Pending.", "- [x] Pending."), encoding="utf-8")
+    first = ("--tasks", "T-01,T-02", "--attempt", "1")
+    assert writer(ledger, "review", *first, "--summary", "Fixture").returncode == 0
+    assert writer(ledger, "record", *first, "--input", registro_entrada(tmp_path, B="fallida")).returncode == 0
+    assert "Por tarea: T-01 indeterminada, T-02 indeterminada." in source(ledger)
+    refused = writer(ledger, "verdict", *first, "--result", "limpio")
+    assert json.loads(refused.stdout)["status"] == "review_indeterminate"
+    assert writer(ledger, "verdict", *first, "--result", "gaps", "--gap-tasks", "T-01,T-02").returncode == 0
+    second = ("--tasks", "T-01,T-02", "--attempt", "2")
+    assert writer(ledger, "review", *second, "--summary", "Fixture").returncode == 0
+    assert writer(ledger, "record", *second, "--input", registro_entrada(tmp_path)).returncode == 0
+    clean = writer(ledger, "verdict", *second, "--result", "limpio")
+    assert clean.returncode == 0, clean.stdout
+    assert source(ledger).count("- **Estado**: completado") == 2
+
+
+HISTORICA = """
+## Revisión de dos lentes — intento 1: Fase 1 (T-01) — {cabecera}
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | {grado} | Missing check | T-01 | {correccion} | a.py:1 |
+"""
+CERRADA = (BASE.replace("- **Estado**: borrador", "- **Estado**: completado", 1)
+           .replace("| Fase 1 — Fixture | 0 |", "| Fase 1 — Fixture | 1 |")
+           .replace("| **TOTAL** | **0** | **2** | **0.0%** |", "| **TOTAL** | **1** | **2** | **50.0%** |"))
+
+
+@pytest.mark.parametrize("cabecera, grado, correccion", [
+    ("2 Important", "Important", "corregido"),                 # tabla parcial
+    ("dos Important", "Important", "corregido"),               # recuento en palabras
+    ("varios Critical", "Critical", "corregido"),              # cuantificador sin número
+    ("1 Important", "Minor (Important)", "deuda aceptada"),    # grado ambiguo
+    ("1 Important", "Important", "corregido en fix2"),         # fix sin revisión posterior
+])
+def test_indeterminada_historica_no_cambia_estado_y_se_despeja(ledger, monkeypatch, cabecera, grado, correccion):
+    ledger.write_text(CERRADA + HISTORICA.format(cabecera=cabecera, grado=grado, correccion=correccion),
+                      encoding="utf-8")
+    before = source(ledger)
+    for sin_kit in (False, True):
+        resultado, _gaps, aprobado = decisiones_de_todos(ledger, "T-01", monkeypatch, sin_kit)
+        assert resultado in ("indeterminada", "con-hallazgos") and not aprobado
+    assert writer(ledger, "reconcile", "--tasks", "T-01").returncode == 0
+    assert source(ledger) == before                              # el estado existente no cambia
+    lint = load_script(KIT / "ledger-lint.py")
+    assert not lint.lint(ledger)[0]
+    ledger.write_text(before + "\n## Revisión de dos lentes — intento 2: Fase 1 (T-01) — 0 Critical, 0 Important\n",
+                      encoding="utf-8")
+    assert decisiones_de_todos(ledger, "T-01", monkeypatch) == ("limpia", False, True)
+
+
+@pytest.mark.parametrize("grado, esperado", [
+    ("Important → Minor", ("minor", "important")),
+    ("~~Critical~~ Minor", ("minor", "critical")),
+    ("Minor (reclasificado desde Important)", ("minor", "important")),
+    ("Minor → Important", ("important", "minor")),
+    ("**Important**", ("important", None)),
+    ("Minor (D)", ("minor", None)),
+    ("Minor (Important)", (None, None)),
+    ("T-08", (None, None)),
+])
+def test_reclasificada_grado_efectivo(grado, esperado):
+    lint = load_script(KIT / "ledger-lint.py")
+    assert api(lint, "grado_de_celda")(grado) == esperado
+
+
+@pytest.mark.parametrize("grado, resultado", [
+    ("Important → Minor", "limpia"),                    # reclasificada hacia abajo: no bloquea
+    ("Minor (reclasificado desde Important)", "limpia"),
+    ("Minor → Important", "con-hallazgos"),             # hacia arriba: bloquea (antes pasaba)
+])
+def test_reclasificada_cuenta_en_la_cabecera_y_decide_por_su_grado(ledger, monkeypatch, grado, resultado):
+    ledger.write_text(BASE + HISTORICA.format(cabecera="1 Important", grado=grado, correccion="pendiente"),
+                      encoding="utf-8")
+    lint = load_script(KIT / "ledger-lint.py")
+    assert not any("recuento" in w for w in lint.lint(ledger)[1])
+    assert decisiones_de_todos(ledger, "T-01", monkeypatch)[0] == resultado
+
+
+def test_registro_estructurado_supera_lo_anterior_y_suma_un_critical_cruzado(ledger, tmp_path, monkeypatch):
+    ledger.write_text(BASE + HISTORICA.format(cabecera="1 Important", grado="Important", correccion="pendiente"),
+                      encoding="utf-8")
+    assert decisiones_de_todos(ledger, "T-01", monkeypatch) == ("con-hallazgos", True, False)
+    tasks = ("--tasks", "T-01", "--attempt", "2")
+    assert writer(ledger, "review", *tasks, "--summary", "Fase 1").returncode == 0
+    assert writer(ledger, "record", *tasks, "--input", registro_entrada(tmp_path)).returncode == 0
+    assert writer(ledger, "verdict", *tasks, "--result", "gaps", "--gap-tasks", "T-01").returncode == 1
+    assert writer(ledger, "verdict", *tasks, "--result", "limpio").returncode == 0
+    assert decisiones_de_todos(ledger, "T-01", monkeypatch) == ("limpia", False, True)
+    ledger.write_text(source(ledger) + "\n## Revisión de dos lentes — intento 1: Fase 2 (T-02) — 1 Critical\n"
+                      + review_table("T-02/T-01", "pendiente").replace("| Important |", "| Critical |"),
+                      encoding="utf-8")
+    for sin_kit in (False, True):
+        assert decisiones_de_todos(ledger, "T-01", monkeypatch, sin_kit) == ("con-hallazgos", True, False)
+
+
+def test_indeterminada_se_despeja_con_puntero_archivado_de_intento_mayor():
+    lint = load_script(KIT / "ledger-lint.py")
+    sections = lint.secciones_revision(BASE + HISTORICA.format(cabecera="2 Important", grado="Important",
+                                                                correccion="corregido"))
+    assert api(lint, "decision_revision")(sections, "T-01")["resultado"] == "indeterminada"
+    older = {"T-01": {"veredicto": "aprobado", "intento": 1}}
+    assert lint.decision_revision(sections, "T-01", older)["resultado"] == "indeterminada"
+    newer = {"T-01": {"veredicto": "aprobado", "intento": 2}}
+    decision = lint.decision_revision(sections, "T-01", newer)
+    assert (decision["resultado"], decision["fuente"], decision["intento"]) == ("limpia", "archivo", 2)
+
+
+def test_indeterminada_por_fila_partida():
+    text = BASE + HISTORICA.format(cabecera="1 Important", grado="Important", correccion="corregido")
+    text = text.replace("| a.py:1 |", "\n| a.py:1 |")
+    lint = load_script(KIT / "ledger-lint.py")
+    assert api(lint, "decision_revision")(lint.secciones_revision(text), "T-01")["resultado"] == "indeterminada"

@@ -1449,3 +1449,66 @@ def test_split_fila_md_respeta_pipes_dentro_de_backticks():
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+# ---------------------------------------------------------------- T-14 (auditoria-astra)
+# Registro estructurado de revisión y lector único: `aprobado` decide igual con y sin el kit.
+
+def _ledger_lint_del_kit():
+    ruta = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "agent-kits", "shared",
+                        "ledger-lint.py")
+    spec = importlib.util.spec_from_file_location("ledger_lint_t14", ruta)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    assert hasattr(m, "render_registro"), "falta render_registro (T-14)"
+    return m
+
+
+def _ledger_con_registro(cabecera_prosa):
+    ll = _ledger_lint_del_kit()
+    registro = {"registro": "revision", "version": 1, "id": "R1:T-01,T-02", "intento": 1,
+                "alcance": ["T-01", "T-02"],
+                "lentes": {"A": "sin-hallazgos", "B": "hallazgos", "C": "no-aplica", "D": "no-aplica"},
+                "hallazgos": [{"id": "H1", "grado": "Important", "reclasificado_desde": None, "origen": ["B"],
+                               "tareas": ["T-02"], "estado": "pendiente", "gap": "El README no explica el 503",
+                               "correccion": "", "evidencia": "README.md:4"}],
+                "resultado": {"T-01": "limpia", "T-02": "con-hallazgos"}}
+    return (LEDGER.split("## Revisión de dos lentes")[0]
+            + f"## Revisión de dos lentes — intento 1: {cabecera_prosa} (T-01, T-02)\n\n"
+            + "**Veredicto del plugin**: gaps (T-02)\n\n" + ll.render_registro(registro))
+
+
+@pytest.mark.parametrize("cabecera_prosa", ["sin gaps", "0 Critical, 0 Important", "dos Critical"])
+def test_aprobado_registro_estructurado_decide_por_el_json_con_y_sin_kit(tmp_path, monkeypatch, cabecera_prosa):
+    texto = _ledger_con_registro(cabecera_prosa)
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "jira.json").write_text('{"enabled": true}', encoding="utf-8")
+    p = tmp_path / "tasks.md"
+    p.write_text(texto, encoding="utf-8")
+    base = ("--ledger", str(p), "--event", "aprobado", "--actor", "orquestador", "--qa-verde")
+    assert [o["tipo"] for o in _plan_json(*base, "--task", "T-01")["ops"]] == ["etiqueta", "transicion", "comentario"]
+    code, out, err = _run(*base, "--task", "T-02", "--json")
+    assert code == 2 and "El README no explica el 503" in json.loads(out)["error"][0]
+    sin_kit = _mod()
+    monkeypatch.setattr(sin_kit, "_cargar_ledger_lint", lambda: None)
+    assert sin_kit.evidencia_aprobado(texto, ["T-01"], qa_verde=True)[0] is not None
+    assert sin_kit.evidencia_aprobado(texto, ["T-02"], qa_verde=True)[0] is None
+
+
+@pytest.mark.parametrize("cabecera", ["tres Important", "3 Important", "Important: 3", "varios Important"])
+def test_aprobado_indeterminada_por_recuento_en_palabras_y_se_despeja(ledger, tmp_path, monkeypatch, cabecera):
+    incompleto = LEDGER.replace("(0 Critical, 2 Important, 1 Minor)", f"(0 Critical, {cabecera}, 1 Minor)")
+    sin_cierre = incompleto.split("## Revisión de dos lentes — intento 2")[0]
+    p = tmp_path / "tasks.md"
+    p.write_text(sin_cierre, encoding="utf-8")
+    code, out, err = _run("--ledger", str(p), "--event", "aprobado", "--actor", "orquestador",
+                          "--task", "T-01", "--qa-verde")
+    assert code == 2 and "la traza de revisión no permite aprobar" in err and "indeterminada" in err
+    sin_kit = _mod()
+    monkeypatch.setattr(sin_kit, "_cargar_ledger_lint", lambda: None)
+    assert sin_kit.evidencia_aprobado(sin_cierre, ["T-01"], qa_verde=True)[0] is None
+    p.write_text(incompleto, encoding="utf-8")            # la revisión posterior completa la despeja
+    plan = _plan_json("--ledger", str(p), "--event", "aprobado", "--actor", "orquestador", "--task", "T-01",
+                      "--qa-verde")
+    assert [o["tipo"] for o in plan["ops"]] == ["etiqueta", "transicion", "comentario"]
+    assert sin_kit.evidencia_aprobado(incompleto, ["T-01"], qa_verde=True)[0] is not None

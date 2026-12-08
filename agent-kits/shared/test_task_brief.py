@@ -2230,3 +2230,28 @@ def test_kit_suelto_sin_ledger_lint_genera_el_brief(tmp_path):
     assert r.returncode == 0, r.stderr
     assert "Traceback" not in r.stderr and "ledger-lint.py no disponible" in r.stderr
     assert "T-01" in r.stdout
+
+
+# ------------------------------------------------------------------ T-14 (auditoria-astra)
+
+def test_registro_estructurado_el_brief_reinyecta_solo_lo_vigente():
+    """El brief toma los gaps del lector único: un registro posterior que cubre la tarea supera la
+    fila pendiente anterior, y sus hallazgos pendientes se inyectan desde el JSON, no de la tabla."""
+    ll = tb._ledger_lint_mod()
+    assert hasattr(ll, "render_registro"), "falta render_registro (T-14)"
+    anterior = ("\n## Revisión de dos lentes — intento 1: Fase 1 (T-01) — 1 Important\n\n"
+                "| # | Grado | Gap | Tarea | Corrección | Evidencia |\n|---|---|---|---|---|---|\n"
+                "| 1 | Important | Gap viejo | T-01 | pendiente | a.py:1 |\n")
+    assert tb._gaps_pendientes_de_tarea(TASKS + anterior, "T-01")["filas"][0]["gap"] == "Gap viejo"
+    registro = {"registro": "revision", "version": 1, "id": "R2:T-01", "intento": 2, "alcance": ["T-01"],
+                "lentes": {"A": "hallazgos", "B": "sin-hallazgos", "C": "no-aplica", "D": "no-aplica"},
+                "hallazgos": [{"id": "H1", "grado": "Minor", "reclasificado_desde": "Important", "origen": ["A"],
+                               "tareas": ["T-01"], "estado": "pendiente", "gap": "Gap nuevo",
+                               "correccion": "", "evidencia": "b.py:2"}],
+                "resultado": {"T-01": "limpia"}}
+    texto = (TASKS + anterior + "\n## Revisión de dos lentes — intento 2: Fase 1 (T-01)\n\n"
+             "**Veredicto del plugin**: limpio\n\n" + ll.render_registro(registro))
+    texto = texto.replace("| 1 | Minor (reclasificado desde Important) | Gap nuevo (A)",
+                          "| 1 | Minor (reclasificado desde Important) | Texto editado a mano (A)")
+    gaps = tb._gaps_pendientes_de_tarea(texto, "T-01")
+    assert gaps["intento"] == 2 and [f["gap"] for f in gaps["filas"]] == ["Gap nuevo"]
