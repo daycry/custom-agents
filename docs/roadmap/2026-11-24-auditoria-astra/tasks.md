@@ -702,14 +702,14 @@ RED: `tests/test_lint_plugin.py -k grupo_hooks` falló con AssertionError: `('ob
 
 - **Descripción**: Si Jira crea el issue de `T-01` pero se pierde la respuesta antes de guardar `issueKey` en el manifiesto, al reanudar el procedimiento vuelve a crearlo. Ni `jira-flow.py` ni `create-and-writeback.md:14-16` registran la intención antes de crear ni reconcilian por JQL: el alta es prosa de la skill, no del script. Hay que persistir la intención antes del envío con una identidad buscable (label + resumen) y reconciliar por JQL antes de repetir el alta.
 - **Changelog**: Reanudar tras un corte ya no duplica issues en Jira: se reconcilian las altas inciertas antes de crear.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 0.98h · real —
+- **Tiempo IA (ejec.)**: est. 0.98h · real 0.41h (medido: 62k tok de salida, 154k de caché creada, 3,66 €, clave `2026-11-24-auditoria-astra/T-04`, 11 min de reloj; 4 transcripts, 3 de subagente: puede incluir el implementer paralelo de T-09)
 - **Supervisión**: est. 0.24h (≈25 % IA) · real —
 - **Previsión IA**: 500k in / 75k out tok · 3.22 €
 - **Dependencias**: T-12
 - **Tipo**: backend
-- **Archivos**: `skills/jira-sync/SKILL.md`, `skills/jira-sync/references/create-and-writeback.md` (líneas 14-16), `skills/jira-sync/scripts/jira-flow.py`, `skills/jira-sync/scripts/test_jira_flow.py`, `tests/test_jira_flow_plan_honours_opt_in_roots_and_redacts_secrets.py`, `docs/CUSTOMIZATION.md`
+- **Archivos**: `skills/jira-sync/SKILL.md`, `skills/jira-sync/references/create-and-writeback.md` (líneas 14-16), `skills/jira-sync/scripts/jira-flow.py`, `skills/jira-sync/scripts/test_jira_flow.py`, `tests/test_jira_flow_plan_honours_opt_in_roots_and_redacts_secrets.py`, `docs/CUSTOMIZATION.md`, `skills/jira-sync/references/config.md` (añadido al implementar: documenta el campo `tasks[<unidad>].alta` del manifiesto)
 - **Runtimes**: `jira-flow.py` y la skill son idénticos en los tres runtimes (los conectores los pone cada runtime; el script no llama a red). Skill tocada: puertas de runtimes y de tokens.
 - **Verificación**:
   - `python -m pytest -q skills/jira-sync/scripts/test_jira_flow.py -k "intencion_pendiente or reconciliar_alta"` → `passed` (rojo antes: un manifiesto con alta incierta genera un segundo `create`)
@@ -718,19 +718,28 @@ RED: `tests/test_lint_plugin.py -k grupo_hooks` falló con AssertionError: `('ob
 
 **Criterios de aceptación**
 
-- [ ] Antes de cada alta el manifiesto registra una intención pendiente con una identidad buscable (label + resumen estable).
-- [ ] Una tarea con intención pendiente y sin `issueKey` se reconcilia por JQL (label + resumen) antes de crear; si existe, se adopta la clave; si hay varias, se pide decisión.
-- [ ] El flujo sin interrupciones no cambia (idempotencia ya existente intacta) y sigue siendo opt-in de `.claude/jira.json`.
-- [ ] `SKILL.md` se mantiene ≤ 200 líneas; el detalle vive en `references/`.
+- [x] Antes de cada alta el manifiesto registra una intención pendiente con una identidad buscable (label + resumen estable).
+- [x] Una tarea con intención pendiente y sin `issueKey` se reconcilia por JQL (label + resumen) antes de crear; si existe, se adopta la clave; si hay varias, se pide decisión.
+- [x] El flujo sin interrupciones no cambia (idempotencia ya existente intacta) y sigue siendo opt-in de `.claude/jira.json`.
+- [x] `SKILL.md` se mantiene ≤ 200 líneas; el detalle vive en `references/`.
 
 **Subtareas**
 
-- [ ] RED: manifiesto con intención pendiente y sin clave
-- [ ] Campo de intención y label en `jira-flow.py`
-- [ ] Procedimiento de reconciliación en `create-and-writeback.md`
-- [ ] Pruebas con respuesta perdida simulada
+- [x] RED: manifiesto con intención pendiente y sin clave
+- [x] Campo de intención y label en `jira-flow.py`
+- [x] Procedimiento de reconciliación en `create-and-writeback.md`
+- [x] Pruebas con respuesta perdida simulada
+
+- **Evidencia** (RED `787be81`, GREEN `406d7e7`, 2026-12-08, salida real de la `Verificación`):
+  - `python -m pytest -q skills/jira-sync/scripts/test_jira_flow.py -k "intencion_pendiente or reconciliar_alta"` → `7 passed, 87 deselected in 5.93s` (rojo en `787be81`: 13 failed por assert, `exit 2` sin subcomando `alta`).
+  - `python -m pytest -q -n 2 skills/jira-sync/scripts/test_jira_flow.py tests/test_jira_flow_plan_honours_opt_in_roots_and_redacts_secrets.py` → `98 passed in 37.36s` (los 13 de alta incluidos; el flujo `plan`/`confirmar` intacto).
+  - Puertas: `export-interop.py --check` → `84 ficheros al día`, exit 0 (la skill viaja sin traducir); `test_context_footprint.py` + `test_source_snapshot.py` + `tests/test_skill_size.py` → `83 passed, 1 skipped`; `SKILL.md` 179 líneas; `tests/test_copias_declaradas.py` + `tests/test_ledger_single_parser.py` verdes (copias de `ledger-lint` sin tocar; el uso de `alta` va en el comentario de su sección y no en el docstring, cuyo rango declara `imports_de_cabecera`); `lint_plugin.py` → 0 errores · 16 avisos.
+  - Decisión: la JQL busca solo por la label `ca-alta-<sha256(carpeta|unidad)[:12]>` (exacta y estable aunque cambie el título); el resumen se guarda en la intención y viaja en la op `buscar` para contrastar las coincidencias. Estado ilegible o intención no escribible → exit 2 sin op `crear` (fail-closed, a diferencia de `plan`, que degrada). `docs/CUSTOMIZATION.md` y `docs/guides/atlassian.md` (W-09, timeout de la cuarta tarjeta) ya describen la reconciliación: sin cambios.
 
 **Notas**: Grado reajustado: Minor (auditoría: Important). El antiguo test de auditoría de Jira pasó a llamarse `tests/test_jira_flow_plan_honours_opt_in_roots_and_redacts_secrets.py` (plugin-audit-2 T-45, `17482c3`).
+
+
+RED: `skills/jira-sync/scripts/test_jira_flow.py -k 'alta or intencion_pendiente or reconciliar_alta' (13 tests, commit 787be81)` falló con AssertionError: exit 2 (jira-flow.py no tenia alta/alta-confirmar: una alta incierta se volvia a crear) · 2026-12-08.
 
 ### T-11 — usage-meter: atribución de tokens por sesión en tareas simultáneas (hallazgo 9)
 
