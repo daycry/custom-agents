@@ -50,8 +50,8 @@ changelog: Fixed
 | Fase 2 — Alcance y rendimiento de la consola | 2 | 2 | 100.0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
 | Fase 3 — Pérdida de datos y privacidad | 2 | 2 | 100.0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
 | Fase 4 — Idempotencia, publicación y resto de Minor | 5 | 5 | 100.0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
-| Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
-| **TOTAL** | **13** | **14** | **92.9%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
+| Fase 5 — Resolución de kits | 1 | 1 | 100.0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
+| **TOTAL** | **14** | **14** | **100.0%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
 > Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
 
@@ -854,7 +854,7 @@ RED: `agent-kits/shared/test_usage_meter_runtimes.py (fix1, commit 39d6c70)` fal
 
 ## Fase 5 — Resolución de kits
 
-**Estado**: en-revision · **Estimado**: 12h · **Real**: — · **Coste est.**: 608.83 € · **Tokens est.**: 1600k
+**Estado**: completado · **Estimado**: 12h · **Real**: — · **Coste est.**: 608.83 € · **Tokens est.**: 1600k
 
 RED: `agent-kits/shared/test_usage_meter_runtimes.py -k "una_sola_orden or otra_clave_seguido"` falló con 4 AssertionError en e5873c3 · 2026-12-08 (fix2 del orquestador, revisión intento 2, gap B1; GREEN en el commit siguiente: 237 passed con egress).
 
@@ -862,7 +862,8 @@ RED: `agent-kits/shared/test_usage_meter_runtimes.py -k "una_sola_orden or otra_
 
 - **Descripción**: `quick-implement` propaga `SHAREDKIT` al subagente pero su propia receta (`skills/quick-implement/SKILL.md:21`) resuelve `CLAUDE_PLUGIN_ROOT` → `$PWD` → `find`, sin `SHAREDKIT`: con el bundle en un directorio personalizado y sin `CLAUDE_PLUGIN_ROOT` declara instalación parcial y detiene el ciclo. El problema es sistémico: solo los agentes llevan `case "$SHAREDKIT"`; **33 recetas** resuelven sin él (inventario del 2026-12-08): 9 comandos (`dev-cycle`, `doctor`, `pm-backlog`, `pm-cycle`, `retro`, `roadmap-brief`, `roadmap-status`, `setup`, `work-resume`), 20 skills o referencias (`adversarial-review`, `api-contract`, `changelog-sync`, `code-health`, `debug-root-cause`, `dependency-upgrade`, `knowledge-services`, `quick-implement`, `roadmap-dashboard`, `tdd`, `to-pdf`, `unit-tests`, tres referencias de `confluence-publish`, cuatro de `jira-sync` y una de `project-extensions`) y 4 ficheros de `agent-kits/` (`agent-kits/dev-cycle/references/phase3-subagents.md`, `agent-kits/evaluator/references/code-health.md`, `agent-kits/shared/README.md`, `agent-kits/shared/knowledge-check-governed.md`). Hay que fijar un preámbulo único `CLAUDE_PLUGIN_ROOT` → `SHAREDKIT` → `find` en las raíces, aplicarlo a todas y vigilarlo con un test.
 - **Changelog**: Las recetas del plugin resuelven sus kits desde `SHAREDKIT` cuando está definido, sin declarar una instalación parcial.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 12h · real —
 - **Tiempo IA (ejec.)**: est. 2.74h · real 0.50h (medido: 80k tok de salida, 185k de caché creada, 16,4M de caché leída, 5,34 €, clave `2026-11-24-auditoria-astra/T-10`, 32 min de reloj; atribución `agente`, cobertura completa)
 - **Supervisión**: est. 0.69h (≈25 % IA) · real —
@@ -911,6 +912,8 @@ RED: `python -m pytest -q tests/test_plugin_root_resolution.py -k "sharedkit or 
 - [x] Regenerar `interop/` y medir tokens
 
 **Notas**: Grado reajustado: Minor (sistémico). Va al final porque toca 9 comandos y 20 skills que otras tareas también editan (`adversarial-review`, `jira-sync`, `knowledge-services`). Patrón a reflejar: el `case "$SHAREDKIT"` de los agentes (p. ej. `agents/planner.md`). Inventario de 2026-12-08 con `git grep -lE 'maxdepth [0-9]+ -path'` sin `case "$SHAREDKIT"`; antes se estimaban 17. Si el revisor lo pide, se parte por comandos / skills.
+
+RED: `tests/test_recipe_once.py` falló con 2 AssertionError en 7081377 · 2026-12-08 (fix1 del orquestador, revisión intento 1, gaps A1 y B1; GREEN en 9c9620f: 217 passed en las puertas).
 
 ## Revisión de dos lentes — intento 1: Fase 0 (T-12) — tests desacoplados de los ledgers reales (T-12)
 
@@ -1478,3 +1481,35 @@ Resultado: 0 Critical, 0 Important y 3 Minor de la Lente B:
 - **2 y 3, deuda aceptada** (criterio de cierre del usuario, 2026-11-20):
   - en Codex, `_relevo` toma por relevo un hilo hijo y su padre, lo que da un falso aviso y `parcial` aunque se cuenta el árbol correcto;
   - en Codex, la regla de subagentes solapados de la fila 1 aún no se aplica (`completa` con dos hijos solapados). No es verificable contra Codex real.
+
+## Revisión de dos lentes — intento 1: Fase 5 (T-10) — resolución de kits: un único preámbulo que respeta SHAREDKIT (T-10)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-10"],"hallazgos":[{"correccion":"7081377 y 9c9620f","estado":"corregido","evidencia":"agent-kits/shared/kit-resolution.md","gap":"kit-resolution.md no recogia la prohibicion de rutas fijas","grado":"Minor","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-10"]},{"correccion":"7081377 y 9c9620f","estado":"corregido","evidencia":"skills/confluence-publish/references/publish-and-sync.md","gap":"el staging de confluence-publish con $SCOPE vacio en otra llamada salia en silencio","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-10"]}],"id":"R1:T-10","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-10":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"review-lens-select.py: sin rutas ni lineas sensibles (receta en prosa)"},"D":{"marcada":false,"motivo":"review-lens-select.py: sin rutas ni patrones de rendimiento"},"rango":"b22dcba..8262789"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | kit-resolution.md no recogia la prohibicion de rutas fijas (A) | T-10 | corregido: 7081377 y 9c9620f | agent-kits/shared/kit-resolution.md |
+| 2 | Minor | el staging de confluence-publish con $SCOPE vacio en otra llamada salia en silencio (B) | T-10 | corregido: 7081377 y 9c9620f | skills/confluence-publish/references/publish-and-sync.md |
+
+Selección (`review-lens-select`, `b22dcba..8262789`): C no marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-10 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre `b22dcba..8262789`. `review-lens-select.py` no marca C ni D: el diff cambia la receta de prosa de agentes, skills y kits, sin rutas sensibles ni bucles. El revisor ejecutó el preámbulo único en bash y en PowerShell con SHAREDKIT válido, vacío, relativo y con `CLAUDE_PLUGIN_ROOT` fijado: la precedencia se conserva y el `find` sigue como red.
+
+Resultado: 0 Critical, 0 Important y 2 Minor, los dos corregidos por el orquestador (RED `7081377`, GREEN `9c9620f`):
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| A1 | Minor | `kit-resolution.md`, ahora fuente única de la receta, no recogía la prohibición de rutas fijas que llevaban las skills antes de fundirse | T-10 | corregido en fix1 (`7081377`/`9c9620f`) | `agent-kits/shared/kit-resolution.md` |
+| B1 | Minor | al fundir las recetas de `confluence-publish`, el bloque de staging que usa `$SCOPE` en otra llamada de Bash salía con exit 1 en silencio y no publicaba | T-10 | corregido en fix1 (`7081377`/`9c9620f`): avisa por stderr si `$SCOPE` llega vacío | `skills/confluence-publish/references/publish-and-sync.md` |
+
+La réplica de CI en Linux sobre `8262789` sacó además 3 regresiones de pruebas, corregidas en `19cfa20` sin tocar código:
+- el test de precedencia aún buscaba la forma antigua `[ -z "$R" ] && …`; ahora comprueba la forma `case "$SHAREDKIT"` en `capability-check.md` y en los agentes;
+- el fixture de párrafos de `knowledge-check` encadena el reemplazo antiguo de la receta y registra el nuevo, cada uno con su motivo;
+- un test de `jira-flow` llevaba su historia en el nombre; ahora se nombra por su comportamiento.
