@@ -46,12 +46,12 @@ changelog: Fixed
 | Fase | Completadas | Total | Progreso | H. humanas (real/est) | H. IA ejec. (real/est) | Supervisión (real/est) | Tokens (real/est) |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 0 — Tests desacoplados de ledgers y planes reales | 1 | 1 | 100.0% | 0 / 12h | 0 / 2.91h | 0 / 0.73h | 0 / 1700k |
-| Fase 1 — Puertas que aprueban lo que no deben | 1 | 3 | 33.3% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
+| Fase 1 — Puertas que aprueban lo que no deben | 2 | 3 | 66.7% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
 | Fase 2 — Alcance y rendimiento de la consola | 1 | 2 | 50.0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
 | Fase 3 — Pérdida de datos y privacidad | 0 | 2 | 0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
 | Fase 4 — Idempotencia, publicación y resto de Minor | 0 | 5 | 0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
 | Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
-| **TOTAL** | **3** | **14** | **21.4%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
+| **TOTAL** | **4** | **14** | **28.6%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
 > Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
 
@@ -187,7 +187,8 @@ RED: `tests/test_qa_gate.py::test_flaky_ambiguo_proyectos_sin_nombre_se_distingu
 
 - **Descripción**: El veredicto de una revisión sigue saliendo de filas en prosa más la marca `**Veredicto del plugin**` (`agent-kits/shared/ledger-lint.py:241`, consumida en `:385-389`), no existe un resultado «indeterminada» y un recuento escrito en palabras pasa sin aviso (falla abierto). **Diseño común con T-02 (decisión del replan del 2026-12-08): T-14 define y escribe el registro; T-02 lo consume.** `ledger-write.py review` escribe en `tasks.md` un registro versionado por revisión (identificador, alcance explícito, lentes que corrieron, resultado por tarea, IDs de hallazgos) del que se generan la tabla y sus totales; tres resultados por tarea (limpia, con hallazgos, indeterminada). Una traza histórica incompleta impide aprobaciones nuevas sin cambiar el estado existente y se despeja con evidencia archivada verificable o una revisión posterior completa que cubra la tarea. `task-brief.py`, `jira-flow.py` y `reconcile` consumen esa decisión desde un lector único. Migración en seco tarea por tarea: nunca «fase cerrada ⇒ todas aprobadas». **Fuera de alcance** (ya resuelto): el resultado por tarea y el SHA en los punteros archivados de `ledger-archive.py` (T-44, `veredictos_archivados` en `ledger-lint.py:680`, consumido por `jira-flow.py:1051` y `ledger-write.py:322`) y el bloqueo sin convergencia de los recuentos de cabecera, que T-40 fix6 dejó como aviso (`ledger-lint.py:737-764`, `warnings.extend` en `:1281`).
 - **Changelog**: Las revisiones se registran de forma estructurada y la aprobación de cada tarea ya no depende de interpretar la prosa de la cabecera.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 18h · real —
 - **Tiempo IA (ejec.)**: est. 3.53h · real 2.17h (medido: 261k tok de salida, 894k de caché creada, 16,91 €, clave `2026-11-24-auditoria-astra/T-14`; incluye el implementer cortado por red y su continuación) + fix1 1.06h (medido: 153k tok de salida, 411k de caché creada, 10,22 €, clave `2026-11-24-auditoria-astra/T-14-fix1`) = 3.23h
 - **Supervisión**: est. 0.88h (≈25 % IA) · real —
@@ -252,6 +253,8 @@ RED: `tests/test_qa_gate.py::test_flaky_ambiguo_proyectos_sin_nombre_se_distingu
 RED: `agent-kits/shared/test_ledger_write_transitions.py, tests/test_ledger_lint.py, skills/jira-sync/scripts/test_jira_flow.py, agent-kits/shared/test_task_brief.py -k registro_estructurado|indeterminada|reclasificada|recuento_en_palabras|migracion (+ counts_only_warn, count_wording, real_reclassified_counts, reconcile_uses_latest)` falló con AssertionError contra HEAD: 56 failed, 5 passed; sin API de registro ni decision_revision, 'dos Important' y 'Important: 2' pasan sin aviso, una tabla parcial aprueba en Jira, 'Minor -> Important' no bloquea (RED 5953e4b) · 2026-12-08.
 
 RED fix1: `agent-kits/shared/test_ledger_write_transitions.py, agent-kits/shared/test_ledger_archive.py -k registro_estructurado|indeterminada|reclasificada|recuento_en_palabras` falló con AssertionError contra HEAD: 33 failed, 27 passed; un registro de ejemplo dentro de ```` ```` ```` / `~~~` aprobaba, un registro con alcance ajeno superaba un Important, «Minor (reclasificado a Important)» no bloqueaba, «an Important»/«trece Important»/«Important: dos» pasaban, el registro no guardaba la selección de lentes y `--fases-cerradas` archivaba como aprobada una tarea indeterminada (RED aabf68a) · 2026-12-08.
+
+RED: `agent-kits/shared/test_ledger_write_transitions.py -k "cero_en_palabras or preposicion_a or criticos_en_castellano"` falló con 11 AssertionError en 0152b58 · 2026-12-08 (fix2 del orquestador, revisión intento 2, gaps 1-3; GREEN `ef83807`: 366 passed, copias 26 passed, migración en seco con 0 aprobadas sin evidencia en 614 tareas). La justificación «la rama no se había publicado» de la fila 6 del fix1 era falsa (`origin/feat/auditoria-astra` contenía `2d71087`): la ampliación de v1 se sostiene porque no había PR, ni tag, ni registros escritos.
 
 ### T-02 — ledger-write: verdict limpio sin evidencia de las lentes y `Cerrada` obsoleta (hallazgos 2 y 18)
 
@@ -349,14 +352,14 @@ RED: `agent-kits/shared/test_scope_check.py -k 'renombrado_origen or ruta_con_es
 
 - **Descripción**: La vista de detalle de la consola sondea cada 2 s (`control-center.js:327-331`, `console-plans.js:121`) y cada respuesta de `plan`/`task` llama a `DATA.plan`/`DATA.tarea` sin caché (`console_service.py:42-50`), así que vuelve a leer y proyectar el ledger completo (167-296 ms; 8-15 % de un núcleo por pestaña, con 200 KiB). Hay que cachear plan y tarea por firma del ledger, tomando como modelo la caché por firma de `panel_data.py:1790-1806` (`firma_ledger` en `:459`, `_vista` en `:441`), y responder a los sondeos sin cambios con una validación barata.
 - **Changelog**: La consola deja de releer el ledger entero en cada sondeo y consume mucha menos CPU con varias pestañas abiertas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 7h · real —
-- **Tiempo IA (ejec.)**: est. 1.37h · real —
+- **Tiempo IA (ejec.)**: est. 1.37h · real 0.53h (medido: 75k tok de salida, 207k de caché creada, 5,77 €, clave `2026-11-24-auditoria-astra/T-08`; ventana compartida con otros agentes en paralelo, cota superior: hallazgo 9, T-11)
 - **Supervisión**: est. 0.34h (≈25 % IA) · real —
 - **Previsión IA**: 700k in / 100k out tok · 4.42 €
 - **Dependencias**: T-12
 - **Tipo**: backend
-- **Archivos**: `skills/plugin-panel/scripts/console_service.py` (líneas 42-50), `skills/plugin-panel/scripts/panel_data.py` (líneas 441, 459, 1790-1806), `skills/plugin-panel/assets/control-center.js` (líneas 327-331), `skills/plugin-panel/assets/console-plans.js` (línea 121), `tests/test_panel_console_perf.py`, `tests/test_console_service.py`, `tests/test_panel_large_roadmaps.py`, `tests/console-live.test.mjs`, `docs/PLUGIN-PANEL.md`
+- **Archivos**: `skills/plugin-panel/scripts/console_service.py` (líneas 42-50), `skills/plugin-panel/scripts/panel_data.py` (líneas 441, 459, 1790-1806), `skills/plugin-panel/assets/control-center.js` (líneas 327-331), `skills/plugin-panel/assets/console-plans.js` (línea 121), `tests/test_panel_console_perf.py`, `tests/test_console_service.py`, `tests/test_panel_large_roadmaps.py`, `tests/console-live.test.mjs`, `docs/PLUGIN-PANEL.md`, `docs/en/PLUGIN-PANEL.md` (espejo EN del párrafo de la caché, regla bilingüe)
 - **Runtimes**: La consola es común y local; el origen de datos son ledgers y sesiones de los tres runtimes. El cambio no toca la lectura por runtime. Si cambia el `SKILL.md` de `plugin-panel`, puertas de tokens.
 - **Verificación**:
   - `python -m pytest -q tests/test_panel_console_perf.py -k "cache_por_firma or sondeo_sin_cambios"` → `passed` (rojo antes: dos sondeos seguidos leen y proyectan dos veces)
@@ -365,21 +368,34 @@ RED: `agent-kits/shared/test_scope_check.py -k 'renombrado_origen or ruta_con_es
 
 **Criterios de aceptación**
 
-- [ ] Con el ledger sin cambios, un segundo sondeo no vuelve a leer ni proyectar (contador de lecturas = 1) y responde con una validación por firma.
-- [ ] Un cambio del ledger invalida la caché y el sondeo siguiente devuelve el contenido nuevo (sin datos obsoletos).
-- [ ] La caché está acotada (entradas y bytes) y no incluye rutas absolutas ni contenido sin redactar.
-- [ ] Hay una medición reproducible antes/después con el ledger grande de prueba (`test_panel_large_roadmaps.py`); no se afirman cifras sin medirlas.
+- [x] Con el ledger sin cambios, un segundo sondeo no vuelve a leer ni proyectar (contador de lecturas = 1) y responde con una validación por firma. (`Service.cached_ledger`: la firma de `firma_ledger` —mtime, tamaño y hash del contenido— se calcula en cada sondeo y, si coincide, se sirve la respuesta guardada; `_vista` = 1 en dos sondeos de plan y en dos de tarea; 5 sondeos de un plan de 250 KB → 1 proyección)
+- [x] Un cambio del ledger invalida la caché y el sondeo siguiente devuelve el contenido nuevo (sin datos obsoletos). (la firma se toma ANTES de proyectar: un cambio durante la proyección deja otra firma para el siguiente sondeo; test con escritura atómica `os.replace`, mismo tamaño y mtime restaurado → plan y tarea nuevos; sin firma —`()` o excepción— no se guarda nada)
+- [x] La caché está acotada (entradas y bytes) y no incluye rutas absolutas ni contenido sin redactar. (`LedgerCache`: LRU de 128 respuestas y 4 MiB, una respuesta mayor que el tope no se guarda, caducidad de 60 s como `CACHE_MAX_AGE`; guarda solo el valor ya pasado por `public()`; test con un token `ghp_` y la ruta del proyecto en el título: ninguno aparece en la caché)
+- [x] Hay una medición reproducible antes/después con el ledger grande de prueba (`test_panel_large_roadmaps.py`); no se afirman cifras sin medirlas. (mismo banco sobre `ledger_text(padding=520)` de ese test, 250.522 bytes, y sobre una copia del ledger de `plugin-audit-2`, 252.505 bytes; cifras en la Evidencia)
 
 **Subtareas**
 
-- [ ] RED: contador de lecturas y proyecciones por sondeo
-- [ ] Caché por `firma_ledger` en `console_service.py`, siguiendo `panel_data.py:1790-1806`
-- [ ] Validación barata de sondeo sin cambios en el cliente y el servicio
-- [ ] Medición antes/después
+- [x] RED: contador de lecturas y proyecciones por sondeo
+- [x] Caché por `firma_ledger` en `console_service.py`, siguiendo `panel_data.py:1790-1806`
+- [x] Validación barata de sondeo sin cambios en el cliente y el servicio
+- [x] Medición antes/después
+
+- **Evidencia** (GREEN `b236a51`, 2026-12-08, salida real de la `Verificación`):
+  - `python -m pytest -q tests/test_panel_console_perf.py -k "cache_por_firma or sondeo_sin_cambios"` → `4 passed, 11 deselected in 4.57s` (RED en `73a21b4`: 2 failed por assert, `assert 2 == 1` proyecciones y caché ausente)
+  - `python -m pytest -q tests/test_console_service.py tests/test_panel_large_roadmaps.py tests/test_panel_plan_ui.py` → `147 passed in 130.78s`; con `test_panel_console_perf.py`, `test_panel_data.py` y `test_panel_server.py` (`-n 2`) → `323 passed, 2 skipped`
+  - `node --test tests/console-live.test.mjs` → `tests 9 · pass 9 · fail 0` (termina en Windows). No se toca JS: el cliente ya no repinta un sondeo igual (`detailSignature`, `console-plans.js:121`); el ahorro está en el servidor.
+  - Medición (banco en proceso, 20 sondeos por caso, `Service.plan`/`Service.task` con `time.perf_counter` y `time.process_time`, código de `73a21b4` frente a `b236a51`):
+    - `ledger_text(padding=520)`, 250.522 bytes: plan mediana 238,1 → 16,2 ms (CPU 214,1 → 15,6 ms por sondeo, 10,7 % → 0,78 % de un núcleo a un sondeo cada 2 s); tarea 260,3 → 14,8 ms (12,8 % → 0,70 %).
+    - Copia del ledger de `plugin-audit-2`, 252.505 bytes: plan 214,2 → 17,9 ms (11,0 % → 0,98 %); tarea 267,2 → 18,8 ms (13,2 % → 0,90 %). Primer sondeo tras un cambio: 196-258 ms con el contenido nuevo.
+    - Lo que queda por sondeo es la firma: listar `docs/roadmap`, la lectura protegida de `local-read.py` (`lstat` de los ancestores) y el sha256 del fichero. `firma_ledger` carga ahora `local-read.py` una vez en vez de dos.
+  - Otros: `test_console_encoding.py`, `test_console_routes_a_long_plan_name_to_its_directory.py`, `test_control_center_http.py`, `test_docs_alignment_with_code_and_shipped_paths.py` y `test_plugin_panel_transitions.py` → `727 passed, 3 failed`. Ninguno es de T-08: 2 son de `qa-gate.py` (T-01: la salida del modo declarado en `MODOS` ya no lleva bytes no ASCII) y 1 es de `test_scope_check.py:777` (T-06: subproceso en modo texto sin `encoding=`).
+  - `scope-check.py … --base b22dcba` → exit 0, 0 fuera de alcance. `export-interop.py --check` → `84 ficheros al día`. `lint_plugin.py` → 0 errores y 16 avisos, sin avisos nuevos. No cambia ningún `SKILL.md`, así que no aplican las puertas de tokens.
 
 **Notas**: Grado reajustado: Important. Único hallazgo de rendimiento vivo (#16 descartado; su residuo lo corrigió `plugin-audit-2` T-40). La caché de `serve_panel.py:876` que citaba el plan ya no existe (plugin-audit-2 T-29): el modelo vigente es `panel_data.py:1790-1806`.
 
 ---
+
+RED: `tests/test_panel_console_perf.py -k "cache_por_firma or sondeo_sin_cambios"` (73a21b4) falló con 2 failed por AssertionError: dos sondeos seguidos de plan proyectan dos veces (`assert 2 == 1`) y la consola no tiene caché de plan/tarea (`assert None is not None`) · 2026-12-08.
 
 ## Fase 3 — Pérdida de datos y privacidad
 
@@ -756,12 +772,12 @@ Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre `5953e4b`, `2d71087
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | `_leer_registro` busca la valla `revision-registro` en el texto original de la sección: un ejemplo de registro citado dentro de otra valla (```` ```` ```` o `~~~`) se toma por el real y aprueba una tarea con un Important `pendiente` (`decision_revision` → `limpia`; Jira da Done con y sin kit) (B, reproducido) | T-14 | pendiente (fix1 de T-14) | `agent-kits/shared/ledger-lint.py:886-893` (y la copia de `jira-flow.py`) |
-| 2 | Important | `ledger-archive --fases-cerradas` escribe «veredicto final: aprobado» con el criterio antiguo (`veredicto_ultima_revision`): una tarea `indeterminada` pasa a `limpia` (fuente archivo) tras archivar. Es un escritor de decisiones fuera del lector único (rompe C4 y C5) (B, reproducido) | T-14 | pendiente (fix1 de T-14) | `agent-kits/shared/ledger-archive.py:270-286` |
-| 3 | Important | `validar_registro` acepta en silencio un registro cuyo `alcance` no coincide con las tareas de la cabecera de su sección: un registro de T-01 en la sección de T-02 supera un Important pendiente (B, fuera de lente, reproducido; el orquestador lo gradúa Important porque falla abierto en la puerta de aprobación) | T-14 | pendiente (fix1 de T-14) | `agent-kits/shared/ledger-lint.py:826-851` |
-| 4 | Minor | `grado_de_celda` toma siempre el paréntesis como el grado anterior: «Minor (reclasificado a Important)» no bloquea y desactiva el aviso de recuento (B) | T-14 | pendiente (fix1 de T-14) | `agent-kits/shared/ledger-lint.py:751,763-780` |
-| 5 | Minor | El recuento en palabras deja pasar «an Important», «a Critical», «trece Important» e «Important: dos» (B) | T-14 | pendiente (fix1 de T-14) | `agent-kits/shared/ledger-lint.py:752-761` |
-| 6 | Minor | El contrato del registro no sirve a T-02 para exigir «C/D si `review-lens-select` las marcó»: C y D se declaran `no-aplica` sin la selección ni el rango del diff, con claves v1 cerradas (A) | T-14 | pendiente (fix1 de T-14) | `agent-kits/shared/ledger-lint.py:826-851` |
+| 1 | Important | `_leer_registro` busca la valla `revision-registro` en el texto original de la sección: un ejemplo de registro citado dentro de otra valla (```` ```` ```` o `~~~`) se toma por el real y aprueba una tarea con un Important `pendiente` (`decision_revision` → `limpia`; Jira da Done con y sin kit) (B, reproducido) | T-14 | corregido en fix1 (`aabf68a`/`e43443a`; verificado en el intento 2) | `agent-kits/shared/ledger-lint.py:886-893` (y la copia de `jira-flow.py`) |
+| 2 | Important | `ledger-archive --fases-cerradas` escribe «veredicto final: aprobado» con el criterio antiguo (`veredicto_ultima_revision`): una tarea `indeterminada` pasa a `limpia` (fuente archivo) tras archivar. Es un escritor de decisiones fuera del lector único (rompe C4 y C5) (B, reproducido) | T-14 | corregido en fix1 (`aabf68a`/`e43443a`; verificado en el intento 2) | `agent-kits/shared/ledger-archive.py:270-286` |
+| 3 | Important | `validar_registro` acepta en silencio un registro cuyo `alcance` no coincide con las tareas de la cabecera de su sección: un registro de T-01 en la sección de T-02 supera un Important pendiente (B, fuera de lente, reproducido; el orquestador lo gradúa Important porque falla abierto en la puerta de aprobación) | T-14 | corregido en fix1 (`aabf68a`/`e43443a`; verificado en el intento 2) | `agent-kits/shared/ledger-lint.py:826-851` |
+| 4 | Minor | `grado_de_celda` toma siempre el paréntesis como el grado anterior: «Minor (reclasificado a Important)» no bloquea y desactiva el aviso de recuento (B) | T-14 | corregido en fix1 (`aabf68a`/`e43443a`; verificado en el intento 2) | `agent-kits/shared/ledger-lint.py:751,763-780` |
+| 5 | Minor | El recuento en palabras deja pasar «an Important», «a Critical», «trece Important» e «Important: dos» (B) | T-14 | corregido en fix1 (`aabf68a`/`e43443a`; verificado en el intento 2) | `agent-kits/shared/ledger-lint.py:752-761` |
+| 6 | Minor | El contrato del registro no sirve a T-02 para exigir «C/D si `review-lens-select` las marcó»: C y D se declaran `no-aplica` sin la selección ni el rango del diff, con claves v1 cerradas (A) | T-14 | corregido en fix1 (`aabf68a`/`e43443a`; verificado en el intento 2) | `agent-kits/shared/ledger-lint.py:826-851` |
 
 ## Revisión de dos lentes — intento 1: Fase 2 (T-06) — scope-check: renombrados, rutas con espacios y presupuesto de llaves (T-06)
 
@@ -775,3 +791,23 @@ Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre `1ba5c70`, `98e6bb9
 Nota de A: el criterio C4 dice «15 claves» y la salida tiene 17, igual en `b22dcba` y en HEAD; es texto del plan y el contrato no cambia.
 
 Resultado: 0 Critical, 0 Important, 0 Minor.
+
+## Revisión de dos lentes — intento 2: Fase 1 (T-14) — verificación del fix1 (T-14)
+
+**Veredicto del plugin**: limpio
+
+Lentes: A+B (Opus, contexto fresco, en un solo agente) sobre el fix1 (`aabf68a`, `e43443a`, `e7e4e3b`). Filas 1-6 del intento 1 ✓:
+- el registro solo cuenta en el nivel superior;
+- el archivado usa el lector único y no archiva una fase con tareas `indeterminada` (decisión aceptada; quedan 174 tareas históricas sin archivar hasta una revisión posterior);
+- el alcance tiene que coincidir con la cabecera;
+- la reclasificación «X (reclasificado a Y)» cuenta Y;
+- el recuento en palabras se lee;
+- el registro lleva la `seleccion`.
+
+Ningún escritor de decisiones queda fuera del lector único. La copia de `jira-flow` es literal y TOKEN-EFFICIENCY ES/EN publica la cifra (33 passed). `scope-check` no deja nada fuera de alcance. La ampliación de v1 se acepta, pero su justificación era falsa: la rama sí estaba publicada. Resultado: 0 Critical, 0 Important, 3 Minor, los tres corregidos por el orquestador.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | Regresión del fix1 que falla cerrado: el cero escrito («Important: cero», «Critical: ninguno», «Important: none») y el markdown tras `Grado:` («**Important:** 1») dejaban la tarea `indeterminada` (B) | T-14 | corregido (orquestador, 2026-12-08; RED `0152b58`, GREEN `ef83807`) | `agent-kits/shared/ledger-lint.py:774,824` |
+| 2 | Minor | «a» contaba uno también como preposición castellana («subido de Minor a Important») y dejaba la tarea `indeterminada`; falla cerrado (B) | T-14 | corregido (orquestador, 2026-12-08; RED `0152b58`, GREEN `ef83807`): «a»/«an» solo cuentan al inicio de una cláusula | `agent-kits/shared/ledger-lint.py:762` |
+| 3 | Minor | «dos críticos» y «un crítico» fallaban abierto: con solo filas Minor la tarea salía `limpia` y Jira daba Done (B) | T-14 | corregido (orquestador, 2026-12-08; RED `0152b58`, GREEN `ef83807`): `Cr[ií]tic[oa]s?` declara Critical | `agent-kits/shared/ledger-lint.py:774` |
