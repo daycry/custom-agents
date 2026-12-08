@@ -15,8 +15,9 @@
 > `publicado`. Repetir un evento publicado da `ops: []` + `yaRealizado: true`; repetir uno pendiente
 > devuelve las ops con `reintento: true` y el aviso de buscar la referencia en el issue antes de
 > publicar (un envío ambiguo pudo llegar). `--force` repite a propósito, sin quitar ese aviso a un
-> pendiente, y sobre uno publicado avisa de que será un segundo comentario; estado corrupto o de solo
-> lectura → aviso y sigue; **(3) worklog sin inventar issue** —
+> pendiente, y sobre uno publicado avisa de que será un segundo comentario; estado de solo lectura →
+> aviso y sigue; estado corrupto → exit 2 sin ops (no se reescribe; el ledger sigue y se publica al
+> repararlo); **(3) worklog sin inventar issue** —
 > si la tarea no está mapeada, la op de worklog sale marcada `pendiente: "issueKey"` /
 > `requiereIssue: true` **sin comando**, en vez de un comando con un placeholder que se podía
 > ejecutar tal cual.
