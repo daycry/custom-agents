@@ -20,7 +20,7 @@ generacion:
   revision_medicion: 1
   # ventana compartida con tasks.md
 plan: auditoria-astra
-estado: en-progreso
+estado: completado
 creado: 2026-11-24
 tasks: tasks.md
 spec: n/a
@@ -35,7 +35,7 @@ rama: feat/auditoria-astra
 | | |
 |---|---|
 | **Fecha** | 2026-11-24 (replanificado el 2026-12-08 tras revalidar contra `1094b63`) |
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Tipo** | Bugfix |
 | **Prioridad** | Alta 🟠 |
 | **Solicitante** | usuario del repo («crea un plan con las correcciones y las tareas detalladas») |
