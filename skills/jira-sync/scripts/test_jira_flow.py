@@ -4,6 +4,7 @@ tmp_path; el script solo LEE el ledger y rellena plantillas fijas — nunca llam
 
 Ejecutar: python3 -m pytest -q skills/jira-sync/scripts/test_jira_flow.py
 """
+import codecs
 import importlib.util
 import json
 import os
@@ -1254,6 +1255,18 @@ def test_estado_corrupto_no_genera_ops_ni_lo_sobrescribe(ledger, tmp_path):
                           "--task", "T-01", "--issue", "PROJ-59", "--state", str(state), "--json")
     assert code == 2 and "corrupto" in out + err
     assert state.read_text(encoding="utf-8") == "{esto no es json"
+
+
+def test_estado_con_bom_se_lee_igual_que_en_la_transaccion(ledger, tmp_path):
+    """T-04, revisión intento 2, gap B1: un manifiesto con BOM es válido (PowerShell 5.1 lo añade al
+    repararlo a mano, como pide el exit 2). `plan` y `confirmar` lo leen igual que la transacción
+    (`utf-8-sig`): no es «ilegible o corrupto»."""
+    state = tmp_path / "jira-state.json"
+    state.write_bytes(codecs.BOM_UTF8 + json.dumps({"tasks": {}}).encode("utf-8"))
+    code, out, err = _run("--ledger", ledger, "--event", "implementado", "--actor", "implementer",
+                          "--task", "T-01", "--issue", "PROJ-59", "--state", str(state), "--json")
+    assert code == 0, out + err
+    assert "corrupto" not in out + err
 
 
 def test_la_clave_de_idempotencia_distingue_intento_y_tareas(ledger):
