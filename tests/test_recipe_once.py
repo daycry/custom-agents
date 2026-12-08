@@ -101,3 +101,19 @@ def test_la_receta_avisa_de_reutilizar_la_ruta_si_hay_usos_en_otras_llamadas(pie
     junto = texto[max(0, ini - 400):fin + 400]   # receta en línea (reviewer): la frase va en su misma línea
     assert SOBREVIVE.search(junto), (f'{pieza.parent.name}/{pieza.name} usa {sorted(usadas)} fuera de la receta y no '
                                      'avisa de que las variables no sobreviven entre llamadas de Bash')
+
+
+def test_un_bloque_que_usa_una_ruta_resuelta_en_otra_llamada_avisa_si_falta():
+    """auditoria-astra T-10, revisión intento 1, gap B1: tras fundir las recetas, el bloque de staging de
+    `confluence-publish` usa `$SCOPE` resuelto en OTRA llamada de Bash. Si llega vacío no puede saltarse en
+    silencio (`[ -n "$SCOPE" ] && …` sale con 1 y no regenera nada): tiene que avisar."""
+    texto = (ROOT / "skills/confluence-publish/references/publish-and-sync.md").read_text(encoding="utf-8")
+    assert '[ -n "$SCOPE" ] && python3' not in texto
+    assert texto.count("SCOPE vacío") >= 2
+
+
+def test_el_fragmento_de_resolucion_prohibe_las_rutas_fijas():
+    """auditoria-astra T-10, revisión intento 1, gap A1: la regla «nunca una ruta fija» que las skills
+    llevaban en su receta vive ahora en la fuente única."""
+    texto = (ROOT / "agent-kits/shared/kit-resolution.md").read_text(encoding="utf-8")
+    assert "ruta fija" in texto
