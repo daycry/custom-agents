@@ -11,6 +11,8 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-08
+
 ### Fixed — `auditoria-astra` initiative (2026-11-24)
 
 - **T-12 — Tests decoupled from a real initiative's ledger and plan.** The repo's tests no longer depend on a real initiative's ledger or plan, so changing its state, closing it or archiving it does not break them.
@@ -1473,6 +1475,7 @@ Adoption of best practices from the top agent collections (reference agent colle
 
 Versions predating the introduction of this changelog: a bundle with the `nemesis`, `evaluator`, `planner`, `pdfy` and `qa` agents, and the shared `cybersecurity` and `to-pdf` skills. Packaged as a plugin + marketplace.
 
+[4.0.0]: https://github.com/daycry/custom-agents/releases/tag/v4.0.0
 [3.3.0]: https://github.com/daycry/custom-agents/releases/tag/v3.3.0
 [3.2.3]: https://github.com/daycry/custom-agents/releases/tag/v3.2.3
 [3.2.2]: https://github.com/daycry/custom-agents/releases/tag/v3.2.2
