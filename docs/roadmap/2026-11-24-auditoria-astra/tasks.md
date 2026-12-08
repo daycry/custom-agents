@@ -35,7 +35,7 @@ changelog: Fixed
 
 > **⚠️ Ledger canónico de progreso.** Este fichero es la **fuente única de verdad** del avance del plan. **Cualquier** implementador —el agente `implementer`, el chat principal, o un orquestador SDD externo— **debe** marcar aquí cada tarea (checkbox + estado) al completarla y actualizar el resumen. Los ledgers propios de otras herramientas son **espejo**, no fuente.
 
-> **Autorización.** Ninguna todavía: el plan está en `borrador` y espera el OK del orquestador tras la revalidación del 2026-12-08 contra `1094b63`. La decisión de T-13 está tomada (2026-11-24). Sin dependencias externas: `plugin-audit-2` está cerrada (T-40 `completado`).
+> **Autorización.** El orquestador dio el OK del plan el 2026-12-08 en virtud del objetivo del usuario («implementa todo el roadmap, toma las mejores decisiones para que sea un software de producción, robusto, con buen rendimiento y código limpio»), en la rama `feat/auditoria-astra` desde `b22dcba` (plan revalidado contra `1094b63`). T-12 (Fase 0) se implementó antes de registrar el OK (`1cad8bd`/`f237f85` y el OK en `9c9aad8`) para que el cambio de estado del plan no rompiera la suite. La decisión de T-13 está tomada (2026-11-24). Sin dependencias externas: `plugin-audit-2` está cerrada.
 
 > **Puertas comunes.** *Runtimes* (todo funciona en Claude Code, Codex y OpenCode; la cierra toda tarea que toque un agente, comando, skill, hook, el instalador o un manifiesto): `python scripts/export-interop.py --check` → exit 0 · `pytest -q tests/test_export_interop.py tests/test_plugin_root_resolution.py tests/test_native_role_context.py tests/test_native_guardrail_dispatch.py tests/test_native_prefilter_parity.py` → verde · `node --test tests/opencode-plugin.test.mjs tests/codex-native-install.test.mjs tests/installer.test.mjs tests/hook-runtime.test.mjs` → verde. *Tokens* (toda tarea sobre `agents/`, `commands/` o `skills/`): `pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py` → verde (vía rápida ≥ 6.000; `agents/evaluator.md` ≤ 15.513 bytes en LF; `--diet-check` sin párrafos perdidos) y `docs/TOKEN-EFFICIENCY.md` + `docs/en/TOKEN-EFFICIENCY.md` al día si cambia una cifra. *Bilingüe*: todo doc con espejo en `docs/en/` (README, INSTALL, CONVENTIONS, FLOWS, observability) y los `CHANGELOG*.md` se actualizan juntos. *TDD*: cada tarea escribe primero el test RED (falla por la razón correcta; se anota `RED:` en el ledger) y después el GREEN; los tests NO leen ledgers ni planes reales de iniciativas (T-12, fase 0). *Windows*: el entorno local es Windows; lo que solo se puede comprobar en POSIX (permisos `0600`, `umask`, `python3` sin `x`, symlinks) se prueba con la imagen `python:3.11-slim` (CRLF normalizado con `git -c core.autocrlf=false archive`) antes del push. *Implementación*: Claude Opus 5.5 (esfuerzo alto) implementa y revisa con `adversarial-review` (lentes A+B y las condicionales), decisión del usuario del 2026-11-26.
 
@@ -59,13 +59,13 @@ changelog: Fixed
 
 ## Fase 0 — Tests desacoplados de ledgers y planes reales
 
-**Estado**: en-revision · **Estimado**: 12h · **Real**: — · **Coste est.**: 609.2 € · **Tokens est.**: 1700k
+**Estado**: en-progreso · **Estimado**: 12h · **Real**: — · **Coste est.**: 609.2 € · **Tokens est.**: 1700k
 
 ### T-12 — Tests desacoplados del ledger y el plan reales de una iniciativa (hallazgo del orquestador)
 
 - **Descripción**: Unos 40 ficheros de test citan carpetas reales de `docs/roadmap/` y una veintena lee su contenido. Los más urgentes: `agent-kits/shared/test_roadmap_sync.py:386` copia el `improvement-plan.md` de ESTA iniciativa y comprueba que solo cambian dos tokens de `estado`, así que el primer cambio de estado del plan (`roadmap-sync` al arrancar) pone la suite en rojo. Además leen el ledger cerrado de `plugin-audit-2` `agent-kits/shared/test_ledger_write_transitions.py:250,264` (`test_ledger_records_verification`, `test_ledger_discloses_concurrent_doc_assertion`), `tests/test_review_phase_view_prose_contracts.py:11,54,72,94`, `tests/test_retired_backends_absent.py:96` y `tests/test_roadmap_la_prosa_y_el_panel_dicen_lo_que_hace_la_herramienta.py:42`; y otros ledgers reales `test_ledger_write_transitions.py:360` (panel-redesign) y `:546-548` (windows-console, plugin-audit-remediation). Hay que pasar todo eso a fixtures sintéticos o copias literales fijas, conservando lo que verifican, y poner una guardia que impida acoplamientos nuevos. Va primera (fase 0) porque protege a las demás.
 - **Changelog**: Las pruebas del repo ya no dependen del ledger ni del plan reales de una iniciativa, así que cambiar su estado, cerrarla o archivarla no las rompe.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 12h · real —
 - **Tiempo IA (ejec.)**: est. 2.91h · real 1.01h (medido; 86k tok facturables, 8,32 €)
 - **Supervisión**: est. 0.73h (≈25 % IA) · real —
@@ -602,3 +602,20 @@ changelog: Fixed
 - [ ] Regenerar `interop/` y medir tokens
 
 **Notas**: Grado reajustado: Minor (sistémico). Va al final porque toca 9 comandos y 20 skills que otras tareas también editan (`adversarial-review`, `jira-sync`, `knowledge-services`). Patrón a reflejar: el `case "$SHAREDKIT"` de los agentes (p. ej. `agents/planner.md`). Inventario de 2026-12-08 con `git grep -lE 'maxdepth [0-9]+ -path'` sin `case "$SHAREDKIT"`; antes se estimaban 17. Si el revisor lo pide, se parte por comandos / skills.
+
+## Revisión de dos lentes — intento 1: Fase 0 (T-12) — tests desacoplados de los ledgers reales (T-12)
+
+**Veredicto del plugin**: gaps (T-12)
+
+Lentes: A+B (Opus, contexto fresco) sobre `b22dcba..f237f85` y la parte de estado de `9c9aad8`. C y D no aplican: el diff es de tests y fixtures, sin código de producción. Verificación en Linux (réplica de CI, orquestador): `15081 passed`, `1 failed`. Las 11 copias tienen el mismo blob que sus originales; las aserciones no cambian y caen 5 `skip`. C1-C4 ✓, C5 ✗. Resultado: 0 Critical, 4 Important, 4 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | C5 no se cumple: `test_cifras_medidas` (en la lista blanca solo por un ledger «doc») mide las cifras `base_*` sobre el corpus vivo vía `changelog-sync`. Con las 72 carpetas renombradas caen 48 tests suyos y 70 de `test_roadmap_index`; la Evidencia decía «ninguno por el roadmap» (A, sonda) | T-12 | pendiente (fix1 de T-12) | `tests/test_cifras_medidas.py:103`; `tests/test_no_real_ledger_coupling.py:52-53` |
+| 2 | Important | La línea de autorización seguía diciendo «Ninguna todavía: el plan está en `borrador`» tras el OK de `9c9aad8`, y no registraba que T-12 se implementó antes del OK (A) | T-12 | corregido (orquestador, 2026-12-08; en el commit de esta traza) | `tasks.md` (Autorización) |
+| 3 | Important | La exención por temporal se aplica a toda la línea, comentarios incluidos. No caza `shutil.copy(ROOT/"docs/roadmap/<slug>/tasks.md", tmp_path/…)`, `copytree`, `write_text(…read_text())`, `cpSync(…, tmpdir())` en `.mjs`, ni una lectura real con `# tmp` detrás (B) | T-12 | pendiente (fix1 de T-12) | `tests/test_no_real_ledger_coupling.py:155-159,174` |
+| 4 | Important | CI rojo en Linux: `tests/test_project_extensions_skill.py::test_ninguna_pieza_cita_ya_plugin_dev` no excluye `tests/fixtures/ledger-copies/`, que son historia (orquestador) | T-12 | pendiente (fix1 de T-12) | `tests/test_project_extensions_skill.py:175` |
+| 5 | Minor | `evals/test_evals.py` no entra en el recorrido de la guardia aunque CI lo ejecuta; en los `.mjs` solo se detectan slugs, no la raíz `docs/roadmap` (B) | T-12 | pendiente (fix1 de T-12) | `tests/test_no_real_ledger_coupling.py:169-182` |
+| 6 | Minor | La raíz del corpus solo se reconoce en algunas formas: no caza `ROOT.glob("docs/roadmap/*")`, `joinpath`, `ROOT_DIR`, `Path("docs/roadmap")` relativo ni `--root=docs/roadmap` (B) | T-12 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_no_real_ledger_coupling.py:31-33,117-137` |
+| 7 | Minor | La lista blanca es por (fichero, clave), no por línea: una lectura nueva en un fichero ya permitido no falla (B) | T-12 | deuda aceptada (criterio de cierre del usuario, 2026-11-20) | `tests/test_no_real_ledger_coupling.py:209` |
+| 8 | Minor | Las pruebas de registro de iniciativas cerradas (`test_dev_cycle_dataset_is_closed_as_superseded_with_a_pointer`, `test_deuda_de_recover_registrada_en_su_ledger`, `test_ledger_records_verification`…) leen una copia fija y ya no pueden fallar (A y B, fuera de lente) | T-12 | deuda aceptada (criterio de cierre del usuario, 2026-11-20); consecuencia aceptada del desacoplamiento (registros cerrados) | `tests/fixtures/ledger-copies/README.md` |
