@@ -49,9 +49,9 @@ changelog: Fixed
 | Fase 1 — Puertas que aprueban lo que no deben | 3 | 3 | 100.0% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
 | Fase 2 — Alcance y rendimiento de la consola | 2 | 2 | 100.0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
 | Fase 3 — Pérdida de datos y privacidad | 2 | 2 | 100.0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
-| Fase 4 — Idempotencia, publicación y resto de Minor | 3 | 5 | 60.0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
+| Fase 4 — Idempotencia, publicación y resto de Minor | 4 | 5 | 80.0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
 | Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
-| **TOTAL** | **11** | **14** | **78.6%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
+| **TOTAL** | **12** | **14** | **85.7%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
 > Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
 
@@ -655,7 +655,8 @@ RED: `tests/test_export_interop.py -k "marcador_de_la_nube or no_es_directorio"`
 
 - **Descripción**: `lint_plugin.py` acepta grupos de hooks inertes (`hooks: {}` y `hooks: []` no dan error) y lanza `TypeError` ante `hooks: null` (`:1614`); `hooks/run-hook.mjs` (`:263-273`) elige el primer `python3` existente del `PATH` sin comprobar el bit de ejecución y eclipsa a un intérprete válido posterior.
 - **Changelog**: El linter da un error claro ante grupos de hooks inválidos y el lanzador de hooks salta un Python no ejecutable.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 4h · real —
 - **Tiempo IA (ejec.)**: est. 0.74h · real 0.79h (medido: 113k tok de salida, 305k de caché creada, 10,93 €, clave `2026-11-24-auditoria-astra/T-09`, 25 min de reloj; 5 transcripts, 4 de subagente: puede incluir implementers paralelos) · fix1: real 0.94h (medido: 114k tok de salida, 383k de caché creada, 7,92 €, clave `2026-11-24-auditoria-astra/T-09-fix1`, 24 min de reloj; 5 transcripts, 4 de subagente: puede incluir el revisor paralelo de T-04) · fix2: real 1.47h (medido: 150k tok de salida, 630k de caché creada, 11,10 €, clave `2026-11-24-auditoria-astra/T-09-fix2`, 22 min de reloj; 6 transcripts, 5 de subagente: puede incluir el revisor de T-04 y otro implementer paralelo)
 - **Supervisión**: est. 0.18h (≈25 % IA) · real —
@@ -786,7 +787,7 @@ RED: `skills/jira-sync/scripts/test_jira_flow.py -k "con_bom or documenta_los_ca
 
 - **Descripción**: Dos sesiones sobre tareas distintas del mismo checkout comparten ventana en `usage-meter.py` y ambas se imputan los eventos de las dos, publicándose como `medido`. En Codex (`:825-880`) se leen todos los `nearby` del mismo `cwd` y `CODEX_THREAD_ID` solo fuerza a incluir el activo; OpenCode (`:883-915`) suma todas las sesiones del directorio; `_procedencia` (`:1105-1113`) nunca marca `parcial` con varias sesiones. Con `CODEX_THREAD_ID` debe contar solo esa sesión (y sus subagentes); si hay varias sesiones sin identidad, atribuir por proyecto y marcar la cobertura como parcial, también para OpenCode. El residuo de sesiones antiguas reanudadas (#16) ya lo corrigió `plugin-audit-2` T-40.
 - **Changelog**: La medición de tokens ya no atribuye a una tarea los eventos de otra sesión simultánea y avisa cuando solo puede atribuir por proyecto.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.08h · real 0.25h (medido: 51k tok de salida, 81k de caché creada, 2,80 €, clave `2026-11-24-auditoria-astra/T-11`, 18 min de reloj; `tokens_atribucion: agente`, 1 transcript de subagente — medido ya con la atribución de esta tarea: excluye al implementer paralelo de T-09 y al orquestador)
 - **Supervisión**: est. 0.27h (≈25 % IA) · real —
@@ -1309,9 +1310,9 @@ Las filas 3 y 4 abren gaps. Los venv de uv (normal y `--relocatable`) siguen sie
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | Un venv válido cuyo `home` es una carpeta de App Execution Alias (Python de Microsoft Store, `%LOCALAPPDATA%\Microsoft\WindowsApps\PythonSoftwareFoundation.Python.3.X_…`) se descarta como obsoleto: `statSync` da `EACCES` sobre los alias y el `catch` lo toma por «no hay intérprete». A esos usuarios no les queda ninguna vía, y la guardia del implementer deniega hasta un `Read` (`interpreter-missing`). Es una regresión respecto a `aba3f80` (B, sondas `aliashome.mjs` y `aliasguard.mjs`) | T-09 | pendiente (fix2 de T-09) | `hooks/run-hook.mjs:270,289` |
-| 2 | Important | La regex de `home` tarda un tiempo cuadrático y corre síncrona antes de que pueda dispararse ningún temporizador. Un `pyvenv.cfg` de 64 KiB bloquea unos 13 s por candidato y la guardia responde después del timeout del anfitrión (10 s), que deja pasar la escritura (ADR-023). El rol protegido puede escribir `.venv/pyvenv.cfg`. Un `home` UNC inalcanzable bloquearía igual con el `statSync` síncrono (C, sondas `redos.mjs` y `redosguard.mjs`: 29,8 s hasta el `deny`; CWE-1333 → CWE-636) | T-09 | pendiente (fix2 de T-09) | `hooks/run-hook.mjs:283,286` |
-| 3 | Minor | El control del plazo solo actúa desde el segundo intento (`tried &&`): con el plazo ya agotado, el primer candidato se lanza igual y muere al instante, y el mensaje dice «timed out» en lugar de «could not start before its deadline» (B) | T-09 | pendiente (fix2 de T-09) | `hooks/run-hook.mjs:511` |
+| 1 | Important | Un venv válido cuyo `home` es una carpeta de App Execution Alias (Python de Microsoft Store, `%LOCALAPPDATA%\Microsoft\WindowsApps\PythonSoftwareFoundation.Python.3.X_…`) se descarta como obsoleto: `statSync` da `EACCES` sobre los alias y el `catch` lo toma por «no hay intérprete». A esos usuarios no les queda ninguna vía, y la guardia del implementer deniega hasta un `Read` (`interpreter-missing`). Es una regresión respecto a `aba3f80` (B, sondas `aliashome.mjs` y `aliasguard.mjs`) | T-09 | corregido en fix2 (`62938f3`/`ea4db1c`; verificado en el intento 3) | `hooks/run-hook.mjs:270,289` |
+| 2 | Important | La regex de `home` tarda un tiempo cuadrático y corre síncrona antes de que pueda dispararse ningún temporizador. Un `pyvenv.cfg` de 64 KiB bloquea unos 13 s por candidato y la guardia responde después del timeout del anfitrión (10 s), que deja pasar la escritura (ADR-023). El rol protegido puede escribir `.venv/pyvenv.cfg`. Un `home` UNC inalcanzable bloquearía igual con el `statSync` síncrono (C, sondas `redos.mjs` y `redosguard.mjs`: 29,8 s hasta el `deny`; CWE-1333 → CWE-636) | T-09 | corregido en fix2 (`62938f3`/`ea4db1c`; verificado en el intento 3) | `hooks/run-hook.mjs:283,286` |
+| 3 | Minor | El control del plazo solo actúa desde el segundo intento (`tried &&`): con el plazo ya agotado, el primer candidato se lanza igual y muere al instante, y el mensaje dice «timed out» en lugar de «could not start before its deadline» (B) | T-09 | corregido en fix2 (`62938f3`/`ea4db1c`; verificado en el intento 3) | `hooks/run-hook.mjs:511` |
 
 ## Revisión de dos lentes — intento 2: Fase 4 (T-04) — verificación del fix1 (T-04)
 
@@ -1349,3 +1350,59 @@ Resultado: 0 Critical, 0 Important y 3 Minor, que corrigió el orquestador (RED 
 - B2: la referencia no avisaba de que Jira también da 404 sin permiso de lectura antes de `--no-existe`.
 
 Fuera de lente, anterior al fix1 y anotado: `plan` decide si un evento ya se publicó sin tener el cerrojo, así que dos `plan` simultáneos del mismo evento podrían publicar dos veces.
+
+## Revisión de dos lentes — intento 3: Fase 4 (T-09) — verificación del fix2 (T-09)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-09"],"hallazgos":[{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20)","estado":"deuda","evidencia":"hooks/run-hook.mjs:553","gap":"ningun test cubre en exclusiva el control del plazo del bucle principal (camino py.exe)","grado":"Minor","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-09"]},{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20)","estado":"deuda","evidencia":"hooks/run-hook.mjs:297","gap":"pyvenv.cfg editado a mano con HOME y home en distinta mayuscula puede descartar un Python valido","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-09"]},{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20)","estado":"deuda","evidencia":"hooks/run-hook.mjs:323,325","gap":"una letra de unidad mapeada a red pasa el filtro y recibe hasta dos statSync sincronos","grado":"Minor","id":"H3","origen":["C"],"reclasificado_desde":null,"tareas":["T-09"]}],"id":"R3:T-09","intento":3,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-09":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"el lanzador decide que binario ejecutar y la guardia de rol depende de su plazo (criterio del orquestador)"},"D":{"marcada":false,"motivo":"el coste se mide en C y B (plazo y parseo lineal)"},"rango":"b22dcba..947d5d3"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | ningun test cubre en exclusiva el control del plazo del bucle principal (camino py.exe) (A) | T-09 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20) | hooks/run-hook.mjs:553 |
+| 2 | Minor | pyvenv.cfg editado a mano con HOME y home en distinta mayuscula puede descartar un Python valido (B) | T-09 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20) | hooks/run-hook.mjs:297 |
+| 3 | Minor | una letra de unidad mapeada a red pasa el filtro y recibe hasta dos statSync sincronos (C) | T-09 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20) | hooks/run-hook.mjs:323,325 |
+
+Selección (`review-lens-select`, `b22dcba..947d5d3`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-09 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre el fix2 (`62938f3`, `ea4db1c`, `947d5d3`). Último intento del ciclo. Filas 1-3 del intento 2 ✓:
+- solo ENOENT/ENOTDIR descartan un candidato, así que los alias de WindowsApps se conservan;
+- el parseo de `home` es lineal, la lectura se acota a 64 KiB y no se hace `stat` de rutas UNC ni relativas (sonda `redosguard`: `deny` a los 915 ms, antes 29,8 s);
+- el plazo se comprueba antes de cada intento;
+- el bloque `venv-check` que evalúan los tests es el mismo código que corre en producción;
+- el test estructural de `candidates()` conserva su poder (la mutación cae).
+
+Verificación en Linux (orquestador): sobre `947d5d3`, `node --test tests/*.test.mjs` da 634 tests (596 pass, 0 fail, 38 skipped) con un usuario no root; linter, egress y doctor dan 347 passed.
+
+Resultado: 0 Critical, 0 Important y 3 Minor, aceptados como deuda (criterio de cierre del usuario, 2026-11-20):
+- A1: ningún test cubre solo el control del plazo del bucle principal (camino de `py.exe`);
+- B1: un `pyvenv.cfg` editado a mano con `HOME` y `home` en distintas mayúsculas puede descartar un Python válido (el redirector distingue mayúsculas);
+- C1: una letra de unidad mapeada a red pasa el filtro y recibe hasta dos `statSync` síncronos.
+
+Fuera de lente: el revisor detectó 4 fallos de `tests/test_hook_network_egress.py` causados por T-11 (`9b94fd0`); se tratan en la revisión de T-11.
+
+## Revisión de dos lentes — intento 1: Fase 4 (T-11) — usage-meter: atribución de tokens por sesión en tareas simultáneas (T-11)
+
+**Veredicto del plugin**: gaps (T-11)
+
+Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre `fa0f942`, `9b94fd0` y `3aa8534`, con transcripts sintéticos.
+- **Lente A:** C1-C4 ✓, con un test por runtime; E7 y observability ES/EN al día.
+- **Lente B:** sin defecto en claves que son prefijo de otra, transcripts truncados, re-close ni coste (como mucho 256 KiB por fichero, con prefiltro).
+- **Lente C, sin hallazgos:** solo extrae la marca y la ruta relativa del propio `start`; no persiste ni imprime texto del usuario; la identidad solo va a `.claude/usage-state.json`, que está ignorado.
+
+Resultado: 0 Critical, 2 Important, 5 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Cuando el dueño de la ventana es la sesión principal, cuenta toda su carpeta como `completa` sin comprobar subagentes solapados. El orquestador que lanza `start` y despacha dos implementers en paralelo mide los tokens de los dos (10210 en lugar de unos 210), sin aviso: es el hallazgo 9. Sin dueño, ese mismo caso sí da `parcial` (B, sonda P2b) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:647-653` |
+| 2 | Important | CI en rojo: `tests/test_hook_network_egress.py` da 4 fallos por `usage-meter.py` (cadenas «ejecutable claude» y `'\.py'` sin resolver en la huella de egress) desde `9b94fd0` (revisor del intento 3 de T-09, fuera de lente) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:886,930,1097,1659` |
+| 3 | Minor | El test de C4 se escribió en la fase GREEN, sin rojo evidenciado (constitución §1): la línea `RED:` cuenta 14 y la evidencia, 15 (A) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/test_usage_meter_runtimes.py:605` |
+| 4 | Minor | Un marcador antiguo, sin `sesion`, toma la identidad de quien cierra y `validos` descarta el `start` real hecho en otra sesión (antes daba 730 y ahora 30) (B, sonda P3) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:531,641-645,1530` |
+| 5 | Minor | Si la tarea sigue en otra sesión, el cierre cuenta solo la sesión del marcador como `completa`, sin avisar de que la identidad del entorno es otra (relevo entre sesiones) (B, sonda P4) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:531,655` |
+| 6 | Minor | El `.*?` de `_patron_start` (con `re.S`) salta entre órdenes: un `start` de otra clave seguido de `--artefacto <clave>` en el mismo comando se toma como el arranque de esa clave (B, sonda P6) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:579` |
+| 7 | Minor | En Codex, `transcripts_leidos` incluye las sesiones excluidas; con identidad se excluye sin aviso el uso de otras sesiones; si el formato `thread_spawn` (sin contrastar) no aparece, los subagentes se pierden y sale `completa` (B) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:563-564,1063` |
