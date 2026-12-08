@@ -455,3 +455,110 @@ def test_mjs_temporal_y_comentario_no_cuentan(caso):
 def test_el_recorrido_incluye_los_tests_de_evals():
     """Gap 5: CI ejecuta `evals/test_evals.py`; la guardia también lo recorre."""
     assert "evals/test_evals.py" in {rel for rel, _p in ficheros_de_test()}
+
+
+
+# Revisión intento 2, fila 1: la exención por variable temporal se decide POR ÁMBITO (módulo, cada función
+# o lambda, cada clase). Un nombre es temporal en un ámbito solo si TODAS sus vinculaciones ahí (`=`,
+# anotada, aumentada, `for`, `with … as`, `except … as`, `:=`, `import`, parámetros) vienen de un temporal;
+# un parámetro nunca lo es, salvo los fixtures `tmp_path`, `tmpdir` y `tmp_path_factory`.
+COLISIONES_PY = {
+    "parametro": ('def test_a(tmp_path):\n    root = tmp_path / "r"\n'
+                  'def _leer(root):\n    return (root / "docs/roadmap/2026-05-05-real/tasks.md").read_text()\n'
+                  'def test_b():\n    assert _leer(ROOT)\n', [(4, "2026-05-05-real")]),
+    "for": ('def test_a(tmp_path):\n    d = tmp_path / "x"\n'
+            'def test_b():\n    for d in (ROOT,):\n'
+            '        t = (d / "docs/roadmap/2026-05-05-real/tasks.md").read_text()\n', [(5, "2026-05-05-real")]),
+    "with": ('def test_a(tmp_path):\n    base = tmp_path / "x"\n'
+             'def test_b():\n    with ctx() as base:\n'
+             '        t = (base / "docs" / "roadmap" / "2026-05-05-real" / "tasks.md").read_text()\n',
+             [(5, "2026-05-05-real")]),
+    "raiz-parametro": ('def test_a(tmp_path):\n    repo = tmp_path / "r"\n'
+                       'def _todos(repo):\n    return sorted((repo / "docs/roadmap").glob("*/tasks.md"))\n'
+                       'def test_b():\n    _todos(ROOT)\n', [(4, "*")]),
+    "anotada": ('d = tmp_path / "x"\nd: Path = ROOT\n(d / "docs/roadmap/2026-05-05-real/tasks.md").read_text()\n',
+                [(3, "2026-05-05-real")]),
+    "aumentada": ('d = tmp_path / "x"\nd += ROOT\n(d / "docs/roadmap/2026-05-05-real/tasks.md").read_text()\n',
+                  [(3, "2026-05-05-real")]),
+    "except": ('d = tmp_path / "x"\ntry:\n    pass\nexcept Exception as d:\n    pass\n'
+               '(d / "docs/roadmap/2026-05-05-real/tasks.md").read_text()\n', [(6, "2026-05-05-real")]),
+    "walrus": ('d = tmp_path / "x"\nif (d := ROOT):\n    (d / "docs/roadmap/2026-05-05-real/tasks.md").read_text()\n',
+               [(3, "2026-05-05-real")]),
+    "import": ('d = tmp_path / "x"\nfrom conf import d\n(d / "docs/roadmap/2026-05-05-real/tasks.md").read_text()\n',
+               [(3, "2026-05-05-real")]),
+    "lambda": ('d = tmp_path / "x"\nleer = lambda d: (d / "docs/roadmap/2026-05-05-real/tasks.md").read_text()\n',
+               [(2, "2026-05-05-real")]),
+    "clase": ('class T:\n    d = tmp_path / "x"\n    def leer(self, d):\n'
+              '        return (d / "docs/roadmap/2026-05-05-real/tasks.md").read_text()\n', [(4, "2026-05-05-real")]),
+    "comprension": ('d = tmp_path / "x"\ntextos = [(d / "docs/roadmap/2026-05-05-real/tasks.md").read_text() '
+                    'for d in (ROOT,)]\n', [(2, "2026-05-05-real")]),
+}
+
+
+@pytest.mark.parametrize("caso", sorted(COLISIONES_PY))
+def test_un_temporal_de_otro_ambito_o_un_parametro_no_exime_la_lectura_real(caso):
+    fuente, esperado = COLISIONES_PY[caso]
+    assert acoplamientos_py(fuente, REAL) == esperado, fuente
+
+
+TEMPORALES_POR_AMBITO_PY = {
+    "fixture": 'def test_a(tmp_path):\n    (tmp_path / "docs/roadmap/2026-05-05-real").mkdir(parents=True)\n',
+    "fixture-factory": ('def test_a(tmp_path_factory):\n    d = tmp_path_factory.mktemp("x")\n'
+                        '    (d / "docs/roadmap/2026-05-05-real").mkdir(parents=True)\n'),
+    "with-tempfile": ('with tempfile.TemporaryDirectory() as d:\n'
+                      '    (Path(d) / "docs/roadmap/2026-05-05-real").mkdir(parents=True)\n'),
+    "cierre": ('def test_a(tmp_path):\n    proj = tmp_path / "p"\n    def crear():\n'
+               '        (proj / "docs/roadmap/2026-05-05-real").mkdir(parents=True)\n    crear()\n'),
+    "for-temporal": ('def test_a(tmp_path):\n    for d in (tmp_path / "a", tmp_path / "b"):\n'
+                     '        (d / "docs/roadmap/2026-05-05-real").mkdir(parents=True)\n'),
+    "aumentada-constante": ('def test_a(tmp_path):\n    d = tmp_path / "p"\n    d /= "q"\n'
+                            '    (d / "docs/roadmap/2026-05-05-real").mkdir(parents=True)\n'),
+    "otro-ambito-real": ('def test_a():\n    d = ROOT\ndef test_b(tmp_path):\n    d = tmp_path / "p"\n'
+                         '    (d / "docs/roadmap/2026-05-05-real").mkdir(parents=True)\n'),
+}
+
+
+@pytest.mark.parametrize("caso", sorted(TEMPORALES_POR_AMBITO_PY))
+def test_un_temporal_de_su_propio_ambito_sigue_eximiendo(caso):
+    assert acoplamientos_py(TEMPORALES_POR_AMBITO_PY[caso], REAL) == [], TEMPORALES_POR_AMBITO_PY[caso]
+
+
+COLISIONES_JS = {
+    "parametro": ("test('a', () => { const dir = mkdtempSync(join(tmpdir(), 'x')); });\n"
+                  "function leer(dir) { return readFileSync(join(dir, 'docs', 'roadmap', '2026-05-05-real', "
+                  "'tasks.md'), 'utf8'); }\nleer(root);\n", [(2, "2026-05-05-real")]),
+    "flecha": ("const dir = mkdtempSync(join(tmpdir(), 'x'));\n"
+               "const leer = (dir) => readFileSync(join(dir, 'docs', 'roadmap', '2026-05-05-real', 'tasks.md'));\n",
+               [(2, "2026-05-05-real")]),
+    "otro-bloque": ("test('a', () => { const dir = mkdtempSync(join(tmpdir(), 'x')); });\n"
+                    "test('b', () => { const dir = root;\n"
+                    "  readFileSync(join(dir, 'docs', 'roadmap', '2026-05-05-real', 'tasks.md')); });\n",
+                    [(3, "2026-05-05-real")]),
+    "reasignada": ("let dir = mkdtempSync(join(tmpdir(), 'x'));\ndir = root;\n"
+                   "readFileSync(join(dir, 'docs', 'roadmap', '2026-05-05-real', 'tasks.md'));\n",
+                   [(3, "2026-05-05-real")]),
+    "for-of": ("const dir = mkdtempSync(join(tmpdir(), 'x'));\nfor (const dir of [root]) {\n"
+               "  readFileSync(join(dir, 'docs', 'roadmap', '2026-05-05-real', 'tasks.md'));\n}\n",
+               [(3, "2026-05-05-real")]),
+}
+
+
+@pytest.mark.parametrize("caso", sorted(COLISIONES_JS))
+def test_mjs_un_parametro_o_un_temporal_de_otro_bloque_no_exime(caso):
+    fuente, esperado = COLISIONES_JS[caso]
+    assert acoplamientos_js(fuente, REAL) == esperado, fuente
+
+
+TEMPORALES_POR_AMBITO_JS = {
+    "cierre": ("const dir = mkdtempSync(join(tmpdir(), 'x'));\n"
+               "test('a', () => { mkdirSync(join(dir, 'docs', 'roadmap', '2026-05-05-real')); });\n"),
+    "mismo-bloque": ("test('a', () => {\n  const dir = mkdtempSync(join(tmpdir(), 'x'));\n"
+                     "  mkdirSync(join(dir, 'docs', 'roadmap', '2026-05-05-real'));\n});\n"),
+    "for-of-temporal": ("for (const dir of [mkdtempSync(join(tmpdir(), 'x'))]) {\n"
+                        "  mkdirSync(join(dir, 'docs', 'roadmap', '2026-05-05-real'));\n}\n"),
+}
+
+
+@pytest.mark.parametrize("caso", sorted(TEMPORALES_POR_AMBITO_JS))
+def test_mjs_un_temporal_de_su_bloque_o_de_uno_exterior_sigue_eximiendo(caso):
+    assert acoplamientos_js(TEMPORALES_POR_AMBITO_JS[caso], REAL) == [], TEMPORALES_POR_AMBITO_JS[caso]
