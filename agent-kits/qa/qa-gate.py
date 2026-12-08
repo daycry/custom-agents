@@ -46,11 +46,14 @@ COUNT_NAME = {"expected": "passed", "unexpected": "failed"}
 
 
 class Ejecucion:
-    """Un test de un proyecto: identidad, alias de justificación y sus dos clasificaciones."""
-    __slots__ = ("uid", "aliases", "gate", "playwright")
+    """Un test de un proyecto: identidad, alias de justificación y sus dos clasificaciones.
+    `proyecto_id` es el `projectId` de Playwright, que distingue proyectos sin nombre o con el
+    nombre repetido (comparten `uid`); las repeticiones de `--repeat-each` comparten los dos."""
+    __slots__ = ("uid", "proyecto_id", "aliases", "gate", "playwright")
 
-    def __init__(self, uid, aliases, gate, playwright):
+    def __init__(self, uid, aliases, gate, playwright, proyecto_id=""):
         self.uid, self.aliases, self.gate, self.playwright = uid, aliases, gate, playwright
+        self.proyecto_id = proyecto_id
 
 
 def clasificar(statuses, expected):
@@ -118,7 +121,8 @@ def walk_tests(suite, out, describes=()):
             if proyecto:
                 aliases.add(f"{corto}::{proyecto}")
             out.append(Ejecucion(uid, aliases, clasificar(statuses, expected),
-                                 outcome_playwright(statuses, expected)))
+                                 outcome_playwright(statuses, expected),
+                                 str(test.get("projectId") or "")))
     for child in suite.get("suites", []):
         walk_tests(child, out, describes + (str(child.get("title") or ""),))
 
@@ -147,16 +151,17 @@ def leer_stats(data, rojo):
 
 def justificar(tests, justif):
     """{id(ejecución): motivo} de las claves que nombran UN solo test, y las ambiguas.
-    Las repeticiones de `--repeat-each` comparten `uid`: son el mismo test y una clave
-    las cubre todas; solo es ambigua si casa con identidades distintas."""
+    Las repeticiones de `--repeat-each` comparten `uid` y `projectId`: son el mismo test y una
+    clave las cubre todas; es ambigua si casa con identidades distintas, también cuando dos
+    proyectos sin nombre (o con el nombre repetido) comparten `uid` y solo difiere el `projectId`."""
     validas, ambiguas = {}, {}
     for clave, motivo in justif.items():
         if not str(motivo or "").strip():
             continue                     # un motivo vacío no justifica nada
         casan = [t for t in tests if clave in t.aliases]
-        uids = sorted({t.uid for t in casan})
-        if len(uids) > 1:
-            ambiguas[clave] = uids
+        identidades = {(t.uid, t.proyecto_id) for t in casan}
+        if len(identidades) > 1:
+            ambiguas[clave] = sorted(f"{u} [projectId={p!r}]" if p else u for u, p in identidades)
             continue
         for t in casan:
             validas.setdefault(id(t), motivo)
