@@ -751,3 +751,40 @@ def test_codex_sesiones_simultaneas_without_thread_spawn_is_partial(tmp_path, me
     assert receipt["transcripts_leidos"] == 1
     assert receipt["tokens_cobertura"] == "parcial"
     assert any("thread_spawn" in warning for warning in receipt["avisos"])
+
+
+def _modulo_meter():
+    spec = importlib.util.spec_from_file_location("runtime_meter_ordenes", Path(__file__).with_name("usage-meter.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _registro_shell(orden):
+    return {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Bash", "input": {"command": orden}}]}}
+
+
+@pytest.mark.parametrize("orden", [
+    'python3 "$K/usage-meter.py" start --runtime claude ' + chr(92) + '\n  --artefacto "fixture"',
+    'python "$K' + chr(92) + 'usage-meter.py" start --runtime claude `\r\n  --artefacto fixture',
+    'python3 usage-meter.py start --runtime claude 2>&1 --artefacto fixture',
+    'python3 usage-meter.py start --state "C:/R&D/estado.json" --artefacto fixture',
+])
+def test_sesiones_simultaneas_un_start_en_una_sola_orden_con_continuacion_o_redireccion_es_el_dueno(orden):
+    """Revisión intento 2 de T-11, gap B1: la orden `start … --artefacto <clave>` partida con la continuación de
+    bash (`\`) o de PowerShell (backtick), con `2>&1` o con un `&` entre comillas sigue siendo UNA orden: su
+    transcript es el dueño de la ventana (antes del arreglo, el cierre sumaba la sesión principal como completa)."""
+    mod = _modulo_meter()
+    assert mod._es_start(_registro_shell(orden), mod._patron_start("fixture")), orden
+
+
+@pytest.mark.parametrize("orden", [
+    'python3 usage-meter.py start --artefacto otra && python3 task-brief.py --artefacto fixture',
+    'python3 usage-meter.py start --artefacto otra; echo --artefacto fixture',
+    'python3 usage-meter.py start --artefacto otra | grep --artefacto fixture',
+    'python3 usage-meter.py start --artefacto otra\npython3 x.py --artefacto fixture',
+])
+def test_sesiones_simultaneas_un_start_de_otra_clave_seguido_de_otra_orden_no_es_el_dueno(orden):
+    mod = _modulo_meter()
+    assert not mod._es_start(_registro_shell(orden), mod._patron_start("fixture")), orden
