@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 
+import pytest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "ledger-archive.py")
 SLUG_DIR = "2026-01-01-demo"
@@ -889,3 +891,31 @@ def test_fase_cerrada_puntero_inventado_no_cuenta_como_veredicto():
                                       linea=f"- nota libre `{real}` · veredicto final: T-02 aprobado (intento 7)")
         texto = leer(path).decode("utf-8")
         assert mod.veredictos_archivados(texto, mod.leer_historial(path)) == {}
+
+
+@pytest.mark.parametrize("correccion, cabecera", [
+    ("corregido en fix1 (abc123)", "1 Important"),     # fix sin revisión posterior
+    ("corregido", "dos Important"),                    # la cabecera declara más gaps que filas
+])
+def test_fase_cerrada_tarea_indeterminada_no_se_archiva_como_aprobada(correccion, cabecera):
+    """T-14 fix1 (fila 2): el veredicto final sale del lector único `decision_revision`. Una tarea
+    `indeterminada` (traza incompleta) no se archiva como aprobada: la fase no se archiva, el
+    motivo lo dice y ninguna herramienta pasa a aprobarla tras la ejecución."""
+    mod = _lint_mod()
+    jf = _jira_flow()
+    ra = (f"## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02) — {cabecera}\n\n" + TABLA +
+          f"| 1 | Important | gap a | T-01 | {correccion} | test verde |\n\n")
+    texto = FC_CABECERA.format(e01="completado", x01="x", c01="- **Cerrada**: 2026-01-02\n", f1=2)
+    with tempfile.TemporaryDirectory() as tmp:
+        carpeta = _carpeta(tmp, texto + "\n" + ra + FC_RC)
+        path = os.path.join(carpeta, "tasks.md")
+        antes = leer(path)
+        decision = mod.decision_revision(mod.secciones_revision(antes.decode("utf-8")), "T-01")
+        assert decision["resultado"] == "indeterminada"
+        d = run_json(carpeta, "--fases-cerradas", "--apply")
+        assert d["fases_cerradas"]["veredictos"] == {} and leer(path) == antes, d
+        motivos = {f["fase"][:6]: f["motivo"] for f in d["fases_cerradas"]["omitidas"]}
+        assert "indeterminada" in motivos["Fase 1"] and "T-01" in motivos["Fase 1"], motivos
+        assert "veredicto final" not in leer(path).decode("utf-8")
+        info, _ = jf.evidencia_aprobado(leer(path).decode("utf-8"), ["T-01"], True, jf.leer_historial(path))
+        assert info is None

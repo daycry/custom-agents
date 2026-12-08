@@ -708,9 +708,15 @@ def api(module, name):
     return getattr(module, name)
 
 
-def registro_entrada(tmp_path, hallazgos=(), **lentes):
+def seleccion(c=False, d=False, rango="b22dcba..HEAD"):
+    """Selección de `review-lens-select` que el registro conserva (T-14 fix1, fila 6)."""
+    return {"rango": rango, "C": {"marcada": c, "motivo": "ruta x.py" if c else "sin motivos"},
+            "D": {"marcada": d, "motivo": "bucle con E/S" if d else "sin motivos"}}
+
+
+def registro_entrada(tmp_path, hallazgos=(), sel=None, **lentes):
     data = {"lentes": {"A": "sin-hallazgos", "B": "sin-hallazgos", "C": "no-aplica", "D": "no-aplica",
-                       **lentes}, "hallazgos": list(hallazgos)}
+                       **lentes}, "hallazgos": list(hallazgos), "seleccion": sel or seleccion()}
     path = tmp_path / f"registro-{len(list(tmp_path.iterdir()))}.json"
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     return str(path)
@@ -794,7 +800,7 @@ def test_registro_estructurado_rechaza_un_registro_incoherente(ledger, tmp_path,
     assert writer(ledger, "review", *tasks, "--summary", "Fixture").returncode == 0
     before = ledger.read_bytes()
     data = {"lentes": {"A": "sin-hallazgos", "B": "sin-hallazgos", "C": "no-aplica", "D": "no-aplica", **lentes},
-            "hallazgos": hallazgos}
+            "hallazgos": hallazgos, "seleccion": seleccion()}
     if resultado:
         data["resultado"] = resultado
     path = tmp_path / "malo.json"
@@ -866,6 +872,11 @@ def test_indeterminada_historica_no_cambia_estado_y_se_despeja(ledger, monkeypat
     ("**Important**", ("important", None)),
     ("Minor (D)", ("minor", None)),
     ("Minor (Important)", (None, None)),
+    ("Minor (reclasificado a Important)", ("important", "minor")),     # fix1, fila 4
+    ("Minor (reclassified to Important)", ("important", "minor")),
+    ("Important (reclasificada a Minor)", ("minor", "important")),
+    ("Minor (reclasificado a Important desde Critical)", (None, None)),
+    ("Minor (sube a Important)", (None, None)),
     ("T-08", (None, None)),
 ])
 def test_reclasificada_grado_efectivo(grado, esperado):
@@ -877,6 +888,7 @@ def test_reclasificada_grado_efectivo(grado, esperado):
     ("Important → Minor", "limpia"),                    # reclasificada hacia abajo: no bloquea
     ("Minor (reclasificado desde Important)", "limpia"),
     ("Minor → Important", "con-hallazgos"),             # hacia arriba: bloquea (antes pasaba)
+    ("Minor (reclasificado a Important)", "con-hallazgos"),   # fix1, fila 4
 ])
 def test_reclasificada_cuenta_en_la_cabecera_y_decide_por_su_grado(ledger, monkeypatch, grado, resultado):
     ledger.write_text(BASE + HISTORICA.format(cabecera="1 Important", grado=grado, correccion="pendiente"),
@@ -936,3 +948,113 @@ def test_registro_estructurado_por_stdin_y_json_anidado_no_rompe_lectores(ledger
     section = lint.secciones_revision(nested)[0]
     assert "registro_error" in section
     assert lint.decision_revision([section], "T-01")["resultado"] == "indeterminada"
+
+
+# ---------------------------------------------------------------------------------------------
+# T-14 fix1 (revisión intento 1, filas 1, 3, 4, 5 y 6).
+
+PENDIENTE_EN_PROSA = """
+## Revisión de dos lentes — intento 1: Fase 1 (T-01) — 1 Important
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Missing check | T-01 | pendiente | a.py:1 |
+
+**Veredicto del plugin**: gaps (T-01)
+"""
+
+
+def registro_valido(lint, intento, alcance, **lentes):
+    r = {"registro": "revision", "version": 1, "id": f"R{intento}:{','.join(alcance)}", "intento": intento,
+         "alcance": list(alcance), "lentes": {"A": "sin-hallazgos", "B": "sin-hallazgos", "C": "no-aplica",
+                                              "D": "no-aplica", **lentes},
+         "hallazgos": [], "resultado": {}, "seleccion": seleccion()}
+    r["resultado"] = {t: lint.resultado_de_registro(r, t) for t in alcance}
+    assert lint.validar_registro(r) is None, lint.validar_registro(r)
+    return r
+
+
+@pytest.mark.parametrize("apertura, cierre", [("````markdown", "````"), ("~~~", "~~~"),
+                                              ("~~~~md", "~~~~"), ("`````", "`````")])
+def test_registro_estructurado_citado_dentro_de_otra_valla_no_cuenta(ledger, monkeypatch, apertura, cierre):
+    lint = load_script(KIT / "ledger-lint.py")
+    ejemplo = json.dumps(registro_valido(lint, 1, ["T-01"]))
+    ledger.write_text(BASE + PENDIENTE_EN_PROSA + f"\nEjemplo del formato:\n\n{apertura}\n```revision-registro\n"
+                      f"{ejemplo}\n```\n{cierre}\n", encoding="utf-8")
+    section = lint.secciones_revision(source(ledger))[0]
+    assert "registro" not in section and "registro_error" not in section
+    for sin_kit in (False, True):
+        assert decisiones_de_todos(ledger, "T-01", monkeypatch, sin_kit) == ("con-hallazgos", True, False)
+
+
+def test_registro_estructurado_de_nivel_superior_tras_una_valla_cerrada_si_cuenta(ledger, monkeypatch):
+    lint = load_script(KIT / "ledger-lint.py")
+    real = lint.render_registro(registro_valido(lint, 2, ["T-01"]))
+    ledger.write_text(BASE + PENDIENTE_EN_PROSA + "\n## Revisión de dos lentes — intento 2: Fase 1 (T-01) — "
+                      "sin gaps\n\n~~~\n```revision-registro\n{}\n```\n~~~\n\n" + real
+                      + "\n**Veredicto del plugin**: limpio\n", encoding="utf-8")
+    section = lint.secciones_revision(source(ledger))[1]
+    assert section["registro"]["alcance"] == ["T-01"] and "registro_error" not in section
+    assert decisiones_de_todos(ledger, "T-01", monkeypatch)[0] == "limpia"
+
+
+def test_registro_estructurado_con_alcance_distinto_de_la_cabecera_deja_indeterminada(ledger, monkeypatch):
+    lint = load_script(KIT / "ledger-lint.py")
+    ajeno = lint.render_registro(registro_valido(lint, 2, ["T-01"]))
+    ledger.write_text(BASE + PENDIENTE_EN_PROSA + "\n## Revisión de dos lentes — intento 2: Fase 1 (T-02) — "
+                      "sin gaps\n\n" + ajeno + "\n**Veredicto del plugin**: limpio\n", encoding="utf-8")
+    section = lint.secciones_revision(source(ledger))[1]
+    assert "registro" not in section and "alcance" in section["registro_error"][1]
+    for sin_kit in (False, True):
+        assert decisiones_de_todos(ledger, "T-01", monkeypatch, sin_kit) == ("con-hallazgos", True, False)
+    decision = lint.decision_revision(lint.secciones_revision(source(ledger)), "T-02")
+    assert decision["resultado"] == "indeterminada"
+    assert any("alcance" in motivo for motivo in decision["motivos"]), decision["motivos"]
+    assert any("alcance" in w for w in lint.lint(ledger)[1])
+
+
+@pytest.mark.parametrize("cabecera", ["an Important", "a Critical", "trece Important", "Important: dos",
+                                      "Critical: one", "thirteen Important", "veinte Critical",
+                                      "Important: muchos", "Important: 1x"])
+def test_recuento_en_palabras_no_reconocible_deja_indeterminada(ledger, monkeypatch, cabecera):
+    ledger.write_text(CERRADA + HISTORICA.format(cabecera=cabecera, grado="Minor", correccion="deuda aceptada"),
+                      encoding="utf-8")
+    for sin_kit in (False, True):
+        resultado, _gaps, aprobado = decisiones_de_todos(ledger, "T-01", monkeypatch, sin_kit)
+        assert (resultado, aprobado) == ("indeterminada", False), cabecera
+
+
+@pytest.mark.parametrize("cabecera", ["an Important", "Important: uno", "Critical: 0, Important: 1",
+                                      "one Important", "1 Important"])
+def test_recuento_en_palabras_que_cuadra_queda_limpia(ledger, monkeypatch, cabecera):
+    ledger.write_text(CERRADA + HISTORICA.format(cabecera=cabecera, grado="Important", correccion="corregido"),
+                      encoding="utf-8")
+    assert decisiones_de_todos(ledger, "T-01", monkeypatch)[0] == "limpia", cabecera
+
+
+def test_registro_estructurado_conserva_la_seleccion_de_lentes(ledger, tmp_path, monkeypatch):
+    tasks = ("--tasks", "T-01,T-02", "--attempt", "1")
+    assert writer(ledger, "review", *tasks, "--summary", "Fixture").returncode == 0
+    marcada = writer(ledger, "record", *tasks, "--input",
+                     registro_entrada(tmp_path, sel=seleccion(c=True)))
+    row = json.loads(marcada.stdout)
+    assert (marcada.returncode, row["status"]) == (1, "invalid_record") and "C" in row["message"], row
+    sin = tmp_path / "sin-seleccion.json"
+    sin.write_text(json.dumps({"lentes": {"A": "sin-hallazgos", "B": "sin-hallazgos", "C": "no-aplica",
+                                          "D": "no-aplica"}, "hallazgos": []}), encoding="utf-8")
+    row = json.loads(writer(ledger, "record", *tasks, "--input", str(sin)).stdout)
+    assert row["status"] == "invalid_record" and "seleccion" in row["message"], row
+    for malo in ("b22dcba HEAD", "T-01..HEAD", ""):
+        row = json.loads(writer(ledger, "record", *tasks, "--input",
+                                registro_entrada(tmp_path, sel=seleccion(rango=malo))).stdout)
+        assert row["status"] == "invalid_record" and "rango" in row["message"], (malo, row)
+    ok = writer(ledger, "record", *tasks, "--input",
+                registro_entrada(tmp_path, sel=seleccion(c=True, d=True), C="sin-hallazgos", D="no-ejecutada"))
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    text = source(ledger)
+    assert "Selección (`review-lens-select`, `b22dcba..HEAD`): C marcada · D marcada." in text
+    lint = load_script(KIT / "ledger-lint.py")
+    record = lint.secciones_revision(text)[0]["registro"]
+    assert record["seleccion"]["C"] == {"marcada": True, "motivo": "ruta x.py"}
+    for sin_kit in (False, True):   # D marcada y no ejecutada: falla cerrado
+        assert decisiones_de_todos(ledger, "T-01", monkeypatch, sin_kit)[0] == "indeterminada"
