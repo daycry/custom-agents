@@ -974,3 +974,115 @@ def test_creacion_exclusiva_reclamar_por_clave_ignora_los_demas_pendientes(tmp_p
     assert item is not None and item["clave"] == "b-mio" and item["payload"] == {"x": 2}
     assert outbox.estado(str(d))["outbox"] == 1      # el ajeno sigue en la cola, sin cortesía
     assert outbox._leer_sidecar(os.path.join(str(d), "outbox", "a-primero.json" + outbox.INTENTOS_SUFFIX))["no_antes_de"] == 0.0
+
+
+# ------------------------------------------------------------------ T-05 fix1 (auditoria-astra)
+
+def test_escribir_atomico_limpia_el_temporal_si_falla_el_reemplazo(tmp_path, monkeypatch):
+    """Fila 4 del intento 1: `_escribir_atomico` (manifiestos, `.causa.json`, sidecars) no deja un
+    `.tmp-*` si el `os.replace` final falla; el item sigue en `processing/`."""
+    d = tmp_path / "cola"
+    outbox.escribir(str(d), "ev1", {"a": 1})
+    item = outbox.reclamar(str(d))
+
+    def replace_que_falla(a, b):
+        raise OSError(errno.ENOSPC, "disco lleno simulado")
+    monkeypatch.setattr(outbox.os, "replace", replace_que_falla)
+    with pytest.raises(OSError):
+        outbox.completar(item)
+    monkeypatch.undo()
+    assert [f for f in os.listdir(os.path.join(str(d), "done")) if f.startswith(".tmp-")] == []
+    assert os.path.isfile(item["path"])
+
+
+def _sin_enlaces(monkeypatch, numero=errno.EPERM):
+    def link(a, b):
+        raise OSError(numero, "Operation not permitted")
+    monkeypatch.setattr(outbox.os, "link", link)
+    monkeypatch.setattr(outbox, "_RENAME_NO_PISA", False, raising=False)   # vfat/exFAT/FUSE en POSIX
+
+
+@pytest.mark.parametrize("numero", [errno.EPERM, errno.EACCES, errno.EINVAL])
+def test_creacion_exclusiva_sin_enlaces_duros_en_posix_sigue_publicando(tmp_path, monkeypatch, numero):
+    """Fila 3: sin enlaces duros (vfat, exFAT, FUSE; SMB con EACCES) se publica con O_EXCL del
+    destino y luego el contenido; nunca sobrescribe ni deja temporales."""
+    d = tmp_path / "cola"
+    _sin_enlaces(monkeypatch, numero)
+    p = outbox.crear(str(d), "sync-1", {"ops": ["A"]})
+    assert outbox.crear(str(d), "sync-1", {"ops": ["A"]}) == p
+    with pytest.raises(outbox.ClaveOcupada):
+        outbox.crear(str(d), "sync-1", {"ops": ["B"]})
+    monkeypatch.setattr(outbox, "_localizar", lambda dir_, clave: None)   # carrera
+    with pytest.raises(FileExistsError):
+        outbox.crear(str(d), "sync-1", {"ops": ["B"]})
+    assert outbox.escribir(str(d), "sync-1", {"ops": ["C"]}) == p
+    with open(p, encoding="utf-8") as fh:
+        assert json.load(fh) == {"ops": ["A"]}
+    assert sorted(os.listdir(os.path.join(str(d), "outbox"))) == ["sync-1.json"]
+
+
+def test_reclamar_ignora_un_sobre_a_medio_escribir_y_recoge_el_abandonado(tmp_path):
+    """Fila 3: el destino reservado con O_EXCL existe vacío hasta que llega el contenido; un lector
+    no lo reclama mientras es reciente y lo entrega como ilegible cuando quedó abandonado."""
+    d = tmp_path / "cola"
+    outbox.escribir(str(d), "otro", {"x": 1})
+    reservado = d / "outbox" / "a-medias.json"
+    reservado.write_bytes(b"")
+    assert outbox.reclamar(str(d), clave="a-medias") is None
+    assert reservado.is_file()
+    viejo = time.time() - outbox.CLAIMING_TTL_S - 5
+    os.utime(reservado, (viejo, viejo))
+    item = outbox.reclamar(str(d), clave="a-medias")
+    assert item is not None and item["payload"] is None
+
+
+class _Cerrojo:
+    """Mantiene `.claim.lock` bloqueado desde otro descriptor, como otra corrida."""
+
+    def __init__(self, d):
+        self.path = os.path.join(str(d), ".claim.lock")
+
+    def __enter__(self):
+        self.fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600)
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(self.fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return self
+
+    def __exit__(self, *exc):
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(self.fd, msvcrt.LK_UNLCK, 1)
+        os.close(self.fd)
+
+
+def _motivo_de(d, clave):
+    """Último motivo que `reclamar(..., motivo=[])` da para no entregar (None si no lo informa)."""
+    motivo = []
+    try:
+        item = outbox.reclamar(str(d), clave=clave, motivo=motivo)
+    except TypeError:
+        item = None
+    assert item is None
+    return motivo[-1] if motivo else {"motivo": None}
+
+
+def test_reclamar_informa_el_motivo_cuando_no_entrega(tmp_path):
+    """Fila 2: `reclamar(..., motivo=[])` distingue cerrojo ocupado, cerrojo no usable, backoff y
+    nada pendiente."""
+    d = tmp_path / "cola"
+    outbox.escribir(str(d), "ev1", {"a": 1})
+    with _Cerrojo(d):
+        assert _motivo_de(d, "ev1")["motivo"] == "cerrojo_ocupado"
+    item = outbox.reclamar(str(d), clave="ev1")
+    outbox.reencolar_o_dead_letter(item, "fallo", backoff=True)
+    motivo = _motivo_de(d, "ev1")
+    assert motivo["motivo"] == "backoff" and motivo["intentos"] == 1
+    assert motivo["no_antes_de"].endswith("Z")
+    assert _motivo_de(d, "otro")["motivo"] == "sin_pendientes"
+    os.remove(os.path.join(str(d), ".claim.lock"))
+    os.mkdir(os.path.join(str(d), ".claim.lock"))
+    assert _motivo_de(d, "ev1")["motivo"] == "cerrojo_inutilizable"

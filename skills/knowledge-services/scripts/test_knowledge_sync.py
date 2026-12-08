@@ -913,3 +913,222 @@ def test_clave_unica_dos_procesos_concurrentes_con_reloj_fijo(tmp_path):
     for lote in lotes:
         with open(os.path.join(_dir_outbox(root), "done", lote + ".json.manifest.json"), encoding="utf-8") as fh:
             assert json.load(fh).get("lote") == lote
+
+
+# ------------------------------------------------------------------ T-05 fix1 (auditoria-astra)
+
+_ARGV_SYNC = ["--backend", "testx", "--json", "--backends-dir", FIXTURES_BACKENDS]
+
+
+def _parchear_outbox(monkeypatch, parche):
+    """Aplica `parche(mod)` al `outbox.py` que carga `knowledge-sync` en esta corrida."""
+    original = ks_sync._cargar_por_ruta
+
+    def cargar(ruta, nombre):
+        mod = original(ruta, nombre)
+        if nombre == "ks_outbox":
+            parche(mod)
+        return mod
+    monkeypatch.setattr(ks_sync, "_cargar_por_ruta", cargar)
+
+
+def _backend_test():
+    return ks_sync._cargar_por_ruta(os.path.join(FIXTURES_BACKENDS, "backend_test.py"), "bt_fix1")
+
+
+def _drenaje_concurrente(monkeypatch, entradas, veces=None, adaptador=None):
+    """Simula otra corrida cuyo drenaje (con SU instantánea `entradas`) reclama el lote recién
+    creado antes que su dueño. `veces=None`: en cada lote; si no, solo en los `veces` primeros."""
+    cuenta = {"n": 0}
+
+    def parche(ob):
+        real = ob.crear
+
+        def crear(d, clave, payload):
+            r = real(d, clave, payload)
+            if veces is None or cuenta["n"] < veces:
+                cuenta["n"] += 1
+                ks_sync._drenar_outbox_propia(ob, adaptador or _backend_test(), {}, d, "testx",
+                                              current_entries=entradas)
+            return r
+        ob.crear = crear
+    _parchear_outbox(monkeypatch, parche)
+    return cuenta
+
+
+def _proyecto(root, n):
+    _taxonomy(root, _categorias())
+    for i in range(n):
+        _entrada(root, "gotchas", f"e{i}.md", f"e{i}", "ENRUTADA")
+
+
+def _ops_de_lote(root, lote, carpeta="done"):
+    with open(os.path.join(_dir_outbox(root), carpeta, lote + ".json"), encoding="utf-8") as fh:
+        return json.load(fh)["ops"]
+
+
+def test_ops_del_sobre_drenaje_ajeno_con_otra_instantanea_no_da_exito_falso(tmp_path, capsys, monkeypatch):
+    """Fila 1 (sonda P1): el drenaje de otra corrida reclama el lote y replanifica con SU
+    instantánea (solo e0). La corrida dueña comprueba en el recibo qué ops se aplicaron y publica
+    lo que faltó en un lote nuevo: las dos entradas quedan publicadas."""
+    root = str(tmp_path)
+    _proyecto(root, 2)
+    cuenta = _drenaje_concurrente(monkeypatch, [{"id": "e0", "modo": "completo"}], veces=1)
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 0
+    assert cuenta["n"] == 1
+    salida = json.loads(capsys.readouterr().out)
+    lotes = _sobres_done(root)
+    assert len(lotes) == 2, lotes
+    assert [op["id"] for op in _ops_de_lote(root, salida["lote"])] == ["e1"]
+    with open(os.path.join(_dir_outbox(root), "done", salida["lote"] + ".json.manifest.json"),
+              encoding="utf-8") as fh:
+        assert json.load(fh)["aplicados"] == 1
+
+
+def test_ops_del_sobre_drenaje_ajeno_persistente_sale_con_error_claro(tmp_path, capsys, monkeypatch):
+    """Fila 1: si la otra corrida se lleva cada lote sin aplicar las ops propias, la corrida sale
+    con 1, sin recibo en la salida, y dice cuántas operaciones quedaron sin aplicar."""
+    root = str(tmp_path)
+    _proyecto(root, 2)
+    _drenaje_concurrente(monkeypatch, [{"id": "e0", "modo": "completo"}])
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 1
+    capturado = capsys.readouterr()
+    assert capturado.out == ""
+    assert "corrida concurrente" in capturado.err and "sin aplicar" in capturado.err
+
+
+def test_ops_del_sobre_drenaje_ajeno_con_la_misma_instantanea_sale_con_su_recibo(tmp_path, capsys, monkeypatch):
+    """Fila 5: otra corrida completó el lote con las mismas ops: sale 0 con el recibo de su lote."""
+    root = str(tmp_path)
+    _proyecto(root, 1)
+    _drenaje_concurrente(monkeypatch, [{"id": "e0", "modo": "completo"}])
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 0
+    capturado = capsys.readouterr()
+    salida = json.loads(capturado.out)
+    (lote,) = _sobres_done(root)
+    assert salida["lote"] == lote and salida["apply"]["lote"] == lote
+    assert salida["apply"]["aplicados"] == 1
+    assert "corrida concurrente" in capturado.err
+
+
+def test_clave_unica_reintenta_con_clave_nueva_y_propaga_tras_tres(tmp_path, capsys, monkeypatch):
+    """Fila 5: `ClaveOcupada` prueba otra clave; a la tercera, la corrida sale con 1 sin pisar nada."""
+    root = str(tmp_path)
+    _proyecto(root, 1)
+    vistas = []
+
+    def ocupada_dos_veces(ob):
+        real = ob.crear
+
+        def crear(d, clave, payload):
+            vistas.append(clave)
+            if len(vistas) <= 2:
+                raise ob.ClaveOcupada(clave)
+            return real(d, clave, payload)
+        ob.crear = crear
+    _parchear_outbox(monkeypatch, ocupada_dos_veces)
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 0
+    assert len(set(vistas)) == 3
+    assert json.loads(capsys.readouterr().out)["lote"] == vistas[-1]
+
+    vistas.clear()
+
+    def siempre_ocupada(ob):
+        def crear(d, clave, payload):
+            vistas.append(clave)
+            raise ob.ClaveOcupada(clave)
+        ob.crear = crear
+    _parchear_outbox(monkeypatch, siempre_ocupada)
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 1
+    assert len(set(vistas)) == ks_sync._MAX_CLAVES_LOTE == 3
+    assert "no se pudo crear el lote" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("payload", [None, {"backend": "otro", "ops": []}, {"backend": "testx", "ops": "x"}])
+def test_ops_del_sobre_ilegible_o_de_otro_backend_va_a_dead_letter(tmp_path, capsys, monkeypatch, payload):
+    """Fila 5: un sobre reclamado ilegible o de otro backend va a dead-letter y la corrida sale 1."""
+    root = str(tmp_path)
+    _proyecto(root, 1)
+
+    def parche(ob):
+        real = ob.reclamar
+
+        def reclamar(*a, **k):
+            item = real(*a, **k)
+            if item is not None and k.get("clave"):
+                item["payload"] = payload
+            return item
+        ob.reclamar = reclamar
+    _parchear_outbox(monkeypatch, parche)
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 1
+    assert "dead-letter" in capsys.readouterr().err
+    dl = os.path.join(_dir_outbox(root), "dead-letter")
+    assert [f for f in os.listdir(dl) if f.endswith(".causa.json")]
+
+
+def _bloquear(fd):
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _desbloquear(fd):
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    os.close(fd)
+
+
+def test_espera_agotada_con_el_cerrojo_ocupado_lo_dice(tmp_path, capsys, monkeypatch):
+    """Filas 2 y 5: otra corrida mantiene `.claim.lock`; tras la espera, el mensaje nombra el cerrojo."""
+    root = str(tmp_path)
+    _proyecto(root, 1)
+    monkeypatch.setattr(ks_sync, "_ESPERA_RECLAMO_S", 0.3)
+    d = _dir_outbox(root)
+    os.makedirs(d, exist_ok=True)
+    fd = os.open(os.path.join(d, ".claim.lock"), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        _bloquear(fd)
+        t0 = _time.monotonic()
+        assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 1
+        assert _time.monotonic() - t0 < 5
+    finally:
+        _desbloquear(fd)
+    err = capsys.readouterr().err
+    assert "cerrojo" in err and "ocupado" in err
+
+
+def test_lote_reencolado_con_backoff_por_otra_corrida_lo_dice_sin_esperar(tmp_path, capsys, monkeypatch):
+    """Fila 2 (sonda P2): el drenaje ajeno falla al aplicar y reencola el lote con backoff; la
+    corrida no espera en vano y dice que está reencolado, con la hora del próximo intento."""
+    root = str(tmp_path)
+    _proyecto(root, 1)
+
+    class Falla:
+        def plan(self, e, c):
+            return [{"x": 1}]
+
+        def apply(self, o, c):
+            raise RuntimeError("bridge caido")
+    _drenaje_concurrente(monkeypatch, [], adaptador=Falla())
+    t0 = _time.monotonic()
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 1
+    assert _time.monotonic() - t0 < ks_sync._ESPERA_RECLAMO_S / 2
+    err = capsys.readouterr().err
+    assert "backoff" in err and "cerrojo" not in err
+
+
+def test_cerrojo_no_usable_lo_dice(tmp_path, capsys, monkeypatch):
+    """Fila 2: `.claim.lock` no es un fichero regular; el mensaje lo nombra y no espera en vano."""
+    root = str(tmp_path)
+    _proyecto(root, 1)
+    d = _dir_outbox(root)
+    os.makedirs(os.path.join(d, ".claim.lock"))
+    t0 = _time.monotonic()
+    assert ks_sync.main(_ARGV_SYNC + ["--root", root]) == 1
+    assert _time.monotonic() - t0 < ks_sync._ESPERA_RECLAMO_S / 2
+    err = capsys.readouterr().err
+    assert ".claim.lock" in err and "no es usable" in err
