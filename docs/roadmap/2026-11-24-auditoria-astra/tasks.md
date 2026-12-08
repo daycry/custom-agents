@@ -49,9 +49,9 @@ changelog: Fixed
 | Fase 1 — Puertas que aprueban lo que no deben | 3 | 3 | 100.0% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
 | Fase 2 — Alcance y rendimiento de la consola | 2 | 2 | 100.0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
 | Fase 3 — Pérdida de datos y privacidad | 2 | 2 | 100.0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
-| Fase 4 — Idempotencia, publicación y resto de Minor | 4 | 5 | 80.0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
+| Fase 4 — Idempotencia, publicación y resto de Minor | 5 | 5 | 100.0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
 | Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
-| **TOTAL** | **12** | **14** | **85.7%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
+| **TOTAL** | **13** | **14** | **92.9%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
 > Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
 
@@ -547,7 +547,7 @@ RED fix1: `agent-kits/shared/test_journal.py -k "heredada or journal_apagado or 
 
 ## Fase 4 — Idempotencia, publicación y resto de Minor
 
-**Estado**: en-revision · **Estimado**: 23h · **Real**: — · **Coste est.**: 1164.48 € · **Tokens est.**: 2595k
+**Estado**: completado · **Estimado**: 23h · **Real**: — · **Coste est.**: 1164.48 € · **Tokens est.**: 2595k
 
 RED: `agent-kits/shared/test_journal.py::test_la_documentacion_avisa_de_que_apagar_el_journal_no_es_una_pausa` falló contra los docs de HEAD en afa41e3 · 2026-12-08 (fix2 del orquestador, revisión intento 2, gap 1; GREEN `cc02fb9`).
 
@@ -787,7 +787,8 @@ RED: `skills/jira-sync/scripts/test_jira_flow.py -k "con_bom or documenta_los_ca
 
 - **Descripción**: Dos sesiones sobre tareas distintas del mismo checkout comparten ventana en `usage-meter.py` y ambas se imputan los eventos de las dos, publicándose como `medido`. En Codex (`:825-880`) se leen todos los `nearby` del mismo `cwd` y `CODEX_THREAD_ID` solo fuerza a incluir el activo; OpenCode (`:883-915`) suma todas las sesiones del directorio; `_procedencia` (`:1105-1113`) nunca marca `parcial` con varias sesiones. Con `CODEX_THREAD_ID` debe contar solo esa sesión (y sus subagentes); si hay varias sesiones sin identidad, atribuir por proyecto y marcar la cobertura como parcial, también para OpenCode. El residuo de sesiones antiguas reanudadas (#16) ya lo corrigió `plugin-audit-2` T-40.
 - **Changelog**: La medición de tokens ya no atribuye a una tarea los eventos de otra sesión simultánea y avisa cuando solo puede atribuir por proyecto.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 5h · real —
 - **Tiempo IA (ejec.)**: est. 1.08h · real 0.25h (medido: 51k tok de salida, 81k de caché creada, 2,80 €, clave `2026-11-24-auditoria-astra/T-11`, 18 min de reloj; `tokens_atribucion: agente`, 1 transcript de subagente — medido ya con la atribución de esta tarea: excluye al implementer paralelo de T-09 y al orquestador) + fix1 0.19h (medido: 35k tok de salida, 65k de caché creada, 1,83 €, clave `2026-11-24-auditoria-astra/T-11-fix1`; `tokens_atribucion: agente`, `completa`, 1 transcript de subagente, cerrado con el código del fix1) = 0.44h
 - **Supervisión**: est. 0.27h (≈25 % IA) · real —
@@ -854,6 +855,8 @@ RED: `agent-kits/shared/test_usage_meter_runtimes.py (fix1, commit 39d6c70)` fal
 ## Fase 5 — Resolución de kits
 
 **Estado**: en-revision · **Estimado**: 12h · **Real**: — · **Coste est.**: 608.83 € · **Tokens est.**: 1600k
+
+RED: `agent-kits/shared/test_usage_meter_runtimes.py -k "una_sola_orden or otra_clave_seguido"` falló con 4 AssertionError en e5873c3 · 2026-12-08 (fix2 del orquestador, revisión intento 2, gap B1; GREEN en el commit siguiente: 237 passed con egress).
 
 ### T-10 — Resolución de kits: un único preámbulo que respete `SHAREDKIT` (hallazgo 21)
 
@@ -1433,10 +1436,45 @@ Resultado: 0 Critical, 2 Important, 5 Minor.
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | Cuando el dueño de la ventana es la sesión principal, cuenta toda su carpeta como `completa` sin comprobar subagentes solapados. El orquestador que lanza `start` y despacha dos implementers en paralelo mide los tokens de los dos (10210 en lugar de unos 210), sin aviso: es el hallazgo 9. Sin dueño, ese mismo caso sí da `parcial` (B, sonda P2b) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:647-653` |
-| 2 | Important | CI en rojo: `tests/test_hook_network_egress.py` da 4 fallos por `usage-meter.py` (cadenas «ejecutable claude» y `'\.py'` sin resolver en la huella de egress) desde `9b94fd0` (revisor del intento 3 de T-09, fuera de lente) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:886,930,1097,1659` |
-| 3 | Minor | El test de C4 se escribió en la fase GREEN, sin rojo evidenciado (constitución §1): la línea `RED:` cuenta 14 y la evidencia, 15 (A) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/test_usage_meter_runtimes.py:605` |
-| 4 | Minor | Un marcador antiguo, sin `sesion`, toma la identidad de quien cierra y `validos` descarta el `start` real hecho en otra sesión (antes daba 730 y ahora 30) (B, sonda P3) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:531,641-645,1530` |
-| 5 | Minor | Si la tarea sigue en otra sesión, el cierre cuenta solo la sesión del marcador como `completa`, sin avisar de que la identidad del entorno es otra (relevo entre sesiones) (B, sonda P4) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:531,655` |
-| 6 | Minor | El `.*?` de `_patron_start` (con `re.S`) salta entre órdenes: un `start` de otra clave seguido de `--artefacto <clave>` en el mismo comando se toma como el arranque de esa clave (B, sonda P6) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:579` |
-| 7 | Minor | En Codex, `transcripts_leidos` incluye las sesiones excluidas; con identidad se excluye sin aviso el uso de otras sesiones; si el formato `thread_spawn` (sin contrastar) no aparece, los subagentes se pierden y sale `completa` (B) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/usage-meter.py:563-564,1063` |
+| 1 | Important | Cuando el dueño de la ventana es la sesión principal, cuenta toda su carpeta como `completa` sin comprobar subagentes solapados. El orquestador que lanza `start` y despacha dos implementers en paralelo mide los tokens de los dos (10210 en lugar de unos 210), sin aviso: es el hallazgo 9. Sin dueño, ese mismo caso sí da `parcial` (B, sonda P2b) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/usage-meter.py:647-653` |
+| 2 | Important | CI en rojo: `tests/test_hook_network_egress.py` da 4 fallos por `usage-meter.py` (cadenas «ejecutable claude» y `'\.py'` sin resolver en la huella de egress) desde `9b94fd0` (revisor del intento 3 de T-09, fuera de lente) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/usage-meter.py:886,930,1097,1659` |
+| 3 | Minor | El test de C4 se escribió en la fase GREEN, sin rojo evidenciado (constitución §1): la línea `RED:` cuenta 14 y la evidencia, 15 (A) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/test_usage_meter_runtimes.py:605` |
+| 4 | Minor | Un marcador antiguo, sin `sesion`, toma la identidad de quien cierra y `validos` descarta el `start` real hecho en otra sesión (antes daba 730 y ahora 30) (B, sonda P3) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/usage-meter.py:531,641-645,1530` |
+| 5 | Minor | Si la tarea sigue en otra sesión, el cierre cuenta solo la sesión del marcador como `completa`, sin avisar de que la identidad del entorno es otra (relevo entre sesiones) (B, sonda P4) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/usage-meter.py:531,655` |
+| 6 | Minor | El `.*?` de `_patron_start` (con `re.S`) salta entre órdenes: un `start` de otra clave seguido de `--artefacto <clave>` en el mismo comando se toma como el arranque de esa clave (B, sonda P6) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/usage-meter.py:579` |
+| 7 | Minor | En Codex, `transcripts_leidos` incluye las sesiones excluidas; con identidad se excluye sin aviso el uso de otras sesiones; si el formato `thread_spawn` (sin contrastar) no aparece, los subagentes se pierden y sale `completa` (B) | T-11 | corregido en fix1 (`39d6c70`/`74b6381`; verificado en el intento 2) | `agent-kits/shared/usage-meter.py:563-564,1063` |
+
+## Revisión de dos lentes — intento 2: Fase 4 (T-11) — verificación del fix1 (T-11)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-11"],"hallazgos":[{"correccion":"e5873c3 y su GREEN","estado":"corregido","evidencia":"agent-kits/shared/usage-meter.py:610","gap":"un start valido en una sola orden con continuacion, 2>&1 o & entre comillas no se reconocia como dueno","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-11"]},{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20)","estado":"deuda","evidencia":"agent-kits/shared/usage-meter.py:574-575","gap":"en Codex _relevo toma por relevo un hilo hijo y su padre (falso aviso y parcial)","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-11"]},{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20)","estado":"deuda","evidencia":"agent-kits/shared/usage-meter.py:583-593","gap":"en Codex la regla de subagentes solapados de la fila 1 aun no se aplica","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-11"]}],"id":"R2:T-11","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-11":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"el medidor lee transcripts del usuario (criterio del orquestador)"},"D":{"marcada":false,"motivo":"lectura acotada a 256 KiB por fichero; medida en B"},"rango":"b22dcba..9eb53c5"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | un start valido en una sola orden con continuacion, 2>&1 o & entre comillas no se reconocia como dueno (B) | T-11 | corregido: e5873c3 y su GREEN | agent-kits/shared/usage-meter.py:610 |
+| 2 | Minor | en Codex _relevo toma por relevo un hilo hijo y su padre (falso aviso y parcial) (B) | T-11 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20) | agent-kits/shared/usage-meter.py:574-575 |
+| 3 | Minor | en Codex la regla de subagentes solapados de la fila 1 aun no se aplica (B) | T-11 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20) | agent-kits/shared/usage-meter.py:583-593 |
+
+Selección (`review-lens-select`, `b22dcba..9eb53c5`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-11 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre el fix1 (`39d6c70`, `74b6381`, `9eb53c5`), con transcripts sintéticos. Filas 1-7 del intento 1 ✓:
+- la sesión principal dueña con subagentes solapados da `parcial`; la decisión de no excluirlos es correcta, porque nada ata un subagente a la clave;
+- la puerta de egress queda verde corrigiendo el código, sin debilitar su detección;
+- el RED de C4 se reprodujo;
+- el relevo entre sesiones y los marcadores antiguos dan `parcial`;
+- `start` y `--artefacto` van en la misma orden;
+- `transcripts_leidos` en Codex cuenta solo lo incluido.
+
+`test_cold_history` se endurece. La Lente C no encuentra hallazgos.
+
+Resultado: 0 Critical, 0 Important y 3 Minor de la Lente B:
+- **1, corregido por el orquestador** (RED `e5873c3`, GREEN en el commit siguiente). La clase de caracteres de la fila 6 rechazaba un `start` válido escrito en una sola orden: continuación de bash o PowerShell, `2>&1`, o un `&` entre comillas. Sin dueño, el cierre sumaba la sesión principal como `completa`. Ahora `_ordenes` parte el comando orden a orden, fuera de comillas.
+- **2 y 3, deuda aceptada** (criterio de cierre del usuario, 2026-11-20):
+  - en Codex, `_relevo` toma por relevo un hilo hijo y su padre, lo que da un falso aviso y `parcial` aunque se cuenta el árbol correcto;
+  - en Codex, la regla de subagentes solapados de la fila 1 aún no se aplica (`completa` con dos hijos solapados). No es verificable contra Codex real.
