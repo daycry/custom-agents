@@ -50,8 +50,9 @@ o <slug>/T-03). `close` emite JSON por stdout; quien llama lo vuelca al bloque
 Contrato de procedencia y cobertura de `close` (D-086; claves PLANAS y aditivas, siempre presentes):
   tokens_procedencia    transcript | sin_medida   (de dónde salen los tokens; sin_medida ≠ 0 tokens)
   tokens_cobertura      completa | parcial | sin_medida  (parcial: fichero ilegible, usage no numérico o
-                        atribución ambigua: varias sesiones sin identidad, identidad no localizada o
-                        subagentes simultáneos sin dueño)
+                        atribución ambigua: varias sesiones sin identidad, identidad no localizada,
+                        subagentes simultáneos de una sesión contada entera, relevo entre sesiones o,
+                        en Codex, otros hilos sin thread_spawn que distinga a los subagentes)
   tokens_atribucion     agente | sesion | proyecto, o null sin medida (T-11: de quién son los tokens;
                         identidad = CLAUDE_CODE_SESSION_ID / CODEX_THREAD_ID guardada en el `start` y, en
                         Claude, el transcript que lanzó `start --artefacto <clave>`)
@@ -526,10 +527,19 @@ _SESION_ENV = {"claude": "CLAUDE_CODE_SESSION_ID", "codex": "CODEX_THREAD_ID"}
 _COLA_DUENO_BYTES = 256 * 1024   # la llamada a `start` precede al tamaño anotado en el marcador
 
 
-def _sesion_declarada(runtime, marcador=None):
-    """Identidad de sesión: la del marcador (vista en el `start`) o la del entorno; None si no es válida."""
-    valor = (marcador or {}).get("sesion") or os.environ.get(_SESION_ENV.get(runtime, ""), "")
+def _sesion_valida(valor):
     return valor if isinstance(valor, str) and _SESION_RE.fullmatch(valor) else None
+
+
+def _sesion_entorno(runtime):
+    """Identidad de la sesión que ejecuta esta orden (variable del runtime); None si no es válida."""
+    return _sesion_valida(os.environ.get(_SESION_ENV.get(runtime, ""), ""))
+
+
+def _sesion_marcador(marcador):
+    """Identidad vista en el `start`. Un marcador anterior a T-11 no la tiene y NUNCA adopta la de quien
+    cierra: sin ella la ventana se atribuye por su dueño o por proyecto."""
+    return _sesion_valida((marcador or {}).get("sesion"))
 
 
 def _desciende(nodo, ancestro, padres):
@@ -555,13 +565,32 @@ def _ambigua(cobertura, avisos, motivo):
     avisos.append(motivo + "; cobertura parcial")
 
 
-def _atribuir_sesiones(runtime, contribuyen, padres, identidad, cobertura, avisos):
-    """Sesiones que cuentan: con identidad localizada, ella y sus subagentes (`padres`: sesión → padre);
-    sin ella, todas, y más de un árbol de sesiones en la ventana declara la atribución ambigua."""
+# La sesión que cierra no es la que abrió la ventana: cuenta la que la abrió, pero lo hecho en la otra
+# no entra y la medida no puede declararse completa.
+_RELEVO = ("relevo entre sesiones (cierra una sesión distinta de la que abrió la ventana; solo cuenta "
+           "la que la abrió)")
+
+
+def _relevo(propia, entorno):
+    return bool(propia and entorno and propia != entorno)
+
+
+def _atribuir_sesiones(runtime, contribuyen, padres, identidad, cobertura, avisos, linaje=True):
+    """Sesiones que cuentan: con identidad localizada, ella y sus subagentes (`padres`: sesión → padre),
+    avisando de las que excluye; sin ella, todas, y más de un árbol de sesiones en la ventana declara la
+    atribución ambigua. `linaje=False`: ninguna sesión declara a su padre, así que un subagente de la
+    identidad no se distingue de una sesión ajena y excluirlo no deja la medida completa."""
     if identidad is not None:
         if identidad in padres:
             cobertura["atribucion"] = "sesion"
-            return {s for s in contribuyen if _desciende(s, identidad, padres)}
+            incluidas = {s for s in contribuyen if _desciende(s, identidad, padres)}
+            if ajenas := len(contribuyen - incluidas):
+                avisos.append(f"{runtime}: {ajenas} sesión(es) con uso en la ventana excluida(s) por "
+                              "identidad de sesión")
+                if not linaje:
+                    _ambigua(cobertura, avisos, f"{runtime}: ningún rollout declara thread_spawn; un "
+                                                "subagente del hilo no se distingue de otra sesión")
+            return incluidas
         _ambigua(cobertura, avisos, f"{runtime}: identidad de sesión no localizada; atribución por proyecto")
     cobertura["atribucion"] = "proyecto"
     raices = {_raiz(s, padres) for s in contribuyen}
@@ -576,8 +605,10 @@ def _patron_start(artefacto):
     if not artefacto:
         return None
     clave = re.escape(artefacto)
-    regex = re.compile(r"usage-meter(?:\.py)?[\"']?\s+start\b.*?--artefacto(?:=|\s+)[\"']?" + clave
-                       + r"(?=[\"'\s;&|)]|$)", re.S)
+    # `start` y `--artefacto <clave>` en la MISMA orden: sin `&&`, `;`, `|` ni salto de línea en medio
+    # (el `start` de otra clave seguido de otra orden con `--artefacto <clave>` no es este arranque).
+    regex = re.compile(r"usage-meter(?:[.]py)?[\"']?\s+start\b[^\r\n;&|]*?--artefacto(?:=|\s+)[\"']?"
+                       + clave + r"(?=[\"'\s;&|)]|$)")
     return json.dumps(artefacto, ensure_ascii=False)[1:-1], regex
 
 
@@ -633,10 +664,23 @@ def _solapados(intervalos):
     return len(solapan)
 
 
-def _atribuir_claude(tdir, candidatos, contribuyen, intervalos, inicio_dt, sesion, cobertura, avisos):
+def _sesion_entera(raiz, contribuyen, intervalos, cobertura, avisos):
+    """Carpeta entera de una sesión. Dos subagentes suyos que se solapan pueden ser tareas distintas
+    (un orquestador que despacha en paralelo) y nada en su transcript los ata a la clave: parcial."""
+    cobertura["atribucion"] = "sesion"
+    hijos = [intervalos[c] for c in contribuyen if "/" in c and _raiz_claude(c) == raiz and c in intervalos]
+    if n := _solapados(hijos):
+        _ambigua(cobertura, avisos, f"claude: {n} subagentes simultáneos sin identidad de agente "
+                                    "(lanza `start` desde el agente que mide)")
+    return lambda clave: _raiz_claude(clave) == raiz
+
+
+def _atribuir_claude(tdir, candidatos, contribuyen, intervalos, inicio_dt, sesion, cobertura, avisos,
+                     entorno=None):
     """Transcripts que cuentan en Claude Code. El dueño es el que lanzó `start` (el más cercano antes del
-    inicio): un subagente cuenta solo su transcript; la sesión principal, su carpeta entera. Sin dueño,
-    la sesión declarada y, sin ella, el proyecto, con cobertura parcial si se mezclan trabajos."""
+    inicio): un subagente cuenta solo su transcript; la sesión principal, su carpeta entera (parcial si
+    tiene subagentes simultáneos). Sin dueño, la sesión declarada y, sin ella, el proyecto, con cobertura
+    parcial si se mezclan trabajos. `entorno` es la sesión que cierra: si no es la que abrió, relevo."""
     localizada = sesion is not None and ((tdir / f"{sesion}.jsonl").is_file() or (tdir / sesion).is_dir())
     if sesion is not None and not localizada:
         _ambigua(cobertura, avisos, "claude: identidad de sesión no localizada; atribución por proyecto")
@@ -646,19 +690,16 @@ def _atribuir_claude(tdir, candidatos, contribuyen, intervalos, inicio_dt, sesio
                and (not localizada or _raiz_claude(clave) == sesion)]
     if validos:
         dueno = max(validos)[1]
+        if _relevo(sesion or _raiz_claude(dueno), entorno):
+            _ambigua(cobertura, avisos, "claude: " + _RELEVO)
         if "/" in dueno:
             cobertura["atribucion"] = "agente"
             return lambda clave: clave == dueno
-        cobertura["atribucion"] = "sesion"
-        return lambda clave: _raiz_claude(clave) == _raiz_claude(dueno)
+        return _sesion_entera(_raiz_claude(dueno), contribuyen, intervalos, cobertura, avisos)
     if localizada:
-        cobertura["atribucion"] = "sesion"
-        hijos = [intervalos[c] for c in contribuyen
-                 if "/" in c and _raiz_claude(c) == sesion and c in intervalos]
-        if n := _solapados(hijos):
-            _ambigua(cobertura, avisos, f"claude: {n} subagentes simultáneos sin identidad de agente "
-                                        "(lanza `start` desde el agente que mide)")
-        return lambda clave: _raiz_claude(clave) == sesion
+        if _relevo(sesion, entorno):
+            _ambigua(cobertura, avisos, "claude: " + _RELEVO)
+        return _sesion_entera(sesion, contribuyen, intervalos, cobertura, avisos)
     cobertura["atribucion"] = "proyecto"
     raices = {_raiz_claude(c) for c in contribuyen}
     if len(raices) > 1:
@@ -667,7 +708,8 @@ def _atribuir_claude(tdir, candidatos, contribuyen, intervalos, inicio_dt, sesio
     return lambda clave: True
 
 
-def _sum_usage_window(tdir, offsets, inicio=None, cobertura=None, podados=False, artefacto=None, sesion=None):
+def _sum_usage_window(tdir, offsets, inicio=None, cobertura=None, podados=False, artefacto=None, sesion=None,
+                     entorno=None):
     """Suma el usage de los registros NUEVOS (más allá del offset por fichero), con
     dedupe GLOBAL por message.id (registros repetidos de una misma respuesta, incluso
     entre el fichero principal y un subagente) y búsqueda RECURSIVA bajo la carpeta del
@@ -689,7 +731,8 @@ def _sum_usage_window(tdir, offsets, inicio=None, cobertura=None, podados=False,
     `podados` (H-40): los offsets son los de un marcador cerrado y podado (`_podar_offsets`); un
     fichero sin offset cuyo mtime es anterior a `inicio - tolerancia` no tiene nada de la ventana.
 
-    `artefacto`/`sesion` (T-11): atribución por sesión (`_atribuir_claude`); `leidos` y `subagente`
+    `artefacto`/`sesion`/`entorno` (T-11): atribución por sesión (`_atribuir_claude`; `entorno` es la
+    sesión que cierra, para detectar un relevo); `leidos` y `subagente`
     cuentan solo los transcripts atribuidos y `cobertura["atribucion"]` dice el ámbito.
     """
     seen = {}
@@ -779,7 +822,8 @@ def _sum_usage_window(tdir, offsets, inicio=None, cobertura=None, podados=False,
             return 0
     atribucion = cobertura if cobertura is not None else {}
     contribuyen = {clave for _u, clave in seen.values()}
-    incluida = _atribuir_claude(tdir, candidatos, contribuyen, intervalos, inicio_dt, sesion, atribucion, avisos)
+    incluida = _atribuir_claude(tdir, candidatos, contribuyen, intervalos, inicio_dt, sesion, atribucion, avisos,
+                                entorno)
     contadas = [u for u, clave in seen.values() if incluida(clave)]
     tokens = {"entrada": 0, "salida": 0, "cache_creacion": 0, "cache_lectura": 0}
     for u in contadas:
@@ -1014,12 +1058,17 @@ def _read_codex(store, cwd, start, end, tokens, coverage, marker, index_path, av
     updated = {}
     first = (start.astimezone(timezone.utc).date() - timedelta(days=1)).strftime("%Y/%m/%d")
     last = (end.astimezone(timezone.utc).date() + timedelta(days=1)).strftime("%Y/%m/%d")
-    thread = _sesion_declarada("codex", marker)
+    # T-11 fix1: attribution uses only the identity seen at start (a pre-T-11 marker never adopts the
+    # closing thread); the closing thread still locates the active rollout, as before T-11.
+    thread, closing = _sesion_marcador(marker), _sesion_entorno("codex")
+    if _relevo(thread, closing):
+        _ambigua(coverage, avisos, "codex: " + _RELEVO)
+    active_thread = thread or closing
     # The active thread can first appear after start in a historical directory.
     # Locate it by name even when that directory retained an older timestamp.
-    thread_indexed = not thread or any(name.endswith(f"-{thread}.jsonl")
+    thread_indexed = not active_thread or any(name.endswith(f"-{active_thread}.jsonl")
                                        for entry in baseline.values() for name in entry["files"])
-    seen, por_sesion, padres = set(), {}, {}
+    seen, por_sesion, padres, ficheros = set(), {}, {}, {}
     for day in _codex_days(store):
         key = day.relative_to(store).as_posix()
         nearby = first <= key <= last
@@ -1036,7 +1085,7 @@ def _read_codex(store, cwd, start, end, tokens, coverage, marker, index_path, av
             seen.add(relative)
             try:
                 signature = _codex_signature(path.stat())
-                active = thread and name.endswith(f"-{thread}.jsonl")
+                active = active_thread and name.endswith(f"-{active_thread}.jsonl")
                 if not nearby and not active and relative not in cursors:
                     if indexed and files.get(name) == signature:
                         continue
@@ -1060,11 +1109,11 @@ def _read_codex(store, cwd, start, end, tokens, coverage, marker, index_path, av
                         continue
                     if current:
                         current["signature"] = signature
-                coverage["leidos"] += 1
                 if current:
                     updated[relative] = current
                     counts = current["tokens"]
                 padres.setdefault(ident["sesion"], ident["padre"])
+                ficheros[ident["sesion"]] = ficheros.get(ident["sesion"], 0) + 1
                 suma = por_sesion.setdefault(ident["sesion"], dict.fromkeys(tokens, 0))
                 for field, value in counts.items():
                     suma[field] += value
@@ -1074,7 +1123,9 @@ def _read_codex(store, cwd, start, end, tokens, coverage, marker, index_path, av
         coverage["errores"] += 1
     marker["codex_cache"] = {"store": store_id, "files": updated}
     contribuyen = {sesion for sesion, suma in por_sesion.items() if suma["respuestas"]}
-    for sesion in _atribuir_sesiones("codex", contribuyen, padres, thread, coverage, avisos):
+    linaje = any(padre is not None for padre in padres.values())
+    for sesion in _atribuir_sesiones("codex", contribuyen, padres, thread, coverage, avisos, linaje):
+        coverage["leidos"] += ficheros[sesion]   # T-11 fix1: only the rollouts that count
         for field, value in por_sesion[sesion].items():
             tokens[field] += value
     return True
@@ -1391,7 +1442,7 @@ def cmd_start(args):
                         transcriptDir=str(Path(tdir).absolute()) if tdir else None)
     elif runtime == "claude" and (getattr(args, "runtime", None) or os.environ.get("CUSTOM_AGENTS_RUNTIME")):
         marcador["runtime"] = runtime
-    if sesion := _sesion_declarada(runtime):
+    if sesion := _sesion_entorno(runtime):
         marcador["sesion"] = sesion   # T-11: la ventana se atribuye a la sesión que la abrió
     if not tdir:
         marcador["aviso"] = "transcripciones no localizadas; close degradará a fuente=estimado"
@@ -1527,7 +1578,8 @@ def cmd_close(args):
                                                  inicio=marcador.get("inicio"), cobertura=cobertura,
                                                  podados=bool(marcador.get("offsets_podados")),
                                                  artefacto=args.artefacto,
-                                                 sesion=_sesion_declarada("claude", marcador))
+                                                 sesion=_sesion_marcador(marcador),
+                                                 entorno=_sesion_entorno(runtime))
                 avisos += avs
             except Exception as e:  # degradación total: nunca bloquear
                 avisos.append(f"lectura de transcripciones falló: {e}")
