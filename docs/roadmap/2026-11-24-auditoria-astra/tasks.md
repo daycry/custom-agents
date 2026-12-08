@@ -48,10 +48,10 @@ changelog: Fixed
 | Fase 0 — Tests desacoplados de ledgers y planes reales | 1 | 1 | 100.0% | 0 / 12h | 0 / 2.91h | 0 / 0.73h | 0 / 1700k |
 | Fase 1 — Puertas que aprueban lo que no deben | 3 | 3 | 100.0% | 0 / 27h | 0 / 5.58h | 0 / 1.39h | 0 / 3260k |
 | Fase 2 — Alcance y rendimiento de la consola | 2 | 2 | 100.0% | 0 / 14h | 0 / 2.93h | 0 / 0.73h | 0 / 1710k |
-| Fase 3 — Pérdida de datos y privacidad | 0 | 2 | 0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
+| Fase 3 — Pérdida de datos y privacidad | 1 | 2 | 50.0% | 0 / 14h | 0 / 3.34h | 0 / 0.83h | 0 / 1950k |
 | Fase 4 — Idempotencia, publicación y resto de Minor | 0 | 5 | 0% | 0 / 23h | 0 / 4.43h | 0 / 1.09h | 0 / 2595k |
 | Fase 5 — Resolución de kits | 0 | 1 | 0% | 0 / 12h | 0 / 2.74h | 0 / 0.69h | 0 / 1600k |
-| **TOTAL** | **6** | **14** | **42.9%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
+| **TOTAL** | **7** | **14** | **50.0%** | **0 / 102h** | **0 / 21.93h** | **0 / 5.46h** | **0 / 12815k** |
 
 > Estimaciones BASE (el +20 % de contingencia está en el plan). Tokens facturables (entrada + salida, con unas 3 rondas de revisión por tarea, lección de `plugin-audit-2` en `CALIBRATION.md`) al precio de `.claude/rates.json` (Claude Opus 5.5). Horas IA = tokens ÷ 584.271 tok/h (ratio vigente de `CALIBRATION.md`). Supervisión = 25 % de las horas IA.
 
@@ -434,7 +434,8 @@ RED: `tests/test_panel_console_perf.py -k "error_transitorio or cambio_mientras"
 
 - **Descripción**: `escribirAtomico` de `install/install.mjs` cae a escritura directa no atómica si fallan los reemplazos en Windows (`:261-268`; puede truncar `settings.json`) y avisa después de escribir; crea el temporal con `writeFileSync` sin `0600` (`:237`) y aplica el modo original con `chmod` tras el rename, con el fallo silenciado (`:244`, `:264`). El `merge` (`:2099-2122`) no revalida que la configuración no cambió entre leer y publicar (puede restaurar contenido anterior a la edición del usuario). Además `uninstall` de OpenCode (`install/providers.mjs:548-572`, que usa `merge`) deja en `plugins` la ruta del adaptador retirado y `notaDesinstalar` solo avisa.
 - **Changelog**: El instalador ya no puede dejar una configuración truncada, pisar una edición concurrente ni ampliar permisos, y al desinstalar OpenCode retira su propia entrada.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-08
 - **Tiempo humano**: est. 10h · real —
 - **Tiempo IA (ejec.)**: est. 2.16h · real 1.18h (medido: 154k tok de salida, 473k de caché creada, 11,08 €, clave `2026-11-24-auditoria-astra/T-03`; la ventana leyó 5 transcripts de subagente y puede incluir parte del implementer de T-02, que corría en paralelo: defecto de atribución de T-11) + fix1 1.26h (medido: 112k tok de salida, 557k de caché creada, 9,47 €, clave `2026-11-24-auditoria-astra/T-03-fix1`, 30 min de reloj; la ventana leyó 4 transcripts de subagente y puede incluir parte del implementer de T-13, en paralelo)
 - **Supervisión**: est. 0.54h (≈25 % IA) · real —
@@ -490,7 +491,7 @@ RED: `tests/installer.test.mjs --test-name-pattern="anterior a T-03|uninstall co
 
 - **Descripción**: `journal-prompt.py:279` guarda por defecto el texto de cada turno (redactado solo de secretos, `rec = {..., "prompt": texto}`) en `.claude/session-prompts-<sesión>.log`, y `journal.py:1605-1606` copia el primer turno o el primer prompt (`primer_prompt`, `:1487`) al resumen. Eso contradice `docs/CONSTITUTION.md:34` («nunca se guardan … conversaciones crudas») aunque luego se borre. **Decisión (2026-11-24): el usuario la delegó en gpt-6.2-astra («lo que considere Astra»), que eligió una variante de la opción B: extraer en memoria en cada `UserPromptSubmit` y persistir solo decisiones y pendientes (redactados y acotados), el contador y la marca de actividad; nunca el texto crudo.** No se borra el log en `SessionEnd` porque `SessionEnd` solo encola y `replay`/`recover` (`journal.py:1045`) lo necesitan para las sesiones huérfanas. La identidad de sesión la sirve `hooks/run-hook.mjs` (`:27`, `:175`, `:422`) y el hook está registrado en `hooks/hooks.json:94`. Los pendientes `session-prompts-pendiente-*.json` de plugin-audit-2 T-39 solo llevan el recuento de turnos (`journal.py:1631`), pero entran en las pruebas.
 - **Changelog**: El plugin ya no guarda el texto de los turnos: solo las decisiones y los pendientes extraídos para el journal.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 4h · real —
 - **Tiempo IA (ejec.)**: est. 1.18h · real —
 - **Supervisión**: est. 0.29h (≈25 % IA) · real —
@@ -932,4 +933,50 @@ Resultado: 0 Critical, 0 Important, 1 Minor, corregido.
 
 ## Revisión de dos lentes — intento 1: Fase 3 (T-03) — instalador: escritura atómica sin pérdida de datos y desinstalación de OpenCode (T-03)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: gaps (T-03)
+
+Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre `38c53f7`, `7a41c04` y `e0fe2e4`. C se lanza porque el instalador escribe en el HOME y en los proyectos del usuario.
+- **Lente A:** C1-C5 ✓; INSTALL e INTEROP ES/EN al día.
+- **Lente C, sin hallazgos:** el temporal creado con `wx` no sigue un enlace plantado y `rename` no escribe a través de un enlace (CWE-59/367); el nombre es `pid` + `randomUUID` (CWE-377); el temporal nace 0600 y se publica con el modo del original (CWE-732); el diff no añade superficie de path traversal (CWE-22).
+- **Clave `plugins` de OpenCode:** se contrastó con el esquema y la documentación oficiales (https://opencode.ai/config.json, https://opencode.ai/docs/plugins/): es la correcta, y `plugin` está obsoleta.
+
+Resultado: 0 Critical, 0 Important, 4 Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | Al actualizar desde un instalador anterior a T-03, `listaCreada` queda en false y desinstalar deja `"plugins": []` aunque esa lista la creó el instalador: es el camino de todos los usuarios actuales (B, sonda) | T-03 | corregido en fix1 (`67e6c03`/`590e084`; verificado en el intento 2) | `install/install.mjs:2415,2819` |
+| 2 | Minor | Ante un conflicto en `uninstall`, el aviso dice «vuelve a ejecutar uninstall», pero el manifiesto se borra justo después: repetir el comando ya no puede quitar `enabledPlugins` ni la clave TOML (Claude y Codex) (B, leído) | T-03 | corregido en fix1 (`67e6c03`/`590e084`; verificado en el intento 2) | `install/install.mjs:2754,2831-2840` |
+| 3 | Minor | En win32, un original de solo lectura da EPERM en el rename y el error lo achaca a «otro proceso lo tiene abierto», cuando la causa es el atributo de solo lectura (B, sonda) | T-03 | corregido en fix1 (`67e6c03`/`590e084`; verificado en el intento 2) | `install/install.mjs:272` |
+| 4 | Minor | La decisión sobre la clave `plugins` (fichero de un tercero) se cerró sin citar su documentación, como exige la Nota de T-03 (A) | T-03 | corregido en fix1 (`67e6c03`/`590e084`; verificado en el intento 2): se añade la cita de arriba a la Evidencia | `tasks.md` (T-03, Decisiones) |
+
+Observación del revisor fuera de lente, anterior a T-03 y sin verificar porque requiere un OpenCode real: OpenCode también descubre solo los directorios de `.opencode/plugins/` y `~/.config/opencode/plugins/`, así que el adaptador declarado además en `plugins` podría cargarse dos veces. Queda como pregunta al usuario.
+
+## Revisión de dos lentes — intento 2: Fase 3 (T-03) — verificación del fix1 (T-03)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-03"],"hallazgos":[{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20)","estado":"deuda","evidencia":"install/install.mjs:496,2434","gap":"quien actualiza desde el adaptador mas antiguo (custom-agents-hooks.js, que retira el paso retire) acaba con plugins [] al desinstalar; sin efecto funcional","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]}],"id":"R2:T-03","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-03":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"el instalador escribe en el HOME y en los proyectos del usuario (criterio del orquestador)"},"D":{"marcada":false,"motivo":"sin bucles de E/S nuevos"},"rango":"b22dcba..590e084"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | quien actualiza desde el adaptador mas antiguo (custom-agents-hooks.js, que retira el paso retire) acaba con plugins [] al desinstalar; sin efecto funcional (B) | T-03 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20) | install/install.mjs:496,2434 |
+
+Selección (`review-lens-select`, `b22dcba..590e084`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-03 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre el fix1 (`67e6c03`, `590e084`).
+
+- **Lente A:** filas 1-4 del intento 1 ✓.
+  - Al actualizar desde la versión anterior, la lista heredada solo se trata como del instalador si es exactamente `[entrada]` y el manifiesto previo no la apuntaba.
+  - Ante un conflicto, el manifiesto pendiente, firmado, conserva solo los apuntes que quedan y `status` lo muestra.
+  - El diagnóstico de solo lectura en win32 tarda 19 ms y deja el original intacto.
+  - Se cita la documentación oficial de OpenCode.
+  - Hay un test por fila; la regresión de `leerJsonEstricto` (campo `huella`) se corrige endureciendo la aserción.
+- **Lente C:** sin hallazgos. El manifiesto pendiente lleva la misma HMAC y el mismo contexto, y un manifiesto manipulado da `unverified installation manifest` sin tocar la víctima. El rename no sigue enlaces. `attrib -R` solo aparece en el texto del error.
+- **Lente B:** 1 Minor, aceptado como deuda.
+
+Verificación en Linux (orquestador, imagen de CI): `node --test tests/*.test.mjs` sobre `590e084`: 621 tests, 587 pass, 0 fail, 34 skipped, `installer.test.mjs` incluido. Resultado: 0 Critical, 0 Important, 1 Minor.
