@@ -18,9 +18,15 @@ scripts de las puertas) solo necesita Python.
 
 **Qué Python usa el launcher.** `CUSTOM_AGENTS_PYTHON`, si está definido, es el único
 intérprete que se prueba. Si no, recorre el `PATH` (solo entradas absolutas) y acepta un
-`python3`/`python` solo si es un fichero regular con permiso de ejecución; uno que aun así
-no arranca (intérprete del shebang ausente, imagen inválida) se descarta y prueba el
-siguiente. Sin ninguno válido, el hook avisa por stderr y termina en exit 0.
+`python3`/`python` solo si es un fichero regular. En POSIX además exige el bit de ejecución;
+en Windows, que no lo tiene, descarta el `python.exe` de un venv cuyo `home` de
+`pyvenv.cfg` ya no tiene intérprete (saldría con 103, «No Python at»). Uno que aun así no
+arranca (intérprete del shebang ausente, imagen inválida) se descarta y prueba el
+siguiente; un hook que arrancó y falló no se repite. En Windows, agotados los del
+`PATH`, el respaldo es el intérprete que indica `py.exe -3`. Todos los intentos comparten
+un plazo absoluto (el presupuesto del hijo): el tiempo de los que no arrancan se descuenta
+y, agotado, no se lanza otro. Sin ninguno válido, el hook avisa por stderr y termina en
+exit 0.
 
 El marcador de documentación pendiente (`.claude/.confluence-pending`) se crea
 directamente en el launcher Node para los tres runtimes, sin Python ni shell.

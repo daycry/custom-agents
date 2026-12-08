@@ -3216,6 +3216,15 @@ def test_grupo_hooks_invalido_lo_informan_el_bloque_y_las_automatizaciones(tmp_p
     assert autos[1]["id"] == "PostToolUse:grupo 2" and "lista no vacía de handlers" in autos[1]["firma_fallo"]
 
 
+def test_evento_hooks_no_lista_es_registro_invalido_y_automatizacion_rota(tmp_path):
+    plug = plugin(tmp_path)
+    (plug / "hooks" / "hooks.json").write_text(json.dumps({"hooks": {"PostToolUse": None}}), encoding="utf-8")
+    (err,) = [l for l in doctor._bloque_plugin_hooks(str(plug)) if l["estado"] == doctor.ERROR]
+    assert err["que"] == "registro de hooks inválido" and "debe ser una lista de grupos" in err["detalle"]
+    (auto,) = doctor._automatizaciones_hooks(str(plug), "plugin")
+    assert auto["estado"] == "roto" and auto["id"] == "PostToolUse"
+
+
 def test_automatizaciones_statusline_y_jobs_del_proyecto(tmp_path):
     proj = proyecto(tmp_path, settings__json={"statusLine": {"type": "command",
                                                             "command": str(tmp_path / "x" / "roadmap-statusline.sh")}})

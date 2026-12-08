@@ -18,9 +18,15 @@ agents and the gate scripts) only needs Python.
 
 **Which Python the launcher uses.** `CUSTOM_AGENTS_PYTHON`, when set, is the only
 interpreter tried. Otherwise the launcher walks `PATH` (absolute entries only) and accepts a
-`python3`/`python` only if it is a regular file with execute permission; one that still
-fails to start (missing shebang interpreter, invalid image) is skipped and the next one is
-tried. With no valid interpreter the hook warns on stderr and exits 0.
+`python3`/`python` only if it is a regular file. On POSIX it also requires the execute bit;
+on Windows, which has none, it skips a venv `python.exe` whose `pyvenv.cfg` `home` no
+longer holds an interpreter (it would exit 103, «No Python at»). One that still fails to
+start (missing shebang interpreter, invalid image) is skipped and the next one is tried; a
+hook that started and failed is never re-run. On Windows, once `PATH` is exhausted, the
+fallback is the interpreter reported by `py.exe -3`. Every attempt shares one absolute
+deadline (the child budget): time spent on candidates that fail to start is discounted and,
+once it is spent, no other one is launched. With no valid interpreter the hook warns on
+stderr and exits 0.
 
 The pending documentation marker (`.claude/.confluence-pending`) is created
 directly by the Node launcher for all three runtimes, without Python or a shell.

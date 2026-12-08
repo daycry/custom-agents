@@ -362,18 +362,41 @@ def _bloque_plugin_raiz(plugin_root, modo=None):
                                          + (f" · instalación: {modo}" if modo else ""))]
 
 
+def _handlers_de_grupo(g):
+    """Handlers de un grupo de `hooks/hooks.json`, o None si el grupo no es válido.
+
+    Mismo criterio que `scripts/lint_plugin.py` (T-09): un grupo vale solo si es un objeto cuyo `hooks`
+    es una lista no vacía de objetos; `hooks: null` ya no lanza `TypeError` (T-09 fix1)."""
+    handlers = g.get("hooks") if isinstance(g, dict) else None
+    if isinstance(handlers, list) and handlers and all(isinstance(h, dict) for h in handlers):
+        return handlers
+    return None
+
+
+def _grupo_invalido(evento, n):
+    return (f"hooks/hooks.json [{evento}] grupo {n}: `hooks` debe ser una lista no vacía "
+            f"de handlers (objetos)")
+
+
 def _bloque_plugin_hooks_recorrer(plugin_root, datos):
-    """Recorre `hooks.hooks` y devuelve (eventos, errs, warns, fuente)."""
+    """Recorre `hooks.hooks` y devuelve (eventos, errs, warns, fuente, invalidos).
+
+    `invalidos` son los errores de forma del registro (evento que no es lista, grupo sin handlers); `errs`
+    y `warns`, los de los scripts que citan los handlers válidos."""
     linter = _cargar_linter(plugin_root)
-    eventos, errs, warns = [], [], []
+    eventos, errs, warns, invalidos = [], [], [], []
     for evento, grupos in datos["hooks"].items():
         if not isinstance(grupos, list):
-            errs.append(f"hooks/hooks.json [{evento}]: `{evento}` debe ser una lista de grupos")
+            invalidos.append(f"hooks/hooks.json [{evento}]: `{evento}` debe ser una lista de grupos")
             continue
         cmds = []
-        for g in grupos:
-            for h in (g.get("hooks", []) if isinstance(g, dict) else []):
-                if isinstance(h, dict) and h.get("type") == "command":
+        for n, g in enumerate(grupos, 1):
+            handlers = _handlers_de_grupo(g)
+            if handlers is None:
+                invalidos.append(_grupo_invalido(evento, n))
+                continue
+            for h in handlers:
+                if h.get("type") == "command":
                     # --8<-- hook_cmd_con_args (cmds desde command+args) — REPLICADO LITERAL en scripts/lint_plugin.py y en agent-kits/shared/doctor.py
                     args = h.get("args") if isinstance(h.get("args"), list) else []
                     cmds.append(" ".join([str(h.get("command", ""))] + [str(a) for a in args]))
@@ -384,7 +407,7 @@ def _bloque_plugin_hooks_recorrer(plugin_root, datos):
         errs.extend(e)
         warns.extend(w)
     fuente = "criterio de `lint_plugin.py`" if linter else "comprobación local (linter no disponible)"
-    return eventos, errs, warns, fuente
+    return eventos, errs, warns, fuente, invalidos
 
 
 def _avisos_hooks_lineas(errs, warns):
@@ -401,7 +424,7 @@ def _avisos_hooks_lineas(errs, warns):
     return ls
 
 
-def _bloque_plugin_hooks_lineas(eventos, errs, warns, fuente, modo="plugin"):
+def _bloque_plugin_hooks_lineas(eventos, errs, warns, fuente, modo="plugin", invalidos=()):
     """Traduce el recuento de eventos/errores/avisos a líneas del informe.
 
     `modo` es el de `modo_instalacion()`: **en modo copia el ✅ no se puede dar**, por muy bien que
@@ -422,11 +445,14 @@ def _bloque_plugin_hooks_lineas(eventos, errs, warns, fuente, modo="plugin"):
                         f"no carga sus hooks ({fuente})",
                         "activa el plugin (`/plugin enable custom-agents@daycry` o `true` en "
                         "`enabledPlugins`); si no llegó a instalarse, " + ARREGLO_INSTALAR))
-    elif not errs and not warns:
+    elif not errs and not warns and not invalidos:
         ls.append(linea(OK, "hooks registrados", f"{' · '.join(eventos) or 'ninguno'} — todos "
                                                  f"existen y son ejecutables ({fuente})"))
     else:
         ls.append(linea(INFO, "hooks registrados", f"{' · '.join(eventos) or 'ninguno'} ({fuente})"))
+    ls.extend(linea(ERROR, "registro de hooks inválido", msg,
+                    "restaura `hooks/hooks.json` del plugin (`claude plugin update custom-agents`): ese "
+                    "evento o grupo no dispara ningún hook") for msg in invalidos)
     ls.extend(_avisos_hooks_lineas(errs, warns))
     return ls
 
@@ -446,8 +472,8 @@ def _bloque_plugin_hooks(plugin_root, modo="plugin"):
     if not isinstance(datos.get("hooks"), dict):
         return [linea(ERROR, "hooks/hooks.json", "falta la raíz `hooks` (objeto evento → grupos)",
                       "restaura el fichero del plugin: el registro de hooks es inválido tal cual está")]
-    eventos, errs, warns, fuente = _bloque_plugin_hooks_recorrer(plugin_root, datos)
-    return _bloque_plugin_hooks_lineas(eventos, errs, warns, fuente, modo)
+    eventos, errs, warns, fuente, invalidos = _bloque_plugin_hooks_recorrer(plugin_root, datos)
+    return _bloque_plugin_hooks_lineas(eventos, errs, warns, fuente, modo, invalidos)
 
 
 def claude_config_dir():
@@ -2691,9 +2717,18 @@ def _automatizaciones_hooks(plugin_root, modo):
                                 "hooks/hooks.json: " + (err or "falta la raíz `hooks`"))]
     out = []
     for evento, grupos in datos["hooks"].items():
-        for g in grupos if isinstance(grupos, list) else []:
-            for h in (g.get("hooks", []) if isinstance(g, dict) else []):
-                if not (isinstance(h, dict) and h.get("type") == "command"):
+        if not isinstance(grupos, list):
+            out.append(_automatizacion("hook", evento, "hooks/hooks.json", alcance, fecha, "roto",
+                                       f"hooks/hooks.json [{evento}]: `{evento}` debe ser una lista de grupos"))
+            continue
+        for n, g in enumerate(grupos, 1):
+            handlers = _handlers_de_grupo(g)
+            if handlers is None:
+                out.append(_automatizacion("hook", f"{evento}:grupo {n}", "hooks/hooks.json", alcance, fecha,
+                                           "roto", _grupo_invalido(evento, n)))
+                continue
+            for h in handlers:
+                if h.get("type") != "command":
                     continue
                 args = h.get("args") if isinstance(h.get("args"), list) else []
                 cmd = " ".join([str(h.get("command", ""))] + [str(a) for a in args])

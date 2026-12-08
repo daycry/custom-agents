@@ -1,7 +1,7 @@
 // Shared launcher for Claude Code, Codex and OpenCode. No shell interprets the payload.
 import { spawn, spawnSync } from 'node:child_process';
 import { accessSync, constants, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
-import { dirname, delimiter, join, resolve, relative, isAbsolute, sep } from 'node:path';
+import { basename, dirname, delimiter, join, resolve, relative, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // child-budget:start — child budget per hook; tests/hook-budget.test.mjs evaluates this block.
@@ -260,14 +260,36 @@ function absolutePathEntry(dir) {
   return windows ? /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(dir) : isAbsolute(dir);
 }
 
-// T-09 (auditoria-astra): only a regular file the user may execute (POSIX execute bit) is a
-// candidate; a directory or a `python3` without `x` earlier in PATH no longer eclipses a valid one.
+// T-09 (auditoria-astra): a candidate must be a regular file; on POSIX the user also needs its execute
+// bit (Windows has none), and on Windows a stale venv redirector is skipped. A directory, a `python3`
+// without `x` or a venv whose base Python is gone no longer eclipses a valid interpreter later in PATH.
 function startable(path) {
   try {
     if (!statSync(path).isFile()) return false;
     if (!windows) accessSync(path, constants.X_OK);
-    return true;
+    return !windows || !staleVenv(path);
   } catch { return false; }
+}
+
+// T-09 fix1: a Windows venv `python.exe` is a redirector to the `home` of its pyvenv.cfg (next to it or one
+// level up, the first found). With that interpreter gone it starts, prints «No Python at …» and exits 103,
+// so the start-failure retry cannot see it, and retrying on a 103 would re-run a hook that really failed
+// with that code (and lose the stdin it consumed). Reading the cfg before spawning decides without running
+// anything. An unreadable or oversized cfg, or one without `home`, keeps the candidate.
+function staleVenv(path) {
+  for (const cfg of [join(dirname(path), 'pyvenv.cfg'), join(dirname(dirname(path)), 'pyvenv.cfg')]) {
+    let text;
+    try {
+      if (statSync(cfg).size > 65536) return false;
+      text = readFileSync(cfg, 'utf8');
+    } catch { continue; }
+    const home = /^[ \t]*home[ \t]*=[ \t]*(.*?)[ \t]*$/im.exec(text)?.[1];
+    if (!home) return false;
+    return ![basename(path), 'python.exe'].some(name => {
+      try { return statSync(join(home, name)).isFile(); } catch { return false; }
+    });
+  }
+  return false;
 }
 
 // Lazy: the usual case stops at the first PATH entry that holds the program.
@@ -288,15 +310,17 @@ function first(iterable) {
 }
 
 // Interpreters in preference order. An explicit CUSTOM_AGENTS_PYTHON is the only one tried; otherwise
-// main() moves on to the next one when a candidate fails to start (T-09).
-function* interpreters(override) {
+// main() moves on to the next one when a candidate fails to start (T-09). The `py.exe` query (Windows
+// fallback) is bounded by what is left of the hook deadline.
+function* interpreters(override, deadline) {
   if (override) { yield { command: override, args: [] }; return; }
   for (const command of candidates(windows ? ['python3.exe', 'python.exe'] : ['python3', 'python'])) yield { command, args: [] };
   if (windows) {
     const launcher = first(candidates(['py.exe']));
-    if (launcher) {
+    const left = Math.min(500, Math.floor(deadline - performance.now()));
+    if (launcher && left > 0) {
       const result = spawnSync(launcher, ['-3', '-c', 'import sys;print(sys.executable)'],
-        { encoding: 'utf8', timeout: 500, windowsHide: true });
+        { encoding: 'utf8', timeout: left, windowsHide: true });
       const executable = result.stdout?.trim();
       if (result.status === 0 && executable && existsSync(executable)) yield { command: executable, args: [] };
     }
@@ -479,8 +503,16 @@ async function main() {
     }
     return { command, args };
   };
+  // T-09 fix1: one absolute deadline for every attempt, like the guard's: the time spent on candidates
+  // that could not start is discounted from the child budget, and none is started once it is spent.
+  const deadline = guard ? guardDeadline : performance.now() + childBudgetMs(hook, runtime, process.env);
   let tried = 0;
-  for (const py of interpreters(env.CUSTOM_AGENTS_PYTHON)) {
+  for (const py of interpreters(env.CUSTOM_AGENTS_PYTHON, deadline)) {
+    if (tried && performance.now() >= deadline) {
+      warn(guard ? 'role guard could not start before its deadline' : 'no interpreter started within the hook budget; hook skipped');
+      if (guard) emitGuard(null, 'deadline');
+      return;
+    }
     const call = invocation(py);
     if (!call) { warn('Git Bash unavailable; hook skipped'); return; }
     // Only an interpreter that never started is retried; a missing Bash is not a Python problem.
@@ -541,7 +573,7 @@ async function main() {
       if (!child.pid) return;
       timedOut = true;
       void stop();
-    }, guard ? Math.max(0, guardDeadline - performance.now()) : childBudgetMs(hook, runtime, process.env));
+    }, Math.max(0, deadline - performance.now()));
     let output = '';
     if (guard) {
       let bytes = 0;

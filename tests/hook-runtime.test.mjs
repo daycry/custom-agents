@@ -535,20 +535,20 @@ test('python no ejecutable: failed starts are discounted from the absolute child
       }
       return Array.from({ length: count }, (_, i) => join(dir, String(i)));
     };
-    const run = dirs => {
+    const run = (dirs, hook = 'session-journal.sh') => {
       const path = dirs.join(windows ? ';' : ':');
       const env = { ...process.env, CLAUDE_PROJECT_DIR: project, PATH: path, Path: path };
       delete env.CUSTOM_AGENTS_PYTHON; delete env.CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS;
       const started = performance.now();
-      const result = spawnSync(process.execPath, [runner, 'session-journal.sh', '--runtime=claude'], {
+      const result = spawnSync(process.execPath, [runner, hook, '--runtime=claude'], {
         cwd: project, encoding: 'utf8', timeout: 60000, env,
         input: JSON.stringify({ session_id: 'deadline', hook_event_name: 'SessionEnd', reason: 'other', cwd: project }),
       });
       return { result, ms: performance.now() - started };
     };
     // Calibrate: the failed starts alone must take well over the 800 ms Claude SessionEnd child budget.
-    // The slope between two sizes excludes Node and launcher startup.
-    const small = run(broken(4)), large = run(broken(12));
+    // The slope between two sizes excludes Node and launcher startup; measured on a hook with a 20 s budget.
+    const small = run(broken(4), 'session-context.sh'), large = run(broken(12), 'session-context.sh');
     assert.match(large.result.stderr, /could not start/);
     const perDir = Math.max(0.05, (large.ms - small.ms) / 8);
     const needed = Math.ceil(2400 / perDir);
