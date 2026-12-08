@@ -390,3 +390,34 @@ def test_cache_por_firma_acotada_y_sin_rutas_ni_secretos(consola, tmp_path, monk
     cache.clear()
     service.plan('one', ident)
     assert len(cache) == 0 and cache.bytes == 0
+
+
+def test_cache_por_firma_no_guarda_un_error_transitorio_de_lectura(consola, tmp_path, monkeypatch):
+    """Revisión intento 1 de T-08, gap B-1: si la proyección no puede leer el ledger (bloqueo de un antivirus o de
+    OneDrive) pero la firma sí, esa respuesta no se guarda; el sondeo siguiente vuelve a proyectar y se recupera."""
+    module, service = consola
+    _, ident = _ledger_grande(tmp_path, tareas=3)
+    real = module.DATA.plan
+    fallos = iter([True])
+    def plan(*a, **k):
+        if next(fallos, False):
+            return {'version': 1, 'source': 'ledger_plan', 'status': 'sin_lectura', 'complete': False,
+                    'issues': [{'status': 'sin_lectura'}], 'tareas': None}
+        return real(*a, **k)
+    monkeypatch.setattr(module.DATA, 'plan', plan)
+    assert service.plan('one', ident)['status'] == 'sin_lectura'
+    assert service.plan('one', ident)['status'] == 'ok', 'un error transitorio no puede quedar en la caché'
+
+
+def test_cache_por_firma_no_guarda_una_proyeccion_si_la_firma_cambio_mientras(consola, tmp_path, monkeypatch):
+    """Revisión intento 1 de T-08, gap B-2: el fichero pasa de A a B y vuelve a A durante la proyección; la
+    proyección de B no puede quedar guardada con la firma de A. Se guarda solo si la firma sigue igual al terminar."""
+    module, service = consola
+    _, ident = _ledger_grande(tmp_path, tareas=3)
+    firmas = iter([('A',), ('B',)])
+    monkeypatch.setattr(module.DATA, 'firma_ledger', lambda *a, **k: next(firmas, ('A',)))
+    proyecciones = _contar(module, monkeypatch, '_vista')
+    service.plan('one', ident)            # firma A antes, B después: no se guarda
+    service.plan('one', ident)            # A y A: se guarda
+    service.plan('one', ident)            # acierto
+    assert len(proyecciones) == 2, 'la proyección con la firma cambiada a mitad no se reutiliza'
