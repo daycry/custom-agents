@@ -4237,3 +4237,88 @@ def test_recover_convierte_lineas_heredadas_tras_registros_nuevos(tmp_path):
     recs = [json.loads(l) for l in log.read_text(encoding="utf-8").splitlines()]
     assert len(recs) == 2 and all(set(r) <= _CLAVES_ESTADO for r in recs) and recs[1]["pendientes"] == [_PENDIENTE_T13]
     assert _ficheros_con(tmp_path, _SENTINELA) == []
+
+
+# --- fix1 de T-13 (revisión intento 1, filas 1 y 2) ---
+
+def _home_sintetico(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    for var in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(var, str(home))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+
+
+def test_captura_heredada_id_aleatorio_persistido_sin_texto_crudo(tmp_path, monkeypatch):
+    """Fila 1 (CWE-759): el id de una línea heredada no se deriva de su contenido (desde un hash sin sal se recupera
+    el turno por diccionario × segundos del día). Se asigna al azar y se persiste al convertir, ANTES de consumirlo:
+    `captura_hasta` (versionado) es un id que existe en el log convertido y no un hash de ninguna línea."""
+    import hashlib
+    _home_sintetico(tmp_path, monkeypatch)
+    proj, _ = proyecto(tmp_path, con_git=False)
+    log = _log_heredado(proj, "h4", _turnos_t13())
+    lineas = [l.encode("utf-8") for l in log.read_text(encoding="utf-8").splitlines()]
+    derivados = {hashlib.sha256(l).hexdigest()[:k] for l in lineas for k in range(1, 65)}
+    d = journal.draft(str(proj), "h4")
+    recs = [json.loads(l) for l in log.read_text(encoding="utf-8").splitlines()]   # convertido en su sitio al leer
+    assert len(recs) == 3 and all(set(r) <= _CLAVES_ESTADO for r in recs)
+    assert d["captura_hasta"] == recs[-1]["id"] and d["turnos"] == 3
+    assert not {r["id"] for r in recs} & derivados                       # ningún id sale del texto de la línea
+    assert len({r["id"] for r in recs}) == 3
+    assert journal._migrar_log_heredado(str(log)) is False               # repetir la conversión no cambia nada
+    assert [json.loads(l)["id"] for l in log.read_text(encoding="utf-8").splitlines()] == [r["id"] for r in recs]
+    p, _e = journal.escribir_sesion(str(proj), "h4", reason="other", ia="off")
+    e = journal.parse_entry(p)
+    assert e["captura_hasta"] == recs[-1]["id"] and e["turnos"] == "3" and not log.exists()
+    assert _ficheros_con(tmp_path, _SENTINELA) == []
+
+
+def test_captura_heredada_sin_convertir_no_se_consume(tmp_path, monkeypatch):
+    """Si la conversión no se confirma, las líneas heredadas no se consumen con un id solo en memoria (la retirada no
+    lo encontraría y la escritura siguiente duplicaría): no se escribe entrada y el log sigue para reintentar."""
+    _home_sintetico(tmp_path, monkeypatch)
+    proj, _ = proyecto(tmp_path, con_git=False)
+    log = _log_heredado(proj, "h5", _turnos_t13(), minutos=1500)
+    monkeypatch.setattr(journal, "_migrar_log_heredado", lambda path: False)
+    with pytest.raises(OSError):
+        journal.draft(str(proj), "h5")
+    r = journal.recover(str(proj), current_session_id="viva")
+    assert r["recuperadas"] == 0 and journal.entradas(str(proj)) == [] and log.exists()
+    assert not any(_SENTINELA in a for a in r["avisos"]), r["avisos"]
+    monkeypatch.undo()
+    _home_sintetico(tmp_path, monkeypatch)
+    assert journal.recover(str(proj), current_session_id="viva")["recuperadas"] == 1
+    (e,) = journal.entradas(str(proj))
+    assert e["turnos"] == "3" and not log.exists() and _ficheros_con(tmp_path, _SENTINELA) == []
+
+
+@pytest.mark.parametrize("cfg", ['{"sesion": {"journal": false}}', '{"sesion": {"journal": {"activo": false}}}'])
+@pytest.mark.parametrize("via", ["capture", "recover", "replay"])
+def test_captura_journal_apagado_retira_los_logs_sin_texto_crudo(tmp_path, monkeypatch, cfg, via):
+    """Fila 2 (CWE-359): con el journal apagado nadie consume el estado de la captura; el opt-out no puede dejar el
+    texto de un log heredado en disco para siempre. `capture`, `recover` y `replay` retiran los logs de captura."""
+    _home_sintetico(tmp_path, monkeypatch)
+    proj, _ = proyecto(tmp_path, con_git=False)
+    (proj / ".claude" / "dev.json").write_text(cfg, encoding="utf-8")
+    _log_heredado(proj, "old", _turnos_t13(), minutos=3000)
+    _log_heredado(proj, "reciente", _turnos_t13()[:1], minutos=1)
+    if via == "capture":
+        assert journal.capture(str(proj), _payload(sid="nueva", prompt=_DECISION_T13)) is None
+    elif via == "recover":
+        journal.recover(str(proj), current_session_id="nueva")
+    else:
+        journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert not list((proj / ".claude").glob("session-prompts-*.log"))
+    assert journal.entradas(str(proj)) == []
+    assert _ficheros_con(tmp_path, _SENTINELA) == []
+
+
+def test_captura_desactivada_purga_los_logs_caducados(tmp_path, monkeypatch):
+    """`sesion.captura: false` deja el journal activo (recover convierte los heredados) y la captura aplica igualmente la
+    retención: un log de más de LOG_RETENCION_DIAS se purga aunque el turno no se capture."""
+    _home_sintetico(tmp_path, monkeypatch)
+    proj, _ = proyecto(tmp_path, con_git=False)
+    (proj / ".claude" / "dev.json").write_text('{"sesion": {"captura": false}}', encoding="utf-8")
+    viejo = _log_heredado(proj, "viejo", _turnos_t13(), minutos=(journal.LOG_RETENCION_DIAS + 1) * 1440)
+    assert journal.capture(str(proj), _payload(sid="nueva", prompt=_DECISION_T13)) is None
+    assert not viejo.exists() and _ficheros_con(tmp_path, _SENTINELA) == []
