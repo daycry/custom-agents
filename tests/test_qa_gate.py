@@ -76,17 +76,21 @@ def main():
     code, out = run("{esto no es json")
     assert code == 1 and "malformado" in out, out
 
-    # 8) esquema con stats (formato del reporter real) → cuenta desde stats
-    code, out = run({"stats": {"expected": 3, "unexpected": 0, "flaky": 0, "skipped": 1},
-                     "suites": []})
+    # 8) esquema con stats (formato del reporter real) coherente con los tests → verde
+    #    (auditoria-astra T-01: los recuentos salen de results[]; stats solo se contrasta)
+    con_stats = results([("a", ["passed"], "passed"), ("b", ["passed"], "passed"),
+                         ("c", ["passed"], "passed"), ("d", ["skipped"], "passed")])
+    con_stats["stats"] = {"expected": 3, "unexpected": 0, "flaky": 0, "skipped": 1}
+    code, out = run(con_stats)
     assert code == 0 and '"passed": 3' in out, out
 
     # --- regresiones de la revisión adversarial de dos lentes (2026-08-10) ---
 
     # 9) stats declara flaky pero suites no permiten localizarlos → NO verde
+    #    (desde auditoria-astra T-01, por «stats incoherente»)
     code, out = run({"stats": {"expected": 5, "unexpected": 0, "flaky": 2, "skipped": 0},
                      "suites": []})
-    assert code == 1 and "sin título localizable" in out, out
+    assert code == 1 and "stats incoherente" in out, out
 
     # 10) errores top-level del runner (forbidOnly, webserver caído) → NO verde
     code, out = run({"stats": {"expected": 0, "unexpected": 0, "flaky": 0, "skipped": 0},

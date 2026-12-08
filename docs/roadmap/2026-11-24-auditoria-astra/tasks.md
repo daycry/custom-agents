@@ -123,9 +123,9 @@ changelog: Fixed
 
 - **Descripción**: `agent-kits/qa/qa-gate.py` confía en `stats` aunque contradiga los `results[].status` individuales (un test `failed` con resumen de un aprobado da `VERDE`, exit 0), y una justificación de flaky cubre varias ejecuciones distintas del mismo `fichero::título` (móvil y escritorio). Además `stats.expected:"3"` lanza `TypeError`. La auditoría los dio como Critical; la verificación los reajusta a Important (el informe de entrada lo genera Playwright, no un tercero).
 - **Changelog**: La puerta de QA ya no da verde cuando un test individual falló o cuando una justificación de flaky es ambigua entre proyectos.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4h · real —
-- **Tiempo IA (ejec.)**: est. 0.87h · real —
+- **Tiempo IA (ejec.)**: est. 0.87h · real 0.36h (medido; usage-meter, 2026-12-08T01:14-01:21Z; la ventana se solapó con el implementer de T-12 fix1, puede incluir parte de sus tokens)
 - **Supervisión**: est. 0.22h (≈25 % IA) · real —
 - **Previsión IA**: 450k in / 60k out tok · 2.76 €
 - **Dependencias**: T-12
@@ -139,22 +139,29 @@ changelog: Fixed
 
 **Criterios de aceptación**
 
-- [ ] Los recuentos se calculan siempre desde `results[]`; si contradicen `stats` el veredicto es NO-VERDE con el motivo «stats incoherente» y el exit de NO-VERDE.
-- [ ] `stats` ausente, con tipos no numéricos o negativos se rechaza con diagnóstico, no con `TypeError`.
-- [ ] La identidad de un test para flaky incluye `projectName` y la ruta de describes (`fichero::describes::título::projectName`).
-- [ ] Una justificación que casa con más de una ejecución distinta se rechaza como ambigua; una justificación por proyecto sigue valiendo.
-- [ ] Un informe coherente y sin flaky conserva VERDE (tests existentes intactos).
+- [x] Los recuentos se calculan siempre desde `results[]`; si contradicen `stats` el veredicto es NO-VERDE con el motivo «stats incoherente» y el exit de NO-VERDE.
+- [x] `stats` ausente, con tipos no numéricos o negativos se rechaza con diagnóstico, no con `TypeError`.
+- [x] La identidad de un test para flaky incluye `projectName` y la ruta de describes (`fichero::describes::título::projectName`).
+- [x] Una justificación que casa con más de una ejecución distinta se rechaza como ambigua; una justificación por proyecto sigue valiendo.
+- [x] Un informe coherente y sin flaky conserva VERDE (tests existentes intactos).
 
 **Subtareas**
 
-- [ ] RED: fixture del informe `failed` + `stats` de un aprobado (`qa-gate.py:112-122`)
-- [ ] RED: móvil y escritorio con el mismo `fichero::título`, justificación solo para móvil (`qa-gate.py:38,133-139`)
-- [ ] RED: `stats.expected:"3"` sin `TypeError`
-- [ ] Recuentos desde `results[]` y validación de tipos
-- [ ] Identidad ampliada y rechazo de ambigüedad
-- [ ] Actualizar `docs/agents/qa.md` y el README del kit
+- [x] RED: fixture del informe `failed` + `stats` de un aprobado (`qa-gate.py:112-122`)
+- [x] RED: móvil y escritorio con el mismo `fichero::título`, justificación solo para móvil (`qa-gate.py:38,133-139`)
+- [x] RED: `stats.expected:"3"` sin `TypeError`
+- [x] Recuentos desde `results[]` y validación de tipos
+- [x] Identidad ampliada y rechazo de ambigüedad
+- [x] Actualizar `docs/agents/qa.md` y el README del kit
 
-**Notas**: Grado reajustado: Important (auditoría: Critical para #1). Agrupa #1+#6 por compartir fichero y fixtures. Patrón de tests: `tests/test_qa_gate.py` (fixtures de informe JSON en el propio fichero).
+- **Evidencia** (GREEN, 2026-12-08, salida real de la `Verificación`):
+  - `python -m pytest -q tests/test_qa_gate.py -k "stats_incoherente or flaky_ambiguo or recuentos_por_test"` → `9 passed, 9 deselected in 3.47s` (exit 0)
+  - `python -m pytest -q tests/test_qa_gate.py` → `18 passed in 8.01s` (exit 0)
+  - `python agent-kits/qa/qa-gate.py --help` → exit 0
+  - Sondas de la revalidación: `t01a` (failed + stats de un aprobado) → NO-VERDE «stats incoherente», exit 1; `t01b`+`t01j` (móvil y escritorio, `a.spec.ts::login`) → NO-VERDE con `justificaciones_ambiguas`, exit 1; `t01c` (`stats.expected:"3"`) → NO-VERDE «stats.expected no es un entero ≥ 0», exit 1, sin traceback.
+  - `scope-check.py … --base b22dcba` → en alcance 50, fuera 0; `lint_plugin.py` → 0 errores, 16 avisos (sin nuevos); `test_context_footprint.py` + `test_source_snapshot.py` → 48 passed, 1 skipped.
+
+**Notas**: Grado reajustado: Important (auditoría: Critical para #1). Agrupa #1+#6 por compartir fichero y fixtures. Patrón de tests: `tests/test_qa_gate.py` (fixtures de informe JSON en el propio fichero). **Decisiones de implementación (2026-12-08):** (1) `stats` ausente no se rechaza: el resumen dice «ausente: recuentos derivados de results[]» y el veredicto sale de los tests; rechazarlo rompería el criterio 5 (los informes coherentes sin `stats` de los tests existentes conservan VERDE). `stats` presente pero no objeto, incompleto (sin expected/unexpected/flaky), con booleanos, decimales, cadenas o negativos → NO-VERDE con diagnóstico. (2) `stats` se contrasta con la regla `TestCase.outcome()` de Playwright (interrumpidos ignorados, todos saltados → skipped), no con la clasificación más estricta de la puerta, para no dar «incoherente» en informes legítimos. (3) La ambigüedad se mide sobre todas las ejecuciones del informe, no solo los flaky: un motivo de móvil no vale si la clave nombra también al escritorio que pasó. Una clave ambigua no justifica nada y se lista en `justificaciones_ambiguas`; las demás claves siguen valiendo. (4) Los casos históricos 8 y 9 de `tests/test_qa_gate.py` codificaban el defecto (verde y recuento desde `stats` sin tests): el 8 lleva ahora tests coherentes con su `stats` y el 9 espera «stats incoherente». (5) `agents/qa.md:89` sigue describiendo la clave como `{"<título del test>": …}`, que vale si el título es único; no se toca (fuera de `Archivos` y obligaría a regenerar interop): la salida del gate da la identidad exacta en `flaky_sin_justificar` y `justificaciones_ambiguas`.
 
 
 RED: `tests/test_qa_gate.py::test_stats_incoherente_con_un_failed_no_es_verde (+7: stats_incoherente, recuentos_por_test, flaky_ambiguo)` falló con AssertionError: un failed con stats de un aprobado da VERDE exit 0; a.spec.ts::login justifica mobile y desktop (VERDE); stats.expected '3' -> Traceback TypeError; 8 failed, 10 passed · 2026-12-08.

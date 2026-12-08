@@ -4,9 +4,9 @@ qa-gate.py — veredicto DETERMINISTA del agente qa (patrón lib-guardrail: el
 umbral lo decide un exit code, no el juicio del LLM).
 
 Umbral verde (exit 0):
-  - 0 tests `unexpected` (failed), y
+  - 0 tests `unexpected` (failed), 0 interrumpidos y ≥ 1 test ejecutado, y
   - 0 tests `flaky` SIN justificación (las justificaciones se pasan con
-    --justify <fichero.json>: { "<título del test>": "<motivo no vacío>" }).
+    --justify <fichero.json>: { "<identidad del test>": "<motivo no vacío>" }).
 La ausencia de evidencia es rojo: results.json inexistente o malformado → exit 1.
 
 Uso:
@@ -14,9 +14,17 @@ Uso:
 Salida: resumen JSON por stdout (para pegar como evidencia en el informe)
         + exit 0 (verde) / 1 (no verde).
 
-Esquema soportado: reporter `json` de Playwright (stats.expected/unexpected/
-flaky/skipped). Si no hay bloque `stats`, se recorren las suites y se calcula
-el outcome por test (expected / unexpected / flaky / skipped).
+Esquema soportado: reporter `json` de Playwright. Los recuentos se calculan
+SIEMPRE desde los `results[]` de cada test; el bloque `stats` solo se contrasta:
+si no es un objeto de enteros ≥ 0 o no coincide con el resultado de los tests
+(según la regla de Playwright), el veredicto es NO-VERDE («stats incoherente»).
+Sin `stats`, el resumen lo indica y los recuentos salen igual de `results[]`.
+
+Identidad de una ejecución: `fichero::describe…::título::proyecto` (el proyecto
+se omite si Playwright no lo nombra). Una justificación vale con esa identidad,
+con `fichero::título::proyecto`, con `fichero::título` o con el título, pero
+solo si casa con UNA ejecución del informe: si nombra a varias (p. ej. móvil y
+escritorio) se rechaza como ambigua y se lista en `justificaciones_ambiguas`.
 """
 import argparse
 import json
@@ -28,44 +36,117 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass  # noqa: BLE001 — sin reconfigure, ya leído o None (capsys, pythonw)
 
+# Claves de `stats` (categorías de Playwright) y las que el reporter siempre emite.
+STATS_KEYS = ("expected", "unexpected", "flaky", "skipped")
+STATS_REQUIRED = ("expected", "unexpected", "flaky")
+# Categoría de la puerta → nombre en `counts`.
+COUNT_NAME = {"expected": "passed", "unexpected": "failed"}
 
-def walk_tests(suite, out):
+
+class Ejecucion:
+    """Un test de un proyecto: identidad, alias de justificación y sus dos clasificaciones."""
+    __slots__ = ("uid", "aliases", "gate", "playwright")
+
+    def __init__(self, uid, aliases, gate, playwright):
+        self.uid, self.aliases, self.gate, self.playwright = uid, aliases, gate, playwright
+
+
+def clasificar(statuses, expected):
+    """Clasificación de la puerta (más estricta que la de Playwright)."""
+    if not statuses or "interrupted" in statuses:
+        return "interrupted"   # nunca corrió o ejecución abortada: NO es verde
+    if all(s == "skipped" for s in statuses):
+        # TODOS saltados (revisión intento 1): `[failed, skipped]` (test.skip en el
+        # reintento) conserva su fallo y cae en flaky/unexpected más abajo.
+        # ANTES que `expected`: con expectedStatus "skipped" un saltado casaría con
+        # expected y contaría como pasado (falso verde con 0 ejecutados, H-3).
+        return "skipped"
+    if all(s == expected for s in statuses):
+        return "expected"
+    if statuses[-1] == expected and len(statuses) > 1 and expected != "skipped":
+        # Obtuvo el resultado ESPERADO (`expectedStatus`, p. ej. `failed` con test.fail())
+        # al reintentar tras un fallo (revisión intento 3). Un salto no es un resultado:
+        # `[failed, skipped]` nunca obtuvo lo esperado y no se puede justificar (intento 2).
+        return "flaky"
+    return "unexpected"
+
+
+def outcome_playwright(statuses, expected):
+    """`TestCase.outcome()` de Playwright: la regla con la que el reporter calcula `stats`.
+    Solo sirve para contrastar `stats`; el veredicto lo da `clasificar`."""
+    vivos = [s for s in statuses if s != "interrupted"]
+    if all(s == "skipped" for s in vivos):
+        return "skipped"
+    fallos = sum(1 for s in vivos if s != expected)
+    if not fallos:
+        return "expected"
+    return "unexpected" if fallos == len(vivos) else "flaky"
+
+
+def walk_tests(suite, out, describes=()):
+    """Recorre el árbol del reporter. La suite raíz es el fichero; las anidadas, describes."""
     for spec in suite.get("specs", []):
+        title = str(spec.get("title") or "(sin título)")
+        fichero = str(spec.get("file") or "")
+        corto = f"{fichero}::{title}" if fichero else title
         for test in spec.get("tests", []):
-            results = test.get("results", [])
-            statuses = [r.get("status") for r in results]
+            statuses = [r.get("status") for r in test.get("results", [])]
             expected = test.get("expectedStatus", "passed")
-            title = spec.get("title", "(sin título)")
-            fid = f"{spec.get('file', '')}::{title}" if spec.get("file") else title
-            if not results:
-                out.append((title, fid, "interrupted"))   # nunca corrió: NO es verde
-                continue
-            final = statuses[-1]
-            if "interrupted" in statuses or final == "interrupted":
-                out.append((title, fid, "interrupted"))   # ejecución abortada: NO es verde
-            elif all(s == "skipped" for s in statuses):
-                # TODOS saltados (revisión intento 1): `[failed, skipped]` (test.skip en el
-                # reintento) conserva su fallo y cae en flaky/unexpected más abajo.
-                # ANTES que `expected`: con expectedStatus "skipped" un saltado casaría con
-                # expected y contaría como pasado (falso verde con 0 ejecutados, H-3).
-                out.append((title, fid, "skipped"))
-            elif all(s == expected for s in statuses):
-                out.append((title, fid, "expected"))
-            elif final == expected and len(statuses) > 1 and expected != "skipped":
-                # Obtuvo el resultado ESPERADO (`expectedStatus`, p. ej. `failed` con test.fail())
-                # al reintentar tras un fallo (revisión intento 3). Un salto no es un resultado:
-                # `[failed, skipped]` nunca obtuvo lo esperado y no se puede justificar (intento 2).
-                out.append((title, fid, "flaky"))
-            else:
-                out.append((title, fid, "unexpected"))
+            proyecto = str(test.get("projectName") or "")
+            partes = ([fichero] if fichero else []) + list(describes) + [title]
+            if proyecto:
+                partes.append(proyecto)
+            uid = "::".join(partes)
+            aliases = {uid, corto, title}
+            if proyecto:
+                aliases.add(f"{corto}::{proyecto}")
+            out.append(Ejecucion(uid, aliases, clasificar(statuses, expected),
+                                 outcome_playwright(statuses, expected)))
     for child in suite.get("suites", []):
-        walk_tests(child, out)
+        walk_tests(child, out, describes + (str(child.get("title") or ""),))
+
+
+def leer_stats(data, rojo):
+    """None sin `stats`; dict validado con él; rojo con diagnóstico si no es válido."""
+    stats = data.get("stats")
+    if stats is None:
+        return None
+    if not isinstance(stats, dict):
+        rojo(f"stats malformado: debe ser un objeto, no {type(stats).__name__}")
+    faltan = [k for k in STATS_REQUIRED if k not in stats]
+    if faltan:
+        rojo(f"stats incompleto: faltan {', '.join(faltan)}")
+    validado = {}
+    for clave in STATS_KEYS:
+        if clave not in stats:
+            continue
+        valor = stats[clave]
+        if isinstance(valor, bool) or not isinstance(valor, int) or valor < 0:
+            rojo(f"stats.{clave} no es un entero ≥ 0: {json.dumps(valor, ensure_ascii=False)}")
+        validado[clave] = valor
+    return validado
+
+
+def justificar(tests, justif):
+    """{id(ejecución): motivo} de las claves que nombran UNA sola ejecución, y las ambiguas."""
+    validas, ambiguas = {}, {}
+    for clave, motivo in justif.items():
+        if not str(motivo or "").strip():
+            continue                     # un motivo vacío no justifica nada
+        casan = [t for t in tests if clave in t.aliases]
+        if len(casan) > 1:
+            ambiguas[clave] = sorted(t.uid for t in casan)
+        elif casan:
+            validas.setdefault(id(casan[0]), motivo)
+    return validas, ambiguas
 
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description="Veredicto determinista sobre results.json de Playwright.")
     ap.add_argument("results", help="ruta a results.json del reporter json de Playwright")
-    ap.add_argument("--justify", help="JSON {titulo_test: motivo} para flaky justificados")
+    ap.add_argument("--justify",
+                    help="JSON {identidad_del_test: motivo} para flaky justificados "
+                         "(fichero::describes::título::proyecto; ver la cabecera)")
     args = ap.parse_args()
 
     def rojo(motivo, extra=None):
@@ -101,6 +182,8 @@ def main():
             "errors": [str(e.get("message", e) if isinstance(e, dict) else e)[:200]
                        for e in lista[:5]]})
 
+    stats = leer_stats(data, rojo)
+
     tests = []
     try:
         for suite in data.get("suites", []):
@@ -109,58 +192,42 @@ def main():
         # Estructura que no es la del reporter json: veredicto, nunca traceback.
         rojo(f"results.json con estructura inesperada en `suites`: {e}")
 
-    stats = data.get("stats") or {}
-    if not isinstance(stats, dict):
-        stats = {}
-    if {"expected", "unexpected", "flaky"} <= set(stats.keys()):
-        counts = {
-            "passed": stats.get("expected", 0),
-            "failed": stats.get("unexpected", 0),
-            "flaky": stats.get("flaky", 0),
-            "skipped": stats.get("skipped", 0),
-            "interrupted": sum(1 for _, _, s in tests if s == "interrupted"),
-        }
-    else:
-        if not tests:
-            rojo("results.json sin tests (¿ejecución vacía?)")
-        counts = {
-            "passed": sum(1 for _, _, s in tests if s == "expected"),
-            "failed": sum(1 for _, _, s in tests if s == "unexpected"),
-            "flaky": sum(1 for _, _, s in tests if s == "flaky"),
-            "skipped": sum(1 for _, _, s in tests if s == "skipped"),
-            "interrupted": sum(1 for _, _, s in tests if s == "interrupted"),
-        }
+    # Recuentos SIEMPRE desde results[]; `stats` solo se contrasta con la regla de Playwright.
+    counts = dict.fromkeys(("passed", "failed", "flaky", "skipped", "interrupted"), 0)
+    playwright = dict.fromkeys(STATS_KEYS, 0)
+    for t in tests:
+        counts[COUNT_NAME.get(t.gate, t.gate)] += 1
+        playwright[t.playwright] += 1
+    incoherencias = {clave: {"stats": valor, "results": playwright[clave]}
+                     for clave, valor in (stats or {}).items() if valor != playwright[clave]}
+    if not tests and not incoherencias:
+        rojo("results.json sin tests (¿ejecución vacía?)")
 
-    flaky_items = [(t, fid) for t, fid, s in tests if s == "flaky"]
-    flaky_titles = [t for t, _ in flaky_items]
-
-    # Justificación: por id "fichero::título" o por título — pero si el título está
-    # repetido entre los flaky, exige el id con fichero (evita justificar dos de golpe).
-    dup_titles = {t for t in flaky_titles if flaky_titles.count(t) > 1}
-    def justified(title, fid):
-        if str(justif.get(fid, "")).strip():
-            return True
-        return title not in dup_titles and bool(str(justif.get(title, "")).strip())
-
-    sin_justificar = [fid for t, fid in flaky_items if not justified(t, fid)]
-
-    # Flaky que stats declara pero no se pudo localizar en suites → imposible
-    # justificarlos: cuentan como sin justificar (nunca un falso verde).
-    ilocalizables = counts["flaky"] - len(flaky_items)
-    if ilocalizables > 0:
-        sin_justificar += [f"(flaky sin título localizable ×{ilocalizables})"]
+    validas, ambiguas = justificar(tests, justif)
+    flaky = [t for t in tests if t.gate == "flaky"]
+    sin_justificar = [t.uid for t in flaky if id(t) not in validas]
 
     ejecutados = counts["passed"] + counts["failed"] + counts["flaky"]
-    verde = (counts["failed"] == 0 and len(sin_justificar) == 0
-             and counts.get("interrupted", 0) == 0 and ejecutados > 0)
-    resumen = {
-        "verdict": "VERDE" if verde else "NO-VERDE",
+    verde = (not incoherencias and counts["failed"] == 0 and not sin_justificar
+             and counts["interrupted"] == 0 and ejecutados > 0)
+    resumen = {"verdict": "VERDE" if verde else "NO-VERDE"}
+    if incoherencias:
+        resumen["reason"] = "stats incoherente: el resumen contradice los results[] de los tests"
+        resumen["stats_incoherente"] = incoherencias
+    if stats is None:
+        estado_stats = "ausente: recuentos derivados de results[]"
+    else:
+        estado_stats = "incoherente" if incoherencias else "coherente con results[]"
+    resumen.update({
         "counts": counts,
+        "stats": estado_stats,
         "flaky_sin_justificar": sin_justificar,
-        "flaky_justificados": {fid: (justif.get(fid) or justif.get(t))
-                               for t, fid in flaky_items if justified(t, fid)},
-        "threshold": "verde ⟺ 0 failed, 0 flaky sin justificar, 0 interrumpidos y ≥1 test ejecutado",
-    }
+        "flaky_justificados": {t.uid: validas[id(t)] for t in flaky if id(t) in validas},
+        "threshold": "verde ⟺ stats coherente, 0 failed, 0 flaky sin justificar, "
+                     "0 interrumpidos y ≥1 test ejecutado",
+    })
+    if ambiguas:
+        resumen["justificaciones_ambiguas"] = ambiguas
     print(json.dumps(resumen, ensure_ascii=False, indent=2))
     sys.exit(0 if verde else 1)
 
