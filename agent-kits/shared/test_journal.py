@@ -3976,3 +3976,222 @@ def test_un_pendiente_que_hace_fallar_la_validacion_va_a_cuarentena_y_status_no_
     r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
     assert any("cuarentena" in a for a in r["avisos"]), r["avisos"]
     assert _pendiente_cuarentena(proj) == [path.name + ".invalido"]
+
+
+# ------------------------------------------------- auditoria-astra T-13: el texto de los turnos no se persiste
+# Decisión del 2026-11-24 (variante de la opción B): en cada turno se extraen en memoria decisiones y pendientes; solo eso
+# (redactado y acotado), el contador y la marca de actividad llegan al disco. Nunca el texto crudo, en ningún fichero.
+
+_SENTINELA = "SENTINELA-T13-crudo"
+_DECISION_T13 = "Decidimos usar FTS5 para el índice."
+_PENDIENTE_T13 = "Queda pendiente revisar la CI en Windows."
+_CLAVES_ESTADO = {"ts", "id", "decisiones", "pendientes", "transcript"}
+
+
+def _turnos_t13():
+    return (f"Revisa {_SENTINELA}-a el ledger. {_DECISION_T13}",
+            f"implementa {_SENTINELA}-b ya",
+            f"vale. {_PENDIENTE_T13} Y {_SENTINELA}-c sin marcador.")
+
+
+def _ficheros_con(raiz, texto):
+    """Ficheros bajo `raiz` cuyo contenido contiene `texto` (UTF-8): el sitio donde el turno crudo NO debe estar."""
+    aguja, out = texto.encode("utf-8"), []
+    for dirpath, _dirs, files in os.walk(raiz):
+        for fn in files:
+            p = os.path.join(dirpath, fn)
+            try:
+                with open(p, "rb") as fh:
+                    if aguja in fh.read():
+                        out.append(os.path.relpath(p, raiz))
+            except OSError:
+                pass
+    return out
+
+
+def _capturar_t13(proj, sid="s1", turnos=None):
+    for t in turnos if turnos is not None else _turnos_t13():
+        assert journal.capture(str(proj), _payload(sid=sid, prompt=t))
+
+
+def _envejecer(path, minutos):
+    t = time.time() - minutos * 60
+    os.utime(path, (t, t))
+    return t
+
+
+def test_captura_sin_texto_crudo_solo_extraccion_minima(tmp_path):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _capturar_t13(proj)
+    log = proj / ".claude" / "session-prompts-s1.log"
+    recs = [json.loads(l) for l in log.read_text(encoding="utf-8").splitlines()]
+    assert len(recs) == 3                                                 # el contador: un registro por turno
+    assert all(set(r) <= _CLAVES_ESTADO for r in recs), recs
+    assert all(r["ts"] for r in recs) and len({r["id"] for r in recs}) == 3   # marca de actividad e identidad por turno
+    assert recs[0]["decisiones"] == [_DECISION_T13] and recs[0]["pendientes"] == []
+    assert recs[1]["decisiones"] == [] and recs[1]["pendientes"] == []
+    assert recs[2]["pendientes"] == [_PENDIENTE_T13]
+    assert _ficheros_con(tmp_path, _SENTINELA) == []
+
+
+def test_captura_private_y_opt_outs_sin_texto_crudo(tmp_path):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    assert journal.capture(str(proj), _payload(prompt=f"<private> {_DECISION_T13} {_SENTINELA}")) is None
+    for cfg in ('{"sesion": {"journal": false}}', '{"sesion": {"captura": false}}'):
+        (proj / ".claude" / "dev.json").write_text(cfg, encoding="utf-8")
+        assert journal.capture(str(proj), _payload(prompt=f"{_DECISION_T13} {_SENTINELA}")) is None
+    assert not list((proj / ".claude").glob("session-prompts-*"))
+    assert _ficheros_con(tmp_path, _SENTINELA) == []
+
+
+def test_resumen_sin_texto_crudo_no_copia_el_primer_turno_ni_el_transcript(tmp_path):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    tr = tmp_path / "t.jsonl"
+    tr.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": f"{_SENTINELA} del transcript"}}) + "\n",
+                  encoding="utf-8")
+    _capturar_t13(proj)
+    d = journal.draft(str(proj), "s1", transcript=str(tr))
+    assert _SENTINELA not in json.dumps(d, ensure_ascii=False)
+    assert d["resumen"].startswith("Sesión sobre demo") and "3 turno" in d["resumen"], d["resumen"]
+    assert d["decisiones"] == [_DECISION_T13] and d["pendientes"] == [_PENDIENTE_T13] and d["turnos"] == 3
+    vacia = journal.draft(str(proj), "sin-turnos", transcript=str(tr))   # sin turnos tampoco se lee el transcript
+    assert vacia["resumen"] == "Sesión sobre demo" and _SENTINELA not in json.dumps(vacia, ensure_ascii=False)
+
+
+def test_resumen_ia_sin_texto_crudo_recibe_solo_lo_extraido(tmp_path):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _capturar_t13(proj)
+    (proj / ".claude" / "dev.json").write_text('{"sesion": {"resumen": true}}', encoding="utf-8")
+    ok = _runner(_OK)
+    p, _e = journal.escribir_sesion(str(proj), "s1", reason="other", runner=ok, which=_con_claude, environ=_CON_CLAVE)
+    assert p and len(ok.calls) == 1
+    cmd, kw = ok.calls[0]
+    assert _SENTINELA not in kw["input"] and _SENTINELA not in " ".join(cmd)
+    assert _DECISION_T13 in kw["input"] and _PENDIENTE_T13 in kw["input"]
+    assert _ficheros_con(tmp_path, _SENTINELA) == []
+
+
+def test_replay_retira_el_estado_tras_confirmar_el_journal_sin_texto_crudo(tmp_path):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _capturar_t13(proj)
+    assert journal.capture_end(str(proj), session_end_payload(proj))
+    r = journal.replay(str(proj))
+    assert r["materializados"] == 1, r
+    assert not (proj / ".claude" / "session-prompts-s1.log").exists()     # retirado tras confirmar la entrada
+    (e,) = journal.entradas(str(proj))
+    assert e["turnos"] == "3" and e["decisiones"] == [_DECISION_T13] and e["pendientes"] == [_PENDIENTE_T13]
+    assert _ficheros_con(tmp_path, _SENTINELA) == []
+
+
+def test_replay_fallo_de_escritura_conserva_el_estado_y_el_reintento_no_duplica(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _capturar_t13(proj)
+    journal.capture_end(str(proj), session_end_payload(proj))
+    real_write = journal.write
+
+    def falla(*a, **k):
+        raise OSError("disco lleno simulado")
+    monkeypatch.setattr(journal, "write", falla)
+    r = journal.replay(str(proj))
+    assert r["materializados"] == 0 and r["reintentados"] == 1, r
+    log = proj / ".claude" / "session-prompts-s1.log"
+    assert log.exists() and _ficheros_con(tmp_path, _SENTINELA) == []   # el estado sigue, sin texto crudo
+    monkeypatch.setattr(journal, "write", real_write)
+    r2 = journal.replay(str(proj), reintentar_ahora=True)
+    assert r2["materializados"] == 1, r2
+    (e,) = journal.entradas(str(proj))
+    assert e["turnos"] == "3" and e["decisiones"] == [_DECISION_T13]
+    assert not log.exists()
+
+
+def test_replay_corte_entre_journal_y_retirada_no_duplica_turnos(tmp_path, monkeypatch):
+    """Si el proceso muere tras escribir la entrada y antes de retirar el estado, la entrada guarda hasta qué registro
+    consumió (`captura_hasta`): la escritura siguiente solo integra lo posterior."""
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _capturar_t13(proj, turnos=_turnos_t13()[:2])
+
+    def muere(*a, **k):
+        raise OSError("proceso muerto antes de retirar")
+    monkeypatch.setattr(journal, "_retirar_estado", muere, raising=False)
+    p, _e = journal.escribir_sesion(str(proj), "s1", reason="other", ia="off")
+    assert p and journal.parse_entry(p)["turnos"] == "2"
+    monkeypatch.undo()
+    _capturar_t13(proj, turnos=_turnos_t13()[2:])                        # la sesión siguió
+    p2, _e = journal.escribir_sesion(str(proj), "s1", reason="other", ia="off")
+    e = journal.parse_entry(p2)
+    assert p2 == p and e["turnos"] == "3" and e["decisiones"] == [_DECISION_T13] and e["pendientes"] == [_PENDIENTE_T13]
+    assert not (proj / ".claude" / "session-prompts-s1.log").exists()
+    assert _ficheros_con(tmp_path, _SENTINELA) == []
+
+
+def test_recover_huerfana_reanudada_integra_turnos_sin_perder_ni_duplicar(tmp_path):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    log = proj / ".claude" / "session-prompts-s1.log"
+    _capturar_t13(proj, turnos=_turnos_t13()[:2])
+    _envejecer(log, 1500)
+    assert journal.recover(str(proj), current_session_id="viva")["recuperadas"] == 1
+    (e1,) = journal.entradas(str(proj))
+    assert e1["turnos"] == "2" and e1["cierre"] == "recuperado_sin_cierre" and e1["decisiones"] == [_DECISION_T13]
+    assert not log.exists()                                               # corte sin SessionEnd: recover retira el estado
+    _capturar_t13(proj, turnos=_turnos_t13()[2:])                        # la sesión huérfana se reanuda
+    _envejecer(log, 1450)
+    assert journal.recover(str(proj), current_session_id="viva")["recuperadas"] == 1
+    (e2,) = journal.entradas(str(proj))
+    assert e2["_path"] == e1["_path"] and e2["turnos"] == "3"
+    assert e2["decisiones"] == [_DECISION_T13] and e2["pendientes"] == [_PENDIENTE_T13]
+    assert not log.exists() and journal.recover(str(proj), current_session_id="viva")["recuperadas"] == 0
+    assert _ficheros_con(tmp_path, _SENTINELA) == []
+
+
+def _log_heredado(proj, sid, turnos, minutos=None):
+    p = proj / ".claude" / f"session-prompts-{sid}.log"
+    p.write_text("".join(json.dumps({"ts": "2026-11-20T00:00:00Z", "prompt": t}, ensure_ascii=False) + "\n" for t in turnos),
+                 encoding="utf-8")
+    if minutos is not None:
+        _envejecer(p, minutos)
+    return p
+
+
+def test_recover_convierte_logs_heredados_sin_texto_crudo(tmp_path):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _log_heredado(proj, "h1", _turnos_t13(), minutos=1500)               # huérfana de antes de T-13
+    viva = _log_heredado(proj, "h2", _turnos_t13()[:2], minutos=2)       # sesión viva de antes de T-13: no es candidata
+    mtime_viva = viva.stat().st_mtime
+    assert journal.recover(str(proj), current_session_id="viva")["recuperadas"] == 1
+    (e,) = journal.entradas(str(proj))
+    assert e["session_id"] == "h1" and e["turnos"] == "3"
+    assert e["decisiones"] == [_DECISION_T13] and e["pendientes"] == [_PENDIENTE_T13]
+    assert not (proj / ".claude" / "session-prompts-h1.log").exists()
+    recs = [json.loads(l) for l in viva.read_text(encoding="utf-8").splitlines()]   # convertido en su sitio
+    assert len(recs) == 2 and all(set(r) <= _CLAVES_ESTADO for r in recs) and recs[0]["decisiones"] == [_DECISION_T13]
+    assert viva.stat().st_mtime == pytest.approx(mtime_viva, abs=1)      # la conversión no falsea la actividad
+    assert _ficheros_con(tmp_path, _SENTINELA) == []
+
+
+def test_recover_log_heredado_se_conserva_si_la_conversion_falla(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    viva = _log_heredado(proj, "h3", _turnos_t13(), minutos=2)
+    antes = viva.read_bytes()
+
+    def falla(*a, **k):
+        raise OSError("fallo de escritura simulado")
+    monkeypatch.setattr(journal.JIO.IO, "write", falla)
+    journal.recover(str(proj), current_session_id="viva")
+    assert viva.read_bytes() == antes                                     # sin conversión confirmada no se borra nada
+    monkeypatch.undo()
+    journal.recover(str(proj), current_session_id="viva")
+    assert _SENTINELA.encode("utf-8") not in viva.read_bytes() and viva.read_bytes()
+
+
+def test_pendiente_t39_sin_texto_crudo(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    _capturar_t13(proj, sid="atascada")
+    _cierre_atascado(proj, monkeypatch)
+    (pend,) = _pendientes_de_captura(proj)
+    assert _SENTINELA.encode("utf-8") not in (proj / ".claude" / pend).read_bytes()
+    r = journal.replay(str(proj), con_recover=True, current_session_id="nueva")
+    assert r["materializados"] == 1, r
+    (e,) = journal.entradas(str(proj))
+    assert e["turnos"] == "3" and e["decisiones"] == [_DECISION_T13]
+    assert _pendientes_de_captura(proj) == [] and not (proj / ".claude" / "session-prompts-atascada.log").exists()
+    assert _ficheros_con(tmp_path, _SENTINELA) == []
