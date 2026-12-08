@@ -1065,7 +1065,7 @@ function opencodeAnterior(proj, previo) {
   fixtureManifest(manPath, man, { project: proj })
 }
 
-test("OpenCode: desinstala plugins tras actualizar desde un instalador anterior a T-03 como una instalación limpia", () => {
+test("OpenCode: desinstala plugins tras actualizar desde un instalador que no apuntaba la entrada, como una instalación limpia", () => {
   const proj = tmpProj()
   try {
     opencodeAnterior(proj, { model: "x" })

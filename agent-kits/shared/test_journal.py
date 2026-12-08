@@ -4210,7 +4210,7 @@ def test_recover_log_heredado_se_conserva_si_la_conversion_falla(tmp_path, monke
     assert _SENTINELA.encode("utf-8") not in viva.read_bytes() and viva.read_bytes()
 
 
-def test_pendiente_t39_sin_texto_crudo(tmp_path, monkeypatch):
+def test_pendiente_de_un_cierre_atascado_no_lleva_texto_crudo(tmp_path, monkeypatch):
     proj, _ = proyecto(tmp_path, con_git=False)
     _capturar_t13(proj, sid="atascada")
     _cierre_atascado(proj, monkeypatch)
