@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, win32 } from 'node:path';
 import plugin from '../hooks/opencode-plugin.js';
 import { opencodeContext, until } from './helpers/opencode-context.mjs';
 
@@ -556,7 +556,198 @@ test('python no ejecutable: failed starts are discounted from the absolute child
     const { result } = run([...broken(needed), valid]);
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stderr, /no interpreter started within the hook budget; hook skipped/);
+    assert.match(result.stderr, /Python could not start before its deadline; hook skipped/);
     assert.doesNotMatch(result.stderr, /capture timed out/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// T-09 fix2: the stale-venv check is an optimisation and fails open. Its block is evaluated here from the
+// launcher source with an injected fs (Windows paths through path.win32), so it runs on every platform.
+const venvBlock = readFileSync(runner, 'utf8').match(/\/\/ venv-check:start[\s\S]*?\/\/ venv-check:end/);
+function venvCheck({ cfg = {}, stat = {} } = {}) {
+  assert.ok(venvBlock, 'venv-check block not found in hooks/run-hook.mjs');
+  const calls = [], fds = new Map();
+  const fail = code => Object.assign(new Error(code), { code });
+  const fs = {
+    openSync(path) {
+      calls.push(['open', path]);
+      const value = cfg[path];
+      if (value === undefined) throw fail('ENOENT');
+      if (typeof value !== 'string') throw fail(value.error);
+      const fd = fds.size + 3; fds.set(fd, Buffer.from(value, 'utf8')); return fd;
+    },
+    fstatSync: fd => ({ isFile: () => true, size: fds.get(fd).length }),
+    readSync(fd, buffer, offset, length, position) {
+      const data = fds.get(fd), count = Math.max(0, Math.min(length, data.length - position));
+      data.copy(buffer, offset, position, position + count); return count;
+    },
+    closeSync() {},
+    statSync(path) {
+      calls.push(['stat', path]);
+      const value = stat[path];
+      if (value === undefined) throw fail('ENOENT');
+      if (value === 'file') return { isFile: () => true };
+      throw fail(value);
+    },
+  };
+  const api = new Function('fs', 'join', 'dirname', 'basename', `${venvBlock[0]}\nreturn { venvHome, staleVenv };`)(
+    fs, win32.join, win32.dirname, win32.basename);
+  return { ...api, calls };
+}
+const venvPython = 'C:\\v\\Scripts\\python.exe', venvCfg = 'C:\\v\\pyvenv.cfg';
+
+test('python no ejecutable: the pyvenv.cfg home is parsed in linear time (64 KiB hostile cfg)', () => {
+  const { venvHome, staleVenv } = venvCheck({ cfg: { [venvCfg]: 'home=x' + ' '.repeat(65000) + 'y\n' } });
+  const hostile = ['home=x' + ' '.repeat(65000) + 'y\n', ('home=x' + ' '.repeat(60) + 'y\n').repeat(1000),
+    'home' + ' '.repeat(65000) + '=', '='.repeat(65530), ' \t'.repeat(32000) + 'home', '\n'.repeat(65530)];
+  for (const text of hostile) {
+    const started = performance.now();
+    venvHome(text);
+    const ms = performance.now() - started;
+    assert.ok(ms < 25, `venvHome took ${ms.toFixed(1)} ms on a ${text.length}-byte cfg`);
+  }
+  const started = performance.now();
+  assert.equal(staleVenv(venvPython), false, 'a relative home keeps the candidate');
+  assert.ok(performance.now() - started < 25);
+});
+
+test('python no ejecutable: pyvenv.cfg home follows the CPython key rules', () => {
+  const { venvHome } = venvCheck();
+  assert.equal(venvHome('home = C:\\Python313\r\ninclude-system-site-packages = false\r\n'), 'C:\\Python313');
+  assert.equal(venvHome('\uFEFF  HOME\t=\tC:\\Py  \nhome = C:\\Second\n'), 'C:\\Py');
+  assert.equal(venvHome('homer = C:\\No\nversion = 3.13\n'), '');
+  assert.equal(venvHome('# home = C:\\No\nkey home = C:\\No\n'), '');
+  assert.equal(venvHome('home=C:\\A=B\n'), 'C:\\A=B');
+});
+
+test('python no ejecutable: only ENOENT or ENOTDIR in home marks a venv as stale', () => {
+  const cfg = { [venvCfg]: 'home = C:\\Base\n' };
+  for (const code of ['ENOENT', 'ENOTDIR']) {
+    const { staleVenv } = venvCheck({ cfg, stat: { 'C:\\Base\\python.exe': code } });
+    assert.equal(staleVenv(venvPython), true, code);
+  }
+  // App Execution Alias (Microsoft Store Python): stat reports EACCES. Any other doubt keeps it too.
+  for (const code of ['EACCES', 'EPERM', 'EBUSY', 'EIO', 'UNKNOWN', 'ELOOP']) {
+    const { staleVenv } = venvCheck({ cfg, stat: { 'C:\\Base\\python.exe': code } });
+    assert.equal(staleVenv(venvPython), false, code);
+  }
+  const { staleVenv } = venvCheck({ cfg, stat: { 'C:\\Base\\python.exe': 'file' } });
+  assert.equal(staleVenv(venvPython), false, 'base interpreter present');
+});
+
+test('python no ejecutable: a UNC, device or relative home keeps the candidate without touching it', () => {
+  for (const home of ['\\\\server\\share\\Python', '//server/share/Python', '\\\\?\\C:\\Python', '\\\\.\\pipe\\x',
+    '..\\..\\Python', 'Python', 'C:Python', '', 'x' + ' '.repeat(100) + 'y']) {
+    const { staleVenv, calls } = venvCheck({ cfg: { [venvCfg]: `home = ${home}\n` } });
+    assert.equal(staleVenv(venvPython), false, JSON.stringify(home));
+    assert.deepEqual(calls.filter(([kind]) => kind === 'stat'), [], JSON.stringify(home));
+  }
+});
+
+test('python no ejecutable: an unreadable or oversized pyvenv.cfg keeps the candidate', () => {
+  const near = 'C:\\v\\Scripts\\pyvenv.cfg';
+  for (const code of ['EACCES', 'EPERM', 'EBUSY', 'EISDIR']) {
+    const { staleVenv } = venvCheck({ cfg: { [near]: { error: code }, [venvCfg]: 'home = C:\\Gone\n' } });
+    assert.equal(staleVenv(venvPython), false, code);
+  }
+  const big = venvCheck({ cfg: { [venvCfg]: 'home = C:\\Gone\n' + '#'.repeat(65536) } });
+  assert.equal(big.staleVenv(venvPython), false, 'over 64 KiB');
+  const none = venvCheck();
+  assert.equal(none.staleVenv(venvPython), false, 'no pyvenv.cfg');
+  const next = venvCheck({ cfg: { [near]: { error: 'ENOTDIR' }, [venvCfg]: 'home = C:\\Gone\n' } });
+  assert.equal(next.staleVenv(venvPython), true, 'an absent cfg moves on to the one a level up');
+});
+
+// The same on the real launcher (Windows): a venv whose home is an App Execution Alias folder is still tried.
+test('python no ejecutable: a venv whose home is an App Execution Alias folder stays a candidate', (t) => {
+  if (process.platform !== 'win32') { t.skip('App Execution Aliases exist only on Windows'); return; }
+  const apps = join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WindowsApps');
+  let alias;
+  try {
+    alias = [apps, ...readdirSync(apps).map(name => join(apps, name))].find(home => {
+      try { statSync(join(home, 'python.exe')); return false; } catch (error) { return error.code === 'EACCES'; }
+    });
+  } catch { /* no WindowsApps folder */ }
+  if (!alias) { t.skip('no python.exe App Execution Alias on this machine'); return; }
+  const dir = mkdtempSync(join(tmpdir(), 'custom-agents-python-alias-'));
+  try {
+    mkdirSync(join(dir, 'venv', 'Scripts'), { recursive: true });
+    writeFileSync(join(dir, 'venv', 'Scripts', 'python.exe'), 'not a PE image');
+    writeFileSync(join(dir, 'venv', 'pyvenv.cfg'), `home = ${alias}\ninclude-system-site-packages = false\n`);
+    const path = join(dir, 'venv', 'Scripts');
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: dir, PATH: path, Path: path };
+    delete env.CUSTOM_AGENTS_PYTHON;
+    const result = spawnSync(process.execPath, [runner, 'session-context.sh', '--runtime=claude'], {
+      cwd: dir, input: JSON.stringify({ source: 'startup', session_id: 'alias-home' }), encoding: 'utf8', timeout: 30000, env,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stderr, /Python unavailable/);
+    assert.match(result.stderr, /could not start/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// A protected role can write `.venv/pyvenv.cfg`: a hostile one must not hold the guard past its deadline.
+test('python no ejecutable: a hostile pyvenv.cfg does not delay the role guard', (t) => {
+  if (process.platform !== 'win32') { t.skip('the pyvenv.cfg check runs only on Windows'); return; }
+  const located = spawnSync(process.env.TEST_PYTHON || 'python', ['-c', 'import sys;print(sys.executable)'], { encoding: 'utf8' });
+  assert.equal(located.status, 0, located.stderr);
+  const dir = mkdtempSync(join(tmpdir(), 'custom-agents-python-redos-'));
+  try {
+    const scripts = join(dir, '.venv', 'Scripts');
+    mkdirSync(scripts, { recursive: true });
+    writeFileSync(join(scripts, 'python3.exe'), 'not a PE image');
+    writeFileSync(join(dir, '.venv', 'pyvenv.cfg'), 'home=x' + ' '.repeat(65000) + 'y\n');
+    const path = [scripts, dirname(located.stdout.trim())].join(';');
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: dir, PATH: path, Path: path };
+    delete env.CUSTOM_AGENTS_PYTHON;
+    const payload = { session_id: 's', hook_event_name: 'PreToolUse', cwd: dir, agent_type: 'custom-agents:implementer',
+      tool_name: 'Bash', tool_input: { command: 'git push --force origin master' } };
+    const started = performance.now();
+    const result = spawnSync(process.execPath, [runner, 'native-guardrail', '--runtime=claude'], {
+      cwd: dir, input: JSON.stringify(payload), encoding: 'utf8', timeout: 60000, env,
+    });
+    const ms = performance.now() - started;
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision, 'deny');
+    assert.ok(ms < 4500, `guard answered after ${Math.round(ms)} ms`);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// T-09 fix2 (fila 3): the deadline is checked before the FIRST attempt too. Filtered candidates (stale
+// venvs) can spend the whole budget; then not even the valid interpreter is started.
+test('python no ejecutable: no candidate starts once the budget is spent before the first attempt', (t) => {
+  if (process.platform !== 'win32') { t.skip('stale venv filtering (the slow scan) runs only on Windows'); return; }
+  const located = spawnSync(process.env.TEST_PYTHON || 'python', ['-c', 'import sys;print(sys.executable)'], { encoding: 'utf8' });
+  assert.equal(located.status, 0, located.stderr);
+  const valid = dirname(located.stdout.trim());
+  const dir = mkdtempSync(join(tmpdir(), 'ca-'));
+  try {
+    const project = join(dir, 'p'), stale = join(dir, 'v', 'S');
+    mkdirSync(project); mkdirSync(stale, { recursive: true });
+    for (const name of ['python3.exe', 'python.exe']) writeFileSync(join(stale, name), 'not a PE image');
+    writeFileSync(join(dir, 'v', 'pyvenv.cfg'), `home = ${join(dir, 'gone')}\n`);
+    const run = (count, hook) => {
+      const path = [...Array(count).fill(stale), valid].join(';');
+      const env = { ...process.env, CLAUDE_PROJECT_DIR: project, PATH: path, Path: path };
+      delete env.CUSTOM_AGENTS_PYTHON; delete env.CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS;
+      const started = performance.now();
+      const result = spawnSync(process.execPath, [runner, hook, '--runtime=claude'], {
+        cwd: project, encoding: 'utf8', timeout: 60000, env,
+        input: JSON.stringify({ session_id: 'first-deadline', hook_event_name: 'SessionEnd', reason: 'other', cwd: project, source: 'startup' }),
+      });
+      return { result, ms: performance.now() - started };
+    };
+    // Calibrate the scan cost per stale entry on a hook with a 20 s budget (the slope excludes startup).
+    const small = run(10, 'session-context.sh'), large = run(110, 'session-context.sh');
+    const perEntry = Math.max(0.01, (large.ms - small.ms) / 100);
+    const needed = Math.ceil(1600 / perEntry);   // twice the 800 ms SessionEnd child budget
+    if ((stale.length + 1) * needed + valid.length > 32000) { t.skip(`scan too cheap here (${perEntry.toFixed(2)} ms per entry)`); return; }
+    const { result } = run(needed, 'session-journal.sh');
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /Python could not start before its deadline; hook skipped/);
+    assert.doesNotMatch(result.stderr, /timed out/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
