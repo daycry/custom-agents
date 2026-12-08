@@ -31,7 +31,10 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   (`--input <fichero>` o `-`) trae `lentes` (`A`-`D`: `sin-hallazgos`, `hallazgos`,
   `no-aplica` solo en C/D, `no-ejecutada` o `fallida`) y `hallazgos` (`grado`,
   `tareas`, `origen`, `estado`, `gap`, `evidencia` y, opcionalmente, `correccion` y
-  `reclasificado_desde`). Un Critical/Important solo admite `pendiente` o `rebatido`:
+  `reclasificado_desde`) y `seleccion`, la de `review-lens-select`: `{"rango":
+  "<base>..<head>", "C": {"marcada": true|false, "motivo": "…"}, "D": {…}}`. Una lente
+  marcada no admite `no-aplica`. El alcance del registro es el de la cabecera; un
+  registro dentro de otra valla no cuenta. Un Critical/Important solo admite `pendiente` o `rebatido`:
   su corrección la verifica el intento siguiente. El writer valida, calcula el
   resultado por tarea (`limpia`, `con-hallazgos` o `indeterminada` si una lente no
   corrió) y genera la tabla y los totales. Repetirlo antes del veredicto reemplaza la

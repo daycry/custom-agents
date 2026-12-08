@@ -302,9 +302,10 @@ def record(text, known, tasks, args):
         # Read once: the writer prepares again under the lock if the ledger changed (stdin is gone).
         args.record_data = load_record_input(args.input)
     data = args.record_data
-    need(isinstance(data, dict) and {"lentes", "hallazgos"} <= set(data)
-         <= {"lentes", "hallazgos", "resultado"} and isinstance(data["hallazgos"], list),
-         "invalid_record", 1, "la entrada admite lentes, hallazgos y, opcionalmente, resultado")
+    need(isinstance(data, dict) and {"lentes", "hallazgos", "seleccion"} <= set(data)
+         <= {"lentes", "hallazgos", "seleccion", "resultado"} and isinstance(data["hallazgos"], list),
+         "invalid_record", 1, "la entrada admite lentes, hallazgos, seleccion (la de review-lens-select) "
+         "y, opcionalmente, resultado")
     findings = []
     for n, finding in enumerate(data["hallazgos"], 1):
         need(isinstance(finding, dict), "invalid_record", 1, f"hallazgo {n}: no es un objeto")
@@ -312,7 +313,8 @@ def record(text, known, tasks, args):
                          "evidencia": "", **finding})
     entry = {"registro": "revision", "version": LINT.REGISTRO_VERSION,
              "id": f"R{args.attempt}:{','.join(tasks)}", "intento": args.attempt,
-             "alcance": list(tasks), "lentes": data["lentes"], "hallazgos": findings, "resultado": {}}
+             "alcance": list(tasks), "lentes": data["lentes"], "hallazgos": findings, "resultado": {},
+             "seleccion": data["seleccion"]}
     try:
         entry["resultado"] = {task: LINT.resultado_de_registro(entry, task) for task in tasks}
     except (KeyError, TypeError, AttributeError):
@@ -632,7 +634,7 @@ def main(argv=None):
             sub.add_argument("--source", choices=("usage-meter", "task-brief"), required=True)
         elif name == "record":
             sub.add_argument("--input", required=True,
-                             help="JSON with lentes and hallazgos (file, or - for stdin)")
+                             help="JSON with lentes, hallazgos and seleccion (file, or - for stdin)")
         elif name == "verdict":
             sub.add_argument("--result", choices=("gaps", "limpio"), required=True)
             sub.add_argument("--gap-tasks", help="comma-separated affected task ids")

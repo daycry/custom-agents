@@ -730,6 +730,11 @@ def veredictos_archivados(texto, historial):
 # legible, revision abierta, gaps o fix sin revision posterior) deja la tarea `indeterminada`: no
 # cambia su estado, impide aprobaciones nuevas y la despeja una revision posterior completa que la
 # cite o un puntero archivado verificable con un intento mayor.
+# fix1 (revision intento 1): el registro solo cuenta en el NIVEL SUPERIOR de la seccion (un ejemplo
+# citado dentro de otra valla ``` o ~~~ no es el registro), su `alcance` tiene que ser el de la
+# cabecera de su seccion, y conserva la `seleccion` de `review-lens-select` (C/D marcadas, motivo y
+# rango del diff): una lente marcada no puede declararse `no-aplica`. Contrato v1 AMPLIADO, no v2:
+# ningun ledger tenia aun un registro escrito con la forma anterior (la rama no se habia publicado).
 REGISTRO_VALLA = "```revision-registro"
 REGISTRO_VERSION = 1
 LENTES = ("A", "B", "C", "D")
@@ -740,7 +745,10 @@ RESULTADOS = ("limpia", "con-hallazgos", "indeterminada")
 _REGISTRO_MAX = 64 * 1024
 _REGISTRO_TEXTO_MAX = 2000
 _CLAVES_REGISTRO = frozenset(("registro", "version", "id", "intento", "alcance", "lentes",
-                              "hallazgos", "resultado"))
+                              "hallazgos", "resultado", "seleccion"))
+_CLAVES_SELECCION = frozenset(("rango", "C", "D"))
+_LENTES_SELECCIONABLES = ("C", "D")
+_RANGO_DIFF_RE = re.compile(r"[0-9A-Za-z][\w./~^@{}-]{0,99}\.\.[0-9A-Za-z][\w./~^@{}-]{0,99}")
 _CLAVES_HALLAZGO = frozenset(("id", "grado", "reclasificado_desde", "origen", "tareas", "estado",
                               "gap", "correccion", "evidencia"))
 _ID_TAREA_RE = re.compile(r"T-[0-9]+")
@@ -749,22 +757,31 @@ _GRADO_CAMBIO_RE = re.compile(r"(?:~~[ \t]*(critical|important|minor)[ \t]*~~[ \
                               r"(critical|important|minor)[ \t]*(?:→|->)[ \t]*)"
                               r"(critical|important|minor)(?:[ \t]*\((.*)\))?")
 _GRADO_PISTA_RE = re.compile(r"reclasificad|reclassified|\bantes\b|\bera\b|\bdesde\b|\bfrom\b|\bwas\b")
-_PALABRAS_NUMERO = {"un": 1, "uno": 1, "una": 1, "one": 1, "dos": 2, "two": 2, "tres": 3, "three": 3,
+_GRADO_HACIA_RE = re.compile(r"(?:reclasificad[oa]s?|reclassified)[ \t]+(?:a|to|as|como)[ \t]+"
+                             r"(critical|important|minor)\b")
+_PALABRAS_NUMERO = {"un": 1, "uno": 1, "una": 1, "one": 1, "a": 1, "an": 1, "dos": 2, "two": 2, "tres": 3, "three": 3,
                     "cuatro": 4, "four": 4, "cinco": 5, "five": 5, "seis": 6, "six": 6, "siete": 7,
                     "seven": 7, "ocho": 8, "eight": 8, "nueve": 9, "nine": 9, "diez": 10, "ten": 10,
                     "once": 11, "eleven": 11, "doce": 12, "twelve": 12}
 _PALABRAS_INCIERTAS = frozenset(("varios", "varias", "algunos", "algunas", "muchos", "muchas",
                                  "several", "some", "many", "multiple", "multiples", "múltiples"))
+# Un numero escrito que no esta en `_PALABRAS_NUMERO` (trece, veinte, thirteen, hundred, dozen…)
+# no se puede contrastar con las filas: falla cerrado como un cuantificador.
+_NUMERO_NO_RECONOCIDO_RE = re.compile(
+    r"(?:trece|catorce|quince|dieci\w*|veint\w*|treint\w*|cuarent\w*|cincuent\w*|sesent\w*|"
+    r"setent\w*|ochent\w*|novent\w*|cien\w*|ciento\w*|doscient\w*|mil|miles|docenas?|"
+    r"\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|dozens?)")
 _RECUENTO_RE = re.compile(r"(?<![\w#.-])([0-9]+|[^\W\d_]+)[ \t]+(?:Critical|Important)(?:e?s)?\b"
-                          r"|\b(?:Critical|Important)(?:e?s)?[ \t]*:[ \t]*([0-9]+)\b", re.I)
+                          r"|\b(?:Critical|Important)(?:e?s)?[ \t]*:[ \t]*([^\s,;.·)]+)", re.I)
 _FIX_SIN_VERIFICAR_RE = re.compile(r"\bcorregid[oa]s?\b.*\bfix\d+\b", re.I)
 
 
 def grado_de_celda(celda):
     """(grado efectivo, grado anterior) de una celda `Grado`, en minusculas; (None, None) si no se
-    reconoce. Una reclasificacion vale si se escribe `X → Y`, `~~X~~ Y` o `Y (reclasificado desde
-    X)`: cuenta Y. Un parentesis que nombra otro grado sin decir que es una reclasificacion es
-    ambiguo y no se reconoce (falla cerrado)."""
+    reconoce. Una reclasificacion vale si se escribe `X → Y`, `~~X~~ Y`, `Y (reclasificado desde
+    X)` o `X (reclasificado a Y)` / `X (reclassified to Y)`: cuenta Y. Un parentesis que nombra otro
+    grado sin decir que es una reclasificacion, o que nombra mas de uno, es ambiguo y no se
+    reconoce (falla cerrado)."""
     c = re.sub(r"[*_`]", "", celda).strip().casefold()
     cambio = _GRADO_CAMBIO_RE.fullmatch(c)
     if cambio:
@@ -772,9 +789,13 @@ def grado_de_celda(celda):
     simple = _GRADO_CELDA_RE.fullmatch(c)
     if not simple:
         return None, None
-    otros = set(re.findall(r"critical|important|minor", simple[2] or "")) - {simple[1]}
+    nombrados = set(re.findall(r"critical|important|minor", simple[2] or ""))
+    otros = nombrados - {simple[1]}
     if not otros:
         return simple[1], None
+    hacia = _GRADO_HACIA_RE.search(simple[2])
+    if hacia:
+        return (hacia[1], simple[1]) if nombrados == {hacia[1]} else (None, None)
     if len(otros) == 1 and _GRADO_PISTA_RE.search(simple[2]):
         return simple[1], otros.pop()
     return None, None
@@ -788,7 +809,9 @@ def fila_bloqueante(fila):
 def _recuento_incompleto(cabecera, filas):
     """La cabecera declara mas Critical/Important (en cifras o en palabras) que las filas legibles
     de esos grados, contando como legible una fila reclasificada desde uno de ellos; un cuantificador
-    sin numero (`varios Important`) tampoco se puede contrastar. Falla cerrado."""
+    sin numero (`varios Important`), un numero escrito fuera del lexico (`trece Important`) o un
+    valor tras `Grado:` que no es un numero (`Important: muchos`) tampoco se pueden contrastar.
+    Falla cerrado. `a`/`an` cuentan uno («an Important»)."""
     declarados = 0
     for marca in _RECUENTO_RE.finditer(cabecera):
         palabra = (marca[1] or marca[2]).casefold()
@@ -798,7 +821,8 @@ def _recuento_incompleto(cabecera, filas):
             declarados += int(palabra)
         elif palabra in _PALABRAS_NUMERO:
             declarados += _PALABRAS_NUMERO[palabra]
-        elif palabra in _PALABRAS_INCIERTAS:
+        elif (palabra in _PALABRAS_INCIERTAS or marca[2] is not None
+              or _NUMERO_NO_RECONOCIDO_RE.fullmatch(palabra)):
             return True
     if not declarados:
         return False
@@ -826,7 +850,8 @@ def resultado_de_registro(registro, tarea):
 def validar_registro(registro, intento=None, tareas_conocidas=None):
     """Motivo por el que `registro` (JSON ya cargado) no es un registro v1 valido, o None. Con
     `intento`, el del registro tiene que coincidir; con `tareas_conocidas`, cada ID tiene que ser
-    una tarea del ledger. `resultado` tiene que ser exactamente el derivado."""
+    una tarea del ledger. `resultado` tiene que ser exactamente el derivado y `seleccion` la de
+    `review-lens-select` (`_problema_de_seleccion`)."""
     if not isinstance(registro, dict) or set(registro) != _CLAVES_REGISTRO:
         return "claves del registro distintas de las de la version 1"
     if registro["registro"] != "revision" or registro["version"] != REGISTRO_VERSION:
@@ -876,11 +901,57 @@ def validar_registro(registro, intento=None, tareas_conocidas=None):
             return f"hallazgo {n}: texto vacio, multilinea o demasiado largo"
     if any(lentes[lente] == "hallazgos" and lente not in con_hallazgos for lente in LENTES):
         return "una lente declara hallazgos que no figuran"
+    motivo = _problema_de_seleccion(registro["seleccion"], lentes)
+    if motivo:
+        return motivo
     resultado = registro["resultado"]
     if (not isinstance(resultado, dict) or set(resultado) != set(alcance)
             or any(resultado[t] != resultado_de_registro(registro, t) for t in alcance)):
         return "resultado por tarea distinto del derivado de lentes y hallazgos"
     return None
+
+
+def _problema_de_seleccion(seleccion, lentes):
+    """Motivo por el que `seleccion` no es la de `review-lens-select`, o None: `{"rango":
+    "<base>..<head>", "C": {"marcada", "motivo"}, "D": {...}}`. Una lente marcada no puede
+    declararse `no-aplica` (T-02 exige su resultado); una no marcada puede haber corrido igual."""
+    if not isinstance(seleccion, dict) or set(seleccion) != _CLAVES_SELECCION:
+        return "seleccion de lentes ausente o con claves distintas de rango, C y D"
+    rango = seleccion["rango"]
+    if (not isinstance(rango, str) or not _RANGO_DIFF_RE.fullmatch(rango)
+            or _ID_TAREA_RE.search(rango)):
+        return "seleccion: rango del diff no valido (<base>..<head>, sin espacios ni IDs de tarea)"
+    for lente in _LENTES_SELECCIONABLES:
+        marca = seleccion[lente]
+        if (not isinstance(marca, dict) or set(marca) != {"marcada", "motivo"}
+                or type(marca["marcada"]) is not bool or not _texto_de_registro(marca["motivo"])
+                or not marca["motivo"].strip()):
+            return f"seleccion: lente {lente} sin marcada (true/false) o sin motivo"
+        if marca["marcada"] and lentes[lente] == "no-aplica":
+            return f"seleccion: la lente {lente} la marco review-lens-select y no puede ser no-aplica"
+    return None
+
+
+def _registro_de_nivel_superior(lineas):
+    """(apertura, cierre) de cada valla ```revision-registro del NIVEL SUPERIOR de `lineas` (cierre
+    None si no cierra). Misma logica de vallas que `sin_vallas` (apertura ``` o ~~~ de cualquier
+    longitud; la cierra una del mismo caracter y longitud >= la de apertura): un ejemplo citado
+    dentro de otra valla no es el registro (fix1, fila 1)."""
+    out, cerco, abierta = [], None, None
+    for i, ln in enumerate(lineas):
+        m = _VALLA_RE.match(ln)
+        if cerco is None:
+            if m:
+                cerco = m.group(0).strip()[0] * len(m.group(0).strip())
+                if ln.rstrip() == REGISTRO_VALLA:
+                    abierta = i
+                    out.append((i, None))
+        elif m and m.group(0).strip()[0] == cerco[0] and len(m.group(0).strip()) >= len(cerco):
+            cerco = None
+            if abierta is not None:
+                out[-1] = (abierta, i)
+                abierta = None
+    return out
 
 
 def _leer_registro(seccion, texto, desde, catalogo):
@@ -890,14 +961,13 @@ def _leer_registro(seccion, texto, desde, catalogo):
     if REGISTRO_VALLA not in cuerpo:
         return
     lineas = cuerpo.split("\n")
-    aperturas = [i for i, ln in enumerate(lineas) if ln.rstrip() == REGISTRO_VALLA]
+    vallas = _registro_de_nivel_superior(lineas)
     base = texto.count("\n", 0, desde) + 1
-    if len(aperturas) != 1:
-        if aperturas:
-            seccion["registro_error"] = (base + aperturas[0], "mas de un registro en la seccion")
+    if len(vallas) != 1:
+        if vallas:
+            seccion["registro_error"] = (base + vallas[0][0], "mas de un registro en la seccion")
         return
-    inicio = aperturas[0]
-    cierre = next((i for i in range(inicio + 1, len(lineas)) if lineas[i].rstrip() == "```"), None)
+    inicio, cierre = vallas[0]
     if cierre is None:
         seccion["registro_error"] = (base + inicio, "registro sin cierre de valla")
         return
@@ -908,6 +978,8 @@ def _leer_registro(seccion, texto, desde, catalogo):
         registro = None
     motivo = ("JSON no legible o demasiado grande" if registro is None
               else validar_registro(registro, seccion["intento"], catalogo))
+    if not motivo and set(registro["alcance"]) != seccion["ids_cabecera"]:
+        motivo = "alcance del registro distinto de las tareas de la cabecera de su seccion"
     if motivo:
         seccion["registro_error"] = (base + inicio, motivo)
         return
@@ -1137,9 +1209,13 @@ def render_registro(record):
         lines += ["| " + " | ".join(cells) + " |" for cells in rows] + [""]
     totals = {grade: sum(f["grado"] == grade for f in record["hallazgos"]) for grade in GRADOS}
     lenses = " · ".join(f"{lens} {_LENTE_LEGIBLE[record['lentes'][lens]]}" for lens in LENTES)
+    selection = record["seleccion"]
+    marks = " · ".join(f"{lens} {'marcada' if selection[lens]['marcada'] else 'no marcada'}"
+                       for lens in _LENTES_SELECCIONABLES)
     per_task = ", ".join(f"{task} {record['resultado'][task].replace('-', ' ')}"
                          for task in record["alcance"])
-    lines += [f"Lentes: {lenses}. Resultado: {totals['Critical']} Critical, "
+    lines += [f"Selección (`review-lens-select`, `{selection['rango']}`): {marks}.",
+              f"Lentes: {lenses}. Resultado: {totals['Critical']} Critical, "
               f"{totals['Important']} Important, {totals['Minor']} Minor. Por tarea: {per_task}.",
               REGISTRO_FIN]
     return "\n".join(lines) + "\n"

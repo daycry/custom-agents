@@ -2248,7 +2248,9 @@ def test_registro_estructurado_el_brief_reinyecta_solo_lo_vigente():
                 "hallazgos": [{"id": "H1", "grado": "Minor", "reclasificado_desde": "Important", "origen": ["A"],
                                "tareas": ["T-01"], "estado": "pendiente", "gap": "Gap nuevo",
                                "correccion": "", "evidencia": "b.py:2"}],
-                "resultado": {"T-01": "limpia"}}
+                "resultado": {"T-01": "limpia"},
+                "seleccion": {"rango": "abc1234..HEAD", "C": {"marcada": False, "motivo": "sin motivos"},
+                              "D": {"marcada": False, "motivo": "sin motivos"}}}
     texto = (TASKS + anterior + "\n## Revisión de dos lentes — intento 2: Fase 1 (T-01)\n\n"
              "**Veredicto del plugin**: limpio\n\n" + ll.render_registro(registro))
     texto = texto.replace("| 1 | Minor (reclasificado desde Important) | Gap nuevo (A)",

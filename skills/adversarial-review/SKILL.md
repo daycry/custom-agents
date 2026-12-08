@@ -141,7 +141,8 @@ de la skill que lee el agente `reviewer`. Aplica también a la fusión.
   y qué lentes corrieron (A+B, o A+B+C/D con sus motivos).
 - **Con ledger, además:** sección **`## Revisión de dos lentes — intento N: …`** al final de
   `tasks.md`. Las lentes y los gaps fusionados se registran con `ledger-write.py record`
-  (JSON con `lentes` A-D y `hallazgos`): escribe el registro estructurado y genera de él la
+  (JSON con `lentes` A-D, `hallazgos` y la `seleccion` de `review-lens-select`: C/D
+  marcadas con su motivo y el rango del diff; una lente marcada no admite `no-aplica`): escribe el registro estructurado y genera de él la
   tabla `# · Grado · Gap · Tarea · Corrección · Evidencia` y los totales. La decisión por
   tarea (`limpia`, `con-hallazgos`, `indeterminada`) sale de ese registro, no de la cabecera.
   Al cerrar el bucle sin gaps pendientes, la revisión queda como evidencia para Curator;

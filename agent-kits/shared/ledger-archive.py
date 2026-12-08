@@ -32,19 +32,19 @@ D) `Notas` (párrafo `**Notas**: …`, hasta la línea en blanco) de las tareas 
    archivan `Verificación ejecutada` (la lee `ledger-view.py` como `verificacion_salida` para el
    panel, con su tope) ni `Evidencia TDD` (la exige la disciplina `tdd` en el ledger y pesa poco).
 E) `--fases-cerradas` (T-44, opt-in): además de (A), una fase con TODAS sus tareas `completado`/
-   `cancelado` con `- **Cerrada**:`, sin filas de gap pendientes y cuya ÚLTIMA revisión de cada
-   tarea no acabó en gaps (`**Veredicto del plugin**: gaps (T-NN)` o filas bloqueantes según
-   `blocking_tasks`, el criterio de `ledger-lint`; T-44-fix1) archiva también sus secciones de
+   `cancelado` con `- **Cerrada**:`, sin filas de gap pendientes y cuya decisión de
+   revisión es `limpia` según el LECTOR ÚNICO `decision_revision` de `ledger-lint` (auditoria-astra
+   T-14 fix1: una tarea `con-hallazgos` o `indeterminada` deja la fase sin archivar) archiva también sus secciones de
    revisión FINALES (las que (A) conserva). Se archiva una sección cuando todas sus menciones
    efectivas son tareas de fases cerradas cuyas secciones citantes salen enteras (una tarea citada
    aún por una sección que se queda, p. ej. compartida con una fase abierta, conserva su historia
    viva). Su puntero en `## Historial archivado` termina en `· veredicto final: T-NN aprobado
-   (intento N)` en la sección más reciente de cada tarea; el veredicto sale de esa última revisión,
+   (intento N)` en la sección más reciente de cada tarea; el veredicto sale del lector único,
    nunca del campo Estado. Lo leen `veredictos_archivados` de `ledger-lint.py` (y sus copias en
    `task-brief.py`/`jira-flow.py`) SOLO si el puntero tiene el formato exacto y su SHA-256 está en
    el `execution-history.md` de la carpeta, `jira-flow aprobado` y `ledger-write review` (la
    numeración sigue), y los invariantes de (A). Una fase con alguna tarea abierta, sin `Cerrada`,
-   con un gap pendiente o con una última revisión en gaps no se toca (motivo en
+   con un gap pendiente o con una decisión no limpia no se toca (motivo en
    `fases_cerradas.omitidas`).
 C) Histórico: una sección `## Archivado AAAA-MM-DD — <qué> (bytes sin cambios)` por bloque, con
    `SHA-256 del bloque: `<sha>`.` y el bloque tal cual. IDEMPOTENTE: un SHA que ya está en el
@@ -267,28 +267,32 @@ def seleccionar_revisiones(texto, base, historial=None):
 _CERRADOS = ("completado", "cancelado")
 
 
-def veredicto_ultima_revision(secs, efectivas, tarea):
-    """`aprobado` si la ÚLTIMA revisión que cita `tarea` la deja sin gaps; None si acabó en gaps o
-    sigue abierta. Criterio de `ledger-lint` (`latest_reviews` + `blocking_tasks`: filas
-    Critical/Important pendientes o `**Veredicto del plugin**: gaps (T-NN)`), aplicado también a la
-    última sección por menciones efectivas; un `gaps` sin IDs alcanza a todas sus tareas. Nunca
-    mira el campo Estado (T-44-fix1)."""
-    ultimas = [LL.latest_reviews(secs).get(tarea),
-               next((s for s, e in zip(reversed(secs), reversed(efectivas)) if tarea in e), None)]
-    for s in filter(None, ultimas):
-        estado = LL.review_status(s)
-        if (estado == "abierta" or LL.blocking_tasks(s, {tarea})
-                or (estado == "gaps" and not s.get("gaps_plugin"))):
-            return None
-    return "aprobado"
+def decision_de_archivo(secs, tarea):
+    """Decisión de revisión de `tarea` del LECTOR ÚNICO de `ledger-lint` (`decision_revision`, el
+    mismo que writer, brief y Jira; auditoria-astra T-14 fix1): el veredicto final archivado nunca
+    sale de otro criterio. Sin punteros archivados previos: falla cerrado (una revisión que ya no
+    está en el ledger no aprueba nada nuevo). Nunca mira el campo Estado (T-44-fix1)."""
+    return LL.decision_revision(secs, tarea)
+
+
+def _no_aprobables(secs, ts):
+    """[(tarea, resultado)] de las tareas citadas por alguna revisión cuya decisión no es `limpia`
+    (`con-hallazgos` o `indeterminada`). Una tarea sin ninguna revisión que la cite no aporta
+    puntero y no bloquea."""
+    out = []
+    for t in ts:
+        d = decision_de_archivo(secs, t["id"])
+        if d["resultado"] not in (None, "limpia"):
+            out.append((t["id"], d["resultado"]))
+    return out
 
 
 def fases_cerradas(texto):
     """([fases cerradas], [{fase, motivo}]): una fase es archivable si TODAS sus tareas están
     `completado`/`cancelado` con `- **Cerrada**:`, ninguna tiene filas de gap pendientes y la
-    última revisión de cada una no acabó en gaps (`veredicto_ultima_revision`)."""
+    decisión del lector único de cada una es `limpia` (`decision_de_archivo`): una tarea
+    `con-hallazgos` o `indeterminada` deja la fase sin archivar, con el motivo."""
     secs = LL.secciones_revision(texto)
-    efectivas = LL._menciones_efectivas(secs)
     cerradas, omitidas = [], []
     for f in LL.parse_ledger(texto)["fases"]:
         ts = f["tareas"]
@@ -297,11 +301,12 @@ def fases_cerradas(texto):
         abiertas = [t["id"] for t in ts if t["estado"] not in _CERRADOS]
         sin_fecha = [t["id"] for t in ts if not t["cerrada"]]
         pendientes = [t["id"] for t in ts if LL.filas_pendientes_de_tarea(secs, t["id"])[1]]
-        con_gaps = [t["id"] for t in ts if veredicto_ultima_revision(secs, efectivas, t["id"]) is None]
+        no_aprobables = [] if abiertas or sin_fecha or pendientes else _no_aprobables(secs, ts)
         motivo = (f"tarea(s) abierta(s): {', '.join(abiertas)}" if abiertas else
                   f"sin campo `Cerrada`: {', '.join(sin_fecha)}" if sin_fecha else
                   f"gap(s) pendiente(s) en revisión: {', '.join(pendientes)}" if pendientes else
-                  f"última revisión con gaps: {', '.join(con_gaps)}" if con_gaps else None)
+                  "decisión de revisión no limpia (última revisión con gaps o traza incompleta): "
+                  + ", ".join(f"{t} {r}" for t, r in no_aprobables) if no_aprobables else None)
         if motivo:
             omitidas.append({"fase": f["nombre"], "motivo": motivo})
         else:
@@ -345,11 +350,12 @@ def archivar_fases_cerradas(texto):
     veredictos = {}
     for t in sorted(tareas):
         n = LL.ultimo_intento_para(secs, [t])
-        v = veredicto_ultima_revision(secs, efectivas, t)   # nunca del campo Estado (T-44-fix1)
-        if v is None:                                       # fases_cerradas ya lo excluye
-            informe["omitidas"].append({"fase": "—", "motivo": f"última revisión con gaps: {t}"})
+        resultado = decision_de_archivo(secs, t)["resultado"]   # lector único (T-14 fix1)
+        if resultado != "limpia":                               # fases_cerradas ya lo excluye
+            informe["omitidas"].append({"fase": "—", "motivo": f"decisión de revisión {resultado}: {t}"})
             informe["veredictos"] = {}
             return texto, [], informe
+        v = "aprobado"
         veredictos.setdefault(max(citantes[t]), []).append(f"{t} {v} (intento {n})")
         informe["veredictos"][t] = f"{v} (intento {n})"
     archivadas = [{"cabecera": sin_almohadillas(secs[i]["cabecera"]),

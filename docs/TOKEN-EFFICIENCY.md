@@ -178,6 +178,7 @@ Con el fix1 de ambas queda en 7.850; con el fix1 de T-42 (la Fase 1 y la Fase 6 
 nombran `roadmap-sync.py gate` y `--cerrar`), en 7.810. Con su fix2 (la tabla de transiciones se
 consulta en cada puerta de artefacto) queda en 7.800. Con el fix1 de la tanda B2 (`/dev-cycle` dice que
 TDD y cobertura llegan en el brief y que sin `subagentes` despacha el implementer sin brief), en 7.778. Con T-34 (el ledger ligero declara `flujo: rapido` y la retro es opcional en la vía rápida), en 7.714. Con T-33 (el perfil lite pasa a ser un preajuste de `subagentes` descrito en `phase3-subagents.md`), en 7.764.
+Con el registro estructurado de revisión de auditoria-astra T-14 y su fix1 (el registro guarda la selección de `review-lens-select`), `skills/adversarial-review/SKILL.md` queda en 17.259 caracteres; el ahorro de la vía rápida no cambia.
 
 ## Evitar contexto de poco valor durante la ejecución
 

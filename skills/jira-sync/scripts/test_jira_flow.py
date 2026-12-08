@@ -1479,7 +1479,9 @@ def _ledger_con_registro(cabecera_prosa):
                 "hallazgos": [{"id": "H1", "grado": "Important", "reclasificado_desde": None, "origen": ["B"],
                                "tareas": ["T-02"], "estado": "pendiente", "gap": "El README no explica el 503",
                                "correccion": "", "evidencia": "README.md:4"}],
-                "resultado": {"T-01": "limpia", "T-02": "con-hallazgos"}}
+                "resultado": {"T-01": "limpia", "T-02": "con-hallazgos"},
+                "seleccion": {"rango": "abc1234..HEAD", "C": {"marcada": False, "motivo": "sin motivos"},
+                              "D": {"marcada": False, "motivo": "sin motivos"}}}
     return (LEDGER.split("## Revisión de dos lentes")[0]
             + f"## Revisión de dos lentes — intento 1: {cabecera_prosa} (T-01, T-02)\n\n"
             + "**Veredicto del plugin**: gaps (T-02)\n\n" + ll.render_registro(registro))
