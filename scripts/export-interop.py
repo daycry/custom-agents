@@ -884,6 +884,17 @@ def obsoletos(root, plan):
     return sorted(out)
 
 
+def _redirected_entry(info):
+    """Same rule as the writer (`agent-kits/shared/local-read.py::_redirected`): a symlink or a reparse point that
+    redirects (junction, symlink) is irregular; a cloud placeholder (tag 0x9000001A, OneDrive) only describes where
+    the bytes live and is a regular file."""
+    if stat.S_ISLNK(info.st_mode):
+        return True
+    if not getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400):
+        return False
+    return (getattr(info, "st_reparse_tag", 0) & 0xFFFF0FFF) != 0x9000001A
+
+
 def _export_path_state(root, path, directory=False):
     """`regular`, `ausente` or `irregular` (outside root, linked parent, link, shared hardlink)."""
     base = os.path.abspath(root)
@@ -891,14 +902,19 @@ def _export_path_state(root, path, directory=False):
     if os.path.commonpath((base, absolute)) != base:
         return "irregular"
     current = base
-    for part in os.path.relpath(absolute, base).split(os.sep):
+    parts = os.path.relpath(absolute, base).split(os.sep)
+    for index, part in enumerate(parts):
         current = os.path.join(current, part)
         try:
             info = os.lstat(current)
-        except OSError:
+        except FileNotFoundError:
             return "ausente"
-        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400):
+        except OSError:                    # ENOTDIR, EACCES…: the writer refuses it too (`unsafe_state`)
             return "irregular"
+        if _redirected_entry(info):
+            return "irregular"
+        if index < len(parts) - 1 and not stat.S_ISDIR(info.st_mode):
+            return "irregular"             # an intermediate component that is a file (Windows reports ENOENT)
     regular = stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1
     return "regular" if regular else "irregular"
 

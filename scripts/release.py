@@ -316,8 +316,10 @@ def run_checks(root):
         p = os.path.join(root, rel)
         if not os.path.isfile(p):
             print(f"  {rel}: NO EXISTE")
-            fallos.append(f"{rel} no existe: es un verificador obligatorio del release; restáuralo "
-                          f"(git checkout -- {rel.replace(os.sep, '/')}) o usa --skip-checks a sabiendas")
+            posix = rel.replace(os.sep, '/')
+            fallos.append(f"{rel} no existe: es un verificador obligatorio del release; restáuralo desde git "
+                          f"(`git log --diff-filter=D -1 -- {posix}` da el commit que lo borró; "
+                          f"`git restore --source=<commit>^ -- {posix}`) o usa --skip-checks a sabiendas")
             continue
         r = _run([sys.executable, p, *args], root)
         estado = clasificar(r)
