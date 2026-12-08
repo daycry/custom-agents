@@ -18,7 +18,7 @@ generacion:
   revision_medicion: 1
   # ventana compartida con improvement-plan.md
 tasks: auditoria-astra
-estado: borrador
+estado: en-progreso
 creado: 2026-11-24
 verificacion: obligatoria
 changelog: Fixed
@@ -28,7 +28,7 @@ changelog: Fixed
 
 | | |
 |---|---|
-| **Estado** | borrador |
+| **Estado** | en-progreso |
 | **Fecha** | 2026-11-24 (replanificado el 2026-12-08) |
 | **Plan** | [`improvement-plan.md`](./improvement-plan.md) |
 | **Diseño** | n/a |
