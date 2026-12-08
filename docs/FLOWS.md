@@ -517,16 +517,18 @@ flowchart TD
 > todo sale de `progress-report.py` sobre el **ledger canónico** (`tasks.md`). Los hooks
 > **informan, no deciden** (siempre exit 0). Detalle: [`observability.md`](observability.md).
 > **Journal de sesión** (memory-health + memory-retrieval F4 + **session-end-durable-capture**): en cada
-> turno, `UserPromptSubmit` acumula el texto del usuario en un log crudo no versionado
-> (`.claude/session-prompts-<session_id>.log`, opt-out `<private>`, secretos evidentes redactados —
-> ese log es también el **checkpoint** de la sesión). Claude registra `SessionEnd` con timeout
+> turno, `UserPromptSubmit` extrae en memoria las decisiones y los pendientes del texto del usuario y
+> solo ese estado mínimo (con el contador y la marca de actividad, **nunca el texto**; auditoria-astra
+> T-13) llega a un log no versionado (`.claude/session-prompts-<session_id>.log`, opt-out `<private>`,
+> secretos evidentes redactados — ese log es también el **checkpoint** de la sesión y la entrada
+> confirmada retira lo que integró). Claude registra `SessionEnd` con timeout
 > de 5 s en exec form; Codex lo registra con 3 s y comando de shell. Ese tiempo incluye
 > el arranque; la declaración no garantiza que el cierre complete. OpenCode captura en
 > `session.execution`, con presupuesto propio del adapter, no como teardown SessionEnd.
 > El launcher invoca `journal-capture.py` y escribe solo un **envelope atómico**
 > (≤ 64 KiB, sin git/IA/red, CA-01) en la **outbox** local (`agent-kits/shared/outbox.py`). La
 > **materialización** corre después, de forma recuperable: `SessionStart` invoca `journal.py replay
-> --budget-ms 300 --max 3` (drena la outbox reutilizando git/log de prompts/IA opt-in, nunca bloquea
+> --budget-ms 300 --max 3` (drena la outbox reutilizando git/estado de la captura/IA opt-in, nunca bloquea
 > el arranque) y `journal.py recover` (una sesión con log sin envelope y sin sesión viva pasada la
 > ventana configurada se materializa como `recuperado_sin_cierre`, CA-07) — o `journal.py replay/recover`
 > a demanda. Antes de publicar, la captura escribe el envelope por adelantado en
@@ -555,7 +557,7 @@ flowchart LR
     SS["sesión: startup · resume · compact"] --> H3["hook SessionStart<br/>session-context.sh"]
     H3 -->|"additionalContext: cabecera de piezas en Claude Code<br/>índice completo en Codex y OpenCode (≤ 45 líneas, caché por hash)<br/>+ retoma ≤ 15 líneas (tarea en-progreso)<br/>+ journal ≤ 25 líneas (solo startup · resume)"| C(["🧠 contexto de sesión"])
     UP["turno del usuario"] --> H5["hook UserPromptSubmit<br/>user-prompt-capture.sh (timeout 5)"]
-    H5 -->|"journal-prompt.py, captura ligera (sin stdout, exit 0; opt-out private; secretos redactados)"| LOG[(".claude/session-prompts-sid.log<br/>no versionado · 0600 · purga 30 d<br/>= checkpoint de la sesión")]
+    H5 -->|"journal-prompt.py, captura ligera (sin stdout, exit 0; opt-out private; solo lo extraído, sin texto)"| LOG[(".claude/session-prompts-sid.log<br/>no versionado · 0600 · purga 30 d<br/>= checkpoint de la sesión")]
     SE["Claude: cierre / clear<br/>Codex: cierre del hilo principal"] --> H4["captura compartida<br/>Claude: registro 5 s · Codex: registro 3 s<br/>OpenCode: adapter 20 s"]
     H4 -->|"journal-capture.py<br/>(envelope atómico ≤ 64 KiB, sin materializador/git/IA/red)"| OB[(".claude/journal/outbox/<br/>event_id.json")]
     H4 -.->|"write-ahead: sobrevive si el proceso muere o la E/S falla"| PEND[(".claude/session-prompts-pendiente-<br/>event_id.json")]

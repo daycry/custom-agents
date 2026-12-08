@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Captura ligera del turno del usuario (hook UserPromptSubmit) en el log crudo de su sesión.
+"""Captura ligera del turno del usuario (hook UserPromptSubmit): estado mínimo de su sesión, sin el texto.
 
 H-31 (T-14): el hook importaba `journal.py` entero (~3.000 líneas, ~1 s en Windows) para añadir una
 línea. Este módulo es la fuente ÚNICA de la captura y de sus cerrojos; `journal.py` reexporta estos
@@ -7,10 +7,18 @@ nombres (`capture`, `_rotar`, `_cerrojo`, `_transcript_seguro`…) para replay, 
 Solo carga la biblioteca estándar, `journal-io.py`, `journal-capture.py` (política de la sesión) y
 `redact.py`. Nunca stdout ni stderr, nunca exit distinto de 0: en UserPromptSubmit el stdout es
 contexto y el exit 2 borra el prompt.
+
+auditoria-astra T-13 (decisión del 2026-11-24): el texto del turno NUNCA llega al disco. Se redacta y se
+acota en memoria, se extraen sus decisiones y pendientes (marcadores léxicos, sin modelo) y en
+`.claude/session-prompts-<sesión>.log` solo queda un registro por turno con `ts` (marca de actividad), `id`
+(identidad del registro), `decisiones`, `pendientes` y, si es seguro, `transcript` (señal de inactividad).
+El número de registros es el contador de turnos. Los logs anteriores (con `prompt`) los convierte
+`journal.py` (`registro_heredado`) y los retira tras confirmar la entrada del journal.
 """
 import argparse
 import contextlib
 import datetime as _dt
+import hashlib
 import importlib.util
 import json
 import os
@@ -75,7 +83,69 @@ def redactar(texto):
     return _load_module('journal_prompt_respaldo', 'journal.py').redactar(texto)
 
 
-# --- log crudo del turno del usuario (hook UserPromptSubmit → `capture`; memory-retrieval T-11) ---
+# --- extracción DETERMINISTA de decisiones/pendientes (T-12 de memory-retrieval; sin modelo) ---
+# Fuente única desde auditoria-astra T-13: la usa la captura en cada turno y `journal.py` la reexporta.
+# Una FRASE del usuario cuenta si contiene un marcador léxico (ES/EN). Deliberadamente estrecho: mejor
+# `[]` honesto que ruido. «luego»/«later» a secas NO son marcadores (secuencian, no aplazan).
+MAX_ITEMS = 8                      # por lista
+ITEM_MAX_CHARS = 200               # por elemento
+_FRASE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
+DECISION_RE = re.compile(
+    r"(?<!\w)(?:decid(?:o|imos|ido|ida)|decisi[oó]n|acord(?:amos|ado)|opt(?:amos|o) por|vamos a usar|usaremos|"
+    r"nos quedamos con|eleg(?:imos|ido)|elijo|descart(?:amos|ado)|se descarta|"
+    r"we decided|decided to|decision:|let'?s use|we'?ll (?:use|go with)|go(?:ing)? with|we chose)(?!\w)", re.I)
+PENDIENTE_RE = re.compile(
+    r"(?<!\w)(?:pendientes?|queda(?:n)? por|falta(?:n)? por|m[aá]s tarde|en otra sesi[oó]n|para (?:la )?pr[oó]xima|"
+    r"no (?:te )?olvides|no olvidar|recu[eé]rdame|todo:|dej(?:amos|a|ar) para|aparc(?:amos|ado)|pospon(?:emos|er|go)|"
+    r"pending|next session|don'?t forget|remind me|to-?do:)(?!\w)", re.I)
+
+
+def _frases(turnos):
+    for t in turnos:
+        if not isinstance(t, str):
+            continue
+        for f in _FRASE_RE.split(t):
+            f = " ".join(f.split())
+            f = re.sub(r"^[-*•]\s+", "", f)
+            if f and not f.startswith("<"):
+                yield f
+
+
+def _acotar(items):
+    """Deduplica (sin distinguir mayúsculas/espacios/puntuación final), recorta cada elemento a
+    ITEM_MAX_CHARS y la lista a MAX_ITEMS, conservando el orden de aparición."""
+    vistos, out = set(), []
+    for x in items:
+        x = " ".join(str(x).split())
+        if not x:
+            continue
+        k = x.lower().rstrip(".!?;:, ")
+        if k in vistos:
+            continue
+        vistos.add(k)
+        if len(x) > ITEM_MAX_CHARS:
+            x = x[:ITEM_MAX_CHARS - 1].rstrip() + "…"
+        out.append(x)
+        if len(out) >= MAX_ITEMS:
+            break
+    return out
+
+
+def _extraer(turnos, patron):
+    return _acotar(f for f in _frases(turnos) if patron.search(f))
+
+
+def decisiones_de(turnos):
+    """Frases del usuario con marcador de DECISIÓN (DECISION_RE); [] si no hay ninguna."""
+    return _extraer(turnos, DECISION_RE)
+
+
+def pendientes_de(turnos):
+    """Frases del usuario con marcador de PENDIENTE (PENDIENTE_RE); [] si no hay ninguna."""
+    return _extraer(turnos, PENDIENTE_RE)
+
+
+# --- estado mínimo del turno (hook UserPromptSubmit → `capture`; memory-retrieval T-11, auditoria-astra T-13) ---
 PRIVATE_TAG = "<private>"          # en cualquier parte del turno, sin distinguir mayúsculas → el log NO se toca
 CAPTURA_MAX_CHARS = 4000           # tope por turno (un turno gigantesco no llena el disco)
 LOG_MAX_BYTES = 256 * 1024         # tope por fichero: al superarlo se conservan los ÚLTIMOS turnos (½ del tope)
@@ -84,6 +154,7 @@ PAYLOAD_MAX_BYTES = 32 * 1024 * 1024   # 32 MiB: un turno mayor no es texto de u
 REDACCION_TOPE = 1024 * 1024      # caracteres como mucho en la ventana que se redacta (tiempo acotado)
 REDACCION_MARGEN = 16 * 1024    # más que cualquier secreto de una pieza (una clave PEM RSA 4096 ronda 3,3 KiB)
 LOG_GITIGNORE = "session-prompts-*"       # log y su `.lock`; se siembra en `.claude/.gitignore` del consumidor (revisión F4, Lente C gap 2)
+CLAVES_REGISTRO = ("ts", "id", "decisiones", "pendientes", "transcript")   # lo ÚNICO que un registro lleva al disco (T-13)
 
 
 def _transcripts_permitidos_root():
@@ -232,22 +303,13 @@ def _purgar_logs(dirpath, excepto=None, ahora=None):
             pass
 
 
-def capture(root, payload):
-    """Añade el turno del payload de UserPromptSubmit al log crudo de su sesión. Devuelve la ruta
-    escrita o None si no se escribió (payload inválido, `<private>`, sin rastro del plugin, opt-out).
-    Nunca lanza más allá de errores de disco que el CLI traga en silencio."""
-    if not isinstance(payload, dict):
-        return None
-    sid, prompt = payload.get("session_id"), payload.get("prompt")
-    if not isinstance(sid, str) or not sid.strip() or not isinstance(prompt, str) or not prompt.strip():
-        return None
-    if PRIVATE_TAG in prompt.lower():
-        return None                                     # opt-out por turno: ni se crea, ni mtime, ni tamaño
-    if not proyecto_con_plugin(root):
-        return None
-    ses = _dev_sesion(root)
-    if not _journal_activo(root) or ses.get("captura") is False:
-        return None
+def _ahora_iso():
+    return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _texto_capturable(prompt):
+    """El turno redactado y acotado a CAPTURA_MAX_CHARS, SOLO en memoria: de él se extraen decisiones y
+    pendientes y luego se descarta (T-13). Es exactamente lo que antes se escribía en el log."""
     # Revisión fase 3 intento 2 (6): se redacta una VENTANA algo mayor que lo que se guarda, no el turno
     # entero (2 MiB costaban segundos y un turno de varios MiB superaba el `timeout: 5` del hook). Con
     # REDACCION_MARGEN caracteres de más, un secreto que cruza el corte de CAPTURA_MAX_CHARS queda
@@ -272,16 +334,65 @@ def capture(root, payload):
     texto = _sin_pem_abierto(texto)
     if len(bruto) > len(ventana) or len(texto) > CAPTURA_MAX_CHARS:
         texto = texto[:CAPTURA_MAX_CHARS].rstrip() + " …[recortado]"
+    return texto
+
+
+def registro_de_turno(texto, transcript=None, ts=None, ident=None):
+    """Registro mínimo de un turno YA redactado (`_texto_capturable`): `ts`, `id`, `decisiones`, `pendientes`
+    y `transcript` si se da. El texto no forma parte del registro."""
+    rec = {"ts": ts or _ahora_iso(), "id": ident or os.urandom(8).hex(),
+           "decisiones": decisiones_de([texto]), "pendientes": pendientes_de([texto])}
+    if transcript:
+        rec["transcript"] = transcript
+    return rec
+
+
+def id_de_linea(raw):
+    """Identidad determinista de una línea heredada (sin `id`): la misma línea da siempre el mismo id, así que
+    una conversión que falla a medias y se repite no duplica ni pierde turnos."""
+    return hashlib.sha256(raw.rstrip(b"\r\n")).hexdigest()[:16]
+
+
+def registro_heredado(rec, raw):
+    """Convierte un registro anterior a T-13 (`{"ts", "prompt"[, "transcript"]}`) en uno mínimo, o None si no es
+    un registro de turno. El texto heredado ya se redactó al capturarlo; las frases extraídas se redactan otra vez
+    por defensa en profundidad."""
+    if not isinstance(rec, dict) or not isinstance(rec.get("prompt"), str) or not rec["prompt"].strip():
+        return None
+    nuevo = registro_de_turno(rec["prompt"], ts=rec.get("ts") if isinstance(rec.get("ts"), str) else None,
+                              ident=id_de_linea(raw))
+    nuevo["decisiones"] = [redactar(x) for x in nuevo["decisiones"]]
+    nuevo["pendientes"] = [redactar(x) for x in nuevo["pendientes"]]
+    if isinstance(rec.get("transcript"), str):
+        nuevo["transcript"] = rec["transcript"]
+    return nuevo
+
+
+def capture(root, payload):
+    """Añade el registro mínimo del turno del payload de UserPromptSubmit al log de su sesión (T-13: nunca el
+    texto). Devuelve la ruta escrita o None si no se escribió (payload inválido, `<private>`, sin rastro del
+    plugin, opt-out). Nunca lanza más allá de errores de disco que el CLI traga en silencio."""
+    if not isinstance(payload, dict):
+        return None
+    sid, prompt = payload.get("session_id"), payload.get("prompt")
+    if not isinstance(sid, str) or not sid.strip() or not isinstance(prompt, str) or not prompt.strip():
+        return None
+    if PRIVATE_TAG in prompt.lower():
+        return None                                     # opt-out por turno: ni se crea, ni mtime, ni tamaño
+    if not proyecto_con_plugin(root):
+        return None
+    ses = _dev_sesion(root)
+    if not _journal_activo(root) or ses.get("captura") is False:
+        return None
     d = os.path.join(root, LOG_DIR_REL)
     JIO.directory(d, create=True)
     _asegurar_gitignore(d)
     path = log_path(root, sid)
-    rec = {"ts": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "prompt": texto}
     # Señal de inactividad para `recover` (huérfanas de Windows antes de 24 h): la ruta del transcript
     # SOLO si pasa `_transcript_seguro`. Vive en este log local no versionado; nunca llega a la entrada.
     tp = payload.get("transcript_path")
-    if isinstance(tp, str) and len(tp) <= ENVELOPE_STR_MAX and _transcript_seguro(tp, sid):
-        rec["transcript"] = tp
+    seguro = tp if isinstance(tp, str) and len(tp) <= ENVELOPE_STR_MAX and _transcript_seguro(tp, sid) else None
+    rec = registro_de_turno(_texto_capturable(prompt), transcript=seguro)
     with _cerrojo(path):
         with _abrir_log(path) as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")

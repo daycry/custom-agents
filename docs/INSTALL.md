@@ -340,11 +340,13 @@ ya los tenía).
 
 **Lo que el plugin captura de cada sesión — y cómo apagarlo (`memory-retrieval`).** Con el plugin cargado
 y rastro suyo en el proyecto (`docs/roadmap/`, `docs/knowledge/` o `.claude/dev.json`), el hook
-`UserPromptSubmit` guarda **el texto de cada turno tuyo** en `.claude/session-prompts-<session_id>.log`:
-no versionado (el propio hook siembra `.claude/.gitignore`), con los secretos evidentes redactados antes de
-tocar el disco (claves con prefijo conocido, JWT, PEM, `token=…`), `0600` y purga a 30 días. Al cerrar la
-sesión, `SessionEnd` extrae de ahí `decisiones`/`pendientes` para la entrada del journal
-(`docs/knowledge/journal/`, que **sí se versiona**). Controles: `<private>` en cualquier parte de un turno
+`UserPromptSubmit` **no guarda el texto de tus turnos**: lo redacta (claves con prefijo conocido, JWT, PEM,
+`token=…`), extrae en memoria sus `decisiones`/`pendientes` y en `.claude/session-prompts-<session_id>.log`
+deja solo eso, el contador de turnos y la marca de actividad: no versionado (el propio hook siembra
+`.claude/.gitignore`), `0600` y purga a 30 días. La entrada del journal (`docs/knowledge/journal/`, que **sí
+se versiona**) se escribe con ese estado y, una vez escrita, lo retira; su resumen es determinista (la
+iniciativa y lo extraído), nunca un turno tuyo. Los logs de versiones anteriores, que sí guardaban el texto, se
+convierten al arrancar la siguiente sesión. Controles: `<private>` en cualquier parte de un turno
 lo deja fuera de todo; `.claude/dev.json` `{"sesion": {"captura": false}}` apaga la captura (o
 `"journal": false` todo el journal); `{"sesion": {"resumen": true}}` activa el resumen por IA
 (`claude -p --bare`, requiere `ANTHROPIC_API_KEY`; apagado por defecto). **Doctrina del plugin:** el

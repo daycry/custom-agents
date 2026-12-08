@@ -122,15 +122,16 @@ def test_concurrent_first_prompts_both_survive_ignore_initialization(tmp_path, m
     monkeypatch.setattr(mod.JIO.IO, 'write', competing)
     results = []; failures = []
     def capture(sid):
-        try: results.append(mod.capture(str(root), {'session_id': sid, 'prompt': 'Synthetic ' + sid}))
+        try: results.append(mod.capture(str(root), {'session_id': sid, 'prompt': 'Decidimos synthetic ' + sid}))
         except Exception as error: failures.append(type(error).__name__)
     threads = [threading.Thread(target=capture, args=(sid,)) for sid in ('one', 'two')]
     for thread in threads: thread.start()
     for thread in threads: thread.join(timeout=15)
     assert not any(thread.is_alive() for thread in threads)
     assert failures == [] and len(results) == 2, 'A first prompt was lost during concurrent ignore initialization.'
-    assert mod.capturas(str(root), 'one') == ['Synthetic one']
-    assert mod.capturas(str(root), 'two') == ['Synthetic two']
+    # auditoria-astra T-13: cada turno deja su registro mínimo (lo extraído), nunca su texto
+    assert [r['decisiones'] for r in mod.capturas(str(root), 'one')] == [['Decidimos synthetic one']]
+    assert [r['decisiones'] for r in mod.capturas(str(root), 'two')] == [['Decidimos synthetic two']]
 
 
 def test_capture_does_not_walk_completed_queue_history(tmp_path, monkeypatch):
@@ -208,17 +209,17 @@ def test_first_prompts_survive_the_atomic_link_publication_window(tmp_path, monk
     monkeypatch.setattr(os, 'link', paused_link)
     monkeypatch.setattr(io, 'file', observe)
     def first():
-        try: mod.capture(str(root), {'session_id': 'first-link', 'prompt': 'Synthetic first'})
+        try: mod.capture(str(root), {'session_id': 'first-link', 'prompt': 'Decidimos synthetic first'})
         except Exception as error: errors.append(type(error).__name__)
     thread = threading.Thread(target=first); thread.start()
     try:
         assert published.wait(5)
-        mod.capture(str(root), {'session_id': 'second-link', 'prompt': 'Synthetic second'})
+        mod.capture(str(root), {'session_id': 'second-link', 'prompt': 'Decidimos synthetic second'})
     finally:
         release.set(); thread.join(timeout=10)
     assert not thread.is_alive() and not errors
-    assert mod.capturas(str(root), 'first-link') == ['Synthetic first']
-    assert mod.capturas(str(root), 'second-link') == ['Synthetic second']
+    assert [r['decisiones'] for r in mod.capturas(str(root), 'first-link')] == [['Decidimos synthetic first']]
+    assert [r['decisiones'] for r in mod.capturas(str(root), 'second-link')] == [['Decidimos synthetic second']]
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='native Windows exclusive file sharing')

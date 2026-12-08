@@ -782,7 +782,8 @@ def test_user_prompt_capture_acumula_el_turno_sin_stdout_y_fuera_de_git(tmp_path
     assert log.is_file() and "decidimos usar FTS5" in log.read_text(encoding="utf-8")
     assert hook("user-prompt-capture.sh", prompt_submit(proj, prompt="segundo turno con ñ y 🎯"), env) == (0, "", "")
     lineas = log.read_text(encoding="utf-8").splitlines()
-    assert len(lineas) == 2 and json.loads(lineas[1])["prompt"] == "segundo turno con ñ y 🎯"
+    # auditoria-astra T-13: un registro por turno con lo extraído; el texto del turno no llega al disco
+    assert len(lineas) == 2 and "prompt" not in json.loads(lineas[1]) and "segundo turno" not in "".join(lineas)
     assert logs_capture(proj) == ["session-prompts-s1.log"]
     if shutil.which("git"):
         subprocess.run(["git", "init", "--quiet", str(proj)], check=True, capture_output=True)
@@ -876,7 +877,9 @@ def test_session_journal_con_log_crudo_escribe_decisiones_y_pendientes(tmp_path)
     assert len(entradas_journal(proj)) == 1
     texto = (proj / "docs" / "knowledge" / "journal" / entradas_journal(proj)[0]).read_text(encoding="utf-8")
     assert "- Decidimos usar FTS5 para el índice." in texto and "- Queda pendiente la CI en Windows." in texto
-    assert 'resumen: "Decidimos usar FTS5 para el índice."' in texto and "turnos: 3" in texto
+    # auditoria-astra T-13: resumen determinista sobre la iniciativa y lo extraído; nunca un turno
+    assert 'resumen: "Sesión sobre ' in texto and "3 turno(s)" in texto and "turnos: 3" in texto
+    assert "implementa la T-03" not in texto and not (proj / ".claude" / "session-prompts-s1.log").exists()
     assert hook("session-journal.sh", session_end(proj), env)[0] == 0
     assert replay(proj, env)[0] == 0 and len(entradas_journal(proj)) == 1
     # otra sesión sin log crudo → entrada honesta con listas vacías (no se cruzan sesiones)

@@ -143,12 +143,16 @@ def invoke(root, case, payload, project, timeout):
             key, expected = "session_id", payload["session_id"]
         else:
             records = [project / ".claude" / ("session-prompts-" + payload["session_id"] + ".log")]
-            key, expected = "prompt", payload.get("prompt")
+            key, expected = None, None     # auditoria-astra T-13: registro mínimo del turno, nunca su texto
         persisted = False
         for path in records:
             try:
                 value = json.loads(path.read_text(encoding="utf-8"))
-                persisted = isinstance(value, dict) and value.get(key) == expected
+                if key is None:
+                    persisted = (isinstance(value, dict) and isinstance(value.get("id"), str) and value["id"]
+                                 and "prompt" not in value)
+                else:
+                    persisted = isinstance(value, dict) and value.get(key) == expected
             except (OSError, ValueError):
                 continue
             if persisted:

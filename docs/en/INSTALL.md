@@ -339,11 +339,13 @@ split, because remote writes cannot delete them from a disk that already had the
 
 **What the plugin captures from every session — and how to turn it off (`memory-retrieval`).** With the
 plugin loaded and a trace of it in the project (`docs/roadmap/`, `docs/knowledge/` or `.claude/dev.json`), the
-`UserPromptSubmit` hook stores **the text of each of your turns** in `.claude/session-prompts-<session_id>.log`:
-unversioned (the hook itself seeds `.claude/.gitignore`), with obvious secrets redacted before touching disk
-(known-prefix keys, JWT, PEM, `token=…`), `0600` and a 30-day purge. When the session ends, `SessionEnd`
-extracts `decisiones`/`pendientes` from it for the journal entry (`docs/knowledge/journal/`, which **is**
-versioned). Controls: `<private>` anywhere in a turn keeps it out of everything; `.claude/dev.json`
+`UserPromptSubmit` hook **does not store the text of your turns**: it redacts it (known-prefix keys, JWT, PEM,
+`token=…`), extracts its `decisiones`/`pendientes` in memory and leaves only that, the turn counter and the
+activity mark in `.claude/session-prompts-<session_id>.log`: unversioned (the hook itself seeds
+`.claude/.gitignore`), `0600` and a 30-day purge. The journal entry (`docs/knowledge/journal/`, which **is**
+versioned) is written from that state and, once written, removes it; its summary is deterministic (the
+initiative and the extracted data), never one of your turns. Logs from earlier versions, which did store the
+text, are converted when the next session starts. Controls: `<private>` anywhere in a turn keeps it out of everything; `.claude/dev.json`
 `{"sesion": {"captura": false}}` turns capture off (or `"journal": false` the whole journal);
 `{"sesion": {"resumen": true}}` enables the AI summary (`claude -p --bare`, needs `ANTHROPIC_API_KEY`; off by
 default). **Plugin doctrine:** the `evaluator` estimates from day one with the 9 calibration lessons that

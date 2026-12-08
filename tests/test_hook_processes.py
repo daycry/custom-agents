@@ -67,7 +67,8 @@ def test_user_prompt_submit_captura_sin_cargar_journal_py(tmp_path):
     assert not marca.exists(), 'la captura cargó journal.py'
     log = project / '.claude' / 'session-prompts-h31.log'
     registro = json.loads(log.read_text(encoding='utf-8').splitlines()[-1])
-    assert registro['prompt'] == 'decidimos medir antes'
+    # auditoria-astra T-13: solo el estado mínimo del turno; el texto no se persiste
+    assert registro['decisiones'] == ['decidimos medir antes'] and 'prompt' not in registro
     assert 'session-prompts-*' in (project / '.claude' / '.gitignore').read_text(encoding='utf-8')
 
 
@@ -171,16 +172,16 @@ def test_un_prompt_enorme_se_recorta_y_no_se_descarta(tmp_path):
     result = _captura_directa(project, payload)
     assert (result.returncode, result.stdout, result.stderr) == (0, b'', b'')
     registro = json.loads((project / '.claude/session-prompts-grande.log').read_text(encoding='utf-8').splitlines()[-1])
-    assert registro['prompt'].startswith('decidimos x') and registro['prompt'].endswith('[recortado]')
+    assert registro['decisiones'][0].startswith('decidimos x') and 'prompt' not in registro   # T-13: solo lo extraído
 
 
 def test_utf8_invalido_se_lee_con_reemplazo(tmp_path):
     """B4: un byte UTF-8 inválido hacía perder el turno; antes se leía con `errors=replace`."""
     project, _ = _project(tmp_path)
-    raw = b'{"session_id": "roto", "prompt": "hola \xff mundo"}'
+    raw = b'{"session_id": "roto", "prompt": "decidimos hola \xff mundo"}'
     assert _captura_directa(project, raw).returncode == 0
     registro = json.loads((project / '.claude/session-prompts-roto.log').read_text(encoding='utf-8').splitlines()[-1])
-    assert registro['prompt'] == 'hola \ufffd mundo'
+    assert registro['decisiones'] == ['decidimos hola \ufffd mundo'] and 'prompt' not in registro
 
 
 def test_el_supervisor_conserva_el_codigo_original_si_no_marca():
@@ -251,7 +252,9 @@ def test_un_prompt_de_varios_mib_lleno_de_secretos_se_captura_rapido_y_redactado
     texto = (project / '.claude/session-prompts-secretos.log').read_text(encoding='utf-8')
     registro = json.loads(texto.splitlines()[-1])
     assert 'hunter2' not in texto and 'A1b2A1b2' not in texto and 'ghp_A' not in texto
-    assert registro['prompt'].endswith('[recortado]') and len(registro['prompt']) <= 4000 + 20
+    assert 'prompt' not in registro                                   # T-13: el texto no llega al disco
+    en_memoria = jp._texto_capturable(prompt)                         # lo que se extrae, solo en memoria
+    assert en_memoria.endswith('[recortado]') and len(en_memoria) <= 4000 + 20 and 'hunter2' not in en_memoria
 
 
 def test_observability_nombra_la_captura_real():
@@ -276,8 +279,12 @@ def _pem(n):
 
 
 def _capturado(project, jp, sid, prompt):
+    """auditoria-astra T-13: el texto redactado y acotado vive solo en memoria (`_texto_capturable`); al disco
+    llega el registro mínimo, sin texto."""
     jp.capture(str(project), {'session_id': sid, 'prompt': prompt})
-    return json.loads((project / f'.claude/session-prompts-{sid}.log').read_text(encoding='utf-8').splitlines()[-1])['prompt']
+    registro = json.loads((project / f'.claude/session-prompts-{sid}.log').read_text(encoding='utf-8').splitlines()[-1])
+    assert set(registro) <= set(jp.CLAVES_REGISTRO), registro
+    return jp._texto_capturable(prompt)
 
 
 def _esperado_completo(jp, prompt):
@@ -317,7 +324,7 @@ def test_un_turno_de_31_mib_se_captura_recortado(tmp_path):
     result = _captura_directa(project, payload)
     assert (result.returncode, result.stdout, result.stderr) == (0, b'', b'')
     registro = json.loads((project / '.claude/session-prompts-enorme.log').read_text(encoding='utf-8').splitlines()[-1])
-    assert registro['prompt'].startswith('decidimos y') and registro['prompt'].endswith('[recortado]')
+    assert registro['decisiones'][0].startswith('decidimos y') and 'prompt' not in registro   # T-13: solo lo extraído
 
 
 def test_pem_largo_sin_end_en_la_ventana_no_deja_ver_el_begin(tmp_path):

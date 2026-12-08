@@ -179,7 +179,8 @@ def test_silent_capture_without_persistence_is_failure(bench, monkeypatch, tmp_p
 
 @pytest.mark.parametrize("hook,receipt,record", [
     ("session-journal.sh", ".claude/journal/outbox/fixture.json", {"session_id": "bench-hooks"}),
-    ("user-prompt-capture.sh", ".claude/session-prompts-bench-hooks.log", {"prompt": "fixture"}),
+    ("user-prompt-capture.sh", ".claude/session-prompts-bench-hooks.log",
+     {"ts": "2026-12-08T00:00:00Z", "id": "0123abcd", "decisiones": [], "pendientes": []}),   # T-13: sin texto
 ])
 def test_capture_requires_matching_persisted_fixture(bench, monkeypatch, tmp_path, hook, receipt, record):
     monkeypatch.setattr(bench.subprocess, "run", lambda *args, **kwargs: subprocess.CompletedProcess([], 0, "", ""))
@@ -191,7 +192,7 @@ def test_capture_requires_matching_persisted_fixture(bench, monkeypatch, tmp_pat
     assert bench.invoke(ROOT, case, payload, tmp_path, 1)["error"] is None
     path.write_text("invalid json", encoding="utf-8")
     assert "capture did not persist" in bench.invoke(ROOT, case, payload, tmp_path, 1)["error"]
-    path.write_text('{"session_id":"other","prompt":"other"}', encoding="utf-8")
+    path.write_text('{"session_id":"other","prompt":"other"}', encoding="utf-8")   # ni otra sesión ni un turno con texto
     assert "capture did not persist" in bench.invoke(ROOT, case, payload, tmp_path, 1)["error"]
 
 
