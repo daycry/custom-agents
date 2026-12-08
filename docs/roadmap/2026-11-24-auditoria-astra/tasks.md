@@ -547,7 +547,7 @@ RED fix1: `agent-kits/shared/test_journal.py -k "heredada or journal_apagado or 
 
 ## Fase 4 — Idempotencia, publicación y resto de Minor
 
-**Estado**: en-progreso · **Estimado**: 23h · **Real**: — · **Coste est.**: 1164.48 € · **Tokens est.**: 2595k
+**Estado**: en-revision · **Estimado**: 23h · **Real**: — · **Coste est.**: 1164.48 € · **Tokens est.**: 2595k
 
 RED: `agent-kits/shared/test_journal.py::test_la_documentacion_avisa_de_que_apagar_el_journal_no_es_una_pausa` falló contra los docs de HEAD en afa41e3 · 2026-12-08 (fix2 del orquestador, revisión intento 2, gap 1; GREEN `cc02fb9`).
 
@@ -787,9 +787,9 @@ RED: `skills/jira-sync/scripts/test_jira_flow.py -k "con_bom or documenta_los_ca
 
 - **Descripción**: Dos sesiones sobre tareas distintas del mismo checkout comparten ventana en `usage-meter.py` y ambas se imputan los eventos de las dos, publicándose como `medido`. En Codex (`:825-880`) se leen todos los `nearby` del mismo `cwd` y `CODEX_THREAD_ID` solo fuerza a incluir el activo; OpenCode (`:883-915`) suma todas las sesiones del directorio; `_procedencia` (`:1105-1113`) nunca marca `parcial` con varias sesiones. Con `CODEX_THREAD_ID` debe contar solo esa sesión (y sus subagentes); si hay varias sesiones sin identidad, atribuir por proyecto y marcar la cobertura como parcial, también para OpenCode. El residuo de sesiones antiguas reanudadas (#16) ya lo corrigió `plugin-audit-2` T-40.
 - **Changelog**: La medición de tokens ya no atribuye a una tarea los eventos de otra sesión simultánea y avisa cuando solo puede atribuir por proyecto.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5h · real —
-- **Tiempo IA (ejec.)**: est. 1.08h · real 0.25h (medido: 51k tok de salida, 81k de caché creada, 2,80 €, clave `2026-11-24-auditoria-astra/T-11`, 18 min de reloj; `tokens_atribucion: agente`, 1 transcript de subagente — medido ya con la atribución de esta tarea: excluye al implementer paralelo de T-09 y al orquestador)
+- **Tiempo IA (ejec.)**: est. 1.08h · real 0.25h (medido: 51k tok de salida, 81k de caché creada, 2,80 €, clave `2026-11-24-auditoria-astra/T-11`, 18 min de reloj; `tokens_atribucion: agente`, 1 transcript de subagente — medido ya con la atribución de esta tarea: excluye al implementer paralelo de T-09 y al orquestador) + fix1 0.19h (medido: 35k tok de salida, 65k de caché creada, 1,83 €, clave `2026-11-24-auditoria-astra/T-11-fix1`; `tokens_atribucion: agente`, `completa`, 1 transcript de subagente, cerrado con el código del fix1) = 0.44h
 - **Supervisión**: est. 0.27h (≈25 % IA) · real —
 - **Previsión IA**: 550k in / 80k out tok · 3.5 €
 - **Dependencias**: T-12
@@ -830,10 +830,26 @@ RED: `skills/jira-sync/scripts/test_jira_flow.py -k "con_bom or documenta_los_ca
   - `python scripts/lint_plugin.py` → `0 errores · 16 avisos` (los mismos); `scope-check.py --base b22dcba` → exit 0.
   - Medición real de esta tarea con el código nuevo: `tokens_atribucion: agente`, `transcripts_leidos: 1` (antes, el mismo cierre habría sumado los transcripts del orquestador y del implementer paralelo de T-09).
 
+- **Fix1** (filas 1-7 de la revisión intento 1; RED `39d6c70`, GREEN `74b6381`, 2026-12-08):
+  - Decisión (fila 1): la sesión principal dueña de la ventana con dos o más subagentes que se solapan en el tiempo → `parcial` con aviso, la misma regla que sin dueño. Se descarta excluir subagentes: nada en el transcript de un subagente lo ata a la clave (el `prompt` del Agent no cuenta y puede citar varias), así que excluir podría restar en silencio el trabajo del propio implementer; `parcial` no inventa. Un solo subagente a la vez sigue `completa` (orquestador + implementer secuencial).
+  - Decisión (fila 2): causa en el código, no en la huella: la puerta de egress leía `_sesion_declarada("claude", …)` como «ejecutable claude» y `(?:\.py)` de la regex como cita de script. Ahora la llamada no lleva el literal (`_sesion_marcador`/`_sesion_entorno(runtime)`) y la regex usa `[.]py`; sin red ni procesos nuevos, la huella no cambia.
+  - Decisión (filas 4-5): `close` solo atribuye con la identidad del marcador; la del entorno solo detecta un relevo. Marcador sin `sesion`: dueño por transcript o, sin él, proyecto (`parcial` con varias sesiones), como antes de T-11; en Codex el `CODEX_THREAD_ID` de quien cierra sigue localizando el rollout activo (comportamiento T-40), sin filtrar. Si la sesión que cierra no es la del marcador (o la del dueño, con marcador antiguo) → aviso «relevo entre sesiones» y `parcial`; cuenta la que abrió.
+  - Decisión (fila 6): `start` y `--artefacto <clave>` en la misma orden: entre ambos, `[^\r\n;&|]*?` (sin `&&`, `;`, `|` ni salto de línea) y sin `re.S`.
+  - Decisión (fila 7): Codex cuenta `transcripts_leidos` por sesión incluida; con identidad avisa de las sesiones excluidas y, si ningún rollout trae `thread_spawn` y hay más de un hilo con uso, `parcial`.
+  - Test ajustado: `test_cold_history_warns_and_includes_thread` vuelve a la semántica previa a T-11 (marcador sin `sesion`: `respuestas == 2`, `proyecto`, `parcial`).
+  - `python -m pytest -q agent-kits/shared/test_usage_meter_runtimes.py -k "sesiones_simultaneas"` → `26 passed, 20 deselected`.
+  - `python -m pytest -q -n 2 agent-kits/shared/test_usage_meter.py agent-kits/shared/test_usage_meter_runtimes.py agent-kits/shared/test_usage_meter_task_states.py` → `149 passed`.
+  - `python agent-kits/shared/usage-meter.py --help` → exit 0.
+  - `python -m pytest -q tests/test_hook_network_egress.py` → `91 passed` (antes: `4 failed`).
+  - Sondas del revisor (HOME y transcripts sintéticos): P2b `10210 sesion parcial` con aviso de subagentes simultáneos; P3 `700 sesion parcial` (relevo; antes 30 `completa`); P4 `200 sesion parcial` (relevo); P6 `100 agente completa` (antes 1000); P1, re-close y lente C sin cambios; Codex `leidos 3` (antes 4) y sin `thread_spawn` `100 parcial` con aviso.
+  - `python scripts/lint_plugin.py` → `0 errores · 16 avisos`; `scope-check.py --base b22dcba` → mis ficheros en alcance (el único fuera, `tests/test_recipe_once.py`, es trabajo en curso de T-10, sin comitear).
+
 ---
 
 
 RED: `agent-kits/shared/test_usage_meter_runtimes.py -k sesiones_simultaneas (commit fa0f942)` falló con AssertionError: 14 failed (Codex con CODEX_THREAD_ID suma la sesion ajena: entrada 5123 != 123; OpenCode y Claude sin identidad dan completa en vez de parcial y no emiten tokens_atribucion; el subagente paralelo cuenta 61100 en vez de 100) · 2026-12-08.
+RED: `agent-kits/shared/test_usage_meter_runtimes.py::test_codex_sesiones_simultaneas_idle_thread_degrades_to_estimate (test de 9b94fd0 sobre el código de fa0f942, en un scratch con git archive)` falló con AssertionError: 'medido' == 'estimado' (sin la atribución, el hilo inactivo toma el uso de la sesión ajena) · 2026-12-08.
+RED: `agent-kits/shared/test_usage_meter_runtimes.py (fix1, commit 39d6c70)` falló con AssertionError: 11 failed (P2b completa en vez de parcial; marcador antiguo 30 != 700 y 30 != 730; relevo 200 completa sin aviso; start cruzando órdenes 1000 != 100 en los 4 separadores; Codex leidos 4 != 3 y, sin thread_spawn, leidos 2 != 1) más test_cold_history (1 != 2) · 2026-12-08.
 
 ## Fase 5 — Resolución de kits
 
