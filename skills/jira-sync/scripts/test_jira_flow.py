@@ -1244,13 +1244,16 @@ def test_estado_antiguo_sin_campo_estado_sigue_contando_como_publicado(ledger):
     assert plan["ops"] == [] and plan["yaRealizado"] is True
 
 
-def test_estado_corrupto_degrada_con_aviso_sin_bloquear(ledger, tmp_path):
+def test_estado_corrupto_no_genera_ops_ni_lo_sobrescribe(ledger, tmp_path):
+    """Antes degradaba con aviso y `_anotar_flujo` reescribía el estado desde `{}`, borrando el
+    manifiesto (T-04 fix1, fila 5): ahora exit 2 con diagnóstico. El ciclo del ledger sigue; solo
+    no se publica en Jira hasta reparar el manifiesto."""
     state = tmp_path / "jira-state.json"
     state.write_text("{esto no es json", encoding="utf-8")
-    plan = _plan_json("--ledger", ledger, "--event", "implementado", "--actor", "implementer",
-                      "--task", "T-01", "--issue", "PROJ-59", "--state", str(state))
-    assert len(plan["ops"]) == 3, "un estado corrupto nunca bloquea el ciclo"
-    assert any("corrupto" in a for a in plan["avisos"])
+    code, out, err = _run("--ledger", ledger, "--event", "implementado", "--actor", "implementer",
+                          "--task", "T-01", "--issue", "PROJ-59", "--state", str(state), "--json")
+    assert code == 2 and "corrupto" in out + err
+    assert state.read_text(encoding="utf-8") == "{esto no es json"
 
 
 def test_la_clave_de_idempotencia_distingue_intento_y_tareas(ledger):
@@ -1598,6 +1601,12 @@ def test_reconciliar_alta_con_varias_coincidencias_pide_decision(ledger):
 
 def test_reconciliar_alta_sin_coincidencias_vuelve_a_crear_con_la_misma_identidad(ledger):
     primero = _alta_json(ledger, "--unidad", "T-01")
+    assert _alta_json(ledger, "--unidad", "T-01", "--sin-coincidencias")["accion"] == "reconfirmar"
+    p = os.path.join(os.path.dirname(ledger), ".claude", "jira-state.json")
+    estado = _estado_alta(ledger)   # la segunda búsqueda llega tras la espera de indexación
+    estado["tasks"]["T-01"]["alta"]["primeraBusquedaVacia"] = "2026-01-01T00:00:00Z"
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(estado, f)
     plan = _alta_json(ledger, "--unidad", "T-01", "--sin-coincidencias")
     assert plan["accion"] == "crear" and plan["reintento"] is True
     [crear] = _ops(plan, "crear")
@@ -1680,3 +1689,190 @@ def test_alta_con_jira_desactivado_no_anota_intencion(ledger, tmp_path):
 def test_alta_de_tarea_inexistente_es_error_de_uso(ledger):
     code, out, err = _alta(ledger, "--unidad", "T-99")
     assert code == 2 and "T-99" in out + err
+
+
+# ------------------------------------------- alta: revisión de dos lentes, intento 1 (T-04 fix1)
+
+def test_alta_redacta_el_resumen_enviado_y_guardado(tmp_path):
+    """Fila 1: el título de la tarea viaja a Jira (`summary`) y al manifiesto (`resumen`); un secreto
+    en él no puede salir en claro (constitución §4), igual que los comentarios de `plan`."""
+    token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "jira.json").write_text('{"enabled": true}', encoding="utf-8")
+    p = tmp_path / "tasks.md"
+    p.write_text(LEDGER.replace("Endpoint de health-check", f"Rotar el token {token}"), encoding="utf-8")
+    plan = _alta_json(str(p), "--unidad", "T-01")
+    [crear] = _ops(plan, "crear")
+    assert token not in crear["summary"] and crear["summary"].startswith("T-01 · Rotar el token")
+    assert token not in plan["resumen"]
+    estado = (tmp_path / ".claude" / "jira-state.json").read_text(encoding="utf-8")
+    assert token not in estado
+    reconciliar = _alta_json(str(p), "--unidad", "T-01")
+    assert token not in json.dumps(reconciliar, ensure_ascii=False)
+
+
+def _ledger_de_ocho(base):
+    (base / ".claude").mkdir(exist_ok=True)
+    (base / ".claude" / "jira.json").write_text('{"enabled": true}', encoding="utf-8")
+    extra = "".join(f"### T-{n:02d} — Tarea {n}\n\n- **Estado**: borrador\n\n" for n in range(3, 9))
+    marca = "## Revisión de dos lentes — intento 1"
+    p = base / "tasks.md"
+    p.write_text(LEDGER.replace(marca, extra + marca, 1), encoding="utf-8")
+    return str(p)
+
+
+def test_altas_en_paralelo_no_pierden_intenciones_ni_duplican(tmp_path):
+    """Fila 2 (sonda `probe2.py`): la lectura-modificación-escritura del manifiesto iba sin cerrojo y
+    dos `alta` simultáneas perdían una intención; luego la unidad volvía a dar `crear` (duplicado)."""
+    import concurrent.futures as cf
+    ids = [f"T-{n:02d}" for n in range(1, 9)]
+    for ronda in range(4):
+        base = tmp_path / f"r{ronda}"
+        base.mkdir()
+        ledger = _ledger_de_ocho(base)
+        with cf.ThreadPoolExecutor(len(ids)) as ex:
+            res = list(ex.map(lambda t: _alta(ledger, "--unidad", t), ids))
+        assert all(c == 0 for c, _o, _e in res), res
+        tareas = _estado_alta(ledger)["tasks"]
+        perdidas = [t for t in ids if (tareas.get(t) or {}).get("alta", {}).get("estado") != "pendiente"]
+        assert perdidas == [], f"ronda {ronda}: intenciones perdidas {perdidas}"
+        # la misma unidad en paralelo, ya con intención: nadie vuelve a crear, todos reconcilian
+        with cf.ThreadPoolExecutor(6) as ex:
+            misma = list(ex.map(lambda _: _alta(ledger, "--unidad", "T-01"), range(6)))
+        acciones = [json.loads(o)["accion"] for c, o, _e in misma if c == 0]
+        assert acciones == ["reconciliar"] * 6, misma
+
+
+def test_altas_simultaneas_de_una_unidad_nueva_dan_un_solo_crear(tmp_path):
+    """Fila 2: sin cerrojo, varias `alta` simultáneas de la MISMA unidad sin intención podían leer
+    todas «sin intención» y devolver varios `crear` (un issue por proceso)."""
+    import concurrent.futures as cf
+    for ronda in range(3):
+        base = tmp_path / f"u{ronda}"
+        base.mkdir()
+        ledger = _ledger_de_ocho(base)
+        with cf.ThreadPoolExecutor(6) as ex:
+            res = list(ex.map(lambda _: _alta(ledger, "--unidad", "T-05"), range(6)))
+        acciones = [json.loads(o)["accion"] for c, o, _e in res if c == 0]
+        assert len(acciones) == 6 and acciones.count("crear") == 1, res
+
+
+def test_reconciliar_la_label_manda_y_el_resumen_solo_informa(ledger):
+    """Fila 3: la op pedía pasar solo las claves «cuyo resumen casa»; si el issue se renombró en
+    Jira, el agente lo descartaba y duplicaba. Manda la label: se pasan TODAS las claves."""
+    _alta_json(ledger, "--unidad", "T-01")
+    [buscar] = _ops(_alta_json(ledger, "--unidad", "T-01"), "buscar")
+    assert "casa" not in buscar["instruccion"]
+    assert "todas" in buscar["instruccion"] and "informativo" in buscar["instruccion"]
+    ref = Path(HERE).parent / "references" / "create-and-writeback.md"
+    texto = ref.read_text(encoding="utf-8")
+    assert "manda la label" in texto and "solo informativo" in texto
+
+
+def test_sin_coincidencias_exige_una_segunda_busqueda_tras_la_espera_de_indexacion(ledger):
+    """Fila 4: justo tras un timeout, la búsqueda de Jira puede no ver aún el issue recién creado.
+    Una búsqueda vacía no basta: hace falta otra tras la espera de indexación antes de recrear."""
+    _alta_json(ledger, "--unidad", "T-01")
+    primera = _alta_json(ledger, "--unidad", "T-01", "--sin-coincidencias")
+    assert primera["accion"] == "reconfirmar" and _ops(primera, "crear") == []
+    [buscar] = _ops(primera, "buscar")
+    assert 0 < buscar["esperarSegundos"] <= 120 and "indexa" in buscar["instruccion"]
+    intencion = _estado_alta(ledger)["tasks"]["T-01"]["alta"]
+    assert intencion["estado"] == "pendiente" and intencion.get("primeraBusquedaVacia")
+    pronto = _alta_json(ledger, "--unidad", "T-01", "--sin-coincidencias")
+    assert pronto["accion"] == "reconfirmar" and _ops(pronto, "crear") == [], "antes de la espera no se recrea"
+    p = os.path.join(os.path.dirname(ledger), ".claude", "jira-state.json")
+    estado = _estado_alta(ledger)
+    estado["tasks"]["T-01"]["alta"]["primeraBusquedaVacia"] = "2026-01-01T00:00:00Z"
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(estado, f)
+    tras = _alta_json(ledger, "--unidad", "T-01", "--sin-coincidencias")
+    assert tras["accion"] == "crear" and tras["reintento"] is True
+    assert "primeraBusquedaVacia" not in _estado_alta(ledger)["tasks"]["T-01"]["alta"]
+    ref = Path(HERE).parent / "references" / "create-and-writeback.md"
+    assert "indexa" in ref.read_text(encoding="utf-8")
+
+
+def test_encontrados_tras_una_busqueda_vacia_adopta_la_clave(ledger):
+    """Fila 4: la segunda búsqueda (tras la espera) SÍ encuentra el issue: se adopta, no se crea."""
+    _alta_json(ledger, "--unidad", "T-01")
+    _alta_json(ledger, "--unidad", "T-01", "--sin-coincidencias")
+    plan = _alta_json(ledger, "--unidad", "T-01", "--encontrados", "PROJ-7")
+    assert plan["accion"] == "adoptada" and _estado_alta(ledger)["tasks"]["T-01"]["issueKey"] == "PROJ-7"
+
+
+def test_plan_con_estado_corrupto_es_error_y_no_lo_reescribe(ledger):
+    """Fila 5: `plan` leía un estado corrupto como `{}` y lo reescribía, borrando intenciones e
+    `issueKey`. Ahora lo rechaza con diagnóstico (exit 2) y no lo toca."""
+    p = os.path.join(os.path.dirname(ledger), ".claude", "jira-state.json")
+    roto = '{"tasks": {"T-01": {"issueKey": "PROJ-1"'
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(roto)
+    code, out, err = _run("--ledger", ledger, "--event", "implementado", "--actor", "implementer",
+                          "--task", "T-01", "--json")
+    assert code == 2, f"exit {code}\n{out}\n{err}"
+    assert "corrupto" in out + err and '"comentario"' not in out
+    with open(p, encoding="utf-8") as f:
+        assert f.read() == roto
+
+
+def test_anotar_flujo_escribe_de_forma_atomica(tmp_path, monkeypatch):
+    """Fila 5: un fallo al publicar la escritura deja el estado anterior intacto y sin temporales."""
+    state = tmp_path / "jira-state.json"
+    previo = '{"tasks": {"T-01": {"issueKey": "PROJ-1"}}}'
+    state.write_text(previo, encoding="utf-8")
+
+    def falla(*_a, **_k):
+        raise OSError("disco lleno a mitad")
+    monkeypatch.setattr(os, "replace", falla)
+    aviso = jf._anotar_flujo(str(state), "PROJ-1|implementado|T-01|-", {"estado": "pendiente"})
+    assert aviso
+    assert state.read_text(encoding="utf-8") == previo
+    assert sorted(x.name for x in tmp_path.iterdir() if x.is_file()) == ["jira-state.json"]
+
+
+def test_etiqueta_del_manifiesto_invalida_no_entra_en_la_jql_ni_en_las_labels(ledger):
+    """Fila 6: la `etiqueta` guardada se usaba sin validar en la JQL y en las labels."""
+    _alta_json(ledger, "--unidad", "T-01")
+    p = os.path.join(os.path.dirname(ledger), ".claude", "jira-state.json")
+    estado = _estado_alta(ledger)
+    estado["tasks"]["T-01"]["alta"]["etiqueta"] = 'x" OR project = OTRO OR labels = "y'
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(estado, f)
+    for extra in ((), ("--sin-coincidencias",)):
+        code, out, err = _alta(ledger, "--unidad", "T-01", *extra)
+        assert code == 2, f"exit {code}\n{out}\n{err}"
+        assert "etiqueta" in out + err and '"jql"' not in out and '"labels"' not in out
+
+
+def test_fase_1_y_fase_01_son_la_misma_unidad(tmp_path):
+    """Fila 7: `fase-1` y `fase-01` daban dos labels y dos issues para la misma fase."""
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "jira.json").write_text('{"enabled": true}', encoding="utf-8")
+    p = tmp_path / "tasks.md"
+    p.write_text(LEDGER.replace("## Fase única", "## Fase 1 — Salud"), encoding="utf-8")
+    uno = _alta_json(str(p), "--unidad", "fase-1")
+    otro = _alta_json(str(p), "--unidad", "fase-01")
+    assert uno["accion"] == "crear" and otro["accion"] == "reconciliar"
+    assert otro["unidad"] == "fase-1" and otro["etiquetaIdempotencia"] == uno["etiquetaIdempotencia"]
+    assert list(_estado_alta(str(p))["tasks"]) == ["fase-1"]
+
+
+def test_issue_borrado_en_jira_se_recrea_de_forma_explicita(ledger):
+    """Fila 8: si el issue mapeado se borró en Jira no había salida (`existe` sin rama «no existe»
+    y `--sin-coincidencias` rechazado). `--no-existe KEY` lo declara y vuelve a `crear`."""
+    primero = _alta_json(ledger, "--unidad", "T-01")
+    _alta_json(ledger, "--unidad", "T-01", "--issue", "PROJ-1", sub="alta-confirmar")
+    existe = _alta_json(ledger, "--unidad", "T-01")
+    assert existe["accion"] == "existe" and any("--no-existe" in a for a in existe["avisos"])
+    code, out, err = _alta(ledger, "--unidad", "T-01", "--no-existe", "PROJ-2")
+    assert code == 2 and "PROJ-1" in out + err, "solo se retira la clave que de verdad está mapeada"
+    plan = _alta_json(ledger, "--unidad", "T-01", "--no-existe", "PROJ-1")
+    assert plan["accion"] == "crear"
+    [crear] = _ops(plan, "crear")
+    assert primero["etiquetaIdempotencia"] in crear["labels"]
+    tarea = _estado_alta(ledger)["tasks"]["T-01"]
+    assert "issueKey" not in tarea and tarea["alta"]["estado"] == "pendiente"
+    assert tarea["borrados"] == ["PROJ-1"]
+    code, out, err = _alta(ledger, "--unidad", "T-02", "--no-existe", "PROJ-9")
+    assert code == 2, "sin clave mapeada no hay nada que declarar borrado"
