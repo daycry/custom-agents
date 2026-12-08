@@ -237,6 +237,8 @@ def test_verificador_ausente_bloquea_el_release_con_su_nombre(repo, rel):
     assert r.returncode == 1, r.stdout + r.stderr
     assert f"{rel} no existe" in r.stderr, r.stderr
     assert "check omitido" not in r.stdout + r.stderr
+    # Minor 3 (revisión intento 1): la pista de restauración sirve también si el borrado ya está comiteado.
+    assert "git checkout -- " not in r.stderr and "git log" in r.stderr, r.stderr
     assert _snapshot(repo) == antes and "v1.2.3" not in git(repo, "tag").stdout
 
 

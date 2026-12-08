@@ -883,3 +883,32 @@ def test_codex_async_prompt_is_not_propagated_without_m_d():
     assert asincronos and all(c.endswith(" agent-activity --runtime=codex") for _, c in asincronos)
     assert [h.get("async") for g in hooks["UserPromptSubmit"] for h in g["hooks"]] == [None]
     assert json.loads(leer("interop/codex/hooks.json"))["hooks"] == hooks
+
+
+def test_estado_de_export_acepta_un_marcador_de_la_nube_como_el_escritor(tmp_path, monkeypatch):
+    """auditoria-astra T-07, revisión intento 1, Minor 1: un export que OneDrive deja solo en la nube es un reparse
+    point con la etiqueta CLOUD (0x9000001A). El escritor (`local-read._redirected`) lo acepta como fichero, así
+    que `--check` no puede declararlo irregular y bloquear el release; un reparse de otro tipo sí lo es."""
+    f = tmp_path / "interop" / "a.md"
+    f.parent.mkdir()
+    f.write_text("x", encoding="utf-8")
+    real = os.lstat
+
+    class Info:
+        def __init__(self, base, tag):
+            self._b, self.st_file_attributes, self.st_reparse_tag = base, 0x400, tag
+
+        def __getattr__(self, name):
+            return getattr(self._b, name)
+
+    for tag, esperado in ((0x9000001A, "regular"), (0xA000000C, "irregular")):
+        monkeypatch.setattr(MOD.os, "lstat", lambda p, _t=tag: Info(real(p), _t) if str(p) == str(f) else real(p))
+        assert MOD._export_path_state(str(tmp_path), str(f)) == esperado, hex(tag)
+
+
+def test_estado_de_export_un_componente_que_no_es_directorio_es_irregular(tmp_path):
+    """auditoria-astra T-07, revisión intento 1, Minor 2: solo «no existe» es `ausente`; un componente intermedio
+    que es un fichero (ENOTDIR) es `irregular`, igual que lo trata el escritor (`unsafe_state`)."""
+    (tmp_path / "interop").write_text("no soy un directorio", encoding="utf-8")
+    assert MOD._export_path_state(str(tmp_path), str(tmp_path / "interop" / "a.md")) == "irregular"
+    assert MOD._export_path_state(str(tmp_path), str(tmp_path / "otro" / "a.md")) == "ausente"
