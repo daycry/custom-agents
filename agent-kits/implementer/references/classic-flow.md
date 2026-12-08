@@ -23,6 +23,7 @@ commits y DoD); aquí está lo que el orquestador hace por ti cuando hay brief. 
 - **Proyección externa opcional:** resuelve `task.implemented` por `project-integrations.md` con evidencia, archivos y mediciones reales. El adaptador prepara comentarios/imputaciones según su contrato; no calcules horas fuera de su dueño. Este evento nunca cierra la tarea remota: `task.done` pertenece al orquestador tras revisión sin gaps y QA verde.
 - **Respeta la parada por jornada:** si al imputar se alcanza el tope diario y la preferencia (o la elección del usuario) es **parar**, detén la implementación tras la tarea actual e informa de lo pendiente; no sigas abriendo tareas. Con **banco** o **seguir**, continúa normalmente.
 - El writer actualiza la fase y la **tabla de resumen de progreso** (completadas/total, %) de `tasks.md`. **La revisión limpia registra `completado` y `- **Cerrada**: AAAA-MM-DD`**: el burndown usa esa fecha y `ledger-lint` comprueba su formato y que no sea anterior a la creación del ledger.
+- Esa revisión limpia exige antes el registro de lentes de `ledger-write.py record` (regla en `adversarial-review` §6). `Cerrada` es la fecha del cierre vigente: reabrir la retira y el cierre siguiente la reescribe.
 
 **P4-bis. Rama compartida.**
 - **Traer la rama base:** en una rama ya compartida (empujada o con PR) integra con `merge`; `rebase` solo en una rama tuya que aún no has empujado. Una rama empujada no se reescribe: cualquier push forzado (también `--force-with-lease`) lo bloquea el guardarraíl. Sin `reset --hard` para «limpiar».

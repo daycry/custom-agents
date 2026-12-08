@@ -41,9 +41,12 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   región. Después del veredicto da `record_after_verdict`.
 - Llama a `verdict` sobre la misma cabecera. Con registro, `gaps` reabre exactamente
   las tareas que no quedan limpias y `limpio` exige que ninguna quede indeterminada
-  (`review_indeterminate`). Sin registro se leen la tabla o `--gap-tasks`, como
-  antes. `limpio` cierra con los criterios marcados y la fecha `Cerrada`, y no cierra
-  una tarea con un gap bloqueante de otra sección (`blocking_gaps`).
+  (`review_indeterminate`, con la lente que no corrió). Sin registro, `gaps` lee la
+  tabla o `--gap-tasks`, como antes, pero `limpio` se rechaza (`review_record_missing`):
+  la evidencia de las lentes es el registro, no la prosa ni las casillas. `limpio`
+  cierra con los criterios marcados y la fecha `Cerrada`, y no cierra una tarea con un
+  gap bloqueante de otra sección (`blocking_gaps`). `Cerrada` es la del cierre vigente:
+  un cierre la reescribe con la fecha del día y reabrir la tarea la retira.
   La columna `Tarea` admite IDs sueltos, con comillas invertidas o sufijo
   `-fixN`, y listas separadas por `,`, `;`, `+`, `&`, `y`, `/`, `→` o
   `–`. Los rangos con `..`, ` a `, `–` o `-` incluyen hasta 500 tareas,
@@ -87,7 +90,7 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   guardar, devuelve `marker_saved: false` con un aviso y el traspaso continúa.
 - `reconcile` aplica revisiones ya registradas sin fabricar un intento.
   Solo cierra una tarea con la decisión `limpia`. Una tarea indeterminada o con un
-  gap anterior conserva su estado. Si hay un cierre, el writer registra `Cerrada`.
+  gap anterior conserva su estado. Si hay un cierre, el writer registra `Cerrada` del día.
 - `--dry-run` calcula la salida y sus hashes sin crear estado ni escribir.
   `--expected-sha256 <hash>` rechaza una lectura obsoleta con exit3; tras ese
   conflicto, relee y revisa el cambio antes de preparar otra escritura.

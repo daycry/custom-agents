@@ -149,7 +149,9 @@ de la skill que lee el agente `reviewer`. Aplica también a la fusión.
   **no** promueve estados de memoria ni aprueba candidatos. Con gaps tras el 3.º intento,
   conserva la evidencia y las propuestas pendientes sin alterar el legado.
   Tras el registro, ejecuta `ledger-write.py verdict` con los mismos IDs e intento y
-  `--result gaps` (las tareas que el registro no deja limpias) o `--result limpio`.
+  `--result gaps` (las tareas que el registro no deja limpias) o `--result limpio`, que
+  exige ese registro: sin él (solo prosa o revisión vacía) da `review_record_missing`, y
+  con A, B o una C/D marcada `no-ejecutada`/`fallida`, `review_indeterminate`.
   Usa el mismo `--runtime` de la apertura. El writer aplica los estados y comprueba
   los criterios antes del cierre. Conserva `ledger-lint.py` exit 0. Si el writer no está
   disponible, informa del traspaso pendiente según `agent-kits/shared/ledger-write.md`.

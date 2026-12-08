@@ -27,12 +27,16 @@ HERE = Path(__file__).resolve().parent
 MAX_BYTES = 256 * 1024
 RUNTIMES = frozenset({"claude", "codex", "opencode", "unknown"})
 TASK_STATE_FIELD = re.compile(r"^\s*-\s*\*\*Estado\*\*\s*:\s*(.*)$")
+REOPENED = frozenset({"borrador", "en-progreso", "en-revision"})
 ERROR_DETAILS = {
     "review_open": "La tarea tiene una revisión abierta sin veredicto.",
     "review_not_reopened": "La revisión de la tarea requiere un veredicto con gaps para reabrirla.",
     "summary_task_outside_tasks": "--summary solo admite IDs de tarea declarados en --tasks.",
     "review_indeterminate": "La traza de revisión de la tarea está incompleta (indeterminada): hace falta una revisión posterior completa.",
     "record_after_verdict": "El registro de una revisión con veredicto no se reescribe; abre el intento siguiente.",
+    "review_record_missing": ("verdict limpio exige el registro estructurado de la revisión: ejecuta antes "
+                              "`ledger-write.py record` con las lentes A y B, la selección de "
+                              "review-lens-select y el resultado de las lentes C/D que marcó."),
 }
 RECORD_INPUT_MAX = 64 * 1024
 
@@ -45,6 +49,7 @@ def load(name):
 
 
 LINT, READER, STATE, REDACT = (load(name) for name in ("ledger-lint", "local-read", "local-state", "redact"))
+CERRADA_FIELD = re.compile(LINT.CERRADA_FIELD_PATTERN, re.I)
 
 
 class WriteError(Exception):
@@ -170,9 +175,20 @@ def set_states(text, parsed, changes, *, close=False):
         need(len(hits) == 1, "ambiguous_state", 1)
         i = hits[0]
         lines[i] = re.sub(r"(:)[^\n]*", r"\1 " + state, lines[i], count=1)
-        if close and state == "completado" and known[task]["cerrada"] is None:
+        # T-02: `Cerrada` is the date of the CURRENT close. A close (verdict/reconcile) writes today's
+        # date over any earlier one; reopening removes it. Earlier closes stay in the review sections.
+        closed = [j for j in range(start, stop) if CERRADA_FIELD.match(clean[j])]
+        if close and state == "completado":
             date = datetime.date.today().isoformat()
-            lines[i] = lines[i].rstrip("\n") + f"\n- **Cerrada**: {date}\n"
+            if closed:
+                lines[closed[0]] = re.sub(r"(:)[^\n]*", r"\1 " + date, lines[closed[0]], count=1)
+            else:
+                lines[i] = lines[i].rstrip("\n") + f"\n- **Cerrada**: {date}\n"
+            closed = closed[1:]
+        elif state not in REOPENED:
+            closed = []
+        for j in closed:
+            lines[j] = ""
     phases = {phase["nombre"]: phase_state([dict(t, estado=actual.get(t["id"], t["estado"]))
               for t in phase["tareas"]]) for phase in parsed["fases"]
               if phase["estados"] and any(t["id"] in actual for t in phase["tareas"])}
@@ -209,8 +225,9 @@ def verdict(text, parsed, known, tasks, args):
         need(gaps and (not blocked or gaps == blocked), "invalid_gap_tasks", 1)
         need(record is None or gaps == blocked, "invalid_gap_tasks", 1)
     else:
-        need(record is None or all(task in record["alcance"] and LINT.resultado_de_registro(record, task)
-                                   != "indeterminada" for task in tasks), "review_indeterminate", 1)
+        for task in tasks:
+            if record is not None and LINT.resultado_de_registro(record, task) == "indeterminada":
+                raise WriteError("review_indeterminate", 1, indeterminate_detail(task, record))
         need(not supplied and not blocked, "blocking_gaps", 1)
         gaps = set()
     marker = "**Veredicto del plugin**: " + args.result
@@ -220,27 +237,47 @@ def verdict(text, parsed, known, tasks, args):
     existing = LINT._PLUGIN_VERDICT.search(LINT.sin_vallas(body))
     if existing:
         need(existing[0] == marker, "verdict_conflict", 1)
-        return text
-    clean_lines = LINT.sin_vallas(body).split("\n")
-    placeholder = next((i for i, line in enumerate(clean_lines) if line == LINT._OPEN_REVIEW), None)
-    if placeholder is None:
-        body = body.rstrip("\n") + "\n\n" + marker + "\n\n"
+        written = text
     else:
-        body_lines = _source_lines(body)
-        body_lines[placeholder] = marker + "\n"
-        body = "".join(body_lines)
+        clean_lines = LINT.sin_vallas(body).split("\n")
+        placeholder = next((i for i, line in enumerate(clean_lines) if line == LINT._OPEN_REVIEW), None)
+        if placeholder is None:
+            body = body.rstrip("\n") + "\n\n" + marker + "\n\n"
+        else:
+            body_lines = _source_lines(body)
+            body_lines[placeholder] = marker + "\n"
+            body = "".join(body_lines)
+        written = text[:section["inicio"]] + body + text[section["fin"]:]
     changes = {task: "en-progreso" for task in gaps if known[task]["estado"] != "cancelado"}
-    text = text[:section["inicio"]] + body + text[section["fin"]:]
     if args.result == "limpio":
         changes = {task: "completado" for task in tasks if known[task]["estado"] != "cancelado"}
         # T-14: the single reader decides on the ledger as it will be written (marker included):
         # a cross-phase blocking gap or an incomplete trace never closes a task.
-        decided = decide(text, args.path)
+        decided = decide(written, args.path)
         for task in changes:
-            result = decided(task)["resultado"]
-            need(result != "indeterminada", "review_indeterminate", 1)
-            need(result == "limpia", "blocking_gaps", 1)
-    return set_states(text, parsed, changes, close=True)
+            decision = decided(task)
+            if decision["resultado"] == "indeterminada":
+                raise WriteError("review_indeterminate", 1, indeterminate_detail(task, record, decision))
+            need(decision["resultado"] == "limpia", "blocking_gaps", 1)
+        # T-02: the lens evidence of a clean verdict IS the structured record (T-14): A and B with a
+        # result, and C/D with one when review-lens-select marked them (`validar_registro`). A trace
+        # in prose only, the boxes alone or an empty review never close a task.
+        need(record is not None, "review_record_missing", 1)
+    if existing:
+        return text
+    return set_states(written, parsed, changes, close=True)
+
+
+def indeterminate_detail(task, record, decision=None):
+    """Explicit reason for `review_indeterminate`: the lenses that did not run, or the reader's motives."""
+    lenses = [lens for lens in LINT.LENTES if record is not None
+              and record["lentes"][lens] in ("no-ejecutada", "fallida")]
+    if lenses:
+        reasons = [f"lente {lens} {record['lentes'][lens]}" for lens in lenses]
+    else:
+        reasons = (decision or {}).get("motivos") or []
+    suffix = f" ({task}: {'; '.join(reasons)})" if reasons else f" ({task})"
+    return ERROR_DETAILS["review_indeterminate"] + suffix
 
 
 def decide(text, path):

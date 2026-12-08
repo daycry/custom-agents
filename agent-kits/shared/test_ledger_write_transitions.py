@@ -1237,6 +1237,6 @@ def test_verdict_sin_lentes_la_regla_tiene_una_sola_fuente():
     for fragment in ("`ledger-write.py record`", "`--result limpio`", "`review_record_missing`"):
         assert fragment in rule, fragment
     flow = (root / "agent-kits/implementer/references/classic-flow.md").read_text(encoding="utf-8")
-    line = next(text for text in flow.splitlines() if "**Cerrada**" in text or "`Cerrada`" in text)
+    line = next(text for text in flow.splitlines() if "`ledger-write.py record`" in text)
     assert "`adversarial-review` §6" in line and "`review_record_missing`" not in line
     assert "cierre vigente" in line
