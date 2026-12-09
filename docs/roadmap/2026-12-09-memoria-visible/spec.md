@@ -1,7 +1,7 @@
 ---
 spec: memoria-visible
 descripcion: Memoria más visible y útil sin servicios nuevos — frescura y procedencia en la consola, paso del índice al detalle curado, medición de la consola y contexto por fichero desde lo aprobado (opt-in), inspirado en claude-mem pero sin depender de él.
-estado: borrador          # borrador | aprobada | implementada | obsoleta
+estado: aprobada          # borrador | aprobada | implementada | obsoleta
 creado: 2026-12-09
 actualizado: 2026-12-09
 evaluacion: pendiente
@@ -246,9 +246,11 @@ Los topes marcados «propuesta» son parámetros de diseño que propone esta spe
 - `docs/TOKEN-EFFICIENCY.md`, `docs/observability.md` («Benchmark reproducible de hooks y tokens»), `docs/INTEROP.md:333-339`, `docs/CONVENTIONS.md` regla 9.
 - Contrato de `additionalContext` en `PreToolUse` de Claude Code: documentación oficial de hooks (consultada 2026-12-09). Tope de 10.000 caracteres por campo; texto en forma de hechos, no de órdenes.
 
-## Decisiones confirmadas (revisión del usuario · pendiente)
+## Decisiones confirmadas (revisión del usuario · 2026-12-09)
 
-Ninguna todavía: la spec está en `borrador`.
+1. Spec **aprobada** por el usuario (2026-12-09).
+2. **E4c (hook de contexto por fichero): opcional y apagado por defecto**, decisión del usuario («opcional apagado»). Se activa con `dev.json` `sesion.contextoFichero: true`; `/setup` lo ofrece y nunca lo activa solo. E4b (memoria por `Archivos` en el brief) cubre el caso principal sin hook.
+3. Si el usuario instala el plugin de claude-mem, su propio `PreToolUse` cubre la inyección por fichero con sus observaciones; E4c sigue siendo la vía sin claude-mem, solo con lo aprobado y en los tres runtimes.
 
 ## Preguntas abiertas
 
