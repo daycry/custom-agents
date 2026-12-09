@@ -59,15 +59,15 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 ## Fase 1 — Redacción por destino
 
-**Estado**: en-progreso · **Estimado**: 8,4h IA (7,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 3,5, incluye el fix1 de B1/A11) · **Real**: — · **Coste est.**: 888 € · **Tokens est.**: 6,02M · **Lentes**: A + B + **C** (secretos)
+**Estado**: en-revision · **Estimado**: 8,4h IA (7,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 3,5, incluye el fix1 de B1/A11) · **Real**: — · **Coste est.**: 888 € · **Tokens est.**: 6,02M · **Lentes**: A + B + **C** (secretos)
 
 ### T-01 — Redacción para Kairos: valor completo, nombres de secreto y patrones del hito B
 
 - **Descripción**: añadir a `redact.py` la función pública `redactar_para(texto, marcador)`, **fuera** del bloque replicado `--8<-- redact` (como `anonimizar`), que sustituye el valor completo, esquema incluido, por el marcador (`Authorization: [REDACTADO]`). Cubre los patrones actuales del servidor, los del hito B y los nombres de secreto de CA-29 (camelCase, `.` y `-` como `_`). Una asignación con comilla sin cerrar lanza una excepción propia. `redactar()`, `REDACTADO` y la copia de `journal.py` no cambian (ADR-016).
 - **Changelog**: Los textos que se envían a un servidor de memoria se redactan sustituyendo el secreto entero, esquema incluido, por un marcador fijo.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 10,2h · real —
-- **Tiempo IA (ejec.)**: est. 5,04h · real 0,23h (medido)
+- **Tiempo IA (ejec.)**: est. 5,04h · real 0,62h (medido: 0,23h + fix1 0,39h, ventana compartida con el fix1 de T-02)
 - **Supervisión**: est. 1,26h (≈25 % IA) · real —
 - **Previsión IA**: 3,32M in / 289k out tok · 29 €
 - **Dependencias**: ninguna
@@ -85,11 +85,11 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 - [x] El texto resultante pasa por la copia vendorizada de `_SECRET_NAME`/`_SAFE_VALUE` del servidor (con origen y fecha) sin detectar nada sensible.
 - [x] Una asignación con comilla sin cerrar lanza la excepción propia y nunca devuelve texto parcial.
 - [x] El bloque replicado y `journal.py` quedan byte a byte iguales (`test_copias_declaradas.py` en verde).
-- [ ] (validación kairos 2026-12-09, B1; pendiente del fix1) El oráculo es el comprobador del servidor **vendorizado entero** (`privacy.py:15-59` y `:184-201`: `_NAMES`, `_assignments`, `has_sensitive`), fijado a un commit concreto del repo knowledge-graphs: el fixture guarda el commit y el sha256 del fichero de origen. Todo texto que sale de `redactar_para` pasa por `has_sensitive` del oráculo sin detectar nada.
-- [ ] (validación kairos 2026-12-09, B1; pendiente del fix1) Un valor sin comillas se consume hasta el mismo terminador del servidor (`\r`, `\n`, `&`, `}`, `]`, `"`, `'`; `privacy.py:55`), y `[REDACTADO]` queda seguido solo de fin de texto, un espacio o uno de `,;&}]"'` (`privacy.py:39`): `(token=…)` y `password=….` dan una salida que el oráculo acepta.
-- [ ] (validación kairos 2026-12-09, A11; pendiente del fix1) La redacción local es un **superconjunto** de la del servidor: todo lo que el oráculo marca en el corpus de pruebas, `redactar_para` lo tapa (prueba por propiedad). No redacta un hex de 64, un UUID, `curator:operation:<sha256>` ni `custom-agents:<p>/<id>#gN` (casos «no redactar»).
-- [ ] (validación kairos 2026-12-09, B1; pendiente del fix1) Comprobación de deriva opcional, fuera de CI y sin red: `tests/integration/privacy-oracle-drift.py` lee la ruta del repo de Kairos de `KAIROS_REPO_DIR`, compara el sha256 vendorizado con el del `privacy.py` actual y avisa si difiere (la fase 8 de Kairos añade patrones y un detector de entropía); sin la variable imprime `privacy-oracle-drift: OMITIDO …` y sale 0.
-- [ ] (validación kairos 2026-12-09, mp_; pendiente del fix1) Las claves `mp_` se casan por forma y longitud, no por tener un dígito: una clave de Kairos es `'mp_' + secrets.token_urlsafe(48)`, 64 caracteres de `[A-Za-z0-9_-]` (repo knowledge-graphs, `store_auth.py:261` y `store_access.py:319`), y sale sin dígito con probabilidad ≈ 2·10⁻⁵. Regla `mp_[A-Za-z0-9_-]{43,}` con frontera, que tapa la clave completa; sustituye a la decisión (3) para `mp_`. Test: una clave `mp_` de 64 caracteres sin dígitos se redacta y `mp_utils` no. `hf_` y `npm_` conservan lo que mida el corpus hasta que Kairos confirme en su fase 8 cómo los casa el servidor.
+- [x] (validación kairos 2026-12-09, B1; pendiente del fix1) El oráculo es el comprobador del servidor **vendorizado entero** (`privacy.py:15-59` y `:184-201`: `_NAMES`, `_assignments`, `has_sensitive`), fijado a un commit concreto del repo knowledge-graphs: el fixture guarda el commit y el sha256 del fichero de origen. Todo texto que sale de `redactar_para` pasa por `has_sensitive` del oráculo sin detectar nada.
+- [x] (validación kairos 2026-12-09, B1; pendiente del fix1) Un valor sin comillas se consume hasta el mismo terminador del servidor (`\r`, `\n`, `&`, `}`, `]`, `"`, `'`; `privacy.py:55`), y `[REDACTADO]` queda seguido solo de fin de texto, un espacio o uno de `,;&}]"'` (`privacy.py:39`): `(token=…)` y `password=….` dan una salida que el oráculo acepta.
+- [x] (validación kairos 2026-12-09, A11; pendiente del fix1) La redacción local es un **superconjunto** de la del servidor: todo lo que el oráculo marca en el corpus de pruebas, `redactar_para` lo tapa (prueba por propiedad). No redacta un hex de 64, un UUID, `curator:operation:<sha256>` ni `custom-agents:<p>/<id>#gN` (casos «no redactar»).
+- [x] (validación kairos 2026-12-09, B1; pendiente del fix1) Comprobación de deriva opcional, fuera de CI y sin red: `tests/integration/privacy-oracle-drift.py` lee la ruta del repo de Kairos de `KAIROS_REPO_DIR`, compara el sha256 vendorizado con el del `privacy.py` actual y avisa si difiere (la fase 8 de Kairos añade patrones y un detector de entropía); sin la variable imprime `privacy-oracle-drift: OMITIDO …` y sale 0.
+- [x] (validación kairos 2026-12-09, mp_; pendiente del fix1) Las claves `mp_` se casan por forma y longitud, no por tener un dígito: una clave de Kairos es `'mp_' + secrets.token_urlsafe(48)`, 64 caracteres de `[A-Za-z0-9_-]` (repo knowledge-graphs, `store_auth.py:261` y `store_access.py:319`), y sale sin dígito con probabilidad ≈ 2·10⁻⁵. Regla `mp_[A-Za-z0-9_-]{43,}` con frontera, que tapa la clave completa; sustituye a la decisión (3) para `mp_`. Test: una clave `mp_` de 64 caracteres sin dígitos se redacta y `mp_utils` no. `hf_` y `npm_` conservan lo que mida el corpus hasta que Kairos confirme en su fase 8 cómo los casa el servidor.
 
 **Subtareas**
 - [x] RED: test con la batería de CA-19 y CA-29 contra `redactar_para`
@@ -108,13 +108,53 @@ RED: `agent-kits/shared/test_redact_para.py (batería CA-19/CA-29, commit 58ddb2
 - `python scripts/lint_plugin.py` → `0 errores · 16 avisos` (los mismos de antes).
 - Decisiones de implementación (defaults seguros): (1) `<private>` desparejado y PEM sin END lanzan `RedaccionInvalida` (`bloque_privado`, `pem_incompleto`), igual que el servidor los rechaza con 422; la comilla sin cerrar, `comilla_sin_cerrar`. (2) `*_key` excluye una lista cerrada de nombres que nunca guardan secretos (`idempotency_key`, `primary_key`, `cache_key`, `public_key`…); `clave` no es nombre de secreto (la prosa en castellano lo usa como «Clave:»). (3) `mp_`/`hf_`/`npm_` exigen un dígito en el cuerpo para no tapar identificadores. (4) El nombre delante de `:`/`=` no empieza tras `\`: casa lo mismo que el servidor y evita su coste cuadrático en rachas de barras. (5) Una lista u objeto tras un nombre de secreto se tapa hasta el fin de línea; la cadena que es JSON entero se redacta como estructura en T-02, como hace el servidor.
 
+
+RED: `agent-kits/shared/test_redact_para.py (fix1, commit aa23156)` falló con AssertionError: 85 failed, 434 passed (oraculo entero: I1, I2, I3/M1/mp_, M2, M3, M4/A11, M6, fuzz y deriva) · 2026-12-09.
+
+**Evidencia fix1 (2026-12-09, RED `aa23156` + `ee62ed6`, GREEN `e737854` + `537a32a`)**:
+- Oráculo: `agent-kits/shared/fixtures/privacy-oracle-copy.py` es el `privacy.py` del servidor copiado entero (repo knowledge-graphs, commit `9656ab6e90b3`, sin cambios desde `66677ae`). La ficha `redaction-server-copy.json` guarda el commit y el sha256 con los finales de línea normalizados a LF: `79580d79…f911bd3a7`. En el origen el fichero va en CRLF, y el sha256 de esos bytes tal cual es `2b6f1be8…a06af058afa02`. Los tests lo cargan tal cual, sustituyendo solo `from .errors import MemoryError`. Un 422 cuenta como detección.
+- `python -m pytest -q agent-kits/shared/test_redact_para.py` → `519 passed in 42.23s` (`-n 2`). Incluye las sondas de la revisión (A1, B y C), un fuzz de textos (semilla 7: 4.000 textos, cada uno también como `{"k": t, t: [t]}`, más de 5.000 probados) y un fuzz de estructuras (semilla 11, 2.500 estructuras más su forma JSON, con `preparar_envio`). En los dos fuzz, 0 salidas que el oráculo detecte. En el de textos, además, 0 salidas que cambien al redactarlas otra vez. Un fuzz extra en el scratch, con las semillas 99, 123 y 2026, probó 71.781 entradas: 0 detecciones y 0 no idempotentes.
+- Fuzz de los revisores, que carga el oráculo vendorizado (`rev/A1/fuzz.py` y `fuzz2.py`): 45.975 textos y 39.914 estructuras probados, 0 fallos. Las 86 estructuras restantes lanzan `comilla_sin_cerrar`, igual que el servidor.
+- `python -m pytest -q agent-kits/shared/test_redact.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py tests/test_copias_declaradas.py` → `857 passed in 175.20s`. `python -m pytest -q agent-kits/shared/test_journal.py` → `254 passed, 11 skipped in 521.71s` (el bloque replicado y `redactar` no cambian). Ninguna expectativa cambia.
+- `python -m pytest -q agent-kits/shared/test_redact_para.py -k "oraculo or terminador or no_redactar or superconjunto or mp_"` → `159 passed, 360 deselected in 84.88s`.
+- `python tests/integration/privacy-oracle-drift.py` sin `KAIROS_REPO_DIR` → `privacy-oracle-drift: OMITIDO sin KAIROS_REPO_DIR (ruta local del repo del servidor); no se comprueba nada`, exit 0. Con `KAIROS_REPO_DIR=<checkout local>` → `privacy-oracle-drift: OK la copia vendorizada (commit 9656ab6e90b3) coincide: sha256 79580d79…`, exit 0. Si el fichero difiere, `DERIVA`, exit 1; si la ruta no lo tiene, `ERROR`, exit 2 (los tres casos tienen test).
+- `python scripts/lint_plugin.py` → `0 errores · 16 avisos` (los mismos de antes). `scope-check.py --base 1436aaa`: los ficheros de este fix1 están en alcance. Lo que marca fuera de alcance es previo a este fix1: son ficheros del roadmap y criterios de T-04/T-07/T-11/T-12 que reescribió el plan.
+- Gaps:
+  - **I1**: corregido. `_NOMBRES_RE` tiene una segunda alternativa, `(?<=\\)`, con una comilla opcional sin barras y el primer carácter `[A-Za-z_]` o `\uXXXX` con una sola barra. Casa el mismo nombre y el mismo final que el servidor, y descarta cada barra de una racha en O(1). `HOST=db\nDB_PASSWORD=…`, `\tPASSWORD=`, `\nAPI_KEY=`, `\nPgPassword=` y `C:\token=…` quedan tapados (el oráculo detecta también `C:\token=`). El coste lineal se prueba con rachas de barras delante y detrás de un nombre.
+  - **I2**: se reproduce con el oráculo entero y está corregido. Entrada `{"cmd": "export token=abc\"; echo ok"}` → salida anterior `{"cmd":"export token=[REDACTADO]\"; echo ok"}`, `has_sensitive` True. Entrada `{"password": null, "api_key": "Sup3rS3cr3t"}` → salida anterior `{"password":null,"api_key":"[REDACTADO]"}`, True. Causa: el servidor no ve cambios en la vista JSON y lee la forma cruda. Corrección: (a) el JSON compacto pasa también por las reglas del texto crudo; (b) dentro de un texto JSON, `null` bajo un nombre de secreto se tapa; (c) el marcador seguido de un carácter que `json.dumps` escapa lleva un espacio detrás, salvo que sea un valor entrecomillado entero. Salidas nuevas: `{"cmd":"export token=[REDACTADO] \"; echo ok"}` y `{"password":"[REDACTADO]","api_key":"[REDACTADO]"}`, las dos con `has_sensitive` False y JSON válido.
+  - **I3, M1 y mp_**: corregidos. `mp_[A-Za-z0-9_-]{43,}` con frontera sustituye a la decisión (3). `hf_` y `npm_` exigen un cuerpo alfanumérico de 30 o más con un dígito, o con mayúsculas y minúsculas. Un token aleatorio sin ninguna de las dos sale con probabilidad ≈ 1e-11. Se probaron 300 claves por forma, entre ellas `mp_` de 64 sin dígitos, `hf_` de 34 letras y `npm_` de 36 letras; ninguna pasa. `mp_utils`, `hf_hub_download` y `npm_install_dependencies` quedan intactos.
+  - **M2**: corregido. Lo detalla el apartado siguiente.
+  - **M4/A11**: corregido. La regla de entropía no tapa una candidata que va tras `/` dentro de una palabra con `:` delante (`esquema:…/<id>`), mirando como mucho 200 caracteres atrás. Ninguno de los casos «no redactar» se toca: hex de 64, UUID, `curator:operation:<sha256>` y `custom-agents:<p>/<id>#gN`, en 8 plantillas cada uno, también junto a `token`, `secret` o `clave`.
+  - **M6/B1**: corregido. El valor sin comillas acaba en el terminador del servidor; una comilla precedida de `\` no lo cierra, así que el marcador no deja una comilla desemparejada (m-030): `export token=abc\"; echo ok` → `export token=[REDACTADO]`. Con el terminador del servidor, `(token=abcd)` → `(token=[REDACTADO]` y `token: ${TOKEN}x` → `token: [REDACTADO]}x`, que es la reescritura del propio servidor. No se puede alterar menos: tras el marcador solo vale fin, espacio o `,;&}]"'` (privacy.py:39), y el `)` haría que el oráculo volviera a ver un valor. Cortar en el espacio sí lo aceptaría, pero dejaría a la vista el resto de una frase de paso (`password: correct horse…`).
+  - **Idempotencia** (hallazgo del fuzz del fix1, fuera de los gaps; RED `ee62ed6`, 6 fallos con el código de `e737854`): corregido en `537a32a`. Había dos causas. (a) La pasada cruda podía dejar en un JSON el marcador pegado a un carácter escapado, y una segunda redacción lo separaba. Ahora, en el nivel exterior, un texto JSON se repasa hasta que no cambia: como mucho 4 pasadas lineales; si no se estabiliza, `RedaccionInvalida` con el código `redaccion_inestable`, que no saltó en ningún fuzz. (b) La ventana de contexto de la entropía miraba la entrada: al cambiar una candidata larga por el marcador, otra palabra de secreto entraba en la ventana de la candidata siguiente. Ahora mira la salida ya escrita.
+- **M2: DSN lineal, para comparar con el servidor.** `privacy.py:24`, `\b[A-Za-z][A-Za-z0-9+.-]*://[^\s/@"'<>]*:[^\s/@"'<>]*@[^\s"'<>]+`, es cuadrático por dos motivos. En `a.a.a.…` reintenta el esquema desde cada `\b` hasta el final. En `x://::::…`, cada `:` es un punto de retroceso desde el que el segundo `[^…]*` vuelve a recorrer el resto. La forma nueva, `_dsn_para`, no usa esa expresión. Se ancla en cada `://` con `str.find` y mira una sola vez a cada lado:
+  - Esquema: la racha de `[A-Za-z0-9+.-]` pegada a la izquierda; empieza en su primera letra ASCII con frontera de palabra. No contiene `:` ni `/`, así que no cruza el `://` anterior, y tampoco pasa de lo ya sustituido.
+  - Credenciales: el tramo `[^\s/@"'<>]*` a la derecha, sin retroceso. Casa si acaba en `@` y contiene `:`. Tampoco cruza el `://` siguiente, porque no admite `/`.
+  - Host: `[^\s"'<>]+` tras la `@`. Solo se recorre si casa, y lo sustituido no se vuelve a mirar.
+
+  Los tramos de dos `://` distintos no se solapan, así que cada carácter se visita un número acotado de veces. Medidas (mejor de 3, en esta máquina), de n a 4n:
+
+  | Entrada | Antes | Ahora |
+  |---|---|---|
+  | `a.` × n (4 → 16 KB) | 0,09 → 0,75 s (×8,3) | — |
+  | `a-` × n | 0,071 → 1,11 s (×15,7) | — |
+  | `x://` + `:` × 2n | 0,36 → 7,9 s (×21,9) | — |
+  | `a.` (32 → 128 KB) | — | `_dsn_para` < 0,1 ms; `redactar_para` 14,6 → 61,9 ms (×4,2) |
+  | `x://:` (32 → 128 KB) | — | `_dsn_para` 0,4 → 1,9 ms; `redactar_para` 20,9 → 99,4 ms (×4,8) |
+  | `a://` (64 → 256 KB) | — | `_dsn_para` 40,6 → 191 ms (×4,7) |
+  | `a://u:p` (112 → 448 KB) | — | `_dsn_para` 48,2 → 236 ms (×4,9) |
+
+  El test de coste lineal tiene 6 entradas que disparan el DSN, entre ellas DSN válidos repetidos, y exige 4n < 8 × n.
+- Ajustes de tests en el GREEN: (1) la sonda `x\\u0070assword=` no la detecta el servidor, porque lee el nombre `x\\u0070assword` → `xpassword`; se sustituye por `x \\u0070assword=`, que sí detecta. (2) A las sondas en estructura ya no se les pide pasar el oráculo en su forma `json.dumps`: el servidor recibe la estructura, no su texto. Esa forma se sigue exigiendo en los casos de M3 y de valores no texto. (3) La ficha del oráculo pasa al sha256 LF: el CRLF de origen no sobrevive a `core.autocrlf`. (4) Ahora el test de deriva normaliza a LF el fichero que escribe.
+- Decisiones que sustituyen a las de T-01: la (3), para `mp_`, `hf_` y `npm_` (ahora por forma), y la (4) (ahora sí se empieza tras `\`, en tiempo lineal).
+
 ### T-02 — Redacción de estructuras y rechazo antes de encolar
 
 - **Descripción**: añadir `redactar_estructura_para(obj, marcador)` que recorre dicts y listas (también `payload.structured`, que el servidor no redacta) y redacta claves con nombre de secreto y valores de cadena; devuelve un objeto nuevo y deja intacto el de entrada. Fija el orden «redactar → serializar una vez → hashear → encolar» con una función auxiliar que usarán T-14 y T-19.
 - **Changelog**: La redacción también cubre los datos estructurados que se envían a un servidor de memoria.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,6h · real —
-- **Tiempo IA (ejec.)**: est. 3,36h · real 0,04h (medido)
+- **Tiempo IA (ejec.)**: est. 3,36h · real 0,04h (medido; el fix1 va en la ventana de T-01, medida una sola vez: 0,40h)
 - **Supervisión**: est. 0,84h (≈25 % IA) · real —
 - **Previsión IA**: 2,22M in / 193k out tok · 19 €
 - **Dependencias**: T-01
@@ -131,8 +171,8 @@ RED: `agent-kits/shared/test_redact_para.py (batería CA-19/CA-29, commit 58ddb2
 - [x] La función no muta la entrada y es determinista: dos llamadas dan bytes idénticos tras serializar con `ensure_ascii=False`.
 - [x] La función auxiliar «preparar envío» devuelve `(cuerpo_bytes, sha256)` calculado sobre el texto ya redactado; un test lo recalcula.
 - [x] Coste lineal: una estructura de 1.000 nodos se redacta en un tiempo acotado (el test de coste lineal existente sigue en verde).
-- [ ] (validación kairos 2026-12-09, B1 y B2; pendiente del fix1) `redactar_estructura_para` aplica el mismo terminador que T-01, y el oráculo `has_sensitive` recorre la estructura resultante entera (valores, nombres de clave y listas, como hace el servidor en `privacy.py:184-201`) sin detectar nada.
-- [ ] (validación kairos 2026-12-09, A11; pendiente del fix1) No redacta, en ninguna posición de la estructura, un hex de 64 (`source.sha256`), un UUID, `curator:operation:<sha256>` ni `custom-agents:<p>/<id>#gN`: `preparar_envio` deja esos valores intactos y el hash no cambia.
+- [x] (validación kairos 2026-12-09, B1 y B2; pendiente del fix1) `redactar_estructura_para` aplica el mismo terminador que T-01, y el oráculo `has_sensitive` recorre la estructura resultante entera (valores, nombres de clave y listas, como hace el servidor en `privacy.py:184-201`) sin detectar nada.
+- [x] (validación kairos 2026-12-09, A11; pendiente del fix1) No redacta, en ninguna posición de la estructura, un hex de 64 (`source.sha256`), un UUID, `curator:operation:<sha256>` ni `custom-agents:<p>/<id>#gN`: `preparar_envio` deja esos valores intactos y el hash no cambia.
 
 **Subtareas**
 - [x] RED: casos anidados y de no mutación
@@ -150,6 +190,18 @@ RED: `agent-kits/shared/test_redact_para.py (batería CA-19/CA-29, commit 58ddb2
 
 
 RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con AssertionError: 14 failed, 4 passed (10 AssertionError + 4 DID NOT RAISE; redactar_estructura_para y preparar_envio eran stubs) · 2026-12-09.
+
+
+RED: `agent-kits/shared/test_redact_para.py -k estructura (fix1, commit aa23156)` falló con AssertionError: estructura con el oraculo entero (texto de las claves, null bajo nombre de secreto en JSON, fuzz de estructuras y preparar_envio) · 2026-12-09.
+
+**Evidencia fix1 (2026-12-09, RED `aa23156` + `ee62ed6`, GREEN `e737854` + `537a32a`)**:
+- `python -m pytest -q agent-kits/shared/test_redact_para.py` → `519 passed in 42.23s` (`-n 2`).
+- `python -m pytest -q agent-kits/shared/test_redact.py tests/test_copias_declaradas.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` → `857 passed in 175.20s`.
+- `python -m pytest -q agent-kits/shared/test_redact_para.py -k "estructura and (oraculo or no_redactar)"` → `9 passed, 510 deselected in 11.56s`.
+- B1 y B2: `has_sensitive` del oráculo entero recorre la salida entera: valores, nombres de clave y listas. Lo hace sobre `redactar_estructura_para` y sobre el cuerpo de `preparar_envio` ya decodificado, con 2.500 estructuras al azar más su forma JSON (semilla 11). Resultado: 0 detecciones. El fuzz de los revisores (`fuzz2.py`, 39.914 estructuras) también da 0. El terminador es el mismo de T-01, porque las cadenas pasan por `_texto_para`.
+- A11: `{"source": {"sha256": <hex64>, "id": <uuid>}, "ops": ["curator:operation:<sha256>", {"ref": "custom-agents:plugin/T-01#g2"}], "nota": <JSON en texto>, <hex64>: <uuid>, "token_ref": …}` sale idéntica. `preparar_envio` da los mismos bytes que `json.dumps(obj, sort_keys=True, …)` y el mismo sha256.
+- M3: corregido. El texto de las claves pasa por `_texto_para`, así que `{"postgres://u:pw@h/db": 1, "Bearer …": 2}` → `{"[REDACTADO]": 1, "[REDACTADO] (2)": 2}`. Si dos claves se redactan igual, la segunda toma el primer `(n)` libre: no se pierde ningún valor. El resultado es idempotente. `{"Password": 0}`, `{"password": False}`, `{"password": []}` y `{"password": {}}` → marcador.
+- I2 (parte estructural): dentro de un texto JSON, `None` bajo un nombre de secreto se tapa. En crudo, `"password":null` es un valor para `_assignments`. En una estructura directa, `None` sigue intacto, como pide `has_sensitive`.
 
 ## Fase 2 — Cliente MCP genérico y servidor falso
 
