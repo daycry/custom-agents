@@ -1,0 +1,8 @@
+{
+  "conflict": "Conflicting event or version",
+  "notFound": "Resource not found",
+  "stores": [
+    {"write": "remember", "read": "event_status", "payload": "event", "recordId": "item_id", "eventId": "event_id"},
+    {"write": "publish_document", "read": "document_status", "payload": "document", "recordId": "document_id"}
+  ]
+}

@@ -79,7 +79,8 @@ def test_arranca_en_loopback_y_libera_puerto_e_hilo():
 
     assert not server.thread.is_alive()
     with pytest.raises(ConnectionRefusedError):
-        socket.create_connection(("127.0.0.1", server.port), timeout=1).close()
+        # Windows puede tardar unos dos segundos en devolver WSAECONNREFUSED.
+        socket.create_connection(("127.0.0.1", server.port), timeout=3).close()
 
 
 def test_initialize_negocia_y_anuncia_tools():

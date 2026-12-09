@@ -280,34 +280,43 @@ La verificación compartida de la pasada RED figura en la evidencia fix2 de T-01
 
 - **Descripción**: servidor HTTP en proceso (stdlib, `127.0.0.1`, puerto efímero) que imita kairos-mcp 0.4.1 lo bastante para todas las `[GWT]`: `initialize`, `tools/list` configurable, `tools/call` con guion de respuestas, registro de peticiones (cabeceras y cuerpos), códigos HTTP sin JSON (413 en HTML, 502/503/504), `Retry-After`, `Deprecation: true`, respuestas grandes, retraso inyectable y la regla de versiones de `remember` y `publish_document`.
 - **Changelog**: Las pruebas del cliente de memoria usan un servidor MCP falso local: nunca tocan la red ni un servidor real.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 7,8h · real —
-- **Tiempo IA (ejec.)**: est. 2,58h · real —
+- **Tiempo IA (ejec.)**: est. 2,58h · real 0,19h (medido en la pasada GREEN)
 - **Supervisión**: est. 0,65h (≈25 % IA) · real —
 - **Previsión IA**: 1,70M in / 148k out tok · 15 €
 - **Dependencias**: ninguna
 - **Tipo**: test
-- **Archivos**: `skills/knowledge-services/scripts/fixtures/mcp_fake_server.py`, `skills/knowledge-services/scripts/test_mcp_fake_server.py`
+- **Archivos**: `skills/knowledge-services/scripts/fixtures/mcp_fake_server.py`, `skills/knowledge-services/scripts/test_mcp_fake_server.py`, `skills/knowledge-services/backends/kairos_assets/mcp-fixture.json`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fake_server.py` → verde (arranca, responde, registra y se apaga sin dejar hilos ni puertos)
   - `python -m pytest -q tests/test_hook_network_egress.py tests/test_retired_backends_absent.py` → verde
 
 **Criterios de aceptación**
-- [ ] Escucha solo en `127.0.0.1` y se apaga en el `teardown` (sin hilos vivos tras el test).
-- [ ] Reproduce: 400/406 sin cabeceras requeridas, 401 sin `Bearer` válido con cuerpo `{"error":{"code":"unauthorized",…}}`, 403 por `Origin`, 421 por `Host`, 413 en HTML, 502/503/504 sin cuerpo, `isError` con texto exacto, `structuredContent`, recorte de 262.144 bytes con marca.
-- [ ] Puede confirmar una escritura **después** de responder con error (para probar entrega incierta).
-- [ ] Ni el nombre del fichero ni su contenido nombran los backends retirados.
-- [ ] (validación kairos 2026-12-09, A1) Reproduce además: 202 sin cuerpo a `notifications/initialized`; 307 a `POST /mcp` sin barra (`Mount('/mcp')`); 404 HTTP para una base mal (`/mcpx` o ruta inexistente); 415 por `Content-Type` (marcado «probable, sin confirmar» en el falso).
+- [x] Escucha solo en `127.0.0.1` y se apaga en el `teardown` (sin hilos vivos tras el test).
+- [x] Reproduce: 400/406 sin cabeceras requeridas, 401 sin `Bearer` válido con cuerpo `{"error":{"code":"unauthorized",…}}`, 403 por `Origin`, 421 por `Host`, 413 en HTML, 502/503/504 sin cuerpo, `isError` con texto exacto, `structuredContent`, recorte de 262.144 bytes con marca.
+- [x] Puede confirmar una escritura **después** de responder con error (para probar entrega incierta).
+- [x] Ni el nombre del fichero ni su contenido nombran los backends retirados.
+- [x] (validación kairos 2026-12-09, A1) Reproduce además: 202 sin cuerpo a `notifications/initialized`; 307 a `POST /mcp` sin barra (`Mount('/mcp')`); 404 HTTP para una base mal (`/mcpx` o ruta inexistente); 415 por `Content-Type` (marcado «probable, sin confirmar» en el falso).
 
 **Subtareas**
-- [ ] RED: test del propio falso (arranque, guion, registro)
-- [ ] GREEN: servidor con guion por herramienta y almacén en memoria de documentos y eventos
+- [x] RED: test del propio falso (arranque, guion, registro)
+- [x] GREEN: servidor con guion por herramienta y almacén en memoria de documentos y eventos
 
 **Notas**: patrón de fixture en proceso: `skills/knowledge-services/scripts/fixtures/adaptador_prueba.py`. El falso es infraestructura de todas las fases: su API (guion, registro, reloj) se fija aquí y no se rehace después.
 
+El perfil `mcp-fixture.json` declara las herramientas y mensajes específicos del adaptador para que el servidor reutilizable mantenga un único flujo de transporte y persistencia de prueba.
+
 
 RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py::test_arranca_en_loopback_y_libera_puerto_e_hilo` falló con AssertionError: el servidor MCP falso debe arrancar en loopback (assert None is not None). Salida de pytest: 26 failed in 3.86s (exit 1) · 2026-12-09.
+
+**Evidencia GREEN (2026-12-09)**
+
+- `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fake_server.py` → `26 passed in 3.48s` (exit 0). La sonda de cierre espera hasta 3 s para recibir `ConnectionRefusedError` en Windows.
+- `python -m pytest -q tests/test_hook_network_egress.py tests/test_retired_backends_absent.py` → `97 passed in 72.46s (0:01:12)` (exit 0).
+- `usage-meter` registró y persistió 0,19 h IA y 5 min de reloj, con cobertura completa de la sesión Codex (ventana `win-a0eadebf99d843619bf3c2fe27e608fa`).
+- El control de alcance contra `1436aaa` señaló 33 archivos y cuatro criterios modificados antes de GREEN. El control contra el commit RED `4feadc8` confirma que los cambios GREEN están en alcance.
 
 ### T-04 — Cliente MCP genérico: transporte, guardarraíl de host, topes y plazos
 
