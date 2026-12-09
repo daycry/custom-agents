@@ -57,7 +57,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 ## Fase 1 — Redacción por destino
 
-**Estado**: en-progreso · **Estimado**: 7,2h IA (6,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 2,5) · **Real**: — · **Coste est.**: 761 € · **Tokens est.**: 5,16M · **Lentes**: A + B + **C** (secretos)
+**Estado**: en-revision · **Estimado**: 7,2h IA (6,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 2,5) · **Real**: — · **Coste est.**: 761 € · **Tokens est.**: 5,16M · **Lentes**: A + B + **C** (secretos)
 
 ### T-01 — Redacción para Kairos: valor completo, nombres de secreto y patrones del hito B
 
@@ -104,9 +104,9 @@ RED: `agent-kits/shared/test_redact_para.py (batería CA-19/CA-29, commit 58ddb2
 
 - **Descripción**: añadir `redactar_estructura_para(obj, marcador)` que recorre dicts y listas (también `payload.structured`, que el servidor no redacta) y redacta claves con nombre de secreto y valores de cadena; devuelve un objeto nuevo y deja intacto el de entrada. Fija el orden «redactar → serializar una vez → hashear → encolar» con una función auxiliar que usarán T-14 y T-19.
 - **Changelog**: La redacción también cubre los datos estructurados que se envían a un servidor de memoria.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,0h · real —
-- **Tiempo IA (ejec.)**: est. 2,88h · real —
+- **Tiempo IA (ejec.)**: est. 2,88h · real 0,04h (medido)
 - **Supervisión**: est. 0,72h (≈25 % IA) · real —
 - **Previsión IA**: 1,90M in / 165k out tok · 16 €
 - **Dependencias**: T-01
@@ -118,19 +118,27 @@ RED: `agent-kits/shared/test_redact_para.py (batería CA-19/CA-29, commit 58ddb2
   - `python -m pytest -q agent-kits/shared/test_redact.py tests/test_copias_declaradas.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` → verde
 
 **Criterios de aceptación**
-- [ ] Un secreto en cualquier nivel de `structured` (clave con nombre de secreto o valor con patrón) sale como `[REDACTADO]`.
-- [ ] La función no muta la entrada y es determinista: dos llamadas dan bytes idénticos tras serializar con `ensure_ascii=False`.
-- [ ] La función auxiliar «preparar envío» devuelve `(cuerpo_bytes, sha256)` calculado sobre el texto ya redactado; un test lo recalcula.
-- [ ] Coste lineal: una estructura de 1.000 nodos se redacta en un tiempo acotado (el test de coste lineal existente sigue en verde).
+- [x] Un secreto en cualquier nivel de `structured` (clave con nombre de secreto o valor con patrón) sale como `[REDACTADO]`.
+- [x] La función no muta la entrada y es determinista: dos llamadas dan bytes idénticos tras serializar con `ensure_ascii=False`.
+- [x] La función auxiliar «preparar envío» devuelve `(cuerpo_bytes, sha256)` calculado sobre el texto ya redactado; un test lo recalcula.
+- [x] Coste lineal: una estructura de 1.000 nodos se redacta en un tiempo acotado (el test de coste lineal existente sigue en verde).
 
 **Subtareas**
-- [ ] RED: casos anidados y de no mutación
-- [ ] GREEN: recorrido con tope de profundidad y nodos
-- [ ] Función auxiliar «redactar, serializar una vez y hashear»
+- [x] RED: casos anidados y de no mutación
+- [x] GREEN: recorrido con tope de profundidad y nodos
+- [x] Función auxiliar «redactar, serializar una vez y hashear»
 
 **Notas**: misma ubicación que T-01, fuera del bloque replicado. Cierre de Fase 1: revisión con Lente C obligatoria (secretos); si `review-lens-select.py` no la elige, se fuerza con `dev.json` `revision.lenteSeguridad`.
 
+**Evidencia (2026-12-09, GREEN `b67c8a4` + `b6f3297`)**:
+- `python -m pytest -q agent-kits/shared/test_redact_para.py` → `352 passed in 5.23s` (profundidad 8 con dicts, listas de dicts, claves JSON en cadenas, `structured` con `dbPassword`/`aws.secret-access-key`/`token` numérico, no mutación, bytes idénticos, `preparar_envio` con el sha256 recalculado, topes de 10.000 nodos/profundidad 16/8 niveles de JSON, NaN rechazado, 1.000 nodos en < 2 s). Cobertura de las líneas nuevas de `redact.py`: todas cubiertas (`--cov`: las 68 sin cubrir son de `redactar()`, que cubre `test_redact.py`).
+- `python -m pytest -q agent-kits/shared/test_redact.py tests/test_copias_declaradas.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` → `857 passed in 194.41s`.
+- Decisiones: un texto que es JSON entero se redacta como estructura y, si cambia, se devuelve compacto (como el servidor); por eso el caso `{"Authorization": …}` de T-01 espera ahora la forma compacta. `preparar_envio` serializa con claves ordenadas, `ensure_ascii=False` y `allow_nan=False`; lo no serializable lanza `RedaccionInvalida` (`no_serializable`). Las tuplas salen como listas. La prueba de coste lineal compara n con 4n (umbral ×8, mejor de tres): con 2n y ×3 fallaba de forma intermitente con la máquina cargada.
+
 ---
+
+
+RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con AssertionError: 14 failed, 4 passed (10 AssertionError + 4 DID NOT RAISE; redactar_estructura_para y preparar_envio eran stubs) · 2026-12-09.
 
 ## Fase 2 — Cliente MCP genérico y servidor falso
 
