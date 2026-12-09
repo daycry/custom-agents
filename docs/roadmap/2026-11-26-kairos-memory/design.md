@@ -6,7 +6,7 @@ creado: "2026-11-26"
 actualizado: "2026-11-26"
 spec: spec.md                 # enlace hacia atrás (misma carpeta)
 evaluacion: "evaluation.md"
-plan: pendiente               # improvement-plan.md cuando el planner lo cree
+plan: improvement-plan.md     # creado por planner el 2026-12-09
 adr: "docs/knowledge/candidates/pending/2026-11-26-kairos-memory-motor-de-entrega.md"  # propuesta; sha256 1c811f6db71b5f5a053e867426d7dd75510f4638d7a7a6e0955e83af5828ac9f (handoff a knowledge-curator)
 opcion_elegida: "O2"          # variante del usuario: O2 + motor de entrega reutilizable (2026-11-26)
 generacion:                   # suma de tres ventanas (win-391a0d47…, win-70328992…, win-47652e66…)
@@ -26,7 +26,7 @@ generacion:                   # suma de tres ventanas (win-391a0d47…, win-7032
 
 # Diseño — Kairos como memoria opcional de los agentes
 
-> **Spec:** [`spec.md`](spec.md) (`aprobada`, 29 criterios) · **Evaluación:** [`evaluation.md`](evaluation.md) (`completado`, go del usuario 2026-11-26) · **Plan:** pendiente · **ADR:** [propuesta en curación](../../knowledge/candidates/pending/2026-11-26-kairos-memory-motor-de-entrega.md)
+> **Spec:** [`spec.md`](spec.md) (`aprobada`, 29 criterios) · **Evaluación:** [`evaluation.md`](evaluation.md) (`completado`, go del usuario 2026-11-26) · **Plan:** [`improvement-plan.md`](improvement-plan.md) · **ADR:** [propuesta en curación](../../knowledge/candidates/pending/2026-11-26-kairos-memory-motor-de-entrega.md)
 
 | | |
 |---|---|

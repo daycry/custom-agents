@@ -26,7 +26,7 @@ generacion:
 | **Prioridad global** | Alta |
 | **Solicitante** | Usuario (dueño del plugin), con la sesión «kairos» como validadora del contrato |
 | **Spec** | [`spec.md`](spec.md) (estado `aprobada`, 29 criterios) |
-| **Plan** | pendiente (handoff a planner) |
+| **Plan** | [`improvement-plan.md`](improvement-plan.md) (`borrador`, 2026-12-09; ledger [`tasks.md`](tasks.md)) |
 | **Características evaluadas** | 8 |
 
 ---
