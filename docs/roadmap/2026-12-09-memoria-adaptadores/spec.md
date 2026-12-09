@@ -303,6 +303,7 @@ Los `[GWT]` se prueban contra servidores falsos locales, salvo que digan «integ
 3. Las dos integraciones son opcionales, apagadas hasta `/setup`, multi-runtime, con hooks sin red y tests sin red real. **Confirmado.**
 4. Spec **aprobada** por el usuario (2026-12-09).
 5. **P-01 resuelta (usuario, 2026-12-09):** el adaptador de Kwipu se integra con el upstream público `benmaster82/Kwipu` (HEAD `9fee13a`), no con el despliegue local borrado (`kwipu-euipo-bridge` y `knowledge-services.json` quedan fuera). La prueba real se hace levantando ese upstream cuando el usuario lo decida.
+6. **P-11 resuelta (usuario, 2026-12-09: «sí»):** con el worker de claude-mem en loopback, cada guardado envía `cwd` (la raíz del checkout) para que claude-mem aplique sus exclusiones por carpeta. Nunca se envía a un claude-mem remoto. E-03 queda autorizada en esos términos.
 
 ## Preguntas abiertas
 
@@ -358,7 +359,7 @@ Los `[GWT]` se prueban contra servidores falsos locales, salvo que digan «integ
 | E-09 | — | Corregida la descripción del MCP de claude-mem (también Streamable HTTP loopback, más de cuatro herramientas); no cambia la decisión de usar el worker | Decisiones (transporte), Supuestos |
 | E-10 | — | Servidor falso ampliado: deduplicación por contenido, exclusión con 200, proyecto por defecto, códigos de `DELETE`, 413, reinicio, concurrencia y corte tras commit | Pruebas |
 
-**Requiere OK del usuario.** E-03 envía a claude-mem la **ruta absoluta del checkout** (`cwd`) en cada guardado en loopback. Es un dato nuevo que sale del plugin hacia un tercero, aunque sea local; sin él, el worker no aplica las exclusiones del usuario a nuestras notas. Queda como **P-11**: hasta el OK, la parte de escritura no se implementa con `cwd`.
+**OK del usuario recibido (2026-12-09, solo en loopback).** E-03 envía a claude-mem la **ruta absoluta del checkout** (`cwd`) en cada guardado en loopback. Es un dato nuevo que sale del plugin hacia un tercero, aunque sea local; sin él, el worker no aplica las exclusiones del usuario a nuestras notas. Queda como **P-11**: hasta el OK, la parte de escritura no se implementa con `cwd`.
 
 **Re-evaluar el esfuerzo.** C-01 y C-02 de `evaluation.md` crecen: identidad y conciliación, matriz de `DELETE`, revocación persistente entre alta y borrado, lectura JSON por lotes con filtros, sugerencias de `/setup` y filas nuevas de `/doctor`, y un falso bastante más rico (CA-26 a CA-29 nuevos). La evaluación debe revisarse antes del plan. Ya no hace falta la lectura de `deleteSyncedContent` presupuestada en C-02.
 
