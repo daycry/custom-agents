@@ -4,6 +4,7 @@ import json
 from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import partial
 from http.client import HTTPMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,7 +18,7 @@ _LOOPBACK = "127.0.0.1"
 _LIMIT = 262_144
 _DRAIN_LIMIT = 1024 * 1024
 _DRAIN_TIMEOUT = 1.0
-_TRUNCATION = "\n[Output shortened at the UTF-8 byte budget; narrow the selection to retrieve more.]"
+_TRUNCATION = "\n[Output truncated.]"
 _MCP_MEDIA_TYPES = {"application/json", "text/event-stream"}
 
 
@@ -25,17 +26,31 @@ def _json_bytes(value, *, indent=None):
     return json.dumps(value, ensure_ascii=False, indent=indent).encode("utf-8")
 
 
-def _tool_result(value, *, is_error=False):
+def _tool_result(value, *, truncation_marker, is_error=False):
     text = value if isinstance(value, str) else _json_bytes(value, indent=2).decode("utf-8")
     encoded = text.encode("utf-8")
     truncated = len(encoded) > _LIMIT
     if truncated:
-        budget = _LIMIT - len(_TRUNCATION.encode("utf-8"))
-        text = encoded[:budget].decode("utf-8", errors="ignore") + _TRUNCATION
+        budget = _LIMIT - len(truncation_marker.encode("utf-8"))
+        text = encoded[:budget].decode("utf-8", errors="ignore") + truncation_marker
     result = {"content": [{"type": "text", "text": text}], "isError": is_error}
     if isinstance(value, dict) and not truncated and not is_error:
         result["structuredContent"] = value
     return result
+
+
+def _render_response(template, values):
+    """Resuelve referencias del perfil como $record.version y $query.id."""
+    if isinstance(template, dict):
+        return {key: _render_response(value, values) for key, value in template.items()}
+    if isinstance(template, list):
+        return [_render_response(value, values) for value in template]
+    if isinstance(template, str) and template.startswith("$"):
+        value = values
+        for field in template[1:].split("."):
+            value = value.get(field) if isinstance(value, dict) else None
+        return value
+    return template
 
 
 @dataclass(frozen=True)
@@ -48,12 +63,14 @@ class RecordedRequest:
 class _VersionedStore:
     """Un almacén por pareja de herramientas definida en el perfil de prueba."""
 
-    def __init__(self, schema, profile):
+    def __init__(self, schema, profile, tool_result):
         self.payload_field = schema["payload"]
         self.record_field = schema["recordId"]
         self.event_field = schema.get("eventId")
         self.conflict = profile["conflict"]
         self.not_found = profile["notFound"]
+        self.responses = schema["responses"]
+        self.tool_result = tool_result
         self.records = {}
         self.events = {}
 
@@ -61,7 +78,7 @@ class _VersionedStore:
         if self.payload_field in args:
             payload = args[self.payload_field]
             if not isinstance(payload, dict):
-                return _tool_result(f"Input validation error: {name}", is_error=True)
+                return self.tool_result(f"Input validation error: {name}", is_error=True)
             args = {**payload, "project_id": args.get("project_id", payload.get("project_id"))}
         project = args.get("project_id")
         record = args.get(self.record_field)
@@ -69,54 +86,40 @@ class _VersionedStore:
         version = args.get("version")
         if (not isinstance(project, str) or not isinstance(record, str)
                 or (self.event_field and not isinstance(event, str)) or type(version) is not int):
-            return _tool_result(f"Input validation error: {name}", is_error=True)
+            return self.tool_result(f"Input validation error: {name}", is_error=True)
 
         key = (project, record)
         previous = self.events.get(event) if self.event_field else self.records.get(key)
         if previous == args:
-            return _tool_result(self._receipt(previous))
+            return self.tool_result(self._receipt(previous))
         current_version = self.records.get(key, {}).get("version", 0)
         if (self.event_field and previous is not None) or version != current_version + 1:
-            return _tool_result(f"Error executing tool {name}: {self.conflict}", is_error=True)
+            return self.tool_result(f"Error executing tool {name}: {self.conflict}", is_error=True)
 
         self.records[key] = args
         if self.event_field:
             self.events[event] = args
-        return _tool_result(self._receipt(args))
+        return self.tool_result(self._receipt(args))
 
     def _receipt(self, args):
-        return {
-            "event_id": args[self.event_field or self.record_field],
-            "item_id": args[self.record_field],
-            "version": args["version"],
-            "status": "accepted",
-            "jobs": [],
-        }
+        return _render_response(self.responses["receipt"], {"record": args})
 
     def read(self, name, args):
         project = args.get("project_id")
         field = self.event_field or self.record_field
         identity = args.get(field)
         if not isinstance(project, str) or not isinstance(identity, str):
-            return _tool_result(f"Input validation error: {name}", is_error=True)
+            return self.tool_result(f"Input validation error: {name}", is_error=True)
         if self.event_field:
             record = self.events.get(identity)
-            if record and record["project_id"] == project:
-                return _tool_result({"receipt": self._receipt(record), "jobs": [], "complete": True})
-            return _tool_result({"found": False, field: identity, "project_id": project})
-
-        record = self.records.get((project, identity))
-        if record:
-            source = record.get("source", {})
-            return _tool_result({
-                "project_id": project,
-                field: identity,
-                "version": record["version"],
-                "source_sha256": source.get("sha256") if isinstance(source, dict) else None,
-                "deleted": False,
-                "jobs": [],
-            })
-        return _tool_result(f"Error executing tool {name}: {self.not_found}", is_error=True)
+        else:
+            record = self.records.get((project, identity))
+        if record and record["project_id"] == project:
+            values = {"record": record, "query": args, "receipt": self._receipt(record)}
+            return self.tool_result(_render_response(self.responses["present"], values))
+        if "absent" in self.responses:
+            return self.tool_result(_render_response(self.responses["absent"], {"query": args}))
+        return self.tool_result(f"Error executing tool {name}: {self.not_found}", is_error=True)
 
 
 class _FixtureServer(ThreadingHTTPServer):
@@ -133,8 +136,12 @@ class _FixtureServer(ThreadingHTTPServer):
         self._pending = 0
         self.writes = {}
         self.reads = {}
+        marker = profile.get("truncationMarker", _TRUNCATION)
+        if len(marker.encode("utf-8")) > _LIMIT:
+            raise ValueError("La marca de recorte supera el presupuesto de bytes")
+        self.format_tool_result = partial(_tool_result, truncation_marker=marker)
         for schema in profile["stores"]:
-            store = _VersionedStore(schema, profile)
+            store = _VersionedStore(schema, profile, self.format_tool_result)
             self.writes[schema["write"]] = store.write
             self.reads[schema["read"]] = store.read
         for name, actions in self.script.items():
@@ -169,7 +176,7 @@ class _FixtureServer(ThreadingHTTPServer):
             handler = self.writes.get(name) or self.reads.get(name)
             if handler:
                 return handler(name, args)
-            return _tool_result(f"Error executing tool {name}: Unknown tool: {name}", is_error=True)
+            return self.format_tool_result(f"Error executing tool {name}: Unknown tool: {name}", is_error=True)
 
     def confirm_after_response(self, name, args, delay):
         try:
@@ -218,12 +225,6 @@ class _Handler(BaseHTTPRequestHandler):
         self._respond(200, _json_bytes(payload), headers, content_type="application/json")
 
     def _check_transport(self):
-        host = self.headers.get("Host", "").lower()
-        allowed = (_LOOPBACK, "localhost", f"{_LOOPBACK}:{self.server.port}", f"localhost:{self.server.port}")
-        if host not in allowed:
-            return 421
-        if "Origin" in self.headers:
-            return 403
         path = self.path.partition("?")[0]
         if path == "/mcp":
             return 307
@@ -231,9 +232,15 @@ class _Handler(BaseHTTPRequestHandler):
             return 404
         if self.headers.get("Authorization") != self.server.bearer:
             return 401
-        if "Content-Type" not in self.headers:
+        # La guarda del SDK comprueba el prefijo del tipo antes de Host y Origin.
+        if not self.headers.get("Content-Type", "").lower().startswith("application/json"):
             return 400
-        # 415 por Content-Type es probable, pendiente de confirmación.
+        host = self.headers.get("Host", "").lower()
+        allowed = (_LOOPBACK, "localhost", f"{_LOOPBACK}:{self.server.port}", f"localhost:{self.server.port}")
+        if host not in allowed:
+            return 421
+        if "Origin" in self.headers:
+            return 403
         if self.headers.get_content_type() != "application/json":
             return 415
         accepted = {value.partition(";")[0].strip().lower() for value in self.headers.get("Accept", "").split(",")}
@@ -362,9 +369,9 @@ class _Handler(BaseHTTPRequestHandler):
             self._respond(action["status"], body, headers)
             return
         if "error" in action:
-            result = _tool_result(action["error"], is_error=True)
+            result = self.server.format_tool_result(action["error"], is_error=True)
         elif "result" in action:
-            result = _tool_result(action["result"])
+            result = self.server.format_tool_result(action["result"])
         else:
             result = self.server.tool_result(name, args)
         self._rpc_response(message, result=result, headers=headers)
@@ -378,11 +385,17 @@ def mcp_fake_server(*, bearer, tools=(), script=None, sleep=default_sleep, profi
     fijar un resultado, un error literal o un estado HTTP con cuerpo opcional.
     También admite cabeceras, retraso y confirmación de escritura tras responder.
     El perfil del adaptador asigna los nombres de herramientas al almacén de prueba.
+    Sin perfil explícito se usa el único disponible o el marcado como default.
+    Si no hay ninguno con prioridad, el servidor arranca sin almacenes.
     """
     if profile is None:
         assets = Path(__file__).resolve().parents[2] / "backends"
-        (default_profile,) = assets.glob("*/mcp-fixture.json")
-        profile = json.loads(default_profile.read_text(encoding="utf-8"))
+        profiles = [json.loads(path.read_text(encoding="utf-8")) for path in assets.glob("*/mcp-fixture.json")]
+        defaults = [candidate for candidate in profiles if candidate.get("default")]
+        if len(defaults) > 1:
+            raise ValueError("Hay más de un perfil MCP predeterminado")
+        candidates = defaults or profiles
+        profile = candidates[0] if len(candidates) == 1 else {"stores": []}
     with _FixtureServer(bearer, tools, script, sleep, profile) as server:
         server.thread.start()
         try:

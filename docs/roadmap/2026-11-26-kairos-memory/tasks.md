@@ -274,15 +274,15 @@ La verificación compartida de la pasada RED figura en la evidencia fix2 de T-01
 
 ## Fase 2 — Cliente MCP genérico y servidor falso
 
-**Estado**: en-progreso · **Estimado**: 10,2h IA (8,5h base: implementación 3,6 · revisión 3 intentos 1,5 · corrección 3,4) · **Real**: — · **Coste est.**: 1.558 € · **Tokens est.**: 7,31M · **Lentes**: A + B + **C** (red)
+**Estado**: en-revision · **Estimado**: 10,2h IA (8,5h base: implementación 3,6 · revisión 3 intentos 1,5 · corrección 3,4) · **Real**: — · **Coste est.**: 1.558 € · **Tokens est.**: 7,31M · **Lentes**: A + B + **C** (red)
 
 ### T-03 — Servidor MCP falso local para las pruebas
 
 - **Descripción**: servidor HTTP en proceso (stdlib, `127.0.0.1`, puerto efímero) que imita kairos-mcp 0.4.1 lo bastante para todas las `[GWT]`: `initialize`, `tools/list` configurable, `tools/call` con guion de respuestas, registro de peticiones (cabeceras y cuerpos), códigos HTTP sin JSON (413 en HTML, 502/503/504), `Retry-After`, `Deprecation: true`, respuestas grandes, retraso inyectable y la regla de versiones de `remember` y `publish_document`.
 - **Changelog**: Las pruebas del cliente de memoria usan un servidor MCP falso local: nunca tocan la red ni un servidor real.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 7,8h · real —
-- **Tiempo IA (ejec.)**: est. 2,58h · real 0,19h (medido en la pasada GREEN)
+- **Tiempo IA (ejec.)**: est. 2,58h · real 0,26h (0,19h en GREEN inicial y 0,07h en la ventana compartida del fix1 de T-03 a T-05)
 - **Supervisión**: est. 0,65h (≈25 % IA) · real —
 - **Previsión IA**: 1,70M in / 148k out tok · 15 €
 - **Dependencias**: ninguna
@@ -328,11 +328,19 @@ RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py::test_arranca_en
 
 RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py (fix1, m2–m4)` falló con 11 AssertionError: arranque con dos perfiles (too many values to unpack), recibo/lectura/ausencia y marca de recorte ajenos al perfil, y precedencia HTTP (421/403 antes de 307/404/401 y 415/421 en vez de 400). Pytest: 11 failed, 31 passed in 4.06s (exit 1). El 400 para text/plain se verificó en el código del SDK mcp 1.27.1, transport_security.py:92-112; orden exterior en repo knowledge-graphs, mcp/kairos_mcp/app.py:65-66 y auth.py:63-66 · 2026-12-09.
 
+**Evidencia GREEN fix1 (2026-12-09)**
+
+- m2–m4 ✓ El perfil declara los recibos, los resultados de consulta y la marca de recorte. Si hay varios perfiles, el falso usa el declarado por defecto o arranca sin almacenes cuando ninguno está marcado. Comprueba el tamaño, la ruta, la credencial y después las cabeceras del SDK.
+- `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fake_server.py` → `42 passed in 4.09s` (exit 0).
+- `python -m pytest -q tests/test_retired_backends_absent.py` → `6 passed in 8.55s` (exit 0). `python -m pytest -q tests/test_hook_network_egress.py` → `91 passed in 69.27s` (exit 0).
+- Ventana compartida de T-03 a T-05. Las 17 regresiones del fix1 pasaron y el lote de cinco módulos MCP devolvió `144 passed in 10.09s`. `usage-meter` persistió 0,07h IA y 5 min de reloj, con cobertura completa de la sesión Codex (`win-eb1af483545044a19827a9038090bb2f`).
+- Interop al día (84 ficheros). `lint_plugin` → 0 errores y 16 avisos previos. Conservación de contenido y estimación de tokens → `58 passed in 28.45s`. El alcance contra el RED `55e4625` pasó. La base histórica `1436aaa` sigue señalando 33 ficheros y cuatro criterios anteriores al fix1.
+
 ### T-04 — Cliente MCP genérico: transporte, guardarraíl de host, topes y plazos
 
 - **Descripción**: `agent-kits/shared/mcp-client.py` (stdlib) con `initialize`, `tools/list` y `tools/call` contra exactamente `<base>/mcp/`, con `Authorization: Bearer`, `Content-Type: application/json`, `Accept: application/json, text/event-stream`, sin `Origin` y sin sobrescribir `Host`. Guardarraíl: solo hosts locales/privados salvo `allow_remote` (`https`, sin IMDS ni enlace local), sin redirecciones y sin proxy del entorno. Tope de cuerpo de 262.144 bytes sobre el cuerpo HTTP completo serializado una vez; tope de respuesta de 1 MiB; plazos separados de lectura (5 s) y escritura (40 s, siempre < 45 s); reloj inyectable. No sabe nada de Kairos.
 - **Changelog**: Nuevo cliente MCP genérico sin dependencias para hablar con servidores de memoria por HTTP, con host local por defecto.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 11,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,9h · real 0,10h (medición parcial de RED)
 - **Supervisión**: est. 0,97h (≈25 % IA) · real —
@@ -381,11 +389,23 @@ En RED también pasaron las 91 pruebas de `tests/test_hook_network_egress.py`.
 
 RED: `agent-kits/shared/test_mcp_client.py y tests/test_retired_backends_absent.py (fix1, I1–I2)` falló con 5 AssertionError: I1 señala test_nucleo_sin_backend_concreto.py por sus literales retirados; I2 devuelve fallo para cierre y cuerpo truncado tras enviar (esperado incierto) y para timeout y rechazo al conectar (esperado transitorio). Lote con test_mcp_client_http.py y R-ADAPT: 5 failed, 44 passed in 7.34s (exit 1) · 2026-12-09.
 
+**Evidencia GREEN fix1 (2026-12-09)**
+
+- I1–I2 ✓ R-ADAPT vigila el backend activo y sus herramientas. El control de retirados pasó con 6 pruebas. El cierre y el cuerpo truncado devuelven `incierto` tras empezar una escritura. El rechazo y el timeout de conexión devuelven `transitorio` antes del envío.
+- `python -m pytest -q agent-kits/shared/test_mcp_client.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → `30 passed in 1.43s` (exit 0).
+- `python -m pytest -q agent-kits/shared/test_mcp_client_http.py` → `13 passed in 0.82s` (exit 0). `python -m pytest -q tests/test_hook_network_egress.py` → `91 passed in 69.27s` (exit 0).
+- El tiempo IA del fix1 se contabilizó en la ventana compartida de T-03.
+- Ajuste de I1 (GREEN): R-ADAPT deriva los nombres prohibidos de los módulos de adaptador y de las carpetas `_assets` de `backends/`. Excluye los módulos privados y los de prueba e incluye las variantes del tipo con guion y guion bajo. Un árbol temporal cubre el descubrimiento de un adaptador nuevo y de recursos sin módulo, además de las exclusiones.
+- `python -m pytest -q skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → `2 passed in 1.46s`; `python -m pytest -q tests/test_retired_backends_absent.py` → `6 passed in 8.22s` (ambos exit 0).
+- `python -m pytest -q agent-kits/shared/test_mcp_client.py agent-kits/shared/test_mcp_client_http.py agent-kits/shared/test_mcp_client_errores.py` → `101 passed in 7.77s`; `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fake_server.py` → `42 passed in 4.65s` (ambos exit 0).
+- `python -m pytest -q tests/test_hook_network_egress.py` → `91 passed in 53.13s` (exit 0). Interop al día y `lint_plugin` con 0 errores y 16 avisos previos. La comprobación de alcance con base `1436aaa` incluye los dos archivos del ajuste y sigue marcando archivos y criterios previos.
+- `usage-meter` registró 0,02 h IA y 2 min de reloj para este ajuste, con cobertura completa de la sesión Codex (`win-4a999c19b132477ebd09740345c4ea78`).
+
 ### T-05 — Clasificación de errores: HTTP por código, herramienta por regex anclada
 
 - **Descripción**: el cliente clasifica los errores HTTP por código de estado (nunca por el cuerpo) y los `isError` con una tabla de reglas que le pasa quien lo usa (`re.fullmatch` sobre el mensaje entero, sin `$`). Extrae `retry_after` del texto y `Retry-After` de un 429 de proxy, lo acota a 1 s..24 h y avisa de `Deprecation: true`. El 401 es **terminal** (credencial rechazada): nunca se reintenta.
 - **Changelog**: El cliente de memoria distingue clave rechazada, límites de tasa y caídas del servidor, y nunca confunde un error con un éxito.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 10,8h · real —
 - **Tiempo IA (ejec.)**: est. 3,72h · real 0,05h
 - **Supervisión**: est. 0,93h (≈25 % IA) · real —
@@ -428,6 +448,12 @@ RED: `agent-kits/shared/test_mcp_client_errores.py` falló con AssertionError: e
 - `usage-meter` persistió 0,05 h IA y 3 min de reloj, con cobertura completa de la ventana Codex `win-faadb11f84ce42f7b6460bd0ba9d12c1`.
 
 RED: `agent-kits/shared/test_mcp_client_errores.py::test_fix1_acota_el_trabajo_de_la_regla_tolerante (fix1, m1)` falló con AssertionError: el espía de fullmatch de la regla tolerante de T-06 recibió longitudes de 16417, 65569, 131105, 16454 y 89 caracteres (tope de la prueba: 8192). El control corto devolvió transitorio y retry_after=17. Pytest del módulo: 1 failed, 58 passed in 3.52s (exit 1) · 2026-12-09.
+
+**Evidencia GREEN fix1 (2026-12-09)**
+
+- m1 ✓ `re.fullmatch` recibe el texto completo hasta 8.192 caracteres. Si el mensaje supera el límite, conserva la clasificación `fallo` sin ejecutar las reglas.
+- `python -m pytest -q agent-kits/shared/test_mcp_client_errores.py` → `59 passed in 3.66s` (exit 0). `python -m pytest -q agent-kits/shared/test_mcp_client.py` → `29 passed in 1.65s` (exit 0).
+- El tiempo IA del fix1 se contabilizó en la ventana compartida de T-03.
 
 ---
 

@@ -6,6 +6,7 @@ import ipaddress
 import json
 import re
 import socket
+import ssl
 import urllib.request
 from concurrent.futures import Future
 from datetime import datetime, timezone
@@ -20,6 +21,7 @@ from urllib.parse import urlsplit
 
 _REQUEST_LIMIT = 262_144
 _RESPONSE_LIMIT = 2 * 1024 * 1024
+_TOOL_ERROR_MATCH_LIMIT = 8 * 1024
 _LOCAL_NETWORKS = tuple(map(ipaddress.ip_network, (
     "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7",
 )))
@@ -133,8 +135,13 @@ def _resolve(parts, allow_remote, deadline):
 class _Deadline:
     def __init__(self, clock, write):
         self.clock = clock
+        self.write = write
         self.end = clock() + (40 if write else 5)
         self.send_started = False
+
+    @property
+    def interruption_status(self):
+        return "incierto" if self.write and self.send_started else "transitorio"
 
     def remaining(self):
         remaining = self.end - self.clock()
@@ -246,7 +253,8 @@ def http_request(url, *, method, body=None, headers=None, allow_remote=False, wr
     require allow_remote=True and HTTPS. Redirects and environment proxies are
     disabled. A rejected request or unreadable response returns an error code
     without a body, retaining the HTTP status and headers if received. The
-    response byte limit is 2 MiB.
+    response byte limit is 2 MiB. Transport interruptions are transient until
+    a write starts, at which point they signal uncertain delivery.
     """
     deadline = _Deadline(monotonic if clock is None else clock, write)
     if body is not None and not isinstance(body, bytes):
@@ -263,11 +271,11 @@ def http_request(url, *, method, body=None, headers=None, allow_remote=False, wr
     try:
         addresses = _resolve(_url_parts(url), allow_remote, deadline)
     except TimeoutError:
-        return _failure("timeout")
+        return _failure("timeout", "transitorio")
     except (ValueError, socket.gaierror):
         return _failure("destination_rejected")
     except OSError:
-        return _failure("transport_error")
+        return _failure("transport_error", "transitorio")
 
     # Install only the HTTP(S) transport. No proxy or redirect handlers are registered.
     opener = urllib.request.OpenerDirector()
@@ -287,14 +295,14 @@ def http_request(url, *, method, body=None, headers=None, allow_remote=False, wr
             if len(data) > _RESPONSE_LIMIT:
                 return {**_failure("response_too_large"), **received}
             if response.length:
-                return {**_failure("invalid_response"), **received}
+                return {**_failure("invalid_response", deadline.interruption_status), **received}
             return {"status": response.status, "headers": response.headers, "body": data}
     except (OSError, http.client.HTTPException, ValueError) as error:
         cause = error.reason if isinstance(error, URLError) else error
-        if isinstance(cause, TimeoutError):
-            status = "incierto" if write and deadline.send_started else "fallo"
-            return {**_failure("timeout", status), **received}
-        return {**_failure("transport_error"), **received}
+        if isinstance(cause, (ValueError, ssl.SSLCertVerificationError)):
+            return {**_failure("transport_error"), **received}
+        code = "timeout" if isinstance(cause, TimeoutError) else "transport_error"
+        return {**_failure(code, deadline.interruption_status), **received}
 
 
 def _without_bearer(value, bearer):
@@ -466,6 +474,9 @@ class McpClient:
             return outcome
         text = block["text"]
         outcome["message"] = _without_bearer(text, self._bearer) if self._bearer else text
+        # Skip oversized messages so a prefix can never match as a complete error.
+        if len(text) > _TOOL_ERROR_MATCH_LIMIT:
+            return outcome
         for rule in self.error_rules:
             match = re.fullmatch(rule["pattern"], text)
             if match:
