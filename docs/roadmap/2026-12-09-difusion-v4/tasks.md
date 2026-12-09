@@ -56,6 +56,8 @@ test-plan: n/a (sin UI)   # README, workflow de release y un generador de SVG co
 - [ ] Sin `NPM_TOKEN`, se emite un aviso y la release de GitHub sigue.
 - [ ] La copia `.MANUAL-COPY` y la del workflow coinciden (`test_ci_manual_copy`).
 
+RED: `tests/test_release_npm_step.py` falló con 5 failed, 16 passed in 2.27s (exit 1). AssertionError: release.yml has no npm publish step. release.py --check: exit 0, versiones 4.0.0 y CHANGELOG EN/ES coherentes · 2026-12-09.
+
 ### T-02 — README que explica el valor en el primer pantallazo (EN y ES)
 
 - **Descripción**: rehacer el inicio de `README.md` y su espejo `README.es.md`:
@@ -81,6 +83,8 @@ test-plan: n/a (sin UI)   # README, workflow de release y un generador de SVG co
 - [ ] EN y ES cuentan lo mismo y están en espejo.
 - [ ] Ninguna cifra sin fuente; las de tamaño se presentan como tamaño, no como ahorro.
 
+RED: `tests/test_readme_claims.py` falló con 8 failed, 4 passed in 1.01s (exit 1). AssertionError en ambos README por TODO(gif), demo ausente, evidencia sin explicar y comando de instalación ausente en las primeras 40 líneas. lint_plugin: 0 errores, 16 avisos · 2026-12-09.
+
 ### T-03 — Demo animada del flujo, reproducible y sin herramientas externas
 
 - **Descripción**: un generador sin dependencias, `scripts/demo/render_terminal_svg.py`, convierte un guion de sesión en un **SVG animado de terminal** que GitHub reproduce en el README. El guion son comandos y salidas reales capturadas de una ejecución del plugin sobre una fixture de demo. El generador es determinista: la misma entrada da los mismos bytes.
@@ -103,3 +107,5 @@ test-plan: n/a (sin UI)   # README, workflow de release y un generador de SVG co
 - [ ] Regenerarlo da los mismos bytes.
 - [ ] Las salidas mostradas salen de una captura real o están marcadas como ilustrativas.
 - [ ] No contiene datos personales, rutas absolutas ni secretos.
+
+RED: `tests/test_demo_svg.py` falló con 7 failed in 1.29s (exit 1). AssertionError: Missing demo artifact: docs/demo/demo.svg (3) y Missing render CLI: scripts/demo/render_terminal_svg.py (4) · 2026-12-09.
