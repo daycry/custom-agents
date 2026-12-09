@@ -21,6 +21,8 @@ antes de sustituirlos.
 `agent-kits/shared/`). Desde plugin-audit-2 T-26 no lleva copia: si viaja sin este fichero, redacta
 el texto entero y lo avisa (fail-closed).
 """
+import collections
+import math
 import re
 import sys
 
@@ -406,13 +408,230 @@ def anonimizar(texto, raiz, home, usuario):
 
 
 # ---- redactar_para (kairos-memory T-01) — FUERA del bloque replicado: solo vive aquí ---------------
+# Redacción POR DESTINO: lo que se envía a un servidor externo (memoria, documentación) se redacta con el
+# marcador que ESE servidor acepta como valor seguro, sustituyendo el valor COMPLETO, esquema incluido
+# (`Authorization: [REDACTADO]`, nunca `Bearer [REDACTADO]`). Es más agresiva que `redactar()` a
+# propósito: replica las reglas de detección del servidor de memoria (repo knowledge-graphs,
+# `server/memory_platform/privacy.py:15-59`, 2026-12-09) y añade los patrones de su hito B. Si el servidor
+# redactara algo que el cliente dejó pasar, el contenido cambiaría DESPUÉS de hashearlo y la escritura
+# idempotente chocaría. Ante la duda, tapa de más; lo que no se puede redactar sin riesgo (comilla sin
+# cerrar, bloque privado o PEM incompleto) lanza `RedaccionInvalida`: nunca devuelve texto parcial.
+# `redactar()`, `REDACTADO` y lo que lee `journal.py` no cambian (ADR-016).
 class RedaccionInvalida(ValueError):
-    """El texto no se puede redactar sin riesgo; `codigo` dice por qué."""
+    """El texto no se puede redactar sin riesgo; `codigo` dice por qué (no se envía ni se encola)."""
 
     def __init__(self, codigo, mensaje):
         super().__init__(mensaje)
         self.codigo = codigo
 
 
+# Nombres de secreto: los del servidor (privacy.py:25) más `*_key` y `*_pass` del hito B. Se comparan tras
+# normalizar camelCase y `.`/`-` a `_` (privacy.py:29-31), así `dbPassword` o `aws.secret-access-key` casan.
+_NOMBRE_SECRETO_RE = re.compile(
+    r"(?:^|_)(?:password|passwd|pwd|passphrase|secret|token|credentials?|api_?key|access_?key(?:_id)?"
+    r"|secret_access_key|access_token|client_secret|private_key|connection_string|authorization|cookie|dsn)$"
+    r"|^pgpassword$|_(?:key|pass)$", re.I)
+# `*_key` que nunca guardan un secreto: sin esta lista, `idempotency_key` o `primary_key` se taparían.
+_NOMBRES_NO_SECRETOS = frozenset((
+    "primary_key", "foreign_key", "unique_key", "natural_key", "composite_key", "sort_key", "partition_key",
+    "range_key", "hash_key", "row_key", "shard_key", "routing_key", "cache_key", "idempotency_key",
+    "dedupe_key", "lookup_key", "group_key", "order_key", "object_key", "public_key", "first_pass"))
+_ESCAPE_UNICODE_RE = re.compile(r"\\+u([0-9a-fA-F]{4})")
+_CAMEL_RE = re.compile(r"([a-z0-9])([A-Z])")
+# Nombre delante de `:`/`=`, con comillas (también escapadas, JSON dentro de una cadena): privacy.py:26.
+# Única diferencia: tampoco empieza tras `\`. Casa lo mismo (la coincidencia empieza en la primera barra
+# de la racha) y evita el coste cuadrático de reintentar `\\*` en cada barra de una racha larga.
+_NOMBRES_RE = re.compile(r"""(?<![A-Za-z0-9_.\\-])((?:\\*["'])?((?:[A-Za-z_]|\\+u[0-9a-fA-F]{4})"""
+                         r"""(?:[A-Za-z0-9_.-]|\\+u[0-9a-fA-F]{4}){0,127})(?:\\*["'])?\s*[:=]\s*)""")
+# Valores que el servidor ya da por seguros (privacy.py:27) y su prefijo seguro (privacy.py:39).
+_VALOR_SEGURO_RE = re.compile(
+    r"^(?:\[(?:REDACTED|REDACTADO)\]|REDACTED|REDACTADO|changeme|replace[_ -]?me|example-placeholder-value"
+    r"|<(?:REDACTED|SECRET|PASSWORD|TOKEN|API_KEY|YOUR_[A-Z_]+)>|\$\{[A-Za-z_][A-Za-z0-9_]*\})$", re.I)
+_PREFIJO_SEGURO_RE = re.compile(r"""(?:\[(?:REDACTED|REDACTADO)\]|\$\{[A-Za-z_][A-Za-z0-9_]*\})(?=$|[\s,;&}\]"'])""",
+                                re.I)
+_COMILLA_VALOR_RE = re.compile(r"""(\\*)(["'])""")
+_FIN_VALOR_RE = re.compile(r"""[\r\n&}\]"']""")
+_FIN_LINEA_RE = re.compile(r"[\r\n]")
+_PRIVADO_CANDIDATO_RE = re.compile(r"<\s*/?\s*private\b", re.I)
+_PRIVADO_TAG_RE = re.compile(r"<\s*(/?)\s*private\s*>", re.I)
+_PEM_INICIO_PARA_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")
+_PEM_FIN_PARA_RE = re.compile(r"-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")
+# Patrones de formato, en el orden del servidor (privacy.py:19-24) más los propios y los del hito B. Cada
+# coincidencia se sustituye ENTERA: el esquema (`Bearer`, `postgres://usuario:`) también es parte del valor.
+_PATRONES_PARA = (
+    re.compile(r"(?<![A-Za-z0-9_-])sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{32,}(?![A-Za-z0-9_-])"),
+    re.compile(r"(?<![A-Z0-9])AKIA[A-Z0-9]{16}(?![A-Z0-9])"),
+    re.compile(r"(?i)\bbearer[ \t]+[A-Za-z0-9._~+/=-]{20,}"),
+    re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{16,}"
+               r"|AIza[A-Za-z0-9_-]{30,})"),
+    _SECRETOS_RE[0],  # sk-ant-, sk-, gh*_, glpat-, AKIA/ASIA con 16+ caracteres
+    _SECRETOS_RE[1],  # JWT
+    re.compile(r"""\b[A-Za-z][A-Za-z0-9+.-]*://[^\s/@"'<>]*:[^\s/@"'<>]*@[^\s"'<>]+"""),
+    # hito B: Stripe, y `mp_`/`hf_`/`npm_` solo con un dígito en el cuerpo (un identificador `mp_x_y` no es clave)
+    re.compile(r"(?<![A-Za-z0-9_-])(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}"),
+    re.compile(r"(?<![A-Za-z0-9_-])(?:mp|hf|npm)_(?=[A-Za-z_-]{0,200}\d)[A-Za-z0-9_-]{20,}"),
+)
+# Alta entropía, CONSERVADOR: solo con una palabra de secreto en las 40 posiciones anteriores de la misma
+# línea, y nunca hexadecimal (hashes, SHA de commit, UUID), rutas ni identificadores sin dígitos.
+_ENTROPIA_CONTEXTO_RE = re.compile(
+    r"(?i)\b(?:api[ _-]?key|secret|secreto|token|password|passwd|passphrase|contrase[ñn]a|clave|credentials?"
+    r"|credencial(?:es)?|auth|bearer|private[ _-]?key|access[ _-]?key)\b")
+_ENTROPIA_CANDIDATA_RE = re.compile(r"(?<![A-Za-z0-9+_=-])[A-Za-z0-9+_=-]{20,}(?![A-Za-z0-9+_=-])")
+_HEX_RE = re.compile(r"[0-9a-fA-F-]+")
+_ENTROPIA_VENTANA = 40
+_ENTROPIA_MINIMA = 3.5  # bits por carácter; una clave aleatoria de 20+ caracteres da ≥ 4
+
+
+def es_nombre_secreto(clave):
+    """True si `clave` nombra un secreto para el servidor de memoria (`password`, `DB_PASSWORD`,
+    `dbPassword`, `aws.secret-access-key`, `SECRET_KEY`…), salvo los `*_key` que nunca lo son."""
+    nombre = _ESCAPE_UNICODE_RE.sub(lambda m: chr(int(m[1], 16)), str(clave))
+    nombre = _CAMEL_RE.sub(r"\1_\2", nombre).replace(".", "_").replace("-", "_")
+    return _NOMBRE_SECRETO_RE.search(nombre) is not None and nombre.lower() not in _NOMBRES_NO_SECRETOS
+
+
+def _es_valor_seguro(valor, marcador):
+    return valor == marcador or _VALOR_SEGURO_RE.fullmatch(valor) is not None
+
+
+def _privados_para(texto, marcador):
+    """Cada bloque `<private>…</private>` exterior → marcador; etiquetas desparejadas → excepción."""
+    if _PRIVADO_CANDIDATO_RE.search(texto) is None:
+        return texto
+    partes, posicion, profundidad = [], 0, 0
+    for candidato in _PRIVADO_CANDIDATO_RE.finditer(texto):
+        tag = _PRIVADO_TAG_RE.match(texto, candidato.start())
+        if tag is None or (tag.group(1) and profundidad == 0):
+            raise RedaccionInvalida("bloque_privado", "las etiquetas <private> deben ir emparejadas")
+        if not tag.group(1):
+            if profundidad == 0:
+                partes.append(texto[posicion:tag.start()])
+            profundidad += 1
+            continue
+        profundidad -= 1
+        if profundidad == 0:
+            partes.append(marcador)
+            posicion = tag.end()
+    if profundidad:
+        raise RedaccionInvalida("bloque_privado", "las etiquetas <private> deben ir emparejadas")
+    partes.append(texto[posicion:])
+    return "".join(partes)
+
+
+def _pem_para(texto, marcador):
+    """Del primer BEGIN al siguiente END → marcador; un BEGIN sin END → excepción (el servidor lo rechaza)."""
+    partes, cursor = [], 0
+    while True:
+        inicio = _PEM_INICIO_PARA_RE.search(texto, cursor)
+        if inicio is None:
+            break
+        fin = _PEM_FIN_PARA_RE.search(texto, inicio.end())
+        if fin is None:
+            raise RedaccionInvalida("pem_incompleto", "bloque de clave privada sin su línea END")
+        partes.extend((texto[cursor:inicio.start()], marcador))
+        cursor = fin.end()
+    partes.append(texto[cursor:])
+    return "".join(partes)
+
+
+def _argumentos_para(texto, marcador):
+    """Credenciales de `curl -u|--user` y `mysql -p|--password=` (mismo troceo que `redactar()`)."""
+    cambios = []
+    _trocear(texto, 0, 0, cambios)
+    if "'" in texto or '"' in texto:
+        _trocear(texto, 0, 0, cambios, trozo=_TROZO_LITERAL_RE)
+    if not cambios:
+        return texto
+    partes, cursor = [], 0
+    for inicio, fin in sorted(cambios):
+        if inicio < cursor:
+            cursor = max(cursor, fin)
+            continue
+        partes.extend((texto[cursor:inicio], marcador))
+        cursor = fin
+    partes.append(texto[cursor:])
+    return "".join(partes)
+
+
+def _fin_entrecomillado(texto, inicio, barras, comilla):
+    """Índice donde acaba un valor abierto con `barras` barras invertidas y `comilla` (privacy.py:44-53)."""
+    fin = inicio
+    while True:
+        fin = texto.find(comilla, fin)
+        if fin < 0:
+            raise RedaccionInvalida("comilla_sin_cerrar", "una asignación de secreto tiene una comilla sin cerrar")
+        previas, at = 0, fin - 1
+        while at >= inicio and texto[at] == "\\":
+            previas, at = previas + 1, at - 1
+        if previas >= barras and (previas - barras) % (2 * (barras + 1)) == 0:
+            return fin - barras
+        fin += 1
+
+
+def _asignaciones_para(texto, marcador):
+    """`nombre_de_secreto = valor` → `nombre_de_secreto = <marcador>` con el valor COMPLETO."""
+    partes, posicion = [], 0
+    for m in _NOMBRES_RE.finditer(texto):
+        if m.start() < posicion or not es_nombre_secreto(m.group(2)):
+            continue
+        inicio = m.end()
+        if _PREFIJO_SEGURO_RE.match(texto, inicio) or (
+                texto.startswith(marcador, inicio) and _FIN_VALOR_RE.match(texto, inicio + len(marcador))):
+            continue
+        comilla = _COMILLA_VALOR_RE.match(texto, inicio)
+        if comilla:
+            barras = len(comilla.group(1))
+            inicio = comilla.end()
+            fin = _fin_entrecomillado(texto, inicio, barras, comilla.group(2))
+        else:  # una lista u objeto (`password: ["a", "b"]`) se tapa hasta el fin de línea: sus comillas no la cortan
+            corte = (_FIN_LINEA_RE if texto.startswith(("[", "{"), inicio) else _FIN_VALOR_RE).search(texto, inicio)
+            fin = corte.start() if corte else len(texto)
+        if fin <= inicio or _es_valor_seguro(texto[inicio:fin], marcador):
+            continue
+        partes.extend((texto[posicion:inicio], marcador))
+        posicion = fin
+    partes.append(texto[posicion:])
+    return "".join(partes)
+
+
+def _entropia(cadena):
+    total = len(cadena)
+    return -sum(n / total * math.log2(n / total) for n in collections.Counter(cadena).values())
+
+
+def _parece_clave(candidata):
+    return (any(c.islower() for c in candidata) and any(c.isupper() for c in candidata)
+            and any(c.isdigit() for c in candidata) and _HEX_RE.fullmatch(candidata) is None
+            and _entropia(candidata) >= _ENTROPIA_MINIMA)
+
+
+def _entropia_para(texto, marcador):
+    partes, posicion = [], 0
+    for m in _ENTROPIA_CANDIDATA_RE.finditer(texto):
+        antes = texto[max(0, m.start() - _ENTROPIA_VENTANA):m.start()]
+        antes = antes[antes.rfind("\n") + 1:]
+        if _ENTROPIA_CONTEXTO_RE.search(antes) and _parece_clave(m.group()):
+            partes.extend((texto[posicion:m.start()], marcador))
+            posicion = m.end()
+    partes.append(texto[posicion:])
+    return "".join(partes)
+
+
 def redactar_para(texto, marcador):
-    return str(texto)
+    """Redacta `texto` para enviarlo a un servidor externo que acepta `marcador` como valor seguro.
+
+    Sustituye por `marcador` el valor COMPLETO de cada secreto, esquema incluido: bloques `<private>`,
+    PEM, claves con prefijo conocido, `Bearer …`, JWT, DSN con credenciales, `curl -u`/`mysql -p`, el
+    valor tras un nombre de secreto (con camelCase, `.`/`-`, comillas y claves JSON escapadas) y las
+    cadenas de alta entropía junto a una palabra de secreto. Determinista e idempotente. Lanza
+    `RedaccionInvalida` (subclase de `ValueError`) si una asignación tiene la comilla sin cerrar o un
+    bloque `<private>`/PEM está incompleto: nunca devuelve texto parcial."""
+    if not isinstance(marcador, str) or not marcador:
+        raise ValueError("el marcador debe ser una cadena no vacía")
+    texto = _privados_para(str(texto), marcador)
+    texto = _pem_para(texto, marcador)
+    for patron in _PATRONES_PARA:
+        texto = patron.sub(lambda _m: marcador, texto)
+    texto = _argumentos_para(texto, marcador)
+    texto = _asignaciones_para(texto, marcador)
+    return _entropia_para(texto, marcador)

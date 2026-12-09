@@ -12,6 +12,7 @@ import importlib.util
 import json
 import os
 import re
+import time
 
 import pytest
 
@@ -268,3 +269,27 @@ def test_redactar_y_su_marcador_no_cambian():
     assert redact.REDACTADO == "[secreto redactado]"
     assert redact.redactar("Bearer AbCdEfGhIjKlMnOpQrStUvWxYz0123456789") == f"Bearer {redact.REDACTADO}"
     assert redact.redactar("password=Sup3rS3cr3t!") == f"password={redact.REDACTADO}"
+
+
+@pytest.mark.parametrize("texto,esperado", [
+    ('password: ["Sup3rS3cr3t", "otro"]', "password: [REDACTADO]"),
+    ("token={'a': 'Sup3rS3cr3t'}\nsigue", "token=[REDACTADO]\nsigue"),
+])
+def test_lista_u_objeto_tras_un_nombre_se_tapa_hasta_el_fin_de_linea(texto, esperado):
+    salida = redact.redactar_para(texto, MARCA)
+    assert salida == esperado and not servidor_detecta(salida)
+
+
+@pytest.mark.parametrize("unidad", [
+    "password: x\n", 'a="', "token Zx8K2pQ9vL3mN7rT5wY1aB ", "curl -u a:b ", "\\", "<private>s</private>",
+])
+def test_coste_lineal_en_entradas_adversarias(unidad):
+    """Duplicar la entrada no puede más que triplicar el tiempo (un coste cuadrático lo cuadruplica)."""
+    def medir(n):
+        texto = 'password="' + unidad * n + '"' if unidad == "\\" else unidad * n
+        inicio = time.perf_counter()
+        redact.redactar_para(texto, MARCA)
+        return time.perf_counter() - inicio
+    medir(500)
+    corto, largo = min(medir(4000) for _ in range(2)), min(medir(8000) for _ in range(2))
+    assert largo < max(3 * corto, 0.05), (corto, largo)
