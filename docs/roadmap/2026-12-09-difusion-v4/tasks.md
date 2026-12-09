@@ -170,7 +170,7 @@ RED: `tests/test_demo_svg.py` falló con fix1: 9 failed, 7 passed (exit 1). Asse
   - Una sección en `docs/demo/video-script.md` con cómo regenerarlo.
   - Sin rutas absolutas, nombres de usuario ni datos personales en lo que se graba: prompt genérico, HOME temporal y la fixture.
 - **Changelog**: El vídeo de la demo se regenera con un comando a partir de un guion versionado.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tipo**: feature
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Dependencias**: T-03 (fixture y guion)
@@ -181,11 +181,18 @@ RED: `tests/test_demo_svg.py` falló con fix1: 9 failed, 7 passed (exit 1). Asse
 
 **Criterios de aceptación**
 - [ ] El MP4 y el GIF se generan con un solo comando a partir del tape versionado.
-- [ ] Sin una de las herramientas, exit 2 con un aviso accionable; nunca un vídeo parcial.
+- [x] Sin una de las herramientas, exit 2 con un aviso accionable; nunca un vídeo parcial.
 - [ ] Ningún dato personal ni ruta absoluta aparece en lo grabado.
-- [ ] Los binarios no entran en Git.
+- [x] Los binarios no entran en Git.
 
 RED: `tests/test_demo_record.py` falló con 11 failed in 0.64s (exit 1). AssertionError por scripts/demo/record.py ausente (9) y docs/demo/demo.tape ausente (2) · 2026-12-09.
+
+**Evidencia GREEN** · 2026-12-09
+
+- `python -m pytest -q tests/test_demo_record.py` → `11 passed in 7.92s`, exit 0. Con VHS simulado se verifican ambas salidas, el reemplazo por renombrado, el exit 2 si falta cada herramienta y la conservación de una grabación previa si falla la nueva.
+- `python -m pytest -q tests/test_demo_record.py tests/test_demo_svg.py` → `27 passed`, exit 0. `vhs validate docs/demo/demo.tape` aceptó el guion. Los comandos ejecutados con Git Bash sobre una copia de la fixture reprodujeron las siete escenas y coincidieron con el guion del SVG.
+- `git check-ignore -v` confirmó que `dist/` cubre ambas salidas. Se comprobó también que un fallo al reemplazar el MP4 restaura el GIF anterior.
+- La grabación real y la inspección de la imagen, la duración y el tamaño de los binarios quedan pendientes del orquestador.
 
 ## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02, T-03) — npm, README y demo (T-01, T-02, T-03)
 

@@ -26,3 +26,21 @@ python scripts/demo/render_terminal_svg.py scripts/demo/demo-script.json -o docs
 ```
 
 The [source transcript](../../scripts/demo/demo-script.json) includes fixture excerpts, the CSV check output, the ledger lint result, and the initiative title and counts read from the dashboard's JSON.
+
+## Regenerate the video
+
+Run from the repository root with Python, Bash, VHS, ttyd, and FFmpeg available. On Windows, use Bash from Git for Windows and install the recording tools with WinGet.
+
+```powershell
+winget install --id charmbracelet.vhs -e
+winget install --id tsl0922.ttyd -e
+winget install --id Gyan.FFmpeg.Essentials -e
+```
+
+On macOS or Linux, use `brew install vhs` or install VHS, ttyd, and FFmpeg from your distribution's packages. VHS uses Chrome or Chromium to render the terminal. If the recording tools are outside `PATH`, set `DEMO_TOOLS_PATH` to their directories, separated by `;` on Windows or `:` on macOS and Linux. [VHS installation instructions](https://github.com/charmbracelet/vhs#installation)
+
+```sh
+python scripts/demo/record.py
+```
+
+The recorder runs [the tape](demo.tape) in a temporary copy of the fixture and saves `custom-agents-demo.mp4` and `custom-agents-demo.gif` under `dist/demo/`. Git ignores that directory. The recorder checks that both files exist, that the GIF is nonempty, and that the MP4 is larger than 100 KB and smaller than 20 MB before publishing the files locally.
