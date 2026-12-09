@@ -83,10 +83,11 @@ def _sha256_lf(ruta):
 
 def test_oraculo_vendorizado_entero_con_commit_y_sha256():
     assert SERVIDOR["origen"] == "repo knowledge-graphs, `server/memory_platform/privacy.py`"
-    assert re.fullmatch(r"[0-9a-f]{40}", SERVIDOR["commit"])
+    assert SERVIDOR["commit"] == "83a2374eea4775723ce36f48f802154778c1f202"
+    assert SERVIDOR["sha256_bytes_origen"] == "51bd7c3f2e33dc49d8bdcdbf2c726d2075bb421952b73c3d109cf10c66774f84"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", SERVIDOR["fecha"])
     assert _sha256_lf(_COPIA_ORACULO) == SERVIDOR["sha256"]
-    assert {"has_sensitive", "_assignments", "_NAMES", "_sanitize_text"} <= set(vars(ORACULO))
+    assert {"has_sensitive", "_assignments", "_assignment_names", "_jwt_spans", "_sanitize_text"} <= set(vars(ORACULO))
     assert oraculo_detecta("password=Sup3rS3cr3t!") and not oraculo_detecta("password=[REDACTADO]")
 
 
@@ -823,20 +824,42 @@ def _estructura_al_azar(azar, profundidad=0):
 
 
 def test_estructura_oraculo_fuzz_redactar_y_preparar_envio():
-    """Propiedad (B1/B2): ni la estructura, ni su forma JSON en texto, ni el cuerpo de `preparar_envio`."""
+    """La estructura y el cuerpo JSON se mantienen limpios y estables al volver a redactar."""
     azar, fallos, probados = random.Random(11), [], 0
     for _ in range(2500):
         valor = _estructura_al_azar(azar)
         for entrada in (valor, json.dumps(valor)):
             try:
                 salida = redact.redactar_estructura_para(entrada, MARCA)
-                cuerpo, _sha = redact.preparar_envio(entrada, MARCA)
+                envio = redact.preparar_envio(entrada, MARCA)
             except redact.RedaccionInvalida:
                 continue
             probados += 1
-            if oraculo_detecta(salida) or oraculo_detecta(json.loads(cuerpo.decode("utf-8"))):
+            enviado = json.loads(envio[0].decode("utf-8"))
+            if (oraculo_detecta(salida) or oraculo_detecta(enviado)
+                    or redact.redactar_estructura_para(salida, MARCA) != salida
+                    or redact.preparar_envio(enviado, MARCA) != envio):
                 fallos.append((entrada, salida))
     assert probados > 3000 and not fallos, (len(fallos), fallos[:5])
+
+
+@pytest.mark.parametrize("api", ["redactar_para", "redactar_estructura_para", "preparar_envio"])
+def test_oraculo_presupuesto_de_reescaneo_del_json_anidado(api):
+    texto = "nota de trabajo sin datos sensibles. " * 16
+    for _ in range(5):
+        texto = json.dumps({"nota": texto})
+    entrada = texto if api == "redactar_para" else {"nota": texto}
+    with pytest.raises(OraculoRechaza, match="exceeds its scan budget") as exc:
+        ORACULO.has_sensitive(entrada)
+    assert exc.value.code == "invalid_capture_text"
+
+    try:
+        salida = getattr(redact, api)(entrada, MARCA)
+    except redact.RedaccionInvalida:
+        return
+    if api == "preparar_envio":
+        salida = json.loads(salida[0].decode("utf-8"))
+    assert not oraculo_detecta(salida), f"{api} devuelve un JSON que el oráculo rechaza"
 
 
 _DERIVA = os.path.join(os.path.dirname(os.path.dirname(HERE)), "tests", "integration", "privacy-oracle-drift.py")
