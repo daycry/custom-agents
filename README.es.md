@@ -1,5 +1,31 @@
 # custom-agents
 
+**Presupuesta el cambio antes de implementarlo. Conserva la evidencia de revisión y pruebas junto al plan.**
+
+Custom Agents convierte una petición de código en requisitos y criterios de aceptación, estima el esfuerzo y el coste y te propone un plan para aprobar. Lleva la implementación, la revisión y las evidencias de pruebas en un registro del proyecto con Claude Code, Codex y OpenCode.
+
+### Prueba el plugin
+
+| Runtime | Comando |
+|---|---|
+| Claude Code | `claude --plugin-dir ./custom-agents` |
+| Codex | `npx github:daycry/custom-agents#v4.0.0 install -p codex` |
+| OpenCode | `npx github:daycry/custom-agents#v4.0.0 install -p opencode` |
+
+Para Claude Code, extrae el [paquete de la release v4.0.0](https://github.com/daycry/custom-agents/releases/tag/v4.0.0) en tu proyecto como `custom-agents/` para cargarlo durante la sesión. Los comandos de Codex y OpenCode instalan desde el mismo tag de GitHub. Consulta los requisitos y la instalación persistente de Claude Code en la [guía de instalación](docs/INSTALL.md).
+
+### El flujo en 60 segundos
+
+![Demo animada en terminal de una exportación de pedidos a CSV, desde los requisitos hasta la revisión y el estado del roadmap](docs/demo/demo.svg)
+
+La demo combina salidas capturadas de un proyecto ficticio de pedidos con escenas etiquetadas que ilustran los pasos con modelo. [Guion por escenas en inglés](docs/demo/video-script.md)
+
+[Flujos](docs/FLOWS.md) · [Uso y coste](docs/observability.md) · [Notas de la release](CHANGELOG.es.md) · [English](README.md)
+
+La entrada de planificación pasó de 18.136 a 3.034 caracteres al mover la revisión visual del plan a una referencia bajo demanda. [Tamaño de las fuentes y método de medición](docs/TOKEN-EFFICIENCY.md)
+
+## Recursos del proyecto
+
 **Manuales prácticos para usuarios:** [Uso eficiente de Claude y Codex](docs/guides/subscription-efficiency.md) / [PDF](output/pdf/guia-uso-eficiente-claude-codex.pdf) · [Resultados de calidad con custom-agents](docs/guides/quality-playbook.md) / [PDF](output/pdf/guia-resultados-calidad-custom-agents.pdf).
 
 Eficiencia de contexto: [lecturas selectivas, recibos de fuentes vigentes y mediciones de tamaño](docs/TOKEN-EFFICIENCY.md).
@@ -10,10 +36,6 @@ Conocimiento del proyecto: [categorías propias, plantillas, aportaciones humana
 **Manual de uso y personalización:** [workflows detallados del core, integraciones opcionales, Atlassian/Redmine y extensiones del proyecto](docs/CUSTOMIZATION.md). Los bundles nativos son completos; configurado no significa conectado ni autorizado.
 
 [Manual PDF ilustrado para responsables (español)](output/pdf/custom-agents-manual-operativo.pdf).
-
-[English](README.md) · **Español**
-
-**El ciclo de vida completo de una iniciativa de software — con presupuesto, medición de coste real e integraciones elegidas por proyecto — en Claude Code, Codex y OpenCode.**
 
 [![CI](https://github.com/daycry/custom-agents/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/daycry/custom-agents/actions/workflows/ci.yml)
 [![Versión](https://img.shields.io/github/v/tag/daycry/custom-agents?label=versi%C3%B3n&color=informational)](CHANGELOG.es.md)
@@ -186,7 +208,6 @@ Cinco pasos copiables, de cero a tu primera iniciativa presupuestada:
 <details>
 <summary><b>¿Qué verás?</b> (clic para desplegar)</summary>
 
-<!-- TODO(gif): grabar el quickstart (pasos 3-5) como GIF y embeberlo aquí — pendiente del dueño del repo, no es deuda técnica. -->
 
 Tras el paso 4 aparece una carpeta por iniciativa bajo `docs/roadmap/`:
 

@@ -11,6 +11,10 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Changed
+
+- Las releases de GitHub incluyen el tarball de npm y envían ese mismo artefacto a staging con procedencia verificable para su aprobación con 2FA.
+
 ## [4.0.0] - 2026-12-08
 
 ### Fixed — iniciativa `auditoria-astra` (2026-11-24)

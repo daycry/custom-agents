@@ -11,6 +11,10 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Changed
+
+- Tagged GitHub releases include the npm tarball and submit that same artifact to npm staging with provenance for approval with 2FA.
+
 ## [4.0.0] - 2026-12-08
 
 ### Fixed — `auditoria-astra` initiative (2026-11-24)

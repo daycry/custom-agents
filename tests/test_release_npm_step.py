@@ -7,7 +7,7 @@ import pytest
 
 
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/release.yml"
-PUBLISH = re.compile(r"\bnpm\s+publish\b[^\n]*")
+PUBLISH = re.compile(r"\bnpm\s+stage\s+publish\b[^\n]*")
 SECRET_REFERENCE = "${{ secrets.NPM_TOKEN }}"
 
 
@@ -29,7 +29,7 @@ def _npm_step(workflow):
             script = _run(step)
             if command := PUBLISH.search(script):
                 return job, step, command.group(), script[:command.start()]
-    assert False, "release.yml has no npm publish step"
+    assert False, "release.yml has no npm stage publish step"
 
 
 def _all_steps(workflow):
@@ -54,6 +54,7 @@ def test_publishes_the_packed_tarball_with_provenance(release_workflow):
     assert re.search(r"\s--provenance(?:\s|$)", command)
     assert not re.search(r"\s--(?:dry-run|force)\b", command)
     scripts = "\n".join(_run(step) for step in _all_steps(release_workflow))
+    assert not re.search(r"\bnpm\s+publish\b", scripts), "The dual-use package requires staged publishing"
     assert re.search(r"\bnpm\s+pack\b", scripts)
     assert ".tgz" in command or (".tgz" in scripts and "$" in command)
 

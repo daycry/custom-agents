@@ -192,13 +192,17 @@ After installing, the agents become available in **all projects** on the machine
    What it does: (a) moves the content of `[Unreleased]`/`[Sin publicar]` to `## [1.5.1] - <today>` in **both** CHANGELOGs and adds the `[1.5.1]: …/releases/tag/v1.5.1` link (aborts if they are empty, unless `--allow-empty-notes`); (b) runs `scripts/lint_plugin.py` and `evals/check.py` and checks that every `*.MANUAL-COPY` matches its copy under `.github/` (aborts on failure; `--skip-checks` skips them); (c) bumps the version in the **three** places where it lives (`plugin.json`, and in `marketplace.json` both `metadata.version` and the plugin entry); (d) fixes with `git update-index --chmod=+x` any versioned `.sh` that arrived in mode `100644` (the usual Windows trap), with a warning; (e) `commit` `chore: release v1.5.1` + `tag v1.5.1`. `--no-git` only touches the files. Tests: `tests/test_release.py` (temporary git repo).
 
    If you prefer doing it by hand: edit those **three** fields to the **same** number and move the notes in both CHANGELOGs. If the versions do not match or do not increase, the client will not detect the update (this is the most common failure).
-3. `git push origin HEAD && git push origin vX.Y.Z`. The `release.yml` workflow creates the GitHub Release with the notes of that CHANGELOG section and attaches the plugin zip and the portable skills zip.
+3. `git push origin HEAD && git push origin vX.Y.Z`. The `release.yml` workflow creates the GitHub Release with the notes from that CHANGELOG section and attaches the plugin and portable skills ZIPs, the npm tarball, and the handbook.
 
 > Confirm before publishing with `python scripts/release.py --check` (consistent versions in both manifests and a section for the version in both CHANGELOGs).
 
 ### Publish the installer to npm as well
 
-A GitHub release does not automatically publish `@daycry/custom-agents` to npm. Use a clean checkout of the release tag, verify the authorized account, and build the actual artifact:
+On `v*` tags, `release.yml` packs `@daycry/custom-agents` and attaches the `.tgz` to the GitHub Release. The npm job checks the tarball version against the tag and submits those same bytes to staging with `npm stage publish --access public --provenance`. It uses the `NPM_TOKEN` secret with staging permissions. If the secret is missing, the job warns and skips npm. If the version is already public, the `dist.integrity` check confirms it matches the tarball.
+
+The version becomes available after a maintainer reviews the artifact in npm and approves it with 2FA through the **Staged Packages** tab or `npm stage approve <stage-id>`. The staging commands require Node 22.14 or later and npm 11.15 or later. [npm staged publishing guide](https://docs.npmjs.com/staged-publishing/)
+
+**Manual fallback.** Use the tarball attached to the GitHub Release and verify its integrity before publishing with an interactive 2FA session. For releases that predate the tarball asset, build it from a clean checkout of the tag. If you downloaded the tarball, save it in `dist/` and skip the `npm pack` line:
 
 ```bash
 npm whoami --registry=https://registry.npmjs.org

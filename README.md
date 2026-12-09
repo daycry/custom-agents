@@ -1,5 +1,31 @@
 # custom-agents
 
+**Budget a change before you build it. Keep review and test evidence with the plan.**
+
+Custom Agents turns a coding request into requirements and acceptance criteria, estimates the effort and cost, and gives you a plan to approve. Track implementation, review, and test evidence in a project ledger across Claude Code, Codex, and OpenCode.
+
+### Try the plugin
+
+| Runtime | Command |
+|---|---|
+| Claude Code | `claude --plugin-dir ./custom-agents` |
+| Codex | `npx github:daycry/custom-agents#v4.0.0 install -p codex` |
+| OpenCode | `npx github:daycry/custom-agents#v4.0.0 install -p opencode` |
+
+For Claude Code, extract the [v4.0.0 release bundle](https://github.com/daycry/custom-agents/releases/tag/v4.0.0) into your project as `custom-agents/` to load it for the session. The Codex and OpenCode commands install from the same GitHub tag. See the [installation guide](docs/en/INSTALL.md) for prerequisites and persistent Claude Code installation.
+
+### See the workflow in 60 seconds
+
+![Animated terminal demo of an orders CSV export from requirements to review and roadmap status](docs/demo/demo.svg)
+
+The demo pairs output captured from a fictional orders project with labeled illustrations of the model-driven steps. [Scene-by-scene script](docs/demo/video-script.md)
+
+[Workflows](docs/en/FLOWS.md) · [Usage and cost](docs/en/observability.md) · [Release notes](CHANGELOG.md) · [Español](README.es.md)
+
+The planning entry point went from 18,136 to 3,034 characters when the visual plan review moved to an on-demand reference. [Source size and measurement method](docs/en/TOKEN-EFFICIENCY.md)
+
+## Project resources
+
 **Practical user manuals (Spanish):** [Subscription efficiency](docs/guides/subscription-efficiency.md) / [PDF](output/pdf/guia-uso-eficiente-claude-codex.pdf) · [Quality workflows](docs/guides/quality-playbook.md) / [PDF](output/pdf/guia-resultados-calidad-custom-agents.pdf).
 
 Context efficiency: [selective reads, current source receipts and honest source-size measurements](docs/en/TOKEN-EFFICIENCY.md).
@@ -10,10 +36,6 @@ Project knowledge: [custom categories, project-owned templates, human/agent cont
 **Usage and customization handbook:** [Detailed core workflows, optional integrations, Atlassian/Redmine and project extensions](docs/en/CUSTOMIZATION.md). Native bundles are complete; configured does not mean connected or authorized.
 
 [Illustrated PDF handbook for department leads (Spanish)](output/pdf/custom-agents-manual-operativo.pdf).
-
-**English** · [Español](README.es.md)
-
-**The complete lifecycle of a software initiative — with budgeting, real cost measurement and project-selected integrations — in Claude Code, Codex and OpenCode.**
 
 [![CI](https://github.com/daycry/custom-agents/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/daycry/custom-agents/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/github/v/tag/daycry/custom-agents?label=version&color=informational)](CHANGELOG.md)
@@ -204,7 +226,6 @@ Five copy-paste steps, from zero to your first budgeted initiative:
 <details>
 <summary><b>What you'll see</b> (click to expand)</summary>
 
-<!-- TODO(gif): record the quickstart (steps 3-5) as a GIF and embed it here — pending on the repo owner, not a technical debt. -->
 
 After step 4, one folder per initiative appears under `docs/roadmap/`:
 
