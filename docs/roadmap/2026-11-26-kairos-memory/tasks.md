@@ -464,6 +464,24 @@ RED: `agent-kits/shared/test_mcp_client_errores.py::test_fix1_acota_el_trabajo_d
 
 **Estado**: borrador · **Estimado**: 8,28h IA (6,9h base: implementación 3,1 · revisión 3 intentos 1,4 · corrección 2,4) · **Real**: — · **Coste est.**: 1.187 € · **Tokens est.**: 5,94M · **Lentes**: A + B + **C** (clave de lectura, red)
 
+### T-26 — Mantenimiento: oráculo de privacidad al día con Kairos (83a2374)
+
+- **Descripción**: la sesión kairos (m-040, 2026-12-09) indica que `ad7e33f`, el commit al que T-01 fijó el oráculo, está a mitad de la reapertura de su T-37. No trae la regla JWT lineal (d50baf8) ni las anclas de `_SAFE_VALUE`. El oráculo vigente es `server/memory_platform/privacy.py` en **83a2374** o posterior. Esta tarea vuelve a vendorizar esa versión en `agent-kits/shared/fixtures/privacy-oracle-copy.py`, con su commit y los dos sha256 (LF y bytes de origen) en la ficha, y repasa con ella el fuzz de superconjunto, la idempotencia y la deriva. Es lo primero de la Fase 3, porque la Fase 6 es la primera que publica.
+- **Changelog**: La copia del comprobador de privacidad del servidor se actualiza a su versión vigente, y la redacción local sigue cubriendo todo lo que él detecta.
+- **Estado**: borrador
+- **Tipo**: backend
+- **Tiempo IA (ejec.)**: est. 0,5h · real —
+- **Dependencias**: T-01, T-02 (completadas)
+- **Archivos**: `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/redact.py` (solo si el oráculo nuevo detecta algo que hoy no se tapa)
+- **Verificación**:
+  - `python -m pytest -q -n 2 agent-kits/shared/test_redact_para.py agent-kits/shared/test_redact.py tests/test_copias_declaradas.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` → verde, con el oráculo de 83a2374
+  - `KAIROS_REPO_DIR=<repo knowledge-graphs en 83a2374 o posterior> python tests/integration/privacy-oracle-drift.py` → `OK`
+
+**Criterios de aceptación**
+- [ ] El oráculo vendorizado es byte a byte (normalizado a LF) el `privacy.py` de 83a2374, con su commit y los dos sha256 en la ficha.
+- [ ] El fuzz de superconjunto con semilla fija da 0 detecciones del oráculo nuevo sobre la salida de `redactar_para` / `redactar_estructura_para` / `preparar_envio`, y la redacción sigue siendo idempotente.
+- [ ] Si el oráculo nuevo detecta algo que hoy se escapa, se corrige en `redact.py` con RED → GREEN y coste lineal.
+
 ### T-06 — Adaptador `kairos`: contrato completo, tabla de errores y salud por capacidad
 
 - **Descripción**: crear `skills/knowledge-services/backends/kairos.py` con las 6 funciones del contrato (las de escritura, de momento, devuelven «no implementado todavía» declarado, sin red) y `kairos_assets/errores.json` con la tabla de mensajes de la spec (regex, clase, extracción de `retry_after`). `health(cfg)` hace la salud por capacidad con llamadas reales de solo lectura (`capture_policy` con cada clave; `document_manifest(limit: 1)` con la de escritura) y devuelve el enum del contrato más una lista `capacidades` con nombre, estado, detalle y remedio. Nunca mira `serverInfo.version`.
