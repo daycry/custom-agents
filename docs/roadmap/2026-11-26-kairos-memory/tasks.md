@@ -928,3 +928,7 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - [ ] Recoger la evidencia de la ejecución real
 
 **Notas**: no bloquea el cierre técnico si la pila no está disponible: la tarea queda `en-revision` con el motivo y la iniciativa puede publicarse con CA-20 pendiente y declarado (recomendación de la evaluación).
+
+## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02) — redacción para Kairos (T-01, T-02)
+
+Pendiente de revisión; sin veredicto.
