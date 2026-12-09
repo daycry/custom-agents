@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import tarfile
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 import pytest
@@ -21,13 +22,13 @@ PUBLISH = re.compile(r"\bnpm\s+stage\s+publish\b[^\n]*")
 SECRET_REFERENCE = "${{ secrets.NPM_TOKEN }}"
 VERSION = "4.5.6"
 TAG = f"v{VERSION}"
-FAKE_NPM = """#!/usr/bin/env bash
+FAKE_NPM = r"""#!/usr/bin/env bash
 set -eu
 case "$1 ${2-}" in
     'install --global')
         echo install >> npm.calls
         ;;
-    'view @daycry/custom-agents@4.5.6')
+    "view @daycry/custom-agents@$FIXTURE_VERSION")
         echo view >> npm.calls
         cat registry.json
         exit "$FIXTURE_VIEW_EXIT"
@@ -39,9 +40,34 @@ case "$1 ${2-}" in
     'stage publish')
         echo publish >> npm.calls
         cmp "$3" expected.tgz
+        printf '%s\n' "$@" > npm.publish.args
         ;;
     *)
         echo "Unexpected npm command: $*" >&2
+        exit 97
+        ;;
+esac
+"""
+FAKE_GH = """#!/usr/bin/env bash
+set -eu
+case "$1 ${2-}" in
+    'release view')
+        echo view >> gh.calls
+        echo false
+        ;;
+    'release download')
+        echo download >> gh.calls
+        mkdir -p release-assets
+        cp expected.tgz "release-assets/daycry-custom-agents-$FIXTURE_VERSION.tgz"
+        ;;
+    'attestation verify')
+        echo verify >> gh.calls
+        cmp "$3" expected.tgz
+        [[ "$*" == *" --repo $GITHUB_REPOSITORY"* ]]
+        exit "$FIXTURE_VERIFY_EXIT"
+        ;;
+    *)
+        echo "Unexpected gh command: $*" >&2
         exit 97
         ;;
 esac
@@ -114,18 +140,67 @@ def test_workflow_calls_the_standalone_staging_script(release_workflow):
     )
 
 
-def _tarball(directory):
-    assets = directory / "release-assets"
-    assets.mkdir()
-    tarball = assets / f"daycry-custom-agents-{VERSION}.tgz"
-    manifest = json.dumps({"name": "@daycry/custom-agents", "version": VERSION}).encode()
+def _tarball(directory, version, package):
+    tarball = directory / "expected.tgz"
+    manifest = json.dumps({"name": package, "version": version}).encode()
     with tarfile.open(tarball, "w:gz") as archive:
         item = tarfile.TarInfo("package/package.json")
         item.size = len(manifest)
         archive.addfile(item, io.BytesIO(manifest))
+    return tarball
+
+
+def _fake_tool(directory, name, script):
+    executable = directory / "bin" / name
+    executable.parent.mkdir(exist_ok=True)
+    executable.write_bytes(script.encode())
+    executable.chmod(0o755)
+
+
+def _setup_staging(directory, registry, staged, *, version=VERSION, package="@daycry/custom-agents",
+                   release_asset=True):
+    tarball = _tarball(directory, version, package)
     data = tarball.read_bytes()
-    (directory / "expected.tgz").write_bytes(data)
-    return data
+    if release_asset:
+        assets = directory / "release-assets"
+        assets.mkdir()
+        shutil.copyfile(tarball, assets / f"daycry-custom-agents-{version}.tgz")
+    integrity = "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
+    shasum = hashlib.sha1(data).hexdigest()
+    registry_error = "E404" if registry == "absent" else registry
+    view = {"error": {"code": registry_error}} if registry_error.startswith("E") else {
+        "version": version,
+        "dist.integrity": integrity if registry == "same" else "sha512-other-bytes",
+    }
+    (directory / "registry.json").write_text(json.dumps(view), encoding="utf-8")
+    (directory / "staging.json").write_text(json.dumps([
+        {"version": version, "status": status, "shasum": shasum if same else "0" * 40}
+        for status, same in staged
+    ]), encoding="utf-8")
+    _fake_tool(directory, "npm", FAKE_NPM)
+    target = directory / STAGE_SCRIPT
+    target.parent.mkdir(parents=True)
+    shutil.copyfile(ROOT / STAGE_SCRIPT, target)
+    target.chmod(0o755)
+    return {"FIXTURE_VERSION": version, "FIXTURE_VIEW_EXIT": "1" if "error" in view else "0"}
+
+
+def _run_step(directory, step, env):
+    bash = shutil.which("bash")
+    if not bash or not shutil.which("node"):
+        pytest.skip("Bash and Node are needed to run the npm staging step")
+    runner = directory / "run-step.sh"
+    runner.write_bytes(('export PATH="$PWD/bin:$PATH"\n' + step["run"]).encode("utf-8"))
+    return subprocess.run(
+        [bash, "--noprofile", "--norc", "-eo", "pipefail", runner.name],
+        cwd=directory, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
+        timeout=15, env={**os.environ, **env},
+    )
+
+
+def _calls(directory, tool):
+    log = directory / f"{tool}.calls"
+    return log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
 
 
 @pytest.mark.parametrize(
@@ -144,48 +219,50 @@ def _tarball(directory):
                      ["install", "view", "list", "publish"], id="rejected-is-ignored"),
         pytest.param(TAG, "fixture-auth", "absent", [("rejected", False), ("pending", True)], 0,
                      ["install", "view", "list"], id="find-pending-after-rejected"),
+        pytest.param(TAG, "fixture-auth", "E403", [], 1, ["install", "view"], id="registry-forbidden"),
+        pytest.param(TAG, "fixture-auth", "ETIMEDOUT", [], 1, ["install", "view"], id="registry-timeout"),
+        pytest.param(TAG, "fixture-auth", "absent", [("pending", True), ("pending", False)], 1,
+                     ["install", "view", "list"], id="conflicting-pending-tarballs"),
     ],
 )
 def test_staging_step_behavior(release_workflow, tmp_path, tag, token, registry, staged,
                                expected_exit, expected_calls):
-    bash = shutil.which("bash")
-    if not bash or not shutil.which("node"):
-        pytest.skip("Bash and Node are needed to run the npm staging step")
-    data = _tarball(tmp_path)
-    integrity = "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
-    shasum = hashlib.sha1(data).hexdigest()
-    view = {"error": {"code": "E404"}} if registry == "absent" else {
-        "version": VERSION,
-        "dist.integrity": integrity if registry == "same" else "sha512-other-bytes",
-    }
-    (tmp_path / "registry.json").write_text(json.dumps(view), encoding="utf-8")
-    (tmp_path / "staging.json").write_text(json.dumps([
-        {"version": VERSION, "status": status, "shasum": shasum if same else "0" * 40}
-        for status, same in staged
-    ]), encoding="utf-8")
-    fake_npm = tmp_path / "bin" / "npm"
-    fake_npm.parent.mkdir()
-    fake_npm.write_bytes(FAKE_NPM.encode())
-    fake_npm.chmod(0o755)
+    env = _setup_staging(tmp_path, registry, staged)
     _, step, _ = _npm_step(release_workflow)
-    if STAGE_SCRIPT.as_posix() in _run(step):
-        target = tmp_path / STAGE_SCRIPT
-        target.parent.mkdir(parents=True)
-        shutil.copyfile(ROOT / STAGE_SCRIPT, target)
-        target.chmod(0o755)
-    runner = tmp_path / "run-stage.sh"
-    runner.write_bytes(('export PATH="$PWD/bin:$PATH"\n' + step["run"]).encode("utf-8"))
-    result = subprocess.run(
-        [bash, "--noprofile", "--norc", "-eo", "pipefail", runner.name],
-        cwd=tmp_path, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
-        timeout=15, env={**os.environ, "GITHUB_REF_NAME": tag, "NODE_AUTH_TOKEN": token,
-                         "FIXTURE_VIEW_EXIT": "1" if registry == "absent" else "0"},
+    result = _run_step(tmp_path, step, {
+        **env, "GITHUB_REF_NAME": tag, "NPM_RELEASE_TAG": tag, "NODE_AUTH_TOKEN": token,
+    })
+    assert (result.returncode, _calls(tmp_path, "npm")) == (expected_exit, expected_calls), (
+        result.stdout + result.stderr
     )
-    log = tmp_path / "npm.calls"
-    calls = log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
-    assert (result.returncode, calls) == (expected_exit, expected_calls), result.stdout + result.stderr
     if not token:
         assert "::warning::" in result.stdout
+
+
+@pytest.mark.parametrize("version,dist_tag", [(VERSION, "latest"), (f"{VERSION}-rc.1", "next")])
+def test_staging_uses_the_dist_tag_for_the_package_version(release_workflow, tmp_path, version, dist_tag):
+    env = _setup_staging(tmp_path, "absent", [], version=version)
+    _, step, _ = _npm_step(release_workflow)
+    result = _run_step(tmp_path, step, {
+        **env, "GITHUB_REF_NAME": f"v{version}", "NPM_RELEASE_TAG": f"v{version}",
+        "NODE_AUTH_TOKEN": "fixture-auth",
+    })
+    assert (result.returncode, _calls(tmp_path, "npm")) == (0, ["install", "view", "list", "publish"]), (
+        result.stdout + result.stderr
+    )
+    args = (tmp_path / "npm.publish.args").read_text(encoding="utf-8").splitlines()
+    assert f"--tag={dist_tag}" in args or (
+        "--tag" in args and args[args.index("--tag") + 1:][:1] == [dist_tag]
+    ), f"Expected --tag {dist_tag} for {version}"
+
+
+def test_staging_rejects_a_tarball_for_another_package(release_workflow, tmp_path):
+    env = _setup_staging(tmp_path, "absent", [], package="@example/another-package")
+    _, step, _ = _npm_step(release_workflow)
+    result = _run_step(tmp_path, step, {
+        **env, "GITHUB_REF_NAME": TAG, "NPM_RELEASE_TAG": TAG, "NODE_AUTH_TOKEN": "fixture-auth",
+    })
+    assert (result.returncode, _calls(tmp_path, "npm")) == (1, []), result.stdout + result.stderr
 
 
 def test_manual_staging_reuses_a_published_release_asset(release_workflow):
@@ -220,6 +297,86 @@ def test_manual_staging_reuses_a_published_release_asset(release_workflow):
             )
 
 
+def test_build_attests_the_packed_tarball_before_upload(release_workflow):
+    build = release_workflow["jobs"]["build"]
+    steps = build["steps"]
+    attestations = [
+        (index, step) for index, step in enumerate(steps)
+        if step.get("uses", "").startswith("actions/attest-build-provenance@")
+    ]
+    assert len(attestations) == 1, "The build must attest the npm tarball"
+    index, attestation = attestations[0]
+    assert re.fullmatch(r"actions/attest-build-provenance@[0-9a-f]{40}", attestation["uses"])
+    subject = attestation.get("with", {}).get("subject-path", "").removeprefix("./")
+    tarball = f"release-assets/daycry-custom-agents-{VERSION}.tgz"
+    assert subject.endswith(".tgz") and fnmatchcase(tarball, subject), "Attest the packed .tgz"
+    assert any(re.search(r"\bnpm\s+pack\b", _run(step)) for step in steps[:index])
+    assert any(step.get("uses", "").startswith("actions/upload-artifact@")
+               for step in steps[index + 1:])
+
+
+def test_attestation_write_permission_is_limited_to_the_build(release_workflow):
+    jobs = release_workflow["jobs"]
+    assert release_workflow.get("permissions", {}).get("attestations") != "write"
+    assert release_workflow.get("permissions", {}).get("id-token") != "write"
+    assert jobs["build"].get("permissions") == {
+        "contents": "read", "id-token": "write", "attestations": "write",
+    }, "Grant the build the minimum permissions to attest the tarball"
+    assert all(job.get("permissions", {}).get("attestations") != "write"
+               for name, job in jobs.items() if name != "build")
+    stage_job, _, _ = _npm_step(release_workflow)
+    assert all(job.get("permissions", {}).get("id-token") != "write"
+               for name, job in jobs.items() if name != "build" and job is not stage_job)
+
+
+def _dispatch_runs(job):
+    dispatch = r"\bgithub\.event_name\s*==\s*['\"]workflow_dispatch['\"]"
+    return [step for step in job["steps"] if step.get("run") and re.search(dispatch, step.get("if", ""))]
+
+
+def test_dispatch_verifies_the_download_before_staging(release_workflow):
+    job, stage, _ = _npm_step(release_workflow)
+    dispatch_steps = _dispatch_runs(job)
+    assert any(re.search(r"\bgh\s+attestation\s+verify\b", _run(step)) for step in dispatch_steps), (
+        "Verify the GitHub Release asset's attestation on workflow_dispatch"
+    )
+    commands = "\n".join(_run(step) for step in dispatch_steps
+                         if job["steps"].index(step) < job["steps"].index(stage))
+    assert re.search(r"\bgh\s+release\s+download\b[\s\S]*\bgh\s+attestation\s+verify\b", commands), (
+        "Verify the downloaded release asset before executing npm staging"
+    )
+    assert any(step.get("uses", "").startswith("actions/download-artifact@")
+               and re.search(r"\bgithub\.event_name\s*==\s*['\"]push['\"]", step.get("if", ""))
+               for step in job["steps"][:job["steps"].index(stage)]), (
+        "Keep the same-workflow artifact as the normal push source"
+    )
+
+
+@pytest.mark.parametrize("verify_exit", [1, 0], ids=["unverified", "verified"])
+def test_dispatch_only_stages_a_verified_tarball(release_workflow, tmp_path, verify_exit):
+    env = _setup_staging(tmp_path, "absent", [], release_asset=False)
+    _fake_tool(tmp_path, "gh", FAKE_GH)
+    env.update(GITHUB_REPOSITORY="example/project", GITHUB_EVENT_NAME="workflow_dispatch",
+               GITHUB_REF_NAME="main", RELEASE_TAG=TAG, NPM_RELEASE_TAG=TAG,
+               GH_TOKEN="fixture-gh", NODE_AUTH_TOKEN="fixture-auth", FIXTURE_VERIFY_EXIT=str(verify_exit))
+    job, stage, _ = _npm_step(release_workflow)
+    dispatch_steps = _dispatch_runs(job)
+    for step in job["steps"]:
+        if step in dispatch_steps or step is stage:
+            result = _run_step(tmp_path, step, env)
+            if result.returncode:
+                break
+        if step is stage:
+            break
+    expected_npm = [] if verify_exit else ["install", "view", "list", "publish"]
+    assert (result.returncode, _calls(tmp_path, "npm")) == (verify_exit, expected_npm), (
+        "A failed attestation must stop the dispatch before npm staging.\n" + result.stdout + result.stderr
+    )
+    assert _calls(tmp_path, "gh") == ["view", "download", "verify"], (
+        "The dispatch must verify the downloaded tarball against its source repository"
+    )
+
+
 @pytest.mark.parametrize("guide", ["docs/INSTALL.md", "docs/en/INSTALL.md"])
 def test_install_documents_manual_staging_of_a_skipped_release(guide):
     text = (ROOT / guide).read_text(encoding="utf-8")
@@ -230,6 +387,17 @@ def test_install_documents_manual_staging_of_a_skipped_release(guide):
         and re.search(r"NPM_TOKEN|skip|omit", paragraph, re.I)
         for paragraph in re.split(r"\n\s*\n", text)
     ), f"{guide}: document restaging the release tarball after npm was skipped"
+
+
+@pytest.mark.parametrize("guide", ["docs/INSTALL.md", "docs/en/INSTALL.md"])
+def test_install_explains_attestation_verification_during_recovery(guide):
+    text = (ROOT / guide).read_text(encoding="utf-8")
+    assert any(
+        re.search(r"\.tgz", paragraph)
+        and re.search(r"\b(?:attestation|atestaci[oó]n)\b", paragraph, re.I)
+        and re.search(r"\b(?:verif\w*|comprueba)\b", paragraph, re.I)
+        for paragraph in re.split(r"\n\s*\n", text)
+    ), f"{guide}: explain verification of the release tarball's attestation"
 
 
 def test_workflow_does_not_store_a_cleartext_npm_token(release_workflow):

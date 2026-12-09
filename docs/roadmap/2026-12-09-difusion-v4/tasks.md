@@ -79,6 +79,9 @@ RED: `tests/test_ci_manual_copy.py tests/test_release_npm_step.py` falló con fi
 - Las tres mutaciones de la revisión aplicadas en una copia temporal se detectaron en 4/4 casos. El mutante aislado de detección de pendientes falló en 2/2 casos.
 - Con `gh` y `npm` simulados, la recuperación manual pasó 3/3 casos. Envió los mismos bytes del tarball publicado y rechazó un tag inválido y una release en borrador. Queda por comprobar el recorrido en GitHub Actions y la promoción con 2FA.
 
+
+RED: `tests/test_ci_manual_copy.py tests/test_release_npm_step.py` falló con fix2: 7 failed, 37 passed (exit 1). AssertionError por falta de atestación, permisos del build, verificación previa al staging y documentación EN/ES. Con gh simulado, el dispatch actual llama a npm sin verificar. Los 4 mutantes nuevos de M1 fallan por assert en sus casos aislados (5/5 casos), que pasan contra el script original. El mutante de tag ya cubierto también falla. release.py --check: exit 0 · 2026-12-09.
+
 ### T-02 — README que explica el valor en el primer pantallazo (EN y ES)
 
 - **Descripción**: rehacer el inicio de `README.md` y su espejo `README.es.md`:
@@ -162,6 +165,9 @@ RED: `tests/test_demo_svg.py` falló con fix1: 9 failed, 7 passed (exit 1). Asse
 - La fixture pasó `ledger-lint` con 0 incoherencias y 0 avisos. El dashboard devolvió «Orders CSV export» con 2/2 tareas completadas. La demo muestra seis escenas capturadas en inglés y una petición ilustrativa. Queda pendiente comprobar la vista en GitHub.
 - El DOM volcado por Chromium confirmó `7/7 scenes; 0 clipped text elements; loop=true` con el SVG insertado en HTML local. Chromium agotó el tiempo de cierre después de producir el volcado.
 
+
+RED: `tests/test_demo_svg.py` falló con fix2: 2 failed, 15 passed (exit 1). AssertionError porque la escena presenta una línea añadida por la captura sin etiquetarla como tal y el guion no precisa su origen · 2026-12-09.
+
 ### T-04 — Vídeo de la demo automatizado con VHS (MP4 y GIF)
 
 - **Descripción**: el usuario pidió el 2026-12-09 instalar VHS y automatizar el vídeo. Ya están instalados con winget: VHS 0.12.1, ttyd 1.7.7 y FFmpeg 9.0.2. Esta tarea añade:
@@ -193,6 +199,9 @@ RED: `tests/test_demo_record.py` falló con 11 failed in 0.64s (exit 1). Asserti
 - `python -m pytest -q tests/test_demo_record.py tests/test_demo_svg.py` → `27 passed`, exit 0. `vhs validate docs/demo/demo.tape` aceptó el guion. Los comandos ejecutados con Git Bash sobre una copia de la fixture reprodujeron las siete escenas y coincidieron con el guion del SVG.
 - `git check-ignore -v` confirmó que `dist/` cubre ambas salidas. Se comprobó también que un fallo al reemplazar el MP4 restaura el GIF anterior.
 - La grabación real y la inspección de la imagen, la duración y el tamaño de los binarios quedan pendientes del orquestador.
+
+
+RED: `tests/test_demo_record.py` falló con fix2: 2 failed, 11 passed (exit 1). AssertionError porque VHS simulado recibe HOME y USERPROFILE sustituidos y el bloque oculto del tape no asigna HOME al shell grabado · 2026-12-09.
 
 ## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02, T-03) — npm, README y demo (T-01, T-02, T-03)
 

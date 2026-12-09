@@ -41,6 +41,7 @@ assert paths.keys() == {".mp4", ".gif"}, "VHS needs both output formats"
 
 repo = Path(os.environ["DEMO_TEST_REPO"])
 home = Path(os.environ["HOME"])
+profile = Path(os.environ["USERPROFILE"])
 mode = os.environ["DEMO_TEST_MODE"]
 staged = {}
 for suffix, path in paths.items():
@@ -65,7 +66,7 @@ for path in json.loads(os.environ["DEMO_TEST_OUTPUTS"]):
         with final.open("rb") as video:
             published[final.suffix] = video.read(32).hex()
 Path(os.environ["DEMO_TEST_PROBE"]).write_text(json.dumps({
-    "cwd": str(Path.cwd()), "home": str(home), "home_exists": home.is_dir(),
+    "cwd": str(Path.cwd()), "home": str(home), "userprofile": str(profile),
     "fixture_files": [path.as_posix() for path in Path().rglob("*") if path.is_file()],
     "staged": staged, "published": published,
 }), encoding="utf-8")
@@ -107,7 +108,8 @@ def _record(tmp_path, *, source="PATH", mode="ok", missing=None, previous=None):
     tools = tmp_path / "fake tools"
     other_tools = tmp_path / "other tools"
     home = tmp_path / "caller home"
-    for directory in (tools, other_tools, home):
+    profile = tmp_path / "caller profile"
+    for directory in (tools, other_tools, home, profile):
         directory.mkdir()
     fake_vhs = tmp_path / "fake_vhs.py"
     fake_vhs.write_text(FAKE_VHS, encoding="utf-8")
@@ -128,6 +130,7 @@ def _record(tmp_path, *, source="PATH", mode="ok", missing=None, previous=None):
         "PATH": str(tools if source == "PATH" else home),
         "DEMO_TOOLS_PATH": os.pathsep.join(map(str, (tools, other_tools))) if source != "PATH" else "",
         "HOME": str(home),
+        "USERPROFILE": str(profile),
         "TMPDIR": str(tmp_path),
         "TEMP": str(tmp_path),
         "TMP": str(tmp_path),
@@ -153,13 +156,11 @@ def test_record_publishes_both_outputs_by_rename_after_vhs(tmp_path, source, pre
     assert result.returncode == 0, result.stdout + result.stderr
     assert observation, "The recorder did not run the VHS stand-in"
     cwd = Path(observation["cwd"])
-    home = Path(observation["home"])
     assert cwd != tmp_path / "sample repo" / FIXTURE
     expected = {path.relative_to(ROOT / FIXTURE).as_posix()
                 for path in (ROOT / FIXTURE).rglob("*") if path.is_file()}
     assert expected <= set(observation["fixture_files"]), "VHS did not run in a copy of the demo fixture"
-    assert observation["home_exists"] and home != tmp_path / "caller home"
-    assert not cwd.exists() and not home.exists(), "Recording left temporary directories behind"
+    assert not cwd.parent.exists(), "Recording left temporary directories behind"
 
     mp4, gif = outputs
     assert mp4.is_file() and gif.is_file(), "The recorder did not publish both outputs in dist/demo"
@@ -198,6 +199,28 @@ def test_failed_or_invalid_capture_leaves_no_partial_video(tmp_path, mode, previ
         assert (output.read_bytes() if output.is_file() else None) == previous
     for staged in observation["staged"].values():
         assert not Path(staged["path"]).exists(), "A failed capture left a staging file behind"
+
+
+def test_vhs_inherits_the_callers_home_and_userprofile(tmp_path):
+    result, _, observation = _record(tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert observation, "The recorder did not run the VHS stand-in"
+    assert (Path(observation["home"]), Path(observation["userprofile"])) == (
+        tmp_path / "caller home", tmp_path / "caller profile",
+    ), "VHS and its browser must inherit HOME and USERPROFILE"
+
+
+def test_tape_isolates_the_shell_in_a_hidden_block_before_the_first_scene():
+    tape = _read_tape()
+    request = re.search(r"^Type\b[^\n]*?/custom-agents:pm-cycle\b", tape, re.M)
+    assert request, "The first scene must show the sample request"
+    hidden = re.search(r"^Hide\s*$([\s\S]*)", tape[:request.start()], re.M)
+    assert hidden and not re.search(r"^Show\s*$", hidden[1], re.M), (
+        "Keep shell setup hidden before the first scene"
+    )
+    commands = "\n".join(re.findall(r"^Type(?:@\S+)?\s+([^\n]+)", hidden[1], re.M))
+    assert re.search(r"\bHOME\s*=", commands), "Set the fixture HOME inside the recorded shell"
+    assert re.search(r"\bPS1\s*=", commands), "Set a neutral prompt while the shell is hidden"
 
 
 def test_tape_configures_a_readable_terminal_without_private_data():

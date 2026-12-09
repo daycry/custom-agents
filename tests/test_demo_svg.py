@@ -22,6 +22,7 @@ ROADMAP = FIXTURE / "docs/roadmap"
 INITIATIVE = ROADMAP / "2026-01-01-orders-csv"
 DASHBOARD = ROOT / "skills/roadmap-dashboard/scripts/build_dashboard.py"
 LEDGER_LINT = ROOT / "agent-kits/shared/ledger-lint.py"
+VIDEO_SCRIPT = ROOT / "docs/demo/video-script.md"
 SVG_NS = "{http://www.w3.org/2000/svg}"
 SPECIAL_TEXT = """CSV <field> & "quotes" 'apostrophes'"""
 SENSITIVE_PATTERNS = {
@@ -256,8 +257,30 @@ def test_capture_runs_ledger_lint_and_roadmap_dashboard_on_the_fixture(monkeypat
                    and (Path(options.get("cwd") or ROOT) == FIXTURE
                         or any(str(FIXTURE) in arg for arg in map(str, args)))
                    for called, args, options, result in calls), f"Capture must run {tool.name} on the fixture"
-    assert re.search(r"\b(?:pass(?:ed)?|clean|no (?:issues|errors|warnings)|0 (?:errors|warnings|issues))\b",
-                     _scene_text(transcript, r"\bledger-lint\b"), re.I), "Show the successful ledger check"
+    lint = next(result for tool, _, _, result in calls if tool == LEDGER_LINT)
+    scene = _scene_text(captured, r"\bledger-lint\b")
+    shown = [line.strip() for line in scene.splitlines() if re.search(r"\bledger-lint\b", line, re.I)]
+    stdout = set(lint.stdout.strip().splitlines())
+    labeled_status = r"\bledger-lint\b.*\bexit (?:status|code)\s*[:=]\s*0\b"
+    labeled_summary = (r"\bledger-lint\b.*\b(?:English summary|translated (?:excerpt|summary|output))\b"
+                       r".*\b(?:0|no) (?:issues|errors|inconsistencies)\b.*\b(?:0|no) warnings\b")
+    assert any(line in stdout or re.search(labeled_status, line, re.I)
+               or re.search(labeled_summary, line, re.I) for line in shown), (
+        "Show ledger-lint stdout, a labeled English summary, or an explicitly labeled exit status"
+    )
+
+
+def test_video_script_identifies_how_the_ledger_lint_line_is_produced():
+    script = VIDEO_SCRIPT.read_text(encoding="utf-8")
+    assert any(
+        re.search(r"\bledger[- ]lint\b", paragraph, re.I)
+        and re.search(r"\b(?:stdout|verbatim|translation|translated|English (?:summary|excerpt))\b",
+                      paragraph, re.I)
+        or re.search(r"\bledger[- ]lint\b", paragraph, re.I)
+        and re.search(r"\bexit (?:status|code)\b", paragraph, re.I)
+        and re.search(r"\b(?:capture|recorder|script)\b", paragraph, re.I)
+        for paragraph in re.split(r"\n\s*\n", script)
+    ), "Explain which text comes from ledger-lint and which is added by the capture"
 
 
 def test_roadmap_scene_contains_the_initiative_title_and_completion_from_dashboard(transcript):
