@@ -40,7 +40,7 @@ test-plan: n/a (sin UI)   # README, workflow de release y un generador de SVG co
   - Sin `NPM_TOKEN`, avisa y salta la publicación sin romper la release de GitHub.
   - `docs/INSTALL.md` y su espejo EN explican la automatización y conservan el procedimiento manual como respaldo.
 - **Changelog**: Cada release adjunta el tarball npm y envía el mismo artefacto a staging con procedencia verificable para su aprobación con 2FA.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: ci
 - **Tiempo IA (ejec.)**: est. 1,0h · real —
 - **Dependencias**: —
@@ -75,7 +75,7 @@ RED: `tests/test_release_npm_step.py` falló con 5 failed, 16 passed in 2.27s (e
 
   Parte del borrador del informe de difusión. Cada afirmación debe ser verificable en el repo: nada de cifras de ahorro de tokens sin medir; solo las de tamaño de `docs/TOKEN-EFFICIENCY.md`, citadas como tamaño. El resto del README se conserva y solo se reordena.
 - **Changelog**: El README presenta en su primer pantallazo qué hace custom-agents, cómo se instala y una demo animada del flujo.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: docs
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Dependencias**: T-03 (la demo que se incrusta)
@@ -105,7 +105,7 @@ RED: `tests/test_readme_claims.py` falló con 8 failed, 4 passed in 1.01s (exit 
   - Junto al SVG se deja el guion de grabación para un MP4 de 60 s, `docs/demo/video-script.md` (EN), para que el usuario lo grabe o se automatice con VHS si autoriza instalarlo.
   - Sin rutas absolutas, nombres de usuario ni datos personales en el SVG.
 - **Changelog**: El repo incluye una demo animada del flujo, regenerable con un script, y el guion para grabar el vídeo.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: feature
 - **Tiempo IA (ejec.)**: est. 3,0h · real —
 - **Dependencias**: —
@@ -153,4 +153,30 @@ RED: `tests/test_demo_svg.py` falló con 7 failed in 1.29s (exit 1). AssertionEr
 
 ## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02, T-03) — npm, README y demo (T-01, T-02, T-03)
 
-Pendiente de revisión; sin veredicto.
+Lentes: A+B y C (Opus, contexto fresco, en dos agentes) sobre `92be924..80d7638`, sin `docs/roadmap`. Implementó Codex.
+
+- **La Lente C no encuentra defectos:**
+  - `NPM_TOKEN` solo va en el `env` del paso y no se imprime;
+  - los permisos son mínimos (`contents: read` y `id-token: write` solo en `stage-npm`);
+  - npm 11.21.3 va fijado y con `--ignore-scripts`;
+  - las acciones van fijadas por SHA, `setup-node` incluida (comprobado con `ls-remote`);
+  - el tarball es el de la release: se comprueban la versión frente al tag y la integridad;
+  - no hay `${{ }}` en los scripts;
+  - no hay datos personales.
+- **Diseño de T-01 verificado por el orquestador** en la documentación oficial de npm: el paquete declara `contentPolicy: dual-use`, así que publicar exige 2FA. CI usa staging (`npm stage publish`, npm ≥ 11.15) y el mantenedor aprueba.
+- **Lentes A+B:** 40 tests en verde, el SVG regenerado es idéntico y el espejo EN/ES es correcto. Pero la demo y el inicio del README cumplen el objetivo de difusión solo a medias.
+
+Resultado: 0 Critical, 4 Important y 3 Minor. T-01, T-02 y T-03 vuelven a `en-progreso` para el fix1, que corrige también los Minor.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| I1 | Important | Los comandos de instalación del README no son los de `docs/INSTALL.md`. Claude Code no se instala con un solo comando: la fila exige descargar y extraer el zip, y `--plugin-dir` solo dura la sesión. Además, `npx github:…#v4.0.0` no está documentado en INSTALL. Lo documentado es `/plugin marketplace add daycry/custom-agents` + `/plugin install custom-agents@daycry` (INSTALL.md:162-163) y `npx @daycry/custom-agents install` (:51-56) | T-02 | pendiente (fix1) | `README.md:11-15`, `README.es.md:11-15` |
+| I2 | Important | La demo no tiene escena de revisión, aunque el guion de T-03 la exige y el `<desc>`, el texto alternativo y el README la anuncian. Hoy la revisión solo aparece como una línea de estado `en-revision` | T-03 | pendiente (fix1) | `scripts/demo/demo-script.json:5-68`, `scripts/demo/render_terminal_svg.py:64`, `README.md:19` |
+| I3 | Important | La demo no enseña con salida real el valor que promete el titular. Spec, presupuesto y plan son escenas ilustrativas. Lo capturado es un `PASS` de un script de la fixture y texto en castellano («0 incoherencias», «completadas») en una demo en inglés. La línea 18.136→3.034 caracteres del primer pantallazo no le dice nada a quien llega. Propuesta de la revisión: fixture con `spec.md` y `evaluation.md` reales de la plantilla, mostrando la tabla h/€/tokens y el veredicto go; una sección de revisión con gaps y veredicto en su ledger; `/roadmap-status` capturado con `build_dashboard.py`; y sustituir la línea de tamaño por tres «por qué» (estimar antes de programar, aprobar el plan, evidencia en el ledger) | T-03, T-02 | pendiente (fix1) | `scripts/demo/demo-script.json:5-30,52,68`, `README.md:25`, `README.es.md:25` |
+| I4 | Important | El tag de instalación del README queda fijado en v4.0.0: `release.py` no lo actualiza y ningún test lo vigila, así que tras la 4.1.0 el README seguiría instalando v4.0.0 | T-02 | pendiente (fix1) | `README.md:12-13`, `scripts/release.py`, `tests/test_readme_claims.py` |
+| M1 | Minor | Los tests de T-01 comprueban texto y no comportamiento: un mutante con tres ramas rotas (integridad siempre `undefined`, E404 nunca tolerado, staging nunca detectado) pasa los 8 | T-01 | pendiente (fix1) | `tests/test_release_npm_step.py:70-89` |
+| M2 | Minor | `npm stage list` ignora `status` y se queda con el primer elemento de la versión: una entrada rechazada con los mismos bytes daría «pendiente de aprobación» con exit 0 | T-01 | pendiente (fix1) | `.github/workflows/release.yml:171` |
+| M3 | Minor | Una release que se saltó npm (sin el secret) no se puede pasar a staging después sin reconstruirla: con `retention-days: 1`, relanzar reempaqueta con node «22» flotante y sobrescribe el asset. INSTALL no cubre el caso | T-01 | pendiente (fix1) | `.github/workflows/release.yml:82`, `docs/INSTALL.md` |
+
+**Veredicto del plugin**: gaps (T-01, T-02, T-03)
+
