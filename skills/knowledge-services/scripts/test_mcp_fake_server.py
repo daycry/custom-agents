@@ -1,8 +1,9 @@
 import http.client
 import json
 import socket
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from io import BytesIO
+from pathlib import Path
 from threading import Event
 from unittest.mock import Mock
 
@@ -19,6 +20,7 @@ HEADERS = {
 }
 LIMIT = 262_144
 TRUNCATION = "\n[Output shortened at the UTF-8 byte budget; narrow the selection to retrieve more.]"
+BACKENDS = Path(__file__).resolve().parents[1] / "backends"
 PROJECT = "fdfcc514-0586-47d1-86cf-7064e9a29e38"
 RECORD = "6a52b038-4850-44ab-b949-d9c8b3c0c1f3"
 EVENT = "62c4fbfa-21e7-4a05-aa3d-55c5a0b702a9"
@@ -133,7 +135,8 @@ def test_tools_call_consumen_su_guion_y_registran_peticion():
         ("Authorization", "Bearer invalid-fixture", 401),
         ("Origin", "http://127.0.0.1:1", 403),
         ("Host", "unexpected.invalid", 421),
-        pytest.param("Content-Type", "text/plain", 415, id="415-probable-sin-confirmar"),
+        pytest.param("Content-Type", "text/plain", 400, id="tipo-http-no-json"),
+        pytest.param("Content-Type", "application/jsonx", 415, id="tipo-mcp-no-admitido"),
     ],
 )
 def test_valida_cabeceras_http(header, value, expected):
@@ -293,3 +296,98 @@ def test_confirma_escritura_despues_del_error(tool):
             assert record["receipt"]["event_id"] == EVENT
         else:
             assert record["version"] == 1
+
+
+def test_fix1_arranca_sin_perfil_explicito_con_dos_perfiles(tmp_path, monkeypatch):
+    profile_dir = tmp_path / "sample_assets"
+    profile_dir.mkdir()
+    extra_profile = profile_dir / "mcp-fixture.json"
+    extra_profile.write_text('{"stores": []}', encoding="utf-8")
+    glob = Path.glob
+    discovered = [*glob(BACKENDS, "*/mcp-fixture.json"), extra_profile]
+    assert len(discovered) >= 2
+
+    def discover(path, pattern, *args, **kwargs):
+        if path == BACKENDS and pattern == "*/mcp-fixture.json":
+            return iter(discovered)
+        return glob(path, pattern, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "glob", discover)
+    with ExitStack() as stack:
+        try:
+            server = stack.enter_context(running_server())
+        except ValueError as error:
+            raise AssertionError(f"El segundo perfil impide arrancar el falso: {error}") from error
+        assert result(server, rpc("tools/list")) == {"tools": []}
+
+
+@pytest.mark.parametrize(
+    "variant,message,expected",
+    [
+        ("receipt", call("record", {"project_id": PROJECT, "batch": RECORD, "version": 1}),
+         {"batch": RECORD, "accepted": True}),
+        ("present", call("lookup", {"project_id": PROJECT, "batch": RECORD}),
+         {"batch": RECORD, "revision": 1}),
+        ("absent", call("lookup", {"project_id": PROJECT, "batch": EVENT}),
+         {"missing": EVENT}),
+    ],
+    ids=["recibo", "presente", "ausente"],
+)
+def test_fix1_almacen_responde_con_la_forma_del_perfil(variant, message, expected):
+    profile = {
+        "conflict": "Duplicate batch",
+        "notFound": "Unknown batch",
+        "stores": [{
+            "write": "record",
+            "read": "lookup",
+            "payload": "entry",
+            "recordId": "batch",
+            "responses": {
+                "receipt": {"batch": "$record.batch", "accepted": True},
+                "present": {"batch": "$record.batch", "revision": "$record.version"},
+                "absent": {"missing": "$query.batch"},
+            },
+        }],
+    }
+    with running_server(profile=profile) as server:
+        if variant != "receipt":
+            result(server, call("record", {"project_id": PROJECT, "batch": RECORD, "version": 1}))
+        response = result(server, message)
+
+    assert response.get("structuredContent") == expected
+
+
+def test_fix1_marca_de_recorte_procede_del_perfil():
+    marker = "\n[fixture budget reached]"
+    profile = {"stores": [], "truncationMarker": marker}
+    action = {"result": {"text": "é" * LIMIT}}
+    with running_server(profile=profile, script={"sample": [action]}) as server:
+        response = result(server, call("sample"))
+
+    text = response["content"][0]["text"]
+    assert "structuredContent" not in response
+    assert len(text.encode("utf-8")) <= LIMIT
+    assert text.endswith(marker), text[-120:]
+
+
+@pytest.mark.parametrize(
+    "path,overrides,oversized,expected",
+    [
+        ("/mcp", {"Host": "unexpected.invalid", "Authorization": None}, False, 307),
+        ("/missing", {"Origin": "http://127.0.0.1:1", "Authorization": None}, False, 404),
+        ("/mcp/", {"Host": "unexpected.invalid", "Authorization": None}, False, 401),
+        ("/mcp/", {"Origin": "http://127.0.0.1:1", "Authorization": None}, False, 401),
+        ("/mcp/", {"Host": "unexpected.invalid", "Content-Type": "text/plain"}, False, 400),
+        ("/mcp/", {"Host": "unexpected.invalid", "Origin": "http://127.0.0.1:1"}, False, 421),
+        ("/mcp", {"Host": "unexpected.invalid", "Authorization": None}, True, 413),
+    ],
+    ids=["barra", "ruta", "bearer-antes-de-host", "bearer-antes-de-origin",
+         "tipo-antes-de-host", "host-antes-de-origin", "tamano-antes-de-ruta"],
+)
+def test_fix1_precedencia_de_validaciones_http(path, overrides, oversized, expected):
+    options = {name: value for name, value in {**HEADERS, **overrides}.items() if value is not None}
+    message = call("sample", {"text": "é" * (LIMIT // 2)}) if oversized else rpc("tools/list")
+    with running_server() as server:
+        status, _, _ = post(server, message, path=path, headers=options)
+
+    assert status == expected

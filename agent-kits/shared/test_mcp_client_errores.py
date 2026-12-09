@@ -1,3 +1,5 @@
+from unittest.mock import Mock
+
 import pytest
 
 from test_mcp_client import (
@@ -14,6 +16,10 @@ from test_mcp_client import (
 
 
 LIMIT_MESSAGE = f"Error executing tool {TOOL}: Fixture throttled [code=fixture_limit retry_after={{seconds}}]"
+TOLERANT_RATE_RULE = {
+    "pattern": r"(?s)Error executing tool .*: .* \[code=rate_limited retry_after=(?P<retry_after>[0-9]+)\]",
+    "status": "transitorio",
+}
 ERROR_RULES = [
     {"pattern": rf"Error executing tool {TOOL}: Fixture resource unavailable", "status": "configuracion"},
     {"pattern": r"Fixture input error: expected an integer", "status": "permanente"},
@@ -124,6 +130,41 @@ def test_is_error_desconocido_es_fallo(mcp_client, mcp_server, rules):
 
     assert outcome.get("status") == "fallo"
     assert outcome.get("error") and outcome.get("result") is None
+
+
+def test_fix1_acota_el_trabajo_de_la_regla_tolerante(mcp_client, mcp_server, monkeypatch):
+    # Una cota fija del texto entregado a la regex evita el coste cuadrático
+    # respecto al tamaño de la respuesta, sin depender de tiempos de CI.
+    budget = 8 * 1024
+    prefix = f"Error executing tool {TOOL}"
+    suffix = " [code=rate_limited retry_after=17]"
+    valid = prefix + ": Rate limit exceeded" + suffix
+    messages = [prefix + ": " * repetitions for repetitions in (8_192, 32_768, 65_536)]
+    messages.append(prefix + ": " + "x" * (2 * budget) + suffix)
+    lengths = []
+    original = mcp_client.re
+
+    def observe(pattern, text, *args, **kwargs):
+        if pattern == TOLERANT_RATE_RULE["pattern"]:
+            lengths.append(len(text))
+            if len(text) > budget:
+                # Registrar la infracción sin ejecutar la regex sobre textos largos.
+                return None
+        return original.fullmatch(pattern, text, *args, **kwargs)
+
+    matcher = Mock(wraps=original)
+    matcher.fullmatch.side_effect = observe
+    monkeypatch.setattr(mcp_client, "re", matcher)
+    script = {TOOL: [{"error": message} for message in [*messages, valid]]}
+    with mcp_server(script=script) as server:
+        client = configured_client(mcp_client, server, rules=[TOLERANT_RATE_RULE])
+        oversized = [client.call_tool(TOOL, {}) for _ in messages]
+        control = client.call_tool(TOOL, {})
+
+    assert [outcome.get("status") for outcome in oversized] == ["fallo"] * len(messages)
+    assert (control.get("status"), control.get("retry_after")) == ("transitorio", 17)
+    assert len(valid) in lengths
+    assert max(lengths) <= budget, lengths
 
 
 @pytest.mark.parametrize("source", ["http", "tool"])

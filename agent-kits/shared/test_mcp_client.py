@@ -5,8 +5,10 @@ import socket
 import sys
 import traceback
 from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from ipaddress import ip_address
 from pathlib import Path
+from threading import Thread
 
 import pytest
 
@@ -286,3 +288,65 @@ def test_todos_los_resultados_se_marcan_como_no_confiables(mcp_client, mcp_serve
         outcomes = [client.initialize(), client.list_tools(), client.call_tool(TOOL, {})]
 
     assert [(outcome or {}).get("untrusted") for outcome in outcomes] == [True, True, True]
+
+
+@pytest.mark.parametrize("response", ["sin-cabeceras", "cuerpo-truncado"])
+def test_fix1_escritura_incierta_si_se_corta_la_respuesta(mcp_client, local_network, response):
+    received = []
+
+    class Handler(BaseHTTPRequestHandler):
+        timeout = 3
+
+        def do_POST(self):
+            received.append(self.rfile.read(int(self.headers["Content-Length"])))
+            if response == "cuerpo-truncado":
+                self.send_response_only(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", "200")
+                self.end_headers()
+                self.wfile.write(b'{"jsonrpc":"2.0"')
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        local_network.allowed.add(server.server_address)
+        worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02})
+        worker.start()
+        try:
+            host, port = server.server_address
+            client = mcp_client.McpClient(f"http://{host}:{port}", bearer=BEARER)
+            outcome = client.call_tool(TOOL, {"text": "sample"}, write=True)
+        finally:
+            server.shutdown()
+            worker.join()
+            local_network.allowed.remove(server.server_address)
+
+    assert [json.loads(body)["params"] for body in received] == [
+        {"name": TOOL, "arguments": {"text": "sample"}},
+    ]
+    assert outcome.get("http_status") == (200 if response == "cuerpo-truncado" else None)
+    assert outcome.get("result") is None
+    assert outcome.get("status") == "incierto"
+
+
+@pytest.mark.parametrize(
+    "failure,error",
+    [(TimeoutError, "timeout"), (ConnectionRefusedError, "transport_error")],
+    ids=["timeout-conexion", "conexion-rechazada"],
+)
+def test_fix1_conexion_fallida_antes_del_envio_es_transitoria(mcp_client, monkeypatch, failure, error):
+    connect_attempts = []
+    sent = []
+
+    def fail_connect(sock, address):
+        connect_attempts.append(address)
+        raise failure
+
+    monkeypatch.setattr(socket.socket, "connect", fail_connect)
+    monkeypatch.setattr(socket.socket, "sendall", lambda sock, data: sent.append(data))
+    client = mcp_client.McpClient("http://127.0.0.1:1", bearer=BEARER)
+    outcome = client.call_tool(TOOL, {}, write=True)
+
+    assert connect_attempts == [("127.0.0.1", 1)]
+    assert sent == []
+    assert outcome.get("error") == error
+    assert outcome.get("result") is None
+    assert outcome.get("status") == "transitorio"

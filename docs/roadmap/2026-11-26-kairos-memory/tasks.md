@@ -326,6 +326,8 @@ RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py::test_arranca_en
   - `usage-meter` persistió 0,03 h IA y 4 min de reloj, con cobertura completa de la sesión Codex (ventana `win-8f89646bd74d4c6d9b993d886fb4dbaa`).
   - Interop al día. `lint_plugin` → 0 errores y 16 avisos existentes. Los tres archivos del fix están en alcance contra `HEAD`; la base histórica `1436aaa` sigue señalando 33 archivos y cuatro criterios ajenos al fix.
 
+RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py (fix1, m2–m4)` falló con 11 AssertionError: arranque con dos perfiles (too many values to unpack), recibo/lectura/ausencia y marca de recorte ajenos al perfil, y precedencia HTTP (421/403 antes de 307/404/401 y 415/421 en vez de 400). Pytest: 11 failed, 31 passed in 4.06s (exit 1). El 400 para text/plain se verificó en el código del SDK mcp 1.27.1, transport_security.py:92-112; orden exterior en repo knowledge-graphs, mcp/kairos_mcp/app.py:65-66 y auth.py:63-66 · 2026-12-09.
+
 ### T-04 — Cliente MCP genérico: transporte, guardarraíl de host, topes y plazos
 
 - **Descripción**: `agent-kits/shared/mcp-client.py` (stdlib) con `initialize`, `tools/list` y `tools/call` contra exactamente `<base>/mcp/`, con `Authorization: Bearer`, `Content-Type: application/json`, `Accept: application/json, text/event-stream`, sin `Origin` y sin sobrescribir `Host`. Guardarraíl: solo hosts locales/privados salvo `allow_remote` (`https`, sin IMDS ni enlace local), sin redirecciones y sin proxy del entorno. Tope de cuerpo de 262.144 bytes sobre el cuerpo HTTP completo serializado una vez; tope de respuesta de 1 MiB; plazos separados de lectura (5 s) y escritura (40 s, siempre < 45 s); reloj inyectable. No sabe nada de Kairos.
@@ -377,6 +379,8 @@ En RED también pasaron las 91 pruebas de `tests/test_hook_network_egress.py`.
 - `scope-check.py` contra el RED `86dcaeb` confirmó el alcance de GREEN. Contra `1436aaa` señaló 33 archivos y cuatro criterios modificados antes de GREEN.
 - `usage-meter` cerró y persistió la ventana `win-7b011ffc96964e19a69c09d5e9d4cd01`. Registró 16 min de reloj y 0,10 h IA atribuidas a la sesión que abrió el RED. El relevo dejó el uso de GREEN sin atribución.
 
+RED: `agent-kits/shared/test_mcp_client.py y tests/test_retired_backends_absent.py (fix1, I1–I2)` falló con 5 AssertionError: I1 señala test_nucleo_sin_backend_concreto.py por sus literales retirados; I2 devuelve fallo para cierre y cuerpo truncado tras enviar (esperado incierto) y para timeout y rechazo al conectar (esperado transitorio). Lote con test_mcp_client_http.py y R-ADAPT: 5 failed, 44 passed in 7.34s (exit 1) · 2026-12-09.
+
 ### T-05 — Clasificación de errores: HTTP por código, herramienta por regex anclada
 
 - **Descripción**: el cliente clasifica los errores HTTP por código de estado (nunca por el cuerpo) y los `isError` con una tabla de reglas que le pasa quien lo usa (`re.fullmatch` sobre el mensaje entero, sin `$`). Extrae `retry_after` del texto y `Retry-After` de un 429 de proxy, lo acota a 1 s..24 h y avisa de `Deprecation: true`. El 401 es **terminal** (credencial rechazada): nunca se reintenta.
@@ -422,6 +426,8 @@ RED: `agent-kits/shared/test_mcp_client_errores.py` falló con AssertionError: e
 - Las pruebas de conservación de contenido y estimación de tokens devolvieron `58 passed in 28.69s`. `lint_plugin` devolvió `0 errores · 16 avisos` previos.
 - `scope-check.py` contra el RED `4c091ab` devolvió exit 0. La base `1436aaa` señaló 33 archivos y cuatro criterios modificados antes de GREEN.
 - `usage-meter` persistió 0,05 h IA y 3 min de reloj, con cobertura completa de la ventana Codex `win-faadb11f84ce42f7b6460bd0ba9d12c1`.
+
+RED: `agent-kits/shared/test_mcp_client_errores.py::test_fix1_acota_el_trabajo_de_la_regla_tolerante (fix1, m1)` falló con AssertionError: el espía de fullmatch de la regla tolerante de T-06 recibió longitudes de 16417, 65569, 131105, 16454 y 89 caracteres (tope de la prueba: 8192). El control corto devolvió transitorio y retry_after=17. Pytest del módulo: 1 failed, 58 passed in 3.52s (exit 1) · 2026-12-09.
 
 ---
 
