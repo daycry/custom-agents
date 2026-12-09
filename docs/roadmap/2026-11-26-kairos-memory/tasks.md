@@ -169,6 +169,9 @@ RED: `agent-kits/shared/test_redact_para.py::test_entropia_redacta_tramos_que_no
 - `python scripts/lint_plugin.py` → `lint_plugin: 10 agentes · 0 errores · 16 avisos`. `scope-check --base 1436aaa` devuelve 1 por archivos ajenos al fix2 y cambios previos de criterios en T-04, T-07, T-11 y T-12. Los archivos de esta pasada están declarados en su alcance.
 - `usage-meter close --runtime codex` para `2026-11-26-kairos-memory/T-01-fix2` y `2026-11-26-kairos-memory/T-02-fix2` salió con código 0 y persistió ambos cierres. Las ventanas se solapan y arrojaron los mismos recuentos en la sesión que las abrió (35.260 tokens de entrada, 11.640 de salida, 4.146.048 de lectura de caché, 39 respuestas, 0,07 h IA y 34 min de reloj). El medidor marcó cobertura parcial por el relevo entre sesiones. Estas cifras se cuentan una sola vez y dejan el consumo de GREEN sin medir.
 
+
+RED: `agent-kits/shared/test_redact_para.py -k 'fix3 or entropia_redacta_tramos' (fix3, m1)` falló con 18 AssertionError al sustituir el ID de una referencia propia por [REDACTADO] junto a delimitadores y escapes JSON. El lote devolvió 18 failed, 27 passed, 530 deselected in 3.67s (exit 1). Pasaron los 21 controles de la Lente C, la asignación con dos puntos y los 5 controles previos de tramos y referencias inválidas · 2026-12-09.
+
 ### T-02 — Redacción de estructuras y rechazo antes de encolar
 
 - **Descripción**: añadir `redactar_estructura_para(obj, marcador)` que recorre dicts y listas (también `payload.structured`, que el servidor no redacta) y redacta claves con nombre de secreto y valores de cadena; devuelve un objeto nuevo y deja intacto el de entrada. Fija el orden «redactar → serializar una vez → hashear → encolar» con una función auxiliar que usarán T-14 y T-19.

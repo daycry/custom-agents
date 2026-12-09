@@ -585,6 +585,81 @@ def test_entropia_conserva_referencias_propias(referencia):
     assert redact.redactar_para(texto, MARCA) == texto
 
 
+@pytest.mark.parametrize("plantilla", [
+    pytest.param("la clave **{}**", id="negrita"),
+    pytest.param("token |{}|", id="barra-vertical"),
+    pytest.param("token ref {}#x", id="almohadilla"),
+    pytest.param("token ref {}...", id="puntos-suspensivos"),
+    pytest.param("token ref {}/x", id="barra"),
+    pytest.param("token ref:{}", id="dos-puntos"),
+    pytest.param(r'traza {{"nota":"token {}\nfin"}}', id="escape-json-n"),
+    pytest.param(r'traza {{"nota":"token {}\tfin"}}', id="escape-json-t"),
+])
+@pytest.mark.parametrize("referencia", [
+    pytest.param(f"custom-agents:p/{_CLAVE_RUTA}#g2", id="id-sintetico"),
+    pytest.param("custom-agents:plugin/ADR-013-memory-retrieval#g1", id="id-adr"),
+])
+def test_fix3_entropia_conserva_referencia_propia_junto_a_delimitadores(plantilla, referencia):
+    texto = plantilla.format(referencia)
+    salida = _redactar_y_comprobar(texto)
+    assert salida == texto
+    assert redact.redactar_para(salida, MARCA) == salida
+
+
+@pytest.mark.parametrize("separador", [pytest.param("\n", id="salto"), pytest.param("\t", id="tabulador")])
+def test_fix3_estructura_conserva_referencia_propia_en_json_anidado(separador):
+    texto = f"token custom-agents:p/{_CLAVE_RUTA}#g2{separador}fin"
+    entrada = {"nota": json.dumps({"n": texto})}
+    salida = redact.redactar_estructura_para(entrada, MARCA)
+    assert not oraculo_detecta(salida)
+    assert salida == entrada
+    assert redact.redactar_estructura_para(salida, MARCA) == salida
+
+
+_REF_PROPIA = f"custom-agents:p/{_CLAVE_RUTA}#g1"
+
+
+@pytest.mark.parametrize(("texto", "esperado"), [
+    pytest.param(f"token {_REF_PROPIA}", f"token {_REF_PROPIA}", id="exacta"),
+    pytest.param(f"token {_REF_PROPIA}.", f"token {_REF_PROPIA}.", id="punto-final"),
+    pytest.param(f"token {_REF_PROPIA}:x", f"token custom-agents:p/{MARCA}#g1:x", id="sufijo-dos-puntos"),
+    pytest.param(f"token {_REF_PROPIA}abc", f"token custom-agents:p/{MARCA}#g1abc", id="generacion-con-letras"),
+    pytest.param(f"token custom-agents:a/b/{_CLAVE_RUTA}#g1",
+                 f"token custom-agents:a/b/{MARCA}#g1", id="ruta-de-tres-tramos"),
+    pytest.param(f"token x{_REF_PROPIA}", f"token xcustom-agents:p/{MARCA}#g1", id="prefijo-con-letra"),
+    pytest.param(f"token custom-agents:p/{_CLAVE_RUTA}#g0",
+                 f"token custom-agents:p/{MARCA}#g0", id="generacion-cero"),
+    pytest.param(f"token custom-agents:{_CLAVE_RUTA}/x#g1",
+                 f"token custom-agents:{_CLAVE_RUTA}/x#g1", id="proyecto-de-alta-entropia"),
+    pytest.param(f"token custom-agents:p/{_CLAVE_RUTA}+x#g1",
+                 f"token custom-agents:p/{MARCA}#g1", id="id-con-mas"),
+    pytest.param(f"token custom-agents:p/x#g1/{_CLAVE_RUTA}",
+                 f"token custom-agents:p/x#g1/{MARCA}", id="tramo-tras-generacion"),
+    pytest.param(f"token custom-agents:p/{_CLAVE_RUTA}?#g1",
+                 f"token custom-agents:p/{MARCA}?#g1", id="id-con-interrogacion"),
+    pytest.param(f"token ({_REF_PROPIA})", f"token ({_REF_PROPIA})", id="parentesis"),
+    pytest.param(f"token {_REF_PROPIA} y otra {_CLAVE_RUTA}",
+                 f"token {_REF_PROPIA} y otra {_CLAVE_RUTA}", id="otro-id-fuera-de-ventana"),
+    pytest.param(f"token custom-agents:p/{_CLAVE_RUTA}=#g1",
+                 f"token custom-agents:p/{MARCA}#g1", id="id-con-igual"),
+    pytest.param(f"token {_REF_PROPIA}#g2", f"token custom-agents:p/{MARCA}#g1#g2", id="dos-generaciones"),
+    pytest.param(f"api key en https://{_REF_PROPIA}",
+                 f"api key en https://custom-agents:p/{MARCA}#g1", id="url-con-referencia"),
+    pytest.param(f"token custom-agents:p/é{_CLAVE_RUTA}#g1",
+                 f"token custom-agents:p/é{_CLAVE_RUTA}#g1", id="id-unicode"),
+    pytest.param(f"token custom-agents:p/{_CLAVE_RUTA}\u0301#g1",
+                 f"token custom-agents:p/{MARCA}\u0301#g1", id="id-con-marca-combinante"),
+    pytest.param(f"token={_REF_PROPIA}", f"token={MARCA}", id="asignacion-con-igual"),
+    pytest.param(f"token: {_REF_PROPIA}", f"token: {MARCA}", id="asignacion-con-dos-puntos"),
+    pytest.param(f"Authorization: Bearer {_REF_PROPIA}", f"Authorization: {MARCA}", id="bearer"),
+    pytest.param(f"password {_REF_PROPIA}", f"password {_REF_PROPIA}", id="mencion-de-password"),
+])
+def test_fix3_entropia_conserva_los_resultados_de_la_revision(texto, esperado):
+    salida = _redactar_y_comprobar(texto)
+    assert salida == esperado
+    assert redact.redactar_para(salida, MARCA) == salida
+
+
 def test_estructura_no_redactar_identificadores_en_ninguna_posicion():
     obj = {
         "source": {"sha256": _HEX, "path": "docs/x.md", "id": _UUID},
