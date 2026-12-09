@@ -180,6 +180,16 @@ RED: `agent-kits/shared/test_redact_para.py -k 'fix3 or entropia_redacta_tramos'
 - `ledger-lint.py` → 0 incoherencias y el aviso previo por tamaño (exit 0). `lint_plugin.py` → 0 errores y 16 avisos (exit 0). `scope-check --base 1436aaa` incluye los archivos del fix en el alcance y devuelve exit 1 por archivos y criterios previos ajenos a esta pasada.
 - `usage-meter close --runtime codex` registró 0,03 h IA y 4 min de reloj, con cobertura parcial. El medidor dejó pendiente la transición porque la revisión está abierta.
 
+
+RED: `agent-kits/shared/test_redact_para.py::test_coste_lineal_en_entradas_adversarias[jwt-prefijos-repetidos] (fix4)` falló con AssertionError: (0.09375, 1.625), assert 1.625 < (8 * 0.09375). Medianas de CPU por lote de 8.000 a 32.000 caracteres, x17,33. 1 failed in 11.18s (exit 1) · 2026-12-09.
+
+**Evidencia fix4 (2026-12-09, pasada RED)**
+
+- El lote de control dio `4 passed in 13.05s`. El fuzz diferencial, con semilla `20261209`, comparó los spans y la sustitución en 50.000 textos para `redactar_para` y `redactar`, con cero diferencias respecto a la regex anterior. También pasaron el control de prefijo único sin puntos y los dos fuzz del oráculo vendorizado, que incluyen idempotencia para los textos.
+- `test_no_quedan_copias_dentro_de_agent_kits_shared` dio `1 passed in 0.25s`. `redactar` y `redactar_para` usan la misma regla JWT en `redact.py`, que el journal importa.
+- `lint_plugin.py` dio 0 errores y 16 avisos. `scope-check --base 1436aaa` incluye los dos archivos de la pasada y devuelve 1 por archivos y criterios previos ajenos al fix4.
+- `usage-meter` cerró `2026-11-26-kairos-memory/T-01-fix4` con 0,02 h IA y 2 min de reloj, con cobertura completa de la ventana registrada.
+
 ### T-02 — Redacción de estructuras y rechazo antes de encolar
 
 - **Descripción**: añadir `redactar_estructura_para(obj, marcador)` que recorre dicts y listas (también `payload.structured`, que el servidor no redacta) y redacta claves con nombre de secreto y valores de cadena; devuelve un objeto nuevo y deja intacto el de entrada. Fija el orden «redactar → serializar una vez → hashear → encolar» con una función auxiliar que usarán T-14 y T-19.

@@ -276,6 +276,34 @@ def test_lista_u_objeto_tras_un_nombre_se_tapa_hasta_el_fin_de_linea(texto, espe
     assert salida == esperado and not servidor_detecta(salida)
 
 
+_JWT_ORIGINAL = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")
+
+
+def test_jwt_fuzz_conserva_los_spans_de_la_regex_original():
+    azar = random.Random(20261209)
+    inicios = ("", "eyJ", "-eyJ", "_eyJ", "aeyJ", "a-eyJ", "eyJ-eyJ", "eyJ_eyJ")
+    separadores = (".", ".", ".", "..", " .", "", "-")
+    bordes = ("", " ", ".", "-", "_", "é", "１", "☃", "\u0301")
+    for _ in range(50_000):
+        rachas = ["".join(azar.choices("abAZ09_-", k=azar.choice((7, 8, 9))))
+                  for _ in range(azar.randint(3, 5))]
+        texto = azar.choice(bordes) + azar.choice(inicios) + rachas[0]
+        for racha in rachas[1:]:
+            texto += azar.choice(separadores) + azar.choice(("", "", "", "eyJ", "-eyJ")) + racha
+        texto += azar.choice(bordes)
+
+        # Hasta cinco rachas permiten como mucho un JWT. El marcador, ausente de
+        # la entrada, permite medir su inicio y su fin a partir del texto visible.
+        esperados = [m.span() for m in _JWT_ORIGINAL.finditer(texto)]
+        esperado = _JWT_ORIGINAL.sub(MARCA, texto)
+        salidas = (redact.redactar_para(texto, MARCA), redact.redactar(texto).replace(redact.REDACTADO, MARCA))
+        for salida in salidas:
+            antes, marca, despues = salida.partition(MARCA)
+            obtenidos = [(len(antes), len(texto) - len(despues))] if marca else []
+            assert obtenidos == esperados, (texto, salida)
+            assert salida == esperado, texto
+
+
 _ADVERSARIAS = {
     "asignaciones": lambda n: "password: x\n" * n,
     "comillas": lambda n: 'a="' * n,
@@ -296,6 +324,9 @@ _ADVERSARIAS = {
     "dsn-esquemas": lambda n: "a://" * n,
     "dsn-userinfo": lambda n: "a://u:p" * n,
     "dsn-validos": lambda n: "postgres://u:p@h/db " * (n // 10),
+    # JWT sin puntos (fix4), con muchos comienzos posibles o uno solo.
+    "jwt-prefijos-repetidos": lambda n: "eyJ-" * n,
+    "jwt-prefijo-unico": lambda n: "eyJ" + "a" * n,
 }
 
 
@@ -313,7 +344,9 @@ def test_coste_lineal_en_entradas_adversarias(nombre):
                 pass
         return time.process_time() - inicio
 
-    entrada_corta, entrada_larga = generar(20_000), generar(80_000)
+    # Acotar el caso cuadrático para que el RED tarde segundos.
+    n = 2_000 if nombre == "jwt-prefijos-repetidos" else 20_000
+    entrada_corta, entrada_larga = generar(n), generar(4 * n)
     # El reloj de CPU evita las pausas de planificación. En Windows puede
     # devolver cero para llamadas breves, así que calibramos un lote medible.
     repeticiones = 1
