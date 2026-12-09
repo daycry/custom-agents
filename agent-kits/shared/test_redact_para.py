@@ -4,8 +4,8 @@ python -m pytest -q agent-kits/shared/test_redact_para.py
 
 La redacción por destino sustituye el valor COMPLETO, esquema incluido, por el marcador que acepta el
 servidor de memoria (`[REDACTADO]`). La comprobación de fondo es la del servidor: el texto resultante
-pasa por una copia vendorizada de sus reglas (`fixtures/redaction-server-copy.json`) sin que ninguna
-detecte nada. Si el servidor redactara algo que el cliente dejó pasar, cambiaría el contenido después
+pasa por el comprobador del servidor vendorizado entero (`fixtures/privacy-oracle-copy.py`, fijado a
+un commit y con su sha256 en `fixtures/redaction-server-copy.json`) sin que detecte nada. Si el servidor redactara algo que el cliente dejó pasar, cambiaría el contenido después
 de hashearlo y la escritura idempotente chocaría con `Conflicting event or version`.
 """
 import copy
@@ -13,8 +13,13 @@ import hashlib
 import importlib.util
 import json
 import os
+import random
 import re
+import string
+import subprocess
+import sys
 import time
+import types
 
 import pytest
 
@@ -26,74 +31,62 @@ _spec.loader.exec_module(redact)
 MARCA = "[REDACTADO]"
 
 
-# ---- copia vendorizada de las reglas del servidor -----------------------------------------------
+# ---- oráculo: el comprobador del servidor de memoria, vendorizado entero -------------------------
+# `fixtures/privacy-oracle-copy.py` es una copia byte a byte del fichero de origen, fijada al commit y al
+# sha256 que guarda `fixtures/redaction-server-copy.json`. Se carga tal cual: su única dependencia
+# (`from .errors import MemoryError`) se sustituye por una excepción con el mismo constructor.
 with open(os.path.join(HERE, "fixtures", "redaction-server-copy.json"), encoding="utf-8") as _fh:
     SERVIDOR = json.load(_fh)
+_COPIA_ORACULO = os.path.join(HERE, "fixtures", SERVIDOR["copia"])
 
 
-def _re(nombre):
-    p = SERVIDOR["patrones"][nombre]
-    return re.compile(p["patron"], re.IGNORECASE if "IGNORECASE" in p["flags"] else 0)
+class OraculoRechaza(Exception):
+    """El servidor respondería 422 (`code` dice por qué)."""
+
+    def __init__(self, code, message, status_code=400):
+        super().__init__(message)
+        self.code = code
 
 
-S_CANDIDATO, S_TAG = _re("_CANDIDATE"), _re("_TAG")
-S_PEM_BEGIN = _re("_PEM_BEGIN")
-S_PATRONES = [_re(n) for n in ("_PEM", "_OPENAI", "_AWS", "_BEARER", "_PROVIDER", "_JWT", "_DSN")]
-S_NOMBRE, S_NOMBRES, S_SEGURO = _re("_SECRET_NAME"), _re("_NAMES"), _re("_SAFE_VALUE")
+def _cargar_oraculo():
+    paquete = types.ModuleType("oraculo_servidor")
+    paquete.__path__ = []
+    errores = types.ModuleType("oraculo_servidor.errors")
+    errores.MemoryError = OraculoRechaza
+    sys.modules.setdefault("oraculo_servidor", paquete)
+    sys.modules.setdefault("oraculo_servidor.errors", errores)
+    spec = importlib.util.spec_from_file_location("oraculo_servidor.privacy", _COPIA_ORACULO)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
 
 
-def _s_secret_name(clave):
-    """Port de `secret_name` (repo knowledge-graphs, `server/memory_platform/privacy.py:29-31`)."""
-    clave = re.sub(r"\\+u([0-9a-fA-F]{4})", lambda m: chr(int(m[1], 16)), clave)
-    return bool(S_NOMBRE.search(re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", clave).replace(".", "_").replace("-", "_")))
+ORACULO = _cargar_oraculo()
 
 
-def _s_asignacion_sensible(texto):
-    """Port de la detección de `_assignments` (privacy.py:33-59): True si queda un valor no seguro tras
-    un nombre de secreto, o una comilla sin cerrar (el servidor la rechaza con 422)."""
-    for m in S_NOMBRES.finditer(texto):
-        if not _s_secret_name(m[2]):
-            continue
-        begin = end = m.end()
-        if re.match(r"""(?:\[(?:REDACTED|REDACTADO)\]|\$\{[A-Za-z_][A-Za-z0-9_]*\})(?=$|[\s,;&}\]"'])""",
-                    texto[begin:], re.IGNORECASE):
-            continue
-        quote = re.match(r"""(\\*)(["'])""", texto[begin:])
-        if quote:
-            begin += len(quote[0])
-            end = begin
-            while end < len(texto):
-                if texto[end] == quote[2]:
-                    slashes, at = 0, end - 1
-                    while at >= begin and texto[at] == "\\":
-                        slashes, at = slashes + 1, at - 1
-                    if slashes >= len(quote[1]) and (slashes - len(quote[1])) % (2 * (len(quote[1]) + 1)) == 0:
-                        break
-                end += 1
-            if end == len(texto):
-                return True
-            end -= len(quote[1])
-        else:
-            while end < len(texto) and not re.match(r"""[\r\n&}\]"']""", texto[end]):
-                end += 1
-        if end > begin and not S_SEGURO.fullmatch(texto[begin:end]):
-            return True
-    return False
-
-
-def servidor_detecta(texto):
-    """True si alguna regla vendorizada del servidor vería algo sensible (o rechazaría) en `texto`."""
-    if S_CANDIDATO.search(texto) or S_PEM_BEGIN.search(texto):
+def oraculo_detecta(valor):
+    """`has_sensitive` del servidor; un 422 (comilla, bloque o tope) también cuenta como detección."""
+    try:
+        return ORACULO.has_sensitive(valor)
+    except OraculoRechaza:
         return True
-    if any(p.search(texto) for p in S_PATRONES):
-        return True
-    return _s_asignacion_sensible(texto)
 
 
-def test_la_copia_vendorizada_cita_origen_y_fecha():
-    assert SERVIDOR["origen"].startswith("repo knowledge-graphs, `server/memory_platform/privacy.py:")
+servidor_detecta = oraculo_detecta
+
+
+def _sha256_lf(ruta):
+    with open(ruta, "rb") as fh:
+        return hashlib.sha256(fh.read().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def test_oraculo_vendorizado_entero_con_commit_y_sha256():
+    assert SERVIDOR["origen"] == "repo knowledge-graphs, `server/memory_platform/privacy.py`"
+    assert re.fullmatch(r"[0-9a-f]{40}", SERVIDOR["commit"])
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", SERVIDOR["fecha"])
-    assert servidor_detecta("password=Sup3rS3cr3t!") and not servidor_detecta("password=[REDACTADO]")
+    assert _sha256_lf(_COPIA_ORACULO) == SERVIDOR["sha256"]
+    assert {"has_sensitive", "_assignments", "_NAMES", "_sanitize_text"} <= set(vars(ORACULO))
+    assert oraculo_detecta("password=Sup3rS3cr3t!") and not oraculo_detecta("password=[REDACTADO]")
 
 
 # ---- CA-29: nombres de secreto y variantes -------------------------------------------------------
@@ -282,16 +275,42 @@ def test_lista_u_objeto_tras_un_nombre_se_tapa_hasta_el_fin_de_linea(texto, espe
     assert salida == esperado and not servidor_detecta(salida)
 
 
-@pytest.mark.parametrize("unidad", [
-    "password: x\n", 'a="', "token Zx8K2pQ9vL3mN7rT5wY1aB ", "curl -u a:b ", "\\", "<private>s</private>",
-])
-def test_coste_lineal_en_entradas_adversarias(unidad):
+_ADVERSARIAS = {
+    "asignaciones": lambda n: "password: x\n" * n,
+    "comillas": lambda n: 'a="' * n,
+    "entropia": lambda n: "token Zx8K2pQ9vL3mN7rT5wY1aB " * n,
+    "curl": lambda n: "curl -u a:b " * n,
+    "barras-en-comillas": lambda n: 'password="' + "\\" * n + '"',
+    "private": lambda n: "<private>s</private>" * n,
+    # nombres tras `\` (fix1, I1): rachas de barras delante y detrás de un nombre
+    "barras-solas": lambda n: "\\" * (4 * n),
+    "barra-letra": lambda n: "\\a" * (2 * n),
+    "racha-y-nombre": lambda n: ("\\" * 40 + "nDB_PASSWORD=x ") * (n // 20),
+    "nombre-y-racha": lambda n: ("a" + "\\" * 40 + "u00") * (n // 20),
+    "barra-comilla": lambda n: 'a\\"' * (2 * n),
+    # DSN (fix1, M2): esquemas que no llegan a `://` y `://` sin `@`
+    "dsn-a.": lambda n: "a." * n,
+    "dsn-a-": lambda n: "a-" * n,
+    "dsn-dos-puntos": lambda n: "x://" + ":" * (2 * n),
+    "dsn-esquemas": lambda n: "a://" * n,
+    "dsn-userinfo": lambda n: "a://u:p" * n,
+    "dsn-validos": lambda n: "postgres://u:p@h/db " * (n // 10),
+}
+
+
+@pytest.mark.parametrize("nombre", list(_ADVERSARIAS))
+def test_coste_lineal_en_entradas_adversarias(nombre):
     """Cuadruplicar la entrada no puede multiplicar el tiempo por más de 8 (lineal: ×4; cuadrático: ×16).
     Margen holgado y el mejor de tres para que la carga de la máquina no lo vuelva intermitente."""
+    generar = _ADVERSARIAS[nombre]
+
     def medir(n):
-        texto = 'password="' + unidad * n + '"' if unidad == "\\" else unidad * n
+        texto = generar(n)
         inicio = time.perf_counter()
-        redact.redactar_para(texto, MARCA)
+        try:
+            redact.redactar_para(texto, MARCA)
+        except redact.RedaccionInvalida:
+            pass
         return time.perf_counter() - inicio
     medir(500)
     corto, largo = min(medir(2000) for _ in range(3)), min(medir(8000) for _ in range(3))
@@ -299,19 +318,7 @@ def test_coste_lineal_en_entradas_adversarias(unidad):
 
 
 # ---- T-02: estructuras y «redactar → serializar una vez → hashear» ------------------------------
-def _s_estructura_sensible(valor, profundidad=0):
-    """Port de `has_sensitive` (privacy.py:184-201) con las reglas vendorizadas."""
-    if isinstance(valor, str):
-        return servidor_detecta(valor)
-    if isinstance(valor, dict):
-        for clave, hijo in valor.items():
-            if _s_secret_name(str(clave)) and hijo is not None and hijo != "" and not (
-                    isinstance(hijo, str) and S_SEGURO.fullmatch(hijo)):
-                return True
-        return any(_s_estructura_sensible(h, profundidad + 1) for h in valor.values())
-    if isinstance(valor, (list, tuple)):
-        return any(_s_estructura_sensible(h, profundidad + 1) for h in valor)
-    return False
+_s_estructura_sensible = oraculo_detecta  # `has_sensitive` recorre valores, nombres de clave y listas
 
 
 def _anidar(hoja, niveles):
@@ -433,3 +440,258 @@ def test_t02_coste_acotado_1000_nodos():
 def test_comilla_escapada_dentro_del_valor_y_comando_anidado(texto, esperado):
     salida = redact.redactar_para(texto, MARCA)
     assert salida == esperado and not servidor_detecta(salida)
+
+
+# ---- fix1: oráculo entero (B1), terminador, superconjunto (A11) y gaps de la revisión -----------
+def _redactar_y_comprobar(texto):
+    salida = redact.redactar_para(texto, MARCA)
+    assert not oraculo_detecta(salida), (texto, salida)
+    return salida
+
+
+@pytest.mark.parametrize("texto,secreto", [
+    (r"stdout: 'HOST=db\nDB_PASSWORD=hunter2\nPORT=5432'", "hunter2"),
+    (r"x\tPASSWORD=hunter2", "hunter2"),
+    (r"log \nAPI_KEY=abc123", "abc123"),
+    (r"a\nPgPassword=hunter2", "hunter2"),
+    (r"C:\x\SECRET=hunter2", "hunter2"),
+    (r"C:\token=abc123", "abc123"),
+    ('a\\\\"password": "hunter2"', "hunter2"),
+    (r"x\\u0070assword=hunter2", "hunter2"),
+])
+def test_oraculo_superconjunto_nombre_tras_barra_invertida(texto, secreto):
+    """I1: el servidor lee el nombre que empieza justo detrás de `\\` (`\\nDB_PASSWORD` → `nDB_PASSWORD`)."""
+    assert oraculo_detecta(texto)
+    assert secreto not in _redactar_y_comprobar(texto)
+
+
+@pytest.mark.parametrize("valor", [
+    {"cmd": 'export token=abc"; echo ok'},
+    {"password": None, "api_key": "Sup3rS3cr3t"},
+    {"password": None},
+    {"a": 'token=abc\\"x'},
+    {"log": 'password=a\\"b'},
+    {"x": "password=abc\nb"},
+    {"x": "password=[REDACTADO]\nb"},
+    {"o": {"secret": None, "k": ["token=abc\tz"]}},
+    {"x": json.dumps({"token": None, "y": 'password=abc"q'})},
+])
+def test_oraculo_json_entero_compacto_sigue_limpio_y_es_json(valor):
+    """I2: el JSON entero que se reescribe compacto pasa por el oráculo también como texto crudo."""
+    salida = _redactar_y_comprobar(json.dumps(valor))
+    assert "Sup3rS3cr3t" not in salida and "abc" not in salida, salida
+    json.loads(salida)
+
+
+def test_estructura_oraculo_texto_de_las_claves_se_redacta_sin_perder_valores():
+    """M3: el texto de una clave también se redacta; si dos claves colisionan, ninguna pisa a la otra."""
+    entrada = {"postgres://u:pw@h/db": 1, "Bearer abcdefghijklmnopqrstuvwxyz0123": 2, "ok": 3}
+    salida = redact.redactar_estructura_para(entrada, MARCA)
+    texto = json.dumps(salida)
+    assert "pw@h" not in texto and "abcdefghijklmnop" not in texto, texto
+    assert sorted(salida.values()) == [1, 2, 3] and salida["ok"] == 3
+    assert not oraculo_detecta(salida) and not oraculo_detecta(texto)
+    assert redact.redactar_estructura_para(salida, MARCA) == salida
+
+
+@pytest.mark.parametrize("valor", [{"Password": 0}, {"password": False}, {"password": []}, {"password": {}},
+                                   {"a": ["x", {"Password": 0}]}, {"structured": {"log": r"a\nDB_PASSWORD=hunter2"}}])
+def test_estructura_oraculo_valores_no_texto_bajo_nombre_de_secreto(valor):
+    salida = redact.redactar_estructura_para(valor, MARCA)
+    assert not oraculo_detecta(salida) and not oraculo_detecta(json.dumps(salida)), salida
+
+
+@pytest.mark.parametrize("texto,esperado", [
+    ("(token=abcd)", "(token=[REDACTADO]"),
+    ("password=hunter2.", "password=[REDACTADO]"),
+    ("token: ${TOKEN}x", "token: [REDACTADO]}x"),
+    ("password=hunter2&user=x", "password=[REDACTADO]&user=x"),
+    ("password=hunter2\nsigue", "password=[REDACTADO]\nsigue"),
+    ("a={password=hunter2} b", "a={password=[REDACTADO]} b"),
+    ("x=[token=hunter2] b", "x=[token=[REDACTADO]] b"),
+    ('export token=abc\\"; echo ok', "export token=[REDACTADO]"),
+    ('cmd "token=abc\\"x" fin', 'cmd "token=[REDACTADO]" fin'),
+])
+def test_terminador_del_servidor_y_sin_comilla_desemparejada(texto, esperado):
+    """B1/M6: el valor sin comillas acaba en el terminador del servidor (`\\r\\n&}]"'`), salvo una comilla
+    escapada con `\\`, que no cierra nada: el marcador nunca deja una comilla desemparejada."""
+    salida = redact.redactar_para(texto, MARCA)
+    assert salida == esperado and not oraculo_detecta(salida)
+
+
+_HEX = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+_UUID = "123e4567-e89b-12d3-a456-426614174000"
+NO_REDACTAR = [_HEX, _UUID, f"curator:operation:{_HEX}", "custom-agents:plugin/T-01#g2",
+               "custom-agents:plugin/Ab12CdEf34GhIj56KlMn#g2", "custom-agents:mi-proyecto/2026-01-01-demo#g12"]
+
+
+@pytest.mark.parametrize("plantilla", ["{}", "id {} fin", "source.sha256={}", "ref: {}", "token ref {}",
+                                       "la clave del evento {}", "{} token", "secret id {}"])
+@pytest.mark.parametrize("valor", NO_REDACTAR)
+def test_no_redactar_identificadores_en_texto(valor, plantilla):
+    """A11/M4: hashes, UUID e identificadores de operación o de fuente no se tocan (cambiarían el hash)."""
+    texto = plantilla.format(valor)
+    assert not oraculo_detecta(texto)
+    assert redact.redactar_para(texto, MARCA) == texto
+
+
+def test_estructura_no_redactar_identificadores_en_ninguna_posicion():
+    obj = {
+        "source": {"sha256": _HEX, "path": "docs/x.md", "id": _UUID},
+        "ops": [f"curator:operation:{_HEX}", {"ref": "custom-agents:plugin/T-01#g2"}],
+        "nota": json.dumps({"sha256": _HEX, "ref": "custom-agents:plugin/Ab12CdEf34GhIj56KlMn#g2"}),
+        _HEX: _UUID, "token_ref": "custom-agents:mi-proyecto/2026-01-01-demo#g12",
+    }
+    assert not oraculo_detecta(obj)
+    assert redact.redactar_estructura_para(obj, MARCA) == obj
+    cuerpo, sha = redact.preparar_envio(obj, MARCA)
+    esperado = json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    assert cuerpo == esperado and sha == hashlib.sha256(esperado).hexdigest()
+
+
+def _token(prefijo, alfabeto, largo, azar):
+    return prefijo + "".join(azar.choice(alfabeto) for _ in range(largo))
+
+
+def test_mp_claves_por_forma_y_longitud_sin_depender_de_un_digito():
+    """`mp_` + `token_urlsafe(48)` (64 de `[A-Za-z0-9_-]`); `hf_` + 34 y `npm_` + 36 alfanuméricos (I3, M1)."""
+    azar = random.Random(20261209)
+    sin_digito = string.ascii_letters + "_-"
+    for prefijo, alfabeto, largo in (("mp_", sin_digito, 64), ("mp_", string.ascii_letters + string.digits + "_-", 64),
+                                     ("hf_", string.ascii_letters, 34), ("npm_", string.ascii_letters, 36),
+                                     ("npm_", string.ascii_letters + string.digits, 36)):
+        for _ in range(300):
+            clave = _token(prefijo, alfabeto, largo, azar)
+            salida = redact.redactar_para(f"usa {clave} aqui", MARCA)
+            assert clave[len(prefijo):] not in salida and salida == f"usa {MARCA} aqui", (clave, salida)
+
+
+@pytest.mark.parametrize("texto", ["mp_utils", "import mp_config_loader", "hf_hub_download(repo)",
+                                   "npm_install_dependencies", "npm_config_cache", "hf_" + "a" * 34])
+def test_mp_hf_npm_identificadores_no_se_tapan(texto):
+    assert redact.redactar_para(texto, MARCA) == texto
+
+
+# Sondas de la revisión (intento 1, lentes A, B y C) y aclaraciones del servidor: cada una por el oráculo.
+SONDAS = [
+    r"log: export\nDB_PASSWORD=Sup3rS3cr3t fin", r"x\password=Sup3rS3cr3t", r"C:\token=Zx8K2pQ9vL3mN7rT",
+    "(token=abc123) y sigue", "password=Sup3rS3cr3t.", "the bearer authentication_mechanism_described",
+    "Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123", '{"a": "x", "b": "token=abc)"}',
+    "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY----- password=x", "secret_name: x\\\\\"",
+    json.dumps({"log": "config:\npassword: hunter2\nuser: bob"}), json.dumps({"cmd": "export token=abc\"; echo ok"}),
+    json.dumps({"password": None, "api_key": "Sup3rS3cr3t"}), 'x {"password": null, "api_key": "Sup3rS3cr3t"}',
+    r"stdout: 'HOST=db\nDB_PASSWORD=hunter2\nPORT=5432'", r"log \nAPI_KEY=abc123", r"x\tPASSWORD=hunter2",
+    r"C:\x\SECRET=hunter2", r"a\nPgPassword=hunter2", "password=hunter2", "(token=abcd)", "password=hunter2.",
+    "note: password: hunter2, more", "url postgres://u:p@h/db", "password=\"a\\\"b\"",
+    r'msg={\"password\":\"x1\"}', r'msg={\\\"password\\\":\\\"x1\\\"}', r'\u0070assword=hunter2',
+    r'k \u0070assword=hunter2', r'{"a":"{\"password\":\"x\"}"}', "{'password': 'hunter2'}",
+    "x DB_PASSWORD = 'hunter2'", "password\t:\thunter2", "PASSWORD=hunter2&user=x", "dbPassword: hunter2",
+    "aws.secret-access-key=abc", "X-Api-Key: abc123", "cookie: sid=abc; path=/", "Set-Cookie: sid=abcdef",
+    "authorization: Basic dXNlcjpwYXNz", "connection_string=Server=x;Password=y;", "password=", 'password=""',
+    "token: ${TOKEN}x", "password = [REDACTED] more", "password=[REDACTADO]x", "secret: <SECRET>", "pwd=changeme2",
+    '{"password": "hunter2", "a": 1} trailing', '["password=hunter2"]', '"password=hunter2"',
+    "first line\r\npassword=a\rb", "password=a\u2028b", "password=a\u0085b", "password=a\x0bb",
+    "export token=abc\\\"; echo ok", "export HF_HUB=hf_AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEfGh",
+    "my token hf_AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEfGh", "npm_AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEfGhIj",
+    "mp_AbCdEfGhIjKlMnOp-_QrStUvWxYzAbCdEfGhIjKlMnOpQrStUvWxYzAbCdEfGh",
+    "token ref custom-agents:plugin/Ab12CdEf34GhIj56KlMn#g2", "secret id " + _UUID,
+]
+
+
+@pytest.mark.parametrize("texto", SONDAS)
+def test_oraculo_sondas_de_la_revision(texto):
+    try:
+        salida = redact.redactar_para(texto, MARCA)
+    except redact.RedaccionInvalida:
+        return
+    assert not oraculo_detecta(salida), salida
+    estructura = redact.redactar_estructura_para({"structured": {"nota": texto, texto: [texto]}}, MARCA)
+    assert not oraculo_detecta(estructura) and not oraculo_detecta(json.dumps(estructura, ensure_ascii=False))
+
+
+_PIEZAS = ["password", "token", "apiKey", "DB_PASSWORD", "secret", "aws.secret-access-key", "=", ": ", "\"", "'",
+           "\\", "\\\"", "\\n", "\\t", "\n", " ", "(", ")", ".", ",", "Sup3rS3cr3t", "[REDACTADO]", "${X}", "{", "}",
+           "[", "]", "&", "Bearer ", "abcdefghijklmnopqrstuvwxyz012345", "<private>a</private>", "x", "-", "_",
+           "\\u0070assword", "changeme", "#", "@", "postgres://a:b@h/d", ";", "null", "1", "x://", "a.",
+           "hf_AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEfGh", "mp_" + "AbCdEfGhIj-_" * 5, _HEX, _UUID,
+           "custom-agents:plugin/Ab12CdEf34GhIj56KlMn#g2", "eyJabcdefghi.abcdefghij.abcdefghij", "nDB_PASSWORD",
+           "curl -u a:b ", "\t", "\r"]
+
+
+def _texto_al_azar(azar):
+    return "".join(azar.choice(_PIEZAS) for _ in range(azar.randint(1, 9)))
+
+
+def test_oraculo_fuzz_textos_nada_de_lo_que_sale_es_sensible():
+    """Propiedad (B1/A11): con semilla fija, nada de lo que devuelve `redactar_para` lo detecta el oráculo."""
+    azar, fallos, probados = random.Random(7), [], 0
+    for _ in range(6000):
+        texto = _texto_al_azar(azar)
+        try:
+            salida = redact.redactar_para(texto, MARCA)
+        except redact.RedaccionInvalida:
+            continue
+        probados += 1
+        if oraculo_detecta(salida):
+            fallos.append((texto, salida))
+    assert probados > 4000 and not fallos, (len(fallos), sorted(fallos, key=lambda f: len(f[0]))[:8])
+
+
+def _estructura_al_azar(azar, profundidad=0):
+    r = azar.random()
+    if profundidad > 3 or r < 0.4:
+        return azar.choice([_texto_al_azar(azar), _texto_al_azar(azar), 0, None, "", True, 1.5])
+    if r < 0.7:
+        return {azar.choice([_texto_al_azar(azar), "password", "token", "x", "dbPassword"]):
+                _estructura_al_azar(azar, profundidad + 1) for _ in range(azar.randint(1, 3))}
+    return [_estructura_al_azar(azar, profundidad + 1) for _ in range(azar.randint(1, 3))]
+
+
+def test_estructura_oraculo_fuzz_redactar_y_preparar_envio():
+    """Propiedad (B1/B2): ni la estructura, ni su forma JSON en texto, ni el cuerpo de `preparar_envio`."""
+    azar, fallos, probados = random.Random(11), [], 0
+    for _ in range(2500):
+        valor = _estructura_al_azar(azar)
+        for entrada in (valor, json.dumps(valor)):
+            try:
+                salida = redact.redactar_estructura_para(entrada, MARCA)
+                cuerpo, _sha = redact.preparar_envio(entrada, MARCA)
+            except redact.RedaccionInvalida:
+                continue
+            probados += 1
+            if oraculo_detecta(salida) or oraculo_detecta(json.loads(cuerpo.decode("utf-8"))):
+                fallos.append((entrada, salida))
+    assert probados > 3000 and not fallos, (len(fallos), fallos[:5])
+
+
+_DERIVA = os.path.join(os.path.dirname(os.path.dirname(HERE)), "tests", "integration", "privacy-oracle-drift.py")
+
+
+def _deriva(**extra):
+    entorno = {k: v for k, v in os.environ.items() if k != "KAIROS_REPO_DIR"}
+    entorno.update(extra)
+    return subprocess.run([sys.executable, _DERIVA], capture_output=True, text=True, env=entorno, timeout=60)
+
+
+def test_oraculo_deriva_sin_variable_se_omite():
+    r = _deriva()
+    assert r.returncode == 0 and r.stdout.startswith("privacy-oracle-drift: OMITIDO"), r.stdout + r.stderr
+
+
+def test_oraculo_deriva_compara_el_sha256_vendorizado(tmp_path):
+    destino = tmp_path / "server" / "memory_platform"
+    destino.mkdir(parents=True)
+    with open(_COPIA_ORACULO, "rb") as fh:
+        original = fh.read()
+    (destino / "privacy.py").write_bytes(original.replace(b"\n", b"\r\n"))  # CRLF de un checkout Windows
+    r = _deriva(KAIROS_REPO_DIR=str(tmp_path))
+    assert r.returncode == 0 and r.stdout.startswith("privacy-oracle-drift: OK"), r.stdout + r.stderr
+    (destino / "privacy.py").write_bytes(original + b"\n_ENTROPY=1\n")
+    r = _deriva(KAIROS_REPO_DIR=str(tmp_path))
+    assert r.returncode == 1 and r.stdout.startswith("privacy-oracle-drift: DERIVA"), r.stdout + r.stderr
+    assert SERVIDOR["sha256"] in r.stdout
+
+
+def test_oraculo_deriva_ruta_sin_el_fichero(tmp_path):
+    r = _deriva(KAIROS_REPO_DIR=str(tmp_path))
+    assert r.returncode == 2 and r.stdout.startswith("privacy-oracle-drift: ERROR"), r.stdout + r.stderr
