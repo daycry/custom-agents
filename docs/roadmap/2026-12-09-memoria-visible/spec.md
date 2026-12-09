@@ -251,7 +251,7 @@ Los topes marcados «propuesta» son parámetros de diseño que propone esta spe
 1. Spec **aprobada** por el usuario (2026-12-09).
 2. **E4c (hook de contexto por fichero): opcional y apagado por defecto**, decisión del usuario («opcional apagado»). Se activa con `dev.json` `sesion.contextoFichero: true`; `/setup` lo ofrece y nunca lo activa solo. E4b (memoria por `Archivos` en el brief) cubre el caso principal sin hook.
 3. Si el usuario instala el plugin de claude-mem, su propio `PreToolUse` cubre la inyección por fichero con sus observaciones; E4c sigue siendo la vía sin claude-mem, solo con lo aprobado y en los tres runtimes.
-4. **Go del usuario (2026-12-09)**, con el plan **enlazado al análisis de la consola** (Sesiones, Actividad, Memoria, Integraciones y Capacidades) que se está haciendo con Codex: la F1 de este plan (consola) incorpora las mejoras de UX de ese análisis que encajen. Lo que no encaje va a una iniciativa hermana de UX de la consola, enlazada desde aquí.
+4. **Go del usuario (2026-12-09)**, con el plan **enlazado al análisis de la consola** (Sesiones, Actividad, Memoria, Integraciones y Capacidades) que se está haciendo con Codex: la F1 de este plan (consola) incorpora las mejoras de UX de ese análisis que encajen. Lo que no encaje va a una iniciativa hermana de UX de la consola, enlazada desde aquí. Iniciativa hermana: [`consola-ux`](../2026-12-09-consola-ux/spec.md).
 
 ## Preguntas abiertas
 
