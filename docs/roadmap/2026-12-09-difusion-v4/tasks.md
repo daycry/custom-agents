@@ -150,3 +150,7 @@ RED: `tests/test_demo_svg.py` falló con 7 failed in 1.29s (exit 1). AssertionEr
 - [ ] Sin una de las herramientas, exit 2 con un aviso accionable; nunca un vídeo parcial.
 - [ ] Ningún dato personal ni ruta absoluta aparece en lo grabado.
 - [ ] Los binarios no entran en Git.
+
+## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02, T-03) — npm, README y demo (T-01, T-02, T-03)
+
+Pendiente de revisión; sin veredicto.
