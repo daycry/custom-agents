@@ -107,3 +107,66 @@ Correcciones posteriores al intento 3, ambas con RED y GREEN de Codex y una **ve
 SHA-256 del bloque: `273215fc8bd31f3e245e0c0944b731411e5e71c63699560c35aad4f30868b699`.
 
 **Notas**: (validación kairos 2026-12-09, A11) sustituto previsto de la copia: cuando Kairos cierre su fase 8 publicará `docs/contracts/redaction-cases.json`, casos compartidos entre servidor y cliente; pasará a ser la prueba de superconjunto y la copia vendorizada quedará solo como oráculo de respaldo. Patrón a seguir: `agent-kits/shared/redact.py:383` (`anonimizar`, función pública fuera del bloque) y `redact.py:313` (`redactar`). Cuando Kairos publique `docs/contracts/redaction-cases.json` (su T-43), sustituye a la copia vendorizada. Lección `panel-redesign`: los redactores heurísticos necesitaron 4 rondas; aquí se presupuestan 3 con corpus previo.
+
+## Archivado 2026-12-10 — Revisión de dos lentes — intento 1: Fase 2 (T-03, T-04, T-05) — cliente MCP genérico y servidor falso (T-03, T-04, T-05) (bytes sin cambios)
+
+SHA-256 del bloque: `9acf1645a98a22ccfaab80884877df07547b1c211ff6cdb21fbdf605a0d83e8e`.
+
+## Revisión de dos lentes — intento 1: Fase 2 (T-03, T-04, T-05) — cliente MCP genérico y servidor falso (T-03, T-04, T-05)
+
+**Veredicto del plugin**: gaps (T-03, T-04, T-05)
+
+Lentes: A+B y C (Opus, contexto fresco, en dos agentes) sobre `42c49a7..9abd4d9`. Implementó Codex.
+- **Lente C:** el cliente sale correcto en SSRF y en el guardarraíl de host. Se probaron 20 URL (IPv6, IPv4 mapeada, NAT64, decimal, octal, IMDS, enlace local), además de DNS rebinding, redirecciones, proxies del entorno, TLS, el Bearer fuera de los errores, los topes de 2 MiB con chunked o sin Content-Length, los plazos y el fixture solo en 127.0.0.1.
+- **Lentes A+B:** contrastado con el código real de kairos-mcp (knowledge-graphs 9558b28, solo lectura).
+
+Resultado: 0 Critical, 2 Important y 4 Minor. T-03, T-04 y T-05 vuelven a `en-progreso` para el fix1.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| I1 | Important | Regresión de CI: `tests/test_retired_backends_absent.py` falla (`1 failed`) porque la lista del control R-ADAPT nombra backends retirados (`"kwipu","claude-mem","claude_mem"`). La Verificación de T-03 no queda en verde. Origen: A | T-04 | corregido en fix1 (`55e4625` y `6dba04f`; verificado en el intento 2) | `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py:9` |
+| I2 | Important | Una conexión cortada o un cuerpo truncado después de enviar una escritura sale como `fallo` y no como `incierto`, igual que una conexión rechazada antes de enviar. El diseño (M3, §278, §333) pide `incierto` cuando ya empezó el envío. Además, un timeout de conexión antes de enviar debe ser `transitorio`, no `fallo`. Si la escritura entró, el consumidor se saltaría la espera de 60 s y la conciliación. Origen: B (sonda `scratchpad/km/rev/probe_b.py`) | T-04 | corregido en fix1 (`55e4625` y `6dba04f`; verificado en el intento 2) | `agent-kits/shared/mcp-client.py:289-290,297` |
+| m1 | Minor | El texto de un `isError` (no de fiar, hasta 2 MiB) pasa entero a `re.fullmatch` sin tope de longitud ni plazo. Con la regla tolerante prevista en T-06, `"Error executing tool x" + ": "*n` es cuadrático: 1,39 s con 40 KB, y del orden de 1 h con 2 MiB (CWE-1333/400). Origen: C | T-05 | corregido en fix1 (`55e4625` y `6dba04f`; verificado en el intento 2) | `agent-kits/shared/mcp-client.py:467-470` |
+| m2 | Minor | `mcp_fake_server()` sin perfil explícito falla en cuanto exista un segundo `backends/*/mcp-fixture.json` (`ValueError: too many values to unpack`). Origen: B | T-03 | corregido en fix1 (`55e4625` y `6dba04f`; verificado en el intento 2) | `skills/knowledge-services/scripts/fixtures/mcp_fake_server.py:384` |
+| m3 | Minor | R-ADAPT en el servidor falso: la forma de las respuestas propias de Kairos (literal de presupuesto, recibo `event_id/item_id/jobs`, `{found: false}`, `source_sha256/deleted`) está en el código genérico y no en `kairos_assets/`; un segundo backend la heredaría. Origen: A | T-03 | corregido en fix1 (`55e4625` y `6dba04f`; verificado en el intento 2) | `skills/knowledge-services/scripts/fixtures/mcp_fake_server.py:20,87-118` |
+| m4 | Minor | El falso comprueba en otro orden que el servidor real (`app.py:65-66`, `auth.py:63-66`: 413 → 307/404 → 401 → SDK con Host 421 y Origin 403). Por ejemplo, sin Bearer y con Host ajeno el real da 401 y el falso 421. El 415 por Content-Type podría ser 400 con el SDK real (sin verificar). Al cliente no le afecta, porque los dos son `permanente`. Origen: B | T-03 | corregido en fix1 (`55e4625` y `6dba04f`; verificado en el intento 2) | `skills/knowledge-services/scripts/fixtures/mcp_fake_server.py:220-242` |
+
+Nota para T-06: `_without_bearer` solo redacta el Bearer literal. Las formas escapadas (JSON, URL o base64) se tratan en la robustez del adaptador.
+
+
+## Archivado 2026-12-10 — Revisión de dos lentes — intento 2: Fase 2 (T-03, T-04, T-05) — cliente MCP genérico y servidor falso, fix1 (T-03, T-04, T-05) (bytes sin cambios)
+
+SHA-256 del bloque: `5e31c208c3049b2f6a4c140e950a0e8131e4564bf5e80ed94602b71d29a62d17`.
+
+## Revisión de dos lentes — intento 2: Fase 2 (T-03, T-04, T-05) — cliente MCP genérico y servidor falso, fix1 (T-03, T-04, T-05)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-03","T-04","T-05"],"hallazgos":[{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20); se corrige en T-06","estado":"deuda","evidencia":"agent-kits/shared/mcp-client.py:276","gap":"un error de DNS temporal (EAI_AGAIN) sale fallo y no transitorio","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-04"]}],"id":"R2:T-03,T-04,T-05","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-03":"limpia","T-04":"limpia","T-05":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"cliente de red con credenciales: SSRF, Bearer, topes y parsing"},"D":{"marcada":false,"motivo":"el coste lo cubren los topes y la sonda de ReDoS de la Lente C"},"rango":"9620df7..6dba04f"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | un error de DNS temporal (EAI_AGAIN) sale fallo y no transitorio (B) | T-04 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20); se corrige en T-06 | agent-kits/shared/mcp-client.py:276 |
+
+Selección (`review-lens-select`, `9620df7..6dba04f`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-03 limpia, T-04 limpia, T-05 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre el fix1 (`9620df7..6dba04f`; RED `55e4625`, GREEN `6dba04f`, de Codex), con la tabla del intento 1 traspasada. Corregidos y verificados con las sondas originales:
+- **I1:** `test_retired_backends_absent` en verde. El control R-ADAPT deriva los backends de `backends/*.py` y `*_assets/`, sin literales y con la misma fuerza; un test cubre el descubrimiento de un adaptador nuevo.
+- **I2:** `probe_b.py` da `incierto` en el cierre tras enviar y en el cuerpo truncado, y `transitorio` en la conexión rechazada. `send_started` se marca entre `connect` y `send`.
+- **m1:** el texto de más de 8.192 caracteres se salta antes de casar; con 20 reglas, el peor caso dentro del tope son 1,67 s.
+- **m2:** el servidor falso arranca con varios perfiles.
+- **m3:** la forma de las respuestas está en `kairos_assets/mcp-fixture.json`, y lo genérico no nombra ningún backend.
+- **m4:** el orden 413 → 307/404 → 401 → 400 → 421 → 403 coincide con kairos-mcp.
+
+No hay regresiones de SSRF: las 20 URL siguen rechazadas.
+
+Resultado: 0 Critical, 0 Important y 1 Minor (fuera de las lentes, anterior al fix1). **La fase cierra.**
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| m5 | Minor | Un error de DNS temporal (`socket.gaierror` con EAI_AGAIN) sale como `destination_rejected/fallo` en vez de `transitorio`. Hay además dos divergencias del servidor falso sin verificar, porque el SDK `mcp==1.27.1` no está instalado aquí: el orden 415/406 y el 413 de kairos-mcp en JSON frente al HTML del falso. Para el cliente, ambos casos son `permanente` | T-04 | deuda aceptada (criterio de cierre del usuario, 2026-11-20); se corrige en T-06, que retoma la clasificación en el adaptador | `agent-kits/shared/mcp-client.py:276` |
