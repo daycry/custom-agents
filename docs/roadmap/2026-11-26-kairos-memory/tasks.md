@@ -322,7 +322,7 @@ RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py::test_arranca_en
 
 - **Descripción**: `agent-kits/shared/mcp-client.py` (stdlib) con `initialize`, `tools/list` y `tools/call` contra exactamente `<base>/mcp/`, con `Authorization: Bearer`, `Content-Type: application/json`, `Accept: application/json, text/event-stream`, sin `Origin` y sin sobrescribir `Host`. Guardarraíl: solo hosts locales/privados salvo `allow_remote` (`https`, sin IMDS ni enlace local), sin redirecciones y sin proxy del entorno. Tope de cuerpo de 262.144 bytes sobre el cuerpo HTTP completo serializado una vez; tope de respuesta de 1 MiB; plazos separados de lectura (5 s) y escritura (40 s, siempre < 45 s); reloj inyectable. No sabe nada de Kairos.
 - **Changelog**: Nuevo cliente MCP genérico sin dependencias para hablar con servidores de memoria por HTTP, con host local por defecto.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 11,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,9h · real —
 - **Supervisión**: est. 0,97h (≈25 % IA) · real —
@@ -346,12 +346,18 @@ RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py::test_arranca_en
 - [ ] (P-04, spec aprobada de `docs/roadmap/2026-12-09-memoria-adaptadores/`) La capa HTTP de `mcp-client.py` (guardarraíl de host, topes de cuerpo y respuesta, plazos, sin redirecciones ni proxy del entorno) es una **función pública reutilizable** por adaptadores sin MCP (p. ej. un worker HTTP local o un bridge HTTP), documentada en su docstring; la capa MCP se construye sobre ella. Un test la usa sin JSON-RPC y comprueba que rechaza host público, redirección y respuesta sobre el tope igual que la capa MCP.
 
 **Subtareas**
-- [ ] RED: cabeceras y destino exacto contra el falso
-- [ ] RED: batería de evasiones del guardarraíl (IPv6 mapeada, decimal, `localhost.` con punto, mayúsculas, usuario en la URL)
+- [x] RED: cabeceras y destino exacto contra el falso
+- [x] RED: batería de evasiones del guardarraíl (IPv6 mapeada, decimal, `localhost.` con punto, mayúsculas, usuario en la URL)
 - [ ] GREEN: transporte con `urllib` sin `ProxyHandler` ni redirecciones
 - [ ] Topes y plazos con reloj inyectable
 
 **Notas**: ubicación decidida en el diseño (junto a `outbox.py` y `redact.py`). La guarda de host se escribe como **lista blanca** desde el primer commit (lección de `plugin-audit-2` T-06: las listas negras se cerraron forma a forma en 20 intentos). Patrón de módulo compartido cargable por ruta: `agent-kits/shared/outbox.py:476`.
+
+RED: `agent-kits/shared/test_mcp_client.py` falló con 25 `AssertionError`. El falso no registró `initialize`, `tools/list` ni `tools/call`, y el esqueleto devolvió `None` al rechazar destinos. La ejecución junto con el control R-ADAPT devolvió `25 failed, 1 passed in 0.96s` (exit 1) · 2026-12-09.
+
+RED: `agent-kits/shared/test_mcp_client_http.py` (P-04) falló con 13 `AssertionError`. El endpoint HTTP plano no recibió peticiones y el esqueleto no devolvió los motivos de rechazo. Pytest devolvió `13 failed in 0.77s` (exit 1) · 2026-12-09.
+
+En RED también pasaron las 91 pruebas de `tests/test_hook_network_egress.py`. La ventana de `usage-meter` está abierta desde RED y se cierra en GREEN.
 
 ### T-05 — Clasificación de errores: HTTP por código, herramienta por regex anclada
 
