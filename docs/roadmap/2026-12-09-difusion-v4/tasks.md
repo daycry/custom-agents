@@ -7,7 +7,7 @@ descripcion: >
   scratchpad de la sesión) y decisiones del usuario del mismo día («Añadir npm a release.yml»; «mejorar el
   readme para hacerlo más viral, la creación de un video»). La descripción, los 20 topics y Discussions ya se
   aplicaron en GitHub con OK del usuario.
-estado: en-progreso       # borrador | en-progreso | completado | cancelado
+estado: completado       # borrador | en-progreso | completado | cancelado
 creado: 2026-12-09
 actualizado: 2026-12-09
 flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
@@ -20,7 +20,7 @@ test-plan: n/a (sin UI)   # README, workflow de release y un generador de SVG co
 
 | | |
 |---|---|
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Fecha** | 2026-12-09 |
 | **Plan** | n/a — **vía rápida** (sin spec, evaluación ni plan; ledger ligero, verificación y revisión de dos lentes) |
 
@@ -33,9 +33,11 @@ test-plan: n/a (sin UI)   # README, workflow de release y un generador de SVG co
 > 2. sacar la siguiente release con este workflow, que la deja en staging;
 > 3. aprobarla con 2FA (`npm stage approve` o npmjs.com).
 
+- **Retro**: exenta (vía rápida)
+
 ## Fase 1 — distribución, README y demo
 
-**Estado**: en-progreso · **Estimado**: 5,5h IA · **Real**: — · **Lentes**: A + B (+ C en T-01: secretos de CI)
+**Estado**: completado · **Estimado**: 5,5h IA · **Real**: — · **Lentes**: A + B (+ C en T-01: secretos de CI)
 
 ### T-01 — `release.yml` prepara también la publicación en npm
 
@@ -45,7 +47,8 @@ test-plan: n/a (sin UI)   # README, workflow de release y un generador de SVG co
   - Sin `NPM_TOKEN`, avisa y salta la publicación sin romper la release de GitHub.
   - `docs/INSTALL.md` y su espejo EN explican la automatización y conservan el procedimiento manual como respaldo.
 - **Changelog**: Cada release adjunta el tarball npm y envía el mismo artefacto a staging con procedencia verificable para su aprobación con 2FA.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-09
 - **Tipo**: ci
 - **Tiempo IA (ejec.)**: est. 1,0h · real —
 - **Dependencias**: —
@@ -99,7 +102,8 @@ RED: `tests/test_ci_manual_copy.py tests/test_release_npm_step.py` falló con fi
 
   Parte del borrador del informe de difusión. Cada afirmación debe ser verificable en el repo: nada de cifras de ahorro de tokens sin medir; solo las de tamaño de `docs/TOKEN-EFFICIENCY.md`, citadas como tamaño. El resto del README se conserva y solo se reordena.
 - **Changelog**: El README presenta en su primer pantallazo qué hace custom-agents, cómo se instala y una demo animada del flujo.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-09
 - **Tipo**: docs
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Dependencias**: T-03 (la demo que se incrusta)
@@ -138,7 +142,8 @@ RED: `tests/test_readme_claims.py` falló con fix1: 14 failed, 10 passed (exit 1
   - Junto al SVG se deja el guion de grabación para un MP4 de 60 s, `docs/demo/video-script.md` (EN), para que el usuario lo grabe o se automatice con VHS si autoriza instalarlo.
   - Sin rutas absolutas, nombres de usuario ni datos personales en el SVG.
 - **Changelog**: El repo incluye una demo animada del flujo, regenerable con un script, y el guion para grabar el vídeo.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-09
 - **Tipo**: feature
 - **Tiempo IA (ejec.)**: est. 3,0h · real —
 - **Dependencias**: —
@@ -148,7 +153,7 @@ RED: `tests/test_readme_claims.py` falló con fix1: 14 failed, 10 passed (exit 1
   - `python scripts/demo/render_terminal_svg.py scripts/demo/demo-script.json -o docs/demo/demo.svg && git diff --exit-code docs/demo/demo.svg` → sin diferencias (el SVG del repo es el regenerado).
 
 **Criterios de aceptación**
-- [ ] El SVG se ve animado en GitHub (CSS dentro del SVG, sin JavaScript) y dura unos 60 s.
+- [x] El SVG se ve animado en GitHub (CSS dentro del SVG, sin JavaScript) y dura unos 60 s. (Automático: CSS `@keyframes` de 60 s sin `<script>`, con test, y animación comprobada en Chromium. **Pendiente manual:** verlo en la página del repo tras el merge.)
 - [x] Regenerarlo da los mismos bytes.
 - [x] Las salidas mostradas salen de una captura real o están marcadas como ilustrativas.
 - [x] El SVG pasa la comprobación de rutas absolutas, cuentas y secretos.
@@ -187,7 +192,8 @@ RED: `tests/test_demo_svg.py` falló con fix2: 2 failed, 15 passed (exit 1). Ass
   - Una sección en `docs/demo/video-script.md` con cómo regenerarlo.
   - Sin rutas absolutas, nombres de usuario ni datos personales en lo que se graba: prompt genérico, HOME temporal y la fixture.
 - **Changelog**: El vídeo de la demo se regenera con un comando a partir de un guion versionado.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-09
 - **Tipo**: feature
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Dependencias**: T-03 (fixture y guion)
@@ -197,9 +203,9 @@ RED: `tests/test_demo_svg.py` falló con fix2: 2 failed, 15 passed (exit 1). Ass
   - `python scripts/demo/record.py` (con las herramientas en el PATH) → exit 0 y `dist/demo/custom-agents-demo.mp4` > 100 KB y < 20 MB. Lo ejecuta el orquestador, porque necesita VHS real.
 
 **Criterios de aceptación**
-- [ ] El MP4 y el GIF se generan con un solo comando a partir del tape versionado.
+- [x] El MP4 y el GIF se generan con un solo comando a partir del tape versionado. (`python scripts/demo/record.py`: MP4 de 243.663 B y GIF de 258.751 B, 59,28 s; grabación real del orquestador, 2026-12-09)
 - [x] Sin una de las herramientas, exit 2 con un aviso accionable; nunca un vídeo parcial.
-- [ ] Ningún dato personal ni ruta absoluta aparece en lo grabado.
+- [x] Ningún dato personal ni ruta absoluta aparece en lo grabado. (El orquestador revisó tres fotogramas; grep de usuario, empresa, `Users/`, OneDrive y `daycry` sobre los binarios: 0 coincidencias; revisión del intento 3)
 - [x] Los binarios no entran en Git.
 
 RED: `tests/test_demo_record.py` falló con 11 failed in 0.64s (exit 1). AssertionError por scripts/demo/record.py ausente (9) y docs/demo/demo.tape ausente (2) · 2026-12-09.
@@ -279,12 +285,39 @@ Resultado: 0 Critical, 1 Important (rebatido con evidencia, ver abajo) y 3 Minor
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
 | I1 | Important | `npx @daycry/custom-agents install …`, en el primer pantallazo, instala hoy la 1.20.1 (`dist-tags.latest = 1.20.1`), y la v4.0.0 no tiene `.tgz` entre sus assets, así que la recuperación no puede subirla a npm | T-02 | descartado (rebatido): los comandos del README son correctos y no fijan versión a propósito (I4 del intento 1, con test). Lo desfasado es el registro, no el código. Queda como **condición previa a difundir** (ver la nota de lanzamiento de este ledger): no se publica en HN ni en Reddit hasta que `npm view @daycry/custom-agents version` dé ≥ 4.x. Eso llega con la siguiente release (este workflow la deja en staging) y la aprobación del mantenedor con 2FA. | `README.md:17-20`, `README.es.md:17-20` |
-| M1 | Minor | Hay cuatro ramas de `npm-stage.sh` sin test; sobreviven los mutantes E404-siempre (un E403 o ETIMEDOUT se trataría como «no existe»), `every`→`some`, prerelease→`latest` y la comprobación de nombre eliminada | T-01 | pendiente (fix2) | `scripts/release/npm-stage.sh:21,45,55,68`, `tests/test_release_npm_step.py:131-147` |
-| M2 | Minor | La línea «ledger-lint: checks passed (exit 0)» la escribe `capture.py`, no ledger-lint, y aparece en una escena marcada como capturada | T-03 | pendiente (fix2) | `scripts/demo/capture.py:84`, `docs/demo/video-script.md:28` |
-| M3 | Minor | En la recuperación manual, el tarball sale de un asset de la release, que se puede modificar después de publicarla; solo se comprueban el nombre y la versión (CWE-345). Lo mitiga la aprobación con 2FA | T-01 | pendiente (fix2) | `.github/workflows/release.yml:146-158`, `scripts/release/npm-stage.sh:16-29` |
+| M1 | Minor | Hay cuatro ramas de `npm-stage.sh` sin test; sobreviven los mutantes E404-siempre (un E403 o ETIMEDOUT se trataría como «no existe»), `every`→`some`, prerelease→`latest` y la comprobación de nombre eliminada | T-01 | corregido en fix2 (`793e773`/`5380883`; verificado en el intento 3) | `scripts/release/npm-stage.sh:21,45,55,68`, `tests/test_release_npm_step.py:131-147` |
+| M2 | Minor | La línea «ledger-lint: checks passed (exit 0)» la escribe `capture.py`, no ledger-lint, y aparece en una escena marcada como capturada | T-03 | corregido en fix2 (`793e773`/`5380883`; verificado en el intento 3) | `scripts/demo/capture.py:84`, `docs/demo/video-script.md:28` |
+| M3 | Minor | En la recuperación manual, el tarball sale de un asset de la release, que se puede modificar después de publicarla; solo se comprueban el nombre y la versión (CWE-345). Lo mitiga la aprobación con 2FA | T-01 | corregido en fix2 (`793e773`/`5380883`; verificado en el intento 3) | `.github/workflows/release.yml:146-158`, `scripts/release/npm-stage.sh:16-29` |
 
 **Veredicto del plugin**: gaps (T-01, T-03)
 
 ## Revisión de dos lentes — intento 3: Fase 1 (T-01 a T-04) — npm, README, demo y vídeo, fix2 (T-01, T-02, T-03, T-04)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02","T-03","T-04"],"hallazgos":[],"id":"R3:T-01,T-02,T-03,T-04","intento":3,"lentes":{"A":"sin-hallazgos","B":"sin-hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"limpia","T-03":"limpia","T-04":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"secret NPM_TOKEN, permisos de CI, atestacion y grabacion del shell (privacidad)"},"D":{"marcada":false,"motivo":"sin rutas ni patrones de rendimiento; coste del render cubierto por tests"},"rango":"d63b239..5380883"},"version":1}
+```
+
+Selección (`review-lens-select`, `d63b239..5380883`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 0 Minor. Por tarea: T-01 limpia, T-02 limpia, T-03 limpia, T-04 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre `d63b239..5380883`.
+- **Alcance:** el fix2 de T-01 y T-03 (RED `793e773`, GREEN `5380883`, de Codex) y la primera revisión de T-04 (RED `538940f`, GREEN `b199126` y `5380883`).
+- **Corregidos y verificados:**
+  - M1: 5 de 5 mutantes de `npm-stage.sh` mueren.
+  - M2: la demo dice `ledger-lint exit status: 0`, y el guion aclara que esa línea la añade la captura.
+  - M3: el build atesta el `.tgz` y la recuperación lo verifica con `gh attestation verify --signer-workflow … --source-ref refs/tags/$RELEASE_TAG` antes del staging, con fallo cerrado.
+  - M4: VHS hereda el perfil real y el shell grabado queda aislado (`DEMO_HOME`, PS1, Git Bash sin ficheros de inicio y sin `PROMPT_COMMAND`).
+- **T-04 cumple sus cuatro criterios.** La grabación real del orquestador da un MP4 de 59,28 s y 243.663 B y un GIF de 258.751 B; los tres fotogramas revisados no contienen ningún dato personal.
+- **Lente C:**
+  - permisos `attestations: write` solo en el build;
+  - `attest-build-provenance` fijada al SHA de v3.2.0;
+  - sin `${{ }}` en los `run`, e `inputs.tag` validado con una regex;
+  - `record.py` solo ejecuta `vhs`, `ttyd` y Git Bash sobre una copia temporal.
+- **I1 no se reabre:** sigue siendo la condición de lanzamiento.
+- **Verificación:** 101 pruebas en verde.
+
+Resultado: 0 Critical, 0 Important y 0 Minor. **La iniciativa cierra.** Queda manual, tras el merge, ver el SVG animado en la página de GitHub y el recorrido real en Actions (atestación, `gh attestation verify` y staging de npm).

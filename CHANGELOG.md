@@ -11,9 +11,12 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
-### Changed
+### Changed — `difusion-v4` initiative (2026-12-09)
 
-- Tagged GitHub releases include the npm tarball and submit that same artifact to npm staging with provenance for approval with 2FA.
+- **T-01 — The release workflow also prepares the npm publication.** Each release attaches the npm tarball, attests its build provenance and submits that same artifact to npm staging, where a maintainer approves it with 2FA (the package is declared dual-use). A manual recovery path stages an existing release after verifying its attestation.
+- **T-02 — A README that explains the value at first glance (EN and ES).** The first screen says what custom-agents does, why it helps, how to install it with the documented commands for each runtime, and shows the demo.
+- **T-03 — A reproducible animated demo of the workflow.** The repository includes an animated terminal demo (CSS-only SVG) built from real captured outputs of a sample initiative: request, spec, budget, plan, review with a gap, fix and roadmap status. It regenerates byte for byte.
+- **T-04 — The demo video is recorded automatically with VHS.** `python scripts/demo/record.py` records the MP4 and GIF from a versioned tape in an isolated shell, without personal data; the binaries are not committed.
 
 ## [4.0.0] - 2026-12-08
 

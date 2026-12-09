@@ -11,9 +11,12 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
-### Changed
+### Changed — iniciativa `difusion-v4` (2026-12-09)
 
-- Las releases de GitHub incluyen el tarball de npm y envían ese mismo artefacto a staging con procedencia verificable para su aprobación con 2FA.
+- **T-01 — `release.yml` prepara también la publicación en npm** Cada release adjunta el tarball npm y envía el mismo artefacto a staging con procedencia verificable para su aprobación con 2FA.
+- **T-02 — README que explica el valor en el primer pantallazo (EN y ES)** El README presenta en su primer pantallazo qué hace custom-agents, cómo se instala y una demo animada del flujo. (`README.md`, `README.es.md`, `tests/test_readme_claims.py`)
+- **T-03 — Demo animada del flujo, reproducible y sin herramientas externas** El repo incluye una demo animada del flujo, regenerable con un script, y el guion para grabar el vídeo.
+- **T-04 — Vídeo de la demo automatizado con VHS (MP4 y GIF)** El vídeo de la demo se regenera con un comando a partir de un guion versionado. (`docs/demo/demo.tape`, `scripts/demo/record.py`, `docs/demo/video-script.md`)
 
 ## [4.0.0] - 2026-12-08
 
