@@ -623,18 +623,21 @@ def _texto_al_azar(azar):
 
 
 def test_oraculo_fuzz_textos_nada_de_lo_que_sale_es_sensible():
-    """Propiedad (B1/A11): con semilla fija, nada de lo que devuelve `redactar_para` lo detecta el oráculo."""
+    """Propiedad (B1/A11): con semilla fija, nada de lo que devuelve `redactar_para` lo detecta el oráculo, y
+    volver a redactar la salida no la cambia (idempotencia: el hash de lo enviado no depende de cuántas
+    veces se redactó). Cada texto va también como JSON entero, con él mismo de clave (`{"k": t, t: [t]}`)."""
     azar, fallos, probados = random.Random(7), [], 0
-    for _ in range(6000):
+    for _ in range(4000):
         texto = _texto_al_azar(azar)
-        try:
-            salida = redact.redactar_para(texto, MARCA)
-        except redact.RedaccionInvalida:
-            continue
-        probados += 1
-        if oraculo_detecta(salida):
-            fallos.append((texto, salida))
-    assert probados > 4000 and not fallos, (len(fallos), sorted(fallos, key=lambda f: len(f[0]))[:8])
+        for entrada in (texto, json.dumps({"k": texto, texto: [texto]})):
+            try:
+                salida = redact.redactar_para(entrada, MARCA)
+            except redact.RedaccionInvalida:
+                continue
+            probados += 1
+            if oraculo_detecta(salida) or redact.redactar_para(salida, MARCA) != salida:
+                fallos.append((entrada, salida))
+    assert probados > 5000 and not fallos, (len(fallos), sorted(fallos, key=lambda f: len(f[0]))[:8])
 
 
 def _estructura_al_azar(azar, profundidad=0):
