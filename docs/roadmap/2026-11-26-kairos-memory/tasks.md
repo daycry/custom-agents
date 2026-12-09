@@ -19,10 +19,12 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 | | |
 |---|---|
-| **Estado** | borrador |
+| **Estado** | en-progreso |
 | **Fecha** | 2026-12-09 |
 | **Plan** | [`improvement-plan.md`](./improvement-plan.md) |
 | **Diseño** | [`design.md`](./design.md) — opción O2 (variante: motor de entrega reutilizable `backends/_delivery.py`) |
+
+> **Autorización.** El orquestador dio el OK del plan el 2026-12-09, en virtud del objetivo del usuario («implementa todo el roadmap, toma las mejores decisiones para que sea un software de producción, robusto, con buen rendimiento y código limpio») y de su «continúa» del mismo día, con plugin-audit-2 ya fusionada y publicada (v4.0.0), que era la condición del go. Rama `feat/kairos-memory`, desde `1436aaa`. El usuario pide hacerlo consultando con la sesión kairos: la Fase 1 (redacción) no depende del servidor, y las fases de protocolo (2 en adelante) aplican antes la validación del plan que haga esa sesión.
 
 > **⚠️ Ledger canónico de progreso.** Este fichero es la **fuente única de verdad** del avance del plan. **Cualquier** implementador —el agente `implementer`, el chat principal, o un orquestador SDD externo— **debe** marcar aquí cada tarea (checkbox + estado) al completarla y actualizar el resumen. Los ledgers propios de otras herramientas son **espejo**, no fuente.
 
