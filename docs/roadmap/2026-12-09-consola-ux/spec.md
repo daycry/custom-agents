@@ -1,7 +1,7 @@
 ---
 spec: consola-ux
 descripcion: La consola local (/plugin-catalog --serve) dice qué significa cada dato y qué hacer después — resultado explícito en Actividad, textos llanos en Sesiones, plan y tarea en las transiciones, estados separados en Integraciones, Capacidades agrupadas, accesibilidad, errores accionables, «Cómo empezar» por objetivo y una guía de uso bilingüe. Hermana de memoria-visible, que se queda con la vista Memoria.
-estado: borrador          # borrador | aprobada | implementada | obsoleta
+estado: aprobada          # borrador | aprobada | implementada | obsoleta
 creado: 2026-12-09
 actualizado: 2026-12-09
 evaluacion: pendiente
@@ -301,6 +301,17 @@ Regla de convivencia: en cada fase, un solo dueño por fichero compartido; si do
 1. Reparto aprobado: Memoria (E1, E2, E5) en `memoria-visible`; el resto de la consola en esta iniciativa hermana, enlazada. **Confirmado.**
 2. Plan conjunto de las dos iniciativas. **Confirmado.**
 3. Se mantienen la seguridad de la consola (Host, Origin, cookie + Bearer, sin tokens en URL ni capturas) y sus topes. **Confirmado** (restricción del encargo).
+
+**Aprobación (usuario, 2026-12-09): spec aprobada con los valores por defecto de las nueve preguntas abiertas:**
+- P-01: Actividad muestra el resultado real de cada operación, que ya guarda el almacén (M).
+- P-02: contraste ≥ 4,5:1 y texto ≥ 11 px (WCAG AA).
+- P-03: la guía va en `docs/guides/console.md`, con espejo EN.
+- P-04: una pasada con lector de pantalla (NVDA + Edge) como comprobación manual de qa.
+- P-05: las transiciones guardan el nombre de la iniciativa; el hash solo se resuelve para los registros antiguos.
+- P-06: `session_budget` se separa en dos códigos (conexiones y sesiones registradas).
+- P-07: orden del plan conjunto: medición → P0 de Actividad → base común (contraste, foco y pie) → Memoria (E1/E2 de memoria-visible) → resto → guía.
+- P-08: Capacidades filtra por ámbito, entorno y tipo.
+- P-09: la prueba con un usuario nuevo es opcional.
 
 ## Preguntas abiertas
 
