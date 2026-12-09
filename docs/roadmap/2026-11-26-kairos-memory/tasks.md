@@ -1103,3 +1103,7 @@ RED: `agent-kits/shared/test_mcp_client_errores.py` falló con AssertionError: e
 - 2026-12-09 · «Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02) — redacción para Kairos (T-01, T-02)» → [execution-history.md](execution-history.md) · SHA-256 `f140f856699f698dd55fb397457d590ae218ba4796f5956220d6b3a852eebfbd`
 - 2026-12-09 · «Revisión de dos lentes — intento 2: Fase 1 (T-01, T-02) — redacción para Kairos, fix1 (T-01, T-02)» → [execution-history.md](execution-history.md) · SHA-256 `016d604ffa245f66b0a612d1c933529c4d93aae5d5719726f91bfbef16a9d5c2`
 - 2026-12-09 · «Revisión de dos lentes — intento 3: Fase 1 (T-01, T-02) — redacción para Kairos, fix2 (T-01, T-02)» → [execution-history.md](execution-history.md) · SHA-256 `3b3cdc50b84ec30323692fec018c1ad3e3b8a1b0e66eaf2ba2ad82adadbb4590` · veredicto final: T-01 aprobado (intento 3), T-02 aprobado (intento 3)
+
+## Revisión de dos lentes — intento 1: Fase 2 (T-03, T-04, T-05) — cliente MCP genérico y servidor falso (T-03, T-04, T-05)
+
+Pendiente de revisión; sin veredicto.
