@@ -274,7 +274,7 @@ La verificación compartida de la pasada RED figura en la evidencia fix2 de T-01
 
 ## Fase 2 — Cliente MCP genérico y servidor falso
 
-**Estado**: en-progreso · **Estimado**: 10,2h IA (8,5h base: implementación 3,6 · revisión 3 intentos 1,5 · corrección 3,4) · **Real**: — · **Coste est.**: 1.558 € · **Tokens est.**: 7,31M · **Lentes**: A + B + **C** (red)
+**Estado**: en-revision · **Estimado**: 10,2h IA (8,5h base: implementación 3,6 · revisión 3 intentos 1,5 · corrección 3,4) · **Real**: — · **Coste est.**: 1.558 € · **Tokens est.**: 7,31M · **Lentes**: A + B + **C** (red)
 
 ### T-03 — Servidor MCP falso local para las pruebas
 
@@ -373,37 +373,47 @@ En RED también pasaron las 91 pruebas de `tests/test_hook_network_egress.py`.
 
 - **Descripción**: el cliente clasifica los errores HTTP por código de estado (nunca por el cuerpo) y los `isError` con una tabla de reglas que le pasa quien lo usa (`re.fullmatch` sobre el mensaje entero, sin `$`). Extrae `retry_after` del texto y `Retry-After` de un 429 de proxy, lo acota a 1 s..24 h y avisa de `Deprecation: true`. El 401 es **terminal** (credencial rechazada): nunca se reintenta.
 - **Changelog**: El cliente de memoria distingue clave rechazada, límites de tasa y caídas del servidor, y nunca confunde un error con un éxito.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 10,8h · real —
-- **Tiempo IA (ejec.)**: est. 3,72h · real —
+- **Tiempo IA (ejec.)**: est. 3,72h · real 0,05h
 - **Supervisión**: est. 0,93h (≈25 % IA) · real —
 - **Previsión IA**: 2,45M in / 213k out tok · 21 €
 - **Dependencias**: T-04
 - **Tipo**: backend
 - **Archivos**: `agent-kits/shared/mcp-client.py`, `agent-kits/shared/test_mcp_client_errores.py`
-- **Cubre (tests)**: —
+- **Cubre (tests)**: `agent-kits/shared/test_mcp_client_errores.py`, `agent-kits/shared/test_mcp_client.py`
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_mcp_client_errores.py` → verde: un caso por código HTTP (400, 401, 403, 406, 413, 421, 429, 502, 503, 504), con cuerpo HTML y vacío, uno por regla con texto añadido antes, después y con `\n` final
   - `python -m pytest -q agent-kits/shared/test_mcp_client.py` → verde
 
 **Criterios de aceptación**
-- [ ] CA-23 (parte del cliente): los HTTP se clasifican por código aunque el cuerpo sea HTML o esté vacío; ningún error se trata como éxito; un `isError` sin regla que case es `fallo`, nunca ausencia.
-- [ ] CA-15: con `Rate limit exceeded [code=rate_limited retry_after=2]` o un 429 con `Retry-After: 2`, el cliente no vuelve a llamar antes de 2 s (reloj inyectado); texto añadido tras el corchete no casa.
-- [ ] La espera de un 429 o de `retry_after` se acota a [1 s, 24 h] y **no consume intentos** (el resultado es `transitorio(retry_after)`, distinto de un fallo).
-- [ ] HTTP 401 → `credencial_rechazada` (terminal, sin reintento ni backoff) con el remedio único «clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero»; el cuerpo nunca se imprime entero.
-- [ ] `Deprecation: true` se devuelve como aviso en el resultado.
-- [ ] (validación kairos 2026-12-09, A1) 202 sin cuerpo a `notifications/initialized` es éxito; 307 (no se sigue) → `configuracion` «la base no termina en `/mcp/` o redirige»; 404 HTTP → `configuracion` «`base_url` incorrecta», distinto del `Resource not found` de una herramienta; 415 → defecto del cliente.
-- [ ] (validación kairos 2026-12-09, A3) Los 429 se reconocen solo por `re.fullmatch` sobre el texto completo con el sufijo ` [code=<code> retry_after=<N≥1>]` (`limits.py:5-6, 30-34`), nunca por prefijo; `quota_exceeded` y `too_many_streams` siguen la misma forma (textos deducidos, pendientes de confirmar por Kairos). Ajuste de spec pendiente: CA-15 decía «reconoce por prefijo».
-- [ ] (validación kairos 2026-12-09, A7) El clasificador admite reglas con la bandera `(?s)` para mensajes multilínea con prefijo `Error executing tool <x>: …`; el `fullmatch` sigue cubriendo el mensaje entero.
+- [x] CA-23 (parte del cliente): los HTTP se clasifican por código aunque el cuerpo sea HTML o esté vacío; ningún error se trata como éxito; un `isError` sin regla que case es `fallo`, nunca ausencia.
+- [x] CA-15: con `Rate limit exceeded [code=rate_limited retry_after=2]` o un 429 con `Retry-After: 2`, el cliente no vuelve a llamar antes de 2 s (reloj inyectado); texto añadido tras el corchete no casa.
+- [x] La espera de un 429 o de `retry_after` se acota a [1 s, 24 h] y **no consume intentos** (el resultado es `transitorio(retry_after)`, distinto de un fallo).
+- [x] HTTP 401 → `credencial_rechazada` (terminal, sin reintento ni backoff) con el remedio único «clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero»; el cuerpo nunca se imprime entero.
+- [x] `Deprecation: true` se devuelve como aviso en el resultado.
+- [x] (validación kairos 2026-12-09, A1) 202 sin cuerpo a `notifications/initialized` es éxito; 307 (no se sigue) → `configuracion` «la base no termina en `/mcp/` o redirige»; 404 HTTP → `configuracion` «`base_url` incorrecta», distinto del `Resource not found` de una herramienta; 415 → defecto del cliente.
+- [x] (validación kairos 2026-12-09, A3) Los 429 se reconocen solo por `re.fullmatch` sobre el texto completo con el sufijo ` [code=<code> retry_after=<N≥1>]` (`limits.py:5-6, 30-34`), nunca por prefijo; `quota_exceeded` y `too_many_streams` siguen la misma forma (textos deducidos, pendientes de confirmar por Kairos). Ajuste de spec pendiente: CA-15 decía «reconoce por prefijo».
+- [x] (validación kairos 2026-12-09, A7) El clasificador admite reglas con la bandera `(?s)` para mensajes multilínea con prefijo `Error executing tool <x>: …`; el `fullmatch` sigue cubriendo el mensaje entero.
 
 **Subtareas**
 - [x] RED: test parametrizado de códigos y de reglas
-- [ ] GREEN: clasificador por código y por tabla inyectada
-- [ ] Extracción y acotado de `retry_after`
+- [x] GREEN: clasificador por código y por tabla inyectada
+- [x] Extracción y acotado de `retry_after`
 
 **Notas**: la tabla de mensajes de Kairos **no** vive aquí: es dato del adaptador (`kairos_assets/errores.json`, T-06). El cliente solo aplica la tabla que recibe. Ver decisiones D-01 y D-03 del plan (401 terminal; 429 del hito B). Cierre de Fase 2: Lente C obligatoria.
 
 RED: `agent-kits/shared/test_mcp_client_errores.py` falló con AssertionError: el HTTP 401 devuelve `fallo` en vez de `credencial_rechazada`, los `isError` quedan en `result` y se envía una segunda petición antes del plazo. Salida de `pytest -q --tb=line`: `56 failed, 2 passed in 3.33s` (exit 1) · 2026-12-09.
+
+**Evidencia GREEN (2026-12-09)**
+
+- `python -m pytest -q agent-kits/shared/test_mcp_client_errores.py` → `58 passed in 4.39s` (exit 0).
+- `python -m pytest -q agent-kits/shared/test_mcp_client.py` → `25 passed in 2.16s` (exit 0).
+- Las reglas sintéticas verifican el mensaje completo, incluidas las líneas múltiples. El cliente aplaza las llamadas por instancia con el reloj monótono y devuelve el plazo restante. Un 429 con `Retry-After` ausente o inválido aplica 1 s. Las sondas adicionales comprobaron fechas HTTP, valores grandes, el aviso en una notificación 202 y la entrega incierta de escrituras ante 502/504.
+- Las pruebas del cliente, transporte HTTP, neutralidad del núcleo y salida de red devolvieron `188 passed in 122.67s`. Las 96 pruebas del cliente y transporte midieron 87 % de cobertura de líneas del módulo completo.
+- Las pruebas de conservación de contenido y estimación de tokens devolvieron `58 passed in 28.69s`. `lint_plugin` devolvió `0 errores · 16 avisos` previos.
+- `scope-check.py` contra el RED `4c091ab` devolvió exit 0. La base `1436aaa` señaló 33 archivos y cuatro criterios modificados antes de GREEN.
+- `usage-meter` persistió 0,05 h IA y 3 min de reloj, con cobertura completa de la ventana Codex `win-faadb11f84ce42f7b6460bd0ba9d12c1`.
 
 ---
 

@@ -8,8 +8,11 @@ import re
 import socket
 import urllib.request
 from concurrent.futures import Future
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from itertools import count
-from threading import BoundedSemaphore, Thread
+from math import ceil
+from threading import BoundedSemaphore, Lock, Thread
 from time import monotonic
 from urllib.error import URLError
 from urllib.parse import urlsplit
@@ -28,6 +31,27 @@ _HTTP_TOKEN = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 _REDIRECT_CODES = {300, 301, 302, 303, 305, 307, 308}
 _PROTOCOL_VERSION = "2025-03-26"
 _DNS_SLOTS = BoundedSemaphore(4)
+_MAX_RETRY_AFTER = 86_400
+_HTTP_ERROR_CLASSES = {
+    307: "configuracion",
+    400: "permanente",
+    401: "credencial_rechazada",
+    403: "configuracion",
+    404: "configuracion",
+    406: "permanente",
+    413: "permanente",
+    415: "permanente",
+    421: "configuracion",
+    429: "transitorio",
+    502: "transitorio",
+    503: "transitorio",
+    504: "transitorio",
+}
+_HTTP_REMEDIES = {
+    307: "la base no termina en `/mcp/` o redirige",
+    401: "clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero",
+    404: "`base_url` incorrecta",
+}
 
 
 def _url_parts(url):
@@ -221,7 +245,8 @@ def http_request(url, *, method, body=None, headers=None, allow_remote=False, wr
     Only loopback and private addresses are allowed by default. Remote addresses
     require allow_remote=True and HTTPS. Redirects and environment proxies are
     disabled. A rejected request or unreadable response returns an error code
-    without a body. The response byte limit is 2 MiB.
+    without a body, retaining the HTTP status and headers if received. The
+    response byte limit is 2 MiB.
     """
     deadline = _Deadline(monotonic if clock is None else clock, write)
     if body is not None and not isinstance(body, bytes):
@@ -248,25 +273,28 @@ def http_request(url, *, method, body=None, headers=None, allow_remote=False, wr
     opener = urllib.request.OpenerDirector()
     opener.add_handler(_BoundedHTTPHandler(addresses, deadline))
     request = urllib.request.Request(url, data=body, headers=headers, method=method)
+    received = {}
     try:
         with opener.open(request, timeout=deadline.remaining()) as response:
+            received = {"http_status": response.status, "headers": response.headers}
             deadline.remaining()
             if response.status in _REDIRECT_CODES:
-                return _failure("redirect", http_status=response.status)
+                return {**_failure("redirect"), **received}
             if response.length is not None and response.length > _RESPONSE_LIMIT:
-                return _failure("response_too_large", http_status=response.status)
+                return {**_failure("response_too_large"), **received}
             data = response.read(_RESPONSE_LIMIT + 1)
             deadline.remaining()
             if len(data) > _RESPONSE_LIMIT:
-                return _failure("response_too_large", http_status=response.status)
+                return {**_failure("response_too_large"), **received}
             if response.length:
-                return _failure("invalid_response", http_status=response.status)
+                return {**_failure("invalid_response"), **received}
             return {"status": response.status, "headers": response.headers, "body": data}
     except (OSError, http.client.HTTPException, ValueError) as error:
         cause = error.reason if isinstance(error, URLError) else error
         if isinstance(cause, TimeoutError):
-            return _failure("timeout", "incierto" if write and deadline.send_started else "fallo")
-        return _failure("transport_error")
+            status = "incierto" if write and deadline.send_started else "fallo"
+            return {**_failure("timeout", status), **received}
+        return {**_failure("transport_error"), **received}
 
 
 def _without_bearer(value, bearer):
@@ -277,8 +305,50 @@ def _without_bearer(value, bearer):
     return value.replace(bearer, "[redacted]") if isinstance(value, str) else value
 
 
+def _retry_seconds(value):
+    if value is None or not re.fullmatch(r"[0-9]+", value):
+        return None
+    digits = value.lstrip("0")
+    if len(digits) > len(str(_MAX_RETRY_AFTER)):
+        return _MAX_RETRY_AFTER
+    return max(1, min(int(digits or "0"), _MAX_RETRY_AFTER))
+
+
+def _http_retry_after(headers):
+    value = headers.get("Retry-After", "").strip()
+    seconds = _retry_seconds(value)
+    if seconds is not None:
+        return seconds
+    try:
+        retry_at = parsedate_to_datetime(value)
+        if retry_at.tzinfo is None:
+            retry_at = retry_at.replace(tzinfo=timezone.utc)
+    except (ValueError, OverflowError):
+        return 1
+    seconds = ceil((retry_at - datetime.now(timezone.utc)).total_seconds())
+    return max(1, min(seconds, _MAX_RETRY_AFTER))
+
+
+def _http_failure(status, headers, *, write):
+    error = "redirect" if status in _REDIRECT_CODES else "http_error"
+    classification = _HTTP_ERROR_CLASSES.get(status, "configuracion" if error == "redirect" else "fallo")
+    if write and status in {502, 504}:
+        classification = "incierto"
+    outcome = _failure(error, classification, http_status=status)
+    if status in _HTTP_REMEDIES:
+        outcome["remedy"] = _HTTP_REMEDIES[status]
+    if status == 429:
+        outcome["retry_after"] = _http_retry_after(headers)
+    return outcome
+
+
 class McpClient:
-    def __init__(self, base_url, *, bearer, allow_remote=False, clock=None):
+    """Use ordered error rules with a regex `pattern`, a `status` and an
+    optional named `retry_after` capture of seconds. A match covers the entire
+    tool error message. A retry delay defers subsequent calls on this client.
+    """
+
+    def __init__(self, base_url, *, bearer, allow_remote=False, clock=None, error_rules=()):
         try:
             parts = _url_parts(base_url)
             if "?" in base_url:
@@ -288,7 +358,10 @@ class McpClient:
             self._url = None
         self._bearer = bearer
         self._allow_remote = allow_remote
-        self._clock = clock
+        self._clock = monotonic if clock is None else clock
+        self.error_rules = error_rules
+        self._retry_at = float("-inf")
+        self._retry_lock = Lock()
         self._ids = count(1)
         self._version = None
 
@@ -305,7 +378,11 @@ class McpClient:
         if isinstance(version, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", version):
             self._version = version
         notification = self._rpc("notifications/initialized", notification=True)
-        return notification if "error" in notification else outcome
+        result = notification if "error" in notification else outcome
+        warnings = outcome.get("warnings") or notification.get("warnings")
+        if warnings:
+            result["warnings"] = warnings
+        return result
 
     def list_tools(self):
         return self._rpc("tools/list")
@@ -314,6 +391,10 @@ class McpClient:
         return self._rpc("tools/call", {"name": name, "arguments": arguments}, write=write)
 
     def _rpc(self, method, params=None, *, write=False, notification=False):
+        with self._retry_lock:
+            remaining = self._retry_at - self._clock()
+        if remaining > 0:
+            return {"untrusted": True, **_failure("retry_pending", "transitorio"), "retry_after": ceil(remaining)}
         if not self._url:
             return {"untrusted": True, **_failure("destination_rejected")}
         message = {"jsonrpc": "2.0", "method": method}
@@ -337,25 +418,60 @@ class McpClient:
             self._url, method="POST", body=body, headers=headers,
             allow_remote=self._allow_remote, write=write, clock=self._clock,
         )
+        response_headers = response.get("headers", {})
+        outcome = self._rpc_outcome(response, response_headers, message, write=write, notification=notification)
+        if response_headers.get("Deprecation", "").strip().lower() == "true":
+            outcome["warnings"] = ["Deprecation: true"]
+        if "retry_after" in outcome:
+            with self._retry_lock:
+                self._retry_at = max(self._retry_at, self._clock() + outcome["retry_after"])
+        return {"untrusted": True, **outcome}
+
+    def _rpc_outcome(self, response, headers, message, *, write, notification):
+        status = response.get("http_status", response["status"])
+        if isinstance(status, int) and not 200 <= status < 300:
+            return _http_failure(status, headers, write=write)
         if "error" in response:
-            return {"untrusted": True, **response}
-        status = response["status"]
-        if not 200 <= status < 300:
-            return {"untrusted": True, **_failure("http_error", http_status=status)}
+            return _failure(response["error"], response["status"], response.get("http_status"))
         if notification and not response["body"]:
-            return {"untrusted": True, "http_status": status}
+            return {"http_status": status}
         try:
             payload = json.loads(response["body"])
             if (not isinstance(payload, dict) or payload.get("jsonrpc") != "2.0"
                     or type(payload.get("id")) is not int or payload["id"] != message.get("id")):
                 raise ValueError
             if "error" in payload:
-                return {"untrusted": True, **_failure("rpc_error", http_status=status)}
+                return _failure("rpc_error", http_status=status)
             result = payload.get("result")
             if not isinstance(result, dict):
                 raise ValueError
+            is_error = result.get("isError", False)
+            if not isinstance(is_error, bool):
+                raise ValueError
+            if is_error:
+                return self._tool_failure(result, status)
             if self._bearer:
                 result = _without_bearer(result, self._bearer)
         except (ValueError, RecursionError):
-            return {"untrusted": True, **_failure("invalid_response", http_status=status)}
-        return {"result": result, "untrusted": True, "http_status": status}
+            return _failure("invalid_response", http_status=status)
+        return {"result": result, "http_status": status}
+
+    def _tool_failure(self, result, status):
+        outcome = _failure("tool_error", http_status=status)
+        content = result.get("content")
+        if not isinstance(content, list) or len(content) != 1:
+            return outcome
+        block = content[0]
+        if not isinstance(block, dict) or block.get("type") != "text" or not isinstance(block.get("text"), str):
+            return outcome
+        text = block["text"]
+        outcome["message"] = _without_bearer(text, self._bearer) if self._bearer else text
+        for rule in self.error_rules:
+            match = re.fullmatch(rule["pattern"], text)
+            if match:
+                outcome["status"] = rule["status"]
+                seconds = _retry_seconds(match.groupdict().get("retry_after"))
+                if seconds is not None:
+                    outcome["retry_after"] = seconds
+                break
+        return outcome
