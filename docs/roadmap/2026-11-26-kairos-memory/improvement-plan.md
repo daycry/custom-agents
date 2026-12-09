@@ -40,10 +40,10 @@ generacion:
 
 | Métrica | Estimado | Real | Confianza |
 |--------|---------|------|-----------|
-| Tiempo humano | **164,4h** (137,0h base +20 %) | 0h | Baja (las horas humanas nunca se han validado en este repo) |
-| Tiempo IA (ejecución) | **67,6h** (56,3h base +20 %: 22,0h implementar + 11,6h revisión + 22,7h corrección) (+ 16,9h supervisión) | 0h | Media-Baja |
-| Coste total | **≈ 8.615 €** de referencia · **≈ 1.240 €** previstos del ciclo agéntico | 0 € | Media (referencia) · Baja (agéntico) |
-| Tokens IA | **≈ 48,4M facturables** (in 44,6M / out 3,9M) + ≈ 581M de lectura de caché | 0 | Baja |
+| Tiempo humano | **166,8h** (139,0h base +20 %) | 0h | Baja (las horas humanas nunca se han validado en este repo) |
+| Tiempo IA (ejecución) | **68,3h** (56,9h base +20 %: 22,3h implementar + 11,6h revisión + 23,0h corrección) (+ 17,1h supervisión) | 0h | Media-Baja |
+| Coste total | **≈ 8.739 €** de referencia · **≈ 1.253 €** previstos del ciclo agéntico | 0 € | Media (referencia) · Baja (agéntico) |
+| Tokens IA | **≈ 49,0M facturables** (in 45,0M / out 3,9M) + ≈ 588M de lectura de caché | 0 | Baja |
 | Multiplicador productividad | **×1,95** | — | — |
 | Tareas | **25** en 9 fases | 0 hechas | — |
 
@@ -57,14 +57,14 @@ Horas IA con margen; cada fase incluye su partida explícita de revisión (3 int
 |------|-------------|---------|-------------------|---------|
 | F1 — Redacción por destino | 8,4 | 2,0 · 1,5 · 3,5 | 5,54M / 0,48M | 888 |
 | F2 — Cliente MCP genérico y servidor falso | 10,2 | 3,6 · 1,5 · 3,4 | 6,73M / 0,59M | 1.558 |
-| F3 — Adaptador kairos: salud y lectura | 7,56 | 2,8 · 1,4 · 2,1 | 4,99M / 0,43M | 1.063 |
+| F3 — Adaptador kairos: salud y lectura | 8,28 | 3,1 · 1,4 · 2,4 | 5,46M / 0,47M | 1.187 |
 | F4 — /setup y /doctor | 6,24 | 2,1 · 1,2 · 1,9 | 4,12M / 0,36M | 785 |
 | F5 — Motor de entrega reutilizable | 5,04 | 1,6 · 1,0 · 1,6 | 3,32M / 0,29M | 479 |
 | F6 — Publicación documental | 12,12 | 3,4 · 2,0 · 4,7 | 7,99M / 0,70M | 1.449 |
 | F7 — Envío episódico (journal e hitos) | 11,4 | 3,3 · 2,0 · 4,2 | 7,52M / 0,65M | 1.385 |
 | F8 — Extensibilidad, ciclo, documentación e interop | 4,8 | 2,3 · 0,7 · 1,0 | 3,17M / 0,28M | 657 |
 | F9 — Integración real | 1,8 | 0,9 · 0,3 · 0,3 | 1,19M / 0,10M | 340 |
-| **Total** | **67,56h** | **22,0 · 11,6 · 22,7** | **44,6M / 3,9M** | **8.604 €** (+ proceso ≈ 12 €) |
+| **Total** | **68,28h** | **22,3 · 11,6 · 23,0** | **45,0M / 3,9M** | **8.728 €** (+ proceso ≈ 12 €) |
 
 Coste por fase = horas humanas con margen × 50 €/h + tokens de la fase (incluida la lectura de caché estimada).
 
@@ -93,17 +93,17 @@ Coste por fase = horas humanas con margen × 50 €/h + tokens de la fase (inclu
 
 | Concepto | Cálculo | Importe |
 |----------|---------|---------|
-| Desarrollo (humano equivalente, base) | 137,0h × 50 €/h | 6.850 € |
-| Margen de contingencia | +20 % sobre desarrollo base | 1.370 € |
-| Tokens IA (input) | 44,6M tok × 4,60 €/M | 205 € |
-| Tokens IA (output) | 3,9M tok × 18,40 €/M | 71 € |
-| Tokens IA (lectura de caché) | ≈ 581M tok × 0,184 €/M | 107 € |
+| Desarrollo (humano equivalente, base) | 139,0h × 50 €/h | 6.950 € |
+| Margen de contingencia | +20 % sobre desarrollo base | 1.390 € |
+| Tokens IA (input) | 45,0M tok × 4,60 €/M | 207 € |
+| Tokens IA (output) | 3,9M tok × 18,40 €/M | 72 € |
+| Tokens IA (lectura de caché) | ≈ 588M tok × 0,184 €/M | 108 € |
 | Coste de proceso (LES-008) | spec 3,25 + evaluación 1,77 + diseño 4,14 medidos + plan 2,80 medidos | ≈ 12 € |
-| **Total estimado (con margen)** | | **≈ 8.615 €** |
+| **Total estimado (con margen)** | | **≈ 8.739 €** |
 
-**Lectura correcta (LES-007):** los 8.220 € de desarrollo son la referencia de horas humanas equivalentes; la ejecución es íntegra por agentes. El desembolso previsto del ciclo agéntico es **≈ 1.240 €** = tokens (383 €) + proceso (12 €) + supervisión (16,89h × 50 € = 845 €).
+**Lectura correcta (LES-007):** los 8.340 € de desarrollo son la referencia de horas humanas equivalentes; la ejecución es íntegra por agentes. El desembolso previsto del ciclo agéntico es **≈ 1.253 €** = tokens (387 €) + proceso (12 €) + supervisión (17,07h × 50 € = 854 €).
 
-**Herencia de la evaluación y diferencias declaradas.** Las horas por característica (C-01..C-08) se heredan tal cual y se reparten en fases: C-05 → F1, C-01 → F2, C-02 → F3, C-06 → F4, C-03 y C-04 → F5 + F6 + F7 (el motor `_delivery.py` toma 2,5h IA base de C-03 y 1,5h de C-04, y 4h + 3h humanas), C-07 → F8, C-08 → F9. Diferencias: **+2,2h IA base y +5,5h humanas base** por dos tareas que la evaluación no conocía (arnés `kairos-it`, pedido por la sesión kairos el 2026-12-09: +1,2h IA y +3h humanas; prueba de extensibilidad sin MCP T-25, requisito del usuario del 2026-12-09: +1,0h IA y +2,5h humanas). **Revisión 2 (validación kairos 2026-12-09):** +4,1h IA base y +9,5h humanas base repartidas en las tareas que la validación toca (T-01/T-02 fix1 por B1/A11 +1,0h; T-03..T-05 por A1/A3/A6/A7 y P-04 +1,0h; T-06/T-07/T-09 por A5/A7/B3 +0,5h; T-11 por A2 +0,2h; T-12 por A4/A13 +0,2h; T-14/T-16 por B2/B3 +0,6h; T-19/T-20 por A8/A9 +0,5h; T-24 +0,1h). Los tokens cambian además por el ratio vigente (716.990 frente a 531.798,5): mismas horas, ×1,35 tokens.
+**Herencia de la evaluación y diferencias declaradas.** Las horas por característica (C-01..C-08) se heredan tal cual y se reparten en fases: C-05 → F1, C-01 → F2, C-02 → F3, C-06 → F4, C-03 y C-04 → F5 + F6 + F7 (el motor `_delivery.py` toma 2,5h IA base de C-03 y 1,5h de C-04, y 4h + 3h humanas), C-07 → F8, C-08 → F9. Diferencias: **+2,2h IA base y +5,5h humanas base** por dos tareas que la evaluación no conocía (arnés `kairos-it`, pedido por la sesión kairos el 2026-12-09: +1,2h IA y +3h humanas; prueba de extensibilidad sin MCP T-25, requisito del usuario del 2026-12-09: +1,0h IA y +2,5h humanas). **Revisión 2 (validación kairos 2026-12-09):** +4,1h IA base y +9,5h humanas base repartidas en las tareas que la validación toca (T-01/T-02 fix1 por B1/A11 +1,0h; T-03..T-05 por A1/A3/A6/A7 y P-04 +1,0h; T-06/T-07/T-09 por A5/A7/B3 +0,5h; T-11 por A2 +0,2h; T-12 por A4/A13 +0,2h; T-14/T-16 por B2/B3 +0,6h; T-19/T-20 por A8/A9 +0,5h; T-24 +0,1h). **Lectura con varios backends (petición del usuario 2026-12-09, lectura con varios backends):** +0,6h IA base y +2,0h humanas base en T-07 (el router consulta y combina todos los backends del intent). Los tokens cambian además por el ratio vigente (716.990 frente a 531.798,5): mismas horas, ×1,35 tokens.
 
 ---
 
@@ -115,14 +115,14 @@ Base: claude-opus-5-5 · precios de la tabla de supuestos.
 |------|------------|-------------|-------------|---------|
 | F1 | 5,54M | 0,48M | 6,02M | 48 |
 | F2 | 6,73M | 0,59M | 7,31M | 58 |
-| F3 | 4,99M | 0,43M | 5,42M | 43 |
+| F3 | 5,46M | 0,47M | 5,94M | 47 |
 | F4 | 4,12M | 0,36M | 4,47M | 35 |
 | F5 | 3,32M | 0,29M | 3,61M | 29 |
 | F6 | 7,99M | 0,70M | 8,69M | 69 |
 | F7 | 7,52M | 0,65M | 8,17M | 65 |
 | F8 | 3,17M | 0,28M | 3,44M | 27 |
 | F9 | 1,19M | 0,10M | 1,29M | 10 |
-| **Total** | **44,6M** | **3,9M** | **48,4M** | **383 €** |
+| **Total** | **45,0M** | **3,9M** | **49,0M** | **387 €** |
 
 **Método de estimación:** horas IA con margen × 716.990 tok/h (ratio vigente de `CALIBRATION.md`), repartidas 92/8 entre entrada y salida; el coste en € incluye la lectura de caché estimada (×12). Las horas IA de cada fase vienen de la evaluación más una partida explícita de corrección por la lección de las últimas retros (`plugin-audit-2`, `auditoria-astra`: la corrección de revisión fue el 47 % del real y no estaba presupuestada).
 
@@ -132,14 +132,14 @@ Base: claude-opus-5-5 · precios de la tabla de supuestos.
 
 | KPI | Valor |
 |-----|-------|
-| Horas humanas estimadas | 164,4 h (137,0 h base +20 %) |
-| Horas IA (ejecución) | 67,6 h (56,3 h base +20 %) |
-| Supervisión humana | 16,9 h |
-| **Horas totales (IA + supervisión)** | **84,5 h** |
-| Horas ahorradas | 79,9 h |
-| **Ahorro** | **48,6 %** |
+| Horas humanas estimadas | 166,8 h (139,0 h base +20 %) |
+| Horas IA (ejecución) | 68,3 h (56,9 h base +20 %) |
+| Supervisión humana | 17,1 h |
+| **Horas totales (IA + supervisión)** | **85,4 h** |
+| Horas ahorradas | 81,4 h |
+| **Ahorro** | **48,8 %** |
 | **Multiplicador de productividad** | **×1,95** |
-| FTE equivalentes *(opcional)* | 0,50 |
+| FTE equivalentes *(opcional)* | 0,51 |
 
 > Horas **con el margen de contingencia (+20 %)**. El multiplicador es bajo a propósito: en adaptadores de red con estado durable la revisión y la corrección cuestan más que la implementación (histórico de `CALIBRATION.md`: `graphiti-memory` ×2,5, `training-data-services` ×8). Las horas IA son una estimación aproximada.
 
@@ -180,6 +180,7 @@ El plan entrega Kairos como memoria opcional de los agentes en 9 fases cerrables
 - **`agent-kits/shared/schema-subset.py`** (nuevo) — validador de esquemas por subconjunto, falla cerrado.
 - **`agent-kits/shared/ledger-write.py`** — registro append-only de hitos en `.ledger-write/hitos.jsonl` (ignorado por git).
 - **`agent-kits/shared/doctor.py`** (hotspot n.º 1) — una función: filas por capacidad a partir de la lista opcional `capacidades` de `health`; sin nombrar backends.
+- **`agent-kits/shared/knowledge-find.py`** (hotspot) — el router de `--intent` consulta y combina todos los backends que declaran el intent, en vez de quedarse con el primero que responde (petición del usuario 2026-12-09, lectura con varios backends; T-07).
 - **`skills/knowledge-services/backends/_delivery.py`** (nuevo) — motor de entrega reutilizable sobre `outbox.py`.
 - **`skills/knowledge-services/backends/kairos.py` y `kairos_assets/`** (nuevos) — todo lo específico de Kairos.
 - **`skills/knowledge-services/scripts/episodic-sync.py` y `backend-config.py`** (nuevos, genéricos) — envío episódico y validación de configuración por `type`.
@@ -303,6 +304,7 @@ El diseño pidió estos ajustes y el plan ya los implementa en los criterios de 
 
 | Fecha | Cambio | Autor |
 |-------|--------|-------|
+| 2026-12-09 | Revisión 3: T-07 añade la lectura con varios backends a la vez (petición del usuario 2026-12-09, lectura con varios backends): el router de `knowledge-find.py` consulta todos los backends del intent con plazo propio, combina y deduplica con procedencia, ordena de forma determinista y aplica `--limit` al final. +0,6h IA base y +2,0h humanas base (68,3h IA, ≈ 8.739 €) | planner |
 | 2026-12-09 | Revisión 2: incorpora la validación kairos 2026-12-09 (B1-B3, A1-A13) y P-04 en los criterios de T-01..T-07, T-09, T-11, T-12, T-14, T-16, T-19, T-20 y T-24; corrige D-02 y D-03; añade D-08 y D-09 y ocho ajustes de spec pendientes. +4,1h IA base y +9,5h humanas base (67,6h IA, ≈ 8.615 €). T-01 y T-02 siguen `en-revision`: lo nuevo queda pendiente para su fix1 | planner |
 | 2026-12-09 | Creación del plan: 9 fases y 25 tareas; incorpora el hito A y la nota m-019 de Kairos (D-01..D-03), el arnés `kairos-it` (D-05) y el requisito de adaptadores del usuario (D-06, T-25) | planner |
 

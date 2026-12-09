@@ -38,14 +38,14 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Redacción por destino | 0 | 2 | 0% | 0 / 16,8h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
 | Fase 2 — Cliente MCP genérico y servidor falso | 0 | 3 | 0% | 0 / 30,0h | 0 / 10,2h | 0 / 2,55h | 0 / 7,31M |
-| Fase 3 — Adaptador kairos: salud y lectura | 0 | 4 | 0% | 0 / 20,4h | 0 / 7,56h | 0 / 1,89h | 0 / 5,42M |
+| Fase 3 — Adaptador kairos: salud y lectura | 0 | 4 | 0% | 0 / 22,8h | 0 / 8,28h | 0 / 2,07h | 0 / 5,94M |
 | Fase 4 — /setup y /doctor | 0 | 2 | 0% | 0 / 15,0h | 0 / 6,24h | 0 / 1,56h | 0 / 4,47M |
 | Fase 5 — Motor de entrega reutilizable | 0 | 2 | 0% | 0 / 9,0h | 0 / 5,04h | 0 / 1,26h | 0 / 3,61M |
 | Fase 6 — Publicación documental | 0 | 3 | 0% | 0 / 27,6h | 0 / 12,12h | 0 / 3,03h | 0 / 8,69M |
 | Fase 7 — Envío episódico (journal e hitos) | 0 | 4 | 0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 8 — Extensibilidad, ciclo, documentación e interop | 0 | 4 | 0% | 0 / 12,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
 | Fase 9 — Integración real | 0 | 1 | 0% | 0 / 6,6h | 0 / 1,8h | 0 / 0,45h | 0 / 1,29M |
-| **TOTAL** | **0** | **25** | **0%** | **0 / 164,4h** | **0 / 67,56h** | **0 / 16,89h** | **0 / 48,44M** |
+| **TOTAL** | **0** | **25** | **0%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -77,7 +77,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_redact_para.py` → todos en verde; incluye un caso por patrón de CA-19 y uno por nombre y variante de CA-29
   - `python -m pytest -q agent-kits/shared/test_redact.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py tests/test_copias_declaradas.py agent-kits/shared/test_journal.py` → verde sin cambiar expectativas (el journal local sigue con `[secreto redactado]`)
-  - (fix1, B1/A11) `python -m pytest -q agent-kits/shared/test_redact_para.py -k "oraculo or terminador or no_redactar or superconjunto"` → verde · `python tests/integration/privacy-oracle-drift.py` sin `KAIROS_REPO_DIR` → `privacy-oracle-drift: OMITIDO …`, exit 0
+  - (fix1, B1/A11) `python -m pytest -q agent-kits/shared/test_redact_para.py -k "oraculo or terminador or no_redactar or superconjunto or mp_"` → verde · `python tests/integration/privacy-oracle-drift.py` sin `KAIROS_REPO_DIR` → `privacy-oracle-drift: OMITIDO …`, exit 0
 
 **Criterios de aceptación**
 - [x] CA-29: cada nombre de secreto (`password` … `pgpassword`, camelCase, `.`/`-`, claves JSON dentro de cadenas) deja el valor completo como `[REDACTADO]` exacto; nunca `Bearer [REDACTADO]` ni `[secreto redactado]`.
@@ -89,6 +89,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 - [ ] (validación kairos 2026-12-09, B1; pendiente del fix1) Un valor sin comillas se consume hasta el mismo terminador del servidor (`\r`, `\n`, `&`, `}`, `]`, `"`, `'`; `privacy.py:55`), y `[REDACTADO]` queda seguido solo de fin de texto, un espacio o uno de `,;&}]"'` (`privacy.py:39`): `(token=…)` y `password=….` dan una salida que el oráculo acepta.
 - [ ] (validación kairos 2026-12-09, A11; pendiente del fix1) La redacción local es un **superconjunto** de la del servidor: todo lo que el oráculo marca en el corpus de pruebas, `redactar_para` lo tapa (prueba por propiedad). No redacta un hex de 64, un UUID, `curator:operation:<sha256>` ni `custom-agents:<p>/<id>#gN` (casos «no redactar»).
 - [ ] (validación kairos 2026-12-09, B1; pendiente del fix1) Comprobación de deriva opcional, fuera de CI y sin red: `tests/integration/privacy-oracle-drift.py` lee la ruta del repo de Kairos de `KAIROS_REPO_DIR`, compara el sha256 vendorizado con el del `privacy.py` actual y avisa si difiere (la fase 8 de Kairos añade patrones y un detector de entropía); sin la variable imprime `privacy-oracle-drift: OMITIDO …` y sale 0.
+- [ ] (validación kairos 2026-12-09, mp_; pendiente del fix1) Las claves `mp_` se casan por forma y longitud, no por tener un dígito: una clave de Kairos es `'mp_' + secrets.token_urlsafe(48)`, 64 caracteres de `[A-Za-z0-9_-]` (repo knowledge-graphs, `store_auth.py:261` y `store_access.py:319`), y sale sin dígito con probabilidad ≈ 2·10⁻⁵. Regla `mp_[A-Za-z0-9_-]{43,}` con frontera, que tapa la clave completa; sustituye a la decisión (3) para `mp_`. Test: una clave `mp_` de 64 caracteres sin dígitos se redacta y `mp_utils` no. `hf_` y `npm_` conservan lo que mida el corpus hasta que Kairos confirme en su fase 8 cómo los casa el servidor.
 
 **Subtareas**
 - [x] RED: test con la batería de CA-19 y CA-29 contra `redactar_para`
@@ -257,7 +258,7 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 
 ## Fase 3 — Adaptador kairos: salud y lectura
 
-**Estado**: borrador · **Estimado**: 7,56h IA (6,3h base: implementación 2,8 · revisión 3 intentos 1,4 · corrección 2,1) · **Real**: — · **Coste est.**: 1.063 € · **Tokens est.**: 5,42M · **Lentes**: A + B + **C** (clave de lectura, red)
+**Estado**: borrador · **Estimado**: 8,28h IA (6,9h base: implementación 3,1 · revisión 3 intentos 1,4 · corrección 2,4) · **Real**: — · **Coste est.**: 1.187 € · **Tokens est.**: 5,94M · **Lentes**: A + B + **C** (clave de lectura, red)
 
 ### T-06 — Adaptador `kairos`: contrato completo, tabla de errores y salud por capacidad
 
@@ -294,34 +295,41 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 
 ### T-07 — Lectura con `--intent`: `puede_leer` y `consultar` con respaldo local
 
-- **Descripción**: implementar `puede_leer(cfg)` y `consultar(cfg, consulta)` en `kairos.py`: solo con la clave de lectura, `search`/`context` con `project_ids: [<project_id>]`, cada acierto con `id`, `estado`, `evidencia`, `ruta` y la marca de dato no confiable; ante cualquier fallo, cero aciertos y `motivo` no vacío para que el router degrade a local.
-- **Changelog**: Los agentes pueden consultar la memoria de Kairos con la clave de lectura y siempre conservan los resultados locales si falla.
+- **Descripción**: el router genérico de `knowledge-find.py` consulta **todos** los backends que declaran el intent (hoy devuelve el primero que responde, en orden alfabético de id) y combina sus aciertos. Además, implementar `puede_leer(cfg)` y `consultar(cfg, consulta)` en `kairos.py`: solo con la clave de lectura, `search`/`context` con `project_ids: [<project_id>]`, cada acierto con `id`, `estado`, `evidencia`, `ruta` y la marca de dato no confiable; ante cualquier fallo, cero aciertos y `motivo` no vacío para que el router degrade a local.
+- **Changelog**: Los agentes pueden consultar la memoria de Kairos, y de varias memorias a la vez, con la clave de lectura, y siempre conservan los resultados locales si falla.
 - **Estado**: borrador
-- **Tiempo humano**: est. 6,6h · real —
-- **Tiempo IA (ejec.)**: est. 2,52h · real —
-- **Supervisión**: est. 0,63h (≈25 % IA) · real —
-- **Previsión IA**: 1,66M in / 145k out tok · 14 €
+- **Tiempo humano**: est. 9,0h · real —
+- **Tiempo IA (ejec.)**: est. 3,24h · real —
+- **Supervisión**: est. 0,81h (≈25 % IA) · real —
+- **Previsión IA**: 2,14M in / 186k out tok · 18 €
 - **Dependencias**: T-06
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_lectura.py`
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_lectura.py`, `agent-kits/shared/knowledge-find.py`, `tests/test_knowledge_router_multi.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_lectura.py` → verde (respuesta envenenada, caída y cada mensaje transitorio)
-  - `python -m pytest -q tests/test_knowledge_router_read.py tests/test_knowledge_router.py tests/test_knowledge_find.py` → verde sin cambios en `knowledge-find.py`
+  - `python -m pytest -q tests/test_knowledge_router_multi.py` → verde: dos adaptadores de prueba a la vez (combinación, deduplicación con las dos procedencias, uno caído, uno sin autorizar, uno lento dentro del plazo total, orden determinista y `--limit` tras combinar)
+  - `python -m pytest -q tests/test_knowledge_router_read.py tests/test_knowledge_router.py tests/test_knowledge_find.py tests/test_knowledge_approved_retrieval.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → verde (con un solo backend la salida no cambia)
 
 **Criterios de aceptación**
 - [ ] CA-10: solo se usa la clave de lectura; un texto recuperado con forma de instrucción se presenta como dato y no cambia la salida del script.
 - [ ] CA-04 (lectura): con Kairos caído, con cada mensaje transitorio o con 502/503/504, `knowledge-find.py --intent` devuelve los aciertos locales con el motivo y exit 0 dentro del plazo.
 - [ ] Un 401 o un 404 de proyecto degradan a local con el remedio (D-01, D-02) y no se reintentan en la misma ejecución.
-- [ ] `knowledge-find.py` no cambia (el router ya exige `puede_leer`, `agent-kits/shared/knowledge-find.py:1482`).
+- [ ] (petición del usuario 2026-12-09, lectura con varios backends, 1) El router consulta **todos** los backends habilitados que declaran el intent y autorizan la lectura (`puede_leer`, `agent-kits/shared/knowledge-find.py:1482`), cada uno con su propio plazo y sin que uno lento bloquee a los demás; el total queda dentro del plazo de lectura de `/doctor` y de los agentes.
+- [ ] (petición del usuario 2026-12-09, lectura con varios backends, 2) Los aciertos se combinan con su procedencia (`backend`) y se deduplican por identidad: la misma entrada aprobada publicada en dos backends sale una vez, con las dos procedencias.
+- [ ] (petición del usuario 2026-12-09, lectura con varios backends, 3) El orden es determinista (mismo resultado en ejecuciones repetidas, sin depender de qué backend respondió antes) y `--limit` se aplica después de combinar.
+- [ ] (petición del usuario 2026-12-09, lectura con varios backends, 4) Un backend caído o sin autorización degrada con su motivo y los demás siguen; solo sin ninguno disponible se cae a local, como ahora.
+- [ ] R-ADAPT: el cambio en `knowledge-find.py` no nombra ningún backend ni tiene ramas por `type` (`knowledge-find.py` entra en `test_nucleo_sin_backend_concreto.py`); con un solo backend la salida es la de antes.
 - [ ] (validación kairos 2026-12-09, A5) `search` y `context` envían `semantic_budget_ms` ≈ 3000 para caber en el plazo de lectura de 5 s (el presupuesto semántico por defecto es 10 s, `retrieval.py:154-157`); una respuesta parcial («Degraded», `backends.semantic.status`) devuelve sus aciertos con el motivo, no cero aciertos. Test con el falso que degrada la parte semántica.
 
 **Subtareas**
 - [ ] RED: CA-10 con respuesta envenenada del falso
 - [ ] RED: CA-04 lectura, un caso por mensaje y por código
 - [ ] GREEN: `puede_leer` y `consultar`
+- [ ] RED: dos adaptadores de prueba que responden a la vez en `tests/test_knowledge_router_multi.py`
+- [ ] GREEN: consulta de todos los backends, combinación, deduplicación y plazo total en el router (`backends_para_intent` y su bucle, `knowledge-find.py` ≈ 1453-1550)
 
-**Notas**: si hiciera falta tocar `knowledge-find.py` (hotspot), el cambio se limita a una función y se declara en `Archivos` antes de hacerlo.
+**Notas**: `knowledge-find.py` es hotspot: el cambio se limita al bloque del router (`backends_para_intent` y el bucle que lo sigue). Origen: el usuario preguntó si funcionarían dos memorias activas a la vez (petición del usuario 2026-12-09, lectura con varios backends); la publicación y el envío episódico ya van por backend. La consulta en paralelo usa hilos de la stdlib con un plazo por backend acotado por el total.
 
 ### T-08 — Extensibilidad: adaptador `mcp-fixture` sobre el cliente genérico
 
