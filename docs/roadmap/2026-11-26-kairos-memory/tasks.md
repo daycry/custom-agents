@@ -59,13 +59,13 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 ## Fase 1 — Redacción por destino
 
-**Estado**: en-revision · **Estimado**: 8,4h IA (7,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 3,5, incluye el fix1 de B1/A11) · **Real**: — · **Coste est.**: 888 € · **Tokens est.**: 6,02M · **Lentes**: A + B + **C** (secretos)
+**Estado**: en-progreso · **Estimado**: 8,4h IA (7,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 3,5, incluye el fix1 de B1/A11) · **Real**: — · **Coste est.**: 888 € · **Tokens est.**: 6,02M · **Lentes**: A + B + **C** (secretos)
 
 ### T-01 — Redacción para Kairos: valor completo, nombres de secreto y patrones del hito B
 
 - **Descripción**: añadir a `redact.py` la función pública `redactar_para(texto, marcador)`, **fuera** del bloque replicado `--8<-- redact` (como `anonimizar`), que sustituye el valor completo, esquema incluido, por el marcador (`Authorization: [REDACTADO]`). Cubre los patrones actuales del servidor, los del hito B y los nombres de secreto de CA-29 (camelCase, `.` y `-` como `_`). Una asignación con comilla sin cerrar lanza una excepción propia. `redactar()`, `REDACTADO` y la copia de `journal.py` no cambian (ADR-016).
 - **Changelog**: Los textos que se envían a un servidor de memoria se redactan sustituyendo el secreto entero, esquema incluido, por un marcador fijo.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 10,2h · real —
 - **Tiempo IA (ejec.)**: est. 5,04h · real 0,23h (medido)
 - **Supervisión**: est. 1,26h (≈25 % IA) · real —
@@ -112,7 +112,7 @@ RED: `agent-kits/shared/test_redact_para.py (batería CA-19/CA-29, commit 58ddb2
 
 - **Descripción**: añadir `redactar_estructura_para(obj, marcador)` que recorre dicts y listas (también `payload.structured`, que el servidor no redacta) y redacta claves con nombre de secreto y valores de cadena; devuelve un objeto nuevo y deja intacto el de entrada. Fija el orden «redactar → serializar una vez → hashear → encolar» con una función auxiliar que usarán T-14 y T-19.
 - **Changelog**: La redacción también cubre los datos estructurados que se envían a un servidor de memoria.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6,6h · real —
 - **Tiempo IA (ejec.)**: est. 3,36h · real 0,04h (medido)
 - **Supervisión**: est. 0,84h (≈25 % IA) · real —
@@ -931,4 +931,28 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 
 ## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02) — redacción para Kairos (T-01, T-02)
 
-Pendiente de revisión; sin veredicto.
+Lentes: A+B y C (Opus, contexto fresco; C en un agente aparte, obligatoria en esta fase) sobre `1436aaa..b6f3297`, sin `docs/roadmap`. El oráculo es el `privacy.py` real del servidor (repo knowledge-graphs 9656ab6, sin cambios desde 66677ae). Se cargó tal cual en las sondas: fuzz de 45.976 textos y 39.953 estructuras. La sesión kairos aclaró el comportamiento del servidor (m-030).
+
+Criterios: los de CA-19, CA-29, la comilla sin cerrar, el bloque replicado, la no mutación, el determinismo, `preparar_envio` y el coste lineal de T-02 dan ✓. Dan ✗ los criterios de la validación kairos pendientes del fix1 y los que dependen de los gaps:
+- el oráculo vendorizado entero, con commit y sha256;
+- los tests del terminador;
+- el superconjunto con los casos de A11;
+- el script de deriva;
+- las claves `mp_` por forma.
+
+Resultado: 0 Critical, 3 Important y 6 Minor. Las dos tareas vuelven a `en-progreso` para el fix1, que también corrige los Minor (redacción de secretos: deuda no aceptada).
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| I1 | Important | Un nombre de secreto escrito justo detrás de `\` se escapa (`HOST=db\nDB_PASSWORD=hunter2`, `\tPASSWORD=`, `\nAPI_KEY=` con escapes literales), y el servidor lo marca: lee `nDB_PASSWORD`, que lleva sufijo de secreto. En `structured` se guardaría sin redactar. El lookbehind de `_NOMBRES_RE` excluye `\` y su comentario dice, sin ser cierto, que casa lo mismo que el servidor. Origen: B-1 y C-1 | T-01, T-02 | pendiente (fix1 de T-01) | `agent-kits/shared/redact.py:443-446` |
+| I2 | Important | Cuando el texto entero es JSON y cambia, sale compacto (`_texto_para`). La lente B ve dos formas que el oráculo sigue marcando: el marcador seguido de `\"` y una clave de secreto con `null`. La sesión kairos solo reproduce la segunda dentro de otro texto. Hay que verificarlo con el oráculo vendorizado entero; si no se reproduce, se rebate con esa evidencia | T-02, T-01 | pendiente (fix1 de T-02) | `agent-kits/shared/redact.py:614-616`, `:650-652` |
+| I3 | Important | La regla `hf_` exige un dígito. Un token real de Hugging Face (`hf_` + 34 letras) no lo lleva, y `_parece_clave` tampoco lo caza: en la sonda pasaron 20.000 de 20.000. Origen: C-2 | T-01 | pendiente (fix1 de T-01) | `agent-kits/shared/redact.py:474`, `:604` |
+| M1 | Minor | `npm_` sigue ligada al dígito: pasan ≈0,17 % de los tokens de 36 caracteres. `mp_` ya va en el criterio pendiente. Origen: C-3 | T-01 | pendiente (fix1 de T-01) | `agent-kits/shared/redact.py:474` |
+| M2 | Minor | El patrón DSN tiene coste cuadrático (×16 de 16 a 64 KB) y la entrada no tiene tope en el cliente. Lo introduce este diff y el test de coste lineal no lo cubre. Origen: C-4 | T-01 | pendiente (fix1 de T-01) | `agent-kits/shared/redact.py:471` |
+| M3 | Minor | `_visitar` no redacta el texto de las claves de un dict, de modo que `{"postgres://u:pw@h/db": 1}` y `{"Bearer …": 1}` salen intactos. Origen: C-5 | T-02 | pendiente (fix1 de T-02) | `agent-kits/shared/redact.py:694` |
+| M4 | Minor | La regla de entropía tapa parte de `custom-agents:<p>/<id>#gN` si va cerca de una palabra de secreto, y A11 lo pide como «no redactar». Origen: B-4 | T-01 | pendiente (fix1 de T-01) | `agent-kits/shared/redact.py:584-593` |
+| M5 | Minor | El oráculo de los tests no reproduce la recursión JSON de `_sanitize_text`, por eso los 352 tests pasan con I2. Se resuelve con el oráculo vendorizado entero (B1). Origen: B-3 | T-01, T-02 | pendiente (fix1 de T-01) | `agent-kits/shared/test_redact_para.py:51-90`, `:302-314` |
+| M6 | Minor | Un valor sin comillas se come el cierre: `(token=abcd)` da `(token=[REDACTADO]` y `token: ${TOKEN}x` deja `}x`. El oráculo lo acepta, pero altera el texto más de lo necesario. Hay que consumir hasta el mismo terminador que el servidor (B1). Origen: C, fuera de su lente | T-01 | pendiente (fix1 de T-01) | `agent-kits/shared/redact.py` (valor sin comillas) |
+
+**Veredicto del plugin**: gaps (T-01, T-02)
+
