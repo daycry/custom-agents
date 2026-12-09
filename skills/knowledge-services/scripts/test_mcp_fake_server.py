@@ -2,11 +2,13 @@ import http.client
 import json
 import socket
 from contextlib import contextmanager
+from io import BytesIO
 from threading import Event
+from unittest.mock import Mock
 
 import pytest
 
-from fixtures.mcp_fake_server import mcp_fake_server
+from fixtures.mcp_fake_server import _Handler, mcp_fake_server
 
 
 BEARER = "fixture-only"
@@ -174,6 +176,27 @@ def test_413_en_html_si_el_cuerpo_http_supera_el_tope():
     assert status == 413
     assert headers["Content-Type"].startswith("text/html")
     assert b"<html" in body.lower()
+
+
+@pytest.mark.parametrize("method,length,expected,drained", [
+    ("POST", LIMIT + 1, 413, LIMIT + 1),
+    ("POST", 1024 * 1024 + 1, 413, 1024 * 1024),
+    ("PUT", 16, 501, 16),
+])
+def test_drena_cuerpo_antes_de_enviar_respuesta_anticipada(method, length, expected, drained):
+    headers = f"{method} /mcp/ HTTP/1.1\r\nContent-Length: {length}\r\n\r\n".encode("ascii")
+    incoming = BytesIO(headers + b"x" * length)
+    connection = Mock(spec=socket.socket)
+    connection.makefile.return_value = incoming
+    written = []
+    connection.sendall.side_effect = lambda data: written.append((incoming.tell(), data))
+
+    _Handler(connection, ("127.0.0.1", 0), Mock())
+
+    offset, response_headers = written[0]
+    assert offset - len(headers) == drained
+    assert response_headers.startswith(f"HTTP/1.0 {expected} ".encode("ascii"))
+    assert b"\r\nConnection: close\r\n" in response_headers
 
 
 @pytest.mark.parametrize("status", [502, 503, 504])

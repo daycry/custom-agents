@@ -8,12 +8,15 @@ from http.client import HTTPMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Condition, Thread
+from time import monotonic
 from time import sleep as default_sleep
 from typing import Optional
 
 
 _LOOPBACK = "127.0.0.1"
 _LIMIT = 262_144
+_DRAIN_LIMIT = 1024 * 1024
+_DRAIN_TIMEOUT = 1.0
 _TRUNCATION = "\n[Output shortened at the UTF-8 byte budget; narrow the selection to retrieve more.]"
 _MCP_MEDIA_TYPES = {"application/json", "text/event-stream"}
 
@@ -192,13 +195,15 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
-    def _respond(self, status, body=b"", headers=None, *, content_type=None):
+    def _respond(self, status, body=b"", headers=None, *, content_type=None, close=False):
         headers = headers or {}
         self.send_response(status)
         if content_type and not any(name.lower() == "content-type" for name in headers):
             self.send_header("Content-Type", content_type)
         for name, value in headers.items():
             self.send_header(name, str(value))
+        if close:
+            self.send_header("Connection", "close")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -236,18 +241,57 @@ class _Handler(BaseHTTPRequestHandler):
             return 406
         return None
 
-    def do_POST(self):
+    def _content_length(self):
         try:
-            length = int(self.headers.get("Content-Length", "0"))
+            return int(self.headers.get("Content-Length", "0"))
         except ValueError:
-            length = -1
-        body = self.rfile.read(length) if 0 <= length <= _LIMIT else None
-        self.server.record(RecordedRequest(self.path, self.headers, body))
+            return -1
+
+    def _read_body(self, length, *, discard=False):
+        body = bytearray()
+        remaining = min(length, _DRAIN_LIMIT) if discard else length
+        if remaining <= 0:
+            return b""
+
+        deadline = monotonic() + (_DRAIN_TIMEOUT if discard else self.timeout)
+        previous_timeout = self.connection.gettimeout()
+        try:
+            while remaining:
+                time_left = deadline - monotonic()
+                if time_left <= 0:
+                    break
+                self.connection.settimeout(time_left)
+                # read1 hace como máximo una lectura del socket por vuelta.
+                chunk = self.rfile.read1(min(remaining, 64 * 1024))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+                if not discard:
+                    body.extend(chunk)
+        except TimeoutError:
+            pass
+        finally:
+            self.connection.settimeout(previous_timeout)
+        return bytes(body)
+
+    def send_error(self, code, message=None, explain=None):
+        # Los errores del parser y los métodos no admitidos pasan por aquí.
+        if getattr(self, "headers", None) is not None:
+            self._read_body(self._content_length(), discard=True)
+        super().send_error(code, message, explain)
+
+    def do_POST(self):
+        length = self._content_length()
         if length > _LIMIT:
-            self._respond(413, b"<html><body>Payload Too Large</body></html>", content_type="text/html")
+            self._read_body(length, discard=True)
+            self.server.record(RecordedRequest(self.path, self.headers, None))
+            self._respond(413, b"<html><body>Payload Too Large</body></html>",
+                          content_type="text/html", close=True)
             return
+        body = self._read_body(length) if length >= 0 else None
+        self.server.record(RecordedRequest(self.path, self.headers, body))
         if length < 0 or len(body) != length:
-            self._respond(400)
+            self._respond(400, close=True)
             return
 
         status = self._check_transport()
@@ -256,11 +300,11 @@ class _Handler(BaseHTTPRequestHandler):
                 "error": {"code": "unauthorized", "message": "Authentication required"},
                 "request_id": "",
             })
-            self._respond(401, body, content_type="application/json")
+            self._respond(401, body, content_type="application/json", close=True)
         elif status == 307:
-            self._respond(307, headers={"Location": "/mcp/"})
+            self._respond(307, headers={"Location": "/mcp/"}, close=True)
         elif status:
-            self._respond(status)
+            self._respond(status, close=True)
         else:
             self._dispatch(body)
 

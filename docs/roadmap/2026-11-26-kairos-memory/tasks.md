@@ -318,6 +318,14 @@ RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py::test_arranca_en
 - `usage-meter` registró y persistió 0,19 h IA y 5 min de reloj, con cobertura completa de la sesión Codex (ventana `win-a0eadebf99d843619bf3c2fe27e608fa`).
 - El control de alcance contra `1436aaa` señaló 33 archivos y cuatro criterios modificados antes de GREEN. El control contra el commit RED `4feadc8` confirma que los cambios GREEN están en alcance.
 
+- **fix (orquestador) · 2026-12-09**
+  - RED: `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fake_server.py::test_drena_cuerpo_antes_de_enviar_respuesta_anticipada` → `3 failed in 0.46s` (exit 1). Al enviar las cabeceras, el falso había leído 0 bytes de cuerpo en los tres casos (se esperaban 262.145, 1.048.576 y 16 bytes).
+  - GREEN: el mismo comando → `3 passed in 0.21s` (exit 0). El falso drena hasta 1 MiB durante un máximo de 1 s cuando descarta el cuerpo y envía `Connection: close` en las respuestas anticipadas. Una sonda loopback con carga parcial en 10 fragmentos recibió el 413 completo en 1,033 s.
+  - Verificación en Windows: `test_413_en_html_si_el_cuerpo_http_supera_el_tope` → 20 ejecuciones seguidas con exit 0. `python -m pytest -q -n 2 skills/knowledge-services/scripts/test_mcp_fake_server.py` → `29 passed in 3.96s`.
+  - `python -m pytest -q -n 2 tests/test_hook_network_egress.py tests/test_retired_backends_absent.py` → `1 failed, 96 passed in 23.47s`. El único fallo señala una mención a un backend retirado en `test_nucleo_sin_backend_concreto.py:9`, presente en `HEAD` desde el RED de T-04 (`86dcaeb`).
+  - `usage-meter` persistió 0,03 h IA y 4 min de reloj, con cobertura completa de la sesión Codex (ventana `win-8f89646bd74d4c6d9b993d886fb4dbaa`).
+  - Interop al día. `lint_plugin` → 0 errores y 16 avisos existentes. Los tres archivos del fix están en alcance contra `HEAD`; la base histórica `1436aaa` sigue señalando 33 archivos y cuatro criterios ajenos al fix.
+
 ### T-04 — Cliente MCP genérico: transporte, guardarraíl de host, topes y plazos
 
 - **Descripción**: `agent-kits/shared/mcp-client.py` (stdlib) con `initialize`, `tools/list` y `tools/call` contra exactamente `<base>/mcp/`, con `Authorization: Bearer`, `Content-Type: application/json`, `Accept: application/json, text/event-stream`, sin `Origin` y sin sobrescribir `Host`. Guardarraíl: solo hosts locales/privados salvo `allow_remote` (`https`, sin IMDS ni enlace local), sin redirecciones y sin proxy del entorno. Tope de cuerpo de 262.144 bytes sobre el cuerpo HTTP completo serializado una vez; tope de respuesta de 1 MiB; plazos separados de lectura (5 s) y escritura (40 s, siempre < 45 s); reloj inyectable. No sabe nada de Kairos.
