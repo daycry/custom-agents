@@ -57,15 +57,15 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 ## Fase 1 — Redacción por destino
 
-**Estado**: borrador · **Estimado**: 7,2h IA (6,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 2,5) · **Real**: — · **Coste est.**: 761 € · **Tokens est.**: 5,16M · **Lentes**: A + B + **C** (secretos)
+**Estado**: en-progreso · **Estimado**: 7,2h IA (6,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 2,5) · **Real**: — · **Coste est.**: 761 € · **Tokens est.**: 5,16M · **Lentes**: A + B + **C** (secretos)
 
 ### T-01 — Redacción para Kairos: valor completo, nombres de secreto y patrones del hito B
 
 - **Descripción**: añadir a `redact.py` la función pública `redactar_para(texto, marcador)`, **fuera** del bloque replicado `--8<-- redact` (como `anonimizar`), que sustituye el valor completo, esquema incluido, por el marcador (`Authorization: [REDACTADO]`). Cubre los patrones actuales del servidor, los del hito B y los nombres de secreto de CA-29 (camelCase, `.` y `-` como `_`). Una asignación con comilla sin cerrar lanza una excepción propia. `redactar()`, `REDACTADO` y la copia de `journal.py` no cambian (ADR-016).
 - **Changelog**: Los textos que se envían a un servidor de memoria se redactan sustituyendo el secreto entero, esquema incluido, por un marcador fijo.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 8,4h · real —
-- **Tiempo IA (ejec.)**: est. 4,32h · real —
+- **Tiempo IA (ejec.)**: est. 4,32h · real 0,23h (medido)
 - **Supervisión**: est. 1,08h (≈25 % IA) · real —
 - **Previsión IA**: 2,85M in / 248k out tok · 25 €
 - **Dependencias**: ninguna
@@ -77,19 +77,28 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
   - `python -m pytest -q agent-kits/shared/test_redact.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py tests/test_copias_declaradas.py agent-kits/shared/test_journal.py` → verde sin cambiar expectativas (el journal local sigue con `[secreto redactado]`)
 
 **Criterios de aceptación**
-- [ ] CA-29: cada nombre de secreto (`password` … `pgpassword`, camelCase, `.`/`-`, claves JSON dentro de cadenas) deja el valor completo como `[REDACTADO]` exacto; nunca `Bearer [REDACTADO]` ni `[secreto redactado]`.
-- [ ] CA-19: un ejemplo de cada patrón del servidor (`sk-`, `AKIA`, `Bearer`, `gh*_`, `github_pat_`, `xox*`, `AIza`, JWT, DSN, PEM, `<private>`) y del hito B (`mp_`, `sk_live_`, `sk_test_`, `rk_live_`, `glpat-`, `hf_`, `npm_`, `*_KEY`, `*_PASS`, `curl -u`, `curl --user`, `Authorization: Basic`, alta entropía) desaparece del resultado.
-- [ ] El texto resultante pasa por la copia vendorizada de `_SECRET_NAME`/`_SAFE_VALUE` del servidor (con origen y fecha) sin detectar nada sensible.
-- [ ] Una asignación con comilla sin cerrar lanza la excepción propia y nunca devuelve texto parcial.
-- [ ] El bloque replicado y `journal.py` quedan byte a byte iguales (`test_copias_declaradas.py` en verde).
+- [x] CA-29: cada nombre de secreto (`password` … `pgpassword`, camelCase, `.`/`-`, claves JSON dentro de cadenas) deja el valor completo como `[REDACTADO]` exacto; nunca `Bearer [REDACTADO]` ni `[secreto redactado]`.
+- [x] CA-19: un ejemplo de cada patrón del servidor (`sk-`, `AKIA`, `Bearer`, `gh*_`, `github_pat_`, `xox*`, `AIza`, JWT, DSN, PEM, `<private>`) y del hito B (`mp_`, `sk_live_`, `sk_test_`, `rk_live_`, `glpat-`, `hf_`, `npm_`, `*_KEY`, `*_PASS`, `curl -u`, `curl --user`, `Authorization: Basic`, alta entropía) desaparece del resultado.
+- [x] El texto resultante pasa por la copia vendorizada de `_SECRET_NAME`/`_SAFE_VALUE` del servidor (con origen y fecha) sin detectar nada sensible.
+- [x] Una asignación con comilla sin cerrar lanza la excepción propia y nunca devuelve texto parcial.
+- [x] El bloque replicado y `journal.py` quedan byte a byte iguales (`test_copias_declaradas.py` en verde).
 
 **Subtareas**
-- [ ] RED: test con la batería de CA-19 y CA-29 contra `redactar_para`
-- [ ] Vendorizar `_SECRET_NAME`/`_SAFE_VALUE` como fixture con origen (repo knowledge-graphs, `privacy.py:25-27`) y fecha
-- [ ] GREEN: `redactar_para` fuera del bloque replicado
-- [ ] Corpus de falsos positivos de alta entropía (UUIDs, SHA-256, rutas) que **no** deben redactarse, para no cambiar hashes
+- [x] RED: test con la batería de CA-19 y CA-29 contra `redactar_para`
+- [x] Vendorizar `_SECRET_NAME`/`_SAFE_VALUE` como fixture con origen (repo knowledge-graphs, `privacy.py:25-27`) y fecha
+- [x] GREEN: `redactar_para` fuera del bloque replicado
+- [x] Corpus de falsos positivos de alta entropía (UUIDs, SHA-256, rutas) que **no** deben redactarse, para no cambiar hashes
 
 **Notas**: patrón a seguir: `agent-kits/shared/redact.py:383` (`anonimizar`, función pública fuera del bloque) y `redact.py:313` (`redactar`). Cuando Kairos publique `docs/contracts/redaction-cases.json` (su T-43), sustituye a la copia vendorizada. Lección `panel-redesign`: los redactores heurísticos necesitaron 4 rondas; aquí se presupuestan 3 con corpus previo.
+
+
+RED: `agent-kits/shared/test_redact_para.py (batería CA-19/CA-29, commit 58ddb21)` falló con AssertionError: 234 failed, 90 passed (224 AssertionError + 10 DID NOT RAISE RedaccionInvalida; redactar_para era un stub que devolvía el texto) · 2026-12-09.
+
+**Evidencia (2026-12-09, GREEN `afb70c5`)**:
+- `python -m pytest -q agent-kits/shared/test_redact_para.py` → `332 passed in 8.71s` (21 nombres × 8-11 variantes de CA-29, 31 patrones de CA-19, 13 falsos positivos, comillas/`<private>`/PEM incompletos, idempotencia y coste lineal en 6 entradas adversarias).
+- `python -m pytest -q agent-kits/shared/test_redact.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py tests/test_copias_declaradas.py` → `857 passed in 205.18s`; `python -m pytest -q agent-kits/shared/test_journal.py` → `254 passed, 11 skipped in 757.98s` (lanzadas por separado: juntas superan el plazo de la herramienta en esta máquina). Sin cambiar ninguna expectativa.
+- `python scripts/lint_plugin.py` → `0 errores · 16 avisos` (los mismos de antes).
+- Decisiones de implementación (defaults seguros): (1) `<private>` desparejado y PEM sin END lanzan `RedaccionInvalida` (`bloque_privado`, `pem_incompleto`), igual que el servidor los rechaza con 422; la comilla sin cerrar, `comilla_sin_cerrar`. (2) `*_key` excluye una lista cerrada de nombres que nunca guardan secretos (`idempotency_key`, `primary_key`, `cache_key`, `public_key`…); `clave` no es nombre de secreto (la prosa en castellano lo usa como «Clave:»). (3) `mp_`/`hf_`/`npm_` exigen un dígito en el cuerpo para no tapar identificadores. (4) El nombre delante de `:`/`=` no empieza tras `\`: casa lo mismo que el servidor y evita su coste cuadrático en rachas de barras. (5) Una lista u objeto tras un nombre de secreto se tapa hasta el fin de línea; la cadena que es JSON entero se redacta como estructura en T-02, como hace el servidor.
 
 ### T-02 — Redacción de estructuras y rechazo antes de encolar
 
