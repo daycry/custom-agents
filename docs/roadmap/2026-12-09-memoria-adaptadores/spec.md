@@ -4,7 +4,7 @@ descripcion: Adaptadores opcionales de claude-mem y Kwipu sobre el marco knowled
 estado: aprobada          # borrador | aprobada | implementada | obsoleta
 creado: 2026-12-09
 actualizado: 2026-12-09
-evaluacion: pendiente
+evaluacion: evaluation.md
 design: n/a
 plan: pendiente
 depende_de: docs/roadmap/2026-11-26-kairos-memory/   # fases F2, F4, F5, F7 y T-25 (ver «Dependencia»)
@@ -25,7 +25,7 @@ generacion:
 
 # claude-mem y Kwipu como memorias externas opcionales
 
-> **Evaluación:** pendiente
+> **Evaluación:** [`evaluation.md`](evaluation.md) (`en-revision`; go condicionado)
 > **Plan de implementación:** pendiente
 > **Depende de:** [`kairos-memory`](../2026-11-26-kairos-memory/spec.md) (en curso). Esta spec no repite nada de esa iniciativa: usa sus piezas genéricas.
 
