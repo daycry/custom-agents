@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests de `redactar_para` (kairos-memory T-01, CA-19 y CA-29). Ejecutar:
+"""Tests de `redactar_para` y `redactar_estructura_para` (kairos-memory T-01/T-02, CA-19 y CA-29). Ejecutar:
 python -m pytest -q agent-kits/shared/test_redact_para.py
 
 La redacción por destino sustituye el valor COMPLETO, esquema incluido, por el marcador que acepta el
@@ -8,6 +8,8 @@ pasa por una copia vendorizada de sus reglas (`fixtures/redaction-server-copy.js
 detecte nada. Si el servidor redactara algo que el cliente dejó pasar, cambiaría el contenido después
 de hashearlo y la escritura idempotente chocaría con `Conflicting event or version`.
 """
+import copy
+import hashlib
 import importlib.util
 import json
 import os
@@ -293,3 +295,131 @@ def test_coste_lineal_en_entradas_adversarias(unidad):
     medir(500)
     corto, largo = min(medir(4000) for _ in range(2)), min(medir(8000) for _ in range(2))
     assert largo < max(3 * corto, 0.05), (corto, largo)
+
+
+# ---- T-02: estructuras y «redactar → serializar una vez → hashear» ------------------------------
+def _s_estructura_sensible(valor, profundidad=0):
+    """Port de `has_sensitive` (privacy.py:184-201) con las reglas vendorizadas."""
+    if isinstance(valor, str):
+        return servidor_detecta(valor)
+    if isinstance(valor, dict):
+        for clave, hijo in valor.items():
+            if _s_secret_name(str(clave)) and hijo is not None and hijo != "" and not (
+                    isinstance(hijo, str) and S_SEGURO.fullmatch(hijo)):
+                return True
+        return any(_s_estructura_sensible(h, profundidad + 1) for h in valor.values())
+    if isinstance(valor, (list, tuple)):
+        return any(_s_estructura_sensible(h, profundidad + 1) for h in valor)
+    return False
+
+
+def _anidar(hoja, niveles):
+    for k in range(niveles):
+        hoja = {f"n{k}": hoja} if k % 2 else [hoja]
+    return hoja
+
+
+STRUCTURED = {
+    "payload": {
+        "summary": "sesión con Authorization: Bearer AbCdEfGhIjKlMnOpQrStUvWxYz0123456789",
+        "structured": {
+            "decisiones": [{"texto": "usar DB_PASSWORD=Sup3rS3cr3t", "fuente": "turno 3"}],
+            "config": {"dbPassword": "Sup3rS3cr3t", "aws.secret-access-key": {"v": "Sup3rS3cr3t"},
+                       "token": 12345, "idempotency_key": "evt-0001", "password_hint": None},
+            "nota_json": "{\"client_secret\": \"Sup3rS3cr3t\", \"otro\": 1}",
+            "claves": ["ghp_AbCdEfGhIjKlMnOpQrStUvWxYz012345", "texto normal"],
+        },
+    },
+}
+
+
+def test_t02_secreto_en_cualquier_nivel_de_structured_sale_como_marcador():
+    salida = redact.redactar_estructura_para(STRUCTURED, MARCA)
+    texto = json.dumps(salida, ensure_ascii=False)
+    assert "Sup3rS3cr3t" not in texto and "AbCdEfGh" not in texto, texto
+    config = salida["payload"]["structured"]["config"]
+    assert config["dbPassword"] == MARCA and config["aws.secret-access-key"] == MARCA and config["token"] == MARCA
+    assert config["idempotency_key"] == "evt-0001" and config["password_hint"] is None
+    assert salida["payload"]["structured"]["claves"] == [MARCA, "texto normal"]
+    assert not _s_estructura_sensible(salida)
+
+
+@pytest.mark.parametrize("hoja", [
+    {"password": "Sup3rS3cr3t"},
+    "usa sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789",
+    [{"x": 1}, {"apiKey": "Sup3rS3cr3t"}],
+    "{\"token\": \"Sup3rS3cr3t\"}",
+])
+def test_t02_profundidad_8_listas_de_dicts_y_claves_json(hoja):
+    salida = redact.redactar_estructura_para(_anidar(hoja, 8), MARCA)
+    texto = json.dumps(salida, ensure_ascii=False)
+    assert "Sup3rS3cr3t" not in texto and "AbCdEfGh" not in texto, texto
+    assert MARCA in texto and not _s_estructura_sensible(salida)
+
+
+def test_t02_no_muta_la_entrada_y_devuelve_un_objeto_nuevo():
+    original = copy.deepcopy(STRUCTURED)
+    salida = redact.redactar_estructura_para(STRUCTURED, MARCA)
+    assert STRUCTURED == original
+    assert salida is not STRUCTURED and salida["payload"] is not STRUCTURED["payload"]
+    lista = [1, "x"]
+    assert redact.redactar_estructura_para(lista, MARCA) is not lista
+
+
+def test_t02_determinista_bytes_identicos():
+    una = json.dumps(redact.redactar_estructura_para(STRUCTURED, MARCA), ensure_ascii=False)
+    otra = json.dumps(redact.redactar_estructura_para(copy.deepcopy(STRUCTURED), MARCA), ensure_ascii=False)
+    assert una.encode("utf-8") == otra.encode("utf-8")
+
+
+@pytest.mark.parametrize("valor,esperado", [
+    ({"password": "${DB_PASSWORD}", "token": "", "secret": None}, {"password": "${DB_PASSWORD}", "token": "", "secret": None}),
+    ({"password": "[REDACTADO]"}, {"password": "[REDACTADO]"}),
+    ((1, 2.5, True, None), [1, 2.5, True, None]),
+    ({"a": {"b": ["c"]}}, {"a": {"b": ["c"]}}),
+])
+def test_t02_valores_seguros_y_escalares_intactos(valor, esperado):
+    assert redact.redactar_estructura_para(valor, MARCA) == esperado
+
+
+def test_t02_cadena_json_se_redacta_como_estructura():
+    assert redact.redactar_para('{"password": ["a", "b"], "user": "x"}', MARCA) == '{"password":"[REDACTADO]","user":"x"}'
+    assert redact.redactar_para('{ "a": 1 }', MARCA) == '{ "a": 1 }'
+
+
+@pytest.mark.parametrize("valor", [_anidar("x", 17), [{"k": i} for i in range(10001)]])
+def test_t02_tope_de_profundidad_y_nodos(valor):
+    with pytest.raises(redact.RedaccionInvalida) as exc:
+        redact.redactar_estructura_para(valor, MARCA)
+    assert exc.value.codigo == "estructura_excede"
+
+
+def test_t02_cadena_json_demasiado_anidada():
+    texto = "password=Sup3rS3cr3t"
+    for _ in range(10):
+        texto = json.dumps({"v": texto})
+    with pytest.raises(redact.RedaccionInvalida) as exc:
+        redact.redactar_para(texto, MARCA)
+    assert exc.value.codigo == "estructura_excede"
+
+
+def test_t02_preparar_envio_hashea_el_cuerpo_ya_redactado():
+    cuerpo, sha = redact.preparar_envio(STRUCTURED, MARCA)
+    assert isinstance(cuerpo, bytes) and hashlib.sha256(cuerpo).hexdigest() == sha
+    assert b"Sup3rS3cr3t" not in cuerpo
+    assert json.loads(cuerpo.decode("utf-8")) == redact.redactar_estructura_para(STRUCTURED, MARCA)
+    assert redact.preparar_envio(copy.deepcopy(STRUCTURED), MARCA) == (cuerpo, sha)
+    assert "sesión".encode("utf-8") in cuerpo  # ensure_ascii=False: UTF-8 tal cual, una sola serialización
+
+
+def test_t02_preparar_envio_rechaza_lo_no_serializable_sin_devolver_nada():
+    with pytest.raises(ValueError):
+        redact.preparar_envio({"x": float("nan")}, MARCA)
+
+
+def test_t02_coste_acotado_1000_nodos():
+    estructura = [{"id": i, "texto": f"nota {i} con token=Sup3rS3cr3t{i}", "dbPassword": "x"} for i in range(250)]
+    inicio = time.perf_counter()
+    salida = redact.redactar_estructura_para(estructura, MARCA)
+    assert time.perf_counter() - inicio < 2.0
+    assert "Sup3rS3cr3t" not in json.dumps(salida)

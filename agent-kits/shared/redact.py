@@ -635,3 +635,11 @@ def redactar_para(texto, marcador):
     texto = _argumentos_para(texto, marcador)
     texto = _asignaciones_para(texto, marcador)
     return _entropia_para(texto, marcador)
+
+
+def redactar_estructura_para(obj, marcador):
+    return obj
+
+
+def preparar_envio(obj, marcador):
+    return b"", ""
