@@ -180,6 +180,8 @@ RED: `tests/test_demo_svg.py` falló con fix1: 9 failed, 7 passed (exit 1). Asse
 - [ ] Ningún dato personal ni ruta absoluta aparece en lo grabado.
 - [ ] Los binarios no entran en Git.
 
+RED: `tests/test_demo_record.py` falló con 11 failed in 0.64s (exit 1). AssertionError por scripts/demo/record.py ausente (9) y docs/demo/demo.tape ausente (2) · 2026-12-09.
+
 ## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02, T-03) — npm, README y demo (T-01, T-02, T-03)
 
 Lentes: A+B y C (Opus, contexto fresco, en dos agentes) sobre `92be924..80d7638`, sin `docs/roadmap`. Implementó Codex.
