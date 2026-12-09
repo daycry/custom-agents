@@ -274,13 +274,13 @@ La verificación compartida de la pasada RED figura en la evidencia fix2 de T-01
 
 ## Fase 2 — Cliente MCP genérico y servidor falso
 
-**Estado**: en-revision · **Estimado**: 10,2h IA (8,5h base: implementación 3,6 · revisión 3 intentos 1,5 · corrección 3,4) · **Real**: — · **Coste est.**: 1.558 € · **Tokens est.**: 7,31M · **Lentes**: A + B + **C** (red)
+**Estado**: en-progreso · **Estimado**: 10,2h IA (8,5h base: implementación 3,6 · revisión 3 intentos 1,5 · corrección 3,4) · **Real**: — · **Coste est.**: 1.558 € · **Tokens est.**: 7,31M · **Lentes**: A + B + **C** (red)
 
 ### T-03 — Servidor MCP falso local para las pruebas
 
 - **Descripción**: servidor HTTP en proceso (stdlib, `127.0.0.1`, puerto efímero) que imita kairos-mcp 0.4.1 lo bastante para todas las `[GWT]`: `initialize`, `tools/list` configurable, `tools/call` con guion de respuestas, registro de peticiones (cabeceras y cuerpos), códigos HTTP sin JSON (413 en HTML, 502/503/504), `Retry-After`, `Deprecation: true`, respuestas grandes, retraso inyectable y la regla de versiones de `remember` y `publish_document`.
 - **Changelog**: Las pruebas del cliente de memoria usan un servidor MCP falso local: nunca tocan la red ni un servidor real.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 7,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,58h · real 0,19h (medido en la pasada GREEN)
 - **Supervisión**: est. 0,65h (≈25 % IA) · real —
@@ -330,7 +330,7 @@ RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py::test_arranca_en
 
 - **Descripción**: `agent-kits/shared/mcp-client.py` (stdlib) con `initialize`, `tools/list` y `tools/call` contra exactamente `<base>/mcp/`, con `Authorization: Bearer`, `Content-Type: application/json`, `Accept: application/json, text/event-stream`, sin `Origin` y sin sobrescribir `Host`. Guardarraíl: solo hosts locales/privados salvo `allow_remote` (`https`, sin IMDS ni enlace local), sin redirecciones y sin proxy del entorno. Tope de cuerpo de 262.144 bytes sobre el cuerpo HTTP completo serializado una vez; tope de respuesta de 1 MiB; plazos separados de lectura (5 s) y escritura (40 s, siempre < 45 s); reloj inyectable. No sabe nada de Kairos.
 - **Changelog**: Nuevo cliente MCP genérico sin dependencias para hablar con servidores de memoria por HTTP, con host local por defecto.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 11,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,9h · real 0,10h (medición parcial de RED)
 - **Supervisión**: est. 0,97h (≈25 % IA) · real —
@@ -381,7 +381,7 @@ En RED también pasaron las 91 pruebas de `tests/test_hook_network_egress.py`.
 
 - **Descripción**: el cliente clasifica los errores HTTP por código de estado (nunca por el cuerpo) y los `isError` con una tabla de reglas que le pasa quien lo usa (`re.fullmatch` sobre el mensaje entero, sin `$`). Extrae `retry_after` del texto y `Retry-After` de un 429 de proxy, lo acota a 1 s..24 h y avisa de `Deprecation: true`. El 401 es **terminal** (credencial rechazada): nunca se reintenta.
 - **Changelog**: El cliente de memoria distingue clave rechazada, límites de tasa y caídas del servidor, y nunca confunde un error con un éxito.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 10,8h · real —
 - **Tiempo IA (ejec.)**: est. 3,72h · real 0,05h
 - **Supervisión**: est. 0,93h (≈25 % IA) · real —
@@ -1106,4 +1106,21 @@ RED: `agent-kits/shared/test_mcp_client_errores.py` falló con AssertionError: e
 
 ## Revisión de dos lentes — intento 1: Fase 2 (T-03, T-04, T-05) — cliente MCP genérico y servidor falso (T-03, T-04, T-05)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: gaps (T-03, T-04, T-05)
+
+Lentes: A+B y C (Opus, contexto fresco, en dos agentes) sobre `42c49a7..9abd4d9`. Implementó Codex.
+- **Lente C:** el cliente sale correcto en SSRF y en el guardarraíl de host. Se probaron 20 URL (IPv6, IPv4 mapeada, NAT64, decimal, octal, IMDS, enlace local), además de DNS rebinding, redirecciones, proxies del entorno, TLS, el Bearer fuera de los errores, los topes de 2 MiB con chunked o sin Content-Length, los plazos y el fixture solo en 127.0.0.1.
+- **Lentes A+B:** contrastado con el código real de kairos-mcp (knowledge-graphs 9558b28, solo lectura).
+
+Resultado: 0 Critical, 2 Important y 4 Minor. T-03, T-04 y T-05 vuelven a `en-progreso` para el fix1.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| I1 | Important | Regresión de CI: `tests/test_retired_backends_absent.py` falla (`1 failed`) porque la lista del control R-ADAPT nombra backends retirados (`"kwipu","claude-mem","claude_mem"`). La Verificación de T-03 no queda en verde. Origen: A | T-04 | pendiente (fix1 de T-04) | `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py:9` |
+| I2 | Important | Una conexión cortada o un cuerpo truncado después de enviar una escritura sale como `fallo` y no como `incierto`, igual que una conexión rechazada antes de enviar. El diseño (M3, §278, §333) pide `incierto` cuando ya empezó el envío. Además, un timeout de conexión antes de enviar debe ser `transitorio`, no `fallo`. Si la escritura entró, el consumidor se saltaría la espera de 60 s y la conciliación. Origen: B (sonda `scratchpad/km/rev/probe_b.py`) | T-04 | pendiente (fix1 de T-04) | `agent-kits/shared/mcp-client.py:289-290,297` |
+| m1 | Minor | El texto de un `isError` (no de fiar, hasta 2 MiB) pasa entero a `re.fullmatch` sin tope de longitud ni plazo. Con la regla tolerante prevista en T-06, `"Error executing tool x" + ": "*n` es cuadrático: 1,39 s con 40 KB, y del orden de 1 h con 2 MiB (CWE-1333/400). Origen: C | T-05 | pendiente (fix1 de T-05) | `agent-kits/shared/mcp-client.py:467-470` |
+| m2 | Minor | `mcp_fake_server()` sin perfil explícito falla en cuanto exista un segundo `backends/*/mcp-fixture.json` (`ValueError: too many values to unpack`). Origen: B | T-03 | pendiente (fix1 de T-03) | `skills/knowledge-services/scripts/fixtures/mcp_fake_server.py:384` |
+| m3 | Minor | R-ADAPT en el servidor falso: la forma de las respuestas propias de Kairos (literal de presupuesto, recibo `event_id/item_id/jobs`, `{found: false}`, `source_sha256/deleted`) está en el código genérico y no en `kairos_assets/`; un segundo backend la heredaría. Origen: A | T-03 | pendiente (fix1 de T-03) | `skills/knowledge-services/scripts/fixtures/mcp_fake_server.py:20,87-118` |
+| m4 | Minor | El falso comprueba en otro orden que el servidor real (`app.py:65-66`, `auth.py:63-66`: 413 → 307/404 → 401 → SDK con Host 421 y Origin 403). Por ejemplo, sin Bearer y con Host ajeno el real da 401 y el falso 421. El 415 por Content-Type podría ser 400 con el SDK real (sin verificar). Al cliente no le afecta, porque los dos son `permanente`. Origen: B | T-03 | pendiente (fix1 de T-03) | `skills/knowledge-services/scripts/fixtures/mcp_fake_server.py:220-242` |
+
+Nota para T-06: `_without_bearer` solo redacta el Bearer literal. Las formas escapadas (JSON, URL o base64) se tratan en la robustez del adaptador.
