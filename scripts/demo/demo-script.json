@@ -59,7 +59,7 @@
         "order_id,note",
         "A-001,\"red, \"\"large\"\"\"",
         "PASS: header order and CSV quoting",
-        "ledger-lint: checks passed (exit 0)"
+        "ledger-lint exit status: 0"
       ]
     },
     {

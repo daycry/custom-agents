@@ -47,8 +47,8 @@ def excerpt(filename, heading, prefix):
 
 def capture():
     csv_result = run(FIXTURE / "check_csv.py")
-    # The linter's human-readable summary is Spanish. A successful run yields
-    # the exit-status line below, while a failed run aborts the capture.
+    # A failed run aborts the capture. The scene labels the successful exit
+    # status explicitly because the linter writes its summary in Spanish.
     run(SHARED / "ledger-lint.py", LEDGER)
     initiatives = json.loads("\n".join(run(DASHBOARD, "--root", ROADMAP, "--json")))
     initiative = next(item for item in initiatives if item["slug"] == INITIATIVE.name)
@@ -81,7 +81,7 @@ def capture():
                 *excerpt("tasks.md", "Review follow-up", "- **Resolved**"),
                 "$ python check_csv.py",
                 *csv_result,
-                "ledger-lint: checks passed (exit 0)",
+                "ledger-lint exit status: 0",
             ]},
             {"start": 54, "illustrative": False, "lines": [
                 "/custom-agents:roadmap-status",

@@ -3,13 +3,15 @@ Set Shell bash
 Set Width 1280
 Set Height 720
 Set FontSize 24
+# Keep the capture rate within reach so VHS preserves the scene timings.
+Set Framerate 16
 Set Theme "TokyoNight"
 Set Padding 44
 Set TypingSpeed 1ms
 
 Hide
-Wait+Line /^> *$/
-Type `PS1='> '; initiative=docs/roadmap/2026-01-01-orders-csv; scene() { printf '\033[H\033[2J\033[36m%s\033[0m\n\n' "$1"; }; captured() { scene 'Captured output'; printf '%s\n\n' "$1"; }`
+Wait+Line /(\$|^>) *$/
+Type `export HOME="$DEMO_HOME" USERPROFILE="$DEMO_HOME"; PS1='> '; initiative=docs/roadmap/2026-01-01-orders-csv; scene() { printf '\033[H\033[2J\033[36m%s\033[0m\n\n' "$1"; }; captured() { scene 'Captured output'; printf '%s\n\n' "$1"; }; clear`
 Enter
 Wait+Line /^> *$/
 
@@ -54,9 +56,9 @@ Sleep 9s
 
 # 43–54 · Review follow-up and checks
 Hide
-Type `captured 'tasks.md | Review follow-up'; sed -n '\@^## Review follow-up@,$s@^- \*\*Resolved\*\*@Resolved@p' "$initiative/tasks.md"; printf '\n%s\n' '$ python check_csv.py'; "$DEMO_PYTHON" -B check_csv.py && "$DEMO_PYTHON" -B ledger-lint.py "$initiative/tasks.md" > ledger-result.txt && printf '%s\n' 'ledger-lint: checks passed (exit 0)'`
+Type `captured 'tasks.md | Review follow-up'; sed -n '\@^## Review follow-up@,$s@^- \*\*Resolved\*\*@Resolved@p' "$initiative/tasks.md"; printf '\n%s\n' '$ python check_csv.py'; "$DEMO_PYTHON" -B check_csv.py && "$DEMO_PYTHON" -B ledger-lint.py "$initiative/tasks.md" > ledger-result.txt && printf '%s\n' 'ledger-lint exit status: 0'`
 Enter
-Wait+Screen /(?m)^ledger-lint: checks passed \(exit 0\) *$/
+Wait+Screen /(?m)^ledger-lint exit status: 0 *$/
 Show
 Sleep 11s
 

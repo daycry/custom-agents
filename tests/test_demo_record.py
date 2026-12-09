@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from scripts.demo.record import stage_windows_bash
+
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORDER = Path("scripts/demo/record.py")
@@ -210,6 +212,36 @@ def test_vhs_inherits_the_callers_home_and_userprofile(tmp_path):
     ), "VHS and its browser must inherit HOME and USERPROFILE"
 
 
+def test_windows_stages_ttyd_next_to_git_bash_before_system_bash(tmp_path):
+    fixture = tmp_path / "sample fixture"
+    git_bin = tmp_path / "Git for Windows" / "usr" / "bin"
+    tools = tmp_path / "recording tools"
+    for directory in (fixture, git_bin, tools):
+        directory.mkdir(parents=True)
+    (git_bin / "bash.exe").write_bytes(b"Git Bash")
+    (git_bin / "msys-2.0.dll").touch()
+    ttyd = tools / "ttyd.exe"
+    ttyd.write_bytes(b"ttyd")
+    ttyd.chmod(0o755)
+    path = os.pathsep.join(map(str, (tools, git_bin)))
+
+    recording_path = stage_windows_bash(fixture, path)
+
+    assert (fixture / "ttyd.exe").is_file(), "Launch ttyd beside Git Bash so CreateProcessW finds it first"
+    assert Path(shutil.which("ttyd.exe", path=recording_path)) == fixture / "ttyd.exe"
+    assert (fixture / "ttyd.exe").read_bytes() == ttyd.read_bytes()
+    assert (fixture / "bash.exe").read_bytes() == (git_bin / "bash.exe").read_bytes()
+
+
+def test_tape_startup_wait_accepts_bash_before_prompt_setup():
+    startup = _read_tape().split("\nEnter\n", 1)[0]
+    for pattern in re.findall(r"^Wait\S*[ \t]+/(.*)/[ \t]*$", startup, re.M):
+        for prompt in ("bash-5.3$", "> "):
+            assert re.search(pattern, prompt), (
+                f"The startup wait must accept {prompt!r} before the tape sets PS1"
+            )
+
+
 def test_tape_isolates_the_shell_in_a_hidden_block_before_the_first_scene():
     tape = _read_tape()
     request = re.search(r"^Type\b[^\n]*?/custom-agents:pm-cycle\b", tape, re.M)
@@ -242,6 +274,14 @@ def test_tape_configures_a_readable_terminal_without_private_data():
     for name, pattern in patterns.items():
         found = re.search(pattern, tape) is not None
         assert not found, f"Possible {name} in the demo tape"
+
+
+def test_tape_limits_framerate_to_preserve_scene_duration():
+    settings = _read_tape().split("\nHide\n", 1)[0]
+    framerate = re.search(r"^Set\s+Framerate\s+(\d+)\s*$", settings, re.M)
+    assert framerate and 0 < int(framerate[1]) <= 20, (
+        "VHS encodes at the configured rate even if screen capture cannot keep up"
+    )
 
 
 def test_tape_replays_the_seven_svg_scenes_in_order():

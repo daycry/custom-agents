@@ -205,7 +205,9 @@ On `v*` tags, `release.yml` packs `@daycry/custom-agents` and attaches the `.tgz
 
 The version becomes available after a maintainer reviews the artifact in npm and approves it with 2FA through the **Staged Packages** tab or `npm stage approve <stage-id>`. The staging commands require Node 22.14 or later and npm 11.15 or later. [npm staged publishing guide](https://docs.npmjs.com/staged-publishing/)
 
-**Recover a release that skipped npm.** Set `NPM_TOKEN` and open **Actions → Release → Run workflow** on the repository's default branch. Enter the published GitHub Release's `tag`. The manual run downloads its attached `.tgz` and checks the package, version, and integrity with the same staging step. Provenance records the manual run. The artifact awaits the usual 2FA approval.
+**Recover a release that skipped npm.** Set `NPM_TOKEN` and open **Actions → Release → Run workflow** on the repository's default branch. Enter the published GitHub Release's `tag`. The manual run downloads its attached `.tgz` and verifies the attestation that the release workflow issued when it built that tag. If the attestation is missing or fails to match the tarball, the run stops before staging. [Verifying attestations with GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)
+
+After verifying the attestation, the staging step checks the package, version, and integrity. npm provenance records the manual run, and the artifact awaits the usual 2FA approval.
 
 **Manual fallback.** Use the tarball attached to the GitHub Release and verify its integrity before publishing with an interactive 2FA session. For releases that predate the tarball asset, build it from a clean checkout of the tag. If you downloaded the tarball, save it in `dist/` and skip the `npm pack` line:
 

@@ -205,7 +205,9 @@ En tags `v*`, `release.yml` empaqueta `@daycry/custom-agents` y adjunta el `.tgz
 
 La versión queda disponible cuando un mantenedor revisa el artefacto en npm y lo aprueba con 2FA desde la pestaña **Staged Packages** o ejecutando `npm stage approve <stage-id>`. Requiere Node 22.14 o superior y npm 11.15 o superior para los comandos de staging. [Guía de staging de npm](https://docs.npmjs.com/staged-publishing/)
 
-**Recuperar una release que omitió npm.** Configura `NPM_TOKEN` y abre **Actions → Release → Run workflow** en la rama por defecto del repositorio. Indica el `tag` de la GitHub Release publicada. La ejecución manual descarga su `.tgz` adjunto y comprueba el paquete, la versión y la integridad con el mismo paso de staging. La procedencia registra la ejecución manual. El artefacto queda pendiente de la aprobación habitual con 2FA.
+**Recuperar una release que omitió npm.** Configura `NPM_TOKEN` y abre **Actions → Release → Run workflow** en la rama por defecto del repositorio. Indica el `tag` de la GitHub Release publicada. La ejecución manual descarga su `.tgz` adjunto y verifica la atestación que emitió el workflow de release al construir ese tag. Si falta la atestación o no coincide con el tarball, la ejecución se detiene antes del staging. [Verificación de atestaciones con GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)
+
+Tras verificar la atestación, el paso de staging comprueba el paquete, la versión y la integridad. La procedencia de npm registra la ejecución manual y el artefacto queda pendiente de la aprobación habitual con 2FA.
 
 **Respaldo manual.** Usa el tarball adjunto a la GitHub Release y verifica su integridad antes de publicarlo con una sesión interactiva y 2FA. Si la release todavía no trae un tarball, constrúyelo desde un checkout limpio del tag. Si ya lo descargaste, guarda el artefacto en `dist/` y omite la línea `npm pack`:
 

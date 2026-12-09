@@ -25,7 +25,7 @@ python scripts/demo/capture.py
 python scripts/demo/render_terminal_svg.py scripts/demo/demo-script.json -o docs/demo/demo.svg
 ```
 
-The [source transcript](../../scripts/demo/demo-script.json) includes fixture excerpts, the CSV check output, the ledger lint result, and the initiative title and counts read from the dashboard's JSON.
+The [source transcript](../../scripts/demo/demo-script.json) includes fixture excerpts, the CSV check output, and the initiative title and counts read from the dashboard's JSON. The capture script and VHS tape add `ledger-lint exit status: 0` after a successful run. The linter writes its own summary in Spanish, which the scene omits.
 
 ## Regenerate the video
 
@@ -43,4 +43,4 @@ On macOS or Linux, use `brew install vhs` or install VHS, ttyd, and FFmpeg from 
 python scripts/demo/record.py
 ```
 
-The recorder runs [the tape](demo.tape) in a temporary copy of the fixture and saves `custom-agents-demo.mp4` and `custom-agents-demo.gif` under `dist/demo/`. Git ignores that directory. The recorder checks that both files exist, that the GIF is nonempty, and that the MP4 is larger than 100 KB and smaller than 20 MB before publishing the files locally.
+The recorder runs [the tape](demo.tape) in a temporary copy of the fixture and saves `custom-agents-demo.mp4` and `custom-agents-demo.gif` under `dist/demo/`. VHS keeps access to the caller's profile for its browser and launches Bash without startup files. While the recording is hidden, the tape assigns the shell a temporary home and sets a generic prompt. Git ignores `dist/demo/`. The recorder checks that both files exist, that the GIF is nonempty, and that the MP4 is larger than 100 KB and smaller than 20 MB before publishing the files locally.

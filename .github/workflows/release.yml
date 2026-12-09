@@ -24,6 +24,10 @@ jobs:
   build:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,6 +84,11 @@ jobs:
 
       - name: Empaquetar el instalador npm desde el tag
         run: npm pack /tmp/release-source --ignore-scripts --pack-destination ./release-assets
+
+      - name: Atestar la procedencia del tarball npm
+        uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
+        with:
+          subject-path: release-assets/daycry-custom-agents-*.tgz
 
       - name: Transferir assets al publicador
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -138,7 +147,7 @@ jobs:
           name: release-assets
           path: release-assets
 
-      - name: Descargar el tarball de la release publicada
+      - name: Descargar y verificar el tarball de la release publicada
         if: github.event_name == 'workflow_dispatch'
         shell: bash
         env:
@@ -154,8 +163,15 @@ jobs:
             echo "::error::El tag debe corresponder a una GitHub Release publicada."
             exit 1
           fi
+          tarball="daycry-custom-agents-${RELEASE_TAG#v}.tgz"
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern "daycry-custom-agents-${RELEASE_TAG#v}.tgz" --dir release-assets
+            --pattern "$tarball" --dir release-assets
+          if ! gh attestation verify "release-assets/$tarball" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+            --source-ref "refs/tags/$RELEASE_TAG"; then
+            echo "::error::No se pudo verificar la atestación del tarball de $RELEASE_TAG."
+            exit 1
+          fi
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

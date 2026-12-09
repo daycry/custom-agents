@@ -45,7 +45,7 @@ test-plan: n/a (sin UI)   # README, workflow de release y un generador de SVG co
   - Sin `NPM_TOKEN`, avisa y salta la publicación sin romper la release de GitHub.
   - `docs/INSTALL.md` y su espejo EN explican la automatización y conservan el procedimiento manual como respaldo.
 - **Changelog**: Cada release adjunta el tarball npm y envía el mismo artefacto a staging con procedencia verificable para su aprobación con 2FA.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: ci
 - **Tiempo IA (ejec.)**: est. 1,0h · real —
 - **Dependencias**: —
@@ -81,6 +81,12 @@ RED: `tests/test_ci_manual_copy.py tests/test_release_npm_step.py` falló con fi
 
 
 RED: `tests/test_ci_manual_copy.py tests/test_release_npm_step.py` falló con fix2: 7 failed, 37 passed (exit 1). AssertionError por falta de atestación, permisos del build, verificación previa al staging y documentación EN/ES. Con gh simulado, el dispatch actual llama a npm sin verificar. Los 4 mutantes nuevos de M1 fallan por assert en sus casos aislados (5/5 casos), que pasan contra el script original. El mutante de tag ya cubierto también falla. release.py --check: exit 0 · 2026-12-09.
+
+**Evidencia GREEN fix2** · 2026-12-09
+
+- `python -m pytest -q tests/test_ci_manual_copy.py tests/test_release_npm_step.py` → `44 passed in 35.35s`, exit 0. Las dos copias del workflow son idénticas byte a byte. El build atesta el `.tgz` antes de subirlo y la recuperación verifica el repositorio, el workflow firmante y el tag. Con `gh` y `npm` simulados, un fallo de verificación devuelve exit 1 antes de invocar npm. El recorrido en GitHub Actions queda pendiente.
+- `python scripts/release.py --check` → `OK: todas coinciden en 4.0.0` y ambas secciones `[4.0.0]` presentes, exit 0. `bash -n scripts/release/npm-stage.sh` → exit 0.
+- `mutant_probe2.py` → 5/5 mutantes detectados. `e404-siempre` falló en 2 casos. `every-a-some`, `next-roto`, `nombre-sin-comprobar` y el control `tag-sin-comprobar` fallaron en 1 caso cada uno.
 
 ### T-02 — README que explica el valor en el primer pantallazo (EN y ES)
 
@@ -132,7 +138,7 @@ RED: `tests/test_readme_claims.py` falló con fix1: 14 failed, 10 passed (exit 1
   - Junto al SVG se deja el guion de grabación para un MP4 de 60 s, `docs/demo/video-script.md` (EN), para que el usuario lo grabe o se automatice con VHS si autoriza instalarlo.
   - Sin rutas absolutas, nombres de usuario ni datos personales en el SVG.
 - **Changelog**: El repo incluye una demo animada del flujo, regenerable con un script, y el guion para grabar el vídeo.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: feature
 - **Tiempo IA (ejec.)**: est. 3,0h · real —
 - **Dependencias**: —
@@ -168,6 +174,11 @@ RED: `tests/test_demo_svg.py` falló con fix1: 9 failed, 7 passed (exit 1). Asse
 
 RED: `tests/test_demo_svg.py` falló con fix2: 2 failed, 15 passed (exit 1). AssertionError porque la escena presenta una línea añadida por la captura sin etiquetarla como tal y el guion no precisa su origen · 2026-12-09.
 
+**Evidencia GREEN fix2** · 2026-12-09
+
+- `python -m pytest -q tests/test_demo_svg.py` → `17 passed in 4.27s`, exit 0. La captura añade `ledger-lint exit status: 0` después de que termine el linter y el guion identifica el origen de esa línea.
+- `python scripts/demo/render_terminal_svg.py scripts/demo/demo-script.json -o docs/demo/demo.svg` → exit 0. `git diff --exit-code -- docs/demo/demo.svg` → exit 1 por el rótulo actualizado frente al índice. Dos capturas y dos renders dieron los mismos SHA-256 para el JSON y el SVG. El SVG ocupa 4.996 bytes. La vista en GitHub queda pendiente.
+
 ### T-04 — Vídeo de la demo automatizado con VHS (MP4 y GIF)
 
 - **Descripción**: el usuario pidió el 2026-12-09 instalar VHS y automatizar el vídeo. Ya están instalados con winget: VHS 0.12.1, ttyd 1.7.7 y FFmpeg 9.0.2. Esta tarea añade:
@@ -202,6 +213,24 @@ RED: `tests/test_demo_record.py` falló con 11 failed in 0.64s (exit 1). Asserti
 
 
 RED: `tests/test_demo_record.py` falló con fix2: 2 failed, 11 passed (exit 1). AssertionError porque VHS simulado recibe HOME y USERPROFILE sustituidos y el bloque oculto del tape no asigna HOME al shell grabado · 2026-12-09.
+
+**Evidencia GREEN fix2** · 2026-12-09
+
+- `python -m pytest -q tests/test_demo_record.py` → `13 passed in 8.86s`, exit 0. VHS simulado heredó `HOME` y `USERPROFILE` del proceso invocador. Git Bash ejecutó el bloque oculto con el HOME temporal y el prompt neutro, seguido de las siete escenas en una copia de la fixture. La grabación real y la inspección de los binarios quedan pendientes del orquestador.
+- `python -m pytest -q tests/test_demo_record.py tests/test_demo_svg.py` → `31 passed in 11.74s`, exit 0. La espera inicial admite `bash-5.3$` y el prompt heredado `> `. Las ocho esperas posteriores coinciden con la salida de sus respectivos comandos ejecutados en Git Bash sobre una copia de la fixture.
+
+
+RED: `tests/test_demo_record.py::test_tape_startup_wait_accepts_bash_before_prompt_setup` falló con AssertionError: el patron de arranque exigia > antes de aplicar PS1 y no aceptaba bash-5.3$ (1 failed) · 2026-12-09.
+
+RED: `tests/test_demo_record.py::test_windows_stages_ttyd_next_to_git_bash_before_system_bash` → `1 failed`, exit 1. La aserción detectó que `ttyd.exe` seguía fuera del directorio temporal de Git Bash · 2026-12-09.
+
+RED: `tests/test_demo_record.py::test_tape_limits_framerate_to_preserve_scene_duration` → `1 failed`, exit 1. El tape usaba la cadencia predeterminada de 50 fps de VHS y `ffprobe` midió 28,64 s para los 60 s del guion · 2026-12-09.
+
+**Evidencia GREEN fix2 · grabación real** · 2026-12-09
+
+- VHS mostró `bash: : command not found`. Una sonda en la sesión grabada confirmó `OSTYPE=linux-gnu` y la ausencia de `DEMO_PYTHON` y `DEMO_HOME`. Al colocar `ttyd.exe` junto a Git Bash en la fixture temporal, la sonda devolvió `OSTYPE=msys`, recibió ambas variables y ejecutó `check_csv.py` con exit 0 desde el intérprete cuya ruta contenía espacios. [Orden de búsqueda de CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)
+- `python -m pytest -q tests/test_demo_record.py tests/test_demo_svg.py` → `33 passed`, exit 0. Las dos regresiones cubren la selección de Git Bash y la cadencia de captura. El tape usa 16 fps para conservar la duración de las escenas. [Captura de fotogramas de VHS](https://github.com/charmbracelet/vhs/blob/v0.12.1/vhs.go#L605-L656)
+- `python scripts/demo/record.py` con las herramientas proporcionadas → exit 0. `ffprobe` confirmó 59,28 s y 1280 × 720 en los dos archivos. El MP4 ocupa 243 663 bytes y el GIF 258 751 bytes. Se revisó un fotograma de cada una de las siete escenas y los metadatos de ambas salidas. Se vio `ledger-lint exit status: 0` y `2/2 tasks complete`, sin rutas del usuario ni datos personales. PNG para el orquestador en `frames/` a 0,00 s, 29,64 s y 59,18 s.
 
 ## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02, T-03) — npm, README y demo (T-01, T-02, T-03)
 

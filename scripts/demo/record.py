@@ -37,14 +37,19 @@ def install_hint(tool):
 
 
 def stage_windows_bash(fixture, path):
-    # ttyd uses CreateProcessW, which searches the working directory before
-    # System32 (where the WSL bash.exe can take precedence over Git Bash).
+    ttyd = shutil.which("ttyd.exe", path=path)
+    if ttyd is None:
+        return path
+
+    # CreateProcessW can find the WSL bash.exe in System32 before Git Bash.
+    # Launch ttyd beside Git Bash so its application directory wins that lookup.
     for directory in map(Path, path.split(os.pathsep)):
         for bin_dir in (directory, directory.parent / "usr/bin"):
             bash = bin_dir / "bash.exe"
             if bash.is_file() and (bin_dir / "msys-2.0.dll").is_file():
                 shutil.copyfile(bash, fixture / bash.name)
-                return os.pathsep.join((str(bin_dir), path))
+                shutil.copyfile(ttyd, fixture / "ttyd.exe")
+                return os.pathsep.join((str(fixture), str(bin_dir), path))
     return path
 
 
@@ -98,8 +103,9 @@ def record(vhs, path):
 
         if os.name == "nt":
             path = stage_windows_bash(fixture, path)
-        env = {**os.environ, "PATH": path, "HOME": str(home), "USERPROFILE": str(home),
-               "PS1": "> ",
+        # Keep the caller's profile available to the browser. The tape uses
+        # DEMO_HOME to isolate the shell while recording is hidden.
+        env = {**os.environ, "PATH": path, "DEMO_HOME": home.as_posix(), "PS1": "> ",
                "DEMO_PYTHON": Path(sys.executable).as_posix(), "PYTHONIOENCODING": "utf-8",
                "VHS_PUBLISH": "false"}
         env.pop("PROMPT_COMMAND", None)
