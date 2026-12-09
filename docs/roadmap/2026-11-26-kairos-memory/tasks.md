@@ -274,13 +274,13 @@ La verificación compartida de la pasada RED figura en la evidencia fix2 de T-01
 
 ## Fase 2 — Cliente MCP genérico y servidor falso
 
-**Estado**: borrador · **Estimado**: 10,2h IA (8,5h base: implementación 3,6 · revisión 3 intentos 1,5 · corrección 3,4) · **Real**: — · **Coste est.**: 1.558 € · **Tokens est.**: 7,31M · **Lentes**: A + B + **C** (red)
+**Estado**: en-progreso · **Estimado**: 10,2h IA (8,5h base: implementación 3,6 · revisión 3 intentos 1,5 · corrección 3,4) · **Real**: — · **Coste est.**: 1.558 € · **Tokens est.**: 7,31M · **Lentes**: A + B + **C** (red)
 
 ### T-03 — Servidor MCP falso local para las pruebas
 
 - **Descripción**: servidor HTTP en proceso (stdlib, `127.0.0.1`, puerto efímero) que imita kairos-mcp 0.4.1 lo bastante para todas las `[GWT]`: `initialize`, `tools/list` configurable, `tools/call` con guion de respuestas, registro de peticiones (cabeceras y cuerpos), códigos HTTP sin JSON (413 en HTML, 502/503/504), `Retry-After`, `Deprecation: true`, respuestas grandes, retraso inyectable y la regla de versiones de `remember` y `publish_document`.
 - **Changelog**: Las pruebas del cliente de memoria usan un servidor MCP falso local: nunca tocan la red ni un servidor real.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 7,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,58h · real —
 - **Supervisión**: est. 0,65h (≈25 % IA) · real —
@@ -305,6 +305,9 @@ La verificación compartida de la pasada RED figura en la evidencia fix2 de T-01
 - [ ] GREEN: servidor con guion por herramienta y almacén en memoria de documentos y eventos
 
 **Notas**: patrón de fixture en proceso: `skills/knowledge-services/scripts/fixtures/adaptador_prueba.py`. El falso es infraestructura de todas las fases: su API (guion, registro, reloj) se fija aquí y no se rehace después.
+
+
+RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py::test_arranca_en_loopback_y_libera_puerto_e_hilo` falló con AssertionError: el servidor MCP falso debe arrancar en loopback (assert None is not None). Salida de pytest: 26 failed in 3.86s (exit 1) · 2026-12-09.
 
 ### T-04 — Cliente MCP genérico: transporte, guardarraíl de host, topes y plazos
 
