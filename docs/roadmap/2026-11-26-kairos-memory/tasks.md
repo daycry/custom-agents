@@ -36,45 +36,48 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 | Fase | Completadas | Total | Progreso | H. humanas (real/est) | H. IA ejec. (real/est) | Supervisión (real/est) | Tokens (real/est) |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
-| Fase 1 — Redacción por destino | 0 | 2 | 0% | 0 / 14,4h | 0 / 7,2h | 0 / 1,8h | 0 / 5,16M |
-| Fase 2 — Cliente MCP genérico y servidor falso | 0 | 3 | 0% | 0 / 26,4h | 0 / 9,0h | 0 / 2,25h | 0 / 6,45M |
-| Fase 3 — Adaptador kairos: salud y lectura | 0 | 4 | 0% | 0 / 19,2h | 0 / 6,96h | 0 / 1,74h | 0 / 4,99M |
-| Fase 4 — /setup y /doctor | 0 | 2 | 0% | 0 / 14,4h | 0 / 6,0h | 0 / 1,5h | 0 / 4,30M |
-| Fase 5 — Motor de entrega reutilizable | 0 | 2 | 0% | 0 / 8,4h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
-| Fase 6 — Publicación documental | 0 | 3 | 0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
-| Fase 7 — Envío episódico (journal e hitos) | 0 | 4 | 0% | 0 / 25,2h | 0 / 10,8h | 0 / 2,7h | 0 / 7,74M |
+| Fase 1 — Redacción por destino | 0 | 2 | 0% | 0 / 16,8h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
+| Fase 2 — Cliente MCP genérico y servidor falso | 0 | 3 | 0% | 0 / 30,0h | 0 / 10,2h | 0 / 2,55h | 0 / 7,31M |
+| Fase 3 — Adaptador kairos: salud y lectura | 0 | 4 | 0% | 0 / 20,4h | 0 / 7,56h | 0 / 1,89h | 0 / 5,42M |
+| Fase 4 — /setup y /doctor | 0 | 2 | 0% | 0 / 15,0h | 0 / 6,24h | 0 / 1,56h | 0 / 4,47M |
+| Fase 5 — Motor de entrega reutilizable | 0 | 2 | 0% | 0 / 9,0h | 0 / 5,04h | 0 / 1,26h | 0 / 3,61M |
+| Fase 6 — Publicación documental | 0 | 3 | 0% | 0 / 27,6h | 0 / 12,12h | 0 / 3,03h | 0 / 8,69M |
+| Fase 7 — Envío episódico (journal e hitos) | 0 | 4 | 0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 8 — Extensibilidad, ciclo, documentación e interop | 0 | 4 | 0% | 0 / 12,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
-| Fase 9 — Integración real | 0 | 1 | 0% | 0 / 6,0h | 0 / 1,68h | 0 / 0,42h | 0 / 1,20M |
-| **TOTAL** | **0** | **25** | **0%** | **0 / 153,0h** | **0 / 62,64h** | **0 / 15,66h** | **0 / 44,91M** |
+| Fase 9 — Integración real | 0 | 1 | 0% | 0 / 6,6h | 0 / 1,8h | 0 / 0,45h | 0 / 1,29M |
+| **TOTAL** | **0** | **25** | **0%** | **0 / 164,4h** | **0 / 67,56h** | **0 / 16,89h** | **0 / 48,44M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
 > **Requisito de adaptadores (R-ADAPT, del usuario, 2026-12-09; la Lente A lo comprueba en cada fase).** Lo específico de Kairos (textos de error, mapeo de `document_status`/`event_status`, esquemas `*.v1`, scopes, campos de configuración y remedios) vive **solo** en `backends/kairos.py` y `backends/kairos_assets/`. `mcp-client.py`, `_delivery.py`, `knowledge-sync.py`, `episodic-sync.py`, `backend-config.py`, `/setup` y `/doctor` no nombran a Kairos ni sus herramientas: lo vigila `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` (nace en T-04 y cada tarea que crea una pieza del núcleo la añade a su lista). El cliente MCP es una librería opcional: un adaptador no MCP (servicio local propio) o un MCP por stdio cumple el mismo contrato sin pasar por él. T-25 lo demuestra con un segundo adaptador sin MCP.
 
-> **Prueba de integración real por fase (opcional, la ejecuta la sesión kairos a demanda).** `tests/integration/kairos-it.py` (T-09) crece fase a fase (`--fase lectura|publicacion|episodica|todo`). Lee `KAIROS_IT_URL`, `KAIROS_IT_PROJECT`, `KAIROS_IT_READ_KEY` y `KAIROS_IT_WRITE_KEY`; sin ellas imprime `kairos-it: OMITIDO …` y sale 0, así que la CI nunca toca un Kairos. Con ellas imprime `kairos-it: OK <n> comprobaciones` (exit 0) o `kairos-it: FALLO <comprobación>: <motivo>` (exit 1). Su resultado se pega en `testing/kairos-it-fase<N>.md`, sin claves. No bloquea el cierre de ninguna fase.
+> **Revisión del plan con la validación kairos 2026-12-09** (contra Kairos `08fa8b6`, sobre el plan `2ab0ac8`): 3 bloqueantes (B1-B3) y 13 ajustes (A1-A13), más P-04 (spec aprobada de `docs/roadmap/2026-12-09-memoria-adaptadores/`). Cada uno está en el criterio de su tarea, citado como «validación kairos 2026-12-09, B1» (o el que sea). Los de T-01 y T-02 quedan pendientes para el fix1 de la revisión de la Fase 1.
+
+> **Prueba de integración real por fase (opcional, la ejecuta la sesión kairos a demanda).** `tests/integration/kairos-it.py` (T-09) crece fase a fase (`--fase lectura|publicacion|episodica|todo`). Lee `KAIROS_IT_URL`, `KAIROS_IT_PROJECT`, `KAIROS_IT_READ_KEY` y `KAIROS_IT_WRITE_KEY`; sin ellas imprime `kairos-it: OMITIDO …` y sale 0, así que la CI nunca toca un Kairos. Con ellas imprime `kairos-it: OK <n> comprobaciones` (exit 0) o `kairos-it: FALLO <comprobación>: <motivo>` (exit 1). Su resultado se pega en `testing/kairos-it-fase<N>.md`, sin claves. No bloquea el cierre de ninguna fase. **Requisitos de la pila (validación kairos 2026-12-09, B3 y A10):** `KAIROS_IT_PROJECT` con `capture_mode` `summary` o `full` puesto por un admin y los permisos del dueño de la clave de escritura; un nonce por ejecución en los ID locales y en el slug del fixture (`KAIROS_IT_NONCE` o uno aleatorio impreso); limpieza por lápidas, nunca por borrado; `complete` solo se exige con `KAIROS_IT_WORKER=1` (worker declarado en marcha).
 
 ---
 
 ## Fase 1 — Redacción por destino
 
-**Estado**: en-revision · **Estimado**: 7,2h IA (6,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 2,5) · **Real**: — · **Coste est.**: 761 € · **Tokens est.**: 5,16M · **Lentes**: A + B + **C** (secretos)
+**Estado**: en-revision · **Estimado**: 8,4h IA (7,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 3,5, incluye el fix1 de B1/A11) · **Real**: — · **Coste est.**: 888 € · **Tokens est.**: 6,02M · **Lentes**: A + B + **C** (secretos)
 
 ### T-01 — Redacción para Kairos: valor completo, nombres de secreto y patrones del hito B
 
 - **Descripción**: añadir a `redact.py` la función pública `redactar_para(texto, marcador)`, **fuera** del bloque replicado `--8<-- redact` (como `anonimizar`), que sustituye el valor completo, esquema incluido, por el marcador (`Authorization: [REDACTADO]`). Cubre los patrones actuales del servidor, los del hito B y los nombres de secreto de CA-29 (camelCase, `.` y `-` como `_`). Una asignación con comilla sin cerrar lanza una excepción propia. `redactar()`, `REDACTADO` y la copia de `journal.py` no cambian (ADR-016).
 - **Changelog**: Los textos que se envían a un servidor de memoria se redactan sustituyendo el secreto entero, esquema incluido, por un marcador fijo.
 - **Estado**: en-revision
-- **Tiempo humano**: est. 8,4h · real —
-- **Tiempo IA (ejec.)**: est. 4,32h · real 0,23h (medido)
-- **Supervisión**: est. 1,08h (≈25 % IA) · real —
-- **Previsión IA**: 2,85M in / 248k out tok · 25 €
+- **Tiempo humano**: est. 10,2h · real —
+- **Tiempo IA (ejec.)**: est. 5,04h · real 0,23h (medido)
+- **Supervisión**: est. 1,26h (≈25 % IA) · real —
+- **Previsión IA**: 3,32M in / 289k out tok · 29 €
 - **Dependencias**: ninguna
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/redact.py`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/fixtures/redaction-server-copy.json`
+- **Archivos**: `agent-kits/shared/redact.py`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `tests/integration/privacy-oracle-drift.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_redact_para.py` → todos en verde; incluye un caso por patrón de CA-19 y uno por nombre y variante de CA-29
   - `python -m pytest -q agent-kits/shared/test_redact.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py tests/test_copias_declaradas.py agent-kits/shared/test_journal.py` → verde sin cambiar expectativas (el journal local sigue con `[secreto redactado]`)
+  - (fix1, B1/A11) `python -m pytest -q agent-kits/shared/test_redact_para.py -k "oraculo or terminador or no_redactar or superconjunto"` → verde · `python tests/integration/privacy-oracle-drift.py` sin `KAIROS_REPO_DIR` → `privacy-oracle-drift: OMITIDO …`, exit 0
 
 **Criterios de aceptación**
 - [x] CA-29: cada nombre de secreto (`password` … `pgpassword`, camelCase, `.`/`-`, claves JSON dentro de cadenas) deja el valor completo como `[REDACTADO]` exacto; nunca `Bearer [REDACTADO]` ni `[secreto redactado]`.
@@ -82,6 +85,10 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 - [x] El texto resultante pasa por la copia vendorizada de `_SECRET_NAME`/`_SAFE_VALUE` del servidor (con origen y fecha) sin detectar nada sensible.
 - [x] Una asignación con comilla sin cerrar lanza la excepción propia y nunca devuelve texto parcial.
 - [x] El bloque replicado y `journal.py` quedan byte a byte iguales (`test_copias_declaradas.py` en verde).
+- [ ] (validación kairos 2026-12-09, B1; pendiente del fix1) El oráculo es el comprobador del servidor **vendorizado entero** (`privacy.py:15-59` y `:184-201`: `_NAMES`, `_assignments`, `has_sensitive`), fijado a un commit concreto del repo knowledge-graphs: el fixture guarda el commit y el sha256 del fichero de origen. Todo texto que sale de `redactar_para` pasa por `has_sensitive` del oráculo sin detectar nada.
+- [ ] (validación kairos 2026-12-09, B1; pendiente del fix1) Un valor sin comillas se consume hasta el mismo terminador del servidor (`\r`, `\n`, `&`, `}`, `]`, `"`, `'`; `privacy.py:55`), y `[REDACTADO]` queda seguido solo de fin de texto, un espacio o uno de `,;&}]"'` (`privacy.py:39`): `(token=…)` y `password=….` dan una salida que el oráculo acepta.
+- [ ] (validación kairos 2026-12-09, A11; pendiente del fix1) La redacción local es un **superconjunto** de la del servidor: todo lo que el oráculo marca en el corpus de pruebas, `redactar_para` lo tapa (prueba por propiedad). No redacta un hex de 64, un UUID, `curator:operation:<sha256>` ni `custom-agents:<p>/<id>#gN` (casos «no redactar»).
+- [ ] (validación kairos 2026-12-09, B1; pendiente del fix1) Comprobación de deriva opcional, fuera de CI y sin red: `tests/integration/privacy-oracle-drift.py` lee la ruta del repo de Kairos de `KAIROS_REPO_DIR`, compara el sha256 vendorizado con el del `privacy.py` actual y avisa si difiere (la fase 8 de Kairos añade patrones y un detector de entropía); sin la variable imprime `privacy-oracle-drift: OMITIDO …` y sale 0.
 
 **Subtareas**
 - [x] RED: test con la batería de CA-19 y CA-29 contra `redactar_para`
@@ -89,7 +96,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 - [x] GREEN: `redactar_para` fuera del bloque replicado
 - [x] Corpus de falsos positivos de alta entropía (UUIDs, SHA-256, rutas) que **no** deben redactarse, para no cambiar hashes
 
-**Notas**: patrón a seguir: `agent-kits/shared/redact.py:383` (`anonimizar`, función pública fuera del bloque) y `redact.py:313` (`redactar`). Cuando Kairos publique `docs/contracts/redaction-cases.json` (su T-43), sustituye a la copia vendorizada. Lección `panel-redesign`: los redactores heurísticos necesitaron 4 rondas; aquí se presupuestan 3 con corpus previo.
+**Notas**: (validación kairos 2026-12-09, A11) sustituto previsto de la copia: cuando Kairos cierre su fase 8 publicará `docs/contracts/redaction-cases.json`, casos compartidos entre servidor y cliente; pasará a ser la prueba de superconjunto y la copia vendorizada quedará solo como oráculo de respaldo. Patrón a seguir: `agent-kits/shared/redact.py:383` (`anonimizar`, función pública fuera del bloque) y `redact.py:313` (`redactar`). Cuando Kairos publique `docs/contracts/redaction-cases.json` (su T-43), sustituye a la copia vendorizada. Lección `panel-redesign`: los redactores heurísticos necesitaron 4 rondas; aquí se presupuestan 3 con corpus previo.
 
 
 RED: `agent-kits/shared/test_redact_para.py (batería CA-19/CA-29, commit 58ddb21)` falló con AssertionError: 234 failed, 90 passed (224 AssertionError + 10 DID NOT RAISE RedaccionInvalida; redactar_para era un stub que devolvía el texto) · 2026-12-09.
@@ -105,10 +112,10 @@ RED: `agent-kits/shared/test_redact_para.py (batería CA-19/CA-29, commit 58ddb2
 - **Descripción**: añadir `redactar_estructura_para(obj, marcador)` que recorre dicts y listas (también `payload.structured`, que el servidor no redacta) y redacta claves con nombre de secreto y valores de cadena; devuelve un objeto nuevo y deja intacto el de entrada. Fija el orden «redactar → serializar una vez → hashear → encolar» con una función auxiliar que usarán T-14 y T-19.
 - **Changelog**: La redacción también cubre los datos estructurados que se envían a un servidor de memoria.
 - **Estado**: en-revision
-- **Tiempo humano**: est. 6,0h · real —
-- **Tiempo IA (ejec.)**: est. 2,88h · real 0,04h (medido)
-- **Supervisión**: est. 0,72h (≈25 % IA) · real —
-- **Previsión IA**: 1,90M in / 165k out tok · 16 €
+- **Tiempo humano**: est. 6,6h · real —
+- **Tiempo IA (ejec.)**: est. 3,36h · real 0,04h (medido)
+- **Supervisión**: est. 0,84h (≈25 % IA) · real —
+- **Previsión IA**: 2,22M in / 193k out tok · 19 €
 - **Dependencias**: T-01
 - **Tipo**: backend
 - **Archivos**: `agent-kits/shared/redact.py`, `agent-kits/shared/test_redact_para.py`
@@ -116,12 +123,15 @@ RED: `agent-kits/shared/test_redact_para.py (batería CA-19/CA-29, commit 58ddb2
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_redact_para.py` → verde, con casos anidados (profundidad 8, listas de dicts, claves JSON con nombre de secreto)
   - `python -m pytest -q agent-kits/shared/test_redact.py tests/test_copias_declaradas.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` → verde
+  - (fix1, B1/B2/A11) `python -m pytest -q agent-kits/shared/test_redact_para.py -k "estructura and (oraculo or no_redactar)"` → verde
 
 **Criterios de aceptación**
 - [x] Un secreto en cualquier nivel de `structured` (clave con nombre de secreto o valor con patrón) sale como `[REDACTADO]`.
 - [x] La función no muta la entrada y es determinista: dos llamadas dan bytes idénticos tras serializar con `ensure_ascii=False`.
 - [x] La función auxiliar «preparar envío» devuelve `(cuerpo_bytes, sha256)` calculado sobre el texto ya redactado; un test lo recalcula.
 - [x] Coste lineal: una estructura de 1.000 nodos se redacta en un tiempo acotado (el test de coste lineal existente sigue en verde).
+- [ ] (validación kairos 2026-12-09, B1 y B2; pendiente del fix1) `redactar_estructura_para` aplica el mismo terminador que T-01, y el oráculo `has_sensitive` recorre la estructura resultante entera (valores, nombres de clave y listas, como hace el servidor en `privacy.py:184-201`) sin detectar nada.
+- [ ] (validación kairos 2026-12-09, A11; pendiente del fix1) No redacta, en ninguna posición de la estructura, un hex de 64 (`source.sha256`), un UUID, `curator:operation:<sha256>` ni `custom-agents:<p>/<id>#gN`: `preparar_envio` deja esos valores intactos y el hash no cambia.
 
 **Subtareas**
 - [x] RED: casos anidados y de no mutación
@@ -142,17 +152,17 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 
 ## Fase 2 — Cliente MCP genérico y servidor falso
 
-**Estado**: borrador · **Estimado**: 9,0h IA (7,5h base: implementación 3,0 · revisión 3 intentos 1,5 · corrección 3,0) · **Real**: — · **Coste est.**: 1.371 € · **Tokens est.**: 6,45M · **Lentes**: A + B + **C** (red)
+**Estado**: borrador · **Estimado**: 10,2h IA (8,5h base: implementación 3,6 · revisión 3 intentos 1,5 · corrección 3,4) · **Real**: — · **Coste est.**: 1.558 € · **Tokens est.**: 7,31M · **Lentes**: A + B + **C** (red)
 
 ### T-03 — Servidor MCP falso local para las pruebas
 
 - **Descripción**: servidor HTTP en proceso (stdlib, `127.0.0.1`, puerto efímero) que imita kairos-mcp 0.4.1 lo bastante para todas las `[GWT]`: `initialize`, `tools/list` configurable, `tools/call` con guion de respuestas, registro de peticiones (cabeceras y cuerpos), códigos HTTP sin JSON (413 en HTML, 502/503/504), `Retry-After`, `Deprecation: true`, respuestas grandes, retraso inyectable y la regla de versiones de `remember` y `publish_document`.
 - **Changelog**: Las pruebas del cliente de memoria usan un servidor MCP falso local: nunca tocan la red ni un servidor real.
 - **Estado**: borrador
-- **Tiempo humano**: est. 7,2h · real —
-- **Tiempo IA (ejec.)**: est. 2,4h · real —
-- **Supervisión**: est. 0,6h (≈25 % IA) · real —
-- **Previsión IA**: 1,58M in / 138k out tok · 14 €
+- **Tiempo humano**: est. 7,8h · real —
+- **Tiempo IA (ejec.)**: est. 2,58h · real —
+- **Supervisión**: est. 0,65h (≈25 % IA) · real —
+- **Previsión IA**: 1,70M in / 148k out tok · 15 €
 - **Dependencias**: ninguna
 - **Tipo**: test
 - **Archivos**: `skills/knowledge-services/scripts/fixtures/mcp_fake_server.py`, `skills/knowledge-services/scripts/test_mcp_fake_server.py`
@@ -166,6 +176,7 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - [ ] Reproduce: 400/406 sin cabeceras requeridas, 401 sin `Bearer` válido con cuerpo `{"error":{"code":"unauthorized",…}}`, 403 por `Origin`, 421 por `Host`, 413 en HTML, 502/503/504 sin cuerpo, `isError` con texto exacto, `structuredContent`, recorte de 262.144 bytes con marca.
 - [ ] Puede confirmar una escritura **después** de responder con error (para probar entrega incierta).
 - [ ] Ni el nombre del fichero ni su contenido nombran los backends retirados.
+- [ ] (validación kairos 2026-12-09, A1) Reproduce además: 202 sin cuerpo a `notifications/initialized`; 307 a `POST /mcp` sin barra (`Mount('/mcp')`); 404 HTTP para una base mal (`/mcpx` o ruta inexistente); 415 por `Content-Type` (marcado «probable, sin confirmar» en el falso).
 
 **Subtareas**
 - [ ] RED: test del propio falso (arranque, guion, registro)
@@ -178,25 +189,27 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - **Descripción**: `agent-kits/shared/mcp-client.py` (stdlib) con `initialize`, `tools/list` y `tools/call` contra exactamente `<base>/mcp/`, con `Authorization: Bearer`, `Content-Type: application/json`, `Accept: application/json, text/event-stream`, sin `Origin` y sin sobrescribir `Host`. Guardarraíl: solo hosts locales/privados salvo `allow_remote` (`https`, sin IMDS ni enlace local), sin redirecciones y sin proxy del entorno. Tope de cuerpo de 262.144 bytes sobre el cuerpo HTTP completo serializado una vez; tope de respuesta de 1 MiB; plazos separados de lectura (5 s) y escritura (40 s, siempre < 45 s); reloj inyectable. No sabe nada de Kairos.
 - **Changelog**: Nuevo cliente MCP genérico sin dependencias para hablar con servidores de memoria por HTTP, con host local por defecto.
 - **Estado**: borrador
-- **Tiempo humano**: est. 9,6h · real —
-- **Tiempo IA (ejec.)**: est. 3,36h · real —
-- **Supervisión**: est. 0,84h (≈25 % IA) · real —
-- **Previsión IA**: 2,22M in / 193k out tok · 19 €
+- **Tiempo humano**: est. 11,4h · real —
+- **Tiempo IA (ejec.)**: est. 3,9h · real —
+- **Supervisión**: est. 0,97h (≈25 % IA) · real —
+- **Previsión IA**: 2,57M in / 224k out tok · 22 €
 - **Dependencias**: T-03
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/mcp-client.py`, `agent-kits/shared/test_mcp_client.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`
+- **Archivos**: `agent-kits/shared/mcp-client.py`, `agent-kits/shared/test_mcp_client.py`, `agent-kits/shared/test_mcp_client_http.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_mcp_client.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → verde (cabeceras, host, redirecciones, topes y plazos; núcleo sin Kairos)
   - `python -m pytest -q tests/test_hook_network_egress.py` → verde
+  - (P-04) `python -m pytest -q agent-kits/shared/test_mcp_client_http.py` → verde: un llamador no MCP pide JSON a un endpoint HTTP del falso con la capa pública, con el mismo guardarraíl, topes y plazos
 
 **Criterios de aceptación**
 - [ ] CA-03: todas las peticiones van a `<base>/mcp/` con barra final y las tres cabeceras; ninguna lleva `Origin`; no exige `Mcp-Session-Id`; `MCP-Protocol-Version` es la negociada o no va; no sigue redirecciones; el valor de la clave no aparece en ninguna salida, excepción ni log (búsqueda literal en todo lo capturado).
 - [ ] Host público sin `allow_remote`, `http` remoto, IMDS (`169.254.169.254`), enlace local y redirección se rechazan **antes** de conectar; un `HTTP(S)_PROXY` del entorno no se usa.
-- [ ] CA-25: un cuerpo multibyte justo por encima de 262.144 bytes no se envía; justo por debajo sí; una respuesta de más de 1 MiB se corta y se descarta con motivo.
+- [ ] CA-25: un cuerpo multibyte justo por encima de 262.144 bytes no se envía; justo por debajo sí; una respuesta de más de **2 MiB** se corta y se descarta con motivo (validación kairos 2026-12-09, A6: `structuredContent` más el texto JSON con sangría, hasta 262.144 bytes cada uno y escapados dentro de JSON-RPC, pueden rozar 1 MiB; ajuste de spec pendiente).
 - [ ] CA-28 (plazos): con reloj inyectado, una escritura que tarda 35 s no es timeout; el plazo de escritura es 40 s y nunca ≥ 45 s; un timeout **tras enviar** se devuelve como `incierto`, no como fallo.
 - [ ] Cada resultado viene marcado como dato no confiable.
 - [ ] R-ADAPT: `mcp-client.py` no nombra a Kairos ni ninguna de sus herramientas; `test_nucleo_sin_backend_concreto.py` nace aquí con este fichero en su lista.
+- [ ] (P-04, spec aprobada de `docs/roadmap/2026-12-09-memoria-adaptadores/`) La capa HTTP de `mcp-client.py` (guardarraíl de host, topes de cuerpo y respuesta, plazos, sin redirecciones ni proxy del entorno) es una **función pública reutilizable** por adaptadores sin MCP (p. ej. un worker HTTP local o un bridge HTTP), documentada en su docstring; la capa MCP se construye sobre ella. Un test la usa sin JSON-RPC y comprueba que rechaza host público, redirección y respuesta sobre el tope igual que la capa MCP.
 
 **Subtareas**
 - [ ] RED: cabeceras y destino exacto contra el falso
@@ -211,10 +224,10 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - **Descripción**: el cliente clasifica los errores HTTP por código de estado (nunca por el cuerpo) y los `isError` con una tabla de reglas que le pasa quien lo usa (`re.fullmatch` sobre el mensaje entero, sin `$`). Extrae `retry_after` del texto y `Retry-After` de un 429 de proxy, lo acota a 1 s..24 h y avisa de `Deprecation: true`. El 401 es **terminal** (credencial rechazada): nunca se reintenta.
 - **Changelog**: El cliente de memoria distingue clave rechazada, límites de tasa y caídas del servidor, y nunca confunde un error con un éxito.
 - **Estado**: borrador
-- **Tiempo humano**: est. 9,6h · real —
-- **Tiempo IA (ejec.)**: est. 3,24h · real —
-- **Supervisión**: est. 0,81h (≈25 % IA) · real —
-- **Previsión IA**: 2,14M in / 186k out tok · 18 €
+- **Tiempo humano**: est. 10,8h · real —
+- **Tiempo IA (ejec.)**: est. 3,72h · real —
+- **Supervisión**: est. 0,93h (≈25 % IA) · real —
+- **Previsión IA**: 2,45M in / 213k out tok · 21 €
 - **Dependencias**: T-04
 - **Tipo**: backend
 - **Archivos**: `agent-kits/shared/mcp-client.py`, `agent-kits/shared/test_mcp_client_errores.py`
@@ -229,6 +242,9 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - [ ] La espera de un 429 o de `retry_after` se acota a [1 s, 24 h] y **no consume intentos** (el resultado es `transitorio(retry_after)`, distinto de un fallo).
 - [ ] HTTP 401 → `credencial_rechazada` (terminal, sin reintento ni backoff) con el remedio único «clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero»; el cuerpo nunca se imprime entero.
 - [ ] `Deprecation: true` se devuelve como aviso en el resultado.
+- [ ] (validación kairos 2026-12-09, A1) 202 sin cuerpo a `notifications/initialized` es éxito; 307 (no se sigue) → `configuracion` «la base no termina en `/mcp/` o redirige»; 404 HTTP → `configuracion` «`base_url` incorrecta», distinto del `Resource not found` de una herramienta; 415 → defecto del cliente.
+- [ ] (validación kairos 2026-12-09, A3) Los 429 se reconocen solo por `re.fullmatch` sobre el texto completo con el sufijo ` [code=<code> retry_after=<N≥1>]` (`limits.py:5-6, 30-34`), nunca por prefijo; `quota_exceeded` y `too_many_streams` siguen la misma forma (textos deducidos, pendientes de confirmar por Kairos). Ajuste de spec pendiente: CA-15 decía «reconoce por prefijo».
+- [ ] (validación kairos 2026-12-09, A7) El clasificador admite reglas con la bandera `(?s)` para mensajes multilínea con prefijo `Error executing tool <x>: …`; el `fullmatch` sigue cubriendo el mensaje entero.
 
 **Subtareas**
 - [ ] RED: test parametrizado de códigos y de reglas
@@ -241,7 +257,7 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 
 ## Fase 3 — Adaptador kairos: salud y lectura
 
-**Estado**: borrador · **Estimado**: 6,96h IA (5,8h base: implementación 2,4 · revisión 3 intentos 1,4 · corrección 2,0) · **Real**: — · **Coste est.**: 999 € · **Tokens est.**: 4,99M · **Lentes**: A + B + **C** (clave de lectura, red)
+**Estado**: borrador · **Estimado**: 7,56h IA (6,3h base: implementación 2,8 · revisión 3 intentos 1,4 · corrección 2,1) · **Real**: — · **Coste est.**: 1.063 € · **Tokens est.**: 5,42M · **Lentes**: A + B + **C** (clave de lectura, red)
 
 ### T-06 — Adaptador `kairos`: contrato completo, tabla de errores y salud por capacidad
 
@@ -249,9 +265,9 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - **Changelog**: El plugin incluye un adaptador para Kairos, apagado hasta que se configura, que comprueba cada capacidad con una llamada real de solo lectura.
 - **Estado**: borrador
 - **Tiempo humano**: est. 7,2h · real —
-- **Tiempo IA (ejec.)**: est. 2,64h · real —
-- **Supervisión**: est. 0,66h (≈25 % IA) · real —
-- **Previsión IA**: 1,74M in / 151k out tok · 15 €
+- **Tiempo IA (ejec.)**: est. 2,76h · real —
+- **Supervisión**: est. 0,69h (≈25 % IA) · real —
+- **Previsión IA**: 1,82M in / 158k out tok · 16 €
 - **Dependencias**: T-05
 - **Tipo**: backend
 - **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/backends/kairos_assets/errores.json`, `skills/knowledge-services/scripts/test_kairos_salud.py`
@@ -266,6 +282,8 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - [ ] CA-23 (parte del adaptador): cada mensaje de la tabla de la spec casa su clase con `re.fullmatch`; un mensaje con texto extra no casa.
 - [ ] CA-11 (salud): sin clave de escritura, las capacidades de escritura salen «sin clave de escritura» y no se hace ninguna llamada con otra clave.
 - [ ] Con configuración inválida, `health` devuelve `error` sin abrir red.
+- [ ] (validación kairos 2026-12-09, A7) `errores.json` incluye una regla `permanente` con `(?s)` para `Error executing tool <x>: <n> validation error for <x>Arguments\n…` (UUID mal formado, `tools.py:192-193`) y la forma con prefijo `Error executing tool <x>: Unknown tool: <x>` (`tools.py:183-184`); un test cubre ambas.
+- [ ] (validación kairos 2026-12-09, A3) Las reglas de 429 de `errores.json` exigen el sufijo `[code=… retry_after=N]`; `too_many_streams` se documenta como inalcanzable por MCP (ninguna herramienta abre flujos), con la regla presente por defensa.
 
 **Subtareas**
 - [ ] RED: carga por `type` y los cuatro escenarios de CA-21
@@ -279,10 +297,10 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - **Descripción**: implementar `puede_leer(cfg)` y `consultar(cfg, consulta)` en `kairos.py`: solo con la clave de lectura, `search`/`context` con `project_ids: [<project_id>]`, cada acierto con `id`, `estado`, `evidencia`, `ruta` y la marca de dato no confiable; ante cualquier fallo, cero aciertos y `motivo` no vacío para que el router degrade a local.
 - **Changelog**: Los agentes pueden consultar la memoria de Kairos con la clave de lectura y siempre conservan los resultados locales si falla.
 - **Estado**: borrador
-- **Tiempo humano**: est. 6,0h · real —
-- **Tiempo IA (ejec.)**: est. 2,16h · real —
-- **Supervisión**: est. 0,54h (≈25 % IA) · real —
-- **Previsión IA**: 1,42M in / 124k out tok · 12 €
+- **Tiempo humano**: est. 6,6h · real —
+- **Tiempo IA (ejec.)**: est. 2,52h · real —
+- **Supervisión**: est. 0,63h (≈25 % IA) · real —
+- **Previsión IA**: 1,66M in / 145k out tok · 14 €
 - **Dependencias**: T-06
 - **Tipo**: backend
 - **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_lectura.py`
@@ -296,6 +314,7 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - [ ] CA-04 (lectura): con Kairos caído, con cada mensaje transitorio o con 502/503/504, `knowledge-find.py --intent` devuelve los aciertos locales con el motivo y exit 0 dentro del plazo.
 - [ ] Un 401 o un 404 de proyecto degradan a local con el remedio (D-01, D-02) y no se reintentan en la misma ejecución.
 - [ ] `knowledge-find.py` no cambia (el router ya exige `puede_leer`, `agent-kits/shared/knowledge-find.py:1482`).
+- [ ] (validación kairos 2026-12-09, A5) `search` y `context` envían `semantic_budget_ms` ≈ 3000 para caber en el plazo de lectura de 5 s (el presupuesto semántico por defecto es 10 s, `retrieval.py:154-157`); una respuesta parcial («Degraded», `backends.semantic.status`) devuelve sus aciertos con el motivo, no cero aciertos. Test con el falso que degrada la parte semántica.
 
 **Subtareas**
 - [ ] RED: CA-10 con respuesta envenenada del falso
@@ -335,10 +354,10 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - **Descripción**: script `tests/integration/kairos-it.py` que la sesión kairos ejecuta a demanda contra una pila aislada y desechable. Lee `KAIROS_IT_URL`, `KAIROS_IT_PROJECT`, `KAIROS_IT_READ_KEY`, `KAIROS_IT_WRITE_KEY` (y opcional `KAIROS_IT_ALLOW_REMOTE=1`); escribe las claves en ficheros temporales privados fuera del proyecto, monta un proyecto temporal con su propio `.claude/knowledge-services/taxonomy.json` (nunca el `.claude/` del repo) y recorre, en esta fase, salud por capacidad y lectura. Sin variables: `kairos-it: OMITIDO (faltan KAIROS_IT_*)` y exit 0.
 - **Changelog**: Nueva prueba de integración opcional contra un servidor Kairos de pruebas, que se omite sola si no se configura.
 - **Estado**: borrador
-- **Tiempo humano**: est. 2,4h · real —
-- **Tiempo IA (ejec.)**: est. 0,96h · real —
-- **Supervisión**: est. 0,24h (≈25 % IA) · real —
-- **Previsión IA**: 633k in / 55k out tok · 5 €
+- **Tiempo humano**: est. 3,0h · real —
+- **Tiempo IA (ejec.)**: est. 1,08h · real —
+- **Supervisión**: est. 0,27h (≈25 % IA) · real —
+- **Previsión IA**: 710k in / 62k out tok · 6 €
 - **Dependencias**: T-07
 - **Tipo**: test
 - **Archivos**: `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`
@@ -352,6 +371,8 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - [ ] Los ficheros de clave se crean con permisos privados en un directorio temporal fuera del proyecto y se borran al salir, también tras un fallo.
 - [ ] El `.claude/` del repo no cambia (`git status --porcelain .claude` igual antes y después).
 - [ ] El nombre del fichero no empieza por `test_`: la CI no lo recoge como suite.
+- [ ] (validación kairos 2026-12-09, B3) Cada ejecución usa un nonce (de `KAIROS_IT_NONCE` o aleatorio, impreso al inicio) en los ID locales y en el slug del fixture, así que repetir el arnés nunca reutiliza un `event_id` ni un `document_id` con otro contenido.
+- [ ] (validación kairos 2026-12-09, B3 y A10) El arnés documenta en su `--help` los requisitos de la pila (proyecto con `capture_mode` `summary`/`full` puesto por un admin, permisos del dueño de la clave de escritura, `KAIROS_IT_WORKER=1` si el worker corre) y comprueba el `capture_mode` al empezar: si es `off`, las fases que escriben eventos dan `kairos-it: FALLO requisito: capture_mode …` en vez de un error opaco.
 
 **Subtareas**
 - [ ] RED: test del arnés contra el falso (OK, FALLO, OMITIDO, fuga de clave)
@@ -363,7 +384,7 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 
 ## Fase 4 — /setup y /doctor
 
-**Estado**: borrador · **Estimado**: 6,0h IA (5,0h base: implementación 2,0 · revisión 3 intentos 1,2 · corrección 1,8) · **Real**: — · **Coste est.**: 754 € · **Tokens est.**: 4,30M · **Lentes**: A + B + **C** (rutas de clave, red)
+**Estado**: borrador · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
 
 ### T-10 — Validación sin red de la configuración y paso guiado de `/setup`
 
@@ -401,10 +422,10 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - **Descripción**: el bloque genérico de capacidades de `doctor.py` pinta, si `health` trae la lista opcional `capacidades`, una fila por capacidad con su veredicto y remedio, sin nombrar ningún backend. `kairos.py` aporta los remedios: captura apagada, falta de `write`, «no verificable sin publicar», 401, 403/404 por permisos, 404 de proyecto no visible, 421/403 de origen, `Deprecation` y `pendiente` antiguo en la cola.
 - **Changelog**: `/doctor` muestra el estado de cada capacidad de la memoria externa con el remedio concreto.
 - **Estado**: borrador
-- **Tiempo humano**: est. 8,4h · real —
-- **Tiempo IA (ejec.)**: est. 3,6h · real —
-- **Supervisión**: est. 0,9h (≈25 % IA) · real —
-- **Previsión IA**: 2,37M in / 206k out tok · 20 €
+- **Tiempo humano**: est. 9,0h · real —
+- **Tiempo IA (ejec.)**: est. 3,84h · real —
+- **Supervisión**: est. 0,96h (≈25 % IA) · real —
+- **Previsión IA**: 2,53M in / 220k out tok · 22 €
 - **Dependencias**: T-10
 - **Tipo**: backend
 - **Archivos**: `agent-kits/shared/doctor.py`, `agent-kits/shared/test_doctor.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_doctor.py`, `agent-kits/shared/capabilities.py`, `agent-kits/shared/doctor-reference.md`, `docs/en/reference/doctor.md`, `skills/knowledge-services/backends/README.md`
@@ -417,8 +438,9 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - [ ] CA-01: sin backend `kairos` declarado, `/doctor`, `knowledge-find.py` y los hooks no abren ninguna conexión (socket espía) y la capacidad sale «desactivada».
 - [ ] CA-12 (ramas de `/doctor`): `capture_mode: off` → «la captura del proyecto está apagada; un admin debe activarla en Kairos»; distinto de `off` con `capture_allowed: false` → «a la clave de escritura, o a su usuario en el proyecto, le falta `write`».
 - [ ] CA-27: 421, 403 por origen y `Deprecation: true` salen ⚠️ con el remedio de la spec (`MEMORY_ALLOWED_ORIGINS` → `KAIROS_ALLOWED_ORIGINS`, recrear el servicio MCP, proxy que conserve `Host`; o cambiar `base_url`).
-- [ ] 401 → remedio único «clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero», sin distinguir causas; 404 de proyecto → «el proyecto no existe o el propietario de la clave perdió el acceso» (las dos posibilidades); `Operation not permitted` → «el permiso efectivo es la intersección de los scopes de la clave con los permisos actuales de su propietario; falta `<scope>`».
+- [ ] 401 → remedio único «clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero», sin distinguir causas; `Resource not found` de proyecto → «el proyecto no es visible para esta clave: no existe, su propietario perdió el acceso o no está en los `project_ids` de la clave» (las tres causas; validación kairos 2026-12-09, A2, `store_auth.py:79-95`); `Operation not permitted` → «el permiso efectivo es la intersección de los scopes de la clave con los permisos actuales de su propietario; falta `<scope>`».
 - [ ] R-ADAPT: `doctor.py` y `commands/doctor.md` no nombran a Kairos ni sus herramientas y no tienen ramas por `type`; las filas y los remedios salen de lo que devuelve `health`; todo dentro del tope de tiempo de `/doctor` y sin red extra.
+- [ ] (validación kairos 2026-12-09, A2) La pérdida de permisos se diagnostica por el error de herramienta (`Operation not permitted` / `Resource not found`), no por HTTP 403/404; un HTTP 403 solo da el remedio de origen (sin `Origin` no hay 403 HTTP de permisos) y un HTTP 404 da «`base_url` incorrecta» (A1).
 
 **Subtareas**
 - [ ] RED: CA-01 con socket espía, CA-12 ramas, CA-27, 401 y 404
@@ -432,17 +454,17 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 
 ## Fase 5 — Motor de entrega reutilizable
 
-**Estado**: borrador · **Estimado**: 4,8h IA (4,0h base: implementación 1,5 · revisión 3 intentos 1,0 · corrección 1,5) · **Real**: — · **Coste est.**: 447 € · **Tokens est.**: 3,44M · **Lentes**: A + B + **C** (estado durable)
+**Estado**: borrador · **Estimado**: 5,04h IA (4,2h base: implementación 1,6 · revisión 3 intentos 1,0 · corrección 1,6) · **Real**: — · **Coste est.**: 479 € · **Tokens est.**: 3,61M · **Lentes**: A + B + **C** (estado durable)
 
 ### T-12 — `_delivery.py`: colas por identidad sobre `outbox.py` y conciliación remota primero
 
 - **Descripción**: motor genérico en `skills/knowledge-services/backends/_delivery.py`: `encolar(cola, clave, cuerpo)` idempotente con cuerpo inmutable y `drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos)` que reclama solo la menor versión pendiente de cada grupo, llama primero `estado_remoto` y aplica las transiciones del diseño con el resultado tipado (`completo`, `pendiente`, `ausente`, `terminal`, `transitorio`, `permanente`, `configuracion`, `incierto`). Reglas M1, M2, M4 y M6; nunca llama `reencolar_o_dead_letter`. Un segundo consumidor falso **sin MCP** prueba la reutilización.
 - **Changelog**: Nuevo motor de entrega reutilizable que concilia con el servidor antes de reenviar y nunca descarta una entrega incierta.
 - **Estado**: borrador
-- **Tiempo humano**: est. 5,4h · real —
-- **Tiempo IA (ejec.)**: est. 3,12h · real —
-- **Supervisión**: est. 0,78h (≈25 % IA) · real —
-- **Previsión IA**: 2,06M in / 179k out tok · 18 €
+- **Tiempo humano**: est. 6,0h · real —
+- **Tiempo IA (ejec.)**: est. 3,36h · real —
+- **Supervisión**: est. 0,84h (≈25 % IA) · real —
+- **Previsión IA**: 2,22M in / 193k out tok · 19 €
 - **Dependencias**: T-02
 - **Tipo**: backend
 - **Archivos**: `skills/knowledge-services/backends/_delivery.py`, `skills/knowledge-services/scripts/test_delivery.py`, `skills/knowledge-services/scripts/fixtures/consumidor_falso.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`
@@ -456,10 +478,12 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - [ ] M1: por grupo solo se reclama la menor versión; una edición local se encola como `v+1` sin tocar el cuerpo de `v`.
 - [ ] M2: un conflicto en respuesta a `enviar` vuelve a llamar `estado_remoto` antes de clasificar.
 - [ ] M4: tras `incierto`, ≥ 60 s antes de conciliar; un `ausente` en ese plazo cuenta como `incierto`; como mucho dos reenvíos por drenaje.
-- [ ] M6: un `transitorio` o `retry_after` al consultar el estado para **todo** el drenaje; `ceder_paso` con el plazo, sin tocar intentos ni ir a dead-letter.
+- [ ] M6 (ampliada por la validación kairos 2026-12-09, A4): un 429 o `retry_after`, al enviar **o** al consultar el estado, para **todo** el drenaje de esa credencial (tasa y cuota son por clave); un `transitorio` al consultar también; `ceder_paso` con el plazo, sin tocar intentos ni ir a dead-letter.
 - [ ] Riesgo 1 del diseño: purgar `done/` y reencolar la misma identidad con otra redacción no reenvía (el remoto dice `completo`).
 - [ ] El motor no importa `mcp-client.py` ni lee un mensaje de error (test de importaciones).
 - [ ] R-ADAPT: `_delivery.py` no nombra a Kairos ni sus herramientas (añadido a `test_nucleo_sin_backend_concreto.py`); el consumidor falso de los tests no usa MCP.
+- [ ] (validación kairos 2026-12-09, A4) `quota_exceeded` bloquea solo las escrituras de esa credencial hasta su plazo; las lecturas (T-07) siguen. El tope del drenaje cuenta llamadas (`max_llamadas`, ≈ 3 por registro: estado, envío y conciliación), no solo registros, para no agotar el cubo de la clave de escritura.
+- [ ] (validación kairos 2026-12-09, A13) M4 se documenta (docstring y `design.md`) como espera de cortesía: la corrección de la entrega incierta descansa en que reenviar el mismo cuerpo es idempotente (documentos y eventos), no en los 60 s, porque `KAIROS_API_TIMEOUT` llega a 600 s. Un test con la espera a 0 comprueba que el reenvío idéntico no duplica ni da conflicto en el falso.
 
 **Subtareas**
 - [ ] RED: tabla de transiciones con el consumidor falso y reloj inyectado
@@ -501,17 +525,17 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 
 ## Fase 6 — Publicación documental
 
-**Estado**: borrador · **Estimado**: 11,4h IA (9,5h base: implementación 3,0 · revisión 3 intentos 2,0 · corrección 4,5) · **Real**: — · **Coste est.**: 1.385 € · **Tokens est.**: 8,17M · **Lentes**: A + B + **C** (red, secretos, estado durable)
+**Estado**: borrador · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
 
 ### T-14 — Construcción del documento: identidad, generación, evidencia del curator y topes
 
 - **Descripción**: `plan`/`apply` de `kairos.py` construyen cada documento de `approved/` enrutado: `content` redactado (T-02) antes del hash, `source.sha256`, `document_id` = UUIDv5(`project_id`, ID local, generación), `source.uri` = `custom-agents:<project_id>/<id_local>#g<n>`, `title`, `tags` como lista, versión secuencial y `validation` con la evidencia del recibo del curator (`curator:operation:<operation_id>` + `fuentes` + nivel). Sin recibo válido, la entrada se queda en local con aviso y remedio. Tope de 262.144 bytes antes de encolar.
 - **Changelog**: Solo se publica lo aprobado por el curator, con su evidencia y una identidad estable que se puede reconstruir.
 - **Estado**: borrador
-- **Tiempo humano**: est. 8,4h · real —
-- **Tiempo IA (ejec.)**: est. 3,6h · real —
-- **Supervisión**: est. 0,9h (≈25 % IA) · real —
-- **Previsión IA**: 2,37M in / 206k out tok · 20 €
+- **Tiempo humano**: est. 9,6h · real —
+- **Tiempo IA (ejec.)**: est. 4,2h · real —
+- **Supervisión**: est. 1,05h (≈25 % IA) · real —
+- **Previsión IA**: 2,77M in / 241k out tok · 24 €
 - **Dependencias**: T-02, T-12
 - **Tipo**: backend
 - **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_documento.py`
@@ -527,6 +551,7 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - [ ] CA-19 (documentos): un secreto de cada patrón en una entrada aprobada no aparece en la llamada; el hash enviado es el del texto redactado.
 - [ ] CA-25: un documento cuyo cuerpo HTTP completo supera 262.144 bytes es fallo permanente de esa entrada y no se encola.
 - [ ] El documento completo (título, categoría, tags, `source`, `validation`) queda inmutable en la cola documental.
+- [ ] (validación kairos 2026-12-09, B2) Antes de encolar se redacta el **documento entero** con `redactar_estructura_para` (`title`, `tags`, `category`, `source.uri`/`label`, `validation.evidence` y nombres de clave), porque `publish_document` rechaza sin redactar lo que `has_sensitive` encuentra en cualquiera de ellos (`store_documents.py:79-86`). El hash sigue siendo el del `content` redactado. Test: una evidencia con un token en una URL se publica redactada y el oráculo de T-01 no detecta nada en el documento serializado.
 
 **Subtareas**
 - [ ] RED: CA-05, CA-06, CA-28 y CA-19 de documentos
@@ -572,9 +597,9 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - **Changelog**: `knowledge-sync --check` detecta desfases con Kairos y nombra el remedio; las entradas que salen de lo aprobado se revocan sin errores.
 - **Estado**: borrador
 - **Tiempo humano**: est. 8,4h · real —
-- **Tiempo IA (ejec.)**: est. 3,6h · real —
-- **Supervisión**: est. 0,9h (≈25 % IA) · real —
-- **Previsión IA**: 2,37M in / 206k out tok · 20 €
+- **Tiempo IA (ejec.)**: est. 3,72h · real —
+- **Supervisión**: est. 0,93h (≈25 % IA) · real —
+- **Previsión IA**: 2,45M in / 213k out tok · 21 €
 - **Dependencias**: T-15
 - **Tipo**: backend
 - **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_revocacion_check.py`, `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`
@@ -588,6 +613,7 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - [ ] CA-09: manifiesto de varias páginas con lápidas y un `canonical_hash` distinto que no da desfase; `--check` sale ≠ 0 con un `desfase` que nombra identidad y remedio, y no publica nada.
 - [ ] CA-06 (reconstrucción): tras borrar el estado local, `--check` reconstruye la generación desde `document_manifest` y obtiene el mismo `document_id`.
 - [ ] `kairos-it.py --fase publicacion` contra el falso imprime `kairos-it: OK <n> comprobaciones` y cubre publicación idempotente (dos ejecuciones, un documento) y conciliación.
+- [ ] (validación kairos 2026-12-09, B3) `--fase publicacion` usa el nonce de T-09 y limpia con lápidas (`revoke_document`), nunca con borrado; no se exige `complete` de los jobs salvo con `KAIROS_IT_WORKER=1` (A10).
 
 **Subtareas**
 - [ ] RED: CA-08 (cuatro estados), CA-09, reconstrucción
@@ -600,7 +626,7 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 
 ## Fase 7 — Envío episódico (journal e hitos)
 
-**Estado**: borrador · **Estimado**: 10,8h IA (9,0h base: implementación 3,0 · revisión 3 intentos 2,0 · corrección 4,0) · **Real**: — · **Coste est.**: 1.321 € · **Tokens est.**: 7,74M · **Lentes**: A + B + **C** (red, secretos, estado durable)
+**Estado**: borrador · **Estimado**: 11,4h IA (9,5h base: implementación 3,3 · revisión 3 intentos 2,0 · corrección 4,2) · **Real**: — · **Coste est.**: 1.385 € · **Tokens est.**: 8,17M · **Lentes**: A + B + **C** (red, secretos, estado durable)
 
 ### T-17 — Validador de esquemas por subconjunto y esquemas vendorizados
 
@@ -664,10 +690,10 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - **Descripción**: construir los eventos episódicos en `kairos.py` (vía la función opcional nueva `capturar(episodios, cfg)`): un `remember` por sesión del journal (`event_type: summary`, `generate: false`, `validation_status: observed`, `session-summary.v1`) y uno por hito (tarea cerrada `note`+`change`; veredicto o decisión `note`+`decision`; retro `learning`+`discovery`) con `item_id` y `event_id` UUIDv5 que incluyen `project_id` y la ocurrencia, `version: 1`. Redacción (T-02) y validación local (T-17) antes de encolar.
 - **Changelog**: Los resúmenes de sesión y los hitos del ledger se convierten en eventos validados y redactados, con una identidad estable por ocurrencia.
 - **Estado**: borrador
-- **Tiempo humano**: est. 7,2h · real —
-- **Tiempo IA (ejec.)**: est. 3,0h · real —
-- **Supervisión**: est. 0,75h (≈25 % IA) · real —
-- **Previsión IA**: 1,98M in / 172k out tok · 17 €
+- **Tiempo humano**: est. 8,4h · real —
+- **Tiempo IA (ejec.)**: est. 3,48h · real —
+- **Supervisión**: est. 0,87h (≈25 % IA) · real —
+- **Previsión IA**: 2,30M in / 200k out tok · 20 €
 - **Dependencias**: T-17, T-18, T-02
 - **Tipo**: backend
 - **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_episodios.py`, `skills/knowledge-services/scripts/fixtures/ledger_hitos/`
@@ -680,6 +706,7 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - [ ] CA-19 (hitos): un secreto de cada patrón en un hito, incluido `payload.structured`, no aparece en el evento.
 - [ ] Hito «decisión»: la fila «Decisión» de `evaluation.md` y `estado: aprobado` de `design.md`, ocurrencia 1 por artefacto; retro: `retro.md`, ocurrencia 1.
 - [ ] Los límites de longitud (`title` ≤ 500, `content` ≤ 100.000, `session_id`/`agent_id` ≤ 200, sin aspecto de secreto) se validan en local.
+- [ ] (validación kairos 2026-12-09, A9) Una sesión reanudada (mismo `session_id`, otro resumen) no reutiliza `event_id` ni `item_id`: la identidad del resumen es por entrada `SessionEnd` del journal (UUIDv5 con `project_id`, `session_id` y el identificador de la entrada), siempre con `version: 1`. Test: dos entradas del mismo `session_id` dan dos eventos sin `Conflicting event or version` en el falso. Ajuste de spec pendiente: CA-12 dice «un único `remember` por sesión».
 
 **Subtareas**
 - [ ] RED: ledger de fixture con reapertura, veredicto y retro
@@ -693,9 +720,9 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - **Changelog**: Nuevo envío del journal y de los hitos a la memoria externa, solo cuando la política de captura del proyecto lo permite.
 - **Estado**: borrador
 - **Tiempo humano**: est. 8,4h · real —
-- **Tiempo IA (ejec.)**: est. 3,6h · real —
-- **Supervisión**: est. 0,9h (≈25 % IA) · real —
-- **Previsión IA**: 2,37M in / 206k out tok · 20 €
+- **Tiempo IA (ejec.)**: est. 3,72h · real —
+- **Supervisión**: est. 0,93h (≈25 % IA) · real —
+- **Previsión IA**: 2,45M in / 213k out tok · 21 €
 - **Dependencias**: T-19, T-13
 - **Tipo**: backend
 - **Archivos**: `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_episodic_sync.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`
@@ -714,6 +741,8 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 - [ ] `episodic-sync.py --status` lista tareas cerradas en el ledger sin hito registrado y `pendiente` antiguos (M8).
 - [ ] R-ADAPT: `episodic-sync.py` entrega episodios neutros (sin esquemas `*.v1` ni nombres de herramienta) y no nombra a Kairos (añadido a `test_nucleo_sin_backend_concreto.py`); un adaptador sin `capturar` se informa como «no captura», sin error.
 - [ ] `kairos-it.py --fase episodica` contra el falso imprime `kairos-it: OK <n> comprobaciones`.
+- [ ] (validación kairos 2026-12-09, A8) La existencia de un evento en `event_status` se decide por la presencia de `receipt` (la respuesta trae `{receipt, jobs, complete}`, sin `found: true`); solo `{found: false, …}` es ausencia (`app.py:559-567`).
+- [ ] (validación kairos 2026-12-09, B3 y A10) `--fase episodica` exige `capture_mode` `summary`/`full` (si no, `FALLO requisito`), usa el nonce y no exige `complete` salvo con `KAIROS_IT_WORKER=1`.
 
 **Subtareas**
 - [ ] RED: CA-12 (tres ramas), CA-13, CA-14, CA-26 episódico, CA-11
@@ -860,17 +889,17 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 
 ## Fase 9 — Integración real
 
-**Estado**: borrador · **Estimado**: 1,68h IA (1,4h base: implementación 0,8 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 310 € · **Tokens est.**: 1,20M · **Lentes**: A + B
+**Estado**: borrador · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
 
 ### T-24 — Guion de CA-20, arnés completo y evidencia contra el servidor real
 
 - **Descripción**: `kairos-it.py --fase todo` encadena lectura, publicación idempotente, conciliación, revocación y `remember`; se prepara el guion de «Criterios de aceptación para el equipo consumidor» (repo knowledge-graphs, `docs/integration.md`) y se recoge la evidencia que ejecutan la sesión kairos o el usuario contra su pila, con versiones, IDs de prueba y resultados, sin claves. Lo no verificable en real (hito B aún sin publicar) se marca «solo servidor falso».
 - **Changelog**: Integración con Kairos verificada contra un servidor real de pruebas.
 - **Estado**: borrador
-- **Tiempo humano**: est. 6,0h · real —
-- **Tiempo IA (ejec.)**: est. 1,68h · real —
-- **Supervisión**: est. 0,42h (≈25 % IA) · real —
-- **Previsión IA**: 1,11M in / 96k out tok · 10 €
+- **Tiempo humano**: est. 6,6h · real —
+- **Tiempo IA (ejec.)**: est. 1,8h · real —
+- **Supervisión**: est. 0,45h (≈25 % IA) · real —
+- **Previsión IA**: 1,19M in / 103k out tok · 10 €
 - **Dependencias**: T-23; pila Kairos aislada disponible; claves de prueba de scopes mínimos creadas por la sesión kairos o el usuario
 - **Tipo**: test
 - **Archivos**: `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`, `docs/roadmap/2026-11-26-kairos-memory/testing/kairos-it-real.md`, `docs/roadmap/2026-11-26-kairos-memory/testing/ca-20-guion.md`
@@ -882,6 +911,8 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 **Criterios de aceptación**
 - [ ] CA-20: el guion cubre la lista del equipo consumidor y el informe distingue «verificado en real» de «solo servidor falso» (CA-15, CA-19 y CA-23 hasta que exista el hito B).
 - [ ] Si la base MCP de la pila aislada no es `<base>/mcp/`, queda anotado y el arnés lo admite por configuración, no por código especial.
+- [ ] (validación kairos 2026-12-09, B3 y A10) El guion de CA-20 lista los requisitos de la pila aislada (capture_mode por admin, permisos, worker, nonce, limpieza por lápidas) y el informe dice cuáles se cumplieron.
+- [ ] (validación kairos 2026-12-09, A12) El informe cita las líneas vigentes de `web/nginx.conf` (`/mcp` en `:73-79`, `/v1` en `:63-69`); la corrección de las citas de la spec queda como ajuste pendiente para `analyst`.
 
 **Subtareas**
 - [ ] Ampliar el arnés a `--fase todo`

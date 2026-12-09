@@ -20,6 +20,8 @@ generacion:
 
 > Kairos como memoria opcional de los agentes: cliente MCP genérico, motor de entrega reutilizable y primer adaptador incluido (lectura, publicación de lo aprobado, journal e hitos), sin acoplar el núcleo a ningún backend.
 
+> **Revisión 2 (2026-12-09).** Esta revisión incorpora la validación kairos 2026-12-09 del plan `2ab0ac8` contra su servidor (`08fa8b6`): 3 bloqueantes (B1 oráculo y terminador del marcador; B2 redacción del documento entero; B3 requisitos del arnés) y 13 ajustes (A1-A13), además de P-04 (capa HTTP pública de `mcp-client.py`, pedida por la spec de `docs/roadmap/2026-12-09-memoria-adaptadores/`). Cada punto está en el criterio de su tarea; los cambios de regla (M4, M6, `event_status`) también en `design.md`. Presupuesto: +4,1 h IA base y +9,5 h humanas base.
+
 | | |
 |---|---|
 | **Fecha** | 2026-12-09 |
@@ -38,10 +40,10 @@ generacion:
 
 | Métrica | Estimado | Real | Confianza |
 |--------|---------|------|-----------|
-| Tiempo humano | **153,0h** (127,5h base +20 %) | 0h | Baja (las horas humanas nunca se han validado en este repo) |
-| Tiempo IA (ejecución) | **62,6h** (52,2h base +20 %: 20,0h implementar + 11,6h revisión + 20,6h corrección) (+ 15,7h supervisión) | 0h | Media-Baja |
-| Coste total | **≈ 8.020 €** de referencia · **≈ 1.150 €** previstos del ciclo agéntico | 0 € | Media (referencia) · Baja (agéntico) |
-| Tokens IA | **≈ 44,9M facturables** (in 41,3M / out 3,6M) + ≈ 539M de lectura de caché | 0 | Baja |
+| Tiempo humano | **164,4h** (137,0h base +20 %) | 0h | Baja (las horas humanas nunca se han validado en este repo) |
+| Tiempo IA (ejecución) | **67,6h** (56,3h base +20 %: 22,0h implementar + 11,6h revisión + 22,7h corrección) (+ 16,9h supervisión) | 0h | Media-Baja |
+| Coste total | **≈ 8.615 €** de referencia · **≈ 1.240 €** previstos del ciclo agéntico | 0 € | Media (referencia) · Baja (agéntico) |
+| Tokens IA | **≈ 48,4M facturables** (in 44,6M / out 3,9M) + ≈ 581M de lectura de caché | 0 | Baja |
 | Multiplicador productividad | **×1,95** | — | — |
 | Tareas | **25** en 9 fases | 0 hechas | — |
 
@@ -53,16 +55,16 @@ Horas IA con margen; cada fase incluye su partida explícita de revisión (3 int
 
 | Fase | IA (h) | Implementar · Revisión · Corrección (base) | Tokens (in / out) | Coste € |
 |------|-------------|---------|-------------------|---------|
-| F1 — Redacción por destino | 7,2 | 2,0 · 1,5 · 2,5 | 4,75M / 0,41M | 761 |
-| F2 — Cliente MCP genérico y servidor falso | 9,0 | 3,0 · 1,5 · 3,0 | 5,94M / 0,52M | 1.371 |
-| F3 — Adaptador kairos: salud y lectura | 6,96 | 2,4 · 1,4 · 2,0 | 4,59M / 0,40M | 999 |
-| F4 — /setup y /doctor | 6,0 | 2,0 · 1,2 · 1,8 | 3,96M / 0,34M | 754 |
-| F5 — Motor de entrega reutilizable | 4,8 | 1,5 · 1,0 · 1,5 | 3,17M / 0,28M | 447 |
-| F6 — Publicación documental | 11,4 | 3,0 · 2,0 · 4,5 | 7,52M / 0,65M | 1.385 |
-| F7 — Envío episódico (journal e hitos) | 10,8 | 3,0 · 2,0 · 4,0 | 7,12M / 0,62M | 1.321 |
+| F1 — Redacción por destino | 8,4 | 2,0 · 1,5 · 3,5 | 5,54M / 0,48M | 888 |
+| F2 — Cliente MCP genérico y servidor falso | 10,2 | 3,6 · 1,5 · 3,4 | 6,73M / 0,59M | 1.558 |
+| F3 — Adaptador kairos: salud y lectura | 7,56 | 2,8 · 1,4 · 2,1 | 4,99M / 0,43M | 1.063 |
+| F4 — /setup y /doctor | 6,24 | 2,1 · 1,2 · 1,9 | 4,12M / 0,36M | 785 |
+| F5 — Motor de entrega reutilizable | 5,04 | 1,6 · 1,0 · 1,6 | 3,32M / 0,29M | 479 |
+| F6 — Publicación documental | 12,12 | 3,4 · 2,0 · 4,7 | 7,99M / 0,70M | 1.449 |
+| F7 — Envío episódico (journal e hitos) | 11,4 | 3,3 · 2,0 · 4,2 | 7,52M / 0,65M | 1.385 |
 | F8 — Extensibilidad, ciclo, documentación e interop | 4,8 | 2,3 · 0,7 · 1,0 | 3,17M / 0,28M | 657 |
-| F9 — Integración real | 1,68 | 0,8 · 0,3 · 0,3 | 1,11M / 0,10M | 310 |
-| **Total** | **62,64h** | **20,0 · 11,6 · 20,6** | **41,3M / 3,6M** | **8.005 €** (+ proceso ≈ 12 €) |
+| F9 — Integración real | 1,8 | 0,9 · 0,3 · 0,3 | 1,19M / 0,10M | 340 |
+| **Total** | **67,56h** | **22,0 · 11,6 · 22,7** | **44,6M / 3,9M** | **8.604 €** (+ proceso ≈ 12 €) |
 
 Coste por fase = horas humanas con margen × 50 €/h + tokens de la fase (incluida la lectura de caché estimada).
 
@@ -91,17 +93,17 @@ Coste por fase = horas humanas con margen × 50 €/h + tokens de la fase (inclu
 
 | Concepto | Cálculo | Importe |
 |----------|---------|---------|
-| Desarrollo (humano equivalente, base) | 127,5h × 50 €/h | 6.375 € |
-| Margen de contingencia | +20 % sobre desarrollo base | 1.275 € |
-| Tokens IA (input) | 41,3M tok × 4,60 €/M | 190 € |
-| Tokens IA (output) | 3,6M tok × 18,40 €/M | 66 € |
-| Tokens IA (lectura de caché) | ≈ 539M tok × 0,184 €/M | 99 € |
+| Desarrollo (humano equivalente, base) | 137,0h × 50 €/h | 6.850 € |
+| Margen de contingencia | +20 % sobre desarrollo base | 1.370 € |
+| Tokens IA (input) | 44,6M tok × 4,60 €/M | 205 € |
+| Tokens IA (output) | 3,9M tok × 18,40 €/M | 71 € |
+| Tokens IA (lectura de caché) | ≈ 581M tok × 0,184 €/M | 107 € |
 | Coste de proceso (LES-008) | spec 3,25 + evaluación 1,77 + diseño 4,14 medidos + plan 2,80 medidos | ≈ 12 € |
-| **Total estimado (con margen)** | | **≈ 8.017 €** |
+| **Total estimado (con margen)** | | **≈ 8.615 €** |
 
-**Lectura correcta (LES-007):** los 7.650 € de desarrollo son la referencia de horas humanas equivalentes; la ejecución es íntegra por agentes. El desembolso previsto del ciclo agéntico es **≈ 1.150 €** = tokens (355 €) + proceso (12 €) + supervisión (15,66h × 50 € = 783 €).
+**Lectura correcta (LES-007):** los 8.220 € de desarrollo son la referencia de horas humanas equivalentes; la ejecución es íntegra por agentes. El desembolso previsto del ciclo agéntico es **≈ 1.240 €** = tokens (383 €) + proceso (12 €) + supervisión (16,89h × 50 € = 845 €).
 
-**Herencia de la evaluación y diferencias declaradas.** Las horas por característica (C-01..C-08) se heredan tal cual y se reparten en fases: C-05 → F1, C-01 → F2, C-02 → F3, C-06 → F4, C-03 y C-04 → F5 + F6 + F7 (el motor `_delivery.py` toma 2,5h IA base de C-03 y 1,5h de C-04, y 4h + 3h humanas), C-07 → F8, C-08 → F9. Diferencias: **+2,2h IA base y +5,5h humanas base** por dos tareas que la evaluación no conocía (arnés `kairos-it`, pedido por la sesión kairos el 2026-12-09: +1,2h IA y +3h humanas; prueba de extensibilidad sin MCP T-25, requisito del usuario del 2026-12-09: +1,0h IA y +2,5h humanas). Los tokens cambian además por el ratio vigente (716.990 frente a 531.798,5): mismas horas, ×1,35 tokens.
+**Herencia de la evaluación y diferencias declaradas.** Las horas por característica (C-01..C-08) se heredan tal cual y se reparten en fases: C-05 → F1, C-01 → F2, C-02 → F3, C-06 → F4, C-03 y C-04 → F5 + F6 + F7 (el motor `_delivery.py` toma 2,5h IA base de C-03 y 1,5h de C-04, y 4h + 3h humanas), C-07 → F8, C-08 → F9. Diferencias: **+2,2h IA base y +5,5h humanas base** por dos tareas que la evaluación no conocía (arnés `kairos-it`, pedido por la sesión kairos el 2026-12-09: +1,2h IA y +3h humanas; prueba de extensibilidad sin MCP T-25, requisito del usuario del 2026-12-09: +1,0h IA y +2,5h humanas). **Revisión 2 (validación kairos 2026-12-09):** +4,1h IA base y +9,5h humanas base repartidas en las tareas que la validación toca (T-01/T-02 fix1 por B1/A11 +1,0h; T-03..T-05 por A1/A3/A6/A7 y P-04 +1,0h; T-06/T-07/T-09 por A5/A7/B3 +0,5h; T-11 por A2 +0,2h; T-12 por A4/A13 +0,2h; T-14/T-16 por B2/B3 +0,6h; T-19/T-20 por A8/A9 +0,5h; T-24 +0,1h). Los tokens cambian además por el ratio vigente (716.990 frente a 531.798,5): mismas horas, ×1,35 tokens.
 
 ---
 
@@ -111,16 +113,16 @@ Base: claude-opus-5-5 · precios de la tabla de supuestos.
 
 | Fase | Input (tok) | Output (tok) | Total (tok) | Coste € |
 |------|------------|-------------|-------------|---------|
-| F1 | 4,75M | 0,41M | 5,16M | 41 |
-| F2 | 5,94M | 0,52M | 6,45M | 51 |
-| F3 | 4,59M | 0,40M | 4,99M | 39 |
-| F4 | 3,96M | 0,34M | 4,30M | 34 |
-| F5 | 3,17M | 0,28M | 3,44M | 27 |
-| F6 | 7,52M | 0,65M | 8,17M | 65 |
-| F7 | 7,12M | 0,62M | 7,74M | 61 |
+| F1 | 5,54M | 0,48M | 6,02M | 48 |
+| F2 | 6,73M | 0,59M | 7,31M | 58 |
+| F3 | 4,99M | 0,43M | 5,42M | 43 |
+| F4 | 4,12M | 0,36M | 4,47M | 35 |
+| F5 | 3,32M | 0,29M | 3,61M | 29 |
+| F6 | 7,99M | 0,70M | 8,69M | 69 |
+| F7 | 7,52M | 0,65M | 8,17M | 65 |
 | F8 | 3,17M | 0,28M | 3,44M | 27 |
-| F9 | 1,11M | 0,10M | 1,20M | 10 |
-| **Total** | **41,3M** | **3,6M** | **44,9M** | **355 €** |
+| F9 | 1,19M | 0,10M | 1,29M | 10 |
+| **Total** | **44,6M** | **3,9M** | **48,4M** | **383 €** |
 
 **Método de estimación:** horas IA con margen × 716.990 tok/h (ratio vigente de `CALIBRATION.md`), repartidas 92/8 entre entrada y salida; el coste en € incluye la lectura de caché estimada (×12). Las horas IA de cada fase vienen de la evaluación más una partida explícita de corrección por la lección de las últimas retros (`plugin-audit-2`, `auditoria-astra`: la corrección de revisión fue el 47 % del real y no estaba presupuestada).
 
@@ -130,14 +132,14 @@ Base: claude-opus-5-5 · precios de la tabla de supuestos.
 
 | KPI | Valor |
 |-----|-------|
-| Horas humanas estimadas | 153,0 h (127,5 h base +20 %) |
-| Horas IA (ejecución) | 62,6 h (52,2 h base +20 %) |
-| Supervisión humana | 15,7 h |
-| **Horas totales (IA + supervisión)** | **78,3 h** |
-| Horas ahorradas | 74,7 h |
-| **Ahorro** | **48,8 %** |
+| Horas humanas estimadas | 164,4 h (137,0 h base +20 %) |
+| Horas IA (ejecución) | 67,6 h (56,3 h base +20 %) |
+| Supervisión humana | 16,9 h |
+| **Horas totales (IA + supervisión)** | **84,5 h** |
+| Horas ahorradas | 79,9 h |
+| **Ahorro** | **48,6 %** |
 | **Multiplicador de productividad** | **×1,95** |
-| FTE equivalentes *(opcional)* | 0,47 |
+| FTE equivalentes *(opcional)* | 0,50 |
 
 > Horas **con el margen de contingencia (+20 %)**. El multiplicador es bajo a propósito: en adaptadores de red con estado durable la revisión y la corrección cuestan más que la implementación (histórico de `CALIBRATION.md`: `graphiti-memory` ×2,5, `training-data-services` ×8). Las horas IA son una estimación aproximada.
 
@@ -191,11 +193,13 @@ El plan entrega Kairos como memoria opcional de los agentes en 9 fases cerrables
 La arquitectura es la del diseño aprobado ([`design.md`](design.md) §4, opción O2 con motor reutilizable); el plan no la rediseña. Decisiones que el plan añade o concreta:
 
 - **D-01 — 401 terminal (hito A de Kairos, 2026-12-09).** Una clave caducada, revocada, rotada fuera de la gracia o de un propietario deshabilitado da un 401 indistinguible. El cliente lo devuelve como `credencial_rechazada`: nunca se reintenta. El motor para el drenaje, **retiene** los registros (no dead-letter: el dato sigue siendo válido) y guarda la huella de la clave como rechazada; ninguna ejecución con esa huella vuelve a escribir hasta que cambie el fichero de clave. `/doctor` (acción explícita del usuario) sí hace su comprobación. Remedio único: «clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero». *Choque con la spec:* su tabla dice «escritura reencola» para el 401; se resuelve reteniendo sin reintento automático. Es una ampliación del resultado `configuracion` del diseño (retenido + fin de drenaje), no un cambio de opción.
-- **D-02 — Permisos efectivos y 404 de proyecto (hito A).** El permiso efectivo es la intersección de los scopes de la clave con los permisos actuales del propietario; quitar uno da 403/404 sin cambiar la clave. Se trata como `configuracion` retenida (M5, M7). Un 404 de proyecto significa «no visible para esta clave»: `/doctor` nombra las dos posibilidades (el proyecto no existe o el propietario perdió el acceso). Un HTTP 403 de la petición entera conserva el remedio de origen de CA-27 y añade «si el origen ya está admitido, revisa los permisos del propietario».
-- **D-03 — 429 del hito B.** Llegan como `isError` con texto fijo (`Rate limit exceeded [code=rate_limited retry_after=N]`, `Daily write quota exceeded …` con `quota_exceeded`, `Too many activity streams …` con `too_many_streams`). Se casa la cadena entera con `re.fullmatch`; la espera se acota a [1 s, 24 h] y no consume intentos (`ceder_paso`, M6). Las reglas viven en `kairos_assets/errores.json` con parte central tolerante hasta que Kairos publique el texto exacto: cambiarlas no toca código.
+- **D-02 — Permisos efectivos y proyecto no visible (hito A; corregida por la validación kairos 2026-12-09, A2).** El permiso efectivo es la intersección de los scopes de la clave con los permisos actuales del propietario. Por MCP, quitar un permiso **no** llega como HTTP 403/404: llega como error de herramienta, `Operation not permitted` o `Resource not found` (`store_auth.py:79-95`). Se trata como `configuracion` retenida (M5, M7). `Resource not found` sobre un proyecto significa «no visible para esta clave», con tres causas que el servidor no distingue: el proyecto no existe, su propietario perdió el acceso o no está en los `project_ids` de la clave; `/doctor` nombra las tres. Un HTTP 403 solo puede ser de origen (el cliente no envía `Origin`) y conserva el remedio de CA-27; un HTTP 404 es «`base_url` incorrecta» (A1).
+- **D-03 — 429 del hito B (corregida por la validación kairos 2026-12-09, A3).** Llegan como `isError` y todos salen de un constructor que añade ` [code=<code> retry_after=<N≥1>]` (`limits.py:5-6, 30-34`): `Rate limit exceeded [code=rate_limited retry_after=N]` (implementado en Kairos), `Daily write quota exceeded [code=quota_exceeded retry_after=N]` y `Too many activity streams [code=too_many_streams retry_after=N]` (deducidos; Kairos confirmará los textos). Se reconocen **solo** con `re.fullmatch` sobre la cadena entera, sin reconocimiento por prefijo. La espera se acota a [1 s, 24 h] y no consume intentos (`ceder_paso`). El 429 es por credencial: para todo el drenaje de esa clave, al enviar o al conciliar; `quota_exceeded` bloquea solo sus escrituras y las lecturas siguen (M6 revisada, A4). `too_many_streams` es inalcanzable por MCP; la regla queda por defensa. Las reglas viven en `kairos_assets/errores.json`: cambiarlas no toca código.
 - **D-04 — Validación sin red de `/setup` (pregunta abierta del diseño).** Dos funciones OPCIONALES nuevas del contrato (`campos_config`, `validar_config`) y un script genérico `backend-config.py --type <t>`. `/setup` recorre los campos del tipo elegido y solo escribe `taxonomy.json` si la validación sale 0. Descartado `--propose-config` (lee un `taxonomy.json` ya escrito, lo que rompe CA-02) y un subcomando de `kairos.py` (obligaría a `/setup` a conocer el fichero del backend, contra R-ADAPT). La comprobación en vivo con la clave de escritura queda en `/doctor`.
-- **D-05 — Arnés de integración real `tests/integration/kairos-it.py`.** Pedido por la sesión kairos (2026-12-09). Variables `KAIROS_IT_URL`, `KAIROS_IT_PROJECT`, `KAIROS_IT_READ_KEY`, `KAIROS_IT_WRITE_KEY` (y opcional `KAIROS_IT_ALLOW_REMOTE=1`); claves en ficheros temporales privados fuera del proyecto; proyecto temporal propio (nunca el `.claude/` del repo); última línea `kairos-it: OK <n> comprobaciones` (exit 0), `kairos-it: FALLO <comprobación>: <motivo>` (exit 1) u `kairos-it: OMITIDO …` (exit 0 sin variables). Vive en `tests/integration/` sin prefijo `test_` (la CI no lo recoge) y fuera del paquete del plugin; un test de CI lo ejecuta contra el servidor falso. Crece por fases (`--fase lectura` en F3, `publicacion` en F6, `episodica` en F7, `todo` en F9). Kairos confirmará en su pila la base MCP exacta.
+- **D-05 — Arnés de integración real `tests/integration/kairos-it.py`.** Pedido por la sesión kairos (2026-12-09). Variables `KAIROS_IT_URL`, `KAIROS_IT_PROJECT`, `KAIROS_IT_READ_KEY`, `KAIROS_IT_WRITE_KEY` (y opcional `KAIROS_IT_ALLOW_REMOTE=1`); claves en ficheros temporales privados fuera del proyecto; proyecto temporal propio (nunca el `.claude/` del repo); última línea `kairos-it: OK <n> comprobaciones` (exit 0), `kairos-it: FALLO <comprobación>: <motivo>` (exit 1) u `kairos-it: OMITIDO …` (exit 0 sin variables). Requisitos de la pila (validación kairos 2026-12-09, B3 y A10): proyecto con `capture_mode` `summary`/`full` puesto por un admin y permisos del dueño de la clave de escritura; nonce por ejecución en los ID locales y el slug del fixture; limpieza por lápidas (no hay borrado real); `complete` solo se exige con `KAIROS_IT_WORKER=1`. Vive en `tests/integration/` sin prefijo `test_` (la CI no lo recoge) y fuera del paquete del plugin; un test de CI lo ejecuta contra el servidor falso. Crece por fases (`--fase lectura` en F3, `publicacion` en F6, `episodica` en F7, `todo` en F9). Kairos confirmará en su pila la base MCP exacta.
 - **D-06 — Requisito de adaptadores (R-ADAPT, usuario, 2026-12-09).** Lo específico de Kairos solo en `kairos.py` y `kairos_assets/`; `mcp-client.py`, `_delivery.py`, `knowledge-sync.py`, `episodic-sync.py`, `backend-config.py`, `/setup` y `/doctor` no lo nombran ni tienen ramas por `type` (test `test_nucleo_sin_backend_concreto.py`). El cliente MCP es opcional: un adaptador no MCP o un MCP por stdio cumple el mismo contrato. T-25 lo prueba con un segundo adaptador sin MCP por `/setup`, `/doctor`, publicación y envío episódico. **La Lente A comprueba R-ADAPT en todas las fases.**
+- **D-08 — Capa HTTP pública de `mcp-client.py` (P-04).** La spec aprobada de `docs/roadmap/2026-12-09-memoria-adaptadores/` pide que el guardarraíl de host, los topes, los plazos y la ausencia de redirecciones sean una función pública reutilizable por adaptadores sin MCP (un worker HTTP local o un bridge HTTP), sin reescribir el guardarraíl ni tocar el núcleo. La capa MCP se construye sobre ella (T-04).
+- **D-09 — Redacción contra el oráculo del servidor (validación kairos 2026-12-09, B1, B2 y A11).** La redacción local se prueba contra el comprobador del servidor vendorizado entero, fijado a un commit con su sha256 y con comprobación de deriva opcional fuera de CI. Debe ser un superconjunto del servidor, respetar su terminador y su regla de marcador seguro, y no tocar identificadores (hex de 64, UUID, `curator:operation:…`, `custom-agents:…#gN`). En publicación se redacta el documento entero, porque `publish_document` revisa todos sus campos. `redaction-cases.json` de Kairos sustituirá a la copia cuando exista.
 - **D-07 — Revisión.** Lentes A y B en todas las fases; **Lente C obligatoria en F1-F7** (secretos, red, claves y estado durable; se fuerza con `dev.json` `revision.lenteSeguridad` si `review-lens-select.py` no la elige). Hasta 3 intentos por fase; 0 Critical/Important cierra la fase y los Minor van a deuda.
 
 ### Ajustes de spec pendientes (dueño: `analyst`; no los edita el planner)
@@ -213,7 +217,14 @@ El diseño pidió estos ajustes y el plan ya los implementa en los criterios de 
 | CA-13, CA-14 | `event_id` con `project_id`; ≥ 60 s tras `incierto`; ≤ 2 reenvíos por drenaje (M4) | T-12, T-19 |
 | CA-15 | Parada total del drenaje ante `retry_after` o transitorio al conciliar (M6); espera acotada a [1 s, 24 h] (D-03) | T-05, T-12 |
 | CA-09 | Igualdad por `source_sha256` declarada parcial | T-15, T-16 |
-| §Manejo de errores (401, 403/404) | 401 terminal sin reintento; permisos efectivos; 404 de proyecto con dos causas (D-01, D-02) | T-05, T-11, T-13 |
+| §Manejo de errores (401, 403/404) | 401 terminal sin reintento; permisos efectivos por error de herramienta, no por HTTP; proyecto no visible con tres causas (D-01, D-02; validación kairos 2026-12-09, A2) | T-05, T-11, T-13 |
+| §Manejo de errores, CA-23 | Añadir 202 (`notifications/initialized`), 307 (base sin barra), 404 HTTP («`base_url` incorrecta») y 415; `Unknown tool` y los errores de validación de argumentos llegan con prefijo `Error executing tool <x>:` y en varias líneas (validación kairos 2026-12-09, A1 y A7) | T-03, T-05, T-06 |
+| CA-15, §Manejo de errores (cuota y flujos) | Reconocer `Daily write quota exceeded` y `Too many activity streams` por `fullmatch` con el sufijo `[code=… retry_after=N]`, no por prefijo (validación kairos 2026-12-09, A3) | T-05, T-06 |
+| CA-25, §Configuración (tope de respuesta) | Tope de respuesta de 2 MiB en lugar de 1 MiB (validación kairos 2026-12-09, A6) | T-04 |
+| CA-12 | Un `remember` por entrada `SessionEnd` del journal, no por sesión (una sesión reanudada tiene otro resumen; validación kairos 2026-12-09, A9) | T-19 |
+| CA-19, CA-29 | El marcador solo es seguro si le sigue fin, espacio o `,;&}]"'`; el valor sin comillas acaba en el terminador del servidor; en publicación se revisan todos los campos del documento (validación kairos 2026-12-09, B1 y B2) | T-01, T-02, T-14 |
+| CA-04, CA-10 (lectura) | `semantic_budget_ms` ≈ 3000 y respuesta «Degraded» como acierto con motivo (validación kairos 2026-12-09, A5) | T-07 |
+| §Referencias | Citas de `web/nginx.conf` desfasadas: `/mcp` en `:73-79`, `/v1` en `:63-69` (validación kairos 2026-12-09, A12) | T-24 |
 
 ---
 
@@ -272,6 +283,7 @@ El diseño pidió estos ajustes y el plan ya los implementa en los criterios de 
 | Acoplamiento del núcleo a Kairos | Media | Alto | R-ADAPT con test determinista y T-25 sin MCP; Lente A en cada fase |
 | Regresión del journal local al ampliar `redact.py` | Media | Alto | Funciones fuera del bloque replicado; suites del journal y de copias sin cambiar expectativas |
 | Conflictos en hotspots (`doctor.py`, `knowledge-find.py`) | Media | Medio | Cambio limitado a una función; `knowledge-find.py` sin cambios previstos |
+| Redacción local que el servidor no da por segura (marcador seguido de `)` o `.`; campos del documento sin redactar) | Alta antes del fix1 | Alto | Oráculo vendorizado del servidor con deriva vigilada y redacción del documento entero (validación kairos 2026-12-09, B1 y B2; T-01, T-02, T-14) |
 | Hito B cambia textos de error sin fecha | Media | Medio | Reglas en `errores.json` (dato, no código); `kairos-it` y CA-20 reconfirman |
 | Deriva de esquemas y listas vendorizadas | Media | Medio | Origen y fecha; validador que falla cerrado; `redaction-cases.json` cuando exista |
 | Ledger grande (≈ 77 KB, aviso de `ledger-lint`) | Alta | Bajo | Archivar cada fase al cerrarla con `ledger-archive.py --apply` |
@@ -291,6 +303,7 @@ El diseño pidió estos ajustes y el plan ya los implementa en los criterios de 
 
 | Fecha | Cambio | Autor |
 |-------|--------|-------|
+| 2026-12-09 | Revisión 2: incorpora la validación kairos 2026-12-09 (B1-B3, A1-A13) y P-04 en los criterios de T-01..T-07, T-09, T-11, T-12, T-14, T-16, T-19, T-20 y T-24; corrige D-02 y D-03; añade D-08 y D-09 y ocho ajustes de spec pendientes. +4,1h IA base y +9,5h humanas base (67,6h IA, ≈ 8.615 €). T-01 y T-02 siguen `en-revision`: lo nuevo queda pendiente para su fix1 | planner |
 | 2026-12-09 | Creación del plan: 9 fases y 25 tareas; incorpora el hito A y la nota m-019 de Kairos (D-01..D-03), el arnés `kairos-it` (D-05) y el requisito de adaptadores del usuario (D-06, T-25) | planner |
 
 ---

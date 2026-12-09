@@ -26,7 +26,7 @@ generacion:
 
 > **Evaluación:** [`evaluation.md`](evaluation.md) — `en-revision`: 146,4 h humanas equivalentes · 60 h IA · 7.590 € de referencia · go condicionado (2026-11-26)
 > **Diseño:** [`design.md`](design.md) — `aprobado` (2026-11-26): O2 con motor de entrega reutilizable (`backends/_delivery.py`)
-> **Plan de implementación:** [`improvement-plan.md`](improvement-plan.md) — `borrador` (2026-12-09): 9 fases, 25 tareas, 62,6 h IA, ≈ 8.017 € de referencia ([`tasks.md`](tasks.md))
+> **Plan de implementación:** [`improvement-plan.md`](improvement-plan.md) — `en-progreso` (2026-12-09, revisado con la validación de la sesión kairos): 9 fases, 25 tareas, 67,6 h IA, ≈ 8.615 € de referencia ([`tasks.md`](tasks.md))
 
 > **Terminología:**
 > - **Kairos**: servidor de memoria del usuario (repo knowledge-graphs). Habla MCP por *streamable HTTP* en exactamente `<base>/mcp/` (con barra final), con credencial `Authorization: Bearer`. Contrato: repo knowledge-graphs, `docs/contracts/kairos-mcp.json` (MCP 0.4.1, 34 herramientas, contrato estrictamente aditivo).
