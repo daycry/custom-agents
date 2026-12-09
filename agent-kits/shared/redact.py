@@ -485,7 +485,7 @@ _PATRONES_PARA = (
 )
 # `hf_` (34) y `npm_` (36) alfanuméricos: cuerpo de 30+ sin `_`/`-` (un identificador `hf_hub_download` los
 # lleva) con un dígito o mayúsculas y minúsculas; un token aleatorio sin ninguna de las dos es ≈ 1e-11.
-_HF_NPM_RE = re.compile(r"(?<![A-Za-z0-9_-])(?:hf|npm)_([A-Za-z0-9]{30,})(?![A-Za-z0-9_-])")
+_HF_NPM_RE = re.compile(r"(?<![A-Za-z0-9_-])(?:hf|npm)_([A-Za-z0-9]{30,})")
 _ESQUEMA_DSN = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+.-")
 _LETRA_ASCII = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
 _DSN_USUARIO_RE = re.compile(r"""[^\s/@"'<>]*""")
@@ -642,16 +642,10 @@ def _parece_clave(candidata):
             and _entropia(candidata) >= _ENTROPIA_MINIMA)
 
 
-_REFERENCIA_VENTANA = 200
-
-
-def _es_referencia(antes):
-    """True si la candidata es un tramo de una referencia `esquema:…/<id>` (`custom-agents:<p>/<id>#gN`):
-    `antes` (lo que la precede) acaba en `/` y su palabra, sin espacios, lleva `:`."""
-    if not antes.endswith("/"):
-        return False
-    corte = max(antes.rfind(" "), antes.rfind("\t"), antes.rfind("\n"), antes.rfind("\r"))
-    return ":" in antes[corte + 1:]
+_REFERENCIA_PROPIA_RE = re.compile(
+    r"""(?<![^\s"'`(<{\[=,;])custom-agents:[\w.-]+/[\w.-]+#g[1-9][0-9]*"""
+    r"""(?=$|[\s"'`<>),;}\]]|[.!?:](?=\s|$))"""
+)
 
 
 def _entropia_para(texto, marcador):
@@ -660,13 +654,18 @@ def _entropia_para(texto, marcador):
     (si se mirara la entrada, al cambiar una candidata larga por el marcador, más corto, otra palabra de
     secreto entraría en la ventana de la candidata siguiente)."""
     partes, posicion, cola = [], 0, ""
+    referencias = _REFERENCIA_PROPIA_RE.finditer(texto)
+    referencia = next(referencias, None)
     for m in _ENTROPIA_CANDIDATA_RE.finditer(texto):
-        antes = (cola + texto[max(posicion, m.start() - _REFERENCIA_VENTANA):m.start()])[-_REFERENCIA_VENTANA:]
-        ventana = antes[-_ENTROPIA_VENTANA:]
-        ventana = ventana[ventana.rfind("\n") + 1:]
-        if _ENTROPIA_CONTEXTO_RE.search(ventana) and _parece_clave(m.group()) and not _es_referencia(antes):
+        while referencia and referencia.end() <= m.start():
+            referencia = next(referencias, None)
+        if referencia and referencia.start() <= m.start() and m.end() <= referencia.end():
+            continue
+        antes = (cola + texto[max(posicion, m.start() - _ENTROPIA_VENTANA):m.start()])[-_ENTROPIA_VENTANA:]
+        ventana = antes[antes.rfind("\n") + 1:]
+        if _ENTROPIA_CONTEXTO_RE.search(ventana) and _parece_clave(m.group()):
             partes.extend((texto[posicion:m.start()], marcador))
-            cola = (antes + marcador)[-_REFERENCIA_VENTANA:]
+            cola = (antes + marcador)[-_ENTROPIA_VENTANA:]
             posicion = m.end()
     partes.append(texto[posicion:])
     return "".join(partes)
@@ -826,15 +825,17 @@ class _Recorrido:
         return self._escapado.sub(self.marcador + " ", texto)
 
 
-def _clave_libre(salida, clave, siguiente):
-    """`clave`, o `clave (n)` con el primer n libre: dos claves que se redactan igual no se pisan."""
-    if clave not in salida:
+def _clave_libre(clave, originales, salida, siguiente):
+    """Reserva las claves originales aunque aún no hayan pasado al diccionario de salida."""
+    if clave not in originales and clave not in salida:
         return clave
     n = siguiente.get(clave, 2)
-    while f"{clave} ({n})" in salida:
+    libre = f"{clave} ({n})"
+    while libre in originales or libre in salida:
         n += 1
+        libre = f"{clave} ({n})"
     siguiente[clave] = n + 1
-    return f"{clave} ({n})"
+    return libre
 
 
 def _visitar(valor, recorrido, profundidad, anidamiento):
@@ -864,7 +865,7 @@ def _visitar(valor, recorrido, profundidad, anidamiento):
                     nueva = recorrido.separar_escapes(nueva)
                 if nueva != clave:
                     recorrido.cambiado = True
-                    nueva = _clave_libre(salida, nueva, siguiente)
+                    nueva = _clave_libre(nueva, valor, salida, siguiente)
             if (es_nombre_secreto(clave) and (hijo is not None or anidamiento) and not (isinstance(hijo, str) and (
                     hijo == "" or _es_valor_seguro(hijo, recorrido.marcador)))):
                 salida[nueva] = recorrido.marcador

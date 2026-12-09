@@ -59,13 +59,13 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 ## Fase 1 — Redacción por destino
 
-**Estado**: en-progreso · **Estimado**: 8,4h IA (7,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 3,5, incluye el fix1 de B1/A11) · **Real**: — · **Coste est.**: 888 € · **Tokens est.**: 6,02M · **Lentes**: A + B + **C** (secretos)
+**Estado**: en-revision · **Estimado**: 8,4h IA (7,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 3,5, incluye el fix1 de B1/A11) · **Real**: — · **Coste est.**: 888 € · **Tokens est.**: 6,02M · **Lentes**: A + B + **C** (secretos)
 
 ### T-01 — Redacción para Kairos: valor completo, nombres de secreto y patrones del hito B
 
 - **Descripción**: añadir a `redact.py` la función pública `redactar_para(texto, marcador)`, **fuera** del bloque replicado `--8<-- redact` (como `anonimizar`), que sustituye el valor completo, esquema incluido, por el marcador (`Authorization: [REDACTADO]`). Cubre los patrones actuales del servidor, los del hito B y los nombres de secreto de CA-29 (camelCase, `.` y `-` como `_`). Una asignación con comilla sin cerrar lanza una excepción propia. `redactar()`, `REDACTADO` y la copia de `journal.py` no cambian (ADR-016).
 - **Changelog**: Los textos que se envían a un servidor de memoria se redactan sustituyendo el secreto entero, esquema incluido, por un marcador fijo.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 10,2h · real —
 - **Tiempo IA (ejec.)**: est. 5,04h · real 0,62h (medido: 0,23h + fix1 0,39h, ventana compartida con el fix1 de T-02)
 - **Supervisión**: est. 1,26h (≈25 % IA) · real —
@@ -153,16 +153,27 @@ RED: `agent-kits/shared/test_redact_para.py::test_entropia_redacta_tramos_que_no
 
 **Evidencia fix2 (2026-12-09, pasada RED)**
 
-- Pytest con `-n 2 -m "not serie"` sobre `test_redact_para.py`, `test_redact.py`, `test_copias_declaradas.py` y `test_redact_corpus_de_no_regresion_y_coste_lineal.py` → `11 failed, 1347 passed in 184.97s`. Los 11 fallos son las aserciones de I1, M1 y M2. La verificación en verde y los casos `serie` quedan para GREEN.
-- M3: la primera versión con reloj de pared pasó los 17 casos en el lote previo y luego falló bajo carga en `dsn-a-` (×9,03). La versión final mide CPU para excluir pausas de planificación y calibra el número de llamadas hasta obtener al menos 50 ms de CPU en la entrada corta, para que la granularidad de Windows no produzca muestras de 0 s. Cada par usa las mismas repeticiones con n=20.000 y 4n=80.000. Se toma el mínimo de cinco muestras intercaladas por tamaño y se exige un crecimiento inferior a ×8 sin tolerancia fija. Al cuadruplicar la entrada, el coste lineal crece ×4 y el cuadrático ×16.
-- Oráculo del repo knowledge-graphs, commit `ad7e33f8ee990a672cce4488ce5e7d1d5a0401da`, con los dos SHA-256 en `redaction-server-copy.json`. La selección de fuzz y ficha dio `4 passed, 531 deselected in 21.92s`. `privacy-oracle-drift.py` dio `OK` con el checkout en `KAIROS_REPO_DIR` y `OMITIDO` sin la variable, ambos con exit 0.
+- Lote previo a la calibración final de M3 con `-n 2 -m "not serie"` sobre `test_redact_para.py`, `test_redact.py`, `test_copias_declaradas.py` y `test_redact_corpus_de_no_regresion_y_coste_lineal.py` → `11 failed, 1347 passed in 184.97s`. Los 11 fallos son las aserciones de I1, M1 y M2. La verificación en verde y los casos `serie` quedan para GREEN.
+- M3: bajo carga, el reloj de pared dio un falso positivo en `dsn-a-` (×9,03) y el mínimo de CPU dio otro en `racha-y-nombre` (×8,5). La versión final mide CPU, que excluye las pausas de planificación, y calibra el número de llamadas hasta que tres muestras de la entrada corta alcancen al menos 50 ms de CPU. Esta calibración reduce el efecto de la granularidad del reloj en Windows. Cada par usa las mismas repeticiones con n=20.000 y 4n=80.000. Se toma la mediana de cinco muestras intercaladas por tamaño y se exige un crecimiento inferior a ×8 sin tolerancia fija. Al cuadruplicar la entrada, el coste lineal crece ×4 y el cuadrático ×16. Con la calibración final, los 17 casos pasaron en dos procesos concurrentes (`9 passed in 86.26s` y `8 passed in 73.59s`).
+- Oráculo del repo knowledge-graphs, commit `ad7e33f8ee990a672cce4488ce5e7d1d5a0401da`, con los dos SHA-256 en `redaction-server-copy.json`. La selección de fuzz y ficha dio `4 passed, 531 deselected in 21.92s`. `privacy-oracle-drift.py` dio `OK` con el checkout en `KAIROS_REPO_DIR` y `OMITIDO` sin la variable, ambos con exit 0. En Codex, la selección `-k fuzz` dio `2 passed, 533 deselected in 27.77s` y las cuatro verificaciones de ficha y deriva pasaron con directorios temporales propios.
 - `usage-meter start --runtime codex` guardó los marcadores `2026-11-26-kairos-memory/T-01-fix2` y `2026-11-26-kairos-memory/T-02-fix2`. `close` se reserva para GREEN porque mueve la tarea a `en-revision`. Las dos ventanas se solapan y se deben contabilizar una sola vez. En esta sesión el arranque informó `ficheros: 0` y caché privada no disponible, así que no hay una medición de tokens validada para RED.
+
+**Evidencia fix2 (2026-12-09, pasada GREEN)**
+
+- I1 y M1 quedan cubiertos por el lote focalizado de `test_redact_para.py`. Antes del arreglo dio `11 failed, 5 passed, 519 deselected in 0.73s` y después, `16 passed, 519 deselected in 0.63s`. La entropía solo exime las candidatas dentro de referencias completas `custom-agents:<proyecto>/<id>#g<N>`. Las sondas de HTTPS, S3 y rutas con dos tramos vuelven a redactar como en `03afc5d`. Los tokens `hf_` y `npm_` se tapan conservando el sufijo `_` o `-` y la frontera izquierda mantiene `hf_hub_download` intacto.
+- Verificación compartida de T-01 y T-02 sobre `test_redact_para.py`, `test_redact.py`, `test_copias_declaradas.py`, `test_redact_corpus_de_no_regresion_y_coste_lineal.py` y `test_journal.py`. Con `-n 2 -m "not serie"` dio `1612 passed, 11 skipped in 398.54s (0:06:38)`. Con `-m serie`, sin xdist, dio `34 passed, 1623 deselected in 238.10s (0:03:58)`. Ambos lotes salieron con código 0.
+- `python -m pytest -q agent-kits/shared/test_redact_para.py` sobre el código final → `535 passed in 222.72s (0:03:42)`.
+- Los 17 casos de M3 pasaron en el lote paralelo con la calibración del RED. La mediana de cinco muestras intercaladas y el reloj de CPU reducen el efecto de la carga. La comparación de n=20.000 con 4n=80.000 conserva el umbral ×8, a medio camino en escala multiplicativa entre ×4 lineal y ×16 cuadrático.
+- `python -m pytest -q agent-kits/shared/test_redact_para.py -k "oraculo or terminador or no_redactar or superconjunto or mp_"` → `159 passed, 376 deselected in 38.09s`. Incluye los fuzz de texto y estructuras con semillas fijas.
+- `python tests/integration/privacy-oracle-drift.py` → `privacy-oracle-drift: OK la copia vendorizada (commit ad7e33f8ee99) coincide: sha256 9bcee33e3af45ce8be6254f929cdb840037eea768d68efbad02c89de980e6a50` con `KAIROS_REPO_DIR` apuntando al repo knowledge-graphs. Sin la variable dio `privacy-oracle-drift: OMITIDO sin KAIROS_REPO_DIR (ruta local del repo del servidor); no se comprueba nada`. Ambas ejecuciones salieron con código 0. Se verificaron también los dos SHA-256 de la ficha contra el blob Git de origen y el checkout.
+- `python scripts/lint_plugin.py` → `lint_plugin: 10 agentes · 0 errores · 16 avisos`. `scope-check --base 1436aaa` devuelve 1 por archivos ajenos al fix2 y cambios previos de criterios en T-04, T-07, T-11 y T-12. Los archivos de esta pasada están declarados en su alcance.
+- `usage-meter close --runtime codex` para `2026-11-26-kairos-memory/T-01-fix2` y `2026-11-26-kairos-memory/T-02-fix2` salió con código 0 y persistió ambos cierres. Las ventanas se solapan y arrojaron los mismos recuentos en la sesión que las abrió (35.260 tokens de entrada, 11.640 de salida, 4.146.048 de lectura de caché, 39 respuestas, 0,07 h IA y 34 min de reloj). El medidor marcó cobertura parcial por el relevo entre sesiones. Estas cifras se cuentan una sola vez y dejan el consumo de GREEN sin medir.
 
 ### T-02 — Redacción de estructuras y rechazo antes de encolar
 
 - **Descripción**: añadir `redactar_estructura_para(obj, marcador)` que recorre dicts y listas (también `payload.structured`, que el servidor no redacta) y redacta claves con nombre de secreto y valores de cadena; devuelve un objeto nuevo y deja intacto el de entrada. Fija el orden «redactar → serializar una vez → hashear → encolar» con una función auxiliar que usarán T-14 y T-19.
 - **Changelog**: La redacción también cubre los datos estructurados que se envían a un servidor de memoria.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,6h · real —
 - **Tiempo IA (ejec.)**: est. 3,36h · real 0,04h (medido; el fix1 va en la ventana de T-01, medida una sola vez: 0,40h)
 - **Supervisión**: est. 0,84h (≈25 % IA) · real —
@@ -215,6 +226,14 @@ RED: `agent-kits/shared/test_redact_para.py -k estructura (fix1, commit aa23156)
 
 
 RED: `agent-kits/shared/test_redact_para.py::test_estructura_claves_colision_con_original_conserva_los_valores (fix2)` falló con AssertionError en M2: [2] != [1, 2] y [1, 3] != [1, 2, 3]; el orden original primero conserva ambos valores. Salida del lote focalizado: 11 failed, 5 passed, 519 deselected in 1.27s (exit 1) · 2026-12-09.
+
+La verificación compartida de la pasada RED figura en la evidencia fix2 de T-01. El fuzz de estructuras con semilla 11 pasó con el oráculo actualizado.
+
+**Evidencia fix2 (2026-12-09, pasada GREEN)**
+
+- Para M2, las claves originales quedan reservadas antes de asignar el nombre de una clave redactada. Si el nombre o su sufijo ya están reservados u ocupados, se toma el siguiente sufijo libre. Las variantes de dos y tres claves conservan todos los valores en cualquier orden comprobado. Las sondas de JSON en texto y `preparar_envio` también conservan los valores y la redacción es idempotente.
+- La verificación compartida de T-01 y T-02 figura en la evidencia GREEN de T-01. `python -m pytest -q agent-kits/shared/test_redact_para.py -k "estructura and (oraculo or no_redactar)"` → `9 passed, 526 deselected in 10.88s`, incluido el fuzz de estructuras y `preparar_envio` con semilla 11.
+- El cierre de `usage-meter` de T-02 quedó persistido con cobertura parcial y el mismo recuento que T-01. La evidencia de T-01 recoge la ventana compartida.
 
 ## Fase 2 — Cliente MCP genérico y servidor falso
 

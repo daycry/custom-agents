@@ -20,6 +20,7 @@ import subprocess
 import sys
 import time
 import types
+from statistics import median
 
 import pytest
 
@@ -316,12 +317,13 @@ def test_coste_lineal_en_entradas_adversarias(nombre):
     # El reloj de CPU evita las pausas de planificación. En Windows puede
     # devolver cero para llamadas breves, así que calibramos un lote medible.
     repeticiones = 1
-    while medir(entrada_corta, repeticiones) < 0.05:
+    while min(medir(entrada_corta, repeticiones) for _ in range(3)) < 0.05:
         repeticiones *= 2
-    muestras = [(medir(entrada_corta, repeticiones), medir(entrada_larga, repeticiones))
-                for _ in range(5)]
-    cortos, largos = zip(*muestras)
-    corto, largo = min(cortos), min(largos)
+    cortos, largos = [], []
+    for _ in range(5):
+        cortos.append(medir(entrada_corta, repeticiones))
+        largos.append(medir(entrada_larga, repeticiones))
+    corto, largo = median(cortos), median(largos)
     assert largo < 8 * corto, (corto, largo)
 
 
