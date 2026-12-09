@@ -491,7 +491,7 @@ _LETRA_ASCII = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
 _DSN_USUARIO_RE = re.compile(r"""[^\s/@"'<>]*""")
 _DSN_HOST_RE = re.compile(r"""[^\s"'<>]+""")
 # Alta entropía, CONSERVADOR: solo con una palabra de secreto en las 40 posiciones anteriores de la misma
-# línea, y nunca hexadecimal (hashes, SHA de commit, UUID), rutas ni identificadores sin dígitos.
+# línea. Se conservan los hexadecimales, las referencias propias y los identificadores sin dígitos.
 _ENTROPIA_CONTEXTO_RE = re.compile(
     r"(?i)\b(?:api[ _-]?key|secret|secreto|token|password|passwd|passphrase|contrase[ñn]a|clave|credentials?"
     r"|credencial(?:es)?|auth|bearer|private[ _-]?key|access[ _-]?key)\b")
@@ -642,9 +642,13 @@ def _parece_clave(candidata):
             and _entropia(candidata) >= _ENTROPIA_MINIMA)
 
 
+# La primera alternativa consume las URLs para que ningún tramo se confunda con una referencia propia.
+# Fuera de ellas, una referencia empieza fuera de una palabra o ruta (también tras escapes JSON) y su
+# generación no admite texto pegado, otra generación ni un sufijo con dos puntos como `#g1:x`.
 _REFERENCIA_PROPIA_RE = re.compile(
-    r"""(?<![^\s"'`(<{\[=,;])custom-agents:[\w.-]+/[\w.-]+#g[1-9][0-9]*"""
-    r"""(?=$|[\s"'`<>),;}\]]|[.!?:](?=\s|$))"""
+    r"://[\w.~:/?#\[\]@!$&()*+,;=%-]*|"
+    r"(?P<referencia>(?:(?<![\w./-])|(?<=\\[bfnrt]))custom-agents:[\w.-]+/[\w.-]+#g[1-9][0-9]*"
+    r"(?!\w|#g[0-9]|:[\w/]))"
 )
 
 
@@ -654,7 +658,7 @@ def _entropia_para(texto, marcador):
     (si se mirara la entrada, al cambiar una candidata larga por el marcador, más corto, otra palabra de
     secreto entraría en la ventana de la candidata siguiente)."""
     partes, posicion, cola = [], 0, ""
-    referencias = _REFERENCIA_PROPIA_RE.finditer(texto)
+    referencias = (m for m in _REFERENCIA_PROPIA_RE.finditer(texto) if m.group("referencia") is not None)
     referencia = next(referencias, None)
     for m in _ENTROPIA_CANDIDATA_RE.finditer(texto):
         while referencia and referencia.end() <= m.start():

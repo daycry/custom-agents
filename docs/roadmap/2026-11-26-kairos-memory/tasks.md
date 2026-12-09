@@ -172,6 +172,14 @@ RED: `agent-kits/shared/test_redact_para.py::test_entropia_redacta_tramos_que_no
 
 RED: `agent-kits/shared/test_redact_para.py -k 'fix3 or entropia_redacta_tramos' (fix3, m1)` falló con 18 AssertionError al sustituir el ID de una referencia propia por [REDACTADO] junto a delimitadores y escapes JSON. El lote devolvió 18 failed, 27 passed, 530 deselected in 3.67s (exit 1). Pasaron los 21 controles de la Lente C, la asignación con dos puntos y los 5 controles previos de tramos y referencias inválidas · 2026-12-09.
 
+**Evidencia (2026-12-09, GREEN fix3, m1)**
+
+- `python -m pytest -q -n 2 agent-kits/shared/test_redact_para.py agent-kits/shared/test_redact.py tests/test_copias_declaradas.py` → `729 passed in 212.67s` (exit 0). Incluye los 18 casos de m1, la prueba de coste lineal y la comprobación de las copias declaradas.
+- `p9.py` devolvió los mismos 21 resultados antes y después, con idempotencia y cero detecciones del oráculo. `ref.py` confirmó los 18 casos corregidos y mantuvo la redacción de las cuatro asignaciones. Una sonda adicional de 12 casos comprobó referencias junto a escapes y puntuación, además de referencias incrustadas en rutas de URL, con idempotencia y cero detecciones del oráculo vendorizado.
+- `python -m pytest -q agent-kits/shared/test_redact_para.py -k fuzz` → `2 passed, 573 deselected in 25.04s` (exit 0). El fuzz de texto comprobó la idempotencia y ambos fuzz dieron cero detecciones del oráculo vendorizado.
+- `ledger-lint.py` → 0 incoherencias y el aviso previo por tamaño (exit 0). `lint_plugin.py` → 0 errores y 16 avisos (exit 0). `scope-check --base 1436aaa` incluye los archivos del fix en el alcance y devuelve exit 1 por archivos y criterios previos ajenos a esta pasada.
+- `usage-meter close --runtime codex` registró 0,03 h IA y 4 min de reloj, con cobertura parcial. El medidor dejó pendiente la transición porque la revisión está abierta.
+
 ### T-02 — Redacción de estructuras y rechazo antes de encolar
 
 - **Descripción**: añadir `redactar_estructura_para(obj, marcador)` que recorre dicts y listas (también `payload.structured`, que el servidor no redacta) y redacta claves con nombre de secreto y valores de cadena; devuelve un objeto nuevo y deja intacto el de entrada. Fija el orden «redactar → serializar una vez → hashear → encolar» con una función auxiliar que usarán T-14 y T-19.
