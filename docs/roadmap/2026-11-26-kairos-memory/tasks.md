@@ -36,7 +36,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 | Fase | Completadas | Total | Progreso | H. humanas (real/est) | H. IA ejec. (real/est) | Supervisión (real/est) | Tokens (real/est) |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
-| Fase 1 — Redacción por destino | 0 | 2 | 0% | 0 / 16,8h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
+| Fase 1 — Redacción por destino | 2 | 2 | 100.0% | 0 / 16,8h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
 | Fase 2 — Cliente MCP genérico y servidor falso | 0 | 3 | 0% | 0 / 30,0h | 0 / 10,2h | 0 / 2,55h | 0 / 7,31M |
 | Fase 3 — Adaptador kairos: salud y lectura | 0 | 4 | 0% | 0 / 22,8h | 0 / 8,28h | 0 / 2,07h | 0 / 5,94M |
 | Fase 4 — /setup y /doctor | 0 | 2 | 0% | 0 / 15,0h | 0 / 6,24h | 0 / 1,56h | 0 / 4,47M |
@@ -45,7 +45,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 7 — Envío episódico (journal e hitos) | 0 | 4 | 0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 8 — Extensibilidad, ciclo, documentación e interop | 0 | 4 | 0% | 0 / 12,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
 | Fase 9 — Integración real | 0 | 1 | 0% | 0 / 6,6h | 0 / 1,8h | 0 / 0,45h | 0 / 1,29M |
-| **TOTAL** | **0** | **25** | **0%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
+| **TOTAL** | **2** | **25** | **8.0%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -59,13 +59,14 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 ## Fase 1 — Redacción por destino
 
-**Estado**: en-revision · **Estimado**: 8,4h IA (7,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 3,5, incluye el fix1 de B1/A11) · **Real**: — · **Coste est.**: 888 € · **Tokens est.**: 6,02M · **Lentes**: A + B + **C** (secretos)
+**Estado**: completado · **Estimado**: 8,4h IA (7,0h base: implementación 2,0 · revisión 3 intentos 1,5 · corrección 3,5, incluye el fix1 de B1/A11) · **Real**: — · **Coste est.**: 888 € · **Tokens est.**: 6,02M · **Lentes**: A + B + **C** (secretos)
 
 ### T-01 — Redacción para Kairos: valor completo, nombres de secreto y patrones del hito B
 
 - **Descripción**: añadir a `redact.py` la función pública `redactar_para(texto, marcador)`, **fuera** del bloque replicado `--8<-- redact` (como `anonimizar`), que sustituye el valor completo, esquema incluido, por el marcador (`Authorization: [REDACTADO]`). Cubre los patrones actuales del servidor, los del hito B y los nombres de secreto de CA-29 (camelCase, `.` y `-` como `_`). Una asignación con comilla sin cerrar lanza una excepción propia. `redactar()`, `REDACTADO` y la copia de `journal.py` no cambian (ADR-016).
 - **Changelog**: Los textos que se envían a un servidor de memoria se redactan sustituyendo el secreto entero, esquema incluido, por un marcador fijo.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-09
 - **Tiempo humano**: est. 10,2h · real —
 - **Tiempo IA (ejec.)**: est. 5,04h · real 0,62h (medido: 0,23h + fix1 0,39h, ventana compartida con el fix1 de T-02)
 - **Supervisión**: est. 1,26h (≈25 % IA) · real —
@@ -97,7 +98,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 - [x] GREEN: `redactar_para` fuera del bloque replicado
 - [x] Corpus de falsos positivos de alta entropía (UUIDs, SHA-256, rutas) que **no** deben redactarse, para no cambiar hashes
 
-**Notas**: (validación kairos 2026-12-09, A11) sustituto previsto de la copia: cuando Kairos cierre su fase 8 publicará `docs/contracts/redaction-cases.json`, casos compartidos entre servidor y cliente; pasará a ser la prueba de superconjunto y la copia vendorizada quedará solo como oráculo de respaldo. Patrón a seguir: `agent-kits/shared/redact.py:383` (`anonimizar`, función pública fuera del bloque) y `redact.py:313` (`redactar`). Cuando Kairos publique `docs/contracts/redaction-cases.json` (su T-43), sustituye a la copia vendorizada. Lección `panel-redesign`: los redactores heurísticos necesitaron 4 rondas; aquí se presupuestan 3 con corpus previo.
+**Notas**: (validación kairos 2026-12-09, A11) sustituto previsto de la copia: cuando Kairos cierre su fase 8 publicará `docs/contracts/redaction-cases.json`, casos compartidos entre servidor y cliente; pasará a ser la prueba de superconjunto y la copia vendorizada quedará solo como oráculo de respaldo. Detalle archivado: [execution-history.md](execution-history.md) · SHA-256 `273215fc8bd3`.
 
 
 RED: `agent-kits/shared/test_redact_para.py (batería CA-19/CA-29, commit 58ddb21)` falló con AssertionError: 234 failed, 90 passed (224 AssertionError + 10 DID NOT RAISE RedaccionInvalida; redactar_para era un stub que devolvía el texto) · 2026-12-09.
@@ -208,7 +209,8 @@ RED: `agent-kits/shared/test_redact_para.py::test_coste_lineal_en_entradas_adver
 
 - **Descripción**: añadir `redactar_estructura_para(obj, marcador)` que recorre dicts y listas (también `payload.structured`, que el servidor no redacta) y redacta claves con nombre de secreto y valores de cadena; devuelve un objeto nuevo y deja intacto el de entrada. Fija el orden «redactar → serializar una vez → hashear → encolar» con una función auxiliar que usarán T-14 y T-19.
 - **Changelog**: La redacción también cubre los datos estructurados que se envían a un servidor de memoria.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-09
 - **Tiempo humano**: est. 6,6h · real —
 - **Tiempo IA (ejec.)**: est. 3,36h · real 0,04h (medido; el fix1 va en la ventana de T-01, medida una sola vez: 0,40h)
 - **Supervisión**: est. 0,84h (≈25 % IA) · real —
@@ -1048,52 +1050,8 @@ La verificación compartida de la pasada RED figura en la evidencia fix2 de T-01
 
 **Notas**: no bloquea el cierre técnico si la pila no está disponible: la tarea queda `en-revision` con el motivo y la iniciativa puede publicarse con CA-20 pendiente y declarado (recomendación de la evaluación).
 
-## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02) — redacción para Kairos (T-01, T-02)
+## Historial archivado
 
-Lentes: A+B y C (Opus, contexto fresco; C en un agente aparte, obligatoria en esta fase) sobre `1436aaa..b6f3297`, sin `docs/roadmap`. El oráculo es el `privacy.py` real del servidor (repo knowledge-graphs 9656ab6, sin cambios desde 66677ae). Se cargó tal cual en las sondas: fuzz de 45.976 textos y 39.953 estructuras. La sesión kairos aclaró el comportamiento del servidor (m-030).
-
-Criterios: los de CA-19, CA-29, la comilla sin cerrar, el bloque replicado, la no mutación, el determinismo, `preparar_envio` y el coste lineal de T-02 dan ✓. Dan ✗ los criterios de la validación kairos pendientes del fix1 y los que dependen de los gaps:
-- el oráculo vendorizado entero, con commit y sha256;
-- los tests del terminador;
-- el superconjunto con los casos de A11;
-- el script de deriva;
-- las claves `mp_` por forma.
-
-Resultado: 0 Critical, 3 Important y 6 Minor. Las dos tareas vuelven a `en-progreso` para el fix1, que también corrige los Minor (redacción de secretos: deuda no aceptada).
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| I1 | Important | Un nombre de secreto escrito justo detrás de `\` se escapa (`HOST=db\nDB_PASSWORD=hunter2`, `\tPASSWORD=`, `\nAPI_KEY=` con escapes literales), y el servidor lo marca: lee `nDB_PASSWORD`, que lleva sufijo de secreto. En `structured` se guardaría sin redactar. El lookbehind de `_NOMBRES_RE` excluye `\` y su comentario dice, sin ser cierto, que casa lo mismo que el servidor. Origen: B-1 y C-1 | T-01, T-02 | corregido en fix1 (`aa23156`/`e737854`, `ee62ed6`/`537a32a`; verificado en el intento 2) | `agent-kits/shared/redact.py:443-446` |
-| I2 | Important | Cuando el texto entero es JSON y cambia, sale compacto (`_texto_para`). La lente B ve dos formas que el oráculo sigue marcando: el marcador seguido de `\"` y una clave de secreto con `null`. La sesión kairos solo reproduce la segunda dentro de otro texto. Hay que verificarlo con el oráculo vendorizado entero; si no se reproduce, se rebate con esa evidencia | T-02, T-01 | corregido en fix1 (`aa23156`/`e737854`, `ee62ed6`/`537a32a`; verificado en el intento 2) | `agent-kits/shared/redact.py:614-616`, `:650-652` |
-| I3 | Important | La regla `hf_` exige un dígito. Un token real de Hugging Face (`hf_` + 34 letras) no lo lleva, y `_parece_clave` tampoco lo caza: en la sonda pasaron 20.000 de 20.000. Origen: C-2 | T-01 | corregido en fix1 (`aa23156`/`e737854`, `ee62ed6`/`537a32a`; verificado en el intento 2) | `agent-kits/shared/redact.py:474`, `:604` |
-| M1 | Minor | `npm_` sigue ligada al dígito: pasan ≈0,17 % de los tokens de 36 caracteres. `mp_` ya va en el criterio pendiente. Origen: C-3 | T-01 | corregido en fix1 (`aa23156`/`e737854`, `ee62ed6`/`537a32a`; verificado en el intento 2) | `agent-kits/shared/redact.py:474` |
-| M2 | Minor | El patrón DSN tiene coste cuadrático (×16 de 16 a 64 KB) y la entrada no tiene tope en el cliente. Lo introduce este diff y el test de coste lineal no lo cubre. Origen: C-4 | T-01 | corregido en fix1 (`aa23156`/`e737854`, `ee62ed6`/`537a32a`; verificado en el intento 2) | `agent-kits/shared/redact.py:471` |
-| M3 | Minor | `_visitar` no redacta el texto de las claves de un dict, de modo que `{"postgres://u:pw@h/db": 1}` y `{"Bearer …": 1}` salen intactos. Origen: C-5 | T-02 | corregido en fix1 (`aa23156`/`e737854`, `ee62ed6`/`537a32a`; verificado en el intento 2) | `agent-kits/shared/redact.py:694` |
-| M4 | Minor | La regla de entropía tapa parte de `custom-agents:<p>/<id>#gN` si va cerca de una palabra de secreto, y A11 lo pide como «no redactar». Origen: B-4 | T-01 | corregido en fix1 (`aa23156`/`e737854`, `ee62ed6`/`537a32a`; verificado en el intento 2) | `agent-kits/shared/redact.py:584-593` |
-| M5 | Minor | El oráculo de los tests no reproduce la recursión JSON de `_sanitize_text`, por eso los 352 tests pasan con I2. Se resuelve con el oráculo vendorizado entero (B1). Origen: B-3 | T-01, T-02 | corregido en fix1 (`aa23156`/`e737854`, `ee62ed6`/`537a32a`; verificado en el intento 2) | `agent-kits/shared/test_redact_para.py:51-90`, `:302-314` |
-| M6 | Minor | Un valor sin comillas se come el cierre: `(token=abcd)` da `(token=[REDACTADO]` y `token: ${TOKEN}x` deja `}x`. El oráculo lo acepta, pero altera el texto más de lo necesario. Hay que consumir hasta el mismo terminador que el servidor (B1). Origen: C, fuera de su lente | T-01 | corregido en fix1 (`aa23156`/`e737854`, `ee62ed6`/`537a32a`; verificado en el intento 2) | `agent-kits/shared/redact.py` (valor sin comillas) |
-
-**Veredicto del plugin**: gaps (T-01, T-02)
-
-
-## Revisión de dos lentes — intento 2: Fase 1 (T-01, T-02) — redacción para Kairos, fix1 (T-01, T-02)
-
-Lentes: A+B y C (Opus, contexto fresco, en dos agentes) sobre el fix1 (`03afc5d..0d0e3ec`, sin `docs/roadmap`), con la tabla del intento 1 traspasada. El oráculo es el `privacy.py` vivo del servidor. Los 9 gaps del intento 1 están corregidos y los criterios de la validación kairos tienen test y salen ✓. Fuzz contra el servidor vivo: 0 detecciones y 0 no idempotentes en 119.528 entradas (A2) y en 135.000 más (C). El DSN lineal coincide con la regex antigua y con `_dsn_spans` del servidor en 200.000 casos, y no hay ReDoS en los patrones nuevos (14 generadores, ≈×4).
-
-Hecho nuevo, que no es un gap del fix1: Kairos cambió `privacy.py` en `ad7e33f` (su T-37, 2026-12-09). Trae `_NAMES` y un DSN lineales, `_BEARER` de 24 y `secret_name` con `(?<!\\)`. `privacy-oracle-drift.py` da `DERIVA` con exit 1, que es lo esperado. El oráculo se vuelve a vendorizar en el fix2.
-
-Resultado: 0 Critical, 1 Important y 3 Minor, todos introducidos por el fix1. T-01 y T-02 vuelven a `en-progreso` para el fix2, que corrige también los Minor.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| I1 | Important | `_es_referencia` (arreglo de M4) excluye de la regla de entropía cualquier candidata tras `/` dentro de una palabra con `:`, no solo `custom-agents:<p>/<id>#gN`. Por eso un tramo de ruta de URL con forma de clave deja de taparse: `api key en https://api.x.com/v1/Zq9xT4vB7nK2mP5wR8yL3aB6cD`, `clave s3:bucket/<clave>`, webhooks… En 03afc5d sí se tapaba. El servidor no tiene detector de entropía y no lo ve, así que saldría entero al almacén. Origen: C-1 (C), confirmado por A+B | T-01 | pendiente (fix2 de T-01) | `agent-kits/shared/redact.py:648-655`, `:667` |
-| M1 | Minor | `_HF_NPM_RE` termina en `(?![A-Za-z0-9_-])`: un token `hf_`/`npm_` pegado a `_` o `-` ya no casa (`hf_<34>_old`, `…-x`). Con nombre de variable delante, la regla de asignaciones lo sigue tapando. Origen: C-2 | T-01 | pendiente (fix2 de T-01) | `agent-kits/shared/redact.py:488` |
-| M2 | Minor | `_clave_libre` solo renombra las claves redactadas: una clave original sin cambios igual a una ya redactada pisa su valor sin aviso (`{"token=a":1,"token=[REDACTADO]":2}` da `{"token=[REDACTADO]":2}`). Es pérdida de datos, no fuga, y contradice el docstring y el test de M3. Origen: m-1 (A+B) y C | T-02 | pendiente (fix2 de T-02) | `agent-kits/shared/redact.py:829`, `:867-873` |
-| M3 | Minor | El test de coste lineal es intermitente con la máquina cargada: mide n=2000 frente a 8000, unos 0,05 s, y falló en 3 de 4 ejecuciones con otro revisor en paralelo. No es un defecto del código; podría poner CI en rojo sin causa. Origen: m-2 | T-01 | pendiente (fix2 de T-01) | `agent-kits/shared/test_redact_para.py:302-317` |
-
-**Veredicto del plugin**: gaps (T-01, T-02)
-
-
-## Revisión de dos lentes — intento 3: Fase 1 (T-01, T-02) — redacción para Kairos, fix2 (T-01, T-02)
-
-Pendiente de revisión; sin veredicto.
+- 2026-12-09 · «Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02) — redacción para Kairos (T-01, T-02)» → [execution-history.md](execution-history.md) · SHA-256 `f140f856699f698dd55fb397457d590ae218ba4796f5956220d6b3a852eebfbd`
+- 2026-12-09 · «Revisión de dos lentes — intento 2: Fase 1 (T-01, T-02) — redacción para Kairos, fix1 (T-01, T-02)» → [execution-history.md](execution-history.md) · SHA-256 `016d604ffa245f66b0a612d1c933529c4d93aae5d5719726f91bfbef16a9d5c2`
+- 2026-12-09 · «Revisión de dos lentes — intento 3: Fase 1 (T-01, T-02) — redacción para Kairos, fix2 (T-01, T-02)» → [execution-history.md](execution-history.md) · SHA-256 `3b3cdc50b84ec30323692fec018c1ad3e3b8a1b0e66eaf2ba2ad82adadbb4590` · veredicto final: T-01 aprobado (intento 3), T-02 aprobado (intento 3)
