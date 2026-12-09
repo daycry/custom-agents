@@ -284,3 +284,7 @@ Resultado: 0 Critical, 1 Important (rebatido con evidencia, ver abajo) y 3 Minor
 | M3 | Minor | En la recuperación manual, el tarball sale de un asset de la release, que se puede modificar después de publicarla; solo se comprueban el nombre y la versión (CWE-345). Lo mitiga la aprobación con 2FA | T-01 | pendiente (fix2) | `.github/workflows/release.yml:146-158`, `scripts/release/npm-stage.sh:16-29` |
 
 **Veredicto del plugin**: gaps (T-01, T-03)
+
+## Revisión de dos lentes — intento 3: Fase 1 (T-01 a T-04) — npm, README, demo y vídeo, fix2 (T-01, T-02, T-03, T-04)
+
+Pendiente de revisión; sin veredicto.
