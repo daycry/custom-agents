@@ -147,7 +147,7 @@ def test_ca29_cada_nombre_y_variante_deja_el_valor_completo_como_marcador(texto)
     ("Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dQw4w9WgXcQ_abcdefghij",
      "Authorization: [REDACTADO]"),
     ("Authorization: Basic YWRtaW46c2VjcmV0", "Authorization: [REDACTADO]"),
-    ('{"Authorization": "Bearer AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"}', '{"Authorization": "[REDACTADO]"}'),
+    ('{"Authorization": "Bearer AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"}', '{"Authorization":"[REDACTADO]"}'),  # JSON entero: como estructura, compacto (T-02)
     ("Proxy-Authorization: Basic YWRtaW46c2VjcmV0", "Proxy-Authorization: [REDACTADO]"),
     ("token=[REDACTADO]", "token=[REDACTADO]"),
     ("password=${DB_PASSWORD}", "password=${DB_PASSWORD}"),
@@ -423,3 +423,12 @@ def test_t02_coste_acotado_1000_nodos():
     salida = redact.redactar_estructura_para(estructura, MARCA)
     assert time.perf_counter() - inicio < 2.0
     assert "Sup3rS3cr3t" not in json.dumps(salida)
+
+
+@pytest.mark.parametrize("texto,esperado", [
+    ('password="Sup3r\\"S3cr3t" y sigue', "password=\"[REDACTADO]\" y sigue"),
+    ("sh -c \"curl -u admin:Sup3rS3cr3t https://x.test\"", "sh -c \"curl -u admin:[REDACTADO] https://x.test\""),
+])
+def test_comilla_escapada_dentro_del_valor_y_comando_anidado(texto, esperado):
+    salida = redact.redactar_para(texto, MARCA)
+    assert salida == esperado and not servidor_detecta(salida)

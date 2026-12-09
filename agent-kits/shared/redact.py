@@ -22,6 +22,8 @@ antes de sustituirlos.
 el texto entero y lo avisa (fail-closed).
 """
 import collections
+import hashlib
+import json
 import math
 import re
 import sys
@@ -617,18 +619,26 @@ def _entropia_para(texto, marcador):
     return "".join(partes)
 
 
-def redactar_para(texto, marcador):
-    """Redacta `texto` para enviarlo a un servidor externo que acepta `marcador` como valor seguro.
-
-    Sustituye por `marcador` el valor COMPLETO de cada secreto, esquema incluido: bloques `<private>`,
-    PEM, claves con prefijo conocido, `Bearer …`, JWT, DSN con credenciales, `curl -u`/`mysql -p`, el
-    valor tras un nombre de secreto (con camelCase, `.`/`-`, comillas y claves JSON escapadas) y las
-    cadenas de alta entropía junto a una palabra de secreto. Determinista e idempotente. Lanza
-    `RedaccionInvalida` (subclase de `ValueError`) si una asignación tiene la comilla sin cerrar o un
-    bloque `<private>`/PEM está incompleto: nunca devuelve texto parcial."""
+def _validar_marcador(marcador):
     if not isinstance(marcador, str) or not marcador:
         raise ValueError("el marcador debe ser una cadena no vacía")
-    texto = _privados_para(str(texto), marcador)
+
+
+def _texto_para(texto, marcador, anidamiento):
+    """Redacción de un texto; si es JSON entero, como estructura (privacy.py:111-130)."""
+    if anidamiento > _JSON_ANIDAMIENTO_MAX:
+        raise RedaccionInvalida("estructura_excede", "texto JSON anidado más allá del tope")
+    texto = _privados_para(texto, marcador)
+    if _PARECE_JSON_RE.match(texto):
+        try:
+            decodificado = json.loads(texto)
+        except (ValueError, RecursionError):
+            pass
+        else:
+            recorrido = _Recorrido(marcador)
+            limpio = _visitar(decodificado, recorrido, 0, anidamiento + 1)
+            if recorrido.cambiado:  # como el servidor: reserializa solo si algo cambió
+                return json.dumps(limpio, ensure_ascii=False, separators=(",", ":"))
     texto = _pem_para(texto, marcador)
     for patron in _PATRONES_PARA:
         texto = patron.sub(lambda _m: marcador, texto)
@@ -637,9 +647,79 @@ def redactar_para(texto, marcador):
     return _entropia_para(texto, marcador)
 
 
+def redactar_para(texto, marcador):
+    """Redacta `texto` para enviarlo a un servidor externo que acepta `marcador` como valor seguro.
+
+    Sustituye por `marcador` el valor COMPLETO de cada secreto, esquema incluido: bloques `<private>`,
+    PEM, claves con prefijo conocido, `Bearer …`, JWT, DSN con credenciales, `curl -u`/`mysql -p`, el
+    valor tras un nombre de secreto (con camelCase, `.`/`-`, comillas y claves JSON escapadas) y las
+    cadenas de alta entropía junto a una palabra de secreto. Un texto que es JSON entero se redacta
+    como estructura y, si cambia, se devuelve compacto. Determinista e idempotente. Lanza
+    `RedaccionInvalida` (subclase de `ValueError`) si una asignación tiene la comilla sin cerrar, un
+    bloque `<private>`/PEM está incompleto o el JSON anidado pasa los topes: nunca devuelve texto parcial."""
+    _validar_marcador(marcador)
+    return _texto_para(str(texto), marcador, 0)
+
+
+# ---- redactar_estructura_para y preparar_envio (kairos-memory T-02) — FUERA del bloque replicado ------
+# Topes del servidor (privacy.py:96 y 112): 10.000 nodos, profundidad 16 y 8 niveles de JSON dentro de
+# cadenas. Pasarlos lanza `RedaccionInvalida`: el servidor rechazaría lo mismo con 422.
+_ESTRUCTURA_NODOS_MAX = 10000
+_ESTRUCTURA_PROFUNDIDAD_MAX = 16
+_JSON_ANIDAMIENTO_MAX = 8
+_PARECE_JSON_RE = re.compile(r"\s*[{\[\"]")
+
+
+class _Recorrido:
+    __slots__ = ("marcador", "nodos", "cambiado")
+
+    def __init__(self, marcador):
+        self.marcador, self.nodos, self.cambiado = marcador, 0, False
+
+
+def _visitar(valor, recorrido, profundidad, anidamiento):
+    """Copia redactada de `valor`: la clave con nombre de secreto tapa su valor entero (sea cadena, número
+    o subestructura) salvo vacío, `None` o valor seguro; las cadenas pasan por `_texto_para`."""
+    recorrido.nodos += 1
+    if recorrido.nodos > _ESTRUCTURA_NODOS_MAX or profundidad > _ESTRUCTURA_PROFUNDIDAD_MAX:
+        raise RedaccionInvalida("estructura_excede", "estructura con más nodos o profundidad que el tope")
+    if isinstance(valor, str):
+        limpio = _texto_para(valor, recorrido.marcador, anidamiento)
+        recorrido.cambiado |= limpio != valor
+        return limpio
+    if isinstance(valor, (list, tuple)):
+        return [_visitar(hijo, recorrido, profundidad + 1, anidamiento) for hijo in valor]
+    if isinstance(valor, dict):
+        salida = {}
+        for clave, hijo in valor.items():
+            if (es_nombre_secreto(clave) and hijo is not None and not (isinstance(hijo, str) and (
+                    hijo == "" or _es_valor_seguro(hijo, recorrido.marcador)))):
+                salida[clave] = recorrido.marcador
+                recorrido.cambiado = True
+            else:
+                salida[clave] = _visitar(hijo, recorrido, profundidad + 1, anidamiento)
+        return salida
+    return valor
+
+
 def redactar_estructura_para(obj, marcador):
-    return obj
+    """Copia redactada de `obj` (dicts, listas y tuplas → listas; escalares tal cual) para un servidor
+    que acepta `marcador` como valor seguro. Cubre también `payload.structured`, que el servidor no
+    redacta. No muta la entrada y es determinista. Lanza `RedaccionInvalida` si pasa los topes de
+    nodos o profundidad o si un texto no se puede redactar sin riesgo."""
+    _validar_marcador(marcador)
+    return _visitar(obj, _Recorrido(marcador), 0, 0)
 
 
 def preparar_envio(obj, marcador):
-    return b"", ""
+    """Orden fijo antes de encolar: redactar → serializar UNA vez → hashear. Devuelve
+    `(cuerpo_bytes, sha256_hex)`, con el hash calculado sobre el cuerpo ya redactado (JSON UTF-8
+    compacto, claves ordenadas, `ensure_ascii=False`). Lo no serializable, o `NaN`/`Infinity`, lanza
+    `RedaccionInvalida` (`no_serializable`): nada se encola a medias."""
+    limpio = redactar_estructura_para(obj, marcador)
+    try:
+        cuerpo = json.dumps(limpio, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                            allow_nan=False).encode("utf-8")
+    except (TypeError, ValueError) as exc:  # UnicodeEncodeError (surrogado suelto) es un ValueError
+        raise RedaccionInvalida("no_serializable", f"el envío no se puede serializar como JSON: {exc}") from exc
+    return cuerpo, hashlib.sha256(cuerpo).hexdigest()
