@@ -49,6 +49,9 @@ way is the installer. It detects the runtimes you have and lets you choose:
 
 ```bash
 npx @daycry/custom-agents                                  # interactive menu
+npx @daycry/custom-agents install                          # choose a runtime
+npx @daycry/custom-agents install -p codex
+npx @daycry/custom-agents install -p opencode
 npx @daycry/custom-agents install -p claude-code,codex,opencode
 npx @daycry/custom-agents install --all --scope user       # each runtime's global install
 npx @daycry/custom-agents install -p codex --dry-run       # the plan, writing nothing
@@ -201,6 +204,8 @@ After installing, the agents become available in **all projects** on the machine
 On `v*` tags, `release.yml` packs `@daycry/custom-agents` and attaches the `.tgz` to the GitHub Release. The npm job checks the tarball version against the tag and submits those same bytes to staging with `npm stage publish --access public --provenance`. It uses the `NPM_TOKEN` secret with staging permissions. If the secret is missing, the job warns and skips npm. If the version is already public, the `dist.integrity` check confirms it matches the tarball.
 
 The version becomes available after a maintainer reviews the artifact in npm and approves it with 2FA through the **Staged Packages** tab or `npm stage approve <stage-id>`. The staging commands require Node 22.14 or later and npm 11.15 or later. [npm staged publishing guide](https://docs.npmjs.com/staged-publishing/)
+
+**Recover a release that skipped npm.** Set `NPM_TOKEN` and open **Actions → Release → Run workflow** on the repository's default branch. Enter the published GitHub Release's `tag`. The manual run downloads its attached `.tgz` and checks the package, version, and integrity with the same staging step. Provenance records the manual run. The artifact awaits the usual 2FA approval.
 
 **Manual fallback.** Use the tarball attached to the GitHub Release and verify its integrity before publishing with an interactive 2FA session. For releases that predate the tarball asset, build it from a clean checkout of the tag. If you downloaded the tarball, save it in `dist/` and skip the `npm pack` line:
 

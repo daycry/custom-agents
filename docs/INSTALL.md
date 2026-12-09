@@ -49,6 +49,9 @@ instalador. Detecta los runtimes que tienes y te deja elegir:
 
 ```bash
 npx @daycry/custom-agents                                  # menú interactivo
+npx @daycry/custom-agents install                          # elige el runtime
+npx @daycry/custom-agents install -p codex
+npx @daycry/custom-agents install -p opencode
 npx @daycry/custom-agents install -p claude-code,codex,opencode
 npx @daycry/custom-agents install --all --scope user       # instalación global de cada runtime
 npx @daycry/custom-agents install -p codex --dry-run       # el plan, sin escribir nada
@@ -201,6 +204,8 @@ Tras instalar, los agentes quedan disponibles en **todos los proyectos** de la m
 En tags `v*`, `release.yml` empaqueta `@daycry/custom-agents` y adjunta el `.tgz` a la GitHub Release. El job de npm comprueba la versión del tarball contra el tag y envía esos mismos bytes a staging con `npm stage publish --access public --provenance`. Usa el secret `NPM_TOKEN` con permisos de staging. Si falta, el job avisa y omite npm. Si la versión ya está publicada, la comprobación de `dist.integrity` confirma que coincide con el tarball.
 
 La versión queda disponible cuando un mantenedor revisa el artefacto en npm y lo aprueba con 2FA desde la pestaña **Staged Packages** o ejecutando `npm stage approve <stage-id>`. Requiere Node 22.14 o superior y npm 11.15 o superior para los comandos de staging. [Guía de staging de npm](https://docs.npmjs.com/staged-publishing/)
+
+**Recuperar una release que omitió npm.** Configura `NPM_TOKEN` y abre **Actions → Release → Run workflow** en la rama por defecto del repositorio. Indica el `tag` de la GitHub Release publicada. La ejecución manual descarga su `.tgz` adjunto y comprueba el paquete, la versión y la integridad con el mismo paso de staging. La procedencia registra la ejecución manual. El artefacto queda pendiente de la aprobación habitual con 2FA.
 
 **Respaldo manual.** Usa el tarball adjunto a la GitHub Release y verifica su integridad antes de publicarlo con una sesión interactiva y 2FA. Si la release todavía no trae un tarball, constrúyelo desde un checkout limpio del tag. Si ya lo descargaste, guarda el artefacto en `dist/` y omite la línea `npm pack`:
 

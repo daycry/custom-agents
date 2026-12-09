@@ -2,33 +2,37 @@
 
 **Budget a change before you build it. Keep review and test evidence with the plan.**
 
-Custom Agents turns a coding request into requirements and acceptance criteria, estimates the effort and cost, and gives you a plan to approve. Track implementation, review, and test evidence in a project ledger across Claude Code, Codex, and OpenCode.
+Custom Agents brings the same workflow to Claude Code, Codex, and OpenCode.
+
+- Set acceptance criteria and estimate the budget before coding.
+- Approve the plan before implementation starts.
+- Keep review findings and test evidence in the project ledger.
 
 ### Try the plugin
 
 | Runtime | Command |
 |---|---|
-| Claude Code | `claude --plugin-dir ./custom-agents` |
-| Codex | `npx github:daycry/custom-agents#v4.0.0 install -p codex` |
-| OpenCode | `npx github:daycry/custom-agents#v4.0.0 install -p opencode` |
+| Claude Code | `/plugin marketplace add daycry/custom-agents` then `/plugin install custom-agents@daycry` |
+| Codex | `npx @daycry/custom-agents install -p codex` |
+| OpenCode | `npx @daycry/custom-agents install -p opencode` |
 
-For Claude Code, extract the [v4.0.0 release bundle](https://github.com/daycry/custom-agents/releases/tag/v4.0.0) into your project as `custom-agents/` to load it for the session. The Codex and OpenCode commands install from the same GitHub tag. See the [installation guide](docs/en/INSTALL.md) for prerequisites and persistent Claude Code installation.
+Use `npx @daycry/custom-agents install` to choose a runtime. npm gets each release after staging approval. See the [installation guide](docs/en/INSTALL.md) for prerequisites and other installation options.
 
 ### See the workflow in 60 seconds
 
 ![Animated terminal demo of an orders CSV export from requirements to review and roadmap status](docs/demo/demo.svg)
 
-The demo pairs output captured from a fictional orders project with labeled illustrations of the model-driven steps. [Scene-by-scene script](docs/demo/video-script.md)
+The opening request is illustrative. The spec, budget, plan, review, checks, and roadmap use captures from the sample orders project. [Scene-by-scene script](docs/demo/video-script.md)
 
 [Workflows](docs/en/FLOWS.md) · [Usage and cost](docs/en/observability.md) · [Release notes](CHANGELOG.md) · [Español](README.es.md)
-
-The planning entry point went from 18,136 to 3,034 characters when the visual plan review moved to an on-demand reference. [Source size and measurement method](docs/en/TOKEN-EFFICIENCY.md)
 
 ## Project resources
 
 **Practical user manuals (Spanish):** [Subscription efficiency](docs/guides/subscription-efficiency.md) / [PDF](output/pdf/guia-uso-eficiente-claude-codex.pdf) · [Quality workflows](docs/guides/quality-playbook.md) / [PDF](output/pdf/guia-resultados-calidad-custom-agents.pdf).
 
 Context efficiency: [selective reads, current source receipts and honest source-size measurements](docs/en/TOKEN-EFFICIENCY.md).
+
+The planning entry point went from 18,136 to 3,034 characters when the visual plan review moved to an on-demand reference. [Source size and measurement method](docs/en/TOKEN-EFFICIENCY.md)
 
 Project knowledge: [custom categories, project-owned templates, human/agent contributions and inbox checks](docs/en/guides/knowledge-categories.md).
 

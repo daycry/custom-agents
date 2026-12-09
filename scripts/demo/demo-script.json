@@ -5,67 +5,69 @@
       "start": 0,
       "illustrative": true,
       "lines": [
-        "/custom-agents:pm-cycle Add CSV export for orders",
-        "Spec: preserve header order and quote fields correctly.",
-        "Example note: red, \"large\""
+        "/custom-agents:pm-cycle Add CSV export for orders"
       ]
     },
     {
-      "start": 10,
-      "illustrative": true,
-      "lines": [
-        "evaluation.md",
-        "Estimate: 30 minutes at EUR 40/hour = EUR 20.",
-        "Owner decision: go, with the CSV round-trip check."
-      ]
-    },
-    {
-      "start": 20,
-      "illustrative": true,
-      "lines": [
-        "/custom-agents:dev-cycle",
-        "Approved plan: implement the exporter, then review it.",
-        "Keep acceptance criteria and checks in tasks.md."
-      ]
-    },
-    {
-      "start": 30,
+      "start": 7,
       "illustrative": false,
       "lines": [
+        "spec.md | Acceptance criteria",
+        "Keep the header order: order_id, note.",
+        "Preserve commas and quotes in order notes."
+      ]
+    },
+    {
+      "start": 15,
+      "illustrative": false,
+      "lines": [
+        "evaluation.md | Budget summary",
+        "| Metric       | Estimate | Confidence |",
+        "|--------------|---------:|------------|",
+        "| Human effort |    0.5 h | High       |",
+        "| Cost         |  20.10 € | Medium     |",
+        "| AI tokens    |    4,000 | Medium     |",
+        "Verdict: go"
+      ]
+    },
+    {
+      "start": 25,
+      "illustrative": false,
+      "lines": [
+        "improvement-plan.md → tasks.md",
+        "| Task                        | State at approval |",
+        "|-----------------------------|-------------------|",
+        "| T-01 — Export orders as CSV | Planned           |",
+        "| T-02 — Review the export    | Planned           |"
+      ]
+    },
+    {
+      "start": 34,
+      "illustrative": false,
+      "lines": [
+        "tasks.md | Two-lens review",
+        "Gap: Add a round-trip check for commas and quotes.",
+        "Verdict: gaps"
+      ]
+    },
+    {
+      "start": 43,
+      "illustrative": false,
+      "lines": [
+        "Resolved: The CSV reader now checks the original note after export.",
         "$ python check_csv.py",
         "order_id,note",
         "A-001,\"red, \"\"large\"\"\"",
-        "PASS: header order and CSV quoting"
+        "PASS: header order and CSV quoting",
+        "ledger-lint: checks passed (exit 0)"
       ]
     },
     {
-      "start": 41,
+      "start": 54,
       "illustrative": false,
-      "lines": [
-        "tasks.md (excerpt)",
-        "T-01 — Export orders as CSV",
-        "completado",
-        "T-02 — Review the export",
-        "en-revision",
-        "",
-        "$ ledger-lint.py <fixture tasks.md>",
-        "ledger-lint: 0 incoherencias · 0 avisos (tasks.md)"
-      ]
-    },
-    {
-      "start": 48,
-      "illustrative": true,
       "lines": [
         "/custom-agents:roadmap-status",
-        "Show the current state from the project ledger."
-      ]
-    },
-    {
-      "start": 53,
-      "illustrative": false,
-      "lines": [
-        "$ progress-report.py line <fixture tasks.md>",
-        "📋 orders-csv · T-01/2 completadas (50%) · fase 1/1 «Export and verify»"
+        "Orders CSV export | 2/2 tasks complete"
       ]
     }
   ]

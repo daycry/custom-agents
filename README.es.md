@@ -2,33 +2,37 @@
 
 **Presupuesta el cambio antes de implementarlo. Conserva la evidencia de revisión y pruebas junto al plan.**
 
-Custom Agents convierte una petición de código en requisitos y criterios de aceptación, estima el esfuerzo y el coste y te propone un plan para aprobar. Lleva la implementación, la revisión y las evidencias de pruebas en un registro del proyecto con Claude Code, Codex y OpenCode.
+Custom Agents lleva el mismo flujo de trabajo a Claude Code, Codex y OpenCode.
+
+- Define criterios de aceptación y estima el presupuesto antes de programar.
+- Da tu aprobación al plan antes de empezar a implementarlo.
+- Guarda los hallazgos de revisión y las evidencias de pruebas en el registro del proyecto.
 
 ### Prueba el plugin
 
 | Runtime | Comando |
 |---|---|
-| Claude Code | `claude --plugin-dir ./custom-agents` |
-| Codex | `npx github:daycry/custom-agents#v4.0.0 install -p codex` |
-| OpenCode | `npx github:daycry/custom-agents#v4.0.0 install -p opencode` |
+| Claude Code | `/plugin marketplace add daycry/custom-agents` y luego `/plugin install custom-agents@daycry` |
+| Codex | `npx @daycry/custom-agents install -p codex` |
+| OpenCode | `npx @daycry/custom-agents install -p opencode` |
 
-Para Claude Code, extrae el [paquete de la release v4.0.0](https://github.com/daycry/custom-agents/releases/tag/v4.0.0) en tu proyecto como `custom-agents/` para cargarlo durante la sesión. Los comandos de Codex y OpenCode instalan desde el mismo tag de GitHub. Consulta los requisitos y la instalación persistente de Claude Code en la [guía de instalación](docs/INSTALL.md).
+Usa `npx @daycry/custom-agents install` para elegir un runtime. Cada release llega a npm tras aprobarse en staging. Consulta los requisitos y las demás opciones en la [guía de instalación](docs/INSTALL.md).
 
 ### El flujo en 60 segundos
 
 ![Demo animada en terminal de una exportación de pedidos a CSV, desde los requisitos hasta la revisión y el estado del roadmap](docs/demo/demo.svg)
 
-La demo combina salidas capturadas de un proyecto ficticio de pedidos con escenas etiquetadas que ilustran los pasos con modelo. [Guion por escenas en inglés](docs/demo/video-script.md)
+La petición inicial es ilustrativa. La especificación, el presupuesto, el plan, la revisión, las comprobaciones y el roadmap se capturan del proyecto de ejemplo de pedidos. [Guion por escenas en inglés](docs/demo/video-script.md)
 
 [Flujos](docs/FLOWS.md) · [Uso y coste](docs/observability.md) · [Notas de la release](CHANGELOG.es.md) · [English](README.md)
-
-La entrada de planificación pasó de 18.136 a 3.034 caracteres al mover la revisión visual del plan a una referencia bajo demanda. [Tamaño de las fuentes y método de medición](docs/TOKEN-EFFICIENCY.md)
 
 ## Recursos del proyecto
 
 **Manuales prácticos para usuarios:** [Uso eficiente de Claude y Codex](docs/guides/subscription-efficiency.md) / [PDF](output/pdf/guia-uso-eficiente-claude-codex.pdf) · [Resultados de calidad con custom-agents](docs/guides/quality-playbook.md) / [PDF](output/pdf/guia-resultados-calidad-custom-agents.pdf).
 
 Eficiencia de contexto: [lecturas selectivas, recibos de fuentes vigentes y mediciones de tamaño](docs/TOKEN-EFFICIENCY.md).
+
+La entrada de planificación pasó de 18.136 a 3.034 caracteres al mover la revisión visual del plan a una referencia bajo demanda. [Tamaño de las fuentes y método de medición](docs/TOKEN-EFFICIENCY.md)
 
 Conocimiento del proyecto: [categorías propias, plantillas, aportaciones humanas/de agentes y revisión de carpetas](docs/guides/knowledge-categories.md).
 

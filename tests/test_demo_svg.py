@@ -216,7 +216,7 @@ def test_review_scene_shows_a_recorded_gap_and_verdict(transcript):
         r"^##\s+Revisión de dos lentes\s+—\s+intento 1\b([\s\S]*?)(?=^##\s|\Z)", ledger, re.M
     )
     assert review, "Record the first two-lens review in the fixture ledger"
-    scene = _scene_text(transcript, r"\b(?:gap|finding)\b.*|\bverdict\b")
+    scene = _scene_text(transcript, r"\b(?:gap|finding)\b")
     scene_text = _plain(scene)
     findings = []
     for line in review[1].splitlines():

@@ -21,7 +21,7 @@ def render(transcript):
         ".scene { opacity: 0 }",
         ".first { opacity: 1 }",
         "text { font-family: ui-monospace, Consolas, monospace }",
-        ".output { fill: #e6edf3; font-size: 24px }",
+        ".output { fill: #e6edf3; font-size: 24px; white-space: pre }",
         ".command { fill: #85e7bf }",
         ".label { fill: #f0c674; font-size: 18px; font-weight: bold }",
     ]

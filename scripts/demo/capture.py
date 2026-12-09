@@ -3,15 +3,22 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
+for _s in (sys.stdin, sys.stdout, sys.stderr):
+    try: _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception: pass
 
 DEMO = Path(__file__).resolve().parent
 ROOT = DEMO.parent.parent
 FIXTURE = DEMO / "fixture"
 SHARED = ROOT / "agent-kits" / "shared"
-LEDGER = "docs/roadmap/2026-01-01-orders-csv/tasks.md"
+ROADMAP = Path("docs/roadmap")
+INITIATIVE = ROADMAP / "2026-01-01-orders-csv"
+LEDGER = INITIATIVE / "tasks.md"
+DASHBOARD = ROOT / "skills" / "roadmap-dashboard" / "scripts" / "build_dashboard.py"
 
 
 def run(script, *args):
@@ -19,56 +26,66 @@ def run(script, *args):
         [sys.executable, "-B", str(script), *args],
         cwd=FIXTURE,
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         encoding="utf-8",
+        errors="replace",
         check=True,
     )
     return result.stdout.splitlines()
 
 
-def capture():
-    ledger_excerpt = [
-        line.removeprefix("- **Estado**: ") if line.startswith("- **Estado**: ")
-        else line.removeprefix("### ")
-        for line in (FIXTURE / LEDGER).read_text(encoding="utf-8").splitlines()
-        if line.startswith(("### T-", "- **Estado**: "))
+def excerpt(filename, heading, prefix):
+    source = (FIXTURE / INITIATIVE / filename).read_text(encoding="utf-8")
+    sections = re.split(r"^## ", source, flags=re.MULTILINE)
+    section = next(section for section in sections if section.partition("\n")[0] == heading)
+    return [
+        line.removeprefix("- [x] ").removeprefix("- ").replace("**", "")
+        for line in section.splitlines()[1:] if line.startswith(prefix)
     ]
+
+
+def capture():
+    csv_result = run(FIXTURE / "check_csv.py")
+    # The linter's human-readable summary is Spanish. A successful run yields
+    # the exit-status line below, while a failed run aborts the capture.
+    run(SHARED / "ledger-lint.py", LEDGER)
+    initiatives = json.loads("\n".join(run(DASHBOARD, "--root", ROADMAP, "--json")))
+    initiative = next(item for item in initiatives if item["slug"] == INITIATIVE.name)
+    counts = initiative["tareas"]
+    roadmap_row = f"{initiative['titulo']} | {counts['completadas']}/{counts['total']} tasks complete"
     return {
         "duration_seconds": 60,
         "scenes": [
             {"start": 0, "illustrative": True, "lines": [
                 "/custom-agents:pm-cycle Add CSV export for orders",
-                "Spec: preserve header order and quote fields correctly.",
-                'Example note: red, "large"',
             ]},
-            {"start": 10, "illustrative": True, "lines": [
-                "evaluation.md",
-                "Estimate: 30 minutes at EUR 40/hour = EUR 20.",
-                "Owner decision: go, with the CSV round-trip check.",
+            {"start": 7, "illustrative": False, "lines": [
+                "spec.md | Acceptance criteria",
+                *excerpt("spec.md", "Acceptance criteria", "- [x] "),
             ]},
-            {"start": 20, "illustrative": True, "lines": [
-                "/custom-agents:dev-cycle",
-                "Approved plan: implement the exporter, then review it.",
-                "Keep acceptance criteria and checks in tasks.md.",
+            {"start": 15, "illustrative": False, "lines": [
+                "evaluation.md | Budget summary",
+                *excerpt("evaluation.md", "Budget summary", "|"),
+                *excerpt("evaluation.md", "Recommendation", "- **Verdict**"),
             ]},
-            {"start": 30, "illustrative": False, "lines": [
+            {"start": 25, "illustrative": False, "lines": [
+                "improvement-plan.md → tasks.md",
+                *excerpt("improvement-plan.md", "Approved plan", "|"),
+            ]},
+            {"start": 34, "illustrative": False, "lines": [
+                "tasks.md | Two-lens review",
+                *excerpt("tasks.md", "Revisión de dos lentes — intento 1", "- "),
+            ]},
+            {"start": 43, "illustrative": False, "lines": [
+                *excerpt("tasks.md", "Review follow-up", "- **Resolved**"),
                 "$ python check_csv.py",
-                *run(FIXTURE / "check_csv.py"),
+                *csv_result,
+                "ledger-lint: checks passed (exit 0)",
             ]},
-            {"start": 41, "illustrative": False, "lines": [
-                "tasks.md (excerpt)",
-                *ledger_excerpt,
-                "",
-                "$ ledger-lint.py <fixture tasks.md>",
-                *run(SHARED / "ledger-lint.py", LEDGER),
-            ]},
-            {"start": 48, "illustrative": True, "lines": [
+            {"start": 54, "illustrative": False, "lines": [
                 "/custom-agents:roadmap-status",
-                "Show the current state from the project ledger.",
-            ]},
-            {"start": 53, "illustrative": False, "lines": [
-                "$ progress-report.py line <fixture tasks.md>",
-                *run(SHARED / "progress-report.py", "line", LEDGER),
+                roadmap_row,
             ]},
         ],
     }

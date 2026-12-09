@@ -40,11 +40,11 @@ test-plan: n/a (sin UI)   # README, workflow de release y un generador de SVG co
   - Sin `NPM_TOKEN`, avisa y salta la publicación sin romper la release de GitHub.
   - `docs/INSTALL.md` y su espejo EN explican la automatización y conservan el procedimiento manual como respaldo.
 - **Changelog**: Cada release adjunta el tarball npm y envía el mismo artefacto a staging con procedencia verificable para su aprobación con 2FA.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: ci
 - **Tiempo IA (ejec.)**: est. 1,0h · real —
 - **Dependencias**: —
-- **Archivos**: `release.yml.MANUAL-COPY`, `.github/workflows/release.yml`, `docs/INSTALL.md`, `docs/en/INSTALL.md`, `tests/test_ci_manual_copy.py`, `tests/test_release_npm_step.py`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `release.yml.MANUAL-COPY`, `.github/workflows/release.yml`, `docs/INSTALL.md`, `docs/en/INSTALL.md`, `tests/test_ci_manual_copy.py`, `tests/test_release_npm_step.py`, `CHANGELOG.md`, `CHANGELOG.es.md`, `scripts/release/npm-stage.sh` (fix1 M1–M3, paso compartido de staging).
 - **Verificación**:
   - `python -m pytest -q tests/test_ci_manual_copy.py tests/test_release_npm_step.py` → verde. El test comprueba el paso de staging, la comprobación de versión, `--provenance`, el permiso `id-token: write`, el salto sin secret y la ausencia de tokens en claro.
   - `python scripts/release.py --check` → OK.
@@ -67,6 +67,13 @@ RED: `tests/test_release_npm_step.py` falló con 5 failed, 16 passed in 2.27s (e
 
 RED: `tests/test_ci_manual_copy.py tests/test_release_npm_step.py` falló con fix1: 6 failed, 25 passed (exit 1). AssertionError por el paso npm todavía en línea, dos casos con entradas rechazadas y la recuperación manual sin workflow ni guías EN/ES. Los siete casos base con npm falso pasan. El mutante de revisión falla 4/4 por assert y su cambio aislado de detección de staging falla 2/2 · 2026-12-09.
 
+**Evidencia GREEN fix1** · 2026-12-09
+
+- `python -m pytest -q tests/test_ci_manual_copy.py tests/test_release_npm_step.py` → `31 passed`, exit 0. Las dos copias del workflow son idénticas. El script compartido comprueba el nombre del paquete y la versión, y considera solo las entradas pendientes.
+- `python scripts/release.py --check` → `OK: todas coinciden en 4.0.0` y ambas secciones `[4.0.0]` presentes, exit 0. `bash -n scripts/release/npm-stage.sh` → exit 0.
+- Las tres mutaciones de la revisión aplicadas en una copia temporal se detectaron en 4/4 casos. El mutante aislado de detección de pendientes falló en 2/2 casos.
+- Con `gh` y `npm` simulados, la recuperación manual pasó 3/3 casos. Envió los mismos bytes del tarball publicado y rechazó un tag inválido y una release en borrador. Queda por comprobar el recorrido en GitHub Actions y la promoción con 2FA.
+
 ### T-02 — README que explica el valor en el primer pantallazo (EN y ES)
 
 - **Descripción**: rehacer el inicio de `README.md` y su espejo `README.es.md`:
@@ -78,11 +85,11 @@ RED: `tests/test_ci_manual_copy.py tests/test_release_npm_step.py` falló con fi
 
   Parte del borrador del informe de difusión. Cada afirmación debe ser verificable en el repo: nada de cifras de ahorro de tokens sin medir; solo las de tamaño de `docs/TOKEN-EFFICIENCY.md`, citadas como tamaño. El resto del README se conserva y solo se reordena.
 - **Changelog**: El README presenta en su primer pantallazo qué hace custom-agents, cómo se instala y una demo animada del flujo.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: docs
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Dependencias**: T-03 (la demo que se incrusta)
-- **Archivos**: `README.md`, `README.es.md`, `tests/test_readme_claims.py`
+- **Archivos**: `README.md`, `README.es.md`, `tests/test_readme_claims.py`, `docs/INSTALL.md`, `docs/en/INSTALL.md` (fix1 I1, comandos de instalación EN/ES).
 - **Verificación**:
   - `python -m pytest -q tests/test_readme_claims.py` → verde. Comprueba que no queda el `TODO(gif)`, que la demo incrustada existe, que cada enlace relativo del inicio resuelve y que cada cifra del inicio aparece en `docs/TOKEN-EFFICIENCY.md`.
   - `python scripts/lint_plugin.py` → 0 errores (citas de rutas y comandos válidas).
@@ -103,6 +110,12 @@ RED: `tests/test_readme_claims.py` falló con 8 failed, 4 passed in 1.01s (exit 
 
 RED: `tests/test_readme_claims.py` falló con fix1: 14 failed, 10 passed (exit 1). AssertionError en ambos README por comandos distintos de INSTALL, tag fijo, falta de la vía npm genérica, ausencia de tres razones separadas y cifra de tamaño en la apertura. El test de I4 exige comandos sin versión fija · 2026-12-09.
 
+**Evidencia GREEN fix1** · 2026-12-09
+
+- `python -m pytest -q tests/test_readme_claims.py` → `24 passed`, exit 0. Los comandos coinciden literalmente con INSTALL EN/ES y Claude Code usa los dos comandos del marketplace.
+- `python scripts/lint_plugin.py` → `10 agentes · 0 errores · 16 avisos`, exit 0. El instalador local v4.0.0 en modo `--dry-run` devolvió exit 0 para Codex y OpenCode.
+- I4 usa los comandos sin versión fija de INSTALL. Codex y OpenCode resuelven la versión de npm disponible tras la aprobación en staging, por lo que el README sigue siendo válido en la siguiente release. Las cifras de caracteres están en recursos y enlazan al método.
+
 ### T-03 — Demo animada del flujo, reproducible y sin herramientas externas
 
 - **Descripción**: un generador sin dependencias, `scripts/demo/render_terminal_svg.py`, convierte un guion de sesión en un **SVG animado de terminal** que GitHub reproduce en el README. El guion son comandos y salidas reales capturadas de una ejecución del plugin sobre una fixture de demo. El generador es determinista: la misma entrada da los mismos bytes.
@@ -111,7 +124,7 @@ RED: `tests/test_readme_claims.py` falló con fix1: 14 failed, 10 passed (exit 1
   - Junto al SVG se deja el guion de grabación para un MP4 de 60 s, `docs/demo/video-script.md` (EN), para que el usuario lo grabe o se automatice con VHS si autoriza instalarlo.
   - Sin rutas absolutas, nombres de usuario ni datos personales en el SVG.
 - **Changelog**: El repo incluye una demo animada del flujo, regenerable con un script, y el guion para grabar el vídeo.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: feature
 - **Tiempo IA (ejec.)**: est. 3,0h · real —
 - **Dependencias**: —
@@ -136,6 +149,13 @@ RED: `tests/test_demo_svg.py` falló con 7 failed in 1.29s (exit 1). AssertionEr
 
 
 RED: `tests/test_demo_svg.py` falló con fix1: 9 failed, 7 passed (exit 1). AssertionError por spec y evaluación ausentes, orden y etiquetas de escenas, estados y texto en castellano, revisión sin gap ni veredicto capturados y falta de captura y fila de roadmap-status · 2026-12-09.
+
+**Evidencia GREEN fix1** · 2026-12-09
+
+- `python -m pytest -q tests/test_demo_svg.py` → `16 passed`, exit 0. El selector del test de revisión busca el hallazgo en su escena. La escena de presupuesto también contiene la palabra «Verdict».
+- `python scripts/demo/render_terminal_svg.py scripts/demo/demo-script.json -o docs/demo/demo.svg` → exit 0. `git diff --exit-code -- docs/demo/demo.svg` → exit 1 por el SVG actualizado frente a HEAD. Tras repetir la captura y el render, los SHA-256 del JSON y del SVG coincidieron con los del árbol de trabajo antes de regenerar. El SVG ocupa 5.005 bytes y dura 60 s.
+- La fixture pasó `ledger-lint` con 0 incoherencias y 0 avisos. El dashboard devolvió «Orders CSV export» con 2/2 tareas completadas. La demo muestra seis escenas capturadas en inglés y una petición ilustrativa. Queda pendiente comprobar la vista en GitHub.
+- El DOM volcado por Chromium confirmó `7/7 scenes; 0 clipped text elements; loop=true` con el SVG insertado en HTML local. Chromium agotó el tiempo de cierre después de producir el volcado.
 
 ### T-04 — Vídeo de la demo automatizado con VHS (MP4 y GIF)
 
