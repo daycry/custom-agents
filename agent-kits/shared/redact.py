@@ -47,7 +47,6 @@ _ASIGNACION_LETRA_RE = re.compile(r"[A-Za-z]", re.I)
 _ASIGNACION_VARIADA_RE = re.compile(r"[0-9!@#$%^&*]")
 _SECRETOS_RE = (
     re.compile(r"\b(?:sk-ant-|sk-|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|xox[baprs]-|glpat-|AKIA|ASIA)[A-Za-z0-9_\-]{16,}"),
-    re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),
     re.compile(r"(?i)(?P<pre>\bbearer\s+)(?P<sec>[A-Za-z0-9._~+/=\-]{20,})"),
     # `Authorization: Basic <base64>` (cabecera HTTP, tambien como par JSON o con `Proxy-`): panel-redesign T-42
     re.compile(r"(?i)(?P<pre>\bauthorization[\"']?\s*[:=]\s*[\"']?basic\s+)(?P<sec>[A-Za-z0-9+/=_\-]{6,})"),
@@ -56,6 +55,32 @@ _SECRETOS_RE = (
     re.compile(r"(?i)(?P<pre>(?P<q>[\"'])(?:" + _CLAVES_SENSIBLES + r")(?P=q)\s*:\s*(?P<q2>[\"']))"
                r"(?P<sec>(?:\\.|(?!(?P=q2))[^\\])+)(?=(?P=q2))"),
 )
+_JWT_RACHA_RE = re.compile(r"[A-Za-z0-9_-]+")
+_JWT_INICIO_RE = re.compile(r"\beyJ")
+_JWT_COLA_RE = re.compile(r"(?:\.[A-Za-z0-9_-]{8,}){2}")
+
+
+def _jwt_para(texto, marcador):
+    """Redacta JWT sin reexaminar la cola para cada prefijo de una misma racha."""
+    if "eyJ" not in texto:
+        return texto
+
+    partes, posicion = [], 0
+    for racha in _JWT_RACHA_RE.finditer(texto):
+        fin = racha.end()
+        if racha.start() < posicion or not texto.startswith(".", fin):
+            continue
+        # Todos los prefijos de esta racha comparten cola. Se toma el primero
+        # con frontera de palabra que deja ocho caracteres antes del punto.
+        inicio = _JWT_INICIO_RE.search(texto, racha.start(), fin - 8)
+        if inicio is None:
+            continue
+        cola = _JWT_COLA_RE.match(texto, fin)
+        if cola is not None:
+            partes.extend((texto[posicion:inicio.start()], marcador))
+            posicion = cola.end()
+    partes.append(texto[posicion:])
+    return "".join(partes)
 
 
 def _redactar_pem(texto):
@@ -315,10 +340,12 @@ def es_clave_sensible(clave):
 
 
 def redactar(texto):
-    """Sustituye los secretos evidentes (_SECRETOS_RE) por REDACTADO conservando el prefijo (`token=`, `Bearer `)."""
+    """Sustituye los secretos evidentes por REDACTADO conservando el prefijo (`token=`, `Bearer `)."""
     texto = _redactar_pem(str(texto))
-    for pat in _SECRETOS_RE[:-1]:
-        texto = pat.sub(lambda m: (m.group("pre") if "pre" in m.groupdict() else "") + REDACTADO, texto)
+    texto = _SECRETOS_RE[0].sub(REDACTADO, texto)
+    texto = _jwt_para(texto, REDACTADO)
+    for pat in _SECRETOS_RE[1:-1]:
+        texto = pat.sub(lambda m: m.group("pre") + REDACTADO, texto)
     texto = _redactar_argumentos(texto)
     texto = _redactar_asignaciones(texto)
     texto = _SECRETOS_RE[-1].sub(lambda m: m.group("pre") + REDACTADO, texto)
@@ -475,9 +502,9 @@ _PATRONES_PARA = (
     re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{16,}"
                r"|AIza[A-Za-z0-9_-]{30,})"),
     _SECRETOS_RE[0],  # sk-ant-, sk-, gh*_, glpat-, AKIA/ASIA con 16+ caracteres
-    _SECRETOS_RE[1],  # JWT
-    # (el DSN de privacy.py:24 va aparte, en `_dsn_para`: su expresión tiene coste cuadrático)
-    # hito B: Stripe
+)
+_PATRONES_HITO_B = (
+    # Stripe
     re.compile(r"(?<![A-Za-z0-9_-])(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}"),
     # `mp_` por forma y longitud: `'mp_' + secrets.token_urlsafe(48)` son 64 de `[A-Za-z0-9_-]` y pueden no
     # llevar ningún dígito (repo knowledge-graphs, `store_auth.py:261`); `mp_utils` no llega a 43.
@@ -734,6 +761,9 @@ def _crudo_para(texto, marcador):
     """Las reglas sobre el texto tal cual (privacy.py:121-129), sin la vista JSON."""
     texto = _pem_para(texto, marcador)
     for patron in _PATRONES_PARA:
+        texto = patron.sub(lambda _m: marcador, texto)
+    texto = _jwt_para(texto, marcador)
+    for patron in _PATRONES_HITO_B:
         texto = patron.sub(lambda _m: marcador, texto)
     texto = _hf_npm_para(_dsn_para(texto, marcador), marcador)
     texto = _argumentos_para(texto, marcador)

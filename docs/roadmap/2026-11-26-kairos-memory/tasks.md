@@ -190,6 +190,20 @@ RED: `agent-kits/shared/test_redact_para.py::test_coste_lineal_en_entradas_adver
 - `lint_plugin.py` dio 0 errores y 16 avisos. `scope-check --base 1436aaa` incluye los dos archivos de la pasada y devuelve 1 por archivos y criterios previos ajenos al fix4.
 - `usage-meter` cerró `2026-11-26-kairos-memory/T-01-fix4` con 0,02 h IA y 2 min de reloj, con cobertura completa de la ventana registrada.
 
+**Evidencia fix4 (2026-12-09, pasada GREEN)**
+
+- `redactar` y `redactar_para` comparten el escáner JWT. En cada racha ASCII se busca el primer `eyJ` con frontera de palabra que deje ocho caracteres antes del punto. La cola se comprueba una vez por racha y cada coincidencia consume sus tres segmentos. `journal.py` importa el redactor canónico.
+- Coste de `redactar_para` en Windows, en ms de CPU por llamada. Se toma la mediana de cinco lotes intercalados por tamaño y se calibra cada par para que el lote corto dure al menos 50 ms de CPU. La referencia es `a2f9c74`.
+
+| Entrada | Tamaño n → 4n (caracteres) | Antes (ms) | GREEN (ms) |
+|---|---:|---:|---:|
+| `eyJ-` × n | 8.000 → 32.000 | 31,25 → 492,19 (×15,75) | 3,42 → 15,63 (×4,57) |
+| `eyJ` + `a` × n | 20.003 → 80.003 | 5,86 → 25,39 (×4,33) | 9,77 → 41,02 (×4,20) |
+
+- Las cuatro suites (`test_redact_para.py`, `test_redact.py`, `test_copias_declaradas.py` y `test_redact_corpus_de_no_regresion_y_coste_lineal.py`) dieron `1401 passed in 197.33s` con `-n 2 -m "not serie"` y `34 passed, 1401 deselected in 132.34s` con `-m serie` sin xdist. Ambos lotes salieron con código 0. En 50.000 casos diferenciales hubo cero diferencias de spans o de sustitución. Los fuzz del oráculo confirmaron cero detecciones e idempotencia en textos.
+- `privacy-oracle-drift.py` dio `OMITIDO` sin `KAIROS_REPO_DIR` (exit 0). `ledger-lint.py` dio 0 incoherencias con el aviso previo por tamaño y `lint_plugin.py` dio 0 errores y 16 avisos previos. `scope-check --base 1436aaa` sitúa ambos archivos del GREEN en alcance y devuelve 1 por archivos y criterios ajenos al fix.
+- `usage-meter` registró 0,04 h IA y 7 min de reloj para la ventana GREEN de `2026-11-26-kairos-memory/T-01-fix4`, con cobertura parcial.
+
 ### T-02 — Redacción de estructuras y rechazo antes de encolar
 
 - **Descripción**: añadir `redactar_estructura_para(obj, marcador)` que recorre dicts y listas (también `payload.structured`, que el servidor no redacta) y redacta claves con nombre de secreto y valores de cadena; devuelve un objeto nuevo y deja intacto el de entrada. Fija el orden «redactar → serializar una vez → hashear → encolar» con una función auxiliar que usarán T-14 y T-19.
