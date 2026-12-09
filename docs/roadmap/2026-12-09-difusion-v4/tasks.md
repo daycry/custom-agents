@@ -109,3 +109,26 @@ RED: `tests/test_readme_claims.py` falló con 8 failed, 4 passed in 1.01s (exit 
 - [ ] No contiene datos personales, rutas absolutas ni secretos.
 
 RED: `tests/test_demo_svg.py` falló con 7 failed in 1.29s (exit 1). AssertionError: Missing demo artifact: docs/demo/demo.svg (3) y Missing render CLI: scripts/demo/render_terminal_svg.py (4) · 2026-12-09.
+
+### T-04 — Vídeo de la demo automatizado con VHS (MP4 y GIF)
+
+- **Descripción**: el usuario pidió el 2026-12-09 instalar VHS y automatizar el vídeo. Ya están instalados con winget: VHS 0.12.1, ttyd 1.7.7 y FFmpeg 9.0.2. Esta tarea añade:
+  - `docs/demo/demo.tape`: guion VHS de unos 60 s que reproduce el flujo de la demo sobre la fixture de T-03, con los mismos pasos que el SVG. Usa los scripts deterministas del plugin; lo que requiere un modelo se muestra como texto marcado «illustrative».
+  - `scripts/demo/record.py`: localiza `vhs`, `ttyd` y `ffmpeg` en el PATH. Si falta alguno, sale con exit 2 y un aviso con el comando de instalación. Prepara una copia temporal de la fixture, ejecuta VHS y deja `dist/demo/custom-agents-demo.mp4` y `.gif` (`dist/` está ignorado): los binarios no se versionan.
+  - Una sección en `docs/demo/video-script.md` con cómo regenerarlo.
+  - Sin rutas absolutas, nombres de usuario ni datos personales en lo que se graba: prompt genérico, HOME temporal y la fixture.
+- **Changelog**: El vídeo de la demo se regenera con un comando a partir de un guion versionado.
+- **Estado**: borrador
+- **Tipo**: feature
+- **Tiempo IA (ejec.)**: est. 1,5h · real —
+- **Dependencias**: T-03 (fixture y guion)
+- **Archivos**: `docs/demo/demo.tape`, `scripts/demo/record.py`, `docs/demo/video-script.md`, `tests/test_demo_record.py`
+- **Verificación**:
+  - `python -m pytest -q tests/test_demo_record.py` → verde. Sin red y sin VHS real: un `vhs` falso en el PATH comprueba la orquestación, el exit 2 si falta una herramienta, las rutas de salida en `dist/demo/` y que el tape no contiene rutas absolutas ni datos personales.
+  - `python scripts/demo/record.py` (con las herramientas en el PATH) → exit 0 y `dist/demo/custom-agents-demo.mp4` > 100 KB y < 20 MB. Lo ejecuta el orquestador, porque necesita VHS real.
+
+**Criterios de aceptación**
+- [ ] El MP4 y el GIF se generan con un solo comando a partir del tape versionado.
+- [ ] Sin una de las herramientas, exit 2 con un aviso accionable; nunca un vídeo parcial.
+- [ ] Ningún dato personal ni ruta absoluta aparece en lo grabado.
+- [ ] Los binarios no entran en Git.
