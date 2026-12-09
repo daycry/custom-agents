@@ -64,6 +64,9 @@ RED: `tests/test_release_npm_step.py` falló con 5 failed, 16 passed in 2.27s (e
 - `python scripts/release.py --check` → `OK: todas coinciden en 4.0.0` y ambas secciones `[4.0.0]` presentes, exit 0.
 - Bash con npm simulado → 9 casos correctos. Cubre secret ausente, tag incoherente, integridad coincidente o distinta en npm y en staging, fallo del registro y versión ausente. Queda por verificar el recorrido en GitHub Actions y la promoción con 2FA.
 
+
+RED: `tests/test_ci_manual_copy.py tests/test_release_npm_step.py` falló con fix1: 6 failed, 25 passed (exit 1). AssertionError por el paso npm todavía en línea, dos casos con entradas rechazadas y la recuperación manual sin workflow ni guías EN/ES. Los siete casos base con npm falso pasan. El mutante de revisión falla 4/4 por assert y su cambio aislado de detección de staging falla 2/2 · 2026-12-09.
+
 ### T-02 — README que explica el valor en el primer pantallazo (EN y ES)
 
 - **Descripción**: rehacer el inicio de `README.md` y su espejo `README.es.md`:
@@ -97,6 +100,9 @@ RED: `tests/test_readme_claims.py` falló con 8 failed, 4 passed in 1.01s (exit 
 - `python scripts/lint_plugin.py` → `10 agentes · 0 errores · 16 avisos`, exit 0. Mismo total de avisos que en RED.
 - Los comandos de Codex y OpenCode apuntan al tag de GitHub `v4.0.0`. El instalador local v4.0.0 devolvió exit 0 en modo `--dry-run` para ambos runtimes. Queda pendiente comprobar la descarga desde GitHub.
 
+
+RED: `tests/test_readme_claims.py` falló con fix1: 14 failed, 10 passed (exit 1). AssertionError en ambos README por comandos distintos de INSTALL, tag fijo, falta de la vía npm genérica, ausencia de tres razones separadas y cifra de tamaño en la apertura. El test de I4 exige comandos sin versión fija · 2026-12-09.
+
 ### T-03 — Demo animada del flujo, reproducible y sin herramientas externas
 
 - **Descripción**: un generador sin dependencias, `scripts/demo/render_terminal_svg.py`, convierte un guion de sesión en un **SVG animado de terminal** que GitHub reproduce en el README. El guion son comandos y salidas reales capturadas de una ejecución del plugin sobre una fixture de demo. El generador es determinista: la misma entrada da los mismos bytes.
@@ -127,6 +133,9 @@ RED: `tests/test_demo_svg.py` falló con 7 failed in 1.29s (exit 1). AssertionEr
 - `python -m pytest -q tests/test_demo_svg.py` → `7 passed`, exit 0. Incluye la comparación byte a byte del SVG regenerado con el SVG de trabajo y la comprobación del bucle CSS de 60 s.
 - `python scripts/demo/render_terminal_svg.py scripts/demo/demo-script.json -o docs/demo/demo.svg` y `git diff --exit-code -- docs/demo/demo.svg` → exit 0. Como el SVG todavía es nuevo en Git, se compararon además los SHA-256 del JSON y del SVG antes y después de recapturar y renderizar. Ambos coincidieron. SVG de 4.772 bytes, estable en checkouts que convierten finales de línea.
 - La fixture devuelve `PASS: header order and CSV quoting` y `ledger-lint: 0 incoherencias · 0 avisos (tasks.md)`. Chromium local mostró dos escenas distintas con el SVG incrustado como imagen. Queda pendiente la vista desde GitHub.
+
+
+RED: `tests/test_demo_svg.py` falló con fix1: 9 failed, 7 passed (exit 1). AssertionError por spec y evaluación ausentes, orden y etiquetas de escenas, estados y texto en castellano, revisión sin gap ni veredicto capturados y falta de captura y fila de roadmap-status · 2026-12-09.
 
 ### T-04 — Vídeo de la demo automatizado con VHS (MP4 y GIF)
 
