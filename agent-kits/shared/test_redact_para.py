@@ -300,21 +300,29 @@ _ADVERSARIAS = {
 
 @pytest.mark.parametrize("nombre", list(_ADVERSARIAS))
 def test_coste_lineal_en_entradas_adversarias(nombre):
-    """Cuadruplicar la entrada no puede multiplicar el tiempo por más de 8 (lineal: ×4; cuadrático: ×16).
-    Margen holgado y el mejor de tres para que la carga de la máquina no lo vuelva intermitente."""
+    """La entrada ×4 permite un coste ×8 (lineal: ×4; cuadrático: ×16)."""
     generar = _ADVERSARIAS[nombre]
 
-    def medir(n):
-        texto = generar(n)
-        inicio = time.perf_counter()
-        try:
-            redact.redactar_para(texto, MARCA)
-        except redact.RedaccionInvalida:
-            pass
-        return time.perf_counter() - inicio
-    medir(500)
-    corto, largo = min(medir(2000) for _ in range(3)), min(medir(8000) for _ in range(3))
-    assert largo < max(8 * corto, 0.1), (corto, largo)
+    def medir(texto, repeticiones):
+        inicio = time.process_time()
+        for _ in range(repeticiones):
+            try:
+                redact.redactar_para(texto, MARCA)
+            except redact.RedaccionInvalida:
+                pass
+        return time.process_time() - inicio
+
+    entrada_corta, entrada_larga = generar(20_000), generar(80_000)
+    # El reloj de CPU evita las pausas de planificación. En Windows puede
+    # devolver cero para llamadas breves, así que calibramos un lote medible.
+    repeticiones = 1
+    while medir(entrada_corta, repeticiones) < 0.05:
+        repeticiones *= 2
+    muestras = [(medir(entrada_corta, repeticiones), medir(entrada_larga, repeticiones))
+                for _ in range(5)]
+    cortos, largos = zip(*muestras)
+    corto, largo = min(cortos), min(largos)
+    assert largo < 8 * corto, (corto, largo)
 
 
 # ---- T-02: estructuras y «redactar → serializar una vez → hashear» ------------------------------
@@ -494,6 +502,19 @@ def test_estructura_oraculo_texto_de_las_claves_se_redacta_sin_perder_valores():
     assert redact.redactar_estructura_para(salida, MARCA) == salida
 
 
+@pytest.mark.parametrize("entrada", [
+    pytest.param({"token=a": 1, f"token={MARCA}": 2}, id="redactada-primero"),
+    pytest.param({f"token={MARCA}": 2, "token=a": 1}, id="original-primero"),
+    pytest.param({"token=a": 1, "token=b": 2, f"token={MARCA} (2)": 3}, id="sufijo-ocupado"),
+])
+def test_estructura_claves_colision_con_original_conserva_los_valores(entrada):
+    salida = redact.redactar_estructura_para(entrada, MARCA)
+    assert sorted(salida.values()) == sorted(entrada.values())
+    assert not oraculo_detecta(salida)
+    assert list(redact.redactar_estructura_para(entrada, MARCA).items()) == list(salida.items())
+    assert redact.redactar_estructura_para(salida, MARCA) == salida
+
+
 @pytest.mark.parametrize("valor", [{"Password": 0}, {"password": False}, {"password": []}, {"password": {}},
                                    {"a": ["x", {"Password": 0}]}, {"structured": {"log": r"a\nDB_PASSWORD=hunter2"}}])
 def test_estructura_oraculo_valores_no_texto_bajo_nombre_de_secreto(valor):
@@ -535,6 +556,33 @@ def test_no_redactar_identificadores_en_texto(valor, plantilla):
     assert redact.redactar_para(texto, MARCA) == texto
 
 
+_CLAVE_RUTA = "Zq9xT4vB7nK2mP5wR8yL3aB6cD"
+
+
+@pytest.mark.parametrize(("texto", "esperado"), [
+    pytest.param(f"api key en https://api.x.com/v1/{_CLAVE_RUTA}",
+                 f"api key en https://api.x.com/v1/{MARCA}", id="https"),
+    pytest.param(f"clave s3:bucket/{_CLAVE_RUTA}", f"clave s3:bucket/{MARCA}", id="s3"),
+    pytest.param(f"token x:/{_CLAVE_RUTA}/Ab1cD2eF3gH4iJ5kL6mN7oP8",
+                 f"token x:/{MARCA}/{MARCA}", id="dos-tramos"),
+    pytest.param(f"token custom-agents:p/{_CLAVE_RUTA}",
+                 f"token custom-agents:p/{MARCA}", id="sin-generacion"),
+    pytest.param(f"token custom-agents:p/{_CLAVE_RUTA}#g2extra",
+                 f"token custom-agents:p/{MARCA}#g2extra", id="generacion-invalida"),
+])
+def test_entropia_redacta_tramos_que_no_son_referencias_propias(texto, esperado):
+    assert redact.redactar_para(texto, MARCA) == esperado
+
+
+@pytest.mark.parametrize("referencia", [
+    f"custom-agents:p/{_CLAVE_RUTA}#g2",
+    f'"custom-agents:mi-proyecto/{_CLAVE_RUTA}#g12"',
+])
+def test_entropia_conserva_referencias_propias(referencia):
+    texto = f"token ref {referencia} fin"
+    assert redact.redactar_para(texto, MARCA) == texto
+
+
 def test_estructura_no_redactar_identificadores_en_ninguna_posicion():
     obj = {
         "source": {"sha256": _HEX, "path": "docs/x.md", "id": _UUID},
@@ -569,6 +617,20 @@ def test_mp_claves_por_forma_y_longitud_sin_depender_de_un_digito():
 @pytest.mark.parametrize("texto", ["mp_utils", "import mp_config_loader", "hf_hub_download(repo)",
                                    "npm_install_dependencies", "npm_config_cache", "hf_" + "a" * 34])
 def test_mp_hf_npm_identificadores_no_se_tapan(texto):
+    assert redact.redactar_para(texto, MARCA) == texto
+
+
+@pytest.mark.parametrize("clave", [
+    pytest.param("hf_AbC1EfGhIjKlMnOpQrStUvWxYzAbCdEfGh", id="hf"),
+    pytest.param("npm_AbC1EfGhIjKlMnOpQrStUvWxYzAbCdEfGhIj", id="npm"),
+])
+@pytest.mark.parametrize("sufijo", ["_old", "-x"])
+def test_hf_npm_redacta_el_token_pegado_a_un_sufijo(clave, sufijo):
+    assert redact.redactar_para(f"usa {clave}{sufijo} aqui", MARCA) == f"usa {MARCA}{sufijo} aqui"
+
+
+@pytest.mark.parametrize("texto", ["hf_hub_download(repo)", "mod_hf_AbC1EfGhIjKlMnOpQrStUvWxYzAbCdEfGh"])
+def test_hf_npm_conserva_identificadores_que_no_empiezan_por_un_token(texto):
     assert redact.redactar_para(texto, MARCA) == texto
 
 

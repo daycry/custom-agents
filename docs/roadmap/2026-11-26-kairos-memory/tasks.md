@@ -148,6 +148,16 @@ RED: `agent-kits/shared/test_redact_para.py (fix1, commit aa23156)` falló con A
 - Ajustes de tests en el GREEN: (1) la sonda `x\\u0070assword=` no la detecta el servidor, porque lee el nombre `x\\u0070assword` → `xpassword`; se sustituye por `x \\u0070assword=`, que sí detecta. (2) A las sondas en estructura ya no se les pide pasar el oráculo en su forma `json.dumps`: el servidor recibe la estructura, no su texto. Esa forma se sigue exigiendo en los casos de M3 y de valores no texto. (3) La ficha del oráculo pasa al sha256 LF: el CRLF de origen no sobrevive a `core.autocrlf`. (4) Ahora el test de deriva normaliza a LF el fichero que escribe.
 - Decisiones que sustituyen a las de T-01: la (3), para `mp_`, `hf_` y `npm_` (ahora por forma), y la (4) (ahora sí se empieza tras `\`, en tiempo lineal).
 
+
+RED: `agent-kits/shared/test_redact_para.py::test_entropia_redacta_tramos_que_no_son_referencias_propias y ::test_hf_npm_redacta_el_token_pegado_a_un_sufijo (fix2)` falló con AssertionError en I1 (5 tramos sin redactar) y M1 (4 tokens sin redactar). Salida del lote focalizado: 11 failed, 5 passed, 519 deselected in 1.27s (exit 1) · 2026-12-09.
+
+**Evidencia fix2 (2026-12-09, pasada RED)**
+
+- Pytest con `-n 2 -m "not serie"` sobre `test_redact_para.py`, `test_redact.py`, `test_copias_declaradas.py` y `test_redact_corpus_de_no_regresion_y_coste_lineal.py` → `11 failed, 1347 passed in 184.97s`. Los 11 fallos son las aserciones de I1, M1 y M2. La verificación en verde y los casos `serie` quedan para GREEN.
+- M3: la primera versión con reloj de pared pasó los 17 casos en el lote previo y luego falló bajo carga en `dsn-a-` (×9,03). La versión final mide CPU para excluir pausas de planificación y calibra el número de llamadas hasta obtener al menos 50 ms de CPU en la entrada corta, para que la granularidad de Windows no produzca muestras de 0 s. Cada par usa las mismas repeticiones con n=20.000 y 4n=80.000. Se toma el mínimo de cinco muestras intercaladas por tamaño y se exige un crecimiento inferior a ×8 sin tolerancia fija. Al cuadruplicar la entrada, el coste lineal crece ×4 y el cuadrático ×16.
+- Oráculo del repo knowledge-graphs, commit `ad7e33f8ee990a672cce4488ce5e7d1d5a0401da`, con los dos SHA-256 en `redaction-server-copy.json`. La selección de fuzz y ficha dio `4 passed, 531 deselected in 21.92s`. `privacy-oracle-drift.py` dio `OK` con el checkout en `KAIROS_REPO_DIR` y `OMITIDO` sin la variable, ambos con exit 0.
+- `usage-meter start --runtime codex` guardó los marcadores `2026-11-26-kairos-memory/T-01-fix2` y `2026-11-26-kairos-memory/T-02-fix2`. `close` se reserva para GREEN porque mueve la tarea a `en-revision`. Las dos ventanas se solapan y se deben contabilizar una sola vez. En esta sesión el arranque informó `ficheros: 0` y caché privada no disponible, así que no hay una medición de tokens validada para RED.
+
 ### T-02 — Redacción de estructuras y rechazo antes de encolar
 
 - **Descripción**: añadir `redactar_estructura_para(obj, marcador)` que recorre dicts y listas (también `payload.structured`, que el servidor no redacta) y redacta claves con nombre de secreto y valores de cadena; devuelve un objeto nuevo y deja intacto el de entrada. Fija el orden «redactar → serializar una vez → hashear → encolar» con una función auxiliar que usarán T-14 y T-19.
@@ -202,6 +212,9 @@ RED: `agent-kits/shared/test_redact_para.py -k estructura (fix1, commit aa23156)
 - A11: `{"source": {"sha256": <hex64>, "id": <uuid>}, "ops": ["curator:operation:<sha256>", {"ref": "custom-agents:plugin/T-01#g2"}], "nota": <JSON en texto>, <hex64>: <uuid>, "token_ref": …}` sale idéntica. `preparar_envio` da los mismos bytes que `json.dumps(obj, sort_keys=True, …)` y el mismo sha256.
 - M3: corregido. El texto de las claves pasa por `_texto_para`, así que `{"postgres://u:pw@h/db": 1, "Bearer …": 2}` → `{"[REDACTADO]": 1, "[REDACTADO] (2)": 2}`. Si dos claves se redactan igual, la segunda toma el primer `(n)` libre: no se pierde ningún valor. El resultado es idempotente. `{"Password": 0}`, `{"password": False}`, `{"password": []}` y `{"password": {}}` → marcador.
 - I2 (parte estructural): dentro de un texto JSON, `None` bajo un nombre de secreto se tapa. En crudo, `"password":null` es un valor para `_assignments`. En una estructura directa, `None` sigue intacto, como pide `has_sensitive`.
+
+
+RED: `agent-kits/shared/test_redact_para.py::test_estructura_claves_colision_con_original_conserva_los_valores (fix2)` falló con AssertionError en M2: [2] != [1, 2] y [1, 3] != [1, 2, 3]; el orden original primero conserva ambos valores. Salida del lote focalizado: 11 failed, 5 passed, 519 deselected in 1.27s (exit 1) · 2026-12-09.
 
 ## Fase 2 — Cliente MCP genérico y servidor falso
 
