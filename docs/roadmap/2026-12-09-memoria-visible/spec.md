@@ -4,7 +4,7 @@ descripcion: Memoria más visible y útil sin servicios nuevos — frescura y pr
 estado: aprobada          # borrador | aprobada | implementada | obsoleta
 creado: 2026-12-09
 actualizado: 2026-12-09
-evaluacion: pendiente
+evaluacion: evaluation.md
 design: n/a
 plan: pendiente
 relacionada: docs/roadmap/2026-12-09-memoria-adaptadores/   # integración con claude-mem como backend; no se duplica aquí
@@ -25,7 +25,7 @@ generacion:
 
 # Memoria visible: frescura, procedencia y contexto por fichero
 
-> **Evaluación:** pendiente
+> **Evaluación:** [`evaluation.md`](evaluation.md) (2026-12-09, `en-revision`: go condicionado, 52,9 h IA con margen, ≈ 964 € de ciclo agéntico)
 > **Plan de implementación:** pendiente
 > **Iniciativa hermana:** [`memoria-adaptadores`](../2026-12-09-memoria-adaptadores/spec.md) recoge claude-mem **como backend**. Esta spec recoge lo que custom-agents **adopta como producto propio**. Ninguna pieza de esta spec habla con claude-mem ni lo nombra.
 
