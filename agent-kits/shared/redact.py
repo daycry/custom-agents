@@ -441,10 +441,17 @@ _NOMBRES_NO_SECRETOS = frozenset((
 _ESCAPE_UNICODE_RE = re.compile(r"\\+u([0-9a-fA-F]{4})")
 _CAMEL_RE = re.compile(r"([a-z0-9])([A-Z])")
 # Nombre delante de `:`/`=`, con comillas (también escapadas, JSON dentro de una cadena): privacy.py:26.
-# Única diferencia: tampoco empieza tras `\`. Casa lo mismo (la coincidencia empieza en la primera barra
-# de la racha) y evita el coste cuadrático de reintentar `\\*` en cada barra de una racha larga.
-_NOMBRES_RE = re.compile(r"""(?<![A-Za-z0-9_.\\-])((?:\\*["'])?((?:[A-Za-z_]|\\+u[0-9a-fA-F]{4})"""
-                         r"""(?:[A-Za-z0-9_.-]|\\+u[0-9a-fA-F]{4}){0,127})(?:\\*["'])?\s*[:=]\s*)""")
+# El servidor también empieza un nombre justo detrás de `\`: `\nDB_PASSWORD=` es `nDB_PASSWORD`, nombre
+# de secreto por su sufijo. Dos alternativas para casar lo mismo en tiempo lineal:
+#  1. la del servidor, pero sin empezar tras `\`: una racha de barras la recorre una sola vez, desde la
+#     primera (reintentar `\\*["']` en cada barra de la racha es el coste cuadrático del servidor);
+#  2. detrás de `\`: comilla opcional sin barras y primer carácter `[A-Za-z_]` o `\uXXXX` con UNA barra;
+#     así cada posición de la racha se descarta en O(1) y el nombre (y el final) son los del servidor.
+_NOMBRE_CUERPO = r"""(?:[A-Za-z0-9_.-]|\\+u[0-9a-fA-F]{4}){0,127}"""
+_NOMBRE_FIN = r"""(?:\\*["'])?\s*[:=]\s*"""
+_NOMBRES_RE = re.compile(
+    r"""(?<![A-Za-z0-9_.\\-])((?:\\*["'])?((?:[A-Za-z_]|\\+u[0-9a-fA-F]{4})""" + _NOMBRE_CUERPO + ")" + _NOMBRE_FIN + ")"
+    r"""|(?<=\\)(["']?((?:[A-Za-z_]|\\u[0-9a-fA-F]{4})""" + _NOMBRE_CUERPO + ")" + _NOMBRE_FIN + ")")
 # Valores que el servidor ya da por seguros (privacy.py:27) y su prefijo seguro (privacy.py:39).
 _VALOR_SEGURO_RE = re.compile(
     r"^(?:\[(?:REDACTED|REDACTADO)\]|REDACTED|REDACTADO|changeme|replace[_ -]?me|example-placeholder-value"
@@ -452,7 +459,8 @@ _VALOR_SEGURO_RE = re.compile(
 _PREFIJO_SEGURO_RE = re.compile(r"""(?:\[(?:REDACTED|REDACTADO)\]|\$\{[A-Za-z_][A-Za-z0-9_]*\})(?=$|[\s,;&}\]"'])""",
                                 re.I)
 _COMILLA_VALOR_RE = re.compile(r"""(\\*)(["'])""")
-_FIN_VALOR_RE = re.compile(r"""[\r\n&}\]"']""")
+_FIN_VALOR_RE = re.compile(r"""[\r\n&}\]"']""")      # terminador del valor sin comillas (privacy.py:55)
+_TRAS_MARCADOR_RE = re.compile(r"""$|[\s,;&}\]"']""")  # lo único que puede seguir al marcador (privacy.py:39)
 _FIN_LINEA_RE = re.compile(r"[\r\n]")
 _PRIVADO_CANDIDATO_RE = re.compile(r"<\s*/?\s*private\b", re.I)
 _PRIVADO_TAG_RE = re.compile(r"<\s*(/?)\s*private\s*>", re.I)
@@ -468,11 +476,20 @@ _PATRONES_PARA = (
                r"|AIza[A-Za-z0-9_-]{30,})"),
     _SECRETOS_RE[0],  # sk-ant-, sk-, gh*_, glpat-, AKIA/ASIA con 16+ caracteres
     _SECRETOS_RE[1],  # JWT
-    re.compile(r"""\b[A-Za-z][A-Za-z0-9+.-]*://[^\s/@"'<>]*:[^\s/@"'<>]*@[^\s"'<>]+"""),
-    # hito B: Stripe, y `mp_`/`hf_`/`npm_` solo con un dígito en el cuerpo (un identificador `mp_x_y` no es clave)
+    # (el DSN de privacy.py:24 va aparte, en `_dsn_para`: su expresión tiene coste cuadrático)
+    # hito B: Stripe
     re.compile(r"(?<![A-Za-z0-9_-])(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}"),
-    re.compile(r"(?<![A-Za-z0-9_-])(?:mp|hf|npm)_(?=[A-Za-z_-]{0,200}\d)[A-Za-z0-9_-]{20,}"),
+    # `mp_` por forma y longitud: `'mp_' + secrets.token_urlsafe(48)` son 64 de `[A-Za-z0-9_-]` y pueden no
+    # llevar ningún dígito (repo knowledge-graphs, `store_auth.py:261`); `mp_utils` no llega a 43.
+    re.compile(r"(?<![A-Za-z0-9_-])mp_[A-Za-z0-9_-]{43,}"),
 )
+# `hf_` (34) y `npm_` (36) alfanuméricos: cuerpo de 30+ sin `_`/`-` (un identificador `hf_hub_download` los
+# lleva) con un dígito o mayúsculas y minúsculas; un token aleatorio sin ninguna de las dos es ≈ 1e-11.
+_HF_NPM_RE = re.compile(r"(?<![A-Za-z0-9_-])(?:hf|npm)_([A-Za-z0-9]{30,})(?![A-Za-z0-9_-])")
+_ESQUEMA_DSN = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+.-")
+_LETRA_ASCII = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
+_DSN_USUARIO_RE = re.compile(r"""[^\s/@"'<>]*""")
+_DSN_HOST_RE = re.compile(r"""[^\s"'<>]+""")
 # Alta entropía, CONSERVADOR: solo con una palabra de secreto en las 40 posiciones anteriores de la misma
 # línea, y nunca hexadecimal (hashes, SHA de commit, UUID), rutas ni identificadores sin dígitos.
 _ENTROPIA_CONTEXTO_RE = re.compile(
@@ -570,24 +587,42 @@ def _fin_entrecomillado(texto, inicio, barras, comilla):
         fin += 1
 
 
+def _fin_sin_comillas(texto, inicio):
+    """Fin de un valor sin comillas: el terminador del servidor (`\\r\\n&}]"'`, privacy.py:55), salvo una
+    comilla escapada con `\\`, que no cierra nada (`token=abc\\"; echo` en un JSON dentro de un texto): el
+    servidor corta antes de ella y deja la comilla desemparejada; aquí el valor sigue hasta el siguiente.
+    Lineal: cada búsqueda empieza donde acabó la anterior."""
+    cursor = inicio
+    while True:
+        corte = _FIN_VALOR_RE.search(texto, cursor)
+        if corte is None:
+            return len(texto)
+        k = corte.start()
+        if texto[k] not in "\"'" or k == inicio or texto[k - 1] != "\\":
+            return k
+        cursor = k + 1
+
+
 def _asignaciones_para(texto, marcador):
     """`nombre_de_secreto = valor` → `nombre_de_secreto = <marcador>` con el valor COMPLETO."""
     partes, posicion = [], 0
     for m in _NOMBRES_RE.finditer(texto):
-        if m.start() < posicion or not es_nombre_secreto(m.group(2)):
+        if m.start() < posicion or not es_nombre_secreto(m.group(2) or m.group(4)):
             continue
         inicio = m.end()
         if _PREFIJO_SEGURO_RE.match(texto, inicio) or (
-                texto.startswith(marcador, inicio) and _FIN_VALOR_RE.match(texto, inicio + len(marcador))):
+                texto.startswith(marcador, inicio) and _TRAS_MARCADOR_RE.match(texto, inicio + len(marcador))):
             continue
         comilla = _COMILLA_VALOR_RE.match(texto, inicio)
         if comilla:
             barras = len(comilla.group(1))
             inicio = comilla.end()
             fin = _fin_entrecomillado(texto, inicio, barras, comilla.group(2))
-        else:  # una lista u objeto (`password: ["a", "b"]`) se tapa hasta el fin de línea: sus comillas no la cortan
-            corte = (_FIN_LINEA_RE if texto.startswith(("[", "{"), inicio) else _FIN_VALOR_RE).search(texto, inicio)
+        elif texto.startswith(("[", "{"), inicio):  # lista u objeto: hasta el fin de línea, sus comillas no la cortan
+            corte = _FIN_LINEA_RE.search(texto, inicio)
             fin = corte.start() if corte else len(texto)
+        else:
+            fin = _fin_sin_comillas(texto, inicio)
         if fin <= inicio or _es_valor_seguro(texto[inicio:fin], marcador):
             continue
         partes.extend((texto[posicion:inicio], marcador))
@@ -607,12 +642,22 @@ def _parece_clave(candidata):
             and _entropia(candidata) >= _ENTROPIA_MINIMA)
 
 
+def _es_referencia(texto, inicio):
+    """True si la candidata es un tramo de una referencia `esquema:…/<id>` (`custom-agents:<p>/<id>#gN`):
+    va tras `/` y su palabra (sin espacios, mirando como mucho 200 caracteres atrás) lleva `:` antes."""
+    if inicio == 0 or texto[inicio - 1] != "/":
+        return False
+    antes = texto[max(0, inicio - 200):inicio]
+    corte = max(antes.rfind(" "), antes.rfind("\t"), antes.rfind("\n"), antes.rfind("\r"))
+    return ":" in antes[corte + 1:]
+
+
 def _entropia_para(texto, marcador):
     partes, posicion = [], 0
     for m in _ENTROPIA_CANDIDATA_RE.finditer(texto):
         antes = texto[max(0, m.start() - _ENTROPIA_VENTANA):m.start()]
         antes = antes[antes.rfind("\n") + 1:]
-        if _ENTROPIA_CONTEXTO_RE.search(antes) and _parece_clave(m.group()):
+        if _ENTROPIA_CONTEXTO_RE.search(antes) and _parece_clave(m.group()) and not _es_referencia(texto, m.start()):
             partes.extend((texto[posicion:m.start()], marcador))
             posicion = m.end()
     partes.append(texto[posicion:])
@@ -624,8 +669,74 @@ def _validar_marcador(marcador):
         raise ValueError("el marcador debe ser una cadena no vacía")
 
 
+def _hf_npm_para(texto, marcador):
+    def sustituir(m):
+        cuerpo = m.group(1)
+        clave = any(c.isdigit() for c in cuerpo) or (any(c.isupper() for c in cuerpo) and any(c.islower() for c in cuerpo))
+        return marcador if clave else m.group(0)
+    return _HF_NPM_RE.sub(sustituir, texto)
+
+
+def _es_palabra(caracter):
+    return caracter.isalnum() or caracter == "_"
+
+
+def _dsn_para(texto, marcador):
+    """DSN con credenciales (`esquema://usuario:clave@host…`) → marcador entero, en tiempo LINEAL.
+
+    Casa lo mismo que privacy.py:24 (`\\b[A-Za-z][A-Za-z0-9+.-]*://[^\\s/@"'<>]*:[^\\s/@"'<>]*@[^\\s"'<>]+`),
+    pero esa expresión es cuadrática: en `a.a.a.…` reintenta el esquema desde cada `\\b` hasta el final, y
+    en `x://::::…` cada `:` es un punto de retroceso que vuelve a recorrer el resto. Aquí se ancla en cada
+    `://` (str.find) y se mira una sola vez a cada lado:
+      - esquema: la racha de `[A-Za-z0-9+.-]` pegada a la izquierda de `://` (no contiene `:` ni `/`, así
+        que no cruza el `://` anterior); empieza en su primera letra ASCII con frontera de palabra;
+      - credenciales: el tramo sin `\\s/@"'<>` a la derecha (tampoco cruza el `://` siguiente); casa si
+        acaba en `@` y contiene `:`, sin retroceso;
+      - host: `[^\\s"'<>]+` tras la `@`; solo se recorre si casa, y lo sustituido ya no se vuelve a mirar.
+    Cada carácter se visita un número acotado de veces."""
+    partes, posicion, cursor = [], 0, 0
+    while True:
+        separador = texto.find("://", cursor)
+        if separador < 0:
+            break
+        cursor = separador + 1
+        izquierda = separador
+        while izquierda > posicion and texto[izquierda - 1] in _ESQUEMA_DSN:
+            izquierda -= 1
+        inicio = next((k for k in range(izquierda, separador) if texto[k] in _LETRA_ASCII
+                       and (k == 0 or not _es_palabra(texto[k - 1]))), None)
+        if inicio is None:
+            continue
+        arroba = _DSN_USUARIO_RE.match(texto, separador + 3).end()
+        if arroba >= len(texto) or texto[arroba] != "@" or texto.find(":", separador + 3, arroba) < 0:
+            continue
+        host = _DSN_HOST_RE.match(texto, arroba + 1)
+        if host is None:
+            continue
+        partes.extend((texto[posicion:inicio], marcador))
+        posicion = cursor = host.end()
+    partes.append(texto[posicion:])
+    return "".join(partes)
+
+
+def _crudo_para(texto, marcador):
+    """Las reglas sobre el texto tal cual (privacy.py:121-129), sin la vista JSON."""
+    texto = _pem_para(texto, marcador)
+    for patron in _PATRONES_PARA:
+        texto = patron.sub(lambda _m: marcador, texto)
+    texto = _hf_npm_para(_dsn_para(texto, marcador), marcador)
+    texto = _argumentos_para(texto, marcador)
+    texto = _asignaciones_para(texto, marcador)
+    return _entropia_para(texto, marcador)
+
+
 def _texto_para(texto, marcador, anidamiento):
-    """Redacción de un texto; si es JSON entero, como estructura (privacy.py:111-130)."""
+    """Redacción de un texto; si es JSON entero, como estructura (privacy.py:111-130).
+
+    El JSON que cambia se devuelve compacto, como el servidor, pero además pasa por las reglas del
+    texto crudo: el servidor, al recibirlo, ya no ve cambios en la vista JSON y lee la forma cruda, donde
+    una clave escapada o un valor vacío al final de una cadena (`"…secret: "`) se leen de otra manera.
+    Lo que esa pasada aún tapa (o rechaza) queda tapado (o rechazado) aquí."""
     if anidamiento > _JSON_ANIDAMIENTO_MAX:
         raise RedaccionInvalida("estructura_excede", "texto JSON anidado más allá del tope")
     texto = _privados_para(texto, marcador)
@@ -638,13 +749,8 @@ def _texto_para(texto, marcador, anidamiento):
             recorrido = _Recorrido(marcador)
             limpio = _visitar(decodificado, recorrido, 0, anidamiento + 1)
             if recorrido.cambiado:  # como el servidor: reserializa solo si algo cambió
-                return json.dumps(limpio, ensure_ascii=False, separators=(",", ":"))
-    texto = _pem_para(texto, marcador)
-    for patron in _PATRONES_PARA:
-        texto = patron.sub(lambda _m: marcador, texto)
-    texto = _argumentos_para(texto, marcador)
-    texto = _asignaciones_para(texto, marcador)
-    return _entropia_para(texto, marcador)
+                texto = json.dumps(limpio, ensure_ascii=False, separators=(",", ":"))
+    return _crudo_para(texto, marcador)
 
 
 def redactar_para(texto, marcador):
@@ -671,33 +777,71 @@ _PARECE_JSON_RE = re.compile(r"\s*[{\[\"]")
 
 
 class _Recorrido:
-    __slots__ = ("marcador", "nodos", "cambiado")
+    __slots__ = ("marcador", "nodos", "cambiado", "_escapado")
 
     def __init__(self, marcador):
         self.marcador, self.nodos, self.cambiado = marcador, 0, False
+        self._escapado = None
+
+    def separar_escapes(self, texto):
+        """Dentro de un texto JSON, el marcador seguido de un carácter que `json.dumps` escapa (comilla,
+        barra invertida o control) queda en el texto crudo pegado a una barra (`[REDACTADO]` + `\\"`): el
+        servidor no lo da por seguro (privacy.py:39) y vuelve a ver un valor. Un espacio entre ambos lo
+        deja seguro en las dos vistas. Un valor entrecomillado entero (`"[REDACTADO]"`, el de un JSON
+        anidado) no se toca: en crudo es `\\"[REDACTADO]\\"` y el servidor lo lee como valor entre comillas."""
+        if self.marcador not in texto:
+            return texto
+        if self._escapado is None:
+            m = re.escape(self.marcador)
+            self._escapado = re.compile(r'(?<!")' + m + r'(?=["\\\x00-\x1f])|(?<=")' + m + r'(?=[\\\x00-\x1f])')
+        return self._escapado.sub(self.marcador + " ", texto)
+
+
+def _clave_libre(salida, clave, siguiente):
+    """`clave`, o `clave (n)` con el primer n libre: dos claves que se redactan igual no se pisan."""
+    if clave not in salida:
+        return clave
+    n = siguiente.get(clave, 2)
+    while f"{clave} ({n})" in salida:
+        n += 1
+    siguiente[clave] = n + 1
+    return f"{clave} ({n})"
 
 
 def _visitar(valor, recorrido, profundidad, anidamiento):
     """Copia redactada de `valor`: la clave con nombre de secreto tapa su valor entero (sea cadena, número
-    o subestructura) salvo vacío, `None` o valor seguro; las cadenas pasan por `_texto_para`."""
+    o subestructura) salvo vacío, `None` o valor seguro; las cadenas, y el texto de las claves, pasan por
+    `_texto_para`. Dentro de un texto JSON (`anidamiento` > 0) el servidor también lee la forma cruda
+    (privacy.py:115-129): ahí `None` bajo un nombre de secreto se tapa (`"password":null` es un valor
+    para `_assignments`) y el marcador no queda pegado a un carácter que se escapa."""
     recorrido.nodos += 1
     if recorrido.nodos > _ESTRUCTURA_NODOS_MAX or profundidad > _ESTRUCTURA_PROFUNDIDAD_MAX:
         raise RedaccionInvalida("estructura_excede", "estructura con más nodos o profundidad que el tope")
     if isinstance(valor, str):
         limpio = _texto_para(valor, recorrido.marcador, anidamiento)
+        if anidamiento:
+            limpio = recorrido.separar_escapes(limpio)
         recorrido.cambiado |= limpio != valor
         return limpio
     if isinstance(valor, (list, tuple)):
         return [_visitar(hijo, recorrido, profundidad + 1, anidamiento) for hijo in valor]
     if isinstance(valor, dict):
-        salida = {}
+        salida, siguiente = {}, {}
         for clave, hijo in valor.items():
-            if (es_nombre_secreto(clave) and hijo is not None and not (isinstance(hijo, str) and (
+            nueva = clave
+            if isinstance(clave, str):
+                nueva = _texto_para(clave, recorrido.marcador, anidamiento)
+                if anidamiento:
+                    nueva = recorrido.separar_escapes(nueva)
+                if nueva != clave:
+                    recorrido.cambiado = True
+                    nueva = _clave_libre(salida, nueva, siguiente)
+            if (es_nombre_secreto(clave) and (hijo is not None or anidamiento) and not (isinstance(hijo, str) and (
                     hijo == "" or _es_valor_seguro(hijo, recorrido.marcador)))):
-                salida[clave] = recorrido.marcador
+                salida[nueva] = recorrido.marcador
                 recorrido.cambiado = True
             else:
-                salida[clave] = _visitar(hijo, recorrido, profundidad + 1, anidamiento)
+                salida[nueva] = _visitar(hijo, recorrido, profundidad + 1, anidamiento)
         return salida
     return valor
 

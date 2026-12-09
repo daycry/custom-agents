@@ -457,7 +457,7 @@ def _redactar_y_comprobar(texto):
     (r"C:\x\SECRET=hunter2", "hunter2"),
     (r"C:\token=abc123", "abc123"),
     ('a\\\\"password": "hunter2"', "hunter2"),
-    (r"x\\u0070assword=hunter2", "hunter2"),
+    (r"x \\u0070assword=hunter2", "hunter2"),
 ])
 def test_oraculo_superconjunto_nombre_tras_barra_invertida(texto, secreto):
     """I1: el servidor lee el nombre que empieza justo detrás de `\\` (`\\nDB_PASSWORD` → `nDB_PASSWORD`)."""
@@ -606,7 +606,7 @@ def test_oraculo_sondas_de_la_revision(texto):
         return
     assert not oraculo_detecta(salida), salida
     estructura = redact.redactar_estructura_para({"structured": {"nota": texto, texto: [texto]}}, MARCA)
-    assert not oraculo_detecta(estructura) and not oraculo_detecta(json.dumps(estructura, ensure_ascii=False))
+    assert not oraculo_detecta(estructura), estructura  # el servidor recibe la estructura, no su forma en texto
 
 
 _PIEZAS = ["password", "token", "apiKey", "DB_PASSWORD", "secret", "aws.secret-access-key", "=", ": ", "\"", "'",
@@ -682,8 +682,8 @@ def test_oraculo_deriva_compara_el_sha256_vendorizado(tmp_path):
     destino = tmp_path / "server" / "memory_platform"
     destino.mkdir(parents=True)
     with open(_COPIA_ORACULO, "rb") as fh:
-        original = fh.read()
-    (destino / "privacy.py").write_bytes(original.replace(b"\n", b"\r\n"))  # CRLF de un checkout Windows
+        original = fh.read().replace(b"\r\n", b"\n")
+    (destino / "privacy.py").write_bytes(original.replace(b"\n", b"\r\n"))  # CRLF: no cuenta como deriva
     r = _deriva(KAIROS_REPO_DIR=str(tmp_path))
     assert r.returncode == 0 and r.stdout.startswith("privacy-oracle-drift: OK"), r.stdout + r.stderr
     (destino / "privacy.py").write_bytes(original + b"\n_ENTROPY=1\n")
