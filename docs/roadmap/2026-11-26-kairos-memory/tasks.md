@@ -373,7 +373,7 @@ En RED también pasaron las 91 pruebas de `tests/test_hook_network_egress.py`.
 
 - **Descripción**: el cliente clasifica los errores HTTP por código de estado (nunca por el cuerpo) y los `isError` con una tabla de reglas que le pasa quien lo usa (`re.fullmatch` sobre el mensaje entero, sin `$`). Extrae `retry_after` del texto y `Retry-After` de un 429 de proxy, lo acota a 1 s..24 h y avisa de `Deprecation: true`. El 401 es **terminal** (credencial rechazada): nunca se reintenta.
 - **Changelog**: El cliente de memoria distingue clave rechazada, límites de tasa y caídas del servidor, y nunca confunde un error con un éxito.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 10,8h · real —
 - **Tiempo IA (ejec.)**: est. 3,72h · real —
 - **Supervisión**: est. 0,93h (≈25 % IA) · real —
@@ -397,11 +397,13 @@ En RED también pasaron las 91 pruebas de `tests/test_hook_network_egress.py`.
 - [ ] (validación kairos 2026-12-09, A7) El clasificador admite reglas con la bandera `(?s)` para mensajes multilínea con prefijo `Error executing tool <x>: …`; el `fullmatch` sigue cubriendo el mensaje entero.
 
 **Subtareas**
-- [ ] RED: test parametrizado de códigos y de reglas
+- [x] RED: test parametrizado de códigos y de reglas
 - [ ] GREEN: clasificador por código y por tabla inyectada
 - [ ] Extracción y acotado de `retry_after`
 
 **Notas**: la tabla de mensajes de Kairos **no** vive aquí: es dato del adaptador (`kairos_assets/errores.json`, T-06). El cliente solo aplica la tabla que recibe. Ver decisiones D-01 y D-03 del plan (401 terminal; 429 del hito B). Cierre de Fase 2: Lente C obligatoria.
+
+RED: `agent-kits/shared/test_mcp_client_errores.py` falló con AssertionError: el HTTP 401 devuelve `fallo` en vez de `credencial_rechazada`, los `isError` quedan en `result` y se envía una segunda petición antes del plazo. Salida de `pytest -q --tb=line`: `56 failed, 2 passed in 3.33s` (exit 1) · 2026-12-09.
 
 ---
 

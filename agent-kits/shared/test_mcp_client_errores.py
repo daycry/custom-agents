@@ -1,0 +1,186 @@
+import pytest
+
+from test_mcp_client import (
+    BEARER,
+    TOOL,
+    TOOL_RESULT,
+    Clock,
+    client_for,
+    local_network,
+    mcp_client,
+    mcp_server,
+    requests_for,
+)
+
+
+LIMIT_MESSAGE = f"Error executing tool {TOOL}: Fixture throttled [code=fixture_limit retry_after={{seconds}}]"
+ERROR_RULES = [
+    {"pattern": rf"Error executing tool {TOOL}: Fixture resource unavailable", "status": "configuracion"},
+    {"pattern": r"Fixture input error: expected an integer", "status": "permanente"},
+    {"pattern": rf"(?s)Error executing tool {TOOL}: Invalid fixture details: .+\.", "status": "permanente"},
+    {
+        "pattern": rf"Error executing tool {TOOL}: Fixture throttled "
+        r"\[code=fixture_limit retry_after=(?P<retry_after>[0-9]+)\]",
+        "status": "transitorio",
+    },
+]
+
+
+def configured_client(module, server, *, rules=ERROR_RULES, **options):
+    client = client_for(module, server, **options)
+    client.error_rules = rules
+    return client
+
+
+@pytest.mark.parametrize("body", [b"", b"<html>Fixture proxy error</html>"], ids=["empty", "html"])
+@pytest.mark.parametrize(
+    "code,status",
+    [
+        (307, "configuracion"),
+        (400, "permanente"),
+        (401, "credencial_rechazada"),
+        (403, "configuracion"),
+        (404, "configuracion"),
+        (406, "permanente"),
+        (413, "permanente"),
+        (415, "permanente"),
+        (421, "configuracion"),
+        (429, "transitorio"),
+        (502, "transitorio"),
+        (503, "transitorio"),
+        (504, "transitorio"),
+    ],
+)
+def test_http_clasifica_por_codigo(mcp_client, mcp_server, code, status, body):
+    headers = {"Location": "/redirected"} if code == 307 else {"Retry-After": "2"}
+    action = {"status": code, "headers": headers, "body": body}
+    with mcp_server(script={TOOL: [action]}) as server:
+        outcome = client_for(mcp_client, server).call_tool(TOOL, {})
+
+    assert outcome.get("http_status") == code
+    assert outcome.get("error") and outcome.get("result") is None
+    assert outcome.get("status") == status
+
+
+@pytest.mark.parametrize(
+    "code,remedy",
+    [(307, "la base no termina en `/mcp/` o redirige"), (404, "`base_url` incorrecta")],
+)
+def test_http_remedio_de_configuracion(mcp_client, mcp_server, code, remedy):
+    action = {"status": code, "headers": {"Location": "/redirected"}}
+    with mcp_server(script={TOOL: [action]}) as server:
+        outcome = client_for(mcp_client, server).call_tool(TOOL, {})
+
+    assert [request.path for request in server.requests] == ["/mcp/"]
+    assert remedy.replace("`", "") in outcome.get("remedy", "").replace("`", "")
+
+
+def test_http_401_terminal_sin_espera_ni_cuerpo(mcp_client, mcp_server, caplog, capsys):
+    clock = Clock()
+    body = f"<html>Fixture rejected credential: {BEARER}</html>"
+    action = {"status": 401, "body": body, "headers": {"Retry-After": "2"}}
+    with mcp_server(script={TOOL: [action, {"result": TOOL_RESULT}]}) as server:
+        outcome = client_for(mcp_client, server, clock=clock).call_tool(TOOL, {}, write=True)
+
+    captured = capsys.readouterr()
+    exposed = repr(outcome) + caplog.text + captured.out + captured.err
+    assert len(requests_for(server, "tools/call")) == 1
+    assert clock() == 0
+    assert outcome.get("retry_after") is None
+    assert BEARER not in exposed and body not in exposed
+    assert outcome.get("status") == "credencial_rechazada"
+    assert outcome.get("remedy") == "clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero"
+
+
+@pytest.mark.parametrize(
+    "message,status",
+    [
+        (f"Error executing tool {TOOL}: Fixture resource unavailable", "configuracion"),
+        ("Fixture input error: expected an integer", "permanente"),
+        (f"Error executing tool {TOOL}: Invalid fixture details: expected integer\nreceived string.", "permanente"),
+        (LIMIT_MESSAGE.format(seconds=2), "transitorio"),
+    ],
+    ids=["resource", "input", "multiline", "limit"],
+)
+@pytest.mark.parametrize(
+    "extra",
+    ["{}", "prefix {}", "{} suffix", "{}\n"],
+    ids=["exact", "prefix", "suffix", "newline"],
+)
+def test_is_error_aplica_reglas_sobre_el_texto_entero(mcp_client, mcp_server, message, status, extra):
+    with mcp_server(script={TOOL: [{"error": extra.format(message)}]}) as server:
+        outcome = configured_client(mcp_client, server).call_tool(TOOL, {})
+
+    assert outcome.get("status") == (status if extra == "{}" else "fallo")
+    assert outcome.get("error") and outcome.get("result") is None
+    if extra != "{}":
+        assert outcome.get("retry_after") is None
+
+
+@pytest.mark.parametrize("rules", [[], ERROR_RULES], ids=["without-rules", "unmatched"])
+def test_is_error_desconocido_es_fallo(mcp_client, mcp_server, rules):
+    with mcp_server(script={TOOL: [{"error": "Unexpected fixture error"}]}) as server:
+        outcome = configured_client(mcp_client, server, rules=rules).call_tool(TOOL, {})
+
+    assert outcome.get("status") == "fallo"
+    assert outcome.get("error") and outcome.get("result") is None
+
+
+@pytest.mark.parametrize("source", ["http", "tool"])
+@pytest.mark.parametrize("seconds,expected", [(0, 1), (2, 2), (90_000, 86_400)])
+def test_retry_after_esta_acotado(mcp_client, mcp_server, source, seconds, expected):
+    action = limited_response(source, seconds)
+    with mcp_server(script={TOOL: [action]}) as server:
+        outcome = configured_client(mcp_client, server).call_tool(TOOL, {}, write=True)
+
+    assert outcome.get("status") == "transitorio"
+    assert outcome.get("retry_after") == expected
+    assert len(requests_for(server, "tools/call")) == 1
+
+
+def limited_response(source, seconds):
+    if source == "http":
+        return {"status": 429, "headers": {"Retry-After": str(seconds)}}
+    return {"error": LIMIT_MESSAGE.format(seconds=seconds)}
+
+
+@pytest.mark.parametrize("source", ["http", "tool"])
+def test_retry_after_impide_llamar_antes_del_plazo(mcp_client, mcp_server, source):
+    clock = Clock()
+    actions = [limited_response(source, 2), {"result": TOOL_RESULT}]
+    with mcp_server(script={TOOL: actions}) as server:
+        client = configured_client(mcp_client, server, clock=clock)
+        initial = client.call_tool(TOOL, {}, write=True)
+        clock.advance(1)
+        early = client.call_tool(TOOL, {}, write=True)
+        calls_before_deadline = len(requests_for(server, "tools/call"))
+        clock.advance(1)
+        ready = client.call_tool(TOOL, {}, write=True)
+
+    assert calls_before_deadline == 1
+    assert len(requests_for(server, "tools/call")) == 2
+    assert (initial.get("status"), initial.get("retry_after")) == ("transitorio", 2)
+    assert (early.get("status"), early.get("retry_after")) == ("transitorio", 1)
+    assert ready.get("result", {}).get("structuredContent") == TOOL_RESULT
+
+
+@pytest.mark.parametrize("header", ["true", "false"])
+def test_deprecation_se_devuelve_como_aviso(mcp_client, mcp_server, header):
+    action = {"result": TOOL_RESULT, "headers": {"Deprecation": header}}
+    with mcp_server(script={TOOL: [action]}) as server:
+        outcome = client_for(mcp_client, server).call_tool(TOOL, {})
+
+    assert outcome.get("result", {}).get("structuredContent") == TOOL_RESULT
+    assert bool(outcome.get("warnings")) is (header == "true")
+
+
+def test_202_vacio_se_acepta_para_notificacion(mcp_client, mcp_server):
+    with mcp_server(script={TOOL: [{"status": 202}]}) as server:
+        client = client_for(mcp_client, server)
+        initialized = client.initialize()
+        called = client.call_tool(TOOL, {})
+
+    assert len(requests_for(server, "notifications/initialized")) == 1
+    assert initialized.get("result", {}).get("protocolVersion")
+    assert "error" not in initialized
+    assert called.get("error") and called.get("result") is None
