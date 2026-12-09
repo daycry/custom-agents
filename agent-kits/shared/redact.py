@@ -642,23 +642,31 @@ def _parece_clave(candidata):
             and _entropia(candidata) >= _ENTROPIA_MINIMA)
 
 
-def _es_referencia(texto, inicio):
+_REFERENCIA_VENTANA = 200
+
+
+def _es_referencia(antes):
     """True si la candidata es un tramo de una referencia `esquema:…/<id>` (`custom-agents:<p>/<id>#gN`):
-    va tras `/` y su palabra (sin espacios, mirando como mucho 200 caracteres atrás) lleva `:` antes."""
-    if inicio == 0 or texto[inicio - 1] != "/":
+    `antes` (lo que la precede) acaba en `/` y su palabra, sin espacios, lleva `:`."""
+    if not antes.endswith("/"):
         return False
-    antes = texto[max(0, inicio - 200):inicio]
     corte = max(antes.rfind(" "), antes.rfind("\t"), antes.rfind("\n"), antes.rfind("\r"))
     return ":" in antes[corte + 1:]
 
 
 def _entropia_para(texto, marcador):
-    partes, posicion = [], 0
+    """Candidatas de alta entropía junto a una palabra de secreto → marcador. El contexto se mira en la
+    SALIDA ya escrita, no en la entrada: así una segunda pasada ve lo mismo y la redacción es idempotente
+    (si se mirara la entrada, al cambiar una candidata larga por el marcador, más corto, otra palabra de
+    secreto entraría en la ventana de la candidata siguiente)."""
+    partes, posicion, cola = [], 0, ""
     for m in _ENTROPIA_CANDIDATA_RE.finditer(texto):
-        antes = texto[max(0, m.start() - _ENTROPIA_VENTANA):m.start()]
-        antes = antes[antes.rfind("\n") + 1:]
-        if _ENTROPIA_CONTEXTO_RE.search(antes) and _parece_clave(m.group()) and not _es_referencia(texto, m.start()):
+        antes = (cola + texto[max(posicion, m.start() - _REFERENCIA_VENTANA):m.start()])[-_REFERENCIA_VENTANA:]
+        ventana = antes[-_ENTROPIA_VENTANA:]
+        ventana = ventana[ventana.rfind("\n") + 1:]
+        if _ENTROPIA_CONTEXTO_RE.search(ventana) and _parece_clave(m.group()) and not _es_referencia(antes):
             partes.extend((texto[posicion:m.start()], marcador))
+            cola = (antes + marcador)[-_REFERENCIA_VENTANA:]
             posicion = m.end()
     partes.append(texto[posicion:])
     return "".join(partes)
@@ -739,18 +747,39 @@ def _texto_para(texto, marcador, anidamiento):
     Lo que esa pasada aún tapa (o rechaza) queda tapado (o rechazado) aquí."""
     if anidamiento > _JSON_ANIDAMIENTO_MAX:
         raise RedaccionInvalida("estructura_excede", "texto JSON anidado más allá del tope")
+    if anidamiento:
+        return _pasada_para(texto, marcador, anidamiento)[0]
+    # En el nivel exterior, un texto JSON se repasa hasta que no cambia: la pasada cruda puede dejar en
+    # él algo que la vista JSON aún corrige (el marcador pegado a un carácter escapado). Así la salida es
+    # idempotente. Cada pasada es lineal y hay un tope: si no se estabiliza, no se devuelve nada.
+    for _ in range(_PASADAS_MAX):
+        nuevo, era_json = _pasada_para(texto, marcador, anidamiento)
+        if nuevo == texto or not era_json:
+            return nuevo
+        texto = nuevo
+    raise RedaccionInvalida("redaccion_inestable", "el texto JSON no se estabiliza al redactarlo")
+
+
+_PASADAS_MAX = 4
+
+
+def _pasada_para(texto, marcador, anidamiento):
+    """Una pasada: vista JSON (si el texto entero lo es) y reglas del texto crudo. Devuelve el texto y si
+    era JSON."""
     texto = _privados_para(texto, marcador)
+    era_json = False
     if _PARECE_JSON_RE.match(texto):
         try:
             decodificado = json.loads(texto)
         except (ValueError, RecursionError):
             pass
         else:
+            era_json = True
             recorrido = _Recorrido(marcador)
             limpio = _visitar(decodificado, recorrido, 0, anidamiento + 1)
             if recorrido.cambiado:  # como el servidor: reserializa solo si algo cambió
                 texto = json.dumps(limpio, ensure_ascii=False, separators=(",", ":"))
-    return _crudo_para(texto, marcador)
+    return _crudo_para(texto, marcador), era_json
 
 
 def redactar_para(texto, marcador):
