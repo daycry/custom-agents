@@ -1,7 +1,7 @@
 ---
 spec: memoria-adaptadores
 descripcion: Adaptadores opcionales de claude-mem y Kwipu sobre el marco knowledge-services, montados sobre las piezas genéricas de kairos-memory y sin que el núcleo nombre ningún backend.
-estado: borrador          # borrador | aprobada | implementada | obsoleta
+estado: aprobada          # borrador | aprobada | implementada | obsoleta
 creado: 2026-12-09
 actualizado: 2026-12-09
 evaluacion: pendiente
@@ -285,6 +285,8 @@ Los `[GWT]` se prueban contra servidores falsos locales, salvo que digan «integ
 1. Toda memoria externa va como adaptador por `type`; el núcleo nunca nombra un backend. **Confirmado.**
 2. Kwipu se reabre como adaptador opcional: interfaz antigua, revisando actualizaciones, con la integración mejorada. Kairos sigue siendo el backend recomendado. **Confirmado.**
 3. Las dos integraciones son opcionales, apagadas hasta `/setup`, multi-runtime, con hooks sin red y tests sin red real. **Confirmado.**
+4. Spec **aprobada** por el usuario (2026-12-09).
+5. **P-01 resuelta (usuario, 2026-12-09):** el adaptador de Kwipu se integra con el upstream público `benmaster82/Kwipu` (HEAD `9fee13a`), no con el despliegue local borrado (`kwipu-euipo-bridge` y `knowledge-services.json` quedan fuera). La prueba real se hace levantando ese upstream cuando el usuario lo decida.
 
 ## Preguntas abiertas
 
