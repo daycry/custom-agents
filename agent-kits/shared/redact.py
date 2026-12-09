@@ -403,3 +403,16 @@ def anonimizar(texto, raiz, home, usuario):
     if len(usuario) >= _ANON_USUARIO_MIN:
         texto = re.sub(_ANTES_RUTA + re.escape(usuario) + r"(?![\w\-])", _marca_usuario, texto, flags=re.I)
     return texto
+
+
+# ---- redactar_para (kairos-memory T-01) — FUERA del bloque replicado: solo vive aquí ---------------
+class RedaccionInvalida(ValueError):
+    """El texto no se puede redactar sin riesgo; `codigo` dice por qué."""
+
+    def __init__(self, codigo, mensaje):
+        super().__init__(mensaje)
+        self.codigo = codigo
+
+
+def redactar_para(texto, marcador):
+    return str(texto)

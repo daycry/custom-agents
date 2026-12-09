@@ -1,0 +1,83 @@
+{
+  "origen": "repo knowledge-graphs, `server/memory_platform/privacy.py:15-27` (commit 66677ae, rama feat/access-control)",
+  "fecha": "2026-12-09",
+  "proposito": "Copia vendorizada de las reglas de deteccion del servidor de memoria: lo que `redactar_para` devuelve no debe disparar ninguna. Las funciones `secret_name` (lineas 29-31), `_assignments` (33-59) y `strip_private` (62-88) se portan en el test, no aqui.",
+  "sustituir_por": "docs/contracts/redaction-cases.json del servidor cuando se publique (su T-43)",
+  "patrones": {
+    "_CANDIDATE": {
+      "linea": 15,
+      "patron": "<\\s*/?\\s*private\\b",
+      "flags": [
+        "IGNORECASE"
+      ]
+    },
+    "_TAG": {
+      "linea": 16,
+      "patron": "<\\s*(/?)\\s*private\\s*>",
+      "flags": [
+        "IGNORECASE"
+      ]
+    },
+    "_PEM": {
+      "linea": 17,
+      "patron": "-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----[\\s\\S]*?-----END (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----",
+      "flags": []
+    },
+    "_PEM_BEGIN": {
+      "linea": 18,
+      "patron": "-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----",
+      "flags": []
+    },
+    "_OPENAI": {
+      "linea": 19,
+      "patron": "(?<![A-Za-z0-9_-])sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{32,}(?![A-Za-z0-9_-])",
+      "flags": []
+    },
+    "_AWS": {
+      "linea": 20,
+      "patron": "(?<![A-Z0-9])AKIA[A-Z0-9]{16}(?![A-Z0-9])",
+      "flags": []
+    },
+    "_BEARER": {
+      "linea": 21,
+      "patron": "\\bBearer[ \\t]+(?:eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}|[A-Za-z0-9._~+/=-]{24,})",
+      "flags": [
+        "IGNORECASE"
+      ]
+    },
+    "_PROVIDER": {
+      "linea": 22,
+      "patron": "\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{16,}|AIza[A-Za-z0-9_-]{30,})",
+      "flags": []
+    },
+    "_JWT": {
+      "linea": 23,
+      "patron": "\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}",
+      "flags": []
+    },
+    "_DSN": {
+      "linea": 24,
+      "patron": "\\b[A-Za-z][A-Za-z0-9+.-]*://[^\\s/@\"'<>]*:[^\\s/@\"'<>]*@[^\\s\"'<>]+",
+      "flags": []
+    },
+    "_SECRET_NAME": {
+      "linea": 25,
+      "patron": "(?:^|_)(?:password|passwd|pwd|passphrase|secret|token|credentials?|api_?key|access_?key(?:_id)?|secret_access_key|access_token|client_secret|private_key|connection_string|authorization|cookie|dsn)$|^pgpassword$",
+      "flags": [
+        "IGNORECASE"
+      ]
+    },
+    "_NAMES": {
+      "linea": 26,
+      "patron": "(?<![A-Za-z0-9_.-])((?:\\\\*[\"'])?((?:[A-Za-z_]|\\\\+u[0-9a-fA-F]{4})(?:[A-Za-z0-9_.-]|\\\\+u[0-9a-fA-F]{4}){0,127})(?:\\\\*[\"'])?\\s*[:=]\\s*)",
+      "flags": []
+    },
+    "_SAFE_VALUE": {
+      "linea": 27,
+      "patron": "^(?:\\[(?:REDACTED|REDACTADO)\\]|REDACTED|REDACTADO|changeme|replace[_ -]?me|example-placeholder-value|<(?:REDACTED|SECRET|PASSWORD|TOKEN|API_KEY|YOUR_[A-Z_]+)>|\\$\\{[A-Za-z_][A-Za-z0-9_]*\\})$",
+      "flags": [
+        "IGNORECASE"
+      ]
+    }
+  }
+}
