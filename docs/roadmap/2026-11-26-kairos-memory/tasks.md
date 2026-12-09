@@ -322,9 +322,9 @@ RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py::test_arranca_en
 
 - **Descripción**: `agent-kits/shared/mcp-client.py` (stdlib) con `initialize`, `tools/list` y `tools/call` contra exactamente `<base>/mcp/`, con `Authorization: Bearer`, `Content-Type: application/json`, `Accept: application/json, text/event-stream`, sin `Origin` y sin sobrescribir `Host`. Guardarraíl: solo hosts locales/privados salvo `allow_remote` (`https`, sin IMDS ni enlace local), sin redirecciones y sin proxy del entorno. Tope de cuerpo de 262.144 bytes sobre el cuerpo HTTP completo serializado una vez; tope de respuesta de 1 MiB; plazos separados de lectura (5 s) y escritura (40 s, siempre < 45 s); reloj inyectable. No sabe nada de Kairos.
 - **Changelog**: Nuevo cliente MCP genérico sin dependencias para hablar con servidores de memoria por HTTP, con host local por defecto.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 11,4h · real —
-- **Tiempo IA (ejec.)**: est. 3,9h · real —
+- **Tiempo IA (ejec.)**: est. 3,9h · real 0,10h (medición parcial de RED)
 - **Supervisión**: est. 0,97h (≈25 % IA) · real —
 - **Previsión IA**: 2,57M in / 224k out tok · 22 €
 - **Dependencias**: T-03
@@ -337,19 +337,19 @@ RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py::test_arranca_en
   - (P-04) `python -m pytest -q agent-kits/shared/test_mcp_client_http.py` → verde: un llamador no MCP pide JSON a un endpoint HTTP del falso con la capa pública, con el mismo guardarraíl, topes y plazos
 
 **Criterios de aceptación**
-- [ ] CA-03: todas las peticiones van a `<base>/mcp/` con barra final y las tres cabeceras; ninguna lleva `Origin`; no exige `Mcp-Session-Id`; `MCP-Protocol-Version` es la negociada o no va; no sigue redirecciones; el valor de la clave no aparece en ninguna salida, excepción ni log (búsqueda literal en todo lo capturado).
-- [ ] Host público sin `allow_remote`, `http` remoto, IMDS (`169.254.169.254`), enlace local y redirección se rechazan **antes** de conectar; un `HTTP(S)_PROXY` del entorno no se usa.
-- [ ] CA-25: un cuerpo multibyte justo por encima de 262.144 bytes no se envía; justo por debajo sí; una respuesta de más de **2 MiB** se corta y se descarta con motivo (validación kairos 2026-12-09, A6: `structuredContent` más el texto JSON con sangría, hasta 262.144 bytes cada uno y escapados dentro de JSON-RPC, pueden rozar 1 MiB; ajuste de spec pendiente).
-- [ ] CA-28 (plazos): con reloj inyectado, una escritura que tarda 35 s no es timeout; el plazo de escritura es 40 s y nunca ≥ 45 s; un timeout **tras enviar** se devuelve como `incierto`, no como fallo.
-- [ ] Cada resultado viene marcado como dato no confiable.
-- [ ] R-ADAPT: `mcp-client.py` no nombra a Kairos ni ninguna de sus herramientas; `test_nucleo_sin_backend_concreto.py` nace aquí con este fichero en su lista.
-- [ ] (P-04, spec aprobada de `docs/roadmap/2026-12-09-memoria-adaptadores/`) La capa HTTP de `mcp-client.py` (guardarraíl de host, topes de cuerpo y respuesta, plazos, sin redirecciones ni proxy del entorno) es una **función pública reutilizable** por adaptadores sin MCP (p. ej. un worker HTTP local o un bridge HTTP), documentada en su docstring; la capa MCP se construye sobre ella. Un test la usa sin JSON-RPC y comprueba que rechaza host público, redirección y respuesta sobre el tope igual que la capa MCP.
+- [x] CA-03: todas las peticiones van a `<base>/mcp/` con barra final y las tres cabeceras; ninguna lleva `Origin`; no exige `Mcp-Session-Id`; `MCP-Protocol-Version` es la negociada o no va; no sigue redirecciones; el valor de la clave no aparece en ninguna salida, excepción ni log (búsqueda literal en todo lo capturado).
+- [x] Host público sin `allow_remote`, `http` remoto, IMDS (`169.254.169.254`), enlace local y redirección se rechazan **antes** de conectar; un `HTTP(S)_PROXY` del entorno no se usa.
+- [x] CA-25: un cuerpo multibyte justo por encima de 262.144 bytes no se envía; justo por debajo sí; una respuesta de más de **2 MiB** se corta y se descarta con motivo (validación kairos 2026-12-09, A6: `structuredContent` más el texto JSON con sangría, hasta 262.144 bytes cada uno y escapados dentro de JSON-RPC, pueden rozar 1 MiB; ajuste de spec pendiente).
+- [x] CA-28 (plazos): con reloj inyectado, una escritura que tarda 35 s no es timeout; el plazo de escritura es 40 s y nunca ≥ 45 s; un timeout **tras enviar** se devuelve como `incierto`, no como fallo.
+- [x] Cada resultado viene marcado como dato no confiable.
+- [x] R-ADAPT: `mcp-client.py` no nombra a Kairos ni ninguna de sus herramientas; `test_nucleo_sin_backend_concreto.py` nace aquí con este fichero en su lista.
+- [x] (P-04, spec aprobada de `docs/roadmap/2026-12-09-memoria-adaptadores/`) La capa HTTP de `mcp-client.py` (guardarraíl de host, topes de cuerpo y respuesta, plazos, sin redirecciones ni proxy del entorno) es una **función pública reutilizable** por adaptadores sin MCP (p. ej. un worker HTTP local o un bridge HTTP), documentada en su docstring; la capa MCP se construye sobre ella. Un test la usa sin JSON-RPC y comprueba que rechaza host público, redirección y respuesta sobre el tope igual que la capa MCP.
 
 **Subtareas**
 - [x] RED: cabeceras y destino exacto contra el falso
 - [x] RED: batería de evasiones del guardarraíl (IPv6 mapeada, decimal, `localhost.` con punto, mayúsculas, usuario en la URL)
-- [ ] GREEN: transporte con `urllib` sin `ProxyHandler` ni redirecciones
-- [ ] Topes y plazos con reloj inyectable
+- [x] GREEN: transporte con `urllib` sin `ProxyHandler` ni redirecciones
+- [x] Topes y plazos con reloj inyectable
 
 **Notas**: ubicación decidida en el diseño (junto a `outbox.py` y `redact.py`). La guarda de host se escribe como **lista blanca** desde el primer commit (lección de `plugin-audit-2` T-06: las listas negras se cerraron forma a forma en 20 intentos). Patrón de módulo compartido cargable por ruta: `agent-kits/shared/outbox.py:476`.
 
@@ -357,7 +357,17 @@ RED: `agent-kits/shared/test_mcp_client.py` falló con 25 `AssertionError`. El f
 
 RED: `agent-kits/shared/test_mcp_client_http.py` (P-04) falló con 13 `AssertionError`. El endpoint HTTP plano no recibió peticiones y el esqueleto no devolvió los motivos de rechazo. Pytest devolvió `13 failed in 0.77s` (exit 1) · 2026-12-09.
 
-En RED también pasaron las 91 pruebas de `tests/test_hook_network_egress.py`. La ventana de `usage-meter` está abierta desde RED y se cierra en GREEN.
+En RED también pasaron las 91 pruebas de `tests/test_hook_network_egress.py`.
+
+**Evidencia GREEN (2026-12-09)**
+
+- `python -m pytest -q agent-kits/shared/test_mcp_client.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → `26 passed in 1.47s` (exit 0).
+- `python -m pytest -q tests/test_hook_network_egress.py` → `91 passed in 53.54s` (exit 0).
+- `python -m pytest -q agent-kits/shared/test_mcp_client_http.py` → `13 passed in 0.98s` (exit 0).
+- `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fake_server.py` → `26 passed in 3.53s` (exit 0). Una sonda HTTPS local verificó el certificado por nombre, la cabecera `Host`, una única resolución DNS y el plazo de resolución.
+- `python scripts/lint_plugin.py` → `lint_plugin: 10 agentes · 0 errores · 16 avisos` (los avisos previos).
+- `scope-check.py` contra el RED `86dcaeb` confirmó el alcance de GREEN. Contra `1436aaa` señaló 33 archivos y cuatro criterios modificados antes de GREEN.
+- `usage-meter` cerró y persistió la ventana `win-7b011ffc96964e19a69c09d5e9d4cd01`. Registró 16 min de reloj y 0,10 h IA atribuidas a la sesión que abrió el RED. El relevo dejó el uso de GREEN sin atribución.
 
 ### T-05 — Clasificación de errores: HTTP por código, herramienta por regex anclada
 

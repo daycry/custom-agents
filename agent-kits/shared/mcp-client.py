@@ -1,20 +1,361 @@
-"""Generic MCP client over HTTP."""
+"""Generic MCP client for HTTP endpoints that return JSON-RPC as JSON."""
+
+import http.client
+import io
+import ipaddress
+import json
+import re
+import socket
+import urllib.request
+from concurrent.futures import Future
+from itertools import count
+from threading import BoundedSemaphore, Thread
+from time import monotonic
+from urllib.error import URLError
+from urllib.parse import urlsplit
+
+
+_REQUEST_LIMIT = 262_144
+_RESPONSE_LIMIT = 2 * 1024 * 1024
+_LOCAL_NETWORKS = tuple(map(ipaddress.ip_network, (
+    "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7",
+)))
+_IPV6_METADATA = ipaddress.ip_address("fd00:ec2::254")
+_AUTHORITY = re.compile(r"(?:[a-zA-Z0-9.-]+|\[[a-fA-F0-9:.]+\])(?::[0-9]{1,5})?")
+_DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+_LEGACY_IP_LABEL = re.compile(r"(?:[0-9]+|0x[0-9a-f]*)")
+_HTTP_TOKEN = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+_REDIRECT_CODES = {300, 301, 302, 303, 305, 307, 308}
+_PROTOCOL_VERSION = "2025-03-26"
+_DNS_SLOTS = BoundedSemaphore(4)
+
+
+def _url_parts(url):
+    if not isinstance(url, str) or re.search(r"[^!-~]|[\\#]", url):
+        raise ValueError
+    parts = urlsplit(url)
+    if parts.scheme not in {"http", "https"} or not _AUTHORITY.fullmatch(parts.netloc):
+        raise ValueError
+    if parts.port == 0:
+        raise ValueError
+    return parts
+
+
+def _address_allowed(address, *, remote):
+    if address.is_link_local or address == _IPV6_METADATA:
+        return False
+    if isinstance(address, ipaddress.IPv6Address) and (
+        address.ipv4_mapped is not None or address.sixtofour is not None or address.teredo is not None
+    ):
+        return False
+    return any(address in network for network in _LOCAL_NETWORKS) or (
+        remote and address.is_global and not address.is_multicast and not address.is_reserved
+    )
+
+
+def _resolve_name(host, port, deadline):
+    # getaddrinfo has no timeout. Reserve a bounded number of workers because a
+    # timed-out caller cannot interrupt an in-flight system lookup.
+    if not _DNS_SLOTS.acquire(timeout=deadline.remaining()):
+        raise TimeoutError
+    result = Future()
+
+    def lookup():
+        try:
+            result.set_result(socket.getaddrinfo(host, port, type=socket.SOCK_STREAM))
+        except Exception as error:
+            result.set_exception(error)
+        finally:
+            _DNS_SLOTS.release()
+
+    try:
+        Thread(target=lookup, daemon=True).start()
+    except RuntimeError:
+        _DNS_SLOTS.release()
+        raise OSError from None
+    return result.result(timeout=deadline.remaining())
+
+
+def _resolve(parts, allow_remote, deadline):
+    host = parts.hostname
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    remote = allow_remote is True and parts.scheme == "https"
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        labels = host.split(".")
+        # Reject alternate numeric IP spellings before passing names to the resolver.
+        if (len(host) > 253 or not all(_DNS_LABEL.fullmatch(label) for label in labels)
+                or _LEGACY_IP_LABEL.fullmatch(labels[-1])):
+            raise
+    else:
+        if not _address_allowed(address, remote=remote):
+            raise ValueError
+        if address.version == 4:
+            return [(socket.AF_INET, socket.SOCK_STREAM, 0, "", (str(address), port))]
+        return [(socket.AF_INET6, socket.SOCK_STREAM, 0, "", (str(address), port, 0, 0))]
+
+    addresses = _resolve_name(host, port, deadline)
+    if not addresses:
+        raise ValueError
+    for _, _, _, _, sockaddr in addresses:
+        address = ipaddress.ip_address(sockaddr[0])
+        if not _address_allowed(address, remote=remote) or (host == "localhost" and not address.is_loopback):
+            raise ValueError
+    # Connect to these checked socket addresses directly. Keep the URL hostname for Host and TLS.
+    return addresses
+
+
+class _Deadline:
+    def __init__(self, clock, write):
+        self.clock = clock
+        self.end = clock() + (40 if write else 5)
+        self.send_started = False
+
+    def remaining(self):
+        remaining = self.end - self.clock()
+        if remaining <= 0:
+            raise TimeoutError
+        return remaining
+
+
+class _DeadlineReader(io.RawIOBase):
+    """Reapply the remaining budget before each socket read, including response headers."""
+
+    def __init__(self, sock, deadline):
+        super().__init__()
+        self.sock = sock
+        self.stream = sock.makefile("rb", buffering=0)
+        self.deadline = deadline
+
+    def makefile(self, mode):
+        return io.BufferedReader(self)
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        self.sock.settimeout(self.deadline.remaining())
+        return self.stream.readinto(buffer)
+
+    def close(self):
+        self.stream.close()
+        super().close()
+
+
+class _BoundedHTTPHandler(urllib.request.AbstractHTTPHandler):
+    http_request = https_request = urllib.request.AbstractHTTPHandler.do_request_
+
+    def __init__(self, addresses, deadline):
+        super().__init__()
+        self.addresses = addresses
+        self.deadline = deadline
+
+    def _connect(self, *_):
+        last_error = None
+        for family, kind, protocol, _, address in self.addresses:
+            remaining = self.deadline.remaining()
+            sock = socket.socket(family, kind, protocol)
+            try:
+                sock.settimeout(remaining)
+                sock.connect(address)
+                sock.settimeout(self.deadline.remaining())
+                return sock
+            except OSError as error:
+                sock.close()
+                last_error = error
+        self.deadline.remaining()
+        raise last_error
+
+    def _open(self, connection_type, request):
+        deadline = self.deadline
+
+        class Connection(connection_type):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self._create_connection = connect
+
+            def send(self, data):
+                if self.sock is None:
+                    self.connect()
+                self.sock.settimeout(deadline.remaining())
+                # sendall can fail after transmitting part of the request.
+                deadline.send_started = True
+                super().send(data)
+
+            def response_class(self, sock, *args, **kwargs):
+                return http.client.HTTPResponse(_DeadlineReader(sock, deadline), *args, **kwargs)
+
+        connect = self._connect
+        return self.do_open(Connection, request)
+
+    def http_open(self, request):
+        return self._open(http.client.HTTPConnection, request)
+
+    def https_open(self, request):
+        return self._open(http.client.HTTPSConnection, request)
+
+
+def _failure(error, status="fallo", http_status=None):
+    result = {"error": error, "status": status}
+    if http_status is not None:
+        result["http_status"] = http_status
+    return result
+
+
+def _request_headers(headers):
+    safe = {}
+    for name, value in (headers or {}).items():
+        if (not _HTTP_TOKEN.fullmatch(name) or not re.fullmatch(r"[\t\x20-\x7e\x80-\xff]*", value)
+                or name.lower() in {"host", "content-length", "transfer-encoding", "proxy-authorization"}):
+            raise ValueError
+        safe[name] = value
+    return safe
 
 
 def http_request(url, *, method, body=None, headers=None, allow_remote=False, write=False, clock=None):
-    """Make a bounded HTTP request for MCP and direct HTTP callers."""
-    pass
+    """Send one HTTP request and return its integer status, headers and raw body bytes.
+
+    Pass serialized bytes (at most 262,144), an optional header mapping and a
+    monotonic clock in seconds. Use write=True for a 40 s budget instead of 5 s.
+    Only loopback and private addresses are allowed by default. Remote addresses
+    require allow_remote=True and HTTPS. Redirects and environment proxies are
+    disabled. A rejected request or unreadable response returns an error code
+    without a body. The response byte limit is 2 MiB.
+    """
+    deadline = _Deadline(monotonic if clock is None else clock, write)
+    if body is not None and not isinstance(body, bytes):
+        return _failure("invalid_request", "permanente")
+    if body is not None and len(body) > _REQUEST_LIMIT:
+        return _failure("request_too_large", "permanente")
+    try:
+        if not _HTTP_TOKEN.fullmatch(method):
+            raise ValueError
+        headers = _request_headers(headers)
+    except (AttributeError, TypeError, ValueError):
+        return _failure("invalid_request", "permanente")
+
+    try:
+        addresses = _resolve(_url_parts(url), allow_remote, deadline)
+    except TimeoutError:
+        return _failure("timeout")
+    except (ValueError, socket.gaierror):
+        return _failure("destination_rejected")
+    except OSError:
+        return _failure("transport_error")
+
+    # Install only the HTTP(S) transport. No proxy or redirect handlers are registered.
+    opener = urllib.request.OpenerDirector()
+    opener.add_handler(_BoundedHTTPHandler(addresses, deadline))
+    request = urllib.request.Request(url, data=body, headers=headers, method=method)
+    try:
+        with opener.open(request, timeout=deadline.remaining()) as response:
+            deadline.remaining()
+            if response.status in _REDIRECT_CODES:
+                return _failure("redirect", http_status=response.status)
+            if response.length is not None and response.length > _RESPONSE_LIMIT:
+                return _failure("response_too_large", http_status=response.status)
+            data = response.read(_RESPONSE_LIMIT + 1)
+            deadline.remaining()
+            if len(data) > _RESPONSE_LIMIT:
+                return _failure("response_too_large", http_status=response.status)
+            if response.length:
+                return _failure("invalid_response", http_status=response.status)
+            return {"status": response.status, "headers": response.headers, "body": data}
+    except (OSError, http.client.HTTPException, ValueError) as error:
+        cause = error.reason if isinstance(error, URLError) else error
+        if isinstance(cause, TimeoutError):
+            return _failure("timeout", "incierto" if write and deadline.send_started else "fallo")
+        return _failure("transport_error")
+
+
+def _without_bearer(value, bearer):
+    if isinstance(value, dict):
+        return {key.replace(bearer, "[redacted]"): _without_bearer(item, bearer) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_without_bearer(item, bearer) for item in value]
+    return value.replace(bearer, "[redacted]") if isinstance(value, str) else value
 
 
 class McpClient:
     def __init__(self, base_url, *, bearer, allow_remote=False, clock=None):
-        pass
+        try:
+            parts = _url_parts(base_url)
+            if "?" in base_url:
+                raise ValueError
+            self._url = parts._replace(path=parts.path.rstrip("/") + "/mcp/").geturl()
+        except ValueError:
+            self._url = None
+        self._bearer = bearer
+        self._allow_remote = allow_remote
+        self._clock = clock
+        self._ids = count(1)
+        self._version = None
 
     def initialize(self):
-        pass
+        self._version = None
+        outcome = self._rpc("initialize", {
+            "protocolVersion": _PROTOCOL_VERSION,
+            "capabilities": {},
+            "clientInfo": {"name": "custom-agents", "version": "1.0"},
+        })
+        if "error" in outcome:
+            return outcome
+        version = outcome["result"].get("protocolVersion")
+        if isinstance(version, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", version):
+            self._version = version
+        notification = self._rpc("notifications/initialized", notification=True)
+        return notification if "error" in notification else outcome
 
     def list_tools(self):
-        pass
+        return self._rpc("tools/list")
 
     def call_tool(self, name, arguments, *, write=False):
-        pass
+        return self._rpc("tools/call", {"name": name, "arguments": arguments}, write=write)
+
+    def _rpc(self, method, params=None, *, write=False, notification=False):
+        if not self._url:
+            return {"untrusted": True, **_failure("destination_rejected")}
+        message = {"jsonrpc": "2.0", "method": method}
+        if not notification:
+            message["id"] = next(self._ids)
+        if params is not None:
+            message["params"] = params
+        try:
+            body = json.dumps(message, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        except (TypeError, ValueError, RecursionError):
+            return {"untrusted": True, **_failure("invalid_request", "permanente")}
+
+        headers = {
+            "Authorization": f"Bearer {self._bearer}",
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream",
+        }
+        if self._version is not None:
+            headers["MCP-Protocol-Version"] = self._version
+        response = http_request(
+            self._url, method="POST", body=body, headers=headers,
+            allow_remote=self._allow_remote, write=write, clock=self._clock,
+        )
+        if "error" in response:
+            return {"untrusted": True, **response}
+        status = response["status"]
+        if not 200 <= status < 300:
+            return {"untrusted": True, **_failure("http_error", http_status=status)}
+        if notification and not response["body"]:
+            return {"untrusted": True, "http_status": status}
+        try:
+            payload = json.loads(response["body"])
+            if (not isinstance(payload, dict) or payload.get("jsonrpc") != "2.0"
+                    or type(payload.get("id")) is not int or payload["id"] != message.get("id")):
+                raise ValueError
+            if "error" in payload:
+                return {"untrusted": True, **_failure("rpc_error", http_status=status)}
+            result = payload.get("result")
+            if not isinstance(result, dict):
+                raise ValueError
+            if self._bearer:
+                result = _without_bearer(result, self._bearer)
+        except (ValueError, RecursionError):
+            return {"untrusted": True, **_failure("invalid_response", http_status=status)}
+        return {"result": result, "untrusted": True, "http_status": status}
