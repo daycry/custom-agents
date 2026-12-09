@@ -4,7 +4,7 @@ descripcion: La consola local (/plugin-catalog --serve) dice qué significa cada
 estado: aprobada          # borrador | aprobada | implementada | obsoleta
 creado: 2026-12-09
 actualizado: 2026-12-09
-evaluacion: pendiente
+evaluacion: docs/roadmap/2026-12-09-consola-ux/evaluation.md
 design: n/a
 plan: pendiente           # plan conjunto con memoria-visible
 relacionada: docs/roadmap/2026-12-09-memoria-visible/   # E1, E2 y E5 (vista Memoria y bloque de arranque); no se duplican aquí
@@ -25,7 +25,7 @@ generacion:
 
 # Consola UX: que cada vista diga qué significa y qué hacer después
 
-> **Evaluación:** pendiente
+> **Evaluación:** [`evaluation.md`](evaluation.md) (`en-revision`; go condicionado; 44,7 h IA con margen, ≈ 866 € de ciclo agéntico; sin solapes con `memoria-visible`)
 > **Plan de implementación:** pendiente. Se hará **de forma conjunta** con [`memoria-visible`](../2026-12-09-memoria-visible/spec.md) (ver «Dependencias con memoria-visible»).
 > **Iniciativa hermana:** [`memoria-visible`](../2026-12-09-memoria-visible/spec.md) recoge todo lo de la vista **Memoria** (E1 frescura y procedencia, E2 detalle curado) y la procedencia del bloque de arranque (E5). Esta spec recoge **el resto** de la consola. Ninguna mejora de aquí toca la función `memory()` de la consola ni `knowledge-view.py`.
 

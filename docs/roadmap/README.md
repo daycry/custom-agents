@@ -6,7 +6,7 @@ Estados: borrador · en-progreso · en-revision · completado · cancelado (spec
 
 | Fecha | Iniciativa | Tiempo | Coste | Artefactos |
 |-------|-----------|--------|-------|-----------|
-| 2026-12-09 | consola-ux — Consola UX: que cada vista diga qué significa y qué hacer después · estado: solo spec | No estimado | No medido | [spec](2026-12-09-consola-ux/spec.md) |
+| 2026-12-09 | consola-ux — Consola UX: que cada vista diga qué significa y qué hacer después · estado: evaluada | No estimado | No medido | [spec](2026-12-09-consola-ux/spec.md) · [eval](2026-12-09-consola-ux/evaluation.md) |
 | 2026-12-09 | memoria-visible — Memoria visible: frescura, procedencia y contexto por fichero · estado: evaluada | No estimado | No medido | [spec](2026-12-09-memoria-visible/spec.md) · [eval](2026-12-09-memoria-visible/evaluation.md) |
 | 2026-12-09 | memoria-adaptadores — claude-mem y Kwipu como memorias externas opcionales · estado: evaluada | No estimado | No medido | [spec](2026-12-09-memoria-adaptadores/spec.md) · [eval](2026-12-09-memoria-adaptadores/evaluation.md) |
 | 2026-12-09 | difusion-v4 — difusion-v4 (vía rápida) · estado: en curso | No estimado | No medido | [tasks](2026-12-09-difusion-v4/tasks.md) |
