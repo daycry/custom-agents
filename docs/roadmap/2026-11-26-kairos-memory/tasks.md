@@ -38,7 +38,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Redacción por destino | 2 | 2 | 100.0% | 0 / 16,8h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
 | Fase 2 — Cliente MCP genérico y servidor falso | 3 | 3 | 100.0% | 0 / 30,0h | 0 / 10,2h | 0 / 2,55h | 0 / 7,31M |
-| Fase 3 — Adaptador kairos: salud y lectura | 0 | 4 | 0% | 0 / 22,8h | 0 / 8,28h | 0 / 2,07h | 0 / 5,94M |
+| Fase 3 — Adaptador kairos: salud y lectura | 0 | 5 | 0% | 0 / 22,8h | 0 / 8,78h | 0 / 2,07h | 0 / 5,94M |
 | Fase 4 — /setup y /doctor | 0 | 2 | 0% | 0 / 15,0h | 0 / 6,24h | 0 / 1,56h | 0 / 4,47M |
 | Fase 5 — Motor de entrega reutilizable | 0 | 2 | 0% | 0 / 9,0h | 0 / 5,04h | 0 / 1,26h | 0 / 3,61M |
 | Fase 6 — Publicación documental | 0 | 3 | 0% | 0 / 27,6h | 0 / 12,12h | 0 / 3,03h | 0 / 8,69M |
