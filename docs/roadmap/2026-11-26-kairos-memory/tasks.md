@@ -513,7 +513,7 @@ RED: `agent-kits/shared/test_redact_para.py::test_oraculo_presupuesto_de_reescan
 - **Previsión IA**: 1,82M in / 158k out tok · 16 €
 - **Dependencias**: T-05
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/backends/kairos_assets/errores.json`, `skills/knowledge-services/scripts/test_kairos_salud.py`
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/backends/kairos_assets/errores.json`, `skills/knowledge-services/scripts/test_kairos_salud.py`, `agent-kits/shared/mcp-client.py` y `agent-kits/shared/test_mcp_client_errores.py` (deuda m5 de la revisión de la Fase 2, intento 2: un `gaierror` temporal, EAI_AGAIN, debe salir `transitorio`; y nota de la Lente C: `_without_bearer` también redacta las formas escapadas de la clave: JSON, URL y base64)
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_salud.py` → verde (los cuatro escenarios de CA-21 y la tabla completa de errores)
@@ -527,6 +527,7 @@ RED: `agent-kits/shared/test_redact_para.py::test_oraculo_presupuesto_de_reescan
 - [ ] Con configuración inválida, `health` devuelve `error` sin abrir red.
 - [ ] (validación kairos 2026-12-09, A7) `errores.json` incluye una regla `permanente` con `(?s)` para `Error executing tool <x>: <n> validation error for <x>Arguments\n…` (UUID mal formado, `tools.py:192-193`) y la forma con prefijo `Error executing tool <x>: Unknown tool: <x>` (`tools.py:183-184`); un test cubre ambas.
 - [ ] (validación kairos 2026-12-09, A3) Las reglas de 429 de `errores.json` exigen el sufijo `[code=… retry_after=N]`; `too_many_streams` se documenta como inalcanzable por MCP (ninguna herramienta abre flujos), con la regla presente por defensa.
+- [ ] (deuda m5 de la Fase 2) Un fallo de DNS temporal (`socket.gaierror` con EAI_AGAIN) se clasifica `transitorio` y uno definitivo (EAI_NONAME) sigue `fallo`. La clave Bearer no aparece en los errores ni en su forma literal ni escapada (JSON, URL o base64).
 
 **Subtareas**
 - [ ] RED: carga por `type` y los cuatro escenarios de CA-21
