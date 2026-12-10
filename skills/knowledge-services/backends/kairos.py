@@ -1324,6 +1324,10 @@ def apply(ops, cfg):
             "entrega": _drenar_documental(cola, cfg)}
 
 
+def capturar(episodios, cfg):
+    pass
+
+
 def _encolar_publicaciones(ops, raiz, cola):
     motor = _motor_entrega()
     versiones = _directorio_versiones(cola)

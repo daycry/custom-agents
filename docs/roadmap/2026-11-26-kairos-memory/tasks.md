@@ -1469,7 +1469,7 @@ RED: `agent-kits/shared/test_ledger_write_hitos.py` falló con AssertionError: �
 
 - **Descripción**: construir los eventos episódicos en `kairos.py` (vía la función opcional nueva `capturar(episodios, cfg)`): un `remember` por sesión del journal (`event_type: summary`, `generate: false`, `validation_status: observed`, `session-summary.v1`) y uno por hito (tarea cerrada `note`+`change`; veredicto o decisión `note`+`decision`; retro `learning`+`discovery`) con `item_id` y `event_id` UUIDv5 que incluyen `project_id` y la ocurrencia, `version: 1`. Redacción (T-02) y validación local (T-17) antes de encolar.
 - **Changelog**: Los resúmenes de sesión y los hitos del ledger se convierten en eventos validados y redactados, con una identidad estable por ocurrencia.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 8,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,48h · real —
 - **Supervisión**: est. 0,87h (≈25 % IA) · real —
@@ -1489,10 +1489,16 @@ RED: `agent-kits/shared/test_ledger_write_hitos.py` falló con AssertionError: �
 - [ ] (validación kairos 2026-12-09, A9) Una sesión reanudada (mismo `session_id`, otro resumen) no reutiliza `event_id` ni `item_id`: la identidad del resumen es por entrada `SessionEnd` del journal (UUIDv5 con `project_id`, `session_id` y el identificador de la entrada), siempre con `version: 1`. Test: dos entradas del mismo `session_id` dan dos eventos sin `Conflicting event or version` en el falso. Ajuste de spec pendiente: CA-12 dice «un único `remember` por sesión».
 
 **Subtareas**
-- [ ] RED: ledger de fixture con reapertura, veredicto y retro
+- [x] RED: ledger de fixture con reapertura, veredicto y retro
 - [ ] GREEN: construcción de eventos, identidad, redacción y validación
 
 **Notas**: decisiones de identidad en el diseño («Identidad de eventos» y «Fuente de los hitos»). (sesión kairos, 2026-12-10, fase 9) Las claves de `payload.structured` con forma de secreto dan 422 `sensitive_source_requires_review` (ver T-27). Si algún envío usa `fields` de trabajos (`work-state`, `team-work`), ningún par puede llevar un secreto (`{"password": "<secreto>"}`, `{"key": "<alta entropía>"}`): el servidor lo rechaza con 422 `invalid_agent_input`; la validación local de T-17 debe rechazarlo antes de encolar. La tabla de rutas que guardan texto está en `docs/operations.md` del repo de kairos. `capturar` es función OPCIONAL nueva del contrato: se documenta en `backends/README.md` en T-22.
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_episodios.py` falló con AssertionError en los 92 casos nuevos. La cola episódica está vacía y falta el fallo permanente para las entradas inválidas (por ejemplo, `/payload/structured/facts/0/evidence_quote`). Salida de la Verificación: `92 failed, 55 passed in 12.94s` (exit 1) · 2026-12-10.
+
+- Los fixtures pasan episodios sintéticos a `capturar`. El journal identifica cada cierre de sesión con `id_entrada` y la comparación de UUIDv5 usa dos procesos. La recopilación de las fuentes queda en T-20.
+- Medición RED omitida. `usage-meter` obtiene los tokens de las transcripciones reales, excluidas de esta pasada.
 
 ### T-20 — `episodic-sync.py`: captura, `event_status`, conciliación y prueba real episódica
 
