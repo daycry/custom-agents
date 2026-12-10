@@ -469,6 +469,75 @@ def test_fix3_fase6_redacta_bloques_yaml_con_prefijos_generados(oraculo_yaml_fix
     assert not fallos, f"{len(fallos)} de 240 bloques fallaron: {fallos[:5]}"
 
 
+_SECRETO_YAML_FIX5 = "Zx8K2pQ9vL3mN7rT5wY1aB"
+
+
+def test_fix5_fase6_redacta_bloques_yaml_con_finales_de_linea(oraculo_yaml_fix4):
+    plantillas = (
+        "credentials\r: &a |\r\r  %s\rnext: 1\r",
+        "\x1b[1mmy.key : |\r  x\r    %s\rnext: 1\r",
+        "password: |\n\r  %s\n\rnext: 1\n\r",
+    )
+    fallos = []
+    for plantilla in plantillas:
+        salida = redact.redactar_para(plantilla % _SECRETO_YAML_FIX5, MARCA)
+        visible = _SECRETO_YAML_FIX5 in salida
+        detectado = oraculo_yaml_fix4(salida)
+        if visible or detectado:
+            fallos.append((plantilla, visible, detectado, salida))
+
+    assert not fallos, repr(fallos)
+
+
+def _bloques_yaml_fix5(azar, finales, muestras):
+    # Ejes de las sondas fz1 y fz1c. Cada muestra coloca el testigo bajo una clave sensible.
+    claves = (
+        "password", "DB_PASSWORD", "dbPassword", "api_key", "apiKey", "STRIPE_KEY", "key",
+        "sig", "hmac", "pat", "auth", "credential", "credentials", "token", "my.key", "my-key",
+        "signature", "Authorization", "cookie", "dsn", "pgpassword", "client_secret",
+        "private_key", "my_pass", r"\u0070assword", "'password'", '"password"', "`key`", r'\"token\"',
+    )
+    prefijos = ("", "  ", "- ", "  - ", "> ", ">> ", "\t", "-\t", "1. ", "# ", "| ", "x ",
+                "a: b ", "? ", "  ? ", "%20", "\n", "\x1b[1m", "&a ", "!!str ")
+    separadores = (": ", ":", " : ", ":\t", ":\n", ":\n  ", "\n: ", "\n\n: ")
+    indicadores = ("|", ">", "|-", ">+", "|2", "|+2", "| # c", "&a |", "!!binary |", "!x &y |", "&a\t|", "|\t")
+    secreto = _SECRETO_YAML_FIX5
+    for _ in range(muestras):
+        clave, prefijo, separador, indicador = map(azar.choice, (claves, prefijos, separadores, indicadores))
+        sangria = " " * (len(prefijo) - len(prefijo.lstrip(" ")) + 2)
+        cuerpo = azar.choice((
+            f"{sangria}{secreto}", f"\n{sangria}{secreto}", f"{sangria}x\n{sangria}  {secreto}",
+            f"{' ' * (len(prefijo) + 2)}{secreto}", f"{sangria}\t{secreto}",
+            f"{sangria}safe words here\n{sangria}{secreto}",
+        ))
+        lineas = f"{prefijo}{clave}{separador}{indicador}\n{cuerpo}\nnext: 1".split("\n")
+        yield "".join(linea + azar.choice(finales) for linea in lineas)
+
+
+def test_fix5_fase6_redacta_corpus_yaml_de_finales_de_linea(oraculo_yaml_fix4):
+    finales = ("\r", "\n", "\r\n", "\n\r")
+    perfiles = [(final,) for final in finales] + [finales]
+    fallos = []
+    total = 0
+    for semilla in (20261210, 4417):
+        azar = random.Random(semilla)
+        for perfil in perfiles:
+            for texto in _bloques_yaml_fix5(azar, perfil, 384):
+                total += 1
+                salida = redact.redactar_para(texto, MARCA)
+                visible = _SECRETO_YAML_FIX5 in salida
+                detectado = oraculo_yaml_fix4(salida)
+                if visible or detectado:
+                    fallos.append((semilla, perfil, visible, detectado, texto, salida))
+
+    visibles = sum(fallo[2] for fallo in fallos)
+    detectados = sum(fallo[3] for fallo in fallos)
+    assert (visibles, detectados) == (0, 0), (
+        f"{total} muestras, {visibles} con K visible, {detectados} detectadas por el oráculo. "
+        f"Primeros fallos (semilla, perfil, K visible, oráculo, entrada, salida): {fallos[:5]!r}"
+    )
+
+
 # ---- T-02: estructuras y «redactar → serializar una vez → hashear» ------------------------------
 _s_estructura_sensible = oraculo_detecta  # `has_sensitive` recorre valores, nombres de clave y listas
 

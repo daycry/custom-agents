@@ -703,6 +703,82 @@ def test_fix4_fase6_check_expulsa_solo_lo_que_no_cabe_y_avisa(adapter, projectio
     assert (len(reads), cache_warning) == (1, True), (reads, warning)
 
 
+def test_fix5_fase6_check_poda_aprobados_y_recibos_borrados(adapter, projection, monkeypatch):
+    server, cfg, model = projection
+    root = poblar_proyeccion(cfg, model, 1)
+    cache_path = adapter._cola_documental(root.resolve(), cfg) / ".versiones" / ".check-v1.json"
+    receipt_dir = root / adapter._RECIBOS
+    byte_limit = 13 * 1024
+    monkeypatch.setattr(adapter, "_MAX_CACHE_DOCUMENTAL", byte_limit)
+
+    def add_approvals(batch):
+        paths = set()
+        for number in range(3):
+            local_id = f"entrada-{batch}-{number}"
+            relative, _ = approved_entry(root, local_id=local_id, content=CONTENT + " " * (3 * 1024))
+            paths.add(relative)
+            model.seed(manifest_item(local_id, source_hash=sha256(CONTENT.strip().encode()).hexdigest()))
+        return paths
+
+    def verify_cache():
+        report = adapter.verify(cfg)
+        assert report["estado"] == "ok", report
+        assert cache_path.is_file()
+        return json.loads(cache_path.read_bytes())
+
+    deleted = add_approvals("retirada")
+    before = verify_cache()
+    assert 3 * byte_limit // 4 < cache_path.stat().st_size <= byte_limit
+    assert deleted < before["aprobados"].keys()
+    deleted_receipts = {receipt for receipt in receipt_dir.glob("*.json")
+                        if json.loads(receipt.read_bytes())["target"] in deleted}
+    assert {receipt.stem for receipt in deleted_receipts} < before["recibos"].keys()
+    assert len(deleted_receipts) == len(deleted)
+    for relative in deleted:
+        (root / relative).unlink()
+        del model.items[manifest_item(Path(relative).stem)["document_id"]]
+    for receipt in deleted_receipts:
+        receipt.unlink()
+    added = add_approvals("nueva")
+
+    after = verify_cache()
+
+    assert_no_writes(tool_calls(server))
+    expected_approvals = (before["aprobados"].keys() - deleted) | added
+    expected_receipts = {receipt.stem for receipt in receipt_dir.glob("*.json")}
+    differences = {
+        "aprobados": after["aprobados"].keys() ^ expected_approvals,
+        "recibos": after["recibos"].keys() ^ expected_receipts,
+    }
+    assert differences == {"aprobados": set(), "recibos": set()}
+
+
+def test_fix5_fase6_cache_documental_conserva_los_recibos_mas_recientes(adapter):
+    limit = adapter._MAX_RECIBOS
+    # La antigüedad sigue el orden de inserción y las claves nuevas cruzan el cero.
+    total = limit + 5
+    operations = [f"{(index + 3) % total:064x}" for index in range(total)]
+    receipts = dict.fromkeys(operations, ["firma", ["aprobado.md", "0" * 64]])
+
+    raw, evicted = adapter._serializar_cache_documental({"recibos": receipts}, "revision")
+
+    kept = json.loads(raw)["recibos"].keys()
+    newest = set(operations[-limit:])
+    assert (evicted, len(kept), kept - newest, newest - kept) == (5, limit, set(), set())
+
+
+def test_fix5_fase6_cache_documental_conserva_los_aprobados_mas_recientes_por_bytes(adapter, monkeypatch):
+    byte_limit = 3500
+    monkeypatch.setattr(adapter, "_MAX_CACHE_DOCUMENTAL", byte_limit)
+    paths = [f"aprobado-{index}.md" for index in (3, 0, 4, 1, 2)]
+    approved = dict.fromkeys(paths, ["firma", "0" * 64, "x" * 1024])
+
+    raw, evicted = adapter._serializar_cache_documental({"aprobados": approved}, "revision")
+
+    assert len(raw) <= byte_limit
+    assert (evicted, json.loads(raw)["aprobados"].keys()) == (2, set(paths[-3:]))
+
+
 @pytest.mark.skipif(os.name != "nt", reason="La firma sin sello de cambio es específica de Windows")
 def test_fix4_fase6_check_lee_texto_nuevo_en_windows_sin_sello(adapter, projection, sync, capsys, monkeypatch):
     server, cfg, model = projection

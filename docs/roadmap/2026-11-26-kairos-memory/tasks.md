@@ -1135,6 +1135,9 @@ RED: `agent-kits/shared/test_redact_para.py (fix4_fase6 y test_fix3_fase6_redact
 - `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → `71 passed in 45.65s` (exit 0).
 - `usage-meter close --runtime codex` persistió 0,16 h IA y 24 min de reloj, con cobertura completa. La ventana se solapa con la de T-16.
 
+
+RED: `agent-kits/shared/test_redact_para.py -k fix5_fase6` falló con 2 AssertionError en fix5 (J1, oráculo 4417ef8): 2 failed, 645 deselected in 5.70s (exit 1). Tres casos fijos con discrepancias y 3840 muestras en 3.37s, 1590 con K visible y 146 detectadas por el oráculo. Sin la copia externa: 2 failed, 645 deselected in 4.21s. Con el redactor temporal de d27df6f y el mismo oráculo: 2 passed, 645 deselected in 4.99s (exit 0), incluidos los tres casos fijos · 2026-12-10.
+
 ### T-15 — Envío y estado remoto documental: tabla de `document_status`, M2, M3 y entrega incierta
 
 - **Descripción**: `enviar` y `estado_remoto` documentales de `kairos.py` para el motor, con la clave de escritura en ambos. `estado_remoto` aplica la tabla completa de `document_status` del diseño (versión igual, anterior, con hueco, mayor; mismo u otro `source_sha256`; jobs; `deleted`; `Resource not found` con y sin acceso probado). Tras una escritura, `Memory service temporarily unavailable`, 502/504, timeout y conexión cortada son `incierto` (M3); `busy` y `took too long` son transitorios puros.
@@ -1313,6 +1316,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix4_
 - `python -m pytest -q skills/knowledge-services/scripts` → `462 passed, 1 skipped in 446.59s (0:07:26)` (exit 0).
 - `export-interop.py --check` → `84 ficheros al día` (exit 0). `lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` (exit 0, avisos previos). `scope-check.py --base HEAD` → 0 rutas fuera de alcance (exit 0). La base histórica `1436aaa` registra 36 rutas fuera de alcance y 5 criterios anteriores al fix4 (exit 1).
 - `usage-meter close --runtime codex` persistió 0,16 h IA y 25 min de reloj, con cobertura completa y atribución por sesión. La medición conjunta usa una sola ventana a efectos del total, porque las dos se solapan.
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix5_fase6` falló con 3 AssertionError en fix5 (J2): 3 failed, 36 deselected in 15.94s (exit 1). La siguiente pasada retuvo tres recibos borrados y expulsó un aprobado vivo. El tope de entradas retuvo los cinco recibos más viejos y expulsó los cinco más nuevos. El tope de bytes expulsó los dos aprobados más nuevos. `usage-meter` midió 0,06 h IA y 5 min de reloj para la pasada conjunta de T-14 y T-16, con cobertura completa · 2026-12-10.
 
 ## Fase 7 — Envío episódico (journal e hitos)
 
