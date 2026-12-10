@@ -1535,14 +1535,14 @@ RED: `skills/knowledge-services/scripts/test_kairos_episodios.py` falló con Ass
 
 - **Descripción**: script genérico `skills/knowledge-services/scripts/episodic-sync.py --backend <id> [--dry-run|--status]` que reúne episodios neutros (journal e hitos), consulta `capture_policy` con la clave de escritura y llama `capturar`. `kairos.py` aporta `enviar`/`estado_remoto` episódicos con la tabla de `event_status` del diseño sobre la cola episódica del motor. `kairos-it.py` gana `--fase episodica`.
 - **Changelog**: Nuevo envío del journal y de los hitos a la memoria externa, solo cuando la política de captura del proyecto lo permite.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 8,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,72h · real —
 - **Supervisión**: est. 0,93h (≈25 % IA) · real —
 - **Previsión IA**: 2,45M in / 213k out tok · 21 €
 - **Dependencias**: T-19, T-13
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_episodic_sync.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`
+- **Archivos**: `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/backends/_delivery.py`, `skills/knowledge-services/scripts/test_episodic_sync.py`, `skills/knowledge-services/scripts/test_delivery.py`, `skills/knowledge-services/scripts/test_delivery_acceso.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_episodic_sync.py tests/test_kairos_it_harness.py` → verde
@@ -1567,14 +1567,17 @@ RED: `skills/knowledge-services/scripts/test_kairos_episodios.py` falló con Ass
 - [ ] (validación kairos 2026-12-09, B3 y A10) `--fase episodica` exige `capture_mode` `summary`/`full` (si no, `FALLO requisito`), usa el nonce y no exige `complete` salvo con `KAIROS_IT_WORKER=1`.
 
 **Subtareas**
-- [ ] RED: CA-12 (tres ramas), CA-13, CA-14, CA-26 episódico, CA-11
+- [x] RED: CA-12 (tres ramas), CA-13, CA-14, CA-26 episódico, CA-11
 - [ ] GREEN: `episodic-sync.py` genérico
 - [ ] GREEN: `enviar`/`estado_remoto` episódicos en `kairos.py`
 - [ ] Ampliar el arnés de integración
 
-**Notas**: orden manual sin comando nuevo (diseño). Patrón de CLI de la skill: `skills/knowledge-services/scripts/knowledge-sync.py:361` (`--outbox-status`). Prueba real opcional: `testing/kairos-it-fase7.md`. Cierre de Fase 7: Lente C obligatoria.
+**Notas**: orden manual sin comando nuevo (diseño). Patrón de CLI de la skill: `skills/knowledge-services/scripts/knowledge-sync.py:361` (`--outbox-status`). Prueba real opcional: `testing/kairos-it-fase7.md`. Cierre de Fase 7: Lente C obligatoria. Se añaden `_delivery.py`, `test_delivery.py` y `test_delivery_acceso.py` por las deudas n1–n3. RED cubre los casos del motor y del productor. La implementación del motor y la medición del coste por alta corresponden a GREEN.
 
 ---
+
+
+RED: `python -m pytest -q --tb=no -k t20 skills/knowledge-services/scripts/test_episodic_sync.py skills/knowledge-services/scripts/test_delivery.py skills/knowledge-services/scripts/test_delivery_acceso.py tests/test_kairos_it_harness.py` falló con 33 failed, 82 deselected in 72.28s (0:01:12). exit=1 assertions=33/33 errors=0. CA-12/14: 0 envíos frente a 1/3, sin sondeo ni conciliación. CA-11: falta el aviso; CA-13/A8: sin reenvío ni estado episódico. CA-26: sin recibo terminal; M7: motivo None; M8/R-ADAPT: sin salida ni episodios neutros. n1: 256 filas huérfanas; n2: database is locked aborta; n3: (8, 8, 8) frente a (1, 1, 1); m5: M8 leyó la cola de knowledge-sync. B3/A10: invalid choice 'episodica'. La comprobación estática R-ADAPT dio 11 passed in 0.47s. · 2026-12-10.
 
 ## Fase 8 — Extensibilidad, ciclo, documentación e interop
 

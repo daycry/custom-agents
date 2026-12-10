@@ -3,6 +3,7 @@
 import importlib.util
 import os
 import shutil
+import sqlite3
 import stat
 import subprocess
 from hashlib import sha256
@@ -25,6 +26,28 @@ RECHAZADA = {"status": "credencial_rechazada", "http_status": 401, "remedy": REM
 
 def _drenar(motor, cola, consumidor, reloj, cfg=CFG, **topes):
     return motor.drenar(cola, consumidor, cfg, reloj, max_registros=10, max_segundos=5, **topes)
+
+
+def test_t20_n1_drenar_limpia_huerfanas_que_ocultan_un_pendiente(
+    motor, outbox, reloj, tmp_path,
+):
+    cuerpo = registro("pendiente-real")
+    ruta = Path(motor.encolar(tmp_path, identidad(cuerpo), cuerpo))
+    consumidor = ConsumidorFalso()
+    consumidor.programar("estado", identidad(cuerpo), PENDIENTE, PENDIENTE)
+    _drenar(motor, tmp_path, consumidor, reloj)
+    desde = reloj.time()
+    # Estado persistido tras completar sobres y caer antes de borrar sus filas.
+    with sqlite3.connect(tmp_path / ".delivery/entrega.sqlite3") as indice:
+        indice.executemany("INSERT INTO sobres (clave, desde) VALUES (?, ?)",
+                           [(f"{i:064x}", desde - 100) for i in range(256)])
+
+    reloj.avanzar(90_200)
+    _drenar(motor, tmp_path, consumidor, reloj)
+    with sqlite3.connect(tmp_path / ".delivery/entrega.sqlite3") as indice:
+        filas = indice.execute("SELECT clave, desde FROM sobres").fetchall()
+    assert filas == [(ruta.stem, desde)], f"Quedan {len(filas) - 1} filas huérfanas en el índice"
+    assert motor.estado(tmp_path, reloj)["pendiente_mas_antiguo_s"] == reloj.time() - desde
 
 
 @pytest.mark.parametrize("fase", ["estado", "enviar"])

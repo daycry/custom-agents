@@ -41,6 +41,44 @@ class Reloj:
         pytest.fail(f"El drenaje debe aplazar sin dormir ({segundos} s)")
 
 
+def test_t20_n2_un_delete_bloqueado_despues_de_completar_no_aborta_el_drenaje(
+    motor, reloj, tmp_path, monkeypatch,
+):
+    primero, segundo = registro(), registro("otra-entrada")
+    primero_path = Path(motor.encolar(tmp_path, identidad(primero), primero))
+    segundo_path = Path(motor.encolar(tmp_path, identidad(segundo), segundo))
+    for orden, ruta in enumerate((primero_path, segundo_path)):
+        os.utime(ruta, (reloj.time() + orden,) * 2)
+
+    sqlite = motor.sqlite3
+    conectar = sqlite.connect
+    bloqueos = []
+
+    class IndiceConDeleteOcupado(sqlite.Connection):
+        def execute(self, sql, parameters=()):
+            if (sql.upper().startswith("DELETE FROM SOBRES") and not bloqueos
+                    and (tmp_path / "done" / primero_path.name).is_file()):
+                bloqueos.append(parameters)
+                raise sqlite.OperationalError("database is locked")
+            return super().execute(sql, parameters)
+
+    monkeypatch.setattr(sqlite, "connect",
+                        lambda *args, **kwargs: conectar(*args, factory=IndiceConDeleteOcupado, **kwargs))
+    consumidor = ConsumidorFalso()
+    for cuerpo in (primero, segundo):
+        consumidor.programar("estado", identidad(cuerpo), COMPLETO)
+    try:
+        informe = motor.drenar(tmp_path, consumidor, CFG, reloj, max_registros=10, max_segundos=5)
+    except sqlite.OperationalError as error:
+        informe = {"error": str(error)}
+
+    assert bloqueos
+    assert "error" not in informe, f"El DELETE bloqueado abortó el drenaje: {informe}"
+    assert informe["registros"] == 2 and informe["motivo"] is None
+    assert all((tmp_path / "done" / ruta.name).is_file() for ruta in (primero_path, segundo_path))
+    assert not list(tmp_path.glob("dead-letter/*.json"))
+
+
 @pytest.fixture
 def reloj(outbox, monkeypatch):
     reloj = Reloj()

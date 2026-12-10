@@ -11,6 +11,7 @@ NUCLEO = (
     "agent-kits/shared/knowledge-find.py",
     "skills/knowledge-services/scripts/backend-config.py",
     "skills/knowledge-services/scripts/knowledge-sync.py",
+    "skills/knowledge-services/scripts/episodic-sync.py",
     "skills/knowledge-services/backends/__init__.py",
     "skills/knowledge-services/backends/_delivery.py",
     "commands/doctor.md",
