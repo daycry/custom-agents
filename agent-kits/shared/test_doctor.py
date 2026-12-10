@@ -2279,7 +2279,7 @@ def test_doctor_pinta_una_fila_por_capacidad_de_health(tmp_path, monkeypatch, es
         (veredicto, "Proceso de cola comprobado", remedio),
     ]
     assert "inventario" in filas[0]["que"] and "cola" in filas[1]["que"]
-    assert not verificaciones
+    assert len(verificaciones) == (1 if estado == "sano" else 0)
 
 
 def test_fix1_doctor_avisa_en_la_fila_de_una_capacidad_con_estado_desconocido(tmp_path, monkeypatch):

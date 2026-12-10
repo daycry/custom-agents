@@ -7,8 +7,10 @@ import re
 import subprocess
 import sys
 import tempfile
+from hashlib import sha256
 from pathlib import Path
-from uuid import uuid4
+from time import monotonic, sleep
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 # Consola Windows y tuberías (GOT-005).
 for _s in (sys.stdin, sys.stdout, sys.stderr):
@@ -49,7 +51,7 @@ def private_key_dir(path):
     )
 
 
-def prepare_project(root, key_dir, base_url, project, keys, nonce):
+def prepare_project(root, key_dir, base_url, project, keys, nonce, phase):
     private_key_dir(key_dir)
     config = {
         "base_url": base_url,
@@ -65,9 +67,12 @@ def prepare_project(root, key_dir, base_url, project, keys, nonce):
 
     taxonomy = root / ".claude/knowledge-services/taxonomy.json"
     taxonomy.parent.mkdir(parents=True)
+    category = {"key": "DECISION", "folder": "adr", "min_evidence": "observation"}
+    if phase == "publicacion":
+        category["routing"] = {"integracion": True}
     taxonomy.write_text(json.dumps({
         "version": 1,
-        "categories": [{"key": "DECISION", "folder": "adr", "min_evidence": "observation"}],
+        "categories": [category],
         "backends": {"integracion": {"type": "kairos", "enabled": True, "config": config}},
     }), encoding="utf-8")
 
@@ -82,13 +87,16 @@ def prepare_project(root, key_dir, base_url, project, keys, nonce):
     return taxonomy, slug
 
 
-def check_read(root, taxonomy, query):
+def load_backend(root, taxonomy):
     sys.path.insert(0, str(ROOT / "skills/knowledge-services"))
     from backends import cargar_adaptador
 
     backend = json.loads(taxonomy.read_text(encoding="utf-8"))["backends"]["integracion"]
-    adapter = cargar_adaptador(backend["type"])
-    config = {**backend["config"], "_root": str(root)}
+    return cargar_adaptador(backend["type"]), {**backend["config"], "_root": str(root)}
+
+
+def check_read(root, taxonomy, query):
+    adapter, config = load_backend(root, taxonomy)
     health = adapter.health(config)
     if health["estado"] == "error":
         raise CheckFailed("salud", health["detalle"])
@@ -109,6 +117,91 @@ def check_read(root, taxonomy, query):
     return checked + 1
 
 
+def prepare_approved(root, slug):
+    relative = f"docs/knowledge/approved/adr/{slug}.md"
+    approved = root / relative
+    approved.parent.mkdir(parents=True)
+    approved.write_bytes((f"---\nid: {slug}\nslug: {slug}\nversion: 1\nestado: aprobado\n"
+                          "category: DECISION\ntitle: Integración de publicación\n"
+                          "evidencia: observation\nfuentes:\n  - docs/integracion.md\n"
+                          "---\n\nEntrada aprobada del arnés de publicación.\n").encode("utf-8"))
+    operation = sha256(slug.encode("ascii")).hexdigest()
+    receipt = root / "docs/knowledge/candidates/.curation/receipts" / f"{operation}.json"
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text(json.dumps({"operation_id": operation, "status": "complete", "target": relative,
+                                   "target_sha256": sha256(approved.read_bytes()).hexdigest()}), encoding="utf-8")
+    return approved
+
+
+def run_sync(root):
+    script = ROOT / "skills/knowledge-services/scripts/knowledge-sync.py"
+    env = {name: value for name, value in os.environ.items() if not name.startswith("KAIROS_IT_")}
+    result = subprocess.run([sys.executable, str(script), "--root", str(root), "--backend", "integracion", "--json"],
+                            env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+    if result.returncode:
+        raise CheckFailed("publicación", "knowledge-sync.py no pudo publicar la entrada de prueba")
+
+
+def document_status(client, args):
+    response = client.call_tool("document_status", args)
+    if response.get("message") == "Error executing tool document_status: Resource not found":
+        return None
+    row = response.get("result", {}).get("structuredContent")
+    if (not isinstance(row, dict) or row.get("project_id") != args["project_id"]
+            or row.get("document_id") != args["document_id"]):
+        raise CheckFailed("estado documental", "no se pudo leer el estado del documento de prueba")
+    return row
+
+
+def check_worker(client, args):
+    deadline = monotonic() + 8
+    while monotonic() < deadline:
+        row = document_status(client, args)
+        jobs = row.get("jobs") if row else None
+        if not isinstance(jobs, list) or any(job.get("state") == "failed" for job in jobs):
+            break
+        if all(job.get("state") == "succeeded" for job in jobs):
+            return
+        sleep(0.2)
+    raise CheckFailed("worker", "los trabajos documentales no se completaron")
+
+
+def check_publication(root, taxonomy, slug):
+    adapter, config = load_backend(root, taxonomy)
+    project = config["project_id"]
+    document_id = str(uuid5(NAMESPACE_URL, f"custom-agents:{project}/{slug}#g1"))
+    args = {"project_id": project, "document_id": document_id}
+    client, _ = adapter._cliente_escritura(config)
+    if document_status(client, args) is not None:
+        raise CheckFailed("nonce", "el documento de prueba ya existe, usa un nonce nuevo")
+    approved = prepare_approved(root, slug)
+    published = None
+    try:
+        run_sync(root)
+        published = document_status(client, args)
+        if not published or published.get("deleted") is not False or published.get("version") != 1:
+            raise CheckFailed("publicación", "la primera sincronización no dejó un documento vigente en versión 1")
+        run_sync(root)
+        repeated = document_status(client, args)
+        if not repeated or any(repeated.get(key) != published.get(key)
+                               for key in ("version", "deleted", "source_sha256")):
+            raise CheckFailed("idempotencia", "la segunda sincronización cambió el documento")
+        verification = adapter.verify(config)
+        if not verification["ok"]:
+            raise CheckFailed("conciliación", verification.get("aviso") or "el manifiesto no coincide")
+        worker = os.environ.get("KAIROS_IT_WORKER") == "1"
+        if worker:
+            check_worker(client, args)
+    finally:
+        approved.unlink()
+        revoked = adapter.revoke(slug, config)
+        row = document_status(client, args)
+        if (not revoked["ok"] or (row is not None and row.get("deleted") is not True)
+                or (published is not None and (row is None or row.get("version") != 2))):
+            raise CheckFailed("limpieza", revoked.get("detalle") or "el documento de prueba sigue vigente")
+    return 4 + worker
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, epilog=(
         "Configura KAIROS_IT_URL (base MCP), KAIROS_IT_PROJECT, KAIROS_IT_READ_KEY y "
@@ -117,8 +210,8 @@ def main():
         "por un admin y permisos del dueño de la clave de escritura. "
         "Declara el worker en marcha con KAIROS_IT_WORKER=1."
     ))
-    parser.add_argument("--fase", choices=("lectura",), required=True)
-    parser.parse_args()
+    parser.add_argument("--fase", choices=("lectura", "publicacion"), required=True)
+    phase = parser.parse_args().fase
 
     url, project, read_key, write_key = (os.environ.get(name, "").strip() for name in REQUIRED_ENV)
     if not all((url, project, read_key, write_key)):
@@ -135,8 +228,9 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix="kairos-it-") as temp:
             root = Path(temp) / "project"
-            taxonomy, query = prepare_project(root, Path(temp) / "keys", url, project, keys, nonce)
-            checked = check_read(root, taxonomy, query)
+            taxonomy, query = prepare_project(root, Path(temp) / "keys", url, project, keys, nonce, phase)
+            check = check_read if phase == "lectura" else check_publication
+            checked = check(root, taxonomy, query)
     except CheckFailed as error:
         reason = re.sub("|".join(map(re.escape, sorted(keys, key=len, reverse=True))), "[REDACTADO]", str(error))
         print(f"kairos-it: FALLO {error.check}: {' '.join(reason.split())}")

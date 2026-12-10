@@ -290,7 +290,8 @@ def test_ca06_rebuild_reconstruye_toda_la_proyeccion(projection, sync, capsys):
     assert json.loads(output.out)["rebuild"]["ok"], output
     assert {call["name"] for call in tool_calls(server)} >= DOCUMENT_WRITES | {"document_manifest"}
     assert set(model.items) == {DOCUMENT_ID, obsolete["document_id"], foreign["document_id"]}
-    assert model.items[DOCUMENT_ID]["source_sha256"] == SOURCE_HASH
+    # El índice de aprobados entrega el cuerpo sin whitespace exterior.
+    assert model.items[DOCUMENT_ID]["source_sha256"] == sha256(CONTENT.strip().encode("utf-8")).hexdigest()
     assert not model.items[DOCUMENT_ID]["deleted"]
     assert model.items[obsolete["document_id"]]["deleted"]
     assert model.items[obsolete["document_id"]]["version"] == 4

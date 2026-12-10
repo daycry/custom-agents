@@ -1126,36 +1126,46 @@ RED: adicional CA-04 (escritura), `python -m pytest -q skills/knowledge-services
 
 - **Descripción**: `revoke` consulta primero `document_status` y aplica la regla de acceso de `Resource not found` (M5); `verify` pagina `document_manifest` (`limit` ≤ 50, `next_cursor` → `cursor`), compara con `source_sha256` (nunca `canonical_hash`), detecta lápidas y reconstruye la generación desde `source.uri` si se perdió el estado local; `rebuild` reconstruye la proyección entera. `kairos-it.py` gana `--fase publicacion`.
 - **Changelog**: `knowledge-sync --check` detecta desfases con Kairos y nombra el remedio; las entradas que salen de lo aprobado se revocan sin errores.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 8,4h · real —
-- **Tiempo IA (ejec.)**: est. 3,72h · real —
+- **Tiempo IA (ejec.)**: est. 3,72h · real 0,17h
 - **Supervisión**: est. 0,93h (≈25 % IA) · real —
 - **Previsión IA**: 2,45M in / 213k out tok · 21 €
 - **Dependencias**: T-15
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_revocacion_check.py`, `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`, `agent-kits/shared/doctor.py` y `agent-kits/shared/test_doctor.py` (deuda m5 de la Fase 4: llamar a `verify` también cuando el adaptador declara `capacidades`)
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_revocacion_check.py`, `skills/knowledge-services/scripts/test_kairos_salud.py` (retira las expectativas de los stubs de revocación y reconstrucción), `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`, `agent-kits/shared/doctor.py` y `agent-kits/shared/test_doctor.py` (deuda m5 de la Fase 4: llamar a `verify` también cuando el adaptador declara `capacidades`)
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → verde
   - `python -m pytest -q skills/knowledge-services/scripts` → verde (suite completa de la skill)
 
 **Criterios de aceptación**
-- [ ] (traspasado de T-15) La igualdad por `source_sha256` se declara parcial (solo `content`) en el informe de `--check`.
-- [ ] (deuda m5 de la revisión de la Fase 4) Con `verify` implementado, `/doctor` sigue mostrando el aviso de desfase aunque el adaptador declare `capacidades` (hoy `doctor.py:2058-2060` no llama a `verify` en ese caso).
-- [ ] CA-08: `deleted: true` → no se llama `revoke_document`; `Resource not found` con acceso probado → nada que revocar; sin acceso probado → error de configuración; en otro caso, versión siguiente.
-- [ ] CA-09: manifiesto de varias páginas con lápidas y un `canonical_hash` distinto que no da desfase; `--check` sale ≠ 0 con un `desfase` que nombra identidad y remedio, y no publica nada.
-- [ ] CA-06 (reconstrucción): tras borrar el estado local, `--check` reconstruye la generación desde `document_manifest` y obtiene el mismo `document_id`.
-- [ ] `kairos-it.py --fase publicacion` contra el falso imprime `kairos-it: OK <n> comprobaciones` y cubre publicación idempotente (dos ejecuciones, un documento) y conciliación.
-- [ ] (validación kairos 2026-12-09, B3) `--fase publicacion` usa el nonce de T-09 y limpia con lápidas (`revoke_document`), nunca con borrado; no se exige `complete` de los jobs salvo con `KAIROS_IT_WORKER=1` (A10).
+- [x] (traspasado de T-15) La igualdad por `source_sha256` se declara parcial (solo `content`) en el informe de `--check`.
+- [x] (deuda m5 de la revisión de la Fase 4) Con `verify` implementado, `/doctor` sigue mostrando el aviso de desfase aunque el adaptador declare `capacidades` (hoy `doctor.py:2058-2060` no llama a `verify` en ese caso).
+- [x] CA-08: `deleted: true` → no se llama `revoke_document`; `Resource not found` con acceso probado → nada que revocar; sin acceso probado → error de configuración; en otro caso, versión siguiente.
+- [x] CA-09: manifiesto de varias páginas con lápidas y un `canonical_hash` distinto que no da desfase; `--check` sale ≠ 0 con un `desfase` que nombra identidad y remedio, y no publica nada.
+- [x] CA-06 (reconstrucción): tras borrar el estado local, `--check` reconstruye la generación desde `document_manifest` y obtiene el mismo `document_id`.
+- [x] `kairos-it.py --fase publicacion` contra el falso imprime `kairos-it: OK <n> comprobaciones` y cubre publicación idempotente (dos ejecuciones, un documento) y conciliación.
+- [x] (validación kairos 2026-12-09, B3) `--fase publicacion` usa el nonce de T-09 y limpia con lápidas (`revoke_document`), nunca con borrado; no se exige `complete` de los jobs salvo con `KAIROS_IT_WORKER=1` (A10).
 
 **Subtareas**
-- [ ] RED: CA-08 (cuatro estados), CA-09, reconstrucción
-- [ ] GREEN: `revoke`, `verify`, `rebuild`
-- [ ] Ampliar el arnés de integración
+- [x] RED: CA-08 (cuatro estados), CA-09, reconstrucción
+- [x] GREEN: `revoke`, `verify`, `rebuild`
+- [x] Ampliar el arnés de integración
 
 **Notas**: contrato de `verify` y `rebuild` en `skills/knowledge-services/backends/README.md:64-65`. Prueba real opcional: `testing/kairos-it-fase6.md`. Cierre de Fase 6: Lente C obligatoria.
 
 RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py, tests/test_kairos_it_harness.py::test_publicacion_concilia_y_deja_una_lapida_por_nonce, agent-kits/shared/test_doctor.py::test_doctor_muestra_desfase_aunque_el_backend_declare_capacidades` falló con 13 failed in 36.20s (exit 1, 13 AssertionError). CA-08: revoke no consulta document_status en los cuatro casos. CA-09: solo se hizo la sonda de salud del manifiesto y verify devuelve no_verificable en los cuatro desfases. CA-06: --check no recupera la generación y --rebuild devuelve no_implementado. /doctor omite el aviso de verify con capacidades. El arnés solo admite lectura y rechaza publicacion · 2026-12-10.
+
+**Evidencia** (GREEN · 2026-12-10)
+
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → `25 passed in 35.05s` (exit 0).
+- `python -m pytest -q skills/knowledge-services/scripts` → `433 passed, 1 skipped in 102.56s (0:01:42)` (exit 0).
+- `python -m pytest -q agent-kits/shared/test_doctor.py agent-kits/shared/test_redact_para.py tests/test_hook_network_egress.py` → `920 passed, 1 skipped in 289.46s (0:04:49)` (exit 0).
+- El arnés pasó contra el falso con dos nonces, dos sincronizaciones por nonce, conciliación por manifiesto y lápida comprobada. El caso con worker espera los jobs y el caso sin worker admite trabajos pendientes.
+- Se corrigió el hash esperado del RED para seguir los bytes de `content` que entrega el índice. La suite conserva el rechazo de revocaciones en `apply` y comprueba `revoke` y `rebuild` con sus pruebas de comportamiento. `/doctor` conserva las filas de salud y añade los avisos de verificación dentro del mismo plazo.
+- `scope-check.py --base HEAD` → exit 0 y 0 archivos fuera de alcance. `--base 1436aaa` → exit 1 por 33 archivos y 5 criterios de cambios anteriores. `export-interop.py --check` → 84 archivos al día. `lint_plugin.py` → 0 errores y 16 avisos previos.
+- `usage-meter` (Codex) dejó T-16 en `en-revision` y persistió 0,17 h IA, 22 min de reloj, 88.713 tokens de entrada, 32.071 de salida y 7.435.648 de lectura de caché, con cobertura completa y atribución por sesión (`win-16dce1ecd6fe4a1d910c1a080b194988`).
 
 ---
 

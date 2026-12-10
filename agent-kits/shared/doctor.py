@@ -2043,6 +2043,8 @@ def _linea_capacidad_backend_sonda(cap_id, tipo, cfg_adaptador, backends_mod, ba
     if project is not None:
         cfg_adaptador["_root"] = os.path.abspath(project)  # gap 111
     cfg_adaptador = _cfg_con_timeout_topado(cfg_adaptador, tope_ms)  # gap 94 / gap 124
+    tope_s = max(int(tope_ms or 0), _CAPACIDAD_TOPE_MS_MINIMO) / 1000
+    cfg_adaptador.update(_deadline_at=time.monotonic() + tope_s, _read_only=True)
     try:
         adaptador = backends_mod.cargar_adaptador(tipo, [backends_dir])
     except backends_mod.AdaptadorNoDisponible as e:
@@ -2061,13 +2063,16 @@ def _linea_capacidad_backend_sonda(cap_id, tipo, cfg_adaptador, backends_mod, ba
         return linea(AVISO, f"{cap_id} (backend)", f"`health()` lanzó {type(e).__name__}: {_sanear_detalle(e)}",
                      "revisa la configuración de red del backend en `taxonomy.json`")
     filas = _lineas_capacidades_backend(cap_id, salud.get("capacidades"))
-    if filas:
-        return filas
     estado = salud.get("estado")
     detalle = salud.get("detalle", "") or ""
     if estado == "sano":
-        return _verificacion_backend(cap_id, adaptador, cfg_adaptador)
-    return _linea_backend_no_sano(cap_id, estado, detalle)
+        verificacion = _verificacion_backend(cap_id, adaptador, cfg_adaptador)
+        if not filas:
+            return verificacion
+        if verificacion["estado"] != OK:
+            filas.append(verificacion)
+        return filas
+    return filas or _linea_backend_no_sano(cap_id, estado, detalle)
 
 
 def _linea_capacidad(project, cap, backends_mod, backends_dir, tope_ms=CAPACIDAD_TIMEOUT_MS_TOPE,

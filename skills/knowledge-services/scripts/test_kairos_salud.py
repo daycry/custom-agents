@@ -210,16 +210,10 @@ def test_configuracion_invalida_falla_antes_de_abrir_red(health, config, invalid
     assert report.get("detalle")
 
 
-@pytest.mark.parametrize("operation,argument", [
-    pytest.param("apply", [{"accion": "revoke", "id": "ADR-001"}], id="apply"),
-    pytest.param("rebuild", [{"id": "ADR-001"}], id="rebuild"),
-    pytest.param("revoke", "ADR-001", id="revoke"),
-])
-def test_escrituras_declaran_que_estan_pendientes_sin_llamar_mcp(adapter_module, config, operation, argument):
-    method = getattr(adapter_module, operation, None)
-    assert callable(method), f"falta la operación {operation} del contrato"
+def test_apply_rechaza_operaciones_distintas_de_publicar_sin_llamar_mcp(adapter_module, config):
     with diagnostic_server() as server:
-        result = method(argument, {**config, "base_url": f"http://127.0.0.1:{server.port}"})
+        result = adapter_module.apply([{"accion": "revoke", "id": "ADR-001"}],
+                                      {**config, "base_url": f"http://127.0.0.1:{server.port}"})
 
     assert not server.requests
     assert "no implementad" in str(result).casefold()
