@@ -1000,6 +1000,18 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 - **Tipo**: backend
 - **Tiempo IA (ejec.)**: est. 0,6h · real —
 - **Dependencias**: T-26 (completada); T-42 de Kairos cerrado (lo confirma la sesión kairos por el tablero)
+- **Nota de coordinación (sesión kairos, 2026-12-10)**:
+  - **Qué se vendoriza:** solo el commit de cierre de su fase 8 (T-48), ya en remoto. Incluye `privacy.py`, `privacy.mjs` y `docs/contracts/redaction-cases.json`. `4cbf17c` no es estable y su SHA desaparecerá, porque reescriben commits locales.
+  - **Cargador:** `redaction-cases.json` lleva escapados los prefijos de proveedor, así que se lee con un parser JSON, nunca buscando cadenas en crudo.
+  - **Ya fijo en la fase 8:**
+    - nuestros 4 identificadores constan como «no redactar»;
+    - `mp_[A-Za-z0-9_-]{43,}`;
+    - `hf_` con ≥ 30 alfanuméricos y `npm_` con ≥ 36;
+    - `sk-` con 32 como mínimo a cada lado;
+    - Bearer con 16;
+    - entropía f = 0,84 × log2(min(n, 64)), solo en contexto de clave, excluyendo hex, UUID y ULID.
+  - **Fase 9 (T-50):** volverá a tocar `privacy.py`. Si T-16 cae después, nos avisan de ese commit.
+  - **Arnés de lectura:** kairos ejecutará `kairos-it --fase lectura` sobre ese mismo commit, en una pila aislada `kairos-acc-*`.
 - **Archivos**: `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/redact.py`, `agent-kits/shared/test_redact_para.py`, `skills/knowledge-services/backends/kairos_assets/errores.json`, `skills/knowledge-services/scripts/test_kairos_salud.py`, `skills/knowledge-services/scripts/test_kairos_config.py` (nota de la revisión de la Fase 4, intento 3: los casos `interior` y `enlace` de `test_rechaza_rutas_de_clave` deben crear la clave con ACL privada para aislar la comprobación de rutas)
 - **Verificación**:
   - `python -m pytest -q -n 2 agent-kits/shared/test_redact_para.py agent-kits/shared/test_redact.py tests/test_copias_declaradas.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py skills/knowledge-services/scripts/test_kairos_salud.py` → verde
