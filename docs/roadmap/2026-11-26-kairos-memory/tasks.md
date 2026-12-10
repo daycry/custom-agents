@@ -1000,6 +1000,22 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 - **Tipo**: backend
 - **Tiempo IA (ejec.)**: est. 0,6h · real —
 - **Dependencias**: T-26 (completada); T-42 de Kairos cerrado (lo confirma la sesión kairos por el tablero)
+- **Oráculo fijado (sesión kairos, 2026-12-10, fase 8 cerrada):** el commit **`4417ef8`** de la rama `feat/access-control`, ya en remoto. De él se vendorizan:
+  - `server/memory_platform/privacy.py`;
+  - `client/lib/privacy.mjs`;
+  - `docs/contracts/redaction-cases.json` (`schema: kairos/redaction-cases/v2`, con `notes`, `token_boundaries` y `cases`; se lee con un parser JSON).
+
+  Lo comprobó kairos en el cierre: 0 divergencias entre servidor y cliente en 120.000 entradas, idempotencia con `changed=False` y nuestros 4 identificadores marcados como «no redactar».
+
+  Novedades que la redacción local debe cubrir como superconjunto:
+  - una frontera de inicio de token única: escapes con barra invertida, `%XX`/`%25XX`/`%uXXXX`, `\uXXXX`/`\xXX`/`\UXXXXXXXX` y CSI, en crudo o escapado;
+  - flags `--n=v`, `--n v`, `-n=v`, `-D…n=v` y `${X:-n=v}`;
+  - el valor sin comillas acaba en un espacio o en `; , ) } ]`, y un booleano exacto no es secreto;
+  - YAML: bloques, ancla, etiqueta y continuaciones de un escalar plano;
+  - `curl` por su nombre base, también tras `sudo` o `env`, con argv en JSON o Python, `-U`/`--proxy-user` y las continuaciones con acento grave y `^`;
+  - entropía en contexto que excluye hex, UUID, ULID canónico, rutas y valores hechos de palabras.
+
+  Aviso: la fase 9 (T-50) de Kairos volverá a tocar `privacy.py`.
 - **Nota de coordinación (sesión kairos, 2026-12-10)**:
   - **Qué se vendoriza:** solo el commit de cierre de su fase 8 (T-48), ya en remoto. Incluye `privacy.py`, `privacy.mjs` y `docs/contracts/redaction-cases.json`. `4cbf17c` no es estable y su SHA desaparecerá, porque reescriben commits locales.
   - **Cargador:** `redaction-cases.json` lleva escapados los prefijos de proveedor, así que se lee con un parser JSON, nunca buscando cadenas en crudo.
