@@ -1043,6 +1043,8 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 **Notas**: recibos del curator descritos en el diseño (§1, `knowledge-curation.py`). Patrón de entradas enrutadas: arista E43 (`knowledge-taxonomy-local.py`).
 
+RED: `skills/knowledge-services/scripts/test_kairos_documento.py` falló con 20 failed in 1.95s (exit 1, 20 AssertionError): 14 casos sin sobre documental y 6 sin diagnóstico de entrada; plan devuelve [] y apply devuelve no_implementado · 2026-12-10.
+
 ### T-15 — Envío y estado remoto documental: tabla de `document_status`, M2, M3 y entrega incierta
 
 - **Descripción**: `enviar` y `estado_remoto` documentales de `kairos.py` para el motor, con la clave de escritura en ambos. `estado_remoto` aplica la tabla completa de `document_status` del diseño (versión igual, anterior, con hueco, mayor; mismo u otro `source_sha256`; jobs; `deleted`; `Resource not found` con y sin acceso probado). Tras una escritura, `Memory service temporarily unavailable`, 502/504, timeout y conexión cortada son `incierto` (M3); `busy` y `took too long` son transitorios puros.
