@@ -19,6 +19,7 @@ _CAPACIDADES = (
 )
 _PENDIENTE = "Operaci\u00f3n no implementada todav\u00eda"
 _MAX_CLAVE_BYTES = 4096
+_TIPOS = {"DECISION": "adr", "GOTCHA": "gotcha", "PATTERN": "gotcha", "LESSON": "leccion"}
 
 
 @lru_cache(maxsize=1)
@@ -54,18 +55,23 @@ def _leer_clave(cfg, campo, raiz):
         raise ValueError(f"`{campo}` debe ser un fichero privado con una clave, fuera del proyecto") from None
 
 
-def _plazo(cfg):
+def _plazo(cfg, capacidad):
     timeout = cfg.get("timeout_ms", 5000)
-    salud = cfg.get("health", {})
-    if not isinstance(salud, dict):
-        raise ValueError("`health` debe ser un objeto")
-    plazos = (timeout, salud.get("timeout_ms", timeout))
+    opciones = cfg.get(capacidad, {})
+    if not isinstance(opciones, dict):
+        raise ValueError(f"`{capacidad}` debe ser un objeto")
+    plazos = (timeout, opciones.get("timeout_ms", timeout))
     if any(type(ms) not in (int, float) or not 0 < ms < float("inf") for ms in plazos):
         raise ValueError("`timeout_ms` debe ser un plazo positivo")
     return min(*plazos, 5000) / 1000
 
 
-def _clientes(cfg, inicio):
+def _vencimiento_lectura(cfg, inicio):
+    vencimiento = inicio + _plazo(cfg, "read")
+    return min(vencimiento, cfg.get("_deadline_at", vencimiento))
+
+
+def _clientes(cfg, inicio, *, solo_lectura=False):
     if not isinstance(cfg, dict):
         raise ValueError("La configuraci\u00f3n debe ser un objeto")
     proyecto = cfg.get("project_id")
@@ -74,7 +80,8 @@ def _clientes(cfg, inicio):
     remota = cfg.get("allow_remote", False)
     if type(remota) is not bool:
         raise ValueError("`allow_remote` debe ser booleano")
-    vencimiento = inicio + _plazo(cfg)
+    vencimiento = (_vencimiento_lectura(cfg, inicio) if solo_lectura
+                   else inicio + _plazo(cfg, "health"))
     cliente, reglas = _recursos_mcp()
     raiz = Path(cfg.get("_root", ".")).resolve()
     opciones = {"allow_remote": remota, "deadline_at": vencimiento, "error_rules": reglas}
@@ -83,7 +90,7 @@ def _clientes(cfg, inicio):
     if not lectura.valid_base_url:
         raise ValueError("`base_url` debe ser una URL HTTP(S) sin credenciales, consulta ni fragmento")
     escritura = None
-    if "write_key_file" in cfg:
+    if not solo_lectura and "write_key_file" in cfg:
         escritura = cliente(url, bearer=_leer_clave(cfg, "write_key_file", raiz), **opciones)
     return lectura, escritura
 
@@ -157,6 +164,103 @@ def health(cfg):
     sanas = sum(fila["estado"] == "sano" for fila in filas)
     return {"estado": "sano" if sanas == len(filas) else "degradado",
             "detalle": f"{sanas} de {len(filas)} capacidades sanas", "capacidades": filas}
+
+
+def puede_leer(cfg):
+    lectura = cfg.get("read") if isinstance(cfg, dict) else None
+    habilitada = isinstance(lectura, dict) and lectura.get("enabled") is True
+    return {"puede": habilitada, "razon": "" if habilitada else "Habilita `read.enabled`"}
+
+
+def _fallo_lectura(motivo):
+    return {"aciertos": [], "descartados": 0, "motivo": motivo}
+
+
+def _motivo_mcp(respuesta):
+    codigo = respuesta.get("http_status")
+    if respuesta.get("remedy"):
+        return f"HTTP {codigo}: {respuesta['remedy']}"
+    if codigo == 403 or (respuesta["error"] == "tool_error" and respuesta["status"] == "configuracion"):
+        return ("Comprueba que el proyecto existe, que figura en `project_ids` de la clave "
+                "y que su propietario conserva acceso de lectura")
+    if respuesta["error"] == "transport_error":
+        return "Error de transporte: comprueba la conexi\u00f3n al servidor MCP"
+    if respuesta["error"] == "timeout":
+        return "El servidor MCP excedi\u00f3 el plazo de lectura"
+    if codigo is not None and codigo >= 400:
+        return f"La consulta MCP fall\u00f3 con HTTP {codigo} ({respuesta['status']})"
+    return f"La consulta MCP fall\u00f3 ({respuesta['error']}, {respuesta['status']})"
+
+
+def _acierto(item, proyecto):
+    if not isinstance(item, dict) or item.get("project_id") != proyecto:
+        return None
+    ref, version = item.get("ref"), item.get("version")
+    estado = item.get("validation_status")
+    if (not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9_:/=.-]{1,4000}", ref)
+            or type(version) is not int or version < 1
+            or estado not in ("observed", "unverified", "validated", "unknown")):
+        return None
+    source = item.get("source")
+    uri = source.get("uri") if isinstance(source, dict) else None
+    huella = source.get("sha256") if isinstance(source, dict) else None
+    publicada = None
+    if item.get("layer") == "documental" and isinstance(uri, str):
+        publicada = re.fullmatch(rf"custom-agents:{re.escape(proyecto)}/([\w.-]+)#g[1-9][0-9]*", uri)
+    categoria = item.get("category")
+    tags = item.get("tags") if isinstance(item.get("tags"), list) else []
+    areas = [tag[5:] for tag in tags if isinstance(tag, str) and tag.startswith("area:")]
+    titular = item.get("title") or item.get("excerpt")
+    return {"id": publicada[1] if publicada else ref, "ruta": uri if publicada else ref,
+            "estado": "aprobado" if publicada and estado == "validated" else estado,
+            "evidencia": huella if isinstance(huella, str) and re.fullmatch(r"[a-f0-9]{64}", huella) else estado,
+            "version": version, "tipo": _TIPOS.get(categoria, categoria) if isinstance(categoria, str) else "",
+            "area": " ".join(areas), "titular": titular if isinstance(titular, str) else "", "untrusted": True}
+
+
+def consultar(cfg, consulta):
+    """Recupera aciertos con la clave de lectura y un plazo compartido por las llamadas MCP."""
+    permiso = puede_leer(cfg)
+    if not permiso["puede"]:
+        return _fallo_lectura(permiso["razon"])
+    ahora = monotonic()
+    try:
+        lectura, _ = _clientes(cfg, ahora, solo_lectura=True)
+    except ValueError as error:
+        return _fallo_lectura(str(error))
+    except (OSError, TypeError, RuntimeError):
+        return _fallo_lectura("No se pudo cargar la configuraci\u00f3n de lectura")
+
+    inicio = lectura.initialize()
+    if "error" in inicio:
+        return _fallo_lectura(_motivo_mcp(inicio))
+    proyecto = cfg["project_id"]
+    # Reserva margen para los aciertos lexicos y la lectura de la respuesta tras initialize.
+    disponible_ms = int((_vencimiento_lectura(cfg, ahora) - monotonic()) * 1000)
+    args = {"project_ids": [proyecto], "q": consulta["texto"],
+            "limit": min(consulta["limit"] or 100, 100),
+            "semantic_budget_ms": min(3000, max(1, disponible_ms - 500))}
+    herramienta = "context" if consulta.get("claves") else "search"
+    respuesta = lectura.call_tool(herramienta, args)
+    if "error" in respuesta:
+        return _fallo_lectura(_motivo_mcp(respuesta))
+    cuerpo = respuesta["result"].get("structuredContent")
+    items = cuerpo.get("items") if isinstance(cuerpo, dict) else None
+    if not isinstance(items, list):
+        return _fallo_lectura("Respuesta de lectura MCP inv\u00e1lida")
+    aciertos = [acierto for item in items if (acierto := _acierto(item, proyecto)) is not None]
+    descartados = len(items) - len(aciertos)
+    capas = cuerpo.get("backends")
+    semantica = capas.get("semantic") if isinstance(capas, dict) else None
+    semantica_degradada = isinstance(semantica, dict) and semantica.get("status") in ("partial", "unavailable")
+    motivo = ""
+    if cuerpo.get("degraded") or semantica_degradada:
+        motivo = "Lectura parcial: capa sem\u00e1ntica degradada"
+    elif cuerpo.get("partial") is True:
+        motivo = "Lectura parcial: alguna capa no pudo completar la consulta"
+    elif descartados:
+        motivo = f"Respuesta de lectura MCP: {descartados} acierto(s) inv\u00e1lido(s)"
+    return {"aciertos": aciertos, "descartados": descartados, "motivo": motivo}
 
 
 def plan(entries, cfg):

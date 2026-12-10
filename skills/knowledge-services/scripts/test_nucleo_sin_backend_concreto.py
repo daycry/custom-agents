@@ -5,7 +5,7 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[3]
-NUCLEO = ("agent-kits/shared/mcp-client.py",)
+NUCLEO = ("agent-kits/shared/mcp-client.py", "agent-kits/shared/knowledge-find.py")
 DIRECTORIO_BACKENDS = Path("skills/knowledge-services/backends")
 TOOLS = ("remember", "publish_document", "revoke_document", "document_status", "event_status")
 

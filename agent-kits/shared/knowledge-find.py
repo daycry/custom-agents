@@ -1110,6 +1110,8 @@ INTENT_RE = re.compile(r"^[a-z][a-z0-9_-]*$")   # un intent compone configuraci�
 # (criterio de T-07): evidencia, estado y ruta canónica — más el ID. Fail-closed: lo que no las
 # trae se descarta y se cuenta, nunca se rellena con un valor inventado.
 CLAVES_ACIERTO_REMOTO = ("id", "estado", "evidencia", "ruta")
+_PLAZO_ROUTER_S = 5
+_HILOS_ROUTER = 8
 
 
 def _dir_backends():
@@ -1244,6 +1246,12 @@ def acierto_remoto(bruto, backend_id, identidad_completa=False):
     }
     if bruto.get("version") is not None:
         result["version"] = bruto["version"]
+    if bruto.get("untrusted") is True:
+        result["untrusted"] = True
+        for campo in ("id", "ruta"):
+            result[campo] = _CONTROL_O_ANSI_RE.sub(" ", bruto[campo][:4096]).strip()
+        if not result["id"] or not result["ruta"]:
+            return None
     if identidad_completa:
         # Generated bindings cannot survive shortening an ID or canonical path.
         result["id"], result["ruta"] = bruto["id"], bruto["ruta"]
@@ -1434,10 +1442,134 @@ def _normalizar_respuesta_generada(respuesta, cfg):
     return result
 
 
+def _consultar_backend(candidato, cargar, dirs, root, consulta, plazo, limit):
+    from time import monotonic
+
+    bid, tipo_backend, cfg_backend = candidato
+    if _config_privada(cfg_backend):
+        return None, f"`{bid}`: configuracion_privada_no_admitida"
+    cfg = {**cfg_backend, "_root": root, "_deadline_at": plazo}
+    try:
+        adaptador = cargar(tipo_backend, directorios=dirs)
+    except Exception as e:  # noqa: BLE001 — incluye `AdaptadorNoDisponible`
+        return None, f"`{bid}`: {e}"
+    consultar = getattr(adaptador, "consultar", None)
+    if not callable(consultar):
+        return None, f"`{bid}` (`type: {tipo_backend}`): su adaptador no expone `consultar`"
+    puede_leer = getattr(adaptador, "puede_leer", None)
+    if not callable(puede_leer):
+        return None, f"`{bid}` (`type: {tipo_backend}`): su adaptador no expone `puede_leer`"
+    try:
+        permiso = puede_leer(cfg)
+    except Exception as e:  # noqa: BLE001
+        return None, f"`{bid}`: `puede_leer` falló: {type(e).__name__}: {e}"
+    if not (isinstance(permiso, dict) and permiso.get("puede") is True):
+        razon = permiso.get("razon") if isinstance(permiso, dict) else permiso
+        return None, f"`{bid}` no autoriza la lectura: {_sanear_detalle(razon)}"
+    if monotonic() >= plazo:
+        return None, f"`{bid}`: plazo de lectura agotado"
+    try:
+        respuesta = consultar(cfg, {**consulta, "claves": list(consulta["claves"])})
+    except Exception as e:  # noqa: BLE001 — un adaptador que lanza no tumba la consulta
+        return None, f"`{bid}`: `consultar` falló: {type(e).__name__}: {e}"
+
+    generated = None
+    if isinstance(respuesta, dict) and "respuesta_generada" in respuesta:
+        try:
+            generated = _normalizar_respuesta_generada(respuesta, cfg)
+        except Exception:  # noqa: BLE001 — suppress whole response on any invalid envelope
+            return None, f"`{bid}`: respuesta_generada_invalida"
+    aciertos, descartados, filtrados = _aciertos_del_backend(respuesta, bid, limit,
+        tipo=consulta["tipo"], area=consulta["area"], identidad_completa=generated is not None)
+    if generated is not None and (descartados or filtrados):
+        return None, f"`{bid}`: fuentes_generadas_fuera_de_filtro"
+    if generated is not None:
+        redact = _cargar_modulo(os.path.join(HERE, "redact.py"), "kf_hit_redact").redactar
+        for hit in aciertos:
+            for field in ("estado_detalle", "area", "titular", "evidencia", "iniciativa", "fecha", "tipo"):
+                hit[field] = _generado_seguro(hit[field], redact)
+    motivo = _sanear_detalle(respuesta.get("motivo") or "") if isinstance(respuesta, dict) else ""
+    if not aciertos and motivo:
+        return None, f"`{bid}`: {motivo}"
+    if not aciertos and filtrados:
+        return None, (f"`{bid}`: {filtrados} acierto(s) del grafo descartados por el "
+                      f"post-filtro `--tipo`/`--area` (0 tras filtrar): se sirve lo local")
+    return (aciertos, descartados, filtrados, generated), motivo
+
+
+def _plazo_backend(cfg):
+    lectura = cfg.get("read")
+    plazos = [cfg.get("timeout_ms")]
+    if isinstance(lectura, dict):
+        plazos.append(lectura.get("timeout_ms"))
+    return min([_PLAZO_ROUTER_S, *(ms / 1000 for ms in plazos
+                                  if type(ms) in (int, float) and 0 < ms < float("inf"))])
+
+
+def _consultas_paralelas(candidatos, consultar):
+    from queue import Empty, SimpleQueue
+    from threading import Thread
+    from time import monotonic
+
+    inicio = monotonic()
+    plazos = {bid: inicio + _plazo_backend(cfg) for bid, _, cfg in candidatos}
+    pendientes, terminadas = SimpleQueue(), SimpleQueue()
+    for candidato in candidatos:
+        pendientes.put(candidato)
+
+    def trabajar():
+        while True:
+            try:
+                candidato = pendientes.get_nowait()
+            except Empty:
+                return
+            bid = candidato[0]
+            plazo = plazos[bid]
+            if monotonic() >= plazo:
+                continue
+            try:
+                resultado = consultar(candidato, plazo)
+            except Exception as e:  # noqa: BLE001 — una respuesta ilegible solo afecta a su backend
+                resultado = None, f"`{bid}`: respuesta inválida ({type(e).__name__})"
+            terminadas.put((bid, monotonic(), resultado))
+
+    # Los adaptadores cooperan con el plazo cuando pueden. Un hilo daemon permite salir del
+    # CLI aunque un adaptador de terceros se quede bloqueado e ignore ese plazo.
+    for _ in range(min(_HILOS_ROUTER, len(candidatos))):
+        Thread(target=trabajar, daemon=True).start()
+    por_recibir = plazos.copy()
+    orden_plazos = sorted(plazos, key=plazos.get)
+    resultados = {}
+    while orden_plazos:
+        ultimo = orden_plazos[-1]
+        try:
+            bid, fin, resultado = terminadas.get(timeout=max(0, plazos[ultimo] - monotonic()))
+        except Empty:
+            break
+        if fin <= por_recibir.pop(bid):
+            resultados[bid] = resultado
+        while orden_plazos and orden_plazos[-1] not in por_recibir:
+            orden_plazos.pop()
+    return resultados
+
+
+def _combinar_aciertos(respuestas, limit):
+    # Orden del router (id de backend) y orden de relevancia propio de cada respuesta.
+    por_id = {}
+    for bid, filas, _, _, _ in respuestas:
+        for fila in filas:
+            primera = por_id.setdefault(fila["id"], fila)
+            procedencias = primera.setdefault("backends", [])
+            if not procedencias or procedencias[-1] != bid:
+                procedencias.append(bid)
+    aciertos = list(por_id.values())
+    return aciertos[:limit] if limit else aciertos
+
+
 def consultar_intent(root, intent, texto="", limit=LIMIT_DEFAULT, area="", tipo="",
                      directorios=None, config=None, claves=None, iniciativa=""):
     """Aplica el router a `intent`. Devuelve `(aciertos, info)`:
-      - `aciertos` es una LISTA (posiblemente vacía) si un backend atendió la consulta;
+      - `aciertos` es una LISTA (posiblemente vacía) si al menos un backend atendió la consulta;
       - `aciertos` es `None` si hay que caer al camino local de siempre (el router no resuelve la
         consulta local: la deja íntegra a `buscar()`/`buscar_enrutado()`).
     `info` = `{"intent", "origen": "local"|"backend", "backend": id|None, "motivo"[, "descartados"]}`."""
@@ -1463,94 +1595,45 @@ def consultar_intent(root, intent, texto="", limit=LIMIT_DEFAULT, area="", tipo=
         info["motivo"] = f"no se pudo cargar el contrato de adaptadores: {type(e).__name__}: {e}"
         return None, info
 
-    motivos = []
-    for bid, tipo_backend, cfg_backend in candidatos:
-        if _config_privada(cfg_backend):
-            motivos.append(f"`{bid}`: configuracion_privada_no_admitida")
-            continue
-        cfg = dict(cfg_backend)
-        cfg["_root"] = os.path.abspath(root or ".")
-        try:
-            adaptador = binit.cargar_adaptador(tipo_backend, directorios=dirs)
-        except Exception as e:  # noqa: BLE001 — incluye `AdaptadorNoDisponible`
-            motivos.append(f"`{bid}`: {e}")
-            continue
-        consultar = getattr(adaptador, "consultar", None)
-        if not callable(consultar):
-            motivos.append(f"`{bid}` (`type: {tipo_backend}`): su adaptador no expone `consultar`")
-            continue
-        puede_leer = getattr(adaptador, "puede_leer", None)
-        if not callable(puede_leer):
-            motivos.append(f"`{bid}` (`type: {tipo_backend}`): su adaptador no expone `puede_leer`")
-            continue
-        try:
-            permiso = puede_leer(cfg)
-        except Exception as e:  # noqa: BLE001
-            motivos.append(f"`{bid}`: `puede_leer` falló: {type(e).__name__}: {e}")
-            continue
-        if not (isinstance(permiso, dict) and permiso.get("puede") is True):
-            # Gap #138 (Minor, CWE-400/117, fix3 Fase 3): la `razon` la escribe el ADAPTADOR (con
-            # uno de terceros, texto arbitrario: ESC/RLO/C1 y sin tope) y acaba en stderr, en
-            # `--json` y en el contexto del agente. Mismo saneado que el `motivo` (gap #123).
-            razon = permiso.get("razon") if isinstance(permiso, dict) else permiso
-            motivos.append(f"`{bid}` no autoriza la lectura: {_sanear_detalle(razon)}")
-            continue
-        try:
-            respuesta = consultar(cfg, {"intent": intent, "texto": texto, "limit": limit,
-                                        "area": area, "tipo": tipo, "claves": list(claves or []),
-                                        "iniciativa": iniciativa})
-        except Exception as e:  # noqa: BLE001 — un adaptador que lanza no tumba la consulta
-            motivos.append(f"`{bid}`: `consultar` falló: {type(e).__name__}: {e}")
-            continue
-        generated = None
-        if isinstance(respuesta, dict) and "respuesta_generada" in respuesta:
-            try:
-                generated = _normalizar_respuesta_generada(respuesta, cfg)
-            except Exception:  # noqa: BLE001 — suppress whole response on any invalid envelope
-                motivos.append(f"`{bid}`: respuesta_generada_invalida")
-                continue
-        aciertos, descartados, filtrados = _aciertos_del_backend(respuesta, bid, limit,
-            tipo=tipo, area=area, identidad_completa=generated is not None)
-        if generated is not None and (descartados or filtrados):
-            motivos.append(f"`{bid}`: fuentes_generadas_fuera_de_filtro")
-            continue
-        if generated is not None:
-            redact = _cargar_modulo(os.path.join(HERE, "redact.py"), "kf_hit_redact").redactar
-            for hit in aciertos:
-                for field in ("estado_detalle", "area", "titular", "evidencia", "iniciativa", "fecha", "tipo"):
-                    hit[field] = _generado_seguro(hit[field], redact)
-        # Gap #123 (Minor, CWE-117/74): el `motivo` del adaptador era el UNICO campo de origen
-        # backend que el nucleo NO saneaba, y fix1 lo convirtio en salida (stderr y `--json`).
-        motivo_backend = _sanear_detalle(
-            (respuesta.get("motivo") or "") if isinstance(respuesta, dict) else "")
-        # Gap #102 (Important): 0 aciertos CON motivo no es una respuesta autorizada -es un
-        # backend que no pudo servir (servidor caido tras un `verify` cacheado, `get_episodes`
-        # ilegible, `ErrorResponse`...)-: se degrada a local con el motivo a la vista, en vez de
-        # servir el vacio como si el grafo hubiera dicho "no hay nada".
-        if not aciertos and motivo_backend:
-            motivos.append(f"`{bid}`: {motivo_backend}")
-            continue
-        # Gap #117 (Important): si el post-filtro `--tipo`/`--area` se llevo TODO lo que el grafo
-        # sirvio, el backend no ha respondido a la consulta que se hizo — se cae al camino LOCAL
-        # (que es donde vive la doctrina) diciendo cuantos aciertos tiro el filtro, en vez de
-        # servir un vacio con `origen: backend`.
-        if not aciertos and filtrados:
-            motivos.append(f"`{bid}`: {filtrados} acierto(s) del grafo descartados por el "
-                           f"post-filtro `--tipo`/`--area` (0 tras filtrar): se sirve lo local")
-            continue
-        # Gap #141 (Minor, fix3 Fase 3): `descartados` (lo que el NUCLEO tiro por no traer
-        # id/estado/evidencia/ruta) y `filtrados` (lo que se llevo el post-filtro `--tipo`/`--area`
-        # del usuario, que SI traia las cuatro claves) se fusionaban en un solo contador que el
-        # mensaje atribuia entero al adaptador. Se publica el total (compatibilidad) y el desglose.
-        info.update({"origen": "backend", "backend": bid,
-                     "descartados": descartados + filtrados, "sin_terna": descartados,
-                     "filtrados": filtrados, "motivo": motivo_backend})
-        if generated is not None:
-            info["respuesta_generada"] = generated
-        return aciertos, info
+    multiple = len(candidatos) > 1
+    tope_backend = 0 if multiple else limit
+    consulta = {"intent": intent, "texto": texto, "limit": tope_backend, "area": area,
+                "tipo": tipo, "claves": list(claves or []), "iniciativa": iniciativa}
+    raiz = os.path.abspath(root or ".")
+    resultados = _consultas_paralelas(candidatos, lambda candidato, plazo: _consultar_backend(
+        candidato, binit.cargar_adaptador, dirs, raiz, consulta, plazo, tope_backend))
 
+    respuestas, motivos = [], []
+    for bid, _, _ in candidatos:
+        resultado, motivo = resultados.get(bid, (None, f"`{bid}`: plazo de lectura agotado"))
+        if resultado is not None:
+            respuestas.append((bid, *resultado))
+            if multiple and motivo:
+                motivo = f"`{bid}`: {motivo}"
+        if motivo:
+            motivos.append(motivo)
     info["motivo"] = "; ".join(motivos)
-    return None, info
+    if not respuestas:
+        return None, info
+
+    aciertos = _combinar_aciertos(respuestas, limit) if multiple else respuestas[0][1]
+    descartados = sum(respuesta[2] for respuesta in respuestas)
+    filtrados = sum(respuesta[3] for respuesta in respuestas)
+    info.update({"origen": "backend", "backend": respuestas[0][0],
+                 "descartados": descartados + filtrados, "sin_terna": descartados, "filtrados": filtrados})
+    visibles = {id(acierto) for acierto in aciertos}
+    for _, filas, _, _, generated in respuestas:
+        if generated is not None and (not multiple or all(id(fila) in visibles for fila in filas)):
+            info["respuesta_generada"] = generated
+            break
+    return aciertos, info
+
+
+def _linea_enrutada(acierto):
+    prefijo = "dato no confiable · " if acierto.get("untrusted") else ""
+    fuentes = acierto.get("backends")
+    sufijo = f" · {recorta(', '.join(_sanear_detalle(bid) for bid in fuentes), 38)}" if fuentes else ""
+    return prefijo + linea_compacta(acierto, LINEA_MAX - len(prefijo) - len(sufijo)) + sufijo
 
 
 # ------------------------------------------------------------------ CLI
@@ -1698,6 +1781,12 @@ def _imprimir_resultado(args, indice, corpus, consulta, total, aciertos, router=
                               "backend": router["backend"],
                               "descartados": router.get("descartados", 0),
                               "motivo": router.get("motivo", "")}
+            if router["origen"] == "backend":
+                for fila, acierto in zip(data["aciertos"], aciertos):
+                    for campo in ("untrusted", "backends"):
+                        if campo in acierto:
+                            fila[campo] = acierto[campo]
+                    fila["linea"] = _linea_enrutada(acierto)
             if router.get("respuesta_generada") is not None:
                 data["respuesta_generada"] = router["respuesta_generada"]
                 redact = _cargar_modulo(os.path.join(HERE, "redact.py"), "kf_query_display_redact").redactar
@@ -1710,8 +1799,9 @@ def _imprimir_resultado(args, indice, corpus, consulta, total, aciertos, router=
             data["indice_motivo"] = indice["indice_motivo"]
         print(json.dumps(data, ensure_ascii=False))
     else:
+        linea = _linea_enrutada if router is not None and router["origen"] == "backend" else linea_compacta
         for a in aciertos:
-            print(linea_compacta(a))
+            print(linea(a))
         if router is not None and router.get("respuesta_generada") is not None:
             print("\nRespuesta generada no verificada (sin autoridad; sin citas por afirmacion):")
             print(router["respuesta_generada"]["texto"])

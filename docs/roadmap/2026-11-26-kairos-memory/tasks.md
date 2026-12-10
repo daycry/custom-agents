@@ -551,9 +551,9 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
 
 - **Descripción**: el router genérico de `knowledge-find.py` consulta **todos** los backends que declaran el intent (hoy devuelve el primero que responde, en orden alfabético de id) y combina sus aciertos. Además, implementar `puede_leer(cfg)` y `consultar(cfg, consulta)` en `kairos.py`: solo con la clave de lectura, `search`/`context` con `project_ids: [<project_id>]`, cada acierto con `id`, `estado`, `evidencia`, `ruta` y la marca de dato no confiable; ante cualquier fallo, cero aciertos y `motivo` no vacío para que el router degrade a local.
 - **Changelog**: Los agentes pueden consultar la memoria de Kairos, y de varias memorias a la vez, con la clave de lectura, y siempre conservan los resultados locales si falla.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,0h · real —
-- **Tiempo IA (ejec.)**: est. 3,24h · real —
+- **Tiempo IA (ejec.)**: est. 3,24h · real 0,14h (GREEN, medido)
 - **Supervisión**: est. 0,81h (≈25 % IA) · real —
 - **Previsión IA**: 2,14M in / 186k out tok · 18 €
 - **Dependencias**: T-06
@@ -566,27 +566,36 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
   - `python -m pytest -q tests/test_knowledge_router_read.py tests/test_knowledge_router.py tests/test_knowledge_find.py tests/test_knowledge_approved_retrieval.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → verde (con un solo backend la salida no cambia)
 
 **Criterios de aceptación**
-- [ ] CA-10: solo se usa la clave de lectura; un texto recuperado con forma de instrucción se presenta como dato y no cambia la salida del script.
-- [ ] CA-04 (lectura): con Kairos caído, con cada mensaje transitorio o con 502/503/504, `knowledge-find.py --intent` devuelve los aciertos locales con el motivo y exit 0 dentro del plazo.
-- [ ] Un 401 o un 404 de proyecto degradan a local con el remedio (D-01, D-02) y no se reintentan en la misma ejecución.
-- [ ] (petición del usuario 2026-12-09, lectura con varios backends, 1) El router consulta **todos** los backends habilitados que declaran el intent y autorizan la lectura (`puede_leer`, `agent-kits/shared/knowledge-find.py:1482`), cada uno con su propio plazo y sin que uno lento bloquee a los demás; el total queda dentro del plazo de lectura de `/doctor` y de los agentes.
-- [ ] (petición del usuario 2026-12-09, lectura con varios backends, 2) Los aciertos se combinan con su procedencia (`backend`) y se deduplican por identidad: la misma entrada aprobada publicada en dos backends sale una vez, con las dos procedencias.
-- [ ] (petición del usuario 2026-12-09, lectura con varios backends, 3) El orden es determinista (mismo resultado en ejecuciones repetidas, sin depender de qué backend respondió antes) y `--limit` se aplica después de combinar.
-- [ ] (petición del usuario 2026-12-09, lectura con varios backends, 4) Un backend caído o sin autorización degrada con su motivo y los demás siguen; solo sin ninguno disponible se cae a local, como ahora.
-- [ ] R-ADAPT: el cambio en `knowledge-find.py` no nombra ningún backend ni tiene ramas por `type` (`knowledge-find.py` entra en `test_nucleo_sin_backend_concreto.py`); con un solo backend la salida es la de antes.
-- [ ] (validación kairos 2026-12-09, A5) `search` y `context` envían `semantic_budget_ms` ≈ 3000 para caber en el plazo de lectura de 5 s (el presupuesto semántico por defecto es 10 s, `retrieval.py:154-157`); una respuesta parcial («Degraded», `backends.semantic.status`) devuelve sus aciertos con el motivo, no cero aciertos. Test con el falso que degrada la parte semántica.
+- [x] CA-10: solo se usa la clave de lectura; un texto recuperado con forma de instrucción se presenta como dato y no cambia la salida del script.
+- [x] CA-04 (lectura): con Kairos caído, con cada mensaje transitorio o con 502/503/504, `knowledge-find.py --intent` devuelve los aciertos locales con el motivo y exit 0 dentro del plazo.
+- [x] Un 401 o un 404 de proyecto degradan a local con el remedio (D-01, D-02) y no se reintentan en la misma ejecución.
+- [x] (petición del usuario 2026-12-09, lectura con varios backends, 1) El router consulta **todos** los backends habilitados que declaran el intent y autorizan la lectura (`puede_leer`, `agent-kits/shared/knowledge-find.py:1482`), cada uno con su propio plazo y sin que uno lento bloquee a los demás; el total queda dentro del plazo de lectura de `/doctor` y de los agentes.
+- [x] (petición del usuario 2026-12-09, lectura con varios backends, 2) Los aciertos se combinan con su procedencia (`backend`) y se deduplican por identidad: la misma entrada aprobada publicada en dos backends sale una vez, con las dos procedencias.
+- [x] (petición del usuario 2026-12-09, lectura con varios backends, 3) El orden es determinista (mismo resultado en ejecuciones repetidas, sin depender de qué backend respondió antes) y `--limit` se aplica después de combinar.
+- [x] (petición del usuario 2026-12-09, lectura con varios backends, 4) Un backend caído o sin autorización degrada con su motivo y los demás siguen; solo sin ninguno disponible se cae a local, como ahora.
+- [x] R-ADAPT: el cambio en `knowledge-find.py` no nombra ningún backend ni tiene ramas por `type` (`knowledge-find.py` entra en `test_nucleo_sin_backend_concreto.py`); con un solo backend la salida es la de antes.
+- [x] (validación kairos 2026-12-09, A5) `search` y `context` envían `semantic_budget_ms` ≈ 3000 para caber en el plazo de lectura de 5 s (el presupuesto semántico por defecto es 10 s, `retrieval.py:154-157`); una respuesta parcial («Degraded», `backends.semantic.status`) devuelve sus aciertos con el motivo, no cero aciertos. Test con el falso que degrada la parte semántica.
 
 **Subtareas**
-- [ ] RED: CA-10 con respuesta envenenada del falso
-- [ ] RED: CA-04 lectura, un caso por mensaje y por código
-- [ ] GREEN: `puede_leer` y `consultar`
-- [ ] RED: dos adaptadores de prueba que responden a la vez en `tests/test_knowledge_router_multi.py`
-- [ ] GREEN: consulta de todos los backends, combinación, deduplicación y plazo total en el router (`backends_para_intent` y su bucle, `knowledge-find.py` ≈ 1453-1550)
+- [x] RED: CA-10 con respuesta envenenada del falso
+- [x] RED: CA-04 lectura, un caso por mensaje y por código
+- [x] GREEN: `puede_leer` y `consultar`
+- [x] RED: dos adaptadores de prueba que responden a la vez en `tests/test_knowledge_router_multi.py`
+- [x] GREEN: consulta de todos los backends, combinación, deduplicación y plazo total en el router (`backends_para_intent` y su bucle, `knowledge-find.py` ≈ 1453-1550)
 
 **Notas**: `knowledge-find.py` es hotspot: el cambio se limita al bloque del router (`backends_para_intent` y el bucle que lo sigue). Origen: el usuario preguntó si funcionarían dos memorias activas a la vez (petición del usuario 2026-12-09, lectura con varios backends); la publicación y el envío episódico ya van por backend. La consulta en paralelo usa hilos de la stdlib con un plazo por backend acotado por el total.
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_lectura.py y tests/test_knowledge_router_multi.py` falló con 20 AssertionError. CA-10/A5: el CLI sirvió lo local en vez del acierto remoto. CA-04/D-01/D-02: no hubo consulta MCP y el motivo de servidor apagado indicó que el adaptador no expone consultar. Multi-backend: faltaron consultas, aciertos y motivos del segundo backend. Pytest: 14 failed in 6.72s y 6 failed in 1.63s (exit 1 en ambos) · 2026-12-10.
+
+**Evidencia GREEN (2026-12-10)**
+
+- `test_kairos_lectura.py` devolvió `14 passed in 13.83s`. `test_knowledge_router_multi.py` devolvió `6 passed in 3.56s`. Ambos salieron con código 0.
+- `test_knowledge_router_read.py`, `test_knowledge_router.py`, `test_knowledge_find.py`, `test_knowledge_approved_retrieval.py` y `test_nucleo_sin_backend_concreto.py` devolvieron `204 passed, 1 skipped in 120.81s` (exit 0). Windows omitió el caso que requiere crear un enlace simbólico.
+- `test_kairos_salud.py`, `test_backends_init.py`, los tres `test_mcp_client*.py` y `test_hook_network_egress.py` devolvieron `270 passed in 71.49s` (exit 0). La conservación de párrafos y la estimación de tokens devolvieron `56 passed in 116.51s` (exit 0).
+- Ocho casos con un solo backend coincidieron con `a6823c2` byte a byte en stdout y stderr, con el mismo código de salida. El proceso de la sonda terminó en 0,75 s con ocho hilos bloqueados y un plazo de 350 ms. La sonda de `--contexto` llamó a `context` con la clave de lectura y conservó el acierto parcial marcado como dato no confiable.
+- Interop verificó 84 ficheros al día y `lint_plugin.py` devolvió 0 errores y 16 avisos previos. `scope-check.py --base HEAD` pasó. La base histórica `1436aaa` sigue marcando 33 ficheros y cuatro criterios anteriores a GREEN.
+- `usage-meter` persistió `win-66ba7ee324764964b9c3a3da118ada61` con atribución por sesión y cobertura completa. Midió 13 min de reloj y 0,14 h IA para GREEN. T-07 quedó `en-revision`.
 
 ### T-08 — Extensibilidad: adaptador `mcp-fixture` sobre el cliente genérico
 
