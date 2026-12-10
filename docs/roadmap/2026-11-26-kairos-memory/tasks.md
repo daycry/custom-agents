@@ -39,13 +39,13 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 1 — Redacción por destino | 2 | 2 | 100.0% | 0 / 16,8h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
 | Fase 2 — Cliente MCP genérico y servidor falso | 3 | 3 | 100.0% | 0 / 30,0h | 0 / 10,2h | 0 / 2,55h | 0 / 7,31M |
 | Fase 3 — Adaptador kairos: salud y lectura | 5 | 5 | 100.0% | 0 / 22,8h | 0 / 8,78h | 0 / 2,07h | 0 / 5,94M |
-| Fase 4 — /setup y /doctor | 0 | 2 | 0% | 0 / 15,0h | 0 / 6,24h | 0 / 1,56h | 0 / 4,47M |
+| Fase 4 — /setup y /doctor | 2 | 2 | 100.0% | 0 / 15,0h | 0 / 6,24h | 0 / 1,56h | 0 / 4,47M |
 | Fase 5 — Motor de entrega reutilizable | 0 | 2 | 0% | 0 / 9,0h | 0 / 5,04h | 0 / 1,26h | 0 / 3,61M |
 | Fase 6 — Publicación documental | 0 | 4 | 0% | 0 / 27,6h | 0 / 12,72h | 0 / 3,03h | 0 / 8,69M |
 | Fase 7 — Envío episódico (journal e hitos) | 0 | 4 | 0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 8 — Extensibilidad, ciclo, documentación e interop | 0 | 4 | 0% | 0 / 12,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
 | Fase 9 — Integración real | 0 | 1 | 0% | 0 / 6,6h | 0 / 1,8h | 0 / 0,45h | 0 / 1,29M |
-| **TOTAL** | **10** | **27** | **37.0%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
+| **TOTAL** | **12** | **27** | **44.4%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -710,13 +710,14 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
 
 ## Fase 4 — /setup y /doctor
 
-**Estado**: en-revision · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
+**Estado**: completado · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
 
 ### T-10 — Validación sin red de la configuración y paso guiado de `/setup`
 
 - **Descripción**: dos funciones OPCIONALES nuevas del contrato de adaptador: `campos_config()` (campos que pide `/setup`, con tipo, ayuda y si es una ruta a un secreto) y `validar_config(cfg, raiz)` (sin red). Un script genérico nuevo, `skills/knowledge-services/scripts/backend-config.py --type <t> [--campos | --validar - --root <proyecto>]`, carga el adaptador por `type` con `cargar_adaptador` y las llama; sale 0, o 1 con los errores nombrando el campo. `kairos.py` implementa ambas (URL, `allow_remote`, `project_id`, rutas de las dos claves, journal, hitos). `/setup` recorre los campos del tipo elegido, valida con ese script y solo escribe `taxonomy.json` con exit 0; no nombra ningún backend. La comprobación en vivo (`capture_policy` con la clave de escritura) queda en `/doctor`.
 - **Changelog**: `/setup` guía la activación de cualquier backend de memoria con los campos que declara su adaptador y rechaza, sin conectar, una configuración inválida.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-10
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real 0,14h
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -742,7 +743,7 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
 - [x] Paso de `commands/setup.md` (5-sexies) y regenerar `interop/`
 - [x] Añadir `backend-config.py` a `test_nucleo_sin_backend_concreto.py`
 
-**Notas**: decisión D-04 del plan (resuelve la pregunta abierta del diseño: script genérico por `type` con dos funciones opcionales del contrato; no `--propose-config`, que lee el `config` de un `taxonomy.json` ya escrito, ni un subcomando del adaptador, que obligaría a `/setup` a conocer el fichero del backend). `test_backends_init.py` mantiene la prohibición de nombrar a Kairos en `/setup`, `/doctor` y el núcleo; T-22 la relaja solo para `SKILL.md`, `backends/README.md` y `add-backend.md`, donde Kairos es el ejemplo. Patrón de paso de `/setup`: `commands/setup.md:63`. Piezas que describen (E17): `agent-kits/shared/capabilities.py`, `skills/knowledge-services/backends/README.md`.
+**Notas**: decisión D-04 del plan (resuelve la pregunta abierta del diseño: script genérico por `type` con dos funciones opcionales del contrato; no `--propose-config`, que lee el `config` de un `taxonomy.json` ya escrito, ni un subcomando del adaptador, que obligaría a `/setup` a conocer el fichero del backend). Detalle archivado: [execution-history.md](execution-history.md) · SHA-256 `6b1430363cad`.
 
 
 RED: `python -m pytest -q --tb=no -rs skills/knowledge-services/scripts/test_backend_config.py skills/knowledge-services/scripts/test_kairos_config.py skills/knowledge-services/scripts/test_backends_init.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` falló con 20 AssertionError por la ausencia de backend-config.py, las funciones opcionales y el paso guiado de /setup. Pytest: 20 failed, 12 passed, 1 skipped in 1.60s (exit 1). Los tres casos de ACL prepararon claves ficticias con icacls en directorios temporales. El caso de modo POSIX se omitió en Windows. usage-meter (Codex) devolvió fuente estimada sin contadores de uso · 2026-12-10.
@@ -786,7 +787,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_config.py y test_backend_con
 
 - **Descripción**: el bloque genérico de capacidades de `doctor.py` pinta, si `health` trae la lista opcional `capacidades`, una fila por capacidad con su veredicto y remedio, sin nombrar ningún backend. `kairos.py` aporta los remedios: captura apagada, falta de `write`, «no verificable sin publicar», 401, 403/404 por permisos, 404 de proyecto no visible, 421/403 de origen, `Deprecation` y `pendiente` antiguo en la cola.
 - **Changelog**: `/doctor` muestra el estado de cada capacidad de la memoria externa con el remedio concreto.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-10
 - **Tiempo humano**: est. 9,0h · real —
 - **Tiempo IA (ejec.)**: est. 3,84h · real —
 - **Supervisión**: est. 0,96h (≈25 % IA) · real —
@@ -812,7 +814,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_config.py y test_backend_con
 - [x] GREEN: lista opcional `capacidades` en el bloque genérico (`doctor.py:1977`)
 - [x] Remedios en `kairos.py`
 - [x] Documentar el campo opcional en `backends/README.md` y la referencia de `/doctor` (ES y EN)
-- [ ] Integrar el aviso M8 al disponer del estado de antigüedad de T-13.
+- Aviso M8: traspasado a T-13 (criterio M8, con `kairos.py` y `test_kairos_doctor.py` en sus Archivos) en la revisión de la Fase 4, intento 1, gap m6.
 
 **Notas**: `doctor.py` es el hotspot n.º 1: el cambio se limita a `_linea_capacidad_backend` y a una función nueva. `capabilities.py` solo se toca si el registro necesita la entrada; si no, se quita de `Archivos` con nota. Decisiones D-01 y D-02. Piezas que describen (E17): `agent-kits/shared/capabilities.py`, `docs/agents/knowledge-curator.md`, `skills/knowledge-services/backends/README.md`.
 
@@ -929,7 +931,7 @@ RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` f
 - **Tipo**: backend
 - **Tiempo IA (ejec.)**: est. 0,6h · real —
 - **Dependencias**: T-26 (completada); T-42 de Kairos cerrado (lo confirma la sesión kairos por el tablero)
-- **Archivos**: `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/redact.py`, `agent-kits/shared/test_redact_para.py`, `skills/knowledge-services/backends/kairos_assets/errores.json`, `skills/knowledge-services/scripts/test_kairos_salud.py`
+- **Archivos**: `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/redact.py`, `agent-kits/shared/test_redact_para.py`, `skills/knowledge-services/backends/kairos_assets/errores.json`, `skills/knowledge-services/scripts/test_kairos_salud.py`, `skills/knowledge-services/scripts/test_kairos_config.py` (nota de la revisión de la Fase 4, intento 3: los casos `interior` y `enlace` de `test_rechaza_rutas_de_clave` deben crear la clave con ACL privada para aislar la comprobación de rutas)
 - **Verificación**:
   - `python -m pytest -q -n 2 agent-kits/shared/test_redact_para.py agent-kits/shared/test_redact.py tests/test_copias_declaradas.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py skills/knowledge-services/scripts/test_kairos_salud.py` → verde
   - `KAIROS_REPO_DIR=<knowledge-graphs con T-42 cerrado> python tests/integration/privacy-oracle-drift.py` → `OK`
@@ -1344,50 +1346,9 @@ RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` f
 - 2026-12-10 · «Revisión de dos lentes — intento 2: Fase 2 (T-03, T-04, T-05) — cliente MCP genérico y servidor falso, fix1 (T-03, T-04, T-05)» → [execution-history.md](execution-history.md) · SHA-256 `5e31c208c3049b2f6a4c140e950a0e8131e4564bf5e80ed94602b71d29a62d17` · veredicto final: T-03 aprobado (intento 2), T-04 aprobado (intento 2), T-05 aprobado (intento 2)
 - 2026-12-10 · «Revisión de dos lentes — intento 1: Fase 3 (T-26, T-06, T-07, T-08, T-09) — adaptador kairos: salud y lectura (T-26, T-06, T-07, T-08, T-09)» → [execution-history.md](execution-history.md) · SHA-256 `de9171c44a67c3b88f7865c65263e393883710b39230cfb528ee356c989acf2c`
 - 2026-12-10 · «Revisión de dos lentes — intento 2: Fase 3 (T-26, T-06, T-07, T-08, T-09) — adaptador kairos: salud y lectura, fix1 (T-26, T-06, T-07, T-08, T-09)» → [execution-history.md](execution-history.md) · SHA-256 `43b0346f9170bfeb4c8c56dc4bd5390f8e25816129e4f1a014b283441e56c96c` · veredicto final: T-06 aprobado (intento 2), T-07 aprobado (intento 2), T-08 aprobado (intento 2), T-09 aprobado (intento 2), T-26 aprobado (intento 2)
+- 2026-12-10 · «Revisión de dos lentes — intento 1: Fase 4 (T-10, T-11) — /setup y /doctor (T-10, T-11)» → [execution-history.md](execution-history.md) · SHA-256 `d0bea173caf92c4ec5b66a45c7de8941013ccb0296133905a7692615bec27a9a`
+- 2026-12-10 · «Revisión de dos lentes — intento 2: Fase 4 (T-10, T-11) — /setup y /doctor, fix1 (T-10, T-11)» → [execution-history.md](execution-history.md) · SHA-256 `1e10b532e891f3b998f4fea44370a08560371d949cab9ab555bb020e26fde446`
+- 2026-12-10 · «Revisión de dos lentes — intento 3: Fase 4 (T-10, T-11) — /setup y /doctor, fix2 (T-10, T-11)» → [execution-history.md](execution-history.md) · SHA-256 `887a61fc9ee81c75519d6720ff65c5d127163b5e0dcf3794c1da20e48c1388de` · veredicto final: T-10 aprobado (intento 3), T-11 aprobado (intento 3)
 
 
 
-## Revisión de dos lentes — intento 1: Fase 4 (T-10, T-11) — /setup y /doctor (T-10, T-11)
-
-**Veredicto del plugin**: gaps (T-10, T-11)
-
-Lentes A+B y C (Opus, contexto fresco, dos agentes) sobre `9579177..312e108` (18 ficheros de código). La Lente C la fuerza el orquestador por las rutas de clave, los enlaces, las ACL y el texto del servidor en la terminal. Implementó Codex.
-
-Lo que sale bien:
-- **Lente A:** los demás criterios ✓ (CA-01 con socket espía, CA-02, CA-12, CA-27, 401, A2, R-ADAPT, interop con el paso 5-sexies en las dos copias). La medida de TOKEN-EFFICIENCY es coherente.
-- **Lente B:** sin regresión en `doctor.py` (fila sin `capacidades`, tope por hilo, `--json`).
-`\?`- **Lente C:** rutas con `..`, UNC, `\?\`, uniones, mayúsculas y nombres 8.3 rechazadas; TOCTOU cerrado al revalidar antes de abrir; la clave nunca se lee en la validación; SSRF coherente con el guard del cliente en 28 casos; ANSI, C1, bidi y U+2028 saneados en `/doctor`.
-
-Resultado: 0 Critical, 2 Important y 6 Minor. T-10 y T-11 vuelven a `en-progreso` para el fix1.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| I1 | Important | La ACL de Windows se comprueba con una lista negra de 3 SID (Everyone, Users y Authenticated Users): la clase queda abierta y no equivale al `modo & 0o077` de POSIX. Un fichero con lectura para Guests, INTERACTIVE, NETWORK, ANONYMOUS, Usuarios del dominio u otro usuario, o con `WRITE_DAC`/`WRITE_OWNER` para Everyone, sale `privada=True`. Corrección por lista blanca: solo el propietario, SYSTEM y Administrators; se rechaza cualquier otro SID con lectura, `WRITE_DAC` o `WRITE_OWNER` (CWE-732). Origen: C (`scratchpad/km/rev/f4/probe_acl.py`) | T-10 | corregido en fix1 (`20b809e` y `d1a1390`; verificado en el intento 2) | `skills/knowledge-services/backends/kairos.py:81,88` |
-| I2 | Important | El contrato opcional nuevo (`campos_config()` y `validar_config(cfg, raiz)`: forma de cada campo, marca `secreto` y valor devuelto) no está documentado para quien escribe un adaptador. `docs/agents/CONTRACTS.md` está en Archivos y no se tocó, y `backends/README.md` solo describe `capacidades`. Un adaptador de terceros no sabría declararlas (R-ADAPT). Origen: A | T-10 | corregido en fix1 (`20b809e` y `d1a1390`; verificado en el intento 2) | `skills/knowledge-services/backends/README.md` |
-| m1 | Minor | La regla «fuera del proyecto» compara rutas y no ve los enlaces duros: `fuera/hard.key`, enlazado a `proyecto/secreto.key`, pasa la validación con un contenido que se puede comitear. Se cierra rechazando `st_nlink > 1` (CWE-59). Origen: C | T-10 | corregido en fix1 (`20b809e` y `d1a1390`; verificado en el intento 2) | `skills/knowledge-services/backends/kairos.py:104-107` |
-| m2 | Minor | El paso 5-sexies perdió sin pedirlo la consulta opt-in al servidor (`--avisos-grupo --consultar-servidor`, solo loopback) y la frase «nada de auto-discovery de red», aunque `knowledge-sync.py:371` sigue ofreciendo esa opción. Origen: A (fuera de lente) | T-10 | corregido en fix1 (`20b809e` y `d1a1390`; verificado en el intento 2) | `commands/setup.md:82-84` |
-| m3 | Minor | Una capacidad con `estado` fuera de los cuatro valores se descarta sin aviso (en el agregado sale «estado desconocido»): `{nombre:"cola", estado:"pendiente"}` desaparece del informe. Origen: B | T-11 | corregido en fix1 (`20b809e` y `d1a1390`; verificado en el intento 2) | `agent-kits/shared/doctor.py:1988-1989` |
-| m4 | Minor | La excepción de `health()` se interpola (`{e}`) sin `_sanear_detalle`. Es anterior al diff, pero se toca en la misma función. Origen: C (fuera de lente) | T-11 | corregido en fix1 (`20b809e` y `d1a1390`; verificado en el intento 2) | `agent-kits/shared/doctor.py:2056` |
-| m5 | Minor | Si el adaptador declara `capacidades`, `/doctor` ya no llama a `verify()` y se pierde el aviso de desfase. Es latente: el `verify` de kairos aún es un stub (`kairos.py:461`) y llega en T-16. Origen: B | T-11 | deuda aceptada (criterio de cierre del usuario, 2026-11-20); destino T-16, con criterio nuevo | `agent-kits/shared/doctor.py:2058-2060` |
-| m6 | Minor | El traspaso de M8 a T-13 está incompleto: T-13 solo pide que la antigüedad «aparezca en el estado», y sus Archivos no incluyen `kairos.py` ni `doctor.py`, así que la fila de `/doctor` se quedaba sin dueño. Origen: A | T-11 | corregido en el plan: la subtarea M8 pasa a T-13, con `kairos.py`, su test de `/doctor` en Archivos y la fila en el criterio | `docs/roadmap/2026-11-26-kairos-memory/tasks.md` (T-13) |
-
-## Revisión de dos lentes — intento 2: Fase 4 (T-10, T-11) — /setup y /doctor, fix1 (T-10, T-11)
-
-**Veredicto del plugin**: gaps (T-10)
-
-Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre el fix1 (`0ee99fd..d1a1390`, de Codex), con la tabla del intento 1 traspasada. I1, I2 y m1-m4 quedan corregidos y verificados:
-- **I1 y m1:** `probe_acl2.py` rechaza Guests, INTERACTIVE, NETWORK, ANONYMOUS, Users, Everyone RD/WDAC/WO y la lectura de otro usuario. Sin fallo abierto ante errores de la API. El enlace duro se rechaza.
-- **I2:** el contrato está en `backends/README.md` y `CONTRACTS.md`, coherente con `backend-config.py`.
-- **m2-m4:** corregidos y cubiertos por tests. `escribir_clave_privada` no relaja ningún caso.
-
-Resultado: 0 Critical, 1 Important nuevo y 2 Minor nuevos. T-10 vuelve a `en-progreso` para el fix2.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| I3 | Important | La lista blanca rechaza el ACE de `OWNER RIGHTS` (S-1-3-4), que equivale al propietario. En Python 3.13 sobre Windows, `os.mkdir(d, 0o700)` y `tempfile.mkdtemp()` (y el `tmp_path` de pytest) crean una ACL con solo SYSTEM, Administradores y `DERECHOS DE PROPIETARIO:(F)`, así que una clave privada escrita ahí sale `privada=False` y `/setup` la rechaza. Los tests lo esquivaban con `icacls`. Origen: B (`scratchpad/km/rev/f4b/probe_perfil.py`) | T-10 | pendiente (fix2 de T-10: aceptar S-1-3-4 y un caso real con `os.mkdir(0o700)`) | `skills/knowledge-services/backends/kairos.py:93` |
-| m7 | Minor | La lista blanca solo vigila la lectura, `WRITE_DAC` y `WRITE_OWNER`: un SID ajeno con escritura (W) o borrado (D) pasa, y otro usuario podría sustituir la clave sin leerla. No equivale aún al `0o077` de POSIX (CWE-732). Origen: C | T-10 | pendiente (fix2 de T-10) | `skills/knowledge-services/backends/kairos.py:77` |
-| m8 | Minor | El contrato no dice que `raiz` puede llegar relativa y sin resolver: `setup.md` pasa `--root .` y `backend-config.py:22` entrega `Path(".")`. Un adaptador de terceros que haga `is_relative_to(raiz)` sin resolver no detectaría una clave dentro del proyecto. Origen: A | T-10 | pendiente (fix2 de T-10: `backend-config.py` entrega la raíz resuelta y el contrato lo garantiza) | `skills/knowledge-services/scripts/backend-config.py:22` |
-
-## Revisión de dos lentes — intento 3: Fase 4 (T-10, T-11) — /setup y /doctor, fix2 (T-10, T-11)
-
-Pendiente de revisión; sin veredicto.
