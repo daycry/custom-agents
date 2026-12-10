@@ -396,11 +396,54 @@ def test_fix3_fase6_redacta_las_variantes_de_bloque_yaml(plantilla):
     assert (secreto in salida, oraculo_detecta(salida)) == (False, False), salida
 
 
-def test_fix3_fase6_redacta_bloques_yaml_con_prefijos_generados():
+@pytest.fixture(scope="module")
+def oraculo_yaml_fix4():
+    ruta = os.environ.get("PRIVACY_ORACLE_FIX4_PATH")
+    if not ruta:
+        return oraculo_detecta
+
+    # La revisión usa la copia externa; en CI se conserva el oráculo vendorizado.
+    with open(ruta, "rb") as archivo:
+        copia = archivo.read()
+    sha256_4417ef8 = "53c11eef0a5ec7488a82a25908d72452fee24a71c8af02b2febc3a2b49eb8968"
+    assert hashlib.sha256(copia).hexdigest() == sha256_4417ef8
+    spec = importlib.util.spec_from_file_location(f"{ORACULO.__name__}_fix4", ruta)
+    oraculo = importlib.util.module_from_spec(spec)
+    exec(compile(copia, ruta, "exec"), vars(oraculo))
+
+    def detecta(texto):
+        try:
+            return oraculo.has_sensitive(texto)
+        except OraculoRechaza:
+            return True
+
+    return detecta
+
+
+@pytest.mark.parametrize("plantilla", [
+    pytest.param("password: |\n  x\r%s\n", id="literal-cr"),
+    pytest.param("password: |\n  x\r%s\nnext: 1\n", id="literal-con-campo-siguiente"),
+    pytest.param("password: |\n  aaa\r%s\r\n", id="literal-lf-y-crlf"),
+    pytest.param("  - password: |\n      x\r%s\n", id="literal-en-lista"),
+    pytest.param("token: >-\n  safe\r%s\n  more\n", id="plegado"),
+    pytest.param("api_key: |\n  x\r\r%s\n", id="cr-doble"),
+    pytest.param("password: |\r\n  x\r%s\r\n", id="crlf-y-cr"),
+])
+def test_fix4_fase6_redacta_bloques_yaml_con_cr_suelto(plantilla, oraculo_yaml_fix4):
+    secreto = "Zx8K2pQ9vL3mN7rT5wY1aB"
+    texto = plantilla % secreto
+    assert oraculo_yaml_fix4(texto), repr(texto)
+
+    salida = redact.redactar_para(texto, MARCA)
+
+    assert (secreto in salida, oraculo_yaml_fix4(salida)) == (False, False), repr(salida)
+
+
+def test_fix3_fase6_redacta_bloques_yaml_con_prefijos_generados(oraculo_yaml_fix4):
     azar = random.Random(20261210)
     secreto = "Zx8K2pQ9vL3mN7rT5wY1aB"
     fallos = []
-    for _ in range(120):
+    for caso in range(120):
         sangria = " " * azar.randrange(5)
         fragmentos = (">", ">> ", "- ", "? ", "* ", "+ ", "!!str ", "# ", "// ",
                       f"{azar.randrange(1, 100)}. ", f"&a{azar.randrange(100)} ")
@@ -408,12 +451,22 @@ def test_fix3_fase6_redacta_bloques_yaml_con_prefijos_generados():
         clave = azar.choice(("password", "api_key", "access_token"))
         indicador = azar.choice(("|", ">", "|-", ">+", "|2-"))
         publico = f"{sangria}host: visible\n"
-        texto = f"{sangria}{prefijo}{clave}: {indicador}\n{sangria}    {secreto}\n{publico}"
-        salida = redact.redactar_para(texto, MARCA)
-        if secreto in salida or oraculo_detecta(salida) or not salida.endswith(publico):
-            fallos.append((prefijo, clave, indicador, salida))
+        sangria_cuerpo = f"{sangria}    "
+        fin_cabecera, fin_linea = ("\n", "\r\n") if caso % 2 else ("\r\n", "\n")
+        cr_suelto = "\r" * (1 + caso % 2)
+        cabecera = f"{sangria}{prefijo}{clave}: {indicador}"
+        bloques = (
+            f"{cabecera}\n{sangria_cuerpo}{secreto}\n{publico}",
+            f"{cabecera}{fin_cabecera}{sangria_cuerpo}primera{fin_linea}"
+            f"{sangria_cuerpo}segunda{cr_suelto}{secreto}{fin_cabecera}{publico}",
+        )
+        for texto in bloques:
+            salida = redact.redactar_para(texto, MARCA)
+            detectado = oraculo_yaml_fix4(salida)
+            if secreto in salida or detectado or not salida.endswith(publico):
+                fallos.append((texto, salida))
 
-    assert not fallos, f"{len(fallos)} de 120 bloques fallaron: {fallos[:5]}"
+    assert not fallos, f"{len(fallos)} de 240 bloques fallaron: {fallos[:5]}"
 
 
 # ---- T-02: estructuras y «redactar → serializar una vez → hashear» ------------------------------

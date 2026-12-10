@@ -1124,6 +1124,9 @@ RED: `agent-kits/shared/test_redact_para.py (fix3_fase6 + yaml-fix3-prefijo-larg
 - `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → `71 passed in 26.34s` (exit 0).
 - La regresión y la medición conjunta de T-14 y T-16 constan en la evidencia de T-16.
 
+
+RED: `agent-kits/shared/test_redact_para.py (fix4_fase6 y test_fix3_fase6_redacta_bloques_yaml_con_prefijos_generados)` falló con 8 AssertionError en el fix4, H1, contra el oráculo de 4417ef8. Pytest: 8 failed, 637 deselected in 1.28s (exit 1). Las 7 variantes dieron assert (True, False) == (False, False), con el valor ficticio visible y sin detección en la salida. La prueba generativa falló en los 120 de 240 bloques que mezclaban CR, LF y CRLF · 2026-12-10.
+
 ### T-15 — Envío y estado remoto documental: tabla de `document_status`, M2, M3 y entrega incierta
 
 - **Descripción**: `enviar` y `estado_remoto` documentales de `kairos.py` para el motor, con la clave de escritura en ambos. `estado_remoto` aplica la tabla completa de `document_status` del diseño (versión igual, anterior, con hueco, mayor; mismo u otro `source_sha256`; jobs; `deleted`; `Resource not found` con y sin acceso probado). Tras una escritura, `Memory service temporarily unavailable`, 502/504, timeout y conexión cortada son `incierto` (M3); `busy` y `took too long` son transitorios puros.
@@ -1288,6 +1291,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix3_
 - `export-interop.py --check` → `84 ficheros al día` (exit 0). `lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` (exit 0, avisos previos).
 - `scope-check.py` desde el RED `96fcdd7` → `4 en alcance, 0 fuera de alcance` (exit 0). La base histórica `1436aaa` sigue señalando 36 rutas y 5 criterios previos al fix3 (exit 1).
 - `usage-meter` registró 0,35 h IA y 46 min de reloj para la pasada conjunta T-14/T-16. Las dos ventanas se solapan y corresponden a una sola sesión.
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix4_fase6` falló con 2 AssertionError en el fix4. Pytest: 2 failed, 34 deselected in 5.46s (exit 1). H2: assert (14, False) == (1, True), con 14 relecturas en caliente y ningún aviso de caché. H3: assert (1 == 0), con estado desfase al cotejar el texto nuevo en Windows sin sello, con igual tamaño y mtime restaurado. usage-meter registró 0,08 h IA y 5 min de reloj para la pasada RED conjunta de T-14 y T-16 · 2026-12-10.
 
 ## Fase 7 — Envío episódico (journal e hitos)
 

@@ -655,6 +655,89 @@ def test_fix3_fase6_check_detecta_un_recibo_reescrito_con_mismo_tamano_y_mtime(p
     assert any(drift["id"] == LOCAL_ID for drift in report["desfase"]), report
 
 
+def test_fix4_fase6_check_expulsa_solo_lo_que_no_cabe_y_avisa(adapter, projection, sync, capsys, monkeypatch):
+    server, cfg, model = projection
+    root = poblar_proyeccion(cfg, model, 1)
+    padding = " " * (980 * 1024)
+    source_hash = sha256(CONTENT.strip().encode()).hexdigest()
+    large_paths = set()
+    for number in range(13):
+        local_id = f"entrada-grande-{number:02d}"
+        # El relleno ocupa espacio en el índice sin ampliar el contenido publicado.
+        relative, _ = approved_entry(root, local_id=local_id, content=CONTENT + padding)
+        large_paths.add(relative)
+        model.seed(manifest_item(local_id, source_hash=source_hash))
+
+    cache_limit = 12 * 1024 * 1024
+    assert (len(large_paths) - 1) * len(padding) < cache_limit < len(large_paths) * len(padding)
+    approved_prefix = "docs/knowledge/approved/"
+    approved_paths = large_paths | {f"{approved_prefix}gotchas/{LOCAL_ID}.md"}
+    reader = adapter._motor_entrega()._cargar_compartido("local-read")
+    read_text = reader.read_text
+    reads = []
+
+    def count_approved(root, relative, **options):
+        if relative.startswith(approved_prefix):
+            reads.append(relative)
+        return read_text(root, relative, **options)
+
+    monkeypatch.setattr(reader, "read_text", count_approved)
+
+    def check():
+        status = sync(sync_args(root, "--check"))
+        output = capsys.readouterr()
+        assert status == 0, output
+        assert "verify: ok" in output.out, output
+        return f"{output.out}\n{output.err}".casefold()
+
+    cold_warning = check()
+    assert set(reads) == approved_paths, reads
+    reads.clear()
+    warm_warning = check()
+
+    assert_no_writes(tool_calls(server))
+    warning = cold_warning + warm_warning
+    cache_warning = "cach" in warning and any(
+        word in warning for word in ("límite", "tope", "12 mib", "expuls", "capacidad")
+    )
+    assert (len(reads), cache_warning) == (1, True), (reads, warning)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="La firma sin sello de cambio es específica de Windows")
+def test_fix4_fase6_check_lee_texto_nuevo_en_windows_sin_sello(adapter, projection, sync, capsys, monkeypatch):
+    server, cfg, model = projection
+    root = poblar_proyeccion(cfg, model, 1)
+    options = sync_args(root, "--check", "--json")
+    reader = adapter._motor_entrega()._cargar_compartido("local-read")
+    stamp_calls = set()
+
+    def no_change_stamps(directory, max_entries, checkpoint):
+        stamp_calls.add(directory)
+        return {}
+
+    monkeypatch.setattr(reader, "windows_change_stamps", no_change_stamps)
+    assert sync(options) == 0, capsys.readouterr()
+    capsys.readouterr()
+
+    approved = root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md"
+    previous = approved.read_bytes()
+    stamp = approved.stat()
+    content = CONTENT.replace("de prueba", "de ensayo")
+    approved_entry(root, local_id=LOCAL_ID, content=content)
+    os.utime(approved, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    current = approved.stat()
+    assert approved.read_bytes() != previous
+    assert (current.st_size, current.st_mtime_ns) == (stamp.st_size, stamp.st_mtime_ns)
+    model.seed(manifest_item(LOCAL_ID, source_hash=sha256(content.strip().encode()).hexdigest()))
+
+    status = sync(options)
+    output = capsys.readouterr()
+    assert approved.resolve().parent in stamp_calls
+    assert_no_writes(tool_calls(server))
+    report = json.loads(output.out)["verify"]
+    assert status == 0 and report["estado"] == "ok", report
+
+
 def test_fix2_fase6_check_propone_adoptar_la_identidad_sin_marca(projection, sync, capsys):
     server, cfg, model = projection
     root = configure_sync(cfg)
