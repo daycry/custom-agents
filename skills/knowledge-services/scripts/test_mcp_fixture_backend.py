@@ -14,6 +14,7 @@ from fixtures.mcp_fake_server import mcp_fake_server
 HERE = Path(__file__).resolve().parent
 SHARED = HERE.parents[2] / "agent-kits" / "shared"
 BACKENDS_DIR = HERE / "fixtures" / "mcp_fixture_backend"
+BACKEND_TYPE = "mcp-fixture"  # El cargador lo resuelve a mcp_fixture.py.
 BACKEND_ID = "shelf"
 BEARER = "test-shelf-mcp"
 PROJECT = "fixture-shelf"
@@ -50,7 +51,7 @@ def shelf(tmp_path):
             "id_prefix": "fixture",
             "categories": [{"key": "DECISION", "folder": "adr", "min_evidence": "observation",
                             "routing": {BACKEND_ID: True}}],
-            "backends": {BACKEND_ID: {"type": "mcp-fixture", "enabled": True, "config": {
+            "backends": {BACKEND_ID: {"type": BACKEND_TYPE, "enabled": True, "config": {
                 "base_url": base_url,
                 "bearer": BEARER,
                 "project_id": PROJECT,

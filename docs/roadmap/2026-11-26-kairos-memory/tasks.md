@@ -601,30 +601,41 @@ RED: `skills/knowledge-services/scripts/test_kairos_lectura.py y tests/test_know
 
 - **Descripción**: adaptador de fixture `type: "mcp-fixture"` que reutiliza `mcp-client.py` con otro mapa de herramientas, cargado por `--backends-dir`; demuestra que otro MCP de memoria publica y lee sin tocar el núcleo ni el cliente.
 - **Changelog**: Otro servidor de memoria por MCP se puede enchufar reutilizando el mismo cliente, sin tocar el núcleo.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,6h · real —
-- **Tiempo IA (ejec.)**: est. 1,2h · real —
+- **Tiempo IA (ejec.)**: est. 1,2h · real 0,02h RED, 0,07h GREEN y 0,02h de ajuste (medidos)
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
 - **Previsión IA**: 792k in / 69k out tok · 7 €
 - **Dependencias**: T-07
 - **Tipo**: test
-- **Archivos**: `skills/knowledge-services/scripts/fixtures/mcp_fixture_backend/mcp-fixture.py`, `skills/knowledge-services/scripts/test_mcp_fixture_backend.py`
+- **Archivos**: `skills/knowledge-services/scripts/fixtures/mcp_fixture_backend/mcp_fixture.py`, `skills/knowledge-services/scripts/test_mcp_fixture_backend.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fixture_backend.py` → verde
   - `git diff --stat master -- skills/knowledge-services/scripts/knowledge-sync.py skills/knowledge-services/backends/__init__.py` → vacío
 
 **Criterios de aceptación**
-- [ ] CA-16: el adaptador de fixture se carga por `--backends-dir`, publica y lee contra el falso sin tocar `knowledge-sync.py`, `backends/__init__.py` ni `mcp-client.py`.
+- [x] CA-16: el adaptador de fixture se carga por `--backends-dir`, publica y lee contra el falso sin tocar `knowledge-sync.py`, `backends/__init__.py` ni `mcp-client.py`.
 
 **Subtareas**
-- [ ] RED: carga y publicación del `mcp-fixture`
-- [ ] GREEN: adaptador mínimo con su propio mapa de herramientas
+- [x] RED: carga y publicación del `mcp-fixture`
+- [x] GREEN: adaptador mínimo con su propio mapa de herramientas
 
 **Notas**: este fixture prueba la reutilización del **cliente MCP** por otro servidor MCP. La extensibilidad sin MCP (setup, doctor, publicación y episódico) la prueba T-25.
 
 
 RED: `skills/knowledge-services/scripts/test_mcp_fixture_backend.py` falló con 2 AssertionError, exit 1, 2.13 s. Publicación devuelve 2 al faltar el adaptador mcp-fixture y lectura recae en local por la misma causa. El falso genérico sí acepta el perfil explícito del fixture y guarda y recupera card_key vía shelf_put y shelf_get con el cliente MCP genérico. usage-meter (Codex) midió 0,02 h IA y 2 min de reloj · 2026-12-10.
+
+**Evidencia GREEN (2026-12-10)**
+
+- `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fixture_backend.py` devolvió `2 passed in 4.14s` (exit 0) tras consolidar el adaptador.
+- Nombre del plan corregido a `mcp_fixture.py` según la convención de `backends/__init__.py`, que normaliza el guion de `type: "mcp-fixture"` a un guion bajo. El fichero contiene el adaptador completo.
+- `git diff --stat master -- skills/knowledge-services/scripts/knowledge-sync.py skills/knowledge-services/backends/__init__.py` salió vacío (exit 0). También salió vacío contra la base `1436aaa`. Contra el commit RED `45aa9e9`, el diff de esos dos archivos y `agent-kits/shared/mcp-client.py` salió vacío (exit 0).
+- `test_nucleo_sin_backend_concreto.py`, `test_backends_init.py` y `test_retired_backends_absent.py` devolvieron `15 passed in 33.10s` (exit 0).
+- `export-interop.py --check` devolvió `84 ficheros al día` (exit 0). `lint_plugin.py` devolvió `0 errores · 16 avisos` previos (exit 0).
+- `scope-check.py --base 45aa9e9` devolvió 0 archivos fuera de alcance (exit 0). Con `--base 1436aaa` volvió a señalar los 33 archivos y cuatro criterios anteriores a T-08 (exit 1).
+- `usage-meter` persistió `win-3563274d883d4cae89c976251306c6f5` con cobertura completa y atribución por sesión. Midió 0,07 h IA y 5 min de reloj para GREEN.
+- `usage-meter` midió 0,02 h IA y 3 min de reloj para el ajuste (`win-19d3c4c92bbc4288b0a36672595b55b2`).
 
 ### T-09 — Prueba de integración real: arnés `kairos-it` (fase de lectura)
 
