@@ -3085,9 +3085,11 @@ def test_el_detalle_no_repite_el_conteo_de_sin_confirmar(tmp_path):
     assert linea["detalle"].count("sin confirmar") == 1, linea["detalle"]
 
 
-def test_incompleto_dentro_de_la_ventana_de_doctor_sigue_siendo_aviso(tmp_path):
+def test_incompleto_dentro_de_la_ventana_de_doctor_sigue_siendo_aviso(tmp_path, monkeypatch):
     """Gap #148 no puede tapar #133: si el manifiesto CABIA en la ventana de /doctor y aun asi la
     verificacion sale incompleta, el limite es del backend (su tope de lectura) y eso SI es ⚠️."""
+    # La clasificación usa el resultado de la sonda. El plazo del hilo se prueba por separado.
+    monkeypatch.setattr(doctor, "_linea_capacidad_backend", doctor._linea_capacidad_backend_sonda)
     cap = _cap_backend(tmp_path, {"estado_salud": "sano", "no_verificado": 3, "total": 10,
                                   "aviso_verify": "3 entrada(s) sin confirmar: tope de lectura"})
     linea = doctor._linea_capacidad(str(tmp_path), cap, backends_real, FIXTURES_BACKENDS)

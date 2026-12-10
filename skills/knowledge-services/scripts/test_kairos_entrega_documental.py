@@ -369,17 +369,28 @@ def assert_deferred(adapter, root, queue, clock, delay):
 
 
 @contextmanager
-def failing_destination(config, tool, action):
+def failing_destination(config, tool, action, monkeypatch):
     if tool is None:
-        # Reserva el puerto sin aceptar conexiones para simular el servicio apagado.
-        with socket.socket() as sock:
+        with socket.socket() as sock, monkeypatch.context() as patch:
             sock.bind(("127.0.0.1", 0))
-            yield None, {**config, "base_url": f"http://127.0.0.1:{sock.getsockname()[1]}/mcp/"}
+            endpoint = sock.getsockname()
+            connect = socket.socket.connect
+
+            def refuse_connection(client, address):
+                if address == endpoint:
+                    raise ConnectionRefusedError("Puerto de prueba sin servicio")
+                return connect(client, address)
+
+            # Simula el rechazo sin esperar a que el TCP de Windows agote sus reintentos.
+            patch.setattr(socket.socket, "connect", refuse_connection)
+            yield None, {**config, "base_url": f"http://127.0.0.1:{endpoint[1]}/mcp/"}
     else:
         with destination(config, script={tool: [action] * 4}) as target:
             yield target
 
 
+# run_sync comprueba un límite real de 5 s con el servidor en loopback.
+@pytest.mark.serie
 @pytest.mark.parametrize("tool,action", [
     pytest.param(None, None, id="caido"),
     pytest.param("document_status", {"error": "Error executing tool document_status: Memory service temporarily unavailable"},
@@ -393,8 +404,10 @@ def failing_destination(config, tool, action):
     *(pytest.param("document_status", {"status": code, "body": "<html>Proxy error</html>"}, id=f"http-{code}-antes")
       for code in (502, 503, 504)),
 ])
-def test_ca04_sync_reencola_transitorios_sin_agotar_intentos(adapter, config, clock, capsys, sync, tool, action):
-    with failing_destination(config, tool, action) as (server, cfg):
+def test_ca04_sync_reencola_transitorios_sin_agotar_intentos(
+    adapter, config, clock, capsys, sync, tool, action, monkeypatch,
+):
+    with failing_destination(config, tool, action, monkeypatch) as (server, cfg):
         root = configure_sync(cfg)
         queue = adapter._cola_documental(root, cfg)
         original = None

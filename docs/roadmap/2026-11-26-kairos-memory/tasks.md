@@ -1160,7 +1160,7 @@ RED: `test_redact_para.py -k fix5_fase6_redacta_continuaciones` reprodujo el sec
 - **Previsión IA**: 2,77M in / 241k out tok · 24 €
 - **Dependencias**: T-14, T-13
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/backends/kairos_assets/document-status.json`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/backends/kairos_assets/document-status.json`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py` (estabilidad CA-04: ejecución en serie por la aserción de 5 s de pared y rechazo de conexión simulado en el caso caído).
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_entrega_documental.py` → verde (una fila de la tabla por caso; entrega incierta con el falso que confirma después del error)
@@ -1210,6 +1210,15 @@ RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_
 - I2. Justo antes de enviar se cotejan el recibo y la huella de los bytes aprobados con el sobre persistido. Si la conciliación confirma que la versión obsoleta no se publicó, se abre otro intento local para la misma versión. La regresión de reaprobación exige que el servidor reciba una vez el contenido nuevo.
 - Verificación declarada con `pytest -q -n 2` (exit 0). `test_kairos_entrega_documental.py` → `62 passed in 22.00s`. `test_delivery.py` y `test_delivery_acceso.py` → `61 passed in 18.81s`.
 
+RED: `test_kairos_entrega_documental.py::test_ca04_sync_reencola_transitorios_sin_agotar_intentos` con `pytest -q -n 2 --tb=short` y 12 procesos de CPU en 2 núcleos lógicos → `8 failed, 1 passed in 113.10s` en el lote con /doctor. Los ocho parámetros incumplieron `elapsed < 5` (6,82–19,03 s). El fixture simula el tiempo del backoff, pero `run_sync` mide tiempo de pared con `time.monotonic()` en `test_kairos_entrega_documental.py:351-356`. El plazo de drenaje de producción es de 40 s por defecto (`kairos.py:48,1389`) · 2026-12-10.
+
+RED: `test_ca04_sync_reencola_transitorios_sin_agotar_intentos[caido]` aún falló en serie con 6 procesos de CPU en 12 núcleos lógicos (8,47 s). Una repetición instrumentada tardó 5,37 s, de los que 2,049 s fueron un único `socket.connect()` de Windows al puerto cerrado (`ConnectionRefusedError`, WSAECONNREFUSED 10061) · 2026-12-10.
+
+**Evidencia GREEN de estabilidad (2026-12-10)**
+
+- `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_ca04_sync_reencola_transitorios_sin_agotar_intentos agent-kits/shared/test_doctor.py::test_incompleto_dentro_de_la_ventana_de_doctor_sigue_siendo_aviso`, sin xdist, con seis procesos ocupando CPU en 12 núcleos lógicos: `9 passed` en cada una de cinco rondas (38,15 s; 49,77 s; 37,62 s; 23,60 s; 23,25 s), 45/45 casos y exit 0.
+- CA-04 conserva el tope real de 5 s por sync y todas las aserciones de backoff, intentos, dead-letter y cuerpo. El caso caído simula `ConnectionRefusedError` solo en el socket del puerto de prueba. Los demás casos usan el servidor falso en loopback.
+
 ### T-16 — Revocación, `--check` por manifiesto, `--rebuild` y prueba real de publicación
 
 - **Descripción**: `revoke` consulta primero `document_status` y aplica la regla de acceso de `Resource not found` (M5); `verify` pagina `document_manifest` (`limit` ≤ 50, `next_cursor` → `cursor`), compara con `source_sha256` (nunca `canonical_hash`), detecta lápidas y reconstruye la generación desde `source.uri` si se perdió el estado local; `rebuild` reconstruye la proyección entera. `kairos-it.py` gana `--fase publicacion`.
@@ -1221,7 +1230,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_
 - **Previsión IA**: 2,45M in / 213k out tok · 21 €
 - **Dependencias**: T-15
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_revocacion_check.py`, `skills/knowledge-services/scripts/test_kairos_salud.py` (retira las expectativas de los stubs de revocación y reconstrucción), `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`, `agent-kits/shared/doctor.py` y `agent-kits/shared/test_doctor.py` (deuda m5 de la Fase 4: llamar a `verify` también cuando el adaptador declara `capacidades`), `agent-kits/shared/knowledge-local.py` (plazo y una lectura por aprobado durante la verificación) y `agent-kits/shared/local-read.py` (fix2 G2, validación de ancestros por lote para reutilizar la lectura acotada).
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_revocacion_check.py`, `skills/knowledge-services/scripts/test_kairos_salud.py` (retira las expectativas de los stubs de revocación y reconstrucción), `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`, `agent-kits/shared/doctor.py` y `agent-kits/shared/test_doctor.py` (deuda m5 de la Fase 4: llamar a `verify` también cuando el adaptador declara `capacidades`; estabilidad: sonda síncrona en la prueba de clasificación), `agent-kits/shared/knowledge-local.py` (plazo y una lectura por aprobado durante la verificación) y `agent-kits/shared/local-read.py` (fix2 G2, validación de ancestros por lote para reutilizar la lectura acotada).
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → verde
@@ -1244,6 +1253,16 @@ RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_
 **Notas**: contrato de `verify` y `rebuild` en `skills/knowledge-services/backends/README.md:64-65`. Prueba real opcional: `testing/kairos-it-fase6.md`. Cierre de Fase 6: Lente C obligatoria.
 
 RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py, tests/test_kairos_it_harness.py::test_publicacion_concilia_y_deja_una_lapida_por_nonce, agent-kits/shared/test_doctor.py::test_doctor_muestra_desfase_aunque_el_backend_declare_capacidades` falló con 13 failed in 36.20s (exit 1, 13 AssertionError). CA-08: revoke no consulta document_status en los cuatro casos. CA-09: solo se hizo la sonda de salud del manifiesto y verify devuelve no_verificable en los cuatro desfases. CA-06: --check no recupera la generación y --rebuild devuelve no_implementado. /doctor omite el aviso de verify con capacidades. El arnés solo admite lectura y rechaza publicacion · 2026-12-10.
+
+RED: `test_doctor.py::test_incompleto_dentro_de_la_ventana_de_doctor_sigue_siendo_aviso` → `1 failed in 26.28s` al simular contención con 3 s de CPU en el cargador del backend de prueba y 2 procesos de CPU de fondo. `assert "incompleta" in linea["detalle"]` recibió «no comprobado: el backend no respondió dentro del tope de 2.5s de /doctor». La espera real del hilo está en `agent-kits/shared/doctor.py:2022-2023` · 2026-12-10.
+
+**Evidencia GREEN de estabilidad (2026-12-10)**
+
+- La prueba de clasificación conserva ambas aserciones y ejecuta la sonda de forma síncrona. Pasó las cinco rondas bajo carga del lote de T-15. Repetir la inyección de 3 s de CPU en el cargador y ejecutar también `test_tope_ms_estricto_backend_lento_no_pasa_de_tope_mas_margen` dio `2 passed in 7.68s` (exit 0).
+
+- Verificación de T-15/T-16: `python -m pytest -q -n 2 -m "not serie" --tb=short skills/knowledge-services/scripts tests/test_kairos_it_harness.py` → `477 passed, 1 skipped in 131.81s`. `python -m pytest -q -m serie --tb=short skills/knowledge-services/scripts/test_kairos_revocacion_check.py` → `1 passed, 38 deselected in 22.64s`. La parte serie de T-15 quedó cubierta por las cinco rondas de estrés. Ambos pasos devolvieron exit 0.
+- `usage-meter` (Codex) persistió 0,10 h IA y 21 min de reloj, con 52.489 tokens de entrada, 21.306 de salida y 5.564.672 de lectura de caché. Las ventanas T-15 (`win-f2ced59a036242a7bc98b1561563aa87`) y T-16 (`win-a031d15c58c2428f8039d23232c4c837`) comparten la misma fuente de medición. El total corresponde al trabajo conjunto.
+- Interop → 84 ficheros al día. Lint del plugin → 0 errores y 16 avisos previos. Alcance contra `HEAD` → 0 rutas fuera de alcance. La base histórica `1436aaa` mantiene las 36 rutas y los 5 criterios ya registrados en el fix5.
 
 **Evidencia** (GREEN · 2026-12-10)
 
