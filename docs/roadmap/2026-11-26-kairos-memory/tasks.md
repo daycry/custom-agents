@@ -585,6 +585,9 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
 
 **Notas**: `knowledge-find.py` es hotspot: el cambio se limita al bloque del router (`backends_para_intent` y el bucle que lo sigue). Origen: el usuario preguntó si funcionarían dos memorias activas a la vez (petición del usuario 2026-12-09, lectura con varios backends); la publicación y el envío episódico ya van por backend. La consulta en paralelo usa hilos de la stdlib con un plazo por backend acotado por el total.
 
+
+RED: `skills/knowledge-services/scripts/test_kairos_lectura.py y tests/test_knowledge_router_multi.py` falló con 20 AssertionError. CA-10/A5: el CLI sirvió lo local en vez del acierto remoto. CA-04/D-01/D-02: no hubo consulta MCP y el motivo de servidor apagado indicó que el adaptador no expone consultar. Multi-backend: faltaron consultas, aciertos y motivos del segundo backend. Pytest: 14 failed in 6.72s y 6 failed in 1.63s (exit 1 en ambos) · 2026-12-10.
+
 ### T-08 — Extensibilidad: adaptador `mcp-fixture` sobre el cliente genérico
 
 - **Descripción**: adaptador de fixture `type: "mcp-fixture"` que reutiliza `mcp-client.py` con otro mapa de herramientas, cargado por `--backends-dir`; demuestra que otro MCP de memoria publica y lee sin tocar el núcleo ni el cliente.
