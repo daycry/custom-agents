@@ -292,7 +292,7 @@ def _validar_frontmatter_forma(fm, ruta, categorias_validas):
     return errores
 
 
-def build_index(root=None, config=None, include_source=False):
+def build_index(root=None, config=None, include_source=False, *, checkpoint=None):
     """(indice, errores). indice: {id: {"ruta", "version", "folder", "enlaces"}}.
     errores: lista de {mensaje, fichero, campo}. Taxonomía inválida -> índice vacío y los
     errores de la taxonomía (no se intenta construir nada sobre un contrato roto). Un
@@ -325,6 +325,8 @@ def build_index(root=None, config=None, include_source=False):
     # (mismo criterio que el `sorted(carpetas)` original) para que el resto de casos (carpetas no
     # relacionadas) sean deterministas y no cambien de comportamiento.
     for folder in sorted(carpetas, key=lambda f: (-f.count("/"), f)):
+        if checkpoint is not None:
+            checkpoint()
         d = os.path.join(base, folder)
         if not os.path.isdir(d):
             continue
@@ -338,6 +340,8 @@ def build_index(root=None, config=None, include_source=False):
         for dirpath, dirnames, filenames in os.walk(d):
             dirnames.sort()
             for nombre in sorted(filenames):
+                if checkpoint is not None:
+                    checkpoint()
                 if not nombre.lower().endswith(".md") or nombre.upper() == "README.MD":
                     continue
                 candidata = os.path.join(dirpath, nombre)
@@ -359,6 +363,8 @@ def build_index(root=None, config=None, include_source=False):
                 rutas_vistas_real.add(real)
                 rutas_md.append(candidata)
         for ruta in sorted(rutas_md):
+            if checkpoint is not None:
+                checkpoint()
             try:
                 with open(ruta, "r", encoding="utf-8-sig", newline="" if include_source else None) as f:
                     texto = f.read()
@@ -373,11 +379,12 @@ def build_index(root=None, config=None, include_source=False):
                 continue
             sources.append((ruta, folder, texto))
 
-    parsed, validation_errors = index_snapshot(sources, config, include_source=include_source, root=root)
+    parsed, validation_errors = index_snapshot(sources, config, include_source=include_source, root=root,
+                                               checkpoint=checkpoint)
     return parsed, errores + validation_errors
 
 
-def index_snapshot(sources, config, include_source=False, root="."):
+def index_snapshot(sources, config, include_source=False, root=".", *, checkpoint=None):
     """Validate already-read (path, declared folder, text) snapshots without I/O.
 
     The full index and bounded retrieval use these same metadata/link rules.
@@ -385,6 +392,8 @@ def index_snapshot(sources, config, include_source=False, root="."):
     categorias_validas = {cat.get("key") for cat in (config.get("categories") or []) if cat.get("key")}
     indice, errores, vistos_en = {}, [], {}
     for ruta, folder, texto in sources:
+        if checkpoint is not None:
+            checkpoint()
         fm = _frontmatter(texto)
         id_ = fm.get("id")
         if not id_:
@@ -455,6 +464,8 @@ def index_snapshot(sources, config, include_source=False, root="."):
     # Enlaces rotos: se resuelven una vez que TODO el índice está construido (un enlace puede
     # citar una entrada de otra carpeta que aún no se había escaneado).
     for id_, entrada in indice.items():
+        if checkpoint is not None:
+            checkpoint()
         for destino in entrada["enlaces"]:
             if destino not in indice:
                 errores.append(_error(

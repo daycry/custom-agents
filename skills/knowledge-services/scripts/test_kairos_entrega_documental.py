@@ -442,11 +442,13 @@ def test_fix1_fase6_no_envia_una_publicacion_obsoleta(adapter, config, clock, ca
         start = len(calls(server))
         clock.advance(61)
         run_sync(sync, root, capsys)
+        if cambio == "reaprobada":
+            run_sync(sync, root, capsys)
 
     documents = [params["arguments"]["document"] for params, _ in calls(server)[start:]
                  if params["name"] == "publish_document"]
     if cambio == "reaprobada":
-        assert all(doc["content"] == "Contenido actualizado." for doc in documents), documents
+        assert [doc["content"] for doc in documents] == ["Contenido actualizado."], documents
     else:
         assert documents == [], "Se envió la instantánea que dejó de estar aprobada"
 

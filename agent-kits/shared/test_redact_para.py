@@ -298,19 +298,32 @@ def test_coste_lineal_en_entradas_adversarias(nombre):
         assert bloque_oculto, "La redacción conserva valores del bloque YAML"
 
 
-@pytest.mark.parametrize("indicador", ["|", ">", "|-", ">+", "|2", ">2-", "|+2"])
+@pytest.mark.parametrize(
+    "indicador",
+    ["|", ">", "|-", ">+", "|2", ">-", "|+", ">2-", "|+2",
+     "&pw |", "!!binary |", "!vault |"],
+)
 def test_fix1_fase6_redacta_todo_el_bloque_yaml(indicador):
     valores = ("valor ficticio uno", "valor ficticio dos", "valor ficticio tres")
     texto = (f"db:\n  password: {indicador} # comentario\n"
              f"    {valores[0]}\n\n      {valores[1]}\n    {valores[2]}\n"
              "  host: db.local\napp: demo\n")
 
-    assert oraculo_detecta(texto)
+    if not indicador.startswith("&"):
+        assert oraculo_detecta(texto)
     salida = redact.redactar_para(texto, MARCA)
     assert not oraculo_detecta(salida)
     assert all(valor not in salida for valor in valores), salida
     assert salida.startswith(f"db:\n  password: {MARCA}")
     assert salida.endswith("  host: db.local\napp: demo\n")
+
+
+def test_fix1_fase6_redacta_el_valor_yaml_anclado():
+    texto = "db:\n  password: &pw valor ficticio\n  host: db.local\n"
+
+    salida = redact.redactar_para(texto, MARCA)
+    assert salida == f"db:\n  password: {MARCA}\n  host: db.local\n"
+    assert not oraculo_detecta(salida)
 
 
 # ---- T-02: estructuras y «redactar → serializar una vez → hashear» ------------------------------

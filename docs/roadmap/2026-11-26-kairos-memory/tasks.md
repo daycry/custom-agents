@@ -1027,7 +1027,7 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 - **Descripción**: `plan`/`apply` de `kairos.py` construyen cada documento de `approved/` enrutado: `content` redactado (T-02) antes del hash, `source.sha256`, `document_id` = UUIDv5(`project_id`, ID local, generación), `source.uri` = `custom-agents:<project_id>/<id_local>#g<n>`, `title`, `tags` como lista, versión secuencial y `validation` con la evidencia del recibo del curator (`curator:operation:<operation_id>` + `fuentes` + nivel). Sin recibo válido, la entrada se queda en local con aviso y remedio. Tope de 262.144 bytes antes de encolar.
 - **Changelog**: Solo se publica lo aprobado por el curator, con su evidencia y una identidad estable que se puede reconstruir.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,6h · real —
 - **Tiempo IA (ejec.)**: est. 4,2h · real 0,21h
 - **Supervisión**: est. 1,05h (≈25 % IA) · real —
@@ -1076,11 +1076,21 @@ RED del ajuste de fixtures · 2026-12-10. Con ambos módulos de test, `-n 2 -k p
 
 RED: `agent-kits/shared/test_redact_para.py::test_fix1_fase6_redacta_todo_el_bloque_yaml + test_coste_lineal_en_entradas_adversarias[yaml-*]; skills/knowledge-services/scripts/test_kairos_documento.py::test_fix1_fase6_identifica_el_tope_del_contenido_redactado` falló con fix1, 10 AssertionError (exit 1, 10 failed in 8.86s): I4, se conservan los valores indentados en siete variantes YAML y dos casos con control de coste lineal. m2, el fallo permanente dice campos del documento fuera del contrato · 2026-12-10.
 
+
+RED: `agent-kits/shared/test_redact_para.py::test_fix1_fase6_redacta_todo_el_bloque_yaml+test_fix1_fase6_redacta_el_valor_yaml_anclado` falló con AssertionError (fix1, I4 ampliado): se conserva el contenido de los bloques con ancla o etiqueta y el valor escalar anclado. Pytest: 13 failed, 583 deselected in 2.65s (exit 1) · 2026-12-10.
+
+**Evidencia (GREEN fix1 · 2026-12-10)**
+
+- I4. La redacción cubre los ocho indicadores solicitados, las variantes con ancla y etiqueta y el valor escalar anclado. Conserva los campos que siguen al bloque. `test_redact_para.py -k "fix1_fase6 or yaml"` → `15 passed, 581 deselected in 7.82s`. La sonda `c1b_yaml.py` tapó los ocho casos que detectan ambos oráculos y conservó el control con carácter de ancho cero que ambos oráculos dejan pasar.
+- m2. Si el contenido crece por encima de 200.000 caracteres al redactarlo, el aviso permanente identifica el límite de `content`.
+- Verificación declarada con `pytest -q -n 2` (exit 0). `test_kairos_documento.py` → `21 passed in 12.44s`. `test_sync_write_gate.py` y `test_knowledge_sync.py` → `71 passed in 6.23s`.
+- `agent-kits/shared/test_redact*.py`, `tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` y `tests/test_copias_declaradas.py` (exit 0). Con `-n 2 -m "not serie"` → `1419 passed in 92.27s`. Con `-m serie` → `34 passed, 1419 deselected in 112.16s`.
+
 ### T-15 — Envío y estado remoto documental: tabla de `document_status`, M2, M3 y entrega incierta
 
 - **Descripción**: `enviar` y `estado_remoto` documentales de `kairos.py` para el motor, con la clave de escritura en ambos. `estado_remoto` aplica la tabla completa de `document_status` del diseño (versión igual, anterior, con hueco, mayor; mismo u otro `source_sha256`; jobs; `deleted`; `Resource not found` con y sin acceso probado). Tras una escritura, `Memory service temporarily unavailable`, 502/504, timeout y conexión cortada son `incierto` (M3); `busy` y `took too long` son transitorios puros.
 - **Changelog**: La publicación sobrevive a cortes y timeouts sin duplicar documentos: siempre pregunta al servidor antes de reenviar.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,6h · real —
 - **Tiempo IA (ejec.)**: est. 4,2h · real 0,25h
 - **Supervisión**: est. 1,05h (≈25 % IA) · real —
@@ -1129,18 +1139,26 @@ RED: adicional CA-04 (escritura), `python -m pytest -q skills/knowledge-services
 
 RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_fix1_fase6_no_envia_una_publicacion_obsoleta` falló con fix1, I2, 3 AssertionError (exit 1): tras el backoff se envió el cuerpo antiguo en los casos de retirada, edición y reaprobación · 2026-12-10.
 
+
+RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_fix1_fase6_no_envia_una_publicacion_obsoleta[reaprobada]` falló con AssertionError (fix1, I2): se bloquea el sobre obsoleto y el reaprobado tampoco se publica al reintentar. Pytest: 1 failed, 61 deselected in 4.47s (exit 1) · 2026-12-10.
+
+**Evidencia (GREEN fix1 · 2026-12-10)**
+
+- I2. Justo antes de enviar se cotejan el recibo y la huella de los bytes aprobados con el sobre persistido. Si la conciliación confirma que la versión obsoleta no se publicó, se abre otro intento local para la misma versión. La regresión de reaprobación exige que el servidor reciba una vez el contenido nuevo.
+- Verificación declarada con `pytest -q -n 2` (exit 0). `test_kairos_entrega_documental.py` → `62 passed in 22.00s`. `test_delivery.py` y `test_delivery_acceso.py` → `61 passed in 18.81s`.
+
 ### T-16 — Revocación, `--check` por manifiesto, `--rebuild` y prueba real de publicación
 
 - **Descripción**: `revoke` consulta primero `document_status` y aplica la regla de acceso de `Resource not found` (M5); `verify` pagina `document_manifest` (`limit` ≤ 50, `next_cursor` → `cursor`), compara con `source_sha256` (nunca `canonical_hash`), detecta lápidas y reconstruye la generación desde `source.uri` si se perdió el estado local; `rebuild` reconstruye la proyección entera. `kairos-it.py` gana `--fase publicacion`.
 - **Changelog**: `knowledge-sync --check` detecta desfases con Kairos y nombra el remedio; las entradas que salen de lo aprobado se revocan sin errores.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 8,4h · real —
-- **Tiempo IA (ejec.)**: est. 3,72h · real 0,17h
+- **Tiempo IA (ejec.)**: est. 3,72h · real 0,42h
 - **Supervisión**: est. 0,93h (≈25 % IA) · real —
 - **Previsión IA**: 2,45M in / 213k out tok · 21 €
 - **Dependencias**: T-15
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_revocacion_check.py`, `skills/knowledge-services/scripts/test_kairos_salud.py` (retira las expectativas de los stubs de revocación y reconstrucción), `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`, `agent-kits/shared/doctor.py` y `agent-kits/shared/test_doctor.py` (deuda m5 de la Fase 4: llamar a `verify` también cuando el adaptador declara `capacidades`)
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_revocacion_check.py`, `skills/knowledge-services/scripts/test_kairos_salud.py` (retira las expectativas de los stubs de revocación y reconstrucción), `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`, `agent-kits/shared/doctor.py` y `agent-kits/shared/test_doctor.py` (deuda m5 de la Fase 4: llamar a `verify` también cuando el adaptador declara `capacidades`), `agent-kits/shared/knowledge-local.py` (fix1, comprobación opcional del plazo en el índice para I5 e I6).
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → verde
@@ -1178,6 +1196,23 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py, tests/t
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix1_fase6` falló con fix1, 11 AssertionError (exit 1, 11 failed, 10 deselected in 82.93s): I1, plan vacío y retirada vigente. I3, g2 viva y sin sobre #revoke tras 504. I5, 6,4 s virtuales con tope de 2 s y relectura completa de recibos. I6, --check con 1.000 aprobados devuelve no_verificable sin consultar el manifiesto de verify. I7, republica el documento igual y deja el último sin publicar tras dos ejecuciones. I8, lápida de otro clon. m3, informa desfase y sugiere --rebuild · 2026-12-10.
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_fix1_fase6_sync_retira_una_publicacion_confirmada_despues_de_un_504` falló con AssertionError (fix1, I1): la publicacion que el servidor aplico tras un 504 sigue vigente al retirar el aprobado. Pytest: 1 failed, 21 deselected in 6.10s (exit 1) · 2026-12-10.
+
+**Evidencia (GREEN fix1 · 2026-12-10)**
+
+- I1 e I3. Una retirada conocida genera una operación `revoke` en `--dry-run` y `sync`. Se consulta el estado y se encola la versión siguiente con clave `#revoke`. Una publicación incierta solo acredita autoría local cuando el servidor confirma la versión y el hash del intento. Tras un 504 de revocación se concilia desde la cola sin repetir la lápida. Sin cursor local de la entrada, `revoke` busca la última generación viva en el manifiesto.
+- I5, I6 y m3. `verify` pide el manifiesto antes del índice, comprueba el plazo en el índice, los recibos y la comparación, y reutiliza recibos cuya identidad y metadatos de archivo siguen vigentes. Si vence el plazo devuelve `incompleto`. Una versión encolada aparece como pendiente de entrega.
+- I7 e I8. `rebuild` compara `source_sha256` y publica las diferencias conforme lee sus recibos. Los reintentos saltan los documentos iguales. La revocación automática requiere atribución local de la publicación. Los cursores recuperados del manifiesto y los datos históricos sin esa atribución no acreditan autoría.
+- Verificación declarada con `pytest -q -n 2` (exit 0). `test_kairos_revocacion_check.py` y `test_kairos_it_harness.py` → `36 passed in 48.16s`. Suite completa `skills/knowledge-services/scripts` → `448 passed, 1 skipped in 74.15s`.
+- `agent-kits/shared/test_doctor.py` y `tests/test_hook_network_egress.py` → `339 passed, 1 skipped in 122.05s`. Pruebas del índice local (`test_knowledge_local.py`, `test_knowledge_index_canonico.py` y `test_knowledge_index.py`) → `66 passed, 1 skipped in 5.87s`. Ambos lotes devolvieron exit 0.
+- Sonda `test_sonda_f6.py` → `3 passed in 3.82s` (exit 0). La sincronización procesó una retirada con tres llamadas MCP, revocó la generación 2 sin estado local y descartó un sobre obsoleto.
+- Sonda `test_d1b_fases.py` → `5 passed in 66.77s` (exit 0). Con 200 y 1.000 entradas, `verify` consultó 4 y 20 páginas y devolvió `incompleto` en 5,01 y 5,00 s. Con plazo de `/doctor`, tardó 2,00 y 2,01 s. En el perfil de 200 entradas, los recibos pasaron de 1,58 s en frío a 0,02 s con caché. La reconstrucción de 200 documentos publicó 200 en 26,01 s y 0 en 1,87 s en la segunda pasada, con todas las versiones en 1.
+- Sonda `test_d2b_plan.py` → `2 passed in 9.25s` (exit 0). Con 10 documentos de 184.900 bytes, `plan` produjo 10 operaciones en 1,79 s y `apply` las drenó en 3,17 s (21 llamadas). Con 10 documentos de 192.000 bytes que superaban el límite tras redactar, `plan` informó de la causa y produjo 0 operaciones en 2,46 s. `apply` tardó 0,00 s.
+- Sonda `test_d3b_rebuild.py` → `1 passed in 88.85s` (exit 0). La primera reconstrucción publicó 472 de 600 documentos antes del plazo de 40,0 s. La segunda publicó los 128 restantes en 34,4 s y dejó 600 vigentes, todos en versión 1. La lectura de un recibo tardó 30,4 ms de media.
+- `usage-meter` (Codex) dejó T-14, T-15 y T-16 en `en-revision`. La ventana conjunta `win-21c09d7391644f758e433359b8d977b9` registró 0,25 h IA, 27 min de reloj, 130.409 tokens de entrada, 48.151 de salida y 16.439.168 de lectura de caché. El total histórico de T-16 incorpora esta ventana una sola vez porque las tres mediciones se solapan.
+- `git diff` verificó la integridad de `knowledge-sync.py`, `outbox.py` y `_delivery.py`. `scope-check --base HEAD` identificó 0 archivos fuera de alcance. La base histórica `1436aaa` conserva los 33 archivos y 5 criterios anteriores. `export-interop` verificó 84 archivos. `lint_plugin` dio 0 errores y los 16 avisos previos. `evals/check` verificó 228 casos con 0 errores.
 
 ## Fase 7 — Envío episódico (journal e hitos)
 

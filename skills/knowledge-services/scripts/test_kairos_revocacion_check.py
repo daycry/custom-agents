@@ -371,6 +371,21 @@ def test_fix1_fase6_revocacion_incierta_se_concilia_desde_la_cola(adapter, proje
     assert not (pending / f"{key}.json").exists()
 
 
+def test_fix1_fase6_sync_retira_una_publicacion_confirmada_despues_de_un_504(projection, clock, sync, capsys):
+    server, cfg, model = projection
+    root = configure_sync(cfg)
+    server.script["publish_document"] = deque([{"status": 504, "commit_after_response": True}])
+    run_sync(sync, root, capsys)
+    server.wait_for_pending(timeout=3)
+    assert DOCUMENT_ID in model.items and not model.items[DOCUMENT_ID]["deleted"]
+
+    (root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md").unlink()
+    clock.advance(61)
+    run_sync(sync, root, capsys)
+
+    assert model.items[DOCUMENT_ID]["deleted"], "La retirada perdió la publicación con respuesta incierta"
+
+
 def poblar_proyeccion(cfg, model, total):
     root = configure_sync(cfg)
     model.seed(manifest_item(LOCAL_ID, source_hash=sha256(CONTENT.strip().encode()).hexdigest()))

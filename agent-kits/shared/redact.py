@@ -489,6 +489,13 @@ _COMILLA_VALOR_RE = re.compile(r"""(\\*)(["'])""")
 _FIN_VALOR_RE = re.compile(r"""[\r\n&}\]"']""")      # terminador del valor sin comillas (privacy.py:55)
 _TRAS_MARCADOR_RE = re.compile(r"""$|[\s,;&}\]"']""")  # lo único que puede seguir al marcador (privacy.py:39)
 _FIN_LINEA_RE = re.compile(r"[\r\n]")
+_CLAVE_YAML_RE = re.compile(
+    r"""(?:(?<=\n)|(?<=\r)|\A)([ ]*(?:-[ \t]+)?)(["']?)([A-Za-z_][A-Za-z0-9_.-]{0,127})\2[ \t]*:[ \t]+(?=[|>&!])"""
+)
+_PROPIEDAD_YAML_RE = re.compile(r"""(?:!<[^>\r\n]+>|[&!][^\s,\[\]{}]+)(?:[ \t]+|(?=[\r\n]|\Z))""")
+_BLOQUE_YAML_RE = re.compile(r"[|>](?:[1-9][+-]?|[+-][1-9]?)?(?:[ \t]+(?:#[^\r\n]*)?)?(?=[\r\n]|\Z)")
+_SALTO_YAML_RE = re.compile(r"\r\n|[\r\n]")
+_SANGRIA_YAML_RE = re.compile(r"[ ]*")
 _PRIVADO_CANDIDATO_RE = re.compile(r"<\s*/?\s*private\b", re.I)
 _PRIVADO_TAG_RE = re.compile(r"<\s*(/?)\s*private\s*>", re.I)
 _PEM_INICIO_PARA_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")
@@ -630,6 +637,41 @@ def _fin_sin_comillas(texto, inicio):
         cursor = k + 1
 
 
+def _bloques_yaml_para(texto, marcador):
+    """Cubre el valor y sus líneas subordinadas antes de redactar asignaciones de una línea."""
+    partes, cursor = [], 0
+    for clave in _CLAVE_YAML_RE.finditer(texto):
+        if clave.start() < cursor or not es_nombre_secreto(clave[3]):
+            continue
+        inicio = valor = clave.end()
+        for _ in range(2):  # YAML permite un ancla y una etiqueta en cualquier orden.
+            propiedad = _PROPIEDAD_YAML_RE.match(texto, valor)
+            if propiedad is None:
+                break
+            valor = propiedad.end()
+        if valor == inicio and not _BLOQUE_YAML_RE.match(texto, valor):
+            continue
+        salto = _SALTO_YAML_RE.search(texto, valor)
+        if salto is None:
+            partes.extend((texto[cursor:inicio], marcador))
+            cursor = len(texto)
+            break
+        fin = salto.end()
+        sangria = len(clave[1])
+        while fin < len(texto):
+            contenido = _SANGRIA_YAML_RE.match(texto, fin).end()
+            if contenido < len(texto) and texto[contenido] not in "\r\n" and contenido - fin <= sangria:
+                break
+            siguiente = _SALTO_YAML_RE.search(texto, contenido)
+            fin = siguiente.end() if siguiente else len(texto)
+        partes.extend((texto[cursor:inicio], marcador, salto[0]))
+        cursor = fin
+    if not partes:
+        return texto
+    partes.append(texto[cursor:])
+    return "".join(partes)
+
+
 def _asignaciones_para(texto, marcador):
     """`nombre_de_secreto = valor` → `nombre_de_secreto = <marcador>` con el valor COMPLETO."""
     partes, posicion = [], 0
@@ -759,6 +801,7 @@ def _dsn_para(texto, marcador):
 
 def _crudo_para(texto, marcador):
     """Las reglas sobre el texto tal cual (privacy.py:121-129), sin la vista JSON."""
+    texto = _bloques_yaml_para(texto, marcador)
     texto = _pem_para(texto, marcador)
     for patron in _PATRONES_PARA:
         texto = patron.sub(lambda _m: marcador, texto)
