@@ -112,8 +112,10 @@ def check_read(root, taxonomy, query):
 
     reading = adapter.consultar(config, {"texto": query, "limit": 1})
     # Una consulta válida puede devolver cero resultados en un proyecto recién creado.
-    if reading["motivo"] and not reading["aciertos"]:
+    if reading["motivo"] and (reading.get("motivo_semantico") or not reading["aciertos"]):
         raise CheckFailed("lectura", reading["motivo"])
+    if reading.get("motivo_semantico"):
+        print(f"kairos-it: capa semántica desactivada ({reading['motivo_semantico']})")
     return checked + 1
 
 

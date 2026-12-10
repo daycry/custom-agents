@@ -246,14 +246,16 @@ def test_ca09_check_identifica_el_desfase_y_el_remedio(projection, sync, capsys,
     assert "knowledge-sync" in output.out or "--rebuild" in output.out, output
 
 
-def test_ca06_check_recupera_generacion_y_document_id_sin_estado_local(adapter, projection, sync, capsys):
+@pytest.mark.parametrize("generation", [1, 2])
+def test_ca06_check_recupera_generacion_y_document_id_sin_estado_local(adapter, projection, sync, capsys, generation):
     server, cfg, model = projection
     root = configure_sync(cfg)
-    generation_two = manifest_item(LOCAL_ID, generation=2)
-    model.seed(manifest_item(LOCAL_ID, version=2, deleted=True))
+    remote = manifest_item(LOCAL_ID, generation=generation)
+    if generation == 2:
+        model.seed(manifest_item(LOCAL_ID, version=2, deleted=True))
     run_sync(sync, root, capsys)
     run_sync(sync, root, capsys)
-    assert generation_two["document_id"] in model.items, "La lápida debe llevar a la generación 2"
+    assert remote["document_id"] in model.items
     queue = adapter._cola_documental(root, cfg)
     shutil.rmtree(queue)
 
@@ -275,8 +277,8 @@ def test_ca06_check_recupera_generacion_y_document_id_sin_estado_local(adapter, 
     assert len(planned) == 1, planned
     envelope = json.loads(planned[0]["sobre"]["cuerpo"])
     document = envelope["params"]["arguments"]["document"]
-    assert document["document_id"] == generation_two["document_id"]
-    assert document["source"]["uri"] == generation_two["source"]["uri"]
+    assert document["document_id"] == remote["document_id"]
+    assert document["source"]["uri"] == remote["source"]["uri"]
     assert document["version"] == 2
 
 
@@ -447,14 +449,16 @@ def test_fix1_fase6_check_de_mil_aprobados_reserva_tiempo_para_el_manifiesto(
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 1000)
     _, advance = reloj_documental
-    local = adapter._motor_entrega()._cargar_compartido("knowledge-local")
+    reader = adapter._motor_entrega()._cargar_compartido("local-read")
+    read_text = reader.read_text
 
-    def open_approved(path, *args, **kwargs):
+    def read_approved(root, relative, **options):
         # Cada lectura del índice cuesta 6 ms, sin depender del disco del runner.
-        advance(0.006)
-        return open(path, *args, **kwargs)
+        if relative.startswith("docs/knowledge/approved/"):
+            advance(0.006)
+        return read_text(root, relative, **options)
 
-    monkeypatch.setattr(local, "open", open_approved, raising=False)
+    monkeypatch.setattr(reader, "read_text", read_approved)
     load = sync.__globals__["_cargar_por_ruta"]
 
     def load_with_clock(path, name):
@@ -501,6 +505,7 @@ def test_fix1_fase6_verify_reutiliza_recibos_y_detecta_un_cambio(
     assert any(drift["id"] == LOCAL_ID for drift in changed["desfase"]), changed
 
 
+@pytest.mark.serie  # tiempo de pared: el presupuesto del --check falla bajo la carga de -n auto
 def test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada(projection, sync, capsys):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 1000)

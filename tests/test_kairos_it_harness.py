@@ -107,12 +107,12 @@ def fake_mcp(monkeypatch):
             "backends": {"documental": {"status": "ok", "count": 1}},
         }
         if degraded_reason is not None:
-            no_vectors = degraded_reason == "no_vectors"
-            retrieved.update(items=[], partial=not no_vectors,
+            semantic_off = degraded_reason in ("embeddings_disabled", "no_vectors")
+            retrieved.update(items=[], partial=not semantic_off,
                              degraded={"layer": "semantic", "reason": degraded_reason})
             retrieved["backends"] = {
                 "documental": {"status": "ok", "count": 0},
-                "semantic": {"status": "off" if no_vectors else "unavailable", "count": 0},
+                "semantic": {"status": "off" if semantic_off else "unavailable", "count": 0},
             }
         manifest = {"items": [], "next_cursor": None, "has_more": False}
         script = {"capture_policy": [{"result": policy}] * 8, "document_manifest": [{"result": manifest}] * 4}
@@ -188,21 +188,23 @@ def test_lectura_informa_fallo_si_el_servidor_rechaza_la_consulta(cli, fake_mcp)
     assert {call["name"] for call in tool_calls(server)} & READ_TOOLS
 
 
-@pytest.mark.parametrize("reason,expected", [
-    ("no_vectors", "no_vectors"),
-    ("timeout", "timeout"),
-    ("provider_error", "provider_error"),
-    ("texto libre remoto con no_vectors", "otro"),
-    (["no_vectors"], "otro"),
-], ids=["no-vectors", "timeout", "provider-error", "texto-libre", "tipo-invalido"])
-def test_fix2_fase6_lectura_informa_el_motivo_semantico_validado(cli, fake_mcp, reason, expected):
+@pytest.mark.parametrize("reason,expected,accepted", [
+    pytest.param("embeddings_disabled", "embeddings_disabled", True, id="embeddings-disabled"),
+    pytest.param("no_vectors", "no_vectors", True, id="no-vectors"),
+    pytest.param("timeout", "timeout", False, id="timeout"),
+    pytest.param("provider_error", "provider_error", False, id="provider-error"),
+    pytest.param("store_error", "store_error", False, id="store-error"),
+    pytest.param("texto libre remoto con no_vectors", "otro", False, id="texto-libre"),
+    pytest.param(["no_vectors"], "otro", False, id="tipo-invalido"),
+])
+def test_fix2_fase6_lectura_informa_el_motivo_semantico_validado(cli, fake_mcp, reason, expected, accepted):
     run, _ = cli
     with fake_mcp(degraded_reason=reason) as server:
         result = run("--fase", "lectura", port=server.port)
 
     assert {call["name"] for call in tool_calls(server)} & READ_TOOLS
     output = result.stdout + result.stderr
-    if expected == "no_vectors":
+    if accepted:
         assert_ok(result)
         assert expected in output, output
     else:

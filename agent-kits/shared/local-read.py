@@ -54,7 +54,7 @@ def _content_stamp(info):
             getattr(info, 'st_reparse_tag', None))
 
 
-def _paths(root, relative):
+def _paths(root, relative, *, resolved=False):
     if not isinstance(relative, str) or not relative or '\x00' in relative:
         raise ValueError('invalid_path')
     relative = relative.replace('\\', '/')
@@ -65,7 +65,7 @@ def _paths(root, relative):
         raise ValueError('invalid_path')
     # fix3 (B): the project root is the trust anchor, resolved ONCE (a `/tmp` of macOS, a linked
     # `~/code` or a Windows junction above it is the user's choice); below it, redirects stay refused.
-    root = Path(os.path.realpath(os.path.abspath(root)))
+    root = Path(root) if resolved else Path(os.path.realpath(os.path.abspath(root)))
     target = root.joinpath(*parts)
     return root, target
 
@@ -97,7 +97,8 @@ def _unchanged(snapshots):
     return True
 
 
-def read_bytes(root, relative, *, max_bytes=MAX_BYTES, include_digest=False, include_identity=False, prefix=False):
+def read_bytes(root, relative, *, max_bytes=MAX_BYTES, include_digest=False, include_identity=False, prefix=False,
+               _checked_parent=None):
     """Return an explicit status; never echo exception text, write files or follow redirects.
 
     File and parent identity checks run before reading the descriptor; reads are
@@ -118,23 +119,32 @@ def read_bytes(root, relative, *, max_bytes=MAX_BYTES, include_digest=False, inc
     if type(max_bytes) is not int or max_bytes <= 0:
         return _result('invalid_limit')
     try:
-        root, target = _paths(root, relative)
+        root, target = _paths(root, relative, resolved=_checked_parent is not None)
     except (TypeError, ValueError, OSError):
         return _result('invalid_path')
     fd = None
     descriptor_opened = False
     read_cost = 0
     try:
-        # Distinguish a missing root from a missing entry without following root links.
-        root_info = os.lstat(root)
-        if _redirected(root_info):
-            return _result('redirected_path')
-        if not stat.S_ISDIR(root_info.st_mode):
-            return _result('root_unavailable')
+        if _checked_parent is None:
+            # Distinguish a missing root from a missing entry without following root links.
+            root_info = os.lstat(root)
+            if _redirected(root_info):
+                return _result('redirected_path')
+            if not stat.S_ISDIR(root_info.st_mode):
+                return _result('root_unavailable')
+        elif not root.is_absolute() or target.parent != _checked_parent:
+            return _result('invalid_path')
     except OSError:
         return _result('root_unavailable')
     try:
-        info, snapshots = _checked(root, target)
+        if _checked_parent is None:
+            info, snapshots = _checked(root, target)
+        else:
+            # The batch caller checks the parent chain before and after the batch.
+            info, snapshots = os.lstat(target), []
+            if _redirected(info):
+                return _result('redirected_path')
         if not stat.S_ISREG(info.st_mode):
             return _result('not_regular')
         if info.st_size > max_bytes and not prefix:
@@ -200,12 +210,14 @@ def read_bytes(root, relative, *, max_bytes=MAX_BYTES, include_digest=False, inc
             os.close(fd)
 
 
-def read_text(root, relative, *, max_bytes=MAX_BYTES, include_digest=False, prefix=False):
+def read_text(root, relative, *, max_bytes=MAX_BYTES, include_digest=False, include_identity=False,
+              prefix=False, _checked_parent=None):
     """Decode the same bounded, validated bytes without changing their optional digest.
 
     A truncated prefix may end inside a UTF-8 sequence: only that incomplete tail
     (at most three bytes) is dropped; any other invalid byte stays an error."""
-    raw = read_bytes(root, relative, max_bytes=max_bytes, include_digest=include_digest, prefix=prefix)
+    raw = read_bytes(root, relative, max_bytes=max_bytes, include_digest=include_digest,
+                     include_identity=include_identity, prefix=prefix, _checked_parent=_checked_parent)
     if raw['status'] != 'ok':
         return _result(raw['status'], size=raw['bytes'])
     data = raw['data']
@@ -224,10 +236,12 @@ def read_text(root, relative, *, max_bytes=MAX_BYTES, include_digest=False, pref
         result['size'] = raw['size']
     if include_digest:
         result['sha256'] = raw['sha256']
+    if include_identity:
+        result.update(identity=raw['identity'], generation=raw['generation'])
     return result
 
 
-def list_names(root, relative, *, max_entries=128, scan_limit=None, newest_first=False):
+def list_names(root, relative, *, max_entries=128, scan_limit=None, newest_first=False, include_metadata=False):
     """List at most max_entries names, counting every directory entry.
 
     An incomplete scan is deliberately not a complete sorted inventory: its names
@@ -238,7 +252,8 @@ def list_names(root, relative, *, max_entries=128, scan_limit=None, newest_first
     max_entries, so the cut never depends on the filesystem order (fix1, B2).
     `newest_first` without `scan_limit` reads up to MAX_SORTED_NAMES names: beyond that
     many, the sorted prefix is the one the filesystem returned and the result is incomplete
-    (documented cap, fix2).
+    (documented cap, fix2). With include_metadata, the same scan includes non-following stat
+    results for the returned names whose entries still exist.
     """
     def result(status, names=None, complete=False):
         return {'status': status, 'names': [] if names is None else names, 'complete': complete}
@@ -268,6 +283,7 @@ def list_names(root, relative, *, max_entries=128, scan_limit=None, newest_first
             return result('not_regular')
         snapshots.append((target, _identity(info)))
         names = []
+        metadata = {}
         complete = True
         with os.scandir(target) as entries:
             if (not _unchanged(snapshots)
@@ -278,13 +294,22 @@ def list_names(root, relative, *, max_entries=128, scan_limit=None, newest_first
                     complete = False
                     break
                 names.append(entry.name)
+                if include_metadata:
+                    try:
+                        metadata[entry.name] = entry.stat(follow_symlinks=False)
+                    except FileNotFoundError:
+                        continue
             if (not _unchanged(snapshots)
                     or _generation(os.lstat(target)) != _generation(info)):
                 return result('changed_path')
         names = sorted(names, reverse=newest_first)
         if len(names) > max_entries:
             names, complete = names[:max_entries], False
-        return result('ok' if complete else 'incomplete', names, complete)
+        listed = result('ok' if complete else 'incomplete', names, complete)
+        if include_metadata:
+            listed['metadata'] = {name: metadata[name] for name in names if name in metadata}
+            listed['directory_identity'] = _identity(info)
+        return listed
     except FileNotFoundError:
         return result('not_found')
     except _ReadStatus as exc:

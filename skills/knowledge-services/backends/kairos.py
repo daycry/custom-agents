@@ -8,10 +8,12 @@ import re
 import stat
 import sys
 import time
+from contextlib import contextmanager
 from functools import lru_cache
 from hashlib import sha256
 from itertools import count
 from pathlib import Path
+from threading import Lock
 from time import monotonic
 from types import SimpleNamespace
 from urllib.parse import urlsplit
@@ -40,11 +42,16 @@ _SHA256 = re.compile(r"[0-9a-f]{64}")
 _MAX_APROBADO = 1024 * 1024
 _MAX_RECIBO = 16 * 1024
 _MAX_RECIBOS = 16_384
+_MAX_CACHE_DOCUMENTAL = 12 * 1024 * 1024
+_LECTURAS_VERIFICACION = 8
 _PLAZO_DRENAJE_DOCUMENTAL_MS = 40_000
 _MAX_REGISTROS_DOCUMENTALES = 50
 _REAPROBAR = "Vuelve a aprobar la entrada con knowledge-curator"
 _RECONSTRUIR = "Ejecuta knowledge-sync.py --backend <id> --rebuild"
 _IGUALDAD_PARCIAL = "Igualdad parcial por source_sha256 (solo content)"
+_ADOPCION = "revocar_sin_atribucion"
+_SEMANTICA_OFF = ("embeddings_disabled", "no_vectors")
+_SEMANTICA_NO_DISPONIBLE = ("timeout", "provider_error", "store_error")
 
 
 class _PlazoDocumental(TimeoutError):
@@ -250,6 +257,10 @@ def validar_config(cfg, raiz):
         if type(cfg.get(campo, False)) is not bool:
             errores.append(f"`{campo}` debe ser booleano")
     tiene_escritura = "write_key_file" in cfg
+    try:
+        _identidades_adoptadas(cfg)
+    except ValueError as error:
+        errores.append(str(error))
     if not tiene_escritura and (cfg.get("journal") is True or cfg.get("hitos") is True):
         errores.append("`write_key_file` es necesario para activar `journal` o `hitos`")
     try:
@@ -534,15 +545,24 @@ def consultar(cfg, consulta):
     descartados = len(items) - len(aciertos)
     capas = cuerpo.get("backends")
     semantica = capas.get("semantic") if isinstance(capas, dict) else None
-    semantica_degradada = isinstance(semantica, dict) and semantica.get("status") in ("partial", "unavailable")
+    estado_semantico = semantica.get("status") if isinstance(semantica, dict) else None
+    degradacion = cuerpo.get("degraded")
+    razon = degradacion.get("reason") if isinstance(degradacion, dict) else None
     motivo = ""
-    if cuerpo.get("degraded") or semantica_degradada:
-        motivo = "Lectura parcial: capa sem\u00e1ntica degradada"
-    elif cuerpo.get("partial") is True:
+    semantica_off = estado_semantico == "off" and razon in _SEMANTICA_OFF
+    detalle_semantico = {}
+    if isinstance(degradacion, dict) and degradacion.get("layer") == "semantic":
+        motivo_semantico = razon if semantica_off or razon in _SEMANTICA_NO_DISPONIBLE else "otro"
+        detalle_semantico = {"motivo_semantico": motivo_semantico}
+        if not semantica_off:
+            motivo = f"Lectura parcial: capa semántica degradada ({motivo_semantico})"
+    if not motivo and estado_semantico in ("partial", "unavailable"):
+        motivo = "Lectura parcial: capa semántica degradada"
+    if not motivo and cuerpo.get("partial") is True:
         motivo = "Lectura parcial: alguna capa no pudo completar la consulta"
-    elif descartados:
+    if not motivo and descartados:
         motivo = f"Respuesta de lectura MCP: {descartados} acierto(s) inv\u00e1lido(s)"
-    return {"aciertos": aciertos, "descartados": descartados, "motivo": motivo}
+    return {"aciertos": aciertos, "descartados": descartados, "motivo": motivo, **detalle_semantico}
 
 
 def _aviso_documental(entrada, causa):
@@ -561,13 +581,22 @@ def _aprobado(raiz, ruta):
     return {"status": "invalid_path"}
 
 
-def _leer_recibo_documental(raiz, operacion):
+def _leer_recibo_documental(raiz, operacion, *, carpeta=None, info=None):
     lector = _motor_entrega()._cargar_compartido("local-read")
     if not isinstance(operacion, str) or not _SHA256.fullmatch(operacion):
         return None
-    lectura = lector.read_text(raiz, f"{_RECIBOS}/{operacion}.json", max_bytes=_MAX_RECIBO)
+    lectura = lector.read_text(raiz, f"{_RECIBOS}/{operacion}.json", max_bytes=_MAX_RECIBO,
+                                include_identity=info is not None, _checked_parent=carpeta)
     if lectura["status"] != "ok":
         return None
+    if info is not None:
+        generacion = lector._generation(info)
+        if os.name == "nt":
+            # Windows puede devolver distinto ctime para el descriptor y para la entrada del directorio.
+            if lectura["generation"][:2] != generacion[:2]:
+                return None
+        elif lectura["generation"] != generacion or lectura["identity"] != lector._identity(info):
+            return None
     try:
         recibo = json.loads(lectura["text"])
     except (ValueError, RecursionError):
@@ -585,33 +614,33 @@ def _cache_recibos(raiz):
     return {}
 
 
-def _recibo_con_cache(lector, raiz, operacion, cache):
-    ruta = raiz / _RECIBOS / f"{operacion}.json"
-    try:
-        info = ruta.lstat()
-    except FileNotFoundError:
+def _firma_recibo(lector, info):
+    if info is None or lector._redirected(info) or not stat.S_ISREG(info.st_mode):
         return None
-    if lector._redirected(info) or not stat.S_ISREG(info.st_mode):
+    # DirEntry.stat reutiliza los metadatos de scandir en Windows y allí omite inodo y dispositivo.
+    identidad = () if os.name == "nt" else lector._identity(info)
+    return repr((identidad, info.st_mode, lector._generation(info), getattr(info, "st_file_attributes", None)))
+
+
+def _recibo_con_cache(lector, raiz, operacion, cache, carpeta, info, identidad_carpeta):
+    firma = _firma_recibo(lector, info)
+    if firma is None:
         return None
-    firma = lector._content_stamp(info), lector._generation(info)
+    clave = f"{identidad_carpeta!r}:{firma}"
     anterior = cache.get(operacion)
-    if anterior is not None and anterior[0] == firma:
+    if (isinstance(anterior, (list, tuple)) and len(anterior) == 2 and anterior[0] == clave
+            and isinstance(anterior[1], (list, tuple)) and len(anterior[1]) == 2):
         return anterior[1]
-    recibo = _leer_recibo_documental(raiz, operacion)
-    try:
-        actual = ruta.lstat()
-    except FileNotFoundError:
-        return None
-    if (lector._content_stamp(actual), lector._generation(actual)) != firma:
-        return None
-    cache[operacion] = (firma, recibo)
+    recibo = _leer_recibo_documental(raiz, operacion, carpeta=carpeta, info=info)
+    if recibo is not None:
+        cache[operacion] = (clave, recibo)
     return recibo
 
 
-def _recibos_documentales(raiz, aprobados, fin=float("inf")):
+def _recibos_documentales(raiz, aprobados, fin=float("inf"), cache=None):
     lector = _motor_entrega()._cargar_compartido("local-read")
     _comprobar_plazo(fin)
-    listado = lector.list_names(raiz, _RECIBOS, max_entries=_MAX_RECIBOS)
+    listado = lector.list_names(raiz, _RECIBOS, max_entries=_MAX_RECIBOS, include_metadata=fin != float("inf"))
     if listado["status"] == "not_found":
         return {}
     if listado["status"] != "ok":
@@ -619,33 +648,87 @@ def _recibos_documentales(raiz, aprobados, fin=float("inf")):
             raise OSError("No se pudo completar la lectura de recibos del curator")
         print("Publicación documental: lectura incompleta de recibos del curator", file=sys.stderr)
         return {}
-    cache = None
     if fin != float("inf"):
+        carpeta = raiz / _RECIBOS
         try:
-            info, ancestros = lector._checked(raiz, raiz / _RECIBOS)
+            info, ancestros = lector._checked(raiz, carpeta)
         except (OSError, ValueError) as error:
             raise OSError("La carpeta de recibos cambió") from error
-        ancestros.append((raiz / _RECIBOS, lector._identity(info)))
-        cache = _cache_recibos(raiz)
+        identidad_carpeta = lector._identity(info)
+        if identidad_carpeta != listado["directory_identity"]:
+            raise OSError("La carpeta de recibos cambió")
+        ancestros.append((carpeta, identidad_carpeta))
+        if cache is None:
+            cache = _cache_recibos(raiz)
         if len(cache) > _MAX_RECIBOS:
             cache.clear()
     recibos = {}
-    for nombre in listado["names"]:
-        _comprobar_plazo(fin)
-        operacion, extension = os.path.splitext(nombre)
-        if extension != ".json" or not _SHA256.fullmatch(operacion):
-            continue
-        recibo = (_leer_recibo_documental(raiz, operacion) if cache is None
-                  else _recibo_con_cache(lector, raiz, operacion, cache))
-        if recibo:
-            ruta, huella = recibo
-            if aprobados.get(ruta) == huella:
-                recibos.setdefault(ruta, operacion)
-                if len(recibos) == len(aprobados):
-                    break
-    if cache is not None and not lector._unchanged(ancestros):
-        raise OSError("La carpeta de recibos cambió")
+    operaciones = [nombre[:-5] for nombre in listado["names"]
+                   if nombre.endswith(".json") and _SHA256.fullmatch(nombre[:-5])]
+
+    def leer(operacion):
+        if cache is None:
+            return _leer_recibo_documental(raiz, operacion)
+        info = listado["metadata"].get(f"{operacion}.json")
+        return _recibo_con_cache(lector, raiz, operacion, cache, carpeta, info, identidad_carpeta)
+
+    local = _motor_entrega()._cargar_compartido("knowledge-local")
+    workers = _LECTURAS_VERIFICACION if aprobados is None else 1
+    try:
+        for operacion, lectura in local.lecturas_acotadas(operaciones, leer, lambda: _comprobar_plazo(fin), workers):
+            recibo = lectura()
+            if recibo:
+                ruta, huella = recibo
+                if aprobados is None or aprobados.get(ruta) == huella:
+                    recibos.setdefault((ruta, huella), operacion)
+                    if aprobados is not None and len(recibos) == len(aprobados):
+                        break
+    finally:
+        if cache is not None and not lector._unchanged(ancestros):
+            cache.clear()
+            raise OSError("La carpeta de recibos cambió")
     return recibos
+
+
+@contextmanager
+def _cache_verificacion(cola, fin, *, solo_lectura):
+    motor = _motor_entrega()
+    ruta = cola / ".versiones" / ".check-v1.json"
+    io = _io_indice_documental()
+    # Una actualización del código de proyección o del redactor invalida los hashes guardados.
+    redactor = motor._cargar_compartido("redact")
+    revision = sha256(Path(__file__).read_bytes() + Path(redactor.__file__).read_bytes()).hexdigest()
+    secciones = ("recibos", "contenido")
+    cache = {seccion: {} for seccion in secciones}
+    firma = original = None
+    versiones = ruta.parent
+    if not solo_lectura:
+        try:
+            versiones = _directorio_versiones(cola)
+        except OSError:
+            solo_lectura = True
+    try:
+        original, firma = io.read(ruta, _MAX_CACHE_DOCUMENTAL)
+        datos = json.loads(original)
+        if isinstance(datos, dict) and datos.get("revision") == revision:
+            cache.update({seccion: datos[seccion] for seccion in secciones
+                          if isinstance(datos.get(seccion), dict) and len(datos[seccion]) <= _MAX_RECIBOS})
+    except (OSError, ValueError, RecursionError):
+        pass
+    try:
+        yield cache
+    finally:
+        if not solo_lectura and monotonic() < fin and any(cache.values()):
+            for seccion in secciones:
+                while len(cache[seccion]) > _MAX_RECIBOS:
+                    del cache[seccion][next(iter(cache[seccion]))]
+            raw = json.dumps({**cache, "revision": revision}, separators=(",", ":")).encode("ascii")
+            if raw != original and len(raw) <= _MAX_CACHE_DOCUMENTAL:
+                try:
+                    with io.locked(versiones, fin, initialize=True, wait=0):
+                        io.write(ruta, raw, fin, expected=firma, retry=False)
+                except OSError:
+                    pass  # Una caché ausente o actualizada por otro proceso se puede reconstruir.
 
 
 def _coincide_entrada(entrada, ruta, texto):
@@ -712,6 +795,46 @@ def _io_versiones():
     return estado.StateIO(lector, motor._validar_estado, _comprobar_plazo, maximum=_MAX_RECIBO)
 
 
+@lru_cache(maxsize=1)
+def _io_indice_documental():
+    motor = _motor_entrega()
+    estado = motor._cargar_compartido("local-state")
+    return estado.StateIO(motor._cargar_compartido("local-read"), motor._validar_estado,
+                          _comprobar_plazo, maximum=_MAX_CACHE_DOCUMENTAL)
+
+
+@lru_cache(maxsize=4)
+def _leer_observadas(ruta, firma):
+    raw, actual = _io_indice_documental().read(ruta, _MAX_CACHE_DOCUMENTAL)
+    if firma != actual:
+        raise OSError("Cambió el índice de versiones documentales")
+    datos = json.loads(raw)
+    if not isinstance(datos, dict):
+        raise ValueError("Índice de versiones documentales inválido")
+    return datos
+
+
+def _versiones_observadas(cola):
+    ruta = cola / ".versiones" / ".observadas.json"
+    try:
+        firma = _io_indice_documental().file(ruta)
+        return _leer_observadas(ruta, firma), firma
+    except FileNotFoundError:
+        return {}, None
+
+
+def _guardar_observadas(cola, observadas, fin):
+    if not observadas:
+        return
+    versiones = _directorio_versiones(cola)
+    io = _io_indice_documental()
+    with io.locked(versiones, fin, initialize=True, wait=0.1):
+        anteriores, firma = _versiones_observadas(cola)
+        nuevos = observadas | anteriores
+        if nuevos != anteriores:
+            io.write(versiones / ".observadas.json", json.dumps(nuevos).encode("ascii"), fin, expected=firma)
+
+
 def _clave_documental(identificador, version, operacion):
     return f"{identificador}@v{version}#{operacion}"
 
@@ -762,14 +885,19 @@ def _revision_del_sobre(ruta, identificador, version):
     raise OSError("Sobre documental incoherente con su versión")
 
 
-def _ultima_publicacion(cola, identificador):
+def _ultima_publicacion(cola, identificador, *, observadas=None, buscar_sobres=True, archivos=None):
     """Lee el cursor y recupera los sobres publicados antes de avanzar el cursor."""
     motor = _motor_entrega()
     cursor = cola / ".versiones" / f"{identificador}.json"
     firma = None
     orden, revision = 0, None
-    _, _, desde, intento = _reintento_publicacion(cola, identificador)
+    desde, intento = float("inf"), None
+    if archivos is None or f"{identificador}.retry" in archivos:
+        _, _, desde, intento = _reintento_publicacion(cola, identificador)
     try:
+        if archivos is not None and cursor.name not in archivos:
+            raise FileNotFoundError
+        cursor.lstat()
         raw, firma = _io_versiones().read(cursor, 256)
         orden, revision, *intentos = json.loads(raw)
         if type(orden) is not int or orden < 1 or not isinstance(revision, str) or not _SHA256.fullmatch(revision):
@@ -777,7 +905,16 @@ def _ultima_publicacion(cola, identificador):
         if orden >= desde and intentos != [intento]:
             orden, revision = desde - 1, None
     except FileNotFoundError:
-        pass
+        if intento is None:
+            if observadas is None:
+                observadas, _ = _versiones_observadas(cola)
+            fila = observadas.get(identificador)
+            if fila is not None:
+                orden, revision = fila
+                if type(orden) is not int or orden < 1 or not isinstance(revision, str) or not _SHA256.fullmatch(revision):
+                    raise ValueError("Versión documental observada inválida")
+    if not buscar_sobres:
+        return cursor, firma, orden, revision
 
     # Si encolar terminó y falló el avance del cursor, el sobre sigue siendo la
     # autoridad para esa versión. La siguiente aplicación completa el cursor.
@@ -821,20 +958,22 @@ def _guardar_lapida(cola, identificador, vencimiento):
             io.write(versiones / f"{identificador}.deleted", b"1", vencimiento)
 
 
-def _generacion_documental(cola, proyecto, id_local):
+def _generacion_documental(cola, proyecto, id_local, *, archivos=None):
     inicio = 1
     ruta = _cursor_generacion(cola, proyecto, id_local)
     try:
-        ruta.lstat()
-        raw, _ = _io_versiones().read(ruta, 20)
-        inicio = int(raw)
-        if inicio < 1:
-            raise ValueError("Generación documental inválida")
+        if archivos is None or ruta.name in archivos:
+            ruta.lstat()
+            raw, _ = _io_versiones().read(ruta, 20)
+            inicio = int(raw)
+            if inicio < 1:
+                raise ValueError("Generación documental inválida")
     except FileNotFoundError:
         pass
     for generacion in count(inicio):
         uri, identificador = _identidad_documental(proyecto, id_local, generacion)
-        if not _tiene_lapida(cola, identificador):
+        if (archivos is not None and f"{identificador}.deleted" not in archivos
+                or not _tiene_lapida(cola, identificador)):
             return generacion, uri, identificador
 
 
@@ -909,6 +1048,42 @@ def _retiradas(cola, raiz, entradas, fin=float("inf")):
         return
 
 
+def _identidades_adoptadas(cfg):
+    identidades = cfg.get(_ADOPCION, [])
+    try:
+        if isinstance(identidades, list) and all(str(UUID(valor)) == valor for valor in identidades):
+            return frozenset(identidades)
+    except (ValueError, AttributeError, TypeError):
+        pass
+    raise ValueError(f"`{_ADOPCION}` debe ser una lista de UUID documentales canónicos")
+
+
+def _aprobados_locales(raiz, fin):
+    local = _motor_entrega()._cargar_compartido("knowledge-local")
+    indice, errores = local.build_index(str(raiz), checkpoint=lambda: _comprobar_plazo(fin))
+    if errores:
+        raise ValueError("Corrige el índice de entradas aprobadas antes de revocar")
+    return indice
+
+
+def _revocaciones_adoptadas(cliente, cfg, cola, raiz, identidades, remotos):
+    candidatas = [(identificador, remoto) for identificador, remoto in remotos.items()
+                  if identificador in identidades and not remoto["deleted"]]
+    if not candidatas:
+        return []
+    aprobadas = _aprobados_locales(raiz, cfg["_deadline_at"])
+    programadas = []
+    for identificador, remoto in candidatas:
+        if remoto["id"] in aprobadas:
+            continue
+        resultado = _encolar_revocacion(cliente, cfg, cola, identificador, adopcion=remoto["id"],
+                                        prueba=[remoto["version"], remoto["source_sha256"]])
+        if not resultado["ok"]:
+            raise ValueError(f"{identificador}: {resultado['detalle']}")
+        programadas.append(identificador)
+    return programadas
+
+
 def _preparar_documento(entrada, operacion, uri, identificador):
     redactor = _motor_entrega()._cargar_compartido("redact")
     try:
@@ -960,11 +1135,10 @@ def _plan_documental(entrada, cola, proyecto, ruta, huella, operacion):
     }
 
 
-def _aprobaciones_documentales(entries, raiz_declarada, fin=float("inf")):
+def _aprobaciones_documentales(entries, raiz_declarada):
     raiz = raiz_declarada.resolve()
     aprobadas = []
     for entrada in entries:
-        _comprobar_plazo(fin)
         try:
             ruta = Path(os.path.abspath(entrada["ruta"])).relative_to(raiz_declarada).as_posix()
         except ValueError:
@@ -978,10 +1152,9 @@ def _aprobaciones_documentales(entries, raiz_declarada, fin=float("inf")):
             aprobadas.append((entrada, ruta, aprobado["sha256"]))
     if not aprobadas:
         return
-    recibos = _recibos_documentales(raiz, {ruta: huella for _, ruta, huella in aprobadas}, fin)
+    recibos = _recibos_documentales(raiz, {ruta: huella for _, ruta, huella in aprobadas})
     for entrada, ruta, huella in aprobadas:
-        _comprobar_plazo(fin)
-        operacion = recibos.get(ruta)
+        operacion = recibos.get((ruta, huella))
         if operacion is None:
             _aviso_documental(entrada, f"La entrada sigue en local sin recibo válido. {_REAPROBAR}")
         else:
@@ -1000,7 +1173,12 @@ def plan(entries, cfg):
     for entrada, ruta, huella, operacion in _aprobaciones_documentales(entries, raiz):
         if op := _plan_documental(entrada, cola, proyecto, ruta, huella, operacion):
             ops.append(op)
-    return ops + list(_retiradas(cola, raiz.resolve(), entries))
+    ops.extend(_retiradas(cola, raiz.resolve(), entries))
+    retiradas = {op["document_id"] for op in ops if op["accion"] == "revoke"}
+    for identificador in sorted(_identidades_adoptadas(cfg) - retiradas):
+        ops.append({"accion": "revoke", "id": identificador, "ruta": None,
+                    "document_id": identificador, "destino": cola.name})
+    return ops
 
 
 def apply(ops, cfg):
@@ -1027,9 +1205,15 @@ def apply(ops, cfg):
         cfg = _config_documental(cfg, escritura=True)
         try:
             cliente, _ = _cliente_escritura(cfg)
+            adoptadas = _identidades_adoptadas(cfg) & {op["document_id"] for op in retiradas if op["ruta"] is None}
+            if adoptadas:
+                remotos = _manifiesto_documental(cliente, proyecto)
+                aplicado.extend(_revocaciones_adoptadas(cliente, cfg, cola, raiz, adoptadas, remotos))
         except ValueError as error:
             return {"ok": False, "aplicados": aplicado, "estado": "configuracion", "detalle": str(error)}
         for op in retiradas:
+            if op["ruta"] is None:
+                continue
             if _aprobado(raiz, op["ruta"])["status"] != "not_found":
                 continue
             resultado = _encolar_revocacion(cliente, cfg, cola, op["document_id"], ruta=op["ruta"],
@@ -1346,6 +1530,11 @@ def enviar(registro, cfg):
                                            prueba=[registro["orden"], hash_local])
     elif "retirada" in registro and _aprobado(raiz, registro["retirada"])["status"] != "not_found":
         return {"status": "terminal", "error_code": "approval_restored"}
+    elif "adopcion" in registro:
+        if identificador not in _identidades_adoptadas(cfg):
+            return {"status": "terminal", "error_code": "adoption_removed"}
+        if registro["adopcion"] in _aprobados_locales(raiz, fin):
+            return {"status": "terminal", "error_code": "approval_restored"}
     mcp, _ = _recursos_mcp()
     # La capa HTTP pública permite enviar el mismo JSON-RPC sin serializarlo otra vez.
     respuesta = mcp.http_request(
@@ -1433,7 +1622,7 @@ def _manifiesto_documental(cliente, proyecto):
         args["cursor"] = siguiente
 
 
-def _entradas_verificables(raiz, cfg):
+def _entradas_verificables(raiz, cfg, *, con_huellas=False):
     motor = _motor_entrega()
     esquema = motor._cargar_compartido("knowledge-schema")
     taxonomia, _, _, errores = esquema.cargar_taxonomia(str(raiz))
@@ -1447,14 +1636,40 @@ def _entradas_verificables(raiz, cfg):
     if len(destinos) != 1:
         raise ValueError("Declara un único backend habilitado para este destino en taxonomy.json")
     fin = cfg.get("_deadline_at", float("inf"))
+    lector = motor._cargar_compartido("local-read")
+    fisica = raiz.resolve()
+    carpetas, huellas = {}, {}
+    cerrojo_carpetas = Lock()
+
+    def leer(ruta):
+        relativa = Path(ruta).relative_to(raiz).as_posix()
+        archivo = fisica / relativa
+        carpeta = archivo.parent
+        if carpeta not in carpetas:
+            with cerrojo_carpetas:
+                if carpeta not in carpetas:
+                    try:
+                        _, carpetas[carpeta] = lector._checked(fisica, archivo)
+                    except ValueError as error:
+                        raise OSError("Ruta de aprobado no verificable") from error
+        resultado = lector.read_text(fisica, relativa, max_bytes=_MAX_APROBADO, include_digest=True,
+                                    _checked_parent=carpeta)
+        if resultado["status"] != "ok":
+            raise OSError("No se pudo leer el aprobado completo")
+        huellas[ruta] = (relativa, resultado["sha256"])
+        return resultado["text"].replace("\r\n", "\n").replace("\r", "\n")
+
     indice, errores = motor._cargar_compartido("knowledge-local").build_index(
-        str(raiz), config=taxonomia, checkpoint=lambda: _comprobar_plazo(fin))
+        str(raiz), config=taxonomia, checkpoint=lambda: _comprobar_plazo(fin), read_source=leer if con_huellas else None,
+        read_workers=_LECTURAS_VERIFICACION if con_huellas and not cfg.get("_read_only") else 1)
+    if any(not lector._unchanged(ancestros) for ancestros in carpetas.values()):
+        raise OSError("La carpeta de aprobados cambió")
     if errores:
         raise ValueError("Corrige el índice de entradas aprobadas antes de verificar")
     entradas, errores, _ = esquema.entradas_enrutadas(taxonomia, destinos[0], indice)
     if errores:
         raise ValueError("Corrige el routing del destino antes de verificar")
-    return entradas
+    return (entradas, huellas, indice.keys()) if con_huellas else entradas
 
 
 def _generaciones_remotas(remotos):
@@ -1465,18 +1680,29 @@ def _generaciones_remotas(remotos):
     return generaciones
 
 
-def _proyeccion_documental(entries, raiz, cola, proyecto, remotos, fin=float("inf")):
+def _proyeccion_documental(entries, huellas, recibos, cola, proyecto, remotos, fin, cache, archivos):
     generaciones = _generaciones_remotas(remotos)
     proyeccion = {}
-    for entrada, ruta, huella, operacion in _aprobaciones_documentales(entries, raiz, fin):
+    for entrada in entries:
         _comprobar_plazo(fin)
+        ruta, huella = huellas[entrada["ruta"]]
+        operacion = recibos.get((ruta, huella))
+        if operacion is None:
+            _aviso_documental(entrada, f"La entrada sigue en local sin recibo válido. {_REAPROBAR}")
+            continue
         id_local = entrada["id"]
-        local, _, _ = _generacion_documental(cola, proyecto, id_local)
+        local, _, _ = _generacion_documental(cola, proyecto, id_local, archivos=archivos)
         generacion = max(local, generaciones.get(id_local, 1))
         uri, identificador = _identidad_documental(proyecto, id_local, generacion)
-        documento = _preparar_documento(entrada, operacion, uri, identificador)
-        if documento is not None:
-            proyeccion[identificador] = (entrada, ruta, huella, operacion, generacion, documento)
+        clave = f"{identificador}:{_revision_documental(entrada, huella)}:{operacion}"
+        contenido = cache["contenido"].get(clave)
+        if not isinstance(contenido, str) or not _SHA256.fullmatch(contenido):
+            documento = _preparar_documento(entrada, operacion, uri, identificador)
+            if documento is None:
+                continue
+            contenido = documento["source"]["sha256"]
+            cache["contenido"][clave] = contenido
+        proyeccion[identificador] = (entrada, huella, generacion, contenido)
     return proyeccion
 
 
@@ -1531,16 +1757,39 @@ def verify(cfg):
         proyecto = cfg["project_id"]
         cola = _cola_documental(raiz.resolve(), cfg)
         remotos = _manifiesto_documental(cliente, proyecto)
-        entradas = _entradas_verificables(raiz, cfg)
-        proyeccion = _proyeccion_documental(entradas, raiz, cola, proyecto, remotos, fin)
+        versiones = cola / ".versiones"
+        try:
+            _io_versiones().dirs(versiones)
+            archivos = frozenset(os.listdir(versiones))
+        except FileNotFoundError:
+            archivos = frozenset()
+        solo_lectura = cfg.get("_read_only", False)
+        with _cache_verificacion(cola, fin, solo_lectura=solo_lectura) as cache:
+            trabajo = fin if solo_lectura else fin - 0.25
+            cfg_lectura = dict(cfg, _deadline_at=trabajo)
+            if solo_lectura:
+                entradas, huellas, ids_locales = _entradas_verificables(raiz, cfg_lectura, con_huellas=True)
+                aprobadas = dict(huellas[entrada["ruta"]] for entrada in entradas)
+                recibos = (_recibos_documentales(raiz.resolve(), aprobadas, trabajo, cache["recibos"] or None)
+                           if aprobadas else {})
+            else:
+                # Calienta primero el inventario de recibos para conservarlo aunque se agote el plazo del índice.
+                recibos = _recibos_documentales(raiz.resolve(), None, trabajo, cache["recibos"])
+                entradas, huellas, ids_locales = _entradas_verificables(raiz, cfg_lectura, con_huellas=True)
+            proyeccion = _proyeccion_documental(entradas, huellas, recibos, cola, proyecto, remotos, trabajo, cache,
+                                                archivos)
         ids_proyectados = {datos[0]["id"] for datos in proyeccion.values()}
+        observadas, _ = _versiones_observadas(cola)
+        nuevas = {}
+        buscar_sobres = any((cola / carpeta).is_dir() for carpeta in ("outbox", "processing", "done", "dead-letter"))
         desfases = [_desfase_documental(entrada["id"], _REAPROBAR) for entrada in entradas
                     if entrada["id"] not in ids_proyectados]
-        for identificador, (entrada, _, huella, _, generacion, documento) in proyeccion.items():
+        for identificador, (entrada, huella, generacion, contenido) in proyeccion.items():
             _comprobar_plazo(fin)
             remoto = remotos.get(identificador)
-            _, _, version, revision_local = _ultima_publicacion(cola, identificador)
-            sin_confirmar = remoto is None and not (cola / ".versiones" / f"{identificador}.publication").exists()
+            _, _, version, revision_local = _ultima_publicacion(cola, identificador, observadas=observadas,
+                                                                buscar_sobres=buscar_sobres, archivos=archivos)
+            sin_confirmar = remoto is None and f"{identificador}.publication" not in archivos
             if ((sin_confirmar or remoto is not None and not remoto["deleted"] and version > remoto["version"])
                     and revision_local == _revision_documental(entrada, huella)
                     and _publicacion_en_cola(cola, identificador, version)):
@@ -1549,7 +1798,7 @@ def verify(cfg):
             if remoto is None:
                 desfases.append(_desfase_documental(identificador, "Documento ausente"))
                 continue
-            coincide = remoto["source_sha256"] == documento["source"]["sha256"]
+            coincide = remoto["source_sha256"] == contenido
             if remoto["deleted"]:
                 desfases.append(_desfase_documental(identificador, "Lápida inesperada"))
                 if not cfg.get("_read_only"):
@@ -1564,12 +1813,20 @@ def verify(cfg):
             if not cfg.get("_read_only") and (not version or generacion > 1):
                 revision = (_revision_documental(entrada, huella) if coincide
                             else sha256(f"manifest:{identificador}:{remoto['version']}".encode()).hexdigest())
-                _guardar_version_observada(cola, proyecto, entrada["id"], generacion, identificador,
-                                           remoto["version"], revision, cfg["_deadline_at"])
+                if generacion == 1:
+                    nuevas[identificador] = [remoto["version"], revision]
+                else:
+                    _guardar_version_observada(cola, proyecto, entrada["id"], generacion, identificador,
+                                               remoto["version"], revision, cfg["_deadline_at"])
+        _guardar_observadas(cola, nuevas, fin)
         for identificador, remoto in remotos.items():
             _comprobar_plazo(fin)
             if identificador not in proyeccion and not remoto["deleted"]:
-                desfases.append(_desfase_documental(identificador, "Documento vigente fuera de la proyección aprobada"))
+                desfase = _desfase_documental(identificador, "Documento vigente fuera de la proyección aprobada")
+                if remoto["id"] not in ids_locales and f"{identificador}.publication" not in archivos:
+                    desfase["remedio"] = (f'Si confirmas la retirada, añade "{identificador}" a la lista '
+                                         f'`config.{_ADOPCION}` del backend en taxonomy.json y vuelve a sincronizar')
+                desfases.append(desfase)
     except _PlazoDocumental as error:
         return {"ok": False, "estado": "incompleto", "desfase": desfases,
                 "no_verificado": str(error), "aviso": _IGUALDAD_PARCIAL}
@@ -1641,6 +1898,7 @@ def _cambios_rebuild(entries, raiz, cola, proyecto, remotos, fin):
 def rebuild(entries, cfg):
     """Reconcilia las diferencias de una instantánea completa del manifiesto."""
     cfg = _config_documental(cfg, escritura=True)
+    adoptadas = set(_identidades_adoptadas(cfg))
     cliente, _ = _cliente_escritura(cfg)
     raiz = Path(os.path.abspath(cfg.get("_root", ".")))
     proyecto, fin = cfg["project_id"], cfg["_deadline_at"]
@@ -1665,6 +1923,7 @@ def rebuild(entries, cfg):
     programadas = []
     for op in _retiradas(cola, raiz.resolve(), entries, fin):
         identificador = op["document_id"]
+        adoptadas.discard(identificador)
         if identificador not in remotos or remotos[identificador]["deleted"]:
             continue
         resultado = _encolar_revocacion(cliente, cfg, cola, identificador, ruta=op["ruta"],
@@ -1672,13 +1931,14 @@ def rebuild(entries, cfg):
         if not resultado["ok"]:
             raise ValueError(f"{identificador}: {resultado['detalle']}")
         programadas.append(identificador)
+    programadas.extend(_revocaciones_adoptadas(cliente, cfg, cola, raiz.resolve(), adoptadas, remotos))
     if programadas:
         _drenar_documental(cola, cfg)
         revocados = [identificador for identificador in programadas if _tiene_lapida(cola, identificador)]
     return {"ok": True, "estado": "ok", "aplicados": aplicados, "revocados": revocados}
 
 
-def _encolar_revocacion(cliente, cfg, cola, identificador, *, ruta=None, prueba=None):
+def _encolar_revocacion(cliente, cfg, cola, identificador, *, ruta=None, prueba=None, adopcion=None):
     args = {"project_id": cfg["project_id"], "document_id": identificador}
     respuesta = cliente.call_tool("document_status", args)
     if "error" in respuesta:
@@ -1700,8 +1960,10 @@ def _encolar_revocacion(cliente, cfg, cola, identificador, *, ruta=None, prueba=
         _guardar_lapida(cola, identificador, cfg["_deadline_at"])
         return {"ok": True, "revocado": False, "estado": "lapida"}
     if prueba is not None and prueba != [version, remoto.get("source_sha256")]:
+        detalle = ("El documento cambió desde el manifiesto. Vuelve a sincronizar" if adopcion is not None
+                   else "No se pudo atribuir al clon la publicación incierta")
         return {"ok": False, "revocado": False, "estado": "configuracion",
-                "detalle": "No se pudo atribuir al clon la publicación incierta"}
+                "detalle": detalle}
     version += 1
     clave = _clave_documental(identificador, version, "revoke")
     motor = _motor_entrega()
@@ -1714,6 +1976,8 @@ def _encolar_revocacion(cliente, cfg, cola, identificador, *, ruta=None, prueba=
              "cuerpo": json.dumps(mensaje, ensure_ascii=False)}
     if ruta is not None:
         sobre["retirada"] = ruta
+    if adopcion is not None:
+        sobre["adopcion"] = adopcion
     motor.encolar(cola, clave, sobre)
     return {"ok": True, "revocado": False, "estado": "encolada"}
 

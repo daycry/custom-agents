@@ -1043,7 +1043,7 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 - **Descripción**: `plan`/`apply` de `kairos.py` construyen cada documento de `approved/` enrutado: `content` redactado (T-02) antes del hash, `source.sha256`, `document_id` = UUIDv5(`project_id`, ID local, generación), `source.uri` = `custom-agents:<project_id>/<id_local>#g<n>`, `title`, `tags` como lista, versión secuencial y `validation` con la evidencia del recibo del curator (`curator:operation:<operation_id>` + `fuentes` + nivel). Sin recibo válido, la entrada se queda en local con aviso y remedio. Tope de 262.144 bytes antes de encolar.
 - **Changelog**: Solo se publica lo aprobado por el curator, con su evidencia y una identidad estable que se puede reconstruir.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,6h · real —
 - **Tiempo IA (ejec.)**: est. 4,2h · real 0,21h
 - **Supervisión**: est. 1,05h (≈25 % IA) · real —
@@ -1104,6 +1104,13 @@ RED: `agent-kits/shared/test_redact_para.py::test_fix1_fase6_redacta_todo_el_blo
 
 
 RED: `agent-kits/shared/test_redact_para.py::test_fix2_fase6_redacta_bloques_yaml_con_prefijo_generico + test_coste_lineal_en_entradas_adversarias[yaml-prefijo-compuesto]` falló con fix2, G1: 7 AssertionError (exit 1, 7 failed in 2.87s); siguen visibles los valores de seis bloques YAML con prefijos compuestos y del caso de coste lineal · 2026-12-10.
+
+**Evidencia GREEN del fix2 (2026-12-10)**
+
+- G1 redacta el valor y las líneas subordinadas de bloques con listas anidadas, claves complejas y citas Markdown, conservando el texto público posterior.
+- Sondas `yaml2.py` y `yaml3.py`, exit 0 en ambas y 0 detecciones del oráculo vendorizado o del servidor tras redactar. Los casos con valor aún visible bajan de 7 a 3 en `yaml2` y de 5 a 2 en `yaml3`. Quedan `comment-mid`, `nbsp-indent`, `indent-less-then-more`, `api key` y `contraseña`, todos reproducidos en HEAD antes del fix. Al multiplicar por cuatro la entrada, los costes relativos de `yaml2` fueron 3,4×, 3,3×, 3,9×, 3,9×, 4,2× y 3,5×.
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_documento.py` → `21 passed in 10.31s` (exit 0).
+- `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → `71 passed in 15.65s` (exit 0).
 
 ### T-15 — Envío y estado remoto documental: tabla de `document_status`, M2, M3 y entrega incierta
 
@@ -1170,14 +1177,14 @@ RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_
 
 - **Descripción**: `revoke` consulta primero `document_status` y aplica la regla de acceso de `Resource not found` (M5); `verify` pagina `document_manifest` (`limit` ≤ 50, `next_cursor` → `cursor`), compara con `source_sha256` (nunca `canonical_hash`), detecta lápidas y reconstruye la generación desde `source.uri` si se perdió el estado local; `rebuild` reconstruye la proyección entera. `kairos-it.py` gana `--fase publicacion`.
 - **Changelog**: `knowledge-sync --check` detecta desfases con Kairos y nombra el remedio; las entradas que salen de lo aprobado se revocan sin errores.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 8,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,72h · real 0,42h
 - **Supervisión**: est. 0,93h (≈25 % IA) · real —
 - **Previsión IA**: 2,45M in / 213k out tok · 21 €
 - **Dependencias**: T-15
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_revocacion_check.py`, `skills/knowledge-services/scripts/test_kairos_salud.py` (retira las expectativas de los stubs de revocación y reconstrucción), `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`, `agent-kits/shared/doctor.py` y `agent-kits/shared/test_doctor.py` (deuda m5 de la Fase 4: llamar a `verify` también cuando el adaptador declara `capacidades`), `agent-kits/shared/knowledge-local.py` (fix1, comprobación opcional del plazo en el índice para I5 e I6).
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_revocacion_check.py`, `skills/knowledge-services/scripts/test_kairos_salud.py` (retira las expectativas de los stubs de revocación y reconstrucción), `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`, `agent-kits/shared/doctor.py` y `agent-kits/shared/test_doctor.py` (deuda m5 de la Fase 4: llamar a `verify` también cuando el adaptador declara `capacidades`), `agent-kits/shared/knowledge-local.py` (plazo y una lectura por aprobado durante la verificación) y `agent-kits/shared/local-read.py` (fix2 G2, validación de ancestros por lote para reutilizar la lectura acotada).
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → verde
@@ -1235,6 +1242,23 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_fi
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py + tests/test_kairos_it_harness.py -k fix2_fase6` falló con fix2, G2-G4: 9 AssertionError (exit 1, 9 failed, 4 passed, 36 deselected in 43.68s). G2: el segundo --check de 1000 entradas devuelve incompleto tras 5.15 s. G3: el remedio omite revocar_sin_atribucion y sync y --rebuild dejan viva la identidad adoptada. G4: no_vectors con cero aciertos da FALLO y se omiten los motivos validados timeout, provider_error y otro. Los cuatro controles de invalidación pasan. Medición RED conjunta de T-14 y T-16 con usage-meter (Codex): 0,06 h IA y 6 min de reloj · 2026-12-10.
+
+
+RED: `tests/test_kairos_it_harness.py::test_fix2_fase6_lectura_informa_el_motivo_semantico_validado` falló con fix2 G4 ampliado con 7 AssertionError, 14 deselected in 9.74s (exit 1). embeddings_disabled y no_vectors con cero aciertos dan FALLO. timeout, provider_error, store_error, texto libre y tipo no textual no muestran el motivo esperado · 2026-12-10.
+
+**Evidencia GREEN del fix2 (2026-12-10)**
+
+- G2 reutiliza una caché persistente de recibos por ruta y metadatos de archivo, y de hashes de la proyección por aprobación, modo, identidad y recibo. La lectura acotada usa lotes pequeños y el manifiesto se pagina en cada pasada. Con 1.000 entradas, primera pasada `incompleto` (exit 1, 5,027 s), segunda pasada `ok` (exit 0, 3,245 s). En caliente, índice 1,255 s, proyección 1,252 s, recibos 0,116 s y manifiesto 0,185 s. Se verifican las cuatro invalidaciones y la recuperación de versión para las generaciones 1 y 2.
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → `52 passed in 126.71s` (exit 0).
+- `python -m pytest -q skills/knowledge-services/scripts` → `457 passed, 1 skipped in 217.93s` (exit 0).
+- G3. `test_hist.py` conserva el documento histórico y `--check` sale 1 con el UUID y la lista `config.revocar_sin_atribucion`. La aserción original que exigía revocarlo automáticamente falla. Al añadir el UUID en la variante de la sonda se registra la lápida y `--check` sale 0. Las regresiones del adaptador prueban la retirada tanto por `sync` como por `--rebuild` y conservan el documento del otro clon.
+- G4. El arnés acepta cero aciertos con `embeddings_disabled` y `no_vectors`. Las degradaciones `timeout`, `provider_error` y `store_error` se informan como FALLO con su motivo. Los valores desconocidos y los tipos inválidos se informan como `otro`.
+- Sonda `f8/test_d1b_fases.py::test_d1b`, 200 entradas. En frío, `ok` en 1,67 s (recibos 0,71 s, índice 0,58 s, proyección 0,21 s). Desde `/doctor`, `ok` en 0,73 s con plazo de 2 s (índice 0,58 s, manifiesto 0,03 s, recibos 0,02 s).
+- El fichero completo `f8/test_d1b_fases.py`, incluidas sus sondas importadas, devolvió `5 passed in 66.71s`. D1b repitió `ok` en 1,35 s en frío y 0,76 s desde `/doctor`. D1 con 1.000 entradas en frío leyó las 20 páginas y devolvió `incompleto` en 4,80 s. D2 en `/doctor` con 20 documentos de 186.000 bytes devolvió `incompleto` en 2,14 s. D3 con 200 documentos publicó 200 en 33,48 s y repitió en 3,18 s con 0 publicaciones.
+- `agent-kits/shared/test_redact*.py`, `tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py`, `tests/test_copias_declaradas.py`, `agent-kits/shared/test_doctor.py` y `tests/test_hook_network_egress.py` → `1799 passed, 1 skipped in 501.34s` (exit 0).
+- `agent-kits/shared/test_local_read.py`, `test_local_read_stability.py` y `test_knowledge_index_canonico.py` → `143 passed, 6 skipped in 7.71s` (exit 0).
+- `export-interop --check` verificó 84 archivos. `lint_plugin` dio 0 errores y 16 avisos previos. `evals/check` dio 228 casos y 0 errores. `scope-check --base HEAD` dio 0 archivos fuera de alcance. La base histórica `1436aaa` sigue marcando 36 archivos y 5 criterios de cambios previos. `git diff` verificó los tres ficheros protegidos y las secciones de revisión se cotejaron con HEAD.
+- `usage-meter` (Codex) dejó T-14 y T-16 en `en-revision`. Las dos ventanas se solapan y se contabilizan una sola vez. La medición conjunta fue de 0,40 h IA, 43 min de reloj, 198.919 tokens de entrada, 88.359 de salida y 51.524.224 de lectura de caché, con cobertura completa y atribución por sesión.
 
 ## Fase 7 — Envío episódico (journal e hitos)
 
