@@ -100,8 +100,9 @@ Para la configuración guiada de `/setup`, declara estas dos funciones opcionale
   `secreto: true` indica que `/setup` debe pedir la ruta al fichero, y `predeterminado`, si
   aparece, aporta un valor del tipo declarado cuando todavía no hay un valor guardado.
 - `validar_config(cfg, raiz)` recibe el objeto `config` propuesto y la raíz del proyecto como
-  `Path`. Devuelve `[]` si la configuración es válida o una lista de errores de texto que
-  nombran el campo y omiten sus valores sensibles. Comprueba la sintaxis y los metadatos
+  `Path` absoluto y resuelto de un directorio existente. Devuelve `[]` si la configuración es
+  válida o una lista de errores de texto que nombran el campo y omiten sus valores sensibles.
+  Comprueba la sintaxis y los metadatos
   locales sin conectar a la red, leer credenciales ni modificar archivos.
 
 `backend-config.py --type <tipo> --campos` imprime la lista en JSON. Con `--validar - --root <proyecto>`,

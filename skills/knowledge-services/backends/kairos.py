@@ -73,8 +73,14 @@ def _acl_windows_privada(ruta):
     try:
         if not propietario or not acl:  # DACL nula: cualquiera tiene acceso.
             return False
-        # GENERIC_READ, GENERIC_ALL, FILE_READ_DATA, WRITE_DAC y WRITE_OWNER.
-        permisos_privados = 0x80000000 | 0x10000000 | 0x00000001 | 0x00040000 | 0x00080000
+        permisos_privados = (
+            0x80000000 | 0x40000000 | 0x10000000  # GENERIC_READ, GENERIC_WRITE, GENERIC_ALL
+            | 0x0001 | 0x0002 | 0x0004  # FILE_READ_DATA, FILE_WRITE_DATA, FILE_APPEND_DATA
+            | 0x0010 | 0x0100  # FILE_WRITE_EA, FILE_WRITE_ATTRIBUTES
+            | 0x00010000 | 0x00040000 | 0x00080000  # DELETE, WRITE_DAC, WRITE_OWNER
+        )
+        # WinLocalSystemSid, WinBuiltinAdministratorsSid y WinCreatorOwnerRightsSid.
+        sids_privados = (22, 26, 71)
         for indice in range(Acl.from_address(acl.value).entradas):
             entrada = c.c_void_p()
             if not entrada_de(acl, indice, c.byref(entrada)):
@@ -89,8 +95,7 @@ def _acl_windows_privada(ruta):
             if ace.tipo in (5, 11):
                 flags = w.DWORD.from_address(sid).value
                 sid += c.sizeof(w.DWORD) + 16 * (flags & 3).bit_count()
-            # Solo el propietario, WinLocalSystemSid y WinBuiltinAdministratorsSid.
-            if not (mismo_sid(sid, propietario) or sid_conocido(sid, 22) or sid_conocido(sid, 26)):
+            if not (mismo_sid(sid, propietario) or any(sid_conocido(sid, tipo) for tipo in sids_privados)):
                 return False
         return True
     finally:

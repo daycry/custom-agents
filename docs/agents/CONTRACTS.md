@@ -149,7 +149,8 @@ con su puerta, en vez de esperar a que un renombrado de firma la rompiera en sil
 indica que se pide una ruta al fichero de la credencial).
 
 Con `--validar - --root <proyecto>`, el script llama a `validar_config(cfg, raiz)` con el objeto
-`config` de stdin y la raíz como `Path`. El adaptador valida sin red ni lectura de credenciales.
+`config` de stdin y la raíz como `Path` absoluto y resuelto de un directorio existente.
+El adaptador valida sin red ni lectura de credenciales.
 Devuelve `[]` para salir con código 0 o una lista de errores por campo, sin valores sensibles,
 para salir con código 1. `/setup` guarda la taxonomía tras el código 0. Ambas funciones son
 opcionales para la carga. El contrato completo está en

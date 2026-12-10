@@ -60,8 +60,8 @@ def config(tmp_path):
     project.mkdir()
     cfg = {"_root": str(project), "project_id": PROJECT, "journal": True, "hitos": True}
     for kind, authorization in (("read", READ), ("write", WRITE)):
-        key_file = tmp_path / f"{kind}.key"
-        escribir_clave_privada(key_file, authorization.removeprefix("Bearer ") + "\n")
+        key_file = escribir_clave_privada(tmp_path / f"{kind}.key",
+                                          authorization.removeprefix("Bearer ") + "\n")
         cfg[f"{kind}_key_file"] = str(key_file)
     return cfg
 

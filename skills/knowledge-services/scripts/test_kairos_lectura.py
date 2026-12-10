@@ -37,8 +37,7 @@ def project(tmp_path):
     cfg = {"project_id": PROJECT, "timeout_ms": 5000,
            "read": {"enabled": True}, "router": {"intents": {"temporal": True}}}
     for role, value in (("read", READ_KEY), ("write", WRITE_KEY)):
-        path = tmp_path / f"{role}.key"
-        escribir_clave_privada(path, value + "\n")
+        path = escribir_clave_privada(tmp_path / f"{role}.key", value + "\n")
         cfg[f"{role}_key_file"] = str(path)
     return root, cfg
 

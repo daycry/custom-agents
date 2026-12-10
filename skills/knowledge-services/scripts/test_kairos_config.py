@@ -36,10 +36,16 @@ def _sid_usuario():
 
 
 def escribir_clave_privada(ruta, contenido):
-    ruta.touch(mode=0o600)
-    if os.name == "nt":
-        _icacls(ruta, "/inheritance:r", "/grant:r", f"*{_sid_usuario()}:(F)")
+    if os.name == "nt" and sys.version_info >= (3, 13):
+        directorio = ruta.with_name(f"{ruta.name}.privada")
+        os.mkdir(directorio, 0o700)
+        ruta = directorio / ruta.name
+    else:
+        ruta.touch(mode=0o600)
+        if os.name == "nt":
+            _icacls(ruta, "/inheritance:r", "/grant:r", f"*{_sid_usuario()}:(F)")
     ruta.write_text(contenido, encoding="ascii")
+    return ruta
 
 
 @pytest.fixture
@@ -49,8 +55,7 @@ def config(tmp_path):
     cfg = {"base_url": "http://127.0.0.1:8051", "project_id": "proyecto-prueba",
            "journal": False, "hitos": False}
     for permiso in ("read", "write"):
-        clave = tmp_path / f"{permiso}.key"
-        escribir_clave_privada(clave, CLAVE_FICTICIA)
+        clave = escribir_clave_privada(tmp_path / f"{permiso}.key", CLAVE_FICTICIA)
         cfg[f"{permiso}_key_file"] = str(clave)
     return raiz, cfg
 
@@ -122,7 +127,9 @@ def test_rechaza_rutas_de_clave(config, tmp_path, monkeypatch, capsys, sin_red, 
                 ruta = enlace / interior.name
             assert ruta.resolve(strict=True) == interior.resolve(strict=True)
     elif caso == "traversal":
-        ruta = raiz / ".." / Path(cfg[campo]).name
+        clave = Path(cfg[campo])
+        ruta = raiz / ".." / clave.relative_to(tmp_path)
+        assert ruta.resolve(strict=True) == clave.resolve(strict=True)
     else:
         ruta = tmp_path / "inexistente.key"
 
@@ -201,6 +208,7 @@ def _simular_ace_windows(monkeypatch, propietario, sid, mascara):
     """Inyecta una DACL de una entrada en GetAce sin depender del sistema de archivos."""
     sids_conocidos = {
         1: "S-1-1-0", 17: "S-1-5-11", 22: "S-1-5-18", 26: "S-1-5-32-544", 27: "S-1-5-32-545",
+        71: "S-1-3-4",
     }
     sid_propietario = ctypes.create_string_buffer(_sid_binario(propietario))
     datos_sid = _sid_binario(sid)

@@ -710,13 +710,13 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
 
 ## Fase 4 — /setup y /doctor
 
-**Estado**: en-progreso · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
+**Estado**: en-revision · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
 
 ### T-10 — Validación sin red de la configuración y paso guiado de `/setup`
 
 - **Descripción**: dos funciones OPCIONALES nuevas del contrato de adaptador: `campos_config()` (campos que pide `/setup`, con tipo, ayuda y si es una ruta a un secreto) y `validar_config(cfg, raiz)` (sin red). Un script genérico nuevo, `skills/knowledge-services/scripts/backend-config.py --type <t> [--campos | --validar - --root <proyecto>]`, carga el adaptador por `type` con `cargar_adaptador` y las llama; sale 0, o 1 con los errores nombrando el campo. `kairos.py` implementa ambas (URL, `allow_remote`, `project_id`, rutas de las dos claves, journal, hitos). `/setup` recorre los campos del tipo elegido, valida con ese script y solo escribe `taxonomy.json` con exit 0; no nombra ningún backend. La comprobación en vivo (`capture_policy` con la clave de escritura) queda en `/doctor`.
 - **Changelog**: `/setup` guía la activación de cualquier backend de memoria con los campos que declara su adaptador y rechaza, sin conectar, una configuración inválida.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real 0,14h
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -772,6 +772,15 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_config.py y test_backend_config.py (-k fix2)` falló con AssertionError en I3 (mkdir y mkdtemp: read_key_file rechazado, 1 == 0), m7 (FILE_WRITE_DATA, FILE_APPEND_DATA, GENERIC_WRITE y DELETE para otro SID: True is False) y m8 (la CLI entrega . y hijo/.. sin resolver y ambos contratos omiten la garantía). Windows, Python 3.13: 10 failed, 35 deselected in 19.62s (exit 1) · 2026-12-10.
+
+**Evidencia GREEN fix2 (2026-12-10)**
+
+- I3 y m7 ✓ La DACL acepta `OWNER RIGHTS` (`S-1-3-4`) y rechaza escrituras de datos o atributos, anexado y borrado concedidos a un SID ajeno a la lista blanca. `escribir_clave_privada` usa `os.mkdir(0o700)` en Windows con Python 3.13 o posterior y conserva `icacls` en versiones anteriores. Las concesiones de lectura para terceros se prueban con ACL reales. La ruta con `..` sigue apuntando a una clave privada existente.
+- m8 ✓ La CLI genérica resuelve `--root` y exige un directorio existente antes de invocar el adaptador. Los párrafos de `backends/README.md` y `docs/agents/CONTRACTS.md` precisan que se pasa un `Path` absoluto y resuelto para que los adaptadores puedan comparar rutas con la raíz canónica.
+- Regresiones `-k fix2` → `10 passed, 35 deselected in 0.50s`. Verificación de configuración, carga y neutralidad en Windows → `59 passed, 1 skipped in 2.36s`. Ubuntu (WSL), configuración y caso POSIX de `/doctor` → `40 passed, 6 skipped in 15.24s`.
+- `test_export_interop.py` y `test_lint_plugin.py` → `121 passed, 1 skipped in 52.49s`. Conservación de párrafos, tamaño, contexto y cifras publicadas → `155 passed in 82.29s`. Snapshot de fuentes y presupuesto de contexto → `48 passed, 1 skipped in 7.56s`. Los casos de enlaces omitidos en Windows pasaron en WSL (`3 passed in 6.49s` para interop y `1 passed in 5.79s` para snapshot).
+- `export-interop.py --check` → `84 ficheros al día`. `lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` previos. `evals/check.py` → `228 casos · 0 errores`. `scope-check.py --base HEAD` → exit 0. La base histórica `1436aaa` conserva 33 ficheros fuera de alcance y cuatro criterios modificados en commits previos (exit 1).
+- `usage-meter` (Codex) registró 0,11 h IA y 12 min de reloj, con cobertura completa y atribución por sesión (`win-345c6d20094243efbf6a99e3984288a1`). Incluye la verificación de T-11 y deja T-10 `en-revision`.
 
 ### T-11 — `/doctor`: una fila por capacidad con veredicto y remedio
 
@@ -829,6 +838,11 @@ RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` f
 - Verificación principal (`test_kairos_doctor.py`, `test_doctor.py`, `test_capabilities.py` y `test_doctor_notes_in_docs.py`) → `282 passed, 1 skipped in 186.95s`. El caso del bit ejecutable pasó en Ubuntu (véase T-10). `test_kairos_doctor.py` también pasó en la repetición con las claves ficticias privadas.
 - `test_hook_network_egress.py`, `test_kairos_salud.py`, `test_kairos_lectura.py` y `test_kairos_it_harness.py` → `184 passed in 101.45s`. Las cifras publicadas (`test_outbox_red_line_and_published_figures.py`) → `7 passed in 9.21s`.
 - `usage-meter` (Codex), ventana `win-5d59b7c35ca746a1b00a49add3c646d9`. Registra la misma pasada conjunta de 0,17 h IA y 11 min de reloj, con cobertura parcial y atribución por proyecto.
+
+**Verificación tras el GREEN fix2 de T-10 (2026-12-10)**
+
+- `test_kairos_doctor.py`, `test_doctor.py`, `test_capabilities.py` y `test_doctor_notes_in_docs.py` → `282 passed, 1 skipped in 315.51s`. La prueba del bit ejecutable omitida en Windows pasó en WSL junto a la verificación de configuración indicada en T-10.
+- `test_hook_network_egress.py`, `test_kairos_salud.py`, `test_kairos_lectura.py` y `test_kairos_it_harness.py` → `184 passed in 153.67s`.
 
 ---
 

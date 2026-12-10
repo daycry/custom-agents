@@ -54,7 +54,14 @@ def main(argv=None):
     if not isinstance(cfg, dict):
         print("`config` debe ser un objeto JSON.", file=sys.stderr)
         return 1
-    errores = funcion(cfg, args.root)
+    try:
+        raiz = args.root.resolve(strict=True)
+        if not raiz.is_dir():
+            raise ValueError
+    except (OSError, RuntimeError, ValueError):
+        print("`root` debe ser un directorio de proyecto existente.", file=sys.stderr)
+        return 1
+    errores = funcion(cfg, raiz)
     for error in errores:
         print(error, file=sys.stderr)
     return 1 if errores else 0
