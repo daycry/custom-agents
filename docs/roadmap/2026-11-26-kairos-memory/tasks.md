@@ -1045,7 +1045,7 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 - **Descripción**: `plan`/`apply` de `kairos.py` construyen cada documento de `approved/` enrutado: `content` redactado (T-02) antes del hash, `source.sha256`, `document_id` = UUIDv5(`project_id`, ID local, generación), `source.uri` = `custom-agents:<project_id>/<id_local>#g<n>`, `title`, `tags` como lista, versión secuencial y `validation` con la evidencia del recibo del curator (`curator:operation:<operation_id>` + `fuentes` + nivel). Sin recibo válido, la entrada se queda en local con aviso y remedio. Tope de 262.144 bytes antes de encolar.
 - **Changelog**: Solo se publica lo aprobado por el curator, con su evidencia y una identidad estable que se puede reconstruir.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,6h · real —
 - **Tiempo IA (ejec.)**: est. 4,2h · real 0,21h
 - **Supervisión**: est. 1,05h (≈25 % IA) · real —
@@ -1126,6 +1126,14 @@ RED: `agent-kits/shared/test_redact_para.py (fix3_fase6 + yaml-fix3-prefijo-larg
 
 
 RED: `agent-kits/shared/test_redact_para.py (fix4_fase6 y test_fix3_fase6_redacta_bloques_yaml_con_prefijos_generados)` falló con 8 AssertionError en el fix4, H1, contra el oráculo de 4417ef8. Pytest: 8 failed, 637 deselected in 1.28s (exit 1). Las 7 variantes dieron assert (True, False) == (False, False), con el valor ficticio visible y sin detección en la salida. La prueba generativa falló en los 120 de 240 bloques que mezclaban CR, LF y CRLF · 2026-12-10.
+
+**Evidencia GREEN fix4 (2026-12-10)**
+
+- H1. Una misma regla `\r?\n` delimita las cabeceras YAML y sus continuaciones, el cuerpo de los escalares de bloque y los valores en colección. Un CR suelto se conserva dentro de la línea que recorre el redactor. La sonda con `privacy.py` de `4417ef8` dio `960 bloques mixtos y 4 colecciones con CR suelto: 0 discrepancias` (exit 0).
+- Los diez casos del RED de T-14 y T-16 contra `4417ef8` → `10 passed, 671 deselected in 9.96s` (exit 0). La regresión de coste lineal y su salida constan en T-16.
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_documento.py` → `21 passed in 8.56s` (exit 0).
+- `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → `71 passed in 45.65s` (exit 0).
+- `usage-meter close --runtime codex` persistió 0,16 h IA y 24 min de reloj, con cobertura completa. La ventana se solapa con la de T-16.
 
 ### T-15 — Envío y estado remoto documental: tabla de `document_status`, M2, M3 y entrega incierta
 
@@ -1294,6 +1302,17 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix3_
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix4_fase6` falló con 2 AssertionError en el fix4. Pytest: 2 failed, 34 deselected in 5.46s (exit 1). H2: assert (14, False) == (1, True), con 14 relecturas en caliente y ningún aviso de caché. H3: assert (1 == 0), con estado desfase al cotejar el texto nuevo en Windows sin sello, con igual tamaño y mtime restaurado. usage-meter registró 0,08 h IA y 5 min de reloj para la pasada RED conjunta de T-14 y T-16 · 2026-12-10.
+
+**Evidencia GREEN fix4 (2026-12-10)**
+
+- H2. La caché conserva los recibos y hashes que caben y admite instantáneas de aprobados hasta el límite compartido de 12 MiB. `--check` avisa por stderr al excluir entradas. Con 14 aprobados, la prueba mostró 14 lecturas en frío y 1 en caliente, con aviso.
+- H3. En Windows sin sello, la firma incluye el SHA-256 de los mismos bytes que se leen para obtener el texto. `--check` devolvió `ok` tras sustituir el contenido y mantener el tamaño y restaurar el mtime anterior.
+- `python -m pytest -n 2 -q -m "not serie" skills/knowledge-services/scripts/ agent-kits/shared/test_redact*.py agent-kits/shared/test_doctor.py tests/test_kairos_it_harness.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py tests/test_copias_declaradas.py tests/test_hook_network_egress.py` → `2289 passed, 2 skipped in 574.59s (0:09:34)` (exit 0).
+- `python -m pytest -q -m serie skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada` → `1 passed in 32.91s` (exit 0).
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → `57 passed in 184.62s (0:03:04)` (exit 0).
+- `python -m pytest -q skills/knowledge-services/scripts` → `462 passed, 1 skipped in 446.59s (0:07:26)` (exit 0).
+- `export-interop.py --check` → `84 ficheros al día` (exit 0). `lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` (exit 0, avisos previos). `scope-check.py --base HEAD` → 0 rutas fuera de alcance (exit 0). La base histórica `1436aaa` registra 36 rutas fuera de alcance y 5 criterios anteriores al fix4 (exit 1).
+- `usage-meter close --runtime codex` persistió 0,16 h IA y 25 min de reloj, con cobertura completa y atribución por sesión. La medición conjunta usa una sola ventana a efectos del total, porque las dos se solapan.
 
 ## Fase 7 — Envío episódico (journal e hitos)
 

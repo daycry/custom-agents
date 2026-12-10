@@ -496,7 +496,7 @@ _PREFIJO_SEGURO_RE = re.compile(r"""(?:\[(?:REDACTED|REDACTADO)\]|\$\{[A-Za-z_][
 _COMILLA_VALOR_RE = re.compile(r"""(\\*)(["'])""")
 _FIN_VALOR_RE = re.compile(r"""[\r\n&}\]"']""")      # terminador del valor sin comillas (privacy.py:55)
 _TRAS_MARCADOR_RE = re.compile(r"""$|[\s,;&}\]"']""")  # lo único que puede seguir al marcador (privacy.py:39)
-_FIN_LINEA_RE = re.compile(r"[\r\n]")
+_FIN_LINEA_RE = re.compile(r"\r?\n")
 _CLAVE_YAML_FIN = r"""(?:\\*["'\x60])?[ \t\f\v]*(?::[ \t\f\v]*|\Z)"""
 _CLAVE_YAML_RE = _patron_nombres(_CLAVE_YAML_FIN, r"""["'\x60]""")
 _CLAVE_YAML_TRAS_LIMITE_RE = re.compile(
@@ -512,8 +512,8 @@ _CONTINUA_CLAVE_YAML_RE = re.compile(r"[^:\w]*:[ \t\f\v]*")
 _PROPIEDAD_YAML_RE = re.compile(r"[&!][^ \t\r\n\f\v,\[\]{}]+(?:[ \t]+|\Z)")
 _BLOQUE_YAML_RE = re.compile(r"[|>](?:[1-9][+-]?|[+-][1-9]?)?[ \t]*(?:#.*)?\Z")
 _POSIBLE_BLOQUE_YAML_RE = re.compile(r"[|>&!]")
-_SALTO_YAML_RE = re.compile(r"\r\n|[\r\n]")
-_LINEA_YAML_RE = re.compile(r"([^\r\n]*)(\r\n|[\r\n]|\Z)")
+# Un CR sin LF pertenece a la línea, tanto en la cabecera como en el cuerpo.
+_LINEA_YAML_RE = re.compile(r"([^\n]*?)(" + _FIN_LINEA_RE.pattern + r"|\Z)")
 _ESPACIOS_YAML_RE = re.compile(r" *")
 _SANGRIA_YAML_RE = re.compile(r"[ \t]*")
 _ESPACIO_VALOR_YAML_RE = re.compile(r"[ \t\f\v]*")
@@ -683,16 +683,9 @@ def _cabeceras_yaml(texto):
     """Localiza nombre y dos puntos sin interpretar el prefijo de la línea."""
     pendiente = None
     valor_pendiente = None
-    sangria_lf = None
     for renglon in _LINEA_YAML_RE.finditer(texto):
-        linea, salto = renglon.groups()
-        sangria = _ESPACIOS_YAML_RE.match(linea).end()
-        padre = sangria if sangria_lf is None else min(sangria, sangria_lf)
-        if salto == "\r":
-            if sangria_lf is None:
-                sangria_lf = sangria
-        else:
-            sangria_lf = None
+        linea = renglon[1]
+        padre = _ESPACIOS_YAML_RE.match(linea).end()
         if valor_pendiente is not None:
             yield renglon, linea, _ESPACIO_VALOR_YAML_RE.match(linea).end(), valor_pendiente
             if linea.strip():

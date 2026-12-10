@@ -724,6 +724,33 @@ def _recibos_documentales(raiz, aprobados, fin=float("inf"), cache=None):
     return recibos
 
 
+def _serializar_cache_documental(cache, revision):
+    """Prioriza recibos y hashes, y conserva las instantáneas de aprobados que caben."""
+    encoder = json.JSONEncoder(separators=(",", ":"))
+    envoltura = encoder.encode({**dict.fromkeys(cache, {}), "revision": revision})
+    disponible = _MAX_CACHE_DOCUMENTAL - len(envoltura)
+    partes = ["{"]
+    expulsadas = 0
+    for seccion, entradas in cache.items():
+        partes.extend((encoder.encode(seccion), ":{"))
+        guardadas = 0
+        for clave, valor in entradas.items():
+            if guardadas == _MAX_RECIBOS:
+                break
+            entrada = f"{encoder.encode(clave)}:{encoder.encode(valor)}"
+            coste = len(entrada) + bool(guardadas)
+            if coste <= disponible:
+                if guardadas:
+                    partes.append(",")
+                partes.append(entrada)
+                disponible -= coste
+                guardadas += 1
+        expulsadas += len(entradas) - guardadas
+        partes.append("},")
+    partes.append(f'"revision":{encoder.encode(revision)}}}')
+    return "".join(partes).encode("ascii"), expulsadas
+
+
 @contextmanager
 def _cache_verificacion(cola, fin, *, solo_lectura):
     motor = _motor_entrega()
@@ -753,15 +780,10 @@ def _cache_verificacion(cola, fin, *, solo_lectura):
         yield cache
     finally:
         if not solo_lectura and monotonic() < fin and any(cache.values()):
-            for seccion in secciones:
-                exceso = len(cache[seccion]) - _MAX_RECIBOS
-                if exceso > 0:
-                    for clave in list(cache[seccion])[:exceso]:
-                        del cache[seccion][clave]
-            raw = json.dumps({**cache, "revision": revision}, separators=(",", ":")).encode("ascii")
-            if len(raw) > _MAX_CACHE_DOCUMENTAL and cache["aprobados"]:
-                raw = json.dumps({**cache, "aprobados": {}, "revision": revision},
-                                 separators=(",", ":")).encode("ascii")
+            raw, expulsadas = _serializar_cache_documental(cache, revision)
+            if expulsadas:
+                print(f"Verificación documental: {expulsadas} entradas fuera de la caché por su límite de capacidad",
+                      file=sys.stderr)
             if raw != original and len(raw) <= _MAX_CACHE_DOCUMENTAL:
                 try:
                     with io.locked(versiones, fin, initialize=True, wait=0):
@@ -1736,9 +1758,9 @@ def _entradas_verificables(raiz, cfg, *, con_huellas=False, cache=None):
             generacion = lector._generation(info)
             if os.name == "nt":
                 generacion = generacion[:2]
-            firma = _firma_documental(identidad, generacion)
+            firma = None if os.name == "nt" else _firma_documental(identidad, generacion)
         anterior = cache.get(relativa)
-        if (isinstance(anterior, (list, tuple)) and len(anterior) == 3 and anterior[0] == firma
+        if (firma is not None and isinstance(anterior, (list, tuple)) and len(anterior) == 3 and anterior[0] == firma
                 and isinstance(anterior[1], str) and _SHA256.fullmatch(anterior[1])
                 and isinstance(anterior[2], str)):
             _, huella, texto = anterior
@@ -1750,6 +1772,9 @@ def _entradas_verificables(raiz, cfg, *, con_huellas=False, cache=None):
                     or resultado["generation"][:len(generacion)] != generacion):
                 raise OSError("No se pudo leer el aprobado completo")
             huella = resultado["sha256"]
+            if firma is None:
+                # Sin ChangeTime, solo los bytes de esta lectura validan la instantánea.
+                firma = _firma_documental(identidad, (*resultado["generation"], huella))
             texto = resultado["text"].replace("\r\n", "\n").replace("\r", "\n")
             cache[relativa] = (firma, huella, texto)
         huellas[ruta] = (relativa, huella)
