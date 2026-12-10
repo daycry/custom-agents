@@ -96,6 +96,10 @@ def _cola_documental(raiz, cfg):
     return _cola_destino(raiz, cfg, "documental")
 
 
+def _cola_episodica(raiz, cfg):
+    return _cola_destino(raiz, cfg, "episodica")
+
+
 def _cola_destino(raiz, cfg, canal):
     base = cfg.get("base_url", "").rstrip("/")
     destino = sha256(base.encode("utf-8")).hexdigest()[:20]
@@ -399,17 +403,31 @@ def _fila_sondeada(nombre, requisitos, herramientas, sonda):
         if not isinstance(propiedades, dict) or "project_id" not in propiedades:
             return _fila(nombre, "event_status no anuncia project_id", "Revisa el esquema MCP de event_status")
     if nombre == "captura":
-        politica = sonda["result"].get("structuredContent")
-        if not isinstance(politica, dict) or type(politica.get("capture_allowed")) is not bool:
-            return _fila(nombre, "capture_policy devolvi\u00f3 una pol\u00edtica inv\u00e1lida", "Revisa la respuesta del servidor MCP")
-        if politica.get("capture_mode") == "off":
-            return _fila(nombre, "La captura del proyecto est\u00e1 apagada", "Un admin debe activarla en Kairos")
-        if not politica["capture_allowed"]:
-            return _fila(nombre, "A la clave de escritura, o a su usuario en el proyecto, le falta `write`",
-                         "Concede `write` en la clave y a su propietario en el proyecto")
+        detalle, remedio = _restriccion_captura(_resultado_estructurado(sonda))
+        if detalle:
+            return _fila(nombre, detalle, remedio)
     if nombre in {"publicaci\u00f3n", "revocaci\u00f3n"}:
         return _fila(nombre, "Acceso al proyecto confirmado. Permiso no verificable sin publicar")
     return _fila(nombre)
+
+
+def _restriccion_captura(politica):
+    modo = politica.get("capture_mode")
+    if type(politica.get("capture_allowed")) is not bool or modo not in ("off", "summary", "full"):
+        return "capture_policy devolvió una política inválida", "Revisa la respuesta del servidor MCP"
+    if modo == "off":
+        return "La captura del proyecto está apagada", "Un admin debe activarla en Kairos"
+    if not politica["capture_allowed"]:
+        return ("A la clave de escritura, o a su usuario en el proyecto, le falta `write`",
+                "Concede `write` en la clave y a su propietario en el proyecto")
+    return None, None
+
+
+def estado_episodico(cfg, *, deadline_at=float("inf")):
+    """Estado local, sin consultar credenciales ni servidor."""
+    _validar_proyecto(cfg.get("project_id"))
+    cola = _cola_episodica(Path(cfg.get("_root", ".")), cfg)
+    return _motor_entrega().estado(cola, deadline_at=deadline_at)
 
 
 def _fila_entrega(cfg, vencimiento):
@@ -417,21 +435,20 @@ def _fila_entrega(cfg, vencimiento):
         return _fila("entrega", "Estado local de entrega sin comprobar: plazo agotado",
                      "Vuelve a ejecutar el diagn\u00f3stico")
     raiz = Path(cfg.get("_root", "."))
-    cola = _cola_documental(raiz, cfg)
     try:
-        if not cola.exists():
-            cola = raiz / ".claude" / "knowledge-services" / "_sync-outbox" / cfg["project_id"]
-        estado = _motor_entrega().estado(cola, deadline_at=vencimiento)
+        estados = (_motor_entrega().estado(_cola_documental(raiz, cfg), deadline_at=vencimiento),
+                   estado_episodico(cfg, deadline_at=vencimiento))
     except (OSError, ValueError):
         return _fila("entrega", "No se pudo leer el estado local de entrega",
                      "Revisa los permisos y el estado de la cola local")
-    edad = estado["pendiente_mas_antiguo_s"]
+    edad = max((estado["pendiente_mas_antiguo_s"] for estado in estados
+                if estado["pendiente_mas_antiguo_s"] is not None), default=None)
     if edad is not None:
         return _fila("entrega", f"Hay una entrega pendiente desde hace al menos {int(edad // 3600)} h",
                      "El worker de Kairos puede estar parado. Comprueba su estado")
-    if estado["marcas_ilegibles"]:
+    if any(estado["marcas_ilegibles"] for estado in estados):
         return _fila("entrega", "Hay marcas locales de entrega ilegibles", "Revisa el estado de la cola local")
-    if estado["parcial"]:
+    if any(estado["parcial"] for estado in estados):
         return _fila("entrega", "Inspecci\u00f3n parcial de la cola local de entrega",
                      "Revisa el estado de la cola local")
     return None
@@ -1559,8 +1576,8 @@ def capturar(episodios, cfg):
     """Prepara y encola episodios locales mediante la función opcional del adaptador."""
     proyecto = cfg.get("project_id")
     _validar_proyecto(proyecto)
-    cola = _cola_destino(Path(cfg.get("_root", ".")).resolve(), cfg, "episodica")
-    encolados, fallos = [], []
+    cola = _cola_episodica(Path(cfg.get("_root", ".")).resolve(), cfg)
+    encolados, fallos, lote = [], [], []
     preparada = False
     motor = _motor_entrega()
     for posicion, episodio in enumerate(episodios):
@@ -1589,11 +1606,40 @@ def capturar(episodios, cfg):
             _inicializar_cola(cola)
             preparada = True
         if fallo is None:
-            motor.encolar(cola, clave, sobre)
+            lote.append((clave, sobre))
             encolados.append(event_id)
         else:
             fallos.append(_fallo_episodico(cola, event_id, posicion, fallo))
+    if lote:
+        motor.encolar_lote(cola, lote)
     return {"ok": not fallos, "encolados": encolados, "fallos": fallos}
+
+
+def politica_captura(cfg):
+    """Sondea con la clave de escritura y distingue denegación de fallo de la sonda."""
+    if not cfg.get("write_key_file"):
+        return {"permitida": False, "detalle": "Sin clave de escritura"}
+    try:
+        cliente, _ = _cliente_escritura(_config_documental(cfg, escritura=True))
+    except ValueError as error:
+        return {"permitida": False, "detalle": str(error)}
+    respuesta = cliente.call_tool("capture_policy", {"project_id": cfg["project_id"]})
+    if "error" in respuesta:
+        return {"permitida": False, "detalle": _motivo_mcp(respuesta)}
+    politica = _resultado_estructurado(respuesta)
+    if politica.get("project_id") != cfg["project_id"]:
+        return {"permitida": False, "detalle": "Política de un proyecto distinto o no identificado"}
+    detalle, _ = _restriccion_captura(politica)
+    return {"permitida": detalle is None, "detalle": detalle, "modo": politica.get("capture_mode"),
+            "conciliar": politica.get("capture_mode") in ("off", "summary", "full")
+            and type(politica.get("capture_allowed")) is bool}
+
+
+def drenar_episodios(cfg, *, solo_conciliar=False):
+    """Procesa la cola episódica, incluso tras apagar la captura."""
+    cola = _cola_episodica(Path(cfg.get("_root", ".")).resolve(), cfg)
+    return _drenar_cola(cola, cfg, solo_conciliar=solo_conciliar)
+
 
 
 def _encolar_publicaciones(ops, raiz, cola):
@@ -1654,20 +1700,20 @@ def _directorio_versiones(cola):
 
 
 def _drenar_documental(cola, cfg):
-    inicio = monotonic()
+    return _drenar_cola(cola, cfg, sonda=probar_acceso)
+
+
+def _drenar_cola(cola, cfg, *, sonda=None, solo_conciliar=False):
     try:
-        plazo_ms = cfg.get("write_timeout_ms", _PLAZO_DRENAJE_DOCUMENTAL_MS)
-        if type(plazo_ms) not in (int, float) or not 0 < plazo_ms < float("inf"):
-            raise ValueError("`write_timeout_ms` debe ser un plazo positivo")
-        _, huella = _cliente_escritura(cfg)
+        opciones = _config_documental(cfg, escritura=True)
+        _, huella = _cliente_escritura(opciones)
     except ValueError as error:
         return {"motivo": "configuracion", "detalle": str(error)}
-    limite = inicio + min(plazo_ms, _PLAZO_DRENAJE_DOCUMENTAL_MS) / 1000
-    limite = min(limite, cfg.get("_deadline_at", limite))
-    consumidor = SimpleNamespace(probar_acceso=probar_acceso, estado_remoto=estado_remoto, enviar=enviar)
-    opciones = dict(cfg, huella_credencial=huella, _deadline_at=limite)
+    consumidor = SimpleNamespace(probar_acceso=sonda, estado_remoto=estado_remoto, enviar=enviar)
+    opciones["huella_credencial"] = huella
     return _motor_entrega().drenar(cola, consumidor, opciones, time, max_registros=_MAX_REGISTROS_DOCUMENTALES,
-                                  max_segundos=limite - monotonic())
+                                  max_segundos=opciones["_deadline_at"] - monotonic(),
+                                  solo_conciliar=solo_conciliar)
 
 
 def _cliente_escritura(cfg):
@@ -1723,23 +1769,29 @@ def _id_del_sobre(registro):
     return registro.get("document_id", registro["grupo"])
 
 
+def _leer_sobre_mcp(registro, herramienta):
+    cuerpo = registro["cuerpo"].encode("utf-8")
+    mcp, _ = _recursos_mcp()
+    if len(cuerpo) > mcp._REQUEST_LIMIT:
+        raise ValueError
+    mensaje = json.loads(cuerpo)
+    if (mensaje["jsonrpc"] != "2.0" or type(mensaje["id"]) is not int or mensaje["method"] != "tools/call"
+            or mensaje["params"]["name"] != herramienta):
+        raise ValueError
+    return cuerpo, mensaje
+
+
 def _cuerpo_documental(registro, proyecto):
     try:
         identificador, version, operacion = _id_del_sobre(registro), registro["orden"], registro["operacion"]
         if (operacion not in ("publish", "revoke") or str(UUID(identificador)) != identificador
                 or type(version) is not int or version < 1):
             raise ValueError
-        cuerpo = registro["cuerpo"].encode("utf-8")
-        mcp, _ = _recursos_mcp()
-        if len(cuerpo) > mcp._REQUEST_LIMIT:
-            raise ValueError
-        mensaje = json.loads(cuerpo)
-        parametros = mensaje["params"]
-        argumentos = parametros["arguments"]
+        cuerpo, mensaje = _leer_sobre_mcp(registro, f"{operacion}_document")
+        argumentos = mensaje["params"]["arguments"]
         documento = argumentos["document"] if operacion == "publish" else argumentos
-        if (mensaje["jsonrpc"] != "2.0" or type(mensaje["id"]) is not int or mensaje["method"] != "tools/call"
-                or parametros["name"] != f"{operacion}_document" or argumentos["project_id"] != proyecto
-                or documento["document_id"] != identificador or type(documento["version"]) is not int
+        if (argumentos["project_id"] != proyecto or documento["document_id"] != identificador
+                or type(documento["version"]) is not int
                 or documento["version"] != version):
             raise ValueError
         huella = None
@@ -1795,13 +1847,13 @@ def _hueco_documental(cola, identificador, version):
     return {"status": _tabla_documental()["gap_without_predecessor"], "causa": causa}
 
 
-def _estado_jobs(jobs, recibo):
+def _estado_jobs(jobs, recibo, *, canal="documental"):
     tabla = _tabla_documental()
     estados = tabla["job_states"]
     if not isinstance(jobs, list) or any(
         not isinstance(job, dict) or not isinstance(job.get("state"), str) for job in jobs
     ):
-        return {"status": "permanente", "causa": "Lista de jobs documentales inválida"}
+        return {"status": "permanente", "causa": f"Lista de jobs inválida ({canal})"}
     for job in jobs:
         if estados.get(job["state"]) == "terminal":
             codigo = job.get("error_code")
@@ -1810,7 +1862,7 @@ def _estado_jobs(jobs, recibo):
             return {"status": "terminal", "recibo": recibo, "error_code": codigo}
     resultados = {estados.get(job["state"]) for job in jobs}
     if None in resultados:
-        return {"status": "permanente", "causa": "Estado de job documental desconocido"}
+        return {"status": "permanente", "causa": f"Estado de job desconocido ({canal})"}
     if "pendiente" in resultados:
         return {"status": "pendiente"}
     return {"status": tabla["all_jobs_done"], "recibo": recibo}
@@ -1831,17 +1883,66 @@ def probar_acceso(cfg):
     return {"status": "completo"}
 
 
+def _evento_del_sobre(registro, proyecto):
+    try:
+        cuerpo, mensaje = _leer_sobre_mcp(registro, "remember")
+        evento = mensaje["params"]["arguments"]["event"]
+        if (evento["project_id"] != proyecto or type(evento["version"]) is not int
+                or type(registro["orden"]) is not int or evento["version"] != registro["orden"]
+                or evento["version"] != 1
+                or evento["event_id"] != registro["event_id"] or evento["item_id"] != registro["grupo"]
+                or str(UUID(evento["event_id"])) != evento["event_id"]
+                or str(UUID(evento["item_id"])) != evento["item_id"]
+                or sha256(cuerpo).hexdigest() != registro["revision"]):
+            raise ValueError
+        return cuerpo, mensaje, evento
+    except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+        raise ValueError("Sobre episódico incoherente con su proyecto, identidad o versión") from None
+
+
+def _coincide_recibo_episodico(recibo, evento):
+    return (isinstance(recibo, dict) and type(recibo.get("version")) is int
+            and all(recibo.get(campo) == evento[campo] for campo in ("event_id", "item_id", "version")))
+
+
+def _estado_episodico(cliente, proyecto, evento):
+    respuesta = cliente.call_tool("event_status", {"project_id": proyecto, "event_id": evento["event_id"]})
+    if "error" in respuesta:
+        return _fallo_documental(respuesta, "event_status")
+    remoto = _resultado_estructurado(respuesta)
+    if "receipt" not in remoto and remoto.get("found") is False:
+        return {"status": "ausente"}
+    recibo = remoto.get("receipt")
+    if not _coincide_recibo_episodico(recibo, evento):
+        return {"status": "permanente", "causa": "Recibo episódico inválido"}
+    estado = recibo.get("status")
+    if estado in ("duplicate", "superseded"):
+        codigo = recibo.get("error_code")
+        if not isinstance(codigo, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", codigo):
+            codigo = estado
+        return {"status": "terminal", "recibo": recibo, "error_code": codigo}
+    if estado != "accepted":
+        return {"status": "permanente", "causa": "Estado de recibo episódico desconocido"}
+    return _estado_jobs(remoto.get("jobs"), recibo, canal="episódico")
+
+
 def estado_remoto(registro, cfg):
-    """Concilia identidad, versión, hash de contenido y trabajos documentales."""
+    """Concilia con el estado remoto que corresponde al sobre persistido."""
     try:
         cliente, huella = _cliente_escritura(cfg)
     except ValueError as error:
         return {"status": "configuracion", "causa": str(error)}
     proyecto = cfg["project_id"]
+    episodico = registro.get("operacion") == "remember"
     try:
-        _, _, hash_local = _cuerpo_documental(registro, proyecto)
+        if episodico:
+            _, _, evento = _evento_del_sobre(registro, proyecto)
+        else:
+            _, _, hash_local = _cuerpo_documental(registro, proyecto)
     except ValueError as error:
         return {"status": "permanente", "causa": str(error)}
+    if episodico:
+        return _estado_episodico(cliente, proyecto, evento)
     identificador, version, operacion = _id_del_sobre(registro), registro["orden"], registro["operacion"]
     tabla = _tabla_documental()
     cola = _cola_documental(Path(cfg.get("_root", ".")).resolve(), cfg)
@@ -1883,10 +1984,22 @@ def enviar(registro, cfg):
         cliente, _ = _cliente_escritura(cfg)
     except ValueError as error:
         return {"status": "configuracion", "causa": str(error)}
+    episodico = registro.get("operacion") == "remember"
     try:
-        cuerpo, mensaje, hash_local = _cuerpo_documental(registro, cfg["project_id"])
+        if episodico:
+            cuerpo, mensaje, evento = _evento_del_sobre(registro, cfg["project_id"])
+        else:
+            cuerpo, mensaje, hash_local = _cuerpo_documental(registro, cfg["project_id"])
     except ValueError as error:
         return {"status": "permanente", "causa": str(error)}
+    if episodico:
+        resultado = _enviar_sobre(cliente, cfg, cuerpo, mensaje)
+        if "error" in resultado:
+            return _fallo_documental(resultado, "remember", escritura=True)
+        recibo = _resultado_estructurado(resultado)
+        if not _coincide_recibo_episodico(recibo, evento) or recibo.get("status") != "accepted":
+            return {"status": "incierto", "causa": "Recibo de escritura episódica inválido"}
+        return {"status": "pendiente"}
     raiz = Path(cfg.get("_root", ".")).resolve()
     cola = _cola_documental(raiz, cfg)
     argumentos = mensaje["params"]["arguments"]
@@ -1909,15 +2022,7 @@ def enviar(registro, cfg):
             return {"status": "terminal", "error_code": "adoption_removed"}
         if registro["adopcion"] in _aprobados_locales(raiz, fin):
             return {"status": "terminal", "error_code": "approval_restored"}
-    mcp, _ = _recursos_mcp()
-    # La capa HTTP pública permite enviar el mismo JSON-RPC sin serializarlo otra vez.
-    respuesta = mcp.http_request(
-        cliente._url, method="POST", body=cuerpo,
-        headers={"Authorization": f"Bearer {cliente._bearer}", "Content-Type": "application/json",
-                 "Accept": "application/json, text/event-stream"},
-        allow_remote=cfg.get("allow_remote", False), write=True, deadline_at=cfg.get("_deadline_at"),
-    )
-    resultado = cliente._rpc_outcome(respuesta, respuesta.get("headers", {}), mensaje, write=True, notification=False)
+    resultado = _enviar_sobre(cliente, cfg, cuerpo, mensaje)
     recibo = _recibo_escritura(resultado, mensaje["params"]["name"], identificador, registro["orden"])
     if recibo["status"] == "pendiente":
         if registro["operacion"] == "revoke":
@@ -1927,6 +2032,18 @@ def enviar(registro, cfg):
     elif testigo is not None and recibo["status"] != "incierto":
         _descartar_prueba_publicacion(cola, identificador, testigo, fin)
     return recibo
+
+
+def _enviar_sobre(cliente, cfg, cuerpo, mensaje):
+    mcp, _ = _recursos_mcp()
+    # La capa HTTP pública permite enviar el mismo JSON-RPC sin serializarlo otra vez.
+    respuesta = mcp.http_request(
+        cliente._url, method="POST", body=cuerpo,
+        headers={"Authorization": f"Bearer {cliente._bearer}", "Content-Type": "application/json",
+                 "Accept": "application/json, text/event-stream"},
+        allow_remote=cfg.get("allow_remote", False), write=True, deadline_at=cfg.get("_deadline_at"),
+    )
+    return cliente._rpc_outcome(respuesta, respuesta.get("headers", {}), mensaje, write=True, notification=False)
 
 
 def _recibo_escritura(resultado, herramienta, identificador, version):

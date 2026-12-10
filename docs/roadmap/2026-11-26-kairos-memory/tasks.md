@@ -1370,7 +1370,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix5_
 
 ## Fase 7 — Envío episódico (journal e hitos)
 
-**Estado**: en-progreso · **Estimado**: 11,4h IA (9,5h base: implementación 3,3 · revisión 3 intentos 2,0 · corrección 4,2) · **Real**: — · **Coste est.**: 1.385 € · **Tokens est.**: 8,17M · **Lentes**: A + B + **C** (red, secretos, estado durable)
+**Estado**: en-revision · **Estimado**: 11,4h IA (9,5h base: implementación 3,3 · revisión 3 intentos 2,0 · corrección 4,2) · **Real**: — · **Coste est.**: 1.385 € · **Tokens est.**: 8,17M · **Lentes**: A + B + **C** (red, secretos, estado durable)
 
 ### T-17 — Validador de esquemas por subconjunto y esquemas vendorizados
 
@@ -1535,42 +1535,42 @@ RED: `skills/knowledge-services/scripts/test_kairos_episodios.py` falló con Ass
 
 - **Descripción**: script genérico `skills/knowledge-services/scripts/episodic-sync.py --backend <id> [--dry-run|--status]` que reúne episodios neutros (journal e hitos), consulta `capture_policy` con la clave de escritura y llama `capturar`. `kairos.py` aporta `enviar`/`estado_remoto` episódicos con la tabla de `event_status` del diseño sobre la cola episódica del motor. `kairos-it.py` gana `--fase episodica`.
 - **Changelog**: Nuevo envío del journal y de los hitos a la memoria externa, solo cuando la política de captura del proyecto lo permite.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 8,4h · real —
-- **Tiempo IA (ejec.)**: est. 3,72h · real —
+- **Tiempo IA (ejec.)**: est. 3,72h · real 0,32h (medido)
 - **Supervisión**: est. 0,93h (≈25 % IA) · real —
 - **Previsión IA**: 2,45M in / 213k out tok · 21 €
 - **Dependencias**: T-19, T-13
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/backends/_delivery.py`, `skills/knowledge-services/scripts/test_episodic_sync.py`, `skills/knowledge-services/scripts/test_delivery.py`, `skills/knowledge-services/scripts/test_delivery_acceso.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`
+- **Archivos**: `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/backends/_delivery.py`, `skills/knowledge-services/scripts/test_episodic_sync.py`, `skills/knowledge-services/scripts/test_delivery.py`, `skills/knowledge-services/scripts/test_delivery_acceso.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`, `skills/knowledge-services/scripts/test_kairos_doctor.py`, `tests/test_console_encoding.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_episodic_sync.py tests/test_kairos_it_harness.py` → verde
   - `python -m pytest -q skills/knowledge-services/scripts agent-kits/shared/test_journal.py tests/test_hook_network_egress.py` → verde
 
 **Criterios de aceptación**
-- [ ] (deuda n1-n3 de la revisión de la Fase 5, intento 3) Con el primer productor real del motor:
+- [x] (deuda n1-n3 de la revisión de la Fase 5, intento 3) Con el primer productor real del motor:
   - las filas huérfanas del índice de pendientes se limpian al drenar;
   - un «database is locked» al registrar el `DELETE` tras completar no aborta el drenaje (se reintenta o se deja como huérfana limpiable);
   - el productor encola por lotes, con una sola conexión y transacción, con un coste medido por alta en el ledger.
-- [ ] (deuda m5 de la revisión de la Fase 5) La cola que escribe el productor y lee M8 en `/doctor` vive en un espacio de nombres propio, que no puede colisionar con la cola de `knowledge-sync` aunque `project_id` coincida con el id de un backend; un test lo cubre.
-- [ ] CA-12: con `config.journal: true` y `capture_allowed: true`, un único `remember` por sesión con los campos de la spec; con `capture_mode: off` no se llama a `remember` y el resumen queda en local; el test no lee `.kairos/`.
-- [ ] CA-13: un evento enviado con timeout se reenvía entero tal como quedó en la cola aunque `redact.py` cambie de patrones; solo se repite tras `{found: false}` fuera de la ventana de 60 s; `Resource not found` en `event_status` es configuración; ningún `isError` cuenta como ausencia.
-- [ ] CA-14: ledger con tarea cerrada, veredicto y retro → exactamente 3 eventos con el mapeo correcto, `version: 1`, `observed`; repetir no crea eventos; reabrir y cerrar da otro `item_id` (ocurrencia 2) sin `Conflicting event or version`.
-- [ ] CA-26 (episódico): job `failed` o recibo `superseded` → terminal con `error_code`, fuera de la cola.
-- [ ] CA-11: con solo clave de lectura, cero llamadas de escritura y «sin clave de escritura».
-- [ ] M7: `Capture is disabled for this project` en `remember` → configuración retenida, sin dead-letter.
-- [ ] `episodic-sync.py --status` lista tareas cerradas en el ledger sin hito registrado y `pendiente` antiguos (M8).
-- [ ] R-ADAPT: `episodic-sync.py` entrega episodios neutros (sin esquemas `*.v1` ni nombres de herramienta) y no nombra a Kairos (añadido a `test_nucleo_sin_backend_concreto.py`); un adaptador sin `capturar` se informa como «no captura», sin error.
-- [ ] `kairos-it.py --fase episodica` contra el falso imprime `kairos-it: OK <n> comprobaciones`.
-- [ ] (validación kairos 2026-12-09, A8) La existencia de un evento en `event_status` se decide por la presencia de `receipt` (la respuesta trae `{receipt, jobs, complete}`, sin `found: true`); solo `{found: false, …}` es ausencia (`app.py:559-567`).
-- [ ] (validación kairos 2026-12-09, B3 y A10) `--fase episodica` exige `capture_mode` `summary`/`full` (si no, `FALLO requisito`), usa el nonce y no exige `complete` salvo con `KAIROS_IT_WORKER=1`.
+- [x] (deuda m5 de la revisión de la Fase 5) La cola que escribe el productor y lee M8 en `/doctor` vive en un espacio de nombres propio, que no puede colisionar con la cola de `knowledge-sync` aunque `project_id` coincida con el id de un backend; un test lo cubre.
+- [x] CA-12: con `config.journal: true` y `capture_allowed: true`, un único `remember` por sesión con los campos de la spec; con `capture_mode: off` no se llama a `remember` y el resumen queda en local; el test no lee `.kairos/`.
+- [x] CA-13: un evento enviado con timeout se reenvía entero tal como quedó en la cola aunque `redact.py` cambie de patrones; solo se repite tras `{found: false}` fuera de la ventana de 60 s; `Resource not found` en `event_status` es configuración; ningún `isError` cuenta como ausencia.
+- [x] CA-14: ledger con tarea cerrada, veredicto y retro → exactamente 3 eventos con el mapeo correcto, `version: 1`, `observed`; repetir no crea eventos; reabrir y cerrar da otro `item_id` (ocurrencia 2) sin `Conflicting event or version`.
+- [x] CA-26 (episódico): job `failed` o recibo `superseded` → terminal con `error_code`, fuera de la cola.
+- [x] CA-11: con solo clave de lectura, cero llamadas de escritura y «sin clave de escritura».
+- [x] M7: `Capture is disabled for this project` en `remember` → configuración retenida, sin dead-letter.
+- [x] `episodic-sync.py --status` lista tareas cerradas en el ledger sin hito registrado y `pendiente` antiguos (M8).
+- [x] R-ADAPT: `episodic-sync.py` entrega episodios neutros (sin esquemas `*.v1` ni nombres de herramienta) y no nombra a Kairos (añadido a `test_nucleo_sin_backend_concreto.py`); un adaptador sin `capturar` se informa como «no captura», sin error.
+- [x] `kairos-it.py --fase episodica` contra el falso imprime `kairos-it: OK <n> comprobaciones`.
+- [x] (validación kairos 2026-12-09, A8) La existencia de un evento en `event_status` se decide por la presencia de `receipt` (la respuesta trae `{receipt, jobs, complete}`, sin `found: true`); solo `{found: false, …}` es ausencia (`app.py:559-567`).
+- [x] (validación kairos 2026-12-09, B3 y A10) `--fase episodica` exige `capture_mode` `summary`/`full` (si no, `FALLO requisito`), usa el nonce y no exige `complete` salvo con `KAIROS_IT_WORKER=1`.
 
 **Subtareas**
 - [x] RED: CA-12 (tres ramas), CA-13, CA-14, CA-26 episódico, CA-11
-- [ ] GREEN: `episodic-sync.py` genérico
-- [ ] GREEN: `enviar`/`estado_remoto` episódicos en `kairos.py`
-- [ ] Ampliar el arnés de integración
+- [x] GREEN: `episodic-sync.py` genérico
+- [x] GREEN: `enviar`/`estado_remoto` episódicos en `kairos.py`
+- [x] Ampliar el arnés de integración
 
 **Notas**: orden manual sin comando nuevo (diseño). Patrón de CLI de la skill: `skills/knowledge-services/scripts/knowledge-sync.py:361` (`--outbox-status`). Prueba real opcional: `testing/kairos-it-fase7.md`. Cierre de Fase 7: Lente C obligatoria. Se añaden `_delivery.py`, `test_delivery.py` y `test_delivery_acceso.py` por las deudas n1–n3. RED cubre los casos del motor y del productor. La implementación del motor y la medición del coste por alta corresponden a GREEN.
 
@@ -1578,6 +1578,36 @@ RED: `skills/knowledge-services/scripts/test_kairos_episodios.py` falló con Ass
 
 
 RED: `python -m pytest -q --tb=no -k t20 skills/knowledge-services/scripts/test_episodic_sync.py skills/knowledge-services/scripts/test_delivery.py skills/knowledge-services/scripts/test_delivery_acceso.py tests/test_kairos_it_harness.py` falló con 33 failed, 82 deselected in 72.28s (0:01:12). exit=1 assertions=33/33 errors=0. CA-12/14: 0 envíos frente a 1/3, sin sondeo ni conciliación. CA-11: falta el aviso; CA-13/A8: sin reenvío ni estado episódico. CA-26: sin recibo terminal; M7: motivo None; M8/R-ADAPT: sin salida ni episodios neutros. n1: 256 filas huérfanas; n2: database is locked aborta; n3: (8, 8, 8) frente a (1, 1, 1); m5: M8 leyó la cola de knowledge-sync. B3/A10: invalid choice 'episodica'. La comprobación estática R-ADAPT dio 11 passed in 0.47s. · 2026-12-10.
+
+**Evidencia** (GREEN · 2026-12-10)
+
+- `python -m pytest -q skills/knowledge-services/scripts/test_episodic_sync.py tests/test_kairos_it_harness.py` (exit 0).
+
+  ```text
+  52 passed in 203.34s (0:03:23)
+  ```
+
+- `python -m pytest -q skills/knowledge-services/scripts agent-kits/shared/test_journal.py tests/test_hook_network_egress.py` (exit 0).
+
+  ```text
+  931 passed, 12 skipped in 1753.97s (0:29:13)
+  ```
+
+- Un intento anterior dio `1 failed, 51 passed in 126.57s` por `WinError 10053` en la conexión del servidor falso de `test_las_claves_no_se_filtran_en_la_salida_ni_en_el_proyecto[ok]`. El intento completo de arriba pasó con el arnés definitivo.
+- Coste por alta de `capturar` con 64 sesiones sintéticas, tres repeticiones en colas nuevas y sin E/S de red. La comparación individual usó el mismo motor con una transacción por entrada. El test n3 observa una conexión, un `BEGIN` y un `COMMIT` para el lote de ocho.
+
+  ```text
+  lote: 64 altas x 3; mediana 3641.8 ms, 56.90 ms/alta
+  individual: 64 altas x 3; mediana 18146.9 ms, 283.55 ms/alta
+  ```
+
+- Para las sesiones que solo traen fecha de calendario se usa medianoche UTC. Los veredictos y artefactos sin fecha de ocurrencia en el ledger usan la mtime del fichero leído.
+- `export-interop.py --check` → `84 ficheros al día`. `lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` previos.
+
+- `python -m pytest -q tests/test_console_encoding.py -k episodic-sync` (exit 0) → `8 passed, 745 deselected in 10.33s`. La suite suplementaria completa dio `25 failed, 728 passed, 1 warning in 372.64s (0:06:12)` antes de registrar el modo `--help` del CLI. Sus cuatro casos nuevos pasan en la selección. Los otros 21 se confirmaron en `9afe4d0`: 20 por cinco scripts sin `MODOS` y uno por `test_redact_para.py:1072` sin `encoding=`.
+
+- `scope-check.py --base HEAD` → 7 ficheros en alcance, 0 fuera y 0 criterios alterados (exit 0). La base histórica `1436aaa` sigue señalando 36 ficheros y 5 criterios anteriores a GREEN. `ledger-lint.py` → 0 incoherencias (exit 0).
+- `usage-meter close --runtime codex` persistió 0,32 h de IA (19 min por calibración), 45 min de reloj, 166.586 tokens de entrada y 64.092 de salida. Cobertura de transcripción parcial, atribución por sesión y coste estimado de 9,03 €.
 
 ## Fase 8 — Extensibilidad, ciclo, documentación e interop
 

@@ -1,9 +1,229 @@
-"""CLI de episodios locales para un adaptador configurable."""
+"""Envía las sesiones y los hitos locales mediante el adaptador configurado."""
+
+import argparse
+from datetime import datetime, timezone
+from hashlib import sha256
+import importlib.util
+import json
+from pathlib import Path
+import re
+import sys
+
+
+# Consolas y tuberías de Windows pueden arrancar con una codificación local.
+for _s in (sys.stdin, sys.stdout, sys.stderr):
+    try: _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception: pass  # noqa: BLE001 — stream sin reconfigure, ya leído o None
+
+
+HERE = Path(__file__).resolve().parent
+ROADMAP = Path("docs/roadmap")
+ARTEFACTOS = {"retro.md": "retro", "evaluation.md": "decision", "design.md": "decision"}
+_REVISION_FASE = re.compile(
+    r"^##[ \t]+Revisi[oó]n adversarial[ \t]+(Fase[ \t]+\d+)[ \t]*[—–-][ \t]*intento[ \t]+(\d+)([^\r\n]*)$",
+    re.M | re.I,
+)
+
+
+def _cargar_sync():
+    spec = importlib.util.spec_from_file_location("episodic_sync_cli", HERE / "knowledge-sync.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def _fecha(fecha):
+    if isinstance(fecha, str) and len(fecha) == 10:
+        return fecha + "T00:00:00Z"
+    return fecha
+
+
+def _sesiones(raiz, journal):
+    for entrada in journal.entradas(str(raiz)):
+        continuidad = {campo: entrada[campo] for campo in journal.CONTINUIDAD if campo in entrada}
+        contenido = [entrada.get(campo) for campo in ("fecha", "resumen", "iniciativa")]
+        huella = sha256(json.dumps([*contenido, continuidad], sort_keys=True).encode("utf-8")).hexdigest()
+        ocurrencia = entrada.get("captura_hasta") or huella
+        yield {"tipo": "sesion", "fecha": _fecha(entrada["fecha"]), "id_entrada": ocurrencia,
+               "session_id": entrada["session_id"], "resumen": entrada.get("resumen"),
+               "continuidad": continuidad}
+
+
+def _lectura(lector, raiz, ruta, *, limite=256 * 1024):
+    resultado = lector.read_text(raiz, ruta.as_posix(), max_bytes=limite, include_identity=True)
+    if resultado["status"] == "ok":
+        mtime_ns = resultado["generation"][1]
+        fecha = datetime.fromtimestamp(mtime_ns / 1_000_000_000, timezone.utc).isoformat()
+        return resultado["text"].replace("\r\n", "\n"), fecha
+    if resultado["status"] == "not_found":
+        return "", None
+    print(f"episodic-sync: no se pudo leer {str(ruta.as_posix()).encode('unicode_escape').decode()} "
+          f"({resultado['status']})", file=sys.stderr)
+    return None, None
+
+
+def _cierres(texto):
+    for linea in texto.splitlines():
+        try:
+            fila = json.loads(linea)
+        except (ValueError, RecursionError):
+            continue  # Una escritura concurrente puede dejar la última línea parcial.
+        if (isinstance(fila, dict) and fila.get("estado") == "completado"
+                and isinstance(fila.get("tarea"), str) and type(fila.get("ocurrencia")) is int
+                and fila["ocurrencia"] > 0):
+            yield {campo: fila.get(campo) for campo in ("tarea", "estado", "ocurrencia", "fecha")}
+
+
+def _hitos_artefactos(lector, lint, raiz, carpeta, texto, fecha_ledger):
+    # Conserva el ámbito de las cabeceras de fase en el formato que entiende el ledger.
+    normalizado = _REVISION_FASE.sub(r"## Revisión de dos lentes — intento \2: \1\3", texto)
+    for seccion in lint.secciones_revision(normalizado):
+        if "veredicto" not in seccion:
+            continue
+        cabecera = seccion["cabecera"]
+        identidad = sha256(cabecera.encode("utf-8")).hexdigest()[:24]
+        yield {"origen": "veredicto", "artefacto": f"tasks.md#revision-{identidad}",
+               "title": cabecera.removeprefix("## "), "fecha": fecha_ledger,
+               "content": f"{cabecera}\n\nVeredicto del plugin: {seccion['veredicto']}",
+               "ocurrencia": seccion["intento"]}
+    for artefacto, clase in ARTEFACTOS.items():
+        ruta = carpeta / artefacto
+        contenido, fecha = _lectura(lector, raiz, ruta, limite=100_000)
+        if contenido and contenido.strip():
+            yield {"origen": clase, "artefacto": artefacto, "fecha": fecha,
+                   "content": contenido, "ocurrencia": 1}
+
+
+def _hitos(raiz, lector, lint, *, status=False):
+    for ledger in sorted((raiz / ROADMAP).glob("*/tasks.md")):
+        carpeta = ledger.parent.relative_to(raiz)
+        texto, fecha = _lectura(lector, raiz, carpeta / "tasks.md", limite=1024 * 1024)
+        tareas = {t["id"]: t for t in lint.parse_ledger(texto or "")["tareas"]}
+        log, _ = _lectura(lector, raiz, carpeta / ".ledger-write/hitos.jsonl", limite=8 * 1024 * 1024)
+        cierres = list(_cierres(log or ""))
+        if status:
+            if log is None:
+                continue
+            registrados = {cierre["tarea"] for cierre in cierres}
+            for tarea, datos in tareas.items():
+                if datos["estado"] == "completado" and tarea not in registrados:
+                    yield f"{carpeta.name}/{tarea}"
+            continue
+
+        base = {"tipo": "hito", "slug": carpeta.name}
+        for cierre in cierres:
+            tarea = cierre["tarea"]
+            datos = tareas.get(tarea, {})
+            titulo = datos.get("titulo") or tarea
+            contenido = datos.get("descripcion") or titulo
+            yield {**base, **cierre, "origen": "tarea", "title": titulo, "content": contenido}
+        for hito in _hitos_artefactos(lector, lint, raiz, carpeta, texto or "", fecha):
+            yield {**base, **hito}
+
+
+def _informar_estado(raiz, cfg, adaptador, lector, lint, sanear):
+    for tarea in _hitos(raiz, lector, lint, status=True):
+        print(f"episodic-sync: tarea cerrada sin hito registrado · {sanear(tarea)}")
+    consultar = getattr(adaptador, "estado_episodico", None)
+    if callable(consultar):
+        estado = consultar(cfg)
+        edad = estado.get("pendiente_mas_antiguo_s")
+        if edad is not None:
+            print(f"episodic-sync: entrega pendiente desde hace al menos {int(edad // 3600)} h")
+        if estado.get("marcas_ilegibles") or estado.get("parcial"):
+            print("episodic-sync: inspección parcial del estado local de entrega", file=sys.stderr)
+    return 0
+
+
+def _sincronizar(capturar, adaptador, cfg, episodios, sanear):
+    politica = getattr(adaptador, "politica_captura", None)
+    drenar = getattr(adaptador, "drenar_episodios", None)
+    permiso = politica(cfg) if callable(politica) else {"permitida": True}
+    if not permiso["permitida"]:
+        print(f"episodic-sync: {sanear(permiso['detalle'])}. Los episodios nuevos quedan en local",
+              file=sys.stderr)
+        if callable(drenar) and permiso.get("conciliar"):
+            drenar(cfg, solo_conciliar=True)
+        return 0
+
+    resultado = capturar(episodios, cfg)
+    if callable(drenar):
+        informe = drenar(cfg)
+        if informe.get("motivo"):
+            detalle = informe.get("detalle") or informe.get("remedio") or informe["motivo"]
+            print(f"episodic-sync: entrega aplazada ({sanear(detalle)})", file=sys.stderr)
+    fallos = resultado.get("fallos", [])
+    print(f"episodic-sync: {len(resultado.get('encolados', []))} episodios preparados · "
+          f"{len(fallos)} fallos de preparación")
+    return 0 if resultado.get("ok", True) else 1
 
 
 def main(argv=None):
-    """Entrada del CLI."""
-    return 0
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--backend", required=True, help="id declarado en taxonomy.json → backends")
+    parser.add_argument("--root", default=".", help="raíz del proyecto")
+    parser.add_argument("--backends-dir", action="append", default=[], help="directorio adicional de adaptadores")
+    modos = parser.add_mutually_exclusive_group()
+    modos.add_argument("--dry-run", action="store_true", help="muestra los episodios locales disponibles")
+    modos.add_argument("--status", action="store_true", help="informa del estado local y de cierres sin hito")
+    args = parser.parse_args(argv)
+    raiz = Path(args.root).resolve()
+    sync = _cargar_sync()
+
+    def cargar(ruta):
+        return sync._cargar_por_ruta(ruta, f"episodic_sync_{Path(ruta).stem}")
+
+    try:
+        esquema = cargar(Path(sync.SHARED) / "knowledge-schema.py")
+        backends = cargar(Path(sync.BACKENDS_DIR) / "__init__.py")
+        taxonomia, _, _, errores = esquema.cargar_taxonomia(str(raiz))
+        if errores:
+            for error in errores:
+                print(f"{error['fichero']}: {error['campo']}: {error['mensaje']}", file=sys.stderr)
+            return 2
+        declarado = (taxonomia.get("backends") or {}).get(args.backend)
+        if declarado is None:
+            print(f"episodic-sync: backend {args.backend} no declarado en taxonomy.json", file=sys.stderr)
+            return 2
+        if not declarado.get("enabled", True):
+            print(f"episodic-sync: backend {args.backend} deshabilitado")
+            return 0
+        try:
+            adaptador = backends.cargar_adaptador(declarado["type"], directorios=[sync.BACKENDS_DIR, *args.backends_dir])
+        except backends.AdaptadorNoDisponible as error:
+            print(f"episodic-sync: {sync._sanear_causa(error)}", file=sys.stderr)
+            return 2
+        capturar = getattr(adaptador, "capturar", None)
+        if not callable(capturar):
+            print(f"episodic-sync: el backend {args.backend} no captura episodios")
+            return 0
+        cfg = dict(declarado.get("config") or {}, _root=str(raiz))
+        lector = cargar(Path(sync.SHARED) / "local-read.py")
+        lint = cargar(Path(sync.SHARED) / "ledger-lint.py")
+        if args.status:
+            return _informar_estado(raiz, cfg, adaptador, lector, lint, sync._sanear_causa)
+
+        def episodios():
+            if cfg.get("journal", True):
+                journal = cargar(Path(sync.SHARED) / "journal.py")
+                yield from _sesiones(raiz, journal)
+            if cfg.get("hitos", True):
+                yield from _hitos(raiz, lector, lint)
+
+        if args.dry_run:
+            sesiones = hitos = 0
+            for episodio in episodios():
+                sesiones += episodio["tipo"] == "sesion"
+                hitos += episodio["tipo"] == "hito"
+            print(f"episodic-sync: {sesiones} entradas de sesión y {hitos} hitos disponibles")
+            return 0
+        return _sincronizar(capturar, adaptador, cfg, episodios(), sync._sanear_causa)
+    except sync.KitCompartidoNoDisponible as error:
+        print(f"episodic-sync: {sync._sanear_causa(error)}", file=sys.stderr)
+        return 2
+    except Exception as error:  # Un fallo del adaptador conserva las fuentes y los sobres.
+        print(f"episodic-sync: falló la sincronización ({type(error).__name__})", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

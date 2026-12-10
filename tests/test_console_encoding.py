@@ -503,6 +503,8 @@ def _modos():
               json.dumps({"category": {"key": "console-notes", "folder": "console-notes",
                   "min_evidence": "single_case", "template": "templates/console-notes.md"},
                   "template_text": "---\ncategory: console-notes\n---\n# Reuni\u00f3n\n"}, ensure_ascii=False))],
+        "skills/knowledge-services/scripts/episodic-sync.py":
+            [("--help", lambda w: ["--help"], (0,), None)],
         "skills/knowledge-services/scripts/knowledge-sync.py":
             [("taxonomia invalida", lambda w: [
                 "--backend", "docs", "--root", os.path.join(w, "kc-taxonomia-invalida"), "--check"], (2,), None)],

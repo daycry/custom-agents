@@ -149,13 +149,15 @@ def test_d02_error_de_herramienta_da_el_remedio_de_permisos(sondear, error, frag
     pytest.param(False, id="marca-legible"),
     pytest.param(True, id="fix1-i3-con-marca-corrupta"),
 ])
-def test_m8_doctor_avisa_de_la_entrega_pendiente_antigua(sondear, config, motor, outbox, reloj, marca_corrupta):
+def test_m8_doctor_avisa_de_la_entrega_pendiente_antigua(
+    sondear, adapter_module, config, motor, outbox, reloj, marca_corrupta,
+):
     ruta_doctor = Path(__file__).resolve().parents[3] / "agent-kits" / "shared" / "doctor.py"
     spec = importlib.util.spec_from_file_location("doctor_m8", ruta_doctor)
     doctor = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(doctor)
 
-    cola = Path(config["_root"]) / ".claude" / "knowledge-services" / "_sync-outbox" / PROJECT
+    cola = adapter_module._cola_documental(Path(config["_root"]), {**config, "base_url": "http://127.0.0.1:1"})
     cuerpo = registro()
     sembrar(outbox, cola, cuerpo, reloj)
     falso = ConsumidorFalso()
@@ -191,7 +193,7 @@ def test_m8_doctor_avisa_de_la_entrega_pendiente_antigua(sondear, config, motor,
 def test_fix1_i3_health_limita_la_inspeccion_al_tiempo_restante(
     sondear, adapter_module, config, outbox, reloj, monkeypatch,
 ):
-    cola = Path(config["_root"]) / ".claude" / "knowledge-services" / "_sync-outbox" / PROJECT
+    cola = adapter_module._cola_episodica(Path(config["_root"]), {**config, "base_url": "http://127.0.0.1:1"})
     marcas = cola / ".delivery"
     marcas.mkdir(parents=True)
     for i in range(4):
@@ -231,7 +233,7 @@ def test_fix1_i3_health_limita_la_inspeccion_al_tiempo_restante(
 def test_fix2_m6_health_informa_de_la_entrega_si_las_sondas_agotan_el_plazo(
     sondear, adapter_module, config, reloj, monkeypatch,
 ):
-    cola = Path(config["_root"]) / ".claude" / "knowledge-services" / "_sync-outbox" / PROJECT
+    cola = adapter_module._cola_episodica(Path(config["_root"]), {**config, "base_url": "http://127.0.0.1:1"})
     entrega = adapter_module._motor_entrega()
     cuerpo = registro()
     entrega.encolar(cola, identidad(cuerpo), cuerpo)

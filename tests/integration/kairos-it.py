@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 from time import monotonic, sleep
@@ -70,6 +71,8 @@ def prepare_project(root, key_dir, base_url, project, keys, nonce, phase):
     category = {"key": "DECISION", "folder": "adr", "min_evidence": "observation"}
     if phase == "publicacion":
         category["routing"] = {"integracion": True}
+    if phase == "episodica":
+        config["journal"] = True
     taxonomy.write_text(json.dumps({
         "version": 1,
         "categories": [category],
@@ -135,13 +138,13 @@ def prepare_approved(root, slug):
     return approved
 
 
-def run_sync(root):
-    script = ROOT / "skills/knowledge-services/scripts/knowledge-sync.py"
+def run_sync(root, script_name, check, *options):
+    script = ROOT / "skills/knowledge-services/scripts" / script_name
     env = {name: value for name, value in os.environ.items() if not name.startswith("KAIROS_IT_")}
-    result = subprocess.run([sys.executable, str(script), "--root", str(root), "--backend", "integracion", "--json"],
+    result = subprocess.run([sys.executable, str(script), "--root", str(root), "--backend", "integracion", *options],
                             env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
     if result.returncode:
-        raise CheckFailed("publicación", "knowledge-sync.py no pudo publicar la entrada de prueba")
+        raise CheckFailed(check, f"{script_name} no pudo sincronizar la entrada de prueba")
 
 
 def document_status(client, args):
@@ -179,11 +182,11 @@ def check_publication(root, taxonomy, slug):
     approved = prepare_approved(root, slug)
     published = None
     try:
-        run_sync(root)
+        run_sync(root, "knowledge-sync.py", "publicación", "--json")
         published = document_status(client, args)
         if not published or published.get("deleted") is not False or published.get("version") != 1:
             raise CheckFailed("publicación", "la primera sincronización no dejó un documento vigente en versión 1")
-        run_sync(root)
+        run_sync(root, "knowledge-sync.py", "publicación", "--json")
         repeated = document_status(client, args)
         if not repeated or any(repeated.get(key) != published.get(key)
                                for key in ("version", "deleted", "source_sha256")):
@@ -204,6 +207,78 @@ def check_publication(root, taxonomy, slug):
     return 4 + worker
 
 
+def read_event_status(client, event):
+    args = {campo: event[campo] for campo in ("project_id", "event_id")}
+    response = client.call_tool("event_status", args)
+    row = response.get("result", {}).get("structuredContent")
+    if not isinstance(row, dict):
+        raise CheckFailed("estado episódico", "no se pudo consultar el evento de prueba")
+    if row.get("found") is False and "receipt" not in row:
+        return None
+    receipt, jobs = row.get("receipt"), row.get("jobs")
+    if (not isinstance(receipt, dict) or receipt.get("status") != "accepted"
+            or any(receipt.get(campo) != event[campo] for campo in ("event_id", "item_id", "version"))
+            or not isinstance(jobs, list) or any(not isinstance(job, dict) for job in jobs)):
+        raise CheckFailed("estado episódico", "recibo o lista de trabajos inválidos")
+    return row
+
+
+def check_event_status(client, event, worker):
+    deadline = monotonic() + 8
+    while True:
+        row = read_event_status(client, event)
+        if row is None:
+            raise CheckFailed("estado episódico", "el evento de prueba no dejó recibo")
+        if any(job.get("state") == "failed" for job in row["jobs"]):
+            raise CheckFailed("estado episódico", "falló un trabajo del evento de prueba")
+        if not worker or row.get("complete") is True:
+            return
+        if monotonic() >= deadline:
+            raise CheckFailed("worker", "los trabajos episódicos no se completaron")
+        sleep(0.2)
+
+
+def cleanup_event(client, event, worker):
+    tombstone = {**event, "event_id": str(uuid5(NAMESPACE_URL, f"{event['event_id']}:delete")),
+                 "version": event["version"] + 1, "event_type": "delete",
+                 "payload": {"title": "Limpieza de integración", "validation_status": "observed"}}
+    # Si el envío pierde la respuesta, el recibo de la lápida confirma la limpieza.
+    client.call_tool("remember", {"event": tombstone}, write=True)
+    check_event_status(client, tombstone, worker)
+
+
+def check_episodes(root, taxonomy, slug):
+    adapter, config = load_backend(root, taxonomy)
+    policy = adapter.politica_captura(config)
+    if not policy["permitida"]:
+        raise CheckFailed("requisito", "capture_mode debe ser summary o full y la clave debe tener permiso de escritura. "
+                          + (policy["detalle"] or ""))
+    journal = root / "docs/knowledge/journal" / f"{slug}.md"
+    journal.parent.mkdir(parents=True)
+    fecha = datetime.now(timezone.utc).isoformat()
+    entrada = sha256(slug.encode("ascii")).hexdigest()
+    journal.write_text(
+        f"---\nfecha: {fecha}\nsession_id: {slug}\ncaptura_hasta: {entrada}\n"
+        "resumen: Resumen de integración episódica.\n---\n",
+        encoding="utf-8",
+    )
+    client, _ = adapter._cliente_escritura(config)
+    proyecto = config["project_id"]
+    event_id, item_id = adapter._identidades_episodicas({"session_id": slug, "id_entrada": entrada}, proyecto, True)
+    event = {"project_id": proyecto, "event_id": event_id, "item_id": item_id, "version": 1,
+             "session_id": slug, "agent_id": "custom-agents", "occurred_at": fecha, "generate": False}
+    if read_event_status(client, event) is not None:
+        raise CheckFailed("nonce", "el evento de prueba ya existe, usa un nonce nuevo")
+    worker = os.environ.get("KAIROS_IT_WORKER") == "1"
+    try:
+        run_sync(root, "episodic-sync.py", "captura episódica")
+        check_event_status(client, event, worker)
+    finally:
+        if read_event_status(client, event) is not None:
+            cleanup_event(client, event, worker)
+    return 3 + worker
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, epilog=(
         "Configura KAIROS_IT_URL (base MCP), KAIROS_IT_PROJECT, KAIROS_IT_READ_KEY y "
@@ -212,7 +287,8 @@ def main():
         "por un admin y permisos del dueño de la clave de escritura. "
         "Declara el worker en marcha con KAIROS_IT_WORKER=1."
     ))
-    parser.add_argument("--fase", choices=("lectura", "publicacion"), required=True)
+    checks = {"lectura": check_read, "publicacion": check_publication, "episodica": check_episodes}
+    parser.add_argument("--fase", choices=checks, required=True)
     phase = parser.parse_args().fase
 
     url, project, read_key, write_key = (os.environ.get(name, "").strip() for name in REQUIRED_ENV)
@@ -231,8 +307,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="kairos-it-") as temp:
             root = Path(temp) / "project"
             taxonomy, query = prepare_project(root, Path(temp) / "keys", url, project, keys, nonce, phase)
-            check = check_read if phase == "lectura" else check_publication
-            checked = check(root, taxonomy, query)
+            checked = checks[phase](root, taxonomy, query)
     except CheckFailed as error:
         reason = re.sub("|".join(map(re.escape, sorted(keys, key=len, reverse=True))), "[REDACTADO]", str(error))
         print(f"kairos-it: FALLO {error.check}: {' '.join(reason.split())}")

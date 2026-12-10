@@ -76,26 +76,35 @@ def _hash(clave):
 
 def encolar(cola, clave, cuerpo):
     """Guarda el primer sobre de cada identidad y conserva su cuerpo."""
+    return encolar_lote(cola, [(clave, cuerpo)])[0]
+
+
+def encolar_lote(cola, registros):
+    """Publica sobres inmutables e indexa el lote con un solo commit."""
     raiz = str(cola)
     cola = Path(cola).absolute()
-    clave = _hash(clave)
+    rutas = []
     with _abrir_indice(cola / ".delivery") as indice, indice:
         # El drenaje solo usa metadatos de productores que terminaron de escribir.
         indice.execute("BEGIN IMMEDIATE")
-        if indice.execute("SELECT 1 FROM sobres WHERE clave = ?", (clave,)).fetchone():
-            if not _sobre_activo(cola, clave):
-                indice.execute("DELETE FROM sobres WHERE clave = ?", (clave,))
-        ruta = outbox.escribir(raiz, clave, cuerpo)
-        ruta_sobre = Path(ruta)
-        if ruta_sobre.parent.name in ("outbox", "processing"):
+        for identidad, cuerpo in registros:
+            clave = _hash(identidad)
+            if indice.execute("SELECT 1 FROM sobres WHERE clave = ?", (clave,)).fetchone():
+                if not _sobre_activo(cola, clave):
+                    indice.execute("DELETE FROM sobres WHERE clave = ?", (clave,))
+            ruta = outbox.escribir(raiz, clave, cuerpo)
+            rutas.append(ruta)
+            ruta_sobre = Path(ruta)
+            if ruta_sobre.parent.name not in ("outbox", "processing"):
+                continue
             try:
                 grupo, orden = _datos_sobre(ruta_sobre)
             except FileNotFoundError:
-                return ruta  # Otro proceso movio el sobre.
+                continue  # El sobre pudo cambiar de carpeta en otro proceso.
             indice.execute("INSERT INTO sobres (clave, grupo, orden) VALUES (?, ?, ?) "
                            "ON CONFLICT(clave) DO UPDATE SET grupo = excluded.grupo, orden = excluded.orden",
                            (clave, grupo, str(orden)))
-        return ruta
+    return rutas
 
 
 class _Drenaje:
@@ -231,6 +240,56 @@ def _abrir_indice(estado, *, lectura=False):
         indice.close()
 
 
+def _indice_ocupado(error):
+    codigo = getattr(error, "sqlite_errorcode", None)
+    if codigo is not None:
+        return codigo & 0xFF in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+    return str(error) == "database is locked"
+
+
+@contextmanager
+def _actualizar_indice(indice):
+    """El estado auxiliar no impide completar un sobre si hay un productor activo."""
+    indice.execute("PRAGMA busy_timeout = 0")
+    try:
+        with indice:
+            yield
+    except sqlite3.OperationalError as error:
+        if not _indice_ocupado(error):
+            raise
+    finally:
+        indice.execute("PRAGMA busy_timeout = 1000")
+
+
+def _limpiar_huerfanas(cola, estado, indice, ahora, fin):
+    # Se avanza aunque el plazo solo permita revisar una parte de las filas.
+    cursor = estado / ".cursor-huerfanas"
+    try:
+        marca, _ = _IO.read(cursor, 64)
+        clave = marca.decode("ascii")
+    except (OSError, ValueError):
+        clave = ""
+    with _actualizar_indice(indice):
+        indice.execute("BEGIN IMMEDIATE")
+        filas = indice.execute("SELECT clave FROM sobres WHERE clave > ? ORDER BY clave", (clave,))
+        lote = []
+        for (candidata,) in filas:
+            if ahora() >= fin:
+                break
+            if not _sobre_activo(cola, candidata):
+                lote.append((candidata,))
+            clave = candidata
+        else:
+            clave = ""
+        filas.close()
+        if lote:
+            indice.executemany("DELETE FROM sobres WHERE clave = ?", lote)
+    if clave:
+        outbox._escribir_atomico(str(cursor), clave, dir_raiz=str(estado))
+    else:
+        cursor.unlink(missing_ok=True)
+
+
 def _sobres_encolados(indice, ahora, fin):
     grupos = {}
     try:
@@ -285,6 +344,7 @@ def _grupos_pendientes(cola, estado, presupuesto, max_registros, indice):
     restante = max(0, presupuesto.limite - inicio)
     fin_lecturas = inicio + restante / 2
     fin_recorrido = inicio + restante * 0.75
+    _limpiar_huerfanas(cola, estado, indice, ahora, inicio + restante / 8)
     encolados = _sobres_encolados(indice, ahora, fin_lecturas)
 
     for entrada, sufijo in _entradas_pendientes(cola, presupuesto):
@@ -496,7 +556,7 @@ def _prioridad(sobre, cursor, posicion, grupo):
     return orden <= cursor, orden, posicion, grupo
 
 
-def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice):
+def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice, solo_conciliar):
     cuerpo = item["payload"]
     if (not isinstance(cuerpo, dict) or not isinstance(cuerpo.get("grupo"), str)
             or type(cuerpo.get("orden")) is not int or cuerpo["orden"] < 1
@@ -510,13 +570,13 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice)
     consulta = True
     if _ausencia(resultado):
         pendiente.unlink(missing_ok=True)
-        with indice:
+        with _actualizar_indice(indice):
             indice.execute("UPDATE sobres SET desde = NULL WHERE clave = ? AND desde IS NOT NULL", (item["clave"],))
         if conflicto.exists():
             resultado = _resolver_conflicto(resultado)
         else:
             espera = _restante(bloqueos["escritura"], presupuesto.reloj)
-            if espera:
+            if espera or solo_conciliar:
                 _aplazar(item, 0)
                 return False, None, espera
             consulta = False
@@ -567,11 +627,17 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice)
                     desde = _leer_marca(pendiente)
                 except (OSError, ValueError):
                     pass
-            with indice:
+            guardada = False
+            with _actualizar_indice(indice):
                 indice.execute("INSERT INTO sobres (clave, desde) VALUES (?, ?) "
-                               "ON CONFLICT(clave) DO UPDATE SET desde = excluded.desde WHERE desde IS NULL",
-                               (item["clave"], desde))
-            pendiente.unlink(missing_ok=True)
+                               "ON CONFLICT(clave) DO UPDATE SET desde = "
+                               "MIN(COALESCE(desde, excluded.desde), excluded.desde)", (item["clave"], desde))
+                indice.commit()
+                guardada = True
+            if guardada:
+                pendiente.unlink(missing_ok=True)
+            elif not pendiente.exists():
+                _guardar_numero(pendiente, desde)
         if status == "transitorio" and consulta:
             _guardar_numero(bloqueos["total"], presupuesto.reloj.time() + espera)
             _aplazar(item, espera)
@@ -581,13 +647,13 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice)
 
     pendiente.unlink(missing_ok=True)
     conflicto.unlink(missing_ok=True)
-    with indice:
+    with _actualizar_indice(indice):
         indice.execute("DELETE FROM sobres WHERE clave = ?", (item["clave"],))
     return True, None, 0
 
 
 def drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos, *,
-           max_llamadas=60, cortesia_incierto_s=60):
+           max_llamadas=60, cortesia_incierto_s=60, solo_conciliar=False):
     """Concilia con la credencial de escritura y aplica hasta los topes indicados.
 
     Antes de cada llamada se compara el reloj con el plazo. El consumidor
@@ -602,6 +668,7 @@ def drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos, *,
     credencial nueva pueda conciliarlo enseguida.
     probar_acceso(cfg) es opcional: devuelve completo para confirmar el
     acceso al proyecto y consume una llamada del presupuesto.
+    Con solo_conciliar se actualiza el estado remoto sin enviar registros ausentes.
     """
     cola = Path(cola).absolute()
     informe = {"registros": 0, "llamadas": 0, "motivo": None, "retry_after": 0}
@@ -657,7 +724,7 @@ def drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos, *,
                 informe["registros"] += 1
                 try:
                     terminado, motivo, espera = _entregar(
-                        item, consumidor, presupuesto, estado, bloqueos, cortesia, indice,
+                        item, consumidor, presupuesto, estado, bloqueos, cortesia, indice, solo_conciliar,
                     )
                 except Exception:
                     outbox.ceder_paso(item, cortesia_s=cortesia)
