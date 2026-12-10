@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 import shlex
+import socket
 import subprocess
 import sys
 import time
@@ -2225,6 +2226,60 @@ def _taxonomia_3x(proj, backends):
            "categories": [{"key": "DECISION", "folder": "adr", "min_evidence": "human_confirmed_rule"}],
            "backends": backends}
     (d / "taxonomy.json").write_text(json.dumps(cfg), encoding="utf-8")
+
+
+def test_ca01_sin_backend_doctor_y_knowledge_find_no_abren_red(tmp_path, monkeypatch, capsys):
+    proj = proyecto(tmp_path)
+    _taxonomia_3x(proj, {})
+    intentos = []
+
+    def bloquear_red(*args, **kwargs):
+        intentos.append(args)
+        raise AssertionError("Se intentó abrir una conexión o resolver un host")
+
+    monkeypatch.setattr(socket, "getaddrinfo", bloquear_red)
+    monkeypatch.setattr(socket.socket, "connect", bloquear_red)
+    monkeypatch.setattr(socket.socket, "connect_ex", bloquear_red)
+    monkeypatch.setattr(socket.socket, "sendto", bloquear_red)
+
+    spec_local = importlib.util.spec_from_file_location("knowledge_find_ca01", os.path.join(HERE, "knowledge-find.py"))
+    lector = importlib.util.module_from_spec(spec_local)
+    spec_local.loader.exec_module(lector)
+    assert lector.main(["--root", str(proj), "--intent", "temporal", "consulta", "--json"]) == 0
+    capsys.readouterr()
+    bloque = doctor.bloque_capacidades(ROOT, str(proj))
+
+    assert not intentos
+    assert all(fila["estado"] != doctor.ERROR for fila in bloque["lineas"])
+    assert any(fila["estado"] == doctor.INFO and fila["detalle"].casefold().startswith("desactivad")
+               for fila in bloque["lineas"]), bloque["lineas"]
+
+
+@pytest.mark.parametrize("estado,estado_cola,veredicto,remedio", [
+    ("sano", "sano", doctor.OK, ""),
+    ("degradado", "degradado", doctor.AVISO, "Reinicia el proceso de cola"),
+])
+def test_doctor_pinta_una_fila_por_capacidad_de_health(tmp_path, monkeypatch, estado, estado_cola, veredicto, remedio):
+    proj = proyecto(tmp_path)
+    _taxonomia_3x(proj, {"servicio": {"type": "proveedor-ficticio", "enabled": True, "config": {}}})
+    salud = {"estado": estado, "detalle": "Resumen del adaptador", "capacidades": [
+        {"nombre": "inventario", "estado": "sano", "detalle": "El catálogo responde", "remedio": None},
+        {"nombre": "cola", "estado": estado_cola, "detalle": "Proceso de cola comprobado", "remedio": remedio},
+    ]}
+    adaptador = _BackendsModFake(salud=salud)
+    verificaciones = []
+    monkeypatch.setattr(adaptador, "verify", lambda cfg: verificaciones.append(cfg) or {"ok": True})
+    monkeypatch.setattr(doctor, "_cargar_backends_loader", lambda root: (adaptador, None))
+
+    filas = doctor.bloque_capacidades(ROOT, str(proj))["lineas"]
+
+    assert len(filas) == 2, filas
+    assert [(fila["estado"], fila["detalle"], fila["arreglo"]) for fila in filas] == [
+        (doctor.OK, "El catálogo responde", ""),
+        (veredicto, "Proceso de cola comprobado", remedio),
+    ]
+    assert "inventario" in filas[0]["que"] and "cola" in filas[1]["que"]
+    assert not verificaciones
 
 
 def _plugin_con_adaptador_de_prueba(tmp_path):

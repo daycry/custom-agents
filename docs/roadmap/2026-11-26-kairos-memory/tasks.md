@@ -791,6 +791,8 @@ RED: `python -m pytest -q --tb=no -rs skills/knowledge-services/scripts/test_bac
 
 **Notas**: `doctor.py` es el hotspot n.º 1: el cambio se limita a `_linea_capacidad_backend` y a una función nueva. `capabilities.py` solo se toca si el registro necesita la entrada; si no, se quita de `Archivos` con nota. Decisiones D-01 y D-02. Piezas que describen (E17): `agent-kits/shared/capabilities.py`, `docs/agents/knowledge-curator.md`, `skills/knowledge-services/backends/README.md`.
 
+RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kairos_doctor.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py agent-kits/shared/test_doctor.py::test_ca01_sin_backend_doctor_y_knowledge_find_no_abren_red agent-kits/shared/test_doctor.py::test_doctor_pinta_una_fila_por_capacidad_de_health` → `14 failed, 11 passed in 2.01s` (exit 1). Los 14 fallos son `AssertionError` por la fila desactivada ausente, la agregación de capacidades o las diferencias de veredicto y remedio. HTTP 401, HTTP 404 y la neutralidad del núcleo ya pasan. El socket espía registró cero intentos en CA-01 y las respuestas MCP se simularon en memoria. `usage-meter` (Codex) registró 0,03 h IA y 3 min de reloj · 2026-12-10.
+
 ---
 
 ## Fase 5 — Motor de entrega reutilizable

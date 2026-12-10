@@ -6,15 +6,18 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 NUCLEO = (
+    "agent-kits/shared/doctor.py",
     "agent-kits/shared/mcp-client.py",
     "agent-kits/shared/knowledge-find.py",
     "skills/knowledge-services/scripts/backend-config.py",
     "skills/knowledge-services/scripts/knowledge-sync.py",
     "skills/knowledge-services/backends/__init__.py",
+    "commands/doctor.md",
     "commands/setup.md",
 )
 DIRECTORIO_BACKENDS = Path("skills/knowledge-services/backends")
-TOOLS = ("remember", "publish_document", "revoke_document", "document_status", "event_status")
+TOOLS = ("remember", "publish_document", "revoke_document", "document_status", "event_status",
+         "capture_policy", "document_manifest")
 
 
 def _nombres_backends(raiz):
