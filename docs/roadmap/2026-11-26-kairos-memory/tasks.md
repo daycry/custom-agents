@@ -1368,6 +1368,10 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix5_
 - Conservación de párrafos y `test_context_footprint.py` → `58 passed in 30.52s`. Interop → 84 ficheros al día. Lint del plugin → 0 errores y 16 avisos previos. Alcance contra `HEAD` → 0 rutas fuera de alcance. La base histórica `1436aaa` registra las 36 rutas y los 5 criterios previos al fix5.
 - `usage-meter close --runtime codex` persistió las dos mediciones con cobertura completa. La pasada conjunta registra 0,23 h IA y 43 min de reloj. Las ventanas se solapan y se cuenta una sola vez.
 
+Corrección posterior (2026-12-10): el reloj simulado vence al guardar el testigo antes del POST. El test exige salida 0, stderr sin traza ni nombre de excepción, sobre diferido con los mismos bytes y envío en el siguiente sync. Los demás casos cubren la confirmación y limpieza del testigo, una aprobación obsoleta, lápidas, revocaciones adoptadas y `--rebuild`. En `episodic-sync` no se encontró un escape equivalente. La prueba existente de reenvío tras 504 pasó. `usage-meter` registró 0,11 h IA y 8 min de reloj con cobertura completa.
+
+RED: `test_kairos_entrega_documental.py` y `test_kairos_revocacion_check.py`, seleccionados con `-k t16_plazo`, devolvieron `11 failed in 13.43s` (exit 1). Los 11 `AssertionError` observaron `(1, False, True)` para código de salida, presencia de `Traceback` y presencia de `_PlazoDocumental` en stderr, frente a `(0, False, False)`.
+
 ## Fase 7 — Envío episódico (journal e hitos)
 
 **Estado**: en-revision · **Estimado**: 11,4h IA (9,5h base: implementación 3,3 · revisión 3 intentos 2,0 · corrección 4,2) · **Real**: — · **Coste est.**: 1.385 € · **Tokens est.**: 8,17M · **Lentes**: A + B + **C** (red, secretos, estado durable)

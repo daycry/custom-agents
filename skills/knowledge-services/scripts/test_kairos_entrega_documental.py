@@ -419,6 +419,92 @@ def assert_deferred(adapter, root, queue, clock, delay):
     return pending.read_bytes()
 
 
+def assert_plazo_diferido(code, output):
+    assert (code, "Traceback" in output.err, "_PlazoDocumental" in output.err) == (0, False, False), output.err
+
+
+def reanudar_sobre(queue, clock, original):
+    pendientes = list((queue / "outbox").glob("*.json"))
+    assert len(pendientes) == 1 and not list((queue / "processing").glob("*.json"))
+    pendiente = pendientes[0]
+    assert pendiente.read_bytes() == original
+    sidecar = json.loads(pendiente.with_suffix(".json.intentos").read_bytes())
+    assert sidecar["intentos"] == 0
+    assert not list((queue / "dead-letter").glob("*.json"))
+    clock.advance(max(0, sidecar["no_antes_de"] - clock.time()))
+    return pendiente
+
+
+@pytest.mark.parametrize("punto", [
+    "testigo-antes-del-post", "confirmacion-tras-el-post", "limpieza-tras-rechazo",
+    "aprobacion-obsoleta", "lapida-al-conciliar",
+])
+def test_t16_plazo_en_el_estado_local_de_publicacion(
+    adapter, config, clock, sync, capsys, monkeypatch, reloj_documental, punto,
+):
+    busy = {"error": "Error executing tool publish_document: The store is busy; retry shortly"}
+    script = {}
+    if punto in ("limpieza-tras-rechazo", "aprobacion-obsoleta"):
+        script["publish_document"] = [busy]
+    if punto == "lapida-al-conciliar":
+        script["document_status"] = [{"result": remote(deleted=True)}] * 2
+    with destination({**config, "write_timeout_ms": 1000}, script=script) as (server, cfg):
+        root = configure_sync(cfg)
+        queue = adapter._cola_documental(root, cfg)
+        args = ["--backend", "fixture", "--root", str(root), "--json"]
+        if punto == "aprobacion-obsoleta":
+            assert_plazo_diferido(sync(args), capsys.readouterr())
+            (root / "docs/knowledge/approved/gotchas/fixture-entrada.md").unlink()
+            clock.advance(61)
+        start = len(calls(server))
+        state_io = type(adapter._io_versiones())
+        write, locked = state_io.write, state_io.locked
+        originales = []
+
+        def agotar(fin):
+            reclamados = list((queue / "processing").glob("*.json"))
+            assert len(reclamados) == 1 and fin > reloj_documental.monotonic()
+            originales.append(reclamados[0].read_bytes())
+            reloj_documental.advance(fin - reloj_documental.monotonic())
+
+        def escribir(io, path, raw, deadline, *args, **kwargs):
+            escritura = {".retry": "aprobacion-obsoleta", ".deleted": "lapida-al-conciliar"}.get(path.suffix)
+            if path.suffix == ".publication":
+                escritura = "testigo-antes-del-post" if len(json.loads(raw)) == 3 else "confirmacion-tras-el-post"
+            if escritura == punto and not originales:
+                agotar(deadline)
+            return write(io, path, raw, deadline, *args, **kwargs)
+
+        def bloquear(io, path, deadline, initialize, *args, **kwargs):
+            if punto == "limpieza-tras-rechazo" and not originales and path.name == ".versiones" and not initialize:
+                agotar(deadline)
+            return locked(io, path, deadline, initialize, *args, **kwargs)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(state_io, "write", escribir)
+            patch.setattr(state_io, "locked", bloquear)
+            code = sync(args)
+            output = capsys.readouterr()
+
+        assert len(originales) == 1, output
+        original = originales[0]
+        body = json.loads(original)["cuerpo"].encode("utf-8")
+        pendiente = reanudar_sobre(queue, clock, original)
+        primer_post = [body] if punto in ("confirmacion-tras-el-post", "limpieza-tras-rechazo") else []
+        assert [request.body for params, request in calls(server)[start:] if params["name"] == "publish_document"] == primer_post
+
+        start = len(calls(server))
+        assert_plazo_diferido(sync(args), capsys.readouterr())
+        posteriores = calls(server)[start:]
+        assert any(params["name"] == "document_status" for params, _ in posteriores)
+        posts = [request.body for params, request in posteriores if params["name"] == "publish_document"]
+        reenvia = punto in ("testigo-antes-del-post", "limpieza-tras-rechazo")
+        assert posts == ([body] if reenvia else [])
+        if not reenvia:
+            assert not pendiente.exists()
+        assert_plazo_diferido(code, output)
+
+
 @contextmanager
 def failing_destination(config, tool, action, monkeypatch):
     if tool is None:

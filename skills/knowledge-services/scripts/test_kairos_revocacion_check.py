@@ -11,8 +11,9 @@ from uuid import NAMESPACE_URL, uuid5
 import pytest
 
 from test_kairos_entrega_documental import (
-    CONTENT, DOCUMENT_ID, POLICY, PROJECT, SOURCE_HASH, WRITE_KEY, adapter, approved_entry, calls,
-    clock, config, configure_sync, destination, loopback_only, reloj_documental, run_sync, sync,
+    CONTENT, DOCUMENT_ID, POLICY, PROJECT, SOURCE_HASH, WRITE_KEY, adapter, approved_entry,
+    assert_plazo_diferido, calls, clock, config, configure_sync, destination, loopback_only,
+    reanudar_sobre, reloj_documental, run_sync, sync,
 )
 
 
@@ -373,6 +374,57 @@ def test_fix1_fase6_revocacion_incierta_se_concilia_desde_la_cola(adapter, proje
     assert any(call["name"] == "document_status" and call["arguments"]["document_id"] == DOCUMENT_ID
                for call in tool_calls(server, before_retry))
     assert not (pending / f"{key}.json").exists()
+
+
+@pytest.mark.parametrize("ya_borrado", [True, False], ids=["lapida-previa", "lapida-tras-el-post"])
+def test_t16_plazo_al_guardar_la_lapida_de_una_retirada(
+    adapter, projection, clock, sync, capsys, monkeypatch, reloj_documental, ya_borrado,
+):
+    server, cfg, model = projection
+    root = configure_sync({**cfg, "write_timeout_ms": 1000})
+    args = sync_args(root, "--json")
+    assert_plazo_diferido(sync(args), capsys.readouterr())
+    clock.advance(61)
+    assert_plazo_diferido(sync(args), capsys.readouterr())
+    (root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md").unlink()
+    if ya_borrado:
+        model.seed(manifest_item(LOCAL_ID, version=2, deleted=True))
+
+    queue = adapter._cola_documental(root, cfg)
+    start = len(calls(server))
+    state_io = type(adapter._io_versiones())
+    write = state_io.write
+    interrupciones = []
+
+    def escribir(io, path, raw, deadline, *args, **kwargs):
+        if path.name == f"{DOCUMENT_ID}.deleted" and not interrupciones:
+            reclamados = [sobre.read_bytes() for sobre in (queue / "processing").glob("*.json")]
+            interrupciones.append(reclamados)
+            reloj_documental.advance(deadline - reloj_documental.monotonic())
+        return write(io, path, raw, deadline, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(state_io, "write", escribir)
+        code = sync(args)
+        output = capsys.readouterr()
+
+    assert len(interrupciones) == 1, output
+    assert len(interrupciones[0]) == (0 if ya_borrado else 1), output
+    assert model.items[DOCUMENT_ID]["deleted"]
+    posts = [request.body for call, request in calls(server)[start:] if call["name"] == "revoke_document"]
+    if ya_borrado:
+        assert not posts
+    else:
+        original = interrupciones[0][0]
+        assert posts == [json.loads(original)["cuerpo"].encode("utf-8")]
+        reanudar_sobre(queue, clock, original)
+    assert_plazo_diferido(code, output)
+
+    start = len(calls(server))
+    assert_plazo_diferido(sync(args), capsys.readouterr())
+    assert_no_writes(tool_calls(server, start))
+    assert (queue / ".versiones" / f"{DOCUMENT_ID}.deleted").is_file()
+    assert not list((queue / "outbox").glob("*.json"))
 
 
 def test_fix1_fase6_sync_retira_una_publicacion_confirmada_despues_de_un_504(projection, clock, run_sync):
@@ -857,6 +909,59 @@ def test_fix3_fase6_apply_drena_la_retirada_ordinaria_aunque_falle_la_adopcion(a
     assert not model.items[adopted_id]["deleted"]
 
 
+@pytest.mark.parametrize("punto", ["manifiesto", "indice-previo", "indice-del-sobre"])
+def test_t16_plazo_al_preparar_o_entregar_una_revocacion_adoptada(
+    adapter, projection, clock, sync, capsys, monkeypatch, reloj_documental, punto,
+):
+    server, cfg, model = projection
+    historical = manifest_item(LOCAL_ID, version=3)
+    model.seed(historical)
+    root = configure_sync({**cfg, "revocar_sin_atribucion": [historical["document_id"]], "write_timeout_ms": 1000})
+    (root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md").unlink()
+    queue = adapter._cola_documental(root, cfg)
+    local = adapter._motor_entrega()._cargar_compartido("knowledge-local")
+    build_index = local.build_index
+    interrupciones = []
+
+    def agotar():
+        interrupciones.append([sobre.read_bytes() for sobre in (queue / "processing").glob("*.json")])
+        reloj_documental.advance(1)
+
+    def manifiesto(tool, arguments):
+        if not interrupciones:
+            agotar()
+        return model.manifest(tool, arguments)
+
+    def construir(*args, checkpoint=None, **kwargs):
+        if checkpoint is not None and not interrupciones:
+            reclamado = any((queue / "processing").glob("*.json"))
+            if (punto, reclamado) in (("indice-previo", False), ("indice-del-sobre", True)):
+                agotar()
+        return build_index(*args, checkpoint=checkpoint, **kwargs)
+
+    args = sync_args(root, "--json")
+    with monkeypatch.context() as patch:
+        if punto == "manifiesto":
+            patch.setitem(server.reads, "document_manifest", manifiesto)
+        patch.setattr(local, "build_index", construir)
+        code = sync(args)
+        output = capsys.readouterr()
+
+    assert len(interrupciones) == 1, output
+    reclamados = interrupciones[0]
+    assert len(reclamados) == (1 if punto == "indice-del-sobre" else 0), output
+    assert_no_writes(tool_calls(server))
+    if reclamados:
+        reanudar_sobre(queue, clock, reclamados[0])
+    assert_plazo_diferido(code, output)
+
+    assert_plazo_diferido(sync(args), capsys.readouterr())
+    posts = [request.body for call, request in calls(server) if call["name"] == "revoke_document"]
+    assert len(posts) == 1 and model.items[DOCUMENT_ID]["deleted"]
+    if reclamados:
+        assert posts[0] == json.loads(reclamados[0])["cuerpo"].encode("utf-8")
+
+
 def test_fix1_fase6_rebuild_publica_solo_lo_ausente_o_distinto(projection, sync, capsys):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 3)
@@ -904,6 +1009,38 @@ def test_fix1_fase6_rebuild_reanuda_los_documentos_faltantes(adapter, projection
                for call in tool_calls(server, start) if call["name"] == "publish_document"}
     assert retried == expected_ids - completed
     assert all(item["version"] == 1 for item in model.items.values())
+
+
+def test_t16_plazo_al_persistir_la_publicacion_de_rebuild(
+    adapter, projection, sync, capsys, monkeypatch, reloj_documental,
+):
+    server, cfg, model = projection
+    root = configure_sync({**cfg, "write_timeout_ms": 1000})
+    state_io = type(adapter._io_versiones())
+    locked = state_io.locked
+    confirmaciones = []
+
+    def bloquear(io, path, deadline, initialize, *args, **kwargs):
+        if path.name == ".versiones" and DOCUMENT_ID in model.items and not confirmaciones:
+            confirmaciones.append(model.items[DOCUMENT_ID]["version"])
+            reloj_documental.advance(deadline - reloj_documental.monotonic())
+        return locked(io, path, deadline, initialize, *args, **kwargs)
+
+    args = sync_args(root, "--rebuild", "--json")
+    with monkeypatch.context() as patch:
+        patch.setattr(state_io, "locked", bloquear)
+        code = sync(args)
+        output = capsys.readouterr()
+
+    assert confirmaciones == [1], output
+    assert [call["name"] for call in tool_calls(server) if call["name"] in DOCUMENT_WRITES] == ["publish_document"]
+    assert_plazo_diferido(code, output)
+    assert json.loads(output.out)["rebuild"]["estado"] == "incompleto"
+
+    start = len(calls(server))
+    assert_plazo_diferido(sync(args), capsys.readouterr())
+    assert_no_writes(tool_calls(server, start))
+    assert model.items[DOCUMENT_ID]["version"] == 1
 
 
 def test_fix1_fase6_check_informa_de_la_version_pendiente_de_entrega(projection, sync, clock, capsys, run_sync):
