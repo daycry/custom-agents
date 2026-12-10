@@ -21,7 +21,7 @@ generacion:
 | | |
 |---|---|
 | **Fecha** | 2026-12-09 (revisada el 2026-12-10) |
-| **Estado** | en-revision |
+| **Estado** | aprobada |
 | **Prioridad global** | Media |
 | **Solicitante** | Usuario (dueño del plugin) |
 | **Spec** | [`spec.md`](spec.md) (`aprobada`, enmendada el 2026-12-09: 29 criterios, CA-26..CA-29 nuevos; depende de [`kairos-memory`](../2026-11-26-kairos-memory/spec.md)) |
@@ -355,3 +355,4 @@ Para **ejecutar** lo aprobado, genera el plan detallado con el agente **`planner
 |-------|--------|-------|
 | 2026-12-09 | Creación de la evaluación: 8 características, go condicionado (P-04 en T-04, cierre de las fases dependientes de kairos-memory, P-10). Coste de proceso medido: 1,94 €, 0,24 h IA, 14m (ventana `win-438dee4b…`) | evaluator |
 | 2026-12-10 | Revisión por la enmienda de la spec (E-01..E-10, P-11 resuelta, CA-26..CA-29) y por el avance real de kairos-memory (F1-F5 cerradas, P-04 cumplida, F6 en revisión, F7-F9 pendientes). IA con margen 46,3 h → 51,6 h; humanas 104,4 h → 116,4 h; coste de referencia ≈ 5.486 € → ≈ 6.118 €. Ambigüedades nuevas A-1..A-7. C-03 pasa al final y queda diferible. Upstream de Kwipu comprobado: sigue en `9fee13a`. El bloque `generacion:` pasa a medir esta revisión: 1,57 €, 0,18 h IA, 11m (ventana `win-bb5f3bf2…`) | evaluator |
+| 2026-12-10 | **Go del usuario** («go a memoria-adaptadores»), con las condiciones del veredicto: el plan y la implementación empiezan después de cerrar la Fase 6 de kairos-memory y su T-25; C-03 (hitos) espera a su F7. |
