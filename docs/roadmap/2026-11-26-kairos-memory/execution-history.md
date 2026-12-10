@@ -414,3 +414,107 @@ Resultado: 0 Critical, 0 Important y 3 Minor. **La fase cierra.** Los Minor van 
 | n1 | Minor | Las filas huérfanas del índice (una caída entre `outbox.completar` y el `DELETE`) no se limpian nunca. Con 256 o más más antiguas que el pendiente real, M8 deja de verlo, aunque lo avisa como parcial. Origen: B (`scratchpad/km/rev/f7/sonda_i4.py`) | T-13 | deuda aceptada (criterio de cierre del usuario, 2026-11-20); destino T-20 | `skills/knowledge-services/backends/_delivery.py:364-374,585` |
 | n2 | Minor | Nuevo modo de fallo «database is locked» (espera de 1 s) en `encolar` y en el `DELETE` posterior a `completar`: `drenar` aborta tras un éxito remoto y deja una huérfana. Solo pasa si otro proceso retiene el cerrojo más de 1 s. Origen: B (`f7/sonda_lock.py`) | T-12 | deuda aceptada; destino T-20 | `skills/knowledge-services/backends/_delivery.py:84,222,585,662-664` |
 | n3 | Minor | `encolar` pasa de 10,5 a 70 ms por alta en Windows (abre la conexión, crea el esquema y confirma en SQLite por cada alta): con 2000 altas, unos 2 minutos más. Hoy no hay llamante de producción. Origen: D (`f7/sonda_lock.py`) | T-12 | deuda aceptada; destino T-20 (altas por lote) | `skills/knowledge-services/backends/_delivery.py:77-98` |
+
+## Archivado 2026-12-11 — Revisión de dos lentes — intento 1: Fase 6 (T-14, T-15, T-16) — publicación documental, sin la tarea de mantenimiento del oráculo (T-14, T-15, T-16) (bytes sin cambios)
+
+SHA-256 del bloque: `b87e41e51f9ce93fa9576e0a0f0452c5b8d650514366771c322d1844c09441b3`.
+
+## Revisión de dos lentes — intento 1: Fase 6 (T-14, T-15, T-16) — publicación documental, sin la tarea de mantenimiento del oráculo (T-14, T-15, T-16)
+
+**Veredicto del plugin**: gaps (T-14, T-15, T-16)
+
+Lentes A+B y C+D (Opus, contexto fresco, dos agentes) sobre `9d235a0..2e27ba6` (12 ficheros de código). La Lente C la fuerza el orquestador. Implementó Codex.
+
+Lo que está bien:
+- **Lente A:** T-14 (CA-05, CA-28, CA-25, B2 y hash sobre el `content` enviado, igual que `store_documents.py:93-97`), T-15 (`document_status` fila a fila, M2, M3, CA-04) y el resto de T-16 (CA-09, CA-06, deuda m5 de la Fase 4 y el arnés) ✓. Los tres tests cambiados en GREEN no se debilitan. `knowledge-sync.py`, `outbox.py` y `_delivery.py` no cambian.
+- **Lente C:** la evidencia del curator se redacta; una entrada editada tras aprobar no se publica; el texto del servidor sale saneado; el arnés no muestra la clave; la revocación no alcanza otro origen ni otro proyecto.
+
+Resultado: 0 Critical, 8 Important y 3 Minor. T-14, T-15 y T-16 vuelven a `en-progreso` para el fix1.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| I1 | Important | Retirar una entrada de `approved/` no la revoca en Kairos: `plan` solo produce `publish`, `apply` rechaza lo demás y el test de CA-08 llama a `revoke()` directamente. Publicar, borrar el `.md` y volver a sincronizar da `sin_cambios`, y el documento sigue vivo. Origen: B (`scratchpad/km/rev/f6/test_sonda_f6.py`) | T-16 | corregido en fix1 (`31987c2` y `18333db`; verificado en el intento 2) | `skills/knowledge-services/backends/kairos.py:827-845` |
+| I2 | Important | Un sobre ya en cola se entrega aunque la entrada se haya retirado entretanto: el drenaje no vuelve a comprobar que sigue aprobada. Origen: B | T-15 | corregido en fix1 (`31987c2` y `18333db`; verificado en el intento 2) | `skills/knowledge-services/backends/kairos.py:858,910-924` |
+| I3 | Important | Sin estado local, `revoke` resuelve siempre la generación 1: con g1 en lápida y g2 vigente devuelve éxito sin revocar g2. Además revoca de forma directa, sin la cola `#revoke` del diseño, así que una respuesta incierta no se reintenta. Origen: B | T-16 | corregido en fix1 (`31987c2` y `18333db`; verificado en el intento 2) | `skills/knowledge-services/backends/kairos.py:1349-1384` |
+| I4 | Important | La redacción tapa el indicador `\|`/`>` de un bloque YAML y deja la clave en la línea siguiente: `password: \|` con la clave indentada debajo queda `password: [REDACTADO]` y la clave a la vista. Los dos oráculos (83a2374 y el HEAD del servidor) rechazan el texto sin redactar y aceptan el redactado, así que se publicaría el secreto (CWE-212). Origen: C (`scratchpad/km/rev/f8/c1b_yaml.py`) | T-14 | parcial en fix1 (`18333db`); lo que falta sigue en el intento 2 (G1 y G2) | `agent-kits/shared/redact.py:652` |
+| I5 | Important | El trabajo local de `verify` (índice, todos los recibos y redacción de la proyección) no mira el plazo, así que `/doctor` se pasa de su tope: 200 entradas tardan 10,9 s y 1000 tardan 58 s, frente a 5 s. Lo que más cuesta es leer los recibos, unos 32 ms por recibo. Origen: D | T-16 | corregido en fix1 (`31987c2` y `18333db`; verificado en el intento 2) | `skills/knowledge-services/backends/kairos.py:574,1261` |
+| I6 | Important | `--check` deja de servir con unas 200 entradas: el plazo de lectura de 5 s se agota en el trabajo local antes de pedir el manifiesto (`no_verificable` en 6,2 s). Origen: D | T-16 | parcial en fix1 (`18333db`); lo que falta sigue en el intento 2 (G1 y G2) | `skills/knowledge-services/backends/kairos.py:1254` |
+| I7 | Important | `rebuild` vuelve a publicar todo de forma incondicional (versión remota + 1) dentro de un único tope de 40 s: con 600 documentos se corta a los 331, el reintento vuelve a publicar los mismos (v2) y los demás y las revocaciones finales no llegan nunca. Origen: D | T-16 | corregido en fix1 (`31987c2` y `18333db`; verificado en el intento 2) | `skills/knowledge-services/backends/kairos.py:43,1324` |
+| I8 | Important | `rebuild` revoca cualquier documento `custom-agents:{proyecto}/…` que no esté en el clon local: si dos clones comparten `project_id`, uno deja en lápida, de forma irreversible, lo que el otro aprobó y aún no ha traído. Origen: C, fuera de lente; el orquestador lo sube a Important porque una lápida no se puede deshacer | T-16 | corregido en fix1 (`31987c2` y `18333db`; verificado en el intento 2) | `skills/knowledge-services/backends/kairos.py:1324-1340` |
+| m1 | Minor | La subtarea «RED: CA-05, CA-06, CA-28 y CA-19» de T-14 sigue sin marcar, aunque la línea `RED:` existe. Origen: A | T-14 | corregido en fix1 (`31987c2` y `18333db`; verificado en el intento 2) | `docs/roadmap/2026-11-26-kairos-memory/tasks.md` (T-14) |
+| m2 | Minor | Si la redacción alarga el contenido por encima de 200.000 caracteres, la entrada falla de forma permanente con «campos del documento fuera del contrato», sin nombrar la causa (192 KB con `token=abc` en cada línea). Origen: C, fuera de lente | T-14 | corregido en fix1 (`31987c2` y `18333db`; verificado en el intento 2) | `skills/knowledge-services/backends/kairos.py:637-643` |
+| m3 | Minor | `verify` informa «Versión documental distinta» y recomienda `--rebuild` cuando la versión siguiente solo está en la cola. Origen: B, fuera de lente | T-16 | corregido en fix1 (`31987c2` y `18333db`; verificado en el intento 2) | `skills/knowledge-services/backends/kairos.py` (`verify`) |
+
+
+## Archivado 2026-12-11 — Revisión de dos lentes — intento 2: Fase 6 (T-14, T-15, T-16) — publicación documental, fix1 (T-14, T-15, T-16) (bytes sin cambios)
+
+SHA-256 del bloque: `e1f018446575e3da8af0dcf15803bf95fecfe2e084e52318a9a324cc1d6e3ed5`.
+
+## Revisión de dos lentes — intento 2: Fase 6 (T-14, T-15, T-16) — publicación documental, fix1 (T-14, T-15, T-16)
+
+**Veredicto del plugin**: gaps (T-14, T-16)
+
+Lentes: A+B+C+D (Opus, contexto fresco, en un solo agente) sobre el fix1 (`f2c21f2..18333db`, de Codex), con la tabla del intento 1 traspasada.
+
+Corregidos y verificados con las sondas:
+- **I1-I3:** se revoca por la cola, una entrada retirada no se publica aunque su sobre siga en cola, y se da con la generación vigente.
+- **I5:** el plazo de `/doctor` se cumple (2,04 s, `incompleto` declarado).
+- **I7:** `rebuild` incremental, con 600 documentos en dos pasadas y la versión 1.
+- **I8:** sin lápidas ajenas.
+- **m1-m3.**
+
+La revocación automática no retira nada ajeno: la marca `.publication` solo la escriben `enviar` y `rebuild` con su propio envío. El `checkpoint` de `knowledge-local.py` es compatible hacia atrás. No se ha relajado ninguna puerta.
+
+Resultado: 0 Critical, 3 Important y 0 Minor. T-14 y T-16 vuelven a `en-progreso` para el fix2.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| G1 | Important | El prefijo de línea del bloque YAML admite una sola forma (`[ ]*(?:-[ \t]+)?`). Con `- - password: \|`, con clave compleja (`? password` y después `: \|`) o en una cita markdown (`> password: \|`, `> - password: \|`), los dos oráculos detectan el texto crudo y aceptan el redactado con la clave a la vista. Es la misma clase que I4 (CWE-212). Origen: C (`scratchpad/km/rev/f9/yaml2.py`, `yaml3.py`) | T-14 | parcial en fix2, sigue como G5 del intento 3 (fix2 de T-14: prefijo genérico de cualquier combinación de indentación, `- `, `? ` y `> `, o `: ` tras una clave compleja) | `agent-kits/shared/redact.py:493` |
+| G2 | Important | `--check` sigue sin servir con 200 entradas: ahora es honesto (`incompleto`), pero la caché de recibos (`lru_cache`) solo vive en el proceso, así que cada ejecución arranca en frío y nunca avanza (índice 2,34 s y proyección 2,64 s de 5 s). Origen: D | T-16 | invalidación corregida en fix2; el plazo sigue como G6 del intento 3 (fix2 de T-16: caché persistente de recibos y de proyección por ruta, mtime y tamaño, o un índice por identidad, para que `--check` termine con 1000 entradas en su plazo tras la primera pasada) | `skills/knowledge-services/backends/kairos.py:583,1446-1450` |
+| G3 | Important | Un documento vigente sin marca `.publication` (publicado antes del fix1 o con la cola local perdida) no se revoca nunca. `--check` remite a `--rebuild`, pero `rebuild` ya no revoca sin atribución (I8) y no hay otra vía: el bucle no termina y el documento retirado se sigue sirviendo. Origen: B (`f9/test_hist.py`) | T-16 | corregido en fix2 (verificado en el intento 3: adopción explícita por identidad, con una lista en la configuración que nombra `--check` en su remedio, y sin revocar nada sin ese gesto) | `skills/knowledge-services/backends/kairos.py:766-777,1510,1572` |
+
+| G4 | Important | Primera ejecución real (kairos, m-047, pila aislada `kairos-acc-a` sobre 4417ef8): `kairos-it --fase lectura` termina en «FALLO lectura: Lectura parcial: capa semántica degradada». En un proyecto vacío, la capa semántica de Kairos responde `off` con `reason: no_vectors` y `degraded`. El adaptador lo traduce en un motivo de lectura parcial y el arnés lo da por fallo con cero aciertos, aunque su propio comentario admite cero resultados en un proyecto nuevo. Además, el arnés no muestra `degraded.reason`, que distingue lo temporal (`no_vectors`) de un fallo del proveedor. Origen: integración real | T-16 | corregido en fix2 (verificado en el intento 3 y en la integración real m-048: el adaptador expone `degraded.reason` contra la lista cerrada de Kairos 4417ef8 (kairos, 2026-12-10): con la capa `off` no hay fallo (`embeddings_disabled`, `no_vectors`); con la capa `unavailable` sí lo hay (`timeout`, `provider_error`, `store_error`); cualquier otro valor se trata como `otro`, sin copiar texto libre del servidor. El arnés lo imprime y acepta `off` con cero aciertos) | `tests/integration/kairos-it.py:113-116`, `skills/knowledge-services/backends/kairos.py:539-542` |
+Nota sin grado (fuera de lente): `rebuild` ya no restablece metadatos cuando `content` coincide. Encaja con «solo lo que difiere», y se documenta en la tarea de documentación de la Fase 8.
+
+
+## Archivado 2026-12-11 — Revisión de dos lentes — intento 3: Fase 6 (T-14, T-15, T-16) — publicación documental, fix2 (T-14, T-15, T-16) (bytes sin cambios)
+
+SHA-256 del bloque: `c0dd371fa8c25d604ba7483a4cfcd29648d67a6bae3cb947c6846edea53d7095`.
+
+## Revisión de dos lentes — intento 3: Fase 6 (T-14, T-15, T-16) — publicación documental, fix2 (T-14, T-15, T-16)
+
+**Veredicto del plugin**: gaps (T-14, T-16)
+
+Lentes: A+B+C+D (Opus, contexto fresco, en un solo agente) sobre el fix2 (`5c357e1..fcc6255`: RED c0bc5fa, extensión 7402944 y GREEN fcc6255, de Codex), con la tabla del intento 2 traspasada. Último intento permitido.
+
+Corregidos y verificados:
+- **G3:** nada se revoca sin el UUID en `revocar_sin_atribucion`; `validar_config` exige UUID canónicos y el remedio de `--check` nombra la lista (`kairos.py:1069-1083`).
+- **G4:** lista cerrada de `degraded.reason` (`kairos.py:555`). Integración real: kairos ejecutó `kairos-it --fase lectura` con el HEAD 7d20963 en la pila aislada `kairos-acc-a` sobre 4417ef8 → «kairos-it: OK 5 comprobaciones», con «capa semántica desactivada (no_vectors)» (tablero, m-048).
+- **G2, invalidación y caché:** ruta, mtime, tamaño y aprobado invalidan; escritura atómica 0600 con cerrojo y tope de 12 MiB; solo la lee `--check`. `/doctor` con 20 documentos grandes da `incompleto` en 2,14 s: aceptable, misma clase que el I5 aceptado.
+- `local-read.py`: las opciones nuevas son opt-in; los demás llamantes no cambian. El flake de `test_ca04_sync_reencola_transitorios_sin_agotar_intentos` no lo introduce el fix2 (plazos con `monotonic` real desde antes).
+
+Resultado: 0 Critical, 2 Important y 2 Minor. Tercer intento agotado: la decisión (seguir con un ciclo nuevo, replanificar o aceptar como deuda) es del usuario.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| G5 | Important | El prefijo del bloque YAML sigue siendo una lista blanca (`[ \t]*(?:[-?>][ \t]+)*`). Con `>> password: \|` (cita anidada de CommonMark), `>password: \|`, `* `, `+ `, `1. `, `- &a password: \|`, `!!str password: \|`, `? password : \|`, la clave compleja con línea en blanco y la continuación perezosa de cita, K queda a la vista y los dos oráculos aceptan el redactado (CWE-212). Origen: C (`scratchpad/km/rev/f10/yaml4.py`, 33 variantes, y `yaml5.py`) | T-14 | corregido en fix3 (verificado en el intento 4): usar el mismo ancla que `privacy.py` (`_yaml_secret_block`: `nombre:` seguido de indicador de bloque, sangría por los espacios iniciales), no ampliar la lista caso a caso | `agent-kits/shared/redact.py:492-497` |
+| G6 | Important | La segunda pasada de `--check` con 1000 aprobados no termina de forma fiable en 5 s: en serie falla a 5,28 s y 5,48 s y pasa una vez (el ledger declaraba 3,245 s). El índice relee los 1000 aprobados en cada pasada. Origen: D | T-16 | corregido en fix3 (verificado en el intento 4): índice de aprobados persistente por ruta, mtime y tamaño, como la caché de recibos, para dejar margen amplio | `skills/knowledge-services/backends/kairos.py:1767-1780` |
+| m1 | Minor | En Windows la firma del recibo en caché no lleva identidad y `st_ctime` es la creación: un recibo reescrito con el mismo tamaño y el mtime restaurado devuelve el par viejo en `--check` (solo informe; la publicación relee sin caché). Origen: B | T-16 | corregido en fix3 (verificado en el intento 4) | `skills/knowledge-services/backends/kairos.py:617-623` |
+| m2 | Minor | Un `ValueError` en la adopción (índice con error, o documento cambiado entre el manifiesto y `document_status`) corta `apply` antes de las retiradas ordinarias y del drenaje. Origen: B | T-16 | corregido en fix3 (verificado en el intento 4) | `skills/knowledge-services/backends/kairos.py:1206-1213` |
+
+
+## Archivado 2026-12-11 — Revisión de dos lentes — intento 5: Fase 6 (T-14, T-15, T-16) — publicación documental, fix4 (T-14, T-15, T-16) (bytes sin cambios)
+
+SHA-256 del bloque: `a743b510b9dd37f1803e41f4b1272c49746cd6fd0d7c0fd25d6543e7de24cb10`.
+
+## Revisión de dos lentes — intento 5: Fase 6 (T-14, T-15, T-16) — publicación documental, fix4 (T-14, T-15, T-16)
+
+**Veredicto del plugin**: gaps (T-14)
+
+Lentes: A+B+C+D (Opus) sobre el fix4 (`d27df6f..18d1b39`). Corregidos: **H1** dentro de LF/CRLF (`f11/cr.py` 8/8 sin fuga; U+2028/U+0085/VT no son fin de línea para el oráculo), **H2** (aviso al tope) y **H3** (SHA-256 sin sello). Pero el fix4 introduce una regresión en documentos solo-CR y LF-CR (fuzz `f11/fz1.py`: 0 gaps en d27df6f, 845 de 30.000 en HEAD): los tests fijos no la cazaban. Fuera de lente, ya en T-27: `password: |` seguido de U+000C.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| J1 | Important | Regresión del fix4: `_LINEA_YAML_RE` solo corta en LF (con CR opcional delante), así que un documento con fin de línea solo CR, o LF-CR, se lee como una sola línea; la cabecera de bloque deja de serlo y K queda a la vista. Fuzz `scratchpad/km/rev/f11/fz1.py`: 845 gaps de 30.000 en HEAD y 0 en d27df6f (CWE-212). Origen: C | T-14 | pendiente (fix5 de T-14: fuzz diferencial contra el oráculo 4417ef8 dentro de la suite, con fines de línea CR, LF, CRLF y LF-CR, más casos fijos) | `agent-kits/shared/redact.py:516,686,727` |
+| J2 | Minor | La expulsión de la caché conserva lo más viejo y nadie poda las entradas de aprobados o recibos ya borrados: las nuevas se expulsan en cada ejecución. Origen: B (`f12/h2.py`) | T-16 | pendiente (fix5 de T-16: podar lo que ya no existe y conservar lo más reciente) | `skills/knowledge-services/backends/kairos.py:737-747` |
+
