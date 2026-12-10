@@ -1045,7 +1045,7 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 - **Descripción**: `plan`/`apply` de `kairos.py` construyen cada documento de `approved/` enrutado: `content` redactado (T-02) antes del hash, `source.sha256`, `document_id` = UUIDv5(`project_id`, ID local, generación), `source.uri` = `custom-agents:<project_id>/<id_local>#g<n>`, `title`, `tags` como lista, versión secuencial y `validation` con la evidencia del recibo del curator (`curator:operation:<operation_id>` + `fuentes` + nivel). Sin recibo válido, la entrada se queda en local con aviso y remedio. Tope de 262.144 bytes antes de encolar.
 - **Changelog**: Solo se publica lo aprobado por el curator, con su evidencia y una identidad estable que se puede reconstruir.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 9,6h · real —
 - **Tiempo IA (ejec.)**: est. 4,2h · real 0,21h
 - **Supervisión**: est. 1,05h (≈25 % IA) · real —
@@ -1723,10 +1723,16 @@ Lentes: A+B+C+D (Opus, contexto fresco) sobre el fix3 (`c55cfe9..22f25ab`: RED 9
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| 1 | Important | un CR suelto dentro del cuerpo de un bloque YAML lo corta en local y el oraculo no (fin de linea CR?LF): K queda a la vista y el servidor lo aceptaria (CWE-212; previo al fix3; sonda rev/f11/cr.py) (C) | T-14 | pendiente: fix4 de T-14: el fin de linea del bloque es el del oraculo; fuzz con CR, LF y CRLF mezclados | agent-kits/shared/redact.py:516,726-748 |
+| 1 | Important | un CR suelto dentro del cuerpo de un bloque YAML lo corta en local y el oraculo no (fin de linea CR?LF): K queda a la vista y el servidor lo aceptaria (CWE-212; previo al fix3; sonda rev/f11/cr.py) (C) | T-14 | corregido en fix4 dentro de LF/CRLF (verificado en el intento 5; la regresión solo-CR sigue en el intento 5): el fin de linea del bloque es el del oraculo; fuzz con CR, LF y CRLF mezclados | agent-kits/shared/redact.py:516,726-748 |
 | 2 | Minor | si la cache pasa de 12 MiB se descarta entera la seccion aprobados sin aviso y --check vuelve a releer los 1000 (B) | T-16 | pendiente: fix4 de T-16: tope por seccion o expulsion parcial, con aviso | skills/knowledge-services/backends/kairos.py:762-764 |
 | 3 | Minor | en Windows sin sello de cambio (FAT, exFAT, SMB) la firma del aprobado es solo tamano y mtime, sin caida a SHA-256 como el recibo (B) | T-16 | pendiente: fix4 de T-16: caida a SHA-256 de los bytes sin sello | skills/knowledge-services/backends/kairos.py:1736-1739 |
 
 Selección (`review-lens-select`, `c55cfe9..22f25ab`): C marcada · D marcada.
 Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-14 con hallazgos, T-15 limpia, T-16 limpia.
 <!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 5: Fase 6 (T-14, T-15, T-16) — publicación documental, fix4 (T-14, T-15, T-16)
+
+**Veredicto del plugin**: gaps (T-14)
+
+Lentes: A+B+C+D (Opus) sobre el fix4 (`d27df6f..18d1b39`). Corregidos: **H1** dentro de LF/CRLF (`f11/cr.py` 8/8 sin fuga; U+2028/U+0085/VT no son fin de línea para el oráculo), **H2** (aviso al tope) y **H3** (SHA-256 sin sello). Pero el fix4 introduce una regresión en documentos solo-CR y LF-CR (fuzz `f11/fz1.py`: 0 gaps en d27df6f, 845 de 30.000 en HEAD): los tests fijos no la cazaban. Fuera de lente, ya en T-27: `password: |` seguido de U+000C.
