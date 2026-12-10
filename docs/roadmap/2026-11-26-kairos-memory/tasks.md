@@ -1307,3 +1307,7 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
 - 2026-12-10 · «Revisión de dos lentes — intento 2: Fase 3 (T-26, T-06, T-07, T-08, T-09) — adaptador kairos: salud y lectura, fix1 (T-26, T-06, T-07, T-08, T-09)» → [execution-history.md](execution-history.md) · SHA-256 `43b0346f9170bfeb4c8c56dc4bd5390f8e25816129e4f1a014b283441e56c96c` · veredicto final: T-06 aprobado (intento 2), T-07 aprobado (intento 2), T-08 aprobado (intento 2), T-09 aprobado (intento 2), T-26 aprobado (intento 2)
 
 
+
+## Revisión de dos lentes — intento 1: Fase 4 (T-10, T-11) — /setup y /doctor (T-10, T-11)
+
+Pendiente de revisión; sin veredicto.
