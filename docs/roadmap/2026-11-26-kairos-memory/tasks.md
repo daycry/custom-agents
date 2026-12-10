@@ -850,15 +850,15 @@ RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` f
 
 ## Fase 5 — Motor de entrega reutilizable
 
-**Estado**: borrador · **Estimado**: 5,04h IA (4,2h base: implementación 1,6 · revisión 3 intentos 1,0 · corrección 1,6) · **Real**: — · **Coste est.**: 479 € · **Tokens est.**: 3,61M · **Lentes**: A + B + **C** (estado durable)
+**Estado**: en-progreso · **Estimado**: 5,04h IA (4,2h base: implementación 1,6 · revisión 3 intentos 1,0 · corrección 1,6) · **Real**: — · **Coste est.**: 479 € · **Tokens est.**: 3,61M · **Lentes**: A + B + **C** (estado durable)
 
 ### T-12 — `_delivery.py`: colas por identidad sobre `outbox.py` y conciliación remota primero
 
 - **Descripción**: motor genérico en `skills/knowledge-services/backends/_delivery.py`: `encolar(cola, clave, cuerpo)` idempotente con cuerpo inmutable y `drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos)` que reclama solo la menor versión pendiente de cada grupo, llama primero `estado_remoto` y aplica las transiciones del diseño con el resultado tipado (`completo`, `pendiente`, `ausente`, `terminal`, `transitorio`, `permanente`, `configuracion`, `incierto`). Reglas M1, M2, M4 y M6; nunca llama `reencolar_o_dead_letter`. Un segundo consumidor falso **sin MCP** prueba la reutilización.
 - **Changelog**: Nuevo motor de entrega reutilizable que concilia con el servidor antes de reenviar y nunca descarta una entrega incierta.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,0h · real —
-- **Tiempo IA (ejec.)**: est. 3,36h · real —
+- **Tiempo IA (ejec.)**: est. 3,36h · real 0,10h (GREEN)
 - **Supervisión**: est. 0,84h (≈25 % IA) · real —
 - **Previsión IA**: 2,22M in / 193k out tok · 19 €
 - **Dependencias**: T-02
@@ -870,26 +870,34 @@ RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` f
   - `python -m pytest -q agent-kits/shared/test_outbox.py tests/test_outbox_red_line_and_published_figures.py skills/knowledge-services/scripts/test_knowledge_sync_replay.py` → verde · `git diff --stat master -- agent-kits/shared/outbox.py skills/knowledge-services/scripts/knowledge-sync.py` → vacío
 
 **Criterios de aceptación**
-- [ ] El cargador nunca toma `_delivery.py` como adaptador (`_TIPO_VALIDO_RE` no admite `_`); test explícito.
-- [ ] M1: por grupo solo se reclama la menor versión; una edición local se encola como `v+1` sin tocar el cuerpo de `v`.
-- [ ] M2: un conflicto en respuesta a `enviar` vuelve a llamar `estado_remoto` antes de clasificar.
-- [ ] M4: tras `incierto`, ≥ 60 s antes de conciliar; un `ausente` en ese plazo cuenta como `incierto`; como mucho dos reenvíos por drenaje.
-- [ ] M6 (ampliada por la validación kairos 2026-12-09, A4): un 429 o `retry_after`, al enviar **o** al consultar el estado, para **todo** el drenaje de esa credencial (tasa y cuota son por clave); un `transitorio` al consultar también; `ceder_paso` con el plazo, sin tocar intentos ni ir a dead-letter.
-- [ ] Riesgo 1 del diseño: purgar `done/` y reencolar la misma identidad con otra redacción no reenvía (el remoto dice `completo`).
-- [ ] El motor no importa `mcp-client.py` ni lee un mensaje de error (test de importaciones).
-- [ ] R-ADAPT: `_delivery.py` no nombra a Kairos ni sus herramientas (añadido a `test_nucleo_sin_backend_concreto.py`); el consumidor falso de los tests no usa MCP.
-- [ ] (validación kairos 2026-12-09, A4) `quota_exceeded` bloquea solo las escrituras de esa credencial hasta su plazo; las lecturas (T-07) siguen. El tope del drenaje cuenta llamadas (`max_llamadas`, ≈ 3 por registro: estado, envío y conciliación), no solo registros, para no agotar el cubo de la clave de escritura.
-- [ ] (validación kairos 2026-12-09, A13) M4 se documenta (docstring y `design.md`) como espera de cortesía: la corrección de la entrega incierta descansa en que reenviar el mismo cuerpo es idempotente (documentos y eventos), no en los 60 s, porque `KAIROS_API_TIMEOUT` llega a 600 s. Un test con la espera a 0 comprueba que el reenvío idéntico no duplica ni da conflicto en el falso.
+- [x] El cargador nunca toma `_delivery.py` como adaptador (`_TIPO_VALIDO_RE` no admite `_`); test explícito.
+- [x] M1: por grupo solo se reclama la menor versión; una edición local se encola como `v+1` sin tocar el cuerpo de `v`.
+- [x] M2: un conflicto en respuesta a `enviar` vuelve a llamar `estado_remoto` antes de clasificar.
+- [x] M4: tras `incierto`, ≥ 60 s antes de conciliar; un `ausente` en ese plazo cuenta como `incierto`; como mucho dos reenvíos por drenaje.
+- [x] M6 (ampliada por la validación kairos 2026-12-09, A4): un 429 o `retry_after`, al enviar **o** al consultar el estado, para **todo** el drenaje de esa credencial (tasa y cuota son por clave); un `transitorio` al consultar también; `ceder_paso` con el plazo, sin tocar intentos ni ir a dead-letter.
+- [x] Riesgo 1 del diseño: purgar `done/` y reencolar la misma identidad con otra redacción no reenvía (el remoto dice `completo`).
+- [x] El motor no importa `mcp-client.py` ni lee un mensaje de error (test de importaciones).
+- [x] R-ADAPT: `_delivery.py` no nombra a Kairos ni sus herramientas (añadido a `test_nucleo_sin_backend_concreto.py`); el consumidor falso de los tests no usa MCP.
+- [x] (validación kairos 2026-12-09, A4) `quota_exceeded` bloquea solo las escrituras de esa credencial hasta su plazo; las lecturas (T-07) siguen. El tope del drenaje cuenta llamadas (`max_llamadas`, ≈ 3 por registro: estado, envío y conciliación), no solo registros, para no agotar el cubo de la clave de escritura.
+- [x] (validación kairos 2026-12-09, A13) M4 se documenta (docstring y `design.md`) como espera de cortesía: la corrección de la entrega incierta descansa en que reenviar el mismo cuerpo es idempotente (documentos y eventos), no en los 60 s, porque `KAIROS_API_TIMEOUT` llega a 600 s. Un test con la espera a 0 comprueba que el reenvío idéntico no duplica ni da conflicto en el falso.
 
 **Subtareas**
-- [ ] RED: tabla de transiciones con el consumidor falso y reloj inyectado
-- [ ] GREEN: `encolar` y `drenar` sobre `escribir`, `ceder_paso`, `completar` y `dead_letter`
-- [ ] Topes de drenaje por número y tiempo
+- [x] RED: tabla de transiciones con el consumidor falso y reloj inyectado
+- [x] GREEN: `encolar` y `drenar` sobre `escribir`, `ceder_paso`, `completar` y `dead_letter`
+- [x] Topes de drenaje por número y tiempo
 
 **Notas**: primitivas en `agent-kits/shared/outbox.py:476` (`escribir`), `:683` (`ceder_paso`), `:636` (`dead_letter`), `:1016` (`completar`). `BACKOFF_MAX_S = 3600` (`outbox.py:219`): un plazo mayor se aplaza por tramos (diseño). Familia de defectos de LES-016: colas durables; presupuestada la corrección como la partida mayor de la fase.
 
 
 RED: `skills/knowledge-services/scripts/test_delivery.py::test_tabla_de_transiciones[completo]` falló con AssertionError (ninguna llamada a estado_remoto en lugar de la conciliación esperada). Pytest: 27 failed, 12 passed in 1.64s · 2026-12-10.
+
+**Evidencia GREEN (2026-12-10)**
+
+- `test_delivery.py` devolvió `32 passed in 6.17s`. Los topes cuentan registros reclamados y llamadas, y comprueban el plazo antes de consultar, enviar o reconciliar. Si se agota el presupuesto después de un conflicto, se conserva la conciliación pendiente para el próximo drenaje.
+- `test_outbox.py`, `test_outbox_red_line_and_published_figures.py` y `test_knowledge_sync_replay.py` devolvieron `75 passed, 2 skipped in 9.32s`. Windows omitió una prueba de enlaces simbólicos y otra de permisos POSIX. El `git diff --stat master` de `outbox.py` y `knowledge-sync.py` salió vacío.
+- `test_backends_init.py`, `test_nucleo_sin_backend_concreto.py` y `test_retired_backends_absent.py` devolvieron `23 passed in 3.36s`. `test_hook_network_egress.py` devolvió `91 passed in 47.85s`. Las pruebas de conservación de prosa y tamaño devolvieron `78 passed in 9.12s`.
+- `export-interop.py --check` confirmó 84 ficheros al día. `lint_plugin.py` devolvió 0 errores y los 16 avisos previos. `evals/check.py` devolvió 228 casos y 0 errores. `scope-check.py --base HEAD` devolvió 0 archivos fuera de alcance. Con base `1436aaa` siguen los 33 archivos y cuatro criterios de commits anteriores (exit 1).
+- `usage-meter` registró 0,10 h de IA y 7 min de reloj para GREEN, con cobertura completa y atribución por sesión (`win-478d48f836b54226a57cb33037ae89d7`).
 
 ### T-13 — Contexto de acceso, credencial rechazada y configuración retenida
 

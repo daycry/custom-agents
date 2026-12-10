@@ -394,6 +394,60 @@ def test_a4_tope_por_defecto_no_supera_la_rafaga(motor, outbox, tmp_path, reloj)
     assert outbox.estado(str(tmp_path))["outbox"] > 0
 
 
+def test_tope_de_llamadas_aplaza_la_reconciliacion_de_un_conflicto(motor, outbox, tmp_path, reloj):
+    cuerpo = registro()
+    clave = identidad(cuerpo)
+    sembrar(outbox, tmp_path, cuerpo, reloj)
+    falso = ConsumidorFalso()
+    falso.programar("estado", clave, AUSENTE, AUSENTE)
+    falso.programar("enviar", clave, CONFLICTO)
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5, max_llamadas=2)
+
+    assert [metodo for metodo, _, _ in falso.llamadas] == ["estado", "enviar"]
+    assert outbox.estado(str(tmp_path))["outbox"] == 1
+    assert outbox.estado(str(tmp_path))["processing"] == 0
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
+
+    assert [metodo for metodo, _, _ in falso.llamadas] == ["estado", "enviar", "estado"]
+    assert outbox.estado(str(tmp_path))["dead-letter"] == 1
+
+
+def test_tope_de_registros_cuenta_los_sobres_reclamados(motor, outbox, tmp_path, reloj):
+    v1, v2 = registro(), registro(orden=2)
+    for cuerpo in (v1, v2):
+        sembrar(outbox, tmp_path, cuerpo, reloj)
+    falso = ConsumidorFalso()
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=1, max_segundos=5)
+
+    assert [(metodo, clave) for metodo, clave, _ in falso.llamadas] == [
+        ("estado", identidad(v1)), ("enviar", identidad(v1)),
+    ]
+    assert outbox.estado(str(tmp_path))["outbox"] == 1
+    assert outbox.estado(str(tmp_path))["processing"] == 0
+
+
+def test_tope_de_tiempo_se_comprueba_entre_llamadas(motor, outbox, tmp_path, reloj, monkeypatch):
+    cuerpo = registro()
+    sembrar(outbox, tmp_path, cuerpo, reloj)
+    falso = ConsumidorFalso()
+    estado_remoto = falso.estado_remoto
+
+    def consulta_lenta(registro, cfg):
+        respuesta = estado_remoto(registro, cfg)
+        reloj.avanzar(5)
+        return respuesta
+
+    monkeypatch.setattr(falso, "estado_remoto", consulta_lenta)
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
+
+    assert [metodo for metodo, _, _ in falso.llamadas] == ["estado"]
+    assert outbox.estado(str(tmp_path))["outbox"] == 1
+    assert outbox.estado(str(tmp_path))["processing"] == 0
+
+
 def test_purga_done_y_reencolado_con_otra_redaccion_concilia_sin_enviar(
     motor, outbox, tmp_path, reloj
 ):

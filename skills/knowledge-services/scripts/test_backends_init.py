@@ -31,7 +31,10 @@ def test_adaptador_de_prueba_carga_por_directorios_extra():
 def test_backends_solo_incluye_el_cargador_y_los_adaptadores_aprobados(monkeypatch):
     """La spec incluye Kairos y el tipo de prueba se carga solo desde fixtures."""
     ficheros = sorted(n for n in os.listdir(BACKENDS_DIR) if n.endswith(".py"))
-    assert ficheros == ["__init__.py", "kairos.py"]
+    adaptadores = [nombre for nombre in ficheros if not nombre.startswith("_")]
+    privados = [nombre for nombre in ficheros if nombre.startswith("_")]
+    assert adaptadores == ["kairos.py"]
+    assert privados == ["__init__.py", "_delivery.py"]
 
     intentos = []
 
@@ -51,6 +54,18 @@ def test_backends_solo_incluye_el_cargador_y_los_adaptadores_aprobados(monkeypat
 
     with pytest.raises(binit.AdaptadorNoDisponible, match="no se encontró"):
         binit.cargar_adaptador("adaptador-prueba", directorios=[BACKENDS_DIR])
+
+
+def test_el_cargador_rechaza_cada_modulo_privado_antes_de_buscarlo(monkeypatch):
+    def no_buscar(*args):
+        pytest.fail("El cargador buscó un módulo privado")
+
+    monkeypatch.setattr(binit, "_localizar", no_buscar)
+    privados = sorted(n for n in os.listdir(BACKENDS_DIR) if n.startswith("_") and n.endswith(".py"))
+    assert privados
+    for nombre in privados:
+        with pytest.raises(binit.AdaptadorNoDisponible, match="no cumple la forma"):
+            binit.cargar_adaptador(nombre[:-3], directorios=[BACKENDS_DIR])
 
 
 def test_tipo_con_escape_de_ruta_es_rechazado_sin_tocar_disco():
