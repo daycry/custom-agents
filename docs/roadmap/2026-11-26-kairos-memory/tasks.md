@@ -1419,7 +1419,7 @@ RED: `python -m pytest -q agent-kits/shared/test_schema_subset.py` falló con As
 
 - **Descripción**: `ledger-write.py` añade una línea por transición de tarea a `docs/roadmap/<carpeta>/.ledger-write/hitos.jsonl` (carpeta ya ignorada por git), bajo el mismo cerrojo con el que escribe el ledger; cubre también `usage-meter close`. Si la escritura del registro falla, avisa con `ledger:` y nunca bloquea la transición.
 - **Changelog**: Cada cambio de estado del ledger deja un registro local de hitos que permite contar reaperturas sin tocar `tasks.md`.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 4,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -1443,6 +1443,9 @@ RED: `python -m pytest -q agent-kits/shared/test_schema_subset.py` falló con As
 - [ ] GREEN: escritura append-only junto a `_emit`
 
 **Notas**: patrón en `agent-kits/shared/ledger-write.py:548` (`_emit`) y `:579` (carpeta `.ledger-write` con su `.gitignore`). Contrato compartido: arista E66 (piezas que describen: `agent-kits/dev-cycle/references/phase6-close.md`, `docs/CONVENTIONS.md` regla 7 y EN, `agent-kits/shared/README.md`); si el cambio no altera E66, basta con `agent-kits/shared/README.md`.
+
+
+RED: `agent-kits/shared/test_ledger_write_hitos.py` falló con AssertionError: «no se creó .ledger-write/hitos.jsonl» (ocurrencias, concurrencia, usage-meter close y JSONL); stderr vacío al fallar la escritura. Pytest: 5 failed, 1 passed in 10.14s (exit 1). git check-ignore pasó · 2026-12-10.
 
 ### T-19 — Episodios: resumen de sesión e hitos como eventos validados
 
