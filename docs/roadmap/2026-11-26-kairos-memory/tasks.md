@@ -1228,3 +1228,7 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
 - 2026-12-10 · «Revisión de dos lentes — intento 1: Fase 2 (T-03, T-04, T-05) — cliente MCP genérico y servidor falso (T-03, T-04, T-05)» → [execution-history.md](execution-history.md) · SHA-256 `9acf1645a98a22ccfaab80884877df07547b1c211ff6cdb21fbdf605a0d83e8e`
 - 2026-12-10 · «Revisión de dos lentes — intento 2: Fase 2 (T-03, T-04, T-05) — cliente MCP genérico y servidor falso, fix1 (T-03, T-04, T-05)» → [execution-history.md](execution-history.md) · SHA-256 `5e31c208c3049b2f6a4c140e950a0e8131e4564bf5e80ed94602b71d29a62d17` · veredicto final: T-03 aprobado (intento 2), T-04 aprobado (intento 2), T-05 aprobado (intento 2)
 
+
+## Revisión de dos lentes — intento 1: Fase 3 (T-26, T-06, T-07, T-08, T-09) — adaptador kairos: salud y lectura (T-26, T-06, T-07, T-08, T-09)
+
+Pendiente de revisión; sin veredicto.
