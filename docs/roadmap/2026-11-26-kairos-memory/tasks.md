@@ -1049,7 +1049,7 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 - [x] (validación kairos 2026-12-09, B2) Antes de encolar se redacta el **documento entero** con `redactar_estructura_para` (`title`, `tags`, `category`, `source.uri`/`label`, `validation.evidence` y nombres de clave), porque `publish_document` rechaza sin redactar lo que `has_sensitive` encuentra en cualquiera de ellos (`store_documents.py:79-86`). El hash sigue siendo el del `content` redactado. Test: una evidencia con un token en una URL se publica redactada y el oráculo de T-01 no detecta nada en el documento serializado.
 
 **Subtareas**
-- [ ] RED: CA-05, CA-06, CA-28 y CA-19 de documentos
+- [x] RED: CA-05, CA-06, CA-28 y CA-19 de documentos
 - [x] GREEN: lectura de recibos de `docs/knowledge/candidates/.curation/receipts/`
 - [x] GREEN: construcción, redacción, hash y encolado con el motor
 
@@ -1071,6 +1071,9 @@ RED del ajuste de fixtures · 2026-12-10. Con ambos módulos de test, `-n 2 -k p
 - Ajuste de fixtures. `python -m pytest -q -n 2 skills/knowledge-services/scripts/ tests/test_sync_write_gate.py tests/test_hook_network_egress.py agent-kits/shared/test_redact_para.py` → `1050 passed, 1 skipped in 256.46s` (exit 0).
 - `python -m pytest -q agent-kits/shared/test_redact_para.py` → `581 passed in 97.35s` (exit 0). La repetición de la verificación declarada de T-14 dio `20 passed in 6.71s` y `71 passed in 23.04s`, ambas con exit 0.
 - `usage-meter` (Codex) registró 0,04 h IA y 8 min de reloj con cobertura completa y atribución por sesión para el ajuste (`win-4315c5adcc2547838b5bf4981af88fd3`).
+
+
+RED: `agent-kits/shared/test_redact_para.py::test_fix1_fase6_redacta_todo_el_bloque_yaml + test_coste_lineal_en_entradas_adversarias[yaml-*]; skills/knowledge-services/scripts/test_kairos_documento.py::test_fix1_fase6_identifica_el_tope_del_contenido_redactado` falló con fix1, 10 AssertionError (exit 1, 10 failed in 8.86s): I4, se conservan los valores indentados en siete variantes YAML y dos casos con control de coste lineal. m2, el fallo permanente dice campos del documento fuera del contrato · 2026-12-10.
 
 ### T-15 — Envío y estado remoto documental: tabla de `document_status`, M2, M3 y entrega incierta
 
@@ -1122,6 +1125,9 @@ RED: adicional CA-04 (escritura), `python -m pytest -q skills/knowledge-services
 - `usage-meter` (Codex) dejó T-15 en `en-revision` y persistió 0,16 h IA, 8 min de reloj, 96.459 tokens de entrada, 16.515 de salida y 4.240.128 de lectura de caché, con cobertura completa y atribución por sesión (`win-3017816084144da383ceda228f5b3fab`).
 - `usage-meter` (Codex) persistió 0,09 h IA adicionales para CA-04, 7 min de reloj, 51.323 tokens de entrada, 10.289 de salida y 3.235.840 de lectura de caché, con cobertura completa y atribución por sesión (`win-c2fd3049c230420c8a2b4dc292a693fe`).
 
+
+RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_fix1_fase6_no_envia_una_publicacion_obsoleta` falló con fix1, I2, 3 AssertionError (exit 1): tras el backoff se envió el cuerpo antiguo en los casos de retirada, edición y reaprobación · 2026-12-10.
+
 ### T-16 — Revocación, `--check` por manifiesto, `--rebuild` y prueba real de publicación
 
 - **Descripción**: `revoke` consulta primero `document_status` y aplica la regla de acceso de `Resource not found` (M5); `verify` pagina `document_manifest` (`limit` ≤ 50, `next_cursor` → `cursor`), compara con `source_sha256` (nunca `canonical_hash`), detecta lápidas y reconstruye la generación desde `source.uri` si se perdió el estado local; `rebuild` reconstruye la proyección entera. `kairos-it.py` gana `--fase publicacion`.
@@ -1168,6 +1174,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py, tests/t
 - `usage-meter` (Codex) dejó T-16 en `en-revision` y persistió 0,17 h IA, 22 min de reloj, 88.713 tokens de entrada, 32.071 de salida y 7.435.648 de lectura de caché, con cobertura completa y atribución por sesión (`win-16dce1ecd6fe4a1d910c1a080b194988`).
 
 ---
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix1_fase6` falló con fix1, 11 AssertionError (exit 1, 11 failed, 10 deselected in 82.93s): I1, plan vacío y retirada vigente. I3, g2 viva y sin sobre #revoke tras 504. I5, 6,4 s virtuales con tope de 2 s y relectura completa de recibos. I6, --check con 1.000 aprobados devuelve no_verificable sin consultar el manifiesto de verify. I7, republica el documento igual y deja el último sin publicar tras dos ejecuciones. I8, lápida de otro clon. m3, informa desfase y sugiere --rebuild · 2026-12-10.
 
 ## Fase 7 — Envío episódico (journal e hitos)
 

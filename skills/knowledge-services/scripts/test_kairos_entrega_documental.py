@@ -285,18 +285,17 @@ def test_job_fallido_sale_de_la_cola_con_error_code(adapter, config, clock):
     assert (manifest["status"], manifest["error_code"]) == ("terminal", "indexing_failed")
 
 
-def approved_entry(root):
-    local_id = "fixture-entrada"
+def approved_entry(root, *, local_id="fixture-entrada", content=CONTENT):
     relative = f"docs/knowledge/approved/gotchas/{local_id}.md"
     markdown = (f"---\nid: {local_id}\nversion: 1\nestado: aprobado\ncategory: GOTCHA\n"
                 "title: Café de prueba\nevidencia: validated_case\nfuentes:\n  - docs/prueba.md\n"
-                f"---\n\n{CONTENT}")
+                f"---\n\n{content}")
     approved = root / relative
-    approved.parent.mkdir(parents=True)
+    approved.parent.mkdir(parents=True, exist_ok=True)
     approved.write_bytes(markdown.encode())
-    operation = sha256(b"fixture-approval").hexdigest()
+    operation = sha256(f"fixture-approval:{relative}".encode()).hexdigest()
     receipt = root / f"docs/knowledge/candidates/.curation/receipts/{operation}.json"
-    receipt.parent.mkdir(parents=True)
+    receipt.parent.mkdir(parents=True, exist_ok=True)
     receipt.write_text(json.dumps({"operation_id": operation, "status": "complete", "target": relative,
                                    "target_sha256": sha256(approved.read_bytes()).hexdigest()}), encoding="utf-8")
     return relative, markdown
@@ -417,6 +416,39 @@ def test_ca04_sync_reencola_transitorios_sin_agotar_intentos(adapter, config, cl
         if server:
             assert called_tools(server).count(tool) == 4
             assert called_tools(server).count("publish_document") == (4 if tool == "publish_document" else 0)
+
+
+@pytest.mark.parametrize("cambio", ["retirada", "editada", "reaprobada"])
+def test_fix1_fase6_no_envia_una_publicacion_obsoleta(adapter, config, clock, capsys, sync, cambio):
+    busy = {"error": "Error executing tool publish_document: The store is busy; retry shortly"}
+    with destination(config, script={"publish_document": [busy]}) as (server, cfg):
+        root = configure_sync(cfg)
+        queue = adapter._cola_documental(root, cfg)
+        run_sync(sync, root, capsys)
+        assert_deferred(adapter, root, queue, clock, 60)
+        assert called_tools(server).count("publish_document") == 1
+
+        approved = root / "docs/knowledge/approved/gotchas/fixture-entrada.md"
+        if cambio == "retirada":
+            approved.unlink()
+        else:
+            approved.write_bytes(approved.read_bytes().replace(CONTENT.encode(), b"Contenido actualizado.\n"))
+            if cambio == "reaprobada":
+                receipt, = (root / "docs/knowledge/candidates/.curation/receipts").glob("*.json")
+                approval = json.loads(receipt.read_bytes())
+                approval["target_sha256"] = sha256(approved.read_bytes()).hexdigest()
+                receipt.write_text(json.dumps(approval), encoding="utf-8")
+
+        start = len(calls(server))
+        clock.advance(61)
+        run_sync(sync, root, capsys)
+
+    documents = [params["arguments"]["document"] for params, _ in calls(server)[start:]
+                 if params["name"] == "publish_document"]
+    if cambio == "reaprobada":
+        assert all(doc["content"] == "Contenido actualizado." for doc in documents), documents
+    else:
+        assert documents == [], "Se envió la instantánea que dejó de estar aprobada"
 
 
 @pytest.mark.parametrize("code", [502, 503, 504])

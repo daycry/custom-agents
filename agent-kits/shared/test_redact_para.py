@@ -259,6 +259,8 @@ _ADVERSARIAS = {
     # JWT sin puntos (fix4), con muchos comienzos posibles o uno solo.
     "jwt-prefijos-repetidos": lambda n: "eyJ-" * n,
     "jwt-prefijo-unico": lambda n: "eyJ" + "a" * n,
+    "yaml-bloques": lambda n: "password: >-\n  valor ficticio\n  segunda línea\ncampo: visible\n" * (n // 40),
+    "yaml-bloque-largo": lambda n: "password: |2+\n" + "  valor ficticio\n\n" * (n // 16),
 }
 
 
@@ -277,7 +279,8 @@ def test_coste_lineal_en_entradas_adversarias(nombre):
         return time.process_time() - inicio
 
     # Acotar el caso cuadrático para que el RED tarde segundos.
-    n = 2_000 if nombre == "jwt-prefijos-repetidos" else 20_000
+    tamanos_acotados = {"jwt-prefijos-repetidos": 2_000, "yaml-bloques": 1_000, "yaml-bloque-largo": 1_000}
+    n = tamanos_acotados.get(nombre, 20_000)
     entrada_corta, entrada_larga = generar(n), generar(4 * n)
     # El reloj de CPU evita las pausas de planificación. En Windows puede
     # devolver cero para llamadas breves, así que calibramos un lote medible.
@@ -290,6 +293,24 @@ def test_coste_lineal_en_entradas_adversarias(nombre):
         largos.append(medir(entrada_larga, repeticiones))
     corto, largo = median(cortos), median(largos)
     assert largo < 8 * corto, (corto, largo)
+    if nombre.startswith("yaml-"):
+        bloque_oculto = "valor ficticio" not in redact.redactar_para(entrada_larga, MARCA)
+        assert bloque_oculto, "La redacción conserva valores del bloque YAML"
+
+
+@pytest.mark.parametrize("indicador", ["|", ">", "|-", ">+", "|2", ">2-", "|+2"])
+def test_fix1_fase6_redacta_todo_el_bloque_yaml(indicador):
+    valores = ("valor ficticio uno", "valor ficticio dos", "valor ficticio tres")
+    texto = (f"db:\n  password: {indicador} # comentario\n"
+             f"    {valores[0]}\n\n      {valores[1]}\n    {valores[2]}\n"
+             "  host: db.local\napp: demo\n")
+
+    assert oraculo_detecta(texto)
+    salida = redact.redactar_para(texto, MARCA)
+    assert not oraculo_detecta(salida)
+    assert all(valor not in salida for valor in valores), salida
+    assert salida.startswith(f"db:\n  password: {MARCA}")
+    assert salida.endswith("  host: db.local\napp: demo\n")
 
 
 # ---- T-02: estructuras y «redactar → serializar una vez → hashear» ------------------------------

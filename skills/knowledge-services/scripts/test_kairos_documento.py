@@ -323,6 +323,21 @@ def test_ca25_documento_excesivo_falla_permanentemente_y_no_se_encola(tmp_path, 
     assert "excesivo" in diagnostics and "permanente" in diagnostics
 
 
+def test_fix1_fase6_identifica_el_tope_del_contenido_redactado(tmp_path, enqueue, capsys):
+    project = Project(tmp_path)
+    content = "Linea normal token=abc.\n" * 8_000
+    assert len(content) < 200_000
+    project.entry("excesivo", content=content)
+
+    outcome = project.publish()
+
+    assert not enqueue()
+    captured = capsys.readouterr()
+    diagnostics = (json_text(outcome) + captured.out + captured.err).casefold()
+    assert "excesivo" in diagnostics and "permanente" in diagnostics
+    assert "contenido redactado supera el tope" in diagnostics, diagnostics
+
+
 @pytest.mark.parametrize("offset", [-1, 0, 1], ids=["debajo", "exacto", "encima"])
 def test_ca25_mide_el_sobre_rpc_completo_en_bytes_utf8(tmp_path, enqueue, capsys, offset):
     sample = Project(tmp_path / "sample")
