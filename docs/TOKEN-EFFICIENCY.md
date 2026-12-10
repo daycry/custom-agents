@@ -141,6 +141,7 @@ Al borrar los restos (T-41 fix1), `doctor-reference.md` pasa a 11.725 (+6: descr
 Al retirar el índice FTS5 de `knowledge-find.py` (T-28), `doctor-reference.md` pasa a 11.712 (−13: el bloque de memoria ya no lo comprueba).
 Al retirar la captura de casos en vivo (T-32), `doctor-reference.md` pasa a 10.752 (−960: sin el recuento del case store; una capacidad retirada solo avisa).
 Con las filas por capacidad declarada por el adaptador (T-11), `doctor-reference.md` mide 10.734 caracteres.
+Con el aviso por estado desconocido (T-11 fix1), la referencia pasa a 10.792 caracteres.
 
 ## Lecturas que pasan a ser bajo demanda (plugin-audit-2, fase 3)
 

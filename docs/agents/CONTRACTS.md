@@ -141,6 +141,20 @@ en la puerta del plan: diez huecos + una propuesta + un acoplamiento nuevo (E12)
 que prueba la regla 1 de §3**: la arista se creó al implementar T-13 y se declaró en el mismo tramo,
 con su puerta, en vez de esperar a que un renombrado de firma la rompiera en silencio.
 
+### Configuración guiada de adaptadores (E16)
+
+`/setup` llama a `backend-config.py --type <tipo> --campos` para obtener los campos de
+`campos_config()`. Cada objeto de la lista declara `nombre`, `tipo` y `ayuda`. Puede incluir
+`requerido` (booleano), `predeterminado` (valor del tipo declarado) y `secreto` (booleano que
+indica que se pide una ruta al fichero de la credencial).
+
+Con `--validar - --root <proyecto>`, el script llama a `validar_config(cfg, raiz)` con el objeto
+`config` de stdin y la raíz como `Path`. El adaptador valida sin red ni lectura de credenciales.
+Devuelve `[]` para salir con código 0 o una lista de errores por campo, sin valores sensibles,
+para salir con código 1. `/setup` guarda la taxonomía tras el código 0. Ambas funciones son
+opcionales para la carga. El contrato completo está en
+[`backends/README.md`](../../skills/knowledge-services/backends/README.md).
+
 ---
 
 ## 2. Reglas de `CLAUDE.md` con puerta ejecutable

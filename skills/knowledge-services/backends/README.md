@@ -73,8 +73,8 @@ qué entra, solo cómo se materializa.
 `health(cfg)` puede incluir `capacidades`, una lista ordenada de objetos con `nombre` (texto
 no vacío), `estado` (uno de los cuatro valores de `health`), `detalle` (texto) y `remedio`
 (texto o `null`). Incluye un remedio concreto para cada aviso. `/doctor` muestra una fila
-por capacidad válida y toma el diagnóstico de esa misma sonda de solo lectura. Si no recibe
-filas válidas, conserva el diagnóstico agregado y llama a `verify()` cuando `health` devuelve `sano`.
+por capacidad con nombre y avisa si su estado es desconocido. Si no recibe filas, conserva
+el diagnóstico agregado y llama a `verify()` cuando `health` devuelve `sano`.
 
 ## Funciones OPCIONALES del contrato
 
@@ -91,6 +91,22 @@ publica ni aprueba conocimiento. La tabla siguiente define su forma y los contro
 | `consultar` | `(cfg, consulta) -> {"aciertos": [...], "descartados": int, "motivo": str}` | el router de `knowledge-find.py --intent` (T-07, CA-12) | **es lo que hace ENRUTABLE a un backend**: un adaptador sin `consultar` puede publicar pero nunca servir una consulta. `consulta` = `{"intent", "texto", "limit", "area", "tipo", "claves", "iniciativa"}`; devuelve `aciertos` (lista), `descartados` (int, lo que se descartó fail-closed) y `motivo` (str); cada acierto tiene que traer `id`, `estado`, `evidencia` y `ruta` canónica (el núcleo descarta, fail-closed, el que no las traiga) y `motivo` NO VACÍO con 0 aciertos significa «no pude servir» → el núcleo degrada a local con ese motivo a la vista (nunca lanza, igual que `health`) |
 | `proponer_config` | `(taxonomy, cfg) -> dict` | `knowledge-sync.py --propose-config` | el adaptador sabe proponer su propia configuración a partir de la taxonomía del proyecto |
 | `estado_grupo` | `(cfg, consultar_servidor=False) -> {"estado", "origen", "aviso"}` | `knowledge-sync.py --avisos-grupo [--consultar-servidor]` (`/setup`, CA-15) | avisa, ANTES de la primera sincronización, si el destino ya trae contenido de otro origen. Sin respuesta, `no_verificado`. Nunca bloquea (exit 0) |
+
+Para la configuración guiada de `/setup`, declara estas dos funciones opcionales:
+
+- `campos_config()` devuelve una lista ordenada de objetos serializables a JSON. Cada campo
+  declara `nombre` (clave de `config`), `tipo` (p. ej. `string` o `boolean`) y `ayuda` (texto).
+  `secreto` y `requerido` son booleanos opcionales con valor inicial `false`.
+  `secreto: true` indica que `/setup` debe pedir la ruta al fichero, y `predeterminado`, si
+  aparece, aporta un valor del tipo declarado cuando todavía no hay un valor guardado.
+- `validar_config(cfg, raiz)` recibe el objeto `config` propuesto y la raíz del proyecto como
+  `Path`. Devuelve `[]` si la configuración es válida o una lista de errores de texto que
+  nombran el campo y omiten sus valores sensibles. Comprueba la sintaxis y los metadatos
+  locales sin conectar a la red, leer credenciales ni modificar archivos.
+
+`backend-config.py --type <tipo> --campos` imprime la lista en JSON. Con `--validar - --root <proyecto>`,
+lee `cfg` desde stdin y sale con código 0 si es válido o con código 1 y los errores en stderr.
+La carga del adaptador sigue disponible sin estas funciones. `/setup` remite a su guía si falta alguna.
 
 `consultar` puede añadir el campo genérico opcional `respuesta_generada`. El router
 valida su forma y los bindings; no añade autoridad ni un contrato de citas por afirmación.

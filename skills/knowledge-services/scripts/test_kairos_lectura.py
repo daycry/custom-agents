@@ -10,6 +10,7 @@ from time import monotonic
 import pytest
 
 from fixtures.mcp_fake_server import mcp_fake_server
+from test_kairos_config import escribir_clave_privada
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -37,8 +38,7 @@ def project(tmp_path):
            "read": {"enabled": True}, "router": {"intents": {"temporal": True}}}
     for role, value in (("read", READ_KEY), ("write", WRITE_KEY)):
         path = tmp_path / f"{role}.key"
-        path.touch(mode=0o600)
-        path.write_text(value + "\n", encoding="utf-8")
+        escribir_clave_privada(path, value + "\n")
         cfg[f"{role}_key_file"] = str(path)
     return root, cfg
 

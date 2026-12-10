@@ -1984,14 +1984,19 @@ def _lineas_capacidades_backend(cap_id, capacidades):
         if not isinstance(capacidad, dict):
             continue
         nombre = capacidad.get("nombre")
+        if not isinstance(nombre, str) or not nombre.strip():
+            continue
+        etiqueta = f"{cap_id} (backend) · {_sanear_detalle(nombre)}"
         estado = capacidad.get("estado")
-        if not isinstance(nombre, str) or not nombre.strip() or not isinstance(estado, str) or estado not in estados:
+        if not isinstance(estado, str) or estado not in estados:
+            filas.append(linea(AVISO, etiqueta, f"estado desconocido: {_sanear_detalle(estado)}",
+                               "revisa el adaptador de este backend"))
             continue
         detalle = _sanear_detalle(capacidad.get("detalle") or estado)
         remedio = _sanear_detalle(capacidad.get("remedio") or "")
         if estados[estado] == AVISO and not remedio:
             remedio = "revisa el estado del stack externo"
-        filas.append(linea(estados[estado], f"{cap_id} (backend) · {_sanear_detalle(nombre)}", detalle, remedio))
+        filas.append(linea(estados[estado], etiqueta, detalle, remedio))
     return filas
 
 
@@ -2053,7 +2058,7 @@ def _linea_capacidad_backend_sonda(cap_id, tipo, cfg_adaptador, backends_mod, ba
     try:
         salud = adaptador.health(cfg_adaptador) or {}
     except Exception as e:           # noqa: BLE001 — una capacidad opcional rota no tumba /doctor
-        return linea(AVISO, f"{cap_id} (backend)", f"`health()` lanzó {type(e).__name__}: {e}",
+        return linea(AVISO, f"{cap_id} (backend)", f"`health()` lanzó {type(e).__name__}: {_sanear_detalle(e)}",
                      "revisa la configuración de red del backend en `taxonomy.json`")
     filas = _lineas_capacidades_backend(cap_id, salud.get("capacidades"))
     if filas:

@@ -79,11 +79,12 @@ R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT"
      ```
      Muestra tal cual los `avisos` del JSON, si los hay: nunca bloquean.
    - Si se está configurando un backend, omite `--aplicar` y guarda en una sola escritura la propuesta validada y los cambios de taxonomía confirmados por el usuario.
-   - **Antes de la primera sincronización de un backend enchufado**, si su adaptador implementa `estado_grupo`, revisa en el estado local si el destino ya trae contenido de otro origen. El aviso es informativo (exit 0).
+   - **Antes de la primera sincronización de un backend enchufado**, si su adaptador implementa `estado_grupo`, revisa primero si el estado local indica que el destino ya trae contenido de otro origen. La consulta al servidor es opt-in y solo para el backend con destino loopback que el usuario autorice. Si no responde, muestra «no verificado». El aviso es informativo (exit 0).
      ```bash
      python3 "$KSYNC" --avisos-grupo
+     python3 "$KSYNC" --avisos-grupo --consultar-servidor --backend <id>   # solo con opt-in
      ```
-   - Para las demás capacidades que el usuario quiera activar, sigue su `setup_step` declarado.
+   - Para las demás capacidades que el usuario quiera activar, sigue su `setup_step` declarado (nada de auto-discovery de red).
    - **`training` está retirada**: la captura de casos en vivo ya no existe y este paso no la ofrece. Si el proyecto trae un `.claude/knowledge-services/training.json` antiguo, `/doctor` lo avisa; los casos cerrados se exportan a posteriori con `skills/training-data-services/scripts/export-cases.py`.
    - Menciona `/doctor` como la forma de comprobar, DESPUÉS de activar una capacidad con backend, si está sana en vivo (comprobación de red real, opcional y sin bloquear este paso).
    - Idempotente: relanzar este paso vuelve a mostrar el estado actual sin repreguntar lo ya declarado.

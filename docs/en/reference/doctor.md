@@ -28,7 +28,8 @@ points to the guide `skills/knowledge-services/references/add-backend.md`. `/doc
 `health()` can return the optional `capacidades` list. Each object with `nombre`, `estado`,
 `detalle`, and `remedio` produces a row for that backend. States `sano`, `off`, `degradado`, and
 `error` appear as ✅, ℹ️, ⚠️, and ⚠️, respectively. The rows use the result of `health()` and the
-remedy supplied by the adapter. If the list is absent or yields no valid rows, the block shows
+remedy supplied by the adapter. A named capability with an unknown state shows ⚠️.
+If the list is absent or yields no rows, the block shows
 the aggregate diagnosis and, for a healthy backend, the result of `verify()`.
 
 `/doctor` trims the adapter read window to **200 entries** (it is a diagnosis, not an exhaustive verification). Two different rows come out of that:

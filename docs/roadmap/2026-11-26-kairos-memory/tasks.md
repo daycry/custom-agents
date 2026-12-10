@@ -710,20 +710,20 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
 
 ## Fase 4 — /setup y /doctor
 
-**Estado**: en-progreso · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
+**Estado**: en-revision · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
 
 ### T-10 — Validación sin red de la configuración y paso guiado de `/setup`
 
 - **Descripción**: dos funciones OPCIONALES nuevas del contrato de adaptador: `campos_config()` (campos que pide `/setup`, con tipo, ayuda y si es una ruta a un secreto) y `validar_config(cfg, raiz)` (sin red). Un script genérico nuevo, `skills/knowledge-services/scripts/backend-config.py --type <t> [--campos | --validar - --root <proyecto>]`, carga el adaptador por `type` con `cargar_adaptador` y las llama; sale 0, o 1 con los errores nombrando el campo. `kairos.py` implementa ambas (URL, `allow_remote`, `project_id`, rutas de las dos claves, journal, hitos). `/setup` recorre los campos del tipo elegido, valida con ese script y solo escribe `taxonomy.json` con exit 0; no nombra ningún backend. La comprobación en vivo (`capture_policy` con la clave de escritura) queda en `/doctor`.
 - **Changelog**: `/setup` guía la activación de cualquier backend de memoria con los campos que declara su adaptador y rechaza, sin conectar, una configuración inválida.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real 0,14h
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
 - **Previsión IA**: 1,58M in / 138k out tok · 14 €
 - **Dependencias**: T-06
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/backend-config.py`, `skills/knowledge-services/scripts/test_backend_config.py`, `skills/knowledge-services/scripts/test_kairos_config.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_backends_init.py`, `commands/setup.md`, `agent-kits/shared/templates/taxonomy.json`, `docs/agents/CONTRACTS.md`, `interop/**` (regenerado: `commands/` tocados)
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/backend-config.py`, `skills/knowledge-services/scripts/test_backend_config.py`, `skills/knowledge-services/scripts/test_kairos_config.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_backends_init.py`, `commands/setup.md`, `agent-kits/shared/templates/taxonomy.json`, `docs/agents/CONTRACTS.md`, `interop/**` (regenerado: `commands/` tocados). Fix1: `skills/knowledge-services/backends/README.md` (contrato opcional), `skills/knowledge-services/scripts/test_kairos_salud.py` y `skills/knowledge-services/scripts/test_kairos_lectura.py` (las claves ficticias deben cumplir la ACL privada de Windows).
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_backend_config.py skills/knowledge-services/scripts/test_kairos_config.py skills/knowledge-services/scripts/test_backends_init.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → verde
@@ -760,11 +760,21 @@ RED: `python -m pytest -q --tb=no -rs skills/knowledge-services/scripts/test_bac
 
 RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kairos_config.py skills/knowledge-services/scripts/test_backend_config.py -k fix1` falló con 12 AssertionError (fix1). I1: 7 ACE simuladas y 1 ACL real con icacls conservaron acceso para SID ajenos a la lista blanca. I2: faltó el contrato opcional en ambos documentos. m1: la clave con más de un enlace obtuvo exit 0. m2: faltó --consultar-servidor junto a --avisos-grupo en /setup. Pytest: 12 failed, 3 passed, 20 deselected in 2.94s (exit 1). usage-meter (Codex) midió la pasada conjunta T-10/T-11 en 0,03 h IA y 3 min de reloj · 2026-12-10.
 
+**Evidencia GREEN fix1 (2026-12-10)**
+
+- I1 y m1 ✓ La DACL permite lectura, `WRITE_DAC` y `WRITE_OWNER` solo al propietario, SYSTEM y Administrators. La validación también rechaza `st_nlink > 1`. Las pruebas de salud y lectura comparten la preparación de claves ficticias privadas con las pruebas de configuración. Antes del ajuste a las fixtures, 21 casos fallaron porque las claves heredaban permisos ajenos a la lista blanca.
+- I2 ✓ `backends/README.md` y `docs/agents/CONTRACTS.md` documentan el esquema de `campos_config()` y la entrada, salida y efectos de `validar_config(cfg, raiz)`.
+- m2 ✓ El párrafo del aviso de grupo y la instrucción para las demás capacidades de 5-sexies amplían el reemplazo registrado en el GREEN anterior. Recuperan `--consultar-servidor` con autorización explícita y destino loopback, y la indicación de evitar el descubrimiento de red. La consulta en vivo selecciona el backend autorizado con `--backend <id>`.
+- Pytest de los seis puntos de fix1 → `17 passed, 266 deselected in 9.39s`. Verificación de configuración, carga y neutralidad junto con `test_kairos_doctor.py` tras ajustar las fixtures → `62 passed, 1 skipped in 13.31s`. En Ubuntu, `test_kairos_config.py` y el caso POSIX de `/doctor` → `23 passed, 4 skipped in 17.23s`. Windows ejecutó los cuatro casos de ACL real y Ubuntu ejecutó los dos casos POSIX omitidos en Windows.
+- `python scripts/export-interop.py` → `84 ficheros escritos (codex + opencode)`. El diff de interop contiene las dos copias de `/setup`. `--check` → `84 ficheros al día` (exit 0). `test_export_interop.py`, `test_lint_plugin.py`, contexto, snapshot, conservación de párrafos, tamaño de skills y eficiencia → `262 passed, 2 skipped in 119.65s`. Se confirmaron los casos de enlaces omitidos en Windows en Ubuntu → `4 passed in 8.56s`.
+- `python scripts/lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` previos. `evals/check.py` → `228 casos · 0 errores`. `scope-check.py --base HEAD` → exit 0. La base histórica `1436aaa` devuelve exit 1 por los 33 ficheros y cuatro criterios de commits anteriores.
+- `usage-meter` (Codex) registró 0,17 h IA y 11 min de reloj para la pasada conjunta, con cobertura parcial y atribución por proyecto. Ventana `win-bd79042dd58b488dbacc4f5faf2e0277`.
+
 ### T-11 — `/doctor`: una fila por capacidad con veredicto y remedio
 
 - **Descripción**: el bloque genérico de capacidades de `doctor.py` pinta, si `health` trae la lista opcional `capacidades`, una fila por capacidad con su veredicto y remedio, sin nombrar ningún backend. `kairos.py` aporta los remedios: captura apagada, falta de `write`, «no verificable sin publicar», 401, 403/404 por permisos, 404 de proyecto no visible, 421/403 de origen, `Deprecation` y `pendiente` antiguo en la cola.
 - **Changelog**: `/doctor` muestra el estado de cada capacidad de la memoria externa con el remedio concreto.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,0h · real —
 - **Tiempo IA (ejec.)**: est. 3,84h · real —
 - **Supervisión**: est. 0,96h (≈25 % IA) · real —
@@ -809,6 +819,13 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
 - `scope-check.py --base HEAD` abarca los 10 archivos de la pasada. La base histórica `1436aaa` conserva los 33 archivos ajenos y los cuatro criterios modificados en commits anteriores. `ledger-lint.py` dio 0 incoherencias con el aviso de tamaño ya presente.
 
 RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` falló con 2 AssertionError (fix1). m3: falta la fila de aviso de cola con estado pendiente. m4: el detalle de la excepción de health conserva controles y texto más allá del recorte. Pytest: 2 failed, 246 deselected in 1.79s (exit 1). Medición conjunta con T-10 · 2026-12-10.
+
+**Evidencia GREEN fix1 (2026-12-10)**
+
+- m3 y m4 ✓ Una capacidad con nombre y estado desconocido aparece como aviso con su estado y un remedio. La excepción de `health()` conserva el tipo y pasa su mensaje por `_sanear_detalle`. La descripción de `health.capacidades` del GREEN anterior se amplía en el contrato y las referencias ES/EN para explicar el aviso. La referencia ES mide 10.792 caracteres, cifra recogida en los dos documentos de eficiencia.
+- Verificación principal (`test_kairos_doctor.py`, `test_doctor.py`, `test_capabilities.py` y `test_doctor_notes_in_docs.py`) → `282 passed, 1 skipped in 186.95s`. El caso del bit ejecutable pasó en Ubuntu (véase T-10). `test_kairos_doctor.py` también pasó en la repetición con las claves ficticias privadas.
+- `test_hook_network_egress.py`, `test_kairos_salud.py`, `test_kairos_lectura.py` y `test_kairos_it_harness.py` → `184 passed in 101.45s`. Las cifras publicadas (`test_outbox_red_line_and_published_figures.py`) → `7 passed in 9.21s`.
+- `usage-meter` (Codex), ventana `win-5d59b7c35ca746a1b00a49add3c646d9`. Registra la misma pasada conjunta de 0,17 h IA y 11 min de reloj, con cobertura parcial y atribución por proyecto.
 
 ---
 

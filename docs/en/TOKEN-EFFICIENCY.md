@@ -134,6 +134,7 @@ Removing the leftovers (T-41 fix1) takes `doctor-reference.md` to 11,725 (+6: it
 Retiring the `knowledge-find.py` FTS5 index (T-28) takes `doctor-reference.md` to 11,712 (−13: the memory block no longer checks it).
 Retiring live case capture (T-32) takes `doctor-reference.md` to 10,752 (−960: no case-store count; a retired capability only warns).
 With rows for adapter-reported capabilities (T-11), `doctor-reference.md` measures 10,734 characters.
+The unknown-state warning (T-11 fix1) brings the reference to 10,792 characters.
 
 ## Reads that become on demand (plugin-audit-2, phase 3)
 

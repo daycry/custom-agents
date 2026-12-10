@@ -80,7 +80,8 @@ configuración global: solo lee.
 `health()` puede devolver la lista opcional `capacidades`. Cada objeto con `nombre`, `estado`,
 `detalle` y `remedio` produce una fila para ese backend. Los estados `sano`, `off`, `degradado`
 y `error` se muestran como ✅, ℹ️, ⚠️ y ⚠️, respectivamente. Las filas usan el resultado de
-`health()` y el remedio que declara el adaptador. Si la lista falta o no hay filas válidas, se
+`health()` y el remedio que declara el adaptador. Una capacidad con nombre y estado desconocido
+aparece con ⚠️. Si la lista falta o no produce filas, se
 muestra el diagnóstico agregado y, para un backend sano, el resultado de `verify()`.
 
 `/doctor` recorta la ventana de lectura del adaptador a **200 entradas** (es un diagnóstico, no

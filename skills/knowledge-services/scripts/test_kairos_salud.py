@@ -9,6 +9,7 @@ import pytest
 
 from fixtures.mcp_fake_server import _Handler, mcp_fake_server
 from test_backends_init import binit
+from test_kairos_config import escribir_clave_privada
 
 
 BACKENDS = Path(binit.HERE)
@@ -60,8 +61,7 @@ def config(tmp_path):
     cfg = {"_root": str(project), "project_id": PROJECT, "journal": True, "hitos": True}
     for kind, authorization in (("read", READ), ("write", WRITE)):
         key_file = tmp_path / f"{kind}.key"
-        key_file.touch(mode=0o600)
-        key_file.write_text(authorization.removeprefix("Bearer ") + "\n", encoding="utf-8")
+        escribir_clave_privada(key_file, authorization.removeprefix("Bearer ") + "\n")
         cfg[f"{kind}_key_file"] = str(key_file)
     return cfg
 

@@ -58,18 +58,23 @@ def _acl_windows_privada(ruta):
     sid_conocido = api.IsWellKnownSid
     sid_conocido.argtypes = [c.c_void_p, c.c_int]
     sid_conocido.restype = w.BOOL
+    mismo_sid = api.EqualSid
+    mismo_sid.argtypes = [c.c_void_p, c.c_void_p]
+    mismo_sid.restype = w.BOOL
     liberar = c.WinDLL("kernel32").LocalFree
     liberar.argtypes = [c.c_void_p]
     liberar.restype = c.c_void_p
 
-    acl, descriptor = c.c_void_p(), c.c_void_p()
-    # SE_FILE_OBJECT, DACL_SECURITY_INFORMATION. La consulta solo lee metadatos.
-    error = descriptor_de(str(ruta), 1, 4, None, None, c.byref(acl), None, c.byref(descriptor))
+    propietario, acl, descriptor = c.c_void_p(), c.c_void_p(), c.c_void_p()
+    # SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION.
+    error = descriptor_de(str(ruta), 1, 5, c.byref(propietario), None, c.byref(acl), None, c.byref(descriptor))
     if error:
         raise c.WinError(error)
     try:
-        if not acl:  # DACL nula: cualquiera tiene acceso.
+        if not propietario or not acl:  # DACL nula: cualquiera tiene acceso.
             return False
+        # GENERIC_READ, GENERIC_ALL, FILE_READ_DATA, WRITE_DAC y WRITE_OWNER.
+        permisos_privados = 0x80000000 | 0x10000000 | 0x00000001 | 0x00040000 | 0x00080000
         for indice in range(Acl.from_address(acl.value).entradas):
             entrada = c.c_void_p()
             if not entrada_de(acl, indice, c.byref(entrada)):
@@ -78,14 +83,14 @@ def _acl_windows_privada(ruta):
             # ACCESS_ALLOWED ordinaria, de objeto o callback. Ignora INHERIT_ONLY.
             if ace.tipo not in (0, 5, 9, 11) or ace.flags & 0x08:
                 continue
-            if not ace.mascara & 0x90000001:  # GENERIC_READ, GENERIC_ALL, FILE_READ_DATA
+            if not ace.mascara & permisos_privados:
                 continue
             sid = entrada.value + c.sizeof(Ace)
             if ace.tipo in (5, 11):
                 flags = w.DWORD.from_address(sid).value
                 sid += c.sizeof(w.DWORD) + 16 * (flags & 3).bit_count()
-            # WinWorldSid, WinAuthenticatedUserSid, WinBuiltinUsersSid, sin nombres localizados.
-            if any(sid_conocido(sid, grupo) for grupo in (1, 17, 27)):
+            # Solo el propietario, WinLocalSystemSid y WinBuiltinAdministratorsSid.
+            if not (mismo_sid(sid, propietario) or sid_conocido(sid, 22) or sid_conocido(sid, 26)):
                 return False
         return True
     finally:
@@ -103,8 +108,10 @@ def _ruta_clave(cfg, campo, raiz):
         ruta = ruta.resolve(strict=True)
         if ruta.is_relative_to(raiz):
             raise ValueError
-        modo = ruta.stat().st_mode
-        if not stat.S_ISREG(modo) or (os.name == "posix" and modo & 0o077):
+        datos = ruta.stat()
+        if not stat.S_ISREG(datos.st_mode) or datos.st_nlink > 1:
+            raise ValueError
+        if os.name == "posix" and datos.st_mode & 0o077:
             raise ValueError
         if os.name == "nt" and not _acl_windows_privada(ruta):
             raise ValueError

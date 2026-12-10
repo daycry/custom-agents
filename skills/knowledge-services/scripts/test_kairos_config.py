@@ -7,6 +7,7 @@ import shutil
 import struct
 import subprocess
 from ctypes import wintypes
+from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -25,27 +26,29 @@ def _icacls(ruta, *args):
                    capture_output=True, check=True, timeout=10)
 
 
-@pytest.fixture(scope="module")
-def sid_usuario():
-    if os.name != "nt":
-        return None
+@lru_cache(maxsize=1)
+def _sid_usuario():
     resultado = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], stdin=subprocess.DEVNULL,
                                capture_output=True, check=True, timeout=10)
     return next(csv.reader([resultado.stdout.decode(errors="replace").strip()]))[1]
 
 
+def escribir_clave_privada(ruta, contenido):
+    ruta.touch(mode=0o600)
+    if os.name == "nt":
+        _icacls(ruta, "/inheritance:r", "/grant:r", f"*{_sid_usuario()}:(F)")
+    ruta.write_text(contenido, encoding="ascii")
+
+
 @pytest.fixture
-def config(tmp_path, sid_usuario):
+def config(tmp_path):
     raiz = tmp_path / "proyecto"
     raiz.mkdir()
     cfg = {"base_url": "http://127.0.0.1:8051", "project_id": "proyecto-prueba",
            "journal": False, "hitos": False}
     for permiso in ("read", "write"):
         clave = tmp_path / f"{permiso}.key"
-        clave.touch(mode=0o600)
-        clave.write_text(CLAVE_FICTICIA, encoding="ascii")
-        if sid_usuario is not None:
-            _icacls(clave, "/inheritance:r", "/grant:r", f"*{sid_usuario}:(F)")
+        escribir_clave_privada(clave, CLAVE_FICTICIA)
         cfg[f"{permiso}_key_file"] = str(clave)
     return raiz, cfg
 
