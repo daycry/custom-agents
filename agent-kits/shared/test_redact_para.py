@@ -261,6 +261,7 @@ _ADVERSARIAS = {
     "jwt-prefijo-unico": lambda n: "eyJ" + "a" * n,
     "yaml-bloques": lambda n: "password: >-\n  valor ficticio\n  segunda línea\ncampo: visible\n" * (n // 40),
     "yaml-bloque-largo": lambda n: "password: |2+\n" + "  valor ficticio\n\n" * (n // 16),
+    "yaml-prefijo-compuesto": lambda n: "> " * n + "- - password: |\n" + "> " * n + "      valor ficticio\n",
 }
 
 
@@ -279,7 +280,8 @@ def test_coste_lineal_en_entradas_adversarias(nombre):
         return time.process_time() - inicio
 
     # Acotar el caso cuadrático para que el RED tarde segundos.
-    tamanos_acotados = {"jwt-prefijos-repetidos": 2_000, "yaml-bloques": 1_000, "yaml-bloque-largo": 1_000}
+    tamanos_acotados = {"jwt-prefijos-repetidos": 2_000, "yaml-bloques": 1_000,
+                        "yaml-bloque-largo": 1_000, "yaml-prefijo-compuesto": 1_000}
     n = tamanos_acotados.get(nombre, 20_000)
     entrada_corta, entrada_larga = generar(n), generar(4 * n)
     # El reloj de CPU evita las pausas de planificación. En Windows puede
@@ -324,6 +326,30 @@ def test_fix1_fase6_redacta_el_valor_yaml_anclado():
     salida = redact.redactar_para(texto, MARCA)
     assert salida == f"db:\n  password: {MARCA}\n  host: db.local\n"
     assert not oraculo_detecta(salida)
+
+
+@pytest.mark.parametrize("cabecera,prefijo,resto,detecta_oraculo", [
+    ("items:\n  - - {clave}: |", "        ", "host: visible\n", True),
+    ("? {clave}\n: |", "  ", "host: visible\n", True),
+    ("- ? {clave}\n  : >-", "    ", "- host: visible\n", True),
+    ("> {clave}: |", ">   ", "> host: visible\n", True),
+    ("> - {clave}: |", ">     ", "> - host: visible\n", True),
+    ("  > > - - ? {clave}\n  > >     : >", "  > >       ", "  > >     host: visible\n", False),
+], ids=["lista-anidada", "clave-compleja", "lista-clave-compleja", "cita", "cita-lista", "prefijo-mixto"])
+def test_fix2_fase6_redacta_bloques_yaml_con_prefijo_generico(cabecera, prefijo, resto, detecta_oraculo):
+    valores = ("valor ficticio uno", "valor ficticio dos")
+    bloque = "\n" + "".join(f"{prefijo}{valor}\n" for valor in valores) + resto
+    publico = cabecera.format(clave="descripcion") + bloque
+    assert redact.redactar_para(publico, MARCA) == publico
+
+    texto = cabecera.format(clave="password") + bloque
+    if detecta_oraculo:
+        assert oraculo_detecta(texto), texto
+    salida = redact.redactar_para(texto, MARCA)
+    assert all(valor not in salida for valor in valores), salida
+    assert MARCA in salida and salida.endswith(resto), salida
+    assert not oraculo_detecta(salida), salida
+    assert redact.redactar_para(salida, MARCA) == salida
 
 
 # ---- T-02: estructuras y «redactar → serializar una vez → hashear» ------------------------------

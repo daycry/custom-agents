@@ -1102,6 +1102,9 @@ RED: `agent-kits/shared/test_redact_para.py::test_fix1_fase6_redacta_todo_el_blo
 - Verificación declarada con `pytest -q -n 2` (exit 0). `test_kairos_documento.py` → `21 passed in 12.44s`. `test_sync_write_gate.py` y `test_knowledge_sync.py` → `71 passed in 6.23s`.
 - `agent-kits/shared/test_redact*.py`, `tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` y `tests/test_copias_declaradas.py` (exit 0). Con `-n 2 -m "not serie"` → `1419 passed in 92.27s`. Con `-m serie` → `34 passed, 1419 deselected in 112.16s`.
 
+
+RED: `agent-kits/shared/test_redact_para.py::test_fix2_fase6_redacta_bloques_yaml_con_prefijo_generico + test_coste_lineal_en_entradas_adversarias[yaml-prefijo-compuesto]` falló con fix2, G1: 7 AssertionError (exit 1, 7 failed in 2.87s); siguen visibles los valores de seis bloques YAML con prefijos compuestos y del caso de coste lineal · 2026-12-10.
+
 ### T-15 — Envío y estado remoto documental: tabla de `document_status`, M2, M3 y entrega incierta
 
 - **Descripción**: `enviar` y `estado_remoto` documentales de `kairos.py` para el motor, con la clave de escritura en ambos. `estado_remoto` aplica la tabla completa de `document_status` del diseño (versión igual, anterior, con hueco, mayor; mismo u otro `source_sha256`; jobs; `deleted`; `Resource not found` con y sin acceso probado). Tras una escritura, `Memory service temporarily unavailable`, 502/504, timeout y conexión cortada son `incierto` (M3); `busy` y `took too long` son transitorios puros.
@@ -1229,6 +1232,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_fi
 - Sonda `test_d3b_rebuild.py` → `1 passed in 88.85s` (exit 0). La primera reconstrucción publicó 472 de 600 documentos antes del plazo de 40,0 s. La segunda publicó los 128 restantes en 34,4 s y dejó 600 vigentes, todos en versión 1. La lectura de un recibo tardó 30,4 ms de media.
 - `usage-meter` (Codex) dejó T-14, T-15 y T-16 en `en-revision`. La ventana conjunta `win-21c09d7391644f758e433359b8d977b9` registró 0,25 h IA, 27 min de reloj, 130.409 tokens de entrada, 48.151 de salida y 16.439.168 de lectura de caché. El total histórico de T-16 incorpora esta ventana una sola vez porque las tres mediciones se solapan.
 - `git diff` verificó la integridad de `knowledge-sync.py`, `outbox.py` y `_delivery.py`. `scope-check --base HEAD` identificó 0 archivos fuera de alcance. La base histórica `1436aaa` conserva los 33 archivos y 5 criterios anteriores. `export-interop` verificó 84 archivos. `lint_plugin` dio 0 errores y los 16 avisos previos. `evals/check` verificó 228 casos con 0 errores.
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py + tests/test_kairos_it_harness.py -k fix2_fase6` falló con fix2, G2-G4: 9 AssertionError (exit 1, 9 failed, 4 passed, 36 deselected in 43.68s). G2: el segundo --check de 1000 entradas devuelve incompleto tras 5.15 s. G3: el remedio omite revocar_sin_atribucion y sync y --rebuild dejan viva la identidad adoptada. G4: no_vectors con cero aciertos da FALLO y se omiten los motivos validados timeout, provider_error y otro. Los cuatro controles de invalidación pasan. Medición RED conjunta de T-14 y T-16 con usage-meter (Codex): 0,06 h IA y 6 min de reloj · 2026-12-10.
 
 ## Fase 7 — Envío episódico (journal e hitos)
 

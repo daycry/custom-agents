@@ -1,6 +1,7 @@
 """T-16: revocación y conciliación documental por las entradas públicas."""
 
 import json
+import os
 import shutil
 import time
 from collections import deque
@@ -498,6 +499,113 @@ def test_fix1_fase6_verify_reutiliza_recibos_y_detecta_un_cambio(
     changed = adapter.verify(cfg)
     assert changed["estado"] == "desfase", changed
     assert any(drift["id"] == LOCAL_ID for drift in changed["desfase"]), changed
+
+
+def test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada(projection, sync, capsys):
+    server, cfg, model = projection
+    root = poblar_proyeccion(cfg, model, 1000)
+    options = sync_args(root, "--check", "--json")
+
+    # Cada llamada al CLI carga un módulo nuevo y empieza sin su caché en memoria.
+    cold_status = sync(options)
+    cold_output = capsys.readouterr()
+    assert cold_output.out, cold_output.err
+    cold = json.loads(cold_output.out)["verify"]
+    assert cold["estado"] in {"ok", "incompleto"}, cold
+    if cold["estado"] == "incompleto":
+        assert cold_status != 0 and cold.get("no_verificado"), cold
+
+    start = len(calls(server))
+    started = time.monotonic()
+    warm_status = sync(options)
+    elapsed = time.monotonic() - started
+    warm_output = capsys.readouterr()
+    assert warm_output.out, warm_output.err
+    warm = json.loads(warm_output.out)["verify"]
+    assert_no_writes(tool_calls(server))
+    assert sum(call["name"] == "document_manifest" and call["arguments"]["limit"] > 1
+               for call in tool_calls(server, start)) >= 20
+    assert warm_status == 0 and warm["estado"] == "ok", f"Segunda pasada ({elapsed:.2f} s): {warm}"
+
+
+@pytest.mark.parametrize("cambio", ["ruta", "mtime", "tamano", "aprobado"])
+def test_fix2_fase6_check_invalida_la_cache_documental(projection, sync, capsys, cambio):
+    _, cfg, model = projection
+    root = poblar_proyeccion(cfg, model, 1)
+    options = sync_args(root, "--check", "--json")
+    for _ in range(2):
+        assert sync(options) == 0, capsys.readouterr()
+        capsys.readouterr()
+
+    receipt, = (root / "docs/knowledge/candidates/.curation/receipts").glob("*.json")
+    stamp = receipt.stat()
+    if cambio == "ruta":
+        receipt.rename(receipt.with_suffix(".old"))
+    elif cambio == "mtime":
+        raw = receipt.read_bytes()
+        digest = json.loads(raw)["target_sha256"].encode("ascii")
+        receipt.write_bytes(raw.replace(digest, b"e" * len(digest)))
+        os.utime(receipt, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 2_000_000_000))
+    elif cambio == "tamano":
+        receipt.write_bytes(receipt.read_bytes() + b"x")
+        os.utime(receipt, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    else:
+        approved = root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md"
+        approved.write_bytes(approved.read_bytes().replace(b"de prueba", b"de ensayo"))
+
+    assert sync(options) != 0
+    report = json.loads(capsys.readouterr().out)["verify"]
+    assert report["estado"] == "desfase", report
+    assert any(drift["id"] == LOCAL_ID for drift in report["desfase"]), report
+
+
+def test_fix2_fase6_check_propone_adoptar_la_identidad_sin_marca(projection, sync, capsys):
+    server, cfg, model = projection
+    root = configure_sync(cfg)
+    (root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md").unlink()
+    historical = manifest_item(LOCAL_ID, generation=2, version=3)
+    model.seed(historical)
+
+    assert sync(sync_args(root, "--check", "--json")) != 0
+    output = capsys.readouterr()
+    assert output.out, output.err
+    report = json.loads(output.out)["verify"]
+    assert_no_writes(tool_calls(server))
+    identity = historical["document_id"]
+    assert any(drift["id"] == identity and "revocar_sin_atribucion" in drift["remedio"]
+               and identity in drift["remedio"] for drift in report["desfase"]), report
+
+
+@pytest.mark.parametrize("options", [(), ("--rebuild",)], ids=["sync", "rebuild"])
+def test_fix2_fase6_revoca_sin_marca_solo_la_identidad_adoptada(projection, sync, capsys, options):
+    server, cfg, model = projection
+    root = configure_sync(cfg)
+    (root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md").unlink()
+    historical = manifest_item(LOCAL_ID, generation=2, version=3)
+    other_clone = manifest_item("otro-clon")
+    model.seed(historical, other_clone)
+    adopted_id = historical["document_id"]
+
+    arguments = sync_args(root, *options, "--json")
+    assert sync(arguments) == 0, capsys.readouterr()
+    capsys.readouterr()
+    assert_no_writes(tool_calls(server))
+    assert not model.items[adopted_id]["deleted"]
+
+    taxonomy = root / ".claude/knowledge-services/taxonomy.json"
+    settings = json.loads(taxonomy.read_bytes())
+    settings["backends"]["fixture"]["config"]["revocar_sin_atribucion"] = [adopted_id]
+    taxonomy.write_text(json.dumps(settings), encoding="utf-8")
+    status = sync(arguments)
+    output = capsys.readouterr()
+
+    assert status == 0, output
+    assert model.items[adopted_id]["deleted"], output
+    assert model.items[other_clone["document_id"]] == other_clone
+    writes = [call for call in tool_calls(server) if call["name"] in DOCUMENT_WRITES]
+    assert writes == [{"name": "revoke_document", "arguments": {
+        "project_id": PROJECT, "document_id": adopted_id, "version": 4,
+    }}]
 
 
 def test_fix1_fase6_rebuild_publica_solo_lo_ausente_o_distinto(projection, sync, capsys):

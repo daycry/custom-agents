@@ -90,7 +90,8 @@ def fake_mcp(monkeypatch):
     from fixtures.mcp_fake_server import mcp_fake_server
 
     @contextmanager
-    def start(*, mode="summary", fail_read=False, observe=None, publication=False, pending_jobs=False):
+    def start(*, mode="summary", fail_read=False, degraded_reason=None, observe=None,
+              publication=False, pending_jobs=False):
         policy = {"project_id": PROJECT, "capture_mode": mode, "capture_allowed": mode != "off"}
         remote_id = "6e5f6746-b917-50ff-bc16-c052bb932c29"
         ref = f"documental:{PROJECT}:{remote_id}:1"
@@ -105,12 +106,21 @@ def fake_mcp(monkeypatch):
             "untrusted": True, "warning": warning, "items": [hit], "partial": False,
             "backends": {"documental": {"status": "ok", "count": 1}},
         }
+        if degraded_reason is not None:
+            no_vectors = degraded_reason == "no_vectors"
+            retrieved.update(items=[], partial=not no_vectors,
+                             degraded={"layer": "semantic", "reason": degraded_reason})
+            retrieved["backends"] = {
+                "documental": {"status": "ok", "count": 0},
+                "semantic": {"status": "off" if no_vectors else "unavailable", "count": 0},
+            }
         manifest = {"items": [], "next_cursor": None, "has_more": False}
         script = {"capture_policy": [{"result": policy}] * 8, "document_manifest": [{"result": manifest}] * 4}
         for name in READ_TOOLS:
             result = retrieved
             if name == "context":
-                result = {**retrieved, "context": f"[{ref}] Dato remoto", "warnings": [warning], "truncated": False}
+                result = {**retrieved, "context": f"[{ref}] Dato remoto" if retrieved["items"] else "",
+                          "warnings": [warning], "truncated": False}
             action = {"result": result}
             if fail_read:
                 action = {"error": f"Error executing tool {name}: fixture de fallo {READ_KEY} {WRITE_KEY}"}
@@ -176,6 +186,30 @@ def test_lectura_informa_fallo_si_el_servidor_rechaza_la_consulta(cli, fake_mcp)
     assert re.fullmatch(r"kairos-it: FALLO [^:\n]+: \S.*", final_line(result))
     assert result.returncode == 1
     assert {call["name"] for call in tool_calls(server)} & READ_TOOLS
+
+
+@pytest.mark.parametrize("reason,expected", [
+    ("no_vectors", "no_vectors"),
+    ("timeout", "timeout"),
+    ("provider_error", "provider_error"),
+    ("texto libre remoto con no_vectors", "otro"),
+    (["no_vectors"], "otro"),
+], ids=["no-vectors", "timeout", "provider-error", "texto-libre", "tipo-invalido"])
+def test_fix2_fase6_lectura_informa_el_motivo_semantico_validado(cli, fake_mcp, reason, expected):
+    run, _ = cli
+    with fake_mcp(degraded_reason=reason) as server:
+        result = run("--fase", "lectura", port=server.port)
+
+    assert {call["name"] for call in tool_calls(server)} & READ_TOOLS
+    output = result.stdout + result.stderr
+    if expected == "no_vectors":
+        assert_ok(result)
+        assert expected in output, output
+    else:
+        assert result.returncode == 1 and final_line(result).startswith("kairos-it: FALLO lectura:"), output
+        assert expected in final_line(result), output
+    if expected == "otro":
+        assert "no_vectors" not in output, output
 
 
 @pytest.mark.parametrize("with_server", [False, True], ids=["sin-configuracion", "sin-clave-de-escritura"])
