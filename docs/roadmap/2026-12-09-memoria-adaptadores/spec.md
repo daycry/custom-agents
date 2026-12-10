@@ -25,9 +25,9 @@ generacion:
 
 # claude-mem y Kwipu como memorias externas opcionales
 
-> **Evaluación:** [`evaluation.md`](evaluation.md) (`en-revision`; go condicionado)
+> **Evaluación:** [`evaluation.md`](evaluation.md) (`en-revision`; go condicionado; revisada el 2026-12-10 con la enmienda)
 > **Plan de implementación:** pendiente
-> **Enmendada el 2026-12-09** con la verificación del código de claude-mem: ver «Enmienda 2026-12-09» al final. La evaluación debe revisarse.
+> **Enmendada el 2026-12-09** con la verificación del código de claude-mem: ver «Enmienda 2026-12-09» al final. La evaluación se revisó el 2026-12-10.
 > **Depende de:** [`kairos-memory`](../2026-11-26-kairos-memory/spec.md) (en curso). Esta spec no repite nada de esa iniciativa: usa sus piezas genéricas.
 
 > **Terminología:**
