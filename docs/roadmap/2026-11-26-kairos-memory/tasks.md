@@ -1376,9 +1376,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix5_
 
 - **Descripción**: `agent-kits/shared/schema-subset.py` implementa solo las 11 palabras clave que usan `session-summary.v1` y `observation.v1` y **falla cerrado** ante cualquier otra; límites de 1.000 nodos y profundidad 8. Los dos esquemas y sus ejemplos se copian a `kairos_assets/` con origen y fecha.
 - **Changelog**: Los resúmenes de sesión y los hitos se validan contra el esquema de Kairos antes de enviarse, sin dependencias externas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4,8h · real —
-- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real 0,08h (medición parcial)
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
 - **Previsión IA**: 1,58M in / 138k out tok · 14 €
 - **Dependencias**: ninguna
@@ -1389,19 +1389,31 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix5_
   - `python -m pytest -q agent-kits/shared/test_schema_subset.py` → verde (ejemplos válidos e inválidos de Kairos, palabra clave desconocida → error, 1.001 nodos y profundidad 9 → error)
 
 **Criterios de aceptación**
-- [ ] Los ejemplos válidos de Kairos validan y los inválidos fallan con la ruta del error.
-- [ ] Una palabra clave fuera de las 11 hace fallar la carga del esquema (no se ignora).
-- [ ] `concepts` y `files_*` con repetidos fallan (`uniqueItems`).
+- [x] Los ejemplos válidos de Kairos validan y los inválidos fallan con la ruta del error.
+- [x] Una palabra clave fuera de las 11 hace fallar la carga del esquema (no se ignora).
+- [x] `concepts` y `files_*` con repetidos fallan (`uniqueItems`).
 
 **Subtareas**
 - [x] RED: ejemplos y límites
-- [ ] GREEN: validador
+- [x] GREEN: validador
 - [x] Copiar esquemas y ejemplos con origen y fecha
 
-**Notas**: se puede ejecutar en paralelo con las Fases 5 y 6 (no depende de ellas). Patrón de módulo compartido con esquemas: `agent-kits/shared/schemas/taxonomy.schema.json`. `schema-provenance.json` registra el commit, la fecha y la ruta relativa de cada copia. La ventana Codex de `usage-meter` queda abierta para GREEN.
+**Notas**: se puede ejecutar en paralelo con las Fases 5 y 6 (no depende de ellas). Patrón de módulo compartido con esquemas: `agent-kits/shared/schemas/taxonomy.schema.json`. `schema-provenance.json` registra el commit, la fecha y la ruta relativa de cada copia. Para GREEN se reutilizó la ventana Codex de `usage-meter` abierta en RED.
 
 
 RED: `python -m pytest -q agent-kits/shared/test_schema_subset.py` falló con AssertionError (55 failed in 4.01s, exit 1). El esqueleto devuelve NotImplemented y la carga no rechaza los esquemas adversos · 2026-12-10.
+
+**Evidencia** (GREEN · 2026-12-10)
+
+- `python -m pytest -q agent-kits/shared/test_schema_subset.py` (exit 0).
+
+  ```text
+  .......................................................                  [100%]
+  55 passed in 1.13s
+  ```
+
+- R-ADAPT comprobó el validador con el control existente de neutralidad. Las comprobaciones adicionales cubrieron el escape de JSON Pointer y la igualdad JSON de objetos, listas, números y booleanos en `uniqueItems`.
+- `usage-meter` cerró la ventana `win-d2127b27f8a941ad83984c62fb0203e9` con 0,08 h IA y 15 min de reloj. La atribución conserva solo la sesión que abrió la ventana, por lo que la medición excluye la sesión GREEN.
 
 ### T-18 — Registro de hitos en `ledger-write.py` con ocurrencias
 
