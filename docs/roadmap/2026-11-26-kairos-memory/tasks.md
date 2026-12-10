@@ -1103,6 +1103,9 @@ RED del ajuste de fixtures · 2026-12-10. Con ambos módulos de test, `-n 2 -k p
 
 **Notas**: tabla y reglas en `design.md` §4 «Contrato de conciliación». La rotación con `replaced_by` conserva el actor: el reenvío idéntico sigue siendo seguro durante la gracia. Esta tarea concentra el riesgo de revisión de la iniciativa: corrección presupuestada al doble de la implementación.
 
+
+RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py` falló con AssertionError: faltan enviar, estado_remoto y probar_acceso (tabla documental, M2, M3, espera y reenvío íntegro, lápida y sonda con el falso local). Pytest: 47 failed in 4.18s (exit 1), todos por assert · 2026-12-10.
+
 ### T-16 — Revocación, `--check` por manifiesto, `--rebuild` y prueba real de publicación
 
 - **Descripción**: `revoke` consulta primero `document_status` y aplica la regla de acceso de `Resource not found` (M5); `verify` pagina `document_manifest` (`limit` ≤ 50, `next_cursor` → `cursor`), compara con `source_sha256` (nunca `canonical_hash`), detecta lápidas y reconstruye la generación desde `source.uri` si se perdió el estado local; `rebuild` reconstruye la proyección entera. `kairos-it.py` gana `--fase publicacion`.

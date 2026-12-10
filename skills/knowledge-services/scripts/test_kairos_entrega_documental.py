@@ -1,0 +1,437 @@
+"""T-15: conciliación documental y entrega con el motor y un MCP en loopback."""
+
+import importlib.util
+import json
+import socket
+import time
+from contextlib import contextmanager
+from hashlib import sha256
+from pathlib import Path
+from threading import Event
+from uuid import NAMESPACE_URL, uuid5
+
+import pytest
+
+from fixtures import mcp_fake_server as mcp_fake
+
+
+BACKENDS = Path(__file__).resolve().parents[1] / "backends"
+PROJECT = "proyecto-fixture"
+WRITE_KEY = "fixture-document-write"
+OTHER_ACTOR_KEY = "fixture-document-other-actor"
+POLICY = {"project_id": PROJECT, "capture_mode": "off", "capture_allowed": False}
+CONFLICT = "Error executing tool publish_document: Conflicting event or version"
+UNAVAILABLE = "Error executing tool publish_document: Memory service temporarily unavailable"
+CONTENT = "Café de prueba.\n"
+SOURCE_HASH = sha256(CONTENT.encode()).hexdigest()
+DOCUMENT_ID = str(uuid5(NAMESPACE_URL, f"custom-agents:{PROJECT}/fixture-entrada#g1"))
+
+
+@pytest.fixture(scope="module")
+def adapter():
+    spec = importlib.util.spec_from_file_location("fixture_kairos_delivery", BACKENDS / "kairos.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(autouse=True)
+def loopback_only(monkeypatch):
+    def guarded_connector(connect):
+        def guarded(sock, address):
+            assert address[0] == "127.0.0.1", f"Destino fuera del servidor falso: {address[0]}"
+            return connect(sock, address)
+        return guarded
+
+    monkeypatch.setattr(socket.socket, "connect", guarded_connector(socket.socket.connect))
+    monkeypatch.setattr(socket.socket, "connect_ex", guarded_connector(socket.socket.connect_ex))
+
+
+@pytest.fixture
+def config(tmp_path, adapter):
+    project = tmp_path / "project"
+    project.mkdir()
+    keys = tmp_path / "keys"
+    adapter._motor_entrega()._ruta_estado_privada(keys)
+    read_key, write_key = keys / "read.key", keys / "write.key"
+    for path, key in ((read_key, "fixture-document-read"), (write_key, WRITE_KEY)):
+        path.write_text(key, encoding="ascii")
+        path.chmod(0o600)
+    return {"_root": str(project), "project_id": PROJECT, "read_key_file": str(read_key),
+            "write_key_file": str(write_key), "huella_credencial": sha256(WRITE_KEY.encode()).hexdigest()}
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    class Clock:
+        now = 1_800_000_000
+
+        def time(self):
+            return self.now
+
+        def monotonic(self):
+            return self.now - 1_800_000_000
+
+        def advance(self, seconds):
+            self.now += seconds
+
+    clock = Clock()
+    monkeypatch.setattr(time, "time", clock.time)
+    return clock
+
+
+@contextmanager
+def destination(config, *, script=None, **options):
+    profile = json.loads((BACKENDS / "kairos_assets/mcp-fixture.json").read_text(encoding="utf-8"))
+    script = {"capture_policy": [{"result": POLICY}] * 8, **(script or {})}
+    with mcp_fake.mcp_fake_server(bearer=WRITE_KEY, script=script, profile=profile, **options) as server:
+        yield server, {**config, "base_url": f"http://127.0.0.1:{server.port}/mcp/"}
+
+
+def record(version=1, operation="publish"):
+    arguments = {"project_id": PROJECT}
+    if operation == "publish":
+        arguments["document"] = {
+            "document_id": DOCUMENT_ID, "version": version, "title": "Café de prueba",
+            "content": CONTENT, "category": "GOTCHA", "tags": ["café", "edición"],
+            "source": {"uri": f"custom-agents:{PROJECT}/fixture-entrada#g1", "sha256": SOURCE_HASH},
+            "validation": {"status": "validated", "evidence": ["validated_case"],
+                           "validated_by": "knowledge-curator"},
+        }
+    else:
+        arguments.update(document_id=DOCUMENT_ID, version=version)
+    rpc = {"jsonrpc": "2.0", "id": 2 ** 48 + version, "method": "tools/call",
+           "params": {"name": f"{operation}_document", "arguments": arguments}}
+    return {"grupo": DOCUMENT_ID, "orden": version, "operacion": operation,
+            "revision": sha256(str(version).encode()).hexdigest(),
+            "cuerpo": json.dumps(rpc, ensure_ascii=False)}
+
+
+def remote(version=1, *, source_hash=SOURCE_HASH, deleted=False, jobs=()):
+    return {"id": DOCUMENT_ID, "document_id": DOCUMENT_ID, "project_id": PROJECT,
+            "version": version, "source_sha256": source_hash, "canonical_hash": "f" * 64,
+            "deleted": deleted, "jobs": list(jobs), "untrusted": True}
+
+
+def job(state, error_code=None):
+    return {"id": f"job-{state}", "destination": "embed", "operation": "upsert",
+            "state": state, "error_code": error_code}
+
+
+def calls(server):
+    result = []
+    for request in server.requests:
+        if request.body:
+            message = json.loads(request.body)
+            if message.get("method") == "tools/call":
+                result.append((message["params"], request))
+    return result
+
+
+def called_tools(server):
+    return [params["name"] for params, _ in calls(server)]
+
+
+def call_adapter(adapter, method, *args):
+    operation = getattr(adapter, method, None)
+    assert callable(operation), f"Falta {method} en el consumidor documental"
+    return operation(*args)
+
+
+def enqueue(adapter, cfg, envelope):
+    motor = adapter._motor_entrega()
+    queue = adapter._cola_documental(Path(cfg["_root"]), cfg)
+    key = f"{envelope['grupo']}@v{envelope['orden']}#{envelope['operacion']}"
+    return queue, Path(motor.encolar(queue, key, envelope))
+
+
+def drain(adapter, queue, cfg, clock, **limits):
+    for operation in ("enviar", "estado_remoto", "probar_acceso"):
+        assert callable(getattr(adapter, operation, None)), f"Falta {operation} para drenar con Kairos"
+    return adapter._motor_entrega().drenar(queue, adapter, cfg, clock, max_registros=10,
+                                           max_segundos=5, **limits)
+
+
+def queue_counts(adapter, queue):
+    counts = adapter._motor_entrega().outbox.estado(str(queue))
+    return tuple(counts[state] for state in ("outbox", "done", "dead-letter"))
+
+
+@pytest.mark.parametrize("local_version,operation,response,expected,error_code", [
+    pytest.param(1, "publish", remote(), "completo", None, id="sin-jobs"),
+    pytest.param(1, "publish", remote(jobs=[job("succeeded")]), "completo", None, id="jobs-succeeded"),
+    pytest.param(1, "publish", remote(jobs=[job("pending")]), "pendiente", None, id="job-pending"),
+    pytest.param(1, "publish", remote(jobs=[job("running")]), "pendiente", None, id="job-running"),
+    pytest.param(1, "publish", remote(jobs=[job("unknown")]), "pendiente", None, id="job-unknown"),
+    pytest.param(1, "publish", remote(jobs=[job("pending"), job("failed", "superseded")]),
+                 "terminal", "superseded", id="failed-gana-a-pending"),
+    pytest.param(1, "publish", remote(source_hash="e" * 64), "permanente", None, id="otro-source-hash"),
+    pytest.param(2, "publish", remote(), "ausente", None, id="predecesora-publicacion"),
+    pytest.param(2, "revoke", remote(), "ausente", None, id="predecesora-revocacion"),
+    pytest.param(1, "publish", remote(2), "terminal", None, id="superada-publicacion"),
+    pytest.param(1, "revoke", remote(2), "terminal", None, id="superada-revocacion"),
+    pytest.param(1, "publish", remote(2, deleted=True), "terminal", None, id="lapida-publicacion"),
+    pytest.param(1, "revoke", remote(2, deleted=True), "completo", None, id="lapida-revocacion"),
+])
+def test_tabla_document_status(adapter, config, local_version, operation, response, expected, error_code):
+    with destination(config, script={"document_status": [{"result": response}]}) as (server, cfg):
+        result = call_adapter(adapter, "estado_remoto", record(local_version, operation), cfg)
+
+    assert result["status"] == expected
+    if error_code is not None:
+        assert result["error_code"] == error_code
+    assert [(params, request.headers["Authorization"]) for params, request in calls(server)] == [
+        ({"name": "document_status", "arguments": {"project_id": PROJECT, "document_id": DOCUMENT_ID}},
+         f"Bearer {WRITE_KEY}")
+    ]
+
+
+@pytest.mark.parametrize("operation", ["publish", "revoke"])
+@pytest.mark.parametrize("proof,expected", [
+    pytest.param("matching", "ausente", id="acceso-probado"),
+    pytest.param(None, "configuracion", id="sin-acceso"),
+    pytest.param("other-key", "configuracion", id="otra-huella"),
+    pytest.param("other-project", "configuracion", id="otro-proyecto"),
+])
+def test_resource_not_found_depende_de_la_pareja_credencial_proyecto(adapter, config, operation, proof, expected):
+    with destination(config) as (server, cfg):
+        identities = {"matching": (cfg["huella_credencial"], PROJECT),
+                      "other-key": ("otra-huella", PROJECT),
+                      "other-project": (cfg["huella_credencial"], "otro-proyecto")}
+        if proof is not None:
+            cfg["acceso_probado"] = lambda fingerprint, project: (fingerprint, project) == identities[proof]
+        result = call_adapter(adapter, "estado_remoto", record(operation=operation), cfg)
+
+    assert result["status"] == expected
+    assert called_tools(server) == ["document_status"]
+
+
+@pytest.mark.parametrize("operation", ["publish", "revoke"])
+@pytest.mark.parametrize("predecessor_dead", [False, True], ids=["en-cola", "en-dead-letter"])
+def test_hueco_de_version_nunca_autoriza_envio(adapter, config, operation, predecessor_dead):
+    with destination(config, script={"document_status": [{"result": remote(1)}]}) as (server, cfg):
+        queue, predecessor = enqueue(adapter, cfg, record(2))
+        if predecessor_dead:
+            outbox = adapter._motor_entrega().outbox
+            claimed = outbox.reclamar(str(queue), clave=predecessor.stem)
+            outbox.dead_letter(claimed, "La versión predecesora falló")
+        successor = record(3, operation)
+        enqueue(adapter, cfg, successor)
+        result = call_adapter(adapter, "estado_remoto", successor, cfg)
+
+    assert result["status"] == ("permanente" if predecessor_dead else "pendiente")
+    assert called_tools(server) == ["document_status"]
+
+
+@pytest.mark.parametrize("action,expected", [
+    pytest.param({"result": POLICY}, "completo", id="acceso-con-captura-apagada"),
+    pytest.param({"error": "Error executing tool capture_policy: Resource not found"},
+                 "configuracion", id="proyecto-inaccesible"),
+    pytest.param({"error": "Error executing tool capture_policy: Operation not permitted"},
+                 "configuracion", id="permiso-denegado"),
+])
+def test_probar_acceso_usa_capture_policy_con_clave_de_escritura(adapter, config, action, expected):
+    with destination(config, script={"capture_policy": [action]}) as (server, cfg):
+        result = call_adapter(adapter, "probar_acceso", cfg)
+
+    assert result["status"] == expected
+    assert [(params, request.headers["Authorization"]) for params, request in calls(server)] == [
+        ({"name": "capture_policy", "arguments": {"project_id": PROJECT}}, f"Bearer {WRITE_KEY}")
+    ]
+
+
+def test_motor_sonda_el_acceso_y_respeta_su_presupuesto(adapter, config, clock):
+    with destination(config) as (server, cfg):
+        queue, _ = enqueue(adapter, cfg, record())
+        first = drain(adapter, queue, cfg, clock, max_llamadas=1)
+        assert first["llamadas"] == 1
+        assert called_tools(server) == ["capture_policy"]
+        assert queue_counts(adapter, queue) == (1, 0, 0)
+        drain(adapter, queue, cfg, clock)
+
+    assert called_tools(server) == ["capture_policy", "capture_policy", "document_status", "publish_document"]
+
+
+def test_sonda_denegada_retiene_el_sobre_sin_consultarlo(adapter, config, clock):
+    script = {"capture_policy": [{"error": "Error executing tool capture_policy: Resource not found"}]}
+    with destination(config, script=script) as (server, cfg):
+        queue, path = enqueue(adapter, cfg, record())
+        original = path.read_bytes()
+        result = drain(adapter, queue, cfg, clock)
+
+    assert result["motivo"] == "configuracion"
+    assert called_tools(server) == ["capture_policy"]
+    assert queue_counts(adapter, queue) == (1, 0, 0)
+    assert path.read_bytes() == original
+
+
+def test_job_fallido_sale_de_la_cola_con_error_code(adapter, config, clock):
+    response = remote(jobs=[job("running"), job("failed", "indexing_failed")])
+    with destination(config, script={"document_status": [{"result": response}]}) as (server, cfg):
+        queue, path = enqueue(adapter, cfg, record())
+        drain(adapter, queue, cfg, clock)
+
+    assert called_tools(server) == ["capture_policy", "document_status"]
+    assert queue_counts(adapter, queue) == (0, 1, 0)
+    manifest = json.loads((queue / "done" / f"{path.name}.manifest.json").read_text(encoding="utf-8"))
+    assert (manifest["status"], manifest["error_code"]) == ("terminal", "indexing_failed")
+
+
+def test_lapida_publica_la_entrada_aprobada_con_una_generacion_nueva(adapter, config, clock, capsys):
+    local_id = "fixture-entrada"
+    relative = f"docs/knowledge/approved/gotchas/{local_id}.md"
+    markdown = (f"---\nid: {local_id}\nversion: 1\nestado: aprobado\ncategory: GOTCHA\n"
+                "title: Café de prueba\nevidencia: validated_case\nfuentes:\n  - docs/prueba.md\n"
+                f"---\n\n{CONTENT}")
+    root = Path(config["_root"])
+    approved = root / relative
+    approved.parent.mkdir(parents=True)
+    approved.write_bytes(markdown.encode())
+    operation = sha256(b"fixture-approval").hexdigest()
+    receipt = root / f"docs/knowledge/candidates/.curation/receipts/{operation}.json"
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text(json.dumps({"operation_id": operation, "status": "complete", "target": relative,
+                                   "target_sha256": sha256(approved.read_bytes()).hexdigest()}), encoding="utf-8")
+    local = adapter._motor_entrega()._cargar_compartido("knowledge-local")
+    entries, errors = local.index_snapshot([(relative, "gotchas", markdown)],
+                                            {"categories": [{"key": "GOTCHA"}]})
+    assert not errors
+    entry = {**entries[local_id], "id": local_id, "ruta": str(approved), "modo": "full"}
+
+    with destination(config, script={"document_status": [{"result": remote(2, deleted=True)}]}) as (server, cfg):
+        assert adapter.apply(adapter.plan([entry], cfg), cfg)["estado"] == "encolado"
+        queue = adapter._cola_documental(root, cfg)
+        tombstone = drain(adapter, queue, cfg, clock)
+        republish = adapter.apply(adapter.plan([entry], cfg), cfg)
+        delivery = drain(adapter, queue, cfg, clock)
+
+    documents = [params["arguments"]["document"] for params, _ in calls(server)
+                 if params["name"] == "publish_document"]
+    uri = f"custom-agents:{PROJECT}/{local_id}#g2"
+    assert [(doc["document_id"], doc["version"], doc["source"]["uri"]) for doc in documents] == [
+        (str(uuid5(NAMESPACE_URL, uri)), 1, uri)
+    ]
+    output = capsys.readouterr()
+    assert "generaci" in f"{output.out} {output.err} {tombstone} {republish} {delivery}".casefold()
+
+
+@pytest.mark.parametrize("action,expected", [
+    pytest.param({"error": UNAVAILABLE}, "incierto", id="servicio-no-disponible"),
+    pytest.param({"status": 502, "body": "<html>Bad gateway</html>"}, "incierto", id="http-502"),
+    pytest.param({"status": 503}, "incierto", id="http-503"),
+    pytest.param({"status": 504}, "incierto", id="http-504"),
+    pytest.param({"error": "Error executing tool publish_document: The store is busy; retry shortly"},
+                 "transitorio", id="busy"),
+    pytest.param({"error": "Error executing tool publish_document: The store took too long to answer; retry shortly"},
+                 "transitorio", id="took-too-long"),
+    pytest.param({"error": "Error executing tool publish_document: Resource not found"},
+                 "configuracion", id="ausencia-en-envio-retiene"),
+])
+def test_m3_clasifica_la_respuesta_al_cuerpo_persistido(adapter, config, action, expected):
+    envelope = record()
+    with destination(config, script={"publish_document": [action]}) as (server, cfg):
+        result = call_adapter(adapter, "enviar", envelope, cfg)
+
+    assert result["status"] == expected
+    [(params, request)] = calls(server)
+    assert params["name"] == "publish_document"
+    assert request.body == envelope["cuerpo"].encode("utf-8")
+    assert request.headers["Authorization"] == f"Bearer {WRITE_KEY}"
+
+
+@pytest.mark.parametrize("matching", [True, False], ids=["confirmado-tras-error", "otro-contenido"])
+def test_m2_concilia_inmediatamente_el_conflicto(adapter, config, clock, monkeypatch, matching):
+    class Handler(mcp_fake._Handler):
+        def _tool_response(self, message, name, args, action):
+            if action.get("wait_for_commit"):
+                self.server.wait_for_pending(timeout=3)
+            super()._tool_response(message, name, args, action)
+
+    monkeypatch.setattr(mcp_fake, "_Handler", Handler)
+    status = {"wait_for_commit": True} if matching else {"result": remote(source_hash="e" * 64)}
+    script = {"document_status": [{}, status],
+              "publish_document": [{"error": CONFLICT, "commit_after_response": matching}]}
+    with destination(config, script=script) as (server, cfg):
+        queue, _ = enqueue(adapter, cfg, record())
+        drain(adapter, queue, cfg, clock)
+
+    assert called_tools(server) == ["capture_policy", "document_status", "publish_document", "document_status"]
+    assert queue_counts(adapter, queue) == ((0, 1, 0) if matching else (0, 0, 1))
+
+
+@pytest.mark.parametrize("same_actor", [True, False], ids=["misma-clave", "otro-actor"])
+@pytest.mark.parametrize("failure", [{"status": 504}, {"error": UNAVAILABLE}], ids=["http-504", "servicio"])
+def test_m3_confirma_despues_del_error_y_concilia_sin_duplicar(adapter, config, clock, same_actor, failure):
+    confirm = Event()
+    action = {**failure, "commit_after_response": True, "delay": 1}
+    with destination(config, script={"publish_document": [action]}, sleep=lambda _: confirm.wait(5)) as (server, cfg):
+        queue, path = enqueue(adapter, cfg, record())
+        original = path.read_bytes()
+        try:
+            drain(adapter, queue, cfg, clock)
+            assert queue_counts(adapter, queue) == (1, 0, 0)
+            assert path.read_bytes() == original
+            clock.advance(59)
+            drain(adapter, queue, cfg, clock)
+            assert called_tools(server) == ["capture_policy", "document_status", "publish_document"]
+        finally:
+            confirm.set()
+        server.wait_for_pending(timeout=3)
+
+        if not same_actor:
+            Path(cfg["write_key_file"]).write_text(OTHER_ACTOR_KEY, encoding="ascii")
+            cfg["huella_credencial"] = sha256(OTHER_ACTOR_KEY.encode()).hexdigest()
+            server.bearer = f"Bearer {OTHER_ACTOR_KEY}"
+        clock.advance(2)
+        drain(adapter, queue, cfg, clock)
+
+    assert called_tools(server) == ["capture_policy", "document_status", "publish_document",
+                                    "capture_policy", "document_status"]
+    assert calls(server)[-1][1].headers["Authorization"] == (
+        f"Bearer {WRITE_KEY if same_actor else OTHER_ACTOR_KEY}"
+    )
+    assert queue_counts(adapter, queue) == (0, 1, 0)
+    assert set(server.writes["publish_document"].__self__.records) == {(PROJECT, DOCUMENT_ID)}
+
+
+@pytest.mark.parametrize("interruption", ["timeout", "connection-cut"])
+def test_m3_tras_corte_o_timeout_reintenta_solo_si_ausente_y_con_los_mismos_bytes(
+    adapter, config, clock, monkeypatch, interruption,
+):
+    release = Event()
+
+    class Handler(mcp_fake._Handler):
+        def _tool_response(self, message, name, args, action):
+            if action.get("interrupt"):
+                if interruption == "timeout":
+                    release.wait(5)
+                self.close_connection = True
+                return
+            super()._tool_response(message, name, args, action)
+
+    monkeypatch.setattr(mcp_fake, "_Handler", Handler)
+    with destination(config, script={"publish_document": [{"interrupt": True}]}) as (server, cfg):
+        envelope = record()
+        queue, path = enqueue(adapter, cfg, envelope)
+        try:
+            started = time.monotonic()
+            drain(adapter, queue, {**cfg, "_deadline_at": time.monotonic() + 1}, clock)
+            assert time.monotonic() - started < 5, "El cliente esperó a que el falso cerrara la conexión"
+            assert queue_counts(adapter, queue) == (1, 0, 0)
+            assert json.loads(path.read_bytes()) == envelope
+            assert called_tools(server) == ["capture_policy", "document_status", "publish_document"]
+        finally:
+            release.set()
+        clock.advance(61)
+        drain(adapter, queue, cfg, clock)
+        clock.advance(86_401)
+        drain(adapter, queue, cfg, clock)
+
+    observed = called_tools(server)
+    assert observed[:6] == ["capture_policy", "document_status", "publish_document",
+                            "capture_policy", "document_status", "publish_document"]
+    assert observed[6:] in ([], ["capture_policy", "document_status"])
+    assert [(request.body, request.headers["Authorization"]) for params, request in calls(server)
+            if params["name"] == "publish_document"] == [(envelope["cuerpo"].encode(), f"Bearer {WRITE_KEY}")] * 2
+    assert queue_counts(adapter, queue) == (0, 1, 0)
+    assert set(server.writes["publish_document"].__self__.records) == {(PROJECT, DOCUMENT_ID)}
