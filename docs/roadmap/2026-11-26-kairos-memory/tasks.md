@@ -1491,3 +1491,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py, tests/t
 
 
 
+
+## Revisión de dos lentes — intento 1: Fase 6 (T-14, T-15, T-16) — publicación documental, sin la tarea de mantenimiento del oráculo (T-14, T-15, T-16)
+
+Pendiente de revisión; sin veredicto.
