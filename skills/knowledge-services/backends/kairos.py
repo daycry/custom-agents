@@ -625,6 +625,7 @@ def _firma_documental(identidad, generacion):
 
 def _recibo_con_cache(lector, raiz, operacion, cache, carpeta, info, identidad_carpeta, sello):
     if info is None or lector._redirected(info) or not stat.S_ISREG(info.st_mode):
+        cache.pop(operacion, None)
         return None
     lectura = None
     if os.name != "nt":
@@ -637,6 +638,7 @@ def _recibo_con_cache(lector, raiz, operacion, cache, carpeta, info, identidad_c
         lectura = lector.read_bytes(raiz, f"{_RECIBOS}/{operacion}.json", max_bytes=_MAX_RECIBO,
                                     include_identity=True, include_digest=True, _checked_parent=carpeta)
         if lectura["status"] != "ok":
+            cache.pop(operacion, None)
             return None
         firma = _firma_documental(lectura["identity"], (*lectura["generation"], lectura["sha256"]))
     clave = f"{identidad_carpeta!r}:{firma}"
@@ -644,6 +646,7 @@ def _recibo_con_cache(lector, raiz, operacion, cache, carpeta, info, identidad_c
     if (isinstance(anterior, (list, tuple)) and len(anterior) == 2 and anterior[0] == clave
             and isinstance(anterior[1], (list, tuple)) and len(anterior[1]) == 2):
         return anterior[1]
+    cache.pop(operacion, None)
     if lectura is None:
         identidad = (identidad_carpeta[0], sello[0], stat.S_IFREG) if sello else None
         recibo = _leer_recibo_documental(raiz, operacion, carpeta=carpeta, info=info, identidad=identidad)
@@ -661,8 +664,12 @@ def _recibo_con_cache(lector, raiz, operacion, cache, carpeta, info, identidad_c
 def _recibos_documentales(raiz, aprobados, fin=float("inf"), cache=None):
     lector = _motor_entrega()._cargar_compartido("local-read")
     _comprobar_plazo(fin)
+    if fin != float("inf") and cache is None:
+        cache = _cache_recibos(raiz)
     listado = lector.list_names(raiz, _RECIBOS, max_entries=_MAX_RECIBOS, include_metadata=fin != float("inf"))
     if listado["status"] == "not_found":
+        if cache is not None:
+            cache.clear()
         return {}
     if listado["status"] != "ok":
         if fin != float("inf"):
@@ -684,8 +691,6 @@ def _recibos_documentales(raiz, aprobados, fin=float("inf"), cache=None):
         if identidad_carpeta != listado["directory_identity"]:
             raise OSError("La carpeta de recibos cambió")
         ancestros.append((carpeta, identidad_carpeta))
-        if cache is None:
-            cache = _cache_recibos(raiz)
         if len(cache) > _MAX_RECIBOS:
             cache.clear()
         if os.name == "nt":
@@ -693,6 +698,11 @@ def _recibos_documentales(raiz, aprobados, fin=float("inf"), cache=None):
     recibos = {}
     operaciones = [nombre[:-5] for nombre in listado["names"]
                    if nombre.endswith(".json") and _SHA256.fullmatch(nombre[:-5])]
+    if cache is not None:
+        presentes = {operacion for operacion in operaciones
+                     if f"{operacion}.json" in listado["metadata"]}
+        for operacion in cache.keys() - presentes:
+            del cache[operacion]
 
     def leer(operacion):
         if cache is None:
@@ -725,7 +735,7 @@ def _recibos_documentales(raiz, aprobados, fin=float("inf"), cache=None):
 
 
 def _serializar_cache_documental(cache, revision):
-    """Prioriza recibos y hashes, y conserva las instantáneas de aprobados que caben."""
+    """Prioriza recibos y hashes, y en cada sección conserva las entradas más recientes que caben."""
     encoder = json.JSONEncoder(separators=(",", ":"))
     envoltura = encoder.encode({**dict.fromkeys(cache, {}), "revision": revision})
     disponible = _MAX_CACHE_DOCUMENTAL - len(envoltura)
@@ -734,17 +744,20 @@ def _serializar_cache_documental(cache, revision):
     for seccion, entradas in cache.items():
         partes.extend((encoder.encode(seccion), ":{"))
         guardadas = 0
-        for clave, valor in entradas.items():
+        fragmentos = []
+        for clave, valor in reversed(entradas.items()):
             if guardadas == _MAX_RECIBOS:
                 break
             entrada = f"{encoder.encode(clave)}:{encoder.encode(valor)}"
             coste = len(entrada) + bool(guardadas)
             if coste <= disponible:
                 if guardadas:
-                    partes.append(",")
-                partes.append(entrada)
-                disponible -= coste
+                    fragmentos.append(",")
+                fragmentos.append(entrada)
                 guardadas += 1
+                disponible -= coste
+        # Al recargar el JSON se recupera el orden de antigua a reciente.
+        partes.extend(reversed(fragmentos))
         expulsadas += len(entradas) - guardadas
         partes.append("},")
     partes.append(f'"revision":{encoder.encode(revision)}}}')
@@ -776,10 +789,11 @@ def _cache_verificacion(cola, fin, *, solo_lectura):
                           if isinstance(datos.get(seccion), dict) and len(datos[seccion]) <= _MAX_RECIBOS})
     except (OSError, ValueError, RecursionError):
         pass
+    tenia_entradas = any(cache.values())
     try:
         yield cache
     finally:
-        if not solo_lectura and monotonic() < fin and any(cache.values()):
+        if not solo_lectura and monotonic() < fin and (tenia_entradas or any(cache.values())):
             raw, expulsadas = _serializar_cache_documental(cache, revision)
             if expulsadas:
                 print(f"Verificación documental: {expulsadas} entradas fuera de la caché por su límite de capacidad",
@@ -1776,6 +1790,7 @@ def _entradas_verificables(raiz, cfg, *, con_huellas=False, cache=None):
                 # Sin ChangeTime, solo los bytes de esta lectura validan la instantánea.
                 firma = _firma_documental(identidad, (*resultado["generation"], huella))
             texto = resultado["text"].replace("\r\n", "\n").replace("\r", "\n")
+            cache.pop(relativa, None)
             cache[relativa] = (firma, huella, texto)
         huellas[ruta] = (relativa, huella)
         return texto
@@ -1812,6 +1827,8 @@ def _generaciones_remotas(remotos):
 def _proyeccion_documental(entries, huellas, recibos, cola, proyecto, remotos, fin, cache, archivos):
     generaciones = _generaciones_remotas(remotos)
     proyeccion = {}
+    hashes = cache["contenido"]
+    presentes = set()
     for entrada in entries:
         _comprobar_plazo(fin)
         ruta, huella = huellas[entrada["ruta"]]
@@ -1824,14 +1841,17 @@ def _proyeccion_documental(entries, huellas, recibos, cola, proyecto, remotos, f
         generacion = max(local, generaciones.get(id_local, 1))
         uri, identificador = _identidad_documental(proyecto, id_local, generacion)
         clave = f"{identificador}:{_revision_documental(entrada, huella)}:{operacion}"
-        contenido = cache["contenido"].get(clave)
+        contenido = hashes.get(clave)
         if not isinstance(contenido, str) or not _SHA256.fullmatch(contenido):
             documento = _preparar_documento(entrada, operacion, uri, identificador)
             if documento is None:
                 continue
             contenido = documento["source"]["sha256"]
-            cache["contenido"][clave] = contenido
+            hashes[clave] = contenido
+        presentes.add(clave)
         proyeccion[identificador] = (entrada, huella, generacion, contenido)
+    for clave in hashes.keys() - presentes:
+        del hashes[clave]
     return proyeccion
 
 

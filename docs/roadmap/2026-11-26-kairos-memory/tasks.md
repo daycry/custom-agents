@@ -1045,7 +1045,7 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 - **Descripción**: `plan`/`apply` de `kairos.py` construyen cada documento de `approved/` enrutado: `content` redactado (T-02) antes del hash, `source.sha256`, `document_id` = UUIDv5(`project_id`, ID local, generación), `source.uri` = `custom-agents:<project_id>/<id_local>#g<n>`, `title`, `tags` como lista, versión secuencial y `validation` con la evidencia del recibo del curator (`curator:operation:<operation_id>` + `fuentes` + nivel). Sin recibo válido, la entrada se queda en local con aviso y remedio. Tope de 262.144 bytes antes de encolar.
 - **Changelog**: Solo se publica lo aprobado por el curator, con su evidencia y una identidad estable que se puede reconstruir.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,6h · real —
 - **Tiempo IA (ejec.)**: est. 4,2h · real 0,21h
 - **Supervisión**: est. 1,05h (≈25 % IA) · real —
@@ -1137,6 +1137,17 @@ RED: `agent-kits/shared/test_redact_para.py (fix4_fase6 y test_fix3_fase6_redact
 
 
 RED: `agent-kits/shared/test_redact_para.py -k fix5_fase6` falló con 2 AssertionError en fix5 (J1, oráculo 4417ef8): 2 failed, 645 deselected in 5.70s (exit 1). Tres casos fijos con discrepancias y 3840 muestras en 3.37s, 1590 con K visible y 146 detectadas por el oráculo. Sin la copia externa: 2 failed, 645 deselected in 4.21s. Con el redactor temporal de d27df6f y el mismo oráculo: 2 passed, 645 deselected in 4.99s (exit 0), incluidos los tres casos fijos · 2026-12-10.
+
+RED: `test_redact_para.py -k fix5_fase6_redacta_continuaciones` reprodujo el secreto visible bajo un valor plano con LF, CRLF y LF-CR. Pytest: `3 failed, 1 passed, 647 deselected in 0.96s` (exit 1). Una sonda de 30.000 muestras con un salto elegido por línea encontró además 428 detecciones en la salida y 1.080 valores que 4417ef8 tapaba y el cliente conservaba · 2026-12-10.
+
+**Evidencia GREEN fix5 (2026-12-10)**
+
+- J1 y H1. Se unen en orden los tramos calculados sobre el texto original con LF/CRLF y con CR como salto adicional. Se cubren cabeceras partidas por CR, límites codificados y continuaciones indentadas de valores planos. Cada lectura recorre el texto en tiempo lineal.
+- `f12/fz1c.py` y `f11/fz1.py` (semillas 1, 2, 3 y 7) contra `4417ef8` → 30.000 muestras por ejecución, 0 discrepancias en las cinco ejecuciones. La sonda adicional de 30.000 muestras con mezcla por línea dio 0 discrepancias y 0 fugas. `f11/cr.py` y `f12/cr2.py` → 0 fugas en 8 y 24 casos.
+- `PRIVACY_ORACLE_FIX4_PATH` con `privacy.py` de `4417ef8`, pruebas fix4 y fix5 de T-14 y T-16 → `21 passed, 672 deselected in 21.41s` (exit 0).
+- Los casos fix5 con el oráculo vendorizado dieron `12 passed, 681 deselected in 5.04s`. Al cuadruplicar una entrada mixta de 500 a 2.000 bloques, el coste mediano de CPU pasó de 0,1562 s a 0,5469 s (3,50×).
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_documento.py` → `21 passed in 10.16s` (exit 0).
+- `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → `71 passed in 19.47s` (exit 0).
 
 ### T-15 — Envío y estado remoto documental: tabla de `document_status`, M2, M3 y entrega incierta
 
@@ -1319,6 +1330,19 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix4_
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix5_fase6` falló con 3 AssertionError en fix5 (J2): 3 failed, 36 deselected in 15.94s (exit 1). La siguiente pasada retuvo tres recibos borrados y expulsó un aprobado vivo. El tope de entradas retuvo los cinco recibos más viejos y expulsó los cinco más nuevos. El tope de bytes expulsó los dos aprobados más nuevos. `usage-meter` midió 0,06 h IA y 5 min de reloj para la pasada conjunta de T-14 y T-16, con cobertura completa · 2026-12-10.
+
+**Evidencia GREEN fix5 (2026-12-10)**
+
+- J2. El inventario poda aprobados y recibos ausentes, y la proyección descarta las huellas sin una entrada y un recibo vigentes. Al alcanzar el límite de bytes o de entradas, cada sección prioriza las entradas incorporadas o actualizadas más recientemente y conserva ese orden al recargar la caché.
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → `60 passed in 211.65s` (exit 0).
+- Regresión solicitada con `-n 2 -m "not serie"` y el oráculo externo → `2301 passed, 2 skipped in 622.64s` (exit 0).
+- Primera pasada `-m serie` con el oráculo externo → `1 failed, 34 passed, 2303 deselected in 319.12s`. La segunda comprobación con 1.000 aprobados devolvió plazo agotado tras 6,06 s.
+- `python -m pytest -q skills/knowledge-services/scripts` → `2 failed, 463 passed, 1 skipped in 633.10s`. Fallaron los plazos del caso de 1.000 aprobados (6,06 s) y de CA-04 con destino caído (6,97 s; límite de 5 s).
+- El perfil de la prueba con 1.000 aprobados reprodujo el agotamiento del plazo tanto con el código del fix5 (5,35 s) como con los módulos de `HEAD` antes del GREEN (6,18 s). En ambos se agotó el presupuesto durante la lectura de recibos. La serialización de la caché tardó entre 0,012 s y 0,015 s.
+- Al repetir los dos fallos por separado, CA-04 con destino caído dio `1 passed in 18.12s`. La prueba `serie` de 1.000 aprobados volvió a agotar el plazo tras 5,39 s en la segunda pasada.
+- La repetición de ese mismo caso `-m serie` con un `--basetemp` nuevo y de ruta corta dio `1 passed in 76.93s` (exit 0). Los 35 casos de `serie` y los dos fallos de la suite completa tienen un resultado verde en la ejecución conjunta o en la repetición aislada.
+- Conservación de párrafos y `test_context_footprint.py` → `58 passed in 30.52s`. Interop → 84 ficheros al día. Lint del plugin → 0 errores y 16 avisos previos. Alcance contra `HEAD` → 0 rutas fuera de alcance. La base histórica `1436aaa` registra las 36 rutas y los 5 criterios previos al fix5.
+- `usage-meter close --runtime codex` persistió las dos mediciones con cobertura completa. La pasada conjunta registra 0,23 h IA y 43 min de reloj. Las ventanas se solapan y se cuenta una sola vez.
 
 ## Fase 7 — Envío episódico (journal e hitos)
 

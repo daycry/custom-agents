@@ -489,6 +489,30 @@ def test_fix5_fase6_redacta_bloques_yaml_con_finales_de_linea(oraculo_yaml_fix4)
     assert not fallos, repr(fallos)
 
 
+@pytest.mark.parametrize("plantilla", [
+    "credentials\r:\t&a |\n x\r%s\r\nnext: 1\r",
+    " \x1b[1mmy.key :\n\r!!binary |\n    x\r%s\r\nnext: 1\r\n",
+    "\x1b[1mmy.key : abc\n\r    next: 1\r\n",
+])
+def test_fix5_fase6_redacta_valores_yaml_tras_un_limite_cr_o_csi(plantilla, oraculo_yaml_fix4):
+    secreto = _SECRETO_YAML_FIX5 if "%s" in plantilla else "abc"
+    texto = plantilla.replace("%s", secreto)
+    salida = redact.redactar_para(texto, MARCA)
+    assert (secreto in salida, oraculo_yaml_fix4(salida), MARCA in salida, "next: 1" in salida) == (
+        False, False, True, True
+    ), repr(salida)
+
+
+@pytest.mark.parametrize("final_cabecera,final_cuerpo", [
+    ("\n", "\n"), ("\r\n", "\r\n"), ("\r", "\n"), ("\n\r", "\r\n"),
+])
+def test_fix5_fase6_redacta_continuaciones_yaml_de_valores_planos(final_cabecera, final_cuerpo):
+    secreto = _SECRETO_YAML_FIX5
+    texto = f"password: abc{final_cabecera}  inicio\r{secreto}{final_cuerpo}next: 1\n"
+    salida = redact.redactar_para(texto, MARCA)
+    assert (secreto in salida, salida.endswith("next: 1\n")) == (False, True), repr(salida)
+
+
 def _bloques_yaml_fix5(azar, finales, muestras):
     # Ejes de las sondas fz1 y fz1c. Cada muestra coloca el testigo bajo una clave sensible.
     claves = (

@@ -479,11 +479,11 @@ _NOMBRE_CUERPO = r"""(?:[A-Za-z0-9_.-]|\\+u[0-9a-fA-F]{4}){0,127}"""
 _NOMBRE_FIN = r"""(?:\\*["'])?\s*[:=]\s*"""
 
 
-def _patron_nombres(fin, comillas=r"""["']"""):
+def _patron_nombres(fin, comillas=r"""["']""", cuerpo=_NOMBRE_CUERPO):
     return re.compile(
         r"(?<![A-Za-z0-9_.\\-])((?:\\*" + comillas + r")?((?:[A-Za-z_]|\\+u[0-9a-fA-F]{4})"
-        + _NOMBRE_CUERPO + ")" + fin + ")"
-        r"|(?<=\\)(" + comillas + r"?((?:[A-Za-z_]|\\u[0-9a-fA-F]{4})" + _NOMBRE_CUERPO + ")" + fin + ")")
+        + cuerpo + ")" + fin + ")"
+        r"|(?<=\\)(" + comillas + r"?((?:[A-Za-z_]|\\u[0-9a-fA-F]{4})" + cuerpo + ")" + fin + ")")
 
 
 _NOMBRES_RE = _patron_nombres(_NOMBRE_FIN)
@@ -497,10 +497,15 @@ _COMILLA_VALOR_RE = re.compile(r"""(\\*)(["'])""")
 _FIN_VALOR_RE = re.compile(r"""[\r\n&}\]"']""")      # terminador del valor sin comillas (privacy.py:55)
 _TRAS_MARCADOR_RE = re.compile(r"""$|[\s,;&}\]"']""")  # lo único que puede seguir al marcador (privacy.py:39)
 _FIN_LINEA_RE = re.compile(r"\r?\n")
-_CLAVE_YAML_FIN = r"""(?:\\*["'\x60])?[ \t\f\v]*(?::[ \t\f\v]*|\Z)"""
+_CLAVE_YAML_FIN = r"""(?:\\*["'\x60])?[ \t\r\f\v]*(?::[ \t\r\f\v]*|\Z)"""
 _CLAVE_YAML_RE = _patron_nombres(_CLAVE_YAML_FIN, r"""["'\x60]""")
+# También se comprueban nombres partidos por un CR dentro de una línea LF.
+_CLAVE_YAML_CR_RE = _patron_nombres(
+    _CLAVE_YAML_FIN, r"""["'\x60]""", r"(?:[A-Za-z0-9_.-]|\r+(?=[A-Za-z0-9_.-])|\\+u[0-9a-fA-F]{4}){0,127}")
 _CLAVE_YAML_TRAS_LIMITE_RE = re.compile(
     r"""((?:\\*["'\x60])?((?:[A-Za-z_]|\\+u[0-9a-fA-F]{4})""" + _NOMBRE_CUERPO + ")" + _CLAVE_YAML_FIN + ")")
+_ASIGNACION_YAML_TRAS_LIMITE_RE = re.compile(
+    r"""((?:\\*["'])?((?:[A-Za-z_]|\\+u[0-9a-fA-F]{4})""" + _NOMBRE_CUERPO + r""")(?:\\*["'])?\s*:\s*)""")
 # Los escapes de transporte y de terminal también delimitan nombres para el oráculo.
 _LIMITE_CODIFICADO_RE = re.compile(
     r"(?:\x1b|\\(?:u001[bB]|x1[bB]|e|033))\[|\x9b|"
@@ -508,15 +513,19 @@ _LIMITE_CODIFICADO_RE = re.compile(
     r"x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})")
 _FIN_CSI_YAML_RE = re.compile(r"[ -?]*[@-~]")
 _HEX_ESCAPE_RE = re.compile(r"[0-9a-fA-F]{2}")
-_CONTINUA_CLAVE_YAML_RE = re.compile(r"[^:\w]*:[ \t\f\v]*")
+_CONTINUA_CLAVE_YAML_RE = re.compile(r"[^:\w]*:[ \t\r\f\v]*")
 _PROPIEDAD_YAML_RE = re.compile(r"[&!][^ \t\r\n\f\v,\[\]{}]+(?:[ \t]+|\Z)")
-_BLOQUE_YAML_RE = re.compile(r"[|>](?:[1-9][+-]?|[+-][1-9]?)?[ \t]*(?:#.*)?\Z")
+_BLOQUE_YAML_RE = re.compile(r"[|>](?:[1-9][+-]?|[+-][1-9]?)?[ \t\f\v]*(?:#.*)?\Z")
 _POSIBLE_BLOQUE_YAML_RE = re.compile(r"[|>&!]")
-# Un CR sin LF pertenece a la línea, tanto en la cabecera como en el cuerpo.
 _LINEA_YAML_RE = re.compile(r"([^\n]*?)(" + _FIN_LINEA_RE.pattern + r"|\Z)")
+_LINEA_YAML_CR_RE = re.compile(r"([^\r\n]*)(\r\n|[\r\n]|\Z)")
+_CR_SUELTO_RE = re.compile(r"\r(?!\n)")
+_POSIBLE_CONTINUACION_YAML_RE = re.compile(r"[\r\n] ")
+_INICIO_CONTINUACION_YAML_RE = re.compile(r"\r* ")
 _ESPACIOS_YAML_RE = re.compile(r" *")
 _SANGRIA_YAML_RE = re.compile(r"[ \t]*")
-_ESPACIO_VALOR_YAML_RE = re.compile(r"[ \t\f\v]*")
+_SANGRIA_CUERPO_YAML_RE = re.compile(r"\r*([ \t]*)")
+_ESPACIO_VALOR_YAML_RE = re.compile(r"[ \t\r\f\v]*")
 _CITAS_YAML_RE = re.compile(r"(?:[ \t]*>)+")
 _NOMBRE_BLOQUE_EXTRA_RE = re.compile(r"key|auth|sig|signature|hmac|pat|credential", re.I | re.ASCII)
 _NOMBRES_BLOQUE_PUBLICOS = frozenset(("public_key", "cache_key", "partition_key", "foreign_key",
@@ -665,27 +674,35 @@ def _fin_sin_comillas(texto, inicio):
         cursor = k + 1
 
 
-def _claves_yaml_codificadas(linea):
+def _claves_yaml_codificadas(linea, patron):
     for limite in _LIMITE_CODIFICADO_RE.finditer(linea):
         posicion = limite.end()
         if limite[0].endswith("[") or limite[0] == "\x9b":
             csi = _FIN_CSI_YAML_RE.match(linea, posicion)
             if csi:
                 posicion = csi.end()
-        if clave := _CLAVE_YAML_TRAS_LIMITE_RE.match(linea, posicion):
+        if clave := patron.match(linea, posicion):
             yield clave
         if limite[0] == "%25" and _HEX_ESCAPE_RE.match(linea, posicion):
-            if clave := _CLAVE_YAML_TRAS_LIMITE_RE.match(linea, posicion + 2):
+            if clave := patron.match(linea, posicion + 2):
                 yield clave
 
 
-def _cabeceras_yaml(texto):
+def _cabeceras_yaml(texto, lineas):
     """Localiza nombre y dos puntos sin interpretar el prefijo de la línea."""
     pendiente = None
     valor_pendiente = None
-    for renglon in _LINEA_YAML_RE.finditer(texto):
-        linea = renglon[1]
-        padre = _ESPACIOS_YAML_RE.match(linea).end()
+    sangria_lf = None
+    for renglon in lineas.finditer(texto):
+        linea, salto = renglon.groups()
+        sangria = _ESPACIOS_YAML_RE.match(linea).end()
+        padre = sangria if sangria_lf is None else min(sangria, sangria_lf)
+        if salto == "\r":
+            # Un nombre tras CR puede heredar el margen de la línea que ve el oráculo.
+            if sangria_lf is None:
+                sangria_lf = sangria
+        else:
+            sangria_lf = None
         if valor_pendiente is not None:
             yield renglon, linea, _ESPACIO_VALOR_YAML_RE.match(linea).end(), valor_pendiente
             if linea.strip():
@@ -700,14 +717,20 @@ def _cabeceras_yaml(texto):
             elif linea.strip() and not linea.lstrip().startswith("#"):
                 pendiente = None
         claves = _CLAVE_YAML_RE.finditer(linea)
+        if "\r" in linea:
+            partidas = (clave for clave in _CLAVE_YAML_CR_RE.finditer(linea) if "\r" in (clave[2] or clave[4]))
+            claves = merge(claves, partidas, key=lambda clave: clave.start())
         if "%" in linea or "\\" in linea or "\x1b" in linea or "\x9b" in linea:
-            claves = merge(claves, _claves_yaml_codificadas(linea), key=lambda clave: clave.start())
+            claves = merge(claves, _claves_yaml_codificadas(linea, _CLAVE_YAML_TRAS_LIMITE_RE),
+                           key=lambda clave: clave.start())
         for clave in claves:
-            nombre = _normalizar_nombre_secreto(clave[2] or clave[4])
+            nombre = _normalizar_nombre_secreto((clave[2] or clave[4]).replace("\r", ""))
+            nombre_secreto = _NOMBRE_SECRETO_RE.search(nombre) is not None
             if not (_NOMBRE_BLOQUE_EXTRA_RE.fullmatch(nombre) or (
-                    _NOMBRE_SECRETO_RE.search(nombre) and nombre.lower() not in _NOMBRES_BLOQUE_PUBLICOS)):
+                    nombre_secreto and nombre.lower() not in _NOMBRES_BLOQUE_PUBLICOS)):
                 continue
-            cabecera = (padre, linea, clave.start())
+            admite_plano = nombre_secreto and nombre.lower() not in _NOMBRES_NO_SECRETOS
+            cabecera = (padre, linea, clave.start(), admite_plano)
             if clave[0].rstrip().endswith(":"):
                 yield renglon, linea, clave.end(), cabecera
                 if clave.end() == len(linea):
@@ -716,7 +739,7 @@ def _cabeceras_yaml(texto):
                 pendiente = cabecera
 
 
-def _fin_bloque_yaml(texto, inicio, padre, prefijo, linea_valor):
+def _fin_bloque_yaml(texto, inicio, padre, prefijo, linea_valor, lineas):
     """Aplica la sangría del oráculo y admite además márgenes de texto citado."""
     es_cita = _CITAS_YAML_RE.match(prefijo) is not None
     margen = prefijo.strip(" \t")
@@ -724,10 +747,11 @@ def _fin_bloque_yaml(texto, inicio, padre, prefijo, linea_valor):
     if es_cita and (cita := _CITAS_YAML_RE.match(linea_valor)):
         sangria_margen = _SANGRIA_YAML_RE.match(linea_valor, cita.end()).end() - cita.end()
     fin = inicio
-    for renglon in _LINEA_YAML_RE.finditer(texto, inicio):
+    for renglon in lineas.finditer(texto, inicio):
         linea = renglon[1]
-        contenido = _SANGRIA_YAML_RE.match(linea).end()
-        if contenido < len(linea) and contenido <= padre:
+        sangria = _SANGRIA_CUERPO_YAML_RE.match(linea)
+        contenido = sangria.end()
+        if contenido < len(linea) and contenido - sangria.start(1) <= padre:
             cita = _CITAS_YAML_RE.match(linea) if es_cita else None
             if cita:
                 margen_fin = cita.end()
@@ -742,22 +766,47 @@ def _fin_bloque_yaml(texto, inicio, padre, prefijo, linea_valor):
     return fin
 
 
-def _bloques_yaml_para(texto, marcador):
-    """Cubre el valor y sus líneas subordinadas antes de redactar asignaciones de una línea."""
-    if ":" not in texto or not _POSIBLE_BLOQUE_YAML_RE.search(texto):
-        return texto
-    partes, cursor = [], 0
-    for renglon, linea, inicio, (padre, linea_clave, limite_prefijo) in _cabeceras_yaml(texto):
+def _tramos_yaml(texto, lineas, marcador):
+    """Emite tramos disjuntos en orden para una lectura de los saltos de línea."""
+    cursor = 0
+    for renglon, linea, inicio, cabecera in _cabeceras_yaml(texto, lineas):
+        padre, linea_clave, limite_prefijo, admite_plano = cabecera
         posicion = renglon.start() + inicio
         if posicion < cursor:
             continue
         valor = inicio
         while propiedad := _PROPIEDAD_YAML_RE.match(linea, valor):
             valor = propiedad.end()
-        if valor == inicio and not _BLOQUE_YAML_RE.match(linea, valor):
+        bloque = valor != inicio or _BLOQUE_YAML_RE.match(linea, valor) is not None
+        if not bloque:
+            # Un escalar plano bajo una clave al comienzo de línea también puede continuar indentado.
+            if (not admite_plano or limite_prefijo != padre or inicio == len(linea)
+                    or not _INICIO_CONTINUACION_YAML_RE.match(texto, renglon.end())
+                    or _COMILLA_VALOR_RE.match(linea, inicio) or _PREFIJO_SEGURO_RE.match(linea, inicio)
+                    or (linea.startswith(marcador, inicio) and _TRAS_MARCADOR_RE.match(linea, inicio + len(marcador)))
+                    or _es_valor_seguro(linea[inicio:], marcador)):
+                continue
+        fin = _fin_bloque_yaml(texto, renglon.end(), padre, linea_clave[:limite_prefijo], linea, lineas)
+        if not bloque and fin == renglon.end():
             continue
-        partes.extend((texto[cursor:posicion], marcador, renglon[2]))
-        cursor = _fin_bloque_yaml(texto, renglon.end(), padre, linea_clave[:limite_prefijo], linea)
+        cursor = fin
+        yield posicion, cursor, renglon[2]
+
+
+def _bloques_yaml_para(texto, marcador):
+    """Une los tramos del oráculo (LF/CRLF) y los que añade un CR como salto."""
+    if ":" not in texto or not (_POSIBLE_BLOQUE_YAML_RE.search(texto)
+                                or _POSIBLE_CONTINUACION_YAML_RE.search(texto)):
+        return texto
+    tramos = _tramos_yaml(texto, _LINEA_YAML_RE, marcador)
+    if _CR_SUELTO_RE.search(texto):
+        # Ambas lecturas recorren el original: redactar una primero puede ocultar la cabecera de la otra.
+        tramos = merge(tramos, _tramos_yaml(texto, _LINEA_YAML_CR_RE, marcador), key=lambda tramo: tramo[0])
+    partes, cursor = [], 0
+    for inicio, fin, salto in tramos:
+        if inicio >= cursor:
+            partes.extend((texto[cursor:inicio], marcador, salto))
+        cursor = max(cursor, fin)
     if not partes:
         return texto
     partes.append(texto[cursor:])
@@ -767,10 +816,13 @@ def _bloques_yaml_para(texto, marcador):
 def _asignaciones_para(texto, marcador):
     """`nombre_de_secreto = valor` → `nombre_de_secreto = <marcador>` con el valor COMPLETO."""
     partes, posicion = [], 0
-    for m in _NOMBRES_RE.finditer(texto):
-        if m.start() < posicion or not es_nombre_secreto(m.group(2) or m.group(4)):
+    nombres = ((m.start(), m.end(), m[2] or m[4]) for m in _NOMBRES_RE.finditer(texto))
+    if "%" in texto or "\\" in texto or "\x1b" in texto or "\x9b" in texto:
+        codificadas = _claves_yaml_codificadas(texto, _ASIGNACION_YAML_TRAS_LIMITE_RE)
+        nombres = merge(nombres, ((m.start(), m.end(), m[2]) for m in codificadas))
+    for comienzo, inicio, nombre in nombres:
+        if comienzo < posicion or not es_nombre_secreto(nombre):
             continue
-        inicio = m.end()
         if _PREFIJO_SEGURO_RE.match(texto, inicio) or (
                 texto.startswith(marcador, inicio) and _TRAS_MARCADOR_RE.match(texto, inicio + len(marcador))):
             continue
