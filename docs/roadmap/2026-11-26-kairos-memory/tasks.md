@@ -40,12 +40,12 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 2 — Cliente MCP genérico y servidor falso | 3 | 3 | 100.0% | 0 / 30,0h | 0 / 10,2h | 0 / 2,55h | 0 / 7,31M |
 | Fase 3 — Adaptador kairos: salud y lectura | 5 | 5 | 100.0% | 0 / 22,8h | 0 / 8,78h | 0 / 2,07h | 0 / 5,94M |
 | Fase 4 — /setup y /doctor | 2 | 2 | 100.0% | 0 / 15,0h | 0 / 6,24h | 0 / 1,56h | 0 / 4,47M |
-| Fase 5 — Motor de entrega reutilizable | 0 | 2 | 0% | 0 / 9,0h | 0 / 5,04h | 0 / 1,26h | 0 / 3,61M |
+| Fase 5 — Motor de entrega reutilizable | 2 | 2 | 100.0% | 0 / 9,0h | 0 / 5,04h | 0 / 1,26h | 0 / 3,61M |
 | Fase 6 — Publicación documental | 0 | 4 | 0% | 0 / 27,6h | 0 / 12,72h | 0 / 3,03h | 0 / 8,69M |
 | Fase 7 — Envío episódico (journal e hitos) | 0 | 4 | 0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 8 — Extensibilidad, ciclo, documentación e interop | 0 | 4 | 0% | 0 / 12,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
 | Fase 9 — Integración real | 0 | 1 | 0% | 0 / 6,6h | 0 / 1,8h | 0 / 0,45h | 0 / 1,29M |
-| **TOTAL** | **12** | **27** | **44.4%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
+| **TOTAL** | **14** | **27** | **51.9%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -850,13 +850,14 @@ RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` f
 
 ## Fase 5 — Motor de entrega reutilizable
 
-**Estado**: en-revision · **Estimado**: 5,04h IA (4,2h base: implementación 1,6 · revisión 3 intentos 1,0 · corrección 1,6) · **Real**: — · **Coste est.**: 479 € · **Tokens est.**: 3,61M · **Lentes**: A + B + **C** (estado durable)
+**Estado**: completado · **Estimado**: 5,04h IA (4,2h base: implementación 1,6 · revisión 3 intentos 1,0 · corrección 1,6) · **Real**: — · **Coste est.**: 479 € · **Tokens est.**: 3,61M · **Lentes**: A + B + **C** (estado durable)
 
 ### T-12 — `_delivery.py`: colas por identidad sobre `outbox.py` y conciliación remota primero
 
 - **Descripción**: motor genérico en `skills/knowledge-services/backends/_delivery.py`: `encolar(cola, clave, cuerpo)` idempotente con cuerpo inmutable y `drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos)` que reclama solo la menor versión pendiente de cada grupo, llama primero `estado_remoto` y aplica las transiciones del diseño con el resultado tipado (`completo`, `pendiente`, `ausente`, `terminal`, `transitorio`, `permanente`, `configuracion`, `incierto`). Reglas M1, M2, M4 y M6; nunca llama `reencolar_o_dead_letter`. Un segundo consumidor falso **sin MCP** prueba la reutilización.
 - **Changelog**: Nuevo motor de entrega reutilizable que concilia con el servidor antes de reenviar y nunca descarta una entrega incierta.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-10
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 3,36h · real 0,10h (GREEN)
 - **Supervisión**: est. 0,84h (≈25 % IA) · real —
@@ -924,7 +925,8 @@ RED: `skills/knowledge-services/scripts/test_delivery.py::test_fix2_m7_drena_la_
 
 - **Descripción**: el motor guarda el contexto de acceso por (huella de la clave, `project_id`) con invalidación (M5) y retiene sin dead-letter los registros de `configuracion` (M7). Un 401 marca la huella como rechazada en el estado del motor: ninguna ejecución posterior con la misma huella hace peticiones de escritura y el informe da el remedio; al cambiar el fichero de clave (huella nueva) se reanuda. Avisos por antigüedad de `pendiente` (M8) para `--status` y `/doctor`.
 - **Changelog**: Una clave rechazada detiene los envíos sin perder nada; al renovar la clave se reanudan solos.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-10
 - **Tiempo humano**: est. 3,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,68h · real 0,15h (GREEN)
 - **Supervisión**: est. 0,42h (≈25 % IA) · real —
@@ -1214,6 +1216,10 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
   - `python -m pytest -q skills/knowledge-services/scripts agent-kits/shared/test_journal.py tests/test_hook_network_egress.py` → verde
 
 **Criterios de aceptación**
+- [ ] (deuda n1-n3 de la revisión de la Fase 5, intento 3) Con el primer productor real del motor:
+  - las filas huérfanas del índice de pendientes se limpian al drenar;
+  - un «database is locked» al registrar el `DELETE` tras completar no aborta el drenaje (se reintenta o se deja como huérfana limpiable);
+  - el productor encola por lotes, con una sola conexión y transacción, con un coste medido por alta en el ledger.
 - [ ] (deuda m5 de la revisión de la Fase 5) La cola que escribe el productor y lee M8 en `/doctor` vive en un espacio de nombres propio, que no puede colisionar con la cola de `knowledge-sync` aunque `project_id` coincida con el id de un backend; un test lo cubre.
 - [ ] CA-12: con `config.journal: true` y `capture_allowed: true`, un único `remember` por sesión con los campos de la spec; con `capture_mode: off` no se llama a `remember` y el resumen queda en local; el test no lee `.kairos/`.
 - [ ] CA-13: un evento enviado con timeout se reenvía entero tal como quedó en la cola aunque `redact.py` cambie de patrones; solo se repite tras `{found: false}` fuera de la ventana de 60 s; `Resource not found` en `event_status` es configuración; ningún `isError` cuenta como ausencia.
@@ -1417,52 +1423,10 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 - 2026-12-10 · «Revisión de dos lentes — intento 1: Fase 4 (T-10, T-11) — /setup y /doctor (T-10, T-11)» → [execution-history.md](execution-history.md) · SHA-256 `d0bea173caf92c4ec5b66a45c7de8941013ccb0296133905a7692615bec27a9a`
 - 2026-12-10 · «Revisión de dos lentes — intento 2: Fase 4 (T-10, T-11) — /setup y /doctor, fix1 (T-10, T-11)» → [execution-history.md](execution-history.md) · SHA-256 `1e10b532e891f3b998f4fea44370a08560371d949cab9ab555bb020e26fde446`
 - 2026-12-10 · «Revisión de dos lentes — intento 3: Fase 4 (T-10, T-11) — /setup y /doctor, fix2 (T-10, T-11)» → [execution-history.md](execution-history.md) · SHA-256 `887a61fc9ee81c75519d6720ff65c5d127163b5e0dcf3794c1da20e48c1388de` · veredicto final: T-10 aprobado (intento 3), T-11 aprobado (intento 3)
+- 2026-12-10 · «Revisión de dos lentes — intento 1: Fase 5 (T-12, T-13) — motor de entrega reutilizable (T-12, T-13)» → [execution-history.md](execution-history.md) · SHA-256 `820be45922eafa537761d463c02ffb81b10ff47f0654804b66867af2cf69847e`
+- 2026-12-10 · «Revisión de dos lentes — intento 2: Fase 5 (T-12, T-13) — motor de entrega reutilizable, fix1 (T-12, T-13)» → [execution-history.md](execution-history.md) · SHA-256 `126fb7b507fcacf0c7881df82b8bbaba735480ba982e27518676c2757a64f70a`
+- 2026-12-10 · «Revisión de dos lentes — intento 3: Fase 5 (T-12, T-13) — motor de entrega reutilizable, fix2 (T-12, T-13)» → [execution-history.md](execution-history.md) · SHA-256 `e8eaa9c6fef90b580f63254f23dc9fbe324450012b08bcf78f247f7b17583c8e` · veredicto final: T-12 aprobado (intento 3), T-13 aprobado (intento 3)
 
 
 
 
-## Revisión de dos lentes — intento 1: Fase 5 (T-12, T-13) — motor de entrega reutilizable (T-12, T-13)
-
-**Veredicto del plugin**: gaps (T-12, T-13)
-
-Lentes A+B y C+D (Opus, contexto fresco, dos agentes) sobre `79701c0..3cf406e` (8 ficheros de código). Las Lentes C y D las fuerza el orquestador: huella de la clave en disco y colas que crecen. Implementó Codex.
-
-- **Lente A:** todos los criterios ✓ (M1, M2, M4, M5, M6, M7, M8, A4, A13, riesgo 1 y R-ADAPT). El núcleo (`outbox.py`, `knowledge-sync.py`) queda intacto y `test_backends_init` sigue exacto.
-- **Lente B:** las sondas de caída dentro de `enviar`, fallo de `completar`, 401 en la reconciliación, reentrada y tope a mitad de un conflicto salen correctas (8 passed).
-- **Lente C:** sha256 completo de la huella; sin path traversal; estado escrito con `mkstemp` y `os.replace`.
-
-Resultado: 0 Critical, 3 Important y 6 Minor. T-12 y T-13 vuelven a `en-progreso` para el fix1.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| I1 | Important | Un proyecto nuevo nunca publica: el acceso solo se da por probado con una respuesta de un registro que ya existe en el remoto. Para un v1, `Resource not found` sin acceso probado da `configuracion` y para el drenaje (3 documentos v1 en 3 drenajes: 0 envíos). El consumidor no tiene ningún canal, contado en el tope, para probar el acceso. Corrección: una operación opcional del consumidor (`probar_acceso`, contada en `max_llamadas`) que el motor llama una vez por (huella, proyecto) sin acceso probado, y cuyo éxito lo registra. Origen: B (`scratchpad/km/rev/test_probe_f5.py`, sonda BOOT) | T-13 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:72,93-96` |
-| I2 | Important | `_grupos_pendientes` abre y parsea todos los sobres antes de la primera reclamación, sin acotar por `max_registros`. Si ese recorrido agota `max_segundos`, el drenaje no entrega nada, y ningún drenaje posterior avanza: la cola se atasca. Con 2000 sobres: 0 registros en 30 s. Origen: D (`scratchpad/km/rev/f5/sonda_d.py`) | T-12 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:124-137` |
-| I3 | Important | `estado()` recorre todas las marcas `.pendiente` sin tope y fuera del plazo de `/doctor`, y crecen justo en el caso M8 (worker parado): 2000 marcas tardan 152 s. Además, una sola marca corrupta lanza `ValueError` y deja la fila en «No se pudo leer». Origen: D, y B fuera de lente | T-13 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:150-169`, `skills/knowledge-services/backends/kairos.py:385` |
-| m1 | Minor | La `causa` del consumidor se guarda cruda y sin tope en `.causa.json` al ir a dead-letter (ANSI, CRLF, 50 KB), contra el contrato de `knowledge-sync.py:167-176` (sanear y tope de 400). CWE-117 / CWE-400. Origen: C | T-12 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:262-264` |
-| m2 | Minor | Una huella con forma hex64 se usa literal como nombre de fichero: si un llamante pasa una clave cruda hex de 64 caracteres, queda en claro en disco (CWE-312). Corrección: hashear siempre. Origen: C | T-13 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:313-314` |
-| m3 | Minor | Un 429 o una cuota de una credencial frena también a las demás: `_aplazar` usa el `no_antes_de` del sobre, que no depende de la credencial, y la credencial B queda frenada hasta `min(retry_after, 3600)` s. Origen: B (sondas 429B y CUOTAB) | T-12 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:262` |
-| m4 | Minor | `.delivery` se crea con `mkdir(mode=0o700, exist_ok=True)`, que no corrige los permisos si la carpeta ya existía. Origen: B (fuera de lente) | T-13 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:306` |
-| m5 | Minor | La cola que lee M8 (`_sync-outbox/<project_id>`) aún no la escribe ningún productor, y si `project_id` coincidiera con el id de un backend se mezclaría con la cola de `knowledge-sync`. Origen: B (no verificable) | T-13 | deuda aceptada con destino T-20 (productor episódico): espacio de nombres de cola propio y test de no colisión | `skills/knowledge-services/backends/kairos.py:341-342` |
-
-## Revisión de dos lentes — intento 2: Fase 5 (T-12, T-13) — motor de entrega reutilizable, fix1 (T-12, T-13)
-
-**Veredicto del plugin**: gaps (T-12, T-13)
-
-Lentes: A+B+C+D (Opus, contexto fresco, en un solo agente) sobre el fix1 (`79f1023..fbedfaf`, de Codex), con la tabla del intento 1 traspasada. Corregidos y verificados con las sondas:
-- **I1:** con `probar_acceso`, un proyecto nuevo publica 3 registros en 7 llamadas.
-- **I2:** con 2000 sobres, 30 s y 60 registros, cada drenaje entrega 30 registros con 60 llamadas en 11,2 s (antes, 0). M1 da 0 violaciones con el índice incompleto, y un índice corrupto se reconstruye sin perder sobres.
-- **m1-m4:** causa de 400 caracteres saneada; huella siempre hasheada; plazo de 429 y de cuota por credencial; permisos de `.delivery` corregidos.
-
-Lentes C y D: nada nuevo. El coste restante (0,37 s por registro) es de `outbox.reclamar`, que queda fuera de esta fase.
-
-Resultado: 0 Critical, 1 Important (I3 sigue abierto en su parte de M8) y 2 Minor. T-12 y T-13 vuelven a `en-progreso` para el fix2.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| I4 | Important | La inspección parcial de M8 lee siempre las primeras marcas en el orden de `scandir` (alfabético por hash en NTFS), sin relación con la antigüedad: en 0,25 s lee entre 17 y 41 marcas y la de 55 h no se avisa nunca (`pendiente_mas_antiguo_s: None, parcial: True` en tres llamadas). El criterio M8 sigue sin cumplirse. Origen: B (`scratchpad/km/rev/f6/sonda_m8.py`) | T-13 | pendiente (fix2 de T-13: la marca más antigua se encuentra sin recorrer la cola entera, por un orden de nombre por antigüedad o un resumen actualizado al escribir) | `skills/knowledge-services/backends/_delivery.py:299-312` |
-| m6 | Minor | Si las sondas de `health()` agotan el plazo, la fila de entrega desaparece sin aviso, sin marcarse siquiera como parcial. Las sondas comparten vencimiento, así que pasa con Kairos lento. Origen: B (`f6/sonda_fila.py`) | T-13 | pendiente (fix2 de T-13: fila «no comprobado» o reserva de plazo para el estado local) | `skills/knowledge-services/backends/kairos.py:340-342` |
-| m7 | Minor | Con el índice incompleto, la regla `orden <= 1` retrasa la v2 más antigua de un grupo cuya v1 ya se completó. Con una entrada sostenida mayor que las lecturas por drenaje, la v2 no sale en 60 drenajes mientras se entregan 480 v1 más nuevas. Origen: B (`f6/sonda_hot.py`) | T-12 | pendiente (fix2 de T-12: con entrada continua, el sobre elegible más antiguo sale en un número acotado de drenajes, sin romper M1) | `skills/knowledge-services/backends/_delivery.py:220,259` |
-
-## Revisión de dos lentes — intento 3: Fase 5 (T-12, T-13) — motor de entrega reutilizable, fix2 (T-12, T-13)
-
-Pendiente de revisión; sin veredicto.

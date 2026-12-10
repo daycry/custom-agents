@@ -324,3 +324,93 @@ Nota sin grado (fuera de lente, anterior al fix): en `test_rechaza_rutas_de_clav
 SHA-256 del bloque: `6b1430363cadc24bac21f1d6555322dff8a6c86be9010aa70cf526da27535ff7`.
 
 **Notas**: decisión D-04 del plan (resuelve la pregunta abierta del diseño: script genérico por `type` con dos funciones opcionales del contrato; no `--propose-config`, que lee el `config` de un `taxonomy.json` ya escrito, ni un subcomando del adaptador, que obligaría a `/setup` a conocer el fichero del backend). `test_backends_init.py` mantiene la prohibición de nombrar a Kairos en `/setup`, `/doctor` y el núcleo; T-22 la relaja solo para `SKILL.md`, `backends/README.md` y `add-backend.md`, donde Kairos es el ejemplo. Patrón de paso de `/setup`: `commands/setup.md:63`. Piezas que describen (E17): `agent-kits/shared/capabilities.py`, `skills/knowledge-services/backends/README.md`.
+
+## Archivado 2026-12-10 — Revisión de dos lentes — intento 1: Fase 5 (T-12, T-13) — motor de entrega reutilizable (T-12, T-13) (bytes sin cambios)
+
+SHA-256 del bloque: `820be45922eafa537761d463c02ffb81b10ff47f0654804b66867af2cf69847e`.
+
+## Revisión de dos lentes — intento 1: Fase 5 (T-12, T-13) — motor de entrega reutilizable (T-12, T-13)
+
+**Veredicto del plugin**: gaps (T-12, T-13)
+
+Lentes A+B y C+D (Opus, contexto fresco, dos agentes) sobre `79701c0..3cf406e` (8 ficheros de código). Las Lentes C y D las fuerza el orquestador: huella de la clave en disco y colas que crecen. Implementó Codex.
+
+- **Lente A:** todos los criterios ✓ (M1, M2, M4, M5, M6, M7, M8, A4, A13, riesgo 1 y R-ADAPT). El núcleo (`outbox.py`, `knowledge-sync.py`) queda intacto y `test_backends_init` sigue exacto.
+- **Lente B:** las sondas de caída dentro de `enviar`, fallo de `completar`, 401 en la reconciliación, reentrada y tope a mitad de un conflicto salen correctas (8 passed).
+- **Lente C:** sha256 completo de la huella; sin path traversal; estado escrito con `mkstemp` y `os.replace`.
+
+Resultado: 0 Critical, 3 Important y 6 Minor. T-12 y T-13 vuelven a `en-progreso` para el fix1.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| I1 | Important | Un proyecto nuevo nunca publica: el acceso solo se da por probado con una respuesta de un registro que ya existe en el remoto. Para un v1, `Resource not found` sin acceso probado da `configuracion` y para el drenaje (3 documentos v1 en 3 drenajes: 0 envíos). El consumidor no tiene ningún canal, contado en el tope, para probar el acceso. Corrección: una operación opcional del consumidor (`probar_acceso`, contada en `max_llamadas`) que el motor llama una vez por (huella, proyecto) sin acceso probado, y cuyo éxito lo registra. Origen: B (`scratchpad/km/rev/test_probe_f5.py`, sonda BOOT) | T-13 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:72,93-96` |
+| I2 | Important | `_grupos_pendientes` abre y parsea todos los sobres antes de la primera reclamación, sin acotar por `max_registros`. Si ese recorrido agota `max_segundos`, el drenaje no entrega nada, y ningún drenaje posterior avanza: la cola se atasca. Con 2000 sobres: 0 registros en 30 s. Origen: D (`scratchpad/km/rev/f5/sonda_d.py`) | T-12 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:124-137` |
+| I3 | Important | `estado()` recorre todas las marcas `.pendiente` sin tope y fuera del plazo de `/doctor`, y crecen justo en el caso M8 (worker parado): 2000 marcas tardan 152 s. Además, una sola marca corrupta lanza `ValueError` y deja la fila en «No se pudo leer». Origen: D, y B fuera de lente | T-13 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:150-169`, `skills/knowledge-services/backends/kairos.py:385` |
+| m1 | Minor | La `causa` del consumidor se guarda cruda y sin tope en `.causa.json` al ir a dead-letter (ANSI, CRLF, 50 KB), contra el contrato de `knowledge-sync.py:167-176` (sanear y tope de 400). CWE-117 / CWE-400. Origen: C | T-12 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:262-264` |
+| m2 | Minor | Una huella con forma hex64 se usa literal como nombre de fichero: si un llamante pasa una clave cruda hex de 64 caracteres, queda en claro en disco (CWE-312). Corrección: hashear siempre. Origen: C | T-13 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:313-314` |
+| m3 | Minor | Un 429 o una cuota de una credencial frena también a las demás: `_aplazar` usa el `no_antes_de` del sobre, que no depende de la credencial, y la credencial B queda frenada hasta `min(retry_after, 3600)` s. Origen: B (sondas 429B y CUOTAB) | T-12 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:262` |
+| m4 | Minor | `.delivery` se crea con `mkdir(mode=0o700, exist_ok=True)`, que no corrige los permisos si la carpeta ya existía. Origen: B (fuera de lente) | T-13 | corregido en fix1 (`7193d62` y `fbedfaf`; verificado en el intento 2) | `skills/knowledge-services/backends/_delivery.py:306` |
+| m5 | Minor | La cola que lee M8 (`_sync-outbox/<project_id>`) aún no la escribe ningún productor, y si `project_id` coincidiera con el id de un backend se mezclaría con la cola de `knowledge-sync`. Origen: B (no verificable) | T-13 | deuda aceptada con destino T-20 (productor episódico): espacio de nombres de cola propio y test de no colisión | `skills/knowledge-services/backends/kairos.py:341-342` |
+
+
+## Archivado 2026-12-10 — Revisión de dos lentes — intento 2: Fase 5 (T-12, T-13) — motor de entrega reutilizable, fix1 (T-12, T-13) (bytes sin cambios)
+
+SHA-256 del bloque: `126fb7b507fcacf0c7881df82b8bbaba735480ba982e27518676c2757a64f70a`.
+
+## Revisión de dos lentes — intento 2: Fase 5 (T-12, T-13) — motor de entrega reutilizable, fix1 (T-12, T-13)
+
+**Veredicto del plugin**: gaps (T-12, T-13)
+
+Lentes: A+B+C+D (Opus, contexto fresco, en un solo agente) sobre el fix1 (`79f1023..fbedfaf`, de Codex), con la tabla del intento 1 traspasada. Corregidos y verificados con las sondas:
+- **I1:** con `probar_acceso`, un proyecto nuevo publica 3 registros en 7 llamadas.
+- **I2:** con 2000 sobres, 30 s y 60 registros, cada drenaje entrega 30 registros con 60 llamadas en 11,2 s (antes, 0). M1 da 0 violaciones con el índice incompleto, y un índice corrupto se reconstruye sin perder sobres.
+- **m1-m4:** causa de 400 caracteres saneada; huella siempre hasheada; plazo de 429 y de cuota por credencial; permisos de `.delivery` corregidos.
+
+Lentes C y D: nada nuevo. El coste restante (0,37 s por registro) es de `outbox.reclamar`, que queda fuera de esta fase.
+
+Resultado: 0 Critical, 1 Important (I3 sigue abierto en su parte de M8) y 2 Minor. T-12 y T-13 vuelven a `en-progreso` para el fix2.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| I4 | Important | La inspección parcial de M8 lee siempre las primeras marcas en el orden de `scandir` (alfabético por hash en NTFS), sin relación con la antigüedad: en 0,25 s lee entre 17 y 41 marcas y la de 55 h no se avisa nunca (`pendiente_mas_antiguo_s: None, parcial: True` en tres llamadas). El criterio M8 sigue sin cumplirse. Origen: B (`scratchpad/km/rev/f6/sonda_m8.py`) | T-13 | corregido en fix2 (`6a0e638` y `4e91783`; verificado en el intento 3) | `skills/knowledge-services/backends/_delivery.py:299-312` |
+| m6 | Minor | Si las sondas de `health()` agotan el plazo, la fila de entrega desaparece sin aviso, sin marcarse siquiera como parcial. Las sondas comparten vencimiento, así que pasa con Kairos lento. Origen: B (`f6/sonda_fila.py`) | T-13 | corregido en fix2 (`6a0e638` y `4e91783`; verificado en el intento 3) | `skills/knowledge-services/backends/kairos.py:340-342` |
+| m7 | Minor | Con el índice incompleto, la regla `orden <= 1` retrasa la v2 más antigua de un grupo cuya v1 ya se completó. Con una entrada sostenida mayor que las lecturas por drenaje, la v2 no sale en 60 drenajes mientras se entregan 480 v1 más nuevas. Origen: B (`f6/sonda_hot.py`) | T-12 | corregido en fix2 (`6a0e638` y `4e91783`; verificado en el intento 3) | `skills/knowledge-services/backends/_delivery.py:220,259` |
+
+
+## Archivado 2026-12-10 — Revisión de dos lentes — intento 3: Fase 5 (T-12, T-13) — motor de entrega reutilizable, fix2 (T-12, T-13) (bytes sin cambios)
+
+SHA-256 del bloque: `e8eaa9c6fef90b580f63254f23dc9fbe324450012b08bcf78f247f7b17583c8e`.
+
+## Revisión de dos lentes — intento 3: Fase 5 (T-12, T-13) — motor de entrega reutilizable, fix2 (T-12, T-13)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-12","T-13"],"hallazgos":[{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20); destino T-20","estado":"deuda","evidencia":"skills/knowledge-services/backends/_delivery.py:364-374,585","gap":"filas huerfanas del indice de pendientes sin limpieza","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-13"]},{"correccion":"deuda aceptada; destino T-20","estado":"deuda","evidencia":"skills/knowledge-services/backends/_delivery.py:84,222,585,662-664","gap":"database is locked en encolar y en el DELETE tras completar aborta el drenaje","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-12"]},{"correccion":"deuda aceptada; destino T-20 (altas por lote)","estado":"deuda","evidencia":"skills/knowledge-services/backends/_delivery.py:77-98","gap":"encolar pasa de 10,5 a 70 ms por alta","grado":"Minor","id":"H3","origen":["D"],"reclasificado_desde":null,"tareas":["T-12"]}],"id":"R3:T-12,T-13","intento":3,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"hallazgos"},"registro":"revision","resultado":{"T-12":"limpia","T-13":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"forzada por el orquestador: huella de la clave en disco y estado de acceso"},"D":{"marcada":true,"motivo":"forzada por el orquestador: colas que crecen y topes de drenaje"},"rango":"7a8eb44..4e91783"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | filas huerfanas del indice de pendientes sin limpieza (B) | T-13 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20); destino T-20 | skills/knowledge-services/backends/_delivery.py:364-374,585 |
+| 2 | Minor | database is locked en encolar y en el DELETE tras completar aborta el drenaje (B) | T-12 | deuda aceptada: deuda aceptada; destino T-20 | skills/knowledge-services/backends/_delivery.py:84,222,585,662-664 |
+| 3 | Minor | encolar pasa de 10,5 a 70 ms por alta (D) | T-12 | deuda aceptada: deuda aceptada; destino T-20 (altas por lote) | skills/knowledge-services/backends/_delivery.py:77-98 |
+
+Selección (`review-lens-select`, `7a8eb44..4e91783`): C marcada · D marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D con hallazgos. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-12 limpia, T-13 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B+C+D (Opus, contexto fresco, en un solo agente) sobre el fix2 (`7a8eb44..4e91783`, de Codex), con las tablas de los intentos 1 y 2 traspasadas. Corregidos y verificados:
+- **I4:** el índice de pendientes encuentra la marca de 55 h entre 120 en orden aleatorio, con `parcial: False`, en 0,015-0,048 s, y su coste está acotado (`LIMIT 257`).
+- **m6:** fila degradada «sin comprobar: plazo agotado».
+- **m7:** con la v1 completada, la v2, la v3 y la v4 salen en orden en el primer drenaje. El control M1 se mantiene: con la v1 en `transitorio` no salen nunca.
+
+No hay regresiones en M2, M4, M6, los topes ni el 401 (61 + 12 passed). Lente C: nada nuevo.
+
+Resultado: 0 Critical, 0 Important y 3 Minor. **La fase cierra.** Los Minor van a T-20, el primer productor real que llama a `encolar`.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| n1 | Minor | Las filas huérfanas del índice (una caída entre `outbox.completar` y el `DELETE`) no se limpian nunca. Con 256 o más más antiguas que el pendiente real, M8 deja de verlo, aunque lo avisa como parcial. Origen: B (`scratchpad/km/rev/f7/sonda_i4.py`) | T-13 | deuda aceptada (criterio de cierre del usuario, 2026-11-20); destino T-20 | `skills/knowledge-services/backends/_delivery.py:364-374,585` |
+| n2 | Minor | Nuevo modo de fallo «database is locked» (espera de 1 s) en `encolar` y en el `DELETE` posterior a `completar`: `drenar` aborta tras un éxito remoto y deja una huérfana. Solo pasa si otro proceso retiene el cerrojo más de 1 s. Origen: B (`f7/sonda_lock.py`) | T-12 | deuda aceptada; destino T-20 | `skills/knowledge-services/backends/_delivery.py:84,222,585,662-664` |
+| n3 | Minor | `encolar` pasa de 10,5 a 70 ms por alta en Windows (abre la conexión, crea el esquema y confirma en SQLite por cada alta): con 2000 altas, unos 2 minutos más. Hoy no hay llamante de producción. Origen: D (`f7/sonda_lock.py`) | T-12 | deuda aceptada; destino T-20 (altas por lote) | `skills/knowledge-services/backends/_delivery.py:77-98` |
