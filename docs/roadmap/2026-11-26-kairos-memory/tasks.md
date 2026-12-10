@@ -1469,9 +1469,9 @@ RED: `agent-kits/shared/test_ledger_write_hitos.py` falló con AssertionError: �
 
 - **Descripción**: construir los eventos episódicos en `kairos.py` (vía la función opcional nueva `capturar(episodios, cfg)`): un `remember` por sesión del journal (`event_type: summary`, `generate: false`, `validation_status: observed`, `session-summary.v1`) y uno por hito (tarea cerrada `note`+`change`; veredicto o decisión `note`+`decision`; retro `learning`+`discovery`) con `item_id` y `event_id` UUIDv5 que incluyen `project_id` y la ocurrencia, `version: 1`. Redacción (T-02) y validación local (T-17) antes de encolar.
 - **Changelog**: Los resúmenes de sesión y los hitos del ledger se convierten en eventos validados y redactados, con una identidad estable por ocurrencia.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 8,4h · real —
-- **Tiempo IA (ejec.)**: est. 3,48h · real —
+- **Tiempo IA (ejec.)**: est. 3,48h · real 0,19h (GREEN)
 - **Supervisión**: est. 0,87h (≈25 % IA) · real —
 - **Previsión IA**: 2,30M in / 200k out tok · 20 €
 - **Dependencias**: T-17, T-18, T-02
@@ -1482,15 +1482,15 @@ RED: `agent-kits/shared/test_ledger_write_hitos.py` falló con AssertionError: �
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_episodios.py agent-kits/shared/test_schema_subset.py` → verde
 
 **Criterios de aceptación**
-- [ ] CA-24: cada evento valida contra su esquema; cada `evidence_quote` aparece literal en `narrative`; con `payload.facts`, cada cita aparece literal en `content + "\n" + problem + "\n" + correction` ya redactados; sin `category: agent-activity` ni etiquetas `capture:*`; un evento inválido no se encola y queda como fallo permanente con la ruta del error.
-- [ ] CA-19 (hitos): un secreto de cada patrón en un hito, incluido `payload.structured`, no aparece en el evento.
-- [ ] Hito «decisión»: la fila «Decisión» de `evaluation.md` y `estado: aprobado` de `design.md`, ocurrencia 1 por artefacto; retro: `retro.md`, ocurrencia 1.
-- [ ] Los límites de longitud (`title` ≤ 500, `content` ≤ 100.000, `session_id`/`agent_id` ≤ 200, sin aspecto de secreto) se validan en local.
-- [ ] (validación kairos 2026-12-09, A9) Una sesión reanudada (mismo `session_id`, otro resumen) no reutiliza `event_id` ni `item_id`: la identidad del resumen es por entrada `SessionEnd` del journal (UUIDv5 con `project_id`, `session_id` y el identificador de la entrada), siempre con `version: 1`. Test: dos entradas del mismo `session_id` dan dos eventos sin `Conflicting event or version` en el falso. Ajuste de spec pendiente: CA-12 dice «un único `remember` por sesión».
+- [x] CA-24: cada evento valida contra su esquema; cada `evidence_quote` aparece literal en `narrative`; con `payload.facts`, cada cita aparece literal en `content + "\n" + problem + "\n" + correction` ya redactados; sin `category: agent-activity` ni etiquetas `capture:*`; un evento inválido no se encola y queda como fallo permanente con la ruta del error.
+- [x] CA-19 (hitos): un secreto de cada patrón en un hito, incluido `payload.structured`, no aparece en el evento.
+- [x] Hito «decisión»: la fila «Decisión» de `evaluation.md` y `estado: aprobado` de `design.md`, ocurrencia 1 por artefacto; retro: `retro.md`, ocurrencia 1.
+- [x] Los límites de longitud (`title` ≤ 500, `content` ≤ 100.000, `session_id`/`agent_id` ≤ 200, sin aspecto de secreto) se validan en local.
+- [x] (validación kairos 2026-12-09, A9) Una sesión reanudada (mismo `session_id`, otro resumen) no reutiliza `event_id` ni `item_id`: la identidad del resumen es por entrada `SessionEnd` del journal (UUIDv5 con `project_id`, `session_id` y el identificador de la entrada), siempre con `version: 1`. Test: dos entradas del mismo `session_id` dan dos eventos sin `Conflicting event or version` en el falso. Ajuste de spec pendiente: CA-12 dice «un único `remember` por sesión».
 
 **Subtareas**
 - [x] RED: ledger de fixture con reapertura, veredicto y retro
-- [ ] GREEN: construcción de eventos, identidad, redacción y validación
+- [x] GREEN: construcción de eventos, identidad, redacción y validación
 
 **Notas**: decisiones de identidad en el diseño («Identidad de eventos» y «Fuente de los hitos»). (sesión kairos, 2026-12-10, fase 9) Las claves de `payload.structured` con forma de secreto dan 422 `sensitive_source_requires_review` (ver T-27). Si algún envío usa `fields` de trabajos (`work-state`, `team-work`), ningún par puede llevar un secreto (`{"password": "<secreto>"}`, `{"key": "<alta entropía>"}`): el servidor lo rechaza con 422 `invalid_agent_input`; la validación local de T-17 debe rechazarlo antes de encolar. La tabla de rutas que guardan texto está en `docs/operations.md` del repo de kairos. `capturar` es función OPCIONAL nueva del contrato: se documenta en `backends/README.md` en T-22.
 
@@ -1499,6 +1499,37 @@ RED: `skills/knowledge-services/scripts/test_kairos_episodios.py` falló con Ass
 
 - Los fixtures pasan episodios sintéticos a `capturar`. El journal identifica cada cierre de sesión con `id_entrada` y la comparación de UUIDv5 usa dos procesos. La recopilación de las fuentes queda en T-20.
 - Medición RED omitida. `usage-meter` obtiene los tokens de las transcripciones reales, excluidas de esta pasada.
+
+**Evidencia** (GREEN · 2026-12-10)
+
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_episodios.py agent-kits/shared/test_schema_subset.py` (exit 0).
+
+  ```text
+  147 passed in 53.39s
+  ```
+
+- `python -m pytest -n 2 -q -m "not serie" skills/knowledge-services/scripts/ agent-kits/shared/test_redact*.py agent-kits/shared/test_schema_subset.py` (exit 1).
+
+  ```text
+  FAILED skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_ca09_check_identifica_el_desfase_y_el_remedio[ausente]
+  FAILED skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_ca06_check_recupera_generacion_y_document_id_sin_estado_local[1]
+  FAILED skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_fix1_fase6_retirar_un_aprobado_programa_su_revocacion[plan]
+  3 failed, 1374 passed, 1 skipped in 700.99s (0:11:40)
+  ```
+
+- Las tres sincronizaciones documentales devolvieron código 0 y excedieron el límite de 5 s con 6,74 s, 5,95 s y 5,59 s. La regresión ya estaba en curso cuando se aplicó el ajuste de recorte. La verificación de T-19 de arriba se ejecutó completa después del ajuste.
+- Los tres casos documentales en serie con la ruta temporal por defecto dieron `3 failed in 31.19s` por tiempo. En una copia aislada de `1402e50` dieron `3 passed in 62.97s (0:01:02)`. Sobre el GREEN, con `--basetemp` en una ruta corta y los mismos límites, dieron `3 passed in 7.47s`.
+- Regresión completa sobre el GREEN con los mismos argumentos y `--basetemp` en una ruta corta (exit 1).
+
+  ```text
+  FAILED skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_ca04_sync_limita_la_espera_de_un_servidor_bloqueado
+  1 failed, 1376 passed, 1 skipped in 400.00s (0:06:40)
+  ```
+
+- CA-04 devolvió código 0 y superó el límite de 3 s por 0,30 s. La repetición aislada del mismo caso con ruta temporal corta y el límite original dio `1 passed in 2.30s` (exit 0).
+- Una sonda con un secreto en el límite del recorte de `narrative` falló con el oráculo de privacidad antes del ajuste. Tras el ajuste, la misma sonda verificó que el oráculo acepta el evento y que repetir una ocurrencia con distinto texto local conserva el sobre original. `Sondas de recorte e idempotencia: OK`.
+- Interop verificó 84 archivos al día. El linter del plugin devolvió 0 errores y 16 avisos previos. Conservación de párrafos y contexto devolvieron `58 passed in 30.88s`. El alcance contra `1402e50` dio exit 0. La base `1436aaa` conserva las 36 rutas y los 5 criterios previos.
+- `usage-meter close --runtime codex` dio exit 0, cerró `win-2051c15e07d248018b40b01229e68e24` y pasó T-19 a `en-revision`. El medidor persistió el GREEN con cobertura completa, 0,19 h IA y 34 min de reloj.
 
 ### T-20 — `episodic-sync.py`: captura, `event_status`, conciliación y prueba real episódica
 
@@ -1645,6 +1676,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_episodios.py` falló con Ass
 - [ ] CHANGELOG EN/ES (vía `changelog-sync` al cerrar, o a mano con el mismo formato)
 
 **Notas**: piezas que describen tomadas de `docs/agents/CONTRACTS.md`: E16 (`backends/README.md`, `docs/agents/knowledge-curator.md`), E17 (`capabilities.py`, `backends/README.md`), E18 (`agents/knowledge-curator.md` solo si cambia su texto, `docs/agents/ROLES.md`), E25 y E43 (`agent-kits/shared/README.md`, `SKILL.md`). Si `agents/knowledge-curator.md` cambia, añadir `interop/**` por `agents/`. Los registros fechados (roadmap, knowledge, CHANGELOG publicados) no se reescriben.
+
+- T-19 añade `capturar(episodios, cfg)` como función opcional. Documentar en `backends/README.md` los episodios neutros de tipo `sesion` o `hito`, el resultado con `ok`, `encolados` y `fallos`, y el registro local de fallos permanentes con ruta.
 
 ### T-23 — Barrido de nombres retirados, multi-runtime y suite completa
 

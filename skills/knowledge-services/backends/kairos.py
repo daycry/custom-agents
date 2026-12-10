@@ -10,6 +10,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import datetime
 from functools import lru_cache
 from hashlib import sha256
 from itertools import count
@@ -53,6 +54,12 @@ _IGUALDAD_PARCIAL = "Igualdad parcial por source_sha256 (solo content)"
 _ADOPCION = "revocar_sin_atribucion"
 _SEMANTICA_OFF = ("embeddings_disabled", "no_vectors")
 _SEMANTICA_NO_DISPONIBLE = ("timeout", "provider_error", "store_error")
+_RESUMEN_SESION = "session-summary.v1"
+_OBSERVACION = "observation.v1"
+_HITOS = {"tarea": ("note", "change"), "veredicto": ("note", "decision"),
+          "decision": ("note", "decision"), "retro": ("learning", "discovery")}
+_LIMITES_HECHO = {"subject": 300, "predicate": 200, "object": 2000, "evidence_quote": 4000}
+_FECHAS_HECHO = ("valid_from", "valid_until")
 
 
 class _PlazoDocumental(TimeoutError):
@@ -86,10 +93,21 @@ def _motor_entrega():
 
 
 def _cola_documental(raiz, cfg):
+    return _cola_destino(raiz, cfg, "documental")
+
+
+def _cola_destino(raiz, cfg, canal):
     base = cfg.get("base_url", "").rstrip("/")
     destino = sha256(base.encode("utf-8")).hexdigest()[:20]
     nombre = f"proyecto-{cfg['project_id']}-{destino}"
-    return raiz / ".claude" / "knowledge-services" / "_delivery" / "kairos" / "documental" / nombre
+    return raiz / ".claude" / "knowledge-services" / "_delivery" / "kairos" / canal / nombre
+
+
+def _mensaje_mcp(clave, herramienta, argumentos):
+    # Fuera del rango de IDs secuenciales del cliente y estable tras un reintento.
+    rpc_id = 2 ** 48 + int(_motor_entrega()._hash(clave)[:12], 16)
+    return {"jsonrpc": "2.0", "id": rpc_id, "method": "tools/call",
+            "params": {"name": herramienta, "arguments": argumentos}}
 
 
 @lru_cache(maxsize=1)
@@ -910,12 +928,12 @@ def _guardar_observadas(cola, observadas, fin):
             io.write(versiones / ".observadas.json", json.dumps(nuevos).encode("ascii"), fin, expected=firma)
 
 
-def _clave_documental(identificador, version, operacion):
+def _clave_entrega(identificador, version, operacion):
     return f"{identificador}@v{version}#{operacion}"
 
 
 def _clave_publicacion(identificador, version, intento=None):
-    base = _clave_documental(identificador, version, "publish")
+    base = _clave_entrega(identificador, version, "publish")
     return f"{base}:{intento}" if intento else base
 
 
@@ -1018,7 +1036,7 @@ def _recordar_lapida(cola, registro, cfg):
     identificador, version = _id_del_sobre(registro), registro["orden"]
     motor = _motor_entrega()
     clave = (_clave_publicacion(identificador, version, registro.get("intento"))
-             if registro["operacion"] == "publish" else _clave_documental(identificador, version, "revoke"))
+             if registro["operacion"] == "publish" else _clave_entrega(identificador, version, "revoke"))
     clave = motor._hash(clave)
     if motor.outbox._localizar(str(cola), clave) is None:
         return
@@ -1197,13 +1215,7 @@ def _plan_documental(entrada, cola, proyecto, ruta, huella, operacion):
     documento["version"] = orden + 1
     intento = _intento_publicacion(cola, identificador, documento["version"])
     clave = _clave_publicacion(identificador, documento["version"], intento)
-    # Identificador entero estable para el cuerpo persistido, fuera del rango
-    # de los IDs secuenciales que usa el cliente para inicializar y consultar.
-    rpc_id = 2 ** 48 + int(_motor_entrega()._hash(clave)[:12], 16)
-    mensaje = {
-        "jsonrpc": "2.0", "id": rpc_id, "method": "tools/call",
-        "params": {"name": "publish_document", "arguments": {"project_id": proyecto, "document": documento}},
-    }
+    mensaje = _mensaje_mcp(clave, "publish_document", {"project_id": proyecto, "document": documento})
     try:
         cuerpo = json.dumps(mensaje, ensure_ascii=False, allow_nan=False).encode("utf-8")
     except UnicodeError:
@@ -1324,8 +1336,264 @@ def apply(ops, cfg):
             "entrega": _drenar_documental(cola, cfg)}
 
 
+class _EpisodioInvalido(ValueError):
+    def __init__(self, ruta, motivo):
+        super().__init__(f"{ruta}: {motivo}")
+
+
+@lru_cache(maxsize=2)
+def _esquema_episodico(version):
+    validador = _motor_entrega()._cargar_compartido("schema-subset")
+    ruta = Path(__file__).with_name("kairos_assets") / f"{version}.schema.json"
+    return validador, validador.load_schema(ruta)
+
+
+def _texto_episodico(valor, ruta, minimo, maximo):
+    if not isinstance(valor, str) or not minimo <= len(valor) <= maximo:
+        raise _EpisodioInvalido(ruta, f"Se esperaba texto de {minimo} a {maximo} caracteres")
+    return valor
+
+
+def _fecha_episodica(valor, ruta):
+    if isinstance(valor, str):
+        try:
+            fecha = datetime.fromisoformat(valor)
+        except ValueError:
+            pass
+        else:
+            if fecha.utcoffset() is not None:
+                return fecha
+    raise _EpisodioInvalido(ruta, "Se esperaba una fecha ISO 8601 con zona horaria")
+
+
+def _redactar_episodio(valor, ruta):
+    redactor = _motor_entrega()._cargar_compartido("redact")
+    try:
+        return redactor.redactar_estructura_para(valor, _MARCADOR)
+    except (redactor.RedaccionInvalida, UnicodeError):
+        raise _EpisodioInvalido(ruta, "No se pudo redactar el contenido") from None
+
+
+def _identificador_episodico(valor, ruta, maximo=200):
+    valido = _texto_episodico(valor, ruta, 1, maximo)
+    if _redactar_episodio(valido, ruta) != valido or _MARCADOR in valido:
+        raise _EpisodioInvalido(ruta, "El identificador parece contener un secreto")
+    return valido
+
+
+def _identidades_episodicas(episodio, proyecto, sesion):
+    if sesion:
+        origen = ("sesion", _identificador_episodico(episodio.get("session_id"), "/session_id"),
+                  _identificador_episodico(episodio.get("id_entrada"), "/id_entrada"))
+    else:
+        clase = episodio.get("origen")
+        slug = _identificador_episodico(episodio.get("slug"), "/slug")
+        ocurrencia = episodio.get("ocurrencia")
+        if type(ocurrencia) is not int or ocurrencia < 1:
+            raise _EpisodioInvalido("/ocurrencia", "Se esperaba un entero positivo")
+        if clase == "tarea":
+            tarea = _identificador_episodico(episodio.get("tarea"), "/tarea")
+            origen = ("hito", slug, clase, tarea, episodio["estado"], ocurrencia)
+        else:
+            artefacto = _identificador_episodico(episodio.get("artefacto"), "/artefacto")
+            if clase == "retro" and artefacto != "retro.md":
+                raise _EpisodioInvalido("/artefacto", "Se esperaba retro.md")
+            if clase in {"decision", "retro"} and ocurrencia != 1:
+                raise _EpisodioInvalido("/ocurrencia", "Se esperaba la ocurrencia 1 del artefacto")
+            origen = ("hito", slug, clase, artefacto, ocurrencia)
+    nombre = json.dumps((proyecto, *origen), ensure_ascii=True, separators=(",", ":"))
+    prefijo = "custom-agents:kairos:episodio"
+    return (str(uuid5(NAMESPACE_URL, f"{prefijo}:event:{nombre}")),
+            str(uuid5(NAMESPACE_URL, f"{prefijo}:item:{nombre}")))
+
+
+def _contenido_hito(episodio):
+    contenido = episodio.get("content")
+    if not isinstance(contenido, str):
+        raise _EpisodioInvalido("/payload/content", "Se esperaba texto")
+    if episodio["origen"] != "decision":
+        return contenido
+    if episodio.get("artefacto") == "evaluation.md":
+        fila = re.search(r"^\|[ \t]*(?:\*\*)?Decisión(?:\*\*)?[ \t]*\|([^\r\n]+)\|[ \t]*$", contenido, re.M)
+        return (fila[1].strip() or None) if fila else None
+    if episodio.get("artefacto") == "design.md":
+        partes = re.split(r"^---[ \t]*\r?$", contenido, maxsplit=2, flags=re.M)
+        if len(partes) == 3 and not partes[0] and re.search(
+            r"^estado:[ \t]*aprobado[ \t]*(?:#[^\r\n]*)?\r?$", partes[1], re.M
+        ):
+            return partes[2].strip() or "Diseño aprobado."
+        return None
+    raise _EpisodioInvalido("/artefacto", "Origen de decisión desconocido")
+
+
+def _extracto_episodico(texto, limite):
+    if len(texto) <= limite:
+        return texto
+    # El corte puede partir una asignación o su marcador de redacción.
+    redactor = _motor_entrega()._cargar_compartido("redact")
+    try:
+        extracto = redactor.redactar_para(texto[:limite - len(_MARCADOR)], _MARCADOR)
+    except redactor.RedaccionInvalida:
+        return _MARCADOR
+    return extracto if len(extracto) <= limite else _MARCADOR
+
+
+def _resumen_estructurado(continuidad, contenido):
+    if not isinstance(continuidad, dict):
+        raise _EpisodioInvalido("/continuidad", "Se esperaba un objeto")
+    campos = {
+        "request": continuidad.get("peticion") or continuidad.get("objetivo"),
+        "investigated": continuidad.get("investigado"),
+        "learned": continuidad.get("aprendido"),
+        "completed": continuidad.get("completado") or continuidad.get("punto_actual") or contenido,
+        "next_steps": continuidad.get("siguientes_pasos"),
+    }
+    pasos = campos["next_steps"]
+    if isinstance(pasos, list) and all(isinstance(paso, str) for paso in pasos):
+        campos["next_steps"] = "\n".join(pasos)
+    return {"schema_version": _RESUMEN_SESION,
+            **{campo: _extracto_episodico(valor, 4000) if isinstance(valor, str) and valor
+               else valor or "Sin datos registrados."
+               for campo, valor in campos.items()}}
+
+
+def _validar_estructura_episodica(estructura, version):
+    prefijo = "/payload/structured"
+    validador, esquema = _esquema_episodico(version)
+    error = validador.validate(estructura, esquema)
+    if error is not None:
+        ruta, regla = error
+        raise _EpisodioInvalido(prefijo + ruta, f"Esquema {version} ({regla})")
+    if version == _OBSERVACION:
+        for i, hecho in enumerate(estructura["facts"]):
+            if hecho["evidence_quote"] not in estructura["narrative"]:
+                raise _EpisodioInvalido(f"{prefijo}/facts/{i}/evidence_quote", "Cita ausente de narrative")
+
+
+def _validar_hechos_episodicos(payload):
+    if "facts" not in payload:
+        return
+    hechos = payload["facts"]
+    if not isinstance(hechos, list) or len(hechos) > 30:
+        raise _EpisodioInvalido("/payload/facts", "Se esperaba una lista de hasta 30 hechos")
+    fuente = "\n".join(payload.get(campo, "") for campo in ("content", "problem", "correction"))
+    for i, hecho in enumerate(hechos):
+        ruta = f"/payload/facts/{i}"
+        if not isinstance(hecho, dict) or hecho.keys() - _LIMITES_HECHO.keys() - set(_FECHAS_HECHO):
+            raise _EpisodioInvalido(ruta, "Campos de hecho inválidos")
+        for campo, limite in _LIMITES_HECHO.items():
+            _texto_episodico(hecho.get(campo), f"{ruta}/{campo}", 1, limite)
+        if hecho["evidence_quote"] not in fuente:
+            raise _EpisodioInvalido(f"{ruta}/evidence_quote", "Cita ausente del contenido, problema y corrección")
+        fechas = [_fecha_episodica(hecho[campo], f"{ruta}/{campo}")
+                  for campo in _FECHAS_HECHO if hecho.get(campo) is not None]
+        if len(fechas) == 2 and fechas[1] < fechas[0]:
+            raise _EpisodioInvalido(ruta, "Intervalo de validez invertido")
+
+
+def _payload_episodico(episodio, sesion, contenido):
+    titulo = f"Sesión {episodio['fecha']}" if sesion else episodio.get("artefacto", episodio.get("tarea"))
+    base = {"title": episodio.get("title", titulo), "content": contenido,
+            **{campo: episodio[campo] for campo in ("problem", "correction") if campo in episodio}}
+    limites = {"title": 500, "content": 100_000, "problem": 10_000, "correction": 10_000}
+    for campo, valor in base.items():
+        ruta = f"/payload/{campo}"
+        base[campo] = _texto_episodico(_redactar_episodio(valor, ruta), ruta, 0, limites[campo])
+    if "facts" in episodio:
+        base["facts"] = _redactar_episodio(episodio["facts"], "/payload/facts")
+    _validar_hechos_episodicos(base)
+
+    version = _RESUMEN_SESION if sesion else _OBSERVACION
+    if "structured" in episodio:
+        estructura = _redactar_episodio(episodio["structured"], "/payload/structured")
+    elif sesion:
+        continuidad = _redactar_episodio(episodio.get("continuidad", {}), "/continuidad")
+        estructura = _resumen_estructurado(continuidad, base["content"])
+    else:
+        estructura = {"schema_version": version, "type": _HITOS[episodio["origen"]][1],
+                      "title": _extracto_episodico(base["title"], 200),
+                      "narrative": _extracto_episodico(base["content"], 20_000),
+                      "facts": [], "concepts": [], "files_read": [], "files_modified": []}
+    _validar_estructura_episodica(estructura, version)
+    return {**base, "validation_status": "observed", "structured": estructura}
+
+
+def _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido):
+    if "fields" in episodio:
+        raise _EpisodioInvalido("/fields", "Campo ajeno a un evento episódico")
+    fecha = episodio.get("fecha")
+    _fecha_episodica(fecha, "/occurred_at")
+    evento = {"event_id": event_id, "item_id": item_id, "version": 1, "project_id": proyecto,
+              "session_id": _identificador_episodico(episodio.get("session_id", item_id), "/session_id"),
+              "agent_id": _identificador_episodico(episodio.get("agent_id", "custom-agents"), "/agent_id"),
+              "event_type": "summary" if sesion else _HITOS[episodio["origen"]][0],
+              "occurred_at": fecha, "generate": False,
+              "payload": _payload_episodico(episodio, sesion, contenido)}
+    clave = _clave_entrega(event_id, 1, "remember")
+    try:
+        cuerpo = json.dumps(_mensaje_mcp(clave, "remember", {"event": evento}), ensure_ascii=False,
+                            sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    except (TypeError, ValueError):
+        raise _EpisodioInvalido("/payload", "El evento no se pudo serializar como JSON UTF-8") from None
+    mcp, _ = _recursos_mcp()
+    if len(cuerpo) > mcp._REQUEST_LIMIT:
+        raise _EpisodioInvalido("/payload", f"El cuerpo HTTP supera {mcp._REQUEST_LIMIT} bytes")
+    return clave, {"grupo": item_id, "event_id": event_id, "orden": 1, "operacion": "remember",
+                   "revision": sha256(cuerpo).hexdigest(), "cuerpo": cuerpo.decode("utf-8")}
+
+
+def _fallo_episodico(cola, event_id, posicion, error):
+    motor = _motor_entrega()
+    causa = motor._causa_segura(str(error))
+    clave = motor._hash(f"validacion:{event_id or posicion}:{causa}")
+    carpeta = cola / "dead-letter"
+    motor.outbox._mkdir_privado(str(carpeta), dir_raiz=str(cola))
+    # Solo se conserva la causa. Así no hay un sobre inválido que reencolar.
+    registro = {"status": "permanente", "causa": causa, "event_id": event_id, "intentos": 0}
+    motor.outbox._escribir_atomico(str(carpeta / f"{clave}.causa.json"), json.dumps(registro, ensure_ascii=False),
+                                   dir_raiz=str(cola))
+    return registro
+
+
 def capturar(episodios, cfg):
-    pass
+    """Prepara y encola episodios locales mediante la función opcional del adaptador."""
+    proyecto = cfg.get("project_id")
+    _validar_proyecto(proyecto)
+    cola = _cola_destino(Path(cfg.get("_root", ".")).resolve(), cfg, "episodica")
+    encolados, fallos = [], []
+    preparada = False
+    motor = _motor_entrega()
+    for posicion, episodio in enumerate(episodios):
+        event_id = None
+        fallo = None
+        try:
+            if not isinstance(episodio, dict) or episodio.get("tipo") not in ("sesion", "hito"):
+                raise _EpisodioInvalido("/tipo", "Se esperaba una sesión o un hito")
+            sesion = episodio["tipo"] == "sesion"
+            if not cfg.get("journal" if sesion else "hitos", False):
+                continue
+            if not sesion:
+                origen = episodio.get("origen")
+                if not isinstance(origen, str) or origen not in _HITOS:
+                    raise _EpisodioInvalido("/origen", "Clase de hito desconocida")
+                if origen == "tarea" and episodio.get("estado") != "completado":
+                    continue
+            event_id, item_id = _identidades_episodicas(episodio, proyecto, sesion)
+            contenido = episodio.get("resumen") if sesion else _contenido_hito(episodio)
+            if not sesion and contenido is None:
+                continue
+            clave, sobre = _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido)
+        except _EpisodioInvalido as error:
+            fallo = error
+        if not preparada:
+            _inicializar_cola(cola)
+            preparada = True
+        if fallo is None:
+            motor.encolar(cola, clave, sobre)
+            encolados.append(event_id)
+        else:
+            fallos.append(_fallo_episodico(cola, event_id, posicion, fallo))
+    return {"ok": not fallos, "encolados": encolados, "fallos": fallos}
 
 
 def _encolar_publicaciones(ops, raiz, cola):
@@ -1368,7 +1636,7 @@ def _encolar_publicaciones(ops, raiz, cola):
     return aplicado
 
 
-def _directorio_versiones(cola):
+def _inicializar_cola(cola):
     cola.mkdir(parents=True, exist_ok=True)
     _io_versiones().dirs(cola)
     try:
@@ -1376,6 +1644,10 @@ def _directorio_versiones(cola):
             archivo.write("*\n")
     except FileExistsError:
         pass
+
+
+def _directorio_versiones(cola):
+    _inicializar_cola(cola)
     versiones = cola / ".versiones"
     _motor_entrega()._ruta_estado_privada(versiones)
     return versiones
@@ -2124,11 +2396,9 @@ def _encolar_revocacion(cliente, cfg, cola, identificador, *, ruta=None, prueba=
         return {"ok": False, "revocado": False, "estado": "configuracion",
                 "detalle": detalle}
     version += 1
-    clave = _clave_documental(identificador, version, "revoke")
+    clave = _clave_entrega(identificador, version, "revoke")
     motor = _motor_entrega()
-    huella = motor._hash(clave)
-    mensaje = {"jsonrpc": "2.0", "id": 2 ** 48 + int(huella[:12], 16), "method": "tools/call",
-               "params": {"name": "revoke_document", "arguments": {**args, "version": version}}}
+    mensaje = _mensaje_mcp(clave, "revoke_document", {**args, "version": version})
     # Una publicación en backoff no puede bloquear la retirada del mismo documento.
     grupo = str(uuid5(NAMESPACE_URL, f"{identificador}#revoke"))
     sobre = {"grupo": grupo, "document_id": identificador, "orden": version, "operacion": "revoke",
