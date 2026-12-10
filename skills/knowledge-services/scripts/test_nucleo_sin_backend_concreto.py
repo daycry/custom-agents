@@ -5,7 +5,14 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[3]
-NUCLEO = ("agent-kits/shared/mcp-client.py", "agent-kits/shared/knowledge-find.py")
+NUCLEO = (
+    "agent-kits/shared/mcp-client.py",
+    "agent-kits/shared/knowledge-find.py",
+    "skills/knowledge-services/scripts/backend-config.py",
+    "skills/knowledge-services/scripts/knowledge-sync.py",
+    "skills/knowledge-services/backends/__init__.py",
+    "commands/setup.md",
+)
 DIRECTORIO_BACKENDS = Path("skills/knowledge-services/backends")
 TOOLS = ("remember", "publish_document", "revoke_document", "document_status", "event_status")
 
@@ -31,7 +38,9 @@ def _nombres_backends(raiz):
 
 @pytest.mark.parametrize("path", NUCLEO)
 def test_nucleo_sin_backend_concreto(path):
-    source = (ROOT / path).read_text(encoding="utf-8")
+    ruta = ROOT / path
+    assert ruta.is_file(), f"Falta la pieza del núcleo {path}"
+    source = ruta.read_text(encoding="utf-8")
     nombres = sorted(_nombres_backends(ROOT).union(TOOLS))
     especifico = re.compile(
         r"(?<![a-z0-9])(?:" + "|".join(map(re.escape, nombres)) + r")(?![a-z0-9])",

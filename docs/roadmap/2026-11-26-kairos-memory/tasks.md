@@ -744,6 +744,9 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
 
 **Notas**: decisión D-04 del plan (resuelve la pregunta abierta del diseño: script genérico por `type` con dos funciones opcionales del contrato; no `--propose-config`, que lee el `config` de un `taxonomy.json` ya escrito, ni un subcomando del adaptador, que obligaría a `/setup` a conocer el fichero del backend). `test_backends_init.py` mantiene la prohibición de nombrar a Kairos en `/setup`, `/doctor` y el núcleo; T-22 la relaja solo para `SKILL.md`, `backends/README.md` y `add-backend.md`, donde Kairos es el ejemplo. Patrón de paso de `/setup`: `commands/setup.md:63`. Piezas que describen (E17): `agent-kits/shared/capabilities.py`, `skills/knowledge-services/backends/README.md`.
 
+
+RED: `python -m pytest -q --tb=no -rs skills/knowledge-services/scripts/test_backend_config.py skills/knowledge-services/scripts/test_kairos_config.py skills/knowledge-services/scripts/test_backends_init.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` falló con 20 AssertionError por la ausencia de backend-config.py, las funciones opcionales y el paso guiado de /setup. Pytest: 20 failed, 12 passed, 1 skipped in 1.60s (exit 1). Los tres casos de ACL prepararon claves ficticias con icacls en directorios temporales. El caso de modo POSIX se omitió en Windows. usage-meter (Codex) devolvió fuente estimada sin contadores de uso · 2026-12-10.
+
 ### T-11 — `/doctor`: una fila por capacidad con veredicto y remedio
 
 - **Descripción**: el bloque genérico de capacidades de `doctor.py` pinta, si `health` trae la lista opcional `capacidades`, una fila por capacidad con su veredicto y remedio, sin nombrar ningún backend. `kairos.py` aporta los remedios: captura apagada, falta de `write`, «no verificable sin publicar», 401, 403/404 por permisos, 404 de proyecto no visible, 421/403 de origen, `Deprecation` y `pendiente` antiguo en la cola.
