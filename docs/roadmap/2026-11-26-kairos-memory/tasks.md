@@ -41,11 +41,11 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 3 — Adaptador kairos: salud y lectura | 5 | 5 | 100.0% | 0 / 22,8h | 0 / 8,78h | 0 / 2,07h | 0 / 5,94M |
 | Fase 4 — /setup y /doctor | 2 | 2 | 100.0% | 0 / 15,0h | 0 / 6,24h | 0 / 1,56h | 0 / 4,47M |
 | Fase 5 — Motor de entrega reutilizable | 2 | 2 | 100.0% | 0 / 9,0h | 0 / 5,04h | 0 / 1,26h | 0 / 3,61M |
-| Fase 6 — Publicación documental | 0 | 4 | 0% | 0 / 27,6h | 0 / 12,72h | 0 / 3,03h | 0 / 8,69M |
+| Fase 6 — Publicación documental | 3 | 4 | 75.0% | 0 / 27,6h | 0 / 12,72h | 0 / 3,03h | 0 / 8,69M |
 | Fase 7 — Envío episódico (journal e hitos) | 0 | 4 | 0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 8 — Extensibilidad, ciclo, documentación e interop | 0 | 4 | 0% | 0 / 12,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
 | Fase 9 — Integración real | 0 | 1 | 0% | 0 / 6,6h | 0 / 1,8h | 0 / 0,45h | 0 / 1,29M |
-| **TOTAL** | **14** | **27** | **51.9%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
+| **TOTAL** | **17** | **27** | **63.0%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -1039,13 +1039,16 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 - [ ] El oráculo vendorizado es el `privacy.py` del T-42 cerrado, con commit y los dos sha256 en la ficha.
 - [ ] La sonda `{"nota": <JSON en 5 capas>, "relleno": "x"*20000}` y los casos del fuzz de superconjunto dan la misma decisión en local que en el oráculo (acepta o `RedaccionInvalida`), sin perder redacciones y con coste lineal.
 - [ ] `errores.json` clasifica «Serialized privacy input exceeds its scan budget» con `re.fullmatch`, y un test lo cubre.
+- [ ] (deuda del intento 6 de la Fase 6, Minor de D) Los nombres encadenados por CR no disparan el coste de la redacción YAML: 1 MiB de `k` + CR repetido tarda lo mismo que en a6183bb (≈ 1 s, hoy 33 s), con un test de coste que lo cubra (`scratchpad/km/rev/f13/cost3.py`; `agent-kits/shared/redact.py:503-505,721`).
+- [ ] (fuera de lente en el intento 6 de la Fase 6) Las continuaciones de escalar plano `- password: abc` + línea sangrada, `password: abc` + línea en blanco + línea sangrada y `? password` + `: abc` + línea sangrada no dejan K a la vista (hoy el oráculo 4417ef8 acepta la salida, pero el superconjunto local debe redactarlas).
 - [ ] (fase 9 de Kairos, T-50, 2026-12-10) Una clave de objeto con forma de secreto (prefijo de proveedor, JWT o `mp_`) se redacta en local antes de enviar, en `structured` y en cualquier objeto anidado, y nunca se manda una clave así: el servidor la rechaza con 422 `sensitive_source_requires_review`. Una clave que solo es un NOMBRE sensible (`password`) no se trata como secreto. El fuzz de superconjunto incluye claves con forma de secreto.
 
 ### T-14 — Construcción del documento: identidad, generación, evidencia del curator y topes
 
 - **Descripción**: `plan`/`apply` de `kairos.py` construyen cada documento de `approved/` enrutado: `content` redactado (T-02) antes del hash, `source.sha256`, `document_id` = UUIDv5(`project_id`, ID local, generación), `source.uri` = `custom-agents:<project_id>/<id_local>#g<n>`, `title`, `tags` como lista, versión secuencial y `validation` con la evidencia del recibo del curator (`curator:operation:<operation_id>` + `fuentes` + nivel). Sin recibo válido, la entrada se queda en local con aviso y remedio. Tope de 262.144 bytes antes de encolar.
 - **Changelog**: Solo se publica lo aprobado por el curator, con su evidencia y una identidad estable que se puede reconstruir.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-10
 - **Tiempo humano**: est. 9,6h · real —
 - **Tiempo IA (ejec.)**: est. 4,2h · real 0,21h
 - **Supervisión**: est. 1,05h (≈25 % IA) · real —
@@ -1153,7 +1156,8 @@ RED: `test_redact_para.py -k fix5_fase6_redacta_continuaciones` reprodujo el sec
 
 - **Descripción**: `enviar` y `estado_remoto` documentales de `kairos.py` para el motor, con la clave de escritura en ambos. `estado_remoto` aplica la tabla completa de `document_status` del diseño (versión igual, anterior, con hueco, mayor; mismo u otro `source_sha256`; jobs; `deleted`; `Resource not found` con y sin acceso probado). Tras una escritura, `Memory service temporarily unavailable`, 502/504, timeout y conexión cortada son `incierto` (M3); `busy` y `took too long` son transitorios puros.
 - **Changelog**: La publicación sobrevive a cortes y timeouts sin duplicar documentos: siempre pregunta al servidor antes de reenviar.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-10
 - **Tiempo humano**: est. 9,6h · real —
 - **Tiempo IA (ejec.)**: est. 4,2h · real 0,25h
 - **Supervisión**: est. 1,05h (≈25 % IA) · real —
@@ -1223,7 +1227,8 @@ RED: `test_ca04_sync_reencola_transitorios_sin_agotar_intentos[caido]` aún fall
 
 - **Descripción**: `revoke` consulta primero `document_status` y aplica la regla de acceso de `Resource not found` (M5); `verify` pagina `document_manifest` (`limit` ≤ 50, `next_cursor` → `cursor`), compara con `source_sha256` (nunca `canonical_hash`), detecta lápidas y reconstruye la generación desde `source.uri` si se perdió el estado local; `rebuild` reconstruye la proyección entera. `kairos-it.py` gana `--fase publicacion`.
 - **Changelog**: `knowledge-sync --check` detecta desfases con Kairos y nombra el remedio; las entradas que salen de lo aprobado se revocan sin errores.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-10
 - **Tiempo humano**: est. 8,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,72h · real 0,42h
 - **Supervisión**: est. 0,93h (≈25 % IA) · real —
@@ -1618,6 +1623,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix5_
   - los pasos de `ci.yml.MANUAL-COPY` (pytest con `-n auto -m "not serie"`, los `serie`, suites de Node, sintaxis) → verde en Windows y en `python:3.11-slim`
 
 **Criterios de aceptación**
+- [ ] (nota del intento 6 de la Fase 6) `test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada` (marca `serie`) pasa 5 de 5 en el contenedor Linux de la CI; si no, se amplía el margen del plazo de `--check` sin relajar el criterio de 1000 entradas.
 - [ ] CA-17 y CA-18 verificados con salida pegada.
 - [ ] Suite completa en verde en Linux; cualquier rojo se investiga, ninguno se acepta como «de siempre».
 - [ ] `python agent-kits/shared/scope-check.py docs/roadmap/2026-11-26-kairos-memory` → exit 0.
@@ -1790,3 +1796,20 @@ Lentes: A+B+C+D (Opus) sobre el fix4 (`d27df6f..18d1b39`). Corregidos: **H1** de
 |---|---|---|---|---|---|
 | J1 | Important | Regresión del fix4: `_LINEA_YAML_RE` solo corta en LF (con CR opcional delante), así que un documento con fin de línea solo CR, o LF-CR, se lee como una sola línea; la cabecera de bloque deja de serlo y K queda a la vista. Fuzz `scratchpad/km/rev/f11/fz1.py`: 845 gaps de 30.000 en HEAD y 0 en d27df6f (CWE-212). Origen: C | T-14 | pendiente (fix5 de T-14: fuzz diferencial contra el oráculo 4417ef8 dentro de la suite, con fines de línea CR, LF, CRLF y LF-CR, más casos fijos) | `agent-kits/shared/redact.py:516,686,727` |
 | J2 | Minor | La expulsión de la caché conserva lo más viejo y nadie poda las entradas de aprobados o recibos ya borrados: las nuevas se expulsan en cada ejecución. Origen: B (`f12/h2.py`) | T-16 | pendiente (fix5 de T-16: podar lo que ya no existe y conservar lo más reciente) | `skills/knowledge-services/backends/kairos.py:737-747` |
+
+## Revisión de dos lentes — intento 6: Fase 6 (T-14, T-15, T-16) — publicación documental, fix5 y estabilidad de tests (T-14, T-15, T-16)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-14","T-15","T-16"],"hallazgos":[{"correccion":"deuda aceptada por el criterio de cierre (0 Critical/Important); destino T-27, que vuelve a tocar redact.py","estado":"deuda","evidencia":"agent-kits/shared/redact.py:503-505,721","gap":"coste lineal pero unas 35 veces el de a6183bb con nombres encadenados por CR: 1 MiB de k+CR tarda 33 s y desde 128 KiB supera los 5 s de --check en frio (sonda rev/f13/cost3.py)","grado":"Minor","id":"H1","origen":["D"],"reclasificado_desde":null,"tareas":["T-14"]}],"id":"R6:T-14,T-15,T-16","intento":6,"lentes":{"A":"sin-hallazgos","B":"sin-hallazgos","C":"sin-hallazgos","D":"hallazgos"},"registro":"revision","resultado":{"T-14":"limpia","T-15":"limpia","T-16":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"forzada por el orquestador: redaccion YAML con fines de linea mezclados (J1)"},"D":{"marcada":true,"motivo":"forzada por el orquestador: poda y recencia de la cache (J2)"},"rango":"a6183bb..ac8f807"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | coste lineal pero unas 35 veces el de a6183bb con nombres encadenados por CR: 1 MiB de k+CR tarda 33 s y desde 128 KiB supera los 5 s de --check en frio (sonda rev/f13/cost3.py) (D) | T-14 | deuda aceptada: deuda aceptada por el criterio de cierre (0 Critical/Important); destino T-27, que vuelve a tocar redact.py | agent-kits/shared/redact.py:503-505,721 |
+
+Selección (`review-lens-select`, `a6183bb..ac8f807`): C marcada · D marcada.
+Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D con hallazgos. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-14 limpia, T-15 limpia, T-16 limpia.
+<!-- fin del registro de revisión -->
