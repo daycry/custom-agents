@@ -1318,7 +1318,7 @@ Lentes A+B y C (Opus, contexto fresco, dos agentes) sobre `9579177..312e108` (18
 Lo que sale bien:
 - **Lente A:** los demás criterios ✓ (CA-01 con socket espía, CA-02, CA-12, CA-27, 401, A2, R-ADAPT, interop con el paso 5-sexies en las dos copias). La medida de TOKEN-EFFICIENCY es coherente.
 - **Lente B:** sin regresión en `doctor.py` (fila sin `capacidades`, tope por hilo, `--json`).
-- **Lente C:** rutas con `..`, UNC, `\?\`, uniones, mayúsculas y nombres 8.3 rechazadas; TOCTOU cerrado al revalidar antes de abrir; la clave nunca se lee en la validación; SSRF coherente con el guard del cliente en 28 casos; ANSI, C1, bidi y U+2028 saneados en `/doctor`.
+`\?`- **Lente C:** rutas con `..`, UNC, `\?\`, uniones, mayúsculas y nombres 8.3 rechazadas; TOCTOU cerrado al revalidar antes de abrir; la clave nunca se lee en la validación; SSRF coherente con el guard del cliente en 28 casos; ANSI, C1, bidi y U+2028 saneados en `/doctor`.
 
 Resultado: 0 Critical, 2 Important y 6 Minor. T-10 y T-11 vuelven a `en-progreso` para el fix1.
 
