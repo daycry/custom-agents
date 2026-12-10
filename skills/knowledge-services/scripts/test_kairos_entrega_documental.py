@@ -35,6 +35,14 @@ def adapter():
     return module
 
 
+@pytest.fixture(scope="module")
+def sync():
+    spec = importlib.util.spec_from_file_location("fixture_knowledge_sync", Path(__file__).with_name("knowledge-sync.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.main
+
+
 @pytest.fixture(autouse=True)
 def loopback_only(monkeypatch):
     def guarded_connector(connect):
@@ -277,13 +285,12 @@ def test_job_fallido_sale_de_la_cola_con_error_code(adapter, config, clock):
     assert (manifest["status"], manifest["error_code"]) == ("terminal", "indexing_failed")
 
 
-def test_lapida_publica_la_entrada_aprobada_con_una_generacion_nueva(adapter, config, clock, capsys):
+def approved_entry(root):
     local_id = "fixture-entrada"
     relative = f"docs/knowledge/approved/gotchas/{local_id}.md"
     markdown = (f"---\nid: {local_id}\nversion: 1\nestado: aprobado\ncategory: GOTCHA\n"
                 "title: Café de prueba\nevidencia: validated_case\nfuentes:\n  - docs/prueba.md\n"
                 f"---\n\n{CONTENT}")
-    root = Path(config["_root"])
     approved = root / relative
     approved.parent.mkdir(parents=True)
     approved.write_bytes(markdown.encode())
@@ -292,6 +299,14 @@ def test_lapida_publica_la_entrada_aprobada_con_una_generacion_nueva(adapter, co
     receipt.parent.mkdir(parents=True)
     receipt.write_text(json.dumps({"operation_id": operation, "status": "complete", "target": relative,
                                    "target_sha256": sha256(approved.read_bytes()).hexdigest()}), encoding="utf-8")
+    return relative, markdown
+
+
+def test_lapida_publica_la_entrada_aprobada_con_una_generacion_nueva(adapter, config, capsys):
+    root = Path(config["_root"])
+    relative, markdown = approved_entry(root)
+    local_id = Path(relative).stem
+    approved = root / relative
     local = adapter._motor_entrega()._cargar_compartido("knowledge-local")
     entries, errors = local.index_snapshot([(relative, "gotchas", markdown)],
                                             {"categories": [{"key": "GOTCHA"}]})
@@ -299,11 +314,11 @@ def test_lapida_publica_la_entrada_aprobada_con_una_generacion_nueva(adapter, co
     entry = {**entries[local_id], "id": local_id, "ruta": str(approved), "modo": "full"}
 
     with destination(config, script={"document_status": [{"result": remote(2, deleted=True)}]}) as (server, cfg):
-        assert adapter.apply(adapter.plan([entry], cfg), cfg)["estado"] == "encolado"
+        tombstone = adapter.apply(adapter.plan([entry], cfg), cfg)
+        assert tombstone["estado"] == "encolado"
         queue = adapter._cola_documental(root, cfg)
-        tombstone = drain(adapter, queue, cfg, clock)
+        assert queue_counts(adapter, queue) == (0, 1, 0)
         republish = adapter.apply(adapter.plan([entry], cfg), cfg)
-        delivery = drain(adapter, queue, cfg, clock)
 
     documents = [params["arguments"]["document"] for params, _ in calls(server)
                  if params["name"] == "publish_document"]
@@ -312,7 +327,137 @@ def test_lapida_publica_la_entrada_aprobada_con_una_generacion_nueva(adapter, co
         (str(uuid5(NAMESPACE_URL, uri)), 1, uri)
     ]
     output = capsys.readouterr()
-    assert "generaci" in f"{output.out} {output.err} {tombstone} {republish} {delivery}".casefold()
+    assert "generaci" in f"{output.out} {output.err} {tombstone} {republish}".casefold()
+
+
+def configure_sync(cfg):
+    root = Path(cfg["_root"])
+    approved_entry(root)
+    taxonomy = {
+        "version": 1, "id_prefix": "fixture",
+        "evidence_levels": ["observation", "validated_case"],
+        "categories": [{"key": "GOTCHA", "folder": "gotchas", "min_evidence": "observation",
+                        "routing": {"fixture": True}}],
+        "backends": {"fixture": {"type": "kairos", "enabled": True, "config": {
+            key: value for key, value in cfg.items() if key not in ("_root", "huella_credencial")
+        }}},
+    }
+    path = root / ".claude/knowledge-services/taxonomy.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(taxonomy), encoding="utf-8")
+    return root
+
+
+def run_sync(sync, root, capsys, *, limit=5):
+    started = time.monotonic()
+    status = sync(["--backend", "fixture", "--root", str(root), "--json"])
+    elapsed = time.monotonic() - started
+    output = capsys.readouterr()
+    assert status == 0, output.err
+    assert elapsed < limit, f"El sync tardó {elapsed:.2f} s, por encima de {limit} s"
+    return json.loads(output.out)["apply"]
+
+
+def assert_deferred(adapter, root, queue, clock, delay):
+    outbox = adapter._motor_entrega().outbox
+    assert queue_counts(adapter, queue) == (1, 0, 0)
+    assert outbox.estado(str(queue))["en_backoff"] == 1, "El sync no aplicó el backoff documental"
+    pending, = (queue / "outbox").glob("*.json")
+    sidecar = json.loads(pending.with_suffix(".json.intentos").read_bytes())
+    assert sidecar == {"intentos": 0, "no_antes_de": clock.time() + delay}
+    assert outbox.estado(str(root / ".claude/knowledge-services/_sync-outbox/fixture"))["dead-letter"] == 0
+    return pending.read_bytes()
+
+
+@contextmanager
+def failing_destination(config, tool, action):
+    if tool is None:
+        # Reserva el puerto sin aceptar conexiones para simular el servicio apagado.
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            yield None, {**config, "base_url": f"http://127.0.0.1:{sock.getsockname()[1]}/mcp/"}
+    else:
+        with destination(config, script={tool: [action] * 4}) as target:
+            yield target
+
+
+@pytest.mark.parametrize("tool,action", [
+    pytest.param(None, None, id="caido"),
+    pytest.param("document_status", {"error": "Error executing tool document_status: Memory service temporarily unavailable"},
+                 id="servicio-no-disponible"),
+    pytest.param("document_status", {"error": "Error executing tool document_status: Semantic query exceeded its time budget"},
+                 id="presupuesto-semantico"),
+    pytest.param("publish_document", {"error": "Error executing tool publish_document: The store is busy; retry shortly"},
+                 id="busy"),
+    pytest.param("publish_document", {"error": "Error executing tool publish_document: The store took too long to answer; retry shortly"},
+                 id="took-too-long"),
+    *(pytest.param("document_status", {"status": code, "body": "<html>Proxy error</html>"}, id=f"http-{code}-antes")
+      for code in (502, 503, 504)),
+])
+def test_ca04_sync_reencola_transitorios_sin_agotar_intentos(adapter, config, clock, capsys, sync, tool, action):
+    with failing_destination(config, tool, action) as (server, cfg):
+        root = configure_sync(cfg)
+        queue = adapter._cola_documental(root, cfg)
+        original = None
+        for attempt in range(4):
+            receipt = run_sync(sync, root, capsys)
+            assert receipt["aplicados"] == (["fixture-entrada"] if attempt == 0 else [])
+            body = assert_deferred(adapter, root, queue, clock, 60)
+            if attempt == 0:
+                original = body
+                before = called_tools(server) if server else []
+                clock.advance(59)
+                run_sync(sync, root, capsys)
+                if server:
+                    assert called_tools(server) == before
+                clock.advance(2)
+            else:
+                assert body == original
+                clock.advance(61)
+        if server:
+            assert called_tools(server).count(tool) == 4
+            assert called_tools(server).count("publish_document") == (4 if tool == "publish_document" else 0)
+
+
+@pytest.mark.parametrize("code", [502, 503, 504])
+def test_ca04_sync_concilia_5xx_despues_de_enviar(adapter, config, clock, capsys, sync, code):
+    confirm = Event()
+    script = {"publish_document": [{"status": code, "body": "<html>Proxy error</html>",
+                                    "commit_after_response": True, "delay": 1}]}
+    with destination(config, script=script, sleep=lambda _: confirm.wait(5)) as (server, cfg):
+        root = configure_sync(cfg)
+        queue = adapter._cola_documental(root, cfg)
+        try:
+            run_sync(sync, root, capsys)
+            saved = assert_deferred(adapter, root, queue, clock, 60)
+            initial_calls = ["capture_policy", "document_status", "publish_document"]
+            assert called_tools(server) == initial_calls
+            assert calls(server)[-1][1].body == json.loads(saved)["cuerpo"].encode("utf-8")
+            clock.advance(59)
+            run_sync(sync, root, capsys)
+            assert called_tools(server) == initial_calls
+        finally:
+            confirm.set()
+        server.wait_for_pending(timeout=3)
+        clock.advance(2)
+        assert run_sync(sync, root, capsys)["aplicados"] == []
+
+    assert called_tools(server) == initial_calls + ["capture_policy", "document_status"]
+    assert queue_counts(adapter, queue) == (0, 1, 0)
+    assert set(server.writes["publish_document"].__self__.records) == {(PROJECT, DOCUMENT_ID)}
+
+
+def test_ca04_sync_limita_la_espera_de_un_servidor_bloqueado(adapter, config, clock, capsys, sync):
+    release = Event()
+    script = {"publish_document": [{"delay": 1}]}
+    with destination(config, script=script, sleep=lambda _: release.wait(8)) as (server, cfg):
+        root = configure_sync({**cfg, "write_timeout_ms": 1000})
+        try:
+            run_sync(sync, root, capsys, limit=3)
+            assert called_tools(server) == ["capture_policy", "document_status", "publish_document"]
+            assert_deferred(adapter, root, adapter._cola_documental(root, cfg), clock, 60)
+        finally:
+            release.set()
 
 
 @pytest.mark.parametrize("action,expected", [

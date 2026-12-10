@@ -1076,35 +1076,51 @@ RED del ajuste de fixtures · 2026-12-10. Con ambos módulos de test, `-n 2 -k p
 
 - **Descripción**: `enviar` y `estado_remoto` documentales de `kairos.py` para el motor, con la clave de escritura en ambos. `estado_remoto` aplica la tabla completa de `document_status` del diseño (versión igual, anterior, con hueco, mayor; mismo u otro `source_sha256`; jobs; `deleted`; `Resource not found` con y sin acceso probado). Tras una escritura, `Memory service temporarily unavailable`, 502/504, timeout y conexión cortada son `incierto` (M3); `busy` y `took too long` son transitorios puros.
 - **Changelog**: La publicación sobrevive a cortes y timeouts sin duplicar documentos: siempre pregunta al servidor antes de reenviar.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,6h · real —
-- **Tiempo IA (ejec.)**: est. 4,2h · real —
+- **Tiempo IA (ejec.)**: est. 4,2h · real 0,25h
 - **Supervisión**: est. 1,05h (≈25 % IA) · real —
 - **Previsión IA**: 2,77M in / 241k out tok · 24 €
 - **Dependencias**: T-14, T-13
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/backends/kairos_assets/document-status.json`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_entrega_documental.py` → verde (una fila de la tabla por caso; entrega incierta con el falso que confirma después del error)
   - `python -m pytest -q skills/knowledge-services/scripts/test_delivery.py skills/knowledge-services/scripts/test_delivery_acceso.py` → verde
 
 **Criterios de aceptación**
-- [ ] CA-07: tras un timeout de `publish_document` se consulta `document_status` antes de reenviar; el reenvío es el cuerpo guardado, byte a byte, con la misma clave; el falso registra un solo documento; con cambio de actor se resuelve por `version` y `source_sha256` sin reenviar.
-- [ ] CA-22: lápida que vuelve a `approved/` → generación siguiente y nuevo `document_id`, aviso en el informe, el ID revocado no se envía; `Conflicting event or version` con `deleted: false` → conflicto de contenido, sin subir la versión.
-- [ ] CA-26 (documental): un job `failed` es terminal, se reporta su `error_code` y la entrada sale de la cola sin reencolarse.
-- [ ] CA-04 (escritura): con Kairos caído o transitorio, el sync reencola con backoff propio sin dead-letter y sale dentro de su plazo; un 502/503/504 **después** de enviar se concilia y nunca se descarta.
-- [ ] La igualdad por `source_sha256` se declara parcial (solo `content`) en el informe de `--check`.
+- [x] CA-07: tras un timeout de `publish_document` se consulta `document_status` antes de reenviar; el reenvío es el cuerpo guardado, byte a byte, con la misma clave; el falso registra un solo documento; con cambio de actor se resuelve por `version` y `source_sha256` sin reenviar.
+- [x] CA-22: lápida que vuelve a `approved/` → generación siguiente y nuevo `document_id`, aviso en el informe, el ID revocado no se envía; `Conflicting event or version` con `deleted: false` → conflicto de contenido, sin subir la versión.
+- [x] CA-26 (documental): un job `failed` es terminal, se reporta su `error_code` y la entrada sale de la cola sin reencolarse.
+- [x] CA-04 (escritura): con Kairos caído o transitorio, el sync reencola con backoff propio sin dead-letter y sale dentro de su plazo; un 502/503/504 **después** de enviar se concilia y nunca se descarta.
+- Traspasado a T-16, que implementa `--check`: «la igualdad por `source_sha256` se declara parcial (solo `content`)».
 
 **Subtareas**
-- [ ] RED: una prueba por fila de la tabla de `document_status`
-- [ ] RED: M2 y M3 con el falso que confirma tras responder con error
-- [ ] GREEN: `enviar` y `estado_remoto`
+- [x] RED: una prueba por fila de la tabla de `document_status`
+- [x] RED: M2 y M3 con el falso que confirma tras responder con error
+- [x] GREEN: `enviar` y `estado_remoto`
 
 **Notas**: tabla y reglas en `design.md` §4 «Contrato de conciliación». La rotación con `replaced_by` conserva el actor: el reenvío idéntico sigue siendo seguro durante la gracia. Esta tarea concentra el riesgo de revisión de la iniciativa: corrección presupuestada al doble de la implementación.
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py` falló con AssertionError: faltan enviar, estado_remoto y probar_acceso (tabla documental, M2, M3, espera y reenvío íntegro, lápida y sonda con el falso local). Pytest: 47 failed in 4.18s (exit 1), todos por assert · 2026-12-10.
+
+RED: adicional CA-04 (escritura), `python -m pytest -q skills/knowledge-services/scripts/test_kairos_entrega_documental.py -k test_ca04_sync --tb=short` → `12 failed, 47 deselected in 13.29s` (exit 1). Once casos fallaron con `assert 0 == 1` al comprobar el backoff documental y el caso de servidor bloqueado recibió `[]` en la aserción de llamadas MCP · 2026-12-10.
+
+**Evidencia GREEN (2026-12-10)**
+
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_entrega_documental.py` → `59 passed in 73.80s (0:01:13)` (exit 0).
+- `python -m pytest -q skills/knowledge-services/scripts/test_delivery.py skills/knowledge-services/scripts/test_delivery_acceso.py` → `61 passed in 64.71s (0:01:04)` (exit 0).
+- `python -m pytest -q skills/knowledge-services/scripts/test_knowledge_sync*.py` → `61 passed in 45.25s` (exit 0).
+- `test_kairos_documento.py`, `test_kairos_salud.py` y `test_nucleo_sin_backend_concreto.py` → `96 passed in 20.53s` (exit 0).
+- `agent-kits/shared/test_mcp_client*.py` y `tests/test_hook_network_egress.py` → `199 passed in 87.95s (0:01:27)` (exit 0).
+- Conservación de párrafos, tamaño de skills y `test_context_footprint.py` → `93 passed in 13.97s` (exit 0). Interop → 84 archivos al día. `lint_plugin.py` → 0 errores y 16 avisos previos. `evals/check.py` → 228 casos y 0 errores.
+- CA-04 (escritura): `knowledge-sync --backend fixture` verifica con el falso local cuatro aplazamientos de 60 s del mismo sobre, sin incrementar intentos ni enviar a dead-letter. Con HTTP 502/503/504 después de escribir, espera esos 60 s y confirma el único documento mediante `document_status`, incluso si el siguiente plan está vacío. El falso bloqueado comprueba la salida con código 0 al aplicarse el plazo configurado de 1 s. El drenaje tiene un tope de 40 s por defecto.
+- La tabla tipada vive en `kairos_assets/document-status.json`. El recibo de conciliación registra que el hash solo compara `content`. Mostrarlo en `--check` queda pendiente de T-16.
+- `scope-check.py --base HEAD` → 0 ficheros fuera de alcance y exit 1 por el criterio de `--check` que ya se había trasladado a T-16 antes de este cambio. La base histórica `1436aaa` también marca 33 ficheros y cuatro criterios de cambios anteriores.
+- `usage-meter` (Codex) dejó T-15 en `en-revision` y persistió 0,16 h IA, 8 min de reloj, 96.459 tokens de entrada, 16.515 de salida y 4.240.128 de lectura de caché, con cobertura completa y atribución por sesión (`win-3017816084144da383ceda228f5b3fab`).
+- `usage-meter` (Codex) persistió 0,09 h IA adicionales para CA-04, 7 min de reloj, 51.323 tokens de entrada, 10.289 de salida y 3.235.840 de lectura de caché, con cobertura completa y atribución por sesión (`win-c2fd3049c230420c8a2b4dc292a693fe`).
 
 ### T-16 — Revocación, `--check` por manifiesto, `--rebuild` y prueba real de publicación
 
@@ -1124,6 +1140,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py` fall�
   - `python -m pytest -q skills/knowledge-services/scripts` → verde (suite completa de la skill)
 
 **Criterios de aceptación**
+- [ ] (traspasado de T-15) La igualdad por `source_sha256` se declara parcial (solo `content`) en el informe de `--check`.
 - [ ] (deuda m5 de la revisión de la Fase 4) Con `verify` implementado, `/doctor` sigue mostrando el aviso de desfase aunque el adaptador declare `capacidades` (hoy `doctor.py:2058-2060` no llama a `verify` en ese caso).
 - [ ] CA-08: `deleted: true` → no se llama `revoke_document`; `Resource not found` con acceso probado → nada que revocar; sin acceso probado → error de configuración; en otro caso, versión siguiente.
 - [ ] CA-09: manifiesto de varias páginas con lápidas y un `canonical_hash` distinto que no da desfase; `--check` sale ≠ 0 con un `desfase` que nombra identidad y remedio, y no publica nada.
