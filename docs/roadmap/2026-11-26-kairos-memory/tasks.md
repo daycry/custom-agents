@@ -623,6 +623,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_lectura.py y tests/test_know
 
 **Notas**: este fixture prueba la reutilización del **cliente MCP** por otro servidor MCP. La extensibilidad sin MCP (setup, doctor, publicación y episódico) la prueba T-25.
 
+
+RED: `skills/knowledge-services/scripts/test_mcp_fixture_backend.py` falló con 2 AssertionError, exit 1, 2.13 s. Publicación devuelve 2 al faltar el adaptador mcp-fixture y lectura recae en local por la misma causa. El falso genérico sí acepta el perfil explícito del fixture y guarda y recupera card_key vía shelf_put y shelf_get con el cliente MCP genérico. usage-meter (Codex) midió 0,02 h IA y 2 min de reloj · 2026-12-10.
+
 ### T-09 — Prueba de integración real: arnés `kairos-it` (fase de lectura)
 
 - **Descripción**: script `tests/integration/kairos-it.py` que la sesión kairos ejecuta a demanda contra una pila aislada y desechable. Lee `KAIROS_IT_URL`, `KAIROS_IT_PROJECT`, `KAIROS_IT_READ_KEY`, `KAIROS_IT_WRITE_KEY` (y opcional `KAIROS_IT_ALLOW_REMOTE=1`); escribe las claves en ficheros temporales privados fuera del proyecto, monta un proyecto temporal con su propio `.claude/knowledge-services/taxonomy.json` (nunca el `.claude/` del repo) y recorre, en esta fase, salud por capacidad y lectura. Sin variables: `kairos-it: OMITIDO (faltan KAIROS_IT_*)` y exit 0.
