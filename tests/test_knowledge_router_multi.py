@@ -17,14 +17,15 @@ ONLY_A = "fixture.DECISION.alfa"
 ONLY_B = "fixture.DECISION.beta"
 
 
-def hit(identity):
-    return {"id": identity, "estado": "aprobado", "evidencia": "observation", "version": 2,
+def hit(identity, *, version=2):
+    return {"id": identity, "estado": "aprobado", "evidencia": "observation", "version": version,
             "ruta": f"docs/knowledge/approved/adr/{identity.rsplit('.', 1)[-1]}.md",
             "tipo": "adr", "titular": identity}
 
 
-def response(*identities, motivo=""):
-    return {"aciertos": [hit(identity) for identity in identities], "descartados": 0, "motivo": motivo}
+def response(*identities, motivo="", version=2):
+    return {"aciertos": [hit(identity, version=version) for identity in identities],
+            "descartados": 0, "motivo": motivo}
 
 
 def adapter(query, *, may_read=True):
@@ -51,14 +52,17 @@ def router(tmp_path, monkeypatch):
     policy = tmp_path / ".claude/knowledge-services/taxonomy.json"
     policy.parent.mkdir(parents=True)
 
-    def configure(first, second, *, timeout_ms=1000):
+    def configure(first, second, *, timeout_ms=1000, additional=()):
         adapters.update(alpha=first, beta=second)
+        adapters.update(additional)
         cfg = {"router": {"intents": {INTENT: True}}, "timeout_ms": timeout_ms,
                "read": {"enabled": True, "timeout_ms": timeout_ms}}
         # Declara beta primero para que el orden de configuración difiera del orden alfabético.
+        kinds = {"b": "beta", "a": "alpha"}
+        kinds.update((name, name) for name, _ in additional)
         settings = {"version": 1, "backends": {
             name: {"type": kind, "enabled": True, "config": cfg}
-            for name, kind in (("b", "beta"), ("a", "alpha"))
+            for name, kind in kinds.items()
         }}
         policy.write_text(json.dumps(settings), encoding="utf-8")
         return module, tmp_path
@@ -90,6 +94,18 @@ def test_combina_y_deduplica_con_procedencia_de_ambos(router, capsys):
     assert {row["id"]: sources(row) for row in data["aciertos"]} == {
         COMMON: {"a", "b"}, ONLY_A: {"a"}, ONLY_B: {"b"},
     }
+
+
+def test_deduplica_por_id_y_version_con_procedencia_por_version(router, capsys):
+    v1 = adapter(lambda cfg, q: response(COMMON, version=1))
+    v2 = adapter(lambda cfg, q: response(COMMON, version=2))
+    module, root = router(v1, v2, additional=(("c", v2),))
+
+    hits = cli_json(module, root, capsys, limit=10)["aciertos"]
+
+    assert [(row["id"], row["version"], sources(row)) for row in hits] == [
+        (COMMON, 1, {"a"}), (COMMON, 2, {"b", "c"}),
+    ]
 
 
 def test_consulta_ambos_a_la_vez_y_orden_no_depende_de_quien_termina_primero(router, capsys):
@@ -164,3 +180,28 @@ def test_un_backend_agota_su_plazo_y_el_acierto_del_otro_se_conserva(router, cap
     assert monotonic() - start < 1.5, "El router esperó más allá del plazo del backend"
     assert [row["id"] for row in data["aciertos"]] == [ONLY_A]
     assert data["router"]["motivo"].strip()
+
+
+@pytest.mark.serie
+def test_ocho_backends_bloqueados_no_impiden_responder_al_noveno(router, capsys):
+    release = Event()
+
+    def stalled(cfg, query):
+        release.wait(timeout=5)
+        return response()
+
+    blocker = adapter(stalled)
+    stalled_backends = [(f"h{index}", blocker) for index in range(6)]
+    fast_backend = ("z", adapter(lambda cfg, q: response(ONLY_B)))
+    module, root = router(blocker, blocker, additional=(*stalled_backends, fast_backend))
+
+    start = monotonic()
+    try:
+        data = cli_json(module, root, capsys, limit=10)
+        elapsed = monotonic() - start
+    finally:
+        release.set()
+
+    assert [row["id"] for row in data["aciertos"]] == [ONLY_B], data["router"]
+    assert data["router"]["backend"] == "z"
+    assert elapsed < 2.5, "El router excedió el plazo común de un segundo"

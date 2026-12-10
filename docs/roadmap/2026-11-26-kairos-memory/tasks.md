@@ -547,6 +547,9 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
 - `export-interop.py --check` confirmó 84 ficheros al día y `lint_plugin.py` dio 0 errores y los 16 avisos previos. `scope-check.py --base bd250f0` devolvió exit 0. La base `1436aaa` devolvió exit 1 por 33 ficheros fuera de alcance y cuatro criterios modificados antes de GREEN.
 - `usage-meter` persistió la ventana GREEN `win-399fcb90bb254aee81fb2294a352b6c1` y dejó T-06 en `en-revision`. Registró 9 min de reloj y 0,13 h IA con cobertura parcial y atribución por proyecto.
 
+
+RED: `skills/knowledge-services/scripts/test_kairos_salud.py::test_401_de_lectura_no_degrada_las_capacidades_de_escritura (fix1, I1)` falló con AssertionError: el 401 de lectura degrada publicación, revocación, reconciliación y captura con «Falta en tools/list». Pytest: 1 failed in 1.50s (exit 1). usage-meter (Codex): 0,01 h IA y 1 min de reloj · 2026-12-10.
+
 ### T-07 — Lectura con `--intent`: `puede_leer` y `consultar` con respaldo local
 
 - **Descripción**: el router genérico de `knowledge-find.py` consulta **todos** los backends que declaran el intent (hoy devuelve el primero que responde, en orden alfabético de id) y combina sus aciertos. Además, implementar `puede_leer(cfg)` y `consultar(cfg, consulta)` en `kairos.py`: solo con la clave de lectura, `search`/`context` con `project_ids: [<project_id>]`, cada acierto con `id`, `estado`, `evidencia`, `ruta` y la marca de dato no confiable; ante cualquier fallo, cero aciertos y `motivo` no vacío para que el router degrade a local.
@@ -596,6 +599,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_lectura.py y tests/test_know
 - Ocho casos con un solo backend coincidieron con `a6823c2` byte a byte en stdout y stderr, con el mismo código de salida. El proceso de la sonda terminó en 0,75 s con ocho hilos bloqueados y un plazo de 350 ms. La sonda de `--contexto` llamó a `context` con la clave de lectura y conservó el acierto parcial marcado como dato no confiable.
 - Interop verificó 84 ficheros al día y `lint_plugin.py` devolvió 0 errores y 16 avisos previos. `scope-check.py --base HEAD` pasó. La base histórica `1436aaa` sigue marcando 33 ficheros y cuatro criterios anteriores a GREEN.
 - `usage-meter` persistió `win-66ba7ee324764964b9c3a3da118ada61` con atribución por sesión y cobertura completa. Midió 13 min de reloj y 0,14 h IA para GREEN. T-07 quedó `en-revision`.
+
+
+RED: `tests/test_knowledge_router_multi.py::test_deduplica_por_id_y_version_con_procedencia_por_version y ::test_ocho_backends_bloqueados_no_impiden_responder_al_noveno (fix1, m1 y m2)` falló con 2 AssertionError: m1 devolvió solo v1 con a, b y c, en vez de v1 con a y v2 con b y c. m2 cayó a local sin el acierto del noveno backend. Pytest: 2 failed in 2.10s (exit 1). usage-meter (Codex): 0,01 h IA y 1 min de reloj · 2026-12-10.
 
 ### T-08 — Extensibilidad: adaptador `mcp-fixture` sobre el cliente genérico
 

@@ -72,7 +72,7 @@ class FixtureCredentials:
 
 
 @contextmanager
-def diagnostic_server(*, version="0.4.1", missing=None, extras=False, read_error=None):
+def diagnostic_server(*, version="0.4.1", missing=None, extras=False, read_error=None, reject_read_key=False):
     class DiagnosticHandler(_Handler):
         def _rpc_response(self, message, *, result=None, error=None, headers=None):
             if message.get("method") == "initialize":
@@ -102,9 +102,11 @@ def diagnostic_server(*, version="0.4.1", missing=None, extras=False, read_error
               "document_manifest": [{"result": manifest}]}
     profile = json.loads((ASSETS / "mcp-fixture.json").read_text(encoding="utf-8"))
     with patch("fixtures.mcp_fake_server._Handler", DiagnosticHandler):
-        with mcp_fake_server(bearer="fixture-read-only", tools=tools, script=script, profile=profile) as server:
+        with mcp_fake_server(bearer=WRITE.removeprefix("Bearer "), tools=tools, script=script,
+                             profile=profile) as server:
             assert server is not None
-            server.bearer = FixtureCredentials()
+            if not reject_read_key:
+                server.bearer = FixtureCredentials()
             yield server
 
 
@@ -162,6 +164,17 @@ def test_salud_por_capacidad_usa_sondas_de_solo_lectura(health, config, options,
         (WRITE, "capture_policy", {"project_id": PROJECT}),
         (WRITE, "document_manifest", {"project_id": PROJECT, "limit": 1}),
     ])
+
+
+def test_401_de_lectura_no_degrada_las_capacidades_de_escritura(health, config):
+    with diagnostic_server(reject_read_key=True) as server:
+        report = call_health(health, config, server)
+
+    rows = capacities(report)
+    assert report["estado"] == "degradado"
+    assert rows["lectura"]["estado"] == "degradado" and rows["lectura"]["remedio"]
+    assert {name: row["detalle"] for name, row in rows.items()
+            if name != "lectura" and row["estado"] != "sano"} == {}
 
 
 def test_sin_clave_de_escritura_conserva_lectura_y_no_reutiliza_su_clave(health, config):
