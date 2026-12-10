@@ -5,19 +5,27 @@ from copy import deepcopy
 from hashlib import sha256
 from heapq import heapify, heappop, heappush
 import importlib.util
+from itertools import islice
 import json
 import math
+import os
 from pathlib import Path
 import re
 import stat
 import sys
 import time
+from typing import NamedTuple
+import unicodedata
 
 
 _SHARED = Path(__file__).resolve().parents[3] / "agent-kits" / "shared"
 _MAX_ESPERA = 24 * 3600
 _UMBRAL_PENDIENTE_S = 24 * 3600
+_TOPE_MARCAS = 256
+_PLAZO_ESTADO_S = 0.25
 _REMEDIO_401 = "clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero"
+_CAUSA_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|[\s\S]")
+_CONTROLES_CAUSA = frozenset(("Cc", "Cf", "Zl", "Zp"))
 
 
 def _cargar_compartido(nombre):
@@ -41,6 +49,13 @@ _reader = _cargar_compartido("local-read")
 
 class _DrenajeOcupado(Exception):
     pass
+
+
+class _Sobre(NamedTuple):
+    orden: int
+    antiguedad: int
+    clave: str
+    procesando: bool
 
 
 def _validar_estado(condicion, causa):
@@ -78,69 +93,184 @@ class _Drenaje:
     def disponible(self):
         return self.llamadas < self.max_llamadas and self.reloj.monotonic() < self.limite
 
-    def llamar(self, metodo, cuerpo):
+    def llamar(self, metodo, *args):
         if not self.disponible():
             return None
         self.llamadas += 1
-        resultado = metodo(deepcopy(cuerpo), self.cfg)
+        resultado = metodo(*deepcopy(args), self.cfg)
         if resultado is None:
             return None
         if resultado.get("http_status") == 401:
             resultado = dict(resultado, status="credencial_rechazada")
         status = resultado.get("status")
-        # La ausencia puede ser ambigua. Solo una respuesta que confirma
-        # el registro prueba acceso, y solo durante este drenaje.
+        # La ausencia puede ser ambigua. El acceso dura lo que este drenaje.
         if status in ("credencial_rechazada", "configuracion"):
             self.acceso = False
-        elif status in ("completo", "pendiente", "terminal") and self.pareja[1] is not None:
+        elif self.pareja[1] is not None and (status == "completo" or (args and status in ("pendiente", "terminal"))):
             self.acceso = True
         return resultado
 
 
-def _sobres(carpeta, sufijo=".json"):
+def _entradas(carpeta):
     try:
-        for ruta in carpeta.iterdir():
-            if (ruta.name.endswith(sufijo) and not ruta.name.startswith(".tmp-")
-                    and not ruta.name.endswith((".manifest.json", ".causa.json"))):
-                try:
-                    info = ruta.lstat()
-                except FileNotFoundError:
-                    continue
-                if stat.S_ISREG(info.st_mode):
-                    yield ruta, info.st_mtime_ns
+        with os.scandir(carpeta) as entradas:
+            yield from entradas
     except FileNotFoundError:
         return
 
 
-def _grupos_pendientes(cola, presupuesto, cortesia):
-    # El motor conserva el cerrojo durante las llamadas remotas. Recupera los
-    # sobres que un drenaje previo abandonara en processing sin gastar intentos.
-    for ruta, _ in _sobres(cola / "processing"):
-        if not presupuesto.disponible():
-            break
-        if not outbox.ceder_paso(ruta, cortesia_s=cortesia):
-            raise OSError("No se pudo recuperar el registro reclamado")
+def _ruta_estado_privada(ruta):
+    ruta.mkdir(mode=0o700, exist_ok=True)
+    _IO.dirs(ruta)
+    if os.name == "nt":
+        _privar_windows(ruta)
+    elif stat.S_IMODE(ruta.stat().st_mode) != 0o700:
+        ruta.chmod(0o700)
 
+
+def _privar_windows(ruta):
+    import ctypes as c
+    from ctypes import wintypes as w
+
+    seguridad = c.WinDLL("advapi32", use_last_error=True)
+    kernel = c.WinDLL("kernel32", use_last_error=True)
+    convertir = seguridad.ConvertStringSecurityDescriptorToSecurityDescriptorW
+    convertir.argtypes = (w.LPCWSTR, w.DWORD, c.POINTER(w.LPVOID), c.POINTER(w.DWORD))
+    obtener_dacl = seguridad.GetSecurityDescriptorDacl
+    obtener_dacl.argtypes = (w.LPVOID, c.POINTER(w.BOOL), c.POINTER(w.LPVOID), c.POINTER(w.BOOL))
+    control = seguridad.GetSecurityDescriptorControl
+    control.argtypes = (w.LPVOID, c.POINTER(w.WORD), c.POINTER(w.DWORD))
+    consultar = seguridad.GetNamedSecurityInfoW
+    consultar.argtypes = (w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.LPVOID, c.POINTER(w.LPVOID),
+                          w.LPVOID, c.POINTER(w.LPVOID))
+    instalar = seguridad.SetNamedSecurityInfoW
+    instalar.argtypes = (w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.LPVOID, w.LPVOID, w.LPVOID)
+    liberar = kernel.LocalFree
+    liberar.argtypes = (w.HLOCAL,)
+    liberar.restype = w.HLOCAL
+
+    class CabeceraACL(c.Structure):
+        _fields_ = (("revision", w.BYTE), ("reservado", w.BYTE), ("bytes", w.WORD),
+                    ("entradas", w.WORD), ("reservado2", w.WORD))
+
+    def contenido_acl(acl):
+        return c.string_at(acl, CabeceraACL.from_address(acl.value).bytes)
+
+    tipo_fichero = 1
+    info_dacl = 4
+    dacl_protegida = 0x1000
+    proteger_dacl = 0x80000000
+    descriptor, dacl, existente, actual = w.LPVOID(), w.LPVOID(), w.LPVOID(), w.LPVOID()
+    # DACL protegida con permisos heredables para propietario, SYSTEM y administradores.
+    if not convertir("D:P(A;OICI;FA;;;OW)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", 1, c.byref(descriptor), None):
+        raise c.WinError(c.get_last_error())
+    try:
+        if not obtener_dacl(descriptor, c.byref(w.BOOL()), c.byref(dacl), c.byref(w.BOOL())):
+            raise c.WinError(c.get_last_error())
+        error = consultar(str(ruta), tipo_fichero, info_dacl, None, None, c.byref(actual),
+                          None, c.byref(existente))
+        if error:
+            raise c.WinError(error)
+        flags = w.WORD()
+        if not control(existente, c.byref(flags), c.byref(w.DWORD())):
+            raise c.WinError(c.get_last_error())
+        # Reinstalar una DACL heredable propaga las ACE a los hijos.
+        if flags.value & dacl_protegida and actual and contenido_acl(actual) == contenido_acl(dacl):
+            return
+        error = instalar(str(ruta), tipo_fichero, info_dacl | proteger_dacl, None, None, dacl, None)
+        if error:
+            raise c.WinError(error)
+    finally:
+        if existente:
+            liberar(existente)
+        liberar(descriptor)
+
+
+def _indice_pendientes(ruta):
+    # Los metadatos se pueden reconstruir desde los sobres inmutables.
+    try:
+        _IO.file(ruta)
+        with ruta.open(encoding="utf-8") as archivo:
+            indice = json.load(archivo)
+        return indice if isinstance(indice, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _datos_sobre(ruta):
+    try:
+        with ruta.open(encoding="utf-8") as archivo:
+            cuerpo = json.load(archivo)
+    except ValueError:
+        cuerpo = None
+    if (isinstance(cuerpo, dict) and isinstance(cuerpo.get("grupo"), str)
+            and type(cuerpo.get("orden")) is int and cuerpo["orden"] >= 1):
+        return sha256(cuerpo["grupo"].encode("utf-8", errors="surrogatepass")).hexdigest(), cuerpo["orden"]
+    return None, 0
+
+
+def _grupos_pendientes(cola, estado, presupuesto, max_registros):
+    # Conserva el trabajo hecho entre drenajes. Mientras queden sobres por
+    # leer, solo el orden inicial es el menor posible por grupo (M1).
+    ruta_indice = estado / ".indice-pendientes.json"
+    anterior = _indice_pendientes(ruta_indice)
+    observado = {}
     grupos = defaultdict(list)
-    for carpeta, sufijo in (("outbox", ".json"), ("processing", ".json.claiming")):
-        for ruta, antiguedad in _sobres(cola / carpeta, sufijo):
-            if not presupuesto.disponible():
-                return {}
-            clave = ruta.name[:-len(sufijo)]
-            try:
-                with ruta.open(encoding="utf-8") as archivo:
-                    cuerpo = json.load(archivo)
-            except FileNotFoundError:
+    completo = True
+    lecturas = int(max(32, min(max_registros * 4, 256)))
+    ahora = presupuesto.reloj.monotonic
+    inicio = ahora()
+    restante = max(0, presupuesto.limite - inicio)
+    fin_lecturas = inicio + restante / 2
+    fin_recorrido = inicio + restante * 0.75
+
+    for entrada, sufijo in _entradas_pendientes(cola, presupuesto):
+        if ahora() >= fin_recorrido:
+            completo = False
+            break
+        ruta = Path(entrada.path)
+        clave = entrada.name[:-len(sufijo)]
+        local = f"{ruta.parent.name}/{entrada.name}"
+        try:
+            info = entrada.stat(follow_symlinks=False)
+            if not stat.S_ISREG(info.st_mode) or _reader._redirected(info):
                 continue
-            except ValueError:
-                cuerpo = None
-            identidad = isinstance(cuerpo, dict) and isinstance(cuerpo.get("grupo"), str)
-            grupo = cuerpo["grupo"] if identidad else None
-            orden = cuerpo.get("orden") if identidad else None
-            if type(orden) is not int:
-                orden = -1
-            grupos[grupo].append((orden, antiguedad, clave))
-    return {grupo: deque(sorted(sobres)) for grupo, sobres in grupos.items()}
+            firma = [info.st_mtime_ns, info.st_size]
+            memoria = anterior.get(local)
+            if (isinstance(memoria, list) and len(memoria) == 4 and memoria[:2] == firma
+                    and (memoria[2] is None or isinstance(memoria[2], str)) and type(memoria[3]) is int):
+                grupo, orden = memoria[2:]
+            elif lecturas and ahora() < fin_lecturas:
+                lecturas -= 1
+                grupo, orden = _datos_sobre(ruta)
+            else:
+                completo = False
+                continue
+        except FileNotFoundError:
+            continue
+        observado[local] = [*firma, grupo, orden]
+        recuperable = ruta.parent.name == "processing" and sufijo == ".json"
+        grupos[grupo].append(_Sobre(orden, info.st_mtime_ns, clave, recuperable))
+    completo = completo and presupuesto.disponible()
+    if (anterior or not completo) and observado != anterior:
+        outbox._escribir_atomico(str(ruta_indice), json.dumps(observado, separators=(",", ":")),
+                                 dir_raiz=str(estado))
+    return {grupo: deque(sorted(candidatos)) for grupo, sobres in grupos.items()
+            if (candidatos := [sobre for sobre in sobres if completo or sobre.orden <= 1])}
+
+
+def _entradas_pendientes(cola, presupuesto):
+    for carpeta in ("processing", "outbox"):
+        for entrada in _entradas(cola / carpeta):
+            if not presupuesto.disponible():
+                return
+            nombre = entrada.name
+            if nombre.startswith(".tmp-") or nombre.endswith((".manifest.json", ".causa.json")):
+                continue
+            if nombre.endswith(".json"):
+                yield entrada, ".json"
+            elif carpeta == "processing" and nombre.endswith(".json.claiming"):
+                yield entrada, ".json.claiming"
 
 
 def _plazo(valor, defecto, minimo=1, maximo=_MAX_ESPERA):
@@ -158,27 +288,42 @@ def _guardar_numero(ruta, valor):
     outbox._escribir_atomico(str(ruta), str(valor), dir_raiz=str(ruta.parent))
 
 
-def estado(cola, reloj=time, *, umbral_pendiente_s=_UMBRAL_PENDIENTE_S):
-    """Devuelve el tiempo en pendiente si hay un registro que supera el umbral."""
+def estado(cola, reloj=time, *, umbral_pendiente_s=_UMBRAL_PENDIENTE_S, deadline_at=math.inf):
+    """Inspecciona una muestra acotada de marcas y registra las ilegibles."""
     cola = Path(cola).absolute()
     ahora = reloj.time()
     mayor = umbral_pendiente_s
-    sufijo = ".pendiente"
-    for ruta, _ in _sobres(cola / ".delivery", sufijo):
-        sobre = f"{ruta.name[:-len(sufijo)]}.json"
+    ilegibles = 0
+    parcial = False
+    fin = min(deadline_at, reloj.monotonic() + _PLAZO_ESTADO_S)
+    for i, entrada in enumerate(_entradas(cola / ".delivery")):
+        if i >= _TOPE_MARCAS or reloj.monotonic() >= fin:
+            parcial = True
+            break
+        if not entrada.name.endswith(".pendiente"):
+            continue
+        ruta = Path(entrada.path)
+        sobre = f"{ruta.stem}.json"
         if not any((cola / carpeta / nombre).is_file() for carpeta, nombre in (
             ("outbox", sobre), ("processing", sobre), ("processing", f"{sobre}.claiming"),
         )):
             continue
+        if reloj.monotonic() >= fin:
+            parcial = True
+            break
         try:
             datos, _ = _IO.read(ruta, 64)
+            desde = float(datos)
+            if not math.isfinite(desde):
+                raise ValueError
         except FileNotFoundError:
             continue  # Otro drenaje pudo completar el registro durante la lectura.
-        desde = float(datos)
-        if not math.isfinite(desde):
-            raise ValueError("Marca de entrega pendiente no valida")
+        except (OSError, ValueError):
+            ilegibles += 1
+            continue
         mayor = max(mayor, ahora - desde)
-    return {"pendiente_mas_antiguo_s": mayor if mayor > umbral_pendiente_s else None}
+    return {"pendiente_mas_antiguo_s": mayor if mayor > umbral_pendiente_s else None,
+            "marcas_ilegibles": ilegibles, "parcial": parcial}
 
 
 def _restante(ruta, reloj):
@@ -211,13 +356,50 @@ def _resolver_conflicto(resultado):
     return resultado
 
 
+def _causa_segura(causa):
+    partes = (m[0] for m in _CAUSA_RE.finditer(str(causa)))
+    return "".join(" " if len(parte) > 1 or unicodedata.category(parte) in _CONTROLES_CAUSA else parte
+                   for parte in islice(partes, 400))
+
+
+def _conciliar(consumidor, cuerpo, presupuesto):
+    sonda = getattr(consumidor, "probar_acceso", None)
+    if callable(sonda) and presupuesto.pareja[1] is not None and not presupuesto.acceso:
+        resultado = presupuesto.llamar(sonda)
+        if resultado is None or resultado.get("status") == "credencial_rechazada" or _limite_credencial(resultado)[0]:
+            return resultado
+        if resultado.get("status") != "completo":
+            # Un fallo de la sonda no dice nada del registro concreto.
+            if resultado.get("status") in ("credencial_rechazada", "configuracion", "transitorio"):
+                return resultado
+            return {"status": "configuracion", "plazo": resultado.get("plazo")}
+    return presupuesto.llamar(consumidor.estado_remoto, cuerpo)
+
+
+def _leer_cursor(ruta):
+    try:
+        datos, _ = _IO.read(ruta, 512)
+        fecha, clave = json.loads(datos)
+        if type(fecha) is int and isinstance(clave, str):
+            return fecha, clave
+    except (OSError, ValueError, TypeError):
+        pass
+    return -math.inf, ""
+
+
+def _prioridad(sobre, cursor, posicion, grupo):
+    orden = (sobre.antiguedad, sobre.clave)
+    return orden <= cursor, orden, posicion, grupo
+
+
 def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia):
     cuerpo = item["payload"]
     if (not isinstance(cuerpo, dict) or not isinstance(cuerpo.get("grupo"), str)
-            or type(cuerpo.get("orden")) is not int or not isinstance(cuerpo.get("operacion"), str)):
+            or type(cuerpo.get("orden")) is not int or cuerpo["orden"] < 1
+            or not isinstance(cuerpo.get("operacion"), str)):
         resultado = {"status": "permanente", "causa": "Registro de entrega mal formado"}
     else:
-        resultado = presupuesto.llamar(consumidor.estado_remoto, cuerpo)
+        resultado = _conciliar(consumidor, cuerpo, presupuesto)
 
     conflicto = estado / f"{item['clave']}.conflict"
     pendiente = estado / f"{item['clave']}.pendiente"
@@ -229,8 +411,8 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia):
         else:
             espera = _restante(bloqueos["escritura"], presupuesto.reloj)
             if espera:
-                _aplazar(item, espera)
-                return False, None, 0
+                _aplazar(item, 0)
+                return False, None, espera
             consulta = False
             resultado = presupuesto.llamar(consumidor.enviar, cuerpo)
             if (resultado and resultado.get("error_code") == "conflict"
@@ -246,7 +428,7 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia):
 
     status = resultado.get("status")
     if status == "credencial_rechazada":
-        _guardar_numero(bloqueos[status], 1)
+        _guardar_numero(bloqueos[status], 2)
         _aplazar(item, 0)
         return False, status, 0
     if status == "configuracion":
@@ -259,14 +441,15 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia):
         ruta = bloqueos[tipo]
         espera = max(espera, _restante(ruta, presupuesto.reloj))
         _guardar_numero(ruta, presupuesto.reloj.time() + espera)
-        _aplazar(item, espera)
+        _aplazar(item, 0)
         return False, "limite_credencial" if tipo == "total" else None, espera
     if status in ("completo", "terminal"):
         manifiesto = {campo: resultado[campo] for campo in ("status", "recibo", "error_code") if campo in resultado}
         outbox.completar(item, manifiesto)
     elif status == "permanente":
         intentos = outbox._leer_sidecar(item["path"] + outbox.INTENTOS_SUFFIX)["intentos"]
-        outbox.dead_letter(item, resultado.get("causa", "Fallo permanente de entrega"), intentos=intentos)
+        causa = _causa_segura(resultado.get("causa", "Fallo permanente de entrega"))
+        outbox.dead_letter(item, causa, intentos=intentos)
     else:
         espera = cortesia
         if status in ("pendiente", "transitorio"):
@@ -295,9 +478,12 @@ def drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos, *,
     confirmar. Volver a enviar el mismo cuerpo debe ser idempotente aunque
     el primer intento siga en curso.
 
-    El consumidor recibe acceso_probado(huella, project_id) en su cfg. Un
+    El orden de entrega empieza en 1. El consumidor recibe
+    acceso_probado(huella, project_id) en su cfg. Un
     rechazo de credencial persiste en la cola y cede el sobre para que una
     credencial nueva pueda conciliarlo enseguida.
+    probar_acceso(cfg) es opcional: devuelve completo para confirmar el
+    acceso al proyecto y consume una llamada del presupuesto.
     """
     cola = Path(cola).absolute()
     informe = {"registros": 0, "llamadas": 0, "motivo": None, "retry_after": 0}
@@ -305,28 +491,48 @@ def drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos, *,
         return informe
     presupuesto = _Drenaje(cfg, reloj, max_segundos, min(max_llamadas, 60))
     estado = cola / ".delivery"
-    estado.mkdir(mode=0o700, exist_ok=True)
+    _ruta_estado_privada(estado)
     huella = _hash(cfg["huella_credencial"])
     bloqueos = {tipo: estado / f"{huella}.{tipo}" for tipo in ("total", "escritura")}
-    # Las marcas de cuota conservan su nombre anterior. La marca de rechazo
-    # admite una huella SHA-256 o deriva una para identificadores antiguos.
-    valor = cfg["huella_credencial"]
-    rechazo = valor.lower() if re.fullmatch(r"[0-9a-fA-F]{64}", valor) else huella
-    bloqueos["credencial_rechazada"] = estado / f"{rechazo}.rechazada"
+    rechazo = estado / f"{huella}.rechazada"
+    bloqueos["credencial_rechazada"] = rechazo
     cortesia = _plazo(cortesia_incierto_s, 60, minimo=0, maximo=outbox.BACKOFF_MAX_S)
 
     try:
         with _IO.locked(estado, math.inf, initialize=True, wait=0):
-            if bloqueos["credencial_rechazada"].exists():
+            valor = cfg["huella_credencial"]
+            if re.fullmatch(r"[0-9a-fA-F]{64}", valor):
+                anterior = estado / f"{valor.lower()}.rechazada"
+                if anterior != rechazo and anterior.is_file():
+                    datos, _ = _IO.read(anterior, 64)
+                    if datos == b"1":
+                        _guardar_numero(rechazo, 2)
+                        anterior.unlink(missing_ok=True)
+            if rechazo.exists():
                 return dict(informe, motivo="credencial_rechazada", remedio=_REMEDIO_401)
             espera = _restante(bloqueos["total"], reloj)
             if espera:
                 return dict(informe, motivo="limite_credencial", retry_after=espera)
-            grupos = _grupos_pendientes(cola, presupuesto, cortesia)
-            candidatos = [(sobres[0][1], sobres[0][2], grupo) for grupo, sobres in grupos.items()]
+            grupos = _grupos_pendientes(cola, estado, presupuesto, max_registros)
+            ruta_cursor = estado / ".cursor-pendientes.json"
+            cursor = _leer_cursor(ruta_cursor)
+            candidatos = [_prioridad(sobres[0], cursor, i, grupo)
+                          for i, (grupo, sobres) in enumerate(grupos.items())]
             heapify(candidatos)
+            tope_reclamos = max(32, min(max_registros, 256), presupuesto.max_llamadas)
+            intentados = 0
+            ultimo = cursor
             while candidatos and presupuesto.disponible() and informe["registros"] < max_registros:
-                _, clave, grupo = heappop(candidatos)
+                if intentados >= tope_reclamos:
+                    break
+                _, ultimo, i, grupo = heappop(candidatos)
+                clave = grupos[grupo][0].clave
+                intentados += 1
+                if grupos[grupo][0].procesando:
+                    ruta = cola / "processing" / f"{clave}.json"
+                    if not outbox.ceder_paso(ruta, cortesia_s=cortesia) and ruta.exists():
+                        raise OSError("No se pudo recuperar el registro reclamado")
+                    continue
                 item = outbox.reclamar(str(cola), clave=clave, processing_ttl_s=math.inf)
                 if item is None:
                     continue
@@ -347,8 +553,12 @@ def drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos, *,
                 if terminado:
                     grupos[grupo].popleft()
                     if grupos[grupo]:
-                        _, antiguedad, siguiente = grupos[grupo][0]
-                        heappush(candidatos, (antiguedad, siguiente, grupo))
+                        heappush(candidatos, _prioridad(grupos[grupo][0], cursor, i, grupo))
+            if not informe["registros"] and intentados and (candidatos or intentados >= tope_reclamos):
+                # Los sobres ocupados o en backoff no deben monopolizar cada vuelta.
+                outbox._escribir_atomico(str(ruta_cursor), json.dumps(ultimo), dir_raiz=str(estado))
+            elif not candidatos:
+                ruta_cursor.unlink(missing_ok=True)
     except _DrenajeOcupado:
         informe["motivo"] = "drenaje_ocupado"
     informe["llamadas"] = presupuesto.llamadas

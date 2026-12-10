@@ -337,24 +337,34 @@ def _fila_sondeada(nombre, requisitos, herramientas, sonda):
     return _fila(nombre)
 
 
-def _fila_entrega(cfg):
+def _fila_entrega(cfg, vencimiento):
+    if monotonic() >= vencimiento:
+        return None
     cola = (Path(cfg.get("_root", ".")) / ".claude" / "knowledge-services"
             / "_sync-outbox" / cfg["project_id"])
     try:
-        edad = _motor_entrega().estado(cola)["pendiente_mas_antiguo_s"]
+        estado = _motor_entrega().estado(cola, deadline_at=vencimiento)
     except (OSError, ValueError):
         return _fila("entrega", "No se pudo leer el estado local de entrega",
                      "Revisa los permisos y el estado de la cola local")
+    edad = estado["pendiente_mas_antiguo_s"]
     if edad is not None:
         return _fila("entrega", f"Hay una entrega pendiente desde hace al menos {int(edad // 3600)} h",
                      "El worker de Kairos puede estar parado. Comprueba su estado")
+    if estado["marcas_ilegibles"]:
+        return _fila("entrega", "Hay marcas locales de entrega ilegibles", "Revisa el estado de la cola local")
+    if estado["parcial"]:
+        return _fila("entrega", "Inspecci\u00f3n parcial de la cola local de entrega",
+                     "Revisa el estado de la cola local")
     return None
 
 
 def health(cfg):
     """Sondea las capacidades con sus propias credenciales y un plazo total."""
     try:
-        lectura, escritura = _clientes(cfg, monotonic())
+        inicio_salud = monotonic()
+        lectura, escritura = _clientes(cfg, inicio_salud)
+        vencimiento = inicio_salud + _plazo(cfg, "health")
     except (OSError, TypeError, RuntimeError):
         return {"estado": "error", "detalle": "No se pudo cargar la configuraci\u00f3n del adaptador"}
     except ValueError as error:
@@ -382,7 +392,7 @@ def health(cfg):
             fila = _fila_sondeada(nombre, requisitos, herramientas, sonda)
             filas.append(_fila_con_aviso_mcp(fila, inicio, listado, politica, sonda))
 
-    entrega = _fila_entrega(cfg)
+    entrega = _fila_entrega(cfg, vencimiento)
     if entrega is not None:
         filas.append(entrega)
     sanas = sum(fila["estado"] == "sano" for fila in filas)

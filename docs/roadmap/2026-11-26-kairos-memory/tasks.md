@@ -850,13 +850,13 @@ RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` f
 
 ## Fase 5 — Motor de entrega reutilizable
 
-**Estado**: en-progreso · **Estimado**: 5,04h IA (4,2h base: implementación 1,6 · revisión 3 intentos 1,0 · corrección 1,6) · **Real**: — · **Coste est.**: 479 € · **Tokens est.**: 3,61M · **Lentes**: A + B + **C** (estado durable)
+**Estado**: en-revision · **Estimado**: 5,04h IA (4,2h base: implementación 1,6 · revisión 3 intentos 1,0 · corrección 1,6) · **Real**: — · **Coste est.**: 479 € · **Tokens est.**: 3,61M · **Lentes**: A + B + **C** (estado durable)
 
 ### T-12 — `_delivery.py`: colas por identidad sobre `outbox.py` y conciliación remota primero
 
 - **Descripción**: motor genérico en `skills/knowledge-services/backends/_delivery.py`: `encolar(cola, clave, cuerpo)` idempotente con cuerpo inmutable y `drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos)` que reclama solo la menor versión pendiente de cada grupo, llama primero `estado_remoto` y aplica las transiciones del diseño con el resultado tipado (`completo`, `pendiente`, `ausente`, `terminal`, `transitorio`, `permanente`, `configuracion`, `incierto`). Reglas M1, M2, M4 y M6; nunca llama `reencolar_o_dead_letter`. Un segundo consumidor falso **sin MCP** prueba la reutilización.
 - **Changelog**: Nuevo motor de entrega reutilizable que concilia con el servidor antes de reenviar y nunca descarta una entrega incierta.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 3,36h · real 0,10h (GREEN)
 - **Supervisión**: est. 0,84h (≈25 % IA) · real —
@@ -901,11 +901,20 @@ RED: `skills/knowledge-services/scripts/test_delivery.py::test_tabla_de_transici
 
 RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_delivery.py -k "fix1 or m6_para_toda or a4_cuota_detiene"` falló con 8 AssertionError (fix1, I2, m1 y m3). I2 reclamó 0 sobres en dos drenajes de 5 s con 2.000 sobres y reloj simulado (sonda real, 0 registros en 5,032 s). m1 guardó 50.027 caracteres con controles donde se esperaban 400 saneados. m3 dejó el aplazamiento en el sobre y la segunda credencial hizo 0 llamadas tras un 429 o una cuota. Pytest devolvió 8 failed, 2 passed, 27 deselected in 14.20s (exit 1). usage-meter (Codex) midió la pasada conjunta T-12/T-13 en 0,09 h IA y 8 min de reloj · 2026-12-10.
 
+**Evidencia GREEN fix1 (2026-12-10)**
+
+- I2. El tope de lectura de sobres nuevos va de 32 a 256 por drenaje según `max_registros`. El motor reserva parte del plazo para entregar y el índice local conserva el trabajo entre drenajes. Mientras quede algún sobre por clasificar solo permite reclamar la versión 1 de un grupo. Con 70 sobres y una v2 detrás de una v3 del mismo grupo, la sonda reclamó `[0, 0, 1]` y eligió v2. Con 63 sobres en backoff y uno elegible, el cursor dio `[0, 1]`.
+- Sonda en Windows con 2.000 sobres, 2.000 grupos, 5 s, un registro y dos llamadas por drenaje. El primer drenaje entregó 1 registro en **1,825 s** y el segundo entregó 1 en **1,708 s**. Cada vuelta abrió 32 cuerpos para el índice, hizo 2 llamadas al consumidor y registró 2 `os.listdir` en la reclamación. En RED se entregaron 0 registros en 5,032 s.
+- La inspección de nombres y metadatos se corta por tiempo. `outbox.reclamar(clave=…)` aún enumera `processing/` y `outbox/` al reclamar. Eliminar esas dos enumeraciones exigiría cambiar esa primitiva en `outbox.py`. El comando `git diff --stat master -- agent-kits/shared/outbox.py skills/knowledge-services/scripts/knowledge-sync.py` devolvió salida vacía (exit 0).
+- m1 y m3. La causa persistida sustituye secuencias ANSI y controles Unicode por espacios y se corta a 400 caracteres. El plazo del 429 y el de cuota viven por credencial. La cuota permite conciliar y los sobres cedidos conservan el contador de intentos.
+- `python -m pytest -q skills/knowledge-services/scripts/test_delivery.py` → `37 passed in 31.14s` (exit 0). `python -m pytest -q agent-kits/shared/test_outbox.py tests/test_outbox_red_line_and_published_figures.py skills/knowledge-services/scripts/test_knowledge_sync_replay.py` → `75 passed, 2 skipped in 19.77s` (exit 0).
+- `usage-meter` midió el GREEN conjunto de T-12 y T-13 en **0,19 h IA y 14 min de reloj**, con cobertura completa y atribución por sesión (`win-0949a770958946af86800d9300b0f517`).
+
 ### T-13 — Contexto de acceso, credencial rechazada y configuración retenida
 
 - **Descripción**: el motor guarda el contexto de acceso por (huella de la clave, `project_id`) con invalidación (M5) y retiene sin dead-letter los registros de `configuracion` (M7). Un 401 marca la huella como rechazada en el estado del motor: ninguna ejecución posterior con la misma huella hace peticiones de escritura y el informe da el remedio; al cambiar el fichero de clave (huella nueva) se reanuda. Avisos por antigüedad de `pendiente` (M8) para `--status` y `/doctor`.
 - **Changelog**: Una clave rechazada detiene los envíos sin perder nada; al renovar la clave se reanudan solos.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,68h · real 0,15h (GREEN)
 - **Supervisión**: est. 0,42h (≈25 % IA) · real —
@@ -941,6 +950,16 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_deli
 - `usage-meter` (Codex) registró 0,15 h IA y 9 min de reloj, con cobertura completa y atribución por sesión (`win-661e532589a646acb31a42e868ef67c3`).
 
 RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_kairos_doctor.py -k "fix1 or persiste_el_hash or marca-legible"` falló con 14 AssertionError (fix1, I1, I3, m2 y m4). I1 omitió la sonda de acceso y su clasificación 401/configuración. I3 leyó 2.000 marcas, falló ante marcas corruptas y health consumió 1,25 s simulados de un plazo de 1 s (la sonda real de estado tardó 82,435 s). m2 guardó literal el valor hexadecimal de 64 caracteres. m4 conservó el permiso de lectura de Everyone en la DACL real de .delivery. Pytest devolvió 14 failed, 1 passed, 22 deselected in 14.97s (exit 1). Medición conjunta con T-12 · 2026-12-10.
+
+**Evidencia GREEN fix1 (2026-12-10)**
+
+- I1. El consumidor puede ofrecer `probar_acceso(cfg)`. Consume una llamada y su éxito confirma acceso para esa huella y ese proyecto durante el drenaje. Un 401 o un fallo de configuración retiene el sobre. Una sonda y seis llamadas de entrega bastaron para los tres registros de un proyecto nuevo.
+- I3. El estado inspecciona hasta 256 entradas en 0,25 s de presupuesto y usa el tiempo que quede de `health()` si es menor. Cuenta las marcas ilegibles y señala la inspección parcial. La sonda con **2.000 marcas** leyó **3** y confirmó un pendiente de **90.008 s** en **0,269 s**, incluida la última lectura que ya estaba en curso. En RED recorrió las 2.000 en 82,435 s.
+- m2 y m4. Toda marca de credencial nueva usa SHA-256, incluso si el valor recibido ya tiene forma hexadecimal de 64 caracteres. Al encontrar una marca histórica de la credencial actual, el motor la migra antes de decidir el bloqueo. `.delivery` corrige sus permisos también si ya existía. La prueba Windows verificó la retirada de Everyone en la DACL real.
+- `python -m pytest -q skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_delivery.py` → `58 passed in 27.74s` (exit 0). `test_kairos_doctor.py` → `16 passed in 2.57s` (exit 0).
+- La repetición conjunta de `test_delivery.py`, `test_delivery_acceso.py` y `test_kairos_doctor.py` sobre el código final dio `74 passed in 67.83s` (exit 0).
+- `test_kairos_salud.py`, `agent-kits/shared/test_doctor.py`, `test_nucleo_sin_backend_concreto.py`, `test_backends_init.py` y `tests/test_hook_network_egress.py` → `421 passed, 1 skipped in 376.82s` (exit 0).
+- Las pruebas de conservación de prosa y de tamaño dieron `93 passed in 52.87s`. `lint_plugin.py` dio 0 errores y los 16 avisos previos. `export-interop.py --check` confirmó 84 ficheros al día y `evals/check.py` dio 228 casos sin errores. `scope-check.py --base HEAD` salió con 0 archivos fuera de alcance. Con base `1436aaa` conserva los 33 ficheros y cuatro criterios modificados en commits previos.
 
 ---
 
