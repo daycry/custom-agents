@@ -710,13 +710,13 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
 
 ## Fase 4 — /setup y /doctor
 
-**Estado**: en-revision · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
+**Estado**: en-progreso · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
 
 ### T-10 — Validación sin red de la configuración y paso guiado de `/setup`
 
 - **Descripción**: dos funciones OPCIONALES nuevas del contrato de adaptador: `campos_config()` (campos que pide `/setup`, con tipo, ayuda y si es una ruta a un secreto) y `validar_config(cfg, raiz)` (sin red). Un script genérico nuevo, `skills/knowledge-services/scripts/backend-config.py --type <t> [--campos | --validar - --root <proyecto>]`, carga el adaptador por `type` con `cargar_adaptador` y las llama; sale 0, o 1 con los errores nombrando el campo. `kairos.py` implementa ambas (URL, `allow_remote`, `project_id`, rutas de las dos claves, journal, hitos). `/setup` recorre los campos del tipo elegido, valida con ese script y solo escribe `taxonomy.json` con exit 0; no nombra ningún backend. La comprobación en vivo (`capture_policy` con la clave de escritura) queda en `/doctor`.
 - **Changelog**: `/setup` guía la activación de cualquier backend de memoria con los campos que declara su adaptador y rechaza, sin conectar, una configuración inválida.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real 0,14h
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -762,7 +762,7 @@ RED: `python -m pytest -q --tb=no -rs skills/knowledge-services/scripts/test_bac
 
 - **Descripción**: el bloque genérico de capacidades de `doctor.py` pinta, si `health` trae la lista opcional `capacidades`, una fila por capacidad con su veredicto y remedio, sin nombrar ningún backend. `kairos.py` aporta los remedios: captura apagada, falta de `write`, «no verificable sin publicar», 401, 403/404 por permisos, 404 de proyecto no visible, 421/403 de origen, `Deprecation` y `pendiente` antiguo en la cola.
 - **Changelog**: `/doctor` muestra el estado de cada capacidad de la memoria externa con el remedio concreto.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 9,0h · real —
 - **Tiempo IA (ejec.)**: est. 3,84h · real —
 - **Supervisión**: est. 0,96h (≈25 % IA) · real —
@@ -859,7 +859,7 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
 - **Previsión IA**: 1,11M in / 96k out tok · 10 €
 - **Dependencias**: T-12
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/backends/_delivery.py`, `skills/knowledge-services/scripts/test_delivery_acceso.py`
+- **Archivos**: `skills/knowledge-services/backends/_delivery.py`, `skills/knowledge-services/scripts/test_delivery_acceso.py`, `skills/knowledge-services/backends/kairos.py` (fila M8 en `health.capacidades`), `skills/knowledge-services/scripts/test_kairos_doctor.py` (traspasados de T-11 en la revisión de la Fase 4)
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_delivery.py` → verde
@@ -869,7 +869,7 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
 - [ ] 401: cero peticiones de escritura en ejecuciones posteriores con la misma huella; los registros siguen en la cola (no dead-letter); con huella nueva se drenan.
 - [ ] M7: `configuracion` retiene el registro, nunca lo manda a dead-letter ni lo cuenta como ausencia.
 - [ ] La huella es un hash; el valor de la clave nunca se escribe en el estado ni en la cola.
-- [ ] M8: un `pendiente` con antigüedad sobre el umbral aparece en el estado que leen `--status` y `/doctor`.
+- [ ] M8: un `pendiente` con antigüedad sobre el umbral aparece en el estado que leen `--status` y `/doctor`. `/doctor` lo pinta como una fila ⚠️ de la capacidad de entrega, con la antigüedad y el remedio («el worker de Kairos puede estar parado»), y un test de `test_kairos_doctor.py` lo cubre.
 
 **Subtareas**
 - [ ] RED: 401 con misma huella y con huella nueva; permisos retirados; M7
@@ -983,6 +983,7 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
   - `python -m pytest -q skills/knowledge-services/scripts` → verde (suite completa de la skill)
 
 **Criterios de aceptación**
+- [ ] (deuda m5 de la revisión de la Fase 4) Con `verify` implementado, `/doctor` sigue mostrando el aviso de desfase aunque el adaptador declare `capacidades` (hoy `doctor.py:2058-2060` no llama a `verify` en ese caso).
 - [ ] CA-08: `deleted: true` → no se llama `revoke_document`; `Resource not found` con acceso probado → nada que revocar; sin acceso probado → error de configuración; en otro caso, versión siguiente.
 - [ ] CA-09: manifiesto de varias páginas con lápidas y un `canonical_hash` distinto que no da desfase; `--check` sale ≠ 0 con un `desfase` que nombra identidad y remedio, y no publica nada.
 - [ ] CA-06 (reconstrucción): tras borrar el estado local, `--check` reconstruye la generación desde `document_manifest` y obtiene el mismo `document_id`.
@@ -1310,4 +1311,24 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
 
 ## Revisión de dos lentes — intento 1: Fase 4 (T-10, T-11) — /setup y /doctor (T-10, T-11)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: gaps (T-10, T-11)
+
+Lentes A+B y C (Opus, contexto fresco, dos agentes) sobre `9579177..312e108` (18 ficheros de código). La Lente C la fuerza el orquestador por las rutas de clave, los enlaces, las ACL y el texto del servidor en la terminal. Implementó Codex.
+
+Lo que sale bien:
+- **Lente A:** los demás criterios ✓ (CA-01 con socket espía, CA-02, CA-12, CA-27, 401, A2, R-ADAPT, interop con el paso 5-sexies en las dos copias). La medida de TOKEN-EFFICIENCY es coherente.
+- **Lente B:** sin regresión en `doctor.py` (fila sin `capacidades`, tope por hilo, `--json`).
+- **Lente C:** rutas con `..`, UNC, `\?\`, uniones, mayúsculas y nombres 8.3 rechazadas; TOCTOU cerrado al revalidar antes de abrir; la clave nunca se lee en la validación; SSRF coherente con el guard del cliente en 28 casos; ANSI, C1, bidi y U+2028 saneados en `/doctor`.
+
+Resultado: 0 Critical, 2 Important y 6 Minor. T-10 y T-11 vuelven a `en-progreso` para el fix1.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| I1 | Important | La ACL de Windows se comprueba con una lista negra de 3 SID (Everyone, Users y Authenticated Users): la clase queda abierta y no equivale al `modo & 0o077` de POSIX. Un fichero con lectura para Guests, INTERACTIVE, NETWORK, ANONYMOUS, Usuarios del dominio u otro usuario, o con `WRITE_DAC`/`WRITE_OWNER` para Everyone, sale `privada=True`. Corrección por lista blanca: solo el propietario, SYSTEM y Administrators; se rechaza cualquier otro SID con lectura, `WRITE_DAC` o `WRITE_OWNER` (CWE-732). Origen: C (`scratchpad/km/rev/f4/probe_acl.py`) | T-10 | pendiente (fix1 de T-10) | `skills/knowledge-services/backends/kairos.py:81,88` |
+| I2 | Important | El contrato opcional nuevo (`campos_config()` y `validar_config(cfg, raiz)`: forma de cada campo, marca `secreto` y valor devuelto) no está documentado para quien escribe un adaptador. `docs/agents/CONTRACTS.md` está en Archivos y no se tocó, y `backends/README.md` solo describe `capacidades`. Un adaptador de terceros no sabría declararlas (R-ADAPT). Origen: A | T-10 | pendiente (fix1 de T-10) | `skills/knowledge-services/backends/README.md` |
+| m1 | Minor | La regla «fuera del proyecto» compara rutas y no ve los enlaces duros: `fuera/hard.key`, enlazado a `proyecto/secreto.key`, pasa la validación con un contenido que se puede comitear. Se cierra rechazando `st_nlink > 1` (CWE-59). Origen: C | T-10 | pendiente (fix1 de T-10) | `skills/knowledge-services/backends/kairos.py:104-107` |
+| m2 | Minor | El paso 5-sexies perdió sin pedirlo la consulta opt-in al servidor (`--avisos-grupo --consultar-servidor`, solo loopback) y la frase «nada de auto-discovery de red», aunque `knowledge-sync.py:371` sigue ofreciendo esa opción. Origen: A (fuera de lente) | T-10 | pendiente (fix1 de T-10: restaurar la línea opt-in) | `commands/setup.md:82-84` |
+| m3 | Minor | Una capacidad con `estado` fuera de los cuatro valores se descarta sin aviso (en el agregado sale «estado desconocido»): `{nombre:"cola", estado:"pendiente"}` desaparece del informe. Origen: B | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/doctor.py:1988-1989` |
+| m4 | Minor | La excepción de `health()` se interpola (`{e}`) sin `_sanear_detalle`. Es anterior al diff, pero se toca en la misma función. Origen: C (fuera de lente) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/doctor.py:2056` |
+| m5 | Minor | Si el adaptador declara `capacidades`, `/doctor` ya no llama a `verify()` y se pierde el aviso de desfase. Es latente: el `verify` de kairos aún es un stub (`kairos.py:461`) y llega en T-16. Origen: B | T-11 | deuda aceptada (criterio de cierre del usuario, 2026-11-20); destino T-16, con criterio nuevo | `agent-kits/shared/doctor.py:2058-2060` |
+| m6 | Minor | El traspaso de M8 a T-13 está incompleto: T-13 solo pide que la antigüedad «aparezca en el estado», y sus Archivos no incluyen `kairos.py` ni `doctor.py`, así que la fila de `/doctor` se quedaba sin dueño. Origen: A | T-11 | corregido en el plan: la subtarea M8 pasa a T-13, con `kairos.py`, su test de `/doctor` en Archivos y la fila en el criterio | `docs/roadmap/2026-11-26-kairos-memory/tasks.md` (T-13) |
