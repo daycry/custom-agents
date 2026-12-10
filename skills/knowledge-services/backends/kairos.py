@@ -1,6 +1,7 @@
 """Adaptador Kairos para el contrato de knowledge-services."""
 
 import importlib.util
+import ipaddress
 import json
 import os
 import re
@@ -8,6 +9,7 @@ import stat
 from functools import lru_cache
 from pathlib import Path
 from time import monotonic
+from urllib.parse import urlsplit
 
 
 _CAPACIDADES = (
@@ -31,20 +33,89 @@ def _recursos_mcp():
     spec.loader.exec_module(modulo)
     with (directorio / "kairos_assets" / "errores.json").open(encoding="utf-8") as archivo:
         reglas = json.load(archivo)["rules"]
-    return modulo.McpClient, reglas
+    return modulo, reglas
 
 
-def _leer_clave(cfg, campo, raiz):
+def _acl_windows_privada(ruta):
+    import ctypes as c
+    from ctypes import wintypes as w
+
+    class Acl(c.Structure):
+        _fields_ = [("revision", w.BYTE), ("reservado", w.BYTE), ("tamano", w.WORD),
+                    ("entradas", w.WORD), ("reservado2", w.WORD)]
+
+    class Ace(c.Structure):
+        _fields_ = [("tipo", w.BYTE), ("flags", w.BYTE), ("tamano", w.WORD), ("mascara", w.DWORD)]
+
+    api = c.WinDLL("advapi32", use_last_error=True)
+    puntero = c.POINTER(c.c_void_p)
+    descriptor_de = api.GetNamedSecurityInfoW
+    descriptor_de.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, puntero, puntero, puntero, puntero, puntero]
+    descriptor_de.restype = w.DWORD
+    entrada_de = api.GetAce
+    entrada_de.argtypes = [c.c_void_p, w.DWORD, puntero]
+    entrada_de.restype = w.BOOL
+    sid_conocido = api.IsWellKnownSid
+    sid_conocido.argtypes = [c.c_void_p, c.c_int]
+    sid_conocido.restype = w.BOOL
+    liberar = c.WinDLL("kernel32").LocalFree
+    liberar.argtypes = [c.c_void_p]
+    liberar.restype = c.c_void_p
+
+    acl, descriptor = c.c_void_p(), c.c_void_p()
+    # SE_FILE_OBJECT, DACL_SECURITY_INFORMATION. La consulta solo lee metadatos.
+    error = descriptor_de(str(ruta), 1, 4, None, None, c.byref(acl), None, c.byref(descriptor))
+    if error:
+        raise c.WinError(error)
+    try:
+        if not acl:  # DACL nula: cualquiera tiene acceso.
+            return False
+        for indice in range(Acl.from_address(acl.value).entradas):
+            entrada = c.c_void_p()
+            if not entrada_de(acl, indice, c.byref(entrada)):
+                raise c.WinError(c.get_last_error())
+            ace = Ace.from_address(entrada.value)
+            # ACCESS_ALLOWED ordinaria, de objeto o callback. Ignora INHERIT_ONLY.
+            if ace.tipo not in (0, 5, 9, 11) or ace.flags & 0x08:
+                continue
+            if not ace.mascara & 0x90000001:  # GENERIC_READ, GENERIC_ALL, FILE_READ_DATA
+                continue
+            sid = entrada.value + c.sizeof(Ace)
+            if ace.tipo in (5, 11):
+                flags = w.DWORD.from_address(sid).value
+                sid += c.sizeof(w.DWORD) + 16 * (flags & 3).bit_count()
+            # WinWorldSid, WinAuthenticatedUserSid, WinBuiltinUsersSid, sin nombres localizados.
+            if any(sid_conocido(sid, grupo) for grupo in (1, 17, 27)):
+                return False
+        return True
+    finally:
+        liberar(descriptor)
+
+
+def _ruta_clave(cfg, campo, raiz):
     valor = cfg.get(campo)
     if not isinstance(valor, str) or not valor.strip():
         raise ValueError(f"`{campo}` debe indicar un fichero de clave")
     try:
-        ruta = (raiz / Path(valor).expanduser()).resolve(strict=True)
+        ruta = raiz / Path(valor).expanduser()
+        if ".." in ruta.parts or ruta.is_relative_to(raiz) or ruta.drive.startswith("\\\\"):
+            raise ValueError
+        ruta = ruta.resolve(strict=True)
         if ruta.is_relative_to(raiz):
             raise ValueError
         modo = ruta.stat().st_mode
         if not stat.S_ISREG(modo) or (os.name == "posix" and modo & 0o077):
             raise ValueError
+        if os.name == "nt" and not _acl_windows_privada(ruta):
+            raise ValueError
+    except (OSError, RuntimeError, ValueError):
+        raise ValueError(f"`{campo}` debe ser un fichero privado con una clave, fuera del proyecto") from None
+    return ruta
+
+
+def _leer_clave(cfg, campo, raiz):
+    ruta = _ruta_clave(cfg, campo, raiz)
+    try:
         with ruta.open("rb") as archivo:
             datos = archivo.read(_MAX_CLAVE_BYTES + 1)
         clave = datos.strip()
@@ -53,6 +124,89 @@ def _leer_clave(cfg, campo, raiz):
         return clave.decode("ascii")
     except (OSError, RuntimeError, ValueError):
         raise ValueError(f"`{campo}` debe ser un fichero privado con una clave, fuera del proyecto") from None
+
+
+def campos_config():
+    """Campos que se pueden solicitar sin leer claves ni conectar al servidor."""
+    return [
+        {"nombre": "base_url", "tipo": "string", "secreto": False, "requerido": True,
+         "ayuda": "URL base del servicio, sin la ruta /mcp/. Usa una IP privada o localhost para un destino local."},
+        {"nombre": "allow_remote", "tipo": "boolean", "secreto": False, "predeterminado": False,
+         "ayuda": "Autoriza un destino remoto, que requiere HTTPS."},
+        {"nombre": "project_id", "tipo": "string", "secreto": False, "requerido": True,
+         "ayuda": "ID del proyecto, hasta 64 letras min\u00fasculas, d\u00edgitos, guiones o guiones bajos."},
+        {"nombre": "read_key_file", "tipo": "string", "secreto": True, "requerido": True,
+         "ayuda": "Ruta al fichero privado de la clave de lectura, fuera del proyecto."},
+        {"nombre": "write_key_file", "tipo": "string", "secreto": True, "requerido": False,
+         "ayuda": "Ruta al fichero privado de la clave de escritura, fuera del proyecto. Opcional para solo lectura."},
+        {"nombre": "journal", "tipo": "boolean", "secreto": False, "predeterminado": False,
+         "ayuda": "Activa el env\u00edo de res\u00famenes de sesi\u00f3n cuando el proyecto permite la captura."},
+        {"nombre": "hitos", "tipo": "boolean", "secreto": False, "predeterminado": False,
+         "ayuda": "Activa el env\u00edo de hitos del ledger cuando el proyecto permite la captura."},
+    ]
+
+
+def _validar_proyecto(proyecto):
+    if not isinstance(proyecto, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", proyecto):
+        raise ValueError("`project_id` no tiene el formato esperado")
+
+
+def _validar_url(url, remota):
+    mcp, _ = _recursos_mcp()
+    if not mcp.McpClient(url, bearer=None).valid_base_url:
+        raise ValueError("`base_url` debe ser una URL HTTP(S) sin credenciales, consulta ni fragmento")
+    partes = urlsplit(url)
+    host = partes.hostname
+    if host == "localhost":
+        return
+    try:
+        direccion = ipaddress.ip_address(host)
+    except ValueError:
+        etiquetas = host.split(".")
+        if (len(host) > 253 or not all(mcp._DNS_LABEL.fullmatch(etiqueta) for etiqueta in etiquetas)
+                or mcp._LEGACY_IP_LABEL.fullmatch(etiquetas[-1])):
+            raise ValueError("`base_url` contiene un nombre de host inv\u00e1lido") from None
+    else:
+        if mcp._address_allowed(direccion, remote=False):
+            return
+        if not mcp._address_allowed(direccion, remote=True):
+            raise ValueError("`base_url` contiene una direcci\u00f3n no permitida")
+    if not remota or partes.scheme != "https":
+        raise ValueError("`base_url` para un destino remoto o un nombre sin resolver requiere HTTPS y `allow_remote`")
+
+
+def validar_config(cfg, raiz):
+    """Devuelve errores por campo. Solo comprueba sintaxis y metadatos locales."""
+    if not isinstance(cfg, dict):
+        return ["`config` debe ser un objeto"]
+    errores = []
+    for campo in ("allow_remote", "journal", "hitos"):
+        if type(cfg.get(campo, False)) is not bool:
+            errores.append(f"`{campo}` debe ser booleano")
+    tiene_escritura = "write_key_file" in cfg
+    if not tiene_escritura and (cfg.get("journal") is True or cfg.get("hitos") is True):
+        errores.append("`write_key_file` es necesario para activar `journal` o `hitos`")
+    try:
+        _validar_proyecto(cfg.get("project_id"))
+    except ValueError as error:
+        errores.append(str(error))
+    try:
+        _validar_url(cfg.get("base_url"), cfg.get("allow_remote") is True)
+    except ValueError as error:
+        errores.append(str(error))
+    try:
+        raiz = Path(raiz).resolve(strict=True)
+        if not raiz.is_dir():
+            raise ValueError
+    except (OSError, RuntimeError, ValueError):
+        return [*errores, "`root` debe ser un directorio de proyecto existente"]
+    campos_clave = ("read_key_file", "write_key_file") if tiene_escritura else ("read_key_file",)
+    for campo in campos_clave:
+        try:
+            _ruta_clave(cfg, campo, raiz)
+        except ValueError as error:
+            errores.append(str(error))
+    return errores
 
 
 def _plazo(cfg, capacidad):
@@ -75,23 +229,22 @@ def _clientes(cfg, inicio, *, solo_lectura=False):
     if not isinstance(cfg, dict):
         raise ValueError("La configuraci\u00f3n debe ser un objeto")
     proyecto = cfg.get("project_id")
-    if not isinstance(proyecto, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", proyecto):
-        raise ValueError("`project_id` no tiene el formato esperado")
+    _validar_proyecto(proyecto)
     remota = cfg.get("allow_remote", False)
     if type(remota) is not bool:
         raise ValueError("`allow_remote` debe ser booleano")
     vencimiento = (_vencimiento_lectura(cfg, inicio) if solo_lectura
                    else inicio + _plazo(cfg, "health"))
-    cliente, reglas = _recursos_mcp()
+    mcp, reglas = _recursos_mcp()
     raiz = Path(cfg.get("_root", ".")).resolve()
     opciones = {"allow_remote": remota, "deadline_at": vencimiento, "error_rules": reglas}
     url = cfg.get("base_url")
-    lectura = cliente(url, bearer=_leer_clave(cfg, "read_key_file", raiz), **opciones)
+    lectura = mcp.McpClient(url, bearer=_leer_clave(cfg, "read_key_file", raiz), **opciones)
     if not lectura.valid_base_url:
         raise ValueError("`base_url` debe ser una URL HTTP(S) sin credenciales, consulta ni fragmento")
     escritura = None
     if not solo_lectura and "write_key_file" in cfg:
-        escritura = cliente(url, bearer=_leer_clave(cfg, "write_key_file", raiz), **opciones)
+        escritura = mcp.McpClient(url, bearer=_leer_clave(cfg, "write_key_file", raiz), **opciones)
     return lectura, escritura
 
 

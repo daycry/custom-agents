@@ -61,21 +61,30 @@ R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT"
    - **No** → no escribas la clave `tests` (ausente = sin gate; el `implementer` solo informa si la herramienta de cobertura está disponible).
    - **Número** → escribe `"tests": {"coberturaMinima": N}` en `.claude/dev.json` (mergeando, sin pisar `tdd`/`worktree`/`subagentes`/`guardrails`/`statusline`/`revision`/`modelos`).
    - Idempotente: si `tests.coberturaMinima` ya existe, muestra el valor y ofrece cambiarlo o quitarlo.
-5-sexies. **Capacidades opcionales del plugin (registro `capabilities.py`, CA-14).** Lista las capacidades registradas (hoy el Knowledge Gate, siempre activo; `training` solo avisa de su retirada; un backend de `knowledge-services` lo enchufa el proyecto declarándolo en `taxonomy.json`: el plugin no incluye backends ni adaptadores; si el usuario quiere uno, remítelo a `skills/knowledge-services/references/add-backend.md`) en un único paso, sin preguntar por cada una a mano:
+5-sexies. **Capacidades opcionales del plugin (registro `capabilities.py`, CA-14).** Lista las capacidades registradas en un único paso. El Knowledge Gate está siempre activo y `training` avisa de su retirada. El proyecto declara sus backends de `knowledge-services` en `taxonomy.json`. Para añadir un adaptador propio, consulta `skills/knowledge-services/references/add-backend.md`.
    ```bash
    python3 "$SHAREDKIT/capabilities.py" --root .      # una línea por capacidad: id, enabled, health, doctor
    ```
-   - Si no existe `.claude/knowledge-services/taxonomy.json`, ofrece crearlo desde la plantilla del plugin (`agent-kits/shared/templates/taxonomy.json`) — la plantilla no declara ningún backend (el Knowledge Gate funciona igual con la plantilla en memoria, sin escribir nada, si el usuario prefiere no crearlo).
+   - **Activación o cambio de un backend, sin conectar.** Pide el `id` y el `type` que el usuario quiere configurar. Lista los campos del adaptador elegido y recórrelos según su tipo, ayuda y valor actual o predeterminado. Conserva los demás campos de la `config` guardada. Si un campo lleva `secreto: true`, pide únicamente la ruta al fichero. Si el adaptador no declara `campos_config` o `validar_config`, comunícalo y remite a su guía de configuración.
+     ```bash
+     python3 "$R/skills/knowledge-services/scripts/backend-config.py" --type "$tipo" --campos
+     python3 "$R/skills/knowledge-services/scripts/backend-config.py" --type "$tipo" --validar - --root . <<'JSON'
+     <objeto JSON de config propuesto>
+     JSON
+     ```
+     Solo con exit 0 puedes guardar `taxonomy.json`. Prepara `backends.<id>` con `type`, `enabled: true` y la `config` validada. Si falla, muestra los errores por campo y deja la taxonomía intacta hasta que la configuración pase. Si el adaptador está en un directorio extra, pasa `--backends-dir` en ambas llamadas.
+   - Si aún no existe `.claude/knowledge-services/taxonomy.json`, ofrece crearlo desde `agent-kits/shared/templates/taxonomy.json`. La plantilla no declara ningún backend y el Knowledge Gate puede usarla en memoria.
    - **Nombre del proyecto (`id_prefix`).** Propón el nombre con el script (no escribe nada sin `--aplicar`) y pide confirmación o uno propio; si no cumple `^[a-z][a-z0-9-]*$` (hasta 64, y no es una palabra reservada de YAML: `y`, `n`, `yes`, `no`, `on`, `off`, `true`, `false`, `null`, `~`) el script sale con 2: rechaza, vuelve a preguntar y no guardes:
      ```bash
      python3 "$SHAREDKIT/knowledge-schema.py" --setup-id-prefix --root . [--id-prefix <nombre>] [--aplicar]   # JSON: propuesta, avisos, escrito; exit 0/2
      ```
      Muestra tal cual los `avisos` del JSON, si los hay: nunca bloquean.
-   - **Antes de la primera sincronización de un backend enchufado**, si su adaptador implementa `estado_grupo`, comprueba si el destino ya trae contenido de otro origen. Primero mira el estado local; la consulta al servidor es opt-in (solo loopback) y, si no responde, dice «no verificado». Es un aviso: nunca bloquea (exit 0):
+   - Si se está configurando un backend, omite `--aplicar` y guarda en una sola escritura la propuesta validada y los cambios de taxonomía confirmados por el usuario.
+   - **Antes de la primera sincronización de un backend enchufado**, si su adaptador implementa `estado_grupo`, revisa en el estado local si el destino ya trae contenido de otro origen. El aviso es informativo (exit 0).
      ```bash
-     python3 "$KSYNC" --avisos-grupo [--consultar-servidor]   # sin --backend: recorre los backends cuyo adaptador avisa (el id lo elige el proyecto); exit 0 siempre
+     python3 "$KSYNC" --avisos-grupo
      ```
-   - Por cada capacidad desactivada que el usuario quiera activar, sigue el `setup_step` que ella misma declara (p. ej. para un backend: `backends.<id>.enabled: true` + su `config` propia en `taxonomy.json`) — este paso **no** conecta nada por su cuenta (nada de auto-discovery de red); solo declara la config.
+   - Para las demás capacidades que el usuario quiera activar, sigue su `setup_step` declarado.
    - **`training` está retirada**: la captura de casos en vivo ya no existe y este paso no la ofrece. Si el proyecto trae un `.claude/knowledge-services/training.json` antiguo, `/doctor` lo avisa; los casos cerrados se exportan a posteriori con `skills/training-data-services/scripts/export-cases.py`.
    - Menciona `/doctor` como la forma de comprobar, DESPUÉS de activar una capacidad con backend, si está sana en vivo (comprobación de red real, opcional y sin bloquear este paso).
    - Idempotente: relanzar este paso vuelve a mostrar el estado actual sin repreguntar lo ya declarado.

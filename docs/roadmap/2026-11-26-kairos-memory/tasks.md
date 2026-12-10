@@ -710,15 +710,15 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
 
 ## Fase 4 — /setup y /doctor
 
-**Estado**: borrador · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
+**Estado**: en-progreso · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
 
 ### T-10 — Validación sin red de la configuración y paso guiado de `/setup`
 
 - **Descripción**: dos funciones OPCIONALES nuevas del contrato de adaptador: `campos_config()` (campos que pide `/setup`, con tipo, ayuda y si es una ruta a un secreto) y `validar_config(cfg, raiz)` (sin red). Un script genérico nuevo, `skills/knowledge-services/scripts/backend-config.py --type <t> [--campos | --validar - --root <proyecto>]`, carga el adaptador por `type` con `cargar_adaptador` y las llama; sale 0, o 1 con los errores nombrando el campo. `kairos.py` implementa ambas (URL, `allow_remote`, `project_id`, rutas de las dos claves, journal, hitos). `/setup` recorre los campos del tipo elegido, valida con ese script y solo escribe `taxonomy.json` con exit 0; no nombra ningún backend. La comprobación en vivo (`capture_policy` con la clave de escritura) queda en `/doctor`.
 - **Changelog**: `/setup` guía la activación de cualquier backend de memoria con los campos que declara su adaptador y rechaza, sin conectar, una configuración inválida.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,0h · real —
-- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real 0,14h
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
 - **Previsión IA**: 1,58M in / 138k out tok · 14 €
 - **Dependencias**: T-06
@@ -730,22 +730,33 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
   - `python scripts/export-interop.py --check` → exit 0 · `python -m pytest -q tests/test_export_interop.py tests/test_lint_plugin.py` → verde · `python scripts/lint_plugin.py` → sin errores
 
 **Criterios de aceptación**
-- [ ] (revisión de la Fase 3, intento 1, nota de la Lente C) En Windows, un fichero de clave legible por otros usuarios (ACL con lectura para Everyone, Users o Authenticated Users) se rechaza o avisa igual que un modo POSIX abierto; hoy `kairos.py:46` solo lo comprueba en POSIX (CWE-732).
-- [ ] CA-02: `project_id` inválido, host público sin `allow_remote`, host remoto con `http` y ruta de clave dentro del proyecto se rechazan con un mensaje que nombra el campo, y `taxonomy.json` no se escribe.
-- [ ] Rutas de clave con `..`, enlaces simbólicos hacia dentro del proyecto o fichero inexistente también se rechazan; el contenido de la clave nunca se lee ni se imprime en la validación.
-- [ ] `/setup` describe el paso sin conectar, recorre los campos que declara el adaptador y remite a `/doctor` para la comprobación en vivo.
-- [ ] R-ADAPT: `backend-config.py`, `commands/setup.md`, `backends/__init__.py` y `knowledge-sync.py` no nombran a Kairos ni sus herramientas ni tienen ramas por `type` (`test_nucleo_sin_backend_concreto.py` y `test_backends_init.py` en verde); un adaptador sin `campos_config`/`validar_config` sigue cargando y `/setup` dice que no las declara.
+- [x] (revisión de la Fase 3, intento 1, nota de la Lente C) En Windows, un fichero de clave legible por otros usuarios (ACL con lectura para Everyone, Users o Authenticated Users) se rechaza o avisa igual que un modo POSIX abierto; hoy `kairos.py:46` solo lo comprueba en POSIX (CWE-732).
+- [x] CA-02: `project_id` inválido, host público sin `allow_remote`, host remoto con `http` y ruta de clave dentro del proyecto se rechazan con un mensaje que nombra el campo, y `taxonomy.json` no se escribe.
+- [x] Rutas de clave con `..`, enlaces simbólicos hacia dentro del proyecto o fichero inexistente también se rechazan; el contenido de la clave nunca se lee ni se imprime en la validación.
+- [x] `/setup` describe el paso sin conectar, recorre los campos que declara el adaptador y remite a `/doctor` para la comprobación en vivo.
+- [x] R-ADAPT: `backend-config.py`, `commands/setup.md`, `backends/__init__.py` y `knowledge-sync.py` no nombran a Kairos ni sus herramientas ni tienen ramas por `type` (`test_nucleo_sin_backend_concreto.py` y `test_backends_init.py` en verde); un adaptador sin `campos_config`/`validar_config` sigue cargando y `/setup` dice que no las declara.
 
 **Subtareas**
-- [ ] RED: los cuatro casos de CA-02 y los de rutas de clave
-- [ ] GREEN: `backend-config.py` genérico y `campos_config`/`validar_config` en `kairos.py`
-- [ ] Paso de `commands/setup.md` (5-sexies) y regenerar `interop/`
-- [ ] Añadir `backend-config.py` a `test_nucleo_sin_backend_concreto.py`
+- [x] RED: los cuatro casos de CA-02 y los de rutas de clave
+- [x] GREEN: `backend-config.py` genérico y `campos_config`/`validar_config` en `kairos.py`
+- [x] Paso de `commands/setup.md` (5-sexies) y regenerar `interop/`
+- [x] Añadir `backend-config.py` a `test_nucleo_sin_backend_concreto.py`
 
 **Notas**: decisión D-04 del plan (resuelve la pregunta abierta del diseño: script genérico por `type` con dos funciones opcionales del contrato; no `--propose-config`, que lee el `config` de un `taxonomy.json` ya escrito, ni un subcomando del adaptador, que obligaría a `/setup` a conocer el fichero del backend). `test_backends_init.py` mantiene la prohibición de nombrar a Kairos en `/setup`, `/doctor` y el núcleo; T-22 la relaja solo para `SKILL.md`, `backends/README.md` y `add-backend.md`, donde Kairos es el ejemplo. Patrón de paso de `/setup`: `commands/setup.md:63`. Piezas que describen (E17): `agent-kits/shared/capabilities.py`, `skills/knowledge-services/backends/README.md`.
 
 
 RED: `python -m pytest -q --tb=no -rs skills/knowledge-services/scripts/test_backend_config.py skills/knowledge-services/scripts/test_kairos_config.py skills/knowledge-services/scripts/test_backends_init.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` falló con 20 AssertionError por la ausencia de backend-config.py, las funciones opcionales y el paso guiado de /setup. Pytest: 20 failed, 12 passed, 1 skipped in 1.60s (exit 1). Los tres casos de ACL prepararon claves ficticias con icacls en directorios temporales. El caso de modo POSIX se omitió en Windows. usage-meter (Codex) devolvió fuente estimada sin contadores de uso · 2026-12-10.
+
+**Evidencia GREEN (2026-12-10)**
+
+- Pytest de configuración, carga y neutralidad declarado en Verificación (Windows) → `32 passed, 1 skipped in 2.82s` (exit 0). Pasan los tres casos de ACL. `test_kairos_config.py` en Ubuntu (WSL) → `11 passed, 3 skipped in 9.39s` (exit 0). Pasa el caso POSIX y se omiten los tres de Windows.
+- `python scripts/export-interop.py` → `84 ficheros escritos (codex + opencode)`. Con `--check` → `84 ficheros al día` (exit 0). El diff generado solo cambia las dos copias de `/setup`.
+- `tests/test_export_interop.py`, `tests/test_lint_plugin.py`, conservación de párrafos, tamaño de skills, snapshot y contexto (Windows) → `247 passed, 2 skipped in 158.94s` (exit 0). Interop, linter y snapshot en Ubuntu (WSL) → `156 passed in 142.44s` (exit 0), incluidas las dos pruebas de enlaces omitidas en Windows por falta de privilegio.
+- `python scripts/lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` (exit 0). Los 16 avisos ya existían.
+- `test_kairos_salud.py`, `test_kairos_lectura.py` y `tests/test_hook_network_egress.py` → `171 passed in 103.04s` (exit 0).
+- `scope-check.py --base HEAD` → 6 ficheros en alcance, 0 fuera y 0 criterios alterados (exit 0). La comparación histórica `--base 1436aaa` sigue en exit 1 por 33 ficheros fuera de alcance y cuatro criterios modificados en commits previos.
+- En el paso 5-sexies se reemplaza la afirmación de que el plugin no incluye adaptadores por la configuración por `type`. La plantilla y `id_prefix` se guardan tras validar cuando se activa un backend. El aviso de grupo usa el estado local y `/doctor` concentra la comprobación en vivo.
+- `usage-meter` registró `win-7b9cbb4dab5f468493a8a570c5b73b0a` con cobertura completa y atribución por sesión. GREEN registró 0,14 h IA y 10 min de reloj.
 
 ### T-11 — `/doctor`: una fila por capacidad con veredicto y remedio
 
