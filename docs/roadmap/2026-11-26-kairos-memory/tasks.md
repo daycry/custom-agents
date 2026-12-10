@@ -710,13 +710,13 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
 
 ## Fase 4 — /setup y /doctor
 
-**Estado**: en-revision · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
+**Estado**: en-progreso · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
 
 ### T-10 — Validación sin red de la configuración y paso guiado de `/setup`
 
 - **Descripción**: dos funciones OPCIONALES nuevas del contrato de adaptador: `campos_config()` (campos que pide `/setup`, con tipo, ayuda y si es una ruta a un secreto) y `validar_config(cfg, raiz)` (sin red). Un script genérico nuevo, `skills/knowledge-services/scripts/backend-config.py --type <t> [--campos | --validar - --root <proyecto>]`, carga el adaptador por `type` con `cargar_adaptador` y las llama; sale 0, o 1 con los errores nombrando el campo. `kairos.py` implementa ambas (URL, `allow_remote`, `project_id`, rutas de las dos claves, journal, hitos). `/setup` recorre los campos del tipo elegido, valida con ese script y solo escribe `taxonomy.json` con exit 0; no nombra ningún backend. La comprobación en vivo (`capture_policy` con la clave de escritura) queda en `/doctor`.
 - **Changelog**: `/setup` guía la activación de cualquier backend de memoria con los campos que declara su adaptador y rechaza, sin conectar, una configuración inválida.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real 0,14h
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -1345,15 +1345,28 @@ Resultado: 0 Critical, 2 Important y 6 Minor. T-10 y T-11 vuelven a `en-progreso
 
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
-| I1 | Important | La ACL de Windows se comprueba con una lista negra de 3 SID (Everyone, Users y Authenticated Users): la clase queda abierta y no equivale al `modo & 0o077` de POSIX. Un fichero con lectura para Guests, INTERACTIVE, NETWORK, ANONYMOUS, Usuarios del dominio u otro usuario, o con `WRITE_DAC`/`WRITE_OWNER` para Everyone, sale `privada=True`. Corrección por lista blanca: solo el propietario, SYSTEM y Administrators; se rechaza cualquier otro SID con lectura, `WRITE_DAC` o `WRITE_OWNER` (CWE-732). Origen: C (`scratchpad/km/rev/f4/probe_acl.py`) | T-10 | pendiente (fix1 de T-10) | `skills/knowledge-services/backends/kairos.py:81,88` |
-| I2 | Important | El contrato opcional nuevo (`campos_config()` y `validar_config(cfg, raiz)`: forma de cada campo, marca `secreto` y valor devuelto) no está documentado para quien escribe un adaptador. `docs/agents/CONTRACTS.md` está en Archivos y no se tocó, y `backends/README.md` solo describe `capacidades`. Un adaptador de terceros no sabría declararlas (R-ADAPT). Origen: A | T-10 | pendiente (fix1 de T-10) | `skills/knowledge-services/backends/README.md` |
-| m1 | Minor | La regla «fuera del proyecto» compara rutas y no ve los enlaces duros: `fuera/hard.key`, enlazado a `proyecto/secreto.key`, pasa la validación con un contenido que se puede comitear. Se cierra rechazando `st_nlink > 1` (CWE-59). Origen: C | T-10 | pendiente (fix1 de T-10) | `skills/knowledge-services/backends/kairos.py:104-107` |
-| m2 | Minor | El paso 5-sexies perdió sin pedirlo la consulta opt-in al servidor (`--avisos-grupo --consultar-servidor`, solo loopback) y la frase «nada de auto-discovery de red», aunque `knowledge-sync.py:371` sigue ofreciendo esa opción. Origen: A (fuera de lente) | T-10 | pendiente (fix1 de T-10: restaurar la línea opt-in) | `commands/setup.md:82-84` |
-| m3 | Minor | Una capacidad con `estado` fuera de los cuatro valores se descarta sin aviso (en el agregado sale «estado desconocido»): `{nombre:"cola", estado:"pendiente"}` desaparece del informe. Origen: B | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/doctor.py:1988-1989` |
-| m4 | Minor | La excepción de `health()` se interpola (`{e}`) sin `_sanear_detalle`. Es anterior al diff, pero se toca en la misma función. Origen: C (fuera de lente) | T-11 | pendiente (fix1 de T-11) | `agent-kits/shared/doctor.py:2056` |
+| I1 | Important | La ACL de Windows se comprueba con una lista negra de 3 SID (Everyone, Users y Authenticated Users): la clase queda abierta y no equivale al `modo & 0o077` de POSIX. Un fichero con lectura para Guests, INTERACTIVE, NETWORK, ANONYMOUS, Usuarios del dominio u otro usuario, o con `WRITE_DAC`/`WRITE_OWNER` para Everyone, sale `privada=True`. Corrección por lista blanca: solo el propietario, SYSTEM y Administrators; se rechaza cualquier otro SID con lectura, `WRITE_DAC` o `WRITE_OWNER` (CWE-732). Origen: C (`scratchpad/km/rev/f4/probe_acl.py`) | T-10 | corregido en fix1 (`20b809e` y `d1a1390`; verificado en el intento 2) | `skills/knowledge-services/backends/kairos.py:81,88` |
+| I2 | Important | El contrato opcional nuevo (`campos_config()` y `validar_config(cfg, raiz)`: forma de cada campo, marca `secreto` y valor devuelto) no está documentado para quien escribe un adaptador. `docs/agents/CONTRACTS.md` está en Archivos y no se tocó, y `backends/README.md` solo describe `capacidades`. Un adaptador de terceros no sabría declararlas (R-ADAPT). Origen: A | T-10 | corregido en fix1 (`20b809e` y `d1a1390`; verificado en el intento 2) | `skills/knowledge-services/backends/README.md` |
+| m1 | Minor | La regla «fuera del proyecto» compara rutas y no ve los enlaces duros: `fuera/hard.key`, enlazado a `proyecto/secreto.key`, pasa la validación con un contenido que se puede comitear. Se cierra rechazando `st_nlink > 1` (CWE-59). Origen: C | T-10 | corregido en fix1 (`20b809e` y `d1a1390`; verificado en el intento 2) | `skills/knowledge-services/backends/kairos.py:104-107` |
+| m2 | Minor | El paso 5-sexies perdió sin pedirlo la consulta opt-in al servidor (`--avisos-grupo --consultar-servidor`, solo loopback) y la frase «nada de auto-discovery de red», aunque `knowledge-sync.py:371` sigue ofreciendo esa opción. Origen: A (fuera de lente) | T-10 | corregido en fix1 (`20b809e` y `d1a1390`; verificado en el intento 2) | `commands/setup.md:82-84` |
+| m3 | Minor | Una capacidad con `estado` fuera de los cuatro valores se descarta sin aviso (en el agregado sale «estado desconocido»): `{nombre:"cola", estado:"pendiente"}` desaparece del informe. Origen: B | T-11 | corregido en fix1 (`20b809e` y `d1a1390`; verificado en el intento 2) | `agent-kits/shared/doctor.py:1988-1989` |
+| m4 | Minor | La excepción de `health()` se interpola (`{e}`) sin `_sanear_detalle`. Es anterior al diff, pero se toca en la misma función. Origen: C (fuera de lente) | T-11 | corregido en fix1 (`20b809e` y `d1a1390`; verificado en el intento 2) | `agent-kits/shared/doctor.py:2056` |
 | m5 | Minor | Si el adaptador declara `capacidades`, `/doctor` ya no llama a `verify()` y se pierde el aviso de desfase. Es latente: el `verify` de kairos aún es un stub (`kairos.py:461`) y llega en T-16. Origen: B | T-11 | deuda aceptada (criterio de cierre del usuario, 2026-11-20); destino T-16, con criterio nuevo | `agent-kits/shared/doctor.py:2058-2060` |
 | m6 | Minor | El traspaso de M8 a T-13 está incompleto: T-13 solo pide que la antigüedad «aparezca en el estado», y sus Archivos no incluyen `kairos.py` ni `doctor.py`, así que la fila de `/doctor` se quedaba sin dueño. Origen: A | T-11 | corregido en el plan: la subtarea M8 pasa a T-13, con `kairos.py`, su test de `/doctor` en Archivos y la fila en el criterio | `docs/roadmap/2026-11-26-kairos-memory/tasks.md` (T-13) |
 
 ## Revisión de dos lentes — intento 2: Fase 4 (T-10, T-11) — /setup y /doctor, fix1 (T-10, T-11)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: gaps (T-10)
+
+Lentes: A+B+C (Opus, contexto fresco, en un solo agente) sobre el fix1 (`0ee99fd..d1a1390`, de Codex), con la tabla del intento 1 traspasada. I1, I2 y m1-m4 quedan corregidos y verificados:
+- **I1 y m1:** `probe_acl2.py` rechaza Guests, INTERACTIVE, NETWORK, ANONYMOUS, Users, Everyone RD/WDAC/WO y la lectura de otro usuario. Sin fallo abierto ante errores de la API. El enlace duro se rechaza.
+- **I2:** el contrato está en `backends/README.md` y `CONTRACTS.md`, coherente con `backend-config.py`.
+- **m2-m4:** corregidos y cubiertos por tests. `escribir_clave_privada` no relaja ningún caso.
+
+Resultado: 0 Critical, 1 Important nuevo y 2 Minor nuevos. T-10 vuelve a `en-progreso` para el fix2.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| I3 | Important | La lista blanca rechaza el ACE de `OWNER RIGHTS` (S-1-3-4), que equivale al propietario. En Python 3.13 sobre Windows, `os.mkdir(d, 0o700)` y `tempfile.mkdtemp()` (y el `tmp_path` de pytest) crean una ACL con solo SYSTEM, Administradores y `DERECHOS DE PROPIETARIO:(F)`, así que una clave privada escrita ahí sale `privada=False` y `/setup` la rechaza. Los tests lo esquivaban con `icacls`. Origen: B (`scratchpad/km/rev/f4b/probe_perfil.py`) | T-10 | pendiente (fix2 de T-10: aceptar S-1-3-4 y un caso real con `os.mkdir(0o700)`) | `skills/knowledge-services/backends/kairos.py:93` |
+| m7 | Minor | La lista blanca solo vigila la lectura, `WRITE_DAC` y `WRITE_OWNER`: un SID ajeno con escritura (W) o borrado (D) pasa, y otro usuario podría sustituir la clave sin leerla. No equivale aún al `0o077` de POSIX (CWE-732). Origen: C | T-10 | pendiente (fix2 de T-10) | `skills/knowledge-services/backends/kairos.py:77` |
+| m8 | Minor | El contrato no dice que `raiz` puede llegar relativa y sin resolver: `setup.md` pasa `--root .` y `backend-config.py:22` entrega `Path(".")`. Un adaptador de terceros que haga `is_relative_to(raiz)` sin resolver no detectaría una clave dentro del proyecto. Origen: A | T-10 | pendiente (fix2 de T-10: `backend-config.py` entrega la raíz resuelta y el contrato lo garantiza) | `skills/knowledge-services/scripts/backend-config.py:22` |
