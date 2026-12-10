@@ -1372,6 +1372,31 @@ Corrección posterior (2026-12-10): el reloj simulado vence al guardar el testig
 
 RED: `test_kairos_entrega_documental.py` y `test_kairos_revocacion_check.py`, seleccionados con `-k t16_plazo`, devolvieron `11 failed in 13.43s` (exit 1). Los 11 `AssertionError` observaron `(1, False, True)` para código de salida, presencia de `Traceback` y presencia de `_PlazoDocumental` en stderr, frente a `(0, False, False)`.
 
+**GREEN de la corrección posterior**
+
+El adaptador convierte `_PlazoDocumental` en `estado: incompleto`. El motor devuelve el sobre reclamado a la cola con los mismos bytes y sin incrementar sus intentos. El siguiente `sync` vuelve a planificar las revocaciones pendientes de preparar. `--rebuild` usa el testigo local y el manifiesto para confirmar la publicación sin repetir el POST. En la prueba del vencimiento tras el POST quedaron persistidos la atribución local y el cursor de versión 1.
+
+`python -m pytest -q skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` (exit 0)
+
+```text
+71 passed in 283.07s (0:04:43)
+```
+
+`python -m pytest -q skills/knowledge-services/scripts` (exit 0)
+
+```text
+597 passed, 1 skipped in 890.61s (0:14:50)
+```
+
+`python -m pytest -n 2 -q -m "not serie" skills/knowledge-services/scripts/` (exit 0)
+
+```text
+595 passed, 1 skipped in 923.19s (0:15:23)
+```
+
+- `export-interop.py --check` verificó 84 ficheros. `lint_plugin.py` dio 0 errores y 16 avisos previos. `scope-check.py --base HEAD` dio 2 rutas dentro del alcance y 0 fuera. La base histórica `1436aaa` sigue señalando las 36 rutas y los 5 criterios previos.
+- `usage-meter close --runtime codex` registró 0,14 h IA y 42 min de reloj, con 65.378 tokens de entrada, 33.506 de salida y 15.163.520 de lectura de caché. Cobertura completa por sesión (`win-002fa06624134599a183541a1b56b4a8`). La medición usó una clave propia de la corrección posterior.
+
 ## Fase 7 — Envío episódico (journal e hitos)
 
 **Estado**: en-revision · **Estimado**: 11,4h IA (9,5h base: implementación 3,3 · revisión 3 intentos 2,0 · corrección 4,2) · **Real**: — · **Coste est.**: 1.385 € · **Tokens est.**: 8,17M · **Lentes**: A + B + **C** (red, secretos, estado durable)
