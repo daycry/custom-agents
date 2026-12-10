@@ -3,7 +3,6 @@
 import json
 import os
 import shutil
-import time
 from collections import deque
 from hashlib import sha256
 from pathlib import Path
@@ -13,7 +12,7 @@ import pytest
 
 from test_kairos_entrega_documental import (
     CONTENT, DOCUMENT_ID, POLICY, PROJECT, SOURCE_HASH, WRITE_KEY, adapter, approved_entry, calls,
-    clock, config, configure_sync, destination, loopback_only, run_sync, sync,
+    clock, config, configure_sync, destination, loopback_only, reloj_documental, run_sync, sync,
 )
 
 
@@ -150,10 +149,10 @@ def assert_no_writes(observed):
 
 
 @pytest.mark.parametrize("remote_state", ["lapida", "ausente-con-acceso", "ausente-sin-acceso", "vigente"])
-def test_ca08_revocacion_concilia_antes_de_escribir(adapter, projection, sync, capsys, remote_state):
+def test_ca08_revocacion_concilia_antes_de_escribir(adapter, projection, remote_state, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
-    run_sync(sync, root, capsys)
+    run_sync(root)
     assert DOCUMENT_ID in model.items, "El aprobado debe haberse publicado antes de retirarlo"
     (root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md").unlink()
 
@@ -191,10 +190,10 @@ def test_ca08_revocacion_concilia_antes_de_escribir(adapter, projection, sync, c
                        for params, request in observed[1:]), observed
 
 
-def test_ca09_check_pagina_el_manifiesto_y_declara_igualdad_parcial(projection, sync, capsys):
+def test_ca09_check_pagina_el_manifiesto_y_declara_igualdad_parcial(projection, sync, capsys, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
-    run_sync(sync, root, capsys)
+    run_sync(root)
     model.items[DOCUMENT_ID]["canonical_hash"] = "f" * 64
     model.seed(*(manifest_item(f"retirada-{number}", version=2, deleted=True) for number in range(52)))
 
@@ -221,10 +220,10 @@ def test_ca09_check_pagina_el_manifiesto_y_declara_igualdad_parcial(projection, 
 
 
 @pytest.mark.parametrize("drift", ["ausente", "version", "hash", "lapida"])
-def test_ca09_check_identifica_el_desfase_y_el_remedio(projection, sync, capsys, drift):
+def test_ca09_check_identifica_el_desfase_y_el_remedio(projection, sync, capsys, drift, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
-    run_sync(sync, root, capsys)
+    run_sync(root)
     item = model.items[DOCUMENT_ID]
     if drift == "ausente":
         del model.items[DOCUMENT_ID]
@@ -247,14 +246,16 @@ def test_ca09_check_identifica_el_desfase_y_el_remedio(projection, sync, capsys,
 
 
 @pytest.mark.parametrize("generation", [1, 2])
-def test_ca06_check_recupera_generacion_y_document_id_sin_estado_local(adapter, projection, sync, capsys, generation):
+def test_ca06_check_recupera_generacion_y_document_id_sin_estado_local(
+    adapter, projection, sync, capsys, generation, run_sync,
+):
     server, cfg, model = projection
     root = configure_sync(cfg)
     remote = manifest_item(LOCAL_ID, generation=generation)
     if generation == 2:
         model.seed(manifest_item(LOCAL_ID, version=2, deleted=True))
-    run_sync(sync, root, capsys)
-    run_sync(sync, root, capsys)
+    run_sync(root)
+    run_sync(root)
     assert remote["document_id"] in model.items
     queue = adapter._cola_documental(root, cfg)
     shutil.rmtree(queue)
@@ -304,10 +305,10 @@ def test_fix1_fase6_rebuild_conserva_documentos_desconocidos_del_mismo_proyecto(
 
 
 @pytest.mark.parametrize("dry_run", [True, False], ids=["plan", "sync"])
-def test_fix1_fase6_retirar_un_aprobado_programa_su_revocacion(projection, sync, capsys, dry_run):
+def test_fix1_fase6_retirar_un_aprobado_programa_su_revocacion(projection, sync, capsys, dry_run, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
-    run_sync(sync, root, capsys)
+    run_sync(root)
     assert DOCUMENT_ID in model.items and not model.items[DOCUMENT_ID]["deleted"]
     (root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md").unlink()
     other_clone = manifest_item("otro-clon")
@@ -320,19 +321,19 @@ def test_fix1_fase6_retirar_un_aprobado_programa_su_revocacion(projection, sync,
         assert_no_writes(tool_calls(server, start))
         assert [(op["accion"], op["id"]) for op in ops] == [("revoke", LOCAL_ID)]
     else:
-        run_sync(sync, root, capsys)
+        run_sync(root)
         assert model.items[DOCUMENT_ID]["deleted"], "La entrada retirada sigue vigente"
         assert model.items[other_clone["document_id"]] == other_clone
 
 
-def test_fix1_fase6_revoke_recupera_la_generacion_vigente(adapter, projection, sync, capsys):
+def test_fix1_fase6_revoke_recupera_la_generacion_vigente(adapter, projection, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
     tombstone = manifest_item(LOCAL_ID, version=2, deleted=True)
     current = manifest_item(LOCAL_ID, generation=2)
     model.seed(tombstone)
-    run_sync(sync, root, capsys)
-    run_sync(sync, root, capsys)
+    run_sync(root)
+    run_sync(root)
     doc_id = current["document_id"]
     assert doc_id in model.items and not model.items[doc_id]["deleted"]
     shutil.rmtree(adapter._cola_documental(root, cfg))
@@ -347,16 +348,16 @@ def test_fix1_fase6_revoke_recupera_la_generacion_vigente(adapter, projection, s
                for call in tool_calls(server, start))
 
 
-def test_fix1_fase6_revocacion_incierta_se_concilia_desde_la_cola(adapter, projection, clock, sync, capsys):
+def test_fix1_fase6_revocacion_incierta_se_concilia_desde_la_cola(adapter, projection, clock, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
-    run_sync(sync, root, capsys)
+    run_sync(root)
     assert DOCUMENT_ID in model.items
     (root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md").unlink()
     # El servidor pierde la respuesta después de aplicar la lápida.
     server.script["revoke_document"] = deque([{"status": 504, "commit_after_response": True}])
     start = len(calls(server))
-    run_sync(sync, root, capsys)
+    run_sync(root)
     server.wait_for_pending(timeout=3)
 
     pending = adapter._cola_documental(root, cfg) / "outbox"
@@ -365,7 +366,7 @@ def test_fix1_fase6_revocacion_incierta_se_concilia_desde_la_cola(adapter, proje
     assert model.items[DOCUMENT_ID]["deleted"]
     before_retry = len(calls(server))
     clock.advance(61)
-    run_sync(sync, root, capsys)
+    run_sync(root)
 
     observed = tool_calls(server, start)
     assert sum(call["name"] == "revoke_document" for call in observed) == 1
@@ -374,17 +375,17 @@ def test_fix1_fase6_revocacion_incierta_se_concilia_desde_la_cola(adapter, proje
     assert not (pending / f"{key}.json").exists()
 
 
-def test_fix1_fase6_sync_retira_una_publicacion_confirmada_despues_de_un_504(projection, clock, sync, capsys):
+def test_fix1_fase6_sync_retira_una_publicacion_confirmada_despues_de_un_504(projection, clock, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
     server.script["publish_document"] = deque([{"status": 504, "commit_after_response": True}])
-    run_sync(sync, root, capsys)
+    run_sync(root)
     server.wait_for_pending(timeout=3)
     assert DOCUMENT_ID in model.items and not model.items[DOCUMENT_ID]["deleted"]
 
     (root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md").unlink()
     clock.advance(61)
-    run_sync(sync, root, capsys)
+    run_sync(root)
 
     assert model.items[DOCUMENT_ID]["deleted"], "La retirada perdió la publicación con respuesta incierta"
 
@@ -401,31 +402,27 @@ def poblar_proyeccion(cfg, model, total):
 
 
 @pytest.fixture
-def reloj_documental(adapter, monkeypatch):
-    now = time.monotonic()
-
-    def monotonic():
-        return now
-
-    def advance(seconds):
-        nonlocal now
-        now += seconds
-
-    monkeypatch.setattr(adapter, "monotonic", monotonic)
-    mcp, _ = adapter._recursos_mcp()
-    monkeypatch.setattr(mcp, "monotonic", monotonic)
-    return monotonic, advance
-
-
-@pytest.fixture
 def recibos_lentos(adapter, reloj_documental, monkeypatch):
-    _, advance = reloj_documental
     reader = adapter._motor_entrega()._cargar_compartido("local-read")
     read_text = reader.read_text
 
     def read(root, relative, **options):
         if relative.startswith("docs/knowledge/candidates/.curation/receipts/"):
-            advance(0.032)
+            reloj_documental.advance(0.032)
+        return read_text(root, relative, **options)
+
+    monkeypatch.setattr(reader, "read_text", read)
+
+
+@pytest.fixture
+def aprobados_lentos(adapter, reloj_documental, monkeypatch):
+    reader = adapter._motor_entrega()._cargar_compartido("local-read")
+    read_text = reader.read_text
+
+    def read(root, relative, **options):
+        if relative.startswith("docs/knowledge/approved/"):
+            # Mil lecturas en frío rebasarían el plazo de verify.
+            reloj_documental.advance(0.006)
         return read_text(root, relative, **options)
 
     monkeypatch.setattr(reader, "read_text", read)
@@ -435,7 +432,7 @@ def test_fix1_fase6_verify_respeta_el_plazo_local_de_doctor(
         adapter, projection, reloj_documental, recibos_lentos):
     server, cfg, model = projection
     poblar_proyeccion(cfg, model, 200)
-    now, _ = reloj_documental
+    now = reloj_documental.monotonic
     deadline = now() + 2.0
     report = adapter.verify({**cfg, "_deadline_at": deadline, "_read_only": True})
 
@@ -445,29 +442,9 @@ def test_fix1_fase6_verify_respeta_el_plazo_local_de_doctor(
 
 
 def test_fix1_fase6_check_de_mil_aprobados_reserva_tiempo_para_el_manifiesto(
-        adapter, projection, sync, capsys, monkeypatch, reloj_documental, recibos_lentos):
+        projection, sync, capsys, recibos_lentos, aprobados_lentos):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 1000)
-    _, advance = reloj_documental
-    reader = adapter._motor_entrega()._cargar_compartido("local-read")
-    read_text = reader.read_text
-
-    def read_approved(root, relative, **options):
-        # Cada lectura del índice cuesta 6 ms, sin depender del disco del runner.
-        if relative.startswith("docs/knowledge/approved/"):
-            advance(0.006)
-        return read_text(root, relative, **options)
-
-    monkeypatch.setattr(reader, "read_text", read_approved)
-    load = sync.__globals__["_cargar_por_ruta"]
-
-    def load_with_clock(path, name):
-        module = load(path, name)
-        if name == "ks_backends_init":
-            module.cargar_adaptador = lambda *args, **kwargs: adapter
-        return module
-
-    monkeypatch.setitem(sync.__globals__, "_cargar_por_ruta", load_with_clock)
     status = sync(sync_args(root, "--check", "--json"))
     output = capsys.readouterr()
     assert output.out, output.err
@@ -485,7 +462,7 @@ def test_fix1_fase6_verify_reutiliza_recibos_y_detecta_un_cambio(
         adapter, projection, reloj_documental, recibos_lentos):
     _, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 12)
-    now, _ = reloj_documental
+    now = reloj_documental.monotonic
     start = now()
     cold = adapter.verify(cfg)
     after_cold = now()
@@ -505,8 +482,8 @@ def test_fix1_fase6_verify_reutiliza_recibos_y_detecta_un_cambio(
     assert any(drift["id"] == LOCAL_ID for drift in changed["desfase"]), changed
 
 
-@pytest.mark.serie  # tiempo de pared: el presupuesto del --check falla bajo la carga de -n auto
-def test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada(projection, sync, capsys):
+def test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada(
+        projection, sync, capsys, reloj_documental, aprobados_lentos):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 1000)
     options = sync_args(root, "--check", "--json")
@@ -521,9 +498,9 @@ def test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada(projection
         assert cold_status != 0 and cold.get("no_verificado"), cold
 
     start = len(calls(server))
-    started = time.monotonic()
+    started = reloj_documental.monotonic()
     warm_status = sync(options)
-    elapsed = time.monotonic() - started
+    elapsed = reloj_documental.monotonic() - started
     warm_output = capsys.readouterr()
     assert warm_output.out, warm_output.err
     warm = json.loads(warm_output.out)["verify"]
@@ -534,7 +511,7 @@ def test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada(projection
 
 
 def test_fix3_fase6_check_relee_solo_el_aprobado_modificado(
-        adapter, projection, sync, capsys, monkeypatch, reloj_documental):
+        adapter, projection, sync, capsys, monkeypatch):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 1000)
     options = sync_args(root, "--check", "--json")
@@ -550,25 +527,6 @@ def test_fix3_fase6_check_relee_solo_el_aprobado_modificado(
         return read_text(root, relative, **options)
 
     monkeypatch.setattr(reader, "read_text", count_approved)
-    now, _ = reloj_documental
-    load = sync.__globals__["_cargar_por_ruta"]
-
-    def load_with_clock(path, name):
-        module = load(path, name)
-        if name == "ks_backends_init":
-            load_adapter = module.cargar_adaptador
-
-            def load_fresh_adapter(*args, **kwargs):
-                fresh = load_adapter(*args, **kwargs)
-                monkeypatch.setattr(fresh, "monotonic", now)
-                mcp, _ = fresh._recursos_mcp()
-                monkeypatch.setattr(mcp, "monotonic", now)
-                return fresh
-
-            module.cargar_adaptador = load_fresh_adapter
-        return module
-
-    monkeypatch.setitem(sync.__globals__, "_cargar_por_ruta", load_with_clock)
 
     def check():
         reads.clear()
@@ -920,12 +878,11 @@ def test_fix1_fase6_rebuild_reanuda_los_documentos_faltantes(adapter, projection
     root = poblar_proyeccion(cfg, model, 4)
     expected_ids = set(model.items)
     model.items.clear()
-    _, advance = reloj_documental
     entries = adapter._entradas_verificables(root, cfg)
 
     def publish(tool, args):
         response = model.publish(tool, args)
-        advance(15)
+        reloj_documental.advance(15)
         return response
 
     server.writes["publish_document"] = publish
@@ -949,10 +906,10 @@ def test_fix1_fase6_rebuild_reanuda_los_documentos_faltantes(adapter, projection
     assert all(item["version"] == 1 for item in model.items.values())
 
 
-def test_fix1_fase6_check_informa_de_la_version_pendiente_de_entrega(projection, sync, clock, capsys):
+def test_fix1_fase6_check_informa_de_la_version_pendiente_de_entrega(projection, sync, clock, capsys, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
-    run_sync(sync, root, capsys)
+    run_sync(root)
     approved = root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md"
     approved.write_bytes(approved.read_bytes().replace(b"title: ", b"title: Revisado "))
     receipt, = (root / "docs/knowledge/candidates/.curation/receipts").glob("*.json")
@@ -962,7 +919,7 @@ def test_fix1_fase6_check_informa_de_la_version_pendiente_de_entrega(projection,
     server.script["publish_document"] = deque([
         {"error": "Error executing tool publish_document: The store is busy; retry shortly"},
     ])
-    run_sync(sync, root, capsys)
+    run_sync(root)
     assert model.items[DOCUMENT_ID]["version"] == 1
     start = len(calls(server))
 

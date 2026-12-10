@@ -5,9 +5,11 @@ import json
 import socket
 import time
 from contextlib import contextmanager
+from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from threading import Event
+from types import SimpleNamespace
 from uuid import NAMESPACE_URL, uuid5
 
 import pytest
@@ -86,6 +88,51 @@ def clock(monkeypatch):
     clock = Clock()
     monkeypatch.setattr(time, "time", clock.time)
     return clock
+
+
+@pytest.fixture(autouse=True)
+def reloj_documental(adapter, sync, monkeypatch, request):
+    if request.node.get_closest_marker("serie"):
+        return time
+
+    now = time.monotonic()
+
+    def monotonic():
+        return now
+
+    def advance(seconds):
+        nonlocal now
+        now += seconds
+
+    # Los plazos monotónicos y el backoff de `clock` avanzan por separado.
+    reloj = SimpleNamespace(monotonic=monotonic, advance=advance, time=lambda: time.time())
+
+    def patch_clock(module):
+        monkeypatch.setattr(module, "monotonic", reloj.monotonic)
+        monkeypatch.setattr(module, "time", reloj)
+        mcp, _ = module._recursos_mcp()
+        monkeypatch.setattr(mcp, "monotonic", reloj.monotonic)
+        motor = module._motor_entrega()
+        monkeypatch.setattr(motor, "estado", partial(motor.estado, reloj=reloj))
+        return module
+
+    patch_clock(adapter)
+    # El CLI vuelve a cargar el adaptador en cada llamada, incluso con la caché en disco.
+    load = sync.__globals__["_cargar_por_ruta"]
+
+    def load_with_clock(path, name):
+        module = load(path, name)
+        if name == "ks_backends_init":
+            load_adapter = module.cargar_adaptador
+
+            def load_fresh_adapter(*args, **kwargs):
+                return patch_clock(load_adapter(*args, **kwargs))
+
+            module.cargar_adaptador = load_fresh_adapter
+        return module
+
+    monkeypatch.setitem(sync.__globals__, "_cargar_por_ruta", load_with_clock)
+    return reloj
 
 
 @contextmanager
@@ -347,14 +394,18 @@ def configure_sync(cfg):
     return root
 
 
-def run_sync(sync, root, capsys, *, limit=5):
-    started = time.monotonic()
-    status = sync(["--backend", "fixture", "--root", str(root), "--json"])
-    elapsed = time.monotonic() - started
-    output = capsys.readouterr()
-    assert status == 0, output.err
-    assert elapsed < limit, f"El sync tardó {elapsed:.2f} s, por encima de {limit} s"
-    return json.loads(output.out)["apply"]
+@pytest.fixture
+def run_sync(sync, capsys, reloj_documental):
+    def execute(root, *, limit=5):
+        started = reloj_documental.monotonic()
+        status = sync(["--backend", "fixture", "--root", str(root), "--json"])
+        elapsed = reloj_documental.monotonic() - started
+        output = capsys.readouterr()
+        assert status == 0, output.err
+        assert elapsed < limit, f"El sync tardó {elapsed:.2f} s, por encima de {limit} s"
+        return json.loads(output.out)["apply"]
+
+    return execute
 
 
 def assert_deferred(adapter, root, queue, clock, delay):
@@ -389,8 +440,6 @@ def failing_destination(config, tool, action, monkeypatch):
             yield target
 
 
-# run_sync comprueba un límite real de 5 s con el servidor en loopback.
-@pytest.mark.serie
 @pytest.mark.parametrize("tool,action", [
     pytest.param(None, None, id="caido"),
     pytest.param("document_status", {"error": "Error executing tool document_status: Memory service temporarily unavailable"},
@@ -405,21 +454,21 @@ def failing_destination(config, tool, action, monkeypatch):
       for code in (502, 503, 504)),
 ])
 def test_ca04_sync_reencola_transitorios_sin_agotar_intentos(
-    adapter, config, clock, capsys, sync, tool, action, monkeypatch,
+    adapter, config, clock, tool, action, monkeypatch, run_sync,
 ):
     with failing_destination(config, tool, action, monkeypatch) as (server, cfg):
         root = configure_sync(cfg)
         queue = adapter._cola_documental(root, cfg)
         original = None
         for attempt in range(4):
-            receipt = run_sync(sync, root, capsys)
+            receipt = run_sync(root)
             assert receipt["aplicados"] == (["fixture-entrada"] if attempt == 0 else [])
             body = assert_deferred(adapter, root, queue, clock, 60)
             if attempt == 0:
                 original = body
                 before = called_tools(server) if server else []
                 clock.advance(59)
-                run_sync(sync, root, capsys)
+                run_sync(root)
                 if server:
                     assert called_tools(server) == before
                 clock.advance(2)
@@ -432,12 +481,12 @@ def test_ca04_sync_reencola_transitorios_sin_agotar_intentos(
 
 
 @pytest.mark.parametrize("cambio", ["retirada", "editada", "reaprobada"])
-def test_fix1_fase6_no_envia_una_publicacion_obsoleta(adapter, config, clock, capsys, sync, cambio):
+def test_fix1_fase6_no_envia_una_publicacion_obsoleta(adapter, config, clock, cambio, run_sync):
     busy = {"error": "Error executing tool publish_document: The store is busy; retry shortly"}
     with destination(config, script={"publish_document": [busy]}) as (server, cfg):
         root = configure_sync(cfg)
         queue = adapter._cola_documental(root, cfg)
-        run_sync(sync, root, capsys)
+        run_sync(root)
         assert_deferred(adapter, root, queue, clock, 60)
         assert called_tools(server).count("publish_document") == 1
 
@@ -454,9 +503,9 @@ def test_fix1_fase6_no_envia_una_publicacion_obsoleta(adapter, config, clock, ca
 
         start = len(calls(server))
         clock.advance(61)
-        run_sync(sync, root, capsys)
+        run_sync(root)
         if cambio == "reaprobada":
-            run_sync(sync, root, capsys)
+            run_sync(root)
 
     documents = [params["arguments"]["document"] for params, _ in calls(server)[start:]
                  if params["name"] == "publish_document"]
@@ -467,7 +516,7 @@ def test_fix1_fase6_no_envia_una_publicacion_obsoleta(adapter, config, clock, ca
 
 
 @pytest.mark.parametrize("code", [502, 503, 504])
-def test_ca04_sync_concilia_5xx_despues_de_enviar(adapter, config, clock, capsys, sync, code):
+def test_ca04_sync_concilia_5xx_despues_de_enviar(adapter, config, clock, code, run_sync):
     confirm = Event()
     script = {"publish_document": [{"status": code, "body": "<html>Proxy error</html>",
                                     "commit_after_response": True, "delay": 1}]}
@@ -475,32 +524,38 @@ def test_ca04_sync_concilia_5xx_despues_de_enviar(adapter, config, clock, capsys
         root = configure_sync(cfg)
         queue = adapter._cola_documental(root, cfg)
         try:
-            run_sync(sync, root, capsys)
+            run_sync(root)
             saved = assert_deferred(adapter, root, queue, clock, 60)
             initial_calls = ["capture_policy", "document_status", "publish_document"]
             assert called_tools(server) == initial_calls
             assert calls(server)[-1][1].body == json.loads(saved)["cuerpo"].encode("utf-8")
             clock.advance(59)
-            run_sync(sync, root, capsys)
+            run_sync(root)
             assert called_tools(server) == initial_calls
         finally:
             confirm.set()
         server.wait_for_pending(timeout=3)
         clock.advance(2)
-        assert run_sync(sync, root, capsys)["aplicados"] == []
+        assert run_sync(root)["aplicados"] == []
 
     assert called_tools(server) == initial_calls + ["capture_policy", "document_status"]
     assert queue_counts(adapter, queue) == (0, 1, 0)
     assert set(server.writes["publish_document"].__self__.records) == {(PROJECT, DOCUMENT_ID)}
 
 
-def test_ca04_sync_limita_la_espera_de_un_servidor_bloqueado(adapter, config, clock, capsys, sync):
+@pytest.mark.serie  # Mide el plazo de pared de un sync con el socket de escritura bloqueado.
+def test_ca04_sync_limita_la_espera_de_un_servidor_bloqueado(adapter, config, clock, sync, capsys, run_sync):
     release = Event()
     script = {"publish_document": [{"delay": 1}]}
     with destination(config, script=script, sleep=lambda _: release.wait(8)) as (server, cfg):
         root = configure_sync({**cfg, "write_timeout_ms": 1000})
         try:
-            run_sync(sync, root, capsys, limit=3)
+            # Carga el CLI y prepara el plan antes de medir el primer envío.
+            status = sync(["--backend", "fixture", "--root", str(root), "--dry-run"])
+            assert status == 0, capsys.readouterr()
+            capsys.readouterr()
+            assert called_tools(server) == []
+            run_sync(root, limit=3)
             assert called_tools(server) == ["capture_policy", "document_status", "publish_document"]
             assert_deferred(adapter, root, adapter._cola_documental(root, cfg), clock, 60)
         finally:
@@ -586,9 +641,13 @@ def test_m3_confirma_despues_del_error_y_concilia_sin_duplicar(adapter, config, 
     assert set(server.writes["publish_document"].__self__.records) == {(PROJECT, DOCUMENT_ID)}
 
 
-@pytest.mark.parametrize("interruption", ["timeout", "connection-cut"])
+@pytest.mark.parametrize("interruption", [
+    # El timeout se produce mientras el socket espera, con un plazo real de 1 s.
+    pytest.param("timeout", marks=pytest.mark.serie),
+    "connection-cut",
+])
 def test_m3_tras_corte_o_timeout_reintenta_solo_si_ausente_y_con_los_mismos_bytes(
-    adapter, config, clock, monkeypatch, interruption,
+    adapter, config, clock, monkeypatch, interruption, reloj_documental,
 ):
     release = Event()
 
@@ -606,9 +665,9 @@ def test_m3_tras_corte_o_timeout_reintenta_solo_si_ausente_y_con_los_mismos_byte
         envelope = record()
         queue, path = enqueue(adapter, cfg, envelope)
         try:
-            started = time.monotonic()
-            drain(adapter, queue, {**cfg, "_deadline_at": time.monotonic() + 1}, clock)
-            assert time.monotonic() - started < 5, "El cliente esperó a que el falso cerrara la conexión"
+            started = reloj_documental.monotonic()
+            drain(adapter, queue, {**cfg, "_deadline_at": started + 1}, reloj_documental)
+            assert reloj_documental.monotonic() - started < 5, "El cliente esperó a que el falso cerrara la conexión"
             assert queue_counts(adapter, queue) == (1, 0, 0)
             assert json.loads(path.read_bytes()) == envelope
             assert called_tools(server) == ["capture_policy", "document_status", "publish_document"]
