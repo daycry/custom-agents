@@ -1,6 +1,7 @@
 """Motor de entrega para los adaptadores de conocimiento."""
 
 from collections import defaultdict, deque
+from contextlib import contextmanager
 from copy import deepcopy
 from hashlib import sha256
 from heapq import heapify, heappop, heappush
@@ -11,6 +12,7 @@ import math
 import os
 from pathlib import Path
 import re
+import sqlite3
 import stat
 import sys
 import time
@@ -74,7 +76,26 @@ def _hash(clave):
 
 def encolar(cola, clave, cuerpo):
     """Guarda el primer sobre de cada identidad y conserva su cuerpo."""
-    return outbox.escribir(str(cola), _hash(clave), cuerpo)
+    raiz = str(cola)
+    cola = Path(cola).absolute()
+    clave = _hash(clave)
+    with _abrir_indice(cola / ".delivery") as indice, indice:
+        # El drenaje solo usa metadatos de productores que terminaron de escribir.
+        indice.execute("BEGIN IMMEDIATE")
+        if indice.execute("SELECT 1 FROM sobres WHERE clave = ?", (clave,)).fetchone():
+            if not _sobre_activo(cola, clave):
+                indice.execute("DELETE FROM sobres WHERE clave = ?", (clave,))
+        ruta = outbox.escribir(raiz, clave, cuerpo)
+        ruta_sobre = Path(ruta)
+        if ruta_sobre.parent.name in ("outbox", "processing"):
+            try:
+                grupo, orden = _datos_sobre(ruta_sobre)
+            except FileNotFoundError:
+                return ruta  # Otro proceso movio el sobre.
+            indice.execute("INSERT INTO sobres (clave, grupo, orden) VALUES (?, ?, ?) "
+                           "ON CONFLICT(clave) DO UPDATE SET grupo = excluded.grupo, orden = excluded.orden",
+                           (clave, grupo, str(orden)))
+        return ruta
 
 
 class _Drenaje:
@@ -186,6 +207,47 @@ def _privar_windows(ruta):
         liberar(descriptor)
 
 
+@contextmanager
+def _abrir_indice(estado, *, lectura=False):
+    ruta = estado / "entrega.sqlite3"
+    try:
+        _IO.dirs(estado)
+        _IO.file(ruta)
+    except FileNotFoundError:
+        if lectura:
+            raise
+        estado.parent.mkdir(parents=True, exist_ok=True)
+        _ruta_estado_privada(estado)
+    ubicacion = f"{ruta.as_uri()}?mode=ro" if lectura else str(ruta)
+    indice = sqlite3.connect(ubicacion, uri=lectura, timeout=0 if lectura else 1)
+    try:
+        if not lectura:
+            indice.execute("CREATE TABLE IF NOT EXISTS sobres (clave TEXT PRIMARY KEY, grupo TEXT, "
+                           "orden TEXT, desde REAL)")
+            indice.execute("CREATE INDEX IF NOT EXISTS pendientes_por_fecha ON sobres (desde, clave) "
+                           "WHERE desde IS NOT NULL")
+        yield indice
+    finally:
+        indice.close()
+
+
+def _sobres_encolados(indice, ahora, fin):
+    grupos = {}
+    try:
+        indice.execute("PRAGMA busy_timeout = 0")
+        indice.execute("BEGIN IMMEDIATE")
+        for clave, grupo, orden in indice.execute("SELECT clave, grupo, orden FROM sobres WHERE orden IS NOT NULL"):
+            if ahora() >= fin:
+                break
+            grupos[clave] = grupo, int(orden)
+    except sqlite3.OperationalError:
+        pass  # Si hay un productor activo, se mantiene el recorrido conservador.
+    finally:
+        indice.rollback()
+        indice.execute("PRAGMA busy_timeout = 1000")
+    return grupos
+
+
 def _indice_pendientes(ruta):
     # Los metadatos se pueden reconstruir desde los sobres inmutables.
     try:
@@ -209,7 +271,7 @@ def _datos_sobre(ruta):
     return None, 0
 
 
-def _grupos_pendientes(cola, estado, presupuesto, max_registros):
+def _grupos_pendientes(cola, estado, presupuesto, max_registros, indice):
     # Conserva el trabajo hecho entre drenajes. Mientras queden sobres por
     # leer, solo el orden inicial es el menor posible por grupo (M1).
     ruta_indice = estado / ".indice-pendientes.json"
@@ -223,6 +285,7 @@ def _grupos_pendientes(cola, estado, presupuesto, max_registros):
     restante = max(0, presupuesto.limite - inicio)
     fin_lecturas = inicio + restante / 2
     fin_recorrido = inicio + restante * 0.75
+    encolados = _sobres_encolados(indice, ahora, fin_lecturas)
 
     for entrada, sufijo in _entradas_pendientes(cola, presupuesto):
         if ahora() >= fin_recorrido:
@@ -237,7 +300,9 @@ def _grupos_pendientes(cola, estado, presupuesto, max_registros):
                 continue
             firma = [info.st_mtime_ns, info.st_size]
             memoria = anterior.get(local)
-            if (isinstance(memoria, list) and len(memoria) == 4 and memoria[:2] == firma
+            if clave in encolados:
+                grupo, orden = encolados[clave]
+            elif (isinstance(memoria, list) and len(memoria) == 4 and memoria[:2] == firma
                     and (memoria[2] is None or isinstance(memoria[2], str)) and type(memoria[3]) is int):
                 grupo, orden = memoria[2:]
             elif lecturas and ahora() < fin_lecturas:
@@ -248,7 +313,8 @@ def _grupos_pendientes(cola, estado, presupuesto, max_registros):
                 continue
         except FileNotFoundError:
             continue
-        observado[local] = [*firma, grupo, orden]
+        if clave not in encolados:
+            observado[local] = [*firma, grupo, orden]
         recuperable = ruta.parent.name == "processing" and sufijo == ".json"
         grupos[grupo].append(_Sobre(orden, info.st_mtime_ns, clave, recuperable))
     completo = completo and presupuesto.disponible()
@@ -288,42 +354,80 @@ def _guardar_numero(ruta, valor):
     outbox._escribir_atomico(str(ruta), str(valor), dir_raiz=str(ruta.parent))
 
 
-def estado(cola, reloj=time, *, umbral_pendiente_s=_UMBRAL_PENDIENTE_S, deadline_at=math.inf):
-    """Inspecciona una muestra acotada de marcas y registra las ilegibles."""
-    cola = Path(cola).absolute()
-    ahora = reloj.time()
-    mayor = umbral_pendiente_s
+def _sobre_activo(cola, clave):
+    sobre = f"{clave}.json"
+    return any((cola / carpeta / nombre).is_file() for carpeta, nombre in (
+        ("outbox", sobre), ("processing", sobre), ("processing", f"{sobre}.claiming"),
+    ))
+
+
+def _pendiente_indexado(cola, reloj, fin, antes_de):
+    try:
+        with _abrir_indice(cola / ".delivery", lectura=True) as indice:
+            filas = indice.execute("SELECT clave, desde FROM sobres WHERE desde < ? "
+                                  "ORDER BY desde, clave LIMIT ?", (antes_de, _TOPE_MARCAS + 1))
+            for i, (clave, desde) in enumerate(filas):
+                if i >= _TOPE_MARCAS or reloj.monotonic() >= fin:
+                    return None, True
+                if _sobre_activo(cola, clave):
+                    return desde, False
+    except FileNotFoundError:
+        pass
+    except sqlite3.Error:
+        return None, True
+    return None, False
+
+
+def _leer_marca(ruta):
+    datos, _ = _IO.read(ruta, 64)
+    desde = float(datos)
+    if not math.isfinite(desde):
+        raise ValueError
+    return desde
+
+
+def _estado_anterior(cola, reloj, fin, mayor, ahora, tope):
+    if reloj.monotonic() >= fin:
+        return mayor, 0, True
     ilegibles = 0
     parcial = False
-    fin = min(deadline_at, reloj.monotonic() + _PLAZO_ESTADO_S)
     for i, entrada in enumerate(_entradas(cola / ".delivery")):
-        if i >= _TOPE_MARCAS or reloj.monotonic() >= fin:
+        if i >= tope or reloj.monotonic() >= fin:
             parcial = True
             break
         if not entrada.name.endswith(".pendiente"):
             continue
         ruta = Path(entrada.path)
-        sobre = f"{ruta.stem}.json"
-        if not any((cola / carpeta / nombre).is_file() for carpeta, nombre in (
-            ("outbox", sobre), ("processing", sobre), ("processing", f"{sobre}.claiming"),
-        )):
+        if not _sobre_activo(cola, ruta.stem):
             continue
         if reloj.monotonic() >= fin:
             parcial = True
             break
         try:
-            datos, _ = _IO.read(ruta, 64)
-            desde = float(datos)
-            if not math.isfinite(desde):
-                raise ValueError
+            desde = _leer_marca(ruta)
         except FileNotFoundError:
             continue  # Otro drenaje pudo completar el registro durante la lectura.
         except (OSError, ValueError):
             ilegibles += 1
             continue
         mayor = max(mayor, ahora - desde)
+    return mayor, ilegibles, parcial
+
+
+def estado(cola, reloj=time, *, umbral_pendiente_s=_UMBRAL_PENDIENTE_S, deadline_at=math.inf):
+    """Consulta la mayor antiguedad y acota la lectura del formato anterior."""
+    cola = Path(cola).absolute()
+    ahora = reloj.time()
+    fin = min(deadline_at, reloj.monotonic() + _PLAZO_ESTADO_S)
+    if reloj.monotonic() >= fin:
+        return {"pendiente_mas_antiguo_s": None, "marcas_ilegibles": 0, "parcial": True}
+    desde, incompleto = _pendiente_indexado(cola, reloj, fin, ahora - umbral_pendiente_s)
+    mayor = umbral_pendiente_s if desde is None else ahora - desde
+    # Una alerta confirmada solo necesita comprobar si quedan marcas antiguas cerca.
+    tope = _TOPE_MARCAS if desde is None else 4
+    mayor, ilegibles, parcial = _estado_anterior(cola, reloj, fin, mayor, ahora, tope)
     return {"pendiente_mas_antiguo_s": mayor if mayor > umbral_pendiente_s else None,
-            "marcas_ilegibles": ilegibles, "parcial": parcial}
+            "marcas_ilegibles": ilegibles, "parcial": incompleto or parcial}
 
 
 def _restante(ruta, reloj):
@@ -392,7 +496,7 @@ def _prioridad(sobre, cursor, posicion, grupo):
     return orden <= cursor, orden, posicion, grupo
 
 
-def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia):
+def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice):
     cuerpo = item["payload"]
     if (not isinstance(cuerpo, dict) or not isinstance(cuerpo.get("grupo"), str)
             or type(cuerpo.get("orden")) is not int or cuerpo["orden"] < 1
@@ -406,6 +510,8 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia):
     consulta = True
     if _ausencia(resultado):
         pendiente.unlink(missing_ok=True)
+        with indice:
+            indice.execute("UPDATE sobres SET desde = NULL WHERE clave = ? AND desde IS NOT NULL", (item["clave"],))
         if conflicto.exists():
             resultado = _resolver_conflicto(resultado)
         else:
@@ -454,8 +560,18 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia):
         espera = cortesia
         if status in ("pendiente", "transitorio"):
             espera = _plazo(resultado.get("plazo"), outbox.BACKOFF_S)
-        if status == "pendiente" and not pendiente.exists():
-            _guardar_numero(pendiente, presupuesto.reloj.time())
+        if status == "pendiente":
+            desde = presupuesto.reloj.time()
+            if pendiente.exists():
+                try:
+                    desde = _leer_marca(pendiente)
+                except (OSError, ValueError):
+                    pass
+            with indice:
+                indice.execute("INSERT INTO sobres (clave, desde) VALUES (?, ?) "
+                               "ON CONFLICT(clave) DO UPDATE SET desde = excluded.desde WHERE desde IS NULL",
+                               (item["clave"], desde))
+            pendiente.unlink(missing_ok=True)
         if status == "transitorio" and consulta:
             _guardar_numero(bloqueos["total"], presupuesto.reloj.time() + espera)
             _aplazar(item, espera)
@@ -465,6 +581,8 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia):
 
     pendiente.unlink(missing_ok=True)
     conflicto.unlink(missing_ok=True)
+    with indice:
+        indice.execute("DELETE FROM sobres WHERE clave = ?", (item["clave"],))
     return True, None, 0
 
 
@@ -499,7 +617,7 @@ def drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos, *,
     cortesia = _plazo(cortesia_incierto_s, 60, minimo=0, maximo=outbox.BACKOFF_MAX_S)
 
     try:
-        with _IO.locked(estado, math.inf, initialize=True, wait=0):
+        with _IO.locked(estado, math.inf, initialize=True, wait=0), _abrir_indice(estado) as indice:
             valor = cfg["huella_credencial"]
             if re.fullmatch(r"[0-9a-fA-F]{64}", valor):
                 anterior = estado / f"{valor.lower()}.rechazada"
@@ -513,7 +631,7 @@ def drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos, *,
             espera = _restante(bloqueos["total"], reloj)
             if espera:
                 return dict(informe, motivo="limite_credencial", retry_after=espera)
-            grupos = _grupos_pendientes(cola, estado, presupuesto, max_registros)
+            grupos = _grupos_pendientes(cola, estado, presupuesto, max_registros, indice)
             ruta_cursor = estado / ".cursor-pendientes.json"
             cursor = _leer_cursor(ruta_cursor)
             candidatos = [_prioridad(sobres[0], cursor, i, grupo)
@@ -539,7 +657,7 @@ def drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos, *,
                 informe["registros"] += 1
                 try:
                     terminado, motivo, espera = _entregar(
-                        item, consumidor, presupuesto, estado, bloqueos, cortesia,
+                        item, consumidor, presupuesto, estado, bloqueos, cortesia, indice,
                     )
                 except Exception:
                     outbox.ceder_paso(item, cortesia_s=cortesia)

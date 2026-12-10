@@ -850,13 +850,13 @@ RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` f
 
 ## Fase 5 — Motor de entrega reutilizable
 
-**Estado**: en-progreso · **Estimado**: 5,04h IA (4,2h base: implementación 1,6 · revisión 3 intentos 1,0 · corrección 1,6) · **Real**: — · **Coste est.**: 479 € · **Tokens est.**: 3,61M · **Lentes**: A + B + **C** (estado durable)
+**Estado**: en-revision · **Estimado**: 5,04h IA (4,2h base: implementación 1,6 · revisión 3 intentos 1,0 · corrección 1,6) · **Real**: — · **Coste est.**: 479 € · **Tokens est.**: 3,61M · **Lentes**: A + B + **C** (estado durable)
 
 ### T-12 — `_delivery.py`: colas por identidad sobre `outbox.py` y conciliación remota primero
 
 - **Descripción**: motor genérico en `skills/knowledge-services/backends/_delivery.py`: `encolar(cola, clave, cuerpo)` idempotente con cuerpo inmutable y `drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos)` que reclama solo la menor versión pendiente de cada grupo, llama primero `estado_remoto` y aplica las transiciones del diseño con el resultado tipado (`completo`, `pendiente`, `ausente`, `terminal`, `transitorio`, `permanente`, `configuracion`, `incierto`). Reglas M1, M2, M4 y M6; nunca llama `reencolar_o_dead_letter`. Un segundo consumidor falso **sin MCP** prueba la reutilización.
 - **Changelog**: Nuevo motor de entrega reutilizable que concilia con el servidor antes de reenviar y nunca descarta una entrega incierta.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 3,36h · real 0,10h (GREEN)
 - **Supervisión**: est. 0,84h (≈25 % IA) · real —
@@ -912,11 +912,19 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_deli
 
 RED: `skills/knowledge-services/scripts/test_delivery.py::test_fix2_m7_drena_la_version_elegible_mas_antigua_con_entrada_sostenida` falló con AssertionError (fix2, m7). Tras 4 drenajes con 33 altas por drenaje, la v2 elegible seguía pendiente aunque se confirmaron 3 v1 más nuevas. La v2 bloqueada por una v1 pendiente no se reclamó (control M1). Lote RED conjunto: 4 failed, 74 deselected in 8.01s (exit 1). usage-meter (Codex) midió la pasada conjunta T-12/T-13 en 0,06 h IA y 4 min de reloj · 2026-12-10.
 
+**Evidencia GREEN fix2 (2026-12-10)**
+
+- m7. El índice SQLite de `.delivery` registra el grupo y la versión al encolar. El drenaje combina esos metadatos con el recorrido acotado de los sobres anteriores. Si quedan sobres sin clasificar conserva el filtro de primera versión de M1.
+- `sonda_hot.py` con 100 sobres iniciales, 40 altas por vuelta y hasta 8 registros por drenaje → v2 enviada en la vuelta `[0]`, tras **1 drenaje**, con **9 envíos** en total y **133 pendientes**. El RED comprueba además que la v2 con una v1 pendiente nunca se reclama.
+- `python -m pytest -q skills/knowledge-services/scripts/test_delivery.py` → `38 passed in 37.71s` (exit 0).
+- `python -m pytest -q agent-kits/shared/test_outbox.py tests/test_outbox_red_line_and_published_figures.py skills/knowledge-services/scripts/test_knowledge_sync_replay.py` → `75 passed, 2 skipped in 11.52s` (exit 0). `git diff --stat master -- agent-kits/shared/outbox.py skills/knowledge-services/scripts/knowledge-sync.py` → salida vacía (exit 0).
+- `usage-meter` (Codex) → `0,11 h IA`, `11 min` de reloj, con cobertura completa y atribución por sesión (`win-7d7f4c3a023c4a0fb03e0b54fca11e74`). La ventana se solapa con la de T-13.
+
 ### T-13 — Contexto de acceso, credencial rechazada y configuración retenida
 
 - **Descripción**: el motor guarda el contexto de acceso por (huella de la clave, `project_id`) con invalidación (M5) y retiene sin dead-letter los registros de `configuracion` (M7). Un 401 marca la huella como rechazada en el estado del motor: ninguna ejecución posterior con la misma huella hace peticiones de escritura y el informe da el remedio; al cambiar el fichero de clave (huella nueva) se reanuda. Avisos por antigüedad de `pendiente` (M8) para `--status` y `/doctor`.
 - **Changelog**: Una clave rechazada detiene los envíos sin perder nada; al renovar la clave se reanudan solos.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,68h · real 0,15h (GREEN)
 - **Supervisión**: est. 0,42h (≈25 % IA) · real —
@@ -964,6 +972,17 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_deli
 - Las pruebas de conservación de prosa y de tamaño dieron `93 passed in 52.87s`. `lint_plugin.py` dio 0 errores y los 16 avisos previos. `export-interop.py --check` confirmó 84 ficheros al día y `evals/check.py` dio 228 casos sin errores. `scope-check.py --base HEAD` salió con 0 archivos fuera de alcance. Con base `1436aaa` conserva los 33 ficheros y cuatro criterios modificados en commits previos.
 
 RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_estado_encuentra_el_pendiente_mas_antiguo_con_pocas_entradas y skills/knowledge-services/scripts/test_kairos_doctor.py::test_fix2_m6_health_informa_de_la_entrega_si_las_sondas_agotan_el_plazo` falló con 3 AssertionError (fix2, I4 y m6). I4 recorrió 43 entradas con un tope de prueba de 8 tanto al consultar tras recargar como tras simular una caída entre completar y limpiar la marca. m6 devolvió 0 filas de entrega al agotarse el plazo de 1 s (se esperaba 1). Lote RED conjunto: 4 failed, 74 deselected in 8.01s (exit 1). Medición conjunta con T-12 · 2026-12-10.
+
+**Evidencia GREEN fix2 (2026-12-10)**
+
+- I4. El motor indexa la fecha del primer resultado `pendiente`. La consulta busca por fecha y verifica que el sobre siga activo. El RED cubre la recarga y la caída tras completar el sobre, y obtiene la antigüedad esperada con un máximo de 8 entradas del directorio en ambos casos.
+- `sonda_m8.py` con 2.000 marcas `.pendiente` escritas directamente en el formato anterior → tres consultas parciales con antigüedad `None`. Leen **11, 17 y 19** marcas en **0,260, 0,263 y 0,264 s**. La inspección del formato anterior sigue acotada y puede omitir la marca más antigua hasta que el drenaje vuelva a conciliarla e indexarla.
+- Control de M8 con **42 pendientes registrados mediante el motor** → tras recargar, las tres consultas devuelven **200.000 s**, `parcial: False` y **0 lecturas de marcas** en **0,081, 0,007 y 0,007 s**.
+- `sonda_fila.py` → **1 fila de entrega degradada** con un pendiente de al menos **55 h** con plazo disponible, y **1 fila de entrega degradada** con «Estado local de entrega sin comprobar: plazo agotado» al vencerse el plazo. El test m6 comprueba también el plazo total de 1 s.
+- `python -m pytest -q skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_delivery.py` → `61 passed in 59.41s` (exit 0). Con `test_kairos_doctor.py` incluido → `78 passed in 70.77s` (exit 0).
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_salud.py agent-kits/shared/test_doctor.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py tests/test_hook_network_egress.py` → `414 passed, 1 skipped in 392.86s` (exit 0).
+- `lint_plugin.py` → `0 errores · 16 avisos` previos. `export-interop.py --check` → 84 ficheros al día. `scope-check.py --base HEAD` → 0 ficheros fuera de alcance. Con base `1436aaa`, siguen los 33 ficheros y cuatro criterios modificados en commits previos.
+- `usage-meter` (Codex) → `0,10 h IA`, `11 min` de reloj, con cobertura completa y atribución por sesión (`win-56f99362ad1644e4b844ccd900e337c0`). La ventana se solapa con la de T-12.
 
 ---
 

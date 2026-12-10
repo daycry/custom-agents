@@ -339,7 +339,8 @@ def _fila_sondeada(nombre, requisitos, herramientas, sonda):
 
 def _fila_entrega(cfg, vencimiento):
     if monotonic() >= vencimiento:
-        return None
+        return _fila("entrega", "Estado local de entrega sin comprobar: plazo agotado",
+                     "Vuelve a ejecutar el diagn\u00f3stico")
     cola = (Path(cfg.get("_root", ".")) / ".claude" / "knowledge-services"
             / "_sync-outbox" / cfg["project_id"])
     try:
