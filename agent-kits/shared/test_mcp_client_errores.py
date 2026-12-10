@@ -1,4 +1,8 @@
+import json
+import socket
+from base64 import b64encode
 from unittest.mock import Mock
+from urllib.parse import quote
 
 import pytest
 
@@ -225,3 +229,41 @@ def test_202_vacio_se_acepta_para_notificacion(mcp_client, mcp_server):
     assert initialized.get("result", {}).get("protocolVersion")
     assert "error" not in initialized
     assert called.get("error") and called.get("result") is None
+
+
+@pytest.mark.parametrize("errno,status", [
+    (socket.EAI_AGAIN, "transitorio"), (socket.EAI_NONAME, "fallo"),
+], ids=["temporal", "definitivo"])
+def test_error_dns_distingue_temporal_y_definitivo(mcp_client, local_network, monkeypatch, errno, status):
+    def fail_resolution(host, port, **kwargs):
+        raise socket.gaierror(errno, "fixture DNS failure")
+
+    monkeypatch.setattr(socket, "getaddrinfo", fail_resolution)
+    client = mcp_client.McpClient("http://localhost:1", bearer=BEARER)
+    outcome = client.call_tool(TOOL, {}, write=True)
+
+    assert local_network.attempts == []
+    assert outcome.get("status") == status
+
+
+@pytest.mark.parametrize("encode", [
+    pytest.param(str, id="literal"),
+    pytest.param(lambda value: json.dumps(value)[1:-1], id="json"),
+    pytest.param(lambda value: quote(value, safe=""), id="url"),
+    pytest.param(lambda value: b64encode(value.encode()).decode("ascii"), id="base64"),
+])
+def test_error_de_herramienta_redacta_bearer_literal_y_escapado(mcp_client, mcp_server, capsys, caplog, encode):
+    secret = 'fixture+/"and\\tail=='
+    encoded = encode(secret)
+    prefix = "Fixture echoed a credential: "
+    with mcp_server(script={TOOL: [{"error": prefix + encoded}]}) as server:
+        server.bearer = f"Bearer {secret}"
+        client = mcp_client.McpClient(f"http://127.0.0.1:{server.port}", bearer=secret)
+        outcome = client.call_tool(TOOL, {})
+
+    assert outcome.get("error") == "tool_error"
+    message = outcome.get("message", "")
+    assert message.startswith(prefix)
+    captured = capsys.readouterr()
+    exposed = "\n".join((message, repr(outcome), captured.out, captured.err, caplog.text))
+    assert secret not in exposed and encoded not in exposed, "se filtró la credencial de prueba"

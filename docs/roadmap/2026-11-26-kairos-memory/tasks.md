@@ -513,7 +513,7 @@ RED: `agent-kits/shared/test_redact_para.py::test_oraculo_presupuesto_de_reescan
 - **Previsión IA**: 1,82M in / 158k out tok · 16 €
 - **Dependencias**: T-05
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/backends/kairos_assets/errores.json`, `skills/knowledge-services/scripts/test_kairos_salud.py`, `agent-kits/shared/mcp-client.py` y `agent-kits/shared/test_mcp_client_errores.py` (deuda m5 de la revisión de la Fase 2, intento 2: un `gaierror` temporal, EAI_AGAIN, debe salir `transitorio`; y nota de la Lente C: `_without_bearer` también redacta las formas escapadas de la clave: JSON, URL y base64)
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/backends/kairos_assets/errores.json`, `skills/knowledge-services/scripts/test_kairos_salud.py`, `agent-kits/shared/mcp-client.py` y `agent-kits/shared/test_mcp_client_errores.py` (deuda m5 de la revisión de la Fase 2, intento 2: un `gaierror` temporal, EAI_AGAIN, debe salir `transitorio`; y nota de la Lente C: `_without_bearer` también redacta las formas escapadas de la clave: JSON, URL y base64) · `skills/knowledge-services/scripts/test_backends_init.py` (el control T-10 «`backends/` solo trae `__init__.py`» pasa a aceptar exactamente los adaptadores incluidos por decisión de la spec, §342: hoy `kairos.py`, que se importa sin abrir red; el tipo de prueba sigue sin resolverse ahí)
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_salud.py` → verde (los cuatro escenarios de CA-21 y la tabla completa de errores)
@@ -535,6 +535,9 @@ RED: `agent-kits/shared/test_redact_para.py::test_oraculo_presupuesto_de_reescan
 - [ ] GREEN: `health` por capacidad dentro del tope de `/doctor`
 
 **Notas**: contrato en `skills/knowledge-services/backends/README.md:61` (`health`) y `:84` (`puede_leer`). Patrón de adaptador: `skills/knowledge-services/scripts/fixtures/adaptador_prueba.py`. Los mensajes de cuota y de flujos del hito B se escriben con `fullmatch` y parte central tolerante hasta que Kairos publique el texto exacto (decisión D-03).
+
+
+RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kairos_salud.py agent-kits/shared/test_mcp_client_errores.py` falló con 60 AssertionError, 68 passed (exit 1, 6.69 s): faltan las funciones del contrato, el informe de salud y las reglas de errores, EAI_AGAIN devuelve fallo y la credencial de prueba aparece en JSON, URL y base64. usage-meter (Codex): 0,05 h IA y 6 min de reloj medidos en RED · 2026-12-10.
 
 ### T-07 — Lectura con `--intent`: `puede_leer` y `consultar` con respaldo local
 
