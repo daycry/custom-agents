@@ -38,14 +38,14 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Redacción por destino | 2 | 2 | 100.0% | 0 / 16,8h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
 | Fase 2 — Cliente MCP genérico y servidor falso | 3 | 3 | 100.0% | 0 / 30,0h | 0 / 10,2h | 0 / 2,55h | 0 / 7,31M |
-| Fase 3 — Adaptador kairos: salud y lectura | 0 | 5 | 0% | 0 / 22,8h | 0 / 8,78h | 0 / 2,07h | 0 / 5,94M |
+| Fase 3 — Adaptador kairos: salud y lectura | 5 | 5 | 100.0% | 0 / 22,8h | 0 / 8,78h | 0 / 2,07h | 0 / 5,94M |
 | Fase 4 — /setup y /doctor | 0 | 2 | 0% | 0 / 15,0h | 0 / 6,24h | 0 / 1,56h | 0 / 4,47M |
 | Fase 5 — Motor de entrega reutilizable | 0 | 2 | 0% | 0 / 9,0h | 0 / 5,04h | 0 / 1,26h | 0 / 3,61M |
 | Fase 6 — Publicación documental | 0 | 4 | 0% | 0 / 27,6h | 0 / 12,72h | 0 / 3,03h | 0 / 8,69M |
 | Fase 7 — Envío episódico (journal e hitos) | 0 | 4 | 0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 8 — Extensibilidad, ciclo, documentación e interop | 0 | 4 | 0% | 0 / 12,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
 | Fase 9 — Integración real | 0 | 1 | 0% | 0 / 6,6h | 0 / 1,8h | 0 / 0,45h | 0 / 1,29M |
-| **TOTAL** | **5** | **25** | **20.0%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
+| **TOTAL** | **10** | **27** | **37.0%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -462,13 +462,14 @@ RED: `agent-kits/shared/test_mcp_client_errores.py::test_fix1_acota_el_trabajo_d
 
 ## Fase 3 — Adaptador kairos: salud y lectura
 
-**Estado**: en-revision · **Estimado**: 8,28h IA (6,9h base: implementación 3,1 · revisión 3 intentos 1,4 · corrección 2,4) · **Real**: — · **Coste est.**: 1.187 € · **Tokens est.**: 5,94M · **Lentes**: A + B + **C** (clave de lectura, red)
+**Estado**: completado · **Estimado**: 8,28h IA (6,9h base: implementación 3,1 · revisión 3 intentos 1,4 · corrección 2,4) · **Real**: — · **Coste est.**: 1.187 € · **Tokens est.**: 5,94M · **Lentes**: A + B + **C** (clave de lectura, red)
 
 ### T-26 — Mantenimiento: oráculo de privacidad al día con Kairos (83a2374)
 
 - **Descripción**: la sesión kairos (m-040, 2026-12-09) indica que `ad7e33f`, el commit al que T-01 fijó el oráculo, está a mitad de la reapertura de su T-37. No trae la regla JWT lineal (d50baf8) ni las anclas de `_SAFE_VALUE`. El oráculo vigente es `server/memory_platform/privacy.py` en **83a2374** o posterior. Esta tarea vuelve a vendorizar esa versión en `agent-kits/shared/fixtures/privacy-oracle-copy.py`, con su commit y los dos sha256 (LF y bytes de origen) en la ficha, y repasa con ella el fuzz de superconjunto, la idempotencia y la deriva. Es lo primero de la Fase 3, porque la Fase 6 es la primera que publica.
 - **Changelog**: La copia del comprobador de privacidad del servidor se actualiza a su versión vigente, y la redacción local sigue cubriendo todo lo que él detecta.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-10
 - **Tipo**: backend
 - **Tiempo IA (ejec.)**: est. 0,5h · real 0,10h (medición parcial de RED)
 - **Dependencias**: T-01, T-02 (completadas)
@@ -506,7 +507,8 @@ RED: `agent-kits/shared/test_redact_para.py::test_oraculo_presupuesto_de_reescan
 
 - **Descripción**: crear `skills/knowledge-services/backends/kairos.py` con las 6 funciones del contrato (las de escritura, de momento, devuelven «no implementado todavía» declarado, sin red) y `kairos_assets/errores.json` con la tabla de mensajes de la spec (regex, clase, extracción de `retry_after`). `health(cfg)` hace la salud por capacidad con llamadas reales de solo lectura (`capture_policy` con cada clave; `document_manifest(limit: 1)` con la de escritura) y devuelve el enum del contrato más una lista `capacidades` con nombre, estado, detalle y remedio. Nunca mira `serverInfo.version`.
 - **Changelog**: El plugin incluye un adaptador para Kairos, apagado hasta que se configura, que comprueba cada capacidad con una llamada real de solo lectura.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-10
 - **Tiempo humano**: est. 7,2h · real —
 - **Tiempo IA (ejec.)**: est. 2,76h · real 0,05h RED y 0,13h GREEN inicial (medición parcial de GREEN inicial) + 0,08h GREEN del fix1 (ventana compartida con T-07)
 - **Supervisión**: est. 0,69h (≈25 % IA) · real —
@@ -560,7 +562,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_salud.py::test_401_de_lectur
 
 - **Descripción**: el router genérico de `knowledge-find.py` consulta **todos** los backends que declaran el intent (hoy devuelve el primero que responde, en orden alfabético de id) y combina sus aciertos. Además, implementar `puede_leer(cfg)` y `consultar(cfg, consulta)` en `kairos.py`: solo con la clave de lectura, `search`/`context` con `project_ids: [<project_id>]`, cada acierto con `id`, `estado`, `evidencia`, `ruta` y la marca de dato no confiable; ante cualquier fallo, cero aciertos y `motivo` no vacío para que el router degrade a local.
 - **Changelog**: Los agentes pueden consultar la memoria de Kairos, y de varias memorias a la vez, con la clave de lectura, y siempre conservan los resultados locales si falla.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-10
 - **Tiempo humano**: est. 9,0h · real —
 - **Tiempo IA (ejec.)**: est. 3,24h · real 0,14h (GREEN, medido)
 - **Supervisión**: est. 0,81h (≈25 % IA) · real —
@@ -623,7 +626,8 @@ RED: `tests/test_knowledge_router_multi.py::test_deduplica_por_id_y_version_con_
 
 - **Descripción**: adaptador de fixture `type: "mcp-fixture"` que reutiliza `mcp-client.py` con otro mapa de herramientas, cargado por `--backends-dir`; demuestra que otro MCP de memoria publica y lee sin tocar el núcleo ni el cliente.
 - **Changelog**: Otro servidor de memoria por MCP se puede enchufar reutilizando el mismo cliente, sin tocar el núcleo.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-10
 - **Tiempo humano**: est. 3,6h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real 0,02h RED, 0,07h GREEN y 0,02h de ajuste (medidos)
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
@@ -663,7 +667,8 @@ RED: `skills/knowledge-services/scripts/test_mcp_fixture_backend.py` falló con 
 
 - **Descripción**: script `tests/integration/kairos-it.py` que la sesión kairos ejecuta a demanda contra una pila aislada y desechable. Lee `KAIROS_IT_URL`, `KAIROS_IT_PROJECT`, `KAIROS_IT_READ_KEY`, `KAIROS_IT_WRITE_KEY` (y opcional `KAIROS_IT_ALLOW_REMOTE=1`); escribe las claves en ficheros temporales privados fuera del proyecto, monta un proyecto temporal con su propio `.claude/knowledge-services/taxonomy.json` (nunca el `.claude/` del repo) y recorre, en esta fase, salud por capacidad y lectura. Sin variables: `kairos-it: OMITIDO (faltan KAIROS_IT_*)` y exit 0.
 - **Changelog**: Nueva prueba de integración opcional contra un servidor Kairos de pruebas, que se omite sola si no se configura.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-10
 - **Tiempo humano**: est. 3,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,08h · real 0,05h (GREEN)
 - **Supervisión**: est. 0,27h (≈25 % IA) · real —
@@ -1116,6 +1121,7 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
   - `git show --stat HEAD -- skills/knowledge-services/scripts/knowledge-sync.py skills/knowledge-services/scripts/episodic-sync.py skills/knowledge-services/scripts/backend-config.py skills/knowledge-services/backends/__init__.py skills/knowledge-services/backends/_delivery.py agent-kits/shared/doctor.py agent-kits/shared/mcp-client.py commands/setup.md` (sobre el commit de la tarea) → sin ficheros listados
 
 **Criterios de aceptación**
+- [ ] (deuda m5 de la Fase 3) El router de lectura tiene un tope explícito de backends consultados por intent (con aviso si se supera) y no arranca hilos una vez vencido el plazo común: con 1.550 backends colgados y uno rápido se cumple el plazo (sonda `p_many.py` de la revisión).
 - [ ] El adaptador no importa `mcp-client.py` (test de importaciones) y no contiene nada de Kairos.
 - [ ] `backend-config.py --type memoria-local` lista sus campos y rechaza una configuración inválida nombrando el campo.
 - [ ] `/doctor` pinta sus filas por capacidad con los remedios que devuelve el adaptador.
@@ -1268,32 +1274,7 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
 - 2026-12-09 · «Revisión de dos lentes — intento 3: Fase 1 (T-01, T-02) — redacción para Kairos, fix2 (T-01, T-02)» → [execution-history.md](execution-history.md) · SHA-256 `3b3cdc50b84ec30323692fec018c1ad3e3b8a1b0e66eaf2ba2ad82adadbb4590` · veredicto final: T-01 aprobado (intento 3), T-02 aprobado (intento 3)
 - 2026-12-10 · «Revisión de dos lentes — intento 1: Fase 2 (T-03, T-04, T-05) — cliente MCP genérico y servidor falso (T-03, T-04, T-05)» → [execution-history.md](execution-history.md) · SHA-256 `9acf1645a98a22ccfaab80884877df07547b1c211ff6cdb21fbdf605a0d83e8e`
 - 2026-12-10 · «Revisión de dos lentes — intento 2: Fase 2 (T-03, T-04, T-05) — cliente MCP genérico y servidor falso, fix1 (T-03, T-04, T-05)» → [execution-history.md](execution-history.md) · SHA-256 `5e31c208c3049b2f6a4c140e950a0e8131e4564bf5e80ed94602b71d29a62d17` · veredicto final: T-03 aprobado (intento 2), T-04 aprobado (intento 2), T-05 aprobado (intento 2)
+- 2026-12-10 · «Revisión de dos lentes — intento 1: Fase 3 (T-26, T-06, T-07, T-08, T-09) — adaptador kairos: salud y lectura (T-26, T-06, T-07, T-08, T-09)» → [execution-history.md](execution-history.md) · SHA-256 `de9171c44a67c3b88f7865c65263e393883710b39230cfb528ee356c989acf2c`
+- 2026-12-10 · «Revisión de dos lentes — intento 2: Fase 3 (T-26, T-06, T-07, T-08, T-09) — adaptador kairos: salud y lectura, fix1 (T-26, T-06, T-07, T-08, T-09)» → [execution-history.md](execution-history.md) · SHA-256 `43b0346f9170bfeb4c8c56dc4bd5390f8e25816129e4f1a014b283441e56c96c` · veredicto final: T-06 aprobado (intento 2), T-07 aprobado (intento 2), T-08 aprobado (intento 2), T-09 aprobado (intento 2), T-26 aprobado (intento 2)
 
 
-## Revisión de dos lentes — intento 1: Fase 3 (T-26, T-06, T-07, T-08, T-09) — adaptador kairos: salud y lectura (T-26, T-06, T-07, T-08, T-09)
-
-**Veredicto del plugin**: gaps (T-06, T-07)
-
-Lentes A+B y C+D (Opus, contexto fresco, dos agentes) sobre `5aa6fa0..3f9bf34` (18 ficheros de código). Implementó Codex.
-
-- **Lente A:** todos los criterios ✓ (oráculo 83a2374 idéntico byte a byte con sus dos sha256; `test_backends_init` sigue exacto y además bloquea red, entorno y DNS durante la carga; el núcleo no nombra backends; alcance, `RED:` y Verificación en orden).
-- **Lente C** (forzada por el orquestador: claves, red y respuestas no confiables): sin hallazgos. Clave tapada en crudo, JSON, base64 y URL; la lectura nunca carga la clave de escritura; los aciertos remotos van como dato no confiable y saneado; el arnés solo admite hosts locales, con ficheros de clave privados que se borran siempre; ReDoS acotado por el tope de 8 KiB (peor regla: 36,7 ms).
-- **Lente D:** el reescaneo es lineal; el plazo total del router se cumple con un backend colgado (1016 ms con plazo de 1000); la salud de kairos cabe en el tope de `/doctor`.
-
-Resultado: 0 Critical, 1 Important y 4 Minor. T-06 y T-07 vuelven a `en-progreso` para el fix1.
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| I1 | Important | Si falla la clave de lectura, `health` atribuye el fallo a las capacidades de escritura. Con 401 en la lectura y la escritura sana, `tools/list` queda vacío y publicación, revocación, reconciliación y captura salen «Falta en tools/list» con un remedio equivocado, aunque están sanas. Origen: B (sonda `scratchpad/km/rev/probe_health.py`) | T-06 | pendiente (fix1 de T-06) | `skills/knowledge-services/backends/kairos.py:147-148,160-162` |
-| m1 | Minor | La deduplicación del router usa solo `id`, sin versión. Con la v1 en un backend y la v2 en otro sale solo la v1, con las dos procedencias. `design.md:127` define la identidad como `document_id@versión`. Origen: B (`probe_dedup.py`) | T-07 | pendiente (fix1 de T-07) | `agent-kits/shared/knowledge-find.py:1561` |
-| m2 | Minor | Un backend en cola se queda sin hilo: con 9 backends, 8 adaptadores de terceros colgados ocupan el pool de 8 y el noveno, rápido, no llega a ejecutarse. Origen: D (`scratchpad/km/rev/f3/p_router.py`) | T-07 | pendiente (fix1 de T-07: un hilo por backend, con plazo común) | `agent-kits/shared/knowledge-find.py:1538-1539` |
-| m3 | Minor | Los hilos daemon de un adaptador colgado siguen vivos tras vencer el plazo. Python no puede matar un hilo; hoy el router solo se usa desde la CLI, que termina. Origen: D | T-07 | deuda aceptada (criterio de cierre del usuario, 2026-11-20): se documenta como límite del contrato de adaptador en la tarea de documentación de la Fase 8 («el adaptador debe respetar el plazo») | `agent-kits/shared/knowledge-find.py:1539` |
-| m4 | Minor | El oráculo va ya por detrás de Kairos: T-42 fix2 (6506afd, ed603c6, d549dac) cambia el presupuesto de reescaneo a uno por cadena y con claves, y el cliente acepta un JSON que el servidor nuevo rechaza («Serialized privacy input exceeds its scan budget», mensaje que `errores.json` todavía no clasifica). Kairos sigue iterando T-42 en su rama. Origen: A (`probe_budget.py`, `privacy-oracle-drift.py` → DERIVA) | T-26 | deuda aceptada con destino: tarea de mantenimiento T-27, al empezar la Fase 6 (la primera que publica), cuando Kairos cierre T-42 | `agent-kits/shared/redact.py:872` |
-
-Notas sin grado:
-- En Windows no se comprueban los permisos del fichero de clave (`kairos.py:46`, CWE-732). La spec pide «fichero privado» sin precisarlo para Windows, así que va a la validación de configuración de T-10.
-- Un JSON de 200.000 niveles provoca `RecursionError` y se trata como texto plano. No es una fuga: el servidor lo rechazaría con 422 y T-27 lo contrasta.
-
-## Revisión de dos lentes — intento 2: Fase 3 (T-26, T-06, T-07, T-08, T-09) — adaptador kairos: salud y lectura, fix1 (T-26, T-06, T-07, T-08, T-09)
-
-Pendiente de revisión; sin veredicto.

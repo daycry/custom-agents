@@ -170,3 +170,68 @@ Resultado: 0 Critical, 0 Important y 1 Minor (fuera de las lentes, anterior al f
 | # | Grado | Gap | Tarea | Corrección | Evidencia |
 |---|---|---|---|---|---|
 | m5 | Minor | Un error de DNS temporal (`socket.gaierror` con EAI_AGAIN) sale como `destination_rejected/fallo` en vez de `transitorio`. Hay además dos divergencias del servidor falso sin verificar, porque el SDK `mcp==1.27.1` no está instalado aquí: el orden 415/406 y el 413 de kairos-mcp en JSON frente al HTML del falso. Para el cliente, ambos casos son `permanente` | T-04 | deuda aceptada (criterio de cierre del usuario, 2026-11-20); se corrige en T-06, que retoma la clasificación en el adaptador | `agent-kits/shared/mcp-client.py:276` |
+
+## Archivado 2026-12-10 — Revisión de dos lentes — intento 1: Fase 3 (T-26, T-06, T-07, T-08, T-09) — adaptador kairos: salud y lectura (T-26, T-06, T-07, T-08, T-09) (bytes sin cambios)
+
+SHA-256 del bloque: `de9171c44a67c3b88f7865c65263e393883710b39230cfb528ee356c989acf2c`.
+
+## Revisión de dos lentes — intento 1: Fase 3 (T-26, T-06, T-07, T-08, T-09) — adaptador kairos: salud y lectura (T-26, T-06, T-07, T-08, T-09)
+
+**Veredicto del plugin**: gaps (T-06, T-07)
+
+Lentes A+B y C+D (Opus, contexto fresco, dos agentes) sobre `5aa6fa0..3f9bf34` (18 ficheros de código). Implementó Codex.
+
+- **Lente A:** todos los criterios ✓ (oráculo 83a2374 idéntico byte a byte con sus dos sha256; `test_backends_init` sigue exacto y además bloquea red, entorno y DNS durante la carga; el núcleo no nombra backends; alcance, `RED:` y Verificación en orden).
+- **Lente C** (forzada por el orquestador: claves, red y respuestas no confiables): sin hallazgos. Clave tapada en crudo, JSON, base64 y URL; la lectura nunca carga la clave de escritura; los aciertos remotos van como dato no confiable y saneado; el arnés solo admite hosts locales, con ficheros de clave privados que se borran siempre; ReDoS acotado por el tope de 8 KiB (peor regla: 36,7 ms).
+- **Lente D:** el reescaneo es lineal; el plazo total del router se cumple con un backend colgado (1016 ms con plazo de 1000); la salud de kairos cabe en el tope de `/doctor`.
+
+Resultado: 0 Critical, 1 Important y 4 Minor. T-06 y T-07 vuelven a `en-progreso` para el fix1.
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| I1 | Important | Si falla la clave de lectura, `health` atribuye el fallo a las capacidades de escritura. Con 401 en la lectura y la escritura sana, `tools/list` queda vacío y publicación, revocación, reconciliación y captura salen «Falta en tools/list» con un remedio equivocado, aunque están sanas. Origen: B (sonda `scratchpad/km/rev/probe_health.py`) | T-06 | corregido en fix1 (`8f10c1f`; verificado en el intento 2) | `skills/knowledge-services/backends/kairos.py:147-148,160-162` |
+| m1 | Minor | La deduplicación del router usa solo `id`, sin versión. Con la v1 en un backend y la v2 en otro sale solo la v1, con las dos procedencias. `design.md:127` define la identidad como `document_id@versión`. Origen: B (`probe_dedup.py`) | T-07 | corregido en fix1 (`8f10c1f`; verificado en el intento 2) | `agent-kits/shared/knowledge-find.py:1561` |
+| m2 | Minor | Un backend en cola se queda sin hilo: con 9 backends, 8 adaptadores de terceros colgados ocupan el pool de 8 y el noveno, rápido, no llega a ejecutarse. Origen: D (`scratchpad/km/rev/f3/p_router.py`) | T-07 | corregido en fix1 (`8f10c1f`; verificado en el intento 2) | `agent-kits/shared/knowledge-find.py:1538-1539` |
+| m3 | Minor | Los hilos daemon de un adaptador colgado siguen vivos tras vencer el plazo. Python no puede matar un hilo; hoy el router solo se usa desde la CLI, que termina. Origen: D | T-07 | deuda aceptada (criterio de cierre del usuario, 2026-11-20): se documenta como límite del contrato de adaptador en la tarea de documentación de la Fase 8 («el adaptador debe respetar el plazo») | `agent-kits/shared/knowledge-find.py:1539` |
+| m4 | Minor | El oráculo va ya por detrás de Kairos: T-42 fix2 (6506afd, ed603c6, d549dac) cambia el presupuesto de reescaneo a uno por cadena y con claves, y el cliente acepta un JSON que el servidor nuevo rechaza («Serialized privacy input exceeds its scan budget», mensaje que `errores.json` todavía no clasifica). Kairos sigue iterando T-42 en su rama. Origen: A (`probe_budget.py`, `privacy-oracle-drift.py` → DERIVA) | T-26 | deuda aceptada con destino: tarea de mantenimiento T-27, al empezar la Fase 6 (la primera que publica), cuando Kairos cierre T-42 | `agent-kits/shared/redact.py:872` |
+
+Notas sin grado:
+- En Windows no se comprueban los permisos del fichero de clave (`kairos.py:46`, CWE-732). La spec pide «fichero privado» sin precisarlo para Windows, así que va a la validación de configuración de T-10.
+- Un JSON de 200.000 niveles provoca `RecursionError` y se trata como texto plano. No es una fuga: el servidor lo rechazaría con 422 y T-27 lo contrasta.
+
+
+## Archivado 2026-12-10 — Revisión de dos lentes — intento 2: Fase 3 (T-26, T-06, T-07, T-08, T-09) — adaptador kairos: salud y lectura, fix1 (T-26, T-06, T-07, T-08, T-09) (bytes sin cambios)
+
+SHA-256 del bloque: `43b0346f9170bfeb4c8c56dc4bd5390f8e25816129e4f1a014b283441e56c96c`.
+
+## Revisión de dos lentes — intento 2: Fase 3 (T-26, T-06, T-07, T-08, T-09) — adaptador kairos: salud y lectura, fix1 (T-26, T-06, T-07, T-08, T-09)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-26","T-06","T-07","T-08","T-09"],"hallazgos":[{"correccion":"deuda aceptada (criterio de cierre del usuario, 2026-11-20); destino T-25","estado":"deuda","evidencia":"agent-kits/shared/knowledge-find.py:1530-1531","gap":"con mas de unos 1000 backends, arrancar un hilo por backend consume el plazo comun","grado":"Minor","id":"H1","origen":["D"],"reclasificado_desde":null,"tareas":["T-07"]}],"id":"R2:T-26,T-06,T-07,T-08,T-09","intento":2,"lentes":{"A":"sin-hallazgos","B":"sin-hallazgos","C":"sin-hallazgos","D":"hallazgos"},"registro":"revision","resultado":{"T-06":"limpia","T-07":"limpia","T-08":"limpia","T-09":"limpia","T-26":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"forzada por el orquestador: claves de lectura/escritura, red y respuestas no confiables"},"D":{"marcada":true,"motivo":"review-lens-select: concurrencia del router y reescaneo"},"rango":"e4576f2..8f10c1f"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | con mas de unos 1000 backends, arrancar un hilo por backend consume el plazo comun (D) | T-07 | deuda aceptada: deuda aceptada (criterio de cierre del usuario, 2026-11-20); destino T-25 | agent-kits/shared/knowledge-find.py:1530-1531 |
+
+Selección (`review-lens-select`, `e4576f2..8f10c1f`): C marcada · D marcada.
+Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D con hallazgos. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-26 limpia, T-06 limpia, T-07 limpia, T-08 limpia, T-09 limpia.
+<!-- fin del registro de revisión -->
+
+Lentes: A+B+C+D (Opus, contexto fresco, en un solo agente) sobre el fix1 (`e4576f2..8f10c1f`, de Codex), con la tabla del intento 1 traspasada.
+
+Corregidos y verificados con las sondas originales:
+- **I1:** cada clave usa su propio `tools/list`. Con un 401 en la lectura, solo la lectura sale degradada; publicación, revocación, reconciliación y captura siguen sanas.
+- **m1:** se deduplica por `id`+versión; la v1 y la v2 salen como dos aciertos.
+- **m2:** un hilo por backend con un plazo común. Con 8 colgados y 1 rápido, el rápido se sirve en 1098 ms.
+
+Con un solo backend la salida es la de antes. La clave de escritura solo añade `tools/list` (metadatos) y ni lee ni se filtra. Alcance limpio.
+
+Resultado: 0 Critical, 0 Important y 1 Minor. **La fase cierra.**
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| m5 | Minor | El número de hilos solo lo acota el tope de 256 KiB de la taxonomía, y arrancarlos uno tras otro consume el plazo común. Con 1550 colgados y 1 rápido tarda 2302 ms con un plazo de 1000, y el rápido no se sirve; con 900 se cumple. Solo pasa con más de unos 1000 backends locales. Origen: D (`scratchpad/km/rev/i2f/p_many.py`) | T-07 | deuda aceptada (criterio de cierre del usuario, 2026-11-20); destino T-25 (extensibilidad): tope explícito de backends de lectura y arranque que respete el plazo | `agent-kits/shared/knowledge-find.py:1530-1531` |
