@@ -70,6 +70,12 @@ Nota de diseño (T-07, desviación documentada de la tabla de `design.md`): `reb
 existir; el enrutado sigue siendo responsabilidad exclusiva del núcleo — `rebuild` nunca decide
 qué entra, solo cómo se materializa.
 
+`health(cfg)` puede incluir `capacidades`, una lista ordenada de objetos con `nombre` (texto
+no vacío), `estado` (uno de los cuatro valores de `health`), `detalle` (texto) y `remedio`
+(texto o `null`). Incluye un remedio concreto para cada aviso. `/doctor` muestra una fila
+por capacidad válida y toma el diagnóstico de esa misma sonda de solo lectura. Si no recibe
+filas válidas, conserva el diagnóstico agregado y llama a `verify()` cuando `health` devuelve `sano`.
+
 ## Funciones OPCIONALES del contrato
 
 Además de las 6 obligatorias, un adaptador puede exponer estas; el núcleo las pide con
@@ -110,7 +116,8 @@ ignorar `modo` y publicar siempre el cuerpo completo.
 
 ## Tope duro de `/doctor` (C-09a)
 
-`health()` y `verify()` respetan cada uno su `timeout_ms`, pero se ejecutan uno tras otro.
+Cuando el diagnóstico agregado requiere `verify()`, se ejecuta después de `health()`.
+Cada función respeta su `timeout_ms`.
 `/doctor` corre la sonda en un hilo `daemon` y deja de esperar a `tope_ms` + `CAPACIDAD_MARGEN_MS`
 (500 ms); si no termina, la fila es ⚠️ «no comprobado». Por eso ambas funciones deben ser de SOLO
 LECTURA: el hilo abandonado sigue hasta que el proceso acaba y no debe dejar escrituras a medias.

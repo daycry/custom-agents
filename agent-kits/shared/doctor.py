@@ -1974,6 +1974,27 @@ def _linea_backend_no_sano(cap_id, estado, detalle):
     return linea(INFO, f"{cap_id} (backend)", f"estado desconocido: {estado!r}", "revisa el adaptador de este backend")
 
 
+def _lineas_capacidades_backend(cap_id, capacidades):
+    """Convierte las capacidades declaradas por health() en filas del informe."""
+    estados = {"off": INFO, "sano": OK, "degradado": AVISO, "error": AVISO}
+    if not isinstance(capacidades, list):
+        return []
+    filas = []
+    for capacidad in capacidades:
+        if not isinstance(capacidad, dict):
+            continue
+        nombre = capacidad.get("nombre")
+        estado = capacidad.get("estado")
+        if not isinstance(nombre, str) or not nombre.strip() or not isinstance(estado, str) or estado not in estados:
+            continue
+        detalle = _sanear_detalle(capacidad.get("detalle") or estado)
+        remedio = _sanear_detalle(capacidad.get("remedio") or "")
+        if estados[estado] == AVISO and not remedio:
+            remedio = "revisa el estado del stack externo"
+        filas.append(linea(estados[estado], f"{cap_id} (backend) · {_sanear_detalle(nombre)}", detalle, remedio))
+    return filas
+
+
 def _linea_capacidad_backend(cap_id, tipo, cfg_adaptador, backends_mod, backends_dir,
                              project=None, tope_ms=CAPACIDAD_TIMEOUT_MS_TOPE):
     """Envoltorio con TOPE DURO (C-09a, CA-16): ejecuta `_linea_capacidad_backend_sonda` en un hilo
@@ -2034,6 +2055,9 @@ def _linea_capacidad_backend_sonda(cap_id, tipo, cfg_adaptador, backends_mod, ba
     except Exception as e:           # noqa: BLE001 — una capacidad opcional rota no tumba /doctor
         return linea(AVISO, f"{cap_id} (backend)", f"`health()` lanzó {type(e).__name__}: {e}",
                      "revisa la configuración de red del backend en `taxonomy.json`")
+    filas = _lineas_capacidades_backend(cap_id, salud.get("capacidades"))
+    if filas:
+        return filas
     estado = salud.get("estado")
     detalle = salud.get("detalle", "") or ""
     if estado == "sano":
@@ -2110,7 +2134,7 @@ def _linea_capacidad(project, cap, backends_mod, backends_dir, tope_ms=CAPACIDAD
                                          backends_mod, backends_dir, project=project,
                                          tope_ms=tope_backend)
             if l is not None:
-                lineas.append(l)
+                lineas.extend(l if isinstance(l, list) else [l])
         if len(lineas) == 1:
             return lineas[0]
         if lineas:

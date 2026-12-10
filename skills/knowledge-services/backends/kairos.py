@@ -261,10 +261,39 @@ def _fila(nombre, detalle="Sonda de solo lectura correcta", remedio=None):
             "detalle": detalle, "remedio": remedio}
 
 
+def _remedio_sonda(sonda):
+    if sonda.get("http_status") in (403, 421):
+        return ("A\u00f1ade el origen exacto a MEMORY_ALLOWED_ORIGINS del .env "
+                "(Compose \u2192 KAIROS_ALLOWED_ORIGINS), recrea el servicio MCP "
+                "y configura el proxy para conservar el Host original")
+    if sonda["error"] == "tool_error":
+        mensaje = sonda.get("message", "").partition(": ")[2]
+        if mensaje == "Resource not found":
+            return ("Proyecto no visible para esta clave: no existe, su propietario perdi\u00f3 "
+                    "el acceso o no est\u00e1 en los `project_ids` de la clave")
+        if mensaje == "Operation not permitted":
+            # Las dos herramientas que usa la sonda requieren read, incluida la
+            # consulta de politica que se hace con la clave de escritura.
+            return ("El permiso efectivo es la intersecci\u00f3n de los scopes de la clave "
+                    "con los permisos actuales de su propietario; falta `read`")
+    return sonda.get("remedy") or "Comprueba el servicio y el acceso de la clave al proyecto"
+
+
+def _fila_con_aviso_mcp(fila, *respuestas):
+    if not any("Deprecation: true" in respuesta.get("warnings", ()) for respuesta in respuestas):
+        return fila
+    aviso = "Cambia `base_url` a la entrada `/mcp/` de kairos-mcp"
+    detalle = f"{fila['detalle']} \u00b7 Deprecation: true"
+    if fila["remedio"]:
+        # Conserva el remedio primario si la URL heredada devuelve un error.
+        return _fila(fila["nombre"], f"{detalle}. {aviso}", fila["remedio"])
+    return _fila(fila["nombre"], detalle, aviso)
+
+
 def _fila_sondeada(nombre, requisitos, herramientas, sonda):
     if "error" in sonda:
         return _fila(nombre, f"Fall\u00f3 la sonda de {nombre} ({sonda['error']})",
-                     sonda.get("remedy") or "Comprueba el servicio y el acceso de la clave al proyecto")
+                     _remedio_sonda(sonda))
     faltan = [herramienta for herramienta in requisitos if herramienta not in herramientas]
     if faltan:
         return _fila(nombre, f"Falta en tools/list: {', '.join(faltan)}", "Revisa las herramientas del servidor MCP")
@@ -278,11 +307,12 @@ def _fila_sondeada(nombre, requisitos, herramientas, sonda):
         if not isinstance(politica, dict) or type(politica.get("capture_allowed")) is not bool:
             return _fila(nombre, "capture_policy devolvi\u00f3 una pol\u00edtica inv\u00e1lida", "Revisa la respuesta del servidor MCP")
         if politica.get("capture_mode") == "off":
-            return _fila(nombre, "La captura del proyecto est\u00e1 apagada", "Pide a un administrador que habilite la captura")
+            return _fila(nombre, "La captura del proyecto est\u00e1 apagada", "Un admin debe activarla en Kairos")
         if not politica["capture_allowed"]:
-            return _fila(nombre, "La clave o su propietario no tienen permiso write", "Revisa los permisos de escritura en el proyecto")
+            return _fila(nombre, "A la clave de escritura, o a su usuario en el proyecto, le falta `write`",
+                         "Concede `write` en la clave y a su propietario en el proyecto")
     if nombre in {"publicaci\u00f3n", "revocaci\u00f3n"}:
-        return _fila(nombre, "Acceso al proyecto confirmado; permisos de publicaci\u00f3n sin comprobar")
+        return _fila(nombre, "Acceso al proyecto confirmado. Permiso no verificable sin publicar")
     return _fila(nombre)
 
 
@@ -296,10 +326,11 @@ def health(cfg):
         return {"estado": "error", "detalle": str(error)}
 
     args = {"project_id": cfg["project_id"]}
-    inicio = lectura.initialize()
-    listado = inicio if "error" in inicio else lectura.list_tools()
+    inicio_lectura = lectura.initialize()
+    listado = inicio_lectura if "error" in inicio_lectura else lectura.list_tools()
     politica_lectura = listado if "error" in listado else lectura.call_tool("capture_policy", args)
-    filas = [_fila_sondeada("lectura", _CAPACIDADES[0][1], _herramientas(listado), politica_lectura)]
+    fila_lectura = _fila_sondeada("lectura", _CAPACIDADES[0][1], _herramientas(listado), politica_lectura)
+    filas = [_fila_con_aviso_mcp(fila_lectura, inicio_lectura, listado, politica_lectura)]
     if escritura is None:
         filas.extend(_fila(nombre, "Sin clave de escritura", "Configura write_key_file")
                      for nombre, _ in _CAPACIDADES[1:])
@@ -311,9 +342,10 @@ def health(cfg):
         manifiesto = politica
         if "error" not in listado and politica.get("http_status") != 401:
             manifiesto = escritura.call_tool("document_manifest", {**args, "limit": 1})
-        filas.extend(_fila_sondeada(nombre, requisitos, herramientas,
-                                    manifiesto if nombre == "reconciliaci\u00f3n" else politica)
-                     for nombre, requisitos in _CAPACIDADES[1:])
+        for nombre, requisitos in _CAPACIDADES[1:]:
+            sonda = manifiesto if nombre == "reconciliaci\u00f3n" else politica
+            fila = _fila_sondeada(nombre, requisitos, herramientas, sonda)
+            filas.append(_fila_con_aviso_mcp(fila, inicio, listado, politica, sonda))
 
     sanas = sum(fila["estado"] == "sano" for fila in filas)
     return {"estado": "sano" if sanas == len(filas) else "degradado",

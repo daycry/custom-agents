@@ -212,7 +212,10 @@ def _knowledge_gate_health(root):
 def _knowledge_gate_doctor(root):
     salud = _knowledge_gate_health(root)
     if salud["estado"] == "ok":
-        return f"knowledge-gate: taxonomy.json valido ({salud['fichero']})"
+        detalle = f"knowledge-gate: taxonomy.json valido ({salud['fichero']})"
+        if not salud.get("backends"):
+            return f"Desactivada la memoria externa · {detalle}"
+        return detalle
     return f"knowledge-gate: {salud['detalle']} — corrige `{salud.get('fichero', TAXONOMY_CONFIG_PATH)}`"
 
 

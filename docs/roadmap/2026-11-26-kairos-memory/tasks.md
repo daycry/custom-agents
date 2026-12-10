@@ -710,7 +710,7 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
 
 ## Fase 4 — /setup y /doctor
 
-**Estado**: en-progreso · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
+**Estado**: en-revision · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
 
 ### T-10 — Validación sin red de la configuración y paso guiado de `/setup`
 
@@ -762,36 +762,49 @@ RED: `python -m pytest -q --tb=no -rs skills/knowledge-services/scripts/test_bac
 
 - **Descripción**: el bloque genérico de capacidades de `doctor.py` pinta, si `health` trae la lista opcional `capacidades`, una fila por capacidad con su veredicto y remedio, sin nombrar ningún backend. `kairos.py` aporta los remedios: captura apagada, falta de `write`, «no verificable sin publicar», 401, 403/404 por permisos, 404 de proyecto no visible, 421/403 de origen, `Deprecation` y `pendiente` antiguo en la cola.
 - **Changelog**: `/doctor` muestra el estado de cada capacidad de la memoria externa con el remedio concreto.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,0h · real —
 - **Tiempo IA (ejec.)**: est. 3,84h · real —
 - **Supervisión**: est. 0,96h (≈25 % IA) · real —
 - **Previsión IA**: 2,53M in / 220k out tok · 22 €
 - **Dependencias**: T-10
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/doctor.py`, `agent-kits/shared/test_doctor.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_doctor.py`, `agent-kits/shared/capabilities.py`, `agent-kits/shared/doctor-reference.md`, `docs/en/reference/doctor.md`, `skills/knowledge-services/backends/README.md`
+- **Archivos**: `agent-kits/shared/doctor.py`, `agent-kits/shared/test_doctor.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_doctor.py`, `agent-kits/shared/capabilities.py`, `agent-kits/shared/doctor-reference.md`, `docs/reference/doctor.md` (puntero ES), `docs/en/reference/doctor.md`, `skills/knowledge-services/backends/README.md`, `docs/TOKEN-EFFICIENCY.md` y `docs/en/TOKEN-EFFICIENCY.md` (medición vigente de la referencia)
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_doctor.py agent-kits/shared/test_doctor.py agent-kits/shared/test_capabilities.py tests/test_doctor_notes_in_docs.py` → verde
   - `python -m pytest -q tests/test_hook_network_egress.py` → verde
 
 **Criterios de aceptación**
-- [ ] CA-01: sin backend `kairos` declarado, `/doctor`, `knowledge-find.py` y los hooks no abren ninguna conexión (socket espía) y la capacidad sale «desactivada».
-- [ ] CA-12 (ramas de `/doctor`): `capture_mode: off` → «la captura del proyecto está apagada; un admin debe activarla en Kairos»; distinto de `off` con `capture_allowed: false` → «a la clave de escritura, o a su usuario en el proyecto, le falta `write`».
-- [ ] CA-27: 421, 403 por origen y `Deprecation: true` salen ⚠️ con el remedio de la spec (`MEMORY_ALLOWED_ORIGINS` → `KAIROS_ALLOWED_ORIGINS`, recrear el servicio MCP, proxy que conserve `Host`; o cambiar `base_url`).
-- [ ] 401 → remedio único «clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero», sin distinguir causas; `Resource not found` de proyecto → «el proyecto no es visible para esta clave: no existe, su propietario perdió el acceso o no está en los `project_ids` de la clave» (las tres causas; validación kairos 2026-12-09, A2, `store_auth.py:79-95`); `Operation not permitted` → «el permiso efectivo es la intersección de los scopes de la clave con los permisos actuales de su propietario; falta `<scope>`».
-- [ ] R-ADAPT: `doctor.py` y `commands/doctor.md` no nombran a Kairos ni sus herramientas y no tienen ramas por `type`; las filas y los remedios salen de lo que devuelve `health`; todo dentro del tope de tiempo de `/doctor` y sin red extra.
-- [ ] (validación kairos 2026-12-09, A2) La pérdida de permisos se diagnostica por el error de herramienta (`Operation not permitted` / `Resource not found`), no por HTTP 403/404; un HTTP 403 solo da el remedio de origen (sin `Origin` no hay 403 HTTP de permisos) y un HTTP 404 da «`base_url` incorrecta» (A1).
+- [x] CA-01: sin backend `kairos` declarado, `/doctor`, `knowledge-find.py` y los hooks no abren ninguna conexión (socket espía) y la capacidad sale «desactivada».
+- [x] CA-12 (ramas de `/doctor`): `capture_mode: off` → «la captura del proyecto está apagada; un admin debe activarla en Kairos»; distinto de `off` con `capture_allowed: false` → «a la clave de escritura, o a su usuario en el proyecto, le falta `write`».
+- [x] CA-27: 421, 403 por origen y `Deprecation: true` salen ⚠️ con el remedio de la spec (`MEMORY_ALLOWED_ORIGINS` → `KAIROS_ALLOWED_ORIGINS`, recrear el servicio MCP, proxy que conserve `Host`; o cambiar `base_url`).
+- [x] 401 → remedio único «clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero», sin distinguir causas; `Resource not found` de proyecto → «el proyecto no es visible para esta clave: no existe, su propietario perdió el acceso o no está en los `project_ids` de la clave» (las tres causas; validación kairos 2026-12-09, A2, `store_auth.py:79-95`); `Operation not permitted` → «el permiso efectivo es la intersección de los scopes de la clave con los permisos actuales de su propietario; falta `<scope>`».
+- [x] R-ADAPT: `doctor.py` y `commands/doctor.md` no nombran a Kairos ni sus herramientas y no tienen ramas por `type`; las filas y los remedios salen de lo que devuelve `health`; todo dentro del tope de tiempo de `/doctor` y sin red extra.
+- [x] (validación kairos 2026-12-09, A2) La pérdida de permisos se diagnostica por el error de herramienta (`Operation not permitted` / `Resource not found`), no por HTTP 403/404; un HTTP 403 solo da el remedio de origen (sin `Origin` no hay 403 HTTP de permisos) y un HTTP 404 da «`base_url` incorrecta» (A1).
 
 **Subtareas**
-- [ ] RED: CA-01 con socket espía, CA-12 ramas, CA-27, 401 y 404
-- [ ] GREEN: lista opcional `capacidades` en el bloque genérico (`doctor.py:1977`)
-- [ ] Remedios en `kairos.py`
-- [ ] Documentar el campo opcional en `backends/README.md` y la referencia de `/doctor` (ES y EN)
+- [x] RED: CA-01 con socket espía, CA-12 ramas, CA-27, 401 y 404
+- [x] GREEN: lista opcional `capacidades` en el bloque genérico (`doctor.py:1977`)
+- [x] Remedios en `kairos.py`
+- [x] Documentar el campo opcional en `backends/README.md` y la referencia de `/doctor` (ES y EN)
+- [ ] Integrar el aviso M8 al disponer del estado de antigüedad de T-13.
 
 **Notas**: `doctor.py` es el hotspot n.º 1: el cambio se limita a `_linea_capacidad_backend` y a una función nueva. `capabilities.py` solo se toca si el registro necesita la entrada; si no, se quita de `Archivos` con nota. Decisiones D-01 y D-02. Piezas que describen (E17): `agent-kits/shared/capabilities.py`, `docs/agents/knowledge-curator.md`, `skills/knowledge-services/backends/README.md`.
 
 RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kairos_doctor.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py agent-kits/shared/test_doctor.py::test_ca01_sin_backend_doctor_y_knowledge_find_no_abren_red agent-kits/shared/test_doctor.py::test_doctor_pinta_una_fila_por_capacidad_de_health` → `14 failed, 11 passed in 2.01s` (exit 1). Los 14 fallos son `AssertionError` por la fila desactivada ausente, la agregación de capacidades o las diferencias de veredicto y remedio. HTTP 401, HTTP 404 y la neutralidad del núcleo ya pasan. El socket espía registró cero intentos en CA-01 y las respuestas MCP se simularon en memoria. `usage-meter` (Codex) registró 0,03 h IA y 3 min de reloj · 2026-12-10.
+
+**Evidencia GREEN (2026-12-10)**
+
+- Verificación principal (`test_kairos_doctor.py`, `test_doctor.py`, `test_capabilities.py` y `test_doctor_notes_in_docs.py`) → `280 passed, 1 skipped in 242.51s` (exit 0).
+- `tests/test_hook_network_egress.py` junto a `test_kairos_salud.py`, `test_kairos_config.py`, `test_kairos_lectura.py` y `test_nucleo_sin_backend_concreto.py` → `193 passed, 1 skipped in 112.80s` (exit 0). Tras normalizar los literales del adaptador, la repetición de sus pruebas, neutralidad y notas dio `117 passed, 1 skipped in 32.10s` (exit 0). Se omite la prueba de permisos POSIX en Windows.
+- Contexto, snapshot, linter, conservación de párrafos, tamaño de skills y cifras publicadas → `159 passed, 1 skipped in 78.82s` (exit 0). La prueba de enlaces simbólicos requiere privilegio en Windows.
+- `python scripts/export-interop.py --check` → `84 ficheros al día`. `python scripts/lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` previos. Ambos con exit 0.
+- La lista se lee dentro de la sonda de `_linea_capacidad_backend`. El acumulador de `_linea_capacidad` requiere una línea adicional para aplanar las filas de varios backends. La prueba en memoria con dos backends generó cuatro filas y cero llamadas a `verify()`. El registro declara desactivada la memoria externa cuando faltan backends activos.
+- La referencia ES/EN sustituye la descripción de una fila agregada fija por el contrato de `health.capacidades` y conserva la ruta de comprobación de adaptadores externos. Los espejos de eficiencia recogen los 10.734 caracteres de la referencia.
+- M8 depende de T-13. El manifiesto de la sonda no trae la antigüedad de los registros de la cola y el motor de entrega aún no expone ese estado.
+- `usage-meter` (Codex) registró `win-00207e40fa1c44ab9333c0d4c9559658` con cobertura completa y atribución por sesión. GREEN registró 0,15 h IA y 11 min de reloj.
+- `scope-check.py --base HEAD` abarca los 10 archivos de la pasada. La base histórica `1436aaa` conserva los 33 archivos ajenos y los cuatro criterios modificados en commits anteriores. `ledger-lint.py` dio 0 incoherencias con el aviso de tamaño ya presente.
 
 ---
 
