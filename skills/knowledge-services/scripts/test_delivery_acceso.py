@@ -6,6 +6,7 @@ import shutil
 import stat
 import subprocess
 from hashlib import sha256
+from pathlib import Path
 
 import pytest
 
@@ -289,6 +290,88 @@ def test_fix1_i3_estado_acota_las_marcas_leidas(motor, reloj, tmp_path, monkeypa
 
     assert 0 < leidas <= limite
     assert estado["pendiente_mas_antiguo_s"] == 90_000
+
+
+@pytest.mark.parametrize("caida", [False, True], ids=["consulta", "caida-tras-completar"])
+def test_fix2_i4_estado_encuentra_el_pendiente_mas_antiguo_con_pocas_entradas(
+    motor, outbox, reloj, tmp_path, monkeypatch, caida,
+):
+    falso = ConsumidorFalso()
+    claves = sorted((f"pendiente-{i}" for i in range(42)), key=lambda clave: sha256(clave.encode()).hexdigest())
+    recientes, segunda, primera = claves[:-2], claves[-2], claves[-1]
+
+    def encolar(clave):
+        cuerpo = registro(clave)
+        falso.programar("estado", identidad(cuerpo), PENDIENTE, PENDIENTE, PENDIENTE)
+        return motor.encolar(tmp_path, clave, cuerpo)
+
+    desde_primera = reloj.time()
+    sobre = Path(encolar(primera))
+    _drenar(motor, tmp_path, falso, reloj)
+    reloj.avanzar(1_800)
+    desde_segunda = reloj.time()
+    encolar(segunda)
+    _drenar(motor, tmp_path, falso, reloj)
+    reloj.avanzar(90_200)
+    for clave in recientes:
+        encolar(clave)
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=50, max_segundos=5)
+
+    if caida:
+        # La cola confirmó el sobre antes de que el motor limpiara su marca local.
+        reloj.avanzar(PENDIENTE["plazo"])
+        item = outbox.reclamar(str(tmp_path), clave=sobre.stem)
+        assert item is not None
+        outbox.completar(item, {"status": "completo"})
+
+    recargado = importlib.util.module_from_spec(motor.__spec__)
+    motor.__spec__.loader.exec_module(recargado)
+    scandir, listdir = os.scandir, os.listdir
+    leidas = 0
+
+    class EntradasContadas:
+        def __init__(self, entradas):
+            self.entradas = iter(entradas)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return None
+
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            nonlocal leidas
+            entrada = next(self.entradas)
+            leidas += 1
+            return entrada
+
+    def es_cola(ruta):
+        return isinstance(ruta, (str, os.PathLike)) and Path(ruta).absolute().is_relative_to(tmp_path)
+
+    def contar_scandir(ruta="."):
+        entradas = scandir(ruta)
+        if not es_cola(ruta):
+            return entradas
+        with entradas:
+            return EntradasContadas(sorted(entradas, key=lambda entrada: entrada.name))
+
+    def contar_listdir(ruta="."):
+        nonlocal leidas
+        nombres = listdir(ruta)
+        if es_cola(ruta):
+            leidas += len(nombres)
+        return nombres
+
+    monkeypatch.setattr(os, "scandir", contar_scandir)
+    monkeypatch.setattr(os, "listdir", contar_listdir)
+
+    estado = recargado.estado(tmp_path, reloj)
+
+    edad_esperada = reloj.time() - (desde_segunda if caida else desde_primera)
+    assert (estado["pendiente_mas_antiguo_s"], leidas <= 8) == (edad_esperada, True), (estado, leidas)
 
 
 def test_fix1_m2_un_valor_hexadecimal_no_se_persiste_literal(motor, outbox, reloj, tmp_path):

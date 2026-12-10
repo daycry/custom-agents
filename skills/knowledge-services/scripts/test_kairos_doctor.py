@@ -226,3 +226,42 @@ def test_fix1_i3_health_limita_la_inspeccion_al_tiempo_restante(
 
     assert (WRITE, "document_manifest") in peticiones
     assert len(lecturas) <= 2 and reloj.monotonic() <= 1.0, (len(lecturas), reloj.monotonic())
+
+
+def test_fix2_m6_health_informa_de_la_entrega_si_las_sondas_agotan_el_plazo(
+    sondear, adapter_module, config, reloj, monkeypatch,
+):
+    cola = Path(config["_root"]) / ".claude" / "knowledge-services" / "_sync-outbox" / PROJECT
+    entrega = adapter_module._motor_entrega()
+    cuerpo = registro()
+    entrega.encolar(cola, identidad(cuerpo), cuerpo)
+    falso = ConsumidorFalso()
+    falso.programar("estado", identidad(cuerpo), PENDIENTE)
+    entrega.drenar(cola, falso, {"huella_credencial": "de-prueba", "project_id": PROJECT}, reloj, 1, 5)
+    reloj.avanzar(3 * 86400)
+
+    mcp, _ = adapter_module._recursos_mcp()
+    llamar = mcp.McpClient.call_tool
+
+    def llamada_que_agota_su_plazo(cliente, nombre, argumentos, **kwargs):
+        respuesta = llamar(cliente, nombre, argumentos, **kwargs)
+        if nombre == "document_manifest":
+            reloj.avanzar(max(0, cliente._deadline_at - reloj.monotonic()))
+        return respuesta
+
+    monkeypatch.setitem(config, "timeout_ms", 1000)
+    monkeypatch.setattr(adapter_module, "monotonic", reloj.monotonic)
+    monkeypatch.setattr(mcp, "monotonic", reloj.monotonic)
+    monkeypatch.setattr(entrega.time, "monotonic", reloj.monotonic)
+    monkeypatch.setattr(mcp.McpClient, "call_tool", llamada_que_agota_su_plazo)
+
+    inicio = reloj.monotonic()
+    filas, peticiones = sondear(proyectar=lambda informe: informe["capacidades"])
+
+    assert (WRITE, "document_manifest") in peticiones
+    assert reloj.monotonic() - inicio <= 1.0
+    filas_entrega = [fila for fila in filas if fila["nombre"] == "entrega"]
+    assert len(filas_entrega) == 1, [fila["nombre"] for fila in filas]
+    fila, = filas_entrega
+    assert fila["estado"] != "sano"
+    assert re.search(r"pendiente|sin comprobar|no (?:se (?:pudo )?)?comprob\w*", fila["detalle"], re.I)

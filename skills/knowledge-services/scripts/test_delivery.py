@@ -526,6 +526,55 @@ def test_fix1_i2_cada_drenaje_avanza_con_2000_sobres(motor, tmp_path, reloj, mon
                for registros, llamadas, segundos in avances), avances
 
 
+def test_fix2_m7_drena_la_version_elegible_mas_antigua_con_entrada_sostenida(
+    motor, outbox, tmp_path, reloj, monkeypatch,
+):
+    falso = ConsumidorFalso()
+
+    def encolar(cuerpo):
+        ruta = motor.encolar(tmp_path, identidad(cuerpo), cuerpo)
+        os.utime(ruta, (reloj.time(), reloj.time()))
+        reloj.avanzar(1)
+
+    def drenar():
+        return motor.drenar(tmp_path, falso, CFG, reloj, max_registros=1,
+                            max_segundos=5, max_llamadas=2)
+
+    primera, antigua = registro("antigua"), registro("antigua", orden=2)
+    encolar(primera)
+    drenar()
+    assert falso.confirmaciones == [identidad(primera)]
+
+    encolar(antigua)
+    bloqueada, anterior = registro("bloqueada", orden=2), registro("bloqueada")
+    encolar(bloqueada)
+    encolar(anterior)
+    falso.programar("estado", identidad(anterior), {"status": "pendiente", "plazo": 3600})
+
+    reclamar = outbox.reclamar
+    reclamados = []
+
+    def observar_reclamo(*args, **kwargs):
+        item = reclamar(*args, **kwargs)
+        if item is not None:
+            reclamados.append(identidad(item["payload"]))
+        return item
+
+    monkeypatch.setattr(outbox, "reclamar", observar_reclamo)
+    limite_drenajes = 4
+    for vuelta in range(limite_drenajes):
+        # Cada lote supera las 32 lecturas nuevas del índice con max_registros=1.
+        for i in range(33):
+            encolar(registro(f"nueva-{vuelta}-{i}"))
+        drenar()
+
+    assert identidad(bloqueada) not in reclamados, reclamados
+    assert identidad(antigua) in falso.confirmaciones, (
+        f"La v2 elegible más antigua sigue pendiente tras {limite_drenajes} drenajes",
+        falso.confirmaciones,
+    )
+
+
 def test_fix1_m1_sanea_y_acota_la_causa_guardada(motor, outbox, tmp_path, reloj):
     cuerpo = registro()
     sembrar(outbox, tmp_path, cuerpo, reloj)

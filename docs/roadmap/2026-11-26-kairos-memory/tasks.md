@@ -910,6 +910,8 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_deli
 - `python -m pytest -q skills/knowledge-services/scripts/test_delivery.py` → `37 passed in 31.14s` (exit 0). `python -m pytest -q agent-kits/shared/test_outbox.py tests/test_outbox_red_line_and_published_figures.py skills/knowledge-services/scripts/test_knowledge_sync_replay.py` → `75 passed, 2 skipped in 19.77s` (exit 0).
 - `usage-meter` midió el GREEN conjunto de T-12 y T-13 en **0,19 h IA y 14 min de reloj**, con cobertura completa y atribución por sesión (`win-0949a770958946af86800d9300b0f517`).
 
+RED: `skills/knowledge-services/scripts/test_delivery.py::test_fix2_m7_drena_la_version_elegible_mas_antigua_con_entrada_sostenida` falló con AssertionError (fix2, m7). Tras 4 drenajes con 33 altas por drenaje, la v2 elegible seguía pendiente aunque se confirmaron 3 v1 más nuevas. La v2 bloqueada por una v1 pendiente no se reclamó (control M1). Lote RED conjunto: 4 failed, 74 deselected in 8.01s (exit 1). usage-meter (Codex) midió la pasada conjunta T-12/T-13 en 0,06 h IA y 4 min de reloj · 2026-12-10.
+
 ### T-13 — Contexto de acceso, credencial rechazada y configuración retenida
 
 - **Descripción**: el motor guarda el contexto de acceso por (huella de la clave, `project_id`) con invalidación (M5) y retiene sin dead-letter los registros de `configuracion` (M7). Un 401 marca la huella como rechazada en el estado del motor: ninguna ejecución posterior con la misma huella hace peticiones de escritura y el informe da el remedio; al cambiar el fichero de clave (huella nueva) se reanuda. Avisos por antigüedad de `pendiente` (M8) para `--status` y `/doctor`.
@@ -960,6 +962,8 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_deli
 - La repetición conjunta de `test_delivery.py`, `test_delivery_acceso.py` y `test_kairos_doctor.py` sobre el código final dio `74 passed in 67.83s` (exit 0).
 - `test_kairos_salud.py`, `agent-kits/shared/test_doctor.py`, `test_nucleo_sin_backend_concreto.py`, `test_backends_init.py` y `tests/test_hook_network_egress.py` → `421 passed, 1 skipped in 376.82s` (exit 0).
 - Las pruebas de conservación de prosa y de tamaño dieron `93 passed in 52.87s`. `lint_plugin.py` dio 0 errores y los 16 avisos previos. `export-interop.py --check` confirmó 84 ficheros al día y `evals/check.py` dio 228 casos sin errores. `scope-check.py --base HEAD` salió con 0 archivos fuera de alcance. Con base `1436aaa` conserva los 33 ficheros y cuatro criterios modificados en commits previos.
+
+RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_estado_encuentra_el_pendiente_mas_antiguo_con_pocas_entradas y skills/knowledge-services/scripts/test_kairos_doctor.py::test_fix2_m6_health_informa_de_la_entrega_si_las_sondas_agotan_el_plazo` falló con 3 AssertionError (fix2, I4 y m6). I4 recorrió 43 entradas con un tope de prueba de 8 tanto al consultar tras recargar como tras simular una caída entre completar y limpiar la marca. m6 devolvió 0 filas de entrega al agotarse el plazo de 1 s (se esperaba 1). Lote RED conjunto: 4 failed, 74 deselected in 8.01s (exit 1). Medición conjunta con T-12 · 2026-12-10.
 
 ---
 
