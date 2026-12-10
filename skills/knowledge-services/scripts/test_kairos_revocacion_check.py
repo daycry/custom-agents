@@ -533,6 +533,70 @@ def test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada(projection
     assert warm_status == 0 and warm["estado"] == "ok", f"Segunda pasada ({elapsed:.2f} s): {warm}"
 
 
+def test_fix3_fase6_check_relee_solo_el_aprobado_modificado(
+        adapter, projection, sync, capsys, monkeypatch, reloj_documental):
+    server, cfg, model = projection
+    root = poblar_proyeccion(cfg, model, 1000)
+    options = sync_args(root, "--check", "--json")
+    prefix = "docs/knowledge/approved/"
+    edited = f"{prefix}gotchas/{LOCAL_ID}.md"
+    reads = []
+    reader = adapter._motor_entrega()._cargar_compartido("local-read")
+    read_text = reader.read_text
+
+    def count_approved(root, relative, **options):
+        if relative.startswith(prefix):
+            reads.append(relative)
+        return read_text(root, relative, **options)
+
+    monkeypatch.setattr(reader, "read_text", count_approved)
+    now, _ = reloj_documental
+    load = sync.__globals__["_cargar_por_ruta"]
+
+    def load_with_clock(path, name):
+        module = load(path, name)
+        if name == "ks_backends_init":
+            load_adapter = module.cargar_adaptador
+
+            def load_fresh_adapter(*args, **kwargs):
+                fresh = load_adapter(*args, **kwargs)
+                monkeypatch.setattr(fresh, "monotonic", now)
+                mcp, _ = fresh._recursos_mcp()
+                monkeypatch.setattr(mcp, "monotonic", now)
+                return fresh
+
+            module.cargar_adaptador = load_fresh_adapter
+        return module
+
+    monkeypatch.setitem(sync.__globals__, "_cargar_por_ruta", load_with_clock)
+
+    def check():
+        reads.clear()
+        sync(options)
+        output = capsys.readouterr()
+        assert output.out, output.err
+        return json.loads(output.out)["verify"]
+
+    cold = check()
+    assert cold["estado"] == "ok", cold
+    assert len(set(reads)) == 1000, "La instrumentación debe observar el índice completo en frío"
+    warm = check()
+    assert warm["estado"] == "ok", warm
+    warm_reads = len(reads)
+
+    approved = root / edited
+    stamp = approved.stat()
+    approved.write_bytes(approved.read_bytes() + b"\nContenido editado.\n")
+    os.utime(approved, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 2_000_000_000))
+    changed = check()
+    assert changed["estado"] == "desfase", changed
+    assert any(drift["id"] == LOCAL_ID for drift in changed["desfase"]), changed
+    assert_no_writes(tool_calls(server))
+    assert (warm_reads, len(reads), reads.count(edited)) == (0, 1, 1), (
+        "Lecturas en caliente, tras editar y de la ruta editada, respectivamente"
+    )
+
+
 @pytest.mark.parametrize("cambio", ["ruta", "mtime", "tamano", "aprobado"])
 def test_fix2_fase6_check_invalida_la_cache_documental(projection, sync, capsys, cambio):
     _, cfg, model = projection
@@ -561,6 +625,33 @@ def test_fix2_fase6_check_invalida_la_cache_documental(projection, sync, capsys,
     assert sync(options) != 0
     report = json.loads(capsys.readouterr().out)["verify"]
     assert report["estado"] == "desfase", report
+    assert any(drift["id"] == LOCAL_ID for drift in report["desfase"]), report
+
+
+def test_fix3_fase6_check_detecta_un_recibo_reescrito_con_mismo_tamano_y_mtime(projection, sync, capsys):
+    server, cfg, model = projection
+    root = poblar_proyeccion(cfg, model, 1)
+    options = sync_args(root, "--check", "--json")
+    for _ in range(2):
+        assert sync(options) == 0, capsys.readouterr()
+        capsys.readouterr()
+
+    receipt, = (root / "docs/knowledge/candidates/.curation/receipts").glob("*.json")
+    stamp = receipt.stat()
+    raw = receipt.read_bytes()
+    digest = json.loads(raw)["target_sha256"].encode("ascii")
+    receipt.write_bytes(raw.replace(digest, b"0" * len(digest), 1))
+    os.utime(receipt, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    current = receipt.stat()
+    assert receipt.read_bytes() != raw
+    assert (current.st_size, current.st_mtime_ns) == (stamp.st_size, stamp.st_mtime_ns)
+
+    status = sync(options)
+    output = capsys.readouterr()
+    assert output.out, output.err
+    report = json.loads(output.out)["verify"]
+    assert_no_writes(tool_calls(server))
+    assert status != 0 and report["estado"] == "desfase", report
     assert any(drift["id"] == LOCAL_ID for drift in report["desfase"]), report
 
 
@@ -611,6 +702,42 @@ def test_fix2_fase6_revoca_sin_marca_solo_la_identidad_adoptada(projection, sync
     assert writes == [{"name": "revoke_document", "arguments": {
         "project_id": PROJECT, "document_id": adopted_id, "version": 4,
     }}]
+
+
+def test_fix3_fase6_apply_drena_la_retirada_ordinaria_aunque_falle_la_adopcion(adapter, projection, sync, capsys):
+    server, cfg, model = projection
+    root = configure_sync(cfg)
+    assert sync(sync_args(root, "--json")) == 0, capsys.readouterr()
+    capsys.readouterr()
+    assert not model.items[DOCUMENT_ID]["deleted"]
+    relative = f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md"
+    (root / relative).unlink()
+
+    historical = manifest_item("historica", version=3)
+    adopted_id = historical["document_id"]
+    model.seed(historical)
+    cfg = {**cfg, "revocar_sin_atribucion": [adopted_id]}
+
+    def status_after_manifest(tool, args):
+        if args["document_id"] == adopted_id:
+            model.seed({**historical, "version": historical["version"] + 1})
+        return model.status(tool, args)
+
+    server.reads["document_status"] = status_after_manifest
+    ops = adapter.plan([], cfg)
+    assert {op["document_id"]: op["ruta"] for op in ops} == {DOCUMENT_ID: relative, adopted_id: None}
+    start = len(calls(server))
+    report = adapter.apply(ops, cfg)
+    diagnostic = json.dumps(report, ensure_ascii=False) + capsys.readouterr().err
+
+    assert adopted_id in diagnostic and "cambió desde el manifiesto" in diagnostic, diagnostic
+    assert LOCAL_ID in report["aplicados"], report
+    writes = [call for call in tool_calls(server, start) if call["name"] in DOCUMENT_WRITES]
+    assert [(call["name"], call["arguments"]["document_id"]) for call in writes] == [
+        ("revoke_document", DOCUMENT_ID)
+    ]
+    assert model.items[DOCUMENT_ID]["deleted"]
+    assert not model.items[adopted_id]["deleted"]
 
 
 def test_fix1_fase6_rebuild_publica_solo_lo_ausente_o_distinto(projection, sync, capsys):

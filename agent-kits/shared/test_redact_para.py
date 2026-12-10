@@ -262,6 +262,7 @@ _ADVERSARIAS = {
     "yaml-bloques": lambda n: "password: >-\n  valor ficticio\n  segunda línea\ncampo: visible\n" * (n // 40),
     "yaml-bloque-largo": lambda n: "password: |2+\n" + "  valor ficticio\n\n" * (n // 16),
     "yaml-prefijo-compuesto": lambda n: "> " * n + "- - password: |\n" + "> " * n + "      valor ficticio\n",
+    "yaml-fix3-prefijo-largo": lambda n: "> " * n + "* password: |\n    valor ficticio\n",
 }
 
 
@@ -281,7 +282,8 @@ def test_coste_lineal_en_entradas_adversarias(nombre):
 
     # Acotar el caso cuadrático para que el RED tarde segundos.
     tamanos_acotados = {"jwt-prefijos-repetidos": 2_000, "yaml-bloques": 1_000,
-                        "yaml-bloque-largo": 1_000, "yaml-prefijo-compuesto": 1_000}
+                        "yaml-bloque-largo": 1_000, "yaml-prefijo-compuesto": 1_000,
+                        "yaml-fix3-prefijo-largo": 1_000}
     n = tamanos_acotados.get(nombre, 20_000)
     entrada_corta, entrada_larga = generar(n), generar(4 * n)
     # El reloj de CPU evita las pausas de planificación. En Windows puede
@@ -350,6 +352,68 @@ def test_fix2_fase6_redacta_bloques_yaml_con_prefijo_generico(cabecera, prefijo,
     assert MARCA in salida and salida.endswith(resto), salida
     assert not oraculo_detecta(salida), salida
     assert redact.redactar_para(salida, MARCA) == salida
+
+
+@pytest.mark.parametrize("plantilla", [
+    pytest.param(">>password: |\n>>  %s\n", id="cita-doble-pegada"),
+    pytest.param(">password: |\n>  %s\n", id="cita-pegada"),
+    pytest.param("> > password: |\n> >   %s\n", id="cita-doble-separada"),
+    pytest.param(">> password: |\n>>   %s\n", id="cita-doble"),
+    pytest.param("> password: |\n    %s\n", id="cita-perezosa"),
+    pytest.param("1. password: |\n     %s\n", id="lista-numerada"),
+    pytest.param("* password: |\n    %s\n", id="lista-asterisco"),
+    pytest.param("+ password: |\n    %s\n", id="lista-mas"),
+    pytest.param("# password: |\n#   %s\n", id="comentario-almohadilla"),
+    pytest.param("// password: |\n//   %s\n", id="comentario-barras"),
+    pytest.param("- &a password: |\n    %s\n", id="clave-con-ancla"),
+    pytest.param("!!str password: |\n  %s\n", id="clave-con-etiqueta"),
+    pytest.param("x: {a: 1}\npassword: |\n  %s\n", id="tras-mapa"),
+    pytest.param("-\tpassword: |\n\t  %s\n", id="lista-tabulada"),
+    pytest.param("? password : |\n  %s\n", id="clave-explicita-en-linea"),
+    pytest.param("? - password\n: |\n  %s\n", id="clave-explicita-con-guion"),
+    pytest.param("  ? password\n  : |\n    %s\n", id="clave-explicita-sangrada"),
+    pytest.param("? password\n   : |\n     %s\n", id="continuacion-otra-sangria"),
+    pytest.param("- ? password\n  : |\n    %s\n", id="clave-explicita-en-lista"),
+    pytest.param("? password\n- : |\n  %s\n", id="continuacion-con-guion"),
+    pytest.param("> ? password\n> : |\n>   %s\n", id="continuacion-en-cita"),
+    pytest.param("> ? password\n: |\n  %s\n", id="continuacion-sin-cita"),
+    pytest.param("? password\n\n: |\n  %s\n", id="clave-explicita-linea-en-blanco"),
+    pytest.param("? password\n# c\n: |\n  %s\n", id="clave-explicita-con-comentario"),
+    pytest.param("- > - password: |\n        %s\n", id="lista-cita-lista"),
+    pytest.param(">\tpassword: |\n>\t  %s\n", id="cita-tabulada"),
+    pytest.param("> - password: |\n>       %s\n>     x\n", id="cita-lista-sangrada"),
+    pytest.param("> > password: |\n>    %s\n", id="cuerpo-con-menos-citas"),
+    pytest.param("> password: |\n>   a\n> b\n>   %s\n", id="cita-con-sangria-intermedia"),
+    pytest.param("password: >\n  %s\n", id="bloque-plegado"),
+    pytest.param("| password: |\n|   %s\n", id="tabla-con-barras"),
+    pytest.param("password: |\r  %s\r", id="retorno-de-carro"),
+    pytest.param("-   ? password\n    : |\n      %s\n", id="lista-clave-explicita-sangrada"),
+])
+def test_fix3_fase6_redacta_las_variantes_de_bloque_yaml(plantilla):
+    secreto = "Zx8K2pQ9vL3mN7rT5wY1aB"
+    salida = redact.redactar_para(plantilla % secreto, MARCA)
+
+    assert (secreto in salida, oraculo_detecta(salida)) == (False, False), salida
+
+
+def test_fix3_fase6_redacta_bloques_yaml_con_prefijos_generados():
+    azar = random.Random(20261210)
+    secreto = "Zx8K2pQ9vL3mN7rT5wY1aB"
+    fallos = []
+    for _ in range(120):
+        sangria = " " * azar.randrange(5)
+        fragmentos = (">", ">> ", "- ", "? ", "* ", "+ ", "!!str ", "# ", "// ",
+                      f"{azar.randrange(1, 100)}. ", f"&a{azar.randrange(100)} ")
+        prefijo = "".join(azar.choices(fragmentos, k=azar.randrange(2, 8)))
+        clave = azar.choice(("password", "api_key", "access_token"))
+        indicador = azar.choice(("|", ">", "|-", ">+", "|2-"))
+        publico = f"{sangria}host: visible\n"
+        texto = f"{sangria}{prefijo}{clave}: {indicador}\n{sangria}    {secreto}\n{publico}"
+        salida = redact.redactar_para(texto, MARCA)
+        if secreto in salida or oraculo_detecta(salida) or not salida.endswith(publico):
+            fallos.append((prefijo, clave, indicador, salida))
+
+    assert not fallos, f"{len(fallos)} de 120 bloques fallaron: {fallos[:5]}"
 
 
 # ---- T-02: estructuras y «redactar → serializar una vez → hashear» ------------------------------

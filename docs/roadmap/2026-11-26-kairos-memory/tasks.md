@@ -1114,6 +1114,9 @@ RED: `agent-kits/shared/test_redact_para.py::test_fix2_fase6_redacta_bloques_yam
 - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_documento.py` → `21 passed in 10.31s` (exit 0).
 - `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → `71 passed in 15.65s` (exit 0).
 
+
+RED: `agent-kits/shared/test_redact_para.py (fix3_fase6 + yaml-fix3-prefijo-largo)` falló con fix3, G5: 23 AssertionError (exit 1). Pytest: 23 failed, 12 passed, 603 deselected in 3.42s. El secreto ficticio sigue visible en 21 de 33 variantes, en 120 de 120 bloques generados y en la prueba de coste con prefijo largo · 2026-12-10.
+
 ### T-15 — Envío y estado remoto documental: tabla de `document_status`, M2, M3 y entrega incierta
 
 - **Descripción**: `enviar` y `estado_remoto` documentales de `kairos.py` para el motor, con la clave de escritura en ambos. `estado_remoto` aplica la tabla completa de `document_status` del diseño (versión igual, anterior, con hueco, mayor; mismo u otro `source_sha256`; jobs; `deleted`; `Resource not found` con y sin acceso probado). Tras una escritura, `Memory service temporarily unavailable`, 502/504, timeout y conexión cortada son `incierto` (M3); `busy` y `took too long` son transitorios puros.
@@ -1261,6 +1264,9 @@ RED: `tests/test_kairos_it_harness.py::test_fix2_fase6_lectura_informa_el_motivo
 - `agent-kits/shared/test_local_read.py`, `test_local_read_stability.py` y `test_knowledge_index_canonico.py` → `143 passed, 6 skipped in 7.71s` (exit 0).
 - `export-interop --check` verificó 84 archivos. `lint_plugin` dio 0 errores y 16 avisos previos. `evals/check` dio 228 casos y 0 errores. `scope-check --base HEAD` dio 0 archivos fuera de alcance. La base histórica `1436aaa` sigue marcando 36 archivos y 5 criterios de cambios previos. `git diff` verificó los tres ficheros protegidos y las secciones de revisión se cotejaron con HEAD.
 - `usage-meter` (Codex) dejó T-14 y T-16 en `en-revision`. Las dos ventanas se solapan y se contabilizan una sola vez. La medición conjunta fue de 0,40 h IA, 43 min de reloj, 198.919 tokens de entrada, 88.359 de salida y 51.524.224 de lectura de caché, con cobertura completa y atribución por sesión.
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix3_fase6` falló con fix3, G6/m1/m2: 3 AssertionError (exit 1). Pytest: 3 failed, 31 deselected in 30.67s. G6 leyó 1000 aprobados en caliente y 1000 tras editar uno, frente a los 0 y 1 esperados. m1 devolvió ok tras reescribir el recibo con tamaño y mtime idénticos. m2 abortó apply con aplicados vacío al cambiar el documento adoptado entre el manifiesto y document_status. `usage-meter` registró 0,10 h IA y 5 min de reloj en la ventana RED conjunta de T-14 y T-16 · 2026-12-10.
 
 ## Fase 7 — Envío episódico (journal e hitos)
 
