@@ -800,19 +800,13 @@ def _pasada_para(texto, marcador, anidamiento):
     """Una pasada: vista JSON (si el texto entero lo es) y reglas del texto crudo. Devuelve el texto y si
     era JSON."""
     texto = _privados_para(texto, marcador)
-    era_json = False
-    if _PARECE_JSON_RE.match(texto):
-        try:
-            decodificado = json.loads(texto)
-        except (ValueError, RecursionError):
-            pass
-        else:
-            era_json = True
-            recorrido = _Recorrido(marcador)
-            limpio = _visitar(decodificado, recorrido, 0, anidamiento + 1)
-            if recorrido.cambiado:  # como el servidor: reserializa solo si algo cambió
-                texto = json.dumps(limpio, ensure_ascii=False, separators=(",", ":"))
-    return _crudo_para(texto, marcador), era_json
+    decodificado = _decodificar_json(texto)
+    if decodificado is not None:
+        recorrido = _Recorrido(marcador)
+        limpio = _visitar(decodificado, recorrido, 0, anidamiento + 1)
+        if recorrido.cambiado:  # como el servidor: reserializa solo si algo cambió
+            texto = json.dumps(limpio, ensure_ascii=False, separators=(",", ":"))
+    return _crudo_para(texto, marcador), decodificado is not None
 
 
 def redactar_para(texto, marcador):
@@ -824,18 +818,70 @@ def redactar_para(texto, marcador):
     cadenas de alta entropía junto a una palabra de secreto. Un texto que es JSON entero se redacta
     como estructura y, si cambia, se devuelve compacto. Determinista e idempotente. Lanza
     `RedaccionInvalida` (subclase de `ValueError`) si una asignación tiene la comilla sin cerrar, un
-    bloque `<private>`/PEM está incompleto o el JSON anidado pasa los topes: nunca devuelve texto parcial."""
+    bloque `<private>`/PEM está incompleto o el JSON anidado pasa los topes de tamaño, profundidad
+    o reescaneo: nunca devuelve texto parcial."""
     _validar_marcador(marcador)
-    return _texto_para(str(texto), marcador, 0)
+    limpio = _texto_para(str(texto), marcador, 0)
+    _validar_reescaneo(limpio)
+    return limpio
 
 
 # ---- redactar_estructura_para y preparar_envio (kairos-memory T-02) — FUERA del bloque replicado ------
-# Topes del servidor (privacy.py:96 y 112): 10.000 nodos, profundidad 16 y 8 niveles de JSON dentro de
-# cadenas. Pasarlos lanza `RedaccionInvalida`: el servidor rechazaría lo mismo con 422.
+# Topes del servidor: 10.000 nodos, profundidad 16, 8 niveles de JSON dentro de cadenas y
+# un presupuesto compartido de reescaneo de 4 veces la longitud de los valores de texto.
 _ESTRUCTURA_NODOS_MAX = 10000
 _ESTRUCTURA_PROFUNDIDAD_MAX = 16
 _JSON_ANIDAMIENTO_MAX = 8
+_FACTOR_REESCANEO = 4
 _PARECE_JSON_RE = re.compile(r"\s*[{\[\"]")
+
+
+def _decodificar_json(texto):
+    """Devuelve un objeto, lista o cadena si el texto entero es JSON de ese tipo."""
+    if _PARECE_JSON_RE.match(texto):
+        try:
+            return json.loads(texto)
+        except (ValueError, RecursionError):
+            pass
+    return None
+
+
+def _comprobar_limites(nodos, profundidad):
+    if nodos > _ESTRUCTURA_NODOS_MAX or profundidad > _ESTRUCTURA_PROFUNDIDAD_MAX:
+        raise RedaccionInvalida("estructura_excede", "estructura con más nodos o profundidad que el tope")
+
+
+def _valores_de_texto(valor):
+    pendientes = [(valor, 0)]
+    nodos = 0
+    while pendientes:
+        actual, profundidad = pendientes.pop()
+        nodos += 1
+        _comprobar_limites(nodos, profundidad)
+        if isinstance(actual, str):
+            yield actual
+        elif isinstance(actual, dict):
+            pendientes.extend((hijo, profundidad + 1) for hijo in actual.values())
+        elif isinstance(actual, (list, tuple)):
+            pendientes.extend((hijo, profundidad + 1) for hijo in actual)
+
+
+def _validar_reescaneo(valor):
+    """Mide el JSON que se enviaría, ya que la redacción cambia tanto el presupuesto como su consumo."""
+    textos = list(_valores_de_texto(valor))
+    restante = _FACTOR_REESCANEO * sum(map(len, textos))
+    pendientes = [(texto, 0) for texto in textos]
+    while pendientes:
+        texto, anidamiento = pendientes.pop()
+        if anidamiento:
+            if anidamiento > _JSON_ANIDAMIENTO_MAX:
+                raise RedaccionInvalida("estructura_excede", "texto JSON anidado más allá del tope")
+            restante -= len(texto)
+            if restante < 0:
+                raise RedaccionInvalida("estructura_excede", "el texto JSON supera el presupuesto de reescaneo")
+        decodificado = _decodificar_json(texto)
+        if decodificado is not None:
+            pendientes.extend((hijo, anidamiento + 1) for hijo in _valores_de_texto(decodificado))
 
 
 class _Recorrido:
@@ -879,8 +925,7 @@ def _visitar(valor, recorrido, profundidad, anidamiento):
     (privacy.py:115-129): ahí `None` bajo un nombre de secreto se tapa (`"password":null` es un valor
     para `_assignments`) y el marcador no queda pegado a un carácter que se escapa."""
     recorrido.nodos += 1
-    if recorrido.nodos > _ESTRUCTURA_NODOS_MAX or profundidad > _ESTRUCTURA_PROFUNDIDAD_MAX:
-        raise RedaccionInvalida("estructura_excede", "estructura con más nodos o profundidad que el tope")
+    _comprobar_limites(recorrido.nodos, profundidad)
     if isinstance(valor, str):
         limpio = _texto_para(valor, recorrido.marcador, anidamiento)
         if anidamiento:
@@ -914,9 +959,11 @@ def redactar_estructura_para(obj, marcador):
     """Copia redactada de `obj` (dicts, listas y tuplas → listas; escalares tal cual) para un servidor
     que acepta `marcador` como valor seguro. Cubre también `payload.structured`, que el servidor no
     redacta. No muta la entrada y es determinista. Lanza `RedaccionInvalida` si pasa los topes de
-    nodos o profundidad o si un texto no se puede redactar sin riesgo."""
+    nodos, profundidad o reescaneo o si un texto no se puede redactar sin riesgo."""
     _validar_marcador(marcador)
-    return _visitar(obj, _Recorrido(marcador), 0, 0)
+    limpio = _visitar(obj, _Recorrido(marcador), 0, 0)
+    _validar_reescaneo(limpio)
+    return limpio
 
 
 def preparar_envio(obj, marcador):

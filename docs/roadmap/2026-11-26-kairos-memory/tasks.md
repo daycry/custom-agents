@@ -468,9 +468,9 @@ RED: `agent-kits/shared/test_mcp_client_errores.py::test_fix1_acota_el_trabajo_d
 
 - **Descripción**: la sesión kairos (m-040, 2026-12-09) indica que `ad7e33f`, el commit al que T-01 fijó el oráculo, está a mitad de la reapertura de su T-37. No trae la regla JWT lineal (d50baf8) ni las anclas de `_SAFE_VALUE`. El oráculo vigente es `server/memory_platform/privacy.py` en **83a2374** o posterior. Esta tarea vuelve a vendorizar esa versión en `agent-kits/shared/fixtures/privacy-oracle-copy.py`, con su commit y los dos sha256 (LF y bytes de origen) en la ficha, y repasa con ella el fuzz de superconjunto, la idempotencia y la deriva. Es lo primero de la Fase 3, porque la Fase 6 es la primera que publica.
 - **Changelog**: La copia del comprobador de privacidad del servidor se actualiza a su versión vigente, y la redacción local sigue cubriendo todo lo que él detecta.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: backend
-- **Tiempo IA (ejec.)**: est. 0,5h · real —
+- **Tiempo IA (ejec.)**: est. 0,5h · real 0,10h (medición parcial de RED)
 - **Dependencias**: T-01, T-02 (completadas)
 - **Archivos**: `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/redact.py` (solo si el oráculo nuevo detecta algo que hoy no se tapa)
 - **Verificación**:
@@ -478,9 +478,9 @@ RED: `agent-kits/shared/test_mcp_client_errores.py::test_fix1_acota_el_trabajo_d
   - `KAIROS_REPO_DIR=<repo knowledge-graphs en 83a2374 o posterior> python tests/integration/privacy-oracle-drift.py` → `OK`
 
 **Criterios de aceptación**
-- [ ] El oráculo vendorizado es byte a byte (normalizado a LF) el `privacy.py` de 83a2374, con su commit y los dos sha256 en la ficha.
-- [ ] El fuzz de superconjunto con semilla fija da 0 detecciones del oráculo nuevo sobre la salida de `redactar_para` / `redactar_estructura_para` / `preparar_envio`, y la redacción sigue siendo idempotente.
-- [ ] Si el oráculo nuevo detecta algo que hoy se escapa, se corrige en `redact.py` con RED → GREEN y coste lineal.
+- [x] El oráculo vendorizado es byte a byte (normalizado a LF) el `privacy.py` de 83a2374, con su commit y los dos sha256 en la ficha.
+- [x] El fuzz de superconjunto con semilla fija da 0 detecciones del oráculo nuevo sobre la salida de `redactar_para` / `redactar_estructura_para` / `preparar_envio`, y la redacción sigue siendo idempotente.
+- [x] Si el oráculo nuevo detecta algo que hoy se escapa, se corrige en `redact.py` con RED → GREEN y coste lineal.
 
 
 RED: `agent-kits/shared/test_redact_para.py::test_oraculo_presupuesto_de_reescaneo_del_json_anidado` falló con 3 failed in 0.85s (exit 1). AssertionError en redactar_para, redactar_estructura_para y preparar_envio. Las tres devuelven JSON anidado que el oráculo rechaza con invalid_capture_text al superar el presupuesto de reescaneo. · 2026-12-10.
@@ -491,6 +491,16 @@ RED: `agent-kits/shared/test_redact_para.py::test_oraculo_presupuesto_de_reescan
 - La sonda dirigida de JSON serializado en cinco capas falla por aserción en las tres APIs. El oráculo responde `invalid_capture_text` con `Serialized privacy input exceeds its scan budget` para el texto que el cliente devuelve. El oráculo anterior acepta ese mismo caso.
 - La ficha y las tres pruebas de deriva dieron `4 passed in 1.71s` (exit 0). Los dos SHA-256 se verificaron contra `git show 83a2374:server/memory_platform/privacy.py`. `privacy-oracle-drift.py` dio `OK` sobre una copia temporal de ese blob (exit 0).
 - `usage-meter start --runtime codex` guardó el marcador de T-26 con `ficheros: 0`. La ventana sigue abierta y la pasada RED queda sin medición validada.
+
+**Evidencia de la pasada GREEN (2026-12-10)**
+
+- Rechazo local (*fail-closed*). El servidor devuelve 422 por exceso de reescaneo incluso para JSON sin secretos. Las tres API comprueban el presupuesto sobre la salida redactada, porque las sustituciones pueden cambiar tanto el tamaño del texto como el coste de sus capas. Si se supera el tope, `RedaccionInvalida` con código `estructura_excede` aborta antes de serializar el cuerpo y calcular su hash. Se conserva el contenido de las salidas admitidas y se evita recortar texto válido para forzar su envío.
+- El presupuesto es cuatro veces el total de caracteres de los valores de texto de la salida. Se comparte entre ellos y se descuentan únicamente las cadenas que aparecen al decodificar JSON. Los topes de nodos, profundidad y anidamiento mantienen lineal la validación. La sonda adicional confirmó el límite exacto compartido, el rechazo al faltar un carácter y la exclusión de las claves. También comprobó que la redacción puede liberar consumo o reducir el presupuesto disponible.
+- La regresión de las tres API dio `3 passed, 578 deselected in 0.89s` (exit 0). Los fuzz con semillas 7 y 11 dieron 0 detecciones y conservaron la idempotencia de las salidas, el cuerpo y su hash.
+- Verificación de T-26 y suite `agent-kits/shared/test_redact*.py` sobre `test_redact.py`, `test_redact_para.py`, `tests/test_copias_declaradas.py` y `tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py`. `python -m pytest -q -n 2 -m "not serie"` dio `1404 passed in 105.36s (0:01:45)`. `python -m pytest -q -m serie` dio `34 passed, 1404 deselected in 114.30s (0:01:54)`. Ambos lotes salieron con código 0.
+- `python tests/integration/privacy-oracle-drift.py` con `KAIROS_REPO_DIR` en el checkout local de knowledge-graphs, descendiente de 83a2374, dio `privacy-oracle-drift: OK la copia vendorizada (commit 83a2374eea47) coincide: sha256 502f0c3d79c204525b6d86f4dd49ff46042c28647db9d5d35d59184ce14c778b` (exit 0). Se verificaron ambos SHA-256 contra el blob de 83a2374 y la igualdad de la copia normalizada a LF.
+- `usage-meter close --runtime codex` persistió el cierre (exit 0) y pasó T-26 a `en-revision`. Registró 0,10 h IA de la sesión que abrió RED y 17 min de reloj, con cobertura parcial por el relevo de sesión. GREEN queda sin medición de tokens.
+- `ledger-lint.py` dio 0 incoherencias con el aviso de tamaño del ledger. `lint_plugin.py` dio 0 errores y los 16 avisos previos. `scope-check.py --base 1436aaa` clasificó ambos cambios de GREEN en alcance y salió con código 1 por 33 archivos ya presentes en el diff de la rama y cuatro criterios modificados en T-04, T-07, T-11 y T-12 antes de esta pasada.
 
 ### T-06 — Adaptador `kairos`: contrato completo, tabla de errores y salud por capacidad
 
