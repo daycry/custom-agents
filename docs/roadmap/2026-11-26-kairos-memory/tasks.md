@@ -990,7 +990,7 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 ## Fase 6 — Publicación documental
 
-**Estado**: borrador · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
+**Estado**: en-progreso · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
 
 ### T-27 — Mantenimiento: oráculo de privacidad al día con el T-42 cerrado de Kairos
 
@@ -1014,36 +1014,51 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 - **Descripción**: `plan`/`apply` de `kairos.py` construyen cada documento de `approved/` enrutado: `content` redactado (T-02) antes del hash, `source.sha256`, `document_id` = UUIDv5(`project_id`, ID local, generación), `source.uri` = `custom-agents:<project_id>/<id_local>#g<n>`, `title`, `tags` como lista, versión secuencial y `validation` con la evidencia del recibo del curator (`curator:operation:<operation_id>` + `fuentes` + nivel). Sin recibo válido, la entrada se queda en local con aviso y remedio. Tope de 262.144 bytes antes de encolar.
 - **Changelog**: Solo se publica lo aprobado por el curator, con su evidencia y una identidad estable que se puede reconstruir.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,6h · real —
-- **Tiempo IA (ejec.)**: est. 4,2h · real —
+- **Tiempo IA (ejec.)**: est. 4,2h · real 0,21h
 - **Supervisión**: est. 1,05h (≈25 % IA) · real —
 - **Previsión IA**: 2,77M in / 241k out tok · 24 €
 - **Dependencias**: T-02, T-12
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_documento.py`
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_documento.py`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/fixtures/oraculo_privacidad.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_documento.py` → verde
   - `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → verde
 
 **Criterios de aceptación**
-- [ ] CA-05: con 3 entradas en `approved/` (una sin routing) y 2 candidatas, llegan exactamente 2 `publish_document` y ninguna candidata.
-- [ ] CA-06: `source.sha256` es el SHA-256 hex minúsculo de los bytes UTF-8 del `content` redactado; `tags` es lista con comas, comillas y acentos intactos; `document_id` es estable entre ejecuciones.
-- [ ] CA-28: entrada con recibo → `validation` con 1..20 evidencias de ≤ 4.000 caracteres; sin recibo, o editada tras aprobar (`target_sha256` distinto), o con 21 evidencias → no se envía y se informa con el remedio (re-aprobar con `knowledge-curator`).
-- [ ] CA-19 (documentos): un secreto de cada patrón en una entrada aprobada no aparece en la llamada; el hash enviado es el del texto redactado.
-- [ ] CA-25: un documento cuyo cuerpo HTTP completo supera 262.144 bytes es fallo permanente de esa entrada y no se encola.
-- [ ] El documento completo (título, categoría, tags, `source`, `validation`) queda inmutable en la cola documental.
-- [ ] (validación kairos 2026-12-09, B2) Antes de encolar se redacta el **documento entero** con `redactar_estructura_para` (`title`, `tags`, `category`, `source.uri`/`label`, `validation.evidence` y nombres de clave), porque `publish_document` rechaza sin redactar lo que `has_sensitive` encuentra en cualquiera de ellos (`store_documents.py:79-86`). El hash sigue siendo el del `content` redactado. Test: una evidencia con un token en una URL se publica redactada y el oráculo de T-01 no detecta nada en el documento serializado.
+- [x] CA-05: con 3 entradas en `approved/` (una sin routing) y 2 candidatas, llegan exactamente 2 `publish_document` y ninguna candidata.
+- [x] CA-06: `source.sha256` es el SHA-256 hex minúsculo de los bytes UTF-8 del `content` redactado; `tags` es lista con comas, comillas y acentos intactos; `document_id` es estable entre ejecuciones.
+- [x] CA-28: entrada con recibo → `validation` con 1..20 evidencias de ≤ 4.000 caracteres; sin recibo, o editada tras aprobar (`target_sha256` distinto), o con 21 evidencias → no se envía y se informa con el remedio (re-aprobar con `knowledge-curator`).
+- [x] CA-19 (documentos): un secreto de cada patrón en una entrada aprobada no aparece en la llamada; el hash enviado es el del texto redactado.
+- [x] CA-25: un documento cuyo cuerpo HTTP completo supera 262.144 bytes es fallo permanente de esa entrada y no se encola.
+- [x] El documento completo (título, categoría, tags, `source`, `validation`) queda inmutable en la cola documental.
+- [x] (validación kairos 2026-12-09, B2) Antes de encolar se redacta el **documento entero** con `redactar_estructura_para` (`title`, `tags`, `category`, `source.uri`/`label`, `validation.evidence` y nombres de clave), porque `publish_document` rechaza sin redactar lo que `has_sensitive` encuentra en cualquiera de ellos (`store_documents.py:79-86`). El hash sigue siendo el del `content` redactado. Test: una evidencia con un token en una URL se publica redactada y el oráculo de T-01 no detecta nada en el documento serializado.
 
 **Subtareas**
 - [ ] RED: CA-05, CA-06, CA-28 y CA-19 de documentos
-- [ ] GREEN: lectura de recibos de `docs/knowledge/candidates/.curation/receipts/`
-- [ ] GREEN: construcción, redacción, hash y encolado con el motor
+- [x] GREEN: lectura de recibos de `docs/knowledge/candidates/.curation/receipts/`
+- [x] GREEN: construcción, redacción, hash y encolado con el motor
 
-**Notas**: recibos del curator descritos en el diseño (§1, `knowledge-curation.py`). Patrón de entradas enrutadas: arista E43 (`knowledge-taxonomy-local.py`).
+**Notas**: recibos del curator descritos en el diseño (§1, `knowledge-curation.py`). Patrón de entradas enrutadas: arista E43 (`knowledge-taxonomy-local.py`). El helper `oraculo_privacidad.py` comparte los casos de CA-19 y una sola instancia del oráculo y de `OraculoRechaza` por proceso entre las pruebas de redacción y publicación documental.
 
 RED: `skills/knowledge-services/scripts/test_kairos_documento.py` falló con 20 failed in 1.95s (exit 1, 20 AssertionError): 14 casos sin sobre documental y 6 sin diagnóstico de entrada; plan devuelve [] y apply devuelve no_implementado · 2026-12-10.
+
+RED del ajuste de fixtures · 2026-12-10. Con ambos módulos de test, `-n 2 -k presupuesto_de_reescaneo_del_json_anidado` produjo `3 failed in 10.09s` (exit 1). El oráculo lanzó una clase `OraculoRechaza` distinta de la que esperaba `pytest.raises`.
+
+**Evidencia GREEN (2026-12-10)**
+
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_documento.py` → `20 passed in 10.80s` (exit 0). CA-05 y B2 se observan al encolar los cuerpos de `publish_document`. El envío y la conciliación remotos corresponden a T-15.
+- `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → `71 passed in 8.88s` (exit 0).
+- `test_delivery.py`, `test_kairos_salud.py`, `test_nucleo_sin_backend_concreto.py`, `test_redact_para.py` y `test_hook_network_egress.py` → `786 passed in 157.15s (0:02:37)` (exit 0).
+- `test_kairos_doctor.py`, conservación de párrafos y `test_context_footprint.py` → `75 passed in 10.71s` (exit 0).
+- La prueba local de la CLI confirmó que `--dry-run` es de solo lectura y que la publicación encola solo el aprobado enrutado con recibo. La prueba local del estado confirmó concurrencia, recuperación tras un fallo al avanzar el cursor de versión, descarte de una instantánea editada y routing de resumen. La cola se aísla por URL y proyecto.
+- `export-interop.py --check` → 84 ficheros al día. `lint_plugin.py` → 0 errores y los 16 avisos previos. `scope-check.py --base HEAD` → 0 ficheros fuera de alcance y 0 criterios modificados. La base histórica `1436aaa` registra 33 ficheros y cuatro criterios de cambios anteriores a T-14.
+- `usage-meter close --runtime codex` persistió la medición con cobertura completa y dejó T-14 en `en-revision`. Registró 0,21 h IA, 16 min de reloj, 116.918 tokens de entrada, 34.495 de salida y 11.361.152 de lectura de caché.
+- Ajuste de fixtures. `python -m pytest -q -n 2 skills/knowledge-services/scripts/ tests/test_sync_write_gate.py tests/test_hook_network_egress.py agent-kits/shared/test_redact_para.py` → `1050 passed, 1 skipped in 256.46s` (exit 0).
+- `python -m pytest -q agent-kits/shared/test_redact_para.py` → `581 passed in 97.35s` (exit 0). La repetición de la verificación declarada de T-14 dio `20 passed in 6.71s` y `71 passed in 23.04s`, ambas con exit 0.
+- `usage-meter` (Codex) registró 0,04 h IA y 8 min de reloj con cobertura completa y atribución por sesión para el ajuste (`win-4315c5adcc2547838b5bf4981af88fd3`).
 
 ### T-15 — Envío y estado remoto documental: tabla de `document_status`, M2, M3 y entrega incierta
 

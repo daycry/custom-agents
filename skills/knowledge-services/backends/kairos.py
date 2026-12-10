@@ -6,10 +6,19 @@ import json
 import os
 import re
 import stat
+import sys
 from functools import lru_cache
+from hashlib import sha256
 from pathlib import Path
 from time import monotonic
 from urllib.parse import urlsplit
+from uuid import NAMESPACE_URL, uuid5
+
+
+# Consolas y tuberías de Windows pueden arrancar con una codificación local.
+for _s in (sys.stdin, sys.stdout, sys.stderr):
+    try: _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception: pass  # noqa: BLE001 — stream sin reconfigure, ya leído o None
 
 
 _CAPACIDADES = (
@@ -22,6 +31,14 @@ _CAPACIDADES = (
 _PENDIENTE = "Operaci\u00f3n no implementada todav\u00eda"
 _MAX_CLAVE_BYTES = 4096
 _TIPOS = {"DECISION": "adr", "GOTCHA": "gotcha", "PATTERN": "gotcha", "LESSON": "leccion"}
+_MARCADOR = "[REDACTADO]"
+_APROBADO = "docs/knowledge/approved/"
+_RECIBOS = "docs/knowledge/candidates/.curation/receipts"
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_MAX_APROBADO = 1024 * 1024
+_MAX_RECIBO = 16 * 1024
+_MAX_RECIBOS = 16_384
+_REAPROBAR = "Vuelve a aprobar la entrada con knowledge-curator"
 
 
 @lru_cache(maxsize=1)
@@ -43,6 +60,13 @@ def _motor_entrega():
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     return modulo
+
+
+def _cola_documental(raiz, cfg):
+    base = cfg.get("base_url", "").rstrip("/")
+    destino = sha256(base.encode("utf-8")).hexdigest()[:20]
+    nombre = f"proyecto-{cfg['project_id']}-{destino}"
+    return raiz / ".claude" / "knowledge-services" / "_delivery" / "kairos" / "documental" / nombre
 
 
 def _acl_windows_privada(ruta):
@@ -341,9 +365,11 @@ def _fila_entrega(cfg, vencimiento):
     if monotonic() >= vencimiento:
         return _fila("entrega", "Estado local de entrega sin comprobar: plazo agotado",
                      "Vuelve a ejecutar el diagn\u00f3stico")
-    cola = (Path(cfg.get("_root", ".")) / ".claude" / "knowledge-services"
-            / "_sync-outbox" / cfg["project_id"])
+    raiz = Path(cfg.get("_root", "."))
+    cola = _cola_documental(raiz, cfg)
     try:
+        if not cola.exists():
+            cola = raiz / ".claude" / "knowledge-services" / "_sync-outbox" / cfg["project_id"]
         estado = _motor_entrega().estado(cola, deadline_at=vencimiento)
     except (OSError, ValueError):
         return _fila("entrega", "No se pudo leer el estado local de entrega",
@@ -498,13 +524,287 @@ def consultar(cfg, consulta):
     return {"aciertos": aciertos, "descartados": descartados, "motivo": motivo}
 
 
+def _aviso_documental(entrada, causa):
+    redactor = _motor_entrega()._cargar_compartido("redact")
+    try:
+        nombre = redactor.redactar_para(str(entrada.get("id", "")), _MARCADOR)
+    except redactor.RedaccionInvalida:
+        nombre = _MARCADOR
+    print(f"Publicación documental · {nombre}: {causa}", file=sys.stderr)
+
+
+def _aprobado(raiz, ruta):
+    lector = _motor_entrega()._cargar_compartido("local-read")
+    if isinstance(ruta, str) and ruta.startswith(_APROBADO):
+        return lector.read_text(raiz, ruta, max_bytes=_MAX_APROBADO, include_digest=True)
+    return {"status": "invalid_path"}
+
+
+def _leer_recibo_documental(raiz, operacion):
+    lector = _motor_entrega()._cargar_compartido("local-read")
+    if not isinstance(operacion, str) or not _SHA256.fullmatch(operacion):
+        return None
+    lectura = lector.read_text(raiz, f"{_RECIBOS}/{operacion}.json", max_bytes=_MAX_RECIBO)
+    if lectura["status"] != "ok":
+        return None
+    try:
+        recibo = json.loads(lectura["text"])
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(recibo, dict) or recibo.get("operation_id") != operacion or recibo.get("status") != "complete":
+        return None
+    ruta, huella = recibo.get("target"), recibo.get("target_sha256")
+    if isinstance(ruta, str) and isinstance(huella, str) and _SHA256.fullmatch(huella):
+        return ruta, huella
+    return None
+
+
+def _recibos_documentales(raiz, aprobados):
+    lector = _motor_entrega()._cargar_compartido("local-read")
+    listado = lector.list_names(raiz, _RECIBOS, max_entries=_MAX_RECIBOS)
+    if listado["status"] not in ("ok", "not_found"):
+        print("Publicación documental: lectura incompleta de recibos del curator", file=sys.stderr)
+    recibos = {}
+    for nombre in listado["names"]:
+        operacion, extension = os.path.splitext(nombre)
+        if extension != ".json":
+            continue
+        if recibo := _leer_recibo_documental(raiz, operacion):
+            ruta, huella = recibo
+            if aprobados.get(ruta) == huella:
+                recibos.setdefault(ruta, operacion)
+                if len(recibos) == len(aprobados):
+                    break
+    return recibos
+
+
+def _coincide_entrada(entrada, ruta, texto):
+    """Coteja la instantánea del índice con los mismos bytes que ampara el recibo."""
+    local = _motor_entrega()._cargar_compartido("knowledge-local")
+    texto = texto.replace("\r\n", "\n").replace("\r", "\n")
+    categoria = {"key": entrada["category"]}
+    indice, errores = local.index_snapshot([(ruta, entrada["folder"], texto)], {"categories": [categoria]})
+    actual = indice.get(entrada["id"])
+    # Los enlaces entre entradas se validaron al construir el índice completo.
+    campos = ("version", "category", "title", "evidencia", "fuentes", "tags", "cuerpo", "resumen")
+    return (actual is not None and not any(error["campo"] != "enlaces" for error in errores)
+            and all(entrada.get(campo) == actual.get(campo) for campo in campos))
+
+
+def _texto_documental(entrada):
+    cuerpo = entrada["cuerpo"]
+    if entrada["modo"] == "resumen":
+        return entrada["resumen"] or re.split(r"\n[ \t]*\n", cuerpo, maxsplit=1)[0]
+    return cuerpo
+
+
+def _evidencia_valida(evidencia):
+    return 1 <= len(evidencia) <= 20 and all(
+        isinstance(item, str) and 1 <= len(item) <= 4000 for item in evidencia
+    )
+
+
+def _documento(entrada, operacion, uri, identificador):
+    redactor = _motor_entrega()._cargar_compartido("redact")
+    nivel = entrada["evidencia"]
+    evidencia = [f"curator:operation:{operacion}", *entrada["fuentes"], nivel]
+    if not _evidencia_valida(evidencia):
+        raise ValueError(f"Evidencia fuera del contrato. {_REAPROBAR}")
+
+    documento = redactor.redactar_estructura_para({
+        "document_id": identificador,
+        "title": entrada.get("title") or entrada["id"],
+        "content": _texto_documental(entrada),
+        "category": entrada["category"],
+        "tags": entrada["tags"],
+        "source": {"uri": uri},
+        "validation": {"status": "validated", "evidence": evidencia, "validated_by": "knowledge-curator"},
+    }, _MARCADOR)
+    if not _evidencia_valida(documento["validation"]["evidence"]):
+        raise ValueError(f"Evidencia redactada fuera del contrato. {_REAPROBAR}")
+    if documento["source"]["uri"] != uri or len(uri) > 2000:
+        raise ValueError("Fallo permanente: URI de origen no publicable")
+    if (not isinstance(documento["title"], str) or len(documento["title"]) > 500
+            or not isinstance(documento["content"], str) or len(documento["content"]) > 200_000
+            or len(documento["category"]) > 200 or len(documento["tags"]) > 64
+            or any(not isinstance(tag, str) or len(tag) > 300 for tag in documento["tags"])):
+        raise ValueError("Fallo permanente: campos del documento fuera del contrato")
+    documento["source"]["sha256"] = sha256(documento["content"].encode("utf-8")).hexdigest()
+    return documento
+
+
+@lru_cache(maxsize=1)
+def _io_versiones():
+    motor = _motor_entrega()
+    estado = motor._cargar_compartido("local-state")
+    lector = motor._cargar_compartido("local-read")
+    return estado.StateIO(lector, motor._validar_estado, lambda _: None, maximum=256)
+
+
+def _clave_publicacion(identificador, version):
+    return f"{identificador}@v{version}#publish"
+
+
+def _revision_del_sobre(ruta, identificador, version):
+    raw, _ = _io_versiones().read(Path(ruta), _MAX_APROBADO)
+    sobre = json.loads(raw)
+    if isinstance(sobre, dict):
+        revision = sobre.get("revision")
+        if (sobre.get("grupo") == identificador and sobre.get("orden") == version
+                and isinstance(revision, str) and _SHA256.fullmatch(revision)):
+            return revision
+    raise OSError("Sobre documental incoherente con su versión")
+
+
+def _ultima_publicacion(cola, identificador):
+    """Lee el cursor y recupera los sobres publicados antes de avanzar el cursor."""
+    motor = _motor_entrega()
+    cursor = cola / ".versiones" / f"{identificador}.json"
+    firma = None
+    orden, revision = 0, None
+    try:
+        raw, firma = _io_versiones().read(cursor, 256)
+        orden, revision = json.loads(raw)
+        if type(orden) is not int or orden < 1 or not isinstance(revision, str) or not _SHA256.fullmatch(revision):
+            raise ValueError("Cursor documental inválido")
+    except FileNotFoundError:
+        pass
+
+    # Si encolar terminó y falló el avance del cursor, el sobre sigue siendo la
+    # autoridad para esa versión. La siguiente aplicación completa el cursor.
+    while True:
+        clave = motor._hash(_clave_publicacion(identificador, orden + 1))
+        ruta = motor.outbox._localizar(str(cola), clave)
+        if ruta is None:
+            return cursor, firma, orden, revision
+        orden += 1
+        revision = _revision_del_sobre(ruta, identificador, orden)
+
+
+def _plan_documental(entrada, cola, proyecto, ruta, huella, operacion):
+    uri = f"custom-agents:{proyecto}/{entrada['id']}#g1"
+    identificador = str(uuid5(NAMESPACE_URL, uri))
+    revision = sha256(f"{huella}:{entrada['modo']}".encode("utf-8")).hexdigest()
+    _, _, orden, anterior = _ultima_publicacion(cola, identificador)
+    if revision == anterior:
+        return None
+    redactor = _motor_entrega()._cargar_compartido("redact")
+    try:
+        documento = _documento(entrada, operacion, uri, identificador)
+    except (redactor.RedaccionInvalida, UnicodeError):
+        _aviso_documental(entrada, "Fallo permanente: no se pudo redactar el documento")
+        return None
+    except ValueError as error:
+        _aviso_documental(entrada, str(error))
+        return None
+    documento["version"] = orden + 1
+    clave = _clave_publicacion(identificador, documento["version"])
+    # Identificador entero estable para el cuerpo persistido, fuera del rango
+    # de los IDs secuenciales que usa el cliente para inicializar y consultar.
+    rpc_id = 2 ** 48 + int(_motor_entrega()._hash(clave)[:12], 16)
+    mensaje = {
+        "jsonrpc": "2.0", "id": rpc_id, "method": "tools/call",
+        "params": {"name": "publish_document", "arguments": {"project_id": proyecto, "document": documento}},
+    }
+    try:
+        cuerpo = json.dumps(mensaje, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except UnicodeError:
+        _aviso_documental(entrada, "Fallo permanente: el cuerpo HTTP no es UTF-8 válido")
+        return None
+    mcp, _ = _recursos_mcp()
+    if len(cuerpo) > mcp._REQUEST_LIMIT:
+        _aviso_documental(entrada, "Fallo permanente: el cuerpo HTTP supera 262.144 bytes")
+        return None
+    return {
+        "accion": "publish", "id": entrada["id"], "destino": cola.name,
+        "ruta": ruta, "huella": huella, "recibo": operacion,
+        "sobre": {"grupo": identificador, "orden": orden + 1, "operacion": "publish",
+                  "revision": revision, "cuerpo": cuerpo.decode("utf-8")},
+    }
+
+
 def plan(entries, cfg):
-    """No genera operaciones hasta que est\u00e9 implementada la publicaci\u00f3n."""
-    return []
+    """Prepara los cuerpos inmutables de entradas ya enrutadas, con sus recibos."""
+    if not entries or not cfg.get("write_key_file"):
+        return []
+    raiz_declarada = Path(os.path.abspath(cfg.get("_root", ".")))
+    raiz = raiz_declarada.resolve()
+    proyecto = cfg["project_id"]
+    _validar_proyecto(proyecto)
+    cola = _cola_documental(raiz, cfg)
+    aprobadas = []
+    for entrada in entries:
+        try:
+            ruta = Path(os.path.abspath(entrada["ruta"])).relative_to(raiz_declarada).as_posix()
+        except ValueError:
+            ruta = ""
+        aprobado = _aprobado(raiz, ruta)
+        if aprobado["status"] == "too_large":
+            _aviso_documental(entrada, "Fallo permanente: el archivo aprobado supera el límite local")
+        elif aprobado["status"] != "ok" or not _coincide_entrada(entrada, ruta, aprobado["text"]):
+            _aviso_documental(entrada, f"La entrada aprobada falta o cambió. {_REAPROBAR}")
+        else:
+            aprobadas.append((entrada, ruta, aprobado["sha256"]))
+    if not aprobadas:
+        return []
+    recibos = _recibos_documentales(raiz, {ruta: huella for _, ruta, huella in aprobadas})
+    ops = []
+    for entrada, ruta, huella in aprobadas:
+        operacion = recibos.get(ruta)
+        if operacion is None:
+            _aviso_documental(entrada, f"La entrada sigue en local sin recibo válido. {_REAPROBAR}")
+        elif op := _plan_documental(entrada, cola, proyecto, ruta, huella, operacion):
+            ops.append(op)
+    return ops
 
 
 def apply(ops, cfg):
-    return {"ok": False, "aplicados": [], "estado": "no_implementado", "detalle": _PENDIENTE}
+    if any(not isinstance(op, dict) or op.get("accion") != "publish" for op in ops):
+        return {"ok": False, "aplicados": [], "estado": "no_implementado", "detalle": _PENDIENTE}
+    if not ops:
+        return {"ok": True, "aplicados": [], "estado": "sin_cambios"}
+    if not cfg.get("write_key_file"):
+        return {"ok": False, "aplicados": [], "estado": "configuracion", "detalle": "Falta la clave de escritura"}
+    raiz = Path(cfg.get("_root", ".")).resolve()
+    proyecto = cfg["project_id"]
+    _validar_proyecto(proyecto)
+    cola = _cola_documental(raiz, cfg)
+    motor = _motor_entrega()
+    versiones = cola / ".versiones"
+    cola.mkdir(parents=True, exist_ok=True)
+    io = _io_versiones()
+    io.dirs(cola)
+    try:
+        with (cola / ".gitignore").open("x", encoding="utf-8") as archivo:
+            archivo.write("*\n")
+    except FileExistsError:
+        pass
+    motor._ruta_estado_privada(versiones)
+    aplicado = []
+    for op in ops:
+        if op["destino"] != cola.name:
+            _aviso_documental(op, "Cambió el destino. Vuelve a planificar la publicación")
+            continue
+        sobre = op["sobre"]
+        with io.locked(versiones, float("inf"), initialize=True, wait=1):
+            lectura = _aprobado(raiz, op["ruta"])
+            if (lectura.get("sha256") != op["huella"]
+                    or _leer_recibo_documental(raiz, op["recibo"]) != (op["ruta"], op["huella"])):
+                _aviso_documental(op, f"La entrada o su recibo cambió. {_REAPROBAR}")
+                continue
+            cursor, firma, orden, revision = _ultima_publicacion(cola, sobre["grupo"])
+            if revision != sobre["revision"]:
+                if sobre["orden"] != orden + 1:
+                    raise OSError("Cambió la versión documental. Vuelve a planificar la publicación")
+                orden = sobre["orden"]
+                ruta = motor.encolar(cola, _clave_publicacion(sobre["grupo"], orden), sobre)
+                revision = _revision_del_sobre(ruta, sobre["grupo"], orden)
+                if revision != sobre["revision"]:
+                    raise OSError("Otra revisión ocupa la versión documental. Vuelve a planificar la publicación")
+            raw = json.dumps([orden, revision]).encode("ascii")
+            io.write(cursor, raw, float("inf"), expected=firma)
+        aplicado.append(op["id"])
+    return {"ok": True, "aplicados": aplicado, "estado": "encolado" if aplicado else "sin_cambios"}
 
 
 def verify(cfg):

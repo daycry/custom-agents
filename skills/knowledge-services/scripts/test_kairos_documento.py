@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import socket
+import sys
 from pathlib import Path
 from uuid import UUID
 
@@ -12,6 +13,9 @@ import pytest
 
 SKILL = Path(__file__).resolve().parents[1]
 SHARED = SKILL.parents[1] / "agent-kits" / "shared"
+sys.path.insert(0, str(SHARED))
+from fixtures import oraculo_privacidad as privacy
+
 KNOWLEDGE = Path("docs/knowledge")
 RECEIPTS = KNOWLEDGE / "candidates/.curation/receipts"
 PROJECT = "proyecto-fixture"
@@ -30,7 +34,6 @@ def load(path):
 kairos = load(SKILL / "backends/kairos.py")
 index = load(SHARED / "knowledge-index.py")
 taxonomy = load(SHARED / "knowledge-taxonomy-local.py")
-privacy = load(SHARED / "test_redact_para.py")
 
 
 def sha256(data):
