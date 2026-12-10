@@ -1293,3 +1293,7 @@ Resultado: 0 Critical, 1 Important y 4 Minor. T-06 y T-07 vuelven a `en-progreso
 Notas sin grado:
 - En Windows no se comprueban los permisos del fichero de clave (`kairos.py:46`, CWE-732). La spec pide «fichero privado» sin precisarlo para Windows, así que va a la validación de configuración de T-10.
 - Un JSON de 200.000 niveles provoca `RecursionError` y se trata como texto plano. No es una fuga: el servidor lo rechazaría con 422 y T-27 lo contrasta.
+
+## Revisión de dos lentes — intento 2: Fase 3 (T-26, T-06, T-07, T-08, T-09) — adaptador kairos: salud y lectura, fix1 (T-26, T-06, T-07, T-08, T-09)
+
+Pendiente de revisión; sin veredicto.
