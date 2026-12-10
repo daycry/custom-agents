@@ -462,7 +462,7 @@ RED: `agent-kits/shared/test_mcp_client_errores.py::test_fix1_acota_el_trabajo_d
 
 ## Fase 3 — Adaptador kairos: salud y lectura
 
-**Estado**: en-progreso · **Estimado**: 8,28h IA (6,9h base: implementación 3,1 · revisión 3 intentos 1,4 · corrección 2,4) · **Real**: — · **Coste est.**: 1.187 € · **Tokens est.**: 5,94M · **Lentes**: A + B + **C** (clave de lectura, red)
+**Estado**: en-revision · **Estimado**: 8,28h IA (6,9h base: implementación 3,1 · revisión 3 intentos 1,4 · corrección 2,4) · **Real**: — · **Coste est.**: 1.187 € · **Tokens est.**: 5,94M · **Lentes**: A + B + **C** (clave de lectura, red)
 
 ### T-26 — Mantenimiento: oráculo de privacidad al día con Kairos (83a2374)
 
@@ -506,9 +506,9 @@ RED: `agent-kits/shared/test_redact_para.py::test_oraculo_presupuesto_de_reescan
 
 - **Descripción**: crear `skills/knowledge-services/backends/kairos.py` con las 6 funciones del contrato (las de escritura, de momento, devuelven «no implementado todavía» declarado, sin red) y `kairos_assets/errores.json` con la tabla de mensajes de la spec (regex, clase, extracción de `retry_after`). `health(cfg)` hace la salud por capacidad con llamadas reales de solo lectura (`capture_policy` con cada clave; `document_manifest(limit: 1)` con la de escritura) y devuelve el enum del contrato más una lista `capacidades` con nombre, estado, detalle y remedio. Nunca mira `serverInfo.version`.
 - **Changelog**: El plugin incluye un adaptador para Kairos, apagado hasta que se configura, que comprueba cada capacidad con una llamada real de solo lectura.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 7,2h · real —
-- **Tiempo IA (ejec.)**: est. 2,76h · real 0,05h RED y 0,13h GREEN (medición parcial de GREEN)
+- **Tiempo IA (ejec.)**: est. 2,76h · real 0,05h RED y 0,13h GREEN inicial (medición parcial de GREEN inicial) + 0,08h GREEN del fix1 (ventana compartida con T-07)
 - **Supervisión**: est. 0,69h (≈25 % IA) · real —
 - **Previsión IA**: 1,82M in / 158k out tok · 16 €
 - **Dependencias**: T-05
@@ -550,11 +550,17 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
 
 RED: `skills/knowledge-services/scripts/test_kairos_salud.py::test_401_de_lectura_no_degrada_las_capacidades_de_escritura (fix1, I1)` falló con AssertionError: el 401 de lectura degrada publicación, revocación, reconciliación y captura con «Falta en tools/list». Pytest: 1 failed in 1.50s (exit 1). usage-meter (Codex): 0,01 h IA y 1 min de reloj · 2026-12-10.
 
+**Evidencia GREEN del fix1 (2026-12-10)**
+
+- I1. Cada credencial consulta su propio `tools/list`. Un 401 de lectura degrada solo lectura si la clave de escritura está sana. Las tres regresiones del fix1 devolvieron `3 passed in 2.41s` (exit 0).
+- `test_kairos_salud.py` devolvió `66 passed in 1.33s`. `test_backends_init.py` y `test_knowledge_sync.py` devolvieron `64 passed in 10.92s`. Ambos lotes salieron con código 0.
+- `usage-meter` persistió `win-175512f9bd9647c8a251ab2d79812a02` con 0,08 h IA y 5 min de reloj, cobertura completa y atribución por sesión. La ventana se solapa con T-07 y se contabiliza una vez. T-06 quedó `en-revision`.
+
 ### T-07 — Lectura con `--intent`: `puede_leer` y `consultar` con respaldo local
 
 - **Descripción**: el router genérico de `knowledge-find.py` consulta **todos** los backends que declaran el intent (hoy devuelve el primero que responde, en orden alfabético de id) y combina sus aciertos. Además, implementar `puede_leer(cfg)` y `consultar(cfg, consulta)` en `kairos.py`: solo con la clave de lectura, `search`/`context` con `project_ids: [<project_id>]`, cada acierto con `id`, `estado`, `evidencia`, `ruta` y la marca de dato no confiable; ante cualquier fallo, cero aciertos y `motivo` no vacío para que el router degrade a local.
 - **Changelog**: Los agentes pueden consultar la memoria de Kairos, y de varias memorias a la vez, con la clave de lectura, y siempre conservan los resultados locales si falla.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,0h · real —
 - **Tiempo IA (ejec.)**: est. 3,24h · real 0,14h (GREEN, medido)
 - **Supervisión**: est. 0,81h (≈25 % IA) · real —
@@ -602,6 +608,16 @@ RED: `skills/knowledge-services/scripts/test_kairos_lectura.py y tests/test_know
 
 
 RED: `tests/test_knowledge_router_multi.py::test_deduplica_por_id_y_version_con_procedencia_por_version y ::test_ocho_backends_bloqueados_no_impiden_responder_al_noveno (fix1, m1 y m2)` falló con 2 AssertionError: m1 devolvió solo v1 con a, b y c, en vez de v1 con a y v2 con b y c. m2 cayó a local sin el acierto del noveno backend. Pytest: 2 failed in 2.10s (exit 1). usage-meter (Codex): 0,01 h IA y 1 min de reloj · 2026-12-10.
+
+**Evidencia GREEN del fix1 (2026-12-10)**
+
+- m1 y m2. El router conserva cada versión con su procedencia y lanza un hilo por backend bajo el plazo común. El noveno backend entrega su acierto con los otros ocho bloqueados.
+- `test_kairos_lectura.py` devolvió `14 passed in 10.13s`. `test_knowledge_router_multi.py` devolvió `8 passed in 3.05s`. Ambos salieron con código 0.
+- `test_knowledge_router_read.py`, `test_knowledge_router.py`, `test_knowledge_find.py`, `test_knowledge_approved_retrieval.py` y `test_nucleo_sin_backend_concreto.py` devolvieron `204 passed, 1 skipped in 89.52s` (exit 0). Windows omitió el caso que requiere crear un enlace simbólico.
+- `test_kairos_it_harness.py`, `test_mcp_fixture_backend.py` y `test_hook_network_egress.py` devolvieron `106 passed in 81.86s` (exit 0). La conservación de párrafos y estimación de tokens devolvieron `56 passed in 21.09s` (exit 0).
+- La salida con un solo backend coincidió byte a byte en stdout y stderr frente a `f01eb9c`, con el mismo código de salida, en 12 casos de CLI. La sonda cubrió aciertos de distintas versiones, respuesta parcial, fallo, respuesta vacía, falta de permiso y plazo agotado, en texto y JSON.
+- Interop verificó 84 ficheros al día y `lint_plugin.py` devolvió 0 errores y 16 avisos previos. El alcance del fix1 pasó contra `HEAD`. La base histórica `1436aaa` sigue señalando 33 ficheros fuera de alcance y cuatro criterios modificados antes de GREEN.
+- `usage-meter` persistió `win-4520f1ab91b64c7fadb9ae1dc0f0af3e` y dejó T-07 `en-revision`. La evidencia de T-06 recoge la medición compartida.
 
 ### T-08 — Extensibilidad: adaptador `mcp-fixture` sobre el cliente genérico
 

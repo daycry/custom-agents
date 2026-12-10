@@ -145,17 +145,18 @@ def health(cfg):
     args = {"project_id": cfg["project_id"]}
     inicio = lectura.initialize()
     listado = inicio if "error" in inicio else lectura.list_tools()
-    herramientas = _herramientas(listado)
     politica_lectura = listado if "error" in listado else lectura.call_tool("capture_policy", args)
-    filas = [_fila_sondeada("lectura", _CAPACIDADES[0][1], herramientas, politica_lectura)]
+    filas = [_fila_sondeada("lectura", _CAPACIDADES[0][1], _herramientas(listado), politica_lectura)]
     if escritura is None:
         filas.extend(_fila(nombre, "Sin clave de escritura", "Configura write_key_file")
                      for nombre, _ in _CAPACIDADES[1:])
     else:
         inicio = escritura.initialize()
-        politica = inicio if "error" in inicio else escritura.call_tool("capture_policy", args)
+        listado = inicio if "error" in inicio else escritura.list_tools()
+        herramientas = _herramientas(listado)
+        politica = listado if "error" in listado else escritura.call_tool("capture_policy", args)
         manifiesto = politica
-        if "error" not in inicio and politica.get("http_status") != 401:
+        if "error" not in listado and politica.get("http_status") != 401:
             manifiesto = escritura.call_tool("document_manifest", {**args, "limit": 1})
         filas.extend(_fila_sondeada(nombre, requisitos, herramientas,
                                     manifiesto if nombre == "reconciliaci\u00f3n" else politica)

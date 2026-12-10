@@ -1111,7 +1111,6 @@ INTENT_RE = re.compile(r"^[a-z][a-z0-9_-]*$")   # un intent compone configuraci�
 # trae se descarta y se cuenta, nunca se rellena con un valor inventado.
 CLAVES_ACIERTO_REMOTO = ("id", "estado", "evidencia", "ruta")
 _PLAZO_ROUTER_S = 5
-_HILOS_ROUTER = 8
 
 
 def _dir_backends():
@@ -1513,30 +1512,23 @@ def _consultas_paralelas(candidatos, consultar):
 
     inicio = monotonic()
     plazos = {bid: inicio + _plazo_backend(cfg) for bid, _, cfg in candidatos}
-    pendientes, terminadas = SimpleQueue(), SimpleQueue()
-    for candidato in candidatos:
-        pendientes.put(candidato)
+    terminadas = SimpleQueue()
 
-    def trabajar():
-        while True:
-            try:
-                candidato = pendientes.get_nowait()
-            except Empty:
-                return
-            bid = candidato[0]
-            plazo = plazos[bid]
-            if monotonic() >= plazo:
-                continue
-            try:
-                resultado = consultar(candidato, plazo)
-            except Exception as e:  # noqa: BLE001 — una respuesta ilegible solo afecta a su backend
-                resultado = None, f"`{bid}`: respuesta inválida ({type(e).__name__})"
-            terminadas.put((bid, monotonic(), resultado))
+    def trabajar(candidato):
+        bid = candidato[0]
+        plazo = plazos[bid]
+        if monotonic() >= plazo:
+            return
+        try:
+            resultado = consultar(candidato, plazo)
+        except Exception as e:  # noqa: BLE001 — una respuesta ilegible solo afecta a su backend
+            resultado = None, f"`{bid}`: respuesta inválida ({type(e).__name__})"
+        terminadas.put((bid, monotonic(), resultado))
 
     # Los adaptadores cooperan con el plazo cuando pueden. Un hilo daemon permite salir del
     # CLI aunque un adaptador de terceros se quede bloqueado e ignore ese plazo.
-    for _ in range(min(_HILOS_ROUTER, len(candidatos))):
-        Thread(target=trabajar, daemon=True).start()
+    for candidato in candidatos:
+        Thread(target=trabajar, args=(candidato,), daemon=True).start()
     por_recibir = plazos.copy()
     orden_plazos = sorted(plazos, key=plazos.get)
     resultados = {}
@@ -1555,14 +1547,15 @@ def _consultas_paralelas(candidatos, consultar):
 
 def _combinar_aciertos(respuestas, limit):
     # Orden del router (id de backend) y orden de relevancia propio de cada respuesta.
-    por_id = {}
+    por_identidad = {}
     for bid, filas, _, _, _ in respuestas:
         for fila in filas:
-            primera = por_id.setdefault(fila["id"], fila)
+            identidad = (fila["id"], fila.get("version"))
+            primera = por_identidad.setdefault(identidad, fila)
             procedencias = primera.setdefault("backends", [])
             if not procedencias or procedencias[-1] != bid:
                 procedencias.append(bid)
-    aciertos = list(por_id.values())
+    aciertos = list(por_identidad.values())
     return aciertos[:limit] if limit else aciertos
 
 
