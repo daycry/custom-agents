@@ -8,6 +8,7 @@ import re
 import stat
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from functools import lru_cache
 from hashlib import sha256
@@ -581,24 +582,28 @@ def _aprobado(raiz, ruta):
     return {"status": "invalid_path"}
 
 
-def _leer_recibo_documental(raiz, operacion, *, carpeta=None, info=None):
+def _leer_recibo_documental(raiz, operacion, *, carpeta=None, info=None, identidad=None):
     lector = _motor_entrega()._cargar_compartido("local-read")
     if not isinstance(operacion, str) or not _SHA256.fullmatch(operacion):
         return None
     lectura = lector.read_text(raiz, f"{_RECIBOS}/{operacion}.json", max_bytes=_MAX_RECIBO,
-                                include_identity=info is not None, _checked_parent=carpeta)
+                               include_identity=info is not None, _checked_parent=carpeta, _checked_identity=identidad)
     if lectura["status"] != "ok":
         return None
     if info is not None:
         generacion = lector._generation(info)
         if os.name == "nt":
             # Windows puede devolver distinto ctime para el descriptor y para la entrada del directorio.
-            if lectura["generation"][:2] != generacion[:2]:
+            if lectura["generation"][:2] != generacion[:2] or lectura["identity"] != identidad:
                 return None
         elif lectura["generation"] != generacion or lectura["identity"] != lector._identity(info):
             return None
+    return _parsear_recibo_documental(lectura["text"], operacion)
+
+
+def _parsear_recibo_documental(datos, operacion):
     try:
-        recibo = json.loads(lectura["text"])
+        recibo = json.loads(datos)
     except (ValueError, RecursionError):
         return None
     if not isinstance(recibo, dict) or recibo.get("operation_id") != operacion or recibo.get("status") != "complete":
@@ -614,24 +619,40 @@ def _cache_recibos(raiz):
     return {}
 
 
-def _firma_recibo(lector, info):
+def _firma_documental(identidad, generacion):
+    return repr((identidad, generacion))
+
+
+def _recibo_con_cache(lector, raiz, operacion, cache, carpeta, info, identidad_carpeta, sello):
     if info is None or lector._redirected(info) or not stat.S_ISREG(info.st_mode):
         return None
-    # DirEntry.stat reutiliza los metadatos de scandir en Windows y allí omite inodo y dispositivo.
-    identidad = () if os.name == "nt" else lector._identity(info)
-    return repr((identidad, info.st_mode, lector._generation(info), getattr(info, "st_file_attributes", None)))
-
-
-def _recibo_con_cache(lector, raiz, operacion, cache, carpeta, info, identidad_carpeta):
-    firma = _firma_recibo(lector, info)
-    if firma is None:
-        return None
+    lectura = None
+    if os.name != "nt":
+        firma = _firma_documental(lector._identity(info), lector._generation(info))
+    elif sello and sello[1:3] == lector._generation(info)[:2]:
+        # FileId y ChangeTime proceden del inventario nativo. st_ctime indica creación.
+        firma = _firma_documental((identidad_carpeta[0], sello[0]), sello[1:])
+    else:
+        # En volúmenes sin ChangeTime se firma por los mismos bytes que se parsean.
+        lectura = lector.read_bytes(raiz, f"{_RECIBOS}/{operacion}.json", max_bytes=_MAX_RECIBO,
+                                    include_identity=True, include_digest=True, _checked_parent=carpeta)
+        if lectura["status"] != "ok":
+            return None
+        firma = _firma_documental(lectura["identity"], (*lectura["generation"], lectura["sha256"]))
     clave = f"{identidad_carpeta!r}:{firma}"
     anterior = cache.get(operacion)
     if (isinstance(anterior, (list, tuple)) and len(anterior) == 2 and anterior[0] == clave
             and isinstance(anterior[1], (list, tuple)) and len(anterior[1]) == 2):
         return anterior[1]
-    recibo = _leer_recibo_documental(raiz, operacion, carpeta=carpeta, info=info)
+    if lectura is None:
+        identidad = (identidad_carpeta[0], sello[0], stat.S_IFREG) if sello else None
+        recibo = _leer_recibo_documental(raiz, operacion, carpeta=carpeta, info=info, identidad=identidad)
+    else:
+        try:
+            datos = lectura["data"].decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return None
+        recibo = _parsear_recibo_documental(datos, operacion)
     if recibo is not None:
         cache[operacion] = (clave, recibo)
     return recibo
@@ -648,6 +669,11 @@ def _recibos_documentales(raiz, aprobados, fin=float("inf"), cache=None):
             raise OSError("No se pudo completar la lectura de recibos del curator")
         print("Publicación documental: lectura incompleta de recibos del curator", file=sys.stderr)
         return {}
+    sellos = {}
+
+    def comprobar():
+        _comprobar_plazo(fin)
+
     if fin != float("inf"):
         carpeta = raiz / _RECIBOS
         try:
@@ -662,6 +688,8 @@ def _recibos_documentales(raiz, aprobados, fin=float("inf"), cache=None):
             cache = _cache_recibos(raiz)
         if len(cache) > _MAX_RECIBOS:
             cache.clear()
+        if os.name == "nt":
+            sellos = lector.windows_change_stamps(carpeta, _MAX_RECIBOS, comprobar)
     recibos = {}
     operaciones = [nombre[:-5] for nombre in listado["names"]
                    if nombre.endswith(".json") and _SHA256.fullmatch(nombre[:-5])]
@@ -669,13 +697,16 @@ def _recibos_documentales(raiz, aprobados, fin=float("inf"), cache=None):
     def leer(operacion):
         if cache is None:
             return _leer_recibo_documental(raiz, operacion)
-        info = listado["metadata"].get(f"{operacion}.json")
-        return _recibo_con_cache(lector, raiz, operacion, cache, carpeta, info, identidad_carpeta)
+        nombre = f"{operacion}.json"
+        return _recibo_con_cache(lector, raiz, operacion, cache, carpeta, listado["metadata"].get(nombre),
+                                 identidad_carpeta, sellos.get(nombre))
 
     local = _motor_entrega()._cargar_compartido("knowledge-local")
-    workers = _LECTURAS_VERIFICACION if aprobados is None else 1
+    completos = (cache is not None and len(cache) >= len(operaciones)
+                 and (os.name != "nt" or len(sellos) >= len(operaciones)))
+    workers = _LECTURAS_VERIFICACION if aprobados is None and not completos else 1
     try:
-        for operacion, lectura in local.lecturas_acotadas(operaciones, leer, lambda: _comprobar_plazo(fin), workers):
+        for operacion, lectura in local.lecturas_acotadas(operaciones, leer, comprobar, workers):
             recibo = lectura()
             if recibo:
                 ruta, huella = recibo
@@ -683,6 +714,9 @@ def _recibos_documentales(raiz, aprobados, fin=float("inf"), cache=None):
                     recibos.setdefault((ruta, huella), operacion)
                     if aprobados is not None and len(recibos) == len(aprobados):
                         break
+        if sellos and sellos != lector.windows_change_stamps(carpeta, _MAX_RECIBOS, comprobar):
+            cache.clear()
+            raise OSError("Los recibos cambiaron durante la comprobación")
     finally:
         if cache is not None and not lector._unchanged(ancestros):
             cache.clear()
@@ -698,7 +732,7 @@ def _cache_verificacion(cola, fin, *, solo_lectura):
     # Una actualización del código de proyección o del redactor invalida los hashes guardados.
     redactor = motor._cargar_compartido("redact")
     revision = sha256(Path(__file__).read_bytes() + Path(redactor.__file__).read_bytes()).hexdigest()
-    secciones = ("recibos", "contenido")
+    secciones = ("recibos", "contenido", "aprobados")
     cache = {seccion: {} for seccion in secciones}
     firma = original = None
     versiones = ruta.parent
@@ -720,13 +754,18 @@ def _cache_verificacion(cola, fin, *, solo_lectura):
     finally:
         if not solo_lectura and monotonic() < fin and any(cache.values()):
             for seccion in secciones:
-                while len(cache[seccion]) > _MAX_RECIBOS:
-                    del cache[seccion][next(iter(cache[seccion]))]
+                exceso = len(cache[seccion]) - _MAX_RECIBOS
+                if exceso > 0:
+                    for clave in list(cache[seccion])[:exceso]:
+                        del cache[seccion][clave]
             raw = json.dumps({**cache, "revision": revision}, separators=(",", ":")).encode("ascii")
+            if len(raw) > _MAX_CACHE_DOCUMENTAL and cache["aprobados"]:
+                raw = json.dumps({**cache, "aprobados": {}, "revision": revision},
+                                 separators=(",", ":")).encode("ascii")
             if raw != original and len(raw) <= _MAX_CACHE_DOCUMENTAL:
                 try:
                     with io.locked(versiones, fin, initialize=True, wait=0):
-                        io.write(ruta, raw, fin, expected=firma, retry=False)
+                        io.write(ruta, raw, fin, expected=firma, retry=False, mode=0o600)
                 except OSError:
                     pass  # Una caché ausente o actualizada por otro proceso se puede reconstruir.
 
@@ -1066,21 +1105,34 @@ def _aprobados_locales(raiz, fin):
     return indice
 
 
-def _revocaciones_adoptadas(cliente, cfg, cola, raiz, identidades, remotos):
+def _revocaciones_adoptadas(cliente, cfg, cola, raiz, identidades, remotos, *, avisar=None):
     candidatas = [(identificador, remoto) for identificador, remoto in remotos.items()
                   if identificador in identidades and not remoto["deleted"]]
     if not candidatas:
         return []
-    aprobadas = _aprobados_locales(raiz, cfg["_deadline_at"])
+    try:
+        aprobadas = _aprobados_locales(raiz, cfg["_deadline_at"])
+    except ValueError as error:
+        if avisar is None:
+            raise
+        for identificador, _ in candidatas:
+            avisar(identificador, str(error))
+        return []
     programadas = []
     for identificador, remoto in candidatas:
         if remoto["id"] in aprobadas:
             continue
-        resultado = _encolar_revocacion(cliente, cfg, cola, identificador, adopcion=remoto["id"],
-                                        prueba=[remoto["version"], remoto["source_sha256"]])
-        if not resultado["ok"]:
-            raise ValueError(f"{identificador}: {resultado['detalle']}")
-        programadas.append(identificador)
+        try:
+            resultado = _encolar_revocacion(cliente, cfg, cola, identificador, adopcion=remoto["id"],
+                                            prueba=[remoto["version"], remoto["source_sha256"]])
+            if not resultado["ok"]:
+                raise ValueError(resultado["detalle"])
+        except ValueError as error:
+            if avisar is None:
+                raise ValueError(f"{identificador}: {error}") from error
+            avisar(identificador, str(error))
+        else:
+            programadas.append(identificador)
     return programadas
 
 
@@ -1205,12 +1257,22 @@ def apply(ops, cfg):
         cfg = _config_documental(cfg, escritura=True)
         try:
             cliente, _ = _cliente_escritura(cfg)
-            adoptadas = _identidades_adoptadas(cfg) & {op["document_id"] for op in retiradas if op["ruta"] is None}
-            if adoptadas:
-                remotos = _manifiesto_documental(cliente, proyecto)
-                aplicado.extend(_revocaciones_adoptadas(cliente, cfg, cola, raiz, adoptadas, remotos))
         except ValueError as error:
             return {"ok": False, "aplicados": aplicado, "estado": "configuracion", "detalle": str(error)}
+        solicitadas = {op["document_id"] for op in retiradas if op["ruta"] is None}
+        if solicitadas:
+            def avisar(identificador, detalle):
+                _aviso_documental({"id": identificador}, detalle)
+
+            try:
+                adoptadas = _identidades_adoptadas(cfg) & solicitadas
+                if adoptadas:
+                    remotos = _manifiesto_documental(cliente, proyecto)
+                    aplicado.extend(_revocaciones_adoptadas(cliente, cfg, cola, raiz, adoptadas, remotos,
+                                                            avisar=avisar))
+            except ValueError as error:
+                for identificador in sorted(solicitadas):
+                    avisar(identificador, str(error))
         for op in retiradas:
             if op["ruta"] is None:
                 continue
@@ -1622,7 +1684,7 @@ def _manifiesto_documental(cliente, proyecto):
         args["cursor"] = siguiente
 
 
-def _entradas_verificables(raiz, cfg, *, con_huellas=False):
+def _entradas_verificables(raiz, cfg, *, con_huellas=False, cache=None):
     motor = _motor_entrega()
     esquema = motor._cargar_compartido("knowledge-schema")
     taxonomia, _, _, errores = esquema.cargar_taxonomia(str(raiz))
@@ -1636,10 +1698,15 @@ def _entradas_verificables(raiz, cfg, *, con_huellas=False):
     if len(destinos) != 1:
         raise ValueError("Declara un único backend habilitado para este destino en taxonomy.json")
     fin = cfg.get("_deadline_at", float("inf"))
+    if cache is None:
+        cache = {}
     lector = motor._cargar_compartido("local-read")
     fisica = raiz.resolve()
     carpetas, huellas = {}, {}
     cerrojo_carpetas = Lock()
+
+    def comprobar():
+        _comprobar_plazo(fin)
 
     def leer(ruta):
         relativa = Path(ruta).relative_to(raiz).as_posix()
@@ -1649,26 +1716,63 @@ def _entradas_verificables(raiz, cfg, *, con_huellas=False):
             with cerrojo_carpetas:
                 if carpeta not in carpetas:
                     try:
-                        _, carpetas[carpeta] = lector._checked(fisica, archivo)
+                        _, ancestros = lector._checked(fisica, archivo)
                     except ValueError as error:
                         raise OSError("Ruta de aprobado no verificable") from error
-        resultado = lector.read_text(fisica, relativa, max_bytes=_MAX_APROBADO, include_digest=True,
-                                    _checked_parent=carpeta)
-        if resultado["status"] != "ok":
-            raise OSError("No se pudo leer el aprobado completo")
-        huellas[ruta] = (relativa, resultado["sha256"])
-        return resultado["text"].replace("\r\n", "\n").replace("\r", "\n")
+                    sellos = lector.windows_change_stamps(carpeta, _MAX_RECIBOS, comprobar) if os.name == "nt" else {}
+                    carpetas[carpeta] = ancestros, sellos
+        ancestros, sellos = carpetas[carpeta]
+        sello = sellos.get(archivo.name)
+        if sello:
+            inodo, tamano, mtime, cambio = sello
+            identidad = (ancestros[-1][1][0], inodo, stat.S_IFREG)
+            generacion = (tamano, mtime)
+            firma = _firma_documental(identidad, (*generacion, cambio))
+        else:
+            info = os.lstat(archivo)
+            if lector._redirected(info) or not stat.S_ISREG(info.st_mode):
+                raise OSError("Ruta de aprobado no verificable")
+            identidad = lector._identity(info)
+            generacion = lector._generation(info)
+            if os.name == "nt":
+                generacion = generacion[:2]
+            firma = _firma_documental(identidad, generacion)
+        anterior = cache.get(relativa)
+        if (isinstance(anterior, (list, tuple)) and len(anterior) == 3 and anterior[0] == firma
+                and isinstance(anterior[1], str) and _SHA256.fullmatch(anterior[1])
+                and isinstance(anterior[2], str)):
+            _, huella, texto = anterior
+        else:
+            resultado = lector.read_text(fisica, relativa, max_bytes=_MAX_APROBADO, include_digest=True,
+                                         include_identity=True, _checked_parent=carpeta,
+                                         _checked_identity=identidad if sello else None)
+            if (resultado["status"] != "ok" or resultado["identity"] != identidad
+                    or resultado["generation"][:len(generacion)] != generacion):
+                raise OSError("No se pudo leer el aprobado completo")
+            huella = resultado["sha256"]
+            texto = resultado["text"].replace("\r\n", "\n").replace("\r", "\n")
+            cache[relativa] = (firma, huella, texto)
+        huellas[ruta] = (relativa, huella)
+        return texto
 
     indice, errores = motor._cargar_compartido("knowledge-local").build_index(
-        str(raiz), config=taxonomia, checkpoint=lambda: _comprobar_plazo(fin), read_source=leer if con_huellas else None,
+        str(raiz), config=taxonomia, checkpoint=comprobar, read_source=leer if con_huellas else None,
         read_workers=_LECTURAS_VERIFICACION if con_huellas and not cfg.get("_read_only") else 1)
-    if any(not lector._unchanged(ancestros) for ancestros in carpetas.values()):
+    if any(not lector._unchanged(ancestros) for ancestros, _ in carpetas.values()):
+        cache.clear()
         raise OSError("La carpeta de aprobados cambió")
+    for carpeta, (_, sellos) in carpetas.items():
+        if sellos and sellos != lector.windows_change_stamps(carpeta, _MAX_RECIBOS, comprobar):
+            cache.clear()
+            raise OSError("Los aprobados cambiaron durante la comprobación")
     if errores:
         raise ValueError("Corrige el índice de entradas aprobadas antes de verificar")
     entradas, errores, _ = esquema.entradas_enrutadas(taxonomia, destinos[0], indice)
     if errores:
         raise ValueError("Corrige el routing del destino antes de verificar")
+    presentes = {ruta for ruta, _ in huellas.values()}
+    for ruta in cache.keys() - presentes:
+        del cache[ruta]
     return (entradas, huellas, indice.keys()) if con_huellas else entradas
 
 
@@ -1756,7 +1860,6 @@ def verify(cfg):
         raiz = Path(os.path.abspath(cfg.get("_root", ".")))
         proyecto = cfg["project_id"]
         cola = _cola_documental(raiz.resolve(), cfg)
-        remotos = _manifiesto_documental(cliente, proyecto)
         versiones = cola / ".versiones"
         try:
             _io_versiones().dirs(versiones)
@@ -1767,15 +1870,22 @@ def verify(cfg):
         with _cache_verificacion(cola, fin, solo_lectura=solo_lectura) as cache:
             trabajo = fin if solo_lectura else fin - 0.25
             cfg_lectura = dict(cfg, _deadline_at=trabajo)
-            if solo_lectura:
-                entradas, huellas, ids_locales = _entradas_verificables(raiz, cfg_lectura, con_huellas=True)
-                aprobadas = dict(huellas[entrada["ruta"]] for entrada in entradas)
-                recibos = (_recibos_documentales(raiz.resolve(), aprobadas, trabajo, cache["recibos"] or None)
-                           if aprobadas else {})
-            else:
-                # Calienta primero el inventario de recibos para conservarlo aunque se agote el plazo del índice.
-                recibos = _recibos_documentales(raiz.resolve(), None, trabajo, cache["recibos"])
-                entradas, huellas, ids_locales = _entradas_verificables(raiz, cfg_lectura, con_huellas=True)
+            # Carga el lector común antes de abrir inventarios en paralelo.
+            _motor_entrega()._cargar_compartido("knowledge-local")
+            with ThreadPoolExecutor(max_workers=2) as lecturas:
+                manifiesto = lecturas.submit(_manifiesto_documental, cliente, proyecto)
+                inventario = None
+                if not solo_lectura:
+                    inventario = lecturas.submit(_recibos_documentales, raiz.resolve(), None, trabajo, cache["recibos"])
+                entradas, huellas, ids_locales = _entradas_verificables(
+                    raiz, cfg_lectura, con_huellas=True, cache=cache["aprobados"])
+                if inventario is None:
+                    aprobadas = dict(huellas[entrada["ruta"]] for entrada in entradas)
+                    recibos = (_recibos_documentales(raiz.resolve(), aprobadas, trabajo, cache["recibos"] or None)
+                               if aprobadas else {})
+                else:
+                    recibos = inventario.result()
+                remotos = manifiesto.result()
             proyeccion = _proyeccion_documental(entradas, huellas, recibos, cola, proyecto, remotos, trabajo, cache,
                                                 archivos)
         ids_proyectados = {datos[0]["id"] for datos in proyeccion.values()}

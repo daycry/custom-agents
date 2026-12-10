@@ -1045,7 +1045,7 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 - **Descripción**: `plan`/`apply` de `kairos.py` construyen cada documento de `approved/` enrutado: `content` redactado (T-02) antes del hash, `source.sha256`, `document_id` = UUIDv5(`project_id`, ID local, generación), `source.uri` = `custom-agents:<project_id>/<id_local>#g<n>`, `title`, `tags` como lista, versión secuencial y `validation` con la evidencia del recibo del curator (`curator:operation:<operation_id>` + `fuentes` + nivel). Sin recibo válido, la entrada se queda en local con aviso y remedio. Tope de 262.144 bytes antes de encolar.
 - **Changelog**: Solo se publica lo aprobado por el curator, con su evidencia y una identidad estable que se puede reconstruir.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,6h · real —
 - **Tiempo IA (ejec.)**: est. 4,2h · real 0,21h
 - **Supervisión**: est. 1,05h (≈25 % IA) · real —
@@ -1117,6 +1117,13 @@ RED: `agent-kits/shared/test_redact_para.py::test_fix2_fase6_redacta_bloques_yam
 
 RED: `agent-kits/shared/test_redact_para.py (fix3_fase6 + yaml-fix3-prefijo-largo)` falló con fix3, G5: 23 AssertionError (exit 1). Pytest: 23 failed, 12 passed, 603 deselected in 3.42s. El secreto ficticio sigue visible en 21 de 33 variantes, en 120 de 120 bloques generados y en la prueba de coste con prefijo largo · 2026-12-10.
 
+**Evidencia GREEN fix3 (2026-12-10)**
+
+- G5. El bloque empieza tras un nombre sensible, los dos puntos y el indicador. La sangría del padre se mide por los espacios iniciales de la línea. La redacción conserva la cobertura de claves explícitas y de continuaciones citadas. El contraste con `privacy.py` del repo knowledge-graphs en `4417ef8` dio `729 casos detectados; 0 discrepancias` de cobertura.
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_documento.py` → `21 passed in 15.81s` (exit 0).
+- `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → `71 passed in 26.34s` (exit 0).
+- La regresión y la medición conjunta de T-14 y T-16 constan en la evidencia de T-16.
+
 ### T-15 — Envío y estado remoto documental: tabla de `document_status`, M2, M3 y entrega incierta
 
 - **Descripción**: `enviar` y `estado_remoto` documentales de `kairos.py` para el motor, con la clave de escritura en ambos. `estado_remoto` aplica la tabla completa de `document_status` del diseño (versión igual, anterior, con hueco, mayor; mismo u otro `source_sha256`; jobs; `deleted`; `Resource not found` con y sin acceso probado). Tras una escritura, `Memory service temporarily unavailable`, 502/504, timeout y conexión cortada son `incierto` (M3); `busy` y `took too long` son transitorios puros.
@@ -1182,7 +1189,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_
 
 - **Descripción**: `revoke` consulta primero `document_status` y aplica la regla de acceso de `Resource not found` (M5); `verify` pagina `document_manifest` (`limit` ≤ 50, `next_cursor` → `cursor`), compara con `source_sha256` (nunca `canonical_hash`), detecta lápidas y reconstruye la generación desde `source.uri` si se perdió el estado local; `rebuild` reconstruye la proyección entera. `kairos-it.py` gana `--fase publicacion`.
 - **Changelog**: `knowledge-sync --check` detecta desfases con Kairos y nombra el remedio; las entradas que salen de lo aprobado se revocan sin errores.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 8,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,72h · real 0,42h
 - **Supervisión**: est. 0,93h (≈25 % IA) · real —
@@ -1267,6 +1274,20 @@ RED: `tests/test_kairos_it_harness.py::test_fix2_fase6_lectura_informa_el_motivo
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix3_fase6` falló con fix3, G6/m1/m2: 3 AssertionError (exit 1). Pytest: 3 failed, 31 deselected in 30.67s. G6 leyó 1000 aprobados en caliente y 1000 tras editar uno, frente a los 0 y 1 esperados. m1 devolvió ok tras reescribir el recibo con tamaño y mtime idénticos. m2 abortó apply con aplicados vacío al cambiar el documento adoptado entre el manifiesto y document_status. `usage-meter` registró 0,10 h IA y 5 min de reloj en la ventana RED conjunta de T-14 y T-16 · 2026-12-10.
+
+**Evidencia GREEN fix3 (2026-12-10)**
+
+- G6. `--check` conserva instantáneas de aprobados por ruta, identidad, tamaño y mtime en la caché privada de verificación. La escritura usa cerrojo, sustitución atómica y modo 0600 en POSIX. El tope compartido es de 12 MiB. La prueba observó 1000 lecturas en frío, 0 en caliente y 1 tras editar un fichero.
+- m1. La firma de un recibo incluye dispositivo, inodo y ctime en POSIX. Windows consulta FileId y ChangeTime por directorio y calcula SHA-256 cuando el volumen carece de ese sello. La reescritura con tamaño y mtime idénticos se detectó como desfase.
+- m2. `apply` informa del fallo de adopción por identidad, tramita las retiradas ordinarias y drena la cola. La prueba observó solo la revocación ordinaria al cambiar el documento adoptado tras el manifiesto.
+- `python -m pytest -q -m "not serie" skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → `54 passed, 1 deselected in 151.68s (0:02:31)` (exit 0).
+- `python -m pytest -q -m "not serie" skills/knowledge-services/scripts/` → `459 passed, 1 skipped, 1 deselected in 260.32s (0:04:20)` (exit 0).
+- `python -m pytest -q -m serie skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada` se ejecutó tres veces consecutivas sin xdist. Salidas `1 passed in 50.59s`, `1 passed in 42.84s` y `1 passed in 38.16s` (exit 0 en las tres). En cada ejecución, el segundo `--check` completó los 1000 aprobados dentro del plazo.
+- `python -m pytest -n 2 -q -m "not serie" skills/knowledge-services/scripts/ agent-kits/shared/test_redact*.py agent-kits/shared/test_doctor.py tests/test_kairos_it_harness.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py tests/test_copias_declaradas.py tests/test_hook_network_egress.py` → `2280 passed, 2 skipped in 395.05s (0:06:35)` (exit 0). Incluye los casos de G5 y la prueba de coste lineal de bloques YAML.
+- `python -m pytest -q agent-kits/shared/test_local_read.py` → `70 passed, 5 skipped in 6.03s` (exit 0).
+- `export-interop.py --check` → `84 ficheros al día` (exit 0). `lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` (exit 0, avisos previos).
+- `scope-check.py` desde el RED `96fcdd7` → `4 en alcance, 0 fuera de alcance` (exit 0). La base histórica `1436aaa` sigue señalando 36 rutas y 5 criterios previos al fix3 (exit 1).
+- `usage-meter` registró 0,35 h IA y 46 min de reloj para la pasada conjunta T-14/T-16. Las dos ventanas se solapan y corresponden a una sola sesión.
 
 ## Fase 7 — Envío episódico (journal e hitos)
 
