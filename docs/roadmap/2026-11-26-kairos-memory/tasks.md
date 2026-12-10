@@ -1562,3 +1562,7 @@ Resultado: 0 Critical, 8 Important y 3 Minor. T-14, T-15 y T-16 vuelven a `en-pr
 | m1 | Minor | La subtarea «RED: CA-05, CA-06, CA-28 y CA-19» de T-14 sigue sin marcar, aunque la línea `RED:` existe. Origen: A | T-14 | pendiente (fix1 de T-14) | `docs/roadmap/2026-11-26-kairos-memory/tasks.md` (T-14) |
 | m2 | Minor | Si la redacción alarga el contenido por encima de 200.000 caracteres, la entrada falla de forma permanente con «campos del documento fuera del contrato», sin nombrar la causa (192 KB con `token=abc` en cada línea). Origen: C, fuera de lente | T-14 | pendiente (fix1 de T-14: causa explícita) | `skills/knowledge-services/backends/kairos.py:637-643` |
 | m3 | Minor | `verify` informa «Versión documental distinta» y recomienda `--rebuild` cuando la versión siguiente solo está en la cola. Origen: B, fuera de lente | T-16 | pendiente (fix1 de T-16: estado «pendiente de entrega») | `skills/knowledge-services/backends/kairos.py` (`verify`) |
+
+## Revisión de dos lentes — intento 2: Fase 6 (T-14, T-15, T-16) — publicación documental, fix1 (T-14, T-15, T-16)
+
+Pendiente de revisión; sin veredicto.
