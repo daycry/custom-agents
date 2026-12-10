@@ -863,7 +863,7 @@ RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` f
 - **Previsión IA**: 2,22M in / 193k out tok · 19 €
 - **Dependencias**: T-02
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/backends/_delivery.py`, `skills/knowledge-services/scripts/test_delivery.py`, `skills/knowledge-services/scripts/fixtures/consumidor_falso.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`
+- **Archivos**: `skills/knowledge-services/backends/_delivery.py`, `skills/knowledge-services/scripts/test_delivery.py`, `skills/knowledge-services/scripts/fixtures/consumidor_falso.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_backends_init.py` (el control de adaptadores incluidos debe distinguir los módulos privados `_*.py`, que el cargador nunca toma, de los adaptadores)
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_delivery.py` → verde (transiciones, M1, M2, M4, M6, purga de `done/` con patrones cambiados)
@@ -887,6 +887,9 @@ RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` f
 - [ ] Topes de drenaje por número y tiempo
 
 **Notas**: primitivas en `agent-kits/shared/outbox.py:476` (`escribir`), `:683` (`ceder_paso`), `:636` (`dead_letter`), `:1016` (`completar`). `BACKOFF_MAX_S = 3600` (`outbox.py:219`): un plazo mayor se aplaza por tramos (diseño). Familia de defectos de LES-016: colas durables; presupuestada la corrección como la partida mayor de la fase.
+
+
+RED: `skills/knowledge-services/scripts/test_delivery.py::test_tabla_de_transiciones[completo]` falló con AssertionError (ninguna llamada a estado_remoto en lugar de la conciliación esperada). Pytest: 27 failed, 12 passed in 1.64s · 2026-12-10.
 
 ### T-13 — Contexto de acceso, credencial rechazada y configuración retenida
 

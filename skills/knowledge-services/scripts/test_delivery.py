@@ -1,0 +1,436 @@
+import ast
+import importlib
+import importlib.util
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from fixtures.consumidor_falso import ConsumidorFalso, identidad
+from test_backends_init import binit
+
+
+DELIVERY = Path(binit.HERE) / "_delivery.py"
+SHARED = Path(__file__).resolve().parents[3] / "agent-kits" / "shared"
+CFG = {"huella_credencial": "credencial-1"}
+RECIBO = {"id": "aceptado"}
+AUSENTE = {"status": "ausente"}
+COMPLETO = {"status": "completo", "recibo": RECIBO}
+PENDIENTE = {"status": "pendiente", "plazo": 17}
+INCIERTO = {"status": "incierto"}
+CONFLICTO = {"status": "incierto", "error_code": "conflict"}
+
+
+class Reloj:
+    def __init__(self):
+        self.transcurrido = 0
+
+    def time(self):
+        return 1_800_000_000 + self.transcurrido
+
+    def monotonic(self):
+        return self.transcurrido
+
+    def avanzar(self, segundos):
+        self.transcurrido += segundos
+
+    def sleep(self, segundos):
+        pytest.fail(f"El drenaje debe aplazar sin dormir ({segundos} s)")
+
+
+@pytest.fixture
+def reloj(outbox, monkeypatch):
+    reloj = Reloj()
+    # La outbox usa time.time para sus plazos. El motor recibe también el reloj.
+    monkeypatch.setattr(time, "time", reloj.time)
+    monkeypatch.setattr(time, "sleep", reloj.sleep)
+    monkeypatch.setattr(
+        outbox, "_iso_now",
+        lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(reloj.time())),
+    )
+    return reloj
+
+
+@pytest.fixture
+def outbox(monkeypatch):
+    monkeypatch.syspath_prepend(str(SHARED))
+    modulo = importlib.import_module("outbox")
+
+    def prohibido(*args, **kwargs):
+        pytest.fail("La entrega no debe consumir intentos con reencolar_o_dead_letter")
+
+    monkeypatch.setattr(modulo, "reencolar_o_dead_letter", prohibido)
+    return modulo
+
+
+@pytest.fixture
+def motor(outbox, monkeypatch):
+    spec = importlib.util.spec_from_file_location("ks_delivery_test", DELIVERY)
+    modulo = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, modulo)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def registro(grupo="entrada", orden=1, contenido="café [oculto]"):
+    return {
+        "grupo": grupo, "orden": orden, "operacion": "publish",
+        "payload": {"titulo": "Ejemplo", "contenido": contenido, "tags": ["uno", "dos"]},
+    }
+
+
+def sembrar(outbox, cola, cuerpo, reloj, *, prioridad=0, intentos=0):
+    clave = f"{cuerpo['grupo']}.{cuerpo['orden']}.{cuerpo['operacion']}"
+    sobre = Path(outbox.escribir(str(cola), clave, cuerpo))
+    instante = reloj.time() + prioridad
+    os.utime(sobre, (instante, instante))
+    if intentos:
+        Path(f"{sobre}.intentos").write_text(
+            json.dumps({"intentos": intentos, "no_antes_de": 0}), encoding="utf-8"
+        )
+    return sobre
+
+
+def leer(ruta):
+    return json.loads(ruta.read_text(encoding="utf-8"))
+
+
+def test_encolar_conserva_el_primer_cuerpo_de_cada_identidad(motor, tmp_path):
+    v1 = registro()
+    sobres = tmp_path / "outbox"
+    motor.encolar(tmp_path, identidad(v1), v1)
+    assert len(list(sobres.glob("*.json"))) == 1
+    primer_sobre = next(sobres.glob("*.json"))
+    assert leer(primer_sobre) == v1
+    originales = primer_sobre.read_bytes()
+
+    motor.encolar(tmp_path, identidad(v1), registro(contenido="otro patrón"))
+    v2 = registro(orden=2, contenido="edición")
+    motor.encolar(tmp_path, identidad(v2), v2)
+
+    assert primer_sobre.read_bytes() == originales
+    assert sorted(leer(p)["orden"] for p in sobres.glob("*.json")) == [1, 2]
+
+
+@pytest.mark.parametrize(
+    "remoto,envio,destino,plazo",
+    [
+        pytest.param(COMPLETO, None, "done", None, id="completo"),
+        pytest.param({"status": "terminal", "recibo": RECIBO, "error_code": "job_failed"},
+                     None, "done", None, id="terminal-con-recibo"),
+        pytest.param(PENDIENTE, None, "outbox", 17, id="pendiente"),
+        pytest.param(AUSENTE, COMPLETO, "done", None, id="ausente-envia"),
+        pytest.param(INCIERTO, None, "outbox", 60, id="incierto-al-conciliar"),
+        pytest.param(AUSENTE, INCIERTO, "outbox", 60, id="incierto-al-enviar"),
+        pytest.param(AUSENTE, {"status": "transitorio"}, "outbox", None, id="transitorio-al-enviar"),
+        pytest.param({"status": "permanente", "causa": "versión incompatible"},
+                     None, "dead-letter", None, id="permanente-al-conciliar"),
+        pytest.param(AUSENTE, {"status": "permanente", "causa": "versión incompatible"},
+                     "dead-letter", None, id="permanente-al-enviar"),
+        pytest.param({"status": "configuracion", "causa": "acceso no probado"},
+                     None, "outbox", None, id="configuracion-al-conciliar"),
+        pytest.param(AUSENTE, {"status": "configuracion", "causa": "acceso no probado"},
+                     "outbox", None, id="configuracion-al-enviar"),
+    ],
+)
+def test_tabla_de_transiciones(motor, outbox, tmp_path, reloj, remoto, envio, destino, plazo):
+    cuerpo = registro()
+    clave = identidad(cuerpo)
+    sobre = sembrar(outbox, tmp_path, cuerpo, reloj, intentos=2)
+    falso = ConsumidorFalso()
+    falso.programar("estado", clave, remoto)
+    if envio is not None:
+        falso.programar("enviar", clave, envio)
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=1, max_segundos=5)
+
+    metodos = ["estado"] if envio is None else ["estado", "enviar"]
+    assert falso.llamadas == [(metodo, clave, CFG["huella_credencial"]) for metodo in metodos]
+    estado = outbox.estado(str(tmp_path))
+    assert {carpeta: estado[carpeta] for carpeta in outbox.SUBDIRS} == {
+        carpeta: int(carpeta == destino) for carpeta in outbox.SUBDIRS
+    }
+    resultado = envio or remoto
+    movido = tmp_path / destino / sobre.name
+    assert leer(movido) == cuerpo
+    if destino == "done":
+        manifiesto = leer(Path(f"{movido}.manifest.json"))
+        assert manifiesto["recibo"] == RECIBO
+        if remoto["status"] == "terminal":
+            assert manifiesto["error_code"] == remoto["error_code"]
+    if destino == "dead-letter":
+        assert leer(Path(f"{movido}.causa.json"))["causa"] == resultado["causa"]
+    if destino == "outbox":
+        sidecar = leer(Path(f"{movido}.intentos"))
+        assert sidecar["intentos"] == 2
+        if plazo is not None:
+            assert sidecar["no_antes_de"] >= reloj.time() + plazo
+
+
+def test_m1_reclama_la_menor_version_y_deja_avanzar_a_otro_grupo(
+    motor, outbox, tmp_path, reloj, monkeypatch
+):
+    v2, v1, otra = registro(orden=2), registro(), registro("otra")
+    for prioridad, cuerpo in enumerate((v2, v1, otra)):
+        sembrar(outbox, tmp_path, cuerpo, reloj, prioridad=prioridad)
+    falso = ConsumidorFalso()
+    falso.programar("estado", identidad(v1), PENDIENTE, COMPLETO)
+    falso.programar("estado", identidad(otra), COMPLETO)
+    reclamar = outbox.reclamar
+    reclamados = []
+
+    def observar_reclamo(*args, **kwargs):
+        item = reclamar(*args, **kwargs)
+        if item is not None:
+            reclamados.append(identidad(item["payload"]))
+        return item
+
+    monkeypatch.setattr(outbox, "reclamar", observar_reclamo)
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
+
+    consultas = {clave for metodo, clave, _ in falso.llamadas if metodo == "estado"}
+    assert consultas == {identidad(v1), identidad(otra)}
+    assert set(reclamados) == consultas
+    assert outbox.estado(str(tmp_path))["outbox"] == 2
+    reloj.avanzar(17)
+    falso.llamadas.clear()
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
+    assert [clave for metodo, clave, _ in falso.llamadas if metodo == "estado"] == [
+        identidad(v1), identidad(v2),
+    ]
+
+
+@pytest.mark.parametrize(
+    "conciliado,destino",
+    [
+        (COMPLETO, "done"),
+        (PENDIENTE, "outbox"),
+        ({"status": "permanente", "causa": "otra versión"}, "dead-letter"),
+    ],
+    ids=["confirmado", "pendiente", "version-incompatible"],
+)
+def test_m2_el_conflicto_se_concilia_antes_de_clasificar(
+    motor, outbox, tmp_path, reloj, conciliado, destino
+):
+    cuerpo = registro()
+    clave = identidad(cuerpo)
+    sembrar(outbox, tmp_path, cuerpo, reloj)
+    falso = ConsumidorFalso()
+    falso.programar("estado", clave, AUSENTE, conciliado)
+    falso.programar("enviar", clave, CONFLICTO)
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=1, max_segundos=5)
+
+    assert [metodo for metodo, _, _ in falso.llamadas] == ["estado", "enviar", "estado"]
+    assert outbox.estado(str(tmp_path))[destino] == 1
+
+
+def test_m4_espera_60_s_antes_de_conciliar_un_envio_incierto(motor, outbox, tmp_path, reloj):
+    cuerpo = registro()
+    clave = identidad(cuerpo)
+    sembrar(outbox, tmp_path, cuerpo, reloj)
+    falso = ConsumidorFalso()
+    falso.programar("estado", clave, AUSENTE, COMPLETO)
+    falso.programar("enviar", clave, INCIERTO)
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
+    assert [metodo for metodo, _, _ in falso.llamadas] == ["estado", "enviar"]
+
+    reloj.avanzar(59)
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
+    assert [metodo for metodo, _, _ in falso.llamadas] == ["estado", "enviar"]
+    assert outbox.estado(str(tmp_path))["outbox"] == 1
+
+    reloj.avanzar(1)
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
+    assert [metodo for metodo, _, _ in falso.llamadas] == ["estado", "enviar", "estado"]
+    assert outbox.estado(str(tmp_path))["done"] == 1
+
+
+def test_m4_limita_los_reenvios_por_drenaje(motor, outbox, tmp_path, reloj):
+    cuerpo = registro()
+    clave = identidad(cuerpo)
+    sembrar(outbox, tmp_path, cuerpo, reloj)
+    falso = ConsumidorFalso()
+    falso.programar("enviar", clave, *([INCIERTO] * 8))
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=8, max_segundos=5,
+                 max_llamadas=16, cortesia_incierto_s=0)
+
+    assert 1 <= len(falso.cuerpos_enviados) <= 3  # Un envío inicial y hasta dos reenvíos.
+    assert outbox.estado(str(tmp_path))["outbox"] == 1
+
+
+def test_a13_reenvio_identico_sin_cortesia_es_idempotente(motor, outbox, tmp_path, reloj):
+    cuerpo = registro()
+    clave = identidad(cuerpo)
+    sembrar(outbox, tmp_path, cuerpo, reloj)
+    falso = ConsumidorFalso(confirmar_incierto=True)
+    # La primera escritura entra, pero su respuesta se pierde y el primer estado sigue ausente.
+    falso.programar("estado", clave, AUSENTE, AUSENTE)
+    falso.programar("enviar", clave, INCIERTO)
+
+    for _ in range(2):
+        motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5,
+                     cortesia_incierto_s=0)
+
+    assert [metodo for metodo, _, _ in falso.llamadas] == ["estado", "enviar", "estado", "enviar"]
+    assert falso.cuerpos_enviados[0] == falso.cuerpos_enviados[1] == falso.registros[clave]
+    assert falso.confirmaciones == [clave]
+    assert outbox.estado(str(tmp_path))["done"] == 1
+
+
+@pytest.mark.parametrize(
+    "metodo,respuesta,espera",
+    [
+        pytest.param("estado", {"status": "transitorio", "http_status": 429, "retry_after": 2},
+                     2, id="429-al-conciliar"),
+        pytest.param("enviar", {"status": "transitorio", "http_status": 429, "retry_after": 2},
+                     2, id="429-al-enviar"),
+        pytest.param("enviar", {"status": "transitorio", "retry_after": 2},
+                     2, id="retry-after-tipado-al-enviar"),
+        pytest.param("estado", {"status": "transitorio"}, None, id="transitorio-al-conciliar"),
+    ],
+)
+def test_m6_para_toda_la_credencial_sin_consumir_intentos(
+    motor, outbox, tmp_path, reloj, metodo, respuesta, espera
+):
+    primero, segundo = registro(), registro("otro-grupo")
+    sobre = sembrar(outbox, tmp_path, primero, reloj, intentos=2)
+    sembrar(outbox, tmp_path, segundo, reloj, prioridad=1)
+    falso = ConsumidorFalso()
+    falso.programar(metodo, identidad(primero), respuesta)
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
+
+    esperadas = ["estado"] if metodo == "estado" else ["estado", "enviar"]
+    assert [(m, clave) for m, clave, _ in falso.llamadas] == [
+        (m, identidad(primero)) for m in esperadas
+    ]
+    assert outbox.estado(str(tmp_path))["outbox"] == 2
+    assert outbox.estado(str(tmp_path))["dead-letter"] == 0
+    datos = leer(Path(f"{sobre}.intentos"))
+    assert datos["intentos"] == 2
+    assert datos["no_antes_de"] > reloj.time()
+    if espera is not None:
+        assert datos["no_antes_de"] == reloj.time() + espera
+        reloj.avanzar(espera - 1)
+        motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
+        assert len(falso.llamadas) == len(esperadas)
+        reloj.avanzar(1)
+        motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
+        assert outbox.estado(str(tmp_path))["done"] == 2
+
+
+def test_a4_cuota_detiene_escrituras_y_permite_conciliar(motor, outbox, tmp_path, reloj):
+    agotada, conciliable, ausente = registro(), registro("confirmada"), registro("nueva")
+    for prioridad, cuerpo in enumerate((agotada, conciliable, ausente)):
+        sembrar(outbox, tmp_path, cuerpo, reloj, prioridad=prioridad)
+    falso = ConsumidorFalso()
+    falso.programar("enviar", identidad(agotada),
+                    {"status": "transitorio", "error_code": "quota_exceeded", "retry_after": 7200})
+    falso.programar("estado", identidad(conciliable), COMPLETO)
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
+
+    assert [(m, clave) for m, clave, _ in falso.llamadas] == [
+        ("estado", identidad(agotada)), ("enviar", identidad(agotada)),
+        ("estado", identidad(conciliable)), ("estado", identidad(ausente)),
+    ]
+    assert outbox.estado(str(tmp_path))["done"] == 1
+    assert outbox.estado(str(tmp_path))["outbox"] == 2
+
+    # La outbox admite como máximo una hora por aplazamiento. La cuota sigue vigente.
+    reloj.avanzar(3600)
+    falso.llamadas.clear()
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
+    assert all(m == "estado" for m, _, _ in falso.llamadas)
+    assert outbox.estado(str(tmp_path))["outbox"] == 2
+
+    otra_cola = tmp_path / "otra-cola"
+    otra_credencial = {"huella_credencial": "credencial-2"}
+    sembrar(outbox, otra_cola, registro("otro-acceso"), reloj)
+    motor.drenar(otra_cola, falso, otra_credencial, reloj, max_registros=10, max_segundos=5)
+    assert outbox.estado(str(otra_cola))["done"] == 1
+
+    reloj.avanzar(3600)
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
+    assert outbox.estado(str(tmp_path))["done"] == 3
+
+
+def test_a4_el_tope_cuenta_consulta_envio_y_reconciliacion(motor, outbox, tmp_path, reloj):
+    primero, segundo = registro(), registro("segundo")
+    sembrar(outbox, tmp_path, primero, reloj)
+    sembrar(outbox, tmp_path, segundo, reloj, prioridad=1)
+    falso = ConsumidorFalso()
+    falso.programar("estado", identidad(primero), AUSENTE, COMPLETO)
+    falso.programar("enviar", identidad(primero), CONFLICTO)
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5, max_llamadas=3)
+
+    assert [(m, clave) for m, clave, _ in falso.llamadas] == [
+        (m, identidad(primero)) for m in ("estado", "enviar", "estado")
+    ]
+    assert outbox.estado(str(tmp_path))["outbox"] == 1
+    assert outbox.estado(str(tmp_path))["processing"] == 0
+
+
+def test_a4_tope_por_defecto_no_supera_la_rafaga(motor, outbox, tmp_path, reloj):
+    falso = ConsumidorFalso()
+    for i in range(32):
+        cuerpo = registro(f"entrada-{i}")
+        sembrar(outbox, tmp_path, cuerpo, reloj, prioridad=i)
+        clave = identidad(cuerpo)
+        falso.programar("estado", clave, AUSENTE, COMPLETO)
+        falso.programar("enviar", clave, CONFLICTO)
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=100, max_segundos=5)
+
+    assert 0 < len(falso.llamadas) <= 60
+    assert outbox.estado(str(tmp_path))["outbox"] > 0
+
+
+def test_purga_done_y_reencolado_con_otra_redaccion_concilia_sin_enviar(
+    motor, outbox, tmp_path, reloj
+):
+    cuerpo = registro()
+    clave = identidad(cuerpo)
+    motor.encolar(tmp_path, clave, cuerpo)
+    falso = ConsumidorFalso()
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=5, max_segundos=5)
+    assert falso.confirmaciones == [clave]
+    assert outbox.estado(str(tmp_path))["done"] == 1
+
+    reloj.avanzar(2 * 86400)
+    assert outbox.purgar_antiguos(str(tmp_path), "done", dias=1) == 1
+    falso.llamadas.clear()
+    motor.encolar(tmp_path, clave, registro(contenido="café [nuevo marcador]"))
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=5, max_segundos=5)
+
+    assert [(metodo, id_) for metodo, id_, _ in falso.llamadas] == [("estado", clave)]
+    assert len(falso.cuerpos_enviados) == 1
+    assert outbox.estado(str(tmp_path))["done"] == 1
+
+
+def test_cargador_rechaza_el_modulo_privado():
+    with pytest.raises(binit.AdaptadorNoDisponible, match="no cumple la forma"):
+        binit.cargar_adaptador("_delivery")
+    with pytest.raises(binit.AdaptadorNoDisponible, match="no se encontró"):
+        binit.cargar_adaptador("delivery")
+
+
+def test_motor_y_consumidor_no_dependen_del_cliente_de_red():
+    falso = Path(__file__).with_name("fixtures") / "consumidor_falso.py"
+    for ruta in (DELIVERY, falso):
+        arbol = ast.parse(ruta.read_text(encoding="utf-8"))
+        referencias = [
+            nodo.value if isinstance(nodo, ast.Constant) else ast.unparse(nodo)
+            for nodo in ast.walk(arbol)
+            if isinstance(nodo, (ast.Import, ast.ImportFrom))
+            or (isinstance(nodo, ast.Constant) and isinstance(nodo.value, str))
+        ]
+        assert not any("mcp_client" in ref or "mcp-client" in ref for ref in referencias)

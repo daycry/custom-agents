@@ -12,6 +12,7 @@ NUCLEO = (
     "skills/knowledge-services/scripts/backend-config.py",
     "skills/knowledge-services/scripts/knowledge-sync.py",
     "skills/knowledge-services/backends/__init__.py",
+    "skills/knowledge-services/backends/_delivery.py",
     "commands/doctor.md",
     "commands/setup.md",
 )
