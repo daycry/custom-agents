@@ -1016,6 +1016,7 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
   - entropía en contexto que excluye hex, UUID, ULID canónico, rutas y valores hechos de palabras.
 
   Aviso: la fase 9 (T-50) de Kairos volverá a tocar `privacy.py`.
+- **Nota de coordinación (sesión kairos, 2026-12-10, fase 9)**: T-50 cambia `privacy.py` (147bb44, en revisión con T-53; puede volver a cambiar y nos pasarán el commit de cierre). Frente a 4417ef8: `redact_log` redacta un secreto que aparezca como nombre de propiedad JSON (también en el repr de un dict); `has_sensitive` revisa las CLAVES de `structured` con las reglas de valor (prefijo de proveedor, JWT, `mp_`), no con las de nombre, y una clave con secreto da 422 `sensitive_source_requires_review`; `sanitize_payload` no renombra claves. Fuzz de kairos: 0 diferencias de saneamiento en 160.000 entradas. **Qué se vendoriza:** el commit de cierre de la fase 9 si llega antes de empezar esta tarea; si no, 4417ef8, y el criterio de claves queda pendiente hasta ese commit.
 - **Nota de coordinación (sesión kairos, 2026-12-10)**:
   - **Qué se vendoriza:** solo el commit de cierre de su fase 8 (T-48), ya en remoto. Incluye `privacy.py`, `privacy.mjs` y `docs/contracts/redaction-cases.json`. `4cbf17c` no es estable y su SHA desaparecerá, porque reescriben commits locales.
   - **Cargador:** `redaction-cases.json` lleva escapados los prefijos de proveedor, así que se lee con un parser JSON, nunca buscando cadenas en crudo.
@@ -1038,6 +1039,7 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 - [ ] El oráculo vendorizado es el `privacy.py` del T-42 cerrado, con commit y los dos sha256 en la ficha.
 - [ ] La sonda `{"nota": <JSON en 5 capas>, "relleno": "x"*20000}` y los casos del fuzz de superconjunto dan la misma decisión en local que en el oráculo (acepta o `RedaccionInvalida`), sin perder redacciones y con coste lineal.
 - [ ] `errores.json` clasifica «Serialized privacy input exceeds its scan budget» con `re.fullmatch`, y un test lo cubre.
+- [ ] (fase 9 de Kairos, T-50, 2026-12-10) Una clave de objeto con forma de secreto (prefijo de proveedor, JWT o `mp_`) se redacta en local antes de enviar, en `structured` y en cualquier objeto anidado, y nunca se manda una clave así: el servidor la rechaza con 422 `sensitive_source_requires_review`. Una clave que solo es un NOMBRE sensible (`password`) no se trata como secreto. El fuzz de superconjunto incluye claves con forma de secreto.
 
 ### T-14 — Construcción del documento: identidad, generación, evidencia del curator y topes
 
@@ -1348,7 +1350,7 @@ RED: `tests/test_kairos_it_harness.py::test_fix2_fase6_lectura_informa_el_motivo
 - [ ] RED: ledger de fixture con reapertura, veredicto y retro
 - [ ] GREEN: construcción de eventos, identidad, redacción y validación
 
-**Notas**: decisiones de identidad en el diseño («Identidad de eventos» y «Fuente de los hitos»). `capturar` es función OPCIONAL nueva del contrato: se documenta en `backends/README.md` en T-22.
+**Notas**: decisiones de identidad en el diseño («Identidad de eventos» y «Fuente de los hitos»). (sesión kairos, 2026-12-10, fase 9) Las claves de `payload.structured` con forma de secreto dan 422 `sensitive_source_requires_review` (ver T-27). Si algún envío usa `fields` de trabajos (`work-state`, `team-work`), ningún par puede llevar un secreto (`{"password": "<secreto>"}`, `{"key": "<alta entropía>"}`): el servidor lo rechaza con 422 `invalid_agent_input`; la validación local de T-17 debe rechazarlo antes de encolar. La tabla de rutas que guardan texto está en `docs/operations.md` del repo de kairos. `capturar` es función OPCIONAL nueva del contrato: se documenta en `backends/README.md` en T-22.
 
 ### T-20 — `episodic-sync.py`: captura, `event_status`, conciliación y prueba real episódica
 
