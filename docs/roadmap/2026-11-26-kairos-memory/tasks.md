@@ -928,6 +928,8 @@ RED: `skills/knowledge-services/scripts/test_delivery.py::test_tabla_de_transici
 
 **Notas**: decisiones D-01 y D-02 del plan (ampliación del resultado `configuracion` del diseño con la huella rechazada persistida). Cierre de Fase 5: Lente C obligatoria.
 
+RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_kairos_doctor.py::test_m8_doctor_avisa_de_la_entrega_pendiente_antigua` falló con 11 AssertionError (11 failed in 5.52s, exit 1). El 401 deja continuar y vuelve a usar la misma huella tras recargar, falta el contexto por huella y proyecto en los casos M5/M7 y faltan las huellas SHA-256, la antigüedad de M8 y la fila de entrega de /doctor. El test de persistencia busca ambas claves ficticias en los nombres y contenido de todos los archivos de estado y cola. usage-meter (Codex) midió 0,05 h IA y 3 min de reloj · 2026-12-10.
+
 ---
 
 ## Fase 6 — Publicación documental

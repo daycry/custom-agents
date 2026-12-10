@@ -1,10 +1,16 @@
 """Remedios del adaptador para /doctor, con respuestas MCP simuladas en memoria."""
 
+import importlib.util
 import json
+import re
 import socket
+from hashlib import sha256
+from pathlib import Path
 
 import pytest
 
+from fixtures.consumidor_falso import ConsumidorFalso, identidad
+from test_delivery import PENDIENTE, motor, outbox, registro, reloj, sembrar
 from test_kairos_salud import PROJECT, READ, TOOLS, WRITE, adapter_module, capacities, config
 
 
@@ -24,7 +30,7 @@ def sondear(adapter_module, config, monkeypatch):
     monkeypatch.setattr(socket.socket, "sendto", bloquear_red)
 
     def ejecutar(*, http_status=None, deprecation_at=None, tool_error=None,
-                 capture_mode="full", capture_allowed=True):
+                 capture_mode="full", capture_allowed=True, proyectar=capacities):
         peticiones = []
         tools = [{"name": nombre, "inputSchema": {"properties": {"project_id": {"type": "string"}}}}
                  for nombre in TOOLS]
@@ -62,7 +68,7 @@ def sondear(adapter_module, config, monkeypatch):
         monkeypatch.setattr(mcp, "http_request", responder)
         informe = adapter_module.health({**config, "base_url": "http://127.0.0.1:1"})
         assert not intentos
-        return capacities(informe), peticiones
+        return proyectar(informe), peticiones
 
     return ejecutar
 
@@ -137,3 +143,38 @@ def test_d02_error_de_herramienta_da_el_remedio_de_permisos(sondear, error, frag
     assert fila["estado"] == "degradado"
     remedio = (fila["remedio"] or "").casefold()
     assert all(fragmento in remedio for fragmento in fragmentos), fila
+
+
+def test_m8_doctor_avisa_de_la_entrega_pendiente_antigua(sondear, config, motor, outbox, reloj):
+    ruta_doctor = Path(__file__).resolve().parents[3] / "agent-kits" / "shared" / "doctor.py"
+    spec = importlib.util.spec_from_file_location("doctor_m8", ruta_doctor)
+    doctor = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(doctor)
+
+    cola = Path(config["_root"]) / ".claude" / "knowledge-services" / "_sync-outbox" / PROJECT
+    cuerpo = registro()
+    sembrar(outbox, cola, cuerpo, reloj)
+    falso = ConsumidorFalso()
+    falso.programar("estado", identidad(cuerpo), PENDIENTE)
+    huella = sha256(WRITE.removeprefix("Bearer ").encode()).hexdigest()
+    motor.drenar(cola, falso, {"huella_credencial": huella, "project_id": PROJECT}, reloj, 1, 5)
+
+    def filas(informe):
+        return doctor._lineas_capacidades_backend("memoria-externa", informe.get("capacidades"))
+
+    def avisos_de_entrega(filas_doctor):
+        return [fila for fila in filas_doctor if fila["estado"] == doctor.AVISO
+                and "entrega" in fila["que"].casefold()]
+
+    recientes, peticiones_recientes = sondear(proyectar=filas)
+    reloj.avanzar(3 * 86400)
+    antiguas, peticiones_antiguas = sondear(proyectar=filas)
+
+    assert peticiones_recientes == peticiones_antiguas
+    assert avisos_de_entrega(recientes) == []
+    avisos = avisos_de_entrega(antiguas)
+    assert len(avisos) == 1, antiguas
+    fila, = avisos
+    assert "pendiente" in fila["detalle"].casefold()
+    assert re.search(r"\b(?:3\s*d(?:ías?)?|72\s*h(?:oras?)?|259200\s*s)\b", fila["detalle"], re.I)
+    assert "el worker de kairos puede estar parado" in fila["arreglo"].casefold()
