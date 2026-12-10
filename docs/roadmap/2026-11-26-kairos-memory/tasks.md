@@ -1155,6 +1155,8 @@ RED: adicional CA-04 (escritura), `python -m pytest -q skills/knowledge-services
 
 **Notas**: contrato de `verify` y `rebuild` en `skills/knowledge-services/backends/README.md:64-65`. Prueba real opcional: `testing/kairos-it-fase6.md`. Cierre de Fase 6: Lente C obligatoria.
 
+RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py, tests/test_kairos_it_harness.py::test_publicacion_concilia_y_deja_una_lapida_por_nonce, agent-kits/shared/test_doctor.py::test_doctor_muestra_desfase_aunque_el_backend_declare_capacidades` falló con 13 failed in 36.20s (exit 1, 13 AssertionError). CA-08: revoke no consulta document_status en los cuatro casos. CA-09: solo se hizo la sonda de salud del manifiesto y verify devuelve no_verificable en los cuatro desfases. CA-06: --check no recupera la generación y --rebuild devuelve no_implementado. /doctor omite el aviso de verify con capacidades. El arnés solo admite lectura y rechaza publicacion · 2026-12-10.
+
 ---
 
 ## Fase 7 — Envío episódico (journal e hitos)

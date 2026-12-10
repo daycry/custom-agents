@@ -1,4 +1,4 @@
-"""Contrato de T-09 para la fase de lectura contra un servidor MCP local."""
+"""Fases de lectura y publicación del arnés contra un servidor MCP local."""
 
 import hashlib
 import json
@@ -90,7 +90,7 @@ def fake_mcp(monkeypatch):
     from fixtures.mcp_fake_server import mcp_fake_server
 
     @contextmanager
-    def start(*, mode="summary", fail_read=False, observe=None):
+    def start(*, mode="summary", fail_read=False, observe=None, publication=False, pending_jobs=False):
         policy = {"project_id": PROJECT, "capture_mode": mode, "capture_allowed": mode != "off"}
         remote_id = "6e5f6746-b917-50ff-bc16-c052bb932c29"
         ref = f"documental:{PROJECT}:{remote_id}:1"
@@ -117,8 +117,13 @@ def fake_mcp(monkeypatch):
             script[name] = [action] * 4
         tools = [{"name": name, "inputSchema": {"type": "object", "properties": {"project_id": {"type": "string"}}}}
                  for name in sorted(TOOLS)]
+        if publication:
+            del script["document_manifest"]
         with mcp_fake_server(bearer=READ_KEY, tools=tools, script=script) as server:
             server.bearer = FixtureCredentials()
+            if publication:
+                from test_kairos_revocacion_check import DocumentProjection
+                server.projection = DocumentProjection(server, PROJECT, pending_jobs=pending_jobs)
             if observe:
                 record = server.record
 
@@ -342,3 +347,52 @@ def test_la_ayuda_explica_los_requisitos_de_captura_y_del_worker(cli):
     assert re.search(r"dueño|propietari[oa]|owner", help_text)
     assert re.search(r"permis|permits?|scopes?|grants?", help_text)
     assert result.returncode == 0
+
+
+def test_publicacion_concilia_y_deja_una_lapida_por_nonce(cli, fake_mcp):
+    run, scratch = cli
+    observed_slugs = set()
+
+    def observe_approved():
+        for root in project_roots(scratch):
+            for entry in (root / "docs/knowledge/approved").rglob("*.md"):
+                observed_slugs.add(entry.stem)
+                slug = re.search(r"(?m)^slug:[ \t]*(\S+)", entry.read_text(encoding="utf-8"))
+                if slug:
+                    observed_slugs.add(slug[1])
+
+    with fake_mcp(publication=True, pending_jobs=True, observe=observe_approved) as server:
+        for nonce, worker in (("publicacion-uno", False), ("publicacion-dos", True)):
+            start = len(tool_calls(server))
+            server.projection.worker_runs = worker
+            settings = {"KAIROS_IT_NONCE": nonce}
+            if worker:
+                settings["KAIROS_IT_WORKER"] = "1"
+            result = run("--fase", "publicacion", port=server.port, settings=settings)
+            assert_ok(result)
+            assert f"kairos-it: nonce={nonce}" in result.stdout.splitlines()
+
+            history = tool_calls(server)[start:]
+            published = [call["arguments"]["document"] for call in history if call["name"] == "publish_document"]
+            assert published, history
+            assert {doc["version"] for doc in published} == {1}, published
+            doc_id = published[0]["document_id"]
+            assert {doc["document_id"] for doc in published} == {doc_id}, published
+            assert nonce in published[0]["source"]["uri"], published[0]
+            assert any(nonce in slug for slug in observed_slugs), observed_slugs
+
+            names = [call["name"] for call in history]
+            assert "revoke_document" in names, history
+            first_publish, revoke = names.index("publish_document"), names.index("revoke_document")
+            assert "document_manifest" in names[first_publish + 1:revoke], history
+            assert any(call["name"] == "document_status" and call["arguments"]["document_id"] == doc_id
+                       for call in history[revoke + 1:]), history
+            assert [call["arguments"] for call in history if call["name"] == "revoke_document"] == [
+                {"project_id": PROJECT, "document_id": doc_id, "version": 2},
+            ]
+            assert server.projection.items[doc_id]["deleted"]
+            if worker:
+                assert server.projection.status_checks.get(doc_id, 0) >= 3, history
+
+    assert len(server.projection.items) == 2
+    assert all(item["deleted"] for item in server.projection.items.values())

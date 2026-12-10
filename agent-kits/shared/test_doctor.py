@@ -3037,6 +3037,25 @@ def test_el_aviso_de_un_verify_ok_llega_al_usuario(tmp_path):
     assert "rebuild" in texto, texto
 
 
+def test_doctor_muestra_desfase_aunque_el_backend_declare_capacidades(tmp_path):
+    cap = _cap_backend(tmp_path, {})
+    backend = _BackendsModFake(
+        salud={"estado": "sano", "capacidades": [
+            {"nombre": "lectura", "estado": "sano", "detalle": "lectura operativa"},
+        ]},
+        verificacion={"ok": False, "estado": "desfase", "desfase": [
+            {"motivo": "falta la entrada de prueba", "remedio": "ejecuta knowledge-sync.py --rebuild"},
+        ]},
+    )
+
+    informe = doctor._linea_capacidad(str(tmp_path), cap, backend, FIXTURES_BACKENDS)
+    filas = informe if isinstance(informe, list) else [informe]
+
+    assert any(fila["estado"] == doctor.OK and fila["detalle"] == "lectura operativa" for fila in filas)
+    assert any(fila["estado"] == doctor.AVISO and "falta la entrada de prueba" in fila["detalle"]
+               and "--rebuild" in fila["arreglo"] for fila in filas), filas
+
+
 def test_el_detalle_de_un_error_de_config_sale_saneado(tmp_path):
     """Gap #137 (CWE-117): la rama `estado == "error"` de `_linea_capacidad` interpolaba CRUDO el
     `detalle` de validacion de `taxonomy.json` (texto del proyecto) en el markdown de /doctor."""
