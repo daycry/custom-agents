@@ -246,6 +246,18 @@ def test_error_dns_distingue_temporal_y_definitivo(mcp_client, local_network, mo
     assert outcome.get("status") == status
 
 
+def test_plazo_total_vencido_no_abre_red(mcp_client, mcp_server, local_network):
+    with mcp_server() as server:
+        client = mcp_client.McpClient(f"http://127.0.0.1:{server.port}", bearer=BEARER,
+                                      clock=lambda: 10, deadline_at=10)
+        outcome = client.initialize()
+
+    assert outcome.get("error") == "timeout"
+    assert outcome.get("status") == "transitorio"
+    assert not server.requests
+    assert not local_network.attempts
+
+
 @pytest.mark.parametrize("encode", [
     pytest.param(str, id="literal"),
     pytest.param(lambda value: json.dumps(value)[1:-1], id="json"),

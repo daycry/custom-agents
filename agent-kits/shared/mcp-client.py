@@ -8,6 +8,7 @@ import re
 import socket
 import ssl
 import urllib.request
+from base64 import b64encode, urlsafe_b64encode
 from concurrent.futures import Future
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -16,7 +17,7 @@ from math import ceil
 from threading import BoundedSemaphore, Lock, Thread
 from time import monotonic
 from urllib.error import URLError
-from urllib.parse import urlsplit
+from urllib.parse import quote, quote_plus, urlsplit
 
 
 _REQUEST_LIMIT = 262_144
@@ -133,10 +134,12 @@ def _resolve(parts, allow_remote, deadline):
 
 
 class _Deadline:
-    def __init__(self, clock, write):
+    def __init__(self, clock, write, deadline_at):
         self.clock = clock
         self.write = write
         self.end = clock() + (40 if write else 5)
+        if deadline_at is not None:
+            self.end = min(self.end, deadline_at)
         self.send_started = False
 
     @property
@@ -244,11 +247,13 @@ def _request_headers(headers):
     return safe
 
 
-def http_request(url, *, method, body=None, headers=None, allow_remote=False, write=False, clock=None):
+def http_request(url, *, method, body=None, headers=None, allow_remote=False, write=False,
+                 clock=None, deadline_at=None):
     """Send one HTTP request and return its integer status, headers and raw body bytes.
 
     Pass serialized bytes (at most 262,144), an optional header mapping and a
     monotonic clock in seconds. Use write=True for a 40 s budget instead of 5 s.
+    An absolute deadline_at on the same clock can shorten that budget.
     Only loopback and private addresses are allowed by default. Remote addresses
     require allow_remote=True and HTTPS. Redirects and environment proxies are
     disabled. A rejected request or unreadable response returns an error code
@@ -256,7 +261,7 @@ def http_request(url, *, method, body=None, headers=None, allow_remote=False, wr
     response byte limit is 2 MiB. Transport interruptions are transient until
     a write starts, at which point they signal uncertain delivery.
     """
-    deadline = _Deadline(monotonic if clock is None else clock, write)
+    deadline = _Deadline(monotonic if clock is None else clock, write, deadline_at)
     if body is not None and not isinstance(body, bytes):
         return _failure("invalid_request", "permanente")
     if body is not None and len(body) > _REQUEST_LIMIT:
@@ -269,10 +274,15 @@ def http_request(url, *, method, body=None, headers=None, allow_remote=False, wr
         return _failure("invalid_request", "permanente")
 
     try:
+        deadline.remaining()
         addresses = _resolve(_url_parts(url), allow_remote, deadline)
     except TimeoutError:
         return _failure("timeout", "transitorio")
-    except (ValueError, socket.gaierror):
+    except socket.gaierror as error:
+        if error.errno == socket.EAI_AGAIN:
+            return _failure("transport_error", "transitorio")
+        return _failure("destination_rejected")
+    except ValueError:
         return _failure("destination_rejected")
     except OSError:
         return _failure("transport_error", "transitorio")
@@ -305,12 +315,25 @@ def http_request(url, *, method, body=None, headers=None, allow_remote=False, wr
         return {**_failure(code, deadline.interruption_status), **received}
 
 
-def _without_bearer(value, bearer):
+def _bearer_pattern(bearer):
+    variants = {bearer, json.dumps(bearer)[1:-1], json.dumps(bearer, ensure_ascii=False)[1:-1]}
+    for encode in (b64encode, urlsafe_b64encode):
+        encoded = encode(bearer.encode("utf-8")).decode("ascii")
+        variants.update((encoded, encoded.rstrip("=")))
+    patterns = {re.escape(value) for value in variants}
+    for encode in (quote, quote_plus):
+        encoded = encode(bearer, safe="")
+        # Percent escapes are case-insensitive, but the rest of the token is not.
+        patterns.add(re.sub(r"%[0-9A-F]{2}", lambda match: f"(?i:{match[0]})", re.escape(encoded)))
+    return re.compile("|".join(sorted(patterns, key=lambda pattern: (-len(pattern), pattern))))
+
+
+def _without_bearer(value, pattern):
     if isinstance(value, dict):
-        return {key.replace(bearer, "[redacted]"): _without_bearer(item, bearer) for key, item in value.items()}
+        return {pattern.sub("[redacted]", key): _without_bearer(item, pattern) for key, item in value.items()}
     if isinstance(value, list):
-        return [_without_bearer(item, bearer) for item in value]
-    return value.replace(bearer, "[redacted]") if isinstance(value, str) else value
+        return [_without_bearer(item, pattern) for item in value]
+    return pattern.sub("[redacted]", value) if isinstance(value, str) else value
 
 
 def _retry_seconds(value):
@@ -356,7 +379,7 @@ class McpClient:
     tool error message. A retry delay defers subsequent calls on this client.
     """
 
-    def __init__(self, base_url, *, bearer, allow_remote=False, clock=None, error_rules=()):
+    def __init__(self, base_url, *, bearer, allow_remote=False, clock=None, error_rules=(), deadline_at=None):
         try:
             parts = _url_parts(base_url)
             if "?" in base_url:
@@ -365,13 +388,20 @@ class McpClient:
         except ValueError:
             self._url = None
         self._bearer = bearer
+        self._bearer_mask = _bearer_pattern(bearer) if bearer else None
         self._allow_remote = allow_remote
         self._clock = monotonic if clock is None else clock
+        self._deadline_at = deadline_at
         self.error_rules = error_rules
         self._retry_at = float("-inf")
         self._retry_lock = Lock()
         self._ids = count(1)
         self._version = None
+
+    @property
+    def valid_base_url(self):
+        """Whether the URL has a valid base form, without resolving or connecting to the host."""
+        return self._url is not None
 
     def initialize(self):
         self._version = None
@@ -424,7 +454,7 @@ class McpClient:
             headers["MCP-Protocol-Version"] = self._version
         response = http_request(
             self._url, method="POST", body=body, headers=headers,
-            allow_remote=self._allow_remote, write=write, clock=self._clock,
+            allow_remote=self._allow_remote, write=write, clock=self._clock, deadline_at=self._deadline_at,
         )
         response_headers = response.get("headers", {})
         outcome = self._rpc_outcome(response, response_headers, message, write=write, notification=notification)
@@ -458,8 +488,8 @@ class McpClient:
                 raise ValueError
             if is_error:
                 return self._tool_failure(result, status)
-            if self._bearer:
-                result = _without_bearer(result, self._bearer)
+            if self._bearer_mask is not None:
+                result = _without_bearer(result, self._bearer_mask)
         except (ValueError, RecursionError):
             return _failure("invalid_response", http_status=status)
         return {"result": result, "http_status": status}
@@ -473,7 +503,7 @@ class McpClient:
         if not isinstance(block, dict) or block.get("type") != "text" or not isinstance(block.get("text"), str):
             return outcome
         text = block["text"]
-        outcome["message"] = _without_bearer(text, self._bearer) if self._bearer else text
+        outcome["message"] = _without_bearer(text, self._bearer_mask) if self._bearer_mask is not None else text
         # Skip oversized messages so a prefix can never match as a complete error.
         if len(text) > _TOOL_ERROR_MATCH_LIMIT:
             return outcome

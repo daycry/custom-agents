@@ -232,6 +232,8 @@ PERMANENT_MESSAGES = (
     "Request does not match the API contract",
     "Timezone is required",
     "Structured observation does not match its schema: 'type' is a required property",
+    "Structured observation does not match its schema: additionalProperties at /payload/structured",
+    "Structured observation does not match its schema: required at /payload/structured/schema_version",
     "Fact evidence must quote its source literally",
     "Invalid grounded fact",
     "At most 30 grounded facts are permitted",

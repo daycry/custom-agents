@@ -506,9 +506,9 @@ RED: `agent-kits/shared/test_redact_para.py::test_oraculo_presupuesto_de_reescan
 
 - **Descripción**: crear `skills/knowledge-services/backends/kairos.py` con las 6 funciones del contrato (las de escritura, de momento, devuelven «no implementado todavía» declarado, sin red) y `kairos_assets/errores.json` con la tabla de mensajes de la spec (regex, clase, extracción de `retry_after`). `health(cfg)` hace la salud por capacidad con llamadas reales de solo lectura (`capture_policy` con cada clave; `document_manifest(limit: 1)` con la de escritura) y devuelve el enum del contrato más una lista `capacidades` con nombre, estado, detalle y remedio. Nunca mira `serverInfo.version`.
 - **Changelog**: El plugin incluye un adaptador para Kairos, apagado hasta que se configura, que comprueba cada capacidad con una llamada real de solo lectura.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 7,2h · real —
-- **Tiempo IA (ejec.)**: est. 2,76h · real —
+- **Tiempo IA (ejec.)**: est. 2,76h · real 0,05h RED y 0,13h GREEN (medición parcial de GREEN)
 - **Supervisión**: est. 0,69h (≈25 % IA) · real —
 - **Previsión IA**: 1,82M in / 158k out tok · 16 €
 - **Dependencias**: T-05
@@ -520,24 +520,32 @@ RED: `agent-kits/shared/test_redact_para.py::test_oraculo_presupuesto_de_reescan
   - `python -m pytest -q skills/knowledge-services/scripts/test_backends_init.py skills/knowledge-services/scripts/test_knowledge_sync.py` → verde
 
 **Criterios de aceptación**
-- [ ] `cargar_adaptador("kairos")` carga el módulo y valida las 6 funciones sin tocar `backends/__init__.py`.
-- [ ] CA-21: sin `revoke_document` en `tools/list` solo la revocación sale degradada nombrando la herramienta; con `serverInfo.version: 0.0.0` nada cambia; con `tools/list` completo y `capture_policy` en error, la lectura sale degradada; herramientas y campos de más se ignoran.
-- [ ] CA-23 (parte del adaptador): cada mensaje de la tabla de la spec casa su clase con `re.fullmatch`; un mensaje con texto extra no casa.
-- [ ] CA-11 (salud): sin clave de escritura, las capacidades de escritura salen «sin clave de escritura» y no se hace ninguna llamada con otra clave.
-- [ ] Con configuración inválida, `health` devuelve `error` sin abrir red.
-- [ ] (validación kairos 2026-12-09, A7) `errores.json` incluye una regla `permanente` con `(?s)` para `Error executing tool <x>: <n> validation error for <x>Arguments\n…` (UUID mal formado, `tools.py:192-193`) y la forma con prefijo `Error executing tool <x>: Unknown tool: <x>` (`tools.py:183-184`); un test cubre ambas.
-- [ ] (validación kairos 2026-12-09, A3) Las reglas de 429 de `errores.json` exigen el sufijo `[code=… retry_after=N]`; `too_many_streams` se documenta como inalcanzable por MCP (ninguna herramienta abre flujos), con la regla presente por defensa.
-- [ ] (deuda m5 de la Fase 2) Un fallo de DNS temporal (`socket.gaierror` con EAI_AGAIN) se clasifica `transitorio` y uno definitivo (EAI_NONAME) sigue `fallo`. La clave Bearer no aparece en los errores ni en su forma literal ni escapada (JSON, URL o base64).
+- [x] `cargar_adaptador("kairos")` carga el módulo y valida las 6 funciones sin tocar `backends/__init__.py`.
+- [x] CA-21: sin `revoke_document` en `tools/list` solo la revocación sale degradada nombrando la herramienta; con `serverInfo.version: 0.0.0` nada cambia; con `tools/list` completo y `capture_policy` en error, la lectura sale degradada; herramientas y campos de más se ignoran.
+- [x] CA-23 (parte del adaptador): cada mensaje de la tabla de la spec casa su clase con `re.fullmatch`; un mensaje con texto extra no casa.
+- [x] CA-11 (salud): sin clave de escritura, las capacidades de escritura salen «sin clave de escritura» y no se hace ninguna llamada con otra clave.
+- [x] Con configuración inválida, `health` devuelve `error` sin abrir red.
+- [x] (validación kairos 2026-12-09, A7) `errores.json` incluye una regla `permanente` con `(?s)` para `Error executing tool <x>: <n> validation error for <x>Arguments\n…` (UUID mal formado, `tools.py:192-193`) y la forma con prefijo `Error executing tool <x>: Unknown tool: <x>` (`tools.py:183-184`); un test cubre ambas.
+- [x] (validación kairos 2026-12-09, A3) Las reglas de 429 de `errores.json` exigen el sufijo `[code=… retry_after=N]`; `too_many_streams` se documenta como inalcanzable por MCP (ninguna herramienta abre flujos), con la regla presente por defensa.
+- [x] (deuda m5 de la Fase 2) Un fallo de DNS temporal (`socket.gaierror` con EAI_AGAIN) se clasifica `transitorio` y uno definitivo (EAI_NONAME) sigue `fallo`. La clave Bearer no aparece en los errores ni en su forma literal ni escapada (JSON, URL o base64).
 
 **Subtareas**
-- [ ] RED: carga por `type` y los cuatro escenarios de CA-21
-- [ ] `errores.json` con origen y fecha (contrato 0.4.1 y mensajes del hito B)
-- [ ] GREEN: `health` por capacidad dentro del tope de `/doctor`
+- [x] RED: carga por `type` y los cuatro escenarios de CA-21
+- [x] `errores.json` con origen y fecha (contrato 0.4.1 y mensajes del hito B)
+- [x] GREEN: `health` por capacidad dentro del tope de `/doctor`
 
 **Notas**: contrato en `skills/knowledge-services/backends/README.md:61` (`health`) y `:84` (`puede_leer`). Patrón de adaptador: `skills/knowledge-services/scripts/fixtures/adaptador_prueba.py`. Los mensajes de cuota y de flujos del hito B se escriben con `fullmatch` y parte central tolerante hasta que Kairos publique el texto exacto (decisión D-03).
 
 
 RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kairos_salud.py agent-kits/shared/test_mcp_client_errores.py` falló con 60 AssertionError, 68 passed (exit 1, 6.69 s): faltan las funciones del contrato, el informe de salud y las reglas de errores, EAI_AGAIN devuelve fallo y la credencial de prueba aparece en JSON, URL y base64. usage-meter (Codex): 0,05 h IA y 6 min de reloj medidos en RED · 2026-12-10.
+
+**Evidencia GREEN (2026-12-10)**
+
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_salud.py` devolvió `65 passed in 1.87s` (exit 0).
+- `python -m pytest -q skills/knowledge-services/scripts/test_backends_init.py skills/knowledge-services/scripts/test_knowledge_sync.py` devolvió `64 passed in 13.37s` (exit 0). El control exige exactamente `__init__.py` y `kairos.py`, bloquea los accesos a red y configuración durante la carga y confirma que `adaptador-prueba` no se resuelve en `BACKENDS_DIR`.
+- `test_nucleo_sin_backend_concreto.py`, `test_retired_backends_absent.py`, los tres `test_mcp_client*.py` y `test_mcp_fake_server.py` devolvieron `158 passed in 16.66s` (exit 0), incluida la comprobación de que un plazo vencido impide abrir red. `tests/test_hook_network_egress.py` devolvió `91 passed in 54.02s` (exit 0).
+- `export-interop.py --check` confirmó 84 ficheros al día y `lint_plugin.py` dio 0 errores y los 16 avisos previos. `scope-check.py --base bd250f0` devolvió exit 0. La base `1436aaa` devolvió exit 1 por 33 ficheros fuera de alcance y cuatro criterios modificados antes de GREEN.
+- `usage-meter` persistió la ventana GREEN `win-399fcb90bb254aee81fb2294a352b6c1` y dejó T-06 en `en-revision`. Registró 9 min de reloj y 0,13 h IA con cobertura parcial y atribución por proyecto.
 
 ### T-07 — Lectura con `--intent`: `puede_leer` y `consultar` con respaldo local
 
