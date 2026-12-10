@@ -899,6 +899,8 @@ RED: `skills/knowledge-services/scripts/test_delivery.py::test_tabla_de_transici
 - `export-interop.py --check` confirmó 84 ficheros al día. `lint_plugin.py` devolvió 0 errores y los 16 avisos previos. `evals/check.py` devolvió 228 casos y 0 errores. `scope-check.py --base HEAD` devolvió 0 archivos fuera de alcance. Con base `1436aaa` siguen los 33 archivos y cuatro criterios de commits anteriores (exit 1).
 - `usage-meter` registró 0,10 h de IA y 7 min de reloj para GREEN, con cobertura completa y atribución por sesión (`win-478d48f836b54226a57cb33037ae89d7`).
 
+RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_delivery.py -k "fix1 or m6_para_toda or a4_cuota_detiene"` falló con 8 AssertionError (fix1, I2, m1 y m3). I2 reclamó 0 sobres en dos drenajes de 5 s con 2.000 sobres y reloj simulado (sonda real, 0 registros en 5,032 s). m1 guardó 50.027 caracteres con controles donde se esperaban 400 saneados. m3 dejó el aplazamiento en el sobre y la segunda credencial hizo 0 llamadas tras un 429 o una cuota. Pytest devolvió 8 failed, 2 passed, 27 deselected in 14.20s (exit 1). usage-meter (Codex) midió la pasada conjunta T-12/T-13 en 0,09 h IA y 8 min de reloj · 2026-12-10.
+
 ### T-13 — Contexto de acceso, credencial rechazada y configuración retenida
 
 - **Descripción**: el motor guarda el contexto de acceso por (huella de la clave, `project_id`) con invalidación (M5) y retiene sin dead-letter los registros de `configuracion` (M7). Un 401 marca la huella como rechazada en el estado del motor: ninguna ejecución posterior con la misma huella hace peticiones de escritura y el informe da el remedio; al cambiar el fichero de clave (huella nueva) se reanuda. Avisos por antigüedad de `pendiente` (M8) para `--status` y `/doctor`.
@@ -937,6 +939,8 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_deli
 - El motor expone `estado()` con un umbral de 24 h por defecto. `/doctor` consume ese estado local y conserva las mismas peticiones de la sonda. T-20 integra el estado en la CLI episódica.
 - `lint_plugin.py` → 0 errores, 16 avisos previos. `export-interop.py --check` → 84 ficheros al día. `scope-check.py --base HEAD` → 0 ficheros fuera de alcance y 0 criterios alterados. Con la base histórica `1436aaa`, informa de 33 ficheros fuera de alcance y 4 criterios modificados en commits previos al GREEN.
 - `usage-meter` (Codex) registró 0,15 h IA y 9 min de reloj, con cobertura completa y atribución por sesión (`win-661e532589a646acb31a42e868ef67c3`).
+
+RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_kairos_doctor.py -k "fix1 or persiste_el_hash or marca-legible"` falló con 14 AssertionError (fix1, I1, I3, m2 y m4). I1 omitió la sonda de acceso y su clasificación 401/configuración. I3 leyó 2.000 marcas, falló ante marcas corruptas y health consumió 1,25 s simulados de un plazo de 1 s (la sonda real de estado tardó 82,435 s). m2 guardó literal el valor hexadecimal de 64 caracteres. m4 conservó el permiso de lectura de Everyone en la DACL real de .delivery. Pytest devolvió 14 failed, 1 passed, 22 deselected in 14.97s (exit 1). Medición conjunta con T-12 · 2026-12-10.
 
 ---
 

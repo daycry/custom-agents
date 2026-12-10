@@ -98,6 +98,15 @@ def leer(ruta):
     return json.loads(ruta.read_text(encoding="utf-8"))
 
 
+def sembrar_lote(cola, cantidad):
+    sobres = cola / "outbox"
+    sobres.mkdir()
+    for i in range(cantidad):
+        grupo = f"entrada-{i:04d}"
+        (sobres / f"{grupo}.json").write_text(json.dumps(registro(grupo)), encoding="utf-8")
+    return sobres
+
+
 def test_encolar_conserva_el_primer_cuerpo_de_cada_identidad(motor, tmp_path):
     v1 = registro()
     sobres = tmp_path / "outbox"
@@ -315,9 +324,10 @@ def test_m6_para_toda_la_credencial_sin_consumir_intentos(
     assert outbox.estado(str(tmp_path))["dead-letter"] == 0
     datos = leer(Path(f"{sobre}.intentos"))
     assert datos["intentos"] == 2
-    assert datos["no_antes_de"] > reloj.time()
-    if espera is not None:
-        assert datos["no_antes_de"] == reloj.time() + espera
+    if espera is None:
+        assert datos["no_antes_de"] > reloj.time()
+    else:
+        assert datos["no_antes_de"] <= reloj.time()
         reloj.avanzar(espera - 1)
         motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
         assert len(falso.llamadas) == len(esperadas)
@@ -344,11 +354,13 @@ def test_a4_cuota_detiene_escrituras_y_permite_conciliar(motor, outbox, tmp_path
     assert outbox.estado(str(tmp_path))["done"] == 1
     assert outbox.estado(str(tmp_path))["outbox"] == 2
 
-    # La outbox admite como máximo una hora por aplazamiento. La cuota sigue vigente.
+    # La cuota sigue vigente después de una hora, pero permite conciliar.
     reloj.avanzar(3600)
     falso.llamadas.clear()
     motor.drenar(tmp_path, falso, CFG, reloj, max_registros=10, max_segundos=5)
-    assert all(m == "estado" for m, _, _ in falso.llamadas)
+    assert sorted((m, clave) for m, clave, _ in falso.llamadas) == sorted([
+        ("estado", identidad(agotada)), ("estado", identidad(ausente)),
+    ])
     assert outbox.estado(str(tmp_path))["outbox"] == 2
 
     otra_cola = tmp_path / "otra-cola"
@@ -488,3 +500,73 @@ def test_motor_y_consumidor_no_dependen_del_cliente_de_red():
             or (isinstance(nodo, ast.Constant) and isinstance(nodo.value, str))
         ]
         assert not any("mcp_client" in ref or "mcp-client" in ref for ref in referencias)
+
+
+def test_fix1_i2_cada_drenaje_avanza_con_2000_sobres(motor, tmp_path, reloj, monkeypatch):
+    sobres = sembrar_lote(tmp_path, 2000)
+    abrir = Path.open
+    plazo = 5
+
+    def abrir_con_coste(ruta, *args, **kwargs):
+        if ruta.parent == sobres and ruta.suffix == ".json":
+            reloj.avanzar(1 / 32)
+        return abrir(ruta, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", abrir_con_coste)
+    falso = ConsumidorFalso()
+    avances = []
+    for _ in range(2):
+        inicio = reloj.monotonic()
+        informe = motor.drenar(tmp_path, falso, CFG, reloj, max_registros=1,
+                               max_segundos=plazo, max_llamadas=2)
+        avances.append((informe["registros"], informe["llamadas"], reloj.monotonic() - inicio))
+
+    assert len(falso.confirmaciones) == 2, avances
+    assert all(registros == 1 and llamadas <= 2 and segundos <= plazo
+               for registros, llamadas, segundos in avances), avances
+
+
+def test_fix1_m1_sanea_y_acota_la_causa_guardada(motor, outbox, tmp_path, reloj):
+    cuerpo = registro()
+    sembrar(outbox, tmp_path, cuerpo, reloj)
+    falso = ConsumidorFalso()
+    causa = "Versión inválida:\x1b[2J\r\n\x85\u202e\u2028\u2029" + "x" * 50_000
+    falso.programar("enviar", identidad(cuerpo), {"status": "permanente", "causa": causa})
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=1, max_segundos=5)
+
+    sidecar, = (tmp_path / "dead-letter").glob("*.causa.json")
+    esperada = ("Versión inválida:" + " " * 7 + "x" * 400)[:400]
+    guardada = leer(sidecar)["causa"]
+    assert (len(guardada), guardada[:32]) == (400, esperada[:32])
+    assert guardada == esperada
+
+
+@pytest.mark.parametrize("metodo,limite", [
+    pytest.param("estado", {"http_status": 429}, id="429-al-conciliar"),
+    pytest.param("enviar", {"http_status": 429}, id="429-al-enviar"),
+    pytest.param("enviar", {"error_code": "quota_exceeded"}, id="cuota-al-enviar"),
+])
+def test_fix1_m3_otra_credencial_puede_entregar_el_mismo_sobre(
+    motor, outbox, tmp_path, reloj, metodo, limite,
+):
+    cuerpo = registro()
+    clave = identidad(cuerpo)
+    sobre = sembrar(outbox, tmp_path, cuerpo, reloj, intentos=2)
+    otra_cfg = {**CFG, "huella_credencial": "credencial-2"}
+    falso = ConsumidorFalso()
+    falso.programar(metodo, clave, {"status": "transitorio", "retry_after": 3000, **limite})
+
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=1, max_segundos=5)
+    intentos = leer(Path(f"{sobre}.intentos"))["intentos"]
+    falso.llamadas.clear()
+    motor.drenar(tmp_path, falso, CFG, reloj, max_registros=1, max_segundos=5)
+    espera_con_la_misma = falso.llamadas.copy()
+    falso.llamadas.clear()
+    motor.drenar(tmp_path, falso, otra_cfg, reloj, max_registros=1, max_segundos=5)
+
+    assert falso.llamadas == [(paso, clave, otra_cfg["huella_credencial"]) for paso in ("estado", "enviar")]
+    assert falso.confirmaciones == [clave]
+    assert intentos == 2
+    assert espera_con_la_misma == ([("estado", clave, CFG["huella_credencial"])]
+                                 if "error_code" in limite else [])

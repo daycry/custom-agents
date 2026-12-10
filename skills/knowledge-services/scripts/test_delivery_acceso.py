@@ -1,12 +1,16 @@
 """Acceso y avisos durables del motor, con reloj y consumidor en memoria."""
 
 import importlib.util
+import os
+import shutil
+import stat
+import subprocess
 from hashlib import sha256
 
 import pytest
 
 from fixtures.consumidor_falso import ConsumidorFalso, identidad
-from test_delivery import COMPLETO, PENDIENTE, leer, motor, outbox, registro, reloj, sembrar
+from test_delivery import AUSENTE, COMPLETO, PENDIENTE, leer, motor, outbox, registro, reloj, sembrar, sembrar_lote
 
 
 CLAVE_INICIAL = "fixture-secret-initial-4bf42d"
@@ -18,8 +22,8 @@ REMEDIO_401 = "clave caducada, revocada o rotada: crea o rota la clave y actuali
 RECHAZADA = {"status": "credencial_rechazada", "http_status": 401, "remedy": REMEDIO_401}
 
 
-def _drenar(motor, cola, consumidor, reloj, cfg=CFG):
-    return motor.drenar(cola, consumidor, cfg, reloj, max_registros=10, max_segundos=5)
+def _drenar(motor, cola, consumidor, reloj, cfg=CFG, **topes):
+    return motor.drenar(cola, consumidor, cfg, reloj, max_registros=10, max_segundos=5, **topes)
 
 
 @pytest.mark.parametrize("fase", ["estado", "enviar"])
@@ -131,7 +135,7 @@ def test_persiste_el_hash_sin_escribir_el_valor_de_la_clave(motor, outbox, reloj
 
     for cfg in (CFG, rotada):
         _drenar(motor, tmp_path, falso, reloj, cfg)
-        huella = cfg["huella_credencial"]
+        huella = sha256(cfg["huella_credencial"].encode()).hexdigest()
         for ruta in tmp_path.rglob("*"):
             if not ruta.is_file():
                 continue
@@ -143,7 +147,7 @@ def test_persiste_el_hash_sin_escribir_el_valor_de_la_clave(motor, outbox, reloj
                 huellas_en_estado.add(huella)
         reloj.avanzar(7 * 86400)
 
-    assert huellas_en_estado == {HUELLA_INICIAL, HUELLA_ROTADA}, "Faltan las huellas SHA-256 de los rechazos"
+    assert huellas_en_estado == {sha256(h.encode()).hexdigest() for h in (HUELLA_INICIAL, HUELLA_ROTADA)}
 
 
 def test_m8_estado_conserva_la_antiguedad_desde_el_primer_pendiente(motor, outbox, reloj, tmp_path):
@@ -167,3 +171,165 @@ def test_m8_estado_conserva_la_antiguedad_desde_el_primer_pendiente(motor, outbo
     _drenar(motor, tmp_path, falso, reloj)
 
     assert (antes, reciente, antiguo, antiguedad()) == (None, None, 61, None)
+
+
+class ConsumidorConSonda(ConsumidorFalso):
+    def __init__(self, resultado_sonda=COMPLETO):
+        super().__init__()
+        self.resultado_sonda = resultado_sonda
+
+    def probar_acceso(self, cfg):
+        huella, proyecto = cfg["huella_credencial"], cfg["project_id"]
+        self.llamadas.append(("probar_acceso", proyecto, huella))
+        assert not cfg["acceso_probado"](huella, proyecto)
+        return self.resultado_sonda
+
+    def estado_remoto(self, cuerpo, cfg):
+        huella, proyecto = cfg["huella_credencial"], cfg["project_id"]
+        probado = cfg["acceso_probado"]
+        assert not probado(huella, "otro-proyecto")
+        assert not probado(HUELLA_ROTADA, proyecto)
+        self.llamadas.append(("estado", identidad(cuerpo), huella))
+        return AUSENTE if probado(huella, proyecto) else {"status": "configuracion"}
+
+
+def test_fix1_i1_una_sonda_demuestra_acceso_antes_del_primer_envio(motor, outbox, reloj, tmp_path):
+    cuerpos = [registro(f"nueva-{i}") for i in range(3)]
+    for i, cuerpo in enumerate(cuerpos):
+        sembrar(outbox, tmp_path, cuerpo, reloj, prioridad=i)
+    falso = ConsumidorConSonda()
+
+    informe = _drenar(motor, tmp_path, falso, reloj, max_llamadas=7)
+
+    assert falso.llamadas[:1] == [("probar_acceso", CFG["project_id"], HUELLA_INICIAL)]
+    assert [paso for paso, _, _ in falso.llamadas] == ["probar_acceso"] + ["estado", "enviar"] * 3
+    assert informe["llamadas"] == 7
+    assert set(falso.confirmaciones) == {identidad(cuerpo) for cuerpo in cuerpos}
+    assert outbox.estado(str(tmp_path))["done"] == 3
+
+
+def test_fix1_i1_la_sonda_consume_una_llamada_del_presupuesto(motor, outbox, reloj, tmp_path):
+    sembrar(outbox, tmp_path, registro(), reloj)
+    falso = ConsumidorConSonda()
+
+    informe = _drenar(motor, tmp_path, falso, reloj, max_llamadas=1)
+
+    assert falso.llamadas == [("probar_acceso", CFG["project_id"], HUELLA_INICIAL)]
+    assert informe["llamadas"] == 1
+    assert outbox.estado(str(tmp_path))["outbox"] == 1
+
+
+@pytest.mark.parametrize("respuesta,motivo", [
+    pytest.param({"status": "transitorio", "http_status": 401}, "credencial_rechazada", id="http-401"),
+    pytest.param({"status": "configuracion", "causa": "Proyecto no visible"}, "configuracion",
+                 id="configuracion"),
+])
+def test_fix1_i1_clasifica_el_fallo_de_la_sonda(motor, outbox, reloj, tmp_path, respuesta, motivo):
+    sembrar(outbox, tmp_path, registro(), reloj)
+    falso = ConsumidorConSonda(respuesta)
+
+    informe = _drenar(motor, tmp_path, falso, reloj)
+    assert (informe["motivo"], informe["llamadas"], falso.llamadas) == (
+        motivo, 1, [("probar_acceso", CFG["project_id"], HUELLA_INICIAL)],
+    )
+    estado = outbox.estado(str(tmp_path))
+    assert (estado["outbox"], estado["processing"], estado["dead-letter"]) == (1, 0, 0)
+    if motivo == "credencial_rechazada":
+        assert informe.get("remedio") == REMEDIO_401
+        siguiente = _drenar(motor, tmp_path, falso, reloj)
+        assert (siguiente["motivo"], siguiente["llamadas"]) == (motivo, 0)
+
+
+@pytest.mark.parametrize("corrupta", [
+    pytest.param(b"invalida", id="texto"),
+    pytest.param(b"NaN", id="no-finita"),
+    pytest.param(b"1" * 65, id="demasiado-larga"),
+])
+def test_fix1_i3_cuenta_la_marca_ilegible_y_conserva_la_antiguedad(
+    motor, outbox, reloj, tmp_path, corrupta,
+):
+    buena = sembrar(outbox, tmp_path, registro("buena"), reloj)
+    mala = sembrar(outbox, tmp_path, registro("mala"), reloj)
+    marcas = tmp_path / ".delivery"
+    marcas.mkdir()
+    (marcas / f"{buena.stem}.pendiente").write_text(str(reloj.time() - 90_000), encoding="ascii")
+    (marcas / f"{mala.stem}.pendiente").write_bytes(corrupta)
+
+    try:
+        estado = motor.estado(tmp_path, reloj)
+    except (ValueError, OSError) as error:
+        raise AssertionError("Una marca corrupta impidió leer la antigüedad de las demás") from error
+
+    assert estado["pendiente_mas_antiguo_s"] == 90_000
+    assert estado.get("marcas_ilegibles") == 1
+
+
+@pytest.mark.parametrize("cantidad,coste,limite", [
+    pytest.param(2000, 0, 1999, id="tope-por-elementos"),
+    pytest.param(4, 60, 1, id="tope-por-tiempo"),
+])
+def test_fix1_i3_estado_acota_las_marcas_leidas(motor, reloj, tmp_path, monkeypatch, cantidad, coste, limite):
+    sobres = sembrar_lote(tmp_path, cantidad)
+    marcas = tmp_path / ".delivery"
+    marcas.mkdir()
+    desde = str(reloj.time() - 90_000)
+    for sobre in sobres.iterdir():
+        (marcas / f"{sobre.stem}.pendiente").write_text(desde, encoding="ascii")
+    leidas = 0
+
+    def contar(ruta, tope, **kwargs):
+        nonlocal leidas
+        leidas += 1
+        reloj.avanzar(coste)
+        return desde.encode("ascii"), None
+
+    monkeypatch.setattr(motor._IO, "read", contar)
+
+    estado = motor.estado(tmp_path, reloj)
+
+    assert 0 < leidas <= limite
+    assert estado["pendiente_mas_antiguo_s"] == 90_000
+
+
+def test_fix1_m2_un_valor_hexadecimal_no_se_persiste_literal(motor, outbox, reloj, tmp_path):
+    cuerpo = registro()
+    sembrar(outbox, tmp_path, cuerpo, reloj)
+    falso = ConsumidorFalso()
+    falso.programar("enviar", identidad(cuerpo), RECHAZADA)
+    valor = "deadbeef" * 8
+
+    _drenar(motor, tmp_path, falso, reloj, {**CFG, "huella_credencial": valor})
+
+    marcas = sorted(ruta.name for ruta in (tmp_path / ".delivery").glob("*.rechazada"))
+    assert marcas == [f"{sha256(valor.encode()).hexdigest()}.rechazada"]
+    assert all(valor not in ruta.name and valor.encode() not in ruta.read_bytes()
+               for ruta in tmp_path.rglob("*") if ruta.is_file())
+
+
+def test_fix1_m4_restringe_permisos_de_una_carpeta_de_entrega_preexistente(
+    motor, outbox, reloj, tmp_path,
+):
+    sembrar(outbox, tmp_path, registro(), reloj)
+    estado = tmp_path / ".delivery"
+    estado.mkdir()
+
+    if os.name == "nt":
+        if shutil.which("icacls") is None:
+            pytest.skip("La comprobación de la DACL requiere icacls")
+
+        def icacls(*args):
+            return subprocess.run(["icacls", str(estado), *args], stdin=subprocess.DEVNULL,
+                                  capture_output=True, check=True, timeout=10).stdout
+
+        icacls("/grant:r", "*S-1-1-0:(RX)")
+        assert b".delivery" in icacls("/findsid", "*S-1-1-0")
+    else:
+        estado.chmod(0o755)
+
+    _drenar(motor, tmp_path, ConsumidorFalso(), reloj)
+
+    if os.name == "nt":
+        assert b".delivery" not in icacls("/findsid", "*S-1-1-0")
+    else:
+        assert stat.S_IMODE(estado.stat().st_mode) == 0o700
+    assert outbox.estado(str(tmp_path))["done"] == 1

@@ -145,7 +145,11 @@ def test_d02_error_de_herramienta_da_el_remedio_de_permisos(sondear, error, frag
     assert all(fragmento in remedio for fragmento in fragmentos), fila
 
 
-def test_m8_doctor_avisa_de_la_entrega_pendiente_antigua(sondear, config, motor, outbox, reloj):
+@pytest.mark.parametrize("marca_corrupta", [
+    pytest.param(False, id="marca-legible"),
+    pytest.param(True, id="fix1-i3-con-marca-corrupta"),
+])
+def test_m8_doctor_avisa_de_la_entrega_pendiente_antigua(sondear, config, motor, outbox, reloj, marca_corrupta):
     ruta_doctor = Path(__file__).resolve().parents[3] / "agent-kits" / "shared" / "doctor.py"
     spec = importlib.util.spec_from_file_location("doctor_m8", ruta_doctor)
     doctor = importlib.util.module_from_spec(spec)
@@ -158,6 +162,9 @@ def test_m8_doctor_avisa_de_la_entrega_pendiente_antigua(sondear, config, motor,
     falso.programar("estado", identidad(cuerpo), PENDIENTE)
     huella = sha256(WRITE.removeprefix("Bearer ").encode()).hexdigest()
     motor.drenar(cola, falso, {"huella_credencial": huella, "project_id": PROJECT}, reloj, 1, 5)
+    if marca_corrupta:
+        sobre = sembrar(outbox, cola, registro("otra-entrega"), reloj)
+        (cola / ".delivery" / f"{sobre.stem}.pendiente").write_text("no es un instante", encoding="ascii")
 
     def filas(informe):
         return doctor._lineas_capacidades_backend("memoria-externa", informe.get("capacidades"))
@@ -171,10 +178,51 @@ def test_m8_doctor_avisa_de_la_entrega_pendiente_antigua(sondear, config, motor,
     antiguas, peticiones_antiguas = sondear(proyectar=filas)
 
     assert peticiones_recientes == peticiones_antiguas
-    assert avisos_de_entrega(recientes) == []
+    if not marca_corrupta:
+        assert avisos_de_entrega(recientes) == []
     avisos = avisos_de_entrega(antiguas)
     assert len(avisos) == 1, antiguas
     fila, = avisos
     assert "pendiente" in fila["detalle"].casefold()
     assert re.search(r"\b(?:3\s*d(?:ías?)?|72\s*h(?:oras?)?|259200\s*s)\b", fila["detalle"], re.I)
     assert "el worker de kairos puede estar parado" in fila["arreglo"].casefold()
+
+
+def test_fix1_i3_health_limita_la_inspeccion_al_tiempo_restante(
+    sondear, adapter_module, config, outbox, reloj, monkeypatch,
+):
+    cola = Path(config["_root"]) / ".claude" / "knowledge-services" / "_sync-outbox" / PROJECT
+    marcas = cola / ".delivery"
+    marcas.mkdir(parents=True)
+    for i in range(4):
+        sobre = sembrar(outbox, cola, registro(f"pendiente-{i}"), reloj)
+        (marcas / f"{sobre.stem}.pendiente").write_text(str(reloj.time() - 90_000), encoding="ascii")
+
+    mcp, _ = adapter_module._recursos_mcp()
+    entrega = adapter_module._motor_entrega()
+    llamar = mcp.McpClient.call_tool
+    leer_marca = entrega._IO.read
+    lecturas = []
+
+    def llamada_con_coste(cliente, nombre, argumentos, **kwargs):
+        respuesta = llamar(cliente, nombre, argumentos, **kwargs)
+        if nombre == "document_manifest":
+            reloj.avanzar(0.75)
+        return respuesta
+
+    def lectura_con_coste(ruta, *args, **kwargs):
+        lecturas.append(ruta)
+        reloj.avanzar(0.125)
+        return leer_marca(ruta, *args, **kwargs)
+
+    monkeypatch.setitem(config, "timeout_ms", 1000)
+    monkeypatch.setattr(adapter_module, "monotonic", reloj.monotonic)
+    monkeypatch.setattr(mcp, "monotonic", reloj.monotonic)
+    monkeypatch.setattr(entrega.time, "monotonic", reloj.monotonic)
+    monkeypatch.setattr(mcp.McpClient, "call_tool", llamada_con_coste)
+    monkeypatch.setattr(entrega._IO, "read", lectura_con_coste)
+
+    _, peticiones = sondear(proyectar=lambda informe: informe["capacidades"])
+
+    assert (WRITE, "document_manifest") in peticiones
+    assert len(lecturas) <= 2 and reloj.monotonic() <= 1.0, (len(lecturas), reloj.monotonic())
