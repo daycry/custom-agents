@@ -670,6 +670,9 @@ RED: `skills/knowledge-services/scripts/test_mcp_fixture_backend.py` falló con 
 
 ---
 
+
+RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por aserción: salidas OK/FALLO/OMITIDO ausentes, sin consulta MCP ni proyecto temporal observable, sin ficheros de clave, nonce, sonda capture_mode o ayuda de requisitos · 2026-12-10.
+
 ## Fase 4 — /setup y /doctor
 
 **Estado**: borrador · **Estimado**: 6,24h IA (5,2h base: implementación 2,1 · revisión 3 intentos 1,2 · corrección 1,9) · **Real**: — · **Coste est.**: 785 € · **Tokens est.**: 4,47M · **Lentes**: A + B + **C** (rutas de clave, red)
