@@ -25,7 +25,7 @@ generacion:
 | **Prioridad global** | Media |
 | **Solicitante** | Usuario (dueño del plugin) |
 | **Spec** | [`spec.md`](spec.md) (`aprobada`, 22 criterios; hermana de [`memoria-adaptadores`](../2026-12-09-memoria-adaptadores/spec.md); comparte `knowledge-find.py` con [`kairos-memory`](../2026-11-26-kairos-memory/spec.md)) |
-| **Plan** | pendiente (handoff a planner) |
+| **Plan** | [`improvement-plan.md`](improvement-plan.md) + [`tasks.md`](tasks.md) (plan conjunto con `consola-ux`) |
 | **Características evaluadas** | 8 |
 
 ---

@@ -6,7 +6,7 @@ creado: 2026-12-09
 actualizado: 2026-12-09
 evaluacion: docs/roadmap/2026-12-09-consola-ux/evaluation.md
 design: n/a
-plan: pendiente           # plan conjunto con memoria-visible
+plan: ../2026-12-09-memoria-visible/improvement-plan.md   # plan conjunto; el ledger es ../2026-12-09-memoria-visible/tasks.md
 relacionada: docs/roadmap/2026-12-09-memoria-visible/   # E1, E2 y E5 (vista Memoria y bloque de arranque); no se duplican aquí
 generacion:
   inicio: 2026-12-09T16:49:03Z
@@ -26,7 +26,7 @@ generacion:
 # Consola UX: que cada vista diga qué significa y qué hacer después
 
 > **Evaluación:** [`evaluation.md`](evaluation.md) (`en-revision`; go condicionado; 44,7 h IA con margen, ≈ 866 € de ciclo agéntico; sin solapes con `memoria-visible`)
-> **Plan de implementación:** pendiente. Se hará **de forma conjunta** con [`memoria-visible`](../2026-12-09-memoria-visible/spec.md) (ver «Dependencias con memoria-visible»).
+> **Plan de implementación:** [`improvement-plan.md`](../2026-12-09-memoria-visible/improvement-plan.md) y su ledger [`tasks.md`](../2026-12-09-memoria-visible/tasks.md), **conjuntos** con [`memoria-visible`](../2026-12-09-memoria-visible/spec.md) (ver «Dependencias con memoria-visible»).
 > **Iniciativa hermana:** [`memoria-visible`](../2026-12-09-memoria-visible/spec.md) recoge todo lo de la vista **Memoria** (E1 frescura y procedencia, E2 detalle curado) y la procedencia del bloque de arranque (E5). Esta spec recoge **el resto** de la consola. Ninguna mejora de aquí toca la función `memory()` de la consola ni `knowledge-view.py`.
 
 > **Terminología:**

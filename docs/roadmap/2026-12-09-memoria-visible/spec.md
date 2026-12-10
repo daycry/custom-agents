@@ -6,7 +6,7 @@ creado: 2026-12-09
 actualizado: 2026-12-09
 evaluacion: evaluation.md
 design: n/a
-plan: pendiente
+plan: improvement-plan.md   # plan conjunto con consola-ux (tasks.md es el ledger de las dos)
 relacionada: docs/roadmap/2026-12-09-memoria-adaptadores/   # integración con claude-mem como backend; no se duplica aquí
 generacion:
   inicio: 2026-12-09T15:54:22Z
@@ -26,7 +26,7 @@ generacion:
 # Memoria visible: frescura, procedencia y contexto por fichero
 
 > **Evaluación:** [`evaluation.md`](evaluation.md) (2026-12-09, `en-revision`: go condicionado, 52,9 h IA con margen, ≈ 964 € de ciclo agéntico)
-> **Plan de implementación:** pendiente
+> **Plan de implementación:** [`improvement-plan.md`](improvement-plan.md) + [`tasks.md`](tasks.md) (plan conjunto con [`consola-ux`](../2026-12-09-consola-ux/spec.md); ver `test-plan.md`)
 > **Iniciativa hermana:** [`memoria-adaptadores`](../2026-12-09-memoria-adaptadores/spec.md) recoge claude-mem **como backend**. Esta spec recoge lo que custom-agents **adopta como producto propio**. Ninguna pieza de esta spec habla con claude-mem ni lo nombra.
 
 > **Terminología:**

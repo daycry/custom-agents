@@ -25,7 +25,7 @@ generacion:
 | **Prioridad global** | Media |
 | **Solicitante** | Usuario (dueño del plugin) |
 | **Spec** | [`spec.md`](spec.md) (`aprobada`, 32 criterios, P-01..P-09 resueltas en «Decisiones confirmadas»; hermana de [`memoria-visible`](../2026-12-09-memoria-visible/spec.md), cuya [evaluación](../2026-12-09-memoria-visible/evaluation.md) cubre E1, E2, E5 y C-03) |
-| **Plan** | pendiente (handoff a planner; plan conjunto con `memoria-visible`, orden de P-07) |
+| **Plan** | [`improvement-plan.md`](../2026-12-09-memoria-visible/improvement-plan.md) + [`tasks.md`](../2026-12-09-memoria-visible/tasks.md) (plan conjunto con `memoria-visible`, en su carpeta) |
 | **Características evaluadas** | 13 |
 
 ---
