@@ -1373,3 +1373,7 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_deli
 
 
 
+
+## Revisión de dos lentes — intento 1: Fase 5 (T-12, T-13) — motor de entrega reutilizable (T-12, T-13)
+
+Pendiente de revisión; sin veredicto.
