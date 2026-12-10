@@ -2,9 +2,11 @@
 
 import importlib.util
 import json
+import re
 import socket
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -436,6 +438,69 @@ def test_ca24_estructura_invalida_con_ruta(adapter, cfg, monkeypatch, milestones
 def grounded(**fields):
     return {"subject": "Cola", "predicate": "usa", "object": "espera", "evidence_quote": "La espera",
             "valid_from": "2026-12-01T09:00:00Z", "valid_until": "2026-12-01T10:00:00Z", **fields}
+
+
+@pytest.fixture
+def datetime_py310(adapter, monkeypatch):
+    class DateTime310(datetime):
+        @classmethod
+        def fromisoformat(cls, value):
+            fraction = re.match(r".{11}\d{2}:\d{2}:\d{2}\.(\d+)", value)
+            if value.endswith("Z") or (fraction and len(fraction[1]) not in (3, 6)):
+                raise ValueError(f"Invalid isoformat string: {value!r}")
+            return super().fromisoformat(value)
+
+    monkeypatch.setattr(adapter, "datetime", DateTime310, raising=False)
+
+
+@pytest.mark.parametrize(("start_time", "end_time"), [
+    pytest.param("09:00:00Z", "09:00:00-00:00", id="inicio-Z"),
+    pytest.param("11:00:00+02:00", "09:00:00Z", id="fin-Z"),
+    *[
+        pytest.param(f"11:00:00.{fraction}+02:00", f"09:00:00.{fraction}-00:00",
+                     id=f"{len(fraction)}-decimales")
+        for fraction in ("1", "12", "123", "1234", "12345", "123456")
+    ],
+])
+def test_fix1_f7_f1_py310_valida_fecha_de_sesion_y_vigencia(
+    adapter, cfg, datetime_py310, sessions, milestones, start_time, end_time,
+):
+    start = f"2026-12-01T{start_time}"
+    end = f"2026-12-01T{end_time}"
+    fact = grounded(valid_from=start, valid_until=end)
+    session = {**sessions[0], "fecha": start}
+    milestone = hit(milestones, fecha="2026-12-01T10:00:00+00:00", content="La espera", facts=[fact])
+
+    result = adapter.capturar([session, milestone], cfg)
+
+    assert [failure["causa"] for failure in result["fallos"]] == []
+    events = {event["event_type"]: event for event in events_in_queue(cfg, 2)}
+    assert events["summary"]["occurred_at"] == start
+    assert events["note"]["payload"]["facts"] == [fact]
+
+
+@pytest.mark.parametrize("invalid", [
+    "2026-02-30T09:00:00+02:00",
+    "2026-12-01T09:00:00+25:00",
+    "2026-12-01T09:00:00",
+], ids=["fecha-imposible", "offset-imposible", "sin-zona"])
+@pytest.mark.parametrize(("field", "path"), [
+    ("fecha", "/occurred_at"),
+    ("valid_from", "/payload/facts/0/valid_from"),
+    ("valid_until", "/payload/facts/0/valid_until"),
+])
+def test_fix1_f7_f1_py310_rechaza_fecha_invalida_con_ruta(
+    adapter, cfg, monkeypatch, datetime_py310, sessions, milestones, field, path, invalid,
+):
+    if field == "fecha":
+        episode = {**sessions[0], field: invalid}
+    else:
+        dates = {"valid_from": "2026-12-01T09:00:00+00:00", "valid_until": "2026-12-01T10:00:00+00:00"}
+        dates[field] = invalid
+        episode = hit(milestones, fecha="2026-12-01T10:00:00+00:00",
+                      content="La espera", facts=[grounded(**dates)])
+
+    assert_permanent_failure(adapter, cfg, monkeypatch, episode, path)
 
 
 def test_ca24_las_citas_de_facts_se_anclan_en_los_tres_campos_redactados(adapter, cfg, milestones):

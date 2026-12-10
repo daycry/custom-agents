@@ -9,6 +9,7 @@ from collections import Counter, deque
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 from uuid import UUID
 
 import pytest
@@ -17,7 +18,7 @@ from fixtures.consumidor_falso import ConsumidorFalso, identidad
 from fixtures.mcp_fake_server import mcp_fake_server
 from test_delivery import PENDIENTE, Reloj, registro
 from test_kairos_episodios import (
-    ASSETS, HERE, MARKER, OBSERVATION, SUMMARY, adapter, assert_event_contract, load_module, read_json,
+    ASSETS, HERE, MARKER, OBSERVATION, SUMMARY, adapter, assert_event_contract, datetime_py310, load_module, read_json,
 )
 from test_kairos_salud import READ, TOOLS, WRITE, FixtureCredentials, config
 
@@ -63,15 +64,33 @@ def proyecto(config, monkeypatch):
 
 
 @pytest.fixture
-def ejecutar(capsys, proyecto):
-    cli = load_module("prueba_sync_episodica", HERE / "episodic-sync.py")
+def cli():
+    return load_module("prueba_sync_episodica", HERE / "episodic-sync.py")
 
+
+@pytest.fixture
+def ejecutar(capsys, proyecto, cli):
     def run(*args):
         code = cli.main(["--backend", DESTINO, *args])
         stdout, stderr = capsys.readouterr()
         return code, stdout + stderr
 
     return run
+
+
+@pytest.fixture
+def adaptador_cli(cli, adapter, monkeypatch):
+    sync = cli._cargar_sync()
+    cargar_por_ruta = sync._cargar_por_ruta
+
+    def cargar(ruta, nombre):
+        modulo = cargar_por_ruta(ruta, nombre)
+        if nombre == "episodic_sync___init__":
+            modulo.cargar_adaptador = lambda *args, **kwargs: adapter
+        return modulo
+
+    monkeypatch.setattr(sync, "_cargar_por_ruta", cargar)
+    monkeypatch.setattr(cli, "_cargar_sync", lambda: sync)
 
 
 def taxonomia(root, cfg, tipo="kairos"):
@@ -85,10 +104,10 @@ def taxonomia(root, cfg, tipo="kairos"):
     }), encoding="utf-8")
 
 
-def journal(root):
-    path = root / "docs/knowledge/journal/sesion-t20.md"
-    path.parent.mkdir(parents=True)
-    path.write_text(f"---\nfecha: {FECHA}\nsession_id: {SESION}\n"
+def journal(root, *, fecha=FECHA, session_id=SESION, nombre="sesion-t20"):
+    path = root / "docs/knowledge/journal" / f"{nombre}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"---\nfecha: {fecha}\nsession_id: {session_id}\n"
                     f"iniciativa: prueba-t20\nresumen: {RESUMEN}\n"
                     "---\n\n# Sesión de prueba\n", encoding="utf-8")
     return path
@@ -174,6 +193,51 @@ def test_t20_ca12_journal_envia_un_resumen_valido(proyecto, config, ejecutar):
     calls = peticiones(fake)
     assert parametros(calls[0])["name"] == "capture_policy"
     assert all(request.headers["Authorization"] == WRITE for request in calls)
+
+
+def test_fix1_f7_f1_py310_envia_fecha_de_calendario_del_journal(
+    adaptador_cli, datetime_py310, proyecto, config, ejecutar,
+):
+    journal(proyecto, fecha="2026-12-01")
+    with servidor(config) as fake:
+        taxonomia(proyecto, config)
+        code, salida = ejecutar()
+
+    assert code == 0, salida
+    assert [event["occurred_at"] for event in eventos(fake)] == ["2026-12-01T00:00:00Z"]
+
+
+@pytest.mark.parametrize("cantidad", [2, 8])
+def test_fix1_f7_f3_no_prepara_sesiones_encoladas_ni_enviadas(
+    adaptador_cli, adapter, proyecto, config, ejecutar, reloj_simulado, monkeypatch, cantidad,
+):
+    for i in range(cantidad):
+        nombre = f"sesion-fix1-{i}"
+        journal(proyecto, session_id=nombre, nombre=nombre)
+
+    mitad = cantidad // 2
+    incierto = {"status": 504, "body": "Gateway Timeout"}
+    with servidor(config, script={"remember": [incierto] * mitad}):
+        taxonomia(proyecto, config)
+        code, salida = ejecutar()
+        assert code == 0, salida
+        assert f"episodic-sync: {cantidad} episodios preparados" in salida
+
+        reloj_simulado.avanzar(60)
+        adapter.drenar_episodios(config, solo_conciliar=True)
+        cola = cola_episodica(adapter, config)
+        assert len(list(cola.glob("outbox/*.json"))) == mitad
+        assert len(list(cola.glob("done/*.manifest.json"))) == mitad
+
+        redactar = Mock(wraps=adapter._redactar_episodio)
+        validar = Mock(wraps=adapter._validar_estructura_episodica)
+        monkeypatch.setattr(adapter, "_redactar_episodio", redactar)
+        monkeypatch.setattr(adapter, "_validar_estructura_episodica", validar)
+        code, salida = ejecutar()
+
+    assert code == 0, salida
+    assert (redactar.call_count, validar.call_count,
+            "episodic-sync: 0 episodios preparados" in salida) == (0, 0, True), salida
 
 
 @pytest.mark.parametrize(("modo", "diagnostico"), [

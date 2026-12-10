@@ -1043,6 +1043,51 @@ def test_t16_plazo_al_persistir_la_publicacion_de_rebuild(
     assert model.items[DOCUMENT_ID]["version"] == 1
 
 
+def test_fix1_f7_f2_rebuild_recupera_la_version_dos_confirmada_tras_el_plazo(
+    adapter, projection, sync, capsys, monkeypatch, reloj_documental, clock,
+):
+    server, cfg, model = projection
+    root = configure_sync({**cfg, "write_timeout_ms": 1000})
+    assert sync(sync_args(root, "--json")) == 0, capsys.readouterr()
+    assert model.items.get(DOCUMENT_ID, {}).get("version") == 1
+    check = sync_args(root, "--check", "--json")
+    assert sync(check) == 0, capsys.readouterr()
+    capsys.readouterr()
+
+    approved_entry(root, content="Contenido nuevo.\n")
+    state_io = type(adapter._io_versiones())
+    locked = state_io.locked
+    vencimientos = []
+
+    def bloquear(io, path, deadline, initialize, *args, **kwargs):
+        version = model.items.get(DOCUMENT_ID, {}).get("version")
+        if path.name == ".versiones" and version == 2 and not vencimientos:
+            vencimientos.append(version)
+            reloj_documental.advance(deadline - reloj_documental.monotonic())
+        return locked(io, path, deadline, initialize, *args, **kwargs)
+
+    start = len(calls(server))
+    rebuild = sync_args(root, "--rebuild", "--json")
+    with monkeypatch.context() as patch:
+        patch.setattr(state_io, "locked", bloquear)
+        code = sync(rebuild)
+        output = capsys.readouterr()
+
+    assert vencimientos == [2]
+    writes = [call["name"] for call in tool_calls(server, start) if call["name"] in DOCUMENT_WRITES]
+    assert writes == ["publish_document"]
+    assert_plazo_diferido(code, output)
+    assert json.loads(output.out)["rebuild"]["estado"] == "incompleto"
+
+    start = len(calls(server))
+    assert_plazo_diferido(sync(rebuild), capsys.readouterr())
+    assert_no_writes(tool_calls(server, start))
+    assert model.items[DOCUMENT_ID]["version"] == 2
+
+    code = sync(check)
+    assert code == 0, capsys.readouterr().out
+
+
 def test_fix1_fase6_check_informa_de_la_version_pendiente_de_entrega(projection, sync, clock, capsys, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)

@@ -1529,6 +1529,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_episodios.py` falló con Ass
 - Los fixtures pasan episodios sintéticos a `capturar`. El journal identifica cada cierre de sesión con `id_entrada` y la comparación de UUIDv5 usa dos procesos. La recopilación de las fuentes queda en T-20.
 - Medición RED omitida. `usage-meter` obtiene los tokens de las transcripciones reales, excluidas de esta pasada.
 
+RED: `skills/knowledge-services/scripts/test_kairos_episodios.py::test_fix1_f7_f1_py310_valida_fecha_de_sesion_y_vigencia` falló con 6 AssertionError (F1). Con `fromisoformat` de Python 3.10 simulado, `Z` y las fracciones de 1, 2, 4 y 5 dígitos dieron fallos permanentes en `/occurred_at`, `/payload/facts/0/valid_from` o `/payload/facts/0/valid_until`. Pasaron las fracciones de 3 y 6 dígitos con `+02:00` y `-00:00` y los 9 rechazos de fechas inválidas con ruta. Selección `pytest -q --tb=line -k fix1_f7` en los tres ficheros de regresión → `10 failed, 11 passed, 163 deselected in 23.09s` (exit 1, todos los fallos por aserción). `usage-meter` en Codex midió 0,04 h de IA y 6 min de reloj para el RED conjunto de T-19 y T-20 · 2026-12-11.
+
 **Evidencia** (GREEN · 2026-12-10)
 
 - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_episodios.py agent-kits/shared/test_schema_subset.py` (exit 0).
@@ -1607,6 +1609,12 @@ RED: `skills/knowledge-services/scripts/test_kairos_episodios.py` falló con Ass
 
 
 RED: `python -m pytest -q --tb=no -k t20 skills/knowledge-services/scripts/test_episodic_sync.py skills/knowledge-services/scripts/test_delivery.py skills/knowledge-services/scripts/test_delivery_acceso.py tests/test_kairos_it_harness.py` falló con 33 failed, 82 deselected in 72.28s (0:01:12). exit=1 assertions=33/33 errors=0. CA-12/14: 0 envíos frente a 1/3, sin sondeo ni conciliación. CA-11: falta el aviso; CA-13/A8: sin reenvío ni estado episódico. CA-26: sin recibo terminal; M7: motivo None; M8/R-ADAPT: sin salida ni episodios neutros. n1: 256 filas huérfanas; n2: database is locked aborta; n3: (8, 8, 8) frente a (1, 1, 1); m5: M8 leyó la cola de knowledge-sync. B3/A10: invalid choice 'episodica'. La comprobación estática R-ADAPT dio 11 passed in 0.47s. · 2026-12-10.
+
+RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f1_py310_envia_fecha_de_calendario_del_journal` falló con AssertionError (F1). La fecha del journal normalizada con `Z` dio exit 1 y un fallo de preparación. El test espera exit 0 y un evento con la fecha a medianoche UTC · 2026-12-11.
+
+RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_fix1_f7_f2_rebuild_recupera_la_version_dos_confirmada_tras_el_plazo` falló con AssertionError (F2). El POST confirmó la versión 2 antes de vencer el plazo. El siguiente `--rebuild` no repitió la escritura y `--check` devolvió exit 1 con «Versión documental distinta». El test espera exit 0 · 2026-12-11.
+
+RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_no_prepara_sesiones_encoladas_ni_enviadas` falló con 2 AssertionError (F3). Para 2 y 8 sesiones, la segunda ejecución hizo 14 y 56 llamadas de redacción, validó 2 y 8 sesiones e informó 2 y 8 episodios preparados. El test espera cero en los tres contadores. Selección `pytest -q --tb=line -k fix1_f7` en los tres ficheros de regresión → `10 failed, 11 passed, 163 deselected in 23.09s` (exit 1) · 2026-12-11.
 
 **Evidencia** (GREEN · 2026-12-10)
 
