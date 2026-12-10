@@ -25,6 +25,8 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 MAX_BYTES = 256 * 1024
+MILESTONE_LINE_MAX = 512
+MILESTONE_WARNING = "ledger: registro de hitos no disponible"
 RUNTIMES = frozenset({"claude", "codex", "opencode", "unknown"})
 TASK_STATE_FIELD = re.compile(r"^\s*-\s*\*\*Estado\*\*\s*:\s*(.*)$")
 REOPENED = frozenset({"borrador", "en-progreso", "en-revision"})
@@ -545,7 +547,87 @@ def states_from(parsed):
     return {task["id"]: task["estado"] for task in parsed["tareas"]}
 
 
-def _emit(path, before, after, args):
+def _milestone_index(path, signature):
+    """A cache hit requires the current log generation, including its size."""
+    identity = None
+    try:
+        identity = IO.file(path)
+        raw, _ = IO.read(path, MAX_BYTES)
+        index = json.loads(raw)
+        if isinstance(index, dict) and index.get("signature") == list(signature):
+            counts = index.get("counts")
+            if isinstance(counts, dict) and all(type(n) is int and n > 0 for n in counts.values()):
+                return counts, identity
+    except (OSError, ValueError, WriteError, RecursionError):
+        pass
+    return None, identity
+
+
+def _recount_milestones(log, deadline):
+    counts = {}
+    offset = 0
+    while line := log.readline(MILESTONE_LINE_MAX + 1):
+        guard(deadline)
+        need(len(line) <= MILESTONE_LINE_MAX, "invalid_milestone")
+        if not line.endswith(b"\n"):
+            # Only discard a torn tail. Complete, published records are immutable.
+            os.ftruncate(log.fileno(), offset)
+            break
+        row = json.loads(line.decode("utf-8"))
+        need(isinstance(row, dict) and isinstance(row.get("tarea"), str)
+             and isinstance(row.get("estado"), str), "invalid_milestone")
+        key = f"{row['tarea']}:{row['estado']}"
+        counts[key] = counts.get(key, 0) + 1
+        offset += len(line)
+    return counts
+
+
+def _append_milestones(directory, changed, runtime, deadline):
+    """Called under the ledger lock, after the canonical ledger is published."""
+    path = directory / "hitos.jsonl"
+    index = directory / "hitos-index.json"
+    try:
+        previous = IO.file(path)
+    except FileNotFoundError:
+        previous = None
+    flags = os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    with os.fdopen(os.open(path, flags, 0o600), "rb") as log:
+        fd = log.fileno()
+        info = os.fstat(fd)
+        signature = IO.file(path)
+        need(signature[:2] == (info.st_dev, info.st_ino)
+             and (previous is None or signature == previous), "unsafe_state")
+        counts, expected_index = _milestone_index(index, signature)
+        if counts is None:
+            counts = _recount_milestones(log, deadline)
+        end = os.fstat(fd).st_size
+        for task, _, state in changed:
+            guard(deadline)
+            key = f"{task}:{state}"
+            occurrence = counts.get(key, 0) + 1
+            row = {"tarea": task, "estado": state, "ocurrencia": occurrence, "runtime": runtime,
+                   "fecha": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+            line = (json.dumps(row, separators=(",", ":")) + "\n").encode("utf-8")
+            need(len(line) <= MILESTONE_LINE_MAX, "invalid_milestone")
+            if os.write(fd, line) != len(line):
+                os.ftruncate(fd, end)
+                raise OSError("short milestone write")
+            end += len(line)
+            counts[key] = occurrence
+        os.fsync(fd)
+    # Windows may update the last-write timestamp only once the log handle closes.
+    written = IO.file(path)
+    need(written[:3] == (*signature[:2], end), "unsafe_state")
+    if previous is None:
+        STATE.sync_dir(directory)
+    try:
+        raw = json.dumps({"signature": written, "counts": counts}, separators=(",", ":")).encode("utf-8")
+        IO.write(index, raw, deadline, expected=expected_index, retry=False)
+    except (OSError, ValueError, WriteError):
+        pass  # The JSONL is authoritative. The next transition can rebuild the cache.
+
+
+def _emit(path, before, after, args, directory, deadline, warnings):
     project = LINT.ledger_project(path)
     if project is None or args.operation == "red":
         return
@@ -556,6 +638,10 @@ def _emit(path, before, after, args):
     runtime = args.runtime or os.environ.get("CUSTOM_AGENTS_RUNTIME")
     if runtime not in RUNTIMES:
         runtime = "unknown"
+    try:
+        _append_milestones(directory, changed, runtime, deadline)
+    except (OSError, ValueError, WriteError, RecursionError):
+        warnings.append(MILESTONE_WARNING)
     role = "reviewer" if args.operation in ("review", "record", "verdict") else (
         "implementer" if args.operation == "handoff" else "orchestrator")
     activity = load("agent-activity-store")
@@ -596,7 +682,7 @@ def write(args):
                 mode = path.lstat().st_mode & 0o777 if os.name != "nt" else None
                 IO.write(path, output, deadline, expected=identity, mode=mode)
                 try:
-                    if _emit(path, before, after, args) is False:
+                    if _emit(path, before, after, args, state, deadline, warnings) is False:
                         warnings.append("ledger: actividad de transición no disponible")
                 except (OSError, ValueError, ImportError, RuntimeError):
                     warnings.append("ledger: actividad de transición no disponible")
@@ -734,6 +820,8 @@ def main(argv=None):
     else:
         detail = row.get("message") or ("changed" if row.get("changed") else "")
         print(row["status"] + (f": {detail}" if detail else ""), file=sys.stdout if not code else sys.stderr)
+        if MILESTONE_WARNING in row.get("warnings", ()):
+            print(MILESTONE_WARNING, file=sys.stderr)
     return code
 
 
