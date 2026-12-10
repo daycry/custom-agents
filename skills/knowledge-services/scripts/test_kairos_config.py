@@ -1,9 +1,15 @@
 import builtins
 import csv
+import ctypes
 import io
 import os
+import shutil
+import struct
 import subprocess
+from ctypes import wintypes
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -156,6 +162,111 @@ def test_acl_windows_con_lectura_para_otros(config, monkeypatch, capsys, sin_red
     assert campo in diagnostico, (codigo, diagnostico)
     aviso = any(palabra in diagnostico.casefold() for palabra in ("aviso", "advertencia", "warning"))
     assert codigo == 1 or (codigo == 0 and aviso), diagnostico
+
+
+def _sid_binario(sid):
+    revision, autoridad, *subautoridades = map(int, sid.split("-")[1:])
+    return (bytes((revision, len(subautoridades))) + autoridad.to_bytes(6, "big")
+            + struct.pack(f"<{len(subautoridades)}I", *subautoridades))
+
+
+def _simular_ace_windows(monkeypatch, propietario, sid, mascara):
+    """Inyecta una DACL de una entrada en GetAce sin depender del sistema de archivos."""
+    sids_conocidos = {
+        1: "S-1-1-0", 17: "S-1-5-11", 22: "S-1-5-18", 26: "S-1-5-32-544", 27: "S-1-5-32-545",
+    }
+    sid_propietario = ctypes.create_string_buffer(_sid_binario(propietario))
+    datos_sid = _sid_binario(sid)
+    ace = ctypes.create_string_buffer(struct.pack("<BBHI", 0, 0, 8 + len(datos_sid), mascara) + datos_sid)
+    acl = ctypes.create_string_buffer(struct.pack("<BBHHH", 2, 0, 8 + len(ace) - 1, 1, 0))
+
+    def escribir_puntero(destino, direccion):
+        if destino is not None:
+            ctypes.cast(destino, ctypes.POINTER(ctypes.c_void_p))[0] = direccion
+
+    def leer_descriptor(ruta, tipo, campos, owner, grupo, dacl, sacl, descriptor):
+        escribir_puntero(owner, ctypes.addressof(sid_propietario))
+        escribir_puntero(dacl, ctypes.addressof(acl))
+        escribir_puntero(descriptor, ctypes.addressof(acl))
+        return 0
+
+    def leer_ace(dacl, indice, salida):
+        assert indice == 0
+        escribir_puntero(salida, ctypes.addressof(ace))
+        return True
+
+    def leer_sid(direccion):
+        direccion = getattr(direccion, "value", direccion)
+        cabecera = ctypes.string_at(direccion, 8)
+        return cabecera + ctypes.string_at(direccion + 8, 4 * cabecera[1])
+
+    api = SimpleNamespace(
+        GetNamedSecurityInfoW=Mock(side_effect=leer_descriptor),
+        GetAce=Mock(side_effect=leer_ace),
+        IsWellKnownSid=Mock(side_effect=lambda direccion, tipo:
+                            leer_sid(direccion) == _sid_binario(sids_conocidos[tipo])),
+        EqualSid=Mock(side_effect=lambda a, b: leer_sid(a) == leer_sid(b)),
+    )
+    memoria = SimpleNamespace(LocalFree=Mock(return_value=None))
+    monkeypatch.setattr(wintypes, "DWORD", ctypes.c_uint32)
+    monkeypatch.setattr(ctypes, "WinDLL",
+                        lambda biblioteca, **kwargs: {"advapi32": api, "kernel32": memoria}[biblioteca],
+                        raising=False)
+    return api.GetAce
+
+
+_SID_PROPIETARIO = "S-1-5-21-10-20-30-1001"
+_SID_OTRO_USUARIO = "S-1-5-21-10-20-30-1002"
+_SID_INVITADOS = "S-1-5-32-546"
+
+
+@pytest.mark.parametrize("sid,mascara,privada", [
+    pytest.param(_SID_PROPIETARIO, 0x10000000, True, id="propietario-control-total"),
+    pytest.param("S-1-5-18", 0x10000000, True, id="system-control-total"),
+    pytest.param("S-1-5-32-544", 0x10000000, True, id="administradores-control-total"),
+    pytest.param(_SID_INVITADOS, 0x80000000, False, id="invitados-generic-read"),
+    pytest.param(_SID_OTRO_USUARIO, 0x00000001, False, id="otro-sid-file-read-data"),
+    pytest.param(_SID_OTRO_USUARIO, 0x10000000, False, id="otro-sid-generic-all"),
+    pytest.param("S-1-1-0", 0x00040000, False, id="everyone-write-dac"),
+    pytest.param("S-1-1-0", 0x00080000, False, id="everyone-write-owner"),
+    pytest.param(_SID_OTRO_USUARIO, 0x00040000, False, id="otro-sid-write-dac"),
+    pytest.param(_SID_OTRO_USUARIO, 0x00080000, False, id="otro-sid-write-owner"),
+])
+def test_fix1_acl_windows_aplica_lista_blanca(monkeypatch, tmp_path, sid, mascara, privada):
+    adaptador = binit.cargar_adaptador("kairos")
+    leer_ace = _simular_ace_windows(monkeypatch, _SID_PROPIETARIO, sid, mascara)
+
+    resultado = adaptador._acl_windows_privada(tmp_path / "fixture.key")
+
+    assert leer_ace.called
+    assert resultado is privada
+
+
+@pytest.mark.skipif(os.name != "nt" or shutil.which("icacls") is None, reason="requiere icacls en Windows")
+def test_fix1_acl_windows_real_rechaza_lectura_para_invitados(config, monkeypatch, capsys, sin_red):
+    raiz, cfg = config
+    campo = "read_key_file"
+    codigo, diagnostico = _validar(raiz, cfg, monkeypatch, capsys, sin_red)
+    assert codigo == 0, diagnostico
+    _icacls(Path(cfg[campo]), "/grant:r", f"*{_SID_INVITADOS}:(R)")
+
+    codigo, diagnostico = _validar(raiz, cfg, monkeypatch, capsys, sin_red)
+
+    assert codigo == 1, diagnostico
+    assert campo in diagnostico, diagnostico
+
+
+def test_fix1_rechaza_fichero_de_clave_con_mas_de_un_enlace(config, tmp_path, monkeypatch, capsys, sin_red):
+    raiz, cfg = config
+    campo = "read_key_file"
+    clave = Path(cfg[campo])
+    os.link(clave, tmp_path / "alias.key")
+    assert clave.stat().st_nlink > 1
+
+    codigo, diagnostico = _validar(raiz, cfg, monkeypatch, capsys, sin_red)
+
+    assert codigo == 1, diagnostico
+    assert campo in diagnostico, diagnostico
 
 
 @pytest.mark.skipif(os.name != "posix", reason="los permisos de modo se comprueban en POSIX")

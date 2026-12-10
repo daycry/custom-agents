@@ -121,3 +121,24 @@ def test_setup_guia_la_validacion_local_y_remite_a_doctor():
     validacion = antes[-500:] + despues[:500]
     assert re.search(r"(?:exit|código(?: de salida)?)\s+`?0\b", validacion, re.IGNORECASE)
     assert "taxonomy.json" in validacion
+
+
+@pytest.mark.parametrize("ruta", [
+    "skills/knowledge-services/backends/README.md",
+    "docs/agents/CONTRACTS.md",
+])
+def test_fix1_documenta_el_contrato_opcional_de_configuracion(ruta):
+    doc = (ROOT / ruta).read_text(encoding="utf-8")
+    elementos = ("campos_config", "validar_config", "nombre", "tipo", "ayuda", "secreto",
+                 "requerido", "predeterminado", "cfg", "raiz", "[]", "errores")
+    faltan = [elemento for elemento in elementos if elemento not in doc]
+    assert not faltan, (ruta, faltan)
+
+
+def test_fix1_setup_conserva_la_consulta_opt_in_solo_loopback():
+    setup = (ROOT / "commands" / "setup.md").read_text(encoding="utf-8")
+    paso = setup.split("\n5-sexies.", 1)[1].split("\n6.", 1)[0]
+    aviso = paso.split("estado_grupo", 1)[1].split("\n   - ", 1)[0]
+    assert re.search(r"--avisos-grupo[^\n]*--consultar-servidor", aviso)
+    assert "opt-in" in aviso and "loopback" in aviso
+    assert "nada de auto-discovery de red" in paso

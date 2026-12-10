@@ -2282,6 +2282,45 @@ def test_doctor_pinta_una_fila_por_capacidad_de_health(tmp_path, monkeypatch, es
     assert not verificaciones
 
 
+def test_fix1_doctor_avisa_en_la_fila_de_una_capacidad_con_estado_desconocido(tmp_path, monkeypatch):
+    proj = proyecto(tmp_path)
+    _taxonomia_3x(proj, {"servicio": {"type": "proveedor-ficticio", "enabled": True, "config": {}}})
+    adaptador = _BackendsModFake(salud={"estado": "sano", "capacidades": [
+        {"nombre": "inventario", "estado": "sano"},
+        {"nombre": "cola", "estado": "pendiente"},
+    ]})
+    monkeypatch.setattr(doctor, "_cargar_backends_loader", lambda root: (adaptador, None))
+
+    filas = doctor.bloque_capacidades(ROOT, str(proj))["lineas"]
+
+    assert [(fila["que"].rsplit(" · ", 1)[-1], fila["estado"]) for fila in filas] == [
+        ("inventario", doctor.OK), ("cola", doctor.AVISO),
+    ]
+    assert "pendiente" in filas[1]["detalle"]
+
+
+def test_fix1_doctor_sanea_el_detalle_de_la_excepcion_de_health(tmp_path, monkeypatch):
+    proj = proyecto(tmp_path)
+    _taxonomia_3x(proj, {"servicio": {"type": "proveedor-ficticio", "enabled": True, "config": {}}})
+    adaptador = _BackendsModFake()
+    mensaje = "No hay respuesta\r\n\x1b[31m\u202e" + "x" * 250 + "fin del detalle"
+
+    def health(cfg):
+        raise RuntimeError(mensaje)
+
+    monkeypatch.setattr(adaptador, "health", health)
+    monkeypatch.setattr(doctor, "_cargar_backends_loader", lambda root: (adaptador, None))
+
+    filas = doctor.bloque_capacidades(ROOT, str(proj))["lineas"]
+
+    assert len(filas) == 1, filas
+    assert filas[0]["estado"] == doctor.AVISO
+    detalle = filas[0]["detalle"]
+    assert "RuntimeError" in detalle
+    assert doctor._sanear_detalle(mensaje) in detalle
+    assert not any(control in detalle for control in ("\r", "\n", "\x1b", "\u202e", "fin del detalle"))
+
+
 def _plugin_con_adaptador_de_prueba(tmp_path):
     """`--plugin-root` temporal: el cargador del marco + el adaptador de referencia copiado como
     `backends/mi_servicio.py` (`type: mi-servicio`), como lo haria un proyecto."""

@@ -758,6 +758,8 @@ RED: `python -m pytest -q --tb=no -rs skills/knowledge-services/scripts/test_bac
 - En el paso 5-sexies se reemplaza la afirmación de que el plugin no incluye adaptadores por la configuración por `type`. La plantilla y `id_prefix` se guardan tras validar cuando se activa un backend. El aviso de grupo usa el estado local y `/doctor` concentra la comprobación en vivo.
 - `usage-meter` registró `win-7b9cbb4dab5f468493a8a570c5b73b0a` con cobertura completa y atribución por sesión. GREEN registró 0,14 h IA y 10 min de reloj.
 
+RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kairos_config.py skills/knowledge-services/scripts/test_backend_config.py -k fix1` falló con 12 AssertionError (fix1). I1: 7 ACE simuladas y 1 ACL real con icacls conservaron acceso para SID ajenos a la lista blanca. I2: faltó el contrato opcional en ambos documentos. m1: la clave con más de un enlace obtuvo exit 0. m2: faltó --consultar-servidor junto a --avisos-grupo en /setup. Pytest: 12 failed, 3 passed, 20 deselected in 2.94s (exit 1). usage-meter (Codex) midió la pasada conjunta T-10/T-11 en 0,03 h IA y 3 min de reloj · 2026-12-10.
+
 ### T-11 — `/doctor`: una fila por capacidad con veredicto y remedio
 
 - **Descripción**: el bloque genérico de capacidades de `doctor.py` pinta, si `health` trae la lista opcional `capacidades`, una fila por capacidad con su veredicto y remedio, sin nombrar ningún backend. `kairos.py` aporta los remedios: captura apagada, falta de `write`, «no verificable sin publicar», 401, 403/404 por permisos, 404 de proyecto no visible, 421/403 de origen, `Deprecation` y `pendiente` antiguo en la cola.
@@ -805,6 +807,8 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
 - M8 depende de T-13. El manifiesto de la sonda no trae la antigüedad de los registros de la cola y el motor de entrega aún no expone ese estado.
 - `usage-meter` (Codex) registró `win-00207e40fa1c44ab9333c0d4c9559658` con cobertura completa y atribución por sesión. GREEN registró 0,15 h IA y 11 min de reloj.
 - `scope-check.py --base HEAD` abarca los 10 archivos de la pasada. La base histórica `1436aaa` conserva los 33 archivos ajenos y los cuatro criterios modificados en commits anteriores. `ledger-lint.py` dio 0 incoherencias con el aviso de tamaño ya presente.
+
+RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` falló con 2 AssertionError (fix1). m3: falta la fila de aviso de cola con estado pendiente. m4: el detalle de la excepción de health conserva controles y texto más allá del recorte. Pytest: 2 failed, 246 deselected in 1.79s (exit 1). Medición conjunta con T-10 · 2026-12-10.
 
 ---
 
