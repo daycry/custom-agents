@@ -36,6 +36,15 @@ def _recursos_mcp():
     return modulo, reglas
 
 
+@lru_cache(maxsize=1)
+def _motor_entrega():
+    ruta = Path(__file__).resolve().with_name("_delivery.py")
+    spec = importlib.util.spec_from_file_location("knowledge_services_delivery", ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def _acl_windows_privada(ruta):
     import ctypes as c
     from ctypes import wintypes as w
@@ -328,6 +337,20 @@ def _fila_sondeada(nombre, requisitos, herramientas, sonda):
     return _fila(nombre)
 
 
+def _fila_entrega(cfg):
+    cola = (Path(cfg.get("_root", ".")) / ".claude" / "knowledge-services"
+            / "_sync-outbox" / cfg["project_id"])
+    try:
+        edad = _motor_entrega().estado(cola)["pendiente_mas_antiguo_s"]
+    except (OSError, ValueError):
+        return _fila("entrega", "No se pudo leer el estado local de entrega",
+                     "Revisa los permisos y el estado de la cola local")
+    if edad is not None:
+        return _fila("entrega", f"Hay una entrega pendiente desde hace al menos {int(edad // 3600)} h",
+                     "El worker de Kairos puede estar parado. Comprueba su estado")
+    return None
+
+
 def health(cfg):
     """Sondea las capacidades con sus propias credenciales y un plazo total."""
     try:
@@ -359,6 +382,9 @@ def health(cfg):
             fila = _fila_sondeada(nombre, requisitos, herramientas, sonda)
             filas.append(_fila_con_aviso_mcp(fila, inicio, listado, politica, sonda))
 
+    entrega = _fila_entrega(cfg)
+    if entrega is not None:
+        filas.append(entrega)
     sanas = sum(fila["estado"] == "sano" for fila in filas)
     return {"estado": "sano" if sanas == len(filas) else "degradado",
             "detalle": f"{sanas} de {len(filas)} capacidades sanas", "capacidades": filas}

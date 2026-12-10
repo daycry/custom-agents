@@ -850,7 +850,7 @@ RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` f
 
 ## Fase 5 — Motor de entrega reutilizable
 
-**Estado**: en-progreso · **Estimado**: 5,04h IA (4,2h base: implementación 1,6 · revisión 3 intentos 1,0 · corrección 1,6) · **Real**: — · **Coste est.**: 479 € · **Tokens est.**: 3,61M · **Lentes**: A + B + **C** (estado durable)
+**Estado**: en-revision · **Estimado**: 5,04h IA (4,2h base: implementación 1,6 · revisión 3 intentos 1,0 · corrección 1,6) · **Real**: — · **Coste est.**: 479 € · **Tokens est.**: 3,61M · **Lentes**: A + B + **C** (estado durable)
 
 ### T-12 — `_delivery.py`: colas por identidad sobre `outbox.py` y conciliación remota primero
 
@@ -903,9 +903,9 @@ RED: `skills/knowledge-services/scripts/test_delivery.py::test_tabla_de_transici
 
 - **Descripción**: el motor guarda el contexto de acceso por (huella de la clave, `project_id`) con invalidación (M5) y retiene sin dead-letter los registros de `configuracion` (M7). Un 401 marca la huella como rechazada en el estado del motor: ninguna ejecución posterior con la misma huella hace peticiones de escritura y el informe da el remedio; al cambiar el fichero de clave (huella nueva) se reanuda. Avisos por antigüedad de `pendiente` (M8) para `--status` y `/doctor`.
 - **Changelog**: Una clave rechazada detiene los envíos sin perder nada; al renovar la clave se reanudan solos.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,0h · real —
-- **Tiempo IA (ejec.)**: est. 1,68h · real —
+- **Tiempo IA (ejec.)**: est. 1,68h · real 0,15h (GREEN)
 - **Supervisión**: est. 0,42h (≈25 % IA) · real —
 - **Previsión IA**: 1,11M in / 96k out tok · 10 €
 - **Dependencias**: T-12
@@ -916,19 +916,27 @@ RED: `skills/knowledge-services/scripts/test_delivery.py::test_tabla_de_transici
   - `python -m pytest -q skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_delivery.py` → verde
 
 **Criterios de aceptación**
-- [ ] M5: el acceso probado es por (huella, `project_id`), nunca global; un 401, `Operation not permitted` o `Resource not found` de autorización lo invalida.
-- [ ] 401: cero peticiones de escritura en ejecuciones posteriores con la misma huella; los registros siguen en la cola (no dead-letter); con huella nueva se drenan.
-- [ ] M7: `configuracion` retiene el registro, nunca lo manda a dead-letter ni lo cuenta como ausencia.
-- [ ] La huella es un hash; el valor de la clave nunca se escribe en el estado ni en la cola.
-- [ ] M8: un `pendiente` con antigüedad sobre el umbral aparece en el estado que leen `--status` y `/doctor`. `/doctor` lo pinta como una fila ⚠️ de la capacidad de entrega, con la antigüedad y el remedio («el worker de Kairos puede estar parado»), y un test de `test_kairos_doctor.py` lo cubre.
+- [x] M5: el acceso probado es por (huella, `project_id`), nunca global; un 401, `Operation not permitted` o `Resource not found` de autorización lo invalida.
+- [x] 401: cero peticiones de escritura en ejecuciones posteriores con la misma huella; los registros siguen en la cola (no dead-letter); con huella nueva se drenan.
+- [x] M7: `configuracion` retiene el registro, nunca lo manda a dead-letter ni lo cuenta como ausencia.
+- [x] La huella es un hash; el valor de la clave nunca se escribe en el estado ni en la cola.
+- [x] M8: un `pendiente` con antigüedad sobre el umbral aparece en el estado que leen `--status` y `/doctor`. `/doctor` lo pinta como una fila ⚠️ de la capacidad de entrega, con la antigüedad y el remedio («el worker de Kairos puede estar parado»), y un test de `test_kairos_doctor.py` lo cubre.
 
 **Subtareas**
-- [ ] RED: 401 con misma huella y con huella nueva; permisos retirados; M7
-- [ ] GREEN: contexto por (huella, proyecto) y marca de huella rechazada
+- [x] RED: 401 con misma huella y con huella nueva; permisos retirados; M7
+- [x] GREEN: contexto por (huella, proyecto) y marca de huella rechazada
 
 **Notas**: decisiones D-01 y D-02 del plan (ampliación del resultado `configuracion` del diseño con la huella rechazada persistida). Cierre de Fase 5: Lente C obligatoria.
 
 RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_kairos_doctor.py::test_m8_doctor_avisa_de_la_entrega_pendiente_antigua` falló con 11 AssertionError (11 failed in 5.52s, exit 1). El 401 deja continuar y vuelve a usar la misma huella tras recargar, falta el contexto por huella y proyecto en los casos M5/M7 y faltan las huellas SHA-256, la antigüedad de M8 y la fila de entrega de /doctor. El test de persistencia busca ambas claves ficticias en los nombres y contenido de todos los archivos de estado y cola. usage-meter (Codex) midió 0,05 h IA y 3 min de reloj · 2026-12-10.
+
+**Evidencia GREEN (2026-12-10)**
+
+- `python -m pytest -q skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_delivery.py` → `42 passed in 10.55s` (exit 0).
+- Regresión con `test_kairos_doctor`, `test_kairos_salud`, `test_kairos_config`, `agent-kits/shared/test_doctor.py`, `test_nucleo_sin_backend_concreto`, `test_backends_init` y `tests/test_hook_network_egress.py` → `466 passed, 2 skipped in 276.93s` (exit 0). Los dos casos omitidos requieren permisos POSIX o el bit ejecutable. La repetición de `test_kairos_doctor` dio `14 passed in 2.58s`.
+- El motor expone `estado()` con un umbral de 24 h por defecto. `/doctor` consume ese estado local y conserva las mismas peticiones de la sonda. T-20 integra el estado en la CLI episódica.
+- `lint_plugin.py` → 0 errores, 16 avisos previos. `export-interop.py --check` → 84 ficheros al día. `scope-check.py --base HEAD` → 0 ficheros fuera de alcance y 0 criterios alterados. Con la base histórica `1436aaa`, informa de 33 ficheros fuera de alcance y 4 criterios modificados en commits previos al GREEN.
+- `usage-meter` (Codex) registró 0,15 h IA y 9 min de reloj, con cobertura completa y atribución por sesión (`win-661e532589a646acb31a42e868ef67c3`).
 
 ---
 
