@@ -1370,20 +1370,20 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix5_
 
 ## Fase 7 — Envío episódico (journal e hitos)
 
-**Estado**: borrador · **Estimado**: 11,4h IA (9,5h base: implementación 3,3 · revisión 3 intentos 2,0 · corrección 4,2) · **Real**: — · **Coste est.**: 1.385 € · **Tokens est.**: 8,17M · **Lentes**: A + B + **C** (red, secretos, estado durable)
+**Estado**: en-progreso · **Estimado**: 11,4h IA (9,5h base: implementación 3,3 · revisión 3 intentos 2,0 · corrección 4,2) · **Real**: — · **Coste est.**: 1.385 € · **Tokens est.**: 8,17M · **Lentes**: A + B + **C** (red, secretos, estado durable)
 
 ### T-17 — Validador de esquemas por subconjunto y esquemas vendorizados
 
 - **Descripción**: `agent-kits/shared/schema-subset.py` implementa solo las 11 palabras clave que usan `session-summary.v1` y `observation.v1` y **falla cerrado** ante cualquier otra; límites de 1.000 nodos y profundidad 8. Los dos esquemas y sus ejemplos se copian a `kairos_assets/` con origen y fecha.
 - **Changelog**: Los resúmenes de sesión y los hitos se validan contra el esquema de Kairos antes de enviarse, sin dependencias externas.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 4,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
 - **Previsión IA**: 1,58M in / 138k out tok · 14 €
 - **Dependencias**: ninguna
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/schema-subset.py`, `agent-kits/shared/test_schema_subset.py`, `skills/knowledge-services/backends/kairos_assets/session-summary.v1.schema.json`, `skills/knowledge-services/backends/kairos_assets/observation.v1.schema.json`, `skills/knowledge-services/backends/kairos_assets/ejemplos/`
+- **Archivos**: `agent-kits/shared/schema-subset.py`, `agent-kits/shared/test_schema_subset.py`, `skills/knowledge-services/backends/kairos_assets/session-summary.v1.schema.json`, `skills/knowledge-services/backends/kairos_assets/observation.v1.schema.json`, `skills/knowledge-services/backends/kairos_assets/ejemplos/`, `skills/knowledge-services/backends/kairos_assets/schema-provenance.json`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_schema_subset.py` → verde (ejemplos válidos e inválidos de Kairos, palabra clave desconocida → error, 1.001 nodos y profundidad 9 → error)
@@ -1394,11 +1394,14 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix5_
 - [ ] `concepts` y `files_*` con repetidos fallan (`uniqueItems`).
 
 **Subtareas**
-- [ ] RED: ejemplos y límites
+- [x] RED: ejemplos y límites
 - [ ] GREEN: validador
-- [ ] Copiar esquemas y ejemplos con origen y fecha
+- [x] Copiar esquemas y ejemplos con origen y fecha
 
-**Notas**: se puede ejecutar en paralelo con las Fases 5 y 6 (no depende de ellas). Patrón de módulo compartido con esquemas: `agent-kits/shared/schemas/taxonomy.schema.json`.
+**Notas**: se puede ejecutar en paralelo con las Fases 5 y 6 (no depende de ellas). Patrón de módulo compartido con esquemas: `agent-kits/shared/schemas/taxonomy.schema.json`. `schema-provenance.json` registra el commit, la fecha y la ruta relativa de cada copia. La ventana Codex de `usage-meter` queda abierta para GREEN.
+
+
+RED: `python -m pytest -q agent-kits/shared/test_schema_subset.py` falló con AssertionError (55 failed in 4.01s, exit 1). El esqueleto devuelve NotImplemented y la carga no rechaza los esquemas adversos · 2026-12-10.
 
 ### T-18 — Registro de hitos en `ledger-write.py` con ocurrencias
 
