@@ -102,6 +102,28 @@ def test_valida_por_stdin_sin_tocar_taxonomia(adaptadores, tmp_path, monkeypatch
     assert not sin_red
 
 
+@pytest.mark.parametrize("root", [".", "hijo/.."])
+def test_fix2_entrega_al_adaptador_la_raiz_absoluta_y_resuelta(
+        adaptadores, tmp_path, monkeypatch, capsys, sin_red, root):
+    (adaptadores / "verifica_raiz.py").write_text(CONTRATO_MINIMO + """
+def validar_config(cfg, raiz):
+    from pathlib import Path
+    if raiz != Path(cfg["raiz_esperada"]):
+        return ["raiz debe ser un Path absoluto y resuelto"]
+    return []
+""", encoding="utf-8")
+    raiz = tmp_path / "proyecto"
+    (raiz / "hijo").mkdir(parents=True)
+    monkeypatch.chdir(raiz)
+
+    codigo, salida, error = invocar(monkeypatch, capsys, "verifica-raiz", "--validar", "-",
+                                   "--root", root, cfg={"raiz_esperada": str(raiz.resolve())},
+                                   directorios=adaptadores)
+
+    assert codigo == 0, salida + error
+    assert not sin_red
+
+
 @pytest.mark.parametrize("opcion,funcion", [("--campos", "campos_config"),
                                             ("--validar", "validar_config")])
 def test_adaptador_anterior_sin_funciones_opcionales(adaptadores, tmp_path, monkeypatch, capsys,
@@ -133,6 +155,19 @@ def test_fix1_documenta_el_contrato_opcional_de_configuracion(ruta):
                  "requerido", "predeterminado", "cfg", "raiz", "[]", "errores")
     faltan = [elemento for elemento in elementos if elemento not in doc]
     assert not faltan, (ruta, faltan)
+
+
+@pytest.mark.parametrize("ruta", [
+    "skills/knowledge-services/backends/README.md",
+    "docs/agents/CONTRACTS.md",
+])
+def test_fix2_el_contrato_garantiza_la_raiz_absoluta_y_resuelta(ruta):
+    doc = (ROOT / ruta).read_text(encoding="utf-8")
+    contrato = doc.partition("`validar_config(cfg, raiz)`")[2].split("\n\n", 1)[0]
+
+    assert all(re.search(patron, contrato) for patron in (r"`Path`", r"\babsolut[ao]\b", r"\bresuelt[ao]\b")), (
+        f"{ruta} debe garantizar que validar_config recibe la raíz como Path absoluto y resuelto"
+    )
 
 
 def test_fix1_setup_conserva_la_consulta_opt_in_solo_loopback():

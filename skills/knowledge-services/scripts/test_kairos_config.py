@@ -6,6 +6,8 @@ import os
 import shutil
 import struct
 import subprocess
+import sys
+import tempfile
 from ctypes import wintypes
 from functools import lru_cache
 from pathlib import Path
@@ -167,6 +169,28 @@ def test_acl_windows_con_lectura_para_otros(config, monkeypatch, capsys, sin_red
     assert codigo == 1 or (codigo == 0 and aviso), diagnostico
 
 
+@pytest.mark.skipif(os.name != "nt" or sys.version_info < (3, 13),
+                    reason="Windows aplica una ACL privada a mkdir(0o700) desde Python 3.13")
+@pytest.mark.parametrize("creacion", ["mkdir", "mkdtemp"])
+def test_fix2_acl_windows_acepta_clave_heredada_de_directorio_privado(
+        tmp_path, monkeypatch, capsys, sin_red, creacion):
+    raiz = tmp_path / "proyecto"
+    raiz.mkdir()
+    if creacion == "mkdir":
+        directorio = tmp_path / "privado"
+        os.mkdir(directorio, 0o700)
+    else:
+        directorio = Path(tempfile.mkdtemp(dir=tmp_path))
+    clave = directorio / "read.key"
+    clave.write_text(CLAVE_FICTICIA, encoding="ascii")
+    cfg = {"base_url": "http://127.0.0.1:8051", "project_id": "proyecto-prueba",
+           "read_key_file": str(clave)}
+
+    codigo, diagnostico = _validar(raiz, cfg, monkeypatch, capsys, sin_red)
+
+    assert codigo == 0, diagnostico
+
+
 def _sid_binario(sid):
     revision, autoridad, *subautoridades = map(int, sid.split("-")[1:])
     return (bytes((revision, len(subautoridades))) + autoridad.to_bytes(6, "big")
@@ -234,6 +258,10 @@ _SID_INVITADOS = "S-1-5-32-546"
     pytest.param("S-1-1-0", 0x00080000, False, id="everyone-write-owner"),
     pytest.param(_SID_OTRO_USUARIO, 0x00040000, False, id="otro-sid-write-dac"),
     pytest.param(_SID_OTRO_USUARIO, 0x00080000, False, id="otro-sid-write-owner"),
+    pytest.param(_SID_OTRO_USUARIO, 0x00000002, False, id="fix2-otro-sid-file-write-data"),
+    pytest.param(_SID_OTRO_USUARIO, 0x00000004, False, id="fix2-otro-sid-file-append-data"),
+    pytest.param(_SID_OTRO_USUARIO, 0x40000000, False, id="fix2-otro-sid-generic-write"),
+    pytest.param(_SID_OTRO_USUARIO, 0x00010000, False, id="fix2-otro-sid-delete"),
 ])
 def test_fix1_acl_windows_aplica_lista_blanca(monkeypatch, tmp_path, sid, mascara, privada):
     adaptador = binit.cargar_adaptador("kairos")

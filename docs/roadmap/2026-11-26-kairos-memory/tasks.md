@@ -770,6 +770,9 @@ RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kair
 - `python scripts/lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` previos. `evals/check.py` → `228 casos · 0 errores`. `scope-check.py --base HEAD` → exit 0. La base histórica `1436aaa` devuelve exit 1 por los 33 ficheros y cuatro criterios de commits anteriores.
 - `usage-meter` (Codex) registró 0,17 h IA y 11 min de reloj para la pasada conjunta, con cobertura parcial y atribución por proyecto. Ventana `win-bd79042dd58b488dbacc4f5faf2e0277`.
 
+
+RED: `skills/knowledge-services/scripts/test_kairos_config.py y test_backend_config.py (-k fix2)` falló con AssertionError en I3 (mkdir y mkdtemp: read_key_file rechazado, 1 == 0), m7 (FILE_WRITE_DATA, FILE_APPEND_DATA, GENERIC_WRITE y DELETE para otro SID: True is False) y m8 (la CLI entrega . y hijo/.. sin resolver y ambos contratos omiten la garantía). Windows, Python 3.13: 10 failed, 35 deselected in 19.62s (exit 1) · 2026-12-10.
+
 ### T-11 — `/doctor`: una fila por capacidad con veredicto y remedio
 
 - **Descripción**: el bloque genérico de capacidades de `doctor.py` pinta, si `health` trae la lista opcional `capacidades`, una fila por capacidad con su veredicto y remedio, sin nombrar ningún backend. `kairos.py` aporta los remedios: captura apagada, falta de `write`, «no verificable sin publicar», 401, 403/404 por permisos, 404 de proyecto no visible, 421/403 de origen, `Deprecation` y `pendiente` antiguo en la cola.
