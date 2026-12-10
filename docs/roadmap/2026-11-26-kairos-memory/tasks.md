@@ -462,7 +462,7 @@ RED: `agent-kits/shared/test_mcp_client_errores.py::test_fix1_acota_el_trabajo_d
 
 ## Fase 3 — Adaptador kairos: salud y lectura
 
-**Estado**: en-progreso · **Estimado**: 8,28h IA (6,9h base: implementación 3,1 · revisión 3 intentos 1,4 · corrección 2,4) · **Real**: — · **Coste est.**: 1.187 € · **Tokens est.**: 5,94M · **Lentes**: A + B + **C** (clave de lectura, red)
+**Estado**: en-revision · **Estimado**: 8,28h IA (6,9h base: implementación 3,1 · revisión 3 intentos 1,4 · corrección 2,4) · **Real**: — · **Coste est.**: 1.187 € · **Tokens est.**: 5,94M · **Lentes**: A + B + **C** (clave de lectura, red)
 
 ### T-26 — Mantenimiento: oráculo de privacidad al día con Kairos (83a2374)
 
@@ -641,9 +641,9 @@ RED: `skills/knowledge-services/scripts/test_mcp_fixture_backend.py` falló con 
 
 - **Descripción**: script `tests/integration/kairos-it.py` que la sesión kairos ejecuta a demanda contra una pila aislada y desechable. Lee `KAIROS_IT_URL`, `KAIROS_IT_PROJECT`, `KAIROS_IT_READ_KEY`, `KAIROS_IT_WRITE_KEY` (y opcional `KAIROS_IT_ALLOW_REMOTE=1`); escribe las claves en ficheros temporales privados fuera del proyecto, monta un proyecto temporal con su propio `.claude/knowledge-services/taxonomy.json` (nunca el `.claude/` del repo) y recorre, en esta fase, salud por capacidad y lectura. Sin variables: `kairos-it: OMITIDO (faltan KAIROS_IT_*)` y exit 0.
 - **Changelog**: Nueva prueba de integración opcional contra un servidor Kairos de pruebas, que se omite sola si no se configura.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,0h · real —
-- **Tiempo IA (ejec.)**: est. 1,08h · real —
+- **Tiempo IA (ejec.)**: est. 1,08h · real 0,05h (GREEN)
 - **Supervisión**: est. 0,27h (≈25 % IA) · real —
 - **Previsión IA**: 710k in / 62k out tok · 6 €
 - **Dependencias**: T-07
@@ -655,23 +655,31 @@ RED: `skills/knowledge-services/scripts/test_mcp_fixture_backend.py` falló con 
   - `python -m pytest -q tests/test_kairos_it_harness.py` → verde: contra el servidor falso imprime `kairos-it: OK <n> comprobaciones` (exit 0); con una comprobación rota, `kairos-it: FALLO <comprobación>: <motivo>` (exit 1); ninguna clave en stdout, stderr ni en el proyecto temporal
 
 **Criterios de aceptación**
-- [ ] La última línea es exactamente `kairos-it: OK <n> comprobaciones`, `kairos-it: FALLO <comprobación>: <motivo>` o `kairos-it: OMITIDO …`.
-- [ ] Los ficheros de clave se crean con permisos privados en un directorio temporal fuera del proyecto y se borran al salir, también tras un fallo.
-- [ ] El `.claude/` del repo no cambia (`git status --porcelain .claude` igual antes y después).
-- [ ] El nombre del fichero no empieza por `test_`: la CI no lo recoge como suite.
-- [ ] (validación kairos 2026-12-09, B3) Cada ejecución usa un nonce (de `KAIROS_IT_NONCE` o aleatorio, impreso al inicio) en los ID locales y en el slug del fixture, así que repetir el arnés nunca reutiliza un `event_id` ni un `document_id` con otro contenido.
-- [ ] (validación kairos 2026-12-09, B3 y A10) El arnés documenta en su `--help` los requisitos de la pila (proyecto con `capture_mode` `summary`/`full` puesto por un admin, permisos del dueño de la clave de escritura, `KAIROS_IT_WORKER=1` si el worker corre) y comprueba el `capture_mode` al empezar: si es `off`, las fases que escriben eventos dan `kairos-it: FALLO requisito: capture_mode …` en vez de un error opaco.
+- [x] La última línea es exactamente `kairos-it: OK <n> comprobaciones`, `kairos-it: FALLO <comprobación>: <motivo>` o `kairos-it: OMITIDO …`.
+- [x] Los ficheros de clave se crean con permisos privados en un directorio temporal fuera del proyecto y se borran al salir, también tras un fallo.
+- [x] El `.claude/` del repo no cambia (`git status --porcelain .claude` igual antes y después).
+- [x] El nombre del fichero no empieza por `test_`: la CI no lo recoge como suite.
+- [x] (validación kairos 2026-12-09, B3) Cada ejecución usa un nonce (de `KAIROS_IT_NONCE` o aleatorio, impreso al inicio) en los ID locales y en el slug del fixture, así que repetir el arnés nunca reutiliza un `event_id` ni un `document_id` con otro contenido.
+- [x] (validación kairos 2026-12-09, B3 y A10) El arnés documenta en su `--help` los requisitos de la pila (proyecto con `capture_mode` `summary`/`full` puesto por un admin, permisos del dueño de la clave de escritura, `KAIROS_IT_WORKER=1` si el worker corre) y comprueba el `capture_mode` al empezar: si es `off`, las fases que escriben eventos dan `kairos-it: FALLO requisito: capture_mode …` en vez de un error opaco.
 
 **Subtareas**
-- [ ] RED: test del arnés contra el falso (OK, FALLO, OMITIDO, fuga de clave)
-- [ ] GREEN: arnés con `--fase lectura`
+- [x] RED: test del arnés contra el falso (OK, FALLO, OMITIDO, fuga de clave)
+- [x] GREEN: arnés con `--fase lectura`
 
 **Notas**: decisión D-05 del plan. La sesión kairos confirmará en su pila la base MCP exacta (llega a kairos-mcp a través del proxy web); si `<base>/mcp/` difiere, avisa antes de dar resultados. Resultado opcional en `testing/kairos-it-fase3.md`.
 
----
-
-
 RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por aserción: salidas OK/FALLO/OMITIDO ausentes, sin consulta MCP ni proyecto temporal observable, sin ficheros de clave, nonce, sonda capture_mode o ayuda de requisitos · 2026-12-10.
+
+**Evidencia GREEN (2026-12-10)**
+
+- `python tests/integration/kairos-it.py --fase lectura` sin variables devolvió `kairos-it: OMITIDO (faltan KAIROS_IT_*)` (exit 0).
+- `python -m pytest -q tests/test_kairos_it_harness.py` devolvió `13 passed in 38.10s` (exit 0). Con el servidor falso se observó `kairos-it: OK 5 comprobaciones` (exit 0) y `kairos-it: FALLO lectura: La consulta MCP falló (tool_error, fallo)` (exit 1). La suite verificó la privacidad y la limpieza de claves, el nonce y el estado de `.claude/`.
+- Se comprobó `capture_mode=off` en lectura con el servidor falso. El rechazo en fases que escriben eventos se verificará en T-20.
+- `python -m pytest -q tests/test_hook_network_egress.py` devolvió `91 passed in 124.00s (0:02:03)` (exit 0). Con DNS y conexiones interceptados, un destino público solo llegó al intento de conexión por HTTPS con `KAIROS_IT_ALLOW_REMOTE=1`.
+- `lint_plugin.py` devolvió `0 errores · 16 avisos` previos (exit 0). `scope-check.py` devolvió 0 archivos fuera de alcance con base `ad0347e` (exit 0). Con base `1436aaa` señaló 33 archivos ajenos a esta pasada (exit 1).
+- `usage-meter` persistió `win-4ca1a9a8508e4d3c93b475362ef538b7` con cobertura completa y atribución por sesión. Midió 0,05 h IA y 5 min de reloj para GREEN.
+
+---
 
 ## Fase 4 — /setup y /doctor
 
