@@ -495,3 +495,92 @@ def test_fase_episodica_usa_nonce_y_solo_exige_complete_con_worker(cli, fake_mcp
             assert not project_roots(scratch)
 
     assert identidades == server.writes["remember"].__self__.events.keys()
+
+
+def test_todo_encadena_las_operaciones_y_suma_las_comprobaciones_de_cada_fase(cli, fake_mcp):
+    run, _ = cli
+    with fake_mcp(publication=True, episodic=True) as server:
+        result = run("--fase", "todo", port=server.port)
+    assert_ok(result)
+
+    history = tool_calls(server)
+    names = [call["name"] for call in history]
+    for operation in ("publish_document", "document_manifest", "revoke_document", "remember"):
+        assert operation in names, history
+    publish = names.index("publish_document")
+    revoke = names.index("revoke_document")
+    remember = names.index("remember")
+    assert publish < revoke < remember
+    assert READ_TOOLS.intersection(names[:publish]), history
+    assert "document_manifest" in names[publish + 1:revoke], history
+    reconcile = names.index("document_manifest", publish + 1, revoke)
+
+    documents = [call["arguments"]["document"] for call in history if call["name"] == "publish_document"]
+    document = documents[0]
+    doc_id = document["document_id"]
+    assert document["version"] == 1 and all(doc == document for doc in documents)
+    assert (server.projection.items[doc_id]["version"], server.projection.items[doc_id]["deleted"]) == (2, True)
+    checked_versions = [call for call in history[publish + 1:reconcile] if call["name"] == "document_status"
+                        and call["arguments"]["document_id"] == doc_id]
+    assert len(checked_versions) >= 2, history
+
+    event = history[remember]["arguments"]["event"]
+    assert event["event_type"] == "summary" and event["project_id"] == PROJECT
+    assert any(call["name"] == "event_status" and call["arguments"]["event_id"] == event["event_id"]
+               for call in history[remember + 1:]), history
+
+    total = 0
+    for phase in ("lectura", "publicacion", "episodica"):
+        with fake_mcp(publication=True, episodic=True) as server:
+            individual = run("--fase", phase, port=server.port)
+        assert_ok(individual)
+        total += int(final_line(individual).split()[-2])
+    assert final_line(result) == f"kairos-it: OK {total} comprobaciones"
+
+
+@pytest.mark.parametrize("phase,failed_tools,diagnostic", [
+    pytest.param("lectura", READ_TOOLS, r"lectura", id="lectura"),
+    pytest.param("publicacion", {"publish_document"}, r"publicaci[oó]n", id="publicacion"),
+    pytest.param("episodica", {"remember"}, r"epis[oó]dic[ao]", id="episodica"),
+])
+def test_todo_identifica_la_fase_que_falla_sin_mostrar_claves(cli, fake_mcp, phase, failed_tools, diagnostic):
+    run, _ = cli
+    with fake_mcp(publication=True, episodic=True, fail_read=phase == "lectura") as server:
+        if phase != "lectura":
+            def reject(name, _):
+                return server.format_tool_result(f"Error executing tool {name}: {' '.join(KEYS)}", is_error=True)
+
+            server.writes[next(iter(failed_tools))] = reject
+        result = run("--fase", "todo", port=server.port)
+
+    assert result.returncode != 0
+    output = result.stdout + "\n" + result.stderr
+    assert not any(key in output for key in KEYS), "Una clave ficticia apareció en la salida"
+    assert re.search(rf"^kairos-it: FALLO [^:\n]*\b{diagnostic}\b[^:\n]*: \S", output,
+                     re.MULTILINE | re.IGNORECASE), output
+    assert "kairos-it: OK" not in output
+    assert failed_tools.intersection(call["name"] for call in tool_calls(server))
+
+
+@pytest.mark.parametrize("endpoint", ["/gateway/v2/stream/", "/bridge/memory-rpc/"])
+def test_lectura_usa_la_base_mcp_configurada_sin_anadir_una_ruta_fija(cli, fake_mcp, endpoint):
+    run, _ = cli
+    with fake_mcp() as server:
+        class MountedHandler(server.RequestHandlerClass):
+            def _check_transport(self):
+                if self.path != endpoint:
+                    return 404
+                # El servidor ya registró la ruta original. Reutiliza sus controles de transporte.
+                try:
+                    self.path = "/mcp/"
+                    return super()._check_transport()
+                finally:
+                    self.path = endpoint
+
+        server.RequestHandlerClass = MountedHandler
+        settings = {"KAIROS_IT_URL": f"http://127.0.0.1:{server.port}{endpoint}"}
+        result = run("--fase", "lectura", port=server.port, settings=settings)
+
+    assert {request.path for request in server.requests} == {endpoint}
+    assert_ok(result)
+    assert READ_TOOLS.intersection(call["name"] for call in tool_calls(server))
