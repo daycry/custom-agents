@@ -1793,3 +1793,16 @@ Lentes: A sin hallazgos · B con hallazgos · C no aplica · D no aplica. Result
 Selección (`review-lens-select`, `a419e2c..ddee015`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-24 con hallazgos.
 <!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: Fase 9 (T-24) - fix1 verificado con 5 mutaciones; sin hallazgos (T-24)
+
+Pendiente de revisión; sin veredicto.
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-24"],"hallazgos":[],"id":"R2:T-24","intento":2,"lentes":{"A":"sin-hallazgos","B":"sin-hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-24":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"forzada por el orquestador: guardarrail de host del cliente MCP"},"D":{"marcada":false,"motivo":"review-lens-select sin motivos de rendimiento"},"rango":"944b28a..8d3d60f"},"version":1}
+```
+
+Selección (`review-lens-select`, `944b28a..8d3d60f`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 0 Minor. Por tarea: T-24 limpia.
+<!-- fin del registro de revisión -->
