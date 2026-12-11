@@ -518,3 +518,47 @@ Lentes: A+B+C+D (Opus) sobre el fix4 (`d27df6f..18d1b39`). Corregidos: **H1** de
 | J1 | Important | Regresión del fix4: `_LINEA_YAML_RE` solo corta en LF (con CR opcional delante), así que un documento con fin de línea solo CR, o LF-CR, se lee como una sola línea; la cabecera de bloque deja de serlo y K queda a la vista. Fuzz `scratchpad/km/rev/f11/fz1.py`: 845 gaps de 30.000 en HEAD y 0 en d27df6f (CWE-212). Origen: C | T-14 | pendiente (fix5 de T-14: fuzz diferencial contra el oráculo 4417ef8 dentro de la suite, con fines de línea CR, LF, CRLF y LF-CR, más casos fijos) | `agent-kits/shared/redact.py:516,686,727` |
 | J2 | Minor | La expulsión de la caché conserva lo más viejo y nadie poda las entradas de aprobados o recibos ya borrados: las nuevas se expulsan en cada ejecución. Origen: B (`f12/h2.py`) | T-16 | pendiente (fix5 de T-16: podar lo que ya no existe y conservar lo más reciente) | `skills/knowledge-services/backends/kairos.py:737-747` |
 
+
+## Archivado 2026-12-11 — Revisión de dos lentes — intento 1: Fase 7 (T-17, T-18, T-19, T-20) — envío episódico, con la corrección posterior del plazo documental (T-17, T-18, T-19, T-20) (bytes sin cambios)
+
+SHA-256 del bloque: `bf4f03025d51e1a897b14ddac125352089daccfcdca57f9a2ba13b023a6dd3ff`.
+
+## Revisión de dos lentes — intento 1: Fase 7 (T-17, T-18, T-19, T-20) — envío episódico, con la corrección posterior del plazo documental (T-17, T-18, T-19, T-20)
+
+**Veredicto del plugin**: gaps (T-19, T-20)
+
+Lentes: A+B+C+D (Opus, contexto fresco; C obligatoria) sobre `119026f..0ae0273`: T-17 a T-20 más la corrección posterior del plazo documental de T-16 (dd865ff, 0ae0273) y la estabilización de tests 70fc9db. A sin hallazgos (alcance 0, criterios, RED y Verificación); C sin hallazgos introducidos (oráculo 4417ef8: 8 formas de secreto × 3 vías sin 422 ni fuga; los 32 ficheros vendorizados idénticos a 4417ef8). La captura única de `_PlazoDocumental` no traga otras excepciones y no repite el POST; la reorganización de `kairos.py` no rompe la Fase 6 (268 + 11 + 1 serie en verde, ningún test borrado). M3 en la variante de corte: el falso cierra al instante y la guarda de pared sigue en la variante `timeout` (`serie`). Fuera de lente, a T-27: ancho completo, `%3D` y alta entropía sin nombre de secreto pasan la redacción local (el servidor también los acepta).
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| F1 | Important | `_fecha_episodica` usa `datetime.fromisoformat`, que antes de Python 3.11 rechaza el sufijo `Z` que `episodic-sync` añade a toda fecha del journal: con 3.9 o 3.10 (admitidos por `/doctor`) cada sesión acaba como fallo permanente; afecta también a `valid_from` y `valid_until`. Origen: B (`scratchpad/km/rev/f7/probe_py310.py`) | T-19, T-20 | pendiente (fix1: análisis ISO 8601 con zona compatible con 3.9 y un test que fuerce la ruta antigua) | `skills/knowledge-services/backends/kairos.py:1391,1519`, `skills/knowledge-services/scripts/episodic-sync.py:35-38` |
+| F2 | Minor | La recuperación de `--rebuild` tras vencer el plazo después del POST solo cubre la primera publicación: con la versión 2 o posterior la marca existente impide reescribir el cursor y `--check` remite a un `--rebuild` que no lo arregla (no es regresión). Origen: B (`rev/f7/test_probe_rebuild_v2.py`) | T-20 (corrección posterior de T-16) | pendiente (fix1: marca de publicación por versión confirmada) | `skills/knowledge-services/backends/kairos.py:1130,2438-2444` |
+| F3 | Minor | `capturar` redacta, valida y serializa todo el histórico antes de que `encolar_lote` descarte duplicados, y cuenta lo ya encolado como «preparado»: con 200 sesiones ya encoladas, 5,6-10,3 s por vuelta. Origen: D (`rev/f7/probe_coste.py`) | T-20 | pendiente (fix1: descartar por identidad ya encolada o enviada antes de redactar) | `skills/knowledge-services/backends/kairos.py:1597-1628`, `skills/knowledge-services/scripts/episodic-sync.py` |
+
+
+## Archivado 2026-12-11 — Revisión de dos lentes — intento 2: Fase 7 (T-17, T-18, T-19, T-20) — envío episódico, fix1 (T-17, T-18, T-19, T-20) (bytes sin cambios)
+
+SHA-256 del bloque: `a3b12c96e111f5797514fc68d3cde8022ceb05cf8d3d55849ea7cb892d0a9d1c`.
+
+## Revisión de dos lentes — intento 2: Fase 7 (T-17, T-18, T-19, T-20) — envío episódico, fix1 (T-17, T-18, T-19, T-20)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-17","T-18","T-19","T-20"],"hallazgos":[{"correccion":"deuda aceptada por el criterio de cierre; destino T-23: expresion RFC 3339 estricta antes de fromisoformat","estado":"deuda","evidencia":"skills/knowledge-services/backends/kairos.py:1405-1417","gap":"el analisis de fechas sigue apoyado en fromisoformat, cuya laxitud cambia con la version y no coincide con AwareDatetime del servidor (T09Z, zona con segundos, z minuscula, +0200 en 3.10); solo afecta a fechas escritas a mano (sondas rev/f7b)","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-19","T-20"]}],"id":"R2:T-17,T-18,T-19,T-20","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-17":"limpia","T-18":"limpia","T-19":"limpia","T-20":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"obligatoria en la Fase 7: red, secretos y estado durable"},"D":{"marcada":true,"motivo":"forzada por el orquestador: coste de capturar con el historico (F3)"},"rango":"5d72c53..3a2ab06"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | el analisis de fechas sigue apoyado en fromisoformat, cuya laxitud cambia con la version y no coincide con AwareDatetime del servidor (T09Z, zona con segundos, z minuscula, +0200 en 3.10); solo afecta a fechas escritas a mano (sondas rev/f7b) (B) | T-19, T-20 | deuda aceptada: deuda aceptada por el criterio de cierre; destino T-23: expresion RFC 3339 estricta antes de fromisoformat | skills/knowledge-services/backends/kairos.py:1405-1417 |
+
+Selección (`review-lens-select`, `5d72c53..3a2ab06`): C marcada · D marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D sin hallazgos. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-17 limpia, T-18 limpia, T-19 limpia, T-20 limpia.
+<!-- fin del registro de revisión -->
+
+## Archivado 2026-12-11 — T-19 · Notas (bytes sin cambios)
+
+SHA-256 del bloque: `98f17f82d9721ecfe7729c1c57f836779b60f9e8ffcb0c1ff2b094a9cf1dd58f`.
+
+**Notas**: decisiones de identidad en el diseño («Identidad de eventos» y «Fuente de los hitos»). (sesión kairos, 2026-12-10, fase 9) Las claves de `payload.structured` con forma de secreto dan 422 `sensitive_source_requires_review` (ver T-27). Si algún envío usa `fields` de trabajos (`work-state`, `team-work`), ningún par puede llevar un secreto (`{"password": "<secreto>"}`, `{"key": "<alta entropía>"}`): el servidor lo rechaza con 422 `invalid_agent_input`; la validación local de T-17 debe rechazarlo antes de encolar. La tabla de rutas que guardan texto está en `docs/operations.md` del repo de kairos. `capturar` es función OPCIONAL nueva del contrato: se documenta en `backends/README.md` en T-22.

@@ -43,7 +43,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 5 — Motor de entrega reutilizable | 2 | 2 | 100.0% | 0 / 9,0h | 0 / 5,04h | 0 / 1,26h | 0 / 3,61M |
 | Fase 6 — Publicación documental | 3 | 4 | 75.0% | 0 / 27,6h | 0 / 12,72h | 0 / 3,03h | 0 / 8,69M |
 | Fase 7 — Envío episódico (journal e hitos) | 4 | 4 | 100.0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
-| Fase 8 — Extensibilidad, ciclo, documentación e interop | 0 | 4 | 0% | 0 / 12,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
+| Fase 8 — Extensibilidad, ciclo, documentación e interop | 0 | 5 | 0% | 0 / 15,0h | 0 / 5,4h | 0 / 1,35h | 0 / 3,88M |
 | Fase 9 — Integración real | 0 | 1 | 0% | 0 / 6,6h | 0 / 1,8h | 0 / 0,45h | 0 / 1,29M |
 | **TOTAL** | **21** | **27** | **77.8%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
 
@@ -1524,7 +1524,7 @@ RED: `agent-kits/shared/test_ledger_write_hitos.py` falló con AssertionError: �
 - [x] RED: ledger de fixture con reapertura, veredicto y retro
 - [x] GREEN: construcción de eventos, identidad, redacción y validación
 
-**Notas**: decisiones de identidad en el diseño («Identidad de eventos» y «Fuente de los hitos»). (sesión kairos, 2026-12-10, fase 9) Las claves de `payload.structured` con forma de secreto dan 422 `sensitive_source_requires_review` (ver T-27). Si algún envío usa `fields` de trabajos (`work-state`, `team-work`), ningún par puede llevar un secreto (`{"password": "<secreto>"}`, `{"key": "<alta entropía>"}`): el servidor lo rechaza con 422 `invalid_agent_input`; la validación local de T-17 debe rechazarlo antes de encolar. La tabla de rutas que guardan texto está en `docs/operations.md` del repo de kairos. `capturar` es función OPCIONAL nueva del contrato: se documenta en `backends/README.md` en T-22.
+**Notas**: decisiones de identidad en el diseño («Identidad de eventos» y «Fuente de los hitos»). Detalle archivado: [execution-history.md](execution-history.md) · SHA-256 `98f17f82d972`.
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_episodios.py` falló con AssertionError en los 92 casos nuevos. La cola episódica está vacía y falta el fallo permanente para las entradas inválidas (por ejemplo, `/payload/structured/facts/0/evidence_quote`). Salida de la Verificación: `92 failed, 55 passed in 12.94s` (exit 1) · 2026-12-10.
@@ -1788,6 +1788,36 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 - Contexto → 148 líneas, description de 540 caracteres, 11.328 caracteres de fuente. Alcance frente a `HEAD` → 0 ficheros fuera de alcance. Base histórica `1436aaa` → 36 ficheros y 5 criterios previos.
 - `usage-meter` en Codex → medición parcial por proyecto de 0,32 h y 5,62 € estimados. Tiempo de la tarea sin atribución fiable.
 
+### T-28 — `ledger-archive.py` archiva la evidencia de las tareas completadas de fases cerradas
+
+- **Descripción**: el ledger de esta iniciativa está a 257 KB con el tope de lectura en 256 KiB y `--fases-cerradas` solo gana un 2 %: lo que pesa son los bloques `**Evidencia …**` (con o sin calificador: `fix1`, `pasada RED`, fecha) de tareas `completado` en fases cerradas, que el archivador no mueve. Con `--fases-cerradas`, esos bloques pasan a `execution-history.md` con los bytes intactos y su SHA-256, y en el ledger queda un puntero por tarea, como ya hace con Verificación y Notas.
+- **Changelog**: El archivador del ledger también mueve al histórico la evidencia de las tareas cerradas, para que los ledgers largos no superen el tope de lectura.
+- **Estado**: borrador
+- **Tiempo humano**: est. 2,4h · real —
+- **Tiempo IA (ejec.)**: est. 0,6h · real —
+- **Supervisión**: est. 0,15h (≈25 % IA) · real —
+- **Previsión IA**: 400k in / 35k out tok · 4 €
+- **Dependencias**: ninguna
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/test_ledger_archive.py`, `agent-kits/shared/README.md`, `docs/roadmap/2026-11-26-kairos-memory/execution-history.md`
+- **Cubre (tests)**: `agent-kits/shared/test_ledger_archive.py`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_ledger_archive.py agent-kits/shared/test_ledger_lint.py` → verde
+  - `python agent-kits/shared/ledger-archive.py --fases-cerradas --apply docs/roadmap/2026-11-26-kairos-memory` → el ledger baja de 200 KB y `ledger-lint.py` da 0 incoherencias
+
+**Criterios de aceptación**
+- [ ] Con `--fases-cerradas`, cada bloque que empieza por una línea `**Evidencia` dentro de una tarea `completado` de una fase cerrada se mueve entero a `execution-history.md` (bytes intactos + SHA-256) y deja un puntero por tarea; sin la opción, nada cambia.
+- [ ] Nunca se mueve evidencia de tareas abiertas, de fases abiertas, ni los criterios, subtareas o campos de la tarea; el veredicto de `ledger-lint.py` y `scope-check.py` no cambia tras archivar.
+- [ ] Idempotente: una segunda pasada no escribe nada; un histórico ilegible o un ledger que no se puede leer entero deja todo como estaba.
+- [ ] Probado con un ledger sintético, nunca con uno real.
+
+**Subtareas**
+- [ ] RED con ledger sintético
+- [ ] GREEN en `ledger-archive.py`
+- [ ] Aplicar sobre el ledger de kairos-memory y pegar los bytes antes y después
+
+**Notas**: la abrió el orquestador el 2026-12-11 al ver que el ledger, a 300 bytes del tope de lectura, bloquearía las revisiones que faltan (Fase 8, Fase 6 tras T-27 y Fase 9).
+
 ### T-23 — Barrido de nombres retirados, multi-runtime y suite completa
 
 - **Descripción**: puerta final de la iniciativa: ningún fichero nuevo o modificado nombra los backends retirados (CA-17), `export-interop.py --check` y el linter en verde (CA-18), y la suite completa como en `ci.yml`, también en Linux (`python:3.11-slim`).
@@ -1821,6 +1851,9 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 - [ ] `scope-check.py`
 
 **Notas**: tarea de verificación; no cambia código salvo que la puerta falle (entonces el arreglo vuelve a la tarea dueña del fichero).
+
+- (nota de T-21, 2026-12-11) La suite completa en Linux sobre 14776fc dio 25 rojos, y ninguno es «de siempre»: todos vienen de ficheros que esta rama añade o cambia respecto de `master`. Por clases: `test_console_encoding` (5 scripts sin modo en `MODOS`: `scripts/demo/capture.py`, `backends/kairos.py`, `backend-config.py`, `tests/integration/kairos-it.py` y `privacy-oracle-drift.py`; y `test_redact_para.py:1072` sin `encoding=`); `test_test_names_by_behaviour` (160 tests con historia en el nombre, `fix2_fase6`…); `test_no_real_ledger_coupling` (`tests/test_demo_svg.py:21`); `test_ci_security` (permisos de `release.yml`); `test_demo_record` (ruta Windows en Linux). Los tres últimos también fallan en Windows.
+- (nota de T-22) `scope-check.py` sale con exit 1 por dos motivos que ya estaban antes: 36 ficheros fuera de alcance (difusion-v4 comparte rama; artefactos de memoria-visible, memoria-adaptadores y consola-ux) y 5 criterios aprobados alterados respecto de `2ab0ac8` (T-11, T-12, T-15 entre ellos). Se resuelven declarando o restaurando, nunca relajando la puerta.
 
 ---
 
@@ -1877,6 +1910,8 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 - 2026-12-11 · «Revisión de dos lentes — intento 2: Fase 6 (T-14, T-15, T-16) — publicación documental, fix1 (T-14, T-15, T-16)» → [execution-history.md](execution-history.md) · SHA-256 `e1f018446575e3da8af0dcf15803bf95fecfe2e084e52318a9a324cc1d6e3ed5`
 - 2026-12-11 · «Revisión de dos lentes — intento 3: Fase 6 (T-14, T-15, T-16) — publicación documental, fix2 (T-14, T-15, T-16)» → [execution-history.md](execution-history.md) · SHA-256 `c0dd371fa8c25d604ba7483a4cfcd29648d67a6bae3cb947c6846edea53d7095`
 - 2026-12-11 · «Revisión de dos lentes — intento 5: Fase 6 (T-14, T-15, T-16) — publicación documental, fix4 (T-14, T-15, T-16)» → [execution-history.md](execution-history.md) · SHA-256 `a743b510b9dd37f1803e41f4b1272c49746cd6fd0d7c0fd25d6543e7de24cb10`
+- 2026-12-11 · «Revisión de dos lentes — intento 1: Fase 7 (T-17, T-18, T-19, T-20) — envío episódico, con la corrección posterior del plazo documental (T-17, T-18, T-19, T-20)» → [execution-history.md](execution-history.md) · SHA-256 `bf4f03025d51e1a897b14ddac125352089daccfcdca57f9a2ba13b023a6dd3ff`
+- 2026-12-11 · «Revisión de dos lentes — intento 2: Fase 7 (T-17, T-18, T-19, T-20) — envío episódico, fix1 (T-17, T-18, T-19, T-20)» → [execution-history.md](execution-history.md) · SHA-256 `a3b12c96e111f5797514fc68d3cde8022ceb05cf8d3d55849ea7cb892d0a9d1c` · veredicto final: T-17 aprobado (intento 2), T-18 aprobado (intento 2), T-19 aprobado (intento 2), T-20 aprobado (intento 2)
 
 
 
@@ -1920,31 +1955,3 @@ Selección (`review-lens-select`, `a6183bb..ac8f807`): C marcada · D marcada.
 Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D con hallazgos. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-14 limpia, T-15 limpia, T-16 limpia.
 <!-- fin del registro de revisión -->
 
-## Revisión de dos lentes — intento 1: Fase 7 (T-17, T-18, T-19, T-20) — envío episódico, con la corrección posterior del plazo documental (T-17, T-18, T-19, T-20)
-
-**Veredicto del plugin**: gaps (T-19, T-20)
-
-Lentes: A+B+C+D (Opus, contexto fresco; C obligatoria) sobre `119026f..0ae0273`: T-17 a T-20 más la corrección posterior del plazo documental de T-16 (dd865ff, 0ae0273) y la estabilización de tests 70fc9db. A sin hallazgos (alcance 0, criterios, RED y Verificación); C sin hallazgos introducidos (oráculo 4417ef8: 8 formas de secreto × 3 vías sin 422 ni fuga; los 32 ficheros vendorizados idénticos a 4417ef8). La captura única de `_PlazoDocumental` no traga otras excepciones y no repite el POST; la reorganización de `kairos.py` no rompe la Fase 6 (268 + 11 + 1 serie en verde, ningún test borrado). M3 en la variante de corte: el falso cierra al instante y la guarda de pared sigue en la variante `timeout` (`serie`). Fuera de lente, a T-27: ancho completo, `%3D` y alta entropía sin nombre de secreto pasan la redacción local (el servidor también los acepta).
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| F1 | Important | `_fecha_episodica` usa `datetime.fromisoformat`, que antes de Python 3.11 rechaza el sufijo `Z` que `episodic-sync` añade a toda fecha del journal: con 3.9 o 3.10 (admitidos por `/doctor`) cada sesión acaba como fallo permanente; afecta también a `valid_from` y `valid_until`. Origen: B (`scratchpad/km/rev/f7/probe_py310.py`) | T-19, T-20 | pendiente (fix1: análisis ISO 8601 con zona compatible con 3.9 y un test que fuerce la ruta antigua) | `skills/knowledge-services/backends/kairos.py:1391,1519`, `skills/knowledge-services/scripts/episodic-sync.py:35-38` |
-| F2 | Minor | La recuperación de `--rebuild` tras vencer el plazo después del POST solo cubre la primera publicación: con la versión 2 o posterior la marca existente impide reescribir el cursor y `--check` remite a un `--rebuild` que no lo arregla (no es regresión). Origen: B (`rev/f7/test_probe_rebuild_v2.py`) | T-20 (corrección posterior de T-16) | pendiente (fix1: marca de publicación por versión confirmada) | `skills/knowledge-services/backends/kairos.py:1130,2438-2444` |
-| F3 | Minor | `capturar` redacta, valida y serializa todo el histórico antes de que `encolar_lote` descarte duplicados, y cuenta lo ya encolado como «preparado»: con 200 sesiones ya encoladas, 5,6-10,3 s por vuelta. Origen: D (`rev/f7/probe_coste.py`) | T-20 | pendiente (fix1: descartar por identidad ya encolada o enviada antes de redactar) | `skills/knowledge-services/backends/kairos.py:1597-1628`, `skills/knowledge-services/scripts/episodic-sync.py` |
-
-## Revisión de dos lentes — intento 2: Fase 7 (T-17, T-18, T-19, T-20) — envío episódico, fix1 (T-17, T-18, T-19, T-20)
-
-**Veredicto del plugin**: limpio
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-17","T-18","T-19","T-20"],"hallazgos":[{"correccion":"deuda aceptada por el criterio de cierre; destino T-23: expresion RFC 3339 estricta antes de fromisoformat","estado":"deuda","evidencia":"skills/knowledge-services/backends/kairos.py:1405-1417","gap":"el analisis de fechas sigue apoyado en fromisoformat, cuya laxitud cambia con la version y no coincide con AwareDatetime del servidor (T09Z, zona con segundos, z minuscula, +0200 en 3.10); solo afecta a fechas escritas a mano (sondas rev/f7b)","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-19","T-20"]}],"id":"R2:T-17,T-18,T-19,T-20","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-17":"limpia","T-18":"limpia","T-19":"limpia","T-20":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"obligatoria en la Fase 7: red, secretos y estado durable"},"D":{"marcada":true,"motivo":"forzada por el orquestador: coste de capturar con el historico (F3)"},"rango":"5d72c53..3a2ab06"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | el analisis de fechas sigue apoyado en fromisoformat, cuya laxitud cambia con la version y no coincide con AwareDatetime del servidor (T09Z, zona con segundos, z minuscula, +0200 en 3.10); solo afecta a fechas escritas a mano (sondas rev/f7b) (B) | T-19, T-20 | deuda aceptada: deuda aceptada por el criterio de cierre; destino T-23: expresion RFC 3339 estricta antes de fromisoformat | skills/knowledge-services/backends/kairos.py:1405-1417 |
-
-Selección (`review-lens-select`, `5d72c53..3a2ab06`): C marcada · D marcada.
-Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D sin hallazgos. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-17 limpia, T-18 limpia, T-19 limpia, T-20 limpia.
-<!-- fin del registro de revisión -->
