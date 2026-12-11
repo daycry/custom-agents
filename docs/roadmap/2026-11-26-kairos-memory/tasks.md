@@ -42,10 +42,10 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 4 — /setup y /doctor | 2 | 2 | 100.0% | 0 / 15,0h | 0 / 6,24h | 0 / 1,56h | 0 / 4,47M |
 | Fase 5 — Motor de entrega reutilizable | 2 | 2 | 100.0% | 0 / 9,0h | 0 / 5,04h | 0 / 1,26h | 0 / 3,61M |
 | Fase 6 — Publicación documental | 3 | 4 | 75.0% | 0 / 27,6h | 0 / 12,72h | 0 / 3,03h | 0 / 8,69M |
-| Fase 7 — Envío episódico (journal e hitos) | 0 | 4 | 0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
+| Fase 7 — Envío episódico (journal e hitos) | 4 | 4 | 100.0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 8 — Extensibilidad, ciclo, documentación e interop | 0 | 4 | 0% | 0 / 12,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
 | Fase 9 — Integración real | 0 | 1 | 0% | 0 / 6,6h | 0 / 1,8h | 0 / 0,45h | 0 / 1,29M |
-| **TOTAL** | **17** | **27** | **63.0%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
+| **TOTAL** | **21** | **27** | **77.8%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -1399,13 +1399,14 @@ El adaptador convierte `_PlazoDocumental` en `estado: incompleto`. El motor devu
 
 ## Fase 7 — Envío episódico (journal e hitos)
 
-**Estado**: en-revision · **Estimado**: 11,4h IA (9,5h base: implementación 3,3 · revisión 3 intentos 2,0 · corrección 4,2) · **Real**: — · **Coste est.**: 1.385 € · **Tokens est.**: 8,17M · **Lentes**: A + B + **C** (red, secretos, estado durable)
+**Estado**: completado · **Estimado**: 11,4h IA (9,5h base: implementación 3,3 · revisión 3 intentos 2,0 · corrección 4,2) · **Real**: — · **Coste est.**: 1.385 € · **Tokens est.**: 8,17M · **Lentes**: A + B + **C** (red, secretos, estado durable)
 
 ### T-17 — Validador de esquemas por subconjunto y esquemas vendorizados
 
 - **Descripción**: `agent-kits/shared/schema-subset.py` implementa solo las 11 palabras clave que usan `session-summary.v1` y `observation.v1` y **falla cerrado** ante cualquier otra; límites de 1.000 nodos y profundidad 8. Los dos esquemas y sus ejemplos se copian a `kairos_assets/` con origen y fecha.
 - **Changelog**: Los resúmenes de sesión y los hitos se validan contra el esquema de Kairos antes de enviarse, sin dependencias externas.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 4,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real 0,08h (medición parcial)
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -1448,7 +1449,8 @@ RED: `python -m pytest -q agent-kits/shared/test_schema_subset.py` falló con As
 
 - **Descripción**: `ledger-write.py` añade una línea por transición de tarea a `docs/roadmap/<carpeta>/.ledger-write/hitos.jsonl` (carpeta ya ignorada por git), bajo el mismo cerrojo con el que escribe el ledger; cubre también `usage-meter close`. Si la escritura del registro falla, avisa con `ledger:` y nunca bloquea la transición.
 - **Changelog**: Cada cambio de estado del ledger deja un registro local de hitos que permite contar reaperturas sin tocar `tasks.md`.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 4,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real 0,04h (medición parcial)
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -1498,7 +1500,8 @@ RED: `agent-kits/shared/test_ledger_write_hitos.py` falló con AssertionError: �
 
 - **Descripción**: construir los eventos episódicos en `kairos.py` (vía la función opcional nueva `capturar(episodios, cfg)`): un `remember` por sesión del journal (`event_type: summary`, `generate: false`, `validation_status: observed`, `session-summary.v1`) y uno por hito (tarea cerrada `note`+`change`; veredicto o decisión `note`+`decision`; retro `learning`+`discovery`) con `item_id` y `event_id` UUIDv5 que incluyen `project_id` y la ocurrencia, `version: 1`. Redacción (T-02) y validación local (T-17) antes de encolar.
 - **Changelog**: Los resúmenes de sesión y los hitos del ledger se convierten en eventos validados y redactados, con una identidad estable por ocurrencia.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 8,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,48h · real 0,19h (GREEN)
 - **Supervisión**: est. 0,87h (≈25 % IA) · real —
@@ -1568,7 +1571,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_episodios.py::test_fix1_f7_f
 
 - **Descripción**: script genérico `skills/knowledge-services/scripts/episodic-sync.py --backend <id> [--dry-run|--status]` que reúne episodios neutros (journal e hitos), consulta `capture_policy` con la clave de escritura y llama `capturar`. `kairos.py` aporta `enviar`/`estado_remoto` episódicos con la tabla de `event_status` del diseño sobre la cola episódica del motor. `kairos-it.py` gana `--fase episodica`.
 - **Changelog**: Nuevo envío del journal y de los hitos a la memoria externa, solo cuando la política de captura del proyecto lo permite.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 8,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,72h · real 0,52h (medido, incluye 0,20h del fix1 conjunto)
 - **Supervisión**: est. 0,93h (≈25 % IA) · real —
@@ -1772,6 +1776,8 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
   - los pasos de `ci.yml.MANUAL-COPY` (pytest con `-n auto -m "not serie"`, los `serie`, suites de Node, sintaxis) → verde en Windows y en `python:3.11-slim`
 
 **Criterios de aceptación**
+- [ ] (deuda del intento 2 de la Fase 7, Minor de B) Las fechas escritas a mano (frontmatter del journal, ledger, `facts`) se validan con una expresión RFC 3339 estricta antes de `fromisoformat`, de modo que local y servidor (`AwareDatetime`) acepten y rechacen lo mismo en Python 3.9-3.13 (`T09Z`, zona con segundos, `z` minúscula, `+0200`; sondas `scratchpad/km/rev/f7b/`; `skills/knowledge-services/backends/kairos.py:1405-1417`).
+- [ ] (intermitencia previa vista en la Fase 7) `agent-kits/shared/test_journal.py::test_replay_con_recover_transcript_inactivo_recupera` no depende de la carga: el plazo de `replay(budget_ms=2000)` cuenta desde antes del cerrojo (`agent-kits/shared/journal.py`, ~520); se corrige la causa o el test se marca `serie` con motivo.
 - [ ] (nota del intento 6 de la Fase 6) `test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada` (marca `serie`) pasa 5 de 5 en el contenedor Linux de la CI; si no, se amplía el margen del plazo de `--check` sin relajar el criterio de 1000 entradas.
 - [ ] CA-17 y CA-18 verificados con salida pegada.
 - [ ] Suite completa en verde en Linux; cualquier rojo se investiga, ninguno se acepta como «de siempre».
@@ -1894,3 +1900,20 @@ Lentes: A+B+C+D (Opus, contexto fresco; C obligatoria) sobre `119026f..0ae0273`:
 | F1 | Important | `_fecha_episodica` usa `datetime.fromisoformat`, que antes de Python 3.11 rechaza el sufijo `Z` que `episodic-sync` añade a toda fecha del journal: con 3.9 o 3.10 (admitidos por `/doctor`) cada sesión acaba como fallo permanente; afecta también a `valid_from` y `valid_until`. Origen: B (`scratchpad/km/rev/f7/probe_py310.py`) | T-19, T-20 | pendiente (fix1: análisis ISO 8601 con zona compatible con 3.9 y un test que fuerce la ruta antigua) | `skills/knowledge-services/backends/kairos.py:1391,1519`, `skills/knowledge-services/scripts/episodic-sync.py:35-38` |
 | F2 | Minor | La recuperación de `--rebuild` tras vencer el plazo después del POST solo cubre la primera publicación: con la versión 2 o posterior la marca existente impide reescribir el cursor y `--check` remite a un `--rebuild` que no lo arregla (no es regresión). Origen: B (`rev/f7/test_probe_rebuild_v2.py`) | T-20 (corrección posterior de T-16) | pendiente (fix1: marca de publicación por versión confirmada) | `skills/knowledge-services/backends/kairos.py:1130,2438-2444` |
 | F3 | Minor | `capturar` redacta, valida y serializa todo el histórico antes de que `encolar_lote` descarte duplicados, y cuenta lo ya encolado como «preparado»: con 200 sesiones ya encoladas, 5,6-10,3 s por vuelta. Origen: D (`rev/f7/probe_coste.py`) | T-20 | pendiente (fix1: descartar por identidad ya encolada o enviada antes de redactar) | `skills/knowledge-services/backends/kairos.py:1597-1628`, `skills/knowledge-services/scripts/episodic-sync.py` |
+
+## Revisión de dos lentes — intento 2: Fase 7 (T-17, T-18, T-19, T-20) — envío episódico, fix1 (T-17, T-18, T-19, T-20)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-17","T-18","T-19","T-20"],"hallazgos":[{"correccion":"deuda aceptada por el criterio de cierre; destino T-23: expresion RFC 3339 estricta antes de fromisoformat","estado":"deuda","evidencia":"skills/knowledge-services/backends/kairos.py:1405-1417","gap":"el analisis de fechas sigue apoyado en fromisoformat, cuya laxitud cambia con la version y no coincide con AwareDatetime del servidor (T09Z, zona con segundos, z minuscula, +0200 en 3.10); solo afecta a fechas escritas a mano (sondas rev/f7b)","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-19","T-20"]}],"id":"R2:T-17,T-18,T-19,T-20","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-17":"limpia","T-18":"limpia","T-19":"limpia","T-20":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"obligatoria en la Fase 7: red, secretos y estado durable"},"D":{"marcada":true,"motivo":"forzada por el orquestador: coste de capturar con el historico (F3)"},"rango":"5d72c53..3a2ab06"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | el analisis de fechas sigue apoyado en fromisoformat, cuya laxitud cambia con la version y no coincide con AwareDatetime del servidor (T09Z, zona con segundos, z minuscula, +0200 en 3.10); solo afecta a fechas escritas a mano (sondas rev/f7b) (B) | T-19, T-20 | deuda aceptada: deuda aceptada por el criterio de cierre; destino T-23: expresion RFC 3339 estricta antes de fromisoformat | skills/knowledge-services/backends/kairos.py:1405-1417 |
+
+Selección (`review-lens-select`, `5d72c53..3a2ab06`): C marcada · D marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D sin hallazgos. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-17 limpia, T-18 limpia, T-19 limpia, T-20 limpia.
+<!-- fin del registro de revisión -->
