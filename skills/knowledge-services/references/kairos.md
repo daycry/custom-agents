@@ -6,8 +6,15 @@ memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
 
 ## Preparar el destino y habilitarlo
 
-1. Pide al administrador la URL base, el `project_id` y una clave de lectura con
-   permiso `read` en ese proyecto. El adaptador construye la ruta `<base_url>/mcp/`.
+1. Pide al administrador la URL del servicio MCP, el `project_id` y una clave de
+   lectura con permiso `read` en ese proyecto. Configura la URL de una de estas dos formas.
+
+   - **URL base.** Con `base_url_is_endpoint: false` (valor predeterminado), el
+     adaptador usa `<base>/mcp/` para leer y escribir. Si configuras `<base>/mcp`
+     o `<base>/mcp/`, normaliza la ruta a una sola terminación `/mcp/`.
+   - **URL del endpoint.** Con `base_url_is_endpoint: true`, el adaptador usa la
+     ruta exacta de `base_url` para leer y escribir, incluida la barra final si existe.
+
    Usa `localhost` o una IP privada para un servidor local. Un destino remoto o un
    nombre DNS distinto de `localhost` requiere HTTPS y `allow_remote: true`, que
    autoriza explícitamente esa salida. El cliente no sigue redirecciones.
@@ -45,7 +52,7 @@ memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
 | Lectura o reconciliación sin acceso al proyecto | Verifica que el proyecto existe, que figura en los `project_ids` autorizados para la clave y que su propietario conserva `read`. Si la clave fue caducada, revocada o rotada, sustitúyela en el fichero. |
 | Publicación, revocación, reconciliación o captura sin clave de escritura | Configura `write_key_file` si necesitas esa operación. Las sondas de publicación y revocación confirman acceso al proyecto y dejan el permiso de escritura sin verificar. |
 | Captura apagada o denegada | Pide al administrador habilitar la captura del proyecto y comprueba el permiso `write` en la clave y en su propietario. |
-| Rechazo de origen o aviso de URL heredada | Comprueba la URL base y el origen permitido por el servicio MCP. Si hay proxy, conserva el `Host` original. La URL base debe resolver a la entrada `/mcp/` que usa el adaptador. |
+| Rechazo de origen o aviso de URL heredada | Comprueba el origen permitido por el servicio MCP y la ruta que resulta de `base_url` y `base_url_is_endpoint`. Si hay proxy, conserva el `Host` original. |
 | Herramienta ausente o esquema incompatible | Revisa la versión y las herramientas que anuncia el servidor MCP para esa capacidad. |
 | Entrega pendiente o estado local parcial | Consulta el worker del servicio y revisa los permisos y el estado de la cola local según el remedio mostrado. |
 

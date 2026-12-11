@@ -1579,13 +1579,13 @@ RED: `test_kairos_episodios.py -k fecha_episodica` → `9 failed, 9 passed` (exi
 
 ## Fase 9 — Integración real
 
-**Estado**: en-progreso · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
 
 ### T-24 — Guion de CA-20, arnés completo y evidencia contra el servidor real
 
 - **Descripción**: `kairos-it.py --fase todo` encadena lectura, publicación idempotente, conciliación, revocación y `remember`; se prepara el guion de «Criterios de aceptación para el equipo consumidor» (repo knowledge-graphs, `docs/integration.md`) y se recoge la evidencia que ejecutan la sesión kairos o el usuario contra su pila, con versiones, IDs de prueba y resultados, sin claves. Lo no verificable en real (hito B aún sin publicar) se marca «solo servidor falso».
 - **Changelog**: Integración con Kairos verificada contra un servidor real de pruebas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,6h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -1620,6 +1620,15 @@ RED: `tests/test_kairos_it_harness.py -k todo_encadena or todo_identifica or bas
 - [Guion de CA-20](testing/ca-20-guion.md) e [informe](testing/kairos-it-real.md) listos. CA-20 real sigue pendiente: pila aislada sin contenedores ni escucha local, y sin los ficheros privados del ensayo anterior ni las variables de claves. T-16 aporta la lectura real histórica. El `grep` de credenciales sobre `testing/*.md` quedó vacío (exit 1).
 - `lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` previos. `scope-check.py --base 1436aaa` → `fuera de alcance (0)` (exit 0).
 - `usage-meter close --runtime codex` registró 0,10 h IA y 7 min de reloj para GREEN, con cobertura completa.
+
+RED: `skills/knowledge-services/scripts/test_kairos_config.py::test_lectura_y_escritura_normalizan_un_sufijo_mcp` → `4 failed, 11 passed in 5.20s` (exit 1). Cuatro `AssertionError` al combinar `/mcp` y `/mcp/` con la opción ausente o en `false`. La lectura pidió `/gateway/mcp/mcp/` y la escritura `/gateway/mcp/`. Ya pasaban la validación y el valor por defecto, la ruta exacta en ambos clientes, la composición MCP y el rechazo remoto antes de conectar · 2026-12-11.
+
+**Evidencia fix1** (GREEN · 2026-12-11)
+
+- `test_kairos_config.py`, `test_mcp_client.py`, `test_backends_init.py` y `test_kairos_it_harness.py` → `114 passed, 1 skipped in 256.60s` (exit 0). Salud y lectura del adaptador → `78 passed`. Conservación de párrafos, tamaño de skills y presupuesto de contexto → `93 passed`.
+- `lint_plugin.py` → `0 errores · 16 avisos` previos. `evals/check.py` → `229 casos · 0 errores`. `export-interop.py --check` → `84 ficheros al día`. `scope-check.py --base 1436aaa` → `fuera de alcance (0)`.
+- Se reemplazaron el primer paso y el remedio de URL de `references/kairos.md` para reflejar los dos modos de configuración. Las guías EN y ES enlazan a esa referencia común.
+- `usage-meter` midió 0,08 h IA y 8 min de reloj para RED y GREEN, con cobertura completa. La ejecución real completa de CA-20 sigue pendiente, según [el informe](testing/kairos-it-real.md). La búsqueda de credenciales en `testing/*.md` devolvió cero coincidencias.
 
 ## Historial archivado
 
