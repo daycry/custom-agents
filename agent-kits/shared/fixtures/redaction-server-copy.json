@@ -1,13 +1,27 @@
 {
   "origen": "repo knowledge-graphs, `server/memory_platform/privacy.py`",
-  "commit": "83a2374eea4775723ce36f48f802154778c1f202",
-  "ultimo_cambio_del_fichero": "d50baf8",
-  "sha256": "502f0c3d79c204525b6d86f4dd49ff46042c28647db9d5d35d59184ce14c778b",
+  "commit": "2a74c233e46ff78d8d925df783a0e03a2a75452e",
+  "ultimo_cambio_de_redaccion": "380fde5",
+  "ultimo_cambio_del_fichero": "0475abf",
+  "sha256": "d4621a29036acc064b63e43054bf17a93321a092e8444f78c5223e9d1c36f7f2",
+  "sha256_bytes_origen": "353f633b239f72ee1b9b3d12b13a3b312042e1342a92fe881731491155052a88",
   "sha256_sobre": "bytes del blob Git de origen con los finales de linea normalizados a LF",
-  "sha256_bytes_origen": "51bd7c3f2e33dc49d8bdcdbf2c726d2075bb421952b73c3d109cf10c66774f84",
   "copia": "privacy-oracle-copy.py",
-  "fecha": "2026-12-10",
-  "proposito": "Oraculo de las pruebas de `redactar_para`, `redactar_estructura_para` y `preparar_envio`: el comprobador del servidor de memoria copiado entero y sin tocar (`has_sensitive`, `_sanitize_text`, `_assignments`, `_assignment_names`). Nada de lo que sale de la redaccion del cliente puede dar `has_sensitive` True. Su unica dependencia (`from .errors import MemoryError`) la sustituye el test.",
-  "deriva": "tests/integration/privacy-oracle-drift.py compara este sha256 con el del fichero actual del servidor (variable KAIROS_REPO_DIR); sin la variable se omite.",
-  "sustituir_por": "docs/contracts/redaction-cases.json del servidor cuando se publique (su T-43): pasara a ser la prueba de superconjunto y esta copia quedara como oraculo de respaldo"
+  "fecha": "2026-12-11",
+  "proposito": "Oraculo de pruebas de redaccion por destino: copia integra del comprobador del servidor. El test sustituye su dependencia .errors.",
+  "deriva": "tests/integration/privacy-oracle-drift.py compara el sha256 del servidor (variable KAIROS_REPO_DIR).",
+  "copias_adicionales": {
+    "privacy-client-copy.mjs": {
+      "origen": "repo knowledge-graphs, `client/lib/privacy.mjs`",
+      "ultimo_cambio_del_fichero": "0475abf",
+      "sha256": "9ce9fa6dcd880ca4296690d806c0c3d1c3c566fa54b9c22965761c0d3d95fadf",
+      "sha256_bytes_origen": "9ce9fa6dcd880ca4296690d806c0c3d1c3c566fa54b9c22965761c0d3d95fadf"
+    },
+    "redaction-cases-copy.json": {
+      "origen": "repo knowledge-graphs, `docs/contracts/redaction-cases.json`",
+      "ultimo_cambio_del_fichero": "0475abf",
+      "sha256": "98f69cd24b8471b9a9c02ffecbf1cf30b5243538f53c26c5189e6e7d0d60544a",
+      "sha256_bytes_origen": "98f69cd24b8471b9a9c02ffecbf1cf30b5243538f53c26c5189e6e7d0d60544a"
+    }
+  }
 }

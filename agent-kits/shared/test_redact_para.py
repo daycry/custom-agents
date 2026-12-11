@@ -25,6 +25,7 @@ import pytest
 
 from fixtures.oraculo_privacidad import (
     CASOS_19,
+    FIXTURES,
     ORACULO,
     SERVIDOR,
     OraculoRechaza,
@@ -51,12 +52,102 @@ def _sha256_lf(ruta):
 
 def test_oraculo_vendorizado_entero_con_commit_y_sha256():
     assert SERVIDOR["origen"] == "repo knowledge-graphs, `server/memory_platform/privacy.py`"
-    assert SERVIDOR["commit"] == "83a2374eea4775723ce36f48f802154778c1f202"
-    assert SERVIDOR["sha256_bytes_origen"] == "51bd7c3f2e33dc49d8bdcdbf2c726d2075bb421952b73c3d109cf10c66774f84"
+    assert SERVIDOR["commit"] == "2a74c233e46ff78d8d925df783a0e03a2a75452e"
+    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "380fde5"
+    assert SERVIDOR["sha256_bytes_origen"] == "353f633b239f72ee1b9b3d12b13a3b312042e1342a92fe881731491155052a88"
+    assert SERVIDOR["sha256"] == "d4621a29036acc064b63e43054bf17a93321a092e8444f78c5223e9d1c36f7f2"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", SERVIDOR["fecha"])
     assert _sha256_lf(_COPIA_ORACULO) == SERVIDOR["sha256"]
     assert {"has_sensitive", "_assignments", "_assignment_names", "_jwt_spans", "_sanitize_text"} <= set(vars(ORACULO))
     assert oraculo_detecta("password=Sup3rS3cr3t!") and not oraculo_detecta("password=[REDACTADO]")
+
+
+_CONTRATO = FIXTURES / "redaction-cases-copy.json"
+with _CONTRATO.open(encoding="utf-8") as _fh:
+    _CONTRATO_PRIVACIDAD = json.load(_fh)
+_CASOS_CONTRATO = {caso["id"]: caso for caso in _CONTRATO_PRIVACIDAD["cases"]}
+
+
+def test_t27_copias_del_cliente_y_del_contrato_con_sha256():
+    copias = SERVIDOR["copias_adicionales"]
+    assert set(copias) == {"privacy-client-copy.mjs", _CONTRATO.name}
+    for nombre, sha256 in {
+        "privacy-client-copy.mjs": "9ce9fa6dcd880ca4296690d806c0c3d1c3c566fa54b9c22965761c0d3d95fadf",
+        _CONTRATO.name: "98f69cd24b8471b9a9c02ffecbf1cf30b5243538f53c26c5189e6e7d0d60544a",
+    }.items():
+        assert _sha256_lf(FIXTURES / nombre) == copias[nombre]["sha256"] == sha256
+        assert copias[nombre]["sha256_bytes_origen"] == sha256
+    assert _CONTRATO_PRIVACIDAD["schema"] == "kairos/redaction-cases/v2"
+    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"])
+
+
+@pytest.mark.parametrize("caso_id", [
+    "yaml-plain-continuation-after-first-line-text",
+    "entropy-yaml-block",
+    "yaml-anchored-plain",
+    "yaml-tagged-block",
+    "flag-long-equals",
+    "flag-long-arg",
+    "flag-single-dash",
+    "flag-java-property",
+    "flag-default-expansion",
+    "unquoted-delimiter-right-paren",
+    "unquoted-delimiter-right-brace",
+    "unquoted-delimiter-right-bracket",
+    "unquoted-delimiter-comma",
+    "semicolon-followed-by-quoted-assignment",
+    "pass-boolean-at-whitespace",
+    "entropy-percent-separator",
+    "curl-text-argv-with-wrapper",
+    "curl-argv-json",
+    "curl-proxy-long",
+    "curl-proxy-short",
+    "curl-squeezed-backtick",
+    "curl-squeezed-caret",
+])
+def test_t27_superconjunto_del_contrato_v2(caso_id):
+    caso = _CASOS_CONTRATO[caso_id]
+    salida = redact.redactar_para(caso["input"], MARCA)
+    assert all(fragmento not in salida for fragmento in caso["must_remove"]), salida
+    assert all(fragmento in salida for fragmento in caso["must_keep"]), salida
+    assert not oraculo_detecta(salida) and redact.redactar_para(salida, MARCA) == salida, salida
+
+
+@pytest.mark.parametrize("separador", _CONTRATO_PRIVACIDAD["token_boundaries"]["separators"])
+def test_t27_fronteras_de_token_del_contrato_v2(separador):
+    fallos = []
+    for prefijo, fragmentos in _CONTRATO_PRIVACIDAD["token_boundaries"]["tokens"]:
+        texto = "log" + separador + prefijo + "".join(fragmentos)
+        salida = redact.redactar_para(texto, MARCA)
+        if any(fragmento in salida for fragmento in fragmentos) or oraculo_detecta(salida):
+            fallos.append((texto, salida))
+        elif redact.redactar_para(salida, MARCA) != salida:
+            fallos.append((texto, salida))
+    assert not fallos, fallos
+
+
+@pytest.mark.parametrize("caso_id", [
+    "json-token-key-collisions",
+    "json-key-marker-alternates",
+    "json-key-marker-alternates-reversed",
+    "json-assignment-key-collision",
+    "json-shadow-member-password",
+    "json-shadow-member-api_key",
+    "json-shadow-member-key",
+    "json-shadowed-token-with-marker",
+    "json-shadowed-private-member",
+    "json-shadowed-public-member",
+    "json-duplicate-property-last-value",
+])
+def test_t27_claves_json_y_miembros_duplicados(caso_id):
+    caso = _CASOS_CONTRATO[caso_id]
+    entrada = caso["input"]
+    esperado = caso.get("expect_server", caso["expect"].replace("[REDACTED]", MARCA))
+    salida = redact.redactar_para(entrada, MARCA)
+    assert all(fragmento not in salida for fragmento in caso["must_remove"]), salida
+    # Conservar también los miembros públicos duplicados cuando no hace falta reserializar.
+    assert json.loads(salida, object_pairs_hook=list) == json.loads(esperado, object_pairs_hook=list)
+    assert not oraculo_detecta(salida) and redact.redactar_para(salida, MARCA) == salida, salida
 
 
 # ---- CA-29: nombres de secreto y variantes -------------------------------------------------------
@@ -511,6 +602,34 @@ def test_redacta_continuaciones_yaml_de_valores_planos(final_cabecera, final_cue
     texto = f"password: abc{final_cabecera}  inicio\r{secreto}{final_cuerpo}next: 1\n"
     salida = redact.redactar_para(texto, MARCA)
     assert (secreto in salida, salida.endswith("next: 1\n")) == (False, True), repr(salida)
+
+
+@pytest.mark.parametrize("cabecera", [
+    pytest.param("- password: abc\n", id="lista"),
+    pytest.param("password: abc\n\n", id="linea-en-blanco"),
+    pytest.param("? password\n: abc\n", id="clave-explicita"),
+])
+def test_t27_continuaciones_de_escalar_plano(cabecera):
+    secreto = "valorCorto"
+    texto = f"{cabecera}    {secreto}\nnext: visible\n"
+    salida = redact.redactar_para(texto, MARCA)
+    assert "abc" not in salida and secreto not in salida, repr(salida)
+    assert MARCA in salida and salida.endswith("next: visible\n"), repr(salida)
+    assert redact.redactar_para(salida, MARCA) == salida
+
+
+@pytest.mark.serie
+def test_t27_coste_de_cadena_cr_en_frio():
+    tiempos = []
+    for tamano in (128 * 1024, 1024 * 1024):
+        texto = "k\r" * (tamano // 2) + ": |"
+        inicio = time.perf_counter()
+        salida = redact.redactar_para(texto, MARCA)
+        tiempos.append(time.perf_counter() - inicio)
+        assert salida == texto
+    pequeno, grande = tiempos
+    # a6183bb tardaba alrededor de 1 s por MiB. El margen coincide con el tope de --check.
+    assert grande < 5 and grande <= 12 * pequeno + 0.25, f"128 KiB: {pequeno:.2f} s, 1 MiB: {grande:.2f} s"
 
 
 def _bloques_yaml_fix5(azar, finales, muestras):
@@ -1042,6 +1161,166 @@ def test_estructura_oraculo_fuzz_redactar_y_preparar_envio():
                     or redact.preparar_envio(enviado, MARCA) != envio):
                 fallos.append((entrada, salida))
     assert probados > 3000 and not fallos, (len(fallos), fallos[:5])
+
+
+_CLAVES_CON_SECRETO = {
+    "proveedor": "ghp_" + "Ab3dE6gH9j" * 4,
+    "jwt": CASOS_19["JWT"],
+    "mp": CASOS_19["mp_"].split()[1],
+}
+
+
+@pytest.mark.parametrize("clave", _CLAVES_CON_SECRETO.values(), ids=_CLAVES_CON_SECRETO)
+@pytest.mark.parametrize("anidada", [False, True], ids=["directa", "anidada"])
+def test_t27_claves_con_secreto_en_structured(clave, anidada):
+    def payload(nombre):
+        campo = {nombre: "visible", "password": MARCA}
+        return {"structured": {"observaciones": [campo]} if anidada else campo}
+
+    original = payload(clave)
+    # El oráculo de privacidad lee las claves de structured sin renombrarlas.
+    assert ORACULO.sanitize_payload(original) == (original, False)
+    assert ORACULO.has_sensitive(original)
+    assert not ORACULO.has_sensitive(payload("campo"))
+    cuerpo, _ = redact.preparar_envio(original, MARCA)
+    enviado = json.loads(cuerpo)
+    assert not ORACULO.has_sensitive(enviado), enviado
+    assert enviado == payload(MARCA)
+
+
+@pytest.mark.parametrize("clave", _CLAVES_CON_SECRETO.values(), ids=_CLAVES_CON_SECRETO)
+def test_t27_clave_secreta_en_json_de_un_campo_structured(clave):
+    observacion = {
+        "schema_version": "observation.v1", "type": "decision", "title": "Resumen",
+        "facts": [], "concepts": [], "files_read": [], "files_modified": [],
+        "narrative": json.dumps({"detalle": [{clave: "visible", "password": MARCA}]}),
+    }
+    original = {"structured": observacion}
+    assert ORACULO.sanitize_payload(original) == (original, False)
+    assert ORACULO.has_sensitive(original)
+    cuerpo, _ = redact.preparar_envio(original, MARCA)
+    enviado = json.loads(cuerpo)
+    assert not ORACULO.has_sensitive(enviado), enviado
+    assert json.loads(enviado["structured"]["narrative"]) == {
+        "detalle": [{MARCA: "visible", "password": MARCA}],
+    }
+
+
+def test_t27_fuzz_superconjunto_con_claves_secretas():
+    azar = random.Random(27)
+    fallos = []
+    for i in range(120):
+        ejemplo = azar.choice(tuple(_CLAVES_CON_SECRETO.values()))
+        clave = azar.choice([ejemplo, f"nota ({ejemplo})", f"{ejemplo} visible"])
+        entrada = {"structured": [{"nivel": [{clave: i, "password": MARCA}]}]}
+        esperado = {"structured": [{"nivel": [{MARCA: i, "password": MARCA}]}]}
+        assert ORACULO.has_sensitive(entrada), entrada
+        texto = redact.redactar_para(json.dumps(entrada), MARCA)
+        cuerpo, _ = redact.preparar_envio(entrada, MARCA)
+        for salida in (json.loads(texto), json.loads(cuerpo)):
+            if salida != esperado or oraculo_detecta(salida):
+                fallos.append((i, salida))
+        if redact.redactar_para(texto, MARCA) != texto:
+            fallos.append((i, texto))
+    assert not fallos, (len(fallos), fallos[:5])
+
+
+@pytest.mark.parametrize("texto,secreto", [
+    pytest.param("ｐａｓｓｗｏｒｄ＝abc", "abc", id="nombre-y-separador-full-width"),
+    pytest.param("password：abc", "abc", id="dos-puntos-full-width"),
+    pytest.param("password%3Dabc", "abc", id="igual-percent-encoded"),
+    pytest.param("password%3dabc", "abc", id="igual-percent-encoded-minuscula"),
+    pytest.param("Zx8K2pQ9vL3mN7rT5wY1aB", "Zx8K2pQ9vL3mN7rT5wY1aB", id="alta-entropia-sin-nombre"),
+])
+def test_t27_formas_locales_de_secreto(texto, secreto):
+    salida = redact.redactar_para(texto, MARCA)
+    assert secreto not in salida and MARCA in salida, salida
+    assert not oraculo_detecta(salida) and redact.redactar_para(salida, MARCA) == salida
+
+
+def _json_en_capas(texto, capas):
+    for _ in range(capas):
+        texto = json.dumps({"nota": texto}, separators=(",", ":"))
+    return texto
+
+
+@pytest.mark.serie
+def test_t27_coste_lineal_del_reescaneo():
+    def medir(repeticiones):
+        entrada = {"nota": _json_en_capas("nota publica. " * repeticiones, 3)}
+        tiempos = []
+        for _ in range(3):
+            inicio = time.process_time()
+            for _ in range(3):
+                assert redact.redactar_estructura_para(entrada, MARCA) == entrada
+            tiempos.append(time.process_time() - inicio)
+        return median(tiempos)
+
+    pequeno, grande = medir(128), medir(512)
+    # La CPU de Windows puede medirse en intervalos de ~16 ms.
+    assert grande <= 8 * pequeno + 0.032, (pequeno, grande)
+
+
+def _decision_local(api, entrada):
+    try:
+        return True, getattr(redact, api)(entrada, MARCA)
+    except redact.RedaccionInvalida as error:
+        assert error.codigo == "estructura_excede"
+        return False, None
+
+
+@pytest.mark.parametrize("api", ["redactar_estructura_para", "preparar_envio"])
+@pytest.mark.parametrize("como_clave", [False, True], ids=["valor", "clave"])
+def test_t27_presupuesto_por_cadena_cuenta_claves_y_no_toma_relleno(api, como_clave):
+    anidado = _json_en_capas("nota publica. " * 100, 5)
+    entrada = {anidado: None, "relleno": "x" * 20000} if como_clave else {
+        "nota": anidado, "relleno": "x" * 20000,
+    }
+    with pytest.raises(OraculoRechaza) as exc:
+        ORACULO.has_sensitive(entrada)
+    assert (exc.value.code, str(exc.value)) == (
+        "invalid_capture_text", "Serialized privacy input exceeds its scan budget",
+    )
+    acepta, _ = _decision_local(api, entrada)
+    assert not acepta, f"{api} acepta el JSON que el oráculo rechaza"
+
+
+def test_t27_fuzz_de_decisiones_de_presupuesto():
+    azar = random.Random(72)
+    fallos = []
+    decisiones = set()
+    for i in range(96):
+        texto = _json_en_capas("nota publica. " * azar.randint(1, 150), azar.randint(1, 6))
+        entrada = {texto: None} if azar.choice((True, False)) else {"nota": texto}
+        entrada["relleno"] = "x" * azar.randint(0, 1000)
+        try:
+            assert not ORACULO.has_sensitive(entrada)
+            oraculo_acepta = True
+        except OraculoRechaza as error:
+            assert str(error) == "Serialized privacy input exceeds its scan budget"
+            oraculo_acepta = False
+        decisiones.add(oraculo_acepta)
+        local_acepta, salida = _decision_local("redactar_estructura_para", entrada)
+        if local_acepta != oraculo_acepta or (local_acepta and salida != entrada):
+            fallos.append((i, oraculo_acepta, local_acepta))
+    assert decisiones == {True, False}
+    assert not fallos, (len(fallos), fallos[:8])
+
+
+@pytest.mark.parametrize("api", ["redactar_para", "redactar_estructura_para", "preparar_envio"])
+def test_t27_json_que_supera_la_recursion_del_parser(api):
+    profundidad = max(8000, sys.getrecursionlimit() + 1)
+    texto = "[" * profundidad + "0" + "]" * profundidad
+    with pytest.raises(RecursionError):
+        json.loads(texto)
+    entrada = texto if api == "redactar_para" else {"nota": texto}
+    with pytest.raises(OraculoRechaza) as exc:
+        ORACULO.has_sensitive(entrada)
+    assert (exc.value.code, str(exc.value)) == (
+        "capture_tree_too_large", "Serialized privacy input is too deeply nested",
+    )
+    acepta, _ = _decision_local(api, entrada)
+    assert not acepta, f"{api} acepta el JSON que produce RecursionError"
 
 
 @pytest.mark.parametrize("api", ["redactar_para", "redactar_estructura_para", "preparar_envio"])

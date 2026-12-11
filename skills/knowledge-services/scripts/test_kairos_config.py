@@ -166,8 +166,7 @@ def test_rechaza_proyecto_o_url(config, monkeypatch, capsys, sin_red, cambio, ca
 def test_rechaza_rutas_de_clave(config, tmp_path, monkeypatch, capsys, sin_red, campo, caso):
     raiz, cfg = config
     if caso in ("interior", "enlace"):
-        interior = raiz / "interior.key"
-        interior.touch(mode=0o600)
+        interior = escribir_clave_privada(raiz / "interior.key", CLAVE_FICTICIA)
         ruta = interior
         if caso == "enlace":
             ruta = tmp_path / "enlace.key"
@@ -180,7 +179,7 @@ def test_rechaza_rutas_de_clave(config, tmp_path, monkeypatch, capsys, sin_red, 
                 import _winapi
 
                 enlace = tmp_path / "enlace"
-                _winapi.CreateJunction(str(raiz), str(enlace))
+                _winapi.CreateJunction(str(interior.parent), str(enlace))
                 ruta = enlace / interior.name
             assert ruta.resolve(strict=True) == interior.resolve(strict=True)
     elif caso == "traversal":
