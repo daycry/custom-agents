@@ -1275,7 +1275,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 
 ## Fase 8 — Extensibilidad, ciclo, documentación e interop
 
-**Estado**: en-progreso · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
+**Estado**: en-revision · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
 
 ### T-25 — Prueba de extensibilidad: segundo adaptador sin MCP por todo el ciclo
 
@@ -1428,7 +1428,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_una_politica
 
 - **Descripción**: el ledger de esta iniciativa está a 257 KB con el tope de lectura en 256 KiB y `--fases-cerradas` solo gana un 2 %: lo que pesa son los bloques `**Evidencia …**` (con o sin calificador: `fix1`, `pasada RED`, fecha) de tareas `completado` en fases cerradas, que el archivador no mueve. Con `--fases-cerradas`, esos bloques pasan a `execution-history.md` con los bytes intactos y su SHA-256, y en el ledger queda un puntero por tarea, como ya hace con Verificación y Notas.
 - **Changelog**: El archivador del ledger también mueve al histórico la evidencia de las tareas cerradas, para que los ledgers largos no superen el tope de lectura.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,05h (medido)
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -1493,6 +1493,21 @@ RED: `agent-kits/shared/test_ledger_archive.py` → `6 failed, 11 passed, 58 des
 - Archivado en seco con `--fases-cerradas` → 73/73 ledgers con exit 0. Once bloques con cuerpo y una cabecera sola en T-38 de plugin-audit-2, seguida por `RED:` y referencias de archivado previas.
 - `ledger-lint.py` → 0 incoherencias y 2 avisos previos. `lint_plugin.py` → 0 errores y 16 avisos previos. `scope-check.py` contra `HEAD` y `1436aaa` → exit 0. Conservación de párrafos y carga bajo demanda → 43 passed. Presupuesto de contexto y estimación de tokens → 15 passed.
 - `usage-meter` (Codex) → 0,07 h IA y 9 min de reloj, con cobertura completa y atribución por sesión (`win-0cd24f655bd54c99a79e11f4b83a43c4`).
+
+RED: `python -m pytest -q --tb=line agent-kits/shared/test_ledger_archive.py` → `16 failed, 80 passed in 117.45s` (exit 1, todo por aserción). Cuatro listas pegadas quedaron partidas, nueve bloques ambiguos se propusieron para archivar, faltó el aviso legible y dos casos con valla abierta devolvieron 2. Los casos con prosa o lista separada hasta un delimitador explícito ya pasaban. · 2026-12-11.
+
+**Evidencia fix3 (GREEN)**
+
+- Archivado hasta delimitador explícito y verificación independiente del tramo retirado. Los bloques ambiguos se conservan íntegros con motivo en el informe. La sonda `probe3.py` pasa en LF y CRLF.
+- Pruebas sintéticas de archivado válido y contenido protegido. La plantilla delimita el bloque con `---` antes de Subtareas para comprobar que la evidencia se mueve entera y las subtareas quedan intactas.
+- Prueba de contenido protegido. Subtareas, campos y casillas dentro del tramo pasan a exigir la omisión íntegra. La prosa separada se protege tras `---` y se comprueba su inclusión cuando queda dentro del tramo.
+- Prueba de valla abierta. Se comprueba que el bloque ambiguo queda intacto con aviso y que un bloque anterior con delimitador propio puede archivarse entero.
+- Prueba del verificador. Los planes adulterados reproducen un cuerpo partido, un campo protegido retirado y un delimitador atravesado con bytes y SHA coherentes.
+- `test_ledger_archive.py` y `tests/test_ledger_lint.py` (ruta de `git ls-files`) → 122 passed. Conservación de párrafos, carga bajo demanda y presupuesto de tokens → 58 passed.
+- Reaplicación real con `--fases-cerradas --apply` → exit 0, 0 bloques nuevos, 39 bloques íntegros con SHA-256 cotejados con el origen, 18 punteros y 0 cuerpos huérfanos. `execution-history.md` conserva 152.475 bytes.
+- En seco → 73/73 ledgers con exit 0 y ficheros intactos. `fix3-ledgers-seco.json` registra los motivos de las 106 revisiones y 156 fases omitidas. Ningún bloque de evidencia real quedó omitido. Los casos sintéticos comprueban sus avisos en JSON y texto.
+- `ledger-lint.py` → 0 incoherencias y 2 avisos previos. `lint_plugin.py` → 0 errores y 16 avisos previos. `scope-check.py` contra `HEAD` y `1436aaa` → exit 0.
+- `usage-meter` en Codex → 0,10 h IA y 11 min de reloj, con cobertura completa y atribución por sesión (`win-f91a977d359d41bab82a95324d1655fc`).
 
 ### T-23 — Barrido de nombres retirados, multi-runtime y suite completa
 
