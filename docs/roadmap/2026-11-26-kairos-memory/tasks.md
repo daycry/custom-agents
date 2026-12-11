@@ -1792,7 +1792,7 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 
 - **Descripción**: el ledger de esta iniciativa está a 257 KB con el tope de lectura en 256 KiB y `--fases-cerradas` solo gana un 2 %: lo que pesa son los bloques `**Evidencia …**` (con o sin calificador: `fix1`, `pasada RED`, fecha) de tareas `completado` en fases cerradas, que el archivador no mueve. Con `--fases-cerradas`, esos bloques pasan a `execution-history.md` con los bytes intactos y su SHA-256, y en el ledger queda un puntero por tarea, como ya hace con Verificación y Notas.
 - **Changelog**: El archivador del ledger también mueve al histórico la evidencia de las tareas cerradas, para que los ledgers largos no superen el tope de lectura.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real —
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -1812,9 +1812,17 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 - [ ] Probado con un ledger sintético, nunca con uno real.
 
 **Subtareas**
-- [ ] RED con ledger sintético
+- [x] RED con ledger sintético
 - [ ] GREEN en `ledger-archive.py`
 - [ ] Aplicar sobre el ledger de kairos-memory y pegar los bytes antes y después
+
+RED: `agent-kits/shared/test_ledger_archive.py` falló en 9 casos por aserción (exit 1) · 2026-12-11.
+
+**Evidencia (RED)**
+
+- `python -m pytest -q --tb=line agent-kits/shared/test_ledger_archive.py` → `9 failed, 39 passed in 25.30s`. Todos los fallos son por aserción, con ledgers sintéticos.
+- Ocho casos detectaron que la evidencia elegible seguía en el ledger o que el archivador no aplicaba cambios. El histórico ilegible devolvió 0 en vez de 2 y ambos ficheros quedaron intactos. El caso del ledger ilegible pasó.
+- `usage-meter` abrió la ventana en Codex. `ledger-write` rechazó el formato mixto (`mixed_newlines`), por lo que la edición conservó los saltos de línea del bloque.
 
 **Notas**: la abrió el orquestador el 2026-12-11 al ver que el ledger, a 300 bytes del tope de lectura, bloquearía las revisiones que faltan (Fase 8, Fase 6 tras T-27 y Fase 9).
 

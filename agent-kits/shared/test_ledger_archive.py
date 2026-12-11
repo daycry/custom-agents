@@ -919,3 +919,155 @@ def test_fase_cerrada_tarea_indeterminada_no_se_archiva_como_aprobada(correccion
         assert "veredicto final" not in leer(path).decode("utf-8")
         info, _ = jf.evidencia_aprobado(leer(path).decode("utf-8"), ["T-01"], True, jf.leer_historial(path))
         assert info is None
+
+
+def _bloque_evidencia(cabecera, resultado):
+    return (f"{cabecera}\n\n- Resultado: {resultado} → síntesis.  \n\n"
+            f"```text\n  línea de salida: {resultado}\n**Evidencia interna**\n```\n")
+
+
+def _carpeta_con_evidencia(tmp_path, evidencia, segunda="", revisiones=""):
+    texto = FC_CABECERA.format(e01="completado", x01="x", c01="- **Cerrada**: 2026-01-02\n", f1=2)
+    texto = texto.replace("### T-02", evidencia + "**Subtareas**\n- [x] Conservar el paso.\n\n### T-02", 1)
+    texto = texto.replace("## Fase 2", segunda + "## Fase 2", 1)
+    _carpeta(tmp_path, texto + revisiones)
+    return tmp_path / "docs" / "roadmap" / SLUG_DIR
+
+
+@pytest.mark.parametrize("cabecera", [
+    "**Evidencia**",
+    "**Evidencia fix1 (2026-01-02, pasada RED)**",
+    "**Evidencia (2026-01-02, GREEN abc1234)**:",
+], ids=["simple", "con-calificador", "con-dos-puntos"])
+def test_archiva_evidencia_completa_con_su_sha(cabecera, tmp_path):
+    bloque = _bloque_evidencia(cabecera, "cierre de la tarea")
+    carpeta = _carpeta_con_evidencia(tmp_path, bloque)
+    run_json(carpeta, "--fases-cerradas", "--apply")
+
+    original = bloque.encode("utf-8")
+    nuevo = (carpeta / "tasks.md").read_bytes()
+    assert "línea de salida: cierre de la tarea".encode("utf-8") not in nuevo, "La evidencia sigue en la tarea"
+    historico = (carpeta / "execution-history.md").read_bytes()
+    sha = hashlib.sha256(original).hexdigest()
+    assert f"SHA-256 del bloque: `{sha}`.\n\n".encode() + original in historico
+
+
+def test_cada_tarea_con_evidencia_archivada_conserva_su_puntero(tmp_path):
+    primer = _bloque_evidencia("**Evidencia**", "salida de la primera tarea")
+    adicional = _bloque_evidencia("**Evidencia adicional**", "otra salida de la primera tarea")
+    segundo = _bloque_evidencia("**Evidencia**", "salida de la segunda tarea")
+    carpeta = _carpeta_con_evidencia(tmp_path, primer + adicional, segunda=segundo)
+    run_json(carpeta, "--fases-cerradas", "--apply")
+
+    texto = (carpeta / "tasks.md").read_text(encoding="utf-8")
+    enlace = "[execution-history.md](execution-history.md)"
+    for tarea, bloques in (("T-01", (primer, adicional)), ("T-02", (segundo,))):
+        assert all(bloque not in texto for bloque in bloques), f"La evidencia sigue en {tarea}"
+        cuerpo = re.split(r"^#{2,3} ", texto.split(f"### {tarea} ", 1)[1], maxsplit=1, flags=re.M)[0]
+        resumen = texto.partition("## Historial archivado")[2]
+        punteros = cuerpo.count(enlace) + sum(enlace in linea and tarea in linea for linea in resumen.splitlines())
+        assert punteros == 1, (tarea, punteros)
+    historico = (carpeta / "execution-history.md").read_text(encoding="utf-8")
+    assert all(bloque in historico for bloque in (primer, adicional, segundo))
+
+
+def test_archivar_evidencia_requiere_la_opcion_de_fases_cerradas(tmp_path):
+    bloque = _bloque_evidencia("**Evidencia**", "cierre")
+    carpeta = _carpeta_con_evidencia(tmp_path, bloque)
+    tasks = carpeta / "tasks.md"
+    antes = tasks.read_bytes(), tasks.stat().st_mtime_ns
+
+    assert run_json(carpeta, "--apply")["aplicado"] is False
+    assert (tasks.read_bytes(), tasks.stat().st_mtime_ns) == antes
+    assert not (carpeta / "execution-history.md").exists()
+    assert run_json(carpeta, "--fases-cerradas", "--apply")["aplicado"] is True
+    assert bloque.encode("utf-8") not in tasks.read_bytes()
+
+
+def test_archivar_evidencia_respeta_tareas_fases_y_secciones_protegidas(tmp_path):
+    elegible = _bloque_evidencia("**Evidencia**", "tarea de fase cerrada")
+    abierta = _bloque_evidencia("**Evidencia**", "tarea abierta")
+    completada = _bloque_evidencia("**Evidencia**", "tarea completada de fase abierta")
+    carpeta = _carpeta_con_evidencia(tmp_path, elegible)
+    tasks = carpeta / "tasks.md"
+    antes = tasks.read_text(encoding="utf-8").replace("| Fase 2 — Dos | 0 | 1 | 0% |",
+                                                      "| Fase 2 — Dos | 1 | 2 | 50% |")
+    antes = antes.replace("- [x] c1\n\n" + elegible,
+                          "- [x] **Evidencia del criterio** de la tarea.\n\n" + elegible, 1)
+    fase_abierta = (abierta + "\n### T-04 — Terminada dentro de la fase abierta\n\n"
+                   "- **Estado**: completado\n- **Cerrada**: 2026-01-03\n"
+                   "- **Verificación**: `pytest -q` → verde\n\n"
+                   "**Criterios de aceptación**\n- [x] c1\n\n" + completada)
+    tasks.write_bytes((antes + "\n" + fase_abierta).encode("utf-8"))
+    campos = antes.split("### T-01 — Tarea uno\n\n", 1)[1].split(elegible, 1)[0].encode("utf-8")
+    subtareas = b"**Subtareas**\n- [x] Conservar el paso.\n"
+
+    run_json(carpeta, "--fases-cerradas", "--apply")
+    nuevo = tasks.read_bytes()
+    assert campos in nuevo and subtareas in nuevo
+    assert fase_abierta.encode("utf-8") in nuevo
+    assert elegible.encode("utf-8") not in nuevo, "La evidencia elegible sigue en el ledger"
+    historico = (carpeta / "execution-history.md").read_bytes()
+    for protegido in (campos, subtareas, abierta.encode("utf-8"), completada.encode("utf-8")):
+        assert protegido not in historico
+
+
+def test_archivar_evidencia_conserva_veredictos_y_alcance(tmp_path):
+    lint = _lint_mod()
+    scope = _mod_ruta("scope_check_evidencia", os.path.join(HERE, "scope-check.py"))
+    bloque = _bloque_evidencia("**Evidencia**", "verificación reproducible")
+    carpeta = _carpeta_con_evidencia(tmp_path, bloque, revisiones="\n" + FC_RA + FC_RB + FC_RC)
+    tasks = carpeta / "tasks.md"
+    antes = tasks.read_text(encoding="utf-8").replace(
+        "- **Estado**: completado", "- **Estado**: completado\n- **Archivos**: `src/demo.py`", 1,
+    )
+    tasks.write_bytes(antes.encode("utf-8"))
+    diagnostico = lint.lint(tasks)
+    assert diagnostico[0] == []
+
+    def veredictos(texto):
+        archivados = lint.veredictos_archivados(texto, lint.leer_historial(tasks))
+        revisiones = lint.secciones_revision(texto)
+        decisiones = {}
+        for tarea in ("T-01", "T-02", "T-03"):
+            decision = lint.decision_revision(revisiones, tarea, archivados)
+            decisiones[tarea] = decision["resultado"], decision["intento"]
+        return decisiones
+
+    decisiones = veredictos(antes)
+    assert decisiones == {"T-01": ("limpia", 2), "T-02": ("limpia", 1), "T-03": ("con-hallazgos", 1)}
+    alcance = scope.patrones_del_ledger(antes, lint.parse_ledger)
+    assert alcance == [("src/demo.py", "T-01")]
+
+    run_json(carpeta, "--fases-cerradas", "--apply")
+    despues = tasks.read_text(encoding="utf-8")
+    assert lint.lint(tasks) == diagnostico
+    assert veredictos(despues) == decisiones
+    assert scope.patrones_del_ledger(despues, lint.parse_ledger) == alcance
+    assert scope.criterios_alterados(antes, despues, lint.parse_ledger) == []
+    assert bloque not in despues, "El veredicto debe conservarse al mover también la evidencia"
+
+
+def test_repetir_el_archivado_de_evidencia_no_reescribe_ficheros(tmp_path):
+    carpeta = _carpeta_con_evidencia(tmp_path, _bloque_evidencia("**Evidencia**", "cierre"))
+    opciones = ("--fases-cerradas", "--apply")
+    assert run_json(carpeta, *opciones)["aplicado"] is True
+    rutas = (carpeta / "tasks.md", carpeta / "execution-history.md")
+    antes = [(ruta.read_bytes(), ruta.stat().st_mtime_ns) for ruta in rutas]
+
+    assert run_json(carpeta, *opciones)["aplicado"] is False
+    assert [(ruta.read_bytes(), ruta.stat().st_mtime_ns) for ruta in rutas] == antes
+
+
+@pytest.mark.parametrize("ilegible", ["execution-history.md", "tasks.md"], ids=["historico", "ledger"])
+def test_archivar_evidencia_con_una_lectura_incompleta_no_escribe(tmp_path, ilegible):
+    carpeta = _carpeta_con_evidencia(tmp_path, _bloque_evidencia("**Evidencia**", "cierre"))
+    rutas = (carpeta / "tasks.md", carpeta / "execution-history.md")
+    rutas[1].write_bytes(b"# Historial previo\n")
+    fallo = carpeta / ilegible
+    fallo.write_bytes(fallo.read_bytes() + b"\xff")
+    antes = [(ruta.read_bytes(), ruta.stat().st_mtime_ns) for ruta in rutas]
+
+    code, out, err = run(carpeta, "--fases-cerradas", "--apply")
+    assert [(ruta.read_bytes(), ruta.stat().st_mtime_ns) for ruta in rutas] == antes
+    assert code == 2, (out, err)
