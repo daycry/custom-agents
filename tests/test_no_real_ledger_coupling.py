@@ -64,7 +64,7 @@ LISTA_BLANCA = {
         "corpus: `build_dashboard.py --root docs/roadmap` sobre el roadmap vivo solo vigila la salida UTF-8",
     ("tests/test_dashboard_estado.py", "*"):
         "corpus: el estado de cada iniciativa viva se deriva igual en el panel; no nombra ninguna",
-    ("tests/test_ledger_lint.py", "*"):
+    ("tests/test_ledger_lint_cli.py", "*"):
         "corpus: todo ledger vivo pasa el lint; una carpeta renombrada o archivada sigue en el recorrido",
     ("tests/test_ledger_single_parser.py", "*"):
         "corpus: el parser único lee todos los ledgers vivos igual que el completo",
