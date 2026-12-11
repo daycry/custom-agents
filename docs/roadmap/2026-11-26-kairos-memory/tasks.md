@@ -756,33 +756,12 @@ RED: `test_redact_para.py, test_kairos_salud.py y test_kairos_config.py (selecci
 
 RED: fix1, test_redact_para.py -k t27_fix1 → 19 failed, 4 passed, 743 deselected (32,90 s; exit 1), todos por aserción. H1–H5 reproducen las fugas y el marcador alterado. H6: 13,84 s CPU/MiB (tope 5 s). H7: la repetición aislada dio 9,64/10,09 s CPU/MiB (tope 6 s) y confirmó LF añadido en dos escalares sin terminador · 2026-12-11.
 
-**Evidencia GREEN (2026-12-11)**
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
-- Verificación declarada en Windows con los tests del RED intactos. Pytest con -n 2 y la selección not serie devolvió **1630 passed in 192.26s**. La selección serie sin xdist devolvió **36 passed, 1630 deselected in 132.36s**. El lote adicional de configuración devolvió **41 passed, 1 skipped** por permisos POSIX.
-- privacy-oracle-drift.py con KAIROS_REPO_DIR apuntando a la extracción de 2a74c233e46f en el scratchpad devolvió **OK**, sha256 d4621a29036acc064b63e43054bf17a93321a092e8444f78c5223e9d1c36f7f2. Los tres archivos coinciden en los SHA-256 de origen y normalizados de la ficha.
-- Fuzz de superconjunto, semilla 7 y 60.000 muestras. Hubo 45.973 salidas, 14.027 rechazos cerrados, **0 detecciones del oráculo y 0 salidas inestables**. También pasaron los fuzz del RED de claves y de decisiones de presupuesto, de 120 y 96 muestras.
-- Contrato v2 completo, 619 casos. Las 618 salidas quedaron limpias para el oráculo, sin fragmentos sensibles esperados ni cambios en la segunda pasada. Se rechazó el caso inválido de etiquetas privadas repartidas entre dos cadenas JSON.
-- Cadena k + CR en frío, 0,10 s para 128 KiB y **0,84 s para 1 MiB**. Pasaron el corpus de no regresión y los tests de coste lineal. El bloque compartido coincide byte a byte con HEAD.
-- La API de texto independiente conserva por compatibilidad una etiqueta aislada hf_ con 34 repeticiones de una misma minúscula, que sí detecta el oráculo. La vía de envío redacta esa etiqueta como clave y como valor.
-- Interop regenerado y comprobado, **84 ficheros al día**. Lint del plugin, **0 errores y 16 avisos previos**. Control de alcance con base 1436aaa, **0 fuera de alcance**. Ledger lint, **0 incoherencias y 2 avisos previos**.
-- usage-meter (Codex) cerró la ventana con **0,18 h IA de cobertura parcial y 39 min de reloj**. El relevo entre sesiones atribuyó uso solo a la sesión que abrió la ventana.
-
-**Evidencia fix1** (2026-12-11)
-
-- Verificación declarada en Windows con 1650 pruebas aprobadas en paralelo (239,51 s) y 38 en serie (122,86 s). Configuración con 41 aprobadas y 1 omitida por permisos POSIX. Deriva OK contra la extracción de 2a74c23.
-- Fuzz con 61.080 muestras (semillas 1 y 7, Unicode, CR/LF/CRLF y triple JSON), 97.706 salidas sin detecciones ni cambios en la segunda pasada y 785 rechazos cerrados. Sonda p7 con 6.000 mutaciones del contrato, sin fugas. El contrato v2 dio 618 salidas limpias y 1 rechazo esperado. La regla de sangría Unicode de fix1 redacta también el valor del caso de salto de página U+000C.
-- A 1 MiB, 0,59 s CPU para la racha de escapes, 5,03 s para las secuencias y 5,11 s para los bloques, con topes de 5/6/6 s. Base 53d7bf6 en tamaños equivalentes, 22,23/2,50/5,88 s. Los casos sin LF final conservan ese cierre.
-- usage-meter en Codex registró 0,69 h IA calibradas y 24 min de reloj, con cobertura completa de la sesión.
 
 
 RED: `agent-kits/shared/test_redact_para.py::t27_fix2` falló con fix2, 38 failed, 78 passed, 766 deselected in 2.84s (exit 1). AssertionError: 18 marcadores con espacio en trazas escapadas, cuatro cierres escapados consumidos y 16 opciones ASCII + Unicode sin redaccion exacta o con comilla_sin_cerrar. · 2026-12-11.
 
-**Evidencia fix2** (2026-12-11)
-
-- RED intacto. Los 116 casos focalizados pasaron. La misma regla delimita el cierre escapado en JSON y fragmentos, sin añadir espacio al marcador. Las opciones con separador ASCII y relleno Unicode conservan el cierre y redactan el valor. H6/H7 siguen en serie con topes de 15/18 s y un máximo de 12× CPU al multiplicar por 8 el tamaño.
-- Verificación declarada en Windows con 1766 aprobadas en paralelo (542,11 s) y 38 en serie (160,76 s), exit 0. Configuración con 41 aprobadas y 1 omitida por permisos POSIX. Deriva OK y los tres blobs de la extracción coinciden byte a byte con `2a74c23`.
-- p9 con 75.000 muestras por semilla (3, 5 y 7) dio 0 detecciones del oráculo. p10_dif con 20.000 muestras por comparación contra `b0da73b` y `53d7bf6` dio 0 detecciones, 0 regresiones, 0 salidas inestables y 0 excepciones inesperadas.
-- usage-meter en Codex midió 0,18 h IA calibradas y 24 min de reloj, con cobertura completa. Lint del plugin con 0 errores y 16 avisos previos. Control de alcance contra `1436aaa` con 0 ficheros fuera de alcance.
 
 ### T-14 — Construcción del documento: identidad, generación, evidencia del curator y topes
 
@@ -822,18 +801,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_documento.py` falló con 20 
 
 RED del ajuste de fixtures · 2026-12-10. Con ambos módulos de test, `-n 2 -k presupuesto_de_reescaneo_del_json_anidado` produjo `3 failed in 10.09s` (exit 1). El oráculo lanzó una clase `OraculoRechaza` distinta de la que esperaba `pytest.raises`.
 
-**Evidencia GREEN (2026-12-10)**
-
-- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_documento.py` → `20 passed in 10.80s` (exit 0). CA-05 y B2 se observan al encolar los cuerpos de `publish_document`. El envío y la conciliación remotos corresponden a T-15.
-- `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → `71 passed in 8.88s` (exit 0).
-- `test_delivery.py`, `test_kairos_salud.py`, `test_nucleo_sin_backend_concreto.py`, `test_redact_para.py` y `test_hook_network_egress.py` → `786 passed in 157.15s (0:02:37)` (exit 0).
-- `test_kairos_doctor.py`, conservación de párrafos y `test_context_footprint.py` → `75 passed in 10.71s` (exit 0).
-- La prueba local de la CLI confirmó que `--dry-run` es de solo lectura y que la publicación encola solo el aprobado enrutado con recibo. La prueba local del estado confirmó concurrencia, recuperación tras un fallo al avanzar el cursor de versión, descarte de una instantánea editada y routing de resumen. La cola se aísla por URL y proyecto.
-- `export-interop.py --check` → 84 ficheros al día. `lint_plugin.py` → 0 errores y los 16 avisos previos. `scope-check.py --base HEAD` → 0 ficheros fuera de alcance y 0 criterios modificados. La base histórica `1436aaa` registra 33 ficheros y cuatro criterios de cambios anteriores a T-14.
-- `usage-meter close --runtime codex` persistió la medición con cobertura completa y dejó T-14 en `en-revision`. Registró 0,21 h IA, 16 min de reloj, 116.918 tokens de entrada, 34.495 de salida y 11.361.152 de lectura de caché.
-- Ajuste de fixtures. `python -m pytest -q -n 2 skills/knowledge-services/scripts/ tests/test_sync_write_gate.py tests/test_hook_network_egress.py agent-kits/shared/test_redact_para.py` → `1050 passed, 1 skipped in 256.46s` (exit 0).
-- `python -m pytest -q agent-kits/shared/test_redact_para.py` → `581 passed in 97.35s` (exit 0). La repetición de la verificación declarada de T-14 dio `20 passed in 6.71s` y `71 passed in 23.04s`, ambas con exit 0.
-- `usage-meter` (Codex) registró 0,04 h IA y 8 min de reloj con cobertura completa y atribución por sesión para el ajuste (`win-4315c5adcc2547838b5bf4981af88fd3`).
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 
 RED: `agent-kits/shared/test_redact_para.py::test_fix1_fase6_redacta_todo_el_bloque_yaml + test_coste_lineal_en_entradas_adversarias[yaml-*]; skills/knowledge-services/scripts/test_kairos_documento.py::test_fix1_fase6_identifica_el_tope_del_contenido_redactado` falló con fix1, 10 AssertionError (exit 1, 10 failed in 8.86s): I4, se conservan los valores indentados en siete variantes YAML y dos casos con control de coste lineal. m2, el fallo permanente dice campos del documento fuera del contrato · 2026-12-10.
@@ -841,57 +809,24 @@ RED: `agent-kits/shared/test_redact_para.py::test_fix1_fase6_redacta_todo_el_blo
 
 RED: `agent-kits/shared/test_redact_para.py::test_fix1_fase6_redacta_todo_el_bloque_yaml+test_fix1_fase6_redacta_el_valor_yaml_anclado` falló con AssertionError (fix1, I4 ampliado): se conserva el contenido de los bloques con ancla o etiqueta y el valor escalar anclado. Pytest: 13 failed, 583 deselected in 2.65s (exit 1) · 2026-12-10.
 
-**Evidencia (GREEN fix1 · 2026-12-10)**
-
-- I4. La redacción cubre los ocho indicadores solicitados, las variantes con ancla y etiqueta y el valor escalar anclado. Conserva los campos que siguen al bloque. `test_redact_para.py -k "fix1_fase6 or yaml"` → `15 passed, 581 deselected in 7.82s`. La sonda `c1b_yaml.py` tapó los ocho casos que detectan ambos oráculos y conservó el control con carácter de ancho cero que ambos oráculos dejan pasar.
-- m2. Si el contenido crece por encima de 200.000 caracteres al redactarlo, el aviso permanente identifica el límite de `content`.
-- Verificación declarada con `pytest -q -n 2` (exit 0). `test_kairos_documento.py` → `21 passed in 12.44s`. `test_sync_write_gate.py` y `test_knowledge_sync.py` → `71 passed in 6.23s`.
-- `agent-kits/shared/test_redact*.py`, `tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` y `tests/test_copias_declaradas.py` (exit 0). Con `-n 2 -m "not serie"` → `1419 passed in 92.27s`. Con `-m serie` → `34 passed, 1419 deselected in 112.16s`.
 
 
 RED: `agent-kits/shared/test_redact_para.py::test_fix2_fase6_redacta_bloques_yaml_con_prefijo_generico + test_coste_lineal_en_entradas_adversarias[yaml-prefijo-compuesto]` falló con fix2, G1: 7 AssertionError (exit 1, 7 failed in 2.87s); siguen visibles los valores de seis bloques YAML con prefijos compuestos y del caso de coste lineal · 2026-12-10.
 
-**Evidencia GREEN del fix2 (2026-12-10)**
-
-- G1 redacta el valor y las líneas subordinadas de bloques con listas anidadas, claves complejas y citas Markdown, conservando el texto público posterior.
-- Sondas `yaml2.py` y `yaml3.py`, exit 0 en ambas y 0 detecciones del oráculo vendorizado o del servidor tras redactar. Los casos con valor aún visible bajan de 7 a 3 en `yaml2` y de 5 a 2 en `yaml3`. Quedan `comment-mid`, `nbsp-indent`, `indent-less-then-more`, `api key` y `contraseña`, todos reproducidos en HEAD antes del fix. Al multiplicar por cuatro la entrada, los costes relativos de `yaml2` fueron 3,4×, 3,3×, 3,9×, 3,9×, 4,2× y 3,5×.
-- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_documento.py` → `21 passed in 10.31s` (exit 0).
-- `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → `71 passed in 15.65s` (exit 0).
 
 
 RED: `agent-kits/shared/test_redact_para.py (fix3_fase6 + yaml-fix3-prefijo-largo)` falló con fix3, G5: 23 AssertionError (exit 1). Pytest: 23 failed, 12 passed, 603 deselected in 3.42s. El secreto ficticio sigue visible en 21 de 33 variantes, en 120 de 120 bloques generados y en la prueba de coste con prefijo largo · 2026-12-10.
 
-**Evidencia GREEN fix3 (2026-12-10)**
-
-- G5. El bloque empieza tras un nombre sensible, los dos puntos y el indicador. La sangría del padre se mide por los espacios iniciales de la línea. La redacción conserva la cobertura de claves explícitas y de continuaciones citadas. El contraste con `privacy.py` del repo knowledge-graphs en `4417ef8` dio `729 casos detectados; 0 discrepancias` de cobertura.
-- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_documento.py` → `21 passed in 15.81s` (exit 0).
-- `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → `71 passed in 26.34s` (exit 0).
-- La regresión y la medición conjunta de T-14 y T-16 constan en la evidencia de T-16.
 
 
 RED: `agent-kits/shared/test_redact_para.py (fix4_fase6 y test_fix3_fase6_redacta_bloques_yaml_con_prefijos_generados)` falló con 8 AssertionError en el fix4, H1, contra el oráculo de 4417ef8. Pytest: 8 failed, 637 deselected in 1.28s (exit 1). Las 7 variantes dieron assert (True, False) == (False, False), con el valor ficticio visible y sin detección en la salida. La prueba generativa falló en los 120 de 240 bloques que mezclaban CR, LF y CRLF · 2026-12-10.
 
-**Evidencia GREEN fix4 (2026-12-10)**
-
-- H1. Una misma regla `\r?\n` delimita las cabeceras YAML y sus continuaciones, el cuerpo de los escalares de bloque y los valores en colección. Un CR suelto se conserva dentro de la línea que recorre el redactor. La sonda con `privacy.py` de `4417ef8` dio `960 bloques mixtos y 4 colecciones con CR suelto: 0 discrepancias` (exit 0).
-- Los diez casos del RED de T-14 y T-16 contra `4417ef8` → `10 passed, 671 deselected in 9.96s` (exit 0). La regresión de coste lineal y su salida constan en T-16.
-- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_documento.py` → `21 passed in 8.56s` (exit 0).
-- `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → `71 passed in 45.65s` (exit 0).
-- `usage-meter close --runtime codex` persistió 0,16 h IA y 24 min de reloj, con cobertura completa. La ventana se solapa con la de T-16.
 
 
 RED: `agent-kits/shared/test_redact_para.py -k fix5_fase6` falló con 2 AssertionError en fix5 (J1, oráculo 4417ef8): 2 failed, 645 deselected in 5.70s (exit 1). Tres casos fijos con discrepancias y 3840 muestras en 3.37s, 1590 con K visible y 146 detectadas por el oráculo. Sin la copia externa: 2 failed, 645 deselected in 4.21s. Con el redactor temporal de d27df6f y el mismo oráculo: 2 passed, 645 deselected in 4.99s (exit 0), incluidos los tres casos fijos · 2026-12-10.
 
 RED: `test_redact_para.py -k fix5_fase6_redacta_continuaciones` reprodujo el secreto visible bajo un valor plano con LF, CRLF y LF-CR. Pytest: `3 failed, 1 passed, 647 deselected in 0.96s` (exit 1). Una sonda de 30.000 muestras con un salto elegido por línea encontró además 428 detecciones en la salida y 1.080 valores que 4417ef8 tapaba y el cliente conservaba · 2026-12-10.
 
-**Evidencia GREEN fix5 (2026-12-10)**
-
-- J1 y H1. Se unen en orden los tramos calculados sobre el texto original con LF/CRLF y con CR como salto adicional. Se cubren cabeceras partidas por CR, límites codificados y continuaciones indentadas de valores planos. Cada lectura recorre el texto en tiempo lineal.
-- `f12/fz1c.py` y `f11/fz1.py` (semillas 1, 2, 3 y 7) contra `4417ef8` → 30.000 muestras por ejecución, 0 discrepancias en las cinco ejecuciones. La sonda adicional de 30.000 muestras con mezcla por línea dio 0 discrepancias y 0 fugas. `f11/cr.py` y `f12/cr2.py` → 0 fugas en 8 y 24 casos.
-- `PRIVACY_ORACLE_FIX4_PATH` con `privacy.py` de `4417ef8`, pruebas fix4 y fix5 de T-14 y T-16 → `21 passed, 672 deselected in 21.41s` (exit 0).
-- Los casos fix5 con el oráculo vendorizado dieron `12 passed, 681 deselected in 5.04s`. Al cuadruplicar una entrada mixta de 500 a 2.000 bloques, el coste mediano de CPU pasó de 0,1562 s a 0,5469 s (3,50×).
-- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_documento.py` → `21 passed in 10.16s` (exit 0).
-- `python -m pytest -q tests/test_sync_write_gate.py skills/knowledge-services/scripts/test_knowledge_sync.py` → `71 passed in 19.47s` (exit 0).
 
 ### T-15 — Envío y estado remoto documental: tabla de `document_status`, M2, M3 y entrega incierta
 
@@ -930,19 +865,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py` fall�
 
 RED: adicional CA-04 (escritura), `python -m pytest -q skills/knowledge-services/scripts/test_kairos_entrega_documental.py -k test_ca04_sync --tb=short` → `12 failed, 47 deselected in 13.29s` (exit 1). Once casos fallaron con `assert 0 == 1` al comprobar el backoff documental y el caso de servidor bloqueado recibió `[]` en la aserción de llamadas MCP · 2026-12-10.
 
-**Evidencia GREEN (2026-12-10)**
-
-- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_entrega_documental.py` → `59 passed in 73.80s (0:01:13)` (exit 0).
-- `python -m pytest -q skills/knowledge-services/scripts/test_delivery.py skills/knowledge-services/scripts/test_delivery_acceso.py` → `61 passed in 64.71s (0:01:04)` (exit 0).
-- `python -m pytest -q skills/knowledge-services/scripts/test_knowledge_sync*.py` → `61 passed in 45.25s` (exit 0).
-- `test_kairos_documento.py`, `test_kairos_salud.py` y `test_nucleo_sin_backend_concreto.py` → `96 passed in 20.53s` (exit 0).
-- `agent-kits/shared/test_mcp_client*.py` y `tests/test_hook_network_egress.py` → `199 passed in 87.95s (0:01:27)` (exit 0).
-- Conservación de párrafos, tamaño de skills y `test_context_footprint.py` → `93 passed in 13.97s` (exit 0). Interop → 84 archivos al día. `lint_plugin.py` → 0 errores y 16 avisos previos. `evals/check.py` → 228 casos y 0 errores.
-- CA-04 (escritura): `knowledge-sync --backend fixture` verifica con el falso local cuatro aplazamientos de 60 s del mismo sobre, sin incrementar intentos ni enviar a dead-letter. Con HTTP 502/503/504 después de escribir, espera esos 60 s y confirma el único documento mediante `document_status`, incluso si el siguiente plan está vacío. El falso bloqueado comprueba la salida con código 0 al aplicarse el plazo configurado de 1 s. El drenaje tiene un tope de 40 s por defecto.
-- La tabla tipada vive en `kairos_assets/document-status.json`. El recibo de conciliación registra que el hash solo compara `content`. Mostrarlo en `--check` queda pendiente de T-16.
-- `scope-check.py --base HEAD` → 0 ficheros fuera de alcance y exit 1 por el criterio de `--check` que ya se había trasladado a T-16 antes de este cambio. La base histórica `1436aaa` también marca 33 ficheros y cuatro criterios de cambios anteriores.
-- `usage-meter` (Codex) dejó T-15 en `en-revision` y persistió 0,16 h IA, 8 min de reloj, 96.459 tokens de entrada, 16.515 de salida y 4.240.128 de lectura de caché, con cobertura completa y atribución por sesión (`win-3017816084144da383ceda228f5b3fab`).
-- `usage-meter` (Codex) persistió 0,09 h IA adicionales para CA-04, 7 min de reloj, 51.323 tokens de entrada, 10.289 de salida y 3.235.840 de lectura de caché, con cobertura completa y atribución por sesión (`win-c2fd3049c230420c8a2b4dc292a693fe`).
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_fix1_fase6_no_envia_una_publicacion_obsoleta` falló con fix1, I2, 3 AssertionError (exit 1): tras el backoff se envió el cuerpo antiguo en los casos de retirada, edición y reaprobación · 2026-12-10.
@@ -950,19 +873,11 @@ RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_
 
 RED: `skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_fix1_fase6_no_envia_una_publicacion_obsoleta[reaprobada]` falló con AssertionError (fix1, I2): se bloquea el sobre obsoleto y el reaprobado tampoco se publica al reintentar. Pytest: 1 failed, 61 deselected in 4.47s (exit 1) · 2026-12-10.
 
-**Evidencia (GREEN fix1 · 2026-12-10)**
-
-- I2. Justo antes de enviar se cotejan el recibo y la huella de los bytes aprobados con el sobre persistido. Si la conciliación confirma que la versión obsoleta no se publicó, se abre otro intento local para la misma versión. La regresión de reaprobación exige que el servidor reciba una vez el contenido nuevo.
-- Verificación declarada con `pytest -q -n 2` (exit 0). `test_kairos_entrega_documental.py` → `62 passed in 22.00s`. `test_delivery.py` y `test_delivery_acceso.py` → `61 passed in 18.81s`.
 
 RED: `test_kairos_entrega_documental.py::test_ca04_sync_reencola_transitorios_sin_agotar_intentos` con `pytest -q -n 2 --tb=short` y 12 procesos de CPU en 2 núcleos lógicos → `8 failed, 1 passed in 113.10s` en el lote con /doctor. Los ocho parámetros incumplieron `elapsed < 5` (6,82–19,03 s). El fixture simula el tiempo del backoff, pero `run_sync` mide tiempo de pared con `time.monotonic()` en `test_kairos_entrega_documental.py:351-356`. El plazo de drenaje de producción es de 40 s por defecto (`kairos.py:48,1389`) · 2026-12-10.
 
 RED: `test_ca04_sync_reencola_transitorios_sin_agotar_intentos[caido]` aún falló en serie con 6 procesos de CPU en 12 núcleos lógicos (8,47 s). Una repetición instrumentada tardó 5,37 s, de los que 2,049 s fueron un único `socket.connect()` de Windows al puerto cerrado (`ConnectionRefusedError`, WSAECONNREFUSED 10061) · 2026-12-10.
 
-**Evidencia GREEN de estabilidad (2026-12-10)**
-
-- `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_ca04_sync_reencola_transitorios_sin_agotar_intentos agent-kits/shared/test_doctor.py::test_incompleto_dentro_de_la_ventana_de_doctor_sigue_siendo_aviso`, sin xdist, con seis procesos ocupando CPU en 12 núcleos lógicos: `9 passed` en cada una de cinco rondas (38,15 s; 49,77 s; 37,62 s; 23,60 s; 23,25 s), 45/45 casos y exit 0.
-- CA-04 conserva el tope real de 5 s por sync y todas las aserciones de backoff, intentos, dead-letter y cuerpo. El caso caído simula `ConnectionRefusedError` solo en el socket del puerto de prueba. Los demás casos usan el servidor falso en loopback.
 
 ### T-16 — Revocación, `--check` por manifiesto, `--rebuild` y prueba real de publicación
 
@@ -1002,23 +917,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py, tests/t
 
 RED: `test_doctor.py::test_incompleto_dentro_de_la_ventana_de_doctor_sigue_siendo_aviso` → `1 failed in 26.28s` al simular contención con 3 s de CPU en el cargador del backend de prueba y 2 procesos de CPU de fondo. `assert "incompleta" in linea["detalle"]` recibió «no comprobado: el backend no respondió dentro del tope de 2.5s de /doctor». La espera real del hilo está en `agent-kits/shared/doctor.py:2022-2023` · 2026-12-10.
 
-**Evidencia GREEN de estabilidad (2026-12-10)**
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
-- La prueba de clasificación conserva ambas aserciones y ejecuta la sonda de forma síncrona. Pasó las cinco rondas bajo carga del lote de T-15. Repetir la inyección de 3 s de CPU en el cargador y ejecutar también `test_tope_ms_estricto_backend_lento_no_pasa_de_tope_mas_margen` dio `2 passed in 7.68s` (exit 0).
-
-- Verificación de T-15/T-16: `python -m pytest -q -n 2 -m "not serie" --tb=short skills/knowledge-services/scripts tests/test_kairos_it_harness.py` → `477 passed, 1 skipped in 131.81s`. `python -m pytest -q -m serie --tb=short skills/knowledge-services/scripts/test_kairos_revocacion_check.py` → `1 passed, 38 deselected in 22.64s`. La parte serie de T-15 quedó cubierta por las cinco rondas de estrés. Ambos pasos devolvieron exit 0.
-- `usage-meter` (Codex) persistió 0,10 h IA y 21 min de reloj, con 52.489 tokens de entrada, 21.306 de salida y 5.564.672 de lectura de caché. Las ventanas T-15 (`win-f2ced59a036242a7bc98b1561563aa87`) y T-16 (`win-a031d15c58c2428f8039d23232c4c837`) comparten la misma fuente de medición. El total corresponde al trabajo conjunto.
-- Interop → 84 ficheros al día. Lint del plugin → 0 errores y 16 avisos previos. Alcance contra `HEAD` → 0 rutas fuera de alcance. La base histórica `1436aaa` mantiene las 36 rutas y los 5 criterios ya registrados en el fix5.
-
-**Evidencia** (GREEN · 2026-12-10)
-
-- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → `25 passed in 35.05s` (exit 0).
-- `python -m pytest -q skills/knowledge-services/scripts` → `433 passed, 1 skipped in 102.56s (0:01:42)` (exit 0).
-- `python -m pytest -q agent-kits/shared/test_doctor.py agent-kits/shared/test_redact_para.py tests/test_hook_network_egress.py` → `920 passed, 1 skipped in 289.46s (0:04:49)` (exit 0).
-- El arnés pasó contra el falso con dos nonces, dos sincronizaciones por nonce, conciliación por manifiesto y lápida comprobada. El caso con worker espera los jobs y el caso sin worker admite trabajos pendientes.
-- Se corrigió el hash esperado del RED para seguir los bytes de `content` que entrega el índice. La suite conserva el rechazo de revocaciones en `apply` y comprueba `revoke` y `rebuild` con sus pruebas de comportamiento. `/doctor` conserva las filas de salud y añade los avisos de verificación dentro del mismo plazo.
-- `scope-check.py --base HEAD` → exit 0 y 0 archivos fuera de alcance. `--base 1436aaa` → exit 1 por 33 archivos y 5 criterios de cambios anteriores. `export-interop.py --check` → 84 archivos al día. `lint_plugin.py` → 0 errores y 16 avisos previos.
-- `usage-meter` (Codex) dejó T-16 en `en-revision` y persistió 0,17 h IA, 22 min de reloj, 88.713 tokens de entrada, 32.071 de salida y 7.435.648 de lectura de caché, con cobertura completa y atribución por sesión (`win-16dce1ecd6fe4a1d910c1a080b194988`).
 
 ---
 
@@ -1028,19 +928,6 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix1_
 
 RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_fix1_fase6_sync_retira_una_publicacion_confirmada_despues_de_un_504` falló con AssertionError (fix1, I1): la publicacion que el servidor aplico tras un 504 sigue vigente al retirar el aprobado. Pytest: 1 failed, 21 deselected in 6.10s (exit 1) · 2026-12-10.
 
-**Evidencia (GREEN fix1 · 2026-12-10)**
-
-- I1 e I3. Una retirada conocida genera una operación `revoke` en `--dry-run` y `sync`. Se consulta el estado y se encola la versión siguiente con clave `#revoke`. Una publicación incierta solo acredita autoría local cuando el servidor confirma la versión y el hash del intento. Tras un 504 de revocación se concilia desde la cola sin repetir la lápida. Sin cursor local de la entrada, `revoke` busca la última generación viva en el manifiesto.
-- I5, I6 y m3. `verify` pide el manifiesto antes del índice, comprueba el plazo en el índice, los recibos y la comparación, y reutiliza recibos cuya identidad y metadatos de archivo siguen vigentes. Si vence el plazo devuelve `incompleto`. Una versión encolada aparece como pendiente de entrega.
-- I7 e I8. `rebuild` compara `source_sha256` y publica las diferencias conforme lee sus recibos. Los reintentos saltan los documentos iguales. La revocación automática requiere atribución local de la publicación. Los cursores recuperados del manifiesto y los datos históricos sin esa atribución no acreditan autoría.
-- Verificación declarada con `pytest -q -n 2` (exit 0). `test_kairos_revocacion_check.py` y `test_kairos_it_harness.py` → `36 passed in 48.16s`. Suite completa `skills/knowledge-services/scripts` → `448 passed, 1 skipped in 74.15s`.
-- `agent-kits/shared/test_doctor.py` y `tests/test_hook_network_egress.py` → `339 passed, 1 skipped in 122.05s`. Pruebas del índice local (`test_knowledge_local.py`, `test_knowledge_index_canonico.py` y `test_knowledge_index.py`) → `66 passed, 1 skipped in 5.87s`. Ambos lotes devolvieron exit 0.
-- Sonda `test_sonda_f6.py` → `3 passed in 3.82s` (exit 0). La sincronización procesó una retirada con tres llamadas MCP, revocó la generación 2 sin estado local y descartó un sobre obsoleto.
-- Sonda `test_d1b_fases.py` → `5 passed in 66.77s` (exit 0). Con 200 y 1.000 entradas, `verify` consultó 4 y 20 páginas y devolvió `incompleto` en 5,01 y 5,00 s. Con plazo de `/doctor`, tardó 2,00 y 2,01 s. En el perfil de 200 entradas, los recibos pasaron de 1,58 s en frío a 0,02 s con caché. La reconstrucción de 200 documentos publicó 200 en 26,01 s y 0 en 1,87 s en la segunda pasada, con todas las versiones en 1.
-- Sonda `test_d2b_plan.py` → `2 passed in 9.25s` (exit 0). Con 10 documentos de 184.900 bytes, `plan` produjo 10 operaciones en 1,79 s y `apply` las drenó en 3,17 s (21 llamadas). Con 10 documentos de 192.000 bytes que superaban el límite tras redactar, `plan` informó de la causa y produjo 0 operaciones en 2,46 s. `apply` tardó 0,00 s.
-- Sonda `test_d3b_rebuild.py` → `1 passed in 88.85s` (exit 0). La primera reconstrucción publicó 472 de 600 documentos antes del plazo de 40,0 s. La segunda publicó los 128 restantes en 34,4 s y dejó 600 vigentes, todos en versión 1. La lectura de un recibo tardó 30,4 ms de media.
-- `usage-meter` (Codex) dejó T-14, T-15 y T-16 en `en-revision`. La ventana conjunta `win-21c09d7391644f758e433359b8d977b9` registró 0,25 h IA, 27 min de reloj, 130.409 tokens de entrada, 48.151 de salida y 16.439.168 de lectura de caché. El total histórico de T-16 incorpora esta ventana una sola vez porque las tres mediciones se solapan.
-- `git diff` verificó la integridad de `knowledge-sync.py`, `outbox.py` y `_delivery.py`. `scope-check --base HEAD` identificó 0 archivos fuera de alcance. La base histórica `1436aaa` conserva los 33 archivos y 5 criterios anteriores. `export-interop` verificó 84 archivos. `lint_plugin` dio 0 errores y los 16 avisos previos. `evals/check` verificó 228 casos con 0 errores.
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py + tests/test_kairos_it_harness.py -k fix2_fase6` falló con fix2, G2-G4: 9 AssertionError (exit 1, 9 failed, 4 passed, 36 deselected in 43.68s). G2: el segundo --check de 1000 entradas devuelve incompleto tras 5.15 s. G3: el remedio omite revocar_sin_atribucion y sync y --rebuild dejan viva la identidad adoptada. G4: no_vectors con cero aciertos da FALLO y se omiten los motivos validados timeout, provider_error y otro. Los cuatro controles de invalidación pasan. Medición RED conjunta de T-14 y T-16 con usage-meter (Codex): 0,06 h IA y 6 min de reloj · 2026-12-10.
@@ -1048,68 +935,18 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py + tests/
 
 RED: `tests/test_kairos_it_harness.py::test_fix2_fase6_lectura_informa_el_motivo_semantico_validado` falló con fix2 G4 ampliado con 7 AssertionError, 14 deselected in 9.74s (exit 1). embeddings_disabled y no_vectors con cero aciertos dan FALLO. timeout, provider_error, store_error, texto libre y tipo no textual no muestran el motivo esperado · 2026-12-10.
 
-**Evidencia GREEN del fix2 (2026-12-10)**
-
-- G2 reutiliza una caché persistente de recibos por ruta y metadatos de archivo, y de hashes de la proyección por aprobación, modo, identidad y recibo. La lectura acotada usa lotes pequeños y el manifiesto se pagina en cada pasada. Con 1.000 entradas, primera pasada `incompleto` (exit 1, 5,027 s), segunda pasada `ok` (exit 0, 3,245 s). En caliente, índice 1,255 s, proyección 1,252 s, recibos 0,116 s y manifiesto 0,185 s. Se verifican las cuatro invalidaciones y la recuperación de versión para las generaciones 1 y 2.
-- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → `52 passed in 126.71s` (exit 0).
-- `python -m pytest -q skills/knowledge-services/scripts` → `457 passed, 1 skipped in 217.93s` (exit 0).
-- G3. `test_hist.py` conserva el documento histórico y `--check` sale 1 con el UUID y la lista `config.revocar_sin_atribucion`. La aserción original que exigía revocarlo automáticamente falla. Al añadir el UUID en la variante de la sonda se registra la lápida y `--check` sale 0. Las regresiones del adaptador prueban la retirada tanto por `sync` como por `--rebuild` y conservan el documento del otro clon.
-- G4. El arnés acepta cero aciertos con `embeddings_disabled` y `no_vectors`. Las degradaciones `timeout`, `provider_error` y `store_error` se informan como FALLO con su motivo. Los valores desconocidos y los tipos inválidos se informan como `otro`.
-- Sonda `f8/test_d1b_fases.py::test_d1b`, 200 entradas. En frío, `ok` en 1,67 s (recibos 0,71 s, índice 0,58 s, proyección 0,21 s). Desde `/doctor`, `ok` en 0,73 s con plazo de 2 s (índice 0,58 s, manifiesto 0,03 s, recibos 0,02 s).
-- El fichero completo `f8/test_d1b_fases.py`, incluidas sus sondas importadas, devolvió `5 passed in 66.71s`. D1b repitió `ok` en 1,35 s en frío y 0,76 s desde `/doctor`. D1 con 1.000 entradas en frío leyó las 20 páginas y devolvió `incompleto` en 4,80 s. D2 en `/doctor` con 20 documentos de 186.000 bytes devolvió `incompleto` en 2,14 s. D3 con 200 documentos publicó 200 en 33,48 s y repitió en 3,18 s con 0 publicaciones.
-- `agent-kits/shared/test_redact*.py`, `tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py`, `tests/test_copias_declaradas.py`, `agent-kits/shared/test_doctor.py` y `tests/test_hook_network_egress.py` → `1799 passed, 1 skipped in 501.34s` (exit 0).
-- `agent-kits/shared/test_local_read.py`, `test_local_read_stability.py` y `test_knowledge_index_canonico.py` → `143 passed, 6 skipped in 7.71s` (exit 0).
-- `export-interop --check` verificó 84 archivos. `lint_plugin` dio 0 errores y 16 avisos previos. `evals/check` dio 228 casos y 0 errores. `scope-check --base HEAD` dio 0 archivos fuera de alcance. La base histórica `1436aaa` sigue marcando 36 archivos y 5 criterios de cambios previos. `git diff` verificó los tres ficheros protegidos y las secciones de revisión se cotejaron con HEAD.
-- `usage-meter` (Codex) dejó T-14 y T-16 en `en-revision`. Las dos ventanas se solapan y se contabilizan una sola vez. La medición conjunta fue de 0,40 h IA, 43 min de reloj, 198.919 tokens de entrada, 88.359 de salida y 51.524.224 de lectura de caché, con cobertura completa y atribución por sesión.
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix3_fase6` falló con fix3, G6/m1/m2: 3 AssertionError (exit 1). Pytest: 3 failed, 31 deselected in 30.67s. G6 leyó 1000 aprobados en caliente y 1000 tras editar uno, frente a los 0 y 1 esperados. m1 devolvió ok tras reescribir el recibo con tamaño y mtime idénticos. m2 abortó apply con aplicados vacío al cambiar el documento adoptado entre el manifiesto y document_status. `usage-meter` registró 0,10 h IA y 5 min de reloj en la ventana RED conjunta de T-14 y T-16 · 2026-12-10.
 
-**Evidencia GREEN fix3 (2026-12-10)**
-
-- G6. `--check` conserva instantáneas de aprobados por ruta, identidad, tamaño y mtime en la caché privada de verificación. La escritura usa cerrojo, sustitución atómica y modo 0600 en POSIX. El tope compartido es de 12 MiB. La prueba observó 1000 lecturas en frío, 0 en caliente y 1 tras editar un fichero.
-- m1. La firma de un recibo incluye dispositivo, inodo y ctime en POSIX. Windows consulta FileId y ChangeTime por directorio y calcula SHA-256 cuando el volumen carece de ese sello. La reescritura con tamaño y mtime idénticos se detectó como desfase.
-- m2. `apply` informa del fallo de adopción por identidad, tramita las retiradas ordinarias y drena la cola. La prueba observó solo la revocación ordinaria al cambiar el documento adoptado tras el manifiesto.
-- `python -m pytest -q -m "not serie" skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → `54 passed, 1 deselected in 151.68s (0:02:31)` (exit 0).
-- `python -m pytest -q -m "not serie" skills/knowledge-services/scripts/` → `459 passed, 1 skipped, 1 deselected in 260.32s (0:04:20)` (exit 0).
-- `python -m pytest -q -m serie skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada` se ejecutó tres veces consecutivas sin xdist. Salidas `1 passed in 50.59s`, `1 passed in 42.84s` y `1 passed in 38.16s` (exit 0 en las tres). En cada ejecución, el segundo `--check` completó los 1000 aprobados dentro del plazo.
-- `python -m pytest -n 2 -q -m "not serie" skills/knowledge-services/scripts/ agent-kits/shared/test_redact*.py agent-kits/shared/test_doctor.py tests/test_kairos_it_harness.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py tests/test_copias_declaradas.py tests/test_hook_network_egress.py` → `2280 passed, 2 skipped in 395.05s (0:06:35)` (exit 0). Incluye los casos de G5 y la prueba de coste lineal de bloques YAML.
-- `python -m pytest -q agent-kits/shared/test_local_read.py` → `70 passed, 5 skipped in 6.03s` (exit 0).
-- `export-interop.py --check` → `84 ficheros al día` (exit 0). `lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` (exit 0, avisos previos).
-- `scope-check.py` desde el RED `96fcdd7` → `4 en alcance, 0 fuera de alcance` (exit 0). La base histórica `1436aaa` sigue señalando 36 rutas y 5 criterios previos al fix3 (exit 1).
-- `usage-meter` registró 0,35 h IA y 46 min de reloj para la pasada conjunta T-14/T-16. Las dos ventanas se solapan y corresponden a una sola sesión.
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix4_fase6` falló con 2 AssertionError en el fix4. Pytest: 2 failed, 34 deselected in 5.46s (exit 1). H2: assert (14, False) == (1, True), con 14 relecturas en caliente y ningún aviso de caché. H3: assert (1 == 0), con estado desfase al cotejar el texto nuevo en Windows sin sello, con igual tamaño y mtime restaurado. usage-meter registró 0,08 h IA y 5 min de reloj para la pasada RED conjunta de T-14 y T-16 · 2026-12-10.
 
-**Evidencia GREEN fix4 (2026-12-10)**
-
-- H2. La caché conserva los recibos y hashes que caben y admite instantáneas de aprobados hasta el límite compartido de 12 MiB. `--check` avisa por stderr al excluir entradas. Con 14 aprobados, la prueba mostró 14 lecturas en frío y 1 en caliente, con aviso.
-- H3. En Windows sin sello, la firma incluye el SHA-256 de los mismos bytes que se leen para obtener el texto. `--check` devolvió `ok` tras sustituir el contenido y mantener el tamaño y restaurar el mtime anterior.
-- `python -m pytest -n 2 -q -m "not serie" skills/knowledge-services/scripts/ agent-kits/shared/test_redact*.py agent-kits/shared/test_doctor.py tests/test_kairos_it_harness.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py tests/test_copias_declaradas.py tests/test_hook_network_egress.py` → `2289 passed, 2 skipped in 574.59s (0:09:34)` (exit 0).
-- `python -m pytest -q -m serie skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada` → `1 passed in 32.91s` (exit 0).
-- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → `57 passed in 184.62s (0:03:04)` (exit 0).
-- `python -m pytest -q skills/knowledge-services/scripts` → `462 passed, 1 skipped in 446.59s (0:07:26)` (exit 0).
-- `export-interop.py --check` → `84 ficheros al día` (exit 0). `lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` (exit 0, avisos previos). `scope-check.py --base HEAD` → 0 rutas fuera de alcance (exit 0). La base histórica `1436aaa` registra 36 rutas fuera de alcance y 5 criterios anteriores al fix4 (exit 1).
-- `usage-meter close --runtime codex` persistió 0,16 h IA y 25 min de reloj, con cobertura completa y atribución por sesión. La medición conjunta usa una sola ventana a efectos del total, porque las dos se solapan.
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py -k fix5_fase6` falló con 3 AssertionError en fix5 (J2): 3 failed, 36 deselected in 15.94s (exit 1). La siguiente pasada retuvo tres recibos borrados y expulsó un aprobado vivo. El tope de entradas retuvo los cinco recibos más viejos y expulsó los cinco más nuevos. El tope de bytes expulsó los dos aprobados más nuevos. `usage-meter` midió 0,06 h IA y 5 min de reloj para la pasada conjunta de T-14 y T-16, con cobertura completa · 2026-12-10.
 
-**Evidencia GREEN fix5 (2026-12-10)**
-
-- J2. El inventario poda aprobados y recibos ausentes, y la proyección descarta las huellas sin una entrada y un recibo vigentes. Al alcanzar el límite de bytes o de entradas, cada sección prioriza las entradas incorporadas o actualizadas más recientemente y conserva ese orden al recargar la caché.
-- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_revocacion_check.py tests/test_kairos_it_harness.py` → `60 passed in 211.65s` (exit 0).
-- Regresión solicitada con `-n 2 -m "not serie"` y el oráculo externo → `2301 passed, 2 skipped in 622.64s` (exit 0).
-- Primera pasada `-m serie` con el oráculo externo → `1 failed, 34 passed, 2303 deselected in 319.12s`. La segunda comprobación con 1.000 aprobados devolvió plazo agotado tras 6,06 s.
-- `python -m pytest -q skills/knowledge-services/scripts` → `2 failed, 463 passed, 1 skipped in 633.10s`. Fallaron los plazos del caso de 1.000 aprobados (6,06 s) y de CA-04 con destino caído (6,97 s; límite de 5 s).
-- El perfil de la prueba con 1.000 aprobados reprodujo el agotamiento del plazo tanto con el código del fix5 (5,35 s) como con los módulos de `HEAD` antes del GREEN (6,18 s). En ambos se agotó el presupuesto durante la lectura de recibos. La serialización de la caché tardó entre 0,012 s y 0,015 s.
-- Al repetir los dos fallos por separado, CA-04 con destino caído dio `1 passed in 18.12s`. La prueba `serie` de 1.000 aprobados volvió a agotar el plazo tras 5,39 s en la segunda pasada.
-- La repetición de ese mismo caso `-m serie` con un `--basetemp` nuevo y de ruta corta dio `1 passed in 76.93s` (exit 0). Los 35 casos de `serie` y los dos fallos de la suite completa tienen un resultado verde en la ejecución conjunta o en la repetición aislada.
-- Conservación de párrafos y `test_context_footprint.py` → `58 passed in 30.52s`. Interop → 84 ficheros al día. Lint del plugin → 0 errores y 16 avisos previos. Alcance contra `HEAD` → 0 rutas fuera de alcance. La base histórica `1436aaa` registra las 36 rutas y los 5 criterios previos al fix5.
-- `usage-meter close --runtime codex` persistió las dos mediciones con cobertura completa. La pasada conjunta registra 0,23 h IA y 43 min de reloj. Las ventanas se solapan y se cuenta una sola vez.
-
-Corrección posterior (2026-12-10): el reloj simulado vence al guardar el testigo antes del POST. El test exige salida 0, stderr sin traza ni nombre de excepción, sobre diferido con los mismos bytes y envío en el siguiente sync. Los demás casos cubren la confirmación y limpieza del testigo, una aprobación obsoleta, lápidas, revocaciones adoptadas y `--rebuild`. En `episodic-sync` no se encontró un escape equivalente. La prueba existente de reenvío tras 504 pasó. `usage-meter` registró 0,11 h IA y 8 min de reloj con cobertura completa.
 
 RED: `test_kairos_entrega_documental.py` y `test_kairos_revocacion_check.py`, seleccionados con `-k t16_plazo`, devolvieron `11 failed in 13.43s` (exit 1). Los 11 `AssertionError` observaron `(1, False, True)` para código de salida, presencia de `Traceback` y presencia de `_PlazoDocumental` en stderr, frente a `(0, False, False)`.
 
@@ -1348,15 +1185,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 
 RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junto al control R-ADAPT` falló con 8 AssertionError, 19 passed (exit 1): faltan configuración, filas, proyección y captura; m5 arrancó 1.551 hilos, 1.550 tras el plazo. Ventana usage-meter abierta · 2026-12-11.
 
-**Evidencia GREEN (2026-12-11)**
-
-- Verificación declarada de extensibilidad y R-ADAPT → `17 passed in 4.02s`.
-- `git show --stat f2e71fb da997f4 -- skills/knowledge-services/scripts/knowledge-sync.py skills/knowledge-services/scripts/episodic-sync.py skills/knowledge-services/scripts/backend-config.py skills/knowledge-services/backends/__init__.py skills/knowledge-services/backends/_delivery.py agent-kits/shared/doctor.py agent-kits/shared/mcp-client.py commands/setup.md` → exit 0, stdout vacío.
-- Fix1 H5. El fixture devuelve identidades SHA-256 de los episodios preparados y una lista de fallos. Mantener este ajuste de T-25 en un commit separado del cambio de núcleo H6 de T-22.
-- Suite solicitada con `-n 2 -m "not serie"` → `631 passed, 1 skipped in 523.23s`.
-- `tests/test_knowledge_router_multi.py` → `10 passed in 5.19s`. El router reparte 32 plazas por toda la lista ordenada por ID, avisa de las omisiones y comprueba el plazo antes de arrancar cada hilo. `p_many.py` con 1.550 bloqueados y uno rápido → `1000 ms hits=['id-z'] threads=32`.
-- Interop → 84 ficheros al día. Linter del plugin → 0 errores y 16 avisos previos. Linter del ledger → 0 incoherencias y 2 avisos previos. Alcance contra el RED → 0 ficheros fuera de alcance. La base histórica `1436aaa` sigue señalando 36 ficheros y 5 criterios previos.
-- `usage-meter close --runtime codex` persistió 0,09 h IA de la sesión que abrió RED, con cobertura parcial por relevo. El consumo de GREEN quedó sin medir.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 ### T-21 — Paso de envío episódico en `/dev-cycle` Fase 6 y en `/retro`
 
@@ -1391,12 +1220,7 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 
 TDD n/a: el cambio original es de instrucciones de ciclo, documentación e interop generado.
 
-**Evidencia**
-
-- Interop → exit 0, 84 ficheros al día. Linter del plugin → 0 errores y 16 avisos previos. Evals → exit 0, 228 casos y 0 errores.
-- Pytest completo en Linux con Python 3.11 y Node 22 → `25 failed, 16255 passed, 79 skipped in 1071.96s`. Los mismos 25 fallos se reprodujeron en `92889a2`.
-- Pruebas dirigidas del contrato, interop, conservación de párrafos, hooks y envío → `295 passed, 2 skipped`. Alcance contra `HEAD` → 0 ficheros fuera de alcance. Comparación histórica con `1436aaa` → 36 ficheros y 5 criterios previos.
-- `usage-meter` → 0,23 h IA medidas con cobertura completa y coste estimado de 6,25 €.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 ### T-22 — Documentación, contratos, evals y CHANGELOG
 
@@ -1444,23 +1268,11 @@ TDD n/a: el cambio original es de instrucciones de ciclo, documentación e inter
 
 TDD n/a: la tarea original actualiza documentación, contratos y evals. El cambio ejecutable H6 del fix1 tiene su propia evidencia RED.
 
-**Evidencia**
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
-- Linter del plugin → 0 errores, 16 avisos previos. Evals → 229 casos, 0 errores. Ledger → 0 incoherencias y 2 avisos previos. Interop regenerado → 84 ficheros al día.
-- Pytest completo con `-n 2` en Ubuntu (WSL), Python 3.11.18 y Node 22.20 → `28 failed, 16301 passed, 79 skipped, 5 warnings, 79 subtests passed in 920.02s`. Coinciden 25 fallos con la base `92889a2`. Windows se detuvo por un error interno de `xdist` en la prueba de actividad de Git.
-- Repetición dirigida con `-n 2` tras corregir los tres fallos del cambio → `474 passed, 2 skipped in 16.23s`. `check-handbook.py` → exit 0.
-- Contexto → 148 líneas, description de 540 caracteres, 11.328 caracteres de fuente. Alcance frente a `HEAD` → 0 ficheros fuera de alcance. Base histórica `1436aaa` → 36 ficheros y 5 criterios previos.
-- `usage-meter` en Codex → medición parcial por proyecto de 0,32 h y 5,62 € estimados. Tiempo de la tarea sin atribución fiable.
-
-**Evidencia (RED fix1 · 2026-12-11)**
 
 RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_una_politica_de_captura_incompleta_avisa_y_deja_los_episodios_en_local` falló con 3 AssertionError (H6). Sin `permitida` o `detalle` devolvió exit 1 con KeyError en vez de exit 0 con aviso. Sin `conciliar` devolvió exit 0 pero no avisó de que la política estaba incompleta. Ejecución conjunta con T-28 → `13 failed, 77 passed in 54.49s` (exit 1).
 
-**Evidencia fix1 (GREEN)**
-
-- Pytest dirigido de archivado, ledger, envío episódico, extensibilidad sin MCP y carga de backends → 139 passed in 141.42s (exit 0). Las tres políticas incompletas avisan, conservan las fuentes locales y devuelven 0.
-- Conservación de párrafos y presupuesto de contexto → 141 passed, 1 skipped. Diet-check → 0 párrafos perdidos. Linter del plugin → 0 errores y 16 avisos previos. Evals → 229 casos, 0 errores. Interop → 84 ficheros al día.
-- Alcance contra HEAD y contra 1436aaa → exit 0, 0 ficheros fuera de alcance. La medición compartida de esta pasada figura en T-28.
 
 ### T-28 — `ledger-archive.py` archiva la evidencia de las tareas completadas de fases cerradas
 
@@ -1493,60 +1305,21 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_una_politica
 
 RED: `agent-kits/shared/test_ledger_archive.py` falló en 9 casos por aserción (exit 1) · 2026-12-11.
 
-**Evidencia (RED)**
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
-- `python -m pytest -q --tb=line agent-kits/shared/test_ledger_archive.py` → `9 failed, 39 passed in 25.30s`. Todos los fallos son por aserción, con ledgers sintéticos.
-- Ocho casos detectaron que la evidencia elegible seguía en el ledger o que el archivador no aplicaba cambios. El histórico ilegible devolvió 0 en vez de 2 y ambos ficheros quedaron intactos. El caso del ledger ilegible pasó.
-- `usage-meter` abrió la ventana en Codex. `ledger-write` rechazó el formato mixto (`mixed_newlines`), por lo que la edición conservó los saltos de línea del bloque.
 
-**Evidencia (GREEN)**
-
-- `python -m pytest -q agent-kits/shared/test_ledger_archive.py tests/test_ledger_lint.py` → `73 passed in 104.91s`. Se corrigió la ruta de `test_ledger_lint.py` en Verificación. Los casos de archivado usan ledgers sintéticos.
-- `ledger-archive.py --fases-cerradas --apply` → exit 0. Se archivaron 39 bloques de 18 tareas. Se verificaron los 39 SHA-256, los bytes de cada bloque, los 18 enlaces y la integridad del histórico previo y de las revisiones. La segunda aplicación devolvió `aplicado=false`.
-- Tamaño en disco tras aplicar → `tasks.md` de 260.487 a 191.109 bytes (−27 %) y `execution-history.md` de 75.734 a 152.475 bytes. El archivador informó 260.449 bytes iniciales tras normalizar los saltos de línea.
-- `ledger-lint.py` → exit 0, 0 incoherencias y 2 avisos previos. `scope-check.py --base 1436aaa` → exit 1 antes y después, con los mismos 36 ficheros fuera de alcance y 5 criterios alterados. Con `--base HEAD` → exit 0 y 0 ficheros fuera de alcance.
-- `python scripts/lint_plugin.py` → 0 errores y 16 avisos previos. Conservación de párrafos y carga bajo demanda → 43 tests verdes. Puertas de presupuesto de contexto y estimación de tokens → 15 tests verdes. La fila del README compartido se amplió para describir el nuevo comportamiento de `--fases-cerradas`.
-- `usage-meter` en Codex → 0,05 h IA y 6 min de reloj, con cobertura completa y atribución por sesión para la ventana medida (`win-eb272ceda08743509bbee56d1f0f435b`).
-
-**Evidencia (RED fix1 · 2026-12-11)**
 
 RED: `agent-kits/shared/test_ledger_archive.py` falló con 10 AssertionError (H1–H3). La valla sin cerrar modificó ambos ficheros, se archivaron los seis límites protegidos y la evidencia ajena de H3 y H4, y el verificador aceptó un plan que perdía una subtarea. `python -m pytest -q --tb=short agent-kits/shared/test_ledger_archive.py skills/knowledge-services/scripts/test_episodic_sync.py` → `13 failed, 77 passed in 54.49s` (exit 1). `usage-meter` en Codex midió 0,06 h IA y 2 min de reloj para T-22 y T-28.
 
 **Notas**: la abrió el orquestador el 2026-12-11 al ver que el ledger, a 300 bytes del tope de lectura, bloquearía las revisiones que faltan (Fase 8, Fase 6 tras T-27 y Fase 9).
 
-**Evidencia fix1 (GREEN)**
 
-- test_ledger_archive.py y test_ledger_lint.py sobre el código final → 83 passed in 90.02s (exit 0). El archivador conserva los bloques ajenos, aborta ante una valla sin cerrar y rechaza el plan si pierde contenido protegido.
-- Dos pasadas de ledger-archive.py --fases-cerradas --apply → exit 0, 211019 → 211019 bytes en el informe y «nada que archivar». SHA-256 y mtime del ledger y del histórico idénticos. El ledger ya superaba los 200 KB al comenzar este fix.
-- Ledger-lint → 0 incoherencias y 2 avisos previos. Scope-check contra HEAD y 1436aaa → exit 0, 0 ficheros fuera de alcance.
-- Usage-meter en Codex → 0,10 h IA (7 min de reloj, 0,84 € estimados), medición compartida por T-28 y T-22, contada una vez.
-
-**Evidencia fix2 (RED)**
 
 RED: `agent-kits/shared/test_ledger_archive.py` → `6 failed, 11 passed, 58 deselected in 6.22s` (exit 1). Cuatro aserciones detectaron listas o prosa huérfana tras cabeceras con fecha o paréntesis. Dos aserciones detectaron que `verificar` aceptaba una frontera adulterada que dejaba cuerpo en el ledger o archivaba prosa ajena.
 
-**Evidencia fix2 (GREEN)**
-
-- `test_ledger_archive.py` y `tests/test_ledger_lint.py` → 100 passed. La sonda archiva los tres bloques completos y el verificador rechaza ambos planes adulterados.
-- Auditoría del ledger real → 39 bloques completos con sus SHA-256 verificados, 18 punteros y 0 cuerpos huérfanos. `f974183` no cambió el histórico. Reaplicación con `--fases-cerradas --apply` → exit 0, 0 bloques nuevos, `tasks.md` 215807 → 215807 bytes y `execution-history.md` 152475 → 152475 bytes, con hashes idénticos. El ledger ya superaba los 200 KB al iniciar el fix.
-- Archivado en seco con `--fases-cerradas` → 73/73 ledgers con exit 0. Once bloques con cuerpo y una cabecera sola en T-38 de plugin-audit-2, seguida por `RED:` y referencias de archivado previas.
-- `ledger-lint.py` → 0 incoherencias y 2 avisos previos. `lint_plugin.py` → 0 errores y 16 avisos previos. `scope-check.py` contra `HEAD` y `1436aaa` → exit 0. Conservación de párrafos y carga bajo demanda → 43 passed. Presupuesto de contexto y estimación de tokens → 15 passed.
-- `usage-meter` (Codex) → 0,07 h IA y 9 min de reloj, con cobertura completa y atribución por sesión (`win-0cd24f655bd54c99a79e11f4b83a43c4`).
 
 RED: `python -m pytest -q --tb=line agent-kits/shared/test_ledger_archive.py` → `16 failed, 80 passed in 117.45s` (exit 1, todo por aserción). Cuatro listas pegadas quedaron partidas, nueve bloques ambiguos se propusieron para archivar, faltó el aviso legible y dos casos con valla abierta devolvieron 2. Los casos con prosa o lista separada hasta un delimitador explícito ya pasaban. · 2026-12-11.
 
-**Evidencia fix3 (GREEN)**
-
-- Archivado hasta delimitador explícito y verificación independiente del tramo retirado. Los bloques ambiguos se conservan íntegros con motivo en el informe. La sonda `probe3.py` pasa en LF y CRLF.
-- Pruebas sintéticas de archivado válido y contenido protegido. La plantilla delimita el bloque con `---` antes de Subtareas para comprobar que la evidencia se mueve entera y las subtareas quedan intactas.
-- Prueba de contenido protegido. Subtareas, campos y casillas dentro del tramo pasan a exigir la omisión íntegra. La prosa separada se protege tras `---` y se comprueba su inclusión cuando queda dentro del tramo.
-- Prueba de valla abierta. Se comprueba que el bloque ambiguo queda intacto con aviso y que un bloque anterior con delimitador propio puede archivarse entero.
-- Prueba del verificador. Los planes adulterados reproducen un cuerpo partido, un campo protegido retirado y un delimitador atravesado con bytes y SHA coherentes.
-- `test_ledger_archive.py` y `tests/test_ledger_lint.py` (ruta de `git ls-files`) → 122 passed. Conservación de párrafos, carga bajo demanda y presupuesto de tokens → 58 passed.
-- Reaplicación real con `--fases-cerradas --apply` → exit 0, 0 bloques nuevos, 39 bloques íntegros con SHA-256 cotejados con el origen, 18 punteros y 0 cuerpos huérfanos. `execution-history.md` conserva 152.475 bytes.
-- En seco → 73/73 ledgers con exit 0 y ficheros intactos. `fix3-ledgers-seco.json` registra los motivos de las 106 revisiones y 156 fases omitidas. Ningún bloque de evidencia real quedó omitido. Los casos sintéticos comprueban sus avisos en JSON y texto.
-- `ledger-lint.py` → 0 incoherencias y 2 avisos previos. `lint_plugin.py` → 0 errores y 16 avisos previos. `scope-check.py` contra `HEAD` y `1436aaa` → exit 0.
-- `usage-meter` en Codex → 0,10 h IA y 11 min de reloj, con cobertura completa y atribución por sesión (`win-f91a977d359d41bab82a95324d1655fc`).
 
 ### T-23 — Barrido de nombres retirados, multi-runtime y suite completa
 
@@ -1614,7 +1387,7 @@ RED: `test_kairos_episodios.py -k fecha_episodica` → `9 failed, 9 passed` (exi
 
 ## Fase 9 — Integración real
 
-**Estado**: en-revision · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
 
 ### T-24 — Guion de CA-20, arnés completo y evidencia contra el servidor real
 
@@ -1679,30 +1452,34 @@ RED: `tests/test_kairos_it_harness.py -k recibos_diferidos or recibo_no_aparece 
 
 - **Descripción**: `ledger-write.py record` deja cada gap con su estado del momento (`pendiente: fix1`) y no admite reescribir un registro con veredicto («abre el intento siguiente»). Pero `ledger-lint.filas_pendientes_de_tarea` une las filas de TODOS los intentos, así que un gap ya corregido y verificado por un intento posterior con veredicto `limpio` sigue contando como pendiente: bloquea `ledger-archive.py --fases-cerradas` (el ledger de esta iniciativa está a 256 KB del tope de 262), el evento `aprobado` de `jira-flow` y los gaps del brief de `task-brief.py`. Regla: una fila pendiente de un intento N de la tarea X deja de contar si hay una sección posterior (intento > N) que menciona X con veredicto del plugin `limpio`; un pendiente sin ese cierre posterior, o con un intento posterior en `gaps`, sigue contando.
 - **Changelog**: Un gap corregido y verificado por una revisión posterior limpia ya no bloquea el archivado ni la aprobación de la tarea.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,4h · real —
-- **Tiempo IA (ejec.)**: est. 0,6h · real —
+- **Tiempo IA (ejec.)**: est. 0,6h · real 0,18h
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
 - **Previsión IA**: 400k in / 35k out tok · 4 €
 - **Dependencias**: ninguna
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/test_ledger_lint.py`, `agent-kits/shared/test_ledger_archive.py`, `agent-kits/shared/README.md`, `docs/roadmap/2026-11-26-kairos-memory/execution-history.md`
+- **Archivos**: `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/test_ledger_lint.py`, `agent-kits/shared/test_ledger_archive.py`, `agent-kits/shared/README.md`, `agent-kits/shared/ledger-archive.py` (filtro de fases cerradas), `skills/jira-sync/scripts/jira-flow.py` (respaldo literal declarado), `tests/test_ledger_lint.py`, `tests/test_ledger_lint_cli.py` (renombrado para evitar colisión en pytest), `tests/test_no_real_ledger_coupling.py` (referencia del test renombrado), `docs/roadmap/2026-11-26-kairos-memory/execution-history.md`
 - **Cubre (tests)**: `agent-kits/shared/test_ledger_lint.py`, `agent-kits/shared/test_ledger_archive.py`
 - **Verificación**:
   - `python -m pytest -q -n 2 agent-kits/shared/test_ledger_lint.py agent-kits/shared/test_ledger_archive.py agent-kits/shared/test_task_brief.py` → verde (y los tests de `jira-flow` que usen `filas_pendientes_de_tarea`)
   - `python agent-kits/shared/ledger-archive.py --fases-cerradas --apply docs/roadmap/2026-11-26-kairos-memory` → archiva las Fases 6 y 8 y `ledger-lint.py` da 0 incoherencias
 
 **Criterios de aceptación**
-- [ ] Con ledgers sintéticos: pendiente en el intento 1 y veredicto `limpio` en el 2 sobre la misma tarea → no pendiente; pendiente en el 1 y `gaps` en el 2 → sigue pendiente; limpio en un intento posterior de OTRA tarea → no supera; las tablas manuales sin registro siguen como hoy.
-- [ ] `ledger-archive.py`, `jira-flow` (evento `aprobado`) y `task-brief.py` usan la misma regla, porque leen la misma función; ningún consumidor reimplementa la regla.
-- [ ] Ningún ledger real cambia de veredicto salvo los que tenían pendientes superados (prueba en seco sobre todos los `docs/roadmap/*/tasks.md`, con el antes y el después).
+- [x] Con ledgers sintéticos: pendiente en el intento 1 y veredicto `limpio` en el 2 sobre la misma tarea → no pendiente; pendiente en el 1 y `gaps` en el 2 → sigue pendiente; limpio en un intento posterior de OTRA tarea → no supera; las tablas manuales sin registro siguen como hoy.
+- [x] `ledger-archive.py`, `jira-flow` (evento `aprobado`) y `task-brief.py` usan la misma regla, porque leen la misma función; ningún consumidor reimplementa la regla.
+- [x] Ningún ledger real cambia de veredicto salvo los que tenían pendientes superados (prueba en seco sobre todos los `docs/roadmap/*/tasks.md`, con el antes y el después).
 
 **Subtareas**
-- [ ] RED con ledgers sintéticos
-- [ ] GREEN en `ledger-lint.py`
-- [ ] Archivar las Fases 6 y 8 de esta iniciativa
+- [x] RED con ledgers sintéticos
+- [x] GREEN en `ledger-lint.py`
+- [x] Archivar las Fases 6 y 8 de esta iniciativa
 
 **Notas**: la abrió el orquestador el 2026-12-11 al ver que el archivado de las Fases 6 y 8 no podía avanzar.
+
+
+RED: `test_ledger_lint.py y test_ledger_archive.py (casos de superación)` falló con AssertionError: el cierre limpio dejaba pendientes y bloqueaba el archivo, y el lector de decisiones descartaba pendientes tras gaps o en el mismo intento. 4 failed, 5 passed (exit 1) · 2026-12-11.
+**Evidencia**: pytest ledger/archivo/brief/Jira: 635 passed in 549.43s (0:09:09); puertas de prosa, presupuesto y copias: 167 passed, 1 skipped in 45.33s. 73 ledgers en seco: solo cambiaron F6 y F8 de esta iniciativa. Archivo: 9 revisiones y 31 evidencias, 258997 → 187681 bytes; evidencia de T-23 omitida por Notas. ledger-lint: 0 incoherencias; lint_plugin: 0 errores, 16 avisos previos; scope-check: 0 fuera de alcance; usage-meter: 0,18 h IA, 25m de reloj.
 
 ### T-29 — Mantenimiento: oráculo de redacción tras la fase 10 de Kairos
 
@@ -1754,129 +1531,19 @@ RED: `tests/test_kairos_it_harness.py -k recibos_diferidos or recibo_no_aparece 
 - 2026-12-11 · «Revisión de dos lentes — intento 5: Fase 6 (T-14, T-15, T-16) — publicación documental, fix4 (T-14, T-15, T-16)» → [execution-history.md](execution-history.md) · SHA-256 `a743b510b9dd37f1803e41f4b1272c49746cd6fd0d7c0fd25d6543e7de24cb10`
 - 2026-12-11 · «Revisión de dos lentes — intento 1: Fase 7 (T-17, T-18, T-19, T-20) — envío episódico, con la corrección posterior del plazo documental (T-17, T-18, T-19, T-20)» → [execution-history.md](execution-history.md) · SHA-256 `bf4f03025d51e1a897b14ddac125352089daccfcdca57f9a2ba13b023a6dd3ff`
 - 2026-12-11 · «Revisión de dos lentes — intento 2: Fase 7 (T-17, T-18, T-19, T-20) — envío episódico, fix1 (T-17, T-18, T-19, T-20)» → [execution-history.md](execution-history.md) · SHA-256 `a3b12c96e111f5797514fc68d3cde8022ceb05cf8d3d55849ea7cb892d0a9d1c` · veredicto final: T-17 aprobado (intento 2), T-18 aprobado (intento 2), T-19 aprobado (intento 2), T-20 aprobado (intento 2)
+- 2026-12-11 · «Revisión de dos lentes — intento 4: Fase 6 (T-14, T-15, T-16) — publicación documental, fix3 en ciclo nuevo — ciclo 2, abierto con OK del usuario: «Ciclo nuevo: fix3 — respuesta del usuario tras el intento 3, 2026-12-10» (T-14, T-15, T-16)» → [execution-history.md](execution-history.md) · SHA-256 `e7f7e3eb8a428d07aa27158a67a9f029be407939ffefe9bad238692bebc49278`
+- 2026-12-11 · «Revisión de dos lentes — intento 6: Fase 6 (T-14, T-15, T-16) — publicación documental, fix5 y estabilidad de tests (T-14, T-15, T-16)» → [execution-history.md](execution-history.md) · SHA-256 `32a15bb1f5ff42534e466a8ef5972b9f93e1dbc8af89c5dd3589887a0b92295c` · veredicto final: T-14 aprobado (intento 6), T-15 aprobado (intento 6), T-16 aprobado (intento 6)
+- 2026-12-11 · «Revisión de dos lentes — intento 1: Fase 8 (T-25, T-21, T-22, T-28, T-23) - 2 Important de T-28 en el archivado de evidencia y 7 Minor (T-25, T-21, T-22, T-28, T-23)» → [execution-history.md](execution-history.md) · SHA-256 `8dea66da26399d0f03402f9090423e28e46efb8e8ccb33046a9d3f4c3e52b779`
+- 2026-12-11 · «Revisión de dos lentes — intento 2: Fase 8 (T-25, T-21, T-22, T-28, T-23) - fix1 verificado; 1 Important nuevo de T-28 en la frontera de la evidencia (T-25, T-21, T-22, T-28, T-23)» → [execution-history.md](execution-history.md) · SHA-256 `9d349f462f7689d2b12f8e0c1f88ff3ed9a36c3a69e1bd0c87fd8c5bbc30ab70`
+- 2026-12-11 · «Revisión de dos lentes — intento 3: Fase 8 (T-25, T-21, T-22, T-28, T-23) - fix2 verificado; 2 Important nuevos de T-28 en la frontera; bucle agotado (T-25, T-21, T-22, T-28, T-23)» → [execution-history.md](execution-history.md) · SHA-256 `91ee56801a457a96aaee54a54fe3358e1b3aa3b6e5d99d22c5059d4ad5c5e30a`
+- 2026-12-11 · «Revisión de dos lentes — intento 4: Fase 8 (T-25, T-21, T-22, T-28, T-23) - fix3 verificado; 0 Critical ni Important; 2 Minor de T-28 a deuda — ciclo 2, abierto con OK del usuario: «ciclo nuevo aprobado por el usuario el 2026-12-11 tras agotar el intento 3» (T-25, T-21, T-22, T-28, T-23)» → [execution-history.md](execution-history.md) · SHA-256 `551ccdd1191d39bd55ab0de4074e1413d02c7ea9527dcff9f13ed60b421f00f2` · veredicto final: T-21 aprobado (intento 4), T-22 aprobado (intento 4), T-23 aprobado (intento 4), T-25 aprobado (intento 4), T-28 aprobado (intento 4)
+- 2026-12-11 · «Revisión de dos lentes — intento 1: T-27 - 4 Important de redaccion (dos regresiones) y 3 Minor (T-27)» → [execution-history.md](execution-history.md) · SHA-256 `4173b0ce7d2e5b18d245459a666f0e1f6fd1d6eb65f58fc8fd807830fed1fdec`
+- 2026-12-11 · «Revisión de dos lentes — intento 2: T-27 - fix1 verificado 6 de 7; clase del contexto escapado abierta y 2 Minor (T-27)» → [execution-history.md](execution-history.md) · SHA-256 `fe3e30badccf9e6cc9dc667ecbec5428f5e2b7a13f2b8fd5a47c37ad4199e12a`
+- 2026-12-11 · «Revisión de dos lentes — intento 3: T-27 - fix2 verificado; 0 Critical ni Important; 1 Minor a deuda y 1 corregido (T-27)» → [execution-history.md](execution-history.md) · SHA-256 `955dd56e24ddec236e1ff7dd8cba455a0bafacb285c0a9f187fc0f51771dfb1b` · veredicto final: T-27 aprobado (intento 3)
 
 
 
 
-
-## Revisión de dos lentes — intento 4: Fase 6 (T-14, T-15, T-16) — publicación documental, fix3 en ciclo nuevo — ciclo 2, abierto con OK del usuario: «Ciclo nuevo: fix3 — respuesta del usuario tras el intento 3, 2026-12-10» (T-14, T-15, T-16)
-
-**Veredicto del plugin**: gaps (T-14)
-
-Lentes: A+B+C+D (Opus, contexto fresco) sobre el fix3 (`c55cfe9..22f25ab`: RED 96fcdd7, GREEN 22f25ab). Corregidos y verificados: **G5** (ancla del oráculo; yaml4/yaml5 contra privacy.py@4417ef8 con 0 fugas en 33 de 33 y fuzz de 30.000 muestras sin salidas que el oráculo marque; coste lineal), **G6** (0 relecturas en caliente y 1 tras editar; invalidación en POSIX y NTFS; caché ignorada por git, 0600 y con cerrojo), **m1** (firma con FileId+ChangeTime o SHA-256) y **m2** (la adopción fallida se informa y `apply` sigue). `local-read.py`: lo nuevo es privado y opt-in. Fuera de lente y enrutado a T-27 (ya en su descripción): la continuación de escalar plano de 4417ef8 (`password: abc` + línea sangrada) aún deja K en local.
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-14","T-15","T-16"],"hallazgos":[{"correccion":"fix4 de T-14: el fin de linea del bloque es el del oraculo; fuzz con CR, LF y CRLF mezclados","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:516,726-748","gap":"un CR suelto dentro del cuerpo de un bloque YAML lo corta en local y el oraculo no (fin de linea CR?LF): K queda a la vista y el servidor lo aceptaria (CWE-212; previo al fix3; sonda rev/f11/cr.py)","grado":"Important","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-14"]},{"correccion":"fix4 de T-16: tope por seccion o expulsion parcial, con aviso","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:762-764","gap":"si la cache pasa de 12 MiB se descarta entera la seccion aprobados sin aviso y --check vuelve a releer los 1000","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-16"]},{"correccion":"fix4 de T-16: caida a SHA-256 de los bytes sin sello","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:1736-1739","gap":"en Windows sin sello de cambio (FAT, exFAT, SMB) la firma del aprobado es solo tamano y mtime, sin caida a SHA-256 como el recibo","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-16"]}],"id":"R4:T-14,T-15,T-16","intento":4,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"hallazgos","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-14":"con-hallazgos","T-15":"limpia","T-16":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"forzada por el orquestador: redaccion YAML como superconjunto del oraculo (G5)"},"D":{"marcada":true,"motivo":"forzada por el orquestador: indice de aprobados persistente (G6)"},"rango":"c55cfe9..22f25ab"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | un CR suelto dentro del cuerpo de un bloque YAML lo corta en local y el oraculo no (fin de linea CR?LF): K queda a la vista y el servidor lo aceptaria (CWE-212; previo al fix3; sonda rev/f11/cr.py) (C) | T-14 | corregido en fix4 dentro de LF/CRLF (verificado en el intento 5; la regresión solo-CR sigue en el intento 5): el fin de linea del bloque es el del oraculo; fuzz con CR, LF y CRLF mezclados | agent-kits/shared/redact.py:516,726-748 |
-| 2 | Minor | si la cache pasa de 12 MiB se descarta entera la seccion aprobados sin aviso y --check vuelve a releer los 1000 (B) | T-16 | pendiente: fix4 de T-16: tope por seccion o expulsion parcial, con aviso | skills/knowledge-services/backends/kairos.py:762-764 |
-| 3 | Minor | en Windows sin sello de cambio (FAT, exFAT, SMB) la firma del aprobado es solo tamano y mtime, sin caida a SHA-256 como el recibo (B) | T-16 | pendiente: fix4 de T-16: caida a SHA-256 de los bytes sin sello | skills/knowledge-services/backends/kairos.py:1736-1739 |
-
-Selección (`review-lens-select`, `c55cfe9..22f25ab`): C marcada · D marcada.
-Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-14 con hallazgos, T-15 limpia, T-16 limpia.
-<!-- fin del registro de revisión -->
-
-## Revisión de dos lentes — intento 6: Fase 6 (T-14, T-15, T-16) — publicación documental, fix5 y estabilidad de tests (T-14, T-15, T-16)
-
-**Veredicto del plugin**: limpio
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-14","T-15","T-16"],"hallazgos":[{"correccion":"deuda aceptada por el criterio de cierre (0 Critical/Important); destino T-27, que vuelve a tocar redact.py","estado":"deuda","evidencia":"agent-kits/shared/redact.py:503-505,721","gap":"coste lineal pero unas 35 veces el de a6183bb con nombres encadenados por CR: 1 MiB de k+CR tarda 33 s y desde 128 KiB supera los 5 s de --check en frio (sonda rev/f13/cost3.py)","grado":"Minor","id":"H1","origen":["D"],"reclasificado_desde":null,"tareas":["T-14"]}],"id":"R6:T-14,T-15,T-16","intento":6,"lentes":{"A":"sin-hallazgos","B":"sin-hallazgos","C":"sin-hallazgos","D":"hallazgos"},"registro":"revision","resultado":{"T-14":"limpia","T-15":"limpia","T-16":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"forzada por el orquestador: redaccion YAML con fines de linea mezclados (J1)"},"D":{"marcada":true,"motivo":"forzada por el orquestador: poda y recencia de la cache (J2)"},"rango":"a6183bb..ac8f807"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | coste lineal pero unas 35 veces el de a6183bb con nombres encadenados por CR: 1 MiB de k+CR tarda 33 s y desde 128 KiB supera los 5 s de --check en frio (sonda rev/f13/cost3.py) (D) | T-14 | deuda aceptada: deuda aceptada por el criterio de cierre (0 Critical/Important); destino T-27, que vuelve a tocar redact.py | agent-kits/shared/redact.py:503-505,721 |
-
-Selección (`review-lens-select`, `a6183bb..ac8f807`): C marcada · D marcada.
-Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D con hallazgos. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-14 limpia, T-15 limpia, T-16 limpia.
-<!-- fin del registro de revisión -->
-
-
-## Revisión de dos lentes — intento 1: Fase 8 (T-25, T-21, T-22, T-28, T-23) - 2 Important de T-28 en el archivado de evidencia y 7 Minor (T-25, T-21, T-22, T-28, T-23)
-
-**Veredicto del plugin**: gaps (T-28)
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-25","T-21","T-22","T-28","T-23"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:380, 395-399 (sonda rev/f8b probe2 valla_sin_cerrar)","gap":"una valla sin cerrar dentro de una Evidencia hace que el bloque llegue al final del fichero y archive tareas de fases abiertas; verificar no lo detecta","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:100-103, 395-399 (sonda rev/f8b probe2)","gap":"lo que sigue a una Evidencia y no esta en la lista de corte (Subtareas con calificador, campos Commits o Deuda, prosa de decision) se archiva sin aviso","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:384-389","gap":"la tarea solo se reinicia con H2 o H3 de fase; una Evidencia bajo otro H3 o H4 se atribuye a la tarea anterior","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"fix1","estado":"pendiente","evidencia":"skills/knowledge-services/scripts/fixtures/adaptador_prueba.py:3","gap":"el docstring de adaptador_prueba.py sigue diciendo que el plugin no incluye adaptadores y add-backend.md manda leerlo","grado":"Minor","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-22"]},{"correccion":"fix1","estado":"pendiente","evidencia":"backends/README.md:100,133-134 frente a memoria_local.py:233,243","gap":"el contrato de capturar en backends/README.md no coincide con el ejemplo memoria_local (fallos ausente, encolados con episodios) ni con lo que tolera el nucleo","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-22","T-25"]},{"correccion":"fix1","estado":"pendiente","evidencia":"episodic-sync.py:141-146,207,210","gap":"faltan en la doc config.journal, config.hitos, las claves de politica_captura y drenar_episodios; sin permitida el nucleo sale con KeyError y exit 1","grado":"Minor","id":"H6","origen":["A"],"reclasificado_desde":null,"tareas":["T-22"]},{"correccion":"fix1","estado":"pendiente","evidencia":"docs/roadmap/2026-11-26-kairos-memory/tasks.md T-21 y T-22","gap":"falta la linea TDD n/a con motivo en dos tareas de documentacion con tdd activo","grado":"Minor","id":"H7","origen":["A"],"reclasificado_desde":null,"tareas":["T-21","T-22"]},{"correccion":"fix1","estado":"pendiente","evidencia":"docs/roadmap/2026-11-26-kairos-memory/tasks.md T-25","gap":"el criterio R-ADAPT sigue sin marcar y sin la salida del git show --stat pegada","grado":"Minor","id":"H8","origen":["A"],"reclasificado_desde":null,"tareas":["T-25"]},{"correccion":"deuda aceptada por el criterio de cierre; ya documentado en add-backend.md:140; destino memoria-adaptadores","estado":"deuda","evidencia":"agent-kits/shared/doctor.py:1676-1679,2049","gap":"/doctor no ve un adaptador cargado desde --backends-dir; el criterio se prueba parcheando el cargador privado","grado":"Minor","id":"H9","origen":["A"],"reclasificado_desde":null,"tareas":["T-25"]}],"id":"R1:T-25,T-21,T-22,T-28,T-23","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-21":"limpia","T-22":"limpia","T-23":"limpia","T-25":"limpia","T-28":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"review-lens-select: permisos de CI en .github/workflows/release.yml"},"D":{"marcada":false,"motivo":"review-lens-select sin motivos de rendimiento"},"rango":"3e21e0d..9842818"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | una valla sin cerrar dentro de una Evidencia hace que el bloque llegue al final del fichero y archive tareas de fases abiertas; verificar no lo detecta (B) | T-28 | pendiente: fix1 | agent-kits/shared/ledger-archive.py:380, 395-399 (sonda rev/f8b probe2 valla_sin_cerrar) |
-| 2 | Important | lo que sigue a una Evidencia y no esta en la lista de corte (Subtareas con calificador, campos Commits o Deuda, prosa de decision) se archiva sin aviso (B) | T-28 | pendiente: fix1 | agent-kits/shared/ledger-archive.py:100-103, 395-399 (sonda rev/f8b probe2) |
-| 3 | Minor | la tarea solo se reinicia con H2 o H3 de fase; una Evidencia bajo otro H3 o H4 se atribuye a la tarea anterior (B) | T-28 | pendiente: fix1 | agent-kits/shared/ledger-archive.py:384-389 |
-| 4 | Minor | el docstring de adaptador_prueba.py sigue diciendo que el plugin no incluye adaptadores y add-backend.md manda leerlo (A) | T-22 | pendiente: fix1 | skills/knowledge-services/scripts/fixtures/adaptador_prueba.py:3 |
-| 5 | Minor | el contrato de capturar en backends/README.md no coincide con el ejemplo memoria_local (fallos ausente, encolados con episodios) ni con lo que tolera el nucleo (A) | T-22, T-25 | pendiente: fix1 | backends/README.md:100,133-134 frente a memoria_local.py:233,243 |
-| 6 | Minor | faltan en la doc config.journal, config.hitos, las claves de politica_captura y drenar_episodios; sin permitida el nucleo sale con KeyError y exit 1 (A) | T-22 | pendiente: fix1 | episodic-sync.py:141-146,207,210 |
-| 7 | Minor | falta la linea TDD n/a con motivo en dos tareas de documentacion con tdd activo (A) | T-21, T-22 | pendiente: fix1 | docs/roadmap/2026-11-26-kairos-memory/tasks.md T-21 y T-22 |
-| 8 | Minor | el criterio R-ADAPT sigue sin marcar y sin la salida del git show --stat pegada (A) | T-25 | pendiente: fix1 | docs/roadmap/2026-11-26-kairos-memory/tasks.md T-25 |
-| 9 | Minor | /doctor no ve un adaptador cargado desde --backends-dir; el criterio se prueba parcheando el cargador privado (A) | T-25 | deuda aceptada: deuda aceptada por el criterio de cierre; ya documentado en add-backend.md:140; destino memoria-adaptadores | agent-kits/shared/doctor.py:1676-1679,2049 |
-
-Selección (`review-lens-select`, `3e21e0d..9842818`): C marcada · D no marcada.
-Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 2 Important, 7 Minor. Por tarea: T-25 limpia, T-21 limpia, T-22 limpia, T-28 con hallazgos, T-23 limpia.
-<!-- fin del registro de revisión -->
-
-## Revisión de dos lentes — intento 2: Fase 8 (T-25, T-21, T-22, T-28, T-23) - fix1 verificado; 1 Important nuevo de T-28 en la frontera de la evidencia (T-25, T-21, T-22, T-28, T-23)
-
-**Veredicto del plugin**: gaps (T-28)
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-25","T-21","T-22","T-28","T-23"],"hallazgos":[{"correccion":"fix2","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:407, 451 (sonda rev/f8-2/probe_cabecera.py)","gap":"con texto tras la cabecera de la Evidencia (fecha o parentesis) solo se archiva la cabecera; el cuerpo queda bajo el puntero y verificar lo acepta","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"fix2","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:703-710","gap":"la comprobacion de contenido ajeno de verificar recalcula con la misma funcion y no detecta errores de frontera","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"deuda aceptada sin accion: commit historico; el nucleo de la lista de T-25 no se toco y sus commits siguen limpios","estado":"deuda","evidencia":"git show --stat f974183","gap":"el commit f974183 cita T-25 y toca a la vez el fixture memoria_local.py y episodic-sync.py","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-25"]}],"id":"R2:T-25,T-21,T-22,T-28,T-23","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-21":"limpia","T-22":"limpia","T-23":"limpia","T-25":"limpia","T-28":"con-hallazgos"},"seleccion":{"C":{"marcada":false,"motivo":"el fix1 no toca CI, secretos ni redaccion"},"D":{"marcada":false,"motivo":"review-lens-select sin motivos de rendimiento"},"rango":"195d048..f974183"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | con texto tras la cabecera de la Evidencia (fecha o parentesis) solo se archiva la cabecera; el cuerpo queda bajo el puntero y verificar lo acepta (B) | T-28 | pendiente: fix2 | agent-kits/shared/ledger-archive.py:407, 451 (sonda rev/f8-2/probe_cabecera.py) |
-| 2 | Minor | la comprobacion de contenido ajeno de verificar recalcula con la misma funcion y no detecta errores de frontera (B) | T-28 | pendiente: fix2 | agent-kits/shared/ledger-archive.py:703-710 |
-| 3 | Minor | el commit f974183 cita T-25 y toca a la vez el fixture memoria_local.py y episodic-sync.py (A) | T-25 | deuda aceptada: deuda aceptada sin accion: commit historico; el nucleo de la lista de T-25 no se toco y sus commits siguen limpios | git show --stat f974183 |
-
-Selección (`review-lens-select`, `195d048..f974183`): C no marcada · D no marcada.
-Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-25 limpia, T-21 limpia, T-22 limpia, T-28 con hallazgos, T-23 limpia.
-<!-- fin del registro de revisión -->
-
-## Revisión de dos lentes — intento 3: Fase 8 (T-25, T-21, T-22, T-28, T-23) - fix2 verificado; 2 Important nuevos de T-28 en la frontera; bucle agotado (T-25, T-21, T-22, T-28, T-23)
-
-**Veredicto del plugin**: gaps (T-28)
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-25","T-21","T-22","T-28","T-23"],"hallazgos":[{"correccion":"decision del usuario al agotar el bucle","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:410-411, 426, 483-484 (sonda rev/f8-3/probe3.py)","gap":"cabecera de evidencia con texto y la lista justo debajo sin linea en blanco: solo se archiva la cabecera y la lista queda huerfana; verificar lo acepta","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"decision del usuario al agotar el bucle","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:109, 410-411 (sonda rev/f8-3/probe3.py)","gap":"evidencia de una linea con texto, linea en blanco y prosa o lista ajena: el bloque se lleva lo ajeno al historico (sin perdida de bytes); reabre el hallazgo 2 del intento 1","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]}],"id":"R3:T-25,T-21,T-22,T-28,T-23","intento":3,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-21":"limpia","T-22":"limpia","T-23":"limpia","T-25":"limpia","T-28":"con-hallazgos"},"seleccion":{"C":{"marcada":false,"motivo":"el fix2 no toca CI, secretos ni redaccion"},"D":{"marcada":false,"motivo":"sin coste cuadratico medido: 0,21 s en 217 KB y 1,94 s en 493 KB"},"rango":"fce2a11..05c1ba2"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | cabecera de evidencia con texto y la lista justo debajo sin linea en blanco: solo se archiva la cabecera y la lista queda huerfana; verificar lo acepta (B) | T-28 | pendiente: decision del usuario al agotar el bucle | agent-kits/shared/ledger-archive.py:410-411, 426, 483-484 (sonda rev/f8-3/probe3.py) |
-| 2 | Important | evidencia de una linea con texto, linea en blanco y prosa o lista ajena: el bloque se lleva lo ajeno al historico (sin perdida de bytes); reabre el hallazgo 2 del intento 1 (B) | T-28 | pendiente: decision del usuario al agotar el bucle | agent-kits/shared/ledger-archive.py:109, 410-411 (sonda rev/f8-3/probe3.py) |
-
-Selección (`review-lens-select`, `fce2a11..05c1ba2`): C no marcada · D no marcada.
-Lentes: A sin hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 2 Important, 0 Minor. Por tarea: T-25 limpia, T-21 limpia, T-22 limpia, T-28 con hallazgos, T-23 limpia.
-<!-- fin del registro de revisión -->
-
-## Revisión de dos lentes — intento 4: Fase 8 (T-25, T-21, T-22, T-28, T-23) - fix3 verificado; 0 Critical ni Important; 2 Minor de T-28 a deuda — ciclo 2, abierto con OK del usuario: «ciclo nuevo aprobado por el usuario el 2026-12-11 tras agotar el intento 3» (T-25, T-21, T-22, T-28, T-23)
-
-**Veredicto del plugin**: limpio
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-25","T-21","T-22","T-28","T-23"],"hallazgos":[{"correccion":"deuda aceptada por el criterio de cierre; destino BACKLOG de mantenimiento de ledger-archive","estado":"deuda","evidencia":"agent-kits/shared/ledger-archive.py:740-741 (sonda rev/f8-4/probe_valla.py)","gap":"con una valla sin cerrar la fase se juzga sobre el tramo anterior y puede archivar evidencia de una fase con tareas abiertas posteriores (bytes y SHA conservados, con aviso)","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"deuda aceptada por el criterio de cierre; destino BACKLOG de mantenimiento de ledger-archive","estado":"deuda","evidencia":"agent-kits/shared/ledger-archive.py:105 (sonda rev/f8-4/probe4.py)","gap":"parrafos en negrita sin guion que no son evidencia tras una Evidencia sin delimitador se van al historico; 0 casos en los 73 ledgers","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]}],"id":"R4:T-25,T-21,T-22,T-28,T-23","intento":4,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-21":"limpia","T-22":"limpia","T-23":"limpia","T-25":"limpia","T-28":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"el fix3 no toca CI, secretos ni redaccion"},"D":{"marcada":false,"motivo":"medido sin regresion: 3,28 s frente a 3,48 s en 493 KB"},"rango":"7f371a1..b11f331"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | con una valla sin cerrar la fase se juzga sobre el tramo anterior y puede archivar evidencia de una fase con tareas abiertas posteriores (bytes y SHA conservados, con aviso) (B) | T-28 | deuda aceptada: deuda aceptada por el criterio de cierre; destino BACKLOG de mantenimiento de ledger-archive | agent-kits/shared/ledger-archive.py:740-741 (sonda rev/f8-4/probe_valla.py) |
-| 2 | Minor | parrafos en negrita sin guion que no son evidencia tras una Evidencia sin delimitador se van al historico; 0 casos en los 73 ledgers (B) | T-28 | deuda aceptada: deuda aceptada por el criterio de cierre; destino BACKLOG de mantenimiento de ledger-archive | agent-kits/shared/ledger-archive.py:105 (sonda rev/f8-4/probe4.py) |
-
-Selección (`review-lens-select`, `7f371a1..b11f331`): C no marcada · D no marcada.
-Lentes: A sin hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-25 limpia, T-21 limpia, T-22 limpia, T-28 limpia, T-23 limpia.
-<!-- fin del registro de revisión -->
 
 ## Revisión de dos lentes — intento 1: Fase 9 (T-24) - 1 Important de tests de la opcion de endpoint exacto y 2 Minor (T-24)
 
@@ -1910,62 +1577,3 @@ Selección (`review-lens-select`, `944b28a..8d3d60f`): C marcada · D no marcada
 Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 0 Minor. Por tarea: T-24 limpia.
 <!-- fin del registro de revisión -->
 
-## Revisión de dos lentes — intento 1: T-27 - 4 Important de redaccion (dos regresiones) y 3 Minor (T-27)
-
-**Veredicto del plugin**: gaps (T-27)
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-27"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:1507-1517,1566 (sondas rev/t27/sondas p10 y p11)","gap":"regresion: con un espacio Unicode o tabulador antes de la secuencia YAML (token: NBSP - hunter2) el valor queda en claro tras el marcador y preparar_envio lo envia","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:1526-1576 (sondas p8 y p9)","gap":"espacios Unicode tras = o : (NBSP, U+2028, U+3000, U+2003, U+202F) dejan una salida que el oraculo marca y el servidor rechazaria con 422","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:1504-1505 (sonda p14)","gap":"-Dpassword= al inicio de la cadena no se redacta (argv de structured con el secreto en claro)","grado":"Important","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:1960,2006 (sondas rev/t27c p9 y p11)","gap":"regresion: en JSON codificado tres veces el marcador queda con un espacio pegado y el oraculo lo vuelve a ver como secreto (CWE-184)","grado":"Important","id":"H4","origen":["C"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:1828-1849 frente a kairos.py:2491","gap":"la API de texto deja sin redactar hf_ con 34 minusculas iguales: el hash de texto y el de estructura no coinciden y es una trampa para un llamante futuro","grado":"Minor","id":"H5","origen":["A","C"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/redact.py escapes de nombre y _limite_token","gap":"coste lineal pero con constante unas 50 veces la del oraculo en rachas de escapes de nombre (24 s por MiB)","grado":"Minor","id":"H6","origen":["C"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix1","estado":"pendiente","evidencia":"sondas rev/t27 y rev/t27c p5","gap":"secuencias YAML seis veces mas lentas que antes del cambio (- password: a de 1 MiB en 12,6 s) y redactar_para anade un salto final que no estaba","grado":"Minor","id":"H7","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]}],"id":"R1:T-27","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-27":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"redaccion de secretos antes de enviar a un servidor externo"},"D":{"marcada":false,"motivo":"el coste lo cubren las lentes B y C con mediciones"},"rango":"53d7bf6..b0da73b"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | regresion: con un espacio Unicode o tabulador antes de la secuencia YAML (token: NBSP - hunter2) el valor queda en claro tras el marcador y preparar_envio lo envia (B) | T-27 | pendiente: fix1 | agent-kits/shared/redact.py:1507-1517,1566 (sondas rev/t27/sondas p10 y p11) |
-| 2 | Important | espacios Unicode tras = o : (NBSP, U+2028, U+3000, U+2003, U+202F) dejan una salida que el oraculo marca y el servidor rechazaria con 422 (B) | T-27 | pendiente: fix1 | agent-kits/shared/redact.py:1526-1576 (sondas p8 y p9) |
-| 3 | Important | -Dpassword= al inicio de la cadena no se redacta (argv de structured con el secreto en claro) (B) | T-27 | pendiente: fix1 | agent-kits/shared/redact.py:1504-1505 (sonda p14) |
-| 4 | Important | regresion: en JSON codificado tres veces el marcador queda con un espacio pegado y el oraculo lo vuelve a ver como secreto (CWE-184) (C) | T-27 | pendiente: fix1 | agent-kits/shared/redact.py:1960,2006 (sondas rev/t27c p9 y p11) |
-| 5 | Minor | la API de texto deja sin redactar hf_ con 34 minusculas iguales: el hash de texto y el de estructura no coinciden y es una trampa para un llamante futuro (A, C) | T-27 | pendiente: fix1 | agent-kits/shared/redact.py:1828-1849 frente a kairos.py:2491 |
-| 6 | Minor | coste lineal pero con constante unas 50 veces la del oraculo en rachas de escapes de nombre (24 s por MiB) (C) | T-27 | pendiente: fix1 | agent-kits/shared/redact.py escapes de nombre y _limite_token |
-| 7 | Minor | secuencias YAML seis veces mas lentas que antes del cambio (- password: a de 1 MiB en 12,6 s) y redactar_para anade un salto final que no estaba (B) | T-27 | pendiente: fix1 | sondas rev/t27 y rev/t27c p5 |
-
-Selección (`review-lens-select`, `53d7bf6..b0da73b`): C marcada · D no marcada.
-Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 4 Important, 3 Minor. Por tarea: T-27 con hallazgos.
-<!-- fin del registro de revisión -->
-
-## Revisión de dos lentes — intento 2: T-27 - fix1 verificado 6 de 7; clase del contexto escapado abierta y 2 Minor (T-27)
-
-**Veredicto del plugin**: gaps (T-27)
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-27"],"hallazgos":[{"correccion":"fix2: una sola regla de fin de valor en contexto escapado","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:2006-2007 (sondas rev/t27-2 p4_fn, p5_h4clase y p7_env2)","gap":"clase del hallazgo 4 abierta: con comillas escapadas en un contenido que no es JSON completo el marcador sale con un espacio pegado y el servidor respondera 422 (CWE-184)","grado":"Important","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix2","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:490-493 (sondas p11_red, p12_flag y p10_dif)","gap":"regresion del fix1: --opcion con espacio ASCII y luego espacio Unicode hasta fin de linea ya no se redacta; con comilla falla con comilla_sin_cerrar","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix2","estado":"pendiente","evidencia":"agent-kits/shared/test_redact_para.py tests h6 y h7","gap":"los topes de CPU de los tests de coste (5 y 6 s) quedan a menos de un segundo de lo medido en Windows y pueden fallar de forma intermitente en CI","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]}],"id":"R2:T-27","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-27":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"redaccion de secretos antes de enviar a un servidor externo"},"D":{"marcada":false,"motivo":"el coste lo miden las lentes B y C"},"rango":"c6d6c10..52a39d7"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | clase del hallazgo 4 abierta: con comillas escapadas en un contenido que no es JSON completo el marcador sale con un espacio pegado y el servidor respondera 422 (CWE-184) (C) | T-27 | pendiente: fix2: una sola regla de fin de valor en contexto escapado | agent-kits/shared/redact.py:2006-2007 (sondas rev/t27-2 p4_fn, p5_h4clase y p7_env2) |
-| 2 | Minor | regresion del fix1: --opcion con espacio ASCII y luego espacio Unicode hasta fin de linea ya no se redacta; con comilla falla con comilla_sin_cerrar (B) | T-27 | pendiente: fix2 | agent-kits/shared/redact.py:490-493 (sondas p11_red, p12_flag y p10_dif) |
-| 3 | Minor | los topes de CPU de los tests de coste (5 y 6 s) quedan a menos de un segundo de lo medido en Windows y pueden fallar de forma intermitente en CI (B) | T-27 | pendiente: fix2 | agent-kits/shared/test_redact_para.py tests h6 y h7 |
-
-Selección (`review-lens-select`, `c6d6c10..52a39d7`): C marcada · D no marcada.
-Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-27 con hallazgos.
-<!-- fin del registro de revisión -->
-
-## Revisión de dos lentes — intento 3: T-27 - fix2 verificado; 0 Critical ni Important; 1 Minor a deuda y 1 corregido (T-27)
-
-**Veredicto del plugin**: limpio
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-27"],"hallazgos":[{"correccion":"deuda aceptada por el criterio de cierre; destino T-29 (siguiente actualizacion del oraculo)","estado":"deuda","evidencia":"agent-kits/shared/redact.py:1533 (sonda rev/t27-3 p4_fs)","gap":"regresion frente a 53d desde el fix1: un elemento de secuencia YAML cuyo valor es solo un espacio Unicode o de control no se redacta y el servidor rechazaria el cuerpo con 422; no sale ningun secreto","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"corregido por el orquestador: margen de un tick igual que la otra medida de coste; 6 de 6 en serie","estado":"corregido","evidencia":"agent-kits/shared/test_redact_para.py _comprobar_coste_t27","gap":"test de coste intermitente en Windows: la referencia de 128 KiB dura pocos ticks de process_time y el cociente oscila","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]}],"id":"R3:T-27","intento":3,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-27":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"redaccion de secretos antes de enviar a un servidor externo"},"D":{"marcada":false,"motivo":"el coste lo miden las lentes B y C"},"rango":"a8ec93d..962c98f"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | regresion frente a 53d desde el fix1: un elemento de secuencia YAML cuyo valor es solo un espacio Unicode o de control no se redacta y el servidor rechazaria el cuerpo con 422; no sale ningun secreto (B) | T-27 | deuda aceptada: deuda aceptada por el criterio de cierre; destino T-29 (siguiente actualizacion del oraculo) | agent-kits/shared/redact.py:1533 (sonda rev/t27-3 p4_fs) |
-| 2 | Minor | test de coste intermitente en Windows: la referencia de 128 KiB dura pocos ticks de process_time y el cociente oscila (B) | T-27 | corregido: corregido por el orquestador: margen de un tick igual que la otra medida de coste; 6 de 6 en serie | agent-kits/shared/test_redact_para.py _comprobar_coste_t27 |
-
-Selección (`review-lens-select`, `a8ec93d..962c98f`): C marcada · D no marcada.
-Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-27 limpia.
-<!-- fin del registro de revisión -->

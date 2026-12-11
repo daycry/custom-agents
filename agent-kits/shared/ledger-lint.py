@@ -630,43 +630,35 @@ def gap_pendiente(fila):
     return bool(GAP_PENDIENTE_RE.match(correccion))
 
 
-def filas_pendientes_de_tarea(secciones, tarea):
-    """(intento, [filas]) — evidencia para DECIDIR sobre `tarea` (evento `aprobado`; gaps
-    pendientes del brief de `task-brief.py`; jira-review-comments T-03-fix3, gap #20).
+def filas_pendientes_de_tarea(secciones, tarea, *, efectivas=None):
+    """Devuelve el mayor intento que menciona la tarea y sus pendientes en orden del ledger.
 
-    Dos usos, dos reglas (arbitraje fix3, sustituye a (2) del fix2 para DECIDIR — PUBLICAR un
-    comentario de un intento concreto sigue siendo `seleccionar_seccion()`/`seccion_revision()`,
-    cabecera-primero, sin cambios):
-      - **Publicar un intento** (`revision`/`gaps`): UNA sección por intento, la dueña de la fase
-        (`seleccionar_seccion`).
-      - **Decidir sobre una tarea** (esta función): UNIÓN de TODAS las filas de TODAS las secciones
-        de revisión que MENCIONAN `tarea` EFECTIVAMENTE (`_menciones_efectivas()`: `menciones()` —
-        cabecera o columna `Tarea` — con herencia solo para cierres anónimos, igual que
-        `ultimo_intento_para`), en
-        CUALQUIER intento y CUALQUIER fase — no solo la sección "dueña". Antes `evidencia_aprobado`
-        miraba UNA sola sección por intento (cabecera-primero, vía `seccion_revision`): con la
-        sección propia de la fase limpia («Fase 2 (T-04, T-05) — sin gaps») y un Critical cruzado
-        `T-04/T-07` descubierto en la revisión de OTRA fase del MISMO intento, la regla
-        cabecera-primero elegía la limpia y `aprobado T-04` concedía Done sin ver el Critical.
-
-    Devuelve `(intento_reportado, filas)`: `intento_reportado` es el intento MÁS ALTO entre las
-    secciones que MENCIONAN `tarea`; `filas` son SOLO las PENDIENTES (`gap_pendiente()`) de esas
-    secciones, cada una anotada con `seccion` (su cabecera) e `intento` de origen, para que el
-    llamador cite fichero+sección al rechazar. `(None, [])` si NINGUNA sección menciona `tarea` —
-    sin evidencia, no se adivina."""
-    if not secciones:
-        return None, []
-    efectivas = _menciones_efectivas(secciones)
+    Un veredicto explícito `limpio` de una sección posterior y de número de intento mayor
+    supera los pendientes de la tarea que cubre. Las filas cruzadas del mismo intento y las
+    de secciones escritas después conservan su vigencia. Lee el JSON de un registro válido
+    y, en las revisiones manuales, conserva la lectura de la tabla. Cada fila lleva su
+    sección e intento de origen para que el llamador pueda citarla."""
+    if efectivas is None:
+        efectivas = _menciones_efectivas(secciones)
     citantes = [s for s, eff in zip(secciones, efectivas) if tarea in eff]
-    if not citantes:
-        return None, []
-    intento = max(s["intento"] for s in citantes)
-    pendientes = []
-    for s in citantes:
-        for f in s["filas"]:
-            if tarea in tareas_de_fila(f) and gap_pendiente(f):
-                pendientes.append(dict(f, seccion=s["cabecera"], intento=s["intento"]))
-    return intento, pendientes
+    intento = max((s["intento"] for s in citantes), default=None)
+    limpio_posterior = -1
+    grupos = []
+    for s in reversed(citantes):
+        numero = s["intento"]
+        if numero < limpio_posterior:
+            continue
+        registro = s.get("registro")
+        if registro is None:
+            filas = [f for f in s["filas"] if tarea in tareas_de_fila(f) and gap_pendiente(f)]
+        else:
+            filas = [_fila_de_hallazgo(h) for h in registro["hallazgos"]
+                     if tarea in h["tareas"] and h["estado"] == "pendiente"]
+        grupos.append([dict(f, seccion=s["cabecera"], intento=numero) for f in filas])
+        if (s.get("veredicto") == "limpio" and (registro is None or tarea in registro["alcance"])
+                and _problema_de_seccion(s, tarea) is None):
+            limpio_posterior = numero
+    return intento, [fila for grupo in reversed(grupos) for fila in grupo]
 
 
 # T-44 (plugin-audit-2): veredicto final de las tareas cuyas secciones de revision se archivaron
@@ -1037,28 +1029,21 @@ def decision_revision(secciones, tarea, archivados=None):
     """LECTOR UNICO de la decision de revision de `tarea` (writer, lint, brief y Jira): dict con
     `resultado` (`limpia`, `con-hallazgos`, `indeterminada` o None sin evidencia), `intento`,
     `fuente` (`registro`, `prosa` o `archivo`), `pendientes` (filas sin corregir de cualquier grado,
-    con `seccion` e `intento`) y `motivos`. Parte del ULTIMO registro valido que cubre la tarea (lo
-    anterior queda superado; lo posterior se suma: un Critical cruzado de otra fase sigue contando)."""
+    con `seccion` e `intento`) y `motivos`. Lee los pendientes con `filas_pendientes_de_tarea`
+    y comprueba la integridad de la traza a partir del último registro válido de la tarea."""
     efectivas = _menciones_efectivas(secciones)
+    intento, pendientes = filas_pendientes_de_tarea(secciones, tarea, efectivas=efectivas)
     base = None
     for i, s in enumerate(secciones):
         if s.get("registro") is not None and tarea in s["registro"]["alcance"]:
             base = i
-    intentos, pendientes, problemas, completa = [], [], [], -1
+    problemas, completa = [], -1
     for i in range(base or 0, len(secciones)):
         s = secciones[i]
         cita = tarea in efectivas[i]
         if not cita and (efectivas[i] or tarea not in s["alcance_implicito"]):
             continue
         registro = s.get("registro")
-        if cita:
-            intentos.append(s["intento"])
-            if registro is not None:
-                filas = [_fila_de_hallazgo(h) for h in registro["hallazgos"]
-                         if tarea in h["tareas"] and h["estado"] == "pendiente"]
-            else:
-                filas = [f for f in s["filas"] if tarea in tareas_de_fila(f) and gap_pendiente(f)]
-            pendientes.extend(dict(f, seccion=s["cabecera"], intento=s["intento"]) for f in filas)
         problema = _problema_de_seccion(s, tarea)
         if problema:
             problemas.append((i, problema))
@@ -1067,8 +1052,8 @@ def decision_revision(secciones, tarea, archivados=None):
     abiertos = [p for p in problemas if p[0] > completa]
     archivo = (archivados or {}).get(tarea)
     aprobado = archivo if archivo and archivo.get("veredicto") == "aprobado" else None
-    out = {"tarea": tarea, "resultado": None, "intento": max(intentos) if intentos else None,
-           "fuente": "registro" if base is not None else ("prosa" if intentos else None),
+    out = {"tarea": tarea, "resultado": None, "intento": intento,
+           "fuente": "registro" if base is not None else ("prosa" if intento is not None else None),
            "pendientes": pendientes,
            "motivos": list(dict.fromkeys(f"intento {secciones[i]['intento']}: {motivo}"
                                          for i, motivo in abiertos))}
@@ -1080,7 +1065,7 @@ def decision_revision(secciones, tarea, archivados=None):
             out.update(resultado="limpia", fuente="archivo", intento=aprobado["intento"], motivos=[])
         else:
             out["resultado"] = "indeterminada"
-    elif intentos:
+    elif intento is not None:
         out["resultado"] = "limpia"
     elif aprobado:
         out.update(resultado="limpia", fuente="archivo", intento=aprobado["intento"])
@@ -1664,7 +1649,7 @@ def parse_ledger(text):
                     # Una línea en negrita a columna 0 (`**Algo**` o `**Algo**:`) sigue sin contar
                     # como criterio (no matchea `check_re`, que exige `[ ]`/`[x]`) — CONTINÚA el
                     # bloque, no lo cierra; lo que sí sigue bloqueando `completado` es un `- [ ]`
-                    # REAL bajo esa negrita (ver `tests/test_ledger_lint.py`, casos `con_checklist`
+                    # REAL bajo esa negrita (ver `tests/test_ledger_lint_cli.py`, casos `con_checklist`
                     # y `con_checklist_pendiente_real`).
                     in_criterios = False
     close_task()

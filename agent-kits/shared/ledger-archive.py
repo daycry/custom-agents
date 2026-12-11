@@ -332,14 +332,16 @@ def archivar_fases_cerradas(texto, cerradas, omitidas):
     """(texto sin las secciones, [archivadas con `veredictos`], informe). Se archiva una sección
     cuando TODAS sus menciones efectivas son tareas de fases cerradas cuyas secciones citantes se
     archivan enteras (una tarea citada aún por una sección que se queda conserva toda su historia
-    viva); sin filas pendientes ni revisión abierta. Cada tarea archivada deja su veredicto final
-    (el de su última revisión + su último intento) en la línea de su sección más reciente."""
+    viva). `fases_cerradas` ya comprueba los pendientes vigentes de cada tarea. Una fila manual
+    pendiente sin tarea atribuible o una revisión abierta impiden mover la sección. Cada tarea
+    archivada deja su veredicto final en la línea de su sección más reciente."""
     estados = {t["id"]: t["estado"] for f in cerradas for t in f["tareas"]}
     secs = bloques_revision(texto)
     efectivas = LL._menciones_efectivas(secs)
     cand = {i for i, (s, e) in enumerate(zip(secs, efectivas))
             if e and e <= set(estados) and not s.get("abierta")
-            and not any(LL.gap_pendiente(f) for f in s["filas"])}
+            and not (s.get("registro") is None
+                     and any(not LL.tareas_de_fila(f) and LL.gap_pendiente(f) for f in s["filas"]))}
     while True:                                   # punto fijo: quitar una sección puede soltar tareas
         citantes = {t: {i for i, e in enumerate(efectivas) if t in e} for t in estados}
         tareas = {t for t, c in citantes.items() if c and c <= cand}
