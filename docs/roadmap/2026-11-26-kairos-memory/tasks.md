@@ -1448,6 +1448,10 @@ RED: `tests/test_kairos_it_harness.py -k recibos_diferidos or recibo_no_aparece 
 - Se actualizó la URL local del [guion](testing/ca-20-guion.md) y de la ayuda para evitar el coste de intentar `::1` en Windows. El [informe](testing/kairos-it-real.md) incorpora lectura y publicación reales (OK 5 cada una, Kairos `06dca6e`) y el fallo por recibo diferido. La fase episódica real queda pendiente de repetir.
 - `usage-meter close --runtime codex` registró 0,06 h IA y 8 min de reloj, con cobertura completa.
 
+RED: `tests/test_kairos_it_harness.py -k debug_episodico` falló con 3 failed, 36 deselected in 10.01s (exit 1): tres AssertionError por falta de trazas stderr en envío y consultas, incluido HTTP 503 y fallo de transporte · 2026-12-11.
+
+**Evidencia (GREEN · 2026-12-11)**: `KAIROS_IT_DEBUG=1` instrumenta el resultado del subproceso, las consultas del arnés y el envío de la lápida, con ambas claves excluidas de la salida. `pytest` del arnés → `39 passed in 140.65s` · `lint_plugin.py` → `0 errores · 16 avisos` previos · `scope-check.py --base 1436aaa` → `fuera de alcance (0)` · `usage-meter` Codex → `0,10 h IA · 7m de reloj`, cobertura completa.
+
 ### T-30 — Un veredicto limpio posterior supera los gaps pendientes de intentos anteriores
 
 - **Descripción**: `ledger-write.py record` deja cada gap con su estado del momento (`pendiente: fix1`) y no admite reescribir un registro con veredicto («abre el intento siguiente»). Pero `ledger-lint.filas_pendientes_de_tarea` une las filas de TODOS los intentos, así que un gap ya corregido y verificado por un intento posterior con veredicto `limpio` sigue contando como pendiente: bloquea `ledger-archive.py --fases-cerradas` (el ledger de esta iniciativa está a 256 KB del tope de 262), el evento `aprobado` de `jira-flow` y los gaps del brief de `task-brief.py`. Regla: una fila pendiente de un intento N de la tarea X deja de contar si hay una sección posterior (intento > N) que menciona X con veredicto del plugin `limpio`; un pendiente sin ese cierre posterior, o con un intento posterior en `gaps`, sigue contando.

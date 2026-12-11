@@ -209,10 +209,50 @@ def check_publication(root, taxonomy, slug):
     return 4 + worker
 
 
+def debug_event(operation, client, event, *, response=None, **outcome):
+    if os.environ.get("KAIROS_IT_DEBUG") != "1":
+        return
+
+    keys = [os.environ.get(name, "").strip() for name in REQUIRED_ENV[2:]]
+
+    def safe_text(value):
+        for key in sorted(keys, key=len, reverse=True):
+            if key:
+                value = value.replace(key, "[REDACTADO]")
+        return value
+
+    endpoint = None
+    if client._url:
+        parts = urlsplit(client._url)
+        host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+        port = parts.port if parts.port is not None else (443 if parts.scheme == "https" else 80)
+        endpoint = safe_text(f"{parts.scheme}://{host}:{port}{parts.path or '/'}")
+    fields = ("event_id", "project_id")
+    trace = {"operation": operation, "endpoint": endpoint, **outcome,
+             **{field: safe_text(event[field]) for field in fields}}
+    if response is not None:
+        if "http_status" in response:
+            trace["http_status"] = response["http_status"]
+        if "error" in response:
+            trace["client_error"] = response["error"]
+        row = response.get("result", {}).get("structuredContent")
+        if isinstance(row, dict):
+            summary = {"keys": sorted(safe_text(key) for key in row)}
+            if type(row.get("found")) is bool:
+                summary["found"] = row["found"]
+            receipt = row.get("receipt")
+            if isinstance(receipt, dict):
+                summary["receipt"] = {field: safe_text(receipt[field]) for field in fields
+                                      if isinstance(receipt.get(field), str)}
+            trace["body"] = summary
+    print(f"kairos-it[debug] {json.dumps(trace)}", file=sys.stderr, flush=True)
+
+
 def read_event_status(client, event, *, deadline=None):
     args = {campo: event[campo] for campo in ("project_id", "event_id")}
     while True:
         response = client.call_tool("event_status", args)
+        debug_event("event_status", client, args, response=response)
         row = response.get("result", {}).get("structuredContent")
         if not isinstance(row, dict):
             raise CheckFailed("estado episódico", "no se pudo consultar el evento de prueba")
@@ -252,7 +292,8 @@ def cleanup_event(client, event, worker):
                  "version": event["version"] + 1, "event_type": "delete",
                  "payload": {"title": "Limpieza de integración", "validation_status": "observed"}}
     # Si el envío pierde la respuesta, el recibo de la lápida confirma la limpieza.
-    client.call_tool("remember", {"event": tombstone}, write=True)
+    response = client.call_tool("remember", {"event": tombstone}, write=True)
+    debug_event("remember", client, tombstone, response=response)
     check_event_status(client, tombstone, worker, monotonic() + EVENT_STATUS_TIMEOUT)
 
 
@@ -281,7 +322,13 @@ def check_episodes(root, taxonomy, slug):
     worker = os.environ.get("KAIROS_IT_WORKER") == "1"
     deadline = None
     try:
-        run_sync(root, "episodic-sync.py", "captura episódica")
+        try:
+            run_sync(root, "episodic-sync.py", "captura episódica")
+        except (CheckFailed, OSError, subprocess.TimeoutExpired) as error:
+            debug_event("episodic-sync", client, event, client_error=type(error).__name__)
+            raise
+        # El subproceso solo expone aquí el resultado de su ejecución.
+        debug_event("episodic-sync", client, event, exit_code=0)
         deadline = monotonic() + EVENT_STATUS_TIMEOUT
         check_event_status(client, event, worker, deadline)
     finally:
