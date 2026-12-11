@@ -52,10 +52,10 @@ def _sha256_lf(ruta):
 
 def test_oraculo_vendorizado_entero_con_commit_y_sha256():
     assert SERVIDOR["origen"] == "repo knowledge-graphs, `server/memory_platform/privacy.py`"
-    assert SERVIDOR["commit"] == "2a74c233e46ff78d8d925df783a0e03a2a75452e"
-    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "380fde5"
-    assert SERVIDOR["sha256_bytes_origen"] == "353f633b239f72ee1b9b3d12b13a3b312042e1342a92fe881731491155052a88"
-    assert SERVIDOR["sha256"] == "d4621a29036acc064b63e43054bf17a93321a092e8444f78c5223e9d1c36f7f2"
+    assert SERVIDOR["commit"] == "a24d937d725e312c0f66ae69bec78cdbe424d4d1"
+    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "a24d937"
+    assert SERVIDOR["sha256_bytes_origen"] == "cd7bd0b2a1ab1159038c6c13eab806557c1eeb96da0a4aa838ac886495d50367"
+    assert SERVIDOR["sha256"] == "258edf55f948f41dfd5efc2600b98b42d26260cc7b91efd265dfec4dcc427897"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", SERVIDOR["fecha"])
     assert _sha256_lf(_COPIA_ORACULO) == SERVIDOR["sha256"]
     assert {"has_sensitive", "_assignments", "_assignment_names", "_jwt_spans", "_sanitize_text"} <= set(vars(ORACULO))
@@ -72,8 +72,8 @@ def test_t27_copias_del_cliente_y_del_contrato_con_sha256():
     copias = SERVIDOR["copias_adicionales"]
     assert set(copias) == {"privacy-client-copy.mjs", _CONTRATO.name}
     for nombre, sha256 in {
-        "privacy-client-copy.mjs": "9ce9fa6dcd880ca4296690d806c0c3d1c3c566fa54b9c22965761c0d3d95fadf",
-        _CONTRATO.name: "98f69cd24b8471b9a9c02ffecbf1cf30b5243538f53c26c5189e6e7d0d60544a",
+        "privacy-client-copy.mjs": "e5ee6d78240d7641a285d6aa6d2dc6c1dd45e08c01ebc08aabdd1840a1c827ba",
+        _CONTRATO.name: "459f787eced6a40e8e931740b2e2d0b0f0282a36b0033a016e08cccd34c9b825",
     }.items():
         assert _sha256_lf(FIXTURES / nombre) == copias[nombre]["sha256"] == sha256
         assert copias[nombre]["sha256_bytes_origen"] == sha256
@@ -111,6 +111,45 @@ def test_t27_superconjunto_del_contrato_v2(caso_id):
     assert all(fragmento not in salida for fragmento in caso["must_remove"]), salida
     assert all(fragmento in salida for fragmento in caso["must_keep"]), salida
     assert not oraculo_detecta(salida) and redact.redactar_para(salida, MARCA) == salida, salida
+
+
+@pytest.mark.parametrize("caso_id", [
+    "flag-java-property-simple-password",
+    "flag-java-property-simple-after-java",
+    "flag-java-property-simple-after-space",
+    "flag-java-property-simple-camel",
+    "flag-java-property-simple-argv",
+    "public-flag-java-property-simple",
+    "public-flag-short-without-property",
+    "curl-argv-wrapper-option",
+    "curl-argv-wrapper-option-spaced",
+    "curl-argv-wrapper-option-value",
+    "curl-argv-env-assignment",
+    "curl-argv-wrapper-option-in-object",
+    "curl-argv-wrapper-option-beside-marker",
+    "curl-argv-wrapper-option-single-quotes",
+    "curl-argv-wrapper-option-in-text",
+    "curl-argv-env-path-single-quotes",
+    "curl-argv-wrapper-without-password",
+    "curl-argv-wrapper-without-curl",
+    "curl-argv-wrapper-without-credential",
+    "curl-argv-not-wrapped",
+    "curl-argv-wrapper-placeholder",
+])
+def test_t29_superconjunto_del_contrato_v2(caso_id):
+    caso = _CASOS_CONTRATO[caso_id]
+    salida = redact.redactar_para(caso["input"], MARCA)
+    assert not oraculo_detecta(salida), repr(salida)
+    assert all(fragmento not in salida for fragmento in caso["must_remove"]), repr(salida)
+
+
+def test_t29_argv_de_curl_en_json_decodificado():
+    caso = _CASOS_CONTRATO["curl-argv-wrapper-option-in-object"]
+    entrada = json.loads(caso["input"])
+    salida = redact.redactar_estructura_para(entrada, MARCA)
+    texto = json.dumps(salida, ensure_ascii=False)
+    assert not oraculo_detecta(texto), texto
+    assert all(fragmento not in texto for fragmento in caso["must_remove"]), texto
 
 
 @pytest.mark.parametrize("separador", _CONTRATO_PRIVACIDAD["token_boundaries"]["separators"])
@@ -1389,6 +1428,21 @@ def test_t27_fix1_h1_sangria_de_secuencia_yaml(espacio):
         assert MARCA in salida and "hunter2" not in salida, repr(salida)
         assert json.loads(cuerpo)["narrative"] == salida
         assert not oraculo_detecta(salida) and redact.redactar_para(salida, MARCA) == salida
+
+
+@pytest.mark.parametrize("item,resto", [
+    pytest.param("- \x1c", "", id="U+001C"),
+    pytest.param("\x0c- \x1d", "", id="U+001D"),
+    pytest.param("- \x1f", "", id="U+001F"),
+    pytest.param("\x0c- \x85", "", id="U+0085"),
+    pytest.param("\x0c- \u2028", "", id="U+2028"),
+    pytest.param("\x0c- \x1c", "\nnext: 1", id="U+001C-con-campo-siguiente"),
+])
+def test_t29_elemento_yaml_con_un_solo_espacio(item, resto):
+    entrada = f"password:\n{item}{resto}"
+    salida = redact.redactar_para(entrada, MARCA)
+    assert not oraculo_detecta(salida), repr(salida)
+    assert MARCA in salida and salida.endswith(resto), repr(salida)
 
 
 @pytest.mark.parametrize("espacio", _ESPACIOS_FIX1, ids=lambda c: f"U+{ord(c):04X}")

@@ -1526,7 +1526,7 @@ RED: `node --test --test-name-pattern="T-31:" tests/installer.test.mjs` con Node
 
 - **Descripción**: la sesión kairos corregirá en servidor y cliente, con casos nuevos en `redaction-cases.json`, dos huecos de su oráculo que vio la revisión de T-27: `-D<nombre>=valor` sin punto en cualquier posición y el argv de `curl` en forma JSON (`["sudo","-E","curl","-u","a:S"]`). Cuando pase el commit de cierre, se vuelve a vendorizar el oráculo desde ese commit y se comprueba que la redacción local sigue siendo superconjunto.
 - **Changelog**: La redacción local sigue al día con el comprobador de privacidad de Kairos tras su fase 10.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 1,2h · real —
 - **Tiempo IA (ejec.)**: est. 0,4h · real —
 - **Supervisión**: est. 0,1h (≈25 % IA) · real —
@@ -1550,6 +1550,9 @@ RED: `node --test --test-name-pattern="T-31:" tests/installer.test.mjs` con Node
 - [ ] GREEN y fuzz
 
 **Notas**: la abrió el orquestador el 2026-12-11 al cerrar T-27. No bloquea la publicación de la iniciativa si el commit de Kairos tarda: queda declarada como mantenimiento pendiente.
+
+
+RED: `python -m pytest -q agent-kits/shared/test_redact_para.py -k t29` falló con 15 AssertionError (8 argv de curl en texto, 1 en JSON decodificado y 6 secuencias YAML), 13 aprobadas, exit 1 · 2026-12-11.
 
 ## Historial archivado
 
