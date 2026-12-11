@@ -1,6 +1,27 @@
 # CA-20 — Evidencia de integración
 
-## Estado al 2026-12-11
+## Resultado final (2026-12-11): `--fase todo` en verde contra Kairos real
+
+La sesión Kairos ejecutó `python tests/integration/kairos-it.py --fase todo` con el plugin en el commit `223c85f` contra la pila aislada `kairos-ca20` (Kairos `06dca6e`, `main`; embeddings simulados; worker en marcha con `KAIROS_IT_WORKER=1`; `capture_mode: summary`; `KAIROS_IT_URL=http://127.0.0.1:18742`). Nonce `fdebee28fa96407d89230b534b11499e`. Última línea:
+
+`kairos-it: OK 14 comprobaciones`
+
+Lectura, publicación idempotente con conciliación y lápida documental, captura episódica con recibo y trabajos completos, y la lápida episódica, verificadas en real. La pila se bajó después y las claves de prueba se borraron.
+
+Causa de los fallos episódicos anteriores, encontrada con `KAIROS_IT_DEBUG=1`: la captura siempre funcionó (recibo `accepted` y trabajos completos); lo que fallaba era la lápida de limpieza del arnés, que no llevaba `content`, obligatorio en todo evento del contrato (también en `delete`). El servidor la rechazaba con `tool_error` y el arnés esperaba un recibo que no podía llegar. Corregido en `223c85f`: la lápida lleva `content` y un rechazo de la herramienta falla al momento.
+
+### Pendiente manual del guion (lado del consumidor)
+
+| Prueba | Estado |
+| --- | --- |
+| Instalar desde cada cliente (Claude Code, Codex, OpenCode) contra la pila real | pendiente; solo verificado con el instalador en local |
+| Denegación cruzada con una segunda clave sobre otro proyecto (`ca20-b`) | pendiente en real; verificado con el servidor falso |
+| Respuesta perdida (reintento idempotente tras corte) | pendiente en real; verificado con el servidor falso |
+| Captura desactivada por el admin | pendiente en real; verificado con el servidor falso |
+
+La sesión Kairos puede volver a levantar la pila para estas pruebas cuando se pidan.
+
+## Historial: estado intermedio del 2026-12-11
 
 La sesión Kairos ejecutó las fases por separado en la pila aislada `kairos-ca20` con Kairos `06dca6e`. La versión declarada del plugin era `4.0.0`.
 

@@ -1415,7 +1415,7 @@ RED: `test_kairos_episodios.py -k fecha_episodica` → `9 failed, 9 passed` (exi
 **Subtareas**
 - [x] Ampliar el arnés a `--fase todo`
 - [x] Guion CA-20
-- [ ] Recoger la evidencia de la ejecución real
+- [x] Recoger la evidencia de la ejecución real — `--fase todo` → `kairos-it: OK 14 comprobaciones` contra Kairos `06dca6e` con worker (plugin `223c85f`, nonce `fdebee28…`, 2026-12-11); detalle y pendiente manual en `testing/kairos-it-real.md`
 
 **Notas**: no bloquea el cierre técnico si la pila no está disponible: la tarea queda `en-revision` con el motivo y la iniciativa puede publicarse con CA-20 pendiente y declarado (recomendación de la evaluación).
 
