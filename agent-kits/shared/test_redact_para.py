@@ -1046,7 +1046,7 @@ def test_mp_claves_por_forma_y_longitud_sin_depender_de_un_digito():
 
 
 @pytest.mark.parametrize("texto", ["mp_utils", "import mp_config_loader", "hf_hub_download(repo)",
-                                   "npm_install_dependencies", "npm_config_cache", "hf_" + "a" * 34])
+                                   "npm_install_dependencies", "npm_config_cache"])
 def test_mp_hf_npm_identificadores_no_se_tapan(texto):
     assert redact.redactar_para(texto, MARCA) == texto
 
@@ -1374,3 +1374,83 @@ def test_oraculo_deriva_compara_el_sha256_vendorizado(tmp_path):
 def test_oraculo_deriva_ruta_sin_el_fichero(tmp_path):
     r = _deriva(KAIROS_REPO_DIR=str(tmp_path))
     assert r.returncode == 2 and r.stdout.startswith("privacy-oracle-drift: ERROR"), r.stdout + r.stderr
+
+
+_ESPACIOS_FIX1 = ("\xa0", "\u2028", "\u3000", "\u2003", "\u202f", "\x85", "\x0b", "\x0c", "\t")
+
+
+@pytest.mark.parametrize("espacio", _ESPACIOS_FIX1, ids=lambda c: f"U+{ord(c):04X}")
+def test_t27_fix1_h1_sangria_de_secuencia_yaml(espacio):
+    entradas = (f"token:{espacio}- hunter2", f"token:\n{espacio}- hunter2",
+                f"token:\r\n{espacio}  - hunter2\r\n", f"token:\n\t{espacio}- hunter2")
+    for entrada in entradas:
+        salida = redact.redactar_para(entrada, MARCA)
+        cuerpo, _ = redact.preparar_envio({"narrative": entrada}, MARCA)
+        assert MARCA in salida and "hunter2" not in salida, repr(salida)
+        assert json.loads(cuerpo)["narrative"] == salida
+        assert not oraculo_detecta(salida) and redact.redactar_para(salida, MARCA) == salida
+
+
+@pytest.mark.parametrize("espacio", _ESPACIOS_FIX1, ids=lambda c: f"U+{ord(c):04X}")
+def test_t27_fix1_h2_espacio_tras_separador(espacio):
+    entradas = (f"password={espacio}hunter2", f"password:{espacio}hunter2",
+                f"token={espacio}x", f"password ={espacio}hunter2 fin")
+    for entrada, secreto in zip(entradas, ("hunter2", "hunter2", "x", "hunter2")):
+        salida = redact.redactar_para(entrada, MARCA)
+        assert MARCA in salida and secreto not in salida, repr(salida)
+        assert not oraculo_detecta(salida) and redact.redactar_para(salida, MARCA) == salida
+
+
+def test_t27_fix1_h3_propiedad_java_al_inicio_y_en_argv():
+    argumento = "-Dpassword=hunter2x"
+    entrada = {"structured": {"argv": ["java", argumento, "-jar", "a.jar"]}}
+    esperado = "-Dpassword=" + MARCA
+    salida = redact.redactar_para(argumento, MARCA)
+    cuerpo, _ = redact.preparar_envio(entrada, MARCA)
+    assert (salida, json.loads(cuerpo)["structured"]["argv"][1]) == (esperado, esperado)
+
+
+def test_t27_fix1_h4_triple_json_con_marcador_exacto():
+    entrada = json.dumps(json.dumps(json.dumps({"token": "1"})))
+    assert oraculo_detecta(entrada)
+    salida = redact.redactar_para(entrada, MARCA)
+    estructura = redact.redactar_estructura_para({"nota": entrada}, MARCA)
+    assert json.loads(json.loads(json.loads(salida))) == {"token": MARCA}
+    assert estructura["nota"] == salida and not oraculo_detecta(estructura)
+    assert redact.redactar_para(salida, MARCA) == salida
+
+
+def test_t27_fix1_h5_hf_repetido_con_un_mismo_hash():
+    entrada = "hf_" + "a" * 34
+    salida = redact.redactar_para(entrada, MARCA)
+    cuerpo, sha = redact.preparar_envio({"nota": entrada}, MARCA)
+    assert salida == MARCA
+    assert (cuerpo, sha) == redact.preparar_envio({"nota": salida}, MARCA)
+    assert sha == hashlib.sha256(cuerpo).hexdigest()
+
+
+@pytest.mark.serie
+def test_t27_fix1_h6_coste_de_racha_de_escapes():
+    entrada = (r"\u0070" * (1_048_576 // 6 + 1))[:1_048_576]
+    inicio = time.process_time()
+    salida = redact.redactar_para(entrada, MARCA)
+    segundos = time.process_time() - inicio
+    assert salida == entrada
+    assert segundos <= 5, f"1 MiB de escapes en {segundos:.2f} s de CPU (límite: 5 s)"
+
+
+@pytest.mark.serie
+def test_t27_fix1_h7_coste_y_fin_de_linea_yaml():
+    errores = []
+    for linea in ("- password: a\n", "sig: |\n"):
+        entrada = (linea * (1_048_576 // len(linea) + 1))[:1_048_576].rstrip("\n")
+        inicio = time.process_time()
+        salida = redact.redactar_para(entrada, MARCA)
+        segundos = time.process_time() - inicio
+        if segundos > 6 or salida.endswith("\n"):
+            errores.append((linea, round(segundos, 2), salida.endswith("\n")))
+    for entrada in ("sig: |\n  final", "password: a\n  final"):
+        salida = redact.redactar_para(entrada, MARCA)
+        if salida.endswith("\n"):
+            errores.append((entrada, "LF a?adido"))
+    assert not errores, f"1 MiB por caso, límite 6 s de CPU y sin LF añadido: {errores}"
