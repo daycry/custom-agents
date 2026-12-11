@@ -696,13 +696,13 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 ## Fase 6 — Publicación documental
 
-**Estado**: en-revision · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
+**Estado**: en-progreso · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
 
 ### T-27 — Mantenimiento: oráculo de privacidad al día con el T-42 cerrado de Kairos
 
 - **Descripción**: la revisión de la Fase 3 (intento 1, m4) vio que Kairos cambió con T-42 fix2 (6506afd, ed603c6, d549dac) y después con fix3 su presupuesto de reescaneo: ahora es por cadena y cuenta las claves. Con el oráculo de 83a2374, el cliente acepta un JSON que el servidor nuevo rechaza con «Serialized privacy input exceeds its scan budget». Esta tarea, que va antes de la primera publicación (Fase 6) y se hace cuando Kairos cierre T-42, vendoriza el `privacy.py` de esa versión (commit y los dos sha256 en la ficha), adapta `_validar_reescaneo` al presupuesto nuevo y añade a `errores.json` la regla del mensaje nuevo. También contrasta el caso de un JSON demasiado profundo para `json.loads` (`RecursionError`).
 - **Changelog**: La redacción local vuelve a coincidir con el comprobador de privacidad vigente de Kairos y el plugin reconoce su nuevo mensaje de rechazo.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: backend
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,18h (medición parcial de la sesión que abrió la ventana)
 - **Dependencias**: T-26 (completada); T-42 de Kairos cerrado (lo confirma la sesión kairos por el tablero)
@@ -1820,4 +1820,27 @@ Pendiente de revisión; sin veredicto.
 
 Selección (`review-lens-select`, `944b28a..8d3d60f`): C marcada · D no marcada.
 Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 0 Minor. Por tarea: T-24 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 1: T-27 - 4 Important de redaccion (dos regresiones) y 3 Minor (T-27)
+
+**Veredicto del plugin**: gaps (T-27)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-27"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:1507-1517,1566 (sondas rev/t27/sondas p10 y p11)","gap":"regresion: con un espacio Unicode o tabulador antes de la secuencia YAML (token: NBSP - hunter2) el valor queda en claro tras el marcador y preparar_envio lo envia","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:1526-1576 (sondas p8 y p9)","gap":"espacios Unicode tras = o : (NBSP, U+2028, U+3000, U+2003, U+202F) dejan una salida que el oraculo marca y el servidor rechazaria con 422","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:1504-1505 (sonda p14)","gap":"-Dpassword= al inicio de la cadena no se redacta (argv de structured con el secreto en claro)","grado":"Important","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:1960,2006 (sondas rev/t27c p9 y p11)","gap":"regresion: en JSON codificado tres veces el marcador queda con un espacio pegado y el oraculo lo vuelve a ver como secreto (CWE-184)","grado":"Important","id":"H4","origen":["C"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:1828-1849 frente a kairos.py:2491","gap":"la API de texto deja sin redactar hf_ con 34 minusculas iguales: el hash de texto y el de estructura no coinciden y es una trampa para un llamante futuro","grado":"Minor","id":"H5","origen":["A","C"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/redact.py escapes de nombre y _limite_token","gap":"coste lineal pero con constante unas 50 veces la del oraculo en rachas de escapes de nombre (24 s por MiB)","grado":"Minor","id":"H6","origen":["C"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix1","estado":"pendiente","evidencia":"sondas rev/t27 y rev/t27c p5","gap":"secuencias YAML seis veces mas lentas que antes del cambio (- password: a de 1 MiB en 12,6 s) y redactar_para anade un salto final que no estaba","grado":"Minor","id":"H7","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]}],"id":"R1:T-27","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-27":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"redaccion de secretos antes de enviar a un servidor externo"},"D":{"marcada":false,"motivo":"el coste lo cubren las lentes B y C con mediciones"},"rango":"53d7bf6..b0da73b"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | regresion: con un espacio Unicode o tabulador antes de la secuencia YAML (token: NBSP - hunter2) el valor queda en claro tras el marcador y preparar_envio lo envia (B) | T-27 | pendiente: fix1 | agent-kits/shared/redact.py:1507-1517,1566 (sondas rev/t27/sondas p10 y p11) |
+| 2 | Important | espacios Unicode tras = o : (NBSP, U+2028, U+3000, U+2003, U+202F) dejan una salida que el oraculo marca y el servidor rechazaria con 422 (B) | T-27 | pendiente: fix1 | agent-kits/shared/redact.py:1526-1576 (sondas p8 y p9) |
+| 3 | Important | -Dpassword= al inicio de la cadena no se redacta (argv de structured con el secreto en claro) (B) | T-27 | pendiente: fix1 | agent-kits/shared/redact.py:1504-1505 (sonda p14) |
+| 4 | Important | regresion: en JSON codificado tres veces el marcador queda con un espacio pegado y el oraculo lo vuelve a ver como secreto (CWE-184) (C) | T-27 | pendiente: fix1 | agent-kits/shared/redact.py:1960,2006 (sondas rev/t27c p9 y p11) |
+| 5 | Minor | la API de texto deja sin redactar hf_ con 34 minusculas iguales: el hash de texto y el de estructura no coinciden y es una trampa para un llamante futuro (A, C) | T-27 | pendiente: fix1 | agent-kits/shared/redact.py:1828-1849 frente a kairos.py:2491 |
+| 6 | Minor | coste lineal pero con constante unas 50 veces la del oraculo en rachas de escapes de nombre (24 s por MiB) (C) | T-27 | pendiente: fix1 | agent-kits/shared/redact.py escapes de nombre y _limite_token |
+| 7 | Minor | secuencias YAML seis veces mas lentas que antes del cambio (- password: a de 1 MiB en 12,6 s) y redactar_para anade un salto final que no estaba (B) | T-27 | pendiente: fix1 | sondas rev/t27 y rev/t27c p5 |
+
+Selección (`review-lens-select`, `53d7bf6..b0da73b`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 4 Important, 3 Minor. Por tarea: T-27 con hallazgos.
 <!-- fin del registro de revisión -->
