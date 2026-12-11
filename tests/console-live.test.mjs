@@ -75,7 +75,7 @@ test('an empty first fragment does not hide the answer',()=>{
 
 function activityFixture(t){
  class Element {
-  children=[];dataset={};style={};textContent='';parentNode=null
+  children=[];dataset={};style={};textContent='';parentNode=null;attributes=new Map()
   constructor(tag){this.tagName=tag}
   append(...children){for(const child of children){child.parentNode=this;this.children.push(child)}}
   prepend(child){child.parentNode=this;this.children.unshift(child)}
@@ -86,7 +86,8 @@ function activityFixture(t){
   contains(node){return this===node||this.children.some(child=>child.contains?.(node))}
   querySelector(selector){return selector==='[data-task-transitions]'
    ?this.children.find(child=>Object.hasOwn(child.dataset,'taskTransitions')):undefined}
-  setAttribute(){}
+  setAttribute(name,value){this.attributes.set(name,String(value))}
+  getAttribute(name){return this.attributes.get(name)??null}
   addEventListener(){}
  }
  const root=new Element('main')
@@ -159,4 +160,57 @@ test('new activity keeps the unchanged transitions panel',async t=>{
  assert.notEqual(root.children[1],initialStage,'new activity must refresh the activity stage')
  assert.ok(panel()===initialPanel,'the activity refresh dropped the unchanged transitions panel')
  assert.ok(root.children[0]===initialPanel,'the transitions panel must remain first')
+})
+
+function activityNodes(node){
+ return [node,...(node.children||[]).flatMap(activityNodes)]
+}
+
+function activityText(node){
+ return activityNodes(node).map(child=>child.textContent).filter(Boolean).join(' ')
+}
+
+async function activityOutcomes(t){
+ const {root,now}=activityFixture(t)
+ const observed_at=now/1000
+ const history={status:'ok',recientes:[
+  {tool:'Read',resultado:'ok',observed_at:observed_at-1},
+  {tool:'Write',resultado:'error',observed_at:observed_at-2},
+  {tool:'Glob',observed_at:observed_at-3},
+ ]}
+ const replies={activity:history,sessions:{sessions:[{id:'fixture',status:'running'}]},
+  'sessions/fixture':{id:'fixture',title:'Sesión de prueba',runtime:'codex',status:'running',
+   events:[{name:'Bash',state:'started',at:observed_at}]}}
+ const context=createContext({state:{epoch:1,view:'activity'},notice(){},safe:fn=>fn,
+  api:async key=>replies[key]})
+ await context.activity()
+ const nodes=activityNodes(root)
+ const rows=nodes.filter(node=>node.className?.split(/\s+/).includes('timeline-item'))
+ return {nodes,rows}
+}
+
+test('CA-01: an unreported outcome has a neutral symbol',async t=>{
+ const {rows}=await activityOutcomes(t)
+ assert.equal(rows.length,4)
+ const symbol=row=>activityNodes(row).find(node=>node.tagName==='use')?.getAttribute('href')
+ const symbols=rows.map(symbol)
+ assert.ok(symbols[3],'the unreported outcome must have a symbol')
+ assert.ok(!symbols.slice(0,3).includes(symbols[3]),'the unreported outcome must have a distinct neutral symbol')
+})
+
+test('CA-02: each activity row includes its outcome and hides its icon from assistive technology',async t=>{
+ const {rows}=await activityOutcomes(t)
+ const labels=['Iniciada','Completada','Falló','Operación observada · resultado sin comunicar']
+ assert.equal(rows.length,labels.length)
+ for(const [index,row] of rows.entries()){
+  assert.ok(activityText(row).includes(labels[index]),`Missing outcome: ${labels[index]}`)
+  assert.equal(activityNodes(row).find(node=>node.tagName==='svg')?.getAttribute('aria-hidden'),'true')
+ }
+})
+
+test('CA-03: Leyenda starts as a collapsed native button',async t=>{
+ const {nodes}=await activityOutcomes(t)
+ const legend=nodes.find(node=>node.tagName==='button'&&activityText(node)==='Leyenda')
+ assert.ok(legend,'missing native Leyenda button')
+ assert.equal(legend.getAttribute('aria-expanded'),'false')
 })

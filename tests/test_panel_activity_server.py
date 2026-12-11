@@ -253,6 +253,17 @@ def test_runs_projection_states_last_tool_recent_events_and_no_full_keys(service
     assert A.encode() not in body and B.encode() not in body and b'e' * 64 not in body
 
 
+def test_recientes_project_reported_results_and_explicit_null(service, tmp_path, monkeypatch):
+    results = [('Read', 'ok'), ('Write', 'error'), ('Glob', None)]
+    events = [dict(event_row(A, revision, tool=tool), resultado=result)
+              for revision, (tool, result) in enumerate(results, start=1)]
+    install_history(service, monkeypatch, history([run_row(A)], events))
+    payload = json.loads(service.create_server(tmp_path, DATA).actividad_runs())
+
+    assert payload['status'] == 'ok'
+    assert [(row['tool'], row.get('resultado', 'ausente')) for row in payload['recientes']] == results[::-1]
+
+
 def test_run_timeline_keeps_last_150_with_recortado(service, tmp_path, monkeypatch):
     events = [event_row(A, n, resumen='paso %d' % n) for n in range(1, 201)] + [event_row(B, 201)]
     install_history(service, monkeypatch, history([run_row(A), run_row(B)], events, recortado=7))
