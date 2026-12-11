@@ -235,16 +235,16 @@ RED: `tests/test_panel_inicio_ui.py::test_servido_muestra_eventos_con_resultado_
 
 ## Fase 2 — Base común de la consola (contraste, foco, pie)
 
-**Estado**: borrador · **Estimado**: 5,2h IA · **Real**: — · **Coste est.**: 830 € · **Tokens est.**: 3,73M
+**Estado**: en-progreso · **Estimado**: 5,2h IA · **Real**: — · **Coste est.**: 830 € · **Tokens est.**: 3,73M
 
 > Antes de E1/E2 (orden P-07 de consola-ux): las variables de color y el pie no se tocan después.
 
 ### T-05 — U6 base: contraste >= 4,5:1 y texto auxiliar >= 11 px (63 reglas)
 
 - **Descripción**: `--muted` y `--subtle` llegan a >= 4,5:1 sobre `--surface`, `--raised` y `--bg` en los dos temas, con un test que calcula la luminancia desde el CSS. Las 63 reglas por debajo de 11 px (14 de 8 px, 20 de 9 px, 29 de 10 px) se revisan una a una contra una lista fija de selectores de texto auxiliar.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6,8h · real —
-- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real — (RED medido con `usage-meter` en ventanas solapadas de T-05 a T-07, sin desglose por tarea)
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
 - **Previsión IA**: 1,58M in / 138k out tok · 14 €
 - **Dependencias**: T-04
@@ -267,17 +267,19 @@ RED: `tests/test_panel_inicio_ui.py::test_servido_muestra_eventos_con_resultado_
 
 **Notas**: Origen: `consola-ux` C06 (U6 accesibilidad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Cambia variables globales que heredan todas las vistas, Memoria incluida: por eso va antes de T-08. Patron de test estático sobre fuentes: `tests/test_console_errors_and_live_region.py`. Umbral confirmado (P-02): WCAG 2.2 AA 1.4.3.
 
+RED: `tests/test_console_contrast_and_text_size.py` falló con 3 aserciones fallidas: 5 pares de --subtle por debajo de 4,5:1 (mínimo 3,943:1) y 63 declaraciones de 8–10 px. Snapshots y privacidad: 6 tests verdes · 2026-12-11.
+
 ### T-06 — U6 base: ayudante de foco y foco del detalle de ejecución
 
 - **Descripción**: Ayudante de foco por ID en `console-dom.js`. **Ver ejecución** lleva el foco al encabezado del detalle; al cerrar (normal o tras error con Reintentar) el foco vuelve al botón que lo abrió, o al encabezado de la sección si ya no existe.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 5,6h · real —
-- **Tiempo IA (ejec.)**: est. 2,0h · real —
+- **Tiempo IA (ejec.)**: est. 2,0h · real — (RED medido con `usage-meter` en ventanas solapadas de T-05 a T-07, sin desglose por tarea)
 - **Supervisión**: est. 0,5h (≈25 % IA) · real —
 - **Previsión IA**: 1,32M in / 115k out tok · 11 €
 - **Dependencias**: T-05
 - **Tipo**: frontend
-- **Archivos**: `skills/plugin-panel/assets/console-dom.js`, `skills/plugin-panel/assets/console-context.js`, `tests/console-live.test.mjs`, `tests/test_console_errors_and_live_region.py`
+- **Archivos**: `skills/plugin-panel/assets/console-dom.js`, `skills/plugin-panel/assets/console-context.js`, `tests/console-live.test.mjs`, `tests/test_console_errors_and_live_region.py`, `docs/roadmap/2026-12-09-memoria-visible/testing/E2E-09.spec.mjs` (casos de foco del detalle)
 - **Cubre (tests)**: E2E-09
 - **Verificación**:
   - `node --test tests/console-live.test.mjs` → verde con los casos de foco del detalle (CA-21)
@@ -295,17 +297,19 @@ RED: `tests/test_panel_inicio_ui.py::test_servido_muestra_eventos_con_resultado_
 
 **Notas**: Origen: `consola-ux` C06 (U6 accesibilidad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: detalle de ejecución en `skills/plugin-panel/assets/console-context.js:110-160`. El foco conservado entre sondeos se trata como estado (corrección al 100 %).
 
+RED: `tests/console-live.test.mjs + tests/test_console_errors_and_live_region.py + E2E-09.spec.mjs` falló con 4 aserciones Node, 1 pytest y 3 Playwright: falta focusById y su uso, no se enfoca el encabezado, no se devuelve el foco tras error o sin disparador, y Escape no cierra. El cierre normal con botón pasa · 2026-12-11.
+
 ### T-07 — U10: pie con la hora de su propia fuente
 
 - **Descripción**: `app.observed` lleva su fuente. Inicio y Planes dicen «Cartera leída a las {hora}»; el resto de vistas muestran la hora de su propia fuente o nada. Deja el mecanismo que E1 (T-08) usara para la hora de Memoria.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 3,6h · real —
-- **Tiempo IA (ejec.)**: est. 0,8h · real —
+- **Tiempo IA (ejec.)**: est. 0,8h · real — (RED medido con `usage-meter` en ventanas solapadas de T-05 a T-07, sin desglose por tarea)
 - **Supervisión**: est. 0,2h (≈25 % IA) · real —
 - **Previsión IA**: 0,53M in / 46k out tok · 5 €
 - **Dependencias**: T-05
 - **Tipo**: frontend
-- **Archivos**: `skills/plugin-panel/assets/control-center.js`, `skills/plugin-panel/assets/console-plans.js`, `tests/console-live.test.mjs`
+- **Archivos**: `skills/plugin-panel/assets/control-center.js`, `skills/plugin-panel/assets/console-plans.js`, `tests/console-live.test.mjs`, `docs/roadmap/2026-12-09-memoria-visible/testing/E2E-08.spec.mjs` (casos del pie)
 - **Cubre (tests)**: E2E-08
 - **Verificación**:
   - `node --test tests/console-live.test.mjs` → verde: pie con hora de cartera solo en Inicio y Planes (CA-26)
@@ -321,6 +325,8 @@ RED: `tests/test_panel_inicio_ui.py::test_servido_muestra_eventos_con_resultado_
 - [ ] Test Node del pie
 
 **Notas**: Origen: `consola-ux` C10 (U10 pie por fuente); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Pie actual alimentado desde la cartera: `skills/plugin-panel/assets/control-center.js:94`, `console-plans.js:10`.
+
+RED: `tests/console-live.test.mjs + E2E-08.spec.mjs` falló con 6 aserciones Node y 5 Playwright: Inicio y Planes muestran Última observación, Actividad, Integraciones y Capacidades retienen la hora de cartera, y el pie tiene dos puntos de acceso · 2026-12-11.
 
 ---
 

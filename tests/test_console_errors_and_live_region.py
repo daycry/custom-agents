@@ -36,3 +36,8 @@ def test_the_chat_is_a_polite_live_region_and_pending_requests_are_announced():
     assert 'aria-live="polite"' in re.search(r'<div id="chat-live"[^>]*>', html)[0]
     requests = re.search(r'<div id="chat-requests"[^>]*>', html)[0]
     assert 'aria-live="polite"' in requests
+
+
+def test_execution_detail_shares_the_focus_helper_with_other_views():
+    context = (ASSETS / 'console-context.js').read_text(encoding='utf-8')
+    assert re.search(r'import\s*\{[^}]*\bfocusById\b[^}]*\}\s*from\s*[\'"]\./console-dom\.js[\'"]', context)

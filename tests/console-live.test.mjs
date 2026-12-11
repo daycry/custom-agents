@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import * as consoleDom from '../skills/plugin-panel/assets/console-dom.js'
 import {reconcileChildren,newMessageAnnouncements} from '../skills/plugin-panel/assets/console-dom.js'
 import {createContext} from '../skills/plugin-panel/assets/console-context.js'
 
@@ -75,30 +76,57 @@ test('an empty first fragment does not hide the answer',()=>{
 
 function activityFixture(t){
  class Element {
-  children=[];dataset={};style={};textContent='';parentNode=null;attributes=new Map()
-  constructor(tag){this.tagName=tag}
+  children=[];dataset={};style={};textContent='';parentNode=null;attributes=new Map();listeners=new Map();value=''
+  constructor(tag){this.tagName=tag.toUpperCase()}
   append(...children){for(const child of children){child.parentNode=this;this.children.push(child)}}
+  before(){}
   prepend(child){child.parentNode=this;this.children.unshift(child)}
   replaceChildren(...children){for(const child of this.children)child.parentNode=null;this.children=[];this.append(...children)}
   remove(){const parent=this.parentNode;parent.children.splice(parent.children.indexOf(this),1);this.parentNode=null}
   replaceWith(node){const parent=this.parentNode;parent.children[parent.children.indexOf(this)]=node;node.parentNode=parent;this.parentNode=null}
   get childElementCount(){return this.children.length}
+  get isConnected(){return doc.body.contains(this)}
   contains(node){return this===node||this.children.some(child=>child.contains?.(node))}
-  querySelector(selector){return selector==='[data-task-transitions]'
-   ?this.children.find(child=>Object.hasOwn(child.dataset,'taskTransitions')):undefined}
+  querySelectorAll(selector){
+   const run=selector.match(/^button\[data-run="([^"]+)"\]$/)
+   return activityNodes(this).slice(1).filter(node=>{
+    if(selector==='[data-task-transitions]')return Object.hasOwn(node.dataset||{},'taskTransitions')
+    if(run)return node.tagName==='BUTTON'&&node.dataset.run===run[1]
+    if(selector.startsWith('#'))return node.id===selector.slice(1)
+    return node.tagName===selector.toUpperCase()
+   })
+  }
+  querySelector(selector){return this.querySelectorAll(selector)[0]??null}
   setAttribute(name,value){this.attributes.set(name,String(value))}
   getAttribute(name){return this.attributes.get(name)??null}
-  addEventListener(){}
+  removeAttribute(name){this.attributes.delete(name)}
+  addEventListener(type,listener){
+   if(!this.listeners.has(type))this.listeners.set(type,[])
+   this.listeners.get(type).push(listener)
+  }
+  async click(){for(const listener of this.listeners.get('click')||[])await listener({currentTarget:this})}
+  focus(options){doc.activeElement=this;this.focusOptions=options}
+  scrollIntoView(){}
  }
  const root=new Element('main')
- const doc={getElementById:()=>root,createElement:tag=>new Element(tag),
-  createElementNS:(_,tag)=>new Element(tag),createTextNode:text=>({textContent:text})}
+ root.id='activity-content'
+ const doc={body:new Element('body'),documentElement:new Element('html'),
+  querySelector:selector=>doc.body.querySelector(selector),
+  getElementById:id=>doc.body.querySelector('#'+id),createElement:tag=>new Element(tag),
+  createElementNS:(_,tag)=>new Element(tag),createTextNode:text=>({textContent:text}),createComment:()=>new Element('comment')}
+ doc.activeElement=doc.body
+ const element=(id,tag='div')=>{
+  const node=new Element(tag);node.id=id;doc.body.append(node);return node
+ }
+ doc.body.append(root)
+ element('memory-search-form','form')
+ element('catalog-search','input')
  const previous=globalThis.document
  globalThis.document=doc
  t.after(()=>{globalThis.document=previous})
  const now=Date.UTC(2026,10,24,10,0,0)
  t.mock.method(Date,'now',()=>now)
- return {root,now}
+ return {root,now,doc,element}
 }
 
 test('Activity renders a transition and keeps its row on an unchanged poll',async t=>{
@@ -192,7 +220,7 @@ async function activityOutcomes(t){
 test('CA-01: an unreported outcome has a neutral symbol',async t=>{
  const {rows}=await activityOutcomes(t)
  assert.equal(rows.length,4)
- const symbol=row=>activityNodes(row).find(node=>node.tagName==='use')?.getAttribute('href')
+ const symbol=row=>activityNodes(row).find(node=>node.tagName==='USE')?.getAttribute('href')
  const symbols=rows.map(symbol)
  assert.ok(symbols[3],'the unreported outcome must have a symbol')
  assert.ok(!symbols.slice(0,3).includes(symbols[3]),'the unreported outcome must have a distinct neutral symbol')
@@ -204,13 +232,167 @@ test('CA-02: each activity row includes its outcome and hides its icon from assi
  assert.equal(rows.length,labels.length)
  for(const [index,row] of rows.entries()){
   assert.ok(activityText(row).includes(labels[index]),`Missing outcome: ${labels[index]}`)
-  assert.equal(activityNodes(row).find(node=>node.tagName==='svg')?.getAttribute('aria-hidden'),'true')
+  assert.equal(activityNodes(row).find(node=>node.tagName==='SVG')?.getAttribute('aria-hidden'),'true')
  }
 })
 
 test('CA-03: Leyenda starts as a collapsed native button',async t=>{
  const {nodes}=await activityOutcomes(t)
- const legend=nodes.find(node=>node.tagName==='button'&&activityText(node)==='Leyenda')
+ const legend=nodes.find(node=>node.tagName==='BUTTON'&&activityText(node)==='Leyenda')
  assert.ok(legend,'missing native Leyenda button')
  assert.equal(legend.getAttribute('aria-expanded'),'false')
+})
+
+async function executionFixture(t,{fails=false}={}){
+ const {root,doc}=activityFixture(t)
+ const run={key16:'0123456789abcdef',runtime:'codex',role:'implementer',scope:'subagent',estado:'en_curso'}
+ const history={status:'ok',runs:[run]}
+ let attempts=0
+ const context=createContext({
+  state:{epoch:1,view:'activity'},Stale:class extends Error{},notice(){},safe:fn=>fn,
+  async api(key){
+   if(key==='activity')return history
+   if(key==='sessions')return {sessions:[]}
+   assert.equal(key,'activity/runs/'+run.key16)
+   attempts++
+   if(fails)throw new Error('Activity detail unavailable')
+   return {run}
+  },
+ })
+ await context.activity()
+ const opener=root.querySelector('button[data-run="'+run.key16+'"]')
+ assert.ok(opener,'Missing execution opener')
+ opener.focus()
+ await opener.click()
+ const detail=doc.getElementById('activity-run-detail')
+ assert.equal(detail.hidden,false)
+ const close=()=>detail.querySelectorAll('button').find(node=>activityText(node)==='Cerrar detalle')
+ return {root,doc,opener,detail,close,attempts:()=>attempts,async removeOpener(){
+  history.runs=[]
+  await context.activity()
+  assert.equal(opener.isConnected,false)
+ }}
+}
+
+test('focusById focuses the current node for a stable ID without scrolling',t=>{
+ const {element,doc}=activityFixture(t)
+ assert.equal(typeof consoleDom.focusById,'function','Missing reusable focus helper')
+ const original=element('session:three','button')
+ original.focus()
+ original.remove()
+ const replacement=element('session:three','button')
+ consoleDom.focusById(original.id)
+ assert.equal(doc.activeElement===replacement,true,'The replacement did not receive focus')
+ assert.equal(replacement.focusOptions?.preventScroll,true)
+})
+
+test('CA-21: opening an execution focuses its detail heading',async t=>{
+ const {doc,detail}=await executionFixture(t)
+ const heading=detail.querySelector('h2')
+ assert.equal(heading?.textContent,'Detalle de ejecución')
+ assert.equal(doc.activeElement===heading,true,'The detail heading did not receive focus')
+})
+
+for(const fails of [false,true]){
+ test('CA-21: closing '+(fails?'after retry fails':'a successful detail')+' restores the opener',async t=>{
+  const {doc,detail,opener,close,attempts}=await executionFixture(t,{fails})
+  if(fails){
+   const retry=detail.querySelectorAll('button').find(node=>activityText(node)==='Reintentar')
+   assert.ok(retry,'The failed detail has no retry button')
+   await retry.click()
+   assert.equal(attempts(),2)
+  }
+  const button=close()
+  assert.ok(button,'The detail has no close button')
+  button.focus()
+  await button.click()
+  assert.equal(detail.hidden,true)
+  assert.equal(doc.activeElement===opener,true,'Closing the detail did not return focus to Ver ejecución')
+ })
+}
+
+test('CA-21: closing falls back to the section heading if the opener was removed',async t=>{
+ const {root,doc,close,removeOpener}=await executionFixture(t)
+ await removeOpener()
+ const button=close()
+ button.focus()
+ await button.click()
+ assert.equal(doc.activeElement===root.querySelector('h2'),true,'The activity heading did not receive focus')
+})
+
+const portfolioRead='2026-12-11T09:17:23Z'
+
+async function footerFixture(t){
+ const {doc,element}=activityFixture(t)
+ const html=readFileSync(new URL('../skills/plugin-panel/assets/control-center.html',import.meta.url),'utf8')
+ for(const [,id] of html.matchAll(/\sid="([^"]+)"/g)){
+  if(!doc.getElementById(id))element(id)
+ }
+ const links=new Map(['overview','plans','activity','integrations','catalog'].map(view=>{
+  const link=doc.createElement('button');link.dataset.view=view;doc.body.append(link);return [view,link]
+ }))
+ doc.querySelectorAll=selector=>selector==='[data-view]'?[...links.values()]:[]
+ const brand=doc.createElement('a')
+ doc.querySelector=selector=>selector==='.brand'?brand:null
+ const globals={matchMedia:()=>({matches:false}),addEventListener(){},
+  location:{pathname:'/',hash:'#workspace=fixture&view=overview'},history:{replaceState(){}}}
+ for(const [name,value] of Object.entries(globals)){
+  const previous=Object.getOwnPropertyDescriptor(globalThis,name)
+  Object.defineProperty(globalThis,name,{value,configurable:true})
+  t.after(()=>previous?Object.defineProperty(globalThis,name,previous):delete globalThis[name])
+ }
+ t.mock.timers.enable({apis:['setTimeout','Date'],now:Date.parse('2026-12-11T12:53:40Z')})
+ const portfolio={status:'ok',complete:true,iniciativas:[],observed_at:portfolioRead}
+ const responses={plans:portfolio,sessions:{sessions:[]},runtimes:{runtimes:[]},
+  'native-sessions/cached':{status:'ok',complete:true,sessions:[]},
+  integrations:{},catalog:{status:'ok'},activity:{status:'ok'}}
+ const unexpected=[]
+ t.mock.method(globalThis,'fetch',async path=>{
+  if(path==='/api/workspaces')return new Response(JSON.stringify({workspaces:[{id:'fixture',name:'Proyecto de prueba'}]}))
+  const source=path.match(/^\/api\/workspaces\/fixture\/(.+)$/)?.[1]
+  if(!Object.hasOwn(responses,source))unexpected.push(path)
+  return new Response(JSON.stringify(responses[source]??{error:'unexpected_fixture_request'}),
+   {status:Object.hasOwn(responses,source)?200:500})
+ })
+ t.after(()=>assert.deepEqual(unexpected,[],'Unexpected fixture request'))
+ await import('../skills/plugin-panel/assets/control-center.js?footer='+encodeURIComponent(t.name))
+ assert.equal(doc.getElementById('auth-gate').hidden,true,'The console did not boot')
+ const footer=()=>doc.getElementById('last-observed').textContent
+ return {footer,async navigate(view){
+  await links.get(view).click()
+  assert.equal(links.get(view).getAttribute('aria-current'),'page')
+  assert.equal(doc.getElementById('toast').hidden!==false,true,'A fixture navigation failed')
+ }}
+}
+
+function portfolioTime(){
+ return new Intl.DateTimeFormat('es',{hour:'2-digit',minute:'2-digit'}).format(new Date(portfolioRead))
+}
+
+for(const view of ['overview','plans']){
+ test('CA-26: '+view+' labels the time of the portfolio read',async t=>{
+  const {footer,navigate}=await footerFixture(t)
+  if(view==='plans')await navigate(view)
+  assert.match(footer(),new RegExp('^Cartera leída a las '+portfolioTime()+'(?::23)?$'))
+ })
+}
+
+for(const view of ['activity','integrations','catalog']){
+ test('CA-26: '+view+' does not keep the time from Plans',async t=>{
+  const {footer,navigate}=await footerFixture(t)
+  await navigate('plans')
+  const before=footer()
+  assert.ok(before.includes(portfolioTime()),'Plans did not show the fixture portfolio time')
+  await navigate(view)
+  assert.ok(!footer().includes(portfolioTime())&&!footer().includes('Cartera leída'),footer())
+ })
+}
+
+test('CA-26: the shell owns the observation footer DOM access',()=>{
+ const entries=['control-center.js','console-plans.js','console-context.js']
+ const owners=entries.flatMap(file=>{
+  const source=readFileSync(new URL('../skills/plugin-panel/assets/'+file,import.meta.url),'utf8')
+  return Array.from(source.matchAll(/['"`]#?last-observed['"`]/g),()=>file)
+ })
+ assert.deepEqual(owners,['control-center.js'],'All views must publish through the same footer writer')
 })
