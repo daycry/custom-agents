@@ -57,7 +57,7 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 
 ## Fase 1 — Línea base de la consola y P0 de Actividad
 
-**Estado**: en-progreso · **Estimado**: 7,1h IA · **Real**: — · **Coste est.**: 1.200 € · **Tokens est.**: 5,08M
+**Estado**: en-revision · **Estimado**: 7,1h IA · **Real**: — · **Coste est.**: 1.200 € · **Tokens est.**: 5,08M
 
 > Sin dependencia de kairos-memory. Empieza ya desde `master`.
 
@@ -105,6 +105,14 @@ RED: `tests/test_console_measure.py` falló con 7 fallos por aserción, exit 1 e
 - `export-interop.py` y `--check` → exit 0, 84 ficheros al día. `scope-check.py` contra `master` → exit 0, sin ficheros fuera de alcance. `ledger-lint.py` → 0 incoherencias (aviso previo por tamaño). `lint_plugin.py` → 0 errores, 16 avisos previos.
 - `usage-meter` · `2026-12-09-memoria-visible/T-01` en Codex → medición persistida, 8 min de reloj, 64.755 tokens de entrada, 14.848 de salida y 3.213.056 de lectura de caché.
 
+RED: `tests/test_console_measure.py::test_informe_identifica_commit_y_fecha_de_la_medicion` falló porque el informe omitía `commit` y `fecha` · 2026-12-11.
+
+RED: `tests/test_console_measure.py::test_rechaza_puerto_con_listener_comodin_en_windows` falló con exit 0 en vez de 2 con listener comodín simulado · 2026-12-11.
+
+RED: `tests/test_console_measure.py::test_actualiza_el_ledger_tras_un_bloqueo_transitorio_de_windows` falló con exit 1 en vez de 0 ante un `WinError 5` transitorio al reemplazar el ledger temporal · 2026-12-11.
+
+**Evidencia fix1** · `test_console_measure.py` pasó sus 11 casos, incluido el exit 2 con listener comodín simulado y el reintento acotado del reemplazo del fixture antes de cronometrar. `--runs 3 --json` salió con 0 bajo salida ASCII y emitió SHA, fecha y dispersión. Cobertura de `console_measure.py`: 91,6 %. El test de Git explicitó la decodificación UTF-8 y conservó sus aserciones. `usage-meter` registró 0,15 h IA del tramo medido, solapado con T-02, T-03 y T-04. Interop, alcance y linters en verde.
+
 ### T-02 — Pasada de línea base de la consola (antes de cualquier cambio de UX)
 
 - **Descripción**: Ejecuta `console_measure.py` sobre el árbol sin cambios de UX y guarda la cifra como línea base para que las pasadas posteriores (T-17, T-27) no mezclen efectos.
@@ -133,10 +141,14 @@ RED: `tests/test_console_measure.py` falló con 7 fallos por aserción, exit 1 e
 **Evidencia** (2026-12-11)
 
 - `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json` → exit 0. [Línea base](testing/linea-base-consola.json) sobre `70e4798e78083af652c0c004e3674c44304ce80a`, sin rutas absolutas. Diez rondas por vista, con orden de los modos de Memoria alternado y sondeo de 2 s.
-- Dispersión (p95 menos mediana, en ms) de 2059,543 en Inicio, 3788,460 en Plan, 903,039 en Actividad, 977,069 en Memoria con caché y 2430,245 sin caché. Con diez muestras y rango más próximo, el p95 coincide con el máximo.
+- La pasada original, conservada en `2530ee6`, calculó p95 menos mediana dentro de cada vista. Con diez muestras y rango más próximo, el p95 coincidió con el máximo.
 - `usage-meter` · `2026-12-09-memoria-visible/T-02` en Codex → medición persistida, 8 min de reloj.
 
 TDD n/a: pasada de medición con una herramienta existente.
+
+RED: `tests/test_console_measure.py::test_dispersion_usa_las_medianas_de_las_pasadas_intercaladas` falló porque el informe omitía la dispersión entre medianas de las pasadas · 2026-12-11.
+
+**Evidencia fix1** · `--runs 10 --json` salió con 0 sobre `70e4798`, en un árbol de trabajo temporal fuera de OneDrive que solo incorporó el script de medición corregido. Windows, Python 3.13.0 y 8.565 MiB libres al comenzar. La rama activa siguió en `feat/memoria-visible`. El [JSON emitido](testing/linea-base-consola.json) registra dos muestras por vista en cada una de las diez pasadas intercaladas y el rango entre sus medianas. `usage-meter` registró 0,14 h IA del tramo medido, solapado con T-01.
 
 ### T-03 — U1a: resultado explícito en la línea de Actividad y leyenda
 
@@ -175,17 +187,19 @@ RED: `tests/console-live.test.mjs` falló con 3 aserciones fallidas y 9 tests ve
 - `export-interop.py` y `--check` → exit 0, 84 ficheros al día y sin diff de contenido.
 - `usage-meter` · `2026-12-09-memoria-visible/T-03` → 17 min de reloj; los tokens persistidos corresponden a la sesión que abrió RED. El relevo excluyó GREEN. La ventana se solapa con T-04.
 
+**Evidencia fix1** · E2E-03 comprueba que el segundo Enter oculta la leyenda, deja `aria-expanded=false` y conserva el foco. El caso nuevo pasó antes del cambio de código. Pasaron 4 E2E en Chromium y 12 casos en Node. `usage-meter` registró 0,07 h IA del tramo medido, solapado con T-04.
+
 ### T-04 — U1b: proyectar `resultado` en `recientes`
 
 - **Descripción**: La proyección `recientes` de `panel_data.py` copia `resultado` (`ok|error|null`) del almacén, de modo que los hooks que si lo comunican no queden como «sin comunicar».
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5,5h · real —
 - **Tiempo IA (ejec.)**: est. 1,6h · real GREEN no medido (`usage-meter` persistió una medición parcial de RED)
 - **Supervisión**: est. 0,4h (≈25 % IA) · real —
 - **Previsión IA**: 1,06M in / 92k out tok · 9 €
 - **Dependencias**: T-03
 - **Tipo**: backend
-- **Archivos**: `skills/plugin-panel/scripts/panel_data.py`, `tests/test_panel_activity_server.py`, `tests/test_panel_saneado_servido_por_lista_blanca.py`, `docs/roadmap/2026-12-09-memoria-visible/testing/E2E-03.spec.mjs` (comprobación desde el almacén hasta la vista)
+- **Archivos**: `skills/plugin-panel/scripts/panel_data.py`, `tests/test_panel_activity_server.py`, `tests/test_panel_saneado_servido_por_lista_blanca.py`, `docs/roadmap/2026-12-09-memoria-visible/testing/E2E-03.spec.mjs` (comprobación desde el almacén hasta la vista), `skills/plugin-panel/assets/page-inicio.js`, `tests/test_panel_inicio_ui.py` (fix1 del contrato de `recientes` en Inicio servido)
 - **Cubre (tests)**: E2E-03
 - **Verificación**:
   - `python -m pytest -q tests/test_panel_activity_server.py tests/test_panel_saneado_servido_por_lista_blanca.py` → verde: `ok` y `error` llegan; `null` sigue como sin comunicar (CA-04)
@@ -208,6 +222,10 @@ RED: `tests/test_panel_activity_server.py + tests/test_panel_saneado_servido_por
 - Tanda ampliada con `test_panel_activity_ui.py`, `test_panel_live_ui.py`, `test_console_service.py`, `test_control_center_http.py`, `test_console_snapshots.py` y `test_console_errors_and_live_region.py` → exit 0, 176 passed en total.
 - E2E-03 en Chromium (Windows, 1 worker) → 1/1 de T-04 en verde, del almacén a la vista. Los tres casos de T-03 y T-04 pasaron en 34,7 s. Las pruebas del RED conservan su contenido.
 - `usage-meter` · `2026-12-09-memoria-visible/T-04` → 17 min de reloj; los tokens persistidos corresponden a la sesión que abrió RED. El relevo excluyó GREEN. La ventana se solapa con T-03.
+
+RED: `tests/test_panel_inicio_ui.py::test_servido_muestra_eventos_con_resultado_ok_error_o_nulo + test_servido_rechaza_resultado_invalido_o_fila_fuera_del_contrato` falló con 0 de 3 filas válidas visibles y 1 fila sin resultado aceptada · 2026-12-11.
+
+**Evidencia fix1** · Inicio servido acepta `resultado` con `ok`, `error` o `null`. Los casos de campo ausente, valor inválido y clave adicional muestran error de lectura. Pasaron `test_panel_inicio_ui.py`, `test_panel_activity_server.py`, `test_panel_saneado_servido_por_lista_blanca.py` y E2E-03. `usage-meter` registró 0,07 h IA del tramo medido, solapado con T-03.
 
 ---
 

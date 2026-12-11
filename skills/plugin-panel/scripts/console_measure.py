@@ -3,13 +3,17 @@
 
 import argparse
 from contextlib import contextmanager
+from datetime import datetime, timezone
 import hashlib
 from http.client import HTTPConnection, HTTPException
 import importlib.util
 import json
 import math
 from pathlib import Path
+import platform
+import socket
 from statistics import median
+import subprocess
 import sys
 from tempfile import TemporaryDirectory, gettempdir
 import threading
@@ -22,6 +26,8 @@ PLAN_ID = hashlib.sha256(INITIATIVE.encode()).hexdigest()[:16]
 POLL_SECONDS = 2
 MAX_RESPONSE_BYTES = 256 * 1024
 MAX_POLLS = 16
+SAMPLES_PER_PASS = 2
+MEMORY_MODES = ("con_cache", "sin_cache")
 ROUTES = {
     "inicio": ("plans", "sessions", "runtimes", "native-sessions/cached"),
     "plan": (f"plans/{PLAN_ID}",),
@@ -36,9 +42,10 @@ class IncompletePass(Exception):
 
 
 class Fixture:
-    def __init__(self, root, activity):
+    def __init__(self, root, activity, sleep):
         self.root = root
         self.activity = activity
+        self.sleep = sleep
         self.ledger = root / "docs" / "roadmap" / INITIATIVE / "tasks.md"
         self.journal = root / "docs" / "knowledge" / "journal" / "2026-01-01-console-measure.md"
         for path in (self.ledger, self.journal):
@@ -64,10 +71,18 @@ class Fixture:
                      f"iniciativa: {INITIATIVE}\nresumen: {self.summary}\n---\n"
                      f"\n# Session journal\n\n{self.summary}\n")
 
-    @staticmethod
-    def replace(path, text):
+    def replace(self, path, text):
         staging = path.with_suffix(".tmp")
         staging.write_text(text, encoding="utf-8")
+        # A concurrent snapshot reader on Windows can briefly prevent replacement.
+        for attempt in range(1, 6):
+            try:
+                staging.replace(path)
+                return
+            except PermissionError as error:
+                if getattr(error, "winerror", None) not in (5, 32):
+                    raise
+                self.sleep(0.05 * attempt)
         staging.replace(path)
 
     def change(self, view):
@@ -193,13 +208,58 @@ def metrics(samples, route_count):
 def measure(server, fixture, runs, clock, sleep):
     client = Measurement(server, fixture, clock, sleep)
     samples = {view: [] for view in ROUTES}
+    medians = {view: [] for view in ROUTES}
     for run in range(runs):
-        memory = ("con_cache", "sin_cache") if run % 2 == 0 else ("sin_cache", "con_cache")
-        for view in ("inicio", "plan", "actividad", *memory):
-            samples[view].append(client.sample(view))
+        memory = MEMORY_MODES if run % 2 == 0 else MEMORY_MODES[::-1]
+        order = ("inicio", "plan", "actividad", *memory)
+        current = {view: [] for view in order}
+        for _ in range(SAMPLES_PER_PASS):
+            for view in order:
+                current[view].append(client.sample(view))
+        for view, readings in current.items():
+            samples[view].extend(readings)
+            medians[view].append(median(latency for latency, _ in readings))
+
     results = {view: metrics(values, len(ROUTES[view])) for view, values in samples.items()}
-    results["memoria"] = {mode: results.pop(mode) for mode in ("con_cache", "sin_cache")}
-    return {"fuente": "medido", "repeticiones": runs, "intervalo_sondeo_s": POLL_SECONDS, "vistas": results}
+    results["memoria"] = {mode: results.pop(mode) for mode in MEMORY_MODES}
+    for mode in MEMORY_MODES:
+        medians[f"memoria_{mode}"] = medians.pop(mode)
+    return {
+        "fuente": "medido",
+        "repeticiones": runs,
+        "muestras_por_pasada": SAMPLES_PER_PASS,
+        "intervalo_sondeo_s": POLL_SECONDS,
+        "vistas": results,
+        "intercalado": "Cada ronda recorre Inicio, Plan, Actividad y ambos modos de Memoria. "
+                      "El orden de Memoria se invierte entre pasadas consecutivas.",
+        "dispersion": {
+            "metodo": "M\u00e1ximo menos m\u00ednimo de las medianas de cada pasada, por vista o modo.",
+            "medianas_por_pasada_ms": {view: [round(value, 3) for value in values] for view, values in medians.items()},
+            "rango_ms": {view: round(max(values) - min(values), 3) for view, values in medians.items()},
+        },
+    }
+
+
+def measurement_source():
+    root = Path(__file__).resolve().parents[3]
+    try:
+        output = subprocess.run(
+            ["git", "rev-parse", "--show-prefix", "HEAD"], cwd=root,
+            capture_output=True, check=True, encoding="utf-8", errors="replace", timeout=3,
+        ).stdout.splitlines()
+        commit = output[1] if len(output) == 2 and output[0] == "" else None
+    except (OSError, subprocess.SubprocessError):
+        commit = None
+    return {
+        "commit": commit,
+        "fecha": datetime.now(timezone.utc).date().isoformat(),
+        "entorno": {
+            "sistema": f"{platform.system()} {platform.version()}",
+            "python": platform.python_version(),
+            "fixture": "directorio temporal del sistema",
+            "servidor": HOST,
+        },
+    }
 
 
 @contextmanager
@@ -216,6 +276,21 @@ def console_bundle():
         sys.dont_write_bytecode = previous
 
 
+def measurement_server(console, workspace, port):
+    class MeasurementServer(console.ConsoleServer):
+        allow_reuse_address = False
+        allow_reuse_port = False
+
+        def server_bind(self):
+            # Winsock otherwise permits a loopback bind over some wildcard listeners.
+            option = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)
+            if option is not None:
+                self.socket.setsockopt(socket.SOL_SOCKET, option, 1)
+            super().server_bind()
+
+    return MeasurementServer({WORKSPACE: workspace}, port)
+
+
 @contextmanager
 def serving(server):
     with server:
@@ -230,7 +305,7 @@ def serving(server):
 
 def main(argv=None, *, clock=None, sleep=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runs", type=int, default=3, help="repetitions per view and Memory mode")
+    parser.add_argument("--runs", type=int, default=3, help="interleaved passes across views and Memory modes")
     parser.add_argument("--port", type=int, default=0, help="loopback port (0 selects a free port)")
     parser.add_argument("--workspace", type=Path, help="existing temporary directory to hold a fresh fixture")
     parser.add_argument("--json", action="store_true", help="print a JSON report")
@@ -239,6 +314,7 @@ def main(argv=None, *, clock=None, sleep=None):
         parser.error("--runs must be at least 1")
     if not 0 <= args.port <= 65535:
         parser.error("--port must be between 0 and 65535")
+    sleep = sleep or time.sleep
 
     try:
         with console_bundle() as console:
@@ -249,14 +325,11 @@ def main(argv=None, *, clock=None, sleep=None):
             with TemporaryDirectory(prefix="console-measure-", dir=parent) as directory:
                 root = Path(directory)
                 workspace = console.REGISTRY.Workspace(WORKSPACE, "Measurement fixture", root, console.C.RUNTIMES)
-                # HTTPServer enables address reuse, which can accept an occupied port on Windows.
-                console.ConsoleServer.allow_reuse_address = False
-                console.ConsoleServer.allow_reuse_port = False
-                server = console.create_server({WORKSPACE: workspace}, port=args.port)
+                server = measurement_server(console, workspace, args.port)
                 with serving(server):
                     try:
-                        fixture = Fixture(root, console.C.bundled("agent-activity-store.py"))
-                        report = measure(server, fixture, args.runs, clock or time.monotonic, sleep or time.sleep)
+                        fixture = Fixture(root, console.C.bundled("agent-activity-store.py"), sleep)
+                        report = measure(server, fixture, args.runs, clock or time.monotonic, sleep)
                     except (OSError, ValueError):
                         raise IncompletePass("could not prepare or update the fixture") from None
     except (OSError, ValueError):
@@ -266,10 +339,12 @@ def main(argv=None, *, clock=None, sleep=None):
         print(f"console_measure: incomplete pass{': ' + str(error) if str(error) else ''}", file=sys.stderr)
         return 1
 
+    report = {**measurement_source(), **report}
     if args.json:
         print(json.dumps(report, indent=2))
     else:
-        print(f"Measured {args.runs} runs per view, polling every {POLL_SECONDS} s.")
+        print(f"Measured {args.runs} passes with {SAMPLES_PER_PASS} samples per view per pass, "
+              f"polling every {POLL_SECONDS} s.")
         for view, row in report["vistas"].items():
             rows = row.items() if view == "memoria" else [(view, row)]
             for label, item in rows:

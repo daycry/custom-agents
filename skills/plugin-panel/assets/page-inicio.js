@@ -143,7 +143,7 @@
   var RUNTIMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
   var ROLES = ['analyst', 'evaluator', 'architect', 'planner', 'implementer', 'reviewer', 'qa', 'documenter',
     'knowledge-curator', 'nemesis', 'other'];
-  var CLAVES_RECIENTE = ['key16', 'runtime', 'role', 'scope', 'tool', 'tarea', 'observed_at', 'edad_s'];
+  var CLAVES_RECIENTE = ['key16', 'runtime', 'role', 'scope', 'tool', 'tarea', 'resultado', 'observed_at', 'edad_s'];
 
   function forma(v, claves) {
     return v !== null && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === claves.length
@@ -155,6 +155,7 @@
       && Object.prototype.hasOwnProperty.call(RUNTIMES, e.runtime) && (e.role === null || ROLES.indexOf(e.role) >= 0)
       && (e.scope === null || e.scope === 'subagent' || e.scope === 'session')
       && typeof e.tool === 'string' && e.tool.length <= 64 && (e.tarea === null || (typeof e.tarea === 'string' && e.tarea.length <= 200))
+      && (e.resultado === null || e.resultado === 'ok' || e.resultado === 'error')
       && cifra(e.observed_at) && (e.edad_s === null || cifra(e.edad_s));
   }
   function actividadValida(d) {
