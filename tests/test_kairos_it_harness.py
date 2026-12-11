@@ -510,6 +510,7 @@ def test_espera_los_recibos_diferidos_de_captura_y_limpieza(cli, fake_mcp, phase
     with fake_mcp(publication=phase == "todo", episodic=True, receipt_delay=3) as server:
         result = run("--fase", phase, port=server.port)
     assert_ok(result)
+    assert result.stderr == ""
 
     history = tool_calls(server)
     writes = [(index, call["arguments"]["event"]) for index, call in enumerate(history)
@@ -518,6 +519,83 @@ def test_espera_los_recibos_diferidos_de_captura_y_limpieza(cli, fake_mcp, phase
     for index, event in writes:
         assert sum(call["name"] == "event_status" and call["arguments"]["event_id"] == event["event_id"]
                    for call in history[index + 1:]) >= 4
+
+
+def test_debug_episodico_registra_cada_llamada_y_omite_claves_y_contenido(cli, fake_mcp):
+    run, _ = cli
+    private_text = "contenido privado de la respuesta"
+    with fake_mcp(episodic=True, receipt_delay=1) as server:
+        status = server.reads["event_status"]
+
+        def status_with_content(name, args):
+            row = status(name, args)["structuredContent"]
+            if "receipt" in row:
+                row["receipt"].update(project_id=PROJECT, payload=private_text)
+            row.update(extra=private_text, **{READ_KEY: WRITE_KEY})
+            return server.format_tool_result(row)
+
+        server.reads["event_status"] = status_with_content
+        result = run("--fase", "episodica", port=server.port, settings={"KAIROS_IT_DEBUG": "1"})
+
+    assert_ok(result)
+    output = result.stdout + result.stderr
+    assert all(secret not in output for secret in (*KEYS, private_text, "Authorization", "Bearer "))
+    lines = result.stderr.splitlines()
+    assert lines and all(line.startswith("kairos-it[debug] ") for line in lines)
+    traces = [json.loads(line.removeprefix("kairos-it[debug] ")) for line in lines]
+    history = [call for call in tool_calls(server) if call["name"] in {"remember", "event_status"}]
+    # La conciliación previa de episodic-sync ocurre dentro del subproceso.
+    first_write = next(index for index, call in enumerate(history) if call["name"] == "remember")
+    assert first_write > 1
+    history = history[:1] + history[first_write:]
+    assert len(traces) == len(history)
+    assert all(trace["endpoint"] == f"http://127.0.0.1:{server.port}/mcp/" for trace in traces)
+
+    for trace, call in zip(traces, history):
+        args = call["arguments"].get("event", call["arguments"])
+        assert {field: trace[field] for field in ("event_id", "project_id")} == {
+            field: args[field] for field in ("event_id", "project_id")
+        }
+        if call["name"] == "remember" and args["event_type"] == "summary":
+            assert trace["operation"] == "episodic-sync" and trace["exit_code"] == 0
+            assert "http_status" not in trace
+            continue
+        assert trace["operation"] == call["name"] and trace["http_status"] == 200
+        summary = trace["body"]
+        assert summary["keys"] == sorted(summary["keys"])
+        assert summary.keys() <= {"keys", "found", "receipt"}
+        if "receipt" in summary:
+            assert summary["receipt"] == {"event_id": args["event_id"], "project_id": PROJECT}
+    statuses = [trace["body"] for trace in traces if trace["operation"] == "event_status"]
+    assert any(body.get("found") is False and "receipt" not in body for body in statuses)
+    assert any("receipt" in body for body in statuses)
+
+
+@pytest.mark.parametrize("http_status", [503, None])
+def test_debug_episodico_registra_el_fallo_de_la_consulta(cli, fake_mcp, http_status):
+    run, _ = cli
+    with fake_mcp(episodic=True) as server:
+        class FailingStatusHandler(server.RequestHandlerClass):
+            def _tool_response(self, message, name, args, action):
+                if name != "event_status":
+                    return super()._tool_response(message, name, args, action)
+                if http_status is None:
+                    self.close_connection = True
+                else:
+                    self._respond(http_status, WRITE_KEY.encode())
+
+        server.RequestHandlerClass = FailingStatusHandler
+        result = run("--fase", "episodica", port=server.port, settings={"KAIROS_IT_DEBUG": "1"})
+
+    assert result.returncode == 1
+    assert all(key not in result.stdout + result.stderr for key in KEYS)
+    lines = result.stderr.splitlines()
+    assert len(lines) == 1 and lines[0].startswith("kairos-it[debug] ")
+    trace = json.loads(lines[0].removeprefix("kairos-it[debug] "))
+    assert trace["operation"] == "event_status" and "body" not in trace
+    assert trace.get("http_status") == http_status
+    if http_status is None:
+        assert trace["client_error"] == "transport_error"
 
 
 def test_informa_si_el_recibo_no_aparece_en_el_plazo(cli, fake_mcp):
