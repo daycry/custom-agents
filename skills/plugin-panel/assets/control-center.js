@@ -91,7 +91,18 @@ app.api=(tail,options={})=>{
  if(!state.workspace)throw new Stale()
  return fetchJSON('/api/workspaces/'+encodeURIComponent(state.workspace)+'/'+tail,options)
 }
-app.observed=value=>{if(value)$('last-observed').textContent='Última observación · '+new Date(value).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+const observationByView={
+ overview:['portfolio','Cartera leída a las '],
+ plans:['portfolio','Cartera leída a las '],
+ plan:['plan','Plan leído a las '],
+}
+app.observed=(source,value)=>{
+ const [expected,label]=observationByView[state.view]||[]
+ if(source!==undefined&&source!==expected)return
+ const date=new Date(value??NaN)
+ $('last-observed').textContent=Number.isNaN(date.getTime())?'':
+  label+date.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit',second:'2-digit'})
+}
 app.openDialog=id=>{const node=$(id);node.returnFocus=document.activeElement;if(!node.open)node.showModal()}
 app.closeDialog=id=>{if($(id).open)$(id).close()}
 app.sessions=createSessions(app)
@@ -118,6 +129,7 @@ app.navigate=async(view,{plan=null,session=null,focus=true}={})=>{
  $('view-kicker').textContent=kicker;$('view-title').textContent=title;$('view-description').textContent=description
  $('breadcrumb-view').textContent=breadcrumb
  document.title=breadcrumb+' · custom-agents'
+ app.observed()
  app.notice('')
  if(mobileDialog.open)mobileDialog.close()
  route()
@@ -156,7 +168,6 @@ async function chooseWorkspace(id,{view=null,plan=null}={}){
  const idea=ideaDrafts.get(id)
  $('idea-name').value=idea?.title||'';$('idea-goal').value=idea?.goal||''
  $('session-search').value='';$('plan-search').value='';$('plan-filter').value='all'
- $('last-observed').textContent='Esperando datos de este proyecto'
  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()
  const workspace=state.workspaces.find(w=>w.id===id)
  $('workspace-select').value=id;$('breadcrumb-project').textContent=workspace.name;$('workspace-avatar').textContent=workspace.name.slice(0,1).toUpperCase()

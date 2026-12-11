@@ -235,16 +235,16 @@ RED: `tests/test_panel_inicio_ui.py::test_servido_muestra_eventos_con_resultado_
 
 ## Fase 2 — Base común de la consola (contraste, foco, pie)
 
-**Estado**: en-progreso · **Estimado**: 5,2h IA · **Real**: — · **Coste est.**: 830 € · **Tokens est.**: 3,73M
+**Estado**: en-revision · **Estimado**: 5,2h IA · **Real**: — · **Coste est.**: 830 € · **Tokens est.**: 3,73M
 
 > Antes de E1/E2 (orden P-07 de consola-ux): las variables de color y el pie no se tocan después.
 
 ### T-05 — U6 base: contraste >= 4,5:1 y texto auxiliar >= 11 px (63 reglas)
 
 - **Descripción**: `--muted` y `--subtle` llegan a >= 4,5:1 sobre `--surface`, `--raised` y `--bg` en los dos temas, con un test que calcula la luminancia desde el CSS. Las 63 reglas por debajo de 11 px (14 de 8 px, 20 de 9 px, 29 de 10 px) se revisan una a una contra una lista fija de selectores de texto auxiliar.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,8h · real —
-- **Tiempo IA (ejec.)**: est. 2,4h · real — (RED medido con `usage-meter` en ventanas solapadas de T-05 a T-07, sin desglose por tarea)
+- **Tiempo IA (ejec.)**: est. 2,4h · real 0,13h (ventana GREEN común de T-05 a T-07, medida con `usage-meter`). RED medido también en ventanas solapadas.
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
 - **Previsión IA**: 1,58M in / 138k out tok · 14 €
 - **Dependencias**: T-04
@@ -256,25 +256,27 @@ RED: `tests/test_panel_inicio_ui.py::test_servido_muestra_eventos_con_resultado_
   - `python -m pytest -q tests/test_console_snapshots.py tests/test_panel_privacy.py` → verde sin cambios de seguridad
 
 **Criterios de aceptación**
-- [ ] El test calcula contraste por luminancia relativa sRGB para `--muted` y `--subtle` sobre los tres fondos y los dos temas: todos >= 4,5:1
-- [ ] El test fija la lista de selectores de texto auxiliar y ninguno baja de 11 px; las 63 reglas están revisadas
+- [x] El test calcula contraste por luminancia relativa sRGB para `--muted` y `--subtle` sobre los tres fondos y los dos temas: todos >= 4,5:1
+- [x] El test fija la lista de selectores de texto auxiliar y ninguno baja de 11 px; las 63 reglas están revisadas
 - [ ] Comprobación de maquetación a 1.000 y 760 px sin solapes (M-02); `--subtle` sigue distinguiéndose de `--muted`
 
 **Subtareas**
-- [ ] Nuevos valores de color en ambos temas
-- [ ] Inventario de las 63 reglas y lista de selectores
+- [x] Nuevos valores de color en ambos temas
+- [x] Inventario de las 63 reglas y lista de selectores
 - [ ] Snapshots de otras vistas actualizados en la misma tarea
 
 **Notas**: Origen: `consola-ux` C06 (U6 accesibilidad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Cambia variables globales que heredan todas las vistas, Memoria incluida: por eso va antes de T-08. Patron de test estático sobre fuentes: `tests/test_console_errors_and_live_region.py`. Umbral confirmado (P-02): WCAG 2.2 AA 1.4.3.
 
 RED: `tests/test_console_contrast_and_text_size.py` falló con 3 aserciones fallidas: 5 pares de --subtle por debajo de 4,5:1 (mínimo 3,943:1) y 63 declaraciones de 8–10 px. Snapshots y privacidad: 6 tests verdes · 2026-12-11.
 
+**Evidencia** · GREEN · 2026-12-11. `test_console_contrast_and_text_size.py`: 3 passed. Los 12 pares cumplen 4,5:1, con mínimos de 4,888:1 en oscuro y 4,745:1 en claro. Se elevaron las 63 declaraciones a 11 px. `test_console_snapshots.py` y `test_panel_privacy.py`: 6 passed. Las referencias versionadas conservan su contenido. Sonda en Chromium con ocho vistas y datos de prueba en ambos temas a 1.000 y 760 px, sin aumento del desbordamiento horizontal ni de botones con texto recortado respecto al CSS anterior. **M-02 pendiente para el usuario**: inspección visual a 1.000 y 760 px y con zoom al 200 %, en ambos temas.
+
 ### T-06 — U6 base: ayudante de foco y foco del detalle de ejecución
 
 - **Descripción**: Ayudante de foco por ID en `console-dom.js`. **Ver ejecución** lleva el foco al encabezado del detalle; al cerrar (normal o tras error con Reintentar) el foco vuelve al botón que lo abrió, o al encabezado de la sección si ya no existe.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5,6h · real —
-- **Tiempo IA (ejec.)**: est. 2,0h · real — (RED medido con `usage-meter` en ventanas solapadas de T-05 a T-07, sin desglose por tarea)
+- **Tiempo IA (ejec.)**: est. 2,0h · real — (GREEN incluido en la ventana común de T-05). RED medido también en ventanas solapadas.
 - **Supervisión**: est. 0,5h (≈25 % IA) · real —
 - **Previsión IA**: 1,32M in / 115k out tok · 11 €
 - **Dependencias**: T-05
@@ -286,25 +288,27 @@ RED: `tests/test_console_contrast_and_text_size.py` falló con 3 aserciones fall
   - `python -m pytest -q tests/test_console_errors_and_live_region.py` → verde
 
 **Criterios de aceptación**
-- [ ] Al abrir Ver ejecución el foco va al encabezado del detalle
-- [ ] Al cerrar, también tras un error con Reintentar, vuelve al disparador (CA-21)
-- [ ] El ayudante es reutilizable por T-20 (foco por ID al refrescar) sin tocar Memoria
+- [x] Al abrir Ver ejecución el foco va al encabezado del detalle
+- [x] Al cerrar, también tras un error con Reintentar, vuelve al disparador (CA-21)
+- [x] El ayudante es reutilizable por T-20 (foco por ID al refrescar) sin tocar Memoria
 
 **Subtareas**
-- [ ] `focusById` en console-dom.js
-- [ ] Foco al abrir y al cerrar el detalle
-- [ ] Caso de cierre tras error
+- [x] `focusById` en console-dom.js
+- [x] Foco al abrir y al cerrar el detalle
+- [x] Caso de cierre tras error
 
 **Notas**: Origen: `consola-ux` C06 (U6 accesibilidad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: detalle de ejecución en `skills/plugin-panel/assets/console-context.js:110-160`. El foco conservado entre sondeos se trata como estado (corrección al 100 %).
 
 RED: `tests/console-live.test.mjs + tests/test_console_errors_and_live_region.py + E2E-09.spec.mjs` falló con 4 aserciones Node, 1 pytest y 3 Playwright: falta focusById y su uso, no se enfoca el encabezado, no se devuelve el foco tras error o sin disparador, y Escape no cierra. El cierre normal con botón pasa · 2026-12-11.
 
+**Evidencia** · GREEN · 2026-12-11. `console-live.test.mjs`: 23 passed. `test_console_errors_and_live_region.py`: 4 passed. E2E-09: 3/3 en Chromium, incluidos Escape y retorno de foco tras Reintentar. Node verifica el cierre por botón, el encabezado de Actividad como respaldo y la búsqueda por ID tras reemplazar un nodo.
+
 ### T-07 — U10: pie con la hora de su propia fuente
 
 - **Descripción**: `app.observed` lleva su fuente. Inicio y Planes dicen «Cartera leída a las {hora}»; el resto de vistas muestran la hora de su propia fuente o nada. Deja el mecanismo que E1 (T-08) usara para la hora de Memoria.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,6h · real —
-- **Tiempo IA (ejec.)**: est. 0,8h · real — (RED medido con `usage-meter` en ventanas solapadas de T-05 a T-07, sin desglose por tarea)
+- **Tiempo IA (ejec.)**: est. 0,8h · real — (GREEN incluido en la ventana común de T-05). RED medido también en ventanas solapadas.
 - **Supervisión**: est. 0,2h (≈25 % IA) · real —
 - **Previsión IA**: 0,53M in / 46k out tok · 5 €
 - **Dependencias**: T-05
@@ -315,18 +319,22 @@ RED: `tests/console-live.test.mjs + tests/test_console_errors_and_live_region.py
   - `node --test tests/console-live.test.mjs` → verde: pie con hora de cartera solo en Inicio y Planes (CA-26)
 
 **Criterios de aceptación**
-- [ ] De Planes a Actividad, Integraciones o Capacidades el pie no muestra hora de cartera
-- [ ] En Inicio y Planes dice «Cartera leída a las {hora}»
-- [ ] Hay un único camino para escribir el pie, listo para que E1 conecte su hora
+- [x] De Planes a Actividad, Integraciones o Capacidades el pie no muestra hora de cartera
+- [x] En Inicio y Planes dice «Cartera leída a las {hora}»
+- [x] Hay un único camino para escribir el pie, listo para que E1 conecte su hora
 
 **Subtareas**
-- [ ] Fuente en `app.observed`
-- [ ] Texto por vista
-- [ ] Test Node del pie
+- [x] Fuente en `app.observed`
+- [x] Texto por vista
+- [x] Test Node del pie
 
 **Notas**: Origen: `consola-ux` C10 (U10 pie por fuente); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Pie actual alimentado desde la cartera: `skills/plugin-panel/assets/control-center.js:94`, `console-plans.js:10`.
 
 RED: `tests/console-live.test.mjs + E2E-08.spec.mjs` falló con 6 aserciones Node y 5 Playwright: Inicio y Planes muestran Última observación, Actividad, Integraciones y Capacidades retienen la hora de cartera, y el pie tiene dos puntos de acceso · 2026-12-11.
+
+**Evidencia** · GREEN · 2026-12-11. `console-live.test.mjs`: 23 passed. E2E-08: 5/5 en Chromium. Inicio y Planes usan la fecha de cartera y el detalle usa la del plan, comprobada en Chromium con horas distintas. Actividad, Integraciones y Capacidades dejan vacío el campo. Una sonda en Chromium comprobó el campo vacío cuando las lecturas de cartera y detalle no estaban disponibles. La hora de Memoria se conectará en T-08.
+
+La regresión de consola y panel abarcó 51 archivos en pytest (2.043 aprobadas y 7 omitidas, con un `SyntaxWarning` en la prueba de codificación). Incluyó los snapshots, referencias golden y las pruebas HTTP. Las dos suites Node aprobaron los 27 casos y Chromium aprobó los 12 de E2E-03, E2E-08 y E2E-09. Interop se regeneró y `--check` verificó los 84 archivos. Las comprobaciones de tamaño, conservación de fuentes e interop registraron 190 aprobadas y 2 omitidas. El control de alcance encontró 0 archivos fuera de alcance. `ledger-lint.py` dio 0 incoherencias y `lint_plugin.py` dio 0 errores y 16 avisos previos.
 
 ---
 

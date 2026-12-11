@@ -1,4 +1,4 @@
-import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,loading,panel,progress,markdown,observedSessionCount,sessionCountLabel} from './console-dom.js'
+import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,loading,panel,progress,markdown,observedSessionCount,sessionCountLabel,focusById} from './console-dom.js'
 
 const taskStates={'borrador':'Borrador','en-progreso':'En marcha','en-revision':'En revisión','completado':'Completada','cancelado':'Cancelada'}
 const activityOutcomes={
@@ -138,27 +138,47 @@ export function createContext(app){
   return badge('uncertain','Sin actualizar')
  }
  function executionHost(){
-  if(!detailHost){detailHost=el('div');detailHost.id='activity-run-detail';detailHost.hidden=true}
+  if(!detailHost){
+   detailHost=el('div');detailHost.id='activity-run-detail';detailHost.tabIndex=-1;detailHost.hidden=true
+   detailHost.addEventListener('keydown',event=>{
+    if(event.key!=='Escape')return
+    event.preventDefault();event.stopPropagation();closeRun()
+   })
+  }
   return detailHost
  }
- async function openRun(key){
-  selectedRun=key;detailSignature='';const host=executionHost();host.hidden=false
+ function closeRun(){
+  const opener='activity-open-run-'+selectedRun
+  selectedRun=null;detailSequence++;detailHost.hidden=true
+  if(!focusById(opener,{preventScroll:false}))focusById('activity-runs-heading',{preventScroll:false})
+ }
+ function openRun(key){
+  selectedRun=key;detailSignature=''
+  const host=executionHost();host.hidden=false
   loading(host,'Leyendo el detalle de la ejecución…')
-  await refreshRun()
-  if(selectedRun===key&&host.isConnected)host.scrollIntoView({behavior:'auto',block:'nearest'})
+  focusById(host.id)
+  return refreshRun()
+ }
+ function renderRun(host,box){
+  const focused=document.activeElement,restore=host.contains(focused)?focused.id:null
+  const heading=box.querySelector('h2')
+  heading.id='activity-run-heading';heading.tabIndex=-1
+  host.replaceChildren(box)
+  if(restore===host.id)focusById(heading.id,{preventScroll:false})
+  else if(restore&&!focusById(restore))focusById(heading.id)
  }
  async function refreshRun(){
   if(!selectedRun)return
   const key=selectedRun,epoch=state.epoch,sequence=++detailSequence,host=executionHost()
+  const close=button('Cerrar detalle',closeRun,'quiet','close');close.id='activity-close-run'
   try{
    const value=await app.api('activity/runs/'+key)
    if(epoch!==state.epoch||sequence!==detailSequence||selectedRun!==key||state.view!=='activity')return
    const signature=JSON.stringify(value)
    if(signature===detailSignature)return;detailSignature=signature
-   const focused=document.activeElement,restore=host.contains(focused)
    const run=value.run||{},metrics=value.metrics||{},box=panel('Detalle de ejecución',
     (run.role?'Agente '+run.role:'Actividad de sesión')+' · '+(providers[run.runtime]||run.runtime||'Runtime'),
-    button('Cerrar detalle',()=>{selectedRun=null;detailSequence++;host.hidden=true;document.querySelector('button[data-run="'+key+'"]')?.focus()},'quiet','close'))
+    close)
    const body=el('div',undefined,'panel-body'),numbers=el('div',undefined,'execution-metrics')
    numbers.append(metric('Tiempo observado',duration(metrics.duration_seconds),'Desde el inicio comunicado; puede incluir esperas','clock'),
     metric('Tokens',Number.isSafeInteger(metrics.tokens)&&metrics.tokens>=0?metrics.tokens.toLocaleString('es'):'No disponible','Sólo consumo comunicado por el runtime','code'),
@@ -177,17 +197,14 @@ export function createContext(app){
    if(!operations.childElementCount)operations.append(el('p','No hay operaciones capturadas para esta ejecución.','small-muted'))
    body.append(el('h3','Operaciones de esta ejecución'),operations)
    if(value.recortado||value.recortado_historial)body.append(el('p','Hay operaciones anteriores fuera de esta ventana de lectura.','notice warning'))
-   box.append(body);host.replaceChildren(box)
-   if(restore&&focused.tagName==='BUTTON')host.querySelector('button')?.focus({preventScroll:true})
+   box.append(body);renderRun(host,box)
   }catch(error){
-   if(error instanceof app.Stale||epoch!==state.epoch||sequence!==detailSequence||selectedRun!==key)return
+   if(error instanceof app.Stale||epoch!==state.epoch||sequence!==detailSequence||selectedRun!==key||state.view!=='activity')return
    detailSignature=''
-   const focused=document.activeElement,focusLabel=host.contains(focused)&&focused.tagName==='BUTTON'?focused.textContent:null
    const box=panel('No se pudo leer esta ejecución','La captura puede estar desactivada, haber caducado o no estar disponible.')
    const body=el('div',undefined,'panel-body')
-   body.append(button('Reintentar',app.safe(refreshRun),'secondary'),button('Cerrar detalle',()=>{selectedRun=null;detailSequence++;host.hidden=true},'quiet'))
-   box.append(body);host.replaceChildren(box)
-   if(focusLabel)[...host.querySelectorAll('button')].find(node=>node.textContent===focusLabel)?.focus({preventScroll:true})
+   const retry=button('Reintentar',app.safe(refreshRun),'secondary');retry.id='activity-retry-run'
+   body.append(retry,close);box.append(body);renderRun(host,box)
   }
  }
  function renderTransitions(transitions,root){
@@ -243,11 +260,13 @@ export function createContext(app){
   const signature=JSON.stringify([live.map(s=>[s.id,s.status,s.events]),history.runs,history.recientes,
    history.status,history.reason,history.collection_complete,failed,bounded])
   if(signature===activitySignature){await refreshRun();return}activitySignature=signature
-  const previousFocus=document.activeElement,restoreDetail=detailHost?.contains(previousFocus),focusedRun=previousFocus?.dataset?.run
+  const previousFocus=document.activeElement,restoreDetail=detailHost?.contains(previousFocus)
+  const restoreRun=previousFocus?.dataset?.run||previousFocus?.id==='activity-runs-heading'
   const restoreLegend=activityLegend&&previousFocus===activityLegend
   root.replaceChildren(...(transitionHost?[transitionHost]:[]))
   const stage=el('div',undefined,'agent-stage'),head=el('div',undefined,'agent-stage-title')
-  head.append(el('h2','Sesiones y agentes observados'),el('span','Señales recibidas · no certifican procesos vivos','small-muted'));stage.append(head)
+  const heading=el('h2','Sesiones y agentes observados');heading.id='activity-runs-heading';heading.tabIndex=-1
+  head.append(heading,el('span','Señales recibidas · no certifican procesos vivos','small-muted'));stage.append(head)
   const nodes=el('div',undefined,'agent-nodes')
   for(const session of live){
    const node=el('article',undefined,'agent-node'+(busy.has(session.status)?' observed-active':''))
@@ -268,19 +287,21 @@ export function createContext(app){
    if(run.ultima_senal_at)node.append(el('p','Última señal: '+time(run.ultima_senal_at),'small-muted'))
    if(run.ultima_herramienta)node.append(el('p','Última herramienta: '+run.ultima_herramienta,'small-muted'))
    node.append(el('p','Tiempo observado: '+duration(run.duracion_s),'small-muted'),el('p','Tokens: No disponible · Coste: No disponible','small-muted'))
-   if(run.key16){const open=button('Ver ejecución',app.safe(()=>openRun(run.key16)),'quiet','arrow');open.dataset.run=run.key16;node.append(open)}
+   if(run.key16){
+    const open=button('Ver ejecución',app.safe(()=>openRun(run.key16)),'quiet','arrow')
+    open.id='activity-open-run-'+run.key16;open.dataset.run=run.key16;node.append(open)
+   }
    nodes.append(node)
   }
   if(!nodes.childElementCount)empty(nodes,'La actividad aparecerá aquí.','Abre una sesión para observar sus operaciones. La captura de hooks es una opción adicional del proyecto.','activity',
    [button('Abrir sesión',app.safe(()=>app.newSession()),'primary','plus')])
   stage.append(nodes);root.append(stage,executionHost())
-  if(restoreDetail&&previousFocus.isConnected)previousFocus.focus({preventScroll:true})
+  if(restoreDetail||restoreRun)focusById(previousFocus.id)
   const feed=activityFeed()
   const body=el('div',undefined,'activity-feed')
   if(events.length)timeline(body,events);else empty(body,'Todavía no hay operaciones.','Una señal ausente no demuestra que todo esté parado. Solo se muestran operaciones recibidas.','clock',[],true)
   feed.append(body);feed.style.marginTop='20px';root.append(feed)
   root.append(el('p','Las conexiones pueden omitir subagentes, skills o herramientas. La actividad es informativa y puede tener huecos; el estado del plan se consulta por separado.','native-limits'))
-  if(focusedRun)root.querySelector('button[data-run="'+focusedRun+'"]')?.focus({preventScroll:true})
   if(restoreLegend)activityLegend.focus({preventScroll:true})
   await refreshRun()
  }
