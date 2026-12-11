@@ -290,10 +290,14 @@ def check_event_status(client, event, worker, deadline):
 def cleanup_event(client, event, worker):
     tombstone = {**event, "event_id": str(uuid5(NAMESPACE_URL, f"{event['event_id']}:delete")),
                  "version": event["version"] + 1, "event_type": "delete",
-                 "payload": {"title": "Limpieza de integración", "validation_status": "observed"}}
-    # Si el envío pierde la respuesta, el recibo de la lápida confirma la limpieza.
+                 # El contrato exige `title` y `content` en todo evento, también en `delete`.
+                 "payload": {"title": "Limpieza de integración", "content": "", "validation_status": "observed"}}
     response = client.call_tool("remember", {"event": tombstone}, write=True)
     debug_event("remember", client, tombstone, response=response)
+    if response.get("error") == "tool_error":
+        # Un rechazo de la herramienta es definitivo: no habrá recibo que esperar.
+        raise CheckFailed("limpieza", "Kairos rechazó la lápida del evento de prueba")
+    # Si el envío pierde la respuesta, el recibo de la lápida confirma la limpieza.
     check_event_status(client, tombstone, worker, monotonic() + EVENT_STATUS_TIMEOUT)
 
 
