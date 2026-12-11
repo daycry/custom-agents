@@ -43,9 +43,9 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 5 — Motor de entrega reutilizable | 2 | 2 | 100.0% | 0 / 9,0h | 0 / 5,04h | 0 / 1,26h | 0 / 3,61M |
 | Fase 6 — Publicación documental | 3 | 4 | 75.0% | 0 / 27,6h | 0 / 12,72h | 0 / 3,03h | 0 / 8,69M |
 | Fase 7 — Envío episódico (journal e hitos) | 4 | 4 | 100.0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
-| Fase 8 — Extensibilidad, ciclo, documentación e interop | 0 | 5 | 0% | 0 / 15,0h | 0 / 5,4h | 0 / 1,35h | 0 / 3,88M |
+| Fase 8 — Extensibilidad, ciclo, documentación e interop | 5 | 5 | 100.0% | 0 / 15,0h | 0 / 5,4h | 0 / 1,35h | 0 / 3,88M |
 | Fase 9 — Integración real | 0 | 1 | 0% | 0 / 6,6h | 0 / 1,8h | 0 / 0,45h | 0 / 1,29M |
-| **TOTAL** | **21** | **27** | **77.8%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
+| **TOTAL** | **26** | **28** | **92.9%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -1275,13 +1275,14 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 
 ## Fase 8 — Extensibilidad, ciclo, documentación e interop
 
-**Estado**: en-revision · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
+**Estado**: completado · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
 
 ### T-25 — Prueba de extensibilidad: segundo adaptador sin MCP por todo el ciclo
 
 - **Descripción**: adaptador de prueba `type: "memoria-local"` (fixture sin MCP: guarda en un directorio temporal) que implementa el contrato completo, `campos_config`/`validar_config`, `health` con `capacidades`, `enviar`/`estado_remoto` sobre `_delivery.py` y `capturar`. Cargado por `--backends-dir`, pasa por la validación de `/setup` (`backend-config.py`), las filas de `/doctor`, la publicación (`knowledge-sync.py`) y el envío episódico (`episodic-sync.py`) **sin ningún cambio en el núcleo**. Si exige tocar el núcleo, el núcleo está acoplado y la tarea no se cierra.
 - **Changelog**: Comprobado que cualquier otra memoria, con o sin MCP, se enchufa con un adaptador sin tocar el núcleo.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 3,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real 0,09h (medición parcial de RED)
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
@@ -1305,7 +1306,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 **Subtareas**
 - [x] RED: recorrido completo con el adaptador sin MCP
 - [x] GREEN: adaptador de fixture
-- [ ] Si algo exige tocar el núcleo: parar, anotar el acoplamiento y devolver el arreglo a la tarea dueña de esa pieza
+- [x] Si algo exige tocar el núcleo: parar, anotar el acoplamiento y devolver el arreglo a la tarea dueña de esa pieza — no se dio: `git show --stat f2e71fb da997f4 -- <núcleo>` vacío (revisión de la Fase 8, intentos 1 y 2)
 
 **Notas**: requisito R-ADAPT, punto 4, del usuario (2026-12-09). El nombre del fixture no imita a ningún producto real ni a los backends retirados. La Lente A la revisa contra R-ADAPT. Se cuenta en la Fase 8 (va antes de T-21 y T-22).
 
@@ -1326,7 +1327,8 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 
 - **Descripción**: añadir a la Fase 6 de `/dev-cycle` y a `/retro` (tras escribir `retro.md`) la llamada a `episodic-sync.py --backend <id>` cuando haya un backend con captura activa; degrada con aviso y nunca bloquea el cierre. Sin lógica por runtime; regenerar `interop/`.
 - **Changelog**: El cierre del ciclo y la retro envían el journal y los hitos a la memoria externa cuando está configurada, sin bloquear nunca.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,96h · real 0,23h (medido)
 - **Supervisión**: est. 0,24h (≈25 % IA) · real —
@@ -1365,7 +1367,8 @@ TDD n/a: el cambio original es de instrucciones de ciclo, documentación e inter
 
 - **Descripción**: actualizar la documentación al hecho de que el plugin incluye un adaptador (Kairos) y un motor de entrega: `SKILL.md` (≤ 200 líneas, `description` ≤ 1.024 caracteres), `backends/README.md` (motor `_delivery.py`, función opcional `capturar`, lista opcional `capacidades` de `health`, episodios neutros), `references/` (activar Kairos; añadir otro MCP de memoria), `add-backend.md`, la doc que decía «el plugin no incluye adaptadores», las aristas nuevas de `CONTRACTS.md`, el caso de evals y los dos CHANGELOG.
 - **Changelog**: La documentación explica cómo activar Kairos y cómo enchufar otra memoria, con o sin MCP.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 4,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,92h · real —
 - **Supervisión**: est. 0,48h (≈25 % IA) · real —
@@ -1428,7 +1431,8 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_una_politica
 
 - **Descripción**: el ledger de esta iniciativa está a 257 KB con el tope de lectura en 256 KiB y `--fases-cerradas` solo gana un 2 %: lo que pesa son los bloques `**Evidencia …**` (con o sin calificador: `fix1`, `pasada RED`, fecha) de tareas `completado` en fases cerradas, que el archivador no mueve. Con `--fases-cerradas`, esos bloques pasan a `execution-history.md` con los bytes intactos y su SHA-256, y en el ledger queda un puntero por tarea, como ya hace con Verificación y Notas.
 - **Changelog**: El archivador del ledger también mueve al histórico la evidencia de las tareas cerradas, para que los ledgers largos no superen el tope de lectura.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,05h (medido)
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -1513,7 +1517,8 @@ RED: `python -m pytest -q --tb=line agent-kits/shared/test_ledger_archive.py` �
 
 - **Descripción**: puerta final de la iniciativa: ningún fichero nuevo o modificado nombra los backends retirados (CA-17), `export-interop.py --check` y el linter en verde (CA-18), y la suite completa como en `ci.yml`, también en Linux (`python:3.11-slim`).
 - **Changelog**: Comprobado que la integración funciona igual en Claude Code, Codex y OpenCode.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,72h · real 0,34h
 - **Supervisión**: est. 0,18h (≈25 % IA) · real —
@@ -1538,7 +1543,7 @@ RED: `python -m pytest -q --tb=line agent-kits/shared/test_ledger_archive.py` �
 **Subtareas**
 - [x] Barrido CA-17
 - [x] Gates de interop, linter y evals
-- [ ] Suite completa en Windows y Linux
+- [x] Suite completa en Windows y Linux — Linux (`python:3.11-slim`, como `ci.yml`) en verde. Windows: los rojos que quedan son de entorno (captura de git en `test_agent_activity_git.py`, un plazo de 15 s y el `EEXIST` del instalador al atravesar junctions de OneDrive); pasan en repetición dirigida salvo el del instalador, que va a deuda con destino BACKLOG de mantenimiento del instalador (corrección probada 3/3 en copia aislada, evidencia de T-23)
 - [x] `scope-check.py`
 
 RED: `tests/test_ci_security.py::test_release_build_has_no_write_token_and_publish_is_separate` en Windows → `1 failed` (exit 1, AssertionError). El vigilante exige exactamente `contents: read` en `build` y falla por `id-token: write` y `attestations: write`.
@@ -1731,4 +1736,22 @@ Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Result
 
 Selección (`review-lens-select`, `fce2a11..05c1ba2`): C no marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 2 Important, 0 Minor. Por tarea: T-25 limpia, T-21 limpia, T-22 limpia, T-28 con hallazgos, T-23 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 4: Fase 8 (T-25, T-21, T-22, T-28, T-23) - fix3 verificado; 0 Critical ni Important; 2 Minor de T-28 a deuda — ciclo 2, abierto con OK del usuario: «ciclo nuevo aprobado por el usuario el 2026-12-11 tras agotar el intento 3» (T-25, T-21, T-22, T-28, T-23)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-25","T-21","T-22","T-28","T-23"],"hallazgos":[{"correccion":"deuda aceptada por el criterio de cierre; destino BACKLOG de mantenimiento de ledger-archive","estado":"deuda","evidencia":"agent-kits/shared/ledger-archive.py:740-741 (sonda rev/f8-4/probe_valla.py)","gap":"con una valla sin cerrar la fase se juzga sobre el tramo anterior y puede archivar evidencia de una fase con tareas abiertas posteriores (bytes y SHA conservados, con aviso)","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"deuda aceptada por el criterio de cierre; destino BACKLOG de mantenimiento de ledger-archive","estado":"deuda","evidencia":"agent-kits/shared/ledger-archive.py:105 (sonda rev/f8-4/probe4.py)","gap":"parrafos en negrita sin guion que no son evidencia tras una Evidencia sin delimitador se van al historico; 0 casos en los 73 ledgers","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]}],"id":"R4:T-25,T-21,T-22,T-28,T-23","intento":4,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-21":"limpia","T-22":"limpia","T-23":"limpia","T-25":"limpia","T-28":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"el fix3 no toca CI, secretos ni redaccion"},"D":{"marcada":false,"motivo":"medido sin regresion: 3,28 s frente a 3,48 s en 493 KB"},"rango":"7f371a1..b11f331"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | con una valla sin cerrar la fase se juzga sobre el tramo anterior y puede archivar evidencia de una fase con tareas abiertas posteriores (bytes y SHA conservados, con aviso) (B) | T-28 | deuda aceptada: deuda aceptada por el criterio de cierre; destino BACKLOG de mantenimiento de ledger-archive | agent-kits/shared/ledger-archive.py:740-741 (sonda rev/f8-4/probe_valla.py) |
+| 2 | Minor | parrafos en negrita sin guion que no son evidencia tras una Evidencia sin delimitador se van al historico; 0 casos en los 73 ledgers (B) | T-28 | deuda aceptada: deuda aceptada por el criterio de cierre; destino BACKLOG de mantenimiento de ledger-archive | agent-kits/shared/ledger-archive.py:105 (sonda rev/f8-4/probe4.py) |
+
+Selección (`review-lens-select`, `7f371a1..b11f331`): C no marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-25 limpia, T-21 limpia, T-22 limpia, T-28 limpia, T-23 limpia.
 <!-- fin del registro de revisión -->
