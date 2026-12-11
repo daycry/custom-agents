@@ -713,3 +713,42 @@ def test_lectura_usa_la_base_mcp_configurada_sin_anadir_una_ruta_fija(cli, fake_
     assert {request.path for request in server.requests} == {endpoint}
     assert_ok(result)
     assert READ_TOOLS.intersection(call["name"] for call in tool_calls(server))
+
+
+def test_todo_evento_episodico_del_arnes_cumple_el_payload_del_contrato(cli, fake_mcp):
+    """El contrato de Kairos exige `title` y `content` (cadena, puede ser vacía) en todo evento,
+    también en la lápida `delete` de la limpieza (CA-20 real, 2026-12-11)."""
+    run, _ = cli
+    with fake_mcp(episodic=True) as server:
+        assert_ok(run("--fase", "episodica", port=server.port))
+        events = [call["arguments"]["event"] for call in tool_calls(server) if call["name"] == "remember"]
+    assert any(event.get("event_type") == "delete" for event in events), events
+    for event in events:
+        payload = event.get("payload") or {}
+        assert isinstance(payload.get("title"), str) and payload["title"], event
+        assert isinstance(payload.get("content"), str), event
+
+
+def test_un_rechazo_de_la_lapida_falla_al_momento_sin_esperar_su_recibo(cli, fake_mcp):
+    run, _ = cli
+    with fake_mcp(episodic=True) as server:
+        original = server.writes["remember"]
+
+        def remember(name, arguments):
+            if arguments["event"].get("event_type") == "delete":
+                return server.format_tool_result(
+                    "Input validation error: 'content' is a required property", is_error=True)
+            return original(name, arguments)
+
+        server.writes["remember"] = remember
+        result = run("--fase", "episodica", port=server.port)
+        history = tool_calls(server)
+
+    assert result.returncode != 0
+    output = result.stdout + "\n" + result.stderr
+    assert re.search(r"^kairos-it: FALLO [^:\n]*: .*(l[aá]pida|limpieza)", output, re.MULTILINE | re.IGNORECASE), output
+    delete_ids = {call["arguments"]["event"]["event_id"] for call in history
+                  if call["name"] == "remember" and call["arguments"]["event"].get("event_type") == "delete"}
+    assert delete_ids
+    assert not [call for call in history
+                if call["name"] == "event_status" and call["arguments"]["event_id"] in delete_ids]
