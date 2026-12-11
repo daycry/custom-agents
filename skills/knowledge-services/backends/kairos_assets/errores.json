@@ -60,7 +60,7 @@
       "status": "permanente"
     },
     {
-      "pattern": "Error executing tool \\S+: (?:Approved sources require privacy review before publication|Validated sources require privacy review before capture|Sensitive capture metadata requires privacy review|Sensitive source metadata requires privacy review|Generated capture metadata requires privacy review|[A-Za-z][A-Za-z0-9 _.-]* requires privacy review|Private blocks must use balanced private tags|Private key blocks must be complete before redaction|Privacy input exceeds its supported bound|Secret assignments must have balanced quotes|Capture text exceeds its supported bound|Serialized privacy input is too deeply nested)",
+      "pattern": "Error executing tool \\S+: (?:Approved sources require privacy review before publication|Validated sources require privacy review before capture|Sensitive capture metadata requires privacy review|Sensitive source metadata requires privacy review|Generated capture metadata requires privacy review|[A-Za-z][A-Za-z0-9 _.-]* requires privacy review|Private blocks must use balanced private tags|Private key blocks must be complete before redaction|Privacy input exceeds its supported bound|Secret assignments must have balanced quotes|Capture text exceeds its supported bound|Serialized privacy input is too deeply nested|Serialized privacy input exceeds its scan budget)",
       "status": "permanente"
     }
   ]

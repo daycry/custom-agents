@@ -696,15 +696,15 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 ## Fase 6 — Publicación documental
 
-**Estado**: en-progreso · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
+**Estado**: en-revision · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
 
 ### T-27 — Mantenimiento: oráculo de privacidad al día con el T-42 cerrado de Kairos
 
 - **Descripción**: la revisión de la Fase 3 (intento 1, m4) vio que Kairos cambió con T-42 fix2 (6506afd, ed603c6, d549dac) y después con fix3 su presupuesto de reescaneo: ahora es por cadena y cuenta las claves. Con el oráculo de 83a2374, el cliente acepta un JSON que el servidor nuevo rechaza con «Serialized privacy input exceeds its scan budget». Esta tarea, que va antes de la primera publicación (Fase 6) y se hace cuando Kairos cierre T-42, vendoriza el `privacy.py` de esa versión (commit y los dos sha256 en la ficha), adapta `_validar_reescaneo` al presupuesto nuevo y añade a `errores.json` la regla del mensaje nuevo. También contrasta el caso de un JSON demasiado profundo para `json.loads` (`RecursionError`).
 - **Changelog**: La redacción local vuelve a coincidir con el comprobador de privacidad vigente de Kairos y el plugin reconoce su nuevo mensaje de rechazo.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: backend
-- **Tiempo IA (ejec.)**: est. 0,6h · real —
+- **Tiempo IA (ejec.)**: est. 0,6h · real 0,18h (medición parcial de la sesión que abrió la ventana)
 - **Dependencias**: T-26 (completada); T-42 de Kairos cerrado (lo confirma la sesión kairos por el tablero)
 - **Oráculo fijado (sesión kairos, 2026-12-10, fase 8 cerrada):** el commit **`4417ef8`** de la rama `feat/access-control`, ya en remoto. De él se vendorizan:
   - `server/memory_platform/privacy.py`;
@@ -742,16 +742,27 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
   - `KAIROS_REPO_DIR=<knowledge-graphs con T-42 cerrado> python tests/integration/privacy-oracle-drift.py` → `OK`
 
 **Criterios de aceptación**
-- [ ] (fix3 de T-48 de Kairos, 2026-12-10) La redacción local cubre como superconjunto: escalares planos multilínea, bloque tras contexto de entropía (`sig: |`), flags de línea de órdenes con nombre de secreto (`--password=`, `--api-key v`, `-D…password=`, `${X:-password=…}`), el valor sin comillas que acaba en espacio o en `; , ) } ]`, y la idempotencia. El contrato se lee como `kairos/redaction-cases/v2`.
-- [ ] El oráculo vendorizado es el `privacy.py` del T-42 cerrado, con commit y los dos sha256 en la ficha.
-- [ ] La sonda `{"nota": <JSON en 5 capas>, "relleno": "x"*20000}` y los casos del fuzz de superconjunto dan la misma decisión en local que en el oráculo (acepta o `RedaccionInvalida`), sin perder redacciones y con coste lineal.
-- [ ] `errores.json` clasifica «Serialized privacy input exceeds its scan budget» con `re.fullmatch`, y un test lo cubre.
-- [ ] (deuda del intento 6 de la Fase 6, Minor de D) Los nombres encadenados por CR no disparan el coste de la redacción YAML: 1 MiB de `k` + CR repetido tarda lo mismo que en a6183bb (≈ 1 s, hoy 33 s), con un test de coste que lo cubra (`scratchpad/km/rev/f13/cost3.py`; `agent-kits/shared/redact.py:503-505,721`).
-- [ ] (fuera de lente en el intento 6 de la Fase 6) Las continuaciones de escalar plano `- password: abc` + línea sangrada, `password: abc` + línea en blanco + línea sangrada y `? password` + `: abc` + línea sangrada no dejan K a la vista (hoy el oráculo 4417ef8 acepta la salida, pero el superconjunto local debe redactarlas).
-- [ ] (fase 9 de Kairos, T-50, 2026-12-10) Una clave de objeto con forma de secreto (prefijo de proveedor, JWT o `mp_`) se redacta en local antes de enviar, en `structured` y en cualquier objeto anidado, y nunca se manda una clave así: el servidor la rechaza con 422 `sensitive_source_requires_review`. Una clave que solo es un NOMBRE sensible (`password`) no se trata como secreto. El fuzz de superconjunto incluye claves con forma de secreto.
+- [x] (fix3 de T-48 de Kairos, 2026-12-10) La redacción local cubre como superconjunto: escalares planos multilínea, bloque tras contexto de entropía (`sig: |`), flags de línea de órdenes con nombre de secreto (`--password=`, `--api-key v`, `-D…password=`, `${X:-password=…}`), el valor sin comillas que acaba en espacio o en `; , ) } ]`, y la idempotencia. El contrato se lee como `kairos/redaction-cases/v2`.
+- [x] El oráculo vendorizado es el `privacy.py` del T-42 cerrado, con commit y los dos sha256 en la ficha.
+- [x] La sonda `{"nota": <JSON en 5 capas>, "relleno": "x"*20000}` y los casos del fuzz de superconjunto dan la misma decisión en local que en el oráculo (acepta o `RedaccionInvalida`), sin perder redacciones y con coste lineal.
+- [x] `errores.json` clasifica «Serialized privacy input exceeds its scan budget» con `re.fullmatch`, y un test lo cubre.
+- [x] (deuda del intento 6 de la Fase 6, Minor de D) Los nombres encadenados por CR no disparan el coste de la redacción YAML: 1 MiB de `k` + CR repetido tarda lo mismo que en a6183bb (≈ 1 s, hoy 33 s), con un test de coste que lo cubra (`scratchpad/km/rev/f13/cost3.py`; `agent-kits/shared/redact.py:503-505,721`).
+- [x] (fuera de lente en el intento 6 de la Fase 6) Las continuaciones de escalar plano `- password: abc` + línea sangrada, `password: abc` + línea en blanco + línea sangrada y `? password` + `: abc` + línea sangrada no dejan K a la vista (hoy el oráculo 4417ef8 acepta la salida, pero el superconjunto local debe redactarlas).
+- [x] (fase 9 de Kairos, T-50, 2026-12-10) Una clave de objeto con forma de secreto (prefijo de proveedor, JWT o `mp_`) se redacta en local antes de enviar, en `structured` y en cualquier objeto anidado, y nunca se manda una clave así: el servidor la rechaza con 422 `sensitive_source_requires_review`. Una clave que solo es un NOMBRE sensible (`password`) no se trata como secreto. El fuzz de superconjunto incluye claves con forma de secreto.
 
 
 RED: `test_redact_para.py, test_kairos_salud.py y test_kairos_config.py (selección T-27)` falló con 69 failed, 28 passed, 754 deselected in 10.97s (exit 1). Todos por AssertionError: límites de token, flags, terminadores, curl, YAML, sufijos #N y miembros duplicados con marcador, fuzz de claves, ancho completo, %3D, entropía sin nombre, presupuesto por cadena y claves, RecursionError y fullmatch del mensaje. Ya pasan procedencia/v2, YAML de entropía, ancla y etiqueta, llaves y corchetes de cierre, booleano, opciones proxy, duplicado público y último valor, los 9 casos de claves en structured, presupuesto previo y 4 casos de rutas/ACL. Serie: 1 failed, 1 passed, 742 deselected in 35.57s (exit 1). AssertionError de CR: 128 KiB en 3,50 s y 1 MiB en 30,57 s frente a 5 s. Ya pasa el coste lineal del reescaneo. Deriva OK. usage-meter iniciado en Codex y ventana abierta para GREEN · 2026-12-11.
+
+**Evidencia GREEN (2026-12-11)**
+
+- Verificación declarada en Windows con los tests del RED intactos. Pytest con -n 2 y la selección not serie devolvió **1630 passed in 192.26s**. La selección serie sin xdist devolvió **36 passed, 1630 deselected in 132.36s**. El lote adicional de configuración devolvió **41 passed, 1 skipped** por permisos POSIX.
+- privacy-oracle-drift.py con KAIROS_REPO_DIR apuntando a la extracción de 2a74c233e46f en el scratchpad devolvió **OK**, sha256 d4621a29036acc064b63e43054bf17a93321a092e8444f78c5223e9d1c36f7f2. Los tres archivos coinciden en los SHA-256 de origen y normalizados de la ficha.
+- Fuzz de superconjunto, semilla 7 y 60.000 muestras. Hubo 45.973 salidas, 14.027 rechazos cerrados, **0 detecciones del oráculo y 0 salidas inestables**. También pasaron los fuzz del RED de claves y de decisiones de presupuesto, de 120 y 96 muestras.
+- Contrato v2 completo, 619 casos. Las 618 salidas quedaron limpias para el oráculo, sin fragmentos sensibles esperados ni cambios en la segunda pasada. Se rechazó el caso inválido de etiquetas privadas repartidas entre dos cadenas JSON.
+- Cadena k + CR en frío, 0,10 s para 128 KiB y **0,84 s para 1 MiB**. Pasaron el corpus de no regresión y los tests de coste lineal. El bloque compartido coincide byte a byte con HEAD.
+- La API de texto independiente conserva por compatibilidad una etiqueta aislada hf_ con 34 repeticiones de una misma minúscula, que sí detecta el oráculo. La vía de envío redacta esa etiqueta como clave y como valor.
+- Interop regenerado y comprobado, **84 ficheros al día**. Lint del plugin, **0 errores y 16 avisos previos**. Control de alcance con base 1436aaa, **0 fuera de alcance**. Ledger lint, **0 incoherencias y 2 avisos previos**.
+- usage-meter (Codex) cerró la ventana con **0,18 h IA de cobertura parcial y 39 min de reloj**. El relevo entre sesiones atribuyó uso solo a la sesión que abrió la ventana.
 
 ### T-14 — Construcción del documento: identidad, generación, evidencia del curator y topes
 

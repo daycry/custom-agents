@@ -22,6 +22,7 @@ antes de sustituirlos.
 el texto entero y lo avisa (fail-closed).
 """
 import collections
+from bisect import bisect_left
 import hashlib
 import json
 import math
@@ -463,10 +464,10 @@ _NOMBRE_SECRETO_RE = re.compile(
     r"|^pgpassword$|_(?:key|pass)$", re.I)
 # `*_key` que nunca guardan un secreto: sin esta lista, `idempotency_key` o `primary_key` se taparían.
 _NOMBRES_NO_SECRETOS = frozenset((
-    "primary_key", "foreign_key", "unique_key", "natural_key", "composite_key", "sort_key", "partition_key",
-    "range_key", "hash_key", "row_key", "shard_key", "routing_key", "cache_key", "idempotency_key",
-    "dedupe_key", "lookup_key", "group_key", "order_key", "object_key", "public_key", "first_pass"))
-_ESCAPE_UNICODE_RE = re.compile(r"\\+u([0-9a-fA-F]{4})")
+    "primary_key", "foreign_key", "sort_key", "partition_key", "range_key", "hash_key", "row_key",
+    "cache_key", "idempotency_key",
+    "public_key", "cluster_key"))
+_ESCAPE_UNICODE_RE = re.compile(r"(?<!\\)\\+u([0-9a-fA-F]{4})")
 _CAMEL_RE = re.compile(r"([a-z0-9])([A-Z])")
 # Nombre delante de `:`/`=`, con comillas (también escapadas, JSON dentro de una cadena): privacy.py:26.
 # El servidor también empieza un nombre justo detrás de `\`: `\nDB_PASSWORD=` es `nDB_PASSWORD`, nombre
@@ -476,7 +477,13 @@ _CAMEL_RE = re.compile(r"([a-z0-9])([A-Z])")
 #  2. detrás de `\`: comilla opcional sin barras y primer carácter `[A-Za-z_]` o `\uXXXX` con UNA barra;
 #     así cada posición de la racha se descarta en O(1) y el nombre (y el final) son los del servidor.
 _NOMBRE_CUERPO = r"""(?:[A-Za-z0-9_.-]|\\+u[0-9a-fA-F]{4}){0,127}"""
-_NOMBRE_FIN = r"""(?:\\*["'])?\s*[:=]\s*"""
+_NOMBRE_FIN = r"""(?:\\*["'])?\s*(?:=>|%3[dD]|[:=：＝])\s*"""
+_NOMBRE_ANCHO_RE = re.compile(r"(?<![Ａ-Ｚａ-ｚ０-９＿．－])([Ａ-Ｚａ-ｚ０-９＿．－]+)[ \t]*[=:＝：][ \t]*")
+_NOMBRE_ANCHO_TRAD = {i: i - 0xfee0 for i in range(0xff01, 0xff5f)}
+_FLAGS_SECRETOS_RE = re.compile(
+    r"""(?<![^ \t\r\n\f\v"';({])(?:--(?P<largo>[A-Za-z_][\w.-]{2,127})(?:=|[ \t]+(?=[^=\s]))"""
+    r"""|-(?P<corto>[A-Za-z_][\w.-]{2,127})=)|\$\{[A-Za-z_][A-Za-z0-9_]*:-(?P<defecto>[A-Za-z_][\w.-]{2,127})=""",
+    re.ASCII)
 
 
 def _patron_nombres(fin, comillas=r"""["']""", cuerpo=_NOMBRE_CUERPO):
@@ -490,22 +497,27 @@ _NOMBRES_RE = _patron_nombres(_NOMBRE_FIN)
 # Valores que el servidor ya da por seguros (privacy.py:27) y su prefijo seguro (privacy.py:39).
 _VALOR_SEGURO_RE = re.compile(
     r"^(?:\[(?:REDACTED|REDACTADO)\]|REDACTED|REDACTADO|changeme|replace[_ -]?me|example-placeholder-value"
-    r"|<(?:REDACTED|SECRET|PASSWORD|TOKEN|API_KEY|YOUR_[A-Z_]+)>|\$\{[A-Za-z_][A-Za-z0-9_]*\})$", re.I)
-_PREFIJO_SEGURO_RE = re.compile(r"""(?:\[(?:REDACTED|REDACTADO)\]|\$\{[A-Za-z_][A-Za-z0-9_]*\})(?=$|[\s,;&}\]"'])""",
-                                re.I)
+    r"|<(?:REDACTED|SECRET|PASSWORD|TOKEN|API_KEY|YOUR_[A-Z_]+)>|\$\{[A-Za-z_][A-Za-z0-9_]*\})$", re.I | re.ASCII)
+_PREFIJO_SEGURO_RE = re.compile(r"""(?:\[(?:REDACTED|REDACTADO)\]|\$\{[A-Za-z_][A-Za-z0-9_]*\})(?=$|[ \t\r\n\f\v,;)&}\]"']|\\+["'])""",
+                                re.I | re.ASCII)
 _COMILLA_VALOR_RE = re.compile(r"""(\\*)(["'])""")
-_FIN_VALOR_RE = re.compile(r"""[\r\n&}\]"']""")      # terminador del valor sin comillas (privacy.py:55)
-_TRAS_MARCADOR_RE = re.compile(r"""$|[\s,;&}\]"']""")  # lo único que puede seguir al marcador (privacy.py:39)
+_FIN_VALOR_RE = re.compile(r"""[ \t\r\n\f\v;,)&}\]"']""")
+_FIN_VALOR_LEGADO_RE = re.compile(r"""[\r\n&}\]"']""")
+_TRAS_MARCADOR_RE = re.compile(r"""$|[ \t\r\n\f\v,;)&}\]"']""")
+_ESCALAR_JSON_SEGURO_RE = re.compile(r"null(?=[ \t\r\n]*[,}])")
+_PASS_BOOLEAN_RE = re.compile(r"""(?:true|false)(?=$|[ \t\r\n\f\v;,)&}\]])""", re.I | re.ASCII)
+_BASIC_PARA_RE = re.compile(r"Basic[ \t]+", re.I | re.ASCII)
+_BEARER_PARA_RE = re.compile(r"Bearer[ \t]+", re.I | re.ASCII)
+_BASIC_CONTINUACION_RE = re.compile(r"(?:\r\n|[\r\n])([ \t]*)([A-Za-z0-9+/]{8,}={0,2})(?=[ \t]*(?:[\r\n]|$))")
 _FIN_LINEA_RE = re.compile(r"\r?\n")
 _CLAVE_YAML_FIN = r"""(?:\\*["'\x60])?[ \t\r\f\v]*(?::[ \t\r\f\v]*|\Z)"""
 _CLAVE_YAML_RE = _patron_nombres(_CLAVE_YAML_FIN, r"""["'\x60]""")
-# También se comprueban nombres partidos por un CR dentro de una línea LF.
-_CLAVE_YAML_CR_RE = _patron_nombres(
-    _CLAVE_YAML_FIN, r"""["'\x60]""", r"(?:[A-Za-z0-9_.-]|\r+(?=[A-Za-z0-9_.-])|\\+u[0-9a-fA-F]{4}){0,127}")
+# Comprobar nombres partidos por CR solo cerca de un sufijo que pueda ser sensible.
+# Quitar CR de la vista del nombre evita que una racha de CR tenga múltiples particiones.
 _CLAVE_YAML_TRAS_LIMITE_RE = re.compile(
     r"""((?:\\*["'\x60])?((?:[A-Za-z_]|\\+u[0-9a-fA-F]{4})""" + _NOMBRE_CUERPO + ")" + _CLAVE_YAML_FIN + ")")
 _ASIGNACION_YAML_TRAS_LIMITE_RE = re.compile(
-    r"""((?:\\*["'])?((?:[A-Za-z_]|\\+u[0-9a-fA-F]{4})""" + _NOMBRE_CUERPO + r""")(?:\\*["'])?\s*:\s*)""")
+    r"""((?:\\*["'])?((?:[A-Za-z_]|\\+u[0-9a-fA-F]{4})""" + _NOMBRE_CUERPO + ")" + _NOMBRE_FIN + ")")
 # Los escapes de transporte y de terminal también delimitan nombres para el oráculo.
 _LIMITE_CODIFICADO_RE = re.compile(
     r"(?:\x1b|\\(?:u001[bB]|x1[bB]|e|033))\[|\x9b|"
@@ -520,8 +532,8 @@ _POSIBLE_BLOQUE_YAML_RE = re.compile(r"[|>&!]")
 _LINEA_YAML_RE = re.compile(r"([^\n]*?)(" + _FIN_LINEA_RE.pattern + r"|\Z)")
 _LINEA_YAML_CR_RE = re.compile(r"([^\r\n]*)(\r\n|[\r\n]|\Z)")
 _CR_SUELTO_RE = re.compile(r"\r(?!\n)")
-_POSIBLE_CONTINUACION_YAML_RE = re.compile(r"[\r\n] ")
-_INICIO_CONTINUACION_YAML_RE = re.compile(r"\r* ")
+_POSIBLE_CONTINUACION_YAML_RE = re.compile(r"[\r\n][ \t]")
+_INICIO_CONTINUACION_YAML_RE = re.compile(r"(?:[ \t]*(?:\r(?!\n)|\r?\n))*[ \t]")
 _ESPACIOS_YAML_RE = re.compile(r" *")
 _SANGRIA_YAML_RE = re.compile(r"[ \t]*")
 _SANGRIA_CUERPO_YAML_RE = re.compile(r"\r*([ \t]*)")
@@ -530,39 +542,74 @@ _CITAS_YAML_RE = re.compile(r"(?:[ \t]*>)+")
 _NOMBRE_BLOQUE_EXTRA_RE = re.compile(r"key|auth|sig|signature|hmac|pat|credential", re.I | re.ASCII)
 _NOMBRES_BLOQUE_PUBLICOS = frozenset(("public_key", "cache_key", "partition_key", "foreign_key",
                                     "idempotency_key", "primary_key", "sort_key", "hash_key", "range_key", "row_key"))
-_PRIVADO_CANDIDATO_RE = re.compile(r"<\s*/?\s*private\b", re.I)
-_PRIVADO_TAG_RE = re.compile(r"<\s*(/?)\s*private\s*>", re.I)
+_PRIVADO_CANDIDATO_RE = re.compile(r"<\s*/?\s*private\b", re.I | re.ASCII)
+_PRIVADO_TAG_RE = re.compile(r"<\s*(/?)\s*private\s*>", re.I | re.ASCII)
 _PEM_INICIO_PARA_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")
 _PEM_FIN_PARA_RE = re.compile(r"-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")
-# Patrones de formato, en el orden del servidor (privacy.py:19-24) más los propios y los del hito B. Cada
-# coincidencia se sustituye ENTERA: el esquema (`Bearer`, `postgres://usuario:`) también es parte del valor.
-_PATRONES_PARA = (
-    re.compile(r"(?<![A-Za-z0-9_-])sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{32,}(?![A-Za-z0-9_-])"),
-    re.compile(r"(?<![A-Z0-9])AKIA[A-Z0-9]{16}(?![A-Z0-9])"),
-    re.compile(r"(?i)\bbearer[ \t]+[A-Za-z0-9._~+/=-]{20,}"),
-    re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{16,}"
-               r"|AIza[A-Za-z0-9_-]{30,})"),
-    _SECRETOS_RE[0],  # sk-ant-, sk-, gh*_, glpat-, AKIA/ASIA con 16+ caracteres
+# Formatos y límites de token del contrato de privacidad del servidor.
+_OPENAI = re.compile(r'sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{32,}(?![A-Za-z0-9_-])')
+_AWS = re.compile(r'AKIA[A-Z0-9]{16}(?![A-Z0-9])')
+_BEARER = re.compile(r'Bearer[ \t]+(?:eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|[A-Za-z0-9._~+/=-]{16,})',re.IGNORECASE | re.ASCII)
+_PROVIDER = re.compile(r'(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{16,}|AIza[A-Za-z0-9_-]{30,})')
+_TOKEN_PREFIJO_RE = re.compile(
+    r'(?:sk_live_[A-Za-z0-9]{24,}|sk_test_[A-Za-z0-9]{24,}|rk_live_[A-Za-z0-9]{24,}'
+    r'|glpat-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36,}|mp_[A-Za-z0-9_-]{43,})'
 )
-_PATRONES_HITO_B = (
-    # Stripe
-    re.compile(r"(?<![A-Za-z0-9_-])(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}"),
-    # `mp_` por forma y longitud: `'mp_' + secrets.token_urlsafe(48)` son 64 de `[A-Za-z0-9_-]` y pueden no
-    # llevar ningún dígito (repo knowledge-graphs, `store_auth.py:261`); `mp_utils` no llega a 43.
-    re.compile(r"(?<![A-Za-z0-9_-])mp_[A-Za-z0-9_-]{43,}"),
+_CURL_COMMAND = re.compile(r'curl(?:\.exe)?', re.IGNORECASE | re.ASCII)
+_CURL_WRAPPERS = frozenset(('sudo', 'env'))
+_CURL_LONG = r'--(?:proxy-)?user'
+_CURL_SHORT = r'-[A-Za-z0-9#]*?[uU]'
+_CURL_MARKER = re.compile(
+    r'(?P<command>(?i:curl(?:\.exe)?))(?=[ \t\f\v\\\x60^])'
+    r'|(?:^|(?<=[ \t\r\n\f\v]))(?P<option>' + _CURL_LONG + r'(?:[ \t]+|=)|' + _CURL_SHORT + r'[ \t]*)'
+    r'''|(?:^|(?<=[ \t\r\n\f\v]))(?:-d[ \t]*|--data(?:-[a-z]+)?(?:[ \t]+|=))(?P<data>["'])'''
+    r'''|(?P<continued>[\\\x60^]\r?\n)|[\r\n;&|]''', re.ASCII,
 )
-# `hf_` (34) y `npm_` (36) alfanuméricos: cuerpo de 30+ sin `_`/`-` (un identificador `hf_hub_download` los
-# lleva) con un dígito o mayúsculas y minúsculas; un token aleatorio sin ninguna de las dos es ≈ 1e-11.
-_HF_NPM_RE = re.compile(r"(?<![A-Za-z0-9_-])(?:hf|npm)_([A-Za-z0-9]{30,})")
+_CURL_USER = re.compile(r'''(?P<quote>["']?)[^ \t\r\n\f\v:'";&|<>]*:''')
+_CURL_ARGV = re.compile(
+    r"""\[[ \t\r\n]*(?:(?P<wrapper>["'])(?i:sudo|env)(?P=wrapper)[ \t\r\n]*,[ \t\r\n]*)*"""
+    r"""(?P<quote>["'])(?i:(?:[^"'\r\n]*[/\\])?curl(?:\.exe)?)(?P=quote)(?=[ \t\r\n]*,)""",
+    re.ASCII,
+)
+_CURL_SPLIT_USER = re.compile(r"""(?P<quote>["'])[^ \t\r\n\f\v'";&|<>]*(?P=quote):""")
+_CURL_ARG = re.compile(r'''[ \t\r\n]*,[ \t\r\n]*(?P<quote>["'])(?P<arg>(?:\\[\s\S]|(?!(?P=quote))[^\\])*)(?P=quote)''')
+_CURL_ARG_OPTION = re.compile(r'(?:' + _CURL_LONG + r'(?==|\Z)=?|' + _CURL_SHORT + r')', re.ASCII)
+_CURL_ARG_USER = re.compile(r'[^:]*:')
+_CURL_QUOTED_ARG = {
+    '"': re.compile(r'(?:[^"\\]|\\[\s\S])*"'),
+    "'": re.compile(r"[^']*'"),
+}
+_CURL_VALUE = {
+    '': re.compile(r'''(?:[^ \t\r\n\f\v"'\\;&|<>]|\\[^\r\n])*'''),
+    '"': re.compile(r'(?:[^"\\\r\n]|\\[^\r\n])*'),
+    "'": re.compile(r"[^'\r\n]*"),
+}
+_CURL_CLEAN_PASSWORD = re.compile(
+    r'''\[(?:REDACTED|REDACTADO)\](?=\\|$|[ \t\r\n\f\v"';&|<>])''', re.IGNORECASE | re.ASCII,
+)
+_NUMERIC_USER = re.compile(r'[0-9]+:[0-9]+\Z')
+_WORD = re.compile(r'[A-Za-z0-9_]')
+_UNICODE_WORD = re.compile(r'\w')
+_AWS_WORD = re.compile(r'[A-Z0-9]')
+_SK_WORD = re.compile(r'[A-Za-z0-9_-]')
+_COMILLAS = frozenset(('"', "'"))
+_HEX_CHARS = frozenset('0123456789abcdefABCDEF')
+_PATRONES_LOCALES = (
+    _SECRETOS_RE[0],
+    re.compile(r"(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}"),
+)
+# También cubre prefijos locales más cortos o pegados a un sufijo.
+_HF_NPM_RE = re.compile(r"(?:hf|npm)_([A-Za-z0-9]{30,})")
 _ESQUEMA_DSN = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+.-")
 _LETRA_ASCII = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
-_DSN_USUARIO_RE = re.compile(r"""[^\s/@"'<>]*""")
-_DSN_HOST_RE = re.compile(r"""[^\s"'<>]+""")
+_DSN_USUARIO_RE = re.compile(r"""[^ \t\r\n\f\v/@"'<>]*""")
+_DSN_HOST_RE = re.compile(r"""[^ \t\r\n\f\v"'<>]+""")
 # Alta entropía, CONSERVADOR: solo con una palabra de secreto en las 40 posiciones anteriores de la misma
 # línea. Se conservan los hexadecimales, las referencias propias y los identificadores sin dígitos.
 _ENTROPIA_CONTEXTO_RE = re.compile(
     r"(?i)\b(?:api[ _-]?key|secret|secreto|token|password|passwd|passphrase|contrase[ñn]a|clave|credentials?"
     r"|credencial(?:es)?|auth|bearer|private[ _-]?key|access[ _-]?key)\b")
+_ENTROPIA_SOLA_RE = re.compile(r"[A-Za-z0-9]{20,}")
 _ENTROPIA_CANDIDATA_RE = re.compile(r"(?<![A-Za-z0-9+_=-])[A-Za-z0-9+_=-]{20,}(?![A-Za-z0-9+_=-])")
 _HEX_RE = re.compile(r"[0-9a-fA-F-]+")
 _ENTROPIA_VENTANA = 40
@@ -570,7 +617,7 @@ _ENTROPIA_MINIMA = 3.5  # bits por carácter; una clave aleatoria de 20+ caracte
 
 
 def _normalizar_nombre_secreto(clave):
-    nombre = _ESCAPE_UNICODE_RE.sub(lambda m: chr(int(m[1], 16)), str(clave))
+    nombre = _ESCAPE_UNICODE_RE.sub(lambda m: chr(int(m[1], 16)), str(clave)).strip().translate(_NOMBRE_ANCHO_TRAD)
     return _CAMEL_RE.sub(r"\1_\2", nombre).replace(".", "_").replace("-", "_")
 
 
@@ -624,8 +671,195 @@ def _pem_para(texto, marcador):
     return "".join(partes)
 
 
+def _limite_token(text, start, extra='', word=None):
+    if not start:
+        return True
+    previous = text[start - 1]
+    if previous not in extra and not (word.fullmatch(previous) if word else
+                                      previous.isalnum() or previous in '_-'):
+        return True
+    if start >= 2 and text[start - 2] == '\\' and previous in 'abfnrtv"\\':
+        return True
+    if previous == '-' and text[start - 2:start] == ':-':
+        return True
+    if previous in _HEX_CHARS:
+        if start >= 3 and text[start - 3] == '%' and text[start - 2] in _HEX_CHARS:
+            return True
+        if start >= 5 and text[start - 5:start - 2] == '%25' and text[start - 2] in _HEX_CHARS:
+            return True
+        for width, escape in ((2, '\\x'), (4, '\\u'), (4, '%u'), (4, '%U'), (8, '\\U')):
+            if (start >= width + 2 and text.startswith(escape, start - width - 2)
+                    and all(c in _HEX_CHARS for c in text[start - width:start])):
+                return True
+    if '@' <= previous <= '~':
+        # The final byte of a CSI follows parameters/intermediates, never letters.
+        at = start - 2
+        while at >= 0 and ' ' <= text[at] <= '?':
+            at -= 1
+        if at >= 0 and text[at] == '\x9b':
+            return True
+        if at >= 0 and text[at] == '[':
+            return text.endswith(('\x1b', r'\u001b', r'\u001B', r'\x1b', r'\x1B', r'\e', r'\033'), 0, at)
+    return False
+
+
+def _tramos_patron(text, pattern, word):
+    for match in pattern.finditer(text):
+        if _limite_token(text, match.start(), word=word):
+            yield match.span()
+
+
+def _inicio_argv_curl(arguments):
+    for index, value in enumerate(arguments):
+        if not isinstance(value, str):
+            break
+        basename = re.split(r'[/\\]', value)[-1]
+        if _CURL_COMMAND.fullmatch(basename):
+            return index + 1
+        if basename.lower() not in _CURL_WRAPPERS:
+            break
+    return None
+
+
+def _tramos_prefijo(text):
+    for match in _TOKEN_PREFIJO_RE.finditer(text):
+        start, end = match.span()
+        after = text[end] if end < len(text) else ''
+        if _limite_token(text, start) and not (after.isalnum() or after in ('_', '-')):
+            yield start, end
+
+
+def _valores_argv_curl(arguments):
+    consumes_next = False
+    for index, arg in arguments:
+        if not isinstance(arg, str):
+            consumes_next = False
+            continue
+        if consumes_next:
+            consumes_next = False
+            begin = 0
+        else:
+            option = _CURL_ARG_OPTION.match(arg)
+            if not option:
+                continue
+            begin = option.end()
+            if begin == len(arg):
+                consumes_next = not arg.endswith('=')
+                continue
+        user = _CURL_ARG_USER.match(arg, begin)
+        if user and user.end() < len(arg) and not _VALOR_SEGURO_RE.fullmatch(arg[user.end():]):
+            yield index, user.end(), len(arg)
+
+
+def _tramos_argv_curl(text):
+    position = 0
+    while command := _CURL_ARGV.search(text, position):
+        position = command.end()
+
+        def arguments():
+            nonlocal position
+            while argument := _CURL_ARG.match(text, position):
+                position = argument.end()
+                yield argument.start('arg'), argument['arg']
+
+        for index, begin, end in _valores_argv_curl(arguments()):
+            yield index + begin, index + end
+
+
+def _tramos_curl(text):
+    if '-' not in text:
+        return
+    curl = False
+    position = 0
+    while marker := _CURL_MARKER.search(text, position):
+        position = marker.end()
+        if marker['command']:
+            if _limite_token(text, marker.start(), extra='.'):
+                curl = True
+            continue
+        option = marker['option']
+        if not option:
+            if marker['data']:
+                if curl:
+                    quoted = _CURL_QUOTED_ARG[marker['data']].match(text, position)
+                    if quoted:
+                        position = quoted.end()
+            elif not marker['continued']:
+                curl = False
+            continue
+        if not curl and not option.startswith('--'):
+            continue
+        user = _CURL_USER.match(text, position)
+        split_user = _CURL_SPLIT_USER.match(text, position) if curl and not user else None
+        user = user or split_user
+        if not user:
+            continue
+        begin = user.end()
+        quote = '' if split_user else user['quote']
+        if not quote and text[begin:begin + 1] in _COMILLAS:
+            quote = text[begin]
+            begin += 1
+        if clean := _CURL_CLEAN_PASSWORD.match(text, begin):
+            position = clean.end()
+            continue
+        value = _CURL_VALUE[quote].match(text, begin)
+        position = value.end()
+        if not curl:
+            username = user[0][len(user['quote']):]
+            if username == ':' or '\\' in username or _NUMERIC_USER.fullmatch(username + value[0]):
+                continue
+        if value[0] and not _VALOR_SEGURO_RE.fullmatch(value[0]):
+            yield value.span()
+
+
+def _tramos_jwt(text):
+    position = 0
+    while prefix := _JWT_PREFIJO_RE.search(text, position):
+        if not _limite_token(text, prefix.start(), word=_UNICODE_WORD):
+            position = prefix.end()
+            continue
+        # Los prefijos posteriores de esta racha comparten cola y tienen menos caracteres.
+        run = _JWT_RACHA_RE.match(text, prefix.end())
+        position = run.end() if run else prefix.end()
+        if position - prefix.end() >= 8 and (tail := _JWT_COLA_RE.match(text, position)):
+            position = tail.end()
+            yield prefix.start(), position
+
+
+_JWT_PREFIJO_RE = re.compile("eyJ")
+
+
+def _redactar_tramos(texto, tramos, marcador):
+    partes, cursor = [], 0
+    for inicio, fin in tramos:
+        partes.extend((texto[cursor:inicio], marcador))
+        cursor = fin
+    if not partes:
+        return texto
+    partes.append(texto[cursor:])
+    return "".join(partes)
+
+
+_PATRONES_CON_LIMITE = ((_OPENAI, _SK_WORD), (_AWS, _AWS_WORD), (_BEARER, _WORD), (_PROVIDER, _UNICODE_WORD))
+
+
+def _tokens_para(texto, marcador):
+    texto = _redactar_tramos(texto, _tramos_prefijo(texto), marcador)
+    for patron, palabra in _PATRONES_CON_LIMITE:
+        texto = _redactar_tramos(texto, _tramos_patron(texto, patron, palabra), marcador)
+    texto = _redactar_tramos(texto, _tramos_jwt(texto), marcador)
+    texto = _PATRONES_LOCALES[0].sub(lambda _m: marcador, texto)
+    texto = _redactar_tramos(texto, _tramos_patron(texto, _PATRONES_LOCALES[1], _SK_WORD), marcador)
+    texto = _hf_npm_para(texto, marcador)
+    return texto
+
+
 def _argumentos_para(texto, marcador):
     """Credenciales de `curl -u|--user` y `mysql -p|--password=` (mismo troceo que `redactar()`)."""
+    if "-" not in texto:
+        return texto
+    texto = _redactar_tramos(texto, _tramos_argv_curl(texto), marcador)
+    texto = _redactar_tramos(texto, _tramos_curl(texto), marcador)
     cambios = []
     _trocear(texto, 0, 0, cambios)
     if "'" in texto or '"' in texto:
@@ -659,13 +893,18 @@ def _fin_entrecomillado(texto, inicio, barras, comilla):
 
 
 def _fin_sin_comillas(texto, inicio):
-    """Fin de un valor sin comillas: el terminador del servidor (`\\r\\n&}]"'`, privacy.py:55), salvo una
-    comilla escapada con `\\`, que no cierra nada (`token=abc\\"; echo` en un JSON dentro de un texto): el
-    servidor corta antes de ella y deja la comilla desemparejada; aquí el valor sigue hasta el siguiente.
-    Lineal: cada búsqueda empieza donde acabó la anterior."""
+    """Localiza el delimitador del valor sin dejar una comilla escapada suelta."""
+    corte = _FIN_VALOR_RE.search(texto, inicio)
+    if corte is None:
+        return len(texto)
+    if corte[0] == ")" and corte.end() == len(texto):
+        return corte.end()
+    if corte[0] not in "\"'" or corte.start() == inicio or texto[corte.start() - 1] != "\\":
+        return corte.start()
+    # Una comilla escapada sin una apertura puede pertenecer al valor en una traza.
     cursor = inicio
     while True:
-        corte = _FIN_VALOR_RE.search(texto, cursor)
+        corte = _FIN_VALOR_LEGADO_RE.search(texto, cursor)
         if corte is None:
             return len(texto)
         k = corte.start()
@@ -717,9 +956,6 @@ def _cabeceras_yaml(texto, lineas):
             elif linea.strip() and not linea.lstrip().startswith("#"):
                 pendiente = None
         claves = _CLAVE_YAML_RE.finditer(linea)
-        if "\r" in linea:
-            partidas = (clave for clave in _CLAVE_YAML_CR_RE.finditer(linea) if "\r" in (clave[2] or clave[4]))
-            claves = merge(claves, partidas, key=lambda clave: clave.start())
         if "%" in linea or "\\" in linea or "\x1b" in linea or "\x9b" in linea:
             claves = merge(claves, _claves_yaml_codificadas(linea, _CLAVE_YAML_TRAS_LIMITE_RE),
                            key=lambda clave: clave.start())
@@ -766,6 +1002,9 @@ def _fin_bloque_yaml(texto, inicio, padre, prefijo, linea_valor, lineas):
     return fin
 
 
+_PREFIJO_ESCALAR_YAML_RE = re.compile(r"[ \t]*(?:[-?][ \t]+)*")
+
+
 def _tramos_yaml(texto, lineas, marcador):
     """Emite tramos disjuntos en orden para una lectura de los saltos de línea."""
     cursor = 0
@@ -780,23 +1019,39 @@ def _tramos_yaml(texto, lineas, marcador):
         bloque = valor != inicio or _BLOQUE_YAML_RE.match(linea, valor) is not None
         if not bloque:
             # Un escalar plano bajo una clave al comienzo de línea también puede continuar indentado.
-            if (not admite_plano or limite_prefijo != padre or inicio == len(linea)
+            if (not admite_plano or inicio == len(linea)
+                    or not _PREFIJO_ESCALAR_YAML_RE.fullmatch(linea_clave[:limite_prefijo])
+                    or _BASIC_PARA_RE.match(linea, inicio)
+                    or linea.startswith(("[", "{"), inicio)
                     or not _INICIO_CONTINUACION_YAML_RE.match(texto, renglon.end())
                     or _COMILLA_VALOR_RE.match(linea, inicio) or _PREFIJO_SEGURO_RE.match(linea, inicio)
                     or (linea.startswith(marcador, inicio) and _TRAS_MARCADOR_RE.match(linea, inicio + len(marcador)))
                     or _es_valor_seguro(linea[inicio:], marcador)):
                 continue
         fin = _fin_bloque_yaml(texto, renglon.end(), padre, linea_clave[:limite_prefijo], linea, lineas)
-        if not bloque and fin == renglon.end():
-            continue
+        if not bloque:
+            if fin == renglon.end():
+                continue
+            corte = _fin_sin_comillas(linea, inicio)
+            cuerpo = renglon.end()
+            sangria = _SANGRIA_YAML_RE.match(texto, cuerpo).end()
+            if corte > inicio:
+                yield posicion, renglon.start() + corte, ""
+            posicion = sangria
         cursor = fin
         yield posicion, cursor, renglon[2]
 
 
 def _bloques_yaml_para(texto, marcador):
     """Une los tramos del oráculo (LF/CRLF) y los que añade un CR como salto."""
-    if ":" not in texto or not (_POSIBLE_BLOQUE_YAML_RE.search(texto)
-                                or _POSIBLE_CONTINUACION_YAML_RE.search(texto)):
+    separador = texto.find(":")
+    if separador < 0:
+        return texto
+    if not (_YAML_BREAK.search(texto, separador + 1) or texto.find("&", separador) >= 0
+            or texto.find("!", separador) >= 0):
+        return texto
+    if not (_POSIBLE_BLOQUE_YAML_RE.search(texto, separador + 1)
+            or _POSIBLE_CONTINUACION_YAML_RE.search(texto, separador + 1)):
         return texto
     tramos = _tramos_yaml(texto, _LINEA_YAML_RE, marcador)
     if _CR_SUELTO_RE.search(texto):
@@ -813,35 +1068,602 @@ def _bloques_yaml_para(texto, marcador):
     return "".join(partes)
 
 
-def _asignaciones_para(texto, marcador):
-    """`nombre_de_secreto = valor` → `nombre_de_secreto = <marcador>` con el valor COMPLETO."""
-    partes, posicion = [], 0
-    nombres = ((m.start(), m.end(), m[2] or m[4]) for m in _NOMBRES_RE.finditer(texto))
-    if "%" in texto or "\\" in texto or "\x1b" in texto or "\x9b" in texto:
-        codificadas = _claves_yaml_codificadas(texto, _ASIGNACION_YAML_TRAS_LIMITE_RE)
-        nombres = merge(nombres, ((m.start(), m.end(), m[2]) for m in codificadas))
-    for comienzo, inicio, nombre in nombres:
-        if comienzo < posicion or not es_nombre_secreto(nombre):
+_CONTAINER_TOKEN = re.compile(r'''[\[\]{}"'`\\]''')
+_BACKSLASH_RUN = re.compile(r'\\+')
+_ESCAPED_SPACE = re.compile(r'(?:\\+[nrt][ \t]*)+')
+_CONTAINER_OPENER = {']': '[', '}': '{'}
+
+_YAML_BREAK = re.compile(r'[\r\n]')
+_YAML_LINE_INDENT = re.compile(r'[ \t]*')
+_YAML_ITEM = re.compile(r'-(?=[ \t\r\n]|\Z)')
+_YAML_SAME_LINE_ITEM = re.compile(r'-[ \t]+(?=[^ \t\r\n])')
+_YAML_TAIL_PROPERTY = re.compile(r'[&!][^ \t\r\n\f\v,\[\]{}]+[ \t]*')
+_YAML_EMPHASIS = re.compile(r'\*+[ \t]*')
+_YAML_FIELD_QUOTE = re.compile(r'''(?<!\\)\\*["']''')
+_YAML_VALUE_OPENERS = re.compile(r'(?:-[ \t]+)*[\[{ \t]*')
+_ASCII_SPACE = ' \t\r\n\f\v'
+
+
+def _inicio_barras(texto, fin):
+    while fin and texto[fin - 1] == "\\":
+        fin -= 1
+    return fin
+
+
+def _element_start(text, index, start):
+    """Whether index begins a list or object element: after the opener, a comma, a colon or an equals sign.
+
+    Spaces before it may be raw or escaped (\\n, \\r, \\t) as inside a JSON string.
+    """
+    index -= 1
+    while index > start:
+        if text[index] in _ASCII_SPACE:
+            index -= 1
+        elif text[index] in 'nrt' and text[index - 1] == '\\':
+            index = _inicio_barras(text, index) - 1
+        else:
+            break
+    return index >= start and text[index] in '[{,:='
+
+
+_STRING_PREFIXES = frozenset(('br', 'rb', 'fr', 'rf'))
+
+
+def _string_opens(text, index, start, character):
+    """Whether a quote at index, or at the end of the backslash run at index, opens a string.
+
+    A double quote opens one where an element begins. A single quote or a
+    backtick also opens one after a character that is not a word character,
+    or after a string prefix (b, f, r, u, br, rb, fr, rf) that does not follow
+    one, so an apostrophe between two words or after a word is text.
+    """
+    if character != '"':
+        # Before the start of the text there is no word character.
+        if index < 1 or not _UNICODE_WORD.match(text[index - 1]):
+            return True
+        if text[index - 1] in 'bfruBFRU' and (index < 2 or not _UNICODE_WORD.match(text[index - 2])):
+            return True
+        if (index >= 2 and text[index - 2:index].lower() in _STRING_PREFIXES
+                and (index < 3 or not _UNICODE_WORD.match(text[index - 3]))):
+            return True
+    return _element_start(text, index, start)
+
+
+def _fin_contenedor(text, start, level=0):
+    """End of the list or object that opens at start, or of the text if it never closes.
+
+    A double quote opens a string anywhere; a single quote or a backtick where
+    _string_opens says so, so an apostrophe inside or after a word is text. A
+    quote after an odd run of backslashes (JSON inside a string) also opens a
+    string there, and only a quote with the same escaping closes it.
+    That escaping, or the one of the name (level), is the escaping of the
+    enclosing string: other quotes count their backslashes at that level, and
+    an unescaped double quote that does not begin an element ends the
+    enclosing string, so the container does not close. Inside a string only
+    its own quote closes it, and a closer of the other type closes nothing.
+    """
+    stack = []
+    quote = None
+    position = start
+    while match := _CONTAINER_TOKEN.search(text, position):
+        at = match.start()
+        character = match[0]
+        position = match.end()
+        count = 0
+        if character == '\\':
+            run = _BACKSLASH_RUN.match(text, at).end()
+            if run == len(text):
+                break
+            count = run - at
+            character = text[run]
+            position = run + 1
+            if character not in '"\'`' and (count % 2 or character not in '[]{}'):
+                # An odd run escapes the next character, inside or outside a string.
+                continue
+        if character in '"\'`':
+            if quote:
+                closing, width, period = quote
+                if character == closing and count >= width and not (count - width) % period:
+                    quote = None
+            elif count % 2:
+                if _string_opens(text, at, start, character):
+                    quote = character, count, 2 * count + 2
+                    level = level or count
+            elif count % (2 * level + 2):
+                continue
+            elif _string_opens(text, at, start, character):
+                quote = character, 0, 2 * level + 2
+            elif character == '"':
+                if level:
+                    break
+                quote = character, 0, 2
+        elif quote:
             continue
+        elif character in '[{':
+            stack.append(character)
+        elif stack and stack[-1] == _CONTAINER_OPENER[character]:
+            stack.pop()
+            if not stack:
+                return position
+    return len(text)
+
+
+class _LineasYaml:
+    """Line bounds that several names can ask about, each region read once."""
+
+    def __init__(self, text):
+        self.text = text
+        self.end = (-1, -1)
+        self.start = (0, 0)
+        self.content = (-1, -1, None)
+        self.column = (-1, 0)
+        self.quotes = None
+
+    def line_end(self, position):
+        start, end = self.end
+        if not start <= position <= end:
+            found = _YAML_BREAK.search(self.text, position)
+            end = found.start() if found else len(self.text)
+            self.end = position, end
+        return end
+
+    def line_start(self, position):
+        text = self.text
+        start, checked = self.start
+        if position < start:
+            start, checked = 0, 0
+        if position > checked:
+            start = max(start, text.rfind('\n', checked, position) + 1, text.rfind('\r', checked, position) + 1)
+            checked = position
+        self.start = start, checked
+        return start
+
+    def name_column(self, start):
+        """Indentation of the content of the line at start, past its leading dashes."""
+        line, column = self.column
+        if line != start:
+            text = self.text
+            position = _YAML_LINE_INDENT.match(text, start).end()
+            while text.startswith('-', position) and text[position + 1:position + 2] in (' ', '\t'):
+                position = _YAML_LINE_INDENT.match(text, position + 1).end()
+            column = position - start
+            self.column = start, column
+        return column
+
+    def field_quotes(self, character, count, start, end):
+        """Quotes of character after exactly count backslashes in [start, end), from an index built once."""
+        if self.quotes is None:
+            self.quotes = {}
+            for found in _YAML_FIELD_QUOTE.finditer(self.text):
+                self.quotes.setdefault((found[0][-1], len(found[0]) - 1), []).append(found.end() - 1)
+        positions = self.quotes.get((character, count), ())
+        index = bisect_left(positions, start)
+        while index < len(positions) and positions[index] < end:
+            yield positions[index]
+            index += 1
+
+    def first_content(self, position):
+        """First line after the break at position that is not blank or a comment.
+
+        Returns its start, its content and the least indentation of the
+        comment lines before it (None without comments). A later position in
+        the same region reuses the result: its comments are a subset, so the
+        indentation can only be lower, which widens the block.
+        """
+        start, line, result = self.content
+        if start <= position < line:
+            return result
+        text = self.text
+        origin = position
+        lowest = None
+        while True:
+            position += 2 if text.startswith('\r\n', position) else 1
+            line = position
+            content = _YAML_LINE_INDENT.match(text, position).end()
+            if content == len(text):
+                result = None
+                break
+            if text[content] in '\r\n':
+                position = content
+            elif text[content] == '#':
+                if lowest is None or content - line < lowest:
+                    lowest = content - line
+                position = self.line_end(content)
+                if position == len(text):
+                    result = None
+                    break
+            else:
+                result = line, content, lowest
+                break
+        self.content = origin, line if result else len(text) + 1, result
+        return result
+
+
+def _yaml_field_stop(text, lines, field, start, stop):
+    """Where the quoted field closes in [start, stop), at its backslashes, or -1.
+
+    Its closer has the escaping of its opener and no word character after it
+    (an apostrophe in a word is text). Two unescaped quotes in a row are an
+    escaped quote, as in CSV, and close nothing.
+    """
+    character, count = field
+    doubled = -1
+    for index in lines.field_quotes(character, count, start, stop):
+        if index == doubled:
+            continue
+        following = text[index + 1:index + 2]
+        if not count and following == character:
+            doubled = index + 1
+        elif not following or not _UNICODE_WORD.match(following):
+            return index - count
+    return -1
+
+
+def _yaml_value_quote(text, lines, field, value, stop):
+    """Where the field closer may start on a line whose content begins at value.
+
+    Content that opens with the quote of the field, after any dashes of nested
+    items and any brackets, pairs that quote on its line: the closer comes
+    after its pair, or not on this line if it has none.
+    """
+    character = field[0]
+    position = _YAML_VALUE_OPENERS.match(text, value, stop).end()
+    quote = _BACKSLASH_RUN.match(text, position, stop)
+    quote = quote.end() if quote else position
+    if quote >= stop or text[quote] != character:
+        return value
+    # A doubled quote pairs with itself, as an escaped quote of the field.
+    for index in lines.field_quotes(character, quote - position, quote + 1, stop):
+        return index + 1
+    return stop
+
+
+def _secuencia_yaml(text, lines, match_start, name_start, name_end, begin):
+    """A block sequence after a secret name with no value on its line.
+
+    Returns the first item line, the item spans and the end of the last
+    content line. The block ends at the first content line that is less
+    indented than the name, or as indented without a dash. The column of the
+    name is the indentation of its line past leading dashes. A name that opens
+    a quoted field starts at column 0 and its block ends at the closing quote,
+    which the walk looks for only on the lines of the block.
+    """
+    if _YAML_BREAK.search(text, name_end, begin):
+        # The separator crossed the line break, so begin starts a later line.
+        line = max(text.rfind('\n', name_end, begin), text.rfind('\r', name_end, begin)) + 1
+        if _YAML_LINE_INDENT.match(text, line).end() != begin:
+            return None
+        first = (line, begin, None)
+        if text[begin] == '#':
+            first = lines.first_content(lines.line_end(begin))
+            if first is not None and (first[2] is None or begin - line < first[2]):
+                first = first[0], first[1], begin - line
+    else:
+        # Only a property, a Markdown emphasis closer or a comment may follow the name on its line.
+        position = begin
+        if text[position] in '&!':
+            prop = _YAML_TAIL_PROPERTY.match(text, position)
+            if not prop:
+                return None
+            position = prop.end()
+        elif text[position] == '*':
+            position = _YAML_EMPHASIS.match(text, position).end()
+        if position < len(text) and text[position] == '#' and text[position - 1] in ' \t':
+            position = lines.line_end(position)
+        if position == len(text) or text[position] not in '\r\n':
+            return None
+        first = lines.first_content(position)
+    if first is None or not _YAML_ITEM.match(text, first[1]):
+        return None
+    line, content, comment_indent = first
+    field = None
+    if name_start and text[name_start - 1] in _COMILLAS and text[name_end:name_end + 1] not in ('"', "'", '\\'):
+        field = text[name_start - 1], name_start - 1 - _inicio_barras(text, name_start - 1)
+        column = 0
+        if next(lines.field_quotes(*field, name_end, line), None) is not None:
+            # The field closes before the first item.
+            return None
+    else:
+        line_start = lines.line_start(match_start)
+        column = lines.name_column(line_start)
+        if comment_indent is not None and comment_indent < column:
+            # A comment less indented than the name before the first item
+            # widens the block, as one between items does.
+            column = comment_indent
+    sequence_indent = content - line
+    if sequence_indent < column:
+        return None
+    items = []
+    body = item_end = block_end = None
+    position = line
+    while True:
+        indent_end = _YAML_LINE_INDENT.match(text, position).end()
+        found = _YAML_BREAK.search(text, indent_end)
+        stop = found.start() if found else len(text)
+        closed = False
+        if indent_end < stop:
+            indent = indent_end - position
+            comment = text[indent_end] == '#'
+            item = not comment and _YAML_ITEM.match(text, indent_end)
+            if not comment and (indent < column or (indent == column and not item)):
+                break
+            if comment and indent < column:
+                # A comment less indented than the name widens the block, so
+                # a name in it cannot leave the items after it outside.
+                column = indent
+            new_item = item and indent <= sequence_indent
+            value = None
+            if new_item:
+                value = _YAML_LINE_INDENT.match(text, item.end()).end()
+            elif body is None and not comment:
+                value = indent_end
+            if field:
+                start = indent_end if value is None or value >= stop else value
+                scan = indent_end if comment else _yaml_value_quote(text, lines, field, start, stop)
+                closer = _yaml_field_stop(text, lines, field, scan, stop)
+                if closer >= 0:
+                    stop = closer
+                    closed = True
+            if indent_end < stop:
+                last = stop
+                while text[last - 1] in ' \t':
+                    last -= 1
+                if new_item:
+                    if body is not None:
+                        items.append((body, item_end))
+                    body = value if value < stop else None
+                elif body is None:
+                    body = indent_end
+                if body is not None:
+                    item_end = last
+                if not comment:
+                    block_end = last
+        if closed or stop == len(text):
+            break
+        position = stop + (2 if text.startswith('\r\n', stop) else 1)
+    if body is not None:
+        items.append((body, min(item_end, block_end)))
+    return line, items, block_end
+
+
+def _nombres_para(texto):
+    nombres = ((m.start(), m.end(), *(m.span(2) if m[2] is not None else m.span(4)))
+               for m in _NOMBRES_RE.finditer(texto))
+    if any(c in texto for c in ("%", "\\", "\x1b", "\x9b")):
+        codificadas = _claves_yaml_codificadas(texto, _ASIGNACION_YAML_TRAS_LIMITE_RE)
+        nombres = merge(nombres, ((m.start(), m.end(), *m.span(2)) for m in codificadas))
+    if "-" in texto:
+        flags = ((m.start(), m.end(), *m.span(m.lastgroup)) for m in _FLAGS_SECRETOS_RE.finditer(texto))
+        nombres = merge(nombres, flags)
+    anchos = ((m.start(), m.end(), *m.span(1)) for m in _NOMBRE_ANCHO_RE.finditer(texto))
+    return merge(nombres, anchos)
+
+
+def _redactar_secuencias_yaml(texto, marcador):
+    if ":" not in texto or not _YAML_BREAK.search(texto) or "-" not in texto:
+        return texto
+    lineas = _LineasYaml(texto)
+    partes, cursor = [], 0
+    for comienzo, inicio, desde_nombre, hasta_nombre in _nombres_para(texto):
+        if (comienzo < cursor or inicio >= len(texto) or texto[inicio] not in "-#&!*\r\n"
+                or ":" not in texto[hasta_nombre:inicio]
+                or not es_nombre_secreto(texto[desde_nombre:hasta_nombre])):
+            continue
+        secuencia = _secuencia_yaml(texto, lineas, comienzo, desde_nombre, hasta_nombre, inicio)
+        if secuencia is None:
+            # La asignación normal consume primero el indicador del comentario.
+            # Un nombre en ese comentario no puede reinterpretar el documento original.
+            if texto.startswith(("# ", "#\t"), inicio):
+                partes.extend((texto[cursor:inicio], marcador))
+                cursor = inicio + 1
+            continue
+        primera_linea, tramos, fin = secuencia
+        if fin is None:
+            continue
+        # Los nombres de los comentarios anteriores serán visibles a las reglas
+        # de asignación, salvo su propia cabecera de secuencia.
+        if inicio < primera_linea:
+            try:
+                cabecera = _asignaciones_para(texto[inicio:primera_linea], marcador)
+            except RedaccionInvalida as error:
+                if error.codigo != "comilla_sin_cerrar":
+                    raise
+                partes.extend((texto[cursor:inicio], marcador))
+                return "".join(partes)
+            partes.extend((texto[cursor:inicio], cabecera))
+            cursor = primera_linea
+        for desde, hasta in tramos:
+            if desde < hasta and not _es_valor_seguro(texto[desde:hasta], marcador):
+                partes.extend((texto[cursor:desde], marcador))
+                cursor = hasta
+        # Una vez consumido el bloque, ninguna cabecera dentro del valor vuelve a abrirlo.
+        partes.append(texto[cursor:fin])
+        cursor = fin
+    if not partes:
+        return texto
+    partes.append(texto[cursor:])
+    return "".join(partes)
+
+
+def _es_null_json(texto, nombre, valor, marcador):
+    if (nombre == 0 or texto[nombre - 1] != '"' or texto[nombre - 2:nombre - 1] == "\\"
+            or not _ESCALAR_JSON_SEGURO_RE.match(texto, valor)):
+        return False
+    anterior = nombre - 2
+    while anterior >= 0 and texto[anterior] in _ASCII_SPACE:
+        anterior -= 1
+    return anterior >= 0 and (texto[anterior] in "{," or texto.endswith(marcador, 0, anterior + 1))
+
+
+def _asignaciones_para(texto, marcador):
+    """Sustituye por el marcador cada valor de una asignación sensible."""
+    partes, posicion = [], 0
+    lineas = _LineasYaml(texto)
+    for comienzo, inicio, desde_nombre, hasta_nombre in _nombres_para(texto):
+        nombre = texto[desde_nombre:hasta_nombre]
+        if comienzo < posicion or not (es_nombre_secreto(nombre) or (
+                nombre.startswith("D") and comienzo and texto[comienzo] == "-" and es_nombre_secreto(nombre[1:]))):
+            continue
+        separador = texto[hasta_nombre:inicio].rstrip()
+        # Tras un nombre YAML, una lista ya redactada conserva su guion.
+        if separador.endswith(":"):
+            if (inicio < len(texto) and texto[inicio] in "-#&!*\r\n"
+                    and (secuencia := _secuencia_yaml(texto, lineas, comienzo, desde_nombre, hasta_nombre, inicio))):
+                # La pasada de secuencias ya trató los valores de sus elementos.
+                if secuencia[2] is not None:
+                    partes.append(texto[posicion:secuencia[2]])
+                    posicion = secuencia[2]
+                continue
+            if (guion := _YAML_SAME_LINE_ITEM.match(texto, inicio)) and not _YAML_BREAK.search(texto, hasta_nombre, inicio):
+                inicio = guion.end()
+            if (espacio := _ESCAPED_SPACE.match(texto, inicio)) and texto.startswith(("[", "{"), espacio.end()):
+                inicio = espacio.end()
+        if separador.endswith('":') and _es_null_json(texto, desde_nombre, inicio, marcador):
+            continue
+        if separador.endswith("=>") and (fina := _COMILLA_VALOR_RE.match(texto, inicio)):
+            if _PREFIJO_SEGURO_RE.match(texto, fina.end()):
+                continue
         if _PREFIJO_SEGURO_RE.match(texto, inicio) or (
                 texto.startswith(marcador, inicio) and _TRAS_MARCADOR_RE.match(texto, inicio + len(marcador))):
             continue
+        nombre_normalizado = _normalizar_nombre_secreto(nombre)
+        es_pass = nombre_normalizado.lower().endswith("_pass")
+        if es_pass and _PASS_BOOLEAN_RE.match(texto, inicio):
+            continue
         comilla = _COMILLA_VALOR_RE.match(texto, inicio)
+        esquema = None
+        if nombre_normalizado.lower().endswith("authorization"):
+            esquema = _BASIC_PARA_RE.match(texto, inicio) or _BEARER_PARA_RE.match(texto, inicio)
         if comilla:
             barras = len(comilla.group(1))
             inicio = comilla.end()
-            fin = _fin_entrecomillado(texto, inicio, barras, comilla.group(2))
-        elif texto.startswith(("[", "{"), inicio):  # lista u objeto: hasta el fin de línea, sus comillas no la cortan
-            corte = _FIN_LINEA_RE.search(texto, inicio)
-            fin = corte.start() if corte else len(texto)
+            delimitador = comilla.group(2)
+            if not barras and texto.startswith(delimitador * 2, inicio):
+                inicio += 2
+                fin = texto.find(delimitador * 3, inicio)
+                if fin < 0:
+                    raise RedaccionInvalida("comilla_sin_cerrar", "una asignación de secreto tiene una comilla sin cerrar")
+            else:
+                try:
+                    fin = _fin_entrecomillado(texto, inicio, barras, delimitador)
+                except RedaccionInvalida:
+                    if not separador.endswith("=>"):
+                        raise
+                    # Sin cierre para la flecha, el resto es parte del valor.
+                    fin = len(texto)
+            if es_pass and texto[inicio:fin].lower() in ("true", "false"):
+                continue
+        elif texto.startswith(("[", "{"), inicio):
+            comilla_nombre = desde_nombre - 1
+            nivel = 0
+            if comilla_nombre >= 0 and texto[comilla_nombre] in _COMILLAS:
+                barras = comilla_nombre - _inicio_barras(texto, comilla_nombre)
+                nivel = barras if barras % 2 else 0
+            fin = _fin_contenedor(texto, inicio, nivel)
         else:
-            fin = _fin_sin_comillas(texto, inicio)
+            inicio_valor = esquema.end() if esquema else inicio
+            seguro = _PREFIJO_SEGURO_RE.match(texto, inicio_valor) if esquema else None
+            fin = seguro.end() if seguro else _fin_sin_comillas(texto, inicio_valor)
+            if esquema and esquema.re is _BASIC_PARA_RE and fin > inicio_valor:
+                while texto[fin - 1] != "=" and (continuacion := _BASIC_CONTINUACION_RE.match(texto, fin)):
+                    sangria, cuerpo = continuacion.groups()
+                    if len(cuerpo) % 4 or (not sangria and not cuerpo.endswith("=")):
+                        break
+                    fin = continuacion.end()
         if fin <= inicio or _es_valor_seguro(texto[inicio:fin], marcador):
             continue
         partes.extend((texto[posicion:inicio], marcador))
         posicion = fin
     partes.append(texto[posicion:])
     return "".join(partes)
+
+
+ENTROPY_FRACTION = 0.84
+ENTROPY_MIN_LENGTH = 24
+_ENTROPY_CONTEXT = r'key|auth|sig|signature|hmac|pat|credential'
+_ENTROPY_NAME = re.compile(_ENTROPY_CONTEXT, re.IGNORECASE | re.ASCII)
+_ENTROPY_ASSIGNMENT = re.compile(
+    r'''(?P<namequote>\\["']|["'\x60]|)(?:'''
+    + _ENTROPY_CONTEXT + r''')(?P=namequote)[ \t\f\v]*(?:(?:=>?|%3d)[ \t\f\v]*|(?P<colon>:)[ \t\f\v]*(?P<fold>\r?\n[ \t]+)?)''',
+    re.IGNORECASE | re.ASCII,
+)
+_ENTROPY_VALUE = re.compile(r'''(?P<quote>\\["']|["'\x60]|)(?P<value>[^ \t\r\n\f\v"'\x60,;<>}\]&]+)''')
+_ENTROPY_ALPHABET = re.compile(r'[A-Za-z0-9+/_=-]+')
+_ENTROPY_PATH = re.compile(r'^(?:/|(?:[a-z][a-z0-9_-]{2,}/){2})|//')
+_ENTROPY_PROTECTED = re.compile(
+    r'[0-9a-f]+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', re.IGNORECASE | re.ASCII,
+)
+_ENTROPY_CLASSES = tuple(map(re.compile, ('[A-Z]', '[a-z]', '[0-9]')))
+
+
+_ULID = re.compile(r'[0-7][0-9A-HJKMNP-TV-Z]{25}')
+_WORD_SEGMENT = re.compile(r'[A-Z]?[a-z]+|[A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|\Z)')
+_WORD_VOWEL = re.compile('[AEIOUaeiou]')
+_WORD_CONSONANTS = re.compile('[^AEIOUYaeiouy]{4}')
+_PERCENT_ESCAPE = re.compile(r'%([0-9A-Fa-f]{2})')
+
+
+def _puntuacion_entropia(value):
+    if '%' in value:
+        value = _PERCENT_ESCAPE.sub(lambda match: chr(int(match[1], 16)), value)
+    length = len(value)
+    if (length < ENTROPY_MIN_LENGTH or not _ENTROPY_ALPHABET.fullmatch(value)
+            or _ENTROPY_PATH.search(value) or _ENTROPY_PROTECTED.fullmatch(value) or _ULID.fullmatch(value)
+            or sum(bool(pattern.search(value)) for pattern in _ENTROPY_CLASSES) < 2):
+        return None
+    word_letters = sum(len(segment[0]) for segment in _WORD_SEGMENT.finditer(value)
+                       if len(segment[0]) >= 3 and _WORD_VOWEL.search(segment[0]) and not _WORD_CONSONANTS.search(segment[0]))
+    if 5 * word_letters >= 3 * length:
+        return None
+    repeated = sum(count * math.log2(count) for count in collections.Counter(value).values())
+    return (math.log2(length) - repeated / length) / math.log2(min(length, 64))
+
+
+def _candidatas_entropia(text):
+    # Avanzar también tras los candidatos descartados evita reescanear key=key=…
+    position = 0
+    while match := _ENTROPY_ASSIGNMENT.search(text, position):
+        if not _limite_token(text, match.start(), extra='./\\', word=_SK_WORD):
+            position = match.end()
+            continue
+        position = match.end()
+        value = _ENTROPY_VALUE.match(text, position)
+        if not value:
+            continue
+        position = value.end()
+        start, end = value.span('value')
+        quote = value['quote']
+        if quote:
+            if quote.startswith('\\'):
+                end -= 1
+            if end <= start or not text.startswith(quote, end):
+                continue
+        else:
+            while end > start and (text[end - 1] == ')' or (
+                text[end - 1] == '.' and (end < start + 2 or text[end - 2] != '/')
+            )):
+                end -= 1
+        candidate = text[start:end]
+        if match['fold'] and '=' in candidate.rstrip('='):
+            continue
+        score = _puntuacion_entropia(candidate)
+        if score is not None:
+            yield start, end, score
+
+
+def _tramos_entropia(text):
+    for start, end, score in _candidatas_entropia(text):
+        if score >= ENTROPY_FRACTION:
+            yield start, end
+
+
+def _miembro_entropia(key, value):
+    if isinstance(value, str) and _ENTROPY_NAME.fullmatch(key.strip()):
+        score = _puntuacion_entropia(value)
+        return score is not None and score >= ENTROPY_FRACTION
+    return False
+
+
 
 
 def _entropia(cadena):
@@ -852,6 +1674,7 @@ def _entropia(cadena):
 def _parece_clave(candidata):
     return (any(c.islower() for c in candidata) and any(c.isupper() for c in candidata)
             and any(c.isdigit() for c in candidata) and _HEX_RE.fullmatch(candidata) is None
+            and _ULID.fullmatch(candidata) is None
             and _entropia(candidata) >= _ENTROPIA_MINIMA)
 
 
@@ -898,7 +1721,8 @@ def _hf_npm_para(texto, marcador):
         cuerpo = m.group(1)
         clave = any(c.isdigit() for c in cuerpo) or (any(c.isupper() for c in cuerpo) and any(c.islower() for c in cuerpo))
         return marcador if clave else m.group(0)
-    return _HF_NPM_RE.sub(sustituir, texto)
+    return _redactar_tramos(texto, (m.span() for m in _HF_NPM_RE.finditer(texto)
+                                             if _limite_token(texto, m.start()) and sustituir(m) == marcador), marcador)
 
 
 def _es_palabra(caracter):
@@ -944,56 +1768,66 @@ def _dsn_para(texto, marcador):
 
 
 def _crudo_para(texto, marcador):
-    """Las reglas sobre el texto tal cual (privacy.py:121-129), sin la vista JSON."""
+    """Aplica las reglas léxicas al texto tal cual."""
+    texto = _redactar_secuencias_yaml(texto, marcador)
     texto = _bloques_yaml_para(texto, marcador)
     texto = _pem_para(texto, marcador)
-    for patron in _PATRONES_PARA:
-        texto = patron.sub(lambda _m: marcador, texto)
-    texto = _jwt_para(texto, marcador)
-    for patron in _PATRONES_HITO_B:
-        texto = patron.sub(lambda _m: marcador, texto)
-    texto = _hf_npm_para(_dsn_para(texto, marcador), marcador)
     texto = _argumentos_para(texto, marcador)
+    texto = _dsn_para(_tokens_para(texto, marcador), marcador)
     texto = _asignaciones_para(texto, marcador)
+    texto = _redactar_tramos(texto, _tramos_entropia(texto), marcador)
+    candidato = texto.strip()
+    if _ENTROPIA_SOLA_RE.fullmatch(candidato) and _parece_clave(candidato):
+        return texto.replace(candidato, marcador, 1)
     return _entropia_para(texto, marcador)
 
 
 def _texto_para(texto, marcador, anidamiento):
-    """Redacción de un texto; si es JSON entero, como estructura (privacy.py:111-130).
-
-    El JSON que cambia se devuelve compacto, como el servidor, pero además pasa por las reglas del
-    texto crudo: el servidor, al recibirlo, ya no ve cambios en la vista JSON y lee la forma cruda, donde
-    una clave escapada o un valor vacío al final de una cadena (`"…secret: "`) se leen de otra manera.
-    Lo que esa pasada aún tapa (o rechaza) queda tapado (o rechazado) aquí."""
+    """Repite la redacción hasta que el texto se estabiliza, con un tope fijo de pasadas."""
     if anidamiento > _JSON_ANIDAMIENTO_MAX:
         raise RedaccionInvalida("estructura_excede", "texto JSON anidado más allá del tope")
-    if anidamiento:
-        return _pasada_para(texto, marcador, anidamiento)[0]
-    # En el nivel exterior, un texto JSON se repasa hasta que no cambia: la pasada cruda puede dejar en
-    # él algo que la vista JSON aún corrige (el marcador pegado a un carácter escapado). Así la salida es
-    # idempotente. Cada pasada es lineal y hay un tope: si no se estabiliza, no se devuelve nada.
     for _ in range(_PASADAS_MAX):
-        nuevo, era_json = _pasada_para(texto, marcador, anidamiento)
-        if nuevo == texto or not era_json:
+        nuevo = _pasada_para(texto, marcador, anidamiento)
+        if nuevo == texto:
             return nuevo
         texto = nuevo
-    raise RedaccionInvalida("redaccion_inestable", "el texto JSON no se estabiliza al redactarlo")
+    raise RedaccionInvalida("redaccion_inestable", "el texto no se estabiliza al redactarlo")
 
 
 _PASADAS_MAX = 4
 
 
 def _pasada_para(texto, marcador, anidamiento):
-    """Una pasada: vista JSON (si el texto entero lo es) y reglas del texto crudo. Devuelve el texto y si
-    era JSON."""
-    texto = _privados_para(texto, marcador)
+    """Redacta el JSON como estructura y comprueba su representación cruda cuando corresponde."""
     decodificado = _decodificar_json(texto)
-    if decodificado is not None:
-        recorrido = _Recorrido(marcador)
-        limpio = _visitar(decodificado, recorrido, 0, anidamiento + 1)
-        if recorrido.cambiado:  # como el servidor: reserializa solo si algo cambió
-            texto = json.dumps(limpio, ensure_ascii=False, separators=(",", ":"))
-    return _crudo_para(texto, marcador), decodificado is not None
+    if decodificado is None:
+        return _crudo_para(_privados_para(texto, marcador), marcador)
+    recorrido = _Recorrido(marcador)
+    limpio = _visitar(decodificado, recorrido, 0, anidamiento + 1)
+    if recorrido.cambiado:
+        texto = json.dumps(limpio, ensure_ascii=False, separators=(",", ":"))
+    if any(m in texto for m in (marcador, "[REDACTADO]", "[REDACTED]", "[PRIVADO]", "[PRIVATE]")):
+        return texto
+    if recorrido.cambiado:
+        try:
+            if _crudo_para(_privados_para(texto, marcador), marcador) == texto:
+                return texto
+        except RedaccionInvalida as error:
+            if error.codigo != "comilla_sin_cerrar":
+                raise
+        # Un miembro duplicado sensible puede desaparecer sin dejar un marcador.
+        # Si las reglas crudas aún interpretan el resultado como secreto, se tapa el JSON entero.
+        return json.dumps(marcador)
+    crudo = _crudo_para(_privados_para(texto, marcador), marcador)
+    if crudo == texto or _decodificar_json(crudo) is not None:
+        return crudo
+    # El saneado crudo no puede convertir un JSON válido en texto inválido.
+    return json.dumps(marcador)
+
+
+# Etiqueta literal de baja entropía que conserva la API de texto independiente.
+# Las estructuras de envío siempre aplican la regla estricta del prefijo.
+_ETIQUETA_HF_LEGADA_RE = re.compile(r"hf_([a-z])\1{33}")
 
 
 def redactar_para(texto, marcador):
@@ -1008,28 +1842,51 @@ def redactar_para(texto, marcador):
     bloque `<private>`/PEM está incompleto o el JSON anidado pasa los topes de tamaño, profundidad
     o reescaneo: nunca devuelve texto parcial."""
     _validar_marcador(marcador)
-    limpio = _texto_para(str(texto), marcador, 0)
-    _validar_reescaneo(limpio)
+    texto = str(texto)
+    if _ETIQUETA_HF_LEGADA_RE.fullmatch(texto):
+        return texto
+    _validar_reescaneo(texto)
+    limpio = _texto_para(texto, marcador, 0)
+    if limpio != texto:
+        _validar_reescaneo(limpio)
     return limpio
 
 
 # ---- redactar_estructura_para y preparar_envio (kairos-memory T-02) — FUERA del bloque replicado ------
-# Topes del servidor: 10.000 nodos, profundidad 16, 8 niveles de JSON dentro de cadenas y
-# un presupuesto compartido de reescaneo de 4 veces la longitud de los valores de texto.
+# Cada cadena serializada tiene un presupuesto de reescaneo de cuatro veces su longitud.
+# El recorrido cuenta sus claves, incluso las de miembros JSON sustituidos por duplicados.
 _ESTRUCTURA_NODOS_MAX = 10000
 _ESTRUCTURA_PROFUNDIDAD_MAX = 16
 _JSON_ANIDAMIENTO_MAX = 8
 _FACTOR_REESCANEO = 4
-_PARECE_JSON_RE = re.compile(r"\s*[{\[\"]")
+_PARECE_JSON_RE = re.compile(r'[ \t\r\n\f\v]*[{[\"]')
+
+
+class _ObjetoJSON(dict):
+    def __init__(self, pares):
+        super().__init__()
+        self.duplicados = []
+        for clave, valor in pares:
+            if clave in self:
+                self.duplicados.append((clave, self[clave]))
+            self[clave] = valor
+
+
+def _entero_json(valor):
+    if len(valor) - valor.startswith("-") > 4300:
+        raise ValueError("entero JSON fuera del límite")
+    return int(valor)
 
 
 def _decodificar_json(texto):
     """Devuelve un objeto, lista o cadena si el texto entero es JSON de ese tipo."""
     if _PARECE_JSON_RE.match(texto):
         try:
-            return json.loads(texto)
-        except (ValueError, RecursionError):
+            return json.loads(texto, object_pairs_hook=_ObjetoJSON, parse_int=_entero_json)
+        except json.JSONDecodeError:
             pass
+        except (ValueError, RecursionError):
+            raise RedaccionInvalida("estructura_excede", "JSON serializado fuera de los límites") from None
     return None
 
 
@@ -1038,7 +1895,7 @@ def _comprobar_limites(nodos, profundidad):
         raise RedaccionInvalida("estructura_excede", "estructura con más nodos o profundidad que el tope")
 
 
-def _valores_de_texto(valor):
+def _textos_json(valor):
     pendientes = [(valor, 0)]
     nodos = 0
     while pendientes:
@@ -1048,27 +1905,39 @@ def _valores_de_texto(valor):
         if isinstance(actual, str):
             yield actual
         elif isinstance(actual, dict):
-            pendientes.extend((hijo, profundidad + 1) for hijo in actual.values())
+            miembros = actual.items()
+            if isinstance(actual, _ObjetoJSON):
+                miembros = (*actual.duplicados, *miembros)
+            for clave, hijo in miembros:
+                if isinstance(clave, str):
+                    yield clave
+                if not (_ocultar_miembro(clave, hijo, None) or _miembro_entropia(str(clave), hijo)):
+                    pendientes.append((hijo, profundidad + 1))
         elif isinstance(actual, (list, tuple)):
             pendientes.extend((hijo, profundidad + 1) for hijo in actual)
 
 
-def _validar_reescaneo(valor):
-    """Mide el JSON que se enviaría, ya que la redacción cambia tanto el presupuesto como su consumo."""
-    textos = list(_valores_de_texto(valor))
-    restante = _FACTOR_REESCANEO * sum(map(len, textos))
-    pendientes = [(texto, 0) for texto in textos]
-    while pendientes:
-        texto, anidamiento = pendientes.pop()
-        if anidamiento:
+_TEXTO_ENVIO_MAX = 1_048_576
+
+
+def _validar_reescaneo(valor, *, acotar_texto=False):
+    """Cada cadena original financia sus descendientes JSON, incluidas las claves."""
+    for texto in _textos_json(valor):
+        restante = _FACTOR_REESCANEO * len(texto)
+        pendientes = [(texto, 0)]
+        while pendientes:
+            actual, anidamiento = pendientes.pop()
             if anidamiento > _JSON_ANIDAMIENTO_MAX:
                 raise RedaccionInvalida("estructura_excede", "texto JSON anidado más allá del tope")
-            restante -= len(texto)
-            if restante < 0:
-                raise RedaccionInvalida("estructura_excede", "el texto JSON supera el presupuesto de reescaneo")
-        decodificado = _decodificar_json(texto)
-        if decodificado is not None:
-            pendientes.extend((hijo, anidamiento + 1) for hijo in _valores_de_texto(decodificado))
+            if acotar_texto and len(actual) > _TEXTO_ENVIO_MAX:
+                raise RedaccionInvalida("estructura_excede", "el texto de envío supera el tamaño permitido")
+            if anidamiento:
+                restante -= len(actual)
+                if restante < 0:
+                    raise RedaccionInvalida("estructura_excede", "el texto JSON supera el presupuesto de reescaneo")
+            decodificado = _decodificar_json(actual)
+            if decodificado is not None:
+                pendientes.extend((hijo, anidamiento + 1) for hijo in _textos_json(decodificado))
 
 
 class _Recorrido:
@@ -1092,25 +1961,43 @@ class _Recorrido:
         return self._escapado.sub(self.marcador + " ", texto)
 
 
-def _clave_libre(clave, originales, salida, siguiente):
-    """Reserva las claves originales aunque aún no hayan pasado al diccionario de salida."""
-    if clave not in originales and clave not in salida:
-        return clave
-    n = siguiente.get(clave, 2)
-    libre = f"{clave} ({n})"
-    while libre in originales or libre in salida:
-        n += 1
-        libre = f"{clave} ({n})"
-    siguiente[clave] = n + 1
-    return libre
+def _ocultar_miembro(clave, hijo, marcador):
+    nombre = _normalizar_nombre_secreto(clave)
+    if not (_NOMBRE_SECRETO_RE.search(nombre) and nombre.lower() not in _NOMBRES_NO_SECRETOS):
+        return False
+    if hijo is None or hijo == "":
+        return False
+    if nombre.lower().endswith("_pass") and (isinstance(hijo, bool)
+                                             or isinstance(hijo, str) and hijo.lower() in ("true", "false")):
+        return False
+    return not isinstance(hijo, str) or not _es_valor_seguro(hijo, marcador)
+
+
+def _identidad_clave(clave, marcador):
+    if isinstance(clave, str):
+        return clave.replace(marcador, "[REDACTED]").replace("[REDACTADO]", "[REDACTED]")
+    return clave
+
+
+def _clave_libre(clave, marcador, reservadas, sufijo):
+    identidad = _identidad_clave(clave, marcador)
+    while identidad in reservadas:
+        sufijo += 1
+        clave = f"{marcador}#{sufijo}"
+        identidad = _identidad_clave(clave, marcador)
+    reservadas.add(identidad)
+    return clave, sufijo
+
+
+def _visitar_miembro(clave, hijo, recorrido, profundidad, anidamiento):
+    if _ocultar_miembro(clave, hijo, recorrido.marcador) or _miembro_entropia(str(clave), hijo):
+        recorrido.cambiado = True
+        return recorrido.marcador
+    return _visitar(hijo, recorrido, profundidad + 1, anidamiento)
 
 
 def _visitar(valor, recorrido, profundidad, anidamiento):
-    """Copia redactada de `valor`: la clave con nombre de secreto tapa su valor entero (sea cadena, número
-    o subestructura) salvo vacío, `None` o valor seguro; las cadenas, y el texto de las claves, pasan por
-    `_texto_para`. Dentro de un texto JSON (`anidamiento` > 0) el servidor también lee la forma cruda
-    (privacy.py:115-129): ahí `None` bajo un nombre de secreto se tapa (`"password":null` es un valor
-    para `_assignments`) y el marcador no queda pegado a un carácter que se escapa."""
+    """Redacta valores y claves, con un presupuesto de nodos por árbol JSON."""
     recorrido.nodos += 1
     _comprobar_limites(recorrido.nodos, profundidad)
     if isinstance(valor, str):
@@ -1120,26 +2007,42 @@ def _visitar(valor, recorrido, profundidad, anidamiento):
         recorrido.cambiado |= limpio != valor
         return limpio
     if isinstance(valor, (list, tuple)):
-        return [_visitar(hijo, recorrido, profundidad + 1, anidamiento) for hijo in valor]
-    if isinstance(valor, dict):
-        salida, siguiente = {}, {}
-        for clave, hijo in valor.items():
-            nueva = clave
-            if isinstance(clave, str):
-                nueva = _texto_para(clave, recorrido.marcador, anidamiento)
-                if anidamiento:
-                    nueva = recorrido.separar_escapes(nueva)
-                if nueva != clave:
-                    recorrido.cambiado = True
-                    nueva = _clave_libre(nueva, valor, salida, siguiente)
-            if (es_nombre_secreto(clave) and (hijo is not None or anidamiento) and not (isinstance(hijo, str) and (
-                    hijo == "" or _es_valor_seguro(hijo, recorrido.marcador)))):
-                salida[nueva] = recorrido.marcador
+        inicio = _inicio_argv_curl(valor)
+        secretos = {}
+        if inicio is not None:
+            secretos = {idx: comienzo for idx, comienzo, _ in _valores_argv_curl(enumerate(valor[inicio:], inicio))}
+        salida = []
+        for idx, hijo in enumerate(valor):
+            if idx in secretos and hijo[secretos[idx]:] != recorrido.marcador:
+                hijo = hijo[:secretos[idx]] + recorrido.marcador
                 recorrido.cambiado = True
-            else:
-                salida[nueva] = _visitar(hijo, recorrido, profundidad + 1, anidamiento)
+            salida.append(_visitar(hijo, recorrido, profundidad + 1, anidamiento))
+        return salida
+    if isinstance(valor, dict):
+        salida, reservadas, sufijo = {}, None, 1
+        marcador = recorrido.marcador
+        if isinstance(valor, _ObjetoJSON):
+            for clave, hijo in valor.duplicados:
+                recorrido.cambiado |= _redactar_clave(clave, marcador, anidamiento) != clave
+                _visitar_miembro(clave, hijo, recorrido, profundidad, anidamiento)
+        for clave, hijo in valor.items():
+            nueva = _redactar_clave(clave, marcador, anidamiento)
+            if nueva != clave:
+                recorrido.cambiado = True
+                if reservadas is None:
+                    reservadas = {_identidad_clave(original, marcador) for original in valor}
+                nueva, sufijo = _clave_libre(nueva, marcador, reservadas, sufijo)
+            salida[nueva] = _visitar_miembro(clave, hijo, recorrido, profundidad, anidamiento)
         return salida
     return valor
+
+
+def _redactar_clave(clave, marcador, anidamiento):
+    if not isinstance(clave, str):
+        return clave
+    if _tokens_para(clave, marcador) != clave:
+        return marcador
+    return _texto_para(clave, marcador, anidamiento)
 
 
 def redactar_estructura_para(obj, marcador):
@@ -1148,8 +2051,9 @@ def redactar_estructura_para(obj, marcador):
     redacta. No muta la entrada y es determinista. Lanza `RedaccionInvalida` si pasa los topes de
     nodos, profundidad o reescaneo o si un texto no se puede redactar sin riesgo."""
     _validar_marcador(marcador)
+    _validar_reescaneo(obj, acotar_texto=True)
     limpio = _visitar(obj, _Recorrido(marcador), 0, 0)
-    _validar_reescaneo(limpio)
+    _validar_reescaneo(limpio, acotar_texto=True)
     return limpio
 
 
