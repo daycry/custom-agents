@@ -1111,6 +1111,7 @@ INTENT_RE = re.compile(r"^[a-z][a-z0-9_-]*$")   # un intent compone configuraci�
 # trae se descarta y se cuenta, nunca se rellena con un valor inventado.
 CLAVES_ACIERTO_REMOTO = ("id", "estado", "evidencia", "ruta")
 _PLAZO_ROUTER_S = 5
+_MAX_BACKENDS_POR_INTENT = 32
 
 
 def _dir_backends():
@@ -1505,13 +1506,13 @@ def _plazo_backend(cfg):
                                   if type(ms) in (int, float) and 0 < ms < float("inf"))])
 
 
-def _consultas_paralelas(candidatos, consultar):
+def _consultas_paralelas(candidatos, consultar, inicio):
     from queue import Empty, SimpleQueue
     from threading import Thread
     from time import monotonic
 
-    inicio = monotonic()
     plazos = {bid: inicio + _plazo_backend(cfg) for bid, _, cfg in candidatos}
+    plazo_comun = max(plazos.values())
     terminadas = SimpleQueue()
 
     def trabajar(candidato):
@@ -1528,7 +1529,12 @@ def _consultas_paralelas(candidatos, consultar):
     # Los adaptadores cooperan con el plazo cuando pueden. Un hilo daemon permite salir del
     # CLI aunque un adaptador de terceros se quede bloqueado e ignore ese plazo.
     for candidato in candidatos:
-        Thread(target=trabajar, args=(candidato,), daemon=True).start()
+        hilo = Thread(target=trabajar, args=(candidato,), daemon=True)
+        ahora = monotonic()
+        if ahora >= plazo_comun:
+            break
+        if ahora < plazos[candidato[0]]:
+            hilo.start()
     por_recibir = plazos.copy()
     orden_plazos = sorted(plazos, key=plazos.get)
     resultados = {}
@@ -1566,6 +1572,9 @@ def consultar_intent(root, intent, texto="", limit=LIMIT_DEFAULT, area="", tipo=
       - `aciertos` es `None` si hay que caer al camino local de siempre (el router no resuelve la
         consulta local: la deja íntegra a `buscar()`/`buscar_enrutado()`).
     `info` = `{"intent", "origen": "local"|"backend", "backend": id|None, "motivo"[, "descartados"]}`."""
+    from time import monotonic
+
+    inicio = monotonic()
     info = {"intent": intent, "origen": "local", "backend": None, "motivo": ""}
     if not isinstance(intent, str) or not re.fullmatch(r"[a-z][a-z0-9_-]*", intent):
         info["motivo"] = "intent_no_explicito"
@@ -1581,11 +1590,20 @@ def consultar_intent(root, intent, texto="", limit=LIMIT_DEFAULT, area="", tipo=
                           f"`router.intents` (la consulta se atiende en local)")
         return None, info
 
+    motivos = []
+    omitidos = len(candidatos) - _MAX_BACKENDS_POR_INTENT
+    if omitidos > 0:
+        motivos.append(f"tope de {_MAX_BACKENDS_POR_INTENT} backends por intent: {omitidos} omitidos")
+        # Mantén el orden por id y reparte los huecos por toda la lista.
+        ultimo = len(candidatos) - 1
+        pasos = _MAX_BACKENDS_POR_INTENT - 1
+        candidatos = [candidatos[i * ultimo // pasos] for i in range(pasos + 1)]
     dirs = [_dir_backends(), *(directorios or [])]
     try:
         binit = _cargar_modulo(os.path.join(_dir_backends(), "__init__.py"), "kf_backends_init")
     except Exception as e:  # noqa: BLE001
-        info["motivo"] = f"no se pudo cargar el contrato de adaptadores: {type(e).__name__}: {e}"
+        motivos.append(f"no se pudo cargar el contrato de adaptadores: {type(e).__name__}: {e}")
+        info["motivo"] = "; ".join(motivos)
         return None, info
 
     multiple = len(candidatos) > 1
@@ -1594,9 +1612,9 @@ def consultar_intent(root, intent, texto="", limit=LIMIT_DEFAULT, area="", tipo=
                 "tipo": tipo, "claves": list(claves or []), "iniciativa": iniciativa}
     raiz = os.path.abspath(root or ".")
     resultados = _consultas_paralelas(candidatos, lambda candidato, plazo: _consultar_backend(
-        candidato, binit.cargar_adaptador, dirs, raiz, consulta, plazo, tope_backend))
+        candidato, binit.cargar_adaptador, dirs, raiz, consulta, plazo, tope_backend), inicio)
 
-    respuestas, motivos = [], []
+    respuestas = []
     for bid, _, _ in candidatos:
         resultado, motivo = resultados.get(bid, (None, f"`{bid}`: plazo de lectura agotado"))
         if resultado is not None:
