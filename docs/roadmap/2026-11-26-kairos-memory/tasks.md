@@ -1275,7 +1275,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 
 ## Fase 8 — Extensibilidad, ciclo, documentación e interop
 
-**Estado**: en-progreso · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
+**Estado**: en-revision · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
 
 ### T-25 — Prueba de extensibilidad: segundo adaptador sin MCP por todo el ciclo
 
@@ -1428,7 +1428,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_una_politica
 
 - **Descripción**: el ledger de esta iniciativa está a 257 KB con el tope de lectura en 256 KiB y `--fases-cerradas` solo gana un 2 %: lo que pesa son los bloques `**Evidencia …**` (con o sin calificador: `fix1`, `pasada RED`, fecha) de tareas `completado` en fases cerradas, que el archivador no mueve. Con `--fases-cerradas`, esos bloques pasan a `execution-history.md` con los bytes intactos y su SHA-256, y en el ledger queda un puntero por tarea, como ya hace con Verificación y Notas.
 - **Changelog**: El archivador del ledger también mueve al histórico la evidencia de las tareas cerradas, para que los ledgers largos no superen el tope de lectura.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,05h (medido)
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -1481,6 +1481,18 @@ RED: `agent-kits/shared/test_ledger_archive.py` falló con 10 AssertionError (H1
 - Dos pasadas de ledger-archive.py --fases-cerradas --apply → exit 0, 211019 → 211019 bytes en el informe y «nada que archivar». SHA-256 y mtime del ledger y del histórico idénticos. El ledger ya superaba los 200 KB al comenzar este fix.
 - Ledger-lint → 0 incoherencias y 2 avisos previos. Scope-check contra HEAD y 1436aaa → exit 0, 0 ficheros fuera de alcance.
 - Usage-meter en Codex → 0,10 h IA (7 min de reloj, 0,84 € estimados), medición compartida por T-28 y T-22, contada una vez.
+
+**Evidencia fix2 (RED)**
+
+RED: `agent-kits/shared/test_ledger_archive.py` → `6 failed, 11 passed, 58 deselected in 6.22s` (exit 1). Cuatro aserciones detectaron listas o prosa huérfana tras cabeceras con fecha o paréntesis. Dos aserciones detectaron que `verificar` aceptaba una frontera adulterada que dejaba cuerpo en el ledger o archivaba prosa ajena.
+
+**Evidencia fix2 (GREEN)**
+
+- `test_ledger_archive.py` y `tests/test_ledger_lint.py` → 100 passed. La sonda archiva los tres bloques completos y el verificador rechaza ambos planes adulterados.
+- Auditoría del ledger real → 39 bloques completos con sus SHA-256 verificados, 18 punteros y 0 cuerpos huérfanos. `f974183` no cambió el histórico. Reaplicación con `--fases-cerradas --apply` → exit 0, 0 bloques nuevos, `tasks.md` 215807 → 215807 bytes y `execution-history.md` 152475 → 152475 bytes, con hashes idénticos. El ledger ya superaba los 200 KB al iniciar el fix.
+- Archivado en seco con `--fases-cerradas` → 73/73 ledgers con exit 0. Once bloques con cuerpo y una cabecera sola en T-38 de plugin-audit-2, seguida por `RED:` y referencias de archivado previas.
+- `ledger-lint.py` → 0 incoherencias y 2 avisos previos. `lint_plugin.py` → 0 errores y 16 avisos previos. `scope-check.py` contra `HEAD` y `1436aaa` → exit 0. Conservación de párrafos y carga bajo demanda → 43 passed. Presupuesto de contexto y estimación de tokens → 15 passed.
+- `usage-meter` (Codex) → 0,07 h IA y 9 min de reloj, con cobertura completa y atribución por sesión (`win-0cd24f655bd54c99a79e11f4b83a43c4`).
 
 ### T-23 — Barrido de nombres retirados, multi-runtime y suite completa
 
