@@ -2,6 +2,9 @@
 
 import importlib.util
 import json
+import queue
+import threading
+import time
 from pathlib import Path
 from threading import Event
 from time import monotonic, sleep
@@ -205,3 +208,58 @@ def test_ocho_backends_bloqueados_no_impiden_responder_al_noveno(router, capsys)
     assert [row["id"] for row in data["aciertos"]] == [ONLY_B], data["router"]
     assert data["router"]["backend"] == "z"
     assert elapsed < 2.5, "El router excedió el plazo común de un segundo"
+
+
+@pytest.mark.parametrize("coste_arranque", [0.0, 1.0], ids=["tope-con-aviso", "plazo-de-arranque"])
+def test_m5_acota_el_arranque_con_1550_backends_colgados(router, monkeypatch, coste_arranque):
+    bloqueado = adapter(lambda cfg, q: pytest.fail("el planificador simulado debe dejarlo colgado"))
+    rapido = adapter(lambda cfg, q: response(ONLY_A))
+    colgados = tuple((f"h{index:04}", bloqueado) for index in range(1549))
+    module, root = router(rapido, bloqueado, additional=colgados)
+    reloj = 0.0
+    arranques = []
+    cola_real = queue.SimpleQueue
+
+    class ColaSimulada:
+        def __init__(self):
+            self.resultados = cola_real()
+
+        def put(self, resultado):
+            self.resultados.put(resultado)
+
+        def get(self, *, timeout):
+            nonlocal reloj
+            try:
+                return self.resultados.get_nowait()
+            except queue.Empty:
+                reloj += timeout
+                raise
+
+    class HiloSimulado:
+        def __init__(self, *, target, args, daemon):
+            self.target = target
+            self.args = args
+
+        def start(self):
+            nonlocal reloj
+            arranques.append(reloj)
+            # El primer backend responde de inmediato. Los demás quedan pendientes
+            # sin ocupar hilos reales ni devolver resultados a la cola.
+            if len(arranques) == 1:
+                self.target(*self.args)
+            reloj += coste_arranque
+
+    with monkeypatch.context() as entorno:
+        entorno.setattr(threading, "Thread", HiloSimulado)
+        entorno.setattr(queue, "SimpleQueue", ColaSimulada)
+        entorno.setattr(time, "monotonic", lambda: reloj)
+        aciertos, info = module.consultar_intent(str(root), INTENT, texto="memoria", limit=10)
+
+    assert [fila["id"] for fila in aciertos or []] == [ONLY_A]
+    if coste_arranque:
+        assert arranques == [0.0], f"{len(arranques) - 1} arranques tras vencer el plazo común"
+    else:
+        assert 1 < len(arranques) < 1551, f"se arrancaron {len(arranques)} hilos sin tope"
+        assert any(palabra in info["motivo"].casefold()
+                   for palabra in ("tope", "límite", "recort")), info["motivo"]
+    assert reloj <= 1.0, f"el router agotó {reloj} s de un plazo común de 1 s"

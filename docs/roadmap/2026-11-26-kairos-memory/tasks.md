@@ -1656,20 +1656,20 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 
 ## Fase 8 — Extensibilidad, ciclo, documentación e interop
 
-**Estado**: borrador · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
+**Estado**: en-progreso · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
 
 ### T-25 — Prueba de extensibilidad: segundo adaptador sin MCP por todo el ciclo
 
 - **Descripción**: adaptador de prueba `type: "memoria-local"` (fixture sin MCP: guarda en un directorio temporal) que implementa el contrato completo, `campos_config`/`validar_config`, `health` con `capacidades`, `enviar`/`estado_remoto` sobre `_delivery.py` y `capturar`. Cargado por `--backends-dir`, pasa por la validación de `/setup` (`backend-config.py`), las filas de `/doctor`, la publicación (`knowledge-sync.py`) y el envío episódico (`episodic-sync.py`) **sin ningún cambio en el núcleo**. Si exige tocar el núcleo, el núcleo está acoplado y la tarea no se cierra.
 - **Changelog**: Comprobado que cualquier otra memoria, con o sin MCP, se enchufa con un adaptador sin tocar el núcleo.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 3,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real —
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
 - **Previsión IA**: 792k in / 69k out tok · 7 €
 - **Dependencias**: T-20, T-11
 - **Tipo**: test
-- **Archivos**: `skills/knowledge-services/scripts/fixtures/memoria_local_backend/memoria-local.py`, `skills/knowledge-services/scripts/test_extensibilidad_sin_mcp.py`
+- **Archivos**: `skills/knowledge-services/scripts/fixtures/memoria_local_backend/memoria-local.py`, `skills/knowledge-services/scripts/test_extensibilidad_sin_mcp.py`; `agent-kits/shared/knowledge-find.py` y `tests/test_knowledge_router_multi.py` (criterio m5: va en un commit propio, separado del commit del adaptador, para que la Verificación `git show --stat` del commit del adaptador quede vacía).
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_extensibilidad_sin_mcp.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → verde
@@ -1684,11 +1684,14 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 - [ ] El commit de la tarea no toca ninguna pieza del núcleo.
 
 **Subtareas**
-- [ ] RED: recorrido completo con el adaptador sin MCP
+- [x] RED: recorrido completo con el adaptador sin MCP
 - [ ] GREEN: adaptador de fixture
 - [ ] Si algo exige tocar el núcleo: parar, anotar el acoplamiento y devolver el arreglo a la tarea dueña de esa pieza
 
 **Notas**: requisito R-ADAPT, punto 4, del usuario (2026-12-09). El nombre del fixture no imita a ningún producto real ni a los backends retirados. La Lente A la revisa contra R-ADAPT. Se cuenta en la Fase 8 (va antes de T-21 y T-22).
+
+
+RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junto al control R-ADAPT` falló con 8 AssertionError, 19 passed (exit 1): faltan configuración, filas, proyección y captura; m5 arrancó 1.551 hilos, 1.550 tras el plazo. Ventana usage-meter abierta · 2026-12-11.
 
 ### T-21 — Paso de envío episódico en `/dev-cycle` Fase 6 y en `/retro`
 
