@@ -40,7 +40,7 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Línea base de la consola y P0 de Actividad | 4 | 4 | 100.0% | 0 / 23,2h | 0 / 7,1h | 0 / 1,77h | 0 / 5,08M |
 | Fase 2 — Base común de la consola (contraste, foco, pie) | 0 | 3 | 0% | 0 / 16,0h | 0 / 5,2h | 0 / 1,3h | 0 / 3,73M |
-| Fase 3 — Memoria en la consola (E1, E2) | 0 | 4 | 0% | 0 / 33,6h | 0 / 9,2h | 0 / 2,3h | 0 / 6,59M |
+| Fase 3 — Memoria en la consola (E1, E2) | 4 | 4 | 100.0% | 0 / 33,6h | 0 / 9,2h | 0 / 2,3h | 0 / 6,59M |
 | Fase 4 — Actividad, errores y espera progresiva | 0 | 6 | 0% | 0 / 38,4h | 0 / 13,2h | 0 / 3,3h | 0 / 9,47M |
 | Fase 5 — Sesiones | 0 | 3 | 0% | 0 / 17,6h | 0 / 5,2h | 0 / 1,3h | 0 / 3,73M |
 | Fase 6 — Integraciones, Capacidades y ayuda | 0 | 5 | 0% | 0 / 34,8h | 0 / 9,8h | 0 / 2,45h | 0 / 7,03M |
@@ -49,7 +49,7 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 | Fase 9 — Hook de contexto por fichero (E4c, opt-in apagado) | 0 | 6 | 0% | 0 / 36,8h | 0 / 13,65h | 0 / 3,41h | 0 / 9,82M |
 | Fase 10 — Piloto en este repo y A/B | 0 | 5 | 0% | 0 / 19,2h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 11 — Cierre conjunto | 0 | 2 | 0% | 0 / 10,4h | 0 / 3,2h | 0 / 0,8h | 0 / 2,30M |
-| **TOTAL** | **4** | **48** | **8.3%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
+| **TOTAL** | **8** | **48** | **16.7%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -340,14 +340,15 @@ La regresión de consola y panel abarcó 51 archivos en pytest (2.043 aprobadas 
 
 ## Fase 3 — Memoria en la consola (E1, E2)
 
-**Estado**: en-revision · **Estimado**: 9,2h IA · **Real**: — · **Coste est.**: 1.732 € · **Tokens est.**: 6,59M
+**Estado**: completado · **Estimado**: 9,2h IA · **Real**: — · **Coste est.**: 1.732 € · **Tokens est.**: 6,59M
 
 > Sobre la base común de la Fase 2. No edita `knowledge-find.py` (eso es de la Fase 8).
 
 ### T-08 — E1: frescura y procedencia en la vista Memoria
 
 - **Descripción**: `memory()` y `memory_query()` devuelven `observed_at`, `freshness`, `status`, `issues` y procedencia por fila (aprobada/heredada/propuesta/journal). `console-context.js` pinta la hora de lectura en hora local con su edad, los cinco estados (ok, parcial con código, calculando, refresco fallido, no disponible) y etiqueta y ruta relativa por fila. Crea el workspace de fixture que reutilizan los E2E de consola-ux.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 12,0h · real —
 - **Tiempo IA (ejec.)**: est. 3,0h · real 0,21h (GREEN conjunto de T-08 a T-11)
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
@@ -388,7 +389,8 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-01.spec.
 ### T-09 — E2: proyección de curador/fecha y operación de detalle con sucesión
 
 - **Descripción**: `compact()` proyecta `curador`, `fecha_aprobacion` y `proposed_by` (o `null`). La operación de detalle por ID (decide el implementador: `detail` nueva o `show` ampliado) une texto, versión, sucesión y vigente usando `knowledge-find.py` `relaciones`. Primero verifica si esos campos salen de los registros de `approved/` que `knowledge-view.py` ya carga.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 9,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,8h · real —
 - **Supervisión**: est. 0,7h (≈25 % IA) · real —
@@ -421,7 +423,8 @@ RED: `agent-kits/shared/test_knowledge_view.py` falló con 4 aserciones pytest: 
 ### T-10 — E2: sesiones del journal que citan el ID exacto (lectura acotada)
 
 - **Descripción**: Búsqueda de las entradas del journal que citan el ID exacto, acotada en ficheros y bytes y con estado `incomplete` si no lee todo. No modifica `journal.py` (lleva un bloque replicado de `redact.py`, ADR-016): se lee desde `knowledge-view.py` o un lector nuevo.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 6,3h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -453,7 +456,8 @@ RED: `agent-kits/shared/test_knowledge_view.py + tests/test_copias_declaradas.py
 ### T-11 — E2: vista de detalle en la consola y E2E de CA-05..CA-08
 
 - **Descripción**: Ruta de detalle en `console_service.py` y vista en `console-context.js`: texto, versión, curador y fecha, sucesión primero, vigente enlazado y sesiones citantes, en <= 2 peticiones y <= 64 KiB (con aviso si se recorta).
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 5,5h · real —
 - **Tiempo IA (ejec.)**: est. 1,6h · real —
 - **Supervisión**: est. 0,4h (≈25 % IA) · real —
@@ -652,6 +656,8 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-02.spec.
 - [ ] Pasada de medición posterior
 
 **Notas**: Origen: `consola-ux` C11 (U11 espera progresiva); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Comparación actual: `skills/plugin-panel/scripts/console_service.py:249-253`; constantes `NATIVE_MIN_AGE`/`NATIVE_MAX_AGE` en la línea 226. Revisión con Lente D (estado del servidor).
+
+- (deuda de la revisión de la Fase 3, intento 1) Tras un refresco fallido de Memoria, el sondeo de reintento devuelve `refreshing` con `status: partial` sin `refresh_failed`: la vista cambia el aviso a «Lectura parcial.» y lo reanuncia en cada reintento (`console_service.py:189`, `console-context.js:353-354`; sonda `scratchpad/mv/rev/f3/p3.py`). La espera progresiva debe conservar el aviso del fallo mientras dure.
 
 - (deuda de la revisión de la Fase 1, intento 2) Antes de medir: `console_measure.py` debe (a) rechazar con exit 2 un puerto con listener comodín en Winsock real (hoy `SO_EXCLUSIVEADDRUSE` en el socket propio no lo detecta; sonda `rev/f1-2/probe_wild.py`) y (b) declarar en el JSON si el árbol tenía cambios sin comitear al medir.
 
@@ -981,6 +987,8 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-02.spec.
 
 **Notas**: Origen: `consola-ux` C13 (Transversal consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Defectos de UI que solo salen en navegador real (`session-visibility`). Ver `test-plan.md`.
 
+- (deuda de la revisión de la Fase 3, intento 1) Al pasar de 64 KiB, `bound_output` de `knowledge-view.py:464-470` retira antes la sucesión y las citas que el texto; debe recortar primero el texto para que la sucesión siga siendo lo primero que se ve (CA-06/07; sonda `scratchpad/mv/rev/f3/p5.py`).
+
 ### T-29 — Recorrido de accesibilidad de `qa` (teclado, 200 %, dos temas)
 
 - **Descripción**: Recorrido solo con Tab, Enter y Escape sobre Sesiones, Actividad, Integraciones, Capacidades y «Cómo empezar», con zoom al 200 % sin solapes ni pérdida de controles, en tema claro y oscuro. Resultado por paso en `testing/`.
@@ -1061,6 +1069,8 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-02.spec.
 - [ ] Barrido
 
 **Notas**: Origen: `consola-ux` C13 (Transversal consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Las suites completas Windows + Linux se ejecutan UNA vez para las dos iniciativas en T-48.
+
+- (revisión de la Fase 3) CONTRACTS E42 y el docstring de `knowledge-find --view --show` dicen que no lee el journal; desde T-10 sí lo lee y añade `related`/`citations`: actualizarlo.
 
 ---
 
@@ -1614,4 +1624,22 @@ Pendiente de revisión; sin veredicto.
 
 Selección (`review-lens-select`, `ce9728f..d7cb259`): C no marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-05 limpia, T-06 limpia, T-07 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 1: Fase 3 (T-08, T-09, T-10, T-11) - 0 Critical ni Important; 2 Minor a deuda (T-08, T-09, T-10, T-11)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-08","T-09","T-10","T-11"],"hallazgos":[{"correccion":"deuda aceptada por el criterio de cierre; destino T-17 (espera progresiva)","estado":"deuda","evidencia":"skills/plugin-panel/scripts/console_service.py:189; assets/console-context.js:353-354 (sonda rev/f3/p3.py)","gap":"tras un refresco fallido, el sondeo de reintento devuelve refreshing con status partial sin refresh_failed y la vista cambia el aviso a Lectura parcial y lo vuelve a anunciar en cada reintento","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-08"]},{"correccion":"deuda aceptada por el criterio de cierre; destino T-28 (E2E de UI)","estado":"deuda","evidencia":"agent-kits/shared/knowledge-view.py:464-470 (sonda rev/f3/p5.py)","gap":"al pasar de 64 KiB bound_output retira antes la sucesion y las citas que el texto, en contra de mostrar primero la sucesion; solo con contenido no ASCII muy extenso","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-09","T-11"]}],"id":"R1:T-08,T-09,T-10,T-11","intento":1,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-08":"limpia","T-09":"limpia","T-10":"limpia","T-11":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"forzada por el orquestador: lectura del journal y de docs/knowledge"},"D":{"marcada":false,"motivo":"review-lens-select sin motivos de rendimiento"},"rango":"3a219d4..2133b18"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | tras un refresco fallido, el sondeo de reintento devuelve refreshing con status partial sin refresh_failed y la vista cambia el aviso a Lectura parcial y lo vuelve a anunciar en cada reintento (B) | T-08 | deuda aceptada: deuda aceptada por el criterio de cierre; destino T-17 (espera progresiva) | skills/plugin-panel/scripts/console_service.py:189; assets/console-context.js:353-354 (sonda rev/f3/p3.py) |
+| 2 | Minor | al pasar de 64 KiB bound_output retira antes la sucesion y las citas que el texto, en contra de mostrar primero la sucesion; solo con contenido no ASCII muy extenso (B) | T-09, T-11 | deuda aceptada: deuda aceptada por el criterio de cierre; destino T-28 (E2E de UI) | agent-kits/shared/knowledge-view.py:464-470 (sonda rev/f3/p5.py) |
+
+Selección (`review-lens-select`, `3a219d4..2133b18`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-08 limpia, T-09 limpia, T-10 limpia, T-11 limpia.
 <!-- fin del registro de revisión -->
