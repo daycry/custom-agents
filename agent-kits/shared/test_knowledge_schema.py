@@ -608,7 +608,7 @@ def test_carpetas_no_ascii_dan_id_prefix_distintos_estables_y_nunca_ca(tmp_path)
 
 
 def test_default_template_no_declara_backends_ni_routing():
-    """plugin-audit-2 T-08: el plugin no incluye backends; una categoria sin `routing` no exporta."""
+    """La plantilla por defecto no declara backends y las categorías requieren routing."""
     tpl = ks.default_taxonomy()
     assert tpl["backends"] == {}
     assert all("routing" not in c for c in tpl["categories"])

@@ -1,0 +1,54 @@
+# Activar Kairos como memoria de un proyecto
+
+El módulo `memory-integrations` incluye el adaptador `kairos`. Elige qué operaciones
+habilita el proyecto y qué categorías de conocimiento aprobado pueden salir. La
+memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
+
+## Preparar el destino y habilitarlo
+
+1. Pide al administrador la URL base, el `project_id` y una clave de lectura con
+   permiso `read` en ese proyecto. El adaptador construye la ruta `<base_url>/mcp/`.
+   Usa `localhost` o una IP privada para un servidor local. Un destino remoto o un
+   nombre DNS distinto de `localhost` requiere HTTPS y `allow_remote: true`, que
+   autoriza explícitamente esa salida. El cliente no sigue redirecciones.
+2. Guarda cada clave en su propio fichero privado **fuera del proyecto**, accesible
+   por la cuenta que ejecuta el plugin. Configura únicamente las rutas
+   `read_key_file` y, si necesitas publicar o capturar, `write_key_file`. Para
+   publicación documental, la clave necesita `read`, `publish` y `validate`.
+   Para captura, la clave de escritura y su propietario necesitan `write` en el proyecto.
+3. En el paso de capacidades opcionales de `/setup`, elige un ID de backend para
+   este proyecto y el tipo `kairos`. Indica la URL base, el ID de proyecto, las rutas
+   privadas y los opt-ins que correspondan. La validación comprueba sintaxis y
+   metadatos de los ficheros localmente; guarda la configuración confirmada en
+   `.claude/knowledge-services/taxonomy.json` con `backends.<id>.enabled: true`.
+4. Autoriza cada operación por separado.
+   - Publicación documental mediante `categories[].routing.<id>`. Usa `true`
+     para contenido completo, `"summary"` para resumen o `false` para excluirlo.
+   - Consulta mediante `config.read.enabled: true` y
+     `config.router.intents.<intent>: true` en el backend. Prueba
+     `knowledge-find.py --intent <intent>` y revisa procedencia y motivo.
+   - Envío episódico mediante `config.journal: true` o `config.hitos: true`.
+     Ambos empiezan apagados. El adaptador comprueba que la política del servidor
+     permite la captura para ese proyecto y credencial antes de preparar episodios.
+5. Prueba con `/doctor`. Para publicar, revisa
+   `knowledge-sync.py --backend <id> --root . --dry-run` antes de ejecutar la
+   publicación autorizada y verifica el resultado con `--check`. Para episodios,
+   usa `episodic-sync.py --backend <id> --root . --dry-run` para contar las fuentes
+   locales y `--status` para consultar la entrega y los cierres sin hito registrado.
+   El envío episódico se puede ejecutar explícitamente o desde el cierre de
+   `/dev-cycle` y `/retro` con la captura configurada.
+
+## Interpretar los remedios de `/doctor`
+
+| Fila o síntoma | Qué revisar |
+|---|---|
+| Lectura o reconciliación sin acceso al proyecto | Verifica que el proyecto existe, que figura en los `project_ids` autorizados para la clave y que su propietario conserva `read`. Si la clave fue caducada, revocada o rotada, sustitúyela en el fichero. |
+| Publicación, revocación, reconciliación o captura sin clave de escritura | Configura `write_key_file` si necesitas esa operación. Las sondas de publicación y revocación confirman acceso al proyecto y dejan el permiso de escritura sin verificar. |
+| Captura apagada o denegada | Pide al administrador habilitar la captura del proyecto y comprueba el permiso `write` en la clave y en su propietario. |
+| Rechazo de origen o aviso de URL heredada | Comprueba la URL base y el origen permitido por el servicio MCP. Si hay proxy, conserva el `Host` original. La URL base debe resolver a la entrada `/mcp/` que usa el adaptador. |
+| Herramienta ausente o esquema incompatible | Revisa la versión y las herramientas que anuncia el servidor MCP para esa capacidad. |
+| Entrega pendiente o estado local parcial | Consulta el worker del servicio y revisa los permisos y el estado de la cola local según el remedio mostrado. |
+
+El [contrato del adaptador](../backends/README.md) describe la cola local, los fallos
+de preparación y las comprobaciones documentales. La [guía de adaptadores](add-backend.md)
+explica cómo integrar otro servicio.

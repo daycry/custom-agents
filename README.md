@@ -127,9 +127,10 @@ Most tooling around coding agents answers *how* to write the code. This plugin a
 Local memory works without Docker or a service. The panel and hooks keep their local
 readers; they do not start a stack or poll an external backend.
 
-A backend the project plugs in can serve an explicit `knowledge-find.py --intent`
-request when its adapter implements it and the intent is authorized; the plugin
-bundles no adapters. Any rejection or failure returns local fallback with a reason.
+The optional memory module includes Kairos and supports project adapters. An enabled
+backend can serve an explicit `knowledge-find.py --intent` request when its adapter
+supports it and the intent is authorized. If no backend serves it, the router returns
+local results with a reason.
 
 The generated answer remains `no_verificada`, with `autoridad: ninguna` and
 `citas_por_afirmacion: false`. Its `source_nodes` identify retrieved sources; they do

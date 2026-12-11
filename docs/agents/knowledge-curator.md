@@ -106,11 +106,11 @@ Ver `agent-kits/knowledge-curator/README.md` para el detalle del contrato y
   Gold y repetición son evidencia. Retro posterior al Gate entrega handoff o deja ruta/ID pendientes.
 - **`/dev-cycle` Fase 4-bis "Knowledge Gate" (T-06)** invoca al Curator sobre los candidatos de una
   iniciativa **después** de QA verde y `documenter`, con **omisión honesta** si no hay candidatos.
-- **No exporta a backends.** `knowledge-sync.py` y los adaptadores que el proyecto enchufe son
-  quienes escriben en el backend; el Curator solo deja `approved/` correcto y reconstruible.
-  **Ningún agente normal escribe en un backend externo** (`docs/agents/CONTRACTS.md` E18): la única
-  vía es `knowledge-sync.py` disparado tras la aprobación del Curator, filtrando por
-  `routing.<id>` en `taxonomy.json`.
+- **Autoridad sobre el canon aprobado.** El Curator decide qué entra en `approved/`.
+  La publicación externa corresponde a `knowledge-sync.py`, que entrega al adaptador
+  únicamente entradas aprobadas y autorizadas por `routing.<id>` en `taxonomy.json`.
+  La captura opcional del journal y los hitos usa `episodic-sync.py` con su propia
+  autorización y deja intacto el canon (E18 y E69 de `docs/agents/CONTRACTS.md`).
 
 ## 5. Guardrails
 

@@ -1742,38 +1742,51 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 
 - **Descripción**: actualizar la documentación al hecho de que el plugin incluye un adaptador (Kairos) y un motor de entrega: `SKILL.md` (≤ 200 líneas, `description` ≤ 1.024 caracteres), `backends/README.md` (motor `_delivery.py`, función opcional `capturar`, lista opcional `capacidades` de `health`, episodios neutros), `references/` (activar Kairos; añadir otro MCP de memoria), `add-backend.md`, la doc que decía «el plugin no incluye adaptadores», las aristas nuevas de `CONTRACTS.md`, el caso de evals y los dos CHANGELOG.
 - **Changelog**: La documentación explica cómo activar Kairos y cómo enchufar otra memoria, con o sin MCP.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,92h · real —
 - **Supervisión**: est. 0,48h (≈25 % IA) · real —
 - **Previsión IA**: 1,27M in / 110k out tok · 11 €
 - **Dependencias**: T-21, T-25
 - **Tipo**: docs
-- **Archivos**: `skills/knowledge-services/SKILL.md`, `skills/knowledge-services/backends/README.md`, `skills/knowledge-services/references/add-backend.md`, `skills/knowledge-services/scripts/test_backends_init.py`, `skills/knowledge-services/references/project-integration.md`, `skills/knowledge-services/references/kairos.md`, `evals/cases/skill-knowledge-services.json`, `docs/agents/CONTRACTS.md`, `docs/agents/knowledge-curator.md`, `docs/agents/ROLES.md`, `agent-kits/shared/README.md`, `docs/README.md`, `docs/en/README.md`, `docs/INTEROP.md`, `docs/en/INTEROP.md`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `docs/reference/product.md`, `docs/guides/quality-playbook.md`, `README.md`, `README.es.md`, `CLAUDE.md`, `CHANGELOG.md`, `CHANGELOG.es.md`, `interop/**` (regenerado: la skill viaja sin traducir; se comprueba)
+- **Archivos**: `skills/knowledge-services/SKILL.md`, `skills/knowledge-services/backends/README.md`, `skills/knowledge-services/references/add-backend.md`, `skills/knowledge-services/scripts/test_backends_init.py`, `skills/knowledge-services/references/project-integration.md`, `skills/knowledge-services/references/kairos.md`, `evals/cases/skill-knowledge-services.json`, `docs/agents/CONTRACTS.md`, `docs/agents/knowledge-curator.md`, `docs/agents/ROLES.md`, `agent-kits/shared/README.md`, `docs/README.md`, `docs/en/README.md`, `docs/INTEROP.md`, `docs/en/INTEROP.md`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `docs/reference/product.md`, `docs/guides/quality-playbook.md`, `README.md`, `README.es.md`, `CLAUDE.md`, `CHANGELOG.md`, `CHANGELOG.es.md`, `interop/**` (regenerado: la skill viaja sin traducir; se comprueba), `skills/knowledge-services/backends/__init__.py`, `agent-kits/shared/knowledge-schema.py`, `agent-kits/shared/test_knowledge_schema.py` (docstrings del barrido), `docs/en/reference/product.md` (espejo EN), `docs/roadmap/2026-11-26-kairos-memory/tasks.md` (estado y evidencia de T-22), `output/pdf/custom-agents-manual-operativo.pdf`, `output/pdf/custom-agents-manual-operativo.manifest.json`, `output/pdf/guia-resultados-calidad-custom-agents.pdf`, `output/pdf/guia-resultados-calidad-custom-agents.manifest.json` (ediciones derivadas de la guía de memoria, la ficha de producto y la guía de calidad)
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python scripts/lint_plugin.py` → sin errores ni avisos nuevos (rutas citadas existen; filas de `CONTRACTS.md` con Puerta) · `python evals/check.py` → exit 0 · `python scripts/export-interop.py --check` → exit 0
-  - `python -m pytest -q tests agent-kits/shared skills/knowledge-services/scripts evals -n auto -m "not serie"` → verde (incluye `test_skill_size.py`, `test_source_snapshot.py`, `test_context_footprint.py` y conservación de párrafos)
+  - `python -m pytest -q tests agent-kits/shared skills/knowledge-services/scripts evals -n 2 -m "not serie"` → verde (incluye `test_skill_size.py`, `test_source_snapshot.py`, `test_context_footprint.py` y conservación de párrafos)
 
 **Criterios de aceptación**
-- [ ] Ninguna pieza viva dice ya que el plugin no incluye adaptadores; el núcleo sigue sin nombrar a Kairos.
-- [ ] `backends/README.md` documenta el contrato del motor (resultado tipado), `capturar` y `capacidades`.
-- [ ] `references/kairos.md` explica cómo activar Kairos (claves fuera del proyecto, `allow_remote`, remedios de `/doctor`).
-- [ ] `add-backend.md` describe los dos patrones con el mismo contrato: adaptador MCP por HTTP sobre `mcp-client.py` (Kairos como ejemplo) y adaptador no MCP (servicio local propio o MCP por stdio; T-25 como ejemplo), las funciones opcionales `campos_config`, `validar_config`, `capturar`, la lista `capacidades` y el motor `_delivery.py`; sin lógica por runtime (Claude Code, Codex y OpenCode).
-- [ ] `test_backends_init.py` permite «kairos» solo en `SKILL.md`, `backends/README.md` y `add-backend.md`; `/setup`, `/doctor` y el núcleo siguen vigilados.
-- [ ] `CONTRACTS.md` declara las aristas nuevas: adaptador → `mcp-client.py`, adaptador → `_delivery.py`, `episodic-sync.py` → `capturar`, `ledger-write.py` → `hitos.jsonl`.
-- [ ] Entradas en `[Unreleased]` (EN) y `[Sin publicar]` (ES); espejos EN al día.
+- [x] Ninguna pieza viva dice ya que el plugin no incluye adaptadores; el núcleo sigue sin nombrar a Kairos.
+- [x] `backends/README.md` documenta el contrato del motor (resultado tipado), `capturar` y `capacidades`.
+- [x] `references/kairos.md` explica cómo activar Kairos (claves fuera del proyecto, `allow_remote`, remedios de `/doctor`).
+- [x] `add-backend.md` describe los dos patrones con el mismo contrato: adaptador MCP por HTTP sobre `mcp-client.py` (Kairos como ejemplo) y adaptador no MCP (servicio local propio o MCP por stdio; T-25 como ejemplo), las funciones opcionales `campos_config`, `validar_config`, `capturar`, la lista `capacidades` y el motor `_delivery.py`; sin lógica por runtime (Claude Code, Codex y OpenCode).
+- [x] `test_backends_init.py` permite «kairos» solo en `SKILL.md`, `backends/README.md` y `add-backend.md`; `/setup`, `/doctor` y el núcleo siguen vigilados.
+- [x] `CONTRACTS.md` declara las aristas nuevas: adaptador → `mcp-client.py`, adaptador → `_delivery.py`, `episodic-sync.py` → `capturar`, `ledger-write.py` → `hitos.jsonl`.
+- [x] Entradas en `[Unreleased]` (EN) y `[Sin publicar]` (ES); espejos EN al día.
 
 **Subtareas**
-- [ ] Barrido `grep` de «no incluye adaptadores» / «no adapters» en piezas vivas y corrección
-- [ ] `SKILL.md` y su caso de evals (si cambia la `description`)
-- [ ] `backends/README.md` y `references/`
-- [ ] `CONTRACTS.md` y `agent-kits/shared/README.md` (scripts nuevos `mcp-client.py`, `schema-subset.py`)
-- [ ] CHANGELOG EN/ES (vía `changelog-sync` al cerrar, o a mano con el mismo formato)
+- [x] Barrido `grep` de «no incluye adaptadores» / «no adapters» en piezas vivas y corrección
+- [x] `SKILL.md` y su caso de evals (si cambia la `description`)
+- [x] `backends/README.md` y `references/`
+- [x] `CONTRACTS.md` y `agent-kits/shared/README.md` (scripts nuevos `mcp-client.py`, `schema-subset.py`)
+- [x] CHANGELOG EN/ES (vía `changelog-sync` al cerrar, o a mano con el mismo formato)
 
 **Notas**: piezas que describen tomadas de `docs/agents/CONTRACTS.md`: E16 (`backends/README.md`, `docs/agents/knowledge-curator.md`), E17 (`capabilities.py`, `backends/README.md`), E18 (`agents/knowledge-curator.md` solo si cambia su texto, `docs/agents/ROLES.md`), E25 y E43 (`agent-kits/shared/README.md`, `SKILL.md`). Si `agents/knowledge-curator.md` cambia, añadir `interop/**` por `agents/`. Los registros fechados (roadmap, knowledge, CHANGELOG publicados) no se reescriben.
 
 - T-19 añade `capturar(episodios, cfg)` como función opcional. Documentar en `backends/README.md` los episodios neutros de tipo `sesion` o `hito`, el resultado con `ok`, `encolados` y `fallos`, y el registro local de fallos permanentes con ruta.
+
+- Sustituciones de prosa. Los párrafos y filas sobre la ausencia de adaptadores en el mapa de la skill, su contrato, las guías, los índices y las fichas de producto ahora describen el adaptador incluido y la activación por proyecto. Los docstrings del cargador y del esquema conservan el contrato genérico. E16–E18 y la ficha del Curator reflejan la carga, las sondas y los dueños actuales. El párrafo de caché SQLite y la fila E25 pasan a describir la lectura local vigente y sus diagnósticos; los índices reconstruibles de hitos y verificación documental se explican con sus fuentes.
+- Contexto. Las instrucciones de configuración y transporte viven en referencias bajo demanda. El mapa queda dentro de los topes de esta tarea; el tamaño medido describe fuente y no consumo facturado.
+
+- El encabezado temático del CHANGELOG deja disponible el marcador que `changelog-sync` reconoce al cerrar la iniciativa.
+
+**Evidencia**
+
+- Linter del plugin → 0 errores, 16 avisos previos. Evals → 229 casos, 0 errores. Ledger → 0 incoherencias y 2 avisos previos. Interop regenerado → 84 ficheros al día.
+- Pytest completo con `-n 2` en Ubuntu (WSL), Python 3.11.18 y Node 22.20 → `28 failed, 16301 passed, 79 skipped, 5 warnings, 79 subtests passed in 920.02s`. Coinciden 25 fallos con la base `92889a2`. Windows se detuvo por un error interno de `xdist` en la prueba de actividad de Git.
+- Repetición dirigida con `-n 2` tras corregir los tres fallos del cambio → `474 passed, 2 skipped in 16.23s`. `check-handbook.py` → exit 0.
+- Contexto → 148 líneas, description de 540 caracteres, 11.328 caracteres de fuente. Alcance frente a `HEAD` → 0 ficheros fuera de alcance. Base histórica `1436aaa` → 36 ficheros y 5 criterios previos.
+- `usage-meter` en Codex → medición parcial por proyecto de 0,32 h y 5,62 € estimados. Tiempo de la tarea sin atribución fiable.
 
 ### T-23 — Barrido de nombres retirados, multi-runtime y suite completa
 

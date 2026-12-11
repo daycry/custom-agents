@@ -11,6 +11,10 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Added — Documentación de memoria externa
+
+- **T-22 — Configurar memoria externa.** La documentación explica cómo activar Kairos y cómo añadir otro adaptador, con o sin MCP. Describe el motor de entrega compartido y el envío opcional de resúmenes de sesión e hitos.
+
 ### Changed — iniciativa `difusion-v4` (2026-12-09)
 
 - **T-01 — `release.yml` prepara también la publicación en npm** Cada release adjunta el tarball npm y envía el mismo artefacto a staging con procedencia verificable para su aprobación con 2FA.

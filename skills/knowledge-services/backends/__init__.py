@@ -8,8 +8,8 @@ backend concreto (CA-12). Ver `backends/README.md` para el contrato completo de 
 Convención de nombre de fichero: `type` en `taxonomy.json` -> `backends/<type con "-" por "_">.py`
 (p. ej. `"mi-backend"` -> `mi_backend.py`). Un adaptador nuevo es un fichero nuevo en este
 directorio (o en el directorio extra que pase el llamador, ver `directorios`); el núcleo
-(`knowledge-sync.py`) no cambia. El plugin NO incluye ningún adaptador: ver
-`skills/knowledge-services/references/add-backend.md`.
+(`knowledge-sync.py`) no cambia. La guía
+`skills/knowledge-services/references/add-backend.md` explica cómo añadir un tipo.
 
 Sin dependencias externas; solo stdlib (`importlib.util`).
 """

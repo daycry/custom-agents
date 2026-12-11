@@ -11,6 +11,10 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Added — External memory documentation
+
+- **T-22 — Configure external memory.** The documentation shows how to enable Kairos and add another adapter, with or without MCP. It covers the shared delivery engine and the optional capture of session summaries and milestones.
+
 ### Changed — `difusion-v4` initiative (2026-12-09)
 
 - **T-01 — The release workflow also prepares the npm publication.** Each release attaches the npm tarball, attests its build provenance and submits that same artifact to npm staging, where a maintainer approves it with 2FA (the package is declared dual-use). A manual recovery path stages an existing release after verifying its attestation.

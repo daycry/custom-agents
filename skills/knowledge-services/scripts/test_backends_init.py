@@ -99,9 +99,8 @@ def test_adaptador_vacio_falla_con_mensaje_claro(tmp_path):
             assert funcion in mensaje
 
 
-def test_la_guia_add_backend_existe_y_la_citan_la_skill_setup_y_doctor_sin_prometer_sustitutos():
-    """T-10: la skill, `/setup` y `/doctor` dejan de prometer backends concretos y remiten a la guía;
-    ninguna de estas piezas nombra un sustituto concreto del backend retirado."""
+def test_la_skill_setup_y_doctor_enlazan_la_guia_y_el_nucleo_sigue_neutral():
+    """El mapa y las guías pueden identificar el adaptador incluido."""
     raiz = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
     guia = os.path.join(raiz, "skills", "knowledge-services", "references", "add-backend.md")
     assert os.path.isfile(guia)
@@ -110,7 +109,8 @@ def test_la_guia_add_backend_existe_y_la_citan_la_skill_setup_y_doctor_sin_prome
     for ruta in piezas:
         with open(ruta, encoding="utf-8") as f:
             assert "add-backend.md" in f.read(), ruta
-    for ruta in piezas + [guia, os.path.join(BACKENDS_DIR, "README.md"), os.path.join(BACKENDS_DIR, "__init__.py")]:
+    # Las menciones están permitidas en SKILL.md, backends/README.md y add-backend.md.
+    for ruta in piezas[1:] + [os.path.join(BACKENDS_DIR, "__init__.py")]:
         with open(ruta, encoding="utf-8") as f:
             assert "kairos" not in f.read().lower(), ruta
 

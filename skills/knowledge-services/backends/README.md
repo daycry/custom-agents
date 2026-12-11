@@ -7,14 +7,12 @@ núcleo **nunca** menciona un backend concreto; añadir uno nuevo es un fichero 
 directorio (o en cualquier carpeta que el llamador añada a `--backends-dir`, ver CA-12), sin
 tocar `knowledge-sync.py` ni `backends/__init__.py`.
 
-## El plugin no incluye adaptadores
+## Adaptadores incluidos y del proyecto
 
-Desde la versión 4.0.0 este directorio solo trae el cargador (`__init__.py`) y este contrato: ningún
-adaptador concreto. Instalar el plugin no habilita ni configura ningún servicio externo. Un proyecto
-que quiera publicar o consultar un servicio de memoria escribe su propio adaptador (guía:
-[`references/add-backend.md`](../references/add-backend.md); ejemplo: el adaptador de prueba, abajo) y lo
-declara en `taxonomy.json`. La publicación sigue limitada a las entradas
-aprobadas que el `routing` del proyecto autoriza.
+El módulo incluye [Kairos](../references/kairos.md), el cargador (`__init__.py`) y el motor de
+entrega reutilizable (`_delivery.py`). El proyecto declara y habilita cada destino en
+`taxonomy.json` y autoriza las categorías que puede publicar. Para otro servicio, sigue la guía
+[Cómo añadir un backend](../references/add-backend.md).
 
 ## Autoridad y recuperación local
 
@@ -26,7 +24,15 @@ y añade `knowledge_version`. Las relaciones aprobadas incluyen sus enlaces decl
 La categoría determina el tipo de consulta, independientemente de la carpeta: DECISION →
 `adr`, GOTCHA/PATTERN → `gotcha`, LESSON → `leccion`; una categoría propia usa su etiqueta
 normalizada. `aprobado` comparte prioridad con `aceptada`, sin cambiar su estado almacenado.
-La caché SQLite es reconstruible y conserva los mismos metadatos que el recorrido plano.
+
+Los índices locales son metadatos reconstruibles. `ledger-write.py` recompone
+`docs/roadmap/<iniciativa>/.ledger-write/hitos-index.json` desde `hitos.jsonl` si falta o cambia
+la firma del diario, y lo usa para contar ocurrencias por tarea y estado bajo el cerrojo del
+ledger. El índice persistente de aprobados de `--check` del adaptador incluido vive en
+`.versiones/.check-v1.json` dentro de su cola documental. Guarda firmas, huellas y textos de
+aprobados, más metadatos de recibos y hashes de contenido. Ante datos ausentes, cambiados o una
+revisión distinta del adaptador o redactor, se vuelven a leer las fuentes que correspondan.
+La comprobación de solo lectura de `/doctor` puede reutilizar esa caché y prescinde de actualizarla.
 
 La lectura local usa reglas compartidas sin cargar adaptadores ni validar conexiones.
 Una configuración de servicio inválida no elimina la memoria local; una taxonomía local o
@@ -91,6 +97,7 @@ publica ni aprueba conocimiento. La tabla siguiente define su forma y los contro
 | `consultar` | `(cfg, consulta) -> {"aciertos": [...], "descartados": int, "motivo": str}` | el router de `knowledge-find.py --intent` (T-07, CA-12) | **es lo que hace ENRUTABLE a un backend**: un adaptador sin `consultar` puede publicar pero nunca servir una consulta. `consulta` = `{"intent", "texto", "limit", "area", "tipo", "claves", "iniciativa"}`; devuelve `aciertos` (lista), `descartados` (int, lo que se descartó fail-closed) y `motivo` (str); cada acierto tiene que traer `id`, `estado`, `evidencia` y `ruta` canónica (el núcleo descarta, fail-closed, el que no las traiga) y `motivo` NO VACÍO con 0 aciertos significa «no pude servir» → el núcleo degrada a local con ese motivo a la vista (nunca lanza, igual que `health`) |
 | `proponer_config` | `(taxonomy, cfg) -> dict` | `knowledge-sync.py --propose-config` | el adaptador sabe proponer su propia configuración a partir de la taxonomía del proyecto |
 | `estado_grupo` | `(cfg, consultar_servidor=False) -> {"estado", "origen", "aviso"}` | `knowledge-sync.py --avisos-grupo [--consultar-servidor]` (`/setup`, CA-15) | avisa, ANTES de la primera sincronización, si el destino ya trae contenido de otro origen. Sin respuesta, `no_verificado`. Nunca bloquea (exit 0) |
+| `capturar` | `(episodios, cfg) -> {"ok": bool, "encolados": [...], "fallos": [...]}` | `episodic-sync.py` | prepara episodios locales autorizados para el destino. Un encolado confirma preparación, y la conciliación determina el estado de entrega. |
 
 Para la configuración guiada de `/setup`, declara estas dos funciones opcionales:
 
@@ -112,6 +119,46 @@ La carga del adaptador sigue disponible sin estas funciones. `/setup` remite a s
 `consultar` puede añadir el campo genérico opcional `respuesta_generada`. El router
 valida su forma y los bindings; no añade autoridad ni un contrato de citas por afirmación.
 Los adaptadores que implementan solo las seis funciones siguen siendo compatibles.
+
+### Captura episódica
+
+`episodios` es un iterable de objetos neutros. `cfg` incluye la configuración del backend
+y `_root`. Cada episodio trae `tipo` y `fecha`.
+
+- `sesion` trae `session_id`, `id_entrada`, `resumen` y `continuidad` del journal local.
+- `hito` trae `slug`, `origen` y `ocurrencia`. Un cierre incluye `tarea` y `estado`;
+  los veredictos, retros y decisiones se identifican con `artefacto`. El productor aporta
+  `content` y, cuando procede, `title`.
+
+El adaptador decide identidad, validación y redacción antes de guardar. Devuelve `ok` como
+veredicto de preparación, `encolados` como lista de identidades aceptadas y `fallos` como lista
+de errores. `episodic-sync.py` puede consultar `politica_captura(cfg)` antes de preparar y llamar
+a `drenar_episodios(cfg)` después, si el adaptador ofrece esas funciones. Los fallos permanentes
+de validación del adaptador incluido se registran en
+`.claude/knowledge-services/_delivery/kairos/episodica/proyecto-<project_id>-<huella-destino>/dead-letter/<hash>.causa.json`
+con `status: permanente`, causa saneada, `event_id` si se conoce e `intentos: 0`. Se guarda el
+diagnóstico y se descarta el cuerpo inválido.
+
+## Motor de entrega reutilizable
+
+`_delivery.py` reutiliza `outbox.py`. Cada adaptador elige un espacio de nombres propio para
+su cola y separa los destinos o canales que requieran entregas independientes. El consumidor
+provee `estado_remoto(registro, cfg)` y `enviar(registro, cfg)` y puede exponer
+`probar_acceso(cfg)`. Devuelve un resultado tipado por `status`, con campos como `recibo`,
+`causa`, `plazo`, `error_code` o `retry_after` según el resultado. `completo` y `terminal`
+cierran el registro, `permanente` lo lleva a `dead-letter`, y `pendiente`, `incierto`,
+`transitorio`, `configuracion` y `credencial_rechazada` aplazan o bloquean según la causa.
+`ausente` permite enviar. Los adaptadores para destinos donde la ausencia es ambigua
+deben comprobar el acceso antes de devolver ese estado.
+
+`encolar_lote(cola, registros)` recibe pares de identidad y cuerpo, conserva el primer sobre
+de cada identidad e indexa el lote en una transacción. El cuerpo es un objeto con
+`grupo` y `operacion` de texto y `orden` entero positivo. `drenar` usa
+`cfg.huella_credencial` para los aplazamientos por credencial, concilia antes de enviar,
+respeta los topes de registros, llamadas y tiempo, y devuelve un informe con `registros`,
+`llamadas`, `motivo` y `retry_after`. El consumidor aplica su propio timeout de E/S y el mismo
+cuerpo debe poder reenviarse de forma idempotente. El estado privado del motor vive en
+`.delivery/` dentro de cada cola.
 
 ## Carga y validación
 
@@ -143,9 +190,8 @@ LECTURA: el hilo abandonado sigue hasta que el proceso acaba y no debe dejar esc
 
 `knowledge-find.py` usa el snapshot acotado de `knowledge-view.py` para legado
 y aprobado. Este valida textos ya leídos mediante `knowledge-local.index_snapshot`,
-sin cargar adaptadores. La CLI ordinaria declara `corpus_read` y solo conserva
-la caché cuando el corpus es completo; `--view` y la consulta explícita del
-panel no usan caché. Un fallo o una identidad ambigua conserva su diagnóstico.
+sin cargar adaptadores. La CLI ordinaria declara `corpus_read`. Un fallo o una
+identidad ambigua conserva su diagnóstico.
 La lectura por `--intent` mantiene la autorización del router y el respaldo
 local con su motivo; estos límites no activan consultas externas.
 

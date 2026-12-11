@@ -1,9 +1,9 @@
 ---
 name: knowledge-services
 description: >
-  Marco para publicar conocimiento aprobado a un backend externo que el proyecto enchufa: carga
-  adaptadores por `type` (contrato de 6 funciones), aplica routing cerrado y usa una outbox
-  recuperable. El plugin no incluye adaptadores. Lectura externa solo opt-in; no promueve candidatos.
+  Publica conocimiento aprobado con routing cerrado y entrega recuperable. Carga adaptadores por
+  `type`, incluye Kairos y admite otros backends. La lectura externa y la captura de episodios
+  requieren autorización. Úsala también cuando el usuario diga "activa Kairos como memoria".
   Úsala cuando el usuario diga "sincroniza el conocimiento con mi backend", "publica
   docs/knowledge/approved en un servicio externo", "por qué mi backend no ve esta entrada", "añade un
   backend de knowledge-services" o "cómo conecto un MCP de memoria al proyecto".
@@ -17,16 +17,16 @@ Publica `docs/knowledge/approved/` a backends externos por config de proyecto (`
 `knowledge-sync.py --backend <id> [--dry-run|--check|--rebuild]` carga el adaptador por `type`,
 aplica `routing` antes de construir entradas (fail-closed) y usa `outbox.py` para
 staging/dead-letter; un fallo de `apply()` puede dejar una publicación parcial recuperable, sin
-rollback global. **El plugin no incluye ningún adaptador** (`backends/` solo trae el cargador y el
-contrato): un proyecto escribe el suyo, lo declara en `taxonomy.json` y lo carga por
-`backends/<type>.py` o por un directorio extra (`--backends-dir`). Un `type` sin adaptador sale con
-exit 2 y el mismo aviso de adaptador ausente para cualquier `type`, sin traceback. La lectura externa opcional usa
-`knowledge-find.py --intent`, con backend habilitado, `read` e intent autorizados.
+rollback global. **El plugin incluye Kairos**. El proyecto declara el backend por `type` y puede
+usar un adaptador propio con `--backends-dir`. Un `type` sin adaptador sale con exit 2 y un aviso
+genérico, sin traceback. La lectura externa usa `knowledge-find.py --intent` con backend, lectura
+e intent habilitados. `episodic-sync.py --backend <id>` prepara journal e hitos cuando se autoriza
+la captura. Los hooks conservan las fuentes locales.
 
 `docs/knowledge/approved/` es el origen Markdown canónico, curado por `knowledge-curator`.
 Su versionado en Git depende de la política del proyecto; la memoria propia de este repositorio
 está excluida de Git. La recuperación local consulta tanto este corpus como ADR/GOT/LES legados.
-Esta skill lo **proyecta** hacia fuera mediante un adaptador del proyecto, sin cambiar el núcleo
+Esta skill lo **proyecta** hacia fuera mediante el adaptador configurado, sin cambiar el núcleo
 (`knowledge-sync.py`). Instalar la skill no habilita ni configura ningún servicio externo.
 
 ## Módulo y puerto opcionales
@@ -55,8 +55,9 @@ módulo, declarar el binding y verificar una operación son estados diferentes.
 
 | Fichero | Qué es |
 |---|---|
-| `scripts/knowledge-sync.py` | Único punto de entrada; nunca menciona un backend concreto. |
-| `backends/__init__.py` | Carga y valida el adaptador por `type` (`backends/README.md`: contrato completo de las 6 funciones). |
+| `scripts/knowledge-sync.py` | Publicación documental por `type` con routing cerrado. |
+| `scripts/episodic-sync.py` | Captura opcional de episodios desde journal e hitos. |
+| `backends/__init__.py` | Carga por `type` y valida las seis funciones obligatorias. |
 | `scripts/fixtures/adaptador_prueba.py` | Adaptador de PRUEBA de las suites del marco (`type: "adaptador-prueba"`): publica en una carpeta con diario; se carga por `directorios`, nunca desde `backends/`. |
 | `agent-kits/shared/knowledge-find.py` | Recuperación local y router por `--intent`: lectura externa autorizada o fallback local con motivo; lee `backends/README.md` al configurar esa lectura. |
 | `agent-kits/shared/knowledge-schema.py` | Taxonomía del proyecto (`taxonomy.json`), fail-closed; `--setup-id-prefix` propone/valida/guarda el `id_prefix` (CA-14). Aviso de destino ajeno, si el adaptador lo implementa: `knowledge-sync.py --avisos-grupo [--consultar-servidor]`. |
@@ -105,10 +106,13 @@ python3 "$KSSKILL" --backend <id> --root . --outbox-status
   drena nada. Es el diagnóstico de referencia cuando una corrida sospecha que hay envelopes
   atascados.
 
-Añadir un backend nuevo: un fichero `<type>.py` con las 6 funciones. Lee
-[Cómo añadir un backend](references/add-backend.md) (contrato, dónde vive y cómo se carga, declaración en
-`taxonomy.json`, verificación con `--check` y `/doctor`) solo al escribir uno; `backends/README.md` trae el
-contrato exacto y `scripts/fixtures/adaptador_prueba.py` un ejemplo completo.
+## Referencias
+
+| Fichero | Cuándo leerlo |
+|---|---|
+| [Activar Kairos](references/kairos.md) | Al configurar el adaptador incluido o interpretar sus filas de diagnóstico. |
+| [Cómo añadir un backend](references/add-backend.md) | Al escribir y probar un adaptador propio, con MCP por HTTP o con transporte propio. |
+| [Contrato del adaptador](backends/README.md) | Al implementar funciones obligatorias u opcionales, o reutilizar el motor de entrega. |
 
 ## Guardrails
 
@@ -142,4 +146,3 @@ contrato exacto y `scripts/fixtures/adaptador_prueba.py` un ejemplo completo.
 - No decide taxonomía ni categorías (eso es `taxonomy.json`, por proyecto).
 - No aprueba ni rechaza conocimiento (eso es `knowledge-curator`).
 - No registra ni descubre servicios por su cuenta (nada de "auto-discovery" de red): el proyecto declara su backend en `taxonomy.json`.
-- No incluye adaptadores concretos.

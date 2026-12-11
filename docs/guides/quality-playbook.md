@@ -409,7 +409,7 @@ Consulta la [guía de categorías](knowledge-categories.md) para los campos, com
 
 ### Servicios externos de memoria
 
-Declara el backend propio del proyecto y su routing con `setup` y `knowledge-services` (el plugin no incluye adaptadores), conservando preferencias no relacionadas. Publica únicamente conocimiento aprobado y permitido para ese backend. Después verifica el contenido publicado, sus metadatos y el estado de sincronización; la indexación o extracción externa puede ser otra operación.
+Declara el backend del proyecto y su routing con `setup` y `knowledge-services`. Usa el adaptador incluido o uno propio y conserva las demás preferencias. Publica únicamente conocimiento aprobado y permitido para ese destino. Después verifica el contenido, sus metadatos y el estado de sincronización. El servicio puede indexar o extraer el contenido en una operación aparte.
 
 Una entrada visible por nombre no demuestra que todas las relaciones se hayan extraído correctamente. Si el servicio devuelve una salida incompleta o una operación expira, conserva el error y el recibo, distingue qué llegó al servicio y evita reenvíos ciegos. Consulta la [guía de memoria](memory.md).
 
