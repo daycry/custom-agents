@@ -1489,32 +1489,38 @@ RED: `test_ledger_lint.py y test_ledger_archive.py (casos de superación)` fall�
 
 - **Descripción**: el barrido de T-23 reprodujo en Windows un `EEXIST` del instalador con `openSync(…, "wx")` cuando el HOME o un dotfile se alcanzan por una junction (OneDrive y carpetas redirigidas lo hacen a menudo): el temporal de la escritura atómica se crea por la ruta con la junction y Windows lo resuelve contra la ruta física, donde ya existe. La corrección probada en una copia aislada (3/3) crea el temporal junto al destino REAL (ruta física resuelta) y renombra allí. Sin esto, `npx … install` falla en equipos con el perfil en OneDrive.
 - **Changelog**: El instalador funciona en Windows cuando la carpeta de usuario o un fichero de configuración pasan por una junction (OneDrive, carpetas redirigidas).
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,4h · real —
-- **Tiempo IA (ejec.)**: est. 0,6h · real —
+- **Tiempo IA (ejec.)**: est. 0,6h · real 0,16h (GREEN, `usage-meter`, 54 min de reloj)
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
 - **Previsión IA**: 400k in / 35k out tok · 4 €
 - **Dependencias**: T-23 (completada)
 - **Tipo**: backend
-- **Archivos**: `install/install.mjs`, `install/mkdir-p.mjs`, `tests/installer.test.mjs`, `install/README.md`
+- **Archivos**: `install/install.mjs`, `install/manifest-auth.mjs` (ruta física del recibo antes de que exista), `tests/installer.test.mjs`
 - **Cubre (tests)**: `tests/installer.test.mjs`
 - **Verificación**:
   - `node --test tests/installer.test.mjs` → verde en Windows (con junction real; se omite con motivo donde no se puedan crear) y en Linux (`python:3.11-slim` + Node 22, con enlace simbólico equivalente)
   - el resto de suites Node del instalador → verde
 
 **Criterios de aceptación**
-- [ ] Con HOME o un dotfile alcanzados por una junction (Windows) o un enlace simbólico (POSIX), instalar, reinstalar y desinstalar terminan bien, sin `EEXIST`, y el fichero final queda en la ruta física con el contenido esperado.
-- [ ] La escritura sigue siendo atómica (temporal + renombrado en el mismo directorio físico) e idempotente; un fallo a mitad no deja temporales ni destino corrupto.
-- [ ] No cambia nada en rutas sin junctions ni enlaces (las suites existentes siguen verdes sin tocarlas).
+- [x] Con HOME o un dotfile alcanzados por una junction (Windows) o un enlace simbólico (POSIX), instalar, reinstalar y desinstalar terminan bien, sin `EEXIST`, y el fichero final queda en la ruta física con el contenido esperado.
+- [x] La escritura sigue siendo atómica (temporal + renombrado en el mismo directorio físico) e idempotente; un fallo a mitad no deja temporales ni destino corrupto.
+- [x] No cambia nada en rutas sin junctions ni enlaces (las suites existentes siguen verdes sin tocarlas).
 
 **Subtareas**
 - [x] RED con junction real en Windows y enlace simbólico en POSIX
-- [ ] GREEN en el instalador
-- [ ] Suites Node del instalador en Windows y Linux
+- [x] GREEN en el instalador
+- [x] Suites Node del instalador en Windows y Linux
 
 **Notas**: la abrió el orquestador el 2026-12-11 para dar destino a la deuda de T-23 (Windows, `EEXIST` del instalador con junctions).
 
 RED: `node --test --test-name-pattern="T-31:" tests/installer.test.mjs` con Node 22 → 2 fallos por `ERR_ASSERTION`, 1 aprobado y 0 omitidos en cada SO (exit 1). Windows, junctions reales: `EEXIST` al abrir el temporal del recibo de caché en `install` y antes del `rename` en la prueba de fallo inyectado. Linux (`node:22-bookworm-slim`), enlaces simbólicos reales: el temporal usa el alias y la reinstalación rechaza el recibo (`unverified installation manifest`). Una sonda de `manifestContext` confirmó que el recibo se firma con el alias cuando aún no existe y se verifica con la ruta física al releerlo. El control sin enlaces pasa en ambos SO. `usage-meter` midió solo la ventana de verificación RED (0,01 h IA, 3 min de reloj) · 2026-12-11.
+
+**Evidencia GREEN (2026-12-11)**
+
+- `node --test tests/installer.test.mjs`, exit 0 en ambos sistemas. Windows (Node 23.8.0) dio 201 aprobadas, 7 omitidas por plataforma y 0 fallos en 49 min 45 s. Linux aislado (Node 22.23.5 y Python 3.11.18) dio 204 aprobadas, 4 omitidas por plataforma y 0 fallos en 17 min 47 s.
+- `node --test tests/install-*.test.mjs tests/codex-native-install.test.mjs` dio 21 aprobadas, 0 omitidas y 0 fallos en cada sistema.
+- Los cuatro casos dirigidos pasaron con junctions y enlaces simbólicos reales. Una sonda en Windows cambió la junction entre la escritura y el renombrado. Se rechazó la publicación, se conservaron ambos destinos y se limpió el temporal. El recibo nuevo se firma con la ruta física desde la primera escritura.
 
 ### T-29 — Mantenimiento: oráculo de redacción tras la fase 10 de Kairos
 

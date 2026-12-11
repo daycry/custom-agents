@@ -218,8 +218,10 @@ export function leerJsonEstricto(p) {
 }
 
 /**
- * Escritura ATÓMICA: se escribe un temporal EN EL MISMO DIRECTORIO (para que el `rename` no cruce
- * volúmenes) y se renombra encima. Un `writeFileSync` directo trunca el fichero antes de escribirlo:
+ * Escritura ATÓMICA: se escribe un temporal junto al destino físico y se renombra encima.
+ * La entrega de perfiles usa su staging autenticado para recuperar interrupciones. Ambas rutas
+ * se resuelven antes de abrir el temporal: Windows puede rechazar `wx` a través de una junction.
+ * Un `writeFileSync` directo trunca el fichero antes de escribirlo:
  * un Ctrl-C, un disco lleno o un antivirus a medias dejaban el `settings.json` del usuario en 0
  * bytes. Con `rename`, o está el contenido viejo o está el nuevo, nunca nada a medias.
  *
@@ -230,8 +232,7 @@ export function leerJsonEstricto(p) {
  *   no se publica.
  * - `fsync` del temporal antes del `rename` (y del directorio después, en POSIX): un corte de
  *   luz no deja el nombre nuevo apuntando a bloques sin escribir.
- * - `options.guard()` se comprueba antes de CADA intento de `rename` (revalidación: si el fichero
- *   cambió desde que se leyó, el guard lanza y no se publica nada).
+ * - Se revalidan el directorio físico y `options.guard()` antes de CADA intento de `rename`.
  * - Si el `rename` sigue bloqueado tras los reintentos (Windows: otro proceso tiene el destino
  *   abierto), NO se escribe in situ: se borra el temporal, el original queda intacto y el error lo
  *   dice antes de que se haya tocado nada (auditoria-astra T-03, hallazgo 3). Un original con el
@@ -240,11 +241,19 @@ export function leerJsonEstricto(p) {
  */
 export function escribirAtomico(p, contenido, options = {}) {
   const ops = { renameSync, fchmodSync, ...options.ops }
-  mkdirP(dirname(p))
-  const objetivo = modoDe(p) ?? modoNuevo()
-  const tmp = options.temporaryDir ? join(options.temporaryDir, "payload.tmp")
-    : `${p}.tmp-${process.pid}-${randomUUID().slice(0, 8)}`
-  if (options.temporaryDir) options.guardTemporary()
+  const padre = dirname(p)
+  mkdirP(padre)
+  const padreFisico = realpathSync(padre)
+  const identidad = lstatSync(padreFisico)
+  const destino = join(padreFisico, basename(p))
+  const mismoPadre = () => {
+    const actual = lstatSync(padreFisico)
+    return actual.isDirectory() && actual.dev === identidad.dev && actual.ino === identidad.ino
+  }
+  options.guardTemporary?.()
+  const tmp = options.temporaryDir ? join(realpathSync(options.temporaryDir), "payload.tmp")
+    : `${destino}.tmp-${process.pid}-${randomUUID().slice(0, 8)}`
+  const objetivo = modoDe(destino) ?? modoNuevo()
   const fd = openSync(tmp, "wx", 0o600)
   let publicado = false
   try {
@@ -257,17 +266,20 @@ export function escribirAtomico(p, contenido, options = {}) {
     }
     let ultimo = null
     for (let intento = 0; intento < INTENTOS_RENAME; intento++) {
-      if (options.guard) options.guard()
-      if (options.temporaryDir) options.guardTemporary()
+      options.guard?.()
+      options.guardTemporary?.()
+      if (realpathSync(padre) !== padreFisico || !mismoPadre()) {
+        throw Object.assign(new Error(`${p}: cambió el directorio durante la escritura`), { code: CONFLICTO })
+      }
       try {
-        ops.renameSync(tmp, p)
+        ops.renameSync(tmp, destino)
         publicado = true
         break
       } catch (e) {
         if (!BLOQUEO.includes(e.code)) throw e
         // Windows no reemplaza un destino con el atributo de solo lectura (EPERM). No es un bloqueo
         // pasajero: esperar no lo arregla y achacarlo a «otro proceso» manda al usuario a buscar mal.
-        if (!POSIX && e.code !== "EBUSY" && soloLectura(p)) {
+        if (!POSIX && e.code !== "EBUSY" && soloLectura(destino)) {
           throw Object.assign(new Error(`${p}: es de solo lectura (atributo «Solo lectura» de Windows) y no ` +
             `se puede reemplazar; no lo he tocado (sigue como estaba) — si quieres que el instalador lo ` +
             `actualice, quítale el atributo (\`attrib -R "${p}"\` o Propiedades > Solo lectura) y vuelve ` +
@@ -282,12 +294,14 @@ export function escribirAtomico(p, contenido, options = {}) {
         `${INTENTOS_RENAME} intentos de reemplazo atómico; no lo he tocado (sigue como estaba) — cierra el ` +
         `programa que lo tenga abierto y vuelve a ejecutar el instalador`), { code: ultimo.code })
     }
-    sincronizarDirectorio(dirname(p))
+    sincronizarDirectorio(padreFisico)
   } finally {
     if (!publicado) {
       try {
-        if (options.temporaryDir) options.guardTemporary()
-        rmSync(tmp, { force: true })
+        options.guardTemporary?.()
+        if (options.temporaryDir || realpathSync(padreFisico) === padreFisico && mismoPadre()) {
+          rmSync(tmp, { force: true })
+        }
       } catch { /* un staging redirigido o inaccesible se conserva: no se borra a ciegas */ }
     }
   }
@@ -1949,6 +1963,17 @@ function installedManifest(provider,opts,mode=opts.modo) {
   const path=join(provider.destino(opts.scope,opts.dir,mode),manifiestoDe(provider,mode))
   return readManifest(path,manifestContext(provider.id,opts.scope,opts.dir,path))
 }
+
+function escribirManifiesto(path,body,context) {
+  const guard=()=>{
+    regularPath(path,{file:true})
+    if(manifestContext(context.provider,context.scope,context.project,path).manifest!==context.manifest)
+      throw Object.assign(new Error(`${path}: cambió la ruta del manifiesto`),{code:CONFLICTO})
+  }
+  guard()
+  const manifest=signManifest(body,context)
+  escribirAtomico(path,JSON.stringify(manifest,null,2)+'\n',{guard})
+}
 function prepareOwnedFiles(plan,previous,provider,opts) {
   const files=new Map(),caches=new Map()
   files.sharedCaches=caches
@@ -1991,11 +2016,9 @@ function saveSharedCaches(files,provider,complete=false) {
   for(const cache of files.sharedCaches.values()) {
     regularPath(cache.root);mkdirP(cache.root);regularPath(cache.root)
     regularPath(cache.path,{file:true})
-    const receipt=signManifest({plugin:'custom-agents',provider:provider.id,scope:'user',modo:'shared-cache',version:VERSION,
+    escribirManifiesto(cache.path,{plugin:'custom-agents',provider:provider.id,scope:'user',modo:'shared-cache',version:VERSION,
       artifactHashes:cache.hashes,files:Object.keys(cache.hashes),
       ...(complete?{}:{estado:'incompleto',artifactBeforeHashes:cache.before})},cache.context)
-    escribirAtomico(cache.path,JSON.stringify(receipt,null,2)+'\n',{
-      guard:()=>regularPath(cache.path,{file:true})})
   }
 }
 
@@ -2113,7 +2136,7 @@ function ejecutar(provider, opts, selectedModels) {
     // única pista de las claves que llegó a poner. Reescribirlo dejaba un plugin FANTASMA en
     // `installed_plugins.json` apuntando a un `installPath` ya borrado.
     const manifestPath=join(destino,manifiestoDe(provider,opts.modo))
-    escribirJson(manifestPath,signManifest({
+    escribirManifiesto(manifestPath,{
       plugin: "custom-agents",
       version: VERSION,
       provider: provider.id,
@@ -2133,7 +2156,7 @@ function ejecutar(provider, opts, selectedModels) {
       files: [...new Set([...(manPrevio?.files || []).filter(f => !retirados.has(f)), ...escritos.map((f) => f.split(sep).join("/"))])].sort(),
       ...(Object.keys(nativeAgents).length ? {nativeAgents} : {}),
       registro: fusionarRegistro(manPrevio?.registro || [], [...registro, ...porHacer]),
-    },manifestContext(provider.id,opts.scope,opts.dir,manifestPath)))
+    },manifestContext(provider.id,opts.scope,opts.dir,manifestPath))
   }
 
   // Señales: un Ctrl-C (o un `taskkill`) a mitad de 444 ficheros dejaba lo copiado SIN manifiesto y
@@ -2193,7 +2216,7 @@ function ejecutar(provider, opts, selectedModels) {
           profileStages.push(activeProfileStage)
           guardar('incompleto',new Error('preparando staging del perfil'))
           regularPath(activeProfileStage.path)
-          mkdirSync(activeProfileStage.path,{mode:0o700})
+          mkdirSync(join(realpathSync(dirname(activeProfileStage.path)),basename(activeProfileStage.path)),{mode:0o700})
           const state=lstatSync(activeProfileStage.path)
           activeProfileStage.dev=state.dev;activeProfileStage.ino=state.ino
           guardar('incompleto',new Error('copiando perfil'))
@@ -2792,11 +2815,11 @@ function deshacerInstalacion(p, dest, file, man, opts) {
 function conservarPendientes(p, dest, file, man, pendientes, opts) {
   const path = join(dest, file)
   try {
-    escribirJson(path, signManifest({
+    escribirManifiesto(path, {
       plugin: man.plugin, version: man.version, provider: man.provider, scope: man.scope,
       ...(man.modo ? { modo: man.modo } : {}), installedAt: man.installedAt,
       estado: "desinstalacion-pendiente", files: [], registro: pendientes,
-    }, manifestContext(p.id, opts.scope, opts.dir, path)))
+    }, manifestContext(p.id, opts.scope, opts.dir, path))
     say(`  ${WARN} ${dim(`${rel(path)}: conservo ${pendientes.length} apunte(s) pendiente(s) para el reintento`)}`)
   } catch (e) {
     say(`  ${WARN} ${dim(`${rel(path)}: no pude reducirlo a lo pendiente (${e?.message || e}); lo conservo entero`)}`)

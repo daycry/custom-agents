@@ -1,10 +1,10 @@
 // A project inventory is not proof of ownership. Authenticate the entire inventory
 // with a private user key and a destination-bound context before using any claim.
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto'
-import {constants,lstatSync,fstatSync,openSync,closeSync,readFileSync,writeFileSync,mkdirSync,realpathSync} from 'node:fs'
+import {constants,lstatSync,fstatSync,openSync,closeSync,readFileSync,realpathSync} from 'node:fs'
 import {mkdirP,writeFileExclusive} from './mkdir-p.mjs'
 import {homedir} from 'node:os'
-import {resolve,join,dirname,relative,isAbsolute,sep,posix} from 'node:path'
+import {resolve,join,dirname,basename,relative,isAbsolute,sep,posix} from 'node:path'
 
 const MAX_BYTES=4*1024*1024
 const fail=()=>{const error=new Error('unverified installation manifest: no automatic cleanup; back up and reconcile the legacy or modified installation before reinstalling');error.code='UNVERIFIED_MANIFEST';throw error}
@@ -23,10 +23,21 @@ export function physicalSystemPath(path,platform=process.platform,resolveLink=re
 }
 const canonical=value=>JSON.stringify(value,(_key,row)=>row && typeof row==='object' && !Array.isArray(row)
   ? Object.fromEntries(Object.keys(row).sort().map(key=>[key,row[key]])) : row)
+// Bind a new manifest to the same physical path used to verify it once it exists.
 const normalized=path=>{
-  let result=physicalSystemPath(path)
-  try {result=realpathSync(result)} catch {/* A fresh manifest does not exist yet. */}
-  return process.platform==='win32' ? result.toLowerCase() : result
+  let current=physicalSystemPath(path)
+  const pending=[]
+  while(true) {
+    try {
+      const result=join(realpathSync(current),...pending)
+      return process.platform==='win32' ? result.toLowerCase() : result
+    } catch(error) {
+      const parent=dirname(current)
+      if(error.code!=='ENOENT' || parent===current)throw error
+      pending.unshift(basename(current))
+      current=parent
+    }
+  }
 }
 export function manifestContext(provider,scope,dir,path) {
   return {provider,scope,project:scope==='project'?normalized(dir):null,manifest:normalized(path)}
