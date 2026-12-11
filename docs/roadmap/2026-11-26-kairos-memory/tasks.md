@@ -1275,7 +1275,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 
 ## Fase 8 — Extensibilidad, ciclo, documentación e interop
 
-**Estado**: en-revision · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
+**Estado**: en-progreso · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
 
 ### T-25 — Prueba de extensibilidad: segundo adaptador sin MCP por todo el ciclo
 
@@ -1428,7 +1428,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_una_politica
 
 - **Descripción**: el ledger de esta iniciativa está a 257 KB con el tope de lectura en 256 KiB y `--fases-cerradas` solo gana un 2 %: lo que pesa son los bloques `**Evidencia …**` (con o sin calificador: `fix1`, `pasada RED`, fecha) de tareas `completado` en fases cerradas, que el archivador no mueve. Con `--fases-cerradas`, esos bloques pasan a `execution-history.md` con los bytes intactos y su SHA-256, y en el ledger queda un puntero por tarea, como ya hace con Verificación y Notas.
 - **Changelog**: El archivador del ledger también mueve al histórico la evidencia de las tareas cerradas, para que los ledgers largos no superen el tope de lectura.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,05h (medido)
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -1667,4 +1667,23 @@ Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D con hallazgos
 
 Selección (`review-lens-select`, `3e21e0d..9842818`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 2 Important, 7 Minor. Por tarea: T-25 limpia, T-21 limpia, T-22 limpia, T-28 con hallazgos, T-23 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: Fase 8 (T-25, T-21, T-22, T-28, T-23) - fix1 verificado; 1 Important nuevo de T-28 en la frontera de la evidencia (T-25, T-21, T-22, T-28, T-23)
+
+**Veredicto del plugin**: gaps (T-28)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-25","T-21","T-22","T-28","T-23"],"hallazgos":[{"correccion":"fix2","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:407, 451 (sonda rev/f8-2/probe_cabecera.py)","gap":"con texto tras la cabecera de la Evidencia (fecha o parentesis) solo se archiva la cabecera; el cuerpo queda bajo el puntero y verificar lo acepta","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"fix2","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:703-710","gap":"la comprobacion de contenido ajeno de verificar recalcula con la misma funcion y no detecta errores de frontera","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"deuda aceptada sin accion: commit historico; el nucleo de la lista de T-25 no se toco y sus commits siguen limpios","estado":"deuda","evidencia":"git show --stat f974183","gap":"el commit f974183 cita T-25 y toca a la vez el fixture memoria_local.py y episodic-sync.py","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-25"]}],"id":"R2:T-25,T-21,T-22,T-28,T-23","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-21":"limpia","T-22":"limpia","T-23":"limpia","T-25":"limpia","T-28":"con-hallazgos"},"seleccion":{"C":{"marcada":false,"motivo":"el fix1 no toca CI, secretos ni redaccion"},"D":{"marcada":false,"motivo":"review-lens-select sin motivos de rendimiento"},"rango":"195d048..f974183"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | con texto tras la cabecera de la Evidencia (fecha o parentesis) solo se archiva la cabecera; el cuerpo queda bajo el puntero y verificar lo acepta (B) | T-28 | pendiente: fix2 | agent-kits/shared/ledger-archive.py:407, 451 (sonda rev/f8-2/probe_cabecera.py) |
+| 2 | Minor | la comprobacion de contenido ajeno de verificar recalcula con la misma funcion y no detecta errores de frontera (B) | T-28 | pendiente: fix2 | agent-kits/shared/ledger-archive.py:703-710 |
+| 3 | Minor | el commit f974183 cita T-25 y toca a la vez el fixture memoria_local.py y episodic-sync.py (A) | T-25 | deuda aceptada: deuda aceptada sin accion: commit historico; el nucleo de la lista de T-25 no se toco y sus commits siguen limpios | git show --stat f974183 |
+
+Selección (`review-lens-select`, `195d048..f974183`): C no marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-25 limpia, T-21 limpia, T-22 limpia, T-28 con hallazgos, T-23 limpia.
 <!-- fin del registro de revisión -->
