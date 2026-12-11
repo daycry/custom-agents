@@ -38,7 +38,7 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 
 | Fase | Completadas | Total | Progreso | H. humanas (real/est) | H. IA ejec. (real/est) | Supervisión (real/est) | Tokens (real/est) |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
-| Fase 1 — Línea base de la consola y P0 de Actividad | 0 | 4 | 0% | 0 / 23,2h | 0 / 7,1h | 0 / 1,77h | 0 / 5,08M |
+| Fase 1 — Línea base de la consola y P0 de Actividad | 4 | 4 | 100.0% | 0 / 23,2h | 0 / 7,1h | 0 / 1,77h | 0 / 5,08M |
 | Fase 2 — Base común de la consola (contraste, foco, pie) | 0 | 3 | 0% | 0 / 16,0h | 0 / 5,2h | 0 / 1,3h | 0 / 3,73M |
 | Fase 3 — Memoria en la consola (E1, E2) | 0 | 4 | 0% | 0 / 33,6h | 0 / 9,2h | 0 / 2,3h | 0 / 6,59M |
 | Fase 4 — Actividad, errores y espera progresiva | 0 | 6 | 0% | 0 / 38,4h | 0 / 13,2h | 0 / 3,3h | 0 / 9,47M |
@@ -49,7 +49,7 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 | Fase 9 — Hook de contexto por fichero (E4c, opt-in apagado) | 0 | 6 | 0% | 0 / 36,8h | 0 / 13,65h | 0 / 3,41h | 0 / 9,82M |
 | Fase 10 — Piloto en este repo y A/B | 0 | 5 | 0% | 0 / 19,2h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 11 — Cierre conjunto | 0 | 2 | 0% | 0 / 10,4h | 0 / 3,2h | 0 / 0,8h | 0 / 2,30M |
-| **TOTAL** | **0** | **48** | **0%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
+| **TOTAL** | **4** | **48** | **8.3%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -57,14 +57,15 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 
 ## Fase 1 — Línea base de la consola y P0 de Actividad
 
-**Estado**: en-revision · **Estimado**: 7,1h IA · **Real**: — · **Coste est.**: 1.200 € · **Tokens est.**: 5,08M
+**Estado**: completado · **Estimado**: 7,1h IA · **Real**: — · **Coste est.**: 1.200 € · **Tokens est.**: 5,08M
 
 > Sin dependencia de kairos-memory. Empieza ya desde `master`.
 
 ### T-01 — Herramienta de medición `console_measure.py` (E3a)
 
 - **Descripción**: Script que levanta la consola en `127.0.0.1` sobre un workspace temporal, cambia ledger y journal de fixture y mide por vista (inicio, plan, actividad, memoria) mediana, p95 y máximo del retraso cambio-respuesta del servidor, más peticiones y bytes por minuto en reposo con un cliente que reproduce el sondeo de 2 s. Se niega (exit 2) con puerto ocupado o workspace no temporal.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 11,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,6h · real 0,11h (ventana GREEN medida con `usage-meter`)
 - **Supervisión**: est. 0,9h (≈25 % IA) · real —
@@ -116,7 +117,8 @@ RED: `tests/test_console_measure.py::test_actualiza_el_ledger_tras_un_bloqueo_tr
 ### T-02 — Pasada de línea base de la consola (antes de cualquier cambio de UX)
 
 - **Descripción**: Ejecuta `console_measure.py` sobre el árbol sin cambios de UX y guarda la cifra como línea base para que las pasadas posteriores (T-17, T-27) no mezclen efectos.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 2,2h · real —
 - **Tiempo IA (ejec.)**: est. 0,7h · real 0,11h (ventana medida con `usage-meter`)
 - **Supervisión**: est. 0,17h (≈25 % IA) · real —
@@ -153,7 +155,8 @@ RED: `tests/test_console_measure.py::test_dispersion_usa_las_medianas_de_las_pas
 ### T-03 — U1a: resultado explícito en la línea de Actividad y leyenda
 
 - **Descripción**: `timeline()` pinta etiqueta y símbolo por resultado («Iniciada», «Completada», «Falló», «Operación observada · resultado sin comunicar»). Lo desconocido nunca recibe la marca de completada. El nombre accesible incluye el texto y una Leyenda nativa con `aria-expanded` se abre con teclado.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 4,1h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real GREEN no medido (`usage-meter` persistió una medición parcial de RED)
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
@@ -192,7 +195,8 @@ RED: `tests/console-live.test.mjs` falló con 3 aserciones fallidas y 9 tests ve
 ### T-04 — U1b: proyectar `resultado` en `recientes`
 
 - **Descripción**: La proyección `recientes` de `panel_data.py` copia `resultado` (`ok|error|null`) del almacén, de modo que los hooks que si lo comunican no queden como «sin comunicar».
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 5,5h · real —
 - **Tiempo IA (ejec.)**: est. 1,6h · real GREEN no medido (`usage-meter` persistió una medición parcial de RED)
 - **Supervisión**: est. 0,4h (≈25 % IA) · real —
@@ -608,6 +612,8 @@ RED: `tests/test_panel_inicio_ui.py::test_servido_muestra_eventos_con_resultado_
 - [ ] Pasada de medición posterior
 
 **Notas**: Origen: `consola-ux` C11 (U11 espera progresiva); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Comparación actual: `skills/plugin-panel/scripts/console_service.py:249-253`; constantes `NATIVE_MIN_AGE`/`NATIVE_MAX_AGE` en la línea 226. Revisión con Lente D (estado del servidor).
+
+- (deuda de la revisión de la Fase 1, intento 2) Antes de medir: `console_measure.py` debe (a) rechazar con exit 2 un puerto con listener comodín en Winsock real (hoy `SO_EXCLUSIVEADDRUSE` en el socket propio no lo detecta; sonda `rev/f1-2/probe_wild.py`) y (b) declarar en el JSON si el árbol tenía cambios sin comitear al medir.
 
 ---
 
@@ -1527,4 +1533,22 @@ RED: `tests/test_panel_inicio_ui.py::test_servido_muestra_eventos_con_resultado_
 
 Selección (`review-lens-select`, `bf90acc..e855c57`): C no marcada · D marcada.
 Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Resultado: 0 Critical, 1 Important, 4 Minor. Por tarea: T-01 limpia, T-02 limpia, T-03 limpia, T-04 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: Fase 1 (T-01, T-02, T-03, T-04) - fix1 verificado; 0 Critical ni Important; 2 Minor de T-01 a deuda (T-01, T-02, T-03, T-04)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02","T-03","T-04"],"hallazgos":[{"correccion":"deuda aceptada por el criterio de cierre; destino T-17 (nueva medicion con console_measure)","estado":"deuda","evidencia":"skills/plugin-panel/scripts/console_measure.py:279-291 (sonda rev/f1-2/probe_wild.py)","gap":"SO_EXCLUSIVEADDRUSE en el socket propio no impide el bind sobre un listener comodin ya existente en Winsock real; el test lo aprueba con un transporte falso","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"deuda aceptada por el criterio de cierre; destino T-17","estado":"deuda","evidencia":"skills/plugin-panel/scripts/console_measure.py:245-251","gap":"el informe registra HEAD sin indicar si el arbol tiene cambios sin comitear","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R2:T-01,T-02,T-03,T-04","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"no-aplica","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"limpia","T-03":"limpia","T-04":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"review-lens-select sin motivos de seguridad"},"D":{"marcada":true,"motivo":"herramienta de medicion"},"rango":"fda2c64..4fe0f7e"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | SO_EXCLUSIVEADDRUSE en el socket propio no impide el bind sobre un listener comodin ya existente en Winsock real; el test lo aprueba con un transporte falso (B) | T-01 | deuda aceptada: deuda aceptada por el criterio de cierre; destino T-17 (nueva medicion con console_measure) | skills/plugin-panel/scripts/console_measure.py:279-291 (sonda rev/f1-2/probe_wild.py) |
+| 2 | Minor | el informe registra HEAD sin indicar si el arbol tiene cambios sin comitear (B) | T-01 | deuda aceptada: deuda aceptada por el criterio de cierre; destino T-17 | skills/plugin-panel/scripts/console_measure.py:245-251 |
+
+Selección (`review-lens-select`, `fda2c64..4fe0f7e`): C no marcada · D marcada.
+Lentes: A sin hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-01 limpia, T-02 limpia, T-03 limpia, T-04 limpia.
 <!-- fin del registro de revisión -->
