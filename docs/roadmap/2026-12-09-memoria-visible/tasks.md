@@ -718,6 +718,8 @@ La regresión de consola y panel abarcó 51 archivos en pytest (2.043 aprobadas 
 
 **Notas**: Origen: `consola-ux` C06 (U6 accesibilidad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron actual: clase `selected` sin estado accesible en `skills/plugin-panel/assets/console-sessions.js:69-70`. Foco = estado (corrección al 100 %).
 
+- (deuda de la revisión de la Fase 2, intento 1) Si la ejecución enfocada desaparece tras el sondeo, el foco cae a `body` (`console-context.js:299`): darle un respaldo, como ya tiene `closeRun`.
+
 ---
 
 ## Fase 6 — Integraciones, Capacidades y ayuda
@@ -977,6 +979,8 @@ La regresión de consola y panel abarcó 51 archivos en pytest (2.043 aprobadas 
 - [ ] Zoom 200 % y temas
 
 **Notas**: Origen: `consola-ux` C13 (Transversal consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. La pasada con lector de pantalla es T-30 (manual).
+
+- (deuda de la revisión de la Fase 2, intento 1) Medir TODOS los pares texto/fondo que pinta la consola en los dos temas, no solo los 12 del test de T-05: fila seleccionada y hover de Sesiones, badge de éxito, `.markdown code`, `.timeline-mark`, `.skip-link`, `.send-button` y los colores literales de `.provider-mark` (sonda `scratchpad/mv/rev/f2/probe_contrast.py`); y que `--subtle` siga distinguiéndose de `--muted` en el tema claro (hoy 1,152:1 entre sí).
 
 ### T-30 — Pasada manual con NVDA + Edge (la hace una persona, 1 h)
 
@@ -1565,4 +1569,23 @@ Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Re
 
 Selección (`review-lens-select`, `fda2c64..4fe0f7e`): C no marcada · D marcada.
 Lentes: A sin hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-01 limpia, T-02 limpia, T-03 limpia, T-04 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 1: Fase 2 (T-05, T-06, T-07) - 0 Critical ni Important; 3 Minor a deuda (T-05, T-06, T-07)
+
+Pendiente de revisión; sin veredicto.
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-05","T-06","T-07"],"hallazgos":[{"correccion":"deuda aceptada por el criterio de cierre; destino T-29 (recorrido de accesibilidad en los dos temas)","estado":"deuda","evidencia":"skills/plugin-panel/assets/control-center.css:4,8,11 (sonda rev/f2/probe_contrast.py)","gap":"el test mide 12 pares fijos; pares reales siguen bajo 4,5:1 (fila seleccionada y hover, badge de exito, code, skip-link, colores literales de provider-mark); ninguno empeora","grado":"Minor","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-05"]},{"correccion":"deuda aceptada por el criterio de cierre; destino T-29 y la revision manual M-02","estado":"deuda","evidencia":"skills/plugin-panel/assets/control-center.css:3","gap":"en el tema claro subtle y muted quedan a 1,152:1 entre si y peligra el criterio de M-02 de que se distingan","grado":"Minor","id":"H2","origen":["A"],"reclasificado_desde":null,"tareas":["T-05"]},{"correccion":"deuda aceptada por el criterio de cierre; destino T-20 (foco por ID al refrescar)","estado":"deuda","evidencia":"skills/plugin-panel/assets/console-context.js:299","gap":"si la ejecucion enfocada desaparece tras el sondeo el foco cae a body; no es regresion","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-06"]}],"id":"R1:T-05,T-06,T-07","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-05":"limpia","T-06":"limpia","T-07":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"review-lens-select sin motivos de seguridad"},"D":{"marcada":false,"motivo":"review-lens-select sin motivos de rendimiento; el revisor no vio coste"},"rango":"ce9728f..d7cb259"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | el test mide 12 pares fijos; pares reales siguen bajo 4,5:1 (fila seleccionada y hover, badge de exito, code, skip-link, colores literales de provider-mark); ninguno empeora (A) | T-05 | deuda aceptada: deuda aceptada por el criterio de cierre; destino T-29 (recorrido de accesibilidad en los dos temas) | skills/plugin-panel/assets/control-center.css:4,8,11 (sonda rev/f2/probe_contrast.py) |
+| 2 | Minor | en el tema claro subtle y muted quedan a 1,152:1 entre si y peligra el criterio de M-02 de que se distingan (A) | T-05 | deuda aceptada: deuda aceptada por el criterio de cierre; destino T-29 y la revision manual M-02 | skills/plugin-panel/assets/control-center.css:3 |
+| 3 | Minor | si la ejecucion enfocada desaparece tras el sondeo el foco cae a body; no es regresion (B) | T-06 | deuda aceptada: deuda aceptada por el criterio de cierre; destino T-20 (foco por ID al refrescar) | skills/plugin-panel/assets/console-context.js:299 |
+
+Selección (`review-lens-select`, `ce9728f..d7cb259`): C no marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-05 limpia, T-06 limpia, T-07 limpia.
 <!-- fin del registro de revisión -->
