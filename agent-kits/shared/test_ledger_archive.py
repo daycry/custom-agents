@@ -1133,3 +1133,50 @@ def test_verificar_rechaza_un_plan_que_pierde_contenido_ajeno_a_la_evidencia(tmp
     adulterado = dict(plan, final=plan["final"].replace(paso, "", 1),
                       despues=plan["despues"].replace(paso.encode("utf-8"), b"", 1))
     assert archivo.verificar(adulterado), "El plan perdió una subtarea del ledger"
+
+
+@pytest.mark.parametrize("cabecera", [
+    "**Evidencia**",
+    "**Evidencia GREEN** · 2026-12-09",
+    "**Evidencia** (GREEN · 2026-12-10)",
+    "**Evidencia fix2 (2026-12-09, pasada RED)**",
+    "**Evidencia fix2 (2026-12-09, pasada RED)**:",
+], ids=["simple", "fecha-detras", "parentesis-detras", "calificador", "calificador-con-dos-puntos"])
+@pytest.mark.parametrize("cuerpo", [
+    "- Resultado reproducible.\n- Comprobación adicional.\n",
+    "Resultado reproducible.\nComprobación adicional.\n",
+    "```text\nResultado reproducible.\nComprobación adicional.\n```\n",
+], ids=["lista", "prosa", "valla"])
+def test_archiva_el_cuerpo_completo_despues_de_una_cabecera_de_evidencia(tmp_path, cabecera, cuerpo):
+    archivo = _mod_ruta("ledger_archive_cabeceras", SCRIPT)
+    bloque = f"{cabecera}\n\n{cuerpo}"
+    carpeta = _carpeta_con_evidencia(tmp_path, bloque + "\n")
+    plan = archivo.planificar(carpeta, 400, FECHA, fases=True)
+
+    assert [entrada["bloque"] for entrada in plan["evidencias"]] == [bloque]
+    assert bloque in plan["historial"]
+    assert cuerpo not in plan["final"]
+    assert archivo.PUNTERO_EVIDENCIA in plan["final"]
+    assert archivo.verificar(plan) is None
+
+
+@pytest.mark.parametrize("error", ["deja-cuerpo", "incluye-prosa-ajena"])
+def test_verificar_detecta_una_frontera_erronea_aunque_el_plan_sea_coherente(tmp_path, monkeypatch, error):
+    archivo = _mod_ruta("ledger_archive_frontera", SCRIPT)
+    cabecera = "**Evidencia GREEN** · 2026-12-09"
+    cuerpo = "- Resultado reproducible.\n"
+    protegido = "Decisión del equipo: conservar el procedimiento."
+    carpeta = _carpeta_con_evidencia(tmp_path, f"{cabecera}\n\n{cuerpo}\n{protegido}\n\n")
+
+    def frontera_erronea(lineas, inicio, *args, **kwargs):
+        return inicio + 1 if error == "deja-cuerpo" else lineas.index(protegido, inicio) + 1
+
+    monkeypatch.setattr(archivo, "fin_evidencia", frontera_erronea)
+    plan = archivo.planificar(carpeta, 400, FECHA, fases=True)
+
+    if error == "deja-cuerpo":
+        assert plan["evidencias"][0]["bloque"] == cabecera + "\n"
+        assert archivo.PUNTERO_EVIDENCIA + "\n\n" + cuerpo in plan["final"]
+    else:
+        assert protegido in plan["historial"] and protegido not in plan["final"]
+    assert archivo.verificar(plan) is not None, error
