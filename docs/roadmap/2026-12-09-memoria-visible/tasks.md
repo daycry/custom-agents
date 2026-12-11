@@ -57,7 +57,7 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 
 ## Fase 1 — Línea base de la consola y P0 de Actividad
 
-**Estado**: en-progreso · **Estimado**: 7,1h IA · **Real**: — · **Coste est.**: 1.200 € · **Tokens est.**: 5,08M
+**Estado**: en-revision · **Estimado**: 7,1h IA · **Real**: — · **Coste est.**: 1.200 € · **Tokens est.**: 5,08M
 
 > Sin dependencia de kairos-memory. Empieza ya desde `master`.
 
@@ -141,9 +141,9 @@ TDD n/a: pasada de medición con una herramienta existente.
 ### T-03 — U1a: resultado explícito en la línea de Actividad y leyenda
 
 - **Descripción**: `timeline()` pinta etiqueta y símbolo por resultado («Iniciada», «Completada», «Falló», «Operación observada · resultado sin comunicar»). Lo desconocido nunca recibe la marca de completada. El nombre accesible incluye el texto y una Leyenda nativa con `aria-expanded` se abre con teclado.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4,1h · real —
-- **Tiempo IA (ejec.)**: est. 1,2h · real pendiente (ventana de `usage-meter` abierta hasta GREEN)
+- **Tiempo IA (ejec.)**: est. 1,2h · real GREEN no medido (`usage-meter` persistió una medición parcial de RED)
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
 - **Previsión IA**: 0,79M in / 69k out tok · 7 €
 - **Dependencias**: T-02
@@ -154,25 +154,33 @@ TDD n/a: pasada de medición con una herramienta existente.
   - `node --test tests/console-live.test.mjs` → verde con los casos nuevos de los cuatro resultados y de la leyenda (CA-01..CA-03)
 
 **Criterios de aceptación**
-- [ ] Evento sin `resultado`: texto «Operación observada · resultado sin comunicar» y símbolo neutro, nunca el de completada (CA-01)
-- [ ] Cuatro eventos (iniciado, ok, error, sin resultado) dan las cuatro etiquetas y el nombre accesible las incluye; el icono sigue `aria-hidden` (CA-02)
-- [ ] Tab llega a **Leyenda**, Enter despliega, `aria-expanded` pasa a `true`, Escape o segundo Enter pliega (CA-03)
+- [x] Evento sin `resultado`: texto «Operación observada · resultado sin comunicar» y símbolo neutro, nunca el de completada (CA-01)
+- [x] Cuatro eventos (iniciado, ok, error, sin resultado) dan las cuatro etiquetas y el nombre accesible las incluye; el icono sigue `aria-hidden` (CA-02)
+- [x] Tab llega a **Leyenda**, Enter despliega, `aria-expanded` pasa a `true`, Escape o segundo Enter pliega (CA-03)
 
 **Subtareas**
-- [ ] Etiquetas y símbolo por resultado
-- [ ] Botón Leyenda nativo
-- [ ] Tests Node de los cuatro estados
+- [x] Etiquetas y símbolo por resultado
+- [x] Botón Leyenda nativo
+- [x] Tests Node de los cuatro estados
 
 **Notas**: Origen: `consola-ux` C01 (U1 resultado en Actividad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `timeline()` en `skills/plugin-panel/assets/console-context.js:84-93`. Iteración de UI tras la primera demo reservada (`session-visibility`).
 
 RED: `tests/console-live.test.mjs` falló con 3 aserciones fallidas y 9 tests verdes (exit 1): símbolo de completada para el resultado desconocido, falta la etiqueta «Iniciada» y falta el botón Leyenda. Playwright E2E-03: 2 aserciones fallidas por el mismo símbolo y la ausencia del botón con aria-expanded · 2026-12-11.
 
+**Evidencia**: GREEN · 2026-12-11.
+
+- `node --test tests/console-live.test.mjs` → exit 0, 12 passed. Con `console-inventory.test.mjs` → 16 passed.
+- E2E-03 en Chromium (Windows, 1 worker) → 2/2 de T-03 en verde. Verifica los cuatro nombres accesibles, iconos `aria-hidden`, símbolo neutro, Tab, Enter y Escape con el foco en Leyenda.
+- `test_console_snapshots.py` pasó dentro de la tanda ampliada de 176 tests. `test_panel_contract_golden.py` → 6 passed. Las capturas temporales de Chromium reflejan las etiquetas nuevas; los snapshots versionados conservaron sus referencias.
+- `export-interop.py` y `--check` → exit 0, 84 ficheros al día y sin diff de contenido.
+- `usage-meter` · `2026-12-09-memoria-visible/T-03` → 17 min de reloj; los tokens persistidos corresponden a la sesión que abrió RED. El relevo excluyó GREEN. La ventana se solapa con T-04.
+
 ### T-04 — U1b: proyectar `resultado` en `recientes`
 
 - **Descripción**: La proyección `recientes` de `panel_data.py` copia `resultado` (`ok|error|null`) del almacén, de modo que los hooks que si lo comunican no queden como «sin comunicar».
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5,5h · real —
-- **Tiempo IA (ejec.)**: est. 1,6h · real pendiente (ventana de `usage-meter` abierta hasta GREEN)
+- **Tiempo IA (ejec.)**: est. 1,6h · real GREEN no medido (`usage-meter` persistió una medición parcial de RED)
 - **Supervisión**: est. 0,4h (≈25 % IA) · real —
 - **Previsión IA**: 1,06M in / 92k out tok · 9 €
 - **Dependencias**: T-03
@@ -183,16 +191,23 @@ RED: `tests/console-live.test.mjs` falló con 3 aserciones fallidas y 9 tests ve
   - `python -m pytest -q tests/test_panel_activity_server.py tests/test_panel_saneado_servido_por_lista_blanca.py` → verde: `ok` y `error` llegan; `null` sigue como sin comunicar (CA-04)
 
 **Criterios de aceptación**
-- [ ] Evento con `resultado: ok` y otro con `error` salen en `recientes` con su `resultado` y la vista pinta «Completada» y «Falló»
-- [ ] La clave nueva pasa la lista blanca del saneado servido sin rutas ni datos personales
+- [x] Evento con `resultado: ok` y otro con `error` salen en `recientes` con su `resultado` y la vista pinta «Completada» y «Falló»
+- [x] La clave nueva pasa la lista blanca del saneado servido sin rutas ni datos personales
 
 **Subtareas**
-- [ ] Copiar `resultado` en la proyección
-- [ ] Ajustar la lista blanca y su test
+- [x] Copiar `resultado` en la proyección
+- [x] Ajustar la lista blanca y su test
 
 **Notas**: Origen: `consola-ux` C01 (U1 resultado en Actividad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Almacén: `agent-kits/shared/agent-activity-store.py:254,280`; proyección actual `skills/plugin-panel/scripts/panel_data.py:1086-1089`. Corrección al 100 % (cambia datos de un contrato servido).
 
 RED: `tests/test_panel_activity_server.py + tests/test_panel_saneado_servido_por_lista_blanca.py` falló con 2 aserciones fallidas y 57 tests verdes (exit 1): falta resultado para ok, error y null en recientes, también tras el saneado. Playwright E2E-03: 1 aserción fallida, la fila Read del almacén se renderiza sin «Completada» · 2026-12-11.
+
+**Evidencia**: GREEN · 2026-12-11.
+
+- `python -m pytest -q tests/test_panel_activity_server.py tests/test_panel_saneado_servido_por_lista_blanca.py` → exit 0, 59 passed (34,85 s). La lista blanca ya validaba `ok|error|null`; la proyección ahora conserva el campo y el saneado sigue retirando rutas y correos.
+- Tanda ampliada con `test_panel_activity_ui.py`, `test_panel_live_ui.py`, `test_console_service.py`, `test_control_center_http.py`, `test_console_snapshots.py` y `test_console_errors_and_live_region.py` → exit 0, 176 passed en total.
+- E2E-03 en Chromium (Windows, 1 worker) → 1/1 de T-04 en verde, del almacén a la vista. Los tres casos de T-03 y T-04 pasaron en 34,7 s. Las pruebas del RED conservan su contenido.
+- `usage-meter` · `2026-12-09-memoria-visible/T-04` → 17 min de reloj; los tokens persistidos corresponden a la sesión que abrió RED. El relevo excluyó GREEN. La ventana se solapa con T-03.
 
 ---
 

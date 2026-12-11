@@ -1084,7 +1084,8 @@ def actividad_runs(historia, *, now):
         edad = now - evento['observed_at']
         recientes.append({'key16': evento['run_key'][:16], 'runtime': evento['runtime'], 'role': evento['role'],
                           'scope': runs[evento['run_key']]['scope'] if evento['run_key'] in runs else None,
-                          'tool': evento['tool'], 'tarea': evento['tarea'], 'observed_at': evento['observed_at'],
+                          'tool': evento['tool'], 'tarea': evento['tarea'], 'resultado': evento['resultado'],
+                          'observed_at': evento['observed_at'],
                           'edad_s': edad if edad >= 0 else None})
     return {'schema_version': 1, 'status': 'ok', 'reason': None, 'collection_complete': False,
             'recortado': historia['recortado'], 'descartados_por_tamano': historia['descartados_por_tamano'],

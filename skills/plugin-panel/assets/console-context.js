@@ -1,13 +1,19 @@
 import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,loading,panel,progress,markdown,observedSessionCount,sessionCountLabel} from './console-dom.js'
 
 const taskStates={'borrador':'Borrador','en-progreso':'En marcha','en-revision':'En revisión','completado':'Completada','cancelado':'Cancelada'}
+const activityOutcomes={
+ started:['Iniciada','clock'],
+ completed:['Completada','check'],
+ failed:['Falló','close'],
+ unknown:['Operación observada · resultado sin comunicar','activity'],
+}
 
 export function createContext(app){
  const state=app.state
  let overviewSignature='',activitySignature='',transitionSignature='',memorySignature='',integrationSignature='',catalogSignature='',catalogData=null,memoryResult=null
- let detailHost=null,selectedRun=null,detailSequence=0,detailSignature=''
+ let detailHost=null,selectedRun=null,detailSequence=0,detailSignature='',activityLegend=null
  function clear(){
-  detailHost=null;selectedRun=null;detailSignature='';detailSequence++
+  detailHost=null;selectedRun=null;detailSignature='';detailSequence++;activityLegend=null
   overviewSignature='';activitySignature='';transitionSignature='';memorySignature='';integrationSignature='';catalogSignature='';catalogData=null;memoryResult=null
   for(const id of ['overview-content','activity-content','memory-content','integrations-content','catalog-content'])$(id).replaceChildren()
   $('memory-search').value='';$('catalog-search').value=''
@@ -84,13 +90,37 @@ export function createContext(app){
  function timeline(root,events){
   root.replaceChildren()
   for(const event of events.slice(0,50)){
-   const item=el('div',undefined,'timeline-item'),mark=el('div',undefined,'timeline-mark'),copy=el('div',undefined,'timeline-copy')
-   mark.append(icon(event.state==='failed'?'close':event.state==='started'?'clock':'check'))
+   const outcome=event.resultado==='ok'?'completed':event.resultado==='error'?'failed':event.state
+   const [label,symbol]=Object.hasOwn(activityOutcomes,outcome)?activityOutcomes[outcome]:activityOutcomes.unknown
+   const title='Herramienta: '+(event.name||event.tool||'Operación sin nombre')
+   const item=el('div',undefined,'timeline-item'),mark=el('div',undefined,'timeline-mark outcome-'+symbol),copy=el('div',undefined,'timeline-copy')
+   item.setAttribute('role','group');item.setAttribute('aria-label',title+' · '+label)
+   mark.append(icon(symbol))
    const actor=event.actor||event.role
-   copy.append(el('strong','Herramienta: '+(event.name||event.tool||'Operación sin nombre')),
+   copy.append(el('strong',title),el('span',label,'activity-outcome'),
     el('small',(actor?'Agente: '+actor:'Agente no identificado por el runtime')+(event.session?' · Origen: '+event.session:'')))
    item.append(mark,copy,el('time',time(event.at??event.observed_at)));root.append(item)
   }
+ }
+ function activityFeed(){
+  const expanded=activityLegend?.getAttribute('aria-expanded')==='true'
+  const legend=el('ul',undefined,'activity-legend');legend.id='activity-outcome-legend'
+  for(const [label,symbol] of Object.values(activityOutcomes)){
+   const row=el('li'),mark=el('span',undefined,'timeline-mark outcome-'+symbol)
+   mark.append(icon(symbol));row.append(mark,el('span',label));legend.append(row)
+  }
+  const trigger=button('Leyenda',()=>setExpanded(legend.hidden),'quiet')
+  function setExpanded(open){
+   legend.hidden=!open;trigger.setAttribute('aria-expanded',String(open))
+  }
+  setExpanded(expanded)
+  trigger.setAttribute('aria-controls',legend.id)
+  trigger.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&!legend.hidden){event.stopPropagation();setExpanded(false)}
+  })
+  activityLegend=trigger
+  const feed=panel('Línea de actividad','Operaciones informadas por las conexiones y la captura local',trigger)
+  feed.append(legend);return feed
  }
  function duration(value){
   if(!Number.isFinite(value)||value<0)return 'No disponible'
@@ -214,6 +244,7 @@ export function createContext(app){
    history.status,history.reason,history.collection_complete,failed,bounded])
   if(signature===activitySignature){await refreshRun();return}activitySignature=signature
   const previousFocus=document.activeElement,restoreDetail=detailHost?.contains(previousFocus),focusedRun=previousFocus?.dataset?.run
+  const restoreLegend=activityLegend&&previousFocus===activityLegend
   root.replaceChildren(...(transitionHost?[transitionHost]:[]))
   const stage=el('div',undefined,'agent-stage'),head=el('div',undefined,'agent-stage-title')
   head.append(el('h2','Sesiones y agentes observados'),el('span','Señales recibidas · no certifican procesos vivos','small-muted'));stage.append(head)
@@ -244,12 +275,13 @@ export function createContext(app){
    [button('Abrir sesión',app.safe(()=>app.newSession()),'primary','plus')])
   stage.append(nodes);root.append(stage,executionHost())
   if(restoreDetail&&previousFocus.isConnected)previousFocus.focus({preventScroll:true})
-  const feed=panel('Línea de actividad','Operaciones informadas por las conexiones y la captura local')
+  const feed=activityFeed()
   const body=el('div',undefined,'activity-feed')
   if(events.length)timeline(body,events);else empty(body,'Todavía no hay operaciones.','Una señal ausente no demuestra que todo esté parado. Solo se muestran operaciones recibidas.','clock',[],true)
   feed.append(body);feed.style.marginTop='20px';root.append(feed)
   root.append(el('p','Las conexiones pueden omitir subagentes, skills o herramientas. La actividad es informativa y puede tener huecos; el estado del plan se consulta por separado.','native-limits'))
   if(focusedRun)root.querySelector('button[data-run="'+focusedRun+'"]')?.focus({preventScroll:true})
+  if(restoreLegend)activityLegend.focus({preventScroll:true})
   await refreshRun()
  }
  async function memory(){
