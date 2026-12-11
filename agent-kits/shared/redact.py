@@ -478,12 +478,20 @@ _CAMEL_RE = re.compile(r"([a-z0-9])([A-Z])")
 #     así cada posición de la racha se descarta en O(1) y el nombre (y el final) son los del servidor.
 _NOMBRE_CUERPO = r"""(?:[A-Za-z0-9_.-]|\\+u[0-9a-fA-F]{4}){0,127}"""
 _NOMBRE_FIN = r"""(?:\\*["'])?\s*(?:=>|%3[dD]|[:=：＝])\s*"""
-_NOMBRE_ANCHO_RE = re.compile(r"(?<![Ａ-Ｚａ-ｚ０-９＿．－])([Ａ-Ｚａ-ｚ０-９＿．－]+)[ \t]*[=:＝：][ \t]*")
+# El espacio Unicode se reconoce con \s o isspace. CR y LF separan las líneas YAML.
+_ESPACIO_HORIZONTAL = r"[^\S\r\n]"
+# En la vista que separa por LF, un CR aislado todavía pertenece a su línea.
+_ESPACIO_EN_LINEA_LF = r"[^\S\n]"
+_ESPACIOS_EN_LINEA_LF_RE = re.compile(_ESPACIO_EN_LINEA_LF + "*")
+_ESPACIO_DE_ENVIO_RE = re.compile(r"[^\S \t\r\n]")
+_SEPARADOR_ASIGNACION_RE = re.compile(r"[:=：＝]|%3[dD]")
+_NOMBRE_ANCHO_RE = re.compile(r"(?<![Ａ-Ｚａ-ｚ０-９＿．－])([Ａ-Ｚａ-ｚ０-９＿．－]+)\s*[=:＝：]\s*")
 _NOMBRE_ANCHO_TRAD = {i: i - 0xfee0 for i in range(0xff01, 0xff5f)}
 _FLAGS_SECRETOS_RE = re.compile(
-    r"""(?<![^ \t\r\n\f\v"';({])(?:--(?P<largo>[A-Za-z_][\w.-]{2,127})(?:=|[ \t]+(?=[^=\s]))"""
-    r"""|-(?P<corto>[A-Za-z_][\w.-]{2,127})=)|\$\{[A-Za-z_][A-Za-z0-9_]*:-(?P<defecto>[A-Za-z_][\w.-]{2,127})=""",
-    re.ASCII)
+    r"""(?<![^\s"';({])(?:--(?P<largo>[A-Za-z_][A-Za-z0-9_.-]{2,127})(?:=\s*|"""
+    + _ESPACIO_HORIZONTAL + r"""+(?=[^=\s]))|-(?P<corto>[A-Za-z_][A-Za-z0-9_.-]{2,127})=\s*)"""
+    r"""|\$\{[A-Za-z_][A-Za-z0-9_]*:-(?P<defecto>[A-Za-z_][A-Za-z0-9_.-]{2,127})=\s*""")
+_POSIBLE_FLAG_RE = re.compile(r"-[-A-Za-z_]")
 
 
 def _patron_nombres(fin, comillas=r"""["']""", cuerpo=_NOMBRE_CUERPO):
@@ -510,7 +518,7 @@ _BASIC_PARA_RE = re.compile(r"Basic[ \t]+", re.I | re.ASCII)
 _BEARER_PARA_RE = re.compile(r"Bearer[ \t]+", re.I | re.ASCII)
 _BASIC_CONTINUACION_RE = re.compile(r"(?:\r\n|[\r\n])([ \t]*)([A-Za-z0-9+/]{8,}={0,2})(?=[ \t]*(?:[\r\n]|$))")
 _FIN_LINEA_RE = re.compile(r"\r?\n")
-_CLAVE_YAML_FIN = r"""(?:\\*["'\x60])?[ \t\r\f\v]*(?::[ \t\r\f\v]*|\Z)"""
+_CLAVE_YAML_FIN = rf"""(?:\\*["'\x60])?{_ESPACIO_EN_LINEA_LF}*(?::{_ESPACIO_EN_LINEA_LF}*|\Z)"""
 _CLAVE_YAML_RE = _patron_nombres(_CLAVE_YAML_FIN, r"""["'\x60]""")
 # Comprobar nombres partidos por CR solo cerca de un sufijo que pueda ser sensible.
 # Quitar CR de la vista del nombre evita que una racha de CR tenga múltiples particiones.
@@ -525,20 +533,18 @@ _LIMITE_CODIFICADO_RE = re.compile(
     r"x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})")
 _FIN_CSI_YAML_RE = re.compile(r"[ -?]*[@-~]")
 _HEX_ESCAPE_RE = re.compile(r"[0-9a-fA-F]{2}")
-_CONTINUA_CLAVE_YAML_RE = re.compile(r"[^:\w]*:[ \t\r\f\v]*")
-_PROPIEDAD_YAML_RE = re.compile(r"[&!][^ \t\r\n\f\v,\[\]{}]+(?:[ \t]+|\Z)")
-_BLOQUE_YAML_RE = re.compile(r"[|>](?:[1-9][+-]?|[+-][1-9]?)?[ \t\f\v]*(?:#.*)?\Z")
+_CONTINUA_CLAVE_YAML_RE = re.compile(rf"[^:\w]*:{_ESPACIO_EN_LINEA_LF}*")
+_PROPIEDAD_YAML_RE = re.compile(rf"[&!][^\s,\[\]{{}}]+(?:{_ESPACIO_HORIZONTAL}+|\Z)")
+_BLOQUE_YAML_RE = re.compile(rf"[|>](?:[1-9][+-]?|[+-][1-9]?)?{_ESPACIO_HORIZONTAL}*(?:#.*)?\Z")
 _POSIBLE_BLOQUE_YAML_RE = re.compile(r"[|>&!]")
 _LINEA_YAML_RE = re.compile(r"([^\n]*?)(" + _FIN_LINEA_RE.pattern + r"|\Z)")
 _LINEA_YAML_CR_RE = re.compile(r"([^\r\n]*)(\r\n|[\r\n]|\Z)")
 _CR_SUELTO_RE = re.compile(r"\r(?!\n)")
-_POSIBLE_CONTINUACION_YAML_RE = re.compile(r"[\r\n][ \t]")
-_INICIO_CONTINUACION_YAML_RE = re.compile(r"(?:[ \t]*(?:\r(?!\n)|\r?\n))*[ \t]")
-_ESPACIOS_YAML_RE = re.compile(r" *")
-_SANGRIA_YAML_RE = re.compile(r"[ \t]*")
-_SANGRIA_CUERPO_YAML_RE = re.compile(r"\r*([ \t]*)")
-_ESPACIO_VALOR_YAML_RE = re.compile(r"[ \t\r\f\v]*")
-_CITAS_YAML_RE = re.compile(r"(?:[ \t]*>)+")
+_POSIBLE_CONTINUACION_YAML_RE = re.compile(rf"[\r\n]{_ESPACIO_HORIZONTAL}")
+_INICIO_CONTINUACION_YAML_RE = re.compile(rf"(?:{_ESPACIO_HORIZONTAL}*(?:\r(?!\n)|\r?\n))*{_ESPACIO_HORIZONTAL}")
+_SANGRIA_YAML_RE = re.compile(_ESPACIO_HORIZONTAL + "*")
+_SANGRIA_CUERPO_YAML_RE = re.compile(rf"\r*({_ESPACIO_HORIZONTAL}*)")
+_CITAS_YAML_RE = re.compile(rf"(?:{_ESPACIO_HORIZONTAL}*>)+")
 _NOMBRE_BLOQUE_EXTRA_RE = re.compile(r"key|auth|sig|signature|hmac|pat|credential", re.I | re.ASCII)
 _NOMBRES_BLOQUE_PUBLICOS = frozenset(("public_key", "cache_key", "partition_key", "foreign_key",
                                     "idempotency_key", "primary_key", "sort_key", "hash_key", "range_key", "row_key"))
@@ -617,13 +623,24 @@ _ENTROPIA_MINIMA = 3.5  # bits por carácter; una clave aleatoria de 20+ caracte
 
 
 def _normalizar_nombre_secreto(clave):
-    nombre = _ESCAPE_UNICODE_RE.sub(lambda m: chr(int(m[1], 16)), str(clave)).strip().translate(_NOMBRE_ANCHO_TRAD)
-    return _CAMEL_RE.sub(r"\1_\2", nombre).replace(".", "_").replace("-", "_")
+    nombre = str(clave)
+    if "\\" in nombre:
+        nombre = _ESCAPE_UNICODE_RE.sub(lambda m: chr(int(m[1], 16)), nombre)
+    if not nombre.isascii():
+        nombre = nombre.translate(_NOMBRE_ANCHO_TRAD)
+    nombre = nombre.strip()
+    if not nombre.islower():
+        nombre = _CAMEL_RE.sub(r"\1_\2", nombre)
+    return nombre.replace(".", "_").replace("-", "_")
 
 
 def es_nombre_secreto(clave):
     """True si el nombre identifica un secreto, salvo las claves de uso público."""
     nombre = _normalizar_nombre_secreto(clave)
+    return _es_nombre_normalizado_secreto(nombre)
+
+
+def _es_nombre_normalizado_secreto(nombre):
     return _NOMBRE_SECRETO_RE.search(nombre) is not None and nombre.lower() not in _NOMBRES_NO_SECRETOS
 
 
@@ -854,12 +871,21 @@ def _tokens_para(texto, marcador):
     return texto
 
 
+_PROGRAMA_CANDIDATO_RE = re.compile(r"curl|mysql|mariadb", re.I)
+
+
 def _argumentos_para(texto, marcador):
     """Credenciales de `curl -u|--user` y `mysql -p|--password=` (mismo troceo que `redactar()`)."""
     if "-" not in texto:
         return texto
-    texto = _redactar_tramos(texto, _tramos_argv_curl(texto), marcador)
-    texto = _redactar_tramos(texto, _tramos_curl(texto), marcador)
+    hay_programa = _PROGRAMA_CANDIDATO_RE.search(_sin_comillas(texto)) is not None
+    if hay_programa:
+        texto = _redactar_tramos(texto, _tramos_argv_curl(texto), marcador)
+    # Las opciones largas con credenciales pueden aparecer sin el programa.
+    if hay_programa or "--user" in texto or "--proxy-user" in texto:
+        texto = _redactar_tramos(texto, _tramos_curl(texto), marcador)
+    if not hay_programa:
+        return texto
     cambios = []
     _trocear(texto, 0, 0, cambios)
     if "'" in texto or '"' in texto:
@@ -934,7 +960,7 @@ def _cabeceras_yaml(texto, lineas):
     sangria_lf = None
     for renglon in lineas.finditer(texto):
         linea, salto = renglon.groups()
-        sangria = _ESPACIOS_YAML_RE.match(linea).end()
+        sangria = _SANGRIA_YAML_RE.match(linea).end()
         padre = sangria if sangria_lf is None else min(sangria, sangria_lf)
         if salto == "\r":
             # Un nombre tras CR puede heredar el margen de la línea que ve el oráculo.
@@ -943,7 +969,7 @@ def _cabeceras_yaml(texto, lineas):
         else:
             sangria_lf = None
         if valor_pendiente is not None:
-            yield renglon, linea, _ESPACIO_VALOR_YAML_RE.match(linea).end(), valor_pendiente
+            yield renglon, linea, _ESPACIOS_EN_LINEA_LF_RE.match(linea).end(), valor_pendiente
             if linea.strip():
                 valor_pendiente = None
         if pendiente is not None:
@@ -978,8 +1004,8 @@ def _cabeceras_yaml(texto, lineas):
 def _fin_bloque_yaml(texto, inicio, padre, prefijo, linea_valor, lineas):
     """Aplica la sangría del oráculo y admite además márgenes de texto citado."""
     es_cita = _CITAS_YAML_RE.match(prefijo) is not None
-    margen = prefijo.strip(" \t")
-    sangria_margen = len(prefijo) - len(prefijo.rstrip(" \t"))
+    margen = prefijo.strip()
+    sangria_margen = len(prefijo) - len(prefijo.rstrip())
     if es_cita and (cita := _CITAS_YAML_RE.match(linea_valor)):
         sangria_margen = _SANGRIA_YAML_RE.match(linea_valor, cita.end()).end() - cita.end()
     fin = inicio
@@ -1002,7 +1028,7 @@ def _fin_bloque_yaml(texto, inicio, padre, prefijo, linea_valor, lineas):
     return fin
 
 
-_PREFIJO_ESCALAR_YAML_RE = re.compile(r"[ \t]*(?:[-?][ \t]+)*")
+_PREFIJO_ESCALAR_YAML_RE = re.compile(rf"{_ESPACIO_HORIZONTAL}*(?:[-?]{_ESPACIO_HORIZONTAL}+)*")
 
 
 def _tramos_yaml(texto, lineas, marcador):
@@ -1029,9 +1055,10 @@ def _tramos_yaml(texto, lineas, marcador):
                     or _es_valor_seguro(linea[inicio:], marcador)):
                 continue
         fin = _fin_bloque_yaml(texto, renglon.end(), padre, linea_clave[:limite_prefijo], linea, lineas)
+        if fin == renglon.end() and (not bloque or not admite_plano and valor == inicio):
+            # Un indicador sin cuerpo no contiene un valor de entropía.
+            continue
         if not bloque:
-            if fin == renglon.end():
-                continue
             corte = _fin_sin_comillas(linea, inicio)
             cuerpo = renglon.end()
             sangria = _SANGRIA_YAML_RE.match(texto, cuerpo).end()
@@ -1039,7 +1066,8 @@ def _tramos_yaml(texto, lineas, marcador):
                 yield posicion, renglon.start() + corte, ""
             posicion = sangria
         cursor = fin
-        yield posicion, cursor, renglon[2]
+        salto = "\r\n" if texto.endswith("\r\n", 0, fin) else texto[fin - 1:fin]
+        yield posicion, cursor, salto if salto in ("\r\n", "\r", "\n") else ""
 
 
 def _bloques_yaml_para(texto, marcador):
@@ -1070,17 +1098,17 @@ def _bloques_yaml_para(texto, marcador):
 
 _CONTAINER_TOKEN = re.compile(r'''[\[\]{}"'`\\]''')
 _BACKSLASH_RUN = re.compile(r'\\+')
-_ESCAPED_SPACE = re.compile(r'(?:\\+[nrt][ \t]*)+')
+_ESCAPED_SPACE = re.compile(rf'(?:\\+[nrt]{_ESPACIO_HORIZONTAL}*)+')
 _CONTAINER_OPENER = {']': '[', '}': '{'}
 
 _YAML_BREAK = re.compile(r'[\r\n]')
-_YAML_LINE_INDENT = re.compile(r'[ \t]*')
-_YAML_ITEM = re.compile(r'-(?=[ \t\r\n]|\Z)')
-_YAML_SAME_LINE_ITEM = re.compile(r'-[ \t]+(?=[^ \t\r\n])')
-_YAML_TAIL_PROPERTY = re.compile(r'[&!][^ \t\r\n\f\v,\[\]{}]+[ \t]*')
-_YAML_EMPHASIS = re.compile(r'\*+[ \t]*')
+_YAML_ITEM = re.compile(r'-(?=\s|\Z)')
+_YAML_SAME_LINE_ITEM = re.compile(rf'-{_ESPACIO_HORIZONTAL}+(?=\S)')
+_YAML_TAIL_PROPERTY = re.compile(rf'[&!][^\s,\[\]{{}}]+{_ESPACIO_HORIZONTAL}*')
+_YAML_EMPHASIS = re.compile(rf'\*+{_ESPACIO_HORIZONTAL}*')
+_POSIBLE_SECUENCIA_YAML_RE = re.compile(rf':{_ESPACIO_HORIZONTAL}*[-#&!*\r\n]')
 _YAML_FIELD_QUOTE = re.compile(r'''(?<!\\)\\*["']''')
-_YAML_VALUE_OPENERS = re.compile(r'(?:-[ \t]+)*[\[{ \t]*')
+_YAML_VALUE_OPENERS = re.compile(rf'(?:-{_ESPACIO_HORIZONTAL}+)*(?:[\[{{]|{_ESPACIO_HORIZONTAL})*')
 _ASCII_SPACE = ' \t\r\n\f\v'
 
 
@@ -1223,9 +1251,9 @@ class _LineasYaml:
         line, column = self.column
         if line != start:
             text = self.text
-            position = _YAML_LINE_INDENT.match(text, start).end()
-            while text.startswith('-', position) and text[position + 1:position + 2] in (' ', '\t'):
-                position = _YAML_LINE_INDENT.match(text, position + 1).end()
+            position = _SANGRIA_YAML_RE.match(text, start).end()
+            while text.startswith('-', position) and text[position + 1:position + 2].isspace() and text[position + 1] not in '\r\n':
+                position = _SANGRIA_YAML_RE.match(text, position + 1).end()
             column = position - start
             self.column = start, column
         return column
@@ -1259,7 +1287,7 @@ class _LineasYaml:
         while True:
             position += 2 if text.startswith('\r\n', position) else 1
             line = position
-            content = _YAML_LINE_INDENT.match(text, position).end()
+            content = _SANGRIA_YAML_RE.match(text, position).end()
             if content == len(text):
                 result = None
                 break
@@ -1321,7 +1349,7 @@ def _yaml_value_quote(text, lines, field, value, stop):
 def _secuencia_yaml(text, lines, match_start, name_start, name_end, begin):
     """A block sequence after a secret name with no value on its line.
 
-    Returns the first item line, the item spans and the end of the last
+    Returns the first item line, the item lines and value spans, and the end of the last
     content line. The block ends at the first content line that is less
     indented than the name, or as indented without a dash. The column of the
     name is the indentation of its line past leading dashes. A name that opens
@@ -1331,7 +1359,7 @@ def _secuencia_yaml(text, lines, match_start, name_start, name_end, begin):
     if _YAML_BREAK.search(text, name_end, begin):
         # The separator crossed the line break, so begin starts a later line.
         line = max(text.rfind('\n', name_end, begin), text.rfind('\r', name_end, begin)) + 1
-        if _YAML_LINE_INDENT.match(text, line).end() != begin:
+        if _SANGRIA_YAML_RE.match(text, line).end() != begin:
             return None
         first = (line, begin, None)
         if text[begin] == '#':
@@ -1348,7 +1376,7 @@ def _secuencia_yaml(text, lines, match_start, name_start, name_end, begin):
             position = prop.end()
         elif text[position] == '*':
             position = _YAML_EMPHASIS.match(text, position).end()
-        if position < len(text) and text[position] == '#' and text[position - 1] in ' \t':
+        if position < len(text) and text[position] == '#' and text[position - 1].isspace():
             position = lines.line_end(position)
         if position == len(text) or text[position] not in '\r\n':
             return None
@@ -1374,10 +1402,10 @@ def _secuencia_yaml(text, lines, match_start, name_start, name_end, begin):
     if sequence_indent < column:
         return None
     items = []
-    body = item_end = block_end = None
+    item_line = body = item_end = block_end = None
     position = line
     while True:
-        indent_end = _YAML_LINE_INDENT.match(text, position).end()
+        indent_end = _SANGRIA_YAML_RE.match(text, position).end()
         found = _YAML_BREAK.search(text, indent_end)
         stop = found.start() if found else len(text)
         closed = False
@@ -1394,7 +1422,7 @@ def _secuencia_yaml(text, lines, match_start, name_start, name_end, begin):
             new_item = item and indent <= sequence_indent
             value = None
             if new_item:
-                value = _YAML_LINE_INDENT.match(text, item.end()).end()
+                value = _SANGRIA_YAML_RE.match(text, item.end()).end()
             elif body is None and not comment:
                 value = indent_end
             if field:
@@ -1406,14 +1434,16 @@ def _secuencia_yaml(text, lines, match_start, name_start, name_end, begin):
                     closed = True
             if indent_end < stop:
                 last = stop
-                while text[last - 1] in ' \t':
+                # Al final del valor se conservan los espacios que tolera el lector del marcador.
+                while last > indent_end and text[last - 1] in " \t":
                     last -= 1
                 if new_item:
                     if body is not None:
-                        items.append((body, item_end))
+                        items.append((item_line, body, item_end))
+                    item_line = position
                     body = value if value < stop else None
                 elif body is None:
-                    body = indent_end
+                    item_line, body = position, indent_end
                 if body is not None:
                     item_end = last
                 if not comment:
@@ -1422,25 +1452,30 @@ def _secuencia_yaml(text, lines, match_start, name_start, name_end, begin):
             break
         position = stop + (2 if text.startswith('\r\n', stop) else 1)
     if body is not None:
-        items.append((body, min(item_end, block_end)))
+        items.append((item_line, body, min(item_end, block_end)))
     return line, items, block_end
 
 
 def _nombres_para(texto):
+    # No buscar nombres en texto que no contiene ningún separador.
+    if not _SEPARADOR_ASIGNACION_RE.search(texto) and not _POSIBLE_FLAG_RE.search(texto):
+        return ()
     nombres = ((m.start(), m.end(), *(m.span(2) if m[2] is not None else m.span(4)))
                for m in _NOMBRES_RE.finditer(texto))
     if any(c in texto for c in ("%", "\\", "\x1b", "\x9b")):
         codificadas = _claves_yaml_codificadas(texto, _ASIGNACION_YAML_TRAS_LIMITE_RE)
         nombres = merge(nombres, ((m.start(), m.end(), *m.span(2)) for m in codificadas))
-    if "-" in texto:
+    if _POSIBLE_FLAG_RE.search(texto):
         flags = ((m.start(), m.end(), *m.span(m.lastgroup)) for m in _FLAGS_SECRETOS_RE.finditer(texto))
         nombres = merge(nombres, flags)
+    if texto.isascii():
+        return nombres
     anchos = ((m.start(), m.end(), *m.span(1)) for m in _NOMBRE_ANCHO_RE.finditer(texto))
     return merge(nombres, anchos)
 
 
 def _redactar_secuencias_yaml(texto, marcador):
-    if ":" not in texto or not _YAML_BREAK.search(texto) or "-" not in texto:
+    if "-" not in texto or not _YAML_BREAK.search(texto) or not _POSIBLE_SECUENCIA_YAML_RE.search(texto):
         return texto
     lineas = _LineasYaml(texto)
     partes, cursor = [], 0
@@ -1453,7 +1488,7 @@ def _redactar_secuencias_yaml(texto, marcador):
         if secuencia is None:
             # La asignación normal consume primero el indicador del comentario.
             # Un nombre en ese comentario no puede reinterpretar el documento original.
-            if texto.startswith(("# ", "#\t"), inicio):
+            if texto[inicio] == "#" and texto[inicio + 1:inicio + 2].isspace():
                 partes.extend((texto[cursor:inicio], marcador))
                 cursor = inicio + 1
             continue
@@ -1472,7 +1507,12 @@ def _redactar_secuencias_yaml(texto, marcador):
                 return "".join(partes)
             partes.extend((texto[cursor:inicio], cabecera))
             cursor = primera_linea
-        for desde, hasta in tramos:
+        for linea, desde, hasta in tramos:
+            margen = texto[linea:desde]
+            margen_envio = _ESPACIO_DE_ENVIO_RE.sub(" ", margen)
+            if margen_envio != margen:
+                partes.extend((texto[cursor:linea], margen_envio))
+                cursor = desde
             if desde < hasta and not _es_valor_seguro(texto[desde:hasta], marcador):
                 partes.extend((texto[cursor:desde], marcador))
                 cursor = hasta
@@ -1500,24 +1540,37 @@ def _asignaciones_para(texto, marcador):
     partes, posicion = [], 0
     lineas = _LineasYaml(texto)
     for comienzo, inicio, desde_nombre, hasta_nombre in _nombres_para(texto):
+        if comienzo < posicion:
+            continue
         nombre = texto[desde_nombre:hasta_nombre]
-        if comienzo < posicion or not (es_nombre_secreto(nombre) or (
-                nombre.startswith("D") and comienzo and texto[comienzo] == "-" and es_nombre_secreto(nombre[1:]))):
+        nombre_normalizado = _normalizar_nombre_secreto(nombre)
+        es_java = nombre.startswith("D") and texto[comienzo] == "-"
+        if not (_es_nombre_normalizado_secreto(nombre_normalizado)
+                or es_java and es_nombre_secreto(nombre[1:])):
             continue
         separador = texto[hasta_nombre:inicio].rstrip()
-        # Tras un nombre YAML, una lista ya redactada conserva su guion.
+        fin_cabecera = inicio
+        secuencia = None
         if separador.endswith(":"):
-            if (inicio < len(texto) and texto[inicio] in "-#&!*\r\n"
-                    and (secuencia := _secuencia_yaml(texto, lineas, comienzo, desde_nombre, hasta_nombre, inicio))):
-                # La pasada de secuencias ya trató los valores de sus elementos.
-                if secuencia[2] is not None:
-                    partes.append(texto[posicion:secuencia[2]])
-                    posicion = secuencia[2]
-                continue
-            if (guion := _YAML_SAME_LINE_ITEM.match(texto, inicio)) and not _YAML_BREAK.search(texto, hasta_nombre, inicio):
-                inicio = guion.end()
+            if inicio < len(texto) and texto[inicio] in "-#&!*\r\n":
+                secuencia = _secuencia_yaml(texto, lineas, comienzo, desde_nombre, hasta_nombre, inicio)
+            if not secuencia and (guion := _YAML_SAME_LINE_ITEM.match(texto, inicio)) and not _YAML_BREAK.search(
+                    texto, hasta_nombre, inicio):
+                inicio = fin_cabecera = guion.end()
             if (espacio := _ESCAPED_SPACE.match(texto, inicio)) and texto.startswith(("[", "{"), espacio.end()):
                 inicio = espacio.end()
+        # Canonicaliza el espacio del encabezado sensible para lectores con sintaxis ASCII.
+        cabecera = texto[hasta_nombre:fin_cabecera]
+        cabecera_envio = _ESPACIO_DE_ENVIO_RE.sub(" ", cabecera)
+        if cabecera_envio != cabecera:
+            partes.extend((texto[posicion:hasta_nombre], cabecera_envio))
+            posicion = fin_cabecera
+        if secuencia:
+            # La pasada de secuencias ya trató los valores de sus elementos.
+            if secuencia[2] is not None:
+                partes.append(texto[posicion:secuencia[2]])
+                posicion = max(posicion, secuencia[2])
+            continue
         if separador.endswith('":') and _es_null_json(texto, desde_nombre, inicio, marcador):
             continue
         if separador.endswith("=>") and (fina := _COMILLA_VALOR_RE.match(texto, inicio)):
@@ -1526,7 +1579,6 @@ def _asignaciones_para(texto, marcador):
         if _PREFIJO_SEGURO_RE.match(texto, inicio) or (
                 texto.startswith(marcador, inicio) and _TRAS_MARCADOR_RE.match(texto, inicio + len(marcador))):
             continue
-        nombre_normalizado = _normalizar_nombre_secreto(nombre)
         es_pass = nombre_normalizado.lower().endswith("_pass")
         if es_pass and _PASS_BOOLEAN_RE.match(texto, inicio):
             continue
@@ -1825,11 +1877,6 @@ def _pasada_para(texto, marcador, anidamiento):
     return json.dumps(marcador)
 
 
-# Etiqueta literal de baja entropía que conserva la API de texto independiente.
-# Las estructuras de envío siempre aplican la regla estricta del prefijo.
-_ETIQUETA_HF_LEGADA_RE = re.compile(r"hf_([a-z])\1{33}")
-
-
 def redactar_para(texto, marcador):
     """Redacta `texto` para enviarlo a un servidor externo que acepta `marcador` como valor seguro.
 
@@ -1843,8 +1890,6 @@ def redactar_para(texto, marcador):
     o reescaneo: nunca devuelve texto parcial."""
     _validar_marcador(marcador)
     texto = str(texto)
-    if _ETIQUETA_HF_LEGADA_RE.fullmatch(texto):
-        return texto
     _validar_reescaneo(texto)
     limpio = _texto_para(texto, marcador, 0)
     if limpio != texto:
@@ -1951,14 +1996,16 @@ class _Recorrido:
         """Dentro de un texto JSON, el marcador seguido de un carácter que `json.dumps` escapa (comilla,
         barra invertida o control) queda en el texto crudo pegado a una barra (`[REDACTADO]` + `\\"`): el
         servidor no lo da por seguro (privacy.py:39) y vuelve a ver un valor. Un espacio entre ambos lo
-        deja seguro en las dos vistas. Un valor entrecomillado entero (`"[REDACTADO]"`, el de un JSON
-        anidado) no se toca: en crudo es `\\"[REDACTADO]\\"` y el servidor lo lee como valor entre comillas."""
+        deja seguro en las dos vistas. Si el texto es JSON completo, cada capa se comprueba
+        después de decodificarla y sus marcadores deben conservarse exactos."""
         if self.marcador not in texto:
             return texto
         if self._escapado is None:
             m = re.escape(self.marcador)
             self._escapado = re.compile(r'(?<!")' + m + r'(?=["\\\x00-\x1f])|(?<=")' + m + r'(?=[\\\x00-\x1f])')
-        return self._escapado.sub(self.marcador + " ", texto)
+        if self._escapado.search(texto) and _decodificar_json(texto) is None:
+            return self._escapado.sub(self.marcador + " ", texto)
+        return texto
 
 
 def _ocultar_miembro(clave, hijo, marcador):

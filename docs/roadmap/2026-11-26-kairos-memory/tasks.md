@@ -696,13 +696,13 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 ## Fase 6 — Publicación documental
 
-**Estado**: en-progreso · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
+**Estado**: en-revision · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
 
 ### T-27 — Mantenimiento: oráculo de privacidad al día con el T-42 cerrado de Kairos
 
 - **Descripción**: la revisión de la Fase 3 (intento 1, m4) vio que Kairos cambió con T-42 fix2 (6506afd, ed603c6, d549dac) y después con fix3 su presupuesto de reescaneo: ahora es por cadena y cuenta las claves. Con el oráculo de 83a2374, el cliente acepta un JSON que el servidor nuevo rechaza con «Serialized privacy input exceeds its scan budget». Esta tarea, que va antes de la primera publicación (Fase 6) y se hace cuando Kairos cierre T-42, vendoriza el `privacy.py` de esa versión (commit y los dos sha256 en la ficha), adapta `_validar_reescaneo` al presupuesto nuevo y añade a `errores.json` la regla del mensaje nuevo. También contrasta el caso de un JSON demasiado profundo para `json.loads` (`RecursionError`).
 - **Changelog**: La redacción local vuelve a coincidir con el comprobador de privacidad vigente de Kairos y el plugin reconoce su nuevo mensaje de rechazo.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: backend
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,18h (medición parcial de la sesión que abrió la ventana)
 - **Dependencias**: T-26 (completada); T-42 de Kairos cerrado (lo confirma la sesión kairos por el tablero)
@@ -753,6 +753,8 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 RED: `test_redact_para.py, test_kairos_salud.py y test_kairos_config.py (selección T-27)` falló con 69 failed, 28 passed, 754 deselected in 10.97s (exit 1). Todos por AssertionError: límites de token, flags, terminadores, curl, YAML, sufijos #N y miembros duplicados con marcador, fuzz de claves, ancho completo, %3D, entropía sin nombre, presupuesto por cadena y claves, RecursionError y fullmatch del mensaje. Ya pasan procedencia/v2, YAML de entropía, ancla y etiqueta, llaves y corchetes de cierre, booleano, opciones proxy, duplicado público y último valor, los 9 casos de claves en structured, presupuesto previo y 4 casos de rutas/ACL. Serie: 1 failed, 1 passed, 742 deselected in 35.57s (exit 1). AssertionError de CR: 128 KiB en 3,50 s y 1 MiB en 30,57 s frente a 5 s. Ya pasa el coste lineal del reescaneo. Deriva OK. usage-meter iniciado en Codex y ventana abierta para GREEN · 2026-12-11.
 
+RED: fix1, test_redact_para.py -k t27_fix1 → 19 failed, 4 passed, 743 deselected (32,90 s; exit 1), todos por aserción. H1–H5 reproducen las fugas y el marcador alterado. H6: 13,84 s CPU/MiB (tope 5 s). H7: la repetición aislada dio 9,64/10,09 s CPU/MiB (tope 6 s) y confirmó LF añadido en dos escalares sin terminador · 2026-12-11.
+
 **Evidencia GREEN (2026-12-11)**
 
 - Verificación declarada en Windows con los tests del RED intactos. Pytest con -n 2 y la selección not serie devolvió **1630 passed in 192.26s**. La selección serie sin xdist devolvió **36 passed, 1630 deselected in 132.36s**. El lote adicional de configuración devolvió **41 passed, 1 skipped** por permisos POSIX.
@@ -763,6 +765,13 @@ RED: `test_redact_para.py, test_kairos_salud.py y test_kairos_config.py (selecci
 - La API de texto independiente conserva por compatibilidad una etiqueta aislada hf_ con 34 repeticiones de una misma minúscula, que sí detecta el oráculo. La vía de envío redacta esa etiqueta como clave y como valor.
 - Interop regenerado y comprobado, **84 ficheros al día**. Lint del plugin, **0 errores y 16 avisos previos**. Control de alcance con base 1436aaa, **0 fuera de alcance**. Ledger lint, **0 incoherencias y 2 avisos previos**.
 - usage-meter (Codex) cerró la ventana con **0,18 h IA de cobertura parcial y 39 min de reloj**. El relevo entre sesiones atribuyó uso solo a la sesión que abrió la ventana.
+
+**Evidencia fix1** (2026-12-11)
+
+- Verificación declarada en Windows con 1650 pruebas aprobadas en paralelo (239,51 s) y 38 en serie (122,86 s). Configuración con 41 aprobadas y 1 omitida por permisos POSIX. Deriva OK contra la extracción de 2a74c23.
+- Fuzz con 61.080 muestras (semillas 1 y 7, Unicode, CR/LF/CRLF y triple JSON), 97.706 salidas sin detecciones ni cambios en la segunda pasada y 785 rechazos cerrados. Sonda p7 con 6.000 mutaciones del contrato, sin fugas. El contrato v2 dio 618 salidas limpias y 1 rechazo esperado. La regla de sangría Unicode de fix1 redacta también el valor del caso de salto de página U+000C.
+- A 1 MiB, 0,59 s CPU para la racha de escapes, 5,03 s para las secuencias y 5,11 s para los bloques, con topes de 5/6/6 s. Base 53d7bf6 en tamaños equivalentes, 22,23/2,50/5,88 s. Los casos sin LF final conservan ese cierre.
+- usage-meter en Codex registró 0,69 h IA calibradas y 24 min de reloj, con cobertura completa de la sesión.
 
 ### T-14 — Construcción del documento: identidad, generación, evidencia del curator y topes
 
