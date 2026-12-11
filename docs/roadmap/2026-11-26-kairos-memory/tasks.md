@@ -44,8 +44,8 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 6 — Publicación documental | 4 | 4 | 100.0% | 0 / 27,6h | 0 / 12,72h | 0 / 3,03h | 0 / 8,69M |
 | Fase 7 — Envío episódico (journal e hitos) | 4 | 4 | 100.0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 8 — Extensibilidad, ciclo, documentación e interop | 5 | 5 | 100.0% | 0 / 15,0h | 0 / 5,4h | 0 / 1,35h | 0 / 3,88M |
-| Fase 9 — Integración real | 0 | 4 | 0% | 0 / 12,6h | 0 / 3,4h | 0 / 0,85h | 0 / 2,50M |
-| **TOTAL** | **27** | **28** | **96.4%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
+| Fase 9 — Integración real | 1 | 4 | 25.0% | 0 / 12,6h | 0 / 3,4h | 0 / 0,85h | 0 / 2,50M |
+| **TOTAL** | **28** | **31** | **90.3%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -1387,7 +1387,7 @@ RED: `test_kairos_episodios.py -k fecha_episodica` → `9 failed, 9 passed` (exi
 
 ## Fase 9 — Integración real
 
-**Estado**: en-revision · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
 
 ### T-24 — Guion de CA-20, arnés completo y evidencia contra el servidor real
 
@@ -1456,7 +1456,7 @@ RED: `tests/test_kairos_it_harness.py -k debug_episodico` falló con 3 failed, 3
 
 - **Descripción**: `ledger-write.py record` deja cada gap con su estado del momento (`pendiente: fix1`) y no admite reescribir un registro con veredicto («abre el intento siguiente»). Pero `ledger-lint.filas_pendientes_de_tarea` une las filas de TODOS los intentos, así que un gap ya corregido y verificado por un intento posterior con veredicto `limpio` sigue contando como pendiente: bloquea `ledger-archive.py --fases-cerradas` (el ledger de esta iniciativa está a 256 KB del tope de 262), el evento `aprobado` de `jira-flow` y los gaps del brief de `task-brief.py`. Regla: una fila pendiente de un intento N de la tarea X deja de contar si hay una sección posterior (intento > N) que menciona X con veredicto del plugin `limpio`; un pendiente sin ese cierre posterior, o con un intento posterior en `gaps`, sigue contando.
 - **Changelog**: Un gap corregido y verificado por una revisión posterior limpia ya no bloquea el archivado ni la aprobación de la tarea.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,18h
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -1526,7 +1526,8 @@ RED: `node --test --test-name-pattern="T-31:" tests/installer.test.mjs` con Node
 
 - **Descripción**: la sesión kairos corregirá en servidor y cliente, con casos nuevos en `redaction-cases.json`, dos huecos de su oráculo que vio la revisión de T-27: `-D<nombre>=valor` sin punto en cualquier posición y el argv de `curl` en forma JSON (`["sudo","-E","curl","-u","a:S"]`). Cuando pase el commit de cierre, se vuelve a vendorizar el oráculo desde ese commit y se comprueba que la redacción local sigue siendo superconjunto.
 - **Changelog**: La redacción local sigue al día con el comprobador de privacidad de Kairos tras su fase 10.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 1,2h · real —
 - **Tiempo IA (ejec.)**: est. 0,4h · real 0,12h (ventana GREEN de `usage-meter`)
 - **Supervisión**: est. 0,1h (≈25 % IA) · real —
@@ -1623,3 +1624,36 @@ Selección (`review-lens-select`, `944b28a..8d3d60f`): C marcada · D no marcada
 Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 0 Minor. Por tarea: T-24 limpia.
 <!-- fin del registro de revisión -->
 
+
+## Revisión de dos lentes — intento 1: T-29 - oraculo de a24d937 como superconjunto; sin hallazgos (T-29)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-29"],"hallazgos":[],"id":"R1:T-29","intento":1,"lentes":{"A":"sin-hallazgos","B":"sin-hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-29":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"redaccion de secretos antes de enviar a un servidor externo"},"D":{"marcada":false,"motivo":"coste medido por la lente C: lineal"},"rango":"e81d111..961cd25"},"version":1}
+```
+
+Selección (`review-lens-select`, `e81d111..961cd25`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 0 Minor. Por tarea: T-29 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 1: T-30 y T-31 - 1 Important y 3 Minor de T-30; T-31 sin defectos (T-30, T-31)
+
+**Veredicto del plugin**: gaps (T-30)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-30","T-31"],"hallazgos":[{"correccion":"fix1: solo supera un registro limpio posterior cuyo alcance incluye todas las tareas de la fila","estado":"pendiente","evidencia":"agent-kits/shared/ledger-lint.py:649,658 (sonda rev/t30-31/probe_t30.py P1)","gap":"un limpio de intento mayor de OTRA fase anula el Critical cruzado que otra fase encontro en un intento menor; es el caso historico de la union","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-30"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/ledger-lint.py:658 (sondas P2 y P3)","gap":"en secciones manuales la linea Veredicto del plugin limpio anula pendientes de todas las tareas mencionadas aunque no declara alcance","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-30"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/ledger-view.py:209-212 (sonda probe_view.py)","gap":"ledger-view reimplementa la union de pendientes sin la regla comun y muestra abiertos gaps superados","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-30"]},{"correccion":"fix1","estado":"pendiente","evidencia":"docs/roadmap/2026-11-26-kairos-memory/tasks.md Evidencia de T-30 (sonda probe_dry.py)","gap":"la Evidencia dice que solo cambiaron F6 y F8 y 31 evidencias; T-24 paso de indeterminada a con-hallazgos y se archivaron 30","grado":"Minor","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-30"]}],"id":"R1:T-30,T-31","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-30":"con-hallazgos","T-31":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"sin cambios de seguridad"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"ad8e41c..4c26c6f"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | un limpio de intento mayor de OTRA fase anula el Critical cruzado que otra fase encontro en un intento menor; es el caso historico de la union (B) | T-30 | pendiente: fix1: solo supera un registro limpio posterior cuyo alcance incluye todas las tareas de la fila | agent-kits/shared/ledger-lint.py:649,658 (sonda rev/t30-31/probe_t30.py P1) |
+| 2 | Minor | en secciones manuales la linea Veredicto del plugin limpio anula pendientes de todas las tareas mencionadas aunque no declara alcance (B) | T-30 | pendiente: fix1 | agent-kits/shared/ledger-lint.py:658 (sondas P2 y P3) |
+| 3 | Minor | ledger-view reimplementa la union de pendientes sin la regla comun y muestra abiertos gaps superados (A) | T-30 | pendiente: fix1 | agent-kits/shared/ledger-view.py:209-212 (sonda probe_view.py) |
+| 4 | Minor | la Evidencia dice que solo cambiaron F6 y F8 y 31 evidencias; T-24 paso de indeterminada a con-hallazgos y se archivaron 30 (A) | T-30 | pendiente: fix1 | docs/roadmap/2026-11-26-kairos-memory/tasks.md Evidencia de T-30 (sonda probe_dry.py) |
+
+Selección (`review-lens-select`, `ad8e41c..4c26c6f`): C no marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 1 Important, 3 Minor. Por tarea: T-30 con hallazgos, T-31 limpia.
+<!-- fin del registro de revisión -->
