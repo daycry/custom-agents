@@ -1579,13 +1579,13 @@ RED: `test_kairos_episodios.py -k fecha_episodica` → `9 failed, 9 passed` (exi
 
 ## Fase 9 — Integración real
 
-**Estado**: en-revision · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
 
 ### T-24 — Guion de CA-20, arnés completo y evidencia contra el servidor real
 
 - **Descripción**: `kairos-it.py --fase todo` encadena lectura, publicación idempotente, conciliación, revocación y `remember`; se prepara el guion de «Criterios de aceptación para el equipo consumidor» (repo knowledge-graphs, `docs/integration.md`) y se recoge la evidencia que ejecutan la sesión kairos o el usuario contra su pila, con versiones, IDs de prueba y resultados, sin claves. Lo no verificable en real (hito B aún sin publicar) se marca «solo servidor falso».
 - **Changelog**: Integración con Kairos verificada contra un servidor real de pruebas.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6,6h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -1764,4 +1764,23 @@ Lentes: A sin hallazgos · B con hallazgos · C no aplica · D no aplica. Result
 
 Selección (`review-lens-select`, `7f371a1..b11f331`): C no marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-25 limpia, T-21 limpia, T-22 limpia, T-28 limpia, T-23 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 1: Fase 9 (T-24) - 1 Important de tests de la opcion de endpoint exacto y 2 Minor (T-24)
+
+**Veredicto del plugin**: gaps (T-24)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-24"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:298, 1784-1788; agent-kits/shared/mcp-client.py:388","gap":"la opcion base_url_is_endpoint no tiene test propio: ni la validacion ni la rama de escritura con endpoint exacto; quitar cualquiera de las dos deja la suite en verde","grado":"Important","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-24"]},{"correccion":"fix1","estado":"pendiente","evidencia":"skills/knowledge-services/references/kairos.md:10,48; kairos.py:246","gap":"la guia de configuracion no documenta base_url_is_endpoint y la ayuda de base_url la contradice","grado":"Minor","id":"H2","origen":["A"],"reclasificado_desde":null,"tareas":["T-24"]},{"correccion":"fix1","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:361 frente a 1784-1788","gap":"anterior al diff: sin la opcion, base_url terminada en /mcp/ lee en /mcp/mcp/ y escribe en /mcp/ porque solo el cliente de escritura quita el sufijo","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-24"]}],"id":"R1:T-24","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-24":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"forzada por el orquestador: guardarrail de host del cliente MCP"},"D":{"marcada":false,"motivo":"review-lens-select sin motivos de rendimiento"},"rango":"a419e2c..ddee015"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | la opcion base_url_is_endpoint no tiene test propio: ni la validacion ni la rama de escritura con endpoint exacto; quitar cualquiera de las dos deja la suite en verde (A) | T-24 | pendiente: fix1 | skills/knowledge-services/backends/kairos.py:298, 1784-1788; agent-kits/shared/mcp-client.py:388 |
+| 2 | Minor | la guia de configuracion no documenta base_url_is_endpoint y la ayuda de base_url la contradice (A) | T-24 | pendiente: fix1 | skills/knowledge-services/references/kairos.md:10,48; kairos.py:246 |
+| 3 | Minor | anterior al diff: sin la opcion, base_url terminada en /mcp/ lee en /mcp/mcp/ y escribe en /mcp/ porque solo el cliente de escritura quita el sufijo (B) | T-24 | pendiente: fix1 | skills/knowledge-services/backends/kairos.py:361 frente a 1784-1788 |
+
+Selección (`review-lens-select`, `a419e2c..ddee015`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-24 con hallazgos.
 <!-- fin del registro de revisión -->
