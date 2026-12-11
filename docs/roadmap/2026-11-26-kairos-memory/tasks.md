@@ -696,13 +696,13 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 ## Fase 6 — Publicación documental
 
-**Estado**: en-revision · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
+**Estado**: en-progreso · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
 
 ### T-27 — Mantenimiento: oráculo de privacidad al día con el T-42 cerrado de Kairos
 
 - **Descripción**: la revisión de la Fase 3 (intento 1, m4) vio que Kairos cambió con T-42 fix2 (6506afd, ed603c6, d549dac) y después con fix3 su presupuesto de reescaneo: ahora es por cadena y cuenta las claves. Con el oráculo de 83a2374, el cliente acepta un JSON que el servidor nuevo rechaza con «Serialized privacy input exceeds its scan budget». Esta tarea, que va antes de la primera publicación (Fase 6) y se hace cuando Kairos cierre T-42, vendoriza el `privacy.py` de esa versión (commit y los dos sha256 en la ficha), adapta `_validar_reescaneo` al presupuesto nuevo y añade a `errores.json` la regla del mensaje nuevo. También contrasta el caso de un JSON demasiado profundo para `json.loads` (`RecursionError`).
 - **Changelog**: La redacción local vuelve a coincidir con el comprobador de privacidad vigente de Kairos y el plugin reconoce su nuevo mensaje de rechazo.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: backend
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,18h (medición parcial de la sesión que abrió la ventana)
 - **Dependencias**: T-26 (completada); T-42 de Kairos cerrado (lo confirma la sesión kairos por el tablero)
@@ -1852,4 +1852,23 @@ Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `53d7bf6..b0da73b`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 4 Important, 3 Minor. Por tarea: T-27 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-27 - fix1 verificado 6 de 7; clase del contexto escapado abierta y 2 Minor (T-27)
+
+**Veredicto del plugin**: gaps (T-27)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-27"],"hallazgos":[{"correccion":"fix2: una sola regla de fin de valor en contexto escapado","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:2006-2007 (sondas rev/t27-2 p4_fn, p5_h4clase y p7_env2)","gap":"clase del hallazgo 4 abierta: con comillas escapadas en un contenido que no es JSON completo el marcador sale con un espacio pegado y el servidor respondera 422 (CWE-184)","grado":"Important","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix2","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:490-493 (sondas p11_red, p12_flag y p10_dif)","gap":"regresion del fix1: --opcion con espacio ASCII y luego espacio Unicode hasta fin de linea ya no se redacta; con comilla falla con comilla_sin_cerrar","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"fix2","estado":"pendiente","evidencia":"agent-kits/shared/test_redact_para.py tests h6 y h7","gap":"los topes de CPU de los tests de coste (5 y 6 s) quedan a menos de un segundo de lo medido en Windows y pueden fallar de forma intermitente en CI","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]}],"id":"R2:T-27","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-27":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"redaccion de secretos antes de enviar a un servidor externo"},"D":{"marcada":false,"motivo":"el coste lo miden las lentes B y C"},"rango":"c6d6c10..52a39d7"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | clase del hallazgo 4 abierta: con comillas escapadas en un contenido que no es JSON completo el marcador sale con un espacio pegado y el servidor respondera 422 (CWE-184) (C) | T-27 | pendiente: fix2: una sola regla de fin de valor en contexto escapado | agent-kits/shared/redact.py:2006-2007 (sondas rev/t27-2 p4_fn, p5_h4clase y p7_env2) |
+| 2 | Minor | regresion del fix1: --opcion con espacio ASCII y luego espacio Unicode hasta fin de linea ya no se redacta; con comilla falla con comilla_sin_cerrar (B) | T-27 | pendiente: fix2 | agent-kits/shared/redact.py:490-493 (sondas p11_red, p12_flag y p10_dif) |
+| 3 | Minor | los topes de CPU de los tests de coste (5 y 6 s) quedan a menos de un segundo de lo medido en Windows y pueden fallar de forma intermitente en CI (B) | T-27 | pendiente: fix2 | agent-kits/shared/test_redact_para.py tests h6 y h7 |
+
+Selección (`review-lens-select`, `c6d6c10..52a39d7`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-27 con hallazgos.
 <!-- fin del registro de revisión -->
