@@ -1275,7 +1275,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 
 ## Fase 8 — Extensibilidad, ciclo, documentación e interop
 
-**Estado**: en-revision · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
+**Estado**: en-progreso · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
 
 ### T-25 — Prueba de extensibilidad: segundo adaptador sin MCP por todo el ciclo
 
@@ -1428,7 +1428,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_una_politica
 
 - **Descripción**: el ledger de esta iniciativa está a 257 KB con el tope de lectura en 256 KiB y `--fases-cerradas` solo gana un 2 %: lo que pesa son los bloques `**Evidencia …**` (con o sin calificador: `fix1`, `pasada RED`, fecha) de tareas `completado` en fases cerradas, que el archivador no mueve. Con `--fases-cerradas`, esos bloques pasan a `execution-history.md` con los bytes intactos y su SHA-256, y en el ledger queda un puntero por tarea, como ya hace con Verificación y Notas.
 - **Changelog**: El archivador del ledger también mueve al histórico la evidencia de las tareas cerradas, para que los ledgers largos no superen el tope de lectura.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,05h (medido)
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -1698,4 +1698,22 @@ Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `195d048..f974183`): C no marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-25 limpia, T-21 limpia, T-22 limpia, T-28 con hallazgos, T-23 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: Fase 8 (T-25, T-21, T-22, T-28, T-23) - fix2 verificado; 2 Important nuevos de T-28 en la frontera; bucle agotado (T-25, T-21, T-22, T-28, T-23)
+
+**Veredicto del plugin**: gaps (T-28)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-25","T-21","T-22","T-28","T-23"],"hallazgos":[{"correccion":"decision del usuario al agotar el bucle","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:410-411, 426, 483-484 (sonda rev/f8-3/probe3.py)","gap":"cabecera de evidencia con texto y la lista justo debajo sin linea en blanco: solo se archiva la cabecera y la lista queda huerfana; verificar lo acepta","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"decision del usuario al agotar el bucle","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:109, 410-411 (sonda rev/f8-3/probe3.py)","gap":"evidencia de una linea con texto, linea en blanco y prosa o lista ajena: el bloque se lleva lo ajeno al historico (sin perdida de bytes); reabre el hallazgo 2 del intento 1","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]}],"id":"R3:T-25,T-21,T-22,T-28,T-23","intento":3,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-21":"limpia","T-22":"limpia","T-23":"limpia","T-25":"limpia","T-28":"con-hallazgos"},"seleccion":{"C":{"marcada":false,"motivo":"el fix2 no toca CI, secretos ni redaccion"},"D":{"marcada":false,"motivo":"sin coste cuadratico medido: 0,21 s en 217 KB y 1,94 s en 493 KB"},"rango":"fce2a11..05c1ba2"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | cabecera de evidencia con texto y la lista justo debajo sin linea en blanco: solo se archiva la cabecera y la lista queda huerfana; verificar lo acepta (B) | T-28 | pendiente: decision del usuario al agotar el bucle | agent-kits/shared/ledger-archive.py:410-411, 426, 483-484 (sonda rev/f8-3/probe3.py) |
+| 2 | Important | evidencia de una linea con texto, linea en blanco y prosa o lista ajena: el bloque se lleva lo ajeno al historico (sin perdida de bytes); reabre el hallazgo 2 del intento 1 (B) | T-28 | pendiente: decision del usuario al agotar el bucle | agent-kits/shared/ledger-archive.py:109, 410-411 (sonda rev/f8-3/probe3.py) |
+
+Selección (`review-lens-select`, `fce2a11..05c1ba2`): C no marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 2 Important, 0 Minor. Por tarea: T-25 limpia, T-21 limpia, T-22 limpia, T-28 con hallazgos, T-23 limpia.
 <!-- fin del registro de revisión -->
