@@ -1489,7 +1489,7 @@ RED: `test_ledger_lint.py y test_ledger_archive.py (casos de superación)` fall�
 
 - **Descripción**: el barrido de T-23 reprodujo en Windows un `EEXIST` del instalador con `openSync(…, "wx")` cuando el HOME o un dotfile se alcanzan por una junction (OneDrive y carpetas redirigidas lo hacen a menudo): el temporal de la escritura atómica se crea por la ruta con la junction y Windows lo resuelve contra la ruta física, donde ya existe. La corrección probada en una copia aislada (3/3) crea el temporal junto al destino REAL (ruta física resuelta) y renombra allí. Sin esto, `npx … install` falla en equipos con el perfil en OneDrive.
 - **Changelog**: El instalador funciona en Windows cuando la carpeta de usuario o un fichero de configuración pasan por una junction (OneDrive, carpetas redirigidas).
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real —
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -1508,11 +1508,13 @@ RED: `test_ledger_lint.py y test_ledger_archive.py (casos de superación)` fall�
 - [ ] No cambia nada en rutas sin junctions ni enlaces (las suites existentes siguen verdes sin tocarlas).
 
 **Subtareas**
-- [ ] RED con junction real en Windows y enlace simbólico en POSIX
+- [x] RED con junction real en Windows y enlace simbólico en POSIX
 - [ ] GREEN en el instalador
 - [ ] Suites Node del instalador en Windows y Linux
 
 **Notas**: la abrió el orquestador el 2026-12-11 para dar destino a la deuda de T-23 (Windows, `EEXIST` del instalador con junctions).
+
+RED: `node --test --test-name-pattern="T-31:" tests/installer.test.mjs` con Node 22 → 2 fallos por `ERR_ASSERTION`, 1 aprobado y 0 omitidos en cada SO (exit 1). Windows, junctions reales: `EEXIST` al abrir el temporal del recibo de caché en `install` y antes del `rename` en la prueba de fallo inyectado. Linux (`node:22-bookworm-slim`), enlaces simbólicos reales: el temporal usa el alias y la reinstalación rechaza el recibo (`unverified installation manifest`). Una sonda de `manifestContext` confirmó que el recibo se firma con el alias cuando aún no existe y se verifica con la ruta física al releerlo. El control sin enlaces pasa en ambos SO. `usage-meter` midió solo la ventana de verificación RED (0,01 h IA, 3 min de reloj) · 2026-12-11.
 
 ### T-29 — Mantenimiento: oráculo de redacción tras la fase 10 de Kairos
 
