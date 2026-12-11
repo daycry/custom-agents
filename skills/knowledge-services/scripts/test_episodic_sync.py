@@ -574,3 +574,35 @@ def test_un_adaptador_sin_capturar_informa_sin_fallar(tmp_path, proyecto, ejecut
     adaptadores = adaptador_local(tmp_path, False)
     code, salida = ejecutar("--backends-dir", str(adaptadores))
     assert code == 0 and "no captura" in salida.lower(), salida
+
+
+@pytest.mark.parametrize("campo_ausente", ["permitida", "detalle", "conciliar"])
+def test_una_politica_de_captura_incompleta_avisa_y_deja_los_episodios_en_local(
+    tmp_path, cli, capsys, campo_ausente,
+):
+    sesion = journal(tmp_path)
+    antes = sesion.read_bytes()
+    taxonomia(tmp_path, {"journal": True}, tipo="memoria-local")
+    adaptadores = adaptador_local(tmp_path, True)
+    politica = {"permitida": False, "detalle": "Captura desactivada", "conciliar": False}
+    del politica[campo_ausente]
+    with (adaptadores / "memoria_local.py").open("a", encoding="utf-8") as adaptador:
+        adaptador.write(f"""
+
+def politica_captura(cfg):
+    return {politica!r}
+
+def drenar_episodios(cfg, *, solo_conciliar=False):
+    Path(cfg["_root"], "drenado").touch()
+    return {{}}
+""")
+
+    code = cli.main(["--backend", DESTINO, "--root", str(tmp_path), "--backends-dir", str(adaptadores)])
+    _, aviso = capsys.readouterr()
+
+    assert code == 0, aviso
+    assert "KeyError" not in aviso and "Traceback" not in aviso, aviso
+    assert re.search(rf"{campo_ausente}|pol[ií]tica.*(?:incomplet|inv[aá]lid)", aviso, re.IGNORECASE), aviso
+    assert not (tmp_path / "capturados.json").exists()
+    assert not (tmp_path / "drenado").exists()
+    assert sesion.read_bytes() == antes

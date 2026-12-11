@@ -1407,6 +1407,10 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 - Contexto → 148 líneas, description de 540 caracteres, 11.328 caracteres de fuente. Alcance frente a `HEAD` → 0 ficheros fuera de alcance. Base histórica `1436aaa` → 36 ficheros y 5 criterios previos.
 - `usage-meter` en Codex → medición parcial por proyecto de 0,32 h y 5,62 € estimados. Tiempo de la tarea sin atribución fiable.
 
+**Evidencia (RED fix1 · 2026-12-11)**
+
+RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_una_politica_de_captura_incompleta_avisa_y_deja_los_episodios_en_local` falló con 3 AssertionError (H6). Sin `permitida` o `detalle` devolvió exit 1 con KeyError en vez de exit 0 con aviso. Sin `conciliar` devolvió exit 0 pero no avisó de que la política estaba incompleta. Ejecución conjunta con T-28 → `13 failed, 77 passed in 54.49s` (exit 1).
+
 ### T-28 — `ledger-archive.py` archiva la evidencia de las tareas completadas de fases cerradas
 
 - **Descripción**: el ledger de esta iniciativa está a 257 KB con el tope de lectura en 256 KiB y `--fases-cerradas` solo gana un 2 %: lo que pesa son los bloques `**Evidencia …**` (con o sin calificador: `fix1`, `pasada RED`, fecha) de tareas `completado` en fases cerradas, que el archivador no mueve. Con `--fases-cerradas`, esos bloques pasan a `execution-history.md` con los bytes intactos y su SHA-256, y en el ledger queda un puntero por tarea, como ya hace con Verificación y Notas.
@@ -1451,6 +1455,10 @@ RED: `agent-kits/shared/test_ledger_archive.py` falló en 9 casos por aserción 
 - `ledger-lint.py` → exit 0, 0 incoherencias y 2 avisos previos. `scope-check.py --base 1436aaa` → exit 1 antes y después, con los mismos 36 ficheros fuera de alcance y 5 criterios alterados. Con `--base HEAD` → exit 0 y 0 ficheros fuera de alcance.
 - `python scripts/lint_plugin.py` → 0 errores y 16 avisos previos. Conservación de párrafos y carga bajo demanda → 43 tests verdes. Puertas de presupuesto de contexto y estimación de tokens → 15 tests verdes. La fila del README compartido se amplió para describir el nuevo comportamiento de `--fases-cerradas`.
 - `usage-meter` en Codex → 0,05 h IA y 6 min de reloj, con cobertura completa y atribución por sesión para la ventana medida (`win-eb272ceda08743509bbee56d1f0f435b`).
+
+**Evidencia (RED fix1 · 2026-12-11)**
+
+RED: `agent-kits/shared/test_ledger_archive.py` falló con 10 AssertionError (H1–H3). La valla sin cerrar modificó ambos ficheros, se archivaron los seis límites protegidos y la evidencia ajena de H3 y H4, y el verificador aceptó un plan que perdía una subtarea. `python -m pytest -q --tb=short agent-kits/shared/test_ledger_archive.py skills/knowledge-services/scripts/test_episodic_sync.py` → `13 failed, 77 passed in 54.49s` (exit 1). `usage-meter` en Codex midió 0,06 h IA y 2 min de reloj para T-22 y T-28.
 
 **Notas**: la abrió el orquestador el 2026-12-11 al ver que el ledger, a 300 bytes del tope de lectura, bloquearía las revisiones que faltan (Fase 8, Fase 6 tras T-27 y Fase 9).
 

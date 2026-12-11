@@ -1071,3 +1071,65 @@ def test_archivar_evidencia_con_una_lectura_incompleta_no_escribe(tmp_path, ileg
     code, out, err = run(carpeta, "--fases-cerradas", "--apply")
     assert [(ruta.read_bytes(), ruta.stat().st_mtime_ns) for ruta in rutas] == antes
     assert code == 2, (out, err)
+
+
+def test_una_valla_sin_cerrar_conserva_toda_la_evidencia_de_la_tarea_y_avisa(tmp_path):
+    completa = _bloque_evidencia("**Evidencia**", "salida anterior válida")
+    incompleta = "**Evidencia posterior**\n\n```text\nsalida truncada\n\n"
+    carpeta = _carpeta_con_evidencia(tmp_path, completa + "\n" + incompleta)
+    tasks = carpeta / "tasks.md"
+    historico = carpeta / "execution-history.md"
+    historico.write_bytes(b"# Historial previo\n")
+    antes = tasks.read_bytes(), historico.read_bytes()
+
+    _, stdout, stderr = run(carpeta, "--fases-cerradas", "--apply")
+    assert (tasks.read_bytes(), historico.read_bytes()) == antes
+    assert re.search(r"valla|sin cerrar|fence", stdout + stderr, re.IGNORECASE), (stdout, stderr)
+
+
+@pytest.mark.parametrize("contenido", [
+    "**Subtareas** (fix1)\n- [ ] Ejecutar el paso pendiente.",
+    "- **Commits**: abc123",
+    "- **Deuda**: Revisar el ejemplo.",
+    "- **Responsable**: Equipo de pruebas.",
+    "- [ ] Revisar el resultado.",
+    "\nDecisión del equipo: conservar el procedimiento.\n\n- Aplicar el procedimiento acordado.",
+], ids=["subtareas-calificadas", "commits", "deuda", "otro-campo", "casilla", "prosa-separada"])
+def test_archivar_evidencia_deja_intacto_el_contenido_que_sigue(tmp_path, contenido):
+    evidencia = _bloque_evidencia("**Evidencia**", "salida confirmada")
+    protegido = contenido + "\n\n"
+    carpeta = _carpeta_con_evidencia(tmp_path, evidencia + protegido)
+
+    run_json(carpeta, "--fases-cerradas", "--apply")
+    ledger = (carpeta / "tasks.md").read_bytes()
+    historico = (carpeta / "execution-history.md").read_bytes()
+    cuerpo_protegido = contenido.lstrip("\n").encode("utf-8")
+    assert cuerpo_protegido in ledger and cuerpo_protegido not in historico
+    assert evidencia.encode("utf-8") in historico and evidencia.encode("utf-8") not in ledger
+
+
+@pytest.mark.parametrize("nivel", ["###", "####"], ids=["h3", "h4"])
+def test_archivar_evidencia_no_atribuye_otra_seccion_a_la_tarea_anterior(tmp_path, nivel):
+    propia = _bloque_evidencia("**Evidencia**", "salida de la tarea")
+    ajena = _bloque_evidencia("**Evidencia**", "salida de las notas de fase")
+    seccion = f"{nivel} Notas de la fase\n\n{ajena}"
+    carpeta = _carpeta_con_evidencia(tmp_path, propia + "\n" + seccion)
+
+    run_json(carpeta, "--fases-cerradas", "--apply")
+    ledger = (carpeta / "tasks.md").read_bytes()
+    historico = (carpeta / "execution-history.md").read_bytes()
+    assert seccion.encode("utf-8") in ledger and ajena.encode("utf-8") not in historico
+    assert propia.encode("utf-8") in historico and propia.encode("utf-8") not in ledger
+
+
+def test_verificar_rechaza_un_plan_que_pierde_contenido_ajeno_a_la_evidencia(tmp_path):
+    archivo = _mod_ruta("ledger_archive_verificacion", SCRIPT)
+    evidencia = _bloque_evidencia("**Evidencia**", "salida confirmada")
+    carpeta = _carpeta_con_evidencia(tmp_path, evidencia)
+    plan = archivo.planificar(carpeta, 400, FECHA, fases=True)
+    assert plan["evidencias"] and archivo.verificar(plan) is None
+
+    paso = "- [x] Conservar el paso.\n"
+    adulterado = dict(plan, final=plan["final"].replace(paso, "", 1),
+                      despues=plan["despues"].replace(paso.encode("utf-8"), b"", 1))
+    assert archivo.verificar(adulterado), "El plan perdió una subtarea del ledger"
