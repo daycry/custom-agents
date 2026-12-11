@@ -254,6 +254,30 @@ y marcos prohibidos. La capacidad no aísla frente a procesos del mismo usuario.
 Consumir una decisión de plan requiere el CLI común y el workflow autorizado.
 Publicar/reconstruir memoria conserva sus consumidores y pruebas.
 
+### Medir la consola operativa
+
+Desde la raíz del repositorio, ejecuta con Python 3.11 o posterior:
+
+```bash
+python skills/plugin-panel/scripts/console_measure.py --runs 3 --json
+```
+
+La herramienta arranca `control_center.py` en `127.0.0.1`, con un puerto libre
+automático y un fixture que se elimina al terminar. `--port` fija el puerto.
+`--workspace` acepta un directorio existente dentro del temporal del sistema y
+crea el fixture en una carpeta nueva. La pasada completa sale con código `0`.
+Si una vista falla o el cambio no aparece, sale con `1`. Si el puerto está
+ocupado o el directorio no es temporal, sale con `2`.
+
+Cada repetición comprueba que la respuesta muestra el cambio del ledger en
+Inicio y Plan, la transición registrada en Actividad y un nuevo resumen del
+journal en Memoria. Para Memoria intercala pasadas con el TTL habitual de 10 s
+y con TTL cero, con el mismo lector asíncrono. El JSON declara el sondeo de 2 s
+por separado y da mediana, p95 por rango más próximo y máximo del tiempo desde
+el cambio hasta la primera respuesta que lo contiene. El intervalo condiciona
+cuándo se observa el cambio. La herramienta extrapola a un minuto las peticiones
+y los bytes del cuerpo HTTP de un sondeo en reposo por repetición y por vista.
+
 ## Agentes en vivo (fase 3 del rediseño)
 
 Solo en servido y solo con `sesion.actividad: true` (ver [`observability.md`](observability.md),

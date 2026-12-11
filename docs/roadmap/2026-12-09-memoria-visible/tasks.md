@@ -64,34 +64,46 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 ### T-01 — Herramienta de medición `console_measure.py` (E3a)
 
 - **Descripción**: Script que levanta la consola en `127.0.0.1` sobre un workspace temporal, cambia ledger y journal de fixture y mide por vista (inicio, plan, actividad, memoria) mediana, p95 y máximo del retraso cambio-respuesta del servidor, más peticiones y bytes por minuto en reposo con un cliente que reproduce el sondeo de 2 s. Se niega (exit 2) con puerto ocupado o workspace no temporal.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 11,4h · real —
-- **Tiempo IA (ejec.)**: est. 3,6h · real —
+- **Tiempo IA (ejec.)**: est. 3,6h · real 0,11h (ventana GREEN medida con `usage-meter`)
 - **Supervisión**: est. 0,9h (≈25 % IA) · real —
 - **Previsión IA**: 2,36M in / 206k out tok · 20 €
 - **Dependencias**: ninguna
 - **Tipo**: test
-- **Archivos**: `skills/plugin-panel/scripts/console_measure.py`, `tests/test_console_measure.py`, `docs/PLUGIN-PANEL.md`
+- **Archivos**: `skills/plugin-panel/scripts/console_measure.py`, `tests/test_console_measure.py`, `docs/PLUGIN-PANEL.md`, `docs/en/PLUGIN-PANEL.md` (espejo EN), `docs/roadmap/2026-12-09-memoria-visible/spec.md`, `docs/roadmap/2026-12-09-memoria-visible/evaluation.md`, `docs/roadmap/2026-12-09-memoria-visible/improvement-plan.md`, `docs/roadmap/2026-12-09-consola-ux/spec.md`, `docs/roadmap/2026-12-09-consola-ux/evaluation.md` (cinco artefactos de planificación ya incorporados a la rama; declarados por el diff contra `master`, sin cambios en GREEN).
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q tests/test_console_measure.py` → verde: JSON con `fuente: medido`, exit 0 en pasada completa, exit 2 con workspace no temporal o puerto ocupado
   - `python skills/plugin-panel/scripts/console_measure.py --runs 3 --json` → JSON por vista con mediana, p95, máximo, intervalo de sondeo declarado aparte y peticiones/bytes por minuto
 
 **Criterios de aceptación**
-- [ ] El JSON trae, por vista, mediana, p95 y máximo del retraso cambio-respuesta y el intervalo de sondeo del cliente aparte (CA-09 de memoria-visible)
-- [ ] Mide Memoria con y sin la caché de 10 s para no atribuir a SSE lo que explica el TTL (P-01 reformulado)
-- [ ] Un test sustituye `socket` y afirma que no abre puertos fuera de `127.0.0.1` ni escribe fuera del temporal
+- [x] El JSON trae, por vista, mediana, p95 y máximo del retraso cambio-respuesta y el intervalo de sondeo del cliente aparte (CA-09 de memoria-visible)
+- [x] Mide Memoria con y sin la caché de 10 s para no atribuir a SSE lo que explica el TTL (P-01 reformulado)
+- [x] Un test sustituye `socket` y afirma que no abre puertos fuera de `127.0.0.1` ni escribe fuera del temporal
 
 **Subtareas**
-- [ ] Fixture temporal con ledger y journal cambiantes
-- [ ] Cliente simulado con sondeo de 2 s
-- [ ] Negativas: puerto ocupado, workspace no temporal (exit 2)
+- [x] Fixture temporal con ledger y journal cambiantes
+- [x] Cliente simulado con sondeo de 2 s
+- [x] Negativas: puerto ocupado, workspace no temporal (exit 2)
 
 **Notas**: Origen: `memoria-visible` C03 (E3a medición de la consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron de pasadas intercaladas y dispersión declarada: `docs/observability.md` (sección de benchmark de hooks). La consola ya sondea cada 2 s (`skills/plugin-panel/assets/control-center.js:331`) y cachea Memoria 10 s (`console_service.py:179-184`).
 
 RED: `tests/test_console_measure.py` falló con 7 fallos por aserción, exit 1 en 0,58 s. Faltan JSON medido por vista, cambios de fixture y sondeo, modos de caché y bind local. El esqueleto devuelve 125 donde se esperan 2 y 1. · 2026-12-11.
 
-**Evidencia**: Pytest declarado dio 7 fallos por aserción (1,37 s). El CLI con `--runs 3 --json` salió 125, el código del esqueleto RED, sin informe. Se verificó el transporte simulado con el handler y el TTL vigentes. La medición completa queda para GREEN.
+**Evidencia**: GREEN · 2026-12-11.
+
+- `python -m pytest -q tests/test_console_measure.py` → exit 0, 7 passed (60,96 s). Puerto ocupado y workspace fuera del temporal → exit 2, también comprobado con el CLI real en Windows. HTTP 503 simulado → exit 1. Los tests del RED conservan su contenido.
+- `python skills/plugin-panel/scripts/console_measure.py --runs 3 --json` → exit 0, `fuente: medido`, sondeo de 2 s, servidor real en loopback con fixture temporal. Pasada final con salida ASCII. Mediana/p95/máximo en ms y peticiones/bytes de cuerpo por minuto:
+  - Inicio: 8604,200 / 8645,686 / 8645,686 ms · 120 pet/min · 68810 B/min.
+  - Plan: 420,322 / 461,793 / 461,793 ms · 30 pet/min · 14180 B/min.
+  - Actividad: 168,787 / 183,042 / 183,042 ms · 60 pet/min · 22290 B/min.
+  - Memoria con TTL de 10 s: 12115,614 / 12117,929 / 12117,929 ms · 30 pet/min · 22110 B/min.
+  - Memoria con TTL cero: 2045,450 / 2059,597 / 2059,597 ms · 30 pet/min · 22200 B/min.
+- `coverage-gate.py --changed-only --base master --min 90` con runner limitado a los siete tests de T-01 → exit 0, 91,87 % de cobertura de líneas en `console_measure.py`.
+- Pruebas vecinas de servicio e instantáneas → 8 passed. Puertas de tamaño y conservación → 136 passed, 1 skipped y `--diet-check plugin-panel HEAD` con 0 párrafos perdidos. La documentación añadida queda fuera del contexto que se mide en arranque, brief y hook.
+- `export-interop.py` y `--check` → exit 0, 84 ficheros al día. `scope-check.py` contra `master` → exit 0, sin ficheros fuera de alcance. `ledger-lint.py` → 0 incoherencias (aviso previo por tamaño). `lint_plugin.py` → 0 errores, 16 avisos previos.
+- `usage-meter` · `2026-12-09-memoria-visible/T-01` en Codex → medición persistida, 8 min de reloj, 64.755 tokens de entrada, 14.848 de salida y 3.213.056 de lectura de caché.
 
 ### T-02 — Pasada de línea base de la consola (antes de cualquier cambio de UX)
 

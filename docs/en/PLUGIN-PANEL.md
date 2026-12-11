@@ -256,6 +256,30 @@ no-referrer and no framing. The capability does not isolate other processes
 owned by the same user. Consuming a plan decision requires the common CLI and
 an authorized workflow. Memory publication/rebuild retain their consumers and tests.
 
+### Measure the operational console
+
+From the repository root, run with Python 3.11 or later:
+
+```bash
+python skills/plugin-panel/scripts/console_measure.py --runs 3 --json
+```
+
+The tool starts `control_center.py` on `127.0.0.1` with an automatically selected
+free port and a fixture that it removes at the end. Use `--port` to fix the port.
+`--workspace` accepts an existing directory inside the system temporary directory
+and creates the fixture in a new folder. A complete run exits with `0`. If a view
+fails or the change never appears, it exits with `1`. A busy port or a directory
+outside the temporary directory returns `2`.
+
+Each repetition checks the response for a ledger change in Home and Plan, the
+recorded transition in Activity, and a new journal summary in Memory. The Memory
+trials alternate between the usual 10 s TTL and a zero TTL, using the same
+asynchronous reader. The JSON reports the 2 s polling interval separately and
+gives the median, nearest-rank p95, and maximum time from the change to the first
+response that contains it. The polling interval affects when the change is
+observed. The tool extrapolates requests and HTTP body bytes to a per-minute rate
+from one idle poll per repetition for each view.
+
 ## Live agents (redesign phase 3)
 
 Served mode only, and only with `sesion.actividad: true` (see [`observability.md`](observability.md),
