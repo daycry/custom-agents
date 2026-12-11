@@ -1399,7 +1399,7 @@ El adaptador convierte `_PlazoDocumental` en `estado: incompleto`. El motor devu
 
 ## Fase 7 — Envío episódico (journal e hitos)
 
-**Estado**: en-progreso · **Estimado**: 11,4h IA (9,5h base: implementación 3,3 · revisión 3 intentos 2,0 · corrección 4,2) · **Real**: — · **Coste est.**: 1.385 € · **Tokens est.**: 8,17M · **Lentes**: A + B + **C** (red, secretos, estado durable)
+**Estado**: en-revision · **Estimado**: 11,4h IA (9,5h base: implementación 3,3 · revisión 3 intentos 2,0 · corrección 4,2) · **Real**: — · **Coste est.**: 1.385 € · **Tokens est.**: 8,17M · **Lentes**: A + B + **C** (red, secretos, estado durable)
 
 ### T-17 — Validador de esquemas por subconjunto y esquemas vendorizados
 
@@ -1498,7 +1498,7 @@ RED: `agent-kits/shared/test_ledger_write_hitos.py` falló con AssertionError: �
 
 - **Descripción**: construir los eventos episódicos en `kairos.py` (vía la función opcional nueva `capturar(episodios, cfg)`): un `remember` por sesión del journal (`event_type: summary`, `generate: false`, `validation_status: observed`, `session-summary.v1`) y uno por hito (tarea cerrada `note`+`change`; veredicto o decisión `note`+`decision`; retro `learning`+`discovery`) con `item_id` y `event_id` UUIDv5 que incluyen `project_id` y la ocurrencia, `version: 1`. Redacción (T-02) y validación local (T-17) antes de encolar.
 - **Changelog**: Los resúmenes de sesión y los hitos del ledger se convierten en eventos validados y redactados, con una identidad estable por ocurrencia.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 8,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,48h · real 0,19h (GREEN)
 - **Supervisión**: est. 0,87h (≈25 % IA) · real —
@@ -1533,6 +1533,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_episodios.py::test_fix1_f7_f
 
 **Evidencia** (GREEN · 2026-12-10)
 
+- Fix1 (2026-12-11) · `164 passed in 44.06s`.
+
 - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_episodios.py agent-kits/shared/test_schema_subset.py` (exit 0).
 
   ```text
@@ -1566,9 +1568,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_episodios.py::test_fix1_f7_f
 
 - **Descripción**: script genérico `skills/knowledge-services/scripts/episodic-sync.py --backend <id> [--dry-run|--status]` que reúne episodios neutros (journal e hitos), consulta `capture_policy` con la clave de escritura y llama `capturar`. `kairos.py` aporta `enviar`/`estado_remoto` episódicos con la tabla de `event_status` del diseño sobre la cola episódica del motor. `kairos-it.py` gana `--fase episodica`.
 - **Changelog**: Nuevo envío del journal y de los hitos a la memoria externa, solo cuando la política de captura del proyecto lo permite.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 8,4h · real —
-- **Tiempo IA (ejec.)**: est. 3,72h · real 0,32h (medido)
+- **Tiempo IA (ejec.)**: est. 3,72h · real 0,52h (medido, incluye 0,20h del fix1 conjunto)
 - **Supervisión**: est. 0,93h (≈25 % IA) · real —
 - **Previsión IA**: 2,45M in / 213k out tok · 21 €
 - **Dependencias**: T-19, T-13
@@ -1617,6 +1619,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_fi
 RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_no_prepara_sesiones_encoladas_ni_enviadas` falló con 2 AssertionError (F3). Para 2 y 8 sesiones, la segunda ejecución hizo 14 y 56 llamadas de redacción, validó 2 y 8 sesiones e informó 2 y 8 episodios preparados. El test espera cero en los tres contadores. Selección `pytest -q --tb=line -k fix1_f7` en los tres ficheros de regresión → `10 failed, 11 passed, 163 deselected in 23.09s` (exit 1) · 2026-12-11.
 
 **Evidencia** (GREEN · 2026-12-10)
+
+- Fix1 (2026-12-11) · `55 passed in 116.15s (0:01:56)` · `1 failed, 962 passed, 12 skipped in 1795.37s (0:29:55)` · `1 passed in 8.74s` · `616 passed, 1 skipped in 554.79s (0:09:14)`.
 
 - `python -m pytest -q skills/knowledge-services/scripts/test_episodic_sync.py tests/test_kairos_it_harness.py` (exit 0).
 

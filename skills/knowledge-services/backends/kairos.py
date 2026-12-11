@@ -60,6 +60,7 @@ _HITOS = {"tarea": ("note", "change"), "veredicto": ("note", "decision"),
           "decision": ("note", "decision"), "retro": ("learning", "discovery")}
 _LIMITES_HECHO = {"subject": 300, "predicate": 200, "object": 2000, "evidence_quote": 4000}
 _FECHAS_HECHO = ("valid_from", "valid_until")
+_FRACCION_ISO = re.compile(r"(?<=\d{2}:\d{2}:\d{2})[.,]([0-9]+)")
 
 
 class _PlazoDocumental(TimeoutError):
@@ -1112,35 +1113,51 @@ def _revision_documental(entrada, huella):
     return sha256(f"{huella}:{entrada['modo']}".encode("utf-8")).hexdigest()
 
 
-def _guardar_publicacion(cola, identificador, id_local, ruta, fin, *, prueba=None):
+def _guardar_publicacion(cola, identificador, id_local, ruta, fin, *, prueba=None, rebuild=False):
     versiones = _directorio_versiones(cola)
     io = _io_versiones()
     with io.locked(versiones, fin, initialize=True, wait=0.1):
-        return _escribir_publicacion(io, versiones, identificador, id_local, ruta, fin, prueba=prueba)
+        return _escribir_publicacion(io, versiones, identificador, id_local, ruta, fin,
+                                     prueba=prueba, rebuild=rebuild)
 
 
-def _escribir_publicacion(io, versiones, identificador, id_local, ruta, fin, *, prueba=None):
+def _escribir_publicacion(io, versiones, identificador, id_local, ruta, fin, *, prueba=None, rebuild=False):
     marca = versiones / f"{identificador}.publication"
     campos = [id_local, ruta, prueba] if prueba else [id_local, ruta]
-    datos = json.dumps(campos, ensure_ascii=True).encode("ascii")
     try:
         anterior, firma = io.read(marca, _MAX_RECIBO)
     except FileNotFoundError:
         anterior, firma = None, None
-    if anterior != datos and (not prueba or anterior is None):
+    if prueba and anterior is not None:
+        if not rebuild:
+            return None
+        vigente = json.loads(anterior)
+        if vigente == campos:
+            return None
+        # La atribución existente sigue vigente hasta confirmar la nueva versión.
+        campos = [*vigente[:2], vigente[2] if len(vigente) > 2 else None, campos]
+    datos = json.dumps(campos, ensure_ascii=True).encode("ascii")
+    if anterior != datos:
         io.write(marca, datos, fin, expected=firma)
-        return datos
+        return datos, anterior
     return None
 
 
-def _descartar_prueba_publicacion(cola, identificador, prueba, fin):
+def _descartar_prueba_publicacion(cola, identificador, testigo, fin):
     versiones = cola / ".versiones"
     marca = versiones / f"{identificador}.publication"
     io = _io_versiones()
     with io.locked(versiones, fin, initialize=False, wait=0.1):
-        anterior, _ = io.read(marca, _MAX_RECIBO)
-        if anterior == prueba:
-            marca.unlink()
+        try:
+            actual, firma = io.read(marca, _MAX_RECIBO)
+        except FileNotFoundError:
+            return
+        prueba, anterior = testigo
+        if actual == prueba:
+            if anterior is None:
+                marca.unlink()
+            else:
+                io.write(marca, anterior, fin, expected=firma)
 
 
 def _retiradas(cola, raiz, entradas, fin=float("inf")):
@@ -1387,8 +1404,11 @@ def _texto_episodico(valor, ruta, minimo, maximo):
 
 def _fecha_episodica(valor, ruta):
     if isinstance(valor, str):
+        # fromisoformat de Python 3.9 y 3.10 no admite Z ni fracciones arbitrarias.
+        iso = valor[:-1] + "+00:00" if valor.endswith("Z") else valor
+        iso = _FRACCION_ISO.sub(lambda campo: "." + campo[1][:6].ljust(6, "0"), iso)
         try:
-            fecha = datetime.fromisoformat(valor)
+            fecha = datetime.fromisoformat(iso)
         except ValueError:
             pass
         else:
@@ -1412,26 +1432,31 @@ def _identificador_episodico(valor, ruta, maximo=200):
     return valido
 
 
-def _identidades_episodicas(episodio, proyecto, sesion):
+def _campos_identidad_episodica(episodio, sesion):
     if sesion:
-        origen = ("sesion", _identificador_episodico(episodio.get("session_id"), "/session_id"),
-                  _identificador_episodico(episodio.get("id_entrada"), "/id_entrada"))
+        return "session_id", "id_entrada"
+    return "slug", "tarea" if episodio["origen"] == "tarea" else "artefacto"
+
+
+def _identidades_episodicas(episodio, proyecto, sesion):
+    primero, segundo = (_texto_episodico(episodio.get(campo), f"/{campo}", 1, 200)
+                        for campo in _campos_identidad_episodica(episodio, sesion))
+    if sesion:
+        origen = ("sesion", primero, segundo)
     else:
-        clase = episodio.get("origen")
-        slug = _identificador_episodico(episodio.get("slug"), "/slug")
+        clase = episodio["origen"]
+        slug, referencia = primero, segundo
         ocurrencia = episodio.get("ocurrencia")
         if type(ocurrencia) is not int or ocurrencia < 1:
             raise _EpisodioInvalido("/ocurrencia", "Se esperaba un entero positivo")
         if clase == "tarea":
-            tarea = _identificador_episodico(episodio.get("tarea"), "/tarea")
-            origen = ("hito", slug, clase, tarea, episodio["estado"], ocurrencia)
+            origen = ("hito", slug, clase, referencia, episodio["estado"], ocurrencia)
         else:
-            artefacto = _identificador_episodico(episodio.get("artefacto"), "/artefacto")
-            if clase == "retro" and artefacto != "retro.md":
+            if clase == "retro" and referencia != "retro.md":
                 raise _EpisodioInvalido("/artefacto", "Se esperaba retro.md")
             if clase in {"decision", "retro"} and ocurrencia != 1:
                 raise _EpisodioInvalido("/ocurrencia", "Se esperaba la ocurrencia 1 del artefacto")
-            origen = ("hito", slug, clase, artefacto, ocurrencia)
+            origen = ("hito", slug, clase, referencia, ocurrencia)
     nombre = json.dumps((proyecto, *origen), ensure_ascii=True, separators=(",", ":"))
     prefijo = "custom-agents:kairos:episodio"
     return (str(uuid5(NAMESPACE_URL, f"{prefijo}:event:{nombre}")),
@@ -1549,7 +1574,7 @@ def _payload_episodico(episodio, sesion, contenido):
     return {**base, "validation_status": "observed", "structured": estructura}
 
 
-def _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido):
+def _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido, clave):
     if "fields" in episodio:
         raise _EpisodioInvalido("/fields", "Campo ajeno a un evento episódico")
     fecha = episodio.get("fecha")
@@ -1560,7 +1585,6 @@ def _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido):
               "event_type": "summary" if sesion else _HITOS[episodio["origen"]][0],
               "occurred_at": fecha, "generate": False,
               "payload": _payload_episodico(episodio, sesion, contenido)}
-    clave = _clave_entrega(event_id, 1, "remember")
     try:
         cuerpo = json.dumps(_mensaje_mcp(clave, "remember", {"event": evento}), ensure_ascii=False,
                             sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
@@ -1569,7 +1593,7 @@ def _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido):
     mcp, _ = _recursos_mcp()
     if len(cuerpo) > mcp._REQUEST_LIMIT:
         raise _EpisodioInvalido("/payload", f"El cuerpo HTTP supera {mcp._REQUEST_LIMIT} bytes")
-    return clave, {"grupo": item_id, "event_id": event_id, "orden": 1, "operacion": "remember",
+    return {"grupo": item_id, "event_id": event_id, "orden": 1, "operacion": "remember",
                    "revision": sha256(cuerpo).hexdigest(), "cuerpo": cuerpo.decode("utf-8")}
 
 
@@ -1591,7 +1615,7 @@ def capturar(episodios, cfg):
     proyecto = cfg.get("project_id")
     _validar_proyecto(proyecto)
     cola = _cola_episodica(Path(cfg.get("_root", ".")).resolve(), cfg)
-    encolados, fallos, lote = [], [], []
+    encolados, fallos, lote = [], [], {}
     preparada = False
     motor = _motor_entrega()
     for posicion, episodio in enumerate(episodios):
@@ -1609,23 +1633,29 @@ def capturar(episodios, cfg):
                     raise _EpisodioInvalido("/origen", "Clase de hito desconocida")
                 if origen == "tarea" and episodio.get("estado") != "completado":
                     continue
-            event_id, item_id = _identidades_episodicas(episodio, proyecto, sesion)
+            identidad, item_id = _identidades_episodicas(episodio, proyecto, sesion)
+            clave = _clave_entrega(identidad, 1, "remember")
+            if clave in lote or motor.contiene(cola, clave):
+                continue
+            for campo in _campos_identidad_episodica(episodio, sesion):
+                _identificador_episodico(episodio[campo], f"/{campo}")
+            event_id = identidad
             contenido = episodio.get("resumen") if sesion else _contenido_hito(episodio)
             if not sesion and contenido is None:
                 continue
-            clave, sobre = _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido)
+            sobre = _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido, clave)
         except _EpisodioInvalido as error:
             fallo = error
         if not preparada:
             _inicializar_cola(cola)
             preparada = True
         if fallo is None:
-            lote.append((clave, sobre))
+            lote[clave] = sobre
             encolados.append(event_id)
         else:
             fallos.append(_fallo_episodico(cola, event_id, posicion, fallo))
     if lote:
-        motor.encolar_lote(cola, lote)
+        motor.encolar_lote(cola, lote.items())
     return {"ok": not fallos, "encolados": encolados, "fallos": fallos}
 
 
@@ -2440,7 +2470,9 @@ def _cambios_rebuild(entries, raiz, cola, proyecto, remotos, fin):
                     raw, _ = _io_versiones().read(marca, _MAX_RECIBO)
                 except FileNotFoundError:
                     continue
-                if json.loads(raw) != [id_local, ruta, [version, huella]]:
+                publicacion = json.loads(raw)
+                prueba = [id_local, ruta, [version, huella]]
+                if publicacion != prueba and publicacion[3:] != [prueba]:
                     continue
                 confirmada = True
         por_ruta[ruta] = (entrada, generacion, uri, identificador, version, confirmada)
@@ -2498,7 +2530,8 @@ def _reconstruir_documental(entries, cfg, aplicados, revocados):
         if not confirmada:
             # El manifiesto permite recuperar la confirmación local si el plazo vence tras el POST.
             prueba = [version, documento["source"]["sha256"]]
-            testigo = _guardar_publicacion(cola, identificador, entrada["id"], ruta, fin, prueba=prueba)
+            testigo = _guardar_publicacion(cola, identificador, entrada["id"], ruta, fin, prueba=prueba,
+                                           rebuild=True)
             _comprobar_plazo(fin)
             respuesta = cliente.call_tool("publish_document", {"project_id": proyecto, "document": documento},
                                           write=True)

@@ -74,6 +74,11 @@ def _hash(clave):
     return sha256(clave.encode("utf-8")).hexdigest()
 
 
+def contiene(cola, clave):
+    """Comprueba una identidad por ruta, sin leer ni listar sobres."""
+    return outbox._localizar(str(cola), _hash(clave)) is not None
+
+
 def encolar(cola, clave, cuerpo):
     """Guarda el primer sobre de cada identidad y conserva su cuerpo."""
     return encolar_lote(cola, [(clave, cuerpo)])[0]
