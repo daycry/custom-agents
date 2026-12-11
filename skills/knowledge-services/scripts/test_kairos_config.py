@@ -11,6 +11,7 @@ import tempfile
 from ctypes import wintypes
 from functools import lru_cache
 from pathlib import Path
+from time import monotonic
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -84,6 +85,62 @@ def test_campos_de_configuracion_del_adaptador(monkeypatch, capsys, sin_red):
                   "journal", "hitos"):
         assert f'"{campo}"' in salida
     assert not sin_red
+
+
+@pytest.mark.parametrize("valor", ["true", 1, None])
+def test_base_url_is_endpoint_rechaza_valores_no_booleanos(config, monkeypatch, capsys, sin_red, valor):
+    raiz, cfg = config
+    codigo, diagnostico = _validar(raiz, {**cfg, "base_url_is_endpoint": valor},
+                                   monkeypatch, capsys, sin_red)
+
+    assert codigo == 1, diagnostico
+    assert "`base_url_is_endpoint` debe ser booleano" in diagnostico
+
+
+def test_base_url_is_endpoint_es_opcional_y_por_defecto_es_false(config, monkeypatch, capsys, sin_red):
+    raiz, cfg = config
+    codigo, diagnostico = _validar(raiz, cfg, monkeypatch, capsys, sin_red)
+    campos = binit.cargar_adaptador("kairos").campos_config()
+
+    assert codigo == 0, diagnostico
+    campo = next(campo for campo in campos if campo["nombre"] == "base_url_is_endpoint")
+    assert campo["predeterminado"] is False
+
+
+@pytest.fixture
+def urls_de_lectura_y_escritura(config, monkeypatch, sin_red):
+    raiz, cfg = config
+    adaptador = binit.cargar_adaptador("kairos")
+    mcp, _ = adaptador._recursos_mcp()
+    peticion = Mock(return_value={"status": "transitorio", "error": "timeout"})
+    monkeypatch.setattr(mcp, "http_request", peticion)
+
+    def consultar(ruta, **opciones):
+        efectiva = {**cfg, "_root": raiz, "base_url": cfg["base_url"] + ruta, **opciones}
+        lectura, _ = adaptador._clientes(efectiva, monotonic(), solo_lectura=True)
+        escritura, _ = adaptador._cliente_escritura(efectiva)
+        lectura.initialize()
+        escritura.initialize()
+        assert not sin_red
+        urls = [llamada.args[0] for llamada in peticion.call_args_list]
+        return urls, cfg["base_url"]
+
+    return consultar
+
+
+@pytest.mark.parametrize("ruta", ["/gateway/rpc", "/gateway/rpc/"])
+def test_lectura_y_escritura_conservan_la_ruta_exacta(urls_de_lectura_y_escritura, ruta):
+    urls, base = urls_de_lectura_y_escritura(ruta, base_url_is_endpoint=True)
+
+    assert urls == [base + ruta, base + ruta]
+
+
+@pytest.mark.parametrize("ruta", ["/gateway/mcp", "/gateway/mcp/"])
+@pytest.mark.parametrize("opciones", [{}, {"base_url_is_endpoint": False}], ids=["ausente", "false"])
+def test_lectura_y_escritura_normalizan_un_sufijo_mcp(urls_de_lectura_y_escritura, ruta, opciones):
+    urls, base = urls_de_lectura_y_escritura(ruta, **opciones)
+
+    assert urls == [base + "/gateway/mcp/", base + "/gateway/mcp/"]
 
 
 @pytest.mark.parametrize("cambio,campos", [

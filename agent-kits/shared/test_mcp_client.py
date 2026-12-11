@@ -170,6 +170,32 @@ def test_rechaza_destino_antes_de_conectar(mcp_client, local_network, url, allow
     assert outcome.get("error") == "destination_rejected"
 
 
+@pytest.mark.parametrize("path", ["/gateway/rpc", "/gateway/rpc/"])
+@pytest.mark.parametrize("exact_endpoint", [False, True])
+def test_compone_la_ruta_mcp_segun_exact_endpoint(mcp_client, monkeypatch, path, exact_endpoint):
+    requests = []
+
+    def record_request(url, **options):
+        requests.append(url)
+        return {"status": "transitorio", "error": "timeout"}
+
+    monkeypatch.setattr(mcp_client, "http_request", record_request)
+    host = "http://127.0.0.1:8051"
+    client = mcp_client.McpClient(host + path, bearer=BEARER, exact_endpoint=exact_endpoint)
+    client.initialize()
+
+    expected_path = path if exact_endpoint else "/gateway/rpc/mcp/"
+    assert requests == [host + expected_path]
+
+
+def test_endpoint_exacto_rechaza_un_host_remoto_sin_opt_in(mcp_client, local_network):
+    client = mcp_client.McpClient("https://8.8.8.8/gateway/rpc/", bearer=BEARER, exact_endpoint=True)
+    outcome = client.initialize()
+
+    assert outcome.get("error") == "destination_rejected"
+    assert local_network.attempts == []
+
+
 def test_no_sigue_redireccion_mcp(mcp_client, mcp_server):
     redirect = {"status": 307, "headers": {"Location": "/redirected"}}
     with mcp_server(script={TOOL: [redirect]}) as server:
