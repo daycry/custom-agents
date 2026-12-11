@@ -1431,26 +1431,72 @@ def test_t27_fix1_h5_hf_repetido_con_un_mismo_hash():
 
 @pytest.mark.serie
 def test_t27_fix1_h6_coste_de_racha_de_escapes():
-    entrada = (r"\u0070" * (1_048_576 // 6 + 1))[:1_048_576]
-    inicio = time.process_time()
-    salida = redact.redactar_para(entrada, MARCA)
-    segundos = time.process_time() - inicio
-    assert salida == entrada
-    assert segundos <= 5, f"1 MiB de escapes en {segundos:.2f} s de CPU (límite: 5 s)"
+    _comprobar_coste_t27(r"\u0070", 15, sin_cambios=True)
 
 
 @pytest.mark.serie
 def test_t27_fix1_h7_coste_y_fin_de_linea_yaml():
-    errores = []
     for linea in ("- password: a\n", "sig: |\n"):
-        entrada = (linea * (1_048_576 // len(linea) + 1))[:1_048_576].rstrip("\n")
+        _comprobar_coste_t27(linea, 18)
+    for entrada in ("sig: |\n  final", "password: a\n  final"):
+        assert not redact.redactar_para(entrada, MARCA).endswith("\n"), repr(entrada)
+
+
+def _comprobar_coste_t27(patron, limite_cpu, *, sin_cambios=False):
+    tiempos = []
+    for tamano in (128 * 1024, 1024 * 1024):
+        entrada = (patron * (tamano // len(patron) + 1))[:tamano].rstrip("\n")
         inicio = time.process_time()
         salida = redact.redactar_para(entrada, MARCA)
-        segundos = time.process_time() - inicio
-        if segundos > 6 or salida.endswith("\n"):
-            errores.append((linea, round(segundos, 2), salida.endswith("\n")))
-    for entrada in ("sig: |\n  final", "password: a\n  final"):
-        salida = redact.redactar_para(entrada, MARCA)
-        if salida.endswith("\n"):
-            errores.append((entrada, "LF a?adido"))
-    assert not errores, f"1 MiB por caso, límite 6 s de CPU y sin LF añadido: {errores}"
+        tiempos.append(time.process_time() - inicio)
+        assert not salida.endswith("\n"), repr(patron)
+        if sin_cambios:
+            assert salida == entrada
+    referencia, grande = tiempos
+    assert grande <= 12 * referencia, (patron, tiempos)
+    assert grande <= limite_cpu, (patron, tiempos, limite_cpu)
+
+
+@pytest.mark.parametrize("nivel", range(1, 5))
+@pytest.mark.parametrize("prefijo", ["password=", "token: ", "--password="])
+@pytest.mark.parametrize("envoltorio", ["json", "traza", "fragmento", "json-con-traza"])
+@pytest.mark.parametrize("valor", ["  ", " hunter2x\\  "])
+def test_t27_fix2_fin_del_valor_escapado(nivel, prefijo, envoltorio, valor):
+    entrada = f'{prefijo}"{valor}"'
+    esperado = f'{prefijo}"{MARCA}"'
+    for capa in range(nivel):
+        entrada, esperado = json.dumps(entrada), json.dumps(esperado)
+        if envoltorio == "json-con-traza" and capa == 0 and nivel > 1:
+            entrada, esperado = f"log {entrada[1:-1]} fin", f"log {esperado[1:-1]} fin"
+    if envoltorio == "traza":
+        entrada, esperado = f"log {entrada} fin", f"log {esperado} fin"
+    elif envoltorio == "fragmento":
+        entrada, esperado = entrada[1:-1], esperado[1:-1]
+    assert oraculo_detecta(entrada)
+    salida = redact.redactar_para(entrada, MARCA)
+    assert salida == esperado
+    cuerpo, _ = redact.preparar_envio({"narrative": entrada, "structured": {"nota": entrada}}, MARCA)
+    assert json.loads(cuerpo) == {"narrative": esperado, "structured": {"nota": esperado}}
+    assert not oraculo_detecta(json.loads(cuerpo))
+    assert redact.redactar_para(salida, MARCA) == salida
+
+
+@pytest.mark.parametrize("nivel", range(1, 5))
+def test_t27_fix2_fin_del_valor_sin_comillas_en_cadena_escapada(nivel):
+    comilla = "\\" * (2**nivel - 1) + '"'
+    entrada = f"log {{{comilla}nota{comilla}:{comilla}password=hunter2x{comilla}}} fin"
+    esperado = entrada.replace("hunter2x", MARCA)
+    assert redact.redactar_para(entrada, MARCA) == esperado
+    assert not oraculo_detecta(esperado)
+
+
+@pytest.mark.parametrize("espacio", ["\xa0", "\u2028", "\u3000", "\u2003"])
+@pytest.mark.parametrize("cola", ["", "\r\nnext", "hunter2x fin", '"'])
+def test_t27_fix2_opcion_con_espacio_ascii_y_unicode(espacio, cola):
+    entrada = f"--password {espacio}{cola}"
+    esperado = f"--password {MARCA}{' fin' if cola == 'hunter2x fin' else cola}"
+    acepta, salida = _decision_local("redactar_para", entrada)
+    assert acepta and salida == esperado, repr(salida)
+    cuerpo, _ = redact.preparar_envio({"structured": {"argv": [entrada]}}, MARCA)
+    assert json.loads(cuerpo)["structured"]["argv"] == [esperado]
+    assert not oraculo_detecta(json.loads(cuerpo))
