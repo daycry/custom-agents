@@ -1579,40 +1579,47 @@ RED: `test_kairos_episodios.py -k fecha_episodica` → `9 failed, 9 passed` (exi
 
 ## Fase 9 — Integración real
 
-**Estado**: en-progreso · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
 
 ### T-24 — Guion de CA-20, arnés completo y evidencia contra el servidor real
 
 - **Descripción**: `kairos-it.py --fase todo` encadena lectura, publicación idempotente, conciliación, revocación y `remember`; se prepara el guion de «Criterios de aceptación para el equipo consumidor» (repo knowledge-graphs, `docs/integration.md`) y se recoge la evidencia que ejecutan la sesión kairos o el usuario contra su pila, con versiones, IDs de prueba y resultados, sin claves. Lo no verificable en real (hito B aún sin publicar) se marca «solo servidor falso».
 - **Changelog**: Integración con Kairos verificada contra un servidor real de pruebas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,6h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
 - **Previsión IA**: 1,19M in / 103k out tok · 10 €
 - **Dependencias**: T-23; pila Kairos aislada disponible; claves de prueba de scopes mínimos creadas por la sesión kairos o el usuario
 - **Tipo**: test
-- **Archivos**: `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`, `docs/roadmap/2026-11-26-kairos-memory/testing/kairos-it-real.md`, `docs/roadmap/2026-11-26-kairos-memory/testing/ca-20-guion.md`
+- **Archivos**: `tests/integration/kairos-it.py`, `tests/test_kairos_it_harness.py`, `docs/roadmap/2026-11-26-kairos-memory/testing/kairos-it-real.md`, `docs/roadmap/2026-11-26-kairos-memory/testing/ca-20-guion.md`, `agent-kits/shared/mcp-client.py` y `skills/knowledge-services/backends/kairos.py` (el cliente y el adaptador propagan la opción de endpoint exacto)
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q tests/test_kairos_it_harness.py` → verde (`--fase todo` contra el falso: `kairos-it: OK <n> comprobaciones`)
   - lectura: `testing/kairos-it-real.md` contiene la última línea `kairos-it: OK <n> comprobaciones` de la ejecución real, versiones de Kairos y del plugin, y ninguna clave (`grep -E "Bearer [A-Za-z0-9]|_KEY=" testing/*.md` → vacío)
 
 **Criterios de aceptación**
-- [ ] CA-20: el guion cubre la lista del equipo consumidor y el informe distingue «verificado en real» de «solo servidor falso» (CA-15, CA-19 y CA-23 hasta que exista el hito B).
-- [ ] Si la base MCP de la pila aislada no es `<base>/mcp/`, queda anotado y el arnés lo admite por configuración, no por código especial.
-- [ ] (validación kairos 2026-12-09, B3 y A10) El guion de CA-20 lista los requisitos de la pila aislada (capture_mode por admin, permisos, worker, nonce, limpieza por lápidas) y el informe dice cuáles se cumplieron.
-- [ ] (validación kairos 2026-12-09, A12) El informe cita las líneas vigentes de `web/nginx.conf` (`/mcp` en `:73-79`, `/v1` en `:63-69`); la corrección de las citas de la spec queda como ajuste pendiente para `analyst`.
+- [x] CA-20: el guion cubre la lista del equipo consumidor y el informe distingue «verificado en real» de «solo servidor falso» (CA-15, CA-19 y CA-23 hasta que exista el hito B).
+- [x] Si la base MCP de la pila aislada no es `<base>/mcp/`, queda anotado y el arnés lo admite por configuración, no por código especial.
+- [x] (validación kairos 2026-12-09, B3 y A10) El guion de CA-20 lista los requisitos de la pila aislada (capture_mode por admin, permisos, worker, nonce, limpieza por lápidas) y el informe dice cuáles se cumplieron.
+- [x] (validación kairos 2026-12-09, A12) El informe cita las líneas vigentes de `web/nginx.conf` (`/mcp` en `:73-79`, `/v1` en `:63-69`); la corrección de las citas de la spec queda como ajuste pendiente para `analyst`.
 
 **Subtareas**
-- [ ] Ampliar el arnés a `--fase todo`
-- [ ] Guion CA-20
+- [x] Ampliar el arnés a `--fase todo`
+- [x] Guion CA-20
 - [ ] Recoger la evidencia de la ejecución real
 
 **Notas**: no bloquea el cierre técnico si la pila no está disponible: la tarea queda `en-revision` con el motivo y la iniciativa puede publicarse con CA-20 pendiente y declarado (recomendación de la evaluación).
 
 
 RED: `tests/test_kairos_it_harness.py -k todo_encadena or todo_identifica or base_mcp_configurada` falló con 6 failed, 26 deselected in 3.99s (exit 1, seis AssertionError). Cuatro casos: --fase todo se rechaza, sin total ni diagnóstico de fase. Dos casos: se añade /mcp/ a la ruta exacta configurada por KAIROS_IT_URL. Medición RED con usage-meter (Codex): 0,02 h IA y 2 min de reloj · 2026-12-11.
+
+**Evidencia** (GREEN · 2026-12-11)
+
+- `python -m pytest -q tests/test_kairos_it_harness.py` → `32 passed in 112.46s` (exit 0). `--fase todo` contra el falso en una ruta MCP alternativa → `kairos-it: OK 12 comprobaciones`. Cliente MCP y configuración del adaptador → `60 passed, 1 skipped in 13.17s`. Conservación de párrafos y presupuesto de contexto → `58 passed in 54.95s`.
+- [Guion de CA-20](testing/ca-20-guion.md) e [informe](testing/kairos-it-real.md) listos. CA-20 real sigue pendiente: pila aislada sin contenedores ni escucha local, y sin los ficheros privados del ensayo anterior ni las variables de claves. T-16 aporta la lectura real histórica. El `grep` de credenciales sobre `testing/*.md` quedó vacío (exit 1).
+- `lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` previos. `scope-check.py --base 1436aaa` → `fuera de alcance (0)` (exit 0).
+- `usage-meter close --runtime codex` registró 0,10 h IA y 7 min de reloj para GREEN, con cobertura completa.
 
 ## Historial archivado
 

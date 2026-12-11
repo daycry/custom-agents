@@ -244,6 +244,8 @@ def campos_config():
     return [
         {"nombre": "base_url", "tipo": "string", "secreto": False, "requerido": True,
          "ayuda": "URL base del servicio, sin la ruta /mcp/. Usa una IP privada o localhost para un destino local."},
+        {"nombre": "base_url_is_endpoint", "tipo": "boolean", "secreto": False, "predeterminado": False,
+         "ayuda": "Usa la ruta exacta de base_url como endpoint MCP."},
         {"nombre": "allow_remote", "tipo": "boolean", "secreto": False, "predeterminado": False,
          "ayuda": "Autoriza un destino remoto, que requiere HTTPS."},
         {"nombre": "project_id", "tipo": "string", "secreto": False, "requerido": True,
@@ -293,7 +295,7 @@ def validar_config(cfg, raiz):
     if not isinstance(cfg, dict):
         return ["`config` debe ser un objeto"]
     errores = []
-    for campo in ("allow_remote", "journal", "hitos"):
+    for campo in ("allow_remote", "base_url_is_endpoint", "journal", "hitos"):
         if type(cfg.get(campo, False)) is not bool:
             errores.append(f"`{campo}` debe ser booleano")
     tiene_escritura = "write_key_file" in cfg
@@ -354,7 +356,8 @@ def _clientes(cfg, inicio, *, solo_lectura=False):
                    else min(inicio + _plazo(cfg, "health"), cfg.get("_deadline_at", float("inf"))))
     mcp, reglas = _recursos_mcp()
     raiz = Path(cfg.get("_root", ".")).resolve()
-    opciones = {"allow_remote": remota, "deadline_at": vencimiento, "error_rules": reglas}
+    opciones = {"allow_remote": remota, "deadline_at": vencimiento, "error_rules": reglas,
+                "exact_endpoint": cfg.get("base_url_is_endpoint") is True}
     url = cfg.get("base_url")
     lectura = mcp.McpClient(url, bearer=_leer_clave(cfg, "read_key_file", raiz), **opciones)
     if not lectura.valid_base_url:
@@ -1778,15 +1781,17 @@ def _cliente_escritura(cfg):
         raise ValueError("`allow_remote` debe ser booleano")
     url = cfg.get("base_url")
     _validar_url(url, remota)
-    partes = urlsplit(url)
-    # El adaptador también admite el endpoint ya configurado con /mcp/.
-    base = partes._replace(path=partes.path.rstrip("/").removesuffix("/mcp")).geturl()
+    endpoint_exacto = cfg.get("base_url_is_endpoint") is True
+    if not endpoint_exacto:
+        partes = urlsplit(url)
+        # Compatibilidad con la configuración de escritura que ya incluye /mcp/.
+        url = partes._replace(path=partes.path.rstrip("/").removesuffix("/mcp")).geturl()
     clave = _leer_clave(cfg, "write_key_file", Path(cfg.get("_root", ".")).resolve())
     huella = sha256(clave.encode("ascii")).hexdigest()
     if cfg.get("huella_credencial", huella) != huella:
         raise ValueError("Cambió la clave de escritura. Inicia otro drenaje con su huella actual")
     mcp, reglas = _recursos_mcp()
-    cliente = mcp.McpClient(base, bearer=clave, allow_remote=remota,
+    cliente = mcp.McpClient(url, bearer=clave, allow_remote=remota, exact_endpoint=endpoint_exacto,
                             deadline_at=cfg.get("_deadline_at"), error_rules=reglas)
     return cliente, huella
 

@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 from time import monotonic, sleep
+from urllib.parse import urlsplit
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 # Consola Windows y tuberías (GOT-005).
@@ -56,6 +57,7 @@ def prepare_project(root, key_dir, base_url, project, keys, nonce, phase):
     private_key_dir(key_dir)
     config = {
         "base_url": base_url,
+        "base_url_is_endpoint": urlsplit(base_url).path not in ("", "/"),
         "project_id": project,
         "allow_remote": os.environ.get("KAIROS_IT_ALLOW_REMOTE") == "1",
         "read": {"enabled": True},
@@ -281,14 +283,15 @@ def check_episodes(root, taxonomy, slug):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, epilog=(
-        "Configura KAIROS_IT_URL (base MCP), KAIROS_IT_PROJECT, KAIROS_IT_READ_KEY y "
+        "Configura KAIROS_IT_URL (origen para /mcp/ o URL completa del endpoint MCP), "
+        "KAIROS_IT_PROJECT, KAIROS_IT_READ_KEY y "
         "KAIROS_IT_WRITE_KEY. Para un host público usa HTTPS y KAIROS_IT_ALLOW_REMOTE=1. "
         "Las fases que escriben eventos requieren capture_mode summary o full configurado "
         "por un admin y permisos del dueño de la clave de escritura. "
         "Declara el worker en marcha con KAIROS_IT_WORKER=1."
     ))
     checks = {"lectura": check_read, "publicacion": check_publication, "episodica": check_episodes}
-    parser.add_argument("--fase", choices=checks, required=True)
+    parser.add_argument("--fase", choices=(*checks, "todo"), required=True)
     phase = parser.parse_args().fase
 
     url, project, read_key, write_key = (os.environ.get(name, "").strip() for name in REQUIRED_ENV)
@@ -303,19 +306,23 @@ def main():
         return 1
     print(f"kairos-it: nonce={nonce}", flush=True)
 
-    try:
-        with tempfile.TemporaryDirectory(prefix="kairos-it-") as temp:
-            root = Path(temp) / "project"
-            taxonomy, query = prepare_project(root, Path(temp) / "keys", url, project, keys, nonce, phase)
-            checked = checks[phase](root, taxonomy, query)
-    except CheckFailed as error:
-        reason = re.sub("|".join(map(re.escape, sorted(keys, key=len, reverse=True))), "[REDACTADO]", str(error))
-        print(f"kairos-it: FALLO {error.check}: {' '.join(reason.split())}")
-        return 1
-    except Exception:
-        # Las excepciones de configuración o E/S pueden incluir valores privados.
-        print("kairos-it: FALLO arnés: no se pudo preparar, ejecutar o limpiar el proyecto temporal")
-        return 1
+    phases = checks if phase == "todo" else (phase,)
+    checked = 0
+    for current in phases:
+        prefix = f"{current} " if phase == "todo" else ""
+        try:
+            with tempfile.TemporaryDirectory(prefix="kairos-it-") as temp:
+                root = Path(temp) / "project"
+                taxonomy, query = prepare_project(root, Path(temp) / "keys", url, project, keys, nonce, current)
+                checked += checks[current](root, taxonomy, query)
+        except CheckFailed as error:
+            reason = re.sub("|".join(map(re.escape, sorted(keys, key=len, reverse=True))), "[REDACTADO]", str(error))
+            print(f"kairos-it: FALLO {prefix}{error.check}: {' '.join(reason.split())}")
+            return 1
+        except Exception:
+            # Las excepciones de configuración o E/S pueden incluir valores privados.
+            print(f"kairos-it: FALLO {prefix}arnés: no se pudo preparar, ejecutar o limpiar el proyecto temporal")
+            return 1
 
     print(f"kairos-it: OK {checked} comprobaciones")
     return 0

@@ -379,12 +379,14 @@ class McpClient:
     tool error message. A retry delay defers subsequent calls on this client.
     """
 
-    def __init__(self, base_url, *, bearer, allow_remote=False, clock=None, error_rules=(), deadline_at=None):
+    def __init__(self, base_url, *, bearer, allow_remote=False, clock=None, error_rules=(), deadline_at=None,
+                 exact_endpoint=False):
         try:
             parts = _url_parts(base_url)
             if "?" in base_url:
                 raise ValueError
-            self._url = parts._replace(path=parts.path.rstrip("/") + "/mcp/").geturl()
+            path = parts.path if exact_endpoint else parts.path.rstrip("/") + "/mcp/"
+            self._url = parts._replace(path=path).geturl()
         except ValueError:
             self._url = None
         self._bearer = bearer
