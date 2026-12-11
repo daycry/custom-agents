@@ -1275,7 +1275,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 
 ## Fase 8 — Extensibilidad, ciclo, documentación e interop
 
-**Estado**: en-revision · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
+**Estado**: en-progreso · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
 
 ### T-25 — Prueba de extensibilidad: segundo adaptador sin MCP por todo el ciclo
 
@@ -1411,7 +1411,7 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 
 - **Descripción**: el ledger de esta iniciativa está a 257 KB con el tope de lectura en 256 KiB y `--fases-cerradas` solo gana un 2 %: lo que pesa son los bloques `**Evidencia …**` (con o sin calificador: `fix1`, `pasada RED`, fecha) de tareas `completado` en fases cerradas, que el archivador no mueve. Con `--fases-cerradas`, esos bloques pasan a `execution-history.md` con los bytes intactos y su SHA-256, y en el ledger queda un puntero por tarea, como ya hace con Verificación y Notas.
 - **Changelog**: El archivador del ledger también mueve al histórico la evidencia de las tareas cerradas, para que los ledgers largos no superen el tope de lectura.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,05h (medido)
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -1615,3 +1615,28 @@ Selección (`review-lens-select`, `a6183bb..ac8f807`): C marcada · D marcada.
 Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D con hallazgos. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-14 limpia, T-15 limpia, T-16 limpia.
 <!-- fin del registro de revisión -->
 
+
+## Revisión de dos lentes — intento 1: Fase 8 (T-25, T-21, T-22, T-28, T-23) - 2 Important de T-28 en el archivado de evidencia y 7 Minor (T-25, T-21, T-22, T-28, T-23)
+
+**Veredicto del plugin**: gaps (T-28)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-25","T-21","T-22","T-28","T-23"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:380, 395-399 (sonda rev/f8b probe2 valla_sin_cerrar)","gap":"una valla sin cerrar dentro de una Evidencia hace que el bloque llegue al final del fichero y archive tareas de fases abiertas; verificar no lo detecta","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:100-103, 395-399 (sonda rev/f8b probe2)","gap":"lo que sigue a una Evidencia y no esta en la lista de corte (Subtareas con calificador, campos Commits o Deuda, prosa de decision) se archiva sin aviso","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:384-389","gap":"la tarea solo se reinicia con H2 o H3 de fase; una Evidencia bajo otro H3 o H4 se atribuye a la tarea anterior","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-28"]},{"correccion":"fix1","estado":"pendiente","evidencia":"skills/knowledge-services/scripts/fixtures/adaptador_prueba.py:3","gap":"el docstring de adaptador_prueba.py sigue diciendo que el plugin no incluye adaptadores y add-backend.md manda leerlo","grado":"Minor","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-22"]},{"correccion":"fix1","estado":"pendiente","evidencia":"backends/README.md:100,133-134 frente a memoria_local.py:233,243","gap":"el contrato de capturar en backends/README.md no coincide con el ejemplo memoria_local (fallos ausente, encolados con episodios) ni con lo que tolera el nucleo","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-22","T-25"]},{"correccion":"fix1","estado":"pendiente","evidencia":"episodic-sync.py:141-146,207,210","gap":"faltan en la doc config.journal, config.hitos, las claves de politica_captura y drenar_episodios; sin permitida el nucleo sale con KeyError y exit 1","grado":"Minor","id":"H6","origen":["A"],"reclasificado_desde":null,"tareas":["T-22"]},{"correccion":"fix1","estado":"pendiente","evidencia":"docs/roadmap/2026-11-26-kairos-memory/tasks.md T-21 y T-22","gap":"falta la linea TDD n/a con motivo en dos tareas de documentacion con tdd activo","grado":"Minor","id":"H7","origen":["A"],"reclasificado_desde":null,"tareas":["T-21","T-22"]},{"correccion":"fix1","estado":"pendiente","evidencia":"docs/roadmap/2026-11-26-kairos-memory/tasks.md T-25","gap":"el criterio R-ADAPT sigue sin marcar y sin la salida del git show --stat pegada","grado":"Minor","id":"H8","origen":["A"],"reclasificado_desde":null,"tareas":["T-25"]},{"correccion":"deuda aceptada por el criterio de cierre; ya documentado en add-backend.md:140; destino memoria-adaptadores","estado":"deuda","evidencia":"agent-kits/shared/doctor.py:1676-1679,2049","gap":"/doctor no ve un adaptador cargado desde --backends-dir; el criterio se prueba parcheando el cargador privado","grado":"Minor","id":"H9","origen":["A"],"reclasificado_desde":null,"tareas":["T-25"]}],"id":"R1:T-25,T-21,T-22,T-28,T-23","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-21":"limpia","T-22":"limpia","T-23":"limpia","T-25":"limpia","T-28":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"review-lens-select: permisos de CI en .github/workflows/release.yml"},"D":{"marcada":false,"motivo":"review-lens-select sin motivos de rendimiento"},"rango":"3e21e0d..9842818"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | una valla sin cerrar dentro de una Evidencia hace que el bloque llegue al final del fichero y archive tareas de fases abiertas; verificar no lo detecta (B) | T-28 | pendiente: fix1 | agent-kits/shared/ledger-archive.py:380, 395-399 (sonda rev/f8b probe2 valla_sin_cerrar) |
+| 2 | Important | lo que sigue a una Evidencia y no esta en la lista de corte (Subtareas con calificador, campos Commits o Deuda, prosa de decision) se archiva sin aviso (B) | T-28 | pendiente: fix1 | agent-kits/shared/ledger-archive.py:100-103, 395-399 (sonda rev/f8b probe2) |
+| 3 | Minor | la tarea solo se reinicia con H2 o H3 de fase; una Evidencia bajo otro H3 o H4 se atribuye a la tarea anterior (B) | T-28 | pendiente: fix1 | agent-kits/shared/ledger-archive.py:384-389 |
+| 4 | Minor | el docstring de adaptador_prueba.py sigue diciendo que el plugin no incluye adaptadores y add-backend.md manda leerlo (A) | T-22 | pendiente: fix1 | skills/knowledge-services/scripts/fixtures/adaptador_prueba.py:3 |
+| 5 | Minor | el contrato de capturar en backends/README.md no coincide con el ejemplo memoria_local (fallos ausente, encolados con episodios) ni con lo que tolera el nucleo (A) | T-22, T-25 | pendiente: fix1 | backends/README.md:100,133-134 frente a memoria_local.py:233,243 |
+| 6 | Minor | faltan en la doc config.journal, config.hitos, las claves de politica_captura y drenar_episodios; sin permitida el nucleo sale con KeyError y exit 1 (A) | T-22 | pendiente: fix1 | episodic-sync.py:141-146,207,210 |
+| 7 | Minor | falta la linea TDD n/a con motivo en dos tareas de documentacion con tdd activo (A) | T-21, T-22 | pendiente: fix1 | docs/roadmap/2026-11-26-kairos-memory/tasks.md T-21 y T-22 |
+| 8 | Minor | el criterio R-ADAPT sigue sin marcar y sin la salida del git show --stat pegada (A) | T-25 | pendiente: fix1 | docs/roadmap/2026-11-26-kairos-memory/tasks.md T-25 |
+| 9 | Minor | /doctor no ve un adaptador cargado desde --backends-dir; el criterio se prueba parcheando el cargador privado (A) | T-25 | deuda aceptada: deuda aceptada por el criterio de cierre; ya documentado en add-backend.md:140; destino memoria-adaptadores | agent-kits/shared/doctor.py:1676-1679,2049 |
+
+Selección (`review-lens-select`, `3e21e0d..9842818`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 2 Important, 7 Minor. Por tarea: T-25 limpia, T-21 limpia, T-22 limpia, T-28 con hallazgos, T-23 limpia.
+<!-- fin del registro de revisión -->
