@@ -926,9 +926,10 @@ def _bloque_evidencia(cabecera, resultado):
             f"```text\n  línea de salida: {resultado}\n**Evidencia interna**\n```\n")
 
 
-def _carpeta_con_evidencia(tmp_path, evidencia, segunda="", revisiones=""):
+def _carpeta_con_evidencia(tmp_path, evidencia, segunda="", revisiones="",
+                          despues="---\n\n**Subtareas**\n- [x] Conservar el paso.\n\n"):
     texto = FC_CABECERA.format(e01="completado", x01="x", c01="- **Cerrada**: 2026-01-02\n", f1=2)
-    texto = texto.replace("### T-02", evidencia + "**Subtareas**\n- [x] Conservar el paso.\n\n### T-02", 1)
+    texto = texto.replace("### T-02", evidencia + despues + "### T-02", 1)
     texto = texto.replace("## Fase 2", segunda + "## Fase 2", 1)
     _carpeta(tmp_path, texto + revisiones)
     return tmp_path / "docs" / "roadmap" / SLUG_DIR
@@ -1073,38 +1074,75 @@ def test_archivar_evidencia_con_una_lectura_incompleta_no_escribe(tmp_path, ileg
     assert code == 2, (out, err)
 
 
-def test_una_valla_sin_cerrar_conserva_toda_la_evidencia_de_la_tarea_y_avisa(tmp_path):
-    completa = _bloque_evidencia("**Evidencia**", "salida anterior válida")
+def test_una_valla_sin_cerrar_conserva_el_bloque_entero_y_avisa(tmp_path):
     incompleta = "**Evidencia posterior**\n\n```text\nsalida truncada\n\n"
-    carpeta = _carpeta_con_evidencia(tmp_path, completa + "\n" + incompleta)
+    carpeta = _carpeta_con_evidencia(tmp_path, incompleta)
     tasks = carpeta / "tasks.md"
     historico = carpeta / "execution-history.md"
     historico.write_bytes(b"# Historial previo\n")
     antes = tasks.read_bytes(), historico.read_bytes()
 
-    _, stdout, stderr = run(carpeta, "--fases-cerradas", "--apply")
+    informe = run_json(carpeta, "--fases-cerradas", "--apply")
     assert (tasks.read_bytes(), historico.read_bytes()) == antes
-    assert re.search(r"valla|sin cerrar|fence", stdout + stderr, re.IGNORECASE), (stdout, stderr)
+    assert informe["evidencias"] == [] and informe["aplicado"] is False
+    omitida, = informe.get("evidencias_omitidas", [])
+    assert omitida["tarea"] == "T-01" and "valla sin cerrar" in omitida["motivo"]
 
 
-@pytest.mark.parametrize("contenido", [
-    "**Subtareas** (fix1)\n- [ ] Ejecutar el paso pendiente.",
-    "- **Commits**: abc123",
-    "- **Deuda**: Revisar el ejemplo.",
-    "- **Responsable**: Equipo de pruebas.",
-    "- [ ] Revisar el resultado.",
-    "\nDecisión del equipo: conservar el procedimiento.\n\n- Aplicar el procedimiento acordado.",
-], ids=["subtareas-calificadas", "commits", "deuda", "otro-campo", "casilla", "prosa-separada"])
-def test_archivar_evidencia_deja_intacto_el_contenido_que_sigue(tmp_path, contenido):
+def test_una_valla_sin_cerrar_no_impide_archivar_un_bloque_previo_delimitado(tmp_path):
+    anterior = _bloque_evidencia("**Evidencia**", "salida anterior válida")
+    incompleta = "**Evidencia posterior**\n\n```text\nsalida truncada\n\n"
+    carpeta = _carpeta_con_evidencia(tmp_path, anterior + "\n" + incompleta)
+    informe = run_json(carpeta, "--fases-cerradas", "--apply")
+
+    assert len(informe["evidencias"]) == len(informe.get("evidencias_omitidas", [])) == 1
+    assert anterior.encode() in (carpeta / "execution-history.md").read_bytes()
+    assert incompleta.encode() in (carpeta / "tasks.md").read_bytes()
+
+
+@pytest.mark.parametrize(("contenido", "motivo"), [
+    ("**Subtareas** (fix1)\n- [ ] Ejecutar el paso pendiente.", "Subtareas"),
+    ("- **Commits**: abc123", "Commits"),
+    ("- **Deuda**: Revisar el ejemplo.", "Deuda"),
+    ("- **Responsable**: Equipo de pruebas.", "Responsable"),
+    ("- [ ] Revisar el resultado.", "casilla"),
+    ("  - [x] Paso completado.", "casilla"),
+    ("**Criterios adicionales**", "Criterios"),
+    ("**Notas**", "Notas"),
+    ("**Notas**: " + "Texto de la nota. " * 41, "Notas"),
+], ids=["subtareas-calificadas", "commits", "deuda", "otro-campo", "casilla", "casilla-marcada",
+        "criterios", "notas", "notas-largas"])
+def test_archivar_evidencia_ambigua_avisa_y_deja_intacto_el_bloque(tmp_path, contenido, motivo):
     evidencia = _bloque_evidencia("**Evidencia**", "salida confirmada")
-    protegido = contenido + "\n\n"
-    carpeta = _carpeta_con_evidencia(tmp_path, evidencia + protegido)
+    carpeta = _carpeta_con_evidencia(tmp_path, evidencia + contenido + "\n\n")
+    ledger = carpeta / "tasks.md"
+    antes = ledger.read_bytes(), ledger.stat().st_mtime_ns
 
+    for opciones in ((), ("--apply",)):
+        informe = run_json(carpeta, "--fases-cerradas", *opciones)
+        assert informe["aplicado"] is False and informe["evidencias"] == []
+        omitida, = informe.get("evidencias_omitidas", [])
+        assert omitida["tarea"] == "T-01" and motivo in omitida["motivo"]
+        assert (ledger.read_bytes(), ledger.stat().st_mtime_ns) == antes
+        assert not (carpeta / "execution-history.md").exists()
+
+
+def test_el_aviso_legible_identifica_el_bloque_ambiguo_y_el_motivo(tmp_path):
+    carpeta = _carpeta_con_evidencia(tmp_path, "**Evidencia de pruebas**\n- [x] Paso completado.\n\n")
+    code, stdout, stderr = run(carpeta, "--fases-cerradas")
+
+    assert code == 0, (stdout, stderr)
+    assert all(texto in stdout for texto in ("T-01", "Evidencia de pruebas", "casilla"))
+
+
+def test_archivar_evidencia_deja_intacta_la_prosa_despues_del_delimitador(tmp_path):
+    evidencia = _bloque_evidencia("**Evidencia**", "salida confirmada")
+    protegido = "Decisión del equipo: conservar el procedimiento.\n\n- Aplicar el procedimiento acordado."
+    carpeta = _carpeta_con_evidencia(tmp_path, evidencia, despues=f"\n---\n\n{protegido}\n\n")
     run_json(carpeta, "--fases-cerradas", "--apply")
     ledger = (carpeta / "tasks.md").read_bytes()
     historico = (carpeta / "execution-history.md").read_bytes()
-    cuerpo_protegido = contenido.lstrip("\n").encode("utf-8")
-    assert cuerpo_protegido in ledger and cuerpo_protegido not in historico
+    assert protegido.encode("utf-8") in ledger and protegido.encode("utf-8") not in historico
     assert evidencia.encode("utf-8") in historico and evidencia.encode("utf-8") not in ledger
 
 
@@ -1160,23 +1198,66 @@ def test_archiva_el_cuerpo_completo_despues_de_una_cabecera_de_evidencia(tmp_pat
     assert archivo.verificar(plan) is None
 
 
-@pytest.mark.parametrize("error", ["deja-cuerpo", "incluye-prosa-ajena"])
-def test_verificar_detecta_una_frontera_erronea_aunque_el_plan_sea_coherente(tmp_path, monkeypatch, error):
-    archivo = _mod_ruta("ledger_archive_frontera", SCRIPT)
-    cabecera = "**Evidencia GREEN** · 2026-12-09"
-    cuerpo = "- Resultado reproducible.\n"
-    protegido = "Decisión del equipo: conservar el procedimiento."
-    carpeta = _carpeta_con_evidencia(tmp_path, f"{cabecera}\n\n{cuerpo}\n{protegido}\n\n")
+@pytest.mark.parametrize("cabecera", ["**Evidencia** (GREEN · 2026-12-10)", "**Evidencia**: GREEN 2026-12-10"])
+@pytest.mark.parametrize("salto", ["\n", "\r\n"], ids=["lf", "crlf"])
+def test_archiva_la_lista_pegada_a_una_cabecera_con_texto(tmp_path, cabecera, salto):
+    bloque = f"{cabecera}\n- Resultado reproducible.\n- Comprobación adicional.\n"
+    carpeta = _carpeta_con_evidencia(tmp_path, bloque + "\n", despues="")
+    tasks = carpeta / "tasks.md"
+    tasks.write_bytes(tasks.read_text(encoding="utf-8").replace("\n", salto).encode("utf-8"))
+    informe = run_json(carpeta, "--fases-cerradas", "--apply")
 
-    def frontera_erronea(lineas, inicio, *args, **kwargs):
-        return inicio + 1 if error == "deja-cuerpo" else lineas.index(protegido, inicio) + 1
+    assert informe["evidencias"][0]["sha256"] == hashlib.sha256(bloque.encode()).hexdigest()
+    assert bloque.replace("\n", salto).encode() in (carpeta / "execution-history.md").read_bytes()
+    assert b"- Resultado reproducible." not in tasks.read_bytes()
 
-    monkeypatch.setattr(archivo, "fin_evidencia", frontera_erronea)
+
+@pytest.mark.parametrize("fragmento", ["Decisión del equipo: conservar el procedimiento.", "- Paso pendiente."],
+                         ids=["prosa", "lista"])
+@pytest.mark.parametrize("delimitador", ["RED: pytest", "TDD n/a: motivo", "---", "# Encabezado", ""],
+                         ids=["red", "tdd-na", "regla", "encabezado", "siguiente-tarea"])
+def test_archiva_hasta_el_delimitador_tras_una_cabecera_en_una_linea(tmp_path, fragmento, delimitador):
+    archivo = _mod_ruta("ledger_archive_bloque_delimitado", SCRIPT)
+    bloque = f"**Evidencia**: pytest 5 passed.\n\n{fragmento}\n"
+    despues = f"{delimitador}\n\n" if delimitador else ""
+    carpeta = _carpeta_con_evidencia(tmp_path, bloque + "\n", despues=despues)
     plan = archivo.planificar(carpeta, 400, FECHA, fases=True)
 
-    if error == "deja-cuerpo":
-        assert plan["evidencias"][0]["bloque"] == cabecera + "\n"
-        assert archivo.PUNTERO_EVIDENCIA + "\n\n" + cuerpo in plan["final"]
-    else:
-        assert protegido in plan["historial"] and protegido not in plan["final"]
+    assert [entrada["bloque"] for entrada in plan["evidencias"]] == [bloque]
+    assert fragmento not in plan["final"]
+    assert archivo.PUNTERO_EVIDENCIA + "\n\n" + despues + "### T-02" in plan["final"]
+    assert archivo.verificar(plan) is None
+
+
+@pytest.mark.parametrize("error", ["deja-cuerpo", "incluye-campo", "cruza-delimitador"])
+def test_verificar_detecta_una_frontera_erronea_aunque_el_plan_sea_coherente(tmp_path, error):
+    archivo = _mod_ruta("ledger_archive_frontera", SCRIPT)
+    cabecera = "**Evidencia GREEN** · 2026-12-09\n"
+    cuerpo = "\n- Resultado reproducible.\n"
+    sobrante = {"deja-cuerpo": "", "incluye-campo": "- **Deuda**: conservar el paso.\n",
+                "cruza-delimitador": "RED: pytest\n"}[error]
+    carpeta = _carpeta_con_evidencia(tmp_path, cabecera + cuerpo + sobrante + "\n")
+    plan = archivo.planificar(carpeta, 400, FECHA, fases=True)
+    assert archivo.verificar(plan) is None
+
+    bloque = cabecera if error == "deja-cuerpo" else cabecera + cuerpo + sobrante
+    fuente = plan["base_evidencia"]
+    inicio = fuente[:fuente.index(cabecera)].count("\n")
+    entrada = {"tarea": "T-01", "titulo": "T-01 · Evidencia", "inicio": inicio,
+               "bloque": bloque, "sha": hashlib.sha256(bloque.encode()).hexdigest()}
+    final = fuente.replace(bloque, archivo.PUNTERO_EVIDENCIA + "\n", 1)
+    plan.update(evidencias=[entrada], entradas=[entrada], final=final, despues=final.encode(),
+                historial=archivo.componer_historico(None, "demo", [entrada], FECHA)[0])
     assert archivo.verificar(plan) is not None, error
+
+
+def test_archiva_hasta_el_fin_del_ledger_sin_inventar_un_salto_de_linea(tmp_path):
+    archivo = _mod_ruta("ledger_archive_fin_de_ledger", SCRIPT)
+    texto = FC_CABECERA.format(e01="completado", x01="x", c01="- **Cerrada**: 2026-01-02\n", f1=2)
+    bloque = "**Evidencia**: primera comprobación.\n\n- Última comprobación."
+    carpeta = _carpeta(tmp_path, texto.partition("## Fase 2")[0] + bloque)
+    plan = archivo.planificar(carpeta, 400, FECHA, fases=True)
+
+    assert [entrada["bloque"] for entrada in plan["evidencias"]] == [bloque]
+    assert plan["final"].endswith(archivo.PUNTERO_EVIDENCIA)
+    assert archivo.verificar(plan) is None
