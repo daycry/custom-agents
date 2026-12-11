@@ -1,0 +1,333 @@
+"""Exercise the console measurement CLI and its server through an in-process transport."""
+
+import builtins
+import errno
+import http.client
+from http.server import HTTPServer
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import socket
+from socketserver import BaseServer
+import tempfile
+import threading
+import time
+
+import pytest
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "skills/plugin-panel/scripts/console_measure.py"
+PORT = 18769
+
+
+class Clock:
+    now = 0.0
+
+    def __init__(self):
+        self.waits = []
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        assert seconds >= 0
+        self.waits.append(seconds)
+        self.now += seconds
+        assert self.now < 3600, "the pass must finish within its virtual time budget"
+
+
+class ConsoleTransport:
+    """Deliver HTTP to the current handler in process and record binds and responses."""
+
+    def __init__(self):
+        self.server = None
+        self.binds = []
+        self.connects = []
+        self.requests = []
+        self.versions = {"tasks.md": set(), "journal": set()}
+        self.occupied = False
+        self.unavailable_path = None
+        self.closed = []
+
+    def socket(self, family, kind, *_args, **_kwargs):
+        assert (family, kind) == (socket.AF_INET, socket.SOCK_STREAM)
+        transport = self
+
+        class Listener:
+            def bind(self, address):
+                transport.binds.append(address)
+                assert address[0] == "127.0.0.1"
+                if transport.occupied:
+                    raise OSError(errno.EADDRINUSE, "port already in use")
+                self.address = (address[0], address[1] or PORT)
+
+            def getsockname(self):
+                return self.address
+
+            def setsockopt(self, *_args):
+                pass
+
+            def listen(self, _backlog):
+                pass
+
+            def close(self):
+                transport.closed.append(self)
+
+        return Listener()
+
+    def connect(self, connection):
+        address = (connection.host, connection.port)
+        self.connects.append(address)
+        assert self.server is not None and address == self.server.server_address
+        transport = self
+        request = io.BytesIO()
+        response = io.BytesIO()
+
+        class HandlerSocket:
+            def makefile(self, _mode, *_args):
+                return io.BytesIO(request.getvalue())
+
+            def sendall(self, data):
+                response.write(data)
+
+            def settimeout(self, _timeout):
+                pass
+
+        class ClientSocket:
+            def sendall(self, data):
+                request.write(data)
+
+            def makefile(self, _mode):
+                assert len(transport.requests) < 3000, "the pass must bound its requests"
+                method, path, _version = request.getvalue().split(b"\r\n", 1)[0].decode("ascii").split()
+                transport.observe_fixture()
+                if path.endswith(transport.unavailable_path or "\0"):
+                    response.write(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n")
+                else:
+                    transport.server.finish_request(HandlerSocket(), ("127.0.0.1", 1))
+                raw = response.getvalue()
+                transport.requests.append((method, path, raw.partition(b"\r\n\r\n")[2]))
+                return io.BytesIO(raw)
+
+            def close(self):
+                pass
+
+        connection.sock = ClientSocket()
+
+    def observe_fixture(self):
+        for workspace in self.server.workspaces.values():
+            ledgers = sorted(workspace.root.glob("docs/roadmap/*/tasks.md"))
+            journal = sorted(workspace.root.glob("docs/knowledge/journal/*.md"))
+            for kind, paths in (("tasks.md", ledgers), ("journal", journal)):
+                if paths:
+                    self.versions[kind].add(tuple(path.read_bytes() for path in paths))
+
+
+@pytest.fixture
+def bench(tmp_path, monkeypatch):
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temp))
+    clock = Clock()
+    transport = ConsoleTransport()
+    bind = HTTPServer.server_bind
+
+    def server_bind(server):
+        bind(server)
+        transport.server = server
+        snapshots = server.service.reads
+        snapshots.clock = clock
+        get = snapshots.get
+        real_thread = threading.Thread
+
+        class InlineRefresh(real_thread):
+            def start(self):
+                try:
+                    self.run()
+                finally:
+                    snapshots.threads.discard(self)
+
+        def inline_get(*args, **kwargs):
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setattr(threading, "Thread", InlineRefresh)
+                return get(*args, **kwargs)
+
+        snapshots.get = inline_get
+
+    monkeypatch.setattr(socket, "socket", transport.socket)
+    monkeypatch.setattr(socket, "getfqdn", lambda host: host)
+    monkeypatch.setattr(http.client.HTTPConnection, "connect", lambda connection: transport.connect(connection))
+    monkeypatch.setattr(HTTPServer, "server_bind", server_bind)
+    monkeypatch.setattr(BaseServer, "serve_forever", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(BaseServer, "shutdown", lambda _server: None)
+
+    spec = importlib.util.spec_from_file_location("console_measure", SCRIPT)
+    measure = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(measure)
+
+    def run(*args, runs=3):
+        def unexpected_sleep(_seconds):
+            pytest.fail("the pass must use the injected clock and sleep")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(time, "sleep", unexpected_sleep)
+            try:
+                return measure.main(
+                    ["--runs", str(runs), "--json", *args], clock=clock, sleep=clock.sleep
+                )
+            except SystemExit as error:
+                return error.code
+
+    return run, transport, clock, temp
+
+
+def read_report(capsys):
+    output = capsys.readouterr().out
+    return json.loads(output) if output.strip() else {}
+
+
+def test_pasada_completa_emite_metricas_por_vista(bench, capsys):
+    run, transport, _, _ = bench
+    status = run()
+    result = read_report(capsys)
+    assert result.get("fuente") == "medido"
+    assert status == 0
+    assert result["intervalo_sondeo_s"] == 2
+    views = result["vistas"]
+    assert set(views) == {"inicio", "plan", "actividad", "memoria"}
+    sizes = {}
+    for method, path, body in transport.requests:
+        if method == "GET" and path.startswith("/api/workspaces/"):
+            route = path.split("/", 4)[-1]
+            sizes.setdefault(route, []).append(len(body))
+    plan_route = next((route for route in sizes if route.startswith("plans/")), None)
+    assert plan_route is not None, "measure the open Plan view via its detail route"
+    for metric, routes in (
+        (views["inicio"], ("plans", "sessions", "runtimes", "native-sessions/cached")),
+        (views["plan"], (plan_route,)),
+        (views["actividad"], ("activity", "sessions")),
+        (views["memoria"]["con_cache"], ("memory",)),
+        (views["memoria"]["sin_cache"], ("memory",)),
+    ):
+        assert 0 <= metric["mediana_ms"] <= metric["p95_ms"] <= metric["maximo_ms"]
+        assert metric["peticiones_por_minuto"] == pytest.approx(30 * len(routes))
+        assert 0 < 30 * sum(min(sizes[route]) for route in routes) <= metric["bytes_por_minuto"]
+        assert metric["bytes_por_minuto"] <= 30 * sum(max(sizes[route]) for route in routes)
+
+
+def test_muta_ledger_y_journal_y_reproduce_sondeo_de_dos_segundos(bench):
+    run, transport, clock, _ = bench
+    status = run(runs=4)
+    assert len(transport.versions["tasks.md"]) >= 4
+    assert len(transport.versions["journal"]) >= 4
+    assert clock.waits.count(2) >= 4
+    routes = {route.split("/", 4)[-1] for method, route, _ in transport.requests
+              if method == "GET" and route.startswith("/api/workspaces/")}
+    assert {"plans", "activity", "memory", "sessions", "runtimes", "native-sessions/cached"} <= routes
+    assert any(route.startswith("plans/") for route in routes)
+    assert status == 0
+
+
+def test_memoria_mide_cache_caliente_de_diez_segundos_y_sin_cache(bench, capsys):
+    run, _, _, _ = bench
+    status = run()
+    memory = read_report(capsys).get("vistas", {}).get("memoria", {})
+    assert {"con_cache", "sin_cache"} <= memory.keys()
+    cached = memory["con_cache"]
+    uncached = memory["sin_cache"]
+    assert 8000 <= cached["mediana_ms"] <= 12000
+    assert 0 <= uncached["maximo_ms"] <= 2000
+    assert cached["p95_ms"] > uncached["p95_ms"]
+    assert status == 0
+
+
+def test_solo_escucha_en_loopback_y_escribe_en_el_temporal(bench, monkeypatch):
+    run, transport, _, temp = bench
+    writes = []
+    opened = {}
+
+    def resolve(path, dir_fd=None):
+        base = opened[dir_fd] if dir_fd is not None else Path.cwd()
+        return (base / os.fsdecode(path)).resolve()
+
+    def check(destination):
+        writes.append(destination)
+        assert destination.is_relative_to(temp)
+
+    def guard_open(open_file):
+        def wrapped(path, mode="r", *args, **kwargs):
+            if not isinstance(path, int) and any(flag in mode for flag in "wax+"):
+                check(resolve(path))
+            return open_file(path, mode, *args, **kwargs)
+        return wrapped
+
+    def guard_os_open(path, flags, *args, **kwargs):
+        destination = resolve(path, kwargs.get("dir_fd"))
+        if flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND):
+            check(destination)
+        fd = original_os_open(path, flags, *args, **kwargs)
+        opened[fd] = destination
+        return fd
+
+    def guard_change(operation):
+        def wrapped(path, *args, **kwargs):
+            check(resolve(path, kwargs.get("dir_fd")))
+            return operation(path, *args, **kwargs)
+        return wrapped
+
+    def guard_rename(operation):
+        def wrapped(src, dst, **kwargs):
+            check(resolve(src, kwargs.get("src_dir_fd")))
+            check(resolve(dst, kwargs.get("dst_dir_fd")))
+            return operation(src, dst, **kwargs)
+        return wrapped
+
+    original_os_open = os.open
+    with monkeypatch.context() as patch:
+        patch.setattr(builtins, "open", guard_open(builtins.open))
+        patch.setattr(io, "open", guard_open(io.open))
+        patch.setattr(os, "open", guard_os_open)
+        for operation in ("mkdir", "unlink", "remove", "rmdir"):
+            patch.setattr(os, operation, guard_change(getattr(os, operation)))
+        for operation in ("rename", "replace"):
+            patch.setattr(os, operation, guard_rename(getattr(os, operation)))
+        status = run("--port", str(PORT), runs=1)
+
+    assert transport.binds and all(address == ("127.0.0.1", PORT) for address in transport.binds)
+    assert transport.connects and set(transport.connects) == {("127.0.0.1", PORT)}
+    assert transport.closed
+    assert any(path.name == "tasks.md" for path in writes)
+    assert any(path.parent.name == "journal" and path.suffix == ".md" for path in writes)
+    assert status == 0
+
+
+def test_rechaza_workspace_fuera_del_temporal_antes_de_arrancar(bench):
+    run, transport, _, temp = bench
+    workspace = temp.with_name("workspace")
+    workspace.mkdir()
+    sentinel = workspace / "existing.txt"
+    sentinel.write_bytes(b"keep")
+
+    assert run("--workspace", str(workspace), runs=1) == 2
+    assert transport.binds == transport.connects == []
+    assert list(workspace.iterdir()) == [sentinel]
+    assert sentinel.read_bytes() == b"keep"
+
+
+def test_rechaza_puerto_ocupado_sin_elegir_otro(bench):
+    run, transport, _, _ = bench
+    transport.occupied = True
+
+    assert run("--port", str(PORT), runs=1) == 2
+    assert transport.binds == [("127.0.0.1", PORT)]
+    assert transport.connects == []
+
+
+def test_pasada_incompleta_sale_con_uno(bench):
+    run, transport, _, _ = bench
+    transport.unavailable_path = "/memory"
+
+    assert run(runs=1) == 1
+    assert any(path.endswith("/memory") for _, path, _ in transport.requests)

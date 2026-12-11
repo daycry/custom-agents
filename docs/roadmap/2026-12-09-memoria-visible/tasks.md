@@ -64,7 +64,7 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 ### T-01 — Herramienta de medición `console_measure.py` (E3a)
 
 - **Descripción**: Script que levanta la consola en `127.0.0.1` sobre un workspace temporal, cambia ledger y journal de fixture y mide por vista (inicio, plan, actividad, memoria) mediana, p95 y máximo del retraso cambio-respuesta del servidor, más peticiones y bytes por minuto en reposo con un cliente que reproduce el sondeo de 2 s. Se niega (exit 2) con puerto ocupado o workspace no temporal.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 11,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,6h · real —
 - **Supervisión**: est. 0,9h (≈25 % IA) · real —
@@ -88,6 +88,10 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 - [ ] Negativas: puerto ocupado, workspace no temporal (exit 2)
 
 **Notas**: Origen: `memoria-visible` C03 (E3a medición de la consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron de pasadas intercaladas y dispersión declarada: `docs/observability.md` (sección de benchmark de hooks). La consola ya sondea cada 2 s (`skills/plugin-panel/assets/control-center.js:331`) y cachea Memoria 10 s (`console_service.py:179-184`).
+
+RED: `tests/test_console_measure.py` falló con 7 fallos por aserción, exit 1 en 0,58 s. Faltan JSON medido por vista, cambios de fixture y sondeo, modos de caché y bind local. El esqueleto devuelve 125 donde se esperan 2 y 1. · 2026-12-11.
+
+**Evidencia**: Pytest declarado dio 7 fallos por aserción (1,37 s). El CLI con `--runs 3 --json` salió 125, el código del esqueleto RED, sin informe. Se verificó el transporte simulado con el handler y el TTL vigentes. La medición completa queda para GREEN.
 
 ### T-02 — Pasada de línea base de la consola (antes de cualquier cambio de UX)
 
