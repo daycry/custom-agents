@@ -1664,6 +1664,16 @@ RED: `skills/knowledge-services/scripts/test_kairos_config.py::test_lectura_y_es
 - Se reemplazaron el primer paso y el remedio de URL de `references/kairos.md` para reflejar los dos modos de configuración. Las guías EN y ES enlazan a esa referencia común.
 - `usage-meter` midió 0,08 h IA y 8 min de reloj para RED y GREEN, con cobertura completa. La ejecución real completa de CA-20 sigue pendiente, según [el informe](testing/kairos-it-real.md). La búsqueda de credenciales en `testing/*.md` devolvió cero coincidencias.
 
+
+RED: `tests/test_kairos_it_harness.py -k recibos_diferidos or recibo_no_aparece or nonce_con_recibo_previo` falló con 3 failed, 1 passed, 32 deselected in 53.64s (exit 1). Tres AssertionError: episodica y todo abortan al primer found: false, y la ausencia persistente omite el plazo del diagnóstico. El nonce con recibo previo ya se rechaza sin escribir. · 2026-12-11.
+
+**Evidencia, espera del recibo episódico (GREEN · 2026-12-11)**
+
+- `python -m pytest -q tests/test_kairos_it_harness.py` → `36 passed in 222.61s`. Captura y lápida con recibos diferidos en `episodica` y `todo`, diagnóstico al agotar el plazo y rechazo del nonce repetido antes de escribir.
+- `lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` previos. `scope-check.py --base 1436aaa` → `fuera de alcance (0)`. El grep de T-24 sobre `testing/*.md` devolvió cero coincidencias (exit 1). Conservación de párrafos y presupuesto de contexto → `93 passed in 121.13s`.
+- Se actualizó la URL local del [guion](testing/ca-20-guion.md) y de la ayuda para evitar el coste de intentar `::1` en Windows. El [informe](testing/kairos-it-real.md) incorpora lectura y publicación reales (OK 5 cada una, Kairos `06dca6e`) y el fallo por recibo diferido. La fase episódica real queda pendiente de repetir.
+- `usage-meter close --runtime codex` registró 0,06 h IA y 8 min de reloj, con cobertura completa.
+
 ## Historial archivado
 
 - 2026-12-09 · «Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02) — redacción para Kairos (T-01, T-02)» → [execution-history.md](execution-history.md) · SHA-256 `f140f856699f698dd55fb397457d590ae218ba4796f5956220d6b3a852eebfbd`

@@ -209,14 +209,19 @@ def check_publication(root, taxonomy, slug):
     return 4 + worker
 
 
-def read_event_status(client, event):
+def read_event_status(client, event, *, deadline=None):
     args = {campo: event[campo] for campo in ("project_id", "event_id")}
-    response = client.call_tool("event_status", args)
-    row = response.get("result", {}).get("structuredContent")
-    if not isinstance(row, dict):
-        raise CheckFailed("estado episódico", "no se pudo consultar el evento de prueba")
-    if row.get("found") is False and "receipt" not in row:
-        return None
+    while True:
+        response = client.call_tool("event_status", args)
+        row = response.get("result", {}).get("structuredContent")
+        if not isinstance(row, dict):
+            raise CheckFailed("estado episódico", "no se pudo consultar el evento de prueba")
+        if row.get("found") is not False or "receipt" in row:
+            break
+        remaining = 0 if deadline is None else deadline - monotonic()
+        if remaining <= 0:
+            return None
+        sleep(min(0.2, remaining))
     receipt, jobs = row.get("receipt"), row.get("jobs")
     if (not isinstance(receipt, dict) or receipt.get("status") != "accepted"
             or any(receipt.get(campo) != event[campo] for campo in ("event_id", "item_id", "version"))
@@ -225,12 +230,14 @@ def read_event_status(client, event):
     return row
 
 
-def check_event_status(client, event, worker):
-    deadline = monotonic() + 8
+EVENT_STATUS_TIMEOUT = 8
+
+
+def check_event_status(client, event, worker, deadline):
     while True:
-        row = read_event_status(client, event)
+        row = read_event_status(client, event, deadline=deadline)
         if row is None:
-            raise CheckFailed("estado episódico", "el evento de prueba no dejó recibo")
+            raise CheckFailed("estado episódico", "el recibo del evento de prueba no apareció en el plazo")
         if any(job.get("state") == "failed" for job in row["jobs"]):
             raise CheckFailed("estado episódico", "falló un trabajo del evento de prueba")
         if not worker or row.get("complete") is True:
@@ -246,7 +253,7 @@ def cleanup_event(client, event, worker):
                  "payload": {"title": "Limpieza de integración", "validation_status": "observed"}}
     # Si el envío pierde la respuesta, el recibo de la lápida confirma la limpieza.
     client.call_tool("remember", {"event": tombstone}, write=True)
-    check_event_status(client, tombstone, worker)
+    check_event_status(client, tombstone, worker, monotonic() + EVENT_STATUS_TIMEOUT)
 
 
 def check_episodes(root, taxonomy, slug):
@@ -272,11 +279,15 @@ def check_episodes(root, taxonomy, slug):
     if read_event_status(client, event) is not None:
         raise CheckFailed("nonce", "el evento de prueba ya existe, usa un nonce nuevo")
     worker = os.environ.get("KAIROS_IT_WORKER") == "1"
+    deadline = None
     try:
         run_sync(root, "episodic-sync.py", "captura episódica")
-        check_event_status(client, event, worker)
+        deadline = monotonic() + EVENT_STATUS_TIMEOUT
+        check_event_status(client, event, worker, deadline)
     finally:
-        if read_event_status(client, event) is not None:
+        if deadline is None:
+            deadline = monotonic() + EVENT_STATUS_TIMEOUT
+        if read_event_status(client, event, deadline=deadline) is not None:
             cleanup_event(client, event, worker)
     return 3 + worker
 
@@ -286,6 +297,9 @@ def main():
         "Configura KAIROS_IT_URL (origen para /mcp/ o URL completa del endpoint MCP), "
         "KAIROS_IT_PROJECT, KAIROS_IT_READ_KEY y "
         "KAIROS_IT_WRITE_KEY. Para un host público usa HTTPS y KAIROS_IT_ALLOW_REMOTE=1. "
+        "En Windows usa KAIROS_IT_URL=http://127.0.0.1:<puerto> para el proxy local. "
+        "Con localhost se intenta ::1 primero, lo que puede sumar unos 2 s por conexión "
+        "y agotar el plazo de lectura de 5 s. "
         "Las fases que escriben eventos requieren capture_mode summary o full configurado "
         "por un admin y permisos del dueño de la clave de escritura. "
         "Declara el worker en marcha con KAIROS_IT_WORKER=1."

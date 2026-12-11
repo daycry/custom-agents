@@ -2,7 +2,15 @@
 
 ## Estado al 2026-12-11
 
-**Ejecución real de `--fase todo` pendiente.** `docker ps` devolvió cero contenedores en ejecución. La comprobación de escucha local tampoco encontró los puertos de la pila documentada ni los del ensayo aislado previo. La carpeta privada del ensayo anterior ya no estaba disponible y la sesión carecía de las variables de las dos claves de prueba. T-24 queda `en-revision`.
+La sesión Kairos ejecutó las fases por separado en la pila aislada `kairos-ca20` con Kairos `06dca6e`. La versión declarada del plugin era `4.0.0`.
+
+| Fase | Resultado real |
+| --- | --- |
+| `--fase lectura` | `kairos-it: OK 5 comprobaciones` |
+| `--fase publicacion` | `kairos-it: OK 5 comprobaciones` |
+| `--fase episodica` | `kairos-it: FALLO estado episódico: el evento de prueba no dejó recibo`. Pendiente de repetir. |
+
+Para el nonce `e94200d1…`, el `event_id` calculado por el arnés coincidía con el del servidor (`0f86f43d…`). Kairos aceptó el evento con HTTP 202. La primera consulta de `event_status` devolvió `found: false` y el arnés abortó antes de que apareciera el recibo. El arnés corregido sondea hasta 8 s tras el envío y aplica la espera también al verificar la limpieza. Quedan pendientes la repetición real de la fase episódica y la ejecución real de `--fase todo`. T-24 sigue `en-revision`.
 
 ## Verificado en real en T-16
 
@@ -16,11 +24,11 @@ Se comprobó la secuencia completa con credenciales ficticias y la suma de las t
 
 | Requisito | Estado |
 | --- | --- |
-| Pila aislada y endpoint local | Pila ausente. La ruta prevista por el proxy es `/mcp/`. Pendiente confirmar la ruta efectiva del próximo despliegue. |
-| Política por admin y permisos de las claves y de sus dueños | Pendiente comprobar en la pila. El falso cubrió captura desactivada y falta de permiso. |
-| Worker en marcha | Pendiente confirmar y esperar a que terminen los trabajos reales. El falso cubrió la espera con `KAIROS_IT_WORKER=1`. |
-| Nonce y limpieza con lápidas | Verificados con el servidor falso. Pendiente adjuntar nonce, IDs y estados de retirada de una ejecución real. |
+| Pila aislada y endpoint local | Transporte verificado en `kairos-ca20` durante las tres fases. La ruta prevista por el proxy es `/mcp/`. |
+| Política por admin y permisos de las claves y de sus dueños | El evento aceptado acredita que la captura estaba habilitada y que la clave tenía permiso efectivo. Pendiente probar la denegación con la política desactivada o sin permiso en la pila real. |
+| Worker en marcha | La fase de publicación comprobó los trabajos documentales. Pendiente confirmar la finalización de los trabajos episódicos. |
+| Nonce y limpieza con lápidas | La fase de publicación confirmó la lápida documental. Pendiente adjuntar los IDs documentales y confirmar la lápida episódica en la repetición. |
 
-Completa los pasos del [guion de CA-20](ca-20-guion.md) y registra la última línea de `--fase todo`, el commit desplegado de Kairos y la versión del plugin ejecutada. El checkout inspeccionado para este informe fue Kairos `e0c94d730500a30f2935abae2e3649f8c2217860` y el manifiesto local del plugin declara `4.0.0`.
+Completa los pasos del [guion de CA-20](ca-20-guion.md) y registra la última línea de `--fase todo`, el commit desplegado de Kairos y la versión del plugin ejecutada. Las referencias de configuración del proxy proceden del checkout Kairos `e0c94d730500a30f2935abae2e3649f8c2217860`.
 
 En ese checkout, `location /mcp` conserva la URI y la envía a `http://memory-mcp:8791`, con el encabezado `Host` y la cookie vacía (repo knowledge-graphs, `web/nginx.conf:73-79`). `location /v1/` la envía a `http://memory-api:8790`, con `Host` y `X-Forwarded-For` (repo knowledge-graphs, `web/nginx.conf:63-69`).
