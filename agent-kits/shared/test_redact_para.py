@@ -1453,7 +1453,9 @@ def _comprobar_coste_t27(patron, limite_cpu, *, sin_cambios=False):
         if sin_cambios:
             assert salida == entrada
     referencia, grande = tiempos
-    assert grande <= 12 * referencia, (patron, tiempos)
+    # process_time avanza a saltos de ~15,6 ms en Windows: una referencia de 2-5 ticks
+    # hace oscilar el cociente; el margen fijo es el mismo que el de la otra medida de coste.
+    assert grande <= 12 * referencia + 0.25, (patron, tiempos)
     assert grande <= limite_cpu, (patron, tiempos, limite_cpu)
 
 
