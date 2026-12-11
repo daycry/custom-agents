@@ -95,6 +95,7 @@ const observationByView={
  overview:['portfolio','Cartera leída a las '],
  plans:['portfolio','Cartera leída a las '],
  plan:['plan','Plan leído a las '],
+ memory:['memory','Memoria leída a las '],
 }
 app.observed=(source,value)=>{
  const [expected,label]=observationByView[state.view]||[]

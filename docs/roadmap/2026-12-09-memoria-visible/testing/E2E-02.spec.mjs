@@ -1,5 +1,5 @@
 import {expect} from '@playwright/test'
-import {test} from './memory-fixture.mjs'
+import {test} from './fixtures/memory-fixture.mjs'
 
 test.use({serviceWorkers:'block'})
 

@@ -7,14 +7,17 @@ const activityOutcomes={
  failed:['Falló','close'],
  unknown:['Operación observada · resultado sin comunicar','activity'],
 }
+const memoryOrigins={approved:'Aprobada',legacy:'Heredada',candidate:'Propuesta',journal:'Journal'}
 
 export function createContext(app){
  const state=app.state
  let overviewSignature='',activitySignature='',transitionSignature='',memorySignature='',integrationSignature='',catalogSignature='',catalogData=null,memoryResult=null
+ let memorySearch=null,memoryDetail=false,memoryPending=false,memoryRequest=0,memoryNavigation
  let detailHost=null,selectedRun=null,detailSequence=0,detailSignature='',activityLegend=null
  function clear(){
   detailHost=null;selectedRun=null;detailSignature='';detailSequence++;activityLegend=null
   overviewSignature='';activitySignature='';transitionSignature='';memorySignature='';integrationSignature='';catalogSignature='';catalogData=null;memoryResult=null
+  memorySearch=null;memoryDetail=false;memoryPending=false;memoryRequest++
   for(const id of ['overview-content','activity-content','memory-content','integrations-content','catalog-content'])$(id).replaceChildren()
   $('memory-search').value='';$('catalog-search').value=''
  }
@@ -306,61 +309,197 @@ export function createContext(app){
   await refreshRun()
  }
  async function memory(){
-  const value=await app.api('memory')
-  if(state.view!=='memory')return
-  memoryResult=value;const signature=JSON.stringify([value.entradas,value.bandeja,value.backends,value.status,value.freshness?.state==='refresh_failed'])
-  if(signature===memorySignature)return;memorySignature=signature;renderMemory(value)
+  if(memoryNavigation!==state.navigation){
+   memoryNavigation=state.navigation;memorySearch=null;memoryDetail=false;memoryPending=false;memorySignature=''
+  }
+  if(memoryDetail||memorySearch||memoryPending)return
+  const current=memoryGuard()
+  let value
+  try{value=await app.api('memory')}
+  catch{
+   const retained=memoryResult?.observed_at?memoryResult:null
+   value=retained?{...retained,status:'partial',complete:false,freshness:{state:'refresh_failed'}}:{status:'unavailable'}
+  }
+  if(!current())return
+  memoryResult=value
+  const signature=JSON.stringify([value.entradas,value.bandeja,value.journal,value.status,value.issues,
+   value.observed_at,value.freshness?.state==='refresh_failed'])
+  if(signature===memorySignature){updateMemoryTime(value);return}
+  memorySignature=signature
+  const root=$('memory-content'),active=document.activeElement
+  const opener=root.contains(active)&&active?.id
+  renderMemory(value)
+  if(opener&&!focusById(opener))focusById('memory-search')
  }
- function entry(row,query=false){
+ function memoryGuard(){
+  const {epoch,navigation}=state,request=++memoryRequest
+  return ()=>state.view==='memory'&&state.epoch===epoch&&state.navigation===navigation&&memoryRequest===request
+ }
+ function updateMemoryTime(value){
+  const node=$('memory-reading-time'),date=new Date(value.observed_at??NaN)
+  if(!node||!Number.isFinite(date.getTime()))return
+  const age=Math.max(0,Math.floor((Date.now()-date.getTime())/1000))
+  const label='Lectura obtenida a las '+time(date)+' · hace '+age+' s'
+  if(node.textContent!==label)node.textContent=label
+  node.dateTime=date.toISOString()
+ }
+ function memoryHeader(root,value){
+  const reading=el('time',undefined,'small-muted')
+  reading.id='memory-reading-time'
+  reading.hidden=value.status==='unavailable'||!Number.isFinite(Date.parse(value.observed_at))
+  root.prepend(reading)
+  const codes=(value.issues||[]).map(issue=>issue?.status??issue).join(', ')
+  let message=''
+  if(value.freshness?.state==='refresh_failed'&&value.observed_at)
+   message='El refresco falló. Se conserva la lectura anterior y no se acredita su vigencia.'
+  else if(value.status==='partial')message='Lectura parcial'+(codes?' · '+codes:'')+'.'
+  else if(value.status==='unavailable')message='Memoria no disponible.'
+  else if(value.status==='calculating')message='Leyendo la memoria local del proyecto…'
+  if(message){
+   const note=el('p',message,value.status==='calculating'?'loading':'notice warning')
+   note.setAttribute('role','status');root.prepend(note)
+  }
+ }
+ function restoreMemory(opener){
+  memoryRequest++;memoryDetail=false;memoryPending=false;memorySignature=''
+  if(memorySearch)renderMemorySearch(memorySearch)
+  else if(memoryResult)renderMemory(memoryResult)
+  else return app.safe(memory)()
+  if(!focusById(opener,{preventScroll:false}))focusById('memory-search',{preventScroll:false})
+ }
+ async function queryMemory(body){
+  const current=memoryGuard()
+  memoryPending=true
+  try{
+   const result=await app.api('memory/query',{method:'POST',body:{...body,limit:10}})
+   if(current())return result
+  }
+  catch(error){if(current())throw error}
+  finally{if(current())memoryPending=false}
+ }
+ async function openMemoryEntry(id,opener){
+  const result=await queryMemory({operation:'show',id})
+  if(!result)return
+  memoryDetail=true
+  const source=result.selected,box=el('section',undefined,'document-view')
+  box.id='memory-entry-detail';box.tabIndex=-1
+  box.setAttribute('aria-labelledby','memory-entry-title')
+  for(const row of result.related?.sucesion||[]){
+   const predecessor=row.relation==='sustituye a'
+   const label=(predecessor?'Sustituye a ':'Sustituida por ')+row.id+
+    (row.entry?(row.entry.vigente&&!predecessor?' (vigente)':''):' (no encontrada)')
+   if(!row.entry){box.append(el('p',label,'notice warning'));continue}
+   const link=el('a',label)
+   link.href='#memory-entry-detail'
+   link.addEventListener('click',app.safe(async event=>{
+    event.preventDefault?.()
+    await openMemoryEntry(row.entry.id,opener)
+   }))
+   const line=el('p',undefined,'notice');line.append(link);box.append(line)
+  }
+  const heading=el('h2',source?.titular||id)
+  heading.id='memory-entry-title'
+  box.append(heading)
+  if(source){
+   if(source.ruta)box.append(el('p',source.ruta,'small-muted'))
+   box.append(el('p',source.version?'Versión '+source.version:'Versión sin datos','small-muted'))
+   const curator=source.curador,date=source.fecha_aprobacion
+   const approval=curator||date?'Curador: '+(curator||'sin datos')+' · Fecha de aprobación: '+(date||'sin datos'):'Curación: sin datos'
+   box.append(el('p',approval,'small-muted'))
+   if(source.proposed_by)box.append(el('p','Propuesta por '+source.proposed_by,'small-muted'))
+   if((result.issues||[]).some(issue=>['text_budget','output_budget','result_budget'].includes(issue)))
+    box.append(el('p','El detalle se ha recortado al límite de lectura.','notice warning'))
+   box.append(markdown(source.texto||'La entrada no contiene texto.'))
+   const citations=result.citations
+   box.append(el('h3','Sesiones que citan la entrada'))
+   if(citations?.sessions.length){
+    const list=el('ul'),journal=memoryResult?.journal?.sesiones||[]
+    for(const session of citations.sessions){
+     const known=journal.find(row=>row.session_id===session.session_id&&row.fecha===session.fecha)
+     list.append(el('li',[known?.resumen||session.resumen,session.fecha,session.session_id].filter(Boolean).join(' · ')))
+    }
+    box.append(list)
+   }
+   if(!citations)box.append(el('p','Citas del journal no disponibles.','small-muted'))
+   else if(citations.status==='incomplete')box.append(el('p','Lectura parcial del journal. Puede haber más sesiones.','notice warning'))
+   else if(!citations?.sessions.length)box.append(el('p','Sin sesiones que la citen.','small-muted'))
+  }else{
+   box.append(el('p',result.status==='ambiguous'?'Hay varias entradas con ese ID.':'El detalle de la entrada no está disponible.','notice warning'))
+  }
+  box.append(button('Volver a memoria',()=>restoreMemory(opener),'quiet','arrow'))
+  box.addEventListener('keydown',event=>{
+   if(event.key==='Escape'){event.preventDefault();restoreMemory(opener)}
+  })
+  $('memory-content').replaceChildren(box)
+  app.observed?.('memory',result.status==='unavailable'?undefined:result.observed_at)
+  focusById(box.id,{preventScroll:false})
+ }
+ function entry(row){
   const item=el('article',undefined,'knowledge-item'),mark=el('div',undefined,'illustration-icon'),copy=el('div')
-  mark.append(icon('file'));copy.append(el('h3',row.titular||row.id||'Entrada de conocimiento'))
-  const text=row.resumen||row.texto||row.evidencia
+  mark.append(icon('file'));copy.append(el('h3',row.titular||row.resumen||row.candidato||row.id||'Entrada de conocimiento'))
+  const text=row.texto||row.evidencia
   if(text)copy.append(el('p',String(text).slice(0,450)))
   const meta=el('div',undefined,'knowledge-meta')
-  meta.append(el('span',row.tipo||row.category||'Conocimiento'),el('span',row.estado||'Sin estado'),el('span',row.version?'Versión '+row.version:'Versión sin datos'))
+  for(const label of [row.tipo||row.category,row.estado,row.version?'Versión '+row.version:row.fecha])
+   if(label)meta.append(el('span',label))
   copy.append(meta)
-  if(row.id)copy.append(button('Leer la entrada',app.safe(async()=>{
-   const result=await app.api('memory/query',{method:'POST',body:{operation:'show',id:row.id,limit:10}})
-   const selected=result.selected
-   const source=selected||result.entries?.[0]
-   const box=el('div',undefined,'document-view')
-   box.append(el('h2',source?.titular||row.id),el('p',source?.ruta||row.ruta||'Fuente local','small-muted'),
-    markdown(source?.texto||source?.cuerpo||'La entrada no se pudo recuperar de forma completa.'),
-    button('Volver a memoria',()=>{memorySignature='';app.safe(memory)()},'quiet','arrow'))
-   $('memory-content').replaceChildren(box)
-  }),'quiet','arrow'))
+  const origin=memoryOrigins[row.origen]
+  if(origin||row.ruta)copy.append(el('p',['Procedencia',origin,row.ruta].filter(Boolean).join(' · '),'small-muted'))
+  if(row.id){
+   const opener='memory-entry-'+encodeURIComponent(row.id)
+   const read=button('Leer la entrada',app.safe(()=>openMemoryEntry(row.id,opener)),'quiet','arrow')
+   read.id=opener;copy.append(read)
+  }
   item.append(mark,copy);return item
  }
  function renderMemory(value){
   const root=$('memory-content'),grid=el('div',undefined,'memory-grid')
-  if(value.status==='calculating'){loading(root,'Leyendo la memoria local del proyecto…');return}
+  root.replaceChildren()
+  app.observed?.('memory',value.observed_at)
+  memoryHeader(root,value);updateMemoryTime(value)
+  if(value.status==='calculating'||value.status==='unavailable')return
   const corpus=panel('Memoria local','Fuentes del proyecto, separadas por estado')
   const rows=value.entradas||[]
-  if(rows.length)for(const row of rows)corpus.append(entry(row))
-  else{
+  if(rows.length){
+   for(const row of rows)corpus.append(entry(row))
+   grid.append(corpus)
+  }else if(value.status==='ok'||value.status==='not_found'){
    const body=el('div');empty(body,'Lo que vale la pena recordar.','Cuando haya decisiones o aprendizajes guardados, podrás consultarlos aquí con sus fuentes.','memory',
-    [button('Preparar una propuesta',app.safe(()=>app.newSession('Propuesta de memoria','Ayúdame a proponer conocimiento reutilizable del proyecto con evidencia. Usa el proceso de knowledge-curator; no lo apruebes ni publiques por tu cuenta.')),'secondary')]);corpus.append(body)
+    [button('Preparar una propuesta',app.safe(()=>app.newSession('Propuesta de memoria','Ayúdame a proponer conocimiento reutilizable del proyecto con evidencia. Usa el proceso de knowledge-curator; no lo apruebes ni publiques por tu cuenta.')),'secondary')])
+   corpus.append(body);grid.append(corpus)
   }
-  const explanation=panel('Cada cosa en su lugar.','La memoria local funciona sin servicios externos'),body=el('div',undefined,'memory-explanation')
-  for(const [title,text] of [['Aprobado','Decisiones, reglas y aprendizajes que han pasado el proceso de curación.'],
-   ['Propuestas','Candidatos pendientes de revisión. No se convierten en reglas por aparecer en esta vista.'],
-   ['Journal','Continuidad de sesiones. Describe lo ocurrido y conserva pendientes; no es conocimiento aprobado.'],
-   ['Servicios externos y Graphify','Integraciones opcionales con funciones diferentes. Configurar una no demuestra que esté conectada ni que su respuesta sea correcta.']]){
-   body.append(el('h3',title),el('p',text))
+  const sources=el('div')
+  for(const [title,entries] of [['Propuestas pendientes',value.bandeja?.estados?.pending?.items],
+   ['Sesiones recientes del journal',value.journal?.sesiones]]){
+   if(!entries?.length)continue
+   const section=panel(title)
+   for(const row of entries)section.append(entry(row))
+   sources.append(section)
   }
-  body.append(button('Ver integraciones',app.safe(()=>app.navigate('integrations')),'quiet','plug'))
-  explanation.append(body);grid.append(corpus,explanation);root.replaceChildren(grid)
-  if(value.status!=='ok')root.prepend(el('p','La vista puede ser parcial o no estar disponible. Consulta los estados antes de interpretar una ausencia.','notice warning'))
-  if(value.freshness?.state==='refresh_failed')root.prepend(el('p','La actualización falló. Esta es la última lectura disponible, con su fecha original.','notice warning'))
+  sources.append(button('Ver integraciones',app.safe(()=>app.navigate('integrations')),'quiet','plug'))
+  grid.append(sources)
+  if(grid.children.length)root.append(grid)
+ }
+ function renderMemorySearch(result){
+  const root=$('memory-content'),box=panel('Resultados locales','La búsqueda no activa servicios externos')
+  if(result.entries?.length)for(const row of result.entries)box.append(entry(row))
+  else if(result.status==='not_found')box.append(el('p','No hay resultados en esta consulta.'))
+  root.replaceChildren(box)
+  app.observed?.('memory',result.status==='unavailable'?undefined:result.observed_at)
+  memoryHeader(root,result);updateMemoryTime(result)
  }
  $('memory-search-form').addEventListener('submit',app.safe(async event=>{
   event.preventDefault();const text=$('memory-search').value.trim()
-  if(!text){memorySignature='';await memory();return}
-  const result=await app.api('memory/query',{method:'POST',body:{operation:'search',text,limit:10}})
-  const root=$('memory-content'),box=panel('Resultados locales','La búsqueda no activa servicios externos')
-  if(result.entries?.length)for(const row of result.entries)box.append(entry(row,true))
-  else{const body=el('div');empty(body,'No hay resultados en esta consulta.','Refina los términos y comprueba las fuentes; una ausencia no demuestra que no exista conocimiento.','search',[],true);box.append(body)}
-  root.replaceChildren(box)
+  if(!text){
+   memoryRequest++;memorySearch=null;memoryDetail=false;memoryPending=false;memorySignature=''
+   await memory();return
+  }
+  const result=await queryMemory({operation:'search',text})
+  if(!result)return
+  memorySearch=result;memoryDetail=false;renderMemorySearch(result)
+  const heading=$('memory-content').querySelector('h2')
+  heading.id='memory-search-results';heading.tabIndex=-1
+  focusById(heading.id,{preventScroll:false})
  }))
  async function integrations(){
   const [data,runtimeData]=await Promise.all([app.api('integrations'),app.api('runtimes')])

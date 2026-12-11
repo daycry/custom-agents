@@ -340,37 +340,37 @@ La regresión de consola y panel abarcó 51 archivos en pytest (2.043 aprobadas 
 
 ## Fase 3 — Memoria en la consola (E1, E2)
 
-**Estado**: en-progreso · **Estimado**: 9,2h IA · **Real**: — · **Coste est.**: 1.732 € · **Tokens est.**: 6,59M
+**Estado**: en-revision · **Estimado**: 9,2h IA · **Real**: — · **Coste est.**: 1.732 € · **Tokens est.**: 6,59M
 
 > Sobre la base común de la Fase 2. No edita `knowledge-find.py` (eso es de la Fase 8).
 
 ### T-08 — E1: frescura y procedencia en la vista Memoria
 
 - **Descripción**: `memory()` y `memory_query()` devuelven `observed_at`, `freshness`, `status`, `issues` y procedencia por fila (aprobada/heredada/propuesta/journal). `console-context.js` pinta la hora de lectura en hora local con su edad, los cinco estados (ok, parcial con código, calculando, refresco fallido, no disponible) y etiqueta y ruta relativa por fila. Crea el workspace de fixture que reutilizan los E2E de consola-ux.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 12,0h · real —
-- **Tiempo IA (ejec.)**: est. 3,0h · real —
+- **Tiempo IA (ejec.)**: est. 3,0h · real 0,21h (GREEN conjunto de T-08 a T-11)
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
 - **Previsión IA**: 1,98M in / 172k out tok · 17 €
 - **Dependencias**: T-05, T-06, T-07
 - **Tipo**: frontend
-- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `skills/plugin-panel/assets/console-context.js`, `tests/test_console_service.py`, `tests/console-live.test.mjs`, `docs/roadmap/2026-12-09-memoria-visible/testing/`, `docs/roadmap/2026-12-09-memoria-visible/testing/E2E-01.spec.mjs`, `docs/roadmap/2026-12-09-memoria-visible/testing/memory-fixture.py`, `docs/roadmap/2026-12-09-memoria-visible/testing/memory-fixture.mjs`
+- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `skills/plugin-panel/scripts/panel_data.py`, `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/control-center.js`, `tests/test_console_service.py`, `tests/console-live.test.mjs`, `docs/roadmap/2026-12-09-memoria-visible/testing/`, `docs/roadmap/2026-12-09-memoria-visible/testing/E2E-01.spec.mjs`, `docs/roadmap/2026-12-09-memoria-visible/testing/fixtures/memory-fixture.py`, `docs/roadmap/2026-12-09-memoria-visible/testing/fixtures/memory-fixture.mjs`
 - **Cubre (tests)**: E2E-01
 - **Verificación**:
   - `python -m pytest -q tests/test_console_service.py` → verde: `observed_at`, `freshness`, `status`, `issues` y procedencia sin rutas absolutas (CA-01..CA-04)
   - `node --test tests/console-live.test.mjs` → verde con los cinco estados de Memoria
 
 **Criterios de aceptación**
-- [ ] Memoria muestra la hora de lectura en hora local y su edad; no muestra «último cambio» salvo que la fuente lo declare, nunca el `mtime` (CA-01)
-- [ ] Corpus que supera el presupuesto: aviso «parcial» con el código y la lista vacía no se rotula «no hay conocimiento» (CA-02)
-- [ ] Refresco fallido: se conserva la vista con su hora original y «no se acredita su vigencia» (CA-03)
-- [ ] Cada fila lleva etiqueta de procedencia y ruta relativa; ninguna ruta absoluta en HTML ni JSON (CA-04)
-- [ ] El pie no pinta la hora de cartera en Memoria: usa el mecanismo de T-07
+- [x] Memoria muestra la hora de lectura en hora local y su edad; no muestra «último cambio» salvo que la fuente lo declare, nunca el `mtime` (CA-01)
+- [x] Corpus que supera el presupuesto: aviso «parcial» con el código y la lista vacía no se rotula «no hay conocimiento» (CA-02)
+- [x] Refresco fallido: se conserva la vista con su hora original y «no se acredita su vigencia» (CA-03)
+- [x] Cada fila lleva etiqueta de procedencia y ruta relativa; ninguna ruta absoluta en HTML ni JSON (CA-04)
+- [x] El pie no pinta la hora de cartera en Memoria: usa el mecanismo de T-07
 
 **Subtareas**
-- [ ] Contrato del servicio (`observed_at`, `freshness`, `status`, `issues`)
-- [ ] Estados y etiquetas en el cliente
-- [ ] Fixture con Unicode y cambio de vista durante la lectura
+- [x] Contrato del servicio (`observed_at`, `freshness`, `status`, `issues`)
+- [x] Estados y etiquetas en el cliente
+- [x] Fixture con Unicode y cambio de vista durante la lectura
 
 **Notas**: Origen: `memoria-visible` C01 (E1 frescura y procedencia); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `agent-kits/shared/knowledge-view.py:226-227,291` y `skills/plugin-panel/assets/page-memoria.js:466,545` (texto del aviso). Iteración de UI incluida (+0,5 h, `session-visibility`). El fixture de Memoria también se usa en E2E-02.
 
@@ -379,10 +379,16 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-01.spec.
 
 **Evidencia**: `usage-meter` (Codex) persistió las cuatro ventanas solapadas de RED de T-08 a T-11. El medidor registró 12 min de reloj y 0,14 h IA para la pasada conjunta, sin repartir ese tiempo entre tareas.
 
+**Evidencia** · GREEN · `test_console_service.py` 9 passed, `console-live.test.mjs` 32 passed y E2E-01 4/4 en Chromium. `panel_data.py` añade la procedencia en la proyección existente y `control-center.js` registra Memoria como fuente del pie.
+
+**Evidencia** · Tras mover los fixtures, Chromium E2E-01 4/4 y E2E-02 3/3 (`--workers 1 --retries 0`). `node --test tests/console-live.test.mjs` 32/32.
+
+`usage-meter` persistió las cuatro ventanas GREEN solapadas. La pasada conjunta llevó 16 min de reloj y 0,21 h IA, contabilizadas una vez en T-08.
+
 ### T-09 — E2: proyección de curador/fecha y operación de detalle con sucesión
 
 - **Descripción**: `compact()` proyecta `curador`, `fecha_aprobacion` y `proposed_by` (o `null`). La operación de detalle por ID (decide el implementador: `detail` nueva o `show` ampliado) une texto, versión, sucesión y vigente usando `knowledge-find.py` `relaciones`. Primero verifica si esos campos salen de los registros de `approved/` que `knowledge-view.py` ya carga.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,8h · real —
 - **Supervisión**: est. 0,7h (≈25 % IA) · real —
@@ -395,25 +401,27 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-01.spec.
   - `python -m pytest -q agent-kits/shared/test_knowledge_view.py` → verde: curador/fecha/versión, «sin datos» en legacy, sucesión desde `relaciones`, ambiguo sin detalle (CA-05, CA-06)
 
 **Criterios de aceptación**
-- [ ] Entrada con `curador` y `fecha_aprobacion` los muestra; sin ellos dice «sin datos» y no inventa valores (CA-05)
-- [ ] A sustituida por B: lo primero es «Sustituida por B (vigente)» con enlace; un test afirma que la consola no calcula sucesión (CA-06)
-- [ ] Sucesor ausente del corpus: «Sustituida por <ID> (no encontrada)» sin marcar vigente; colisión de IDs: `ambiguous`
-- [ ] No se edita `knowledge-find.py`: la sucesión se consume por su interfaz actual
+- [x] Entrada con `curador` y `fecha_aprobacion` los muestra; sin ellos dice «sin datos» y no inventa valores (CA-05)
+- [x] A sustituida por B: lo primero es «Sustituida por B (vigente)» con enlace; un test afirma que la consola no calcula sucesión (CA-06)
+- [x] Sucesor ausente del corpus: «Sustituida por <ID> (no encontrada)» sin marcar vigente; colisión de IDs: `ambiguous`
+- [x] No se edita `knowledge-find.py`: la sucesión se consume por su interfaz actual
 
 **Subtareas**
-- [ ] Verificar origen de `curador`/`fecha_aprobacion`
-- [ ] Proyección en `compact()`
-- [ ] Detalle con vigente y casos límite
+- [x] Verificar origen de `curador`/`fecha_aprobacion`
+- [x] Proyección en `compact()`
+- [x] Detalle con vigente y casos límite
 
 **Notas**: Origen: `memoria-visible` C02 (E2 del índice al detalle); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `agent-kits/shared/knowledge-view.py:285-325` (compact y relaciones) y su tope `MAX_OUTPUT_BYTES` en la línea 22. Si los registros de `approved/` no traen curador/fecha, esa proyección pasa a T-34 (Fase 8) y esta tarea se reduce a la sucesión.
 
 
 RED: `agent-kits/shared/test_knowledge_view.py` falló con 4 aserciones pytest: faltan curador, fecha y autor de la propuesta, los nulos de legacy y la llamada a relaciones al abrir show con sucesor presente o ausente. · 2026-12-11.
 
+**Evidencia** · GREEN · `test_knowledge_view.py` 161 passed, 1 skipped por privilegios de symlink. `show` usa `relaciones` y el frontmatter aprobado. El panel servido solicita el formato de detalle que ya consumía. Cinco pruebas HTTP dirigidas verificaron las operaciones existentes.
+
 ### T-10 — E2: sesiones del journal que citan el ID exacto (lectura acotada)
 
 - **Descripción**: Búsqueda de las entradas del journal que citan el ID exacto, acotada en ficheros y bytes y con estado `incomplete` si no lee todo. No modifica `journal.py` (lleva un bloque replicado de `redact.py`, ADR-016): se lee desde `knowledge-view.py` o un lector nuevo.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,3h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -426,24 +434,26 @@ RED: `agent-kits/shared/test_knowledge_view.py` falló con 4 aserciones pytest: 
   - `python -m pytest -q agent-kits/shared/test_knowledge_view.py tests/test_copias_declaradas.py` → verde: solo ID exacto cuenta; tope de ficheros y bytes; `incomplete` visible
 
 **Criterios de aceptación**
-- [ ] De dos sesiones, la que cita el ID exacto aparece y la que solo comparte palabras del titular no (CA-07)
-- [ ] Sin citas: «sin sesiones que la citen»; fuera de tope: `incomplete` y «puede haber más sesiones»
-- [ ] `journal.py` no cambia y `test_copias_declaradas.py` sigue verde
+- [x] De dos sesiones, la que cita el ID exacto aparece y la que solo comparte palabras del titular no (CA-07)
+- [x] Sin citas: «sin sesiones que la citen»; fuera de tope: `incomplete` y «puede haber más sesiones»
+- [x] `journal.py` no cambia y `test_copias_declaradas.py` sigue verde
 
 **Subtareas**
-- [ ] Lector acotado del journal
-- [ ] Estado `incomplete`
-- [ ] Test de similitud frente a ID exacto
+- [x] Lector acotado del journal
+- [x] Estado `incomplete`
+- [x] Test de similitud frente a ID exacto
 
 **Notas**: Origen: `memoria-visible` C02 (E2 del índice al detalle); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. `journal.py` es hotspot (2.850 líneas) y kairos-memory F1 toca su bloque replicado: no se edita aquí.
 
 
 RED: `agent-kits/shared/test_knowledge_view.py + tests/test_copias_declaradas.py` falló con 4 aserciones pytest: faltan citas exactas, estado de lectura vacía y lectura con los topes de ficheros y bytes instrumentados. Las 26 pruebas de copias pasan. · 2026-12-11.
 
+**Evidencia** · GREEN · `test_knowledge_view.py + test_copias_declaradas.py` 187 passed, 1 skipped por privilegios de symlink. Topes de 32 ficheros, 256 KiB y 250 ms, con hasta 256 nombres en el listado. Un sondeo con reloj simulado verificó el plazo antes del listado y tras la lectura, el rechazo de metadatos duplicados y la proyección exclusiva de fecha y sesión.
+
 ### T-11 — E2: vista de detalle en la consola y E2E de CA-05..CA-08
 
 - **Descripción**: Ruta de detalle en `console_service.py` y vista en `console-context.js`: texto, versión, curador y fecha, sucesión primero, vigente enlazado y sesiones citantes, en <= 2 peticiones y <= 64 KiB (con aviso si se recorta).
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5,5h · real —
 - **Tiempo IA (ejec.)**: est. 1,6h · real —
 - **Supervisión**: est. 0,4h (≈25 % IA) · real —
@@ -457,13 +467,13 @@ RED: `agent-kits/shared/test_knowledge_view.py + tests/test_copias_declaradas.py
   - `node --test tests/console-live.test.mjs` → verde con el detalle de Memoria
 
 **Criterios de aceptación**
-- [ ] Desde un acierto el detalle llega en <= 2 peticiones y <= 64 KiB; si se recorta, lo dice (CA-08)
-- [ ] Las filas sustituidas muestran primero la vigente (CA-06) y las sesiones citantes solo por ID exacto (CA-07)
+- [x] Desde un acierto el detalle llega en <= 2 peticiones y <= 64 KiB; si se recorta, lo dice (CA-08)
+- [x] Las filas sustituidas muestran primero la vigente (CA-06) y las sesiones citantes solo por ID exacto (CA-07)
 
 **Subtareas**
-- [ ] Ruta de detalle
-- [ ] Vista y enlaces
-- [ ] Casos E2E del test-plan
+- [x] Ruta de detalle
+- [x] Vista y enlaces
+- [x] Casos E2E del test-plan
 
 **Notas**: Origen: `memoria-visible` C02 (E2 del índice al detalle); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `Leer la entrada` en `skills/plugin-panel/assets/console-context.js:269-279`.
 
@@ -471,6 +481,8 @@ RED: `agent-kits/shared/test_knowledge_view.py + tests/test_copias_declaradas.py
 
 
 RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-02.spec.mjs` falló con 1 aserción pytest, 3 Node y 3 Playwright: faltan citas en el detalle, enlace a la vigente, curación sin datos y aviso de recorte. El HTTP del detalle extenso ya respeta las 2 peticiones y 64 KiB. · 2026-12-11.
+
+**Evidencia** · GREEN · `test_console_service.py` 9 passed, `console-live.test.mjs` 32 passed y E2E-02 3/3 en Chromium. Sondeo a 375 px con Enter, Tab y Escape, foco devuelto al disparador. Suites vecinas del panel 96 passed, Node 36 passed. Batería ampliada de consola 952 passed, 1 skipped y 6 fallos de codificación en `memory-fixture.py`, reproducidos sobre una extracción de `82beff6`.
 
 ## Fase 4 — Actividad, errores y espera progresiva
 

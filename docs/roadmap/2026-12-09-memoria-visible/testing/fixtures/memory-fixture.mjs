@@ -7,7 +7,7 @@ import {createInterface} from 'node:readline'
 import {fileURLToPath} from 'node:url'
 import {test as base} from '@playwright/test'
 
-const repo=process.env.QA_REPO_ROOT||fileURLToPath(new URL('../../../..',import.meta.url))
+const repo=process.env.QA_REPO_ROOT||fileURLToPath(new URL('../../../../..',import.meta.url))
 const script=fileURLToPath(new URL('./memory-fixture.py',import.meta.url))
 
 export const test=base.extend({

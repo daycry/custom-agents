@@ -180,12 +180,29 @@ class Service:
         workspace=self.workspace(ident)
         def compute():
             value=DATA._scrub_memoria(DATA.memoria(workspace.root),lambda text:C.scrub(text,workspace.root))
+            for entry in value['entradas']:
+                if entry['origen']=='proyecto':
+                    entry['origen']='legacy'
             return DATA.ajustar_memoria(value,240*1024)
-        return self.snapshot(workspace,'memory',compute,{'status':'calculating','complete':False,'entradas':[]},10)
+        value=self.snapshot(workspace,'memory',compute,
+                            {'status':'calculating','complete':False,'entradas':[],'observed_at':None,'issues':[]},10)
+        if value['freshness']['state']=='refresh_failed':
+            value['issues'].append({'status':'refresh_failed'})
+        return value
     def memory_query(self,ident,payload):
         workspace=self.workspace(ident);helper=C.bundled('knowledge-view.py')
         C.need(type(payload) is dict and set(payload)<= {'operation','text','id','area','tipo','limit'} and helper.valid_request(**payload),'invalid_memory_query')
-        return self.public(workspace,helper.query(workspace.root,**payload))
+        value=self.public(workspace,helper.query(workspace.root,**payload))
+        available=value['status']!='unavailable'
+        value['freshness']={'state':'current' if available else 'unavailable','age_seconds':0 if available else None}
+        citations=value.get('citations')
+        if citations:
+            sessions=citations['sessions']
+            citations['sessions']=[row for row in sessions if C.scrub(row['session_id'],workspace.root)==row['session_id']]
+            if len(citations['sessions'])!=len(sessions):
+                citations['status']='incomplete'
+        workspace.validate()
+        return helper.bound_output(value,C.encoded)
     def activity(self,ident):
         workspace=self.workspace(ident)
         history,reason=DATA.activity_history(workspace.root)

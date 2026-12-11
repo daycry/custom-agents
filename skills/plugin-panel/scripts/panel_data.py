@@ -752,7 +752,7 @@ def _fila_entrada(e, redact, sucesion):
     fecha = _fecha_ok((e.get('fecha') or '').strip())
     return {'id': e['id'], 'tipo': _redactado(redact, e['tipo'], 160) or '', 'estado': _redactado(redact, e['estado'], 160) or '',
             'area': _redactado(redact, e['area'], 160) or '', 'titular': _redactado(redact, e['titular'], 160) or '',
-            'fecha': fecha,
+            'fecha': fecha, 'ruta': e['ruta'],
             'iniciativa': _redactado(redact, e.get('iniciativa') or '', 80),
             'origen': 'approved' if str(e['ruta']).startswith('docs/knowledge/approved/') else 'proyecto',
             'vigente': e['estado'] != 'obsoleta' and not sustituida,
@@ -878,6 +878,7 @@ def _bandeja(project, reader, find, redact, aprobadas):
             lectura = reader.read_text(project, ruta + '/' + nombre, max_bytes=16 * 1024)
             fm, cuerpo = find.frontmatter(lectura['text']) if lectura['status'] == 'ok' else ({}, '')
             items.append({'candidato': _redactado(redact, nombre, 160),
+                          'origen': 'candidate', 'ruta': ruta + '/' + nombre,
                           'titular': _redactado(redact, _titular_candidato(cuerpo) or None, 160),
                           'category': _redactado(redact, fm.get('category') or None, 40)})
         estados[estado] = {'situacion': 'ok' if listado['complete'] else 'incompleto', 'n': len(nombres), 'items': items}
@@ -1005,7 +1006,9 @@ def _journal(project, redact):
         if not isinstance(e, dict):
             continue
         c = e.get('continuidad') if isinstance(e.get('continuidad'), dict) else {}
-        sesiones.append({'fecha': _fecha_ok(str(e.get('fecha') or '')),
+        sesiones.append({'fecha': _fecha_ok(str(e.get('fecha') or '')), 'origen': 'journal',
+                         'ruta': 'docs/knowledge/journal/' + e['entry'],
+                         'session_id': e['session_id'] if e.get('identity_resolvable') else None,
                          'iniciativa': _redactado(redact, e.get('iniciativa') or '', 80),
                          'resumen': _redactado(redact, e.get('resumen') or '', 240),
                          'objetivo': _redactado(redact, c.get('objetivo'), 240),
@@ -1229,6 +1232,7 @@ def _plan_body(data, scrub):
 # `ultima` y los numeros son vocabulario, identidad o forma y quedan intactos.
 _DISPLAY_KEYS = frozenset(('titular', 'texto', 'evidencia', 'estado_detalle', 'ruta',
                            'tipo', 'estado', 'area', 'category', 'relation',
+                           'curador', 'fecha_aprobacion', 'proposed_by',
                            'response_text', 'note', 'slug', 'titulo', 'literal', 'est_texto', 'fase_nombre',
                            'descripcion', 'criterio', 'verificacion', 'ejecutada', 'salida', 'cabecera', 'gap',
                            'correccion', 'candidato', 'ui_url', 'resumen', 'objetivo', 'punto_actual',
@@ -1240,6 +1244,7 @@ _SECTION_KEYS = frozenset(('title', 'text'))
 # a short account name), so the cut happens HERE, after scrubbing, never before.
 _CAPS = {'titular': (160, None), 'estado_detalle': (160, None), 'area': (160, None), 'tipo': (160, None),
          'estado': (160, None), 'category': (160, None), 'relation': (160, None),
+         'curador': (160, None), 'fecha_aprobacion': (160, None), 'proposed_by': (160, None),
          'evidencia': (1000, None), 'ruta': (1000, None), 'texto': (12000, None),
          'response_text': (1000, 2048), 'note': (500, 1024),
          'slug': (80, None), 'titulo': (160, None), 'literal': (48, None), 'est_texto': (120, None),
@@ -1360,6 +1365,8 @@ def _scrub_memoria(datos, scrub):
     for sesion in (journal.get('sesiones') if isinstance(journal, dict) else None) or []:
         if isinstance(sesion, dict):
             sesion['iniciativa'] = iniciativa(sesion.get('iniciativa'))
+            if sesion.get('session_id') and scrub(sesion['session_id']) != sesion['session_id']:
+                sesion['session_id'] = None
     datos = _scrubbed(datos, scrub)
     # Topes de la pagina tras anonimizar: `category` y el `tipo` de un backend (40), la `iniciativa` ya se acoto a 80.
     for estado in ((bandeja or {}).get('estados') or {}).values() if isinstance(bandeja, dict) else ():
@@ -1917,7 +1924,8 @@ class RutasDatos:
             helper = _load_memory()
             if not helper.valid_request(**payload):
                 return 400, b'Panel request unavailable.'
-            body = _encoded(_scrubbed(helper.query(self.project, **payload), self.scrub))
+            options = {'include_detail': False} if payload.get('operation') == 'show' else {}
+            body = _encoded(_scrubbed(helper.query(self.project, **payload, **options), self.scrub))
             if len(body) > MAX_RESPONSE_BYTES:
                 raise ValueError('response budget')
             return 200, body
