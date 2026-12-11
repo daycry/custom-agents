@@ -91,7 +91,8 @@ def fake_mcp(monkeypatch):
 
     @contextmanager
     def start(*, mode="summary", fail_read=False, degraded_reason=None, observe=None,
-              publication=False, pending_jobs=False, episodic=False, worker=False, capture_allowed=None):
+              publication=False, pending_jobs=False, episodic=False, worker=False, capture_allowed=None,
+              receipt_delay=0):
         policy = {"project_id": PROJECT, "capture_mode": mode, "capture_allowed": mode != "off"}
         if capture_allowed is not None:
             policy["capture_allowed"] = capture_allowed
@@ -140,9 +141,10 @@ def fake_mcp(monkeypatch):
             if publication:
                 from test_kairos_revocacion_check import DocumentProjection
                 server.projection = DocumentProjection(server, PROJECT, pending_jobs=pending_jobs)
-            if episodic and pending_jobs:
+            if episodic and (pending_jobs or receipt_delay != 0):
                 status = server.reads["event_status"]
                 server.present_checks = {}
+                receipt_checks = {}
 
                 def event_status(name, args):
                     result = status(name, args)
@@ -150,6 +152,11 @@ def fake_mcp(monkeypatch):
                     if "receipt" not in row:
                         return result
                     event_id = args["event_id"]
+                    receipt_checks[event_id] = receipt_checks.get(event_id, 0) + 1
+                    if receipt_delay is None or receipt_checks[event_id] <= receipt_delay:
+                        return server.format_tool_result({"found": False})
+                    if not pending_jobs:
+                        return result
                     checks = server.present_checks.get(event_id, 0) + 1
                     server.present_checks[event_id] = checks
                     complete = worker and checks > 1
@@ -495,6 +502,50 @@ def test_fase_episodica_usa_nonce_y_solo_exige_complete_con_worker(cli, fake_mcp
             assert not project_roots(scratch)
 
     assert identidades == server.writes["remember"].__self__.events.keys()
+
+
+@pytest.mark.parametrize("phase", ["episodica", "todo"])
+def test_espera_los_recibos_diferidos_de_captura_y_limpieza(cli, fake_mcp, phase):
+    run, _ = cli
+    with fake_mcp(publication=phase == "todo", episodic=True, receipt_delay=3) as server:
+        result = run("--fase", phase, port=server.port)
+    assert_ok(result)
+
+    history = tool_calls(server)
+    writes = [(index, call["arguments"]["event"]) for index, call in enumerate(history)
+              if call["name"] == "remember"]
+    assert [event["event_type"] for _, event in writes] == ["summary", "delete"]
+    for index, event in writes:
+        assert sum(call["name"] == "event_status" and call["arguments"]["event_id"] == event["event_id"]
+                   for call in history[index + 1:]) >= 4
+
+
+def test_informa_si_el_recibo_no_aparece_en_el_plazo(cli, fake_mcp):
+    run, _ = cli
+    with fake_mcp(episodic=True, receipt_delay=None) as server:
+        result = run("--fase", "episodica", port=server.port)
+    assert result.returncode == 1
+    assert final_line(result) == "kairos-it: FALLO estado episódico: el recibo del evento de prueba no apareció en el plazo"
+
+    history = tool_calls(server)
+    writes = [(index, call["arguments"]["event"]) for index, call in enumerate(history)
+              if call["name"] == "remember"]
+    assert [event["event_type"] for _, event in writes] == ["summary"]
+    index, event = writes[0]
+    assert sum(call["name"] == "event_status" and call["arguments"]["event_id"] == event["event_id"]
+               for call in history[index + 1:]) > 2
+
+
+def test_rechaza_un_nonce_con_recibo_previo_sin_enviar_ni_limpiar(cli, fake_mcp):
+    run, _ = cli
+    settings = {"KAIROS_IT_NONCE": "nonce-episodico-repetido"}
+    with fake_mcp(episodic=True) as server:
+        assert_ok(run("--fase", "episodica", port=server.port, settings=settings))
+        start = len(tool_calls(server))
+        result = run("--fase", "episodica", port=server.port, settings=settings)
+    assert result.returncode == 1
+    assert final_line(result).startswith("kairos-it: FALLO nonce:")
+    assert [call["name"] for call in tool_calls(server)[start:]] == ["capture_policy", "event_status"]
 
 
 def test_todo_encadena_las_operaciones_y_suma_las_comprobaciones_de_cada_fase(cli, fake_mcp):
