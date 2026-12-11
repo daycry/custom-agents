@@ -1,5 +1,6 @@
 """Almacén de prueba local para documentos y episodios."""
 
+from hashlib import sha256
 import importlib.util
 import json
 import sys
@@ -230,14 +231,15 @@ def revoke(knowledge_id, cfg):
 def capturar(episodios, cfg):
     nuevos = {_json(episodio): episodio for episodio in episodios}
     if not nuevos:
-        return {"ok": True, "encolados": []}
+        return {"ok": True, "encolados": [], "fallos": []}
     destino = _destino(cfg)
     destino.mkdir(parents=True, exist_ok=True)
     with _IO.locked(destino, float("inf"), initialize=True, wait=1):
         ruta = destino / _EPISODIOS
         guardados = _leer(ruta, [])
         existentes = {_json(episodio) for episodio in guardados}
-        incorporados = [episodio for clave, episodio in nuevos.items() if clave not in existentes]
+        incorporados = [clave for clave in nuevos if clave not in existentes]
         if incorporados:
-            _guardar(ruta, guardados + incorporados)
-    return {"ok": True, "encolados": incorporados}
+            _guardar(ruta, guardados + [nuevos[clave] for clave in incorporados])
+    return {"ok": True, "encolados": [sha256(clave.encode("utf-8")).hexdigest()
+                                      for clave in incorporados], "fallos": []}

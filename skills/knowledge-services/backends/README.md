@@ -98,6 +98,8 @@ publica ni aprueba conocimiento. La tabla siguiente define su forma y los contro
 | `proponer_config` | `(taxonomy, cfg) -> dict` | `knowledge-sync.py --propose-config` | el adaptador sabe proponer su propia configuración a partir de la taxonomía del proyecto |
 | `estado_grupo` | `(cfg, consultar_servidor=False) -> {"estado", "origen", "aviso"}` | `knowledge-sync.py --avisos-grupo [--consultar-servidor]` (`/setup`, CA-15) | avisa, ANTES de la primera sincronización, si el destino ya trae contenido de otro origen. Sin respuesta, `no_verificado`. Nunca bloquea (exit 0) |
 | `capturar` | `(episodios, cfg) -> {"ok": bool, "encolados": [...], "fallos": [...]}` | `episodic-sync.py` | prepara episodios locales autorizados para el destino. Un encolado confirma preparación, y la conciliación determina el estado de entrega. |
+| `politica_captura` | `(cfg) -> {"permitida": bool, "detalle": str o None, "conciliar": bool}` | `episodic-sync.py` | decide si se preparan episodios nuevos y si cabe conciliar la cola cuando se deniega la captura |
+| `drenar_episodios` | `(cfg, *, solo_conciliar=False) -> dict` | `episodic-sync.py` | procesa la cola episódica o solo concilia entregas previas |
 
 Para la configuración guiada de `/setup`, declara estas dos funciones opcionales:
 
@@ -123,18 +125,34 @@ Los adaptadores que implementan solo las seis funciones siguen siendo compatible
 ### Captura episódica
 
 `episodios` es un iterable de objetos neutros. `cfg` incluye la configuración del backend
-y `_root`. Cada episodio trae `tipo` y `fecha`.
+y `_root`. En `taxonomy.json`, `backends.<id>.config.journal` controla las sesiones y
+`backends.<id>.config.hitos` controla los hitos. El productor incluye cada fuente si su
+clave tiene un valor verdadero o se omite. Cada episodio trae `tipo` y `fecha`.
 
 - `sesion` trae `session_id`, `id_entrada`, `resumen` y `continuidad` del journal local.
 - `hito` trae `slug`, `origen` y `ocurrencia`. Un cierre incluye `tarea` y `estado`;
   los veredictos, retros y decisiones se identifican con `artefacto`. El productor aporta
   `content` y, cuando procede, `title`.
 
-El adaptador decide identidad, validación y redacción antes de guardar. Devuelve `ok` como
-veredicto de preparación, `encolados` como lista de identidades aceptadas y `fallos` como lista
-de errores. `episodic-sync.py` puede consultar `politica_captura(cfg)` antes de preparar y llamar
-a `drenar_episodios(cfg)` después, si el adaptador ofrece esas funciones. Los fallos permanentes
-de validación del adaptador incluido se registran en
+El adaptador decide identidad, validación y redacción antes de guardar. Devuelve un diccionario
+con el veredicto `ok`, una lista `encolados` de identidades preparadas y una lista `fallos`
+de diagnósticos de preparación. El CLI solo cuenta los elementos de ambas listas, así que
+sus elementos no tienen un esquema impuesto por el núcleo. Si se omiten, toma `ok` como
+`true` y cada lista como vacía. Un `ok` falso produce código 1. La entrega se confirma por
+separado, mediante la conciliación.
+
+Si existe `politica_captura(cfg)`, devuelve un diccionario con las tres claves de la tabla.
+`permitida` y `conciliar` son booleanos. `detalle` es texto y admite `None` si la captura
+está permitida. Una política incompleta o inválida deja los episodios en local, avisa
+y devuelve código 0 sin preparar ni drenar. Sin la función, se permite la preparación.
+Si `permitida` es `false`, el CLI avisa con `detalle` y sale con código 0. Solo llama a
+`drenar_episodios(cfg, solo_conciliar=True)` si la función existe y `conciliar` es `true`.
+Ese modo consulta el estado de entregas previas y no envía episodios. Con captura permitida,
+el CLI llama a `capturar` y luego a `drenar_episodios(cfg)` si existe. En ese informe, un
+`motivo` verdadero indica entrega aplazada y el CLI muestra `detalle`, `remedio` o `motivo`,
+en ese orden de preferencia.
+
+Los fallos permanentes de validación del adaptador incluido se registran en
 `.claude/knowledge-services/_delivery/kairos/episodica/proyecto-<project_id>-<huella-destino>/dead-letter/<hash>.causa.json`
 con `status: permanente`, causa saneada, `event_id` si se conoce e `intentos: 0`. Se guarda el
 diagnóstico y se descarta el cuerpo inválido.

@@ -1275,7 +1275,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 
 ## Fase 8 — Extensibilidad, ciclo, documentación e interop
 
-**Estado**: en-progreso · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
+**Estado**: en-revision · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
 
 ### T-25 — Prueba de extensibilidad: segundo adaptador sin MCP por todo el ciclo
 
@@ -1292,7 +1292,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_extensibilidad_sin_mcp.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → verde
-  - `git show --stat HEAD -- skills/knowledge-services/scripts/knowledge-sync.py skills/knowledge-services/scripts/episodic-sync.py skills/knowledge-services/scripts/backend-config.py skills/knowledge-services/backends/__init__.py skills/knowledge-services/backends/_delivery.py agent-kits/shared/doctor.py agent-kits/shared/mcp-client.py commands/setup.md` (sobre el commit de la tarea) → sin ficheros listados
+  - `git show --stat f2e71fb da997f4 -- skills/knowledge-services/scripts/knowledge-sync.py skills/knowledge-services/scripts/episodic-sync.py skills/knowledge-services/scripts/backend-config.py skills/knowledge-services/backends/__init__.py skills/knowledge-services/backends/_delivery.py agent-kits/shared/doctor.py agent-kits/shared/mcp-client.py commands/setup.md` (RED y GREEN del adaptador) → sin ficheros listados
 
 **Criterios de aceptación**
 - [x] (deuda m5 de la Fase 3) El router de lectura tiene un tope explícito de backends consultados por intent (con aviso si se supera) y no arranca hilos una vez vencido el plazo común: con 1.550 backends colgados y uno rápido se cumple el plazo (sonda `p_many.py` de la revisión).
@@ -1300,7 +1300,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 - [x] `backend-config.py --type memoria-local` lista sus campos y rechaza una configuración inválida nombrando el campo.
 - [x] `/doctor` pinta sus filas por capacidad con los remedios que devuelve el adaptador.
 - [x] `knowledge-sync.py --backend <id>` publica, revoca y verifica a través de `_delivery.py`; `episodic-sync.py` entrega journal e hitos a su `capturar`.
-- [ ] El commit de la tarea no toca ninguna pieza del núcleo.
+- [x] El commit de la tarea no toca ninguna pieza del núcleo.
 
 **Subtareas**
 - [x] RED: recorrido completo con el adaptador sin MCP
@@ -1314,7 +1314,9 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 
 **Evidencia GREEN (2026-12-11)**
 
-- Verificación declarada de extensibilidad y R-ADAPT → `17 passed in 4.02s`. Queda pendiente el `git show --stat` del commit A, a cargo del orquestador.
+- Verificación declarada de extensibilidad y R-ADAPT → `17 passed in 4.02s`.
+- `git show --stat f2e71fb da997f4 -- skills/knowledge-services/scripts/knowledge-sync.py skills/knowledge-services/scripts/episodic-sync.py skills/knowledge-services/scripts/backend-config.py skills/knowledge-services/backends/__init__.py skills/knowledge-services/backends/_delivery.py agent-kits/shared/doctor.py agent-kits/shared/mcp-client.py commands/setup.md` → exit 0, stdout vacío.
+- Fix1 H5. El fixture devuelve identidades SHA-256 de los episodios preparados y una lista de fallos. Mantener este ajuste de T-25 en un commit separado del cambio de núcleo H6 de T-22.
 - Suite solicitada con `-n 2 -m "not serie"` → `631 passed, 1 skipped in 523.23s`.
 - `tests/test_knowledge_router_multi.py` → `10 passed in 5.19s`. El router reparte 32 plazas por toda la lista ordenada por ID, avisa de las omisiones y comprueba el plazo antes de arrancar cada hilo. `p_many.py` con 1.550 bloqueados y uno rápido → `1000 ms hits=['id-z'] threads=32`.
 - Interop → 84 ficheros al día. Linter del plugin → 0 errores y 16 avisos previos. Linter del ledger → 0 incoherencias y 2 avisos previos. Alcance contra el RED → 0 ficheros fuera de alcance. La base histórica `1436aaa` sigue señalando 36 ficheros y 5 criterios previos.
@@ -1350,6 +1352,8 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 
 **Notas**: el texto de los comandos se copia a `interop/`: la verificación corre la suite completa por la lección de `auditoria-astra` T-10 (6 rojos de CI en pruebas de conservación de párrafos).
 
+TDD n/a: el cambio original es de instrucciones de ciclo, documentación e interop generado.
+
 **Evidencia**
 
 - Interop → exit 0, 84 ficheros al día. Linter del plugin → 0 errores y 16 avisos previos. Evals → exit 0, 228 casos y 0 errores.
@@ -1368,7 +1372,7 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 - **Previsión IA**: 1,27M in / 110k out tok · 11 €
 - **Dependencias**: T-21, T-25
 - **Tipo**: docs
-- **Archivos**: `skills/knowledge-services/SKILL.md`, `skills/knowledge-services/backends/README.md`, `skills/knowledge-services/references/add-backend.md`, `skills/knowledge-services/scripts/test_backends_init.py`, `skills/knowledge-services/references/project-integration.md`, `skills/knowledge-services/references/kairos.md`, `evals/cases/skill-knowledge-services.json`, `docs/agents/CONTRACTS.md`, `docs/agents/knowledge-curator.md`, `docs/agents/ROLES.md`, `agent-kits/shared/README.md`, `docs/README.md`, `docs/en/README.md`, `docs/INTEROP.md`, `docs/en/INTEROP.md`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `docs/reference/product.md`, `docs/guides/quality-playbook.md`, `README.md`, `README.es.md`, `CLAUDE.md`, `CHANGELOG.md`, `CHANGELOG.es.md`, `interop/**` (regenerado: la skill viaja sin traducir; se comprueba), `skills/knowledge-services/backends/__init__.py`, `agent-kits/shared/knowledge-schema.py`, `agent-kits/shared/test_knowledge_schema.py` (docstrings del barrido), `docs/en/reference/product.md` (espejo EN), `docs/roadmap/2026-11-26-kairos-memory/tasks.md` (estado y evidencia de T-22), `output/pdf/custom-agents-manual-operativo.pdf`, `output/pdf/custom-agents-manual-operativo.manifest.json`, `output/pdf/guia-resultados-calidad-custom-agents.pdf`, `output/pdf/guia-resultados-calidad-custom-agents.manifest.json` (ediciones derivadas de la guía de memoria, la ficha de producto y la guía de calidad)
+- **Archivos**: `skills/knowledge-services/SKILL.md`, `skills/knowledge-services/backends/README.md`, `skills/knowledge-services/references/add-backend.md`, `skills/knowledge-services/scripts/test_backends_init.py`, `skills/knowledge-services/references/project-integration.md`, `skills/knowledge-services/references/kairos.md`, `evals/cases/skill-knowledge-services.json`, `docs/agents/CONTRACTS.md`, `docs/agents/knowledge-curator.md`, `docs/agents/ROLES.md`, `agent-kits/shared/README.md`, `docs/README.md`, `docs/en/README.md`, `docs/INTEROP.md`, `docs/en/INTEROP.md`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `docs/reference/product.md`, `docs/guides/quality-playbook.md`, `README.md`, `README.es.md`, `CLAUDE.md`, `CHANGELOG.md`, `CHANGELOG.es.md`, `interop/**` (regenerado: la skill viaja sin traducir; se comprueba), `skills/knowledge-services/backends/__init__.py`, `agent-kits/shared/knowledge-schema.py`, `agent-kits/shared/test_knowledge_schema.py` (docstrings del barrido), `docs/en/reference/product.md` (espejo EN), `docs/roadmap/2026-11-26-kairos-memory/tasks.md` (estado y evidencia de T-22), `output/pdf/custom-agents-manual-operativo.pdf`, `output/pdf/custom-agents-manual-operativo.manifest.json`, `output/pdf/guia-resultados-calidad-custom-agents.pdf`, `output/pdf/guia-resultados-calidad-custom-agents.manifest.json` (ediciones derivadas de la guía de memoria, la ficha de producto y la guía de calidad); fix1: `skills/knowledge-services/scripts/fixtures/adaptador_prueba.py` (docstring) y `skills/knowledge-services/scripts/episodic-sync.py` (H6)
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python scripts/lint_plugin.py` → sin errores ni avisos nuevos (rutas citadas existen; filas de `CONTRACTS.md` con Puerta) · `python evals/check.py` → exit 0 · `python scripts/export-interop.py --check` → exit 0
@@ -1395,9 +1399,12 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 - T-19 añade `capturar(episodios, cfg)` como función opcional. Documentar en `backends/README.md` los episodios neutros de tipo `sesion` o `hito`, el resultado con `ok`, `encolados` y `fallos`, y el registro local de fallos permanentes con ruta.
 
 - Sustituciones de prosa. Los párrafos y filas sobre la ausencia de adaptadores en el mapa de la skill, su contrato, las guías, los índices y las fichas de producto ahora describen el adaptador incluido y la activación por proyecto. Los docstrings del cargador y del esquema conservan el contrato genérico. E16–E18 y la ficha del Curator reflejan la carga, las sondas y los dueños actuales. El párrafo de caché SQLite y la fila E25 pasan a describir la lectura local vigente y sus diagnósticos; los índices reconstruibles de hitos y verificación documental se explican con sus fuentes.
+- Sustituciones de prosa del fix1. El apartado «Captura episódica» y el párrafo de extensiones de «Cómo añadir un backend» precisan las fuentes del productor, las devoluciones y la conciliación que usa el CLI. El docstring del adaptador de prueba describe su carga explícita y la ubicación del adaptador distribuido.
 - Contexto. Las instrucciones de configuración y transporte viven en referencias bajo demanda. El mapa queda dentro de los topes de esta tarea; el tamaño medido describe fuente y no consumo facturado.
 
 - El encabezado temático del CHANGELOG deja disponible el marcador que `changelog-sync` reconoce al cerrar la iniciativa.
+
+TDD n/a: la tarea original actualiza documentación, contratos y evals. El cambio ejecutable H6 del fix1 tiene su propia evidencia RED.
 
 **Evidencia**
 
@@ -1411,11 +1418,17 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 
 RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_una_politica_de_captura_incompleta_avisa_y_deja_los_episodios_en_local` falló con 3 AssertionError (H6). Sin `permitida` o `detalle` devolvió exit 1 con KeyError en vez de exit 0 con aviso. Sin `conciliar` devolvió exit 0 pero no avisó de que la política estaba incompleta. Ejecución conjunta con T-28 → `13 failed, 77 passed in 54.49s` (exit 1).
 
+**Evidencia fix1 (GREEN)**
+
+- Pytest dirigido de archivado, ledger, envío episódico, extensibilidad sin MCP y carga de backends → 139 passed in 141.42s (exit 0). Las tres políticas incompletas avisan, conservan las fuentes locales y devuelven 0.
+- Conservación de párrafos y presupuesto de contexto → 141 passed, 1 skipped. Diet-check → 0 párrafos perdidos. Linter del plugin → 0 errores y 16 avisos previos. Evals → 229 casos, 0 errores. Interop → 84 ficheros al día.
+- Alcance contra HEAD y contra 1436aaa → exit 0, 0 ficheros fuera de alcance. La medición compartida de esta pasada figura en T-28.
+
 ### T-28 — `ledger-archive.py` archiva la evidencia de las tareas completadas de fases cerradas
 
 - **Descripción**: el ledger de esta iniciativa está a 257 KB con el tope de lectura en 256 KiB y `--fases-cerradas` solo gana un 2 %: lo que pesa son los bloques `**Evidencia …**` (con o sin calificador: `fix1`, `pasada RED`, fecha) de tareas `completado` en fases cerradas, que el archivador no mueve. Con `--fases-cerradas`, esos bloques pasan a `execution-history.md` con los bytes intactos y su SHA-256, y en el ledger queda un puntero por tarea, como ya hace con Verificación y Notas.
 - **Changelog**: El archivador del ledger también mueve al histórico la evidencia de las tareas cerradas, para que los ledgers largos no superen el tope de lectura.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,05h (medido)
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -1461,6 +1474,13 @@ RED: `agent-kits/shared/test_ledger_archive.py` falló en 9 casos por aserción 
 RED: `agent-kits/shared/test_ledger_archive.py` falló con 10 AssertionError (H1–H3). La valla sin cerrar modificó ambos ficheros, se archivaron los seis límites protegidos y la evidencia ajena de H3 y H4, y el verificador aceptó un plan que perdía una subtarea. `python -m pytest -q --tb=short agent-kits/shared/test_ledger_archive.py skills/knowledge-services/scripts/test_episodic_sync.py` → `13 failed, 77 passed in 54.49s` (exit 1). `usage-meter` en Codex midió 0,06 h IA y 2 min de reloj para T-22 y T-28.
 
 **Notas**: la abrió el orquestador el 2026-12-11 al ver que el ledger, a 300 bytes del tope de lectura, bloquearía las revisiones que faltan (Fase 8, Fase 6 tras T-27 y Fase 9).
+
+**Evidencia fix1 (GREEN)**
+
+- test_ledger_archive.py y test_ledger_lint.py sobre el código final → 83 passed in 90.02s (exit 0). El archivador conserva los bloques ajenos, aborta ante una valla sin cerrar y rechaza el plan si pierde contenido protegido.
+- Dos pasadas de ledger-archive.py --fases-cerradas --apply → exit 0, 211019 → 211019 bytes en el informe y «nada que archivar». SHA-256 y mtime del ledger y del histórico idénticos. El ledger ya superaba los 200 KB al comenzar este fix.
+- Ledger-lint → 0 incoherencias y 2 avisos previos. Scope-check contra HEAD y 1436aaa → exit 0, 0 ficheros fuera de alcance.
+- Usage-meter en Codex → 0,10 h IA (7 min de reloj, 0,84 € estimados), medición compartida por T-28 y T-22, contada una vez.
 
 ### T-23 — Barrido de nombres retirados, multi-runtime y suite completa
 

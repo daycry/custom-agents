@@ -84,9 +84,26 @@ pertenece al adaptador y se conserva en los tres runtimes.
 
 Ofrece `campos_config()` y `validar_config(cfg, raiz)` para que `/setup` solicite campos
 y valide sin red. Con `health(cfg).capacidades`, `/doctor` muestra una fila por
-capacidad con estado, detalle y remedio. Implementa `capturar(episodios, cfg)` si
-el destino acepta sesiones e hitos. El README del contrato describe también
+capacidad con estado, detalle y remedio. El README del contrato describe también
 `puede_leer`, `consultar`, `proponer_config` y `estado_grupo`.
+
+**Captura de sesiones e hitos.** Con `capturar(episodios, cfg)` recibes un iterable de
+episodios neutros y la configuración más `_root`. `config.journal` controla las sesiones y
+`config.hitos` los hitos. Omitir cualquiera de esas claves incluye su fuente. Devuelve
+`{"ok": bool, "encolados": [...], "fallos": [...]}`, con identidades preparadas y diagnósticos
+de preparación, respectivamente. El CLI solo cuenta los elementos de cada lista. Ante
+claves omitidas, usa `true` para `ok` y listas vacías para `encolados` y `fallos`.
+El fixture `memoria_local_backend/memoria_local.py` muestra la captura en un destino local.
+
+Si implementas `politica_captura(cfg)`, devuelve las tres claves `permitida` y `conciliar`
+(booleanos), y `detalle` (texto o `None` cuando se permite). Si la respuesta es incompleta
+o inválida, el CLI avisa, deja los episodios en local y sale con código 0 sin preparar ni
+drenar. Si deniegas la captura, el CLI avisa con `detalle` y deja los episodios nuevos en
+local. Con `conciliar: true`, llama a la función opcional
+`drenar_episodios(cfg, solo_conciliar=True)` para consultar la entrega previa sin enviar.
+Sin política o con captura permitida, el CLI llama a `capturar` y después a
+`drenar_episodios(cfg)` si existe. Consulta el [contrato episódico](../backends/README.md#captura-episódica)
+para los campos de los episodios, los códigos de salida y el informe de entrega.
 
 **Lectura (`consultar`, solo si implementas `puede_leer`).** El núcleo ya **no** acota la consulta al proyecto ni
 deriva un `group_id`: te entrega la `config` declarada tal cual (más `_root`). Acotar al proyecto lo que sirve la

@@ -138,11 +138,21 @@ def _informar_estado(raiz, cfg, adaptador, lector, lint, sanear):
 def _sincronizar(capturar, adaptador, cfg, episodios, sanear):
     politica = getattr(adaptador, "politica_captura", None)
     drenar = getattr(adaptador, "drenar_episodios", None)
-    permiso = politica(cfg) if callable(politica) else {"permitida": True}
+    permiso = (politica(cfg) if callable(politica)
+               else {"permitida": True, "detalle": None, "conciliar": False})
+    detalle = permiso.get("detalle") if isinstance(permiso, dict) else None
+    if (not isinstance(permiso, dict) or type(permiso.get("permitida")) is not bool
+            or type(permiso.get("conciliar")) is not bool or "detalle" not in permiso
+            or not (isinstance(detalle, str) or (detalle is None and permiso["permitida"]))):
+        causa = f" ({sanear(detalle)})" if isinstance(detalle, str) and detalle else ""
+        print(f"episodic-sync: política de captura incompleta o inválida{causa}. "
+              "Los episodios nuevos quedan en local", file=sys.stderr)
+        return 0
+
     if not permiso["permitida"]:
-        print(f"episodic-sync: {sanear(permiso['detalle'])}. Los episodios nuevos quedan en local",
+        print(f"episodic-sync: {sanear(detalle)}. Los episodios nuevos quedan en local",
               file=sys.stderr)
-        if callable(drenar) and permiso.get("conciliar"):
+        if callable(drenar) and permiso["conciliar"]:
             drenar(cfg, solo_conciliar=True)
         return 0
 

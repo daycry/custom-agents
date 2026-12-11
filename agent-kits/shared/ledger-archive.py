@@ -96,11 +96,15 @@ _FECHA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TAREA_HDR_RE = re.compile(r"^###\s+(T-\d+)\b")
 _H2_RE = re.compile(r"^##\s")
 _FASE_H3_RE = re.compile(r"^###\s+Fase\b")
+_ENCABEZADO_RE = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
+_SUBRAYADO_RE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
 _EVIDENCIA_RE = re.compile(r"^\*\*Evidencia\b(?! TDD\b)[^*]*\*\*")
 _FIN_EVIDENCIA_RE = re.compile(
-    r"^(?:#{1,6}\s|\*\*[^*]+\*\*(?:\s*:|\s*$)|\*\*Evidencia TDD\b|RED:|TDD n/a:|"
-    r"- \*\*(?:Cubre \(tests\)|Tipo|Dependencias|Previsión IA|Verificación ejecutada)\*\*)"
+    r"^[ \t]*(?:(?:(?:[-+*]|\d+[.)])[ \t]+)?\*\*[^*]+\*\*"
+    r"|(?:[-+*]|\d+[.)])[ \t]+\[[ xX]\](?:[ \t]|$)"
+    r"|RED:|TDD n/a:|<!--|>|\||(?:-{3,}|_{3,}|\*{3,})[ \t]*$)"
 )
+_LISTA_RE = re.compile(r"^[ \t]*(?:[-+*]|\d+[.)])[ \t]+")
 PUNTERO_EVIDENCIA = f"**Evidencia archivada**: {PUNTERO}."
 
 
@@ -373,35 +377,81 @@ def archivar_fases_cerradas(texto, cerradas, omitidas):
     return restante, archivadas, informe
 
 
-def archivar_evidencias(texto, cerradas):
+def rangos_vallas(lineas):
+    """Índice de la apertura al fin exclusivo de cada valla Markdown."""
+    rangos, apertura = {}, None
+    for i, linea in enumerate(lineas):
+        marca = LL._VALLA_RE.match(linea)
+        if not marca:
+            continue
+        cerco = marca.group().strip()
+        if apertura is None:
+            apertura, inicial = i, cerco
+        elif cerco.startswith(inicial) and not linea[marca.end():].strip():
+            rangos[apertura] = i + 1
+            apertura = None
+    if apertura is not None:
+        raise ValueError(f"valla sin cerrar en la línea {apertura + 1}")
+    return rangos
+
+
+def es_encabezado(lineas, i):
+    return bool(_ENCABEZADO_RE.match(lineas[i]) or (
+        lineas[i].strip() and i + 1 < len(lineas) and _SUBRAYADO_RE.match(lineas[i + 1])
+    ))
+
+
+def fin_evidencia(lineas, inicio, vallas, *, texto_en_cabecera):
+    """Una lista o párrafo inicial y sus vallas. Otra sección o párrafo queda en el ledger."""
+    fin = inicio + 1
+    lista = False if texto_en_cabecera else None
+    incluye_valla = False
+    i = fin
+    while i < len(lineas):
+        linea = lineas[i]
+        if i in vallas:
+            incluye_valla = True
+            i = fin = vallas[i]
+            continue
+        if not linea.strip():
+            i += 1
+            continue
+        if incluye_valla or es_encabezado(lineas, i) or _FIN_EVIDENCIA_RE.match(linea):
+            break
+        item = bool(_LISTA_RE.match(linea))
+        if lista is not None and (i != fin or (item != lista and not linea.startswith((" ", "\t")))):
+            break
+        if lista is None:
+            lista = item
+        i += 1
+        fin = i
+    return fin
+
+
+def archivar_evidencias(texto, elegibles):
     """Extrae bloques completos, incluidas sus vallas, y deja un enlace por tarea."""
-    elegibles = {t["id"] for f in cerradas for t in f["tareas"] if t["estado"] == "completado"}
     lineas = texto.split("\n")
-    limpias = LL.sin_vallas(texto).split("\n")
+    vallas = rangos_vallas(lineas)
     cambios, con_puntero, tarea = [], set(), None
     i = 0
-    while i < len(limpias):
-        ln = limpias[i]
+    while i < len(lineas):
+        if i in vallas:
+            i = vallas[i]
+            continue
+        ln = lineas[i]
         m = _TAREA_HDR_RE.match(ln)
         if m:
             tarea = m.group(1)
-        elif _H2_RE.match(ln) or _FASE_H3_RE.match(ln):
+        elif es_encabezado(lineas, i):
             tarea = None
         elif tarea in elegibles:
             if ln == PUNTERO_EVIDENCIA:
                 con_puntero.add(tarea)
-            elif _EVIDENCIA_RE.match(ln):
-                j = i + 1
-                while j < len(limpias) and not (
-                    _EVIDENCIA_RE.match(limpias[j]) or _FIN_EVIDENCIA_RE.match(limpias[j])
-                    or LL._CAMPO_LEDGER_RE.match(limpias[j])
-                ):
-                    j += 1
-                fin = j
-                while fin > i + 1 and lineas[fin - 1].strip() in ("", "---"):
-                    fin -= 1
+            elif evidencia := _EVIDENCIA_RE.match(ln):
+                texto_en_cabecera = bool(ln[evidencia.end():].lstrip(" :\t"))
+                fin = fin_evidencia(lineas, i, vallas, texto_en_cabecera=texto_en_cabecera)
                 cambios.append((tarea, i, fin))
-                i = j
+                i = fin
                 continue
         i += 1
 
@@ -610,22 +660,26 @@ def planificar(carpeta, maximo, fecha, notas_max=NOTAS_MAX, fases=False):
     tasks = os.path.join(carpeta, "tasks.md")
     source_raw, source_identity = IO.read(tasks, MAX_ARCHIVE_BYTES)
     texto, bom, nl = _decode_texto(source_raw)
+    if fases:
+        rangos_vallas(texto.split("\n"))
     previo = LL.leer_historial(tasks)
     previo = previo.replace("\r\n", "\n") if previo is not None else None
     base = invariantes(texto, previo)
     tras_a, archivadas, omitidas = seleccionar_revisiones(texto, base, previo)
     fases_info = None
-    evidencias = []
+    elegibles = set()
     if fases:
         cerradas, fases_omitidas = fases_cerradas(tras_a)
+        elegibles = {t["id"] for f in cerradas for t in f["tareas"] if t["estado"] == "completado"}
         tras_a, por_fase, fases_info = archivar_fases_cerradas(tras_a, cerradas, fases_omitidas)
         archivadas += por_fase
-        tras_a, evidencias = archivar_evidencias(tras_a, cerradas)
     tras_b, recortes = recortar_verificaciones(tras_a, maximo)
     tras_b, notas = recortar_notas(tras_b, notas_max)
     for a in archivadas:
         a["sha"] = sha256(a["bloque"])
-    final = anadir_historial(tras_b, [linea_historial(fecha, a) for a in archivadas])
+    base_evidencia = anadir_historial(tras_b, [linea_historial(fecha, a) for a in archivadas])
+    final, evidencias = (archivar_evidencias(base_evidencia, elegibles) if elegibles
+                         else (base_evidencia, []))
     antes = a_bytes(texto, bom, nl)
     despues = a_bytes(final, bom, nl) if (archivadas or recortes or notas or evidencias) else antes
     entradas = ([{"titulo": a["cabecera"], "bloque": a["bloque"], "sha": a["sha"]} for a in archivadas]
@@ -637,6 +691,7 @@ def planificar(carpeta, maximo, fecha, notas_max=NOTAS_MAX, fases=False):
     previsto = componer_historico(previo, slug_de(carpeta), entradas, fecha)[0]
     return {"source_raw": source_raw, "source_identity": source_identity, "tasks": tasks, "texto": texto, "final": final, "nl": nl, "base": base,
             "antes": antes, "despues": despues, "archivadas": archivadas, "recortes": recortes,
+            "base_evidencia": base_evidencia, "tareas_evidencia": elegibles,
             "notas": notas, "evidencias": evidencias, "fases": fases_info, "historial": previsto,
             "omitidas": [o for o in omitidas
                          if not any(o["cabecera"] == a["cabecera"] for a in archivadas)],
@@ -645,6 +700,14 @@ def planificar(carpeta, maximo, fecha, notas_max=NOTAS_MAX, fases=False):
 
 def verificar(plan):
     """Motivo por el que el resultado NO es aceptable, o None."""
+    if plan["fases"] is not None:
+        esperable, evidencias = (archivar_evidencias(plan["base_evidencia"], plan["tareas_evidencia"])
+                                 if plan["tareas_evidencia"] else (plan["base_evidencia"], []))
+        if esperable != plan["final"] or evidencias != plan["evidencias"]:
+            return "el plan no conserva el contenido ajeno a la evidencia"
+        bom = plan["antes"].startswith(BOM.encode("utf-8"))
+        if a_bytes(esperable, bom, plan["nl"]) != plan["despues"]:
+            return "los bytes del plan no corresponden al ledger verificado"
     if plan["despues"] == plan["antes"]:
         return None
     dif = diferencia(plan["base"], invariantes(plan["final"], plan["historial"]))
