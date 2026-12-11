@@ -103,107 +103,25 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 RED: `agent-kits/shared/test_redact_para.py (batería CA-19/CA-29, commit 58ddb21)` falló con AssertionError: 234 failed, 90 passed (224 AssertionError + 10 DID NOT RAISE RedaccionInvalida; redactar_para era un stub que devolvía el texto) · 2026-12-09.
 
-**Evidencia (2026-12-09, GREEN `afb70c5`)**:
-- `python -m pytest -q agent-kits/shared/test_redact_para.py` → `332 passed in 8.71s` (21 nombres × 8-11 variantes de CA-29, 31 patrones de CA-19, 13 falsos positivos, comillas/`<private>`/PEM incompletos, idempotencia y coste lineal en 6 entradas adversarias).
-- `python -m pytest -q agent-kits/shared/test_redact.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py tests/test_copias_declaradas.py` → `857 passed in 205.18s`; `python -m pytest -q agent-kits/shared/test_journal.py` → `254 passed, 11 skipped in 757.98s` (lanzadas por separado: juntas superan el plazo de la herramienta en esta máquina). Sin cambiar ninguna expectativa.
-- `python scripts/lint_plugin.py` → `0 errores · 16 avisos` (los mismos de antes).
-- Decisiones de implementación (defaults seguros): (1) `<private>` desparejado y PEM sin END lanzan `RedaccionInvalida` (`bloque_privado`, `pem_incompleto`), igual que el servidor los rechaza con 422; la comilla sin cerrar, `comilla_sin_cerrar`. (2) `*_key` excluye una lista cerrada de nombres que nunca guardan secretos (`idempotency_key`, `primary_key`, `cache_key`, `public_key`…); `clave` no es nombre de secreto (la prosa en castellano lo usa como «Clave:»). (3) `mp_`/`hf_`/`npm_` exigen un dígito en el cuerpo para no tapar identificadores. (4) El nombre delante de `:`/`=` no empieza tras `\`: casa lo mismo que el servidor y evita su coste cuadrático en rachas de barras. (5) Una lista u objeto tras un nombre de secreto se tapa hasta el fin de línea; la cadena que es JSON entero se redacta como estructura en T-02, como hace el servidor.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 
 RED: `agent-kits/shared/test_redact_para.py (fix1, commit aa23156)` falló con AssertionError: 85 failed, 434 passed (oraculo entero: I1, I2, I3/M1/mp_, M2, M3, M4/A11, M6, fuzz y deriva) · 2026-12-09.
 
-**Evidencia fix1 (2026-12-09, RED `aa23156` + `ee62ed6`, GREEN `e737854` + `537a32a`)**:
-- Oráculo: `agent-kits/shared/fixtures/privacy-oracle-copy.py` es el `privacy.py` del servidor copiado entero (repo knowledge-graphs, commit `9656ab6e90b3`, sin cambios desde `66677ae`). La ficha `redaction-server-copy.json` guarda el commit y el sha256 con los finales de línea normalizados a LF: `79580d79…f911bd3a7`. En el origen el fichero va en CRLF, y el sha256 de esos bytes tal cual es `2b6f1be8…a06af058afa02`. Los tests lo cargan tal cual, sustituyendo solo `from .errors import MemoryError`. Un 422 cuenta como detección.
-- `python -m pytest -q agent-kits/shared/test_redact_para.py` → `519 passed in 42.23s` (`-n 2`). Incluye las sondas de la revisión (A1, B y C), un fuzz de textos (semilla 7: 4.000 textos, cada uno también como `{"k": t, t: [t]}`, más de 5.000 probados) y un fuzz de estructuras (semilla 11, 2.500 estructuras más su forma JSON, con `preparar_envio`). En los dos fuzz, 0 salidas que el oráculo detecte. En el de textos, además, 0 salidas que cambien al redactarlas otra vez. Un fuzz extra en el scratch, con las semillas 99, 123 y 2026, probó 71.781 entradas: 0 detecciones y 0 no idempotentes.
-- Fuzz de los revisores, que carga el oráculo vendorizado (`rev/A1/fuzz.py` y `fuzz2.py`): 45.975 textos y 39.914 estructuras probados, 0 fallos. Las 86 estructuras restantes lanzan `comilla_sin_cerrar`, igual que el servidor.
-- `python -m pytest -q agent-kits/shared/test_redact.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py tests/test_copias_declaradas.py` → `857 passed in 175.20s`. `python -m pytest -q agent-kits/shared/test_journal.py` → `254 passed, 11 skipped in 521.71s` (el bloque replicado y `redactar` no cambian). Ninguna expectativa cambia.
-- `python -m pytest -q agent-kits/shared/test_redact_para.py -k "oraculo or terminador or no_redactar or superconjunto or mp_"` → `159 passed, 360 deselected in 84.88s`.
-- `python tests/integration/privacy-oracle-drift.py` sin `KAIROS_REPO_DIR` → `privacy-oracle-drift: OMITIDO sin KAIROS_REPO_DIR (ruta local del repo del servidor); no se comprueba nada`, exit 0. Con `KAIROS_REPO_DIR=<checkout local>` → `privacy-oracle-drift: OK la copia vendorizada (commit 9656ab6e90b3) coincide: sha256 79580d79…`, exit 0. Si el fichero difiere, `DERIVA`, exit 1; si la ruta no lo tiene, `ERROR`, exit 2 (los tres casos tienen test).
-- `python scripts/lint_plugin.py` → `0 errores · 16 avisos` (los mismos de antes). `scope-check.py --base 1436aaa`: los ficheros de este fix1 están en alcance. Lo que marca fuera de alcance es previo a este fix1: son ficheros del roadmap y criterios de T-04/T-07/T-11/T-12 que reescribió el plan.
-- Gaps:
-  - **I1**: corregido. `_NOMBRES_RE` tiene una segunda alternativa, `(?<=\\)`, con una comilla opcional sin barras y el primer carácter `[A-Za-z_]` o `\uXXXX` con una sola barra. Casa el mismo nombre y el mismo final que el servidor, y descarta cada barra de una racha en O(1). `HOST=db\nDB_PASSWORD=…`, `\tPASSWORD=`, `\nAPI_KEY=`, `\nPgPassword=` y `C:\token=…` quedan tapados (el oráculo detecta también `C:\token=`). El coste lineal se prueba con rachas de barras delante y detrás de un nombre.
-  - **I2**: se reproduce con el oráculo entero y está corregido. Entrada `{"cmd": "export token=abc\"; echo ok"}` → salida anterior `{"cmd":"export token=[REDACTADO]\"; echo ok"}`, `has_sensitive` True. Entrada `{"password": null, "api_key": "Sup3rS3cr3t"}` → salida anterior `{"password":null,"api_key":"[REDACTADO]"}`, True. Causa: el servidor no ve cambios en la vista JSON y lee la forma cruda. Corrección: (a) el JSON compacto pasa también por las reglas del texto crudo; (b) dentro de un texto JSON, `null` bajo un nombre de secreto se tapa; (c) el marcador seguido de un carácter que `json.dumps` escapa lleva un espacio detrás, salvo que sea un valor entrecomillado entero. Salidas nuevas: `{"cmd":"export token=[REDACTADO] \"; echo ok"}` y `{"password":"[REDACTADO]","api_key":"[REDACTADO]"}`, las dos con `has_sensitive` False y JSON válido.
-  - **I3, M1 y mp_**: corregidos. `mp_[A-Za-z0-9_-]{43,}` con frontera sustituye a la decisión (3). `hf_` y `npm_` exigen un cuerpo alfanumérico de 30 o más con un dígito, o con mayúsculas y minúsculas. Un token aleatorio sin ninguna de las dos sale con probabilidad ≈ 1e-11. Se probaron 300 claves por forma, entre ellas `mp_` de 64 sin dígitos, `hf_` de 34 letras y `npm_` de 36 letras; ninguna pasa. `mp_utils`, `hf_hub_download` y `npm_install_dependencies` quedan intactos.
-  - **M2**: corregido. Lo detalla el apartado siguiente.
-  - **M4/A11**: corregido. La regla de entropía no tapa una candidata que va tras `/` dentro de una palabra con `:` delante (`esquema:…/<id>`), mirando como mucho 200 caracteres atrás. Ninguno de los casos «no redactar» se toca: hex de 64, UUID, `curator:operation:<sha256>` y `custom-agents:<p>/<id>#gN`, en 8 plantillas cada uno, también junto a `token`, `secret` o `clave`.
-  - **M6/B1**: corregido. El valor sin comillas acaba en el terminador del servidor; una comilla precedida de `\` no lo cierra, así que el marcador no deja una comilla desemparejada (m-030): `export token=abc\"; echo ok` → `export token=[REDACTADO]`. Con el terminador del servidor, `(token=abcd)` → `(token=[REDACTADO]` y `token: ${TOKEN}x` → `token: [REDACTADO]}x`, que es la reescritura del propio servidor. No se puede alterar menos: tras el marcador solo vale fin, espacio o `,;&}]"'` (privacy.py:39), y el `)` haría que el oráculo volviera a ver un valor. Cortar en el espacio sí lo aceptaría, pero dejaría a la vista el resto de una frase de paso (`password: correct horse…`).
-  - **Idempotencia** (hallazgo del fuzz del fix1, fuera de los gaps; RED `ee62ed6`, 6 fallos con el código de `e737854`): corregido en `537a32a`. Había dos causas. (a) La pasada cruda podía dejar en un JSON el marcador pegado a un carácter escapado, y una segunda redacción lo separaba. Ahora, en el nivel exterior, un texto JSON se repasa hasta que no cambia: como mucho 4 pasadas lineales; si no se estabiliza, `RedaccionInvalida` con el código `redaccion_inestable`, que no saltó en ningún fuzz. (b) La ventana de contexto de la entropía miraba la entrada: al cambiar una candidata larga por el marcador, otra palabra de secreto entraba en la ventana de la candidata siguiente. Ahora mira la salida ya escrita.
-- **M2: DSN lineal, para comparar con el servidor.** `privacy.py:24`, `\b[A-Za-z][A-Za-z0-9+.-]*://[^\s/@"'<>]*:[^\s/@"'<>]*@[^\s"'<>]+`, es cuadrático por dos motivos. En `a.a.a.…` reintenta el esquema desde cada `\b` hasta el final. En `x://::::…`, cada `:` es un punto de retroceso desde el que el segundo `[^…]*` vuelve a recorrer el resto. La forma nueva, `_dsn_para`, no usa esa expresión. Se ancla en cada `://` con `str.find` y mira una sola vez a cada lado:
-  - Esquema: la racha de `[A-Za-z0-9+.-]` pegada a la izquierda; empieza en su primera letra ASCII con frontera de palabra. No contiene `:` ni `/`, así que no cruza el `://` anterior, y tampoco pasa de lo ya sustituido.
-  - Credenciales: el tramo `[^\s/@"'<>]*` a la derecha, sin retroceso. Casa si acaba en `@` y contiene `:`. Tampoco cruza el `://` siguiente, porque no admite `/`.
-  - Host: `[^\s"'<>]+` tras la `@`. Solo se recorre si casa, y lo sustituido no se vuelve a mirar.
-
-  Los tramos de dos `://` distintos no se solapan, así que cada carácter se visita un número acotado de veces. Medidas (mejor de 3, en esta máquina), de n a 4n:
-
-  | Entrada | Antes | Ahora |
-  |---|---|---|
-  | `a.` × n (4 → 16 KB) | 0,09 → 0,75 s (×8,3) | — |
-  | `a-` × n | 0,071 → 1,11 s (×15,7) | — |
-  | `x://` + `:` × 2n | 0,36 → 7,9 s (×21,9) | — |
-  | `a.` (32 → 128 KB) | — | `_dsn_para` < 0,1 ms; `redactar_para` 14,6 → 61,9 ms (×4,2) |
-  | `x://:` (32 → 128 KB) | — | `_dsn_para` 0,4 → 1,9 ms; `redactar_para` 20,9 → 99,4 ms (×4,8) |
-  | `a://` (64 → 256 KB) | — | `_dsn_para` 40,6 → 191 ms (×4,7) |
-  | `a://u:p` (112 → 448 KB) | — | `_dsn_para` 48,2 → 236 ms (×4,9) |
-
-  El test de coste lineal tiene 6 entradas que disparan el DSN, entre ellas DSN válidos repetidos, y exige 4n < 8 × n.
-- Ajustes de tests en el GREEN: (1) la sonda `x\\u0070assword=` no la detecta el servidor, porque lee el nombre `x\\u0070assword` → `xpassword`; se sustituye por `x \\u0070assword=`, que sí detecta. (2) A las sondas en estructura ya no se les pide pasar el oráculo en su forma `json.dumps`: el servidor recibe la estructura, no su texto. Esa forma se sigue exigiendo en los casos de M3 y de valores no texto. (3) La ficha del oráculo pasa al sha256 LF: el CRLF de origen no sobrevive a `core.autocrlf`. (4) Ahora el test de deriva normaliza a LF el fichero que escribe.
-- Decisiones que sustituyen a las de T-01: la (3), para `mp_`, `hf_` y `npm_` (ahora por forma), y la (4) (ahora sí se empieza tras `\`, en tiempo lineal).
 
 
 RED: `agent-kits/shared/test_redact_para.py::test_entropia_redacta_tramos_que_no_son_referencias_propias y ::test_hf_npm_redacta_el_token_pegado_a_un_sufijo (fix2)` falló con AssertionError en I1 (5 tramos sin redactar) y M1 (4 tokens sin redactar). Salida del lote focalizado: 11 failed, 5 passed, 519 deselected in 1.27s (exit 1) · 2026-12-09.
 
-**Evidencia fix2 (2026-12-09, pasada RED)**
 
-- Lote previo a la calibración final de M3 con `-n 2 -m "not serie"` sobre `test_redact_para.py`, `test_redact.py`, `test_copias_declaradas.py` y `test_redact_corpus_de_no_regresion_y_coste_lineal.py` → `11 failed, 1347 passed in 184.97s`. Los 11 fallos son las aserciones de I1, M1 y M2. La verificación en verde y los casos `serie` quedan para GREEN.
-- M3: bajo carga, el reloj de pared dio un falso positivo en `dsn-a-` (×9,03) y el mínimo de CPU dio otro en `racha-y-nombre` (×8,5). La versión final mide CPU, que excluye las pausas de planificación, y calibra el número de llamadas hasta que tres muestras de la entrada corta alcancen al menos 50 ms de CPU. Esta calibración reduce el efecto de la granularidad del reloj en Windows. Cada par usa las mismas repeticiones con n=20.000 y 4n=80.000. Se toma la mediana de cinco muestras intercaladas por tamaño y se exige un crecimiento inferior a ×8 sin tolerancia fija. Al cuadruplicar la entrada, el coste lineal crece ×4 y el cuadrático ×16. Con la calibración final, los 17 casos pasaron en dos procesos concurrentes (`9 passed in 86.26s` y `8 passed in 73.59s`).
-- Oráculo del repo knowledge-graphs, commit `ad7e33f8ee990a672cce4488ce5e7d1d5a0401da`, con los dos SHA-256 en `redaction-server-copy.json`. La selección de fuzz y ficha dio `4 passed, 531 deselected in 21.92s`. `privacy-oracle-drift.py` dio `OK` con el checkout en `KAIROS_REPO_DIR` y `OMITIDO` sin la variable, ambos con exit 0. En Codex, la selección `-k fuzz` dio `2 passed, 533 deselected in 27.77s` y las cuatro verificaciones de ficha y deriva pasaron con directorios temporales propios.
-- `usage-meter start --runtime codex` guardó los marcadores `2026-11-26-kairos-memory/T-01-fix2` y `2026-11-26-kairos-memory/T-02-fix2`. `close` se reserva para GREEN porque mueve la tarea a `en-revision`. Las dos ventanas se solapan y se deben contabilizar una sola vez. En esta sesión el arranque informó `ficheros: 0` y caché privada no disponible, así que no hay una medición de tokens validada para RED.
-
-**Evidencia fix2 (2026-12-09, pasada GREEN)**
-
-- I1 y M1 quedan cubiertos por el lote focalizado de `test_redact_para.py`. Antes del arreglo dio `11 failed, 5 passed, 519 deselected in 0.73s` y después, `16 passed, 519 deselected in 0.63s`. La entropía solo exime las candidatas dentro de referencias completas `custom-agents:<proyecto>/<id>#g<N>`. Las sondas de HTTPS, S3 y rutas con dos tramos vuelven a redactar como en `03afc5d`. Los tokens `hf_` y `npm_` se tapan conservando el sufijo `_` o `-` y la frontera izquierda mantiene `hf_hub_download` intacto.
-- Verificación compartida de T-01 y T-02 sobre `test_redact_para.py`, `test_redact.py`, `test_copias_declaradas.py`, `test_redact_corpus_de_no_regresion_y_coste_lineal.py` y `test_journal.py`. Con `-n 2 -m "not serie"` dio `1612 passed, 11 skipped in 398.54s (0:06:38)`. Con `-m serie`, sin xdist, dio `34 passed, 1623 deselected in 238.10s (0:03:58)`. Ambos lotes salieron con código 0.
-- `python -m pytest -q agent-kits/shared/test_redact_para.py` sobre el código final → `535 passed in 222.72s (0:03:42)`.
-- Los 17 casos de M3 pasaron en el lote paralelo con la calibración del RED. La mediana de cinco muestras intercaladas y el reloj de CPU reducen el efecto de la carga. La comparación de n=20.000 con 4n=80.000 conserva el umbral ×8, a medio camino en escala multiplicativa entre ×4 lineal y ×16 cuadrático.
-- `python -m pytest -q agent-kits/shared/test_redact_para.py -k "oraculo or terminador or no_redactar or superconjunto or mp_"` → `159 passed, 376 deselected in 38.09s`. Incluye los fuzz de texto y estructuras con semillas fijas.
-- `python tests/integration/privacy-oracle-drift.py` → `privacy-oracle-drift: OK la copia vendorizada (commit ad7e33f8ee99) coincide: sha256 9bcee33e3af45ce8be6254f929cdb840037eea768d68efbad02c89de980e6a50` con `KAIROS_REPO_DIR` apuntando al repo knowledge-graphs. Sin la variable dio `privacy-oracle-drift: OMITIDO sin KAIROS_REPO_DIR (ruta local del repo del servidor); no se comprueba nada`. Ambas ejecuciones salieron con código 0. Se verificaron también los dos SHA-256 de la ficha contra el blob Git de origen y el checkout.
-- `python scripts/lint_plugin.py` → `lint_plugin: 10 agentes · 0 errores · 16 avisos`. `scope-check --base 1436aaa` devuelve 1 por archivos ajenos al fix2 y cambios previos de criterios en T-04, T-07, T-11 y T-12. Los archivos de esta pasada están declarados en su alcance.
-- `usage-meter close --runtime codex` para `2026-11-26-kairos-memory/T-01-fix2` y `2026-11-26-kairos-memory/T-02-fix2` salió con código 0 y persistió ambos cierres. Las ventanas se solapan y arrojaron los mismos recuentos en la sesión que las abrió (35.260 tokens de entrada, 11.640 de salida, 4.146.048 de lectura de caché, 39 respuestas, 0,07 h IA y 34 min de reloj). El medidor marcó cobertura parcial por el relevo entre sesiones. Estas cifras se cuentan una sola vez y dejan el consumo de GREEN sin medir.
 
 
 RED: `agent-kits/shared/test_redact_para.py -k 'fix3 or entropia_redacta_tramos' (fix3, m1)` falló con 18 AssertionError al sustituir el ID de una referencia propia por [REDACTADO] junto a delimitadores y escapes JSON. El lote devolvió 18 failed, 27 passed, 530 deselected in 3.67s (exit 1). Pasaron los 21 controles de la Lente C, la asignación con dos puntos y los 5 controles previos de tramos y referencias inválidas · 2026-12-09.
 
-**Evidencia (2026-12-09, GREEN fix3, m1)**
-
-- `python -m pytest -q -n 2 agent-kits/shared/test_redact_para.py agent-kits/shared/test_redact.py tests/test_copias_declaradas.py` → `729 passed in 212.67s` (exit 0). Incluye los 18 casos de m1, la prueba de coste lineal y la comprobación de las copias declaradas.
-- `p9.py` devolvió los mismos 21 resultados antes y después, con idempotencia y cero detecciones del oráculo. `ref.py` confirmó los 18 casos corregidos y mantuvo la redacción de las cuatro asignaciones. Una sonda adicional de 12 casos comprobó referencias junto a escapes y puntuación, además de referencias incrustadas en rutas de URL, con idempotencia y cero detecciones del oráculo vendorizado.
-- `python -m pytest -q agent-kits/shared/test_redact_para.py -k fuzz` → `2 passed, 573 deselected in 25.04s` (exit 0). El fuzz de texto comprobó la idempotencia y ambos fuzz dieron cero detecciones del oráculo vendorizado.
-- `ledger-lint.py` → 0 incoherencias y el aviso previo por tamaño (exit 0). `lint_plugin.py` → 0 errores y 16 avisos (exit 0). `scope-check --base 1436aaa` incluye los archivos del fix en el alcance y devuelve exit 1 por archivos y criterios previos ajenos a esta pasada.
-- `usage-meter close --runtime codex` registró 0,03 h IA y 4 min de reloj, con cobertura parcial. El medidor dejó pendiente la transición porque la revisión está abierta.
 
 
 RED: `agent-kits/shared/test_redact_para.py::test_coste_lineal_en_entradas_adversarias[jwt-prefijos-repetidos] (fix4)` falló con AssertionError: (0.09375, 1.625), assert 1.625 < (8 * 0.09375). Medianas de CPU por lote de 8.000 a 32.000 caracteres, x17,33. 1 failed in 11.18s (exit 1) · 2026-12-09.
 
-**Evidencia fix4 (2026-12-09, pasada RED)**
 
-- El lote de control dio `4 passed in 13.05s`. El fuzz diferencial, con semilla `20261209`, comparó los spans y la sustitución en 50.000 textos para `redactar_para` y `redactar`, con cero diferencias respecto a la regex anterior. También pasaron el control de prefijo único sin puntos y los dos fuzz del oráculo vendorizado, que incluyen idempotencia para los textos.
-- `test_no_quedan_copias_dentro_de_agent_kits_shared` dio `1 passed in 0.25s`. `redactar` y `redactar_para` usan la misma regla JWT en `redact.py`, que el journal importa.
-- `lint_plugin.py` dio 0 errores y 16 avisos. `scope-check --base 1436aaa` incluye los dos archivos de la pasada y devuelve 1 por archivos y criterios previos ajenos al fix4.
-- `usage-meter` cerró `2026-11-26-kairos-memory/T-01-fix4` con 0,02 h IA y 2 min de reloj, con cobertura completa de la ventana registrada.
-
-**Evidencia fix4 (2026-12-09, pasada GREEN)**
-
-- `redactar` y `redactar_para` comparten el escáner JWT. En cada racha ASCII se busca el primer `eyJ` con frontera de palabra que deje ocho caracteres antes del punto. La cola se comprueba una vez por racha y cada coincidencia consume sus tres segmentos. `journal.py` importa el redactor canónico.
-- Coste de `redactar_para` en Windows, en ms de CPU por llamada. Se toma la mediana de cinco lotes intercalados por tamaño y se calibra cada par para que el lote corto dure al menos 50 ms de CPU. La referencia es `a2f9c74`.
-
-| Entrada | Tamaño n → 4n (caracteres) | Antes (ms) | GREEN (ms) |
-|---|---:|---:|---:|
-| `eyJ-` × n | 8.000 → 32.000 | 31,25 → 492,19 (×15,75) | 3,42 → 15,63 (×4,57) |
-| `eyJ` + `a` × n | 20.003 → 80.003 | 5,86 → 25,39 (×4,33) | 9,77 → 41,02 (×4,20) |
-
-- Las cuatro suites (`test_redact_para.py`, `test_redact.py`, `test_copias_declaradas.py` y `test_redact_corpus_de_no_regresion_y_coste_lineal.py`) dieron `1401 passed in 197.33s` con `-n 2 -m "not serie"` y `34 passed, 1401 deselected in 132.34s` con `-m serie` sin xdist. Ambos lotes salieron con código 0. En 50.000 casos diferenciales hubo cero diferencias de spans o de sustitución. Los fuzz del oráculo confirmaron cero detecciones e idempotencia en textos.
-- `privacy-oracle-drift.py` dio `OMITIDO` sin `KAIROS_REPO_DIR` (exit 0). `ledger-lint.py` dio 0 incoherencias con el aviso previo por tamaño y `lint_plugin.py` dio 0 errores y 16 avisos previos. `scope-check --base 1436aaa` sitúa ambos archivos del GREEN en alcance y devuelve 1 por archivos y criterios ajenos al fix.
-- `usage-meter` registró 0,04 h IA y 7 min de reloj para la ventana GREEN de `2026-11-26-kairos-memory/T-01-fix4`, con cobertura parcial.
 
 ### T-02 — Redacción de estructuras y rechazo antes de encolar
 
@@ -239,10 +157,7 @@ RED: `agent-kits/shared/test_redact_para.py::test_coste_lineal_en_entradas_adver
 
 **Notas**: misma ubicación que T-01, fuera del bloque replicado. Cierre de Fase 1: revisión con Lente C obligatoria (secretos); si `review-lens-select.py` no la elige, se fuerza con `dev.json` `revision.lenteSeguridad`.
 
-**Evidencia (2026-12-09, GREEN `b67c8a4` + `b6f3297`)**:
-- `python -m pytest -q agent-kits/shared/test_redact_para.py` → `352 passed in 5.23s` (profundidad 8 con dicts, listas de dicts, claves JSON en cadenas, `structured` con `dbPassword`/`aws.secret-access-key`/`token` numérico, no mutación, bytes idénticos, `preparar_envio` con el sha256 recalculado, topes de 10.000 nodos/profundidad 16/8 niveles de JSON, NaN rechazado, 1.000 nodos en < 2 s). Cobertura de las líneas nuevas de `redact.py`: todas cubiertas (`--cov`: las 68 sin cubrir son de `redactar()`, que cubre `test_redact.py`).
-- `python -m pytest -q agent-kits/shared/test_redact.py tests/test_copias_declaradas.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` → `857 passed in 194.41s`.
-- Decisiones: un texto que es JSON entero se redacta como estructura y, si cambia, se devuelve compacto (como el servidor); por eso el caso `{"Authorization": …}` de T-01 espera ahora la forma compacta. `preparar_envio` serializa con claves ordenadas, `ensure_ascii=False` y `allow_nan=False`; lo no serializable lanza `RedaccionInvalida` (`no_serializable`). Las tuplas salen como listas. La prueba de coste lineal compara n con 4n (umbral ×8, mejor de tres): con 2n y ×3 fallaba de forma intermitente con la máquina cargada.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 ---
 
@@ -252,25 +167,12 @@ RED: `agent-kits/shared/test_redact_para.py -k t02 (commit b51dcf4)` falló con 
 
 RED: `agent-kits/shared/test_redact_para.py -k estructura (fix1, commit aa23156)` falló con AssertionError: estructura con el oraculo entero (texto de las claves, null bajo nombre de secreto en JSON, fuzz de estructuras y preparar_envio) · 2026-12-09.
 
-**Evidencia fix1 (2026-12-09, RED `aa23156` + `ee62ed6`, GREEN `e737854` + `537a32a`)**:
-- `python -m pytest -q agent-kits/shared/test_redact_para.py` → `519 passed in 42.23s` (`-n 2`).
-- `python -m pytest -q agent-kits/shared/test_redact.py tests/test_copias_declaradas.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` → `857 passed in 175.20s`.
-- `python -m pytest -q agent-kits/shared/test_redact_para.py -k "estructura and (oraculo or no_redactar)"` → `9 passed, 510 deselected in 11.56s`.
-- B1 y B2: `has_sensitive` del oráculo entero recorre la salida entera: valores, nombres de clave y listas. Lo hace sobre `redactar_estructura_para` y sobre el cuerpo de `preparar_envio` ya decodificado, con 2.500 estructuras al azar más su forma JSON (semilla 11). Resultado: 0 detecciones. El fuzz de los revisores (`fuzz2.py`, 39.914 estructuras) también da 0. El terminador es el mismo de T-01, porque las cadenas pasan por `_texto_para`.
-- A11: `{"source": {"sha256": <hex64>, "id": <uuid>}, "ops": ["curator:operation:<sha256>", {"ref": "custom-agents:plugin/T-01#g2"}], "nota": <JSON en texto>, <hex64>: <uuid>, "token_ref": …}` sale idéntica. `preparar_envio` da los mismos bytes que `json.dumps(obj, sort_keys=True, …)` y el mismo sha256.
-- M3: corregido. El texto de las claves pasa por `_texto_para`, así que `{"postgres://u:pw@h/db": 1, "Bearer …": 2}` → `{"[REDACTADO]": 1, "[REDACTADO] (2)": 2}`. Si dos claves se redactan igual, la segunda toma el primer `(n)` libre: no se pierde ningún valor. El resultado es idempotente. `{"Password": 0}`, `{"password": False}`, `{"password": []}` y `{"password": {}}` → marcador.
-- I2 (parte estructural): dentro de un texto JSON, `None` bajo un nombre de secreto se tapa. En crudo, `"password":null` es un valor para `_assignments`. En una estructura directa, `None` sigue intacto, como pide `has_sensitive`.
 
 
 RED: `agent-kits/shared/test_redact_para.py::test_estructura_claves_colision_con_original_conserva_los_valores (fix2)` falló con AssertionError en M2: [2] != [1, 2] y [1, 3] != [1, 2, 3]; el orden original primero conserva ambos valores. Salida del lote focalizado: 11 failed, 5 passed, 519 deselected in 1.27s (exit 1) · 2026-12-09.
 
 La verificación compartida de la pasada RED figura en la evidencia fix2 de T-01. El fuzz de estructuras con semilla 11 pasó con el oráculo actualizado.
 
-**Evidencia fix2 (2026-12-09, pasada GREEN)**
-
-- Para M2, las claves originales quedan reservadas antes de asignar el nombre de una clave redactada. Si el nombre o su sufijo ya están reservados u ocupados, se toma el siguiente sufijo libre. Las variantes de dos y tres claves conservan todos los valores en cualquier orden comprobado. Las sondas de JSON en texto y `preparar_envio` también conservan los valores y la redacción es idempotente.
-- La verificación compartida de T-01 y T-02 figura en la evidencia GREEN de T-01. `python -m pytest -q agent-kits/shared/test_redact_para.py -k "estructura and (oraculo or no_redactar)"` → `9 passed, 526 deselected in 10.88s`, incluido el fuzz de estructuras y `preparar_envio` con semilla 11.
-- El cierre de `usage-meter` de T-02 quedó persistido con cobertura parcial y el mismo recuento que T-01. La evidencia de T-01 recoge la ventana compartida.
 
 ## Fase 2 — Cliente MCP genérico y servidor falso
 
@@ -312,30 +214,10 @@ El perfil `mcp-fixture.json` declara las herramientas y mensajes específicos de
 
 RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py::test_arranca_en_loopback_y_libera_puerto_e_hilo` falló con AssertionError: el servidor MCP falso debe arrancar en loopback (assert None is not None). Salida de pytest: 26 failed in 3.86s (exit 1) · 2026-12-09.
 
-**Evidencia GREEN (2026-12-09)**
-
-- `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fake_server.py` → `26 passed in 3.48s` (exit 0). La sonda de cierre espera hasta 3 s para recibir `ConnectionRefusedError` en Windows.
-- `python -m pytest -q tests/test_hook_network_egress.py tests/test_retired_backends_absent.py` → `97 passed in 72.46s (0:01:12)` (exit 0).
-- `usage-meter` registró y persistió 0,19 h IA y 5 min de reloj, con cobertura completa de la sesión Codex (ventana `win-a0eadebf99d843619bf3c2fe27e608fa`).
-- El control de alcance contra `1436aaa` señaló 33 archivos y cuatro criterios modificados antes de GREEN. El control contra el commit RED `4feadc8` confirma que los cambios GREEN están en alcance.
-
-- **fix (orquestador) · 2026-12-09**
-  - RED: `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fake_server.py::test_drena_cuerpo_antes_de_enviar_respuesta_anticipada` → `3 failed in 0.46s` (exit 1). Al enviar las cabeceras, el falso había leído 0 bytes de cuerpo en los tres casos (se esperaban 262.145, 1.048.576 y 16 bytes).
-  - GREEN: el mismo comando → `3 passed in 0.21s` (exit 0). El falso drena hasta 1 MiB durante un máximo de 1 s cuando descarta el cuerpo y envía `Connection: close` en las respuestas anticipadas. Una sonda loopback con carga parcial en 10 fragmentos recibió el 413 completo en 1,033 s.
-  - Verificación en Windows: `test_413_en_html_si_el_cuerpo_http_supera_el_tope` → 20 ejecuciones seguidas con exit 0. `python -m pytest -q -n 2 skills/knowledge-services/scripts/test_mcp_fake_server.py` → `29 passed in 3.96s`.
-  - `python -m pytest -q -n 2 tests/test_hook_network_egress.py tests/test_retired_backends_absent.py` → `1 failed, 96 passed in 23.47s`. El único fallo señala una mención a un backend retirado en `test_nucleo_sin_backend_concreto.py:9`, presente en `HEAD` desde el RED de T-04 (`86dcaeb`).
-  - `usage-meter` persistió 0,03 h IA y 4 min de reloj, con cobertura completa de la sesión Codex (ventana `win-8f89646bd74d4c6d9b993d886fb4dbaa`).
-  - Interop al día. `lint_plugin` → 0 errores y 16 avisos existentes. Los tres archivos del fix están en alcance contra `HEAD`; la base histórica `1436aaa` sigue señalando 33 archivos y cuatro criterios ajenos al fix.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py (fix1, m2–m4)` falló con 11 AssertionError: arranque con dos perfiles (too many values to unpack), recibo/lectura/ausencia y marca de recorte ajenos al perfil, y precedencia HTTP (421/403 antes de 307/404/401 y 415/421 en vez de 400). Pytest: 11 failed, 31 passed in 4.06s (exit 1). El 400 para text/plain se verificó en el código del SDK mcp 1.27.1, transport_security.py:92-112; orden exterior en repo knowledge-graphs, mcp/kairos_mcp/app.py:65-66 y auth.py:63-66 · 2026-12-09.
 
-**Evidencia GREEN fix1 (2026-12-09)**
-
-- m2–m4 ✓ El perfil declara los recibos, los resultados de consulta y la marca de recorte. Si hay varios perfiles, el falso usa el declarado por defecto o arranca sin almacenes cuando ninguno está marcado. Comprueba el tamaño, la ruta, la credencial y después las cabeceras del SDK.
-- `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fake_server.py` → `42 passed in 4.09s` (exit 0).
-- `python -m pytest -q tests/test_retired_backends_absent.py` → `6 passed in 8.55s` (exit 0). `python -m pytest -q tests/test_hook_network_egress.py` → `91 passed in 69.27s` (exit 0).
-- Ventana compartida de T-03 a T-05. Las 17 regresiones del fix1 pasaron y el lote de cinco módulos MCP devolvió `144 passed in 10.09s`. `usage-meter` persistió 0,07h IA y 5 min de reloj, con cobertura completa de la sesión Codex (`win-eb1af483545044a19827a9038090bb2f`).
-- Interop al día (84 ficheros). `lint_plugin` → 0 errores y 16 avisos previos. Conservación de contenido y estimación de tokens → `58 passed in 28.45s`. El alcance contra el RED `55e4625` pasó. La base histórica `1436aaa` sigue señalando 33 ficheros y cuatro criterios anteriores al fix1.
 
 ### T-04 — Cliente MCP genérico: transporte, guardarraíl de host, topes y plazos
 
@@ -379,29 +261,10 @@ RED: `agent-kits/shared/test_mcp_client_http.py` (P-04) falló con 13 `Assertion
 
 En RED también pasaron las 91 pruebas de `tests/test_hook_network_egress.py`.
 
-**Evidencia GREEN (2026-12-09)**
-
-- `python -m pytest -q agent-kits/shared/test_mcp_client.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → `26 passed in 1.47s` (exit 0).
-- `python -m pytest -q tests/test_hook_network_egress.py` → `91 passed in 53.54s` (exit 0).
-- `python -m pytest -q agent-kits/shared/test_mcp_client_http.py` → `13 passed in 0.98s` (exit 0).
-- `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fake_server.py` → `26 passed in 3.53s` (exit 0). Una sonda HTTPS local verificó el certificado por nombre, la cabecera `Host`, una única resolución DNS y el plazo de resolución.
-- `python scripts/lint_plugin.py` → `lint_plugin: 10 agentes · 0 errores · 16 avisos` (los avisos previos).
-- `scope-check.py` contra el RED `86dcaeb` confirmó el alcance de GREEN. Contra `1436aaa` señaló 33 archivos y cuatro criterios modificados antes de GREEN.
-- `usage-meter` cerró y persistió la ventana `win-7b011ffc96964e19a69c09d5e9d4cd01`. Registró 16 min de reloj y 0,10 h IA atribuidas a la sesión que abrió el RED. El relevo dejó el uso de GREEN sin atribución.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 RED: `agent-kits/shared/test_mcp_client.py y tests/test_retired_backends_absent.py (fix1, I1–I2)` falló con 5 AssertionError: I1 señala test_nucleo_sin_backend_concreto.py por sus literales retirados; I2 devuelve fallo para cierre y cuerpo truncado tras enviar (esperado incierto) y para timeout y rechazo al conectar (esperado transitorio). Lote con test_mcp_client_http.py y R-ADAPT: 5 failed, 44 passed in 7.34s (exit 1) · 2026-12-09.
 
-**Evidencia GREEN fix1 (2026-12-09)**
-
-- I1–I2 ✓ R-ADAPT vigila el backend activo y sus herramientas. El control de retirados pasó con 6 pruebas. El cierre y el cuerpo truncado devuelven `incierto` tras empezar una escritura. El rechazo y el timeout de conexión devuelven `transitorio` antes del envío.
-- `python -m pytest -q agent-kits/shared/test_mcp_client.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → `30 passed in 1.43s` (exit 0).
-- `python -m pytest -q agent-kits/shared/test_mcp_client_http.py` → `13 passed in 0.82s` (exit 0). `python -m pytest -q tests/test_hook_network_egress.py` → `91 passed in 69.27s` (exit 0).
-- El tiempo IA del fix1 se contabilizó en la ventana compartida de T-03.
-- Ajuste de I1 (GREEN): R-ADAPT deriva los nombres prohibidos de los módulos de adaptador y de las carpetas `_assets` de `backends/`. Excluye los módulos privados y los de prueba e incluye las variantes del tipo con guion y guion bajo. Un árbol temporal cubre el descubrimiento de un adaptador nuevo y de recursos sin módulo, además de las exclusiones.
-- `python -m pytest -q skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → `2 passed in 1.46s`; `python -m pytest -q tests/test_retired_backends_absent.py` → `6 passed in 8.22s` (ambos exit 0).
-- `python -m pytest -q agent-kits/shared/test_mcp_client.py agent-kits/shared/test_mcp_client_http.py agent-kits/shared/test_mcp_client_errores.py` → `101 passed in 7.77s`; `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fake_server.py` → `42 passed in 4.65s` (ambos exit 0).
-- `python -m pytest -q tests/test_hook_network_egress.py` → `91 passed in 53.13s` (exit 0). Interop al día y `lint_plugin` con 0 errores y 16 avisos previos. La comprobación de alcance con base `1436aaa` incluye los dos archivos del ajuste y sigue marcando archivos y criterios previos.
-- `usage-meter` registró 0,02 h IA y 2 min de reloj para este ajuste, con cobertura completa de la sesión Codex (`win-4a999c19b132477ebd09740345c4ea78`).
 
 ### T-05 — Clasificación de errores: HTTP por código, herramienta por regex anclada
 
@@ -440,23 +303,10 @@ RED: `agent-kits/shared/test_mcp_client.py y tests/test_retired_backends_absent.
 
 RED: `agent-kits/shared/test_mcp_client_errores.py` falló con AssertionError: el HTTP 401 devuelve `fallo` en vez de `credencial_rechazada`, los `isError` quedan en `result` y se envía una segunda petición antes del plazo. Salida de `pytest -q --tb=line`: `56 failed, 2 passed in 3.33s` (exit 1) · 2026-12-09.
 
-**Evidencia GREEN (2026-12-09)**
-
-- `python -m pytest -q agent-kits/shared/test_mcp_client_errores.py` → `58 passed in 4.39s` (exit 0).
-- `python -m pytest -q agent-kits/shared/test_mcp_client.py` → `25 passed in 2.16s` (exit 0).
-- Las reglas sintéticas verifican el mensaje completo, incluidas las líneas múltiples. El cliente aplaza las llamadas por instancia con el reloj monótono y devuelve el plazo restante. Un 429 con `Retry-After` ausente o inválido aplica 1 s. Las sondas adicionales comprobaron fechas HTTP, valores grandes, el aviso en una notificación 202 y la entrega incierta de escrituras ante 502/504.
-- Las pruebas del cliente, transporte HTTP, neutralidad del núcleo y salida de red devolvieron `188 passed in 122.67s`. Las 96 pruebas del cliente y transporte midieron 87 % de cobertura de líneas del módulo completo.
-- Las pruebas de conservación de contenido y estimación de tokens devolvieron `58 passed in 28.69s`. `lint_plugin` devolvió `0 errores · 16 avisos` previos.
-- `scope-check.py` contra el RED `4c091ab` devolvió exit 0. La base `1436aaa` señaló 33 archivos y cuatro criterios modificados antes de GREEN.
-- `usage-meter` persistió 0,05 h IA y 3 min de reloj, con cobertura completa de la ventana Codex `win-faadb11f84ce42f7b6460bd0ba9d12c1`.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 RED: `agent-kits/shared/test_mcp_client_errores.py::test_fix1_acota_el_trabajo_de_la_regla_tolerante (fix1, m1)` falló con AssertionError: el espía de fullmatch de la regla tolerante de T-06 recibió longitudes de 16417, 65569, 131105, 16454 y 89 caracteres (tope de la prueba: 8192). El control corto devolvió transitorio y retry_after=17. Pytest del módulo: 1 failed, 58 passed in 3.52s (exit 1) · 2026-12-09.
 
-**Evidencia GREEN fix1 (2026-12-09)**
-
-- m1 ✓ `re.fullmatch` recibe el texto completo hasta 8.192 caracteres. Si el mensaje supera el límite, conserva la clasificación `fallo` sin ejecutar las reglas.
-- `python -m pytest -q agent-kits/shared/test_mcp_client_errores.py` → `59 passed in 3.66s` (exit 0). `python -m pytest -q agent-kits/shared/test_mcp_client.py` → `29 passed in 1.65s` (exit 0).
-- El tiempo IA del fix1 se contabilizó en la ventana compartida de T-03.
 
 ---
 
@@ -486,22 +336,8 @@ RED: `agent-kits/shared/test_mcp_client_errores.py::test_fix1_acota_el_trabajo_d
 
 RED: `agent-kits/shared/test_redact_para.py::test_oraculo_presupuesto_de_reescaneo_del_json_anidado` falló con 3 failed in 0.85s (exit 1). AssertionError en redactar_para, redactar_estructura_para y preparar_envio. Las tres devuelven JSON anidado que el oráculo rechaza con invalid_capture_text al superar el presupuesto de reescaneo. · 2026-12-10.
 
-**Evidencia de la pasada RED (2026-12-10)**
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
-- Los dos fuzz de superconjunto de `test_redact_para.py` (semillas 7 y 11) dieron `2 passed in 12.96s` (exit 0), con cero detecciones y salidas idempotentes, incluido el cuerpo y el hash de `preparar_envio`.
-- La sonda dirigida de JSON serializado en cinco capas falla por aserción en las tres APIs. El oráculo responde `invalid_capture_text` con `Serialized privacy input exceeds its scan budget` para el texto que el cliente devuelve. El oráculo anterior acepta ese mismo caso.
-- La ficha y las tres pruebas de deriva dieron `4 passed in 1.71s` (exit 0). Los dos SHA-256 se verificaron contra `git show 83a2374:server/memory_platform/privacy.py`. `privacy-oracle-drift.py` dio `OK` sobre una copia temporal de ese blob (exit 0).
-- `usage-meter start --runtime codex` guardó el marcador de T-26 con `ficheros: 0`. La ventana sigue abierta y la pasada RED queda sin medición validada.
-
-**Evidencia de la pasada GREEN (2026-12-10)**
-
-- Rechazo local (*fail-closed*). El servidor devuelve 422 por exceso de reescaneo incluso para JSON sin secretos. Las tres API comprueban el presupuesto sobre la salida redactada, porque las sustituciones pueden cambiar tanto el tamaño del texto como el coste de sus capas. Si se supera el tope, `RedaccionInvalida` con código `estructura_excede` aborta antes de serializar el cuerpo y calcular su hash. Se conserva el contenido de las salidas admitidas y se evita recortar texto válido para forzar su envío.
-- El presupuesto es cuatro veces el total de caracteres de los valores de texto de la salida. Se comparte entre ellos y se descuentan únicamente las cadenas que aparecen al decodificar JSON. Los topes de nodos, profundidad y anidamiento mantienen lineal la validación. La sonda adicional confirmó el límite exacto compartido, el rechazo al faltar un carácter y la exclusión de las claves. También comprobó que la redacción puede liberar consumo o reducir el presupuesto disponible.
-- La regresión de las tres API dio `3 passed, 578 deselected in 0.89s` (exit 0). Los fuzz con semillas 7 y 11 dieron 0 detecciones y conservaron la idempotencia de las salidas, el cuerpo y su hash.
-- Verificación de T-26 y suite `agent-kits/shared/test_redact*.py` sobre `test_redact.py`, `test_redact_para.py`, `tests/test_copias_declaradas.py` y `tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py`. `python -m pytest -q -n 2 -m "not serie"` dio `1404 passed in 105.36s (0:01:45)`. `python -m pytest -q -m serie` dio `34 passed, 1404 deselected in 114.30s (0:01:54)`. Ambos lotes salieron con código 0.
-- `python tests/integration/privacy-oracle-drift.py` con `KAIROS_REPO_DIR` en el checkout local de knowledge-graphs, descendiente de 83a2374, dio `privacy-oracle-drift: OK la copia vendorizada (commit 83a2374eea47) coincide: sha256 502f0c3d79c204525b6d86f4dd49ff46042c28647db9d5d35d59184ce14c778b` (exit 0). Se verificaron ambos SHA-256 contra el blob de 83a2374 y la igualdad de la copia normalizada a LF.
-- `usage-meter close --runtime codex` persistió el cierre (exit 0) y pasó T-26 a `en-revision`. Registró 0,10 h IA de la sesión que abrió RED y 17 min de reloj, con cobertura parcial por el relevo de sesión. GREEN queda sin medición de tokens.
-- `ledger-lint.py` dio 0 incoherencias con el aviso de tamaño del ledger. `lint_plugin.py` dio 0 errores y los 16 avisos previos. `scope-check.py --base 1436aaa` clasificó ambos cambios de GREEN en alcance y salió con código 1 por 33 archivos ya presentes en el diff de la rama y cuatro criterios modificados en T-04, T-07, T-11 y T-12 antes de esta pasada.
 
 ### T-06 — Adaptador `kairos`: contrato completo, tabla de errores y salud por capacidad
 
@@ -541,22 +377,11 @@ RED: `agent-kits/shared/test_redact_para.py::test_oraculo_presupuesto_de_reescan
 
 RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kairos_salud.py agent-kits/shared/test_mcp_client_errores.py` falló con 60 AssertionError, 68 passed (exit 1, 6.69 s): faltan las funciones del contrato, el informe de salud y las reglas de errores, EAI_AGAIN devuelve fallo y la credencial de prueba aparece en JSON, URL y base64. usage-meter (Codex): 0,05 h IA y 6 min de reloj medidos en RED · 2026-12-10.
 
-**Evidencia GREEN (2026-12-10)**
-
-- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_salud.py` devolvió `65 passed in 1.87s` (exit 0).
-- `python -m pytest -q skills/knowledge-services/scripts/test_backends_init.py skills/knowledge-services/scripts/test_knowledge_sync.py` devolvió `64 passed in 13.37s` (exit 0). El control exige exactamente `__init__.py` y `kairos.py`, bloquea los accesos a red y configuración durante la carga y confirma que `adaptador-prueba` no se resuelve en `BACKENDS_DIR`.
-- `test_nucleo_sin_backend_concreto.py`, `test_retired_backends_absent.py`, los tres `test_mcp_client*.py` y `test_mcp_fake_server.py` devolvieron `158 passed in 16.66s` (exit 0), incluida la comprobación de que un plazo vencido impide abrir red. `tests/test_hook_network_egress.py` devolvió `91 passed in 54.02s` (exit 0).
-- `export-interop.py --check` confirmó 84 ficheros al día y `lint_plugin.py` dio 0 errores y los 16 avisos previos. `scope-check.py --base bd250f0` devolvió exit 0. La base `1436aaa` devolvió exit 1 por 33 ficheros fuera de alcance y cuatro criterios modificados antes de GREEN.
-- `usage-meter` persistió la ventana GREEN `win-399fcb90bb254aee81fb2294a352b6c1` y dejó T-06 en `en-revision`. Registró 9 min de reloj y 0,13 h IA con cobertura parcial y atribución por proyecto.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_salud.py::test_401_de_lectura_no_degrada_las_capacidades_de_escritura (fix1, I1)` falló con AssertionError: el 401 de lectura degrada publicación, revocación, reconciliación y captura con «Falta en tools/list». Pytest: 1 failed in 1.50s (exit 1). usage-meter (Codex): 0,01 h IA y 1 min de reloj · 2026-12-10.
 
-**Evidencia GREEN del fix1 (2026-12-10)**
-
-- I1. Cada credencial consulta su propio `tools/list`. Un 401 de lectura degrada solo lectura si la clave de escritura está sana. Las tres regresiones del fix1 devolvieron `3 passed in 2.41s` (exit 0).
-- `test_kairos_salud.py` devolvió `66 passed in 1.33s`. `test_backends_init.py` y `test_knowledge_sync.py` devolvieron `64 passed in 10.92s`. Ambos lotes salieron con código 0.
-- `usage-meter` persistió `win-175512f9bd9647c8a251ab2d79812a02` con 0,08 h IA y 5 min de reloj, cobertura completa y atribución por sesión. La ventana se solapa con T-07 y se contabiliza una vez. T-06 quedó `en-revision`.
 
 ### T-07 — Lectura con `--intent`: `puede_leer` y `consultar` con respaldo local
 
@@ -600,27 +425,11 @@ RED: `skills/knowledge-services/scripts/test_kairos_salud.py::test_401_de_lectur
 
 RED: `skills/knowledge-services/scripts/test_kairos_lectura.py y tests/test_knowledge_router_multi.py` falló con 20 AssertionError. CA-10/A5: el CLI sirvió lo local en vez del acierto remoto. CA-04/D-01/D-02: no hubo consulta MCP y el motivo de servidor apagado indicó que el adaptador no expone consultar. Multi-backend: faltaron consultas, aciertos y motivos del segundo backend. Pytest: 14 failed in 6.72s y 6 failed in 1.63s (exit 1 en ambos) · 2026-12-10.
 
-**Evidencia GREEN (2026-12-10)**
-
-- `test_kairos_lectura.py` devolvió `14 passed in 13.83s`. `test_knowledge_router_multi.py` devolvió `6 passed in 3.56s`. Ambos salieron con código 0.
-- `test_knowledge_router_read.py`, `test_knowledge_router.py`, `test_knowledge_find.py`, `test_knowledge_approved_retrieval.py` y `test_nucleo_sin_backend_concreto.py` devolvieron `204 passed, 1 skipped in 120.81s` (exit 0). Windows omitió el caso que requiere crear un enlace simbólico.
-- `test_kairos_salud.py`, `test_backends_init.py`, los tres `test_mcp_client*.py` y `test_hook_network_egress.py` devolvieron `270 passed in 71.49s` (exit 0). La conservación de párrafos y la estimación de tokens devolvieron `56 passed in 116.51s` (exit 0).
-- Ocho casos con un solo backend coincidieron con `a6823c2` byte a byte en stdout y stderr, con el mismo código de salida. El proceso de la sonda terminó en 0,75 s con ocho hilos bloqueados y un plazo de 350 ms. La sonda de `--contexto` llamó a `context` con la clave de lectura y conservó el acierto parcial marcado como dato no confiable.
-- Interop verificó 84 ficheros al día y `lint_plugin.py` devolvió 0 errores y 16 avisos previos. `scope-check.py --base HEAD` pasó. La base histórica `1436aaa` sigue marcando 33 ficheros y cuatro criterios anteriores a GREEN.
-- `usage-meter` persistió `win-66ba7ee324764964b9c3a3da118ada61` con atribución por sesión y cobertura completa. Midió 13 min de reloj y 0,14 h IA para GREEN. T-07 quedó `en-revision`.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 
 RED: `tests/test_knowledge_router_multi.py::test_deduplica_por_id_y_version_con_procedencia_por_version y ::test_ocho_backends_bloqueados_no_impiden_responder_al_noveno (fix1, m1 y m2)` falló con 2 AssertionError: m1 devolvió solo v1 con a, b y c, en vez de v1 con a y v2 con b y c. m2 cayó a local sin el acierto del noveno backend. Pytest: 2 failed in 2.10s (exit 1). usage-meter (Codex): 0,01 h IA y 1 min de reloj · 2026-12-10.
 
-**Evidencia GREEN del fix1 (2026-12-10)**
-
-- m1 y m2. El router conserva cada versión con su procedencia y lanza un hilo por backend bajo el plazo común. El noveno backend entrega su acierto con los otros ocho bloqueados.
-- `test_kairos_lectura.py` devolvió `14 passed in 10.13s`. `test_knowledge_router_multi.py` devolvió `8 passed in 3.05s`. Ambos salieron con código 0.
-- `test_knowledge_router_read.py`, `test_knowledge_router.py`, `test_knowledge_find.py`, `test_knowledge_approved_retrieval.py` y `test_nucleo_sin_backend_concreto.py` devolvieron `204 passed, 1 skipped in 89.52s` (exit 0). Windows omitió el caso que requiere crear un enlace simbólico.
-- `test_kairos_it_harness.py`, `test_mcp_fixture_backend.py` y `test_hook_network_egress.py` devolvieron `106 passed in 81.86s` (exit 0). La conservación de párrafos y estimación de tokens devolvieron `56 passed in 21.09s` (exit 0).
-- La salida con un solo backend coincidió byte a byte en stdout y stderr frente a `f01eb9c`, con el mismo código de salida, en 12 casos de CLI. La sonda cubrió aciertos de distintas versiones, respuesta parcial, fallo, respuesta vacía, falta de permiso y plazo agotado, en texto y JSON.
-- Interop verificó 84 ficheros al día y `lint_plugin.py` devolvió 0 errores y 16 avisos previos. El alcance del fix1 pasó contra `HEAD`. La base histórica `1436aaa` sigue señalando 33 ficheros fuera de alcance y cuatro criterios modificados antes de GREEN.
-- `usage-meter` persistió `win-4520f1ab91b64c7fadb9ae1dc0f0af3e` y dejó T-07 `en-revision`. La evidencia de T-06 recoge la medición compartida.
 
 ### T-08 — Extensibilidad: adaptador `mcp-fixture` sobre el cliente genérico
 
@@ -652,16 +461,7 @@ RED: `tests/test_knowledge_router_multi.py::test_deduplica_por_id_y_version_con_
 
 RED: `skills/knowledge-services/scripts/test_mcp_fixture_backend.py` falló con 2 AssertionError, exit 1, 2.13 s. Publicación devuelve 2 al faltar el adaptador mcp-fixture y lectura recae en local por la misma causa. El falso genérico sí acepta el perfil explícito del fixture y guarda y recupera card_key vía shelf_put y shelf_get con el cliente MCP genérico. usage-meter (Codex) midió 0,02 h IA y 2 min de reloj · 2026-12-10.
 
-**Evidencia GREEN (2026-12-10)**
-
-- `python -m pytest -q skills/knowledge-services/scripts/test_mcp_fixture_backend.py` devolvió `2 passed in 4.14s` (exit 0) tras consolidar el adaptador.
-- Nombre del plan corregido a `mcp_fixture.py` según la convención de `backends/__init__.py`, que normaliza el guion de `type: "mcp-fixture"` a un guion bajo. El fichero contiene el adaptador completo.
-- `git diff --stat master -- skills/knowledge-services/scripts/knowledge-sync.py skills/knowledge-services/backends/__init__.py` salió vacío (exit 0). También salió vacío contra la base `1436aaa`. Contra el commit RED `45aa9e9`, el diff de esos dos archivos y `agent-kits/shared/mcp-client.py` salió vacío (exit 0).
-- `test_nucleo_sin_backend_concreto.py`, `test_backends_init.py` y `test_retired_backends_absent.py` devolvieron `15 passed in 33.10s` (exit 0).
-- `export-interop.py --check` devolvió `84 ficheros al día` (exit 0). `lint_plugin.py` devolvió `0 errores · 16 avisos` previos (exit 0).
-- `scope-check.py --base 45aa9e9` devolvió 0 archivos fuera de alcance (exit 0). Con `--base 1436aaa` volvió a señalar los 33 archivos y cuatro criterios anteriores a T-08 (exit 1).
-- `usage-meter` persistió `win-3563274d883d4cae89c976251306c6f5` con cobertura completa y atribución por sesión. Midió 0,07 h IA y 5 min de reloj para GREEN.
-- `usage-meter` midió 0,02 h IA y 3 min de reloj para el ajuste (`win-19d3c4c92bbc4288b0a36672595b55b2`).
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 ### T-09 — Prueba de integración real: arnés `kairos-it` (fase de lectura)
 
@@ -697,14 +497,7 @@ RED: `skills/knowledge-services/scripts/test_mcp_fixture_backend.py` falló con 
 
 RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por aserción: salidas OK/FALLO/OMITIDO ausentes, sin consulta MCP ni proyecto temporal observable, sin ficheros de clave, nonce, sonda capture_mode o ayuda de requisitos · 2026-12-10.
 
-**Evidencia GREEN (2026-12-10)**
-
-- `python tests/integration/kairos-it.py --fase lectura` sin variables devolvió `kairos-it: OMITIDO (faltan KAIROS_IT_*)` (exit 0).
-- `python -m pytest -q tests/test_kairos_it_harness.py` devolvió `13 passed in 38.10s` (exit 0). Con el servidor falso se observó `kairos-it: OK 5 comprobaciones` (exit 0) y `kairos-it: FALLO lectura: La consulta MCP falló (tool_error, fallo)` (exit 1). La suite verificó la privacidad y la limpieza de claves, el nonce y el estado de `.claude/`.
-- Se comprobó `capture_mode=off` en lectura con el servidor falso. El rechazo en fases que escriben eventos se verificará en T-20.
-- `python -m pytest -q tests/test_hook_network_egress.py` devolvió `91 passed in 124.00s (0:02:03)` (exit 0). Con DNS y conexiones interceptados, un destino público solo llegó al intento de conexión por HTTPS con `KAIROS_IT_ALLOW_REMOTE=1`.
-- `lint_plugin.py` devolvió `0 errores · 16 avisos` previos (exit 0). `scope-check.py` devolvió 0 archivos fuera de alcance con base `ad0347e` (exit 0). Con base `1436aaa` señaló 33 archivos ajenos a esta pasada (exit 1).
-- `usage-meter` persistió `win-4ca1a9a8508e4d3c93b475362ef538b7` con cobertura completa y atribución por sesión. Midió 0,05 h IA y 5 min de reloj para GREEN.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 ---
 
@@ -748,40 +541,14 @@ RED: `tests/test_kairos_it_harness.py` falló con 13 failed (exit 1), todos por 
 
 RED: `python -m pytest -q --tb=no -rs skills/knowledge-services/scripts/test_backend_config.py skills/knowledge-services/scripts/test_kairos_config.py skills/knowledge-services/scripts/test_backends_init.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` falló con 20 AssertionError por la ausencia de backend-config.py, las funciones opcionales y el paso guiado de /setup. Pytest: 20 failed, 12 passed, 1 skipped in 1.60s (exit 1). Los tres casos de ACL prepararon claves ficticias con icacls en directorios temporales. El caso de modo POSIX se omitió en Windows. usage-meter (Codex) devolvió fuente estimada sin contadores de uso · 2026-12-10.
 
-**Evidencia GREEN (2026-12-10)**
-
-- Pytest de configuración, carga y neutralidad declarado en Verificación (Windows) → `32 passed, 1 skipped in 2.82s` (exit 0). Pasan los tres casos de ACL. `test_kairos_config.py` en Ubuntu (WSL) → `11 passed, 3 skipped in 9.39s` (exit 0). Pasa el caso POSIX y se omiten los tres de Windows.
-- `python scripts/export-interop.py` → `84 ficheros escritos (codex + opencode)`. Con `--check` → `84 ficheros al día` (exit 0). El diff generado solo cambia las dos copias de `/setup`.
-- `tests/test_export_interop.py`, `tests/test_lint_plugin.py`, conservación de párrafos, tamaño de skills, snapshot y contexto (Windows) → `247 passed, 2 skipped in 158.94s` (exit 0). Interop, linter y snapshot en Ubuntu (WSL) → `156 passed in 142.44s` (exit 0), incluidas las dos pruebas de enlaces omitidas en Windows por falta de privilegio.
-- `python scripts/lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` (exit 0). Los 16 avisos ya existían.
-- `test_kairos_salud.py`, `test_kairos_lectura.py` y `tests/test_hook_network_egress.py` → `171 passed in 103.04s` (exit 0).
-- `scope-check.py --base HEAD` → 6 ficheros en alcance, 0 fuera y 0 criterios alterados (exit 0). La comparación histórica `--base 1436aaa` sigue en exit 1 por 33 ficheros fuera de alcance y cuatro criterios modificados en commits previos.
-- En el paso 5-sexies se reemplaza la afirmación de que el plugin no incluye adaptadores por la configuración por `type`. La plantilla y `id_prefix` se guardan tras validar cuando se activa un backend. El aviso de grupo usa el estado local y `/doctor` concentra la comprobación en vivo.
-- `usage-meter` registró `win-7b9cbb4dab5f468493a8a570c5b73b0a` con cobertura completa y atribución por sesión. GREEN registró 0,14 h IA y 10 min de reloj.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kairos_config.py skills/knowledge-services/scripts/test_backend_config.py -k fix1` falló con 12 AssertionError (fix1). I1: 7 ACE simuladas y 1 ACL real con icacls conservaron acceso para SID ajenos a la lista blanca. I2: faltó el contrato opcional en ambos documentos. m1: la clave con más de un enlace obtuvo exit 0. m2: faltó --consultar-servidor junto a --avisos-grupo en /setup. Pytest: 12 failed, 3 passed, 20 deselected in 2.94s (exit 1). usage-meter (Codex) midió la pasada conjunta T-10/T-11 en 0,03 h IA y 3 min de reloj · 2026-12-10.
 
-**Evidencia GREEN fix1 (2026-12-10)**
-
-- I1 y m1 ✓ La DACL permite lectura, `WRITE_DAC` y `WRITE_OWNER` solo al propietario, SYSTEM y Administrators. La validación también rechaza `st_nlink > 1`. Las pruebas de salud y lectura comparten la preparación de claves ficticias privadas con las pruebas de configuración. Antes del ajuste a las fixtures, 21 casos fallaron porque las claves heredaban permisos ajenos a la lista blanca.
-- I2 ✓ `backends/README.md` y `docs/agents/CONTRACTS.md` documentan el esquema de `campos_config()` y la entrada, salida y efectos de `validar_config(cfg, raiz)`.
-- m2 ✓ El párrafo del aviso de grupo y la instrucción para las demás capacidades de 5-sexies amplían el reemplazo registrado en el GREEN anterior. Recuperan `--consultar-servidor` con autorización explícita y destino loopback, y la indicación de evitar el descubrimiento de red. La consulta en vivo selecciona el backend autorizado con `--backend <id>`.
-- Pytest de los seis puntos de fix1 → `17 passed, 266 deselected in 9.39s`. Verificación de configuración, carga y neutralidad junto con `test_kairos_doctor.py` tras ajustar las fixtures → `62 passed, 1 skipped in 13.31s`. En Ubuntu, `test_kairos_config.py` y el caso POSIX de `/doctor` → `23 passed, 4 skipped in 17.23s`. Windows ejecutó los cuatro casos de ACL real y Ubuntu ejecutó los dos casos POSIX omitidos en Windows.
-- `python scripts/export-interop.py` → `84 ficheros escritos (codex + opencode)`. El diff de interop contiene las dos copias de `/setup`. `--check` → `84 ficheros al día` (exit 0). `test_export_interop.py`, `test_lint_plugin.py`, contexto, snapshot, conservación de párrafos, tamaño de skills y eficiencia → `262 passed, 2 skipped in 119.65s`. Se confirmaron los casos de enlaces omitidos en Windows en Ubuntu → `4 passed in 8.56s`.
-- `python scripts/lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` previos. `evals/check.py` → `228 casos · 0 errores`. `scope-check.py --base HEAD` → exit 0. La base histórica `1436aaa` devuelve exit 1 por los 33 ficheros y cuatro criterios de commits anteriores.
-- `usage-meter` (Codex) registró 0,17 h IA y 11 min de reloj para la pasada conjunta, con cobertura parcial y atribución por proyecto. Ventana `win-bd79042dd58b488dbacc4f5faf2e0277`.
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_config.py y test_backend_config.py (-k fix2)` falló con AssertionError en I3 (mkdir y mkdtemp: read_key_file rechazado, 1 == 0), m7 (FILE_WRITE_DATA, FILE_APPEND_DATA, GENERIC_WRITE y DELETE para otro SID: True is False) y m8 (la CLI entrega . y hijo/.. sin resolver y ambos contratos omiten la garantía). Windows, Python 3.13: 10 failed, 35 deselected in 19.62s (exit 1) · 2026-12-10.
 
-**Evidencia GREEN fix2 (2026-12-10)**
-
-- I3 y m7 ✓ La DACL acepta `OWNER RIGHTS` (`S-1-3-4`) y rechaza escrituras de datos o atributos, anexado y borrado concedidos a un SID ajeno a la lista blanca. `escribir_clave_privada` usa `os.mkdir(0o700)` en Windows con Python 3.13 o posterior y conserva `icacls` en versiones anteriores. Las concesiones de lectura para terceros se prueban con ACL reales. La ruta con `..` sigue apuntando a una clave privada existente.
-- m8 ✓ La CLI genérica resuelve `--root` y exige un directorio existente antes de invocar el adaptador. Los párrafos de `backends/README.md` y `docs/agents/CONTRACTS.md` precisan que se pasa un `Path` absoluto y resuelto para que los adaptadores puedan comparar rutas con la raíz canónica.
-- Regresiones `-k fix2` → `10 passed, 35 deselected in 0.50s`. Verificación de configuración, carga y neutralidad en Windows → `59 passed, 1 skipped in 2.36s`. Ubuntu (WSL), configuración y caso POSIX de `/doctor` → `40 passed, 6 skipped in 15.24s`.
-- `test_export_interop.py` y `test_lint_plugin.py` → `121 passed, 1 skipped in 52.49s`. Conservación de párrafos, tamaño, contexto y cifras publicadas → `155 passed in 82.29s`. Snapshot de fuentes y presupuesto de contexto → `48 passed, 1 skipped in 7.56s`. Los casos de enlaces omitidos en Windows pasaron en WSL (`3 passed in 6.49s` para interop y `1 passed in 5.79s` para snapshot).
-- `export-interop.py --check` → `84 ficheros al día`. `lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` previos. `evals/check.py` → `228 casos · 0 errores`. `scope-check.py --base HEAD` → exit 0. La base histórica `1436aaa` conserva 33 ficheros fuera de alcance y cuatro criterios modificados en commits previos (exit 1).
-- `usage-meter` (Codex) registró 0,11 h IA y 12 min de reloj, con cobertura completa y atribución por sesión (`win-345c6d20094243efbf6a99e3984288a1`). Incluye la verificación de T-11 y deja T-10 `en-revision`.
 
 ### T-11 — `/doctor`: una fila por capacidad con veredicto y remedio
 
@@ -820,26 +587,10 @@ RED: `skills/knowledge-services/scripts/test_kairos_config.py y test_backend_con
 
 RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_kairos_doctor.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py agent-kits/shared/test_doctor.py::test_ca01_sin_backend_doctor_y_knowledge_find_no_abren_red agent-kits/shared/test_doctor.py::test_doctor_pinta_una_fila_por_capacidad_de_health` → `14 failed, 11 passed in 2.01s` (exit 1). Los 14 fallos son `AssertionError` por la fila desactivada ausente, la agregación de capacidades o las diferencias de veredicto y remedio. HTTP 401, HTTP 404 y la neutralidad del núcleo ya pasan. El socket espía registró cero intentos en CA-01 y las respuestas MCP se simularon en memoria. `usage-meter` (Codex) registró 0,03 h IA y 3 min de reloj · 2026-12-10.
 
-**Evidencia GREEN (2026-12-10)**
-
-- Verificación principal (`test_kairos_doctor.py`, `test_doctor.py`, `test_capabilities.py` y `test_doctor_notes_in_docs.py`) → `280 passed, 1 skipped in 242.51s` (exit 0).
-- `tests/test_hook_network_egress.py` junto a `test_kairos_salud.py`, `test_kairos_config.py`, `test_kairos_lectura.py` y `test_nucleo_sin_backend_concreto.py` → `193 passed, 1 skipped in 112.80s` (exit 0). Tras normalizar los literales del adaptador, la repetición de sus pruebas, neutralidad y notas dio `117 passed, 1 skipped in 32.10s` (exit 0). Se omite la prueba de permisos POSIX en Windows.
-- Contexto, snapshot, linter, conservación de párrafos, tamaño de skills y cifras publicadas → `159 passed, 1 skipped in 78.82s` (exit 0). La prueba de enlaces simbólicos requiere privilegio en Windows.
-- `python scripts/export-interop.py --check` → `84 ficheros al día`. `python scripts/lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` previos. Ambos con exit 0.
-- La lista se lee dentro de la sonda de `_linea_capacidad_backend`. El acumulador de `_linea_capacidad` requiere una línea adicional para aplanar las filas de varios backends. La prueba en memoria con dos backends generó cuatro filas y cero llamadas a `verify()`. El registro declara desactivada la memoria externa cuando faltan backends activos.
-- La referencia ES/EN sustituye la descripción de una fila agregada fija por el contrato de `health.capacidades` y conserva la ruta de comprobación de adaptadores externos. Los espejos de eficiencia recogen los 10.734 caracteres de la referencia.
-- M8 depende de T-13. El manifiesto de la sonda no trae la antigüedad de los registros de la cola y el motor de entrega aún no expone ese estado.
-- `usage-meter` (Codex) registró `win-00207e40fa1c44ab9333c0d4c9559658` con cobertura completa y atribución por sesión. GREEN registró 0,15 h IA y 11 min de reloj.
-- `scope-check.py --base HEAD` abarca los 10 archivos de la pasada. La base histórica `1436aaa` conserva los 33 archivos ajenos y los cuatro criterios modificados en commits anteriores. `ledger-lint.py` dio 0 incoherencias con el aviso de tamaño ya presente.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` falló con 2 AssertionError (fix1). m3: falta la fila de aviso de cola con estado pendiente. m4: el detalle de la excepción de health conserva controles y texto más allá del recorte. Pytest: 2 failed, 246 deselected in 1.79s (exit 1). Medición conjunta con T-10 · 2026-12-10.
 
-**Evidencia GREEN fix1 (2026-12-10)**
-
-- m3 y m4 ✓ Una capacidad con nombre y estado desconocido aparece como aviso con su estado y un remedio. La excepción de `health()` conserva el tipo y pasa su mensaje por `_sanear_detalle`. La descripción de `health.capacidades` del GREEN anterior se amplía en el contrato y las referencias ES/EN para explicar el aviso. La referencia ES mide 10.792 caracteres, cifra recogida en los dos documentos de eficiencia.
-- Verificación principal (`test_kairos_doctor.py`, `test_doctor.py`, `test_capabilities.py` y `test_doctor_notes_in_docs.py`) → `282 passed, 1 skipped in 186.95s`. El caso del bit ejecutable pasó en Ubuntu (véase T-10). `test_kairos_doctor.py` también pasó en la repetición con las claves ficticias privadas.
-- `test_hook_network_egress.py`, `test_kairos_salud.py`, `test_kairos_lectura.py` y `test_kairos_it_harness.py` → `184 passed in 101.45s`. Las cifras publicadas (`test_outbox_red_line_and_published_figures.py`) → `7 passed in 9.21s`.
-- `usage-meter` (Codex), ventana `win-5d59b7c35ca746a1b00a49add3c646d9`. Registra la misma pasada conjunta de 0,17 h IA y 11 min de reloj, con cobertura parcial y atribución por proyecto.
 
 **Verificación tras el GREEN fix2 de T-10 (2026-12-10)**
 
@@ -892,34 +643,13 @@ RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` f
 
 RED: `skills/knowledge-services/scripts/test_delivery.py::test_tabla_de_transiciones[completo]` falló con AssertionError (ninguna llamada a estado_remoto en lugar de la conciliación esperada). Pytest: 27 failed, 12 passed in 1.64s · 2026-12-10.
 
-**Evidencia GREEN (2026-12-10)**
-
-- `test_delivery.py` devolvió `32 passed in 6.17s`. Los topes cuentan registros reclamados y llamadas, y comprueban el plazo antes de consultar, enviar o reconciliar. Si se agota el presupuesto después de un conflicto, se conserva la conciliación pendiente para el próximo drenaje.
-- `test_outbox.py`, `test_outbox_red_line_and_published_figures.py` y `test_knowledge_sync_replay.py` devolvieron `75 passed, 2 skipped in 9.32s`. Windows omitió una prueba de enlaces simbólicos y otra de permisos POSIX. El `git diff --stat master` de `outbox.py` y `knowledge-sync.py` salió vacío.
-- `test_backends_init.py`, `test_nucleo_sin_backend_concreto.py` y `test_retired_backends_absent.py` devolvieron `23 passed in 3.36s`. `test_hook_network_egress.py` devolvió `91 passed in 47.85s`. Las pruebas de conservación de prosa y tamaño devolvieron `78 passed in 9.12s`.
-- `export-interop.py --check` confirmó 84 ficheros al día. `lint_plugin.py` devolvió 0 errores y los 16 avisos previos. `evals/check.py` devolvió 228 casos y 0 errores. `scope-check.py --base HEAD` devolvió 0 archivos fuera de alcance. Con base `1436aaa` siguen los 33 archivos y cuatro criterios de commits anteriores (exit 1).
-- `usage-meter` registró 0,10 h de IA y 7 min de reloj para GREEN, con cobertura completa y atribución por sesión (`win-478d48f836b54226a57cb33037ae89d7`).
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_delivery.py -k "fix1 or m6_para_toda or a4_cuota_detiene"` falló con 8 AssertionError (fix1, I2, m1 y m3). I2 reclamó 0 sobres en dos drenajes de 5 s con 2.000 sobres y reloj simulado (sonda real, 0 registros en 5,032 s). m1 guardó 50.027 caracteres con controles donde se esperaban 400 saneados. m3 dejó el aplazamiento en el sobre y la segunda credencial hizo 0 llamadas tras un 429 o una cuota. Pytest devolvió 8 failed, 2 passed, 27 deselected in 14.20s (exit 1). usage-meter (Codex) midió la pasada conjunta T-12/T-13 en 0,09 h IA y 8 min de reloj · 2026-12-10.
 
-**Evidencia GREEN fix1 (2026-12-10)**
-
-- I2. El tope de lectura de sobres nuevos va de 32 a 256 por drenaje según `max_registros`. El motor reserva parte del plazo para entregar y el índice local conserva el trabajo entre drenajes. Mientras quede algún sobre por clasificar solo permite reclamar la versión 1 de un grupo. Con 70 sobres y una v2 detrás de una v3 del mismo grupo, la sonda reclamó `[0, 0, 1]` y eligió v2. Con 63 sobres en backoff y uno elegible, el cursor dio `[0, 1]`.
-- Sonda en Windows con 2.000 sobres, 2.000 grupos, 5 s, un registro y dos llamadas por drenaje. El primer drenaje entregó 1 registro en **1,825 s** y el segundo entregó 1 en **1,708 s**. Cada vuelta abrió 32 cuerpos para el índice, hizo 2 llamadas al consumidor y registró 2 `os.listdir` en la reclamación. En RED se entregaron 0 registros en 5,032 s.
-- La inspección de nombres y metadatos se corta por tiempo. `outbox.reclamar(clave=…)` aún enumera `processing/` y `outbox/` al reclamar. Eliminar esas dos enumeraciones exigiría cambiar esa primitiva en `outbox.py`. El comando `git diff --stat master -- agent-kits/shared/outbox.py skills/knowledge-services/scripts/knowledge-sync.py` devolvió salida vacía (exit 0).
-- m1 y m3. La causa persistida sustituye secuencias ANSI y controles Unicode por espacios y se corta a 400 caracteres. El plazo del 429 y el de cuota viven por credencial. La cuota permite conciliar y los sobres cedidos conservan el contador de intentos.
-- `python -m pytest -q skills/knowledge-services/scripts/test_delivery.py` → `37 passed in 31.14s` (exit 0). `python -m pytest -q agent-kits/shared/test_outbox.py tests/test_outbox_red_line_and_published_figures.py skills/knowledge-services/scripts/test_knowledge_sync_replay.py` → `75 passed, 2 skipped in 19.77s` (exit 0).
-- `usage-meter` midió el GREEN conjunto de T-12 y T-13 en **0,19 h IA y 14 min de reloj**, con cobertura completa y atribución por sesión (`win-0949a770958946af86800d9300b0f517`).
 
 RED: `skills/knowledge-services/scripts/test_delivery.py::test_fix2_m7_drena_la_version_elegible_mas_antigua_con_entrada_sostenida` falló con AssertionError (fix2, m7). Tras 4 drenajes con 33 altas por drenaje, la v2 elegible seguía pendiente aunque se confirmaron 3 v1 más nuevas. La v2 bloqueada por una v1 pendiente no se reclamó (control M1). Lote RED conjunto: 4 failed, 74 deselected in 8.01s (exit 1). usage-meter (Codex) midió la pasada conjunta T-12/T-13 en 0,06 h IA y 4 min de reloj · 2026-12-10.
 
-**Evidencia GREEN fix2 (2026-12-10)**
-
-- m7. El índice SQLite de `.delivery` registra el grupo y la versión al encolar. El drenaje combina esos metadatos con el recorrido acotado de los sobres anteriores. Si quedan sobres sin clasificar conserva el filtro de primera versión de M1.
-- `sonda_hot.py` con 100 sobres iniciales, 40 altas por vuelta y hasta 8 registros por drenaje → v2 enviada en la vuelta `[0]`, tras **1 drenaje**, con **9 envíos** en total y **133 pendientes**. El RED comprueba además que la v2 con una v1 pendiente nunca se reclama.
-- `python -m pytest -q skills/knowledge-services/scripts/test_delivery.py` → `38 passed in 37.71s` (exit 0).
-- `python -m pytest -q agent-kits/shared/test_outbox.py tests/test_outbox_red_line_and_published_figures.py skills/knowledge-services/scripts/test_knowledge_sync_replay.py` → `75 passed, 2 skipped in 11.52s` (exit 0). `git diff --stat master -- agent-kits/shared/outbox.py skills/knowledge-services/scripts/knowledge-sync.py` → salida vacía (exit 0).
-- `usage-meter` (Codex) → `0,11 h IA`, `11 min` de reloj, con cobertura completa y atribución por sesión (`win-7d7f4c3a023c4a0fb03e0b54fca11e74`). La ventana se solapa con la de T-13.
 
 ### T-13 — Contexto de acceso, credencial rechazada y configuración retenida
 
@@ -953,38 +683,13 @@ RED: `skills/knowledge-services/scripts/test_delivery.py::test_fix2_m7_drena_la_
 
 RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_kairos_doctor.py::test_m8_doctor_avisa_de_la_entrega_pendiente_antigua` falló con 11 AssertionError (11 failed in 5.52s, exit 1). El 401 deja continuar y vuelve a usar la misma huella tras recargar, falta el contexto por huella y proyecto en los casos M5/M7 y faltan las huellas SHA-256, la antigüedad de M8 y la fila de entrega de /doctor. El test de persistencia busca ambas claves ficticias en los nombres y contenido de todos los archivos de estado y cola. usage-meter (Codex) midió 0,05 h IA y 3 min de reloj · 2026-12-10.
 
-**Evidencia GREEN (2026-12-10)**
-
-- `python -m pytest -q skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_delivery.py` → `42 passed in 10.55s` (exit 0).
-- Regresión con `test_kairos_doctor`, `test_kairos_salud`, `test_kairos_config`, `agent-kits/shared/test_doctor.py`, `test_nucleo_sin_backend_concreto`, `test_backends_init` y `tests/test_hook_network_egress.py` → `466 passed, 2 skipped in 276.93s` (exit 0). Los dos casos omitidos requieren permisos POSIX o el bit ejecutable. La repetición de `test_kairos_doctor` dio `14 passed in 2.58s`.
-- El motor expone `estado()` con un umbral de 24 h por defecto. `/doctor` consume ese estado local y conserva las mismas peticiones de la sonda. T-20 integra el estado en la CLI episódica.
-- `lint_plugin.py` → 0 errores, 16 avisos previos. `export-interop.py --check` → 84 ficheros al día. `scope-check.py --base HEAD` → 0 ficheros fuera de alcance y 0 criterios alterados. Con la base histórica `1436aaa`, informa de 33 ficheros fuera de alcance y 4 criterios modificados en commits previos al GREEN.
-- `usage-meter` (Codex) registró 0,15 h IA y 9 min de reloj, con cobertura completa y atribución por sesión (`win-661e532589a646acb31a42e868ef67c3`).
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 RED: `python -m pytest -q --tb=short skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_kairos_doctor.py -k "fix1 or persiste_el_hash or marca-legible"` falló con 14 AssertionError (fix1, I1, I3, m2 y m4). I1 omitió la sonda de acceso y su clasificación 401/configuración. I3 leyó 2.000 marcas, falló ante marcas corruptas y health consumió 1,25 s simulados de un plazo de 1 s (la sonda real de estado tardó 82,435 s). m2 guardó literal el valor hexadecimal de 64 caracteres. m4 conservó el permiso de lectura de Everyone en la DACL real de .delivery. Pytest devolvió 14 failed, 1 passed, 22 deselected in 14.97s (exit 1). Medición conjunta con T-12 · 2026-12-10.
 
-**Evidencia GREEN fix1 (2026-12-10)**
-
-- I1. El consumidor puede ofrecer `probar_acceso(cfg)`. Consume una llamada y su éxito confirma acceso para esa huella y ese proyecto durante el drenaje. Un 401 o un fallo de configuración retiene el sobre. Una sonda y seis llamadas de entrega bastaron para los tres registros de un proyecto nuevo.
-- I3. El estado inspecciona hasta 256 entradas en 0,25 s de presupuesto y usa el tiempo que quede de `health()` si es menor. Cuenta las marcas ilegibles y señala la inspección parcial. La sonda con **2.000 marcas** leyó **3** y confirmó un pendiente de **90.008 s** en **0,269 s**, incluida la última lectura que ya estaba en curso. En RED recorrió las 2.000 en 82,435 s.
-- m2 y m4. Toda marca de credencial nueva usa SHA-256, incluso si el valor recibido ya tiene forma hexadecimal de 64 caracteres. Al encontrar una marca histórica de la credencial actual, el motor la migra antes de decidir el bloqueo. `.delivery` corrige sus permisos también si ya existía. La prueba Windows verificó la retirada de Everyone en la DACL real.
-- `python -m pytest -q skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_delivery.py` → `58 passed in 27.74s` (exit 0). `test_kairos_doctor.py` → `16 passed in 2.57s` (exit 0).
-- La repetición conjunta de `test_delivery.py`, `test_delivery_acceso.py` y `test_kairos_doctor.py` sobre el código final dio `74 passed in 67.83s` (exit 0).
-- `test_kairos_salud.py`, `agent-kits/shared/test_doctor.py`, `test_nucleo_sin_backend_concreto.py`, `test_backends_init.py` y `tests/test_hook_network_egress.py` → `421 passed, 1 skipped in 376.82s` (exit 0).
-- Las pruebas de conservación de prosa y de tamaño dieron `93 passed in 52.87s`. `lint_plugin.py` dio 0 errores y los 16 avisos previos. `export-interop.py --check` confirmó 84 ficheros al día y `evals/check.py` dio 228 casos sin errores. `scope-check.py --base HEAD` salió con 0 archivos fuera de alcance. Con base `1436aaa` conserva los 33 ficheros y cuatro criterios modificados en commits previos.
 
 RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_estado_encuentra_el_pendiente_mas_antiguo_con_pocas_entradas y skills/knowledge-services/scripts/test_kairos_doctor.py::test_fix2_m6_health_informa_de_la_entrega_si_las_sondas_agotan_el_plazo` falló con 3 AssertionError (fix2, I4 y m6). I4 recorrió 43 entradas con un tope de prueba de 8 tanto al consultar tras recargar como tras simular una caída entre completar y limpiar la marca. m6 devolvió 0 filas de entrega al agotarse el plazo de 1 s (se esperaba 1). Lote RED conjunto: 4 failed, 74 deselected in 8.01s (exit 1). Medición conjunta con T-12 · 2026-12-10.
 
-**Evidencia GREEN fix2 (2026-12-10)**
-
-- I4. El motor indexa la fecha del primer resultado `pendiente`. La consulta busca por fecha y verifica que el sobre siga activo. El RED cubre la recarga y la caída tras completar el sobre, y obtiene la antigüedad esperada con un máximo de 8 entradas del directorio en ambos casos.
-- `sonda_m8.py` con 2.000 marcas `.pendiente` escritas directamente en el formato anterior → tres consultas parciales con antigüedad `None`. Leen **11, 17 y 19** marcas en **0,260, 0,263 y 0,264 s**. La inspección del formato anterior sigue acotada y puede omitir la marca más antigua hasta que el drenaje vuelva a conciliarla e indexarla.
-- Control de M8 con **42 pendientes registrados mediante el motor** → tras recargar, las tres consultas devuelven **200.000 s**, `parcial: False` y **0 lecturas de marcas** en **0,081, 0,007 y 0,007 s**.
-- `sonda_fila.py` → **1 fila de entrega degradada** con un pendiente de al menos **55 h** con plazo disponible, y **1 fila de entrega degradada** con «Estado local de entrega sin comprobar: plazo agotado» al vencerse el plazo. El test m6 comprueba también el plazo total de 1 s.
-- `python -m pytest -q skills/knowledge-services/scripts/test_delivery_acceso.py skills/knowledge-services/scripts/test_delivery.py` → `61 passed in 59.41s` (exit 0). Con `test_kairos_doctor.py` incluido → `78 passed in 70.77s` (exit 0).
-- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_salud.py agent-kits/shared/test_doctor.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py tests/test_hook_network_egress.py` → `414 passed, 1 skipped in 392.86s` (exit 0).
-- `lint_plugin.py` → `0 errores · 16 avisos` previos. `export-interop.py --check` → 84 ficheros al día. `scope-check.py --base HEAD` → 0 ficheros fuera de alcance. Con base `1436aaa`, siguen los 33 ficheros y cuatro criterios modificados en commits previos.
-- `usage-meter` (Codex) → `0,10 h IA`, `11 min` de reloj, con cobertura completa y atribución por sesión (`win-56f99362ad1644e4b844ccd900e337c0`). La ventana se solapa con la de T-12.
 
 ---
 
@@ -1433,17 +1138,7 @@ El adaptador convierte `_PlazoDocumental` en `estado: incompleto`. El motor devu
 
 RED: `python -m pytest -q agent-kits/shared/test_schema_subset.py` falló con AssertionError (55 failed in 4.01s, exit 1). El esqueleto devuelve NotImplemented y la carga no rechaza los esquemas adversos · 2026-12-10.
 
-**Evidencia** (GREEN · 2026-12-10)
-
-- `python -m pytest -q agent-kits/shared/test_schema_subset.py` (exit 0).
-
-  ```text
-  .......................................................                  [100%]
-  55 passed in 1.13s
-  ```
-
-- R-ADAPT comprobó el validador con el control existente de neutralidad. Las comprobaciones adicionales cubrieron el escape de JSON Pointer y la igualdad JSON de objetos, listas, números y booleanos en `uniqueItems`.
-- `usage-meter` cerró la ventana `win-d2127b27f8a941ad83984c62fb0203e9` con 0,08 h IA y 15 min de reloj. La atribución conserva solo la sesión que abrió la ventana, por lo que la medición excluye la sesión GREEN.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 ### T-18 — Registro de hitos en `ledger-write.py` con ocurrencias
 
@@ -1478,23 +1173,7 @@ RED: `python -m pytest -q agent-kits/shared/test_schema_subset.py` falló con As
 
 RED: `agent-kits/shared/test_ledger_write_hitos.py` falló con AssertionError: «no se creó .ledger-write/hitos.jsonl» (ocurrencias, concurrencia, usage-meter close y JSONL); stderr vacío al fallar la escritura. Pytest: 5 failed, 1 passed in 10.14s (exit 1). git check-ignore pasó · 2026-12-10.
 
-**Evidencia** (GREEN · 2026-12-10)
-
-- `python -m pytest -q agent-kits/shared/test_ledger_write_hitos.py tests/test_ledger_write.py agent-kits/shared/test_roadmap_sync.py` (exit 0)
-
-  ```text
-  118 passed, 10 skipped in 223.51s (0:03:43)
-  ```
-
-- `python -m pytest -q tests/test_hook_network_egress.py` (exit 0)
-
-  ```text
-  91 passed in 210.33s (0:03:30)
-  ```
-
-- El índice reconstruible cuenta por tarea y estado. Una sonda verificó el uso del índice sin escanear el JSONL, el recuento exacto al reconstruirlo, la recuperación de una cola incompleta y una sola llamada a `write` ante una escritura corta. `git check-ignore -v` confirmó la regla `*` de `.ledger-write/.gitignore` para el registro y el índice.
-- La suite de sincronización cubrió E66. Conservación de párrafos y estimación de tokens dieron `56 passed in 60.02s (0:01:00)`. `lint_plugin` dio 0 errores y 16 avisos previos. `scope-check --base f1446e1` dio exit 0. La base histórica `1436aaa` sigue señalando 36 ficheros y 5 criterios anteriores a esta pasada.
-- `usage-meter close --runtime codex` cerró `win-15ccfa9570be458d86195f254a962fb6` con 0,04 h IA y 14 min de reloj, movió T-18 a `en-revision` y dejó su hito de ocurrencia 1. La cobertura fue parcial por relevo entre sesiones y la atribución solo incluye la sesión que abrió la ventana.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 ### T-19 — Episodios: resumen de sesión e hitos como eventos validados
 
@@ -1534,38 +1213,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_episodios.py` falló con Ass
 
 RED: `skills/knowledge-services/scripts/test_kairos_episodios.py::test_fix1_f7_f1_py310_valida_fecha_de_sesion_y_vigencia` falló con 6 AssertionError (F1). Con `fromisoformat` de Python 3.10 simulado, `Z` y las fracciones de 1, 2, 4 y 5 dígitos dieron fallos permanentes en `/occurred_at`, `/payload/facts/0/valid_from` o `/payload/facts/0/valid_until`. Pasaron las fracciones de 3 y 6 dígitos con `+02:00` y `-00:00` y los 9 rechazos de fechas inválidas con ruta. Selección `pytest -q --tb=line -k fix1_f7` en los tres ficheros de regresión → `10 failed, 11 passed, 163 deselected in 23.09s` (exit 1, todos los fallos por aserción). `usage-meter` en Codex midió 0,04 h de IA y 6 min de reloj para el RED conjunto de T-19 y T-20 · 2026-12-11.
 
-**Evidencia** (GREEN · 2026-12-10)
-
-- Fix1 (2026-12-11) · `164 passed in 44.06s`.
-
-- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_episodios.py agent-kits/shared/test_schema_subset.py` (exit 0).
-
-  ```text
-  147 passed in 53.39s
-  ```
-
-- `python -m pytest -n 2 -q -m "not serie" skills/knowledge-services/scripts/ agent-kits/shared/test_redact*.py agent-kits/shared/test_schema_subset.py` (exit 1).
-
-  ```text
-  FAILED skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_ca09_check_identifica_el_desfase_y_el_remedio[ausente]
-  FAILED skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_ca06_check_recupera_generacion_y_document_id_sin_estado_local[1]
-  FAILED skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_fix1_fase6_retirar_un_aprobado_programa_su_revocacion[plan]
-  3 failed, 1374 passed, 1 skipped in 700.99s (0:11:40)
-  ```
-
-- Las tres sincronizaciones documentales devolvieron código 0 y excedieron el límite de 5 s con 6,74 s, 5,95 s y 5,59 s. La regresión ya estaba en curso cuando se aplicó el ajuste de recorte. La verificación de T-19 de arriba se ejecutó completa después del ajuste.
-- Los tres casos documentales en serie con la ruta temporal por defecto dieron `3 failed in 31.19s` por tiempo. En una copia aislada de `1402e50` dieron `3 passed in 62.97s (0:01:02)`. Sobre el GREEN, con `--basetemp` en una ruta corta y los mismos límites, dieron `3 passed in 7.47s`.
-- Regresión completa sobre el GREEN con los mismos argumentos y `--basetemp` en una ruta corta (exit 1).
-
-  ```text
-  FAILED skills/knowledge-services/scripts/test_kairos_entrega_documental.py::test_ca04_sync_limita_la_espera_de_un_servidor_bloqueado
-  1 failed, 1376 passed, 1 skipped in 400.00s (0:06:40)
-  ```
-
-- CA-04 devolvió código 0 y superó el límite de 3 s por 0,30 s. La repetición aislada del mismo caso con ruta temporal corta y el límite original dio `1 passed in 2.30s` (exit 0).
-- Una sonda con un secreto en el límite del recorte de `narrative` falló con el oráculo de privacidad antes del ajuste. Tras el ajuste, la misma sonda verificó que el oráculo acepta el evento y que repetir una ocurrencia con distinto texto local conserva el sobre original. `Sondas de recorte e idempotencia: OK`.
-- Interop verificó 84 archivos al día. El linter del plugin devolvió 0 errores y 16 avisos previos. Conservación de párrafos y contexto devolvieron `58 passed in 30.88s`. El alcance contra `1402e50` dio exit 0. La base `1436aaa` conserva las 36 rutas y los 5 criterios previos.
-- `usage-meter close --runtime codex` dio exit 0, cerró `win-2051c15e07d248018b40b01229e68e24` y pasó T-19 a `en-revision`. El medidor persistió el GREEN con cobertura completa, 0,19 h IA y 34 min de reloj.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 ### T-20 — `episodic-sync.py`: captura, `event_status`, conciliación y prueba real episódica
 
@@ -1622,37 +1270,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_revocacion_check.py::test_fi
 
 RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_no_prepara_sesiones_encoladas_ni_enviadas` falló con 2 AssertionError (F3). Para 2 y 8 sesiones, la segunda ejecución hizo 14 y 56 llamadas de redacción, validó 2 y 8 sesiones e informó 2 y 8 episodios preparados. El test espera cero en los tres contadores. Selección `pytest -q --tb=line -k fix1_f7` en los tres ficheros de regresión → `10 failed, 11 passed, 163 deselected in 23.09s` (exit 1) · 2026-12-11.
 
-**Evidencia** (GREEN · 2026-12-10)
-
-- Fix1 (2026-12-11) · `55 passed in 116.15s (0:01:56)` · `1 failed, 962 passed, 12 skipped in 1795.37s (0:29:55)` · `1 passed in 8.74s` · `616 passed, 1 skipped in 554.79s (0:09:14)`.
-
-- `python -m pytest -q skills/knowledge-services/scripts/test_episodic_sync.py tests/test_kairos_it_harness.py` (exit 0).
-
-  ```text
-  52 passed in 203.34s (0:03:23)
-  ```
-
-- `python -m pytest -q skills/knowledge-services/scripts agent-kits/shared/test_journal.py tests/test_hook_network_egress.py` (exit 0).
-
-  ```text
-  931 passed, 12 skipped in 1753.97s (0:29:13)
-  ```
-
-- Un intento anterior dio `1 failed, 51 passed in 126.57s` por `WinError 10053` en la conexión del servidor falso de `test_las_claves_no_se_filtran_en_la_salida_ni_en_el_proyecto[ok]`. El intento completo de arriba pasó con el arnés definitivo.
-- Coste por alta de `capturar` con 64 sesiones sintéticas, tres repeticiones en colas nuevas y sin E/S de red. La comparación individual usó el mismo motor con una transacción por entrada. El test n3 observa una conexión, un `BEGIN` y un `COMMIT` para el lote de ocho.
-
-  ```text
-  lote: 64 altas x 3; mediana 3641.8 ms, 56.90 ms/alta
-  individual: 64 altas x 3; mediana 18146.9 ms, 283.55 ms/alta
-  ```
-
-- Para las sesiones que solo traen fecha de calendario se usa medianoche UTC. Los veredictos y artefactos sin fecha de ocurrencia en el ledger usan la mtime del fichero leído.
-- `export-interop.py --check` → `84 ficheros al día`. `lint_plugin.py` → `10 agentes · 0 errores · 16 avisos` previos.
-
-- `python -m pytest -q tests/test_console_encoding.py -k episodic-sync` (exit 0) → `8 passed, 745 deselected in 10.33s`. La suite suplementaria completa dio `25 failed, 728 passed, 1 warning in 372.64s (0:06:12)` antes de registrar el modo `--help` del CLI. Sus cuatro casos nuevos pasan en la selección. Los otros 21 se confirmaron en `9afe4d0`: 20 por cinco scripts sin `MODOS` y uno por `test_redact_para.py:1072` sin `encoding=`.
-
-- `scope-check.py --base HEAD` → 7 ficheros en alcance, 0 fuera y 0 criterios alterados (exit 0). La base histórica `1436aaa` sigue señalando 36 ficheros y 5 criterios anteriores a GREEN. `ledger-lint.py` → 0 incoherencias (exit 0).
-- `usage-meter close --runtime codex` persistió 0,32 h de IA (19 min por calibración), 45 min de reloj, 166.586 tokens de entrada y 64.092 de salida. Cobertura de transcripción parcial, atribución por sesión y coste estimado de 9,03 €.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 ## Fase 8 — Extensibilidad, ciclo, documentación e interop
 
@@ -1792,9 +1410,9 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 
 - **Descripción**: el ledger de esta iniciativa está a 257 KB con el tope de lectura en 256 KiB y `--fases-cerradas` solo gana un 2 %: lo que pesa son los bloques `**Evidencia …**` (con o sin calificador: `fix1`, `pasada RED`, fecha) de tareas `completado` en fases cerradas, que el archivador no mueve. Con `--fases-cerradas`, esos bloques pasan a `execution-history.md` con los bytes intactos y su SHA-256, y en el ledger queda un puntero por tarea, como ya hace con Verificación y Notas.
 - **Changelog**: El archivador del ledger también mueve al histórico la evidencia de las tareas cerradas, para que los ledgers largos no superen el tope de lectura.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,4h · real —
-- **Tiempo IA (ejec.)**: est. 0,6h · real —
+- **Tiempo IA (ejec.)**: est. 0,6h · real 0,05h (medido)
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
 - **Previsión IA**: 400k in / 35k out tok · 4 €
 - **Dependencias**: ninguna
@@ -1802,19 +1420,19 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 - **Archivos**: `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/test_ledger_archive.py`, `agent-kits/shared/README.md`, `docs/roadmap/2026-11-26-kairos-memory/execution-history.md`
 - **Cubre (tests)**: `agent-kits/shared/test_ledger_archive.py`
 - **Verificación**:
-  - `python -m pytest -q agent-kits/shared/test_ledger_archive.py agent-kits/shared/test_ledger_lint.py` → verde
+  - `python -m pytest -q agent-kits/shared/test_ledger_archive.py tests/test_ledger_lint.py` → verde
   - `python agent-kits/shared/ledger-archive.py --fases-cerradas --apply docs/roadmap/2026-11-26-kairos-memory` → el ledger baja de 200 KB y `ledger-lint.py` da 0 incoherencias
 
 **Criterios de aceptación**
-- [ ] Con `--fases-cerradas`, cada bloque que empieza por una línea `**Evidencia` dentro de una tarea `completado` de una fase cerrada se mueve entero a `execution-history.md` (bytes intactos + SHA-256) y deja un puntero por tarea; sin la opción, nada cambia.
-- [ ] Nunca se mueve evidencia de tareas abiertas, de fases abiertas, ni los criterios, subtareas o campos de la tarea; el veredicto de `ledger-lint.py` y `scope-check.py` no cambia tras archivar.
-- [ ] Idempotente: una segunda pasada no escribe nada; un histórico ilegible o un ledger que no se puede leer entero deja todo como estaba.
-- [ ] Probado con un ledger sintético, nunca con uno real.
+- [x] Con `--fases-cerradas`, cada bloque que empieza por una línea `**Evidencia` dentro de una tarea `completado` de una fase cerrada se mueve entero a `execution-history.md` (bytes intactos + SHA-256) y deja un puntero por tarea; sin la opción, nada cambia.
+- [x] Nunca se mueve evidencia de tareas abiertas, de fases abiertas, ni los criterios, subtareas o campos de la tarea; el veredicto de `ledger-lint.py` y `scope-check.py` no cambia tras archivar.
+- [x] Idempotente: una segunda pasada no escribe nada; un histórico ilegible o un ledger que no se puede leer entero deja todo como estaba.
+- [x] Probado con un ledger sintético, nunca con uno real.
 
 **Subtareas**
 - [x] RED con ledger sintético
-- [ ] GREEN en `ledger-archive.py`
-- [ ] Aplicar sobre el ledger de kairos-memory y pegar los bytes antes y después
+- [x] GREEN en `ledger-archive.py`
+- [x] Aplicar sobre el ledger de kairos-memory y pegar los bytes antes y después
 
 RED: `agent-kits/shared/test_ledger_archive.py` falló en 9 casos por aserción (exit 1) · 2026-12-11.
 
@@ -1823,6 +1441,15 @@ RED: `agent-kits/shared/test_ledger_archive.py` falló en 9 casos por aserción 
 - `python -m pytest -q --tb=line agent-kits/shared/test_ledger_archive.py` → `9 failed, 39 passed in 25.30s`. Todos los fallos son por aserción, con ledgers sintéticos.
 - Ocho casos detectaron que la evidencia elegible seguía en el ledger o que el archivador no aplicaba cambios. El histórico ilegible devolvió 0 en vez de 2 y ambos ficheros quedaron intactos. El caso del ledger ilegible pasó.
 - `usage-meter` abrió la ventana en Codex. `ledger-write` rechazó el formato mixto (`mixed_newlines`), por lo que la edición conservó los saltos de línea del bloque.
+
+**Evidencia (GREEN)**
+
+- `python -m pytest -q agent-kits/shared/test_ledger_archive.py tests/test_ledger_lint.py` → `73 passed in 104.91s`. Se corrigió la ruta de `test_ledger_lint.py` en Verificación. Los casos de archivado usan ledgers sintéticos.
+- `ledger-archive.py --fases-cerradas --apply` → exit 0. Se archivaron 39 bloques de 18 tareas. Se verificaron los 39 SHA-256, los bytes de cada bloque, los 18 enlaces y la integridad del histórico previo y de las revisiones. La segunda aplicación devolvió `aplicado=false`.
+- Tamaño en disco tras aplicar → `tasks.md` de 260.487 a 191.109 bytes (−27 %) y `execution-history.md` de 75.734 a 152.475 bytes. El archivador informó 260.449 bytes iniciales tras normalizar los saltos de línea.
+- `ledger-lint.py` → exit 0, 0 incoherencias y 2 avisos previos. `scope-check.py --base 1436aaa` → exit 1 antes y después, con los mismos 36 ficheros fuera de alcance y 5 criterios alterados. Con `--base HEAD` → exit 0 y 0 ficheros fuera de alcance.
+- `python scripts/lint_plugin.py` → 0 errores y 16 avisos previos. Conservación de párrafos y carga bajo demanda → 43 tests verdes. Puertas de presupuesto de contexto y estimación de tokens → 15 tests verdes. La fila del README compartido se amplió para describir el nuevo comportamiento de `--fases-cerradas`.
+- `usage-meter` en Codex → 0,05 h IA y 6 min de reloj, con cobertura completa y atribución por sesión para la ventana medida (`win-eb272ceda08743509bbee56d1f0f435b`).
 
 **Notas**: la abrió el orquestador el 2026-12-11 al ver que el ledger, a 300 bytes del tope de lectura, bloquearía las revisiones que faltan (Fase 8, Fase 6 tras T-27 y Fase 9).
 

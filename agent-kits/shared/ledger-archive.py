@@ -46,6 +46,8 @@ E) `--fases-cerradas` (T-44, opt-in): además de (A), una fase con TODAS sus tar
    numeración sigue), y los invariantes de (A). Una fase con alguna tarea abierta, sin `Cerrada`,
    con un gap pendiente o con una decisión no limpia no se toca (motivo en
    `fases_cerradas.omitidas`).
+   En esas fases también se archivan los bloques `**Evidencia…**` de tareas `completado`.
+   Cada bloque conserva su SHA-256 en el histórico y queda un enlace por tarea en el ledger.
 C) Histórico: una sección `## Archivado AAAA-MM-DD — <qué> (bytes sin cambios)` por bloque, con
    `SHA-256 del bloque: `<sha>`.` y el bloque tal cual. IDEMPOTENTE: un SHA que ya está en el
    histórico no se vuelve a añadir (cubre un corte entre las dos escrituras). El SHA se calcula
@@ -94,6 +96,12 @@ _FECHA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TAREA_HDR_RE = re.compile(r"^###\s+(T-\d+)\b")
 _H2_RE = re.compile(r"^##\s")
 _FASE_H3_RE = re.compile(r"^###\s+Fase\b")
+_EVIDENCIA_RE = re.compile(r"^\*\*Evidencia\b(?! TDD\b)[^*]*\*\*")
+_FIN_EVIDENCIA_RE = re.compile(
+    r"^(?:#{1,6}\s|\*\*[^*]+\*\*(?:\s*:|\s*$)|\*\*Evidencia TDD\b|RED:|TDD n/a:|"
+    r"- \*\*(?:Cubre \(tests\)|Tipo|Dependencias|Previsión IA|Verificación ejecutada)\*\*)"
+)
+PUNTERO_EVIDENCIA = f"**Evidencia archivada**: {PUNTERO}."
 
 
 def _cargar_ledger_lint():
@@ -314,13 +322,12 @@ def fases_cerradas(texto):
     return cerradas, omitidas
 
 
-def archivar_fases_cerradas(texto):
+def archivar_fases_cerradas(texto, cerradas, omitidas):
     """(texto sin las secciones, [archivadas con `veredictos`], informe). Se archiva una sección
     cuando TODAS sus menciones efectivas son tareas de fases cerradas cuyas secciones citantes se
     archivan enteras (una tarea citada aún por una sección que se queda conserva toda su historia
     viva); sin filas pendientes ni revisión abierta. Cada tarea archivada deja su veredicto final
     (el de su última revisión + su último intento) en la línea de su sección más reciente."""
-    cerradas, omitidas = fases_cerradas(texto)
     estados = {t["id"]: t["estado"] for f in cerradas for t in f["tareas"]}
     secs = bloques_revision(texto)
     efectivas = LL._menciones_efectivas(secs)
@@ -364,6 +371,52 @@ def archivar_fases_cerradas(texto):
     informe["archivadas"] = [{"fase": f["nombre"], "tareas": [t["id"] for t in f["tareas"] if t["id"] in tareas]}
                              for f in cerradas if any(t["id"] in tareas for t in f["tareas"])]
     return restante, archivadas, informe
+
+
+def archivar_evidencias(texto, cerradas):
+    """Extrae bloques completos, incluidas sus vallas, y deja un enlace por tarea."""
+    elegibles = {t["id"] for f in cerradas for t in f["tareas"] if t["estado"] == "completado"}
+    lineas = texto.split("\n")
+    limpias = LL.sin_vallas(texto).split("\n")
+    cambios, con_puntero, tarea = [], set(), None
+    i = 0
+    while i < len(limpias):
+        ln = limpias[i]
+        m = _TAREA_HDR_RE.match(ln)
+        if m:
+            tarea = m.group(1)
+        elif _H2_RE.match(ln) or _FASE_H3_RE.match(ln):
+            tarea = None
+        elif tarea in elegibles:
+            if ln == PUNTERO_EVIDENCIA:
+                con_puntero.add(tarea)
+            elif _EVIDENCIA_RE.match(ln):
+                j = i + 1
+                while j < len(limpias) and not (
+                    _EVIDENCIA_RE.match(limpias[j]) or _FIN_EVIDENCIA_RE.match(limpias[j])
+                    or LL._CAMPO_LEDGER_RE.match(limpias[j])
+                ):
+                    j += 1
+                fin = j
+                while fin > i + 1 and lineas[fin - 1].strip() in ("", "---"):
+                    fin -= 1
+                cambios.append((tarea, i, fin))
+                i = j
+                continue
+        i += 1
+
+    partes, entradas, cursor = [], [], 0
+    for tarea, inicio, fin in cambios:
+        partes.extend(lineas[cursor:inicio])
+        if tarea not in con_puntero:
+            partes.append(PUNTERO_EVIDENCIA)
+            con_puntero.add(tarea)
+        bloque = "\n".join(lineas[inicio:fin]) + ("\n" if fin < len(lineas) else "")
+        entradas.append({"tarea": tarea, "titulo": f"{tarea} · Evidencia",
+                         "bloque": bloque, "sha": sha256(bloque)})
+        cursor = fin
+    partes.extend(lineas[cursor:])
+    return "\n".join(partes), entradas
 
 
 # ------------------------------------------------------------------------ Verificación ----
@@ -562,26 +615,29 @@ def planificar(carpeta, maximo, fecha, notas_max=NOTAS_MAX, fases=False):
     base = invariantes(texto, previo)
     tras_a, archivadas, omitidas = seleccionar_revisiones(texto, base, previo)
     fases_info = None
+    evidencias = []
     if fases:
-        tras_a, por_fase, fases_info = archivar_fases_cerradas(tras_a)
+        cerradas, fases_omitidas = fases_cerradas(tras_a)
+        tras_a, por_fase, fases_info = archivar_fases_cerradas(tras_a, cerradas, fases_omitidas)
         archivadas += por_fase
+        tras_a, evidencias = archivar_evidencias(tras_a, cerradas)
     tras_b, recortes = recortar_verificaciones(tras_a, maximo)
     tras_b, notas = recortar_notas(tras_b, notas_max)
     for a in archivadas:
         a["sha"] = sha256(a["bloque"])
     final = anadir_historial(tras_b, [linea_historial(fecha, a) for a in archivadas])
     antes = a_bytes(texto, bom, nl)
-    despues = a_bytes(final, bom, nl) if (archivadas or recortes or notas) else antes
+    despues = a_bytes(final, bom, nl) if (archivadas or recortes or notas or evidencias) else antes
     entradas = ([{"titulo": a["cabecera"], "bloque": a["bloque"], "sha": a["sha"]} for a in archivadas]
                 + [{"titulo": f"{r['tarea']} · Verificación", "bloque": r["bloque"], "sha": r["sha"]}
                    for r in recortes]
                 + [{"titulo": f"{r['tarea']} · Notas", "bloque": r["bloque"], "sha": r["sha"]}
-                   for r in notas])
+                   for r in notas] + evidencias)
     # Histórico tal como quedará: los punteros nuevos se validan contra él (T-44-fix1).
     previsto = componer_historico(previo, slug_de(carpeta), entradas, fecha)[0]
     return {"source_raw": source_raw, "source_identity": source_identity, "tasks": tasks, "texto": texto, "final": final, "nl": nl, "base": base,
             "antes": antes, "despues": despues, "archivadas": archivadas, "recortes": recortes,
-            "notas": notas, "fases": fases_info, "historial": previsto,
+            "notas": notas, "evidencias": evidencias, "fases": fases_info, "historial": previsto,
             "omitidas": [o for o in omitidas
                          if not any(o["cabecera"] == a["cabecera"] for a in archivadas)],
             "entradas": entradas}
@@ -676,14 +732,20 @@ def informe(plan, aplicado):
     }
     if plan.get("fases") is not None:
         d["fases_cerradas"] = plan["fases"]
+        d["evidencias"] = [{"tarea": e["tarea"], "sha256": e["sha"],
+                            "bytes": bloque_en_fichero(e["bloque"], nl)} for e in plan["evidencias"]]
     return d
 
 
 def imprimir(d, carpeta):
     modo = "aplicado" if d["aplicado"] else "en seco — nada escrito; --apply para aplicar"
     print(f"ledger-archive ({modo}): {carpeta}")
-    if not d["secciones"] and not d["verificaciones"] and not d["notas"]:
+    evidencias = d.get("evidencias", [])
+    if not d["secciones"] and not d["verificaciones"] and not d["notas"] and not evidencias:
         print("  nada que archivar")
+    if evidencias:
+        tareas = {e["tarea"] for e in evidencias}
+        print(f"  bloques de Evidencia archivados ({len(evidencias)}) de {len(tareas)} tarea(s)")
     if d["secciones"]:
         print(f"  secciones de revisión archivadas ({len(d['secciones'])}):")
         for s in d["secciones"]:
@@ -726,7 +788,8 @@ def main(argv=None):
     ap.add_argument("--fases-cerradas", action="store_true",
                     help="archiva también TODAS las secciones de revisión (incluidas las finales) de "
                          "las fases con todas sus tareas completado/cancelado con `Cerrada`; deja el "
-                         "veredicto final de cada tarea en «Historial archivado»")
+                         "veredicto final en «Historial archivado» y archiva los bloques de Evidencia "
+                         "de las tareas completadas de esas fases")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--history-max-bytes", type=int, default=MAX_ARCHIVE_BYTES,
                     help="explicit history I/O budget in bytes (default 8388608, maximum 134217728)")
