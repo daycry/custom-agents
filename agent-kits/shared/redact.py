@@ -489,7 +489,7 @@ _NOMBRE_ANCHO_RE = re.compile(r"(?<![Ａ-Ｚａ-ｚ０-９＿．－])([Ａ-Ｚ�
 _NOMBRE_ANCHO_TRAD = {i: i - 0xfee0 for i in range(0xff01, 0xff5f)}
 _FLAGS_SECRETOS_RE = re.compile(
     r"""(?<![^\s"';({])(?:--(?P<largo>[A-Za-z_][A-Za-z0-9_.-]{2,127})(?:=\s*|"""
-    + _ESPACIO_HORIZONTAL + r"""+(?=[^=\s]))|-(?P<corto>[A-Za-z_][A-Za-z0-9_.-]{2,127})=\s*)"""
+    + _ESPACIO_HORIZONTAL + r"""+(?=[^=\s])|[ \t]+(?=[^= \t\r\n\f\v]))|-(?P<corto>[A-Za-z_][A-Za-z0-9_.-]{2,127})=\s*)"""
     r"""|\$\{[A-Za-z_][A-Za-z0-9_]*:-(?P<defecto>[A-Za-z_][A-Za-z0-9_.-]{2,127})=\s*""")
 _POSIBLE_FLAG_RE = re.compile(r"-[-A-Za-z_]")
 
@@ -903,6 +903,14 @@ def _argumentos_para(texto, marcador):
     return "".join(partes)
 
 
+def _cierre_comilla(texto, inicio, fin, barras):
+    """Devuelve el inicio del cierre a su nivel de escape, dejando dentro las barras del valor."""
+    previas = fin - max(inicio, _inicio_barras(texto, fin))
+    if previas >= barras and (previas - barras) % (2 * (barras + 1)) == 0:
+        return fin - barras
+    return None
+
+
 def _fin_entrecomillado(texto, inicio, barras, comilla):
     """Índice donde acaba un valor abierto con `barras` barras invertidas y `comilla` (privacy.py:44-53)."""
     fin = inicio
@@ -910,11 +918,9 @@ def _fin_entrecomillado(texto, inicio, barras, comilla):
         fin = texto.find(comilla, fin)
         if fin < 0:
             raise RedaccionInvalida("comilla_sin_cerrar", "una asignación de secreto tiene una comilla sin cerrar")
-        previas, at = 0, fin - 1
-        while at >= inicio and texto[at] == "\\":
-            previas, at = previas + 1, at - 1
-        if previas >= barras and (previas - barras) % (2 * (barras + 1)) == 0:
-            return fin - barras
+        limite = _cierre_comilla(texto, inicio, fin, barras)
+        if limite is not None:
+            return limite
         fin += 1
 
 
@@ -927,8 +933,10 @@ def _fin_sin_comillas(texto, inicio):
         return corte.end()
     if corte[0] not in "\"'" or corte.start() == inicio or texto[corte.start() - 1] != "\\":
         return corte.start()
-    # Una comilla escapada sin una apertura puede pertenecer al valor en una traza.
-    cursor = inicio
+    # Una asignación sin comillas puede estar dentro de una cadena escapada. Las comillas
+    # interiores a otro nivel pertenecen al valor. Busca la apertura una vez por delimitador.
+    aperturas = {}
+    cursor = corte.start()
     while True:
         corte = _FIN_VALOR_LEGADO_RE.search(texto, cursor)
         if corte is None:
@@ -936,6 +944,15 @@ def _fin_sin_comillas(texto, inicio):
         k = corte.start()
         if texto[k] not in "\"'" or k == inicio or texto[k - 1] != "\\":
             return k
+        comilla = corte[0]
+        if comilla not in aperturas:
+            apertura = texto.rfind(comilla, 0, inicio)
+            aperturas[comilla] = apertura - _inicio_barras(texto, apertura) if apertura > 0 else 0
+        barras = aperturas[comilla]
+        if barras % 2:
+            limite = _cierre_comilla(texto, inicio, k, barras)
+            if limite is not None:
+                return limite
         cursor = k + 1
 
 
@@ -1562,6 +1579,13 @@ def _asignaciones_para(texto, marcador):
         # Canonicaliza el espacio del encabezado sensible para lectores con sintaxis ASCII.
         cabecera = texto[hasta_nombre:fin_cabecera]
         cabecera_envio = _ESPACIO_DE_ENVIO_RE.sub(" ", cabecera)
+        hueco_mixto = False
+        if not separador and texto.startswith("--", comienzo) and cabecera_envio != cabecera:
+            ancho_ascii = len(cabecera) - len(cabecera.lstrip(" \t"))
+            if ancho_ascii:
+                # El separador ASCII ya basta. El relleno Unicode no forma parte del encabezado.
+                hueco_mixto = True
+                cabecera_envio = cabecera[:ancho_ascii]
         if cabecera_envio != cabecera:
             partes.extend((texto[posicion:hasta_nombre], cabecera_envio))
             posicion = fin_cabecera
@@ -1599,6 +1623,11 @@ def _asignaciones_para(texto, marcador):
                 try:
                     fin = _fin_entrecomillado(texto, inicio, barras, delimitador)
                 except RedaccionInvalida:
+                    if hueco_mixto and texto[inicio:inicio + 1] in ("", "\r", "\n", ",", "}", "]", ")", ";", "&"):
+                        # Una comilla final tras el relleno cierra el contexto, no abre otro valor.
+                        partes.append(marcador)
+                        posicion = comilla.start()
+                        continue
                     if not separador.endswith("=>"):
                         raise
                     # Sin cierre para la flecha, el resto es parte del valor.
@@ -1986,26 +2015,10 @@ def _validar_reescaneo(valor, *, acotar_texto=False):
 
 
 class _Recorrido:
-    __slots__ = ("marcador", "nodos", "cambiado", "_escapado")
+    __slots__ = ("marcador", "nodos", "cambiado")
 
     def __init__(self, marcador):
         self.marcador, self.nodos, self.cambiado = marcador, 0, False
-        self._escapado = None
-
-    def separar_escapes(self, texto):
-        """Dentro de un texto JSON, el marcador seguido de un carácter que `json.dumps` escapa (comilla,
-        barra invertida o control) queda en el texto crudo pegado a una barra (`[REDACTADO]` + `\\"`): el
-        servidor no lo da por seguro (privacy.py:39) y vuelve a ver un valor. Un espacio entre ambos lo
-        deja seguro en las dos vistas. Si el texto es JSON completo, cada capa se comprueba
-        después de decodificarla y sus marcadores deben conservarse exactos."""
-        if self.marcador not in texto:
-            return texto
-        if self._escapado is None:
-            m = re.escape(self.marcador)
-            self._escapado = re.compile(r'(?<!")' + m + r'(?=["\\\x00-\x1f])|(?<=")' + m + r'(?=[\\\x00-\x1f])')
-        if self._escapado.search(texto) and _decodificar_json(texto) is None:
-            return self._escapado.sub(self.marcador + " ", texto)
-        return texto
 
 
 def _ocultar_miembro(clave, hijo, marcador):
@@ -2049,8 +2062,6 @@ def _visitar(valor, recorrido, profundidad, anidamiento):
     _comprobar_limites(recorrido.nodos, profundidad)
     if isinstance(valor, str):
         limpio = _texto_para(valor, recorrido.marcador, anidamiento)
-        if anidamiento:
-            limpio = recorrido.separar_escapes(limpio)
         recorrido.cambiado |= limpio != valor
         return limpio
     if isinstance(valor, (list, tuple)):

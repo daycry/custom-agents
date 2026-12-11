@@ -696,13 +696,13 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 ## Fase 6 — Publicación documental
 
-**Estado**: en-progreso · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
+**Estado**: en-revision · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
 
 ### T-27 — Mantenimiento: oráculo de privacidad al día con el T-42 cerrado de Kairos
 
 - **Descripción**: la revisión de la Fase 3 (intento 1, m4) vio que Kairos cambió con T-42 fix2 (6506afd, ed603c6, d549dac) y después con fix3 su presupuesto de reescaneo: ahora es por cadena y cuenta las claves. Con el oráculo de 83a2374, el cliente acepta un JSON que el servidor nuevo rechaza con «Serialized privacy input exceeds its scan budget». Esta tarea, que va antes de la primera publicación (Fase 6) y se hace cuando Kairos cierre T-42, vendoriza el `privacy.py` de esa versión (commit y los dos sha256 en la ficha), adapta `_validar_reescaneo` al presupuesto nuevo y añade a `errores.json` la regla del mensaje nuevo. También contrasta el caso de un JSON demasiado profundo para `json.loads` (`RecursionError`).
 - **Changelog**: La redacción local vuelve a coincidir con el comprobador de privacidad vigente de Kairos y el plugin reconoce su nuevo mensaje de rechazo.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: backend
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,18h (medición parcial de la sesión que abrió la ventana)
 - **Dependencias**: T-26 (completada); T-42 de Kairos cerrado (lo confirma la sesión kairos por el tablero)
@@ -772,6 +772,16 @@ RED: fix1, test_redact_para.py -k t27_fix1 → 19 failed, 4 passed, 743 deselect
 - Fuzz con 61.080 muestras (semillas 1 y 7, Unicode, CR/LF/CRLF y triple JSON), 97.706 salidas sin detecciones ni cambios en la segunda pasada y 785 rechazos cerrados. Sonda p7 con 6.000 mutaciones del contrato, sin fugas. El contrato v2 dio 618 salidas limpias y 1 rechazo esperado. La regla de sangría Unicode de fix1 redacta también el valor del caso de salto de página U+000C.
 - A 1 MiB, 0,59 s CPU para la racha de escapes, 5,03 s para las secuencias y 5,11 s para los bloques, con topes de 5/6/6 s. Base 53d7bf6 en tamaños equivalentes, 22,23/2,50/5,88 s. Los casos sin LF final conservan ese cierre.
 - usage-meter en Codex registró 0,69 h IA calibradas y 24 min de reloj, con cobertura completa de la sesión.
+
+
+RED: `agent-kits/shared/test_redact_para.py::t27_fix2` falló con fix2, 38 failed, 78 passed, 766 deselected in 2.84s (exit 1). AssertionError: 18 marcadores con espacio en trazas escapadas, cuatro cierres escapados consumidos y 16 opciones ASCII + Unicode sin redaccion exacta o con comilla_sin_cerrar. · 2026-12-11.
+
+**Evidencia fix2** (2026-12-11)
+
+- RED intacto. Los 116 casos focalizados pasaron. La misma regla delimita el cierre escapado en JSON y fragmentos, sin añadir espacio al marcador. Las opciones con separador ASCII y relleno Unicode conservan el cierre y redactan el valor. H6/H7 siguen en serie con topes de 15/18 s y un máximo de 12× CPU al multiplicar por 8 el tamaño.
+- Verificación declarada en Windows con 1766 aprobadas en paralelo (542,11 s) y 38 en serie (160,76 s), exit 0. Configuración con 41 aprobadas y 1 omitida por permisos POSIX. Deriva OK y los tres blobs de la extracción coinciden byte a byte con `2a74c23`.
+- p9 con 75.000 muestras por semilla (3, 5 y 7) dio 0 detecciones del oráculo. p10_dif con 20.000 muestras por comparación contra `b0da73b` y `53d7bf6` dio 0 detecciones, 0 regresiones, 0 salidas inestables y 0 excepciones inesperadas.
+- usage-meter en Codex midió 0,18 h IA calibradas y 24 min de reloj, con cobertura completa. Lint del plugin con 0 errores y 16 avisos previos. Control de alcance contra `1436aaa` con 0 ficheros fuera de alcance.
 
 ### T-14 — Construcción del documento: identidad, generación, evidencia del curator y topes
 
