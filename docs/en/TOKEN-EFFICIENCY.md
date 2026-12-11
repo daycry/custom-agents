@@ -174,6 +174,8 @@ With auditoria-astra T-14's structured review record and its fix1 (the record ke
 
 With auditoria-astra T-10, every recipe consults the injected `SHAREDKIT` line before the `find` through the single preamble in `agent-kits/shared/kit-resolution.md` (3,371 characters, read only to write or review a recipe). The check adds 65 characters per recipe to the 33 pieces that lacked it and removes 41 from the 10 agents and `capability-check.md`, which move to the same short form. Six recipes repeated within one skill or reference are merged and the kit README cites the fragment instead of copying it: the 33 pieces shrink by 51 characters in total (+244 in entry files, −295 in references). `commands/doctor.md` stands at 5,310, `skills/adversarial-review/SKILL.md` at 17,103, `agents/implementer.md` at 15,615 and the `capability-check.md` core at 1,938; the quick-path saving moves to 7,710.
 
+The episodic sync note brings `commands/dev-cycle.md` to 22,963 characters. The estimated quick-path saving is now 7,697 tokens.
+
 ## Tool results and handoffs
 
 Keep full logs and exit codes while showing concise summaries and relevant

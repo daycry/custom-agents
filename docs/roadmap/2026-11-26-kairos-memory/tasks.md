@@ -1705,31 +1705,38 @@ RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junt
 
 - **Descripción**: añadir a la Fase 6 de `/dev-cycle` y a `/retro` (tras escribir `retro.md`) la llamada a `episodic-sync.py --backend <id>` cuando haya un backend con captura activa; degrada con aviso y nunca bloquea el cierre. Sin lógica por runtime; regenerar `interop/`.
 - **Changelog**: El cierre del ciclo y la retro envían el journal y los hitos a la memoria externa cuando está configurada, sin bloquear nunca.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,4h · real —
-- **Tiempo IA (ejec.)**: est. 0,96h · real —
+- **Tiempo IA (ejec.)**: est. 0,96h · real 0,23h (medido)
 - **Supervisión**: est. 0,24h (≈25 % IA) · real —
 - **Previsión IA**: 633k in / 55k out tok · 5 €
 - **Dependencias**: T-20, T-25
 - **Tipo**: docs
-- **Archivos**: `commands/dev-cycle.md`, `commands/retro.md`, `agent-kits/dev-cycle/references/phase6-close.md`, `docs/FLOWS.md`, `docs/en/FLOWS.md`, `docs/agents/CONTRACTS.md`, `interop/**` (regenerado: `commands/` tocados)
+- **Archivos**: `commands/dev-cycle.md`, `commands/retro.md`, `agent-kits/dev-cycle/references/phase6-close.md`, `docs/FLOWS.md`, `docs/en/FLOWS.md`, `docs/agents/CONTRACTS.md`, `docs/TOKEN-EFFICIENCY.md`, `docs/en/TOKEN-EFFICIENCY.md` (cifras al cambiar el tamaño de `/dev-cycle`), `interop/**` (regenerado: `commands/` tocados)
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python scripts/export-interop.py --check` → exit 0 · `python scripts/lint_plugin.py` → sin errores · `python evals/check.py` → exit 0
   - `python -m pytest -q tests agent-kits/shared skills/knowledge-services/scripts -n auto -m "not serie"` → verde (texto de comandos repetido en interop y pruebas de conservación de párrafos)
 
 **Criterios de aceptación**
-- [ ] El paso dice cuándo se ejecuta, que degrada con aviso y que nunca bloquea; sin red en hooks.
-- [ ] `interop/` regenerado y `--check` en 0; Codex y OpenCode reciben el mismo paso sin lógica por runtime (CA-18).
-- [ ] Arista nueva declarada en `docs/agents/CONTRACTS.md` (`/dev-cycle`/`/retro` → `episodic-sync.py`) con su puerta.
+- [x] El paso dice cuándo se ejecuta, que degrada con aviso y que nunca bloquea; sin red en hooks.
+- [x] `interop/` regenerado y `--check` en 0; Codex y OpenCode reciben el mismo paso sin lógica por runtime (CA-18).
+- [x] Arista nueva declarada en `docs/agents/CONTRACTS.md` (`/dev-cycle`/`/retro` → `episodic-sync.py`) con su puerta.
 
 **Subtareas**
-- [ ] Editar `commands/dev-cycle.md` y `agent-kits/dev-cycle/references/phase6-close.md`
-- [ ] Editar `commands/retro.md`
-- [ ] `docs/FLOWS.md` y su espejo EN
-- [ ] Regenerar `interop/` y correr la suite
+- [x] Editar `commands/dev-cycle.md` y `agent-kits/dev-cycle/references/phase6-close.md`
+- [x] Editar `commands/retro.md`
+- [x] `docs/FLOWS.md` y su espejo EN
+- [x] Regenerar `interop/` y correr la suite
 
 **Notas**: el texto de los comandos se copia a `interop/`: la verificación corre la suite completa por la lección de `auditoria-astra` T-10 (6 rojos de CI en pruebas de conservación de párrafos).
+
+**Evidencia**
+
+- Interop → exit 0, 84 ficheros al día. Linter del plugin → 0 errores y 16 avisos previos. Evals → exit 0, 228 casos y 0 errores.
+- Pytest completo en Linux con Python 3.11 y Node 22 → `25 failed, 16255 passed, 79 skipped in 1071.96s`. Los mismos 25 fallos se reprodujeron en `92889a2`.
+- Pruebas dirigidas del contrato, interop, conservación de párrafos, hooks y envío → `295 passed, 2 skipped`. Alcance contra `HEAD` → 0 ficheros fuera de alcance. Comparación histórica con `1436aaa` → 36 ficheros y 5 criterios previos.
+- `usage-meter` → 0,23 h IA medidas con cobertura completa y coste estimado de 6,25 €.
 
 ### T-22 — Documentación, contratos, evals y CHANGELOG
 

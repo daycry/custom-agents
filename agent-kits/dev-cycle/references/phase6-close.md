@@ -18,6 +18,8 @@
 
 La documentación puede proyectarse mediante el binding de documentación de `project-integrations.md`; el core no exige proveedor ni conexión. Cierra con un resumen: iniciativa, tareas completadas, estado de pruebas, coste medido (usage-meter), ruta de la doc y enlaces. La retro ya no es «siguiente paso natural»: es el paso 8 del ritual, y sin ella no hay paso 9 (la spec no pasa a `implementada`).
 
+**Tras el cierre**, por cada backend habilitado en `taxonomy.json` con `capturar` y alguna fuente activa (`journal`/`hitos`, activas por defecto), ejecuta `episodic-sync.py --backend <id>` desde la raíz del proyecto. Usa Python 3 y el script en `$R/skills/knowledge-services/scripts/episodic-sync.py` con `$R` de la receta del kit. El script comprueba la política del adaptador. Si falta el kit o falla el envío, avisa y continúa.
+
 ## Transiciones de estado (OBLIGATORIAS en cada fase)
 Los artefactos nacen en `borrador`. En **cada fase/puerta** que se supera, actualiza su estado
 (frontmatter + cabecera) al que toque; **no dejes nada en `borrador`** al avanzar. Vocabularios:
