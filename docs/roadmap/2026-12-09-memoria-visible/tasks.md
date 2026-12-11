@@ -57,7 +57,7 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 
 ## Fase 1 — Línea base de la consola y P0 de Actividad
 
-**Estado**: en-revision · **Estimado**: 7,1h IA · **Real**: — · **Coste est.**: 1.200 € · **Tokens est.**: 5,08M
+**Estado**: en-progreso · **Estimado**: 7,1h IA · **Real**: — · **Coste est.**: 1.200 € · **Tokens est.**: 5,08M
 
 > Sin dependencia de kairos-memory. Empieza ya desde `master`.
 
@@ -178,7 +178,7 @@ RED: `tests/console-live.test.mjs` falló con 3 aserciones fallidas y 9 tests ve
 ### T-04 — U1b: proyectar `resultado` en `recientes`
 
 - **Descripción**: La proyección `recientes` de `panel_data.py` copia `resultado` (`ok|error|null`) del almacén, de modo que los hooks que si lo comunican no queden como «sin comunicar».
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 5,5h · real —
 - **Tiempo IA (ejec.)**: est. 1,6h · real GREEN no medido (`usage-meter` persistió una medición parcial de RED)
 - **Supervisión**: est. 0,4h (≈25 % IA) · real —
@@ -1489,3 +1489,24 @@ RED: `tests/test_panel_activity_server.py + tests/test_panel_saneado_servido_por
 
 **Notas**: Origen: `memoria-visible` C08 (Documentación, interop y barridos); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Núcleo sin backends (CA-19): `lint_plugin.py` y `tests/test_knowledge_services.py` en verde.
 
+
+## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02, T-03, T-04) - 1 Important de T-04 en el panel servido y 4 Minor (T-01, T-02, T-03, T-04)
+
+**Veredicto del plugin**: gaps (T-04)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02","T-03","T-04"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_data.py:1087 frente a page-inicio.js:146-164,219-222; tests/test_panel_inicio_ui.py:408","gap":"page-inicio.js valida filas de recientes con 8 claves exactas; con resultado ninguna fila es valida e Inicio del panel servido muestra siempre el error de lectura; su test usa la forma antigua","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"fix1","estado":"pendiente","evidencia":"docs/roadmap/2026-12-09-memoria-visible/testing/linea-base-consola.json; console_measure.py:202","gap":"commit, fecha, entorno, intercalado y dispersion de la linea base se anadieron a mano y la dispersion es p95 menos mediana de una pasada, no entre medianas de pasadas","grado":"Minor","id":"H2","origen":["A"],"reclasificado_desde":null,"tareas":["T-02","T-01"]},{"correccion":"fix1","estado":"pendiente","evidencia":"tests/console-live.test.mjs:211-216","gap":"ningun test cubre que un segundo Enter pliegue la leyenda","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"fix1","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/console_measure.py:246-249","gap":"en Windows un listener comodin en 0.0.0.0 no impide el bind en 127.0.0.1 y la medicion sigue en vez de exit 2","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"deuda aceptada sin accion: commit historico; no afecta a P-07","estado":"deuda","evidencia":"commit 2530ee6","gap":"el commit de T-02 incluye el E2E del RED de T-03 y T-04","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R1:T-01,T-02,T-03,T-04","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"limpia","T-03":"limpia","T-04":"con-hallazgos"},"seleccion":{"C":{"marcada":false,"motivo":"review-lens-select sin motivos de seguridad"},"D":{"marcada":true,"motivo":"review-lens-select: herramienta de medicion y servidor de actividad"},"rango":"bf90acc..e855c57"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | page-inicio.js valida filas de recientes con 8 claves exactas; con resultado ninguna fila es valida e Inicio del panel servido muestra siempre el error de lectura; su test usa la forma antigua (B) | T-04 | pendiente: fix1 | skills/plugin-panel/scripts/panel_data.py:1087 frente a page-inicio.js:146-164,219-222; tests/test_panel_inicio_ui.py:408 |
+| 2 | Minor | commit, fecha, entorno, intercalado y dispersion de la linea base se anadieron a mano y la dispersion es p95 menos mediana de una pasada, no entre medianas de pasadas (A) | T-02, T-01 | pendiente: fix1 | docs/roadmap/2026-12-09-memoria-visible/testing/linea-base-consola.json; console_measure.py:202 |
+| 3 | Minor | ningun test cubre que un segundo Enter pliegue la leyenda (A) | T-03 | pendiente: fix1 | tests/console-live.test.mjs:211-216 |
+| 4 | Minor | en Windows un listener comodin en 0.0.0.0 no impide el bind en 127.0.0.1 y la medicion sigue en vez de exit 2 (B) | T-01 | pendiente: fix1 | skills/plugin-panel/scripts/console_measure.py:246-249 |
+| 5 | Minor | el commit de T-02 incluye el E2E del RED de T-03 y T-04 (A) | T-02 | deuda aceptada: deuda aceptada sin accion: commit historico; no afecta a P-07 | commit 2530ee6 |
+
+Selección (`review-lens-select`, `bf90acc..e855c57`): C no marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Resultado: 0 Critical, 1 Important, 4 Minor. Por tarea: T-01 limpia, T-02 limpia, T-03 limpia, T-04 con hallazgos.
+<!-- fin del registro de revisión -->
