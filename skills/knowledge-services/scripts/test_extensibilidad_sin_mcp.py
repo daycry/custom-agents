@@ -5,7 +5,6 @@ import importlib.util
 import io
 import json
 import re
-import shutil
 import socket
 import sys
 from pathlib import Path
@@ -60,12 +59,8 @@ def proyecto(tmp_path):
 
 
 @pytest.fixture
-def adaptadores(tmp_path):
-    directorio = tmp_path / "adaptadores"
-    directorio.mkdir()
-    # El contrato traduce los guiones del type a guiones bajos en el nombre instalable.
-    shutil.copyfile(ADAPTADORES / f"{TIPO}.py", directorio / "memoria_local.py")
-    return directorio
+def adaptadores():
+    return ADAPTADORES
 
 
 @pytest.fixture
@@ -94,7 +89,7 @@ def test_adaptador_carga_sin_cliente_y_declara_el_contrato(adaptadores, monkeypa
     adaptador = cargar(BACKENDS / "__init__.py").cargar_adaptador(TIPO, [adaptadores])
     assert "memoria_local.py" in cargas
     assert not {"mcp-client.py", "mcp_client.py"}.intersection(cargas), cargas
-    fuente = (ADAPTADORES / f"{TIPO}.py").read_text(encoding="utf-8")
+    fuente = (adaptadores / "memoria_local.py").read_text(encoding="utf-8")
     assert not re.search(r"mcp[-_]client|kairos", fuente, re.IGNORECASE)
     obligatorias = ("health", "plan", "apply", "verify", "rebuild", "revoke")
     extensiones = ("campos_config", "validar_config", "enviar", "estado_remoto", "capturar")

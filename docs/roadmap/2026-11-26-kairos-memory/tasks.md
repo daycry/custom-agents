@@ -1662,36 +1662,44 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 
 - **Descripción**: adaptador de prueba `type: "memoria-local"` (fixture sin MCP: guarda en un directorio temporal) que implementa el contrato completo, `campos_config`/`validar_config`, `health` con `capacidades`, `enviar`/`estado_remoto` sobre `_delivery.py` y `capturar`. Cargado por `--backends-dir`, pasa por la validación de `/setup` (`backend-config.py`), las filas de `/doctor`, la publicación (`knowledge-sync.py`) y el envío episódico (`episodic-sync.py`) **sin ningún cambio en el núcleo**. Si exige tocar el núcleo, el núcleo está acoplado y la tarea no se cierra.
 - **Changelog**: Comprobado que cualquier otra memoria, con o sin MCP, se enchufa con un adaptador sin tocar el núcleo.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,0h · real —
-- **Tiempo IA (ejec.)**: est. 1,2h · real —
+- **Tiempo IA (ejec.)**: est. 1,2h · real 0,09h (medición parcial de RED)
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
 - **Previsión IA**: 792k in / 69k out tok · 7 €
 - **Dependencias**: T-20, T-11
 - **Tipo**: test
-- **Archivos**: `skills/knowledge-services/scripts/fixtures/memoria_local_backend/memoria-local.py`, `skills/knowledge-services/scripts/test_extensibilidad_sin_mcp.py`; `agent-kits/shared/knowledge-find.py` y `tests/test_knowledge_router_multi.py` (criterio m5: va en un commit propio, separado del commit del adaptador, para que la Verificación `git show --stat` del commit del adaptador quede vacía).
+- **Archivos**: `skills/knowledge-services/scripts/fixtures/memoria_local_backend/memoria_local.py` (renombra el esqueleto `skills/knowledge-services/scripts/fixtures/memoria_local_backend/memoria-local.py`), `skills/knowledge-services/scripts/test_extensibilidad_sin_mcp.py`; `agent-kits/shared/knowledge-find.py` y `tests/test_knowledge_router_multi.py` (criterio m5: el GREEN del router va en su propio commit).
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_extensibilidad_sin_mcp.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → verde
   - `git show --stat HEAD -- skills/knowledge-services/scripts/knowledge-sync.py skills/knowledge-services/scripts/episodic-sync.py skills/knowledge-services/scripts/backend-config.py skills/knowledge-services/backends/__init__.py skills/knowledge-services/backends/_delivery.py agent-kits/shared/doctor.py agent-kits/shared/mcp-client.py commands/setup.md` (sobre el commit de la tarea) → sin ficheros listados
 
 **Criterios de aceptación**
-- [ ] (deuda m5 de la Fase 3) El router de lectura tiene un tope explícito de backends consultados por intent (con aviso si se supera) y no arranca hilos una vez vencido el plazo común: con 1.550 backends colgados y uno rápido se cumple el plazo (sonda `p_many.py` de la revisión).
-- [ ] El adaptador no importa `mcp-client.py` (test de importaciones) y no contiene nada de Kairos.
-- [ ] `backend-config.py --type memoria-local` lista sus campos y rechaza una configuración inválida nombrando el campo.
-- [ ] `/doctor` pinta sus filas por capacidad con los remedios que devuelve el adaptador.
-- [ ] `knowledge-sync.py --backend <id>` publica, revoca y verifica a través de `_delivery.py`; `episodic-sync.py` entrega journal e hitos a su `capturar`.
+- [x] (deuda m5 de la Fase 3) El router de lectura tiene un tope explícito de backends consultados por intent (con aviso si se supera) y no arranca hilos una vez vencido el plazo común: con 1.550 backends colgados y uno rápido se cumple el plazo (sonda `p_many.py` de la revisión).
+- [x] El adaptador no importa `mcp-client.py` (test de importaciones) y no contiene nada de Kairos.
+- [x] `backend-config.py --type memoria-local` lista sus campos y rechaza una configuración inválida nombrando el campo.
+- [x] `/doctor` pinta sus filas por capacidad con los remedios que devuelve el adaptador.
+- [x] `knowledge-sync.py --backend <id>` publica, revoca y verifica a través de `_delivery.py`; `episodic-sync.py` entrega journal e hitos a su `capturar`.
 - [ ] El commit de la tarea no toca ninguna pieza del núcleo.
 
 **Subtareas**
 - [x] RED: recorrido completo con el adaptador sin MCP
-- [ ] GREEN: adaptador de fixture
+- [x] GREEN: adaptador de fixture
 - [ ] Si algo exige tocar el núcleo: parar, anotar el acoplamiento y devolver el arreglo a la tarea dueña de esa pieza
 
 **Notas**: requisito R-ADAPT, punto 4, del usuario (2026-12-09). El nombre del fixture no imita a ningún producto real ni a los backends retirados. La Lente A la revisa contra R-ADAPT. Se cuenta en la Fase 8 (va antes de T-21 y T-22).
 
 
 RED: `test_extensibilidad_sin_mcp.py + test_knowledge_router_multi.py (m5), junto al control R-ADAPT` falló con 8 AssertionError, 19 passed (exit 1): faltan configuración, filas, proyección y captura; m5 arrancó 1.551 hilos, 1.550 tras el plazo. Ventana usage-meter abierta · 2026-12-11.
+
+**Evidencia GREEN (2026-12-11)**
+
+- Verificación declarada de extensibilidad y R-ADAPT → `17 passed in 4.02s`. Queda pendiente el `git show --stat` del commit A, a cargo del orquestador.
+- Suite solicitada con `-n 2 -m "not serie"` → `631 passed, 1 skipped in 523.23s`.
+- `tests/test_knowledge_router_multi.py` → `10 passed in 5.19s`. El router reparte 32 plazas por toda la lista ordenada por ID, avisa de las omisiones y comprueba el plazo antes de arrancar cada hilo. `p_many.py` con 1.550 bloqueados y uno rápido → `1000 ms hits=['id-z'] threads=32`.
+- Interop → 84 ficheros al día. Linter del plugin → 0 errores y 16 avisos previos. Linter del ledger → 0 incoherencias y 2 avisos previos. Alcance contra el RED → 0 ficheros fuera de alcance. La base histórica `1436aaa` sigue señalando 36 ficheros y 5 criterios previos.
+- `usage-meter close --runtime codex` persistió 0,09 h IA de la sesión que abrió RED, con cobertura parcial por relevo. El consumo de GREEN quedó sin medir.
 
 ### T-21 — Paso de envío episódico en `/dev-cycle` Fase 6 y en `/retro`
 
