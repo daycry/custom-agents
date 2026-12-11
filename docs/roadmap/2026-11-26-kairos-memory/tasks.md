@@ -41,11 +41,11 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 3 — Adaptador kairos: salud y lectura | 5 | 5 | 100.0% | 0 / 22,8h | 0 / 8,78h | 0 / 2,07h | 0 / 5,94M |
 | Fase 4 — /setup y /doctor | 2 | 2 | 100.0% | 0 / 15,0h | 0 / 6,24h | 0 / 1,56h | 0 / 4,47M |
 | Fase 5 — Motor de entrega reutilizable | 2 | 2 | 100.0% | 0 / 9,0h | 0 / 5,04h | 0 / 1,26h | 0 / 3,61M |
-| Fase 6 — Publicación documental | 3 | 4 | 75.0% | 0 / 27,6h | 0 / 12,72h | 0 / 3,03h | 0 / 8,69M |
+| Fase 6 — Publicación documental | 4 | 4 | 100.0% | 0 / 27,6h | 0 / 12,72h | 0 / 3,03h | 0 / 8,69M |
 | Fase 7 — Envío episódico (journal e hitos) | 4 | 4 | 100.0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 8 — Extensibilidad, ciclo, documentación e interop | 5 | 5 | 100.0% | 0 / 15,0h | 0 / 5,4h | 0 / 1,35h | 0 / 3,88M |
-| Fase 9 — Integración real | 0 | 1 | 0% | 0 / 6,6h | 0 / 1,8h | 0 / 0,45h | 0 / 1,29M |
-| **TOTAL** | **26** | **28** | **92.9%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
+| Fase 9 — Integración real | 0 | 3 | 0% | 0 / 10,2h | 0 / 2,8h | 0 / 0,7h | 0 / 2,06M |
+| **TOTAL** | **27** | **28** | **96.4%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -696,13 +696,14 @@ RED: `skills/knowledge-services/scripts/test_delivery_acceso.py::test_fix2_i4_es
 
 ## Fase 6 — Publicación documental
 
-**Estado**: en-revision · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
+**Estado**: completado · **Estimado**: 12,12h IA (10,1h base: implementación 3,4 · revisión 3 intentos 2,0 · corrección 4,7) · **Real**: — · **Coste est.**: 1.449 € · **Tokens est.**: 8,69M · **Lentes**: A + B + **C** (red, secretos, estado durable)
 
 ### T-27 — Mantenimiento: oráculo de privacidad al día con el T-42 cerrado de Kairos
 
 - **Descripción**: la revisión de la Fase 3 (intento 1, m4) vio que Kairos cambió con T-42 fix2 (6506afd, ed603c6, d549dac) y después con fix3 su presupuesto de reescaneo: ahora es por cadena y cuenta las claves. Con el oráculo de 83a2374, el cliente acepta un JSON que el servidor nuevo rechaza con «Serialized privacy input exceeds its scan budget». Esta tarea, que va antes de la primera publicación (Fase 6) y se hace cuando Kairos cierre T-42, vendoriza el `privacy.py` de esa versión (commit y los dos sha256 en la ficha), adapta `_validar_reescaneo` al presupuesto nuevo y añade a `errores.json` la regla del mensaje nuevo. También contrasta el caso de un JSON demasiado profundo para `json.loads` (`RecursionError`).
 - **Changelog**: La redacción local vuelve a coincidir con el comprobador de privacidad vigente de Kairos y el plugin reconoce su nuevo mensaje de rechazo.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-11
 - **Tipo**: backend
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,18h (medición parcial de la sesión que abrió la ventana)
 - **Dependencias**: T-26 (completada); T-42 de Kairos cerrado (lo confirma la sesión kairos por el tablero)
@@ -1674,6 +1675,64 @@ RED: `tests/test_kairos_it_harness.py -k recibos_diferidos or recibo_no_aparece 
 - Se actualizó la URL local del [guion](testing/ca-20-guion.md) y de la ayuda para evitar el coste de intentar `::1` en Windows. El [informe](testing/kairos-it-real.md) incorpora lectura y publicación reales (OK 5 cada una, Kairos `06dca6e`) y el fallo por recibo diferido. La fase episódica real queda pendiente de repetir.
 - `usage-meter close --runtime codex` registró 0,06 h IA y 8 min de reloj, con cobertura completa.
 
+### T-30 — Un veredicto limpio posterior supera los gaps pendientes de intentos anteriores
+
+- **Descripción**: `ledger-write.py record` deja cada gap con su estado del momento (`pendiente: fix1`) y no admite reescribir un registro con veredicto («abre el intento siguiente»). Pero `ledger-lint.filas_pendientes_de_tarea` une las filas de TODOS los intentos, así que un gap ya corregido y verificado por un intento posterior con veredicto `limpio` sigue contando como pendiente: bloquea `ledger-archive.py --fases-cerradas` (el ledger de esta iniciativa está a 256 KB del tope de 262), el evento `aprobado` de `jira-flow` y los gaps del brief de `task-brief.py`. Regla: una fila pendiente de un intento N de la tarea X deja de contar si hay una sección posterior (intento > N) que menciona X con veredicto del plugin `limpio`; un pendiente sin ese cierre posterior, o con un intento posterior en `gaps`, sigue contando.
+- **Changelog**: Un gap corregido y verificado por una revisión posterior limpia ya no bloquea el archivado ni la aprobación de la tarea.
+- **Estado**: borrador
+- **Tiempo humano**: est. 2,4h · real —
+- **Tiempo IA (ejec.)**: est. 0,6h · real —
+- **Supervisión**: est. 0,15h (≈25 % IA) · real —
+- **Previsión IA**: 400k in / 35k out tok · 4 €
+- **Dependencias**: ninguna
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/test_ledger_lint.py`, `agent-kits/shared/test_ledger_archive.py`, `agent-kits/shared/README.md`, `docs/roadmap/2026-11-26-kairos-memory/execution-history.md`
+- **Cubre (tests)**: `agent-kits/shared/test_ledger_lint.py`, `agent-kits/shared/test_ledger_archive.py`
+- **Verificación**:
+  - `python -m pytest -q -n 2 agent-kits/shared/test_ledger_lint.py agent-kits/shared/test_ledger_archive.py agent-kits/shared/test_task_brief.py` → verde (y los tests de `jira-flow` que usen `filas_pendientes_de_tarea`)
+  - `python agent-kits/shared/ledger-archive.py --fases-cerradas --apply docs/roadmap/2026-11-26-kairos-memory` → archiva las Fases 6 y 8 y `ledger-lint.py` da 0 incoherencias
+
+**Criterios de aceptación**
+- [ ] Con ledgers sintéticos: pendiente en el intento 1 y veredicto `limpio` en el 2 sobre la misma tarea → no pendiente; pendiente en el 1 y `gaps` en el 2 → sigue pendiente; limpio en un intento posterior de OTRA tarea → no supera; las tablas manuales sin registro siguen como hoy.
+- [ ] `ledger-archive.py`, `jira-flow` (evento `aprobado`) y `task-brief.py` usan la misma regla, porque leen la misma función; ningún consumidor reimplementa la regla.
+- [ ] Ningún ledger real cambia de veredicto salvo los que tenían pendientes superados (prueba en seco sobre todos los `docs/roadmap/*/tasks.md`, con el antes y el después).
+
+**Subtareas**
+- [ ] RED con ledgers sintéticos
+- [ ] GREEN en `ledger-lint.py`
+- [ ] Archivar las Fases 6 y 8 de esta iniciativa
+
+**Notas**: la abrió el orquestador el 2026-12-11 al ver que el archivado de las Fases 6 y 8 no podía avanzar.
+
+### T-29 — Mantenimiento: oráculo de redacción tras la fase 10 de Kairos
+
+- **Descripción**: la sesión kairos corregirá en servidor y cliente, con casos nuevos en `redaction-cases.json`, dos huecos de su oráculo que vio la revisión de T-27: `-D<nombre>=valor` sin punto en cualquier posición y el argv de `curl` en forma JSON (`["sudo","-E","curl","-u","a:S"]`). Cuando pase el commit de cierre, se vuelve a vendorizar el oráculo desde ese commit y se comprueba que la redacción local sigue siendo superconjunto.
+- **Changelog**: La redacción local sigue al día con el comprobador de privacidad de Kairos tras su fase 10.
+- **Estado**: borrador
+- **Tiempo humano**: est. 1,2h · real —
+- **Tiempo IA (ejec.)**: est. 0,4h · real —
+- **Supervisión**: est. 0,1h (≈25 % IA) · real —
+- **Previsión IA**: 300k in / 25k out tok · 3 €
+- **Dependencias**: T-27 (completada); commit de cierre de la corrección de redacción de Kairos (lo pasa la sesión kairos)
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/privacy-client-copy.mjs`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/redact.py`, `agent-kits/shared/test_redact_para.py`
+- **Cubre (tests)**: `agent-kits/shared/test_redact_para.py`
+- **Verificación**:
+  - `python -m pytest -q -n 2 agent-kits/shared/test_redact_para.py tests/test_copias_declaradas.py tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` → verde
+  - `KAIROS_REPO_DIR=<extracción del commit nuevo> python tests/integration/privacy-oracle-drift.py` → `OK`
+
+**Criterios de aceptación**
+- [ ] El oráculo vendorizado es el del commit de cierre que pase la sesión kairos, con commit y sha256 en la ficha.
+- [ ] Los casos nuevos del contrato (`-D<nombre>=valor` sin punto y argv de `curl` en JSON) pasan en local como superconjunto, con fuzz sin detecciones del oráculo.
+- [ ] (deuda de la revisión de T-27, intento 3) Un elemento de secuencia YAML cuyo valor es solo un espacio Unicode o de control (``, ``, ``, ``, U+2028) se redacta como en 53d7bf6 (`redact.py:1533`; sonda `scratchpad/km/rev/t27-3/p4_fs`).
+
+**Subtareas**
+- [ ] RED con los casos nuevos y la deuda
+- [ ] Vendorizar el oráculo nuevo
+- [ ] GREEN y fuzz
+
+**Notas**: la abrió el orquestador el 2026-12-11 al cerrar T-27. No bloquea la publicación de la iniciativa si el commit de Kairos tarda: queda declarada como mantenimiento pendiente.
+
 ## Historial archivado
 
 - 2026-12-09 · «Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02) — redacción para Kairos (T-01, T-02)» → [execution-history.md](execution-history.md) · SHA-256 `f140f856699f698dd55fb397457d590ae218ba4796f5956220d6b3a852eebfbd`
@@ -1891,4 +1950,22 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `c6d6c10..52a39d7`): C marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-27 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: T-27 - fix2 verificado; 0 Critical ni Important; 1 Minor a deuda y 1 corregido (T-27)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-27"],"hallazgos":[{"correccion":"deuda aceptada por el criterio de cierre; destino T-29 (siguiente actualizacion del oraculo)","estado":"deuda","evidencia":"agent-kits/shared/redact.py:1533 (sonda rev/t27-3 p4_fs)","gap":"regresion frente a 53d desde el fix1: un elemento de secuencia YAML cuyo valor es solo un espacio Unicode o de control no se redacta y el servidor rechazaria el cuerpo con 422; no sale ningun secreto","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]},{"correccion":"corregido por el orquestador: margen de un tick igual que la otra medida de coste; 6 de 6 en serie","estado":"corregido","evidencia":"agent-kits/shared/test_redact_para.py _comprobar_coste_t27","gap":"test de coste intermitente en Windows: la referencia de 128 KiB dura pocos ticks de process_time y el cociente oscila","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-27"]}],"id":"R3:T-27","intento":3,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-27":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"redaccion de secretos antes de enviar a un servidor externo"},"D":{"marcada":false,"motivo":"el coste lo miden las lentes B y C"},"rango":"a8ec93d..962c98f"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | regresion frente a 53d desde el fix1: un elemento de secuencia YAML cuyo valor es solo un espacio Unicode o de control no se redacta y el servidor rechazaria el cuerpo con 422; no sale ningun secreto (B) | T-27 | deuda aceptada: deuda aceptada por el criterio de cierre; destino T-29 (siguiente actualizacion del oraculo) | agent-kits/shared/redact.py:1533 (sonda rev/t27-3 p4_fs) |
+| 2 | Minor | test de coste intermitente en Windows: la referencia de 128 KiB dura pocos ticks de process_time y el cociente oscila (B) | T-27 | corregido: corregido por el orquestador: margen de un tick igual que la otra medida de coste; 6 de 6 en serie | agent-kits/shared/test_redact_para.py _comprobar_coste_t27 |
+
+Selección (`review-lens-select`, `a8ec93d..962c98f`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-27 limpia.
 <!-- fin del registro de revisión -->
