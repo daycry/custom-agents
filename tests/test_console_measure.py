@@ -1,6 +1,7 @@
 """Exercise the console measurement CLI and its server through an in-process transport."""
 
 import builtins
+from datetime import datetime, timezone
 import errno
 import http.client
 from http.server import HTTPServer
@@ -11,6 +12,7 @@ import os
 from pathlib import Path
 import socket
 from socketserver import BaseServer
+import subprocess
 import tempfile
 import threading
 import time
@@ -48,6 +50,7 @@ class ConsoleTransport:
         self.requests = []
         self.versions = {"tasks.md": set(), "journal": set()}
         self.occupied = False
+        self.wildcard_port = None
         self.unavailable_path = None
         self.closed = []
 
@@ -56,18 +59,22 @@ class ConsoleTransport:
         transport = self
 
         class Listener:
+            exclusive = False
+
             def bind(self, address):
                 transport.binds.append(address)
                 assert address[0] == "127.0.0.1"
-                if transport.occupied:
+                # Winsock can permit a specific bind over a default wildcard listener.
+                if transport.occupied or (self.exclusive and address[1] == transport.wildcard_port):
                     raise OSError(errno.EADDRINUSE, "port already in use")
                 self.address = (address[0], address[1] or PORT)
 
             def getsockname(self):
                 return self.address
 
-            def setsockopt(self, *_args):
-                pass
+            def setsockopt(self, level, option, value):
+                if level == socket.SOL_SOCKET and option == getattr(socket, "SO_EXCLUSIVEADDRUSE", None):
+                    self.exclusive = bool(value)
 
             def listen(self, _backlog):
                 pass
@@ -167,12 +174,14 @@ def bench(tmp_path, monkeypatch):
     measure = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(measure)
 
-    def run(*args, runs=3):
+    def run(*args, runs=3, sample=None):
         def unexpected_sleep(_seconds):
             pytest.fail("the pass must use the injected clock and sleep")
 
         with monkeypatch.context() as patch:
             patch.setattr(time, "sleep", unexpected_sleep)
+            if sample is not None:
+                patch.setattr(measure.Measurement, "sample", sample)
             try:
                 return measure.main(
                     ["--runs", str(runs), "--json", *args], clock=clock, sleep=clock.sleep
@@ -228,6 +237,60 @@ def test_muta_ledger_y_journal_y_reproduce_sondeo_de_dos_segundos(bench):
     assert {"plans", "activity", "memory", "sessions", "runtimes", "native-sessions/cached"} <= routes
     assert any(route.startswith("plans/") for route in routes)
     assert status == 0
+
+
+def test_actualiza_el_ledger_tras_un_bloqueo_transitorio_de_windows(bench, monkeypatch):
+    run, transport, _, _ = bench
+    replace = Path.replace
+    was_blocked = False
+
+    def replace_with_one_conflict(source, target):
+        nonlocal was_blocked
+        if target.name == "tasks.md" and target.exists() and not was_blocked:
+            was_blocked = True
+            error = PermissionError(errno.EACCES, "temporary sharing conflict")
+            error.winerror = 5
+            raise error
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", replace_with_one_conflict)
+    assert run(runs=1) == 0
+    assert was_blocked and len(transport.versions["tasks.md"]) > 1
+
+
+def test_informe_identifica_commit_y_fecha_de_la_medicion(bench, capsys):
+    run, _, _, _ = bench
+    commit = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=SCRIPT.parent, encoding="utf-8", errors="replace"
+    ).strip()
+    before = datetime.now(timezone.utc).date().isoformat()
+    assert run(runs=1) == 0
+    result = read_report(capsys)
+    assert result.get("commit") == commit
+    assert result.get("fecha") in {before, datetime.now(timezone.utc).date().isoformat()}
+
+
+def test_dispersion_usa_las_medianas_de_las_pasadas_intercaladas(bench, capsys):
+    run, _, _, _ = bench
+    views = ("inicio", "plan", "actividad", "con_cache", "sin_cache")
+    samples = {view: iter([1, 9, 10, 20, 3, 11]) for view in views}
+    order = []
+
+    def sample(_client, view):
+        order.append(view)
+        return next(samples[view]), 100
+
+    assert run(runs=3, sample=sample) == 0
+    result = read_report(capsys)
+    assert result.get("dispersion"), "el informe debe declarar la dispersión entre medianas"
+    assert result["repeticiones"] == 3
+    assert result["muestras_por_pasada"] == 2
+    assert order == [*views * 2, *(views[:3] + views[3:][::-1]) * 2, *views * 2]
+    dispersion = result["dispersion"]
+    for view in ("inicio", "plan", "actividad", "memoria_con_cache", "memoria_sin_cache"):
+        assert dispersion["medianas_por_pasada_ms"][view] == [5, 15, 7]
+        assert dispersion["rango_ms"][view] == 10
+    assert result["vistas"]["inicio"]["p95_ms"] - result["vistas"]["inicio"]["mediana_ms"] == 10.5
 
 
 def test_memoria_mide_cache_caliente_de_diez_segundos_y_sin_cache(bench, capsys):
@@ -323,6 +386,17 @@ def test_rechaza_puerto_ocupado_sin_elegir_otro(bench):
     assert run("--port", str(PORT), runs=1) == 2
     assert transport.binds == [("127.0.0.1", PORT)]
     assert transport.connects == []
+
+
+def test_rechaza_puerto_con_listener_comodin_en_windows(bench, monkeypatch):
+    run, transport, _, _ = bench
+    monkeypatch.setattr(socket, "SO_EXCLUSIVEADDRUSE", -5, raising=False)
+    transport.wildcard_port = PORT
+
+    assert run("--port", str(PORT), runs=1) == 2
+    assert transport.binds == [("127.0.0.1", PORT)]
+    assert transport.connects == []
+    assert transport.closed
 
 
 def test_pasada_incompleta_sale_con_uno(bench):

@@ -76,6 +76,20 @@ test('E2E-03 · T-03 · Tab, Enter y Escape controlan la leyenda',async ({page})
  await expect(legend).toBeFocused()
 })
 
+test('E2E-03 · T-03 · un segundo Enter pliega la leyenda y conserva el foco',async ({page})=>{
+ const feed=await openActivity(page,outcomes)
+ const legend=feed.getByRole('button',{name:'Leyenda',exact:true})
+ const content=feed.locator('#activity-outcome-legend')
+ await legend.focus()
+ await page.keyboard.press('Enter')
+ await expect(legend).toHaveAttribute('aria-expanded','true')
+ await expect(content).toBeVisible()
+ await page.keyboard.press('Enter')
+ await expect(legend).toHaveAttribute('aria-expanded','false')
+ await expect(content).toBeHidden()
+ await expect(legend).toBeFocused()
+})
+
 function activityFromStore(){
  const seed=String.raw`
 import json
