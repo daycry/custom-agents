@@ -297,36 +297,51 @@ def test_manual_staging_reuses_a_published_release_asset(release_workflow):
             )
 
 
-def test_build_attests_the_packed_tarball_before_upload(release_workflow):
-    build = release_workflow["jobs"]["build"]
+def test_push_attests_the_uploaded_npm_tarball_before_staging(release_workflow):
+    jobs = release_workflow["jobs"]
+    build = jobs["build"]
     steps = build["steps"]
-    attestations = [
-        (index, step) for index, step in enumerate(steps)
-        if step.get("uses", "").startswith("actions/attest-build-provenance@")
-    ]
-    assert len(attestations) == 1, "The build must attest the npm tarball"
-    index, attestation = attestations[0]
-    assert re.fullmatch(r"actions/attest-build-provenance@[0-9a-f]{40}", attestation["uses"])
+    assert "attest" in jobs, "Attest the npm tarball in a separate job"
+    attest = jobs["attest"]
+    assert attest.get("needs") == "build"
+    assert attest.get("if") == build.get("if") == "github.event_name == 'push'"
+    assert len(attest["steps"]) == 2 and all("run" not in step for step in attest["steps"])
+    download, attestation = attest["steps"]
+    assert re.fullmatch(r"actions/download-artifact@[0-9a-f]{40}", download.get("uses", ""))
+    assert attestation.get("uses") == (
+        "actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f"
+    )
+    assert sum(step.get("uses", "").startswith("actions/attest-build-provenance@")
+               for step in _all_steps(release_workflow)) == 1
+    upload, = [step for step in steps if step.get("uses", "").startswith("actions/upload-artifact@")]
+    assert any(re.search(r"\bnpm\s+pack\b.*--pack-destination\s+\./release-assets\b", _run(step))
+               for step in steps[:steps.index(upload)])
+    assert upload["with"]["path"] == "release-assets/"
+    assert download["with"] == {"name": upload["with"]["name"], "path": "release-assets"}
     subject = attestation.get("with", {}).get("subject-path", "").removeprefix("./")
     tarball = f"release-assets/daycry-custom-agents-{VERSION}.tgz"
-    assert subject.endswith(".tgz") and fnmatchcase(tarball, subject), "Attest the packed .tgz"
-    assert any(re.search(r"\bnpm\s+pack\b", _run(step)) for step in steps[:index])
-    assert any(step.get("uses", "").startswith("actions/upload-artifact@")
-               for step in steps[index + 1:])
+    assert fnmatchcase(tarball, subject)
+    assert subject == "release-assets/daycry-custom-agents-*.tgz", "Attest only the downloaded npm tarball"
+    stage_job, _, _ = _npm_step(release_workflow)
+    assert set(stage_job["needs"]) == {"publish", "attest"}
+    assert re.search(r"\bneeds\.attest\.result\s*==\s*'success'", stage_job["if"])
+    assert jobs["publish"]["needs"] == "build"
 
 
-def test_attestation_write_permission_is_limited_to_the_build(release_workflow):
+def test_only_attestation_and_npm_staging_can_request_oidc_tokens(release_workflow):
     jobs = release_workflow["jobs"]
     assert release_workflow.get("permissions", {}).get("attestations") != "write"
     assert release_workflow.get("permissions", {}).get("id-token") != "write"
-    assert jobs["build"].get("permissions") == {
+    assert jobs["build"].get("permissions") == {"contents": "read"}
+    assert jobs.get("attest", {}).get("permissions") == {
         "contents": "read", "id-token": "write", "attestations": "write",
-    }, "Grant the build the minimum permissions to attest the tarball"
-    assert all(job.get("permissions", {}).get("attestations") != "write"
-               for name, job in jobs.items() if name != "build")
+    }, "Grant the attestation job only the permissions it needs"
+    assert {name for name, job in jobs.items()
+            if job.get("permissions", {}).get("attestations") == "write"} == {"attest"}
     stage_job, _, _ = _npm_step(release_workflow)
-    assert all(job.get("permissions", {}).get("id-token") != "write"
-               for name, job in jobs.items() if name != "build" and job is not stage_job)
+    assert stage_job is jobs["stage-npm"]
+    assert {name for name, job in jobs.items()
+            if job.get("permissions", {}).get("id-token") == "write"} == {"attest", "stage-npm"}
 
 
 def _dispatch_runs(job):

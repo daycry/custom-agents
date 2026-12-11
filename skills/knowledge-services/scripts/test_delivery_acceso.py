@@ -28,7 +28,7 @@ def _drenar(motor, cola, consumidor, reloj, cfg=CFG, **topes):
     return motor.drenar(cola, consumidor, cfg, reloj, max_registros=10, max_segundos=5, **topes)
 
 
-def test_t20_n1_drenar_limpia_huerfanas_que_ocultan_un_pendiente(
+def test_drenar_limpia_huerfanas_que_ocultan_un_pendiente(
     motor, outbox, reloj, tmp_path,
 ):
     cuerpo = registro("pendiente-real")
@@ -104,7 +104,7 @@ def test_401_persiste_al_recargar_y_el_drenaje_se_reanuda_con_otra_huella(motor,
     pytest.param("enviar", {"status": "configuracion", "causa": "Capture is disabled for this project"},
                  id="m7-captura-apagada"),
 ])
-def test_m5_m7_invalida_el_acceso_y_retiene_la_configuracion(
+def test_m7_invalida_el_acceso_y_retiene_la_configuracion(
     motor, outbox, reloj, tmp_path, fase, denegacion,
 ):
     confirmado, fallido, siguiente = registro(), registro("fallido"), registro("siguiente")
@@ -174,7 +174,7 @@ def test_persiste_el_hash_sin_escribir_el_valor_de_la_clave(motor, outbox, reloj
     assert huellas_en_estado == {sha256(h.encode()).hexdigest() for h in (HUELLA_INICIAL, HUELLA_ROTADA)}
 
 
-def test_m8_estado_conserva_la_antiguedad_desde_el_primer_pendiente(motor, outbox, reloj, tmp_path):
+def test_estado_conserva_la_antiguedad_desde_el_primer_pendiente(motor, outbox, reloj, tmp_path):
     cuerpo = registro()
     sembrar(outbox, tmp_path, cuerpo, reloj, prioridad=-86400)
     falso = ConsumidorFalso()
@@ -217,7 +217,7 @@ class ConsumidorConSonda(ConsumidorFalso):
         return AUSENTE if probado(huella, proyecto) else {"status": "configuracion"}
 
 
-def test_fix1_i1_una_sonda_demuestra_acceso_antes_del_primer_envio(motor, outbox, reloj, tmp_path):
+def test_una_sonda_demuestra_acceso_antes_del_primer_envio(motor, outbox, reloj, tmp_path):
     cuerpos = [registro(f"nueva-{i}") for i in range(3)]
     for i, cuerpo in enumerate(cuerpos):
         sembrar(outbox, tmp_path, cuerpo, reloj, prioridad=i)
@@ -232,7 +232,7 @@ def test_fix1_i1_una_sonda_demuestra_acceso_antes_del_primer_envio(motor, outbox
     assert outbox.estado(str(tmp_path))["done"] == 3
 
 
-def test_fix1_i1_la_sonda_consume_una_llamada_del_presupuesto(motor, outbox, reloj, tmp_path):
+def test_la_sonda_consume_una_llamada_del_presupuesto(motor, outbox, reloj, tmp_path):
     sembrar(outbox, tmp_path, registro(), reloj)
     falso = ConsumidorConSonda()
 
@@ -248,7 +248,7 @@ def test_fix1_i1_la_sonda_consume_una_llamada_del_presupuesto(motor, outbox, rel
     pytest.param({"status": "configuracion", "causa": "Proyecto no visible"}, "configuracion",
                  id="configuracion"),
 ])
-def test_fix1_i1_clasifica_el_fallo_de_la_sonda(motor, outbox, reloj, tmp_path, respuesta, motivo):
+def test_clasifica_el_fallo_de_la_sonda(motor, outbox, reloj, tmp_path, respuesta, motivo):
     sembrar(outbox, tmp_path, registro(), reloj)
     falso = ConsumidorConSonda(respuesta)
 
@@ -269,7 +269,7 @@ def test_fix1_i1_clasifica_el_fallo_de_la_sonda(motor, outbox, reloj, tmp_path, 
     pytest.param(b"NaN", id="no-finita"),
     pytest.param(b"1" * 65, id="demasiado-larga"),
 ])
-def test_fix1_i3_cuenta_la_marca_ilegible_y_conserva_la_antiguedad(
+def test_cuenta_la_marca_ilegible_y_conserva_la_antiguedad(
     motor, outbox, reloj, tmp_path, corrupta,
 ):
     buena = sembrar(outbox, tmp_path, registro("buena"), reloj)
@@ -292,7 +292,7 @@ def test_fix1_i3_cuenta_la_marca_ilegible_y_conserva_la_antiguedad(
     pytest.param(2000, 0, 1999, id="tope-por-elementos"),
     pytest.param(4, 60, 1, id="tope-por-tiempo"),
 ])
-def test_fix1_i3_estado_acota_las_marcas_leidas(motor, reloj, tmp_path, monkeypatch, cantidad, coste, limite):
+def test_estado_acota_las_marcas_leidas(motor, reloj, tmp_path, monkeypatch, cantidad, coste, limite):
     sobres = sembrar_lote(tmp_path, cantidad)
     marcas = tmp_path / ".delivery"
     marcas.mkdir()
@@ -316,7 +316,7 @@ def test_fix1_i3_estado_acota_las_marcas_leidas(motor, reloj, tmp_path, monkeypa
 
 
 @pytest.mark.parametrize("caida", [False, True], ids=["consulta", "caida-tras-completar"])
-def test_fix2_i4_estado_encuentra_el_pendiente_mas_antiguo_con_pocas_entradas(
+def test_estado_encuentra_el_pendiente_mas_antiguo_con_pocas_entradas(
     motor, outbox, reloj, tmp_path, monkeypatch, caida,
 ):
     falso = ConsumidorFalso()
@@ -397,7 +397,7 @@ def test_fix2_i4_estado_encuentra_el_pendiente_mas_antiguo_con_pocas_entradas(
     assert (estado["pendiente_mas_antiguo_s"], leidas <= 8) == (edad_esperada, True), (estado, leidas)
 
 
-def test_fix1_m2_un_valor_hexadecimal_no_se_persiste_literal(motor, outbox, reloj, tmp_path):
+def test_un_valor_hexadecimal_no_se_persiste_literal(motor, outbox, reloj, tmp_path):
     cuerpo = registro()
     sembrar(outbox, tmp_path, cuerpo, reloj)
     falso = ConsumidorFalso()
@@ -412,7 +412,7 @@ def test_fix1_m2_un_valor_hexadecimal_no_se_persiste_literal(motor, outbox, relo
                for ruta in tmp_path.rglob("*") if ruta.is_file())
 
 
-def test_fix1_m4_restringe_permisos_de_una_carpeta_de_entrega_preexistente(
+def test_restringe_permisos_de_una_carpeta_de_entrega_preexistente(
     motor, outbox, reloj, tmp_path,
 ):
     sembrar(outbox, tmp_path, registro(), reloj)

@@ -40,7 +40,7 @@ def sha256_lf(ruta):
 def main():
     repo = os.environ.get("KAIROS_REPO_DIR", "").strip()
     if not repo:
-        print(f"{PREFIJO} OMITIDO sin KAIROS_REPO_DIR (ruta local del repo del servidor); no se comprueba nada")
+        print(f"{PREFIJO} OMITIDO sin KAIROS_REPO_DIR (ruta local del repositorio); no se comprobó la copia vendorizada")
         return 0
     try:
         with open(FICHA, encoding="utf-8") as fh:

@@ -136,7 +136,7 @@ def test_is_error_desconocido_es_fallo(mcp_client, mcp_server, rules):
     assert outcome.get("error") and outcome.get("result") is None
 
 
-def test_fix1_acota_el_trabajo_de_la_regla_tolerante(mcp_client, mcp_server, monkeypatch):
+def test_acota_el_trabajo_de_la_regla_tolerante(mcp_client, mcp_server, monkeypatch):
     # Una cota fija del texto entregado a la regex evita el coste cuadrático
     # respecto al tamaño de la respuesta, sin depender de tiempos de CI.
     budget = 8 * 1024

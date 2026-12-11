@@ -176,7 +176,7 @@ def only_publication(envelopes):
     return result[0]
 
 
-def test_ca05_encola_dos_publicaciones_solo_de_aprobadas_enrutadas(tmp_path, enqueue):
+def test_encola_dos_publicaciones_solo_de_aprobadas_enrutadas(tmp_path, enqueue):
     project = Project(tmp_path)
     project.entry("uno")
     project.entry("dos")
@@ -191,7 +191,7 @@ def test_ca05_encola_dos_publicaciones_solo_de_aprobadas_enrutadas(tmp_path, enq
     ]
 
 
-def test_ca06_uuidv5_estable_por_proyecto_id_y_generacion_inicial(tmp_path, enqueue):
+def test_uuidv5_estable_por_proyecto_id_y_generacion_inicial(tmp_path, enqueue):
     observed = {}
     for name, project_id, local_id in (
         ("initial", PROJECT, "uno"), ("fresh", PROJECT, "uno"),
@@ -216,7 +216,7 @@ def test_ca06_uuidv5_estable_por_proyecto_id_y_generacion_inicial(tmp_path, enqu
     assert len({observed["initial"], observed["other-project"], observed["other-id"]}) == 3
 
 
-def test_ca06_sha256_del_content_utf8_y_tags_sin_perdidas(tmp_path, enqueue):
+def test_sha256_del_content_utf8_y_tags_sin_perdidas(tmp_path, enqueue):
     project = Project(tmp_path)
     project.entry("uno", content="Café y edición.")
     project.publish()
@@ -229,7 +229,7 @@ def test_ca06_sha256_del_content_utf8_y_tags_sin_perdidas(tmp_path, enqueue):
     assert doc["source"]["sha256"] == sha256(doc["content"].encode("utf-8"))
 
 
-def test_ca28_evidencia_vincula_recibo_fuentes_y_nivel(tmp_path, enqueue):
+def test_evidencia_vincula_recibo_fuentes_y_nivel(tmp_path, enqueue):
     project = Project(tmp_path)
     sources = ("docs/" + "a" * 3995, *(f"docs/fuente-{n}.md" for n in range(17)))
     operation = project.entry("uno", sources=sources)
@@ -254,7 +254,7 @@ def test_ca28_evidencia_vincula_recibo_fuentes_y_nivel(tmp_path, enqueue):
     ("valid", tuple(f"docs/fuente-{n}.md" for n in range(19))),
     ("valid", ("docs/" + "a" * 3996,)),
 ], ids=["sin-recibo", "editada", "recibo-incompleto", "21-evidencias", "4001-caracteres"])
-def test_ca28_rechaza_entrada_con_aviso_y_remedio(tmp_path, enqueue, capsys, receipt, sources):
+def test_rechaza_entrada_con_aviso_y_remedio(tmp_path, enqueue, capsys, receipt, sources):
     project = Project(tmp_path)
     project.entry("rechazada", receipt=receipt, sources=sources)
     outcome = project.publish()
@@ -267,7 +267,7 @@ def test_ca28_rechaza_entrada_con_aviso_y_remedio(tmp_path, enqueue, capsys, rec
     )
 
 
-def test_ca19_redacta_todos_los_patrones_del_corpus_antes_del_hash(tmp_path, enqueue):
+def test_redacta_todos_los_patrones_del_corpus_antes_del_hash(tmp_path, enqueue):
     project = Project(tmp_path)
     project.entry("uno", content="Introducción de prueba.\n\n" + "\n\n".join(privacy.CASOS_19.values()))
     project.publish()
@@ -281,7 +281,7 @@ def test_ca19_redacta_todos_los_patrones_del_corpus_antes_del_hash(tmp_path, enq
 
 
 @pytest.mark.parametrize("field", ["title", "category", "tags", "evidence", "json-key"])
-def test_b2_redacta_documento_entero_antes_de_encolar(tmp_path, enqueue, field):
+def test_redacta_documento_entero_antes_de_encolar(tmp_path, enqueue, field):
     project = Project(tmp_path)
     secret = "ValueForTheFixture123"
     url = f"https://example.test/origen?token={secret}&modo=prueba"
@@ -312,7 +312,7 @@ def test_b2_redacta_documento_entero_antes_de_encolar(tmp_path, enqueue, field):
     assert doc["source"]["sha256"] == sha256(doc["content"].encode("utf-8"))
 
 
-def test_ca25_documento_excesivo_falla_permanentemente_y_no_se_encola(tmp_path, enqueue, capsys):
+def test_documento_excesivo_falla_permanentemente_y_no_se_encola(tmp_path, enqueue, capsys):
     project = Project(tmp_path)
     project.entry("excesivo", content="é" * 140_000)
     outcome = project.publish()
@@ -323,7 +323,7 @@ def test_ca25_documento_excesivo_falla_permanentemente_y_no_se_encola(tmp_path, 
     assert "excesivo" in diagnostics and "permanente" in diagnostics
 
 
-def test_fix1_fase6_identifica_el_tope_del_contenido_redactado(tmp_path, enqueue, capsys):
+def test_identifica_el_tope_del_contenido_redactado(tmp_path, enqueue, capsys):
     project = Project(tmp_path)
     content = "Linea normal token=abc.\n" * 8_000
     assert len(content) < 200_000
@@ -339,7 +339,7 @@ def test_fix1_fase6_identifica_el_tope_del_contenido_redactado(tmp_path, enqueue
 
 
 @pytest.mark.parametrize("offset", [-1, 0, 1], ids=["debajo", "exacto", "encima"])
-def test_ca25_mide_el_sobre_rpc_completo_en_bytes_utf8(tmp_path, enqueue, capsys, offset):
+def test_mide_el_sobre_rpc_completo_en_bytes_utf8(tmp_path, enqueue, capsys, offset):
     sample = Project(tmp_path / "sample")
     sample.entry("medida", content="é")
     sample.publish()

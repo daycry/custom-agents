@@ -26,8 +26,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
-      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,11 +83,6 @@ jobs:
       - name: Empaquetar el instalador npm desde el tag
         run: npm pack /tmp/release-source --ignore-scripts --pack-destination ./release-assets
 
-      - name: Atestar la procedencia del tarball npm
-        uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
-        with:
-          subject-path: release-assets/daycry-custom-agents-*.tgz
-
       - name: Transferir assets al publicador
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -97,6 +90,26 @@ jobs:
           path: release-assets/
           retention-days: 1
           if-no-files-found: error
+
+  attest:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Descargar assets del build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Atestar la procedencia del tarball npm
+        uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
+        with:
+          subject-path: release-assets/daycry-custom-agents-*.tgz
 
   publish:
     if: github.event_name == 'push'
@@ -124,10 +137,11 @@ jobs:
           fail_on_unmatched_files: true
 
   stage-npm:
-    needs: publish
+    needs: [publish, attest]
     if: >-
       ${{ !cancelled() &&
-          ((github.event_name == 'push' && needs.publish.result == 'success') ||
+          ((github.event_name == 'push' && needs.publish.result == 'success' &&
+            needs.attest.result == 'success') ||
            (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
             github.ref_name == github.event.repository.default_branch)) }}
     runs-on: ubuntu-latest

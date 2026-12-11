@@ -78,7 +78,7 @@ def sondear(adapter_module, config, monkeypatch):
     pytest.param("full", False, ("clave de escritura", "usuario", "proyecto", "falta", "write"),
                  id="falta-write"),
 ])
-def test_ca12_captura_distingue_politica_y_permiso(sondear, modo, permitida, fragmentos):
+def test_captura_distingue_politica_y_permiso(sondear, modo, permitida, fragmentos):
     filas, peticiones = sondear(capture_mode=modo, capture_allowed=permitida)
     assert (WRITE, "capture_policy") in peticiones
     captura = filas["captura"]
@@ -95,7 +95,7 @@ def test_publicacion_explica_que_los_permisos_no_son_verificables_sin_publicar(s
 
 
 @pytest.mark.parametrize("http_status", [421, 403])
-def test_ca27_http_host_u_origen_da_el_remedio_del_despliegue(sondear, http_status):
+def test_http_host_u_origen_da_el_remedio_del_despliegue(sondear, http_status):
     filas, _ = sondear(http_status=http_status)
     fila = filas["lectura"]
     assert fila["estado"] == "degradado"
@@ -106,7 +106,7 @@ def test_ca27_http_host_u_origen_da_el_remedio_del_despliegue(sondear, http_stat
 
 
 @pytest.mark.parametrize("operacion", ["initialize", "notifications/initialized", "tools/list", "capture_policy"])
-def test_ca27_deprecation_avisa_de_base_url_heredada(sondear, operacion):
+def test_deprecation_avisa_de_base_url_heredada(sondear, operacion):
     filas, peticiones = sondear(deprecation_at=operacion)
     assert (READ, operacion) in peticiones
     fila = filas["lectura"]
@@ -136,7 +136,7 @@ def test_http_404_da_el_remedio_de_base_url(sondear):
     pytest.param("Operation not permitted", ("intersección", "scopes", "propietario", "falta", "read"),
                  id="permiso-efectivo"),
 ])
-def test_d02_error_de_herramienta_da_el_remedio_de_permisos(sondear, error, fragmentos):
+def test_error_de_herramienta_da_el_remedio_de_permisos(sondear, error, fragmentos):
     filas, peticiones = sondear(tool_error=error)
     assert (READ, "capture_policy") in peticiones
     fila = filas["lectura"]
@@ -149,7 +149,7 @@ def test_d02_error_de_herramienta_da_el_remedio_de_permisos(sondear, error, frag
     pytest.param(False, id="marca-legible"),
     pytest.param(True, id="fix1-i3-con-marca-corrupta"),
 ])
-def test_m8_doctor_avisa_de_la_entrega_pendiente_antigua(
+def test_doctor_avisa_de_la_entrega_pendiente_antigua(
     sondear, adapter_module, config, motor, outbox, reloj, marca_corrupta,
 ):
     ruta_doctor = Path(__file__).resolve().parents[3] / "agent-kits" / "shared" / "doctor.py"
@@ -190,7 +190,7 @@ def test_m8_doctor_avisa_de_la_entrega_pendiente_antigua(
     assert "el worker de kairos puede estar parado" in fila["arreglo"].casefold()
 
 
-def test_fix1_i3_health_limita_la_inspeccion_al_tiempo_restante(
+def test_health_limita_la_inspeccion_al_tiempo_restante(
     sondear, adapter_module, config, outbox, reloj, monkeypatch,
 ):
     cola = adapter_module._cola_episodica(Path(config["_root"]), {**config, "base_url": "http://127.0.0.1:1"})
@@ -230,7 +230,7 @@ def test_fix1_i3_health_limita_la_inspeccion_al_tiempo_restante(
     assert len(lecturas) <= 2 and reloj.monotonic() <= 1.0, (len(lecturas), reloj.monotonic())
 
 
-def test_fix2_m6_health_informa_de_la_entrega_si_las_sondas_agotan_el_plazo(
+def test_health_informa_de_la_entrega_si_las_sondas_agotan_el_plazo(
     sondear, adapter_module, config, reloj, monkeypatch,
 ):
     cola = adapter_module._cola_episodica(Path(config["_root"]), {**config, "base_url": "http://127.0.0.1:1"})

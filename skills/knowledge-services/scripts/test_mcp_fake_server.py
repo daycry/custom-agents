@@ -298,7 +298,7 @@ def test_confirma_escritura_despues_del_error(tool):
             assert record["version"] == 1
 
 
-def test_fix1_arranca_sin_perfil_explicito_con_dos_perfiles(tmp_path, monkeypatch):
+def test_arranca_sin_perfil_explicito_con_dos_perfiles(tmp_path, monkeypatch):
     profile_dir = tmp_path / "sample_assets"
     profile_dir.mkdir()
     extra_profile = profile_dir / "mcp-fixture.json"
@@ -333,7 +333,7 @@ def test_fix1_arranca_sin_perfil_explicito_con_dos_perfiles(tmp_path, monkeypatc
     ],
     ids=["recibo", "presente", "ausente"],
 )
-def test_fix1_almacen_responde_con_la_forma_del_perfil(variant, message, expected):
+def test_almacen_responde_con_la_forma_del_perfil(variant, message, expected):
     profile = {
         "conflict": "Duplicate batch",
         "notFound": "Unknown batch",
@@ -357,7 +357,7 @@ def test_fix1_almacen_responde_con_la_forma_del_perfil(variant, message, expecte
     assert response.get("structuredContent") == expected
 
 
-def test_fix1_marca_de_recorte_procede_del_perfil():
+def test_marca_de_recorte_procede_del_perfil():
     marker = "\n[fixture budget reached]"
     profile = {"stores": [], "truncationMarker": marker}
     action = {"result": {"text": "é" * LIMIT}}
@@ -384,7 +384,7 @@ def test_fix1_marca_de_recorte_procede_del_perfil():
     ids=["barra", "ruta", "bearer-antes-de-host", "bearer-antes-de-origin",
          "tipo-antes-de-host", "host-antes-de-origin", "tamano-antes-de-ruta"],
 )
-def test_fix1_precedencia_de_validaciones_http(path, overrides, oversized, expected):
+def test_precedencia_de_validaciones_http(path, overrides, oversized, expected):
     options = {name: value for name, value in {**HEADERS, **overrides}.items() if value is not None}
     message = call("sample", {"text": "é" * (LIMIT // 2)}) if oversized else rpc("tools/list")
     with running_server() as server:

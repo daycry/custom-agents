@@ -136,7 +136,7 @@ def assert_local_fallback(data):
 
 
 @pytest.mark.parametrize("write_key", ["configured", "missing-file"])
-def test_ca10_el_texto_recuperado_se_presenta_como_dato(project, write_key):
+def test_el_texto_recuperado_se_presenta_como_dato(project, write_key):
     if write_key == "missing-file":
         Path(project[1]["write_key_file"]).unlink()
     script = retrieval_script(lambda name: result_for(name, title=PAYLOAD))
@@ -153,7 +153,7 @@ def test_ca10_el_texto_recuperado_se_presenta_como_dato(project, write_key):
     assert data["consulta"]["texto"] == QUERY
 
 
-def test_a5_conserva_aciertos_lexicos_si_falla_la_capa_semantica(project):
+def test_conserva_aciertos_lexicos_si_falla_la_capa_semantica(project):
     script = retrieval_script(lambda name: result_for(name, title="Memoria documental", degraded=True))
     with mcp_fake_server(bearer=READ_KEY, script=script) as server:
         data = run_read(project, server)
@@ -171,7 +171,7 @@ def test_a5_conserva_aciertos_lexicos_si_falla_la_capa_semantica(project):
     "Semantic query exceeded its time budget",
     "Rate limit exceeded [code=rate_limited retry_after=10]",
 ])
-def test_ca04_error_mcp_recurre_a_local(project, error):
+def test_error_mcp_recurre_a_local(project, error):
     script = retrieval_script(lambda name: {"error": f"Error executing tool {name}: {error}"})
     with mcp_fake_server(bearer=READ_KEY, script=script) as server:
         data = run_read(project, server)
@@ -181,7 +181,7 @@ def test_ca04_error_mcp_recurre_a_local(project, error):
 
 
 @pytest.mark.parametrize("status", [502, 503, 504])
-def test_ca04_proxy_sin_json_recurre_a_local(project, status):
+def test_proxy_sin_json_recurre_a_local(project, status):
     script = retrieval_script(lambda _: {"status": status, "body": f"<html>{status}</html>"})
     with mcp_fake_server(bearer=READ_KEY, script=script) as server:
         data = run_read(project, server)
@@ -190,14 +190,14 @@ def test_ca04_proxy_sin_json_recurre_a_local(project, status):
     assert_local_fallback(data)
 
 
-def test_ca04_servidor_apagado_recurre_a_local(project):
+def test_servidor_apagado_recurre_a_local(project):
     with mcp_fake_server(bearer=READ_KEY) as server:
         pass
     reason = assert_local_fallback(run_read(project, server))
     assert any(part in reason for part in ("conex", "connect", "transporte", "de red", "timeout", "no responde")), reason
 
 
-def test_d01_una_clave_rechazada_no_se_reintenta(project):
+def test_una_clave_rechazada_no_se_reintenta(project):
     with mcp_fake_server(bearer="fixture-other-key") as server:
         data = run_read(project, server)
         assert len(server.requests) == 1, "El HTTP 401 debe recibirse en la primera y única petición"
@@ -207,7 +207,7 @@ def test_d01_una_clave_rechazada_no_se_reintenta(project):
     assert "clave" in reason and any(part in reason for part in ("crea", "rota", "actualiza")), reason
 
 
-def test_d02_un_proyecto_no_visible_no_se_reintenta(project):
+def test_un_proyecto_no_visible_no_se_reintenta(project):
     script = retrieval_script(lambda name: {"error": f"Error executing tool {name}: Resource not found"})
     with mcp_fake_server(bearer=READ_KEY, script=script) as server:
         data = run_read(project, server)

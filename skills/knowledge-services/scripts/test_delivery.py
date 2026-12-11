@@ -41,7 +41,7 @@ class Reloj:
         pytest.fail(f"El drenaje debe aplazar sin dormir ({segundos} s)")
 
 
-def test_t20_n2_un_delete_bloqueado_despues_de_completar_no_aborta_el_drenaje(
+def test_un_delete_bloqueado_despues_de_completar_no_aborta_el_drenaje(
     motor, reloj, tmp_path, monkeypatch,
 ):
     primero, segundo = registro(), registro("otra-entrada")
@@ -217,7 +217,7 @@ def test_tabla_de_transiciones(motor, outbox, tmp_path, reloj, remoto, envio, de
             assert sidecar["no_antes_de"] >= reloj.time() + plazo
 
 
-def test_m1_reclama_la_menor_version_y_deja_avanzar_a_otro_grupo(
+def test_reclama_la_menor_version_y_deja_avanzar_a_otro_grupo(
     motor, outbox, tmp_path, reloj, monkeypatch
 ):
     v2, v1, otra = registro(orden=2), registro(), registro("otra")
@@ -260,7 +260,7 @@ def test_m1_reclama_la_menor_version_y_deja_avanzar_a_otro_grupo(
     ],
     ids=["confirmado", "pendiente", "version-incompatible"],
 )
-def test_m2_el_conflicto_se_concilia_antes_de_clasificar(
+def test_el_conflicto_se_concilia_antes_de_clasificar(
     motor, outbox, tmp_path, reloj, conciliado, destino
 ):
     cuerpo = registro()
@@ -276,7 +276,7 @@ def test_m2_el_conflicto_se_concilia_antes_de_clasificar(
     assert outbox.estado(str(tmp_path))[destino] == 1
 
 
-def test_m4_espera_60_s_antes_de_conciliar_un_envio_incierto(motor, outbox, tmp_path, reloj):
+def test_espera_60_s_antes_de_conciliar_un_envio_incierto(motor, outbox, tmp_path, reloj):
     cuerpo = registro()
     clave = identidad(cuerpo)
     sembrar(outbox, tmp_path, cuerpo, reloj)
@@ -298,7 +298,7 @@ def test_m4_espera_60_s_antes_de_conciliar_un_envio_incierto(motor, outbox, tmp_
     assert outbox.estado(str(tmp_path))["done"] == 1
 
 
-def test_m4_limita_los_reenvios_por_drenaje(motor, outbox, tmp_path, reloj):
+def test_limita_los_reenvios_por_drenaje(motor, outbox, tmp_path, reloj):
     cuerpo = registro()
     clave = identidad(cuerpo)
     sembrar(outbox, tmp_path, cuerpo, reloj)
@@ -312,7 +312,7 @@ def test_m4_limita_los_reenvios_por_drenaje(motor, outbox, tmp_path, reloj):
     assert outbox.estado(str(tmp_path))["outbox"] == 1
 
 
-def test_a13_reenvio_identico_sin_cortesia_es_idempotente(motor, outbox, tmp_path, reloj):
+def test_reenvio_identico_sin_cortesia_es_idempotente(motor, outbox, tmp_path, reloj):
     cuerpo = registro()
     clave = identidad(cuerpo)
     sembrar(outbox, tmp_path, cuerpo, reloj)
@@ -343,7 +343,7 @@ def test_a13_reenvio_identico_sin_cortesia_es_idempotente(motor, outbox, tmp_pat
         pytest.param("estado", {"status": "transitorio"}, None, id="transitorio-al-conciliar"),
     ],
 )
-def test_m6_para_toda_la_credencial_sin_consumir_intentos(
+def test_para_toda_la_credencial_sin_consumir_intentos(
     motor, outbox, tmp_path, reloj, metodo, respuesta, espera
 ):
     primero, segundo = registro(), registro("otro-grupo")
@@ -374,7 +374,7 @@ def test_m6_para_toda_la_credencial_sin_consumir_intentos(
         assert outbox.estado(str(tmp_path))["done"] == 2
 
 
-def test_a4_cuota_detiene_escrituras_y_permite_conciliar(motor, outbox, tmp_path, reloj):
+def test_cuota_detiene_escrituras_y_permite_conciliar(motor, outbox, tmp_path, reloj):
     agotada, conciliable, ausente = registro(), registro("confirmada"), registro("nueva")
     for prioridad, cuerpo in enumerate((agotada, conciliable, ausente)):
         sembrar(outbox, tmp_path, cuerpo, reloj, prioridad=prioridad)
@@ -412,7 +412,7 @@ def test_a4_cuota_detiene_escrituras_y_permite_conciliar(motor, outbox, tmp_path
     assert outbox.estado(str(tmp_path))["done"] == 3
 
 
-def test_a4_el_tope_cuenta_consulta_envio_y_reconciliacion(motor, outbox, tmp_path, reloj):
+def test_el_tope_cuenta_consulta_envio_y_reconciliacion(motor, outbox, tmp_path, reloj):
     primero, segundo = registro(), registro("segundo")
     sembrar(outbox, tmp_path, primero, reloj)
     sembrar(outbox, tmp_path, segundo, reloj, prioridad=1)
@@ -429,7 +429,7 @@ def test_a4_el_tope_cuenta_consulta_envio_y_reconciliacion(motor, outbox, tmp_pa
     assert outbox.estado(str(tmp_path))["processing"] == 0
 
 
-def test_a4_tope_por_defecto_no_supera_la_rafaga(motor, outbox, tmp_path, reloj):
+def test_tope_por_defecto_no_supera_la_rafaga(motor, outbox, tmp_path, reloj):
     falso = ConsumidorFalso()
     for i in range(32):
         cuerpo = registro(f"entrada-{i}")
@@ -540,7 +540,7 @@ def test_motor_y_consumidor_no_dependen_del_cliente_de_red():
         assert not any("mcp_client" in ref or "mcp-client" in ref for ref in referencias)
 
 
-def test_fix1_i2_cada_drenaje_avanza_con_2000_sobres(motor, tmp_path, reloj, monkeypatch):
+def test_cada_drenaje_avanza_con_2000_sobres(motor, tmp_path, reloj, monkeypatch):
     sobres = sembrar_lote(tmp_path, 2000)
     abrir = Path.open
     plazo = 5
@@ -564,7 +564,7 @@ def test_fix1_i2_cada_drenaje_avanza_con_2000_sobres(motor, tmp_path, reloj, mon
                for registros, llamadas, segundos in avances), avances
 
 
-def test_fix2_m7_drena_la_version_elegible_mas_antigua_con_entrada_sostenida(
+def test_drena_la_version_elegible_mas_antigua_con_entrada_sostenida(
     motor, outbox, tmp_path, reloj, monkeypatch,
 ):
     falso = ConsumidorFalso()
@@ -613,7 +613,7 @@ def test_fix2_m7_drena_la_version_elegible_mas_antigua_con_entrada_sostenida(
     )
 
 
-def test_fix1_m1_sanea_y_acota_la_causa_guardada(motor, outbox, tmp_path, reloj):
+def test_sanea_y_acota_la_causa_guardada(motor, outbox, tmp_path, reloj):
     cuerpo = registro()
     sembrar(outbox, tmp_path, cuerpo, reloj)
     falso = ConsumidorFalso()
@@ -634,7 +634,7 @@ def test_fix1_m1_sanea_y_acota_la_causa_guardada(motor, outbox, tmp_path, reloj)
     pytest.param("enviar", {"http_status": 429}, id="429-al-enviar"),
     pytest.param("enviar", {"error_code": "quota_exceeded"}, id="cuota-al-enviar"),
 ])
-def test_fix1_m3_otra_credencial_puede_entregar_el_mismo_sobre(
+def test_otra_credencial_puede_entregar_el_mismo_sobre(
     motor, outbox, tmp_path, reloj, metodo, limite,
 ):
     cuerpo = registro()

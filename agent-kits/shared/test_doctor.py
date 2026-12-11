@@ -2228,7 +2228,7 @@ def _taxonomia_3x(proj, backends):
     (d / "taxonomy.json").write_text(json.dumps(cfg), encoding="utf-8")
 
 
-def test_ca01_sin_backend_doctor_y_knowledge_find_no_abren_red(tmp_path, monkeypatch, capsys):
+def test_sin_backend_doctor_y_knowledge_find_no_abren_red(tmp_path, monkeypatch, capsys):
     proj = proyecto(tmp_path)
     _taxonomia_3x(proj, {})
     intentos = []
@@ -2282,7 +2282,7 @@ def test_doctor_pinta_una_fila_por_capacidad_de_health(tmp_path, monkeypatch, es
     assert len(verificaciones) == (1 if estado == "sano" else 0)
 
 
-def test_fix1_doctor_avisa_en_la_fila_de_una_capacidad_con_estado_desconocido(tmp_path, monkeypatch):
+def test_doctor_avisa_en_la_fila_de_una_capacidad_con_estado_desconocido(tmp_path, monkeypatch):
     proj = proyecto(tmp_path)
     _taxonomia_3x(proj, {"servicio": {"type": "proveedor-ficticio", "enabled": True, "config": {}}})
     adaptador = _BackendsModFake(salud={"estado": "sano", "capacidades": [
@@ -2299,7 +2299,7 @@ def test_fix1_doctor_avisa_en_la_fila_de_una_capacidad_con_estado_desconocido(tm
     assert "pendiente" in filas[1]["detalle"]
 
 
-def test_fix1_doctor_sanea_el_detalle_de_la_excepcion_de_health(tmp_path, monkeypatch):
+def test_doctor_sanea_el_detalle_de_la_excepcion_de_health(tmp_path, monkeypatch):
     proj = proyecto(tmp_path)
     _taxonomia_3x(proj, {"servicio": {"type": "proveedor-ficticio", "enabled": True, "config": {}}})
     adaptador = _BackendsModFake()

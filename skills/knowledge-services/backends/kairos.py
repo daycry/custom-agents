@@ -60,7 +60,12 @@ _HITOS = {"tarea": ("note", "change"), "veredicto": ("note", "decision"),
           "decision": ("note", "decision"), "retro": ("learning", "discovery")}
 _LIMITES_HECHO = {"subject": 300, "predicate": 200, "object": 2000, "evidence_quote": 4000}
 _FECHAS_HECHO = ("valid_from", "valid_until")
-_FRACCION_ISO = re.compile(r"(?<=\d{2}:\d{2}:\d{2})[.,]([0-9]+)")
+# Perfil RFC 3339 del servidor: también admite minutos sin segundos, coma y offset compacto.
+_FECHA_RFC3339 = re.compile(
+    r"(?P<dia>[0-9]{4}-[0-9]{2}-[0-9]{2})[Tt ](?P<hora>[0-9]{2}:[0-9]{2})"
+    r"(?::(?P<segundos>[0-9]{2})(?:[.,](?P<fraccion>[0-9]+))?)?"
+    r"(?P<zona>[Zz]|[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])"
+)
 
 
 class _PlazoDocumental(TimeoutError):
@@ -1403,18 +1408,23 @@ def _texto_episodico(valor, ruta, minimo, maximo):
 
 
 def _fecha_episodica(valor, ruta):
-    if isinstance(valor, str):
-        # fromisoformat de Python 3.9 y 3.10 no admite Z ni fracciones arbitrarias.
-        iso = valor[:-1] + "+00:00" if valor.endswith("Z") else valor
-        iso = _FRACCION_ISO.sub(lambda campo: "." + campo[1][:6].ljust(6, "0"), iso)
-        try:
-            fecha = datetime.fromisoformat(iso)
-        except ValueError:
-            pass
-        else:
-            if fecha.utcoffset() is not None:
-                return fecha
-    raise _EpisodioInvalido(ruta, "Se esperaba una fecha ISO 8601 con zona horaria")
+    campos = _FECHA_RFC3339.fullmatch(valor) if isinstance(valor, str) else None
+    if campos is None:
+        raise _EpisodioInvalido(ruta, "Se esperaba una fecha RFC 3339 con zona horaria")
+
+    zona = campos["zona"]
+    if zona in ("Z", "z"):
+        zona = "+00:00"
+    elif len(zona) == 5:
+        zona = zona[:3] + ":" + zona[3:]
+    iso = f"{campos['dia']}T{campos['hora']}:{campos['segundos'] or '00'}"
+    if campos["fraccion"]:
+        # fromisoformat de Python 3.9 y 3.10 requiere 3 o 6 cifras.
+        iso += "." + campos["fraccion"][:6].ljust(6, "0")
+    try:
+        return datetime.fromisoformat(iso + zona)
+    except ValueError:
+        raise _EpisodioInvalido(ruta, "Se esperaba una fecha RFC 3339 con zona horaria") from None
 
 
 def _redactar_episodio(valor, ruta):

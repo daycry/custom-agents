@@ -220,7 +220,7 @@ def test_lectura_informa_fallo_si_el_servidor_rechaza_la_consulta(cli, fake_mcp)
     pytest.param("texto libre remoto con no_vectors", "otro", False, id="texto-libre"),
     pytest.param(["no_vectors"], "otro", False, id="tipo-invalido"),
 ])
-def test_fix2_fase6_lectura_informa_el_motivo_semantico_validado(cli, fake_mcp, reason, expected, accepted):
+def test_lectura_informa_el_motivo_semantico_validado(cli, fake_mcp, reason, expected, accepted):
     run, _ = cli
     with fake_mcp(degraded_reason=reason) as server:
         result = run("--fase", "lectura", port=server.port)
@@ -458,7 +458,7 @@ def test_publicacion_concilia_y_deja_una_lapida_por_nonce(cli, fake_mcp):
 
 
 @pytest.mark.parametrize(("mode", "allowed"), [("off", False), ("otro", True), ("summary", False)])
-def test_t20_b3_fase_episodica_exige_captura_habilitada(cli, fake_mcp, mode, allowed):
+def test_fase_episodica_exige_captura_habilitada(cli, fake_mcp, mode, allowed):
     run, _ = cli
     with fake_mcp(mode=mode, capture_allowed=allowed, episodic=True) as server:
         result = run("--fase", "episodica", port=server.port)
@@ -470,7 +470,7 @@ def test_t20_b3_fase_episodica_exige_captura_habilitada(cli, fake_mcp, mode, all
 
 
 @pytest.mark.parametrize(("mode", "worker"), [("summary", False), ("full", True)])
-def test_t20_b3_a10_fase_episodica_usa_nonce_y_solo_exige_complete_con_worker(cli, fake_mcp, mode, worker):
+def test_fase_episodica_usa_nonce_y_solo_exige_complete_con_worker(cli, fake_mcp, mode, worker):
     run, scratch = cli
     identidades = set()
     with fake_mcp(mode=mode, episodic=True, pending_jobs=True, worker=worker) as server:

@@ -97,7 +97,7 @@ CASOS_29 += [("pgpassword-igual", f"PGPASSWORD={SECRETO}"), ("pgpassword-json", 
 
 
 @pytest.mark.parametrize("texto", [t for _, t in CASOS_29], ids=[i for i, _ in CASOS_29])
-def test_ca29_cada_nombre_y_variante_deja_el_valor_completo_como_marcador(texto):
+def test_cada_nombre_y_variante_deja_el_valor_completo_como_marcador(texto):
     salida = redact.redactar_para(texto, MARCA)
     assert SECRETO not in salida and "S3cr3t" not in salida, salida
     assert MARCA in salida
@@ -117,7 +117,7 @@ def test_ca29_cada_nombre_y_variante_deja_el_valor_completo_como_marcador(texto)
     ("password: changeme", "password: changeme"),
     ('password=""', 'password=""'),
 ])
-def test_ca29_valor_completo_esquema_incluido_y_valores_seguros(texto, esperado):
+def test_valor_completo_esquema_incluido_y_valores_seguros(texto, esperado):
     assert redact.redactar_para(texto, MARCA) == esperado
 
 
@@ -126,7 +126,7 @@ def test_ca29_valor_completo_esquema_incluido_y_valores_seguros(texto, esperado)
     "token='Zx8K2pQ9vL3mN7rT",
     'config={\\"secret\\": \\"abc}',
 ])
-def test_ca29_comilla_sin_cerrar_lanza_la_excepcion_propia(texto):
+def test_comilla_sin_cerrar_lanza_la_excepcion_propia(texto):
     with pytest.raises(redact.RedaccionInvalida) as exc:
         redact.redactar_para(texto, MARCA)
     assert exc.value.codigo == "comilla_sin_cerrar"
@@ -134,7 +134,7 @@ def test_ca29_comilla_sin_cerrar_lanza_la_excepcion_propia(texto):
 
 
 @pytest.mark.parametrize("texto", list(CASOS_19.values()), ids=list(CASOS_19))
-def test_ca19_cada_patron_desaparece_y_el_servidor_no_detecta_nada(texto):
+def test_cada_patron_desaparece_y_el_servidor_no_detecta_nada(texto):
     salida = redact.redactar_para(texto, MARCA)
     assert not _SECRETOS_19.search(salida), salida
     assert MARCA in salida
@@ -307,7 +307,7 @@ def test_coste_lineal_en_entradas_adversarias(nombre):
     ["|", ">", "|-", ">+", "|2", ">-", "|+", ">2-", "|+2",
      "&pw |", "!!binary |", "!vault |"],
 )
-def test_fix1_fase6_redacta_todo_el_bloque_yaml(indicador):
+def test_redacta_todo_el_bloque_yaml(indicador):
     valores = ("valor ficticio uno", "valor ficticio dos", "valor ficticio tres")
     texto = (f"db:\n  password: {indicador} # comentario\n"
              f"    {valores[0]}\n\n      {valores[1]}\n    {valores[2]}\n"
@@ -322,7 +322,7 @@ def test_fix1_fase6_redacta_todo_el_bloque_yaml(indicador):
     assert salida.endswith("  host: db.local\napp: demo\n")
 
 
-def test_fix1_fase6_redacta_el_valor_yaml_anclado():
+def test_redacta_el_valor_yaml_anclado():
     texto = "db:\n  password: &pw valor ficticio\n  host: db.local\n"
 
     salida = redact.redactar_para(texto, MARCA)
@@ -338,7 +338,7 @@ def test_fix1_fase6_redacta_el_valor_yaml_anclado():
     ("> - {clave}: |", ">     ", "> - host: visible\n", True),
     ("  > > - - ? {clave}\n  > >     : >", "  > >       ", "  > >     host: visible\n", False),
 ], ids=["lista-anidada", "clave-compleja", "lista-clave-compleja", "cita", "cita-lista", "prefijo-mixto"])
-def test_fix2_fase6_redacta_bloques_yaml_con_prefijo_generico(cabecera, prefijo, resto, detecta_oraculo):
+def test_redacta_bloques_yaml_con_prefijo_generico(cabecera, prefijo, resto, detecta_oraculo):
     valores = ("valor ficticio uno", "valor ficticio dos")
     bloque = "\n" + "".join(f"{prefijo}{valor}\n" for valor in valores) + resto
     publico = cabecera.format(clave="descripcion") + bloque
@@ -389,7 +389,7 @@ def test_fix2_fase6_redacta_bloques_yaml_con_prefijo_generico(cabecera, prefijo,
     pytest.param("password: |\r  %s\r", id="retorno-de-carro"),
     pytest.param("-   ? password\n    : |\n      %s\n", id="lista-clave-explicita-sangrada"),
 ])
-def test_fix3_fase6_redacta_las_variantes_de_bloque_yaml(plantilla):
+def test_redacta_las_variantes_de_bloque_yaml(plantilla):
     secreto = "Zx8K2pQ9vL3mN7rT5wY1aB"
     salida = redact.redactar_para(plantilla % secreto, MARCA)
 
@@ -429,7 +429,7 @@ def oraculo_yaml_fix4():
     pytest.param("api_key: |\n  x\r\r%s\n", id="cr-doble"),
     pytest.param("password: |\r\n  x\r%s\r\n", id="crlf-y-cr"),
 ])
-def test_fix4_fase6_redacta_bloques_yaml_con_cr_suelto(plantilla, oraculo_yaml_fix4):
+def test_redacta_bloques_yaml_con_cr_suelto(plantilla, oraculo_yaml_fix4):
     secreto = "Zx8K2pQ9vL3mN7rT5wY1aB"
     texto = plantilla % secreto
     assert oraculo_yaml_fix4(texto), repr(texto)
@@ -439,7 +439,7 @@ def test_fix4_fase6_redacta_bloques_yaml_con_cr_suelto(plantilla, oraculo_yaml_f
     assert (secreto in salida, oraculo_yaml_fix4(salida)) == (False, False), repr(salida)
 
 
-def test_fix3_fase6_redacta_bloques_yaml_con_prefijos_generados(oraculo_yaml_fix4):
+def test_redacta_bloques_yaml_con_prefijos_generados(oraculo_yaml_fix4):
     azar = random.Random(20261210)
     secreto = "Zx8K2pQ9vL3mN7rT5wY1aB"
     fallos = []
@@ -472,7 +472,7 @@ def test_fix3_fase6_redacta_bloques_yaml_con_prefijos_generados(oraculo_yaml_fix
 _SECRETO_YAML_FIX5 = "Zx8K2pQ9vL3mN7rT5wY1aB"
 
 
-def test_fix5_fase6_redacta_bloques_yaml_con_finales_de_linea(oraculo_yaml_fix4):
+def test_redacta_bloques_yaml_con_finales_de_linea(oraculo_yaml_fix4):
     plantillas = (
         "credentials\r: &a |\r\r  %s\rnext: 1\r",
         "\x1b[1mmy.key : |\r  x\r    %s\rnext: 1\r",
@@ -494,7 +494,7 @@ def test_fix5_fase6_redacta_bloques_yaml_con_finales_de_linea(oraculo_yaml_fix4)
     " \x1b[1mmy.key :\n\r!!binary |\n    x\r%s\r\nnext: 1\r\n",
     "\x1b[1mmy.key : abc\n\r    next: 1\r\n",
 ])
-def test_fix5_fase6_redacta_valores_yaml_tras_un_limite_cr_o_csi(plantilla, oraculo_yaml_fix4):
+def test_redacta_valores_yaml_tras_un_limite_cr_o_csi(plantilla, oraculo_yaml_fix4):
     secreto = _SECRETO_YAML_FIX5 if "%s" in plantilla else "abc"
     texto = plantilla.replace("%s", secreto)
     salida = redact.redactar_para(texto, MARCA)
@@ -506,7 +506,7 @@ def test_fix5_fase6_redacta_valores_yaml_tras_un_limite_cr_o_csi(plantilla, orac
 @pytest.mark.parametrize("final_cabecera,final_cuerpo", [
     ("\n", "\n"), ("\r\n", "\r\n"), ("\r", "\n"), ("\n\r", "\r\n"),
 ])
-def test_fix5_fase6_redacta_continuaciones_yaml_de_valores_planos(final_cabecera, final_cuerpo):
+def test_redacta_continuaciones_yaml_de_valores_planos(final_cabecera, final_cuerpo):
     secreto = _SECRETO_YAML_FIX5
     texto = f"password: abc{final_cabecera}  inicio\r{secreto}{final_cuerpo}next: 1\n"
     salida = redact.redactar_para(texto, MARCA)
@@ -538,7 +538,7 @@ def _bloques_yaml_fix5(azar, finales, muestras):
         yield "".join(linea + azar.choice(finales) for linea in lineas)
 
 
-def test_fix5_fase6_redacta_corpus_yaml_de_finales_de_linea(oraculo_yaml_fix4):
+def test_redacta_corpus_yaml_de_finales_de_linea(oraculo_yaml_fix4):
     finales = ("\r", "\n", "\r\n", "\n\r")
     perfiles = [(final,) for final in finales] + [finales]
     fallos = []
@@ -586,7 +586,7 @@ STRUCTURED = {
 }
 
 
-def test_t02_secreto_en_cualquier_nivel_de_structured_sale_como_marcador():
+def test_secreto_en_cualquier_nivel_de_structured_sale_como_marcador():
     salida = redact.redactar_estructura_para(STRUCTURED, MARCA)
     texto = json.dumps(salida, ensure_ascii=False)
     assert "Sup3rS3cr3t" not in texto and "AbCdEfGh" not in texto, texto
@@ -603,14 +603,14 @@ def test_t02_secreto_en_cualquier_nivel_de_structured_sale_como_marcador():
     [{"x": 1}, {"apiKey": "Sup3rS3cr3t"}],
     "{\"token\": \"Sup3rS3cr3t\"}",
 ])
-def test_t02_profundidad_8_listas_de_dicts_y_claves_json(hoja):
+def test_profundidad_8_listas_de_dicts_y_claves_json(hoja):
     salida = redact.redactar_estructura_para(_anidar(hoja, 8), MARCA)
     texto = json.dumps(salida, ensure_ascii=False)
     assert "Sup3rS3cr3t" not in texto and "AbCdEfGh" not in texto, texto
     assert MARCA in texto and not _s_estructura_sensible(salida)
 
 
-def test_t02_no_muta_la_entrada_y_devuelve_un_objeto_nuevo():
+def test_no_muta_la_entrada_y_devuelve_un_objeto_nuevo():
     original = copy.deepcopy(STRUCTURED)
     salida = redact.redactar_estructura_para(STRUCTURED, MARCA)
     assert STRUCTURED == original
@@ -619,7 +619,7 @@ def test_t02_no_muta_la_entrada_y_devuelve_un_objeto_nuevo():
     assert redact.redactar_estructura_para(lista, MARCA) is not lista
 
 
-def test_t02_determinista_bytes_identicos():
+def test_determinista_bytes_identicos():
     una = json.dumps(redact.redactar_estructura_para(STRUCTURED, MARCA), ensure_ascii=False)
     otra = json.dumps(redact.redactar_estructura_para(copy.deepcopy(STRUCTURED), MARCA), ensure_ascii=False)
     assert una.encode("utf-8") == otra.encode("utf-8")
@@ -631,23 +631,23 @@ def test_t02_determinista_bytes_identicos():
     ((1, 2.5, True, None), [1, 2.5, True, None]),
     ({"a": {"b": ["c"]}}, {"a": {"b": ["c"]}}),
 ])
-def test_t02_valores_seguros_y_escalares_intactos(valor, esperado):
+def test_valores_seguros_y_escalares_intactos(valor, esperado):
     assert redact.redactar_estructura_para(valor, MARCA) == esperado
 
 
-def test_t02_cadena_json_se_redacta_como_estructura():
+def test_cadena_json_se_redacta_como_estructura():
     assert redact.redactar_para('{"password": ["a", "b"], "user": "x"}', MARCA) == '{"password":"[REDACTADO]","user":"x"}'
     assert redact.redactar_para('{ "a": 1 }', MARCA) == '{ "a": 1 }'
 
 
 @pytest.mark.parametrize("valor", [_anidar("x", 17), [{"k": i} for i in range(10001)]])
-def test_t02_tope_de_profundidad_y_nodos(valor):
+def test_tope_de_profundidad_y_nodos(valor):
     with pytest.raises(redact.RedaccionInvalida) as exc:
         redact.redactar_estructura_para(valor, MARCA)
     assert exc.value.codigo == "estructura_excede"
 
 
-def test_t02_cadena_json_demasiado_anidada():
+def test_cadena_json_demasiado_anidada():
     texto = "password=Sup3rS3cr3t"
     for _ in range(10):
         texto = json.dumps({"v": texto})
@@ -656,7 +656,7 @@ def test_t02_cadena_json_demasiado_anidada():
     assert exc.value.codigo == "estructura_excede"
 
 
-def test_t02_preparar_envio_hashea_el_cuerpo_ya_redactado():
+def test_preparar_envio_hashea_el_cuerpo_ya_redactado():
     cuerpo, sha = redact.preparar_envio(STRUCTURED, MARCA)
     assert isinstance(cuerpo, bytes) and hashlib.sha256(cuerpo).hexdigest() == sha
     assert b"Sup3rS3cr3t" not in cuerpo
@@ -665,12 +665,12 @@ def test_t02_preparar_envio_hashea_el_cuerpo_ya_redactado():
     assert "sesión".encode("utf-8") in cuerpo  # ensure_ascii=False: UTF-8 tal cual, una sola serialización
 
 
-def test_t02_preparar_envio_rechaza_lo_no_serializable_sin_devolver_nada():
+def test_preparar_envio_rechaza_lo_no_serializable_sin_devolver_nada():
     with pytest.raises(ValueError):
         redact.preparar_envio({"x": float("nan")}, MARCA)
 
 
-def test_t02_coste_acotado_1000_nodos():
+def test_coste_acotado_1000_nodos():
     estructura = [{"id": i, "texto": f"nota {i} con token=Sup3rS3cr3t{i}", "dbPassword": "x"} for i in range(250)]
     inicio = time.perf_counter()
     salida = redact.redactar_estructura_para(estructura, MARCA)
@@ -834,7 +834,7 @@ def test_entropia_conserva_referencias_propias(referencia):
     pytest.param(f"custom-agents:p/{_CLAVE_RUTA}#g2", id="id-sintetico"),
     pytest.param("custom-agents:plugin/ADR-013-memory-retrieval#g1", id="id-adr"),
 ])
-def test_fix3_entropia_conserva_referencia_propia_junto_a_delimitadores(plantilla, referencia):
+def test_entropia_conserva_referencia_propia_junto_a_delimitadores(plantilla, referencia):
     texto = plantilla.format(referencia)
     salida = _redactar_y_comprobar(texto)
     assert salida == texto
@@ -842,7 +842,7 @@ def test_fix3_entropia_conserva_referencia_propia_junto_a_delimitadores(plantill
 
 
 @pytest.mark.parametrize("separador", [pytest.param("\n", id="salto"), pytest.param("\t", id="tabulador")])
-def test_fix3_estructura_conserva_referencia_propia_en_json_anidado(separador):
+def test_estructura_conserva_referencia_propia_en_json_anidado(separador):
     texto = f"token custom-agents:p/{_CLAVE_RUTA}#g2{separador}fin"
     entrada = {"nota": json.dumps({"n": texto})}
     salida = redact.redactar_estructura_para(entrada, MARCA)
@@ -889,7 +889,7 @@ _REF_PROPIA = f"custom-agents:p/{_CLAVE_RUTA}#g1"
     pytest.param(f"Authorization: Bearer {_REF_PROPIA}", f"Authorization: {MARCA}", id="bearer"),
     pytest.param(f"password {_REF_PROPIA}", f"password {_REF_PROPIA}", id="mencion-de-password"),
 ])
-def test_fix3_entropia_conserva_los_resultados_de_la_revision(texto, esperado):
+def test_entropia_sanea_secretos_y_conserva_identificadores(texto, esperado):
     salida = _redactar_y_comprobar(texto)
     assert salida == esperado
     assert redact.redactar_para(salida, MARCA) == salida
@@ -1069,7 +1069,8 @@ _DERIVA = os.path.join(os.path.dirname(os.path.dirname(HERE)), "tests", "integra
 def _deriva(**extra):
     entorno = {k: v for k, v in os.environ.items() if k != "KAIROS_REPO_DIR"}
     entorno.update(extra)
-    return subprocess.run([sys.executable, _DERIVA], capture_output=True, text=True, env=entorno, timeout=60)
+    return subprocess.run([sys.executable, _DERIVA], capture_output=True, encoding="utf-8",
+                          env=entorno, timeout=60)
 
 
 def test_oraculo_deriva_sin_variable_se_omite():

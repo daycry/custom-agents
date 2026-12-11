@@ -241,7 +241,7 @@ RED: `skills/knowledge-services/scripts/test_mcp_fake_server.py (fix1, m2–m4)`
 **Criterios de aceptación**
 - [x] CA-03: todas las peticiones van a `<base>/mcp/` con barra final y las tres cabeceras; ninguna lleva `Origin`; no exige `Mcp-Session-Id`; `MCP-Protocol-Version` es la negociada o no va; no sigue redirecciones; el valor de la clave no aparece en ninguna salida, excepción ni log (búsqueda literal en todo lo capturado).
 - [x] Host público sin `allow_remote`, `http` remoto, IMDS (`169.254.169.254`), enlace local y redirección se rechazan **antes** de conectar; un `HTTP(S)_PROXY` del entorno no se usa.
-- [x] CA-25: un cuerpo multibyte justo por encima de 262.144 bytes no se envía; justo por debajo sí; una respuesta de más de **2 MiB** se corta y se descarta con motivo (validación kairos 2026-12-09, A6: `structuredContent` más el texto JSON con sangría, hasta 262.144 bytes cada uno y escapados dentro de JSON-RPC, pueden rozar 1 MiB; ajuste de spec pendiente).
+- [x] CA-25: un cuerpo multibyte justo por encima de 262.144 bytes no se envía; justo por debajo sí; una respuesta de más de 1 MiB se corta y se descarta con motivo. Ajuste A6 validado el 2026-12-09: la respuesta se corta en 2 MiB para admitir `structuredContent` y la segunda representación JSON con sangría. El tope de la solicitud se conserva.
 - [x] CA-28 (plazos): con reloj inyectado, una escritura que tarda 35 s no es timeout; el plazo de escritura es 40 s y nunca ≥ 45 s; un timeout **tras enviar** se devuelve como `incierto`, no como fallo.
 - [x] Cada resultado viene marcado como dato no confiable.
 - [x] R-ADAPT: `mcp-client.py` no nombra a Kairos ni ninguna de sus herramientas; `test_nucleo_sin_backend_concreto.py` nace aquí con este fichero en su lista.
@@ -406,6 +406,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_salud.py::test_401_de_lectur
 - [x] CA-10: solo se usa la clave de lectura; un texto recuperado con forma de instrucción se presenta como dato y no cambia la salida del script.
 - [x] CA-04 (lectura): con Kairos caído, con cada mensaje transitorio o con 502/503/504, `knowledge-find.py --intent` devuelve los aciertos locales con el motivo y exit 0 dentro del plazo.
 - [x] Un 401 o un 404 de proyecto degradan a local con el remedio (D-01, D-02) y no se reintentan en la misma ejecución.
+- [x] `knowledge-find.py` no cambia (el router ya exige `puede_leer`, `agent-kits/shared/knowledge-find.py:1482`). La petición del usuario del 2026-12-09 amplió el alcance: `knowledge-find.py` conserva la condición `puede_leer` al incorporar el router multibackend genérico descrito abajo.
 - [x] (petición del usuario 2026-12-09, lectura con varios backends, 1) El router consulta **todos** los backends habilitados que declaran el intent y autorizan la lectura (`puede_leer`, `agent-kits/shared/knowledge-find.py:1482`), cada uno con su propio plazo y sin que uno lento bloquee a los demás; el total queda dentro del plazo de lectura de `/doctor` y de los agentes.
 - [x] (petición del usuario 2026-12-09, lectura con varios backends, 2) Los aciertos se combinan con su procedencia (`backend`) y se deduplican por identidad: la misma entrada aprobada publicada en dos backends sale una vez, con las dos procedencias.
 - [x] (petición del usuario 2026-12-09, lectura con varios backends, 3) El orden es determinista (mismo resultado en ejecuciones repetidas, sin depender de qué backend respondió antes) y `--limit` se aplica después de combinar.
@@ -572,7 +573,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_config.py y test_backend_con
 - [x] CA-01: sin backend `kairos` declarado, `/doctor`, `knowledge-find.py` y los hooks no abren ninguna conexión (socket espía) y la capacidad sale «desactivada».
 - [x] CA-12 (ramas de `/doctor`): `capture_mode: off` → «la captura del proyecto está apagada; un admin debe activarla en Kairos»; distinto de `off` con `capture_allowed: false` → «a la clave de escritura, o a su usuario en el proyecto, le falta `write`».
 - [x] CA-27: 421, 403 por origen y `Deprecation: true` salen ⚠️ con el remedio de la spec (`MEMORY_ALLOWED_ORIGINS` → `KAIROS_ALLOWED_ORIGINS`, recrear el servicio MCP, proxy que conserve `Host`; o cambiar `base_url`).
-- [x] 401 → remedio único «clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero», sin distinguir causas; `Resource not found` de proyecto → «el proyecto no es visible para esta clave: no existe, su propietario perdió el acceso o no está en los `project_ids` de la clave» (las tres causas; validación kairos 2026-12-09, A2, `store_auth.py:79-95`); `Operation not permitted` → «el permiso efectivo es la intersección de los scopes de la clave con los permisos actuales de su propietario; falta `<scope>`».
+- [x] 401 → remedio único «clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero», sin distinguir causas; 404 de proyecto → «el proyecto no existe o el propietario de la clave perdió el acceso» (las dos posibilidades); `Operation not permitted` → «el permiso efectivo es la intersección de los scopes de la clave con los permisos actuales de su propietario; falta `<scope>`». Ampliación A2 validada el 2026-12-09: la herramienta comunica el 404 de proyecto como `Resource not found`. También puede indicar que el proyecto no figura en los `project_ids` de la clave.
 - [x] R-ADAPT: `doctor.py` y `commands/doctor.md` no nombran a Kairos ni sus herramientas y no tienen ramas por `type`; las filas y los remedios salen de lo que devuelve `health`; todo dentro del tope de tiempo de `/doctor` y sin red extra.
 - [x] (validación kairos 2026-12-09, A2) La pérdida de permisos se diagnostica por el error de herramienta (`Operation not permitted` / `Resource not found`), no por HTTP 403/404; un HTTP 403 solo da el remedio de origen (sin `Origin` no hay 403 HTTP de permisos) y un HTTP 404 da «`base_url` incorrecta» (A1).
 
@@ -626,7 +627,7 @@ RED: `python -m pytest -q --tb=short agent-kits/shared/test_doctor.py -k fix1` f
 - [x] M1: por grupo solo se reclama la menor versión; una edición local se encola como `v+1` sin tocar el cuerpo de `v`.
 - [x] M2: un conflicto en respuesta a `enviar` vuelve a llamar `estado_remoto` antes de clasificar.
 - [x] M4: tras `incierto`, ≥ 60 s antes de conciliar; un `ausente` en ese plazo cuenta como `incierto`; como mucho dos reenvíos por drenaje.
-- [x] M6 (ampliada por la validación kairos 2026-12-09, A4): un 429 o `retry_after`, al enviar **o** al consultar el estado, para **todo** el drenaje de esa credencial (tasa y cuota son por clave); un `transitorio` al consultar también; `ceder_paso` con el plazo, sin tocar intentos ni ir a dead-letter.
+- [x] M6: un `transitorio` o `retry_after` al consultar el estado para **todo** el drenaje; `ceder_paso` con el plazo, sin tocar intentos ni ir a dead-letter. Ampliación A4 validada el 2026-12-09: un 429 o `retry_after` en la consulta o el envío detiene el drenaje de esa credencial. La tasa y la cuota son por clave.
 - [x] Riesgo 1 del diseño: purgar `done/` y reencolar la misma identidad con otra redacción no reenvía (el remoto dice `completo`).
 - [x] El motor no importa `mcp-client.py` ni lee un mensaje de error (test de importaciones).
 - [x] R-ADAPT: `_delivery.py` no nombra a Kairos ni sus herramientas (añadido a `test_nucleo_sin_backend_concreto.py`); el consumidor falso de los tests no usa MCP.
@@ -880,7 +881,7 @@ RED: `test_redact_para.py -k fix5_fase6_redacta_continuaciones` reprodujo el sec
 - [x] CA-22: lápida que vuelve a `approved/` → generación siguiente y nuevo `document_id`, aviso en el informe, el ID revocado no se envía; `Conflicting event or version` con `deleted: false` → conflicto de contenido, sin subir la versión.
 - [x] CA-26 (documental): un job `failed` es terminal, se reporta su `error_code` y la entrada sale de la cola sin reencolarse.
 - [x] CA-04 (escritura): con Kairos caído o transitorio, el sync reencola con backoff propio sin dead-letter y sale dentro de su plazo; un 502/503/504 **después** de enviar se concilia y nunca se descarta.
-- Traspasado a T-16, que implementa `--check`: «la igualdad por `source_sha256` se declara parcial (solo `content`)».
+- [x] La igualdad por `source_sha256` se declara parcial (solo `content`) en el informe de `--check`. Verificado por T-16, que implementa `--check`.
 
 **Subtareas**
 - [x] RED: una prueba por fila de la tabla de `document_status`
@@ -1274,7 +1275,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_sync.py::test_fix1_f7_f3_n
 
 ## Fase 8 — Extensibilidad, ciclo, documentación e interop
 
-**Estado**: en-progreso · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
+**Estado**: en-revision · **Estimado**: 4,8h IA (4,0h base: implementación 2,3 · revisión 3 intentos 0,7 · corrección 1,0) · **Real**: — · **Coste est.**: 657 € · **Tokens est.**: 3,44M · **Lentes**: A (con R-ADAPT) + B
 
 ### T-25 — Prueba de extensibilidad: segundo adaptador sin MCP por todo el ciclo
 
@@ -1457,14 +1458,14 @@ RED: `agent-kits/shared/test_ledger_archive.py` falló en 9 casos por aserción 
 
 - **Descripción**: puerta final de la iniciativa: ningún fichero nuevo o modificado nombra los backends retirados (CA-17), `export-interop.py --check` y el linter en verde (CA-18), y la suite completa como en `ci.yml`, también en Linux (`python:3.11-slim`).
 - **Changelog**: Comprobado que la integración funciona igual en Claude Code, Codex y OpenCode.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,4h · real —
-- **Tiempo IA (ejec.)**: est. 0,72h · real —
+- **Tiempo IA (ejec.)**: est. 0,72h · real 0,34h
 - **Supervisión**: est. 0,18h (≈25 % IA) · real —
 - **Previsión IA**: 475k in / 41k out tok · 4 €
 - **Dependencias**: T-22
 - **Tipo**: test
-- **Archivos**: `docs/roadmap/2026-11-26-kairos-memory/tasks.md`
+- **Archivos**: `docs/roadmap/2026-11-26-kairos-memory/tasks.md`. `.github/workflows/release.yml`, `docs/roadmap/2026-12-09-difusion-v4/tasks.md`, `release.yml.MANUAL-COPY`, `tests/test_release_npm_step.py` (difusion-v4 T-01, propietario en la rama compartida, ajuste de atestación coordinado con T-23). `agent-kits/shared/test_doctor.py`, `agent-kits/shared/test_journal.py`, `agent-kits/shared/test_mcp_client.py`, `agent-kits/shared/test_mcp_client_errores.py`, `agent-kits/shared/test_redact_para.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_backend_config.py`, `skills/knowledge-services/scripts/test_delivery.py`, `skills/knowledge-services/scripts/test_delivery_acceso.py`, `skills/knowledge-services/scripts/test_episodic_sync.py`, `skills/knowledge-services/scripts/test_kairos_config.py`, `skills/knowledge-services/scripts/test_kairos_doctor.py`, `skills/knowledge-services/scripts/test_kairos_documento.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`, `skills/knowledge-services/scripts/test_kairos_episodios.py`, `skills/knowledge-services/scripts/test_kairos_lectura.py`, `skills/knowledge-services/scripts/test_kairos_revocacion_check.py`, `skills/knowledge-services/scripts/test_mcp_fake_server.py`, `tests/integration/privacy-oracle-drift.py`, `tests/test_console_encoding.py`, `tests/test_kairos_it_harness.py` (arreglos y tests de T-23). `docs/INSTALL.md`, `docs/demo/demo.svg`, `docs/demo/demo.tape`, `docs/demo/video-script.md`, `docs/en/INSTALL.md`, `scripts/demo/capture.py`, `scripts/demo/demo-script.json`, `scripts/demo/fixture/check_csv.py`, `scripts/demo/fixture/docs/roadmap/2026-01-01-orders-csv/evaluation.md`, `scripts/demo/fixture/docs/roadmap/2026-01-01-orders-csv/improvement-plan.md`, `scripts/demo/fixture/docs/roadmap/2026-01-01-orders-csv/spec.md`, `scripts/demo/fixture/docs/roadmap/2026-01-01-orders-csv/tasks.md`, `scripts/demo/render_terminal_svg.py`, `scripts/release/npm-stage.sh`, `tests/test_demo_record.py`, `tests/test_readme_claims.py` (ficheros previos de difusion-v4 en la rama compartida). `docs/roadmap/2026-11-26-kairos-memory/design.md`, `docs/roadmap/2026-11-26-kairos-memory/evaluation.md`, `docs/roadmap/2026-11-26-kairos-memory/improvement-plan.md`, `docs/roadmap/2026-11-26-kairos-memory/spec.md` (artefactos previos de definición y planificación de kairos-memory). `docs/roadmap/2026-12-09-consola-ux/evaluation.md`, `docs/roadmap/2026-12-09-consola-ux/spec.md` (documentación previa de consola-ux en la rama compartida). `docs/roadmap/2026-12-09-memoria-adaptadores/evaluation.md`, `docs/roadmap/2026-12-09-memoria-adaptadores/spec.md` (documentación previa de memoria-adaptadores en la rama compartida). `docs/roadmap/2026-12-09-memoria-visible/evaluation.md`, `docs/roadmap/2026-12-09-memoria-visible/improvement-plan.md`, `docs/roadmap/2026-12-09-memoria-visible/spec.md`, `docs/roadmap/2026-12-09-memoria-visible/tasks.md`, `docs/roadmap/2026-12-09-memoria-visible/test-plan.md` (documentación previa de memoria-visible en la rama compartida). `docs/roadmap/README.md` (índice previo del plan conjunto de memoria-visible y consola-ux en la rama compartida). `scripts/demo/record.py`, `tests/test_demo_svg.py` (difusion-v4 T-03/T-04, propietarios en la rama compartida, correcciones de la demo para las puertas de T-23). `tests/fixtures/ledger-copies/demo/2026-01-01-orders-csv/evaluation.md`, `tests/fixtures/ledger-copies/demo/2026-01-01-orders-csv/improvement-plan.md`, `tests/fixtures/ledger-copies/demo/2026-01-01-orders-csv/spec.md`, `tests/fixtures/ledger-copies/demo/2026-01-01-orders-csv/tasks.md` (copias literales fijas para la prueba de la demo).
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python -m pytest -q tests/test_retired_backends_absent.py` → verde · `git diff --name-only master... | xargs grep -il -E "<los dos nombres de testing/retirada.md>"` → vacío salvo los históricos permitidos
@@ -1472,18 +1473,42 @@ RED: `agent-kits/shared/test_ledger_archive.py` falló en 9 casos por aserción 
   - los pasos de `ci.yml.MANUAL-COPY` (pytest con `-n auto -m "not serie"`, los `serie`, suites de Node, sintaxis) → verde en Windows y en `python:3.11-slim`
 
 **Criterios de aceptación**
-- [ ] (deuda del intento 2 de la Fase 7, Minor de B) Las fechas escritas a mano (frontmatter del journal, ledger, `facts`) se validan con una expresión RFC 3339 estricta antes de `fromisoformat`, de modo que local y servidor (`AwareDatetime`) acepten y rechacen lo mismo en Python 3.9-3.13 (`T09Z`, zona con segundos, `z` minúscula, `+0200`; sondas `scratchpad/km/rev/f7b/`; `skills/knowledge-services/backends/kairos.py:1405-1417`).
-- [ ] (intermitencia previa vista en la Fase 7) `agent-kits/shared/test_journal.py::test_replay_con_recover_transcript_inactivo_recupera` no depende de la carga: el plazo de `replay(budget_ms=2000)` cuenta desde antes del cerrojo (`agent-kits/shared/journal.py`, ~520); se corrige la causa o el test se marca `serie` con motivo.
-- [ ] (nota del intento 6 de la Fase 6) `test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada` (marca `serie`) pasa 5 de 5 en el contenedor Linux de la CI; si no, se amplía el margen del plazo de `--check` sin relajar el criterio de 1000 entradas.
-- [ ] CA-17 y CA-18 verificados con salida pegada.
-- [ ] Suite completa en verde en Linux; cualquier rojo se investiga, ninguno se acepta como «de siempre».
-- [ ] `python agent-kits/shared/scope-check.py docs/roadmap/2026-11-26-kairos-memory` → exit 0.
+- [x] (deuda del intento 2 de la Fase 7, Minor de B) Las fechas escritas a mano (frontmatter del journal, ledger, `facts`) se validan con una expresión RFC 3339 estricta antes de `fromisoformat`, de modo que local y servidor (`AwareDatetime`) acepten y rechacen lo mismo en Python 3.9-3.13 (`T09Z`, zona con segundos, `z` minúscula, `+0200`; sondas `scratchpad/km/rev/f7b/`; `skills/knowledge-services/backends/kairos.py:1405-1417`).
+- [x] (intermitencia previa vista en la Fase 7) `agent-kits/shared/test_journal.py::test_replay_con_recover_transcript_inactivo_recupera` no depende de la carga: el plazo de `replay(budget_ms=2000)` cuenta desde antes del cerrojo (`agent-kits/shared/journal.py`, ~520); se corrige la causa o el test se marca `serie` con motivo.
+- [x] (nota del intento 6 de la Fase 6) `test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada` (marca `serie`) pasa 5 de 5 en el contenedor Linux de la CI; si no, se amplía el margen del plazo de `--check` sin relajar el criterio de 1000 entradas. Selector vigente: `test_check_completa_mil_aprobados_en_la_segunda_pasada`.
+- [x] CA-17 y CA-18 verificados con salida pegada.
+- [x] Suite completa en verde en Linux; cualquier rojo se investiga, ninguno se acepta como «de siempre».
+- [x] `python agent-kits/shared/scope-check.py docs/roadmap/2026-11-26-kairos-memory` → exit 0.
 
 **Subtareas**
-- [ ] Barrido CA-17
-- [ ] Gates de interop, linter y evals
+- [x] Barrido CA-17
+- [x] Gates de interop, linter y evals
 - [ ] Suite completa en Windows y Linux
-- [ ] `scope-check.py`
+- [x] `scope-check.py`
+
+RED: `tests/test_ci_security.py::test_release_build_has_no_write_token_and_publish_is_separate` en Windows → `1 failed` (exit 1, AssertionError). El vigilante exige exactamente `contents: read` en `build` y falla por `id-token: write` y `attestations: write`.
+
+RED: `tests/test_release_npm_step.py` (los dos tests de aislamiento de la atestación) → `2 failed in 0.62s` (exit 1). `AssertionError: Attest the npm tarball in a separate job` y `AssertionError: assert {'contents': ...ons': 'write'} == {'contents': 'read'}` · 2026-12-11.
+
+RED: `test_kairos_episodios.py -k fecha_episodica` → `9 failed, 9 passed` (exit 1). Ocho fechas fuera del contrato se aceptaban (`DID NOT RAISE _EpisodioInvalido`) y la variante válida con `z` minúscula se rechazaba.
+
+**Evidencia**
+
+- Parada en el paso 1. Difusión-v4 (T-01, M3, revisión 3) aprobó que `build` ateste el tarball npm. `tests/test_release_npm_step.py::test_attestation_write_permission_is_limited_to_the_build` exige ambos permisos de atestación en ese job. `INSTALL.md` documenta que la recuperación verifica la atestación antes del staging. Quedan pendientes los arreglos, los criterios y el pase a revisión. Sin medición de implementación.
+- Decisión del orquestador (2026-12-11): el job `attest` descarga el artefacto de `build` y atesta el mismo `.tgz` con dos acciones fijadas por SHA, sin pasos `run` y con `contents: read`, `id-token: write` y `attestations: write`. Así, el código del repositorio que ejecuta `npm pack` en `build` queda sin token OIDC. En push, `stage-npm` espera a `publish` y `attest`. `publish` sigue dependiendo de `build`.
+
+- release: `test_release_npm_step.py`, `test_ci_security.py` y `test_ci_manual_copy.py` → `49 passed` en Windows y `49 passed` en Linux. Las dos copias son idénticas. La atestación real de GitHub Actions queda reservada al flujo de un tag.
+- Consola en Windows → `49 passed` en los casos dirigidos. Linux → `385 passed` en demo, acoplamiento al ledger, nombres de tests, gate de escritura, cifras publicadas y fechas episódicas. Las cuatro copias de la demo son literales. Conservación del recuento: 17.153 antes y 17.153 después de renombrar los 160 tests (17.171 con los 18 casos nuevos de fechas).
+- Perfil RFC 3339 del servidor: las 45 sondas de `AwareDatetime` coinciden en Python 3.10, 3.11, 3.12 y 3.13. El caso del journal pasa al lote `serie` con su presupuesto de 2000 ms. La segunda pasada de mil aprobados dio 5/5 en `python:3.11-slim`.
+- Alcance (exit 0): base original `1436aaa`, 188 rutas detectadas, 0 fuera de alcance y 0 criterios alterados tras restaurar los cinco de `2ab0ac8`. `Archivos` conserva la atribución de los artefactos de las iniciativas que comparten rama y explicita los cambios de T-23.
+- CA-17 → `6 passed`, 0 coincidencias vivas y 8 históricas. CA-18 → interop, 84 ficheros al día; linter, 0 errores y 16 avisos previos; evals, 229 casos y 0 errores.
+
+- Linux `python:3.11-slim`, Node 22: pytest paralelo → `16.995 passed, 80 skipped` (79 subtests correctos) y `serie` → `65 passed`. Benchmark SessionEnd → p95 24,78 ms y p99 28,65 ms. Sintaxis Python, JSON, manual y coherencia de release en verde.
+- El primer Node en Linux dio 585 aprobados, 11 fallos y 38 omitidos. El PID 1 del contenedor era `sleep` y acumuló 1.080 zombis. `process-tree-identity-and-deadlines.test.mjs` pasó en aislamiento con un proceso supervisor que recoge a sus descendientes huérfanos (7 aprobados, 1 omitido). Repetición completa con el mismo supervisor, sin cambiar las pruebas → `596 passed, 38 skipped, 0 failed` (exit 0).
+- Windows: sintaxis Python y JSON en verde. Lote dirigido de demo, nombres, acoplamiento al ledger y CA-17 → `261 passed`. Pytest con `-n 2 -m 'not serie'` → `17.011 passed, 87 skipped, 8 failed` (79 subtests correctos, 2 h 25 min). Siete fallos de captura en `test_agent_activity_git.py` y un timeout de 15 s en `test_usage_meter_task_states.py::test_estado_tarea_handoffs_and_events[codex-opencode]`. Lote `serie` → `60 passed, 4 failed, 1 error`. Fallaron el plazo de envío documental y tres ráfagas del almacén de actividad. La captura de la prueba de privacidad falló en el setup. El journal pasó. En repetición dirigida, privacidad pasó y el plazo documental osciló entre una ejecución verde y 3,85 s frente al límite de 3 s. Node 22 completo → `622 passed, 2 failed, 10 skipped`. Repetición de los 33 ficheros sin `installer.test.mjs` → `425 passed, 3 skipped`. Instalador, por separado → `198 passed, 7 skipped, 1 failed`; el único rojo reproducido fue la instalación con HOME y dotfile enlazados. La repetición de los casos Python afectados, en serie y tras terminar Node, dio `14 passed`. Los pases completos de Windows siguen en rojo y el gate queda abierto en el paso 4.
+
+- RED dirigido del instalador en Windows → `EEXIST` con `openSync(..., "wx")` en la prueba de HOME y dotfile enlazados. La sonda mínima obtiene `EEXIST` para un temporal inexistente por la ruta con junctions y crea el temporal por la ruta física. La variante de escritura con temporal físicamente vecino pasó 3/3 en una copia aislada, incluido el rechazo de enlaces dentro del proyecto y la revalidación antes de renombrar. La corrección probada queda en la copia aislada como evidencia para la tarea dueña del instalador.
+- `usage-meter` Codex → medición persistida, 0,34 h IA por el ratio del proyecto y 54 min de reloj hasta el cierre de la ventana.
 
 **Notas**: tarea de verificación; no cambia código salvo que la puerta falle (entonces el arreglo vuelve a la tarea dueña del fichero).
 

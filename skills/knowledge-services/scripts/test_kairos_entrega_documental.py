@@ -439,7 +439,7 @@ def reanudar_sobre(queue, clock, original):
     "testigo-antes-del-post", "confirmacion-tras-el-post", "limpieza-tras-rechazo",
     "aprobacion-obsoleta", "lapida-al-conciliar",
 ])
-def test_t16_plazo_en_el_estado_local_de_publicacion(
+def test_plazo_en_el_estado_local_de_publicacion(
     adapter, config, clock, sync, capsys, monkeypatch, reloj_documental, punto,
 ):
     busy = {"error": "Error executing tool publish_document: The store is busy; retry shortly"}
@@ -539,7 +539,7 @@ def failing_destination(config, tool, action, monkeypatch):
     *(pytest.param("document_status", {"status": code, "body": "<html>Proxy error</html>"}, id=f"http-{code}-antes")
       for code in (502, 503, 504)),
 ])
-def test_ca04_sync_reencola_transitorios_sin_agotar_intentos(
+def test_sync_reencola_transitorios_sin_agotar_intentos(
     adapter, config, clock, tool, action, monkeypatch, run_sync,
 ):
     with failing_destination(config, tool, action, monkeypatch) as (server, cfg):
@@ -567,7 +567,7 @@ def test_ca04_sync_reencola_transitorios_sin_agotar_intentos(
 
 
 @pytest.mark.parametrize("cambio", ["retirada", "editada", "reaprobada"])
-def test_fix1_fase6_no_envia_una_publicacion_obsoleta(adapter, config, clock, cambio, run_sync):
+def test_no_envia_una_publicacion_obsoleta(adapter, config, clock, cambio, run_sync):
     busy = {"error": "Error executing tool publish_document: The store is busy; retry shortly"}
     with destination(config, script={"publish_document": [busy]}) as (server, cfg):
         root = configure_sync(cfg)
@@ -602,7 +602,7 @@ def test_fix1_fase6_no_envia_una_publicacion_obsoleta(adapter, config, clock, ca
 
 
 @pytest.mark.parametrize("code", [502, 503, 504])
-def test_ca04_sync_concilia_5xx_despues_de_enviar(adapter, config, clock, code, run_sync):
+def test_sync_concilia_5xx_despues_de_enviar(adapter, config, clock, code, run_sync):
     confirm = Event()
     script = {"publish_document": [{"status": code, "body": "<html>Proxy error</html>",
                                     "commit_after_response": True, "delay": 1}]}
@@ -630,7 +630,7 @@ def test_ca04_sync_concilia_5xx_despues_de_enviar(adapter, config, clock, code, 
 
 
 @pytest.mark.serie  # Mide el plazo de pared de un sync con el socket de escritura bloqueado.
-def test_ca04_sync_limita_la_espera_de_un_servidor_bloqueado(adapter, config, clock, sync, capsys, run_sync):
+def test_sync_limita_la_espera_de_un_servidor_bloqueado(adapter, config, clock, sync, capsys, run_sync):
     release = Event()
     script = {"publish_document": [{"delay": 1}]}
     with destination(config, script=script, sleep=lambda _: release.wait(8)) as (server, cfg):

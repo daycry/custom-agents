@@ -47,8 +47,8 @@ def stage_windows_bash(fixture, path):
         for bin_dir in (directory, directory.parent / "usr/bin"):
             bash = bin_dir / "bash.exe"
             if bash.is_file() and (bin_dir / "msys-2.0.dll").is_file():
-                shutil.copyfile(bash, fixture / bash.name)
-                shutil.copyfile(ttyd, fixture / "ttyd.exe")
+                shutil.copy2(bash, fixture / bash.name)
+                shutil.copy2(ttyd, fixture / "ttyd.exe")
                 return os.pathsep.join((str(fixture), str(bin_dir), path))
     return path
 

@@ -166,7 +166,7 @@ def assert_event_contract(event, version):
             assert fact["evidence_quote"] in structured["narrative"]
 
 
-def test_ca24_cada_evento_respeta_su_esquema(adapter, cfg, sessions, milestones):
+def test_cada_evento_respeta_su_esquema(adapter, cfg, sessions, milestones):
     events = captured(adapter, sessions + milestones, cfg, count=8)
     for event in events:
         assert_event_contract(event, SUMMARY if event["event_type"] == "summary" else OBSERVATION)
@@ -254,7 +254,7 @@ def test_identidad_de_sessionend_usa_la_entrada_aunque_el_texto_y_fecha_coincida
     assert len({event["item_id"] for event in events}) == 2
 
 
-def test_a9_sessionend_reanudado_tiene_dos_identidades_sin_conflicto(adapter, cfg, sessions):
+def test_sessionend_reanudado_tiene_dos_identidades_sin_conflicto(adapter, cfg, sessions):
     first, second, other = independent_captures(adapter, cfg, sessions, count=2)
     assert_stable_identity(first, second, other)
     assert {e["payload"]["content"] for e in first} == {s["resumen"] for s in sessions}
@@ -275,7 +275,7 @@ def test_a9_sessionend_reanudado_tiene_dos_identidades_sin_conflicto(adapter, cf
 
 
 @pytest.mark.parametrize("pattern", list(privacy.CASOS_19))
-def test_ca19_redacta_cada_patron_en_ledger_journal_y_estructura(adapter, cfg, milestones, sessions, pattern):
+def test_redacta_cada_patron_en_ledger_journal_y_estructura(adapter, cfg, milestones, sessions, pattern):
     sample = privacy.CASOS_19[pattern]
     text = f"Hallazgo de prueba: {sample}"
     episodes = [
@@ -295,7 +295,7 @@ def test_ca19_redacta_cada_patron_en_ledger_journal_y_estructura(adapter, cfg, m
         assert not privacy.oraculo_detecta(event)
 
 
-def test_ca19_el_mismo_texto_redactado_conserva_el_sobre(adapter, cfg, milestones):
+def test_el_mismo_texto_redactado_conserva_el_sobre(adapter, cfg, milestones):
     root = Path(cfg["_root"])
     roots = (root / "primera", root / "segunda")
     secrets = ("Sup3rS3cr3t", "Zx8K2pQ9vL3mN7rT5wY1aB")
@@ -313,7 +313,7 @@ def test_ca19_el_mismo_texto_redactado_conserva_el_sobre(adapter, cfg, milestone
 
 
 @pytest.mark.parametrize("pattern", list(SECRET_KEYS))
-def test_ca19_una_clave_sensible_de_structured_no_llega_al_evento(adapter, cfg, milestones, pattern):
+def test_una_clave_sensible_de_structured_no_llega_al_evento(adapter, cfg, milestones, pattern):
     secret = SECRET_KEYS[pattern]
     valid = hit(milestones)
     invalid = hit(milestones, ocurrencia=2, structured=observation(**{secret: "valor de prueba"}))
@@ -335,7 +335,7 @@ def test_ca19_una_clave_sensible_de_structured_no_llega_al_evento(adapter, cfg, 
     {"password": "Sup3rS3cr3t"},
     {"key": "Zx8K2pQ9vL3mN7rT5wY1aB"},
 ], ids=["nombre-sensible", "alta-entropia"])
-def test_nota_fase_9_remember_no_propaga_fields_de_trabajos(adapter, cfg, milestones, fields):
+def test_remember_no_propaga_fields_de_trabajos(adapter, cfg, milestones, fields):
     adapter.capturar([hit(milestones), hit(milestones, ocurrencia=2, fields=fields)], cfg)
     arguments = arguments_in_queue(cfg)
     assert arguments, "El hito sano debe encolarse junto al caso de fields sensibles"
@@ -388,7 +388,7 @@ def test_identificadores_con_forma_de_secreto_se_rechazan(adapter, cfg, monkeypa
     (SUMMARY, "wrong-type-next-steps", "/next_steps"),
     (SUMMARY, "empty-request", "/request"),
 ])
-def test_ca24_ejemplo_de_esquema_invalido_no_se_encola(adapter, cfg, monkeypatch, milestones, sessions,
+def test_ejemplo_de_esquema_invalido_no_se_encola(adapter, cfg, monkeypatch, milestones, sessions,
                                                        version, example, path):
     example_path = ASSETS / "ejemplos" / version / "invalid" / f"invalid-{example}.json"
     structured = read_json(example_path)
@@ -401,14 +401,14 @@ def test_ca24_ejemplo_de_esquema_invalido_no_se_encola(adapter, cfg, monkeypatch
     (OBSERVATION, "bugfix"), (OBSERVATION, "unicode"),
     (SUMMARY, "complete"), (SUMMARY, "at-every-limit"),
 ])
-def test_ca24_ejemplos_validos_respetan_el_esquema(adapter, cfg, milestones, sessions, version, example):
+def test_ejemplos_validos_respetan_el_esquema(adapter, cfg, milestones, sessions, version, example):
     structured = read_json(ASSETS / "ejemplos" / version / "valid" / f"valid-{example}.json")
     episode = hit(milestones) if version == OBSERVATION else sessions[0]
     event, = captured(adapter, [{**episode, "structured": structured}], cfg)
     assert_event_contract(event, version)
 
 
-def test_ca24_observacion_en_limites_con_citas_literales(adapter, cfg, milestones):
+def test_observacion_en_limites_con_citas_literales(adapter, cfg, milestones):
     structured = read_json(ASSETS / "ejemplos" / OBSERVATION / "valid" / "valid-at-every-limit.json")
     # El ejemplo vendorizado prueba el esquema. Aquí también se anclan sus citas.
     quote = ("La espera creció. " * 120)[:2000]
@@ -430,7 +430,7 @@ def test_ca24_observacion_en_limites_con_citas_literales(adapter, cfg, milestone
     ({"concepts": list(range(1001))}, ""),
     ({"concepts": [[[[[[[["concepto"]]]]]]]]}, ""),
 ], ids=["cita-ausente", "lecturas-duplicadas", "cambios-duplicados", "nodos", "profundidad"])
-def test_ca24_estructura_invalida_con_ruta(adapter, cfg, monkeypatch, milestones, fields, path):
+def test_estructura_invalida_con_ruta(adapter, cfg, monkeypatch, milestones, fields, path):
     episode = hit(milestones, structured=observation(**fields))
     assert_permanent_failure(adapter, cfg, monkeypatch, episode, f"/payload/structured{path}")
 
@@ -462,7 +462,7 @@ def datetime_py310(adapter, monkeypatch):
         for fraction in ("1", "12", "123", "1234", "12345", "123456")
     ],
 ])
-def test_fix1_f7_f1_py310_valida_fecha_de_sesion_y_vigencia(
+def test_py310_valida_fecha_de_sesion_y_vigencia(
     adapter, cfg, datetime_py310, sessions, milestones, start_time, end_time,
 ):
     start = f"2026-12-01T{start_time}"
@@ -489,7 +489,7 @@ def test_fix1_f7_f1_py310_valida_fecha_de_sesion_y_vigencia(
     ("valid_from", "/payload/facts/0/valid_from"),
     ("valid_until", "/payload/facts/0/valid_until"),
 ])
-def test_fix1_f7_f1_py310_rechaza_fecha_invalida_con_ruta(
+def test_py310_rechaza_fecha_invalida_con_ruta(
     adapter, cfg, monkeypatch, datetime_py310, sessions, milestones, field, path, invalid,
 ):
     if field == "fecha":
@@ -503,7 +503,40 @@ def test_fix1_f7_f1_py310_rechaza_fecha_invalida_con_ruta(
     assert_permanent_failure(adapter, cfg, monkeypatch, episode, path)
 
 
-def test_ca24_las_citas_de_facts_se_anclan_en_los_tres_campos_redactados(adapter, cfg, milestones):
+@pytest.mark.parametrize(("value", "normalized"), [
+    ("2026-12-01T09:00:00Z", "2026-12-01T09:00:00+00:00"),
+    ("2026-12-01t09:00:00z", "2026-12-01T09:00:00+00:00"),
+    ("2026-12-01 09:00-0200", "2026-12-01T09:00:00-02:00"),
+    ("2026-12-01T09:00:00,1234567+0200", "2026-12-01T09:00:00.123456+02:00"),
+    ("2026-12-01T09:00:00.12-00:00", "2026-12-01T09:00:00.120000+00:00"),
+])
+def test_fecha_episodica_normaliza_las_variantes_aceptadas_por_el_servidor(
+    adapter, datetime_py310, value, normalized,
+):
+    assert adapter._fecha_episodica(value, "/occurred_at").isoformat() == normalized
+
+
+@pytest.mark.parametrize("value", [
+    "2026-12-01T09Z",
+    "2026-12-01T09:00:00+02",
+    "2026-12-01T09:00:00+02:00:30",
+    "2026-12-01T09:00:00+00:60",
+    "2026-12-01T09:00:00+24:00",
+    "2026-12-01T09:00:00.５Z",
+    "2026-12-01T09:00:00 Z",
+    "2026-12-01T09:00:00Z\n",
+    "2026-12-01X09:00:00Z",
+    "20261201T090000Z",
+    "2026-W48-2T09:00:00Z",
+    "2026-02-30T09:00:00Z",
+    "2026-12-31T23:59:60Z",
+])
+def test_fecha_episodica_rechaza_formatos_fuera_del_contrato(adapter, datetime_py310, value):
+    with pytest.raises(adapter._EpisodioInvalido, match=r"^/occurred_at:"):
+        adapter._fecha_episodica(value, "/occurred_at")
+
+
+def test_las_citas_de_facts_se_anclan_en_los_tres_campos_redactados(adapter, cfg, milestones):
     sample = privacy.CASOS_19["JWT"]
     quote = f"Se midió\nSe halló {sample}\nSe corrigió"
     episode = hit(milestones, content="Se midió", problem=f"Se halló {sample}", correction="Se corrigió",
@@ -517,7 +550,7 @@ def test_ca24_las_citas_de_facts_se_anclan_en_los_tres_campos_redactados(adapter
     assert sample not in json.dumps(event)
 
 
-def test_ca24_facts_acepta_las_longitudes_y_cantidad_maximas(adapter, cfg, milestones):
+def test_facts_acepta_las_longitudes_y_cantidad_maximas(adapter, cfg, milestones):
     subject = ("La cola " * 40)[:300]
     predicate = ("espera " * 30)[:200]
     obj = ("cada vez más " * 160)[:2000]
@@ -545,6 +578,6 @@ def test_ca24_facts_acepta_las_longitudes_y_cantidad_maximas(adapter, cfg, miles
 ], ids=["31-facts", "sujeto-vacio", "sujeto-largo", "predicado-vacio", "predicado-largo", "objeto-vacio",
         "objeto-largo", "cita-vacia", "cita-larga", "cita-no-literal", "inicio-sin-zona", "fin-sin-zona",
         "fechas-invertidas"])
-def test_ca24_facts_invalidos_no_se_encolan(adapter, cfg, monkeypatch, milestones, facts, path):
+def test_facts_invalidos_no_se_encolan(adapter, cfg, monkeypatch, milestones, facts, path):
     episode = hit(milestones, content="La espera", facts=facts)
     assert_permanent_failure(adapter, cfg, monkeypatch, episode, f"/payload/facts{path}")

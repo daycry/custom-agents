@@ -150,7 +150,7 @@ def assert_no_writes(observed):
 
 
 @pytest.mark.parametrize("remote_state", ["lapida", "ausente-con-acceso", "ausente-sin-acceso", "vigente"])
-def test_ca08_revocacion_concilia_antes_de_escribir(adapter, projection, remote_state, run_sync):
+def test_revocacion_concilia_antes_de_escribir(adapter, projection, remote_state, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
     run_sync(root)
@@ -191,7 +191,7 @@ def test_ca08_revocacion_concilia_antes_de_escribir(adapter, projection, remote_
                        for params, request in observed[1:]), observed
 
 
-def test_ca09_check_pagina_el_manifiesto_y_declara_igualdad_parcial(projection, sync, capsys, run_sync):
+def test_check_pagina_el_manifiesto_y_declara_igualdad_parcial(projection, sync, capsys, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
     run_sync(root)
@@ -221,7 +221,7 @@ def test_ca09_check_pagina_el_manifiesto_y_declara_igualdad_parcial(projection, 
 
 
 @pytest.mark.parametrize("drift", ["ausente", "version", "hash", "lapida"])
-def test_ca09_check_identifica_el_desfase_y_el_remedio(projection, sync, capsys, drift, run_sync):
+def test_check_identifica_el_desfase_y_el_remedio(projection, sync, capsys, drift, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
     run_sync(root)
@@ -247,7 +247,7 @@ def test_ca09_check_identifica_el_desfase_y_el_remedio(projection, sync, capsys,
 
 
 @pytest.mark.parametrize("generation", [1, 2])
-def test_ca06_check_recupera_generacion_y_document_id_sin_estado_local(
+def test_check_recupera_generacion_y_document_id_sin_estado_local(
     adapter, projection, sync, capsys, generation, run_sync,
 ):
     server, cfg, model = projection
@@ -284,7 +284,7 @@ def test_ca06_check_recupera_generacion_y_document_id_sin_estado_local(
     assert document["version"] == 2
 
 
-def test_fix1_fase6_rebuild_conserva_documentos_desconocidos_del_mismo_proyecto(projection, sync, capsys):
+def test_rebuild_conserva_documentos_desconocidos_del_mismo_proyecto(projection, sync, capsys):
     server, cfg, model = projection
     root = configure_sync(cfg)
     other_clone = manifest_item("aprobado-en-otro-clon", version=3)
@@ -306,7 +306,7 @@ def test_fix1_fase6_rebuild_conserva_documentos_desconocidos_del_mismo_proyecto(
 
 
 @pytest.mark.parametrize("dry_run", [True, False], ids=["plan", "sync"])
-def test_fix1_fase6_retirar_un_aprobado_programa_su_revocacion(projection, sync, capsys, dry_run, run_sync):
+def test_retirar_un_aprobado_programa_su_revocacion(projection, sync, capsys, dry_run, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
     run_sync(root)
@@ -327,7 +327,7 @@ def test_fix1_fase6_retirar_un_aprobado_programa_su_revocacion(projection, sync,
         assert model.items[other_clone["document_id"]] == other_clone
 
 
-def test_fix1_fase6_revoke_recupera_la_generacion_vigente(adapter, projection, run_sync):
+def test_revoke_recupera_la_generacion_vigente(adapter, projection, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
     tombstone = manifest_item(LOCAL_ID, version=2, deleted=True)
@@ -349,7 +349,7 @@ def test_fix1_fase6_revoke_recupera_la_generacion_vigente(adapter, projection, r
                for call in tool_calls(server, start))
 
 
-def test_fix1_fase6_revocacion_incierta_se_concilia_desde_la_cola(adapter, projection, clock, run_sync):
+def test_revocacion_incierta_se_concilia_desde_la_cola(adapter, projection, clock, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
     run_sync(root)
@@ -377,7 +377,7 @@ def test_fix1_fase6_revocacion_incierta_se_concilia_desde_la_cola(adapter, proje
 
 
 @pytest.mark.parametrize("ya_borrado", [True, False], ids=["lapida-previa", "lapida-tras-el-post"])
-def test_t16_plazo_al_guardar_la_lapida_de_una_retirada(
+def test_plazo_al_guardar_la_lapida_de_una_retirada(
     adapter, projection, clock, sync, capsys, monkeypatch, reloj_documental, ya_borrado,
 ):
     server, cfg, model = projection
@@ -427,7 +427,7 @@ def test_t16_plazo_al_guardar_la_lapida_de_una_retirada(
     assert not list((queue / "outbox").glob("*.json"))
 
 
-def test_fix1_fase6_sync_retira_una_publicacion_confirmada_despues_de_un_504(projection, clock, run_sync):
+def test_sync_retira_una_publicacion_confirmada_despues_de_un_504(projection, clock, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
     server.script["publish_document"] = deque([{"status": 504, "commit_after_response": True}])
@@ -480,7 +480,7 @@ def aprobados_lentos(adapter, reloj_documental, monkeypatch):
     monkeypatch.setattr(reader, "read_text", read)
 
 
-def test_fix1_fase6_verify_respeta_el_plazo_local_de_doctor(
+def test_verify_respeta_el_plazo_local_de_doctor(
         adapter, projection, reloj_documental, recibos_lentos):
     server, cfg, model = projection
     poblar_proyeccion(cfg, model, 200)
@@ -493,7 +493,7 @@ def test_fix1_fase6_verify_respeta_el_plazo_local_de_doctor(
     assert_no_writes(tool_calls(server))
 
 
-def test_fix1_fase6_check_de_mil_aprobados_reserva_tiempo_para_el_manifiesto(
+def test_check_de_mil_aprobados_reserva_tiempo_para_el_manifiesto(
         projection, sync, capsys, recibos_lentos, aprobados_lentos):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 1000)
@@ -510,7 +510,7 @@ def test_fix1_fase6_check_de_mil_aprobados_reserva_tiempo_para_el_manifiesto(
         assert status != 0 and (report.get("no_verificado") or report.get("aviso")), report
 
 
-def test_fix1_fase6_verify_reutiliza_recibos_y_detecta_un_cambio(
+def test_verify_reutiliza_recibos_y_detecta_un_cambio(
         adapter, projection, reloj_documental, recibos_lentos):
     _, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 12)
@@ -534,7 +534,7 @@ def test_fix1_fase6_verify_reutiliza_recibos_y_detecta_un_cambio(
     assert any(drift["id"] == LOCAL_ID for drift in changed["desfase"]), changed
 
 
-def test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada(
+def test_check_completa_mil_aprobados_en_la_segunda_pasada(
         projection, sync, capsys, reloj_documental, aprobados_lentos):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 1000)
@@ -562,7 +562,7 @@ def test_fix2_fase6_check_completa_mil_aprobados_en_la_segunda_pasada(
     assert warm_status == 0 and warm["estado"] == "ok", f"Segunda pasada ({elapsed:.2f} s): {warm}"
 
 
-def test_fix3_fase6_check_relee_solo_el_aprobado_modificado(
+def test_check_relee_solo_el_aprobado_modificado(
         adapter, projection, sync, capsys, monkeypatch):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 1000)
@@ -608,7 +608,7 @@ def test_fix3_fase6_check_relee_solo_el_aprobado_modificado(
 
 
 @pytest.mark.parametrize("cambio", ["ruta", "mtime", "tamano", "aprobado"])
-def test_fix2_fase6_check_invalida_la_cache_documental(projection, sync, capsys, cambio):
+def test_check_invalida_la_cache_documental(projection, sync, capsys, cambio):
     _, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 1)
     options = sync_args(root, "--check", "--json")
@@ -638,7 +638,7 @@ def test_fix2_fase6_check_invalida_la_cache_documental(projection, sync, capsys,
     assert any(drift["id"] == LOCAL_ID for drift in report["desfase"]), report
 
 
-def test_fix3_fase6_check_detecta_un_recibo_reescrito_con_mismo_tamano_y_mtime(projection, sync, capsys):
+def test_check_detecta_un_recibo_reescrito_con_mismo_tamano_y_mtime(projection, sync, capsys):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 1)
     options = sync_args(root, "--check", "--json")
@@ -665,7 +665,7 @@ def test_fix3_fase6_check_detecta_un_recibo_reescrito_con_mismo_tamano_y_mtime(p
     assert any(drift["id"] == LOCAL_ID for drift in report["desfase"]), report
 
 
-def test_fix4_fase6_check_expulsa_solo_lo_que_no_cabe_y_avisa(adapter, projection, sync, capsys, monkeypatch):
+def test_check_expulsa_solo_lo_que_no_cabe_y_avisa(adapter, projection, sync, capsys, monkeypatch):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 1)
     padding = " " * (980 * 1024)
@@ -713,7 +713,7 @@ def test_fix4_fase6_check_expulsa_solo_lo_que_no_cabe_y_avisa(adapter, projectio
     assert (len(reads), cache_warning) == (1, True), (reads, warning)
 
 
-def test_fix5_fase6_check_poda_aprobados_y_recibos_borrados(adapter, projection, monkeypatch):
+def test_check_poda_aprobados_y_recibos_borrados(adapter, projection, monkeypatch):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 1)
     cache_path = adapter._cola_documental(root.resolve(), cfg) / ".versiones" / ".check-v1.json"
@@ -763,7 +763,7 @@ def test_fix5_fase6_check_poda_aprobados_y_recibos_borrados(adapter, projection,
     assert differences == {"aprobados": set(), "recibos": set()}
 
 
-def test_fix5_fase6_cache_documental_conserva_los_recibos_mas_recientes(adapter):
+def test_cache_documental_conserva_los_recibos_mas_recientes(adapter):
     limit = adapter._MAX_RECIBOS
     # La antigüedad sigue el orden de inserción y las claves nuevas cruzan el cero.
     total = limit + 5
@@ -777,7 +777,7 @@ def test_fix5_fase6_cache_documental_conserva_los_recibos_mas_recientes(adapter)
     assert (evicted, len(kept), kept - newest, newest - kept) == (5, limit, set(), set())
 
 
-def test_fix5_fase6_cache_documental_conserva_los_aprobados_mas_recientes_por_bytes(adapter, monkeypatch):
+def test_cache_documental_conserva_los_aprobados_mas_recientes_por_bytes(adapter, monkeypatch):
     byte_limit = 3500
     monkeypatch.setattr(adapter, "_MAX_CACHE_DOCUMENTAL", byte_limit)
     paths = [f"aprobado-{index}.md" for index in (3, 0, 4, 1, 2)]
@@ -790,7 +790,7 @@ def test_fix5_fase6_cache_documental_conserva_los_aprobados_mas_recientes_por_by
 
 
 @pytest.mark.skipif(os.name != "nt", reason="La firma sin sello de cambio es específica de Windows")
-def test_fix4_fase6_check_lee_texto_nuevo_en_windows_sin_sello(adapter, projection, sync, capsys, monkeypatch):
+def test_check_lee_texto_nuevo_en_windows_sin_sello(adapter, projection, sync, capsys, monkeypatch):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 1)
     options = sync_args(root, "--check", "--json")
@@ -824,7 +824,7 @@ def test_fix4_fase6_check_lee_texto_nuevo_en_windows_sin_sello(adapter, projecti
     assert status == 0 and report["estado"] == "ok", report
 
 
-def test_fix2_fase6_check_propone_adoptar_la_identidad_sin_marca(projection, sync, capsys):
+def test_check_propone_adoptar_la_identidad_sin_marca(projection, sync, capsys):
     server, cfg, model = projection
     root = configure_sync(cfg)
     (root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md").unlink()
@@ -842,7 +842,7 @@ def test_fix2_fase6_check_propone_adoptar_la_identidad_sin_marca(projection, syn
 
 
 @pytest.mark.parametrize("options", [(), ("--rebuild",)], ids=["sync", "rebuild"])
-def test_fix2_fase6_revoca_sin_marca_solo_la_identidad_adoptada(projection, sync, capsys, options):
+def test_revoca_sin_marca_solo_la_identidad_adoptada(projection, sync, capsys, options):
     server, cfg, model = projection
     root = configure_sync(cfg)
     (root / f"docs/knowledge/approved/gotchas/{LOCAL_ID}.md").unlink()
@@ -873,7 +873,7 @@ def test_fix2_fase6_revoca_sin_marca_solo_la_identidad_adoptada(projection, sync
     }}]
 
 
-def test_fix3_fase6_apply_drena_la_retirada_ordinaria_aunque_falle_la_adopcion(adapter, projection, sync, capsys):
+def test_apply_drena_la_retirada_ordinaria_aunque_falle_la_adopcion(adapter, projection, sync, capsys):
     server, cfg, model = projection
     root = configure_sync(cfg)
     assert sync(sync_args(root, "--json")) == 0, capsys.readouterr()
@@ -910,7 +910,7 @@ def test_fix3_fase6_apply_drena_la_retirada_ordinaria_aunque_falle_la_adopcion(a
 
 
 @pytest.mark.parametrize("punto", ["manifiesto", "indice-previo", "indice-del-sobre"])
-def test_t16_plazo_al_preparar_o_entregar_una_revocacion_adoptada(
+def test_plazo_al_preparar_o_entregar_una_revocacion_adoptada(
     adapter, projection, clock, sync, capsys, monkeypatch, reloj_documental, punto,
 ):
     server, cfg, model = projection
@@ -962,7 +962,7 @@ def test_t16_plazo_al_preparar_o_entregar_una_revocacion_adoptada(
         assert posts[0] == json.loads(reclamados[0])["cuerpo"].encode("utf-8")
 
 
-def test_fix1_fase6_rebuild_publica_solo_lo_ausente_o_distinto(projection, sync, capsys):
+def test_rebuild_publica_solo_lo_ausente_o_distinto(projection, sync, capsys):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 3)
     missing = manifest_item("entrada-0000")["document_id"]
@@ -978,7 +978,7 @@ def test_fix1_fase6_rebuild_publica_solo_lo_ausente_o_distinto(projection, sync,
     assert model.items[different]["source_sha256"] == sha256(b"Contenido 1.").hexdigest()
 
 
-def test_fix1_fase6_rebuild_reanuda_los_documentos_faltantes(adapter, projection, reloj_documental):
+def test_rebuild_reanuda_los_documentos_faltantes(adapter, projection, reloj_documental):
     server, cfg, model = projection
     root = poblar_proyeccion(cfg, model, 4)
     expected_ids = set(model.items)
@@ -1011,7 +1011,7 @@ def test_fix1_fase6_rebuild_reanuda_los_documentos_faltantes(adapter, projection
     assert all(item["version"] == 1 for item in model.items.values())
 
 
-def test_t16_plazo_al_persistir_la_publicacion_de_rebuild(
+def test_plazo_al_persistir_la_publicacion_de_rebuild(
     adapter, projection, sync, capsys, monkeypatch, reloj_documental,
 ):
     server, cfg, model = projection
@@ -1043,7 +1043,7 @@ def test_t16_plazo_al_persistir_la_publicacion_de_rebuild(
     assert model.items[DOCUMENT_ID]["version"] == 1
 
 
-def test_fix1_f7_f2_rebuild_recupera_la_version_dos_confirmada_tras_el_plazo(
+def test_rebuild_recupera_la_version_dos_confirmada_tras_el_plazo(
     adapter, projection, sync, capsys, monkeypatch, reloj_documental, clock,
 ):
     server, cfg, model = projection
@@ -1088,7 +1088,7 @@ def test_fix1_f7_f2_rebuild_recupera_la_version_dos_confirmada_tras_el_plazo(
     assert code == 0, capsys.readouterr().out
 
 
-def test_fix1_fase6_check_informa_de_la_version_pendiente_de_entrega(projection, sync, clock, capsys, run_sync):
+def test_check_informa_de_la_version_pendiente_de_entrega(projection, sync, clock, capsys, run_sync):
     server, cfg, model = projection
     root = configure_sync(cfg)
     run_sync(root)

@@ -291,7 +291,7 @@ def test_todos_los_resultados_se_marcan_como_no_confiables(mcp_client, mcp_serve
 
 
 @pytest.mark.parametrize("response", ["sin-cabeceras", "cuerpo-truncado"])
-def test_fix1_escritura_incierta_si_se_corta_la_respuesta(mcp_client, local_network, response):
+def test_escritura_incierta_si_se_corta_la_respuesta(mcp_client, local_network, response):
     received = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -332,7 +332,7 @@ def test_fix1_escritura_incierta_si_se_corta_la_respuesta(mcp_client, local_netw
     [(TimeoutError, "timeout"), (ConnectionRefusedError, "transport_error")],
     ids=["timeout-conexion", "conexion-rechazada"],
 )
-def test_fix1_conexion_fallida_antes_del_envio_es_transitoria(mcp_client, monkeypatch, failure, error):
+def test_conexion_fallida_antes_del_envio_es_transitoria(mcp_client, monkeypatch, failure, error):
     connect_attempts = []
     sent = []
 

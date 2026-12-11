@@ -91,6 +91,8 @@ RED: `tests/test_ci_manual_copy.py tests/test_release_npm_step.py` falló con fi
 - `python scripts/release.py --check` → `OK: todas coinciden en 4.0.0` y ambas secciones `[4.0.0]` presentes, exit 0. `bash -n scripts/release/npm-stage.sh` → exit 0.
 - `mutant_probe2.py` → 5/5 mutantes detectados. `e404-siempre` falló en 2 casos. `every-a-some`, `next-roto`, `nombre-sin-comprobar` y el control `tag-sin-comprobar` fallaron en 1 caso cada uno.
 
+- Decisión del orquestador (2026-12-11, kairos-memory T-23): el job `attest` descarga el artefacto de `build` y atesta el mismo `.tgz` con dos acciones fijadas por SHA, sin pasos `run` y con permisos `contents: read`, `id-token: write` y `attestations: write`. Así, el código del repositorio que ejecuta `npm pack` en `build` queda sin token OIDC. En push, `stage-npm` espera a `publish` y `attest`. `publish` sigue dependiendo de `build`.
+
 ### T-02 — README que explica el valor en el primer pantallazo (EN y ES)
 
 - **Descripción**: rehacer el inicio de `README.md` y su espejo `README.es.md`:

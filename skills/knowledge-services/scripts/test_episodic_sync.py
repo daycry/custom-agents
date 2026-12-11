@@ -172,7 +172,7 @@ def eventos(fake):
     return [parametros(request)["arguments"]["event"] for request in peticiones(fake, "remember")]
 
 
-def test_t20_ca12_journal_envia_un_resumen_valido(proyecto, config, ejecutar):
+def test_journal_envia_un_resumen_valido(proyecto, config, ejecutar):
     journal(proyecto)
     with servidor(config) as fake:
         taxonomia(proyecto, config)
@@ -195,7 +195,7 @@ def test_t20_ca12_journal_envia_un_resumen_valido(proyecto, config, ejecutar):
     assert all(request.headers["Authorization"] == WRITE for request in calls)
 
 
-def test_fix1_f7_f1_py310_envia_fecha_de_calendario_del_journal(
+def test_py310_envia_fecha_de_calendario_del_journal(
     adaptador_cli, datetime_py310, proyecto, config, ejecutar,
 ):
     journal(proyecto, fecha="2026-12-01")
@@ -208,7 +208,7 @@ def test_fix1_f7_f1_py310_envia_fecha_de_calendario_del_journal(
 
 
 @pytest.mark.parametrize("cantidad", [2, 8])
-def test_fix1_f7_f3_no_prepara_sesiones_encoladas_ni_enviadas(
+def test_no_prepara_sesiones_encoladas_ni_enviadas(
     adaptador_cli, adapter, proyecto, config, ejecutar, reloj_simulado, monkeypatch, cantidad,
 ):
     for i in range(cantidad):
@@ -244,7 +244,7 @@ def test_fix1_f7_f3_no_prepara_sesiones_encoladas_ni_enviadas(
     ("off", "captura del proyecto está apagada"),
     ("summary", "falta `write`"),
 ])
-def test_t20_ca12_captura_denegada_conserva_el_journal_y_explica_el_motivo(
+def test_captura_denegada_conserva_el_journal_y_explica_el_motivo(
     adapter, proyecto, config, ejecutar, modo, diagnostico,
 ):
     local = journal(proyecto)
@@ -261,7 +261,7 @@ def test_t20_ca12_captura_denegada_conserva_el_journal_y_explica_el_motivo(
     assert diagnostico in captura["detalle"]
 
 
-def test_t20_ca11_sin_clave_de_escritura_no_llama_herramientas_de_escritura(proyecto, config, ejecutar):
+def test_sin_clave_de_escritura_no_llama_herramientas_de_escritura(proyecto, config, ejecutar):
     journal(proyecto)
     del config["write_key_file"]
     with servidor(config) as fake:
@@ -272,7 +272,7 @@ def test_t20_ca11_sin_clave_de_escritura_no_llama_herramientas_de_escritura(proy
     assert all(request.headers["Authorization"] == READ for request in peticiones(fake))
 
 
-def test_t20_dry_run_anticipa_la_captura_sin_escribir(proyecto, config, ejecutar):
+def test_dry_run_anticipa_la_captura_sin_escribir(proyecto, config, ejecutar):
     journal(proyecto)
     with servidor(config) as fake:
         taxonomia(proyecto, config)
@@ -282,7 +282,7 @@ def test_t20_dry_run_anticipa_la_captura_sin_escribir(proyecto, config, ejecutar
     assert not list(proyecto.rglob("outbox/*.json"))
 
 
-def test_t20_ca14_cierre_veredicto_y_retro_son_idempotentes_y_reabrir_cambia_identidad(
+def test_cierre_veredicto_y_retro_son_idempotentes_y_reabrir_cambia_identidad(
     proyecto, config, ejecutar,
 ):
     config["journal"] = False
@@ -341,7 +341,7 @@ def drenar(adapter, cfg, reloj):
                                           dict(cfg, huella_credencial=huella), reloj, 10, 5)
 
 
-def test_t20_ca13_timeout_respeta_60_s_y_reenvia_los_mismos_bytes_aunque_cambie_la_redaccion(
+def test_timeout_respeta_60_s_y_reenvia_los_mismos_bytes_aunque_cambie_la_redaccion(
     adapter, config, reloj_simulado, monkeypatch,
 ):
     local = episodio(resumen="password=valor-ficticio-t20")
@@ -377,7 +377,7 @@ def test_t20_ca13_timeout_respeta_60_s_y_reenvia_los_mismos_bytes_aunque_cambie_
     ("Operation not permitted", "configuracion"),
     ("Memory service temporarily unavailable", "transitorio"),
 ])
-def test_t20_ca13_iserror_en_event_status_no_es_ausencia(adapter, config, mensaje, esperado):
+def test_iserror_en_event_status_no_es_ausencia(adapter, config, mensaje, esperado):
     with servidor(config, script={"event_status": [{"error": f"Error executing tool event_status: {mensaje}"}]}) as fake:
         cuerpo, _ = encolar(adapter, config)
         resultado = adapter.estado_remoto(cuerpo, config)
@@ -403,7 +403,7 @@ def estado_evento(event, *, estado="accepted", jobs=(), complete=False, error_co
     ("duplicate", (), "terminal"),
     ("no-documentado", (), "permanente"),
 ])
-def test_t20_a8_event_status_decide_por_receipt_y_jobs(adapter, config, estado, jobs, esperado):
+def test_event_status_decide_por_receipt_y_jobs(adapter, config, estado, jobs, esperado):
     with servidor(config) as fake:
         cuerpo, event = encolar(adapter, config)
         remoto = estado_evento(event, estado=estado, jobs=[{"state": job} for job in jobs],
@@ -422,7 +422,7 @@ def test_t20_a8_event_status_decide_por_receipt_y_jobs(adapter, config, estado, 
     ("accepted", [{"state": "pending"}, {"state": "failed", "error_code": "embedding_failed"}], "embedding_failed"),
     ("superseded", [], "superseded"),
 ])
-def test_t20_ca26_terminal_con_error_code_sale_de_la_cola(
+def test_terminal_con_error_code_sale_de_la_cola(
     adapter, config, reloj_simulado, estado, jobs, codigo,
 ):
     with servidor(config) as fake:
@@ -438,7 +438,7 @@ def test_t20_ca26_terminal_con_error_code_sale_de_la_cola(
     assert not list(cola.glob("outbox/*.json")) and not list(cola.glob("dead-letter/*.json"))
 
 
-def test_t20_m7_remember_con_captura_apagada_retiene_en_configuracion(adapter, config, reloj_simulado):
+def test_remember_con_captura_apagada_retiene_en_configuracion(adapter, config, reloj_simulado):
     error = {"error": "Error executing tool remember: Capture is disabled for this project"}
     with servidor(config, script={"remember": [error]}) as fake:
         encolar(adapter, config)
@@ -450,7 +450,7 @@ def test_t20_m7_remember_con_captura_apagada_retiene_en_configuracion(adapter, c
     assert not list(cola.glob("dead-letter/*")) and not list(cola.glob("done/*"))
 
 
-def test_t20_ca12_politica_apagada_permite_conciliar_un_evento_ya_encolado(
+def test_politica_apagada_permite_conciliar_un_evento_ya_encolado(
     adapter, proyecto, config, ejecutar,
 ):
     journal(proyecto)
@@ -479,7 +479,7 @@ def pendiente_episodico(adapter, config, reloj):
     dejar_pendiente(adapter._motor_entrega(), cola_episodica(adapter, config), cuerpo, reloj)
 
 
-def test_t20_m8_status_muestra_cierres_sin_hito_y_pendientes_antiguos(
+def test_status_muestra_cierres_sin_hito_y_pendientes_antiguos(
     adapter, proyecto, config, ejecutar, reloj_simulado,
 ):
     ledger(proyecto)
@@ -494,7 +494,7 @@ def test_t20_m8_status_muestra_cierres_sin_hito_y_pendientes_antiguos(
     assert not eventos(fake)
 
 
-def test_t20_m5_doctor_lee_la_cola_episodica_sin_colision_con_knowledge_sync(
+def test_doctor_lee_la_cola_episodica_sin_colision_con_knowledge_sync(
     adapter, proyecto, config, reloj_simulado,
 ):
     config["project_id"] = DESTINO
@@ -513,7 +513,7 @@ def test_t20_m5_doctor_lee_la_cola_episodica_sin_colision_con_knowledge_sync(
     assert cola_episodica(adapter, config) != documental
 
 
-def test_t20_n3_el_productor_encola_un_lote_con_una_conexion_y_una_transaccion(adapter, config, monkeypatch):
+def test_el_productor_encola_un_lote_con_una_conexion_y_una_transaccion(adapter, config, monkeypatch):
     sqlite = adapter._motor_entrega().sqlite3
     conectar = sqlite.connect
     consultas = []
@@ -553,7 +553,7 @@ def capturar(episodios, cfg):
     return directorio
 
 
-def test_t20_r_adapt_entrega_episodios_neutros_a_un_adaptador_no_mcp(tmp_path, proyecto, ejecutar):
+def test_entrega_episodios_neutros_a_un_adaptador_no_mcp(tmp_path, proyecto, ejecutar):
     journal(proyecto)
     ledger(proyecto)
     taxonomia(proyecto, {"journal": True, "hitos": True}, tipo="memoria-local")
@@ -569,7 +569,7 @@ def test_t20_r_adapt_entrega_episodios_neutros_a_un_adaptador_no_mcp(tmp_path, p
                          json.dumps(episodes), re.IGNORECASE)
 
 
-def test_t20_r_adapt_un_adaptador_sin_capturar_informa_sin_fallar(tmp_path, proyecto, ejecutar):
+def test_un_adaptador_sin_capturar_informa_sin_fallar(tmp_path, proyecto, ejecutar):
     taxonomia(proyecto, {}, tipo="memoria-local")
     adaptadores = adaptador_local(tmp_path, False)
     code, salida = ejecutar("--backends-dir", str(adaptadores))

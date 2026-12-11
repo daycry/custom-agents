@@ -103,7 +103,7 @@ def test_valida_por_stdin_sin_tocar_taxonomia(adaptadores, tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize("root", [".", "hijo/.."])
-def test_fix2_entrega_al_adaptador_la_raiz_absoluta_y_resuelta(
+def test_entrega_al_adaptador_la_raiz_absoluta_y_resuelta(
         adaptadores, tmp_path, monkeypatch, capsys, sin_red, root):
     (adaptadores / "verifica_raiz.py").write_text(CONTRATO_MINIMO + """
 def validar_config(cfg, raiz):
@@ -149,7 +149,7 @@ def test_setup_guia_la_validacion_local_y_remite_a_doctor():
     "skills/knowledge-services/backends/README.md",
     "docs/agents/CONTRACTS.md",
 ])
-def test_fix1_documenta_el_contrato_opcional_de_configuracion(ruta):
+def test_documenta_el_contrato_opcional_de_configuracion(ruta):
     doc = (ROOT / ruta).read_text(encoding="utf-8")
     elementos = ("campos_config", "validar_config", "nombre", "tipo", "ayuda", "secreto",
                  "requerido", "predeterminado", "cfg", "raiz", "[]", "errores")
@@ -161,7 +161,7 @@ def test_fix1_documenta_el_contrato_opcional_de_configuracion(ruta):
     "skills/knowledge-services/backends/README.md",
     "docs/agents/CONTRACTS.md",
 ])
-def test_fix2_el_contrato_garantiza_la_raiz_absoluta_y_resuelta(ruta):
+def test_el_contrato_garantiza_la_raiz_absoluta_y_resuelta(ruta):
     doc = (ROOT / ruta).read_text(encoding="utf-8")
     contrato = doc.partition("`validar_config(cfg, raiz)`")[2].split("\n\n", 1)[0]
 
@@ -170,7 +170,7 @@ def test_fix2_el_contrato_garantiza_la_raiz_absoluta_y_resuelta(ruta):
     )
 
 
-def test_fix1_setup_conserva_la_consulta_opt_in_solo_loopback():
+def test_setup_conserva_la_consulta_opt_in_solo_loopback():
     setup = (ROOT / "commands" / "setup.md").read_text(encoding="utf-8")
     paso = setup.split("\n5-sexies.", 1)[1].split("\n6.", 1)[0]
     aviso = paso.split("estado_grupo", 1)[1].split("\n   - ", 1)[0]

@@ -93,7 +93,7 @@ def test_campos_de_configuracion_del_adaptador(monkeypatch, capsys, sin_red):
     pytest.param({"base_url": "http://8.8.8.8", "allow_remote": True},
                  ("base_url",), id="host-remoto-http"),
 ])
-def test_ca02_rechaza_proyecto_o_url(config, monkeypatch, capsys, sin_red, cambio, campos):
+def test_rechaza_proyecto_o_url(config, monkeypatch, capsys, sin_red, cambio, campos):
     raiz, cfg = config
     codigo, diagnostico = _validar(raiz, {**cfg, **cambio}, monkeypatch, capsys, sin_red)
     assert codigo == 1, diagnostico
@@ -179,7 +179,7 @@ def test_acl_windows_con_lectura_para_otros(config, monkeypatch, capsys, sin_red
 @pytest.mark.skipif(os.name != "nt" or sys.version_info < (3, 13),
                     reason="Windows aplica una ACL privada a mkdir(0o700) desde Python 3.13")
 @pytest.mark.parametrize("creacion", ["mkdir", "mkdtemp"])
-def test_fix2_acl_windows_acepta_clave_heredada_de_directorio_privado(
+def test_acl_windows_acepta_clave_heredada_de_directorio_privado(
         tmp_path, monkeypatch, capsys, sin_red, creacion):
     raiz = tmp_path / "proyecto"
     raiz.mkdir()
@@ -271,7 +271,7 @@ _SID_INVITADOS = "S-1-5-32-546"
     pytest.param(_SID_OTRO_USUARIO, 0x40000000, False, id="fix2-otro-sid-generic-write"),
     pytest.param(_SID_OTRO_USUARIO, 0x00010000, False, id="fix2-otro-sid-delete"),
 ])
-def test_fix1_acl_windows_aplica_lista_blanca(monkeypatch, tmp_path, sid, mascara, privada):
+def test_acl_windows_aplica_lista_blanca(monkeypatch, tmp_path, sid, mascara, privada):
     adaptador = binit.cargar_adaptador("kairos")
     leer_ace = _simular_ace_windows(monkeypatch, _SID_PROPIETARIO, sid, mascara)
 
@@ -282,7 +282,7 @@ def test_fix1_acl_windows_aplica_lista_blanca(monkeypatch, tmp_path, sid, mascar
 
 
 @pytest.mark.skipif(os.name != "nt" or shutil.which("icacls") is None, reason="requiere icacls en Windows")
-def test_fix1_acl_windows_real_rechaza_lectura_para_invitados(config, monkeypatch, capsys, sin_red):
+def test_acl_windows_real_rechaza_lectura_para_invitados(config, monkeypatch, capsys, sin_red):
     raiz, cfg = config
     campo = "read_key_file"
     codigo, diagnostico = _validar(raiz, cfg, monkeypatch, capsys, sin_red)
@@ -295,7 +295,7 @@ def test_fix1_acl_windows_real_rechaza_lectura_para_invitados(config, monkeypatc
     assert campo in diagnostico, diagnostico
 
 
-def test_fix1_rechaza_fichero_de_clave_con_mas_de_un_enlace(config, tmp_path, monkeypatch, capsys, sin_red):
+def test_rechaza_fichero_de_clave_con_mas_de_un_enlace(config, tmp_path, monkeypatch, capsys, sin_red):
     raiz, cfg = config
     campo = "read_key_file"
     clave = Path(cfg[campo])
