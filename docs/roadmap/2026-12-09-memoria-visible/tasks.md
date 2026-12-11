@@ -263,7 +263,7 @@ RED: `tests/test_panel_inicio_ui.py::test_servido_muestra_eventos_con_resultado_
 **Subtareas**
 - [x] Nuevos valores de color en ambos temas
 - [x] Inventario de las 63 reglas y lista de selectores
-- [ ] Snapshots de otras vistas actualizados en la misma tarea
+- [x] Snapshots de otras vistas actualizados en la misma tarea — no hizo falta: `tests/test_console_snapshots.py` sigue en verde sin cambios (revisión de la Fase 2, intento 1)
 
 **Notas**: Origen: `consola-ux` C06 (U6 accesibilidad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Cambia variables globales que heredan todas las vistas, Memoria incluida: por eso va antes de T-08. Patron de test estático sobre fuentes: `tests/test_console_errors_and_live_region.py`. Umbral confirmado (P-02): WCAG 2.2 AA 1.4.3.
 
