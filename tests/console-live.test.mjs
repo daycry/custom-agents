@@ -198,6 +198,109 @@ function activityText(node){
  return activityNodes(node).map(child=>child.textContent).filter(Boolean).join(' ')
 }
 
+function memoryFixture(t){
+ const {doc,element,now}=activityFixture(t)
+ const root=element('memory-content')
+ const state={epoch:1,view:'memory'}
+ const observed_at=new Date(now-30000).toISOString()
+ const entry={id:'ADR-081',titular:'Caché revisada',origen:'legacy',ruta:'docs/knowledge/adr/ADR-081.md'}
+ const snapshot={status:'ok',observed_at,complete:true,issues:[],
+  freshness:{state:'current',age_seconds:30},entradas:[entry]}
+ const context=createContext({state,safe:fn=>fn,api:(...args)=>fixture.api(...args)})
+ const fixture={doc,root,state,entry,snapshot,context,api:async()=>snapshot,text:()=>activityText(root)}
+ return fixture
+}
+
+test('Memoria muestra la hora de lectura local y su edad en segundos',async t=>{
+ const {context,snapshot,text}=memoryFixture(t)
+ const time=new Date(snapshot.observed_at)
+ const localTime=[time.getHours(),time.getMinutes()].map(value=>String(value).padStart(2,'0')).join(':')
+ await context.memory()
+ assert.match(text(),/lectura obtenida/i)
+ assert.ok(text().includes(localTime),`Falta la hora local ${localTime}`)
+ assert.match(text(),/hace 30 (?:s\b|segundos)/i)
+ assert.doesNotMatch(text(),/último cambio|cartera leída/i)
+})
+
+for(const [status,label] of [['calculating',/leyendo|calculando/i],['unavailable',/no disponible/i],['partial',/result_budget/]]){
+ test(`Memoria distingue el estado ${status}`,async t=>{
+  const {context,snapshot,text}=memoryFixture(t)
+  Object.assign(snapshot,{status,complete:false,entradas:[],issues:status==='partial'?['result_budget']:[]})
+  await context.memory()
+  assert.match(text(),label)
+  assert.doesNotMatch(text(),/no hay conocimiento|lo que vale la pena recordar/i)
+  if(status==='partial')assert.match(text(),/parcial/i)
+ })
+}
+
+test('Memoria conserva la hora original tras un refresco fallido',async t=>{
+ const {context,snapshot,text}=memoryFixture(t)
+ await context.memory()
+ const originalTime=text().match(/lectura obtenida[^\d]*(\d{1,2}:\d{2})/i)?.[1]
+ snapshot.status='partial'
+ snapshot.freshness={state:'refresh_failed',age_seconds:90}
+ await context.memory()
+ assert.match(text(),/no se acredita su vigencia/i)
+ assert.ok(originalTime && text().includes(originalTime))
+ assert.match(text(),/Caché revisada/)
+})
+
+test('Memoria no aplica una lectura cuando la persona cambia de vista',async t=>{
+ const fixture=memoryFixture(t)
+ let resolve
+ const promise=new Promise(done=>{resolve=done})
+ fixture.api=()=>promise
+ const pending=fixture.context.memory()
+ fixture.state.view='activity'
+ resolve(fixture.snapshot)
+ await pending
+ assert.deepEqual(fixture.root.children,[])
+})
+
+test('El detalle de Memoria presenta primero la sucesión del servidor y enlaza la vigente',async t=>{
+ const fixture=memoryFixture(t)
+ const {context,entry,root,text}=fixture
+ const calls=[]
+ const successor={id:'fixture.DECISION.b',titular:'Caché vigente',vigente:true}
+ entry.sustituida_por=['ADR-099']
+ const selected={...entry,texto:'Texto de caché',version:2,curador:'knowledge-curator',fecha_aprobacion:'2026-10-13'}
+ fixture.api=async(key,options)=>{
+  if(key==='memory')return fixture.snapshot
+  calls.push(options.body.id)
+  if(options.body.id===successor.id)return {status:'ok',selected:{...successor,texto:'Texto vigente'}}
+  return {status:'ok',selected,related:{sucesion:[{relation:'sustituida por',id:successor.id,entry:successor}]},
+   citations:{status:'ok',sessions:[{session_id:'cita-exacta',resumen:'Sesión con cita exacta'}]}}
+ }
+ await context.memory()
+ await activityNodes(root).find(node=>node.tagName==='BUTTON'&&activityText(node)==='Leer la entrada').click()
+ const content=text()
+ assert.match(content,/Sustituida por fixture\.DECISION\.b \(vigente\)/i)
+ assert.ok(content.indexOf('Sustituida por')<content.indexOf('Texto de caché'))
+ assert.doesNotMatch(content,/ADR-099/)
+ for(const label of [/versión\s*2/i,/knowledge-curator/,/2026-10-13/,/Sesión con cita exacta/])assert.match(content,label)
+ assert.ok(calls.length>0&&calls.length<=2)
+ const link=activityNodes(root).find(node=>['A','BUTTON'].includes(node.tagName)&&activityText(node).includes(successor.id))
+ assert.ok(link,'Falta el enlace al sucesor que devolvió el servidor')
+ await link.click()
+ assert.equal(calls.at(-1),successor.id)
+ assert.match(text(),/Texto vigente/)
+})
+
+for(const [status,message] of [['ok',/sin sesiones que la citen/i],['incomplete',/puede haber más sesiones/i]]){
+ test(`El detalle de Memoria distingue las citas con estado ${status}`,async t=>{
+  const fixture=memoryFixture(t)
+  fixture.api=async key=>key==='memory'?fixture.snapshot:{status:'ok',selected:{...fixture.entry,texto:'Caché',
+   curador:null,fecha_aprobacion:null},citations:{status,sessions:[]},
+   related:{sucesion:[{relation:'sustituida por',id:'ADR-099',entry:null}]}}
+  await fixture.context.memory()
+  await activityNodes(fixture.root).find(node=>node.tagName==='BUTTON'&&activityText(node)==='Leer la entrada').click()
+  assert.match(fixture.text(),message)
+  assert.match(fixture.text(),/sin datos/i)
+  assert.match(fixture.text(),/Sustituida por ADR-099 \(no encontrada\)/i)
+  if(status==='incomplete')assert.doesNotMatch(fixture.text(),/sin sesiones que la citen/i)
+ })
+}
+
 async function activityOutcomes(t){
  const {root,now}=activityFixture(t)
  const observed_at=now/1000

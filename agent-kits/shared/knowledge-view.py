@@ -221,6 +221,10 @@ def snapshot(root, *, include_digests=False, deadline=None):
     return result(files, issues)
 
 
+def journal_citations(root, identifier, *, max_files, max_bytes):
+    """Return sessions citing an exact identifier within the read budget."""
+
+
 def query(root, operation='search', text='', id='', area='', tipo='', limit=10):
     """Project safe read-only results. Invalid selectors never touch the corpus."""
     data = {'version': 1, 'source': 'canonical_knowledge',

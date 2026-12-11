@@ -1,10 +1,13 @@
 """Project inventory isolation and fairness share the real background reader budget."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import threading
 import time
 from types import SimpleNamespace
+
+import pytest
 
 ROOT=Path(__file__).resolve().parents[1]
 SCRIPTS=ROOT/'skills/plugin-panel/scripts'
@@ -12,6 +15,114 @@ SCRIPTS=ROOT/'skills/plugin-panel/scripts'
 def load(name):
     spec=importlib.util.spec_from_file_location('service_test_'+name.replace('.','_'),SCRIPTS/name)
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
+
+
+def memory_file(root, relative, text):
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding='utf-8', newline='')
+    os.utime(path, (946684800, 946684800))
+    return path
+
+
+@pytest.fixture
+def memory_service(tmp_path):
+    module = load('console_service.py')
+    registry = load('console_workspaces.py')
+    workspace = registry.Workspace('fixture', 'Memoria de prueba', tmp_path, ('codex',))
+    service = module.Service({'fixture': workspace}, sessions=SimpleNamespace(close=lambda: None))
+    yield service, module
+    service.close()
+
+
+def finish_memory_read(service):
+    with service.reads.lock:
+        threads = tuple(service.reads.threads)
+    for thread in threads:
+        thread.join(timeout=5)
+        assert not thread.is_alive(), 'the synthetic snapshot must finish'
+    return service.memory('fixture')
+
+
+@pytest.fixture
+def memory_sources(tmp_path):
+    paths = {
+        'approved': 'docs/knowledge/approved/adr/fixture.DECISION.cache.md',
+        'legacy': 'docs/knowledge/adr/ADR-081.md',
+        'candidate': 'docs/knowledge/candidates/pending/candidata.md',
+        'journal': 'docs/knowledge/journal/2026-12-10-fixture.md',
+    }
+    memory_file(tmp_path, paths['approved'], '---\nid: fixture.DECISION.cache\nestado: aprobado\n'
+                'version: 2\ncategory: DECISION\nevidencia: human_confirmed_rule\n---\n# Caché aprobada\n')
+    memory_file(tmp_path, paths['legacy'], '---\nid: ADR-081\nestado: aceptada\n---\n# Caché heredada\n')
+    memory_file(tmp_path, paths['candidate'], '---\ncategory: DECISION\n---\n# Caché propuesta\n')
+    memory_file(tmp_path, paths['journal'], '---\nfecha: "2026-12-10"\nsession_id: "fixture"\n'
+                'resumen: "Sesión de caché"\nfuente: "fixture"\n---\n\n## Resumen\n\nCaché.\n')
+    return paths
+
+
+def test_memory_snapshot_reports_relative_provenance(memory_service, memory_sources, tmp_path, monkeypatch):
+    service, module = memory_service
+    observed = '2026-12-11T10:00:00Z'
+    monkeypatch.setattr(module.DATA, '_ahora', lambda: observed)
+    service.memory('fixture')
+    result = finish_memory_read(service)
+    assert result['observed_at'] == observed
+    assert result['status'] == 'ok' and result['issues'] == []
+    assert result['freshness']['state'] == 'current'
+    candidates = result['bandeja']['estados']['pending']['items']
+    sessions = result['journal']['sesiones']
+    rows = result['entradas'] + candidates + sessions
+    assert {row.get('origen'): row.get('ruta') for row in rows} == memory_sources
+    raw = json.dumps(result, ensure_ascii=False)
+    assert str(tmp_path).replace('\\', '\\\\') not in raw and tmp_path.as_posix() not in raw
+    assert '2000-01-01' not in raw
+
+
+def test_memory_query_reports_freshness_and_result_budget(memory_service, memory_sources):
+    service, _ = memory_service
+    result = service.memory_query('fixture', {'operation': 'search', 'text': 'Caché', 'limit': 1})
+    assert result['observed_at'].endswith('Z')
+    assert result['status'] == 'partial' and result['complete'] is False
+    assert 'result_budget' in result['issues']
+    assert result.get('freshness', {}).get('state') == 'current'
+    (row,) = result['entries']
+    assert row['ruta'] == memory_sources[row['origen']]
+
+
+def test_memory_snapshot_retains_original_read_after_failed_refresh(memory_service, memory_sources, monkeypatch):
+    service, module = memory_service
+    now = [100.0]
+    service.reads.clock = lambda: now[0]
+    service.memory('fixture')
+    initial = finish_memory_read(service)
+    assert initial['entradas'] and initial['freshness']['state'] == 'current'
+
+    def failed(_root):
+        raise OSError('synthetic read failure')
+
+    monkeypatch.setattr(module.DATA, 'memoria', failed)
+    now[0] += 60
+    service.memory('fixture')
+    result = finish_memory_read(service)
+    assert result['status'] == 'partial' and result['complete'] is False
+    assert result['entradas'] == initial['entradas'] and result['observed_at'] == initial['observed_at']
+    assert result['freshness'] == {'state': 'refresh_failed', 'age_seconds': 60.0}
+    assert any('refresh_failed' in str(issue) for issue in result['issues'])
+
+
+def test_memory_detail_response_contains_clipped_text_and_citations_within_64_kib(memory_service, tmp_path):
+    service, module = memory_service
+    identifier = 'ADR-081'
+    body = '🧪á' * (32 * 1024)
+    memory_file(tmp_path, 'docs/knowledge/adr/ADR-081.md',
+                f'---\nid: {identifier}\nestado: aceptada\n---\n# Caché\n\n{body}\n')
+    result = service.memory_query('fixture', {'operation': 'show', 'id': identifier})
+    assert 0 < len(module.C.encoded(result)) <= 64 * 1024
+    assert result['selected']['id'] == identifier and '🧪á' in result['selected']['texto']
+    assert len(result['selected']['texto']) < len(body)
+    assert result['status'] == 'partial' and any(issue.endswith('_budget') for issue in result['issues'])
+    assert result.get('citations') == {'status': 'ok', 'sessions': []}
 
 
 def test_native_inventory_is_scoped_cached_for_all_three_runtimes(tmp_path,monkeypatch):

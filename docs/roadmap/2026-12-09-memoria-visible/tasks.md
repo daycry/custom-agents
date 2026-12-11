@@ -340,21 +340,21 @@ La regresión de consola y panel abarcó 51 archivos en pytest (2.043 aprobadas 
 
 ## Fase 3 — Memoria en la consola (E1, E2)
 
-**Estado**: borrador · **Estimado**: 9,2h IA · **Real**: — · **Coste est.**: 1.732 € · **Tokens est.**: 6,59M
+**Estado**: en-progreso · **Estimado**: 9,2h IA · **Real**: — · **Coste est.**: 1.732 € · **Tokens est.**: 6,59M
 
 > Sobre la base común de la Fase 2. No edita `knowledge-find.py` (eso es de la Fase 8).
 
 ### T-08 — E1: frescura y procedencia en la vista Memoria
 
 - **Descripción**: `memory()` y `memory_query()` devuelven `observed_at`, `freshness`, `status`, `issues` y procedencia por fila (aprobada/heredada/propuesta/journal). `console-context.js` pinta la hora de lectura en hora local con su edad, los cinco estados (ok, parcial con código, calculando, refresco fallido, no disponible) y etiqueta y ruta relativa por fila. Crea el workspace de fixture que reutilizan los E2E de consola-ux.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 12,0h · real —
 - **Tiempo IA (ejec.)**: est. 3,0h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
 - **Previsión IA**: 1,98M in / 172k out tok · 17 €
 - **Dependencias**: T-05, T-06, T-07
 - **Tipo**: frontend
-- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `skills/plugin-panel/assets/console-context.js`, `tests/test_console_service.py`, `tests/console-live.test.mjs`, `docs/roadmap/2026-12-09-memoria-visible/testing/`
+- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `skills/plugin-panel/assets/console-context.js`, `tests/test_console_service.py`, `tests/console-live.test.mjs`, `docs/roadmap/2026-12-09-memoria-visible/testing/`, `docs/roadmap/2026-12-09-memoria-visible/testing/E2E-01.spec.mjs`, `docs/roadmap/2026-12-09-memoria-visible/testing/memory-fixture.py`, `docs/roadmap/2026-12-09-memoria-visible/testing/memory-fixture.mjs`
 - **Cubre (tests)**: E2E-01
 - **Verificación**:
   - `python -m pytest -q tests/test_console_service.py` → verde: `observed_at`, `freshness`, `status`, `issues` y procedencia sin rutas absolutas (CA-01..CA-04)
@@ -372,12 +372,17 @@ La regresión de consola y panel abarcó 51 archivos en pytest (2.043 aprobadas 
 - [ ] Estados y etiquetas en el cliente
 - [ ] Fixture con Unicode y cambio de vista durante la lectura
 
-**Notas**: Origen: `memoria-visible` C01 (E1 frescura y procedencia); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `agent-kits/shared/knowledge-view.py:226-227,291` y `skills/plugin-panel/assets/page-memoria.js:466,545` (texto del aviso). Iteración de UI incluida (+0,5 h, `session-visibility`).
+**Notas**: Origen: `memoria-visible` C01 (E1 frescura y procedencia); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `agent-kits/shared/knowledge-view.py:226-227,291` y `skills/plugin-panel/assets/page-memoria.js:466,545` (texto del aviso). Iteración de UI incluida (+0,5 h, `session-visibility`). El fixture de Memoria también se usa en E2E-02.
+
+
+RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-01.spec.mjs` falló con 3 aserciones pytest, 4 Node y 4 Playwright: faltan procedencia con ruta, frescura en consulta, hora local y avisos específicos. Calculando y cambio de vista pasan. · 2026-12-11.
+
+**Evidencia**: `usage-meter` (Codex) persistió las cuatro ventanas solapadas de RED de T-08 a T-11. El medidor registró 12 min de reloj y 0,14 h IA para la pasada conjunta, sin repartir ese tiempo entre tareas.
 
 ### T-09 — E2: proyección de curador/fecha y operación de detalle con sucesión
 
 - **Descripción**: `compact()` proyecta `curador`, `fecha_aprobacion` y `proposed_by` (o `null`). La operación de detalle por ID (decide el implementador: `detail` nueva o `show` ampliado) une texto, versión, sucesión y vigente usando `knowledge-find.py` `relaciones`. Primero verifica si esos campos salen de los registros de `approved/` que `knowledge-view.py` ya carga.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 9,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,8h · real —
 - **Supervisión**: est. 0,7h (≈25 % IA) · real —
@@ -402,10 +407,13 @@ La regresión de consola y panel abarcó 51 archivos en pytest (2.043 aprobadas 
 
 **Notas**: Origen: `memoria-visible` C02 (E2 del índice al detalle); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `agent-kits/shared/knowledge-view.py:285-325` (compact y relaciones) y su tope `MAX_OUTPUT_BYTES` en la línea 22. Si los registros de `approved/` no traen curador/fecha, esa proyección pasa a T-34 (Fase 8) y esta tarea se reduce a la sucesión.
 
+
+RED: `agent-kits/shared/test_knowledge_view.py` falló con 4 aserciones pytest: faltan curador, fecha y autor de la propuesta, los nulos de legacy y la llamada a relaciones al abrir show con sucesor presente o ausente. · 2026-12-11.
+
 ### T-10 — E2: sesiones del journal que citan el ID exacto (lectura acotada)
 
 - **Descripción**: Búsqueda de las entradas del journal que citan el ID exacto, acotada en ficheros y bytes y con estado `incomplete` si no lee todo. No modifica `journal.py` (lleva un bloque replicado de `redact.py`, ADR-016): se lee desde `knowledge-view.py` o un lector nuevo.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6,3h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -429,17 +437,20 @@ La regresión de consola y panel abarcó 51 archivos en pytest (2.043 aprobadas 
 
 **Notas**: Origen: `memoria-visible` C02 (E2 del índice al detalle); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. `journal.py` es hotspot (2.850 líneas) y kairos-memory F1 toca su bloque replicado: no se edita aquí.
 
+
+RED: `agent-kits/shared/test_knowledge_view.py + tests/test_copias_declaradas.py` falló con 4 aserciones pytest: faltan citas exactas, estado de lectura vacía y lectura con los topes de ficheros y bytes instrumentados. Las 26 pruebas de copias pasan. · 2026-12-11.
+
 ### T-11 — E2: vista de detalle en la consola y E2E de CA-05..CA-08
 
 - **Descripción**: Ruta de detalle en `console_service.py` y vista en `console-context.js`: texto, versión, curador y fecha, sucesión primero, vigente enlazado y sesiones citantes, en <= 2 peticiones y <= 64 KiB (con aviso si se recorta).
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 5,5h · real —
 - **Tiempo IA (ejec.)**: est. 1,6h · real —
 - **Supervisión**: est. 0,4h (≈25 % IA) · real —
 - **Previsión IA**: 1,05M in / 91k out tok · 9 €
 - **Dependencias**: T-10
 - **Tipo**: frontend
-- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `skills/plugin-panel/assets/console-context.js`, `tests/test_console_service.py`, `tests/console-live.test.mjs`
+- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `skills/plugin-panel/assets/console-context.js`, `tests/test_console_service.py`, `tests/console-live.test.mjs`, `docs/roadmap/2026-12-09-memoria-visible/testing/E2E-02.spec.mjs`
 - **Cubre (tests)**: E2E-02
 - **Verificación**:
   - `python -m pytest -q tests/test_console_service.py` → verde: detalle <= 64 KiB y <= 2 peticiones (CA-08)
@@ -457,6 +468,9 @@ La regresión de consola y panel abarcó 51 archivos en pytest (2.043 aprobadas 
 **Notas**: Origen: `memoria-visible` C02 (E2 del índice al detalle); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `Leer la entrada` en `skills/plugin-panel/assets/console-context.js:269-279`.
 
 ---
+
+
+RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-02.spec.mjs` falló con 1 aserción pytest, 3 Node y 3 Playwright: faltan citas en el detalle, enlace a la vigente, curación sin datos y aviso de recorte. El HTTP del detalle extenso ya respeta las 2 peticiones y 64 KiB. · 2026-12-11.
 
 ## Fase 4 — Actividad, errores y espera progresiva
 
