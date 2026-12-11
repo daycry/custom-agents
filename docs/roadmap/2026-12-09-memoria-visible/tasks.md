@@ -108,9 +108,9 @@ RED: `tests/test_console_measure.py` falló con 7 fallos por aserción, exit 1 e
 ### T-02 — Pasada de línea base de la consola (antes de cualquier cambio de UX)
 
 - **Descripción**: Ejecuta `console_measure.py` sobre el árbol sin cambios de UX y guarda la cifra como línea base para que las pasadas posteriores (T-17, T-27) no mezclen efectos.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,2h · real —
-- **Tiempo IA (ejec.)**: est. 0,7h · real —
+- **Tiempo IA (ejec.)**: est. 0,7h · real 0,11h (ventana medida con `usage-meter`)
 - **Supervisión**: est. 0,17h (≈25 % IA) · real —
 - **Previsión IA**: 0,46M in / 40k out tok · 4 €
 - **Dependencias**: T-01
@@ -121,26 +121,34 @@ RED: `tests/test_console_measure.py` falló con 7 fallos por aserción, exit 1 e
   - `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json` → exit 0 y JSON guardado en `testing/linea-base-consola.json` con commit y fecha
 
 **Criterios de aceptación**
-- [ ] Existe la línea base con commit y fecha, sin rutas absolutas
-- [ ] La dispersión entre pasadas intercaladas esta declarada
+- [x] Existe la línea base con commit y fecha, sin rutas absolutas
+- [x] La dispersión entre pasadas intercaladas esta declarada
 
 **Subtareas**
-- [ ] Pasadas intercaladas (>= 10 runs)
-- [ ] Registrar commit base
+- [x] Pasadas intercaladas (>= 10 runs)
+- [x] Registrar commit base
 
 **Notas**: Origen: `memoria-visible` C03 (E3a medición de la consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Condición de consola-ux P-07: la medición va antes de cualquier cambio de UX.
+
+**Evidencia** (2026-12-11)
+
+- `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json` → exit 0. [Línea base](testing/linea-base-consola.json) sobre `70e4798e78083af652c0c004e3674c44304ce80a`, sin rutas absolutas. Diez rondas por vista, con orden de los modos de Memoria alternado y sondeo de 2 s.
+- Dispersión (p95 menos mediana, en ms) de 2059,543 en Inicio, 3788,460 en Plan, 903,039 en Actividad, 977,069 en Memoria con caché y 2430,245 sin caché. Con diez muestras y rango más próximo, el p95 coincide con el máximo.
+- `usage-meter` · `2026-12-09-memoria-visible/T-02` en Codex → medición persistida, 8 min de reloj.
+
+TDD n/a: pasada de medición con una herramienta existente.
 
 ### T-03 — U1a: resultado explícito en la línea de Actividad y leyenda
 
 - **Descripción**: `timeline()` pinta etiqueta y símbolo por resultado («Iniciada», «Completada», «Falló», «Operación observada · resultado sin comunicar»). Lo desconocido nunca recibe la marca de completada. El nombre accesible incluye el texto y una Leyenda nativa con `aria-expanded` se abre con teclado.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 4,1h · real —
-- **Tiempo IA (ejec.)**: est. 1,2h · real —
+- **Tiempo IA (ejec.)**: est. 1,2h · real pendiente (ventana de `usage-meter` abierta hasta GREEN)
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
 - **Previsión IA**: 0,79M in / 69k out tok · 7 €
 - **Dependencias**: T-02
 - **Tipo**: frontend
-- **Archivos**: `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/control-center.css`, `tests/console-live.test.mjs`
+- **Archivos**: `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/control-center.css`, `tests/console-live.test.mjs`, `docs/roadmap/2026-12-09-memoria-visible/testing/E2E-03.spec.mjs` (nuevo, escenario de resultados y teclado compartido con T-04)
 - **Cubre (tests)**: E2E-03
 - **Verificación**:
   - `node --test tests/console-live.test.mjs` → verde con los casos nuevos de los cuatro resultados y de la leyenda (CA-01..CA-03)
@@ -157,17 +165,19 @@ RED: `tests/test_console_measure.py` falló con 7 fallos por aserción, exit 1 e
 
 **Notas**: Origen: `consola-ux` C01 (U1 resultado en Actividad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `timeline()` en `skills/plugin-panel/assets/console-context.js:84-93`. Iteración de UI tras la primera demo reservada (`session-visibility`).
 
+RED: `tests/console-live.test.mjs` falló con 3 aserciones fallidas y 9 tests verdes (exit 1): símbolo de completada para el resultado desconocido, falta la etiqueta «Iniciada» y falta el botón Leyenda. Playwright E2E-03: 2 aserciones fallidas por el mismo símbolo y la ausencia del botón con aria-expanded · 2026-12-11.
+
 ### T-04 — U1b: proyectar `resultado` en `recientes`
 
 - **Descripción**: La proyección `recientes` de `panel_data.py` copia `resultado` (`ok|error|null`) del almacén, de modo que los hooks que si lo comunican no queden como «sin comunicar».
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 5,5h · real —
-- **Tiempo IA (ejec.)**: est. 1,6h · real —
+- **Tiempo IA (ejec.)**: est. 1,6h · real pendiente (ventana de `usage-meter` abierta hasta GREEN)
 - **Supervisión**: est. 0,4h (≈25 % IA) · real —
 - **Previsión IA**: 1,06M in / 92k out tok · 9 €
 - **Dependencias**: T-03
 - **Tipo**: backend
-- **Archivos**: `skills/plugin-panel/scripts/panel_data.py`, `tests/test_panel_activity_server.py`, `tests/test_panel_saneado_servido_por_lista_blanca.py`
+- **Archivos**: `skills/plugin-panel/scripts/panel_data.py`, `tests/test_panel_activity_server.py`, `tests/test_panel_saneado_servido_por_lista_blanca.py`, `docs/roadmap/2026-12-09-memoria-visible/testing/E2E-03.spec.mjs` (comprobación desde el almacén hasta la vista)
 - **Cubre (tests)**: E2E-03
 - **Verificación**:
   - `python -m pytest -q tests/test_panel_activity_server.py tests/test_panel_saneado_servido_por_lista_blanca.py` → verde: `ok` y `error` llegan; `null` sigue como sin comunicar (CA-04)
@@ -181,6 +191,8 @@ RED: `tests/test_console_measure.py` falló con 7 fallos por aserción, exit 1 e
 - [ ] Ajustar la lista blanca y su test
 
 **Notas**: Origen: `consola-ux` C01 (U1 resultado en Actividad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Almacén: `agent-kits/shared/agent-activity-store.py:254,280`; proyección actual `skills/plugin-panel/scripts/panel_data.py:1086-1089`. Corrección al 100 % (cambia datos de un contrato servido).
+
+RED: `tests/test_panel_activity_server.py + tests/test_panel_saneado_servido_por_lista_blanca.py` falló con 2 aserciones fallidas y 57 tests verdes (exit 1): falta resultado para ok, error y null en recientes, también tras el saneado. Playwright E2E-03: 1 aserción fallida, la fila Read del almacén se renderiza sin «Completada» · 2026-12-11.
 
 ---
 

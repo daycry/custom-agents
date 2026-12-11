@@ -1,0 +1,65 @@
+{
+  "commit": "70e4798e78083af652c0c004e3674c44304ce80a",
+  "fecha": "2026-12-11",
+  "fuente": "medido",
+  "repeticiones": 10,
+  "intervalo_sondeo_s": 2,
+  "vistas": {
+    "inicio": {
+      "mediana_ms": 7514.257,
+      "p95_ms": 9573.8,
+      "maximo_ms": 9573.8,
+      "peticiones_por_minuto": 120,
+      "bytes_por_minuto": 68817
+    },
+    "plan": {
+      "mediana_ms": 695.281,
+      "p95_ms": 4483.741,
+      "maximo_ms": 4483.741,
+      "peticiones_por_minuto": 30,
+      "bytes_por_minuto": 14196
+    },
+    "actividad": {
+      "mediana_ms": 400.943,
+      "p95_ms": 1303.982,
+      "maximo_ms": 1303.982,
+      "peticiones_por_minuto": 60,
+      "bytes_por_minuto": 45762
+    },
+    "memoria": {
+      "con_cache": {
+        "mediana_ms": 12318.092,
+        "p95_ms": 13295.161,
+        "maximo_ms": 13295.161,
+        "peticiones_por_minuto": 30,
+        "bytes_por_minuto": 22125
+      },
+      "sin_cache": {
+        "mediana_ms": 2113.657,
+        "p95_ms": 4543.902,
+        "maximo_ms": 4543.902,
+        "peticiones_por_minuto": 30,
+        "bytes_por_minuto": 22218
+      }
+    }
+  },
+  "entorno": {
+    "sistema": "Windows 10.0.26300",
+    "python": "3.13.0",
+    "ram_libre_observada_mib": 7507,
+    "arbol_en_onedrive": true,
+    "fixture": "directorio temporal del sistema",
+    "servidor": "127.0.0.1"
+  },
+  "intercalado": "Cada ronda recorre Inicio, Plan, Actividad y los dos modos de Memoria. El orden de Memoria se invierte en rondas alternas (TTL de 10 s y TTL de 0 s).",
+  "dispersion": {
+    "metodo": "p95 menos mediana entre las diez rondas de cada vista o modo. Con rango más próximo y diez muestras, el p95 coincide con el máximo.",
+    "p95_menos_mediana_ms": {
+      "inicio": 2059.543,
+      "plan": 3788.46,
+      "actividad": 903.039,
+      "memoria_con_cache": 977.069,
+      "memoria_sin_cache": 2430.245
+    }
+  }
+}
