@@ -1387,7 +1387,7 @@ RED: `test_kairos_episodios.py -k fecha_episodica` → `9 failed, 9 passed` (exi
 
 ## Fase 9 — Integración real
 
-**Estado**: en-progreso · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
 
 ### T-24 — Guion de CA-20, arnés completo y evidencia contra el servidor real
 
@@ -1526,9 +1526,9 @@ RED: `node --test --test-name-pattern="T-31:" tests/installer.test.mjs` con Node
 
 - **Descripción**: la sesión kairos corregirá en servidor y cliente, con casos nuevos en `redaction-cases.json`, dos huecos de su oráculo que vio la revisión de T-27: `-D<nombre>=valor` sin punto en cualquier posición y el argv de `curl` en forma JSON (`["sudo","-E","curl","-u","a:S"]`). Cuando pase el commit de cierre, se vuelve a vendorizar el oráculo desde ese commit y se comprueba que la redacción local sigue siendo superconjunto.
 - **Changelog**: La redacción local sigue al día con el comprobador de privacidad de Kairos tras su fase 10.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 1,2h · real —
-- **Tiempo IA (ejec.)**: est. 0,4h · real —
+- **Tiempo IA (ejec.)**: est. 0,4h · real 0,12h (ventana GREEN de `usage-meter`)
 - **Supervisión**: est. 0,1h (≈25 % IA) · real —
 - **Previsión IA**: 300k in / 25k out tok · 3 €
 - **Dependencias**: T-27 (completada); commit de cierre de la corrección de redacción de Kairos (lo pasa la sesión kairos)
@@ -1540,19 +1540,21 @@ RED: `node --test --test-name-pattern="T-31:" tests/installer.test.mjs` con Node
   - `KAIROS_REPO_DIR=<extracción del commit nuevo> python tests/integration/privacy-oracle-drift.py` → `OK`
 
 **Criterios de aceptación**
-- [ ] El oráculo vendorizado es el del commit de cierre que pase la sesión kairos, con commit y sha256 en la ficha.
-- [ ] Los casos nuevos del contrato (`-D<nombre>=valor` sin punto y argv de `curl` en JSON) pasan en local como superconjunto, con fuzz sin detecciones del oráculo.
-- [ ] (deuda de la revisión de T-27, intento 3) Un elemento de secuencia YAML cuyo valor es solo un espacio Unicode o de control (``, ``, ``, ``, U+2028) se redacta como en 53d7bf6 (`redact.py:1533`; sonda `scratchpad/km/rev/t27-3/p4_fs`).
+- [x] El oráculo vendorizado es el del commit de cierre que pase la sesión kairos, con commit y sha256 en la ficha.
+- [x] Los casos nuevos del contrato (`-D<nombre>=valor` sin punto y argv de `curl` en JSON) pasan en local como superconjunto, con fuzz sin detecciones del oráculo.
+- [x] (deuda de la revisión de T-27, intento 3) Un elemento de secuencia YAML cuyo valor es solo un espacio Unicode o de control (``, ``, ``, ``, U+2028) se redacta como en 53d7bf6 (`redact.py:1533`; sonda `scratchpad/km/rev/t27-3/p4_fs`).
 
 **Subtareas**
-- [ ] RED con los casos nuevos y la deuda
-- [ ] Vendorizar el oráculo nuevo
-- [ ] GREEN y fuzz
+- [x] RED con los casos nuevos y la deuda
+- [x] Vendorizar el oráculo nuevo
+- [x] GREEN y fuzz
 
 **Notas**: la abrió el orquestador el 2026-12-11 al cerrar T-27. No bloquea la publicación de la iniciativa si el commit de Kairos tarda: queda declarada como mantenimiento pendiente.
 
 
 RED: `python -m pytest -q agent-kits/shared/test_redact_para.py -k t29` falló con 15 AssertionError (8 argv de curl en texto, 1 en JSON decodificado y 6 secuencias YAML), 13 aprobadas, exit 1 · 2026-12-11.
+
+**Evidencia**: GREEN · `pytest -q -n 2 -m "not serie"` con los tres ficheros declarados → 1609 passed in 207.92s · `pytest -q -m serie` con los mismos ficheros → 30 passed, 1609 deselected in 120.14s · `privacy-oracle-drift.py` → OK contra `a24d937` y tres SHA-256 de origen verificados · `p9_lf` y `p4_fs` sin detecciones · fuzz `p10_dif` → 25.000 casos contra HEAD y 25.000 contra `53d7bf6`, 0 detecciones, 0 regresiones, 0 fallos de idempotencia · fuzz `p9` → 65.000 casos, 0 detecciones.
 
 ## Historial archivado
 

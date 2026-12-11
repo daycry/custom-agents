@@ -572,8 +572,11 @@ _CURL_MARKER = re.compile(
     r'''|(?P<continued>[\\\x60^]\r?\n)|[\r\n;&|]''', re.ASCII,
 )
 _CURL_USER = re.compile(r'''(?P<quote>["']?)[^ \t\r\n\f\v:'";&|<>]*:''')
+# Una lista que arranca dentro de un argumento no puede superar el primer
+# elemento entre comillas. Así la búsqueda de prefijos no solapa listas.
 _CURL_ARGV = re.compile(
-    r"""\[[ \t\r\n]*(?:(?P<wrapper>["'])(?i:sudo|env)(?P=wrapper)[ \t\r\n]*,[ \t\r\n]*)*"""
+    r"""\[[ \t\r\n]*(?:(?P<wrapper>["'])(?i:(?:[^"'\r\n]*[/\\])?(?:sudo|env))(?P=wrapper)[ \t\r\n]*,[ \t\r\n]*"""
+    r"""(?:(?P<item>["'])[^"'\r\n]*(?P=item)[ \t\r\n]*,[ \t\r\n]*)*?)?"""
     r"""(?P<quote>["'])(?i:(?:[^"'\r\n]*[/\\])?curl(?:\.exe)?)(?P=quote)(?=[ \t\r\n]*,)""",
     re.ASCII,
 )
@@ -727,13 +730,16 @@ def _tramos_patron(text, pattern, word):
 
 
 def _inicio_argv_curl(arguments):
+    wrapped = False
     for index, value in enumerate(arguments):
         if not isinstance(value, str):
             break
         basename = re.split(r'[/\\]', value)[-1]
         if _CURL_COMMAND.fullmatch(basename):
             return index + 1
-        if basename.lower() not in _CURL_WRAPPERS:
+        if basename.lower() in _CURL_WRAPPERS:
+            wrapped = True
+        elif not wrapped:
             break
     return None
 
@@ -1459,6 +1465,11 @@ def _secuencia_yaml(text, lines, match_start, name_start, name_end, begin):
                         items.append((item_line, body, item_end))
                     item_line = position
                     body = value if value < stop else None
+                    if body is None:
+                        # Para un lector con sintaxis ASCII este espacio es el valor del elemento.
+                        espacio = _ESPACIO_DE_ENVIO_RE.search(text, item.end(), last)
+                        if espacio:
+                            body = espacio.start()
                 elif body is None:
                     item_line, body = position, indent_end
                 if body is not None:
