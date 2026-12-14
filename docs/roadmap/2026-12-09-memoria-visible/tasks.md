@@ -42,14 +42,14 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 | Fase 2 — Base común de la consola (contraste, foco, pie) | 0 | 3 | 0% | 0 / 16,0h | 0 / 5,2h | 0 / 1,3h | 0 / 3,73M |
 | Fase 3 — Memoria en la consola (E1, E2) | 4 | 4 | 100.0% | 0 / 33,6h | 0 / 9,2h | 0 / 2,3h | 0 / 6,59M |
 | Fase 4 — Actividad, errores y espera progresiva | 6 | 6 | 100.0% | 0 / 38,4h | 0 / 13,2h | 0 / 3,3h | 0 / 9,47M |
-| Fase 5 — Sesiones | 0 | 3 | 0% | 0 / 17,6h | 0 / 5,2h | 0 / 1,3h | 0 / 3,73M |
+| Fase 5 — Sesiones | 3 | 3 | 100.0% | 0 / 17,6h | 0 / 5,2h | 0 / 1,3h | 0 / 3,73M |
 | Fase 6 — Integraciones, Capacidades y ayuda | 0 | 5 | 0% | 0 / 34,8h | 0 / 9,8h | 0 / 2,45h | 0 / 7,03M |
 | Fase 7 — Guía, pruebas y cierre de la consola | 0 | 6 | 0% | 0 / 32,0h | 0 / 9,5h | 0 / 3,38h | 0 / 6,80M |
 | Fase 8 — Consulta por fichero sin hook (E4a, E4b, E5) | 0 | 4 | 0% | 0 / 30,8h | 0 / 10,15h | 0 / 2,54h | 0 / 7,23M |
 | Fase 9 — Hook de contexto por fichero (E4c, opt-in apagado) | 0 | 6 | 0% | 0 / 36,8h | 0 / 13,65h | 0 / 3,41h | 0 / 9,82M |
 | Fase 10 — Piloto en este repo y A/B | 0 | 5 | 0% | 0 / 19,2h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 11 — Cierre conjunto | 0 | 2 | 0% | 0 / 10,4h | 0 / 3,2h | 0 / 0,8h | 0 / 2,30M |
-| **TOTAL** | **14** | **48** | **29.2%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
+| **TOTAL** | **17** | **48** | **35.4%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -750,14 +750,15 @@ RED: `tests/test_console_service.py -k espera (+ listener comodín real, árbol 
 
 ## Fase 5 — Sesiones
 
-**Estado**: en-progreso · **Estimado**: 5,2h IA · **Real**: — · **Coste est.**: 910 € · **Tokens est.**: 3,73M
+**Estado**: completado · **Estimado**: 5,2h IA · **Real**: — · **Coste est.**: 910 € · **Tokens est.**: 3,73M
 
 > Todo en `console-sessions.js`: tareas serializadas en una sola rama.
 
 ### T-18 — U2: Sesiones con títulos llanos, recuento con mínimo y vacío por filtro
 
 - **Descripción**: Títulos «Conversaciones que puedes continuar aquí» y «Encontradas en otras aplicaciones · solo consulta». El recuento usa `sessionCountLabel` (fuente única con Inicio). El vacío por filtro dice «No hay conversaciones con ese título» y ofrece **Quitar filtro**, que devuelve el foco al buscador.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-14
 - **Tiempo humano**: est. 4,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,1h · real —
 - **Supervisión**: est. 0,28h (≈25 % IA) · real —
@@ -798,7 +799,8 @@ RED: `tests/console-live.test.mjs (recuento compartido, títulos, vacío por fil
 ### T-19 — U9: conversaciones propias primero e ID externos plegados
 
 - **Descripción**: Las conversaciones propias van primero en el DOM y en el orden del tabulador; los ID externos se pliegan bajo «Datos técnicos» (`<details>`).
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-14
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,7h · real —
 - **Supervisión**: est. 0,42h (≈25 % IA) · real —
@@ -847,7 +849,8 @@ RED: `tests/console-live.test.mjs (orden propio primero, ID plegados)` falló co
 ### T-20 — U6: `aria-current`, nombre accesible y foco por ID al refrescar
 
 - **Descripción**: La conversación elegida lleva `aria-current="true"` y cada botón un nombre accesible con título, entorno, estado y antigüedad. El foco se conserva por ID cuando el sondeo renueva la lista sin desplazar la página (usa el ayudante de T-06).
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-14
 - **Tiempo humano**: est. 6,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -1136,6 +1139,8 @@ RED: `tests/console-live.test.mjs (Cómo empezar)` falló con 3 en rojo por aser
 **Subtareas**
 - [ ] Pasada posterior
 - [ ] Publicar y decidir
+
+**Deuda recibida (revisión intento 3 de la Fase 5, 2026-12-14)**: «Leído: hh:mm» del inventario externo avanza con cada intento fallido porque el backend pone `observed_at` aunque el proveedor esté `unavailable` (`console_claude.py:178-180`, `console_service.py:306-311`; cliente `console-sessions.js:29,43`). Al medir la frescura en E3a, decidir si «Leído» debe ser la hora de la última lectura buena.
 
 **Deuda recibida (revisión intento 2 de la Fase 4, 2026-12-14)**: (1) el primer sondeo de Actividad cuesta ~0,35 s por plan distinto entre las 20 filas visibles porque cada `DATA.plan` reimporta `ledger-view.py` (`panel_data.py:53-66`; hasta ~7,5 s con 20 planes, ~1 s en el caso realista); el mismo pico vuelve cuando la caché de títulos llega a 64 y se vacía. (2) Con un escritor concurrente, ~4 % de las lecturas de `task-transitions.json` salen `unreadable` por `state_busy` y Actividad muestra un instante el aviso de lectura. Medir ambos en E3a y, si se confirman, cargar `ledger-view` una vez por proceso y reintentar la lectura con espera corta.
 
@@ -1928,4 +1933,21 @@ Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `4ade126..e1bdad2`): C marcada · D marcada.
 Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D sin hallazgos. Resultado: 0 Critical, 3 Important, 4 Minor. Por tarea: T-21 con hallazgos, T-22 limpia, T-23 limpia, T-24 con hallazgos, T-25 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: Fase 5 (T-18, T-19, T-20) - fix2 verificado con Chromium real; 0 Critical ni Important; 1 Minor de frescura a deuda (T-18, T-19, T-20)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-18","T-19","T-20"],"hallazgos":[{"correccion":"deuda con destino T-27 (frescura en la medicion E3a)","estado":"deuda","evidencia":"skills/plugin-panel/assets/console-sessions.js:29,43; console_claude.py:178-180 (sonda rev/f5-3 PROBE11)","gap":"Leido del inventario avanza con cada intento fallido porque el backend pone observed_at aunque el proveedor este unavailable","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-19"]}],"id":"R3:T-18,T-19,T-20","intento":3,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-18":"limpia","T-19":"limpia","T-20":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"rutas de sesiones: console-sessions.js"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento por ruta ni contenido"},"rango":"377184c..3456e43"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | Leido del inventario avanza con cada intento fallido porque el backend pone observed_at aunque el proveedor este unavailable (B) | T-19 | deuda aceptada: deuda con destino T-27 (frescura en la medicion E3a) | skills/plugin-panel/assets/console-sessions.js:29,43; console_claude.py:178-180 (sonda rev/f5-3 PROBE11) |
+
+Selección (`review-lens-select`, `377184c..3456e43`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-18 limpia, T-19 limpia, T-20 limpia.
 <!-- fin del registro de revisión -->
