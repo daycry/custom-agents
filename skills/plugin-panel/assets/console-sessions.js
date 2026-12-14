@@ -65,6 +65,7 @@ export function createSessions(app){
   const signature=JSON.stringify([sessions,state.selectedSession,query])
   if(!force&&signature===listSignature)return
   listSignature=signature;const root=$('session-list')
+  const focused=document.activeElement?.id,keep=typeof focused==='string'&&focused.startsWith('session-row-')?focused:null   // focus is state: restored by id
   if(!sessions.length&&query&&state.sessions.length){
    empty(root,'No hay conversaciones con ese título','Prueba con otra palabra o quita el filtro para ver todas.','search',
     [button('Quitar filtro',app.safe(()=>{$('session-search').value='';renderList(true);if(nativeInventory)renderInventory(nativeInventory);focusById('session-search',{preventScroll:false})}),'quiet','close')],true)
@@ -74,11 +75,14 @@ export function createSessions(app){
   root.replaceChildren()
   for(const session of sessions){
    const row=el('button',undefined,'session-row'+(state.selectedSession===session.id?' selected':''))
-   row.type='button';row.dataset.session=session.id;row.setAttribute('aria-label',session.title+' · '+(providers[session.runtime]||session.runtime))
+   row.type='button';row.id='session-row-'+session.id;row.dataset.session=session.id
+   if(state.selectedSession===session.id)row.setAttribute('aria-current','true')
+   row.setAttribute('aria-label',[session.title,providers[session.runtime]||session.runtime,badge(session.status).textContent,relative(session.updated_at)].join(' · '))
    const top=el('span',undefined,'session-row-top');top.append(provider(session.runtime),el('strong',session.title))
    row.append(top,el('small',(badge(session.status).textContent)+' · '+relative(session.updated_at)))
    row.addEventListener('click',app.safe(()=>select(session.id)));root.append(row)
   }
+  if(keep&&!focusById(keep))focusById('session-search')
  }
  function updateComposer(){
   const available=current&&['idle','interrupted'].includes(current.status)

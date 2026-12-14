@@ -306,7 +306,7 @@ export function createContext(app){
   if(!nodes.childElementCount)empty(nodes,'La actividad aparecerá aquí.','Abre una sesión para observar sus operaciones. La captura de hooks es una opción adicional del proyecto.','activity',
    [button('Abrir sesión',app.safe(()=>app.newSession()),'primary','plus')])
   stage.append(nodes);root.append(stage,executionHost())
-  if(restoreDetail||restoreRun)focusById(previousFocus.id)
+  if((restoreDetail||restoreRun)&&!focusById(previousFocus.id))focusById('activity-runs-heading')
   const feed=activityFeed()
   const body=el('div',undefined,'activity-feed')
   if(events.length)timeline(body,events);else empty(body,'Todavía no hay operaciones.','Una señal ausente no demuestra que todo esté parado. Solo se muestran operaciones recibidas.','clock',[],true)
