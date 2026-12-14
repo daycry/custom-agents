@@ -11,6 +11,8 @@ import tempfile
 
 import pytest
 
+from test_ledger_lint import ronda_con_registro
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "ledger-archive.py")
 SLUG_DIR = "2026-01-01-demo"
@@ -776,15 +778,19 @@ def test_fase_cerrada_gap_pendiente_en_fase_cerrada_no_se_archiva():
         assert "pendiente" in motivos["Fase 1"], motivos
 
 
-@pytest.mark.parametrize(("posterior", "archivable"), [
-    pytest.param(FC_RB, True, id="limpio-de-la-misma-tarea"),
-    pytest.param(FC_RB.replace("limpio", "gaps (T-01)"), False, id="gaps-de-la-misma-tarea"),
-    pytest.param(FC_RB.replace("T-01", "T-02"), False, id="limpio-de-otra-tarea"),
-    pytest.param(FC_RB.replace("**Veredicto del plugin**: limpio", "Sin gaps."), False,
-                 id="cierre-manual-sin-veredicto"),
+@pytest.mark.parametrize(("tarea", "veredicto", "archivable"), [
+    pytest.param("T-01", "limpio", True, id="registro-limpio-de-la-misma-tarea"),
+    pytest.param("T-01", "gaps", False, id="registro-con-gaps-de-la-misma-tarea"),
+    pytest.param("T-02", "limpio", False, id="registro-limpio-de-otra-tarea"),
+    pytest.param(None, "limpio", False, id="cierre-manual-con-veredicto"),
+    pytest.param(None, None, False, id="cierre-manual-sin-veredicto"),
 ])
-def test_fase_cerrada_respeta_el_alcance_del_veredicto_que_supera_la_tabla_manual(
-        tmp_path, posterior, archivable):
+def test_fase_cerrada_respeta_el_alcance_del_registro_que_supera_la_tabla_manual(
+        tmp_path, tarea, veredicto, archivable):
+    if tarea is not None:
+        posterior = ronda_con_registro(_lint_mod(), 2, tarea, veredicto)
+    else:
+        posterior = FC_RB if veredicto else FC_RB.replace("**Veredicto del plugin**: limpio", "Sin gaps.")
     anterior = FC_RA.replace("corregido en abc123", "pendiente: fix1")
     carpeta = _carpeta(tmp_path, ledger_fc().replace(FC_RA + FC_RB, anterior + posterior))
 

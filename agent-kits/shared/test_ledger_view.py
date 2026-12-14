@@ -226,6 +226,24 @@ def test_una_tarea_sin_revision_no_inventa_gaps():
     assert t["revision"] is None and t["gaps"] == []
 
 
+def test_un_pendiente_superado_por_una_revision_registrada_no_se_muestra_abierto():
+    registro = {
+        "registro": "revision", "version": 1, "id": "R2:T-01", "intento": 2,
+        "alcance": ["T-01"], "hallazgos": [], "resultado": {"T-01": "limpia"},
+        "lentes": {"A": "sin-hallazgos", "B": "sin-hallazgos", "C": "no-aplica", "D": "no-aplica"},
+        "seleccion": {"rango": "abc1234..HEAD", "C": {"marcada": False, "motivo": "sin motivos"},
+                      "D": {"marcada": False, "motivo": "sin motivos"}},
+    }
+    texto = _con_revision_de_rango("(T-01)", "T-01") + (
+        "\n## Revisión de dos lentes — intento 2: (T-01)\n\n**Veredicto del plugin**: limpio\n\n"
+        + ll.render_registro(registro))
+    assert ll.filas_pendientes_de_tarea(ll.secciones_revision(texto), "T-01") == (2, [])
+
+    t = tarea(lv.proyectar(texto), "T-01")
+    assert t["revision"]["abiertos"] == 0
+    assert t["gaps"] == []
+
+
 # --- historia archivada ----------------------------------------------------------------------------------------
 
 def test_una_tarea_con_historia_en_execution_history_se_marca_archivada_y_solo_enlaza(tmp_path):
