@@ -278,10 +278,10 @@ export function createContext(app){
   }
   const hookRuns=history.runs||[],counts=el('div',undefined,'metric-grid')
   const agents=hookRuns.filter(r=>r.scope==='subagent'),measured=['ok','partial'].includes(history.status)
-  counts.append(metric('Agentes en curso',measured?agents.filter(r=>r.estado==='en_curso').length:null,'Último estado comunicado','activity'),
-   metric('Agentes terminados',measured?agents.filter(r=>r.estado==='respuesta_terminada').length:null,'Final recibido por hook','check'),
-   metric('Sin actualizar',measured?agents.filter(r=>r.estado==='sin_senal_reciente').length:null,'Requieren comprobar su última señal','clock'),
-   metric('Sesiones sin atribución',measured?hookRuns.filter(r=>r.scope!=='subagent').length:null,'Operaciones sin identidad de agente','chat'))
+  counts.append(metric('Subagentes con señal en el último minuto',measured?agents.filter(r=>r.estado==='en_curso').length:null,measured?'Último estado comunicado':'Sin medir: la captura no está disponible','activity'),
+   metric('Agentes terminados',measured?agents.filter(r=>r.estado==='respuesta_terminada').length:null,measured?'Final recibido por hook':'Sin medir: la captura no está disponible','check'),
+   metric('Sin señal reciente',measured?agents.filter(r=>r.estado==='sin_senal_reciente').length:null,measured?'Requieren comprobar su última señal':'Sin medir: la captura no está disponible','clock'),
+   metric('Sesiones sin atribución',measured?hookRuns.filter(r=>r.scope!=='subagent').length:null,measured?'Operaciones sin identidad de agente':'Sin medir: la captura no está disponible','chat'))
   stage.append(counts)
   for(const run of hookRuns){
    const node=el('article',undefined,'agent-node'),avatar=el('span',(run.role||'SE').slice(0,2).toUpperCase(),'agent-avatar')
@@ -289,7 +289,7 @@ export function createContext(app){
     runState(run))
    if(run.ultima_senal_at)node.append(el('p','Última señal: '+time(run.ultima_senal_at),'small-muted'))
    if(run.ultima_herramienta)node.append(el('p','Última herramienta: '+run.ultima_herramienta,'small-muted'))
-   node.append(el('p','Tiempo observado: '+duration(run.duracion_s),'small-muted'),el('p','Tokens: No disponible · Coste: No disponible','small-muted'))
+   node.append(el('p','Tiempo observado: '+duration(run.duracion_s),'small-muted'),el('p','Tokens y coste: no medidos por los hooks de esta captura; «—» no equivale a consumo cero.','small-muted'))
    if(run.key16){
     const open=button('Ver ejecución',app.safe(()=>openRun(run.key16)),'quiet','arrow')
     open.id='activity-open-run-'+run.key16;open.dataset.run=run.key16;node.append(open)
