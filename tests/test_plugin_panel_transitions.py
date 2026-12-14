@@ -172,3 +172,11 @@ def test_reading_returns_the_side_index_next_to_the_rows(tmp_path):
     state = module.task_transitions_state(tmp_path)
     assert state["status"] == "ok" and len(state["transitions"]) == 1
     assert state["plans"] == {plan_hash("2026-12-01-alpha"): "2026-12-01-alpha"}
+
+
+def test_the_earlier_reader_still_lists_the_rows_of_a_file_that_has_a_side_index(tmp_path):
+    module = store()
+    assert record(module, tmp_path, "2026-12-01-alpha")
+    assert record(module, tmp_path, "2026-12-02-beta", task="T-02")
+    assert [row["task"] for row in module.task_transitions(tmp_path)] == ["T-01", "T-02"]
+    assert all(set(row) == module._projection.TASK_EVENT_FIELDS for row in module.task_transitions(tmp_path))

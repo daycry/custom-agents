@@ -147,6 +147,83 @@ test('Activity renders a transition and keeps its row on an unchanged poll',asyn
  assert.ok(row()===initial,'an unchanged transition row was replaced')
 })
 
+function transitionsFixture(t,rows,{status='ok',notices=[]}={}){
+ const {root,now,doc}=activityFixture(t)
+ const calls=[]
+ const history={status:'ok',task_transitions:rows.map((row,index)=>({task:'T-03',from:'borrador',to:'en-progreso',
+  role:'implementer',runtime:'codex',source:'usage-meter',observed_at:now/1000-60-index,...row})),task_transitions_status:status}
+ const context=createContext({state:{epoch:1,view:'activity'},notice:(text,kind)=>notices.push([text,kind]),safe:fn=>fn,
+  navigate:async(view,options)=>{calls.push(['navigate',view,options])},
+  plans:{openTask:async id=>{calls.push(['openTask',id])}},
+  api:async key=>key==='activity'?history:{sessions:[]}})
+ return {root,doc,calls,notices,context}
+}
+
+const resolved=(iniciativa,plan_id,titulo)=>({plan_estado:'resuelto',iniciativa,plan_id,titulo})
+const unidentified={plan_estado:'sin_identificar',iniciativa:null,plan_id:null,titulo:null}
+
+test('two T-03 transitions from two initiatives each name their own plan and open its own task',async t=>{
+ const {root,calls,context}=transitionsFixture(t,[
+  resolved('2026-12-01-alpha','a'.repeat(16),'Primera tarea'),resolved('2026-12-02-beta','b'.repeat(16),'Otra tarea')])
+ await context.activity()
+ const rows=activityNodes(root.querySelector('[data-task-transitions]')).filter(node=>node.className==='timeline-item')
+ assert.equal(rows.length,2)
+ assert.ok(activityText(rows[0]).includes('2026-12-01-alpha · T-03 · Primera tarea'))
+ assert.ok(activityText(rows[1]).includes('2026-12-02-beta · T-03 · Otra tarea'))
+ const open=row=>activityNodes(row).find(node=>node.tagName==='BUTTON'&&activityText(node)==='Ver tarea')
+ await open(rows[1]).click()
+ await open(rows[0]).click()
+ assert.deepEqual(calls,[['navigate','plan',{plan:'b'.repeat(16)}],['openTask','T-03'],
+  ['navigate','plan',{plan:'a'.repeat(16)}],['openTask','T-03']])
+})
+
+test('a transition whose plan is not identified says so and offers no way to open a task',async t=>{
+ const {root,context}=transitionsFixture(t,[unidentified])
+ await context.activity()
+ const text=activityText(root.querySelector('[data-task-transitions]'))
+ assert.ok(text.includes('Plan sin identificar'))
+ assert.ok(!activityNodes(root.querySelector('[data-task-transitions]')).some(node=>node.tagName==='BUTTON'))
+})
+
+test('opening a task from a transition never writes task data to the address',async t=>{
+ const written=[]
+ const previousHistory=Object.getOwnPropertyDescriptor(globalThis,'history')
+ Object.defineProperty(globalThis,'history',{value:{replaceState:(...args)=>written.push(args),pushState:(...args)=>written.push(args)},configurable:true})
+ t.after(()=>previousHistory?Object.defineProperty(globalThis,'history',previousHistory):delete globalThis.history)
+ const {root,calls,context}=transitionsFixture(t,[resolved('2026-12-01-alpha','a'.repeat(16),'Primera tarea')])
+ await context.activity()
+ const button=activityNodes(root.querySelector('[data-task-transitions]')).find(node=>node.tagName==='BUTTON')
+ assert.equal(button.tagName,'BUTTON')
+ assert.equal(button.getAttribute('href'),null)
+ await button.click()
+ assert.deepEqual(written,[])
+ assert.ok(!JSON.stringify(calls).includes('Primera tarea'))
+})
+
+test('an unreadable transitions file shows its own warning and an empty one shows nothing',async t=>{
+ const notices=[]
+ const failed=transitionsFixture(t,[],{status:'unreadable',notices})
+ await failed.context.activity()
+ assert.ok(notices.some(([text])=>text.includes('No se pudieron leer los cambios de estado de tareas')))
+ assert.equal(failed.root.querySelector('[data-task-transitions]'),null)
+})
+
+test('an absent or empty transitions file leaves neither a block nor a warning',async t=>{
+ const notices=[]
+ const empty=transitionsFixture(t,[],{notices})
+ await empty.context.activity()
+ assert.equal(empty.root.querySelector('[data-task-transitions]'),null)
+ assert.ok(!notices.some(([text])=>/cambios de estado/.test(text)))
+})
+
+test('a transition from a server that predates plan resolution keeps its earlier line without Ver tarea',async t=>{
+ const {root,context}=transitionsFixture(t,[{task:'T-40'}])
+ await context.activity()
+ const text=activityText(root.querySelector('[data-task-transitions]'))
+ assert.ok(text.includes('T-40 · Borrador → En marcha'))
+ assert.ok(!text.includes('Ver tarea')&&!text.includes('Plan sin identificar'))
+})
+
 test('transition-only polling replaces one leading panel with the newest 20 rows',async t=>{
  const {root,now}=activityFixture(t)
  const transition=id=>({task:`T-${id}`,from:'en-progreso',to:'en-revision',role:'implementer',
