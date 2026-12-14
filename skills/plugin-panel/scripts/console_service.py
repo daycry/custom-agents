@@ -186,7 +186,7 @@ class Service:
             return DATA.ajustar_memoria(value,240*1024)
         value=self.snapshot(workspace,'memory',compute,
                             {'status':'calculating','complete':False,'entradas':[],'observed_at':None,'issues':[]},10)
-        if value['freshness']['state']=='refresh_failed':
+        if value['freshness']['state']=='refresh_failed' or value['freshness'].get('after_failure'):
             value['issues'].append({'status':'refresh_failed'})
         return value
     def memory_query(self,ident,payload):
@@ -300,7 +300,8 @@ class Service:
                     providers.append({'runtime':runtime,'status':'unsupported','complete':False,'reason':'external_discovery_not_supported'})
             workspace.validate()
             value={'status':'ok' if complete else 'partial','complete':complete,'sessions':rows,'providers':providers}
-            raw=C.encoded(value)
+            # The hour a provider observed its threads changes on every read; only the threads decide a change.
+            raw=C.encoded({**value,'providers':[{k:v for k,v in row.items() if k!='observed_at'} for row in providers]})
             with self.discovery_lock:
                 same=self.native_last.get(ident)==raw;self.native_last[ident]=raw
                 age=self.native_age.get(ident,self.NATIVE_MIN_AGE)

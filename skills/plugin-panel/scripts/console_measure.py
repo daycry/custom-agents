@@ -4,6 +4,7 @@
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import errno
 import hashlib
 from http.client import HTTPConnection, HTTPException
 import importlib.util
@@ -250,8 +251,17 @@ def measurement_source():
         commit = output[1] if len(output) == 2 and output[0] == "" else None
     except (OSError, subprocess.SubprocessError):
         commit = None
+    try:
+        status = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no"], cwd=root,
+            capture_output=True, check=True, encoding="utf-8", errors="replace", timeout=10,
+        ).stdout
+        dirty = bool(status.strip())
+    except (OSError, subprocess.SubprocessError):
+        dirty = None
     return {
         "commit": commit,
+        "arbol_con_cambios": dirty,
         "fecha": datetime.now(timezone.utc).date().isoformat(),
         "entorno": {
             "sistema": f"{platform.system()} {platform.version()}",
@@ -274,6 +284,17 @@ def console_bundle():
         yield console
     finally:
         sys.dont_write_bytecode = previous
+
+
+def ensure_port_is_free(port):
+    """Winsock lets a loopback bind succeed over a wildcard listener, so a connection attempt decides before binding."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        probe.settimeout(0.5)
+        if probe.connect_ex((HOST, port)) == 0:
+            raise OSError(errno.EADDRINUSE, "port already in use")
+    finally:
+        probe.close()
 
 
 def measurement_server(console, workspace, port):
@@ -325,6 +346,8 @@ def main(argv=None, *, clock=None, sleep=None):
             with TemporaryDirectory(prefix="console-measure-", dir=parent) as directory:
                 root = Path(directory)
                 workspace = console.REGISTRY.Workspace(WORKSPACE, "Measurement fixture", root, console.C.RUNTIMES)
+                if args.port:
+                    ensure_port_is_free(args.port)
                 server = measurement_server(console, workspace, args.port)
                 with serving(server):
                     try:

@@ -330,7 +330,7 @@ export function createContext(app){
   if(!current())return
   memoryResult=value
   const signature=JSON.stringify([value.entradas,value.bandeja,value.journal,value.status,value.issues,
-   value.observed_at,value.freshness?.state==='refresh_failed'])
+   value.observed_at,value.freshness?.state==='refresh_failed'||value.freshness?.after_failure===true])
   if(signature===memorySignature){updateMemoryTime(value);return}
   memorySignature=signature
   const root=$('memory-content'),active=document.activeElement
@@ -357,7 +357,7 @@ export function createContext(app){
   root.prepend(reading)
   const codes=(value.issues||[]).map(issue=>issue?.status??issue).join(', ')
   let message=''
-  if(value.freshness?.state==='refresh_failed'&&value.observed_at)
+  if((value.freshness?.state==='refresh_failed'||value.freshness?.after_failure===true)&&value.observed_at)
    message='El refresco falló. Se conserva la lectura anterior y no se acredita su vigencia.'
   else if(value.status==='partial')message='Lectura parcial'+(codes?' · '+codes:'')+'.'
   else if(value.status==='unavailable')message='Memoria no disponible.'

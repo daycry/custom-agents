@@ -27,6 +27,7 @@ class Snapshots:
             state='refreshing' if row['active'] else 'refresh_failed' if row['failed'] else 'current' if row['value'] is not None else 'waiting'
             age=None if row['built'] is None else max(0,round(now-row['built'],1))
             value['freshness']={'state':state,'age_seconds':age}
+            if row['failed'] and row['active']:value['freshness']['after_failure']=True   # the retry keeps the failure notice
             if row['failed']:
                 value['complete']=False
                 value['status']='partial' if row['value'] is not None else 'unavailable'

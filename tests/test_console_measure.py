@@ -70,6 +70,13 @@ class ConsoleTransport:
                     raise OSError(errno.EADDRINUSE, "port already in use")
                 self.address = (address[0], address[1] or PORT)
 
+            def settimeout(self, _seconds):
+                pass
+
+            def connect_ex(self, address):
+                # A wildcard listener answers a loopback connection; nothing else listens in the bench.
+                return 0 if address[1] == transport.wildcard_port else errno.ECONNREFUSED
+
             def getsockname(self):
                 return self.address
 
@@ -395,7 +402,7 @@ def test_rechaza_puerto_con_listener_comodin_en_windows(bench, monkeypatch):
     transport.wildcard_port = PORT
 
     assert run("--port", str(PORT), runs=1) == 2
-    assert transport.binds == [("127.0.0.1", PORT)]
+    assert transport.binds == []          # the probe refuses the port before any bind is attempted
     assert transport.connects == []
     assert transport.closed
 
