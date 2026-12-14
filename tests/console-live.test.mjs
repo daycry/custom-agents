@@ -346,6 +346,47 @@ test('CA-03: Leyenda starts as a collapsed native button',async t=>{
  assert.equal(legend.getAttribute('aria-expanded'),'false')
 })
 
+async function summaryFixture(t,runs){
+ const {root}=activityFixture(t)
+ const context=createContext({state:{epoch:1,view:'activity'},notice(){},safe:fn=>fn,
+  api:async key=>key==='activity'?{status:'ok',runs}:{sessions:[]}})
+ await context.activity()
+ return root
+}
+
+test('the summary counters say which subagents have a signal in the last minute and which have none',async t=>{
+ const root=await summaryFixture(t,[{key16:'0123456789abcdef',runtime:'codex',role:'implementer',scope:'subagent',estado:'en_curso'}])
+ const text=activityText(root)
+ assert.ok(text.includes('Subagentes con señal en el último minuto'))
+ assert.ok(text.includes('Sin señal reciente'))
+ assert.ok(!text.includes('Agentes en curso'))
+ assert.ok(!text.includes('Sin actualizar'))
+})
+
+test('a run card carries one single note for missing tokens and cost',async t=>{
+ const root=await summaryFixture(t,[{key16:'0123456789abcdef',runtime:'codex',role:'implementer',scope:'subagent',estado:'en_curso'}])
+ const cards=activityNodes(root).filter(node=>node.className==='agent-node'&&activityText(node).includes('implementer'))
+ assert.equal(cards.length,1)
+ const notes=activityNodes(cards[0]).filter(node=>node.tagName==='P'&&/tokens|coste/i.test(node.textContent||''))
+ assert.equal(notes.length,1)
+ assert.match(notes[0].textContent,/Tokens y coste/)
+ assert.match(notes[0].textContent,/no equivale a consumo cero/)
+})
+
+test('a counter that cannot be measured shows a dash with its explanation',async t=>{
+ const {root}=activityFixture(t)
+ const context=createContext({state:{epoch:1,view:'activity'},notice(){},safe:fn=>fn,
+  api:async key=>key==='activity'?{status:'unavailable',reason:'disabled'}:{sessions:[]}})
+ await context.activity()
+ const cards=activityNodes(root).filter(node=>node.className==='metric-card')
+ assert.ok(cards.length>=4)
+ for(const card of cards){
+  const text=activityText(card)
+  assert.ok(text.includes('—'))
+  assert.match(text,/sin medir|no medido|no se mide/i)
+ }
+})
+
 async function executionFixture(t,{fails=false}={}){
  const {root,doc}=activityFixture(t)
  const run={key16:'0123456789abcdef',runtime:'codex',role:'implementer',scope:'subagent',estado:'en_curso'}
