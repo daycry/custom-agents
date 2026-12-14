@@ -242,7 +242,7 @@ REVISION_HDR_RE = re.compile(REVISION_HDR_PATTERN, re.M)
 # (bloque `secciones_revision`, ADR-016): hay test que compara las cadenas.
 _HDR_CUALQUIERA_RE = re.compile(r"^##[ \t]+.*$", re.M)
 _OPEN_REVIEW = "Pendiente de revisión; sin veredicto."
-_PLUGIN_VERDICT = re.compile(r"^\*\*Veredicto del plugin\*\*: (limpio|gaps)(?: \((T-\d+(?:, T-\d+)*)\))?$", re.M)
+_PLUGIN_VERDICT = re.compile(r"^\*\*Veredicto del plugin\*\*: (limpio|gaps)(?: \((T-\d+(?:, T-\d+)*)\))?\r?$", re.M)
 _CELDA_ID = r"T-[0-9]+(?:-fix[1-9][0-9]*)?"
 _CELDA_ID_MD = rf"(?:`{_CELDA_ID}`|{_CELDA_ID})"
 _CELDA_RANGO = r"(?:[ \t]*(?:\.\.|–|-)[ \t]*|[ \t]+(?i:a)[ \t]+)"
@@ -633,31 +633,30 @@ def gap_pendiente(fila):
 def filas_pendientes_de_tarea(secciones, tarea, *, efectivas=None):
     """Devuelve el mayor intento que menciona la tarea y sus pendientes en orden del ledger.
 
-    Un veredicto explícito `limpio` de una sección posterior y de número de intento mayor
-    supera los pendientes de la tarea que cubre. Las filas cruzadas del mismo intento y las
-    de secciones escritas después conservan su vigencia. Lee el JSON de un registro válido
-    y, en las revisiones manuales, conserva la lectura de la tabla. Cada fila lleva su
-    sección e intento de origen para que el llamador pueda citarla."""
+    Una sección posterior con intento mayor y veredicto `limpio` supera una fila pendiente
+    cuando el alcance de su registro válido contiene todas las tareas de la fila. Las tablas
+    manuales aportan pendientes, pero un cierre manual carece del alcance declarado para
+    superarlos. Cada fila lleva su sección e intento de origen para que el llamador pueda citarla."""
     if efectivas is None:
         efectivas = _menciones_efectivas(secciones)
     citantes = [s for s, eff in zip(secciones, efectivas) if tarea in eff]
     intento = max((s["intento"] for s in citantes), default=None)
-    limpio_posterior = -1
+    limpios_posteriores = []
     grupos = []
     for s in reversed(citantes):
         numero = s["intento"]
-        if numero < limpio_posterior:
-            continue
         registro = s.get("registro")
         if registro is None:
-            filas = [f for f in s["filas"] if tarea in tareas_de_fila(f) and gap_pendiente(f)]
+            filas = [(f, tareas_de_fila(f)) for f in s["filas"]
+                     if tarea in tareas_de_fila(f) and gap_pendiente(f)]
         else:
-            filas = [_fila_de_hallazgo(h) for h in registro["hallazgos"]
+            filas = [(_fila_de_hallazgo(h), frozenset(h["tareas"])) for h in registro["hallazgos"]
                      if tarea in h["tareas"] and h["estado"] == "pendiente"]
-        grupos.append([dict(f, seccion=s["cabecera"], intento=numero) for f in filas])
-        if (s.get("veredicto") == "limpio" and (registro is None or tarea in registro["alcance"])
+        grupos.append([dict(f, seccion=s["cabecera"], intento=numero) for f, tareas in filas
+                       if not any(n > numero and tareas <= alcance for n, alcance in limpios_posteriores)])
+        if (registro is not None and tarea in registro["alcance"] and s.get("veredicto") == "limpio"
                 and _problema_de_seccion(s, tarea) is None):
-            limpio_posterior = numero
+            limpios_posteriores.append((numero, frozenset(registro["alcance"])))
     return intento, [fila for grupo in reversed(grupos) for fila in grupo]
 
 

@@ -1387,7 +1387,7 @@ RED: `test_kairos_episodios.py -k fecha_episodica` → `9 failed, 9 passed` (exi
 
 ## Fase 9 — Integración real
 
-**Estado**: en-progreso · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
 
 ### T-24 — Guion de CA-20, arnés completo y evidencia contra el servidor real
 
@@ -1456,14 +1456,14 @@ RED: `tests/test_kairos_it_harness.py -k debug_episodico` falló con 3 failed, 3
 
 - **Descripción**: `ledger-write.py record` deja cada gap con su estado del momento (`pendiente: fix1`) y no admite reescribir un registro con veredicto («abre el intento siguiente»). Pero `ledger-lint.filas_pendientes_de_tarea` une las filas de TODOS los intentos, así que un gap ya corregido y verificado por un intento posterior con veredicto `limpio` sigue contando como pendiente: bloquea `ledger-archive.py --fases-cerradas` (el ledger de esta iniciativa está a 256 KB del tope de 262), el evento `aprobado` de `jira-flow` y los gaps del brief de `task-brief.py`. Regla: una fila pendiente de un intento N de la tarea X deja de contar si hay una sección posterior (intento > N) que menciona X con veredicto del plugin `limpio`; un pendiente sin ese cierre posterior, o con un intento posterior en `gaps`, sigue contando.
 - **Changelog**: Un gap corregido y verificado por una revisión posterior limpia ya no bloquea el archivado ni la aprobación de la tarea.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,18h
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
 - **Previsión IA**: 400k in / 35k out tok · 4 €
 - **Dependencias**: ninguna
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/test_ledger_lint.py`, `agent-kits/shared/test_ledger_archive.py`, `agent-kits/shared/README.md`, `agent-kits/shared/ledger-archive.py` (filtro de fases cerradas), `skills/jira-sync/scripts/jira-flow.py` (respaldo literal declarado), `tests/test_ledger_lint.py`, `tests/test_ledger_lint_cli.py` (renombrado para evitar colisión en pytest), `tests/test_no_real_ledger_coupling.py` (referencia del test renombrado), `docs/roadmap/2026-11-26-kairos-memory/execution-history.md`
+- **Archivos**: `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/test_ledger_lint.py`, `agent-kits/shared/test_ledger_archive.py`, `agent-kits/shared/README.md`, `agent-kits/shared/ledger-archive.py` (filtro de fases cerradas), `agent-kits/shared/ledger-view.py`, `agent-kits/shared/test_ledger_view.py`, `skills/jira-sync/scripts/jira-flow.py` (respaldo literal declarado), `tests/test_ledger_lint.py`, `tests/test_ledger_lint_cli.py` (renombrado para evitar colisión en pytest), `tests/test_no_real_ledger_coupling.py` (referencia del test renombrado), `docs/roadmap/2026-11-26-kairos-memory/execution-history.md`
 - **Cubre (tests)**: `agent-kits/shared/test_ledger_lint.py`, `agent-kits/shared/test_ledger_archive.py`
 - **Verificación**:
   - `python -m pytest -q -n 2 agent-kits/shared/test_ledger_lint.py agent-kits/shared/test_ledger_archive.py agent-kits/shared/test_task_brief.py` → verde (y los tests de `jira-flow` que usen `filas_pendientes_de_tarea`)
@@ -1483,7 +1483,10 @@ RED: `tests/test_kairos_it_harness.py -k debug_episodico` falló con 3 failed, 3
 
 
 RED: `test_ledger_lint.py y test_ledger_archive.py (casos de superación)` falló con AssertionError: el cierre limpio dejaba pendientes y bloqueaba el archivo, y el lector de decisiones descartaba pendientes tras gaps o en el mismo intento. 4 failed, 5 passed (exit 1) · 2026-12-11.
-**Evidencia**: pytest ledger/archivo/brief/Jira: 635 passed in 549.43s (0:09:09); puertas de prosa, presupuesto y copias: 167 passed, 1 skipped in 45.33s. 73 ledgers en seco: solo cambiaron F6 y F8 de esta iniciativa. Archivo: 9 revisiones y 31 evidencias, 258997 → 187681 bytes; evidencia de T-23 omitida por Notas. ledger-lint: 0 incoherencias; lint_plugin: 0 errores, 16 avisos previos; scope-check: 0 fuera de alcance; usage-meter: 0,18 h IA, 25m de reloj.
+**Evidencia**: La verificación inicial registró 635 pruebas verdes y 167 de prosa, presupuesto y copias, con 1 omitida. En el barrido prearchivo de 73 ledgers y 19 fixtures, T-16, T-21, T-22, T-25, T-27 y T-28 conservaron `limpia` y pasaron a 0 filas pendientes. T-24 pasó de `indeterminada` a `con-hallazgos` con 3 pendientes. El commit `7801794` archivó 9 revisiones y 30 bloques de evidencia de F6 y F8. La evidencia de T-23 se omitió por Notas. Fix1 comparó el antes y el después sobre los mismos 73 ledgers y 19 fixtures sin diferencias (`km/t30f1-antes.txt` y `km/t30f1-despues.txt`). La verificación verde dio 268 passed in 677.12s en ledger, archivo, brief y CLI, 24 en Jira, 164 en vista, copias, prosa y presupuesto, y 10 en el parser compartido. La sonda de `ledger-view` sobre CRLF mostró 0 abiertos. `ledger-lint` dio 0 incoherencias, `lint_plugin` 0 errores y 16 avisos previos, `scope-check` 0 fuera de alcance e interop 84 ficheros al día. `usage-meter` midió 0,10 h IA y 7 min de reloj, con cobertura completa.
+
+
+RED: `test_ledger_lint.py y test_ledger_view.py (fix1)` falló con 4 failed, 1 passed, 40 deselected in 0.68s (exit 1). AssertionError: el alcance parcial y los dos cierres manuales borraban el pendiente; la vista mostraba 1 abierto en vez de 0. · 2026-12-11.
 
 ### T-31 — Instalador: escritura atómica a través de junctions en Windows
 

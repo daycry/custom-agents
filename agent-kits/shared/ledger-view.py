@@ -173,27 +173,19 @@ def _cerrada(t):
 
 
 class _Indice:
-    """Índice id -> secciones/filas de revisión, construido UNA vez por proyección. Contesta lo mismo que
-    `ultimo_intento_para`, `seleccionar_seccion` y `filas_pendientes_de_tarea` de `ledger-lint` (un test lo compara)
-    sin recorrer todas las filas por cada tarea (coste tareas x filas)."""
+    """Índice de secciones y menciones de revisión, construido una vez por proyección."""
     def __init__(self, secciones):
         self.secciones = secciones
-        efectivas = _ll._menciones_efectivas(secciones)
-        self.citantes, self.propias, self.ajenas, self.filas = {}, {}, {}, {}
+        self.efectivas = _ll._menciones_efectivas(secciones)
+        self.propias, self.ajenas = {}, {}
         self.por_intento = {}
-        for i, (s, eff) in enumerate(zip(secciones, efectivas)):
+        for i, s in enumerate(secciones):
             self.por_intento.setdefault(s["intento"], []).append(i)
-            for ident in eff:
-                self.citantes.setdefault(ident, []).append(i)
             for ident in _ll.ids_de_tarea(s["cabecera"]):
                 self.propias.setdefault(ident, set()).add(i)
             for f in s["filas"]:
                 for ident in _ll.ids_de_tarea(f["tarea"]):
                     self.ajenas.setdefault(ident, set()).add(i)
-                    self.filas.setdefault(ident, []).append((i, f))
-
-    def ultimo(self, ident):
-        return max((self.secciones[i]["intento"] for i in self.citantes.get(ident, ())), default=None)
 
     def seccion(self, intento, ident):
         candidatas = self.por_intento.get(intento, [])
@@ -207,17 +199,14 @@ class _Indice:
         return self.secciones[candidatas[-1]]
 
     def abiertas(self, ident):
-        citantes = set(self.citantes.get(ident, ()))
-        return [dict(f, seccion=self.secciones[i]["cabecera"], intento=self.secciones[i]["intento"])
-                for i, f in self.filas.get(ident, ()) if i in citantes and _ll.gap_pendiente(f)]
+        return filas_pendientes_de_tarea(self.secciones, ident, efectivas=self.efectivas)
 
 
 def _tarea(t, fase, indice, archivadas):
     estado = t["estado"] if t["estado"] in ESTADOS else None
     literal = t["estado"] if t["estado"] is not None and estado is None else None
     ident = t["id"]
-    abiertas = indice.abiertas(ident)
-    ultimo = indice.ultimo(ident)
+    ultimo, abiertas = indice.abiertas(ident)
     revision = None
     if ultimo is not None:
         seccion = indice.seccion(ultimo, ident)
