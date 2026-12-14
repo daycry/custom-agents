@@ -3119,6 +3119,26 @@ def _analiza_segmento(crudo, branch, _depth, _env, _xargs, base_cambiada, incomp
 
 
 # --------------------------------------------------------------- decisión ----
+def _repositorio_externo(rel, project_dir):
+    """Raíz del repositorio git (directorio con `.git`, fichero o carpeta) que contiene la ruta absoluta `rel`
+    cuando está fuera del proyecto; None si es relativa, está dentro del proyecto o no está en ningún repositorio.
+    El fichero no tiene que existir: se sube desde su directorio hasta la raíz del disco."""
+    if not os.path.isabs(rel):
+        return None
+    ruta = os.path.normcase(os.path.abspath(rel))
+    proyecto = os.path.normcase(os.path.abspath(project_dir)) if project_dir else None
+    if proyecto and (ruta == proyecto or ruta.startswith(proyecto.rstrip(os.sep) + os.sep)):
+        return None
+    d = os.path.dirname(os.path.abspath(rel))
+    while True:
+        if os.path.exists(os.path.join(d, ".git")):
+            return d
+        padre = os.path.dirname(d)
+        if padre == d:
+            return None
+        d = padre
+
+
 def decide(payload, project_dir, cfg=None, branch=None, branch_fn=None, agent="implementer"):
     """Devuelve la razón de deny (str) o None. Pura salvo `branch_fn` (inyectable en tests).
     `agent`: `implementer` (default) o `architect` (alcance propio; sin regla ramaPrincipal)."""
@@ -3137,12 +3157,24 @@ def decide(payload, project_dir, cfg=None, branch=None, branch_fn=None, agent="i
         if agent == "architect":
             return None
         if cfg.get("ramaPrincipal", True) and rels:
-            if branch is None and branch_fn is not None:
-                branch = branch_fn(project_dir)
-            if branch in MAIN_BRANCHES:
-                fuera = [r for r in rels if not es_ledger(r)]
-                if fuera:
-                    return (f"estás en «{branch}» y vas a escribir «{fuera[0]}»: trabaja en una rama "
+            # Cada fichero se juzga con la rama del repositorio que lo contiene: un worktree en rama de trabajo no
+            # depende del checkout principal, y un repositorio ajeno en `main` no pasa por estar el proyecto en una rama.
+            # Dentro del proyecto, con ruta relativa o fuera de todo repositorio decide la rama del proyecto.
+            ramas = {}
+            for rel in rels:
+                if es_ledger(rel):
+                    continue
+                raiz = _repositorio_externo(rel, project_dir) if branch_fn is not None else None
+                if raiz is None:
+                    if branch is None and branch_fn is not None:
+                        branch = branch_fn(project_dir)
+                    rama = branch
+                else:
+                    if raiz not in ramas:
+                        ramas[raiz] = branch_fn(raiz)
+                    rama = ramas[raiz]
+                if rama in MAIN_BRANCHES:
+                    return (f"estás en «{rama}» y vas a escribir «{rel}»: trabaja en una rama "
                             f"(feature/<slug>) — P2 del implementer. Crea la rama (`git checkout -b feature/<slug>`) "
                             f"y repite la edición; el ledger tasks.md sí puede tocarse aquí.")
         return None
