@@ -122,3 +122,57 @@ def test_reading_integrations_opens_no_network_connection(tmp_path, monkeypatch)
         service.close()
     assert value['execution'] == 'not_run'
     assert attempts == []
+
+
+# --- el archivo que se leyó de verdad (fix1) -------------------------------------------------------------------
+
+def write(tmp_path, name, content):
+    path = tmp_path / '.claude' / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content if isinstance(content, str) else json.dumps(content), encoding='utf-8')
+
+
+def read_files(tmp_path, files, services=None):
+    for name, content in files.items():
+        write(tmp_path, name, content)
+    if services is not None:
+        write(tmp_path, 'knowledge-services/taxonomy.json', {'backends': services})
+    registry = load('console_workspaces.py')
+    module = load('console_service.py')
+    service = module.Service({'one': registry.Workspace('one', 'One', tmp_path, ())}, sessions=SimpleNamespace(close=lambda: None))
+    try:
+        return service.integrations('one')['estado']
+    finally:
+        service.close()
+
+
+def test_a_legacy_jira_declaration_names_the_legacy_file_and_not_integrations_json(tmp_path):
+    estado = read_files(tmp_path, {'jira.json': {'enabled': True, 'cloudId': 'fixture'}})
+    assert estado['estado'] == 'configurados' and estado['valida'] is True
+    assert estado['archivo'] == '.claude/jira.json'
+
+
+def test_an_invalid_legacy_file_is_unreadable_and_names_that_file(tmp_path):
+    estado = read_files(tmp_path, {'jira.json': '{broken'})
+    assert estado['estado'] == 'ilegible' and estado['valida'] is False
+    assert estado['archivo'] == '.claude/jira.json'
+    assert 'integrations.json' not in json.dumps(estado)
+
+
+def test_several_files_read_are_all_named_in_relative_form(tmp_path):
+    estado = read_files(tmp_path, {'jira.json': {'enabled': True}, 'confluence.json': {'enabled': True}})
+    assert estado['archivo'] == '.claude/jira.json, .claude/confluence.json'
+    assert estado['archivos'] == ['.claude/jira.json', '.claude/confluence.json']
+
+
+def test_a_disabled_declaration_with_an_active_memory_service_names_both_files(tmp_path):
+    estado = read_files(tmp_path, {'integrations.json': {'version': 1, 'bindings': [{**BINDING, 'enabled': False}]}},
+                        services={'kairos': {'type': 'kairos', 'enabled': True}})
+    assert estado['estado'] == 'configurados'
+    assert estado['archivos'] == ['.claude/integrations.json', '.claude/knowledge-services/taxonomy.json']
+
+
+def test_a_project_that_declined_integrations_with_no_bindings_reads_as_no_services(tmp_path):
+    estado = read_files(tmp_path, {'integrations.json': {'version': 1, 'bindings': []}})
+    assert estado['estado'] == 'sin_servicios'
+    assert estado['valida'] is None

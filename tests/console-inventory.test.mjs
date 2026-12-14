@@ -45,15 +45,15 @@ function catalogFixture(t,value){
  const doc={body:new Element('body'),createElement:tag=>new Element(tag),createElementNS:(_,tag)=>new Element(tag),
   createTextNode:text=>({textContent:text,children:[]}),getElementById:id=>doc.body.querySelector('#'+id)}
  doc.activeElement=doc.body
- for(const id of ['catalog-content','catalog-search','memory-search-form']){const node=new Element(id==='catalog-search'?'input':'div');node.id=id;doc.body.append(node)}
+ for(const id of ['overview-content','activity-content','memory-content','integrations-content','catalog-content','catalog-search','memory-search','memory-search-form']){const node=new Element(id==='catalog-search'?'input':'div');node.id=id;doc.body.append(node)}
  const previous=globalThis.document;globalThis.document=doc;t.after(()=>{globalThis.document=previous})
- let reads=0
+ let reads=0,current=value;const paths=[]
  const context=createContext({state:{epoch:1,view:'catalog'},notice(){},safe:fn=>fn,navigate(){},
-  newSession:async(...args)=>{drafts.push(args)},api:async()=>{reads++;return typeof value==='function'?value():value}})
+  newSession:async(...args)=>{drafts.push(args)},api:async path=>{reads++;paths.push(path);return typeof current==='function'?current():current}})
  const drafts=[]
  const text=node=>all(node).map(kid=>kid.textContent).filter(Boolean).join(' ')
  const content=doc.getElementById('catalog-content')
- return {doc,context,drafts,content,reads:()=>reads,all,text:()=>text(content),
+ return {doc,context,drafts,content,paths,setValue:v=>{current=v},reads:()=>reads,all,text:()=>text(content),
   control:id=>doc.getElementById(id),
   async choose(id,v){const node=doc.getElementById(id);node.value=v;await node.fire('change')},
   async search(v){const node=doc.getElementById('catalog-search');node.value=v;await node.fire('input')},
@@ -138,4 +138,47 @@ test('the skill action is named for preparing a message to use the procedure and
  assert.ok(action)
  await action.click()
  assert.equal(view.drafts.length,1)
+})
+
+test('Volver a consultar asks the server to recompute instead of repeating the ordinary read',async t=>{
+ const view=catalogFixture(t,{status:'unavailable',agents:[],skills:[],commands:[]})
+ await view.context.catalog()
+ assert.equal(view.paths.at(-1),'catalog')
+ await view.button('Volver a consultar').click()
+ assert.equal(view.paths.at(-1),'catalog/refresh')
+})
+
+test('every origin of the conflicts of a piece is shown, not only those of the first entry',async t=>{
+ const value=inventory()
+ value.extensions.pieces.push({id:'p3',name:'tdd',kind:'skill',scope:'project',runtime:'claude-code',source:'project/.claude/skills/tdd/SKILL.md',description:'Mi tdd'},
+  {id:'p4',name:'tdd',kind:'command',scope:'project',runtime:'claude-code',source:'project/.claude/commands/tdd.md',description:'Mi comando'})
+ const mine=[{ambito:'project',entorno:'claude-code',fuente:'project/.claude/skills/tdd/SKILL.md'},{ambito:'project',entorno:'claude-code',fuente:'project/.claude/commands/tdd.md'}]
+ value.extensions.conflicts=[{name:'tdd',kind:'invocable',ids:['p3','p4'],procedencias:mine},
+  {name:'tdd',kind:'invocable',ids:['p3','p4'],bundled_source:'skills/tdd/SKILL.md',procedencias:[{ambito:'bundle',entorno:'claude-code',fuente:'skills/tdd/SKILL.md'},...mine]}]
+ const view=catalogFixture(t,value)
+ await view.context.catalog()
+ const text=view.text()
+ assert.ok(text.includes('Bundle · claude-code · skills/tdd/SKILL.md'))
+ assert.ok(text.includes('Proyecto · claude-code · project/.claude/commands/tdd.md'))
+ assert.ok(text.includes('Proyecto · claude-code · project/.claude/skills/tdd/SKILL.md'))
+})
+
+test('a filter chosen in one project does not survive into the next one',async t=>{
+ const view=catalogFixture(t,inventory())
+ await view.context.catalog()
+ await view.choose('catalog-filter-runtime','opencode')
+ view.context.clear()
+ const other=inventory();other.extensions.pieces=other.extensions.pieces.filter(piece=>piece.runtime!=='opencode')
+ view.setValue(other)
+ await view.context.catalog()
+ assert.ok(view.names().includes('analyst'),'the new project shows its pieces, not an empty list')
+ assert.equal(view.control('catalog-filter-runtime').value,'all')
+})
+
+test('Quitar filtros leaves the focus on the search field',async t=>{
+ const view=catalogFixture(t,inventory())
+ await view.context.catalog()
+ await view.search('zzz-no-existe')
+ await view.button('Quitar filtros').click()
+ assert.equal(view.doc.activeElement,view.control('catalog-search'))
 })

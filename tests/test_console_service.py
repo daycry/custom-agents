@@ -529,3 +529,59 @@ def test_the_conflict_keys_that_already_existed_keep_their_names(tmp_path):
     conflict = value['extensions']['conflicts'][0]
     assert {'runtime', 'kind', 'name', 'ids', 'resolution'} <= set(conflict)
     assert conflict['bundled_source'] == 'skills/tdd/SKILL.md'
+
+
+def failing_then_working_catalog(tmp_path, monkeypatch):
+    registry = load('console_workspaces.py')
+    module = load('console_service.py')
+    service = module.Service({'one': registry.Workspace('one', 'One', tmp_path, ())}, sessions=SimpleNamespace(close=lambda: None))
+    clock = [1000.0]
+    service.reads.clock = lambda: clock[0]
+    state = {'calls': 0, 'works': False}
+
+    def build_inventory(*args, **kwargs):
+        state['calls'] += 1
+        if not state['works']:
+            raise OSError('synthetic read failure')
+        return {'status': 'ok', 'complete': True, 'agents': [], 'skills': [], 'commands': []}
+
+    original = module.C.sibling
+    monkeypatch.setattr(module.C, 'sibling', lambda name: SimpleNamespace(build_inventory=build_inventory) if name == 'build_panel.py' else original(name))
+
+    def settle():
+        for thread in tuple(service.reads.threads):
+            thread.join(timeout=5)
+
+    return service, clock, state, settle
+
+
+def test_volver_a_consultar_recomputes_a_failed_catalog_through_the_real_cache_without_waiting_a_minute(tmp_path, monkeypatch):
+    service, clock, state, settle = failing_then_working_catalog(tmp_path, monkeypatch)
+    try:
+        service.catalog('one');settle()
+        assert service.catalog('one')['status'] == 'unavailable' and state['calls'] == 1
+        clock[0] += 5
+        service.catalog('one');settle()
+        assert state['calls'] == 1, 'the ordinary read still waits for its age'
+        state['works'] = True
+        service.catalog('one', force=True);settle()
+        assert state['calls'] == 2
+        assert service.catalog('one')['status'] == 'ok'
+    finally:
+        service.close()
+
+
+def test_forcing_the_catalog_keeps_a_minimum_interval_and_the_thread_cap(tmp_path, monkeypatch):
+    service, clock, state, settle = failing_then_working_catalog(tmp_path, monkeypatch)
+    try:
+        service.catalog('one');settle()
+        for _ in range(20):
+            service.catalog('one', force=True)
+        settle()
+        assert state['calls'] == 1, 'repeated forcing within the minimum interval reads again'
+        clock[0] += 3
+        service.catalog('one', force=True);settle()
+        assert state['calls'] == 2
+        assert len(service.reads.threads) <= 4
+    finally:
+        service.close()

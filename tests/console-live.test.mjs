@@ -86,6 +86,7 @@ function activityFixture(t){
   remove(){const parent=this.parentNode;parent.children.splice(parent.children.indexOf(this),1);this.parentNode=null}
   replaceWith(node){const parent=this.parentNode;parent.children[parent.children.indexOf(this)]=node;node.parentNode=parent;this.parentNode=null}
   get childElementCount(){return this.children.length}
+  get options(){return this.children}
   get isConnected(){return doc.body.contains(this)}
   contains(node){return this===node||this.children.some(child=>child.contains?.(node))}
   querySelectorAll(selector){
@@ -109,7 +110,7 @@ function activityFixture(t){
   focus(options){doc.activeElement=this;this.focusOptions=options}
   scrollIntoView(){}
   showModal(){this.open=true}
-  close(){this.open=false;for(const listener of this.listeners.get('close')||[])listener({currentTarget:this})}
+  close(){this.open=false;queueMicrotask(()=>{for(const listener of this.listeners.get('close')||[])listener({currentTarget:this})})}   // the close event is asynchronous in a browser
   closest(){return null}
  }
  const root=new Element('main')
@@ -986,6 +987,7 @@ test('the fake DOM returns a NodeList without array methods, as a browser does',
  assert.deepEqual([...list],[])
 })
 
+const settleEvents=()=>new Promise(done=>setImmediate(done))
 const startGoals=[['Continuar una conversación','sessions'],['Comprobar una operación','activity'],['Buscar una decisión','memory'],
  ['Ver servicios configurados','integrations'],['Encontrar un procedimiento','catalog']]
 const memoryReply={status:'ok',complete:true,entradas:[],issues:[],bandeja:{},journal:{},observed_at:'2026-12-11T12:53:00Z',freshness:{state:'current',age_seconds:1}}
@@ -1030,6 +1032,7 @@ test('Escape closes Cómo empezar without navigating and returns the focus to th
  const {dialog,written,doc,helpButton}=await helpFixture(t)
  written.length=0
  dialog.close()
+ await settleEvents()
  assert.equal(dialog.open,false)
  assert.deepEqual(written,[])
  assert.equal(doc.activeElement,helpButton)
@@ -1038,6 +1041,39 @@ test('Escape closes Cómo empezar without navigating and returns the focus to th
 test('the help dialog is titled Cómo empezar',()=>{
  const html=readFileSync(new URL('../skills/plugin-panel/assets/control-center.html',import.meta.url),'utf8')
  assert.match(html,/<dialog id="help-dialog"[^>]*>.*<h2[^>]*>Cómo empezar<\/h2>/s)
+})
+
+test('after Ir a la sección the focus stays on the page and the late close event does not pull it back to the help button',async t=>{
+ const {goals,doc,helpButton}=await helpFixture(t)
+ await activityNodes(goals()[2]).find(node=>node.tagName==='BUTTON').click()
+ await settleEvents()
+ assert.notEqual(doc.activeElement,helpButton)
+ assert.equal(doc.activeElement,doc.getElementById('main'))
+})
+
+test('choosing a section in the command palette leaves the focus on the page, not on the palette button',async t=>{
+ const fixture=await footerFixture(t)
+ const trigger=fixture.doc.getElementById('palette-trigger')
+ trigger.focus()
+ await trigger.click()
+ const item=activityNodes(fixture.doc.getElementById('palette-results')).find(node=>node.tagName==='BUTTON'&&activityText(node)==='Planes y tareas')
+ assert.ok(item,'the palette offers the section')
+ await item.click()
+ await settleEvents()
+ assert.notEqual(fixture.doc.activeElement,trigger)
+ assert.equal(fixture.doc.activeElement,fixture.doc.getElementById('main'))
+})
+
+test('Preparar configuración opens a reviewable draft in the session dialog and sends nothing',async t=>{
+ const view=await integrationsFixture(t,integrationReply('configurados',{integrations:{status:'declared',bindings:[bound],diagnostics:[]}}))
+ const sent=[]
+ const real=globalThis.fetch
+ globalThis.fetch=async(path,options={})=>{if((options.method||'GET')!=='GET')sent.push([options.method,String(path)]);return real(path,options)}
+ t.after(()=>{globalThis.fetch=real})
+ await view.find('Preparar configuración en una conversación').click()
+ assert.equal(view.doc.getElementById('session-dialog').open,true)
+ assert.equal(view.doc.getElementById('session-name').value,'Preparar configuración')
+ assert.deepEqual(sent,[])
 })
 
 test('the shell owns the observation footer DOM access',()=>{
