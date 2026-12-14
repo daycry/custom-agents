@@ -934,6 +934,11 @@ RED: `tests/test_console_integrations_states.py (estados de Integraciones)` fall
 
 - `python -m pytest -q tests/test_console_service.py tests/test_console_integrations_states.py` → exit 0, `35 passed in 58.99s`: `estado` = `sin_servicios`, `desactivados`, `ilegible` (con `.claude/integrations.json` o `.claude/knowledge-services/taxonomy.json`) o `configurados`, `conexion: sin_comprobar`; sin rutas absolutas en ningún estado y `socket` sustituido (ninguna conexión fuera de `127.0.0.1`). `integration-route.py` no cambia.
 
+**Evidencia fix1** · 2026-12-14. RED: `tests/test_console_integrations_states.py` con 5 pruebas en rojo (heredado jira/confluence con archivo equivocado o inexistente, varios archivos, integraciones desactivadas con taxonomía activa, bindings vacíos como «desactivados»); commit RED `579e11f`, GREEN `16afae3`.
+
+- `estado.archivo`/`archivos` nombran los archivos leídos de verdad, en ruta relativa (`.claude/integrations.json`, `.claude/jira.json`, `.claude/confluence.json`, taxonomía; solo los fallidos si es ilegible); `{"version":1,"bindings":[]}` (rechazo en /setup) da «Sin servicios declarados».
+- `python -m pytest -q tests/test_console_service.py tests/test_console_integrations_states.py` → exit 0, `42 passed in 203.46s`.
+
 ### T-22 — U4 cliente: tarjetas, operación en texto llano, Reintentar lectura y ayuda
 
 - **Descripción**: El cliente pinta cada estado y **Reintentar lectura**, nombra la operación en texto llano («Permite solicitar lectura de tareas»), renombra el botón a **Preparar configuración en una conversación**, retira «puerto común» y «core» y añade la ayuda «¿Qué se ha comprobado?».
@@ -971,6 +976,11 @@ RED: `tests/console-live.test.mjs + tests/test_console_errors_and_live_region.py
 
 - `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 76 · pass 76 · fail 0` (con T-25): títulos «Entornos y servicios configurados», «Sin servicios declarados», «Servicios desactivados», «Configuración ilegible · revisa .claude/integrations.json» con **Reintentar lectura** (sin invitación a conectar), «Declarado en el proyecto · conexión sin comprobar», «Permite solicitar lectura de tareas», botón **Preparar configuración en una conversación** y ayuda **¿Qué se ha comprobado?**.
 - `python -m pytest -q tests/test_console_errors_and_live_region.py` → exit 0, `6 passed in 0.46s`: ni «puerto común» ni «core» en los textos de UI.
+
+**Evidencia fix1** · 2026-12-14. RED: `tests/console-live.test.mjs` — el test de **Preparar configuración** no existía (Minor 5); el DOM falso no tenía `options`; commit RED `579e11f`, GREEN `16afae3`.
+
+- Nueva prueba: pulsar **Preparar configuración en una conversación** abre el diálogo de sesión con el borrador «Preparar configuración» y no envía ninguna petición de escritura. La ayuda y el aviso ilegible usan `estado.archivo` corregido en T-21.
+- `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 79 · pass 79 · fail 0`; `python -m pytest -q tests/test_console_errors_and_live_region.py` → exit 0, `6 passed in 1.06s`.
 
 ### T-23 — U5 datos: conflictos con las dos procedencias y tipo en la proyección
 
@@ -1015,7 +1025,7 @@ RED: `tests/test_console_service.py (procedencias de conflicto)` falló con KeyE
 - **Previsión IA**: 1,85M in / 160k out tok · 16 €
 - **Dependencias**: T-23
 - **Tipo**: frontend
-- **Archivos**: `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/control-center.css`, `tests/console-inventory.test.mjs`, `tests/test_panel_catalogo_ui.py`
+- **Archivos**: `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/control-center.css`, `tests/console-inventory.test.mjs`, `tests/test_panel_catalogo_ui.py`, `skills/plugin-panel/scripts/console_snapshots.py`, `skills/plugin-panel/scripts/control_center.py`, `tests/test_console_service.py` (fix1)
 - **Cubre (tests)**: E2E-07
 - **Changelog**: Capacidades se organiza en tres grupos, con filtros de ámbito, entorno y tipo junto al buscador, conflictos con sus dos procedencias y un aviso propio si el catálogo no se pudo leer.
 - **Verificación**:
@@ -1042,6 +1052,11 @@ RED: `tests/console-inventory.test.mjs (grupos, filtros, conflictos, ilegible)` 
 
 - `node --test tests/console-inventory.test.mjs` → exit 0, `ℹ tests 14 · pass 14 · fail 0`: título «Qué puedes usar en este proyecto» y grupos «Especialistas», «Procedimientos y comandos», «Herramientas y automatizaciones»; etiqueta de tipo sin el estilo de conexión; tabla de cinco combinaciones de ámbito, entorno, tipo y buscador; «Ninguna coincidencia» con **Quitar filtros**; conflicto con las dos procedencias; «No se pudo leer el catálogo» con **Volver a consultar**; acción **Preparar mensaje para usar este procedimiento**.
 - `python -m pytest -q tests/test_panel_catalogo_ui.py` → exit 0, `5 passed in 6.86s`.
+
+**Evidencia fix1** · 2026-12-14. RED: 2 pytest (`Volver a consultar` y el intervalo mínimo por la caché real) y 4 Node en `tests/console-inventory.test.mjs` (ruta `catalog/refresh`, todas las procedencias, filtro tras cambiar de workspace, foco de **Quitar filtros**) en rojo; commit RED `579e11f`, GREEN `16afae3`.
+
+- `Snapshots.get(..., force=True)` salta la edad de 60 s con un intervalo mínimo de 2 s y conserva el tope de hilos; ruta `GET catalog/refresh`; el botón la usa. Conflictos: se unen las procedencias de todas las entradas de la pieza. `catalogFilters` se reinicia en `clear()` y si su valor ya no tiene opción; **Quitar filtros** enfoca el buscador. Archivos añadidos: `skills/plugin-panel/scripts/console_snapshots.py`, `skills/plugin-panel/scripts/control_center.py`, `tests/test_console_service.py`.
+- `node --test tests/console-inventory.test.mjs` → exit 0, `ℹ tests 18 · pass 18 · fail 0`; `python -m pytest -q tests/test_panel_catalogo_ui.py` → exit 0, `5 passed in 5.10s`; snapshots, HTTP y nombres: `197 passed`.
 
 ### T-25 — U8: «Cómo empezar» con cinco objetivos
 
@@ -1079,6 +1094,11 @@ RED: `tests/console-live.test.mjs (Cómo empezar)` falló con 3 en rojo por aser
 
 - `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 76 · pass 76 · fail 0`: cinco objetivos en orden con ejemplo e **Ir a la sección**, que navega y cierra; Escape cierra sin navegar y el foco vuelve al botón de ayuda; la URL solo lleva `workspace` y `view`.
 - No había deuda de fases anteriores con destino T-21..T-25.
+
+**Evidencia fix1** · 2026-12-14. RED: 2 pruebas en `tests/console-live.test.mjs` con el evento `close` del DOM falso ya asíncrono (tras **Ir a la sección** y tras elegir en la paleta, el foco volvía al botón de ayuda/paleta después de `main.focus()`); commit RED `579e11f`, GREEN `16afae3`.
+
+- `app.closeDialog(id,{returnFocus:false})` marca el diálogo para que el `close` tardío no devuelva el foco; lo usan **Ir a la sección** y la paleta. Escape sigue devolviendo el foco al botón de ayuda.
+- `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 79 · pass 79 · fail 0`.
 
 ## Fase 7 — Guía, pruebas y cierre de la consola
 
