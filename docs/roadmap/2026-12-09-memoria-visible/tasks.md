@@ -567,6 +567,11 @@ RED: `tests/test_plugin_panel_transitions.py (indice lateral task-plans.json)` f
 - `python -m pytest -q tests/test_plugin_panel_transitions.py` → exit 0, 12 passed: índice `task-plans.json` junto a `task-transitions.json`, escrito bajo el mismo bloqueo y acotado a los planes con transiciones vigentes; un escritor anterior (solo filas v1) y el escritor con índice no pierden filas; un índice ilegible no impide registrar y se reconstruye; el lector anterior (`task_transitions`) sigue listando las filas.
 - La fila v1 sigue siendo `set(row) == TASK_EVENT_FIELDS` con `schema_version == 1` (sin campo nuevo).
 
+**Evidencia fix1** · RED `d701c48` / GREEN `ec38dd7` · 2026-12-14.
+
+- RED: `tests/test_plugin_panel_transitions.py` falló con un índice de más de 64 KiB, un índice que es un directorio, un índice con `state_busy` simulado (todas las transiciones salían `unreadable` con 0 filas y el siguiente `record` no lo reparaba). GREEN: `_task_plans_read` lee cualquier fallo del índice como vacío y devuelve su firma para que el siguiente `record` lo reconstruya; un directorio no se toca (el `write` falla en silencio) y sus ficheros quedan intactos. 4 pytest nuevos (más el de basura, ya verde).
+- `python -m pytest -q tests/test_plugin_panel_transitions.py` → 16 passed (el de 7 s incluido en la suite de la fase).
+
 ### T-14 — U3b servidor: resolución del plan y estado de lectura de transiciones
 
 - **Descripción**: El servidor resuelve el plan de cada transición: con índice, por slug; para registros antiguos, por SHA-256[:16] del nombre de cada carpeta de `docs/roadmap/` del workspace activo, con coincidencia única o «Plan sin identificar». Devuelve el título de la tarea desde su `tasks.md`. `task_transitions` distingue «sin eventos» de «lectura fallida».
@@ -602,6 +607,13 @@ RED: `tests/test_console_service.py + tests/test_plugin_panel_transitions.py (re
 
 - `python -m pytest -q tests/test_plugin_panel_transitions.py tests/test_console_service.py` → exit 0, 29 passed: iniciativa y título por transición, índice o hash único dentro del workspace, hash sin carpeta o índice que nombra una carpeta ajena = «sin_identificar» sin aproximar, `task_transitions_status: ok|unreadable` (fichero ilegible distinto de ausente/vacío).
 - Coste observado en reposo (medición posterior): `actividad` pasa de 79.332 a 118.975 B/min por los campos añadidos a cada fila; pendiente de valorar si el servidor debe recortar a las 20 filas que muestra el cliente.
+
+**Evidencia fix1** · RED `d701c48` / GREEN `ec38dd7` · 2026-12-14.
+
+- Gap 1 (CWE-212): `titulo` e `iniciativa` pasan por `C.scrub(…, workspace.root)`; el test compara con el título de `service.plan()` y exige que ni el `ghp_…` ni el directorio personal salgan en `/actividad`. `_scrub_history` no necesita cubrir `task_transitions`: el resto de campos son vocabulario cerrado y los dos textos libres se depuran en `resolve_transitions`.
+- Gap 3: caché de títulos por plan con la firma (mtime_ns, tamaño) de su `tasks.md` (64 entradas) y títulos solo para las 20 filas más recientes que pinta el cliente. Un segundo sondeo sin cambios hace 0 llamadas a `DATA.plan`; con 128 planes el primer sondeo hace ≤ 20; un ledger modificado se vuelve a leer.
+- Gap 5: un `task-transitions.json` de 0 bytes o en blanco es `ok` sin filas ni aviso (también el siguiente `record` lo escribe).
+- `python -m pytest -q tests/test_plugin_panel_transitions.py tests/test_console_service.py` → verde (suite de 324 passed junto a sesiones, errores, HTTP, nombres, actividad y `usage_meter_task_states`).
 
 ### T-15 — U3b cliente: «{iniciativa} · T-03 · {título}» y Ver tarea
 
@@ -640,6 +652,12 @@ RED: `tests/console-live.test.mjs (fila con iniciativa y título, Ver tarea, sin
 - `node --test tests/console-live.test.mjs` → exit 0, 42 pass / 0 fail: dos transiciones de iniciativas distintas muestran «{iniciativa} · T-03 · {título}» y cada **Ver tarea** abre (`navigate('plan')` + `openTask`) la de su plan; «Plan sin identificar» sin botón; aviso «No se pudieron leer los cambios de estado de tareas» solo con lectura fallida; un servidor anterior (sin `plan_estado`) conserva la línea previa; **Ver tarea** no escribe en `history` ni lleva `href`.
 - `python -m pytest -q tests/test_plugin_panel_transitions.py` → exit 0, 12 passed (incluye el lector anterior sobre un fichero con índice).
 - Nota CA-29: `navigate('plan')` fija `plan=<id de 16 hex>` en el fragmento de la URL, igual que abrir un plan desde la cartera; la tarea y el título no llegan a la URL.
+
+**Evidencia fix1** · RED `d701c48` / GREEN `ec38dd7` · 2026-12-14.
+
+- Gap 4 (decisión del orquestador): el fragmento `#workspace=…&view=plan&plan=<id16>` es el estado de ruta que ya usaba la cartera y no cuenta como «datos». El test arranca el `control-center.js` real, pulsa **Ver tarea** y comprueba que lo escrito en la URL solo tiene las claves `workspace`, `view` y `plan` (16 hex) y no contiene título, iniciativa ni `T-`. Ya estaba en verde: la lógica era correcta y el test anterior no podía fallar.
+- Gap 6: **Ver tarea** solo se ofrece si el título no es null; ante el 404 del detalle, el diálogo muestra «No se pudo leer la tarea» con el mensaje del error en vez de quedarse en «Leyendo la tarea…» (RED observado: título `Leyendo la tarea…`). El fixture de Node ganó `showModal`/`close`.
+- `node --test tests/console-live.test.mjs` → exit 0, 45 pass / 0 fail.
 
 ### T-16 — U7: mensajes de `turn_budget` y `session_budget` separado en dos códigos
 
