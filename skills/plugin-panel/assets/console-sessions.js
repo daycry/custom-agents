@@ -19,14 +19,14 @@ export function createSessions(app){
  }
  function draft(text){$('chat-input').value=text||'';saveDraft();updateComposer()}
  function parentTitle(value,id){return (value.sessions||[]).find(s=>s.id===id)?.title}
- function activityOpen(root){return root.querySelectorAll('details').filter(node=>node.open).map(node=>node.id)}
+ function activityOpen(root){return [...root.querySelectorAll('details')].filter(node=>node.open).map(node=>node.id)}
  function renderInventory(value){
   nativeInventory=value
   const query=$('session-search').value.trim().toLowerCase()
   const rows=externalSessions(value,state.sessions).filter(s=>s.title.toLowerCase().includes(query))
   // The providers renew their observation time on every query; only a real change rebuilds the block.
   const signature=JSON.stringify([rows,value.status,value.complete,(value.providers||[]).map(({observed_at,...rest})=>rest),value.freshness?.state,query])
-  if(signature===inventorySignature){for(const [node,source] of observedNodes)node.textContent='Leído: '+time(source.observed_at);return}
+  if(signature===inventorySignature){for(const [node,runtime] of observedNodes){const now=(value.providers||[]).find(p=>p.runtime===runtime);if(now?.observed_at)node.textContent='Leído: '+time(now.observed_at)}return}
   inventorySignature=signature;observedNodes=[]
   const root=$('native-session-inventory'),focusedId=root.contains(document.activeElement)?document.activeElement.id:null
   const openRows=new Set(activityOpen(root)),box=panel('Encontradas en otras aplicaciones · solo consulta','Conversaciones encontradas fuera de esta consola · Solo lectura')
@@ -40,7 +40,7 @@ export function createSessions(app){
    const label=source.status==='unsupported'?'sin descubrimiento externo':source.status==='ok'?'inventario leído':source.status==='partial'?'lectura parcial':'inventario no disponible'
    sources.append(el('span',name+' · '+label,'pill'))
    if(source.scope==='native_active_exact_cwd')sources.append(el('small','Claude: sesiones activas expuestas por su CLI; no es todo el histórico.','small-muted'))
-   if(source.observed_at){const read=el('small','Leído: '+time(source.observed_at),'small-muted');observedNodes.push([read,source]);sources.append(read)}
+   if(source.observed_at){const read=el('small','Leído: '+time(source.observed_at),'small-muted');observedNodes.push([read,source.runtime]);sources.append(read)}
    if(source.reason==='native_inventory_limit')sources.append(el('p','Se ha alcanzado el límite de 200 sesiones; el listado es parcial.','small-muted'))
   }
   body.append(sources)
@@ -51,8 +51,9 @@ export function createSessions(app){
     el('p',row.updated_at?'Última actualización: '+time(row.updated_at):'Inicio: '+time(row.created_at),'small-muted'))
    if(row.role)card.append(el('p','Rol informado: '+row.role,'small-muted'))
    if(row.parent_id)card.append(el('p','Subagente de '+(parentTitle(value,row.parent_id)||'otra conversación'),'small-muted'))
-   const technical=el('details',undefined,'native-technical');technical.id='native-technical-'+row.id;technical.open=openRows.has(technical.id)
-   technical.append(el('summary','Datos técnicos'),el('code',row.id))
+   const technical=el('details',undefined,'native-technical');technical.id='native-details-'+row.id;technical.open=openRows.has(technical.id)
+   const summary=el('summary','Datos técnicos');summary.id='native-technical-'+row.id   // the focusable node carries the stable id
+   technical.append(summary,el('code',row.id))
    if(row.parent_id)technical.append(el('code','Conversación padre: '+row.parent_id))
    card.append(technical)
    grid.append(card)
