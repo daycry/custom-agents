@@ -829,3 +829,61 @@ def test_el_fallo_de_limpieza_conserva_el_fallo_original_de_la_captura(cli, fake
     assert [call["arguments"]["event"]["event_type"] for call in tool_calls(server)
             if call["name"] == "remember"] == ["summary", "delete"]
     assert final_line(result) == "kairos-it: FALLO estado episódico: falló un trabajo del evento de prueba"
+
+
+def test_una_respuesta_perdida_con_recibo_diferido_espera_el_recibo_y_limpia(cli, fake_mcp):
+    """Kairos aplica el resumen, la respuesta se pierde (504) y el recibo aparece poco después,
+    como en la pila real: el arnés espera el recibo en vez de dar la entrega por no confirmada,
+    y envía la lápida para no dejar el evento de prueba vigente."""
+    run, _ = cli
+    applied = []
+    with fake_mcp(episodic=True) as server:
+        original_write, original_status = server.writes["remember"], server.reads["event_status"]
+
+        class LostResponse(server.RequestHandlerClass):
+            def _tool_response(self, message, name, args, action):
+                if name == "remember" and args.get("event", {}).get("event_type") == "summary":
+                    original_write(name, args)
+                    applied.append(monotonic())
+                    return self._respond(504, b"")
+                return super()._tool_response(message, name, args, action)
+
+        def delayed_status(name, args):
+            if applied and monotonic() - applied[0] < 1.5:
+                return server.format_tool_result({**args, "found": False})
+            return original_status(name, args)
+
+        server.RequestHandlerClass = LostResponse
+        server.reads["event_status"] = delayed_status
+        result = run("--fase", "episodica", port=server.port)
+        types = [call["arguments"]["event"]["event_type"] for call in tool_calls(server)
+                 if call["name"] == "remember"]
+
+    assert_ok(result)
+    assert types == ["summary", "delete"], types
+
+
+def test_un_fallo_de_limpieza_tras_una_captura_fallida_avisa_sin_depuracion(cli, fake_mcp):
+    run, _ = cli
+    with fake_mcp(episodic=True) as server:
+        original_status = server.reads["event_status"]
+        original_write = server.writes["remember"]
+
+        def status_with_failed_job(name, args):
+            row = original_status(name, args)["structuredContent"]
+            if "receipt" in row:
+                row = {**row, "complete": False, "jobs": [{"state": "failed"}]}
+            return server.format_tool_result(row)
+
+        def reject_tombstone(name, args):
+            if args["event"]["event_type"] == "delete":
+                return server.format_tool_result("Input validation error: lápida rechazada", is_error=True)
+            return original_write(name, args)
+
+        server.reads["event_status"] = status_with_failed_job
+        server.writes["remember"] = reject_tombstone
+        result = run("--fase", "episodica", port=server.port)
+
+    assert result.returncode == 1
+    assert final_line(result) == "kairos-it: FALLO estado episódico: falló un trabajo del evento de prueba"
+    assert re.search(r"^kairos-it: AVISO limpieza: .*evento de prueba", result.stderr, re.MULTILINE), result.stderr
