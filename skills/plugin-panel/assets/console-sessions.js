@@ -43,9 +43,11 @@ export function createSessions(app){
   for(const row of rows){
    const card=el('article',undefined,'native-session-card')
    card.append(provider(row.runtime),el('h3',row.title),el('span','Estado no confirmado','pill'),
-    el('p',row.updated_at?'Última actualización: '+time(row.updated_at):'Inicio: '+time(row.created_at),'small-muted'),el('code',row.id))
+    el('p',row.updated_at?'Última actualización: '+time(row.updated_at):'Inicio: '+time(row.created_at),'small-muted'))
    if(row.role)card.append(el('p','Rol informado: '+row.role,'small-muted'))
    if(row.parent_id)card.append(el('p','Subagente de '+row.parent_id,'small-muted'))
+   const technical=el('details',undefined,'native-technical');technical.append(el('summary','Datos técnicos'),el('code',row.id))
+   card.append(technical)
    grid.append(card)
   }
   if(rows.length)body.append(grid)
