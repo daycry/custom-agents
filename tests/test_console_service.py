@@ -515,7 +515,7 @@ def test_a_name_conflict_reaches_the_client_with_the_scope_environment_and_relat
         '.claude/skills/tdd/SKILL.md': '---\nname: tdd\ndescription: mi tdd\n---\ncuerpo\n',
         '.claude/commands/tdd.md': '---\ndescription: mi comando\n---\ncuerpo\n'})
     conflicts = value['extensions']['conflicts']
-    invocable = [c for c in conflicts if c['kind'] == 'invocable' and c['name'] == 'tdd'][0]
+    invocable = [c for c in conflicts if c['kind'] == 'invocable' and c['name'] == 'tdd' and 'bundled_source' in c][0]
     origins = invocable['procedencias']
     assert len(origins) == len(invocable['ids']) + 1 >= 3
     assert {o['ambito'] for o in origins} == {'bundle', 'project'}

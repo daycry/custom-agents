@@ -390,10 +390,28 @@ class Service:
             # sibling() creates a fresh module namespace, including its scrubber.
             # No other project's reader waits on this builder's local globals.
             builder=C.sibling('build_panel.py')
-            return builder.build_inventory(C.BUNDLE,project=str(workspace.root),cwd=str(workspace.root),include_user=False,
-                                           scrub=lambda text:C.scrub(text,workspace.root))
+            value=builder.build_inventory(C.BUNDLE,project=str(workspace.root),cwd=str(workspace.root),include_user=False,
+                                          scrub=lambda text:C.scrub(text,workspace.root))
+            return self.with_conflict_origins(value)
         return self.snapshot(workspace,'catalog',compute,{'status':'calculating','complete':False,
                              'agents':[],'skills':[],'commands':[]},60)
+    @staticmethod
+    def with_conflict_origins(value):
+        """Adds `procedencias` (scope, environment, relative source) of EVERY piece in each name conflict; no key is renamed."""
+        extensions=value.get('extensions') if type(value) is dict else None
+        if type(extensions) is not dict:return value
+        pieces={piece.get('id'):piece for piece in extensions.get('pieces') or () if type(piece) is dict}
+        for conflict in extensions.get('conflicts') or ():
+            if type(conflict) is not dict:continue
+            origins=[]
+            if conflict.get('bundled_source'):
+                origins.append({'ambito':'bundle','entorno':conflict.get('runtime') or 'desconocido','fuente':conflict['bundled_source']})
+            for ident in conflict.get('ids') or ():
+                piece=pieces.get(ident,{})
+                origins.append({'ambito':'bundle' if piece.get('scope')=='bundle' else 'project','entorno':piece.get('runtime') or conflict.get('runtime') or 'desconocido',
+                                'fuente':piece.get('source') or 'desconocida'})
+            conflict['procedencias']=origins
+        return value
     def close(self):
         with self.discovery_lock:self.closing=True;peers=list(self.discovery_peers)
         for peer in peers:peer.close()
