@@ -8,6 +8,7 @@ import subprocess
 import sys
 from contextlib import contextmanager
 from pathlib import Path
+from time import monotonic
 
 import pytest
 
@@ -752,3 +753,79 @@ def test_un_rechazo_de_la_lapida_falla_al_momento_sin_esperar_su_recibo(cli, fak
     assert delete_ids
     assert not [call for call in history
                 if call["name"] == "event_status" and call["arguments"]["event_id"] in delete_ids]
+
+
+@pytest.mark.parametrize("rejection", ["isError", "HTTP 422"])
+def test_un_rechazo_del_resumen_falla_como_captura_sin_esperar_el_recibo(cli, fake_mcp, rejection):
+    run, _ = cli
+    reflected = "contenido privado reflejado " + " ".join(KEYS)
+    rejected_at = []
+    with fake_mcp(episodic=True) as server:
+        class RejectSummary(server.RequestHandlerClass):
+            def _tool_response(self, message, name, args, action):
+                if name == "remember" and args["event"]["event_type"] == "summary":
+                    rejected_at.append(monotonic())
+                    action = ({"error": f"Input validation error: {reflected}"} if rejection == "isError"
+                              else {"status": 422, "body": reflected})
+                return super()._tool_response(message, name, args, action)
+
+        server.RequestHandlerClass = RejectSummary
+        result = run("--fase", "episodica", port=server.port, settings={"KAIROS_IT_DEBUG": "1"})
+        finished_at = monotonic()
+
+    assert result.returncode == 1
+    assert all(value not in result.stdout + result.stderr for value in (*KEYS, "contenido privado reflejado"))
+    assert len(rejected_at) == 1
+    assert finished_at - rejected_at[0] < 6, final_line(result)
+    assert final_line(result).startswith("kairos-it: FALLO captura episódica:")
+    assert [call["arguments"]["event"]["event_type"] for call in tool_calls(server)
+            if call["name"] == "remember"] == ["summary"]
+
+
+def test_un_http_4xx_de_la_lapida_falla_como_limpieza_sin_esperar_el_recibo(cli, fake_mcp):
+    run, _ = cli
+    rejected_at = []
+    with fake_mcp(episodic=True) as server:
+        class RejectTombstone(server.RequestHandlerClass):
+            def _tool_response(self, message, name, args, action):
+                if name == "remember" and args["event"]["event_type"] == "delete":
+                    rejected_at.append(monotonic())
+                    action = {"status": 422, "body": WRITE_KEY}
+                return super()._tool_response(message, name, args, action)
+
+        server.RequestHandlerClass = RejectTombstone
+        result = run("--fase", "episodica", port=server.port)
+        finished_at = monotonic()
+
+    assert result.returncode == 1
+    assert WRITE_KEY not in result.stdout + result.stderr
+    assert len(rejected_at) == 1
+    assert finished_at - rejected_at[0] < 6, final_line(result)
+    assert final_line(result).startswith("kairos-it: FALLO limpieza:")
+
+
+def test_el_fallo_de_limpieza_conserva_el_fallo_original_de_la_captura(cli, fake_mcp):
+    run, _ = cli
+    with fake_mcp(episodic=True) as server:
+        original_status = server.reads["event_status"]
+        original_write = server.writes["remember"]
+
+        def status_with_failed_job(name, args):
+            row = original_status(name, args)["structuredContent"]
+            if "receipt" in row:
+                row = {**row, "complete": False, "jobs": [{"state": "failed"}]}
+            return server.format_tool_result(row)
+
+        def reject_tombstone(name, args):
+            if args["event"]["event_type"] == "delete":
+                return server.format_tool_result("Input validation error: lápida rechazada", is_error=True)
+            return original_write(name, args)
+
+        server.reads["event_status"] = status_with_failed_job
+        server.writes["remember"] = reject_tombstone
+        result = run("--fase", "episodica", port=server.port)
+
+    assert result.returncode == 1
+    assert [call["arguments"]["event"]["event_type"] for call in tool_calls(server)
+            if call["name"] == "remember"] == ["summary", "delete"]
+    assert final_line(result) == "kairos-it: FALLO estado episódico: falló un trabajo del evento de prueba"

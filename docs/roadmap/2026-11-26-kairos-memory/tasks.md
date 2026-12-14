@@ -1452,6 +1452,12 @@ RED: `tests/test_kairos_it_harness.py -k debug_episodico` falló con 3 failed, 3
 
 **Evidencia (GREEN · 2026-12-11)**: `KAIROS_IT_DEBUG=1` instrumenta el resultado del subproceso, las consultas del arnés y el envío de la lápida, con ambas claves excluidas de la salida. `pytest` del arnés → `39 passed in 140.65s` · `lint_plugin.py` → `0 errores · 16 avisos` previos · `scope-check.py --base 1436aaa` → `fuera de alcance (0)` · `usage-meter` Codex → `0,10 h IA · 7m de reloj`, cobertura completa.
 
+RED: `a315dc7` · Dos `AssertionError` en `tests/test_kairos_it_harness.py`: la lápida carecía de `content` y su rechazo agotaba la espera de 8 s · 2026-12-11.
+
+**Evidencia (GREEN · 2026-12-11)** `223c85f` · `pytest` del arnés → `41 passed` con `content` en la lápida y fallo inmediato ante el rechazo de la herramienta.
+
+RED: `tests/test_kairos_it_harness.py -k "rechazo_del_resumen or 4xx_de_la_lapida or conserva_el_fallo_original"` → `4 failed in 63.16s` (exit 1). Cuatro `AssertionError`: el resumen (`isError` y HTTP 422) y la lápida (HTTP 422) agotaron los 8 s, y el fallo de limpieza ocultó el fallo original de captura · 2026-12-14.
+
 ### T-30 — Un veredicto limpio posterior supera los gaps pendientes de intentos anteriores
 
 - **Descripción**: `ledger-write.py record` deja cada gap con su estado del momento (`pendiente: fix1`) y no admite reescribir un registro con veredicto («abre el intento siguiente»). Pero `ledger-lint.filas_pendientes_de_tarea` une las filas de TODOS los intentos, así que un gap ya corregido y verificado por un intento posterior con veredicto `limpio` sigue contando como pendiente: bloquea `ledger-archive.py --fases-cerradas` (el ledger de esta iniciativa está a 256 KB del tope de 262), el evento `aprobado` de `jira-flow` y los gaps del brief de `task-brief.py`. Regla: una fila pendiente de un intento N de la tarea X deja de contar si hay una sección posterior (intento > N) que menciona X con veredicto del plugin `limpio`; un pendiente sin ese cierre posterior, o con un intento posterior en `gaps`, sigue contando.
