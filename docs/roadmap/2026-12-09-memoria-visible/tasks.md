@@ -790,6 +790,11 @@ RED: `tests/console-live.test.mjs (recuento compartido, títulos, vacío por fil
 - `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 56 · pass 56 · fail 0` (con las pruebas de T-19 y T-20 ya incluidas). Recuento igual en Inicio y Sesiones con cobertura parcial; títulos «Conversaciones que puedes continuar aquí» y «Encontradas en otras aplicaciones · solo consulta»; el filtro sin aciertos dice «No hay conversaciones con ese título», no invita a abrir sesión y **Quitar filtro** vacía el campo, devuelve las tres conversaciones y enfoca el buscador.
 - Deuda: `docs/guides/session-visibility.md` (+ espejo EN) sigue nombrando «Sesiones externas del proyecto»; va a T-26/T-31.
 
+**Evidencia fix1** · 2026-12-14. RED: `tests/console-live.test.mjs` con 7 pruebas del fix1 en rojo (commit RED anterior al GREEN; la etiqueta `aria-label` y el texto «siguen debajo» entre ellas).
+
+- Minor 4: `tests/e2e/control-center.mjs:81` espera ahora `'≥ 1'` con el fixture parcial (puppeteer no está instalado; `node --check` correcto) y se corrigió la afirmación contraria de la evidencia de T-19. Minor 5: la guía `session-visibility` (ES y EN) pasa al `Archivos` de T-26 con nota. Minor 6: `aria-label` del bloque externo = «Encontradas en otras aplicaciones · solo consulta».
+- `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 63 · pass 63 · fail 0`.
+
 ### T-19 — U9: conversaciones propias primero e ID externos plegados
 
 - **Descripción**: Las conversaciones propias van primero en el DOM y en el orden del tabulador; los ID externos se pliegan bajo «Datos técnicos» (`<details>`).
@@ -824,7 +829,14 @@ RED: `tests/console-live.test.mjs (orden propio primero, ID plegados)` falló co
 **Evidencia**: GREEN · 2026-12-14. RED: `tests/console-live.test.mjs` falló con 2 pruebas en rojo (el inventario externo precedía a `session-list` en el HTML; los ID salían fuera de `<details>`); commit RED anterior al GREEN.
 
 - `python -m pytest -q tests/test_console_snapshots.py` → exit 0, `3 passed in 0.26s` (no fijaba el orden del DOM: es de la clase `Snapshots`; sin cambios).
-- `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 56 · pass 56 · fail 0`: el HTML pone `session-list` antes que `native-session-inventory`, sin `tabindex` positivo, y con 30 sesiones externas hay 30 `<details>` con «Datos técnicos» y ningún `<code>` con ID fuera de ellos. `tests/e2e/control-center.mjs` no fija el orden antiguo (solo lee el texto del inventario): sin cambios.
+- `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 56 · pass 56 · fail 0`: el HTML pone `session-list` antes que `native-session-inventory`, sin `tabindex` positivo, y con 30 sesiones externas hay 30 `<details>` con «Datos técnicos» y ningún `<code>` con ID fuera de ellos. `tests/e2e/control-center.mjs` no fija el orden antiguo, pero su expectativa del recuento (`'1'`) cambiaba con T-18 (`'≥ 1'` con fixture parcial): corregida en el fix1.
+
+**Evidencia fix1** · 2026-12-14. RED: `tests/console-live.test.mjs` con 7 pruebas del fix1 en rojo (firma con `observed_at` que rehacía el bloque y cerraba los `<details>`, foco perdido, padre nativo fuera de «Datos técnicos», texto «siguen debajo»); commit RED anterior al GREEN.
+
+- Important 1: la firma del inventario ignora `observed_at` de los proveedores (como el servidor); con la misma firma solo se actualiza el texto «Leído: …»; si el bloque cambia de verdad se conservan los `<details>` abiertos y el foco por ID (`native-activity-link`, `native-technical-<id>`).
+- Important 3: la tarjeta dice «Subagente de <título del padre>» o «Subagente de otra conversación»; el ID nativo del padre va dentro de «Datos técnicos». Minor 7: «Tus conversaciones siguen arriba.»
+- `python -m pytest -q tests/test_console_snapshots.py` → exit 0 (3 passed, dentro de `183 passed` con errores, nombres y contraste).
+- `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 63 · pass 63 · fail 0`.
 
 ### T-20 — U6: `aria-current`, nombre accesible y foco por ID al refrescar
 
@@ -866,6 +878,11 @@ RED: `tests/console-live.test.mjs (aria-current, nombre accesible, foco por ID, 
 - `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 56 · pass 56 · fail 0`: la elegida lleva `aria-current="true"`, las demás ninguno, y cada fila el nombre «título · entorno · estado · antigüedad»; con el foco en la tercera, un sondeo que renueva la lista (y otro que la reordena) la deja enfocada por ID y con `preventScroll`.
 - `python -m pytest -q tests/test_console_errors_and_live_region.py` → verde (200 passed junto a snapshots, nombres, contraste y rendimiento).
 - Deuda de la Fase 2 saldada: `console-context.js` enfoca el encabezado «Sesiones y agentes observados» si la ejecución enfocada desaparece (archivo añadido a `Archivos`).
+
+**Evidencia fix1** · 2026-12-14. RED: `tests/console-live.test.mjs` con 2 pruebas en rojo (foco perdido al quedar la lista vacía por sondeo y por filtro; el RED observado agotaba el temporizador sin foco en `session-search`); commit RED anterior al GREEN.
+
+- Important 2: las salidas tempranas de `renderList` (vacío por filtro y sin sesiones) ejecutan el mismo respaldo: el foco vuelve a `session-search`.
+- `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 63 · pass 63 · fail 0`; `python -m pytest -q tests/test_console_errors_and_live_region.py` → verde (183 passed en la suite conjunta).
 
 ## Fase 6 — Integraciones, Capacidades y ayuda
 
@@ -1027,7 +1044,7 @@ RED: `tests/console-live.test.mjs (aria-current, nombre accesible, foco por ID, 
 - **Previsión IA**: 2,57M in / 224k out tok · 22 €
 - **Dependencias**: T-25
 - **Tipo**: docs
-- **Archivos**: `docs/guides/console.md`, `docs/en/guides/console.md`, `docs/guides/dashboard.md`, `docs/en/guides/dashboard.md`, `docs/PLUGIN-PANEL.md`, `docs/en/PLUGIN-PANEL.md`, `skills/plugin-panel/references/control-center.md`, `docs/README.md`
+- **Archivos**: `docs/guides/console.md`, `docs/en/guides/console.md`, `docs/guides/dashboard.md`, `docs/en/guides/dashboard.md`, `docs/PLUGIN-PANEL.md`, `docs/en/PLUGIN-PANEL.md`, `skills/plugin-panel/references/control-center.md`, `docs/README.md`, `docs/guides/session-visibility.md`, `docs/en/guides/session-visibility.md` (guía de sesiones: pasa a llamar «Encontradas en otras aplicaciones · solo consulta» al bloque externo y a los contadores de Actividad «Subagentes con señal en el último minuto» / «Sin señal reciente»; deuda de T-12 y T-18)
 - **Cubre (tests)**: —
 - **Verificación**:
   - lectura: cada texto de UI citado en la guía coincide con el entregado (grep de las cadenas en `skills/plugin-panel/assets/`); cinco secciones y glosario presentes; espejo EN equivalente; estilo de `agent-kits/shared/docs-style.md` → coincide
