@@ -44,8 +44,8 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 6 — Publicación documental | 4 | 4 | 100.0% | 0 / 27,6h | 0 / 12,72h | 0 / 3,03h | 0 / 8,69M |
 | Fase 7 — Envío episódico (journal e hitos) | 4 | 4 | 100.0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 8 — Extensibilidad, ciclo, documentación e interop | 5 | 5 | 100.0% | 0 / 15,0h | 0 / 5,4h | 0 / 1,35h | 0 / 3,88M |
-| Fase 9 — Integración real | 3 | 4 | 75.0% | 0 / 12,6h | 0 / 3,4h | 0 / 0,85h | 0 / 2,50M |
-| **TOTAL** | **30** | **31** | **96.8%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
+| Fase 9 — Integración real | 4 | 4 | 100.0% | 0 / 12,6h | 0 / 3,4h | 0 / 0,85h | 0 / 2,50M |
+| **TOTAL** | **31** | **31** | **100.0%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -1387,13 +1387,14 @@ RED: `test_kairos_episodios.py -k fecha_episodica` → `9 failed, 9 passed` (exi
 
 ## Fase 9 — Integración real
 
-**Estado**: en-revision · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
+**Estado**: completado · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
 
 ### T-24 — Guion de CA-20, arnés completo y evidencia contra el servidor real
 
 - **Descripción**: `kairos-it.py --fase todo` encadena lectura, publicación idempotente, conciliación, revocación y `remember`; se prepara el guion de «Criterios de aceptación para el equipo consumidor» (repo knowledge-graphs, `docs/integration.md`) y se recoge la evidencia que ejecutan la sesión kairos o el usuario contra su pila, con versiones, IDs de prueba y resultados, sin claves. Lo no verificable en real (hito B aún sin publicar) se marca «solo servidor falso».
 - **Changelog**: Integración con Kairos verificada contra un servidor real de pruebas.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-14
 - **Tiempo humano**: est. 6,6h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -1716,7 +1717,7 @@ Lentes: A con hallazgos · B sin hallazgos · C no aplica · D no aplica. Result
 
 ## Revisión de dos lentes — intento 4: Fase 9 (T-24) - fix3 verificado; 0 Critical ni Important; 3 Minor — ciclo 2, abierto con OK del usuario: «el usuario respondio continua tras la pregunta del ciclo nuevo, 2026-12-14» (T-24)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: limpio
 
 <!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
 ```revision-registro
