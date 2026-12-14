@@ -562,7 +562,7 @@ async function footerFixture(t,{responses:extra={},statuses={}}={}){
  for(const [,id] of html.matchAll(/\sid="([^"]+)"/g)){
   if(!doc.getElementById(id))element(id)
  }
- const links=new Map(['overview','plans','activity','integrations','catalog'].map(view=>{
+ const links=new Map(['overview','plans','activity','integrations','catalog','sessions'].map(view=>{
   const link=doc.createElement('button');link.dataset.view=view;doc.body.append(link);return [view,link]
  }))
  doc.querySelectorAll=selector=>selector==='[data-view]'?[...links.values()]:[]
@@ -671,6 +671,73 @@ test('a task that no longer exists shows an error in the dialog instead of stayi
  assert.ok(!/Leyendo la tarea/.test(title),title)
  assert.ok(!activityText(doc.getElementById('task-content')).includes('Leyendo la tarea'))
  assert.ok(activityText(doc.getElementById('task-content')).length>0,'the dialog explains the failure')
+})
+
+const managed=(id,title,status='idle',updated='2026-12-11T12:50:00Z')=>({id,title,runtime:'codex',status,updated_at:updated,native_id:'native-'+id})
+const detail=session=>({...session,messages:[],events:[],pending:[],capabilities:{},can_resume:false,can_disconnect:false})
+const external=count=>Array.from({length:count},(_,index)=>({id:'ext-'+index,runtime:'claude-code',title:'Externa '+index,
+ updated_at:1700000000+index,created_at:1700000000,source:'native',read_only:true,status:'unconfirmed'}))
+
+async function sessionsFixture(t,{own=[managed('s1','Portal'),managed('s2','Facturas'),managed('s3','Informes')],outside=external(0),complete=true}={}){
+ const inventory={status:complete?'ok':'partial',complete,sessions:outside,providers:[{runtime:'codex',status:'ok',complete}],freshness:{state:'current'}}
+ const responses={sessions:{sessions:own},'native-sessions':inventory,'native-sessions/cached':inventory,
+  ...Object.fromEntries(own.map(session=>['sessions/'+session.id,detail(session)]))}
+ const fixture=await footerFixture(t,{responses})
+ return {...fixture,own,text:id=>activityText(fixture.doc.getElementById(id)),
+  count:()=>fixture.doc.getElementById('nav-sessions-count').textContent}
+}
+
+test('Sessions shows the same lower-bound count as Home when the inventory is partial',async t=>{
+ const fixture=await sessionsFixture(t,{outside:external(0),complete:false})
+ const home=fixture.count()
+ await fixture.navigate('sessions')
+ assert.equal(home,'≥ 3')
+ assert.equal(fixture.count(),home)
+})
+
+test('the Sessions navigation takes its count from the shared label function',()=>{
+ const source=readFileSync(new URL('../skills/plugin-panel/assets/console-sessions.js',import.meta.url),'utf8')
+ assert.match(source,/sessionCountLabel\(/)
+ assert.ok(!/observedSessionCount\(/.test(source.replace(/import[^\n]*\n/,'')),'Sessions computes its own count')
+})
+
+test('the two Sessions blocks carry the plain titles',async t=>{
+ const html=readFileSync(new URL('../skills/plugin-panel/assets/control-center.html',import.meta.url),'utf8')
+ assert.ok(html.includes('Conversaciones que puedes continuar aquí'))
+ assert.ok(!html.includes('<h2>Conversaciones</h2>'))
+ const fixture=await sessionsFixture(t,{outside:external(1)})
+ await fixture.navigate('sessions')
+ assert.ok(fixture.text('native-session-inventory').includes('Encontradas en otras aplicaciones · solo consulta'))
+ assert.ok(!fixture.text('native-session-inventory').includes('Sesiones externas del proyecto'))
+})
+
+async function filterSessions(fixture,text){
+ const search=fixture.doc.getElementById('session-search')
+ search.value=text
+ for(const listener of search.listeners.get('input')||[])await listener({currentTarget:search})
+ return search
+}
+
+test('a filter that matches nothing says so, offers Quitar filtro and does not invite a new session',async t=>{
+ const fixture=await sessionsFixture(t)
+ await fixture.navigate('sessions')
+ await filterSessions(fixture,'zzz')
+ const list=fixture.text('session-list')
+ assert.ok(list.includes('No hay conversaciones con ese título'))
+ assert.ok(!/Abre una sesión|Un hilo para cada objetivo/.test(list))
+ assert.ok(activityNodes(fixture.doc.getElementById('session-list')).some(node=>node.tagName==='BUTTON'&&activityText(node)==='Quitar filtro'))
+})
+
+test('Quitar filtro empties the search, brings the conversations back and focuses the search field',async t=>{
+ const fixture=await sessionsFixture(t)
+ await fixture.navigate('sessions')
+ const search=await filterSessions(fixture,'zzz')
+ const clear=activityNodes(fixture.doc.getElementById('session-list')).find(node=>node.tagName==='BUTTON'&&activityText(node)==='Quitar filtro')
+ await clear.click()
+ assert.equal(search.value,'')
+ const list=fixture.text('session-list')
+ assert.ok(['Portal','Facturas','Informes'].every(title=>list.includes(title)))
+ assert.equal(fixture.doc.activeElement,search)
 })
 
 test('the shell owns the observation footer DOM access',()=>{
