@@ -490,7 +490,7 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-02.spec.
 
 ## Fase 4 — Actividad, errores y espera progresiva
 
-**Estado**: en-revision · **Estimado**: 13,2h IA · **Real**: — · **Coste est.**: 1.995 € · **Tokens est.**: 9,47M
+**Estado**: en-progreso · **Estimado**: 13,2h IA · **Real**: — · **Coste est.**: 1.995 € · **Tokens est.**: 9,47M
 
 > Toca el servidor y el estado compartido de transiciones: la fase con más corrección.
 
@@ -532,7 +532,7 @@ RED: `tests/console-live.test.mjs (rotulos de subagentes, una nota por ficha, gu
 ### T-13 — P-05: índice lateral hash->slug escrito por `ledger-write.py`
 
 - **Descripción**: Índice aparte, junto a `task-transitions.json`, con la correspondencia `hash -> slug de la iniciativa`, escrito por el escritor canónico del ledger. NO añade campos a la fila v1 de transición ni reutiliza el nombre de la iniciativa dentro de ella: los escritores de versiones anteriores y la caché instalada no notan nada.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -570,7 +570,7 @@ RED: `tests/test_plugin_panel_transitions.py (indice lateral task-plans.json)` f
 ### T-14 — U3b servidor: resolución del plan y estado de lectura de transiciones
 
 - **Descripción**: El servidor resuelve el plan de cada transición: con índice, por slug; para registros antiguos, por SHA-256[:16] del nombre de cada carpeta de `docs/roadmap/` del workspace activo, con coincidencia única o «Plan sin identificar». Devuelve el título de la tarea desde su `tasks.md`. `task_transitions` distingue «sin eventos» de «lectura fallida».
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 7,3h · real —
 - **Tiempo IA (ejec.)**: est. 2,6h · real —
 - **Supervisión**: est. 0,65h (≈25 % IA) · real —
@@ -606,7 +606,7 @@ RED: `tests/test_console_service.py + tests/test_plugin_panel_transitions.py (re
 ### T-15 — U3b cliente: «{iniciativa} · T-03 · {título}» y Ver tarea
 
 - **Descripción**: `renderTransitions()` muestra iniciativa, tarea y título con **Ver tarea**, que abre el diálogo de tarea existente por navegación interna (sin URL nueva con datos). Aviso «No se pudieron leer los cambios de estado de tareas» si la lectura falla. Incluye los tests con versiones mezcladas de escritor y lector.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 8,2h · real —
 - **Tiempo IA (ejec.)**: est. 2,9h · real —
 - **Supervisión**: est. 0,72h (≈25 % IA) · real —
@@ -1702,4 +1702,26 @@ Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Result
 
 Selección (`review-lens-select`, `3a219d4..2133b18`): C marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-08 limpia, T-09 limpia, T-10 limpia, T-11 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 1: Fase 4 (T-12 a T-17) - 4 Important y 2 Minor en T-13, T-14 y T-15; T-12, T-16 y T-17 sin defectos (T-12, T-13, T-14, T-15, T-16, T-17)
+
+**Veredicto del plugin**: gaps (T-13, T-14, T-15)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-12","T-13","T-14","T-15","T-16","T-17"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/console_service.py:237-247 (sonda rev/test_probe_c.py)","gap":"los titulos de tarea de las transiciones llegan al navegador sin el depurador: secretos y ruta del home sin redactar; la vista de plan si los tapa (CWE-212)","grado":"Important","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-14"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-activity-store.py:591,629,658 (sondas rev/probe_index.py, probe_race2.py, probe_repair.py)","gap":"un indice lateral ilegible (carrera state_busy, mas de 64 KiB o directorio) deja todas las transiciones en unreadable y el siguiente record no lo repara","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-13"]},{"correccion":"fix1","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/console_service.py:237 (medido por la lente B)","gap":"resolve_transitions relee y proyecta cada ledger en cada sondeo de Actividad sin cache: 2,2 s con 10 planes y 21-28 s con 128, frente a sondeo de 2 s y timeout de 30 s","grado":"Important","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-14"]},{"correccion":"fix1","estado":"pendiente","evidencia":"tests/console-live.test.mjs:156,188-200; control-center.js:116-120","gap":"la prueba de que Ver tarea no pone datos en la URL no puede fallar: el fixture sustituye navigate y nunca se ejecuta replaceState","grado":"Important","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-15"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-activity-store.py:605; test_plugin_panel_transitions.py:161 (sonda rev/f4a/zero.py)","gap":"un task-transitions.json de 0 bytes o solo salto de linea da aviso de lectura cuando CA-11 lo trata como vacio","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-14"]},{"correccion":"fix1","estado":"pendiente","evidencia":"console-context.js:231; console-plans.js:148","gap":"Ver tarea sale aunque la tarea ya no exista en el ledger; con el 404 el dialogo se queda en Leyendo la tarea","grado":"Minor","id":"H6","origen":["B"],"reclasificado_desde":null,"tareas":["T-15"]}],"id":"R1:T-12,T-13,T-14,T-15,T-16,T-17","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-12":"limpia","T-13":"con-hallazgos","T-14":"con-hallazgos","T-15":"con-hallazgos","T-16":"limpia","T-17":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"rutas de sesiones: console_sessions.py"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento por ruta ni contenido; la lente B midio el coste de Actividad"},"rango":"ccc7bdc..7226b99"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | los titulos de tarea de las transiciones llegan al navegador sin el depurador: secretos y ruta del home sin redactar; la vista de plan si los tapa (CWE-212) (C) | T-14 | pendiente: fix1 | skills/plugin-panel/scripts/console_service.py:237-247 (sonda rev/test_probe_c.py) |
+| 2 | Important | un indice lateral ilegible (carrera state_busy, mas de 64 KiB o directorio) deja todas las transiciones en unreadable y el siguiente record no lo repara (B) | T-13 | pendiente: fix1 | agent-activity-store.py:591,629,658 (sondas rev/probe_index.py, probe_race2.py, probe_repair.py) |
+| 3 | Important | resolve_transitions relee y proyecta cada ledger en cada sondeo de Actividad sin cache: 2,2 s con 10 planes y 21-28 s con 128, frente a sondeo de 2 s y timeout de 30 s (B) | T-14 | pendiente: fix1 | skills/plugin-panel/scripts/console_service.py:237 (medido por la lente B) |
+| 4 | Important | la prueba de que Ver tarea no pone datos en la URL no puede fallar: el fixture sustituye navigate y nunca se ejecuta replaceState (A) | T-15 | pendiente: fix1 | tests/console-live.test.mjs:156,188-200; control-center.js:116-120 |
+| 5 | Minor | un task-transitions.json de 0 bytes o solo salto de linea da aviso de lectura cuando CA-11 lo trata como vacio (A) | T-14 | pendiente: fix1 | agent-activity-store.py:605; test_plugin_panel_transitions.py:161 (sonda rev/f4a/zero.py) |
+| 6 | Minor | Ver tarea sale aunque la tarea ya no exista en el ledger; con el 404 el dialogo se queda en Leyendo la tarea (B) | T-15 | pendiente: fix1 | console-context.js:231; console-plans.js:148 |
+
+Selección (`review-lens-select`, `ccc7bdc..7226b99`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 4 Important, 2 Minor. Por tarea: T-12 limpia, T-13 con hallazgos, T-14 con hallazgos, T-15 con hallazgos, T-16 limpia, T-17 limpia.
 <!-- fin del registro de revisión -->
