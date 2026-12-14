@@ -1733,3 +1733,20 @@ Lentes: A con hallazgos · B sin hallazgos · C no aplica · D no aplica. Result
 Selección (`review-lens-select`, `320c991..4122f02`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-24 limpia.
 <!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 5: Fase 9 (T-24) - fix4 verificado; 1 Minor de diagnostico a deuda (T-24)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-24"],"hallazgos":[{"correccion":"deuda aceptada por el criterio de cierre; destino memoria-adaptadores (clasificacion HTTP de escritura del adaptador)","estado":"deuda","evidencia":"tests/integration/kairos-it.py:294-298; skills/knowledge-services/backends/kairos.py:1826-1828 (sonda rev/t24-5)","gap":"un HTTP de escritura que seguro no se aplico (401, 403, 422, 500) espera el plazo y se atribuye al recibo porque el adaptador lo clasifica como incierto y run_sync descarta la salida de episodic-sync","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-24"]}],"id":"R5:T-24","intento":5,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-24":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"el aviso nuevo solo imprime el tipo de excepcion; sin fugas en las sondas"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"a26e26b..f0ccc60"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | un HTTP de escritura que seguro no se aplico (401, 403, 422, 500) espera el plazo y se atribuye al recibo porque el adaptador lo clasifica como incierto y run_sync descarta la salida de episodic-sync (B) | T-24 | deuda aceptada: deuda aceptada por el criterio de cierre; destino memoria-adaptadores (clasificacion HTTP de escritura del adaptador) | tests/integration/kairos-it.py:294-298; skills/knowledge-services/backends/kairos.py:1826-1828 (sonda rev/t24-5) |
+
+Selección (`review-lens-select`, `a26e26b..f0ccc60`): C no marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-24 limpia.
+<!-- fin del registro de revisión -->
