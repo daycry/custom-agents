@@ -268,7 +268,7 @@ def transitions_service(tmp_path, folders, rows=None, raw=None, index=None):
         path.write_text(LEDGER_FIXTURE.replace('{title}',title),encoding='utf-8')
     state=tmp_path/'.ledger-write';state.mkdir()
     now=time.time()
-    built=[{'schema_version':1,'event':'task.transition','plan':hashlib.sha256(slug.encode()).hexdigest()[:16] if len(slug)!=16 else slug,
+    built=[{'schema_version':1,'event':'task.transition','plan':slug if slug=='f'*16 else hashlib.sha256(slug.encode()).hexdigest()[:16],
             'task':'T-03','from':'borrador','to':'en-progreso','runtime':'claude','role':'implementer',
             'source':'usage-meter','observed_at':now-position} for position,slug in enumerate(rows or [])]
     (state/'task-transitions.json').write_text(raw if raw is not None else json.dumps(built),encoding='utf-8')

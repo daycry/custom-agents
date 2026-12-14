@@ -619,6 +619,19 @@ def task_transitions(project):
         return []
 
 
+def task_transitions_state(project):
+    """Like `task_transitions`, but an unreadable file is `unreadable`, never an empty list: absent or empty is `ok` without rows.
+    The side index travels with the rows; an unreadable index is empty (it never turns the rows into a failure)."""
+    io = _io()
+    try:
+        root = _root(project, io)
+        rows, _ = _task_events_read(root, io)
+        plans = _task_plans_read(root, io)[0]
+        return {'status': 'ok', 'transitions': _projection.recent_task_transitions(rows, now=time.time()), 'plans': plans}
+    except (_Failure, OSError, ValueError, RecursionError):
+        return {'status': 'unreadable', 'transitions': [], 'plans': {}}
+
+
 def record_task_transitions(project, initiative, changes, *, runtime, role, source):
     io = _io()
     deadline = time.monotonic() + 1

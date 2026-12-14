@@ -208,10 +208,44 @@ class Service:
         history,reason=DATA.activity_history(workspace.root)
         value=DATA.actividad_runs(history,now=time.time()) if history is not None else DATA._unavailable_history(reason)
         try:
-            value['task_transitions']=C.bundled('agent-activity-store.py').task_transitions(workspace.root)
-        except (OSError, ImportError, C.ConsoleError):
-            value['task_transitions']=[]
+            state=C.bundled('agent-activity-store.py').task_transitions_state(workspace.root)
+        except (OSError, ImportError, C.ConsoleError, AttributeError):
+            state={'status':'unreadable','transitions':[],'plans':{}}
+        value['task_transitions']=self.resolve_transitions(workspace,state['transitions'],state['plans'])
+        value['task_transitions_status']=state['status']
         return DATA._scrub_history(value,lambda text:C.scrub(text,workspace.root))
+    def resolve_transitions(self,workspace,rows,index):
+        """Names the plan of each transition inside THIS workspace: the index slug when its folder exists, else the single
+        folder whose SHA-256[:16] matches; zero or several folders are `sin_identificar`, never an approximation."""
+        unknown={'plan_estado':'sin_identificar','plan_id':None,'iniciativa':None,'titulo':None}
+        if not rows:return rows
+        try:
+            reader=C.bundled('local-read.py')
+            listing=reader.list_names(workspace.root,'docs/roadmap',max_entries=DATA.MAX_NOMBRES)
+            folders=listing['names'] if listing['status'] in ('ok','incomplete') else []
+        except Exception:folders=[]   # noqa: BLE001 - without the listing no plan is guessed
+        by_hash={}
+        for name in folders:by_hash.setdefault(DATA._id16(name),[]).append(name)
+        plans={}
+        def plan_of(digest):
+            if digest in plans:return plans[digest]
+            slug=index.get(digest) if index.get(digest) in by_hash.get(digest,()) else None
+            if slug is None and len(by_hash.get(digest,()))==1:slug=by_hash[digest][0]
+            titles=None
+            if slug is not None:
+                try:
+                    plan=DATA.plan(workspace.root,digest)
+                    titles={task['id']:task['titulo'] for task in plan.get('tareas') or ()} if plan else {}
+                except Exception:titles={}   # noqa: BLE001 - the title is a convenience; the plan is still identified
+            plans[digest]=(slug,titles)
+            return plans[digest]
+        result=[]
+        for row in rows:
+            slug,titles=plan_of(row['plan'])
+            if slug is None:result.append({**row,**unknown})
+            else:result.append({**row,'plan_estado':'resuelto','plan_id':row['plan'],'iniciativa':C.scrub(slug,workspace.root),
+                                'titulo':titles.get(row['task'])})
+        return result
     def activity_run(self,ident,key16):
         workspace=self.workspace(ident)
         C.need(type(key16) is str and re.fullmatch('[a-f0-9]{16}',key16),'activity_run_not_found',404)
