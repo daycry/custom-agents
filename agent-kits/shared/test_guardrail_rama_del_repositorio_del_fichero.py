@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""La regla ramaPrincipal de guardrail-check.py juzga la rama del repositorio que contiene cada fichero escrito.
+
+Con la disciplina `worktree`, el implementer escribe en un worktree en rama de trabajo mientras el checkout
+principal del proyecto puede estar en `master`; y un fichero de otro repositorio en `main` no debe pasar porque
+el proyecto esté en una rama. Los repositorios se crean con `git init` real: la rama se lee de `.git/HEAD`.
+"""
+import importlib.util
+import os
+import subprocess
+
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("guardrail_check_rama_fichero", os.path.join(HERE, "guardrail-check.py"))
+gc = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gc)
+
+
+def _repo(ruta, rama):
+    os.makedirs(ruta, exist_ok=True)
+    subprocess.run(["git", "init", "-q", ruta], check=True)
+    subprocess.run(["git", "-C", ruta, "symbolic-ref", "HEAD", f"refs/heads/{rama}"], check=True)
+    return ruta
+
+
+def _write(ruta):
+    return {"tool_name": "Write", "tool_input": {"file_path": ruta, "content": "x"}}
+
+
+def _decide(payload, proyecto):
+    return gc.decide(payload, proyecto, None, branch_fn=gc.rama_barata)
+
+
+@pytest.fixture
+def repos(tmp_path):
+    return {
+        "principal_master": _repo(str(tmp_path / "principal"), "master"),
+        "worktree_feature": _repo(str(tmp_path / "worktree"), "feature/x"),
+        "ajeno_main": _repo(str(tmp_path / "ajeno"), "main"),
+        "proyecto_feature": _repo(str(tmp_path / "proyecto"), "feature/y"),
+        "fuera": str(tmp_path / "sin-repo"),
+    }
+
+
+def test_un_worktree_en_rama_de_trabajo_pasa_con_el_principal_en_master(repos):
+    destino = os.path.join(repos["worktree_feature"], "src", "nuevo", "app.py")
+    assert _decide(_write(destino), repos["principal_master"]) is None
+
+
+def test_un_repositorio_ajeno_en_main_se_deniega_con_el_proyecto_en_rama(repos):
+    destino = os.path.join(repos["ajeno_main"], "src", "app.py")
+    razon = _decide(_write(destino), repos["proyecto_feature"])
+    assert razon and "«main»" in razon
+
+
+def test_dentro_del_proyecto_decide_la_rama_del_proyecto(repos):
+    assert _decide(_write(os.path.join(repos["principal_master"], "src", "app.py")), repos["principal_master"])
+    assert _decide(_write("src/app.py"), repos["principal_master"])
+    assert _decide(_write(os.path.join(repos["proyecto_feature"], "src", "app.py")), repos["proyecto_feature"]) is None
+
+
+def test_una_ruta_fuera_de_todo_repositorio_sigue_la_rama_del_proyecto(repos):
+    destino = os.path.join(repos["fuera"], "notas.md")
+    assert _decide(_write(destino), repos["principal_master"])
+    assert _decide(_write(destino), repos["proyecto_feature"]) is None
+
+
+def test_el_ledger_de_otro_repositorio_en_main_sigue_permitido(repos):
+    destino = os.path.join(repos["ajeno_main"], "docs", "roadmap", "2026-12-14-x", "tasks.md")
+    assert _decide(_write(destino), repos["proyecto_feature"]) is None
+
+
+def test_un_git_worktree_real_en_rama_de_trabajo_pasa_con_el_principal_en_master(tmp_path):
+    principal = _repo(str(tmp_path / "principal"), "master")
+    git = ["git", "-C", principal, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+    subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "base"], check=True)
+    worktree = str(tmp_path / "wt")
+    subprocess.run(git + ["worktree", "add", "-q", "-b", "feature/z", worktree], check=True)
+    assert os.path.isfile(os.path.join(worktree, ".git")), "un worktree enlaza su repositorio con un fichero .git"
+    assert _decide(_write(os.path.join(worktree, "src", "app.py")), principal) is None
+    assert _decide(_write(os.path.join(principal, "src", "app.py")), principal)
