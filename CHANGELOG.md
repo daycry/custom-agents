@@ -11,6 +11,8 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-14
+
 ### Changed — `kairos-memory` initiative (2026-11-26)
 
 - **T-01 — Redaction for Kairos: whole value, secret names and milestone B patterns.** Text sent to a memory server is redacted by replacing the whole secret, scheme included, with a fixed marker. (`agent-kits/shared/redact.py`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/fixtures/redaction-server-copy.json`)
@@ -1516,6 +1518,7 @@ Adoption of best practices from the top agent collections (reference agent colle
 
 Versions predating the introduction of this changelog: a bundle with the `nemesis`, `evaluator`, `planner`, `pdfy` and `qa` agents, and the shared `cybersecurity` and `to-pdf` skills. Packaged as a plugin + marketplace.
 
+[4.1.0]: https://github.com/daycry/custom-agents/releases/tag/v4.1.0
 [4.0.0]: https://github.com/daycry/custom-agents/releases/tag/v4.0.0
 [3.3.0]: https://github.com/daycry/custom-agents/releases/tag/v3.3.0
 [3.2.3]: https://github.com/daycry/custom-agents/releases/tag/v3.2.3

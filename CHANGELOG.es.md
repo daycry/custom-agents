@@ -11,6 +11,8 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+## [4.1.0] - 2026-12-14
+
 ### Changed — iniciativa `kairos-memory` (2026-11-26)
 
 - **T-01 — Redacción para Kairos: valor completo, nombres de secreto y patrones del hito B** Los textos que se envían a un servidor de memoria se redactan sustituyendo el secreto entero, esquema incluido, por un marcador fijo. (`agent-kits/shared/redact.py`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/fixtures/redaction-server-copy.json`)
@@ -1528,6 +1530,7 @@ Adopción de las mejores prácticas de las colecciones top de agentes (coleccion
 
 Versiones anteriores a la introducción de este changelog: bundle con los agentes `nemesis`, `evaluator`, `planner`, `pdfy` y `qa`, y las skills compartidas `cybersecurity` y `to-pdf`. Empaquetado como plugin + marketplace.
 
+[4.1.0]: https://github.com/daycry/custom-agents/releases/tag/v4.1.0
 [4.0.0]: https://github.com/daycry/custom-agents/releases/tag/v4.0.0
 [3.3.0]: https://github.com/daycry/custom-agents/releases/tag/v3.3.0
 [3.2.3]: https://github.com/daycry/custom-agents/releases/tag/v3.2.3
