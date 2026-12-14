@@ -764,7 +764,7 @@ RED: `tests/test_console_service.py -k espera (+ listener comodín real, árbol 
 - **Previsión IA**: 0,73M in / 63k out tok · 6 €
 - **Dependencias**: T-17
 - **Tipo**: frontend
-- **Archivos**: `skills/plugin-panel/assets/console-sessions.js`, `skills/plugin-panel/assets/console-dom.js`, `tests/console-live.test.mjs`
+- **Archivos**: `skills/plugin-panel/assets/console-sessions.js`, `skills/plugin-panel/assets/console-dom.js`, `tests/console-live.test.mjs`, `tests/e2e/control-center.mjs` (expectativa del recuento parcial, fix1)
 - **Cubre (tests)**: E2E-05
 - **Changelog**: Sesiones muestra el mismo recuento que Inicio (con «≥» si la lectura es parcial), títulos llanos para las conversaciones propias y las externas, y un vacío por filtro con «Quitar filtro».
 - **Verificación**:
