@@ -78,7 +78,7 @@ test('external project sessions: metadata, honest status and workspace isolation
    assert.equal(await page.evaluate(()=>window.__nativeXss),undefined)
    assert.ok(!requests.some(p=>p.endsWith('/sessions/native-fixture')))
    assert.equal(await page.$eval('#send-button',e=>e.disabled),true)
-   assert.equal(await page.$eval('#nav-sessions-count',e=>e.textContent),'1')
+   assert.equal(await page.$eval('#nav-sessions-count',e=>e.textContent),'≥ 1')
    if(process.env.CONSOLE_SCREENSHOTS){
     await mkdir(process.env.CONSOLE_SCREENSHOTS,{recursive:true})
     await page.screenshot({path:resolve(process.env.CONSOLE_SCREENSHOTS,'external-sessions.png'),fullPage:true})
