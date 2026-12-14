@@ -140,6 +140,8 @@ para añadir un backend) y `doctor-reference.md` a 11.719 (−410: sin la tabla 
 Al borrar los restos (T-41 fix1), `doctor-reference.md` pasa a 11.725 (+6: describe el aviso genérico de adaptador ausente).
 Al retirar el índice FTS5 de `knowledge-find.py` (T-28), `doctor-reference.md` pasa a 11.712 (−13: el bloque de memoria ya no lo comprueba).
 Al retirar la captura de casos en vivo (T-32), `doctor-reference.md` pasa a 10.752 (−960: sin el recuento del case store; una capacidad retirada solo avisa).
+Con las filas por capacidad declarada por el adaptador (T-11), `doctor-reference.md` mide 10.734 caracteres.
+Con el aviso por estado desconocido (T-11 fix1), la referencia pasa a 10.792 caracteres.
 
 ## Lecturas que pasan a ser bajo demanda (plugin-audit-2, fase 3)
 
@@ -181,6 +183,8 @@ TDD y cobertura llegan en el brief y que sin `subagentes` despacha el implemente
 Con el registro estructurado de revisión de auditoria-astra T-14 y su fix1 (el registro guarda la selección de `review-lens-select`), `skills/adversarial-review/SKILL.md` quedó en 17.259 caracteres. Con auditoria-astra T-02 (`verdict limpio` exige ese registro y nombra los rechazos `review_record_missing` y `review_indeterminate`), queda en 17.431; el ahorro de la vía rápida no cambia.
 
 Con auditoria-astra T-10, toda receta consulta la línea `SHAREDKIT` inyectada antes del `find` con el preámbulo único de `agent-kits/shared/kit-resolution.md` (3.371 caracteres, que solo se lee para escribir o revisar una receta). La consulta suma 65 caracteres por receta en las 33 piezas que no la tenían y resta 41 en las de los 10 agentes y en `capability-check.md`, que pasan a la misma forma corta. Seis recetas repetidas en una misma skill o referencia se funden y el README del kit cita el fragmento en vez de copiarlo: las 33 piezas bajan 51 caracteres en total (+244 en las de entrada, −295 en las referencias). `commands/doctor.md` queda en 5.310, `skills/adversarial-review/SKILL.md` en 17.103, `agents/implementer.md` en 15.615 y el núcleo de `capability-check.md` en 1.938; el ahorro de la vía rápida pasa a 7.710.
+
+El aviso de envío episódico deja `commands/dev-cycle.md` en 22.963 caracteres. El ahorro estimado de la vía rápida pasa a 7.697 tokens.
 
 ## Evitar contexto de poco valor durante la ejecución
 

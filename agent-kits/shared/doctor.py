@@ -1974,6 +1974,32 @@ def _linea_backend_no_sano(cap_id, estado, detalle):
     return linea(INFO, f"{cap_id} (backend)", f"estado desconocido: {estado!r}", "revisa el adaptador de este backend")
 
 
+def _lineas_capacidades_backend(cap_id, capacidades):
+    """Convierte las capacidades declaradas por health() en filas del informe."""
+    estados = {"off": INFO, "sano": OK, "degradado": AVISO, "error": AVISO}
+    if not isinstance(capacidades, list):
+        return []
+    filas = []
+    for capacidad in capacidades:
+        if not isinstance(capacidad, dict):
+            continue
+        nombre = capacidad.get("nombre")
+        if not isinstance(nombre, str) or not nombre.strip():
+            continue
+        etiqueta = f"{cap_id} (backend) · {_sanear_detalle(nombre)}"
+        estado = capacidad.get("estado")
+        if not isinstance(estado, str) or estado not in estados:
+            filas.append(linea(AVISO, etiqueta, f"estado desconocido: {_sanear_detalle(estado)}",
+                               "revisa el adaptador de este backend"))
+            continue
+        detalle = _sanear_detalle(capacidad.get("detalle") or estado)
+        remedio = _sanear_detalle(capacidad.get("remedio") or "")
+        if estados[estado] == AVISO and not remedio:
+            remedio = "revisa el estado del stack externo"
+        filas.append(linea(estados[estado], etiqueta, detalle, remedio))
+    return filas
+
+
 def _linea_capacidad_backend(cap_id, tipo, cfg_adaptador, backends_mod, backends_dir,
                              project=None, tope_ms=CAPACIDAD_TIMEOUT_MS_TOPE):
     """Envoltorio con TOPE DURO (C-09a, CA-16): ejecuta `_linea_capacidad_backend_sonda` en un hilo
@@ -2017,6 +2043,8 @@ def _linea_capacidad_backend_sonda(cap_id, tipo, cfg_adaptador, backends_mod, ba
     if project is not None:
         cfg_adaptador["_root"] = os.path.abspath(project)  # gap 111
     cfg_adaptador = _cfg_con_timeout_topado(cfg_adaptador, tope_ms)  # gap 94 / gap 124
+    tope_s = max(int(tope_ms or 0), _CAPACIDAD_TOPE_MS_MINIMO) / 1000
+    cfg_adaptador.update(_deadline_at=time.monotonic() + tope_s, _read_only=True)
     try:
         adaptador = backends_mod.cargar_adaptador(tipo, [backends_dir])
     except backends_mod.AdaptadorNoDisponible as e:
@@ -2032,13 +2060,19 @@ def _linea_capacidad_backend_sonda(cap_id, tipo, cfg_adaptador, backends_mod, ba
     try:
         salud = adaptador.health(cfg_adaptador) or {}
     except Exception as e:           # noqa: BLE001 — una capacidad opcional rota no tumba /doctor
-        return linea(AVISO, f"{cap_id} (backend)", f"`health()` lanzó {type(e).__name__}: {e}",
+        return linea(AVISO, f"{cap_id} (backend)", f"`health()` lanzó {type(e).__name__}: {_sanear_detalle(e)}",
                      "revisa la configuración de red del backend en `taxonomy.json`")
+    filas = _lineas_capacidades_backend(cap_id, salud.get("capacidades"))
     estado = salud.get("estado")
     detalle = salud.get("detalle", "") or ""
     if estado == "sano":
-        return _verificacion_backend(cap_id, adaptador, cfg_adaptador)
-    return _linea_backend_no_sano(cap_id, estado, detalle)
+        verificacion = _verificacion_backend(cap_id, adaptador, cfg_adaptador)
+        if not filas:
+            return verificacion
+        if verificacion["estado"] != OK:
+            filas.append(verificacion)
+        return filas
+    return filas or _linea_backend_no_sano(cap_id, estado, detalle)
 
 
 def _linea_capacidad(project, cap, backends_mod, backends_dir, tope_ms=CAPACIDAD_TIMEOUT_MS_TOPE,
@@ -2110,7 +2144,7 @@ def _linea_capacidad(project, cap, backends_mod, backends_dir, tope_ms=CAPACIDAD
                                          backends_mod, backends_dir, project=project,
                                          tope_ms=tope_backend)
             if l is not None:
-                lineas.append(l)
+                lineas.extend(l if isinstance(l, list) else [l])
         if len(lineas) == 1:
             return lineas[0]
         if lineas:

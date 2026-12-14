@@ -1,0 +1,67 @@
+{
+  "origin": "Contrato MCP de Kairos 0.4.1 y validación del hito B (repo knowledge-graphs, tools.py:183-193, limits.py:30-34 y schemas.py:72-73)",
+  "verified_on": "2026-12-09",
+  "notes": "El texto central de cuota y flujos queda pendiente de confirmación. too_many_streams es inalcanzable por MCP porque ninguna herramienta abre flujos. El 404 de herramienta requiere contexto en document_status.",
+  "rules": [
+    {
+      "pattern": "Error executing tool \\S+: Rate limit exceeded \\[code=rate_limited retry_after=(?P<retry_after>[1-9][0-9]*)\\]",
+      "status": "transitorio"
+    },
+    {
+      "pattern": "Error executing tool \\S+: Daily write quota exceeded(?: [A-Za-z0-9][A-Za-z0-9 ,.'_-]*)? \\[code=quota_exceeded retry_after=(?P<retry_after>[1-9][0-9]*)\\]",
+      "status": "transitorio"
+    },
+    {
+      "pattern": "Error executing tool \\S+: Too many activity streams(?: [A-Za-z0-9][A-Za-z0-9 ,.'_-]*)? \\[code=too_many_streams retry_after=(?P<retry_after>[1-9][0-9]*)\\]",
+      "status": "transitorio"
+    },
+    {
+      "pattern": "Error executing tool \\S+: (?:Memory service temporarily unavailable|The store is busy; retry shortly|The store took too long to answer; retry shortly|Semantic query exceeded its time budget)",
+      "status": "transitorio"
+    },
+    {
+      "pattern": "Error executing tool (?:publish_document|revoke_document): Conflicting event or version",
+      "status": "incierto"
+    },
+    {
+      "pattern": "Error executing tool remember: Conflicting event or version",
+      "status": "permanente"
+    },
+    {
+      "pattern": "Error executing tool \\S+: (?:Resource not found|Operation not permitted|Capture is disabled for this project)",
+      "status": "configuracion"
+    },
+    {
+      "pattern": "Unknown tool: [A-Za-z0-9_-]+",
+      "status": "configuracion"
+    },
+    {
+      "pattern": "Error executing tool (?P<tool>[A-Za-z0-9_-]+): Unknown tool: (?P=tool)",
+      "status": "permanente"
+    },
+    {
+      "pattern": "(?s)Error executing tool (?P<tool>[A-Za-z0-9_-]+): [1-9][0-9]* validation errors? for (?P=tool)Arguments\\n.+?\\[type=[a-z0-9_]+(?:, input_value=.+?, input_type=[A-Za-z0-9_]+)?\\](?:\\n[ \\t]+For further information visit https://errors\\.pydantic\\.dev/[^\\s]+)?",
+      "status": "permanente"
+    },
+    {
+      "pattern": "(?:Error executing tool \\S+: )?Input validation error: (?:'[^'\\r\\n]+' is a required property|[^\\r\\n]+ is not of type (?:'[^'\\r\\n]+'|\\[[^\\]\\r\\n]+\\])|Additional properties are not allowed \\([^\\r\\n]+\\)|[^\\r\\n]+ is not one of \\[[^\\]\\r\\n]+\\])",
+      "status": "permanente"
+    },
+    {
+      "pattern": "Error executing tool \\S+: Structured observation does not match its schema: (?:'[^'\\r\\n]+' is a required property|[^\\r\\n]+ is not of type (?:'[^'\\r\\n]+'|\\[[^\\]\\r\\n]+\\])|Additional properties are not allowed \\([^\\r\\n]+\\)|[^\\r\\n]+ is not one of \\[[^\\]\\r\\n]+\\])",
+      "status": "permanente"
+    },
+    {
+      "pattern": "Error executing tool \\S+: Structured observation does not match its schema: [A-Za-z][A-Za-z0-9]* at /payload/structured(?:/[A-Za-z0-9_~-]+)*",
+      "status": "permanente"
+    },
+    {
+      "pattern": "Error executing tool \\S+: (?:Request does not match the API contract|Timezone is required|Fact evidence must quote its source literally|Invalid grounded fact|At most 30 grounded facts are permitted|Source SHA-256 must match the exact UTF-8 content|Published documents require source hash and validation evidence|Published content must be valid UTF-8 text|Fact validity requires timezone-aware timestamps|Fact validity interval is reversed)",
+      "status": "permanente"
+    },
+    {
+      "pattern": "Error executing tool \\S+: (?:Approved sources require privacy review before publication|Validated sources require privacy review before capture|Sensitive capture metadata requires privacy review|Sensitive source metadata requires privacy review|Generated capture metadata requires privacy review|[A-Za-z][A-Za-z0-9 _.-]* requires privacy review|Private blocks must use balanced private tags|Private key blocks must be complete before redaction|Privacy input exceeds its supported bound|Secret assignments must have balanced quotes|Capture text exceeds its supported bound|Serialized privacy input is too deeply nested|Serialized privacy input exceeds its scan budget)",
+      "status": "permanente"
+    }
+  ]
+}

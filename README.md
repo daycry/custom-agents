@@ -1,8 +1,38 @@
 # custom-agents
 
+**Budget a change before you build it. Keep review and test evidence with the plan.**
+
+Custom Agents brings the same workflow to Claude Code, Codex, and OpenCode.
+
+- Set acceptance criteria and estimate the budget before coding.
+- Approve the plan before implementation starts.
+- Keep review findings and test evidence in the project ledger.
+
+### Try the plugin
+
+| Runtime | Command |
+|---|---|
+| Claude Code | `/plugin marketplace add daycry/custom-agents` then `/plugin install custom-agents@daycry` |
+| Codex | `npx @daycry/custom-agents install -p codex` |
+| OpenCode | `npx @daycry/custom-agents install -p opencode` |
+
+Use `npx @daycry/custom-agents install` to choose a runtime. npm gets each release after staging approval. See the [installation guide](docs/en/INSTALL.md) for prerequisites and other installation options.
+
+### See the workflow in 60 seconds
+
+![Animated terminal demo of an orders CSV export from requirements to review and roadmap status](docs/demo/demo.svg)
+
+The opening request is illustrative. The spec, budget, plan, review, checks, and roadmap use captures from the sample orders project. [Scene-by-scene script](docs/demo/video-script.md)
+
+[Workflows](docs/en/FLOWS.md) · [Usage and cost](docs/en/observability.md) · [Release notes](CHANGELOG.md) · [Español](README.es.md)
+
+## Project resources
+
 **Practical user manuals (Spanish):** [Subscription efficiency](docs/guides/subscription-efficiency.md) / [PDF](output/pdf/guia-uso-eficiente-claude-codex.pdf) · [Quality workflows](docs/guides/quality-playbook.md) / [PDF](output/pdf/guia-resultados-calidad-custom-agents.pdf).
 
 Context efficiency: [selective reads, current source receipts and honest source-size measurements](docs/en/TOKEN-EFFICIENCY.md).
+
+The planning entry point went from 18,136 to 3,034 characters when the visual plan review moved to an on-demand reference. [Source size and measurement method](docs/en/TOKEN-EFFICIENCY.md)
 
 Project knowledge: [custom categories, project-owned templates, human/agent contributions and inbox checks](docs/en/guides/knowledge-categories.md).
 
@@ -10,10 +40,6 @@ Project knowledge: [custom categories, project-owned templates, human/agent cont
 **Usage and customization handbook:** [Detailed core workflows, optional integrations, Atlassian/Redmine and project extensions](docs/en/CUSTOMIZATION.md). Native bundles are complete; configured does not mean connected or authorized.
 
 [Illustrated PDF handbook for department leads (Spanish)](output/pdf/custom-agents-manual-operativo.pdf).
-
-**English** · [Español](README.es.md)
-
-**The complete lifecycle of a software initiative — with budgeting, real cost measurement and project-selected integrations — in Claude Code, Codex and OpenCode.**
 
 [![CI](https://github.com/daycry/custom-agents/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/daycry/custom-agents/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/github/v/tag/daycry/custom-agents?label=version&color=informational)](CHANGELOG.md)
@@ -101,9 +127,10 @@ Most tooling around coding agents answers *how* to write the code. This plugin a
 Local memory works without Docker or a service. The panel and hooks keep their local
 readers; they do not start a stack or poll an external backend.
 
-A backend the project plugs in can serve an explicit `knowledge-find.py --intent`
-request when its adapter implements it and the intent is authorized; the plugin
-bundles no adapters. Any rejection or failure returns local fallback with a reason.
+The optional memory module includes Kairos and supports project adapters. An enabled
+backend can serve an explicit `knowledge-find.py --intent` request when its adapter
+supports it and the intent is authorized. If no backend serves it, the router returns
+local results with a reason.
 
 The generated answer remains `no_verificada`, with `autoridad: ninguna` and
 `citas_por_afirmacion: false`. Its `source_nodes` identify retrieved sources; they do
@@ -204,7 +231,6 @@ Five copy-paste steps, from zero to your first budgeted initiative:
 <details>
 <summary><b>What you'll see</b> (click to expand)</summary>
 
-<!-- TODO(gif): record the quickstart (steps 3-5) as a GIF and embed it here — pending on the repo owner, not a technical debt. -->
 
 After step 4, one folder per initiative appears under `docs/roadmap/`:
 

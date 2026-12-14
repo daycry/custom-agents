@@ -1,0 +1,49 @@
+{
+  "default": true,
+  "truncationMarker": "\n[Output shortened at the UTF-8 byte budget; narrow the selection to retrieve more.]",
+  "conflict": "Conflicting event or version",
+  "notFound": "Resource not found",
+  "stores": [
+    {
+      "write": "remember",
+      "read": "event_status",
+      "payload": "event",
+      "recordId": "item_id",
+      "eventId": "event_id",
+      "responses": {
+        "receipt": {
+          "event_id": "$record.event_id",
+          "item_id": "$record.item_id",
+          "version": "$record.version",
+          "status": "accepted",
+          "jobs": []
+        },
+        "present": {"receipt": "$receipt", "jobs": [], "complete": true},
+        "absent": {"found": false, "event_id": "$query.event_id", "project_id": "$query.project_id"}
+      }
+    },
+    {
+      "write": "publish_document",
+      "read": "document_status",
+      "payload": "document",
+      "recordId": "document_id",
+      "responses": {
+        "receipt": {
+          "event_id": "$record.document_id",
+          "item_id": "$record.document_id",
+          "version": "$record.version",
+          "status": "accepted",
+          "jobs": []
+        },
+        "present": {
+          "project_id": "$query.project_id",
+          "document_id": "$query.document_id",
+          "version": "$record.version",
+          "source_sha256": "$record.source.sha256",
+          "deleted": false,
+          "jobs": []
+        }
+      }
+    }
+  ]
+}

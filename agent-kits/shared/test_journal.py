@@ -3081,6 +3081,9 @@ def test_recover_transcript_inactivo_recupera_antes_de_24h(tmp_path, monkeypatch
     assert str(t) not in texto and "cfg" not in texto          # la ruta del transcript nunca va a la entrada versionada
 
 
+# replay mide tiempo de pared desde antes del cerrojo. Aislar este caso de los workers
+# mantiene el presupuesto real de 2000 ms que usa la prueba.
+@pytest.mark.serie
 def test_replay_con_recover_transcript_inactivo_recupera(tmp_path, monkeypatch):
     """El camino de `SessionStart` (`replay --con-recover`) aplica la misma regla."""
     proj, _ = proyecto(tmp_path, con_git=False)

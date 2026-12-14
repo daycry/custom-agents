@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests de ledger-lint.py (validación del ledger tasks.md). Ejecuta: python tests/test_ledger_lint.py"""
+"""Tests de ledger-lint.py (validación de tasks.md). Ejecuta: python tests/test_ledger_lint_cli.py"""
 import importlib.util
 import json
 import os

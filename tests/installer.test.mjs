@@ -9,7 +9,7 @@
 
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, chmodSync, symlinkSync, linkSync, truncateSync, copyFileSync, renameSync, utimesSync, cpSync } from "node:fs"
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, chmodSync, symlinkSync, linkSync, truncateSync, copyFileSync, renameSync, utimesSync, cpSync, lstatSync, realpathSync } from "node:fs"
 import { mkdirP } from "../install/mkdir-p.mjs"
 import { tmpdir, homedir } from "node:os"
 import { join, dirname, resolve, delimiter } from "node:path"
@@ -3963,23 +3963,101 @@ test("un manifiesto no verificable no impide desinstalar los demás proveedores"
   } finally { rmSync(proj, { recursive: true, force: true }) }
 })
 
-test("un HOME enlazado y un dotfile enlazado no bloquean la instalación", () => {
-  const raiz = tmpProj()
+function enlazarDirectorio(t, destino, enlace) {
+  const tipo = process.platform === "win32" ? "junction" : "dir"
   try {
-    const real = join(raiz, "home-real"), enlace = join(raiz, "home-enlazado"), dotfiles = join(raiz, "dotfiles", "claude")
-    mkdirSync(real, { recursive: true }); mkdirSync(dotfiles, { recursive: true })
-    const tipo = process.platform === "win32" ? "junction" : "dir"
-    symlinkSync(real, enlace, tipo)
-    symlinkSync(dotfiles, join(real, ".claude"), tipo)
-    const proj = join(raiz, "proy"); mkdirSync(proj)
-    const env = conPath(SIN_CLI, { HOME: enlace, USERPROFILE: enlace, CLAUDE_CONFIG_DIR: join(enlace, ".claude") })
-    cli(["install", "-p", "claude-code", "--dir", proj, "-y", "-q"], { env })
-    assert.ok(existsSync(join(proj, ".claude", MANIFEST_PLUGIN)))
-    assert.ok(existsSync(join(dotfiles, "plugins", "installed_plugins.json")), "el registro va al dotfile enlazado")
-    cli(["uninstall", "-p", "claude-code", "--dir", proj, "-q"], { env })
-    assert.equal(existsSync(join(proj, ".claude", MANIFEST_PLUGIN)), false)
-  } finally { rmSync(raiz, { recursive: true, force: true }) }
+    symlinkSync(destino, enlace, tipo)
+  } catch (error) {
+    if (!["EACCES", "EPERM", "ENOSYS", "ENOTSUP", "EOPNOTSUPP", "EROFS"].includes(error.code)) throw error
+    t.skip(`No se puede crear ${tipo === "junction" ? "una junction" : "un enlace simbólico"} en el temporal (${error.code})`)
+    return false
+  }
+  assert.ok(lstatSync(enlace).isSymbolicLink())
+  assert.equal(realpathSync(enlace), realpathSync(destino))
+  return true
+}
+
+test("instalar, reinstalar y desinstalar con HOME y .claude enlazados", (t) => {
+  const raiz = realpathSync(tmpProj())
+  t.after(() => rmSync(raiz, { recursive: true, force: true }))
+  const home = join(raiz, "home-real")
+  const enlace = join(raiz, "home-enlazado")
+  const dotfiles = join(raiz, "dotfiles")
+  const proj = join(raiz, "proy")
+  for (const dir of [home, dotfiles, proj]) mkdirSync(dir)
+  if (!enlazarDirectorio(t, home, enlace) || !enlazarDirectorio(t, dotfiles, join(home, ".claude"))) return
+
+  const settings = join(dotfiles, "settings.json")
+  const previos = { enabledPlugins: { "otro@mkt": true } }
+  writeFileSync(settings, JSON.stringify(previos))
+  const registro = join(dotfiles, "plugins", "installed_plugins.json")
+  const manifiesto = join(proj, ".claude", MANIFEST_PLUGIN)
+  const env = conPath(SIN_CLI, { HOME: enlace, CLAUDE_CONFIG_DIR: join(enlace, ".claude") })
+  const bundle = join(bundleCopy(raiz), "install", "install.mjs")
+  const ejecutar = (accion, fase = accion) => assert.doesNotThrow(() => cli([
+    accion, "-p", "claude-code", "--mode", "plugin", "--scope", "project", "--dir", proj, "-y", "-q",
+  ], { env, cli: bundle, stdio: ["ignore", "pipe", "pipe"] }), `debe terminar bien: ${fase}`)
+
+  ejecutar("install")
+  assert.ok(existsSync(manifiesto))
+  const instalado = readFileSync(registro, "utf8")
+  const entradas = JSON.parse(instalado).plugins["custom-agents@daycry"]
+  assert.equal(entradas.length, 1)
+  assert.equal(entradas[0].scope, "project")
+  assert.equal(entradas[0].version, VERSION)
+  assert.equal(realpathSync(entradas[0].projectPath), proj)
+
+  ejecutar("install", "reinstalar")
+  assert.equal(readFileSync(registro, "utf8"), instalado, "reinstalar conserva el registro byte a byte")
+
+  ejecutar("uninstall")
+  assert.equal(existsSync(manifiesto), false)
+  if (existsSync(registro)) assert.equal(JSON.parse(readFileSync(registro, "utf8")).plugins["custom-agents@daycry"], undefined)
+  assert.deepEqual(JSON.parse(readFileSync(settings, "utf8")), previos)
+  assert.equal(realpathSync(join(enlace, ".claude")), dotfiles)
 })
+
+for (const enlazado of [true, false]) {
+  const ruta = enlazado ? "directorio enlazado" : "directorio sin enlaces"
+  test(`escritura atómica y limpieza tras un fallo de rename en ${ruta}`, (t) => {
+    const raiz = realpathSync(tmpProj())
+    t.after(() => rmSync(raiz, { recursive: true, force: true }))
+    const fisico = join(raiz, "config-real")
+    const directorio = enlazado ? join(raiz, "config-enlazada") : fisico
+    mkdirSync(fisico)
+    if (enlazado && !enlazarDirectorio(t, fisico, directorio)) return
+
+    const nombre = "settings.json"
+    const destino = join(directorio, nombre)
+    const destinoFisico = join(fisico, nombre)
+    const original = '{"original":true}\n'
+    const nuevo = '{"nuevo":true}\n'
+    writeFileSync(destinoFisico, original)
+
+    const fallo = Object.assign(new Error("fallo simulado al publicar"), { code: "ENOSPC" })
+    let padreTemporal
+    assert.throws(() => escribirAtomico(destino, nuevo, {
+      ops: {
+        renameSync(temporal, objetivo) {
+          padreTemporal = dirname(temporal)
+          assert.equal(realpathSync(dirname(objetivo)), fisico)
+          assert.equal(readFileSync(temporal, "utf8"), nuevo)
+          assert.equal(readFileSync(destinoFisico, "utf8"), original, "el original se conserva hasta el rename")
+          throw fallo
+        },
+      },
+    }), fallo, "debe llegar al rename y propagar el fallo simulado")
+    assert.deepEqual(readdirSync(fisico), [nombre], "el fallo deja solo el original")
+    assert.equal(readFileSync(destinoFisico, "utf8"), original)
+    assert.equal(padreTemporal, fisico, "el temporal se abre por la ruta física del destino")
+
+    for (let intento = 0; intento < 2; intento++) {
+      assert.doesNotThrow(() => escribirAtomico(destino, nuevo))
+      assert.equal(readFileSync(destinoFisico, "utf8"), nuevo)
+      assert.deepEqual(readdirSync(fisico), [nombre])
+    }
+  })
+}
 
 test("un enlace DENTRO del proyecto sigue rechazado, con un error propio", () => {
   const raiz = tmpProj()

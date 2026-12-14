@@ -49,6 +49,9 @@ instalador. Detecta los runtimes que tienes y te deja elegir:
 
 ```bash
 npx @daycry/custom-agents                                  # menú interactivo
+npx @daycry/custom-agents install                          # elige el runtime
+npx @daycry/custom-agents install -p codex
+npx @daycry/custom-agents install -p opencode
 npx @daycry/custom-agents install -p claude-code,codex,opencode
 npx @daycry/custom-agents install --all --scope user       # instalación global de cada runtime
 npx @daycry/custom-agents install -p codex --dry-run       # el plan, sin escribir nada
@@ -192,13 +195,21 @@ Tras instalar, los agentes quedan disponibles en **todos los proyectos** de la m
    Qué hace: (a) mueve el contenido de `[Unreleased]`/`[Sin publicar]` a `## [1.5.1] - <hoy>` en los **dos** CHANGELOG y añade el enlace `[1.5.1]: …/releases/tag/v1.5.1` (aborta si están vacíos, salvo `--allow-empty-notes`); (b) corre `scripts/lint_plugin.py` y `evals/check.py` y comprueba que cada `*.MANUAL-COPY` coincide con su copia en `.github/` (aborta si fallan; `--skip-checks` los salta); (c) sube la versión en los **tres** sitios donde vive (`plugin.json`, y en `marketplace.json` tanto `metadata.version` como la entrada del plugin); (d) corrige con `git update-index --chmod=+x` los `.sh` versionados que hayan llegado en modo `100644` (trampa habitual desde Windows) avisando; (e) `commit` `chore: release v1.5.1` + `tag v1.5.1`. `--no-git` deja solo los ficheros. Tests: `tests/test_release.py` (repo git temporal).
 
    Si prefieres a mano: edita esos **tres** campos al **mismo** número y mueve las notas en los dos CHANGELOG. Si las versiones no coinciden o no suben, el cliente no detecta la actualización (es el fallo más común).
-3. `git push origin HEAD && git push origin vX.Y.Z`. El workflow `release.yml` crea la GitHub Release con las notas de esa sección del CHANGELOG y adjunta el zip del plugin y el zip portable de skills.
+3. `git push origin HEAD && git push origin vX.Y.Z`. El workflow `release.yml` crea la GitHub Release con las notas de esa sección del CHANGELOG y adjunta los ZIP del plugin y de skills portables, el tarball npm y el manual.
 
 > Confirma antes de publicar con `python scripts/release.py --check` (versiones coherentes en ambos manifiestos y sección de la versión en ambos CHANGELOG).
 
 ### Publicar también el instalador en npm
 
-La release de GitHub no publica automáticamente `@daycry/custom-agents` en npm. Desde un checkout limpio del tag que se entrega, comprueba la cuenta autorizada y prepara el artefacto real:
+En tags `v*`, `release.yml` empaqueta `@daycry/custom-agents` y adjunta el `.tgz` a la GitHub Release. El job de npm comprueba la versión del tarball contra el tag y envía esos mismos bytes a staging con `npm stage publish --access public --provenance`. Usa el secret `NPM_TOKEN` con permisos de staging. Si falta, el job avisa y omite npm. Si la versión ya está publicada, la comprobación de `dist.integrity` confirma que coincide con el tarball.
+
+La versión queda disponible cuando un mantenedor revisa el artefacto en npm y lo aprueba con 2FA desde la pestaña **Staged Packages** o ejecutando `npm stage approve <stage-id>`. Requiere Node 22.14 o superior y npm 11.15 o superior para los comandos de staging. [Guía de staging de npm](https://docs.npmjs.com/staged-publishing/)
+
+**Recuperar una release que omitió npm.** Configura `NPM_TOKEN` y abre **Actions → Release → Run workflow** en la rama por defecto del repositorio. Indica el `tag` de la GitHub Release publicada. La ejecución manual descarga su `.tgz` adjunto y verifica la atestación que emitió el workflow de release al construir ese tag. Si falta la atestación o no coincide con el tarball, la ejecución se detiene antes del staging. [Verificación de atestaciones con GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)
+
+Tras verificar la atestación, el paso de staging comprueba el paquete, la versión y la integridad. La procedencia de npm registra la ejecución manual y el artefacto queda pendiente de la aprobación habitual con 2FA.
+
+**Respaldo manual.** Usa el tarball adjunto a la GitHub Release y verifica su integridad antes de publicarlo con una sesión interactiva y 2FA. Si la release todavía no trae un tarball, constrúyelo desde un checkout limpio del tag. Si ya lo descargaste, guarda el artefacto en `dist/` y omite la línea `npm pack`:
 
 ```bash
 npm whoami --registry=https://registry.npmjs.org

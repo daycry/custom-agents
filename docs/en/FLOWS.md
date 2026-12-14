@@ -340,6 +340,8 @@ flowchart TD
     K --> RG["step 8: /retro + retro-gate.py --sync<br/>retro.md + row in CALIBRATION.md<br/>(gate: exit 0; open tasks → exit 1)"]
     RG -.->|"new proposal: service propose"| RH["Curator handoff<br/>or visible pending route/ID"]
     RG -->|"exit 0"| L(["closeout: retro-gate.py --sync → roadmap-sync.py --cerrar<br/>ledger and plan completado · spec implementada<br/>index row cerrada"])
+    RG -.->|after writing retro.md| EP["episodic-sync.py for each backend with capture enabled<br/>warns on failure and continues"]
+    L -.->|after closeout| EP
     RG -.->|"exit 1"| P(["no closeout: retro missing,<br/>open tasks or unverifiable ledger<br/>(> 256 KiB: ledger-archive.py)"])
     RG -.->|"fast path (flujo: rapido) without retro:<br/>exit 0 with a warning"| L
     style X fill:#fdecea,stroke:#ef9a9a

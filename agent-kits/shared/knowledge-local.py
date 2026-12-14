@@ -9,6 +9,8 @@ import json
 import os
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 
 for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
@@ -205,7 +207,7 @@ def _carpetas_declaradas(config):
     return out
 
 
-def _ruta_segura_dentro(base, ruta, base_real=None):
+def _ruta_segura_dentro(base, ruta, base_real=None, *, ruta_real=None):
     """True si `ruta` (ya unida a `base`) resuelve DENTRO de `base` tras normalizar symlinks/`..`
     (gap 6, defensa en profundidad: `knowledge-schema.validar` ya rechaza un `folder` con `..`/
     absoluto/unidad de Windows en la config, pero esta comprobación cubre además symlinks y
@@ -219,7 +221,8 @@ def _ruta_segura_dentro(base, ruta, base_real=None):
     antes — el parámetro es opt-in, no rompe el contrato existente."""
     if base_real is None:
         base_real = os.path.realpath(base)
-    ruta_real = os.path.realpath(ruta)
+    if ruta_real is None:
+        ruta_real = os.path.realpath(ruta)
     try:
         return os.path.commonpath([base_real, ruta_real]) == base_real
     except ValueError:
@@ -292,12 +295,32 @@ def _validar_frontmatter_forma(fm, ruta, categorias_validas):
     return errores
 
 
-def build_index(root=None, config=None, include_source=False):
+def lecturas_acotadas(rutas, leer, checkpoint, workers=1):
+    """Devuelve las lecturas en orden y acota el trabajo en curso al tamaño del lote."""
+    if workers == 1:
+        for ruta in rutas:
+            if checkpoint is not None:
+                checkpoint()
+            yield ruta, partial(leer, ruta)
+        return
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for inicio in range(0, len(rutas), workers):
+            if checkpoint is not None:
+                checkpoint()
+            lote = [(ruta, pool.submit(leer, ruta)) for ruta in rutas[inicio:inicio + workers]]
+            for ruta, lectura in lote:
+                if checkpoint is not None:
+                    checkpoint()
+                yield ruta, lectura.result
+
+
+def build_index(root=None, config=None, include_source=False, *, checkpoint=None, read_source=None, read_workers=1):
     """(indice, errores). indice: {id: {"ruta", "version", "folder", "enlaces"}}.
     errores: lista de {mensaje, fichero, campo}. Taxonomía inválida -> índice vacío y los
     errores de la taxonomía (no se intenta construir nada sobre un contrato roto). Un
     `knowledge-schema.py` ausente o roto (gap 4) degrada igual: índice vacío + un único error
-    claro, nunca un traceback."""
+    claro, nunca un traceback. `read_source` puede suministrar una lectura que rechaza enlaces y
+    revalida sus ancestros. Con ese lector, el recorrido deduplica por ruta absoluta."""
     root = root or "."
     if config is None:
         config, _origin, _path, errors = _TAXONOMY.cargar_taxonomia(root)
@@ -325,6 +348,8 @@ def build_index(root=None, config=None, include_source=False):
     # (mismo criterio que el `sorted(carpetas)` original) para que el resto de casos (carpetas no
     # relacionadas) sean deterministas y no cambien de comportamiento.
     for folder in sorted(carpetas, key=lambda f: (-f.count("/"), f)):
+        if checkpoint is not None:
+            checkpoint()
         d = os.path.join(base, folder)
         if not os.path.isdir(d):
             continue
@@ -333,11 +358,13 @@ def build_index(root=None, config=None, include_source=False):
             continue
         # gap heredado (T-10): calculado UNA vez por carpeta, no por cada fichero candidato (ver
         # docstring de `_ruta_segura_dentro`).
-        d_real = os.path.realpath(d)
+        d_real = os.path.realpath(d) if read_source is None else os.path.abspath(d)
         rutas_md = []
         for dirpath, dirnames, filenames in os.walk(d):
             dirnames.sort()
             for nombre in sorted(filenames):
+                if checkpoint is not None:
+                    checkpoint()
                 if not nombre.lower().endswith(".md") or nombre.upper() == "README.MD":
                     continue
                 candidata = os.path.join(dirpath, nombre)
@@ -348,20 +375,25 @@ def build_index(root=None, config=None, include_source=False):
                 # dedupe antes de ser rechazada, y la entrada legitima desaparecia del indice al
                 # encontrarla ya "vista". Rechazar sin registrar deja la entrada legitima intacta
                 # para cuando le toque su turno.
-                if not _ruta_segura_dentro(d, candidata, base_real=d_real):
+                real = os.path.realpath(candidata) if read_source is None else os.path.abspath(candidata)
+                if not _ruta_segura_dentro(d, candidata, base_real=d_real, ruta_real=real):
                     errores.append(_error(
                         "ruta fuera de la carpeta aprobada declarada (posible symlink/escape)",
                         candidata, "$"))
                     continue
-                real = os.path.realpath(candidata)
                 if real in rutas_vistas_real:
                     continue
                 rutas_vistas_real.add(real)
                 rutas_md.append(candidata)
-        for ruta in sorted(rutas_md):
+        def leer(ruta):
+            if read_source is not None:
+                return read_source(ruta)
+            with open(ruta, "r", encoding="utf-8-sig", newline="" if include_source else None) as f:
+                return f.read()
+
+        for ruta, lectura in lecturas_acotadas(sorted(rutas_md), leer, checkpoint, read_workers):
             try:
-                with open(ruta, "r", encoding="utf-8-sig", newline="" if include_source else None) as f:
-                    texto = f.read()
+                texto = lectura()
             except OSError as e:
                 errores.append(_error(f"no se pudo leer: {e}", ruta, "$"))
                 continue
@@ -373,11 +405,12 @@ def build_index(root=None, config=None, include_source=False):
                 continue
             sources.append((ruta, folder, texto))
 
-    parsed, validation_errors = index_snapshot(sources, config, include_source=include_source, root=root)
+    parsed, validation_errors = index_snapshot(sources, config, include_source=include_source, root=root,
+                                               checkpoint=checkpoint)
     return parsed, errores + validation_errors
 
 
-def index_snapshot(sources, config, include_source=False, root="."):
+def index_snapshot(sources, config, include_source=False, root=".", *, checkpoint=None):
     """Validate already-read (path, declared folder, text) snapshots without I/O.
 
     The full index and bounded retrieval use these same metadata/link rules.
@@ -385,6 +418,8 @@ def index_snapshot(sources, config, include_source=False, root="."):
     categorias_validas = {cat.get("key") for cat in (config.get("categories") or []) if cat.get("key")}
     indice, errores, vistos_en = {}, [], {}
     for ruta, folder, texto in sources:
+        if checkpoint is not None:
+            checkpoint()
         fm = _frontmatter(texto)
         id_ = fm.get("id")
         if not id_:
@@ -455,6 +490,8 @@ def index_snapshot(sources, config, include_source=False, root="."):
     # Enlaces rotos: se resuelven una vez que TODO el índice está construido (un enlace puede
     # citar una entrada de otra carpeta que aún no se había escaneado).
     for id_, entrada in indice.items():
+        if checkpoint is not None:
+            checkpoint()
         for destino in entrada["enlaces"]:
             if destino not in indice:
                 errores.append(_error(

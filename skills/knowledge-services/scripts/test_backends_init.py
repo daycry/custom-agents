@@ -4,9 +4,11 @@ import importlib.util
 import os
 import sys
 
+import pytest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 BACKENDS_DIR = os.path.normpath(os.path.join(HERE, "..", "backends"))
-FIXTURES_DIR = os.path.join(HERE, "fixtures")  # adaptador de prueba (T-10): el plugin no incluye ninguno
+FIXTURES_DIR = os.path.join(HERE, "fixtures")
 
 
 def _cargar():
@@ -26,15 +28,44 @@ def test_adaptador_de_prueba_carga_por_directorios_extra():
     assert all(callable(getattr(mod, f)) for f in binit.FUNCIONES_OBLIGATORIAS)
 
 
-def test_el_plugin_no_incluye_adaptadores_en_backends():
-    """T-10: `backends/` solo trae el cargador y su README; el tipo de prueba no se resuelve ahi."""
+def test_backends_solo_incluye_el_cargador_y_los_adaptadores_aprobados(monkeypatch):
+    """La spec incluye Kairos y el tipo de prueba se carga solo desde fixtures."""
     ficheros = sorted(n for n in os.listdir(BACKENDS_DIR) if n.endswith(".py"))
-    assert ficheros == ["__init__.py"]
-    try:
+    adaptadores = [nombre for nombre in ficheros if not nombre.startswith("_")]
+    privados = [nombre for nombre in ficheros if nombre.startswith("_")]
+    assert adaptadores == ["kairos.py"]
+    assert privados == ["__init__.py", "_delivery.py"]
+
+    intentos = []
+
+    def bloquear(*args, **kwargs):
+        intentos.append(args)
+        raise AssertionError("la importación intentó abrir red o leer configuración")
+
+    with monkeypatch.context() as guardia:
+        guardia.setattr(type(os.environ), "__getitem__", bloquear)
+        for acceso in ("builtins.open", "io.open", "os.open", "os.getenv", "socket.getaddrinfo",
+                       "socket.gethostbyname", "socket.gethostbyname_ex", "socket.socket.__init__",
+                       "socket.socket.connect", "socket.socket.connect_ex"):
+            guardia.setattr(acceso, bloquear)
+        adaptador = binit.cargar_adaptador("kairos", directorios=[BACKENDS_DIR])
+    assert not intentos
+    assert adaptador.__file__ == os.path.join(BACKENDS_DIR, "kairos.py")
+
+    with pytest.raises(binit.AdaptadorNoDisponible, match="no se encontró"):
         binit.cargar_adaptador("adaptador-prueba", directorios=[BACKENDS_DIR])
-        assert False
-    except binit.AdaptadorNoDisponible as e:
-        assert "no se encontró" in str(e)
+
+
+def test_el_cargador_rechaza_cada_modulo_privado_antes_de_buscarlo(monkeypatch):
+    def no_buscar(*args):
+        pytest.fail("El cargador buscó un módulo privado")
+
+    monkeypatch.setattr(binit, "_localizar", no_buscar)
+    privados = sorted(n for n in os.listdir(BACKENDS_DIR) if n.startswith("_") and n.endswith(".py"))
+    assert privados
+    for nombre in privados:
+        with pytest.raises(binit.AdaptadorNoDisponible, match="no cumple la forma"):
+            binit.cargar_adaptador(nombre[:-3], directorios=[BACKENDS_DIR])
 
 
 def test_tipo_con_escape_de_ruta_es_rechazado_sin_tocar_disco():
@@ -68,9 +99,8 @@ def test_adaptador_vacio_falla_con_mensaje_claro(tmp_path):
             assert funcion in mensaje
 
 
-def test_la_guia_add_backend_existe_y_la_citan_la_skill_setup_y_doctor_sin_prometer_sustitutos():
-    """T-10: la skill, `/setup` y `/doctor` dejan de prometer backends concretos y remiten a la guía;
-    ninguna de estas piezas nombra un sustituto concreto del backend retirado."""
+def test_la_skill_setup_y_doctor_enlazan_la_guia_y_el_nucleo_sigue_neutral():
+    """El mapa y las guías pueden identificar el adaptador incluido."""
     raiz = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
     guia = os.path.join(raiz, "skills", "knowledge-services", "references", "add-backend.md")
     assert os.path.isfile(guia)
@@ -79,7 +109,8 @@ def test_la_guia_add_backend_existe_y_la_citan_la_skill_setup_y_doctor_sin_prome
     for ruta in piezas:
         with open(ruta, encoding="utf-8") as f:
             assert "add-backend.md" in f.read(), ruta
-    for ruta in piezas + [guia, os.path.join(BACKENDS_DIR, "README.md"), os.path.join(BACKENDS_DIR, "__init__.py")]:
+    # Las menciones están permitidas en SKILL.md, backends/README.md y add-backend.md.
+    for ruta in piezas[1:] + [os.path.join(BACKENDS_DIR, "__init__.py")]:
         with open(ruta, encoding="utf-8") as f:
             assert "kairos" not in f.read().lower(), ruta
 

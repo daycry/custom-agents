@@ -1,10 +1,9 @@
 # Cómo añadir un backend a `knowledge-services`
 
-El plugin trae el **marco** y ningún adaptador: cargador por `type`, contrato de seis funciones,
-`routing` cerrado, `knowledge-sync.py` y la outbox de recuperación. Un proyecto que quiera publicar
-`docs/knowledge/approved/` a un servicio de memoria propio (un servidor MCP, una API, una carpeta
-sincronizada) escribe un adaptador y lo declara. Esta guía es el camino completo. Lee
-[`backends/README.md`](../backends/README.md) para el contrato exacto de cada función.
+El módulo incluye Kairos y carga otros adaptadores por `type`. Cada adaptador implementa
+el mismo contrato para Claude Code, Codex y OpenCode. Elige el transporte según el
+servicio que administras y declara el backend en `taxonomy.json`. Consulta el
+[contrato de cada función](../backends/README.md).
 
 Instalar el plugin o declarar un backend no conecta nada por sí solo: el backend nace
 `enabled: false` y solo publica lo que `routing` autoriza y tú ejecutas.
@@ -50,12 +49,27 @@ Un ejemplo completo y probado, que publica en una carpeta con un diario de recup
 (`dir` dentro de `_root`; toda ruta de su manifiesto, dentro de `dir`), es
 [`scripts/fixtures/adaptador_prueba.py`](../scripts/fixtures/adaptador_prueba.py); léelo antes de escribir el tuyo.
 
-Si el servicio es un servidor MCP, el adaptador es su cliente: el plugin **no incluye un adaptador MCP genérico**.
-Reglas que no se negocian:
+### Patrones de transporte
+
+- **MCP por HTTP.** El adaptador mapea las operaciones y respuestas de su servicio a este
+  contrato. Reutiliza `McpClient` de `agent-kits/shared/mcp-client.py` para iniciar la
+  sesión, listar y llamar herramientas, aplicar topes y clasificar errores. La guía
+  de [Kairos](kairos.md) muestra la configuración del adaptador incluido.
+- **Sin el cliente MCP por HTTP.** El adaptador habla con su API local, escribe en
+  disco o implementa un transporte propio, como MCP por stdio. El fixture
+  [`memoria_local.py`](../scripts/fixtures/memoria_local_backend/memoria_local.py)
+  (T-25) implementa la variante sin MCP y sin red. Publica, consulta y captura
+  episodios en una carpeta contenida, y usa `_delivery.py` para conciliar su
+  proyección documental.
+
+`_delivery.py` es reutilizable con ambos patrones. El adaptador define un espacio
+de nombres de cola propio, aporta el consumidor con `estado_remoto` y `enviar`
+y devuelve resultados con `status` según el contrato. La elección de transporte
+pertenece al adaptador y se conserva en los tres runtimes.
 
 - **Red acotada, como la constitución** (`docs/CONSTITUTION.md`): toda capacidad con red es opt-in y, por defecto,
-  queda acotada a hosts locales o privados. El plugin ya no trae helper de localidad: el adaptador valida el host de
-  su endpoint y rechaza el que no sea local o privado salvo opt-in explícito del proyecto en su propia config.
+  queda acotada a hosts locales o privados. El cliente HTTP compartido aplica ese límite con
+  opt-in explícito para HTTPS remoto. Un transporte propio aplica los controles equivalentes.
 - **Rutas contenidas** (CWE-22/73): ninguna lectura, escritura ni borrado fuera de la carpeta que el backend declara.
   Resuelve `dir` contra `_root` y exige que quede dentro (`realpath` + `commonpath`); toda ruta que leas de un
   manifiesto o de un `id` es un dato no confiable: si sale de esa carpeta, ignórala con aviso, nunca la sigas.
@@ -63,16 +77,41 @@ Reglas que no se negocian:
   o UNC `\\servidor`), que en POSIX pasaría por un nombre relativo (`ntpath.splitdrive`).
   No sigas enlaces al escribir: crea cada temporal con nombre aleatorio y creación exclusiva (`tempfile.mkstemp`, nunca
   `<destino>.tmp`), y rechaza un destino que sea enlace simbólico o tenga varios nombres duros antes del `os.replace`.
-- **Sin credenciales en `taxonomy.json`** (guarda el *nombre* de la variable de entorno, no el valor).
+- **Referencias a credenciales**. Guarda en `taxonomy.json` la ruta privada o el nombre
+  de la variable de entorno que espera tu adaptador. El valor queda fuera de la taxonomía.
 - **Sanea** lo que devuelva el servidor antes de escribirlo en un `detalle`, y trata una respuesta de «encolado» como
   no confirmada.
 
-Las funciones OPCIONALES `puede_leer`, `consultar`, `proponer_config` y `estado_grupo` están en el README del contrato.
+Ofrece `campos_config()` y `validar_config(cfg, raiz)` para que `/setup` solicite campos
+y valide sin red. Con `health(cfg).capacidades`, `/doctor` muestra una fila por
+capacidad con estado, detalle y remedio. El README del contrato describe también
+`puede_leer`, `consultar`, `proponer_config` y `estado_grupo`.
+
+**Captura de sesiones e hitos.** Con `capturar(episodios, cfg)` recibes un iterable de
+episodios neutros y la configuración más `_root`. `config.journal` controla las sesiones y
+`config.hitos` los hitos. Omitir cualquiera de esas claves incluye su fuente. Devuelve
+`{"ok": bool, "encolados": [...], "fallos": [...]}`, con identidades preparadas y diagnósticos
+de preparación, respectivamente. El CLI solo cuenta los elementos de cada lista. Ante
+claves omitidas, usa `true` para `ok` y listas vacías para `encolados` y `fallos`.
+El fixture `memoria_local_backend/memoria_local.py` muestra la captura en un destino local.
+
+Si implementas `politica_captura(cfg)`, devuelve las tres claves `permitida` y `conciliar`
+(booleanos), y `detalle` (texto o `None` cuando se permite). Si la respuesta es incompleta
+o inválida, el CLI avisa, deja los episodios en local y sale con código 0 sin preparar ni
+drenar. Si deniegas la captura, el CLI avisa con `detalle` y deja los episodios nuevos en
+local. Con `conciliar: true`, llama a la función opcional
+`drenar_episodios(cfg, solo_conciliar=True)` para consultar la entrega previa sin enviar.
+Sin política o con captura permitida, el CLI llama a `capturar` y después a
+`drenar_episodios(cfg)` si existe. Consulta el [contrato episódico](../backends/README.md#captura-episódica)
+para los campos de los episodios, los códigos de salida y el informe de entrega.
 
 **Lectura (`consultar`, solo si implementas `puede_leer`).** El núcleo ya **no** acota la consulta al proyecto ni
 deriva un `group_id`: te entrega la `config` declarada tal cual (más `_root`). Acotar al proyecto lo que sirve la
 consulta es **responsabilidad del adaptador** (filtra por el prefijo de ID o la carpeta de tu backend); lo que
 devuelves pasa después por el filtro de aciertos del router y se degrada a lo local si falla.
+`agent-kits/shared/knowledge-find.py` admite hasta 32 backends candidatos por intent.
+Cuando hay más, elige una muestra distribuida sobre la lista ordenada por ID y
+avisa cuántos omitió.
 
 **Claves que `/doctor` añade a `cfg`.** `_root`, `health.timeout_ms` y `timeout_ms` recortados a unos segundos y
 `max_episodes` (≤ 200): la ventana de lectura de `verify()` en un diagnóstico rápido. Un adaptador que lea muchas
@@ -110,9 +149,10 @@ objeto, `routing` solo a ids declarados). La `config` propia del adaptador la va
 
 ## 4. Probarlo y habilitarlo
 
-1. `knowledge-sync.py --backend mi-servicio --root . --backends-dir <carpeta> --dry-run`: muestra el `plan` sin
-   aplicar nada. Contrasta ID, versión y destino.
-2. Pon `enabled: true` y `routing.<id>: true` solo en las categorías que decidas, y ejecuta sin `--dry-run`.
+1. Selecciona las categorías autorizadas con `routing.<id>` y habilita el backend
+   con `enabled: true` para poder previsualizar.
+2. Ejecuta `knowledge-sync.py --backend mi-servicio --root . --backends-dir <carpeta> --dry-run`
+   y contrasta ID, versión y destino en el plan. Tras aprobar el plan, ejecuta sin `--dry-run`.
 3. `--check`: `health()` + `verify()`; «incompleto» no es un verde. `--outbox-status` enseña la cola si algo falló.
 4. `/doctor` pinta la fila en vivo del backend **si su adaptador está en `backends/`**; un adaptador de carpeta propia se
    comprueba con `--check --backends-dir`.

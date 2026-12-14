@@ -1,8 +1,8 @@
 """Adaptador de PRUEBA del marco `knowledge-services` (plugin-audit-2 T-10).
 
-El plugin no incluye adaptadores de backend. Este fichero vive en `scripts/fixtures/` y los tests
-lo cargan por el parametro `directorios` de `backends/__init__.py::cargar_adaptador` (o por
-`knowledge-sync.py --backends-dir`), con `type: "adaptador-prueba"`; nunca desde `backends/`.
+El adaptador incluido con el plugin vive en `backends/`. Este fixture vive en `scripts/fixtures/`
+y los tests lo cargan con `type: "adaptador-prueba"` al pasar ese directorio en `directorios` a
+`backends/__init__.py::cargar_adaptador` o en `knowledge-sync.py --backends-dir`.
 
 Implementa las 6 funciones del contrato sin red: publica en una carpeta (`cfg["dir"]`, relativa a
 `cfg["_root"]`) un `<id>.md` por entrada y un `manifest.json`, con un diario `manifest.pending.json`

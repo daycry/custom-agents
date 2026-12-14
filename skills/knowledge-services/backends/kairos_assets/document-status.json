@@ -1,0 +1,20 @@
+{
+  "origin": "Contrato MCP de Kairos 0.4.1 (repo knowledge-graphs, store_documents.py) y diseño de conciliación T-15",
+  "all_jobs_done": "completo",
+  "job_states": {
+    "succeeded": "completo",
+    "pending": "pendiente",
+    "running": "pendiente",
+    "unknown": "pendiente",
+    "failed": "terminal"
+  },
+  "same_version_conflict": "permanente",
+  "previous_version": "ausente",
+  "gap_in_queue": "pendiente",
+  "gap_without_predecessor": "permanente",
+  "superseded": "terminal",
+  "deleted": {
+    "publish": "terminal",
+    "revoke": "completo"
+  }
+}

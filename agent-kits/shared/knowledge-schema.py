@@ -105,7 +105,7 @@ def validar(config, fichero="taxonomy.json"):
 
 
 def _validar_backend_declarado(bcfg, campo, fichero, errores):
-    """Sin reglas por `type`: el plugin no incluye adaptadores (T-10), así que la validación de
+    """La taxonomía delega las reglas específicas al adaptador. La validación de
     `backends.<id>` es la genérica de `knowledge-taxonomy-local.py` (objeto con `type`, `enabled`
     booleano y `config` objeto). Un adaptador que se enchufe valida su `config` por su cuenta."""
     return None

@@ -1,0 +1,4 @@
+{"tarea":"T-01","estado":"completado","ocurrencia":1,"fecha":"2026-12-01T10:00:00Z","runtime":"codex"}
+{"tarea":"T-01","estado":"en-progreso","ocurrencia":1,"fecha":"2026-12-01T11:00:00Z","runtime":"codex"}
+{"tarea":"T-01","estado":"en-revision","ocurrencia":1,"fecha":"2026-12-01T12:00:00Z","runtime":"codex"}
+{"tarea":"T-01","estado":"completado","ocurrencia":2,"fecha":"2026-12-01T13:00:00Z","runtime":"codex"}

@@ -1,8 +1,38 @@
 # custom-agents
 
+**Presupuesta el cambio antes de implementarlo. Conserva la evidencia de revisión y pruebas junto al plan.**
+
+Custom Agents lleva el mismo flujo de trabajo a Claude Code, Codex y OpenCode.
+
+- Define criterios de aceptación y estima el presupuesto antes de programar.
+- Da tu aprobación al plan antes de empezar a implementarlo.
+- Guarda los hallazgos de revisión y las evidencias de pruebas en el registro del proyecto.
+
+### Prueba el plugin
+
+| Runtime | Comando |
+|---|---|
+| Claude Code | `/plugin marketplace add daycry/custom-agents` y luego `/plugin install custom-agents@daycry` |
+| Codex | `npx @daycry/custom-agents install -p codex` |
+| OpenCode | `npx @daycry/custom-agents install -p opencode` |
+
+Usa `npx @daycry/custom-agents install` para elegir un runtime. Cada release llega a npm tras aprobarse en staging. Consulta los requisitos y las demás opciones en la [guía de instalación](docs/INSTALL.md).
+
+### El flujo en 60 segundos
+
+![Demo animada en terminal de una exportación de pedidos a CSV, desde los requisitos hasta la revisión y el estado del roadmap](docs/demo/demo.svg)
+
+La petición inicial es ilustrativa. La especificación, el presupuesto, el plan, la revisión, las comprobaciones y el roadmap se capturan del proyecto de ejemplo de pedidos. [Guion por escenas en inglés](docs/demo/video-script.md)
+
+[Flujos](docs/FLOWS.md) · [Uso y coste](docs/observability.md) · [Notas de la release](CHANGELOG.es.md) · [English](README.md)
+
+## Recursos del proyecto
+
 **Manuales prácticos para usuarios:** [Uso eficiente de Claude y Codex](docs/guides/subscription-efficiency.md) / [PDF](output/pdf/guia-uso-eficiente-claude-codex.pdf) · [Resultados de calidad con custom-agents](docs/guides/quality-playbook.md) / [PDF](output/pdf/guia-resultados-calidad-custom-agents.pdf).
 
 Eficiencia de contexto: [lecturas selectivas, recibos de fuentes vigentes y mediciones de tamaño](docs/TOKEN-EFFICIENCY.md).
+
+La entrada de planificación pasó de 18.136 a 3.034 caracteres al mover la revisión visual del plan a una referencia bajo demanda. [Tamaño de las fuentes y método de medición](docs/TOKEN-EFFICIENCY.md)
 
 Conocimiento del proyecto: [categorías propias, plantillas, aportaciones humanas/de agentes y revisión de carpetas](docs/guides/knowledge-categories.md).
 
@@ -10,10 +40,6 @@ Conocimiento del proyecto: [categorías propias, plantillas, aportaciones humana
 **Manual de uso y personalización:** [workflows detallados del core, integraciones opcionales, Atlassian/Redmine y extensiones del proyecto](docs/CUSTOMIZATION.md). Los bundles nativos son completos; configurado no significa conectado ni autorizado.
 
 [Manual PDF ilustrado para responsables (español)](output/pdf/custom-agents-manual-operativo.pdf).
-
-[English](README.md) · **Español**
-
-**El ciclo de vida completo de una iniciativa de software — con presupuesto, medición de coste real e integraciones elegidas por proyecto — en Claude Code, Codex y OpenCode.**
 
 [![CI](https://github.com/daycry/custom-agents/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/daycry/custom-agents/actions/workflows/ci.yml)
 [![Versión](https://img.shields.io/github/v/tag/daycry/custom-agents?label=versi%C3%B3n&color=informational)](CHANGELOG.es.md)
@@ -77,7 +103,7 @@ Casi todo el utillaje alrededor de los agentes de código responde a *cómo* esc
 | **Confluence bidireccional** (opt-in) | `docs/` ⇄ Confluence, idempotente, con **alcance de publicación curado** (`exclude` opt-out sobre `include: ["**/*.md"]`, `confluence-scope.py`) para que un PM sin git vea siempre el estado actual — nunca el tablero de ejecución del roadmap |
 | **Cadena spec → eval → plan → tasks** | Una carpeta por iniciativa, artefactos enlazados en ambos sentidos y `tasks.md` como **ledger canónico** validado por `ledger-lint.py` |
 | **Memoria técnica que sobrevive al chat** | `docs/knowledge/` recoge decisiones de diseño, trampas comprobadas y lecciones de proceso. `knowledge-find.py` recupera ADR/gotchas/lecciones legados y entradas válidas de `approved/`, conservando ID, versión y evidencia en JSON; el respaldo local también funciona al fallar una lectura autorizada del backend. Consultar no aprueba entradas ni activa servicios |
-| **Lectura externa opcional** | Un backend que el proyecto enchufe puede servir un `knowledge-find.py --intent` explícito si su adaptador lo implementa y el intent está autorizado; cualquier rechazo o fallo devuelve búsqueda local con su motivo. La respuesta generada conserva fuentes enlazadas, pero queda no verificada y sin autoridad |
+| **Lectura externa opcional** | El módulo de memoria incluye Kairos y admite adaptadores propios. Un backend habilitado puede atender `knowledge-find.py --intent` si el adaptador lo implementa y el intent está autorizado. Si ninguno atiende la consulta, el router devuelve resultados locales con el motivo. La respuesta generada enlaza fuentes y queda no verificada y sin autoridad |
 | **Contexto de código con vigencia explícita** | Selectores AST exactos y recibos de bytes sobre los archivos declarados; cambios o lecturas incompletas suprimen el contexto. El productor usa Graphify externo elegido explícitamente. No instala dependencias ni certifica cobertura del repositorio; [contrato y límites](docs/CODE_CONTEXT.md) |
 | **Journal de sesión (memoria episódica, sin MCP)** | `SessionEnd` solo persiste un envelope local (sin git/IA/red durante la captura; el tiempo total del hook incluye también el arranque del launcher/shell y depende del contrato del runtime y del entorno); la entrada determinista en `docs/knowledge/journal/` (iniciativa activa, ficheros tocados, tareas que cambiaron de estado, marcadores del meter; idempotente por `session_id`) se materializa después en `SessionStart` o a demanda (`journal.py replay`/`recover`). Startup/resume selecciona historial mediante el resolver del ledger actual; `/work-resume` ofrece selección manual exacta con ambigüedad y límites visibles. `/doctor` muestra el estado de la cola (outbox/processing/done/dead-letter). Excluido de Confluence; sin resumen por IA salvo que lo actives |
 | **Salud del código medida** | `code-health.py` (skill `code-health`): duplicados por shingles de tokens con pares `fichero:línea`, funciones largas/anidamiento, hotspots (`git log` × tamaño) y TODO/FIXME envejecidos — Markdown o JSON, `--baseline` para ver si mejora; `evaluator` lo usa para fundamentar el riesgo, `planner` para abrir deuda medida |
@@ -186,7 +212,6 @@ Cinco pasos copiables, de cero a tu primera iniciativa presupuestada:
 <details>
 <summary><b>¿Qué verás?</b> (clic para desplegar)</summary>
 
-<!-- TODO(gif): grabar el quickstart (pasos 3-5) como GIF y embeberlo aquí — pendiente del dueño del repo, no es deuda técnica. -->
 
 Tras el paso 4 aparece una carpeta por iniciativa bajo `docs/roadmap/`:
 

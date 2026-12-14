@@ -1,12 +1,12 @@
 ---
 spec: kairos-memory
 descripcion: Integración opcional del plugin con Kairos como memoria de los agentes (lectura, publicación de lo aprobado, journal e hitos), como primer adaptador MCP del marco knowledge-services.
-estado: aprobada          # borrador | aprobada | implementada | obsoleta
+estado: implementada          # borrador | aprobada | implementada | obsoleta
 creado: 2026-11-26
 actualizado: 2026-11-26
 evaluacion: evaluation.md
 design: design.md
-plan: pendiente
+plan: improvement-plan.md
 generacion:
   inicio: 2026-11-26T12:50:29Z
   fin: 2026-11-26T13:25:29Z
@@ -26,7 +26,7 @@ generacion:
 
 > **Evaluación:** [`evaluation.md`](evaluation.md) — `en-revision`: 146,4 h humanas equivalentes · 60 h IA · 7.590 € de referencia · go condicionado (2026-11-26)
 > **Diseño:** [`design.md`](design.md) — `aprobado` (2026-11-26): O2 con motor de entrega reutilizable (`backends/_delivery.py`)
-> **Plan de implementación:** pendiente
+> **Plan de implementación:** [`improvement-plan.md`](improvement-plan.md) — `en-progreso` (2026-12-09, revisado con la validación de la sesión kairos): 9 fases, 25 tareas, 68,3 h IA, ≈ 8.739 € de referencia ([`tasks.md`](tasks.md))
 
 > **Terminología:**
 > - **Kairos**: servidor de memoria del usuario (repo knowledge-graphs). Habla MCP por *streamable HTTP* en exactamente `<base>/mcp/` (con barra final), con credencial `Authorization: Bearer`. Contrato: repo knowledge-graphs, `docs/contracts/kairos-mcp.json` (MCP 0.4.1, 34 herramientas, contrato estrictamente aditivo).

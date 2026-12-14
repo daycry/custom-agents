@@ -14,8 +14,8 @@ El core conserva la memoria local y el proceso para proponer, revisar y aprobar
 conocimiento. **No necesita ningún servicio externo ni Graphify para trabajar.** Los
 servicios externos se eligen por proyecto, igual que Jira, Confluence o Redmine. El módulo
 `memory-integrations` entrega el marco `knowledge-services` (cargador de adaptadores,
-routing cerrado y cola de recuperación), **sin adaptadores incluidos**: el proyecto añade el
-suyo. Instalarlo no activa nada.
+routing cerrado y cola de recuperación). Incluye Kairos y carga adaptadores propios por
+tipo. Cada proyecto autoriza sus operaciones y destinos.
 
 | Pieza | Para qué sirve | Qué no demuestra |
 |---|---|---|
@@ -148,9 +148,9 @@ ni la cola de recuperación para cada marca.
 ### Cuándo tiene sentido
 
 Elígelo si tu equipo ya administra un servicio de memoria (por ejemplo, un servidor MCP) y
-quiere publicar allí el conocimiento aprobado o consultarlo desde allí. El plugin trae el
-marco y **no trae adaptadores**: los dos que incluía hasta la versión 3.x se retiraron en
-la 4.0.0 (ver el CHANGELOG), y la memoria local no cambia. No instala ni arranca servicios.
+quiere publicar allí el conocimiento aprobado o consultarlo desde allí. El módulo incluye
+un adaptador para [Kairos](../../skills/knowledge-services/references/kairos.md).
+El equipo administra y pone en marcha su servicio.
 
 ```text
 Queremos publicar las decisiones aprobadas del portal en nuestro servicio de memoria.
@@ -160,7 +160,7 @@ permitidas y mantén la consulta externa apagada hasta comprobar publicación y 
 
 ```mermaid
 flowchart TD
-    A["Escribir el adaptador"] --> B["Declarar el backend apagado"]
+    A["Elegir o escribir el adaptador"] --> B["Declarar el backend apagado"]
     B --> C["Autorizar categorías"]
     C --> D["Previsualizar con --dry-run"]
     D --> E["Publicar y verificar con --check"]
@@ -169,7 +169,9 @@ flowchart TD
 
 1. **El administrador prepara el servicio.** Cuenta, endpoint y credenciales son suyos;
    el plugin no los guarda ni los descubre.
-2. **El equipo técnico escribe el adaptador** (guía: [Cómo añadir un backend](../../skills/knowledge-services/references/add-backend.md)). Es un fichero con las seis funciones del
+2. **El equipo selecciona el adaptador incluido o escribe uno propio** con la
+   [guía de adaptadores](../../skills/knowledge-services/references/add-backend.md).
+   Es un fichero con las seis funciones del
    [contrato](../../skills/knowledge-services/backends/README.md) (`health`, `plan`, `apply`,
    `verify`, `rebuild`, `revoke`), cargado por `type` desde `backends/<type>.py` o desde
    una carpeta propia con `--backends-dir`. Hay un adaptador de prueba de referencia en
@@ -177,8 +179,9 @@ flowchart TD
 3. **Se declara el backend, apagado.** En la taxonomía, `backends.<id>` con `type`,
    `enabled: false` y su `config`. Un `type` sin adaptador sale con un mensaje claro, no con
    un traceback.
-4. **Se autorizan categorías.** Por ejemplo, `DECISION` con `routing: {"<id>": true}`. Las
-   otras permanecen apagadas hasta decidir lo contrario. Se valida el archivo antes de operar.
+4. **Se autorizan categorías y se habilita el backend.** Por ejemplo, `DECISION` con
+   `routing: {"<id>": true}` y `enabled: true` en la declaración del backend. Se valida
+   el archivo antes de previsualizar.
 5. **Se revisa y publica.** `--dry-run` muestra qué entradas aprobadas cambiarían. Tras
    autorizar la operación, la ejecución publica y la cola de recuperación conserva lo que
    falle. `--check` contrasta salud y correspondencia; «incompleto» no es un verde.

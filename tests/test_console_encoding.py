@@ -398,6 +398,27 @@ def _modos():
         'session_id': 'consola-🐛', 'agent_id': 'agente-👍',
         'agent_type': 'custom-agents:implementer'}, ensure_ascii=False)
     return {
+        "scripts/demo/capture.py":
+            [("capture the demo transcript to a pipe", lambda w: ["-c", (
+                "import json, runpy, sys; "
+                "capture = runpy.run_path(sys.argv[1])['capture']; "
+                "print(json.dumps(capture(), ensure_ascii=False))"
+            )], (0,), None)],
+        "skills/knowledge-services/backends/kairos.py":
+            [("describe the adapter fields without credentials", lambda w: ["-c", (
+                "import json, runpy, sys; "
+                "fields = runpy.run_path(sys.argv[1])['campos_config']; "
+                "print(json.dumps(fields(), ensure_ascii=False))"
+            )], (0,), None)],
+        "skills/knowledge-services/scripts/backend-config.py":
+            [("configuration help", lambda w: ["--help"], (0,), None)],
+        "tests/integration/kairos-it.py":
+            [("integration prerequisites", lambda w: ["--help"], (0,), None)],
+        "tests/integration/privacy-oracle-drift.py":
+            [("report missing local checkout", lambda w: ["-c", (
+                "import os, runpy, sys; os.environ.pop('KAIROS_REPO_DIR', None); "
+                "runpy.run_path(sys.argv[1], run_name='__main__')"
+            )], (0,), None)],
         'skills/plugin-panel/scripts/console_service.py':
             [('import module without CLI', lambda w: [], (0,), None)],
         'tests/console_fixture_server.py':
@@ -503,6 +524,8 @@ def _modos():
               json.dumps({"category": {"key": "console-notes", "folder": "console-notes",
                   "min_evidence": "single_case", "template": "templates/console-notes.md"},
                   "template_text": "---\ncategory: console-notes\n---\n# Reuni\u00f3n\n"}, ensure_ascii=False))],
+        "skills/knowledge-services/scripts/episodic-sync.py":
+            [("--help", lambda w: ["--help"], (0,), None)],
         "skills/knowledge-services/scripts/knowledge-sync.py":
             [("taxonomia invalida", lambda w: [
                 "--backend", "docs", "--root", os.path.join(w, "kc-taxonomia-invalida"), "--check"], (2,), None)],
@@ -715,8 +738,11 @@ def _ejecutar(rel, args, stdin, encoding):
     if clave not in _EJECUCIONES:
         env = dict(os.environ, PYTHONIOENCODING=encoding)
         env.pop("PYTHONWARNINGS", None)
+        script = os.path.join(ROOT, rel)
+        # Importable modules use a subprocess driver and receive the script path as argv[1].
+        command = [*args, script] if args[:1] == ["-c"] else [script, *args]
         _EJECUCIONES[clave] = subprocess.run(
-            [sys.executable, os.path.join(ROOT, rel), *args], cwd=ROOT, env=env,
+            [sys.executable, *command], cwd=ROOT, env=env,
             input=(stdin or "").encode("utf-8"), capture_output=True, timeout=120)
     return _EJECUCIONES[clave]
 

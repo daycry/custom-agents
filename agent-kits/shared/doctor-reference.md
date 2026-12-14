@@ -67,17 +67,22 @@
 
 ## Backends de memoria enchufados, si el proyecto los declara
 
-El plugin no incluye adaptadores (marco `knowledge-services`, ver `skills/knowledge-services/backends/README.md`) y no
-registra una capacidad por backend: `/doctor` no lleva ni una línea de código propia para ellos
-(CA-14 de knowledge-services — ningún nombre de backend aparece en `agent-kits/shared/doctor.py`). Si el proyecto declara un
-backend en `taxonomy.json` con `enabled: true` y su adaptador carga (`backends/<type>.py` **del plugin**: /doctor no carga código de carpetas del proyecto; un adaptador de `--backends-dir` se comprueba con `knowledge-sync.py --backends-dir … --check`), el bloque
-«Capacidades opcionales» pinta la comprobación de red **en vivo** que hace ese adaptador (`health()` + `verify()`), con el
-mismo tope de tiempo que cualquier otra capacidad y siempre contra el endpoint **local** declarado. Hay una fila
-por backend declarado con `enabled: true` (la capacidad `knowledge-gate` los lista por el contrato genérico
-`health.backends`; sin código por backend). Un `type` **sin adaptador** sale como ⚠️ «no disponible» con el
+El marco `knowledge-services` carga adaptadores por `type` (CA-14 de knowledge-services). La capacidad
+`knowledge-gate` enumera los backends con `enabled: true` en `taxonomy.json` mediante el contrato
+`health.backends`. Sin backends activos, la memoria externa figura como desactivada. `/doctor` carga
+`backends/<type>.py` **del plugin** y muestra su sonda de solo lectura con el tope de tiempo del bloque.
+Para comprobar un adaptador de una carpeta propia se usa `knowledge-sync.py --backends-dir … --check`.
+Un `type` **sin adaptador** sale como ⚠️ «no disponible» con el
 aviso genérico de adaptador ausente (el mismo para cualquier `type`: no hay lista de backends retirados) y manda a la guía
 `skills/knowledge-services/references/add-backend.md`. `/doctor` no registra ningún servidor MCP ni toca
 configuración global: solo lee.
+
+`health()` puede devolver la lista opcional `capacidades`. Cada objeto con `nombre`, `estado`,
+`detalle` y `remedio` produce una fila para ese backend. Los estados `sano`, `off`, `degradado`
+y `error` se muestran como ✅, ℹ️, ⚠️ y ⚠️, respectivamente. Las filas usan el resultado de
+`health()` y el remedio que declara el adaptador. Una capacidad con nombre y estado desconocido
+aparece con ⚠️. Si la lista falta o no produce filas, se
+muestra el diagnóstico agregado y, para un backend sano, el resultado de `verify()`.
 
 `/doctor` recorta la ventana de lectura del adaptador a **200 entradas** (es un diagnóstico, no
 una verificación exhaustiva). De ahí salen dos filas distintas, y conviene no confundirlas:

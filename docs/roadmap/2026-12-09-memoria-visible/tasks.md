@@ -1,0 +1,1448 @@
+---
+generacion:
+  inicio: 2026-12-10T11:47:42Z
+  fin: 2026-12-10T11:58:40Z
+  fuente: medido
+  fuente_id: src-d2ceb5c719af848b4c213bb2d521d0f003976923acb613d7512912ccbeb6a09e
+  ventana_id: win-c3030ce7c0a147878b32862bba2df968
+  revision_medicion: 1
+  medicion_persistida: true
+  tokens_reales: { entrada: 42, salida: 72912, cache_creacion: 99585, cache_lectura: 4143823 }
+  eur: 2.56
+  horas_ia: 0.24
+  duracion: 14m
+  ratio_usado: 716989.5
+# ventana compartida con improvement-plan.md
+verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige ledger-lint (exit 1 si falta)
+---
+
+# Checklist de Tareas — Plan conjunto: memoria visible y UX de la consola
+
+| | |
+|---|---|
+| **Estado** | borrador |
+| **Fecha** | 2026-12-10 |
+| **Plan** | [`improvement-plan.md`](./improvement-plan.md) |
+| **Diseño** | n/a |
+| **Iniciativas** | `2026-12-09-memoria-visible` (T-01, T-02, T-08..T-11, T-27, T-32..T-48) · `2026-12-09-consola-ux` (T-03..T-07, T-12..T-26, T-28..T-31) |
+
+> **⚠️ Ledger canónico de progreso.** Este fichero es la **fuente única de verdad** del avance del plan. **Cualquier** implementador —el agente `implementer`, el chat principal, o un orquestador SDD externo— **debe** marcar aquí cada tarea (checkbox + estado) al completarla y actualizar el resumen. Los ledgers propios de otras herramientas son **espejo**, no fuente.
+
+> **Plan conjunto.** Este ledger cubre `memoria-visible` y `consola-ux`; el de `consola-ux` no tiene `tasks.md` propio y enlaza aquí (regla 7 de `docs/CONVENTIONS.md`). Cada tarea dice a que iniciativa pertenece en `Notas` (`Origen`).
+
+> **Orden respecto a kairos-memory (declarado).** Las Fases 1-7 NO dependen de `docs/roadmap/2026-11-26-kairos-memory/` y pueden empezar ya desde `master`. Las Fases 8-11 (T-32..T-48) tocan `knowledge-find.py`, `doctor.py`, `commands/setup.md`, `knowledge-services` o `docs/INTEROP.md`, que kairos-memory modifica: **no se abren hasta que kairos-memory este cerrada** (todas sus fases `completado` y fusionada en la rama base). T-32 y T-36 son las puertas.
+
+---
+
+## Resumen de progreso
+
+| Fase | Completadas | Total | Progreso | H. humanas (real/est) | H. IA ejec. (real/est) | Supervisión (real/est) | Tokens (real/est) |
+|------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
+| Fase 1 — Línea base de la consola y P0 de Actividad | 0 | 4 | 0% | 0 / 23,2h | 0 / 7,1h | 0 / 1,77h | 0 / 5,08M |
+| Fase 2 — Base común de la consola (contraste, foco, pie) | 0 | 3 | 0% | 0 / 16,0h | 0 / 5,2h | 0 / 1,3h | 0 / 3,73M |
+| Fase 3 — Memoria en la consola (E1, E2) | 0 | 4 | 0% | 0 / 33,6h | 0 / 9,2h | 0 / 2,3h | 0 / 6,59M |
+| Fase 4 — Actividad, errores y espera progresiva | 0 | 6 | 0% | 0 / 38,4h | 0 / 13,2h | 0 / 3,3h | 0 / 9,47M |
+| Fase 5 — Sesiones | 0 | 3 | 0% | 0 / 17,6h | 0 / 5,2h | 0 / 1,3h | 0 / 3,73M |
+| Fase 6 — Integraciones, Capacidades y ayuda | 0 | 5 | 0% | 0 / 34,8h | 0 / 9,8h | 0 / 2,45h | 0 / 7,03M |
+| Fase 7 — Guía, pruebas y cierre de la consola | 0 | 6 | 0% | 0 / 32,0h | 0 / 9,5h | 0 / 3,38h | 0 / 6,80M |
+| Fase 8 — Consulta por fichero sin hook (E4a, E4b, E5) | 0 | 4 | 0% | 0 / 30,8h | 0 / 10,15h | 0 / 2,54h | 0 / 7,23M |
+| Fase 9 — Hook de contexto por fichero (E4c, opt-in apagado) | 0 | 6 | 0% | 0 / 36,8h | 0 / 13,65h | 0 / 3,41h | 0 / 9,82M |
+| Fase 10 — Piloto en este repo y A/B | 0 | 5 | 0% | 0 / 19,2h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
+| Fase 11 — Cierre conjunto | 0 | 2 | 0% | 0 / 10,4h | 0 / 3,2h | 0 / 0,8h | 0 / 2,30M |
+| **TOTAL** | **0** | **48** | **0%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
+
+> **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
+
+---
+
+## Fase 1 — Línea base de la consola y P0 de Actividad
+
+**Estado**: borrador · **Estimado**: 7,1h IA · **Real**: — · **Coste est.**: 1.200 € · **Tokens est.**: 5,08M
+
+> Sin dependencia de kairos-memory. Empieza ya desde `master`.
+
+### T-01 — Herramienta de medición `console_measure.py` (E3a)
+
+- **Descripción**: Script que levanta la consola en `127.0.0.1` sobre un workspace temporal, cambia ledger y journal de fixture y mide por vista (inicio, plan, actividad, memoria) mediana, p95 y máximo del retraso cambio-respuesta del servidor, más peticiones y bytes por minuto en reposo con un cliente que reproduce el sondeo de 2 s. Se niega (exit 2) con puerto ocupado o workspace no temporal.
+- **Estado**: borrador
+- **Tiempo humano**: est. 11,4h · real —
+- **Tiempo IA (ejec.)**: est. 3,6h · real —
+- **Supervisión**: est. 0,9h (≈25 % IA) · real —
+- **Previsión IA**: 2,36M in / 206k out tok · 20 €
+- **Dependencias**: ninguna
+- **Tipo**: test
+- **Archivos**: `skills/plugin-panel/scripts/console_measure.py`, `tests/test_console_measure.py`, `docs/PLUGIN-PANEL.md`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_console_measure.py` → verde: JSON con `fuente: medido`, exit 0 en pasada completa, exit 2 con workspace no temporal o puerto ocupado
+  - `python skills/plugin-panel/scripts/console_measure.py --runs 3 --json` → JSON por vista con mediana, p95, máximo, intervalo de sondeo declarado aparte y peticiones/bytes por minuto
+
+**Criterios de aceptación**
+- [ ] El JSON trae, por vista, mediana, p95 y máximo del retraso cambio-respuesta y el intervalo de sondeo del cliente aparte (CA-09 de memoria-visible)
+- [ ] Mide Memoria con y sin la caché de 10 s para no atribuir a SSE lo que explica el TTL (P-01 reformulado)
+- [ ] Un test sustituye `socket` y afirma que no abre puertos fuera de `127.0.0.1` ni escribe fuera del temporal
+
+**Subtareas**
+- [ ] Fixture temporal con ledger y journal cambiantes
+- [ ] Cliente simulado con sondeo de 2 s
+- [ ] Negativas: puerto ocupado, workspace no temporal (exit 2)
+
+**Notas**: Origen: `memoria-visible` C03 (E3a medición de la consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron de pasadas intercaladas y dispersión declarada: `docs/observability.md` (sección de benchmark de hooks). La consola ya sondea cada 2 s (`skills/plugin-panel/assets/control-center.js:331`) y cachea Memoria 10 s (`console_service.py:179-184`).
+
+### T-02 — Pasada de línea base de la consola (antes de cualquier cambio de UX)
+
+- **Descripción**: Ejecuta `console_measure.py` sobre el árbol sin cambios de UX y guarda la cifra como línea base para que las pasadas posteriores (T-17, T-27) no mezclen efectos.
+- **Estado**: borrador
+- **Tiempo humano**: est. 2,2h · real —
+- **Tiempo IA (ejec.)**: est. 0,7h · real —
+- **Supervisión**: est. 0,17h (≈25 % IA) · real —
+- **Previsión IA**: 0,46M in / 40k out tok · 4 €
+- **Dependencias**: T-01
+- **Tipo**: test
+- **Archivos**: `docs/roadmap/2026-12-09-memoria-visible/testing/linea-base-consola.json`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json` → exit 0 y JSON guardado en `testing/linea-base-consola.json` con commit y fecha
+
+**Criterios de aceptación**
+- [ ] Existe la línea base con commit y fecha, sin rutas absolutas
+- [ ] La dispersión entre pasadas intercaladas esta declarada
+
+**Subtareas**
+- [ ] Pasadas intercaladas (>= 10 runs)
+- [ ] Registrar commit base
+
+**Notas**: Origen: `memoria-visible` C03 (E3a medición de la consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Condición de consola-ux P-07: la medición va antes de cualquier cambio de UX.
+
+### T-03 — U1a: resultado explícito en la línea de Actividad y leyenda
+
+- **Descripción**: `timeline()` pinta etiqueta y símbolo por resultado («Iniciada», «Completada», «Falló», «Operación observada · resultado sin comunicar»). Lo desconocido nunca recibe la marca de completada. El nombre accesible incluye el texto y una Leyenda nativa con `aria-expanded` se abre con teclado.
+- **Estado**: borrador
+- **Tiempo humano**: est. 4,1h · real —
+- **Tiempo IA (ejec.)**: est. 1,2h · real —
+- **Supervisión**: est. 0,3h (≈25 % IA) · real —
+- **Previsión IA**: 0,79M in / 69k out tok · 7 €
+- **Dependencias**: T-02
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/control-center.css`, `tests/console-live.test.mjs`
+- **Cubre (tests)**: E2E-03
+- **Verificación**:
+  - `node --test tests/console-live.test.mjs` → verde con los casos nuevos de los cuatro resultados y de la leyenda (CA-01..CA-03)
+
+**Criterios de aceptación**
+- [ ] Evento sin `resultado`: texto «Operación observada · resultado sin comunicar» y símbolo neutro, nunca el de completada (CA-01)
+- [ ] Cuatro eventos (iniciado, ok, error, sin resultado) dan las cuatro etiquetas y el nombre accesible las incluye; el icono sigue `aria-hidden` (CA-02)
+- [ ] Tab llega a **Leyenda**, Enter despliega, `aria-expanded` pasa a `true`, Escape o segundo Enter pliega (CA-03)
+
+**Subtareas**
+- [ ] Etiquetas y símbolo por resultado
+- [ ] Botón Leyenda nativo
+- [ ] Tests Node de los cuatro estados
+
+**Notas**: Origen: `consola-ux` C01 (U1 resultado en Actividad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `timeline()` en `skills/plugin-panel/assets/console-context.js:84-93`. Iteración de UI tras la primera demo reservada (`session-visibility`).
+
+### T-04 — U1b: proyectar `resultado` en `recientes`
+
+- **Descripción**: La proyección `recientes` de `panel_data.py` copia `resultado` (`ok|error|null`) del almacén, de modo que los hooks que si lo comunican no queden como «sin comunicar».
+- **Estado**: borrador
+- **Tiempo humano**: est. 5,5h · real —
+- **Tiempo IA (ejec.)**: est. 1,6h · real —
+- **Supervisión**: est. 0,4h (≈25 % IA) · real —
+- **Previsión IA**: 1,06M in / 92k out tok · 9 €
+- **Dependencias**: T-03
+- **Tipo**: backend
+- **Archivos**: `skills/plugin-panel/scripts/panel_data.py`, `tests/test_panel_activity_server.py`, `tests/test_panel_saneado_servido_por_lista_blanca.py`
+- **Cubre (tests)**: E2E-03
+- **Verificación**:
+  - `python -m pytest -q tests/test_panel_activity_server.py tests/test_panel_saneado_servido_por_lista_blanca.py` → verde: `ok` y `error` llegan; `null` sigue como sin comunicar (CA-04)
+
+**Criterios de aceptación**
+- [ ] Evento con `resultado: ok` y otro con `error` salen en `recientes` con su `resultado` y la vista pinta «Completada» y «Falló»
+- [ ] La clave nueva pasa la lista blanca del saneado servido sin rutas ni datos personales
+
+**Subtareas**
+- [ ] Copiar `resultado` en la proyección
+- [ ] Ajustar la lista blanca y su test
+
+**Notas**: Origen: `consola-ux` C01 (U1 resultado en Actividad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Almacén: `agent-kits/shared/agent-activity-store.py:254,280`; proyección actual `skills/plugin-panel/scripts/panel_data.py:1086-1089`. Corrección al 100 % (cambia datos de un contrato servido).
+
+---
+
+## Fase 2 — Base común de la consola (contraste, foco, pie)
+
+**Estado**: borrador · **Estimado**: 5,2h IA · **Real**: — · **Coste est.**: 830 € · **Tokens est.**: 3,73M
+
+> Antes de E1/E2 (orden P-07 de consola-ux): las variables de color y el pie no se tocan después.
+
+### T-05 — U6 base: contraste >= 4,5:1 y texto auxiliar >= 11 px (63 reglas)
+
+- **Descripción**: `--muted` y `--subtle` llegan a >= 4,5:1 sobre `--surface`, `--raised` y `--bg` en los dos temas, con un test que calcula la luminancia desde el CSS. Las 63 reglas por debajo de 11 px (14 de 8 px, 20 de 9 px, 29 de 10 px) se revisan una a una contra una lista fija de selectores de texto auxiliar.
+- **Estado**: borrador
+- **Tiempo humano**: est. 6,8h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Supervisión**: est. 0,6h (≈25 % IA) · real —
+- **Previsión IA**: 1,58M in / 138k out tok · 14 €
+- **Dependencias**: T-04
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/assets/control-center.css`, `tests/test_console_contrast_and_text_size.py`
+- **Cubre (tests)**: M-02
+- **Verificación**:
+  - `python -m pytest -q tests/test_console_contrast_and_text_size.py` → verde: todos los pares >= 4,5:1 en ambos temas y ninguna regla auxiliar < 11 px (CA-22)
+  - `python -m pytest -q tests/test_console_snapshots.py tests/test_panel_privacy.py` → verde sin cambios de seguridad
+
+**Criterios de aceptación**
+- [ ] El test calcula contraste por luminancia relativa sRGB para `--muted` y `--subtle` sobre los tres fondos y los dos temas: todos >= 4,5:1
+- [ ] El test fija la lista de selectores de texto auxiliar y ninguno baja de 11 px; las 63 reglas están revisadas
+- [ ] Comprobación de maquetación a 1.000 y 760 px sin solapes (M-02); `--subtle` sigue distinguiéndose de `--muted`
+
+**Subtareas**
+- [ ] Nuevos valores de color en ambos temas
+- [ ] Inventario de las 63 reglas y lista de selectores
+- [ ] Snapshots de otras vistas actualizados en la misma tarea
+
+**Notas**: Origen: `consola-ux` C06 (U6 accesibilidad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Cambia variables globales que heredan todas las vistas, Memoria incluida: por eso va antes de T-08. Patron de test estático sobre fuentes: `tests/test_console_errors_and_live_region.py`. Umbral confirmado (P-02): WCAG 2.2 AA 1.4.3.
+
+### T-06 — U6 base: ayudante de foco y foco del detalle de ejecución
+
+- **Descripción**: Ayudante de foco por ID en `console-dom.js`. **Ver ejecución** lleva el foco al encabezado del detalle; al cerrar (normal o tras error con Reintentar) el foco vuelve al botón que lo abrió, o al encabezado de la sección si ya no existe.
+- **Estado**: borrador
+- **Tiempo humano**: est. 5,6h · real —
+- **Tiempo IA (ejec.)**: est. 2,0h · real —
+- **Supervisión**: est. 0,5h (≈25 % IA) · real —
+- **Previsión IA**: 1,32M in / 115k out tok · 11 €
+- **Dependencias**: T-05
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/assets/console-dom.js`, `skills/plugin-panel/assets/console-context.js`, `tests/console-live.test.mjs`, `tests/test_console_errors_and_live_region.py`
+- **Cubre (tests)**: E2E-09
+- **Verificación**:
+  - `node --test tests/console-live.test.mjs` → verde con los casos de foco del detalle (CA-21)
+  - `python -m pytest -q tests/test_console_errors_and_live_region.py` → verde
+
+**Criterios de aceptación**
+- [ ] Al abrir Ver ejecución el foco va al encabezado del detalle
+- [ ] Al cerrar, también tras un error con Reintentar, vuelve al disparador (CA-21)
+- [ ] El ayudante es reutilizable por T-20 (foco por ID al refrescar) sin tocar Memoria
+
+**Subtareas**
+- [ ] `focusById` en console-dom.js
+- [ ] Foco al abrir y al cerrar el detalle
+- [ ] Caso de cierre tras error
+
+**Notas**: Origen: `consola-ux` C06 (U6 accesibilidad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: detalle de ejecución en `skills/plugin-panel/assets/console-context.js:110-160`. El foco conservado entre sondeos se trata como estado (corrección al 100 %).
+
+### T-07 — U10: pie con la hora de su propia fuente
+
+- **Descripción**: `app.observed` lleva su fuente. Inicio y Planes dicen «Cartera leída a las {hora}»; el resto de vistas muestran la hora de su propia fuente o nada. Deja el mecanismo que E1 (T-08) usara para la hora de Memoria.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,6h · real —
+- **Tiempo IA (ejec.)**: est. 0,8h · real —
+- **Supervisión**: est. 0,2h (≈25 % IA) · real —
+- **Previsión IA**: 0,53M in / 46k out tok · 5 €
+- **Dependencias**: T-05
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/assets/control-center.js`, `skills/plugin-panel/assets/console-plans.js`, `tests/console-live.test.mjs`
+- **Cubre (tests)**: E2E-08
+- **Verificación**:
+  - `node --test tests/console-live.test.mjs` → verde: pie con hora de cartera solo en Inicio y Planes (CA-26)
+
+**Criterios de aceptación**
+- [ ] De Planes a Actividad, Integraciones o Capacidades el pie no muestra hora de cartera
+- [ ] En Inicio y Planes dice «Cartera leída a las {hora}»
+- [ ] Hay un único camino para escribir el pie, listo para que E1 conecte su hora
+
+**Subtareas**
+- [ ] Fuente en `app.observed`
+- [ ] Texto por vista
+- [ ] Test Node del pie
+
+**Notas**: Origen: `consola-ux` C10 (U10 pie por fuente); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Pie actual alimentado desde la cartera: `skills/plugin-panel/assets/control-center.js:94`, `console-plans.js:10`.
+
+---
+
+## Fase 3 — Memoria en la consola (E1, E2)
+
+**Estado**: borrador · **Estimado**: 9,2h IA · **Real**: — · **Coste est.**: 1.732 € · **Tokens est.**: 6,59M
+
+> Sobre la base común de la Fase 2. No edita `knowledge-find.py` (eso es de la Fase 8).
+
+### T-08 — E1: frescura y procedencia en la vista Memoria
+
+- **Descripción**: `memory()` y `memory_query()` devuelven `observed_at`, `freshness`, `status`, `issues` y procedencia por fila (aprobada/heredada/propuesta/journal). `console-context.js` pinta la hora de lectura en hora local con su edad, los cinco estados (ok, parcial con código, calculando, refresco fallido, no disponible) y etiqueta y ruta relativa por fila. Crea el workspace de fixture que reutilizan los E2E de consola-ux.
+- **Estado**: borrador
+- **Tiempo humano**: est. 12,0h · real —
+- **Tiempo IA (ejec.)**: est. 3,0h · real —
+- **Supervisión**: est. 0,75h (≈25 % IA) · real —
+- **Previsión IA**: 1,98M in / 172k out tok · 17 €
+- **Dependencias**: T-05, T-06, T-07
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `skills/plugin-panel/assets/console-context.js`, `tests/test_console_service.py`, `tests/console-live.test.mjs`, `docs/roadmap/2026-12-09-memoria-visible/testing/`
+- **Cubre (tests)**: E2E-01
+- **Verificación**:
+  - `python -m pytest -q tests/test_console_service.py` → verde: `observed_at`, `freshness`, `status`, `issues` y procedencia sin rutas absolutas (CA-01..CA-04)
+  - `node --test tests/console-live.test.mjs` → verde con los cinco estados de Memoria
+
+**Criterios de aceptación**
+- [ ] Memoria muestra la hora de lectura en hora local y su edad; no muestra «último cambio» salvo que la fuente lo declare, nunca el `mtime` (CA-01)
+- [ ] Corpus que supera el presupuesto: aviso «parcial» con el código y la lista vacía no se rotula «no hay conocimiento» (CA-02)
+- [ ] Refresco fallido: se conserva la vista con su hora original y «no se acredita su vigencia» (CA-03)
+- [ ] Cada fila lleva etiqueta de procedencia y ruta relativa; ninguna ruta absoluta en HTML ni JSON (CA-04)
+- [ ] El pie no pinta la hora de cartera en Memoria: usa el mecanismo de T-07
+
+**Subtareas**
+- [ ] Contrato del servicio (`observed_at`, `freshness`, `status`, `issues`)
+- [ ] Estados y etiquetas en el cliente
+- [ ] Fixture con Unicode y cambio de vista durante la lectura
+
+**Notas**: Origen: `memoria-visible` C01 (E1 frescura y procedencia); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `agent-kits/shared/knowledge-view.py:226-227,291` y `skills/plugin-panel/assets/page-memoria.js:466,545` (texto del aviso). Iteración de UI incluida (+0,5 h, `session-visibility`).
+
+### T-09 — E2: proyección de curador/fecha y operación de detalle con sucesión
+
+- **Descripción**: `compact()` proyecta `curador`, `fecha_aprobacion` y `proposed_by` (o `null`). La operación de detalle por ID (decide el implementador: `detail` nueva o `show` ampliado) une texto, versión, sucesión y vigente usando `knowledge-find.py` `relaciones`. Primero verifica si esos campos salen de los registros de `approved/` que `knowledge-view.py` ya carga.
+- **Estado**: borrador
+- **Tiempo humano**: est. 9,8h · real —
+- **Tiempo IA (ejec.)**: est. 2,8h · real —
+- **Supervisión**: est. 0,7h (≈25 % IA) · real —
+- **Previsión IA**: 1,84M in / 160k out tok · 16 €
+- **Dependencias**: T-08
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/knowledge-view.py`, `agent-kits/shared/test_knowledge_view.py`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_knowledge_view.py` → verde: curador/fecha/versión, «sin datos» en legacy, sucesión desde `relaciones`, ambiguo sin detalle (CA-05, CA-06)
+
+**Criterios de aceptación**
+- [ ] Entrada con `curador` y `fecha_aprobacion` los muestra; sin ellos dice «sin datos» y no inventa valores (CA-05)
+- [ ] A sustituida por B: lo primero es «Sustituida por B (vigente)» con enlace; un test afirma que la consola no calcula sucesión (CA-06)
+- [ ] Sucesor ausente del corpus: «Sustituida por <ID> (no encontrada)» sin marcar vigente; colisión de IDs: `ambiguous`
+- [ ] No se edita `knowledge-find.py`: la sucesión se consume por su interfaz actual
+
+**Subtareas**
+- [ ] Verificar origen de `curador`/`fecha_aprobacion`
+- [ ] Proyección en `compact()`
+- [ ] Detalle con vigente y casos límite
+
+**Notas**: Origen: `memoria-visible` C02 (E2 del índice al detalle); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `agent-kits/shared/knowledge-view.py:285-325` (compact y relaciones) y su tope `MAX_OUTPUT_BYTES` en la línea 22. Si los registros de `approved/` no traen curador/fecha, esa proyección pasa a T-34 (Fase 8) y esta tarea se reduce a la sucesión.
+
+### T-10 — E2: sesiones del journal que citan el ID exacto (lectura acotada)
+
+- **Descripción**: Búsqueda de las entradas del journal que citan el ID exacto, acotada en ficheros y bytes y con estado `incomplete` si no lee todo. No modifica `journal.py` (lleva un bloque replicado de `redact.py`, ADR-016): se lee desde `knowledge-view.py` o un lector nuevo.
+- **Estado**: borrador
+- **Tiempo humano**: est. 6,3h · real —
+- **Tiempo IA (ejec.)**: est. 1,8h · real —
+- **Supervisión**: est. 0,45h (≈25 % IA) · real —
+- **Previsión IA**: 1,18M in / 103k out tok · 10 €
+- **Dependencias**: T-09
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/knowledge-view.py`, `agent-kits/shared/test_knowledge_view.py`, `tests/test_copias_declaradas.py`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_knowledge_view.py tests/test_copias_declaradas.py` → verde: solo ID exacto cuenta; tope de ficheros y bytes; `incomplete` visible
+
+**Criterios de aceptación**
+- [ ] De dos sesiones, la que cita el ID exacto aparece y la que solo comparte palabras del titular no (CA-07)
+- [ ] Sin citas: «sin sesiones que la citen»; fuera de tope: `incomplete` y «puede haber más sesiones»
+- [ ] `journal.py` no cambia y `test_copias_declaradas.py` sigue verde
+
+**Subtareas**
+- [ ] Lector acotado del journal
+- [ ] Estado `incomplete`
+- [ ] Test de similitud frente a ID exacto
+
+**Notas**: Origen: `memoria-visible` C02 (E2 del índice al detalle); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. `journal.py` es hotspot (2.850 líneas) y kairos-memory F1 toca su bloque replicado: no se edita aquí.
+
+### T-11 — E2: vista de detalle en la consola y E2E de CA-05..CA-08
+
+- **Descripción**: Ruta de detalle en `console_service.py` y vista en `console-context.js`: texto, versión, curador y fecha, sucesión primero, vigente enlazado y sesiones citantes, en <= 2 peticiones y <= 64 KiB (con aviso si se recorta).
+- **Estado**: borrador
+- **Tiempo humano**: est. 5,5h · real —
+- **Tiempo IA (ejec.)**: est. 1,6h · real —
+- **Supervisión**: est. 0,4h (≈25 % IA) · real —
+- **Previsión IA**: 1,05M in / 91k out tok · 9 €
+- **Dependencias**: T-10
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `skills/plugin-panel/assets/console-context.js`, `tests/test_console_service.py`, `tests/console-live.test.mjs`
+- **Cubre (tests)**: E2E-02
+- **Verificación**:
+  - `python -m pytest -q tests/test_console_service.py` → verde: detalle <= 64 KiB y <= 2 peticiones (CA-08)
+  - `node --test tests/console-live.test.mjs` → verde con el detalle de Memoria
+
+**Criterios de aceptación**
+- [ ] Desde un acierto el detalle llega en <= 2 peticiones y <= 64 KiB; si se recorta, lo dice (CA-08)
+- [ ] Las filas sustituidas muestran primero la vigente (CA-06) y las sesiones citantes solo por ID exacto (CA-07)
+
+**Subtareas**
+- [ ] Ruta de detalle
+- [ ] Vista y enlaces
+- [ ] Casos E2E del test-plan
+
+**Notas**: Origen: `memoria-visible` C02 (E2 del índice al detalle); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `Leer la entrada` en `skills/plugin-panel/assets/console-context.js:269-279`.
+
+---
+
+## Fase 4 — Actividad, errores y espera progresiva
+
+**Estado**: borrador · **Estimado**: 13,2h IA · **Real**: — · **Coste est.**: 1.995 € · **Tokens est.**: 9,47M
+
+> Toca el servidor y el estado compartido de transiciones: la fase con más corrección.
+
+### T-12 — U3a: rótulos de Actividad y nota única de tokens/coste ausentes
+
+- **Descripción**: Los rótulos de subagentes pasan a «Subagentes con señal en el último minuto» y «Sin señal reciente»; tokens y coste ausentes aparecen en una sola nota por ficha; una cifra no medible sigue mostrando «—» con su explicación.
+- **Estado**: borrador
+- **Tiempo humano**: est. 1,7h · real —
+- **Tiempo IA (ejec.)**: est. 0,6h · real —
+- **Supervisión**: est. 0,15h (≈25 % IA) · real —
+- **Previsión IA**: 0,40M in / 34k out tok · 3 €
+- **Dependencias**: T-11
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/assets/console-context.js`, `tests/console-live.test.mjs`
+- **Cubre (tests)**: E2E-03
+- **Verificación**:
+  - `node --test tests/console-live.test.mjs` → verde con los rótulos nuevos y la nota única (CA-08)
+
+**Criterios de aceptación**
+- [ ] Rótulos exactos de CA-08
+- [ ] Una sola nota por ficha para tokens y coste ausentes; «—» con explicación si no se mide
+
+**Subtareas**
+- [ ] Rótulos
+- [ ] Nota única por ficha
+
+**Notas**: Origen: `consola-ux` C03 (U3 transiciones con plan); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: cifras y fichas en `skills/plugin-panel/assets/console-context.js:225-245`.
+
+### T-13 — P-05: índice lateral hash->slug escrito por `ledger-write.py`
+
+- **Descripción**: Índice aparte, junto a `task-transitions.json`, con la correspondencia `hash -> slug de la iniciativa`, escrito por el escritor canónico del ledger. NO añade campos a la fila v1 de transición ni reutiliza el nombre de la iniciativa dentro de ella: los escritores de versiones anteriores y la caché instalada no notan nada.
+- **Estado**: borrador
+- **Tiempo humano**: est. 6,8h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Supervisión**: est. 0,6h (≈25 % IA) · real —
+- **Previsión IA**: 1,58M in / 138k out tok · 14 €
+- **Dependencias**: T-12
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/ledger-write.py`, `agent-kits/shared/agent-activity-store.py`, `agent-kits/shared/agent-activity.py`, `tests/test_ledger_write.py`, `tests/test_ledger_state_and_archive_writes_are_guarded.py`, `tests/test_plugin_panel_transitions.py`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_ledger_write.py agent-kits/shared/test_ledger_write_transitions.py tests/test_ledger_state_and_archive_writes_are_guarded.py` → verde: suites del ledger completas
+  - `python -m pytest -q tests/test_plugin_panel_transitions.py` → verde: escribir v1 sobre un fichero con índice y al revés no pierde transiciones
+
+**Criterios de aceptación**
+- [ ] La fila v1 sigue cumpliendo `set(row) == TASK_EVENT_FIELDS` y `schema_version == 1` (`valid_task_transition`): no se añade ningún campo
+- [ ] Un test escribe con el formato v1 sobre un fichero que ya tiene el índice y al revés, sin pérdida de filas (condición 1 de la evaluación)
+- [ ] Las suites del ledger completas pasan: `ledger-write.py` es el escritor canónico
+
+**Subtareas**
+- [ ] Formato y ubicación del índice
+- [ ] Escritura atómica desde `ledger-write.py`
+- [ ] Test con versiones mezcladas
+
+**Notas**: Origen: `consola-ux` C03 (U3 transiciones con plan); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Validador estricto: `agent-kits/shared/agent-activity.py:221-232`; escritura: `agent-kits/shared/agent-activity-store.py:575-625`, `ledger-write.py` (~562). Alternativa descartada: campo en la fila (exige una release previa que solo lo acepte, +1,0 h IA no incluida). Corrección al 100 %.
+
+### T-14 — U3b servidor: resolución del plan y estado de lectura de transiciones
+
+- **Descripción**: El servidor resuelve el plan de cada transición: con índice, por slug; para registros antiguos, por SHA-256[:16] del nombre de cada carpeta de `docs/roadmap/` del workspace activo, con coincidencia única o «Plan sin identificar». Devuelve el título de la tarea desde su `tasks.md`. `task_transitions` distingue «sin eventos» de «lectura fallida».
+- **Estado**: borrador
+- **Tiempo humano**: est. 7,3h · real —
+- **Tiempo IA (ejec.)**: est. 2,6h · real —
+- **Supervisión**: est. 0,65h (≈25 % IA) · real —
+- **Previsión IA**: 1,72M in / 149k out tok · 15 €
+- **Dependencias**: T-13
+- **Tipo**: backend
+- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `agent-kits/shared/agent-activity-store.py`, `tests/test_plugin_panel_transitions.py`, `tests/test_console_service.py`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_plugin_panel_transitions.py tests/test_console_service.py` → verde: coincidencia única, cero o varias -> sin identificar, lectura ilegible distinta de vacía (CA-10, CA-11)
+
+**Criterios de aceptación**
+- [ ] Hash sin coincidencia o con varias carpetas: «Plan sin identificar», sin aproximaciones (CA-10)
+- [ ] `task-transitions.json` ilegible da aviso; ausente o vacío no da aviso ni bloque (CA-11)
+- [ ] Dos carpetas con el mismo nombre en workspaces distintos: la resolución se acota al workspace activo
+
+**Subtareas**
+- [ ] Resolución índice -> hash
+- [ ] Título desde `tasks.md`
+- [ ] Estado de lectura
+
+**Notas**: Origen: `consola-ux` C03 (U3 transiciones con plan); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Hoy `task_transitions` devuelve `[]` ante fallo: `agent-kits/shared/agent-activity-store.py:590-597`. Corrección al 100 % (estado compartido).
+
+### T-15 — U3b cliente: «{iniciativa} · T-03 · {título}» y Ver tarea
+
+- **Descripción**: `renderTransitions()` muestra iniciativa, tarea y título con **Ver tarea**, que abre el diálogo de tarea existente por navegación interna (sin URL nueva con datos). Aviso «No se pudieron leer los cambios de estado de tareas» si la lectura falla. Incluye los tests con versiones mezcladas de escritor y lector.
+- **Estado**: borrador
+- **Tiempo humano**: est. 8,2h · real —
+- **Tiempo IA (ejec.)**: est. 2,9h · real —
+- **Supervisión**: est. 0,72h (≈25 % IA) · real —
+- **Previsión IA**: 1,91M in / 166k out tok · 16 €
+- **Dependencias**: T-14
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/assets/console-context.js`, `tests/console-live.test.mjs`, `tests/test_plugin_panel_transitions.py`
+- **Cubre (tests)**: E2E-04
+- **Verificación**:
+  - `node --test tests/console-live.test.mjs` → verde con transiciones de dos iniciativas, plan sin identificar y aviso de lectura (CA-09..CA-11)
+  - `python -m pytest -q tests/test_plugin_panel_transitions.py` → verde con versiones mezcladas
+
+**Criterios de aceptación**
+- [ ] Dos transiciones `T-03` de iniciativas distintas muestran cada una la suya y Ver tarea abre la de su plan (CA-09)
+- [ ] Con plan sin identificar no se ofrece Ver tarea (CA-10)
+- [ ] Ver tarea no pone datos en la URL (CA-29)
+
+**Subtareas**
+- [ ] Fila con iniciativa y título
+- [ ] Ver tarea por navegación interna
+- [ ] Aviso de lectura fallida
+
+**Notas**: Origen: `consola-ux` C03 (U3 transiciones con plan); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: transiciones en `skills/plugin-panel/assets/console-context.js:163-181`; mensaje existente `plan_source_unavailable` en `control-center.js:26`.
+
+### T-16 — U7: mensajes de `turn_budget` y `session_budget` separado en dos códigos
+
+- **Descripción**: Mensaje propio para `turn_budget`. `session_budget` se separa en un código de conexiones ocupadas (8) y otro de registro lleno (128), con sus textos. Los topes no cambian.
+- **Estado**: borrador
+- **Tiempo humano**: est. 4,8h · real —
+- **Tiempo IA (ejec.)**: est. 1,7h · real —
+- **Supervisión**: est. 0,42h (≈25 % IA) · real —
+- **Previsión IA**: 1,12M in / 98k out tok · 10 €
+- **Dependencias**: T-11
+- **Tipo**: backend
+- **Archivos**: `skills/plugin-panel/scripts/console_sessions.py`, `skills/plugin-panel/assets/control-center.js`, `tests/test_console_sessions.py`, `tests/test_console_errors_and_live_region.py`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_console_sessions.py tests/test_console_errors_and_live_region.py` → verde: tres textos exactos, dos códigos nuevos y topes sin cambio (CA-23)
+
+**Criterios de aceptación**
+- [ ] Con 8 conexiones abiertas responde el código de conexiones y el texto «Hay ocho conexiones ocupadas...»; con 128 sesiones, el de registro lleno (CA-23)
+- [ ] `turn_budget` muestra su texto propio; los topes 8/128/256 no cambian
+- [ ] La línea que comprueba conexiones y sesiones a la vez se asigna al código correcto
+
+**Subtareas**
+- [ ] Separar los tres sitios que lanzan `session_budget`
+- [ ] Textos en el cliente
+- [ ] Tests de los códigos
+
+**Notas**: Origen: `consola-ux` C07 (U7 errores de sesiones); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. `session_budget` se lanza hoy en `skills/plugin-panel/scripts/console_sessions.py:72,122,131`; el mensaje genérico esta en `control-center.js:30,55`.
+
+### T-17 — U11: espera progresiva del descubrimiento sin las horas de observación
+
+- **Descripción**: La comparación del descubrimiento externo excluye las horas de observación. Con un proveedor de fixture que renueva su hora, la espera sube 15 -> 30 -> 60 -> 120 -> 120 s y un cambio real de hilos la devuelve a 15 s. Incluye una pasada de `console_measure.py` posterior, intercalada con la línea base.
+- **Estado**: borrador
+- **Tiempo humano**: est. 9,6h · real —
+- **Tiempo IA (ejec.)**: est. 3,0h · real —
+- **Supervisión**: est. 0,75h (≈25 % IA) · real —
+- **Previsión IA**: 1,98M in / 172k out tok · 17 €
+- **Dependencias**: T-02, T-16
+- **Tipo**: backend
+- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `tests/test_console_service.py`, `docs/roadmap/2026-12-09-memoria-visible/testing/`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_console_service.py -k espera` → verde: 15 -> 30 -> 60 -> 120 -> 120 y vuelta a 15 s con cambio real (CA-27)
+  - `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json` → pasada posterior guardada junto a la línea base
+
+**Criterios de aceptación**
+- [ ] Cinco lecturas con hora de observación nueva: la espera sube 15 -> 30 -> 60 -> 120 -> 120 s (CA-27)
+- [ ] Un cambio real de hilos devuelve la espera a 15 s
+- [ ] Si CA-27 ya pasa sin cambio (la deducción era falsa), U11 se reduce al test y se dice en Notas
+
+**Subtareas**
+- [ ] Test que falla antes del cambio
+- [ ] Comparar sin horas
+- [ ] Pasada de medición posterior
+
+**Notas**: Origen: `consola-ux` C11 (U11 espera progresiva); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Comparación actual: `skills/plugin-panel/scripts/console_service.py:249-253`; constantes `NATIVE_MIN_AGE`/`NATIVE_MAX_AGE` en la línea 226. Revisión con Lente D (estado del servidor).
+
+---
+
+## Fase 5 — Sesiones
+
+**Estado**: borrador · **Estimado**: 5,2h IA · **Real**: — · **Coste est.**: 910 € · **Tokens est.**: 3,73M
+
+> Todo en `console-sessions.js`: tareas serializadas en una sola rama.
+
+### T-18 — U2: Sesiones con títulos llanos, recuento con mínimo y vacío por filtro
+
+- **Descripción**: Títulos «Conversaciones que puedes continuar aquí» y «Encontradas en otras aplicaciones · solo consulta». El recuento usa `sessionCountLabel` (fuente única con Inicio). El vacío por filtro dice «No hay conversaciones con ese título» y ofrece **Quitar filtro**, que devuelve el foco al buscador.
+- **Estado**: borrador
+- **Tiempo humano**: est. 4,8h · real —
+- **Tiempo IA (ejec.)**: est. 1,1h · real —
+- **Supervisión**: est. 0,28h (≈25 % IA) · real —
+- **Previsión IA**: 0,73M in / 63k out tok · 6 €
+- **Dependencias**: T-17
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/assets/console-sessions.js`, `skills/plugin-panel/assets/console-dom.js`, `tests/console-live.test.mjs`
+- **Cubre (tests)**: E2E-05
+- **Verificación**:
+  - `node --test tests/console-live.test.mjs` → verde: recuento igual en Inicio y Sesiones, títulos y Quitar filtro con foco (CA-05..CA-07)
+
+**Criterios de aceptación**
+- [ ] Cobertura parcial con 3 sesiones: mismo prefijo de mínimo en Inicio y Sesiones y un test afirma que Sesiones usa `sessionCountLabel` (CA-05)
+- [ ] Títulos exactos (CA-06)
+- [ ] Filtro sin aciertos: mensaje, **Quitar filtro**, foco al buscador y sin invitar a abrir sesión nueva (CA-07)
+
+**Subtareas**
+- [ ] Títulos
+- [ ] Recuento único
+- [ ] Vacío por filtro
+
+**Notas**: Origen: `consola-ux` C02 (U2 Sesiones); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `skills/plugin-panel/assets/console-dom.js:58-62` (`sessionCountLabel`); texto antiguo en `console-sessions.js:66,224`.
+
+### T-19 — U9: conversaciones propias primero e ID externos plegados
+
+- **Descripción**: Las conversaciones propias van primero en el DOM y en el orden del tabulador; los ID externos se pliegan bajo «Datos técnicos» (`<details>`).
+- **Estado**: borrador
+- **Tiempo humano**: est. 6,0h · real —
+- **Tiempo IA (ejec.)**: est. 1,7h · real —
+- **Supervisión**: est. 0,42h (≈25 % IA) · real —
+- **Previsión IA**: 1,12M in / 98k out tok · 10 €
+- **Dependencias**: T-18
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/assets/control-center.html`, `skills/plugin-panel/assets/console-sessions.js`, `skills/plugin-panel/assets/control-center.css`, `tests/test_console_snapshots.py`
+- **Cubre (tests)**: E2E-05
+- **Verificación**:
+  - `python -m pytest -q tests/test_console_snapshots.py` → verde con el nuevo orden del DOM
+  - `node --test tests/console-live.test.mjs` → verde: con 30 sesiones externas el primer bloque es el propio (CA-25)
+
+**Criterios de aceptación**
+- [ ] Con 30 sesiones externas el primer bloque del DOM y del tabulador es «Conversaciones que puedes continuar aquí» y los ID externos están en `<details>` (CA-25)
+- [ ] Los snapshots y E2E existentes que fijaban el orden antiguo se actualizan en la misma tarea
+
+**Subtareas**
+- [ ] Orden de bloques
+- [ ] Plegado de ID
+- [ ] Snapshots
+
+**Notas**: Origen: `consola-ux` C09 (U9 densidad de Sesiones); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Mismo fichero que T-18 y T-20: serializadas. Patron: `skills/plugin-panel/assets/control-center.html:55-62`.
+
+### T-20 — U6: `aria-current`, nombre accesible y foco por ID al refrescar
+
+- **Descripción**: La conversación elegida lleva `aria-current="true"` y cada botón un nombre accesible con título, entorno, estado y antigüedad. El foco se conserva por ID cuando el sondeo renueva la lista sin desplazar la página (usa el ayudante de T-06).
+- **Estado**: borrador
+- **Tiempo humano**: est. 6,8h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Supervisión**: est. 0,6h (≈25 % IA) · real —
+- **Previsión IA**: 1,58M in / 138k out tok · 14 €
+- **Dependencias**: T-19, T-06
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/assets/console-sessions.js`, `skills/plugin-panel/assets/console-dom.js`, `tests/console-live.test.mjs`, `tests/test_console_errors_and_live_region.py`
+- **Cubre (tests)**: E2E-09
+- **Verificación**:
+  - `node --test tests/console-live.test.mjs` → verde: `aria-current`, nombre accesible y foco estable tras sondeo (CA-19, CA-20)
+
+**Criterios de aceptación**
+- [ ] La elegida lleva `aria-current="true"` y los botones tienen nombre con título, entorno, estado y antigüedad (CA-19)
+- [ ] Foco en la tercera conversación: un sondeo que no cambia IDs deja el foco ahí y la página no se desplaza (CA-20)
+- [ ] El foco no depende del orden antiguo de T-19
+
+**Subtareas**
+- [ ] `aria-current` y nombre accesible
+- [ ] Foco por ID tras el sondeo
+- [ ] Caso del reordenado
+
+**Notas**: Origen: `consola-ux` C06 (U6 accesibilidad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron actual: clase `selected` sin estado accesible en `skills/plugin-panel/assets/console-sessions.js:69-70`. Foco = estado (corrección al 100 %).
+
+---
+
+## Fase 6 — Integraciones, Capacidades y ayuda
+
+**Estado**: borrador · **Estimado**: 9,8h IA · **Real**: — · **Coste est.**: 1.795 € · **Tokens est.**: 7,03M
+
+> Serializada en `console-context.js`: T-21 -> T-25.
+
+### T-21 — U4 servidor: estados de Integraciones con ruta relativa
+
+- **Descripción**: `integrations()` distingue «sin servicios declarados», «servicios desactivados» y «configuración ilegible», con la ruta relativa y sin red fuera de `127.0.0.1`. No cambia la configuración que interpreta `integration-route.py`.
+- **Estado**: borrador
+- **Tiempo humano**: est. 6,5h · real —
+- **Tiempo IA (ejec.)**: est. 2,0h · real —
+- **Supervisión**: est. 0,5h (≈25 % IA) · real —
+- **Previsión IA**: 1,32M in / 115k out tok · 11 €
+- **Dependencias**: T-20
+- **Tipo**: backend
+- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `tests/test_console_service.py`, `tests/test_console_integrations_states.py`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_console_service.py tests/test_console_integrations_states.py` → verde: tres workspaces de fixture, sin rutas absolutas y `socket` sustituido (CA-12, CA-14)
+
+**Criterios de aceptación**
+- [ ] Tres fixtures (sin servicios; todos `enabled: false`; JSON inválido) dan los tres estados (CA-12)
+- [ ] Ninguna ruta absoluta en el mensaje de ilegible ni en el JSON
+- [ ] Un test sustituye `socket`: ninguna petición fuera de `127.0.0.1` (CA-14)
+
+**Subtareas**
+- [ ] Tres estados
+- [ ] Ruta relativa
+- [ ] Test de red
+
+**Notas**: Origen: `consola-ux` C04 (U4 Integraciones); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `skills/plugin-panel/scripts/console_service.py:261-285` (`execution: not_run`). Lente C por rutas y servidor. Servidor al 100 %.
+
+### T-22 — U4 cliente: tarjetas, operación en texto llano, Reintentar lectura y ayuda
+
+- **Descripción**: El cliente pinta cada estado y **Reintentar lectura**, nombra la operación en texto llano («Permite solicitar lectura de tareas»), renombra el botón a **Preparar configuración en una conversación**, retira «puerto común» y «core» y añade la ayuda «¿Qué se ha comprobado?».
+- **Estado**: borrador
+- **Tiempo humano**: est. 7,9h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Supervisión**: est. 0,6h (≈25 % IA) · real —
+- **Previsión IA**: 1,58M in / 137k out tok · 14 €
+- **Dependencias**: T-21
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/control-center.html`, `tests/console-live.test.mjs`, `tests/test_console_errors_and_live_region.py`
+- **Cubre (tests)**: E2E-06
+- **Verificación**:
+  - `node --test tests/console-live.test.mjs` → verde: estados, textos y botón (CA-12, CA-13)
+  - `python -m pytest -q tests/test_console_errors_and_live_region.py` → verde: sin «puerto común» ni «core» en textos de UI
+
+**Criterios de aceptación**
+- [ ] Título «Entornos y servicios configurados» y botón **Preparar configuración en una conversación** abre un borrador revisable sin enviarlo (CA-13)
+- [ ] Tarjeta de `task.read`: «Declarado en el proyecto · conexión sin comprobar» y «Permite solicitar lectura de tareas»
+- [ ] La ayuda nombra el archivo leído (ruta relativa), si es válido, el siguiente paso y que no se probó la conexión (CA-14)
+- [ ] En el caso ilegible no aparece la invitación a conectar
+
+**Subtareas**
+- [ ] Estados y Reintentar
+- [ ] Operación en texto llano
+- [ ] Ayuda y borrador
+
+**Notas**: Origen: `consola-ux` C04 (U4 Integraciones); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `skills/plugin-panel/assets/console-context.js:312-347`.
+
+### T-23 — U5 datos: conflictos con las dos procedencias y tipo en la proyección
+
+- **Descripción**: Comprueba y, si falta, añade como claves sin renombrar los datos de `runtime`, `kind`, `name` e `ids` y `extensions.conflicts` en la proyección del catálogo que recibe el cliente (conflictos de más de dos piezas: se listan todas).
+- **Estado**: borrador
+- **Tiempo humano**: est. 4,6h · real —
+- **Tiempo IA (ejec.)**: est. 1,3h · real —
+- **Supervisión**: est. 0,33h (≈25 % IA) · real —
+- **Previsión IA**: 0,86M in / 75k out tok · 7 €
+- **Dependencias**: T-22
+- **Tipo**: backend
+- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `agent-kits/shared/project-pieces.py`, `tests/test_panel_catalogo_ui.py`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_panel_catalogo_ui.py tests/test_console_service.py` → verde: el cliente recibe conflictos con ambas procedencias y el tipo
+
+**Criterios de aceptación**
+- [ ] El cliente recibe de cada conflicto ámbito, entorno y fuente relativa de todas las piezas implicadas (CA-17)
+- [ ] Ninguna clave existente se renombra
+
+**Subtareas**
+- [ ] Verificar la proyección actual
+- [ ] Añadir claves si faltan
+
+**Notas**: Origen: `consola-ux` C05 (U5 Capacidades); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `agent-kits/shared/project-pieces.py:730-743`. `project-pieces.py` no cambia de contrato si las claves ya existen.
+
+### T-24 — U5 cliente: tres grupos, filtros de ámbito/entorno/tipo, conflictos y vacío
+
+- **Descripción**: Título «Qué puedes usar en este proyecto»; grupos «Especialistas», «Procedimientos y comandos» y «Herramientas y automatizaciones»; filtros de ámbito, entorno y tipo (P-08) combinados con el buscador; conflictos con las dos procedencias; «No se pudo leer el catálogo» + **Volver a consultar** distinto de «Ninguna coincidencia · Quitar filtros»; la etiqueta de tipo deja de usar el estilo de «Sin conexión»; acción **Preparar mensaje para usar este procedimiento**.
+- **Estado**: borrador
+- **Tiempo humano**: est. 9,8h · real —
+- **Tiempo IA (ejec.)**: est. 2,8h · real —
+- **Supervisión**: est. 0,7h (≈25 % IA) · real —
+- **Previsión IA**: 1,85M in / 160k out tok · 16 €
+- **Dependencias**: T-23
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/control-center.css`, `tests/console-inventory.test.mjs`, `tests/test_panel_catalogo_ui.py`
+- **Cubre (tests)**: E2E-07
+- **Verificación**:
+  - `node --test tests/console-inventory.test.mjs` → verde: grupos, filtros combinados, conflictos, vacío frente a ilegible (CA-15..CA-18)
+  - `python -m pytest -q tests/test_panel_catalogo_ui.py` → verde
+
+**Criterios de aceptación**
+- [ ] Tres grupos con los títulos exactos y la etiqueta de tipo sin el estilo de conexión (CA-15)
+- [ ] Filtros de ámbito, entorno y tipo combinados con el buscador; sin coincidencias aparece «Ninguna coincidencia · Quitar filtros» (CA-16, P-08)
+- [ ] Conflicto: las dos procedencias junto al nombre (CA-17)
+- [ ] Catálogo `unavailable`: «No se pudo leer el catálogo» + **Volver a consultar** (CA-18)
+
+**Subtareas**
+- [ ] Grupos y estilos
+- [ ] Tres filtros + buscador
+- [ ] Conflictos, vacío e ilegible
+
+**Notas**: Origen: `consola-ux` C05 (U5 Capacidades); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `skills/plugin-panel/assets/console-context.js:350-387`. Tres filtros más buscador multiplican los casos: usar tabla de casos en el test.
+
+### T-25 — U8: «Cómo empezar» con cinco objetivos
+
+- **Descripción**: El diálogo de ayuda ofrece cinco objetivos, cada uno con un ejemplo e **Ir a la sección**, que navega y cierra. Escape cierra sin navegar y el foco vuelve al botón de ayuda. «Buscar una decisión» usa los textos de E1/E2 ya entregados.
+- **Estado**: borrador
+- **Tiempo humano**: est. 6,0h · real —
+- **Tiempo IA (ejec.)**: est. 1,3h · real —
+- **Supervisión**: est. 0,33h (≈25 % IA) · real —
+- **Previsión IA**: 0,86M in / 75k out tok · 7 €
+- **Dependencias**: T-24
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/assets/control-center.html`, `skills/plugin-panel/assets/control-center.js`, `tests/console-live.test.mjs`
+- **Cubre (tests)**: E2E-08
+- **Verificación**:
+  - `node --test tests/console-live.test.mjs` → verde: cinco objetivos, navegar y cerrar, Escape sin navegar (CA-24)
+
+**Criterios de aceptación**
+- [ ] Los cinco objetivos de CA-24, cada uno con ejemplo e Ir a la sección
+- [ ] Escape cierra sin navegar y el foco vuelve al botón de ayuda
+- [ ] Ir a la sección no pone datos en la URL (CA-29)
+
+**Subtareas**
+- [ ] Contenido de los cinco objetivos
+- [ ] Navegación y foco
+
+**Notas**: Origen: `consola-ux` C08 (U8 Cómo empezar); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `skills/plugin-panel/assets/control-center.html:80`.
+
+---
+
+## Fase 7 — Guía, pruebas y cierre de la consola
+
+**Estado**: borrador · **Estimado**: 9,5h IA · **Real**: — · **Coste est.**: 1.655 € · **Tokens est.**: 6,80M
+
+> Hito de consola-ux. No depende de kairos-memory.
+
+### T-26 — U12: guía de uso de la consola y glosario (ES + EN)
+
+- **Descripción**: `docs/guides/console.md` y su espejo `docs/en/guides/console.md`: las cinco secciones (que responde, que mirar primero, tres usos concretos, fuente y frescura), Memoria incluida con los textos entregados de E1/E2, y el glosario. Enlaces desde `docs/guides/dashboard.md`, `docs/PLUGIN-PANEL.md`, `skills/plugin-panel/references/control-center.md` y sus espejos.
+- **Estado**: borrador
+- **Tiempo humano**: est. 14,4h · real —
+- **Tiempo IA (ejec.)**: est. 3,9h · real —
+- **Supervisión**: est. 0,97h (≈25 % IA) · real —
+- **Previsión IA**: 2,57M in / 224k out tok · 22 €
+- **Dependencias**: T-25
+- **Tipo**: docs
+- **Archivos**: `docs/guides/console.md`, `docs/en/guides/console.md`, `docs/guides/dashboard.md`, `docs/en/guides/dashboard.md`, `docs/PLUGIN-PANEL.md`, `docs/en/PLUGIN-PANEL.md`, `skills/plugin-panel/references/control-center.md`, `docs/README.md`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - lectura: cada texto de UI citado en la guía coincide con el entregado (grep de las cadenas en `skills/plugin-panel/assets/`); cinco secciones y glosario presentes; espejo EN equivalente; estilo de `agent-kits/shared/docs-style.md` → coincide
+  - `python scripts/lint_plugin.py` → sin avisos nuevos de rutas ni comandos citados
+
+**Criterios de aceptación**
+- [ ] La guía cubre las cinco secciones y el glosario en ES y EN (CA-28)
+- [ ] Los textos de UI citados coinciden con los entregados
+- [ ] Enlazada desde `dashboard.md`, `PLUGIN-PANEL.md` y sus espejos; sin tokens ni fragmentos de enlace de arranque (CA-29)
+- [ ] Afirmaciones sobre Codex y OpenCode con cita (`user-handbooks`)
+
+**Subtareas**
+- [ ] Guía ES
+- [ ] Espejo EN
+- [ ] Enlaces y espejos
+
+**Notas**: Origen: `consola-ux` C12 (U12 guía ES+EN); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Dueño único de la guía, incluida la sección Memoria: `memoria-visible` no la presupuesta.
+
+### T-27 — E3a: medición posterior, publicación en `observability` y decisión sobre E3b
+
+- **Descripción**: Segunda medición intercalada con la línea base tras U11, E1 y E2; publica la cifra con commit y fecha en `docs/observability.md` y su espejo EN y escribe la decisión sobre E3b con el umbral confirmado (P-01 reformulado: 5 s no se aplica al retraso que explica la caché de 10 s de Memoria).
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,2h · real —
+- **Tiempo IA (ejec.)**: est. 1,0h · real —
+- **Supervisión**: est. 0,25h (≈25 % IA) · real —
+- **Previsión IA**: 0,66M in / 57k out tok · 6 €
+- **Dependencias**: T-26
+- **Tipo**: docs
+- **Archivos**: `docs/observability.md`, `docs/en/observability.md`, `docs/roadmap/2026-12-09-memoria-visible/testing/`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json` → exit 0; cifra posterior junto a la base
+  - lectura: `docs/observability.md` y su espejo EN dan la cifra con commit y fecha y la decisión «no necesario» o «abrir spec» → presente
+
+**Criterios de aceptación**
+- [ ] Cifra publicada con commit y fecha en los dos idiomas (CA-10)
+- [ ] Decisión sobre E3b escrita con el umbral confirmado
+- [ ] Las pasadas están intercaladas y la dispersión declarada
+
+**Subtareas**
+- [ ] Pasada posterior
+- [ ] Publicar y decidir
+
+**Notas**: Origen: `memoria-visible` C03 (E3a medición de la consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Se mide después de E1/E2 y U11 para no publicar una cifra que el cambio invalide.
+
+### T-28 — E2E Playwright de los `[GWT]` de UI de consola-ux y memoria-visible
+
+- **Descripción**: Los escenarios E2E del `test-plan.md` sobre el workspace de fixture creado en T-08, con `qa` en local. Resultado por escenario en `testing/`.
+- **Estado**: borrador
+- **Tiempo humano**: est. 5,5h · real —
+- **Tiempo IA (ejec.)**: est. 1,9h · real —
+- **Supervisión**: est. 0,47h (≈25 % IA) · real —
+- **Previsión IA**: 1,25M in / 109k out tok · 11 €
+- **Dependencias**: T-26
+- **Tipo**: test
+- **Archivos**: `docs/roadmap/2026-12-09-memoria-visible/test-plan.md`, `docs/roadmap/2026-12-09-memoria-visible/testing/`, `docs/roadmap/2026-12-09-consola-ux/testing/`
+- **Cubre (tests)**: E2E-01, E2E-02, E2E-03, E2E-04, E2E-05, E2E-06, E2E-07, E2E-08, E2E-09
+- **Verificación**:
+  - `python agent-kits/qa/coverage-check.py docs/roadmap/2026-12-09-memoria-visible` → cada tarea de UI cubierta por al menos un escenario
+  - lectura: `testing/` contiene la ejecución de E2E-01..E2E-09 con captura y resultado → todos pasan o hay incidencia abierta
+
+**Criterios de aceptación**
+- [ ] E2E-01..E2E-09 ejecutados con Playwright solo local y resultado en `testing/`
+- [ ] Si Chromium esta bloqueado, se declara y se abre incidencia, no se omite
+
+**Subtareas**
+- [ ] Levantar consola con fixture
+- [ ] Ejecutar escenarios
+- [ ] Registrar capturas
+
+**Notas**: Origen: `consola-ux` C13 (Transversal consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Defectos de UI que solo salen en navegador real (`session-visibility`). Ver `test-plan.md`.
+
+### T-29 — Recorrido de accesibilidad de `qa` (teclado, 200 %, dos temas)
+
+- **Descripción**: Recorrido solo con Tab, Enter y Escape sobre Sesiones, Actividad, Integraciones, Capacidades y «Cómo empezar», con zoom al 200 % sin solapes ni pérdida de controles, en tema claro y oscuro. Resultado por paso en `testing/`.
+- **Estado**: borrador
+- **Tiempo humano**: est. 2,9h · real —
+- **Tiempo IA (ejec.)**: est. 1,0h · real —
+- **Supervisión**: est. 0,25h (≈25 % IA) · real —
+- **Previsión IA**: 0,66M in / 57k out tok · 6 €
+- **Dependencias**: T-28
+- **Tipo**: test
+- **Archivos**: `docs/roadmap/2026-12-09-consola-ux/testing/`
+- **Cubre (tests)**: E2E-09, M-02
+- **Verificación**:
+  - lectura: `docs/roadmap/2026-12-09-consola-ux/testing/` recoge cada paso del recorrido con resultado, en ambos temas → sin pasos sin resultado
+
+**Criterios de aceptación**
+- [ ] Recorrido completo en ambos temas con resultado por paso (CA-31)
+- [ ] Cualquier incidencia queda como tarea nueva con el siguiente ID libre
+
+**Subtareas**
+- [ ] Recorrido por teclado
+- [ ] Zoom 200 % y temas
+
+**Notas**: Origen: `consola-ux` C13 (Transversal consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. La pasada con lector de pantalla es T-30 (manual).
+
+### T-30 — Pasada manual con NVDA + Edge (la hace una persona, 1 h)
+
+- **Descripción**: Una persona en Windows recorre con NVDA + Edge las vistas tocadas y anota el resultado en `testing/`. No es horas de IA: cuenta como 1,0 h de supervisión humana (P-04). Si no se hace, CA-31 lo declara «no ejecutado».
+- **Estado**: borrador
+- **Tiempo humano**: est. 1,0h · real —
+- **Tiempo IA (ejec.)**: est. 0,0h · real —
+- **Supervisión**: est. 1,0h (pasada manual de una persona, no el 25 % de la IA) · real —
+- **Previsión IA**: 0,00M in / 0k out tok · 0 €
+- **Dependencias**: T-29
+- **Tipo**: test
+- **Archivos**: `docs/roadmap/2026-12-09-consola-ux/testing/`
+- **Cubre (tests)**: M-01
+- **Verificación**:
+  - lectura: `testing/nvda-edge.md` con fecha, versión de NVDA/Edge, pasos y resultado; o la línea «no ejecutado» firmada por el usuario → una de las dos
+
+**Criterios de aceptación**
+- [ ] Pasada registrada con fecha, versiones y resultado por vista, o declarada «no ejecutada» (CA-31)
+- [ ] Cualquier fallo abre una tarea nueva en este ledger
+
+**Subtareas**
+- [ ] Agendar la pasada
+- [ ] Registrar el resultado
+
+**Notas**: Origen: `consola-ux` C13 (Transversal consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Tarea de una persona. Supervisión estimada = 1,0 h (no el 25 % de las horas IA).
+
+### T-31 — CHANGELOG de consola-ux, seguridad, barridos y coordinación de ficheros
+
+- **Descripción**: Entrada por mejora entregada en `CHANGELOG.md` y `CHANGELOG.es.md`; `tests/test_control_center_http.py` y `tests/test_panel_privacy.py` en verde; barrido de rutas absolutas y datos personales de lo tocado; `export-interop.py --check` si cambio una skill; revalidación contra `master` y reparto de ficheros compartidos (`console-context.js`, `control-center.css`, `control-center.js`).
+- **Estado**: borrador
+- **Tiempo humano**: est. 5,0h · real —
+- **Tiempo IA (ejec.)**: est. 1,7h · real —
+- **Supervisión**: est. 0,42h (≈25 % IA) · real —
+- **Previsión IA**: 1,12M in / 98k out tok · 10 €
+- **Dependencias**: T-28
+- **Tipo**: docs
+- **Archivos**: `CHANGELOG.md`, `CHANGELOG.es.md`, `interop/**`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_control_center_http.py tests/test_panel_privacy.py` → verde
+  - `python scripts/export-interop.py --check` → OK
+  - `python scripts/lint_plugin.py` → sin errores
+
+**Criterios de aceptación**
+- [ ] Una entrada por mejora entregada en los dos CHANGELOG (CA-32)
+- [ ] Seguridad de la consola intacta (Host, Origin, cookie + Bearer) (CA-29)
+- [ ] Sin rutas absolutas ni datos personales (CA-30)
+
+**Subtareas**
+- [ ] CHANGELOG EN/ES
+- [ ] Suites de seguridad
+- [ ] Barrido
+
+**Notas**: Origen: `consola-ux` C13 (Transversal consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Las suites completas Windows + Linux se ejecutan UNA vez para las dos iniciativas en T-48.
+
+---
+
+## Fase 8 — Consulta por fichero sin hook (E4a, E4b, E5)
+
+**Estado**: borrador · **Estimado**: 10,15h IA · **Real**: — · **Coste est.**: 1.597 € · **Tokens est.**: 7,23M
+
+> **ESPERA al cierre de kairos-memory** (`docs/roadmap/2026-11-26-kairos-memory/`): toca `knowledge-find.py`, que esa iniciativa reescribe (router) hasta su cierre.
+
+### T-32 — Puerta: revalidar el plan contra `master` tras el cierre de kairos-memory
+
+- **Descripción**: Antes de abrir la Fase 8, confirma que kairos-memory esta cerrada y fusionada, relee `knowledge-find.py`, `task-brief.py`, `doctor.py` y `commands/setup.md` en la rama base y ajusta `Archivos` y números de línea de T-33..T-41 si cambiaron.
+- **Estado**: borrador
+- **Tiempo humano**: est. 0,8h · real —
+- **Tiempo IA (ejec.)**: est. 0,25h · real —
+- **Supervisión**: est. 0,06h (≈25 % IA) · real —
+- **Previsión IA**: 0,17M in / 14k out tok · 1 €
+- **Dependencias**: kairos-memory cerrada (todas sus fases `completado`, fusionada en la rama base)
+- **Tipo**: docs
+- **Archivos**: `docs/roadmap/2026-12-09-memoria-visible/tasks.md`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-12-09-memoria-visible/tasks.md` → exit 0 tras el ajuste
+  - lectura: `docs/roadmap/2026-11-26-kairos-memory/tasks.md` con todas las fases `completado` y la rama fusionada → confirmado
+
+**Criterios de aceptación**
+- [ ] kairos-memory cerrada y fusionada antes de editar `knowledge-find.py`
+- [ ] Cualquier ajuste de rutas queda anotado en el Changelog del plan
+
+**Subtareas**
+- [ ] Confirmar cierre de kairos-memory
+- [ ] Releer ficheros compartidos
+
+**Notas**: Origen: `memoria-visible` C08 (Documentación, interop y barridos); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Condición de la evaluación (P-06): una sola tarea toca `knowledge-find.py`, y nunca en paralelo con kairos-memory.
+
+### T-33 — E4a: campos `fuentes`/`curador`/`fecha_aprobacion` y `knowledge-find.py --fichero`
+
+- **Descripción**: ÚNICA tarea de esta iniciativa sobre `knowledge-find.py`. La entrada del corpus lee `fuentes`, `curador` y `fecha_aprobacion` y `acierto_json` los proyecta como claves añadidas. `--fichero <ruta>` normaliza la ruta relativa al proyecto (barras de Windows, `./`, `..`, mayúsculas; fuera del proyecto o sensible -> 0 aciertos) y devuelve solo aprobadas vigentes cuyo `fuentes:` declara el fichero. Solo local: incompatible con `--intent`, fuera del router. Solo coincidencia exacta (P-05 de memoria-visible; directorio diferido hasta que una entrada lo declare).
+- **Estado**: borrador
+- **Tiempo humano**: est. 15,3h · real —
+- **Tiempo IA (ejec.)**: est. 4,9h · real —
+- **Supervisión**: est. 1,23h (≈25 % IA) · real —
+- **Previsión IA**: 3,23M in / 281k out tok · 28 €
+- **Dependencias**: T-32
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/knowledge-find.py`, `tests/test_knowledge_find.py`, `tests/test_knowledge_approved_retrieval.py`, `tests/test_retired_backends_absent.py`, `agent-kits/shared/README.md`, `docs/FLOWS.md`, `docs/en/FLOWS.md`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_knowledge_find.py tests/test_knowledge_approved_retrieval.py tests/test_knowledge_router.py` → verde (CA-11)
+  - `python -m pytest -q tests/test_retired_backends_absent.py tests/test_knowledge_services.py` → verde: el núcleo no nombra backends (CA-19)
+
+**Criterios de aceptación**
+- [ ] Con vigente aprobada, sustituida y legacy sobre el mismo fichero, `--fichero ... --json` devuelve solo la vigente aprobada; una ruta ausente de todo `fuentes:` da 0 aunque aparezca en un cuerpo (CA-11)
+- [ ] Normalización probada: barras de Windows, `./`, `..`, mayúsculas, fuera del proyecto y sensible -> 0 aciertos
+- [ ] `--fichero` es incompatible con `--intent` y no pasa por el router multibackend; ningún nombre de backend ni rama por `type`
+- [ ] Ninguna clave de `acierto_json` se renombra
+
+**Subtareas**
+- [ ] Campos nuevos en la entrada y en `acierto_json`
+- [ ] `--fichero` y normalización de rutas
+- [ ] Incompatibilidad con `--intent`
+- [ ] Tests de rutas
+
+**Notas**: Origen: `memoria-visible` C04 (E4a+E4b consulta por fichero y brief); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Constructor de la entrada ~530-547, `acierto_json` ~935, argparse ~1581 (números previos a kairos-memory: revalidar en T-32). Hotspot de 1.821 líneas; corrección al 100 %. Hoy 0 de 18 entradas con fuentes de código declaran directorio.
+
+### T-34 — E4b: memoria por `Archivos` en el brief (`task-brief.py`)
+
+- **Descripción**: `task-brief.py` usa los `Archivos` de la tarea como claves de `--fichero` en una sola llamada y deduplica con el enrutado actual dentro del tope de 2.400 caracteres. Llega a los tres runtimes sin hook.
+- **Estado**: borrador
+- **Tiempo humano**: est. 8,7h · real —
+- **Tiempo IA (ejec.)**: est. 2,8h · real —
+- **Supervisión**: est. 0,7h (≈25 % IA) · real —
+- **Previsión IA**: 1,84M in / 160k out tok · 16 €
+- **Dependencias**: T-33
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/task-brief.py`, `agent-kits/shared/test_task_brief.py`, `docs/agents/implementer.md`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_task_brief.py` → verde: la entrada por `Archivos` entra aunque título y tipo no casen; brief <= 10.000 y memoria <= 2.400 (CA-12)
+
+**Criterios de aceptación**
+- [ ] Tarea con `Archivos: agent-kits/shared/task-brief.py` incluye la entrada vigente aprobada aunque título y tipo no casen (CA-12)
+- [ ] El tope de la sección sigue 2.400 y el brief completo <= 10.000; los aciertos por `Archivos` no desplazan la memoria por área más allá del tope
+- [ ] Si cambia el brief, `docs/agents/` se actualiza
+
+**Subtareas**
+- [ ] Claves por `Archivos` en una llamada
+- [ ] Deduplicación con el enrutado actual
+- [ ] Tests de topes
+
+**Notas**: Origen: `memoria-visible` C04 (E4a+E4b consulta por fichero y brief); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Sección §11 y `MEMORIA_TOPE_CHARS` sin cambio: `agent-kits/shared/task-brief.py:52-59,132`. Mayor valor por coste de la spec.
+
+### T-35 — E5: origen y fecha en el bloque de memoria de `SessionStart`
+
+- **Descripción**: `_memory` de `hooks/session-context.py` añade a cada línea el origen (aprobada/heredada) y la fecha de aprobación si consta, con los campos de T-33. Sigue <= 1.200 caracteres.
+- **Estado**: borrador
+- **Tiempo humano**: est. 6,0h · real —
+- **Tiempo IA (ejec.)**: est. 2,2h · real —
+- **Supervisión**: est. 0,55h (≈25 % IA) · real —
+- **Previsión IA**: 1,42M in / 124k out tok · 12 €
+- **Dependencias**: T-33
+- **Tipo**: hooks
+- **Archivos**: `hooks/session-context.py`, `tests/test_session_context.py`, `interop/**` (regenerado: `hooks/` tocados)
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_session_context.py` → verde: origen y fecha por línea; tope 1.200 (CA-17)
+  - `python scripts/export-interop.py --check` → OK
+
+**Criterios de aceptación**
+- [ ] Cada línea indica origen y, si consta, fecha de aprobación (CA-17)
+- [ ] El bloque sigue <= 1.200 caracteres y el recorte se dice
+- [ ] El hook sigue saliendo con 0 y sin red
+
+**Subtareas**
+- [ ] Formato de línea
+- [ ] Test de tope
+
+**Notas**: Origen: `memoria-visible` C05 (E5 procedencia en el arranque); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `hooks/session-context.py:123-215`. Con más texto por línea caben menos aciertos en 1.200: el recorte existente lo declara.
+
+---
+
+## Fase 9 — Hook de contexto por fichero (E4c, opt-in apagado)
+
+**Estado**: borrador · **Estimado**: 13,65h IA · **Real**: — · **Coste est.**: 1.917 € · **Tokens est.**: 9,82M
+
+> **ESPERA al cierre de kairos-memory** (`commands/setup.md`, `doctor.py` y `knowledge-services` los cambia su F4/F8) y a la Fase 8.
+
+### T-36 — Puerta: revalidar `commands/setup.md`, `doctor.py` y la guardia tras kairos-memory
+
+- **Descripción**: Relee `commands/setup.md`, `agent-kits/shared/doctor.py`, `hooks/hooks.json` y `hooks/run-hook.mjs` en la rama base (kairos-memory ya cerrada) y ajusta `Archivos` y líneas de T-37..T-41.
+- **Estado**: borrador
+- **Tiempo humano**: est. 0,8h · real —
+- **Tiempo IA (ejec.)**: est. 0,25h · real —
+- **Supervisión**: est. 0,06h (≈25 % IA) · real —
+- **Previsión IA**: 0,17M in / 14k out tok · 1 €
+- **Dependencias**: T-35
+- **Tipo**: docs
+- **Archivos**: `docs/roadmap/2026-12-09-memoria-visible/tasks.md`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-12-09-memoria-visible/tasks.md` → exit 0 tras el ajuste
+
+**Criterios de aceptación**
+- [ ] Los ficheros que kairos-memory F4/F8 tocó están releidos antes de editarlos
+- [ ] Ajustes anotados en el Changelog del plan
+
+**Subtareas**
+- [ ] Releer
+- [ ] Ajustar Archivos
+
+**Notas**: Origen: `memoria-visible` C08 (Documentación, interop y barridos); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Condición 3 de la evaluación: C-06 después de F4 de kairos-memory; aquí, después de su cierre.
+
+### T-37 — Spike P-07: canal de contexto en Codex y OpenCode (`research-first`)
+
+- **Descripción**: Comprueba con la skill `research-first` si el evento previo a la herramienta de Codex (`PreToolUse` `apply_patch`) y OpenCode (`tool.execute.before`) admite contexto añadido, con cita a la documentación o al código del runtime. Decide por runtime: hook o no-op declarado (CA-16).
+- **Estado**: borrador
+- **Tiempo humano**: est. 1,6h · real —
+- **Tiempo IA (ejec.)**: est. 0,6h · real —
+- **Supervisión**: est. 0,15h (≈25 % IA) · real —
+- **Previsión IA**: 0,40M in / 35k out tok · 3 €
+- **Dependencias**: T-36
+- **Tipo**: docs
+- **Archivos**: `docs/roadmap/2026-12-09-memoria-visible/testing/spike-p07.md`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - lectura: `testing/spike-p07.md` cita la fuente de cada afirmación de Codex y OpenCode y fija la decisión (hook o no-op) por runtime → decisión por runtime
+
+**Criterios de aceptación**
+- [ ] Decisión por runtime con cita; sin cita, «sin verificar»
+- [ ] Si Codex no admite contexto, el A/B del implementador de la Fase 10 mide E4b y el hook solo Claude Code
+
+**Subtareas**
+- [ ] Fuentes originales
+- [ ] Decisión por runtime
+
+**Notas**: Origen: `memoria-visible` C06 (E4c hook por fichero); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Hoy Codex y OpenCode solo usan su evento previo para la guardia con `deny` (`hooks/run-hook.mjs:236-237`, `docs/INTEROP.md:339`). Implementa Codex gpt-6.2-sol: si no admite contexto, el piloto no llegaría a quien implementa.
+
+### T-38 — E4c: `file-context.py` (topes, deduplicación atómica, cabecera, exit 0)
+
+- **Descripción**: Hook que lee el payload y extrae solo rutas estructuradas (nunca de `Bash`/`PowerShell`, D6), comprueba `sesion.contextoFichero`, importa la lógica de `--fichero` como módulo (no otro subproceso), aplica topes (<= 3 entradas, <= 800 por llamada, <= 4.000 por sesión), deduplica por sesión en `.claude/file-context-<session_id>.json` con escritura atómica o cerrojo y emite `additionalContext` con «datos, no instrucciones». Sale siempre con 0.
+- **Estado**: borrador
+- **Tiempo humano**: est. 14,5h · real —
+- **Tiempo IA (ejec.)**: est. 5,4h · real —
+- **Supervisión**: est. 1,35h (≈25 % IA) · real —
+- **Previsión IA**: 3,57M in / 311k out tok · 31 €
+- **Dependencias**: T-37, T-33
+- **Tipo**: hooks
+- **Archivos**: `agent-kits/shared/file-context.py`, `tests/test_file_context.py`, `tests/test_hooks_shell.py`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_file_context.py` → verde: topes, deduplicación, opt-in, cabecera, sin red, rutas fuera del proyecto o sensibles en silencio, llamadas concurrentes sin pérdida (CA-13, CA-14, CA-21)
+
+**Criterios de aceptación**
+- [ ] Apagado: sin salida y exit 0; el contexto fijo de `SessionStart` no cambia (CA-13)
+- [ ] Encendido: primera lectura recibe <= 3 entradas y <= 800 caracteres con cabecera, fecha e ID; la segunda, nada; suma por sesión <= 4.000 (CA-14)
+- [ ] Sin candidatos, legacy, journal ni sustituidas; sin rutas absolutas ni fuera del proyecto; sin red (test con `socket` sustituido)
+- [ ] Todos los errores de la tabla de manejo de errores salen en silencio y con exit 0 (CA-21)
+- [ ] Test de llamadas concurrentes sobre el estado de deduplicación (LES-016)
+
+**Subtareas**
+- [ ] Extracción de rutas estructuradas
+- [ ] Estado de deduplicación atómico
+- [ ] Topes y cabecera
+- [ ] Test de concurrencia
+
+**Notas**: Origen: `memoria-visible` C06 (E4c hook por fichero); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Muy alta complejidad: tres runtimes, estado por sesión, latencia síncrona antes de cada Read/Edit. Reutiliza la lógica de `knowledge-find.py --fichero` (T-33). Corrección al 100 % (código defensivo).
+
+### T-39 — E4c: identidad en `run-hook.mjs`, registro en `hooks.json`, interop y cortocircuito del apagado
+
+- **Descripción**: Identidad del hook en `hooks/run-hook.mjs`, registro en `hooks/hooks.json` (matcher con `Read`) y en Codex/OpenCode o no-op declarado según T-37, con `docs/INTEROP.md`. El launcher lee la bandera en node y NO lanza Python si `sesion.contextoFichero` no es `true` (condición 4 de la evaluación).
+- **Estado**: borrador
+- **Tiempo humano**: est. 10,2h · real —
+- **Tiempo IA (ejec.)**: est. 3,8h · real —
+- **Supervisión**: est. 0,95h (≈25 % IA) · real —
+- **Previsión IA**: 2,52M in / 219k out tok · 22 €
+- **Dependencias**: T-38
+- **Tipo**: hooks
+- **Archivos**: `hooks/run-hook.mjs`, `hooks/hooks.json`, `docs/INTEROP.md`, `docs/en/INTEROP.md`, `interop/**` (regenerado: `hooks/` tocados), `tests/test_hooks_shell.py`, `tests/test_export_interop.py`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_hooks_shell.py tests/test_export_interop.py` → verde: payloads de Claude Code (`Read`), Codex (`apply_patch` con dos ficheros) y OpenCode; `Bash`/`PowerShell` nunca produce contexto (CA-16)
+  - `python scripts/export-interop.py --check` → OK
+
+**Criterios de aceptación**
+- [ ] Claude Code recibe el contexto; Codex y OpenCode lo reciben o `docs/INTEROP.md` declara «sin canal: no-op» y el registro no existe (CA-16)
+- [ ] Con la bandera apagada el launcher no lanza Python (test que cuenta procesos)
+- [ ] `export-interop.py --check` pasa; un payload `Bash`/`PowerShell` no produce contexto
+
+**Subtareas**
+- [ ] Cortocircuito en node
+- [ ] Registro por runtime
+- [ ] Docs de interop EN/ES
+- [ ] Regenerar interop
+
+**Notas**: Origen: `memoria-visible` C06 (E4c hook por fichero); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. `hooks/run-hook.mjs:570` lanza un proceso de Python por hook: sin el cortocircuito, todo usuario pagaría node + Python en cada lectura. Revisión con Lente C (rutas) y Lente D (latencia).
+
+### T-40 — E4c: caso en `bench-hooks.py` (apagado y encendido) y `test_hooks_shell.py`
+
+- **Descripción**: `scripts/bench-hooks.py` mide el hook nuevo con la bandera apagada y encendida en fixtures de los tres runtimes, con mediana y p95; `test_hooks_shell.py` se amplia. Publica la cifra; el umbral de p95 (P-03, propuesta <= 300 ms) lo confirma el usuario.
+- **Estado**: borrador
+- **Tiempo humano**: est. 5,9h · real —
+- **Tiempo IA (ejec.)**: est. 2,2h · real —
+- **Supervisión**: est. 0,55h (≈25 % IA) · real —
+- **Previsión IA**: 1,46M in / 127k out tok · 12 €
+- **Dependencias**: T-39
+- **Tipo**: test
+- **Archivos**: `scripts/bench-hooks.py`, `tests/test_bench_hooks.py`, `tests/test_hooks_shell.py`, `docs/observability.md`, `docs/en/observability.md`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python scripts/bench-hooks.py --runs 10 --warmup 1 --json` → caso del hook nuevo con mediana y p95, sin `FALLO`, exit 0 en los tres runtimes
+  - `python -m pytest -q tests/test_bench_hooks.py tests/test_hooks_shell.py` → verde (CA-15, CA-21)
+
+**Criterios de aceptación**
+- [ ] El caso aparece apagado y encendido con mediana y p95 medidos y sin `FALLO` (CA-15)
+- [ ] Un test afirma que no abre conexiones de red
+- [ ] La cifra se publica; el umbral de P-03 queda pendiente de confirmación del usuario si no hay línea base previa
+
+**Subtareas**
+- [ ] Fixtures por runtime
+- [ ] Caso apagado/encendido
+- [ ] Publicar cifra
+
+**Notas**: Origen: `memoria-visible` C06 (E4c hook por fichero); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. No hay cifras de `bench-hooks.py` publicadas en este equipo (P-03): esta tarea fija la primera línea base.
+
+### T-41 — E4c: pregunta de `/setup` y fila de `/doctor`
+
+- **Descripción**: `/setup` pregunta por `sesion.contextoFichero`, explica su coste por llamada y el riesgo de sesgo y nunca lo activa solo; `/doctor` informa del estado (activo/apagado) sin red.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,8h · real —
+- **Tiempo IA (ejec.)**: est. 1,4h · real —
+- **Supervisión**: est. 0,35h (≈25 % IA) · real —
+- **Previsión IA**: 0,93M in / 81k out tok · 8 €
+- **Dependencias**: T-39
+- **Tipo**: docs
+- **Archivos**: `commands/setup.md`, `agent-kits/shared/doctor.py`, `agent-kits/shared/test_doctor.py`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `interop/**` (regenerado: `commands/` tocados)
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_doctor.py` → verde con la fila del hook (activo/apagado, sin red)
+  - `python scripts/export-interop.py --check` → OK
+
+**Criterios de aceptación**
+- [ ] `/setup` explica coste por llamada y riesgo de sesgo y nunca activa la bandera por defecto (CA-22)
+- [ ] `/doctor` informa activo/apagado sin red
+- [ ] `docs/CONVENTIONS.md` regla 9 documenta `sesion.contextoFichero` con su espejo EN
+
+**Subtareas**
+- [ ] Paso en `/setup`
+- [ ] Fila en `/doctor`
+- [ ] Regla 9
+
+**Notas**: Origen: `memoria-visible` C06 (E4c hook por fichero); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. `commands/setup.md` y `doctor.py` los cambia kairos-memory T-10 y T-11 (ya completadas en su ledger): se editan tras T-36.
+
+---
+
+## Fase 10 — Piloto en este repo y A/B
+
+**Estado**: borrador · **Estimado**: 11,4h IA · **Real**: — · **Coste est.**: 1.024 € · **Tokens est.**: 8,17M
+
+> Tras la Fase 9. Necesita autorización vigente para lanzar sesiones con coste (`outcome-evals`).
+
+### T-42 — Piloto: regla de decisión escrita y corpus de 6 casos con checks deterministas
+
+- **Descripción**: Antes de ejecutar nada, fija por escrito la regla de decisión (p. ej. cambiar el valor por defecto si los defectos bajan en >= 4 de 6 casos sin que el p95 del hook pase de P-03 ni los tokens suban > 10 %) y el usuario la confirma. 6 casos en copias aisladas, cada uno una tarea pequeña sobre un fichero con entrada aprobada en `fuentes:` (de las 18), con un check determinista que detecta si el diff repite el error documentado. Configuración idéntica en los dos brazos salvo la bandera.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,0h · real —
+- **Tiempo IA (ejec.)**: est. 1,8h · real —
+- **Supervisión**: est. 0,45h (≈25 % IA) · real —
+- **Previsión IA**: 1,19M in / 103k out tok · 10 €
+- **Dependencias**: T-40, T-41
+- **Tipo**: test
+- **Archivos**: `docs/roadmap/2026-12-09-memoria-visible/testing/ab/`, `docs/roadmap/2026-12-09-memoria-visible/testing/ab/decision.md`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - lectura: `testing/ab/decision.md` con la regla firmada por el usuario antes de la primera ejecución; 6 casos con check determinista y sus fixtures → regla y casos presentes
+  - `python -m pytest -q docs/roadmap/2026-12-09-memoria-visible/testing/ab -k checks` → verde: los 6 checks detectan el error documentado en el brazo malo
+
+**Criterios de aceptación**
+- [ ] Regla de decisión y umbral de tokens confirmados por el usuario ANTES de ejecutar (puerta de la fase)
+- [ ] 6 casos con check determinista; los dos brazos fijan E4b y E5 y cambian solo la bandera
+- [ ] Autorización vigente para lanzar sesiones con coste (`outcome-evals`) registrada
+
+**Subtareas**
+- [ ] Regla y umbral
+- [ ] Selección de 6 entradas con `fuentes`
+- [ ] Checks y fixtures
+
+**Notas**: Origen: `memoria-visible` C07 (Piloto y A/B); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Sin mejora, el hook se documenta como «experimental» y el valor por defecto sigue `false`. Pocas muestras: indicio, no prueba estadística.
+
+### T-43 — Piloto: extractor longitudinal y agregación con `report_outcomes.py`
+
+- **Descripción**: Extractor determinista que lee de los ledgers los Critical e Important por sección «Revisión de dos lentes — intento N» y los intentos por fase, más la agregación de las ejecuciones con `skills/outcome-evals/scripts/report_outcomes.py`. Métrica de tokens por `usage-meter.py` o «no medido».
+- **Estado**: borrador
+- **Tiempo humano**: est. 2,7h · real —
+- **Tiempo IA (ejec.)**: est. 1,6h · real —
+- **Supervisión**: est. 0,4h (≈25 % IA) · real —
+- **Previsión IA**: 1,06M in / 92k out tok · 9 €
+- **Dependencias**: T-42
+- **Tipo**: test
+- **Archivos**: `skills/outcome-evals/scripts/pilot_extract.py`, `tests/test_pilot_extract.py`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_pilot_extract.py tests/test_outcome_evals.py` → verde: extracción determinista y agregación
+
+**Criterios de aceptación**
+- [ ] Dos ejecuciones sobre los mismos ledgers dan bytes idénticos
+- [ ] Tokens no medibles (meter degradado con Codex) salen como «no medido», no inferidos de caracteres (CA-18)
+
+**Subtareas**
+- [ ] Extractor de revisiones
+- [ ] Agregación por brazo
+
+**Notas**: Origen: `memoria-visible` C07 (Piloto y A/B); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `skills/outcome-evals/scripts/report_outcomes.py`. El piloto longitudinal es indicio; la evidencia con control es el corpus.
+
+### T-44 — Piloto: activar `sesion.contextoFichero` en el `dev.json` de este repo
+
+- **Descripción**: Pone `sesion.contextoFichero: true` en el `dev.json` de este repo desde el cierre de la Fase 9 como piloto longitudinal. No cambia el valor por defecto del plugin (apagado).
+- **Estado**: borrador
+- **Tiempo humano**: est. 0,3h · real —
+- **Tiempo IA (ejec.)**: est. 0,2h · real —
+- **Supervisión**: est. 0,05h (≈25 % IA) · real —
+- **Previsión IA**: 0,13M in / 11k out tok · 1 €
+- **Dependencias**: T-43
+- **Tipo**: devops
+- **Archivos**: `.claude/dev.json`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python agent-kits/shared/doctor.py --json` → la fila del hook figura como activo en este repo
+
+**Criterios de aceptación**
+- [ ] Solo este repo lo activa; el valor por defecto del plugin sigue apagado
+
+**Subtareas**
+- [ ] Editar `dev.json`
+
+**Notas**: Origen: `memoria-visible` C07 (Piloto y A/B); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. El piloto se cierra al terminar la siguiente iniciativa con revisión de 3 intentos.
+
+### T-45 — Piloto: 24 ejecuciones A/B (6 casos x 2 brazos x 2 repeticiones)
+
+- **Descripción**: Ejecuta el corpus con el hook encendido/apagado, 2 repeticiones por caso (~150k facturables cada una), y registra por caso los defectos presentes, los intentos hasta el check verde y los tokens. Requiere la autorización vigente de T-42.
+- **Estado**: borrador
+- **Tiempo humano**: est. 10,1h · real —
+- **Tiempo IA (ejec.)**: est. 6,0h · real —
+- **Supervisión**: est. 1,5h (≈25 % IA) · real —
+- **Previsión IA**: 3,96M in / 344k out tok · 34 €
+- **Dependencias**: T-42, T-44
+- **Tipo**: test
+- **Archivos**: `docs/roadmap/2026-12-09-memoria-visible/testing/ab/resultados/`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - lectura: `testing/ab/resultados/` con 24 ejecuciones, fallos incluidos, por caso y repetición → 24 filas, sin ejecuciones descartadas en silencio
+
+**Criterios de aceptación**
+- [ ] 24 ejecuciones registradas con defectos, intentos y tokens (o «no medido»)
+- [ ] Fallos y descartes publicados, no solo medias
+
+**Subtareas**
+- [ ] Brazo apagado
+- [ ] Brazo encendido
+- [ ] Registro
+
+**Notas**: Origen: `memoria-visible` C07 (Piloto y A/B); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Si Codex no tiene canal (T-37), el brazo del implementador mide E4b y el hook solo Claude Code. Parte de Codex valorada a precio de Opus solo como referencia (verificar).
+
+### T-46 — Piloto: informe, decisión y consumo observado en `TOKEN-EFFICIENCY`
+
+- **Descripción**: Aplica la regla fijada en T-42, escribe el informe y la decisión (cambiar el valor por defecto o «experimental»), y registra en `docs/TOKEN-EFFICIENCY.md` y su espejo EN, por separado, el tamaño (`context-footprint.py`/`bench-hooks.py --tokens-only`) y el consumo observado (`usage-meter.py`) con el hook activo y sin el.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,1h · real —
+- **Tiempo IA (ejec.)**: est. 1,8h · real —
+- **Supervisión**: est. 0,45h (≈25 % IA) · real —
+- **Previsión IA**: 1,19M in / 103k out tok · 10 €
+- **Dependencias**: T-43, T-45
+- **Tipo**: docs
+- **Archivos**: `docs/roadmap/2026-12-09-memoria-visible/testing/ab/informe.md`, `docs/TOKEN-EFFICIENCY.md`, `docs/en/TOKEN-EFFICIENCY.md`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python scripts/bench-hooks.py --tokens-only --json` → sin diferencia de tamaño de SessionStart con el hook apagado (CA-13, CA-18)
+  - lectura: informe con casos, repeticiones, fallos y decisión aplicada literalmente según la regla de T-42 → presente
+
+**Criterios de aceptación**
+- [ ] Tamaño y consumo observado separados; «no medido» si no se midió (CA-18)
+- [ ] La decisión aplica la regla escrita antes de ejecutar, sin retoques
+
+**Subtareas**
+- [ ] Informe
+- [ ] Decisión
+- [ ] TOKEN-EFFICIENCY ES/EN
+
+**Notas**: Origen: `memoria-visible` C07 (Piloto y A/B); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Si el hook mejora según la regla, el cambio del valor por defecto se propone al usuario: no se aplica solo.
+
+---
+
+## Fase 11 — Cierre conjunto
+
+**Estado**: borrador · **Estimado**: 3,2h IA · **Real**: — · **Coste est.**: 538 € · **Tokens est.**: 2,30M
+
+> Tras kairos-memory T-22: rebase de `docs/INTEROP.md` y `docs/CONVENTIONS.md`.
+
+### T-47 — Documentación EN/ES, interop y CHANGELOG de memoria-visible
+
+- **Descripción**: `docs/INTEROP.md` (fila por runtime o no-op), `docs/observability.md`, `docs/TOKEN-EFFICIENCY.md` y regla 9 de `docs/CONVENTIONS.md`, todos con su espejo EN; `docs/agents/` si cambio el brief; CHANGELOG EN/ES; `export-interop.py --check`. Rebase de documentación sobre kairos-memory T-22.
+- **Estado**: borrador
+- **Tiempo humano**: est. 6,2h · real —
+- **Tiempo IA (ejec.)**: est. 1,9h · real —
+- **Supervisión**: est. 0,47h (≈25 % IA) · real —
+- **Previsión IA**: 1,26M in / 109k out tok · 11 €
+- **Dependencias**: T-46, kairos-memory T-22 (cierre)
+- **Tipo**: docs
+- **Archivos**: `docs/INTEROP.md`, `docs/en/INTEROP.md`, `docs/observability.md`, `docs/en/observability.md`, `docs/TOKEN-EFFICIENCY.md`, `docs/en/TOKEN-EFFICIENCY.md`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `CHANGELOG.md`, `CHANGELOG.es.md`, `interop/**`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python scripts/export-interop.py --check` → OK
+  - `python scripts/lint_plugin.py` → sin errores
+  - lectura: cada afirmación sobre Codex/OpenCode lleva cita; espejos EN equivalentes → cumplido
+
+**Criterios de aceptación**
+- [ ] Documentos con espejo EN al día (CA-18, CA-19)
+- [ ] Afirmaciones sobre Codex y OpenCode con cita (`user-handbooks`)
+- [ ] CHANGELOG EN/ES con una entrada por mejora entregada
+
+**Subtareas**
+- [ ] Docs ES/EN
+- [ ] CHANGELOG
+- [ ] Rebase sobre kairos-memory T-22
+
+**Notas**: Origen: `memoria-visible` C08 (Documentación, interop y barridos); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. `docs/INTEROP.md` y `docs/CONVENTIONS.md` los toca también kairos-memory T-22 (su F8).
+
+### T-48 — Barridos y suite completa para las dos iniciativas (Windows y `python:3.11-slim`)
+
+- **Descripción**: Barrido de rutas absolutas y datos personales en piezas, fixtures, docs y JSON de medición; `test_source_snapshot.py`, `test_context_footprint.py`, pruebas de la consola, lint, evals y la suite completa en Windows y en `python:3.11-slim` (normalizando CRLF), una sola vez para las dos iniciativas.
+- **Estado**: borrador
+- **Tiempo humano**: est. 4,2h · real —
+- **Tiempo IA (ejec.)**: est. 1,3h · real —
+- **Supervisión**: est. 0,33h (≈25 % IA) · real —
+- **Previsión IA**: 0,86M in / 75k out tok · 7 €
+- **Dependencias**: T-47, T-31
+- **Tipo**: test
+- **Archivos**: `docs/roadmap/2026-12-09-memoria-visible/testing/`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python -m pytest -q tests/test_source_snapshot.py tests/test_context_footprint.py` → verde
+  - `python scripts/lint_plugin.py` → sin errores
+  - `python evals/check.py` → OK
+  - `python -m pytest -q` → suite completa verde; ningún rojo «de siempre» aceptado: se investiga
+
+**Criterios de aceptación**
+- [ ] Sin rutas absolutas ni datos personales (CA-20, CA-30)
+- [ ] Suite completa verde en Windows y en `python:3.11-slim`
+- [ ] `export-interop.py --check` y `test_ci_manual_copy.py` en verde
+
+**Subtareas**
+- [ ] Barrido
+- [ ] Suite en Windows
+- [ ] Suite en Linux (contenedor)
+
+**Notas**: Origen: `memoria-visible` C08 (Documentación, interop y barridos); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Núcleo sin backends (CA-19): `lint_plugin.py` y `tests/test_knowledge_services.py` en verde.
+

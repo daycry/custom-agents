@@ -1,0 +1,74 @@
+{
+  "duration_seconds": 60,
+  "scenes": [
+    {
+      "start": 0,
+      "illustrative": true,
+      "lines": [
+        "/custom-agents:pm-cycle Add CSV export for orders"
+      ]
+    },
+    {
+      "start": 7,
+      "illustrative": false,
+      "lines": [
+        "spec.md | Acceptance criteria",
+        "Keep the header order: order_id, note.",
+        "Preserve commas and quotes in order notes."
+      ]
+    },
+    {
+      "start": 15,
+      "illustrative": false,
+      "lines": [
+        "evaluation.md | Budget summary",
+        "| Metric       | Estimate | Confidence |",
+        "|--------------|---------:|------------|",
+        "| Human effort |    0.5 h | High       |",
+        "| Cost         |  20.10 € | Medium     |",
+        "| AI tokens    |    4,000 | Medium     |",
+        "Verdict: go"
+      ]
+    },
+    {
+      "start": 25,
+      "illustrative": false,
+      "lines": [
+        "improvement-plan.md → tasks.md",
+        "| Task                        | State at approval |",
+        "|-----------------------------|-------------------|",
+        "| T-01 — Export orders as CSV | Planned           |",
+        "| T-02 — Review the export    | Planned           |"
+      ]
+    },
+    {
+      "start": 34,
+      "illustrative": false,
+      "lines": [
+        "tasks.md | Two-lens review",
+        "Gap: Add a round-trip check for commas and quotes.",
+        "Verdict: gaps"
+      ]
+    },
+    {
+      "start": 43,
+      "illustrative": false,
+      "lines": [
+        "Resolved: The CSV reader now checks the original note after export.",
+        "$ python check_csv.py",
+        "order_id,note",
+        "A-001,\"red, \"\"large\"\"\"",
+        "PASS: header order and CSV quoting",
+        "ledger-lint exit status: 0"
+      ]
+    },
+    {
+      "start": 54,
+      "illustrative": false,
+      "lines": [
+        "/custom-agents:roadmap-status",
+        "Orders CSV export | 2/2 tasks complete"
+      ]
+    }
+  ]
+}

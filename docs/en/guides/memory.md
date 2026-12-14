@@ -14,8 +14,8 @@ Core retains local memory, its proposal/approval process, the Curator and local
 querying. **You do not need any external service or Graphify to work.** External services
 are selected per project, like Jira, Confluence or Redmine. The optional
 `memory-integrations` module distributes the `knowledge-services` framework (adapter
-loader, closed routing and recovery queue) **with no bundled adapters**: the project adds
-its own. Installation alone activates nothing.
+loader, closed routing and recovery queue). It includes Kairos and loads project
+adapters by type. Each project authorizes its operations and destinations.
 
 | Component | Useful purpose | What it does not prove |
 |---|---|---|
@@ -139,9 +139,9 @@ Curator, query router or recovery queue for each provider brand.
 ### When it fits
 
 Choose this when your team already operates a memory service (for example, an MCP
-server) and needs approved knowledge published there or queried from there. The plugin
-ships the framework and **no adapters**: the two it bundled up to 3.x were removed in
-4.0.0 (see the CHANGELOG) and local memory is unchanged. It installs and starts nothing.
+server) and needs approved knowledge published there or queried from there. The module
+includes an adapter for [Kairos](../../../skills/knowledge-services/references/kairos.md).
+The team runs and manages its service.
 
 ```text
 We want to publish the portal's approved decisions to our memory service.
@@ -151,7 +151,7 @@ external querying off until publication and sources are verified.
 
 ```mermaid
 flowchart TD
-    A["Write the adapter"] --> B["Declare the backend, disabled"]
+    A["Choose or write the adapter"] --> B["Declare the backend, disabled"]
     B --> C["Allow categories"]
     C --> D["Preview with --dry-run"]
     D --> E["Publish and verify with --check"]
@@ -160,7 +160,9 @@ flowchart TD
 
 1. **The administrator prepares the service.** Account, endpoint and credentials are theirs;
    the plugin neither stores nor discovers them.
-2. **The technical team writes the adapter** (guide: [How to add a backend](../../../skills/knowledge-services/references/add-backend.md)). One file with the six functions of the
+2. **The team selects the bundled adapter or writes its own** using the
+   [adapter guide](../../../skills/knowledge-services/references/add-backend.md).
+   One file implements the six functions of the
    [contract](../../../skills/knowledge-services/backends/README.md) (`health`, `plan`,
    `apply`, `verify`, `rebuild`, `revoke`), loaded by `type` from `backends/<type>.py` or from
    your own folder through `--backends-dir`. A reference test adapter lives in
@@ -168,8 +170,9 @@ flowchart TD
 3. **Declare the backend, disabled.** In the taxonomy, `backends.<id>` with `type`,
    `enabled: false` and its `config`. A `type` without an adapter exits with a clear
    message, not a traceback.
-4. **Allow categories.** For example, `DECISION` with `routing: {"<id>": true}`. Every other
-   category stays off. Validate the file before operating.
+4. **Allow categories and enable the backend.** For example, set
+   `routing: {"<id>": true}` for `DECISION`, and `enabled: true` in the backend
+   declaration. Validate the file before previewing.
 5. **Preview and publish.** `--dry-run` shows which approved entries would change. After
    authorization, the run publishes and the recovery queue keeps whatever fails. `--check`
    compares health and correspondence; “incomplete” is not a green result.

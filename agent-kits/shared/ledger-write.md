@@ -126,3 +126,22 @@ Si Python, el escritor o el ledger no están disponibles, avisa y sigue con el
 traspaso autorizado. Conserva la evidencia y reintenta la transición cuando se
 restaure el writer. La validación del perfil lite y las puertas de TDD, revisión
 y QA permanecen activas.
+
+## Registro local de hitos
+
+Cada transición efectiva de una tarea en un ledger del roadmap, incluidas las
+de `usage-meter.py start/close`, añade una línea UTF-8 a
+`.ledger-write/hitos.jsonl` después de publicar `tasks.md`, bajo el mismo
+cerrojo. Cada línea contiene `tarea`, `estado`, `ocurrencia` (desde 1 por
+par tarea–estado), `fecha` (ISO 8601 en UTC) y `runtime`. Se añade con
+`O_APPEND` y una llamada a `write` por línea. Las simulaciones, las
+ediciones manuales y las operaciones sin cambio de estado no generan hitos.
+
+`.ledger-write/hitos-index.json` guarda un recuento por par y la firma del
+JSONL para que el coste habitual dependa de los pares registrados, aunque una
+misma tarea se reabra muchas veces. Si el índice falta, es ilegible o su firma
+difiere, el writer vuelve a contar las líneas del JSONL. Puede retirar un
+fragmento final sin salto de línea tras una escritura interrumpida y conserva
+todas las líneas completas. Ambos archivos quedan bajo el `.gitignore` del
+cerrojo. Si falla el registro, la transición se mantiene y el writer avisa con
+`ledger:` en el recibo JSON o por stderr.

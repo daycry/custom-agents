@@ -4,19 +4,28 @@
 #
 # Al empujar un tag v* : empaqueta el plugin como zip, genera el paquete PORTABLE
 # «solo skills» (scripts/export-skills.py --format all, validado con --check) como
-# segundo zip, crea la GitHub Release y adjunta ambos zips como assets. El badge de
-# descargas del README cuenta SOLO descargas de assets — sin esto marcaría 0 para siempre.
+# segundo zip, crea la GitHub Release y adjunta los assets, incluido el tarball npm.
+# El job de npm envía ese mismo tarball a staging para su aprobación con 2FA.
 name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag de una release publicada para recuperar su tarball npm
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,6 +76,13 @@ jobs:
           cp output/pdf/custom-agents-manual-operativo.pdf output/pdf/custom-agents-manual-operativo.manifest.json release-assets/
           cp /tmp/notes.md release-assets/notes.md
 
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Empaquetar el instalador npm desde el tag
+        run: npm pack /tmp/release-source --ignore-scripts --pack-destination ./release-assets
+
       - name: Transferir assets al publicador
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -75,7 +91,28 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  attest:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Descargar assets del build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Atestar la procedencia del tarball npm
+        uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
+        with:
+          subject-path: release-assets/daycry-custom-agents-*.tgz
+
   publish:
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -94,6 +131,70 @@ jobs:
           files: |
             release-assets/custom-agents-[0-9]*.zip
             release-assets/custom-agents-skills-portable-*.zip
+            release-assets/daycry-custom-agents-*.tgz
             release-assets/custom-agents-manual-operativo.pdf
             release-assets/custom-agents-manual-operativo.manifest.json
           fail_on_unmatched_files: true
+
+  stage-npm:
+    needs: [publish, attest]
+    if: >-
+      ${{ !cancelled() &&
+          ((github.event_name == 'push' && needs.publish.result == 'success' &&
+            needs.attest.result == 'success') ||
+           (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+            github.ref_name == github.event.repository.default_branch)) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency: npm-release-${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Descargar el tarball del build
+        if: github.event_name == 'push'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Descargar y verificar el tarball de la release publicada
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Indica un tag de versión válido (vX.Y.Z)."
+            exit 1
+          fi
+          draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+          if [[ "$draft" != false ]]; then
+            echo "::error::El tag debe corresponder a una GitHub Release publicada."
+            exit 1
+          fi
+          tarball="daycry-custom-agents-${RELEASE_TAG#v}.tgz"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$tarball" --dir release-assets
+          if ! gh attestation verify "release-assets/$tarball" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+            --source-ref "refs/tags/$RELEASE_TAG"; then
+            echo "::error::No se pudo verificar la atestación del tarball de $RELEASE_TAG."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          registry-url: https://registry.npmjs.org
+
+      - name: Preparar la publicación en npm con procedencia
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: bash scripts/release/npm-stage.sh

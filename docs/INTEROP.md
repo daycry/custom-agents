@@ -339,7 +339,7 @@ sustituye, y aquí está dicho.
 | **Guardia por agente** (`implementer`, `architect`) | Dispatcher global `PreToolUse` por ID propio; `hooks:` del agente de plugin se ignora | Dispatcher `PreToolUse` por ID propio | V2 `tool.execute.before` por ID propio; validación final de los tres runtimes en el roadmap |
 | `reviewer` de solo lectura | Sin Write/Edit; Bash sigue sujeto a permisos y responsabilidad del rol | El TOML no impone sandbox independiente; hereda permisos del padre | Regla `edit` con efecto `deny` en `permissions`; no equivale a prohibir toda escritura desde shell |
 | Statusline del roadmap | ✅ opt-in | ❌ | ❌ |
-| **Backends de memoria enchufados** (marco `knowledge-services`, opt-in) | ✅ `/doctor` los comprueba en vivo por su adaptador | ✅ igual: el adaptador del proyecto habla con el endpoint que declare en `taxonomy.json`, no con el MCP del runtime | El plugin no incluye adaptadores; instalar no activa ningún backend |
+| **Backends de memoria enchufados** (marco `knowledge-services`, opt-in) | ✅ `/doctor` los comprueba en vivo por su adaptador | ✅ igual: el adaptador habla con el destino declarado en `taxonomy.json` mediante su propio transporte | El módulo incluye Kairos y admite adaptadores propios. El proyecto decide qué backends activa |
 | Permisos de OpenCode | — | — | El instalador conserva `permission`/`permissions` y no añade grants globales. |
 
 ### Identidad y actualización de agentes

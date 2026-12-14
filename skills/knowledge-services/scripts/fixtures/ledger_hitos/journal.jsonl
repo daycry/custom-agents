@@ -1,0 +1,2 @@
+{"tipo":"sesion","id_entrada":"cierre-primero","session_id":"sesion-reanudada","slug":"iniciativa-fixture","fecha":"2026-12-01T09:00:00Z","resumen":"Se midieron los reintentos.","continuidad":{"peticion":"Revisar el intervalo","aprendido":"La espera era constante"}}
+{"tipo":"sesion","id_entrada":"cierre-segundo","session_id":"sesion-reanudada","slug":"iniciativa-fixture","fecha":"2026-12-01T14:00:00Z","resumen":"El segundo cierre confirmó la corrección.","continuidad":{"peticion":"Comprobar el ajuste","aprendido":"La espera crece entre intentos"}}

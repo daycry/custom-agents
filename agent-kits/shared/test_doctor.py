@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 import shlex
+import socket
 import subprocess
 import sys
 import time
@@ -2227,6 +2228,99 @@ def _taxonomia_3x(proj, backends):
     (d / "taxonomy.json").write_text(json.dumps(cfg), encoding="utf-8")
 
 
+def test_sin_backend_doctor_y_knowledge_find_no_abren_red(tmp_path, monkeypatch, capsys):
+    proj = proyecto(tmp_path)
+    _taxonomia_3x(proj, {})
+    intentos = []
+
+    def bloquear_red(*args, **kwargs):
+        intentos.append(args)
+        raise AssertionError("Se intentó abrir una conexión o resolver un host")
+
+    monkeypatch.setattr(socket, "getaddrinfo", bloquear_red)
+    monkeypatch.setattr(socket.socket, "connect", bloquear_red)
+    monkeypatch.setattr(socket.socket, "connect_ex", bloquear_red)
+    monkeypatch.setattr(socket.socket, "sendto", bloquear_red)
+
+    spec_local = importlib.util.spec_from_file_location("knowledge_find_ca01", os.path.join(HERE, "knowledge-find.py"))
+    lector = importlib.util.module_from_spec(spec_local)
+    spec_local.loader.exec_module(lector)
+    assert lector.main(["--root", str(proj), "--intent", "temporal", "consulta", "--json"]) == 0
+    capsys.readouterr()
+    bloque = doctor.bloque_capacidades(ROOT, str(proj))
+
+    assert not intentos
+    assert all(fila["estado"] != doctor.ERROR for fila in bloque["lineas"])
+    assert any(fila["estado"] == doctor.INFO and fila["detalle"].casefold().startswith("desactivad")
+               for fila in bloque["lineas"]), bloque["lineas"]
+
+
+@pytest.mark.parametrize("estado,estado_cola,veredicto,remedio", [
+    ("sano", "sano", doctor.OK, ""),
+    ("degradado", "degradado", doctor.AVISO, "Reinicia el proceso de cola"),
+])
+def test_doctor_pinta_una_fila_por_capacidad_de_health(tmp_path, monkeypatch, estado, estado_cola, veredicto, remedio):
+    proj = proyecto(tmp_path)
+    _taxonomia_3x(proj, {"servicio": {"type": "proveedor-ficticio", "enabled": True, "config": {}}})
+    salud = {"estado": estado, "detalle": "Resumen del adaptador", "capacidades": [
+        {"nombre": "inventario", "estado": "sano", "detalle": "El catálogo responde", "remedio": None},
+        {"nombre": "cola", "estado": estado_cola, "detalle": "Proceso de cola comprobado", "remedio": remedio},
+    ]}
+    adaptador = _BackendsModFake(salud=salud)
+    verificaciones = []
+    monkeypatch.setattr(adaptador, "verify", lambda cfg: verificaciones.append(cfg) or {"ok": True})
+    monkeypatch.setattr(doctor, "_cargar_backends_loader", lambda root: (adaptador, None))
+
+    filas = doctor.bloque_capacidades(ROOT, str(proj))["lineas"]
+
+    assert len(filas) == 2, filas
+    assert [(fila["estado"], fila["detalle"], fila["arreglo"]) for fila in filas] == [
+        (doctor.OK, "El catálogo responde", ""),
+        (veredicto, "Proceso de cola comprobado", remedio),
+    ]
+    assert "inventario" in filas[0]["que"] and "cola" in filas[1]["que"]
+    assert len(verificaciones) == (1 if estado == "sano" else 0)
+
+
+def test_doctor_avisa_en_la_fila_de_una_capacidad_con_estado_desconocido(tmp_path, monkeypatch):
+    proj = proyecto(tmp_path)
+    _taxonomia_3x(proj, {"servicio": {"type": "proveedor-ficticio", "enabled": True, "config": {}}})
+    adaptador = _BackendsModFake(salud={"estado": "sano", "capacidades": [
+        {"nombre": "inventario", "estado": "sano"},
+        {"nombre": "cola", "estado": "pendiente"},
+    ]})
+    monkeypatch.setattr(doctor, "_cargar_backends_loader", lambda root: (adaptador, None))
+
+    filas = doctor.bloque_capacidades(ROOT, str(proj))["lineas"]
+
+    assert [(fila["que"].rsplit(" · ", 1)[-1], fila["estado"]) for fila in filas] == [
+        ("inventario", doctor.OK), ("cola", doctor.AVISO),
+    ]
+    assert "pendiente" in filas[1]["detalle"]
+
+
+def test_doctor_sanea_el_detalle_de_la_excepcion_de_health(tmp_path, monkeypatch):
+    proj = proyecto(tmp_path)
+    _taxonomia_3x(proj, {"servicio": {"type": "proveedor-ficticio", "enabled": True, "config": {}}})
+    adaptador = _BackendsModFake()
+    mensaje = "No hay respuesta\r\n\x1b[31m\u202e" + "x" * 250 + "fin del detalle"
+
+    def health(cfg):
+        raise RuntimeError(mensaje)
+
+    monkeypatch.setattr(adaptador, "health", health)
+    monkeypatch.setattr(doctor, "_cargar_backends_loader", lambda root: (adaptador, None))
+
+    filas = doctor.bloque_capacidades(ROOT, str(proj))["lineas"]
+
+    assert len(filas) == 1, filas
+    assert filas[0]["estado"] == doctor.AVISO
+    detalle = filas[0]["detalle"]
+    assert "RuntimeError" in detalle
+    assert doctor._sanear_detalle(mensaje) in detalle
+    assert not any(control in detalle for control in ("\r", "\n", "\x1b", "\u202e", "fin del detalle"))
+
+
 def _plugin_con_adaptador_de_prueba(tmp_path):
     """`--plugin-root` temporal: el cargador del marco + el adaptador de referencia copiado como
     `backends/mi_servicio.py` (`type: mi-servicio`), como lo haria un proyecto."""
@@ -2943,6 +3037,25 @@ def test_el_aviso_de_un_verify_ok_llega_al_usuario(tmp_path):
     assert "rebuild" in texto, texto
 
 
+def test_doctor_muestra_desfase_aunque_el_backend_declare_capacidades(tmp_path):
+    cap = _cap_backend(tmp_path, {})
+    backend = _BackendsModFake(
+        salud={"estado": "sano", "capacidades": [
+            {"nombre": "lectura", "estado": "sano", "detalle": "lectura operativa"},
+        ]},
+        verificacion={"ok": False, "estado": "desfase", "desfase": [
+            {"motivo": "falta la entrada de prueba", "remedio": "ejecuta knowledge-sync.py --rebuild"},
+        ]},
+    )
+
+    informe = doctor._linea_capacidad(str(tmp_path), cap, backend, FIXTURES_BACKENDS)
+    filas = informe if isinstance(informe, list) else [informe]
+
+    assert any(fila["estado"] == doctor.OK and fila["detalle"] == "lectura operativa" for fila in filas)
+    assert any(fila["estado"] == doctor.AVISO and "falta la entrada de prueba" in fila["detalle"]
+               and "--rebuild" in fila["arreglo"] for fila in filas), filas
+
+
 def test_el_detalle_de_un_error_de_config_sale_saneado(tmp_path):
     """Gap #137 (CWE-117): la rama `estado == "error"` de `_linea_capacidad` interpolaba CRUDO el
     `detalle` de validacion de `taxonomy.json` (texto del proyecto) en el markdown de /doctor."""
@@ -2972,9 +3085,11 @@ def test_el_detalle_no_repite_el_conteo_de_sin_confirmar(tmp_path):
     assert linea["detalle"].count("sin confirmar") == 1, linea["detalle"]
 
 
-def test_incompleto_dentro_de_la_ventana_de_doctor_sigue_siendo_aviso(tmp_path):
+def test_incompleto_dentro_de_la_ventana_de_doctor_sigue_siendo_aviso(tmp_path, monkeypatch):
     """Gap #148 no puede tapar #133: si el manifiesto CABIA en la ventana de /doctor y aun asi la
     verificacion sale incompleta, el limite es del backend (su tope de lectura) y eso SI es ⚠️."""
+    # La clasificación usa el resultado de la sonda. El plazo del hilo se prueba por separado.
+    monkeypatch.setattr(doctor, "_linea_capacidad_backend", doctor._linea_capacidad_backend_sonda)
     cap = _cap_backend(tmp_path, {"estado_salud": "sano", "no_verificado": 3, "total": 10,
                                   "aviso_verify": "3 entrada(s) sin confirmar: tope de lectura"})
     linea = doctor._linea_capacidad(str(tmp_path), cap, backends_real, FIXTURES_BACKENDS)

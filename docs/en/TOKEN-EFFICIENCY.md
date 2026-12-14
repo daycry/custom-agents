@@ -133,6 +133,8 @@ add-a-backend guide) and `doctor-reference.md` 11,719 (−410: without the retir
 Removing the leftovers (T-41 fix1) takes `doctor-reference.md` to 11,725 (+6: it describes the generic missing-adapter message).
 Retiring the `knowledge-find.py` FTS5 index (T-28) takes `doctor-reference.md` to 11,712 (−13: the memory block no longer checks it).
 Retiring live case capture (T-32) takes `doctor-reference.md` to 10,752 (−960: no case-store count; a retired capability only warns).
+With rows for adapter-reported capabilities (T-11), `doctor-reference.md` measures 10,734 characters.
+The unknown-state warning (T-11 fix1) brings the reference to 10,792 characters.
 
 ## Reads that become on demand (plugin-audit-2, phase 3)
 
@@ -171,6 +173,8 @@ TDD and coverage arrive in the brief and that without `subagentes` it dispatches
 With auditoria-astra T-14's structured review record and its fix1 (the record keeps the `review-lens-select` selection), `skills/adversarial-review/SKILL.md` was at 17,259 characters. With auditoria-astra T-02 (`verdict limpio` requires that record and names the `review_record_missing` and `review_indeterminate` rejections), it is at 17,431; the quick-path saving does not change.
 
 With auditoria-astra T-10, every recipe consults the injected `SHAREDKIT` line before the `find` through the single preamble in `agent-kits/shared/kit-resolution.md` (3,371 characters, read only to write or review a recipe). The check adds 65 characters per recipe to the 33 pieces that lacked it and removes 41 from the 10 agents and `capability-check.md`, which move to the same short form. Six recipes repeated within one skill or reference are merged and the kit README cites the fragment instead of copying it: the 33 pieces shrink by 51 characters in total (+244 in entry files, −295 in references). `commands/doctor.md` stands at 5,310, `skills/adversarial-review/SKILL.md` at 17,103, `agents/implementer.md` at 15,615 and the `capability-check.md` core at 1,938; the quick-path saving moves to 7,710.
+
+The episodic sync note brings `commands/dev-cycle.md` to 22,963 characters. The estimated quick-path saving is now 7,697 tokens.
 
 ## Tool results and handoffs
 

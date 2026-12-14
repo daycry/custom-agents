@@ -3,10 +3,10 @@ design: "kairos-memory"
 titulo: "Kairos como memoria opcional de los agentes"
 estado: aprobado              # borrador | aprobado | obsoleto
 creado: "2026-11-26"
-actualizado: "2026-11-26"
+actualizado: "2026-12-09"
 spec: spec.md                 # enlace hacia atrás (misma carpeta)
 evaluacion: "evaluation.md"
-plan: pendiente               # improvement-plan.md cuando el planner lo cree
+plan: improvement-plan.md     # creado por planner el 2026-12-09
 adr: "docs/knowledge/candidates/pending/2026-11-26-kairos-memory-motor-de-entrega.md"  # propuesta; sha256 1c811f6db71b5f5a053e867426d7dd75510f4638d7a7a6e0955e83af5828ac9f (handoff a knowledge-curator)
 opcion_elegida: "O2"          # variante del usuario: O2 + motor de entrega reutilizable (2026-11-26)
 generacion:                   # suma de tres ventanas (win-391a0d47…, win-70328992…, win-47652e66…)
@@ -26,7 +26,7 @@ generacion:                   # suma de tres ventanas (win-391a0d47…, win-7032
 
 # Diseño — Kairos como memoria opcional de los agentes
 
-> **Spec:** [`spec.md`](spec.md) (`aprobada`, 29 criterios) · **Evaluación:** [`evaluation.md`](evaluation.md) (`completado`, go del usuario 2026-11-26) · **Plan:** pendiente · **ADR:** [propuesta en curación](../../knowledge/candidates/pending/2026-11-26-kairos-memory-motor-de-entrega.md)
+> **Spec:** [`spec.md`](spec.md) (`aprobada`, 29 criterios) · **Evaluación:** [`evaluation.md`](evaluation.md) (`completado`, go del usuario 2026-11-26) · **Plan:** [`improvement-plan.md`](improvement-plan.md) · **ADR:** [propuesta en curación](../../knowledge/candidates/pending/2026-11-26-kairos-memory-motor-de-entrega.md)
 
 | | |
 |---|---|
@@ -259,7 +259,7 @@ cuando cambia cualquier campo del documento, y `--check` lo declara así.
 
 | Estado remoto | Resultado |
 |---|---|
-| `{found: false}` | `ausente`; dentro de los 60 s posteriores a un `incierto`, cuenta como `incierto` |
+| `{found: false}` | `ausente`; dentro de los 60 s posteriores a un `incierto`, cuenta como `incierto`. La existencia se decide por la presencia de `receipt` (la respuesta trae `{receipt, jobs, complete}`, nunca `found: true`; validación kairos 2026-12-09, A8) |
 | Recibo `accepted` con algún job `failed` | `terminal` con `error_code` (mira `jobs[].state` antes que `complete`, que se queda en `false` para siempre) |
 | Recibo `accepted` con jobs `pending`/`running`/`unknown` | `pendiente` (`unknown` es reclamable) |
 | Recibo `accepted` con todos los jobs `succeeded` o sin jobs | `completo` |
@@ -283,14 +283,21 @@ cuando cambia cualquier campo del documento, y `--check` lo declara así.
   nginx) antes de conciliar; en ese plazo un `ausente` cuenta como `incierto`. Como mucho dos reenvíos
   del mismo registro por drenaje. El reenvío idéntico es seguro, salvo si cambió el actor (en documentos
   el hash incluye `validated_by`) o avanzó la versión remota: entonces lo decide la tabla, sin reenviar.
+  *Precisión (validación kairos 2026-12-09, A13):* los 60 s son una espera de cortesía, no una garantía
+  del servidor (`KAIROS_API_TIMEOUT` es configurable hasta 600 s y el handler de `/v1` no se cancela).
+  Lo que hace correcta esta regla es que reenviar el mismo cuerpo es idempotente, en documentos
+  (`store_documents.py:103-106`) y en eventos (`store_ingest.py:153-159`).
 - **M5 — Contexto de acceso** por (huella de la clave, `project_id`), nunca global. Se invalida ante
   cualquier 401, `Operation not permitted` o `Resource not found` de autorización, porque los permisos
   pueden cambiar en caliente. Para dar por hecha una revocación con `Resource not found`, hay que
   confirmar después el acceso (`capture_policy` con la misma clave) o la ausencia en
   `document_manifest`. Si no, el registro no sale de la cola.
-- **M6 — Parada del drenaje.** Un `retry_after` o un `transitorio` al consultar el estado detienen
-  **todo** el drenaje, no solo ese registro: la tasa y la cuota son por clave y cada registro puede gastar
-  40 s.
+- **M6 — Parada del drenaje.** Un 429 o `retry_after`, al enviar **o** al consultar el estado, y un
+  `transitorio` al consultar, detienen **todo** el drenaje de esa credencial, no solo ese registro: la
+  tasa y la cuota son por clave y cada registro puede gastar 40 s. `quota_exceeded` bloquea solo las
+  escrituras de la credencial hasta su plazo; las lecturas siguen. Conciliar primero cuesta unas 3
+  llamadas por registro, así que el tope del drenaje cuenta llamadas, no solo registros (validación
+  kairos 2026-12-09, A4). La espera se acota a [1 s, 24 h] y no consume intentos.
 - **M7 — Configuración retenida.** `Capture is disabled for this project` en `remember` y cualquier
   `Resource not found` de `publish_document` o `remember` son `configuracion`: el registro se retiene,
   nunca va a dead-letter y nunca cuenta como ausencia.
@@ -399,3 +406,4 @@ Resueltas por el usuario el 2026-11-26: las entradas de `approved/` sin recibo v
 | 2026-11-26 | Diseño creado (`borrador`); tres opciones presentadas al usuario, recomendada O2 |
 | 2026-11-26 | Pasada 2: el usuario elige la variante «O2 + motor de entrega reutilizable»; `aprobado`; ADR propuesto en curación; preguntas 1 y 2 resueltas, la 3 queda para `planner` |
 | 2026-11-26 | Validación de la sesión kairos (2026-11-26) sobre `design.md@d10d2d5`: aprobable con cambios (4 bloqueantes + 6 no bloqueantes), todos incorporados como «Contrato de conciliación» (clave, tablas de `document_status`/`event_status`, M1-M8) y «Ajustes de spec que hará el planner»; sigue `aprobado`, misma opción |
+| 2026-12-09 | Validación kairos del plan (`2ab0ac8`, contra Kairos `08fa8b6`): M4 se justifica por el reenvío idempotente, no por los 60 s (A13); M6 pasa a ser por credencial, incluye los 429 al enviar, separa la cuota de escritura y cuenta llamadas (A4); en `event_status`, la existencia se decide por `receipt` (A8). Sigue `aprobado`, misma opción; el resto de ajustes va al plan |

@@ -16,16 +16,21 @@
 
 ## Plugged-in memory backends, if the project declares them
 
-The plugin bundles no adapters (`knowledge-services` framework, see `skills/knowledge-services/backends/README.md`) and
-registers no capability per backend: `/doctor` carries no code of its own for them (CA-14 of knowledge-services; no
-backend name appears in `agent-kits/shared/doctor.py`). If the project declares a backend in `taxonomy.json` with
-`enabled: true` and its adapter loads (`backends/<type>.py` **of the plugin**: /doctor does not load code from project folders; an adapter in `--backends-dir` is checked with `knowledge-sync.py --backends-dir … --check`), the «Optional capabilities» block shows
-the **live** network check that adapter does (`health()` + `verify()`), under the same time cap as any other capability
-and always against the declared **local** endpoint. There is one
-row per backend declared with `enabled: true` (the `knowledge-gate` capability lists them through the generic
-`health.backends` contract; no per-backend code). A `type` **without an adapter** shows as a ⚠️ «unavailable» row with the
+The `knowledge-services` framework loads adapters by `type` (CA-14 of knowledge-services).
+The `knowledge-gate` capability lists backends with `enabled: true` in `taxonomy.json` through the
+`health.backends` contract. With no active backends, external memory shows as disabled.
+`/doctor` loads `backends/<type>.py` **from the plugin** and displays the read-only probe within
+the block's time cap. Use `knowledge-sync.py --backends-dir … --check` to check an adapter in a
+custom directory. A `type` **without an adapter** shows as a ⚠️ «unavailable» row with the
 generic missing-adapter message (the same for any `type`: there is no list of retired backends) and
 points to the guide `skills/knowledge-services/references/add-backend.md`. `/doctor` registers no MCP server and touches no global configuration: it only reads.
+
+`health()` can return the optional `capacidades` list. Each object with `nombre`, `estado`,
+`detalle`, and `remedio` produces a row for that backend. States `sano`, `off`, `degradado`, and
+`error` appear as ✅, ℹ️, ⚠️, and ⚠️, respectively. The rows use the result of `health()` and the
+remedy supplied by the adapter. A named capability with an unknown state shows ⚠️.
+If the list is absent or yields no rows, the block shows
+the aggregate diagnosis and, for a healthy backend, the result of `verify()`.
 
 `/doctor` trims the adapter read window to **200 entries** (it is a diagnosis, not an exhaustive verification). Two different rows come out of that:
 

@@ -202,6 +202,8 @@ el resumen del PR a `changelog-sync`, la puerta `retro-gate.py` y el cierre decl
 `retro-gate.py` exit 0 no hay cierre ni spec `implementada`. Su tabla de transiciones se consulta
 antes, en cada puerta de artefacto.
 
+El ritual termina con el envío episódico opcional.
+
 ## Transiciones de estado
 
 Los artefactos nacen en `borrador` y cada puerta actualiza su estado en el mismo paso. **El plugin
