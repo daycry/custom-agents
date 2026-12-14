@@ -100,10 +100,10 @@ def test_an_earlier_writer_and_the_indexed_writer_lose_no_rows_over_each_other(t
     path = tmp_path / STATE_DIR / "task-transitions.json"
     # An earlier writer knows only the transitions file: it appends a v1 row and never touches the index.
     old = json.loads(path.read_text(encoding="utf-8"))
-    older = dict(old[0], plan=plan_hash("2026-12-02-beta"), task="T-02", observed_at=old[0]["observed_at"] + 1)
-    path.write_text(json.dumps(old + [older], sort_keys=True, separators=(",", ":")), encoding="utf-8")
+    older = dict(old[0], plan=plan_hash("2026-12-02-beta"), task="T-02", observed_at=old[0]["observed_at"] - 1)
+    path.write_text(json.dumps([older] + old, sort_keys=True, separators=(",", ":")), encoding="utf-8")
     assert record(module, tmp_path, "2026-12-03-gamma", task="T-03")
-    assert [row["task"] for row in rows(tmp_path)] == ["T-01", "T-02", "T-03"]
+    assert [row["task"] for row in rows(tmp_path)] == ["T-02", "T-01", "T-03"]
     index = json.loads((tmp_path / STATE_DIR / "task-plans.json").read_text(encoding="utf-8"))
     assert index[plan_hash("2026-12-03-gamma")] == "2026-12-03-gamma"
     assert index[plan_hash("2026-12-01-alpha")] == "2026-12-01-alpha"
@@ -148,3 +148,27 @@ def test_the_ledger_writer_creates_the_index_through_the_public_command(tmp_path
     assert result.returncode == 0, result.stderr
     index = json.loads((tmp_path / STATE_DIR / "task-plans.json").read_text(encoding="utf-8"))
     assert index == {plan_hash(slug): slug}
+
+
+# --- estado de lectura de las transiciones (CA-11) -----------------------------------------------------------
+
+def test_reading_distinguishes_no_events_from_an_unreadable_file(tmp_path):
+    module = store()
+    absent = module.task_transitions_state(tmp_path)
+    assert (absent["status"], absent["transitions"]) == ("ok", [])
+    (tmp_path / STATE_DIR).mkdir()
+    path = tmp_path / STATE_DIR / "task-transitions.json"
+    path.write_text("[]", encoding="utf-8")
+    empty = module.task_transitions_state(tmp_path)
+    assert (empty["status"], empty["transitions"]) == ("ok", [])
+    path.write_text("{broken", encoding="utf-8")
+    broken = module.task_transitions_state(tmp_path)
+    assert (broken["status"], broken["transitions"]) == ("unreadable", [])
+
+
+def test_reading_returns_the_side_index_next_to_the_rows(tmp_path):
+    module = store()
+    assert record(module, tmp_path, "2026-12-01-alpha")
+    state = module.task_transitions_state(tmp_path)
+    assert state["status"] == "ok" and len(state["transitions"]) == 1
+    assert state["plans"] == {plan_hash("2026-12-01-alpha"): "2026-12-01-alpha"}

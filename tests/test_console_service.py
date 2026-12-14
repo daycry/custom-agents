@@ -234,3 +234,103 @@ def test_parallel_real_catalogs_keep_project_roots_and_metadata_separate(tmp_pat
             assert [p['name'] for p in value['extensions']['pieces']]==['private-'+name]
             assert str(workspaces[name].root) not in raw and 'BODY MUST NOT BE EXPORTED' not in raw
     finally:service.close()
+
+
+LEDGER_FIXTURE = """# Fixture
+
+> Ledger canónico.
+
+## Resumen de progreso
+
+| Fase | Completadas | Total | Progreso |
+|---|---|---|---|
+| Fase 1 — Fixture | 0 | 1 | 0.0% |
+| **TOTAL** | **0** | **1** | **0.0%** |
+
+## Fase 1 — Fixture
+
+**Estado**: borrador · **Est.**: 1h
+
+### T-03 — {title}
+
+- **Estado**: borrador
+
+**Criterios de aceptación**
+- [x] Verified.
+"""
+
+
+def transitions_service(tmp_path, folders, rows=None, raw=None, index=None):
+    import hashlib
+    registry=load('console_workspaces.py');module=load('console_service.py')
+    for folder,title in folders.items():
+        path=tmp_path/'docs'/'roadmap'/folder/'tasks.md';path.parent.mkdir(parents=True)
+        path.write_text(LEDGER_FIXTURE.replace('{title}',title),encoding='utf-8')
+    state=tmp_path/'.ledger-write';state.mkdir()
+    now=time.time()
+    built=[{'schema_version':1,'event':'task.transition','plan':hashlib.sha256(slug.encode()).hexdigest()[:16] if len(slug)!=16 else slug,
+            'task':'T-03','from':'borrador','to':'en-progreso','runtime':'claude','role':'implementer',
+            'source':'usage-meter','observed_at':now-position} for position,slug in enumerate(rows or [])]
+    (state/'task-transitions.json').write_text(raw if raw is not None else json.dumps(built),encoding='utf-8')
+    if index is not None:(state/'task-plans.json').write_text(json.dumps(index),encoding='utf-8')
+    service=module.Service({'one':registry.Workspace('one','One',tmp_path,())},sessions=SimpleNamespace(close=lambda:None))
+    return service,module
+
+
+def test_a_transition_resolves_to_the_initiative_and_task_title_of_its_own_plan(tmp_path):
+    service,_=transitions_service(tmp_path,{'2026-12-01-alpha':'Primera tarea','2026-12-02-beta':'Otra tarea'},
+                                  rows=['2026-12-01-alpha','2026-12-02-beta'])
+    try:
+        value=service.activity('one')
+        rows={row['iniciativa']:row for row in value['task_transitions']}
+        assert rows['2026-12-01-alpha']['titulo']=='Primera tarea'
+        assert rows['2026-12-02-beta']['titulo']=='Otra tarea'
+        assert all(row['plan_estado']=='resuelto' and len(row['plan_id'])==16 for row in rows.values())
+        assert value['task_transitions_status']=='ok'
+    finally:service.close()
+
+
+def test_an_index_entry_for_an_existing_folder_resolves_its_plan(tmp_path):
+    import hashlib
+    slug='2026-12-01-alpha'
+    service,_=transitions_service(tmp_path,{slug:'Primera tarea'},rows=[slug],
+                                  index={hashlib.sha256(slug.encode()).hexdigest()[:16]:slug})
+    try:
+        row=service.activity('one')['task_transitions'][0]
+        assert (row['iniciativa'],row['plan_estado'])==(slug,'resuelto')
+    finally:service.close()
+
+
+def test_a_hash_that_matches_no_folder_is_an_unidentified_plan_without_guessing(tmp_path):
+    service,_=transitions_service(tmp_path,{'2026-12-01-alpha':'Primera tarea'},rows=['f'*16])
+    try:
+        row=service.activity('one')['task_transitions'][0]
+        assert row['plan_estado']=='sin_identificar'
+        assert row['iniciativa'] is None and row['plan_id'] is None and row['titulo'] is None
+    finally:service.close()
+
+
+def test_an_index_naming_a_folder_that_is_not_in_this_workspace_is_unidentified(tmp_path):
+    import hashlib
+    slug='2026-12-09-elsewhere'
+    service,_=transitions_service(tmp_path,{'2026-12-01-alpha':'Primera tarea'},rows=[slug],
+                                  index={hashlib.sha256(slug.encode()).hexdigest()[:16]:slug})
+    try:
+        row=service.activity('one')['task_transitions'][0]
+        assert (row['plan_estado'],row['iniciativa'])==('sin_identificar',None)
+    finally:service.close()
+
+
+def test_an_unreadable_transitions_file_is_reported_and_an_absent_one_is_not(tmp_path):
+    service,_=transitions_service(tmp_path,{},raw='{broken')
+    try:
+        value=service.activity('one')
+        assert value['task_transitions']==[] and value['task_transitions_status']=='unreadable'
+    finally:service.close()
+    other=tmp_path/'second';other.mkdir()
+    registry=load('console_workspaces.py');module=load('console_service.py')
+    service=module.Service({'two':registry.Workspace('two','Two',other,())},sessions=SimpleNamespace(close=lambda:None))
+    try:
+        value=service.activity('two')
+        assert value['task_transitions']==[] and value['task_transitions_status']=='ok'
+    finally:service.close()
