@@ -805,7 +805,7 @@ RED: `tests/console-live.test.mjs (recuento compartido, títulos, vacío por fil
 - **Previsión IA**: 1,12M in / 98k out tok · 10 €
 - **Dependencias**: T-18
 - **Tipo**: frontend
-- **Archivos**: `skills/plugin-panel/assets/control-center.html`, `skills/plugin-panel/assets/console-sessions.js`, `skills/plugin-panel/assets/control-center.css`, `tests/test_console_snapshots.py`
+- **Archivos**: `skills/plugin-panel/assets/control-center.html`, `skills/plugin-panel/assets/console-sessions.js`, `skills/plugin-panel/assets/control-center.css`, `tests/test_console_snapshots.py`, `tests/fake-nodelist.mjs`, `tests/console-inventory.test.mjs` (arnés NodeList del fix2)
 - **Cubre (tests)**: E2E-05
 - **Changelog**: En Sesiones, las conversaciones que puedes continuar van primero y los identificadores de las sesiones externas quedan plegados bajo «Datos técnicos».
 - **Verificación**:
@@ -837,6 +837,12 @@ RED: `tests/console-live.test.mjs (orden propio primero, ID plegados)` falló co
 - Important 3: la tarjeta dice «Subagente de <título del padre>» o «Subagente de otra conversación»; el ID nativo del padre va dentro de «Datos técnicos». Minor 7: «Tus conversaciones siguen arriba.»
 - `python -m pytest -q tests/test_console_snapshots.py` → exit 0 (3 passed, dentro de `183 passed` con errores, nombres y contraste).
 - `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 63 · pass 63 · fail 0`.
+
+**Evidencia fix2** · 2026-12-14. RED: `tests/console-live.test.mjs` con 15 pruebas en rojo tras endurecer el DOM falso (`TypeError: root.querySelectorAll(...).filter is not a function` en `activityOpen`, hora «Leído» congelada, `<summary>` sin `id` y foco perdido); commit RED anterior al GREEN.
+
+- Critical: `activityOpen` usaba `.filter` sobre una `NodeList`; ahora `[...root.querySelectorAll('details')]`. Arnés: `tests/fake-nodelist.mjs` (`FakeNodeList`: iterable, `length`, `item`, `forEach`, sin `filter`/`map`) lo devuelven los dos DOM falsos (`console-live` y `console-inventory`), con una prueba que fija ese contrato. Barrido de `querySelectorAll(...).<método de array>` y `children.<método de array>` en todos los assets: solo había ese uso roto.
+- Important: con la misma firma, «Leído: …» se reescribe con el proveedor del sondeo actual (por runtime). Important: el `id` estable va en el `<summary>` (`native-technical-<id>`; el `<details>` pasa a `native-details-<id>`) y el foco se restaura a ese `summary`.
+- `python -m pytest -q tests/test_console_snapshots.py` → exit 0, 3 passed. `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 72 · pass 72 · fail 0`.
 
 ### T-20 — U6: `aria-current`, nombre accesible y foco por ID al refrescar
 
