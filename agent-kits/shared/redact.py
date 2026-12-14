@@ -792,28 +792,28 @@ def _tramos_argv_curl(text):
 def _tramos_curl(text):
     if '-' not in text:
         return
-    curl = False
+    tras_programa = False
     position = 0
     while marker := _CURL_MARKER.search(text, position):
         position = marker.end()
         if marker['command']:
             if _limite_token(text, marker.start(), extra='.'):
-                curl = True
+                tras_programa = True
             continue
         option = marker['option']
         if not option:
             if marker['data']:
-                if curl:
+                if tras_programa:
                     quoted = _CURL_QUOTED_ARG[marker['data']].match(text, position)
                     if quoted:
                         position = quoted.end()
             elif not marker['continued']:
-                curl = False
+                tras_programa = False
             continue
-        if not curl and not option.startswith('--'):
+        if not tras_programa and not option.startswith('--'):
             continue
         user = _CURL_USER.match(text, position)
-        split_user = _CURL_SPLIT_USER.match(text, position) if curl and not user else None
+        split_user = _CURL_SPLIT_USER.match(text, position) if tras_programa and not user else None
         user = user or split_user
         if not user:
             continue
@@ -827,7 +827,7 @@ def _tramos_curl(text):
             continue
         value = _CURL_VALUE[quote].match(text, begin)
         position = value.end()
-        if not curl:
+        if not tras_programa:
             username = user[0][len(user['quote']):]
             if username == ':' or '\\' in username or _NUMERIC_USER.fullmatch(username + value[0]):
                 continue
