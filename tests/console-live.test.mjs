@@ -109,7 +109,8 @@ function activityFixture(t){
   focus(options){doc.activeElement=this;this.focusOptions=options}
   scrollIntoView(){}
   showModal(){this.open=true}
-  close(){this.open=false}
+  close(){this.open=false;for(const listener of this.listeners.get('close')||[])listener({currentTarget:this})}
+  closest(){return null}
  }
  const root=new Element('main')
  root.id='activity-content'
@@ -566,7 +567,7 @@ async function footerFixture(t,{responses:extra={},statuses={}}={}){
  const links=new Map(['overview','plans','activity','integrations','catalog','sessions'].map(view=>{
   const link=doc.createElement('button');link.dataset.view=view;doc.body.append(link);return [view,link]
  }))
- doc.querySelectorAll=selector=>new FakeNodeList(selector==='[data-view]'?[...links.values()]:[])
+ doc.querySelectorAll=selector=>new FakeNodeList(selector==='[data-view]'?[...links.values()]:selector==='dialog.dialog'?[...html.matchAll(/<dialog id="([^"]+)" class="dialog/g)].map(([,id])=>doc.getElementById(id)):[])
  const brand=doc.createElement('a')
  doc.querySelector=selector=>selector==='.brand'?brand:null
  const globals={matchMedia:()=>({matches:false}),addEventListener(){},
@@ -983,6 +984,60 @@ test('the fake DOM returns a NodeList without array methods, as a browser does',
  assert.equal(list.filter,undefined)
  assert.equal(list.map,undefined)
  assert.deepEqual([...list],[])
+})
+
+const startGoals=[['Continuar una conversación','sessions'],['Comprobar una operación','activity'],['Buscar una decisión','memory'],
+ ['Ver servicios configurados','integrations'],['Encontrar un procedimiento','catalog']]
+const memoryReply={status:'ok',complete:true,entradas:[],issues:[],bandeja:{},journal:{},observed_at:'2026-12-11T12:53:00Z',freshness:{state:'current',age_seconds:1}}
+
+async function helpFixture(t){
+ const fixture=await footerFixture(t,{responses:{memory:memoryReply,'native-sessions':{status:'ok',complete:true,sessions:[],providers:[]}}})
+ const helpButton=fixture.doc.getElementById('help-button')
+ helpButton.focus()
+ await helpButton.click()
+ const dialog=fixture.doc.getElementById('help-dialog')
+ const goals=()=>activityNodes(fixture.doc.getElementById('help-goals')).filter(node=>node.tagName==='LI')
+ return {...fixture,helpButton,dialog,goals}
+}
+
+test('Cómo empezar offers the five goals in order, each with an example and Ir a la sección',async t=>{
+ const {dialog,goals}=await helpFixture(t)
+ assert.equal(dialog.open,true)
+ const items=goals()
+ assert.equal(items.length,5)
+ for(const [index,[title]] of startGoals.entries()){
+  const text=activityText(items[index])
+  assert.ok(text.startsWith(title),text)
+  assert.ok(text.replace(title,'').replace('Ir a la sección','').trim().length>10,'the goal has an example')
+  assert.ok(activityNodes(items[index]).some(node=>node.tagName==='BUTTON'&&activityText(node)==='Ir a la sección'))
+ }
+})
+
+test('Ir a la sección navigates, closes the dialog and writes only the workspace and the view to the address',async t=>{
+ const {dialog,goals,written,doc}=await helpFixture(t)
+ written.length=0
+ const go=activityNodes(goals()[2]).find(node=>node.tagName==='BUTTON')
+ await go.click()
+ assert.equal(dialog.open,false)
+ const address=written.at(-1)[2]
+ const fragment=new URLSearchParams(address.slice(address.indexOf('#')+1))
+ assert.equal(fragment.get('view'),'memory')
+ assert.deepEqual([...fragment.keys()].sort(),['view','workspace'])
+ assert.equal(doc.getElementById('view-memory').hidden,false)
+})
+
+test('Escape closes Cómo empezar without navigating and returns the focus to the help button',async t=>{
+ const {dialog,written,doc,helpButton}=await helpFixture(t)
+ written.length=0
+ dialog.close()
+ assert.equal(dialog.open,false)
+ assert.deepEqual(written,[])
+ assert.equal(doc.activeElement,helpButton)
+})
+
+test('the help dialog is titled Cómo empezar',()=>{
+ const html=readFileSync(new URL('../skills/plugin-panel/assets/control-center.html',import.meta.url),'utf8')
+ assert.match(html,/<dialog id="help-dialog"[^>]*>.*<h2[^>]*>Cómo empezar<\/h2>/s)
 })
 
 test('the shell owns the observation footer DOM access',()=>{
