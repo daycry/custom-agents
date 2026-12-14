@@ -679,11 +679,11 @@ const external=count=>Array.from({length:count},(_,index)=>({id:'ext-'+index,run
  updated_at:1700000000+index,created_at:1700000000,source:'native',read_only:true,status:'unconfirmed'}))
 
 async function sessionsFixture(t,{own=[managed('s1','Portal'),managed('s2','Facturas'),managed('s3','Informes')],outside=external(0),complete=true}={}){
- const inventory={status:complete?'ok':'partial',complete,sessions:outside,providers:[{runtime:'codex',status:'ok',complete}],freshness:{state:'current'}}
+ const inventory={status:complete?'ok':'partial',complete,sessions:outside,providers:[{runtime:'codex',status:'ok',complete,observed_at:1700000000}],freshness:{state:'current'}}
  const responses={sessions:{sessions:own},'native-sessions':inventory,'native-sessions/cached':inventory,
   ...Object.fromEntries(own.map(session=>['sessions/'+session.id,detail(session)]))}
  const fixture=await footerFixture(t,{responses})
- return {...fixture,own,text:id=>activityText(fixture.doc.getElementById(id)),
+ return {...fixture,own,inventory,text:id=>activityText(fixture.doc.getElementById(id)),
   count:()=>fixture.doc.getElementById('nav-sessions-count').textContent}
 }
 
@@ -808,6 +808,78 @@ test('the focus falls back to the activity heading when the focused run disappea
  history.runs=[]
  await context.activity()
  assert.equal(doc.activeElement,doc.getElementById('activity-runs-heading'))
+})
+
+const detailsOf=fixture=>activityNodes(fixture.doc.getElementById('native-session-inventory')).filter(node=>node.tagName==='DETAILS')
+const activityLink=fixture=>fixture.doc.getElementById('native-activity-link')
+
+test('a poll that only renews the provider observation time leaves the external block, its open details and the focus alone',async t=>{
+ const fixture=await sessionsFixture(t,{outside:external(2)})
+ await fixture.navigate('sessions')
+ const [first]=detailsOf(fixture);first.open=true
+ const link=activityLink(fixture);assert.ok(link,'the link to captured activity has a stable id')
+ link.focus()
+ fixture.inventory.providers[0].observed_at+=60
+ await pollOnce(t,fixture)
+ assert.equal(detailsOf(fixture)[0],first,'the block was rebuilt for a renewed observation time')
+ assert.equal(first.open,true)
+ assert.equal(fixture.doc.activeElement,link)
+})
+
+test('when the external block really changes the open details and the focus survive by id',async t=>{
+ const fixture=await sessionsFixture(t,{outside:external(2)})
+ await fixture.navigate('sessions')
+ detailsOf(fixture)[0].open=true
+ activityLink(fixture).focus()
+ fixture.inventory.sessions.push({...external(3)[2]})
+ await pollOnce(t,fixture)
+ const folded=detailsOf(fixture)
+ assert.equal(folded.length,3)
+ assert.deepEqual(folded.map(node=>node.open===true),[true,false,false])
+ assert.equal(fixture.doc.activeElement,activityLink(fixture))
+})
+
+test('the focus returns to the search field when the focused conversation disappears with an empty list',async t=>{
+ const fixture=await sessionsFixture(t)
+ await fixture.navigate('sessions')
+ rowOf(fixture,'s3').focus({preventScroll:true})
+ fixture.own.length=0
+ await pollOnce(t,fixture)
+ assert.equal(fixture.doc.activeElement,fixture.doc.getElementById('session-search'))
+})
+
+test('the focus returns to the search field when a filter hides the focused conversation',async t=>{
+ const fixture=await sessionsFixture(t)
+ await fixture.navigate('sessions')
+ rowOf(fixture,'s3').focus({preventScroll:true})
+ const search=await filterSessions(fixture,'zzz')
+ assert.equal(fixture.doc.activeElement,search)
+})
+
+test('an external subagent names its parent in plain words and keeps the native id under Datos técnicos',async t=>{
+ const child={...external(1)[0],id:'ext-child',title:'Hija',parent_id:'native-parent-77'}
+ const fixture=await sessionsFixture(t,{outside:[child]})
+ await fixture.navigate('sessions')
+ const card=activityNodes(fixture.doc.getElementById('native-session-inventory')).find(node=>node.className==='native-session-card')
+ const visible=node=>node.tagName==='DETAILS'?'':[node.textContent||'',...(node.children||[]).map(visible)].join(' ')
+ assert.ok(visible(card).includes('Subagente de otra conversación'))
+ assert.ok(!visible(card).includes('native-parent-77'))
+ assert.ok(activityText(detailsOf(fixture)[0]).includes('native-parent-77'))
+})
+
+test('an external subagent whose parent is listed shows the parent title',async t=>{
+ const parent={...external(1)[0],id:'native-parent-77',title:'Madre del trabajo'}
+ const child={...external(2)[1],id:'ext-child',title:'Hija',parent_id:'native-parent-77'}
+ const fixture=await sessionsFixture(t,{outside:[parent,child]})
+ await fixture.navigate('sessions')
+ assert.ok(fixture.text('native-session-inventory').includes('Subagente de Madre del trabajo'))
+})
+
+test('the external block label matches its title and its empty text points up, not down',()=>{
+ const html=readFileSync(new URL('../skills/plugin-panel/assets/control-center.html',import.meta.url),'utf8')
+ assert.match(html,/<div id="native-session-inventory" aria-label="Encontradas en otras aplicaciones · solo consulta">/)
+ const source=readFileSync(new URL('../skills/plugin-panel/assets/console-sessions.js',import.meta.url),'utf8')
+ assert.ok(!source.includes('siguen debajo'))
 })
 
 test('the shell owns the observation footer DOM access',()=>{
