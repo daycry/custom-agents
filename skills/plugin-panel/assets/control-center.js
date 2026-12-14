@@ -107,7 +107,7 @@ app.observed=(source,value)=>{
   label+date.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit',second:'2-digit'})
 }
 app.openDialog=id=>{const node=$(id);node.returnFocus=document.activeElement;if(!node.open)node.showModal()}
-app.closeDialog=id=>{if($(id).open)$(id).close()}
+app.closeDialog=(id,{returnFocus=true}={})=>{const node=$(id);if(node.open){node.skipReturnFocus=!returnFocus;node.close()}}   // the close event is asynchronous: a caller that navigates opts out of the focus return
 app.sessions=createSessions(app)
 app.plans=createPlans(app)
 app.context=createContext(app)
@@ -287,6 +287,7 @@ mobileDialog.addEventListener('close',()=>{$('mobile-menu').setAttribute('aria-e
 document.querySelectorAll('.dialog-close').forEach(node=>node.addEventListener('click',()=>node.closest('dialog').close()))
 document.querySelectorAll('dialog.dialog').forEach(node=>node.addEventListener('close',()=>{
  const target=node.returnFocus
+ if(node.skipReturnFocus){node.skipReturnFocus=false;return}
  if(target?.isConnected&&!target.closest('[hidden]'))target.focus({preventScroll:true})
 }))
 document.querySelectorAll('[data-view]').forEach(node=>node.addEventListener('click',app.safe(()=>app.navigate(node.dataset.view))))
@@ -305,7 +306,7 @@ const helpGoals=[
  const list=$('help-goals');list.replaceChildren()
  for(const [title,view,example] of helpGoals){
   const item=el('li');item.append(el('strong',title),el('p',example,'muted'),
-   button('Ir a la sección',app.safe(async()=>{app.closeDialog('help-dialog');await app.navigate(view)}),'secondary','arrow'))
+   button('Ir a la sección',app.safe(async()=>{app.closeDialog('help-dialog',{returnFocus:false});await app.navigate(view)}),'secondary','arrow'))
   list.append(item)
  }
 }
@@ -322,7 +323,7 @@ function palette(){
   ...Object.entries(titles).filter(([id])=>id!=='plan').map(([id,value])=>[value[3],()=>app.navigate(id),'arrow']),
   ...state.workspaces.map(w=>['Proyecto · '+w.name,()=>chooseWorkspace(w.id),'grid'])]
  for(const [label,fn,symbol] of actions.filter(a=>a[0].toLowerCase().includes(query)).slice(0,14)){
-  const item=button(label,app.safe(async()=>{app.closeDialog('palette-dialog');await fn()}),'quiet',symbol)
+  const item=button(label,app.safe(async()=>{app.closeDialog('palette-dialog',{returnFocus:false});await fn()}),'quiet',symbol)
   item.className='palette-item';root.append(item)
  }
 }

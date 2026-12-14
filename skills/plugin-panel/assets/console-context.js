@@ -16,7 +16,7 @@ export function createContext(app){
  let detailHost=null,selectedRun=null,detailSequence=0,detailSignature='',activityLegend=null
  function clear(){
   detailHost=null;selectedRun=null;detailSignature='';detailSequence++;activityLegend=null
-  overviewSignature='';activitySignature='';transitionSignature='';memorySignature='';integrationSignature='';catalogSignature='';catalogData=null;memoryResult=null
+  overviewSignature='';activitySignature='';transitionSignature='';memorySignature='';integrationSignature='';catalogSignature='';catalogData=null;catalogUi=null;memoryResult=null;catalogFilters.scope=catalogFilters.runtime=catalogFilters.kind='all'
   memorySearch=null;memoryDetail=false;memoryPending=false;memoryRequest++
   for(const id of ['overview-content','activity-content','memory-content','integrations-content','catalog-content'])$(id).replaceChildren()
   $('memory-search').value='';$('catalog-search').value=''
@@ -570,7 +570,7 @@ export function createContext(app){
  }
  const catalogLabels={agent:'Agente',skill:'Skill',command:'Comando',persona:'Persona de dominio',mcp:'MCP declarado','tool-source':'Fuente de herramientas',tool:'Herramienta declarada',hook:'Hook declarado'}
  const catalogGroups=[['Especialistas',['agent','persona']],['Procedimientos y comandos',['skill','command']],['Herramientas y automatizaciones',['mcp','tool-source','tool','hook']]]
- const catalogFilters={scope:'all',runtime:'all',kind:'all'}
+ const catalogFilters={scope:'all',runtime:'all',kind:'all'}   // per context: clear() resets it when the project changes
  function catalogPieces(){
   const pieces=[]
   for(const [kind,singular] of [['agents','agent'],['skills','skill'],['commands','command']]){
@@ -593,6 +593,8 @@ export function createContext(app){
  function renderCatalogBar(root,pieces){
   const runtimes=[...new Set(pieces.map(piece=>piece.runtime).filter(Boolean))].sort()
   const kinds=[...new Set(pieces.map(piece=>piece.kind))]
+  if(catalogFilters.runtime!=='all'&&!runtimes.includes(catalogFilters.runtime))catalogFilters.runtime='all'   // a value with no option would hide everything
+  if(catalogFilters.kind!=='all'&&!kinds.includes(catalogFilters.kind))catalogFilters.kind='all'
   const bar=el('div',undefined,'catalog-filters');bar.id='catalog-filters'
   bar.append(filterSelect('catalog-filter-scope','Ámbito',[['all','Todos'],['bundle','Bundle'],['project','Proyecto']],catalogFilters.scope,v=>{catalogFilters.scope=v}),
    filterSelect('catalog-filter-runtime','Entorno',[['all','Todos'],...runtimes.map(r=>[r,providers[r]||r])],catalogFilters.runtime,v=>{catalogFilters.runtime=v}),
@@ -603,8 +605,10 @@ export function createContext(app){
   const names=new Set([piece.name,...(piece.invocation_names||[])])
   const rows=(catalogData?.extensions?.conflicts||[]).filter(conflict=>names.has(conflict.name)&&Array.isArray(conflict.procedencias)&&conflict.procedencias.length)
   if(!rows.length)return null
+  const seen=new Set(),origins=[]
+  for(const origin of rows.flatMap(conflict=>conflict.procedencias)){const key=[origin.ambito,origin.entorno,origin.fuente].join('|');if(!seen.has(key)){seen.add(key);origins.push(origin)}}
   const note=el('div',undefined,'notice warning');note.append(el('strong','Mismo nombre en más de un origen'))
-  const list=el('ul');for(const origin of rows[0].procedencias)list.append(el('li',(origin.ambito==='bundle'?'Bundle':'Proyecto')+' · '+origin.entorno+' · '+origin.fuente))
+  const list=el('ul');for(const origin of origins)list.append(el('li',(origin.ambito==='bundle'?'Bundle':'Proyecto')+' · '+origin.entorno+' · '+origin.fuente))
   note.append(list);return note
  }
  function renderCatalog(){
@@ -612,7 +616,7 @@ export function createContext(app){
   if(catalogData?.status==='unavailable'){
    catalogUi=null
    const box=el('div',undefined,'empty-state compact');box.append(el('h2','No se pudo leer el catálogo'),el('p','Una lectura fallida no significa que no haya capacidades.'),
-    button('Volver a consultar',app.safe(async()=>{catalogSignature='';catalogData=null;await catalog()}),'secondary','arrow'))
+    button('Volver a consultar',app.safe(async()=>{catalogSignature='';catalogData=null;await catalog(true)}),'secondary','arrow'))
    root.replaceChildren(box);return
   }
   const pieces=catalogPieces(),query=$('catalog-search').value.trim().toLowerCase()
@@ -630,7 +634,7 @@ export function createContext(app){
   const results=catalogUi.results
   if(!matches.length){
    empty(results,'Ninguna coincidencia','Prueba otro término o quita los filtros.','search',
-    [button('Quitar filtros',app.safe(()=>{resetCatalogFilters();catalogUi=null;renderCatalog()}),'quiet','close')],true)
+    [button('Quitar filtros',app.safe(()=>{resetCatalogFilters();catalogUi=null;renderCatalog();focusById('catalog-search',{preventScroll:false})}),'quiet','close')],true)
    return
   }
   const sections=[]
@@ -651,9 +655,9 @@ export function createContext(app){
   }
   results.replaceChildren(...sections)
  }
- async function catalog(){
+ async function catalog(force=false){
   if(!catalogData)loading($('catalog-content'),'Leyendo las capacidades del proyecto…')
-  const value=await app.api('catalog')
+  const value=await app.api(force===true?'catalog/refresh':'catalog')
   if(state.view!=='catalog')return
   if(value.status==='calculating'){loading($('catalog-content'),'Leyendo las capacidades del proyecto…');return}
   catalogData=value

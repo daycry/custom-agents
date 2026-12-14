@@ -68,10 +68,10 @@ class Service:
         workspace=self.workspaces[ident];workspace.validate();return workspace
     def public(self,workspace,value):
         return DATA._scrubbed(value,lambda text:C.scrub(text,workspace.root))
-    def snapshot(self,workspace,kind,compute,pending,max_age):
+    def snapshot(self,workspace,kind,compute,pending,max_age,force=False):
         def scoped():
             workspace.validate();value=compute();workspace.validate();return value
-        return self.reads.get((workspace.id,kind),scoped,pending,max_age=max_age)
+        return self.reads.get((workspace.id,kind),scoped,pending,max_age=max_age,force=force)
     def plans(self,ident):
         workspace=self.workspace(ident)
         return self.snapshot(workspace,'plans',lambda:self.public(workspace,DATA.cartera(workspace.root)),
@@ -349,22 +349,41 @@ class Service:
             except Exception:services=[{'status':'invalid_configuration'}]
         elif config['status']!='not_found':services=[{'status':'invalid_configuration'}]
         return {'integrations':route,'memory_services':services,'source':'project_declarations','execution':'not_run',
-                'estado':self.integration_state(route,services,memory_status)}
+                'estado':self.integration_state(workspace,route,services,memory_status)}
     INTEGRATIONS_FILE='.claude/integrations.json';MEMORY_FILE='.claude/knowledge-services/taxonomy.json'
-    def integration_state(self,route,services,memory_status):
-        """One of four names for what the project declares; the file is always a fixed relative path, never read from data."""
-        unreadable_memory=memory_status not in ('ok','not_found') or any(row.get('status')=='invalid_configuration' for row in services)
+    LEGACY_FILES=('.claude/jira.json','.claude/confluence.json')
+    def integration_state(self,workspace,route,services,memory_status):
+        """One of four names for what the project declares, and the files really read (fixed relative paths, never taken from data)."""
+        reader=C.bundled('local-read.py')
+        def probe(path):return reader.read_bytes(workspace.root,path,max_bytes=65536)
+        read=[];failed=[];empty=False
+        config=probe(self.INTEGRATIONS_FILE)
         status=route.get('status')
-        if status in ('invalid','unavailable'):state,file,valid='ilegible',self.INTEGRATIONS_FILE,False
-        elif unreadable_memory:state,file,valid='ilegible',self.MEMORY_FILE,False
+        if config['status']!='not_found':
+            read.append(self.INTEGRATIONS_FILE)
+            if status in ('invalid','unavailable') and route.get('source')==self.INTEGRATIONS_FILE:failed.append(self.INTEGRATIONS_FILE)
+            elif config['status']=='ok' and status=='disabled':
+                try:empty=C.json_load(config['data']).get('bindings')==[]
+                except Exception:empty=False
         else:
-            rows=[row for row in services if row.get('id')]
+            broken={'.claude/'+row.get('source','')+'.json' for row in route.get('diagnostics') or () if row.get('code')=='invalid_legacy_configuration'}
+            for path in self.LEGACY_FILES:
+                if probe(path)['status']!='not_found':
+                    read.append(path)
+                    if path in broken:failed.append(path)
+        rows=[row for row in services if row.get('id')]
+        if memory_status!='not_found':
+            read.append(self.MEMORY_FILE)
+            if memory_status!='ok' or any(row.get('status')=='invalid_configuration' for row in services):failed.append(self.MEMORY_FILE)
+        if not failed and status in ('invalid','unavailable'):failed.append(self.INTEGRATIONS_FILE)   # an unreadable route with no named file: the declaration itself
+        if failed:state='ilegible'
+        else:
             active=bool(route.get('bindings')) or any(row.get('enabled') for row in rows)
-            declared=status in ('declared','partial','no_match','disabled') or bool(rows)
+            declared=bool(read) and not (empty and not rows)
             state='configurados' if active else 'desactivados' if declared else 'sin_servicios'
-            file=(self.INTEGRATIONS_FILE if route.get('source')==self.INTEGRATIONS_FILE else self.MEMORY_FILE if rows else None)
-            valid=state!='sin_servicios' and status!='partial'
-        return {'estado':state,'archivo':file,'valida':valid if state!='sin_servicios' else None,'conexion':'sin_comprobar'}
+        files=failed if state=='ilegible' else read
+        return {'estado':state,'archivo':', '.join(files) or None,'archivos':files,
+                'valida':False if state=='ilegible' else (None if state=='sin_servicios' else status!='partial'),'conexion':'sin_comprobar'}
     def runtimes(self,ident):
         """Installed runtimes (H-34, T-15): looking up the executables costs ~600 ms; the rows are kept for
         `RUNTIMES_MAX_AGE` seconds. The session-state error is always current."""
@@ -384,7 +403,7 @@ class Service:
                          'limits':['Native policies apply','Advanced forms may require the native application']})
         with self.discovery_lock:self.runtime_rows[ident]=(now,rows)
         return {'runtimes':[dict(row) for row in rows],'session_state_error':self.sessions.errors.get(ident)}
-    def catalog(self,ident):
+    def catalog(self,ident,force=False):
         workspace=self.workspace(ident)
         def compute():
             # sibling() creates a fresh module namespace, including its scrubber.
@@ -394,7 +413,7 @@ class Service:
                                           scrub=lambda text:C.scrub(text,workspace.root))
             return self.with_conflict_origins(value)
         return self.snapshot(workspace,'catalog',compute,{'status':'calculating','complete':False,
-                             'agents':[],'skills':[],'commands':[]},60)
+                             'agents':[],'skills':[],'commands':[]},60,force=force)
     @staticmethod
     def with_conflict_origins(value):
         """Adds `procedencias` (scope, environment, relative source) of EVERY piece in each name conflict; no key is renamed."""

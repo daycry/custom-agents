@@ -11,14 +11,15 @@ class Snapshots:
     def __init__(self,clock=None):
         self.clock=clock or time.monotonic
         self.lock=threading.RLock();self.rows={};self.threads=set();self.closed=False
-    def get(self,key,compute,pending,*,max_age):
+    FORCE_MIN_INTERVAL=2.0   # a forced recompute never runs more often than this, and still obeys the thread cap
+    def get(self,key,compute,pending,*,max_age,force=False):
         with self.lock:
             C.need(not self.closed,'console_closed',503)
             if key not in self.rows:
                 C.need(len(self.rows)<96,'snapshot_budget',429)
                 self.rows[key]={'value':None,'built':None,'attempted':None,'active':False,'failed':False}
             row=self.rows[key];now=self.clock()
-            due=row['attempted'] is None or now-row['attempted']>=max_age
+            due=row['attempted'] is None or now-row['attempted']>=(min(max_age,self.FORCE_MIN_INTERVAL) if force else max_age)
             if due and not row['active'] and len(self.threads)<4:
                 row['active']=True;row['attempted']=now
                 thread=threading.Thread(target=self._refresh,args=(row,compute),daemon=True)
