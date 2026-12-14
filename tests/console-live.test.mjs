@@ -740,6 +740,26 @@ test('Quitar filtro empties the search, brings the conversations back and focuse
  assert.equal(fixture.doc.activeElement,search)
 })
 
+test('the own conversations come before the external ones in the page and in the tab order',()=>{
+ const html=readFileSync(new URL('../skills/plugin-panel/assets/control-center.html',import.meta.url),'utf8')
+ const own=html.indexOf('id="session-list"'),outside=html.indexOf('id="native-session-inventory"')
+ assert.ok(own>0&&outside>0&&own<outside,'the external inventory still precedes the own conversations')
+ assert.ok(!/tabindex="[1-9]/.test(html),'a positive tabindex would override the document order')
+})
+
+test('with thirty external sessions their identifiers are folded under Datos técnicos',async t=>{
+ const fixture=await sessionsFixture(t,{outside:external(30)})
+ await fixture.navigate('sessions')
+ const root=fixture.doc.getElementById('native-session-inventory')
+ const folded=activityNodes(root).filter(node=>node.tagName==='DETAILS')
+ assert.equal(folded.length,30)
+ assert.ok(folded.every(node=>activityNodes(node).some(child=>child.tagName==='SUMMARY'&&child.textContent==='Datos técnicos')))
+ const outside=(node,inside=false)=>node.tagName==='CODE'&&!inside
+  ||(node.children||[]).some(child=>outside(child,inside||node.tagName==='DETAILS'))
+ assert.equal(outside(root),false,'an identifier is visible outside Datos técnicos')
+ assert.ok(folded.every(node=>/ext-\d+/.test(activityText(node))))
+})
+
 test('the shell owns the observation footer DOM access',()=>{
  const entries=['control-center.js','console-plans.js','console-context.js']
  const owners=entries.flatMap(file=>{
