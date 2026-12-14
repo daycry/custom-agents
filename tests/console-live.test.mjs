@@ -760,6 +760,56 @@ test('with thirty external sessions their identifiers are folded under Datos té
  assert.ok(folded.every(node=>/ext-\d+/.test(activityText(node))))
 })
 
+const rowOf=(fixture,id)=>fixture.doc.getElementById('session-row-'+id)
+
+async function pollOnce(t,fixture){
+ t.mock.timers.tick(2000)
+ for(let turn=0;turn<20;turn++)await new Promise(done=>setImmediate(done))
+}
+
+test('the chosen conversation is the only one marked current and every row has a full accessible name',async t=>{
+ const fixture=await sessionsFixture(t)
+ await fixture.navigate('sessions')
+ const rows=fixture.own.map(session=>rowOf(fixture,session.id))
+ assert.ok(rows.every(Boolean),'every conversation row has a stable id')
+ assert.deepEqual(rows.map(row=>row.getAttribute('aria-current')),['true',null,null])
+ assert.match(rows[1].getAttribute('aria-label'),/^Facturas · Codex · Disponible · hace /)
+})
+
+test('a poll that keeps the same conversations leaves the focus on the third one without scrolling',async t=>{
+ const fixture=await sessionsFixture(t)
+ await fixture.navigate('sessions')
+ rowOf(fixture,'s3').focus({preventScroll:true})
+ for(const session of fixture.own)session.updated_at='2026-12-11T12:52:00Z'
+ await pollOnce(t,fixture)
+ const third=rowOf(fixture,'s3')
+ assert.ok(third,'the third conversation is still rendered')
+ assert.equal(fixture.doc.activeElement,third)
+ assert.equal(third.focusOptions?.preventScroll,true)
+})
+
+test('the focus follows the conversation by id when the poll reorders the list',async t=>{
+ const fixture=await sessionsFixture(t)
+ await fixture.navigate('sessions')
+ rowOf(fixture,'s3').focus({preventScroll:true})
+ fixture.own.reverse()
+ await pollOnce(t,fixture)
+ assert.equal(fixture.doc.activeElement,rowOf(fixture,'s3'))
+})
+
+test('the focus falls back to the activity heading when the focused run disappears',async t=>{
+ const {root,doc}=activityFixture(t)
+ const run={key16:'0123456789abcdef',runtime:'codex',role:'implementer',scope:'subagent',estado:'en_curso'}
+ const history={status:'ok',runs:[run]}
+ const context=createContext({state:{epoch:1,view:'activity'},Stale:class extends Error{},notice(){},safe:fn=>fn,
+  api:async key=>key==='activity'?history:{sessions:[]}})
+ await context.activity()
+ root.querySelector('button[data-run="'+run.key16+'"]').focus()
+ history.runs=[]
+ await context.activity()
+ assert.equal(doc.activeElement,doc.getElementById('activity-runs-heading'))
+})
+
 test('the shell owns the observation footer DOM access',()=>{
  const entries=['control-center.js','console-plans.js','console-context.js']
  const owners=entries.flatMap(file=>{
