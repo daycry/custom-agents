@@ -47,3 +47,104 @@ def test_task_transition_on_board_and_activity_within_seven_seconds(server, runt
     assert board_at is not None and board_at <= 7
     assert activity_at is not None and activity_at <= 7
     print(f"{runtime}: tablero {board_at:.3f} s, actividad {activity_at:.3f} s")
+
+
+# --- índice lateral hash -> slug (P-05) --------------------------------------------------------
+
+import importlib.util
+from pathlib import Path
+
+KIT = ROOT / "agent-kits" / "shared"
+STATE_DIR = ".ledger-write"
+
+
+def store():
+    spec = importlib.util.spec_from_file_location("activity_store_under_test", KIT / "agent-activity-store.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def record(module, project, slug, task="T-01", before="borrador", after="en-progreso"):
+    return module.record_task_transitions(project, slug, [(task, before, after)],
+                                          runtime="claude", role="implementer", source="usage-meter")
+
+
+def plan_hash(slug):
+    return hashlib.sha256(slug.encode()).hexdigest()[:16]
+
+
+def rows(project):
+    return json.loads((Path(project) / STATE_DIR / "task-transitions.json").read_text(encoding="utf-8"))
+
+
+def test_the_writer_keeps_a_side_index_from_plan_hash_to_initiative_slug(tmp_path):
+    module = store()
+    assert record(module, tmp_path, "2026-12-01-alpha")
+    index = json.loads((tmp_path / STATE_DIR / "task-plans.json").read_text(encoding="utf-8"))
+    assert index == {plan_hash("2026-12-01-alpha"): "2026-12-01-alpha"}
+
+
+def test_the_transition_row_keeps_exactly_its_version_one_fields(tmp_path):
+    module = store()
+    assert record(module, tmp_path, "2026-12-01-alpha")
+    for row in rows(tmp_path):
+        assert row["schema_version"] == 1
+        assert module._projection.valid_task_transition(row)
+        assert "2026-12-01-alpha" not in json.dumps(row)
+
+
+def test_an_earlier_writer_and_the_indexed_writer_lose_no_rows_over_each_other(tmp_path):
+    module = store()
+    assert record(module, tmp_path, "2026-12-01-alpha")
+    path = tmp_path / STATE_DIR / "task-transitions.json"
+    # An earlier writer knows only the transitions file: it appends a v1 row and never touches the index.
+    old = json.loads(path.read_text(encoding="utf-8"))
+    older = dict(old[0], plan=plan_hash("2026-12-02-beta"), task="T-02", observed_at=old[0]["observed_at"] + 1)
+    path.write_text(json.dumps(old + [older], sort_keys=True, separators=(",", ":")), encoding="utf-8")
+    assert record(module, tmp_path, "2026-12-03-gamma", task="T-03")
+    assert [row["task"] for row in rows(tmp_path)] == ["T-01", "T-02", "T-03"]
+    index = json.loads((tmp_path / STATE_DIR / "task-plans.json").read_text(encoding="utf-8"))
+    assert index[plan_hash("2026-12-03-gamma")] == "2026-12-03-gamma"
+    assert index[plan_hash("2026-12-01-alpha")] == "2026-12-01-alpha"
+    assert plan_hash("2026-12-02-beta") not in index  # an old row without index entry stays resolvable only by hashing folders
+
+
+def test_an_unreadable_index_never_blocks_a_transition_and_is_rebuilt(tmp_path):
+    module = store()
+    (tmp_path / STATE_DIR).mkdir()
+    (tmp_path / STATE_DIR / "task-plans.json").write_text("{not json", encoding="utf-8")
+    assert record(module, tmp_path, "2026-12-01-alpha")
+    assert len(rows(tmp_path)) == 1
+    assert json.loads((tmp_path / STATE_DIR / "task-plans.json").read_text(encoding="utf-8")) == {
+        plan_hash("2026-12-01-alpha"): "2026-12-01-alpha"}
+
+
+def test_the_index_only_keeps_plans_that_still_have_transitions(tmp_path):
+    module = store()
+    assert record(module, tmp_path, "2026-12-01-alpha")
+    path = tmp_path / STATE_DIR / "task-transitions.json"
+    stale = rows(tmp_path)
+    stale[0]["observed_at"] = 1.0  # outside the retention window
+    path.write_text(json.dumps(stale), encoding="utf-8")
+    assert record(module, tmp_path, "2026-12-02-beta", task="T-02")
+    index = json.loads((tmp_path / STATE_DIR / "task-plans.json").read_text(encoding="utf-8"))
+    assert index == {plan_hash("2026-12-02-beta"): "2026-12-02-beta"}
+
+
+def test_the_ledger_writer_creates_the_index_through_the_public_command(tmp_path):
+    slug = "2026-12-04-fixture"
+    ledger = tmp_path / "docs" / "roadmap" / slug / "tasks.md"
+    ledger.parent.mkdir(parents=True)
+    ledger.write_text("# Fixture\n\n> Ledger canónico.\n\n## Resumen de progreso\n\n"
+                      "| Fase | Completadas | Total | Progreso |\n|---|---|---|---|\n"
+                      "| Fase 1 — Fixture | 0 | 1 | 0.0% |\n| **TOTAL** | **0** | **1** | **0.0%** |\n\n"
+                      "## Fase 1 — Fixture\n\n**Estado**: borrador · **Est.**: 1h\n\n"
+                      "### T-01 — First\n\n- **Estado**: borrador\n\n**Criterios de aceptación**\n- [x] Verified.\n",
+                      encoding="utf-8")
+    result = subprocess.run([sys.executable, str(KIT / "ledger-write.py"), "state", str(ledger),
+                             "--task", "T-01", "--state", "en-progreso", "--json"],
+                            cwd=tmp_path, capture_output=True, encoding="utf-8", timeout=20)
+    assert result.returncode == 0, result.stderr
+    index = json.loads((tmp_path / STATE_DIR / "task-plans.json").read_text(encoding="utf-8"))
+    assert index == {plan_hash(slug): slug}
