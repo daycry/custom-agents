@@ -750,7 +750,7 @@ RED: `tests/test_console_service.py -k espera (+ listener comodín real, árbol 
 
 ## Fase 5 — Sesiones
 
-**Estado**: en-revision · **Estimado**: 5,2h IA · **Real**: — · **Coste est.**: 910 € · **Tokens est.**: 3,73M
+**Estado**: en-progreso · **Estimado**: 5,2h IA · **Real**: — · **Coste est.**: 910 € · **Tokens est.**: 3,73M
 
 > Todo en `console-sessions.js`: tareas serializadas en una sola rama.
 
@@ -793,7 +793,7 @@ RED: `tests/console-live.test.mjs (recuento compartido, títulos, vacío por fil
 ### T-19 — U9: conversaciones propias primero e ID externos plegados
 
 - **Descripción**: Las conversaciones propias van primero en el DOM y en el orden del tabulador; los ID externos se pliegan bajo «Datos técnicos» (`<details>`).
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,7h · real —
 - **Supervisión**: est. 0,42h (≈25 % IA) · real —
@@ -829,7 +829,7 @@ RED: `tests/console-live.test.mjs (orden propio primero, ID plegados)` falló co
 ### T-20 — U6: `aria-current`, nombre accesible y foco por ID al refrescar
 
 - **Descripción**: La conversación elegida lleva `aria-current="true"` y cada botón un nombre accesible con título, entorno, estado y antigüedad. El foco se conserva por ID cuando el sondeo renueva la lista sin desplazar la página (usa el ayudante de T-06).
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -1801,7 +1801,7 @@ Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 ## Revisión de dos lentes — intento 1: Fase 5 (T-18, T-19, T-20) - 3 Important en T-19 y T-20 y 4 Minor al fix1 (T-18, T-19, T-20)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: gaps (T-19, T-20)
 
 <!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
 ```revision-registro
