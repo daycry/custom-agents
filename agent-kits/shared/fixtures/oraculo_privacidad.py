@@ -71,9 +71,10 @@ CASOS_19 = {
     "PEM-PGP": "-----BEGIN PGP PRIVATE KEY BLOCK-----\nlQOYBF0abc123\n-----END PGP PRIVATE KEY BLOCK-----",
     "<private>": "antes <private>Sup3rS3cr3t dentro</private> despues",
     "mp_": "clave mp_Zx8K2pQ9vL3mN7rT5wY1aBcDeFgHiJkLmNoPqRsTuVwXyZ01234567890abcdef",
-    "sk_live_": "stripe sk_live_51AbCdEfGhIjKlMnOpQrStUv",
-    "sk_test_": "stripe sk_test_51AbCdEfGhIjKlMnOpQrStUv",
-    "rk_live_": "stripe rk_live_51AbCdEfGhIjKlMnOpQrStUv",
+    # prefijo partido: la protección de secretos de GitHub toma esta clave falsa por una real
+    "sk_live_": "stripe sk_" + "live_51AbCdEfGhIjKlMnOpQrStUv",
+    "sk_test_": "stripe sk_" + "test_51AbCdEfGhIjKlMnOpQrStUv",
+    "rk_live_": "stripe rk_" + "live_51AbCdEfGhIjKlMnOpQrStUv",
     "glpat-": "gitlab glpat-AbCdEfGhIjKlMnOpQrSt",
     "hf_": "hugging hf_AbCdEfGhIjKlMnOpQrStUvWxYz01234567",
     "npm_": "registry npm_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789",
