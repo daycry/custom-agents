@@ -44,6 +44,8 @@ test-plan: n/a (sin UI)   # hook PreToolUse con tests unitarios y de CLI
   - `python -m pytest -q -n 2 agent-kits/shared/test_guardrail_rama_del_repositorio_del_fichero.py agent-kits/shared/test_guardrail_check.py` → verde.
   - `python -m pytest -q -n 2 agent-kits/shared/ -k guardrail` → verde.
 
+> **No mezclar sin el fix1.** La revisión del intento 1 halló una regresión de seguridad frente a `master` (alias de ruta 8.3, `\\?\` o junction con un `.git` anidado en rama). Diseño del fix1 (orquestador, 2026-12-14): clasificar cada ruta resolviéndola contra el proyecto (`..` incluido) y canonicalizándola con `os.path.realpath`; si la ruta real cae bajo la raíz real del proyecto, decide la rama del proyecto (nunca un `.git` intermedio); solo una ruta real fuera del proyecto busca su repositorio; una rama ilegible de un repositorio externo decide como la del proyecto; no recorrer rutas UNC. Declarar `native-guardrail.py` en `Archivos` y pegar RED, GREEN y Verificaciones.
+
 **Criterios de aceptación**
 
 - [ ] Un Write a un fichero de un worktree en `feature/x` pasa aunque la carpeta del proyecto esté en `master`.
@@ -51,3 +53,25 @@ test-plan: n/a (sin UI)   # hook PreToolUse con tests unitarios y de CLI
 - [ ] Un Write dentro del proyecto o con ruta relativa sigue decidiéndose con la rama del proyecto (sin regresión de los tests existentes).
 - [ ] Una ruta absoluta fuera de cualquier repositorio sigue la rama del proyecto.
 - [ ] El `tasks.md` de otro repositorio en `main` sigue permitido.
+
+## Revisión de dos lentes — intento 1: T-01 - 4 Important (regresion de seguridad con alias de ruta y .git anidado, repositorio ajeno por .., alcance y evidencia) y 2 Minor al fix1 (T-01)
+
+**Veredicto del plugin**: gaps (T-01)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01"],"hallazgos":[{"correccion":"fix1: canonicalizar con realpath antes del prefijo y no juzgar como externo nada que caiga bajo la raiz real del proyecto","estado":"pendiente","evidencia":"agent-kits/shared/guardrail-check.py:3129,3134 (sonda scratchpad grw/rev/probe.py)","gap":"regresion frente a master: con un .git anidado en rama dentro del proyecto en main, un Write por ruta 8.3, prefijo de ruta larga o junction pasa porque el prefijo no resuelve alias y el paseo se para en el .git intermedio (CWE-41, CWE-59)","grado":"Important","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: resolver la ruta contra el proyecto antes de clasificarla","estado":"pendiente","evidencia":"agent-kits/shared/guardrail-check.py:130,3126","gap":"un repositorio ajeno en main es alcanzable con .. : normalize_path deja la ruta relativa y _repositorio_externo devuelve None, asi que decide la rama del proyecto","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: declararlo en Archivos","estado":"pendiente","evidencia":"docs/roadmap/2026-12-14-guardrail-rama-del-worktree/tasks.md Archivos de T-01","gap":"scope-check sale 1: native-guardrail.py no esta en Archivos","grado":"Important","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1","estado":"pendiente","evidencia":"docs/roadmap/2026-12-14-guardrail-rama-del-worktree/tasks.md bloque de T-01","gap":"falta en el ledger la linea RED, la evidencia GREEN y la salida pegada de las Verificaciones; criterios sin marcar","grado":"Important","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: rama ilegible de un repositorio externo decide como la del proyecto o deniega","estado":"pendiente","evidencia":"agent-kits/shared/guardrail-check.py:3134,3174-3176","gap":"falla abierto con un .git roto fuera del proyecto: la rama None no esta en MAIN_BRANCHES y el Write pasa; en master se denegaba (CWE-636)","grado":"Minor","id":"H5","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: no recorrer rutas UNC o acotar el paseo","estado":"pendiente","evidencia":"agent-kits/shared/guardrail-check.py:3134; hooks/hooks.json:10","gap":"un Write a una ruta UNC inexistente bloquea 7,4 s en el paseo por os.path.exists frente a un timeout del hook de 10 s","grado":"Minor","id":"H6","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R1:T-01","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"guardia de seguridad del implementer (ADR-023)"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento por ruta; la lente B midio el paseo UNC"},"rango":"master..f4dd592"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | regresion frente a master: con un .git anidado en rama dentro del proyecto en main, un Write por ruta 8.3, prefijo de ruta larga o junction pasa porque el prefijo no resuelve alias y el paseo se para en el .git intermedio (CWE-41, CWE-59) (C) | T-01 | pendiente: fix1: canonicalizar con realpath antes del prefijo y no juzgar como externo nada que caiga bajo la raiz real del proyecto | agent-kits/shared/guardrail-check.py:3129,3134 (sonda scratchpad grw/rev/probe.py) |
+| 2 | Important | un repositorio ajeno en main es alcanzable con .. : normalize_path deja la ruta relativa y _repositorio_externo devuelve None, asi que decide la rama del proyecto (B) | T-01 | pendiente: fix1: resolver la ruta contra el proyecto antes de clasificarla | agent-kits/shared/guardrail-check.py:130,3126 |
+| 3 | Important | scope-check sale 1: native-guardrail.py no esta en Archivos (A) | T-01 | pendiente: fix1: declararlo en Archivos | docs/roadmap/2026-12-14-guardrail-rama-del-worktree/tasks.md Archivos de T-01 |
+| 4 | Important | falta en el ledger la linea RED, la evidencia GREEN y la salida pegada de las Verificaciones; criterios sin marcar (A) | T-01 | pendiente: fix1 | docs/roadmap/2026-12-14-guardrail-rama-del-worktree/tasks.md bloque de T-01 |
+| 5 | Minor | falla abierto con un .git roto fuera del proyecto: la rama None no esta en MAIN_BRANCHES y el Write pasa; en master se denegaba (CWE-636) (C) | T-01 | pendiente: fix1: rama ilegible de un repositorio externo decide como la del proyecto o deniega | agent-kits/shared/guardrail-check.py:3134,3174-3176 |
+| 6 | Minor | un Write a una ruta UNC inexistente bloquea 7,4 s en el paseo por os.path.exists frente a un timeout del hook de 10 s (B) | T-01 | pendiente: fix1: no recorrer rutas UNC o acotar el paseo | agent-kits/shared/guardrail-check.py:3134; hooks/hooks.json:10 |
+
+Selección (`review-lens-select`, `master..f4dd592`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 4 Important, 2 Minor. Por tarea: T-01 con hallazgos.
+<!-- fin del registro de revisión -->
