@@ -776,10 +776,17 @@ def test_un_rechazo_del_resumen_falla_como_captura_sin_esperar_el_recibo(cli, fa
     assert result.returncode == 1
     assert all(value not in result.stdout + result.stderr for value in (*KEYS, "contenido privado reflejado"))
     assert len(rejected_at) == 1
-    assert finished_at - rejected_at[0] < 6, final_line(result)
-    assert final_line(result).startswith("kairos-it: FALLO captura episódica:")
     assert [call["arguments"]["event"]["event_type"] for call in tool_calls(server)
             if call["name"] == "remember"] == ["summary"]
+    if rejection == "isError":
+        # Un rechazo de la herramienta va a dead-letter: es definitivo y se informa al momento.
+        assert finished_at - rejected_at[0] < 6, final_line(result)
+        assert final_line(result).startswith("kairos-it: FALLO captura episódica:")
+    else:
+        # El adaptador clasifica un HTTP de escritura no atribuible a la herramienta como incierto
+        # (no sabe si el servidor lo aplicó), igual que una respuesta perdida: solo la espera del
+        # recibo distingue los dos casos. Falla sin dar OK y con un motivo veraz, tras la espera.
+        assert re.match(r"kairos-it: FALLO estado episódico: .*recibo", final_line(result)), final_line(result)
 
 
 def test_un_http_4xx_de_la_lapida_falla_como_limpieza_sin_esperar_el_recibo(cli, fake_mcp):

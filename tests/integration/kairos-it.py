@@ -291,12 +291,11 @@ def check_capture_delivery(root, adapter, config, client, event):
     # El proyecto temporal solo contiene el resumen de esta ejecución.
     queue = adapter._cola_episodica(root, config)
     delivery = adapter._motor_entrega()
+    # Solo el dead-letter es un rechazo definitivo. Una respuesta perdida o un HTTP no clasificado
+    # dejan el mismo estado local que una entrega aceptada cuyo recibo aún no es visible: eso lo
+    # decide la espera del recibo, que además permite limpiar el evento si llegó a aplicarse.
     if delivery.outbox.estado(queue)["dead-letter"]:
         raise CheckFailed("captura episódica", "Kairos rechazó el resumen de prueba")
-    pending = delivery.estado(queue, umbral_pendiente_s=0)
-    if pending["pendiente_mas_antiguo_s"] is None and read_event_status(client, event) is None:
-        # Un HTTP no clasificado y una respuesta perdida pueden dejar el mismo estado local.
-        raise CheckFailed("captura episódica", "no se confirmó la entrega del resumen de prueba")
 
 
 def cleanup_event(client, event, worker):
@@ -356,6 +355,9 @@ def check_episodes(root, taxonomy, slug):
         except Exception as error:
             if not capture_failed:
                 raise
+            # El fallo de la captura es el que se informa; la limpieza fallida se avisa aparte.
+            print(f"kairos-it: AVISO limpieza: no se pudo retirar el evento de prueba ({type(error).__name__}); "
+                  "puede seguir vigente en el proyecto", file=sys.stderr)
             debug_event("limpieza", client, event, client_error=type(error).__name__)
     return 3 + worker
 
