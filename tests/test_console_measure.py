@@ -20,6 +20,7 @@ import time
 import pytest
 
 
+REAL_SOCKET = socket.socket  # the bench replaces socket.socket; a test needs the real one
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/plugin-panel/scripts/console_measure.py"
 PORT = 18769
 
@@ -405,3 +406,52 @@ def test_pasada_incompleta_sale_con_uno(bench):
 
     assert run(runs=1) == 1
     assert any(path.endswith("/memory") for _, path, _ in transport.requests)
+
+
+def test_un_listener_comodin_real_en_el_puerto_elegido_sale_con_dos_sin_medir():
+    import sys
+    listener = REAL_SOCKET(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        listener.bind(("0.0.0.0", 0))
+        listener.listen(1)
+        port = listener.getsockname()[1]
+        result = subprocess.run([sys.executable, str(SCRIPT), "--port", str(port), "--runs", "1", "--json"],
+                                capture_output=True, encoding="utf-8", timeout=30)
+    finally:
+        listener.close()
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert result.stdout.strip() == ""
+
+
+def test_el_informe_declara_si_el_arbol_tenia_cambios_sin_comitear(bench, capsys, monkeypatch):
+    run, _, _, _ = bench
+    real = subprocess.run
+
+    def with_status(command, *args, **kwargs):
+        if command[:2] == ["git", "status"]:
+            return subprocess.CompletedProcess(command, 0, stdout=" M skills/plugin-panel/scripts/console_service.py\n", stderr="")
+        return real(command, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", with_status)
+    assert run(runs=1) == 0
+    assert read_report(capsys).get("arbol_con_cambios") is True
+
+
+def test_el_informe_declara_un_arbol_limpio_y_lo_deja_sin_declarar_si_git_falla(bench, capsys, monkeypatch):
+    run, _, _, _ = bench
+    real = subprocess.run
+    outcome = {"stdout": ""}
+
+    def with_status(command, *args, **kwargs):
+        if command[:2] == ["git", "status"]:
+            if outcome.get("fails"):
+                raise OSError("git unavailable")
+            return subprocess.CompletedProcess(command, 0, stdout=outcome["stdout"], stderr="")
+        return real(command, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", with_status)
+    assert run(runs=1) == 0
+    assert read_report(capsys).get("arbol_con_cambios") is False
+    outcome["fails"] = True
+    assert run(runs=1) == 0
+    assert read_report(capsys).get("arbol_con_cambios", "missing") is None

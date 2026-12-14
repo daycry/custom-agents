@@ -367,3 +367,36 @@ def test_espera_progresiva_climbs_when_only_the_observation_hour_renews(tmp_path
 
 def test_espera_progresiva_returns_to_fifteen_seconds_when_the_threads_really_change(tmp_path,monkeypatch):
     assert discovery_steps(tmp_path,monkeypatch,['same','same','same','other','other'])==[15,30,60,15,30]
+
+
+
+def test_memory_keeps_the_failure_flag_while_the_retry_after_a_failed_refresh_runs(memory_service, memory_sources, monkeypatch):
+    service, module = memory_service
+    now = [100.0]
+    service.reads.clock = lambda: now[0]
+    service.memory('fixture')
+    initial = finish_memory_read(service)
+    original = module.DATA.memoria
+    monkeypatch.setattr(module.DATA, 'memoria', lambda _root: (_ for _ in ()).throw(OSError('synthetic read failure')))
+    now[0] += 60
+    service.memory('fixture')
+    assert finish_memory_read(service)['freshness']['state'] == 'refresh_failed'
+    release = threading.Event()
+
+    def slow(root):
+        release.wait(timeout=5)
+        return original(root)
+
+    monkeypatch.setattr(module.DATA, 'memoria', slow)
+    now[0] += 60
+    during = service.memory('fixture')
+    try:
+        assert during['freshness']['state'] == 'refreshing'
+        assert during['freshness'].get('after_failure') is True
+        assert any('refresh_failed' in str(issue) for issue in during['issues'])
+        assert during['observed_at'] == initial['observed_at']
+    finally:
+        release.set()
+    recovered = finish_memory_read(service)
+    assert recovered['status'] == 'ok' and not any('refresh_failed' in str(issue) for issue in recovered['issues'])
+    assert 'after_failure' not in recovered['freshness']

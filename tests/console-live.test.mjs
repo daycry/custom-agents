@@ -322,6 +322,16 @@ test('Memoria conserva la hora original tras un refresco fallido',async t=>{
  assert.match(text(),/Caché revisada/)
 })
 
+test('Memoria no cambia el aviso del fallo a lectura parcial durante el reintento',async t=>{
+ const {context,snapshot,text}=memoryFixture(t)
+ await context.memory()
+ Object.assign(snapshot,{status:'partial',complete:false,freshness:{state:'refreshing',age_seconds:30,after_failure:true},
+  issues:[{status:'refresh_failed'}]})
+ await context.memory()
+ assert.match(text(),/no se acredita su vigencia/i)
+ assert.doesNotMatch(text(),/lectura parcial/i)
+})
+
 test('Memoria no aplica una lectura cuando la persona cambia de vista',async t=>{
  const fixture=memoryFixture(t)
  let resolve
