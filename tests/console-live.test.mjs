@@ -882,6 +882,66 @@ test('the external block label matches its title and its empty text points up, n
  assert.ok(!source.includes('siguen debajo'))
 })
 
+const bound={id:'tracker',purpose:'task-tracking',adapter:{kind:'skill',name:'jira-sync',origin:'bundle'},events:['task.started'],capabilities:['task.read']}
+const integrationReply=(estado,extra={})=>({integrations:{status:'declared',bindings:[],diagnostics:[]},memory_services:[],source:'project_declarations',
+ execution:'not_run',estado:{estado,archivo:'.claude/integrations.json',valida:estado!=='ilegible',conexion:'sin_comprobar'},...extra})
+
+async function integrationsFixture(t,reply){
+ const fixture=await footerFixture(t,{responses:{integrations:reply,runtimes:{runtimes:[]}}})
+ await fixture.navigate('integrations')
+ const root=fixture.doc.getElementById('integrations-content')
+ const buttons=()=>activityNodes(root).filter(node=>node.tagName==='BUTTON')
+ return {...fixture,root,text:()=>activityText(root),buttons,
+  find:label=>buttons().find(node=>activityText(node)===label)}
+}
+
+for(const [estado,label] of [['sin_servicios','Sin servicios declarados'],['desactivados','Servicios desactivados']]){
+ test('Integrations says «'+label+'» when the state is '+estado+'',async t=>{
+  const view=await integrationsFixture(t,integrationReply(estado,{estado:{estado,archivo:null,valida:null,conexion:'sin_comprobar'}}))
+  assert.ok(view.text().includes(label))
+  assert.ok(!view.text().includes('Configuración ilegible'))
+ })
+}
+
+test('an unreadable configuration names its relative file, offers Reintentar lectura and no invitation to connect',async t=>{
+ const view=await integrationsFixture(t,integrationReply('ilegible',{integrations:{status:'invalid',bindings:[],diagnostics:[{code:'invalid_json'}]}}))
+ assert.ok(view.text().includes('Configuración ilegible · revisa .claude/integrations.json'))
+ assert.ok(view.find('Reintentar lectura'))
+ assert.ok(!view.find('Preparar configuración en una conversación'))
+ assert.ok(!/Puedes conectar|Elige las herramientas/.test(view.text()))
+})
+
+test('Reintentar lectura asks the server again',async t=>{
+ const view=await integrationsFixture(t,integrationReply('ilegible',{integrations:{status:'invalid',bindings:[],diagnostics:[]}}))
+ let reads=0
+ const real=globalThis.fetch
+ globalThis.fetch=async(path,...rest)=>{if(String(path).endsWith('/integrations'))reads++;return real(path,...rest)}
+ t.after(()=>{globalThis.fetch=real})
+ await view.find('Reintentar lectura').click()
+ assert.equal(reads,1)
+})
+
+test('a task.read binding is described in plain words, titled and offers a reviewable draft',async t=>{
+ const view=await integrationsFixture(t,integrationReply('configurados',{integrations:{status:'declared',bindings:[bound],diagnostics:[]}}))
+ const text=view.text()
+ assert.ok(text.includes('Entornos y servicios configurados'))
+ assert.ok(text.includes('Declarado en el proyecto · conexión sin comprobar'))
+ assert.ok(text.includes('Permite solicitar lectura de tareas'))
+ assert.ok(view.find('Preparar configuración en una conversación'))
+ assert.ok(!/puerto común|\bcore\b/i.test(text))
+})
+
+test('the help «¿Qué se ha comprobado?» names the file, the validity, the next step and that no connection was tried',async t=>{
+ const view=await integrationsFixture(t,integrationReply('configurados',{integrations:{status:'declared',bindings:[bound],diagnostics:[]}}))
+ await view.find('¿Qué se ha comprobado?').click()
+ const text=view.text()
+ assert.ok(text.includes('.claude/integrations.json'))
+ assert.match(text,/declaración es válida/i)
+ assert.match(text,/Siguiente paso/)
+ assert.match(text,/No se ha probado la conexión/)
+ assert.ok(!/[A-Za-z]:\\|\/Users\//.test(text))
+})
+
 test('the shell owns the observation footer DOM access',()=>{
  const entries=['control-center.js','console-plans.js','console-context.js']
  const owners=entries.flatMap(file=>{

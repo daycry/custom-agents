@@ -60,3 +60,10 @@ def test_the_three_budget_messages_are_exact_and_the_generic_budget_code_is_gone
     assert 'session_budget' not in found
     server = ''.join(path.read_text(encoding='utf-8') for path in (ROOT / 'skills/plugin-panel/scripts').glob('*.py'))
     assert "'session_budget'" not in server
+
+
+def test_no_interface_text_uses_the_internal_words_common_port_or_core():
+    for name in ('console-context.js', 'control-center.html', 'console-sessions.js', 'console-plans.js'):
+        text = (ASSETS / name).read_text(encoding='utf-8')
+        assert 'puerto común' not in text, name
+        assert not re.search(r'\bcore\b', text, re.I), name
