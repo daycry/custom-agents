@@ -334,3 +334,36 @@ def test_an_unreadable_transitions_file_is_reported_and_an_absent_one_is_not(tmp
         value=service.activity('two')
         assert value['task_transitions']==[] and value['task_transitions_status']=='ok'
     finally:service.close()
+
+
+
+def discovery_steps(tmp_path,monkeypatch,titles):
+    """Runs one discovery per title with a provider that renews its observation hour on every read."""
+    registry=load('console_workspaces.py');module=load('console_service.py');snapshots=load('console_snapshots.py')
+    project=registry.Workspace('one','One',tmp_path,('codex',))
+    service=module.Service({'one':project},sessions=SimpleNamespace(close=lambda:None))
+    clock=[1000.0]
+    service.discovery_reads=snapshots.Snapshots(clock=lambda:clock[0])
+    reads=[];original=module.C.sibling
+    def discover(workspace,**kwargs):
+        reads.append(1)
+        return {'status':'ok','complete':True,'sessions':[{'id':'external','title':titles[min(len(reads),len(titles))-1]}],
+                'observed_at':5000.0+len(reads),'reason':None}
+    monkeypatch.setattr(module.C,'sibling',lambda name:SimpleNamespace(discover=discover) if name=='console_codex.py' else original(name))
+    waits=[]
+    try:
+        for _ in titles:
+            clock[0]+=500
+            service.native_sessions('one')
+            for thread in tuple(service.discovery_reads.threads):thread.join(timeout=5)
+            waits.append(service.native_age['one'])
+    finally:service.close()
+    return waits
+
+
+def test_espera_progresiva_climbs_when_only_the_observation_hour_renews(tmp_path,monkeypatch):
+    assert discovery_steps(tmp_path,monkeypatch,['same']*5)==[15,30,60,120,120]
+
+
+def test_espera_progresiva_returns_to_fifteen_seconds_when_the_threads_really_change(tmp_path,monkeypatch):
+    assert discovery_steps(tmp_path,monkeypatch,['same','same','same','other','other'])==[15,30,60,15,30]
