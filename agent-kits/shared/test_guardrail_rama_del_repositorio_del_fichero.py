@@ -80,3 +80,32 @@ def test_un_git_worktree_real_en_rama_de_trabajo_pasa_con_el_principal_en_master
     assert os.path.isfile(os.path.join(worktree, ".git")), "un worktree enlaza su repositorio con un fichero .git"
     assert _decide(_write(os.path.join(worktree, "src", "app.py")), principal) is None
     assert _decide(_write(os.path.join(principal, "src", "app.py")), principal)
+
+
+def _native():
+    spec_n = importlib.util.spec_from_file_location("native_guardrail_rama_fichero", os.path.join(HERE, "native-guardrail.py"))
+    modulo = importlib.util.module_from_spec(spec_n)
+    spec_n.loader.exec_module(modulo)
+    return modulo
+
+
+_ROLES = {"schema_version": 1, "runtimes": {"codex": {r: "custom-agents-" + r for r in ("implementer", "architect", "planner")}}}
+
+
+def _parche(*rutas):
+    return "*** Begin Patch\n" + "".join(f"*** Add File: {r}\n+x\n" for r in rutas) + "*** End Patch"
+
+
+def test_la_guardia_nativa_consulta_la_rama_de_cada_repositorio_por_separado(repos):
+    """Un parche que toca primero el worktree en rama y después el proyecto en master se deniega: la rama
+    consultada para el worktree no puede quedarse como la del proyecto."""
+    worktree = os.path.join(repos["worktree_feature"], "src", "a.py").replace(os.sep, "/")
+    payload = {"agent_type": "custom-agents-implementer", "tool_name": "apply_patch",
+               "tool_input": {"command": _parche(worktree, "src/b.py")}}
+    resultado = _native().evaluate(payload, "codex", repos["principal_master"], roles=_ROLES,
+                                   cfg={"alcance": True, "git": True, "ramaPrincipal": True})
+    assert resultado["decision"] == "deny", resultado
+    solo_worktree = {**payload, "tool_input": {"command": _parche(worktree)}}
+    resultado = _native().evaluate(solo_worktree, "codex", repos["principal_master"], roles=_ROLES,
+                                   cfg={"alcance": True, "git": True, "ramaPrincipal": True})
+    assert resultado["decision"] != "deny", resultado
