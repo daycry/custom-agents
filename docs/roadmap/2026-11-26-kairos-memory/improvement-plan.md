@@ -25,7 +25,7 @@ generacion:
 | | |
 |---|---|
 | **Fecha** | 2026-12-09 |
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Tipo** | Nueva Funcionalidad |
 | **Prioridad** | Alta 🟠 |
 | **Solicitante** | Usuario (dueño del plugin); la sesión «kairos» valida el contrato |

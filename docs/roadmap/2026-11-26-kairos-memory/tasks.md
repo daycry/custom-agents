@@ -12,6 +12,7 @@ generacion:                # ventana compartida con improvement-plan.md
   horas_ia: 0.30
   duracion: 18m
   ratio_usado: 716989.5
+estado: completado
 verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige ledger-lint (exit 1 si falta)
 ---
 
@@ -19,7 +20,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 | | |
 |---|---|
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Fecha** | 2026-12-09 |
 | **Plan** | [`improvement-plan.md`](./improvement-plan.md) |
 | **Diseño** | [`design.md`](./design.md) — opción O2 (variante: motor de entrega reutilizable `backends/_delivery.py`) |
