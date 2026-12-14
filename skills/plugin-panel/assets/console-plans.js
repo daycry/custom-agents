@@ -148,7 +148,14 @@ export function createPlans(app){
   $('task-id').textContent=id;$('task-title').textContent='Leyendo la tarea…';$('comment-error').textContent=''
   $('comment-input').value=drafts.get(workspace+':'+plan+':'+id)||''
   loading($('task-content'));$('task-comments').replaceChildren();app.openDialog('task-dialog')
-  const [value,comments]=await Promise.all([app.api('plans/'+plan+'/tasks/'+id),app.api('plans/'+plan+'/tasks/'+id+'/comments')])
+  let value,comments
+  try{[value,comments]=await Promise.all([app.api('plans/'+plan+'/tasks/'+id),app.api('plans/'+plan+'/tasks/'+id+'/comments')])}
+  catch(error){
+   if(error instanceof app.Stale||serial!==taskSequence)return
+   $('task-title').textContent='No se pudo leer la tarea'
+   $('task-content').replaceChildren(el('p',app.explain(error),'notice warning'))
+   return
+  }
   if(serial!==taskSequence||state.plan!==plan||workspace!==state.workspace)return
   const task=value.tarea;$('task-title').textContent=task.titulo
   const root=$('task-content');root.replaceChildren(badge(task.estado_tarea),el('p',task.descripcion||'Sin descripción registrada.','task-description'))

@@ -402,7 +402,7 @@ def test_memory_keeps_the_failure_flag_while_the_retry_after_a_failed_refresh_ru
     assert 'after_failure' not in recovered['freshness']
 
 
-SECRET_TITLE = 'Fuga ghp_abcdefghijklmnopqrstuvwxyz0123456789 en C:\\Users\\persona\\secreto'
+SECRET_TITLE = 'Fuga ghp_abcdefghijklmnopqrstuvwxyz0123456789 en ' + str(Path.home() / 'secreto')
 
 
 def test_a_task_title_in_a_transition_is_redacted_like_the_one_in_the_plan_view(tmp_path):
@@ -414,7 +414,7 @@ def test_a_task_title_in_a_transition_is_redacted_like_the_one_in_the_plan_view(
         expected = [task['titulo'] for task in plan['tareas'] if task['id'] == 'T-03'][0]
         assert 'ghp_' not in expected and row['titulo'] == expected
         assert 'ghp_abcdef' not in json.dumps(service.activity('one'))
-        assert 'persona' not in json.dumps(service.activity('one'))
+        assert Path.home().name not in json.dumps(service.activity('one'))
     finally:
         service.close()
 

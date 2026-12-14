@@ -228,7 +228,7 @@ export function createContext(app){
    if(event.plan_estado==='resuelto'&&event.plan_id){
     copy.append(el('strong',[event.iniciativa,event.task,event.titulo].filter(Boolean).join(' · ')),
      el('small',change+' · '+event.role+' · '+runtime+' · '+event.source))
-    copy.append(button('Ver tarea',app.safe(async()=>{await app.navigate('plan',{plan:event.plan_id});await app.plans.openTask(event.task)}),'quiet','arrow'))
+    if(event.titulo)copy.append(button('Ver tarea',app.safe(async()=>{await app.navigate('plan',{plan:event.plan_id});await app.plans.openTask(event.task)}),'quiet','arrow'))
    }else if(event.plan_estado==='sin_identificar'){
     copy.append(el('strong','Plan sin identificar · '+event.task),el('small',change+' · '+event.role+' · '+runtime+' · '+event.source))
    }else copy.append(el('strong',event.task+' · '+change),el('small',event.role+' · '+runtime+' · '+event.source))

@@ -591,6 +591,9 @@ def _task_plans_read(root, io):
         raw, signature = io.read(root / _TASK_STATE / _TASK_PLANS, MAX_BYTES, changed_status='state_busy')
     except FileNotFoundError:
         return {}, None
+    except (_Failure, OSError, ValueError, RecursionError):
+        # Busy, oversize, a directory...: empty for readers, and the signature (when there is one) lets the next record replace it.
+        return {}, _signature(root / _TASK_STATE / _TASK_PLANS, io)
     try:
         value = _strict(raw)
     except (_Failure, ValueError, RecursionError):
@@ -603,6 +606,8 @@ def _task_events_read(root, io):
         raw, signature = io.read(root / _TASK_STATE / _TASK_EVENTS, MAX_BYTES, changed_status='state_busy')
     except FileNotFoundError:
         return [], None
+    if not raw.strip():
+        return [], signature  # zero bytes or only blanks: nothing recorded yet, not a failure
     value = _strict(raw)
     _need(type(value) is list and len(value) <= _projection.TASK_EVENT_LIMIT
           and all(_projection.valid_task_transition(row) for row in value), 'invalid_state')

@@ -107,6 +107,8 @@ function activityFixture(t){
   async click(){for(const listener of this.listeners.get('click')||[])await listener({currentTarget:this})}
   focus(options){doc.activeElement=this;this.focusOptions=options}
   scrollIntoView(){}
+  showModal(){this.open=true}
+  close(){this.open=false}
  }
  const root=new Element('main')
  root.id='activity-content'
