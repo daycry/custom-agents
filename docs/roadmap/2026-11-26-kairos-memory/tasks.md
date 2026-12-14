@@ -44,8 +44,8 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 6 — Publicación documental | 4 | 4 | 100.0% | 0 / 27,6h | 0 / 12,72h | 0 / 3,03h | 0 / 8,69M |
 | Fase 7 — Envío episódico (journal e hitos) | 4 | 4 | 100.0% | 0 / 26,4h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 8 — Extensibilidad, ciclo, documentación e interop | 5 | 5 | 100.0% | 0 / 15,0h | 0 / 5,4h | 0 / 1,35h | 0 / 3,88M |
-| Fase 9 — Integración real | 1 | 4 | 25.0% | 0 / 12,6h | 0 / 3,4h | 0 / 0,85h | 0 / 2,50M |
-| **TOTAL** | **28** | **31** | **90.3%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
+| Fase 9 — Integración real | 3 | 4 | 75.0% | 0 / 12,6h | 0 / 3,4h | 0 / 0,85h | 0 / 2,50M |
+| **TOTAL** | **30** | **31** | **96.8%** | **0 / 166,8h** | **0 / 68,28h** | **0 / 17,07h** | **0 / 48,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -1464,7 +1464,8 @@ RED: `tests/test_kairos_it_harness.py -k "rechazo_del_resumen or 4xx_de_la_lapid
 
 - **Descripción**: `ledger-write.py record` deja cada gap con su estado del momento (`pendiente: fix1`) y no admite reescribir un registro con veredicto («abre el intento siguiente»). Pero `ledger-lint.filas_pendientes_de_tarea` une las filas de TODOS los intentos, así que un gap ya corregido y verificado por un intento posterior con veredicto `limpio` sigue contando como pendiente: bloquea `ledger-archive.py --fases-cerradas` (el ledger de esta iniciativa está a 256 KB del tope de 262), el evento `aprobado` de `jira-flow` y los gaps del brief de `task-brief.py`. Regla: una fila pendiente de un intento N de la tarea X deja de contar si hay una sección posterior (intento > N) que menciona X con veredicto del plugin `limpio`; un pendiente sin ese cierre posterior, o con un intento posterior en `gaps`, sigue contando.
 - **Changelog**: Un gap corregido y verificado por una revisión posterior limpia ya no bloquea el archivado ni la aprobación de la tarea.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-14
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,18h
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -1489,6 +1490,8 @@ RED: `tests/test_kairos_it_harness.py -k "rechazo_del_resumen or 4xx_de_la_lapid
 
 **Notas**: la abrió el orquestador el 2026-12-11 al ver que el archivado de las Fases 6 y 8 no podía avanzar.
 
+- (regla vigente tras el fix1, 2026-12-14) La Descripción conserva la regla original. La vigente es más estricta: una fila pendiente solo deja de contar si una sección posterior con registro de `ledger-write.py record`, veredicto `limpio` y `alcance` que incluye TODAS las tareas de la fila la supera; los cierres manuales nunca superan.
+
 
 RED: `test_ledger_lint.py y test_ledger_archive.py (casos de superación)` falló con AssertionError: el cierre limpio dejaba pendientes y bloqueaba el archivo, y el lector de decisiones descartaba pendientes tras gaps o en el mismo intento. 4 failed, 5 passed (exit 1) · 2026-12-11.
 **Evidencia**: La verificación inicial registró 635 pruebas verdes y 167 de prosa, presupuesto y copias, con 1 omitida. En el barrido prearchivo de 73 ledgers y 19 fixtures, T-16, T-21, T-22, T-25, T-27 y T-28 conservaron `limpia` y pasaron a 0 filas pendientes. T-24 pasó de `indeterminada` a `con-hallazgos` con 3 pendientes. El commit `7801794` archivó 9 revisiones y 30 bloques de evidencia de F6 y F8. La evidencia de T-23 se omitió por Notas. Fix1 comparó el antes y el después sobre los mismos 73 ledgers y 19 fixtures sin diferencias (`km/t30f1-antes.txt` y `km/t30f1-despues.txt`). La verificación verde dio 268 passed in 677.12s en ledger, archivo, brief y CLI, 24 en Jira, 164 en vista, copias, prosa y presupuesto, y 10 en el parser compartido. La sonda de `ledger-view` sobre CRLF mostró 0 abiertos. `ledger-lint` dio 0 incoherencias, `lint_plugin` 0 errores y 16 avisos previos, `scope-check` 0 fuera de alcance e interop 84 ficheros al día. `usage-meter` midió 0,10 h IA y 7 min de reloj, con cobertura completa.
@@ -1500,7 +1503,8 @@ RED: `test_ledger_lint.py y test_ledger_view.py (fix1)` falló con 4 failed, 1 p
 
 - **Descripción**: el barrido de T-23 reprodujo en Windows un `EEXIST` del instalador con `openSync(…, "wx")` cuando el HOME o un dotfile se alcanzan por una junction (OneDrive y carpetas redirigidas lo hacen a menudo): el temporal de la escritura atómica se crea por la ruta con la junction y Windows lo resuelve contra la ruta física, donde ya existe. La corrección probada en una copia aislada (3/3) crea el temporal junto al destino REAL (ruta física resuelta) y renombra allí. Sin esto, `npx … install` falla en equipos con el perfil en OneDrive.
 - **Changelog**: El instalador funciona en Windows cuando la carpeta de usuario o un fichero de configuración pasan por una junction (OneDrive, carpetas redirigidas).
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-14
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real 0,16h (GREEN, `usage-meter`, 54 min de reloj)
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -1687,4 +1691,21 @@ Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Result
 
 Selección (`review-lens-select`, `cc28cf2..223c85f`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 3 Minor. Por tarea: T-24 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-30 y T-31 - fix1 verificado; 1 Minor de documentacion corregido (T-30, T-31)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-30","T-31"],"hallazgos":[{"correccion":"corregido por el orquestador en 50e108b (README) y nota con la regla vigente en T-30","estado":"corregido","evidencia":"agent-kits/shared/README.md:31","gap":"el README del kit y la descripcion de T-30 describian la regla anterior al fix1","grado":"Minor","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-30"]}],"id":"R2:T-30,T-31","intento":2,"lentes":{"A":"hallazgos","B":"sin-hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-30":"limpia","T-31":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"sin cambios de seguridad"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"bd91467..0f0b848"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | el README del kit y la descripcion de T-30 describian la regla anterior al fix1 (A) | T-30 | corregido: corregido por el orquestador en 50e108b (README) y nota con la regla vigente en T-30 | agent-kits/shared/README.md:31 |
+
+Selección (`review-lens-select`, `bd91467..0f0b848`): C no marcada · D no marcada.
+Lentes: A con hallazgos · B sin hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-30 limpia, T-31 limpia.
 <!-- fin del registro de revisión -->
