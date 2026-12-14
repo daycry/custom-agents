@@ -1387,13 +1387,13 @@ RED: `test_kairos_episodios.py -k fecha_episodica` → `9 failed, 9 passed` (exi
 
 ## Fase 9 — Integración real
 
-**Estado**: en-progreso · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
 
 ### T-24 — Guion de CA-20, arnés completo y evidencia contra el servidor real
 
 - **Descripción**: `kairos-it.py --fase todo` encadena lectura, publicación idempotente, conciliación, revocación y `remember`; se prepara el guion de «Criterios de aceptación para el equipo consumidor» (repo knowledge-graphs, `docs/integration.md`) y se recoge la evidencia que ejecutan la sesión kairos o el usuario contra su pila, con versiones, IDs de prueba y resultados, sin claves. Lo no verificable en real (hito B aún sin publicar) se marca «solo servidor falso».
 - **Changelog**: Integración con Kairos verificada contra un servidor real de pruebas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,6h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -1712,4 +1712,23 @@ Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `bd91467..0f0b848`): C no marcada · D no marcada.
 Lentes: A con hallazgos · B sin hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-30 limpia, T-31 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 4: Fase 9 (T-24) - fix3 verificado; 0 Critical ni Important; 3 Minor — ciclo 2, abierto con OK del usuario: «el usuario respondio continua tras la pregunta del ciclo nuevo, 2026-12-14» (T-24)
+
+Pendiente de revisión; sin veredicto.
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-24"],"hallazgos":[{"correccion":"fix4","estado":"pendiente","evidencia":"tests/integration/kairos-it.py:297-299,354 (sonda rev/t24-4/test_probe_lag.py)","gap":"regresion del fix3: una respuesta perdida con recibo diferido da un falso no se confirmo y deja el evento de prueba sin limpiar","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-24"]},{"correccion":"fix4","estado":"pendiente","evidencia":"tests/integration/kairos-it.py:356-359","gap":"un fallo de limpieza tras una captura fallida solo deja rastro con KAIROS_IT_DEBUG","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-24"]},{"correccion":"fix4","estado":"pendiente","evidencia":"docs/roadmap/2026-11-26-kairos-memory/testing/ca-20-guion.md:21","gap":"el guion de CA-20 sigue diciendo solo servidor falso para la fase episodica que el informe da por verificada en real","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-24"]}],"id":"R4:T-24","intento":4,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-24":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"trazas y mensajes nuevos del arnes"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"320c991..4122f02"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | regresion del fix3: una respuesta perdida con recibo diferido da un falso no se confirmo y deja el evento de prueba sin limpiar (B) | T-24 | pendiente: fix4 | tests/integration/kairos-it.py:297-299,354 (sonda rev/t24-4/test_probe_lag.py) |
+| 2 | Minor | un fallo de limpieza tras una captura fallida solo deja rastro con KAIROS_IT_DEBUG (B) | T-24 | pendiente: fix4 | tests/integration/kairos-it.py:356-359 |
+| 3 | Minor | el guion de CA-20 sigue diciendo solo servidor falso para la fase episodica que el informe da por verificada en real (A) | T-24 | pendiente: fix4 | docs/roadmap/2026-11-26-kairos-memory/testing/ca-20-guion.md:21 |
+
+Selección (`review-lens-select`, `320c991..4122f02`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-24 limpia.
 <!-- fin del registro de revisión -->
