@@ -4019,7 +4019,7 @@ test("instalar, reinstalar y desinstalar con HOME y .claude enlazados", (t) => {
 
 for (const enlazado of [true, false]) {
   const ruta = enlazado ? "directorio enlazado" : "directorio sin enlaces"
-  test(`T-31: escritura atómica y limpieza tras un fallo de rename en ${ruta}`, (t) => {
+  test(`escritura atómica y limpieza tras un fallo de rename en ${ruta}`, (t) => {
     const raiz = realpathSync(tmpProj())
     t.after(() => rmSync(raiz, { recursive: true, force: true }))
     const fisico = join(raiz, "config-real")

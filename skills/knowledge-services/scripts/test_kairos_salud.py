@@ -310,7 +310,7 @@ def test_tabla_clasifica_el_mensaje_entero_y_extrae_la_espera(error_rules, messa
         assert match_error(error_rules, extended) == ("fallo", None)
 
 
-def test_t27_tabla_clasifica_el_presupuesto_de_reescaneo_por_fullmatch(error_rules):
+def test_tabla_clasifica_el_presupuesto_de_reescaneo_por_fullmatch(error_rules):
     mensaje = "Error executing tool remember: Serialized privacy input exceeds its scan budget"
     assert match_error(error_rules, mensaje) == ("permanente", None)
     for variante in (f"prefijo {mensaje}", f"{mensaje} extra", f"{mensaje}\n"):

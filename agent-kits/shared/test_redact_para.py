@@ -68,7 +68,7 @@ with _CONTRATO.open(encoding="utf-8") as _fh:
 _CASOS_CONTRATO = {caso["id"]: caso for caso in _CONTRATO_PRIVACIDAD["cases"]}
 
 
-def test_t27_copias_del_cliente_y_del_contrato_con_sha256():
+def test_copias_del_cliente_y_del_contrato_con_sha256():
     copias = SERVIDOR["copias_adicionales"]
     assert set(copias) == {"privacy-client-copy.mjs", _CONTRATO.name}
     for nombre, sha256 in {
@@ -105,7 +105,7 @@ def test_t27_copias_del_cliente_y_del_contrato_con_sha256():
     "curl-squeezed-backtick",
     "curl-squeezed-caret",
 ])
-def test_t27_superconjunto_del_contrato_v2(caso_id):
+def test_superconjunto_del_contrato_v2_quita_y_conserva_lo_pactado(caso_id):
     caso = _CASOS_CONTRATO[caso_id]
     salida = redact.redactar_para(caso["input"], MARCA)
     assert all(fragmento not in salida for fragmento in caso["must_remove"]), salida
@@ -136,14 +136,14 @@ def test_t27_superconjunto_del_contrato_v2(caso_id):
     "curl-argv-not-wrapped",
     "curl-argv-wrapper-placeholder",
 ])
-def test_t29_superconjunto_del_contrato_v2(caso_id):
+def test_superconjunto_del_contrato_v2_en_propiedades_java_y_envoltorios_de_curl(caso_id):
     caso = _CASOS_CONTRATO[caso_id]
     salida = redact.redactar_para(caso["input"], MARCA)
     assert not oraculo_detecta(salida), repr(salida)
     assert all(fragmento not in salida for fragmento in caso["must_remove"]), repr(salida)
 
 
-def test_t29_argv_de_curl_en_json_decodificado():
+def test_argv_de_curl_en_json_decodificado():
     caso = _CASOS_CONTRATO["curl-argv-wrapper-option-in-object"]
     entrada = json.loads(caso["input"])
     salida = redact.redactar_estructura_para(entrada, MARCA)
@@ -153,7 +153,7 @@ def test_t29_argv_de_curl_en_json_decodificado():
 
 
 @pytest.mark.parametrize("separador", _CONTRATO_PRIVACIDAD["token_boundaries"]["separators"])
-def test_t27_fronteras_de_token_del_contrato_v2(separador):
+def test_fronteras_de_token_del_contrato_v2(separador):
     fallos = []
     for prefijo, fragmentos in _CONTRATO_PRIVACIDAD["token_boundaries"]["tokens"]:
         texto = "log" + separador + prefijo + "".join(fragmentos)
@@ -178,7 +178,7 @@ def test_t27_fronteras_de_token_del_contrato_v2(separador):
     "json-shadowed-public-member",
     "json-duplicate-property-last-value",
 ])
-def test_t27_claves_json_y_miembros_duplicados(caso_id):
+def test_claves_json_y_miembros_duplicados(caso_id):
     caso = _CASOS_CONTRATO[caso_id]
     entrada = caso["input"]
     esperado = caso.get("expect_server", caso["expect"].replace("[REDACTED]", MARCA))
@@ -648,7 +648,7 @@ def test_redacta_continuaciones_yaml_de_valores_planos(final_cabecera, final_cue
     pytest.param("password: abc\n\n", id="linea-en-blanco"),
     pytest.param("? password\n: abc\n", id="clave-explicita"),
 ])
-def test_t27_continuaciones_de_escalar_plano(cabecera):
+def test_continuaciones_de_escalar_plano(cabecera):
     secreto = "valorCorto"
     texto = f"{cabecera}    {secreto}\nnext: visible\n"
     salida = redact.redactar_para(texto, MARCA)
@@ -657,14 +657,25 @@ def test_t27_continuaciones_de_escalar_plano(cabecera):
     assert redact.redactar_para(salida, MARCA) == salida
 
 
+def _mejor_de_tres(reloj, texto):
+    """Salida y menor tiempo de tres redacciones de `texto`. Con la máquina cargada (CI en paralelo, poca
+    memoria) una sola medida puede inflarse varias veces; un coste cuadrático, en cambio, sale en las tres."""
+    mejor = None
+    for _ in range(3):
+        inicio = reloj()
+        salida = redact.redactar_para(texto, MARCA)
+        segundos = reloj() - inicio
+        mejor = segundos if mejor is None else min(mejor, segundos)
+    return salida, mejor
+
+
 @pytest.mark.serie
-def test_t27_coste_de_cadena_cr_en_frio():
+def test_coste_de_cadena_cr_en_frio():
     tiempos = []
     for tamano in (128 * 1024, 1024 * 1024):
         texto = "k\r" * (tamano // 2) + ": |"
-        inicio = time.perf_counter()
-        salida = redact.redactar_para(texto, MARCA)
-        tiempos.append(time.perf_counter() - inicio)
+        salida, segundos = _mejor_de_tres(time.perf_counter, texto)
+        tiempos.append(segundos)
         assert salida == texto
     pequeno, grande = tiempos
     # a6183bb tardaba alrededor de 1 s por MiB. El margen coincide con el tope de --check.
@@ -1211,7 +1222,7 @@ _CLAVES_CON_SECRETO = {
 
 @pytest.mark.parametrize("clave", _CLAVES_CON_SECRETO.values(), ids=_CLAVES_CON_SECRETO)
 @pytest.mark.parametrize("anidada", [False, True], ids=["directa", "anidada"])
-def test_t27_claves_con_secreto_en_structured(clave, anidada):
+def test_claves_con_secreto_en_structured(clave, anidada):
     def payload(nombre):
         campo = {nombre: "visible", "password": MARCA}
         return {"structured": {"observaciones": [campo]} if anidada else campo}
@@ -1228,7 +1239,7 @@ def test_t27_claves_con_secreto_en_structured(clave, anidada):
 
 
 @pytest.mark.parametrize("clave", _CLAVES_CON_SECRETO.values(), ids=_CLAVES_CON_SECRETO)
-def test_t27_clave_secreta_en_json_de_un_campo_structured(clave):
+def test_clave_secreta_en_json_de_un_campo_structured(clave):
     observacion = {
         "schema_version": "observation.v1", "type": "decision", "title": "Resumen",
         "facts": [], "concepts": [], "files_read": [], "files_modified": [],
@@ -1245,7 +1256,7 @@ def test_t27_clave_secreta_en_json_de_un_campo_structured(clave):
     }
 
 
-def test_t27_fuzz_superconjunto_con_claves_secretas():
+def test_fuzz_superconjunto_con_claves_secretas():
     azar = random.Random(27)
     fallos = []
     for i in range(120):
@@ -1271,7 +1282,7 @@ def test_t27_fuzz_superconjunto_con_claves_secretas():
     pytest.param("password%3dabc", "abc", id="igual-percent-encoded-minuscula"),
     pytest.param("Zx8K2pQ9vL3mN7rT5wY1aB", "Zx8K2pQ9vL3mN7rT5wY1aB", id="alta-entropia-sin-nombre"),
 ])
-def test_t27_formas_locales_de_secreto(texto, secreto):
+def test_formas_locales_de_secreto(texto, secreto):
     salida = redact.redactar_para(texto, MARCA)
     assert secreto not in salida and MARCA in salida, salida
     assert not oraculo_detecta(salida) and redact.redactar_para(salida, MARCA) == salida
@@ -1284,7 +1295,7 @@ def _json_en_capas(texto, capas):
 
 
 @pytest.mark.serie
-def test_t27_coste_lineal_del_reescaneo():
+def test_coste_lineal_del_reescaneo():
     def medir(repeticiones):
         entrada = {"nota": _json_en_capas("nota publica. " * repeticiones, 3)}
         tiempos = []
@@ -1310,7 +1321,7 @@ def _decision_local(api, entrada):
 
 @pytest.mark.parametrize("api", ["redactar_estructura_para", "preparar_envio"])
 @pytest.mark.parametrize("como_clave", [False, True], ids=["valor", "clave"])
-def test_t27_presupuesto_por_cadena_cuenta_claves_y_no_toma_relleno(api, como_clave):
+def test_presupuesto_por_cadena_cuenta_claves_y_no_toma_relleno(api, como_clave):
     anidado = _json_en_capas("nota publica. " * 100, 5)
     entrada = {anidado: None, "relleno": "x" * 20000} if como_clave else {
         "nota": anidado, "relleno": "x" * 20000,
@@ -1324,7 +1335,7 @@ def test_t27_presupuesto_por_cadena_cuenta_claves_y_no_toma_relleno(api, como_cl
     assert not acepta, f"{api} acepta el JSON que el oráculo rechaza"
 
 
-def test_t27_fuzz_de_decisiones_de_presupuesto():
+def test_fuzz_de_decisiones_de_presupuesto():
     azar = random.Random(72)
     fallos = []
     decisiones = set()
@@ -1347,7 +1358,7 @@ def test_t27_fuzz_de_decisiones_de_presupuesto():
 
 
 @pytest.mark.parametrize("api", ["redactar_para", "redactar_estructura_para", "preparar_envio"])
-def test_t27_json_que_supera_la_recursion_del_parser(api):
+def test_json_que_supera_la_recursion_del_parser(api):
     profundidad = max(8000, sys.getrecursionlimit() + 1)
     texto = "[" * profundidad + "0" + "]" * profundidad
     with pytest.raises(RecursionError):
@@ -1419,7 +1430,7 @@ _ESPACIOS_FIX1 = ("\xa0", "\u2028", "\u3000", "\u2003", "\u202f", "\x85", "\x0b"
 
 
 @pytest.mark.parametrize("espacio", _ESPACIOS_FIX1, ids=lambda c: f"U+{ord(c):04X}")
-def test_t27_fix1_h1_sangria_de_secuencia_yaml(espacio):
+def test_sangria_de_secuencia_yaml(espacio):
     entradas = (f"token:{espacio}- hunter2", f"token:\n{espacio}- hunter2",
                 f"token:\r\n{espacio}  - hunter2\r\n", f"token:\n\t{espacio}- hunter2")
     for entrada in entradas:
@@ -1438,7 +1449,7 @@ def test_t27_fix1_h1_sangria_de_secuencia_yaml(espacio):
     pytest.param("\x0c- \u2028", "", id="U+2028"),
     pytest.param("\x0c- \x1c", "\nnext: 1", id="U+001C-con-campo-siguiente"),
 ])
-def test_t29_elemento_yaml_con_un_solo_espacio(item, resto):
+def test_elemento_yaml_con_un_solo_espacio(item, resto):
     entrada = f"password:\n{item}{resto}"
     salida = redact.redactar_para(entrada, MARCA)
     assert not oraculo_detecta(salida), repr(salida)
@@ -1446,7 +1457,7 @@ def test_t29_elemento_yaml_con_un_solo_espacio(item, resto):
 
 
 @pytest.mark.parametrize("espacio", _ESPACIOS_FIX1, ids=lambda c: f"U+{ord(c):04X}")
-def test_t27_fix1_h2_espacio_tras_separador(espacio):
+def test_espacio_tras_separador(espacio):
     entradas = (f"password={espacio}hunter2", f"password:{espacio}hunter2",
                 f"token={espacio}x", f"password ={espacio}hunter2 fin")
     for entrada, secreto in zip(entradas, ("hunter2", "hunter2", "x", "hunter2")):
@@ -1455,7 +1466,7 @@ def test_t27_fix1_h2_espacio_tras_separador(espacio):
         assert not oraculo_detecta(salida) and redact.redactar_para(salida, MARCA) == salida
 
 
-def test_t27_fix1_h3_propiedad_java_al_inicio_y_en_argv():
+def test_propiedad_java_al_inicio_y_en_argv():
     argumento = "-Dpassword=hunter2x"
     entrada = {"structured": {"argv": ["java", argumento, "-jar", "a.jar"]}}
     esperado = "-Dpassword=" + MARCA
@@ -1464,7 +1475,7 @@ def test_t27_fix1_h3_propiedad_java_al_inicio_y_en_argv():
     assert (salida, json.loads(cuerpo)["structured"]["argv"][1]) == (esperado, esperado)
 
 
-def test_t27_fix1_h4_triple_json_con_marcador_exacto():
+def test_triple_json_con_marcador_exacto():
     entrada = json.dumps(json.dumps(json.dumps({"token": "1"})))
     assert oraculo_detecta(entrada)
     salida = redact.redactar_para(entrada, MARCA)
@@ -1474,7 +1485,7 @@ def test_t27_fix1_h4_triple_json_con_marcador_exacto():
     assert redact.redactar_para(salida, MARCA) == salida
 
 
-def test_t27_fix1_h5_hf_repetido_con_un_mismo_hash():
+def test_hf_repetido_con_un_mismo_hash():
     entrada = "hf_" + "a" * 34
     salida = redact.redactar_para(entrada, MARCA)
     cuerpo, sha = redact.preparar_envio({"nota": entrada}, MARCA)
@@ -1484,25 +1495,24 @@ def test_t27_fix1_h5_hf_repetido_con_un_mismo_hash():
 
 
 @pytest.mark.serie
-def test_t27_fix1_h6_coste_de_racha_de_escapes():
-    _comprobar_coste_t27(r"\u0070", 15, sin_cambios=True)
+def test_coste_de_racha_de_escapes():
+    _comprobar_coste_lineal(r"\u0070", 15, sin_cambios=True)
 
 
 @pytest.mark.serie
-def test_t27_fix1_h7_coste_y_fin_de_linea_yaml():
+def test_coste_y_fin_de_linea_yaml():
     for linea in ("- password: a\n", "sig: |\n"):
-        _comprobar_coste_t27(linea, 18)
+        _comprobar_coste_lineal(linea, 18)
     for entrada in ("sig: |\n  final", "password: a\n  final"):
         assert not redact.redactar_para(entrada, MARCA).endswith("\n"), repr(entrada)
 
 
-def _comprobar_coste_t27(patron, limite_cpu, *, sin_cambios=False):
+def _comprobar_coste_lineal(patron, limite_cpu, *, sin_cambios=False):
     tiempos = []
     for tamano in (128 * 1024, 1024 * 1024):
         entrada = (patron * (tamano // len(patron) + 1))[:tamano].rstrip("\n")
-        inicio = time.process_time()
-        salida = redact.redactar_para(entrada, MARCA)
-        tiempos.append(time.process_time() - inicio)
+        salida, segundos = _mejor_de_tres(time.process_time, entrada)
+        tiempos.append(segundos)
         assert not salida.endswith("\n"), repr(patron)
         if sin_cambios:
             assert salida == entrada
@@ -1517,7 +1527,7 @@ def _comprobar_coste_t27(patron, limite_cpu, *, sin_cambios=False):
 @pytest.mark.parametrize("prefijo", ["password=", "token: ", "--password="])
 @pytest.mark.parametrize("envoltorio", ["json", "traza", "fragmento", "json-con-traza"])
 @pytest.mark.parametrize("valor", ["  ", " hunter2x\\  "])
-def test_t27_fix2_fin_del_valor_escapado(nivel, prefijo, envoltorio, valor):
+def test_fin_del_valor_escapado(nivel, prefijo, envoltorio, valor):
     entrada = f'{prefijo}"{valor}"'
     esperado = f'{prefijo}"{MARCA}"'
     for capa in range(nivel):
@@ -1538,7 +1548,7 @@ def test_t27_fix2_fin_del_valor_escapado(nivel, prefijo, envoltorio, valor):
 
 
 @pytest.mark.parametrize("nivel", range(1, 5))
-def test_t27_fix2_fin_del_valor_sin_comillas_en_cadena_escapada(nivel):
+def test_fin_del_valor_sin_comillas_en_cadena_escapada(nivel):
     comilla = "\\" * (2**nivel - 1) + '"'
     entrada = f"log {{{comilla}nota{comilla}:{comilla}password=hunter2x{comilla}}} fin"
     esperado = entrada.replace("hunter2x", MARCA)
@@ -1548,7 +1558,7 @@ def test_t27_fix2_fin_del_valor_sin_comillas_en_cadena_escapada(nivel):
 
 @pytest.mark.parametrize("espacio", ["\xa0", "\u2028", "\u3000", "\u2003"])
 @pytest.mark.parametrize("cola", ["", "\r\nnext", "hunter2x fin", '"'])
-def test_t27_fix2_opcion_con_espacio_ascii_y_unicode(espacio, cola):
+def test_opcion_con_espacio_ascii_y_unicode(espacio, cola):
     entrada = f"--password {espacio}{cola}"
     esperado = f"--password {MARCA}{' fin' if cola == 'hunter2x fin' else cola}"
     acepta, salida = _decision_local("redactar_para", entrada)
