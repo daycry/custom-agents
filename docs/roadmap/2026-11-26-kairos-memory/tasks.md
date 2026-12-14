@@ -1387,13 +1387,13 @@ RED: `test_kairos_episodios.py -k fecha_episodica` → `9 failed, 9 passed` (exi
 
 ## Fase 9 — Integración real
 
-**Estado**: en-revision · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 1,8h IA (1,5h base: implementación 0,9 · revisión 0,3 · corrección 0,3) · **Real**: — · **Coste est.**: 340 € · **Tokens est.**: 1,29M · **Lentes**: A + B
 
 ### T-24 — Guion de CA-20, arnés completo y evidencia contra el servidor real
 
 - **Descripción**: `kairos-it.py --fase todo` encadena lectura, publicación idempotente, conciliación, revocación y `remember`; se prepara el guion de «Criterios de aceptación para el equipo consumidor» (repo knowledge-graphs, `docs/integration.md`) y se recoge la evidencia que ejecutan la sesión kairos o el usuario contra su pila, con versiones, IDs de prueba y resultados, sin claves. Lo no verificable en real (hito B aún sin publicar) se marca «solo servidor falso».
 - **Changelog**: Integración con Kairos verificada contra un servidor real de pruebas.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6,6h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -1659,4 +1659,24 @@ Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `ad8e41c..4c26c6f`): C no marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 1 Important, 3 Minor. Por tarea: T-30 con hallazgos, T-31 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: Fase 9 (T-24) - arnes tras CA-20; 1 Important de evidencia en el ledger y 3 Minor (T-24)
+
+**Veredicto del plugin**: gaps (T-24)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-24"],"hallazgos":[{"correccion":"fix3","estado":"pendiente","evidencia":"docs/roadmap/2026-11-26-kairos-memory/tasks.md bloque de T-24","gap":"falta en el ledger la linea RED y la evidencia GREEN del par a315dc7 y 223c85f (lapida con content); solo constan en los mensajes de commit","grado":"Important","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-24"]},{"correccion":"fix3","estado":"pendiente","evidencia":"tests/integration/kairos-it.py:146-150,323-334 (sonda rev/t24-3)","gap":"si Kairos rechaza la captura, episodic-sync sale con 0 y el arnes descarta su stderr: espera 8 s y diagnostica mal la causa","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-24"]},{"correccion":"fix3","estado":"pendiente","evidencia":"tests/integration/kairos-it.py:297-301,333-337 (sonda rev/t24-3)","gap":"un rechazo HTTP 4xx de la lapida espera 8 s y se atribuye a estado episodico; un fallo en el finally sustituye al fallo original de la captura","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-24"]},{"correccion":"fix3","estado":"pendiente","evidencia":"docs/roadmap/2026-11-26-kairos-memory/testing/kairos-it-real.md:15-24,46-51","gap":"el informe de CA-20 conserva una tabla de requisitos obsoleta tras el OK 14 y no coincide con los pendientes del guion","grado":"Minor","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-24"]}],"id":"R3:T-24","intento":3,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-24":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"trazas de depuracion: posibles fugas de claves o contenido"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"cc28cf2..223c85f"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | falta en el ledger la linea RED y la evidencia GREEN del par a315dc7 y 223c85f (lapida con content); solo constan en los mensajes de commit (A) | T-24 | pendiente: fix3 | docs/roadmap/2026-11-26-kairos-memory/tasks.md bloque de T-24 |
+| 2 | Minor | si Kairos rechaza la captura, episodic-sync sale con 0 y el arnes descarta su stderr: espera 8 s y diagnostica mal la causa (B) | T-24 | pendiente: fix3 | tests/integration/kairos-it.py:146-150,323-334 (sonda rev/t24-3) |
+| 3 | Minor | un rechazo HTTP 4xx de la lapida espera 8 s y se atribuye a estado episodico; un fallo en el finally sustituye al fallo original de la captura (B) | T-24 | pendiente: fix3 | tests/integration/kairos-it.py:297-301,333-337 (sonda rev/t24-3) |
+| 4 | Minor | el informe de CA-20 conserva una tabla de requisitos obsoleta tras el OK 14 y no coincide con los pendientes del guion (A) | T-24 | pendiente: fix3 | docs/roadmap/2026-11-26-kairos-memory/testing/kairos-it-real.md:15-24,46-51 |
+
+Selección (`review-lens-select`, `cc28cf2..223c85f`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 3 Minor. Por tarea: T-24 con hallazgos.
 <!-- fin del registro de revisión -->
