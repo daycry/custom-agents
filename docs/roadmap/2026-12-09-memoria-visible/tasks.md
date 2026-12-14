@@ -750,14 +750,14 @@ RED: `tests/test_console_service.py -k espera (+ listener comodín real, árbol 
 
 ## Fase 5 — Sesiones
 
-**Estado**: borrador · **Estimado**: 5,2h IA · **Real**: — · **Coste est.**: 910 € · **Tokens est.**: 3,73M
+**Estado**: en-revision · **Estimado**: 5,2h IA · **Real**: — · **Coste est.**: 910 € · **Tokens est.**: 3,73M
 
 > Todo en `console-sessions.js`: tareas serializadas en una sola rama.
 
 ### T-18 — U2: Sesiones con títulos llanos, recuento con mínimo y vacío por filtro
 
 - **Descripción**: Títulos «Conversaciones que puedes continuar aquí» y «Encontradas en otras aplicaciones · solo consulta». El recuento usa `sessionCountLabel` (fuente única con Inicio). El vacío por filtro dice «No hay conversaciones con ese título» y ofrece **Quitar filtro**, que devuelve el foco al buscador.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,1h · real —
 - **Supervisión**: est. 0,28h (≈25 % IA) · real —
@@ -766,25 +766,34 @@ RED: `tests/test_console_service.py -k espera (+ listener comodín real, árbol 
 - **Tipo**: frontend
 - **Archivos**: `skills/plugin-panel/assets/console-sessions.js`, `skills/plugin-panel/assets/console-dom.js`, `tests/console-live.test.mjs`
 - **Cubre (tests)**: E2E-05
+- **Changelog**: Sesiones muestra el mismo recuento que Inicio (con «≥» si la lectura es parcial), títulos llanos para las conversaciones propias y las externas, y un vacío por filtro con «Quitar filtro».
 - **Verificación**:
   - `node --test tests/console-live.test.mjs` → verde: recuento igual en Inicio y Sesiones, títulos y Quitar filtro con foco (CA-05..CA-07)
 
 **Criterios de aceptación**
-- [ ] Cobertura parcial con 3 sesiones: mismo prefijo de mínimo en Inicio y Sesiones y un test afirma que Sesiones usa `sessionCountLabel` (CA-05)
-- [ ] Títulos exactos (CA-06)
-- [ ] Filtro sin aciertos: mensaje, **Quitar filtro**, foco al buscador y sin invitar a abrir sesión nueva (CA-07)
+- [x] Cobertura parcial con 3 sesiones: mismo prefijo de mínimo en Inicio y Sesiones y un test afirma que Sesiones usa `sessionCountLabel` (CA-05)
+- [x] Títulos exactos (CA-06)
+- [x] Filtro sin aciertos: mensaje, **Quitar filtro**, foco al buscador y sin invitar a abrir sesión nueva (CA-07)
 
 **Subtareas**
-- [ ] Títulos
-- [ ] Recuento único
-- [ ] Vacío por filtro
+- [x] Títulos
+- [x] Recuento único
+- [x] Vacío por filtro
 
 **Notas**: Origen: `consola-ux` C02 (U2 Sesiones); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `skills/plugin-panel/assets/console-dom.js:58-62` (`sessionCountLabel`); texto antiguo en `console-sessions.js:66,224`.
+
+
+RED: `tests/console-live.test.mjs (recuento compartido, títulos, vacío por filtro, Quitar filtro)` falló con 5 en rojo por aserción: Sesiones mostraba 3 en vez de «≥ 3», no usaba sessionCountLabel, títulos antiguos y el vacío por filtro no existía; node --test exit 1 · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14. RED: `tests/console-live.test.mjs` falló con 5 pruebas en rojo (recuento 3 en vez de «≥ 3», Sesiones sin `sessionCountLabel`, títulos antiguos, sin vacío por filtro ni «Quitar filtro»); commit RED anterior al GREEN.
+
+- `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 56 · pass 56 · fail 0` (con las pruebas de T-19 y T-20 ya incluidas). Recuento igual en Inicio y Sesiones con cobertura parcial; títulos «Conversaciones que puedes continuar aquí» y «Encontradas en otras aplicaciones · solo consulta»; el filtro sin aciertos dice «No hay conversaciones con ese título», no invita a abrir sesión y **Quitar filtro** vacía el campo, devuelve las tres conversaciones y enfoca el buscador.
+- Deuda: `docs/guides/session-visibility.md` (+ espejo EN) sigue nombrando «Sesiones externas del proyecto»; va a T-26/T-31.
 
 ### T-19 — U9: conversaciones propias primero e ID externos plegados
 
 - **Descripción**: Las conversaciones propias van primero en el DOM y en el orden del tabulador; los ID externos se pliegan bajo «Datos técnicos» (`<details>`).
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,7h · real —
 - **Supervisión**: est. 0,42h (≈25 % IA) · real —
@@ -793,51 +802,70 @@ RED: `tests/test_console_service.py -k espera (+ listener comodín real, árbol 
 - **Tipo**: frontend
 - **Archivos**: `skills/plugin-panel/assets/control-center.html`, `skills/plugin-panel/assets/console-sessions.js`, `skills/plugin-panel/assets/control-center.css`, `tests/test_console_snapshots.py`
 - **Cubre (tests)**: E2E-05
+- **Changelog**: En Sesiones, las conversaciones que puedes continuar van primero y los identificadores de las sesiones externas quedan plegados bajo «Datos técnicos».
 - **Verificación**:
   - `python -m pytest -q tests/test_console_snapshots.py` → verde con el nuevo orden del DOM
   - `node --test tests/console-live.test.mjs` → verde: con 30 sesiones externas el primer bloque es el propio (CA-25)
 
 **Criterios de aceptación**
-- [ ] Con 30 sesiones externas el primer bloque del DOM y del tabulador es «Conversaciones que puedes continuar aquí» y los ID externos están en `<details>` (CA-25)
-- [ ] Los snapshots y E2E existentes que fijaban el orden antiguo se actualizan en la misma tarea
+- [x] Con 30 sesiones externas el primer bloque del DOM y del tabulador es «Conversaciones que puedes continuar aquí» y los ID externos están en `<details>` (CA-25)
+- [x] Los snapshots y E2E existentes que fijaban el orden antiguo se actualizan en la misma tarea
 
 **Subtareas**
-- [ ] Orden de bloques
-- [ ] Plegado de ID
-- [ ] Snapshots
+- [x] Orden de bloques
+- [x] Plegado de ID
+- [x] Snapshots
 
 **Notas**: Origen: `consola-ux` C09 (U9 densidad de Sesiones); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Mismo fichero que T-18 y T-20: serializadas. Patron: `skills/plugin-panel/assets/control-center.html:55-62`.
+
+
+RED: `tests/console-live.test.mjs (orden propio primero, ID plegados)` falló con 2 en rojo por aserción: el inventario externo precedía a session-list en el HTML y los ID salían sin details «Datos técnicos»; node --test exit 1 · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14. RED: `tests/console-live.test.mjs` falló con 2 pruebas en rojo (el inventario externo precedía a `session-list` en el HTML; los ID salían fuera de `<details>`); commit RED anterior al GREEN.
+
+- `python -m pytest -q tests/test_console_snapshots.py` → exit 0, `3 passed in 0.26s` (no fijaba el orden del DOM: es de la clase `Snapshots`; sin cambios).
+- `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 56 · pass 56 · fail 0`: el HTML pone `session-list` antes que `native-session-inventory`, sin `tabindex` positivo, y con 30 sesiones externas hay 30 `<details>` con «Datos técnicos» y ningún `<code>` con ID fuera de ellos. `tests/e2e/control-center.mjs` no fija el orden antiguo (solo lee el texto del inventario): sin cambios.
 
 ### T-20 — U6: `aria-current`, nombre accesible y foco por ID al refrescar
 
 - **Descripción**: La conversación elegida lleva `aria-current="true"` y cada botón un nombre accesible con título, entorno, estado y antigüedad. El foco se conserva por ID cuando el sondeo renueva la lista sin desplazar la página (usa el ayudante de T-06).
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
 - **Previsión IA**: 1,58M in / 138k out tok · 14 €
 - **Dependencias**: T-19, T-06
 - **Tipo**: frontend
-- **Archivos**: `skills/plugin-panel/assets/console-sessions.js`, `skills/plugin-panel/assets/console-dom.js`, `tests/console-live.test.mjs`, `tests/test_console_errors_and_live_region.py`
+- **Archivos**: `skills/plugin-panel/assets/console-sessions.js`, `skills/plugin-panel/assets/console-dom.js`, `tests/console-live.test.mjs`, `tests/test_console_errors_and_live_region.py`, `skills/plugin-panel/assets/console-context.js` (deuda de la Fase 2: respaldo de foco)
 - **Cubre (tests)**: E2E-09
+- **Changelog**: La lista de Sesiones marca la conversación elegida, da a cada botón un nombre completo y conserva el foco al renovarse; en Actividad el foco no se pierde si desaparece la ejecución enfocada.
 - **Verificación**:
   - `node --test tests/console-live.test.mjs` → verde: `aria-current`, nombre accesible y foco estable tras sondeo (CA-19, CA-20)
 
 **Criterios de aceptación**
-- [ ] La elegida lleva `aria-current="true"` y los botones tienen nombre con título, entorno, estado y antigüedad (CA-19)
-- [ ] Foco en la tercera conversación: un sondeo que no cambia IDs deja el foco ahí y la página no se desplaza (CA-20)
-- [ ] El foco no depende del orden antiguo de T-19
+- [x] La elegida lleva `aria-current="true"` y los botones tienen nombre con título, entorno, estado y antigüedad (CA-19)
+- [x] Foco en la tercera conversación: un sondeo que no cambia IDs deja el foco ahí y la página no se desplaza (CA-20)
+- [x] El foco no depende del orden antiguo de T-19
 
 **Subtareas**
-- [ ] `aria-current` y nombre accesible
-- [ ] Foco por ID tras el sondeo
-- [ ] Caso del reordenado
+- [x] `aria-current` y nombre accesible
+- [x] Foco por ID tras el sondeo
+- [x] Caso del reordenado
 
 **Notas**: Origen: `consola-ux` C06 (U6 accesibilidad); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron actual: clase `selected` sin estado accesible en `skills/plugin-panel/assets/console-sessions.js:69-70`. Foco = estado (corrección al 100 %).
 
-- (deuda de la revisión de la Fase 2, intento 1) Si la ejecución enfocada desaparece tras el sondeo, el foco cae a `body` (`console-context.js:299`): darle un respaldo, como ya tiene `closeRun`.
+- (HECHO en T-20; deuda de la revisión de la Fase 2, intento 1) Si la ejecución enfocada desaparece tras el sondeo, el foco cae a `body` (`console-context.js:299`): darle un respaldo, como ya tiene `closeRun`.
 
 ---
+
+
+RED: `tests/console-live.test.mjs (aria-current, nombre accesible, foco por ID, respaldo de foco de Actividad)` falló con 4 en rojo por aserción: las filas no tenían id ni aria-current, el foco caía a body tras el sondeo y al desaparecer la ejecución enfocada; node --test exit 1 · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14. RED: `tests/console-live.test.mjs` falló con 4 pruebas en rojo (filas sin `id` ni `aria-current`, foco perdido tras el sondeo y al reordenar, foco a `body` si desaparece la ejecución enfocada); commit RED anterior al GREEN.
+
+- `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 56 · pass 56 · fail 0`: la elegida lleva `aria-current="true"`, las demás ninguno, y cada fila el nombre «título · entorno · estado · antigüedad»; con el foco en la tercera, un sondeo que renueva la lista (y otro que la reordena) la deja enfocada por ID y con `preventScroll`.
+- `python -m pytest -q tests/test_console_errors_and_live_region.py` → verde (200 passed junto a snapshots, nombres, contraste y rendimiento).
+- Deuda de la Fase 2 saldada: `console-context.js` enfoca el encabezado «Sesiones y agentes observados» si la ejecución enfocada desaparece (archivo añadido a `Archivos`).
 
 ## Fase 6 — Integraciones, Capacidades y ayuda
 
