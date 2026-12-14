@@ -287,6 +287,18 @@ def check_event_status(client, event, worker, deadline):
         sleep(0.2)
 
 
+def check_capture_delivery(root, adapter, config, client, event):
+    # El proyecto temporal solo contiene el resumen de esta ejecución.
+    queue = adapter._cola_episodica(root, config)
+    delivery = adapter._motor_entrega()
+    if delivery.outbox.estado(queue)["dead-letter"]:
+        raise CheckFailed("captura episódica", "Kairos rechazó el resumen de prueba")
+    pending = delivery.estado(queue, umbral_pendiente_s=0)
+    if pending["pendiente_mas_antiguo_s"] is None and read_event_status(client, event) is None:
+        # Un HTTP no clasificado y una respuesta perdida pueden dejar el mismo estado local.
+        raise CheckFailed("captura episódica", "no se confirmó la entrega del resumen de prueba")
+
+
 def cleanup_event(client, event, worker):
     tombstone = {**event, "event_id": str(uuid5(NAMESPACE_URL, f"{event['event_id']}:delete")),
                  "version": event["version"] + 1, "event_type": "delete",
@@ -294,8 +306,7 @@ def cleanup_event(client, event, worker):
                  "payload": {"title": "Limpieza de integración", "content": "", "validation_status": "observed"}}
     response = client.call_tool("remember", {"event": tombstone}, write=True)
     debug_event("remember", client, tombstone, response=response)
-    if response.get("error") == "tool_error":
-        # Un rechazo de la herramienta es definitivo: no habrá recibo que esperar.
+    if response.get("error") == "tool_error" or 400 <= response.get("http_status", 0) < 500:
         raise CheckFailed("limpieza", "Kairos rechazó la lápida del evento de prueba")
     # Si el envío pierde la respuesta, el recibo de la lápida confirma la limpieza.
     check_event_status(client, tombstone, worker, monotonic() + EVENT_STATUS_TIMEOUT)
@@ -325,6 +336,7 @@ def check_episodes(root, taxonomy, slug):
         raise CheckFailed("nonce", "el evento de prueba ya existe, usa un nonce nuevo")
     worker = os.environ.get("KAIROS_IT_WORKER") == "1"
     deadline = None
+    capture_failed = True
     try:
         try:
             run_sync(root, "episodic-sync.py", "captura episódica")
@@ -333,13 +345,18 @@ def check_episodes(root, taxonomy, slug):
             raise
         # El subproceso solo expone aquí el resultado de su ejecución.
         debug_event("episodic-sync", client, event, exit_code=0)
+        check_capture_delivery(root, adapter, config, client, event)
         deadline = monotonic() + EVENT_STATUS_TIMEOUT
         check_event_status(client, event, worker, deadline)
+        capture_failed = False
     finally:
-        if deadline is None:
-            deadline = monotonic() + EVENT_STATUS_TIMEOUT
-        if read_event_status(client, event, deadline=deadline) is not None:
-            cleanup_event(client, event, worker)
+        try:
+            if read_event_status(client, event, deadline=deadline) is not None:
+                cleanup_event(client, event, worker)
+        except Exception as error:
+            if not capture_failed:
+                raise
+            debug_event("limpieza", client, event, client_error=type(error).__name__)
     return 3 + worker
 
 

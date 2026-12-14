@@ -1458,6 +1458,8 @@ RED: `a315dc7` · Dos `AssertionError` en `tests/test_kairos_it_harness.py`: la 
 
 RED: `tests/test_kairos_it_harness.py -k "rechazo_del_resumen or 4xx_de_la_lapida or conserva_el_fallo_original"` → `4 failed in 63.16s` (exit 1). Cuatro `AssertionError`: el resumen (`isError` y HTTP 422) y la lápida (HTTP 422) agotaron los 8 s, y el fallo de limpieza ocultó el fallo original de captura · 2026-12-14.
 
+**Evidencia (GREEN fix3 · 2026-12-14)**: el arnés consulta la cola local tras `episodic-sync` (dead-letter → «Kairos rechazó el resumen de prueba» al momento), un 4xx de la lápida falla como limpieza y el `finally` conserva el fallo original · `pytest` del arnés → `45 passed in 115.84s` · el RED comprobado por el orquestador contra el arnés anterior → `4 failed, 41 passed`.
+
 ### T-30 — Un veredicto limpio posterior supera los gaps pendientes de intentos anteriores
 
 - **Descripción**: `ledger-write.py record` deja cada gap con su estado del momento (`pendiente: fix1`) y no admite reescribir un registro con veredicto («abre el intento siguiente»). Pero `ledger-lint.filas_pendientes_de_tarea` une las filas de TODOS los intentos, así que un gap ya corregido y verificado por un intento posterior con veredicto `limpio` sigue contando como pendiente: bloquea `ledger-archive.py --fases-cerradas` (el ledger de esta iniciativa está a 256 KB del tope de 262), el evento `aprobado` de `jira-flow` y los gaps del brief de `task-brief.py`. Regla: una fila pendiente de un intento N de la tarea X deja de contar si hay una sección posterior (intento > N) que menciona X con veredicto del plugin `limpio`; un pendiente sin ese cierre posterior, o con un intento posterior en `gaps`, sigue contando.
