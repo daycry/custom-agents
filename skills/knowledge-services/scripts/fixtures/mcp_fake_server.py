@@ -1,6 +1,7 @@
 """Servidor MCP HTTP local para pruebas, con respuestas programables."""
 
 import json
+import sys
 from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -125,6 +126,12 @@ class _VersionedStore:
 class _FixtureServer(ThreadingHTTPServer):
     # server_close() espera a los handlers, incluidas las confirmaciones diferidas.
     daemon_threads = False
+
+    def handle_error(self, request, client_address):
+        # Un cliente que aborta por plazo cierra el socket antes de leer la respuesta: es lo esperado.
+        if isinstance(sys.exc_info()[1], (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
 
     def __init__(self, bearer, tools, script, sleep, profile):
         self.bearer = f"Bearer {bearer}"
