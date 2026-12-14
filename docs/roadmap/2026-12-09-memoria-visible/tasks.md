@@ -892,14 +892,14 @@ RED: `tests/console-live.test.mjs (aria-current, nombre accesible, foco por ID, 
 
 ## Fase 6 — Integraciones, Capacidades y ayuda
 
-**Estado**: en-revision · **Estimado**: 9,8h IA · **Real**: — · **Coste est.**: 1.795 € · **Tokens est.**: 7,03M
+**Estado**: en-progreso · **Estimado**: 9,8h IA · **Real**: — · **Coste est.**: 1.795 € · **Tokens est.**: 7,03M
 
 > Serializada en `console-context.js`: T-21 -> T-25.
 
 ### T-21 — U4 servidor: estados de Integraciones con ruta relativa
 
 - **Descripción**: `integrations()` distingue «sin servicios declarados», «servicios desactivados» y «configuración ilegible», con la ruta relativa y sin red fuera de `127.0.0.1`. No cambia la configuración que interpreta `integration-route.py`.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6,5h · real —
 - **Tiempo IA (ejec.)**: est. 2,0h · real —
 - **Supervisión**: est. 0,5h (≈25 % IA) · real —
@@ -1005,7 +1005,7 @@ RED: `tests/test_console_service.py (procedencias de conflicto)` falló con KeyE
 ### T-24 — U5 cliente: tres grupos, filtros de ámbito/entorno/tipo, conflictos y vacío
 
 - **Descripción**: Título «Qué puedes usar en este proyecto»; grupos «Especialistas», «Procedimientos y comandos» y «Herramientas y automatizaciones»; filtros de ámbito, entorno y tipo (P-08) combinados con el buscador; conflictos con las dos procedencias; «No se pudo leer el catálogo» + **Volver a consultar** distinto de «Ninguna coincidencia · Quitar filtros»; la etiqueta de tipo deja de usar el estilo de «Sin conexión»; acción **Preparar mensaje para usar este procedimiento**.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 9,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,8h · real —
 - **Supervisión**: est. 0,7h (≈25 % IA) · real —
@@ -1905,4 +1905,27 @@ Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `f08ca03..4ade126`): C marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 1 Critical, 2 Important, 0 Minor. Por tarea: T-18 limpia, T-19 con hallazgos, T-20 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 1: Fase 6 (T-21 a T-25) - 3 Important en T-21 y T-24 y 4 Minor al fix1; T-23 sin defectos (T-21, T-22, T-23, T-24, T-25)
+
+**Veredicto del plugin**: gaps (T-21, T-24)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-21","T-22","T-23","T-24","T-25"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/console_service.py:358,365 (sonda rev/f6a/probe.py)","gap":"con jira.json o confluence.json heredados la ayuda dice archivo leido ninguno mientras pinta la tarjeta heredada, y un json heredado invalido nombra integrations.json, que no existe","grado":"Important","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-21"]},{"correccion":"fix1","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/console_service.py:363; commands/setup.md:22 (sonda rev/f6b/integ_probe.py)","gap":"un proyecto que rechazo integraciones en setup (bindings vacios) sale como servicios desactivados en vez de sin servicios declarados","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-21"]},{"correccion":"fix1","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/console_snapshots.py:21-22; console_service.py:396; console-context.js:615 (sonda rev/f6b/snap_probe.py)","gap":"Volver a consultar no hace nada durante 60 s tras un fallo: la cache marca el intento y devuelve el mismo unavailable sin recalcular","grado":"Important","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-24"]},{"correccion":"fix1","estado":"pendiente","evidencia":"skills/plugin-panel/assets/console-context.js:604-606","gap":"la nota de conflicto usa solo la primera fila y casa por nombre: con dos piezas del proyecto y una del bundle calla la procedencia del bundle","grado":"Minor","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-24"]},{"correccion":"fix1","estado":"pendiente","evidencia":"tests/console-live.test.mjs test a task.read binding","gap":"el test de CA-13 no pulsa Preparar configuracion ni comprueba que no se envia nada","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-22"]},{"correccion":"fix1","estado":"pendiente","evidencia":"skills/plugin-panel/assets/console-context.js:17-22,550,630 (sonda rev/f6b/catalog_probe.test.mjs)","gap":"el filtro de entorno sobrevive al cambio de workspace sin opcion que lo muestre y todo sale vacio; Quitar filtros pierde el foco","grado":"Minor","id":"H6","origen":["B"],"reclasificado_desde":null,"tareas":["T-24"]},{"correccion":"fix1","estado":"pendiente","evidencia":"skills/plugin-panel/assets/control-center.js:288-290,308","gap":"tras Ir a la seccion el evento close asincrono del dialogo devuelve el foco al boton de ayuda despues de enfocar main","grado":"Minor","id":"H7","origen":["B"],"reclasificado_desde":null,"tareas":["T-25"]}],"id":"R1:T-21,T-22,T-23,T-24,T-25","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-21":"con-hallazgos","T-22":"limpia","T-23":"limpia","T-24":"con-hallazgos","T-25":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"rutas de sesiones: console-sessions.js"},"D":{"marcada":true,"motivo":"await en bucle en control-center.js:306 (falso positivo: el await esta en el cierre de cada boton)"},"rango":"4ade126..e1bdad2"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | con jira.json o confluence.json heredados la ayuda dice archivo leido ninguno mientras pinta la tarjeta heredada, y un json heredado invalido nombra integrations.json, que no existe (A) | T-21 | pendiente: fix1 | skills/plugin-panel/scripts/console_service.py:358,365 (sonda rev/f6a/probe.py) |
+| 2 | Important | un proyecto que rechazo integraciones en setup (bindings vacios) sale como servicios desactivados en vez de sin servicios declarados (B) | T-21 | pendiente: fix1 | skills/plugin-panel/scripts/console_service.py:363; commands/setup.md:22 (sonda rev/f6b/integ_probe.py) |
+| 3 | Important | Volver a consultar no hace nada durante 60 s tras un fallo: la cache marca el intento y devuelve el mismo unavailable sin recalcular (B) | T-24 | pendiente: fix1 | skills/plugin-panel/scripts/console_snapshots.py:21-22; console_service.py:396; console-context.js:615 (sonda rev/f6b/snap_probe.py) |
+| 4 | Minor | la nota de conflicto usa solo la primera fila y casa por nombre: con dos piezas del proyecto y una del bundle calla la procedencia del bundle (A) | T-24 | pendiente: fix1 | skills/plugin-panel/assets/console-context.js:604-606 |
+| 5 | Minor | el test de CA-13 no pulsa Preparar configuracion ni comprueba que no se envia nada (A) | T-22 | pendiente: fix1 | tests/console-live.test.mjs test a task.read binding |
+| 6 | Minor | el filtro de entorno sobrevive al cambio de workspace sin opcion que lo muestre y todo sale vacio; Quitar filtros pierde el foco (B) | T-24 | pendiente: fix1 | skills/plugin-panel/assets/console-context.js:17-22,550,630 (sonda rev/f6b/catalog_probe.test.mjs) |
+| 7 | Minor | tras Ir a la seccion el evento close asincrono del dialogo devuelve el foco al boton de ayuda despues de enfocar main (B) | T-25 | pendiente: fix1 | skills/plugin-panel/assets/control-center.js:288-290,308 |
+
+Selección (`review-lens-select`, `4ade126..e1bdad2`): C marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D sin hallazgos. Resultado: 0 Critical, 3 Important, 4 Minor. Por tarea: T-21 con hallazgos, T-22 limpia, T-23 limpia, T-24 con hallazgos, T-25 limpia.
 <!-- fin del registro de revisión -->
