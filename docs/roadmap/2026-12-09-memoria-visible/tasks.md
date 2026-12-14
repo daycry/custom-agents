@@ -41,7 +41,7 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 | Fase 1 — Línea base de la consola y P0 de Actividad | 4 | 4 | 100.0% | 0 / 23,2h | 0 / 7,1h | 0 / 1,77h | 0 / 5,08M |
 | Fase 2 — Base común de la consola (contraste, foco, pie) | 0 | 3 | 0% | 0 / 16,0h | 0 / 5,2h | 0 / 1,3h | 0 / 3,73M |
 | Fase 3 — Memoria en la consola (E1, E2) | 4 | 4 | 100.0% | 0 / 33,6h | 0 / 9,2h | 0 / 2,3h | 0 / 6,59M |
-| Fase 4 — Actividad, errores y espera progresiva | 0 | 6 | 0% | 0 / 38,4h | 0 / 13,2h | 0 / 3,3h | 0 / 9,47M |
+| Fase 4 — Actividad, errores y espera progresiva | 6 | 6 | 100.0% | 0 / 38,4h | 0 / 13,2h | 0 / 3,3h | 0 / 9,47M |
 | Fase 5 — Sesiones | 0 | 3 | 0% | 0 / 17,6h | 0 / 5,2h | 0 / 1,3h | 0 / 3,73M |
 | Fase 6 — Integraciones, Capacidades y ayuda | 0 | 5 | 0% | 0 / 34,8h | 0 / 9,8h | 0 / 2,45h | 0 / 7,03M |
 | Fase 7 — Guía, pruebas y cierre de la consola | 0 | 6 | 0% | 0 / 32,0h | 0 / 9,5h | 0 / 3,38h | 0 / 6,80M |
@@ -49,7 +49,7 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 | Fase 9 — Hook de contexto por fichero (E4c, opt-in apagado) | 0 | 6 | 0% | 0 / 36,8h | 0 / 13,65h | 0 / 3,41h | 0 / 9,82M |
 | Fase 10 — Piloto en este repo y A/B | 0 | 5 | 0% | 0 / 19,2h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 11 — Cierre conjunto | 0 | 2 | 0% | 0 / 10,4h | 0 / 3,2h | 0 / 0,8h | 0 / 2,30M |
-| **TOTAL** | **8** | **48** | **16.7%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
+| **TOTAL** | **14** | **48** | **29.2%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -490,14 +490,15 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-02.spec.
 
 ## Fase 4 — Actividad, errores y espera progresiva
 
-**Estado**: en-progreso · **Estimado**: 13,2h IA · **Real**: — · **Coste est.**: 1.995 € · **Tokens est.**: 9,47M
+**Estado**: completado · **Estimado**: 13,2h IA · **Real**: — · **Coste est.**: 1.995 € · **Tokens est.**: 9,47M
 
 > Toca el servidor y el estado compartido de transiciones: la fase con más corrección.
 
 ### T-12 — U3a: rótulos de Actividad y nota única de tokens/coste ausentes
 
 - **Descripción**: Los rótulos de subagentes pasan a «Subagentes con señal en el último minuto» y «Sin señal reciente»; tokens y coste ausentes aparecen en una sola nota por ficha; una cifra no medible sigue mostrando «—» con su explicación.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-14
 - **Tiempo humano**: est. 1,7h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real —
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -532,7 +533,8 @@ RED: `tests/console-live.test.mjs (rotulos de subagentes, una nota por ficha, gu
 ### T-13 — P-05: índice lateral hash->slug escrito por `ledger-write.py`
 
 - **Descripción**: Índice aparte, junto a `task-transitions.json`, con la correspondencia `hash -> slug de la iniciativa`, escrito por el escritor canónico del ledger. NO añade campos a la fila v1 de transición ni reutiliza el nombre de la iniciativa dentro de ella: los escritores de versiones anteriores y la caché instalada no notan nada.
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-14
 - **Tiempo humano**: est. 6,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -575,7 +577,8 @@ RED: `tests/test_plugin_panel_transitions.py (indice lateral task-plans.json)` f
 ### T-14 — U3b servidor: resolución del plan y estado de lectura de transiciones
 
 - **Descripción**: El servidor resuelve el plan de cada transición: con índice, por slug; para registros antiguos, por SHA-256[:16] del nombre de cada carpeta de `docs/roadmap/` del workspace activo, con coincidencia única o «Plan sin identificar». Devuelve el título de la tarea desde su `tasks.md`. `task_transitions` distingue «sin eventos» de «lectura fallida».
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-14
 - **Tiempo humano**: est. 7,3h · real —
 - **Tiempo IA (ejec.)**: est. 2,6h · real —
 - **Supervisión**: est. 0,65h (≈25 % IA) · real —
@@ -613,12 +616,14 @@ RED: `tests/test_console_service.py + tests/test_plugin_panel_transitions.py (re
 - Gap 1 (CWE-212): `titulo` e `iniciativa` pasan por `C.scrub(…, workspace.root)`; el test compara con el título de `service.plan()` y exige que ni el `ghp_…` ni el directorio personal salgan en `/actividad`. `_scrub_history` no necesita cubrir `task_transitions`: el resto de campos son vocabulario cerrado y los dos textos libres se depuran en `resolve_transitions`.
 - Gap 3: caché de títulos por plan con la firma (mtime_ns, tamaño) de su `tasks.md` (64 entradas) y títulos solo para las 20 filas más recientes que pinta el cliente. Un segundo sondeo sin cambios hace 0 llamadas a `DATA.plan`; con 128 planes el primer sondeo hace ≤ 20; un ledger modificado se vuelve a leer.
 - Gap 5: un `task-transitions.json` de 0 bytes o en blanco es `ok` sin filas ni aviso (también el siguiente `record` lo escribe).
-- `python -m pytest -q tests/test_plugin_panel_transitions.py tests/test_console_service.py` → verde (suite de 324 passed junto a sesiones, errores, HTTP, nombres, actividad y `usage_meter_task_states`).
+RED: con los tests de `d701c48` sobre el código anterior, `python -m pytest -q -n 2 tests/test_plugin_panel_transitions.py tests/test_console_service.py` → `10 failed, 31 passed`. De T-14 fallan `test_a_task_title_in_a_transition_is_redacted_like_the_one_in_the_plan_view` (gap 1), `test_a_second_poll_without_changes_does_not_project_the_ledgers_again` y `test_many_plans_only_project_the_ledgers_of_the_rows_the_console_shows` (gap 3), `test_a_transitions_file_with_only_blanks_counts_as_empty_without_a_warning` y las tres variantes de `test_a_transitions_file_with_only_blanks_reads_as_empty_and_the_next_record_writes_it` (gap 5); los otros tres son del índice de T-13.
+- Verificación tras el GREEN: `python -m pytest -q -n 2 tests/test_plugin_panel_transitions.py tests/test_console_service.py` → `41 passed in 32.80s` (orquestador, 2026-12-14, a petición de la revisión intento 2).
 
 ### T-15 — U3b cliente: «{iniciativa} · T-03 · {título}» y Ver tarea
 
 - **Descripción**: `renderTransitions()` muestra iniciativa, tarea y título con **Ver tarea**, que abre el diálogo de tarea existente por navegación interna (sin URL nueva con datos). Aviso «No se pudieron leer los cambios de estado de tareas» si la lectura falla. Incluye los tests con versiones mezcladas de escritor y lector.
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-14
 - **Tiempo humano**: est. 8,2h · real —
 - **Tiempo IA (ejec.)**: est. 2,9h · real —
 - **Supervisión**: est. 0,72h (≈25 % IA) · real —
@@ -662,7 +667,8 @@ RED: `tests/console-live.test.mjs (fila con iniciativa y título, Ver tarea, sin
 ### T-16 — U7: mensajes de `turn_budget` y `session_budget` separado en dos códigos
 
 - **Descripción**: Mensaje propio para `turn_budget`. `session_budget` se separa en un código de conexiones ocupadas (8) y otro de registro lleno (128), con sus textos. Los topes no cambian.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-14
 - **Tiempo humano**: est. 4,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,7h · real —
 - **Supervisión**: est. 0,42h (≈25 % IA) · real —
@@ -698,7 +704,8 @@ RED: `tests/test_console_sessions.py + tests/test_console_errors_and_live_region
 ### T-17 — U11: espera progresiva del descubrimiento sin las horas de observación
 
 - **Descripción**: La comparación del descubrimiento externo excluye las horas de observación. Con un proveedor de fixture que renueva su hora, la espera sube 15 -> 30 -> 60 -> 120 -> 120 s y un cambio real de hilos la devuelve a 15 s. Incluye una pasada de `console_measure.py` posterior, intercalada con la línea base.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-14
 - **Tiempo humano**: est. 9,6h · real —
 - **Tiempo IA (ejec.)**: est. 3,0h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
@@ -1035,6 +1042,8 @@ RED: `tests/test_console_service.py -k espera (+ listener comodín real, árbol 
 **Subtareas**
 - [ ] Pasada posterior
 - [ ] Publicar y decidir
+
+**Deuda recibida (revisión intento 2 de la Fase 4, 2026-12-14)**: (1) el primer sondeo de Actividad cuesta ~0,35 s por plan distinto entre las 20 filas visibles porque cada `DATA.plan` reimporta `ledger-view.py` (`panel_data.py:53-66`; hasta ~7,5 s con 20 planes, ~1 s en el caso realista); el mismo pico vuelve cuando la caché de títulos llega a 64 y se vacía. (2) Con un escritor concurrente, ~4 % de las lecturas de `task-transitions.json` salen `unreadable` por `state_busy` y Actividad muestra un instante el aviso de lectura. Medir ambos en E3a y, si se confirman, cargar `ledger-view` una vez por proceso y reintentar la lectura con espera corta.
 
 **Notas**: Origen: `memoria-visible` C03 (E3a medición de la consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Se mide después de E1/E2 y U11 para no publicar una cifra que el cambio invalide.
 
@@ -1742,4 +1751,22 @@ Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `ccc7bdc..7226b99`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 4 Important, 2 Minor. Por tarea: T-12 limpia, T-13 con hallazgos, T-14 con hallazgos, T-15 con hallazgos, T-16 limpia, T-17 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: Fase 4 (T-12 a T-17) - fix1 verificado; 0 Critical ni Important; 1 Minor de evidencia corregido y 1 Minor de rendimiento a deuda (T-12, T-13, T-14, T-15, T-16, T-17)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-12","T-13","T-14","T-15","T-16","T-17"],"hallazgos":[{"correccion":"orquestador: RED reproducido sobre d701c48 (10 failed) y salida real 41 passed","estado":"corregido","evidencia":"docs/roadmap/2026-12-09-memoria-visible/tasks.md bloque Evidencia fix1 de T-14","gap":"la evidencia del fix1 de T-14 no traia linea RED ni la salida de su propia Verificacion","grado":"Minor","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-14"]},{"correccion":"deuda con destino T-27 (medicion E3a)","estado":"deuda","evidencia":"skills/plugin-panel/scripts/panel_data.py:53-66; console_service.py:257,260 (sondas rev/f4-2b/perf.py y prof.py)","gap":"el primer sondeo de Actividad reimporta ledger-view por cada plan distinto de las 20 filas visibles: hasta 7,5 s con 20 planes; viene de antes y el fix1 lo acota","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-14"]}],"id":"R2:T-12,T-13,T-14,T-15,T-16,T-17","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-12":"limpia","T-13":"limpia","T-14":"limpia","T-15":"limpia","T-16":"limpia","T-17":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"rutas de sesiones: console_sessions.py"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento por ruta ni contenido; la lente B midio el coste de Actividad"},"rango":"ef8d39c..acf9bf8"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | la evidencia del fix1 de T-14 no traia linea RED ni la salida de su propia Verificacion (A) | T-14 | corregido: orquestador: RED reproducido sobre d701c48 (10 failed) y salida real 41 passed | docs/roadmap/2026-12-09-memoria-visible/tasks.md bloque Evidencia fix1 de T-14 |
+| 2 | Minor | el primer sondeo de Actividad reimporta ledger-view por cada plan distinto de las 20 filas visibles: hasta 7,5 s con 20 planes; viene de antes y el fix1 lo acota (B) | T-14 | deuda aceptada: deuda con destino T-27 (medicion E3a) | skills/plugin-panel/scripts/panel_data.py:53-66; console_service.py:257,260 (sondas rev/f4-2b/perf.py y prof.py) |
+
+Selección (`review-lens-select`, `ef8d39c..acf9bf8`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-12 limpia, T-13 limpia, T-14 limpia, T-15 limpia, T-16 limpia, T-17 limpia.
 <!-- fin del registro de revisión -->
