@@ -327,7 +327,7 @@ class Service:
     def integrations(self,ident):
         workspace=self.workspace(ident);route=C.bundled('integration-route.py').route(workspace.root)
         config=C.bundled('local-read.py').read_bytes(workspace.root,'.claude/knowledge-services/taxonomy.json',max_bytes=65536)
-        services=[]
+        services=[];memory_status=config['status']
         if config['status']=='ok':
             try:
                 data=C.json_load(config['data'])
@@ -348,7 +348,23 @@ class Service:
                 if malformed:services.append({'status':'invalid_configuration'})
             except Exception:services=[{'status':'invalid_configuration'}]
         elif config['status']!='not_found':services=[{'status':'invalid_configuration'}]
-        return {'integrations':route,'memory_services':services,'source':'project_declarations','execution':'not_run'}
+        return {'integrations':route,'memory_services':services,'source':'project_declarations','execution':'not_run',
+                'estado':self.integration_state(route,services,memory_status)}
+    INTEGRATIONS_FILE='.claude/integrations.json';MEMORY_FILE='.claude/knowledge-services/taxonomy.json'
+    def integration_state(self,route,services,memory_status):
+        """One of four names for what the project declares; the file is always a fixed relative path, never read from data."""
+        unreadable_memory=memory_status not in ('ok','not_found') or any(row.get('status')=='invalid_configuration' for row in services)
+        status=route.get('status')
+        if status in ('invalid','unavailable'):state,file,valid='ilegible',self.INTEGRATIONS_FILE,False
+        elif unreadable_memory:state,file,valid='ilegible',self.MEMORY_FILE,False
+        else:
+            rows=[row for row in services if row.get('id')]
+            active=bool(route.get('bindings')) or any(row.get('enabled') for row in rows)
+            declared=status in ('declared','partial','no_match','disabled') or bool(rows)
+            state='configurados' if active else 'desactivados' if declared else 'sin_servicios'
+            file=(self.INTEGRATIONS_FILE if route.get('source')==self.INTEGRATIONS_FILE else self.MEMORY_FILE if rows else None)
+            valid=state!='sin_servicios' and status!='partial'
+        return {'estado':state,'archivo':file,'valida':valid if state!='sin_servicios' else None,'conexion':'sin_comprobar'}
     def runtimes(self,ident):
         """Installed runtimes (H-34, T-15): looking up the executables costs ~600 ms; the rows are kept for
         `RUNTIMES_MAX_AGE` seconds. The session-state error is always current."""
