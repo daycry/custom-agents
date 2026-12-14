@@ -1,6 +1,8 @@
 import http.client
 import json
+import os
 import socket
+import struct
 from contextlib import ExitStack, contextmanager
 from io import BytesIO
 from pathlib import Path
@@ -228,6 +230,25 @@ def test_guion_inyecta_deprecation_y_retraso():
     assert status == 200
     assert headers["Deprecation"] == "true"
     assert delays == [35]
+
+
+def test_un_cliente_que_cuelga_antes_de_la_respuesta_no_deja_traza(capsys):
+    """El cliente corta por plazo y cierra el socket: escribir la respuesta en un socket ya cerrado es
+    lo esperado y no debe ensuciar la salida de error que comprueban las pruebas de plazo."""
+    colgado = Event()
+    script = {"sample": [{"result": {"ok": True}, "delay": 1}]}
+    with running_server(script=script, sleep=lambda _ms: colgado.wait(3)) as server:
+        body = json.dumps(call("sample")).encode("utf-8")
+        head = "POST /mcp/ HTTP/1.1\r\nHost: 127.0.0.1\r\n" + "".join(
+            f"{name}: {value}\r\n" for name, value in HEADERS.items()) + f"Content-Length: {len(body)}\r\n\r\n"
+        sock = socket.create_connection(("127.0.0.1", server.port), timeout=3)
+        sock.sendall(head.encode("ascii") + body)
+        # linger a cero: el cierre envía RST, como un cliente que aborta la conexión
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("hh" if os.name == "nt" else "ii", 1, 0))
+        sock.close()
+        colgado.set()
+
+    assert "Traceback" not in capsys.readouterr().err
 
 
 def test_recorta_respuesta_estructurada_en_bytes_utf8_y_con_marca():
