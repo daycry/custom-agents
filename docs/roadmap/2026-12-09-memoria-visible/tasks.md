@@ -841,7 +841,7 @@ RED: `tests/console-live.test.mjs (orden propio primero, ID plegados)` falló co
 ### T-20 — U6: `aria-current`, nombre accesible y foco por ID al refrescar
 
 - **Descripción**: La conversación elegida lleva `aria-current="true"` y cada botón un nombre accesible con título, entorno, estado y antigüedad. El foco se conserva por ID cuando el sondeo renueva la lista sin desplazar la página (usa el ayudante de T-06).
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -1837,4 +1837,23 @@ Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `f4886b4..0013b2d`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 3 Important, 4 Minor. Por tarea: T-18 limpia, T-19 con hallazgos, T-20 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: Fase 5 (T-18, T-19, T-20) - fix1 verificado salvo T-19; 1 Critical de NodeList en navegador real y 2 Important en T-19 al fix2 (T-18, T-19, T-20)
+
+**Veredicto del plugin**: gaps (T-19)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-18","T-19","T-20"],"hallazgos":[{"correccion":"fix2","estado":"pendiente","evidencia":"skills/plugin-panel/assets/console-sessions.js:22 (Chromium headless, rev/f5-2/nodelist.html)","gap":"activityOpen llama a filter sobre el resultado de querySelectorAll: en un navegador real es una NodeList sin filter, el primer render lanza TypeError y la vista de Sesiones no pinta recuento ni lista; el DOM falso devuelve un Array","grado":"Critical","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-19"]},{"correccion":"fix2","estado":"pendiente","evidencia":"skills/plugin-panel/assets/console-sessions.js:29,43 (sonda rev/f5-2 PROBE6)","gap":"con la misma firma el texto Leido se reescribe con el source guardado al reconstruir y no con el proveedor nuevo: la hora se congela y miente sobre la frescura","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-19"]},{"correccion":"fix2","estado":"pendiente","evidencia":"skills/plugin-panel/assets/console-sessions.js:31,54-55,69 (sonda rev/f5-2 PROBE7)","gap":"el foco de Datos tecnicos no se conserva: el enfocable es el summary sin id y el id lo lleva el details, asi que ante un cambio real el foco queda en un nodo desconectado","grado":"Important","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-19"]}],"id":"R2:T-18,T-19,T-20","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-18":"limpia","T-19":"con-hallazgos","T-20":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"rutas de sesiones: console-sessions.js"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento por ruta ni contenido"},"rango":"f08ca03..4ade126"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Critical | activityOpen llama a filter sobre el resultado de querySelectorAll: en un navegador real es una NodeList sin filter, el primer render lanza TypeError y la vista de Sesiones no pinta recuento ni lista; el DOM falso devuelve un Array (B) | T-19 | pendiente: fix2 | skills/plugin-panel/assets/console-sessions.js:22 (Chromium headless, rev/f5-2/nodelist.html) |
+| 2 | Important | con la misma firma el texto Leido se reescribe con el source guardado al reconstruir y no con el proveedor nuevo: la hora se congela y miente sobre la frescura (B) | T-19 | pendiente: fix2 | skills/plugin-panel/assets/console-sessions.js:29,43 (sonda rev/f5-2 PROBE6) |
+| 3 | Important | el foco de Datos tecnicos no se conserva: el enfocable es el summary sin id y el id lo lleva el details, asi que ante un cambio real el foco queda en un nodo desconectado (B) | T-19 | pendiente: fix2 | skills/plugin-panel/assets/console-sessions.js:31,54-55,69 (sonda rev/f5-2 PROBE7) |
+
+Selección (`review-lens-select`, `f08ca03..4ade126`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 1 Critical, 2 Important, 0 Minor. Por tarea: T-18 limpia, T-19 con hallazgos, T-20 limpia.
 <!-- fin del registro de revisión -->
