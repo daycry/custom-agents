@@ -527,13 +527,32 @@ export function createContext(app){
    card.append(el('p','La detección no acredita conexión. No se controlan ventanas Desktop ni se presupone paridad de funciones.','native-limits'));runtimeGrid.append(card)
   }
   root.append(el('h2','Entornos de trabajo'),runtimeGrid)
-  const heading=el('div',undefined,'section-heading');heading.append(el('h2','Integraciones de este proyecto'),
-   button('Preparar integración',app.safe(()=>app.newSession('Preparar integración','Ayúdame a configurar una integración opcional de este proyecto mediante el puerto común. Concreta necesidad, permisos y destino; presenta una propuesta y pruebas antes de publicar nada.')),'secondary','plus'));root.append(heading)
+  const estado=data.estado||{estado:(data.integrations?.bindings?.length||(data.memory_services||[]).some(row=>row.id))?'configurados':'sin_servicios',archivo:null,valida:null}
+  const readable=estado.estado!=='ilegible'
+  const heading=el('div',undefined,'section-heading');heading.append(el('h2','Entornos y servicios configurados'))
+  if(readable)heading.append(button('Preparar configuración en una conversación',app.safe(()=>app.newSession('Preparar configuración','Ayúdame a configurar una integración opcional de este proyecto. Concreta necesidad, permisos y destino; presenta una propuesta y pruebas antes de publicar nada.')),'secondary','plus'))
+  const help=button('¿Qué se ha comprobado?',()=>{
+   const open=root.querySelector('#integrations-help')
+   if(open){open.remove();return}
+   const next={ilegible:'corrige el archivo y pulsa Reintentar lectura.',sin_servicios:'prepara la configuración en una conversación si quieres conectar alguno.',
+    desactivados:'activa el servicio en su archivo o prepara el cambio en una conversación.',configurados:'comprueba la conexión desde la herramienta del servicio antes de usarla.'}[estado.estado]
+   const box=el('div',undefined,'notice');box.id='integrations-help'
+   box.append(el('p','Archivo leído: '+(estado.archivo||'ninguno; el proyecto no declara servicios')+'. '+(estado.valida===true?'La declaración es válida.':estado.valida===false?'La declaración no es válida.':'No hay declaración que validar.')),
+    el('p','Siguiente paso: '+next),el('p','No se ha probado la conexión: esta vista solo lee la configuración del proyecto.'))
+   if(heading.after)heading.after(box);else root.append(box)
+  },'quiet','search')
+  heading.append(help);root.append(heading)
+  if(!readable){
+   const notice=el('div',undefined,'notice warning');notice.append(el('p','Configuración ilegible · revisa '+(estado.archivo||'la configuración del proyecto')),
+    button('Reintentar lectura',app.safe(async()=>{integrationSignature='';await integrations()}),'secondary','arrow'));root.append(notice)
+  }
+  const operations={'plan.export':'Permite exportar el plan','task.progress':'Permite registrar el avance de tareas','task.read':'Permite solicitar lectura de tareas',
+   'task.comment':'Permite comentar tareas','worklog.write':'Permite registrar el tiempo trabajado','docs.publish':'Permite publicar documentación','docs.pull':'Permite traer documentación'}
   const grid=el('div',undefined,'integration-grid'),bindings=data.integrations?.bindings||[]
   for(const binding of bindings){
    const card=el('article',undefined,'integration-card')
-   card.append(badge('uncertain','Declarada · conexión sin comprobar'),el('h3',binding.id),el('p',binding.purpose+' · '+binding.adapter?.name))
-   const pills=el('div',undefined,'pill-list');for(const operation of binding.capabilities||[])pills.append(el('span',operation,'pill'));card.append(pills)
+   card.append(badge('uncertain','Declarado en el proyecto · conexión sin comprobar'),el('h3',binding.id),el('p',binding.purpose+' · '+binding.adapter?.name))
+   const list=el('ul',undefined,'plain-operations');for(const operation of binding.capabilities||[])list.append(el('li',operations[operation]||'Operación «'+operation+'»'));card.append(list)
    card.append(el('p','Las escrituras conservan autorización, vista previa y recibos. Esta vista no ejecuta comprobaciones de red.','native-limits'));grid.append(card)
   }
   for(const backend of data.memory_services||[]){
@@ -543,8 +562,11 @@ export function createContext(app){
     el('h3',backend.id),el('p','Servicio opcional de memoria · '+backend.type+(backend.mode?' · '+backend.mode:'')),
     el('p','Aprobar memoria y publicarla son operaciones separadas. La lectura externa requiere su propia autorización.','small-muted'));grid.append(card)
   }
-  if(!grid.childElementCount)empty(grid,'Elige las herramientas que os ayudan.','Puedes conectar seguimiento, documentación o memoria desde la configuración del proyecto. El core funciona sin ellas.','plug',[],true)
-  root.append(grid,el('p','El proyecto puede usar otros proveedores: una integración propia no necesita añadirse al catálogo del core. Graphify es un extractor de contexto de código opcional, distinto de los servicios de memoria externos.','native-limits'))
+  if(!grid.childElementCount&&readable){
+   if(estado.estado==='desactivados')empty(grid,'Servicios desactivados','Hay servicios declarados, pero ninguno está activo. Actívalos en su archivo cuando quieras usarlos.','plug',[],true)
+   else empty(grid,'Sin servicios declarados','Puedes conectar seguimiento, documentación o memoria desde la configuración del proyecto. El plugin funciona sin ellas.','plug',[],true)
+  }
+  root.append(grid,el('p','El proyecto puede usar otros proveedores: una integración propia no necesita añadirse al catálogo del plugin. Graphify es un extractor de contexto de código opcional, distinto de los servicios de memoria externos.','native-limits'))
  }
  function renderCatalog(){
   const root=$('catalog-content'),query=$('catalog-search').value.trim().toLowerCase(),grid=el('div',undefined,'catalog-grid')
