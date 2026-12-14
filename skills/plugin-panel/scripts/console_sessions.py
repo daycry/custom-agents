@@ -69,7 +69,7 @@ class SessionManager:
         return self.sessions[ident]
     def _save(self,workspace):
         records=[s.metadata() for s in self.sessions.values() if s.workspace==workspace.id]
-        C.need(len(records)<=128,'session_budget',413)
+        C.need(len(records)<=128,'session_registry_full',413)
         STATE.Store(workspace.root).update('sessions.json',{'sessions':[]},lambda data:data.update(sessions=records))
     def _connection_count(self):
         # A startup reserves capacity before the background factory has returned.
@@ -119,7 +119,8 @@ class SessionManager:
                 if s.workspace==workspace and s.create_key==request_id:
                     C.need(s.runtime==runtime and s.title==clean,'request_conflict',409);return s.summary()
             C.need(workspace not in self.errors,'session_state_unavailable',503)
-            C.need(self._connection_count()<8 and sum(s.workspace==workspace for s in self.sessions.values())<128,'session_budget',429)
+            C.need(sum(s.workspace==workspace for s in self.sessions.values())<128,'session_registry_full',429)
+            C.need(self._connection_count()<8,'session_connections',429)
             s=Session(workspace,runtime,clean,request_id);self.sessions[s.id]=s
             try:self._save(selected)
             except Exception:self.sessions.pop(s.id,None);raise
@@ -128,7 +129,7 @@ class SessionManager:
         with self.lock:
             s=self._session(workspace,ident)
             C.need(s.native_id is not None and s.status in ('disconnected','failed','interrupted','uncertain') and s.driver is None,'session_not_resumable',409)
-            C.need(not self.closed and self._connection_count()<8,'session_budget',429)
+            C.need(not self.closed and self._connection_count()<8,'session_connections',429)
             s.closed=False;s.status='connecting';self._start(s,resume=True);return s.summary()
     def list(self,workspace):
         with self.lock:

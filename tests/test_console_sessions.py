@@ -295,6 +295,7 @@ def test_resuming_with_eight_connections_open_answers_the_connections_code(manag
     while sum(s.status=='idle' for s in m.sessions.values())<8 and time.monotonic()<deadline:time.sleep(.01)
     parked=m.sessions[first['id']];parked.status='disconnected';parked.driver=None
     parked.native_id='native-one'
+    m.create('one','codex','Replacement',format(77,'032x'))
     with pytest.raises(ValueError,match='session_connections'):
         m.resume('one',first['id'])
 
