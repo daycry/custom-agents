@@ -294,6 +294,21 @@ $('workspace-select').addEventListener('change',app.safe(event=>chooseWorkspace(
 $('new-session-button').addEventListener('click',app.safe(()=>app.newSession()))
 $('session-add').addEventListener('click',app.safe(()=>app.newSession()))
 $('new-plan-button').addEventListener('click',()=>app.openDialog('idea-dialog'))
+const helpGoals=[
+ ['Continuar una conversación','sessions','Retoma la sesión del portal y pide el siguiente paso de la tarea.'],
+ ['Comprobar una operación','activity','Mira qué hizo un agente, con qué herramienta y si terminó bien.'],
+ ['Buscar una decisión','memory','Busca «caché» y abre el detalle: verás quién la aprobó, cuándo y qué la sustituye.'],
+ ['Ver servicios configurados','integrations','Comprueba qué servicios declara el proyecto y si están activos.'],
+ ['Encontrar un procedimiento','catalog','Filtra por ámbito o tipo y prepara el mensaje para usar una skill.'],
+]
+{
+ const list=$('help-goals');list.replaceChildren()
+ for(const [title,view,example] of helpGoals){
+  const item=el('li');item.append(el('strong',title),el('p',example,'muted'),
+   button('Ir a la sección',app.safe(async()=>{app.closeDialog('help-dialog');await app.navigate(view)}),'secondary','arrow'))
+  list.append(item)
+ }
+}
 $('help-button').addEventListener('click',()=>app.openDialog('help-dialog'))
 $('refresh-button').addEventListener('click',app.safe(refresh))
 $('theme-button').addEventListener('click',()=>{
