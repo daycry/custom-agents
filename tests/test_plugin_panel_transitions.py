@@ -180,3 +180,73 @@ def test_the_earlier_reader_still_lists_the_rows_of_a_file_that_has_a_side_index
     assert record(module, tmp_path, "2026-12-02-beta", task="T-02")
     assert [row["task"] for row in module.task_transitions(tmp_path)] == ["T-01", "T-02"]
     assert all(set(row) == module._projection.TASK_EVENT_FIELDS for row in module.task_transitions(tmp_path))
+
+
+# --- un indice ilegible nunca oculta las filas (fix1) -------------------------------------------------------
+
+def index_path(project):
+    return Path(project) / STATE_DIR / "task-plans.json"
+
+
+def seed_rows(tmp_path):
+    module = store()
+    assert record(module, tmp_path, "2026-12-01-alpha")
+    return module
+
+
+@pytest.mark.parametrize("damage", ["oversize", "garbage"])
+def test_an_oversize_or_garbled_index_is_read_as_empty_and_rebuilt_by_the_next_record(tmp_path, damage):
+    module = seed_rows(tmp_path)
+    index_path(tmp_path).write_text("{" + " " * 70000 + "}" if damage == "oversize" else "{x", encoding="utf-8")
+    state = module.task_transitions_state(tmp_path)
+    assert state["status"] == "ok" and len(state["transitions"]) == 1 and state["plans"] == {}
+    assert record(module, tmp_path, "2026-12-02-beta", task="T-02")
+    rebuilt = json.loads(index_path(tmp_path).read_text(encoding="utf-8"))
+    assert rebuilt[plan_hash("2026-12-02-beta")] == "2026-12-02-beta"
+    assert [row["task"] for row in rows(tmp_path)] == ["T-01", "T-02"]
+
+
+def test_an_index_that_is_a_directory_keeps_the_rows_and_is_left_alone(tmp_path):
+    module = seed_rows(tmp_path)
+    index_path(tmp_path).unlink()
+    index_path(tmp_path).mkdir()
+    (index_path(tmp_path) / "keep.txt").write_text("ours", encoding="utf-8")
+    state = module.task_transitions_state(tmp_path)
+    assert state["status"] == "ok" and len(state["transitions"]) == 1
+    assert record(module, tmp_path, "2026-12-02-beta", task="T-02")
+    assert [row["task"] for row in rows(tmp_path)] == ["T-01", "T-02"]
+    assert (index_path(tmp_path) / "keep.txt").read_text(encoding="utf-8") == "ours"
+
+
+def test_a_busy_index_never_turns_the_rows_into_an_unreadable_file(tmp_path):
+    module = seed_rows(tmp_path)
+    real_io = module._io
+
+    class Busy:
+        def __init__(self, inner):
+            self.inner = inner
+
+        def __getattr__(self, name):
+            return getattr(self.inner, name)
+
+        def read(self, path, *args, **kwargs):
+            if str(path).endswith("task-plans.json"):
+                raise module._Failure("state_busy")
+            return self.inner.read(path, *args, **kwargs)
+
+    module._io = lambda *a, **k: Busy(real_io(*a, **k))
+    state = module.task_transitions_state(tmp_path)
+    assert state["status"] == "ok" and len(state["transitions"]) == 1
+    assert record(module, tmp_path, "2026-12-02-beta", task="T-02")
+    assert [row["task"] for row in rows(tmp_path)] == ["T-01", "T-02"]
+
+
+@pytest.mark.parametrize("content", ["", "   ", "\n\r\n "])
+def test_a_transitions_file_with_only_blanks_reads_as_empty_and_the_next_record_writes_it(tmp_path, content):
+    module = store()
+    (tmp_path / STATE_DIR).mkdir()
+    (tmp_path / STATE_DIR / "task-transitions.json").write_text(content, encoding="utf-8")
+    state = module.task_transitions_state(tmp_path)
+    assert (state["status"], state["transitions"]) == ("ok", [])
+    assert record(module, tmp_path, "2026-12-01-alpha")
+    assert len(rows(tmp_path)) == 1

@@ -553,7 +553,8 @@ test('closing falls back to the section heading if the opener was removed',async
 
 const portfolioRead='2026-12-11T09:17:23Z'
 
-async function footerFixture(t){
+async function footerFixture(t,{responses:extra={},statuses={}}={}){
+ const written=[]
  const {doc,element}=activityFixture(t)
  const html=readFileSync(new URL('../skills/plugin-panel/assets/control-center.html',import.meta.url),'utf8')
  for(const [,id] of html.matchAll(/\sid="([^"]+)"/g)){
@@ -566,7 +567,7 @@ async function footerFixture(t){
  const brand=doc.createElement('a')
  doc.querySelector=selector=>selector==='.brand'?brand:null
  const globals={matchMedia:()=>({matches:false}),addEventListener(){},
-  location:{pathname:'/',hash:'#workspace=fixture&view=overview'},history:{replaceState(){}}}
+  location:{pathname:'/',hash:'#workspace=fixture&view=overview'},history:{replaceState:(...args)=>written.push(args)}}
  for(const [name,value] of Object.entries(globals)){
   const previous=Object.getOwnPropertyDescriptor(globalThis,name)
   Object.defineProperty(globalThis,name,{value,configurable:true})
@@ -576,20 +577,20 @@ async function footerFixture(t){
  const portfolio={status:'ok',complete:true,iniciativas:[],observed_at:portfolioRead}
  const responses={plans:portfolio,sessions:{sessions:[]},runtimes:{runtimes:[]},
   'native-sessions/cached':{status:'ok',complete:true,sessions:[]},
-  integrations:{},catalog:{status:'ok'},activity:{status:'ok'}}
+  integrations:{},catalog:{status:'ok'},activity:{status:'ok'},...extra}
  const unexpected=[]
  t.mock.method(globalThis,'fetch',async path=>{
   if(path==='/api/workspaces')return new Response(JSON.stringify({workspaces:[{id:'fixture',name:'Proyecto de prueba'}]}))
   const source=path.match(/^\/api\/workspaces\/fixture\/(.+)$/)?.[1]
   if(!Object.hasOwn(responses,source))unexpected.push(path)
   return new Response(JSON.stringify(responses[source]??{error:'unexpected_fixture_request'}),
-   {status:Object.hasOwn(responses,source)?200:500})
+   {status:statuses[source]??(Object.hasOwn(responses,source)?200:500)})
  })
  t.after(()=>assert.deepEqual(unexpected,[],'Unexpected fixture request'))
  await import('../skills/plugin-panel/assets/control-center.js?footer='+encodeURIComponent(t.name))
  assert.equal(doc.getElementById('auth-gate').hidden,true,'The console did not boot')
  const footer=()=>doc.getElementById('last-observed').textContent
- return {footer,async navigate(view){
+ return {footer,doc,written,links,async navigate(view){
   await links.get(view).click()
   assert.equal(links.get(view).getAttribute('aria-current'),'page')
   assert.equal(doc.getElementById('toast').hidden!==false,true,'A fixture navigation failed')
@@ -618,6 +619,57 @@ for(const view of ['activity','integrations','catalog']){
   assert.ok(!footer().includes(portfolioTime())&&!footer().includes('Cartera leída'),footer())
  })
 }
+
+const planId='a'.repeat(16)
+const resolvedRow={task:'T-03',from:'borrador',to:'en-progreso',role:'implementer',runtime:'codex',source:'usage-meter',
+ observed_at:Date.parse('2026-12-11T12:53:00Z')/1000,plan:planId,plan_estado:'resuelto',plan_id:planId,
+ iniciativa:'2026-12-01-alpha',titulo:'Primera tarea'}
+const planReplies=(task={status:'ok',complete:true,tarea:{id:'T-03',titulo:'Primera tarea',estado_tarea:'borrador',criterios:[],gaps:[]}})=>({
+ activity:{status:'ok',task_transitions_status:'ok',task_transitions:[resolvedRow]},
+ ['plans/'+planId]:{status:'ok',complete:true,id:planId,slug:'2026-12-01-alpha',vocabulario:[],issues:[],tareas:[],observed_at:'2026-12-11T12:53:00Z'},
+ ['plans/'+planId+'/tasks/T-03']:task,
+ ['plans/'+planId+'/tasks/T-03/comments']:{comments:[],revision:0}})
+
+async function openFromTransition(t,options){
+ const fixture=await footerFixture(t,options)
+ await fixture.navigate('activity')
+ const body=fixture.doc.getElementById('activity-content')
+ const open=activityNodes(body).find(node=>node.tagName==='BUTTON'&&activityText(node)==='Ver tarea')
+ return {...fixture,open,body}
+}
+
+test('the real navigation from Ver tarea writes only the workspace, the view and a 16-hex plan to the address',async t=>{
+ const {open,written}=await openFromTransition(t,{responses:planReplies()})
+ assert.ok(open,'the transition offers Ver tarea')
+ written.length=0
+ await open.click()
+ assert.ok(written.length>0,'the real navigation updates the address')
+ for(const [,,address] of written){
+  const fragment=new URLSearchParams(address.slice(address.indexOf('#')+1))
+  assert.deepEqual([...fragment.keys()].sort(),['plan','view','workspace'])
+  assert.match(fragment.get('plan'),/^[a-f0-9]{16}$/)
+  assert.ok(!/Primera|alpha|T-03|token/i.test(address),address)
+ }
+})
+
+test('a transition whose task title is gone does not offer Ver tarea',async t=>{
+ const notices=[]
+ const {root,context}=transitionsFixture(t,[{...resolvedRow,titulo:null}],{notices})
+ await context.activity()
+ const text=activityText(root.querySelector('[data-task-transitions]'))
+ assert.ok(text.includes('2026-12-01-alpha'))
+ assert.ok(!text.includes('Ver tarea'))
+})
+
+test('a task that no longer exists shows an error in the dialog instead of staying on loading',async t=>{
+ const replies=planReplies()
+ const {open,doc}=await openFromTransition(t,{responses:replies,statuses:{['plans/'+planId+'/tasks/T-03']:404}})
+ await open.click()
+ const title=doc.getElementById('task-title').textContent
+ assert.ok(!/Leyendo la tarea/.test(title),title)
+ assert.ok(!activityText(doc.getElementById('task-content')).includes('Leyendo la tarea'))
+ assert.ok(activityText(doc.getElementById('task-content')).length>0,'the dialog explains the failure')
+})
 
 test('the shell owns the observation footer DOM access',()=>{
  const entries=['control-center.js','console-plans.js','console-context.js']

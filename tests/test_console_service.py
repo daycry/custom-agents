@@ -400,3 +400,89 @@ def test_memory_keeps_the_failure_flag_while_the_retry_after_a_failed_refresh_ru
     recovered = finish_memory_read(service)
     assert recovered['status'] == 'ok' and not any('refresh_failed' in str(issue) for issue in recovered['issues'])
     assert 'after_failure' not in recovered['freshness']
+
+
+SECRET_TITLE = 'Fuga ghp_abcdefghijklmnopqrstuvwxyz0123456789 en C:\\Users\\persona\\secreto'
+
+
+def test_a_task_title_in_a_transition_is_redacted_like_the_one_in_the_plan_view(tmp_path):
+    slug = '2026-12-01-alpha'
+    service, _ = transitions_service(tmp_path, {slug: SECRET_TITLE}, rows=[slug])
+    try:
+        row = service.activity('one')['task_transitions'][0]
+        plan = service.plan('one', row['plan_id'])
+        expected = [task['titulo'] for task in plan['tareas'] if task['id'] == 'T-03'][0]
+        assert 'ghp_' not in expected and row['titulo'] == expected
+        assert 'ghp_abcdef' not in json.dumps(service.activity('one'))
+        assert 'persona' not in json.dumps(service.activity('one'))
+    finally:
+        service.close()
+
+
+def counting_plan(module, monkeypatch):
+    calls = []
+    real = module.DATA.plan
+
+    def counted(root, digest):
+        calls.append(digest)
+        return real(root, digest)
+
+    monkeypatch.setattr(module.DATA, 'plan', counted)
+    return calls
+
+
+def test_a_second_poll_without_changes_does_not_project_the_ledgers_again(tmp_path, monkeypatch):
+    slugs = ['2026-12-01-alpha', '2026-12-02-beta', '2026-12-03-gamma']
+    service, module = transitions_service(tmp_path, {slug: 'Tarea ' + slug for slug in slugs}, rows=slugs)
+    calls = counting_plan(module, monkeypatch)
+    try:
+        first = service.activity('one')['task_transitions']
+        assert len(calls) == 3 and all(row['titulo'] for row in first)
+        service.activity('one')
+        service.activity('one')
+        assert len(calls) == 3
+    finally:
+        service.close()
+
+
+def test_a_ledger_that_changes_is_read_again_by_the_next_poll(tmp_path, monkeypatch):
+    slug = '2026-12-01-alpha'
+    service, module = transitions_service(tmp_path, {slug: 'Titulo viejo'}, rows=[slug])
+    calls = counting_plan(module, monkeypatch)
+    try:
+        assert service.activity('one')['task_transitions'][0]['titulo'] == 'Titulo viejo'
+        path = tmp_path / 'docs' / 'roadmap' / slug / 'tasks.md'
+        path.write_text(path.read_text(encoding='utf-8').replace('Titulo viejo', 'Titulo nuevo y mas largo'), encoding='utf-8')
+        assert service.activity('one')['task_transitions'][0]['titulo'] == 'Titulo nuevo y mas largo'
+        assert len(calls) == 2
+    finally:
+        service.close()
+
+
+def test_many_plans_only_project_the_ledgers_of_the_rows_the_console_shows(tmp_path, monkeypatch):
+    slugs = ['2026-12-%02d-plan%03d' % (1 + index % 28, index) for index in range(128)]
+    service, module = transitions_service(tmp_path, {slug: 'Tarea ' + slug for slug in slugs}, rows=slugs)
+    calls = counting_plan(module, monkeypatch)
+    try:
+        started = time.monotonic()
+        value = service.activity('one')
+        assert len(calls) <= 20
+        assert len(value['task_transitions']) == 128
+        assert all(row['plan_estado'] == 'resuelto' for row in value['task_transitions'])
+        service.activity('one')
+        assert len(calls) <= 20
+        assert time.monotonic() - started < 25
+    finally:
+        service.close()
+
+
+def test_a_transitions_file_with_only_blanks_counts_as_empty_without_a_warning(tmp_path):
+    for content in ('', '   ', '\n\n \r\n'):
+        folder = tmp_path / ('case%d' % len(content))
+        folder.mkdir()
+        service, _ = transitions_service(folder, {}, raw=content)
+        try:
+            value = service.activity('one')
+            assert value['task_transitions'] == [] and value['task_transitions_status'] == 'ok'
+        finally:
+            service.close()
