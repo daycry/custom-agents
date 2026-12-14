@@ -45,7 +45,7 @@ function catalogFixture(t,value){
  const doc={body:new Element('body'),createElement:tag=>new Element(tag),createElementNS:(_,tag)=>new Element(tag),
   createTextNode:text=>({textContent:text,children:[]}),getElementById:id=>doc.body.querySelector('#'+id)}
  doc.activeElement=doc.body
- for(const id of ['catalog-content','catalog-search']){const node=new Element(id==='catalog-search'?'input':'div');node.id=id;doc.body.append(node)}
+ for(const id of ['catalog-content','catalog-search','memory-search-form']){const node=new Element(id==='catalog-search'?'input':'div');node.id=id;doc.body.append(node)}
  const previous=globalThis.document;globalThis.document=doc;t.after(()=>{globalThis.document=previous})
  let reads=0
  const context=createContext({state:{epoch:1,view:'catalog'},notice(){},safe:fn=>fn,navigate(){},
