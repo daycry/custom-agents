@@ -490,14 +490,14 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-02.spec.
 
 ## Fase 4 — Actividad, errores y espera progresiva
 
-**Estado**: borrador · **Estimado**: 13,2h IA · **Real**: — · **Coste est.**: 1.995 € · **Tokens est.**: 9,47M
+**Estado**: en-revision · **Estimado**: 13,2h IA · **Real**: — · **Coste est.**: 1.995 € · **Tokens est.**: 9,47M
 
 > Toca el servidor y el estado compartido de transiciones: la fase con más corrección.
 
 ### T-12 — U3a: rótulos de Actividad y nota única de tokens/coste ausentes
 
 - **Descripción**: Los rótulos de subagentes pasan a «Subagentes con señal en el último minuto» y «Sin señal reciente»; tokens y coste ausentes aparecen en una sola nota por ficha; una cifra no medible sigue mostrando «—» con su explicación.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 1,7h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real —
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -506,23 +506,33 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-02.spec.
 - **Tipo**: frontend
 - **Archivos**: `skills/plugin-panel/assets/console-context.js`, `tests/console-live.test.mjs`
 - **Cubre (tests)**: E2E-03
+- **Changelog**: La vista Actividad rotula los subagentes «con señal en el último minuto» y «sin señal reciente», y explica en una sola nota por ficha que tokens y coste no se miden.
 - **Verificación**:
   - `node --test tests/console-live.test.mjs` → verde con los rótulos nuevos y la nota única (CA-08)
 
 **Criterios de aceptación**
-- [ ] Rótulos exactos de CA-08
-- [ ] Una sola nota por ficha para tokens y coste ausentes; «—» con explicación si no se mide
+- [x] Rótulos exactos de CA-08
+- [x] Una sola nota por ficha para tokens y coste ausentes; «—» con explicación si no se mide
 
 **Subtareas**
-- [ ] Rótulos
-- [ ] Nota única por ficha
+- [x] Rótulos
+- [x] Nota única por ficha
 
 **Notas**: Origen: `consola-ux` C03 (U3 transiciones con plan); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: cifras y fichas en `skills/plugin-panel/assets/console-context.js:225-245`.
+
+
+RED: `tests/console-live.test.mjs (rotulos de subagentes, una nota por ficha, guion con explicacion)` falló con 3 de 3 en rojo por aserción: faltaban «Subagentes con señal en el último minuto», la nota «Tokens y coste» y la explicación del guion; node --test salió con exit 1 · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14.
+
+- `node --test tests/console-live.test.mjs` → exit 0, 42 pass / 0 fail (rótulos «Subagentes con señal en el último minuto» y «Sin señal reciente», una sola nota «Tokens y coste» por ficha, «—» con «Sin medir: la captura no está disponible» en los contadores).
+- Los títulos de las pruebas de Node de las Fases 1-2 (`CA-01`…`CA-26`) rompían `tests/test_test_names_by_behaviour.py`; se renombraron por conducta (sin cambiar sus aserciones): ahora 172 passed.
+- Deuda de documentación para T-26/T-31: `docs/guides/session-visibility.md` (+ espejo EN) y `skills/plugin-panel/references/control-center.md` siguen llamando «Agentes en curso» y «Sin actualizar» a los contadores.
 
 ### T-13 — P-05: índice lateral hash->slug escrito por `ledger-write.py`
 
 - **Descripción**: Índice aparte, junto a `task-transitions.json`, con la correspondencia `hash -> slug de la iniciativa`, escrito por el escritor canónico del ledger. NO añade campos a la fila v1 de transición ni reutiliza el nombre de la iniciativa dentro de ella: los escritores de versiones anteriores y la caché instalada no notan nada.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -531,26 +541,36 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-02.spec.
 - **Tipo**: backend
 - **Archivos**: `agent-kits/shared/ledger-write.py`, `agent-kits/shared/agent-activity-store.py`, `agent-kits/shared/agent-activity.py`, `tests/test_ledger_write.py`, `tests/test_ledger_state_and_archive_writes_are_guarded.py`, `tests/test_plugin_panel_transitions.py`
 - **Cubre (tests)**: —
+- **Changelog**: El registro de cambios de estado guarda aparte a qué iniciativa pertenece cada tarea, sin alterar el formato de las filas existentes.
 - **Verificación**:
   - `python -m pytest -q tests/test_ledger_write.py agent-kits/shared/test_ledger_write_transitions.py tests/test_ledger_state_and_archive_writes_are_guarded.py` → verde: suites del ledger completas
   - `python -m pytest -q tests/test_plugin_panel_transitions.py` → verde: escribir v1 sobre un fichero con índice y al revés no pierde transiciones
 
 **Criterios de aceptación**
-- [ ] La fila v1 sigue cumpliendo `set(row) == TASK_EVENT_FIELDS` y `schema_version == 1` (`valid_task_transition`): no se añade ningún campo
-- [ ] Un test escribe con el formato v1 sobre un fichero que ya tiene el índice y al revés, sin pérdida de filas (condición 1 de la evaluación)
-- [ ] Las suites del ledger completas pasan: `ledger-write.py` es el escritor canónico
+- [x] La fila v1 sigue cumpliendo `set(row) == TASK_EVENT_FIELDS` y `schema_version == 1` (`valid_task_transition`): no se añade ningún campo
+- [x] Un test escribe con el formato v1 sobre un fichero que ya tiene el índice y al revés, sin pérdida de filas (condición 1 de la evaluación)
+- [x] Las suites del ledger completas pasan: `ledger-write.py` es el escritor canónico
 
 **Subtareas**
-- [ ] Formato y ubicación del índice
-- [ ] Escritura atómica desde `ledger-write.py`
-- [ ] Test con versiones mezcladas
+- [x] Formato y ubicación del índice
+- [x] Escritura atómica desde `ledger-write.py`
+- [x] Test con versiones mezcladas
 
 **Notas**: Origen: `consola-ux` C03 (U3 transiciones con plan); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Validador estricto: `agent-kits/shared/agent-activity.py:221-232`; escritura: `agent-kits/shared/agent-activity-store.py:575-625`, `ledger-write.py` (~562). Alternativa descartada: campo en la fila (exige una release previa que solo lo acepte, +1,0 h IA no incluida). Corrección al 100 %.
+
+
+RED: `tests/test_plugin_panel_transitions.py (indice lateral task-plans.json)` falló con 5 de 6 en rojo: FileNotFoundError, no existía .ledger-write/task-plans.json; la fila v1 ya cumplía TASK_EVENT_FIELDS · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14.
+
+- `python -m pytest -q tests/test_ledger_write.py agent-kits/shared/test_ledger_write_transitions.py tests/test_ledger_state_and_archive_writes_are_guarded.py` → exit 0, 252 passed, 3 skipped (132,97 s).
+- `python -m pytest -q tests/test_plugin_panel_transitions.py` → exit 0, 12 passed: índice `task-plans.json` junto a `task-transitions.json`, escrito bajo el mismo bloqueo y acotado a los planes con transiciones vigentes; un escritor anterior (solo filas v1) y el escritor con índice no pierden filas; un índice ilegible no impide registrar y se reconstruye; el lector anterior (`task_transitions`) sigue listando las filas.
+- La fila v1 sigue siendo `set(row) == TASK_EVENT_FIELDS` con `schema_version == 1` (sin campo nuevo).
 
 ### T-14 — U3b servidor: resolución del plan y estado de lectura de transiciones
 
 - **Descripción**: El servidor resuelve el plan de cada transición: con índice, por slug; para registros antiguos, por SHA-256[:16] del nombre de cada carpeta de `docs/roadmap/` del workspace activo, con coincidencia única o «Plan sin identificar». Devuelve el título de la tarea desde su `tasks.md`. `task_transitions` distingue «sin eventos» de «lectura fallida».
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 7,3h · real —
 - **Tiempo IA (ejec.)**: est. 2,6h · real —
 - **Supervisión**: est. 0,65h (≈25 % IA) · real —
@@ -559,25 +579,34 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-02.spec.
 - **Tipo**: backend
 - **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `agent-kits/shared/agent-activity-store.py`, `tests/test_plugin_panel_transitions.py`, `tests/test_console_service.py`
 - **Cubre (tests)**: —
+- **Changelog**: La consola identifica la iniciativa y el título de cada cambio de estado de tarea, distingue «sin cambios» de «lectura fallida» y no adivina el plan cuando hay duda.
 - **Verificación**:
   - `python -m pytest -q tests/test_plugin_panel_transitions.py tests/test_console_service.py` → verde: coincidencia única, cero o varias -> sin identificar, lectura ilegible distinta de vacía (CA-10, CA-11)
 
 **Criterios de aceptación**
-- [ ] Hash sin coincidencia o con varias carpetas: «Plan sin identificar», sin aproximaciones (CA-10)
-- [ ] `task-transitions.json` ilegible da aviso; ausente o vacío no da aviso ni bloque (CA-11)
-- [ ] Dos carpetas con el mismo nombre en workspaces distintos: la resolución se acota al workspace activo
+- [x] Hash sin coincidencia o con varias carpetas: «Plan sin identificar», sin aproximaciones (CA-10)
+- [x] `task-transitions.json` ilegible da aviso; ausente o vacío no da aviso ni bloque (CA-11)
+- [x] Dos carpetas con el mismo nombre en workspaces distintos: la resolución se acota al workspace activo
 
 **Subtareas**
-- [ ] Resolución índice -> hash
-- [ ] Título desde `tasks.md`
-- [ ] Estado de lectura
+- [x] Resolución índice -> hash
+- [x] Título desde `tasks.md`
+- [x] Estado de lectura
 
 **Notas**: Origen: `consola-ux` C03 (U3 transiciones con plan); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Hoy `task_transitions` devuelve `[]` ante fallo: `agent-kits/shared/agent-activity-store.py:590-597`. Corrección al 100 % (estado compartido).
+
+
+RED: `tests/test_console_service.py + tests/test_plugin_panel_transitions.py (resolución del plan y estado de lectura)` falló con 7 en rojo: KeyError iniciativa/plan_estado/task_transitions_status y AttributeError task_transitions_state inexistente · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14.
+
+- `python -m pytest -q tests/test_plugin_panel_transitions.py tests/test_console_service.py` → exit 0, 29 passed: iniciativa y título por transición, índice o hash único dentro del workspace, hash sin carpeta o índice que nombra una carpeta ajena = «sin_identificar» sin aproximar, `task_transitions_status: ok|unreadable` (fichero ilegible distinto de ausente/vacío).
+- Coste observado en reposo (medición posterior): `actividad` pasa de 79.332 a 118.975 B/min por los campos añadidos a cada fila; pendiente de valorar si el servidor debe recortar a las 20 filas que muestra el cliente.
 
 ### T-15 — U3b cliente: «{iniciativa} · T-03 · {título}» y Ver tarea
 
 - **Descripción**: `renderTransitions()` muestra iniciativa, tarea y título con **Ver tarea**, que abre el diálogo de tarea existente por navegación interna (sin URL nueva con datos). Aviso «No se pudieron leer los cambios de estado de tareas» si la lectura falla. Incluye los tests con versiones mezcladas de escritor y lector.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 8,2h · real —
 - **Tiempo IA (ejec.)**: est. 2,9h · real —
 - **Supervisión**: est. 0,72h (≈25 % IA) · real —
@@ -586,26 +615,36 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-02.spec.
 - **Tipo**: frontend
 - **Archivos**: `skills/plugin-panel/assets/console-context.js`, `tests/console-live.test.mjs`, `tests/test_plugin_panel_transitions.py`
 - **Cubre (tests)**: E2E-04
+- **Changelog**: Cada cambio de estado en Actividad dice «iniciativa · tarea · título», ofrece «Ver tarea» y avisa si no se pudieron leer los cambios.
 - **Verificación**:
   - `node --test tests/console-live.test.mjs` → verde con transiciones de dos iniciativas, plan sin identificar y aviso de lectura (CA-09..CA-11)
   - `python -m pytest -q tests/test_plugin_panel_transitions.py` → verde con versiones mezcladas
 
 **Criterios de aceptación**
-- [ ] Dos transiciones `T-03` de iniciativas distintas muestran cada una la suya y Ver tarea abre la de su plan (CA-09)
-- [ ] Con plan sin identificar no se ofrece Ver tarea (CA-10)
-- [ ] Ver tarea no pone datos en la URL (CA-29)
+- [x] Dos transiciones `T-03` de iniciativas distintas muestran cada una la suya y Ver tarea abre la de su plan (CA-09)
+- [x] Con plan sin identificar no se ofrece Ver tarea (CA-10)
+- [x] Ver tarea no pone datos en la URL (CA-29)
 
 **Subtareas**
-- [ ] Fila con iniciativa y título
-- [ ] Ver tarea por navegación interna
-- [ ] Aviso de lectura fallida
+- [x] Fila con iniciativa y título
+- [x] Ver tarea por navegación interna
+- [x] Aviso de lectura fallida
 
 **Notas**: Origen: `consola-ux` C03 (U3 transiciones con plan); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: transiciones en `skills/plugin-panel/assets/console-context.js:163-181`; mensaje existente `plan_source_unavailable` en `control-center.js:26`.
+
+
+RED: `tests/console-live.test.mjs (fila con iniciativa y título, Ver tarea, sin identificar, aviso de lectura)` falló con 4 de 7 en rojo por aserción: la fila mostraba solo T-03 y estados, sin Ver tarea ni aviso de lectura; node --test exit 1 · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14.
+
+- `node --test tests/console-live.test.mjs` → exit 0, 42 pass / 0 fail: dos transiciones de iniciativas distintas muestran «{iniciativa} · T-03 · {título}» y cada **Ver tarea** abre (`navigate('plan')` + `openTask`) la de su plan; «Plan sin identificar» sin botón; aviso «No se pudieron leer los cambios de estado de tareas» solo con lectura fallida; un servidor anterior (sin `plan_estado`) conserva la línea previa; **Ver tarea** no escribe en `history` ni lleva `href`.
+- `python -m pytest -q tests/test_plugin_panel_transitions.py` → exit 0, 12 passed (incluye el lector anterior sobre un fichero con índice).
+- Nota CA-29: `navigate('plan')` fija `plan=<id de 16 hex>` en el fragmento de la URL, igual que abrir un plan desde la cartera; la tarea y el título no llegan a la URL.
 
 ### T-16 — U7: mensajes de `turn_budget` y `session_budget` separado en dos códigos
 
 - **Descripción**: Mensaje propio para `turn_budget`. `session_budget` se separa en un código de conexiones ocupadas (8) y otro de registro lleno (128), con sus textos. Los topes no cambian.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,7h · real —
 - **Supervisión**: est. 0,42h (≈25 % IA) · real —
@@ -614,54 +653,75 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-02.spec.
 - **Tipo**: backend
 - **Archivos**: `skills/plugin-panel/scripts/console_sessions.py`, `skills/plugin-panel/assets/control-center.js`, `tests/test_console_sessions.py`, `tests/test_console_errors_and_live_region.py`
 - **Cubre (tests)**: —
+- **Changelog**: La consola distingue «ocho conexiones ocupadas», «límite de sesiones registradas» y «límite de envíos de la conversación» con mensajes propios.
 - **Verificación**:
   - `python -m pytest -q tests/test_console_sessions.py tests/test_console_errors_and_live_region.py` → verde: tres textos exactos, dos códigos nuevos y topes sin cambio (CA-23)
 
 **Criterios de aceptación**
-- [ ] Con 8 conexiones abiertas responde el código de conexiones y el texto «Hay ocho conexiones ocupadas...»; con 128 sesiones, el de registro lleno (CA-23)
-- [ ] `turn_budget` muestra su texto propio; los topes 8/128/256 no cambian
-- [ ] La línea que comprueba conexiones y sesiones a la vez se asigna al código correcto
+- [x] Con 8 conexiones abiertas responde el código de conexiones y el texto «Hay ocho conexiones ocupadas...»; con 128 sesiones, el de registro lleno (CA-23)
+- [x] `turn_budget` muestra su texto propio; los topes 8/128/256 no cambian
+- [x] La línea que comprueba conexiones y sesiones a la vez se asigna al código correcto
 
 **Subtareas**
-- [ ] Separar los tres sitios que lanzan `session_budget`
-- [ ] Textos en el cliente
-- [ ] Tests de los códigos
+- [x] Separar los tres sitios que lanzan `session_budget`
+- [x] Textos en el cliente
+- [x] Tests de los códigos
 
 **Notas**: Origen: `consola-ux` C07 (U7 errores de sesiones); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. `session_budget` se lanza hoy en `skills/plugin-panel/scripts/console_sessions.py:72,122,131`; el mensaje genérico esta en `control-center.js:30,55`.
+
+
+RED: `tests/test_console_sessions.py + tests/test_console_errors_and_live_region.py (códigos de presupuesto)` falló con 4 en rojo: DID NOT RAISE con session_connections/session_registry_full (el servidor lanzaba session_budget) y KeyError en los mensajes del cliente · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14.
+
+- `python -m pytest -q tests/test_console_sessions.py tests/test_console_errors_and_live_region.py` → exit 0, 28 passed: ocho conexiones → `session_connections`, 128 sesiones registradas → `session_registry_full` (tiene precedencia si coinciden), reanudar con ocho conexiones → `session_connections`, 256 envíos → `turn_budget`; los topes 8/128/256 no cambian; `session_budget` ya no existe ni en servidor ni en cliente; tres textos exactos de CA-23.
+- `python -m pytest -q tests/test_control_center_http.py` (seguridad, CA-29) → verde junto a las anteriores (50 passed).
 
 ### T-17 — U11: espera progresiva del descubrimiento sin las horas de observación
 
 - **Descripción**: La comparación del descubrimiento externo excluye las horas de observación. Con un proveedor de fixture que renueva su hora, la espera sube 15 -> 30 -> 60 -> 120 -> 120 s y un cambio real de hilos la devuelve a 15 s. Incluye una pasada de `console_measure.py` posterior, intercalada con la línea base.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,6h · real —
 - **Tiempo IA (ejec.)**: est. 3,0h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
 - **Previsión IA**: 1,98M in / 172k out tok · 17 €
 - **Dependencias**: T-02, T-16
 - **Tipo**: backend
-- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `tests/test_console_service.py`, `docs/roadmap/2026-12-09-memoria-visible/testing/`
+- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `tests/test_console_service.py`, `docs/roadmap/2026-12-09-memoria-visible/testing/`, `skills/plugin-panel/scripts/console_snapshots.py`, `skills/plugin-panel/scripts/console_measure.py`, `skills/plugin-panel/assets/console-context.js`, `tests/test_console_measure.py`, `tests/console-live.test.mjs` (deuda de las Fases 1 y 3 con destino T-17)
 - **Cubre (tests)**: —
+- **Changelog**: El descubrimiento de sesiones externas espacia sus lecturas (15 a 120 s) cuando nada cambia, y la medición de la consola rechaza un puerto ocupado por un listener comodín.
 - **Verificación**:
   - `python -m pytest -q tests/test_console_service.py -k espera` → verde: 15 -> 30 -> 60 -> 120 -> 120 y vuelta a 15 s con cambio real (CA-27)
   - `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json` → pasada posterior guardada junto a la línea base
 
 **Criterios de aceptación**
-- [ ] Cinco lecturas con hora de observación nueva: la espera sube 15 -> 30 -> 60 -> 120 -> 120 s (CA-27)
-- [ ] Un cambio real de hilos devuelve la espera a 15 s
-- [ ] Si CA-27 ya pasa sin cambio (la deducción era falsa), U11 se reduce al test y se dice en Notas
+- [x] Cinco lecturas con hora de observación nueva: la espera sube 15 -> 30 -> 60 -> 120 -> 120 s (CA-27)
+- [x] Un cambio real de hilos devuelve la espera a 15 s
+- [x] Si CA-27 ya pasa sin cambio (la deducción era falsa), U11 se reduce al test y se dice en Notas
 
 **Subtareas**
-- [ ] Test que falla antes del cambio
-- [ ] Comparar sin horas
-- [ ] Pasada de medición posterior
+- [x] Test que falla antes del cambio
+- [x] Comparar sin horas
+- [x] Pasada de medición posterior
 
 **Notas**: Origen: `consola-ux` C11 (U11 espera progresiva); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Comparación actual: `skills/plugin-panel/scripts/console_service.py:249-253`; constantes `NATIVE_MIN_AGE`/`NATIVE_MAX_AGE` en la línea 226. Revisión con Lente D (estado del servidor).
 
-- (deuda de la revisión de la Fase 3, intento 1) Tras un refresco fallido de Memoria, el sondeo de reintento devuelve `refreshing` con `status: partial` sin `refresh_failed`: la vista cambia el aviso a «Lectura parcial.» y lo reanuncia en cada reintento (`console_service.py:189`, `console-context.js:353-354`; sonda `scratchpad/mv/rev/f3/p3.py`). La espera progresiva debe conservar el aviso del fallo mientras dure.
+- (HECHO en T-17; deuda de la revisión de la Fase 3, intento 1) Tras un refresco fallido de Memoria, el sondeo de reintento devuelve `refreshing` con `status: partial` sin `refresh_failed`: la vista cambia el aviso a «Lectura parcial.» y lo reanuncia en cada reintento (`console_service.py:189`, `console-context.js:353-354`; sonda `scratchpad/mv/rev/f3/p3.py`). La espera progresiva debe conservar el aviso del fallo mientras dure.
 
-- (deuda de la revisión de la Fase 1, intento 2) Antes de medir: `console_measure.py` debe (a) rechazar con exit 2 un puerto con listener comodín en Winsock real (hoy `SO_EXCLUSIVEADDRUSE` en el socket propio no lo detecta; sonda `rev/f1-2/probe_wild.py`) y (b) declarar en el JSON si el árbol tenía cambios sin comitear al medir.
+- (HECHO en T-17; deuda de la revisión de la Fase 1, intento 2) Antes de medir: `console_measure.py` debe (a) rechazar con exit 2 un puerto con listener comodín en Winsock real (hoy `SO_EXCLUSIVEADDRUSE` en el socket propio no lo detecta; sonda `rev/f1-2/probe_wild.py`) y (b) declarar en el JSON si el árbol tenía cambios sin comitear al medir.
 
 ---
+
+
+RED: `tests/test_console_service.py -k espera (+ listener comodín real, árbol con cambios, aviso de fallo de Memoria)` falló con espera: [15,15,15,15,15] != [15,30,60,120,120] (la hora de observación entraba en la comparación); comodín real: TimeoutExpired a 30 s en vez de exit 2; sin arbol_con_cambios; sin after_failure · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14.
+
+- `python -m pytest -q tests/test_console_service.py -k espera` → exit 0, 2 passed: con la hora de observación renovada la espera sube 15 → 30 → 60 → 120 → 120 s; un cambio real de hilos la devuelve a 15 s. La deducción de la evaluación era **cierta** (antes del cambio daba 15 s siempre), así que U11 no se reduce al test.
+- Deuda de la Fase 3 (aviso de fallo de Memoria durante el reintento): `Snapshots.get` marca `freshness.after_failure` mientras el reintento corre tras un fallo; el servicio mantiene `refresh_failed` en `issues` y la vista conserva «El refresco falló…» sin pasar a «Lectura parcial». 1 pytest + 1 Node.
+- Deuda de la Fase 1 (`console_measure.py`): (a) un connect de sondeo a `127.0.0.1:<puerto>` antes de enlazar rechaza con exit 2 un listener comodín real (test con subproceso y socket real: antes `TimeoutExpired`, ahora exit 2); (b) el informe declara `arbol_con_cambios` (true/false; null si git falla). `python -m pytest -q tests/test_console_measure.py` → 14 passed.
+- `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json` → exit 0, guardado en `testing/medicion-posterior-consola.json` junto a `linea-base-consola.json` (commit 2ca54bb, `arbol_con_cambios: true` solo por el propio ledger sin comitear). Mediana/p95/máx. (ms) y pet/min · B/min frente a la línea base: Inicio 8535/8905/8993 · 120 · 68.790 (8645/8912/8989 · 120 · 68.808); Plan 282/568/736 · 30 · 14.200 (431/851/863); Actividad 385/859/1019 · 60 · 118.976 (156/365/1078 · 60 · 79.332); Memoria con caché 12.122/12.198/12.255 · 30 · 25.493 (12.122/12.412/12.424 · 30 · 22.133); sin caché 2038/2093/2094 · 30 · 25.584 (2044/2302/2553 · 30 · 22.224). Medianas de Actividad y bytes suben por la resolución de plan por transición (T-14) y la medición no es comparable en carga (otra máquina ocupada).
+- Archivos tocados fuera de la lista de T-17 y declarados aquí: `skills/plugin-panel/scripts/console_snapshots.py`, `skills/plugin-panel/scripts/console_measure.py`, `skills/plugin-panel/assets/console-context.js`, `tests/test_console_measure.py`, `tests/console-live.test.mjs`.
 
 ## Fase 5 — Sesiones
 

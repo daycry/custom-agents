@@ -162,7 +162,7 @@ function transitionsFixture(t,rows,{status='ok',notices=[]}={}){
 const resolved=(iniciativa,plan_id,titulo)=>({plan_estado:'resuelto',iniciativa,plan_id,titulo})
 const unidentified={plan_estado:'sin_identificar',iniciativa:null,plan_id:null,titulo:null}
 
-test('two T-03 transitions from two initiatives each name their own plan and open its own task',async t=>{
+test('two transitions with the same task id from two initiatives each name their own plan and open its own task',async t=>{
  const {root,calls,context}=transitionsFixture(t,[
   resolved('2026-12-02-beta','b'.repeat(16),'Otra tarea'),resolved('2026-12-01-alpha','a'.repeat(16),'Primera tarea')])
  await context.activity()
@@ -407,7 +407,7 @@ async function activityOutcomes(t){
  return {nodes,rows}
 }
 
-test('CA-01: an unreported outcome has a neutral symbol',async t=>{
+test('an unreported outcome has a neutral symbol',async t=>{
  const {rows}=await activityOutcomes(t)
  assert.equal(rows.length,4)
  const symbol=row=>activityNodes(row).find(node=>node.tagName==='USE')?.getAttribute('href')
@@ -416,7 +416,7 @@ test('CA-01: an unreported outcome has a neutral symbol',async t=>{
  assert.ok(!symbols.slice(0,3).includes(symbols[3]),'the unreported outcome must have a distinct neutral symbol')
 })
 
-test('CA-02: each activity row includes its outcome and hides its icon from assistive technology',async t=>{
+test('each activity row includes its outcome and hides its icon from assistive technology',async t=>{
  const {rows}=await activityOutcomes(t)
  const labels=['Iniciada','Completada','Falló','Operación observada · resultado sin comunicar']
  assert.equal(rows.length,labels.length)
@@ -426,7 +426,7 @@ test('CA-02: each activity row includes its outcome and hides its icon from assi
  }
 })
 
-test('CA-03: Leyenda starts as a collapsed native button',async t=>{
+test('Leyenda starts as a collapsed native button',async t=>{
  const {nodes}=await activityOutcomes(t)
  const legend=nodes.find(node=>node.tagName==='BUTTON'&&activityText(node)==='Leyenda')
  assert.ok(legend,'missing native Leyenda button')
@@ -517,7 +517,7 @@ test('focusById focuses the current node for a stable ID without scrolling',t=>{
  assert.equal(replacement.focusOptions?.preventScroll,true)
 })
 
-test('CA-21: opening an execution focuses its detail heading',async t=>{
+test('opening an execution focuses its detail heading',async t=>{
  const {doc,detail}=await executionFixture(t)
  const heading=detail.querySelector('h2')
  assert.equal(heading?.textContent,'Detalle de ejecución')
@@ -525,7 +525,7 @@ test('CA-21: opening an execution focuses its detail heading',async t=>{
 })
 
 for(const fails of [false,true]){
- test('CA-21: closing '+(fails?'after retry fails':'a successful detail')+' restores the opener',async t=>{
+ test('closing '+(fails?'after retry fails':'a successful detail')+' restores the opener',async t=>{
   const {doc,detail,opener,close,attempts}=await executionFixture(t,{fails})
   if(fails){
    const retry=detail.querySelectorAll('button').find(node=>activityText(node)==='Reintentar')
@@ -542,7 +542,7 @@ for(const fails of [false,true]){
  })
 }
 
-test('CA-21: closing falls back to the section heading if the opener was removed',async t=>{
+test('closing falls back to the section heading if the opener was removed',async t=>{
  const {root,doc,close,removeOpener}=await executionFixture(t)
  await removeOpener()
  const button=close()
@@ -601,7 +601,7 @@ function portfolioTime(){
 }
 
 for(const view of ['overview','plans']){
- test('CA-26: '+view+' labels the time of the portfolio read',async t=>{
+ test(view+' labels the time of the portfolio read',async t=>{
   const {footer,navigate}=await footerFixture(t)
   if(view==='plans')await navigate(view)
   assert.match(footer(),new RegExp('^Cartera leída a las '+portfolioTime()+'(?::23)?$'))
@@ -609,7 +609,7 @@ for(const view of ['overview','plans']){
 }
 
 for(const view of ['activity','integrations','catalog']){
- test('CA-26: '+view+' does not keep the time from Plans',async t=>{
+ test(view+' does not keep the time from Plans',async t=>{
   const {footer,navigate}=await footerFixture(t)
   await navigate('plans')
   const before=footer()
@@ -619,7 +619,7 @@ for(const view of ['activity','integrations','catalog']){
  })
 }
 
-test('CA-26: the shell owns the observation footer DOM access',()=>{
+test('the shell owns the observation footer DOM access',()=>{
  const entries=['control-center.js','console-plans.js','console-context.js']
  const owners=entries.flatMap(file=>{
   const source=readFileSync(new URL('../skills/plugin-panel/assets/'+file,import.meta.url),'utf8')
