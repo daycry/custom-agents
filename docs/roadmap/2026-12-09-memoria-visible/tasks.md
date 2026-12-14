@@ -892,14 +892,14 @@ RED: `tests/console-live.test.mjs (aria-current, nombre accesible, foco por ID, 
 
 ## Fase 6 — Integraciones, Capacidades y ayuda
 
-**Estado**: borrador · **Estimado**: 9,8h IA · **Real**: — · **Coste est.**: 1.795 € · **Tokens est.**: 7,03M
+**Estado**: en-revision · **Estimado**: 9,8h IA · **Real**: — · **Coste est.**: 1.795 € · **Tokens est.**: 7,03M
 
 > Serializada en `console-context.js`: T-21 -> T-25.
 
 ### T-21 — U4 servidor: estados de Integraciones con ruta relativa
 
 - **Descripción**: `integrations()` distingue «sin servicios declarados», «servicios desactivados» y «configuración ilegible», con la ruta relativa y sin red fuera de `127.0.0.1`. No cambia la configuración que interpreta `integration-route.py`.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,5h · real —
 - **Tiempo IA (ejec.)**: est. 2,0h · real —
 - **Supervisión**: est. 0,5h (≈25 % IA) · real —
@@ -908,25 +908,33 @@ RED: `tests/console-live.test.mjs (aria-current, nombre accesible, foco por ID, 
 - **Tipo**: backend
 - **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `tests/test_console_service.py`, `tests/test_console_integrations_states.py`
 - **Cubre (tests)**: —
+- **Changelog**: Integraciones distingue «sin servicios declarados», «servicios desactivados» y «configuración ilegible», con el archivo relativo y sin comprobar ninguna conexión.
 - **Verificación**:
   - `python -m pytest -q tests/test_console_service.py tests/test_console_integrations_states.py` → verde: tres workspaces de fixture, sin rutas absolutas y `socket` sustituido (CA-12, CA-14)
 
 **Criterios de aceptación**
-- [ ] Tres fixtures (sin servicios; todos `enabled: false`; JSON inválido) dan los tres estados (CA-12)
-- [ ] Ninguna ruta absoluta en el mensaje de ilegible ni en el JSON
-- [ ] Un test sustituye `socket`: ninguna petición fuera de `127.0.0.1` (CA-14)
+- [x] Tres fixtures (sin servicios; todos `enabled: false`; JSON inválido) dan los tres estados (CA-12)
+- [x] Ninguna ruta absoluta en el mensaje de ilegible ni en el JSON
+- [x] Un test sustituye `socket`: ninguna petición fuera de `127.0.0.1` (CA-14)
 
 **Subtareas**
-- [ ] Tres estados
-- [ ] Ruta relativa
-- [ ] Test de red
+- [x] Tres estados
+- [x] Ruta relativa
+- [x] Test de red
 
 **Notas**: Origen: `consola-ux` C04 (U4 Integraciones); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `skills/plugin-panel/scripts/console_service.py:261-285` (`execution: not_run`). Lente C por rutas y servidor. Servidor al 100 %.
+
+
+RED: `tests/test_console_integrations_states.py (estados de Integraciones)` falló con 6 en rojo por KeyError 'estado': la respuesta no distinguía sin servicios, desactivados e ilegible ni daba el archivo relativo · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14. RED: `tests/test_console_integrations_states.py` falló con 6 pruebas por `KeyError: 'estado'` (la respuesta no distinguía los estados ni daba el archivo relativo); commit RED anterior al GREEN.
+
+- `python -m pytest -q tests/test_console_service.py tests/test_console_integrations_states.py` → exit 0, `35 passed in 58.99s`: `estado` = `sin_servicios`, `desactivados`, `ilegible` (con `.claude/integrations.json` o `.claude/knowledge-services/taxonomy.json`) o `configurados`, `conexion: sin_comprobar`; sin rutas absolutas en ningún estado y `socket` sustituido (ninguna conexión fuera de `127.0.0.1`). `integration-route.py` no cambia.
 
 ### T-22 — U4 cliente: tarjetas, operación en texto llano, Reintentar lectura y ayuda
 
 - **Descripción**: El cliente pinta cada estado y **Reintentar lectura**, nombra la operación en texto llano («Permite solicitar lectura de tareas»), renombra el botón a **Preparar configuración en una conversación**, retira «puerto común» y «core» y añade la ayuda «¿Qué se ha comprobado?».
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 7,9h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -935,52 +943,69 @@ RED: `tests/console-live.test.mjs (aria-current, nombre accesible, foco por ID, 
 - **Tipo**: frontend
 - **Archivos**: `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/control-center.html`, `tests/console-live.test.mjs`, `tests/test_console_errors_and_live_region.py`
 - **Cubre (tests)**: E2E-06
+- **Changelog**: Integraciones explica cada estado, ofrece «Reintentar lectura», describe las operaciones en texto llano y añade la ayuda «¿Qué se ha comprobado?».
 - **Verificación**:
   - `node --test tests/console-live.test.mjs` → verde: estados, textos y botón (CA-12, CA-13)
   - `python -m pytest -q tests/test_console_errors_and_live_region.py` → verde: sin «puerto común» ni «core» en textos de UI
 
 **Criterios de aceptación**
-- [ ] Título «Entornos y servicios configurados» y botón **Preparar configuración en una conversación** abre un borrador revisable sin enviarlo (CA-13)
-- [ ] Tarjeta de `task.read`: «Declarado en el proyecto · conexión sin comprobar» y «Permite solicitar lectura de tareas»
-- [ ] La ayuda nombra el archivo leído (ruta relativa), si es válido, el siguiente paso y que no se probó la conexión (CA-14)
-- [ ] En el caso ilegible no aparece la invitación a conectar
+- [x] Título «Entornos y servicios configurados» y botón **Preparar configuración en una conversación** abre un borrador revisable sin enviarlo (CA-13)
+- [x] Tarjeta de `task.read`: «Declarado en el proyecto · conexión sin comprobar» y «Permite solicitar lectura de tareas»
+- [x] La ayuda nombra el archivo leído (ruta relativa), si es válido, el siguiente paso y que no se probó la conexión (CA-14)
+- [x] En el caso ilegible no aparece la invitación a conectar
 
 **Subtareas**
-- [ ] Estados y Reintentar
-- [ ] Operación en texto llano
-- [ ] Ayuda y borrador
+- [x] Estados y Reintentar
+- [x] Operación en texto llano
+- [x] Ayuda y borrador
 
 **Notas**: Origen: `consola-ux` C04 (U4 Integraciones); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `skills/plugin-panel/assets/console-context.js:312-347`.
+
+
+RED: `tests/console-live.test.mjs + tests/test_console_errors_and_live_region.py (tarjetas, Reintentar lectura, ayuda, sin puerto común ni core)` falló con 6 Node en rojo por aserción (sin estados, sin Reintentar lectura ni ayuda, operación sin texto llano) y 1 pytest por «puerto común»/«core» en los textos · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14. RED: `tests/console-live.test.mjs` con 6 pruebas en rojo y `tests/test_console_errors_and_live_region.py` con 1 (sin estados, Reintentar lectura ni ayuda; «puerto común» y «core» en los textos); commit RED anterior al GREEN.
+
+- `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 76 · pass 76 · fail 0` (con T-25): títulos «Entornos y servicios configurados», «Sin servicios declarados», «Servicios desactivados», «Configuración ilegible · revisa .claude/integrations.json» con **Reintentar lectura** (sin invitación a conectar), «Declarado en el proyecto · conexión sin comprobar», «Permite solicitar lectura de tareas», botón **Preparar configuración en una conversación** y ayuda **¿Qué se ha comprobado?**.
+- `python -m pytest -q tests/test_console_errors_and_live_region.py` → exit 0, `6 passed in 0.46s`: ni «puerto común» ni «core» en los textos de UI.
 
 ### T-23 — U5 datos: conflictos con las dos procedencias y tipo en la proyección
 
 - **Descripción**: Comprueba y, si falta, añade como claves sin renombrar los datos de `runtime`, `kind`, `name` e `ids` y `extensions.conflicts` en la proyección del catálogo que recibe el cliente (conflictos de más de dos piezas: se listan todas).
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4,6h · real —
 - **Tiempo IA (ejec.)**: est. 1,3h · real —
 - **Supervisión**: est. 0,33h (≈25 % IA) · real —
 - **Previsión IA**: 0,86M in / 75k out tok · 7 €
 - **Dependencias**: T-22
 - **Tipo**: backend
-- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `agent-kits/shared/project-pieces.py`, `tests/test_panel_catalogo_ui.py`
+- **Archivos**: `skills/plugin-panel/scripts/console_service.py`, `agent-kits/shared/project-pieces.py`, `tests/test_panel_catalogo_ui.py`, `tests/test_console_service.py`
 - **Cubre (tests)**: —
+- **Changelog**: El catálogo de capacidades informa, de cada conflicto de nombres, el ámbito, el entorno y la fuente relativa de todas las piezas implicadas.
 - **Verificación**:
   - `python -m pytest -q tests/test_panel_catalogo_ui.py tests/test_console_service.py` → verde: el cliente recibe conflictos con ambas procedencias y el tipo
 
 **Criterios de aceptación**
-- [ ] El cliente recibe de cada conflicto ámbito, entorno y fuente relativa de todas las piezas implicadas (CA-17)
-- [ ] Ninguna clave existente se renombra
+- [x] El cliente recibe de cada conflicto ámbito, entorno y fuente relativa de todas las piezas implicadas (CA-17)
+- [x] Ninguna clave existente se renombra
 
 **Subtareas**
-- [ ] Verificar la proyección actual
-- [ ] Añadir claves si faltan
+- [x] Verificar la proyección actual
+- [x] Añadir claves si faltan
 
 **Notas**: Origen: `consola-ux` C05 (U5 Capacidades); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `agent-kits/shared/project-pieces.py:730-743`. `project-pieces.py` no cambia de contrato si las claves ya existen.
+
+
+RED: `tests/test_console_service.py (procedencias de conflicto)` falló con KeyError 'procedencias': el cliente no recibía ámbito, entorno y fuente de cada pieza del conflicto · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14. RED: `tests/test_console_service.py` falló con `KeyError: 'procedencias'` (el cliente no recibía las procedencias de cada conflicto); commit RED anterior al GREEN.
+
+- `python -m pytest -q tests/test_panel_catalogo_ui.py tests/test_console_service.py` → exit 0, `29 passed in 39.72s`: cada conflicto trae `procedencias` (`ambito`, `entorno`, `fuente` relativa) de todas las piezas, incluida la del bundle; las claves existentes (`runtime`, `kind`, `name`, `ids`, `bundled_source`, `resolution`) no cambian y no hay rutas absolutas. `project-pieces.py` no cambia: la proyección se completa en el servicio de la consola.
 
 ### T-24 — U5 cliente: tres grupos, filtros de ámbito/entorno/tipo, conflictos y vacío
 
 - **Descripción**: Título «Qué puedes usar en este proyecto»; grupos «Especialistas», «Procedimientos y comandos» y «Herramientas y automatizaciones»; filtros de ámbito, entorno y tipo (P-08) combinados con el buscador; conflictos con las dos procedencias; «No se pudo leer el catálogo» + **Volver a consultar** distinto de «Ninguna coincidencia · Quitar filtros»; la etiqueta de tipo deja de usar el estilo de «Sin conexión»; acción **Preparar mensaje para usar este procedimiento**.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 9,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,8h · real —
 - **Supervisión**: est. 0,7h (≈25 % IA) · real —
@@ -989,27 +1014,36 @@ RED: `tests/console-live.test.mjs (aria-current, nombre accesible, foco por ID, 
 - **Tipo**: frontend
 - **Archivos**: `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/control-center.css`, `tests/console-inventory.test.mjs`, `tests/test_panel_catalogo_ui.py`
 - **Cubre (tests)**: E2E-07
+- **Changelog**: Capacidades se organiza en tres grupos, con filtros de ámbito, entorno y tipo junto al buscador, conflictos con sus dos procedencias y un aviso propio si el catálogo no se pudo leer.
 - **Verificación**:
   - `node --test tests/console-inventory.test.mjs` → verde: grupos, filtros combinados, conflictos, vacío frente a ilegible (CA-15..CA-18)
   - `python -m pytest -q tests/test_panel_catalogo_ui.py` → verde
 
 **Criterios de aceptación**
-- [ ] Tres grupos con los títulos exactos y la etiqueta de tipo sin el estilo de conexión (CA-15)
-- [ ] Filtros de ámbito, entorno y tipo combinados con el buscador; sin coincidencias aparece «Ninguna coincidencia · Quitar filtros» (CA-16, P-08)
-- [ ] Conflicto: las dos procedencias junto al nombre (CA-17)
-- [ ] Catálogo `unavailable`: «No se pudo leer el catálogo» + **Volver a consultar** (CA-18)
+- [x] Tres grupos con los títulos exactos y la etiqueta de tipo sin el estilo de conexión (CA-15)
+- [x] Filtros de ámbito, entorno y tipo combinados con el buscador; sin coincidencias aparece «Ninguna coincidencia · Quitar filtros» (CA-16, P-08)
+- [x] Conflicto: las dos procedencias junto al nombre (CA-17)
+- [x] Catálogo `unavailable`: «No se pudo leer el catálogo» + **Volver a consultar** (CA-18)
 
 **Subtareas**
-- [ ] Grupos y estilos
-- [ ] Tres filtros + buscador
-- [ ] Conflictos, vacío e ilegible
+- [x] Grupos y estilos
+- [x] Tres filtros + buscador
+- [x] Conflictos, vacío e ilegible
 
 **Notas**: Origen: `consola-ux` C05 (U5 Capacidades); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `skills/plugin-panel/assets/console-context.js:350-387`. Tres filtros más buscador multiplican los casos: usar tabla de casos en el test.
+
+
+RED: `tests/console-inventory.test.mjs (grupos, filtros, conflictos, ilegible)` falló con 10 en rojo: addEventListener de null/aserciones; sin título, grupos, filtros, Quitar filtros ni Volver a consultar · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14. RED: `tests/console-inventory.test.mjs` con 10 pruebas en rojo (sin título, grupos, filtros, «Quitar filtros» ni «Volver a consultar»); commit RED anterior al GREEN.
+
+- `node --test tests/console-inventory.test.mjs` → exit 0, `ℹ tests 14 · pass 14 · fail 0`: título «Qué puedes usar en este proyecto» y grupos «Especialistas», «Procedimientos y comandos», «Herramientas y automatizaciones»; etiqueta de tipo sin el estilo de conexión; tabla de cinco combinaciones de ámbito, entorno, tipo y buscador; «Ninguna coincidencia» con **Quitar filtros**; conflicto con las dos procedencias; «No se pudo leer el catálogo» con **Volver a consultar**; acción **Preparar mensaje para usar este procedimiento**.
+- `python -m pytest -q tests/test_panel_catalogo_ui.py` → exit 0, `5 passed in 6.86s`.
 
 ### T-25 — U8: «Cómo empezar» con cinco objetivos
 
 - **Descripción**: El diálogo de ayuda ofrece cinco objetivos, cada uno con un ejemplo e **Ir a la sección**, que navega y cierra. Escape cierra sin navegar y el foco vuelve al botón de ayuda. «Buscar una decisión» usa los textos de E1/E2 ya entregados.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,3h · real —
 - **Supervisión**: est. 0,33h (≈25 % IA) · real —
@@ -1018,21 +1052,30 @@ RED: `tests/console-live.test.mjs (aria-current, nombre accesible, foco por ID, 
 - **Tipo**: frontend
 - **Archivos**: `skills/plugin-panel/assets/control-center.html`, `skills/plugin-panel/assets/control-center.js`, `tests/console-live.test.mjs`
 - **Cubre (tests)**: E2E-08
+- **Changelog**: La ayuda pasa a ser «Cómo empezar»: cinco objetivos con un ejemplo y un botón «Ir a la sección» que navega y cierra.
 - **Verificación**:
   - `node --test tests/console-live.test.mjs` → verde: cinco objetivos, navegar y cerrar, Escape sin navegar (CA-24)
 
 **Criterios de aceptación**
-- [ ] Los cinco objetivos de CA-24, cada uno con ejemplo e Ir a la sección
-- [ ] Escape cierra sin navegar y el foco vuelve al botón de ayuda
-- [ ] Ir a la sección no pone datos en la URL (CA-29)
+- [x] Los cinco objetivos de CA-24, cada uno con ejemplo e Ir a la sección
+- [x] Escape cierra sin navegar y el foco vuelve al botón de ayuda
+- [x] Ir a la sección no pone datos en la URL (CA-29)
 
 **Subtareas**
-- [ ] Contenido de los cinco objetivos
-- [ ] Navegación y foco
+- [x] Contenido de los cinco objetivos
+- [x] Navegación y foco
 
 **Notas**: Origen: `consola-ux` C08 (U8 Cómo empezar); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Patron: `skills/plugin-panel/assets/control-center.html:80`.
 
 ---
+
+
+RED: `tests/console-live.test.mjs (Cómo empezar)` falló con 3 en rojo por aserción: sin help-goals, sin cinco objetivos ni título «Cómo empezar» · 2026-12-14.
+
+**Evidencia**: GREEN · 2026-12-14. RED: `tests/console-live.test.mjs` con 3 pruebas en rojo (sin `help-goals`, sin los cinco objetivos, título antiguo); Escape con retorno de foco ya funcionaba; commit RED anterior al GREEN.
+
+- `node --test tests/console-live.test.mjs` → exit 0, `ℹ tests 76 · pass 76 · fail 0`: cinco objetivos en orden con ejemplo e **Ir a la sección**, que navega y cierra; Escape cierra sin navegar y el foco vuelve al botón de ayuda; la URL solo lleva `workspace` y `view`.
+- No había deuda de fases anteriores con destino T-21..T-25.
 
 ## Fase 7 — Guía, pruebas y cierre de la consola
 
