@@ -164,12 +164,12 @@ const unidentified={plan_estado:'sin_identificar',iniciativa:null,plan_id:null,t
 
 test('two T-03 transitions from two initiatives each name their own plan and open its own task',async t=>{
  const {root,calls,context}=transitionsFixture(t,[
-  resolved('2026-12-01-alpha','a'.repeat(16),'Primera tarea'),resolved('2026-12-02-beta','b'.repeat(16),'Otra tarea')])
+  resolved('2026-12-02-beta','b'.repeat(16),'Otra tarea'),resolved('2026-12-01-alpha','a'.repeat(16),'Primera tarea')])
  await context.activity()
  const rows=activityNodes(root.querySelector('[data-task-transitions]')).filter(node=>node.className==='timeline-item')
  assert.equal(rows.length,2)
  assert.ok(activityText(rows[0]).includes('2026-12-01-alpha · T-03 · Primera tarea'))
- assert.ok(activityText(rows[1]).includes('2026-12-02-beta · T-03 · Otra tarea'))
+ assert.ok(activityText(rows[1]).includes('2026-12-02-beta · T-03 · Otra tarea'))   // newest first
  const open=row=>activityNodes(row).find(node=>node.tagName==='BUTTON'&&activityText(node)==='Ver tarea')
  await open(rows[1]).click()
  await open(rows[0]).click()
