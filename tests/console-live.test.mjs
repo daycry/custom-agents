@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import * as consoleDom from '../skills/plugin-panel/assets/console-dom.js'
 import {reconcileChildren,newMessageAnnouncements} from '../skills/plugin-panel/assets/console-dom.js'
 import {createContext} from '../skills/plugin-panel/assets/console-context.js'
+import {FakeNodeList} from './fake-nodelist.mjs'
 
 // A minimal parent: it records every insertion and removal, which is what a screen reader reacts to.
 function parent(children){
@@ -89,12 +90,12 @@ function activityFixture(t){
   contains(node){return this===node||this.children.some(child=>child.contains?.(node))}
   querySelectorAll(selector){
    const run=selector.match(/^button\[data-run="([^"]+)"\]$/)
-   return activityNodes(this).slice(1).filter(node=>{
+   return new FakeNodeList(activityNodes(this).slice(1).filter(node=>{
     if(selector==='[data-task-transitions]')return Object.hasOwn(node.dataset||{},'taskTransitions')
     if(run)return node.tagName==='BUTTON'&&node.dataset.run===run[1]
     if(selector.startsWith('#'))return node.id===selector.slice(1)
     return node.tagName===selector.toUpperCase()
-   })
+   }))
   }
   querySelector(selector){return this.querySelectorAll(selector)[0]??null}
   setAttribute(name,value){this.attributes.set(name,String(value))}
@@ -499,7 +500,7 @@ async function executionFixture(t,{fails=false}={}){
  await opener.click()
  const detail=doc.getElementById('activity-run-detail')
  assert.equal(detail.hidden,false)
- const close=()=>detail.querySelectorAll('button').find(node=>activityText(node)==='Cerrar detalle')
+ const close=()=>[...detail.querySelectorAll('button')].find(node=>activityText(node)==='Cerrar detalle')
  return {root,doc,opener,detail,close,attempts:()=>attempts,async removeOpener(){
   history.runs=[]
   await context.activity()
@@ -530,7 +531,7 @@ for(const fails of [false,true]){
  test('closing '+(fails?'after retry fails':'a successful detail')+' restores the opener',async t=>{
   const {doc,detail,opener,close,attempts}=await executionFixture(t,{fails})
   if(fails){
-   const retry=detail.querySelectorAll('button').find(node=>activityText(node)==='Reintentar')
+   const retry=[...detail.querySelectorAll('button')].find(node=>activityText(node)==='Reintentar')
    assert.ok(retry,'The failed detail has no retry button')
    await retry.click()
    assert.equal(attempts(),2)
@@ -565,7 +566,7 @@ async function footerFixture(t,{responses:extra={},statuses={}}={}){
  const links=new Map(['overview','plans','activity','integrations','catalog','sessions'].map(view=>{
   const link=doc.createElement('button');link.dataset.view=view;doc.body.append(link);return [view,link]
  }))
- doc.querySelectorAll=selector=>selector==='[data-view]'?[...links.values()]:[]
+ doc.querySelectorAll=selector=>new FakeNodeList(selector==='[data-view]'?[...links.values()]:[])
  const brand=doc.createElement('a')
  doc.querySelector=selector=>selector==='.brand'?brand:null
  const globals={matchMedia:()=>({matches:false}),addEventListener(){},
@@ -940,6 +941,48 @@ test('the help «¿Qué se ha comprobado?» names the file, the validity, the ne
  assert.match(text,/Siguiente paso/)
  assert.match(text,/No se ha probado la conexión/)
  assert.ok(!/[A-Za-z]:\\|\/Users\//.test(text))
+})
+
+const readLabels=fixture=>activityNodes(fixture.doc.getElementById('native-session-inventory')).filter(node=>/^Leído: /.test(node.textContent||'')).map(node=>node.textContent)
+
+test('with the same block the Leído time follows the provider of the current poll and does not freeze',async t=>{
+ const fixture=await sessionsFixture(t,{outside:external(1)})
+ await fixture.navigate('sessions')
+ const before=readLabels(fixture)
+ assert.equal(before.length,1)
+ fixture.inventory.providers[0].observed_at+=3600
+ await pollOnce(t,fixture)
+ const after=readLabels(fixture)
+ assert.equal(after.length,1)
+ assert.notEqual(after[0],before[0])
+ fixture.inventory.providers[0].observed_at+=3600
+ await pollOnce(t,fixture)
+ assert.notEqual(readLabels(fixture)[0],after[0])
+})
+
+test('the Datos técnicos summary carries the stable id and keeps the focus when the block really changes',async t=>{
+ const fixture=await sessionsFixture(t,{outside:external(2)})
+ await fixture.navigate('sessions')
+ const summary=activityNodes(fixture.doc.getElementById('native-session-inventory')).find(node=>node.tagName==='SUMMARY')
+ assert.ok(summary.id,'the focusable summary has an id')
+ summary.focus()
+ const focusedId=summary.id
+ fixture.inventory.sessions.push({...external(3)[2]})
+ await pollOnce(t,fixture)
+ const active=fixture.doc.activeElement
+ assert.equal(active.id,focusedId)
+ assert.equal(active.tagName,'SUMMARY')
+ assert.ok(fixture.doc.getElementById('native-session-inventory').contains(active),'the focus is on a node that is still in the page')
+})
+
+test('the fake DOM returns a NodeList without array methods, as a browser does',async t=>{
+ const {root}=activityFixture(t)
+ const list=root.querySelectorAll('button')
+ assert.equal(typeof list.forEach,'function')
+ assert.equal(typeof list.item,'function')
+ assert.equal(list.filter,undefined)
+ assert.equal(list.map,undefined)
+ assert.deepEqual([...list],[])
 })
 
 test('the shell owns the observation footer DOM access',()=>{

@@ -22,6 +22,7 @@ test('a failed refresh cannot turn a stale empty inventory into confirmed zero',
 
 // --- Capacidades: tres grupos, filtros combinados, conflictos y catálogo ilegible -------------------------
 import {createContext} from '../skills/plugin-panel/assets/console-context.js'
+import {FakeNodeList} from './fake-nodelist.mjs'
 
 function catalogFixture(t,value){
  class Element {
@@ -31,7 +32,7 @@ function catalogFixture(t,value){
   replaceChildren(...kids){for(const kid of this.children)kid.parentNode=null;this.children=[];this.append(...kids)}
   remove(){const parent=this.parentNode;if(parent)parent.children.splice(parent.children.indexOf(this),1);this.parentNode=null}
   contains(node){return this===node||this.children.some(kid=>kid.contains?.(node))}
-  querySelectorAll(selector){return all(this).slice(1).filter(node=>selector.startsWith('#')?node.id===selector.slice(1):node.tagName===selector.toUpperCase())}
+  querySelectorAll(selector){return new FakeNodeList(all(this).slice(1).filter(node=>selector.startsWith('#')?node.id===selector.slice(1):node.tagName===selector.toUpperCase()))}
   querySelector(selector){return this.querySelectorAll(selector)[0]??null}
   setAttribute(name,v){this.attributes.set(name,String(v))}
   getAttribute(name){return this.attributes.get(name)??null}
