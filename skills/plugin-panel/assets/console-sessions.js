@@ -1,4 +1,4 @@
-import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,markdown,panel,externalSessions,observedSessionCount,reconcileChildren,newMessageAnnouncements} from './console-dom.js'
+import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,markdown,panel,externalSessions,sessionCountLabel,reconcileChildren,newMessageAnnouncements,focusById} from './console-dom.js'
 
 export function createSessions(app){
  const state=app.state,drafts=new Map()
@@ -24,7 +24,7 @@ export function createSessions(app){
   const rows=externalSessions(value,state.sessions).filter(s=>s.title.toLowerCase().includes(query))
   const signature=JSON.stringify([rows,value.status,value.complete,value.providers,value.freshness?.state,query])
   if(signature===inventorySignature)return;inventorySignature=signature
-  const root=$('native-session-inventory'),box=panel('Sesiones externas del proyecto','Conversaciones encontradas fuera de esta consola · Solo lectura')
+  const root=$('native-session-inventory'),box=panel('Encontradas en otras aplicaciones · solo consulta','Conversaciones encontradas fuera de esta consola · Solo lectura')
   const body=el('div',undefined,'panel-body')
   body.append(el('p','Encontrada no significa conectada ni en ejecución. Para conversar o interrumpir estas sesiones, usa su aplicación nativa.','small-muted'))
   if(value.status==='calculating')body.append(el('p','Consultando el inventario nativo del proyecto…','small-muted'))
@@ -63,6 +63,11 @@ export function createSessions(app){
   const signature=JSON.stringify([sessions,state.selectedSession,query])
   if(!force&&signature===listSignature)return
   listSignature=signature;const root=$('session-list')
+  if(!sessions.length&&query&&state.sessions.length){
+   empty(root,'No hay conversaciones con ese título','Prueba con otra palabra o quita el filtro para ver todas.','search',
+    [button('Quitar filtro',app.safe(()=>{$('session-search').value='';renderList(true);if(nativeInventory)renderInventory(nativeInventory);focusById('session-search',{preventScroll:false})}),'quiet','close')],true)
+   return
+  }
   if(!sessions.length){empty(root,'Un hilo para cada objetivo.','Abre una sesión para conversar y ejecutar trabajo en este proyecto.','chat',[],true);return}
   root.replaceChildren()
   for(const session of sessions){
@@ -221,7 +226,7 @@ export function createSessions(app){
   const result=managed.value;state.sessions=Array.isArray(result.sessions)?result.sessions:[]
   const inventory=native.status==='fulfilled'?native.value:{status:'unavailable',sessions:[],providers:[]}
   renderInventory(inventory)
-  $('nav-sessions-count').textContent=observedSessionCount(inventory,state.sessions)??(inventory.status==='calculating'?'…':'—')
+  $('nav-sessions-count').textContent=sessionCountLabel(inventory,state.sessions)??(inventory.status==='calculating'?'…':'—')
   renderList()
   if(!state.selectedSession&&state.sessions.length)await select(state.sessions[0].id)
   else if(state.selectedSession&&activeKey!==state.workspace+':'+state.selectedSession)await select(state.selectedSession)
