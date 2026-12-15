@@ -3120,16 +3120,29 @@ def _analiza_segmento(crudo, branch, _depth, _env, _xargs, base_cambiada, incomp
 
 # --------------------------------------------------------------- decisión ----
 def _repositorio_externo(rel, project_dir):
-    """Raíz del repositorio git (directorio con `.git`, fichero o carpeta) que contiene la ruta absoluta `rel`
-    cuando está fuera del proyecto; None si es relativa, está dentro del proyecto o no está en ningún repositorio.
+    """Raíz del repositorio git (directorio con `.git`, fichero o carpeta) que contiene `rel` cuando su ruta REAL
+    está fuera del proyecto; None en otro caso (decide la rama del proyecto).
+
+    La ruta se resuelve contra el proyecto (`..` incluido) y se canonicaliza con `realpath`, que deshace junctions,
+    symlinks, nombres cortos 8.3 y el prefijo de ruta larga: un alias del propio proyecto nunca cuenta como externo,
+    ni se para en un `.git` anidado dentro del proyecto. Una ruta UNC no se recorre (sería E/S de red en el hook).
     El fichero no tiene que existir: se sube desde su directorio hasta la raíz del disco."""
-    if not os.path.isabs(rel):
+    if not project_dir or not isinstance(rel, str) or not rel:
         return None
-    ruta = os.path.normcase(os.path.abspath(rel))
-    proyecto = os.path.normcase(os.path.abspath(project_dir)) if project_dir else None
-    if proyecto and (ruta == proyecto or ruta.startswith(proyecto.rstrip(os.sep) + os.sep)):
+    crudo = rel.replace("\\", "/")
+    if crudo.startswith("//"):
         return None
-    d = os.path.dirname(os.path.abspath(rel))
+    try:
+        candidato = rel if os.path.isabs(rel) else os.path.join(project_dir, rel)
+        real = os.path.normcase(os.path.realpath(candidato))
+        proyecto = os.path.normcase(os.path.realpath(project_dir))
+    except (OSError, ValueError):
+        return None
+    if real.replace("\\", "/").startswith("//"):
+        return None
+    if real == proyecto or real.startswith(proyecto.rstrip(os.sep) + os.sep):
+        return None
+    d = os.path.dirname(real)
     while True:
         if os.path.exists(os.path.join(d, ".git")):
             return d
@@ -3173,6 +3186,10 @@ def decide(payload, project_dir, cfg=None, branch=None, branch_fn=None, agent="i
                     if raiz not in ramas:
                         ramas[raiz] = branch_fn(raiz)
                     rama = ramas[raiz]
+                    if rama is None:   # rama ilegible de un repositorio externo: nunca abre más que la del proyecto
+                        if branch is None:
+                            branch = branch_fn(project_dir)
+                        rama = branch
                 if rama in MAIN_BRANCHES:
                     return (f"estás en «{rama}» y vas a escribir «{rel}»: trabaja en una rama "
                             f"(feature/<slug>) — P2 del implementer. Crea la rama (`git checkout -b feature/<slug>`) "
