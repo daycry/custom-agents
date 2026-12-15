@@ -39,7 +39,7 @@ test-plan: n/a (sin UI)   # hook PreToolUse con tests unitarios y de CLI
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Dependencias**: —
-- **Archivos**: `agent-kits/shared/guardrail-check.py`, `agent-kits/shared/native-guardrail.py` (la guardia nativa memoriza la rama por repositorio), `agent-kits/shared/test_guardrail_rama_del_repositorio_del_fichero.py`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `agent-kits/shared/guardrail-check.py`, `agent-kits/shared/native-guardrail.py` (la guardia nativa memoriza la rama por repositorio), `agent-kits/shared/test_guardrail_rama_del_repositorio_del_fichero.py`, `docs/roadmap/README.md` (fila de la iniciativa que añade `roadmap-sync`), `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Verificación**:
   - `python -m pytest -q -n 2 agent-kits/shared/test_guardrail_rama_del_repositorio_del_fichero.py agent-kits/shared/test_guardrail_check.py` → verde.
   - `python -m pytest -q -n 2 agent-kits/shared/ -k guardrail` → verde.
@@ -61,6 +61,8 @@ test-plan: n/a (sin UI)   # hook PreToolUse con tests unitarios y de CLI
 - RED `3f807a3` (guardia nativa): un parche al worktree en rama y al proyecto en master continuaba → `1 failed`. GREEN `f4dd592`: la rama se memoriza por repositorio → `878 passed` con `test_native_guardrail.py` y `test_guardrail_check.py`.
 - **fix1** (revisión intento 1). RED `f2ec8bb` → `4 failed, 8 passed`: alias (junction/symlink) del proyecto en main con `.git` anidado en rama, repositorio ajeno en main alcanzado con `..`, `.git` roto fuera del proyecto y ruta UNC recorrida. GREEN `f41f110`: la ruta se resuelve contra el proyecto y se canonicaliza con `realpath` antes de clasificarla; la rama ilegible de un repositorio externo decide como la del proyecto; las rutas UNC no se recorren → `883 passed` con las tres suites.
 - Verificación tras el fix1: `python -m pytest -q -n 2 agent-kits/shared/test_guardrail_rama_del_repositorio_del_fichero.py agent-kits/shared/test_guardrail_check.py` → `656 passed in 22.03s`. La segunda (`-k guardrail` sobre `agent-kits/shared/`) se ejecuta en la réplica Linux de la CI; resultado: `5098 passed, 6 skipped` (Linux, Python 3.11). La de hooks (`tests -k "guardrail or native or hooks"`) sacó 1 rojo real: faltaba la fila de esta iniciativa en `docs/roadmap/README.md`, añadida con `roadmap-sync.py`; ahora `tests/test_roadmap_index.py` → `77 passed`.
+- **fix2** (revisión intento 2). RED `09f6468` → `1 failed, 13 passed`: un prefijo de ruta larga (`\\?\`) hacia un repositorio ajeno en main pasaba porque la salida de las rutas `//…` iba antes de `realpath`. GREEN: `_ruta_local` quita el prefijo de ruta larga o de dispositivo (también el `//C:` que deja `normpath`) y traduce el recurso administrativo de este equipo (`\\localhost\C$`, `127.0.0.1`, `::1` o el propio nombre) a su unidad; solo una UNC de red real no se recorre. `docs/roadmap/README.md` declarado en `Archivos`.
+- Verificación tras el fix2: `python -m pytest -q -n 2 agent-kits/shared/test_guardrail_rama_del_repositorio_del_fichero.py agent-kits/shared/test_guardrail_check.py agent-kits/shared/test_native_guardrail.py` → `885 passed in 27.28s`.
 
 ## Revisión de dos lentes — intento 1: T-01 - 4 Important (regresion de seguridad con alias de ruta y .git anidado, repositorio ajeno por .., alcance y evidencia) y 2 Minor al fix1 (T-01)
 
