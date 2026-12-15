@@ -429,6 +429,34 @@ puede ser determinista no lo redacta el modelo. Y su corolario en coste de conte
 *un subagente por tarea* lo multiplica, así que el ciclo Jira no lanza ningún subagente — son
 llamadas del agente que ya está trabajando.
 
+## Cuánto cuesta mirar la consola (E3a)
+
+La consola sondea cada 2 s con la pestaña visible. `console_measure.py` mide, por vista, cuánto tarda en llegar un cambio a la respuesta del servidor y cuántas peticiones y bytes cuesta una pestaña en reposo. Se ejecuta con `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json` y escribe solo en un directorio temporal, en `127.0.0.1`.
+
+| Vista | Base · mediana / p95 / máx. (ms) | Final · mediana / p95 / máx. (ms) | Peticiones/min | Bytes/min base → final |
+|---|---|---|---|---|
+| Inicio | 8.645 / 8.912 / 8.989 | 8.563 / 8.863 / 18.870 | 120 → 120 | 68.808 → 68.790 |
+| Plan | 431 / 851 / 863 | 138 / 239 / 356 | 30 → 30 | 14.201 → 14.201 |
+| Actividad | 156 / 365 / 1.078 | 269 / 439 / 549 | 60 → 60 | 79.332 → 118.956 |
+| Memoria con caché de 10 s | 12.122 / 12.412 / 12.424 | 12.121 / 12.258 / 12.258 | 30 → 30 | 22.133 → 25.493 |
+| Memoria sin caché | 2.044 / 2.302 / 2.553 | 2.028 / 2.207 / 2.214 | 30 → 30 | 22.224 → 25.584 |
+
+- **Base:** commit `70e4798`, 2026-12-11. **Final:** commit `5e09fe1`, 2026-12-15, árbol limpio (`arbol_con_cambios: false`). Windows, Python 3.13, fixture temporal; son cifras de un equipo, no un límite.
+- **Intercalado y dispersión.** Cada ronda recorre Inicio, Plan, Actividad y los dos modos de Memoria, e invierte el orden de Memoria entre pasadas. La dispersión es el máximo menos el mínimo de las medianas de cada pasada. En la pasada final es de 6,0 s en Inicio y de 0,1 a 0,3 s en las demás vistas; Inicio es la que más ruido tiene, y su máximo de 18,9 s lo causó una sola ronda.
+- **Qué cambió.** Actividad pasa a resolver la iniciativa y el título de cada cambio de estado (más bytes y algo más de tiempo). El resto no cambia de forma medible.
+- **Deuda medida.** Cargar `ledger-view.py` costaba 0,11 s por plan distinto en el primer sondeo de Actividad (10 cargas: 1,09 s); ahora se carga una vez por proceso. La lectura de `task-transitions.json` reintenta hasta tres veces, con 50 ms entre intentos, si un escritor la tiene ocupada.
+
+### Decisión sobre E3b (piloto SSE)
+
+**Decisión: abrir spec**, por peticiones y no por latencia.
+
+| Criterio de P-01 | Resultado | Cumple el umbral |
+|---|---|---|
+| p95 del retraso cambio→pantalla > 5 s, sin contar lo que explica una caché | Inicio 8,9 s (caché de cartera de 5 s más sondeo de 2 s) y Memoria 12,3 s (caché de 10 s). Con la caché de Memoria apagada, 2,2 s | No: lo explican las cachés |
+| Más de 60 peticiones/min por pestaña en reposo | Inicio 120; Actividad 60; las demás 30 | **Sí, en Inicio** |
+
+Inicio pide cuatro lecturas por sondeo. Antes de elegir SSE, la spec debe comparar dos salidas: reducir los sondeos de Inicio (por ejemplo, no repetir inventarios y entornos en cada ciclo) o abrir un canal SSE con Bearer, sin token en la URL. El umbral de P-01 lo confirma la persona que aprueba; esta nota lo aplica tal como está escrito.
+
 ## Dónde mirar cada cosa (chuleta)
 
 - Coste de una iniciativa (proceso + implementación): `/roadmap-status --metrics`.

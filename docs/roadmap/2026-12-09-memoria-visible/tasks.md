@@ -1107,63 +1107,72 @@ RED: `tests/console-live.test.mjs (Cómo empezar)` falló con 3 en rojo por aser
 
 ## Fase 7 — Guía, pruebas y cierre de la consola
 
-**Estado**: borrador · **Estimado**: 9,5h IA · **Real**: — · **Coste est.**: 1.655 € · **Tokens est.**: 6,80M
+**Estado**: en-progreso · **Estimado**: 9,5h IA · **Real**: — · **Coste est.**: 1.655 € · **Tokens est.**: 6,80M
 
 > Hito de consola-ux. No depende de kairos-memory.
 
 ### T-26 — U12: guía de uso de la consola y glosario (ES + EN)
 
 - **Descripción**: `docs/guides/console.md` y su espejo `docs/en/guides/console.md`: las cinco secciones (que responde, que mirar primero, tres usos concretos, fuente y frescura), Memoria incluida con los textos entregados de E1/E2, y el glosario. Enlaces desde `docs/guides/dashboard.md`, `docs/PLUGIN-PANEL.md`, `skills/plugin-panel/references/control-center.md` y sus espejos.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 14,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,9h · real —
 - **Supervisión**: est. 0,97h (≈25 % IA) · real —
 - **Previsión IA**: 2,57M in / 224k out tok · 22 €
 - **Dependencias**: T-25
 - **Tipo**: docs
-- **Archivos**: `docs/guides/console.md`, `docs/en/guides/console.md`, `docs/guides/dashboard.md`, `docs/en/guides/dashboard.md`, `docs/PLUGIN-PANEL.md`, `docs/en/PLUGIN-PANEL.md`, `skills/plugin-panel/references/control-center.md`, `docs/README.md`, `docs/guides/session-visibility.md`, `docs/en/guides/session-visibility.md` (guía de sesiones: pasa a llamar «Encontradas en otras aplicaciones · solo consulta» al bloque externo y a los contadores de Actividad «Subagentes con señal en el último minuto» / «Sin señal reciente»; deuda de T-12 y T-18)
+- **Archivos**: `docs/guides/console.md`, `docs/en/guides/console.md`, `docs/guides/dashboard.md`, `docs/en/guides/dashboard.md`, `docs/PLUGIN-PANEL.md`, `docs/en/PLUGIN-PANEL.md`, `skills/plugin-panel/references/control-center.md`, `docs/README.md`, `docs/en/README.md`, `docs/guides/session-visibility.md`, `docs/en/guides/session-visibility.md` (guía de sesiones: pasa a llamar «Encontradas en otras aplicaciones · solo consulta» al bloque externo y a los contadores de Actividad «Subagentes con señal en el último minuto» / «Sin señal reciente»; deuda de T-12 y T-18)
 - **Cubre (tests)**: —
+- **Changelog**: Hay una guía de la consola, en español e inglés, que explica por sección qué responde cada vista, dónde mirar primero, tres usos y de dónde vienen los datos, con glosario.
 - **Verificación**:
   - lectura: cada texto de UI citado en la guía coincide con el entregado (grep de las cadenas en `skills/plugin-panel/assets/`); cinco secciones y glosario presentes; espejo EN equivalente; estilo de `agent-kits/shared/docs-style.md` → coincide
   - `python scripts/lint_plugin.py` → sin avisos nuevos de rutas ni comandos citados
 
 **Criterios de aceptación**
-- [ ] La guía cubre las cinco secciones y el glosario en ES y EN (CA-28)
-- [ ] Los textos de UI citados coinciden con los entregados
-- [ ] Enlazada desde `dashboard.md`, `PLUGIN-PANEL.md` y sus espejos; sin tokens ni fragmentos de enlace de arranque (CA-29)
-- [ ] Afirmaciones sobre Codex y OpenCode con cita (`user-handbooks`)
+- [x] La guía cubre las cinco secciones y el glosario en ES y EN (CA-28)
+- [x] Los textos de UI citados coinciden con los entregados
+- [x] Enlazada desde `dashboard.md`, `PLUGIN-PANEL.md` y sus espejos; sin tokens ni fragmentos de enlace de arranque (CA-29)
+- [x] Afirmaciones sobre Codex y OpenCode con cita (`user-handbooks`)
 
 **Subtareas**
-- [ ] Guía ES
-- [ ] Espejo EN
-- [ ] Enlaces y espejos
+- [x] Guía ES
+- [x] Espejo EN
+- [x] Enlaces y espejos
 
 **Notas**: Origen: `consola-ux` C12 (U12 guía ES+EN); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Dueño único de la guía, incluida la sección Memoria: `memoria-visible` no la presupuesta.
+
+**Evidencia**: GREEN · 2026-12-15. RED (prosa, sin TDD): `ls docs/guides/console.md docs/en/guides/console.md` → «No such file or directory» antes de escribirlas; la deuda de T-12 y T-18 seguía en `session-visibility.md` («Agentes en curso», «Sin actualizar», «Sesiones externas del proyecto»).
+
+- Lectura de las cadenas de UI: cada texto entre «…» o en **negrita** de `docs/guides/console.md` se buscó en `skills/plugin-panel/assets/*.js|html`; solo quedan fuera las plantillas dinámicas («Lectura obtenida a las HH:MM · hace N s», «Configuración ilegible · revisa <archivo>», «≥ N») → coincide. Cinco secciones (Sesiones, Actividad, Memoria, Integraciones, Capacidades), «Cómo empezar» y glosario en ES y EN; espejo EN con redacción propia; estilo de `agent-kits/shared/docs-style.md` (frases cortas, voz activa, títulos que son preguntas, rutas reales).
+- Enlaces desde `dashboard.md`, `PLUGIN-PANEL.md`, `skills/plugin-panel/references/control-center.md`, `docs/README.md` y sus espejos EN; sin tokens ni fragmentos de enlace de arranque. Las afirmaciones sobre Codex y OpenCode remiten a la guía de visibilidad de sesiones (`user-handbooks`).
+- Deuda saldada: `session-visibility.md` y su espejo EN usan «Encontradas en otras aplicaciones · solo consulta», «Subagentes con señal en el último minuto» y «Sin señal reciente». La tabla de estados conserva «Sin actualizar» porque sigue siendo el estado de la tarjeta de un grupo.
+- `python scripts/lint_plugin.py` → exit 0, `10 agentes · 0 errores · 16 avisos` (los 16 ya existían; ninguno cita rutas o comandos nuevos).
 
 ### T-27 — E3a: medición posterior, publicación en `observability` y decisión sobre E3b
 
 - **Descripción**: Segunda medición intercalada con la línea base tras U11, E1 y E2; publica la cifra con commit y fecha en `docs/observability.md` y su espejo EN y escribe la decisión sobre E3b con el umbral confirmado (P-01 reformulado: 5 s no se aplica al retraso que explica la caché de 10 s de Memoria).
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,2h · real —
 - **Tiempo IA (ejec.)**: est. 1,0h · real —
 - **Supervisión**: est. 0,25h (≈25 % IA) · real —
 - **Previsión IA**: 0,66M in / 57k out tok · 6 €
 - **Dependencias**: T-26
 - **Tipo**: docs
-- **Archivos**: `docs/observability.md`, `docs/en/observability.md`, `docs/roadmap/2026-12-09-memoria-visible/testing/`
+- **Archivos**: `docs/observability.md`, `docs/en/observability.md`, `docs/roadmap/2026-12-09-memoria-visible/testing/`, `skills/plugin-panel/scripts/panel_data.py`, `skills/plugin-panel/scripts/console_service.py`, `agent-kits/shared/agent-activity-store.py`, `tests/test_console_service.py`, `tests/test_plugin_panel_transitions.py` (deuda de las Fases 4 y 5)
 - **Cubre (tests)**: —
+- **Changelog**: La consola carga una vez el lector del ledger, reintenta una lectura ocupada de los cambios de estado y muestra en «Leído» la hora de la última lectura buena; la medición de coste queda publicada.
 - **Verificación**:
   - `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json` → exit 0; cifra posterior junto a la base
   - lectura: `docs/observability.md` y su espejo EN dan la cifra con commit y fecha y la decisión «no necesario» o «abrir spec» → presente
 
 **Criterios de aceptación**
-- [ ] Cifra publicada con commit y fecha en los dos idiomas (CA-10)
-- [ ] Decisión sobre E3b escrita con el umbral confirmado
-- [ ] Las pasadas están intercaladas y la dispersión declarada
+- [x] Cifra publicada con commit y fecha en los dos idiomas (CA-10)
+- [x] Decisión sobre E3b escrita con el umbral confirmado
+- [x] Las pasadas están intercaladas y la dispersión declarada
 
 **Subtareas**
-- [ ] Pasada posterior
-- [ ] Publicar y decidir
+- [x] Pasada posterior
+- [x] Publicar y decidir
 
 **Deuda recibida (revisión intento 3 de la Fase 5, 2026-12-14)**: «Leído: hh:mm» del inventario externo avanza con cada intento fallido porque el backend pone `observed_at` aunque el proveedor esté `unavailable` (`console_claude.py:178-180`, `console_service.py:306-311`; cliente `console-sessions.js:29,43`). Al medir la frescura en E3a, decidir si «Leído» debe ser la hora de la última lectura buena.
 
@@ -1171,36 +1180,58 @@ RED: `tests/console-live.test.mjs (Cómo empezar)` falló con 3 en rojo por aser
 
 **Notas**: Origen: `memoria-visible` C03 (E3a medición de la consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Se mide después de E1/E2 y U11 para no publicar una cifra que el cambio invalide.
 
+
+RED: `tests/test_console_service.py + tests/test_plugin_panel_transitions.py (ledger-view una vez, state_busy, Leído)` falló con 5 en rojo: ledger-view se recargaba en cada llamada, state_busy daba unreadable al primer intento y Leído avanzaba con el proveedor caído · 2026-12-15.
+
+**Evidencia**: GREEN · 2026-12-15. RED: `tests/test_console_service.py` (ledger-view cargado una vez; «Leído» con la última lectura buena, 3 pruebas) y `tests/test_plugin_panel_transitions.py` (reintento de `state_busy`) fallaron antes del cambio; commit RED anterior al GREEN.
+
+- Medición confirmada antes del cambio: 10 cargas de `ledger-view.py` = 1,09 s (~0,11 s por plan distinto). Ahora `panel_data._load_ledger_view` se carga una vez por proceso. `task_transitions_state` reintenta hasta 3 veces con 50 ms si el fichero está ocupado y, si sigue ocupado, termina `unreadable`. «Leído» pasa a ser la hora de la última lectura buena de cada proveedor (sin hora si nunca la hubo): la decisión de la deuda de la Fase 5.
+- `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json` → exit 0, `fuente: medido`, commit `5e09fe1`, árbol limpio, 2026-12-15, guardado en `testing/medicion-final-consola.json` junto a `linea-base-consola.json`. Mediana/p95/máx. (ms) y pet/min: Inicio 8.563/8.863/18.870 · 120; Plan 138/239/356 · 30; Actividad 269/439/549 · 60 (118.956 B/min frente a 79.332 por la resolución del plan); Memoria con caché 12.121/12.258/12.258 · 30; sin caché 2.028/2.207/2.214 · 30. Dispersión entre medianas de pasada: Inicio 5.987 ms, Plan 145, Actividad 315, Memoria 144 y 104.
+- Lectura: `docs/observability.md` y `docs/en/observability.md` publican la cifra con commit y fecha y la decisión sobre E3b: **abrir spec**, por peticiones y no por latencia (Inicio 120 pet/min > 60 del umbral de P-01; los p95 > 5 s de Inicio y Memoria los explican las cachés de 5 y 10 s). **Pendiente de la persona que aprueba:** confirmar el umbral de P-01.
+- Archivos tocados fuera de la lista de la tarea (deuda recibida de las Fases 4 y 5): `skills/plugin-panel/scripts/panel_data.py`, `skills/plugin-panel/scripts/console_service.py`, `agent-kits/shared/agent-activity-store.py`, `tests/test_console_service.py`, `tests/test_plugin_panel_transitions.py`.
+
 ### T-28 — E2E Playwright de los `[GWT]` de UI de consola-ux y memoria-visible
 
 - **Descripción**: Los escenarios E2E del `test-plan.md` sobre el workspace de fixture creado en T-08, con `qa` en local. Resultado por escenario en `testing/`.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5,5h · real —
 - **Tiempo IA (ejec.)**: est. 1,9h · real —
 - **Supervisión**: est. 0,47h (≈25 % IA) · real —
 - **Previsión IA**: 1,25M in / 109k out tok · 11 €
 - **Dependencias**: T-26
 - **Tipo**: test
-- **Archivos**: `docs/roadmap/2026-12-09-memoria-visible/test-plan.md`, `docs/roadmap/2026-12-09-memoria-visible/testing/`, `docs/roadmap/2026-12-09-consola-ux/testing/`
+- **Archivos**: `docs/roadmap/2026-12-09-memoria-visible/test-plan.md`, `docs/roadmap/2026-12-09-memoria-visible/testing/`, `docs/roadmap/2026-12-09-consola-ux/testing/`, `skills/plugin-panel/scripts/console_snapshots.py`, `skills/plugin-panel/assets/console-context.js`, `agent-kits/shared/knowledge-view.py`, `agent-kits/shared/test_knowledge_view.py`, `tests/test_control_center_http.py`, `tests/console-inventory.test.mjs` (deuda de las Fases 3 y 6)
 - **Cubre (tests)**: E2E-01, E2E-02, E2E-03, E2E-04, E2E-05, E2E-06, E2E-07, E2E-08, E2E-09
+- **Changelog**: Los escenarios de interfaz de la consola se ejecutan con un navegador real; «Volver a consultar» muestra la espera en vez del error y la memoria recorta el texto antes que la sucesión.
 - **Verificación**:
   - `python agent-kits/qa/coverage-check.py docs/roadmap/2026-12-09-memoria-visible` → cada tarea de UI cubierta por al menos un escenario
   - lectura: `testing/` contiene la ejecución de E2E-01..E2E-09 con captura y resultado → todos pasan o hay incidencia abierta
 
 **Criterios de aceptación**
-- [ ] E2E-01..E2E-09 ejecutados con Playwright solo local y resultado en `testing/`
-- [ ] Si Chromium esta bloqueado, se declara y se abre incidencia, no se omite
+- [x] E2E-01..E2E-09 ejecutados con Playwright solo local y resultado en `testing/`
+- [x] Si Chromium esta bloqueado, se declara y se abre incidencia, no se omite
 
 **Subtareas**
-- [ ] Levantar consola con fixture
-- [ ] Ejecutar escenarios
-- [ ] Registrar capturas
+- [x] Levantar consola con fixture
+- [x] Ejecutar escenarios
+- [x] Registrar capturas
 
 **Deuda recibida (revisión intento 2 de la Fase 6, 2026-12-15)**: (1) durante el recálculo forzado tras un fallo, `catalog/refresh` responde `unavailable` con `freshness: refreshing, after_failure: true` y la consola vuelve a pintar «No se pudo leer el catálogo» hasta el siguiente sondeo (`console_snapshots.py:34`, `console-context.js:662`): debe mostrar la carga. (2) Ningún test HTTP cubre la ruta `catalog/refresh` de `control_center.py:122` (incluida su protección Host/Origin/cookie+Bearer); el E2E o una prueba de `test_control_center_http.py` debe fijarla. Sondas en el scratchpad `mv/rev/f6-2/` (`snap2.py`, `test_http_refresh.py`).
 
 **Notas**: Origen: `consola-ux` C13 (Transversal consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Defectos de UI que solo salen en navegador real (`session-visibility`). Ver `test-plan.md`.
 
 - (deuda de la revisión de la Fase 3, intento 1) Al pasar de 64 KiB, `bound_output` de `knowledge-view.py:464-470` retira antes la sucesión y las citas que el texto; debe recortar primero el texto para que la sucesión siga siendo lo primero que se ve (CA-06/07; sonda `scratchpad/mv/rev/f3/p5.py`).
+
+
+RED: `tests/test_control_center_http.py + tests/console-inventory.test.mjs + agent-kits/shared/test_knowledge_view.py` falló con knowledge-view descartaba la sucesión antes que el texto y la consola volvía a pintar el error durante el recálculo forzado del catálogo · 2026-12-15.
+
+**Evidencia**: GREEN · 2026-12-15. RED: `tests/test_control_center_http.py` no cubría `catalog/refresh`; `tests/console-inventory.test.mjs` pintaba «No se pudo leer el catálogo» durante el recálculo forzado; `agent-kits/shared/test_knowledge_view.py` perdía la sucesión antes que el texto; commit RED anterior al GREEN.
+
+- Playwright 1.62.1 y Chromium de la caché local de `npx` (sin descargar nada), solo `127.0.0.1` con datos de fixture: **37 pruebas, 37 pasan** (1,7 min) para E2E-01..E2E-09. Nuevas especificaciones en `docs/roadmap/2026-12-09-memoria-visible/testing/`: `E2E-04..E2E-07.spec.mjs`, las pruebas de Sesiones de `E2E-09.spec.mjs`, `fixtures/console-routes.mjs` y tres capturas de fixture en `capturas/`. Las especificaciones importan `@playwright/test`, que el repositorio no instala: se ejecutaron con un shim temporal fuera del repositorio que reexporta `playwright/test.mjs`.
+- `python agent-kits/qa/coverage-check.py docs/roadmap/2026-12-09-memoria-visible/tasks.md docs/roadmap/2026-12-09-memoria-visible/test-plan.md docs/roadmap/2026-12-09-memoria-visible/spec.md` → exit 0: E2E-01..E2E-09, M-01 y M-02 definidos y referenciados; los avisos son de tareas sin interfaz.
+- Deuda saldada: durante el recálculo forzado la consola muestra «Volviendo a consultar el catálogo…» y no repite el error (Node); `catalog/refresh` fijada por HTTP con Host, Origin, cookie y Bearer (`test_catalog_refresh_route_has_the_same_protection_as_every_other_read`); `bound_output` de `knowledge-view.py` recorta primero el texto y conserva la sucesión.
+- E2E de Puppeteer `tests/e2e/control-center.mjs`: no se puede ejecutar (Puppeteer no está instalado y se omite sin `CONSOLE_TEST_URL`); su expectativa `'≥ 1'` es coherente con `sessionCountLabel` y con E2E-05 (`≥ 33`).
+- **Aviso de la guardia:** la guardia del implementer impide escribir un informe en `testing/` (propiedad de `qa`), así que el resumen por escenario con capturas va en esta evidencia; las especificaciones y capturas ya estaban en `testing/` como pruebas. Queda a `qa` volcar el informe si lo quiere como fichero.
 
 ### T-29 — Recorrido de accesibilidad de `qa` (teclado, 200 %, dos temas)
 
