@@ -298,6 +298,8 @@ def lee_stdin(src):
     con snippet «leería» stdin y el criterio se volvería circular. Excluir la sentencia entera sería
     peor que circular: apagaría la detección en todo el cuerpo de la función que alojase el snippet.
     """
+    if isinstance(src, str) and src.isascii() and not any(s in src for s in ("stdin", "input", "FileInput")):
+        return False
     try:
         arbol = ast.parse(src)
     except (SyntaxError, ValueError):
@@ -369,24 +371,32 @@ def subprocess_sin_encoding(src):
     invocador indirecto (`runner(cmd, capture_output=True, text=True, …)` de `evals/run.py`).
     `[]` si el fichero no es Python parseable.
     """
+    # Python normaliza los identificadores. Mantener el análisis completo si
+    # una grafía compatible podría convertirse en un nombre conocido.
+    if isinstance(src, str) and "subprocess" not in src and "capture_output" not in src:
+        import unicodedata
+        if unicodedata.is_normalized("NFKC", src):
+            return []
     try:
         arbol = ast.parse(src)
     except (SyntaxError, ValueError):
         return []
     alias = {"subprocess"}
     directos = set()
+    llamadas = []
     for n in ast.walk(arbol):
-        if isinstance(n, ast.Import):
+        if isinstance(n, ast.Call):
+            llamadas.append(n)
+        elif isinstance(n, ast.Import):
             for a in n.names:
                 if a.name == "subprocess":
                     alias.add(a.asname or "subprocess")
         elif isinstance(n, ast.ImportFrom) and n.module == "subprocess":
             for a in n.names:
                 directos.add(a.asname or a.name)
+    # Un alias puede importarse después de definir la función que lo usa.
     fuera = []
-    for n in ast.walk(arbol):
-        if not isinstance(n, ast.Call):
-            continue
+    for n in llamadas:
         f = n.func
         es = ((isinstance(f, ast.Attribute) and f.attr in SUBPROCESS_FUNCS
                and isinstance(f.value, ast.Name) and f.value.id in alias)

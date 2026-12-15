@@ -211,9 +211,10 @@ def read_report(capsys):
 def test_pasada_completa_emite_metricas_por_vista(bench, capsys):
     run, transport, _, _ = bench
     status = run()
-    result = read_report(capsys)
+    captured = capsys.readouterr()
+    assert status == 0, captured.err
+    result = json.loads(captured.out)
     assert result.get("fuente") == "medido"
-    assert status == 0
     assert result["intervalo_sondeo_s"] == 2
     views = result["vistas"]
     assert set(views) == {"inicio", "plan", "actividad", "memoria"}

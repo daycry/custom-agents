@@ -142,6 +142,62 @@
         }
       ]
     },
+    "custom-agents-ci-triage": {
+      "mode": "subagent",
+      "description": "Investiga resultados contradictorios entre entornos de integración continua y entrega una ficha de incidencia con la reproducción mínima y la decisión de qué repetir. Úsalo cuando el usuario diga \"diagnostica esta matriz de CI\", \"investiga el fallo intermitente\" o \"explica por qué falla solo en Windows\".",
+      "permissions": [
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "list",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "websearch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
     "custom-agents-documenter": {
       "mode": "subagent",
       "description": "Genera y mantiene documentación técnica y de producto en docs/, a partir del código real y con estructura navegable. Úsalo cuando el usuario diga \"documenta el proyecto\", \"genera la documentación\", \"crea los docs\", \"documenta la arquitectura/módulos\", \"actualiza la documentación\".",

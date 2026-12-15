@@ -283,27 +283,46 @@ def test_las_claves_no_se_filtran_en_la_salida_ni_en_el_proyecto(cli, fake_mcp, 
     assert not leaks, "Clave ficticia en el proyecto"
 
 
-def private_windows_acl(paths):
+@pytest.fixture
+def private_windows_acl():
+    if os.name != "nt":
+        yield None
+        return
+    # Start PowerShell before the harness. Inspect the live fixture inside the
+    # request without charging interpreter startup to the local HTTP deadline.
     env = {name: os.environ[name] for name in SYSTEM_ENV if name in os.environ}
-    env["T09_ACL_PATHS"] = json.dumps([str(path) for path in paths])
-    result = subprocess.run(
+    process = subprocess.Popen(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", """
         $ErrorActionPreference = 'Stop'
         $allowed = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,
                      'S-1-5-18', 'S-1-5-32-544')
-        foreach ($path in (ConvertFrom-Json $env:T09_ACL_PATHS)) {
+        $null = Get-Command Get-Acl
+        $paths = [Console]::ReadLine()
+        if (!$paths) { exit 1 }
+        foreach ($path in (ConvertFrom-Json $paths)) {
             $rules = (Get-Acl -LiteralPath $path).GetAccessRules(
                 $true, $true, [Security.Principal.SecurityIdentifier])
             $grants = @($rules | Where-Object { $_.AccessControlType -eq 'Allow' })
             if (!$grants -or ($grants | Where-Object { $_.IdentityReference.Value -notin $allowed })) { exit 1 }
         }
-        """], env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=10,
+        """], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
-    return result.returncode == 0
+
+    def inspect(paths):
+        payload = json.dumps([str(path) for path in dict.fromkeys(paths)], ensure_ascii=True)
+        process.communicate((payload + "\n").encode("ascii"), timeout=10)
+        return process.returncode == 0
+
+    try:
+        yield inspect
+    finally:
+        if process.poll() is None:
+            process.kill()
+        process.communicate(timeout=10)
 
 
 @pytest.mark.parametrize("fail_read", [False, True], ids=["ok", "fallo"])
-def test_las_claves_son_privadas_y_se_borran_al_salir(cli, fake_mcp, fail_read):
+def test_las_claves_son_privadas_y_se_borran_al_salir(cli, fake_mcp, fail_read, private_windows_acl):
     run, scratch = cli
     observed = {}
 

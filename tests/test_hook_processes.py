@@ -118,6 +118,22 @@ def test_subagent_stop_sin_activas_no_emite(tmp_path):
 
 # ------------------------------------------------------------------ H-29: sin Python de limpieza
 
+def test_empty_session_end_does_not_load_storage(tmp_path):
+    capture = tmp_path / 'journal-capture.py'
+    shutil.copyfile(ROOT / 'agent-kits/shared/journal-capture.py', capture)
+    marker = tmp_path / 'loaded'
+    (tmp_path / 'journal-io.py').write_text(
+        f'with open({str(marker)!r}, "w") as stream: stream.write("loaded")\n', encoding='utf-8')
+    for payload in ({}, {'session_id': '  '}, {'session_id': 3}, []):
+        result = subprocess.run([sys.executable, '-I', '-S', str(capture)], cwd=tmp_path,
+                                input=json.dumps(payload), capture_output=True, encoding='utf-8', timeout=30)
+        assert (result.returncode, result.stdout, result.stderr) == (0, '', '')
+        assert not marker.exists()
+    subprocess.run([sys.executable, '-I', '-S', str(capture)], cwd=tmp_path, check=True,
+                   input='{"session_id":"fixture"}', encoding='utf-8', timeout=30)
+    assert marker.exists()
+
+
 def _supervisor_con_registro(bundle):
     sup = bundle / 'hooks' / 'runtime-supervisor.py'
     sup.write_text('import os as _o, sys as _s\nopen(_o.environ["SUP_LOG"], "a").write(_s.argv[1] + "\\n")\n'

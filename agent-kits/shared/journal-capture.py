@@ -5,7 +5,6 @@ Only stdlib and the shared atomic outbox are loaded at teardown. journal.py
 reuses this policy and writer; replay/recover remain in the materializer.
 """
 import time as _tiempo
-import argparse
 import contextlib
 import datetime as _dt
 import hashlib
@@ -54,7 +53,14 @@ def _load_module(name, filename):
     except Exception:  # noqa: BLE001 — degradación: sin el módulo, sin esa medida
         return None
 
-JIO = _load_module('journal_capture_io', 'journal-io.py')
+# Imported by the materializer, or loaded on demand by the short-lived CLI.
+JIO = None if __name__ == "__main__" else _load_module('journal_capture_io', 'journal-io.py')
+
+
+def _session_id(payload):
+    sid = payload.get("session_id") if isinstance(payload, dict) else None
+    return sid[:SESSION_ID_MAX] if isinstance(sid, str) and sid.strip() else None
+
 
 def proyecto_con_plugin(root):
     """¿Hay rastro del plugin en el proyecto? Solo entonces se escribe la bitácora (T-fix1)."""
@@ -262,12 +268,9 @@ def _capture_end(root, payload, construido=None):
     llama a IA, no usa red. Devuelve la ruta escrita, o `None` si no se escribe (payload sin
     `session_id`, `sesion.journal: false`/`{"activo": false}`, sin rastro del plugin, o
     `outbox.py` no disponible): nunca lanza, nunca bloquea el cierre de la sesión."""
-    if not isinstance(payload, dict):
+    sid = _session_id(payload)
+    if sid is None:
         return None
-    sid = payload.get("session_id")
-    if not isinstance(sid, str) or not sid.strip():
-        return None
-    sid = sid[:SESSION_ID_MAX]
     if not proyecto_con_plugin(root) or not _journal_activo(root):
         return None
     ob = _outbox_mod()
@@ -414,17 +417,26 @@ def capture_end(root, payload, desde=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--root")
-    args = parser.parse_args(argv)
+    global JIO
+    argv = sys.argv[1:] if argv is None else argv
+    root_arg = None
+    if argv:
+        import argparse
+        parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+        parser.add_argument("--root")
+        root_arg = parser.parse_args(argv).root
     try:
         raw = sys.stdin.read(PAYLOAD_MAX_CHARS + 1)
         if len(raw) > PAYLOAD_MAX_CHARS:
             print("journal: payload exceeds capture limit; use journal recover", file=sys.stderr)
             return 0
         payload = json.loads(raw)
-        root = args.root or os.environ.get("CLAUDE_PROJECT_DIR") or (payload.get("cwd") if isinstance(payload, dict) else None) or "."
+        if _session_id(payload) is None:
+            return 0
+        root = root_arg or os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or "."
         if os.path.isdir(str(root)):
+            if JIO is None:
+                JIO = _load_module('journal_capture_io', 'journal-io.py')
             capture_end(str(root), payload, desde=_ARRANQUE)
     except Exception:
         pass  # Informational: durable capture never blocks termination.
