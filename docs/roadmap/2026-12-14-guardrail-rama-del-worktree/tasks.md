@@ -29,13 +29,14 @@ test-plan: n/a (sin UI)   # hook PreToolUse con tests unitarios y de CLI
 
 ## Fase 1 — rama del repositorio que contiene el fichero
 
-**Estado**: en-progreso · **Estimado**: 1,5h IA · **Real**: — · **Lentes**: A + B + **C** (guardia de seguridad)
+**Estado**: completado · **Estimado**: 1,5h IA · **Real**: — · **Lentes**: A + B + **C** (guardia de seguridad)
 
 ### T-01 — La regla ramaPrincipal juzga la rama del repositorio de cada fichero escrito
 
 - **Descripción**: en `decide`, para Write/Edit/MultiEdit/NotebookEdit con `ramaPrincipal`, cada ruta absoluta fuera del proyecto se juzga con la rama del repositorio git que la contiene (el directorio con `.git` más cercano, fichero o carpeta, sin exigir que el fichero exista). Una ruta dentro del proyecto, una relativa o una que no está en ningún repositorio siguen con la rama del proyecto, como hasta ahora. El ledger (`tasks.md`) sigue permitido en la rama principal de cualquier repositorio.
 - **Changelog**: La guardia del implementer decide la rama por el repositorio del fichero escrito: un worktree en rama de trabajo ya no se bloquea porque el checkout principal esté en `master`, y un repositorio ajeno en `main` ya no pasa.
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-15
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Dependencias**: —
@@ -143,4 +144,21 @@ Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `420dbbe..0a936c9`): C marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 0 Minor. Por tarea: T-01 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 5: T-01 - fix del intento 4 verificado; 0 Critical ni Important; 1 Minor que deniega de mas a deuda (T-01)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01"],"hallazgos":[{"correccion":"deuda con destino BACKLOG de mantenimiento de la guardia: comparar el prefijo del proyecto sin distinguir mayusculas en Windows","estado":"deuda","evidencia":"agent-kits/shared/guardrail-check.py:129-131,3166-3168 (sonda scratchpad grw/rev5/p5.py)","gap":"con el proyecto en una ruta de red, una ruta absoluta dentro del proyecto con otra capitalizacion del host o del recurso se deniega de mas: normalize_path compara con mayusculas y la UNC se rechaza; no deja pasar nada","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R5:T-01","intento":5,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"guardia de seguridad del implementer (ADR-023)"},"D":{"marcada":false,"motivo":"coste medido por la lente B: 50-120 ms por Write en un proyecto de red"},"rango":"0a936c9..58c9920"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | con el proyecto en una ruta de red, una ruta absoluta dentro del proyecto con otra capitalizacion del host o del recurso se deniega de mas: normalize_path compara con mayusculas y la UNC se rechaza; no deja pasar nada (B) | T-01 | deuda aceptada: deuda con destino BACKLOG de mantenimiento de la guardia: comparar el prefijo del proyecto sin distinguir mayusculas en Windows | agent-kits/shared/guardrail-check.py:129-131,3166-3168 (sonda scratchpad grw/rev5/p5.py) |
+
+Selección (`review-lens-select`, `0a936c9..58c9920`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-01 limpia.
 <!-- fin del registro de revisión -->
