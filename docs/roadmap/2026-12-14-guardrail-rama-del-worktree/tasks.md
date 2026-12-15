@@ -103,3 +103,22 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Re
 Selección (`review-lens-select`, `b15e34e..2984a22`): C marcada · D no marcada.
 Lentes: A con hallazgos · B sin hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 2 Important, 0 Minor. Por tarea: T-01 con hallazgos.
 <!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: T-01 - fix2 verificado y sin regresion frente a master; 2 Important de la clase de alias y 1 Minor; bucle de 3 agotado (T-01)
+
+**Veredicto del plugin**: gaps (T-01)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01"],"hallazgos":[{"correccion":"ciclo 2: lista blanca de formas clasificables y fallo cerrado para el resto","estado":"pendiente","evidencia":"agent-kits/shared/guardrail-check.py:3134-3141 (sonda scratchpad grw/rev3/p3.py)","gap":"la clase de alias sigue abierta en Windows porque _ruta_local reconoce forma a forma: Volume GUID, GLOBALROOT y punto UNC localhost hacia un repositorio ajeno en main deciden la rama del proyecto (CWE-41; no es regresion frente a master)","grado":"Important","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"ciclo 2: la UNC solo existe en Windows; en POSIX la doble barra es una barra","estado":"pendiente","evidencia":"agent-kits/shared/guardrail-check.py:3140-3153","gap":"en Linux y macOS una ruta absoluta con doble barra inicial se toma por UNC y decide la rama del proyecto aunque el kernel la resuelva a un repositorio ajeno en main (CWE-41; no es regresion frente a master)","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"ciclo 2: misma lista blanca","estado":"pendiente","evidencia":"agent-kits/shared/guardrail-check.py:3123","gap":"alias de loopback fuera de la lista de hosts locales (127.0.0.2, 127.1, localhost con punto, IPv6 literal)","grado":"Minor","id":"H3","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R3:T-01","intento":3,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"guardia de seguridad del implementer (ADR-023)"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento; gethostname medido en 29 ms por mil llamadas"},"rango":"f3738d9..ad4b383"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | la clase de alias sigue abierta en Windows porque _ruta_local reconoce forma a forma: Volume GUID, GLOBALROOT y punto UNC localhost hacia un repositorio ajeno en main deciden la rama del proyecto (CWE-41; no es regresion frente a master) (C) | T-01 | pendiente: ciclo 2: lista blanca de formas clasificables y fallo cerrado para el resto | agent-kits/shared/guardrail-check.py:3134-3141 (sonda scratchpad grw/rev3/p3.py) |
+| 2 | Important | en Linux y macOS una ruta absoluta con doble barra inicial se toma por UNC y decide la rama del proyecto aunque el kernel la resuelva a un repositorio ajeno en main (CWE-41; no es regresion frente a master) (B) | T-01 | pendiente: ciclo 2: la UNC solo existe en Windows; en POSIX la doble barra es una barra | agent-kits/shared/guardrail-check.py:3140-3153 |
+| 3 | Minor | alias de loopback fuera de la lista de hosts locales (127.0.0.2, 127.1, localhost con punto, IPv6 literal) (C) | T-01 | pendiente: ciclo 2: misma lista blanca | agent-kits/shared/guardrail-check.py:3123 |
+
+Selección (`review-lens-select`, `f3738d9..ad4b383`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 2 Important, 1 Minor. Por tarea: T-01 con hallazgos.
+<!-- fin del registro de revisión -->
