@@ -758,3 +758,26 @@ def test_single_quote_trailing_backslash_external_comment(view, tmp_path, resolv
     if resolved:
         reverse = view.query(tmp_path, operation='related', id=literal)
         assert reverse['related']['sucesion'][0]['id'] == 'ADR-001'
+
+
+def test_an_oversize_detail_trims_the_text_before_it_drops_the_succession(view, tmp_path):
+    folder = tmp_path / 'docs/knowledge/adr'
+    folder.mkdir(parents=True)
+    evidence = '\U0001F600' * 1000
+
+    def write(name, ident, state, body, extra=''):
+        (folder / name).write_text('---\nid: %s\nestado: %s\n%sevidencia: "%s"\n---\n\n# T\n\n%s\n' % (ident, state, extra, evidence, body), encoding='utf-8')
+
+    write('ADR-001-a.md', 'ADR-001', 'obsoleta', 'ok', 'sucesor: ADR-002\n')
+    write('ADR-002-b.md', 'ADR-002', 'aceptada', 'ok')
+    for index in range(3):
+        write('ADR-01%d-p.md' % index, 'ADR-01%d' % index, 'obsoleta', 'ok', 'sucesor: ADR-001\n')
+    small = view.query(str(tmp_path), operation='show', id='ADR-001')
+    expected = [(row['relation'], row['id']) for row in small['related']['sucesion']]
+    assert len(expected) == 4
+    write('ADR-001-a.md', 'ADR-001', 'obsoleta', '\U0001F600' * 13000, 'sucesor: ADR-002\n')
+    big = view.query(str(tmp_path), operation='show', id='ADR-001')
+    kept = [(row['relation'], row['id']) for row in big['related']['sucesion']]
+    assert sorted(kept) == sorted(expected), 'the succession was dropped before the text was trimmed'
+    assert 0 < len(big['selected']['texto']) < 13000
+    assert 'output_budget' in big['issues']

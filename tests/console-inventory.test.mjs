@@ -182,3 +182,11 @@ test('Quitar filtros leaves the focus on the search field',async t=>{
  await view.button('Quitar filtros').click()
  assert.equal(view.doc.activeElement,view.control('catalog-search'))
 })
+
+test('while a forced recompute runs after a failure the console shows loading, not the failure again',async t=>{
+ const view=catalogFixture(t,{status:'unavailable',freshness:{state:'refreshing',after_failure:true},agents:[],skills:[],commands:[]})
+ await view.context.catalog()
+ assert.ok(view.text().includes('Volviendo a consultar'))
+ assert.ok(!view.text().includes('No se pudo leer el catálogo'))
+ assert.ok(!view.button('Volver a consultar'),'no second click while the read is running')
+})

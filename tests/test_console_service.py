@@ -585,3 +585,53 @@ def test_forcing_the_catalog_keeps_a_minimum_interval_and_the_thread_cap(tmp_pat
         assert len(service.reads.threads) <= 4
     finally:
         service.close()
+
+
+def test_the_ledger_view_helper_is_loaded_once_per_process(tmp_path):
+    module = load('panel_data.py')
+    first = module._load_ledger_view()
+    assert module._load_ledger_view() is first
+
+
+def native_service(tmp_path):
+    registry = load('console_workspaces.py')
+    module = load('console_service.py')
+    snapshots = load('console_snapshots.py')
+    service = module.Service({'one': registry.Workspace('one', 'One', tmp_path, ('codex',))}, sessions=SimpleNamespace(close=lambda: None))
+    clock = [1000.0]
+    service.discovery_reads = snapshots.Snapshots(clock=lambda: clock[0])
+    return service, module, clock
+
+
+def test_a_provider_that_fails_keeps_the_time_of_its_last_good_reading(tmp_path, monkeypatch):
+    service, module, clock = native_service(tmp_path)
+    answers = [{'status': 'ok', 'complete': True, 'sessions': [], 'observed_at': 5000.0, 'reason': None},
+               {'status': 'unavailable', 'complete': False, 'sessions': [], 'observed_at': 6000.0, 'reason': 'x'}]
+    original = module.C.sibling
+    monkeypatch.setattr(module.C, 'sibling', lambda name: SimpleNamespace(discover=lambda workspace, **kw: answers.pop(0)) if name == 'console_codex.py' else original(name))
+    try:
+        seen = []
+        for _ in range(2):
+            clock[0] += 500
+            service.native_sessions('one')
+            for thread in tuple(service.discovery_reads.threads):
+                thread.join(timeout=5)
+            seen.append(service.native_sessions('one')['providers'][0])
+        assert seen[0]['observed_at'] == 5000.0
+        assert seen[1]['status'] == 'unavailable' and seen[1]['observed_at'] == 5000.0
+    finally:
+        service.close()
+
+
+def test_a_provider_that_never_read_well_reports_no_reading_time(tmp_path, monkeypatch):
+    service, module, clock = native_service(tmp_path)
+    original = module.C.sibling
+    monkeypatch.setattr(module.C, 'sibling', lambda name: SimpleNamespace(discover=lambda workspace, **kw: {'status': 'unavailable', 'complete': False, 'sessions': [], 'observed_at': 6000.0, 'reason': 'x'}) if name == 'console_codex.py' else original(name))
+    try:
+        clock[0] += 500
+        service.native_sessions('one')
+        for thread in tuple(service.discovery_reads.threads):
+            thread.join(timeout=5)
+        assert 'observed_at' not in service.native_sessions('one')['providers'][0]
+    finally:
+        service.close()

@@ -250,3 +250,46 @@ def test_a_transitions_file_with_only_blanks_reads_as_empty_and_the_next_record_
     assert (state["status"], state["transitions"]) == ("ok", [])
     assert record(module, tmp_path, "2026-12-01-alpha")
     assert len(rows(tmp_path)) == 1
+
+
+def test_a_momentary_busy_read_is_retried_before_the_file_is_called_unreadable(tmp_path):
+    module = seed_rows(tmp_path)
+    real_io = module._io
+    attempts = {"busy": 2}
+
+    class Flaky:
+        def __init__(self, inner):
+            self.inner = inner
+
+        def __getattr__(self, name):
+            return getattr(self.inner, name)
+
+        def read(self, path, *args, **kwargs):
+            if str(path).endswith("task-transitions.json") and attempts["busy"] > 0:
+                attempts["busy"] -= 1
+                raise module._Failure("state_busy")
+            return self.inner.read(path, *args, **kwargs)
+
+    module._io = lambda *a, **k: Flaky(real_io(*a, **k))
+    state = module.task_transitions_state(tmp_path)
+    assert state["status"] == "ok" and len(state["transitions"]) == 1
+
+
+def test_a_read_that_stays_busy_still_ends_as_unreadable(tmp_path):
+    module = seed_rows(tmp_path)
+    real_io = module._io
+
+    class Stuck:
+        def __init__(self, inner):
+            self.inner = inner
+
+        def __getattr__(self, name):
+            return getattr(self.inner, name)
+
+        def read(self, path, *args, **kwargs):
+            if str(path).endswith("task-transitions.json"):
+                raise module._Failure("state_busy")
+            return self.inner.read(path, *args, **kwargs)
+
+    module._io = lambda *a, **k: Stuck(real_io(*a, **k))
+    assert module.task_transitions_state(tmp_path)["status"] == "unreadable"

@@ -258,3 +258,34 @@ def test_cookie_is_scoped_by_port_so_two_consoles_do_not_overwrite_each_other(se
     # the pre-scoping name, or another console's port, is not this console's cookie
     assert request(server, '/api/workspaces', cookie=f'ca_console={value}')[0] == 401
     assert request(server, '/api/workspaces', cookie=f'ca_console_{port + 1}={value}')[0] == 401
+
+
+def test_catalog_refresh_route_has_the_same_protection_as_every_other_read(server):
+    path = '/api/workspaces/one/catalog/refresh'
+    port = server.server_port
+
+    def raw(headers):
+        connection = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+        connection.putrequest('GET', path, skip_host=True)
+        for key, value in headers.items():
+            connection.putheader(key, value)
+        connection.endheaders()
+        response = connection.getresponse()
+        response.read()
+        connection.close()
+        return response.status
+
+    assert request(server, path)[0] == 401
+    cookie = login(server)
+    status, _, body = request(server, path, cookie=cookie)
+    assert status == 200
+    assert str(server.workspaces['one'].root).encode() not in body
+    assert request(server, path, headers={'Cookie': cookie})[0] == 401
+    assert request(server, path, cookie=cookie, headers={'Authorization': 'Bearer wrong'})[0] == 401
+    assert request(server, path, cookie=cookie, headers={'Origin': 'http://evil.test'})[0] == 403
+    assert request(server, path, cookie=cookie, headers={'Sec-Fetch-Site': 'cross-site'})[0] == 403
+    good = {'Host': '127.0.0.1:%d' % port, 'Cookie': cookie, 'Authorization': 'Bearer ' + server.token}
+    assert raw(good) == 200
+    assert raw({**good, 'Host': 'localhost:%d' % port}) == 403
+    assert raw({k: v for k, v in good.items() if k != 'Authorization'}) == 401
+    assert request(server, path + '/x', cookie=cookie)[0] == 404
