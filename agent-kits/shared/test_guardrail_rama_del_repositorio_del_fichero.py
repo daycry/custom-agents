@@ -234,3 +234,17 @@ def test_una_forma_de_ruta_que_no_se_puede_clasificar_se_deniega(repos):
 def test_una_doble_barra_en_posix_es_una_ruta_absoluta(repos):
     destino = "/" + os.path.abspath(repos["ajeno_main"]) + "/src/a.py"
     assert _decide(_write(destino), repos["proyecto_feature"])
+
+
+@pytest.mark.skipif(os.name != "nt", reason="proyecto abierto por una ruta de red de Windows")
+def test_un_proyecto_en_una_ruta_de_red_puede_escribir_dentro_de_si_mismo(tmp_path):
+    en_rama = _repo(str(tmp_path / "proyecto"), "feature/y")
+    en_main = _repo(str(tmp_path / "principal"), "main")
+    def por_red(ruta):
+        unidad, resto = os.path.splitdrive(os.path.abspath(ruta))
+        return "\\\\localhost\\" + unidad[0] + "$" + resto
+    if not os.path.isdir(por_red(en_rama)):
+        pytest.skip("el recurso administrativo local no está accesible")
+    assert _decide(_write("src/a.py"), por_red(en_rama)) is None, "relativa en un proyecto de red en rama"
+    assert _decide(_write(por_red(en_rama) + "\\src\\a.py"), por_red(en_rama)) is None, "absoluta en el proyecto de red"
+    assert _decide(_write("src/a.py"), por_red(en_main)), "el proyecto de red en main sigue protegido"
