@@ -44,12 +44,12 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 | Fase 4 — Actividad, errores y espera progresiva | 6 | 6 | 100.0% | 0 / 38,4h | 0 / 13,2h | 0 / 3,3h | 0 / 9,47M |
 | Fase 5 — Sesiones | 3 | 3 | 100.0% | 0 / 17,6h | 0 / 5,2h | 0 / 1,3h | 0 / 3,73M |
 | Fase 6 — Integraciones, Capacidades y ayuda | 5 | 5 | 100.0% | 0 / 34,8h | 0 / 9,8h | 0 / 2,45h | 0 / 7,03M |
-| Fase 7 — Guía, pruebas y cierre de la consola | 3 | 6 | 50.0% | 0 / 32,0h | 0 / 9,5h | 0 / 3,38h | 0 / 6,80M |
+| Fase 7 — Guía, pruebas y cierre de la consola | 4 | 6 | 66.7% | 0 / 32,0h | 0 / 9,5h | 0 / 3,38h | 0 / 6,80M |
 | Fase 8 — Consulta por fichero sin hook (E4a, E4b, E5) | 4 | 4 | 100.0% | 0 / 30,8h | 0 / 10,15h | 0 / 2,54h | 0 / 7,23M |
 | Fase 9 — Hook de contexto por fichero (E4c, opt-in apagado) | 6 | 6 | 100.0% | 0 / 36,8h | 0 / 13,65h | 0 / 3,41h | 0 / 9,82M |
 | Fase 10 — Piloto en este repo y A/B | 4 | 5 | 80.0% | 0 / 19,2h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 11 — Cierre conjunto | 1 | 2 | 50.0% | 0 / 10,4h | 0 / 3,2h | 0 / 0,8h | 0 / 2,30M |
-| **TOTAL** | **42** | **48** | **87.5%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
+| **TOTAL** | **43** | **48** | **89.6%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -1302,7 +1302,7 @@ RED: `tests/test_control_center_http.py + tests/console-inventory.test.mjs + age
 ### T-31 — CHANGELOG de consola-ux, seguridad, barridos y coordinación de ficheros
 
 - **Descripción**: Entrada por mejora entregada en `CHANGELOG.md` y `CHANGELOG.es.md`; `tests/test_control_center_http.py` y `tests/test_panel_privacy.py` en verde; barrido de rutas absolutas y datos personales de lo tocado; `export-interop.py --check` si cambio una skill; revalidación contra `master` y reparto de ficheros compartidos (`console-context.js`, `control-center.css`, `control-center.js`).
-- **Estado**: en-progreso
+- **Estado**: completado
 - **Tiempo humano**: est. 5,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,7h · real —
 - **Supervisión**: est. 0,42h (≈25 % IA) · real —
@@ -1318,19 +1318,21 @@ RED: `tests/test_control_center_http.py + tests/console-inventory.test.mjs + age
 
 **Criterios de aceptación**
 - [x] Una entrada por mejora entregada en los dos CHANGELOG (CA-32)
-- [ ] Seguridad de la consola intacta (Host, Origin, cookie + Bearer) (CA-29)
+- [x] Seguridad de la consola intacta (Host, Origin, cookie + Bearer) (CA-29)
 - [x] Sin rutas absolutas ni datos personales (CA-30)
 
 **Subtareas**
 - [x] CHANGELOG EN/ES
-- [ ] Suites de seguridad
+- [x] Suites de seguridad
 - [x] Barrido
 
 **Notas**: Origen: `consola-ux` C13 (Transversal consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Las suites completas Windows + Linux se ejecutan UNA vez para las dos iniciativas en T-48.
 
 - Revisión de fase 3 resuelta. E42 describe `related` y `citations`. El módulo `knowledge-view.py` documenta la lectura acotada de citas del journal.
 
-**Seguimiento del 15 de diciembre**. CHANGELOG actualizado en ambos idiomas. Falta completar la validación del conjunto.
+TDD n/a: cierre documental y verificación de las suites existentes de consola.
+
+**Seguimiento del 15 de diciembre**. CHANGELOG actualizado en ambos idiomas. Pasaron las 75 pruebas de servicio, HTTP, privacidad, caché y medición en Windows y Linux, además de 79 casos Node y los 12 de E2E-09. Ver [mediciones y límites](testing/p01.md). La validación global sigue en T-48.
 
 ---
 

@@ -146,7 +146,7 @@ _IDENTIDADES_DEL_LAUNCHER = {
 # This is a closure declaration, never an egress exception. Any owner change needs review.
 _CARGAS_LOCALES_REVISADAS = {
     "agent-kits/shared/file-context.py": {
-        "sha256_lf": "87977d83d0a68a1792e96570fecb8965c2b1ad09c4a0d36cd8db519a7ebab7a8",
+        "sha256_lf": "58a80a47dd76c073fe628ee78f985699af40f4a9b1e0e8054e78a8f08c9d18a6",
         "dependencies": ("agent-kits/shared/local-read.py", "agent-kits/shared/local-state.py",
                          "agent-kits/shared/knowledge-find.py", "agent-kits/shared/redact.py"),
     },

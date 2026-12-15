@@ -25,11 +25,11 @@ WORKSPACE = "fixture"
 INITIATIVE = "2026-01-01-console-measure"
 PLAN_ID = hashlib.sha256(INITIATIVE.encode()).hexdigest()[:16]
 POLL_SECONDS = 2
-HOME_POLL_SECONDS = 4
+HOME_INTERVALS = {"plans": 2, "sessions": 4, "runtimes": 8, "native-sessions/cached": 8}
 
 
-def poll_seconds(view):
-    return HOME_POLL_SECONDS if view == "inicio" else POLL_SECONDS
+def intervals(view):
+    return HOME_INTERVALS if view == "inicio" else dict.fromkeys(ROUTES[view], POLL_SECONDS)
 
 
 MAX_RESPONSE_BYTES = 256 * 1024
@@ -187,30 +187,32 @@ class Measurement:
         self.uncached = view == "sin_cache"
         self.fixture.change(view)
         changed = self.clock()
-        for _ in range(MAX_POLLS):
+        cadence = intervals(view)
+        for tick in range(MAX_POLLS):
             value, _, received = self.get(primary)
-            # Include the companion requests issued by the visible view.
             for route in routes[1:]:
-                self.get(route)
+                if tick * POLL_SECONDS % cadence[route] == 0:
+                    self.get(route)
             if self.fixture.visible(view, value):
                 latency = (received - changed) * 1000
-                self.sleep(poll_seconds(view))
-                idle_bytes = sum(self.get(route)[1] for route in routes)
+                self.sleep(POLL_SECONDS)
+                # Take one idle size per route, weighted by its steady-state rate.
+                idle_bytes = sum(self.get(route)[1] * 60 / cadence[route] for route in routes)
                 return latency, idle_bytes
-            self.sleep(poll_seconds(view))
+            self.sleep(POLL_SECONDS)
         raise IncompletePass(f"{view} did not show the fixture change after {MAX_POLLS} polls")
 
 
-def metrics(samples, route_count, interval=POLL_SECONDS):
+def metrics(samples, cadence):
     latencies = sorted(latency for latency, _ in samples)
-    polls_per_minute = 60 / interval
     return {
-        "intervalo_sondeo_s": interval,
+        "intervalo_sondeo_s": min(cadence.values()),
+        "intervalos_por_ruta_s": cadence,
         "mediana_ms": round(median(latencies), 3),
         "p95_ms": round(latencies[math.ceil(0.95 * len(latencies)) - 1], 3),
         "maximo_ms": round(latencies[-1], 3),
-        "peticiones_por_minuto": polls_per_minute * route_count,
-        "bytes_por_minuto": round(polls_per_minute * sum(size for _, size in samples) / len(samples), 3),
+        "peticiones_por_minuto": sum(60 / n for n in cadence.values()),
+        "bytes_por_minuto": round(sum(size for _, size in samples) / len(samples), 3),
     }
 
 
@@ -229,7 +231,7 @@ def measure(server, fixture, runs, clock, sleep):
             samples[view].extend(readings)
             medians[view].append(median(latency for latency, _ in readings))
 
-    results = {view: metrics(values, len(ROUTES[view]), poll_seconds(view)) for view, values in samples.items()}
+    results = {view: metrics(values, intervals(view)) for view, values in samples.items()}
     results["memoria"] = {mode: results.pop(mode) for mode in MEMORY_MODES}
     for mode in MEMORY_MODES:
         medians[f"memoria_{mode}"] = medians.pop(mode)
@@ -375,7 +377,7 @@ def main(argv=None, *, clock=None, sleep=None):
         print(json.dumps(report, indent=2))
     else:
         print(f"Measured {args.runs} passes with {SAMPLES_PER_PASS} samples per view per pass, "
-              f"polling every {POLL_SECONDS} s ({HOME_POLL_SECONDS} s on Home).")
+              f"polling every {POLL_SECONDS} s (Home companions every 4 or 8 s).")
         for view, row in report["vistas"].items():
             rows = row.items() if view == "memoria" else [(view, row)]
             for label, item in rows:

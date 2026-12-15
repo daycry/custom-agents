@@ -14,7 +14,9 @@ export function createContext(app){
  let overviewSignature='',activitySignature='',transitionSignature='',memorySignature='',integrationSignature='',catalogSignature='',catalogData=null,catalogUi=null,memoryResult=null
  let memorySearch=null,memoryDetail=false,memoryPending=false,memoryRequest=0,memoryNavigation
  let detailHost=null,selectedRun=null,detailSequence=0,detailSignature='',activityLegend=null
+ let overviewReads=new Map(),overviewRequest=0
  function clear(){
+  overviewReads.clear();overviewRequest++
   detailHost=null;selectedRun=null;detailSignature='';detailSequence++;activityLegend=null
   overviewSignature='';activitySignature='';transitionSignature='';memorySignature='';integrationSignature='';catalogSignature='';catalogData=null;catalogUi=null;memoryResult=null;catalogFilters.scope=catalogFilters.runtime=catalogFilters.kind='all'
   memorySearch=null;memoryDetail=false;memoryPending=false;memoryRequest++
@@ -25,10 +27,17 @@ export function createContext(app){
   const card=el('div',undefined,'metric-card'),header=el('div',label,'metric-label');header.append(icon(symbol))
   card.append(header,el('div',value??'—','metric-value'),el('small',detail));return card
  }
- async function overview(){
-  const epoch=state.epoch
-  const results=await Promise.allSettled([app.plans.portfolio(),app.api('sessions'),app.api('runtimes'),app.api('native-sessions/cached')])
-  if(epoch!==state.epoch||state.view!=='overview')return
+ async function overview(automatic=false){
+  const epoch=state.epoch,request=++overviewRequest,now=Date.now()
+  function read(route,interval){
+   const prior=overviewReads.get(route)
+   if(automatic&&prior&&prior.epoch===epoch&&now>=prior.start&&now-prior.start<interval)return prior.promise
+   const promise=app.api(route)
+   overviewReads.set(route,{epoch,start:now,promise})
+   return promise
+  }
+  const results=await Promise.allSettled([app.plans.portfolio(),read('sessions',4000),read('runtimes',8000),read('native-sessions/cached',8000)])
+  if(epoch!==state.epoch||request!==overviewRequest||state.view!=='overview')return
   const portfolio=results[0].status==='fulfilled'?results[0].value:null
   const sessions=results[1].status==='fulfilled'?results[1].value.sessions:null
   const runtimes=results[2].status==='fulfilled'?results[2].value.runtimes:[]

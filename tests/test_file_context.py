@@ -92,3 +92,18 @@ def test_context_registered():
         assert len(rows) == 1
         assert ("Read" if name == "hooks" else "apply_patch") in rows[0]["matcher"]
         assert "Bash" not in rows[0]["matcher"]
+
+def test_repeated_path_skips_opening_corpus(project, monkeypatch):
+    import runpy
+    context = runpy.run_path(str(HOOK))["context"]
+    payload = json.dumps({"hook_event_name":"PreToolUse","tool_name":"Read","session_id":"same",
+                          "tool_input":{"file_path":"src/0.py"}})
+    assert context(project, payload)
+    loader = context.__globals__["load"]
+    def load(name):
+        module = loader(name)
+        if name == "knowledge-find.py":
+            module.abrir_corpus = lambda *_: pytest.fail("duplicate corpus read")
+        return module
+    monkeypatch.setitem(context.__globals__, "load", load)
+    assert context(project, payload) == ""

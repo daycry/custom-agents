@@ -49,13 +49,17 @@ def digest(value):
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def session_path(root, session):
+    return root / ".claude" / ("file-context-" + digest(session) + ".json")
+
+
 def reserve(state, root, session, entries, sources):
     """Reserve before printing. Only hashed keys and cumulative character count persist."""
     redact = load("redact.py").redactar
     deadline = time.monotonic() + 1.5
     lock = root / ".claude/file-context-lock"
     lock.mkdir(exist_ok=True)
-    target = lock.parent / ("file-context-" + digest(session) + ".json")
+    target = session_path(root, session)
     with state.locked(lock, deadline, True, wait=0.6):
         expected = None
         data = {"schema": "file-context/1", "used": 0, "seen": []}
@@ -113,6 +117,14 @@ def context(root, payload):
     keys = {find.clave_fichero(root, path) for path in routes} - {None}
     if not keys:
         return ""
+    # A hit can skip the corpus. On a miss reserve() rechecks under the lock.
+    target = session_path(root, session)
+    if target.exists():
+        raw, _ = state.read(target, 65536)
+        data = json.loads(raw)
+        seen = set(data["seen"])
+        if data["used"] >= 4000 or all(digest("path:" + key) in seen for key in keys):
+            return ""
     corpus, _, info = find.abrir_corpus(str(root))
     if not info["corpus_read"]["complete"]:
         return ""

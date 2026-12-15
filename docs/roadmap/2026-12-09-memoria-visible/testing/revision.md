@@ -35,3 +35,7 @@ Se integró el trabajo de memoria visible y consola con la rama que contiene la 
 La ejecución completa sobre la primera copia Linux se detuvo al 15 % tras detectar fallos y quedar desactualizada. La selección final ejecutó las comprobaciones afectadas sobre una copia nueva. Pasaron 28 pruebas de codificación, 107 de regresión y 79 de Node. Además pasaron 63 de contenido distribuido y hooks en Linux, incluido el caso de registro privado que había fallado una vez en la ejecución larga. Se conserva la incertidumbre sobre la causa de ese fallo aislado. En Windows hubo 61 aciertos y una omisión en las pruebas de contenido y copias. Las series se solapan con selecciones anteriores.
 
 Se comprobó la presencia de los 24 archivos XML del manifiesto en el índice de Git y se revisaron las líneas añadidas en busca de referencias a las rutas locales y datos personales del entorno. El fichero de configuración local de Claude queda fuera de los cambios.
+
+## Continuación del 15 de diciembre
+
+Se completó T-31 con la verificación de consola en Windows y Linux. El [estudio de Inicio](p01.md) incluye las nuevas series y la comparación de contexto por fichero. La [validación de adaptadores](../../2026-12-09-memoria-adaptadores/testing/validacion.md) recoge los casos de CLI y los límites de los servicios simulados. T-48 permanece pendiente de una ejecución completa del repositorio en ambos sistemas.

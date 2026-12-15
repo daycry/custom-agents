@@ -662,7 +662,7 @@ def test_home_can_refresh_portfolio_on_its_first_poll(memory_service, monkeypatc
         calls.append(tick[0])
         return {'status': 'ok', 'complete': True, 'iniciativas': [], 'totales': {}}
     monkeypatch.setattr(module.DATA, 'cartera', portfolio)
-    for now in (0, 2, 4):
+    for now in (0, 1, 2):
         tick[0] = now
         service.plans('fixture')
         with service.reads.lock:
@@ -670,4 +670,4 @@ def test_home_can_refresh_portfolio_on_its_first_poll(memory_service, monkeypatc
         for thread in threads:
             thread.join(timeout=5)
             assert not thread.is_alive()
-    assert calls == [0, 4]
+    assert calls == [0, 2]

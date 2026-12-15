@@ -75,7 +75,7 @@ class Service:
     def plans(self,ident):
         workspace=self.workspace(ident)
         return self.snapshot(workspace,'plans',lambda:self.public(workspace,DATA.cartera(workspace.root)),
-                             {'status':'calculating','complete':False,'iniciativas':[],'totales':{}},4)
+                             {'status':'calculating','complete':False,'iniciativas':[],'totales':{}},2)
     def ledger_signature(self,workspace,plan):
         """Ledger signature of `plan`, or None when there is none to validate against (unresolved id, unreadable
         or failed): then nothing is served from nor stored in the cache."""

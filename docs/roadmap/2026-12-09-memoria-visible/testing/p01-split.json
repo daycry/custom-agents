@@ -1,0 +1,116 @@
+{
+  "commit": "d14e3e46ab3cbff5e1c0920ef7b94506e1f91093",
+  "arbol_con_cambios": true,
+  "fecha": "2026-12-15",
+  "entorno": {
+    "sistema": "Windows 10.0.26300",
+    "python": "3.13.0",
+    "fixture": "directorio temporal del sistema",
+    "servidor": "127.0.0.1"
+  },
+  "fuente": "medido",
+  "repeticiones": 3,
+  "muestras_por_pasada": 2,
+  "intervalo_sondeo_s": 2,
+  "vistas": {
+    "inicio": {
+      "intervalo_sondeo_s": 2,
+      "intervalos_por_ruta_s": {
+        "plans": 2,
+        "sessions": 4,
+        "runtimes": 8,
+        "native-sessions/cached": 8
+      },
+      "mediana_ms": 5101.491,
+      "p95_ms": 5664.381,
+      "maximo_ms": 5664.381,
+      "peticiones_por_minuto": 60.0,
+      "bytes_por_minuto": 40210.0
+    },
+    "plan": {
+      "intervalo_sondeo_s": 2,
+      "intervalos_por_ruta_s": {
+        "plans/de6034363f8008d9": 2
+      },
+      "mediana_ms": 314.94,
+      "p95_ms": 681.08,
+      "maximo_ms": 681.08,
+      "peticiones_por_minuto": 30.0,
+      "bytes_por_minuto": 14190.0
+    },
+    "actividad": {
+      "intervalo_sondeo_s": 2,
+      "intervalos_por_ruta_s": {
+        "activity": 2,
+        "sessions": 2
+      },
+      "mediana_ms": 510.431,
+      "p95_ms": 1205.916,
+      "maximo_ms": 1205.916,
+      "peticiones_por_minuto": 60.0,
+      "bytes_por_minuto": 46160.0
+    },
+    "memoria": {
+      "con_cache": {
+        "intervalo_sondeo_s": 2,
+        "intervalos_por_ruta_s": {
+          "memory": 2
+        },
+        "mediana_ms": 12239.245,
+        "p95_ms": 15044.059,
+        "maximo_ms": 15044.059,
+        "peticiones_por_minuto": 30.0,
+        "bytes_por_minuto": 25475.0
+      },
+      "sin_cache": {
+        "intervalo_sondeo_s": 2,
+        "intervalos_por_ruta_s": {
+          "memory": 2
+        },
+        "mediana_ms": 2060.819,
+        "p95_ms": 2283.604,
+        "maximo_ms": 2283.604,
+        "peticiones_por_minuto": 30.0,
+        "bytes_por_minuto": 25570.0
+      }
+    }
+  },
+  "intercalado": "Cada ronda recorre Inicio, Plan, Actividad y ambos modos de Memoria. El orden de Memoria se invierte entre pasadas consecutivas.",
+  "dispersion": {
+    "metodo": "Máximo menos mínimo de las medianas de cada pasada, por vista o modo.",
+    "medianas_por_pasada_ms": {
+      "inicio": [
+        5406.102,
+        4704.597,
+        5135.541
+      ],
+      "plan": [
+        314.94,
+        315.049,
+        411.6
+      ],
+      "actividad": [
+        765.579,
+        510.431,
+        449.36
+      ],
+      "memoria_con_cache": [
+        12298.562,
+        12158.631,
+        13616.41
+      ],
+      "memoria_sin_cache": [
+        2051.465,
+        2128.628,
+        2174.416
+      ]
+    },
+    "rango_ms": {
+      "inicio": 701.505,
+      "plan": 96.659,
+      "actividad": 316.219,
+      "memoria_con_cache": 1457.779,
+      "memoria_sin_cache": 122.951
+    }
+  }
+}
