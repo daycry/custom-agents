@@ -58,7 +58,7 @@ class Service:
     def __init__(self,workspaces,sessions=None):
         self.workspaces=workspaces;self.sessions=sessions or SESSIONS.SessionManager(workspaces)
         self.reads=SNAPSHOTS.Snapshots()
-        self.discovery_reads=SNAPSHOTS.Snapshots();self.title_cache={}
+        self.discovery_reads=SNAPSHOTS.Snapshots();self.title_cache={};self.native_good={}
         self.discovery_lock=threading.RLock();self.discovery_peers=set();self.closing=False
         # H-33/H-34 (T-15): discovery spacing per workspace and a short cache of installed runtimes.
         self.native_age={};self.native_last={};self.runtime_rows={}
@@ -289,6 +289,14 @@ class Service:
                     with owner.discovery_lock:owner.discovery_peers.discard(self)
         return OwnedPeer(*args,**kwargs)
     NATIVE_MIN_AGE=15;NATIVE_MAX_AGE=120;RUNTIMES_MAX_AGE=30
+    @staticmethod
+    def reading_time(good,row):
+        """`observed_at` is the time of the last GOOD reading: a provider that failed now keeps the earlier one (or none)."""
+        runtime=row['runtime']
+        if row.get('status') in ('ok','partial') and row.get('observed_at'):good[runtime]=row['observed_at']
+        elif runtime in good:row['observed_at']=good[runtime]
+        else:row.pop('observed_at',None)
+        return row
     def native_sessions(self,ident,discover=True):
         """External sessions of the three runtimes (H-33, T-15). Discovery starts their CLIs, so only the
         Sessions view asks for it; elsewhere (`discover=False`) the last observation is served, or an empty
@@ -298,17 +306,17 @@ class Service:
         if not discover:
             return self.discovery_reads.peek((ident,'native'),{'status':'not_requested','complete':False,'sessions':[],'providers':[]})
         def compute():
-            workspace.validate();providers=[];rows=[];complete=True
+            workspace.validate();providers=[];rows=[];complete=True;good=self.native_good.setdefault(ident,{})
             for runtime in workspace.runtimes:
                 if runtime=='codex':
                     value=C.sibling('console_codex.py').discover(workspace,peer_factory=self.native_peer)
                     rows.extend(value['sessions']);complete=complete and value['complete']
-                    providers.append({k:v for k,v in dict(value,runtime=runtime).items() if k!='sessions'})
+                    providers.append(self.reading_time(good,{k:v for k,v in dict(value,runtime=runtime).items() if k!='sessions'}))
                 elif runtime in ('claude-code','opencode'):
                     module=C.sibling('console_claude.py' if runtime=='claude-code' else 'console_opencode.py')
                     value=module.discover(workspace,process_factory=self.native_command if runtime=='claude-code' else self.native_process)
                     rows.extend(value['sessions']);complete=complete and value['complete']
-                    providers.append({k:v for k,v in dict(value,runtime=runtime).items() if k!='sessions'})
+                    providers.append(self.reading_time(good,{k:v for k,v in dict(value,runtime=runtime).items() if k!='sessions'}))
                 else:
                     complete=False
                     providers.append({'runtime':runtime,'status':'unsupported','complete':False,'reason':'external_discovery_not_supported'})

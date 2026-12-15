@@ -461,13 +461,13 @@ def bound_output(data, encode=None):
         _query_issue(data, 'output_budget')
         while encoded_size() > MAX_OUTPUT_BYTES:
             if data['entries']: data['entries'].pop()
-            elif data['related'] and any(data['related'].values()):
-                next(rows for rows in reversed(list(data['related'].values())) if rows).pop()
+            elif data['selected'] and data['selected']['texto']:
+                data['selected']['texto'] = data['selected']['texto'][:len(data['selected']['texto'])//2]  # the text goes first: the succession stays what is seen first
             elif data.get('citations', {}).get('sessions'):
                 data['citations']['sessions'].pop()
                 data['citations']['status'] = 'incomplete'
-            elif data['selected'] and data['selected']['texto']:
-                data['selected']['texto'] = data['selected']['texto'][:len(data['selected']['texto'])//2]
+            elif data['related'] and any(data['related'].values()):
+                next(rows for rows in reversed(list(data['related'].values())) if rows).pop()
             else:
                 data['selected'] = None
                 break

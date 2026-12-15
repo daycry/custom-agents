@@ -63,8 +63,15 @@ def _load_shared(filename):
     return _load('panel_data_' + filename.replace('-', '_').replace('.py', ''), REPO / 'agent-kits/shared' / filename)
 
 
+_LEDGER_VIEW = None
+
+
 def _load_ledger_view():
-    return _load_shared('ledger-view.py')
+    """One load per process: re-executing the module on every `plan` cost ~0.1 s each (E3a, measured)."""
+    global _LEDGER_VIEW
+    if _LEDGER_VIEW is None:
+        _LEDGER_VIEW = _load_shared('ledger-view.py')
+    return _LEDGER_VIEW
 
 
 def _load_dashboard():

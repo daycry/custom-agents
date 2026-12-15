@@ -630,7 +630,14 @@ def task_transitions_state(project):
     io = _io()
     try:
         root = _root(project, io)
-        rows, _ = _task_events_read(root, io)
+        for attempt in range(4):  # a concurrent writer holds the file for a moment (~4 % of reads in E3a): wait briefly, then give up
+            try:
+                rows, _ = _task_events_read(root, io)
+                break
+            except _Failure as failure:
+                if 'state_busy' not in failure.args or attempt == 3:
+                    raise
+                time.sleep(0.05)
         plans = _task_plans_read(root, io)[0]
         return {'status': 'ok', 'transitions': _projection.recent_task_transitions(rows, now=time.time()), 'plans': plans}
     except (_Failure, OSError, ValueError, RecursionError):

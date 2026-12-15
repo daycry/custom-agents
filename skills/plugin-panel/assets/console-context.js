@@ -660,6 +660,7 @@ export function createContext(app){
   const value=await app.api(force===true?'catalog/refresh':'catalog')
   if(state.view!=='catalog')return
   if(value.status==='calculating'){loading($('catalog-content'),'Leyendo las capacidades del proyecto…');return}
+  if(value.status==='unavailable'&&value.freshness?.state==='refreshing'){catalogSignature='';catalogData=null;catalogUi=null;loading($('catalog-content'),'Volviendo a consultar el catálogo…');return}   // the forced recompute is running: show the wait, not the old failure
   catalogData=value
   const signature=JSON.stringify([value.status,value.agents,value.skills,value.commands,value.tools,value.hooks,value.extensions])
   if(signature!==catalogSignature){catalogSignature=signature;catalogUi=null;renderCatalog()}
