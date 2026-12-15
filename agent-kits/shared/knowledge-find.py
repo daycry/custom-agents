@@ -3,8 +3,7 @@
 knowledge-find.py — recuperación DETERMINISTA de la memoria técnica del proyecto (`docs/knowledge/`).
 
 Sustituye «lee el índice de 3.685 tokens y decide» por «pregunta y recibe» (iniciativa
-`memory-retrieval`, `analysis.md` §3 R1). Tres capas, al estilo de las tres herramientas MCP de
-`claude-mem` pero sin modelo, sin servicio y sin dependencias (solo stdlib):
+`memory-retrieval`, `analysis.md` §3 R1). La recuperación local tiene tres capas y solo requiere la biblioteca estándar de Python:
 
   1. consulta  → aciertos COMPACTOS, una línea por entrada (~25 tokens), ordenados por relevancia:
                  `ID · estado · área · titular · ruta`   (≤ LINEA_MAX = 120 caracteres, el ESTADO
