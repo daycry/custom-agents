@@ -1,6 +1,7 @@
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {expect,test} from '@playwright/test'
+import {openConsole as openFixture} from './fixtures/console-routes.mjs'
 
 const repo=process.env.QA_REPO_ROOT||fileURLToPath(new URL('../../../..',import.meta.url))
 const assets=join(repo,'skills/plugin-panel/assets')
@@ -64,4 +65,35 @@ test('E2E-09 · T-06 · Escape devuelve el foco tras un reintento fallido',async
  await page.keyboard.press('Escape')
  await expect(heading).toBeHidden()
  await expect(opener).toBeFocused()
+})
+
+const managed=(updated)=>['Portal','Facturas','Informes'].map((title,index)=>({id:'s'+(index+1),title,runtime:'codex',status:'idle',updated_at:updated,native_id:'n'+index}))
+const detailOf=session=>({...session,messages:[],events:[],pending:[],capabilities:{},can_resume:false,can_disconnect:false})
+
+async function openSessions(page,state){
+ await page.clock.install({time:new Date('2026-12-11T12:53:00Z')})
+ const responses={sessions:()=>({sessions:managed(state.updated)}),'native-sessions':{status:'ok',complete:true,sessions:[],providers:[]}}
+ for(const id of ['s1','s2','s3'])responses['sessions/'+id]=()=>detailOf(managed(state.updated).find(session=>session.id===id))
+ await openFixture(page,{view:'sessions',responses})
+ await expect(page.locator('#session-list').getByRole('button',{name:/^Portal/})).toBeVisible()
+}
+
+test('E2E-09 · T-20 · la elegida lleva aria-current y cada nombre incluye título, entorno, estado y antigüedad',async ({page})=>{
+ await openSessions(page,{updated:'2026-12-11T12:50:00Z'})
+ const rows=page.locator('#session-list button.session-row')
+ await expect(rows.first()).toHaveAttribute('aria-current','true')
+ await expect(rows.nth(1)).not.toHaveAttribute('aria-current','true')
+ await expect(rows.nth(1)).toHaveAccessibleName(/^Facturas · Codex · Disponible · hace /)
+})
+
+test('E2E-09 · T-20 · un sondeo que renueva la lista deja el foco en la tercera conversación sin desplazar la página',async ({page})=>{
+ const state={updated:'2026-12-11T12:50:00Z'}
+ await openSessions(page,state)
+ const third=page.locator('#session-row-s3')
+ await third.focus()
+ const before=await page.evaluate(()=>window.scrollY)
+ state.updated='2026-12-11T12:52:00Z'
+ await page.clock.runFor(2500)
+ await expect(third).toBeFocused()
+ expect(await page.evaluate(()=>window.scrollY)).toBe(before)
 })

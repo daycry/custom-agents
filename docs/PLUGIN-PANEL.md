@@ -759,3 +759,5 @@ inspeccionado y relaciona guías con roles. No suma esas filas a las tarjetas ni
 afirma que las guías se hayan aplicado. Un registro ausente/inválido deja el
 catálogo utilizable y muestra el límite. `/work-context` consulta ese registro
 por rol/fase/stack/área desde el paquete de la tarea.
+
+Guía de uso de la consola, por sección y con glosario: [guía de la consola](guides/console.md).

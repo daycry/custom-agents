@@ -308,3 +308,5 @@ flowchart TD
 La guía de [memoria](memory.md) explica la recuperación de Graphify y de
 los servicios externos. La [referencia de consola](../../skills/plugin-panel/references/control-center.md)
 incluye el registro JSON, arranque directo, presupuestos y límites de protocolos.
+
+La [guía de la consola](console.md) explica, sección por sección, qué responde cada vista, dónde mirar primero y de dónde vienen los datos, con un glosario.

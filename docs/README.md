@@ -131,7 +131,7 @@ Así se separan los roles: **`/pm-cycle`** decide *qué* y *cuánto cuesta* (una
 | **relationship-planning** | Revisión de red y preparación de contactos; propuestas y acciones diferenciadas. | A demanda; cada rol conserva sus permisos |
 | **competitive-analysis** | Alcance, perfiles y mapas competitivos con fuentes y criterios explícitos. | A demanda; cada rol conserva sus permisos |
 | **research-first** | Compara soluciones existentes antes de integraciones o nuevas herramientas; fuentes originales y límites explícitos. | analyst, architect |
-| **plugin-panel** | Consola local común con espacios por proyecto, chat y decisiones nativas, cartera/kanban, notas versionadas y actividad con fuente. Conserva el inventario estático y distingue declaración, conexión y ejecución. | `/plugin-catalog` |
+| **plugin-panel** | [Guía de uso de la consola](guides/console.md). Consola local común con espacios por proyecto, chat y decisiones nativas, cartera/kanban, notas versionadas y actividad con fuente. Conserva el inventario estático y distingue declaración, conexión y ejecución. | `/plugin-catalog` |
 | **stack-practices** | Guías por versión para CodeIgniter 4, Laravel, Symfony, Next.js, React, Python, .NET/C#, C y Go; estado, persistencia, concurrencia y pruebas. | architect, planner, implementer, reviewer, qa |
 | **backend-practices** | APIs, autorización por recurso, errores, idempotencia y migraciones compatibles; referencias de pipelines LLM de aplicación y de recolectores HTML/RSS/JSON. | analyst, architect, planner, implementer, reviewer, qa |
 | **frontend-quality** | Teclado, foco, formularios, estados remotos y rendimiento medido. | architect, planner, implementer, reviewer, qa |

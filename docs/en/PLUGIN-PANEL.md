@@ -754,3 +754,5 @@ Diagnostics provides severity filtering, search, fragments and keyboard focus.
 Inventory filters remain independent. A successful check never upgrades hook
 `load_status` or `execution_status`. Regenerate the panel to update it; the
 exported panel is not a live service.
+
+Section-by-section console usage guide with a glossary: [console guide](guides/console.md).
