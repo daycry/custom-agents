@@ -3895,6 +3895,27 @@ def test_guardar_pendiente_no_da_por_guardado_un_pendiente_invalido_con_el_mismo
     assert cm._guardar_pendiente(str(proj), env) is None                     # directorio
 
 
+def test_pending_directory_permission_error_does_not_hide_other_io_failures(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path, con_git=False)
+    nombre, env = _envelope_pendiente(proj, monkeypatch, "permisos")
+    path = proj / ".claude" / nombre
+    cm = journal._capture_mod
+    original = cm.os.open
+
+    def denied(filename, *args, **kwargs):
+        if os.fspath(filename) == str(path):
+            raise PermissionError("exclusive create denied")
+        return original(filename, *args, **kwargs)
+
+    monkeypatch.setattr(cm.os, "open", denied)
+    with pytest.raises(PermissionError):
+        cm._guardar_pendiente(str(proj), env)
+    path.unlink()
+    path.mkdir()
+    assert cm._guardar_pendiente(str(proj), env) is None
+    assert path.is_dir()
+
+
 def test_si_el_envelope_ya_esta_publicado_el_pendiente_se_borra_sin_aviso(tmp_path, monkeypatch):
     proj, _ = proyecto(tmp_path, con_git=False)
     nombre, env = _envelope_pendiente(proj, monkeypatch, "publicada")

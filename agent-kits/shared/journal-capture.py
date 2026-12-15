@@ -14,6 +14,7 @@ import json
 import ntpath
 import os
 import re
+import stat
 import sys
 
 # Console streams and native payloads use UTF-8 on every platform (GOT-005).
@@ -366,6 +367,13 @@ def _guardar_pendiente(root, envelope):
     except FileExistsError:
         previo = pendiente_propio(path, envelope["event_id"])
         return path if previo is not None and previo.get("session_id") == envelope["session_id"] else None
+    except PermissionError:
+        # Windows reports an existing directory as access denied on exclusive create.
+        # Check the entry itself and preserve unrelated permission errors.
+        with contextlib.suppress(OSError):
+            if stat.S_ISDIR(os.lstat(path).st_mode):
+                return None
+        raise
     try:
         view = memoryview(raw)
         while view:

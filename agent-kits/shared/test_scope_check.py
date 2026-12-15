@@ -56,7 +56,8 @@ def git(cwd, *args):
 def touch(root, rel, content="x"):
     p = os.path.join(root, rel)
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    open(p, "w").write(content)
+    with open(p, "w", encoding="utf-8") as handle:
+        handle.write(content)
 
 
 def repo(tmp, main="main", feature=True):

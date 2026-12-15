@@ -36,7 +36,7 @@ def load_kairos():
 def test_carga_el_contrato_completo_por_tipo():
     adapter, error = load_kairos()
     assert adapter is not None, error
-    assert Path(adapter.__file__).resolve() == BACKENDS / "kairos.py"
+    assert Path(adapter.__file__).resolve() == (BACKENDS / "kairos.py").resolve()
     assert all(callable(getattr(adapter, name, None)) for name in CONTRACT_FUNCTIONS)
 
 
