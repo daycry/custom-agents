@@ -3172,10 +3172,10 @@ def _repositorio_externo(rel, project_dir):
         proyecto = os.path.normcase(os.path.realpath(project_dir))
     except (OSError, ValueError):
         return None
-    if real.replace("\\", "/").startswith("//"):
-        return _NO_CLASIFICABLE   # unidad de red mapeada: su rama no se puede consultar sin red
     if real == proyecto or real.startswith(proyecto.rstrip(os.sep) + os.sep):
-        return None
+        return None   # dentro del proyecto, aunque el proyecto viva en una ruta de red: decide su rama
+    if real.replace("\\", "/").startswith("//"):
+        return _NO_CLASIFICABLE   # fuera del proyecto y en red (o unidad de red mapeada): su rama no se consulta
     d = os.path.dirname(real)
     while True:
         if os.path.exists(os.path.join(d, ".git")):
