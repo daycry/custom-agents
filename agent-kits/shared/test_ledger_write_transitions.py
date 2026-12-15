@@ -1356,3 +1356,27 @@ def test_verdict_sin_lentes_la_regla_tiene_una_sola_fuente():
     line = next(text for text in flow.splitlines() if "`ledger-write.py record`" in text)
     assert "`adversarial-review` §6" in line and "`review_record_missing`" not in line
     assert "cierre vigente" in line
+
+
+@pytest.mark.parametrize("stage,exit_code,reads", [
+    ("initial", 0, 3), ("persistent", 3, 2), ("locked", 3, 2), ("pinned", 3, 1),
+])
+def test_writer_retries_only_initial_unpinned_conflict(ledger, monkeypatch, stage, exit_code, reads):
+    module = load_script(KIT / "ledger-write.py")
+    read = module.IO.read
+    calls = []
+
+    def competing_read(path, *args, **kwargs):
+        if path == ledger:
+            calls.append(path)
+            if stage == "persistent" or len(calls) == (2 if stage == "locked" else 1):
+                raise module.WriteError("conflict", 3)
+        return read(path, *args, **kwargs)
+
+    monkeypatch.setattr(module.IO, "read", competing_read)
+    args = ["state", str(ledger), "--task", "T-01", "--state", "en-progreso"]
+    if stage == "pinned":
+        args += ["--expected-sha256", module.digest(ledger.read_bytes())]
+    assert module.main(args) == exit_code
+    assert len(calls) == reads
+    assert source(ledger).count("- **Estado**: en-progreso") == int(exit_code == 0)
