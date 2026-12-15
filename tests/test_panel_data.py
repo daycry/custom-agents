@@ -374,3 +374,41 @@ def test_un_type_sin_adaptador_del_plugin_lo_dice(tmp_path, monkeypatch):
     assert filas['memoria-a']['situacion'] == 'configurado' and filas['memoria-a']['sin_adaptador'] is False
     assert filas['memoria-b']['situacion'] == 'configurado' and filas['memoria-b']['sin_adaptador'] is True
     assert filas['memoria-c']['situacion'] == 'deshabilitado' and filas['memoria-c']['sin_adaptador'] is False
+
+def test_cartera_reuses_helpers_but_rereads_each_project(tmp_path, monkeypatch):
+    data = _cargar()
+    first, second = tmp_path / 'first', tmp_path / 'second'
+    def write(root, state):
+        folder = root / 'docs/roadmap/2026-01-02-example'
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / 'tasks.md').write_text(
+            f'# Example\n\n## Fase 1\n\n### T-01: Example\n\n- **Estado**: {state}\n', encoding='utf-8')
+    write(first, 'en-progreso')
+    write(second, 'completado')
+    calls = []
+    loader = data._load
+    def counted(name, path):
+        calls.append(name)
+        return loader(name, path)
+    monkeypatch.setattr(data, '_load', counted)
+    def done(root):
+        return data.cartera(root)['totales']['tareas']['completadas']
+    assert done(first) == 0
+    assert done(second) == 1
+    write(first, 'completado')
+    assert done(first) == 1
+    assert len(calls) == len(set(calls)) == 4
+
+
+def test_cartera_retries_failed_helper_import(tmp_path, monkeypatch):
+    data = _cargar()
+    real = data._load_dashboard
+    attempts = []
+    def flaky():
+        attempts.append(True)
+        if len(attempts) == 1:
+            raise ImportError
+        return real()
+    monkeypatch.setattr(data, '_load_dashboard', flaky)
+    assert data.cartera(tmp_path)['status'] == 'unavailable'
+    assert data.cartera(tmp_path)['status'] == 'not_found'

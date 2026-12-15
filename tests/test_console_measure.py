@@ -467,3 +467,36 @@ def test_el_informe_declara_un_arbol_limpio_y_lo_deja_sin_declarar_si_git_falla(
     outcome["fails"] = True
     assert run(runs=1) == 0
     assert read_report(capsys).get("arbol_con_cambios", "missing") is None
+
+def test_home_period_includes_request_time_and_never_catches_up_in_bursts():
+    from types import SimpleNamespace
+    spec = importlib.util.spec_from_file_location('cadence_measure', SCRIPT)
+    measure = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(measure)
+    for duration, expected in ((0.75, 2), (2.5, 4), (4.5, 6)):
+        clock = Clock()
+        starts = []
+
+        def get(route):
+            if route == 'plans':
+                starts.append(clock())
+                clock.now += duration
+            return len(starts), 100, clock()
+
+        client = SimpleNamespace(clock=clock, sleep=clock.sleep, get=get, warm=lambda *_: None,
+                                 fixture=SimpleNamespace(change=lambda *_: None, visible=lambda view, n: n == 2))
+        measure.Measurement.sample(client, 'inicio')
+        assert starts[:2] == [0, expected]
+
+
+def test_home_comparison_preserves_polling_and_isolates_the_portfolio_ttl(bench, capsys):
+    run, _, _, _ = bench
+    assert run('--compare-home', runs=2) == 0
+    report = read_report(capsys)
+    warm = report['vistas']['inicio']
+    fresh = report['vistas']['inicio_sin_cache']
+    assert warm['p95_ms'] >= 2000
+    assert fresh['p95_ms'] < warm['p95_ms']
+    assert fresh['intervalos_por_ruta_s'] == warm['intervalos_por_ruta_s']
+    assert fresh['peticiones_por_minuto'] == warm['peticiones_por_minuto'] == 60
+    assert report['vistas']['memoria']['con_cache']['mediana_ms'] >= 8000

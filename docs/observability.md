@@ -457,7 +457,7 @@ La consola sondea cada 2 s con la pestaña visible. `console_measure.py` mide, p
 | p95 del retraso cambio→pantalla > 5 s, sin contar lo que explica una caché | Inicio 8,9 s (caché de cartera de 5 s más sondeo de 2 s) y Memoria 12,3 s (caché de 10 s). Con la caché de Memoria apagada, 2,2 s | No: lo explican las cachés |
 | Más de 60 peticiones/min por pestaña en reposo | Inicio 120; Actividad 60; las demás 30 | **Sí, en Inicio** |
 
-La tabla conserva la línea base anterior a P-01. En el [estudio de Inicio](roadmap/2026-12-09-memoria-visible/testing/p01.md) del 15 de diciembre se eliminó la segunda lectura al arrancar. La cartera se consulta cada 2 s, las sesiones cada 4 s y los dos inventarios cada 8 s. Son 60 peticiones por minuto en promedio nominal. La última serie de Windows dio 3,71 s de mediana y 5,14 s de p95 total en seis muestras. El medidor publica `intervalos_por_ruta_s` y pondera los bytes según cada frecuencia. La actualización manual consulta las cuatro fuentes.
+La tabla conserva la línea base anterior a P-01. En el [estudio de Inicio](roadmap/2026-12-09-memoria-visible/testing/p01.md) del 15 de diciembre se eliminó la segunda lectura al arrancar. La cartera se consulta cada 2 s, las sesiones cada 4 s y los dos inventarios cada 8 s. Son 60 peticiones por minuto en promedio nominal. Inicio mide el ciclo desde el inicio de la petición y omite los turnos perdidos si la respuesta tarda más de dos segundos. Antes de este ajuste, la serie de Windows dio 3,71 s de mediana y 5,14 s de p95 total en seis muestras. El medidor publica `intervalos_por_ruta_s` y pondera los bytes según cada frecuencia. La actualización manual consulta las cuatro fuentes.
 
 ## Dónde mirar cada cosa (chuleta)
 

@@ -151,3 +151,25 @@ test('P-01 · Inicio limita el sondeo sin duplicar la carga inicial',async ({pag
  await page.getByRole('button',{name:'Actualizar vista'}).click()
  await expect.poll(()=>calls().length).toBe(16)
 })
+
+test('P-01 · una respuesta de 750 ms no retrasa la siguiente lectura de cartera',async ({page})=>{
+ let release,reads=0
+ const hold=new Promise(resolve=>{release=resolve})
+ await page.clock.install({time:new Date('2026-12-11T12:53:00Z')})
+ await page.clock.pauseAt(new Date('2026-12-11T12:54:00Z'))
+ await openFixture(page,{view:'overview',responses:{plans:async ()=>{
+  if(++reads===2)await hold
+  return {status:'ok',complete:true,iniciativas:[],totales:{tareas:{total:reads,completadas:0}}}
+ }}})
+ const pending=page.locator('#view-overview .metric-card').filter({hasText:'Tareas pendientes'}).locator('.metric-value')
+ await expect(pending).toHaveText('1')
+ await page.clock.runFor(2000)
+ await expect.poll(()=>reads).toBe(2)
+ await page.clock.runFor(750)
+ release()
+ await expect(pending).toHaveText('2')
+ await page.clock.runFor(1249)
+ expect(reads).toBe(2)
+ await page.clock.runFor(1)
+ await expect(pending).toHaveText('3')
+})

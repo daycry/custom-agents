@@ -19,13 +19,13 @@ export const baseResponses=()=>({
 /** `responses` maps `/api/workspaces` or a scope under `/api/workspaces/fixture/` to JSON, or to `{status,json}` through `statuses`. */
 export async function openConsole(page,{view='overview',responses={},statuses={},seen=[]}={}){
  const table={...baseResponses(),...responses}
- await page.context().route('**/*',route=>{
+ await page.context().route('**/*',async route=>{
   const url=new URL(route.request().url())
   if(url.origin!==origin)return route.abort()
   seen.push(route.request().method()+' '+url.pathname)
   const scope=url.pathname==='/api/workspaces'?url.pathname:url.pathname.match(/^\/api\/workspaces\/fixture\/(.+)$/)?.[1]
   if(scope&&Object.hasOwn(table,scope)){
-   const body=typeof table[scope]==='function'?table[scope]():table[scope]
+   const body=typeof table[scope]==='function'?await table[scope]():table[scope]
    return route.fulfill({status:statuses[scope]??200,json:body})
   }
   if(url.pathname==='/')return route.fulfill({path:join(assets,'control-center.html')})

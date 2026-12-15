@@ -13,6 +13,7 @@ sale SIN anonimizar de `cartera`/`plan`/`tarea`/`memoria`: lo sanea `_scrubbed` 
 final de este módulo) en el servidor, el exportador y la consola, con el mismo saneador que el resto de APIs.
 """
 import datetime
+from functools import lru_cache
 import hashlib
 import importlib.util
 import ipaddress
@@ -317,13 +318,17 @@ def cartera_firma(project):
         return object()
 
 
+@lru_cache(maxsize=1)
+def _portfolio_helpers(shared_loader, dashboard_loader):
+    """Reuse the bundled modules while their loaders are unchanged, never project data."""
+    return (shared_loader('local-read.py'), shared_loader('progress-report.py'),
+            shared_loader('ledger-lint.py'), dashboard_loader())
+
+
 def cartera(project):
     """Cartera del roadmap de `project`: una fila por iniciativa y los totales de Inicio. Solo lectura."""
     try:
-        reader = _load_shared('local-read.py')
-        progress = _load_shared('progress-report.py')
-        lint = _load_shared('ledger-lint.py')
-        dashboard = _load_dashboard()
+        reader, progress, lint, dashboard = _portfolio_helpers(_load_shared, _load_dashboard)
     except Exception:  # noqa: BLE001 - un ayudante ausente o roto no revela su ruta ni su error
         return _vacia('unavailable', 'reader_unavailable')
     resultado = _vacia('ok')

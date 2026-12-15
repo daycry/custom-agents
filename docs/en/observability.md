@@ -456,7 +456,7 @@ The console polls every 2 s while its tab is visible. `console_measure.py` measu
 | p95 change→screen delay > 5 s, not counting what a cache explains | Inicio 8.9 s (5 s portfolio cache plus the 2 s poll) and Memoria 12.3 s (10 s cache). With Memoria's cache off, 2.2 s | No: caches explain it |
 | More than 60 requests/min per idle tab | Inicio 120; Actividad 60; the others 30 | **Yes, for Inicio** |
 
-The table preserves the pre-P-01 baseline. The [Home study](../roadmap/2026-12-09-memoria-visible/testing/p01.md) on 15 December removed the duplicate startup batch. Plans refresh every 2 s, sessions every 4 s and both inventories every 8 s. This averages 60 automatic requests per minute at nominal rates. The last six Windows samples had a median of 3.71 s and an overall p95 of 5.14 s. The benchmark reports `intervalos_por_ruta_s` and weights bytes by each route's frequency. Manual refresh reads all four sources.
+The table preserves the pre-P-01 baseline. The [Home study](../roadmap/2026-12-09-memoria-visible/testing/p01.md) on 15 December removed the duplicate startup batch. Plans refresh every 2 s, sessions every 4 s and both inventories every 8 s. This averages 60 automatic requests per minute at nominal rates. Home counts request time towards its polling period and skips missed polls when a response takes longer than two seconds. Before this change, the six Windows samples had a median of 3.71 s and an overall p95 of 5.14 s. The benchmark reports `intervalos_por_ruta_s` and weights bytes by each route's frequency. Manual refresh reads all four sources.
 
 ## Where to look for what (cheat sheet)
 

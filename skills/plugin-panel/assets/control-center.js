@@ -356,12 +356,17 @@ async function boot(){
  }catch(error){gate();$('auth-message').textContent=app.explain(error)}
  finally{state.booting=false}
 }
+const pollMs=2000
 async function poll(){
+ let delay=pollMs
  if(state.ready&&!document.hidden&&!refreshing&&!document.querySelector('dialog[open]')){
+  const home=state.view==='overview',started=performance.now(),navigation=state.navigation
   refreshing=true;try{await refresh(true)}finally{refreshing=false}
+  // Count response time towards the Home period. Never replay missed ticks.
+  if(home&&state.navigation===navigation)delay=Math.ceil(pollMs-(performance.now()-started)%pollMs)
  }
- setTimeout(poll,2000)
+ setTimeout(poll,delay)
 }
 await boot()
-setTimeout(poll,2000)
+setTimeout(poll,pollMs)
 

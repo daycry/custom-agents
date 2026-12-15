@@ -130,3 +130,46 @@ def test_auxiliary_text_is_at_least_11px(rules):
                     undersized.append(f'{selectors}: {size[1]}px')
     assert not (missing := AUXILIARY_SELECTORS - covered), f'Missing size declarations: {sorted(missing)}'
     assert not undersized, '\n'.join(undersized)
+
+
+@pytest.mark.parametrize('theme', ('dark', 'light'))
+def test_component_contrast_in_each_theme(rules, theme):
+    """Cover inherited text on interactive surfaces and explicit component colors."""
+    palette = theme_palette(rules, theme)
+    failures = []
+
+    def check(label, fg, bg):
+        dark, light = sorted(map(luminance, (fg, bg)))
+        ratio = (light + 0.05) / (dark + 0.05)
+        if ratio < 4.5:
+            failures.append(f'{label} {fg}/{bg} {ratio:.3f}')
+
+    for fg, bg in product(('--text', '--muted', '--subtle', '--accent', '--teal', '--amber', '--danger'),
+                          ('--bg', '--surface', '--raised', '--sidebar', '--hover', '--accent-soft')):
+        check(f'{fg} on {bg}', palette[fg], palette[bg])
+
+    def colors(selector):
+        result = {}
+        for selectors, body in rules:
+            if selector in (s.strip() for s in selectors.split(',')):
+                for key, value in re.findall(r'(?:^|;)\s*(color|background)\s*:\s*([^;]+)', body):
+                    result[key] = palette[value[4:-1]] if value.startswith('var(') else value
+        return result
+
+    for selector in ('.skip-link', '.send-button', '.markdown code', '.timeline-mark', '.provider-mark',
+                     '.provider-mark.codex', '.provider-mark.claude-code', '.provider-mark.opencode',
+                     '.badge.neutral', '.badge.active', '.badge.success', '.badge.warning', '.badge.error'):
+        pair = colors(selector)
+        pair.update(colors(f':root[data-theme={theme}] {selector}'))
+        check(selector, pair['color'], pair['background'])
+
+    for selector in ('.button.primary', '.button.primary:hover', '.brand-symbol'):
+        base = colors(selector.split(':')[0])
+        stops = re.findall(r'#[0-9a-f]{6}', colors(selector)['background'])
+        assert len(stops) == 2, selector
+        for stop in stops:
+            check(selector, base['color'], stop)
+            if selector == '.brand-symbol':
+                check(selector + ' span', colors(selector + ' span')['color'], stop)
+
+    assert not failures, '\n'.join(failures)

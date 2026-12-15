@@ -29,7 +29,7 @@ HOME_INTERVALS = {"plans": 2, "sessions": 4, "runtimes": 8, "native-sessions/cac
 
 
 def intervals(view):
-    return HOME_INTERVALS if view == "inicio" else dict.fromkeys(ROUTES[view], POLL_SECONDS)
+    return HOME_INTERVALS if view in ("inicio", "inicio_sin_cache") else dict.fromkeys(ROUTES[view], POLL_SECONDS)
 
 
 MAX_RESPONSE_BYTES = 256 * 1024
@@ -133,16 +133,16 @@ class Measurement:
             "Authorization": "Bearer " + server.token,
             "Cookie": f"{server.cookie_name}={server.cookie_nonce}",
         }
-        self.uncached = False
+        self.uncached = None
         # Keep the real snapshot reader and asynchronous refresh in both modes.
-        # Only the TTL argument differs, for this fixture server's Memory view.
+        # Override the TTL of one fixture route only. Keep the production service intact.
         snapshot = server.service.snapshot
 
-        def snapshot_with_memory_mode(workspace, kind, compute, pending, max_age):
-            age = 0 if self.uncached and kind == "memory" else max_age
+        def snapshot_with_mode(workspace, kind, compute, pending, max_age):
+            age = 0 if kind == self.uncached else max_age
             return snapshot(workspace, kind, compute, pending, age)
 
-        server.service.snapshot = snapshot_with_memory_mode
+        server.service.snapshot = snapshot_with_mode
 
     def get(self, route):
         connection = HTTPConnection(HOST, self.server.server_port, timeout=5)
@@ -165,7 +165,7 @@ class Measurement:
             connection.close()
 
     def warm(self, view, route):
-        self.uncached = False
+        self.uncached = None
         # Warm the pre-change value to start each trial at the same TTL phase.
         reads = self.server.service.reads
         with reads.lock:
@@ -180,26 +180,33 @@ class Measurement:
             self.sleep(0.05)
 
     def sample(self, view):
+        compare = view == 'inicio_sin_cache'
+        if compare:
+            view = 'inicio'
         routes = ROUTES[view]
         primary = routes[0]
         if primary in ("plans", "memory"):
             self.warm(view, primary)
-        self.uncached = view == "sin_cache"
+        self.uncached = "plans" if compare else "memory" if view == "sin_cache" else None
         self.fixture.change(view)
         changed = self.clock()
         cadence = intervals(view)
-        for tick in range(MAX_POLLS):
+        next_read = {}
+        for _ in range(MAX_POLLS):
+            started = self.clock()
             value, _, received = self.get(primary)
             for route in routes[1:]:
-                if tick * POLL_SECONDS % cadence[route] == 0:
+                if started >= next_read.get(route, started):
                     self.get(route)
+                    next_read[route] = started + cadence[route]
             if self.fixture.visible(view, value):
                 latency = (received - changed) * 1000
                 self.sleep(POLL_SECONDS)
                 # Take one idle size per route, weighted by its steady-state rate.
                 idle_bytes = sum(self.get(route)[1] * 60 / cadence[route] for route in routes)
                 return latency, idle_bytes
-            self.sleep(POLL_SECONDS)
+            elapsed = self.clock() - started
+            self.sleep(POLL_SECONDS - elapsed % POLL_SECONDS if view == "inicio" else POLL_SECONDS)
         raise IncompletePass(f"{view} did not show the fixture change after {MAX_POLLS} polls")
 
 
@@ -216,13 +223,15 @@ def metrics(samples, cadence):
     }
 
 
-def measure(server, fixture, runs, clock, sleep):
+def measure(server, fixture, runs, clock, sleep, *, compare_home=False):
     client = Measurement(server, fixture, clock, sleep)
-    samples = {view: [] for view in ROUTES}
-    medians = {view: [] for view in ROUTES}
+    home = ("inicio", "inicio_sin_cache") if compare_home else ("inicio",)
+    views = (*home, "plan", "actividad", *MEMORY_MODES)
+    samples = {view: [] for view in views}
+    medians = {view: [] for view in views}
     for run in range(runs):
         memory = MEMORY_MODES if run % 2 == 0 else MEMORY_MODES[::-1]
-        order = ("inicio", "plan", "actividad", *memory)
+        order = (*(home if run % 2 == 0 else home[::-1]), "plan", "actividad", *memory)
         current = {view: [] for view in order}
         for _ in range(SAMPLES_PER_PASS):
             for view in order:
@@ -241,7 +250,8 @@ def measure(server, fixture, runs, clock, sleep):
         "muestras_por_pasada": SAMPLES_PER_PASS,
         "intervalo_sondeo_s": POLL_SECONDS,
         "vistas": results,
-        "intercalado": "Cada ronda recorre Inicio, Plan, Actividad y ambos modos de Memoria. "
+        "intercalado": ("Se alterna también el orden de Inicio con y sin TTL de cartera. " if compare_home else "")
+                       + "Cada ronda recorre Inicio, Plan, Actividad y ambos modos de Memoria. "
                       "El orden de Memoria se invierte entre pasadas consecutivas.",
         "dispersion": {
             "metodo": "M\u00e1ximo menos m\u00ednimo de las medianas de cada pasada, por vista o modo.",
@@ -339,6 +349,8 @@ def main(argv=None, *, clock=None, sleep=None):
     parser.add_argument("--runs", type=int, default=3, help="interleaved passes across views and Memory modes")
     parser.add_argument("--port", type=int, default=0, help="loopback port (0 selects a free port)")
     parser.add_argument("--workspace", type=Path, help="existing temporary directory to hold a fresh fixture")
+    parser.add_argument("--compare-home", action="store_true",
+                        help="also measure Home with the portfolio TTL set to zero on the fixture server")
     parser.add_argument("--json", action="store_true", help="print a JSON report")
     args = parser.parse_args(argv)
     if args.runs < 1:
@@ -362,7 +374,8 @@ def main(argv=None, *, clock=None, sleep=None):
                 with serving(server):
                     try:
                         fixture = Fixture(root, console.C.bundled("agent-activity-store.py"), sleep)
-                        report = measure(server, fixture, args.runs, clock or time.monotonic, sleep)
+                        report = measure(server, fixture, args.runs, clock or time.monotonic, sleep,
+                                         compare_home=args.compare_home)
                     except (OSError, ValueError):
                         raise IncompletePass("could not prepare or update the fixture") from None
     except (OSError, ValueError):
