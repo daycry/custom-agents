@@ -125,3 +125,20 @@ Lentes: A con hallazgos · B sin hallazgos · C con hallazgos · D no aplica. Re
 Selección (`review-lens-select`, `f3738d9..ad4b383`): C marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 2 Important, 1 Minor. Por tarea: T-01 con hallazgos.
 <!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 4: T-01 - ciclo 2: la lista blanca cierra la clase de alias; 1 Important de un proyecto en ruta de red — ciclo 2, abierto con OK del usuario: «Ciclo nuevo: lista blanca» (T-01)
+
+**Veredicto del plugin**: gaps (T-01)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01"],"hallazgos":[{"correccion":"fix: decidir dentro del proyecto antes de rechazar la UNC","estado":"pendiente","evidencia":"agent-kits/shared/guardrail-check.py:3175-3178,3215 (sonda scratchpad grw/rev4 W1 y W2)","gap":"con el proyecto en una ruta de red (wsl.localhost, recurso compartido) toda escritura del implementer se deniega, tambien las relativas con el proyecto en rama: la comprobacion de UNC va antes de la de dentro del proyecto; regresion frente a master","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R4:T-01","intento":4,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"guardia de seguridad del implementer (ADR-023)"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"420dbbe..0a936c9"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | con el proyecto en una ruta de red (wsl.localhost, recurso compartido) toda escritura del implementer se deniega, tambien las relativas con el proyecto en rama: la comprobacion de UNC va antes de la de dentro del proyecto; regresion frente a master (B) | T-01 | pendiente: fix: decidir dentro del proyecto antes de rechazar la UNC | agent-kits/shared/guardrail-check.py:3175-3178,3215 (sonda scratchpad grw/rev4 W1 y W2) |
+
+Selección (`review-lens-select`, `420dbbe..0a936c9`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 0 Minor. Por tarea: T-01 con hallazgos.
+<!-- fin del registro de revisión -->
