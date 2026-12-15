@@ -165,14 +165,14 @@ def test_un_git_roto_fuera_del_proyecto_decide_con_la_rama_del_proyecto(tmp_path
     assert _decide(_write(str(roto / "a.py")), proyecto), "rama ilegible: no puede abrir la escritura"
 
 
+@pytest.mark.skipif(os.name != "nt", reason="la UNC solo existe en Windows; en POSIX `//` es una ruta absoluta")
 def test_una_ruta_unc_no_se_recorre_en_busca_de_repositorio(monkeypatch, tmp_path):
     proyecto = _repo(str(tmp_path / "proyecto"), "feature/y")
     def prohibido(*_a, **_k):
         raise AssertionError("una ruta UNC no debe tocar el sistema de ficheros remoto")
     monkeypatch.setattr(gc.os.path, "exists", prohibido)
     monkeypatch.setattr(gc.os.path, "realpath", prohibido)
-    esperado = gc._NO_CLASIFICABLE if os.name == "nt" else None
-    assert gc._repositorio_externo("//nohost-xyz/share/dir/a.py", proyecto) is esperado
+    assert gc._repositorio_externo("//nohost-xyz/share/dir/a.py", proyecto) is gc._NO_CLASIFICABLE
 
 
 @pytest.mark.skipif(os.name != "nt", reason="prefijos de dispositivo y recursos administrativos de Windows")
