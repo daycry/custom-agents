@@ -83,3 +83,21 @@ test-plan: n/a (sin UI)   # hook PreToolUse con tests unitarios y de CLI
 Selección (`review-lens-select`, `master..f4dd592`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 4 Important, 2 Minor. Por tarea: T-01 con hallazgos.
 <!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-01 - fix1 cierra los 6 hallazgos del intento 1; 2 Important nuevos (prefijo de dispositivo antes de realpath y alcance del indice) al fix2 (T-01)
+
+**Veredicto del plugin**: gaps (T-01)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01"],"hallazgos":[{"correccion":"fix2: quitar el prefijo de dispositivo y traducir los recursos administrativos locales a su unidad antes de clasificar; solo una UNC de red real no se recorre","estado":"pendiente","evidencia":"agent-kits/shared/guardrail-check.py:3133-3134 (sonda scratchpad grw/rev2/probe.py)","gap":"regresion del fix1: la salida temprana de las rutas que empiezan por dos barras va antes de realpath, asi que un prefijo de ruta larga o de dispositivo hacia un repositorio ajeno en main no se recorre y decide la rama del proyecto (CWE-41)","grado":"Important","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix2: declararlo en Archivos","estado":"pendiente","evidencia":"docs/roadmap/2026-12-14-guardrail-rama-del-worktree/tasks.md Archivos de T-01","gap":"scope-check sale 1: docs/roadmap/README.md, la fila del indice que anadio roadmap-sync, no esta en Archivos","grado":"Important","id":"H2","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R2:T-01","intento":2,"lentes":{"A":"hallazgos","B":"sin-hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"guardia de seguridad del implementer (ADR-023)"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento por ruta; la lente B midio realpath"},"rango":"b15e34e..2984a22"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | regresion del fix1: la salida temprana de las rutas que empiezan por dos barras va antes de realpath, asi que un prefijo de ruta larga o de dispositivo hacia un repositorio ajeno en main no se recorre y decide la rama del proyecto (CWE-41) (C) | T-01 | pendiente: fix2: quitar el prefijo de dispositivo y traducir los recursos administrativos locales a su unidad antes de clasificar; solo una UNC de red real no se recorre | agent-kits/shared/guardrail-check.py:3133-3134 (sonda scratchpad grw/rev2/probe.py) |
+| 2 | Important | scope-check sale 1: docs/roadmap/README.md, la fila del indice que anadio roadmap-sync, no esta en Archivos (A) | T-01 | pendiente: fix2: declararlo en Archivos | docs/roadmap/2026-12-14-guardrail-rama-del-worktree/tasks.md Archivos de T-01 |
+
+Selección (`review-lens-select`, `b15e34e..2984a22`): C marcada · D no marcada.
+Lentes: A con hallazgos · B sin hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 2 Important, 0 Minor. Por tarea: T-01 con hallazgos.
+<!-- fin del registro de revisión -->
