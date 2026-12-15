@@ -109,3 +109,65 @@ def test_la_guardia_nativa_consulta_la_rama_de_cada_repositorio_por_separado(rep
     resultado = _native().evaluate(solo_worktree, "codex", repos["principal_master"], roles=_ROLES,
                                    cfg={"alcance": True, "git": True, "ramaPrincipal": True})
     assert resultado["decision"] != "deny", resultado
+
+
+def _enlace_a(destino, enlace):
+    """Junction en Windows (no exige privilegios) o symlink en POSIX; None si el sistema no deja crearlo."""
+    try:
+        if os.name == "nt":
+            r = subprocess.run(["cmd", "/c", "mklink", "/J", enlace, destino], capture_output=True)
+            return enlace if r.returncode == 0 and os.path.isdir(enlace) else None
+        os.symlink(destino, enlace, target_is_directory=True)
+        return enlace
+    except OSError:
+        return None
+
+
+def _git_anidado_en_rama(proyecto, tmp_path):
+    """`sub/` dentro del proyecto con un `.git` (fichero `gitdir:`) que apunta a un repositorio en rama de trabajo."""
+    otro = _repo(str(tmp_path / "otro"), "feature/z")
+    sub = os.path.join(proyecto, "sub")
+    os.makedirs(sub)
+    with open(os.path.join(sub, ".git"), "w", encoding="utf-8") as fh:
+        fh.write("gitdir: " + os.path.join(otro, ".git").replace(os.sep, "/") + "\n")
+    return sub
+
+
+def test_un_git_anidado_en_rama_dentro_del_proyecto_en_main_no_abre_la_escritura(tmp_path):
+    proyecto = _repo(str(tmp_path / "proyecto"), "main")
+    sub = _git_anidado_en_rama(proyecto, tmp_path)
+    assert _decide(_write(os.path.join(sub, "a.py")), proyecto), "ruta canónica: decide la rama del proyecto"
+
+
+def test_un_alias_de_ruta_hacia_el_proyecto_en_main_no_abre_la_escritura(tmp_path):
+    proyecto = _repo(str(tmp_path / "proyecto"), "main")
+    _git_anidado_en_rama(proyecto, tmp_path)
+    alias = _enlace_a(proyecto, str(tmp_path / "alias"))
+    if alias is None:
+        pytest.skip("el sistema no deja crear un junction ni un symlink")
+    assert _decide(_write(os.path.join(alias, "sub", "a.py")), proyecto), "alias del proyecto con .git anidado en rama"
+    assert _decide(_write(os.path.join(alias, "src", "b.py")), proyecto), "alias del proyecto sin .git anidado"
+
+
+def test_un_repositorio_ajeno_en_main_alcanzado_con_puntos_se_deniega(repos):
+    ajeno = os.path.basename(repos["ajeno_main"])
+    relativa = f"../{ajeno}/src/a.py"
+    absoluta = os.path.join(repos["proyecto_feature"], "..", ajeno, "src", "a.py")
+    assert _decide(_write(relativa), repos["proyecto_feature"]), "ruta relativa con .."
+    assert _decide(_write(absoluta), repos["proyecto_feature"]), "ruta absoluta con .."
+
+
+def test_un_git_roto_fuera_del_proyecto_decide_con_la_rama_del_proyecto(tmp_path):
+    proyecto = _repo(str(tmp_path / "proyecto"), "main")
+    roto = tmp_path / "roto"
+    roto.mkdir()
+    (roto / ".git").write_text("basura\n", encoding="utf-8")
+    assert _decide(_write(str(roto / "a.py")), proyecto), "rama ilegible: no puede abrir la escritura"
+
+
+def test_una_ruta_unc_no_se_recorre_en_busca_de_repositorio(monkeypatch, tmp_path):
+    proyecto = _repo(str(tmp_path / "proyecto"), "feature/y")
+    def prohibido(*_a, **_k):
+        raise AssertionError("una ruta UNC no debe tocar el sistema de ficheros remoto")
+    monkeypatch.setattr(gc.os.path, "exists", prohibido)
+    assert gc._repositorio_externo("//nohost-xyz/share/dir/a.py", proyecto) is None
