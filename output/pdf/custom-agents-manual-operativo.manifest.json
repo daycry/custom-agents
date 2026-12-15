@@ -3,11 +3,11 @@
   "edition": "2026-12-15",
   "language": "es",
   "pdf": "output/pdf/custom-agents-manual-operativo.pdf",
-  "pdf_sha256": "48139b8c9e53b9f186c37e1f5b44cdc348a3e88d8c1bb90f93c3d660c5d49f5e",
+  "pdf_sha256": "a1a1b6f4f5ac177192e43b4a2db8f064f7f6282e51e1238bcd0a8a3d46ce0ce5",
   "source_hash_method": "sha256-utf8-lf",
   "sources": {
     "docs/CUSTOMIZATION.md": "e98884bc155e2d9296caa002d3a7c100081c131a4a7c785c2c5b104f00d9cb1f",
-    "docs/guides/product.md": "e79e74e409d28d560aee948b1189ec607877d56a5852f096bccb5441319fa9b0",
+    "docs/guides/product.md": "1393caa651b6fd26f27e1ca0bdc0ad61f016241931a51830e73a38affcba9079",
     "docs/guides/core-workflows.md": "2b0dbd813dfc4d79e2e8fe77679658a3308f3241b70880f5c492a4b782004d90",
     "docs/guides/atlassian.md": "263c7b737476f1decd3d4facdd59eadc69e3f74d4ae3335adbebc222a204e9fb",
     "docs/guides/redmine.md": "becc6f4a77ee095909081a62e409df337e861c70bf274b5df8ff740beac32580",
@@ -28,7 +28,7 @@
     "docs/examples/integrations/memory.json": "beb62a9d26cf4b8c5a2e254c6b9acc3af81b651a579d3d63e141910caebdd2d8",
     "docs/examples/memory/taxonomy.json": "cc72242e77aaa4fb9b921354b2ff12a4abcb7a6f5289f6e2ea2737727db775a7",
     "docs/examples/dashboard/workspaces.json": "7c382c6dbfbbca76e8878ce93100c061e6660c01a56f23531aacf4c1d30c1ecf",
-    "agent-kits/shared/modules.json": "1ccfa7447138343bb25cfe6fb24df9a56dd7b6d4e2dd17868815acc818518d89",
+    "agent-kits/shared/modules.json": "f54bb248424f86d6fe145c042fb75076e70318464792be7846d9dfbb182796b0",
     "docs/examples/memory/categories/meetings.json": "ca1ded473ae54863d31700c110ee0d1a32f0ac26a9f86091de7b6f44aa89ba33",
     "docs/examples/memory/categories/faq.json": "67c3cb03a72271aec2ea09457a516273fed63b01f31ff3f16008a61c0e018721",
     "docs/examples/memory/categories/mixed.json": "42e51ab0d7e44e749ac89dce9daebf48cab0fffc7d67d65a69ab3c5b36ae9067"

@@ -66,6 +66,7 @@ No necesitas invocar a cada agente por separado: el recorrido puede coordinarlos
 | Implementador (`implementer`) | Realiza los cambios acordados | Cambios y evidencia de las comprobaciones que ha ejecutado |
 | Revisor (`reviewer`) | Busca problemas y desviaciones en el trabajo realizado | Hallazgos explicados con evidencia |
 | Verificador de calidad (`qa`) | Ejecuta las pruebas y comunica su resultado | Un informe de qué pasó, qué falló y qué no se pudo comprobar |
+| Diagnóstico de integración continua (`ci-triage`) | Compara los fallos de Windows y Linux y sus reintentos | Una explicación de las diferencias y la prueba más pequeña que conviene repetir |
 | Documentador (`documenter`) | Explica el uso y mantiene la documentación del producto | Instrucciones que el equipo pueda consultar y utilizar |
 | Coordinador u orquestador | Ordena las etapas y reúne sus resultados | Un resumen de situación y la siguiente decisión |
 

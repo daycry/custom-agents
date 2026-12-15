@@ -68,6 +68,8 @@ defecto), **1** si no llega, **2** sin herramienta/stack/parseo — con aviso ex
 
 ## Integración con el resto de la cadena
 
+Si hay varias plataformas o reintentos JUnit, usa `suite-evidence` para separar ausencias, omisiones, fallos y recuperaciones por destino. Mide la cobertura con el informe de la misma revisión.
+
 - **`implementer` (P5, opt-in):** si `.claude/dev.json` trae `"tests": {"coberturaMinima": N}`,
   ejecuta `coverage-gate.py --changed-only --min N` al cerrar cada fase; sin esa clave, solo
   informa si la herramienta está disponible (nunca bloquea el cierre por su cuenta).

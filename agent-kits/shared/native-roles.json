@@ -4,6 +4,7 @@
     "claude": {
       "analyst": "custom-agents:analyst",
       "architect": "custom-agents:architect",
+      "ci-triage": "custom-agents:ci-triage",
       "documenter": "custom-agents:documenter",
       "evaluator": "custom-agents:evaluator",
       "implementer": "custom-agents:implementer",
@@ -16,6 +17,7 @@
     "codex": {
       "analyst": "custom-agents-analyst",
       "architect": "custom-agents-architect",
+      "ci-triage": "custom-agents-ci-triage",
       "documenter": "custom-agents-documenter",
       "evaluator": "custom-agents-evaluator",
       "implementer": "custom-agents-implementer",
@@ -28,6 +30,7 @@
     "opencode": {
       "analyst": "custom-agents-analyst",
       "architect": "custom-agents-architect",
+      "ci-triage": "custom-agents-ci-triage",
       "documenter": "custom-agents-documenter",
       "evaluator": "custom-agents-evaluator",
       "implementer": "custom-agents-implementer",

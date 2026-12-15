@@ -1,0 +1,47 @@
+---
+name: suite-evidence
+description: >
+  Concilia informes JUnit XML locales por plataforma y partición con sus reintentos.
+  Distingue fallos abiertos, recuperados, omitidos e informes incompletos sin volcar mensajes.
+  Úsala cuando el usuario diga "concilia estos JUnit", "resume reintentos de la suite"
+  o "compara los resultados de Windows y Linux".
+---
+
+# Evidencia de suites
+
+Pide el número de casos esperados por destino solo si el plan, el trabajo de CI y la
+colección de pruebas no lo aportan. Una selección parcial debe identificarse como tal.
+Separa cada entorno, versión, perfil y partición. No sumes dos informes de la misma
+ejecución ni mezcles revisiones del código. Si el código cambió, abre otra comparación.
+
+## Uso
+
+Desde la carpeta de la skill, con Python 3 y rutas de los informes locales:
+
+```text
+python scripts/suite_evidence.py --expect win=50 --expect linux=51 --report win=win.xml --report linux=linux.xml --retry win=retry.xml
+```
+
+Para generar las entradas o investigar un resultado incompleto, lee el
+[contrato de informes](references/reports.md). La herramienta analiza informes existentes.
+El ejecutor de cada proyecto decide qué pruebas se lanzan. Si falta el script, informa de
+la limitación y conserva por separado los recuentos de origen.
+
+## Interpretación
+
+- Salida 0 y `passed` requieren todos los destinos con el recuento previsto y casos aprobados.
+- Salida 1 distingue `failed`, `incomplete` y `recovered`. Revisa cada destino aunque el estado
+  global solo muestre el más grave. Un caso recuperado merece una explicación.
+- Salida 2 y `invalid` indican evidencia ilegible, ambigua o incompatible. Corrige la entrada.
+- Conserva las huellas SHA-256, el alcance y las omisiones. Los identificadores abreviados
+  sirven para correlación local. No publiques los XML, las rutas locales ni los mensajes.
+- `unit-tests` trata la cobertura, `qa` conserva su veredicto E2E y `ci-triage` decide
+  cómo priorizar las incidencias de la matriz. El resultado nunca actualiza un ledger.
+
+### Racionalizaciones que NO valen
+
+| Excusa que el modelo se da | Por qué no vale | Qué hacer en su lugar |
+|---|---|---|
+| «La segunda ejecución pasó» | Puede abarcar menos casos. | Concilia por destino y caso. |
+| «El informe no contiene errores» | Puede faltar una partición entera. | Declara el alcance esperado antes de leer informes. |
+| «Pasó en Linux» | Windows tiene su propia evidencia. | Conserva los destinos separados. |

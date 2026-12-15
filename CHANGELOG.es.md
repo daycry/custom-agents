@@ -13,6 +13,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Añadido
 
+- El agente `ci-triage` y la skill `suite-evidence` concilian informes JUnit por plataforma y distinguen los fallos recuperados de una primera ejecución limpia.
 - Claude Mem permite publicar notas y cierres opcionales. Kwipu exporta aprobados con manifiesto y valida las fuentes antes y después de consultar. Ambos requieren activación explícita.
 
 - La consola muestra el origen de la memoria, los cambios de estado de tareas y las integraciones. La lista de sesiones conserva el foco del teclado y la ayuda cubre cinco objetivos frecuentes.
@@ -20,6 +21,8 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Corregido
 
+- Inicio descuenta el tiempo de respuesta del intervalo de sondeo y omite los turnos perdidos. `console_measure.py --compare-home` mide el efecto de la caché de cartera en un proyecto temporal.
+- La consola mejora el contraste de textos y botones en ambos temas. El inventario lee una sola vez la cabecera de cada agente, también cuando declara servidores MCP.
 - Inicio evita la segunda carga al arrancar. Consulta la cartera cada dos segundos, las sesiones cada cuatro y los inventarios cada ocho. Actualizar renueva las cuatro fuentes. El contexto por fichero evita releer el corpus para rutas ya mostradas en la sesión.
 - Al comprobar una edición en un worktree se usa la rama Git de ese directorio.
 - Un rechazo HTTP 422 de Kairos al escribir requiere corregir la entrada antes del reenvío.

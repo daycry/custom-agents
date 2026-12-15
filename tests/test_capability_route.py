@@ -27,6 +27,15 @@ def test_detects_three_stacks_from_manifests_without_executing_code(tmp_path):
     assert result['sources'] == ['composer.json', 'package.json', 'pyproject.toml']
 
 
+def test_matrix_evidence_requires_a_testing_request_and_an_eligible_role():
+    catalog = route.load_catalog()
+    for role in ('ci-triage', 'qa', 'implementer'):
+        selected = route.select(catalog, role, [], ['testing'])
+        assert 'skills/suite-evidence/SKILL.md' in [item['source'] for item in selected]
+        assert 'suite-evidence' not in [item['id'] for item in route.select(catalog, role, ['python'], [])]
+    assert 'suite-evidence' not in [item['id'] for item in route.select(catalog, 'architect', [], ['testing'])]
+
+
 def test_node_and_typescript_do_not_imply_react(tmp_path):
     write_json(tmp_path, 'package.json', {'devDependencies': {'typescript': '*'}})
     assert route.detect(tmp_path)['stacks'] == []

@@ -65,6 +65,7 @@ not need to invoke each agent manually; the workflow can coordinate them.
 | Implementer (`implementer`) | Carry out the agreed changes | Changes and evidence of checks performed |
 | Reviewer (`reviewer`) | Find defects and deviations from the agreement | Findings with evidence |
 | Quality verifier (`qa`) | Run relevant checks | Passed, failed and unverified cases |
+| CI diagnosis (`ci-triage`) | Compare failures across platforms and retries | A summary of differences and the smallest useful test to repeat |
 | Documenter (`documenter`) | Explain use and maintain documentation | Instructions the team can actually follow |
 | Coordinator or orchestrator | Order the stages and combine results | A status explanation and the next decision |
 

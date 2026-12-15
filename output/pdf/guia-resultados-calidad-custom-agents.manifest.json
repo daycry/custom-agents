@@ -3,10 +3,10 @@
   "edition": "2026-12-15",
   "language": "es",
   "pdf": "output/pdf/guia-resultados-calidad-custom-agents.pdf",
-  "pdf_sha256": "5f2cef4a00d70403ec716e2c674bed762dd31358d15d1939b39a71d37f7d1310",
+  "pdf_sha256": "fa1fc4a437fcae0825550c9497463ab83ee4e0142495c581f8c7ba5d0875fb73",
   "source_hash_method": "sha256-utf8-lf",
   "sources": {
-    "docs/guides/quality-playbook.md": "3d05d37c1cbdbd2c6681caed1c56b8a363e3515ed11b9c339577087c3e60f075"
+    "docs/guides/quality-playbook.md": "cde8e40f99ca6ba834f45f9b0f1aa7f5d6773c2b0535138c339a69528dca206a"
   },
   "workflows": 0,
   "diagrams": [

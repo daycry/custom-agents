@@ -13,6 +13,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Added
 
+- The `ci-triage` agent and `suite-evidence` skill reconcile local JUnit results across platforms and distinguish recovered failures from clean runs.
 - Optional Claude Mem notes and milestones, plus Kwipu exports with a manifest and source checks before and after queries. Both adapters require explicit activation.
 
 - The console shows memory provenance, task transitions and integration status. The session list preserves keyboard focus and the help dialog covers five common goals.
@@ -20,6 +21,8 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Fixed
 
+- Home includes request time in its polling period and skips missed polls. `console_measure.py --compare-home` isolates the portfolio cache delay on a local fixture.
+- Both console themes improve text and button contrast. Agent discovery reads each Markdown header once, including agents with MCP declarations.
 - Home skips duplicate startup reads. Plans refresh every two seconds, sessions every four and inventories every eight. Manual refresh reads all four sources. File context skips corpus reads for paths already shown in the session.
 - A worktree uses its own Git branch when checking whether an edit belongs to the project.
 - A Kairos HTTP 422 write rejection now requests corrected input before resubmission.

@@ -111,6 +111,24 @@ def test_npm_contains_pdf_editions_linked_from_its_readme(npm_payload):
             assert hashlib.sha256((package / source).read_bytes().replace(b"\r\n", b"\n")).hexdigest() == digest
 
 
+def test_core_package_can_reconcile_ci_reports_offline(npm_payload, tmp_path):
+    package, _ = npm_payload
+    modules = json.loads((package / 'agent-kits/shared/modules.json').read_bytes())['modules']
+    assert 'suite-evidence' in modules['core']['skills']
+    skill = package / 'skills/suite-evidence'
+    for relative in ('SKILL.md', 'references/reports.md', 'scripts/suite_evidence.py'):
+        assert (skill / relative).is_file()
+    for relative in ('agents/ci-triage.md', 'interop/codex/agents/custom-agents-ci-triage.toml',
+                     'interop/opencode/agents/custom-agents-ci-triage.md'):
+        assert (package / relative).is_file()
+    (tmp_path / 'case.xml').write_bytes(b'<testsuite><testcase name="case"/></testsuite>')
+    result = subprocess.run(
+        [sys.executable, '-I', str(skill / 'scripts/suite_evidence.py'), '--expect', 'ci=1',
+         '--report', 'ci=case.xml'], cwd=tmp_path, capture_output=True, encoding='utf-8', timeout=30,
+    )
+    assert result.returncode == 0 and json.loads(result.stdout)['status'] == 'passed'
+
+
 def test_npm_excludes_project_state(npm_payload):
     """Packing must not include local preferences, secrets or knowledge corpus."""
     package, _ = npm_payload

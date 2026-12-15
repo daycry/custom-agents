@@ -425,6 +425,8 @@ def _modos():
             [('describe real fixture labels without starting a server', lambda w: ['--describe'], (0,), None)],
         'agent-kits/shared/file-context.py':
             [('ayuda de edición', lambda w: ['--help'], (0,), None)],
+        'skills/suite-evidence/scripts/suite_evidence.py':
+            [('ayuda de conciliación', lambda w: ['--help'], (0,), None)],
         'skills/outcome-evals/scripts/pilot_extract.py':
             [('ayuda de revisión', lambda w: ['--help'], (0,), None)],
         'docs/roadmap/2026-12-09-memoria-visible/testing/ab/pilot.py':
