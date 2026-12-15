@@ -250,7 +250,7 @@ def measure(server, fixture, runs, clock, sleep, *, compare_home=False):
         "muestras_por_pasada": SAMPLES_PER_PASS,
         "intervalo_sondeo_s": POLL_SECONDS,
         "vistas": results,
-        "intercalado": ("Se alterna también el orden de Inicio con y sin TTL de cartera. " if compare_home else "")
+        "intercalado": ("Se alterna el orden de Inicio con y sin TTL de cartera. " if compare_home else "")
                        + "Cada ronda recorre Inicio, Plan, Actividad y ambos modos de Memoria. "
                       "El orden de Memoria se invierte entre pasadas consecutivas.",
         "dispersion": {

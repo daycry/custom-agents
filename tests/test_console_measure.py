@@ -16,6 +16,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -187,7 +188,9 @@ def bench(tmp_path, monkeypatch):
             pytest.fail("the pass must use the injected clock and sleep")
 
         with monkeypatch.context() as patch:
-            patch.setattr(time, "sleep", unexpected_sleep)
+            # Keep the assertion local to the benchmark. subprocess.wait uses
+            # time.sleep internally when a Git query is slow on POSIX.
+            patch.setattr(measure, "time", SimpleNamespace(sleep=unexpected_sleep, monotonic=time.monotonic))
             if sample is not None:
                 patch.setattr(measure.Measurement, "sample", sample)
             try:
@@ -289,7 +292,10 @@ def test_dispersion_usa_las_medianas_de_las_pasadas_intercaladas(bench, capsys):
     samples = {view: iter([1, 9, 10, 20, 3, 11]) for view in views}
     order = []
 
+    system_sleep = time.sleep
+
     def sample(_client, view):
+        assert time.sleep is system_sleep
         order.append(view)
         return next(samples[view]), 100
 
@@ -469,7 +475,6 @@ def test_el_informe_declara_un_arbol_limpio_y_lo_deja_sin_declarar_si_git_falla(
     assert read_report(capsys).get("arbol_con_cambios", "missing") is None
 
 def test_home_period_includes_request_time_and_never_catches_up_in_bursts():
-    from types import SimpleNamespace
     spec = importlib.util.spec_from_file_location('cadence_measure', SCRIPT)
     measure = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(measure)

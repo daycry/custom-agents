@@ -293,3 +293,27 @@ def test_a_read_that_stays_busy_still_ends_as_unreadable(tmp_path):
 
     module._io = lambda *a, **k: Stuck(real_io(*a, **k))
     assert module.task_transitions_state(tmp_path)["status"] == "unreadable"
+
+
+def test_existing_ignore_file_is_not_staged_and_synced_again(tmp_path, monkeypatch):
+    module = store()
+    io = module._io()
+    original = io.write
+    writes = []
+
+    def traced(path, *args, **kwargs):
+        writes.append(path.name)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(io, "write", traced)
+    monkeypatch.setattr(module, "_io", lambda: io)
+    slug = "2026-12-01-alpha"
+    assert record(module, tmp_path, slug)
+    assert record(module, tmp_path, slug, task="T-02")
+    assert writes.count(".gitignore") == 1
+    assert writes.count("task-transitions.json") == 2
+    assert writes.count("task-plans.json") == 2
+    (tmp_path / STATE_DIR / ".gitignore").unlink()
+    assert record(module, tmp_path, slug, task="T-03")
+    assert writes.count(".gitignore") == 2
+    assert len(rows(tmp_path)) == 3

@@ -659,17 +659,24 @@ def record_task_transitions(project, initiative, changes, *, runtime, role, sour
         _need(all(_projection.valid_task_transition(row) for row in rows), 'invalid_event')
         state.mkdir(exist_ok=True)
         with io.locked(state, deadline, True, wait=.2):
+            # Avoid staging and syncing a temporary file on every transition.
+            ignore = state / '.gitignore'
             try:
-                io.write(state / '.gitignore', _TASK_IGNORED, deadline)
-            except FileExistsError:
-                pass
+                io.file(ignore)
+            except FileNotFoundError:
+                try:
+                    io.write(ignore, _TASK_IGNORED, deadline)
+                except FileExistsError:
+                    io.file(ignore)
             old, signature = _task_events_read(root, io)
             updated = _projection.recent_task_transitions(old + rows, now=now)
             io.write(state / _TASK_EVENTS, _json(updated), deadline, expected=signature)
             try:
                 known, index_signature = _task_plans_read(root, io)
                 known[plan] = initiative
-                kept = {k: v for k, v in known.items() if k == plan or any(row['plan'] == k for row in updated)}
+                active_plans = {row['plan'] for row in updated}
+                active_plans.add(plan)
+                kept = {k: v for k, v in known.items() if k in active_plans}
                 if _valid_plan_index(kept):
                     io.write(state / _TASK_PLANS, _json(kept), deadline, expected=index_signature)
             except (_Failure, OSError, ValueError, RecursionError):
