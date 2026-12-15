@@ -39,7 +39,7 @@ test-plan: n/a (sin UI)   # hook PreToolUse con tests unitarios y de CLI
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Dependencias**: —
-- **Archivos**: `agent-kits/shared/guardrail-check.py`, `agent-kits/shared/test_guardrail_rama_del_repositorio_del_fichero.py`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `agent-kits/shared/guardrail-check.py`, `agent-kits/shared/native-guardrail.py` (la guardia nativa memoriza la rama por repositorio), `agent-kits/shared/test_guardrail_rama_del_repositorio_del_fichero.py`, `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Verificación**:
   - `python -m pytest -q -n 2 agent-kits/shared/test_guardrail_rama_del_repositorio_del_fichero.py agent-kits/shared/test_guardrail_check.py` → verde.
   - `python -m pytest -q -n 2 agent-kits/shared/ -k guardrail` → verde.
@@ -48,11 +48,19 @@ test-plan: n/a (sin UI)   # hook PreToolUse con tests unitarios y de CLI
 
 **Criterios de aceptación**
 
-- [ ] Un Write a un fichero de un worktree en `feature/x` pasa aunque la carpeta del proyecto esté en `master`.
-- [ ] Un Write a un fichero de otro repositorio en `main` se deniega aunque la carpeta del proyecto esté en una rama de trabajo.
-- [ ] Un Write dentro del proyecto o con ruta relativa sigue decidiéndose con la rama del proyecto (sin regresión de los tests existentes).
-- [ ] Una ruta absoluta fuera de cualquier repositorio sigue la rama del proyecto.
-- [ ] El `tasks.md` de otro repositorio en `main` sigue permitido.
+- [x] Un Write a un fichero de un worktree en `feature/x` pasa aunque la carpeta del proyecto esté en `master`.
+- [x] Un Write a un fichero de otro repositorio en `main` se deniega aunque la carpeta del proyecto esté en una rama de trabajo.
+- [x] Un Write dentro del proyecto o con ruta relativa sigue decidiéndose con la rama del proyecto (sin regresión de los tests existentes).
+- [x] Una ruta absoluta fuera de cualquier repositorio sigue la rama del proyecto.
+- [x] El `tasks.md` de otro repositorio en `main` sigue permitido.
+
+**Evidencia** · 2026-12-14/15 · Claude (Codex suspendido para implementar).
+
+- RED `a83eaf7`: `python -m pytest -q agent-kits/shared/test_guardrail_rama_del_repositorio_del_fichero.py` → `3 failed, 3 passed` (worktree en rama con el principal en master, repositorio ajeno en main y git worktree real).
+- GREEN `6492139` (decide): los 6 en verde y `test_guardrail_check.py` sin regresión → `650 passed`.
+- RED `3f807a3` (guardia nativa): un parche al worktree en rama y al proyecto en master continuaba → `1 failed`. GREEN `f4dd592`: la rama se memoriza por repositorio → `878 passed` con `test_native_guardrail.py` y `test_guardrail_check.py`.
+- **fix1** (revisión intento 1). RED `f2ec8bb` → `4 failed, 8 passed`: alias (junction/symlink) del proyecto en main con `.git` anidado en rama, repositorio ajeno en main alcanzado con `..`, `.git` roto fuera del proyecto y ruta UNC recorrida. GREEN `f41f110`: la ruta se resuelve contra el proyecto y se canonicaliza con `realpath` antes de clasificarla; la rama ilegible de un repositorio externo decide como la del proyecto; las rutas UNC no se recorren → `883 passed` con las tres suites.
+- Verificación tras el fix1: `python -m pytest -q -n 2 agent-kits/shared/test_guardrail_rama_del_repositorio_del_fichero.py agent-kits/shared/test_guardrail_check.py` → `656 passed in 22.03s`. La segunda (`-k guardrail` sobre `agent-kits/shared/`) se ejecuta en la réplica Linux de la CI; resultado abajo.
 
 ## Revisión de dos lentes — intento 1: T-01 - 4 Important (regresion de seguridad con alias de ruta y .git anidado, repositorio ajeno por .., alcance y evidencia) y 2 Minor al fix1 (T-01)
 
