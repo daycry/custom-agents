@@ -77,7 +77,6 @@ import json
 import os
 import posixpath
 import re
-import socket
 import shlex
 import stat
 import subprocess
@@ -3144,10 +3143,8 @@ def _ruta_local(rel):
     if re.fullmatch(r"[a-z]:", host):   # `//./C:/…` llega como `//C:/…` tras el normpath de `normalize_path`
         return s[2:]
     recurso = partes[1] if len(partes) > 1 else ""
-    try:
-        propio = socket.gethostname().lower()
-    except OSError:
-        propio = None
+    # El nombre de este equipo sin red: `COMPUTERNAME` en Windows, `uname` en POSIX (los hooks no importan `socket`).
+    propio = (os.environ.get("COMPUTERNAME") or (os.uname().nodename if hasattr(os, "uname") else "")).lower() or None
     if (host in _HOSTS_LOCALES or host == propio) and re.fullmatch(r"[A-Za-z]\$", recurso):
         return recurso[0] + ":/" + (partes[2] if len(partes) > 2 else "")
     return None
