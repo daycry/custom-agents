@@ -170,7 +170,9 @@ def test_una_ruta_unc_no_se_recorre_en_busca_de_repositorio(monkeypatch, tmp_pat
     def prohibido(*_a, **_k):
         raise AssertionError("una ruta UNC no debe tocar el sistema de ficheros remoto")
     monkeypatch.setattr(gc.os.path, "exists", prohibido)
-    assert gc._repositorio_externo("//nohost-xyz/share/dir/a.py", proyecto) is None
+    monkeypatch.setattr(gc.os.path, "realpath", prohibido)
+    esperado = gc._NO_CLASIFICABLE if os.name == "nt" else None
+    assert gc._repositorio_externo("//nohost-xyz/share/dir/a.py", proyecto) is esperado
 
 
 @pytest.mark.skipif(os.name != "nt", reason="prefijos de dispositivo y recursos administrativos de Windows")
@@ -193,5 +195,42 @@ def test_una_unc_de_red_no_se_recorre_ni_con_prefijo_de_dispositivo(monkeypatch,
     def prohibido(*_a, **_k):
         raise AssertionError("una UNC de red no debe tocar el sistema de ficheros remoto")
     monkeypatch.setattr(gc.os.path, "exists", prohibido)
+    monkeypatch.setattr(gc.os.path, "realpath", prohibido)
+    if os.name != "nt":
+        pytest.skip("la UNC solo existe en Windows")
     for destino in ("//nohost-xyz/share/a.py", "\\\\?\\UNC\\nohost-xyz\\share\\a.py", "//?/UNC/nohost-xyz/share/a.py"):
-        assert gc._repositorio_externo(destino, proyecto) is None, destino
+        assert gc._repositorio_externo(destino, proyecto) is gc._NO_CLASIFICABLE, destino
+
+
+@pytest.mark.skipif(os.name != "nt", reason="formas de ruta de Windows")
+def test_toda_unc_se_deniega_sin_tocar_la_red_aunque_el_proyecto_este_en_rama(repos):
+    ajeno = os.path.abspath(repos["ajeno_main"])
+    unidad, resto = os.path.splitdrive(ajeno)
+    recurso = unidad[0] + "$" + resto
+    for destino in ("\\\\.\\UNC\\localhost\\" + recurso + "\\src\\a.py", "\\\\127.0.0.2\\" + recurso + "\\a.py",
+                    "\\\\127.1\\" + recurso + "\\a.py", "\\\\localhost.\\" + recurso + "\\a.py", "//nohost-xyz/share/a.py"):
+        razon = _decide(_write(destino), repos["proyecto_feature"])
+        assert razon and "red" in razon, destino
+
+
+@pytest.mark.skipif(os.name != "nt", reason="formas de ruta de Windows")
+def test_un_volumen_por_guid_hacia_un_repositorio_ajeno_en_main_se_deniega(repos):
+    ajeno = os.path.abspath(repos["ajeno_main"])
+    unidad, resto = os.path.splitdrive(ajeno)
+    r = subprocess.run(["mountvol", unidad + "\\", "/L"], capture_output=True, text=True)
+    guid = r.stdout.strip()
+    if r.returncode != 0 or not guid.startswith("\\\\?\\Volume{"):
+        pytest.skip("mountvol no da el GUID del volumen")
+    assert _decide(_write(guid.rstrip("\\") + resto + "\\src\\a.py"), repos["proyecto_feature"])
+
+
+@pytest.mark.skipif(os.name != "nt", reason="formas de ruta de Windows")
+def test_una_forma_de_ruta_que_no_se_puede_clasificar_se_deniega(repos):
+    for destino in ("//?/GLOBALROOT/Device/NoExiste/x/a.py", "\\\\.\\PhysicalDrive99\\a.py"):
+        assert _decide(_write(destino), repos["proyecto_feature"]), destino
+
+
+@pytest.mark.skipif(os.name == "nt", reason="en POSIX la doble barra inicial es una ruta absoluta")
+def test_una_doble_barra_en_posix_es_una_ruta_absoluta(repos):
+    destino = "/" + os.path.abspath(repos["ajeno_main"]) + "/src/a.py"
+    assert _decide(_write(destino), repos["proyecto_feature"])
