@@ -3,7 +3,7 @@
   "edition": "2026-12-15",
   "language": "es",
   "pdf": "output/pdf/guia-uso-eficiente-claude-codex.pdf",
-  "pdf_sha256": "df0da43d3b18f67a44bc8a2b7c43d076dd462779b8d1bdc61e27741924018227",
+  "pdf_sha256": "019a11d1731823aa388b911b73275c36e612cddd0f181b16d1da7e7c4d0ebf6c",
   "source_hash_method": "sha256-utf8-lf",
   "sources": {
     "docs/guides/subscription-efficiency.md": "1a5f13fd6f116cf58574ec7d4a264680780edf84182ca23afcd41405f7731bd1"
@@ -26,7 +26,7 @@
       "source": "docs/guides/subscription-efficiency.md",
       "index": 3,
       "sha256": "2f8d51ea294c092619ea35083ad71bac949eec093d51c031c377a4334ec4b001",
-      "png_sha256": "46b85442007b55f5f98ef951e9072f3118acae2e184253a3df636881272a3af5"
+      "png_sha256": "4ea64e5b94c9945a97b3726ca881b8760155a44793c396fa40c65e9f2fc782e9"
     }
   ],
   "renderer": "Chromium; offline resources; pre-rendered Mermaid PNG; final JavaScript disabled"

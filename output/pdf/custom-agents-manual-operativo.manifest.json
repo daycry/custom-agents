@@ -3,7 +3,7 @@
   "edition": "2026-12-15",
   "language": "es",
   "pdf": "output/pdf/custom-agents-manual-operativo.pdf",
-  "pdf_sha256": "a1a1b6f4f5ac177192e43b4a2db8f064f7f6282e51e1238bcd0a8a3d46ce0ce5",
+  "pdf_sha256": "283a8917791bddb369bd141fdca37bfe9fd1df82fa74dfdf96e2cc50feeb10c3",
   "source_hash_method": "sha256-utf8-lf",
   "sources": {
     "docs/CUSTOMIZATION.md": "e98884bc155e2d9296caa002d3a7c100081c131a4a7c785c2c5b104f00d9cb1f",
@@ -19,7 +19,7 @@
     "docs/reference/product.md": "495a8d745c099658db6fa677c1561de25edb5e0bad267d278c7f4acd09f246fc",
     "docs/reference/core-workflows.md": "baab04abce619efd2adca13f7f5f73d8b1d0352075b9caa463f1682caebed44b",
     "docs/reference/atlassian.md": "d3d98a2e080bbf519ac1af10414dc282f60c745f45aef0981af110f6a7e89d83",
-    "docs/reference/redmine.md": "f26d53b7ea562429b28f68f9fc80e0b8a8ab29807344e012d1c5e91deef75fa2",
+    "docs/reference/redmine.md": "28dffd43afb59f2f0ebe13fc4b4df83adfccf25fad59853949eff18d5093b8f1",
     "docs/reference/customization.md": "fd584a00b52a880539cead8e07a738442e54018eee63cafb727e4c2c88f760f2",
     "docs/reference/operations.md": "c0c21152471920f23cab706250876c57ee713dd37eee55bbb4e3abbbbcceb697",
     "docs/examples/integrations/atlassian.json": "ff42f65105ba95b431ebaf543cfce2e8844d87efb711867ce0bc136c770f1fe9",
@@ -219,13 +219,13 @@
       "source": "docs/guides/dashboard.md",
       "index": 6,
       "sha256": "f73704c8a364e3b77d6d85c05244a785178701bd03e5c8f012f88d177990dd27",
-      "png_sha256": "02a6ddabf3125059093c218bf718a894d7f949a49c6e86204eca99b17c7744ee"
+      "png_sha256": "4705d576ad1805c78a0752df3852de5338d865a386de7c3b4368071c89717bd9"
     },
     {
       "source": "docs/guides/knowledge-categories.md",
       "index": 1,
       "sha256": "96127334af5182baefa53cd2582961d6b539b4c7e77ee7a8546154898695c65b",
-      "png_sha256": "b2284d1f57ff8e91536aa9ec8566d5b2104a555e45942f8e4932a8870820fa5f"
+      "png_sha256": "c279f27ac5c47cbed5f9836f0faca265c4c0287f1f602863f76b9ac91f584bc3"
     },
     {
       "source": "docs/guides/knowledge-categories.md",

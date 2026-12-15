@@ -99,3 +99,32 @@ def test_nested_node_style_suites_keep_independent_cases(tmp_path):
                                        '<testsuite name="right"><testcase name="a"/></testsuite></testsuites>',
                                        encoding='utf-8')
     assert run(tmp_path, '--expect', 'node=2', '--report', 'node=node.xml')['targets']['node']['passed'] == 2
+
+
+def test_diagnose_stalls_only_for_retried_cases_and_keeps_verdict(tmp_path):
+    xml(tmp_path, 'a', [('a', '<error/>'), ('b', '<failure/>'), ('c', '')])
+    xml(tmp_path, 'b', [('a', '<error/>'), ('b', '<skipped/>'), ('c', '<failure/>')])
+    args = ['--expect', 'win=3', '--report', 'win=a', '--retry', 'win=b', '--expect', 'linux=1']
+    base = run(tmp_path, *args, exit_code=1)
+    report = run(tmp_path, *args, '--diagnose', exit_code=1)
+    assert report['targets']['linux'].pop('diagnosis')['action'] == 'complete_evidence'
+    diagnosis = report['targets']['win'].pop('diagnosis')
+    assert report == base
+    assert diagnosis['action'] == 'inspect_regression'
+    assert diagnosis['repeated'] == 1 and diagnosis['regressions'] == 1
+    assert diagnosis['exhausted'] == 0
+
+
+@pytest.mark.parametrize('steps,expected', [
+    ([], 'isolate_failure'), (['<error/>'], 'change_hypothesis'),
+    (['<skipped/>'], 'isolate_failure'), ([''], 'verify_recovery'),
+    (['<failure/>', '<error/>'], 'stop_retrying'),
+    (['', '<error/>'], 'inspect_regression'),
+])
+def test_retry_guidance_by_case(tmp_path, steps, expected):
+    xml(tmp_path, 'a', [('a', '<error/>')])
+    args = ['--expect', 'os=1', '--report', 'os=a', '--diagnose']
+    for i, status in enumerate(steps):
+        xml(tmp_path, str(i), [('a', status)])
+        args.extend(['--retry', f'os={i}'])
+    assert run(tmp_path, *args, exit_code=1)['targets']['os']['diagnosis']['action'] == expected

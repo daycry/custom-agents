@@ -13,11 +13,30 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Añadido
 
+- `suite-evidence --diagnose` identifica fallos repetidos y regresiones por destino. Inicio reutiliza los recuentos de tareas mientras el contenido siga igual.
 - El agente `ci-triage` y la skill `suite-evidence` concilian informes JUnit por plataforma y distinguen los fallos recuperados de una primera ejecución limpia.
 - Claude Mem permite publicar notas y cierres opcionales. Kwipu exporta aprobados con manifiesto y valida las fuentes antes y después de consultar. Ambos requieren activación explícita.
 
 - La consola muestra el origen de la memoria, los cambios de estado de tareas y las integraciones. La lista de sesiones conserva el foco del teclado y la ayuda cubre cinco objetivos frecuentes.
 - Consulta local con `knowledge-find.py --fichero`, aciertos por archivo en el brief y contexto opcional para Claude Code y Codex, apagado por defecto.
+
+### Fixed — iniciativa `kwipu-metadata` (2026-11-02)
+
+- Kwipu conserva los títulos y etiquetas del conocimiento aprobado.
+
+### Fixed — iniciativa `session-visibility` (2026-11-02)
+
+- La consola descubre sesiones de Codex del proyecto.
+- La consola distingue las sesiones externas de las conexiones controlables.
+- El detalle muestra duración, tokens, coste y procedencia cuando están disponibles.
+
+### Fixed — iniciativa `knowledge-verification` (2026-11-03)
+
+- La verificación del conocimiento informa de hashes ausentes y discrepancias entre fragmentos.
+
+### Fixed — iniciativa `guardrail-rama-del-worktree` (2026-12-14)
+
+- La comprobación de rama usa el repositorio de cada fichero y distingue la rama del worktree de la del checkout principal.
 
 ### Corregido
 

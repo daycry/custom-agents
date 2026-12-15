@@ -30,3 +30,24 @@ La herramienta limita la entrada a 32 destinos, 64 informes UTF-8, 16 MiB por XM
 en conjunto, 100.000 casos por informe y 50 identificadores abiertos por destino en la
 salida. Las huellas de los informes incluyen los bytes originales. Usa solo archivos
 locales explícitos del trabajo analizado.
+
+
+## Diagnóstico opcional
+
+`--diagnose` añade `diagnosis` a cada destino sin cambiar el código de salida.
+Declara los reintentos en orden temporal. Se cuenta cada observación de un caso en un
+informe de reintento, excepto las omisiones. Los casos ausentes conservan su estado.
+No vuelvas a pasar el mismo informe para representar otra ejecución.
+
+| Acción por orden de prioridad | Interpretación |
+|---|---|
+| `inspect_regression` | `regressions` cuenta casos distintos que volvieron a fallar después de pasar, incluso si se recuperaron. |
+| `stop_retrying` | `exhausted` cuenta casos abiertos con al menos dos reintentos efectivos. Detén esos reintentos también cuando se priorice una regresión. |
+| `change_hypothesis` | `repeated` cuenta casos cuyas últimas dos observaciones efectivas coinciden en fallo o error. La causa puede ser distinta. |
+| `isolate_failure` | Aísla un fallo pendiente y busca una comprobación que distinga dos explicaciones. |
+| `complete_evidence` | Revisa la colección esperada, las omisiones y las particiones ausentes. |
+| `verify_recovery` | Explica la recuperación y comprueba el alcance original. |
+| `done` | La matriz de ese destino está completa y verde. |
+
+Los recuentos se pueden solapar. Cada destino conserva su propio historial.
+La herramienta nunca ejecuta pruebas ni cambia las condiciones de aprobación.

@@ -412,3 +412,27 @@ def test_cartera_retries_failed_helper_import(tmp_path, monkeypatch):
     monkeypatch.setattr(data, '_load_dashboard', flaky)
     assert data.cartera(tmp_path)['status'] == 'unavailable'
     assert data.cartera(tmp_path)['status'] == 'not_found'
+
+
+def test_portfolio_reuses_counts_by_content_without_sharing_mutable_rows(tmp_path, monkeypatch):
+    data = _cargar()
+    folder = tmp_path / 'docs/roadmap/2026-01-02-example'
+    folder.mkdir(parents=True)
+    file = folder / 'tasks.md'
+    def write(state):
+        file.write_text(f'# Plan\n\n## Fase 1\n\n### T-01: Test\n\n- **Estado**: {state}\n', encoding='utf-8')
+    write('en-progreso')
+    _, progress, _, _ = data._portfolio_helpers(data._load_shared, data._load_dashboard)
+    calls = []
+    parse = progress.parse_ledger
+    monkeypatch.setattr(progress, 'parse_ledger', lambda s: (calls.append(1), parse(s))[1])
+    def counts():
+        return data.cartera(tmp_path)['iniciativas'][0]['tareas']
+    counts()['completadas'] = 999
+    assert counts()['completadas'] == 0
+    assert len(calls) == 1
+    write('completado ')
+    assert counts()['completadas'] == 1
+    assert len(calls) == 2
+    file.unlink()
+    assert data.cartera(tmp_path)['totales']['tareas'] is None

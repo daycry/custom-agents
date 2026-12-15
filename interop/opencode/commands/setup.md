@@ -9,6 +9,8 @@ description: "Onboarding del plugin en un proyecto: presupuesto, desarrollo, hoo
 
 # /setup — dejar el proyecto listo en una pasada
 
+Si hay otro comando con el mismo nombre, invoca el del plugin con `/custom-agents:setup`.
+
 Evita el onboarding disperso (cada skill preguntando su opt-in la primera vez que se activa).
 Una conversación corta y el proyecto queda configurado. **Idempotente**: si ya hay config, muestra
 los valores actuales y ofrece cambiarlos.

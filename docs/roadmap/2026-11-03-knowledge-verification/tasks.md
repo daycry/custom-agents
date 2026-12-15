@@ -23,6 +23,7 @@ Sin nuevas publicaciones, reindexaciones ni cambios del stack externo.
 
 ### T-01 — Evitar verificaciones verdes sin contenido confirmado
 
+- **Changelog**: La verificación del conocimiento informa de hashes ausentes y discrepancias entre fragmentos.
 - **Estado**: completado
 - **Tipo**: backend
 - **Descripción**: Comparar hashes nativos fm.hash en Kwipu, conservar comprobación de hashes anteriores, declarar incompleto sin hash y no ocultar chunks discrepantes. Graphiti sin publicación local la declara explícitamente sin romper CA-04 de lectura de grupos externos. Corregir el remedio que omitía regenerar el índice.

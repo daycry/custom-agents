@@ -36,7 +36,7 @@ test-plan: n/a (sin UI)   # hook PreToolUse con tests unitarios y de CLI
 ### T-01 — La regla ramaPrincipal juzga la rama del repositorio de cada fichero escrito
 
 - **Descripción**: en `decide`, para Write/Edit/MultiEdit/NotebookEdit con `ramaPrincipal`, cada ruta absoluta fuera del proyecto se juzga con la rama del repositorio git que la contiene (el directorio con `.git` más cercano, fichero o carpeta, sin exigir que el fichero exista). Una ruta dentro del proyecto, una relativa o una que no está en ningún repositorio siguen con la rama del proyecto, como hasta ahora. El ledger (`tasks.md`) sigue permitido en la rama principal de cualquier repositorio.
-- **Changelog**: La guardia del implementer decide la rama por el repositorio del fichero escrito: un worktree en rama de trabajo ya no se bloquea porque el checkout principal esté en `master`, y un repositorio ajeno en `main` ya no pasa.
+- **Changelog**: La comprobación de rama usa el repositorio de cada fichero y distingue la rama del worktree de la del checkout principal.
 - **Estado**: completado
 - **Cerrada**: 2026-12-15
 - **Tipo**: fix

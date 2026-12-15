@@ -11,6 +11,8 @@ description: "Retrospectiva de una iniciativa CERRADA — compara estimado vs re
 
 # /retro — cerrar el bucle de aprendizaje
 
+Si hay otro comando con el mismo nombre, invoca el del plugin con `/custom-agents:retro`.
+
 Cuando una iniciativa termina (plan `completado`, spec `implementada`), esto convierte su
 experiencia en **datos de calibración** para estimar mejor las próximas. Iniciativa: **$ARGUMENTS**.
 

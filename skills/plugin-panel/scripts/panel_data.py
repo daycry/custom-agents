@@ -183,6 +183,34 @@ def _fila_base(carpeta, rec):
     return fila
 
 
+# Retain counters only. Always read and charge the file before looking up its digest.
+_LEDGER_COUNTS = {}
+_COUNTS_LOCK = threading.Lock()
+
+
+def _ledger_counts(project, rel, text, progress, lint):
+    key = (str(project), rel, progress.parse_ledger, lint.secciones_revision, lint.gap_pendiente,
+           hashlib.sha256(text.encode('utf-8')).digest())
+    with _COUNTS_LOCK:
+        cached = _LEDGER_COUNTS.get(key)
+    if cached is not None:
+        return cached
+    analizado = progress.parse_ledger(text)      # un solo parseo: N/M, completado_sin_marcar y gaps
+    if not analizado['tareas']:
+        raise ValueError('sin tareas `### T-XX` reconocibles')  # el mismo rechazo que `progress.resumir`
+    secciones = lint.secciones_revision(text)
+    total = len(analizado['tareas'])
+    completadas = sum(1 for t in analizado['tareas'] if t['estado'] == 'completado')
+    abiertos = sum(1 for s in secciones for f in s['filas'] if lint.gap_pendiente(f))
+    sucias = sum(1 for t in analizado['tareas'] if t.get('estado') == 'completado' and t.get('unchecked', 0) > 0)
+    counts = total, completadas, abiertos, sucias
+    with _COUNTS_LOCK:
+        if len(_LEDGER_COUNTS) >= 256 and key not in _LEDGER_COUNTS:
+            del _LEDGER_COUNTS[next(iter(_LEDGER_COUNTS))]
+        _LEDGER_COUNTS[key] = counts
+    return counts
+
+
 def _leer_ledger(fila, project, carpeta, reader, progress, lint, presupuesto):
     """Rellena `ledger`, `tareas` y las alertas que salen del ledger. `presupuesto[0]` = bytes que quedan."""
     alertas = []
@@ -207,21 +235,15 @@ def _leer_ledger(fila, project, carpeta, reader, progress, lint, presupuesto):
         fila['ledger'] = 'ilegible' if estado in ('invalid_encoding', 'not_regular') else 'sin_lectura'
         return alertas, estado
     try:
-        analizado = progress.parse_ledger(lectura['text'])      # un solo parseo: N/M, completado_sin_marcar y gaps
-        if not analizado['tareas']:
-            raise ValueError('sin tareas `### T-XX` reconocibles')  # el mismo rechazo que `progress.resumir`
-        secciones = lint.secciones_revision(lectura['text'])
+        total, completadas, abiertos, sucias = _ledger_counts(project, rel, lectura['text'], progress, lint)
     except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
         fila['ledger'] = 'ilegible'
         return alertas, 'malformed'
     fila['ledger'] = 'ok'
-    total = len(analizado['tareas'])
-    completadas = sum(1 for t in analizado['tareas'] if t['estado'] == 'completado')
     fila['tareas'] = {'total': total, 'completadas': completadas, 'pct': round(100 * completadas / total)}
-    abiertos = sum(1 for s in secciones for f in s['filas'] if lint.gap_pendiente(f))
     if abiertos:
         alertas.append({'codigo': 'gaps_abiertos', 'n': abiertos})
-    sucias = sum(1 for t in analizado['tareas'] if t.get('estado') == 'completado' and t.get('unchecked', 0) > 0)
+    # Mutable alerts belong to this response only.
     if sucias:
         alertas.append({'codigo': 'completado_sin_marcar', 'n': sucias})
     return alertas, None

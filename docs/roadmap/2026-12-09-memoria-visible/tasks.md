@@ -65,6 +65,7 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 
 - **Descripción**: Script que levanta la consola en `127.0.0.1` sobre un workspace temporal, cambia ledger y journal de fixture y mide por vista (inicio, plan, actividad, memoria) mediana, p95 y máximo del retraso cambio-respuesta del servidor, más peticiones y bytes por minuto en reposo con un cliente que reproduce el sondeo de 2 s. Se niega (exit 2) con puerto ocupado o workspace no temporal.
 - **Estado**: completado
+- **Changelog**: El medidor local informa del retraso, las peticiones y los bytes de cada vista.
 - **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 11,4h · real —
 - **Tiempo IA (ejec.)**: est. 3,6h · real 0,11h (ventana GREEN medida con `usage-meter`)
@@ -118,6 +119,7 @@ RED: `tests/test_console_measure.py::test_actualiza_el_ledger_tras_un_bloqueo_tr
 
 - **Descripción**: Ejecuta `console_measure.py` sobre el árbol sin cambios de UX y guarda la cifra como línea base para que las pasadas posteriores (T-17, T-27) no mezclen efectos.
 - **Estado**: completado
+- **Changelog**: La línea base permite comparar el retraso de la consola antes y después de los cambios.
 - **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 2,2h · real —
 - **Tiempo IA (ejec.)**: est. 0,7h · real 0,11h (ventana medida con `usage-meter`)
@@ -156,6 +158,7 @@ RED: `tests/test_console_measure.py::test_dispersion_usa_las_medianas_de_las_pas
 
 - **Descripción**: `timeline()` pinta etiqueta y símbolo por resultado («Iniciada», «Completada», «Falló», «Operación observada · resultado sin comunicar»). Lo desconocido nunca recibe la marca de completada. El nombre accesible incluye el texto y una Leyenda nativa con `aria-expanded` se abre con teclado.
 - **Estado**: completado
+- **Changelog**: Actividad distingue el resultado de cada operación y explica sus símbolos.
 - **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 4,1h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real GREEN no medido (`usage-meter` persistió una medición parcial de RED)
@@ -196,6 +199,7 @@ RED: `tests/console-live.test.mjs` falló con 3 aserciones fallidas y 9 tests ve
 
 - **Descripción**: La proyección `recientes` de `panel_data.py` copia `resultado` (`ok|error|null`) del almacén, de modo que los hooks que si lo comunican no queden como «sin comunicar».
 - **Estado**: completado
+- **Changelog**: Las operaciones recientes muestran su resultado cuando la fuente lo aporta.
 - **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 5,5h · real —
 - **Tiempo IA (ejec.)**: est. 1,6h · real GREEN no medido (`usage-meter` persistió una medición parcial de RED)
@@ -243,6 +247,7 @@ RED: `tests/test_panel_inicio_ui.py::test_servido_muestra_eventos_con_resultado_
 
 - **Descripción**: `--muted` y `--subtle` llegan a >= 4,5:1 sobre `--surface`, `--raised` y `--bg` en los dos temas, con un test que calcula la luminancia desde el CSS. Las 63 reglas por debajo de 11 px (14 de 8 px, 20 de 9 px, 29 de 10 px) se revisan una a una contra una lista fija de selectores de texto auxiliar.
 - **Estado**: en-revision
+- **Changelog**: La consola mejora el contraste y el tamaño del texto auxiliar. Queda pendiente la inspección visual.
 - **Tiempo humano**: est. 6,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real 0,13h (ventana GREEN común de T-05 a T-07, medida con `usage-meter`). RED medido también en ventanas solapadas.
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -275,6 +280,7 @@ RED: `tests/test_console_contrast_and_text_size.py` falló con 3 aserciones fall
 
 - **Descripción**: Ayudante de foco por ID en `console-dom.js`. **Ver ejecución** lleva el foco al encabezado del detalle; al cerrar (normal o tras error con Reintentar) el foco vuelve al botón que lo abrió, o al encabezado de la sección si ya no existe.
 - **Estado**: completado
+- **Changelog**: El detalle de ejecución recibe el foco al abrirse y lo devuelve al cerrarse.
 - **Tiempo humano**: est. 5,6h · real —
 - **Tiempo IA (ejec.)**: est. 2,0h · real — (GREEN incluido en la ventana común de T-05). RED medido también en ventanas solapadas.
 - **Supervisión**: est. 0,5h (≈25 % IA) · real —
@@ -307,6 +313,7 @@ RED: `tests/console-live.test.mjs + tests/test_console_errors_and_live_region.py
 
 - **Descripción**: `app.observed` lleva su fuente. Inicio y Planes dicen «Cartera leída a las {hora}»; el resto de vistas muestran la hora de su propia fuente o nada. Deja el mecanismo que E1 (T-08) usara para la hora de Memoria.
 - **Estado**: completado
+- **Changelog**: El pie muestra la hora de la fuente de datos correspondiente.
 - **Tiempo humano**: est. 3,6h · real —
 - **Tiempo IA (ejec.)**: est. 0,8h · real — (GREEN incluido en la ventana común de T-05). RED medido también en ventanas solapadas.
 - **Supervisión**: est. 0,2h (≈25 % IA) · real —
@@ -348,6 +355,7 @@ La regresión de consola y panel abarcó 51 archivos en pytest (2.043 aprobadas 
 
 - **Descripción**: `memory()` y `memory_query()` devuelven `observed_at`, `freshness`, `status`, `issues` y procedencia por fila (aprobada/heredada/propuesta/journal). `console-context.js` pinta la hora de lectura en hora local con su edad, los cinco estados (ok, parcial con código, calculando, refresco fallido, no disponible) y etiqueta y ruta relativa por fila. Crea el workspace de fixture que reutilizan los E2E de consola-ux.
 - **Estado**: completado
+- **Changelog**: Memoria indica el origen de la lectura y si los datos se están actualizando.
 - **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 12,0h · real —
 - **Tiempo IA (ejec.)**: est. 3,0h · real 0,21h (GREEN conjunto de T-08 a T-11)
@@ -390,6 +398,7 @@ RED: `tests/test_console_service.py + tests/console-live.test.mjs + E2E-01.spec.
 
 - **Descripción**: `compact()` proyecta `curador`, `fecha_aprobacion` y `proposed_by` (o `null`). La operación de detalle por ID (decide el implementador: `detail` nueva o `show` ampliado) une texto, versión, sucesión y vigente usando `knowledge-find.py` `relaciones`. Primero verifica si esos campos salen de los registros de `approved/` que `knowledge-view.py` ya carga.
 - **Estado**: completado
+- **Changelog**: El detalle de una entrada muestra quién la aprobó, cuándo y qué entrada la sustituye.
 - **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 9,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,8h · real —
@@ -424,6 +433,7 @@ RED: `agent-kits/shared/test_knowledge_view.py` falló con 4 aserciones pytest: 
 
 - **Descripción**: Búsqueda de las entradas del journal que citan el ID exacto, acotada en ficheros y bytes y con estado `incomplete` si no lee todo. No modifica `journal.py` (lleva un bloque replicado de `redact.py`, ADR-016): se lee desde `knowledge-view.py` o un lector nuevo.
 - **Estado**: completado
+- **Changelog**: Las citas de memoria se enlazan con sesiones por identificador exacto.
 - **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 6,3h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
@@ -457,6 +467,7 @@ RED: `agent-kits/shared/test_knowledge_view.py + tests/test_copias_declaradas.py
 
 - **Descripción**: Ruta de detalle en `console_service.py` y vista en `console-context.js`: texto, versión, curador y fecha, sucesión primero, vigente enlazado y sesiones citantes, en <= 2 peticiones y <= 64 KiB (con aviso si se recorta).
 - **Estado**: completado
+- **Changelog**: La consola permite consultar el detalle y las referencias de cada entrada de memoria.
 - **Cerrada**: 2026-12-11
 - **Tiempo humano**: est. 5,5h · real —
 - **Tiempo IA (ejec.)**: est. 1,6h · real —
@@ -1247,6 +1258,7 @@ RED: `tests/test_control_center_http.py + tests/console-inventory.test.mjs + age
 
 - **Descripción**: Recorrido solo con Tab, Enter y Escape sobre Sesiones, Actividad, Integraciones, Capacidades y «Cómo empezar», con zoom al 200 % sin solapes ni pérdida de controles, en tema claro y oscuro. Resultado por paso en `testing/`.
 - **Estado**: completado
+- **Changelog**: Se comprobó la navegación por teclado con ambos temas y zoom al 200 %.
 - **Tiempo humano**: est. 2,9h · real —
 - **Tiempo IA (ejec.)**: est. 1,0h · real —
 - **Supervisión**: est. 0,25h (≈25 % IA) · real —
@@ -1278,6 +1290,7 @@ TDD n/a · Recorrido de QA con Chromium y controles reales de la pestaña.
 
 - **Descripción**: Una persona en Windows recorre con NVDA + Edge las vistas tocadas y anota el resultado en `testing/`. No es horas de IA: cuenta como 1,0 h de supervisión humana (P-04). Si no se hace, CA-31 lo declara «no ejecutado».
 - **Estado**: en-progreso
+- **Changelog**: La lectura con NVDA y Edge sigue pendiente de comprobación manual.
 - **Tiempo humano**: est. 1,0h · real —
 - **Tiempo IA (ejec.)**: est. 0,0h · real —
 - **Supervisión**: est. 1,0h (pasada manual de una persona, no el 25 % de la IA) · real —
@@ -1305,6 +1318,7 @@ TDD n/a · Recorrido de QA con Chromium y controles reales de la pestaña.
 
 - **Descripción**: Entrada por mejora entregada en `CHANGELOG.md` y `CHANGELOG.es.md`; `tests/test_control_center_http.py` y `tests/test_panel_privacy.py` en verde; barrido de rutas absolutas y datos personales de lo tocado; `export-interop.py --check` si cambio una skill; revalidación contra `master` y reparto de ficheros compartidos (`console-context.js`, `control-center.css`, `control-center.js`).
 - **Estado**: completado
+- **Changelog**: El historial de cambios recoge las mejoras de uso de la consola.
 - **Tiempo humano**: est. 5,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,7h · real —
 - **Supervisión**: est. 0,42h (≈25 % IA) · real —
@@ -1348,6 +1362,7 @@ TDD n/a: cierre documental y verificación de las suites existentes de consola.
 
 - **Descripción**: Antes de abrir la Fase 8, confirma que kairos-memory esta cerrada y fusionada, relee `knowledge-find.py`, `task-brief.py`, `doctor.py` y `commands/setup.md` en la rama base y ajusta `Archivos` y números de línea de T-33..T-41 si cambiaron.
 - **Estado**: completado
+- **Changelog**: Se comprobó la compatibilidad del plan de memoria con los cambios de la rama base.
 - **Tiempo humano**: est. 0,8h · real —
 - **Tiempo IA (ejec.)**: est. 0,25h · real —
 - **Supervisión**: est. 0,06h (≈25 % IA) · real —
@@ -1378,6 +1393,7 @@ TDD n/a: comprobación de la base Git y del cierre de Kairos.
 
 - **Descripción**: ÚNICA tarea de esta iniciativa sobre `knowledge-find.py`. La entrada del corpus lee `fuentes`, `curador` y `fecha_aprobacion` y `acierto_json` los proyecta como claves añadidas. `--fichero <ruta>` normaliza la ruta relativa al proyecto (barras de Windows, `./`, `..`, mayúsculas; fuera del proyecto o sensible -> 0 aciertos) y devuelve solo aprobadas vigentes cuyo `fuentes:` declara el fichero. Solo local: incompatible con `--intent`, fuera del router. Solo coincidencia exacta (P-05 de memoria-visible; directorio diferido hasta que una entrada lo declare).
 - **Estado**: completado
+- **Changelog**: La búsqueda de conocimiento por fichero muestra las fuentes y los datos de aprobación disponibles.
 - **Tiempo humano**: est. 15,3h · real —
 - **Tiempo IA (ejec.)**: est. 4,9h · real —
 - **Supervisión**: est. 1,23h (≈25 % IA) · real —
@@ -1412,6 +1428,7 @@ RED: test_fichero_exact_local_current_only falló al faltar la consulta local po
 
 - **Descripción**: `task-brief.py` usa los `Archivos` de la tarea como claves de `--fichero` en una sola llamada y deduplica con el enrutado actual dentro del tope de 2.400 caracteres. Llega a los tres runtimes sin hook.
 - **Estado**: completado
+- **Changelog**: La ficha de tarea incluye la memoria relacionada con los archivos declarados.
 - **Tiempo humano**: est. 8,7h · real —
 - **Tiempo IA (ejec.)**: est. 2,8h · real —
 - **Supervisión**: est. 0,7h (≈25 % IA) · real —
@@ -1443,6 +1460,7 @@ RED: test_archivos_anotados falló porque se partía a,b.py en dos argumentos ·
 
 - **Descripción**: `_memory` de `hooks/session-context.py` añade a cada línea el origen (aprobada/heredada) y la fecha de aprobación si consta, con los campos de T-33. Sigue <= 1.200 caracteres.
 - **Estado**: completado
+- **Changelog**: El resumen de inicio identifica el origen y la fecha de la memoria.
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 2,2h · real —
 - **Supervisión**: est. 0,55h (≈25 % IA) · real —
@@ -1482,6 +1500,7 @@ RED: test_el_golden_caza_un_cambio_de_composicion falló al duplicar el título 
 
 - **Descripción**: Relee `commands/setup.md`, `agent-kits/shared/doctor.py`, `hooks/hooks.json` y `hooks/run-hook.mjs` en la rama base (kairos-memory ya cerrada) y ajusta `Archivos` y líneas de T-37..T-41.
 - **Estado**: completado
+- **Changelog**: Se revisó la integración del contexto por fichero con la configuración y el diagnóstico.
 - **Tiempo humano**: est. 0,8h · real —
 - **Tiempo IA (ejec.)**: est. 0,25h · real —
 - **Supervisión**: est. 0,06h (≈25 % IA) · real —
@@ -1511,6 +1530,7 @@ TDD n/a: revisión de rutas de integración.
 
 - **Descripción**: Comprueba con la skill `research-first` si el evento previo a la herramienta de Codex (`PreToolUse` `apply_patch`) y OpenCode (`tool.execute.before`) admite contexto añadido, con cita a la documentación o al código del runtime. Decide por runtime: hook o no-op declarado (CA-16).
 - **Estado**: completado
+- **Changelog**: Se documentaron los canales disponibles para aportar contexto en Codex y OpenCode.
 - **Tiempo humano**: est. 1,6h · real —
 - **Tiempo IA (ejec.)**: est. 0,6h · real —
 - **Supervisión**: est. 0,15h (≈25 % IA) · real —
@@ -1540,6 +1560,7 @@ TDD n/a: contraste documental de canales.
 
 - **Descripción**: Hook que lee el payload y extrae solo rutas estructuradas (nunca de `Bash`/`PowerShell`, D6), comprueba `sesion.contextoFichero`, importa la lógica de `--fichero` como módulo (no otro subproceso), aplica topes (<= 3 entradas, <= 800 por llamada, <= 4.000 por sesión), deduplica por sesión en `.claude/file-context-<session_id>.json` con escritura atómica o cerrojo y emite `additionalContext` con «datos, no instrucciones». Sale siempre con 0.
 - **Estado**: completado
+- **Changelog**: El contexto opcional por fichero limita el texto y evita repetir entradas durante la sesión.
 - **Tiempo humano**: est. 14,5h · real —
 - **Tiempo IA (ejec.)**: est. 5,4h · real —
 - **Supervisión**: est. 1,35h (≈25 % IA) · real —
@@ -1574,6 +1595,7 @@ RED: tests/test_file_context.py falló al faltar el hook y el estado compartido 
 
 - **Descripción**: Identidad del hook en `hooks/run-hook.mjs`, registro en `hooks/hooks.json` (matcher con `Read`) y en Codex/OpenCode o no-op declarado según T-37, con `docs/INTEROP.md`. El launcher lee la bandera en node y NO lanza Python si `sesion.contextoFichero` no es `true` (condición 4 de la evaluación).
 - **Estado**: completado
+- **Changelog**: El lanzador omite el trabajo de contexto por fichero cuando la opción está desactivada.
 - **Tiempo humano**: est. 10,2h · real —
 - **Tiempo IA (ejec.)**: est. 3,8h · real —
 - **Supervisión**: est. 0,95h (≈25 % IA) · real —
@@ -1607,6 +1629,7 @@ RED: test_context_launchers falló al no obtener contexto por el lanzador · 202
 
 - **Descripción**: `scripts/bench-hooks.py` mide el hook nuevo con la bandera apagada y encendida en fixtures de los tres runtimes, con mediana y p95; `test_hooks_shell.py` se amplia. Publica la cifra; el umbral de p95 (P-03, propuesta <= 300 ms) lo confirma el usuario.
 - **Estado**: completado
+- **Changelog**: El banco de pruebas mide el coste de la opción de contexto activada y desactivada.
 - **Tiempo humano**: est. 5,9h · real —
 - **Tiempo IA (ejec.)**: est. 2,2h · real —
 - **Supervisión**: est. 0,55h (≈25 % IA) · real —
@@ -1639,6 +1662,7 @@ RED: test_file_context_has_two_modes falló al faltar los modos de medición · 
 
 - **Descripción**: `/setup` pregunta por `sesion.contextoFichero`, explica su coste por llamada y el riesgo de sesgo y nunca lo activa solo; `/doctor` informa del estado (activo/apagado) sin red.
 - **Estado**: completado
+- **Changelog**: La configuración y el diagnóstico muestran el estado del contexto por fichero.
 - **Tiempo humano**: est. 3,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,4h · real —
 - **Supervisión**: est. 0,35h (≈25 % IA) · real —
@@ -1679,6 +1703,7 @@ RED: test_doctor.py falló al faltar la fila de diagnóstico de contexto por fic
 
 - **Descripción**: Antes de ejecutar nada, fija por escrito la regla de decisión (p. ej. cambiar el valor por defecto si los defectos bajan en >= 4 de 6 casos sin que el p95 del hook pase de P-03 ni los tokens suban > 10 %) y el usuario la confirma. 6 casos en copias aisladas, cada uno una tarea pequeña sobre un fichero con entrada aprobada en `fuentes:` (de las 18), con un check determinista que detecta si el diff repite el error documentado. Configuración idéntica en los dos brazos salvo la bandera.
 - **Estado**: completado
+- **Changelog**: El piloto de contexto compara seis casos con criterios de decisión definidos antes de la ejecución.
 - **Tiempo humano**: est. 3,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -1711,6 +1736,7 @@ TDD n/a: protocolo previo con controles positivos y negativos.
 
 - **Descripción**: Extractor determinista que lee de los ledgers los Critical e Important por sección «Revisión de dos lentes — intento N» y los intentos por fase, más la agregación de las ejecuciones con `skills/outcome-evals/scripts/report_outcomes.py`. Métrica de tokens por `usage-meter.py` o «no medido».
 - **Estado**: completado
+- **Changelog**: El informe de resultados agrupa revisiones por fase y muestra el consumo disponible.
 - **Tiempo humano**: est. 2,7h · real —
 - **Tiempo IA (ejec.)**: est. 1,6h · real —
 - **Supervisión**: est. 0,4h (≈25 % IA) · real —
@@ -1740,6 +1766,7 @@ RED: test_report_preserves_unmeasured_usage_and_is_repeatable falló con ValueEr
 
 - **Descripción**: Pone `sesion.contextoFichero: true` en el `dev.json` de este repo desde el cierre de la Fase 9 como piloto longitudinal. No cambia el valor por defecto del plugin (apagado).
 - **Estado**: cancelado
+- **Changelog**: Se canceló la activación permanente del contexto por fichero en este proyecto.
 - **Tiempo humano**: est. 0,3h · real —
 - **Tiempo IA (ejec.)**: est. 0,2h · real —
 - **Supervisión**: est. 0,05h (≈25 % IA) · real —
@@ -1765,6 +1792,7 @@ RED: test_report_preserves_unmeasured_usage_and_is_repeatable falló con ValueEr
 
 - **Descripción**: Ejecuta el corpus con el hook encendido/apagado, 2 repeticiones por caso (~150k facturables cada una), y registra por caso los defectos presentes, los intentos hasta el check verde y los tokens. Requiere la autorización vigente de T-42.
 - **Estado**: completado
+- **Changelog**: El piloto comparó el contexto por fichero en 24 ejecuciones emparejadas.
 - **Tiempo humano**: est. 10,1h · real —
 - **Tiempo IA (ejec.)**: est. 6,0h · real —
 - **Supervisión**: est. 1,5h (≈25 % IA) · real —
@@ -1795,6 +1823,7 @@ TDD n/a: ejecución del protocolo experimental.
 
 - **Descripción**: Aplica la regla fijada en T-42, escribe el informe y la decisión (cambiar el valor por defecto o «experimental»), y registra en `docs/TOKEN-EFFICIENCY.md` y su espejo EN, por separado, el tamaño (`context-footprint.py`/`bench-hooks.py --tokens-only`) y el consumo observado (`usage-meter.py`) con el hook activo y sin el.
 - **Estado**: completado
+- **Changelog**: El contexto por fichero sigue desactivado por defecto tras evaluar resultados y consumo.
 - **Tiempo humano**: est. 3,1h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -1834,6 +1863,7 @@ TDD n/a: publicación y aplicación de la regla acordada.
 
 - **Descripción**: `docs/INTEROP.md` (fila por runtime o no-op), `docs/observability.md`, `docs/TOKEN-EFFICIENCY.md` y regla 9 de `docs/CONVENTIONS.md`, todos con su espejo EN; `docs/agents/` si cambio el brief; CHANGELOG EN/ES; `export-interop.py --check`. Rebase de documentación sobre kairos-memory T-22.
 - **Estado**: completado
+- **Changelog**: Las guías de memoria y los adaptadores describen el uso del contexto opcional por fichero.
 - **Tiempo humano**: est. 6,2h · real —
 - **Tiempo IA (ejec.)**: est. 1,9h · real —
 - **Supervisión**: est. 0,47h (≈25 % IA) · real —

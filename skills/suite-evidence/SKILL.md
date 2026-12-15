@@ -27,6 +27,14 @@ Para generar las entradas o investigar un resultado incompleto, lee el
 El ejecutor de cada proyecto decide qué pruebas se lanzan. Si falta el script, informa de
 la limitación y conserva por separado los recuentos de origen.
 
+## Decidir si repetir
+
+Añade `--diagnose` para recibir una acción por destino. Ante una regresión, compara los dos
+informes y aísla qué cambió. Si se repite el estado del fallo, busca una prueba que distinga
+dos causas. Tras dos reintentos efectivos de un caso aún abierto, detén las repeticiones
+y entrega la evidencia al responsable. La herramienta solo lee informes y conserva el
+veredicto original. Consulta el contrato para interpretar los recuentos.
+
 ## Interpretación
 
 - Salida 0 y `passed` requieren todos los destinos con el recuento previsto y casos aprobados.

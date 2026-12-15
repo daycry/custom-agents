@@ -13,11 +13,30 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Added
 
+- `suite-evidence --diagnose` identifies repeated failures and regressions by target. The home view reuses ledger counts while the contents remain unchanged.
 - The `ci-triage` agent and `suite-evidence` skill reconcile local JUnit results across platforms and distinguish recovered failures from clean runs.
 - Optional Claude Mem notes and milestones, plus Kwipu exports with a manifest and source checks before and after queries. Both adapters require explicit activation.
 
 - The console shows memory provenance, task transitions and integration status. The session list preserves keyboard focus and the help dialog covers five common goals.
 - Local file lookup with `knowledge-find.py --fichero`, task brief matches and an optional file context hook for Claude Code and Codex. The hook is off by default.
+
+### Fixed — initiative `kwipu-metadata` (2026-11-02)
+
+- Kwipu preserves the titles and tags of approved entries.
+
+### Fixed — initiative `session-visibility` (2026-11-02)
+
+- The console discovers Codex sessions for the project.
+- External sessions are listed separately from controllable connections.
+- Run details show duration, tokens, cost and sources when available.
+
+### Fixed — initiative `knowledge-verification` (2026-11-03)
+
+- Knowledge verification reports missing hashes and mismatched chunks.
+
+### Fixed — initiative `guardrail-rama-del-worktree` (2026-12-14)
+
+- Branch checks now use the repository of each file and distinguish the worktree branch from the main checkout.
 
 ### Fixed
 

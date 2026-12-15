@@ -93,6 +93,40 @@ def read_report(path, remaining):
     return cases, hashlib.sha256(raw).hexdigest(), len(raw)
 
 
+class RetryHistory:
+    """Track only outcomes of cases actually retried within one target."""
+
+    def __init__(self):
+        self.attempts = Counter()
+        self.repeated = set()
+        self.regressions = set()
+
+    def observe(self, key, previous, outcome):
+        if outcome == 'skipped':
+            return
+        self.attempts[key] += 1
+        self.repeated.discard(key)
+        if outcome in FAILURES:
+            if previous == outcome:
+                self.repeated.add(key)
+            if previous in ('passed', 'recovered'):
+                self.regressions.add(key)
+
+    def guidance(self, target, opened):
+        exhausted = sum(self.attempts[key] >= 2 for key in opened)
+        if self.regressions:
+            action = 'inspect_regression'
+        elif exhausted:
+            action = 'stop_retrying'
+        elif self.repeated:
+            action = 'change_hypothesis'
+        else:
+            action = {'failed': 'isolate_failure', 'incomplete': 'complete_evidence',
+                      'recovered': 'verify_recovery', 'passed': 'done'}[target['status']]
+        return {'action': action, 'exhausted': exhausted, 'repeated': len(self.repeated),
+                'regressions': len(self.regressions)}
+
+
 def summarize(args):
     targets = {}
     for label, amount in pairs(args.expect):
@@ -104,6 +138,7 @@ def summarize(args):
 
     budget = 32 * 1024 * 1024
     states = {label: {} for label in targets}
+    histories = {label: RetryHistory() for label in targets} if args.diagnose else {}
     ever_failed = {label: set() for label in targets}
     for retry, values in ((False, args.report), (True, args.retry)):
         for label, path in pairs(values):
@@ -116,6 +151,8 @@ def summarize(args):
                 raise Invalid('unknown_case')
             for key, outcome in cases.items():
                 previous = current.get(key)
+                if retry and histories:
+                    histories[label].observe(key, previous, outcome)
                 if outcome == 'skipped' and previous in FAILURES:
                     continue
                 if outcome in FAILURES:
@@ -139,6 +176,8 @@ def summarize(args):
             status = 'recovered'
         target.update({k: counts[k] for k in ('passed', 'recovered', 'skipped', 'failed', 'errors')})
         target.update(status=status, total=len(current), open_ids=opened[:50])
+        if histories:
+            target['diagnosis'] = histories[label].guidance(target, opened)
     status = max((t['status'] for t in targets.values()), key=priorities.index)
     return {'version': 1, 'status': status, 'targets': targets}
 
@@ -150,6 +189,7 @@ class Parser(argparse.ArgumentParser):
 
 def main(argv=None):
     parser = Parser(description=__doc__, allow_abbrev=False)
+    parser.add_argument('--diagnose', action='store_true', help='Suggest a bounded next step per target')
     parser.add_argument('--expect', metavar='TARGET=COUNT', action='append', required=True)
     parser.add_argument('--report', metavar='TARGET=XML', action='append', default=[])
     parser.add_argument('--retry', metavar='TARGET=XML', action='append', default=[])

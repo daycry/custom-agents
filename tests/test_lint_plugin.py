@@ -1333,3 +1333,19 @@ def test_grupo_hooks_valido_sigue_sin_errores(tmp_path):
     _hooks_json(tmp, [{"matcher": "Write", "hooks": [{"type": "command", "command": "true"}]}])
     errs, _ = _lint_module().lint_hooks(tmp)
     assert errs == [], errs
+
+
+def test_native_cli_references_and_explicit_namespace(tmp_path):
+    root = str(tmp_path)
+    make_plugin(root, {'alpha': AGENT_OK.format(name='alpha')})
+    _escribe(root, 'commands/setup.md', "# setup\nUsa `/custom-agents:setup`.\n")
+    _escribe(root, 'commands/retro.md', "# retro\nUsa `/other:retro`.\n")
+    _escribe(root, 'docs/cli.md', ' '.join('`/' + name + '`' for name in
+             'hooks usage status context model effort compact mcp fast fork hookz'.split()))
+    for manifest in ('{}', 'null', '{', '{"name":"different"}', '{"name":"custom-agents"}'):
+        _escribe(root, '.claude-plugin/plugin.json', manifest)
+        code, out = run(root)
+        assert code == 0, out
+        assert ('command `setup`: nombre genérico' in out) == ('custom-agents' not in manifest), out
+        assert 'command `retro`: nombre genérico' in out, out
+        assert '/hookz' in out and out.count('cita el comando') == 1, out

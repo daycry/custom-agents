@@ -7,6 +7,8 @@
 
 # /roadmap-status — panel de estado del roadmap
 
+Si hay otro comando con el mismo nombre, invoca el del plugin con `/custom-agents:roadmap-status`.
+
 Produce una vista de un vistazo de la cartera de iniciativas en `docs/roadmap/`. **Lee** el roadmap y
 **escribe solo** `docs/roadmap/dashboard.md` y la carpeta `docs/roadmap/panel/`: no toca
 spec/evaluación/plan/tasks. Complemento visual de `/pm-cycle` (que define una a

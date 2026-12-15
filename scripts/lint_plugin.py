@@ -183,6 +183,7 @@ STEMS_PLACEHOLDER = {"x", "test_x"}
 # la documentación. `/doctor`, `/retro`… sí son nuestros y NO van aquí.
 COMANDOS_TOLERADOS = {
     "clear", "agents", "reload-plugins", "help", "config", "skill", "skills", "statusline",  # nativos
+    "hooks", "usage", "status", "context", "model", "effort", "compact", "mcp", "fast", "fork",
     "exit", "resume",                                                              # nativos (sesión)
     "plugin",                                                                      # nativo
     "algo", "nombre", "comando", "x",                                              # comodines
@@ -677,6 +678,12 @@ def _lint_ciclos_agentes(dep_graph):
 def _lint_namespacing(commands_dir, skills_dir):
     """Nombres genéricos en commands/skills (warning, riesgo de colisión sin namespace de plugin)."""
     warnings = []
+    manifest = os.path.join(os.path.dirname(commands_dir), ".claude-plugin", "plugin.json")
+    try:
+        plugin = json.loads(_leer(manifest)[1] or "{}")
+    except ValueError:
+        plugin = {}
+    namespace = plugin.get("name") if isinstance(plugin, dict) else None
     for d, kind, get_names in (
         (commands_dir, "command", lambda dd: [f[:-3] for f in os.listdir(dd) if f.endswith(".md")]),
         (skills_dir, "skill", lambda dd: [x for x in os.listdir(dd) if os.path.isdir(os.path.join(dd, x))]),
@@ -685,6 +692,10 @@ def _lint_namespacing(commands_dir, skills_dir):
             continue
         for nm in sorted(get_names(d)):
             if nombre_generico(nm, kind):
+                if kind == "command" and isinstance(namespace, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]*", namespace):
+                    body = _leer(os.path.join(d, nm + ".md"))[1] or ""
+                    if f"`/{namespace}:{nm}`" in body:
+                        continue
                 warnings.append(
                     f"{kind} `{nm}`: nombre genérico — sin instalar como plugin (namespace `custom-agents:`) "
                     f"puede chocar con otro `.claude/`. Ok si se usa como plugin.")

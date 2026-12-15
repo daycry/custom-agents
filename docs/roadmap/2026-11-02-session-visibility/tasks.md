@@ -27,6 +27,7 @@ No se cambia la configuración personal de hooks ni la caché del plugin.
 
 ### T-01 — Descubrir metadatos de sesiones nativas Codex del proyecto
 
+- **Changelog**: La consola descubre sesiones de Codex del proyecto.
 - **Estado**: completado
 - **Tipo**: backend
 - **Capacidades**: backend-practices, unit-tests
@@ -42,6 +43,7 @@ No se cambia la configuración personal de hooks ni la caché del plugin.
 
 ### T-02 — Mostrar sesiones externas y explicar la captura de actividad
 
+- **Changelog**: La consola distingue las sesiones externas de las conexiones controlables.
 - **Estado**: completado
 - **Tipo**: frontend
 - **Capacidades**: frontend-quality, unit-tests
@@ -69,6 +71,7 @@ No se cambia la configuración personal de hooks ni la caché del plugin.
 
 ### T-03 — Ficha de ejecución comprensible con métricas y procedencia
 
+- **Changelog**: El detalle muestra duración, tokens, coste y procedencia cuando están disponibles.
 - **Estado**: completado
 - **Tipo**: frontend
 - **Capacidades**: frontend-quality, backend-practices, unit-tests
