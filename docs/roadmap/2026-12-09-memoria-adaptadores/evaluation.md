@@ -25,7 +25,7 @@ generacion:
 | **Prioridad global** | Media |
 | **Solicitante** | Usuario (dueño del plugin) |
 | **Spec** | [`spec.md`](spec.md) (`aprobada`, enmendada el 2026-12-09: 29 criterios, CA-26..CA-29 nuevos; depende de [`kairos-memory`](../2026-11-26-kairos-memory/spec.md)) |
-| **Plan** | pendiente (handoff a planner) |
+| **Plan** | [Plan de implementación](improvement-plan.md) |
 | **Características evaluadas** | 8 |
 
 ---
@@ -345,7 +345,7 @@ Ya no aplica la escalada de P-04 (+8 h IA base si la capa HTTP no era pública):
 
 ## Siguiente paso
 
-Para **ejecutar** lo aprobado, genera el plan detallado con el agente **`planner`** (en esta misma carpeta, `improvement-plan.md` + `tasks.md`). Se proponen para planificar **C-01..C-08** en el orden sugerido, con C-03 diferible si la F7 de kairos-memory no ha cerrado o si el usuario no quiere los hitos. El plan puede escribirse ya, pero no debe arrancar la implementación hasta que se cumpla la condición 2 (y, recomendado, la 3). El `planner` heredará las horas y costes de esta evaluación por característica, mantendrá la partida de corrección por fase, recogerá A-1, A-3 y A-4 en los criterios y actualizará la fila **Plan** de esta evaluación y el campo `plan:` de la spec al crear el plan.
+El [plan](improvement-plan.md) y el [registro de tareas](tasks.md) recogen las ocho características aprobadas. La entrega de Kairos 4.1.0 ya incluye las fases y la T-25 que condicionaban el arranque. C-03 sigue siendo opcional.
 
 ---
 
