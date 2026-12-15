@@ -19,7 +19,7 @@ NUCLEO = (
 )
 DIRECTORIO_BACKENDS = Path("skills/knowledge-services/backends")
 TOOLS = ("remember", "publish_document", "revoke_document", "document_status", "event_status",
-         "capture_policy", "document_manifest")
+         "capture_policy", "document_manifest", "/api/memory/save", "/graph/snapshot", "export_dir")
 
 
 def _nombres_backends(raiz):

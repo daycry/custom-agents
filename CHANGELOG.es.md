@@ -13,12 +13,14 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Añadido
 
+- Claude Mem permite publicar notas y cierres opcionales. Kwipu exporta aprobados con manifiesto y valida las fuentes antes y después de consultar. Ambos requieren activación explícita.
+
 - La consola muestra el origen de la memoria, los cambios de estado de tareas y las integraciones. La lista de sesiones conserva el foco del teclado y la ayuda cubre cinco objetivos frecuentes.
 - Consulta local con `knowledge-find.py --fichero`, aciertos por archivo en el brief y contexto opcional para Claude Code y Codex, apagado por defecto.
 
 ### Corregido
 
-- Inicio elimina la segunda carga al arrancar y limita la actualización automática a cuatro lecturas cada cuatro segundos. El botón Actualizar sigue disponible.
+- Inicio evita la segunda carga al arrancar. Consulta la cartera cada dos segundos, las sesiones cada cuatro y los inventarios cada ocho. Actualizar renueva las cuatro fuentes. El contexto por fichero evita releer el corpus para rutas ya mostradas en la sesión.
 - Al comprobar una edición en un worktree se usa la rama Git de ese directorio.
 - Un rechazo HTTP 422 de Kairos al escribir requiere corregir la entrada antes del reenvío.
 
