@@ -43,13 +43,13 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 | Fase 3 — Memoria en la consola (E1, E2) | 4 | 4 | 100.0% | 0 / 33,6h | 0 / 9,2h | 0 / 2,3h | 0 / 6,59M |
 | Fase 4 — Actividad, errores y espera progresiva | 6 | 6 | 100.0% | 0 / 38,4h | 0 / 13,2h | 0 / 3,3h | 0 / 9,47M |
 | Fase 5 — Sesiones | 3 | 3 | 100.0% | 0 / 17,6h | 0 / 5,2h | 0 / 1,3h | 0 / 3,73M |
-| Fase 6 — Integraciones, Capacidades y ayuda | 0 | 5 | 0% | 0 / 34,8h | 0 / 9,8h | 0 / 2,45h | 0 / 7,03M |
+| Fase 6 — Integraciones, Capacidades y ayuda | 5 | 5 | 100.0% | 0 / 34,8h | 0 / 9,8h | 0 / 2,45h | 0 / 7,03M |
 | Fase 7 — Guía, pruebas y cierre de la consola | 0 | 6 | 0% | 0 / 32,0h | 0 / 9,5h | 0 / 3,38h | 0 / 6,80M |
 | Fase 8 — Consulta por fichero sin hook (E4a, E4b, E5) | 0 | 4 | 0% | 0 / 30,8h | 0 / 10,15h | 0 / 2,54h | 0 / 7,23M |
 | Fase 9 — Hook de contexto por fichero (E4c, opt-in apagado) | 0 | 6 | 0% | 0 / 36,8h | 0 / 13,65h | 0 / 3,41h | 0 / 9,82M |
 | Fase 10 — Piloto en este repo y A/B | 0 | 5 | 0% | 0 / 19,2h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
 | Fase 11 — Cierre conjunto | 0 | 2 | 0% | 0 / 10,4h | 0 / 3,2h | 0 / 0,8h | 0 / 2,30M |
-| **TOTAL** | **17** | **48** | **35.4%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
+| **TOTAL** | **22** | **48** | **45.8%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -895,14 +895,15 @@ RED: `tests/console-live.test.mjs (aria-current, nombre accesible, foco por ID, 
 
 ## Fase 6 — Integraciones, Capacidades y ayuda
 
-**Estado**: en-progreso · **Estimado**: 9,8h IA · **Real**: — · **Coste est.**: 1.795 € · **Tokens est.**: 7,03M
+**Estado**: completado · **Estimado**: 9,8h IA · **Real**: — · **Coste est.**: 1.795 € · **Tokens est.**: 7,03M
 
 > Serializada en `console-context.js`: T-21 -> T-25.
 
 ### T-21 — U4 servidor: estados de Integraciones con ruta relativa
 
 - **Descripción**: `integrations()` distingue «sin servicios declarados», «servicios desactivados» y «configuración ilegible», con la ruta relativa y sin red fuera de `127.0.0.1`. No cambia la configuración que interpreta `integration-route.py`.
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-15
 - **Tiempo humano**: est. 6,5h · real —
 - **Tiempo IA (ejec.)**: est. 2,0h · real —
 - **Supervisión**: est. 0,5h (≈25 % IA) · real —
@@ -942,7 +943,8 @@ RED: `tests/test_console_integrations_states.py (estados de Integraciones)` fall
 ### T-22 — U4 cliente: tarjetas, operación en texto llano, Reintentar lectura y ayuda
 
 - **Descripción**: El cliente pinta cada estado y **Reintentar lectura**, nombra la operación en texto llano («Permite solicitar lectura de tareas»), renombra el botón a **Preparar configuración en una conversación**, retira «puerto común» y «core» y añade la ayuda «¿Qué se ha comprobado?».
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-15
 - **Tiempo humano**: est. 7,9h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -985,7 +987,8 @@ RED: `tests/console-live.test.mjs + tests/test_console_errors_and_live_region.py
 ### T-23 — U5 datos: conflictos con las dos procedencias y tipo en la proyección
 
 - **Descripción**: Comprueba y, si falta, añade como claves sin renombrar los datos de `runtime`, `kind`, `name` e `ids` y `extensions.conflicts` en la proyección del catálogo que recibe el cliente (conflictos de más de dos piezas: se listan todas).
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-15
 - **Tiempo humano**: est. 4,6h · real —
 - **Tiempo IA (ejec.)**: est. 1,3h · real —
 - **Supervisión**: est. 0,33h (≈25 % IA) · real —
@@ -1018,7 +1021,8 @@ RED: `tests/test_console_service.py (procedencias de conflicto)` falló con KeyE
 ### T-24 — U5 cliente: tres grupos, filtros de ámbito/entorno/tipo, conflictos y vacío
 
 - **Descripción**: Título «Qué puedes usar en este proyecto»; grupos «Especialistas», «Procedimientos y comandos» y «Herramientas y automatizaciones»; filtros de ámbito, entorno y tipo (P-08) combinados con el buscador; conflictos con las dos procedencias; «No se pudo leer el catálogo» + **Volver a consultar** distinto de «Ninguna coincidencia · Quitar filtros»; la etiqueta de tipo deja de usar el estilo de «Sin conexión»; acción **Preparar mensaje para usar este procedimiento**.
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-15
 - **Tiempo humano**: est. 9,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,8h · real —
 - **Supervisión**: est. 0,7h (≈25 % IA) · real —
@@ -1061,7 +1065,8 @@ RED: `tests/console-inventory.test.mjs (grupos, filtros, conflictos, ilegible)` 
 ### T-25 — U8: «Cómo empezar» con cinco objetivos
 
 - **Descripción**: El diálogo de ayuda ofrece cinco objetivos, cada uno con un ejemplo e **Ir a la sección**, que navega y cierra. Escape cierra sin navegar y el foco vuelve al botón de ayuda. «Buscar una decisión» usa los textos de E1/E2 ya entregados.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-15
 - **Tiempo humano**: est. 6,0h · real —
 - **Tiempo IA (ejec.)**: est. 1,3h · real —
 - **Supervisión**: est. 0,33h (≈25 % IA) · real —
@@ -1190,6 +1195,8 @@ RED: `tests/console-live.test.mjs (Cómo empezar)` falló con 3 en rojo por aser
 - [ ] Levantar consola con fixture
 - [ ] Ejecutar escenarios
 - [ ] Registrar capturas
+
+**Deuda recibida (revisión intento 2 de la Fase 6, 2026-12-15)**: (1) durante el recálculo forzado tras un fallo, `catalog/refresh` responde `unavailable` con `freshness: refreshing, after_failure: true` y la consola vuelve a pintar «No se pudo leer el catálogo» hasta el siguiente sondeo (`console_snapshots.py:34`, `console-context.js:662`): debe mostrar la carga. (2) Ningún test HTTP cubre la ruta `catalog/refresh` de `control_center.py:122` (incluida su protección Host/Origin/cookie+Bearer); el E2E o una prueba de `test_control_center_http.py` debe fijarla. Sondas en el scratchpad `mv/rev/f6-2/` (`snap2.py`, `test_http_refresh.py`).
 
 **Notas**: Origen: `consola-ux` C13 (Transversal consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Defectos de UI que solo salen en navegador real (`session-visibility`). Ver `test-plan.md`.
 
@@ -1970,4 +1977,22 @@ Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D sin hallazgos
 
 Selección (`review-lens-select`, `377184c..3456e43`): C marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-18 limpia, T-19 limpia, T-20 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: Fase 6 (T-21 a T-25) - fix1 verificado; 0 Critical ni Important; 2 Minor de T-24 a deuda (T-21, T-22, T-23, T-24, T-25)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-21","T-22","T-23","T-24","T-25"],"hallazgos":[{"correccion":"deuda con destino T-28","estado":"deuda","evidencia":"skills/plugin-panel/scripts/console_snapshots.py:34; console-context.js:662 (sonda mv/rev/f6-2/snap2.py)","gap":"durante el recalculo forzado tras un fallo la consola vuelve a pintar No se pudo leer el catalogo hasta el siguiente sondeo","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-24"]},{"correccion":"deuda con destino T-28","estado":"deuda","evidencia":"skills/plugin-panel/scripts/control_center.py:122 (sonda mv/rev/f6-2/test_http_refresh.py)","gap":"ningun test HTTP cubre la ruta catalog/refresh: borrar su linea deja los tests en verde","grado":"Minor","id":"H2","origen":["A"],"reclasificado_desde":null,"tareas":["T-24"]}],"id":"R2:T-21,T-22,T-23,T-24,T-25","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-21":"limpia","T-22":"limpia","T-23":"limpia","T-24":"limpia","T-25":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"ruta HTTP nueva catalog/refresh y nombres de archivo en la respuesta"},"D":{"marcada":false,"motivo":"la lente D del intento 1 no hallo nada; el recalculo forzado lo midio la lente B"},"rango":"9d8e126..22cc660"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | durante el recalculo forzado tras un fallo la consola vuelve a pintar No se pudo leer el catalogo hasta el siguiente sondeo (B) | T-24 | deuda aceptada: deuda con destino T-28 | skills/plugin-panel/scripts/console_snapshots.py:34; console-context.js:662 (sonda mv/rev/f6-2/snap2.py) |
+| 2 | Minor | ningun test HTTP cubre la ruta catalog/refresh: borrar su linea deja los tests en verde (A) | T-24 | deuda aceptada: deuda con destino T-28 | skills/plugin-panel/scripts/control_center.py:122 (sonda mv/rev/f6-2/test_http_refresh.py) |
+
+Selección (`review-lens-select`, `9d8e126..22cc660`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-21 limpia, T-22 limpia, T-23 limpia, T-24 limpia, T-25 limpia.
 <!-- fin del registro de revisión -->
