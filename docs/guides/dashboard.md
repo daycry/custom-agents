@@ -48,6 +48,11 @@ de acciones y proyectos; Escape cierra los cuadros. Los controles tienen texto,
 foco de teclado y una presentación adaptada a pantallas pequeñas. Un número ausente
 se muestra como dato sin confirmar; no se convierte en cero para completar la vista.
 
+En **Inicio**, la consola consulta la cartera cada dos segundos, las sesiones cada
+cuatro y los inventarios cada ocho. Las pestañas ocultas y los diálogos abiertos
+pausan el sondeo. **Actualizar vista** consulta las cuatro fuentes en el momento.
+Si una respuesta tarda, la consola omite los turnos perdidos para evitar ráfagas.
+
 ## W-23. Preparar la consola común e incorporar proyectos
 
 **Situación.** La responsable de área quiere consultar Portal y Facturación desde
