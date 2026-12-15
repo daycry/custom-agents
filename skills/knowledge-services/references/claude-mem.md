@@ -20,11 +20,10 @@ Añade este bloque dentro de `backends` en `.claude/knowledge-services/taxonomy.
 
 Activa `enabled` en el destino y declara `routing.notes` por categoría. Usa `true` para el cuerpo aprobado o `"summary"` para el resumen. Una categoría sin ruta queda fuera. La consulta requiere el mismo intent habilitado en las dos listas. Para un destino externo se exige HTTPS y `allow_remote: true`. La prueba opcional solo admite loopback.
 
-Desde la raíz del plugin, sustituye `PROYECTO` por la raíz del proyecto de prueba. Revisa las operaciones propuestas antes de publicar. Quitar una ruta puede retirar una proyección anterior.
+Desde la raíz del plugin, sustituye `PROYECTO` por la raíz del proyecto de prueba. Revisa las operaciones propuestas y consulta el procedimiento de publicación de `knowledge-services`. Los ejemplos de sincronización de esta guía son de solo lectura. Quitar una ruta puede retirar una proyección anterior.
 
 ```text
 python skills/knowledge-services/scripts/knowledge-sync.py --root PROYECTO --backend notes --dry-run
-python skills/knowledge-services/scripts/knowledge-sync.py --root PROYECTO --backend notes
 python skills/knowledge-services/scripts/knowledge-sync.py --root PROYECTO --backend notes --check
 python tests/integration/claude-mem-it.py
 ```

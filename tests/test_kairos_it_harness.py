@@ -755,8 +755,8 @@ def test_un_rechazo_de_la_lapida_falla_al_momento_sin_esperar_su_recibo(cli, fak
                 if call["name"] == "event_status" and call["arguments"]["event_id"] in delete_ids]
 
 
-@pytest.mark.parametrize("rejection", ["isError", "HTTP 422"])
-def test_un_rechazo_del_resumen_falla_como_captura_sin_esperar_el_recibo(cli, fake_mcp, rejection):
+@pytest.mark.parametrize("rejection", ["isError", "HTTP 422", "HTTP 502"])
+def test_el_resumen_distingue_rechazo_definitivo_de_entrega_incierta(cli, fake_mcp, rejection):
     run, _ = cli
     reflected = "contenido privado reflejado " + " ".join(KEYS)
     rejected_at = []
@@ -766,7 +766,7 @@ def test_un_rechazo_del_resumen_falla_como_captura_sin_esperar_el_recibo(cli, fa
                 if name == "remember" and args["event"]["event_type"] == "summary":
                     rejected_at.append(monotonic())
                     action = ({"error": f"Input validation error: {reflected}"} if rejection == "isError"
-                              else {"status": 422, "body": reflected})
+                              else {"status": 422 if rejection == "HTTP 422" else 502, "body": reflected})
                 return super()._tool_response(message, name, args, action)
 
         server.RequestHandlerClass = RejectSummary
@@ -778,12 +778,12 @@ def test_un_rechazo_del_resumen_falla_como_captura_sin_esperar_el_recibo(cli, fa
     assert len(rejected_at) == 1
     assert [call["arguments"]["event"]["event_type"] for call in tool_calls(server)
             if call["name"] == "remember"] == ["summary"]
-    if rejection == "isError":
-        # Un rechazo de la herramienta va a dead-letter: es definitivo y se informa al momento.
+    if rejection in ("isError", "HTTP 422"):
+        # Ambos rechazos son definitivos. Un 422 se produce antes de persistir la entrada.
         assert finished_at - rejected_at[0] < 6, final_line(result)
         assert final_line(result).startswith("kairos-it: FALLO captura episódica:")
     else:
-        # El adaptador clasifica un HTTP de escritura no atribuible a la herramienta como incierto
+        # Un 502 deja la entrega en estado incierto
         # (no sabe si el servidor lo aplicó), igual que una respuesta perdida: solo la espera del
         # recibo distingue los dos casos. Falla sin dar OK y con un motivo veraz, tras la espera.
         assert re.match(r"kairos-it: FALLO estado episódico: .*recibo", final_line(result)), final_line(result)
