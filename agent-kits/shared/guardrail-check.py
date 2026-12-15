@@ -3119,40 +3119,43 @@ def _analiza_segmento(crudo, branch, _depth, _env, _xargs, base_cambiada, incomp
 
 
 # --------------------------------------------------------------- decisión ----
-_HOSTS_LOCALES = frozenset(("localhost", "127.0.0.1", "::1", "[::1]", "0:0:0:0:0:0:0:1"))
+_NO_CLASIFICABLE = object()   # forma de ruta que la guardia no sabe atribuir a un repositorio: se deniega
+_UNIDAD = re.compile(r"[A-Za-z]:(?:/|$)")
 
 
-def _ruta_local(rel):
-    """Ruta local equivalente a `rel` o None si es una UNC de red (que no se recorre: sería E/S de red en el hook).
+def _forma_local(rel):
+    r"""Forma clasificable de `rel` por LISTA BLANCA, o None si no la tiene (la escritura se deniega).
 
-    Quita el prefijo de ruta larga o de dispositivo (`\\\\?\\`, `\\\\.\\`) y traduce el recurso administrativo de
-    este equipo (`\\\\localhost\\C$\\…`, también tras `\\\\?\\UNC\\`) a su unidad, para que ninguna de esas formas esquive
-    la clasificación por la ruta real."""
+    POSIX: la ruta tal cual; una doble barra inicial es una ruta absoluta (el kernel la resuelve como `/`).
+    Windows, solo tres formas: con letra de unidad, relativa sin prefijo, o un prefijo de dispositivo
+    (`\\?\`, `\\.\`, o el `//` que deja `normpath`) seguido de una unidad. Toda UNC (de red o de loopback,
+    también tras `UNC\`) queda fuera sin tocar la red: la guardia no puede saber su rama. Cualquier otra forma
+    local (volumen por GUID, `GLOBALROOT`, raíz de la unidad actual) solo vale si `realpath` la lleva a una unidad."""
+    if os.name != "nt":
+        return "/" + rel.lstrip("/") if rel.startswith("//") else rel
     s = rel.replace("\\", "/")
-    bajo = s.lower()
-    for prefijo in ("//?/", "//./"):
-        if bajo.startswith(prefijo):
-            s = s[len(prefijo):]
-            if s.lower().startswith("unc/"):
-                s = "//" + s[4:]
-            break
-    if not s.startswith("//"):
+    if _UNIDAD.match(s) or not s.startswith("/"):
         return s
-    partes = s[2:].split("/", 2)
-    host = partes[0].lower()
-    if re.fullmatch(r"[a-z]:", host):   # `//./C:/…` llega como `//C:/…` tras el normpath de `normalize_path`
-        return s[2:]
-    recurso = partes[1] if len(partes) > 1 else ""
-    # El nombre de este equipo sin red: `COMPUTERNAME` en Windows, `uname` en POSIX (los hooks no importan `socket`).
-    propio = (os.environ.get("COMPUTERNAME") or (os.uname().nodename if hasattr(os, "uname") else "")).lower() or None
-    if (host in _HOSTS_LOCALES or host == propio) and re.fullmatch(r"[A-Za-z]\$", recurso):
-        return recurso[0] + ":/" + (partes[2] if len(partes) > 2 else "")
-    return None
+    dispositivo = s.startswith(("//?/", "//./"))
+    resto = s[4:] if dispositivo else s[2:] if s.startswith("//") else None
+    if resto is not None:
+        if _UNIDAD.match(resto):
+            return resto
+        if not dispositivo or resto.split("/", 1)[0].lower() == "unc":
+            return None   # UNC: `//host/…`, `//UNC/…` tras normpath, `//?/UNC/…`, `//./UNC/…`
+    try:
+        real = os.path.realpath(rel).replace("\\", "/")
+    except (OSError, ValueError):
+        return None
+    if real.startswith("//?/"):
+        real = real[4:]
+    return real if _UNIDAD.match(real) else None
 
 
 def _repositorio_externo(rel, project_dir):
     """Raíz del repositorio git (directorio con `.git`, fichero o carpeta) que contiene `rel` cuando su ruta REAL
-    está fuera del proyecto; None en otro caso (decide la rama del proyecto).
+    está fuera del proyecto; None si decide la rama del proyecto; `_NO_CLASIFICABLE` si la forma de la ruta no
+    permite saberlo (se deniega: ver `_forma_local`).
 
     La ruta se resuelve contra el proyecto (`..` incluido) y se canonicaliza con `realpath`, que deshace junctions,
     symlinks, nombres cortos 8.3 y el prefijo de ruta larga: un alias del propio proyecto nunca cuenta como externo,
@@ -3160,9 +3163,9 @@ def _repositorio_externo(rel, project_dir):
     El fichero no tiene que existir: se sube desde su directorio hasta la raíz del disco."""
     if not project_dir or not isinstance(rel, str) or not rel:
         return None
-    local = _ruta_local(rel)
+    local = _forma_local(rel)
     if local is None:
-        return None
+        return _NO_CLASIFICABLE
     try:
         candidato = local if os.path.isabs(local) else os.path.join(project_dir, local)
         real = os.path.normcase(os.path.realpath(candidato))
@@ -3170,7 +3173,7 @@ def _repositorio_externo(rel, project_dir):
     except (OSError, ValueError):
         return None
     if real.replace("\\", "/").startswith("//"):
-        return None
+        return _NO_CLASIFICABLE   # unidad de red mapeada: su rama no se puede consultar sin red
     if real == proyecto or real.startswith(proyecto.rstrip(os.sep) + os.sep):
         return None
     d = os.path.dirname(real)
@@ -3209,6 +3212,9 @@ def decide(payload, project_dir, cfg=None, branch=None, branch_fn=None, agent="i
                 if es_ledger(rel):
                     continue
                 raiz = _repositorio_externo(rel, project_dir) if branch_fn is not None else None
+                if raiz is _NO_CLASIFICABLE:
+                    return (f"no se puede saber en qué rama cae «{rel}» (ruta de red o forma de ruta no reconocida): "
+                            f"escribe con una ruta local del proyecto o de su worktree — P2 del implementer.")
                 if raiz is None:
                     if branch is None and branch_fn is not None:
                         branch = branch_fn(project_dir)
