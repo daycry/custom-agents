@@ -77,6 +77,7 @@ import json
 import os
 import posixpath
 import re
+import socket
 import shlex
 import stat
 import subprocess
@@ -3119,6 +3120,39 @@ def _analiza_segmento(crudo, branch, _depth, _env, _xargs, base_cambiada, incomp
 
 
 # --------------------------------------------------------------- decisión ----
+_HOSTS_LOCALES = frozenset(("localhost", "127.0.0.1", "::1", "[::1]", "0:0:0:0:0:0:0:1"))
+
+
+def _ruta_local(rel):
+    """Ruta local equivalente a `rel` o None si es una UNC de red (que no se recorre: sería E/S de red en el hook).
+
+    Quita el prefijo de ruta larga o de dispositivo (`\\\\?\\`, `\\\\.\\`) y traduce el recurso administrativo de
+    este equipo (`\\\\localhost\\C$\\…`, también tras `\\\\?\\UNC\\`) a su unidad, para que ninguna de esas formas esquive
+    la clasificación por la ruta real."""
+    s = rel.replace("\\", "/")
+    bajo = s.lower()
+    for prefijo in ("//?/", "//./"):
+        if bajo.startswith(prefijo):
+            s = s[len(prefijo):]
+            if s.lower().startswith("unc/"):
+                s = "//" + s[4:]
+            break
+    if not s.startswith("//"):
+        return s
+    partes = s[2:].split("/", 2)
+    host = partes[0].lower()
+    if re.fullmatch(r"[a-z]:", host):   # `//./C:/…` llega como `//C:/…` tras el normpath de `normalize_path`
+        return s[2:]
+    recurso = partes[1] if len(partes) > 1 else ""
+    try:
+        propio = socket.gethostname().lower()
+    except OSError:
+        propio = None
+    if (host in _HOSTS_LOCALES or host == propio) and re.fullmatch(r"[A-Za-z]\$", recurso):
+        return recurso[0] + ":/" + (partes[2] if len(partes) > 2 else "")
+    return None
+
+
 def _repositorio_externo(rel, project_dir):
     """Raíz del repositorio git (directorio con `.git`, fichero o carpeta) que contiene `rel` cuando su ruta REAL
     está fuera del proyecto; None en otro caso (decide la rama del proyecto).
@@ -3129,11 +3163,11 @@ def _repositorio_externo(rel, project_dir):
     El fichero no tiene que existir: se sube desde su directorio hasta la raíz del disco."""
     if not project_dir or not isinstance(rel, str) or not rel:
         return None
-    crudo = rel.replace("\\", "/")
-    if crudo.startswith("//"):
+    local = _ruta_local(rel)
+    if local is None:
         return None
     try:
-        candidato = rel if os.path.isabs(rel) else os.path.join(project_dir, rel)
+        candidato = local if os.path.isabs(local) else os.path.join(project_dir, local)
         real = os.path.normcase(os.path.realpath(candidato))
         proyecto = os.path.normcase(os.path.realpath(project_dir))
     except (OSError, ValueError):
