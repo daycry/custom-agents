@@ -295,3 +295,5 @@ flowchart TD
 [Memory workflows](memory.md) explain Graphify and external-service recovery.
 The [console startup contract](../../../skills/plugin-panel/references/control-center.md)
 provides the registry JSON, direct startup, resource budgets and protocol limits.
+
+The [console guide](console.md) explains, section by section, what each view answers, where to look first and where its data comes from, with a glossary.

@@ -1,6 +1,12 @@
 /* Safe DOM primitives. Repository and native text never enter innerHTML. */
 const ns='http://www.w3.org/2000/svg'
 export const $=id=>document.getElementById(id)
+export function focusById(id,{preventScroll=true}={}){
+ const node=$(id)
+ if(!node)return false
+ node.focus({preventScroll})
+ return document.activeElement===node
+}
 export const providers={'claude-code':'Claude Code',codex:'Codex',opencode:'OpenCode 2'}
 export const busy=new Set(['connecting','sending','queued','running','waiting','interrupting','disconnecting'])
 const states={

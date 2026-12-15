@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Bounded canonical memory snapshots and read-only compact projections.
 
-Trusted sibling readers/parsers remain the authority; this module never loads
-project code, adapters, native configuration, journals or cache indexes.
+Trusted sibling readers/parsers remain the authority. Journal reads only project
+exact citations; this module never loads project code, adapters or cache indexes.
 """
 import hashlib
 import importlib.util
@@ -24,7 +24,13 @@ MAX_RESULTS = 20
 MAX_ID = 256
 MAX_QUERY = 1000
 MAX_BODY = 12000
+JOURNAL_PATH = 'docs/knowledge/journal'
+JOURNAL_MAX_FILES = 32
+JOURNAL_MAX_BYTES = 256 * 1024
+JOURNAL_MAX_SECONDS = 0.25
 _CONTROLS = re.compile(r'[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]')
+_JOURNAL_DATE = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
+_JOURNAL_SESSION = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,159}')
 
 
 def _load(filename):
@@ -221,7 +227,92 @@ def snapshot(root, *, include_digests=False, deadline=None):
     return result(files, issues)
 
 
-def query(root, operation='search', text='', id='', area='', tipo='', limit=10):
+def _journal_identity(text):
+    """Read only the two scalar fields that identify a journal entry."""
+    header, separator, body = text.replace('\r\n', '\n').partition('\n---\n')
+    if not separator or not header.startswith('---\n'):
+        raise ValueError('invalid_journal_header')
+    fields = {}
+    for line in header.split('\n')[1:]:
+        name, _, value = line.partition(':')
+        if name.strip() not in ('fecha', 'session_id'):
+            continue
+        if name != name.strip() or name in fields:
+            raise ValueError('invalid_journal_identity')
+        value = value.strip()
+        fields[name] = json.loads(value) if value.startswith('"') else value
+    fecha, session = fields.get('fecha'), fields.get('session_id')
+    if (not isinstance(fecha, str) or not _JOURNAL_DATE.fullmatch(fecha)
+            or not isinstance(session, str) or not _JOURNAL_SESSION.fullmatch(session)):
+        raise ValueError('invalid_journal_identity')
+    datetime.fromisoformat(fecha)
+    return (fecha, session), body
+
+
+def journal_citations(root, identifier, *, max_files=JOURNAL_MAX_FILES, max_bytes=JOURNAL_MAX_BYTES):
+    """Scan journal Markdown within file, byte and elapsed-time budgets."""
+    result = {'status': 'incomplete', 'sessions': []}
+    if (not _valid_id(identifier) or _CONTROLS.search(identifier)
+            or type(max_files) is not int or not 0 < max_files <= JOURNAL_MAX_FILES
+            or type(max_bytes) is not int or not 0 < max_bytes <= JOURNAL_MAX_BYTES):
+        return result
+    deadline = time.monotonic() + JOURNAL_MAX_SECONDS
+    try:
+        reader = _load('local-read.py')
+        redactor = _load('redact.py')
+        if time.monotonic() >= deadline:
+            return result
+        listing = reader.list_names(root, JOURNAL_PATH, max_entries=MAX_SCAN,
+                                    scan_limit=MAX_SCAN, newest_first=True)
+    except Exception:
+        return result
+    if time.monotonic() >= deadline:
+        return result
+    if listing['status'] == 'not_found':
+        return dict(result, status='ok')
+    if listing['status'] not in ('ok', 'incomplete'):
+        return result
+    names = [name for name in listing['names'] if name.lower().endswith('.md')
+             and name.lower() != 'readme.md']
+    complete = listing['complete'] and len(names) <= max_files
+    # A period or colon is punctuation unless it continues the identifier.
+    exact = re.compile(r'(?<![\w./:\\-])' + re.escape(identifier) + r'(?![\w/\\-]|[.:][\w./:\\-])')
+    seen = set()
+    for name in names[:max_files]:
+        if time.monotonic() >= deadline or max_bytes <= 1:
+            complete = False
+            break
+        # The safe reader may consume one extra byte to detect file growth.
+        read = reader.read_bytes(root, JOURNAL_PATH + '/' + name, max_bytes=max_bytes - 1)
+        max_bytes -= read['bytes']
+        if time.monotonic() >= deadline:
+            complete = False
+            break
+        if read['status'] != 'ok':
+            complete = False
+            continue
+        try:
+            identity, body = _journal_identity(read['data'].decode('utf-8-sig'))
+            cited = exact.search(body)
+        except (ValueError, RecursionError):
+            complete = False
+            continue
+        if time.monotonic() >= deadline:
+            complete = False
+            break
+        fecha, session = identity
+        if cited and identity not in seen:
+            if redactor.redactar(session) != session:
+                complete = False
+                continue
+            seen.add(identity)
+            result['sessions'].append({'fecha': fecha, 'session_id': session})
+    if complete and time.monotonic() < deadline:
+        result['status'] = 'ok'
+    return result
+
+
+def query(root, operation='search', text='', id='', area='', tipo='', limit=10, *, include_detail=True):
     """Project safe read-only results. Invalid selectors never touch the corpus."""
     data = {'version': 1, 'source': 'canonical_knowledge',
             'observed_at': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
@@ -230,9 +321,7 @@ def query(root, operation='search', text='', id='', area='', tipo='', limit=10):
             'selected': None, 'related': None,
             'budget': {'files': 0, 'bytes': 0, 'entries': 0}}
     def issue(code):
-        if code not in data['issues']: data['issues'].append(code)
-        data['complete'] = False
-        if data['status'] in ('ok', 'not_found'): data['status'] = 'partial'
+        _query_issue(data, code)
     if not valid_request(operation, text, id, area, tipo, limit):
         data.update(status='invalid_request', complete=False, issues=['invalid_request'])
         return data
@@ -283,12 +372,16 @@ def query(root, operation='search', text='', id='', area='', tipo='', limit=10):
         return decimal
 
     def compact(e):
+        approved = e['ruta'].startswith('docs/knowledge/approved/')
+        fields = find.frontmatter(e['texto'])[0] if approved else {}
         return {'id': e['id'], 'tipo': clean(e['tipo']), 'estado': clean(e['estado']),
                 'estado_detalle': clean(e['estado_detalle']), 'titular': clean(e['titular']),
                 'area': clean(e['area']), 'version': projected_version(e),
                 'category': clean(e['category']) if e.get('category') is not None else None,
                 'evidencia': clean(e.get('evidencia'), 1000),
-                'origen': 'approved' if e['ruta'].startswith('docs/knowledge/approved/') else 'legacy',
+                **{field: clean(fields[field]) if fields.get(field) else None
+                   for field in ('curador', 'fecha_aprobacion', 'proposed_by')},
+                'origen': 'approved' if approved else 'legacy',
                 'ruta': clean(e['ruta'], 1000),
                 'source_sha256': hashlib.sha256(e['texto'].encode('utf-8')).hexdigest()}
     if operation == 'search':
@@ -304,41 +397,77 @@ def query(root, operation='search', text='', id='', area='', tipo='', limit=10):
             if data['complete']: data['status'] = 'not_found'
         else:
             e = matches[0]
-            if operation == 'show': data['selected'] = dict(compact(e), texto=clean(e['texto'], MAX_BODY, multiline=True))
-            else:
-                # The canonical relation methods use dictionary lookup: remove collided
-                # peers before invoking them, preserving unresolved successor identities.
-                unique = [x for x in eligible if counts[x['id'].casefold()] == 1]
-                relations = find.relaciones(unique, e)
-                result = {'sucesion': [], 'iniciativa': [], 'area': [], 'enlaces': []}
-                remaining_results = MAX_RESULTS
-                for group in result:
-                    rows = relations.get(group, [])
-                    if len(rows) > remaining_results: issue('result_budget')
-                    selected_rows = rows[:remaining_results]
-                    remaining_results -= len(selected_rows)
-                    for row in selected_rows:
-                        if group == 'sucesion':
-                            relation, target, identifier = row
-                            if not _valid_id(identifier):
-                                issue('identity_invalid')
-                                continue
-                            if clean(identifier, MAX_ID) != identifier:
-                                issue('identity_redacted')
-                                continue
-                            if target is None: issue('unresolved_relation')
-                            result[group].append({'relation': clean(relation), 'id': clean(identifier, MAX_ID), 'entry': compact(target) if target else None})
-                        else: result[group].append(compact(row))
-                data['related'] = result
-    def encoded_size(): return len(json.dumps(data, ensure_ascii=False).encode('utf-8'))
+            if operation == 'show':
+                data['selected'] = dict(compact(e), texto=clean(e['texto'], MAX_BODY, multiline=True))
+                if not include_detail:
+                    return bound_output(data)
+            # The canonical relation methods use dictionary lookup: remove collided
+            # peers before invoking them, preserving unresolved successor identities.
+            unique = [x for x in eligible if counts[x['id'].casefold()] == 1]
+            relations = find.relaciones(unique, e)
+
+            def vigente(entry, succession):
+                return entry['estado'] != 'obsoleta' and not any(
+                    relation == 'sustituida por' for relation, _, _ in succession)
+
+            result = {'sucesion': [], 'iniciativa': [], 'area': [], 'enlaces': []}
+            groups = result if operation == 'related' else ('sucesion',)
+            remaining_results = MAX_RESULTS
+            for group in groups:
+                rows = relations.get(group, [])
+                if len(rows) > remaining_results: issue('result_budget')
+                selected_rows = rows[:remaining_results]
+                remaining_results -= len(selected_rows)
+                for row in selected_rows:
+                    if group != 'sucesion':
+                        result[group].append(compact(row))
+                        continue
+                    relation, target, identifier = row
+                    if not _valid_id(identifier):
+                        issue('identity_invalid')
+                        continue
+                    if clean(identifier, MAX_ID) != identifier:
+                        issue('identity_redacted')
+                        continue
+                    entry = None
+                    if target is None:
+                        issue('unresolved_relation')
+                    else:
+                        entry = compact(target)
+                        if operation == 'show':
+                            entry['vigente'] = vigente(target, find._relaciones_sucesion(unique, target))
+                    result[group].append({'relation': clean(relation), 'id': identifier, 'entry': entry})
+            data['related'] = result
+            if operation == 'show':
+                data['selected']['vigente'] = vigente(e, relations['sucesion'])
+                data['citations'] = journal_citations(root, e['id'])
+    return bound_output(data)
+
+
+def _query_issue(data, code):
+    if code not in data['issues']:
+        data['issues'].append(code)
+    data['complete'] = False
+    if data['status'] in ('ok', 'not_found'):
+        data['status'] = 'partial'
+
+
+def bound_output(data, encode=None):
+    """Keep the response bounded, including after console-specific scrubbing."""
+    def encoded_size():
+        return len(encode(data) if encode else json.dumps(data, ensure_ascii=False).encode('utf-8'))
+
     if encoded_size() > MAX_OUTPUT_BYTES:
-        issue('output_budget')
+        _query_issue(data, 'output_budget')
         while encoded_size() > MAX_OUTPUT_BYTES:
             if data['entries']: data['entries'].pop()
+            elif data['selected'] and data['selected']['texto']:
+                data['selected']['texto'] = data['selected']['texto'][:len(data['selected']['texto'])//2]  # the text goes first: the succession stays what is seen first
+            elif data.get('citations', {}).get('sessions'):
+                data['citations']['sessions'].pop()
+                data['citations']['status'] = 'incomplete'
             elif data['related'] and any(data['related'].values()):
                 next(rows for rows in reversed(list(data['related'].values())) if rows).pop()
-            elif data['selected'] and data['selected']['texto']:
-                data['selected']['texto'] = data['selected']['texto'][:len(data['selected']['texto'])//2]
             else:
                 data['selected'] = None
                 break

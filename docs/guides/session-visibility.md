@@ -12,7 +12,7 @@ El dashboard muestra lo observado; una tarjeta no demuestra que un proceso siga 
 
 1. Selecciona el proyecto cuya raíz coincide con el directorio de trabajo de la conversación.
 2. Entra en **Sesiones** y espera a que termine la consulta del inventario nativo.
-3. Busca su título en **Sesiones externas del proyecto**. Comprueba el proveedor,
+3. Busca su título en **Encontradas en otras aplicaciones · solo consulta**. Comprueba el proveedor,
    el identificador y la última actualización sin publicar esos datos privados.
 4. Para conversar o interrumpir esa sesión, usa su aplicación nativa.
 5. Pulsa **Ver actividad capturada del proyecto** para consultar las señales recibidas.
@@ -92,8 +92,8 @@ Una tarjeta puede mostrar **reviewer**, **Subagente sin rol informado** o
 Por ejemplo, **Herramienta: apply_patch** describe una operación, no un agente.
 Codex puede comunicar la sesión sin identificar al subagente que ejecutó esa operación.
 
-Los contadores **Agentes en curso**, **Agentes terminados** y **Sin actualizar**
-cuentan grupos de subagentes capturados. **Sesiones sin atribución** cuenta grupos
+Los contadores **Subagentes con señal en el último minuto**, **Agentes terminados**
+y **Sin señal reciente** cuentan grupos de subagentes capturados. **Sesiones sin atribución** cuenta grupos
 de sesión sin identidad de agente. Las conexiones propias conservan sus tarjetas
 y su acceso **Abrir conversación**.
 

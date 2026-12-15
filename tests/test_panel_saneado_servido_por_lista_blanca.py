@@ -15,6 +15,7 @@ import types
 
 import pytest
 
+from test_panel_activity_server import A, event_row, history, install_history, run_row
 from test_panel_review_ui import HARNESS
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -207,6 +208,23 @@ def test_scrubbed_no_toca_text_fuera_de_sections():
     assert limpio['sections'][0] == {'title': '<x>', 'text': '<x>'}
     assert limpio['feedback']['results'][0]['response_text'] == '<x>'
     assert limpio['feedback']['verifications'][0]['note'] == '<x>'
+
+
+def test_recientes_conserva_resultado_pero_sanea_el_texto_servido(monkeypatch, tmp_path):
+    servicio = _cargar()
+    resultados = ['ok', 'error', None]
+    texto = f'Read {RUTA} {CORREO}'
+    eventos = [dict(event_row(A, revision, tool=texto), resultado=resultado)
+               for revision, resultado in enumerate(resultados, start=1)]
+    install_history(servicio, monkeypatch, history([run_row(A)], eventos))
+    with servicio.create_server(tmp_path, DATOS, scrub=_scrub(servicio)) as servidor:
+        cuerpo = servidor.actividad_runs().decode('utf8')
+    recientes = json.loads(cuerpo)['recientes']
+
+    assert len(recientes) == len(resultados)
+    assert all(fila['tool'].startswith('Read ') for fila in recientes)
+    assert all(sensible not in cuerpo for sensible in SENSIBLES)
+    assert [fila.get('resultado', 'ausente') for fila in recientes] == resultados[::-1]
 
 
 # --- Gap 3-3: alias 8.3 de Windows en la limpieza del manifiesto previo ---------------------------------

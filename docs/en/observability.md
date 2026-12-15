@@ -428,6 +428,34 @@ can be deterministic is not written by the model. And its corollary in context c
 subagent per task* pattern multiplies it, so the Jira cycle spawns no subagent — they are calls from
 the agent already at work.
 
+## What it costs to watch the console (E3a)
+
+The console polls every 2 s while its tab is visible. `console_measure.py` measures, per view, how long a change takes to reach the server response and how many requests and bytes an idle tab costs. Run it with `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json`; it writes only to a temporary directory and listens only on `127.0.0.1`.
+
+| View | Baseline · median / p95 / max (ms) | Final · median / p95 / max (ms) | Requests/min | Bytes/min baseline → final |
+|---|---|---|---|---|
+| Inicio (Home) | 8,645 / 8,912 / 8,989 | 8,563 / 8,863 / 18,870 | 120 → 120 | 68,808 → 68,790 |
+| Plan | 431 / 851 / 863 | 138 / 239 / 356 | 30 → 30 | 14,201 → 14,201 |
+| Actividad (Activity) | 156 / 365 / 1,078 | 269 / 439 / 549 | 60 → 60 | 79,332 → 118,956 |
+| Memoria with the 10 s cache | 12,122 / 12,412 / 12,424 | 12,121 / 12,258 / 12,258 | 30 → 30 | 22,133 → 25,493 |
+| Memoria without cache | 2,044 / 2,302 / 2,553 | 2,028 / 2,207 / 2,214 | 30 → 30 | 22,224 → 25,584 |
+
+- **Baseline:** commit `70e4798`, 2026-12-11. **Final:** commit `5e09fe1`, 2026-12-15, clean tree (`arbol_con_cambios: false`). Windows, Python 3.13, temporary fixture: figures from one machine, not a limit.
+- **Interleaving and dispersion.** Each round walks Inicio, Plan, Actividad and both Memoria modes, and reverses the Memoria order between passes. Dispersion is the maximum minus the minimum of the per-pass medians. In the final pass it is 6.0 s for Inicio and 0.1 to 0.3 s elsewhere; Inicio is the noisiest, and its 18.9 s maximum came from a single round.
+- **What changed.** Actividad now resolves the initiative and title of each state change (more bytes, slightly more time). Nothing else changed measurably.
+- **Measured debt.** Loading `ledger-view.py` cost 0.11 s per distinct plan on the first Actividad poll (10 loads: 1.09 s); it now loads once per process. Reading `task-transitions.json` retries up to three times, 50 ms apart, when a writer holds it.
+
+### Decision on E3b (SSE pilot)
+
+**Decision: open a spec**, because of requests and not latency.
+
+| P-01 criterion | Result | Meets the threshold |
+|---|---|---|
+| p95 change→screen delay > 5 s, not counting what a cache explains | Inicio 8.9 s (5 s portfolio cache plus the 2 s poll) and Memoria 12.3 s (10 s cache). With Memoria's cache off, 2.2 s | No: caches explain it |
+| More than 60 requests/min per idle tab | Inicio 120; Actividad 60; the others 30 | **Yes, for Inicio** |
+
+Inicio makes four reads per poll. Before choosing SSE, the spec must compare two ways out: cutting Inicio's polling (for example, not repeating inventories and environments every cycle) or opening an SSE channel with Bearer and no token in the URL. The person who approves confirms P-01's threshold; this note applies it as written.
+
 ## Where to look for what (cheat sheet)
 
 - Cost of an initiative (process + implementation): `/roadmap-status --metrics`.

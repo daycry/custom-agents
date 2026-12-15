@@ -119,6 +119,7 @@ class Handler(BaseHTTPRequestHandler):
         elif tail=='activity':value=service.activity(workspace)
         elif (part:=re.fullmatch('activity/runs/([a-f0-9]{16})',tail)):value=service.activity_run(workspace,part[1])
         elif tail=='catalog':value=service.catalog(workspace)
+        elif tail=='catalog/refresh':value=service.catalog(workspace,force=True)   # bounded: min interval and thread cap in Snapshots
         elif (part:=re.fullmatch('sessions/'+SESSION,tail)):value=service.sessions.get(workspace,part[1])
         elif (part:=re.fullmatch('plans/'+PLAN,tail)):value=service.plan(workspace,part[1])
         elif (part:=re.fullmatch('plans/'+PLAN+'/tasks/(T-[0-9]{1,4})',tail)):value=service.task(workspace,part[1],part[2])

@@ -59,6 +59,112 @@ def test_search_shared_ranking_compact_and_no_write(view, tmp_path):
     assert before == sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob('*'))
 
 
+def test_memory_detail_projects_declared_approval_metadata(view, tmp_path):
+    identifier = 'fixture.DECISION.cache'
+    source = entry(tmp_path, identifier, approved=True, state='aprobado',
+                   extra='curador: knowledge-curator\nfecha_aprobacion: 2026-10-13\nproposed_by: fixture-agent\n')
+    (row,) = view.query(tmp_path, text='Cache')['entries']
+    expected = ('knowledge-curator', '2026-10-13', 'fixture-agent')
+    fields = ('curador', 'fecha_aprobacion', 'proposed_by')
+    selected = view.query(tmp_path, operation='show', id=identifier)['selected']
+    assert selected['version'] == 2 and selected['texto'] == source.read_text(encoding='utf-8')
+    assert tuple(row.get(field) for field in fields) == expected
+    assert tuple(selected.get(field) for field in fields) == expected
+
+
+def test_memory_detail_legacy_approval_metadata_is_explicitly_null(view, tmp_path):
+    entry(tmp_path, extra='fecha: 2026-10-12\n')
+    selected = view.query(tmp_path, operation='show', id='ADR-001')['selected']
+    fields = ('curador', 'fecha_aprobacion', 'proposed_by')
+    assert {field: selected[field] for field in fields if field in selected} == dict.fromkeys(fields)
+
+
+@pytest.mark.parametrize('successor_exists', [True, False])
+def test_memory_detail_uses_canonical_succession(view, tmp_path, monkeypatch, successor_exists):
+    successor = 'fixture.DECISION.vigente'
+    entry(tmp_path, extra=f'sucesor: {successor}\n')
+    if successor_exists:
+        entry(tmp_path, successor, approved=True, state='aprobado')
+    find = view._load('knowledge-find.py')
+    original_load = view._load
+    original_relations = find.relaciones
+    calls = []
+
+    def relations(entries, selected):
+        calls.append(selected['id'])
+        return original_relations(entries, selected)
+
+    monkeypatch.setattr(find, 'relaciones', relations)
+    monkeypatch.setattr(view, '_load', lambda name: find if name == 'knowledge-find.py' else original_load(name))
+    result = view.query(tmp_path, operation='show', id='ADR-001')
+    assert calls == ['ADR-001']
+    assert result['selected']['vigente'] is False
+    (row,) = result['related']['sucesion']
+    assert (row['relation'], row['id']) == ('sustituida por', successor)
+    if successor_exists:
+        assert row['entry']['id'] == successor and row['entry']['vigente'] is True
+    else:
+        assert row['entry'] is None
+        assert 'unresolved_relation' in result['issues']
+
+
+def journal_entry(root, session, text, *, date='2026-12-10'):
+    path = root / 'docs/knowledge/journal' / f'{date}-{session}.md'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f'---\nfecha: "{date}"\nsession_id: "{session}"\nresumen: "Sesión {session}"\n'
+                    'fuente: "fixture"\n---\n\n## Resumen\n\n' + text + '\n', encoding='utf-8', newline='')
+    return path
+
+
+def test_memory_journal_citations_require_the_exact_id(view, tmp_path):
+    identifier = 'fixture.DECISION.cache'
+    entry(tmp_path, identifier, approved=True, state='aprobado')
+    journal_entry(tmp_path, 'cita-exacta', f'Consultamos [{identifier}](../approved/adr/{identifier}.md).')
+    journal_entry(tmp_path, 'solo-titular', 'Comentamos Cache segura y fixture.DECISION.cache.v2.')
+    result = view.query(tmp_path, operation='show', id=identifier)
+    citations = result.get('citations', {})
+    assert citations.get('status') == 'ok'
+    assert [row['session_id'] for row in citations['sessions']] == ['cita-exacta']
+
+
+def test_memory_journal_citations_report_an_empty_complete_read(view, tmp_path):
+    journal_entry(tmp_path, 'solo-titular', 'Comentamos Cache segura.')
+    result = view.journal_citations(tmp_path, 'ADR-001', max_files=4, max_bytes=1024)
+    assert isinstance(result, dict), 'the journal must report an explicit completeness state'
+    assert result['status'] == 'ok' and result['sessions'] == []
+
+
+@pytest.mark.parametrize('bound', ['files', 'bytes'])
+def test_memory_journal_citations_bound_physical_reads(view, tmp_path, monkeypatch, bound):
+    paths = [journal_entry(tmp_path, f'sesion-{day:02}', 'ADR-001 · ñ' * 12, date=f'2026-12-{day:02}')
+             for day in (8, 9, 10)]
+    size = paths[0].stat().st_size
+    assert all(path.stat().st_size == size for path in paths)
+    max_files = 1 if bound == 'files' else 4
+    max_bytes = size * 4 if bound == 'files' else size * 2 - 1
+    reader = view._load('local-read.py')
+    original_load, original_read = view._load, reader.read_bytes
+    reads = []
+
+    def read_bytes(root, relative, **options):
+        remaining = max_bytes - sum(row['bytes'] for row in reads)
+        assert Path(root) == tmp_path
+        assert str(relative).replace('\\', '/').startswith('docs/knowledge/journal/')
+        assert len(reads) < max_files and 0 < options['max_bytes'] <= remaining
+        row = original_read(root, relative, **options)
+        reads.append(row)
+        return row
+
+    monkeypatch.setattr(reader, 'read_bytes', read_bytes)
+    monkeypatch.setattr(view, '_load', lambda name: reader if name == 'local-read.py' else original_load(name))
+    result = view.journal_citations(tmp_path, 'ADR-001', max_files=max_files, max_bytes=max_bytes)
+    assert reads, 'the bounded reader must have attempted a journal read'
+    assert len(reads) <= max_files and size <= sum(row['bytes'] for row in reads) <= max_bytes
+    assert result['status'] == 'incomplete'
+    assert len(result['sessions']) == 1
+    assert result['sessions'][0]['session_id'] in {'sesion-08', 'sesion-09', 'sesion-10'}
+
+
 def test_snapshot_opt_in_digests_bind_original_bytes_without_extra_reads(view, tmp_path):
     import hashlib
     target = entry(tmp_path, 'project.DECISION.one', approved=True, state='aprobado')
@@ -652,3 +758,26 @@ def test_single_quote_trailing_backslash_external_comment(view, tmp_path, resolv
     if resolved:
         reverse = view.query(tmp_path, operation='related', id=literal)
         assert reverse['related']['sucesion'][0]['id'] == 'ADR-001'
+
+
+def test_an_oversize_detail_trims_the_text_before_it_drops_the_succession(view, tmp_path):
+    folder = tmp_path / 'docs/knowledge/adr'
+    folder.mkdir(parents=True)
+    evidence = '\U0001F600' * 1000
+
+    def write(name, ident, state, body, extra=''):
+        (folder / name).write_text('---\nid: %s\nestado: %s\n%sevidencia: "%s"\n---\n\n# T\n\n%s\n' % (ident, state, extra, evidence, body), encoding='utf-8')
+
+    write('ADR-001-a.md', 'ADR-001', 'obsoleta', 'ok', 'sucesor: ADR-002\n')
+    write('ADR-002-b.md', 'ADR-002', 'aceptada', 'ok')
+    for index in range(3):
+        write('ADR-01%d-p.md' % index, 'ADR-01%d' % index, 'obsoleta', 'ok', 'sucesor: ADR-001\n')
+    small = view.query(str(tmp_path), operation='show', id='ADR-001')
+    expected = [(row['relation'], row['id']) for row in small['related']['sucesion']]
+    assert len(expected) == 4
+    write('ADR-001-a.md', 'ADR-001', 'obsoleta', '\U0001F600' * 13000, 'sucesor: ADR-002\n')
+    big = view.query(str(tmp_path), operation='show', id='ADR-001')
+    kept = [(row['relation'], row['id']) for row in big['related']['sucesion']]
+    assert sorted(kept) == sorted(expected), 'the succession was dropped before the text was trimmed'
+    assert 0 < len(big['selected']['texto']) < 13000
+    assert 'output_budget' in big['issues']

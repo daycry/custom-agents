@@ -1,14 +1,23 @@
-import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,loading,panel,progress,markdown,observedSessionCount,sessionCountLabel} from './console-dom.js'
+import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,loading,panel,progress,markdown,observedSessionCount,sessionCountLabel,focusById} from './console-dom.js'
 
 const taskStates={'borrador':'Borrador','en-progreso':'En marcha','en-revision':'En revisión','completado':'Completada','cancelado':'Cancelada'}
+const activityOutcomes={
+ started:['Iniciada','clock'],
+ completed:['Completada','check'],
+ failed:['Falló','close'],
+ unknown:['Operación observada · resultado sin comunicar','activity'],
+}
+const memoryOrigins={approved:'Aprobada',legacy:'Heredada',candidate:'Propuesta',journal:'Journal'}
 
 export function createContext(app){
  const state=app.state
- let overviewSignature='',activitySignature='',transitionSignature='',memorySignature='',integrationSignature='',catalogSignature='',catalogData=null,memoryResult=null
- let detailHost=null,selectedRun=null,detailSequence=0,detailSignature=''
+ let overviewSignature='',activitySignature='',transitionSignature='',memorySignature='',integrationSignature='',catalogSignature='',catalogData=null,catalogUi=null,memoryResult=null
+ let memorySearch=null,memoryDetail=false,memoryPending=false,memoryRequest=0,memoryNavigation
+ let detailHost=null,selectedRun=null,detailSequence=0,detailSignature='',activityLegend=null
  function clear(){
-  detailHost=null;selectedRun=null;detailSignature='';detailSequence++
-  overviewSignature='';activitySignature='';transitionSignature='';memorySignature='';integrationSignature='';catalogSignature='';catalogData=null;memoryResult=null
+  detailHost=null;selectedRun=null;detailSignature='';detailSequence++;activityLegend=null
+  overviewSignature='';activitySignature='';transitionSignature='';memorySignature='';integrationSignature='';catalogSignature='';catalogData=null;catalogUi=null;memoryResult=null;catalogFilters.scope=catalogFilters.runtime=catalogFilters.kind='all'
+  memorySearch=null;memoryDetail=false;memoryPending=false;memoryRequest++
   for(const id of ['overview-content','activity-content','memory-content','integrations-content','catalog-content'])$(id).replaceChildren()
   $('memory-search').value='';$('catalog-search').value=''
  }
@@ -84,13 +93,37 @@ export function createContext(app){
  function timeline(root,events){
   root.replaceChildren()
   for(const event of events.slice(0,50)){
-   const item=el('div',undefined,'timeline-item'),mark=el('div',undefined,'timeline-mark'),copy=el('div',undefined,'timeline-copy')
-   mark.append(icon(event.state==='failed'?'close':event.state==='started'?'clock':'check'))
+   const outcome=event.resultado==='ok'?'completed':event.resultado==='error'?'failed':event.state
+   const [label,symbol]=Object.hasOwn(activityOutcomes,outcome)?activityOutcomes[outcome]:activityOutcomes.unknown
+   const title='Herramienta: '+(event.name||event.tool||'Operación sin nombre')
+   const item=el('div',undefined,'timeline-item'),mark=el('div',undefined,'timeline-mark outcome-'+symbol),copy=el('div',undefined,'timeline-copy')
+   item.setAttribute('role','group');item.setAttribute('aria-label',title+' · '+label)
+   mark.append(icon(symbol))
    const actor=event.actor||event.role
-   copy.append(el('strong','Herramienta: '+(event.name||event.tool||'Operación sin nombre')),
+   copy.append(el('strong',title),el('span',label,'activity-outcome'),
     el('small',(actor?'Agente: '+actor:'Agente no identificado por el runtime')+(event.session?' · Origen: '+event.session:'')))
    item.append(mark,copy,el('time',time(event.at??event.observed_at)));root.append(item)
   }
+ }
+ function activityFeed(){
+  const expanded=activityLegend?.getAttribute('aria-expanded')==='true'
+  const legend=el('ul',undefined,'activity-legend');legend.id='activity-outcome-legend'
+  for(const [label,symbol] of Object.values(activityOutcomes)){
+   const row=el('li'),mark=el('span',undefined,'timeline-mark outcome-'+symbol)
+   mark.append(icon(symbol));row.append(mark,el('span',label));legend.append(row)
+  }
+  const trigger=button('Leyenda',()=>setExpanded(legend.hidden),'quiet')
+  function setExpanded(open){
+   legend.hidden=!open;trigger.setAttribute('aria-expanded',String(open))
+  }
+  setExpanded(expanded)
+  trigger.setAttribute('aria-controls',legend.id)
+  trigger.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&!legend.hidden){event.stopPropagation();setExpanded(false)}
+  })
+  activityLegend=trigger
+  const feed=panel('Línea de actividad','Operaciones informadas por las conexiones y la captura local',trigger)
+  feed.append(legend);return feed
  }
  function duration(value){
   if(!Number.isFinite(value)||value<0)return 'No disponible'
@@ -108,27 +141,47 @@ export function createContext(app){
   return badge('uncertain','Sin actualizar')
  }
  function executionHost(){
-  if(!detailHost){detailHost=el('div');detailHost.id='activity-run-detail';detailHost.hidden=true}
+  if(!detailHost){
+   detailHost=el('div');detailHost.id='activity-run-detail';detailHost.tabIndex=-1;detailHost.hidden=true
+   detailHost.addEventListener('keydown',event=>{
+    if(event.key!=='Escape')return
+    event.preventDefault();event.stopPropagation();closeRun()
+   })
+  }
   return detailHost
  }
- async function openRun(key){
-  selectedRun=key;detailSignature='';const host=executionHost();host.hidden=false
+ function closeRun(){
+  const opener='activity-open-run-'+selectedRun
+  selectedRun=null;detailSequence++;detailHost.hidden=true
+  if(!focusById(opener,{preventScroll:false}))focusById('activity-runs-heading',{preventScroll:false})
+ }
+ function openRun(key){
+  selectedRun=key;detailSignature=''
+  const host=executionHost();host.hidden=false
   loading(host,'Leyendo el detalle de la ejecución…')
-  await refreshRun()
-  if(selectedRun===key&&host.isConnected)host.scrollIntoView({behavior:'auto',block:'nearest'})
+  focusById(host.id)
+  return refreshRun()
+ }
+ function renderRun(host,box){
+  const focused=document.activeElement,restore=host.contains(focused)?focused.id:null
+  const heading=box.querySelector('h2')
+  heading.id='activity-run-heading';heading.tabIndex=-1
+  host.replaceChildren(box)
+  if(restore===host.id)focusById(heading.id,{preventScroll:false})
+  else if(restore&&!focusById(restore))focusById(heading.id)
  }
  async function refreshRun(){
   if(!selectedRun)return
   const key=selectedRun,epoch=state.epoch,sequence=++detailSequence,host=executionHost()
+  const close=button('Cerrar detalle',closeRun,'quiet','close');close.id='activity-close-run'
   try{
    const value=await app.api('activity/runs/'+key)
    if(epoch!==state.epoch||sequence!==detailSequence||selectedRun!==key||state.view!=='activity')return
    const signature=JSON.stringify(value)
    if(signature===detailSignature)return;detailSignature=signature
-   const focused=document.activeElement,restore=host.contains(focused)
    const run=value.run||{},metrics=value.metrics||{},box=panel('Detalle de ejecución',
     (run.role?'Agente '+run.role:'Actividad de sesión')+' · '+(providers[run.runtime]||run.runtime||'Runtime'),
-    button('Cerrar detalle',()=>{selectedRun=null;detailSequence++;host.hidden=true;document.querySelector('button[data-run="'+key+'"]')?.focus()},'quiet','close'))
+    close)
    const body=el('div',undefined,'panel-body'),numbers=el('div',undefined,'execution-metrics')
    numbers.append(metric('Tiempo observado',duration(metrics.duration_seconds),'Desde el inicio comunicado; puede incluir esperas','clock'),
     metric('Tokens',Number.isSafeInteger(metrics.tokens)&&metrics.tokens>=0?metrics.tokens.toLocaleString('es'):'No disponible','Sólo consumo comunicado por el runtime','code'),
@@ -147,17 +200,14 @@ export function createContext(app){
    if(!operations.childElementCount)operations.append(el('p','No hay operaciones capturadas para esta ejecución.','small-muted'))
    body.append(el('h3','Operaciones de esta ejecución'),operations)
    if(value.recortado||value.recortado_historial)body.append(el('p','Hay operaciones anteriores fuera de esta ventana de lectura.','notice warning'))
-   box.append(body);host.replaceChildren(box)
-   if(restore&&focused.tagName==='BUTTON')host.querySelector('button')?.focus({preventScroll:true})
+   box.append(body);renderRun(host,box)
   }catch(error){
-   if(error instanceof app.Stale||epoch!==state.epoch||sequence!==detailSequence||selectedRun!==key)return
+   if(error instanceof app.Stale||epoch!==state.epoch||sequence!==detailSequence||selectedRun!==key||state.view!=='activity')return
    detailSignature=''
-   const focused=document.activeElement,focusLabel=host.contains(focused)&&focused.tagName==='BUTTON'?focused.textContent:null
    const box=panel('No se pudo leer esta ejecución','La captura puede estar desactivada, haber caducado o no estar disponible.')
    const body=el('div',undefined,'panel-body')
-   body.append(button('Reintentar',app.safe(refreshRun),'secondary'),button('Cerrar detalle',()=>{selectedRun=null;detailSequence++;host.hidden=true},'quiet'))
-   box.append(body);host.replaceChildren(box)
-   if(focusLabel)[...host.querySelectorAll('button')].find(node=>node.textContent===focusLabel)?.focus({preventScroll:true})
+   const retry=button('Reintentar',app.safe(refreshRun),'secondary');retry.id='activity-retry-run'
+   body.append(retry,close);box.append(body);renderRun(host,box)
   }
  }
  function renderTransitions(transitions,root){
@@ -174,8 +224,14 @@ export function createContext(app){
   for(const [event,age] of visible){
    const row=el('article',undefined,'timeline-item'),copy=el('div',undefined,'timeline-copy')
    const runtime=providers[event.runtime==='claude'?'claude-code':event.runtime]||'Runtime desconocido'
-   copy.append(el('strong',event.task+' · '+(taskStates[event.from]||'Sin estado')+' → '+taskStates[event.to]),
-    el('small',event.role+' · '+runtime+' · '+event.source))
+   const change=(taskStates[event.from]||'Sin estado')+' → '+taskStates[event.to]
+   if(event.plan_estado==='resuelto'&&event.plan_id){
+    copy.append(el('strong',[event.iniciativa,event.task,event.titulo].filter(Boolean).join(' · ')),
+     el('small',change+' · '+event.role+' · '+runtime+' · '+event.source))
+    if(event.titulo)copy.append(button('Ver tarea',app.safe(async()=>{await app.navigate('plan',{plan:event.plan_id});await app.plans.openTask(event.task)}),'quiet','arrow'))
+   }else if(event.plan_estado==='sin_identificar'){
+    copy.append(el('strong','Plan sin identificar · '+event.task),el('small',change+' · '+event.role+' · '+runtime+' · '+event.source))
+   }else copy.append(el('strong',event.task+' · '+change),el('small',event.role+' · '+runtime+' · '+event.source))
    const when=el('time',fullTime(event.observed_at)+' · '+age)
    when.dateTime=new Date(event.observed_at*1000).toISOString()
    row.append(copy,when);transitionBody.append(row)
@@ -203,6 +259,7 @@ export function createContext(app){
   const failed=snapshots.filter(r=>r.status==='rejected').length
   const bounded=live.some(s=>s.truncated)
   const warnings=[]
+  if(history.task_transitions_status==='unreadable')warnings.push('No se pudieron leer los cambios de estado de tareas.')
   if(history.status==='unavailable'&&history.reason!=='disabled')warnings.push('El historial de actividad no está disponible; revisa su captura y diagnóstico.')
   else if(history.status==='partial')warnings.push('El historial de actividad es parcial.')
   if(failed)warnings.push('No se pudo leer la actividad de '+failed+' conexión'+(failed===1?'':'es')+'; su estado no se interpreta como vacío.')
@@ -213,10 +270,13 @@ export function createContext(app){
   const signature=JSON.stringify([live.map(s=>[s.id,s.status,s.events]),history.runs,history.recientes,
    history.status,history.reason,history.collection_complete,failed,bounded])
   if(signature===activitySignature){await refreshRun();return}activitySignature=signature
-  const previousFocus=document.activeElement,restoreDetail=detailHost?.contains(previousFocus),focusedRun=previousFocus?.dataset?.run
+  const previousFocus=document.activeElement,restoreDetail=detailHost?.contains(previousFocus)
+  const restoreRun=previousFocus?.dataset?.run||previousFocus?.id==='activity-runs-heading'
+  const restoreLegend=activityLegend&&previousFocus===activityLegend
   root.replaceChildren(...(transitionHost?[transitionHost]:[]))
   const stage=el('div',undefined,'agent-stage'),head=el('div',undefined,'agent-stage-title')
-  head.append(el('h2','Sesiones y agentes observados'),el('span','Señales recibidas · no certifican procesos vivos','small-muted'));stage.append(head)
+  const heading=el('h2','Sesiones y agentes observados');heading.id='activity-runs-heading';heading.tabIndex=-1
+  head.append(heading,el('span','Señales recibidas · no certifican procesos vivos','small-muted'));stage.append(head)
   const nodes=el('div',undefined,'agent-nodes')
   for(const session of live){
    const node=el('article',undefined,'agent-node'+(busy.has(session.status)?' observed-active':''))
@@ -225,10 +285,10 @@ export function createContext(app){
   }
   const hookRuns=history.runs||[],counts=el('div',undefined,'metric-grid')
   const agents=hookRuns.filter(r=>r.scope==='subagent'),measured=['ok','partial'].includes(history.status)
-  counts.append(metric('Agentes en curso',measured?agents.filter(r=>r.estado==='en_curso').length:null,'Último estado comunicado','activity'),
-   metric('Agentes terminados',measured?agents.filter(r=>r.estado==='respuesta_terminada').length:null,'Final recibido por hook','check'),
-   metric('Sin actualizar',measured?agents.filter(r=>r.estado==='sin_senal_reciente').length:null,'Requieren comprobar su última señal','clock'),
-   metric('Sesiones sin atribución',measured?hookRuns.filter(r=>r.scope!=='subagent').length:null,'Operaciones sin identidad de agente','chat'))
+  counts.append(metric('Subagentes con señal en el último minuto',measured?agents.filter(r=>r.estado==='en_curso').length:null,measured?'Último estado comunicado':'Sin medir: la captura no está disponible','activity'),
+   metric('Agentes terminados',measured?agents.filter(r=>r.estado==='respuesta_terminada').length:null,measured?'Final recibido por hook':'Sin medir: la captura no está disponible','check'),
+   metric('Sin señal reciente',measured?agents.filter(r=>r.estado==='sin_senal_reciente').length:null,measured?'Requieren comprobar su última señal':'Sin medir: la captura no está disponible','clock'),
+   metric('Sesiones sin atribución',measured?hookRuns.filter(r=>r.scope!=='subagent').length:null,measured?'Operaciones sin identidad de agente':'Sin medir: la captura no está disponible','chat'))
   stage.append(counts)
   for(const run of hookRuns){
    const node=el('article',undefined,'agent-node'),avatar=el('span',(run.role||'SE').slice(0,2).toUpperCase(),'agent-avatar')
@@ -236,78 +296,217 @@ export function createContext(app){
     runState(run))
    if(run.ultima_senal_at)node.append(el('p','Última señal: '+time(run.ultima_senal_at),'small-muted'))
    if(run.ultima_herramienta)node.append(el('p','Última herramienta: '+run.ultima_herramienta,'small-muted'))
-   node.append(el('p','Tiempo observado: '+duration(run.duracion_s),'small-muted'),el('p','Tokens: No disponible · Coste: No disponible','small-muted'))
-   if(run.key16){const open=button('Ver ejecución',app.safe(()=>openRun(run.key16)),'quiet','arrow');open.dataset.run=run.key16;node.append(open)}
+   node.append(el('p','Tiempo observado: '+duration(run.duracion_s),'small-muted'),el('p','Tokens y coste: no medidos por los hooks de esta captura; «—» no equivale a consumo cero.','small-muted'))
+   if(run.key16){
+    const open=button('Ver ejecución',app.safe(()=>openRun(run.key16)),'quiet','arrow')
+    open.id='activity-open-run-'+run.key16;open.dataset.run=run.key16;node.append(open)
+   }
    nodes.append(node)
   }
   if(!nodes.childElementCount)empty(nodes,'La actividad aparecerá aquí.','Abre una sesión para observar sus operaciones. La captura de hooks es una opción adicional del proyecto.','activity',
    [button('Abrir sesión',app.safe(()=>app.newSession()),'primary','plus')])
   stage.append(nodes);root.append(stage,executionHost())
-  if(restoreDetail&&previousFocus.isConnected)previousFocus.focus({preventScroll:true})
-  const feed=panel('Línea de actividad','Operaciones informadas por las conexiones y la captura local')
+  if((restoreDetail||restoreRun)&&!focusById(previousFocus.id))focusById('activity-runs-heading')
+  const feed=activityFeed()
   const body=el('div',undefined,'activity-feed')
   if(events.length)timeline(body,events);else empty(body,'Todavía no hay operaciones.','Una señal ausente no demuestra que todo esté parado. Solo se muestran operaciones recibidas.','clock',[],true)
   feed.append(body);feed.style.marginTop='20px';root.append(feed)
   root.append(el('p','Las conexiones pueden omitir subagentes, skills o herramientas. La actividad es informativa y puede tener huecos; el estado del plan se consulta por separado.','native-limits'))
-  if(focusedRun)root.querySelector('button[data-run="'+focusedRun+'"]')?.focus({preventScroll:true})
+  if(restoreLegend)activityLegend.focus({preventScroll:true})
   await refreshRun()
  }
  async function memory(){
-  const value=await app.api('memory')
-  if(state.view!=='memory')return
-  memoryResult=value;const signature=JSON.stringify([value.entradas,value.bandeja,value.backends,value.status,value.freshness?.state==='refresh_failed'])
-  if(signature===memorySignature)return;memorySignature=signature;renderMemory(value)
+  if(memoryNavigation!==state.navigation){
+   memoryNavigation=state.navigation;memorySearch=null;memoryDetail=false;memoryPending=false;memorySignature=''
+  }
+  if(memoryDetail||memorySearch||memoryPending)return
+  const current=memoryGuard()
+  let value
+  try{value=await app.api('memory')}
+  catch{
+   const retained=memoryResult?.observed_at?memoryResult:null
+   value=retained?{...retained,status:'partial',complete:false,freshness:{state:'refresh_failed'}}:{status:'unavailable'}
+  }
+  if(!current())return
+  memoryResult=value
+  const signature=JSON.stringify([value.entradas,value.bandeja,value.journal,value.status,value.issues,
+   value.observed_at,value.freshness?.state==='refresh_failed'||value.freshness?.after_failure===true])
+  if(signature===memorySignature){updateMemoryTime(value);return}
+  memorySignature=signature
+  const root=$('memory-content'),active=document.activeElement
+  const opener=root.contains(active)&&active?.id
+  renderMemory(value)
+  if(opener&&!focusById(opener))focusById('memory-search')
  }
- function entry(row,query=false){
+ function memoryGuard(){
+  const {epoch,navigation}=state,request=++memoryRequest
+  return ()=>state.view==='memory'&&state.epoch===epoch&&state.navigation===navigation&&memoryRequest===request
+ }
+ function updateMemoryTime(value){
+  const node=$('memory-reading-time'),date=new Date(value.observed_at??NaN)
+  if(!node||!Number.isFinite(date.getTime()))return
+  const age=Math.max(0,Math.floor((Date.now()-date.getTime())/1000))
+  const label='Lectura obtenida a las '+time(date)+' · hace '+age+' s'
+  if(node.textContent!==label)node.textContent=label
+  node.dateTime=date.toISOString()
+ }
+ function memoryHeader(root,value){
+  const reading=el('time',undefined,'small-muted')
+  reading.id='memory-reading-time'
+  reading.hidden=value.status==='unavailable'||!Number.isFinite(Date.parse(value.observed_at))
+  root.prepend(reading)
+  const codes=(value.issues||[]).map(issue=>issue?.status??issue).join(', ')
+  let message=''
+  if((value.freshness?.state==='refresh_failed'||value.freshness?.after_failure===true)&&value.observed_at)
+   message='El refresco falló. Se conserva la lectura anterior y no se acredita su vigencia.'
+  else if(value.status==='partial')message='Lectura parcial'+(codes?' · '+codes:'')+'.'
+  else if(value.status==='unavailable')message='Memoria no disponible.'
+  else if(value.status==='calculating')message='Leyendo la memoria local del proyecto…'
+  if(message){
+   const note=el('p',message,value.status==='calculating'?'loading':'notice warning')
+   note.setAttribute('role','status');root.prepend(note)
+  }
+ }
+ function restoreMemory(opener){
+  memoryRequest++;memoryDetail=false;memoryPending=false;memorySignature=''
+  if(memorySearch)renderMemorySearch(memorySearch)
+  else if(memoryResult)renderMemory(memoryResult)
+  else return app.safe(memory)()
+  if(!focusById(opener,{preventScroll:false}))focusById('memory-search',{preventScroll:false})
+ }
+ async function queryMemory(body){
+  const current=memoryGuard()
+  memoryPending=true
+  try{
+   const result=await app.api('memory/query',{method:'POST',body:{...body,limit:10}})
+   if(current())return result
+  }
+  catch(error){if(current())throw error}
+  finally{if(current())memoryPending=false}
+ }
+ async function openMemoryEntry(id,opener){
+  const result=await queryMemory({operation:'show',id})
+  if(!result)return
+  memoryDetail=true
+  const source=result.selected,box=el('section',undefined,'document-view')
+  box.id='memory-entry-detail';box.tabIndex=-1
+  box.setAttribute('aria-labelledby','memory-entry-title')
+  for(const row of result.related?.sucesion||[]){
+   const predecessor=row.relation==='sustituye a'
+   const label=(predecessor?'Sustituye a ':'Sustituida por ')+row.id+
+    (row.entry?(row.entry.vigente&&!predecessor?' (vigente)':''):' (no encontrada)')
+   if(!row.entry){box.append(el('p',label,'notice warning'));continue}
+   const link=el('a',label)
+   link.href='#memory-entry-detail'
+   link.addEventListener('click',app.safe(async event=>{
+    event.preventDefault?.()
+    await openMemoryEntry(row.entry.id,opener)
+   }))
+   const line=el('p',undefined,'notice');line.append(link);box.append(line)
+  }
+  const heading=el('h2',source?.titular||id)
+  heading.id='memory-entry-title'
+  box.append(heading)
+  if(source){
+   if(source.ruta)box.append(el('p',source.ruta,'small-muted'))
+   box.append(el('p',source.version?'Versión '+source.version:'Versión sin datos','small-muted'))
+   const curator=source.curador,date=source.fecha_aprobacion
+   const approval=curator||date?'Curador: '+(curator||'sin datos')+' · Fecha de aprobación: '+(date||'sin datos'):'Curación: sin datos'
+   box.append(el('p',approval,'small-muted'))
+   if(source.proposed_by)box.append(el('p','Propuesta por '+source.proposed_by,'small-muted'))
+   if((result.issues||[]).some(issue=>['text_budget','output_budget','result_budget'].includes(issue)))
+    box.append(el('p','El detalle se ha recortado al límite de lectura.','notice warning'))
+   box.append(markdown(source.texto||'La entrada no contiene texto.'))
+   const citations=result.citations
+   box.append(el('h3','Sesiones que citan la entrada'))
+   if(citations?.sessions.length){
+    const list=el('ul'),journal=memoryResult?.journal?.sesiones||[]
+    for(const session of citations.sessions){
+     const known=journal.find(row=>row.session_id===session.session_id&&row.fecha===session.fecha)
+     list.append(el('li',[known?.resumen||session.resumen,session.fecha,session.session_id].filter(Boolean).join(' · ')))
+    }
+    box.append(list)
+   }
+   if(!citations)box.append(el('p','Citas del journal no disponibles.','small-muted'))
+   else if(citations.status==='incomplete')box.append(el('p','Lectura parcial del journal. Puede haber más sesiones.','notice warning'))
+   else if(!citations?.sessions.length)box.append(el('p','Sin sesiones que la citen.','small-muted'))
+  }else{
+   box.append(el('p',result.status==='ambiguous'?'Hay varias entradas con ese ID.':'El detalle de la entrada no está disponible.','notice warning'))
+  }
+  box.append(button('Volver a memoria',()=>restoreMemory(opener),'quiet','arrow'))
+  box.addEventListener('keydown',event=>{
+   if(event.key==='Escape'){event.preventDefault();restoreMemory(opener)}
+  })
+  $('memory-content').replaceChildren(box)
+  app.observed?.('memory',result.status==='unavailable'?undefined:result.observed_at)
+  focusById(box.id,{preventScroll:false})
+ }
+ function entry(row){
   const item=el('article',undefined,'knowledge-item'),mark=el('div',undefined,'illustration-icon'),copy=el('div')
-  mark.append(icon('file'));copy.append(el('h3',row.titular||row.id||'Entrada de conocimiento'))
-  const text=row.resumen||row.texto||row.evidencia
+  mark.append(icon('file'));copy.append(el('h3',row.titular||row.resumen||row.candidato||row.id||'Entrada de conocimiento'))
+  const text=row.texto||row.evidencia
   if(text)copy.append(el('p',String(text).slice(0,450)))
   const meta=el('div',undefined,'knowledge-meta')
-  meta.append(el('span',row.tipo||row.category||'Conocimiento'),el('span',row.estado||'Sin estado'),el('span',row.version?'Versión '+row.version:'Versión sin datos'))
+  for(const label of [row.tipo||row.category,row.estado,row.version?'Versión '+row.version:row.fecha])
+   if(label)meta.append(el('span',label))
   copy.append(meta)
-  if(row.id)copy.append(button('Leer la entrada',app.safe(async()=>{
-   const result=await app.api('memory/query',{method:'POST',body:{operation:'show',id:row.id,limit:10}})
-   const selected=result.selected
-   const source=selected||result.entries?.[0]
-   const box=el('div',undefined,'document-view')
-   box.append(el('h2',source?.titular||row.id),el('p',source?.ruta||row.ruta||'Fuente local','small-muted'),
-    markdown(source?.texto||source?.cuerpo||'La entrada no se pudo recuperar de forma completa.'),
-    button('Volver a memoria',()=>{memorySignature='';app.safe(memory)()},'quiet','arrow'))
-   $('memory-content').replaceChildren(box)
-  }),'quiet','arrow'))
+  const origin=memoryOrigins[row.origen]
+  if(origin||row.ruta)copy.append(el('p',['Procedencia',origin,row.ruta].filter(Boolean).join(' · '),'small-muted'))
+  if(row.id){
+   const opener='memory-entry-'+encodeURIComponent(row.id)
+   const read=button('Leer la entrada',app.safe(()=>openMemoryEntry(row.id,opener)),'quiet','arrow')
+   read.id=opener;copy.append(read)
+  }
   item.append(mark,copy);return item
  }
  function renderMemory(value){
   const root=$('memory-content'),grid=el('div',undefined,'memory-grid')
-  if(value.status==='calculating'){loading(root,'Leyendo la memoria local del proyecto…');return}
+  root.replaceChildren()
+  app.observed?.('memory',value.observed_at)
+  memoryHeader(root,value);updateMemoryTime(value)
+  if(value.status==='calculating'||value.status==='unavailable')return
   const corpus=panel('Memoria local','Fuentes del proyecto, separadas por estado')
   const rows=value.entradas||[]
-  if(rows.length)for(const row of rows)corpus.append(entry(row))
-  else{
+  if(rows.length){
+   for(const row of rows)corpus.append(entry(row))
+   grid.append(corpus)
+  }else if(value.status==='ok'||value.status==='not_found'){
    const body=el('div');empty(body,'Lo que vale la pena recordar.','Cuando haya decisiones o aprendizajes guardados, podrás consultarlos aquí con sus fuentes.','memory',
-    [button('Preparar una propuesta',app.safe(()=>app.newSession('Propuesta de memoria','Ayúdame a proponer conocimiento reutilizable del proyecto con evidencia. Usa el proceso de knowledge-curator; no lo apruebes ni publiques por tu cuenta.')),'secondary')]);corpus.append(body)
+    [button('Preparar una propuesta',app.safe(()=>app.newSession('Propuesta de memoria','Ayúdame a proponer conocimiento reutilizable del proyecto con evidencia. Usa el proceso de knowledge-curator; no lo apruebes ni publiques por tu cuenta.')),'secondary')])
+   corpus.append(body);grid.append(corpus)
   }
-  const explanation=panel('Cada cosa en su lugar.','La memoria local funciona sin servicios externos'),body=el('div',undefined,'memory-explanation')
-  for(const [title,text] of [['Aprobado','Decisiones, reglas y aprendizajes que han pasado el proceso de curación.'],
-   ['Propuestas','Candidatos pendientes de revisión. No se convierten en reglas por aparecer en esta vista.'],
-   ['Journal','Continuidad de sesiones. Describe lo ocurrido y conserva pendientes; no es conocimiento aprobado.'],
-   ['Servicios externos y Graphify','Integraciones opcionales con funciones diferentes. Configurar una no demuestra que esté conectada ni que su respuesta sea correcta.']]){
-   body.append(el('h3',title),el('p',text))
+  const sources=el('div')
+  for(const [title,entries] of [['Propuestas pendientes',value.bandeja?.estados?.pending?.items],
+   ['Sesiones recientes del journal',value.journal?.sesiones]]){
+   if(!entries?.length)continue
+   const section=panel(title)
+   for(const row of entries)section.append(entry(row))
+   sources.append(section)
   }
-  body.append(button('Ver integraciones',app.safe(()=>app.navigate('integrations')),'quiet','plug'))
-  explanation.append(body);grid.append(corpus,explanation);root.replaceChildren(grid)
-  if(value.status!=='ok')root.prepend(el('p','La vista puede ser parcial o no estar disponible. Consulta los estados antes de interpretar una ausencia.','notice warning'))
-  if(value.freshness?.state==='refresh_failed')root.prepend(el('p','La actualización falló. Esta es la última lectura disponible, con su fecha original.','notice warning'))
+  sources.append(button('Ver integraciones',app.safe(()=>app.navigate('integrations')),'quiet','plug'))
+  grid.append(sources)
+  if(grid.children.length)root.append(grid)
+ }
+ function renderMemorySearch(result){
+  const root=$('memory-content'),box=panel('Resultados locales','La búsqueda no activa servicios externos')
+  if(result.entries?.length)for(const row of result.entries)box.append(entry(row))
+  else if(result.status==='not_found')box.append(el('p','No hay resultados en esta consulta.'))
+  root.replaceChildren(box)
+  app.observed?.('memory',result.status==='unavailable'?undefined:result.observed_at)
+  memoryHeader(root,result);updateMemoryTime(result)
  }
  $('memory-search-form').addEventListener('submit',app.safe(async event=>{
   event.preventDefault();const text=$('memory-search').value.trim()
-  if(!text){memorySignature='';await memory();return}
-  const result=await app.api('memory/query',{method:'POST',body:{operation:'search',text,limit:10}})
-  const root=$('memory-content'),box=panel('Resultados locales','La búsqueda no activa servicios externos')
-  if(result.entries?.length)for(const row of result.entries)box.append(entry(row,true))
-  else{const body=el('div');empty(body,'No hay resultados en esta consulta.','Refina los términos y comprueba las fuentes; una ausencia no demuestra que no exista conocimiento.','search',[],true);box.append(body)}
-  root.replaceChildren(box)
+  if(!text){
+   memoryRequest++;memorySearch=null;memoryDetail=false;memoryPending=false;memorySignature=''
+   await memory();return
+  }
+  const result=await queryMemory({operation:'search',text})
+  if(!result)return
+  memorySearch=result;memoryDetail=false;renderMemorySearch(result)
+  const heading=$('memory-content').querySelector('h2')
+  heading.id='memory-search-results';heading.tabIndex=-1
+  focusById(heading.id,{preventScroll:false})
  }))
  async function integrations(){
   const [data,runtimeData]=await Promise.all([app.api('integrations'),app.api('runtimes')])
@@ -328,13 +527,32 @@ export function createContext(app){
    card.append(el('p','La detección no acredita conexión. No se controlan ventanas Desktop ni se presupone paridad de funciones.','native-limits'));runtimeGrid.append(card)
   }
   root.append(el('h2','Entornos de trabajo'),runtimeGrid)
-  const heading=el('div',undefined,'section-heading');heading.append(el('h2','Integraciones de este proyecto'),
-   button('Preparar integración',app.safe(()=>app.newSession('Preparar integración','Ayúdame a configurar una integración opcional de este proyecto mediante el puerto común. Concreta necesidad, permisos y destino; presenta una propuesta y pruebas antes de publicar nada.')),'secondary','plus'));root.append(heading)
+  const estado=data.estado||{estado:(data.integrations?.bindings?.length||(data.memory_services||[]).some(row=>row.id))?'configurados':'sin_servicios',archivo:null,valida:null}
+  const readable=estado.estado!=='ilegible'
+  const heading=el('div',undefined,'section-heading');heading.append(el('h2','Entornos y servicios configurados'))
+  if(readable)heading.append(button('Preparar configuración en una conversación',app.safe(()=>app.newSession('Preparar configuración','Ayúdame a configurar una integración opcional de este proyecto. Concreta necesidad, permisos y destino; presenta una propuesta y pruebas antes de publicar nada.')),'secondary','plus'))
+  const help=button('¿Qué se ha comprobado?',()=>{
+   const open=root.querySelector('#integrations-help')
+   if(open){open.remove();return}
+   const next={ilegible:'corrige el archivo y pulsa Reintentar lectura.',sin_servicios:'prepara la configuración en una conversación si quieres conectar alguno.',
+    desactivados:'activa el servicio en su archivo o prepara el cambio en una conversación.',configurados:'comprueba la conexión desde la herramienta del servicio antes de usarla.'}[estado.estado]
+   const box=el('div',undefined,'notice');box.id='integrations-help'
+   box.append(el('p','Archivo leído: '+(estado.archivo||'ninguno; el proyecto no declara servicios')+'. '+(estado.valida===true?'La declaración es válida.':estado.valida===false?'La declaración no es válida.':'No hay declaración que validar.')),
+    el('p','Siguiente paso: '+next),el('p','No se ha probado la conexión: esta vista solo lee la configuración del proyecto.'))
+   if(heading.after)heading.after(box);else root.append(box)
+  },'quiet','search')
+  heading.append(help);root.append(heading)
+  if(!readable){
+   const notice=el('div',undefined,'notice warning');notice.append(el('p','Configuración ilegible · revisa '+(estado.archivo||'la configuración del proyecto')),
+    button('Reintentar lectura',app.safe(async()=>{integrationSignature='';await integrations()}),'secondary','arrow'));root.append(notice)
+  }
+  const operations={'plan.export':'Permite exportar el plan','task.progress':'Permite registrar el avance de tareas','task.read':'Permite solicitar lectura de tareas',
+   'task.comment':'Permite comentar tareas','worklog.write':'Permite registrar el tiempo trabajado','docs.publish':'Permite publicar documentación','docs.pull':'Permite traer documentación'}
   const grid=el('div',undefined,'integration-grid'),bindings=data.integrations?.bindings||[]
   for(const binding of bindings){
    const card=el('article',undefined,'integration-card')
-   card.append(badge('uncertain','Declarada · conexión sin comprobar'),el('h3',binding.id),el('p',binding.purpose+' · '+binding.adapter?.name))
-   const pills=el('div',undefined,'pill-list');for(const operation of binding.capabilities||[])pills.append(el('span',operation,'pill'));card.append(pills)
+   card.append(badge('uncertain','Declarado en el proyecto · conexión sin comprobar'),el('h3',binding.id),el('p',binding.purpose+' · '+binding.adapter?.name))
+   const list=el('ul',undefined,'plain-operations');for(const operation of binding.capabilities||[])list.append(el('li',operations[operation]||'Operación «'+operation+'»'));card.append(list)
    card.append(el('p','Las escrituras conservan autorización, vista previa y recibos. Esta vista no ejecuta comprobaciones de red.','native-limits'));grid.append(card)
   }
   for(const backend of data.memory_services||[]){
@@ -344,12 +562,16 @@ export function createContext(app){
     el('h3',backend.id),el('p','Servicio opcional de memoria · '+backend.type+(backend.mode?' · '+backend.mode:'')),
     el('p','Aprobar memoria y publicarla son operaciones separadas. La lectura externa requiere su propia autorización.','small-muted'));grid.append(card)
   }
-  if(!grid.childElementCount)empty(grid,'Elige las herramientas que os ayudan.','Puedes conectar seguimiento, documentación o memoria desde la configuración del proyecto. El core funciona sin ellas.','plug',[],true)
-  root.append(grid,el('p','El proyecto puede usar otros proveedores: una integración propia no necesita añadirse al catálogo del core. Graphify es un extractor de contexto de código opcional, distinto de los servicios de memoria externos.','native-limits'))
+  if(!grid.childElementCount&&readable){
+   if(estado.estado==='desactivados')empty(grid,'Servicios desactivados','Hay servicios declarados, pero ninguno está activo. Actívalos en su archivo cuando quieras usarlos.','plug',[],true)
+   else empty(grid,'Sin servicios declarados','Puedes conectar seguimiento, documentación o memoria desde la configuración del proyecto. El plugin funciona sin ellas.','plug',[],true)
+  }
+  root.append(grid,el('p','El proyecto puede usar otros proveedores: una integración propia no necesita añadirse al catálogo del plugin. Graphify es un extractor de contexto de código opcional, distinto de los servicios de memoria externos.','native-limits'))
  }
- function renderCatalog(){
-  const root=$('catalog-content'),query=$('catalog-search').value.trim().toLowerCase(),grid=el('div',undefined,'catalog-grid')
-  const labels={agent:'Agente',skill:'Skill',command:'Comando',persona:'Persona de dominio',mcp:'MCP declarado','tool-source':'Fuente de herramientas',tool:'Herramienta declarada',hook:'Hook declarado'}
+ const catalogLabels={agent:'Agente',skill:'Skill',command:'Comando',persona:'Persona de dominio',mcp:'MCP declarado','tool-source':'Fuente de herramientas',tool:'Herramienta declarada',hook:'Hook declarado'}
+ const catalogGroups=[['Especialistas',['agent','persona']],['Procedimientos y comandos',['skill','command']],['Herramientas y automatizaciones',['mcp','tool-source','tool','hook']]]
+ const catalogFilters={scope:'all',runtime:'all',kind:'all'}   // per context: clear() resets it when the project changes
+ function catalogPieces(){
   const pieces=[]
   for(const [kind,singular] of [['agents','agent'],['skills','skill'],['commands','command']]){
    pieces.push(...(catalogData?.[kind]||[]).map(piece=>({...piece,kind:singular,scope:'bundle'})))
@@ -358,26 +580,90 @@ export function createContext(app){
   pieces.push(...(catalogData?.tools||[]).map(name=>({name,kind:'tool',scope:'bundle',description:'Declarada por agentes del bundle; disponibilidad de sesión sin comprobar.'})))
   pieces.push(...(catalogData?.hooks||[]).map(row=>({name:row.handler||row.event,kind:'hook',scope:'bundle',runtime:row.runtime,source:row.source,
    description:(row.event||'Evento')+' · '+(row.function||row.description||'Ejecución sin comprobar.')})))
-  for(const piece of pieces){
-    const name=piece.name||piece.id||piece.title||'Pieza',description=piece.description||piece.summary||''
-    if(!(name+' '+description+' '+piece.kind+' '+piece.scope+' '+(piece.runtime||'')).toLowerCase().includes(query))continue
-    const card=el('article',undefined,'integration-card')
-    card.append(badge('disconnected',labels[piece.kind]||piece.kind),el('h3',name),el('p',description))
-    card.append(el('p',(piece.scope==='bundle'?'Bundle':'Proyecto')+(piece.runtime?' · '+(providers[piece.runtime]||piece.runtime):'')+(piece.source?' · '+piece.source:''),'small-muted'))
-    if(piece.kind==='skill')card.append(button('Preparar uso en una sesión',app.safe(()=>app.newSession('Usar '+String(name).slice(0,85),'Quiero utilizar la skill '+name+' en este proyecto. Revisa primero su disponibilidad, alcance, origen y posibles conflictos antes de invocarla.')),'quiet','arrow'))
-    grid.append(card)
-  }
-  if(!grid.childElementCount)empty(root,'Sin piezas con ese filtro.','Prueba otro término o revisa la instalación.','search')
-  else root.replaceChildren(grid)
+  return pieces
  }
- async function catalog(){
+ function filterSelect(id,label,options,current,onChange){
+  const wrap=el('label',undefined,'catalog-filter');wrap.append(el('span',label))
+  const select=el('select');select.id=id
+  for(const [value,text] of options){const option=el('option',text);option.value=value;select.append(option)}
+  select.value=current;select.addEventListener('change',()=>{onChange(select.value);renderCatalog()})
+  wrap.append(select);return wrap
+ }
+ function resetCatalogFilters(){catalogFilters.scope=catalogFilters.runtime=catalogFilters.kind='all';$('catalog-search').value=''}
+ function renderCatalogBar(root,pieces){
+  const runtimes=[...new Set(pieces.map(piece=>piece.runtime).filter(Boolean))].sort()
+  const kinds=[...new Set(pieces.map(piece=>piece.kind))]
+  if(catalogFilters.runtime!=='all'&&!runtimes.includes(catalogFilters.runtime))catalogFilters.runtime='all'   // a value with no option would hide everything
+  if(catalogFilters.kind!=='all'&&!kinds.includes(catalogFilters.kind))catalogFilters.kind='all'
+  const bar=el('div',undefined,'catalog-filters');bar.id='catalog-filters'
+  bar.append(filterSelect('catalog-filter-scope','Ámbito',[['all','Todos'],['bundle','Bundle'],['project','Proyecto']],catalogFilters.scope,v=>{catalogFilters.scope=v}),
+   filterSelect('catalog-filter-runtime','Entorno',[['all','Todos'],...runtimes.map(r=>[r,providers[r]||r])],catalogFilters.runtime,v=>{catalogFilters.runtime=v}),
+   filterSelect('catalog-filter-kind','Tipo',[['all','Todos'],...kinds.map(k=>[k,catalogLabels[k]||k])],catalogFilters.kind,v=>{catalogFilters.kind=v}))
+  return bar
+ }
+ function conflictNote(piece){
+  const names=new Set([piece.name,...(piece.invocation_names||[])])
+  const rows=(catalogData?.extensions?.conflicts||[]).filter(conflict=>names.has(conflict.name)&&Array.isArray(conflict.procedencias)&&conflict.procedencias.length)
+  if(!rows.length)return null
+  const seen=new Set(),origins=[]
+  for(const origin of rows.flatMap(conflict=>conflict.procedencias)){const key=[origin.ambito,origin.entorno,origin.fuente].join('|');if(!seen.has(key)){seen.add(key);origins.push(origin)}}
+  const note=el('div',undefined,'notice warning');note.append(el('strong','Mismo nombre en más de un origen'))
+  const list=el('ul');for(const origin of origins)list.append(el('li',(origin.ambito==='bundle'?'Bundle':'Proyecto')+' · '+origin.entorno+' · '+origin.fuente))
+  note.append(list);return note
+ }
+ function renderCatalog(){
+  const root=$('catalog-content')
+  if(catalogData?.status==='unavailable'){
+   catalogUi=null
+   const box=el('div',undefined,'empty-state compact');box.append(el('h2','No se pudo leer el catálogo'),el('p','Una lectura fallida no significa que no haya capacidades.'),
+    button('Volver a consultar',app.safe(async()=>{catalogSignature='';catalogData=null;await catalog(true)}),'secondary','arrow'))
+   root.replaceChildren(box);return
+  }
+  const pieces=catalogPieces(),query=$('catalog-search').value.trim().toLowerCase()
+  if(!catalogUi||!root.contains(catalogUi.bar)||catalogUi.signature!==catalogSignature){
+   const heading=el('h2','Qué puedes usar en este proyecto'),bar=renderCatalogBar(root,pieces),results=el('div')
+   root.replaceChildren(heading,bar,results);catalogUi={bar,results,signature:catalogSignature}
+  }
+  const matches=pieces.filter(piece=>{
+   if(catalogFilters.scope!=='all'&&piece.scope!==catalogFilters.scope)return false
+   if(catalogFilters.runtime!=='all'&&piece.runtime!==catalogFilters.runtime)return false
+   if(catalogFilters.kind!=='all'&&piece.kind!==catalogFilters.kind)return false
+   const name=piece.name||piece.id||piece.title||'Pieza',description=piece.description||piece.summary||''
+   return (name+' '+description+' '+piece.kind+' '+piece.scope+' '+(piece.runtime||'')).toLowerCase().includes(query)
+  })
+  const results=catalogUi.results
+  if(!matches.length){
+   empty(results,'Ninguna coincidencia','Prueba otro término o quita los filtros.','search',
+    [button('Quitar filtros',app.safe(()=>{resetCatalogFilters();catalogUi=null;renderCatalog();focusById('catalog-search',{preventScroll:false})}),'quiet','close')],true)
+   return
+  }
+  const sections=[]
+  for(const [title,kinds] of catalogGroups){
+   const inGroup=matches.filter(piece=>kinds.includes(piece.kind));if(!inGroup.length)continue
+   const section=el('section',undefined,'catalog-group');section.append(el('h2',title))
+   const grid=el('div',undefined,'catalog-grid')
+   for(const piece of inGroup){
+    const name=piece.name||piece.id||piece.title||'Pieza',description=piece.description||piece.summary||''
+    const card=el('article',undefined,'integration-card')
+    card.append(el('span',catalogLabels[piece.kind]||piece.kind,'kind-pill'),el('h3',name),el('p',description))
+    const conflict=conflictNote(piece);if(conflict)card.append(conflict)
+    card.append(el('p',(piece.scope==='bundle'?'Bundle':'Proyecto')+(piece.runtime?' · '+(providers[piece.runtime]||piece.runtime):'')+(piece.source?' · '+piece.source:''),'small-muted'))
+    if(piece.kind==='skill')card.append(button('Preparar mensaje para usar este procedimiento',app.safe(()=>app.newSession('Usar '+String(name).slice(0,85),'Quiero utilizar la skill '+name+' en este proyecto. Revisa primero su disponibilidad, alcance, origen y posibles conflictos de nombre; después propón los pasos sin ejecutar nada todavía.')),'secondary','chat'))
+    grid.append(card)
+   }
+   section.append(grid);sections.push(section)
+  }
+  results.replaceChildren(...sections)
+ }
+ async function catalog(force=false){
   if(!catalogData)loading($('catalog-content'),'Leyendo las capacidades del proyecto…')
-  const value=await app.api('catalog')
+  const value=await app.api(force===true?'catalog/refresh':'catalog')
   if(state.view!=='catalog')return
   if(value.status==='calculating'){loading($('catalog-content'),'Leyendo las capacidades del proyecto…');return}
+  if(value.status==='unavailable'&&value.freshness?.state==='refreshing'){catalogSignature='';catalogData=null;catalogUi=null;loading($('catalog-content'),'Volviendo a consultar el catálogo…');return}   // the forced recompute is running: show the wait, not the old failure
   catalogData=value
-  const signature=JSON.stringify([value.agents,value.skills,value.commands,value.tools,value.hooks,value.extensions])
-  if(signature!==catalogSignature){catalogSignature=signature;renderCatalog()}
+  const signature=JSON.stringify([value.status,value.agents,value.skills,value.commands,value.tools,value.hooks,value.extensions])
+  if(signature!==catalogSignature){catalogSignature=signature;catalogUi=null;renderCatalog()}
   const conflicts=value.extensions?.conflicts?.length||0
   if(value.status==='unavailable')app.notice('No se ha podido leer el inventario. Actualiza o revisa la instalación.','warning')
   else if(value.freshness?.state==='refresh_failed')app.notice('La actualización del catálogo falló. Se muestra la última lectura disponible.','warning')

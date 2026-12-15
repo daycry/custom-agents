@@ -23,7 +23,7 @@ generacion:
 | | |
 |---|---|
 | **Fecha** | 2026-12-10 |
-| **Estado** | borrador |
+| **Estado** | en-progreso |
 | **Tipo** | Nueva Funcionalidad |
 | **Prioridad** | Media |
 | **Solicitante** | Usuario (dueño del plugin) |

@@ -573,7 +573,32 @@ def events_document(project):
 
 _TASK_STATE = '.ledger-write'
 _TASK_EVENTS = 'task-transitions.json'
+_TASK_PLANS = 'task-plans.json'
 _TASK_IGNORED = b'*\n'
+_PLAN_SLUG = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,127}')
+
+
+def _valid_plan_index(value):
+    return (type(value) is dict and len(value) <= _projection.TASK_EVENT_LIMIT
+            and all(type(k) is str and re.fullmatch(r'[a-f0-9]{16}', k) and type(v) is str
+                    and _PLAN_SLUG.fullmatch(v) and hashlib.sha256(v.encode('utf-8')).hexdigest()[:16] == k
+                    for k, v in value.items()))
+
+
+def _task_plans_read(root, io):
+    """The side index `hash -> initiative slug` (never part of a transition row); unreadable means empty, it is rebuilt."""
+    try:
+        raw, signature = io.read(root / _TASK_STATE / _TASK_PLANS, MAX_BYTES, changed_status='state_busy')
+    except FileNotFoundError:
+        return {}, None
+    except (_Failure, OSError, ValueError, RecursionError):
+        # Busy, oversize, a directory...: empty for readers, and the signature (when there is one) lets the next record replace it.
+        return {}, _signature(root / _TASK_STATE / _TASK_PLANS, io)
+    try:
+        value = _strict(raw)
+    except (_Failure, ValueError, RecursionError):
+        return {}, signature
+    return (value if _valid_plan_index(value) else {}), signature
 
 
 def _task_events_read(root, io):
@@ -581,6 +606,8 @@ def _task_events_read(root, io):
         raw, signature = io.read(root / _TASK_STATE / _TASK_EVENTS, MAX_BYTES, changed_status='state_busy')
     except FileNotFoundError:
         return [], None
+    if not raw.strip():
+        return [], signature  # zero bytes or only blanks: nothing recorded yet, not a failure
     value = _strict(raw)
     _need(type(value) is list and len(value) <= _projection.TASK_EVENT_LIMIT
           and all(_projection.valid_task_transition(row) for row in value), 'invalid_state')
@@ -595,6 +622,26 @@ def task_transitions(project):
         return _projection.recent_task_transitions(rows, now=time.time())
     except (_Failure, OSError, ValueError, RecursionError):
         return []
+
+
+def task_transitions_state(project):
+    """Like `task_transitions`, but an unreadable file is `unreadable`, never an empty list: absent or empty is `ok` without rows.
+    The side index travels with the rows; an unreadable index is empty (it never turns the rows into a failure)."""
+    io = _io()
+    try:
+        root = _root(project, io)
+        for attempt in range(4):  # a concurrent writer holds the file for a moment (~4 % of reads in E3a): wait briefly, then give up
+            try:
+                rows, _ = _task_events_read(root, io)
+                break
+            except _Failure as failure:
+                if 'state_busy' not in failure.args or attempt == 3:
+                    raise
+                time.sleep(0.05)
+        plans = _task_plans_read(root, io)[0]
+        return {'status': 'ok', 'transitions': _projection.recent_task_transitions(rows, now=time.time()), 'plans': plans}
+    except (_Failure, OSError, ValueError, RecursionError):
+        return {'status': 'unreadable', 'transitions': [], 'plans': {}}
 
 
 def record_task_transitions(project, initiative, changes, *, runtime, role, source):
@@ -619,6 +666,14 @@ def record_task_transitions(project, initiative, changes, *, runtime, role, sour
             old, signature = _task_events_read(root, io)
             updated = _projection.recent_task_transitions(old + rows, now=now)
             io.write(state / _TASK_EVENTS, _json(updated), deadline, expected=signature)
+            try:
+                known, index_signature = _task_plans_read(root, io)
+                known[plan] = initiative
+                kept = {k: v for k, v in known.items() if k == plan or any(row['plan'] == k for row in updated)}
+                if _valid_plan_index(kept):
+                    io.write(state / _TASK_PLANS, _json(kept), deadline, expected=index_signature)
+            except (_Failure, OSError, ValueError, RecursionError):
+                pass  # the index is a convenience: a transition already recorded is never undone by it
         return True
     except (_Failure, OSError, ValueError, RecursionError):
         return False

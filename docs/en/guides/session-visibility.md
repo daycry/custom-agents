@@ -12,7 +12,7 @@ a process is alive. Control names below match the current Spanish interface.
 
 1. Select the project whose registered root matches the conversation's working directory.
 2. Open **Sesiones** and wait for the native inventory query to finish.
-3. Find the title under **Sesiones externas del proyecto**. Check the provider,
+3. Find the title under **Encontradas en otras aplicaciones · solo consulta**. Check the provider,
    identifier and last update without publishing that private information.
 4. Continue chatting or interrupt the session in its native application.
 5. Choose **Ver actividad capturada del proyecto** to inspect received signals.
@@ -89,7 +89,8 @@ A card may show **reviewer**, **Subagente sin rol informado** or
 For example, **Herramienta: apply_patch** identifies an operation, not an agent.
 Codex may report its session without identifying the subagent that performed an operation.
 
-**Agentes en curso**, **Agentes terminados** and **Sin actualizar** count captured
+**Subagentes con señal en el último minuto**, **Agentes terminados** and
+**Sin señal reciente** count captured
 subagent groups. **Sesiones sin atribución** counts session groups without an
 agent identity. Console connections keep their cards and **Abrir conversación** action.
 
