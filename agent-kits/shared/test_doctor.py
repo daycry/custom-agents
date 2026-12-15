@@ -380,6 +380,12 @@ def test_dev_json_alcance_excluir_es_vocabulario_conocido(tmp_path):
     assert not lineas(inf4, doctor.ERROR)
 
 
+@pytest.mark.parametrize("sesion,estado", [({}, "apagado"), ({"contextoFichero": True}, "activo")])
+def test_contexto_fichero_local(tmp_path, sesion, estado):
+    inf = diag(proyecto(tmp_path, dev__json={"sesion": sesion}))
+    assert any("contextoFichero" in l["que"] and estado in str(l) for l in lineas(inf, doctor.INFO))
+
+
 def test_dev_json_sesion_memoria_es_vocabulario_conocido(tmp_path):
     """`sesion.memoria` (opt-out del bloque de memoria de `session-context.sh`, memory-retrieval T-06) NO
     debe salir como clave desconocida; un valor no booleano sí es ❌."""

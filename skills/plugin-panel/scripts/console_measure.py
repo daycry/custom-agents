@@ -25,6 +25,13 @@ WORKSPACE = "fixture"
 INITIATIVE = "2026-01-01-console-measure"
 PLAN_ID = hashlib.sha256(INITIATIVE.encode()).hexdigest()[:16]
 POLL_SECONDS = 2
+HOME_POLL_SECONDS = 4
+
+
+def poll_seconds(view):
+    return HOME_POLL_SECONDS if view == "inicio" else POLL_SECONDS
+
+
 MAX_RESPONSE_BYTES = 256 * 1024
 MAX_POLLS = 16
 SAMPLES_PER_PASS = 2
@@ -187,17 +194,18 @@ class Measurement:
                 self.get(route)
             if self.fixture.visible(view, value):
                 latency = (received - changed) * 1000
-                self.sleep(POLL_SECONDS)
+                self.sleep(poll_seconds(view))
                 idle_bytes = sum(self.get(route)[1] for route in routes)
                 return latency, idle_bytes
-            self.sleep(POLL_SECONDS)
+            self.sleep(poll_seconds(view))
         raise IncompletePass(f"{view} did not show the fixture change after {MAX_POLLS} polls")
 
 
-def metrics(samples, route_count):
+def metrics(samples, route_count, interval=POLL_SECONDS):
     latencies = sorted(latency for latency, _ in samples)
-    polls_per_minute = 60 / POLL_SECONDS
+    polls_per_minute = 60 / interval
     return {
+        "intervalo_sondeo_s": interval,
         "mediana_ms": round(median(latencies), 3),
         "p95_ms": round(latencies[math.ceil(0.95 * len(latencies)) - 1], 3),
         "maximo_ms": round(latencies[-1], 3),
@@ -221,7 +229,7 @@ def measure(server, fixture, runs, clock, sleep):
             samples[view].extend(readings)
             medians[view].append(median(latency for latency, _ in readings))
 
-    results = {view: metrics(values, len(ROUTES[view])) for view, values in samples.items()}
+    results = {view: metrics(values, len(ROUTES[view]), poll_seconds(view)) for view, values in samples.items()}
     results["memoria"] = {mode: results.pop(mode) for mode in MEMORY_MODES}
     for mode in MEMORY_MODES:
         medians[f"memoria_{mode}"] = medians.pop(mode)
@@ -367,7 +375,7 @@ def main(argv=None, *, clock=None, sleep=None):
         print(json.dumps(report, indent=2))
     else:
         print(f"Measured {args.runs} passes with {SAMPLES_PER_PASS} samples per view per pass, "
-              f"polling every {POLL_SECONDS} s.")
+              f"polling every {POLL_SECONDS} s ({HOME_POLL_SECONDS} s on Home).")
         for view, row in report["vistas"].items():
             rows = row.items() if view == "memoria" else [(view, row)]
             for label, item in rows:

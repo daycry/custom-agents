@@ -145,6 +145,48 @@ def _run(consumer, *args):
     return result, json.loads(result.stdout) if result.stdout.strip() else None
 
 
+def test_fichero_exact_local_current_only(consumer):
+    root, _, path, text = consumer
+    path.write_text(text.replace("fuentes:", "curador: equipo\nfecha_aprobacion: 2026-10-12\n"
+                                 f"sustituye: {PEER_ID}\nfuentes:"), encoding="utf-8")
+    legacy = root / "docs/knowledge/adr/ADR-005.md"
+    legacy.parent.mkdir()
+    legacy.write_text("---\nid: ADR-005\nestado: aprobado\nfuentes: [fixture-contract.md]\n---\n", encoding="utf-8")
+    result, data = _run(consumer, "--fichero", r".\src\..\FIXTURE-contract.md",
+                        "--fichero", str(root / "fixture-contract.md"))
+    assert result.returncode == 0, result.stderr
+    assert [a["id"] for a in data["aciertos"]] == [ENTRY_ID]
+    item = data["aciertos"][0]
+    assert item["fuentes"] == ["fixture-contract.md"] and item["vigente"] is True
+    assert item["curador"] == "equipo" and item["fecha_aprobacion"] == "2026-10-12"
+    assert "router" not in data
+    _, mixed = _run(consumer, "--fichero", "fixture-contract.md", "--contexto", "recuperacion")
+    assert [a["id"] for a in mixed["aciertos"]] == [ENTRY_ID]
+    result, data = _run(consumer, "--fichero", "fixture-contract.md", "--intent", "temporal")
+    assert result.returncode == 2 and data is None and "intent" in result.stderr
+
+
+@pytest.mark.parametrize("name", ["../fixture-contract.md", ".env.local", "src/credentials.json",
+                                  "secret.pem", "src/.git/config", "body-only.py"])
+def test_fichero_excludes_private_or_undeclared(consumer, name):
+    _, _, path, text = consumer
+    path.write_text(text.replace("fixture-contract.md", name if name != "body-only.py" else "other.py")
+                    + "\nbody-only.py", encoding="utf-8")
+    result, data = _run(consumer, "--fichero", name)
+    assert result.returncode == 0 and data["aciertos"] == [], result.stderr
+
+
+def test_fichero_partial_keeps_legacy_area(consumer):
+    root = consumer[0]
+    legacy = root / "docs/knowledge/adr"
+    legacy.mkdir()
+    (legacy / "ADR-005.md").write_text("---\nid: ADR-005\nestado: aceptada\narea: pruebas\n---\n", encoding="utf-8")
+    (legacy / "ADR-006.md").write_text("---\nid: ADR-006\nversion: bad\n---\n", encoding="utf-8")
+    _, data = _run(consumer, "--fichero", "fixture-contract.md", "--contexto", "pruebas")
+    assert not data["corpus_read"]["complete"]
+    assert [a["id"] for a in data["aciertos"]] == ["ADR-005"]
+
+
 def _assert_record(record, entry_id=ENTRY_ID, version=7):
     assert record["id"] == entry_id
     assert record["version"] == version

@@ -6,7 +6,7 @@ descripcion: >
   que escribe en un worktree en rama de trabajo queda bloqueado si el checkout principal está en `master`, y uno que
   escribe en un repositorio ajeno en `main` pasa si el principal está en una rama. Lo destapó la Fase 4 de
   memoria-visible el 2026-12-14: el implementer tuvo que escribir con heredocs de Bash.
-estado: en-progreso      # borrador | en-progreso | completado | cancelado
+estado: completado      # borrador | en-progreso | completado | cancelado
 creado: 2026-12-14
 actualizado: 2026-12-14
 flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
@@ -19,13 +19,15 @@ test-plan: n/a (sin UI)   # hook PreToolUse con tests unitarios y de CLI
 
 | | |
 |---|---|
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Fecha** | 2026-12-14 |
 | **Plan** | n/a — **vía rápida** (sin spec, evaluación ni plan; ledger ligero, verificación y revisión de dos lentes) |
 
 > **⚠️ Ledger canónico de progreso.** Este fichero es la **fuente única de verdad** del avance del cambio.
 
 > **Autorización.** Objetivo permanente del usuario: «implementa todo el roadmap, toma las mejores decisiones para que sea un software de producción, robusto, con buen rendimiento y código limpio». Desde el 2026-12-14 implementa Claude (Codex suspendido para implementar), revisa Claude Opus 5.5. Rama `fix/guardrail-worktree-branch` desde `master` (`e308726`, v4.1.0).
+
+- **Retro**: exenta (vía rápida)
 
 ## Fase 1 — rama del repositorio que contiene el fichero
 

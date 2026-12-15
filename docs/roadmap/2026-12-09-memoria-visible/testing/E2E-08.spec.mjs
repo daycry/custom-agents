@@ -32,6 +32,28 @@ async function openConsole(page,view){
  await page.goto(origin+'/#workspace=fixture&view='+view)
 }
 
+test('E2E-08 · CA-24 · ayuda por teclado, Escape y navegación',async ({page})=>{
+ await openConsole(page,'overview')
+ const help=page.getByRole('button',{name:'Cómo empezar'})
+ await help.focus()
+ await page.keyboard.press('Enter')
+ const dialog=page.locator('#help-dialog')
+ const goals=dialog.getByRole('listitem')
+ await expect(goals).toHaveCount(5)
+ await expect(goals.locator('strong')).toHaveText(['Continuar una conversación','Comprobar una operación',
+  'Buscar una decisión','Ver servicios configurados','Encontrar un procedimiento'])
+ await expect(goals.getByRole('button',{name:'Ir a la sección'})).toHaveCount(5)
+ for(const goal of await goals.all())await expect(goal.locator('p')).not.toBeEmpty()
+ await page.screenshot({path:test.info().outputPath('E2E-08-ayuda.png'),fullPage:true})
+ await page.keyboard.press('Escape')
+ await expect(help).toBeFocused()
+ await expect(page).toHaveURL(/view=overview/)
+ await page.keyboard.press('Enter')
+ await goals.nth(1).getByRole('button').press('Enter')
+ await expect(dialog).not.toBeVisible()
+ await expect(page).toHaveURL(/view=activity/)
+})
+
 for(const view of ['overview','plans']){
  test('E2E-08 · T-07 · '+view+' muestra la hora de cartera',async ({page})=>{
   await openConsole(page,view)

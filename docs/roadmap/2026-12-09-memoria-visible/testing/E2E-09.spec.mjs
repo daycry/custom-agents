@@ -11,6 +11,40 @@ const detailPath='/api/workspaces/fixture/activity/runs/'+run.key16
 
 test.use({serviceWorkers:'block'})
 
+for(const theme of ['light','dark']){
+ for(const width of [1000,760,640]){
+  test('E2E-09 · Memoria y ayuda por teclado · '+theme+' · '+width,async ({page})=>{
+   // 640 CSS pixels model the layout viewport of a 1280 px window at 200%.
+   await page.setViewportSize({width,height:width===640?450:800})
+   await page.addInitScript(value=>localStorage.setItem('custom-agents-ui-theme',value),theme)
+   await openFixture(page,{view:'memory'})
+   await expect(page.locator('html')).toHaveAttribute('data-theme',theme)
+   const menu=page.locator('#mobile-menu')
+   if(width<=760){
+    await menu.focus()
+    await page.keyboard.press('Enter')
+    await expect(menu).toHaveAttribute('aria-expanded','true')
+   }
+   await expect(page.locator('#help-button')).toBeVisible()
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
+   await page.screenshot({path:test.info().outputPath('memoria-'+theme+'-'+width+'.png'),fullPage:true})
+   const help=page.locator('#help-button')
+   await help.focus()
+   await page.keyboard.press('Enter')
+   await expect(page.locator('#help-dialog')).toBeVisible()
+   await page.keyboard.press('Tab')
+   await expect(page.locator('#help-dialog :focus')).toHaveCount(1)
+   await page.keyboard.press('Escape')
+   await expect(help).toBeFocused()
+   if(width<=760){
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveAttribute('aria-expanded','false')
+    await expect(menu).toBeFocused()
+   }
+  })
+ }
+}
+
 async function openExecution(page,{fails=false}={}){
  await page.clock.install({time:new Date('2026-12-11T12:53:00Z')})
  await page.clock.pauseAt(new Date('2026-12-11T12:54:00Z'))
@@ -96,4 +130,20 @@ test('E2E-09 · T-20 · un sondeo que renueva la lista deja el foco en la tercer
  await page.clock.runFor(2500)
  await expect(third).toBeFocused()
  expect(await page.evaluate(()=>window.scrollY)).toBe(before)
+})
+
+test('P-01 · Inicio limita el sondeo sin duplicar la carga inicial',async ({page})=>{
+ const seen=[]
+ await page.clock.install({time:new Date('2026-12-11T12:53:00Z')})
+ await page.clock.pauseAt(new Date('2026-12-11T12:54:00Z'))
+ await openFixture(page,{view:'overview',seen})
+ const calls=()=>seen.filter(path=>path.startsWith('GET /api/workspaces/fixture/'))
+ await expect(page.locator('#view-overview .metric-card').first()).toBeVisible()
+ await page.clock.runFor(3999)
+ expect(calls()).toHaveLength(4)
+ await page.clock.runFor(1)
+ await expect.poll(()=>calls().length).toBe(8)
+ expect(calls().slice(0,4).sort()).toEqual(calls().slice(4).sort())
+ await page.getByRole('button',{name:'Actualizar vista'}).click()
+ await expect.poll(()=>calls().length).toBe(12)
 })

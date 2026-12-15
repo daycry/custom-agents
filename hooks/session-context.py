@@ -188,6 +188,11 @@ def _memory(knowledge, progress, root):
             id_, linea, p = ac.get("id"), ac.get("linea"), int(ac.get("puntuacion", 0) or 0)
             if not id_ or not linea:
                 continue
+            origen = "aprobada" if str(ac.get("ruta", "")).startswith("docs/knowledge/approved/") else "heredada"
+            fecha = ac.get("fecha_aprobacion")
+            if isinstance(fecha, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", fecha):
+                origen += " " + fecha
+            linea = f"{linea} [{origen}]"
             if id_ not in por_id:
                 por_id[id_] = [p, len(orden), linea]; orden.append(id_)
             elif p > por_id[id_][0]:
@@ -200,7 +205,8 @@ def _memory(knowledge, progress, root):
     kf = "knowledge-find.py"   # H-48: sin ruta absoluta; se ejecuta desde el kit compartido ($SHAREDKIT)
     nota = (f" · {len(activas)} iniciativas activas, consultadas las {len(consultadas)} primeras; fuera: "
             + ", ".join(a.get("slug", "?") for a in fuera_activas)) if fuera_activas else ""
-    cab = (f"Memoria técnica del área activa (docs/knowledge · {total} acierto(s) de knowledge-find.py{nota}; el estado va "
+    titulo = "Memoria técnica del área activa"
+    cab = (f"{titulo} (docs/knowledge · {total} acierto(s) de knowledge-find.py{nota}; el estado va "
            "delante: aceptada = doctrina, propuesta = indicio, obsoleta = no aplicar):")
     pie = f"Detalle solo por ID (kit compartido, $SHAREDKIT): {kf} --show <ID>  (o --related <ID>: su grafo curado)"
     n = len(lineas)
@@ -210,6 +216,9 @@ def _memory(knowledge, progress, root):
         bloque = "\n".join([cab] + [f"- {l}" for l in lineas[:n]] + extra + [pie])
         if len(bloque) <= MEMORIA_TOPE_CHARS:
             return bloque
+        if n == 1:
+            aviso = f"\n… y {fuera} más. Consulta {kf} por iniciativa." if fuera else ""
+            return f"{titulo}\n- {lineas[0][:400]}{aviso}\n{pie}"
         n -= 1
     return ""
 

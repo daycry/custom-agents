@@ -217,7 +217,8 @@ def test_toda_unc_se_deniega_sin_tocar_la_red_aunque_el_proyecto_este_en_rama(re
 def test_un_volumen_por_guid_hacia_un_repositorio_ajeno_en_main_se_deniega(repos):
     ajeno = os.path.abspath(repos["ajeno_main"])
     unidad, resto = os.path.splitdrive(ajeno)
-    r = subprocess.run(["mountvol", unidad + "\\", "/L"], capture_output=True, text=True)
+    r = subprocess.run(["mountvol", unidad + "\\", "/L"], capture_output=True,
+                       encoding="oem", errors="replace")
     guid = r.stdout.strip()
     if r.returncode != 0 or not guid.startswith("\\\\?\\Volume{"):
         pytest.skip("mountvol no da el GUID del volumen")

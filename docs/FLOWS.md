@@ -94,6 +94,8 @@ flowchart LR
 
 ## Memoria local, lectura documental y contexto AST
 
+`knowledge-find.py --fichero src/ejemplo.py --json` busca fuentes explícitas del proyecto en entradas aprobadas vigentes. Repite `--fichero` para varias rutas. La búsqueda es local e incompatible con `--intent`. El brief alterna aciertos por fichero y por área, sin repetir ID y con 2.400 caracteres como máximo. Al iniciar sesión, cada línea distingue memoria heredada y aprobada e indica la fecha de aprobación cuando consta.
+
 `knowledge-find.py` recupera memoria local sin Docker. Un `--intent` explícito
 puede solicitar una lectura autorizada de un backend enchufado por el proyecto.
 El router exige backend, `read.enabled`, intent, canon completo, routing y filtros

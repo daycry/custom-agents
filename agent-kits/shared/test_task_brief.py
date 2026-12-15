@@ -1722,6 +1722,28 @@ def _seccion_memoria(out):
     return "## Memoria técnica" + (resto if fin == -1 else resto[:fin + 1])   # con SU salto final
 
 
+def test_archivos_anotados():
+    assert tb._archivos_memoria("- **Archivos**: `a,b.py` (nota, fix1), src/b.py") == ["a,b.py", "src/b.py"]
+
+
+def test_memoria_por_archivos_conserva_area(tmp_path):
+    tasks = _tasks_con_tipo("- **Tipo**: devops\n- **Archivos**: `a.py`, src/b.py\n")
+    d = _proyecto_con_memoria(tmp_path, tasks=tasks)
+    root = tmp_path / "proj"
+    config = root / ".claude/knowledge-services/taxonomy.json"
+    config.parent.mkdir(parents=True)
+    config.write_text('{"version":1,"id_prefix":"demo","categories":[{"key":"DECISION",'
+                      '"folder":"adr","min_evidence":"validated_case"}]}', encoding="utf-8")
+    entry = root / "docs/knowledge/approved/adr/demo.ADR-042.md"
+    entry.parent.mkdir(parents=True)
+    entry.write_text("---\nid: demo.ADR-042\ncategory: DECISION\nversion: 1\nestado: aprobado\n"
+                     "evidencia: validated_case\nfuentes:\n  - src/b.py\n---\n# Distinto\n", encoding="utf-8")
+    rc, out = _run([str(d), "T-01", "--sin-lint", "--constitucion", str(d / "no.md")])
+    sec = _seccion_memoria(out)
+    assert rc == 0 and sec.count("- demo.ADR-042 ·") == 1 and "ADR-001" in sec
+    assert len(sec) <= 2400 and len(out) <= 10000
+
+
 def test_memoria_tecnica_enrutada_por_tipo_trae_su_area_y_no_las_otras(tmp_path):
     d = _proyecto_con_memoria(tmp_path, tasks=_tasks_con_tipo("- **Tipo**: devops\n"))
     rc, out = _run([str(d), "T-01", "--sin-lint", "--constitucion", str(d / "no.md")])

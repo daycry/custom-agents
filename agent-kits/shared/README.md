@@ -149,3 +149,7 @@ su contrato; no hay fallback de sobreescritura ni fusión de escritores.
 agotamiento, cambio de generación, plazo y errores sin retry. La comprobación
 Linux confirma que no se reintentan allí códigos Windows.
 Contrato: [convenciones](../../docs/CONVENTIONS.md#publicación-de-metadatos-propios-bajo-lectura-simultánea).
+
+### Memoria por fichero
+
+`knowledge-find.py --fichero src/ejemplo.py --json` busca fuentes explícitas del proyecto en entradas aprobadas vigentes. Repite `--fichero` para varias rutas. La búsqueda es local e incompatible con `--intent`. El brief alterna aciertos por fichero y por área, sin repetir ID y con 2.400 caracteres como máximo. Al iniciar sesión, cada línea distingue memoria heredada y aprobada e indica la fecha de aprobación cuando consta.

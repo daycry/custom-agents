@@ -213,7 +213,7 @@ def _leer_aciertos_memoria(cmd):
 def _cabecera_y_pie_memoria(total, tipo, slug, claves, script, titulo):
     ruta = f"`{slug}`"
     cabecera = [f"## Memoria técnica del proyecto (docs/knowledge — {total} acierto(s) de knowledge-find.py)", "",
-                f"Entradas cuya ÁREA casa con esta tarea (tipo `{tipo or '—'}`, iniciativa {ruta}"
+                f"Entradas por área o fichero de esta tarea (tipo `{tipo or '—'}`, iniciativa {ruta}"
                 + (f", claves: {', '.join(claves[:8])}" if claves else "") + "). El `estado` va delante: "
                 "`aceptada` es doctrina (aplícala), `propuesta` indicio (dilo si condiciona una decisión), "
                 "`obsoleta` no se aplica (sigue a su sucesor). Abre SOLO la que necesites, por ID:", "",
@@ -223,6 +223,19 @@ def _cabecera_y_pie_memoria(total, tipo, slug, claves, script, titulo):
         f"`python3 \"{script}\" --contexto \"{titulo}\" --iniciativa {slug}"
         + (f" --tipo-tarea {tipo}" if tipo else "") + "` los lista todos."]
     return cabecera, pie_de
+
+
+def _archivos_memoria(chunk):
+    paths = {}
+    for line in chunk.splitlines():
+        match = re.match(r"^\s*(?:-\s*)?(?:\*\*)?Archivos?(?:\*\*)?\s*:\s*(.+)", line, re.I)
+        if not match:
+            continue
+        for quoted, plain in re.findall(r"`([^`]+)`|\([^)]*\)|([^,`(]+)", match[1]):
+            path = (quoted or plain).strip()
+            if path and len(path) <= 300 and not any(c in path for c in "*?"):
+                paths[path] = None
+    return list(paths)[:48]
 
 
 def _memoria_tecnica(carpeta, chunk, tipo, script=None):
@@ -240,6 +253,8 @@ def _memoria_tecnica(carpeta, chunk, tipo, script=None):
     cmd = [sys.executable, script, "--json", "--root", raiz, "--limit", str(MEMORIA_LIMIT),
            "--contexto", titulo, "--iniciativa", slug] + (["--tipo-tarea", tipo] if tipo else [])
     try:
+        archivos = _archivos_memoria(chunk)
+        cmd.extend("--fichero=" + path for path in archivos)
         aciertos, total, claves = _leer_aciertos_memoria(cmd)
     except Exception as e:  # noqa: BLE001 — la memoria nunca bloquea el brief: se omite y se dice por stderr
         print(f"⚠️  knowledge-find.py no respondió ({e.__class__.__name__}: {e}) — brief sin sección de memoria.",
@@ -248,11 +263,17 @@ def _memoria_tecnica(carpeta, chunk, tipo, script=None):
     if not aciertos:
         return None
     cabecera, pie_de = _cabecera_y_pie_memoria(total, tipo, slug, claves, script, titulo)
+    if archivos:
+        def pie_de(restantes):
+            if not restantes:
+                return []
+            return ["", f"… y {restantes} acierto(s) más. Consulta knowledge-find.py con --limit 0, "
+                    "--contexto, --iniciativa y --fichero por cada ruta de Archivos."]
     n = len(aciertos)
     while n >= 0:
         cuerpo = [f"- {l}" for l in aciertos[:n]]
         sec = "\n".join(cabecera + cuerpo + pie_de(total - n))
-        if len(sec) <= MEMORIA_TOPE_CHARS:
+        if len(sec) + 1 <= MEMORIA_TOPE_CHARS:
             return sec + "\n" if n > 0 else None    # UN elemento del brief que acaba en línea en blanco
         n -= 1
     return None

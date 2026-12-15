@@ -423,6 +423,12 @@ def _modos():
             [('import module without CLI', lambda w: [], (0,), None)],
         'tests/console_fixture_server.py':
             [('describe real fixture labels without starting a server', lambda w: ['--describe'], (0,), None)],
+        'agent-kits/shared/file-context.py':
+            [('ayuda de edición', lambda w: ['--help'], (0,), None)],
+        'skills/outcome-evals/scripts/pilot_extract.py':
+            [('ayuda de revisión', lambda w: ['--help'], (0,), None)],
+        'docs/roadmap/2026-12-09-memoria-visible/testing/ab/pilot.py':
+            [('ayuda sin abrir sesiones', lambda w: ['--help'], (0,), None)],
         'hooks/session-context.py':
             [('contexto UTF-8', lambda w: ['--root', os.path.join(w, 'session-context')], (0,),
               '{"source":"startup","session_id":"console-context"}')],

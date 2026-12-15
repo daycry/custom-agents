@@ -11,6 +11,17 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Added
+
+- The console shows memory provenance, task transitions and integration status. The session list preserves keyboard focus and the help dialog covers five common goals.
+- Local file lookup with `knowledge-find.py --fichero`, task brief matches and an optional file context hook for Claude Code and Codex. The hook is off by default.
+
+### Fixed
+
+- Home skips the duplicate startup request batch and limits automatic polling to four reads every four seconds. Manual refresh remains available.
+- A worktree uses its own Git branch when checking whether an edit belongs to the project.
+- A Kairos HTTP 422 write rejection now requests corrected input before resubmission.
+
 ## [4.1.0] - 2026-12-14
 
 ### Changed — `kairos-memory` initiative (2026-11-26)

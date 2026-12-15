@@ -11,17 +11,19 @@ const plan=(id,slug,title)=>({[`plans/${id}`]:{status:'ok',complete:true,id,slug
 
 test.use({serviceWorkers:'block'})
 
-test('E2E-04 · CA-09 · dos T-03 de iniciativas distintas abren cada una su tarea',async ({page})=>{
+for(const [slug,title] of [['2026-12-02-beta','Otra tarea'],['2026-12-01-alpha','Primera tarea']]){
+test('E2E-04 · CA-09 · abre la T-03 de '+slug,async ({page})=>{
  await openConsole(page,{view:'activity',responses:{
   activity:{status:'ok',task_transitions_status:'ok',task_transitions:[resolved('2026-12-02-beta',beta,'Otra tarea',1),resolved('2026-12-01-alpha',alpha,'Primera tarea',2)]},
   ...plan(alpha,'2026-12-01-alpha','Primera tarea'),...plan(beta,'2026-12-02-beta','Otra tarea')}})
  const block=page.locator('[data-task-transitions]')
  await expect(block.getByText('2026-12-01-alpha · T-03 · Primera tarea')).toBeVisible()
  await expect(block.getByText('2026-12-02-beta · T-03 · Otra tarea')).toBeVisible()
- await block.locator('.timeline-item').filter({hasText:'2026-12-02-beta'}).getByRole('button',{name:'Ver tarea'}).click()
- await expect(page.getByRole('dialog').getByRole('heading',{name:'Otra tarea'})).toBeVisible()
- expect(page.url()).not.toMatch(/Otra|T-03|token/)
+ await block.locator('.timeline-item').filter({hasText:slug}).getByRole('button',{name:'Ver tarea'}).click()
+ await expect(page.getByRole('dialog').getByRole('heading',{name:title})).toBeVisible()
+ expect(page.url()).not.toMatch(/Otra|Primera|T-03|token/)
 })
+}
 
 test('E2E-04 · CA-10 · un plan sin identificar no ofrece Ver tarea',async ({page})=>{
  await openConsole(page,{view:'activity',responses:{activity:{status:'ok',task_transitions_status:'ok',

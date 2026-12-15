@@ -106,6 +106,7 @@ import argparse
 import copy
 import importlib.util
 import json
+import ntpath
 import os
 import re
 import sys
@@ -575,6 +576,16 @@ def _entrada_approved(root_rel, meta):
     tipo = {"DECISION": "adr", "GOTCHA": "gotcha", "PATTERN": "gotcha",
             "LESSON": "leccion"}.get(category, normaliza(category))
     tags = "- " + " - ".join(meta.get("tags") or [])
+    def identities(*keys):
+        labels = []
+        for key in keys:
+            value = fm.get(key)
+            if isinstance(value, list):
+                labels.extend(item for item in value if isinstance(item, str))
+            elif isinstance(value, str):
+                labels.extend(_declared_relation_ids([value]))
+        return labels
+
     return {
         "id": fm["id"], "tipo": tipo, "category": category, "version": meta["version"],
         "estado": fm["estado"], "estado_detalle": fm["estado"],
@@ -583,7 +594,11 @@ def _entrada_approved(root_rel, meta):
         "titular": fm.get("titulo") or _titular_del_cuerpo(meta["cuerpo"]),
         "ruta": "docs/knowledge/" + root_rel, "ruta_corta": root_rel,
         "iniciativa": iniciativa_de(fm, {}), "fecha": fm.get("fecha") or "",
-        "sucesores": [], "sustituye": [], "texto": meta["texto"], "origen": "proyecto",
+        "fuentes": meta.get("fuentes") or [],
+        "curador": fm.get("curador"), "fecha_aprobacion": fm.get("fecha_aprobacion"),
+        "sucesores": identities("sucesor", "sustituida_por", "sustituida-por", "reemplazada_por", "sucesora"),
+        "sustituye": identities("sustituye", "sustituye_a", "reemplaza", "predecesora"),
+        "texto": meta["texto"], "origen": "proyecto",
     }
 
 
@@ -939,8 +954,9 @@ def acierto_json(e):
         "puntuacion": e.get("puntuacion", 0), "iniciativa": e["iniciativa"], "fecha": e["fecha"],
         "origen": e.get("origen", "proyecto"),
     }
-    # `evidencia` solo la traen los aciertos servidos por un backend (T-07): clave AÑADIDA, ninguna
-    # renombrada — los consumidores del corpus local ven exactamente el mismo objeto que antes.
+    for key in ("fuentes", "curador", "fecha_aprobacion", "vigente"):
+        if key in e:
+            salida[key] = e[key]
     if e.get("evidencia"):
         salida["evidencia"] = e["evidencia"]
     if e.get("version") is not None:
@@ -1676,6 +1692,8 @@ def _construir_parser():
     ap.add_argument("--tipo", default="", help="adr | gotcha | lesson (y sinónimos)")
     ap.add_argument("--limit", type=_limit, default=LIMIT_DEFAULT, help=f"aciertos máximos (default {LIMIT_DEFAULT}; 0 = sin tope; negativo = error)")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--fichero", action="append", default=[], metavar="RUTA",
+                    help="fuente exacta en entradas aprobadas vigentes (repetible, solo local)")
     ap.add_argument("--view", action="store_true", help="vista local acotada JSON, sin indice ni servicios")
     ap.add_argument("--root", help="raíz del proyecto (default: $CLAUDE_PROJECT_DIR → cwd)")
     ap.add_argument("--intent", type=_intent, default=None,
@@ -1761,6 +1779,76 @@ def _entradas_enrutado(args):
     return [a for a in (args.contexto, args.tipo_tarea, args.iniciativa) if a is not None]
 
 
+def clave_fichero(root, ruta, *, comprobar=True):
+    """Clave relativa al proyecto. No se abre el fichero consultado."""
+    if not isinstance(ruta, str) or not ruta or any(ord(c) < 32 for c in ruta):
+        return None
+    ruta = ruta.replace("\\", "/")
+    drive, tail = ntpath.splitdrive(ruta)
+    if ruta.startswith("//") or (drive and (os.name != "nt" or not tail.startswith("/"))) or ":" in tail:
+        return None
+    try:
+        base = os.path.abspath(root)
+        path = os.path.abspath(os.path.join(base, ruta))
+        if os.path.commonpath([base, path]) != base:
+            return None
+        rel = os.path.relpath(path, base).replace("\\", "/")
+        if not comprobar:
+            return rel.casefold()
+        current = base
+        for part in rel.split("/"):
+            name = part.casefold()
+            if (name in (".", "..", ".git", ".ssh", ".aws", ".gnupg", "id_rsa", "id_ed25519")
+                    or name.startswith((".env", "credentials", "credenciales", "secrets."))
+                    or name.endswith((".key", ".pem", ".p12", ".pfx"))):
+                return None
+            current = os.path.join(current, part)
+            if os.path.islink(current) or (hasattr(os.path, "isjunction") and os.path.isjunction(current)):
+                return None
+        real = os.path.realpath(base)
+        if os.path.commonpath([real, os.path.realpath(path)]) != real:
+            return None
+        return rel.casefold()
+    except (OSError, ValueError, RecursionError):
+        return None
+
+
+def sustituidas(entradas):
+    """Proyección lineal de «sustituida por» con las mismas reglas que _relaciones_sucesion."""
+    ids = set()
+    for entrada in entradas:
+        propia = entrada["id"].casefold()
+        if any(s.casefold() != propia for s in entrada["sucesores"]):
+            ids.add(propia)
+        ids.update(s.casefold() for s in entrada["sustituye"] if s.casefold() != propia)
+    return ids
+
+
+def por_fichero(root, entradas, rutas, excluidas=None):
+    claves = {clave_fichero(root, ruta) for ruta in rutas} - {None}
+    if not claves:
+        return []
+    if excluidas is None:
+        excluidas = sustituidas(entradas)
+    cache = {}
+    def coincide(ruta):
+        if not isinstance(ruta, str):
+            return False
+        if ruta not in cache:
+            cache[ruta] = (clave_fichero(root, ruta, comprobar=False) in claves
+                           and clave_fichero(root, ruta) in claves)
+        return cache[ruta]
+
+    out = []
+    for e in entradas:
+        if e["estado"] != "aprobado" or not e["ruta_corta"].startswith("approved/"):
+            continue
+        if e["id"].casefold() in excluidas or not any(map(coincide, e.get("fuentes", []))):
+            continue
+        out.append(dict(e, vigente=True))
+    return sorted(out, key=clave_orden)
+
+
 def _ejecutar_consulta(args, entradas, path, texto, enrutado):
     """Capa 1: texto libre o enrutada (ya validada por el llamador). Devuelve (aciertos, total, consulta)."""
     consulta = {"texto": texto, "area": args.area, "tipo": args.tipo, "limit": args.limit}
@@ -1768,15 +1856,28 @@ def _ejecutar_consulta(args, entradas, path, texto, enrutado):
         contexto, tipo_tarea, iniciativa = (args.contexto or "", args.tipo_tarea or "", args.iniciativa or "")
         aciertos, total, claves, aviso = buscar_enrutado(
             entradas, contexto=contexto, tipo_tarea=tipo_tarea, iniciativa=iniciativa,
-            tipo=args.tipo, limit=args.limit)
+            tipo=args.tipo, limit=0 if args.fichero else args.limit)
         if aviso:
             print(aviso, file=sys.stderr)
         consulta.update({"contexto": contexto, "tipo_tarea": tipo_tarea, "iniciativa": iniciativa, "claves": claves})
+    elif args.fichero:
+        aciertos = []
     else:
         toks = tokens_consulta(texto)
         aciertos, total = buscar(entradas, texto=texto, area=args.area, tipo=args.tipo, limit=args.limit)
         if texto:
             consulta["tokens"] = toks
+    if args.fichero:
+        excluidas = sustituidas(entradas)
+        exactos = por_fichero(resolver_root(args.root), entradas, args.fichero, excluidas)
+        ids = {e["id"] for e in exactos}
+        area = [e for e in aciertos if e["id"] not in ids and
+                (not e["ruta_corta"].startswith("approved/") or e["id"].casefold() not in excluidas)]
+        # Alternar para conservar resultados de área aunque haya muchas fuentes.
+        unidos = [grupo[i] for i in range(max(len(area), len(exactos)))
+                  for grupo in (exactos, area) if i < len(grupo)]
+        aciertos, total = unidos[:args.limit or None], len(unidos)
+        consulta["por_fichero"] = len(exactos)
     return aciertos, total, consulta
 
 
@@ -1863,6 +1964,11 @@ def _consulta_router_cli(args, root, texto, enrutado, indice, corpus):
 
 
 def _validar_args_consulta(args):
+    if args.fichero and (args.intent or args.doctrina or args.view or args.related or args.show
+                         or args.texto or args.area or args.tipo or args.backends_dir):
+        print("knowledge-find: --fichero solo admite consulta local por fichero y contexto de tarea, sin --intent",
+              file=sys.stderr)
+        return 2
     if args.intent and (args.related or args.show):
         print("knowledge-find: `--intent` es de la capa 1; no se combina con `--related`/`--show`",
               file=sys.stderr)
@@ -1897,6 +2003,10 @@ def main(argv=None):
     texto = " ".join(args.texto)
     corpus = "doctrina" if args.doctrina else "proyecto"
     entradas, path, indice = _abrir_corpus_o_doctrina(args, root)
+    if args.fichero and not indice.get("corpus_read", {}).get("complete"):
+        # Conservar el enrutado por área de las entradas heredadas utilizables.
+        entradas = [e for e in entradas if not e["ruta_corta"].startswith("approved/")
+                    and not e.get("_legacy_version_invalid")]
 
     if args.related or args.show:
         return _despachar_id(args, entradas, indice, root, corpus)

@@ -290,6 +290,23 @@ def test_a_transition_resolves_to_the_initiative_and_task_title_of_its_own_plan(
     finally:service.close()
 
 
+def test_activity_lists_the_portfolio_once_per_poll(tmp_path, monkeypatch):
+    folders = {'2026-12-01-alpha': 'Primera tarea', '2026-12-02-beta': 'Otra tarea'}
+    service, module = transitions_service(tmp_path, folders, rows=list(folders))
+    repeated = []
+    original = module.DATA._carpeta
+    def resolve(*args):
+        repeated.append(args[1])
+        return original(*args)
+    monkeypatch.setattr(module.DATA, '_carpeta', resolve)
+    try:
+        rows = service.activity('one')['task_transitions']
+        assert {row['titulo'] for row in rows} == set(folders.values())
+        assert not repeated
+    finally:
+        service.close()
+
+
 def test_an_index_entry_for_an_existing_folder_resolves_its_plan(tmp_path):
     import hashlib
     slug='2026-12-01-alpha'
@@ -421,13 +438,13 @@ def test_a_task_title_in_a_transition_is_redacted_like_the_one_in_the_plan_view(
 
 def counting_plan(module, monkeypatch):
     calls = []
-    real = module.DATA.plan
+    real = module.DATA._plan_de
 
-    def counted(root, digest):
+    def counted(digest, slug, view):
         calls.append(digest)
-        return real(root, digest)
+        return real(digest, slug, view)
 
-    monkeypatch.setattr(module.DATA, 'plan', counted)
+    monkeypatch.setattr(module.DATA, '_plan_de', counted)
     return calls
 
 
@@ -635,3 +652,22 @@ def test_a_provider_that_never_read_well_reports_no_reading_time(tmp_path, monke
         assert 'observed_at' not in service.native_sessions('one')['providers'][0]
     finally:
         service.close()
+
+def test_home_can_refresh_portfolio_on_its_first_poll(memory_service, monkeypatch):
+    service, module = memory_service
+    tick = [0.0]
+    calls = []
+    service.reads.clock = lambda: tick[0]
+    def portfolio(root):
+        calls.append(tick[0])
+        return {'status': 'ok', 'complete': True, 'iniciativas': [], 'totales': {}}
+    monkeypatch.setattr(module.DATA, 'cartera', portfolio)
+    for now in (0, 2, 4):
+        tick[0] = now
+        service.plans('fixture')
+        with service.reads.lock:
+            threads = tuple(service.reads.threads)
+        for thread in threads:
+            thread.join(timeout=5)
+            assert not thread.is_alive()
+    assert calls == [0, 4]

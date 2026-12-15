@@ -1,0 +1,97 @@
+{
+  "commit": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+  "arbol_con_cambios": true,
+  "fecha": "2026-12-15",
+  "entorno": {
+    "sistema": "Windows 10.0.26300",
+    "python": "3.13.0",
+    "fixture": "directorio temporal del sistema",
+    "servidor": "127.0.0.1"
+  },
+  "fuente": "medido",
+  "repeticiones": 3,
+  "muestras_por_pasada": 2,
+  "intervalo_sondeo_s": 2,
+  "vistas": {
+    "inicio": {
+      "intervalo_sondeo_s": 4,
+      "mediana_ms": 11510.29,
+      "p95_ms": 13122.013,
+      "maximo_ms": 13122.013,
+      "peticiones_por_minuto": 60.0,
+      "bytes_por_minuto": 34432.5
+    },
+    "plan": {
+      "intervalo_sondeo_s": 2,
+      "mediana_ms": 167.13,
+      "p95_ms": 1001.852,
+      "maximo_ms": 1001.852,
+      "peticiones_por_minuto": 30.0,
+      "bytes_por_minuto": 14190.0
+    },
+    "actividad": {
+      "intervalo_sondeo_s": 2,
+      "mediana_ms": 631.478,
+      "p95_ms": 965.676,
+      "maximo_ms": 965.676,
+      "peticiones_por_minuto": 60.0,
+      "bytes_por_minuto": 46115.0
+    },
+    "memoria": {
+      "con_cache": {
+        "intervalo_sondeo_s": 2,
+        "mediana_ms": 12293.223,
+        "p95_ms": 13010.73,
+        "maximo_ms": 13010.73,
+        "peticiones_por_minuto": 30.0,
+        "bytes_por_minuto": 25475.0
+      },
+      "sin_cache": {
+        "intervalo_sondeo_s": 2,
+        "mediana_ms": 2158.131,
+        "p95_ms": 4152.836,
+        "maximo_ms": 4152.836,
+        "peticiones_por_minuto": 30.0,
+        "bytes_por_minuto": 25570.0
+      }
+    }
+  },
+  "intercalado": "Cada ronda recorre Inicio, Plan, Actividad y ambos modos de Memoria. El orden de Memoria se invierte entre pasadas consecutivas.",
+  "dispersion": {
+    "metodo": "Máximo menos mínimo de las medianas de cada pasada, por vista o modo.",
+    "medianas_por_pasada_ms": {
+      "inicio": [
+        9182.157,
+        11700.908,
+        12832.033
+      ],
+      "plan": [
+        163.392,
+        686.087,
+        115.04
+      ],
+      "actividad": [
+        437.796,
+        466.759,
+        904.496
+      ],
+      "memoria_con_cache": [
+        11274.173,
+        11834.821,
+        12673.259
+      ],
+      "memoria_sin_cache": [
+        2247.936,
+        2131.169,
+        3130.508
+      ]
+    },
+    "rango_ms": {
+      "inicio": 3649.876,
+      "plan": 571.048,
+      "actividad": 466.701,
+      "memoria_con_cache": 1399.086,
+      "memoria_sin_cache": 999.34
+    }
+  }
+}

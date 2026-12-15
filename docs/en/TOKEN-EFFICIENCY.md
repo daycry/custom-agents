@@ -188,3 +188,9 @@ Owners: [read discipline](../../agent-kits/shared/read-discipline.md),
 [output discipline](../../agent-kits/shared/output-discipline.md),
 [observability](observability.md). Implementation evidence:
 [roadmap](../roadmap/2026-11-04-token-efficiency/tasks.md).
+
+## File context pilot · 15 December 2026
+
+The [Astra 6.3 pilot](../roadmap/2026-12-09-memoria-visible/testing/ab/informe.md) recorded 305,470 tokens with context off and 305,857 with context on (+0.127%). Both arms passed 12 of 12 checks. Codex p95 reached 4,787 ms with the hook enabled. It remains off by default. Billing and long-term impact were not measured.
+
+Separately, `python scripts/bench-hooks.py --tokens-only --json` estimates fixed size from character counts divided by four. Descriptions and index total an estimated 6,002 tokens for Claude Code, 5,995 for Codex and 5,990 for OpenCode in this revision.

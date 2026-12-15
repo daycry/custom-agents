@@ -200,3 +200,9 @@ Contratos: [lectura](../agent-kits/shared/read-discipline.md),
 [salida](../agent-kits/shared/output-discipline.md),
 [medición](observability.md). Evidencias de esta implementación:
 [roadmap](roadmap/2026-11-04-token-efficiency/tasks.md).
+
+## Piloto de contexto por fichero · 15 de diciembre de 2026
+
+En el [piloto con Astra 6.3](roadmap/2026-12-09-memoria-visible/testing/ab/informe.md) se observaron 305470 tokens sin contexto y 305857 con contexto (+0,127 %). Hubo 12 aciertos de 12 por brazo. El p95 activo de Codex alcanzó 4787 ms. La opción sigue apagada por defecto. Importe facturado y efecto longitudinal sin medir.
+
+Por separado, `python scripts/bench-hooks.py --tokens-only --json` estima el tamaño fijo por caracteres divididos entre cuatro. En esta revisión son 6002 tokens para Claude Code, 5995 para Codex y 5990 para OpenCode. El inventario incluye descripciones e índice.

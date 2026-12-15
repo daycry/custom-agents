@@ -45,6 +45,15 @@ function rowFor(feed,tool){
  return feed.locator('.timeline-item').filter({hasText:'Herramienta: '+tool})
 }
 
+test('E2E-03 · CA-08 · señales y nota única de consumo por ficha',async ({page})=>{
+ await openActivity(page,{...outcomes,runs:[{scope:'subagent',role:'implementer',runtime:'codex',estado:'en_curso'}]})
+ await expect(page.getByText('Subagentes con señal en el último minuto',{exact:true})).toBeVisible()
+ await expect(page.getByText('Sin señal reciente',{exact:true}).first()).toBeVisible()
+ const card=page.locator('.agent-node').filter({hasText:'implementer'})
+ await expect(card.getByText(/Tokens y coste: no medidos.*no equivale a consumo cero/)).toHaveCount(1)
+ await page.screenshot({path:test.info().outputPath('E2E-03-actividad.png'),fullPage:true})
+})
+
 test('E2E-03 · T-03 · las filas muestran y anuncian los cuatro resultados',async ({page})=>{
  const feed=await openActivity(page,outcomes)
  const rows=['Bash','Read','Write','Glob'].map(tool=>rowFor(feed,tool))

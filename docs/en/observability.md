@@ -430,6 +430,8 @@ the agent already at work.
 
 ## What it costs to watch the console (E3a)
 
+The rates below extrapolate a two-second cadence. They exclude connected session details. Activity adds one read for each connected session (up to eight) and one for an open run. The script times the first response. The UI waits for concurrent reads, so these numbers cannot establish the time to render the full view.
+
 The console polls every 2 s while its tab is visible. `console_measure.py` measures, per view, how long a change takes to reach the server response and how many requests and bytes an idle tab costs. Run it with `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json`; it writes only to a temporary directory and listens only on `127.0.0.1`.
 
 | View | Baseline · median / p95 / max (ms) | Final · median / p95 / max (ms) | Requests/min | Bytes/min baseline → final |
@@ -454,7 +456,7 @@ The console polls every 2 s while its tab is visible. `console_measure.py` measu
 | p95 change→screen delay > 5 s, not counting what a cache explains | Inicio 8.9 s (5 s portfolio cache plus the 2 s poll) and Memoria 12.3 s (10 s cache). With Memoria's cache off, 2.2 s | No: caches explain it |
 | More than 60 requests/min per idle tab | Inicio 120; Actividad 60; the others 30 | **Yes, for Inicio** |
 
-Inicio makes four reads per poll. Before choosing SSE, the spec must compare two ways out: cutting Inicio's polling (for example, not repeating inventories and environments every cycle) or opening an SSE channel with Bearer and no token in the URL. The person who approves confirms P-01's threshold; this note applies it as written.
+Inicio makes four reads per poll. Before choosing SSE, the spec must compare two ways out: cutting Inicio's polling (for example, not repeating inventories and environments every cycle) or opening an SSE channel with Bearer and no token in the URL. P-01 was confirmed on 15 December 2026 with priority given to reducing requests. The [Home study](../roadmap/2026-12-09-memoria-visible/testing/p01.md) removes the redundant startup poll and limits automatic Home polling to one round every four seconds. The nominal ceiling falls to 60 requests per minute. The table preserves earlier measurements. For new runs, use each view's `intervalo_sondeo_s`. With a four-second polling interval, Home p95 was 13.12 s with a five-second cache and 10.11 s with a four-second cache. Each series included six samples under load. Delay independent of caching remains unmeasured.
 
 ## Where to look for what (cheat sheet)
 

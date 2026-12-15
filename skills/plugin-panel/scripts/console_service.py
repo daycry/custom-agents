@@ -75,7 +75,7 @@ class Service:
     def plans(self,ident):
         workspace=self.workspace(ident)
         return self.snapshot(workspace,'plans',lambda:self.public(workspace,DATA.cartera(workspace.root)),
-                             {'status':'calculating','complete':False,'iniciativas':[],'totales':{}},5)
+                             {'status':'calculating','complete':False,'iniciativas':[],'totales':{}},4)
     def ledger_signature(self,workspace,plan):
         """Ledger signature of `plan`, or None when there is none to validate against (unresolved id, unreadable
         or failed): then nothing is served from nor stored in the cache."""
@@ -228,6 +228,7 @@ class Service:
         for name in folders:by_hash.setdefault(DATA._id16(name),[]).append(name)
         shown=len(rows)-self.TRANSITIONS_SHOWN   # the console shows the newest rows only: older ones get no title
         plans={}
+        projection={}
         def plan_of(digest):
             if digest not in plans:
                 slug=index.get(digest) if index.get(digest) in by_hash.get(digest,()) else None
@@ -238,13 +239,13 @@ class Service:
         for position,row in enumerate(rows):
             slug=plan_of(row['plan'])
             if slug is None:result.append({**row,**unknown});continue
-            titles=self.task_titles(workspace,slug,row['plan']) if position>=shown else {}
+            titles=self.task_titles(workspace,slug,row['plan'],reader,projection) if position>=shown else {}
             title=titles.get(row['task'])
             result.append({**row,'plan_estado':'resuelto','plan_id':row['plan'],'iniciativa':C.scrub(slug,workspace.root),
                            'titulo':C.scrub(title,workspace.root) if type(title) is str else None})
         return result
     TRANSITIONS_SHOWN=20;TITLE_CACHE_MAX=64
-    def task_titles(self,workspace,slug,digest):
+    def task_titles(self,workspace,slug,digest,reader,projection):
         """Task titles of one plan, kept until its tasks.md changes (size and mtime): a poll never projects an unchanged ledger."""
         try:
             info=(workspace.root/'docs'/'roadmap'/slug/'tasks.md').stat();signature=(info.st_mtime_ns,info.st_size)
@@ -253,7 +254,14 @@ class Service:
         with self.discovery_lock:hit=self.title_cache.get(key)
         if hit is not None and hit[0]==signature:return hit[1]
         try:
-            plan=DATA.plan(workspace.root,digest)
+            # resolve_transitions already listed the portfolio and verified the slug's identity.
+            # Validate the selected directory without enumerating the entire portfolio again.
+            directory=reader.list_names(workspace.root,'docs/roadmap/'+slug,max_entries=1)
+            if directory['status'] not in ('ok','incomplete'):return {}
+            if 'view' not in projection:projection['view']=DATA._load_ledger_view()
+            view=projection['view'].leer(workspace.root/'docs'/'roadmap'/slug)
+            plan=DATA._plan_de(digest,slug,view)
+            if plan['status'] not in ('ok','partial'):return {}
             titles={task['id']:task['titulo'] for task in plan.get('tareas') or ()} if plan else {}
         except Exception:return {}   # noqa: BLE001 - the title is a convenience; the plan is still identified
         with self.discovery_lock:

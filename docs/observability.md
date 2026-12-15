@@ -431,6 +431,8 @@ llamadas del agente que ya está trabajando.
 
 ## Cuánto cuesta mirar la consola (E3a)
 
+Las tasas siguientes extrapolan una cadencia de dos segundos. Excluyen los detalles de las sesiones conectadas. Actividad suma una lectura por cada sesión conectada (hasta ocho) y otra si hay una ejecución abierta. El script mide la primera respuesta. La interfaz espera varias lecturas concurrentes, por lo que las cifras no acreditan el tiempo de presentación de la vista completa.
+
 La consola sondea cada 2 s con la pestaña visible. `console_measure.py` mide, por vista, cuánto tarda en llegar un cambio a la respuesta del servidor y cuántas peticiones y bytes cuesta una pestaña en reposo. Se ejecuta con `python skills/plugin-panel/scripts/console_measure.py --runs 10 --json` y escribe solo en un directorio temporal, en `127.0.0.1`.
 
 | Vista | Base · mediana / p95 / máx. (ms) | Final · mediana / p95 / máx. (ms) | Peticiones/min | Bytes/min base → final |
@@ -455,7 +457,7 @@ La consola sondea cada 2 s con la pestaña visible. `console_measure.py` mide, p
 | p95 del retraso cambio→pantalla > 5 s, sin contar lo que explica una caché | Inicio 8,9 s (caché de cartera de 5 s más sondeo de 2 s) y Memoria 12,3 s (caché de 10 s). Con la caché de Memoria apagada, 2,2 s | No: lo explican las cachés |
 | Más de 60 peticiones/min por pestaña en reposo | Inicio 120; Actividad 60; las demás 30 | **Sí, en Inicio** |
 
-Inicio pide cuatro lecturas por sondeo. Antes de elegir SSE, la spec debe comparar dos salidas: reducir los sondeos de Inicio (por ejemplo, no repetir inventarios y entornos en cada ciclo) o abrir un canal SSE con Bearer, sin token en la URL. El umbral de P-01 lo confirma la persona que aprueba; esta nota lo aplica tal como está escrito.
+Inicio pide cuatro lecturas por sondeo. Antes de elegir SSE, la spec debe comparar dos salidas: reducir los sondeos de Inicio (por ejemplo, no repetir inventarios y entornos en cada ciclo) o abrir un canal SSE con Bearer, sin token en la URL. El 15 de diciembre de 2026 se confirmó P-01 y se priorizó reducir peticiones. El [estudio de Inicio](roadmap/2026-12-09-memoria-visible/testing/p01.md) elimina la repetición al arrancar y limita los sondeos automáticos de Inicio a una ronda cada cuatro segundos. El techo nominal baja a 60 peticiones por minuto. La tabla conserva las mediciones previas. En las nuevas ejecuciones se debe consultar `intervalo_sondeo_s` de cada vista. Con el sondeo de cuatro segundos, el p95 de Inicio fue 13,12 s con caché de cinco segundos y 10,11 s al reducirla a cuatro. Son seis muestras por serie bajo carga. El tiempo residual independiente de la caché queda por medir.
 
 ## Dónde mirar cada cosa (chuleta)
 

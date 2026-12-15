@@ -53,6 +53,12 @@ def registered_hooks(root):
     return cases
 
 
+def benchmark_cases(root):
+    return [dict(row, activo=enabled) if row["hook"] == "file-context" else row
+            for row in registered_hooks(root)
+            for enabled in ([False, True] if row["hook"] == "file-context" else [False])]
+
+
 def _matches(matcher, tool):
     """Claude Code matcher: absent, empty or `*` = every tool; letters/digits/`_`/`|` = exact names; else a regex."""
     if not matcher or matcher == "*":
@@ -126,6 +132,12 @@ def invoke(root, case, payload, project, timeout):
         elif result.stderr.strip():
             # Launchers deliberately exit 0 on degradation: never report that as fast success.
             error = "launcher diagnostic: " + result.stderr.strip()[:240]
+        elif case["hook"] == "file-context":
+            expected = case["activo"] and case["runtime"] != "opencode"
+            if expected and "bench.ADR-001" not in result.stdout:
+                error = "file context missing"
+            elif not expected and result.stdout:
+                error = "unexpected file context"
         elif case["hook"] == "session-context.sh":
             try:
                 output = json.loads(result.stdout)
@@ -180,6 +192,23 @@ def measure_case(root, case, runtime, runs, warmup, timeout):
             project.mkdir()
             prepare_project(project)
             payload = load_payload(root, runtime, case["evento"], project)
+            if case["hook"] == "file-context":
+                (project / ".claude/dev.json").write_text(json.dumps({
+                    "sesion": {"contextoFichero": case["activo"]}}), encoding="utf-8")
+                config = project / ".claude/knowledge-services"
+                config.mkdir()
+                (config / "taxonomy.json").write_text(json.dumps({"version": 1, "id_prefix": "bench",
+                    "categories": [{"key": "DECISION", "folder": "adr", "min_evidence": "validated_case"}]}),
+                    encoding="utf-8")
+                folder = project / "docs/knowledge/approved/adr"
+                folder.mkdir(parents=True)
+                (folder / "bench.ADR-001.md").write_text(
+                    "---\nid: bench.ADR-001\ncategory: DECISION\nversion: 1\nestado: aprobado\n"
+                    "evidencia: validated_case\nfuentes:\n  - example.py\n---\n# Fixture\n", encoding="utf-8")
+                payload.update(tool_name="Read", tool_input={"file_path": "example.py"})
+                if runtime == "codex":
+                    payload.update(tool_name="apply_patch", tool_input={
+                        "command": "*** Begin Patch\n*** Update File: example.py\n*** End Patch"})
             result = invoke(root, row, payload, project, timeout)
             if result["error"]:
                 row.update(estado="FALLO", fallo=result["error"], iteracion=iteration,
@@ -280,7 +309,7 @@ def main(argv=None):
               "linea_base": False, "casos_previstos": 0, "casos_ejecutados": 0}
     try:
         report.update(token_report(ROOT))
-        cases = registered_hooks(ROOT)
+        cases = benchmark_cases(ROOT)
         if args.hook:
             cases = [case for case in cases if case["hook"] == args.hook]
             if not cases:

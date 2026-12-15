@@ -8,6 +8,8 @@ Para abrir la consola y elegir proyecto, empieza por [el dashboard común](dashb
 
 ## Sesiones
 
+Aunque la lista se actualiza cada dos segundos, el descubrimiento de sesiones externas espera de 15 a 120 segundos entre intentos.
+
 **Qué responde.** ¿Qué conversaciones puedo continuar aquí y qué existe en otras aplicaciones?
 
 **Qué mirar primero.**
@@ -25,6 +27,8 @@ Para abrir la consola y elegir proyecto, empieza por [el dashboard común](dashb
 **Fuente y frescura.** Las conversaciones propias las registra la consola en el proyecto. El inventario externo lo lee cada runtime con su propio mecanismo (véase [visibilidad de sesiones](session-visibility.md)). «Leído» indica la hora de la última lectura correcta; un proveedor que falla conserva la hora anterior. La lista se renueva cada dos segundos con la pestaña visible.
 
 ## Actividad
+
+Mientras está visible, Actividad consulta cada dos segundos los eventos locales de los hooks y el estado de hasta ocho sesiones conectadas. Una medición ausente indica que el proveedor no comunicó el dato.
 
 **Qué responde.** ¿Qué está ocurriendo ahora y qué cambió hace poco?
 
@@ -61,6 +65,8 @@ Para abrir la consola y elegir proyecto, empieza por [el dashboard común](dashb
 
 ## Integraciones
 
+La vista visible consulta cada dos segundos. Sigue la hora de lectura de la tarjeta y usa **Reintentar lectura** para pedir otra comprobación si el proveedor falla.
+
 **Qué responde.** ¿Qué entornos y servicios declara el proyecto y en qué estado están?
 
 **Qué mirar primero.** El título **Entornos y servicios configurados** y uno de tres estados: «Sin servicios declarados», «Servicios desactivados» o «Configuración ilegible · revisa .claude/integrations.json». Una declaración válida dice «Declarado en el proyecto · conexión sin comprobar».
@@ -74,6 +80,8 @@ Para abrir la consola y elegir proyecto, empieza por [el dashboard común](dashb
 **Fuente y frescura.** La consola lee `.claude/integrations.json` (o `.claude/jira.json` y `.claude/confluence.json` heredados) y `.claude/knowledge-services/taxonomy.json`. No abre ninguna conexión: una tarjeta indica lo declarado, nunca lo disponible.
 
 ## Capacidades
+
+El catálogo local puede reutilizar la lectura anterior hasta 60 segundos. Tras instalar una extensión, deja pasar ese intervalo antes de comprobar la lista.
 
 **Qué responde.** ¿Qué agentes, procedimientos y herramientas puedo usar en este proyecto?
 

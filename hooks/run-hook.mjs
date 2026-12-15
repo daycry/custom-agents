@@ -51,7 +51,7 @@ const JOB_EMPTY = 1 << 24;   // hooks/runtime-supervisor.py JOB_EMPTY (H-29): th
 // or invalid JSON means disabled. tests/hook-budget.test.mjs evaluates this block with node:fs.
 const ACTIVITY_CONFIG_MAX = 65536;
 
-function activityEnabled(path) {
+function activityEnabled(path, key = 'actividad') {
   let fd;
   try {
     fd = fs.openSync(path, 'r');
@@ -65,7 +65,7 @@ function activityEnabled(path) {
     const config = JSON.parse(text);
     if (!config || typeof config !== 'object' || Array.isArray(config)) return false;
     const session = config.sesion;
-    return !!session && typeof session === 'object' && !Array.isArray(session) && session.actividad === true;
+    return !!session && typeof session === 'object' && !Array.isArray(session) && session[key] === true;
   } catch { return false; }
   finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* already closed */ } }
 }
@@ -175,15 +175,16 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(here);
 const known = new Set(['session-journal.sh', 'user-prompt-capture.sh', 'session-context.sh',
   'subagent-progress.sh', 'mark-docs-pending.sh', 'ledger-lint-warn.sh', 'progress-line.sh', 'ledger-post.py',
-  'implementer-guardrail.sh', 'architect-guardrail.sh', 'native-guardrail', 'agent-activity', 'post-edit']);
+  'implementer-guardrail.sh', 'architect-guardrail.sh', 'native-guardrail', 'agent-activity', 'post-edit', 'file-context']);
 const hook = process.argv[2];
 const runtime = process.argv[3] || '--runtime=claude';
 const activity = hook === 'agent-activity';
+const fileContext = hook === 'file-context';
 // plugin-audit-2 T-24 (4.8): `post-edit` is the single registered edit handler. It marks documentation inside this
 // launcher and starts `ledger-post.py` only for a roadmap `tasks.md`; the two separate targets stay for OpenCode.
 const postEdit = hook === 'post-edit';
 const ledgerHook = hook === 'ledger-post.py' || postEdit;
-const warn = message => { if (!activity) process.stderr.write(`custom-agents hooks: ${message}\n`); };
+const warn = message => { if (!activity && !fileContext) process.stderr.write(`custom-agents hooks: ${message}\n`); };
 const windows = process.platform === 'win32';
 // NoDefaultCurrentDirectoryInExePath: hook children never resolve commands from the project cwd (Windows).
 const env = { ...process.env, CLAUDE_PLUGIN_ROOT: root, PYTHONIOENCODING: 'utf-8:replace', NoDefaultCurrentDirectoryInExePath: '1' };
@@ -431,7 +432,9 @@ async function main() {
     warn('unknown runtime'); return;
   }
   env.CUSTOM_AGENTS_RUNTIME = runtime.slice('--runtime='.length);
-  if (activity && !activityEnabled(join(env.CLAUDE_PROJECT_DIR || process.cwd(), '.claude', 'dev.json'))) {
+  if ((fileContext && runtime === '--runtime=opencode') ||
+      ((activity || fileContext) && !activityEnabled(join(env.CLAUDE_PROJECT_DIR || process.cwd(), '.claude', 'dev.json'),
+        fileContext ? 'contextoFichero' : 'actividad'))) {
     // Drain the payload so a large one never meets a closed pipe; the runtime closes stdin after writing.
     process.stdin.on('error', () => {});
     process.stdin.resume();
@@ -503,10 +506,12 @@ async function main() {
     let command, args;
     // Capture and native guards use contained Python without shell startup.
     // T-14: SubagentStop (H-30) and the prompt capture (H-31) also run in one contained Python.
-    if (guard || activity || hook === 'session-journal.sh' || hook === 'user-prompt-capture.sh' || ledgerHook
+    if (guard || activity || fileContext || hook === 'session-journal.sh' || hook === 'user-prompt-capture.sh' || ledgerHook
         || hook === 'session-context.sh' || hook === 'subagent-progress.sh') {
       command = py.command;
-      args = activity
+      args = fileContext
+        ? [...py.args, '-I', '-S', ...(!windows ? ['-B'] : []), join(root, 'agent-kits', 'shared', 'file-context.py')]
+        : activity
         ? [...py.args, '-I', '-S', ...(!windows ? ['-X', 'utf8', '-B'] : []), join(root, 'agent-kits', 'shared', 'agent-activity-store.py'),
           '--runtime', runtime.slice('--runtime='.length), '--root', env.CLAUDE_PROJECT_DIR || process.cwd()]
         : ledgerHook
@@ -536,9 +541,9 @@ async function main() {
       if (hook === 'session-context.sh') args.push(runtime);
     }
     if (windows) {
-      const mode = guard || activity || ledgerHook || ['session-journal.sh', 'user-prompt-capture.sh', 'session-context.sh',
+      const mode = guard || activity || fileContext || ledgerHook || ['session-journal.sh', 'user-prompt-capture.sh', 'session-context.sh',
         'subagent-progress.sh'].includes(hook) ? 'python' : 'exec';
-      args = [...py.args, '-I', '-S', ...(activity ? ['-X', 'utf8', '-B'] : []), join(here, 'runtime-supervisor.py'), 'run', String(process.pid), mode, command, ...args];
+      args = [...py.args, '-I', '-S', ...((activity || fileContext) ? ['-X', 'utf8', '-B'] : []), join(here, 'runtime-supervisor.py'), 'run', String(process.pid), mode, command, ...args];
       command = py.command;
     }
     return { command, args };

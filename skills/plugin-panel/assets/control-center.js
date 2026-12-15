@@ -140,13 +140,17 @@ app.navigate=async(view,{plan=null,session=null,focus=true}={})=>{
  if(session)state.selectedSession=session
  await refresh()
 }
-let refreshing=false
+let refreshing=false, nextOverviewPoll=0
+const overviewPollMs=4000
 async function refresh(){
  if(!state.ready)return
  const navigation=state.navigation
  try{
   switch(state.view){
-   case 'overview':await app.context.overview();break
+   case 'overview':
+    nextOverviewPoll=Date.now()+overviewPollMs
+    await app.context.overview()
+    break
    case 'sessions':await app.sessions.refresh();break
    case 'plans':await app.plans.load();break
    case 'plan':await app.plans.detail();break
@@ -355,10 +359,12 @@ async function boot(){
  finally{state.booting=false}
 }
 async function poll(){
- if(state.ready&&!document.hidden&&!refreshing&&!document.querySelector('dialog[open]')){
+ const due=state.view!=='overview'||Date.now()>=nextOverviewPoll
+ if(due&&state.ready&&!document.hidden&&!refreshing&&!document.querySelector('dialog[open]')){
   refreshing=true;try{await refresh()}finally{refreshing=false}
  }
  setTimeout(poll,2000)
 }
-await boot();poll()
+await boot()
+setTimeout(poll,2000)
 

@@ -229,9 +229,12 @@ def test_pasada_completa_emite_metricas_por_vista(bench, capsys):
         (views["memoria"]["sin_cache"], ("memory",)),
     ):
         assert 0 <= metric["mediana_ms"] <= metric["p95_ms"] <= metric["maximo_ms"]
-        assert metric["peticiones_por_minuto"] == pytest.approx(30 * len(routes))
-        assert 0 < 30 * sum(min(sizes[route]) for route in routes) <= metric["bytes_por_minuto"]
-        assert metric["bytes_por_minuto"] <= 30 * sum(max(sizes[route]) for route in routes)
+        interval = 4 if metric is views["inicio"] else 2
+        polls = 60 / interval
+        assert metric["intervalo_sondeo_s"] == interval
+        assert metric["peticiones_por_minuto"] == pytest.approx(polls * len(routes))
+        assert 0 < polls * sum(min(sizes[route]) for route in routes) <= metric["bytes_por_minuto"]
+        assert metric["bytes_por_minuto"] <= polls * sum(max(sizes[route]) for route in routes)
 
 
 def test_muta_ledger_y_journal_y_reproduce_sondeo_de_dos_segundos(bench):
@@ -240,6 +243,7 @@ def test_muta_ledger_y_journal_y_reproduce_sondeo_de_dos_segundos(bench):
     assert len(transport.versions["tasks.md"]) >= 4
     assert len(transport.versions["journal"]) >= 4
     assert clock.waits.count(2) >= 4
+    assert clock.waits.count(4) >= 4
     routes = {route.split("/", 4)[-1] for method, route, _ in transport.requests
               if method == "GET" and route.startswith("/api/workspaces/")}
     assert {"plans", "activity", "memory", "sessions", "runtimes", "native-sessions/cached"} <= routes

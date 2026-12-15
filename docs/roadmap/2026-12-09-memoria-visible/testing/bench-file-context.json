@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "fecha": "2026-12-15T14:10:21.260823+00:00",
+  "runs": 10,
+  "warmup": 1,
+  "maquina": {
+    "sistema": "Windows",
+    "version": "11",
+    "python": "3.13.0",
+    "ram_libre_bytes": 5132279808,
+    "repositorio_en_onedrive": true
+  },
+  "estado": "OK",
+  "hooks": [
+    {
+      "evento": "PreToolUse",
+      "hook": "file-context",
+      "registro": "PreToolUse:1:0",
+      "async": false,
+      "activo": false,
+      "runtime": "claude",
+      "estado": "OK",
+      "muestras_ms": [
+        3110.328,
+        2239.865,
+        2168.377,
+        2116.323,
+        2408.69,
+        3243.095,
+        3490.648,
+        2226.92,
+        2708.887,
+        3441.627
+      ],
+      "mediana_ms": 2558.789,
+      "p95_ms": 3468.589,
+      "max_ms": 3490.648
+    },
+    {
+      "evento": "PreToolUse",
+      "hook": "file-context",
+      "registro": "PreToolUse:1:0",
+      "async": false,
+      "activo": true,
+      "runtime": "claude",
+      "estado": "OK",
+      "muestras_ms": [
+        4218.723,
+        6333.325,
+        3568.386,
+        4603.353,
+        4575.464,
+        3673.662,
+        6846.27,
+        4373.125,
+        4863.659,
+        5219.787
+      ],
+      "mediana_ms": 4589.408,
+      "p95_ms": 6615.445,
+      "max_ms": 6846.27
+    },
+    {
+      "evento": "PreToolUse",
+      "hook": "file-context",
+      "registro": "PreToolUse:1:0",
+      "async": false,
+      "activo": false,
+      "runtime": "codex",
+      "estado": "OK",
+      "muestras_ms": [
+        3255.94,
+        3065.698,
+        2436.474,
+        3098.173,
+        2532.137,
+        3034.644,
+        3908.419,
+        3299.749,
+        2512.919,
+        2098.114
+      ],
+      "mediana_ms": 3050.171,
+      "p95_ms": 3634.518,
+      "max_ms": 3908.419
+    },
+    {
+      "evento": "PreToolUse",
+      "hook": "file-context",
+      "registro": "PreToolUse:1:0",
+      "async": false,
+      "activo": true,
+      "runtime": "codex",
+      "estado": "OK",
+      "muestras_ms": [
+        3303.803,
+        4552.795,
+        3702.435,
+        2980.967,
+        3117.047,
+        4001.526,
+        3482.911,
+        2931.386,
+        3883.496,
+        4979.435
+      ],
+      "mediana_ms": 3592.673,
+      "p95_ms": 4787.447,
+      "max_ms": 4979.435
+    },
+    {
+      "evento": "PreToolUse",
+      "hook": "file-context",
+      "registro": "PreToolUse:1:0",
+      "async": false,
+      "activo": false,
+      "runtime": "opencode",
+      "estado": "OK",
+      "muestras_ms": [
+        1173.496,
+        1333.378,
+        1675.212,
+        1637.589,
+        1648.081,
+        1272.574,
+        1416.625,
+        1896.676,
+        2172.098,
+        1736.257
+      ],
+      "mediana_ms": 1642.835,
+      "p95_ms": 2048.158,
+      "max_ms": 2172.098
+    },
+    {
+      "evento": "PreToolUse",
+      "hook": "file-context",
+      "registro": "PreToolUse:1:0",
+      "async": false,
+      "activo": true,
+      "runtime": "opencode",
+      "estado": "OK",
+      "muestras_ms": [
+        1389.577,
+        1245.717,
+        1452.193,
+        1182.821,
+        1144.935,
+        1273.203,
+        1646.484,
+        1748.448,
+        1632.112,
+        1160.176
+      ],
+      "mediana_ms": 1331.39,
+      "p95_ms": 1702.564,
+      "max_ms": 1748.448
+    }
+  ]
+}

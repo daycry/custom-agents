@@ -397,6 +397,7 @@ _COMANDOS_SHELL_TRADUCIBLES = ("bash", "sh")
 _HOOK_RUNTIME_TARGETS = {
     "native-guardrail": "Check agent guardrails",
     "agent-activity": "Record agent activity",
+    "file-context": "Load approved file context",
     "session-context.sh": "Load session context",
     "session-journal.sh": "Queue session journal",
     "user-prompt-capture.sh": "Capture user prompt",
@@ -500,7 +501,8 @@ def codex_hooks_json(root):
             elif evento == "PostToolUse":
                 ng["matcher"] = "^apply_patch$"
             elif evento == "PreToolUse":
-                ng["matcher"] = "^(Bash|apply_patch|PowerShell)$"
+                files = any(" file-context " in h.get("command", "") for h in g.get("hooks", []))
+                ng["matcher"] = "^apply_patch$" if files else "^(Bash|apply_patch|PowerShell)$"
             elif "matcher" in g:
                 ng["matcher"] = g["matcher"]
             ng["hooks"] = [_hook_a_shell_form(h, evento) for h in g.get("hooks", [])]

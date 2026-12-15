@@ -10,6 +10,8 @@ The console interface is in Spanish, so quoted texts below are shown exactly as 
 
 ## Sesiones (Sessions)
 
+Refreshing the view every two seconds does not force a new external inventory. Discovery waits 15 to 120 seconds between attempts.
+
 **What it answers.** Which conversations can I continue here, and what exists in other applications?
 
 **Look first at:**
@@ -27,6 +29,8 @@ The console interface is in Spanish, so quoted texts below are shown exactly as 
 **Source and freshness.** The console records its own conversations in the project. Each runtime supplies the external inventory its own way (see [session visibility](session-visibility.md)). "Leído" shows the time of the last good reading; a provider that fails keeps the earlier time. The list refreshes every two seconds while the tab is visible.
 
 ## Actividad (Activity)
+
+While visible, Activity polls every two seconds. It combines local hook events with snapshots from up to eight connected sessions. A missing measurement means that the provider did not report it.
 
 **What it answers.** What is happening now, and what changed a moment ago?
 
@@ -63,6 +67,8 @@ The console interface is in Spanish, so quoted texts below are shown exactly as 
 
 ## Integraciones (Integrations)
 
+The visible view polls every two seconds. Check the reading time on the card and use **Reintentar lectura** to request a fresh check when a provider fails.
+
 **What it answers.** Which environments and services does the project declare, and in what state?
 
 **Look first at:** the **Entornos y servicios configurados** title and one of three states: "Sin servicios declarados", "Servicios desactivados" or "Configuración ilegible · revisa .claude/integrations.json". A valid declaration says "Declarado en el proyecto · conexión sin comprobar".
@@ -76,6 +82,8 @@ The console interface is in Spanish, so quoted texts below are shown exactly as 
 **Source and freshness.** The console reads `.claude/integrations.json` (or the legacy `.claude/jira.json` and `.claude/confluence.json`) and `.claude/knowledge-services/taxonomy.json`. It opens no connection: a card shows what is declared, never what is available.
 
 ## Capacidades (Capabilities)
+
+The local catalog can reuse the previous result for up to 60 seconds. After installing an extension, allow that interval before checking the list again.
 
 **What it answers.** Which agents, procedures and tools can I use in this project?
 

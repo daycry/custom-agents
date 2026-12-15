@@ -37,6 +37,14 @@ def adapter():
     return module
 
 
+def test_rechazo_privacidad_422_no_se_reintenta_sin_correccion(adapter):
+    failure = dict(status="fallo", http_status=422, error="http_error")
+    for tool in ("publish_document", "record_event"):
+        result = adapter._fallo_documental(failure, tool, escritura=True)
+        assert result["status"] == "permanente" and result["http_status"] == 422
+        assert "corrige" in result["causa"].lower()
+
+
 @pytest.fixture(scope="module")
 def sync():
     spec = importlib.util.spec_from_file_location("fixture_knowledge_sync", Path(__file__).with_name("knowledge-sync.py"))
