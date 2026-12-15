@@ -24,7 +24,7 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 | **Fecha** | 2026-12-10 |
 | **Plan** | [`improvement-plan.md`](./improvement-plan.md) |
 | **Diseño** | n/a |
-| **Iniciativas** | `2026-12-09-memoria-visible` (T-01, T-02, T-08..T-11, T-27, T-32..T-48) · `2026-12-09-consola-ux` (T-03..T-07, T-12..T-26, T-28..T-31) |
+| **Iniciativas** | `2026-12-09-memoria-visible` (T-01, T-02, T-08..T-11, T-27, T-32..T-48) · `2026-12-09-consola-ux` (T-03..T-07, T-12..T-26, T-28..T-31, T-49) |
 
 > **⚠️ Ledger canónico de progreso.** Este fichero es la **fuente única de verdad** del avance del plan. **Cualquier** implementador —el agente `implementer`, el chat principal, o un orquestador SDD externo— **debe** marcar aquí cada tarea (checkbox + estado) al completarla y actualizar el resumen. Los ledgers propios de otras herramientas son **espejo**, no fuente.
 
@@ -44,12 +44,12 @@ verificacion: obligatoria   # cada `T-XX` lleva `- **Verificación**:`; lo exige
 | Fase 4 — Actividad, errores y espera progresiva | 6 | 6 | 100.0% | 0 / 38,4h | 0 / 13,2h | 0 / 3,3h | 0 / 9,47M |
 | Fase 5 — Sesiones | 3 | 3 | 100.0% | 0 / 17,6h | 0 / 5,2h | 0 / 1,3h | 0 / 3,73M |
 | Fase 6 — Integraciones, Capacidades y ayuda | 5 | 5 | 100.0% | 0 / 34,8h | 0 / 9,8h | 0 / 2,45h | 0 / 7,03M |
-| Fase 7 — Guía, pruebas y cierre de la consola | 4 | 6 | 66.7% | 0 / 32,0h | 0 / 9,5h | 0 / 3,38h | 0 / 6,80M |
+| Fase 7 — Guía, pruebas y cierre de la consola | 5 | 6 | 83.3% | 0 / 32,0h | 0 / 9,5h | 0 / 3,38h | 0 / 6,80M |
 | Fase 8 — Consulta por fichero sin hook (E4a, E4b, E5) | 4 | 4 | 100.0% | 0 / 30,8h | 0 / 10,15h | 0 / 2,54h | 0 / 7,23M |
 | Fase 9 — Hook de contexto por fichero (E4c, opt-in apagado) | 6 | 6 | 100.0% | 0 / 36,8h | 0 / 13,65h | 0 / 3,41h | 0 / 9,82M |
 | Fase 10 — Piloto en este repo y A/B | 4 | 5 | 80.0% | 0 / 19,2h | 0 / 11,4h | 0 / 2,85h | 0 / 8,17M |
-| Fase 11 — Cierre conjunto | 1 | 2 | 50.0% | 0 / 10,4h | 0 / 3,2h | 0 / 0,8h | 0 / 2,30M |
-| **TOTAL** | **43** | **48** | **89.6%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
+| Fase 11 — Cierre conjunto | 3 | 3 | 100.0% | 0 / 10,4h | 0 / 3,2h | 0 / 0,8h | 0 / 2,30M |
+| **TOTAL** | **46** | **49** | **93.9%** | **0 / 292,8h** | **0 / 97,6h** | **0 / 25,4h** | **0 / 69,96M** |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -1246,31 +1246,33 @@ RED: `tests/test_control_center_http.py + tests/console-inventory.test.mjs + age
 ### T-29 — Recorrido de accesibilidad de `qa` (teclado, 200 %, dos temas)
 
 - **Descripción**: Recorrido solo con Tab, Enter y Escape sobre Sesiones, Actividad, Integraciones, Capacidades y «Cómo empezar», con zoom al 200 % sin solapes ni pérdida de controles, en tema claro y oscuro. Resultado por paso en `testing/`.
-- **Estado**: en-progreso
+- **Estado**: completado
 - **Tiempo humano**: est. 2,9h · real —
 - **Tiempo IA (ejec.)**: est. 1,0h · real —
 - **Supervisión**: est. 0,25h (≈25 % IA) · real —
 - **Previsión IA**: 0,66M in / 57k out tok · 6 €
 - **Dependencias**: T-28
 - **Tipo**: test
-- **Archivos**: `docs/roadmap/2026-12-09-consola-ux/testing/`
+- **Archivos**: `docs/roadmap/2026-12-09-memoria-visible/testing/`
 - **Cubre (tests)**: E2E-09, M-02
 - **Verificación**:
-  - lectura: `docs/roadmap/2026-12-09-consola-ux/testing/` recoge cada paso del recorrido con resultado, en ambos temas → sin pasos sin resultado
+  - lectura: `docs/roadmap/2026-12-09-memoria-visible/testing/` recoge cada paso del recorrido con resultado, en ambos temas → sin pasos sin resultado
 
 **Criterios de aceptación**
-- [ ] Recorrido completo en ambos temas con resultado por paso (CA-31)
-- [ ] Cualquier incidencia queda como tarea nueva con el siguiente ID libre
+- [x] Recorrido completo en ambos temas con resultado por paso (CA-31)
+- [x] Cualquier incidencia queda como tarea nueva con el siguiente ID libre
 
 **Subtareas**
 - [x] Recorrido por teclado
-- [ ] Zoom 200 % y temas
+- [x] Zoom 200 % y temas
 
 **Notas**: Origen: `consola-ux` C13 (Transversal consola); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. La pasada con lector de pantalla es T-30 (manual).
 
 - (deuda de la revisión de la Fase 2, intento 1) Medir TODOS los pares texto/fondo que pinta la consola en los dos temas, no solo los 12 del test de T-05: fila seleccionada y hover de Sesiones, badge de éxito, `.markdown code`, `.timeline-mark`, `.skip-link`, `.send-button` y los colores literales de `.provider-mark` (sonda `scratchpad/mv/rev/f2/probe_contrast.py`); y que `--subtle` siga distinguiéndose de `--muted` en el tema claro (hoy 1,152:1 entre sí).
 
-**Seguimiento del 15 de diciembre**. Se ejercitan teclado y ambos temas en Chromium. Un ancho de 640 píxeles CSS simula el espacio de 1280 al 200 %. La pasada de zoom nativo sigue pendiente.
+**Seguimiento del 15 de diciembre**. El [recorrido de teclado](testing/qa-consola.md) verificó el zoom nativo al 200 %, ambos temas y seis destinos. Las 36 combinaciones pasaron. T-49 corrige las incidencias de contraste. El juicio visual del usuario de M-02 sigue en T-05.
+
+TDD n/a · Recorrido de QA con Chromium y controles reales de la pestaña.
 
 ### T-30 — Pasada manual con NVDA + Edge (la hace una persona, 1 h)
 
@@ -1824,7 +1826,7 @@ TDD n/a: publicación y aplicación de la regla acordada.
 
 ## Fase 11 — Cierre conjunto
 
-**Estado**: en-progreso · **Estimado**: 3,2h IA · **Real**: — · **Coste est.**: 538 € · **Tokens est.**: 2,30M
+**Estado**: completado · **Estimado**: 3,2h IA · **Real**: — · **Coste est.**: 538 € · **Tokens est.**: 2,30M
 
 > Tras kairos-memory T-22: rebase de `docs/INTEROP.md` y `docs/CONVENTIONS.md`.
 
@@ -1863,8 +1865,10 @@ TDD n/a: documentación y generación de interop.
 
 ### T-48 — Barridos y suite completa para las dos iniciativas (Windows y `python:3.11-slim`)
 
+- **Changelog**: Verifica las suites de Windows y Linux, corrige el inicio del diario y reduce el tiempo de validación del plugin.
 - **Descripción**: Barrido de rutas absolutas y datos personales en piezas, fixtures, docs y JSON de medición; `test_source_snapshot.py`, `test_context_footprint.py`, pruebas de la consola, lint, evals y la suite completa en Windows y en `python:3.11-slim` (normalizando CRLF), una sola vez para las dos iniciativas.
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-15
 - **Tiempo humano**: est. 4,2h · real —
 - **Tiempo IA (ejec.)**: est. 1,3h · real —
 - **Supervisión**: est. 0,33h (≈25 % IA) · real —
@@ -1881,17 +1885,48 @@ TDD n/a: documentación y generación de interop.
 
 **Criterios de aceptación**
 - [x] Sin rutas absolutas ni datos personales (CA-20, CA-30)
-- [ ] Suite completa verde en Windows y en `python:3.11-slim`
+- [x] Suite completa verde en Windows y en `python:3.11-slim` tras corregir y repetir los fallos. [Detalle por partición y límites](testing/suites.md).
 - [x] `export-interop.py --check` y `test_ci_manual_copy.py` en verde
 
 **Subtareas**
 - [x] Barrido
-- [ ] Suite en Windows
-- [ ] Suite en Linux (contenedor)
+- [x] Suite en Windows
+- [x] Suite en Linux (contenedor)
 
 **Notas**: Origen: `memoria-visible` C08 (Documentación, interop y barridos); horas y coste heredados de su evaluación, repartidos entre las tareas de la característica. Núcleo sin backends (CA-19): `lint_plugin.py` y `tests/test_knowledge_services.py` en verde.
 
-**Seguimiento del 15 de diciembre**. Ver [revisión conjunta](testing/revision.md). Se mantienen abiertas las comprobaciones sin resultado completo.
+RED: test_subprocess_una_pasada_y_alias_posteriores falló con AssertionError al contar dos recorridos del árbol de sintaxis en lugar de uno · 2026-12-15.
+
+**Seguimiento del 15 de diciembre**. Se ejecutaron las dos suites por particiones. Cada fallo inicial pasó en una comprobación posterior. Hubo omisiones y cambios de entorno. No se repitió la suite completa en un único commit final. Ver [resultados y reintentos](testing/suites.md), [revisión conjunta](testing/revision.md) y [análisis del sistema](testing/revision-sistema.md).
+
+### T-49 — Contraste de componentes y estados interactivos
+
+- **Changelog**: Mejora el contraste de la consola en los dos temas, incluidos los estados de selección y los botones.
+- **Descripción**: Extender CA-22 a las superficies interactivas y a los componentes identificados en el recorrido T-29.
+- **Estado**: completado
+- **Tiempo humano**: sin estimación adicional
+- **Tiempo IA (ejec.)**: sin medición independiente
+- **Supervisión**: sin medición independiente
+- **Dependencias**: T-04
+- **Tipo**: frontend
+- **Archivos**: `skills/plugin-panel/assets/control-center.css`, `tests/test_console_contrast_and_text_size.py`
+- **Cubre (tests)**: M-02, E2E-09
+- **Verificación**:
+  - `python -m pytest -q tests/test_console_contrast_and_text_size.py tests/test_console_snapshots.py tests/test_panel_privacy.py` → 12 correctas en Windows.
+
+**Criterios de aceptación**
+- [x] Los pares de texto y fondo comprobados en los dos temas alcanzan 4,5 a 1.
+- [x] Se comprueban también los colores literales de proveedor y ambos extremos de los degradados de los controles.
+
+**Subtareas**
+- [x] Reproducir el fallo en los dos temas antes del cambio de paleta.
+- [x] Corregir los colores y repetir la suite de contraste, instantáneas y privacidad.
+
+**Notas**: Origen en T-29 de consola-ux. Las estimaciones del plan conservan el presupuesto inicial. La inspección visual de M-02 se registra por separado.
+
+RED: 2 pruebas fallaron con la paleta anterior. El texto secundario de Sesiones sobre el fondo de selección claro dio 4,338 a 1. El enlace de salto en oscuro dio 4,221 a 1. El extremo más claro del botón principal al pasar el puntero dio 2,771 a 1.
+
+GREEN: los mismos pares alcanzan 4,601, 5,07 y 4,682 a 1 respectivamente. La prueba cubre combinaciones de la paleta, insignias, código, cronología, salto, envío, marca y proveedores en ambos temas.
 
 ## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02, T-03, T-04) - 1 Important de T-04 en el panel servido y 4 Minor (T-01, T-02, T-03, T-04)
 

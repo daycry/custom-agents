@@ -1,0 +1,136 @@
+{
+  "commit": "1dc2446c4200b557e7656fe6c6d1de6e37cf9ea0",
+  "arbol_con_cambios": true,
+  "fecha": "2026-12-15",
+  "entorno": {
+    "sistema": "Windows 10.0.26300",
+    "python": "3.13.0",
+    "fixture": "directorio temporal del sistema",
+    "servidor": "127.0.0.1"
+  },
+  "fuente": "medido",
+  "repeticiones": 3,
+  "muestras_por_pasada": 2,
+  "intervalo_sondeo_s": 2,
+  "vistas": {
+    "inicio": {
+      "intervalo_sondeo_s": 2,
+      "intervalos_por_ruta_s": {
+        "plans": 2,
+        "sessions": 4,
+        "runtimes": 8,
+        "native-sessions/cached": 8
+      },
+      "mediana_ms": 2081.216,
+      "p95_ms": 2107.283,
+      "maximo_ms": 2107.283,
+      "peticiones_por_minuto": 60.0,
+      "bytes_por_minuto": 40130.0
+    },
+    "inicio_sin_cache": {
+      "intervalo_sondeo_s": 2,
+      "intervalos_por_ruta_s": {
+        "plans": 2,
+        "sessions": 4,
+        "runtimes": 8,
+        "native-sessions/cached": 8
+      },
+      "mediana_ms": 94.953,
+      "p95_ms": 236.494,
+      "maximo_ms": 236.494,
+      "peticiones_por_minuto": 60.0,
+      "bytes_por_minuto": 40090.0
+    },
+    "plan": {
+      "intervalo_sondeo_s": 2,
+      "intervalos_por_ruta_s": {
+        "plans/de6034363f8008d9": 2
+      },
+      "mediana_ms": 101.305,
+      "p95_ms": 189.757,
+      "maximo_ms": 189.757,
+      "peticiones_por_minuto": 30.0,
+      "bytes_por_minuto": 14180.0
+    },
+    "actividad": {
+      "intervalo_sondeo_s": 2,
+      "intervalos_por_ruta_s": {
+        "activity": 2,
+        "sessions": 2
+      },
+      "mediana_ms": 204.081,
+      "p95_ms": 269.57,
+      "maximo_ms": 269.57,
+      "peticiones_por_minuto": 60.0,
+      "bytes_por_minuto": 46180.0
+    },
+    "memoria": {
+      "con_cache": {
+        "intervalo_sondeo_s": 2,
+        "intervalos_por_ruta_s": {
+          "memory": 2
+        },
+        "mediana_ms": 12114.687,
+        "p95_ms": 12135.832,
+        "maximo_ms": 12135.832,
+        "peticiones_por_minuto": 30.0,
+        "bytes_por_minuto": 25475.0
+      },
+      "sin_cache": {
+        "intervalo_sondeo_s": 2,
+        "intervalos_por_ruta_s": {
+          "memory": 2
+        },
+        "mediana_ms": 2029.142,
+        "p95_ms": 2053.632,
+        "maximo_ms": 2053.632,
+        "peticiones_por_minuto": 30.0,
+        "bytes_por_minuto": 25570.0
+      }
+    }
+  },
+  "intercalado": "Se alterna el orden de Inicio con y sin TTL de cartera. Cada ronda recorre Inicio, Plan, Actividad y ambos modos de Memoria. El orden de Memoria se invierte entre pasadas consecutivas.",
+  "dispersion": {
+    "metodo": "Máximo menos mínimo de las medianas de cada pasada, por vista o modo.",
+    "medianas_por_pasada_ms": {
+      "inicio": [
+        2105.844,
+        2081.216,
+        2045.268
+      ],
+      "inicio_sin_cache": [
+        76.308,
+        197.897,
+        81.078
+      ],
+      "plan": [
+        150.586,
+        103.532,
+        74.202
+      ],
+      "actividad": [
+        219.888,
+        204.081,
+        205.44
+      ],
+      "memoria_con_cache": [
+        12119.563,
+        12113.474,
+        12103.699
+      ],
+      "memoria_sin_cache": [
+        2027.566,
+        2027.938,
+        2039.103
+      ]
+    },
+    "rango_ms": {
+      "inicio": 60.576,
+      "inicio_sin_cache": 121.589,
+      "plan": 76.383,
+      "actividad": 15.807,
+      "memoria_con_cache": 15.864,
+      "memoria_sin_cache": 11.537
+    }
+  }
+}

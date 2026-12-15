@@ -38,4 +38,4 @@ Se comprobó la presencia de los 24 archivos XML del manifiesto en el índice de
 
 ## Continuación del 15 de diciembre
 
-Se completó T-31 con la verificación de consola en Windows y Linux. El [estudio de Inicio](p01.md) incluye las nuevas series y la comparación de contexto por fichero. La [validación de adaptadores](../../2026-12-09-memoria-adaptadores/testing/validacion.md) recoge los casos de CLI y los límites de los servicios simulados. T-48 permanece pendiente de una ejecución completa del repositorio en ambos sistemas.
+Se completó T-31 con la verificación de consola en Windows y Linux. El [estudio de Inicio](p01.md) incluye las nuevas series y la comparación de contexto por fichero. La [validación de adaptadores](../../2026-12-09-memoria-adaptadores/testing/validacion.md) recoge los casos de CLI y los límites de los servicios simulados. La [matriz de T-48](suites.md) recoge las pasadas completas de las dos plataformas, las omisiones y las repeticiones. La [revisión del sistema](revision-sistema.md) enlaza las nuevas capacidades y sus pruebas.
