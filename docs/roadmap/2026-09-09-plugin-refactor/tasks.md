@@ -2615,7 +2615,7 @@ $ wc -c docs/knowledge/adr/ADR-012-*.md
 10919 -> 10696   el ADR ENCOGE al congelar (el marcador nuevo es mas corto que varios de los
                  viejos, que llevaban hasta 3 pares `clave=valor`). Importa: `test_knowledge_find`
                  le exige <= 10.800 caracteres. Ver desviacion 48.
-$ grep -n '<!--[m]:' docs/roadmap/2026-09-04-changelog-brief/tasks.md
+$ grep -n '<!--m:' docs/roadmap/2026-09-04-changelog-brief/tasks.md
 476: ... las cifras verificables van marcadas en la prosa con `<!--m:clave=valor-->` y ...
    -> la unica que queda es la CITA entre acentos graves que documenta la FORMA. No es una cifra:
       la saltan igual el conversor y el test (`en_tramo_de_codigo`, ya existia).

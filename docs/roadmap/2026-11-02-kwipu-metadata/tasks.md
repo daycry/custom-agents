@@ -21,7 +21,6 @@ changelog: Fixed
 
 ### T-01 — Conservar title y tags aprobados
 
-- **Changelog**: Kwipu conserva los títulos y etiquetas del conocimiento aprobado.
 - **Estado**: completado
 - **Tipo**: backend
 - **Descripción**: Propagar los metadatos opcionales desde el índice al adaptador, exportarlos con YAML seguro e incluirlos en la detección de cambios. Mantener coherente la comprobación de lectura documental.
