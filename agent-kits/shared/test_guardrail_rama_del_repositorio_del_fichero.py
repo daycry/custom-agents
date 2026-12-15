@@ -171,3 +171,27 @@ def test_una_ruta_unc_no_se_recorre_en_busca_de_repositorio(monkeypatch, tmp_pat
         raise AssertionError("una ruta UNC no debe tocar el sistema de ficheros remoto")
     monkeypatch.setattr(gc.os.path, "exists", prohibido)
     assert gc._repositorio_externo("//nohost-xyz/share/dir/a.py", proyecto) is None
+
+
+@pytest.mark.skipif(os.name != "nt", reason="prefijos de dispositivo y recursos administrativos de Windows")
+def test_un_prefijo_de_dispositivo_hacia_un_repositorio_ajeno_en_main_se_deniega(repos):
+    ajeno = os.path.abspath(repos["ajeno_main"])
+    unidad, resto = os.path.splitdrive(ajeno)
+    destinos = {
+        "ruta larga": "\\\\?\\" + ajeno + "\\src\\a.py",
+        "ruta larga con barras": "//?/" + ajeno.replace("\\", "/") + "/src/a.py",
+        "dispositivo": "\\\\.\\" + ajeno + "\\src\\a.py",
+        "recurso administrativo local": "\\\\?\\UNC\\localhost\\" + unidad[0] + "$" + resto + "\\src\\a.py",
+        "recurso administrativo directo": "\\\\localhost\\" + unidad[0] + "$" + resto + "\\src\\a.py",
+    }
+    for nombre, destino in destinos.items():
+        assert _decide(_write(destino), repos["proyecto_feature"]), nombre
+
+
+def test_una_unc_de_red_no_se_recorre_ni_con_prefijo_de_dispositivo(monkeypatch, tmp_path):
+    proyecto = _repo(str(tmp_path / "proyecto"), "feature/y")
+    def prohibido(*_a, **_k):
+        raise AssertionError("una UNC de red no debe tocar el sistema de ficheros remoto")
+    monkeypatch.setattr(gc.os.path, "exists", prohibido)
+    for destino in ("//nohost-xyz/share/a.py", "\\\\?\\UNC\\nohost-xyz\\share\\a.py", "//?/UNC/nohost-xyz/share/a.py"):
+        assert gc._repositorio_externo(destino, proyecto) is None, destino
