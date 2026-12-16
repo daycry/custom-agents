@@ -160,6 +160,16 @@ Todas las operaciones del servicio devuelven `(resultado, código)` con `status`
   Recupera intención existente sin nuevo juicio ni aprobación de contenido cambiado; fuente
   modificada no se elimina y fallo queda pendiente visible.
 
+- `recertify(root, id)`: CLI `recertify <id>`. Para una entrada ya en `approved/` **sin recibo** (anterior
+  a los recibos) propone un candidato en `pending/` con el mismo id, nombre y cuerpo (idéntico byte a byte),
+  sin `estado` y con `recertifica_sha256: <sha de la entrada aprobada>`. El curador lo juzga por la vía
+  normal: `curator-gate.py` no da colisión de id ni de nombre (la entrada aprobada de esa ruta es la que se
+  recertifica) y `apply approve` no escribe `approved/`: comprueba que sigue con esos bytes, que el cuerpo
+  coincide y que pasa las reglas de aprobación, retira el candidato y deja el recibo. No admite metadatos ni
+  `--replacement-stdin`. Se rechaza con `not_found` (id inexistente), `already_certified` (ya tiene recibo),
+  `changed_after_certification` (editada tras su recibo) y `recertify_body_changed` (la redacción cambiaría
+  el cuerpo). Sin esta operación no hay otra vía para dar recibo a una entrada antigua.
+
 Sólo `approve` admite `replacement_text` (CLI `--replacement-stdin`): una corrección final
 redactada y validada, conservando el original y ambos hashes en la intención. No edita
 approved ni cambia candidatos en sitio para needs_changes/reject.

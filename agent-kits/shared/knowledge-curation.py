@@ -32,6 +32,7 @@ OPERATIONS = BASE + '/.curation/operations'
 RECEIPTS = BASE + '/.curation/receipts'
 _MODULES = {}
 _POLICY_UNSET = object()
+RECERTIFY_FIELD = 'recertifica_sha256'
 
 
 def _mkdir_private(path, **kwargs):
@@ -428,8 +429,41 @@ def _render(fm, body):
     return rendered
 
 
+def _final_recertified(root, candidate, fm, body, config, metadata, replacement):
+    """Target and the UNCHANGED bytes of an approved entry that a candidate recertifies (receipt only)."""
+    if metadata or replacement is not None:
+        raise _Failure('recertify_forbids_changes', 2)
+    rules, local = _module('knowledge-curation-rules.py'), _module('knowledge-local.py')
+    category, errors = rules.validar_categoria(config, fm.get('category'), candidate)
+    if errors:
+        raise _Failure('invalid_category', 1, errors)
+    target = 'docs/knowledge/approved/' + category['folder'] + '/' + Path(candidate).name
+    _parts(target)
+    existing = _read(root, target)['data']
+    existing_text = _text(existing)
+    existing_fm = local._frontmatter(existing_text)
+    existing_body = local._FRONTMATTER_RE.sub('', existing_text, count=1)
+    errors = rules.validar_recertificacion(fm, body, existing, existing_fm, existing_body, candidate)
+    if not errors:
+        errors = rules.validar_aprobacion(existing_fm, existing_body, category, config, candidate,
+                                          _module('knowledge-schema.py').default_taxonomy()['evidence_levels'],
+                                          'taxonomy.json')
+    if errors:
+        raise _Failure('invalid_recertification', 1, errors)
+    _, index_errors = local.index_snapshot(_approved_snapshot(root, config), config)
+    if index_errors:
+        raise _Failure('invalid_existing_index', 1, index_errors)
+    return target, existing
+
+
+def _recertifies(data):
+    return RECERTIFY_FIELD in _module('knowledge-local.py')._frontmatter(_text(data))
+
+
 def _final(root, candidate, original, config, metadata, replacement):
     text, fm, body = _payload(replacement if replacement is not None else _text(original))
+    if RECERTIFY_FIELD in fm:
+        return _final_recertified(root, candidate, fm, body, config, metadata, replacement)
     if not isinstance(metadata, dict):
         raise _Failure('invalid_metadata', 2)
     if metadata.get('estado', 'aprobado') != 'aprobado':
@@ -483,7 +517,7 @@ def _checkpoint(stage, operation):
 
 
 def propose(root, filename, text, *, producer, reserved_aliases=(), origin=None,
-            expected_policy_sha256=_POLICY_UNSET, expected_source=None):
+            expected_policy_sha256=_POLICY_UNSET, expected_source=None, owned=()):
     try:
         _name(filename)
         if not isinstance(reserved_aliases, (list, tuple)) or len(reserved_aliases) > 8:
@@ -522,7 +556,7 @@ def propose(root, filename, text, *, producer, reserved_aliases=(), origin=None,
             raise _Failure('producer_not_allowed', 1, errors)
         if 'content_origin' not in _module('knowledge-local.py')._frontmatter(text):
             text = text.replace('---', '---\ncontent_origin: ' + declared, 1)
-        _reserved(root, filename, reserved_aliases)
+        _reserved(root, filename, reserved_aliases, owned=owned)
         relative = BASE + '/pending/' + filename
         with _locked(root):
             if _policy(root)[1] != policy_hash:
@@ -535,10 +569,65 @@ def propose(root, filename, text, *, producer, reserved_aliases=(), origin=None,
                     raise _Failure('changed_policy', 2)
             if expected_source is not None and _read(root, expected_source[0])['sha256'] != expected_source[1]:
                 raise _Failure('changed_source', 2)
-            _reserved(root, filename, reserved_aliases)
+            _reserved(root, filename, reserved_aliases, owned=owned)
             _create(root, relative, text.encode('utf-8'))
         return _result('proposed', ruta=relative, sha256=_hash(text.encode('utf-8')))
     except (OSError, ValueError, TypeError, ImportError, _Failure) as exc:
+        return _caught(exc)
+
+
+def _receipt_state(root, relative, digest):
+    """`exact` if a receipt vouches these bytes, `changed` if one vouches other bytes for this path, else None."""
+    state = None
+    for path in _walk(root, RECEIPTS):
+        if not path.endswith('.json'):
+            continue
+        try:
+            record = json.loads(_text(_read(root, path, MAX_OPERATION_BYTES, allow_links=True)['data']))
+        except (ValueError, _Failure):
+            continue
+        if isinstance(record, dict) and record.get('status') == 'complete' and record.get('target') == relative:
+            if record.get('target_sha256') == digest:
+                return 'exact'
+            state = 'changed'
+    return state
+
+
+def recertify(root, entry_id):
+    """Propose a candidate that recertifies an approved entry without receipt; the curator approves it normally."""
+    try:
+        if not isinstance(entry_id, str) or not re.fullmatch(r'[A-Za-z0-9._-]{1,128}', entry_id):
+            raise _Failure('invalid_id', 2)
+        config, _ = _policy(root)
+        local = _module('knowledge-local.py')
+        sources = _approved_snapshot(root, config)
+        _, index_errors = local.index_snapshot(sources, config)
+        if index_errors:
+            raise _Failure('invalid_existing_index', 1, index_errors)
+        found = next((path for path, _, text in sources if local._frontmatter(text).get('id') == entry_id), None)
+        if found is None:
+            raise _Failure('not_found')
+        relative = os.path.relpath(found, str(root)).replace('\\', '/')
+        raw = _read(root, relative)['data']
+        state = _receipt_state(root, relative, _hash(raw))
+        if state == 'exact':
+            raise _Failure('already_certified')
+        if state == 'changed':
+            raise _Failure('changed_after_certification')
+        text = _text(raw)
+        match = local._FRONTMATTER_RE.match(text)
+        lines = [line for line in match.group(1).split('\n') if not re.match(r'estado\s*:', line)]
+        lines.append(RECERTIFY_FIELD + ': ' + _hash(raw))
+        candidate = '---\n' + '\n'.join(lines) + text[match.end(1):]
+        if _payload(candidate)[0] != candidate:
+            raise _Failure('recertify_body_changed')
+        declared = local._frontmatter(text)
+        producer = declared.get('proposed_by')
+        if not isinstance(producer, str) or not re.fullmatch(r'[a-z][a-z0-9-]{0,63}', producer):
+            producer = 'recertify'
+        origin = declared.get('content_origin') if declared.get('content_origin') in ('human', 'agent') else None
+        return propose(root, Path(relative).name, candidate, producer=producer, origin=origin, owned=(relative,))
+    except (OSError, ValueError, TypeError, KeyError, ImportError, _Failure) as exc:
         return _caught(exc)
 
 
@@ -666,6 +755,9 @@ def apply_decision(root, candidate, decision, *, expected_sha256, metadata=None,
             staged = None
             if candidate == target:
                 identity = list(observed['identity'])
+            elif decision == 'approve' and _recertifies(observed['data']):
+                # Receipt only: the approved entry already holds exactly these bytes and stays untouched.
+                identity = list(_read(root, target)['identity'])
             else:
                 if os.path.lexists(Path(root) / target):
                     raise _Failure('destination_exists')
@@ -1177,6 +1269,8 @@ def main(argv=None):
     apply.add_argument('--replacement-stdin', action='store_true')
     recovery = commands.add_parser('recover')
     recovery.add_argument('operation_id')
+    recertification = commands.add_parser('recertify')
+    recertification.add_argument('id')
     export = commands.add_parser('export')
     export.add_argument('--source-id', required=True)
     export.add_argument('--id', action='append', required=True)
@@ -1188,7 +1282,7 @@ def main(argv=None):
     import_command.add_argument('--package', required=True)
     import_command.add_argument('--expected-sha256', required=True)
     import_command.add_argument('--check', action='store_true')
-    for subparser in (proposal, apply, recovery, export, import_command):
+    for subparser in (proposal, apply, recovery, recertification, export, import_command):
         subparser.add_argument('--root', default='.')
     args = parser.parse_args(argv)
     try:
@@ -1199,6 +1293,8 @@ def main(argv=None):
             result, code = apply_decision(args.root, args.candidate, args.decision,
                 expected_sha256=args.expected_sha256, metadata=json.loads(args.metadata_json), reason=args.reason,
                 replacement_text=_stdin_text() if args.replacement_stdin else None)
+        elif args.command == 'recertify':
+            result, code = recertify(args.root, args.id)
         elif args.command == 'export':
             result, code = export_package(args.root, source_id=args.source_id, ids=args.id, out=args.out,
                                          scope_category=args.scope_category, scope_area=args.scope_area)

@@ -172,7 +172,29 @@ def detectar_denylist(*args, **kwargs):
     return _rules().detectar_denylist(*args, **kwargs)
 
 
-def detectar_colision(ki, root, categoria, fichero, fm, id_override=None):
+def _colision_de_recertificacion(ki, fichero, fm, cuerpo, ruta_destino, indice):
+    """Errores de un candidato de recertificacion: la entrada aprobada debe existir en la ruta de destino."""
+    if not os.path.isfile(ruta_destino):
+        return [_error(f"no existe la entrada aprobada `{ruta_destino}` que el candidato dice recertificar",
+                       fichero, _rules().RECERTIFICA)]
+    try:
+        with open(ruta_destino, "rb") as f:
+            raw = f.read()
+        texto = raw.decode("utf-8-sig")
+    except (OSError, UnicodeDecodeError) as e:
+        return [_error(f"no se pudo leer la entrada aprobada: {e}", ruta_destino, "$")]
+    fm_aprobado = ki._frontmatter(texto)  # noqa: SLF001
+    cuerpo_aprobado = ki._FRONTMATTER_RE.sub("", texto, count=1)  # noqa: SLF001
+    errores = _rules().validar_recertificacion(fm, cuerpo if cuerpo is not None else "", raw,
+                                               fm_aprobado, cuerpo_aprobado, fichero)
+    otro = indice.get(fm.get("id"))
+    if otro and os.path.realpath(otro["ruta"]) != os.path.realpath(ruta_destino):
+        errores.append(_error(f"ya existe otra entrada aprobada con el id `{fm.get('id')}` (`{otro['ruta']}`)",
+                              fichero, "id"))
+    return errores
+
+
+def detectar_colision(ki, root, categoria, fichero, fm, id_override=None, cuerpo=None):
     """(errores, avisos) de COLISION al aprobar (gap 50): `knowledge-index.py` nunca escanea
     `candidates/**` (T-03), asi que no puede por si solo detectar que un candidato pisaria una
     entrada ya `approved/` — ni por `id` duplicado ni por nombre de fichero repetido en la misma
@@ -193,6 +215,13 @@ def detectar_colision(ki, root, categoria, fichero, fm, id_override=None):
     avisos = []
     indice, _errores_indice = ki.build_index(root)
     id_candidato = fm.get("id") or id_override
+    folder = categoria.get("folder") or ""
+    nombre = os.path.basename(fichero)
+    ruta_destino = os.path.join(root or ".", "docs", "knowledge", "approved", folder, nombre)
+    if _rules().RECERTIFICA in fm:
+        # Recertificacion (`knowledge-curation.py recertify`): solo concede un recibo a la entrada aprobada
+        # que YA vive en la ruta de destino, con los mismos bytes, id y cuerpo. No hay colision que resolver.
+        return _colision_de_recertificacion(ki, fichero, fm, cuerpo, ruta_destino, indice), avisos
     if id_candidato:
         if id_candidato in indice:
             errores.append(_error(
@@ -204,9 +233,6 @@ def detectar_colision(ki, root, categoria, fichero, fm, id_override=None):
             "sin `id` en el frontmatter ni `--id`: la colision de id no se ha comprobado "
             "(pasa `--id <el-que-vas-a-asignar>` antes de escribirlo en disco)",
             fichero, "id"))
-    folder = categoria.get("folder") or ""
-    nombre = os.path.basename(fichero)
-    ruta_destino = os.path.join(root or ".", "docs", "knowledge", "approved", folder, nombre)
     if os.path.isfile(ruta_destino) and os.path.realpath(ruta_destino) != os.path.realpath(fichero):
         errores.append(_error(
             f"ya existe un fichero con el mismo nombre en `{ruta_destino}`: renombra el candidato "
@@ -287,7 +313,7 @@ def evaluar(ruta_candidato, decision, category_override=None, root=None, id_over
     niveles_por_defecto = ks.default_taxonomy().get("evidence_levels")
     errores = validar_aprobacion(fm, cuerpo, categoria, config, ruta_candidato, niveles_por_defecto, ruta_taxonomia)
     errores.extend(errores_id_override)
-    errores_colision, avisos_colision = detectar_colision(ki, root, categoria, ruta_candidato, fm, id_efectivo)
+    errores_colision, avisos_colision = detectar_colision(ki, root, categoria, ruta_candidato, fm, id_efectivo, cuerpo)
     errores.extend(errores_colision)
     avisos = list(avisos_colision)
     if not (fm.get("category") or fm.get("categoria")):

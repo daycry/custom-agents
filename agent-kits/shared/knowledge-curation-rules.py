@@ -1,4 +1,5 @@
 """Pure approval rules shared by the read-only gate and curation persistence."""
+import hashlib
 import re
 import sys
 import unicodedata
@@ -9,6 +10,7 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
 
 ESTADO_APROBADO = "aprobado"
 _TAG_CLAVE_VALOR_RE = re.compile(r"^[^:]+:.+$")
+RECERTIFICA = "recertifica_sha256"
 
 def _error(mensaje, fichero, campo):
     return {"mensaje": mensaje, "fichero": fichero, "campo": campo}
@@ -246,6 +248,26 @@ def validar_aprobacion(fm, cuerpo, categoria, config, fichero, niveles_por_defec
             fichero, "estado"))
 
     errores.extend(detectar_denylist(cuerpo, config.get("denylist"), fichero))
+    return errores
+
+
+def validar_recertificacion(fm, cuerpo, raw_aprobado, fm_aprobado, cuerpo_aprobado, fichero):
+    """Errores de un candidato que recertifica una entrada YA aprobada, sin cambiarla.
+
+    La recertificacion solo concede un recibo: la entrada aprobada debe seguir con los mismos bytes que el
+    candidato declaró (`recertifica_sha256`), con el mismo `id` y con un cuerpo idéntico al del candidato.
+    """
+    errores = []
+    declarado = str(fm.get(RECERTIFICA) or "")
+    if not re.fullmatch(r"[a-f0-9]{64}", declarado):
+        errores.append(_error(f"`{RECERTIFICA}` no es un sha256 hexadecimal", fichero, RECERTIFICA))
+    elif hashlib.sha256(raw_aprobado).hexdigest() != declarado:
+        errores.append(_error("la entrada aprobada cambió desde que se propuso la recertificación: "
+                              "propón otra con `knowledge-curation.py recertify <id>`", fichero, RECERTIFICA))
+    if not fm.get("id") or fm.get("id") != fm_aprobado.get("id"):
+        errores.append(_error("el `id` del candidato no es el de la entrada aprobada que recertifica", fichero, "id"))
+    if cuerpo != cuerpo_aprobado:
+        errores.append(_error("el cuerpo del candidato no es idéntico al de la entrada aprobada", fichero, "$"))
     return errores
 
 
