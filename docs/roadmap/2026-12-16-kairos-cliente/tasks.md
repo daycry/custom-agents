@@ -28,7 +28,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 > **Reglas de ejecución (todas las tareas).** (1) **TDD con commits separados**: primero el commit RED (el test nuevo en rojo, con su salida anotada como `RED:` en el ledger) y después el commit GREEN; nunca juntos. (2) **Nombres de test que describen la conducta** (`test_un_422_desconocido_no_se_reencola`), no el artefacto ni la tarea. (3) **Sin red en los hooks** y sin red real en la suite: todo contra servidores falsos locales y fixtures. (4) **Fixtures de Kairos versionadas** con el commit de origen `6d8590b` (ya en el remoto de Kairos); no se vendoriza un commit no publicado. (5) **Comprobación de privacidad antes de cada commit**: `git grep --cached -lniE '<patrones de datos personales del usuario y la empresa, los de la regla de privacidad del repo>' -- . ':!.claude'` debe salir vacío (sin usuario, correos, empresa ni rutas locales en nada versionado; los informes de origen se citan por título). (6) Todo lo de Kairos entra por `backends/kairos.py` o el cliente MCP genérico; `test_nucleo_sin_backend_concreto.py` en verde. (7) Si una tarea toca `commands/`, `agents/` o `hooks/`: `python scripts/export-interop.py` y `--check`. (8) Al cerrar cada fase: revisión de dos lentes (A + B, y C donde se indica), 0 Critical/Important, Minor a deuda, y réplica de `ci.yml` en Linux (método en T-31). Implementa Claude (`implementer`) y revisa `reviewer` con opus; Codex está suspendido para implementar.
 
-> **Cambio de reparto y versión mayor (usuario, 2026-12-16).** «Sí, cread kairos-mem», y después: «la separación de custom-agents y kairos-mem no hace falta que sea compatible con versiones anteriores, vamos a hacerlo limpio y bien con una versión v5.0.0 y v1.0.0 para kairos-mem». El plugin aparte `kairos-mem` v1.0.0 lleva el login con Google, el registro del MCP en los tres clientes, las skills, el transporte, la autenticación y la captura de sesiones. **No hay modo heredado ni clave `mp_`.** Se cancelan T-05, T-18, T-19, T-20, T-22, T-23, T-24, T-25, T-27 y T-28 (motivos en cada tarea) y entran T-35 (detección y contrato), T-36 (llamadas y errores tipados), T-37 (captura de sesiones solo de `kairos-mem`), T-38 (retirada de lo duplicado), T-39 (migración a la v5.0.0) y T-40 (marketplace y dependencia declarada, bloqueada externamente en el tag o SHA); T-04, T-26, T-29, T-30 y T-33 se reajustan. T-01 y T-02 no cambian. El adaptador `kairos` detecta `kairos-mem` (`KAIROS_MEM_BIN`, PATH, `~/.kairos/install.json`), negocia con `kairos-mem version --json` y llama con `kairos-mem call <tool> --json`; sin él, error claro «instala kairos-mem». **`agent-kits/shared/mcp-client.py` se queda** (genérico, lo usan otros backends): antes de retirar algo, grep de usuarios. Los contratos pasarán a vendorizarse desde `kairos-mem` v1.0.0 al publicarse.
+> **Cambio de reparto y versión mayor (usuario, 2026-12-16).** «Sí, cread kairos-mem», y después: «la separación de custom-agents y kairos-mem no hace falta que sea compatible con versiones anteriores, vamos a hacerlo limpio y bien con una versión v5.0.0 y v1.0.0 para kairos-mem». El plugin aparte `kairos-mem` v1.0.0 lleva el login con Google, el registro del MCP en los tres clientes, las skills, el transporte, la autenticación y la captura de sesiones. **No hay modo heredado ni clave `mp_`.** Se cancelan T-05, T-18, T-19, T-20, T-22, T-23, T-24, T-25, T-27 y T-28 (motivos en cada tarea) y entran T-35 (detección y contrato), T-36 (llamadas y errores tipados), T-37 (captura de sesiones solo de `kairos-mem`), T-38 (retirada de lo duplicado), T-39 (migración a la v5.0.0) y T-40 (marketplace, oferta de instalación en `/setup` y guarda contra dependencias duras de un backend en `plugin.json`; bloqueada externamente en el tag o SHA); T-04, T-26, T-29, T-30 y T-33 se reajustan. T-01 y T-02 no cambian. El adaptador `kairos` detecta `kairos-mem` (`KAIROS_MEM_BIN`, PATH, `~/.kairos/install.json`), negocia con `kairos-mem version --json` y llama con `kairos-mem call <tool> --json`; sin él, error claro «instala kairos-mem». **`agent-kits/shared/mcp-client.py` se queda** (genérico, lo usan otros backends): antes de retirar algo, grep de usuarios. Los contratos pasarán a vendorizarse desde `kairos-mem` v1.0.0 al publicarse.
 
 > **Pendientes externos declarados.** La delegación se construye y se prueba contra un doble local de la CLI que cumple el contrato fijado por el usuario. Hasta que `kairos-mem` v1.0.0 esté publicado y la imagen del servidor de Kairos fijada por digest quedan sin confirmar los valores reales de `contract` y `expires_at` y la fecha de publicación. Se cierran en T-33 (bloqueada, no bloquea el cierre de las fases 1-8). F6 (sincronizar el ledger con `team_work_write`) queda fuera: depende de K0.
 
@@ -756,7 +756,7 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 **Criterios de aceptación**
 - [ ] [GWT] Detección — Dado `KAIROS_MEM_BIN`, un binario en el PATH y `~/.kairos/install.json`, Cuando el adaptador busca `kairos-mem`, Entonces usa ese orden y el primero que existe.
 - [ ] [GWT] Contrato — Dado `kairos-mem version --json` con `{version, contract}` incompatible, Cuando el adaptador negocia, Entonces falla con un error claro y el remedio de actualizar `kairos-mem`.
-- [ ] [GWT] Ausencia — Dado que `kairos-mem` no está, Cuando el adaptador arranca, Entonces da el error «instala kairos-mem» y no hay modo heredado.
+- [ ] [GWT] Ausencia — Dado que `kairos-mem` no está, Cuando el adaptador arranca, Entonces da el error «instala kairos-mem» con el comando de instalación y no hay modo heredado.
 - [ ] El adaptador no lee ningún fichero de credenciales; del `install.json` solo toma la ruta del binario.
 
 **Subtareas**
@@ -1217,40 +1217,42 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 
 **Notas**: La versión 5.0.0 la publica `release.py` (mueve `[Unreleased]`, sube los 5 manifiestos y regenera interop); esta tarea solo deja la documentación y la detección listas.
 
-### T-40 — `kairos-mem` en el marketplace de daycry y dependencia declarada en `plugin.json` — BLOQUEADA externamente
+### T-40 — `kairos-mem` en el marketplace de daycry, instalación ofrecida por `/setup` y guarda contra dependencias duras de un backend — BLOQUEADA externamente en el tag o SHA
 
-- **Descripción**: Distribución de `kairos-mem`: `.claude-plugin/marketplace.json` y `.agents/plugins/marketplace.json` añaden una segunda entrada `kairos-mem` con `source` de tipo github `daycry/kairos-mem` y `ref`/`sha` fijados al release v1.0.0. `.claude-plugin/plugin.json` de custom-agents declara `"dependencies": [{"name": "kairos-mem", "version": "^1.0"}]` y Claude Code resuelve contra los tags `kairos-mem--v1.0.0`. **Antes de implementar** se verifica la sintaxis exacta y la resolución de dependencias en la documentación oficial de Claude Code y se pega la cita en la evidencia. `scripts/release.py`, `scripts/lint_plugin.py` y los tests de manifiestos suponen hoy un solo plugin: se adaptan (TDD, sin esperar al tag) para que el release de custom-agents solo cambie la versión de su propia entrada y nunca la de `kairos-mem`. En Codex y OpenCode no hay dependencias nativas: lo cubren T-35 (detección) y `/doctor` (aviso). La tarea queda bloqueada externamente en la parte que necesita el tag o el SHA de `kairos-mem` v1.0.0.
-- **Changelog**: `kairos-mem` se distribuye desde el mismo marketplace y custom-agents lo declara como dependencia, de modo que se instala junto a él en Claude Code.
+- **Descripción**: Distribución de `kairos-mem` **sin dependencia dura**: `.claude-plugin/marketplace.json` y `.agents/plugins/marketplace.json` añaden, por comodidad, una segunda entrada `kairos-mem` con `source` de tipo github `daycry/kairos-mem` y `ref`/`sha` fijados al release v1.0.0 (`kairos-mem` tiene además su propio marketplace en su repo y funciona sin custom-agents). **`.claude-plugin/plugin.json` NO declara `dependencies` de `kairos-mem`**: obligaría a instalarlo a todos los usuarios de custom-agents aunque no usen Kairos y rompería la independencia del backend. custom-agents necesita `kairos-mem` ^1.0 solo si el proyecto activa el adaptador `kairos`: cuando falta, T-35 da un error claro con el comando de instalación, `/doctor` lo muestra y `/setup` ofrece instalarlo al activar Kairos (sin instalar nada sin aceptación). Un test impide declarar en `plugin.json` una dependencia dura de un backend. Antes de editar los marketplaces se verifica en la documentación oficial de Claude Code la sintaxis de `source` github con `ref`/`sha` y los tags `kairos-mem--v1.0.0`, y se pega la cita en la evidencia. `scripts/release.py`, `scripts/lint_plugin.py` y los tests de manifiestos suponen hoy un solo plugin: se adaptan (TDD, sin esperar al tag) para que el release de custom-agents solo cambie la versión de su propia entrada y nunca la de `kairos-mem`. La parte que fija el `ref`/`sha` queda bloqueada externamente hasta que exista el tag o el SHA de `kairos-mem` v1.0.0.
+- **Changelog**: `kairos-mem` se puede instalar desde el mismo marketplace y `/setup` lo ofrece al activar Kairos, sin obligar a instalarlo a quien no use Kairos.
 - **Estado**: borrador
 - **Tiempo humano**: est. 6,53h · real —
 - **Tiempo IA (ejec.)**: est. 4,2h · real —
 - **Supervisión**: est. 1,05h (≈25 % IA) · real —
 - **Previsión IA**: 2,77M in / 241k out tok · 23,8 €
-- **Dependencias**: T-39
+- **Dependencias**: T-39, T-35
 - **Tipo**: devops
-- **Archivos**: `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, `.claude-plugin/plugin.json`, `scripts/release.py`, `scripts/lint_plugin.py`, `tests/test_release.py`, `tests/test_manifests.py`, `docs/INSTALL.md`, `docs/en/INSTALL.md`, `docs/agents/CONTRACTS.md`
-- **Cubre (tests)**: `tests/test_release.py`, `tests/test_manifests.py`
+- **Archivos**: `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, `commands/setup.md`, `scripts/release.py`, `scripts/lint_plugin.py`, `tests/test_release.py`, `tests/test_manifests.py`, `tests/test_plugin_sin_dependencias_de_backend.py`, `docs/INSTALL.md`, `docs/en/INSTALL.md`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Cubre (tests)**: `tests/test_release.py`, `tests/test_manifests.py`, `tests/test_plugin_sin_dependencias_de_backend.py`
 - **Verificación**:
-  - lectura: la evidencia cita la documentación oficial de Claude Code sobre `dependencies` en `plugin.json`, el rango de versión y los tags `kairos-mem--v1.0.0` → cita literal con fecha, antes de tocar los manifiestos
+  - lectura: la evidencia cita la documentación oficial de Claude Code sobre `source` github con `ref`/`sha` y los tags `kairos-mem--v1.0.0` → cita literal con fecha, antes de tocar los marketplaces
+  - `python -m pytest -q tests/test_plugin_sin_dependencias_de_backend.py` → en verde: falla si `plugin.json` declara una dependencia dura de un backend (p. ej. `kairos-mem`)
   - `python -m pytest -q tests/test_release.py tests/test_manifests.py` → todos en verde: el release de custom-agents cambia solo la versión de su entrada y nunca la de `kairos-mem`; los dos marketplaces siguen coherentes
   - `python scripts/lint_plugin.py` → 0 errores con dos plugins en los marketplaces
-  - `python scripts/release.py 5.0.0 --dry-run` → con el tag o SHA de `kairos-mem` v1.0.0 publicado: no modifica la entrada de `kairos-mem` (parte bloqueada externamente)
+  - `python scripts/export-interop.py --check` → exit 0 tras ajustar `/setup`
 
 **Criterios de aceptación**
+- [ ] [GWT] Sin dependencia dura — Dado `.claude-plugin/plugin.json`, Cuando se ejecuta el test de manifiestos, Entonces falla si declara una dependencia dura de un backend y pasa si no declara ninguna.
 - [ ] Los dos marketplaces tienen la entrada `kairos-mem` con `source` github `daycry/kairos-mem` y `ref`/`sha` de v1.0.0 (parte bloqueada hasta que exista el tag o el SHA).
-- [ ] `.claude-plugin/plugin.json` declara la dependencia `kairos-mem` `^1.0` con la sintaxis verificada en la documentación oficial.
 - [ ] `release.py` solo cambia la versión de la entrada de custom-agents; `lint_plugin.py` y los tests de manifiestos admiten varios plugins.
-- [ ] En Codex y OpenCode la ausencia de `kairos-mem` la detecta T-35 y la avisa `/doctor`.
-- [ ] Los docs `INSTALL` ES y EN explican la instalación conjunta.
+- [ ] [GWT] Instalación opcional — Dado un proyecto que activa el adaptador `kairos` sin `kairos-mem`, Cuando corre `/setup`, Entonces ofrece instalarlo y no instala nada sin aceptación; T-35 da el error con el comando de instalación y `/doctor` lo muestra.
+- [ ] Los docs `INSTALL` ES y EN explican la instalación opcional y conjunta.
 
 **Subtareas**
-- [ ] Verificar y citar la documentación oficial de Claude Code (dependencias y tags)
-- [ ] RED: tests de `release.py` y manifiestos con dos entradas
+- [ ] Verificar y citar la documentación oficial de Claude Code (`source` github, `ref`/`sha`, tags)
+- [ ] RED: test que impide dependencias duras de un backend y tests de `release.py` y manifiestos con dos entradas
 - [ ] Adaptar `release.py`, `lint_plugin.py` y los tests
-- [ ] Añadir las entradas y la dependencia cuando exista el tag o el SHA (externo)
+- [ ] Oferta de instalación en `/setup` y regenerar interop
+- [ ] Añadir las entradas cuando exista el tag o el SHA (externo)
 - [ ] Docs INSTALL ES y EN
 
-**Notas**: BLOQUEADA externamente en la parte que fija el `ref`/`sha`: hasta que exista el tag o el SHA de `kairos-mem` v1.0.0. Las adaptaciones de `release.py`, del linter y de los tests se hacen antes con TDD. Si la tarea no se puede cerrar con el cierre de las fases 1-8, el orquestador la traslada con una cancelación autorizada y motivo explícito, como T-33. Rutas de tests de `tests/` por confirmar con el grep del implementer.
+**Notas**: BLOQUEADA externamente en la parte que fija el `ref`/`sha`: hasta que exista el tag o el SHA de `kairos-mem` v1.0.0. Las adaptaciones de `release.py`, del linter y de los tests, el test de dependencias y la oferta de `/setup` se hacen antes con TDD. Corrección del 2026-12-16: la versión anterior declaraba `dependencies` en `plugin.json`; el usuario la descartó por romper la independencia del backend. Si la tarea no se puede cerrar con el cierre de las fases 1-8, el orquestador la traslada con una cancelación autorizada y motivo explícito, como T-33. Rutas de tests de `tests/` por confirmar con el grep del implementer.
 
 ---
 

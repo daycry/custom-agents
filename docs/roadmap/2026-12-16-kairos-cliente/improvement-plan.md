@@ -3,12 +3,12 @@ design: n/a
 test-plan: n/a (sin UI)
 generacion:                # ventana compartida con tasks.md
   inicio: 2026-12-16T17:56:16Z
-  fin: 2026-12-16T18:35:45Z
+  fin: 2026-12-16T18:37:53Z
   fuente: estimado
   tokens_reales: null
   eur: null
   horas_ia: 0.1   # estimado a juicio: reloj de la ventana, sin tokens medidos (el meter degradó: sin transcripciones)
-  duracion: 39m
+  duracion: 42m
   ratio_usado: 716989.5
 ---
 
@@ -208,7 +208,7 @@ El plugin se comporta como cliente de Kairos sin centralizar nada en el servidor
 |---------|--------|-----------|
 | `skills/knowledge-services/scripts/fixtures/kairos_mem_doble.py` | Crear | Doble local de la CLI `kairos-mem` con su contrato (T-35..T-37) |
 | `docs/MIGRATION-5.0.md y docs/en/MIGRATION-5.0.md` | Crear | Guía de migración a la v5.0.0 (T-39) |
-| `.claude-plugin/marketplace.json, .agents/plugins/marketplace.json y .claude-plugin/plugin.json` | Modificar | Entrada `kairos-mem` y dependencia `^1.0` (T-40, bloqueada hasta el tag o SHA) |
+| `.claude-plugin/marketplace.json y .agents/plugins/marketplace.json` | Modificar | Entrada `kairos-mem` por comodidad, sin dependencia dura en `plugin.json` (T-40, bloqueada hasta el tag o SHA) |
 | `scripts/release.py y scripts/lint_plugin.py` | Modificar | Soporte de varios plugins: el release solo cambia la versión de custom-agents (T-40) |
 | `skills/knowledge-services/scripts/fixtures/kairos_contract/` | Crear | Fixtures de contrato `6d8590b` (T-01) |
 | `agent-kits/shared/mcp-client.py` | Modificar | User-Agent y clasificación de errores |
@@ -233,7 +233,7 @@ El plugin se comporta como cliente de Kairos sin centralizar nada en el servidor
 - T-38 (retirada) va después de T-36 y T-37: no se retira lo duplicado hasta que la delegación funciona.
 - **Bloqueado externamente:** T-33 (`kairos-mem` v1.0.0 publicado e imagen del servidor de Kairos fijada por digest). No bloquea el cierre de las fases 1-8; `roadmap-sync.py --cerrar` exige todas las tareas cerradas, así que el orquestador la traslada a una iniciativa propia con una cancelación autorizada y motivo al cerrar.
 - Los contratos de la CLI `kairos-mem` (`version`, `token`, `call`) los fija el usuario; se prueban con un doble local hasta que publique.
-- T-40 (marketplace y dependencia) queda bloqueada externamente en el `ref`/`sha` hasta que exista el tag o el SHA de `kairos-mem` v1.0.0; sus adaptaciones de `release.py`, linter y tests se hacen antes con TDD.
+- T-40 (marketplace, oferta de instalación en `/setup` y guarda contra dependencias duras) queda bloqueada externamente en el `ref`/`sha` hasta que exista el tag o el SHA de `kairos-mem` v1.0.0; sus adaptaciones de `release.py`, linter y tests se hacen antes con TDD.
 - La publicación de la v5.0.0 la hace `python3 scripts/release.py 5.0.0`.
 
 ---
@@ -279,7 +279,7 @@ El plugin se comporta como cliente de Kairos sin centralizar nada en el servidor
 
 | Fecha | Cambio |
 |-------|--------|
-| 2026-12-16 | Añade T-40 (`kairos-mem` en el marketplace y dependencia declarada en `plugin.json`, bloqueada externamente en el tag o SHA) a la Fase 8 y recalcula totales |
+| 2026-12-16 | Añade T-40 (`kairos-mem` en el marketplace, sin dependencia dura en `plugin.json`: el usuario descartó declararla; `/setup` ofrece instalarlo al activar Kairos y un test impide dependencias duras de un backend; bloqueada externamente en el tag o SHA) a la Fase 8 y recalcula totales |
 | 2026-12-16 | Versión mayor sin modo heredado (usuario: custom-agents v5.0.0 y `kairos-mem` v1.0.0): se cancelan T-05 y T-20; entran T-38 (retirada de lo duplicado) y T-39 (migración); T-04, T-26, T-35, T-36, T-37, T-29, T-30 y T-33 se reajustan; `mcp-client.py` se queda. Totales recalculados |
 | 2026-12-16 | Cambio de reparto (usuario, «Sí, cread kairos-mem»): se cancelan T-18, T-19, T-22..T-25, T-27 y T-28 («trasladado a kairos-mem por decisión del usuario del 2026-12-16»); entran T-35 (detección y contrato), T-36 (token y llamadas delegadas) y T-37 (sin captura duplicada); T-26, T-29 y T-33 se reconvierten. Totales recalculados |
 | 2026-12-16 | Plan inicial: 34 tareas en 9 fases (T-34, relaciones deterministas de hitos, añadida a la Fase 5 por acuerdo con Kairos), heredadas de la evaluación (go del usuario el mismo día); estado `en-progreso` |
