@@ -162,7 +162,7 @@ def test_next_steps_bound_output_and_signal_missing_coverage(tmp_path):
     assert not result['absent']['next_steps']['cases']
 
 
-def test_next_steps_clean_run_and_recovered_regression(tmp_path):
+def test_next_steps_distinguish_clean_pass_from_recovery_after_failure(tmp_path):
     xml(tmp_path, 'base', [('a', '')])
     xml(tmp_path, 'bad', [('a', '<failure/>')])
     args = ['--expect', 'os=1', '--report', 'os=base', '--next']

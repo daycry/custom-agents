@@ -302,6 +302,8 @@ def test_real_shared_launcher_captures_metadata(api, project):
     assert api.snapshot(project)['records'][0]['event'] == 'response_finished'
 
 
+# Real child processes must finish within the adapter's 2.5 s activity deadline.
+@pytest.mark.serie
 def test_real_opencode_v2_adapter_location_and_idle(api, project, tmp_path):
     (project / '.claude' / 'dev.json').write_text('{"sesion":{"actividad":true,"journal":false}}', encoding='utf-8')
     assert api.capture(project, runtime='claude', payload=native(project))['status'] == 'ok'
