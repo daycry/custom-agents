@@ -52,3 +52,25 @@ def test_un_fallo_al_proteger_el_directorio_no_deja_las_claves_accesibles(arnes,
     monkeypatch.setattr(subprocess, "run", falla)
     with pytest.raises(subprocess.CalledProcessError):
         arnes.private_key_dir(tmp_path / "claves")
+
+
+def test_un_usuario_o_dominio_con_caracteres_oem_no_rompe_la_identificacion_del_usuario(arnes, tmp_path, monkeypatch):
+    import locale
+
+    # `whoami` escribe en la página OEM (cp850): 0x81 es «ü» ahí y no existe en cp1252.
+    salida = b'"DOMINIO\\usu\x81rio","S-1-5-21-1-2-3-1001"\r\n'
+    ordenes = []
+
+    def falso(orden, *args, **kwargs):
+        ordenes.append(list(orden))
+        if orden[0] != "whoami":
+            return subprocess.CompletedProcess(orden, 0, b"", b"")
+        if kwargs.get("text") or kwargs.get("encoding"):
+            codificacion = kwargs.get("encoding") or locale.getpreferredencoding(False)
+            return subprocess.CompletedProcess(orden, 0, salida.decode(codificacion, kwargs.get("errors", "strict")), "")
+        return subprocess.CompletedProcess(orden, 0, salida, b"")
+
+    monkeypatch.setattr(subprocess, "run", falso)
+    arnes.private_key_dir(tmp_path / "claves")
+
+    assert any(orden[0] == "icacls" and "*S-1-5-21-1-2-3-1001:(OI)(CI)F" in orden for orden in ordenes), ordenes
