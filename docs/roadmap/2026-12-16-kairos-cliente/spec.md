@@ -5,7 +5,7 @@ estado: aprobada          # borrador | aprobada | implementada | obsoleta
 creado: 2026-12-16
 actualizado: 2026-12-16
 autorizacion: decisión del usuario del 2026-12-16 («implementa todo incluyendo el análisis de oauth»); aprueba la spec, no la evaluación ni el plan
-evaluacion: pendiente
+evaluacion: evaluation.md
 design: n/a
 plan: pendiente
 generacion:
@@ -21,7 +21,7 @@ generacion:
 
 # Kairos desde el plugin: cliente robusto, journal útil y credenciales OAuth
 
-> **Evaluación:** pendiente
+> **Evaluación:** [`evaluation.md`](evaluation.md) — `en-revision`: 144 h humanas equivalentes · 78,6 h IA · 7.646 € de referencia · go (decidido por el usuario el 2026-12-16)
 > **Plan de implementación:** pendiente
 
 > **Terminología:**

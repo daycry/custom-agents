@@ -6,7 +6,7 @@ Estados: borrador · en-progreso · en-revision · completado · cancelado (spec
 
 | Fecha | Iniciativa | Tiempo | Coste | Artefactos |
 |-------|-----------|--------|-------|-----------|
-| 2026-12-16 | kairos-cliente — Kairos desde el plugin: cliente robusto, journal útil y credenciales OAuth · estado: solo spec | No estimado | No medido | [spec](2026-12-16-kairos-cliente/spec.md) |
+| 2026-12-16 | kairos-cliente — Kairos desde el plugin: cliente robusto, journal útil y credenciales OAuth · estado: evaluada | No estimado | No medido | [spec](2026-12-16-kairos-cliente/spec.md) · [eval](2026-12-16-kairos-cliente/evaluation.md) |
 | 2026-12-14 | guardrail-rama-del-worktree — guardrail-rama-del-worktree (vía rápida) · estado: cerrada | No estimado | No medido | [tasks](2026-12-14-guardrail-rama-del-worktree/tasks.md) |
 | 2026-12-09 | consola-ux — Consola UX: que cada vista diga qué significa y qué hacer después · estado: evaluada | No estimado | No medido | [spec](2026-12-09-consola-ux/spec.md) · [eval](2026-12-09-consola-ux/evaluation.md) |
 | 2026-12-09 | memoria-visible — Memoria visible: frescura, procedencia y contexto por fichero · estado: en curso | No estimado | No medido | [spec](2026-12-09-memoria-visible/spec.md) · [eval](2026-12-09-memoria-visible/evaluation.md) · [plan](2026-12-09-memoria-visible/improvement-plan.md) · [tasks](2026-12-09-memoria-visible/tasks.md) |
