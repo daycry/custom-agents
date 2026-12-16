@@ -1528,6 +1528,7 @@ def test_capture_end_dos_cierres_de_resume_generan_dos_envelopes(tmp_path):
     cierre: dos cierres con un turno capturado entre medias producen dos envelopes con `sequence`
     distinto, y `replay` actualiza la MISMA entrada (write es idempotente por session_id)."""
     proj, led = proyecto(tmp_path)
+    cambia_tarea(led)   # sin cambios en el repo la sesión corta se descarta (filtro del journal)
     e1 = journal.capture_end(str(proj), session_end_payload(proj))
     env1 = json.loads(open(e1, encoding="utf-8").read())
     assert env1["sequence"] == 0

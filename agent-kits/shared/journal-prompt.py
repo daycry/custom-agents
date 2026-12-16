@@ -374,8 +374,8 @@ def capture(root, payload):
     """Añade el registro mínimo del turno del payload de UserPromptSubmit al log de su sesión (T-13: nunca el
     texto). Devuelve la ruta escrita o None si no se escribió (payload inválido, `<private>`, sin rastro del
     plugin, opt-out). Nunca lanza más allá de errores de disco que el CLI traga en silencio."""
-    if not isinstance(payload, dict):
-        return None
+    if not isinstance(payload, dict) or _politica is None or _politica.es_de_subagente(payload):
+        return None                                     # un turno dentro de un subagente no es un turno del usuario
     sid, prompt = payload.get("session_id"), payload.get("prompt")
     if not isinstance(sid, str) or not sid.strip() or not isinstance(prompt, str) or not prompt.strip():
         return None

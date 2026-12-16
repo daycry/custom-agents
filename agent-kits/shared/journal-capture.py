@@ -62,6 +62,13 @@ def _session_id(payload):
     return sid[:SESSION_ID_MAX] if isinstance(sid, str) and sid.strip() else None
 
 
+def es_de_subagente(payload):
+    """`agent_id` (texto no vacío) marca un hook disparado DENTRO de un subagente (Claude Code y Codex). `agent_type`
+    solo no vale: SessionStart también lo trae cuando la sesión se lanzó con `--agent`. Sin red ni git."""
+    agente = payload.get("agent_id") if isinstance(payload, dict) else None
+    return isinstance(agente, str) and bool(agente.strip())
+
+
 def proyecto_con_plugin(root):
     """¿Hay rastro del plugin en el proyecto? Solo entonces se escribe la bitácora (T-fix1)."""
     return any(os.path.exists(os.path.join(root, *p)) for p in
@@ -269,7 +276,7 @@ def _capture_end(root, payload, construido=None):
     `session_id`, `sesion.journal: false`/`{"activo": false}`, sin rastro del plugin, o
     `outbox.py` no disponible): nunca lanza, nunca bloquea el cierre de la sesión."""
     sid = _session_id(payload)
-    if sid is None:
+    if sid is None or es_de_subagente(payload):
         return None
     if not proyecto_con_plugin(root) or not _journal_activo(root):
         return None

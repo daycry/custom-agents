@@ -577,6 +577,14 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
                                         fuente="hook", captured_at=env.get("captured_at"),
                                         ia=ia_efectiva, git_timeout=git_timeout,
                                         iniciativa_capturada=_slug_capturado(env, resumen))
+                if p is None and _e.get("descartada"):
+                    try:
+                        ob.completar(item, {"cierre": "descartado", "session_id": sid, "motivo": _e["descartada"]})
+                        _contar_descarte(resumen, sid, _e["descartada"])
+                    except OSError as e:
+                        _contar_resultado_reencolar(ob, resumen, ob.reencolar_o_dead_letter(item, f"completar falló al descartar: {e}"),
+                                                    clave, str(e))
+                    continue
                 if p is None:
                     causa2 = "sin rastro del plugin al materializar (docs/roadmap, docs/knowledge o .claude/dev.json)"
                     try:
@@ -1026,6 +1034,12 @@ def _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dr
                 # mtime del log LEÍDO antes de `draft`: un turno que entre durante la lectura deja
                 # `log_hasta` atrás y la próxima pasada rehace la entrada (nunca se pierde el turno).
                 e["log_hasta"] = captured_at
+            motivo = _motivo_de_descarte(root, sid, e)
+            if motivo:
+                _contar_descarte(resumen, sid, motivo)
+                _retirar_tras_confirmar(root, sid, e)
+                capturados.add(sid)
+                continue
             p = write(root, e, fuente="recover")
             if p:
                 resumen["recuperadas"] += 1
@@ -2399,6 +2413,12 @@ def escribir_sesion(root, session_id, reason=None, transcript=None, fuente="hook
     e = entrada if entrada is not None else draft(root, session_id, transcript, reason, enrich,
                                                    captured_at=captured_at, git_timeout=git_timeout,
                                                    iniciativa_capturada=iniciativa_capturada)
+    if entrada is None and fuente == "hook":
+        motivo = _motivo_de_descarte(root, e.get("session_id") or session_id, e)
+        if motivo:
+            e["descartada"] = motivo
+            _retirar_tras_confirmar(root, e.get("session_id") or session_id, e)   # su estado no debe quedar en .claude/
+            return None, e
     e.setdefault("materializado_en", _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     e.setdefault("derivados_en", "replay" if fuente == "hook" else fuente)
     manual = set(e.get("manual") or [])
@@ -2419,6 +2439,43 @@ def escribir_sesion(root, session_id, reason=None, transcript=None, fuente="hook
             print(f"journal: {aviso}", file=sys.stderr)
         write(root, e, fuente)
     return p, e
+
+
+MOTIVO_SIN_CAMBIOS = "sin_cambios_y_a_lo_sumo_un_turno"
+
+
+def _es_estado_del_plugin(path):
+    """Ficheros que el propio plugin deja en `.claude/` al capturar: no son trabajo de la sesión."""
+    p = str(path).replace("\\", "/")
+    return p == ".claude/.gitignore" or p.startswith((".claude/journal/", ".claude/session-prompts-"))
+
+
+def _motivo_de_descarte(root, session_id, e):
+    """Motivo por el que una sesión materializada NO merece entrada, o None si se conserva.
+
+    Decisión del usuario (2026-12-17, «filtro parcial»): se descarta la sesión de a lo sumo un turno sin ficheros
+    tocados, sin tareas cambiadas ni marcadores cerrados y sin decisiones ni pendientes extraídos (cubre también la
+    petición interna de una app, que llega como sesión corta sin cambios). Ante la duda se conserva: sin git no se
+    sabe si hubo cambios (el aviso «git no disponible» ya queda en la entrada), una sesión con entrada previa o
+    reanudada, o con un resumen manual, no se descarta."""
+    if _entero(e.get("turnos")) > 1 or e.get("manual"):
+        return None
+    if any(not _es_estado_del_plugin(f.get("path", "")) for f in e.get("ficheros_tocados") or []):
+        return None
+    if e.get("tareas_cambiadas") or e.get("marcadores_cerrados"):
+        return None
+    if e.get("decisiones") or e.get("pendientes"):
+        return None
+    if any("git no disponible" in str(a) for a in e.get("avisos") or []):
+        return None
+    if _entrada_de_sesion(root, session_id) is not None:
+        return None
+    return MOTIVO_SIN_CAMBIOS
+
+
+def _contar_descarte(resumen, session_id, motivo):
+    resumen["descartadas"] = resumen.get("descartadas", 0) + 1
+    resumen.setdefault("motivos_descartadas", []).append({"session_id": _sid_seguro(session_id), "motivo": motivo})
 
 
 def _retirar_tras_confirmar(root, session_id, e):
