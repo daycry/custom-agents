@@ -1478,20 +1478,26 @@ def _entrada_de_sesion(root, session_id):
     return None
 
 
-def _resumen_determinista(iniciativa, turnos, decisiones, pendientes):
-    """Resumen sin modelo ni texto de turnos: la iniciativa, el recuento y la primera decisión extraída."""
-    base = f"Sesión sobre {iniciativa}"
-    if not turnos:
-        return base
-    partes = [f"{turnos} turno(s)"]
-    if decisiones:
-        partes.append(f"{len(decisiones)} decisión(es)")
-    if pendientes:
-        partes.append(f"{len(pendientes)} pendiente(s)")
-    texto = f"{base}: " + ", ".join(partes)
-    if decisiones:
-        texto += f" — {decisiones[0]}"
-    return _recorta(texto)
+def _resumen_determinista(iniciativa, turnos, decisiones, pendientes, ficheros=()):
+    """Resumen sin modelo y SIN texto de turnos (ADR-010): solo recuentos y nombres de ficheros del repositorio.
+
+    Con iniciativa: «Sesión sobre X: N turno(s), K decisión(es), M pendiente(s)». Sin iniciativa: «Sesión sin
+    iniciativa: N turno(s), ficheros tocados: a, b, c (+k más)». Las decisiones y pendientes extraídos son citas del
+    turno: se cuentan, nunca se copian al resumen."""
+    reales = [f["path"] for f in ficheros if not _es_estado_del_plugin(f.get("path", ""))]
+    partes = [f"{turnos} turno(s)"] if turnos else []
+    if iniciativa and iniciativa != "n/a":
+        base = f"Sesión sobre {iniciativa}"
+        if decisiones:
+            partes.append(f"{len(decisiones)} decisión(es)")
+        if pendientes:
+            partes.append(f"{len(pendientes)} pendiente(s)")
+    else:
+        base = "Sesión sin iniciativa"
+        if reales:
+            resto = f" (+{len(reales) - 3} más)" if len(reales) > 3 else ""
+            partes.append("ficheros tocados: " + ", ".join(reales[:3]) + resto)
+    return _recorta(f"{base}: " + ", ".join(partes)) if partes else base
 
 
 # ------------------------------------------------------------------ git
@@ -1710,10 +1716,11 @@ def draft(root, session_id=None, transcript=None, reason=None, enrich=None, capt
     decisiones = _acotar(dec_previas + [x for r in registros for x in r["decisiones"]])
     pendientes = _acotar(pen_previos + [x for r in registros for x in r["pendientes"]])
     captura_hasta = registros[-1]["id"] if registros else hasta_previo
+    tocados = ficheros_tocados(root, avisos, timeout=git_timeout)
     if enr.get("resumen"):
         resumen, resumen_por = redactar(enr["resumen"]), "manual"
     else:
-        resumen, resumen_por = _resumen_determinista(iniciativa, n_turnos, decisiones, pendientes), "determinista"
+        resumen, resumen_por = _resumen_determinista(iniciativa, n_turnos, decisiones, pendientes, tocados), "determinista"
         if not n_turnos:
             # CA-05: nunca inventa contenido — sin turnos capturados se declara la carencia en vez de dejar
             # que el genérico «Sesión sobre X» pase desapercibido (gap 17 de la revisión).
@@ -1740,7 +1747,7 @@ def draft(root, session_id=None, transcript=None, reason=None, enrich=None, capt
         "decisiones": [redactar(x) for x in _lista(enr.get("decisiones"))] or decisiones,   # el --enrich manda solo si trae algo
         "pendientes": [redactar(x) for x in _lista(enr.get("pendientes"))] or pendientes,
         "manual": [k for k in ("resumen", "decisiones", "pendientes") if _lista(enr.get(k))],   # qué trajo --enrich (no se renderiza)
-        "ficheros_tocados": ficheros_tocados(root, avisos, timeout=git_timeout),
+        "ficheros_tocados": tocados,
         "tareas_cambiadas": tareas_cambiadas(root, avisos, timeout=git_timeout),
         "marcadores_cerrados": marcadores_cerrados(root, fecha),
         "avisos": avisos,

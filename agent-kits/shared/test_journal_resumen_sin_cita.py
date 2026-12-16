@@ -37,8 +37,8 @@ def test_una_sesion_sin_iniciativa_y_con_cambios_se_resume_con_turnos_y_ficheros
 @pytest.mark.parametrize("texto", [
     f"Decidimos usar SQLite para la cola, {DISTINTIVO}",
     f"Pendiente: revisar el diseño. {DISTINTIVO}",
-    f"Hay que migrar la base de datos {DISTINTIVO}",
-], ids=["decision", "pendiente", "hay-que"])
+    f"Vamos a usar PostgreSQL en producción {DISTINTIVO}",
+], ids=["decision", "pendiente", "vamos-a-usar"])
 @pytest.mark.parametrize("con_iniciativa", [False, True], ids=["sin-iniciativa", "con-iniciativa"])
 def test_el_resumen_nunca_contiene_texto_literal_del_turno(tmp_path, texto, con_iniciativa):
     proj, led = proyecto(tmp_path, activa=con_iniciativa)

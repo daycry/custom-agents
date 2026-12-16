@@ -127,7 +127,7 @@ def test_draft_sin_roadmap_iniciativa_na(tmp_path):
     proj = tmp_path / "vacio"
     proj.mkdir()
     d = journal.draft(str(proj), "s")
-    assert d["iniciativa"] == "n/a" and d["resumen"] == "Sesión sobre n/a"
+    assert d["iniciativa"] == "n/a" and d["resumen"] == "Sesión sin iniciativa"
 
 
 def test_write_sin_rastro_del_plugin_no_escribe_nada(tmp_path):
@@ -527,8 +527,7 @@ def test_draft_extrae_decisiones_y_pendientes_del_log_crudo(tmp_path):
                                "We decided to go with sqlite for the index"]
     assert d["pendientes"] == ["Queda pendiente revisar la CI en Windows; hazlo cuando puedas",
                                "TODO: fix the flaky test later"]
-    assert d["resumen"] == ("Sesión sobre demo: 5 turno(s), 2 decisión(es), 2 pendiente(s) — "
-                            "Decidimos usar FTS5 para el índice, no embeddings.")
+    assert d["resumen"] == "Sesión sobre demo: 5 turno(s), 2 decisión(es), 2 pendiente(s)"   # sin la cita del turno
     assert "secreto" not in json.dumps(d, ensure_ascii=False) and "Revisa el ledger" not in json.dumps(d, ensure_ascii=False)
     # la entrada escrita las lleva, y repetir con la misma session_id NO duplica (idempotente)
     p1 = journal.write(str(proj), d)
