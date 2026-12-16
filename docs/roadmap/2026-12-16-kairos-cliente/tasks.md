@@ -303,7 +303,7 @@ RED: `agent-kits/shared/test_mcp_client_clasificacion_errores.py (fix1)` falló 
 
 ## Fase 3 — `recertify` (C-03, F1)
 
-**Estado**: en-revision · **Estimado**: 4,8h IA · **Real**: — · **Coste est.**: 27 € · **Tokens est.**: 3,44M · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 4,8h IA · **Real**: — · **Coste est.**: 27 € · **Tokens est.**: 3,44M · **Lentes**: A + B
 
 > Acotada y sin dependencias externas; toca el canon del curador (ADR-018).
 
@@ -311,7 +311,7 @@ RED: `agent-kits/shared/test_mcp_client_clasificacion_errores.py (fix1)` falló 
 
 - **Descripción**: Nueva operación `recertify` que, para un ID ya presente en `approved/` sin recibo, genera un candidato con recibo que conserva ID, ruta y cuerpo. El curador lo aprueba por la vía normal (ADR-018) y `curator-gate.py` lo admite sin `id_collision`. No se edita `approved/` a mano ni hay otra vía de reescritura.
 - **Changelog**: Una entrada aprobada antigua sin recibo se puede recertificar por la vía normal del curador, sin editar el almacén a mano.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 7,2h · real —
 - **Tiempo IA (ejec.)**: est. 3,6h · real —
 - **Supervisión**: est. 0,9h (≈25 % IA) · real —
@@ -1453,4 +1453,24 @@ Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `1ea8cb4~1..b2e15c3`): C marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-01 limpia, T-02 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 1: Fase 3 (T-06, T-07) - 3 Important de recertify en T-06 y 1 Minor al fix1 (T-06, T-07)
+
+**Veredicto del plugin**: gaps (T-06)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-06","T-07"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"knowledge-curation.py:432-455,758; curator-gate.py:175-194 (sonda kc/f3rev1 P1)","gap":"los rechazos de ya tiene recibo y editada tras su recibo solo existen en recertify; un candidato escrito a mano en pending con el sha nuevo pasa el gate y apply y deja dos recibos, asi una edicion manual sale recertificada sin senal al curador (CWE-863)","grado":"Important","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-06"]},{"correccion":"fix1","estado":"pendiente","evidencia":"knowledge-curation-rules.py:254-271; knowledge-curation.py:446-450 (sonda P2)","gap":"el frontmatter del candidato no esta atado al de la entrada aprobada: el curador juzga unas fuentes y tags y el recibo certifica las originales; propose anade content_origin agent y proposed_by recertify aunque la entrada la escribiera una persona (CWE-345)","grado":"Important","id":"H2","origen":["C"],"reclasificado_desde":null,"tareas":["T-06"]},{"correccion":"fix1","estado":"pendiente","evidencia":"curator-gate.py:139,181-183; knowledge-curation.py:620-622 (sonda P3)","gap":"con CRLF el gate lee el candidato en texto y la entrada en binario: el gate rechaza lo que apply acepta, asi que recertify no se puede usar en Windows con autocrlf; el candidato mezcla LF y CRLF","grado":"Important","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-06"]},{"correccion":"fix1","estado":"pendiente","evidencia":"knowledge-curation.py:589-593; kairos.py:52","gap":"el recibo se ata a los bytes del arbol de trabajo: la misma entrada con otro final de linea da changed_after_certification y el aviso remite a recertify, sin salida","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-06","T-07"]}],"id":"R1:T-06,T-07","intento":1,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-06":"con-hallazgos","T-07":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"recertify toca la curacion y los recibos (ADR-018); la cabecera de la fase declaraba A + B"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"43eea2b..d503183"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | los rechazos de ya tiene recibo y editada tras su recibo solo existen en recertify; un candidato escrito a mano en pending con el sha nuevo pasa el gate y apply y deja dos recibos, asi una edicion manual sale recertificada sin senal al curador (CWE-863) (C) | T-06 | pendiente: fix1 | knowledge-curation.py:432-455,758; curator-gate.py:175-194 (sonda kc/f3rev1 P1) |
+| 2 | Important | el frontmatter del candidato no esta atado al de la entrada aprobada: el curador juzga unas fuentes y tags y el recibo certifica las originales; propose anade content_origin agent y proposed_by recertify aunque la entrada la escribiera una persona (CWE-345) (C) | T-06 | pendiente: fix1 | knowledge-curation-rules.py:254-271; knowledge-curation.py:446-450 (sonda P2) |
+| 3 | Important | con CRLF el gate lee el candidato en texto y la entrada en binario: el gate rechaza lo que apply acepta, asi que recertify no se puede usar en Windows con autocrlf; el candidato mezcla LF y CRLF (B) | T-06 | pendiente: fix1 | curator-gate.py:139,181-183; knowledge-curation.py:620-622 (sonda P3) |
+| 4 | Minor | el recibo se ata a los bytes del arbol de trabajo: la misma entrada con otro final de linea da changed_after_certification y el aviso remite a recertify, sin salida (B) | T-06, T-07 | pendiente: fix1 | knowledge-curation.py:589-593; kairos.py:52 |
+
+Selección (`review-lens-select`, `43eea2b..d503183`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 3 Important, 1 Minor. Por tarea: T-06 con hallazgos, T-07 limpia.
 <!-- fin del registro de revisión -->
