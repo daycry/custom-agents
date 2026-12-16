@@ -1,0 +1,20 @@
+{
+  "origen": {
+    "commit": "6d8590b",
+    "repositorio": "kairos",
+    "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
+  },
+  "peticion": {
+    "metodo": "GET",
+    "ruta": "/v1/auth/me"
+  },
+  "respuesta": {
+    "status": 403,
+    "headers": {
+      "Content-Type": "text/plain; charset=UTF-8",
+      "Server": "cloudflare"
+    },
+    "cuerpo_texto": "error code: 1010"
+  },
+  "nota": "Variante de texto plano de la misma respuesta de Cloudflare; no es sobre de Kairos."
+}

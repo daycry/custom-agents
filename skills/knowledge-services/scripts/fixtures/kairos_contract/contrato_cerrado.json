@@ -1,0 +1,47 @@
+{
+  "origen": {
+    "commit": "6d8590b",
+    "repositorio": "kairos",
+    "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
+  },
+  "event_type": [
+    "note",
+    "summary",
+    "learning",
+    "correction",
+    "session_start",
+    "session_end",
+    "delete"
+  ],
+  "capabilities_actions": [
+    "account.password",
+    "account.sessions",
+    "projects.create",
+    "users.list",
+    "users.manage"
+  ],
+  "codigos_error": {
+    "401": [
+      "unauthorized"
+    ],
+    "403": [
+      "forbidden"
+    ],
+    "404": [
+      "not_found"
+    ],
+    "409": [
+      "conflict"
+    ],
+    "429": [
+      "rate_limited",
+      "quota_exceeded",
+      "too_many_streams"
+    ]
+  },
+  "campos_opcionales_aditivos": [
+    "key.project_ids",
+    "key.scopes",
+    "capabilities.features"
+  ]
+}
