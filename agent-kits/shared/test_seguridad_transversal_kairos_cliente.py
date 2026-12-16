@@ -11,6 +11,8 @@ import re
 import subprocess
 import sys
 import threading
+from datetime import datetime, timezone
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -20,14 +22,11 @@ RAIZ = Path(__file__).resolve().parents[2]
 SCRIPTS = RAIZ / "skills/knowledge-services/scripts"
 sys.path.insert(0, str(SCRIPTS))
 
-from fixtures.mcp_fake_server import mcp_fake_server  # noqa: E402
+from fixtures.servidor_kairos_cooperante import herramientas_llamadas, servidor_cooperante  # noqa: E402
 from fixtures.secretos_canario import CANARIOS, rastros  # noqa: E402
 
 CLAVE = CANARIOS["clave"]
 PROYECTO = "proyecto-ficticio-seguridad"
-HERRAMIENTAS = ("search", "context", "capture_policy", "document_manifest", "remember", "event_status",
-                "publish_document", "document_status", "revoke_document", "details")
-
 
 def cargar(ruta, nombre):
     spec = importlib.util.spec_from_file_location(nombre, ruta)
@@ -113,6 +112,47 @@ def test_hooks_json_no_declara_ordenes_de_red_ni_del_modulo_oauth():
         assert not _ORDEN_DE_RED.search(orden)
 
 
+def indice_de_scripts():
+    """Nombre de fichero -> rutas de los scripts que un hook puede ejecutar (no tests)."""
+    raices = [RAIZ / "hooks", RAIZ / "scripts", *(RAIZ / "agent-kits").glob("*"),
+              *(RAIZ / "skills").glob("*/scripts")]
+    indice = {}
+    for raiz in raices:
+        for ruta in raiz.glob("*"):
+            if ruta.suffix in {".py", ".sh"} and not ruta.name.startswith("test_"):
+                indice.setdefault(ruta.name, []).append(ruta)
+    return indice
+
+
+def scripts_alcanzables_desde_los_hooks():
+    indice = indice_de_scripts()
+    pendientes = [*ficheros_de_hooks(), RAIZ / "hooks/hooks.json"]
+    vistos = set()
+    while pendientes:
+        ruta = pendientes.pop()
+        if ruta in vistos:
+            continue
+        vistos.add(ruta)
+        for nombre in re.findall(r"[\w][\w.-]*\.(?:py|sh)\b", ruta.read_text(encoding="utf-8", errors="replace")):
+            pendientes.extend(indice.get(nombre, []))
+    return sorted(vistos - {RAIZ / "hooks/hooks.json"} - set(ficheros_de_hooks()))
+
+
+def test_los_hooks_ejecutan_scripts_de_otras_carpetas_que_tambien_se_analizan():
+    nombres = {p.name for p in scripts_alcanzables_desde_los_hooks()}
+    assert {"journal.py", "knowledge-find.py", "progress-report.py"} <= nombres
+
+
+@pytest.mark.parametrize("ruta", scripts_alcanzables_desde_los_hooks(), ids=lambda p: p.name)
+def test_ningun_script_que_ejecutan_los_hooks_abre_red_ni_usa_oauth_ni_el_cliente_mcp(ruta):
+    texto = ruta.read_text(encoding="utf-8", errors="replace")
+    if ruta.suffix == ".py":
+        assert importa_red(texto) is None, f"{ruta.name} importa un módulo de red"
+    assert not re.search(r"oauth|mcp-client|mcp_client|knowledge-sync|episodic-sync",
+                         sin_comentarios(texto), re.IGNORECASE), f"{ruta.name} cita el cliente de red"
+    assert not _ORDEN_DE_RED.search(sin_comentarios(texto)), f"{ruta.name} invoca un binario de red"
+
+
 # --- el token no sale a otro host -----------------------------------------------------
 
 class Registro(ThreadingHTTPServer):
@@ -175,13 +215,9 @@ def test_el_cliente_mcp_no_publica_el_token_al_fallar_por_redireccion(cliente):
 
 # --- sin secretos tras cada flujo -----------------------------------------------------
 
-def servidor_que_devuelve_el_secreto():
-    """Todos los fallos del servidor falso repiten la credencial, como haría un proxy mal configurado."""
-    eco = f"Error executing tool: credencial rechazada {CLAVE}"
-    script = {nombre: [{"error": eco}] * 16 for nombre in HERRAMIENTAS}
-    tools = [{"name": n, "inputSchema": {"type": "object", "properties": {"project_id": {"type": "string"}}}}
-             for n in HERRAMIENTAS]
-    return mcp_fake_server(bearer=CLAVE, tools=tools, script=script)
+ECO = f"Error executing tool: credencial rechazada {CLAVE}"
+ERROR_DE_HERRAMIENTA = {"error": ECO}
+ERROR_HTTP_500 = {"status": 500, "body": ECO}
 
 
 def proyecto_con_clave(arnes, tmp_path, url, fase):
@@ -197,6 +233,14 @@ def lanzar(script, raiz, *opciones):
     entorno["PYTHONIOENCODING"] = "utf-8"
     return subprocess.run([sys.executable, str(script), "--root", str(raiz), *opciones], env=entorno,
                           stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=60)
+
+
+def sembrar_sesion_de_journal(raiz, slug):
+    entrada = sha256(slug.encode("ascii")).hexdigest()
+    ruta = raiz / "docs/knowledge/journal" / f"{slug}.md"
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(f"---\nfecha: {datetime.now(timezone.utc).isoformat()}\nsession_id: {slug}\n"
+                    f"captura_hasta: {entrada}\nresumen: Resumen de la sesión ficticia.\n---\n", encoding="utf-8")
 
 
 def flujo_cliente_mcp(arnes, cliente, tmp_path, servidor):
@@ -221,7 +265,8 @@ def flujo_sync_publicacion(arnes, cliente, tmp_path, servidor):
 
 
 def flujo_episodic_sync(arnes, cliente, tmp_path, servidor):
-    raiz, _ = proyecto_con_clave(arnes, tmp_path, f"http://127.0.0.1:{servidor.port}", "episodica")
+    raiz, slug = proyecto_con_clave(arnes, tmp_path, f"http://127.0.0.1:{servidor.port}", "episodica")
+    sembrar_sesion_de_journal(raiz, slug)
     salidas = []
     for modo in (("--dry-run",), ()):
         r = lanzar(SCRIPTS / "episodic-sync.py", raiz, "--backend", "integracion", *modo)
@@ -244,17 +289,60 @@ FLUJOS = {
     "doctor": flujo_doctor,
 }
 
+# (flujo, fallo inyectado, operaciones que el servidor tiene que haber recibido)
+CASOS = [
+    pytest.param("cliente-mcp", {}, ("search", "remember"), id="cliente-mcp-todo-bien"),
+    pytest.param("cliente-mcp", {"search": ERROR_DE_HERRAMIENTA, "remember": ERROR_HTTP_500},
+                 ("search", "remember"), id="cliente-mcp-fallan-lectura-y-escritura"),
+    pytest.param("knowledge-sync-check", {}, ("capture_policy",), id="sync-check-todo-bien"),
+    pytest.param("knowledge-sync-check", {"capture_policy": ERROR_DE_HERRAMIENTA}, ("capture_policy",),
+                 id="sync-check-falla-la-politica"),
+    pytest.param("knowledge-sync-publicacion", {}, ("publish_document",), id="publicacion-todo-bien"),
+    pytest.param("knowledge-sync-publicacion", {"publish_document": ERROR_DE_HERRAMIENTA},
+                 ("publish_document",), id="publicacion-falla-con-error-de-herramienta"),
+    pytest.param("knowledge-sync-publicacion", {"publish_document": ERROR_HTTP_500},
+                 ("publish_document",), id="publicacion-falla-con-http-500"),
+    pytest.param("episodic-sync", {}, ("remember",), id="episodica-todo-bien"),
+    pytest.param("episodic-sync", {"remember": ERROR_DE_HERRAMIENTA}, ("remember",),
+                 id="episodica-falla-con-error-de-herramienta"),
+    pytest.param("episodic-sync", {"remember": ERROR_HTTP_500}, ("remember",), id="episodica-falla-con-http-500"),
+    pytest.param("doctor", {}, (), id="doctor-todo-bien"),
+    pytest.param("doctor", {"capture_policy": ERROR_DE_HERRAMIENTA}, ("capture_policy",),
+                 id="doctor-falla-la-politica"),
+]
 
-@pytest.mark.parametrize("flujo", FLUJOS)
-def test_la_credencial_no_aparece_en_salidas_ni_en_ficheros_tras_el_flujo(flujo, arnes, cliente, tmp_path):
-    with servidor_que_devuelve_el_secreto() as servidor:
+
+@pytest.mark.parametrize("flujo,fallos,operaciones", CASOS)
+def test_la_credencial_no_aparece_en_salidas_ni_en_ficheros_aunque_falle_la_operacion(
+        flujo, fallos, operaciones, arnes, cliente, tmp_path):
+    with servidor_cooperante(credencial=CLAVE, proyecto=PROYECTO, fallos=fallos) as servidor:
         salidas, carpetas = FLUJOS[flujo](arnes, cliente, tmp_path, servidor)
         usadas = [r.headers.get("Authorization") for r in servidor.requests]
+        recibidas = herramientas_llamadas(servidor)
     assert salidas, "el flujo no produjo salidas que comprobar"
-    if flujo != "doctor":
-        assert f"Bearer {CLAVE}" in usadas, "el flujo no llegó a usar la credencial contra el servidor"
-    # Los ficheros de claves viven fuera del proyecto: dentro no puede quedar rastro alguno.
+    assert f"Bearer {CLAVE}" in usadas, "el flujo no llegó a usar la credencial contra el servidor"
+    for operacion in operaciones:
+        assert operacion in recibidas, f"el flujo no llegó a {operacion}: {recibidas}"
+    # Los ficheros de claves viven fuera del proyecto: dentro (outbox, journal, logs) no puede quedar rastro.
     assert rastros(CANARIOS.values(), salidas=salidas, carpetas=carpetas) == []
+
+
+@pytest.mark.parametrize("fallos", [{"remember": ERROR_DE_HERRAMIENTA}, {"remember": ERROR_HTTP_500}],
+                         ids=["error-de-herramienta", "http-500"])
+def test_una_entrega_fallida_deja_su_intento_en_la_cola_sin_la_credencial(fallos, arnes, cliente, tmp_path):
+    with servidor_cooperante(credencial=CLAVE, proyecto=PROYECTO, fallos=fallos) as servidor:
+        salidas, (raiz,) = flujo_episodic_sync(arnes, cliente, tmp_path, servidor)
+    intentos = [p for p in raiz.rglob("*.intentos")]
+    assert intentos, "la entrega fallida no dejó ningún fichero de intentos que comprobar"
+    assert rastros(CANARIOS.values(), carpetas=[raiz]) == []
+
+
+def test_la_sesion_sembrada_llega_al_servidor_y_queda_en_el_journal(arnes, cliente, tmp_path):
+    with servidor_cooperante(credencial=CLAVE, proyecto=PROYECTO) as servidor:
+        salidas, (raiz,) = flujo_episodic_sync(arnes, cliente, tmp_path, servidor)
+        assert herramientas_llamadas(servidor).count("remember") == 1
+    assert list((raiz / "docs/knowledge/journal").glob("*.md"))
+    assert any("1 episodios preparados" in texto for _, texto in salidas)
 
 
 def test_el_buscador_de_rastros_encuentra_el_valor_y_sus_codificaciones(tmp_path):

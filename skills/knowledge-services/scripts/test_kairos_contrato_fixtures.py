@@ -113,11 +113,68 @@ def test_el_conjunto_cerrado_de_event_type_es_el_del_contrato():
                                     "session_end", "delete")
 
 
-def test_el_conjunto_de_codigos_coincide_con_el_fichero_congelado():
+def test_las_constantes_del_validador_coinciden_con_el_fichero_congelado():
     congelado = cargar(DIRECTORIO / "contrato_cerrado.json")
     contrato.validar_origen(congelado)
     assert tuple(congelado["event_type"]) == contrato.EVENT_TYPES
     assert set(congelado["capabilities_actions"]) == contrato.ACCIONES
+    assert {int(k): set(v) for k, v in congelado["codigos_error"].items()} == contrato.CODIGOS
+    aditivos = set(congelado["campos_opcionales_aditivos"])
+    assert aditivos == contrato.CAMPOS_ADITIVOS
+    assert contrato._KEY == {"id", "name", "prefix", "expires_at"} | {c.split(".")[1] for c in aditivos if c.startswith("key.")}
+    assert contrato._CAPABILITIES == {"actions", "delegate", "delegate_keys"} | {
+        c.split(".")[1] for c in aditivos if c.startswith("capabilities.")}
+
+
+@pytest.mark.parametrize("cambio", [
+    pytest.param(lambda c: c["key"].update(expires_at=None), id="expires_at"),
+    pytest.param(lambda c: c.update(key=None), id="key"),
+    pytest.param(lambda c: c.update(capabilities=None), id="capabilities"),
+    pytest.param(lambda c: c["capabilities"].update(features=None), id="features"),
+    pytest.param(lambda c: c["key"].update(project_ids=None, scopes=None), id="project_ids-y-scopes"),
+])
+def test_un_opcional_con_null_se_acepta_como_ausente(cambio):
+    cuerpo = identidad("auth_me_con_caducidad_y_event_category")
+    cambio(cuerpo)
+    contrato.validar_identidad(cuerpo)
+
+
+@pytest.mark.parametrize("cambio", [
+    pytest.param(lambda c: c["key"].update(project_ids="x"), id="project_ids-texto"),
+    pytest.param(lambda c: c["key"].update(project_ids=[1]), id="project_ids-no-textos"),
+    pytest.param(lambda c: c["key"].update(scopes=42), id="scopes-numero"),
+    pytest.param(lambda c: c["key"].update(scopes=[None]), id="scopes-con-null"),
+    pytest.param(lambda c: c.update(actor=False), id="actor-falso"),
+    pytest.param(lambda c: c.update(actor=[]), id="actor-lista"),
+    pytest.param(lambda c: c.update(actor=7), id="actor-numero"),
+    pytest.param(lambda c: c["key"].update(id=7), id="id-numerico"),
+])
+def test_un_opcional_con_tipo_equivocado_se_rechaza(cambio):
+    cuerpo = identidad("auth_me_con_caducidad_y_event_category")
+    cambio(cuerpo)
+    with pytest.raises(contrato.ContratoInvalido):
+        contrato.validar_identidad(cuerpo)
+
+
+@pytest.mark.parametrize("cabeceras,cuerpo", [
+    pytest.param({}, {"error": {"code": "rate_limited", "message": "m", "retry_after": 3}}, id="solo-retry_after-en-cuerpo"),
+    pytest.param({}, {"error": {"code": "quota_exceeded", "message": "m"}}, id="sin-ninguna-espera"),
+])
+def test_un_429_sin_la_cabecera_retry_after_se_rechaza(cabeceras, cuerpo):
+    with pytest.raises(contrato.ContratoInvalido):
+        contrato.validar_error(429, cuerpo, cabeceras)
+
+
+@pytest.mark.parametrize("nombre", ["error_500_interno", "error_403_cloudflare_1010_json",
+                                    "error_403_cloudflare_1010_texto", "error_422_codigo_desconocido"])
+def test_las_fixtures_con_valores_inventados_los_declaran_ilustrativos(nombre):
+    ilustrativo = cargar(DIRECTORIO / f"{nombre}.json").get("ilustrativo")
+    assert isinstance(ilustrativo, list) and ilustrativo and all(isinstance(x, str) and x for x in ilustrativo)
+
+
+def test_las_identidades_declaran_ilustrativo_el_tipo_de_actor():
+    for ruta in IDENTIDADES:
+        assert any("actor" in x for x in cargar(ruta).get("ilustrativo", [])), ruta.name
 
 
 # --- fase `contratos` del arnés -------------------------------------------------------
