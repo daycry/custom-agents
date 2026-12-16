@@ -278,7 +278,7 @@ RED: `agent-kits/shared/test_mcp_client_clasificacion_errores.py` falló con Key
 
 ## Fase 3 — `recertify` (C-03, F1)
 
-**Estado**: borrador · **Estimado**: 4,8h IA · **Real**: — · **Coste est.**: 27 € · **Tokens est.**: 3,44M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 4,8h IA · **Real**: — · **Coste est.**: 27 € · **Tokens est.**: 3,44M · **Lentes**: A + B
 
 > Acotada y sin dependencias externas; toca el canon del curador (ADR-018).
 
@@ -286,7 +286,7 @@ RED: `agent-kits/shared/test_mcp_client_clasificacion_errores.py` falló con Key
 
 - **Descripción**: Nueva operación `recertify` que, para un ID ya presente en `approved/` sin recibo, genera un candidato con recibo que conserva ID, ruta y cuerpo. El curador lo aprueba por la vía normal (ADR-018) y `curator-gate.py` lo admite sin `id_collision`. No se edita `approved/` a mano ni hay otra vía de reescritura.
 - **Changelog**: Una entrada aprobada antigua sin recibo se puede recertificar por la vía normal del curador, sin editar el almacén a mano.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 7,2h · real —
 - **Tiempo IA (ejec.)**: est. 3,6h · real —
 - **Supervisión**: est. 0,9h (≈25 % IA) · real —
@@ -300,44 +300,61 @@ RED: `agent-kits/shared/test_mcp_client_clasificacion_errores.py` falló con Key
   - `python -m pytest -q agent-kits/shared -k "curation or curator"` → sin regresiones en el curador
 
 **Criterios de aceptación**
-- [ ] [GWT] CA-08 — Dado un ID ya presente en `approved/` sin recibo, Cuando se ejecuta `knowledge-curation.py recertify <id>`, Entonces se genera candidato y recibo conservando ID, ruta y cuerpo, el curador lo aprueba por la vía normal y `curator-gate.py` lo admite; no se edita `approved/` a mano ni hay `id_collision`.
-- [ ] Un ID inexistente, ya con recibo o con cuerpo modificado se rechaza con un error claro.
+- [x] [GWT] CA-08 — Dado un ID ya presente en `approved/` sin recibo, Cuando se ejecuta `knowledge-curation.py recertify <id>`, Entonces se genera candidato y recibo conservando ID, ruta y cuerpo, el curador lo aprueba por la vía normal y `curator-gate.py` lo admite; no se edita `approved/` a mano ni hay `id_collision`.
+- [x] Un ID inexistente, ya con recibo o con cuerpo modificado se rechaza con un error claro.
 
 **Subtareas**
-- [ ] RED: recertify de un ID sin recibo y de casos inválidos
-- [ ] Operación y recibo en el servicio compartido
-- [ ] Ajuste de `curator-gate.py` para admitir la ruta del recertificado
-- [ ] Documentar en `docs/agents/knowledge-curator.md`
+- [x] RED: recertify de un ID sin recibo y de casos inválidos
+- [x] Operación y recibo en el servicio compartido
+- [x] Ajuste de `curator-gate.py` para admitir la ruta del recertificado
+- [x] Documentar en `docs/agents/knowledge-curator.md`
+
+**Evidencia (2026-12-16)** — RED `680b365`, GREEN `25d9fb9`:
+- `python -m pytest -q agent-kits/shared/test_knowledge_curation_recertify.py` → `13 passed in 22.99s` (candidato con el mismo id, ruta y cuerpo idéntico byte a byte; el gate lo admite sin colisión de id ni de nombre; `apply approve` deja el recibo sin reescribir `approved/`; inexistente, ya con recibo, editada tras su recibo, cuerpo que la redacción cambiaría, candidato falsificado o con el cuerpo cambiado, metadatos o reemplazo: todo se rechaza sin tocar nada).
+- `python -m pytest -q agent-kits/shared agent-kits/knowledge-curator -k "curation or curator or recertify"` → `199 passed, 2 skipped`.
+- Diseño: `recertify` solo propone (`pending/`, con `recertifica_sha256`); la aprobación por `apply_decision` no publica nada: comprueba que la entrada de esa ruta sigue con esos bytes, mismo id y cuerpo, y que pasa las reglas de aprobación, retira el candidato y escribe el recibo. `propose` gana un parámetro interno `owned` para permitir el nombre ya presente en `approved/`. Un candidato normal que copia un id existente sigue dando `id_collision` (test). Reglas comunes en `knowledge-curation-rules.py` (`validar_recertificacion`); documentado en `docs/agents/knowledge-curator.md`.
+- Duda: un candidato forjado a mano con `recertifica_sha256` solo puede dar recibo a una entrada de su misma ruta cuyos bytes, id y cuerpo coinciden, pero sigue pasando por el juicio del curador (ADR-018); no hay una vía que escriba en `approved/`.
 
 **Notas**: Riesgo: abrir una vía para reescribir `approved/` sin el curador; lo cubren el test del cuerpo idéntico y el del gate. Patrón existente: `apply_decision` y `recover` de `knowledge-curation.py`.
+
+
+RED: `agent-kits/shared/test_knowledge_curation_recertify.py` falló con AttributeError: module has no attribute 'recertify'; argparse invalid choice: 'recertify' (12 failed, 1 passed) · 2026-12-16.
 
 ### T-07 — `knowledge-sync` nombra `recertify` al avisar de una entrada sin recibo
 
 - **Descripción**: El aviso de `knowledge-sync` por una entrada aprobada sin recibo indica el comando exacto `knowledge-curation.py recertify <id>`.
 - **Changelog**: Al avisar de una entrada sin recibo, la sincronización dice qué comando la arregla.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real —
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
 - **Previsión IA**: 792k in / 69k out tok · 6,8 €
 - **Dependencias**: T-06
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/scripts/knowledge-sync.py`, `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py`, `skills/knowledge-services/references/kairos.md`
+- **Archivos**: `skills/knowledge-services/scripts/knowledge-sync.py`, `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py`, `skills/knowledge-services/references/kairos.md`, `skills/knowledge-services/backends/kairos.py`
 - **Cubre (tests)**: `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py`
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py` → todos en verde
 
 **Criterios de aceptación**
-- [ ] El aviso por entrada sin recibo contiene `recertify` y el ID afectado.
-- [ ] No cambia el código de salida ni envía la entrada sin recibo.
+- [x] El aviso por entrada sin recibo contiene `recertify` y el ID afectado.
+- [x] No cambia el código de salida ni envía la entrada sin recibo.
 
 **Subtareas**
-- [ ] RED: aviso con una entrada sin recibo
-- [ ] Texto del aviso
+- [x] RED: aviso con una entrada sin recibo
+- [x] Texto del aviso
+
+**Evidencia (2026-12-16)** — RED `22eb0e7`, GREEN `d503183`:
+- `python -m pytest -q skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py` → `5 passed in 4.14s`: el aviso dice «recertifícala con `knowledge-curation.py recertify <id>`» (id redactado como el nombre de la entrada) y conserva la vía de volver a aprobar si el recibo existe pero no vale; no se encola la entrada ni cambia el resultado.
+- `python -m pytest -q skills/knowledge-services/scripts -k "kairos or sync or delivery"` → `639 passed, 1 skipped, 2 failed` en una máquina saturada; los 2 (`test_kairos_lectura.py::test_proxy_sin_json_recurre_a_local[502]`, `::test_servidor_apagado_recurre_a_local`) agotan el plazo de 9 s del subproceso por carga y pasan al repetirlos (4 passed en 5 s).
+- Fichero fuera del `Archivos` original, ya declarado arriba: `backends/kairos.py`, porque el texto del aviso vive en el adaptador (el núcleo `knowledge-sync.py` no nombra backend y no ha cambiado). Se añade una fila a `references/kairos.md`.
 
 **Notas**: sin notas.
 
 ---
+
+
+RED: `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py` falló con AssertionError: 'knowledge-curation.py recertify antigua' not in stderr (1 failed, 4 passed) · 2026-12-16.
 
 ## Fase 4 — Journal útil (C-02, F1)
 
