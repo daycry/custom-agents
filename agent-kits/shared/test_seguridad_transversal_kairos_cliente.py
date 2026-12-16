@@ -223,10 +223,13 @@ def proyecto_con_clave(arnes, tmp_path, url, fase):
     return raiz, slug
 
 
-def lanzar(script, raiz, *opciones):
+def lanzar(script, raiz, *opciones, hogar=None):
     entorno = {n: os.environ[n] for n in ("PATH", "SystemRoot", "WINDIR", "ComSpec", "PATHEXT", "TEMP", "TMP")
                if n in os.environ}
     entorno["PYTHONIOENCODING"] = "utf-8"
+    if hogar is not None:
+        # Sin el hogar real, /doctor no encuentra ~/.codex ni lanza el helper de Node que lo consulta.
+        entorno.update(HOME=str(hogar), USERPROFILE=str(hogar), CODEX_HOME=str(hogar / ".codex"))
     return subprocess.run([sys.executable, str(script), "--root", str(raiz), *opciones], env=entorno,
                           stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=60)
 
@@ -240,7 +243,7 @@ def sembrar_sesion_de_journal(raiz, slug):
 
 
 def flujo_cliente_mcp(arnes, cliente, tmp_path, servidor):
-    mcp = cliente.McpClient(f"http://127.0.0.1:{servidor.port}/mcp/", bearer=CLAVE)
+    mcp = cliente.McpClient(f"http://127.0.0.1:{servidor.port}", bearer=CLAVE)
     salidas = [("initialize", json.dumps(mcp.initialize(), default=str)),
                ("search", json.dumps(mcp.call_tool("search", {"query": "x"}), default=str)),
                ("remember", json.dumps(mcp.call_tool("remember", {"event": {}}, write=True), default=str))]
@@ -272,7 +275,9 @@ def flujo_episodic_sync(arnes, cliente, tmp_path, servidor):
 
 def flujo_doctor(arnes, cliente, tmp_path, servidor):
     raiz, _ = proyecto_con_clave(arnes, tmp_path, f"http://127.0.0.1:{servidor.port}", "episodica")
-    r = lanzar(RAIZ / "agent-kits/shared/doctor.py", raiz, "--json")
+    hogar = tmp_path / "hogar"
+    hogar.mkdir()
+    r = lanzar(RAIZ / "agent-kits/shared/doctor.py", raiz, "--json", hogar=hogar)
     return [("doctor-stdout", r.stdout), ("doctor-stderr", r.stderr)], [raiz]
 
 
@@ -288,6 +293,8 @@ FLUJOS = {
 # (flujo, fallo inyectado, operaciones que el servidor tiene que haber recibido)
 CASOS = [
     pytest.param("cliente-mcp", {}, ("search", "remember"), id="cliente-mcp-todo-bien"),
+    pytest.param("cliente-mcp", {"search": ERROR_DE_HERRAMIENTA}, ("search", "remember"),
+                 id="cliente-mcp-fuga-solo-en-lectura"),
     pytest.param("cliente-mcp", {"search": ERROR_DE_HERRAMIENTA, "remember": ERROR_HTTP_500},
                  ("search", "remember"), id="cliente-mcp-fallan-lectura-y-escritura"),
     pytest.param("knowledge-sync-check", {}, ("capture_policy",), id="sync-check-todo-bien"),
@@ -317,6 +324,7 @@ def test_la_credencial_no_aparece_en_salidas_ni_en_ficheros_aunque_falle_la_oper
         recibidas = herramientas_llamadas(servidor)
     assert salidas, "el flujo no produjo salidas que comprobar"
     assert f"Bearer {CLAVE}" in usadas, "el flujo no llegó a usar la credencial contra el servidor"
+    assert servidor.rechazadas == [], f"peticiones a una ruta o credencial inesperadas: {servidor.rechazadas}"
     for operacion in operaciones:
         assert operacion in recibidas, f"el flujo no llegó a {operacion}: {recibidas}"
     # Los ficheros de claves viven fuera del proyecto: dentro (outbox, journal, logs) no puede quedar rastro.
@@ -348,3 +356,37 @@ def test_el_buscador_de_rastros_encuentra_el_valor_y_sus_codificaciones(tmp_path
     (tmp_path / "log.txt").write_text(json.dumps({"a": CLAVE}), encoding="utf-8")
     assert rastros([CLAVE], salidas=[("x", f"Bearer {CLAVE}")], carpetas=[tmp_path]) == ["salida:x", "fichero:log.txt"]
     assert rastros([CLAVE], salidas=[("x", "limpio")], carpetas=[]) == []
+
+
+def test_el_servidor_cooperante_cuenta_solo_las_llamadas_a_herramientas_de_la_ruta_correcta(cliente):
+    with servidor_cooperante(credencial=CLAVE, proyecto=PROYECTO) as servidor:
+        mcp = cliente.McpClient(f"http://127.0.0.1:{servidor.port}", bearer=CLAVE)
+        mcp.initialize()
+        mcp.call_tool("search", {"query": "x"})
+        assert herramientas_llamadas(servidor) == ["search"]
+        assert servidor.rechazadas == []
+
+
+def test_una_url_base_que_repite_mcp_llega_a_una_ruta_inesperada_y_no_cuenta_como_llamada(cliente):
+    with servidor_cooperante(credencial=CLAVE, proyecto=PROYECTO) as servidor:
+        mal = cliente.McpClient(f"http://127.0.0.1:{servidor.port}/mcp/", bearer=CLAVE)
+        mal.call_tool("search", {"query": "x"})
+        assert herramientas_llamadas(servidor) == []
+        assert servidor.rechazadas == [("/mcp/mcp/", 404)]
+
+
+def test_sin_la_redaccion_del_cliente_el_caso_de_fuga_en_lectura_encuentra_la_credencial(
+        arnes, cliente, tmp_path, monkeypatch):
+    monkeypatch.setattr(cliente, "_without_bearer", lambda valor, patron: valor)
+    with servidor_cooperante(credencial=CLAVE, proyecto=PROYECTO, fallos={"search": ERROR_DE_HERRAMIENTA}) as servidor:
+        salidas, carpetas = flujo_cliente_mcp(arnes, cliente, tmp_path, servidor)
+
+    assert rastros(CANARIOS.values(), salidas=salidas, carpetas=carpetas) == ["salida:search"]
+
+
+def test_el_doctor_del_canario_no_depende_del_hogar_real_ni_consulta_el_estado_nativo_de_codex(
+        arnes, cliente, tmp_path):
+    with servidor_cooperante(credencial=CLAVE, proyecto=PROYECTO) as servidor:
+        salidas, _ = flujo_doctor(arnes, cliente, tmp_path, servidor)
+
+    assert "Codex no está en esta máquina" in dict(salidas)["doctor-stdout"]
