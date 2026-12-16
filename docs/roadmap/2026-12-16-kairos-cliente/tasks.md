@@ -118,7 +118,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py (fix1)`
 - **Previsión IA**: 1,78M in / 155k out tok · 15,3 €
 - **Dependencias**: T-01
 - **Tipo**: test
-- **Archivos**: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py`, `skills/knowledge-services/scripts/fixtures/secretos_canario.py`, `skills/knowledge-services/scripts/fixtures/servidor_kairos_cooperante.py`, `hooks/hooks.json`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Archivos**: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py`, `skills/knowledge-services/scripts/fixtures/secretos_canario.py`, `skills/knowledge-services/scripts/fixtures/servidor_kairos_cooperante.py`, `tests/test_kairos_it_clave_privada.py`, `hooks/hooks.json`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
 - **Cubre (tests)**: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py`
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → todos en verde; el canario no aparece tras ningún flujo existente
@@ -151,6 +151,11 @@ RED: `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py (fix1)`
 - Minor (timeout de `/doctor`): la causa es que `/doctor` consulta el estado nativo de Codex con un helper de Node (~2 s en reposo, hasta 10 s de tope y más con la máquina cargada) cuando existe `~/.codex`. El flujo del canario corre ahora con `HOME`, `USERPROFILE` y `CODEX_HOME` en un directorio temporal, sin ese helper; `/doctor` pasa a 2-4 s con el proyecto incluido. No se sube el timeout de 60 s. Sin RED propio: el aislamiento vive en el propio test.
 - `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → `81 passed in 53.10s`.
 
+**Evidencia deuda de la Fase 1 (2026-12-17)** — RED `85dbb19`, GREEN `da4be2c`:
+- Causa del timeout del arnés: el arranque de PowerShell (~0,8-1,4 s en reposo, más de 10 s con la máquina cargada). `private_key_dir` usa ahora `whoami /user` e `icacls` (~0,06 s) con la misma ACL (solo el usuario actual, herencia cortada) y un tope de 30 s; no se subió el tope de PowerShell. Fichero nuevo declarado: `tests/test_kairos_it_clave_privada.py` (sin PowerShell, un único principal en la ACL del directorio y de sus ficheros, error propagado). `tests/test_kairos_it_harness.py` (incluida la comprobación de ACL por PowerShell de sus fixtures) sigue en verde.
+
+
+
 **Notas**: Es el oráculo de los criterios de seguridad de la spec; T-29 engancha en él los flujos OAuth.
 
 ---
@@ -164,9 +169,12 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py (fix1)` fal
 
 RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py (fix2)` falló con AttributeError: '_FixtureServer' object has no attribute 'rechazadas' (5 failed: cliente-mcp con la URL base correcta y servidor que cuenta solo llamadas validas) · 2026-12-16.
 
+
+RED: `tests/test_kairos_it_clave_privada.py (deuda de la Fase 1)` falló con AssertionError: private_key_dir lanza powershell.exe (~1 s en reposo, mas de 10 s con carga) · 2026-12-17.
+
 ## Fase 2 — Cliente MCP: User-Agent y errores (C-01, F1)
 
-**Estado**: en-progreso · **Estimado**: 4,8h IA · **Real**: — · **Coste est.**: 27 € · **Tokens est.**: 3,44M · **Lentes**: A + B + **C** (host fijo, secretos en errores)
+**Estado**: en-revision · **Estimado**: 4,8h IA · **Real**: — · **Coste est.**: 27 € · **Tokens est.**: 3,44M · **Lentes**: A + B + **C** (host fijo, secretos en errores)
 
 > Quick win: desbloquea a los proyectos detrás de Cloudflare.
 
@@ -201,16 +209,23 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py (fix2)` fal
 - `python -m pytest -q agent-kits/shared/test_mcp_client.py agent-kits/shared/test_mcp_client_errores.py agent-kits/shared/test_mcp_client_http.py` → sin regresiones (148 passed junto a T-04).
 - Desviación: la versión se resuelve **una vez en la primera petición del proceso** (`functools.cache`), no al importar: `test_backends_init` prohíbe que importar un adaptador abra ficheros y `claude_mem`/`kairos` importan este cliente. Ningún hook hace red, así que no hay lectura en un hook. `package.json` (declarado en `Archivos`) no se ha tocado.
 
+**Evidencia fix1 (2026-12-17)** — RED `85dbb19`, GREEN `da4be2c`:
+- La versión del User-Agent sale solo de los manifiestos del propio bundle, reconocidos por su `name` (`package.json` `@daycry/custom-agents`, `.claude-plugin/plugin.json` y `.codex-plugin/plugin.json` `custom-agents`): una instalación npx de Codex ya no cae en `desconocida` y el `package.json` del proyecto del usuario no aporta su versión (CWE-200).
+- `python -m pytest -q agent-kits/shared/test_mcp_client_user_agent.py` → 15 passed; con `test_mcp_client*.py` y `test_mcp_client_clasificacion_errores.py` → sin regresiones.
+
 **Notas**: Patrón existente: creación de la petición en `agent-kits/shared/mcp-client.py` (`http_request`).
 
 
 RED: `agent-kits/shared/test_mcp_client_user_agent.py` falló con 22 failed con T-04: TypeError bloquea_user_agent desconocido y sin _plugin_version/_user_agent (User-Agent Python-urllib) · 2026-12-16.
 
+
+RED: `agent-kits/shared/test_mcp_client_user_agent.py (fix1)` falló con AssertionError: desconocida con solo .codex-plugin; package.json ajeno aporta 0.0.1-interno (4 failed) · 2026-12-17.
+
 ### T-04 — Clasificación genérica de errores del cliente MCP: 401, 403, Cloudflare, 429, 5xx y 422, con host fijo
 
 - **Descripción**: Ampliar la tabla de clases del cliente MCP **genérico** (`agent-kits/shared/mcp-client.py`, que se queda porque lo usan otros backends como `mcp-fixture`) para distinguir 401, 403 `forbidden`, 403 de Cloudflare con `error_code` 1xxx, 429 reintentable con `Retry-After`, 5xx con entrega incierta tras escribir y 422 de código desconocido como rechazo permanente. Redirecciones y host distinto del `resource` se rechazan antes de enviar. Ningún mensaje imprime el token. El adaptador `kairos` ya no usa este cliente (v5.0.0): sus errores son los tipados de `kairos-mem` (T-36).
 - **Changelog**: El cliente MCP genérico explica los errores por su causa real (credencial, permiso, proxy, límite o rechazo permanente) y un 422 desconocido no se reintenta.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5,54h · real —
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
@@ -243,10 +258,18 @@ RED: `agent-kits/shared/test_mcp_client_user_agent.py` falló con 22 failed con 
 - Dudas: «si supera el plazo, reencola» lo hace el motor de entrega con el `retry_after` que ya devuelve el cliente (que además difiere las llamadas siguientes); `too_many_streams` se trata como el resto de 429. El host distinto del `resource` solo es posible por redirección (el cliente no admite otra URL por llamada): la redirección se rechaza y un test comprueba que no llega nada al otro servidor.
 - RED de T-03 y T-04 en un único commit por compartir fixture y cliente; los GREEN, también.
 
+**Evidencia fix1 (2026-12-17)** — RED `85dbb19`, GREEN `da4be2c`:
+- Important: un 403 `forbidden` del propio servicio con `Server: cloudflare` y `CF-RAY` es `sin_permiso`. El bloqueo del proxy solo se declara con un `error_code` 1xxx de Cloudflare (JSON) o su página de error («error code: 1xxx») y sin el JSON de error del servicio; la cabecera `Server` no prueba nada. Tests directos sobre `_http_failure` (el servidor falso ya añade su propio `Server`, por eso el test por HTTP solo no lo cubría).
+- Minor: el 422 permanente (`cause: rechazo_permanente`) solo aplica al enviar un evento (`write=True`); al leer conserva su clase anterior. El `error_code` se copia solo si es `[a-z_]{1,40}` y no repite un fragmento de 6 caracteres de la credencial.
+- `python -m pytest -q agent-kits/shared/test_mcp_client_clasificacion_errores.py` → `48 passed`; la suite `knowledge-services/scripts` + `test_mcp_client*.py` + `test_seguridad_transversal_kairos_cliente.py` + `tests/test_hook_network_egress.py` + `tests/test_kairos_it_harness.py` + `tests/test_kairos_it_clave_privada.py` → `1192 passed, 1 skipped in 730 s`.
+
 **Notas**: Lente C obligatoria (host fijo y secretos en errores). Genérico: lo usan otros backends. El conjunto de códigos 422 es abierto: todo código desconocido es permanente. Estimación anterior: 3,0 h IA base (con los textos de Kairos).
 
 
 RED: `agent-kits/shared/test_mcp_client_clasificacion_errores.py` falló con KeyError cause/error_code/proxy_code: 403 sin causa, 422 fallo en vez de permanente, 5xx sin incierto tras escribir (22 failed, 13 passed) · 2026-12-16.
+
+
+RED: `agent-kits/shared/test_mcp_client_clasificacion_errores.py (fix1)` falló con KeyError cause: 403 forbidden con Server cloudflare clasificado como bloqueado_por_proxy; 422 al leer permanente; error_code de hasta 64 caracteres (11 failed) · 2026-12-17.
 
 ### T-05 — Diagnóstico de red y permisos en `/doctor`, `--check` y `references/kairos.md`
 
