@@ -13,6 +13,8 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Añadido
 
+- Inicio reutiliza los totales numéricos de hasta 128 documentos por contenido. El agente de CI compara casos abiertos entre destinos con `suite-evidence --compare`.
+
 - `suite-evidence --next` muestra hasta diez casos por destino con sus últimos resultados y los reintentos disponibles. El agente de CI distingue una oscilación de un fallo repetido.
 - `report_outcomes.py --stability` agrupa observaciones por número de repeticiones y señala rutas de informe reutilizadas.
 - Las consultas de memoria reutilizan el lector y el filtro de texto sin conservar datos del proyecto entre consultas. Las citas mantienen el límite de 250 ms.

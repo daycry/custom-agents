@@ -41,6 +41,12 @@ Si un caso alterna entre éxito y fallo, compara sus condiciones con las de una 
 estable antes de decidir el siguiente experimento. Un caso agotado se entrega al responsable
 aunque otros del mismo destino sigan teniendo margen.
 
+Con `--compare`, compara el mismo identificador en destinos de la misma revisión y alcance.
+`divergent` indica fallo y éxito limpio en destinos distintos. Sin éxito limpio,
+`shared` requiere al menos dos destinos con fallo. El resto queda como `insufficient`.
+La salida cuenta todos los casos abiertos y muestra diez por identificador. Los casos
+ausentes, omitidos y recuperados se distinguen. Cada destino conserva su veredicto.
+
 ## Interpretación
 
 - Salida 0 y `passed` requieren todos los destinos con el recuento previsto y casos aprobados.

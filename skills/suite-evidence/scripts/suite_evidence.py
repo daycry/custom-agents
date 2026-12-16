@@ -173,6 +173,26 @@ class RetryHistory:
                 'regressions': len(self.regressions)}
 
 
+def compare_targets(states):
+    """Contrast open cases by identity, never transfer outcomes between targets."""
+    opened = {key for cases in states.values() for key, status in cases.items() if status in FAILURES}
+    counts = Counter()
+    rows = []
+    for key in sorted(opened):
+        observed = {label: cases.get(key, 'missing') for label, cases in states.items()}
+        failures = sum(value in FAILURES for value in observed.values())
+        if 'passed' in observed.values():
+            pattern = 'divergent'
+        elif failures > 1:
+            pattern = 'shared'
+        else:
+            pattern = 'insufficient'
+        counts[pattern] += 1
+        if len(rows) < 10:
+            rows.append({'id': key, 'pattern': pattern, 'outcomes': observed})
+    return {'counts': dict(counts), 'cases': rows, 'omitted': len(opened) - len(rows)}
+
+
 def summarize(args):
     targets = {}
     for label, amount in pairs(args.expect):
@@ -227,7 +247,10 @@ def summarize(args):
         if args.next_steps:
             target['next_steps'] = histories[label].next_steps(current, target['expected'])
     status = max((t['status'] for t in targets.values()), key=priorities.index)
-    return {'version': 1, 'status': status, 'targets': targets}
+    result = {'version': 1, 'status': status, 'targets': targets}
+    if args.compare:
+        result['comparison'] = compare_targets(states)
+    return result
 
 
 class Parser(argparse.ArgumentParser):
@@ -237,6 +260,7 @@ class Parser(argparse.ArgumentParser):
 
 def main(argv=None):
     parser = Parser(description=__doc__, allow_abbrev=False)
+    parser.add_argument('--compare', action='store_true', help='Contrast open cases across targets')
     parser.add_argument('--diagnose', action='store_true', help='Suggest a bounded next step per target')
     parser.add_argument('--next', dest='next_steps', action='store_true',
                         help='Show up to ten prioritised case decisions per target')

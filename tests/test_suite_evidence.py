@@ -197,3 +197,15 @@ def test_next_steps_preserve_latest_three_effective_statuses(tmp_path):
     assert step['attempts'] == 3 and step['remaining'] == 0
     assert step['recent'] == ['failed', 'errors', 'failed']
     assert step['action'] == 'stop_retrying' and step['pattern'] == 'oscillation'
+
+
+def test_compare_preserves_verdict_and_distinguishes_missing_evidence(tmp_path):
+    xml(tmp_path, 'a', [(str(i), '<failure/>') for i in range(12)])
+    xml(tmp_path, 'b', [('0', ''), ('1', '<error/>'), ('2', '<skipped/>')])
+    args = ['--expect', 'win=12', '--expect', 'linux=3', '--report', 'win=a', '--report', 'linux=b']
+    result = run(tmp_path, *args, '--compare', exit_code=1)
+    summary = result.pop('comparison')
+    assert result == run(tmp_path, *args, exit_code=1)
+    assert summary['counts'] == {'divergent': 1, 'shared': 1, 'insufficient': 10}
+    assert len(summary['cases']) == 10 and summary['omitted'] == 2
+    assert any(row['outcomes']['linux'] == 'missing' for row in summary['cases'])

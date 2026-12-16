@@ -13,6 +13,8 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Added
 
+- Home reuses numeric summaries for up to 128 document contents. CI triage compares open cases across targets with `suite-evidence --compare`.
+
 - `suite-evidence --next` shows up to ten cases per target with their recent outcomes and remaining retries. The CI triage agent distinguishes an oscillation from a repeated failure.
 - `report_outcomes.py --stability` groups observations by repetition count and flags reused report paths.
 - Memory queries reuse the reader and text filter without retaining project data between calls. Citation scans keep their 250 ms limit.

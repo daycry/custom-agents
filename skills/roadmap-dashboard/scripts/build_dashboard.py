@@ -14,6 +14,9 @@ Uso:
 import argparse
 import datetime
 import glob
+import hashlib
+from collections import OrderedDict
+from threading import Lock
 import json
 import os
 import re
@@ -346,16 +349,35 @@ def _scan_leer_eval(rec, t):
     rec["multiplicador"] = table_value(t, "Multiplicador productividad")
 
 
+_summaries = OrderedDict()
+_summary_lock = Lock()
+
+
+def _task_summary(text):
+    """Reuse only aggregate numbers, never project text, names or paths."""
+    key = (hashlib.sha256(text.encode("utf-8")).digest(), _ESTADOS_TAREAS)
+    with _summary_lock:
+        summary = _summaries.get(key)
+        if summary is not None:
+            _summaries.move_to_end(key)
+    if summary is None:
+        states = _task_states(text)
+        summary = (parse_progress_totals(text), _count_states(states), bool(states))
+        with _summary_lock:
+            _summaries[key] = summary
+            if len(_summaries) > 128:
+                _summaries.popitem(last=False)
+    progress, counts, derivable = summary
+    return (progress.copy() if progress else None), counts.copy(), derivable
+
+
 def _scan_leer_tasks(rec, tasks_text):
-    rec["progreso"] = parse_progress_totals(tasks_text)
+    rec["progreso"], rec["tareas"], rec["_derivable"] = _task_summary(tasks_text)
     rec["ledger_estado"] = parse_frontmatter(tasks_text).get("estado") or table_value(tasks_text, "Estado")
-    states = _task_states(tasks_text)
-    rec["tareas"] = _count_states(states)
-    # T-43: un ledger sin `### T-XX` (checklist heredada, `- [x] C-01 …`) no permite derivar la fase: ni «vía rápida»
+    # T-43: si falta la sección de tareas, un ledger sin `### T-XX` (checklist heredada, `- [x] C-01 …`) no permite derivar la fase: ni «vía rápida»
     # ni «planificada» por un 0/0. Marca interna: `_scan_una` la cambia por `ledger_sin_tareas: true` (clave aditiva,
     # solo cuando aplica: el `--json` de los demás no cambia).
-    rec["_derivable"] = bool(states)
-    # Vía rápida: o no hay spec, o el propio ledger la DECLARA en su fila Plan
+    # Vía rápida: cuando falta la spec, o el propio ledger la DECLARA en su fila Plan
     # («| **Plan** | n/a — **vía rápida** …»). Lo segundo cubre las vías rápidas
     # que nacen de una spec de backlog, que sí tienen spec.md.
     declarada = bool(re.search(

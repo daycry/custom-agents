@@ -161,3 +161,20 @@ def test_scan_reads_each_artifact_and_task_states_once(tmp_path, monkeypatch):
     assert parsed == [contents["tasks.md"]]
     (folder / "tasks.md").write_text(_ledger("completado", ["completado"]), encoding="utf-8")
     assert bd._scan_una(str(folder))["tareas"]["completadas"] == 1
+
+
+def test_summary_uses_content_not_filename_and_isolates_results(monkeypatch):
+    calls = []
+    original = bd._ESTADOS_TAREAS
+
+    def counted(text):
+        calls.append(1)
+        return original(text)
+
+    monkeypatch.setattr(bd, '_ESTADOS_TAREAS', counted)
+    text = _ledger('en-progreso', ['completado'])
+    first = bd._task_summary(text)
+    first[1]['total'] = 99
+    assert bd._task_summary(text)[1]['total'] == 1
+    assert bd._task_summary(text.replace('completado', 'cancelado'))[1]['total'] == 0
+    assert calls == [1, 1]

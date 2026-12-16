@@ -46,6 +46,9 @@ Si `R` está vacío, informa de qué comprobación falta. Usa las rutas absoluta
 
 ## Límite de reintentos
 
+Con varios destinos comparables, añade `--compare`. Para un fallo divergente, contrasta
+el entorno con el destino que pasó. Para uno compartido, busca una causa común y compruébala
+en cada destino. Una omisión o recuperación no sustituye un control limpio.
 Con JUnit, usa `suite-evidence --diagnose --next`. Comprueba revisión, cobertura y casos
 fuera de la muestra. Trata cada identificador por separado. Tras dos reintentos efectivos
 sin resolver el caso, detén las repeticiones y entrega la evidencia al responsable.
