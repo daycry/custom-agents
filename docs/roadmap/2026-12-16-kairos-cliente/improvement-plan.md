@@ -3,12 +3,12 @@ design: n/a
 test-plan: n/a (sin UI)
 generacion:                # ventana compartida con tasks.md
   inicio: 2026-12-16T17:56:16Z
-  fin: 2026-12-16T18:32:02Z
+  fin: 2026-12-16T18:35:45Z
   fuente: estimado
   tokens_reales: null
   eur: null
   horas_ia: 0.1   # estimado a juicio: reloj de la ventana, sin tokens medidos (el meter degradó: sin transcripciones)
-  duracion: 36m
+  duracion: 39m
   ratio_usado: 716989.5
 ---
 
@@ -34,12 +34,12 @@ generacion:                # ventana compartida con tasks.md
 
 | Métrica | Estimado | Real | Confianza |
 |--------|---------|------|-----------|
-| Tiempo humano | **124h** (103,1h base +20 %) | 0h | Baja (las horas humanas nunca se han validado en este repo) |
-| Tiempo IA (ejecución) | **69h** (+ 17,25h supervisión) | 0h | Media-Baja |
-| Coste total | **6578 €** de referencia (humano equivalente con margen + tokens 391 €) · ciclo agéntico ≈ **1262 €** | 0 € | Media (referencia) / Baja (ciclo) |
-| Tokens IA | **49,47M** facturables (in 45,51M / out 3,96M) + ≈ 594M de lectura de caché | 0 | Baja |
-| Multiplicador productividad | **×1,43** | — | — |
-| Tareas | **39** | 0 hechas | — |
+| Tiempo humano | **13h** (108,6h base +20 %) | 0h | Baja (las horas humanas nunca se han validado en este repo) |
+| Tiempo IA (ejecución) | **73,2h** (+ 18,3h supervisión) | 0h | Media-Baja |
+| Coste total | **6929 €** de referencia (humano equivalente con margen + tokens 415 €) · ciclo agéntico ≈ **1338 €** | 0 € | Media (referencia) / Baja (ciclo) |
+| Tokens IA | **52,48M** facturables (in 48,28M / out 4,20M) + ≈ 630M de lectura de caché | 0 | Baja |
+| Multiplicador productividad | **×1,42** | — | — |
+| Tareas | **40** | 0 hechas | — |
 
 > Hereda las cifras de la evaluación por característica (sin re-estimar) y las reparte en tareas con el mismo reparto por característica; la suma por fase cuadra con ella. El coste de referencia del cuadro de mando es la cifra de la evaluación (7.646 €); la suma de las partidas calculadas aquí puede diferir por redondeo.
 
@@ -56,11 +56,11 @@ generacion:                # ventana compartida con tasks.md
 | Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2) | 14,4 | 9,50M / 826k | 81,7 |
 | Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3) | 6 | 3,96M / 344k | 34 |
 | Fase 7 — Llamadas, errores tipados, retirada de lo duplicado y captura única vía `kairos-mem` (C-06, F4) | 13,8 | 9,10M / 792k | 78,3 |
-| Fase 8 — Cierre transversal y migración a v5.0.0 (C-07, parte final) | 9,3 | 6,13M / 533k | 52,7 |
+| Fase 8 — Cierre transversal y migración a v5.0.0 (C-07, parte final) | 13,5 | 8,91M / 774k | 76,6 |
 | Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 3 | 1,98M / 172k | 17 |
-| **Total** | **69h** | **45,51M / 3,96M** | **391,3 €** |
+| **Total** | **73,2h** | **48,28M / 4,20M** | **415,1 €** |
 
-Horas IA base por característica tras los cambios de reparto del 2026-12-16 (con la T-34 de hitos): C-07 11,5 · C-01 4 · C-03 4 · C-02 7 · C-04 12 · C-05 8 · C-06 8,5 · C-08 2,5 = 57,5 h IA (69 h con margen). La evaluación original sumaba 65,5 h base. Salen el cliente OAuth, el registro del MCP, los diagnósticos de red del adaptador y la clave de lectura (trasladados a `kairos-mem` o eliminados en la v5.0.0); entran T-34 (hitos), la delegación (T-35..T-37), la retirada de lo duplicado (T-38) y la migración (T-39). La Fase 8 recoge la parte de C-07 que la evaluación reparte al cierre.
+Horas IA base por característica tras los cambios de reparto del 2026-12-16 (con la T-34 de hitos): C-07 15 · C-01 4 · C-03 4 · C-02 7 · C-04 12 · C-05 8 · C-06 8,5 · C-08 2,5 = 61 h IA (73,2 h con margen). La evaluación original sumaba 65,5 h base. Salen el cliente OAuth, el registro del MCP, los diagnósticos de red del adaptador y la clave de lectura (trasladados a `kairos-mem` o eliminados en la v5.0.0); entran T-34 (hitos), la delegación (T-35..T-37), la retirada de lo duplicado (T-38) y la migración (T-39). La Fase 8 recoge la parte de C-07 que la evaluación reparte al cierre.
 
 ---
 
@@ -86,13 +86,13 @@ Horas IA base por característica tras los cambios de reparto del 2026-12-16 (co
 
 | Concepto | Cálculo | Importe |
 |----------|---------|---------|
-| Desarrollo (humano, base) | 103,1 h × 50 €/h | 5156 € |
-| Margen de contingencia | +20 % sobre desarrollo base | 1031 € |
-| Tokens IA (input y escritura de caché) | 45.51 M × 4,60 € | 209,4 € |
-| Tokens IA (output) | 3.96 M × 18,40 € | 72,8 € |
-| Tokens IA (lectura de caché) | ≈ 594 M × 0,184 € | 109,2 € |
-| **Total estimado de referencia (con margen)** | | **6579 €** (la evaluación original decía 7.646 €; ver el cambio de reparto) |
-| Ciclo agéntico previsto | tokens ≈ 391 € + supervisión 17,2 h × 50 € + proceso ≈ 8 € | **≈ 1262 €** |
+| Desarrollo (humano, base) | 108,6 h × 50 €/h | 5428 € |
+| Margen de contingencia | +20 % sobre desarrollo base | 1086 € |
+| Tokens IA (input y escritura de caché) | 48.28 M × 4,60 € | 222,1 € |
+| Tokens IA (output) | 4.20 M × 18,40 € | 77,3 € |
+| Tokens IA (lectura de caché) | ≈ 630 M × 0,184 € | 115,9 € |
+| **Total estimado de referencia (con margen)** | | **6929 €** (la evaluación original decía 7.646 €; ver el cambio de reparto) |
+| Ciclo agéntico previsto | tokens ≈ 415 € + supervisión 18,3 h × 50 € + proceso ≈ 8 € | **≈ 1338 €** |
 
 ---
 
@@ -109,9 +109,9 @@ Base: claude-opus-5-5 · precios de la tabla de supuestos.
 | Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2) | 9,50M | 826k | 10,32M | 81,7 |
 | Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3) | 3,96M | 344k | 4,30M | 34 |
 | Fase 7 — Llamadas, errores tipados, retirada de lo duplicado y captura única vía `kairos-mem` (C-06, F4) | 9,10M | 792k | 9,89M | 78,3 |
-| Fase 8 — Cierre transversal y migración a v5.0.0 (C-07, parte final) | 6,13M | 533k | 6,67M | 52,7 |
+| Fase 8 — Cierre transversal y migración a v5.0.0 (C-07, parte final) | 8,91M | 774k | 9,68M | 76,6 |
 | Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 1,98M | 172k | 2,15M | 17 |
-| **Total** | **45,51M** | **3,96M** | **49,47M** | **391,3 €** |
+| **Total** | **48,28M** | **4,20M** | **52,48M** | **415,1 €** |
 
 **Método de estimación:** horas IA con margen × 716.989,5 tok/h, repartidas 92 % / 8 %; la lectura de caché (≈ 676 M) va aparte. Las fases incluyen la revisión y corrección (de ×1,4 a ×2 la implementación, LES-009) y un ciclo extra por contrato compartido con un sistema externo.
 
@@ -121,14 +121,14 @@ Base: claude-opus-5-5 · precios de la tabla de supuestos.
 
 | KPI | Valor |
 |-----|-------|
-| Horas humanas estimadas | 123,7 h (103,1 h base +20 %) |
-| Horas IA (ejecución) | 69 h (57,5 h base +20 %) — estimación aproximada, supuesto |
-| Supervisión humana | 17,2 h |
-| **Horas totales (IA + supervisión)** | **86,2 h** |
-| Horas ahorradas | 37,5 h |
-| **Ahorro** | **30,3 %** |
-| **Multiplicador de productividad** | **×1,43** |
-| FTE equivalentes *(opcional)* | 0,23 |
+| Horas humanas estimadas | 130,3 h (108,6 h base +20 %) |
+| Horas IA (ejecución) | 73,2 h (61 h base +20 %) — estimación aproximada, supuesto |
+| Supervisión humana | 18,3 h |
+| **Horas totales (IA + supervisión)** | **91,5 h** |
+| Horas ahorradas | 38,8 h |
+| **Ahorro** | **29,8 %** |
+| **Multiplicador de productividad** | **×1,42** |
+| FTE equivalentes *(opcional)* | 0,24 |
 
 > Horas con el margen del 20 % ya aplicado. El multiplicador es bajo porque dos tercios de las horas IA son revisión y corrección (histórico de integraciones de red del repo). No es un rendimiento del agente.
 
@@ -136,7 +136,7 @@ Base: claude-opus-5-5 · precios de la tabla de supuestos.
 
 ## Resumen ejecutivo
 
-El plugin se comporta como cliente de Kairos sin centralizar nada en el servidor. Se corrigen los P1 del informe de cliente en lo que sigue siendo de custom-agents (User-Agent y diagnósticos del cliente MCP genérico, journal con entradas basura), se añaden `recertify`, hitos legibles con relaciones deterministas (T-34) y la delegación en `kairos-mem`. Por decisión del usuario del 2026-12-16, la separación es limpia y no compatible con versiones anteriores: **custom-agents v5.0.0 y `kairos-mem` v1.0.0**. Todo lo que va hacia Kairos (transporte, autenticación, registro del MCP, captura de sesiones) lo hace `kairos-mem`; el adaptador `kairos` solo llama a `kairos-mem call`, negocia con `version --json` y no tiene modo heredado ni claves `mp_`. Se retira del adaptador lo que lo duplica y se prepara la migración (CHANGELOG, guía ES/EN, aviso en `/doctor`). Son 39 tareas en 9 fases (10 canceladas; la última, la validación contra `kairos-mem` v1.0.0 publicado, bloqueada y externa), con 69 h IA con margen.
+El plugin se comporta como cliente de Kairos sin centralizar nada en el servidor. Se corrigen los P1 del informe de cliente en lo que sigue siendo de custom-agents (User-Agent y diagnósticos del cliente MCP genérico, journal con entradas basura), se añaden `recertify`, hitos legibles con relaciones deterministas (T-34) y la delegación en `kairos-mem`. Por decisión del usuario del 2026-12-16, la separación es limpia y no compatible con versiones anteriores: **custom-agents v5.0.0 y `kairos-mem` v1.0.0**. Todo lo que va hacia Kairos (transporte, autenticación, registro del MCP, captura de sesiones) lo hace `kairos-mem`; el adaptador `kairos` solo llama a `kairos-mem call`, negocia con `version --json` y no tiene modo heredado ni claves `mp_`. Se retira del adaptador lo que lo duplica y se prepara la migración (CHANGELOG, guía ES/EN, aviso en `/doctor`). Son 40 tareas en 9 fases (10 canceladas; la última, la validación contra `kairos-mem` v1.0.0 publicado, bloqueada y externa), con 73,2 h IA con margen.
 
 ### Objetivos
 
@@ -208,6 +208,8 @@ El plugin se comporta como cliente de Kairos sin centralizar nada en el servidor
 |---------|--------|-----------|
 | `skills/knowledge-services/scripts/fixtures/kairos_mem_doble.py` | Crear | Doble local de la CLI `kairos-mem` con su contrato (T-35..T-37) |
 | `docs/MIGRATION-5.0.md y docs/en/MIGRATION-5.0.md` | Crear | Guía de migración a la v5.0.0 (T-39) |
+| `.claude-plugin/marketplace.json, .agents/plugins/marketplace.json y .claude-plugin/plugin.json` | Modificar | Entrada `kairos-mem` y dependencia `^1.0` (T-40, bloqueada hasta el tag o SHA) |
+| `scripts/release.py y scripts/lint_plugin.py` | Modificar | Soporte de varios plugins: el release solo cambia la versión de custom-agents (T-40) |
 | `skills/knowledge-services/scripts/fixtures/kairos_contract/` | Crear | Fixtures de contrato `6d8590b` (T-01) |
 | `agent-kits/shared/mcp-client.py` | Modificar | User-Agent y clasificación de errores |
 | `agent-kits/shared/journal.py` | Modificar | Filtro, resumen y depuración |
@@ -231,6 +233,7 @@ El plugin se comporta como cliente de Kairos sin centralizar nada en el servidor
 - T-38 (retirada) va después de T-36 y T-37: no se retira lo duplicado hasta que la delegación funciona.
 - **Bloqueado externamente:** T-33 (`kairos-mem` v1.0.0 publicado e imagen del servidor de Kairos fijada por digest). No bloquea el cierre de las fases 1-8; `roadmap-sync.py --cerrar` exige todas las tareas cerradas, así que el orquestador la traslada a una iniciativa propia con una cancelación autorizada y motivo al cerrar.
 - Los contratos de la CLI `kairos-mem` (`version`, `token`, `call`) los fija el usuario; se prueban con un doble local hasta que publique.
+- T-40 (marketplace y dependencia) queda bloqueada externamente en el `ref`/`sha` hasta que exista el tag o el SHA de `kairos-mem` v1.0.0; sus adaptaciones de `release.py`, linter y tests se hacen antes con TDD.
 - La publicación de la v5.0.0 la hace `python3 scripts/release.py 5.0.0`.
 
 ---
@@ -276,6 +279,7 @@ El plugin se comporta como cliente de Kairos sin centralizar nada en el servidor
 
 | Fecha | Cambio |
 |-------|--------|
+| 2026-12-16 | Añade T-40 (`kairos-mem` en el marketplace y dependencia declarada en `plugin.json`, bloqueada externamente en el tag o SHA) a la Fase 8 y recalcula totales |
 | 2026-12-16 | Versión mayor sin modo heredado (usuario: custom-agents v5.0.0 y `kairos-mem` v1.0.0): se cancelan T-05 y T-20; entran T-38 (retirada de lo duplicado) y T-39 (migración); T-04, T-26, T-35, T-36, T-37, T-29, T-30 y T-33 se reajustan; `mcp-client.py` se queda. Totales recalculados |
 | 2026-12-16 | Cambio de reparto (usuario, «Sí, cread kairos-mem»): se cancelan T-18, T-19, T-22..T-25, T-27 y T-28 («trasladado a kairos-mem por decisión del usuario del 2026-12-16»); entran T-35 (detección y contrato), T-36 (token y llamadas delegadas) y T-37 (sin captura duplicada); T-26, T-29 y T-33 se reconvierten. Totales recalculados |
 | 2026-12-16 | Plan inicial: 34 tareas en 9 fases (T-34, relaciones deterministas de hitos, añadida a la Fase 5 por acuerdo con Kairos), heredadas de la evaluación (go del usuario el mismo día); estado `en-progreso` |

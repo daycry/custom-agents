@@ -22,7 +22,7 @@ generacion:
 # Kairos desde el plugin: cliente robusto, journal útil y credenciales OAuth
 
 > **Evaluación:** [`evaluation.md`](evaluation.md) — `en-revision`: 144 h humanas equivalentes · 78,6 h IA · 7.646 € de referencia · go (decidido por el usuario el 2026-12-16)
-> **Plan de implementación:** [`improvement-plan.md`](improvement-plan.md) — `en-progreso`: 39 tareas en 9 fases (10 trasladadas a `kairos-mem` o retiradas; v5.0.0 sin modo heredado)
+> **Plan de implementación:** [`improvement-plan.md`](improvement-plan.md) — `en-progreso`: 40 tareas en 9 fases (10 trasladadas a `kairos-mem` o retiradas; v5.0.0 sin modo heredado)
 
 > **Terminología:**
 > - **Adaptador `kairos`**: `backends/kairos.py` del marco `knowledge-services`. Todo lo específico de Kairos entra por aquí o por el cliente MCP genérico; el núcleo nunca nombra un backend (`test_nucleo_sin_backend_concreto.py`).
