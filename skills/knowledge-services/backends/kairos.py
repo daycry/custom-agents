@@ -1600,9 +1600,44 @@ def _validar_hechos_episodicos(payload):
             raise _EpisodioInvalido(ruta, "Intervalo de validez invertido")
 
 
-def _payload_episodico(episodio, sesion, contenido):
+_ROTULOS_HITO = {"design.md": "Diseño", "evaluation.md": "Evaluación", "retro.md": "Retro"}
+_CATEGORIAS_HITO = {"tarea": "tarea", "veredicto": "revision", "decision": "decision", "retro": "leccion"}
+
+
+def _iniciativa_del_hito(episodio):
+    slug = episodio.get("slug")
+    return re.sub(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-", "", slug) if isinstance(slug, str) else None
+
+
+def _titulo_de_documento(contenido):
+    for linea in contenido.splitlines() if isinstance(contenido, str) else ():
+        if linea.startswith("# ") and linea[2:].strip():
+            return linea[2:].strip()
+    return None
+
+
+def _titulo_del_hito(episodio, contenido):
+    """«<iniciativa> · <Diseño|Evaluación|Retro>: <título>» para los hitos de un documento; los demás conservan el suyo."""
+    iniciativa, artefacto = _iniciativa_del_hito(episodio), episodio.get("artefacto")
+    rotulo = _ROTULOS_HITO.get(artefacto)
+    if not iniciativa or not rotulo or episodio.get("origen") not in ("decision", "retro"):
+        return None
+    return f"{iniciativa} · {rotulo}: {_titulo_de_documento(contenido) or artefacto}"
+
+
+def _etiquetas_del_hito(episodio):
+    iniciativa = _iniciativa_del_hito(episodio)
+    artefacto = episodio.get("artefacto") or ("tasks.md" if episodio.get("origen") == "tarea" else None)
+    categoria = _CATEGORIAS_HITO.get(episodio.get("origen"))
+    if not iniciativa or not artefacto or not categoria:
+        return [], None
+    return [f"iniciativa:{iniciativa}"[:100], f"artefacto:{artefacto}"[:100], f"categoria:{categoria}"], categoria
+
+
+def _payload_episodico(episodio, sesion, contenido, features=()):
     titulo = f"Sesión {episodio['fecha']}" if sesion else episodio.get("artefacto", episodio.get("tarea"))
-    base = {"title": episodio.get("title", titulo), "content": contenido,
+    titulo_hito = None if sesion else _titulo_del_hito(episodio, contenido)
+    base = {"title": titulo_hito or episodio.get("title", titulo), "content": contenido,
             **{campo: episodio[campo] for campo in ("problem", "correction") if campo in episodio}}
     limites = {"title": 500, "content": 100_000, "problem": 10_000, "correction": 10_000}
     for campo, valor in base.items():
@@ -1624,10 +1659,17 @@ def _payload_episodico(episodio, sesion, contenido):
                       "narrative": _extracto_episodico(base["content"], 20_000),
                       "facts": [], "concepts": [], "files_read": [], "files_modified": []}
     _validar_estructura_episodica(estructura, version)
-    return {**base, "validation_status": "observed", "structured": estructura}
+    payload = {**base, "validation_status": "observed", "structured": estructura}
+    etiquetas, categoria = ([], None) if sesion else _etiquetas_del_hito(episodio)
+    if etiquetas:
+        payload["tags"] = [_texto_episodico(_redactar_episodio(e, "/payload/tags"), "/payload/tags", 1, 100)
+                           for e in etiquetas]
+        if "event_category" in features:
+            payload["category"] = categoria
+    return payload
 
 
-def _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido, clave):
+def _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido, clave, features=()):
     if "fields" in episodio:
         raise _EpisodioInvalido("/fields", "Campo ajeno a un evento episódico")
     fecha = episodio.get("fecha")
@@ -1637,7 +1679,7 @@ def _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido, c
               "agent_id": _identificador_episodico(episodio.get("agent_id", "custom-agents"), "/agent_id"),
               "event_type": "summary" if sesion else _HITOS[episodio["origen"]][0],
               "occurred_at": fecha, "generate": False,
-              "payload": _payload_episodico(episodio, sesion, contenido)}
+              "payload": _payload_episodico(episodio, sesion, contenido, features)}
     try:
         cuerpo = json.dumps(_mensaje_mcp(clave, "remember", {"event": evento}), ensure_ascii=False,
                             sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
@@ -1696,7 +1738,8 @@ def capturar(episodios, cfg):
             contenido = episodio.get("resumen") if sesion else _contenido_hito(episodio)
             if not sesion and contenido is None:
                 continue
-            sobre = _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido, clave)
+            sobre = _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido, clave,
+                                     cfg.get("features") or ())
         except _EpisodioInvalido as error:
             fallo = error
         if not preparada:

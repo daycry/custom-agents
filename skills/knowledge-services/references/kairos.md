@@ -44,6 +44,10 @@ memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
    locales, `--dry-run --verbose` para ver, sin red ni escritura en la cola, el título, el extracto saneado y el motivo del envío o del descarte de cada sesión e hito, y `--status` para consultar la entrega y los cierres sin hito registrado.
    El envío episódico se puede ejecutar explícitamente o desde el cierre de
    `/dev-cycle` y `/retro` con la captura configurada.
+   Los hitos de un documento llegan con el título `<iniciativa> · Diseño|Evaluación|Retro: <título>`, las
+   etiquetas `iniciativa:`, `artefacto:` y `categoria:` (en `payload.tags`), `learning` para una lección y `note`
+   para una decisión. `payload.category` solo viaja si la configuración declara `features` con `event_category`;
+   el `event_id` de un hito no depende del título ni de las etiquetas.
 
 ## Interpretar los remedios de `/doctor`
 
