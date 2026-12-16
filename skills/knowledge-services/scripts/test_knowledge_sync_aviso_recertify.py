@@ -54,3 +54,17 @@ def test_el_id_del_aviso_se_redacta_como_el_nombre_de_la_entrada(tmp_path, enque
     project.publish()
 
     assert secreto.lower() not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("final", [b"\r\n", b"\n"], ids=["crlf", "lf"])
+def test_una_entrada_con_recibo_se_publica_con_cualquier_final_de_linea_sin_avisar(tmp_path, enqueue, capsys, final):
+    project = Project(tmp_path)
+    project.entry("antigua", receipt="valid")
+    ruta = tmp_path / "docs/knowledge/approved/gotchas/antigua.md"
+    ruta.write_bytes(ruta.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", final))
+
+    outcome = project.publish()
+
+    captured = capsys.readouterr()
+    assert "sin recibo válido" not in captured.err, captured.err
+    assert len(enqueue()) == 1, json_text(outcome)
