@@ -7,7 +7,7 @@ actualizado: 2026-12-16
 autorizacion: decisión del usuario del 2026-12-16 («implementa todo incluyendo el análisis de oauth»); aprueba la spec, no la evaluación ni el plan
 evaluacion: evaluation.md
 design: n/a
-plan: pendiente
+plan: improvement-plan.md
 generacion:
   inicio: 2026-12-16T17:43:47Z
   fin: 2026-12-16T17:45:16Z
@@ -22,7 +22,7 @@ generacion:
 # Kairos desde el plugin: cliente robusto, journal útil y credenciales OAuth
 
 > **Evaluación:** [`evaluation.md`](evaluation.md) — `en-revision`: 144 h humanas equivalentes · 78,6 h IA · 7.646 € de referencia · go (decidido por el usuario el 2026-12-16)
-> **Plan de implementación:** pendiente
+> **Plan de implementación:** [`improvement-plan.md`](improvement-plan.md) — `en-progreso`: 34 tareas en 9 fases
 
 > **Terminología:**
 > - **Adaptador `kairos`**: `backends/kairos.py` del marco `knowledge-services`. Todo lo específico de Kairos entra por aquí o por el cliente MCP genérico; el núcleo nunca nombra un backend (`test_nucleo_sin_backend_concreto.py`).

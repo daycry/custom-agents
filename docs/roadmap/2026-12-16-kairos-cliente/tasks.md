@@ -1,0 +1,1085 @@
+---
+generacion:                # ventana compartida con improvement-plan.md
+  inicio: 2026-12-16T17:56:16Z
+  fin: 2026-12-16T18:03:09Z
+  fuente: estimado
+  tokens_reales: null
+  eur: null
+  horas_ia: 0.1   # estimado a juicio: reloj de la ventana, sin tokens medidos (el meter degradó: sin transcripciones)
+  duracion: 7m
+  ratio_usado: 716989.5
+estado: en-progreso
+changelog: Added
+verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige ledger-lint (exit 1 si falta)
+---
+
+# Checklist de Tareas — Kairos desde el plugin: cliente robusto, journal útil y credenciales OAuth
+
+| | |
+|---|---|
+| **Estado** | en-progreso |
+| **Fecha** | 2026-12-16 |
+| **Plan** | [`improvement-plan.md`](./improvement-plan.md) |
+| **Diseño** | n/a |
+
+> **Autorización.** El plan se aprueba el 2026-12-16 en virtud del objetivo del usuario («implementa todo incluyendo el análisis de oauth») y de su go sobre la evaluación del mismo día. Por eso el ledger nace `en-progreso`. No autoriza ninguna escritura fuera de la rama `feat/kairos-cliente`, ni crear claves o tokens, ni cambios en el servidor Kairos.
+
+> **⚠️ Ledger canónico de progreso.** Este fichero es la **fuente única de verdad** del avance del plan. **Cualquier** implementador —el agente `implementer`, el chat principal, o un orquestador SDD externo— **debe** marcar aquí cada tarea (checkbox + estado) al completarla y actualizar el resumen. Los ledgers propios de otras herramientas son **espejo**, no fuente.
+
+> **Reglas de ejecución (todas las tareas).** (1) **TDD con commits separados**: primero el commit RED (el test nuevo en rojo, con su salida anotada como `RED:` en el ledger) y después el commit GREEN; nunca juntos. (2) **Nombres de test que describen la conducta** (`test_un_422_desconocido_no_se_reencola`), no el artefacto ni la tarea. (3) **Sin red en los hooks** y sin red real en la suite: todo contra servidores falsos locales y fixtures. (4) **Fixtures de Kairos versionadas** con el commit de origen `6d8590b` (ya en el remoto de Kairos); no se vendoriza un commit no publicado. (5) **Comprobación de privacidad antes de cada commit**: `git grep --cached -lniE '<patrones de datos personales del usuario y la empresa, los de la regla de privacidad del repo>' -- . ':!.claude'` debe salir vacío (sin usuario, correos, empresa ni rutas locales en nada versionado; los informes de origen se citan por título). (6) Todo lo de Kairos entra por `backends/kairos.py` o el cliente MCP genérico; `test_nucleo_sin_backend_concreto.py` en verde. (7) Si una tarea toca `commands/`, `agents/` o `hooks/`: `python scripts/export-interop.py` y `--check`. (8) Al cerrar cada fase: revisión de dos lentes (A + B, y C donde se indica), 0 Critical/Important, Minor a deuda, y réplica de `ci.yml` en Linux (método en T-31). Implementa Claude (`implementer`) y revisa `reviewer` con opus; Codex está suspendido para implementar.
+
+> **Pendientes externos declarados (K4 de Kairos).** F4 se construye y se prueba contra un servidor de autorización falso basado en los RFC 9728, 8414, 7636, 8628 y 8707. Hasta que Kairos publique K4 quedan sin confirmar: endpoints y `scopes` exactos, cómo emite el portal los dos tokens por usuario, la fecha de publicación y la forma de `capabilities.features`. Se cierran en T-33 (bloqueada, no bloquea el cierre de las fases 1-8). F6 (sincronizar el ledger con `team_work_write`) queda fuera: depende de K0.
+
+---
+
+## Resumen de progreso
+
+| Fase | Completadas | Total | Progreso | H. humanas (real/est) | H. IA ejec. (real/est) | Supervisión (real/est) | Tokens (real/est) |
+|------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
+| Fase 1 — Cimientos transversales (C-07) | 0 | 2 | 0% | 0 / 7h | 0 / 4,5h | 0 / 1,12h | 0 / 3,23M |
+| Fase 2 — Cliente MCP: User-Agent y errores (C-01, F1) | 0 | 3 | 0% | 0 / 14,4h | 0 / 7,8h | 0 / 1,95h | 0 / 5,59M |
+| Fase 3 — `recertify` (C-03, F1) | 0 | 2 | 0% | 0 / 9,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
+| Fase 4 — Journal útil (C-02, F1) | 0 | 5 | 0% | 0 / 16,8h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
+| Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2) | 0 | 6 | 0% | 0 / 26,9h | 0 / 14,4h | 0 / 3,6h | 0 / 10,32M |
+| Fase 6 — Registro del MCP, lectura y `--status` (C-05, F3) | 0 | 4 | 0% | 0 / 16,8h | 0 / 10,8h | 0 / 2,7h | 0 / 7,74M |
+| Fase 7 — OAuth del cliente (C-06, F4) | 0 | 8 | 0% | 0 / 48h | 0 / 24h | 0 / 6h | 0 / 17,21M |
+| Fase 8 — Cierre transversal (C-07, parte final) | 0 | 3 | 0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,57h | 0 / 4,52M |
+| Fase 9 — Validación con Kairos real (C-08, externa) | 0 | 1 | 0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
+| **TOTAL** | **0** | **34** | **0%** | **0 / 154,1h** | **0 / 84h** | **0 / 21h** | **0 / 60,23M** |
+
+> **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
+
+> Las cifras llevan ya el margen del 20 % y la revisión/corrección de cada característica (ver `improvement-plan.md`). Las horas humanas son equivalentes de referencia (la evaluación avisa de que nunca se han validado en este repo).
+
+---
+
+## Fase 1 — Cimientos transversales (C-07)
+
+**Estado**: en-progreso · **Estimado**: 4,5h IA · **Real**: — · **Coste est.**: 26 € · **Tokens est.**: 3,23M · **Lentes**: A + B
+
+> Contratos congelados y tests de seguridad antes de tocar código: todo lo demás se apoya en ellos.
+
+### T-01 — Fixtures de contrato de Kairos `6d8590b` y contratos en `kairos-it.py`
+
+- **Descripción**: Congelar en el repo, con el commit de origen `6d8590b` (ya en el remoto de Kairos), las respuestas que el cliente consume: `/v1/auth/me` (`Identity`, `KeyIdentity` con `expires_at?`), el sobre de error `{"error":{"code","message"}}` (401, 403, 422, 429, 5xx), un 403 de Cloudflare con `error_code` 1010 y `event_type`. Una variante con `capabilities.features` que incluye `event_category` y otra sin ella. `kairos-it.py` gana la comprobación de esos contratos contra la pila aislada (opt-in; sin pila, omite con motivo).
+- **Changelog**: Las pruebas del plugin usan respuestas de Kairos congeladas con su commit de origen, sin red y sin deriva silenciosa.
+- **Estado**: borrador
+- **Tiempo humano**: est. 2,8h · real —
+- **Tiempo IA (ejec.)**: est. 1,8h · real —
+- **Supervisión**: est. 0,45h (≈25 % IA) · real —
+- **Previsión IA**: 1,19M in / 103k out tok · 10,2 €
+- **Dependencias**: ninguna
+- **Tipo**: test
+- **Archivos**: `skills/knowledge-services/scripts/fixtures/kairos_contract/`, `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py`, `tests/integration/kairos-it.py`
+- **Cubre (tests)**: `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py`
+- **Verificación**:
+  - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py` → todos en verde; cada fixture declara el commit `6d8590b` y el test falla si falta
+  - `python tests/integration/kairos-it.py --fase contratos` → sin variables `KAIROS_IT_*`: exit 0 con omisión y motivo; nunca abre red
+
+**Criterios de aceptación**
+- [ ] Cada fixture lleva su commit de origen en un campo `origen`; no se vendoriza ningún commit que no esté en el remoto de Kairos.
+- [ ] Hay fixtures con y sin `capabilities.features` (`event_category`) y un `KeyIdentity` con y sin `expires_at`.
+- [ ] [GWT] Transversal — Dado que `kairos-it.py` no tiene pila aislada, Cuando se ejecuta, Entonces omite con motivo y no usa la red.
+
+**Subtareas**
+- [ ] Redactar las fixtures a partir del contrato publicado (sin secretos reales)
+- [ ] Test que valida forma y commit de origen de cada fixture
+- [ ] Fase `contratos` en `kairos-it.py` (el humo con `mp_` en F1 lo ejecuta quien tenga la pila aislada)
+
+**Notas**: El humo con `mp_` contra Kairos real es a demanda (`KAIROS_IT_URL` y claves) y no bloquea el cierre.
+
+### T-02 — Tests de seguridad transversales: sin secretos, hooks sin red y host fijo
+
+- **Descripción**: Test reutilizable que, tras cada flujo (cliente MCP, `knowledge-sync`, `episodic-sync`, doctor y, cuando exista, OAuth), busca un valor canario (clave, token, `code_verifier`, código de dispositivo) en el repo, el journal, los logs y los mensajes de error. Test estático de que ningún fichero de `hooks/` importa ni abre conexiones de red ni importa el módulo OAuth. Test de que el cliente no envía el token a otro host ni sigue redirecciones. Los flujos OAuth se enchufan cuando existen (T-22 a T-29).
+- **Changelog**: Se comprueban automáticamente tres garantías: ningún secreto aparece en ficheros ni mensajes, los hooks no usan red y el token no sale a otro host.
+- **Estado**: borrador
+- **Tiempo humano**: est. 4,2h · real —
+- **Tiempo IA (ejec.)**: est. 2,7h · real —
+- **Supervisión**: est. 0,67h (≈25 % IA) · real —
+- **Previsión IA**: 1,78M in / 155k out tok · 15,3 €
+- **Dependencias**: T-01
+- **Tipo**: test
+- **Archivos**: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py`, `skills/knowledge-services/scripts/fixtures/secretos_canario.py`, `hooks/hooks.json`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Cubre (tests)**: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → todos en verde; el canario no aparece tras ningún flujo existente
+  - `python -m pytest -q skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → en verde: el núcleo no nombra Kairos
+
+**Criterios de aceptación**
+- [ ] [GWT] Seguridad — Dado un valor canario como credencial, Cuando corre cada flujo, Entonces el valor no aparece en el repo, el journal, los logs ni los mensajes de error.
+- [ ] [GWT] Seguridad — Dado `hooks/`, Cuando se analiza su código, Entonces ningún hook abre red ni importa el módulo OAuth.
+- [ ] [GWT] Seguridad — Dado un servidor que redirige a otro host, Cuando el cliente envía el token, Entonces rechaza la redirección antes de enviarlo.
+
+**Subtareas**
+- [ ] Canario y helper de búsqueda en repo, journal y logs
+- [ ] Análisis estático de `hooks/` (imports y sockets)
+- [ ] Prueba de redirección y de host distinto del `resource`
+- [ ] Gancho para los flujos OAuth posteriores
+
+**Notas**: Es el oráculo de los criterios de seguridad de la spec; T-29 engancha en él los flujos OAuth.
+
+---
+
+## Fase 2 — Cliente MCP: User-Agent y errores (C-01, F1)
+
+**Estado**: borrador · **Estimado**: 7,8h IA · **Real**: — · **Coste est.**: 44 € · **Tokens est.**: 5,59M · **Lentes**: A + B + **C** (host fijo, secretos en errores)
+
+> Quick win: desbloquea a los proyectos detrás de Cloudflare.
+
+### T-03 — User-Agent propio `custom-agents/<versión>` en el cliente MCP
+
+- **Descripción**: El cliente MCP envía `User-Agent: custom-agents/<versión>` en toda petición. La versión sale de una constante resuelta al importar desde el manifiesto del bundle (sin abrir ficheros en caliente desde un hook); sin manifiesto, `custom-agents/desconocida`. El servidor falso gana un modo que responde 403 a `Python-urllib` y 200 a otro agente.
+- **Changelog**: Las peticiones a Kairos ya no salen como `Python-urllib` y dejan de bloquearse tras Cloudflare.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,32h · real —
+- **Tiempo IA (ejec.)**: est. 1,8h · real —
+- **Supervisión**: est. 0,45h (≈25 % IA) · real —
+- **Previsión IA**: 1,19M in / 103k out tok · 10,2 €
+- **Dependencias**: T-01
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/mcp-client.py`, `agent-kits/shared/test_mcp_client_user_agent.py`, `skills/knowledge-services/scripts/fixtures/mcp_fake_server.py`, `package.json`
+- **Cubre (tests)**: `agent-kits/shared/test_mcp_client_user_agent.py`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_mcp_client_user_agent.py` → todos en verde, incl. 403 con `Python-urllib` y 200 con el agente propio
+  - `python -m pytest -q agent-kits/shared/test_mcp_client.py` → sin regresiones
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-01 — Dado un servidor que responde 403 a `Python-urllib` y 200 a otro User-Agent, Cuando el cliente MCP hace cualquier petición, Entonces envía `User-Agent: custom-agents/<versión>` y obtiene 200.
+- [ ] La versión coincide con `package.json` y no se lee ningún fichero por petición.
+
+**Subtareas**
+- [ ] RED: test contra el servidor falso en modo Cloudflare
+- [ ] Constante de versión y cabecera
+- [ ] Variante sin manifiesto
+
+**Notas**: Patrón existente: creación de la petición en `agent-kits/shared/mcp-client.py` (`http_request`).
+
+### T-04 — Clasificación de errores del cliente: 401, 403, Cloudflare, 429, 5xx y 422, con host fijo
+
+- **Descripción**: Ampliar la tabla de clases del cliente para distinguir 401 `unauthorized` (terminal, con rama OAuth si hay `WWW-Authenticate`), 403 `forbidden` (sin permiso, no reintenta), 403 de Cloudflare con `error_code` 1xxx, 429 (`rate_limited`, `quota_exceeded`, `too_many_streams`) reintentable con `Retry-After`, 5xx reintentable con entrega incierta tras escribir, y 422 de código desconocido como rechazo permanente. Redirecciones y host distinto del `resource` se rechazan antes de enviar. Ningún mensaje imprime el token.
+- **Changelog**: Los errores de Kairos se explican por su causa real (credencial, permiso, proxy, límite o rechazo permanente) y un 422 desconocido no se reintenta.
+- **Estado**: borrador
+- **Tiempo humano**: est. 6,65h · real —
+- **Tiempo IA (ejec.)**: est. 3,6h · real —
+- **Supervisión**: est. 0,9h (≈25 % IA) · real —
+- **Previsión IA**: 2,37M in / 206k out tok · 20,4 €
+- **Dependencias**: T-03
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/mcp-client.py`, `agent-kits/shared/test_mcp_client_clasificacion_errores.py`, `skills/knowledge-services/scripts/fixtures/mcp_fake_server.py`, `skills/knowledge-services/backends/kairos.py`
+- **Cubre (tests)**: `agent-kits/shared/test_mcp_client_clasificacion_errores.py`
+- **Revisión**: Lente C (seguridad) obligatoria
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_mcp_client_clasificacion_errores.py` → todos en verde, una prueba por clase de la tabla de errores de la spec
+  - `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → en verde: el canario no aparece en ningún error
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-04 — Dado un 422 con un código no listado, Cuando se envía un evento, Entonces se marca rechazo permanente y no se reencola.
+- [ ] Un 403 `forbidden` y un 401 `unauthorized` producen clases distintas; el 403 de Cloudflare no sugiere `MEMORY_ALLOWED_ORIGINS`.
+- [ ] 429 respeta `Retry-After` y, si supera el plazo, reencola; 5xx tras una escritura queda como entrega incierta (se concilia).
+- [ ] El cliente no sigue redirecciones ni envía el token a un host distinto del `resource`.
+
+**Subtareas**
+- [ ] RED: un test por fila de la tabla de errores
+- [ ] Clases y remedios en el cliente (genéricos; los textos de Kairos viven en `kairos.py`)
+- [ ] Rechazo de redirección y de host distinto
+- [ ] Decidir si `too_many_streams` necesita otro plazo (por defecto se trata igual)
+
+**Notas**: Lente C obligatoria (host fijo y secretos en errores). El conjunto de códigos 422 es abierto: todo código desconocido es permanente.
+
+### T-05 — Diagnóstico de red y permisos en `/doctor`, `--check` y `references/kairos.md`
+
+- **Descripción**: `/doctor` y `knowledge-sync --check` usan la clasificación de T-04: «bloqueado por el proxy (Cloudflare <código>)», «sin permiso en el proyecto» y «credencial rechazada o caducada», cada uno con su remedio y su fila propia en `references/kairos.md`. Los textos específicos de Kairos viven solo en `backends/kairos.py`.
+- **Changelog**: `/doctor` distingue credencial rechazada, falta de permiso y bloqueo del proxy, con el remedio de cada uno.
+- **Estado**: borrador
+- **Tiempo humano**: est. 4,43h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Supervisión**: est. 0,6h (≈25 % IA) · real —
+- **Previsión IA**: 1,58M in / 138k out tok · 13,6 €
+- **Dependencias**: T-04
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/doctor.py`, `agent-kits/shared/test_doctor_kairos_diagnostico_red.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/references/kairos.md`, `skills/knowledge-services/scripts/knowledge-sync.py`
+- **Cubre (tests)**: `agent-kits/shared/test_doctor_kairos_diagnostico_red.py`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_doctor_kairos_diagnostico_red.py` → todos en verde
+  - `python -m pytest -q skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → en verde: el núcleo no nombra Kairos
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-02 — Dado un 403 con cuerpo de Cloudflare y `error_code` 1010, Cuando corre `knowledge-sync --check` o `/doctor`, Entonces dice «bloqueado por el proxy (Cloudflare 1010)» y no sugiere `MEMORY_ALLOWED_ORIGINS`.
+- [ ] [GWT] CA-03 — Dado un 403 `forbidden` y un 401 `unauthorized` de Kairos, Cuando `/doctor` los diagnostica, Entonces muestra remedios distintos («sin permiso en el proyecto» frente a «credencial rechazada») y hay fila propia de cada uno en `references/kairos.md`.
+
+**Subtareas**
+- [ ] RED: doctor con fixtures de Cloudflare 1010, 403 y 401
+- [ ] Remedios en `kairos.py` y filas en `references/kairos.md`
+- [ ] `--check` con el mismo diagnóstico
+
+**Notas**: Cierre de fase: réplica de `ci.yml` en Linux (método en T-31) y revisión antes de la Fase 3.
+
+---
+
+## Fase 3 — `recertify` (C-03, F1)
+
+**Estado**: borrador · **Estimado**: 4,8h IA · **Real**: — · **Coste est.**: 27 € · **Tokens est.**: 3,44M · **Lentes**: A + B
+
+> Acotada y sin dependencias externas; toca el canon del curador (ADR-018).
+
+### T-06 — `knowledge-curation.py recertify <id>`: candidato y recibo conservando ID, ruta y cuerpo
+
+- **Descripción**: Nueva operación `recertify` que, para un ID ya presente en `approved/` sin recibo, genera un candidato con recibo que conserva ID, ruta y cuerpo. El curador lo aprueba por la vía normal (ADR-018) y `curator-gate.py` lo admite sin `id_collision`. No se edita `approved/` a mano ni hay otra vía de reescritura.
+- **Changelog**: Una entrada aprobada antigua sin recibo se puede recertificar por la vía normal del curador, sin editar el almacén a mano.
+- **Estado**: borrador
+- **Tiempo humano**: est. 7,2h · real —
+- **Tiempo IA (ejec.)**: est. 3,6h · real —
+- **Supervisión**: est. 0,9h (≈25 % IA) · real —
+- **Previsión IA**: 2,37M in / 206k out tok · 20,4 €
+- **Dependencias**: ninguna
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/knowledge-curator/curator-gate.py`, `agent-kits/shared/test_knowledge_curation_recertify.py`, `docs/agents/knowledge-curator.md`
+- **Cubre (tests)**: `agent-kits/shared/test_knowledge_curation_recertify.py`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_knowledge_curation_recertify.py` → todos en verde; incluye que el cuerpo es idéntico byte a byte
+  - `python -m pytest -q agent-kits/shared -k "curation or curator"` → sin regresiones en el curador
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-08 — Dado un ID ya presente en `approved/` sin recibo, Cuando se ejecuta `knowledge-curation.py recertify <id>`, Entonces se genera candidato y recibo conservando ID, ruta y cuerpo, el curador lo aprueba por la vía normal y `curator-gate.py` lo admite; no se edita `approved/` a mano ni hay `id_collision`.
+- [ ] Un ID inexistente, ya con recibo o con cuerpo modificado se rechaza con un error claro.
+
+**Subtareas**
+- [ ] RED: recertify de un ID sin recibo y de casos inválidos
+- [ ] Operación y recibo en el servicio compartido
+- [ ] Ajuste de `curator-gate.py` para admitir la ruta del recertificado
+- [ ] Documentar en `docs/agents/knowledge-curator.md`
+
+**Notas**: Riesgo: abrir una vía para reescribir `approved/` sin el curador; lo cubren el test del cuerpo idéntico y el del gate. Patrón existente: `apply_decision` y `recover` de `knowledge-curation.py`.
+
+### T-07 — `knowledge-sync` nombra `recertify` al avisar de una entrada sin recibo
+
+- **Descripción**: El aviso de `knowledge-sync` por una entrada aprobada sin recibo indica el comando exacto `knowledge-curation.py recertify <id>`.
+- **Changelog**: Al avisar de una entrada sin recibo, la sincronización dice qué comando la arregla.
+- **Estado**: borrador
+- **Tiempo humano**: est. 2,4h · real —
+- **Tiempo IA (ejec.)**: est. 1,2h · real —
+- **Supervisión**: est. 0,3h (≈25 % IA) · real —
+- **Previsión IA**: 792k in / 69k out tok · 6,8 €
+- **Dependencias**: T-06
+- **Tipo**: backend
+- **Archivos**: `skills/knowledge-services/scripts/knowledge-sync.py`, `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py`, `skills/knowledge-services/references/kairos.md`
+- **Cubre (tests)**: `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py`
+- **Verificación**:
+  - `python -m pytest -q skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py` → todos en verde
+
+**Criterios de aceptación**
+- [ ] El aviso por entrada sin recibo contiene `recertify` y el ID afectado.
+- [ ] No cambia el código de salida ni envía la entrada sin recibo.
+
+**Subtareas**
+- [ ] RED: aviso con una entrada sin recibo
+- [ ] Texto del aviso
+
+**Notas**: sin notas.
+
+---
+
+## Fase 4 — Journal útil (C-02, F1)
+
+**Estado**: borrador · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B
+
+> Empieza por la investigación con evidencia; si no hay marca fiable, se decide con el usuario antes de filtrar.
+
+### T-08 — Investigación: qué marca del payload distingue subagente, petición interna y turno sin cambios
+
+- **Descripción**: Averiguar con evidencia qué campo del payload de `SessionEnd`/`UserPromptSubmit` (y `SessionStart`) distingue a un subagente, una petición interna de la app y una sesión de un turno sin cambios, en Claude Code y, si hay muestra, Codex y OpenCode. Fuentes: la documentación oficial de hooks de cada runtime (Context7) y muestras reales redactadas de las sesiones locales. Resultado: informe con la marca, la muestra redactada y la fuente. Si no hay marca fiable para algún caso, se detiene aquí y se decide con el usuario antes de T-09.
+- **Estado**: borrador
+- **Tiempo humano**: est. 2,4h · real —
+- **Tiempo IA (ejec.)**: est. 1,2h · real —
+- **Supervisión**: est. 0,3h (≈25 % IA) · real —
+- **Previsión IA**: 792k in / 69k out tok · 6,8 €
+- **Dependencias**: ninguna
+- **Tipo**: investigación
+- **Archivos**: `docs/roadmap/2026-12-16-kairos-cliente/testing/journal-payload-investigacion.md`, `agent-kits/shared/fixtures/journal_payloads/`, `agent-kits/shared/test_journal_payloads_redactados.py`
+- **Cubre (tests)**: `agent-kits/shared/test_journal_payloads_redactados.py`
+- **Verificación**:
+  - lectura: el informe cita la marca (o su ausencia) por cada caso, con muestra redactada y fuente → sin secretos ni rutas ni datos personales
+  - `python -m pytest -q agent-kits/shared/test_journal_payloads_redactados.py` → las muestras guardadas están redactadas y las leen los parsers actuales
+
+**Criterios de aceptación**
+- [ ] Informe de investigación con la marca del payload que distingue subagente, petición interna y sesión de un turno sin cambios, con muestras redactadas y la fuente.
+- [ ] Decisión explícita por caso: marca fiable → filtra; sin marca → se conserva (la spec: no perder memoria) y se pregunta al usuario.
+
+**Subtareas**
+- [ ] Leer la doc oficial de hooks de Claude Code, Codex y OpenCode
+- [ ] Extraer muestras de payload reales y redactarlas
+- [ ] Redactar el informe y la tabla caso → marca → fuente
+- [ ] Si falta una marca, avisar al orquestador y pedir decisión al usuario
+
+**Notas**: Paso previo de F1: T-09 no empieza sin este informe. No se inventa la marca.
+
+### T-09 — Filtro del journal: sin entrada para subagentes, peticiones internas ni turnos sin cambios
+
+- **Descripción**: `journal.py` no crea entrada para una sesión de subagente, una petición interna de la app o un turno sin cambios en el repo, con las marcas halladas en T-08. Ante la duda la sesión se conserva y se registra el motivo. El filtro no abre red ni git en el camino caliente y cabe en el presupuesto de `SessionEnd`.
+- **Changelog**: El journal deja de llenarse de sesiones de subagentes, peticiones internas y turnos sin cambios.
+- **Estado**: borrador
+- **Tiempo humano**: est. 6h · real —
+- **Tiempo IA (ejec.)**: est. 3h · real —
+- **Supervisión**: est. 0,75h (≈25 % IA) · real —
+- **Previsión IA**: 1,98M in / 172k out tok · 17 €
+- **Dependencias**: T-08
+- **Tipo**: hooks
+- **Archivos**: `agent-kits/shared/journal.py`, `agent-kits/shared/journal-capture.py`, `hooks/session-context.py`, `agent-kits/shared/test_journal_filtro_de_sesiones.py`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Cubre (tests)**: `agent-kits/shared/test_journal_filtro_de_sesiones.py`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_journal_filtro_de_sesiones.py` → todos en verde, con payloads redactados de T-08
+  - `python -m pytest -q agent-kits/shared/test_journal.py agent-kits/shared/test_journal_io_deadline.py` → sin regresiones ni pérdida de presupuesto
+  - `python scripts/export-interop.py --check` → exit 0
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-05 — Dado un payload de subagente, de petición interna de la app o de una sesión de un turno sin cambios en el repo, Cuando termina la sesión, Entonces `journal.py` no crea entrada.
+- [ ] [GWT] Sesión no distinguible — Dado un payload sin marca fiable, Cuando termina la sesión, Entonces se conserva y se registra el motivo.
+- [ ] El filtro no añade llamadas de red y los tests de plazo de `SessionEnd` siguen en verde.
+
+**Subtareas**
+- [ ] RED: un test por caso con payload redactado de T-08
+- [ ] Predicado de filtro en `journal.py`
+- [ ] Registro del motivo de conservar
+- [ ] Regenerar interop
+
+**Notas**: `journal.py` tiene ~2.850 líneas y en Windows la captura ya roza su presupuesto: medir el coste del filtro.
+
+### T-10 — Resumen determinista de sesiones sin iniciativa que no cita el turno
+
+- **Descripción**: Para una sesión sin iniciativa y con cambios, el resumen es «Sesión sin iniciativa: N turnos, ficheros tocados…» y nunca contiene texto literal del turno (ADR-010).
+- **Changelog**: Las sesiones sin iniciativa se resumen con datos objetivos (turnos y ficheros) y nunca con texto del turno.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,6h · real —
+- **Tiempo IA (ejec.)**: est. 1,8h · real —
+- **Supervisión**: est. 0,45h (≈25 % IA) · real —
+- **Previsión IA**: 1,19M in / 103k out tok · 10,2 €
+- **Dependencias**: T-09
+- **Tipo**: hooks
+- **Archivos**: `agent-kits/shared/journal.py`, `agent-kits/shared/test_journal_resumen_sin_cita.py`
+- **Cubre (tests)**: `agent-kits/shared/test_journal_resumen_sin_cita.py`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_journal_resumen_sin_cita.py` → todos en verde, incl. la búsqueda del texto del turno en el resumen: no aparece
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-06 — Dado una sesión sin iniciativa y con cambios, Cuando se escribe la entrada con resumen determinista, Entonces el resumen es «Sesión sin iniciativa: N turnos, ficheros tocados…» y no contiene texto literal del turno.
+
+**Subtareas**
+- [ ] RED: resumen con un turno de texto distintivo
+- [ ] Plantilla del resumen
+- [ ] Comprobar que `<private>` sigue excluyendo el turno
+
+**Notas**: sin notas.
+
+### T-11 — Comando de depuración del journal con `--apply`
+
+- **Descripción**: Subcomando de `journal.py` que lista las entradas candidatas a basura (sin resumen real) y solo las borra con `--apply`, conservando las de resumen real.
+- **Changelog**: Hay un comando para listar y, solo si se confirma con `--apply`, depurar las entradas basura del journal.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3h · real —
+- **Tiempo IA (ejec.)**: est. 1,5h · real —
+- **Supervisión**: est. 0,38h (≈25 % IA) · real —
+- **Previsión IA**: 989k in / 86k out tok · 8,5 €
+- **Dependencias**: T-09
+- **Tipo**: hooks
+- **Archivos**: `agent-kits/shared/journal.py`, `agent-kits/shared/test_journal_depuracion.py`, `docs/observability.md`, `docs/en/observability.md`
+- **Cubre (tests)**: `agent-kits/shared/test_journal_depuracion.py`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_journal_depuracion.py` → todos en verde: sin `--apply` no borra nada
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-07 — Dado un journal con entradas basura previas, Cuando se ejecuta el comando de depuración, Entonces lista las candidatas, no borra nada sin confirmación o `--apply`, y conserva las entradas con resumen real.
+
+**Subtareas**
+- [ ] RED: depuración en seco y con `--apply`
+- [ ] Subcomando y salida
+- [ ] Documentar en `observability.md` (EN y ES)
+
+**Notas**: sin notas.
+
+### T-12 — `/setup` explica `sesion.resumen: true`
+
+- **Descripción**: `/setup` explica qué hace `sesion.resumen: true`, que requiere `ANTHROPIC_API_KEY` y `claude` en el PATH, y que por defecto está apagado.
+- **Changelog**: `/setup` explica la opción de resumen por IA del journal y lo que necesita.
+- **Estado**: borrador
+- **Tiempo humano**: est. 1,8h · real —
+- **Tiempo IA (ejec.)**: est. 0,9h · real —
+- **Supervisión**: est. 0,22h (≈25 % IA) · real —
+- **Previsión IA**: 594k in / 52k out tok · 5,1 €
+- **Dependencias**: T-10
+- **Tipo**: docs
+- **Archivos**: `commands/setup.md`, `docs/agents/CONTRACTS.md`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `grep -n "sesion.resumen" commands/setup.md` → aparece el texto con `ANTHROPIC_API_KEY` y `claude`
+  - `python scripts/export-interop.py --check` → exit 0
+
+**Criterios de aceptación**
+- [ ] `/setup` explica `sesion.resumen: true` (qué hace, `ANTHROPIC_API_KEY`, `claude` en el PATH).
+
+**Subtareas**
+- [ ] Redactar el párrafo en `/setup`
+- [ ] Regenerar interop
+
+**Notas**: Cierre de fase: réplica Linux y revisión antes de la Fase 5.
+
+---
+
+## Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2)
+
+**Estado**: borrador · **Estimado**: 14,4h IA · **Real**: — · **Coste est.**: 82 € · **Tokens est.**: 10,32M · **Lentes**: A + B
+
+> Cinco mejoras pequeñas sobre `kairos.py` más las relaciones deterministas de los hitos; `event_id` inmutable.
+
+### T-13 — `id_prefix` dominante en `approved/` con aviso de discrepancia
+
+- **Descripción**: `/setup` calcula el prefijo de ID dominante en `approved/` y lo propone en lugar del de `taxonomy.json`, avisando de la discrepancia.
+- **Changelog**: `/setup` propone el prefijo de ID que ya usa la memoria aprobada y avisa si difiere del configurado.
+- **Estado**: borrador
+- **Tiempo humano**: est. 2,8h · real —
+- **Tiempo IA (ejec.)**: est. 1,5h · real —
+- **Supervisión**: est. 0,38h (≈25 % IA) · real —
+- **Previsión IA**: 989k in / 86k out tok · 8,5 €
+- **Dependencias**: T-05
+- **Tipo**: backend
+- **Archivos**: `commands/setup.md`, `agent-kits/shared/backend-config.py`, `skills/knowledge-services/scripts/test_id_prefix_dominante.py`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Cubre (tests)**: `skills/knowledge-services/scripts/test_id_prefix_dominante.py`
+- **Verificación**:
+  - `python -m pytest -q skills/knowledge-services/scripts/test_id_prefix_dominante.py` → todos en verde
+  - `python scripts/export-interop.py --check` → exit 0
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-09 — Dado `approved/` con prefijo dominante distinto del de `taxonomy.json`, Cuando se ejecuta `/setup`, Entonces propone el dominante y avisa de la discrepancia.
+
+**Subtareas**
+- [ ] RED: `approved/` con prefijo dominante distinto
+- [ ] Cálculo del dominante
+- [ ] Texto en `/setup`
+
+**Notas**: sin notas.
+
+### T-14 — `--check` con capacidades opcionales «no aplica»
+
+- **Descripción**: Con una capacidad opcional desactivada y el resto sano, `--check` la cuenta como «no aplica», sale con 0 y nombra la que falla si la hay.
+- **Changelog**: `--check` ya no falla por capacidades opcionales desactivadas y nombra la que realmente falla.
+- **Estado**: borrador
+- **Tiempo humano**: est. 2,8h · real —
+- **Tiempo IA (ejec.)**: est. 1,5h · real —
+- **Supervisión**: est. 0,38h (≈25 % IA) · real —
+- **Previsión IA**: 989k in / 86k out tok · 8,5 €
+- **Dependencias**: T-05
+- **Tipo**: backend
+- **Archivos**: `skills/knowledge-services/scripts/knowledge-sync.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_check_no_aplica.py`
+- **Cubre (tests)**: `skills/knowledge-services/scripts/test_check_no_aplica.py`
+- **Verificación**:
+  - `python -m pytest -q skills/knowledge-services/scripts/test_check_no_aplica.py` → todos en verde
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-10 — Dado una capacidad opcional desactivada y el resto sano, Cuando se ejecuta `--check`, Entonces la cuenta como «no aplica», sale con 0 y nombra la capacidad que falla si la hay.
+
+**Subtareas**
+- [ ] RED: capacidad desactivada y capacidad rota
+- [ ] Estado «no aplica» y salida
+
+**Notas**: sin notas.
+
+### T-15 — `episodic-sync --dry-run --verbose` con título, extracto y motivo
+
+- **Descripción**: `episodic-sync --dry-run --verbose` muestra por cada hito título, extracto saneado (sin secretos) y motivo del descarte o del envío.
+- **Changelog**: El modo de ensayo del envío episódico explica por qué cada hito se envía o se descarta.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,36h · real —
+- **Tiempo IA (ejec.)**: est. 1,8h · real —
+- **Supervisión**: est. 0,45h (≈25 % IA) · real —
+- **Previsión IA**: 1,19M in / 103k out tok · 10,2 €
+- **Dependencias**: T-01
+- **Tipo**: backend
+- **Archivos**: `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/scripts/test_episodic_dry_run_verbose.py`, `skills/knowledge-services/references/kairos.md`
+- **Cubre (tests)**: `skills/knowledge-services/scripts/test_episodic_dry_run_verbose.py`
+- **Verificación**:
+  - `python -m pytest -q skills/knowledge-services/scripts/test_episodic_dry_run_verbose.py` → todos en verde, incl. extracto saneado
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-11 — Dado hitos descartados, Cuando se ejecuta `episodic-sync --dry-run --verbose`, Entonces cada hito sale con título, extracto saneado y motivo del descarte o del envío.
+- [ ] El ensayo no hace red ni escribe en la cola.
+
+**Subtareas**
+- [ ] RED: hitos descartados y enviados
+- [ ] Salida verbosa
+- [ ] Saneado del extracto con `redact.py`
+
+**Notas**: sin notas.
+
+### T-16 — Hitos con título «<iniciativa> · Diseño: <título>», etiquetas y `category` condicional
+
+- **Descripción**: El evento de un hito de diseño lleva el título «<iniciativa> · Diseño: <título>» y etiquetas `iniciativa:`, `artefacto:`, `categoria:`. Lección → `learning`, decisión → `note`. `category` solo se envía si `capabilities.features` incluye `event_category`. El `event_id` de un hito no cambia entre ejecuciones.
+- **Changelog**: Los hitos llegan a Kairos con un título legible, etiquetas por iniciativa y la categoría que corresponde.
+- **Estado**: borrador
+- **Tiempo humano**: est. 4,48h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Supervisión**: est. 0,6h (≈25 % IA) · real —
+- **Previsión IA**: 1,58M in / 138k out tok · 13,6 €
+- **Dependencias**: T-01
+- **Tipo**: backend
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py`, `skills/knowledge-services/references/kairos.md`
+- **Cubre (tests)**: `skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py`
+- **Verificación**:
+  - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py` → todos en verde, con fixtures con y sin `event_category`
+  - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_episodios.py` → sin regresiones
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-12 — Dado un hito de diseño, Cuando se prepara el evento, Entonces el título es «<iniciativa> · Diseño: <título>», lleva etiquetas `iniciativa:`, `artefacto:`, `categoria:`; lección → `learning`, decisión → `note`; `category` solo si `capabilities.features` incluye `event_category`.
+- [ ] Idempotencia: el `event_id` de un hito no cambia entre ejecuciones (test).
+
+**Subtareas**
+- [ ] RED: evento de hito con y sin `features`
+- [ ] Título y etiquetas
+- [ ] Mapeo lección/decisión
+- [ ] Test de `event_id` estable
+
+**Notas**: Riesgo: cambiar el `event_id` de hitos ya enviados rompería la idempotencia en Kairos.
+
+### T-17 — Carpeta `docs/knowledge/evidence/<fecha>-<slug>/` con redacción
+
+- **Descripción**: El curador acepta como fuente un fichero de `docs/knowledge/evidence/<fecha>-<slug>/`, lo redacta antes de aceptarlo y nunca copia el original sin redactar.
+- **Changelog**: Las evidencias de la memoria pueden vivir en una carpeta propia y se redactan antes de aceptarse.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,36h · real —
+- **Tiempo IA (ejec.)**: est. 1,8h · real —
+- **Supervisión**: est. 0,45h (≈25 % IA) · real —
+- **Previsión IA**: 1,19M in / 103k out tok · 10,2 €
+- **Dependencias**: T-06
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/shared/redact.py`, `agent-kits/shared/test_evidencia_carpeta_redaccion.py`, `agent-kits/knowledge-curator/curator-gate.py`
+- **Cubre (tests)**: `agent-kits/shared/test_evidencia_carpeta_redaccion.py`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_evidencia_carpeta_redaccion.py` → todos en verde
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-13 — Dado un fichero en `docs/knowledge/evidence/<fecha>-<slug>/` con un secreto, Cuando el curador lo usa como fuente, Entonces la evidencia se acepta con el secreto redactado y el original no se copia sin redactar.
+
+**Subtareas**
+- [ ] RED: evidencia con un secreto canario
+- [ ] Ruta aceptada y redacción
+- [ ] `curator-gate.py` admite la fuente
+
+**Notas**: Cierre de fase: réplica Linux y revisión antes de la Fase 6.
+
+### T-34 — Relaciones deterministas en la proyección episódica y traducción a `facts` en el adaptador `kairos`
+
+- **Descripción**: El núcleo genera, sin LLM, la lista `relaciones: [{sujeto, predicado, objeto, evidencia}]` leída del ledger y de los frontmatter: iniciativa `tiene_tarea` T-XX; T-XX `toca` fichero (campo `Archivos`); hito `pertenece_a` iniciativa; iniciativa `tiene_artefacto` spec, design, plan o retro; lección o decisión aprobada `se_apoya_en` fuente (campo `fuentes`); ADR `afecta_a` pieza, solo si el ADR lo declara de forma estructurada. La lista de predicados es cerrada y versionada, y coincide con la del CA-70 de la spec `identity-oauth` de Kairos (commit `6148188`, rama `feat/oauth-identity`). `evidencia` es una línea literal que el plugin incluye en el `content` del episodio. El adaptador `kairos` la traduce a `facts` (`subject`, `predicate`, `object`, `evidence_quote`) con los límites de `_LIMITES_HECHO`, tope de 30 con prioridad de las relaciones de la iniciativa sobre las de fichero y redacción de secretos; los demás adaptadores la ignoran. `/doctor` avisa, de forma aditiva y opcional, si `capabilities.features` indica que el proyecto no proyecta hechos (`temporal_projection`, CA-71 de Kairos). El núcleo no nombra ningún backend.
+- **Changelog**: Los hitos enviados a la memoria incluyen relaciones deterministas (iniciativa, tarea, fichero, artefacto, fuente) que Kairos convierte en hechos, y `/doctor` avisa si el proyecto no los proyecta.
+- **Estado**: borrador
+- **Tiempo humano**: est. 10,08h · real —
+- **Tiempo IA (ejec.)**: est. 5,4h · real —
+- **Supervisión**: est. 1,35h (≈25 % IA) · real —
+- **Previsión IA**: 3,56M in / 310k out tok · 30,6 €
+- **Dependencias**: T-16
+- **Tipo**: backend
+- **Archivos**: `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_episodic_relaciones.py`, `skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py`, `agent-kits/shared/capabilities.py`, `agent-kits/shared/doctor.py`, `tests/integration/kairos-it.py`, `skills/knowledge-services/references/kairos.md`
+- **Cubre (tests)**: `skills/knowledge-services/scripts/test_episodic_relaciones.py`, `skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py`
+- **Verificación**:
+  - `python -m pytest -q skills/knowledge-services/scripts/test_episodic_relaciones.py` → todos en verde: un caso por predicado, lista de predicados cerrada y versionada, sin LLM y misma salida en dos ejecuciones
+  - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py` → todos en verde: límites de `_LIMITES_HECHO`, tope de 30 con prioridad de iniciativa, secreto canario redactado y adaptadores distintos de kairos la ignoran
+  - `python -m pytest -q skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → en verde: el núcleo no nombra Kairos
+  - `python tests/integration/kairos-it.py --fase hechos` → sin pila aislada: exit 0 con omisión y motivo; con pila, los hechos aparecen en la proyección
+
+**Criterios de aceptación**
+- [ ] [GWT] Relaciones — Dado un ledger y los frontmatter de una iniciativa, Cuando se prepara la proyección episódica, Entonces `relaciones` contiene `tiene_tarea`, `toca`, `pertenece_a`, `tiene_artefacto`, `se_apoya_en` y, solo con declaración estructurada, `afecta_a`, sin usar un modelo.
+- [ ] La lista de predicados es cerrada, versionada y coincide con la del CA-70 de Kairos (`6148188`); un predicado fuera de la lista se rechaza.
+- [ ] `evidencia` es una línea literal que figura en el `content` del episodio.
+- [ ] [GWT] Hechos — Dado un episodio con más de 30 relaciones, Cuando el adaptador `kairos` lo traduce, Entonces envía como máximo 30 `facts`, con prioridad para las de iniciativa sobre las de fichero, dentro de `_LIMITES_HECHO` y con los secretos redactados.
+- [ ] [GWT] Capacidad — Dado `capabilities.features` sin `temporal_projection`, Cuando corre `/doctor`, Entonces avisa de que el proyecto no proyecta hechos; con la capacidad o sin `features`, no avisa y no es un error (CA-71 de Kairos).
+- [ ] Casos nuevos en `tests/integration/kairos-it.py` (fase `hechos`) para el contrato de los hechos.
+
+**Subtareas**
+- [ ] RED: un test por predicado y por regla de priorización
+- [ ] Generador neutro en el núcleo (lista de predicados versionada)
+- [ ] Traducción a `facts` en `kairos.py`
+- [ ] Aviso aditivo en `/doctor` con fixture con y sin `temporal_projection`
+- [ ] Casos en `kairos-it.py` y fila en `references/kairos.md`
+
+**Notas**: Acordada con Kairos y dentro del objetivo del usuario; entra en F2 (hitos). Estimación del coordinador: 1 a 1,5 días con TDD y revisión (aquí 4,5 h IA base ≈ 8,4 h humanas base). Dependencia externa de contrato: predicados de CA-70 y `temporal_projection` de CA-71 en la rama `feat/oauth-identity` de Kairos (commit `6148188`); si aún no está en su remoto, la fixture se marca provisional y no se vendoriza un commit no publicado.
+
+---
+
+## Fase 6 — Registro del MCP, lectura y `--status` (C-05, F3)
+
+**Estado**: borrador · **Estimado**: 10,8h IA · **Real**: — · **Coste est.**: 61 € · **Tokens est.**: 7,74M · **Lentes**: A + B + **C** (la clave no puede acabar en un fichero versionado)
+
+> Dos contratos externos en movimiento: formatos MCP de Codex/OpenCode y `/v1/auth/me`.
+
+### T-18 — Reverificar los formatos de MCP remoto de Claude Code, Codex y OpenCode
+
+- **Descripción**: Con `research-first` y la documentación oficial vigente (Context7 o web), fijar el formato de registro de un MCP HTTP remoto con cabecera de clave y con OAuth en los tres clientes, su ámbito (usuario o proyecto) y cómo evitar escribir la clave en ficheros versionados. Resultado: informe con fuentes y fecha.
+- **Estado**: borrador
+- **Tiempo humano**: est. 1,87h · real —
+- **Tiempo IA (ejec.)**: est. 1,2h · real —
+- **Supervisión**: est. 0,3h (≈25 % IA) · real —
+- **Previsión IA**: 792k in / 69k out tok · 6,8 €
+- **Dependencias**: T-04
+- **Tipo**: investigación
+- **Archivos**: `docs/roadmap/2026-12-16-kairos-cliente/testing/mcp-formatos-clientes.md`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - lectura: el informe cita la fuente oficial y la fecha por cliente, el ámbito elegido y cómo se evita guardar la clave en el repo → sin campos inventados
+
+**Criterios de aceptación**
+- [ ] Informe con el formato exacto (clave y OAuth) de cada cliente, ámbito y fuente.
+- [ ] Se declara qué cliente no admite OAuth remoto sin cabecera y cómo degrada.
+
+**Subtareas**
+- [ ] Consultar la doc oficial de cada cliente
+- [ ] Redactar el informe
+- [ ] Decidir ámbito (supuesto: de usuario)
+
+**Notas**: Incógnita declarada en la spec: se reverifica antes de comprometer el formato.
+
+### T-19 — `/setup` registra Kairos como MCP en los tres clientes con la clave de solo lectura
+
+- **Descripción**: Generación del registro del MCP de Kairos para Claude Code, Codex y OpenCode con la clave de solo lectura, referenciada por entorno o fichero privado y nunca escrita en ficheros del repo. `/setup` lo ofrece y no aplica nada sin aceptación. Un test de generación por cliente.
+- **Changelog**: `/setup` puede registrar Kairos como MCP en Claude Code, Codex y OpenCode sin guardar la clave en el repo.
+- **Estado**: borrador
+- **Tiempo humano**: est. 7,47h · real —
+- **Tiempo IA (ejec.)**: est. 4,8h · real —
+- **Supervisión**: est. 1,2h (≈25 % IA) · real —
+- **Previsión IA**: 3,17M in / 275k out tok · 27,2 €
+- **Dependencias**: T-18
+- **Tipo**: backend
+- **Archivos**: `commands/setup.md`, `agent-kits/shared/mcp-register.py`, `agent-kits/shared/test_mcp_register_tres_clientes.py`, `skills/knowledge-services/backends/kairos.py`, `docs/CUSTOMIZATION.md`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Cubre (tests)**: `agent-kits/shared/test_mcp_register_tres_clientes.py`
+- **Revisión**: Lente C (seguridad) obligatoria
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_mcp_register_tres_clientes.py` → todos en verde: un test de generación por cliente y uno de que la clave no aparece en ningún fichero del repo
+  - `python scripts/export-interop.py --check` → exit 0
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-14 — Dado `/setup` con Kairos activo, Cuando el usuario acepta, Entonces Kairos queda registrado como MCP en Claude Code, Codex y OpenCode con la clave de solo lectura, sin escribir la clave en ficheros del repo; los tres formatos tienen test de generación.
+- [ ] Un cliente que no admita el formato degrada con aviso, sin bloquear.
+
+**Subtareas**
+- [ ] RED: generación por cliente con clave canario
+- [ ] Módulo de registro `mcp-register.py` (genérico, recibe el backend por configuración)
+- [ ] Integrar en `/setup`
+- [ ] Regenerar interop
+
+**Notas**: Lente C obligatoria: la clave no puede acabar en `.mcp.json`, `opencode.json` ni `config.toml` versionados. El núcleo no nombra Kairos.
+
+### T-20 — `read_key_file` opcional si la clave de escritura lee (comprobado con una lectura real)
+
+- **Descripción**: `config.read_key_file` deja de ser obligatoria cuando la clave de escritura lee; `/doctor` lo comprueba con una lectura real (`GET /v1/auth/me` y una lectura de prueba) y avisa si falla.
+- **Changelog**: Basta una sola clave si permite leer y escribir; `/doctor` lo comprueba con una lectura real.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,73h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Supervisión**: est. 0,6h (≈25 % IA) · real —
+- **Previsión IA**: 1,58M in / 138k out tok · 13,6 €
+- **Dependencias**: T-04
+- **Tipo**: backend
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `agent-kits/shared/capabilities.py`, `agent-kits/shared/doctor.py`, `skills/knowledge-services/scripts/test_kairos_lectura_sin_read_key.py`
+- **Cubre (tests)**: `skills/knowledge-services/scripts/test_kairos_lectura_sin_read_key.py`
+- **Verificación**:
+  - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_lectura_sin_read_key.py` → todos en verde
+  - `python -m pytest -q agent-kits/shared/test_capabilities.py agent-kits/shared/test_doctor.py` → sin regresiones
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-15 — Dado solo `write_key_file` y una lectura real correcta con ella, Cuando corre `/doctor`, Entonces la capacidad de lectura está sana sin `read_key_file`; si la lectura falla, avisa.
+
+**Subtareas**
+- [ ] RED: solo `write_key_file` con lectura correcta y fallida
+- [ ] Validación opcional
+- [ ] Fila de `/doctor`
+
+**Notas**: sin notas.
+
+### T-21 — `--status` resumido por iniciativa con opción de marcar lo histórico
+
+- **Descripción**: `--status` resume por iniciativa las tareas cerradas anteriores al registro de hitos y ofrece marcarlas como históricas, sin listar cada tarea.
+- **Changelog**: `--status` resume por iniciativa y permite marcar lo antiguo como histórico sin listar tarea a tarea.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,73h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Supervisión**: est. 0,6h (≈25 % IA) · real —
+- **Previsión IA**: 1,58M in / 138k out tok · 13,6 €
+- **Dependencias**: T-20
+- **Tipo**: backend
+- **Archivos**: `skills/knowledge-services/scripts/knowledge-sync.py`, `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/scripts/test_status_por_iniciativa.py`
+- **Cubre (tests)**: `skills/knowledge-services/scripts/test_status_por_iniciativa.py`
+- **Verificación**:
+  - `python -m pytest -q skills/knowledge-services/scripts/test_status_por_iniciativa.py` → todos en verde
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-16 — Dado un ledger con tareas cerradas anteriores al registro de hitos, Cuando se ejecuta `--status`, Entonces resume por iniciativa y ofrece marcarlas como históricas, sin listar cada tarea.
+
+**Subtareas**
+- [ ] RED: ledger con tareas anteriores
+- [ ] Resumen por iniciativa
+- [ ] Marca de histórico (no destructiva)
+
+**Notas**: Cierre de fase: réplica Linux y revisión (Lente C incluida) antes de la Fase 7.
+
+---
+
+## Fase 7 — OAuth del cliente (C-06, F4)
+
+**Estado**: borrador · **Estimado**: 24h IA · **Real**: — · **Coste est.**: 136 € · **Tokens est.**: 17,21M · **Lentes**: A + B + **C** (obligatoria: autenticación y tokens)
+
+> Código de seguridad nuevo; se prueba contra un servidor de autorización falso basado en los RFC.
+
+### T-22 — Módulo OAuth: descubrimiento RFC 9728/8414 y `resource` validado (RFC 8707)
+
+- **Descripción**: Módulo nuevo `oauth-client.py` (solo stdlib) con descubrimiento del recurso protegido (RFC 9728) y del servidor de autorización (RFC 8414), y validación de que el `resource` coincide con el host configurado. Servidor de autorización falso para tests basado solo en lo que piden los RFC. Los hooks no lo importan.
+- **Changelog**: El cliente descubre el servidor de autorización de Kairos y comprueba que el recurso es el host configurado.
+- **Estado**: borrador
+- **Tiempo humano**: est. 8,4h · real —
+- **Tiempo IA (ejec.)**: est. 4,2h · real —
+- **Supervisión**: est. 1,05h (≈25 % IA) · real —
+- **Previsión IA**: 2,77M in / 241k out tok · 23,8 €
+- **Dependencias**: T-04
+- **Tipo**: seguridad
+- **Archivos**: `agent-kits/shared/oauth-client.py`, `skills/knowledge-services/scripts/fixtures/oauth_fake_server.py`, `agent-kits/shared/test_oauth_descubrimiento.py`
+- **Cubre (tests)**: `agent-kits/shared/test_oauth_descubrimiento.py`
+- **Revisión**: Lente C (seguridad) obligatoria
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_oauth_descubrimiento.py` → todos en verde, incl. `resource` que no coincide → rechazo
+  - `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → en verde: hooks sin red ni import del módulo
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-17 — Dado un servidor falso con metadatos RFC 9728 y RFC 8414, Cuando `/setup` descubre el servidor de autorización, Entonces obtiene los endpoints y valida que el `resource` coincide con el host configurado.
+- [ ] El módulo no sigue redirecciones y el nombre del backend no aparece en el núcleo.
+
+**Subtareas**
+- [ ] RED: descubrimiento correcto y `resource` distinto
+- [ ] Descubrimiento y validación
+- [ ] Servidor falso base (metadatos)
+
+**Notas**: Lente C obligatoria en toda la fase. Los endpoints exactos de K4 son incógnita: se prueba contra los RFC y se revalida en T-33.
+
+### T-23 — PKCE con redirección a loopback (`S256`, `state`, puerto efímero)
+
+- **Descripción**: Flujo de autorización con PKCE `S256`, `state` verificado, puerto local efímero en `127.0.0.1`, canje del código y guardado del token `mpo_` en el fichero privado. Ni el `code_verifier` ni el código ni el token aparecen en logs o errores; el listener solo acepta una petición y se cierra.
+- **Changelog**: `/setup` puede obtener un token de Kairos desde el navegador sin copiar claves a mano.
+- **Estado**: borrador
+- **Tiempo humano**: est. 9,6h · real —
+- **Tiempo IA (ejec.)**: est. 4,8h · real —
+- **Supervisión**: est. 1,2h (≈25 % IA) · real —
+- **Previsión IA**: 3,17M in / 275k out tok · 27,2 €
+- **Dependencias**: T-22
+- **Tipo**: seguridad
+- **Archivos**: `agent-kits/shared/oauth-client.py`, `skills/knowledge-services/scripts/fixtures/oauth_fake_server.py`, `agent-kits/shared/test_oauth_pkce_loopback.py`
+- **Cubre (tests)**: `agent-kits/shared/test_oauth_pkce_loopback.py`
+- **Revisión**: Lente C (seguridad) obligatoria
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_oauth_pkce_loopback.py` → todos en verde, incl. `state` incorrecto → rechazo y listener que se cierra
+  - `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → en verde: el canario no aparece
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-18 — Dado un servidor falso, Cuando `/setup` ejecuta PKCE con redirección a loopback, Entonces usa `S256`, `state` verificado y puerto local efímero, canjea el código y guarda el token `mpo_` en el fichero privado.
+- [ ] Ningún secreto (`code_verifier`, código, token) se escribe en repo, journal, logs ni errores.
+
+**Subtareas**
+- [ ] RED: flujo completo contra el servidor falso
+- [ ] PKCE, `state` y listener efímero
+- [ ] Guardado con la validación de permisos actual (POSIX y ACL de Windows)
+- [ ] Mensaje claro si el cortafuegos de Windows impide el loopback
+
+**Notas**: Riesgos: secuestro del puerto de loopback y cortafuegos de Windows.
+
+### T-24 — Flujo de dispositivo (RFC 8628) con `interval` y `slow_down`
+
+- **Descripción**: Flujo de dispositivo para SSH, devcontainers y WSL: muestra URL y código de usuario, sondea respetando `interval` y `slow_down`, y termina con token, denegación o expiración, sin bucle infinito. El `device_code` nunca se imprime ni se registra.
+- **Changelog**: Sin navegador, `/setup` puede obtener un token mostrando una URL y un código.
+- **Estado**: borrador
+- **Tiempo humano**: est. 8,4h · real —
+- **Tiempo IA (ejec.)**: est. 4,2h · real —
+- **Supervisión**: est. 1,05h (≈25 % IA) · real —
+- **Previsión IA**: 2,77M in / 241k out tok · 23,8 €
+- **Dependencias**: T-22
+- **Tipo**: seguridad
+- **Archivos**: `agent-kits/shared/oauth-client.py`, `skills/knowledge-services/scripts/fixtures/oauth_fake_server.py`, `agent-kits/shared/test_oauth_dispositivo.py`
+- **Cubre (tests)**: `agent-kits/shared/test_oauth_dispositivo.py`
+- **Revisión**: Lente C (seguridad) obligatoria
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_oauth_dispositivo.py` → todos en verde: token, `authorization_pending`, `slow_down`, denegación y expiración
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-19 — Dado un entorno sin navegador, Cuando `/setup` usa el flujo de dispositivo (RFC 8628), Entonces muestra URL y código, respeta `interval`/`slow_down`, y termina con token, denegación o expiración.
+- [ ] El `device_code` no aparece en ninguna salida.
+
+**Subtareas**
+- [ ] RED: guion del servidor falso con pending, slow_down, denegado y expirado
+- [ ] Bucle de sondeo acotado
+- [ ] Reloj inyectable para tests rápidos
+
+**Notas**: Reloj y espera inyectables: los tests no duermen de verdad.
+
+### T-25 — Token guardado como la clave, convivencia `mp_`/`mpo_` y tipo de credencial en `/doctor`
+
+- **Descripción**: El token `mpo_` se guarda en el mismo fichero privado que la clave, fuera del repo y con la misma validación de permisos (rechazo con remedio si está abierto o dentro del repo). `knowledge-sync` y `episodic-sync` funcionan igual con `mp_` o `mpo_`; `/doctor` indica el tipo de credencial por su prefijo sin mostrarla.
+- **Changelog**: Una clave `mp_` y un token `mpo_` funcionan igual en la sincronización, y `/doctor` indica cuál se usa sin mostrarla.
+- **Estado**: borrador
+- **Tiempo humano**: est. 7,2h · real —
+- **Tiempo IA (ejec.)**: est. 3,6h · real —
+- **Supervisión**: est. 0,9h (≈25 % IA) · real —
+- **Previsión IA**: 2,37M in / 206k out tok · 20,4 €
+- **Dependencias**: T-23
+- **Tipo**: seguridad
+- **Archivos**: `agent-kits/shared/oauth-client.py`, `agent-kits/shared/mcp-client.py`, `skills/knowledge-services/backends/kairos.py`, `agent-kits/shared/doctor.py`, `agent-kits/shared/test_oauth_convivencia_credenciales.py`
+- **Cubre (tests)**: `agent-kits/shared/test_oauth_convivencia_credenciales.py`
+- **Revisión**: Lente C (seguridad) obligatoria
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_oauth_convivencia_credenciales.py` → todos en verde, incl. fichero con permisos abiertos → rechazo
+  - `python -m pytest -q skills/knowledge-services/scripts/test_knowledge_sync.py skills/knowledge-services/scripts/test_episodic_sync.py` → sin regresiones
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-21 — Dado que coexisten una clave `mp_` y un token `mpo_`, Cuando se ejecutan `knowledge-sync` y `episodic-sync`, Entonces ambos funcionan igual y `/doctor` indica el tipo de credencial sin mostrarla.
+- [ ] El fichero de token se crea con permisos privados y fuera del repo; con permisos abiertos o dentro del repo se rechaza con el remedio.
+
+**Subtareas**
+- [ ] RED: ambas credenciales contra el servidor falso
+- [ ] Reutilizar la validación de permisos actual
+- [ ] Fila de `/doctor` con el tipo
+
+**Notas**: sin notas.
+
+### T-26 — Aviso de caducidad a 14 días desde `/v1/auth/me` y reconexión en `/setup`
+
+- **Descripción**: `/doctor` lee `key.expires_at` de `GET /v1/auth/me` (sin decodificar el token) y avisa ⚠ a 14 días o menos y ❌ al caducar; sin `expires_at` no avisa. `/setup` ofrece reconectar.
+- **Changelog**: `/doctor` avisa 14 días antes de que caduque el token de Kairos y `/setup` ofrece reconectar.
+- **Estado**: borrador
+- **Tiempo humano**: est. 4,8h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Supervisión**: est. 0,6h (≈25 % IA) · real —
+- **Previsión IA**: 1,58M in / 138k out tok · 13,6 €
+- **Dependencias**: T-25
+- **Tipo**: seguridad
+- **Archivos**: `agent-kits/shared/doctor.py`, `agent-kits/shared/capabilities.py`, `skills/knowledge-services/backends/kairos.py`, `commands/setup.md`, `agent-kits/shared/test_oauth_caducidad_aviso.py`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Cubre (tests)**: `agent-kits/shared/test_oauth_caducidad_aviso.py`
+- **Revisión**: Lente C (seguridad) obligatoria
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_oauth_caducidad_aviso.py` → todos en verde, incl. clave `mp_` sin caducidad → sin aviso
+  - `python scripts/export-interop.py --check` → exit 0
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-20 — Dado un token `mpo_` con `key.expires_at` a 14 días o menos, Cuando corre `/doctor`, Entonces avisa de la caducidad (leída de `GET /v1/auth/me`, sin decodificar el token) y `/setup` ofrece reconectar.
+- [ ] `/v1/auth/me` sin `key.expires_at` no es un error ni genera aviso.
+
+**Subtareas**
+- [ ] RED: expires_at a 14 días, ya caducado y ausente
+- [ ] Aviso y estado en `/doctor`
+- [ ] Oferta de reconexión en `/setup`
+
+**Notas**: sin notas.
+
+### T-27 — Diagnóstico del 401 con `WWW-Authenticate` distinto del 401 de clave
+
+- **Descripción**: Un 401 con `WWW-Authenticate` se diagnostica como «este endpoint usa OAuth; para procesos sin cabeza usa `/setup` o una clave», distinto del 401 de clave rechazada.
+- **Changelog**: `/doctor` distingue un endpoint que exige OAuth de una clave rechazada.
+- **Estado**: borrador
+- **Tiempo humano**: est. 2,4h · real —
+- **Tiempo IA (ejec.)**: est. 1,2h · real —
+- **Supervisión**: est. 0,3h (≈25 % IA) · real —
+- **Previsión IA**: 792k in / 69k out tok · 6,8 €
+- **Dependencias**: T-04
+- **Tipo**: seguridad
+- **Archivos**: `agent-kits/shared/mcp-client.py`, `agent-kits/shared/doctor.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/references/kairos.md`, `agent-kits/shared/test_oauth_401_www_authenticate.py`
+- **Cubre (tests)**: `agent-kits/shared/test_oauth_401_www_authenticate.py`
+- **Revisión**: Lente C (seguridad) obligatoria
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_oauth_401_www_authenticate.py` → todos en verde
+
+**Criterios de aceptación**
+- [ ] [GWT] CA-22 — Dado un 401 con `WWW-Authenticate`, Cuando `/doctor` lo diagnostica, Entonces dice que el endpoint usa OAuth y qué hacer, distinto del 401 de clave.
+
+**Subtareas**
+- [ ] RED: 401 con y sin `WWW-Authenticate`
+- [ ] Clase y remedio
+- [ ] Fila en `references/kairos.md`
+
+**Notas**: sin notas.
+
+### T-28 — `/setup`: dos tokens por usuario, `mcp login` por cliente y token del portal para la CI
+
+- **Descripción**: `/setup` crea un token por uso (MCP de agentes y `/setup`), pide solo lectura, o escritura solo si hay publicación o captura, indica el `mcp login` de Claude Code, Codex y OpenCode sin cabecera y documenta el token emitido desde el portal para la CI.
+- **Changelog**: `/setup` guía la obtención de dos tokens de mínimo privilegio, el `mcp login` de cada cliente y el uso en CI.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,6h · real —
+- **Tiempo IA (ejec.)**: est. 1,8h · real —
+- **Supervisión**: est. 0,45h (≈25 % IA) · real —
+- **Previsión IA**: 1,19M in / 103k out tok · 10,2 €
+- **Dependencias**: T-19, T-26
+- **Tipo**: docs
+- **Archivos**: `commands/setup.md`, `skills/knowledge-services/references/kairos.md`, `docs/CUSTOMIZATION.md`, `docs/en/INSTALL.md`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Cubre (tests)**: —
+- **Revisión**: Lente C (seguridad) obligatoria
+- **Verificación**:
+  - `grep -n "mcp login" commands/setup.md` → aparece para los tres clientes
+  - `python scripts/export-interop.py --check` → exit 0
+
+**Criterios de aceptación**
+- [ ] `/setup` crea dos tokens por usuario (MCP de agentes y `/setup`) y pide solo lectura, o escritura solo si hay publicación o captura.
+- [ ] `/setup` indica el `mcp login` de Claude Code, Codex y OpenCode sin cabecera; documenta el token del portal para la CI.
+
+**Subtareas**
+- [ ] Texto de consentimiento mínimo
+- [ ] `mcp login` por cliente (según T-18)
+- [ ] CI con token del portal
+
+**Notas**: sin notas.
+
+### T-29 — Lente C final de F4 y prueba de no-fuga de todos los flujos OAuth
+
+- **Descripción**: Ronda final de revisión de seguridad (Lente C, contexto fresco) de todo el módulo OAuth y enganche de los tres flujos (PKCE, dispositivo, reconexión) al test canario de T-02. Cierra con 0 Critical/Important; el Minor va a deuda.
+- **Changelog**: Los flujos OAuth quedan revisados por seguridad y cubiertos por la prueba de que ningún secreto se filtra.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,6h · real —
+- **Tiempo IA (ejec.)**: est. 1,8h · real —
+- **Supervisión**: est. 0,45h (≈25 % IA) · real —
+- **Previsión IA**: 1,19M in / 103k out tok · 10,2 €
+- **Dependencias**: T-23, T-24, T-25, T-26, T-27, T-28
+- **Tipo**: seguridad
+- **Archivos**: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py`, `agent-kits/shared/oauth-client.py`
+- **Cubre (tests)**: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py`
+- **Revisión**: Lente C (seguridad) obligatoria
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → todos en verde con los flujos OAuth incluidos
+  - `python agent-kits/shared/review-lens-select.py --help` → exit 0; la Lente C se activa por las rutas de autenticación y tokens (selección anotada en el ledger)
+
+**Criterios de aceptación**
+- [ ] Seguridad — Ningún secreto (clave, token, `code_verifier`, código de dispositivo) aparece en repo, journal, logs ni errores tras PKCE, dispositivo y reconexión.
+- [ ] Lente C sin Critical/Important abiertos.
+
+**Subtareas**
+- [ ] Enganchar los flujos OAuth al canario
+- [ ] Lente C de contexto fresco
+- [ ] Corregir Critical/Important
+
+**Notas**: Cierre de fase: réplica Linux y revisión antes de la Fase 8.
+
+---
+
+## Fase 8 — Cierre transversal (C-07, parte final)
+
+**Estado**: borrador · **Estimado**: 6,3h IA · **Real**: — · **Coste est.**: 36 € · **Tokens est.**: 4,52M · **Lentes**: A + B
+
+> Documentación, CHANGELOG, interop, réplica Linux y mantenimiento del ciclo: la parte de C-07 que la evaluación reparte al cierre.
+
+### T-30 — Documentación, CHANGELOG EN/ES e interop de la iniciativa
+
+- **Descripción**: Documentar el cliente Kairos (diagnóstico, journal, `recertify`, hitos, registro MCP y OAuth) con su espejo EN, entradas de `[Unreleased]`/`[Sin publicar]` desde el ledger (skill `changelog-sync`) y regenerar interop. Se mide la huella de contexto por si `/setup` creció.
+- **Changelog**: Documentación y CHANGELOG al día con el cliente Kairos, y los tres runtimes regenerados.
+- **Estado**: borrador
+- **Tiempo humano**: est. 3,27h · real —
+- **Tiempo IA (ejec.)**: est. 2,1h · real —
+- **Supervisión**: est. 0,53h (≈25 % IA) · real —
+- **Previsión IA**: 1,39M in / 120k out tok · 11,9 €
+- **Dependencias**: T-29
+- **Tipo**: docs
+- **Archivos**: `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/CUSTOMIZATION.md`, `docs/FLOWS.md`, `docs/en/FLOWS.md`, `docs/TOKEN-EFFICIENCY.md`, `docs/en/TOKEN-EFFICIENCY.md`, `docs/agents/CONTRACTS.md`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python scripts/export-interop.py --check` → exit 0
+  - `python scripts/lint_plugin.py` → 0 errores
+  - `python -m pytest -q tests/test_context_footprint.py tests/test_source_snapshot.py tests/test_skill_size.py` → en verde
+
+**Criterios de aceptación**
+- [ ] Las piezas nuevas sirven a Claude Code, Codex y OpenCode; `export-interop.py --check` en verde.
+- [ ] `test_nucleo_sin_backend_concreto.py` sigue en verde: el núcleo no nombra Kairos.
+- [ ] CHANGELOG EN y ES con sus entradas y la doc bilingüe actualizada.
+
+**Subtareas**
+- [ ] Docs y espejos EN
+- [ ] `changelog-sync`
+- [ ] Regenerar interop
+- [ ] Tests de huella y tamaño
+
+**Notas**: sin notas.
+
+### T-31 — Réplica de `ci.yml` en Linux y puerta final de suites
+
+- **Descripción**: Replicar `ci.yml` en `python:3.11-slim` (normalizando CRLF con `git -c core.autocrlf=false archive`) y correr linter, evals y suites. Ningún rojo «de siempre» se acepta: se investiga y se arregla. El mismo método se aplica al cierre de cada fase.
+- **Changelog**: La iniciativa pasa la integración continua en Linux antes de publicarse.
+- **Estado**: borrador
+- **Tiempo humano**: est. 1,87h · real —
+- **Tiempo IA (ejec.)**: est. 1,2h · real —
+- **Supervisión**: est. 0,3h (≈25 % IA) · real —
+- **Previsión IA**: 792k in / 69k out tok · 6,8 €
+- **Dependencias**: T-30
+- **Tipo**: test
+- **Archivos**: `tests/`, `evals/`, `scripts/`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python scripts/lint_plugin.py && python evals/check.py` → 0 errores y evals en verde
+  - `python -m pytest -q tests agent-kits skills` → mismo conjunto de fallos previos de Windows o menos; cero rojos en Linux
+
+**Criterios de aceptación**
+- [ ] Réplica de `ci.yml` en Linux en verde.
+- [ ] Copias `.MANUAL-COPY` al día.
+
+**Subtareas**
+- [ ] Réplica en contenedor
+- [ ] Investigar cualquier rojo
+- [ ] Comparar conjuntos, no cuentas, con los fallos conocidos de Windows
+
+**Notas**: sin notas.
+
+### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
+
+- **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.
+- **Estado**: borrador
+- **Tiempo humano**: est. 4,67h · real —
+- **Tiempo IA (ejec.)**: est. 3h · real —
+- **Supervisión**: est. 0,75h (≈25 % IA) · real —
+- **Previsión IA**: 1,98M in / 172k out tok · 17 €
+- **Dependencias**: T-30
+- **Tipo**: devops
+- **Archivos**: `docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, `install/`, `tests/`
+- **Cubre (tests)**: —
+- **Verificación**:
+  - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-12-16-kairos-cliente/tasks.md` → exit 0 y sin aviso de tamaño
+  - `python -m pytest -q tests -k install` → en verde
+
+**Criterios de aceptación**
+- [ ] El ledger queda por debajo del aviso de tamaño.
+- [ ] El instalador despliega las piezas nuevas en los tres runtimes.
+
+**Subtareas**
+- [ ] `ledger-archive.py` si procede
+- [ ] Prueba del instalador
+- [ ] Revisión final de la iniciativa
+
+**Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions).
+
+---
+
+## Fase 9 — Validación con Kairos real (C-08, externa)
+
+**Estado**: borrador · **Estimado**: 3h IA · **Real**: — · **Coste est.**: 17 € · **Tokens est.**: 2,15M · **Lentes**: A + B + **C** · **BLOQUEADA por K4 (externa)**
+
+> Pendiente externo: bloqueada por K4 de Kairos; NO bloquea el cierre de las fases 1-8.
+
+### T-33 — Validación con Kairos real de F4 (K4) — BLOQUEADA, pendiente externo
+
+- **Descripción**: Cuando Kairos publique K4, repetir CA-17..CA-22 contra el servidor real y corregir la diferencia con el servidor falso. Pendientes de K4 declarados: endpoints y `scopes` exactos, cómo emite el portal los dos tokens por usuario, fecha de publicación (la confirma la sesión de Kairos) y que `capabilities.features` y `key.expires_at` coincidan con las fixtures. Una desviación grande de los RFC se presupuesta aparte.
+- **Estado**: borrador
+- **Tiempo humano**: est. 4,8h · real —
+- **Tiempo IA (ejec.)**: est. 3h · real —
+- **Supervisión**: est. 0,75h (≈25 % IA) · real —
+- **Previsión IA**: 1,98M in / 172k out tok · 17 €
+- **Dependencias**: K4 de Kairos publicado (externo)
+- **Tipo**: validación
+- **Archivos**: `tests/integration/kairos-it.py`, `agent-kits/shared/oauth-client.py`, `docs/roadmap/2026-12-16-kairos-cliente/testing/k4-validacion.md`
+- **Cubre (tests)**: —
+- **Revisión**: Lente C (seguridad) obligatoria
+- **Verificación**:
+  - `python tests/integration/kairos-it.py --fase oauth` → con K4 publicado y variables `KAIROS_IT_*`: CA-17..CA-22 en verde contra el servidor real
+
+**Criterios de aceptación**
+- [ ] Pendiente externo: validación con Kairos real cuando publique K4 (no bloquea el cierre de las demás fases).
+- [ ] Las diferencias con el servidor falso quedan corregidas y anotadas en `testing/k4-validacion.md`.
+
+**Subtareas**
+- [ ] Esperar a K4 (externo)
+- [ ] Repetir CA-17..CA-22 contra Kairos real
+- [ ] Corregir diferencias con el servidor falso
+
+**Notas**: BLOQUEADA por K4 (externo): no se implementa en este ciclo. `roadmap-sync.py --cerrar` exige todas las tareas cerradas, así que al cerrar F1-F8 el orquestador la traslada a una iniciativa propia con una cancelación autorizada y motivo explícito (decisión del usuario). Lente C obligatoria al corregir el módulo OAuth.

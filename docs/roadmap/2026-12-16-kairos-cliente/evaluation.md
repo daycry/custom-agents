@@ -17,11 +17,11 @@ generacion:
 | | |
 |---|---|
 | **Fecha** | 2026-12-16 |
-| **Estado** | en-revision |
+| **Estado** | completado |
 | **Prioridad global** | Alta |
 | **Solicitante** | usuario del repo (decisión del 2026-12-16: «implementa todo incluyendo el análisis de oauth») |
 | **Spec** | [`spec.md`](spec.md) |
-| **Plan** | pendiente (handoff a planner) |
+| **Plan** | [`improvement-plan.md`](improvement-plan.md) |
 | **Características evaluadas** | 8 |
 
 ---
@@ -298,3 +298,4 @@ Se aprueban para planificar **C-01 a C-07** (F1-F4 y el transversal), en el orde
 | Fecha | Cambio |
 |-------|--------|
 | 2026-12-16 | Evaluación inicial (8 características, calibrada con la retro de kairos-memory); estado `en-revision` |
+| 2026-12-16 | Nota del plan: el coordinador añade T-34 (relaciones deterministas de hitos y su traducción a `facts` en el adaptador `kairos`, acordada con Kairos y dentro del objetivo del usuario) en C-04: +4,5 h IA base (+5,4 h con margen) y +8,4 h humanas base (1 a 1,5 días). Totales con T-34: 84,0 h IA con margen (70,0 base), 154,1 h humanas con margen, ≈ 8.181 € de referencia y ≈ 1.535 € de ciclo agéntico. Las cifras de esta evaluación no se reescriben: el plan es la fuente vigente |
