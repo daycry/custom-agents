@@ -117,7 +117,7 @@ def test_una_sesion_de_un_turno_sin_ficheros_tocados_no_crea_entrada_y_se_comple
     assert journal.entradas(str(proj)) == []
     assert resultado["descartadas"] == 1 and resultado["materializados"] == 0 and resultado["dead_letter"] == 0
     assert outbox_pendientes(proj) == [] and len(outbox_pendientes(proj, "done")) == 1
-    assert not ensure_log(proj).exists(), "el estado de una sesión descartada no debe quedar en .claude/"
+    assert ensure_log(proj).exists(), "el estado se conserva para contar los turnos de un tramo posterior"
 
 
 def test_una_sesion_sin_turnos_ni_cambios_la_peticion_interna_de_la_app_tampoco_crea_entrada(tmp_path):
@@ -201,3 +201,55 @@ def test_un_resultado_sin_descartes_conserva_sus_claves_de_siempre(tmp_path):
     resultado = materializar(proj)
 
     assert "descartadas" not in resultado and "motivos_descartadas" not in resultado
+
+
+# --- fix1: ante la duda se conserva --------------------------------------------------------------------
+
+def sin_captura(proj):
+    (proj / ".claude" / "dev.json").write_text(json.dumps({"sesion": {"captura": False}}), encoding="utf-8")
+    subprocess.run(["git", "-C", str(proj), "add", "-A"], capture_output=True)
+    subprocess.run(["git", "-C", str(proj), "commit", "-qm", "config"], capture_output=True,
+                   env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x",
+                        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@x"})
+
+
+def test_con_la_captura_apagada_no_se_conocen_los_turnos_y_la_sesion_se_conserva_con_su_motivo(tmp_path):
+    proj, _ = proyecto(tmp_path)
+    sin_captura(proj)
+    for n in range(5):
+        turno(proj, texto=f"turno {n}")
+    cierre(proj)
+
+    resultado = materializar(proj)
+
+    (entrada,) = journal.entradas(str(proj))
+    assert resultado.get("descartadas", 0) == 0
+    assert "captura apagada" in Path(entrada["_path"]).read_text(encoding="utf-8")
+
+
+def test_una_sesion_reanudada_cuenta_los_turnos_de_todos_sus_tramos(tmp_path):
+    proj, _ = proyecto(tmp_path)
+    turno(proj, texto="primer tramo")
+    cierre(proj)
+    primero = materializar(proj)
+    assert journal.entradas(str(proj)) == [] and primero["descartadas"] == 1
+    turno(proj, texto="segundo tramo")
+    cierre(proj)
+
+    segundo = materializar(proj)
+
+    (entrada,) = journal.entradas(str(proj))
+    assert entrada["turnos"] == "2" and segundo.get("descartadas", 0) == 0
+
+
+def test_el_descarte_no_repite_el_escaneo_completo_del_journal(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path)
+    turno(proj)
+    cierre(proj)
+    llamadas = []
+    real = journal._entrada_de_sesion
+    monkeypatch.setattr(journal, "_entrada_de_sesion", lambda *a, **k: llamadas.append(a) or real(*a, **k))
+
+    resultado = materializar(proj)
+
+    assert resultado["descartadas"] == 1 and len(llamadas) == 1, llamadas

@@ -133,3 +133,53 @@ def test_no_toca_ficheros_que_no_son_entradas(diario):
     depurar(proj, "--apply")
 
     assert ajeno.exists()
+
+
+# --- fix1: un campo ausente no es 0 ----------------------------------------------------------------------
+
+LEGADA = ("---\nfecha: 2026-09-05\nsession_id: legada-1\niniciativa: demo\nreason: other\n"
+          'resumen: "Migramos la cola a SQLite y descartamos Redis por el coste"\nfuente: hook\n---\n\n'
+          "## Resumen\n\nMigramos la cola a SQLite y descartamos Redis por el coste\n")
+
+
+def legada(proj, nombre="2026-09-05-abcd1234.md", texto=LEGADA):
+    carpeta = proj / "docs/knowledge/journal"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = carpeta / nombre
+    ruta.write_text(texto, encoding="utf-8")
+    return ruta
+
+
+def test_una_entrada_del_formato_anterior_sin_turnos_ni_resumen_por_no_es_candidata_ni_se_borra(tmp_path):
+    proj, _ = proyecto(tmp_path)
+    ruta = legada(proj)
+
+    assert depurar(proj)["candidatas"] == []
+    assert depurar(proj, "--apply")["borradas"] == [] and ruta.exists()
+
+
+@pytest.mark.parametrize("quitar", ["turnos", "resumen_por"])
+def test_una_entrada_a_la_que_le_falta_uno_de_los_dos_campos_no_es_candidata(tmp_path, quitar):
+    proj, _ = proyecto(tmp_path)
+    ruta = entrada(proj, "incompleta", turnos=0)
+    texto = "\n".join(l for l in ruta.read_text(encoding="utf-8").splitlines() if not l.startswith(quitar + ":"))
+    ruta.write_text(texto + "\n", encoding="utf-8")
+
+    assert depurar(proj, "--apply")["borradas"] == [] and ruta.exists()
+
+
+def test_con_la_captura_apagada_los_turnos_no_son_fiables_y_no_se_borra_nada(tmp_path):
+    proj, _ = proyecto(tmp_path)
+    ruta = entrada(proj, "sin-turnos", turnos=0)
+    (proj / ".claude" / "dev.json").write_text(json.dumps({"sesion": {"captura": False}}), encoding="utf-8")
+
+    resultado = depurar(proj, "--apply")
+
+    assert resultado["candidatas"] == [] and ruta.exists()
+
+
+def test_un_resumen_manual_o_enriquecido_nunca_se_borra(tmp_path):
+    proj, _ = proyecto(tmp_path)
+    manual = entrada(proj, "manual", resumen_por="manual", turnos=0, resumen="Resumen escrito a mano")
+
+    assert depurar(proj, "--apply")["borradas"] == [] and manual.exists()
