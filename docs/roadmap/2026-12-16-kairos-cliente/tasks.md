@@ -28,24 +28,25 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 > **Reglas de ejecución (todas las tareas).** (1) **TDD con commits separados**: primero el commit RED (el test nuevo en rojo, con su salida anotada como `RED:` en el ledger) y después el commit GREEN; nunca juntos. (2) **Nombres de test que describen la conducta** (`test_un_422_desconocido_no_se_reencola`), no el artefacto ni la tarea. (3) **Sin red en los hooks** y sin red real en la suite: todo contra servidores falsos locales y fixtures. (4) **Fixtures de Kairos versionadas** con el commit de origen `6d8590b` (ya en el remoto de Kairos); no se vendoriza un commit no publicado. (5) **Comprobación de privacidad antes de cada commit**: `git grep --cached -lniE '<patrones de datos personales del usuario y la empresa, los de la regla de privacidad del repo>' -- . ':!.claude'` debe salir vacío (sin usuario, correos, empresa ni rutas locales en nada versionado; los informes de origen se citan por título). (6) Todo lo de Kairos entra por `backends/kairos.py` o el cliente MCP genérico; `test_nucleo_sin_backend_concreto.py` en verde. (7) Si una tarea toca `commands/`, `agents/` o `hooks/`: `python scripts/export-interop.py` y `--check`. (8) Al cerrar cada fase: revisión de dos lentes (A + B, y C donde se indica), 0 Critical/Important, Minor a deuda, y réplica de `ci.yml` en Linux (método en T-31). Implementa Claude (`implementer`) y revisa `reviewer` con opus; Codex está suspendido para implementar.
 
-> **Cambio de reparto (usuario, 2026-12-16, «Sí, cread kairos-mem»).** El plugin aparte `kairos-mem` (sale del `client/` de Kairos) lleva el login con Google, el registro del MCP en los tres clientes, las skills y la captura de sesiones. Se cancelan T-18, T-19, T-22, T-23, T-24, T-25, T-27 y T-28 con el motivo «trasladado a kairos-mem por decisión del usuario del 2026-12-16» y entran T-35 (detección y contrato), T-36 (token y llamadas delegadas) y T-37 (sin captura duplicada); T-26, T-29 y T-33 se reconvierten. T-01 y T-02 no cambian. El adaptador `kairos` detecta `kairos-mem` (`KAIROS_MEM_BIN`, PATH, `~/.kairos/install.json`), negocia con `kairos-mem version --json` (`{version, contract}`), obtiene el token con `kairos-mem token --resource <url>` y llama con `kairos-mem call <tool> --json` (cuerpo por stdin); nunca lee un fichero de credenciales y, sin `kairos-mem`, queda el modo con clave `mp_`. Los contratos pasarán a vendorizarse desde `kairos-mem` cuando publique su primera versión.
+> **Cambio de reparto y versión mayor (usuario, 2026-12-16).** «Sí, cread kairos-mem», y después: «la separación de custom-agents y kairos-mem no hace falta que sea compatible con versiones anteriores, vamos a hacerlo limpio y bien con una versión v5.0.0 y v1.0.0 para kairos-mem». El plugin aparte `kairos-mem` v1.0.0 lleva el login con Google, el registro del MCP en los tres clientes, las skills, el transporte, la autenticación y la captura de sesiones. **No hay modo heredado ni clave `mp_`.** Se cancelan T-05, T-18, T-19, T-20, T-22, T-23, T-24, T-25, T-27 y T-28 (motivos en cada tarea) y entran T-35 (detección y contrato), T-36 (llamadas y errores tipados), T-37 (captura de sesiones solo de `kairos-mem`), T-38 (retirada de lo duplicado) y T-39 (migración a la v5.0.0); T-04, T-26, T-29, T-30 y T-33 se reajustan. T-01 y T-02 no cambian. El adaptador `kairos` detecta `kairos-mem` (`KAIROS_MEM_BIN`, PATH, `~/.kairos/install.json`), negocia con `kairos-mem version --json` y llama con `kairos-mem call <tool> --json`; sin él, error claro «instala kairos-mem». **`agent-kits/shared/mcp-client.py` se queda** (genérico, lo usan otros backends): antes de retirar algo, grep de usuarios. Los contratos pasarán a vendorizarse desde `kairos-mem` v1.0.0 al publicarse.
 
-> **Pendientes externos declarados.** La delegación se construye y se prueba contra un doble local de la CLI que cumple el contrato fijado por el usuario. Hasta que `kairos-mem` publique su primera versión y la imagen del servidor de Kairos esté fijada por digest, quedan sin confirmar: los valores reales de `contract` y `expires_at`, y la fecha de publicación. Se cierran en T-33 (bloqueada, no bloquea el cierre de las fases 1-8). F6 (sincronizar el ledger con `team_work_write`) queda fuera: depende de K0.
+> **Pendientes externos declarados.** La delegación se construye y se prueba contra un doble local de la CLI que cumple el contrato fijado por el usuario. Hasta que `kairos-mem` v1.0.0 esté publicado y la imagen del servidor de Kairos fijada por digest quedan sin confirmar los valores reales de `contract` y `expires_at` y la fecha de publicación. Se cierran en T-33 (bloqueada, no bloquea el cierre de las fases 1-8). F6 (sincronizar el ledger con `team_work_write`) queda fuera: depende de K0.
 
+> **Reglas de ejecución (recordatorio).** TDD con commits RED y GREEN separados; nombres de test que describen la conducta; sin red en los hooks; fixtures de Kairos versionadas con `6d8590b`; comprobación de privacidad antes de cada commit; Lente C donde se indica; réplica Linux al cerrar cada fase.
 ---
 
 ## Resumen de progreso
 
 | Fase | Completadas | Total | Progreso | H. humanas (real/est) | H. IA ejec. (real/est) | Supervisión (real/est) | Tokens (real/est) |
-| Fase 2 — Cliente MCP: User-Agent y errores (C-01, F1) | 0 | 3 | 0% | 0 / 14,4h | 0 / 7,8h | 0 / 1,95h | 0 / 5,59M |
+| Fase 2 — Cliente MCP: User-Agent y errores (C-01, F1) | 0 | 3 | 0% | 0 / 8,9h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
 | Fase 3 — `recertify` (C-03, F1) | 0 | 2 | 0% | 0 / 9,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
 | Fase 4 — Journal útil (C-02, F1) | 0 | 5 | 0% | 0 / 16,8h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
 | Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2) | 0 | 6 | 0% | 0 / 26,9h | 0 / 14,4h | 0 / 3,6h | 0 / 10,32M |
-| Fase 6 — Delegación en `kairos-mem`, lectura y `--status` (C-05, F3) | 0 | 5 | 0% | 0 / 13,1h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
-| Fase 7 — Credenciales vía `kairos-mem`: token, caducidad y captura única (C-06, F4) | 0 | 10 | 0% | 0 / 21,6h | 0 / 10,8h | 0 / 2,7h | 0 / 7,74M |
-| Fase 8 — Cierre transversal (C-07, parte final) | 0 | 3 | 0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,57h | 0 / 4,52M |
-| Fase 9 — Validación contra `kairos-mem` publicado (C-08, externa) | 0 | 1 | 0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
-| **TOTAL** | **0** | **37** | **0%** | **0 / 123,9h** | **0 / 68,4h** | **0 / 17,1h** | **0 / 49,04M** |
+| Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3) | 0 | 5 | 0% | 0 / 9,3h | 0 / 6h | 0 / 1,5h | 0 / 4,30M |
+| Fase 7 — Llamadas, errores tipados, retirada de lo duplicado y captura única vía `kairos-mem` (C-06, F4) | 0 | 11 | 0% | 0 / 26h | 0 / 13,8h | 0 / 3,45h | 0 / 9,89M |
+| Fase 8 — Cierre transversal y migración a v5.0.0 (C-07, parte final) | 0 | 4 | 0% | 0 / 14,5h | 0 / 9,3h | 0 / 2,33h | 0 / 6,67M |
+| Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 0 | 1 | 0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
+| **TOTAL** | **0** | **39** | **0%** | **0 / 123,7h** | **0 / 69h** | **0 / 17,25h** | **0 / 49,47M** |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Cimientos transversales (C-07) | 0 | 2 | 0% | 0 / 7h | 0 / 4,5h | 0 / 1,12h | 0 / 3,23M |
 
@@ -141,7 +142,7 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 
 ## Fase 2 — Cliente MCP: User-Agent y errores (C-01, F1)
 
-**Estado**: borrador · **Estimado**: 7,8h IA · **Real**: — · **Coste est.**: 44 € · **Tokens est.**: 5,59M · **Lentes**: A + B + **C** (host fijo, secretos en errores)
+**Estado**: borrador · **Estimado**: 4,8h IA · **Real**: — · **Coste est.**: 27 € · **Tokens est.**: 3,44M · **Lentes**: A + B + **C** (host fijo, secretos en errores)
 
 > Quick win: desbloquea a los proyectos detrás de Cloudflare.
 
@@ -173,47 +174,47 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 
 **Notas**: Patrón existente: creación de la petición en `agent-kits/shared/mcp-client.py` (`http_request`).
 
-### T-04 — Clasificación de errores del cliente: 401, 403, Cloudflare, 429, 5xx y 422, con host fijo
+### T-04 — Clasificación genérica de errores del cliente MCP: 401, 403, Cloudflare, 429, 5xx y 422, con host fijo
 
-- **Descripción**: Ampliar la tabla de clases del cliente para distinguir 401 `unauthorized` (terminal, con rama OAuth si hay `WWW-Authenticate`), 403 `forbidden` (sin permiso, no reintenta), 403 de Cloudflare con `error_code` 1xxx, 429 (`rate_limited`, `quota_exceeded`, `too_many_streams`) reintentable con `Retry-After`, 5xx reintentable con entrega incierta tras escribir, y 422 de código desconocido como rechazo permanente. Redirecciones y host distinto del `resource` se rechazan antes de enviar. Ningún mensaje imprime el token.
-- **Changelog**: Los errores de Kairos se explican por su causa real (credencial, permiso, proxy, límite o rechazo permanente) y un 422 desconocido no se reintenta.
+- **Descripción**: Ampliar la tabla de clases del cliente MCP **genérico** (`agent-kits/shared/mcp-client.py`, que se queda porque lo usan otros backends como `mcp-fixture`) para distinguir 401, 403 `forbidden`, 403 de Cloudflare con `error_code` 1xxx, 429 reintentable con `Retry-After`, 5xx con entrega incierta tras escribir y 422 de código desconocido como rechazo permanente. Redirecciones y host distinto del `resource` se rechazan antes de enviar. Ningún mensaje imprime el token. El adaptador `kairos` ya no usa este cliente (v5.0.0): sus errores son los tipados de `kairos-mem` (T-36).
+- **Changelog**: El cliente MCP genérico explica los errores por su causa real (credencial, permiso, proxy, límite o rechazo permanente) y un 422 desconocido no se reintenta.
 - **Estado**: borrador
-- **Tiempo humano**: est. 6,65h · real —
-- **Tiempo IA (ejec.)**: est. 3,6h · real —
-- **Supervisión**: est. 0,9h (≈25 % IA) · real —
-- **Previsión IA**: 2,37M in / 206k out tok · 20,4 €
+- **Tiempo humano**: est. 5,54h · real —
+- **Tiempo IA (ejec.)**: est. 3h · real —
+- **Supervisión**: est. 0,75h (≈25 % IA) · real —
+- **Previsión IA**: 1,98M in / 172k out tok · 17 €
 - **Dependencias**: T-03
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/mcp-client.py`, `agent-kits/shared/test_mcp_client_clasificacion_errores.py`, `skills/knowledge-services/scripts/fixtures/mcp_fake_server.py`, `skills/knowledge-services/backends/kairos.py`
+- **Archivos**: `agent-kits/shared/mcp-client.py`, `agent-kits/shared/test_mcp_client_clasificacion_errores.py`, `skills/knowledge-services/scripts/fixtures/mcp_fake_server.py`
 - **Cubre (tests)**: `agent-kits/shared/test_mcp_client_clasificacion_errores.py`
 - **Revisión**: Lente C (seguridad) obligatoria
 - **Verificación**:
-  - `python -m pytest -q agent-kits/shared/test_mcp_client_clasificacion_errores.py` → todos en verde, una prueba por clase de la tabla de errores de la spec
+  - `python -m pytest -q agent-kits/shared/test_mcp_client_clasificacion_errores.py` → todos en verde, una prueba por clase de la tabla de errores
   - `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → en verde: el canario no aparece en ningún error
 
 **Criterios de aceptación**
 - [ ] [GWT] CA-04 — Dado un 422 con un código no listado, Cuando se envía un evento, Entonces se marca rechazo permanente y no se reencola.
 - [ ] Un 403 `forbidden` y un 401 `unauthorized` producen clases distintas; el 403 de Cloudflare no sugiere `MEMORY_ALLOWED_ORIGINS`.
-- [ ] 429 respeta `Retry-After` y, si supera el plazo, reencola; 5xx tras una escritura queda como entrega incierta (se concilia).
+- [ ] 429 respeta `Retry-After` y, si supera el plazo, reencola; 5xx tras una escritura queda como entrega incierta.
 - [ ] El cliente no sigue redirecciones ni envía el token a un host distinto del `resource`.
 
 **Subtareas**
 - [ ] RED: un test por fila de la tabla de errores
-- [ ] Clases y remedios en el cliente (genéricos; los textos de Kairos viven en `kairos.py`)
+- [ ] Clases y remedios genéricos en el cliente
 - [ ] Rechazo de redirección y de host distinto
-- [ ] Decidir si `too_many_streams` necesita otro plazo (por defecto se trata igual)
+- [ ] Comprobar con grep quién usa el cliente antes de tocar su interfaz
 
-**Notas**: Lente C obligatoria (host fijo y secretos en errores). El conjunto de códigos 422 es abierto: todo código desconocido es permanente.
+**Notas**: Lente C obligatoria (host fijo y secretos en errores). Genérico: lo usan otros backends. El conjunto de códigos 422 es abierto: todo código desconocido es permanente. Estimación anterior: 3,0 h IA base (con los textos de Kairos).
 
 ### T-05 — Diagnóstico de red y permisos en `/doctor`, `--check` y `references/kairos.md`
 
 - **Descripción**: `/doctor` y `knowledge-sync --check` usan la clasificación de T-04: «bloqueado por el proxy (Cloudflare <código>)», «sin permiso en el proyecto» y «credencial rechazada o caducada», cada uno con su remedio y su fila propia en `references/kairos.md`. Los textos específicos de Kairos viven solo en `backends/kairos.py`.
 - **Changelog**: `/doctor` distingue credencial rechazada, falta de permiso y bloqueo del proxy, con el remedio de cada uno.
-- **Estado**: borrador
-- **Tiempo humano**: est. 4,43h · real —
-- **Tiempo IA (ejec.)**: est. 2,4h · real —
-- **Supervisión**: est. 0,6h (≈25 % IA) · real —
-- **Previsión IA**: 1,58M in / 138k out tok · 13,6 €
+- **Estado**: cancelado
+- **Tiempo humano**: est. 0h · real —
+- **Tiempo IA (ejec.)**: est. 0h · real —
+- **Supervisión**: est. 0h (≈25 % IA) · real —
+- **Previsión IA**: 0k in / 0k out tok · 0 €
 - **Dependencias**: T-04
 - **Tipo**: backend
 - **Archivos**: `agent-kits/shared/doctor.py`, `agent-kits/shared/test_doctor_kairos_diagnostico_red.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/references/kairos.md`, `skills/knowledge-services/scripts/knowledge-sync.py`
@@ -231,7 +232,7 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 - [ ] Remedios en `kairos.py` y filas en `references/kairos.md`
 - [ ] `--check` con el mismo diagnóstico
 
-**Notas**: Cierre de fase: réplica de `ci.yml` en Linux (método en T-31) y revisión antes de la Fase 3.
+**Notas**: Cancelada: los diagnósticos de 401, 403 y Cloudflare del adaptador `kairos` pasan a ser errores tipados de `kairos-mem` traducidos por el adaptador (T-36), por decisión del usuario del 2026-12-16 (v5.0.0 sin modo heredado); los diagnósticos genéricos del cliente MCP siguen en T-04. Estimación anterior: 2,0 h IA base de C-01.
 
 ---
 
@@ -458,7 +459,7 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Supervisión**: est. 0,38h (≈25 % IA) · real —
 - **Previsión IA**: 989k in / 86k out tok · 8,5 €
-- **Dependencias**: T-05
+- **Dependencias**: T-04
 - **Tipo**: backend
 - **Archivos**: `commands/setup.md`, `agent-kits/shared/backend-config.py`, `skills/knowledge-services/scripts/test_id_prefix_dominante.py`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
 - **Cubre (tests)**: `skills/knowledge-services/scripts/test_id_prefix_dominante.py`
@@ -485,7 +486,7 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Supervisión**: est. 0,38h (≈25 % IA) · real —
 - **Previsión IA**: 989k in / 86k out tok · 8,5 €
-- **Dependencias**: T-05
+- **Dependencias**: T-04
 - **Tipo**: backend
 - **Archivos**: `skills/knowledge-services/scripts/knowledge-sync.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_check_no_aplica.py`
 - **Cubre (tests)**: `skills/knowledge-services/scripts/test_check_no_aplica.py`
@@ -621,11 +622,11 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 
 ---
 
-## Fase 6 — Delegación en `kairos-mem`, lectura y `--status` (C-05, F3)
+## Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3)
 
-**Estado**: borrador · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B + **C** (el adaptador nunca lee credenciales)
+**Estado**: borrador · **Estimado**: 6h IA · **Real**: — · **Coste est.**: 34 € · **Tokens est.**: 4,30M · **Lentes**: A + B + **C** (el adaptador nunca lee credenciales)
 
-> Cambio de reparto del 2026-12-16: el registro del MCP y el login viven en el plugin aparte `kairos-mem`; aquí solo se detecta y se delega.
+> v5.0.0 sin modo heredado: todo lo que va hacia Kairos lo hace `kairos-mem` v1.0.0 (transporte, autenticación y registro del MCP). Aquí el adaptador solo lo detecta y negocia el contrato.
 
 ### T-18 — Reverificar los formatos de MCP remoto de Claude Code, Codex y OpenCode
 
@@ -686,11 +687,11 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 
 - **Descripción**: `config.read_key_file` deja de ser obligatoria cuando la clave de escritura lee; `/doctor` lo comprueba con una lectura real (`GET /v1/auth/me` y una lectura de prueba) y avisa si falla.
 - **Changelog**: Basta una sola clave si permite leer y escribir; `/doctor` lo comprueba con una lectura real.
-- **Estado**: borrador
-- **Tiempo humano**: est. 3,73h · real —
-- **Tiempo IA (ejec.)**: est. 2,4h · real —
-- **Supervisión**: est. 0,6h (≈25 % IA) · real —
-- **Previsión IA**: 1,58M in / 138k out tok · 13,6 €
+- **Estado**: cancelado
+- **Tiempo humano**: est. 0h · real —
+- **Tiempo IA (ejec.)**: est. 0h · real —
+- **Supervisión**: est. 0h (≈25 % IA) · real —
+- **Previsión IA**: 0k in / 0k out tok · 0 €
 - **Dependencias**: T-04
 - **Tipo**: backend
 - **Archivos**: `skills/knowledge-services/backends/kairos.py`, `agent-kits/shared/capabilities.py`, `agent-kits/shared/doctor.py`, `skills/knowledge-services/scripts/test_kairos_lectura_sin_read_key.py`
@@ -707,7 +708,7 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 - [ ] Validación opcional
 - [ ] Fila de `/doctor`
 
-**Notas**: sin notas.
+**Notas**: Cancelada: la clave de lectura opcional ya no tiene sentido: con `kairos-mem` v1.0.0 el adaptador no lee ficheros de credenciales, por decisión del usuario del 2026-12-16 (v5.0.0 sin modo heredado). Estimación anterior: 2,0 h IA base de C-05.
 
 ### T-21 — `--status` resumido por iniciativa con opción de marcar lo histórico
 
@@ -718,7 +719,7 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
 - **Previsión IA**: 1,58M in / 138k out tok · 13,6 €
-- **Dependencias**: T-20
+- **Dependencias**: T-35
 - **Tipo**: backend
 - **Archivos**: `skills/knowledge-services/scripts/knowledge-sync.py`, `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/scripts/test_status_por_iniciativa.py`
 - **Cubre (tests)**: `skills/knowledge-services/scripts/test_status_por_iniciativa.py`
@@ -735,44 +736,44 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 
 **Notas**: Cierre de fase: réplica Linux y revisión (Lente C incluida) antes de la Fase 7.
 
-### T-35 — Detección de `kairos-mem` y negociación del contrato en el adaptador `kairos`
+### T-35 — Detección de `kairos-mem` y negociación del contrato; sin modo heredado
 
-- **Descripción**: El adaptador `kairos` detecta `kairos-mem` en este orden: `KAIROS_MEM_BIN`, el PATH y `~/.kairos/install.json` (solo para localizar el binario). Negocia con `kairos-mem version --json`, que devuelve `{version, contract}`, y si el contrato no es compatible degrada con aviso al modo actual con clave `mp_`. Un doble local de la CLI que cumple el contrato sirve para todas las pruebas, sin red.
-- **Changelog**: El plugin detecta si `kairos-mem` está instalado y comprueba que su contrato es compatible; si no está, sigue con la clave de siempre.
+- **Descripción**: En la v5.0.0 todo lo que va hacia Kairos lo hace `kairos-mem` v1.0.0. El adaptador `kairos` lo detecta en este orden: `KAIROS_MEM_BIN`, el PATH y `~/.kairos/install.json` (solo para localizar el binario). Negocia con `kairos-mem version --json` (`{version, contract}`). Si no lo encuentra, o el contrato no es compatible, da un error claro con el remedio «instala kairos-mem» y **no existe modo heredado** (ni claves `mp_`). Un doble local de la CLI que cumple el contrato sirve para todas las pruebas, sin red. `/doctor` lo muestra igual.
+- **Changelog**: El adaptador de Kairos exige `kairos-mem`: lo detecta, comprueba su contrato y, si falta, dice cómo instalarlo.
 - **Estado**: borrador
 - **Tiempo humano**: est. 5,6h · real —
 - **Tiempo IA (ejec.)**: est. 3,6h · real —
 - **Supervisión**: est. 0,9h (≈25 % IA) · real —
 - **Previsión IA**: 2,37M in / 206k out tok · 20,4 €
-- **Dependencias**: T-04
+- **Dependencias**: T-01
 - **Tipo**: backend
 - **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/fixtures/kairos_mem_doble.py`, `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py`, `skills/knowledge-services/references/kairos.md`
 - **Cubre (tests)**: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py`
 - **Verificación**:
-  - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` → todos en verde: orden de detección, contrato compatible, incompatible y ausente
+  - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` → todos en verde: orden de detección, contrato compatible, incompatible y ausente → error claro
   - `python -m pytest -q skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → en verde: el núcleo no nombra Kairos
 
 **Criterios de aceptación**
 - [ ] [GWT] Detección — Dado `KAIROS_MEM_BIN`, un binario en el PATH y `~/.kairos/install.json`, Cuando el adaptador busca `kairos-mem`, Entonces usa ese orden y el primero que existe.
-- [ ] [GWT] Contrato — Dado `kairos-mem version --json` con `{version, contract}` incompatible, Cuando el adaptador negocia, Entonces degrada con aviso al modo con clave `mp_` y no falla.
-- [ ] [GWT] Ausencia — Dado que `kairos-mem` no está, Cuando el adaptador arranca, Entonces sigue en el modo actual con `mp_` sin avisos de error.
+- [ ] [GWT] Contrato — Dado `kairos-mem version --json` con `{version, contract}` incompatible, Cuando el adaptador negocia, Entonces falla con un error claro y el remedio de actualizar `kairos-mem`.
+- [ ] [GWT] Ausencia — Dado que `kairos-mem` no está, Cuando el adaptador arranca, Entonces da el error «instala kairos-mem» y no hay modo heredado.
 - [ ] El adaptador no lee ningún fichero de credenciales; del `install.json` solo toma la ruta del binario.
 
 **Subtareas**
-- [ ] RED: orden de detección con el doble de la CLI
+- [ ] RED: orden de detección y ausencia con el doble de la CLI
 - [ ] Negociación de `version --json`
-- [ ] Degradación a `mp_`
+- [ ] Error claro sin modo heredado
 - [ ] Doble local de la CLI en las fixtures
 
-**Notas**: Lo específico de `kairos-mem` vive solo en `backends/kairos.py`. El doble cumple el contrato que fijó el usuario; los contratos se vendorizarán desde `kairos-mem` cuando publique (T-33).
+**Notas**: Lo específico de `kairos-mem` vive solo en `backends/kairos.py`. El doble cumple el contrato fijado por el usuario; los contratos se vendorizarán desde `kairos-mem` v1.0.0 cuando publique (T-33).
 
 ---
 
-## Fase 7 — Credenciales vía `kairos-mem`: token, caducidad y captura única (C-06, F4)
+## Fase 7 — Llamadas, errores tipados, retirada de lo duplicado y captura única vía `kairos-mem` (C-06, F4)
 
-**Estado**: borrador · **Estimado**: 10,8h IA · **Real**: — · **Coste est.**: 61 € · **Tokens est.**: 7,74M · **Lentes**: A + B + **C** (obligatoria: tokens y credenciales)
+**Estado**: borrador · **Estimado**: 13,8h IA · **Real**: — · **Coste est.**: 78 € · **Tokens est.**: 9,89M · **Lentes**: A + B + **C** (obligatoria: tokens y credenciales)
 
-> El cliente OAuth (PKCE, dispositivo, almacén del token, `mcp login`) se traslada a `kairos-mem`; aquí quedan la delegación, la caducidad avisada y la captura sin duplicar.
+> El adaptador `kairos` llama solo con `kairos-mem call`, traduce sus errores tipados y retira lo que duplica a `kairos-mem` (cliente MCP propio y claves); `mcp-client.py` se queda porque lo usan otros backends.
 
 ### T-22 — Módulo OAuth: descubrimiento RFC 9728/8414 y `resource` validado (RFC 8707)
 
@@ -888,31 +889,31 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 
 ### T-26 — Aviso de caducidad a 14 días con el `expires_at` de `kairos-mem token`
 
-- **Descripción**: `/doctor` avisa ⚠ a 14 días o menos de la caducidad y ❌ al caducar, con el `expires_at` que devuelve `kairos-mem token --resource <url>` (el token se descarta en el acto y no se decodifica). Con una clave `mp_` sigue leyendo `key.expires_at` de `GET /v1/auth/me`; sin `expires_at` no avisa. El remedio apunta a `kairos-mem login`.
+- **Descripción**: `/doctor` avisa ⚠ a 14 días o menos de la caducidad y ❌ al caducar, con el `expires_at` que devuelve `kairos-mem token --resource <url>` (el token se descarta en el acto y no se decodifica). Sin `expires_at` no avisa. El remedio apunta a `kairos-mem login`.
 - **Changelog**: `/doctor` avisa 14 días antes de que caduque la credencial de Kairos y dice cómo reconectar.
 - **Estado**: borrador
-- **Tiempo humano**: est. 3,6h · real —
-- **Tiempo IA (ejec.)**: est. 1,8h · real —
-- **Supervisión**: est. 0,45h (≈25 % IA) · real —
-- **Previsión IA**: 1,19M in / 103k out tok · 10,2 €
+- **Tiempo humano**: est. 2,4h · real —
+- **Tiempo IA (ejec.)**: est. 1,2h · real —
+- **Supervisión**: est. 0,3h (≈25 % IA) · real —
+- **Previsión IA**: 792k in / 69k out tok · 6,8 €
 - **Dependencias**: T-36
 - **Tipo**: seguridad
 - **Archivos**: `agent-kits/shared/doctor.py`, `agent-kits/shared/capabilities.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py`, `skills/knowledge-services/references/kairos.md`
 - **Cubre (tests)**: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py`
 - **Revisión**: Lente C (seguridad) obligatoria
 - **Verificación**:
-  - `python -m pytest -q skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` → todos en verde, incl. `expired` del doble de la CLI y clave `mp_` sin caducidad → sin aviso
+  - `python -m pytest -q skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` → todos en verde, incl. `expired` del doble de la CLI y `expires_at` ausente → sin aviso
 
 **Criterios de aceptación**
-- [ ] [GWT] CA-20 — Dado un `expires_at` a 14 días o menos (de `kairos-mem token` o de `/v1/auth/me`), Cuando corre `/doctor`, Entonces avisa de la caducidad sin decodificar el token y el remedio es `kairos-mem login`.
-- [ ] `/v1/auth/me` o `kairos-mem token` sin `expires_at` no es un error ni genera aviso.
+- [ ] [GWT] CA-20 — Dado un `expires_at` a 14 días o menos devuelto por `kairos-mem token`, Cuando corre `/doctor`, Entonces avisa de la caducidad sin decodificar el token y el remedio es `kairos-mem login`.
+- [ ] Un `token` sin `expires_at` no es un error ni genera aviso.
 
 **Subtareas**
-- [ ] RED: expires_at a 14 días, ya caducado y ausente (doble de la CLI y servidor falso de `mp_`)
+- [ ] RED: expires_at a 14 días, ya caducado y ausente (doble de la CLI)
 - [ ] Aviso y estado en `/doctor`
 - [ ] Remedio con `kairos-mem login`
 
-**Notas**: Mantiene lo de CA-20 con la fuente nueva del `expires_at`. Estimación anterior: 2,0 h IA base (con la reconexión en `/setup`, ahora de `kairos-mem`).
+**Notas**: Estimación anterior: 1,5 h IA base (con la vía `/v1/auth/me` de las claves `mp_`, retirada).
 
 ### T-27 — Diagnóstico del 401 con `WWW-Authenticate` distinto del 401 de clave
 
@@ -977,7 +978,7 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
 - **Previsión IA**: 1,19M in / 103k out tok · 10,2 €
-- **Dependencias**: T-26, T-35, T-36, T-37
+- **Dependencias**: T-26, T-35, T-36, T-37, T-38
 - **Tipo**: seguridad
 - **Archivos**: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/fixtures/kairos_mem_doble.py`
 - **Cubre (tests)**: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py`
@@ -998,85 +999,117 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 
 **Notas**: Reconvertida de «Lente C final de F4 y no-fuga de los flujos OAuth». Cierre de fase: réplica Linux y revisión antes de la Fase 8.
 
-### T-36 — Token y llamadas delegados en `kairos-mem`, sin leer credenciales
+### T-36 — Llamadas con `kairos-mem call` y errores tipados traducidos por el adaptador
 
-- **Descripción**: Con `kairos-mem` presente, el adaptador obtiene el token con `kairos-mem token --resource <url>` (`{token, expires_at}` o error tipado `not_logged_in`, `expired` o `resource_mismatch` con exit distinto de 0) y hace las llamadas con `kairos-mem call <tool> --json` con el cuerpo por stdin. Decisión de seguridad: **por defecto la vía `call`**, de modo que el token no entra en el proceso del plugin ni en sus logs; `token` solo se usa para leer `expires_at` (T-26) y el token se descarta en el acto, sin guardarlo ni registrarlo. El `mcp-client.py` propio con ese token queda solo como respaldo si el contrato de `call` no cubre un caso, con host fijo y sin redirecciones. Nunca lee un fichero de credenciales. Cada error tipado tiene su remedio (`kairos-mem login`).
-- **Changelog**: Con `kairos-mem` instalado, las llamadas a Kairos pasan por él y el plugin nunca toca el token ni sus ficheros.
+- **Descripción**: El adaptador `kairos` hace todas sus llamadas con `kairos-mem call <tool> --json` con el cuerpo por stdin; el token no entra en el proceso del plugin ni en sus logs. `kairos-mem token --resource <url>` (`{token, expires_at}`) solo se usa para leer `expires_at` (T-26) y el token se descarta en el acto. No hay `mcp-client.py` propio ni lectura de ficheros de credenciales. Los errores tipados de `kairos-mem` (`not_logged_in`, `expired`, `resource_mismatch`, con exit distinto de 0, y los de transporte, permisos y proxy que declare su contrato) se traducen a mensajes con su remedio; `/doctor` los muestra (sustituye a los diagnósticos de 401, 403 y Cloudflare del adaptador, T-05).
+- **Changelog**: Las llamadas a Kairos pasan solo por `kairos-mem` y sus errores se explican con el remedio de cada uno, sin que el plugin toque el token.
 - **Estado**: borrador
-- **Tiempo humano**: est. 8,4h · real —
-- **Tiempo IA (ejec.)**: est. 4,2h · real —
-- **Supervisión**: est. 1,05h (≈25 % IA) · real —
-- **Previsión IA**: 2,77M in / 241k out tok · 23,8 €
+- **Tiempo humano**: est. 9,6h · real —
+- **Tiempo IA (ejec.)**: est. 4,8h · real —
+- **Supervisión**: est. 1,2h (≈25 % IA) · real —
+- **Previsión IA**: 3,17M in / 275k out tok · 27,2 €
 - **Dependencias**: T-35, T-04
 - **Tipo**: seguridad
 - **Archivos**: `skills/knowledge-services/backends/kairos.py`, `agent-kits/shared/doctor.py`, `skills/knowledge-services/scripts/fixtures/kairos_mem_doble.py`, `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py`, `skills/knowledge-services/references/kairos.md`
 - **Cubre (tests)**: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py`
 - **Revisión**: Lente C (seguridad) obligatoria
 - **Verificación**:
-  - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` → todos en verde: `call` con cuerpo por stdin, errores tipados y token canario ausente de logs y errores
+  - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` → todos en verde: `call` con cuerpo por stdin, un test por error tipado y token canario ausente de logs y errores
   - `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → en verde: el canario no aparece
 
 **Criterios de aceptación**
-- [ ] [GWT] Delegación — Dado el doble de `kairos-mem`, Cuando el adaptador llama a una herramienta, Entonces ejecuta `kairos-mem call <tool> --json` con el cuerpo por stdin y no recibe ni escribe el token.
-- [ ] [GWT] Errores tipados — Dado `not_logged_in`, `expired` o `resource_mismatch` con exit distinto de 0, Cuando el adaptador pide el token, Entonces muestra el remedio de cada uno y no reintenta.
+- [ ] [GWT] Llamada — Dado el doble de `kairos-mem`, Cuando el adaptador llama a una herramienta, Entonces ejecuta `kairos-mem call <tool> --json` con el cuerpo por stdin y no recibe ni escribe el token.
+- [ ] [GWT] Errores tipados — Dado `not_logged_in`, `expired`, `resource_mismatch` u otro error tipado con exit distinto de 0, Cuando el adaptador lo traduce, Entonces `/doctor` y el mensaje muestran el remedio de cada uno y no reintenta lo terminal.
 - [ ] Ningún secreto (token, stdin de `call`) se escribe en repo, journal, logs ni errores, y el adaptador no abre ficheros de credenciales.
-- [ ] Si `kairos-mem` no está, el modo actual con clave `mp_` funciona igual que antes (respaldo).
+- [ ] El adaptador no importa `mcp-client.py`.
 
 **Subtareas**
 - [ ] RED: `call` y `token` contra el doble, con canario en el token
-- [ ] Errores tipados y remedios
+- [ ] Traducción de errores tipados y remedios
+- [ ] Fila de `/doctor` por error
 - [ ] Criterio de seguridad documentado en `references/kairos.md`
-- [ ] Respaldo `mp_`
 
-**Notas**: Lente C obligatoria. Reemplaza al cliente OAuth propio (T-22..T-25, T-27, T-28, cancelados).
+**Notas**: Lente C obligatoria. Reemplaza al cliente OAuth propio (T-22..T-25, T-27, T-28) y a los diagnósticos de red del adaptador (T-05), cancelados. Sin respaldo: la decisión de v5.0.0 elimina el modo con clave `mp_`.
 
-### T-37 — Sin captura duplicada: con `kairos-mem` se apaga la vía episódica de sesiones y `/doctor` lo muestra
+### T-37 — Captura de sesiones solo de `kairos-mem`: custom-agents envía lo suyo y `/doctor` lo muestra
 
-- **Descripción**: Con `kairos-mem` presente, custom-agents apaga su envío episódico de **sesiones** hacia Kairos, porque esa captura es solo de `kairos-mem`. Sigue enviando lo suyo: lo curado, los hitos y las relaciones del ledger (T-34). Sin `kairos-mem`, todo sigue como hasta ahora. `/doctor` muestra qué vía de sesiones está activa.
-- **Changelog**: Con `kairos-mem` instalado, las sesiones no se envían dos veces a Kairos y `/doctor` indica quién las captura.
+- **Descripción**: Con el adaptador `kairos` activo, la captura de **sesiones** es solo de `kairos-mem`: custom-agents no envía sesiones del journal a Kairos. Sigue enviando lo suyo: lo curado, los hitos y las relaciones del ledger (T-34). El journal local sigue escribiéndose (ADR-010). `/doctor` muestra quién captura las sesiones.
+- **Changelog**: Las sesiones no se envían dos veces a Kairos: las captura `kairos-mem`, y custom-agents envía solo lo curado, los hitos y las relaciones.
 - **Estado**: borrador
-- **Tiempo humano**: est. 6h · real —
-- **Tiempo IA (ejec.)**: est. 3h · real —
-- **Supervisión**: est. 0,75h (≈25 % IA) · real —
-- **Previsión IA**: 1,98M in / 172k out tok · 17 €
+- **Tiempo humano**: est. 4,8h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Supervisión**: est. 0,6h (≈25 % IA) · real —
+- **Previsión IA**: 1,58M in / 138k out tok · 13,6 €
 - **Dependencias**: T-35
 - **Tipo**: backend
 - **Archivos**: `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/backends/kairos.py`, `agent-kits/shared/doctor.py`, `agent-kits/shared/capabilities.py`, `skills/knowledge-services/scripts/test_sin_captura_duplicada.py`, `skills/knowledge-services/references/kairos.md`
 - **Cubre (tests)**: `skills/knowledge-services/scripts/test_sin_captura_duplicada.py`
 - **Verificación**:
-  - `python -m pytest -q skills/knowledge-services/scripts/test_sin_captura_duplicada.py` → todos en verde: con y sin el doble de la CLI, hitos y relaciones se siguen enviando
+  - `python -m pytest -q skills/knowledge-services/scripts/test_sin_captura_duplicada.py` → todos en verde: no se envían sesiones y sí lo curado, los hitos y las relaciones
   - `python -m pytest -q skills/knowledge-services/scripts/test_episodic_sync.py` → sin regresiones
 
 **Criterios de aceptación**
-- [ ] [GWT] Captura única — Dado `kairos-mem` presente, Cuando corre `episodic-sync`, Entonces no envía sesiones del journal a Kairos y sí lo curado, los hitos y las relaciones.
-- [ ] [GWT] Sin `kairos-mem` — Dado que no está, Cuando corre `episodic-sync`, Entonces envía como hasta ahora.
-- [ ] `/doctor` muestra la vía de captura de sesiones activa (`kairos-mem` o custom-agents).
+- [ ] [GWT] Captura única — Dado el adaptador `kairos` activo, Cuando corre `episodic-sync`, Entonces no envía sesiones del journal a Kairos y sí lo curado, los hitos y las relaciones.
+- [ ] `/doctor` muestra que la captura de sesiones es de `kairos-mem`.
 
 **Subtareas**
-- [ ] RED: con y sin el doble
-- [ ] Apagado de la vía de sesiones, no de hitos ni curado
+- [ ] RED: sesiones, hitos y curado con el doble
+- [ ] Apagado del envío de sesiones, no de hitos ni curado
 - [ ] Fila de `/doctor`
 
-**Notas**: El journal local sigue escribiéndose (ADR-010); lo que se apaga es solo su envío a Kairos.
+**Notas**: Estimación anterior: 2,5 h IA base (con el modo sin `kairos-mem`, ya eliminado).
+
+### T-38 — Retirada de lo que duplica a `kairos-mem` en el adaptador `kairos`
+
+- **Descripción**: Con `kairos-mem` v1.0.0 como único camino, se retira del adaptador `kairos` lo que lo duplica: el uso del cliente MCP propio, la lectura de `read_key_file` y `write_key_file` con sus campos de configuración, validaciones y tests, y las partes de las referencias que piden claves. **`agent-kits/shared/mcp-client.py` se queda**: es genérico y lo usan otros backends (el adaptador `mcp-fixture`, `_projection.py` y sus tests). Antes de borrar cada símbolo se comprueba con grep quién lo usa, y el resultado se pega en el ledger.
+- **Estado**: borrador
+- **Tiempo humano**: est. 5,6h · real —
+- **Tiempo IA (ejec.)**: est. 3,6h · real —
+- **Supervisión**: est. 0,9h (≈25 % IA) · real —
+- **Previsión IA**: 2,37M in / 206k out tok · 20,4 €
+- **Dependencias**: T-36, T-37
+- **Tipo**: backend
+- **Archivos**: `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/references/kairos.md`, `skills/knowledge-services/scripts/test_kairos_config.py`, `skills/knowledge-services/scripts/test_kairos_documento.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`, `skills/knowledge-services/scripts/test_kairos_lectura.py`, `skills/knowledge-services/scripts/test_kairos_salud.py`, `skills/knowledge-services/scripts/test_episodic_sync.py`, `evals/cases/skill-knowledge-services.json`
+- **Cubre (tests)**: `skills/knowledge-services/scripts/test_kairos_config.py`, `skills/knowledge-services/scripts/test_kairos_documento.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`, `skills/knowledge-services/scripts/test_kairos_lectura.py`, `skills/knowledge-services/scripts/test_kairos_salud.py`, `skills/knowledge-services/scripts/test_episodic_sync.py`
+- **Verificación**:
+  - `grep -rn "read_key_file\|write_key_file" skills agent-kits commands evals --include=*.py --include=*.md --include=*.json` → sin coincidencias salvo la detección de configuración antigua de T-39
+  - `grep -n "mcp-client\|McpClient" skills/knowledge-services/backends/kairos.py` → sin coincidencias
+  - `python -m pytest -q skills/knowledge-services/scripts agent-kits/shared/test_mcp_client.py agent-kits/shared/test_mcp_client_errores.py agent-kits/shared/test_mcp_client_http.py` → en verde: los backends genéricos y el cliente genérico siguen intactos
+  - `python -m pytest -q skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → en verde
+
+**Criterios de aceptación**
+- [ ] El adaptador `kairos` no usa el cliente MCP propio ni lee `read_key_file` ni `write_key_file`; sus campos de configuración, validaciones y tests asociados desaparecen.
+- [ ] `mcp-client.py` y los backends que lo usan (`mcp-fixture`, `claude_mem`, `kwipu`) siguen sin cambios de comportamiento y con sus tests en verde.
+- [ ] Las referencias y `/setup` (vía `backend-config.py --campos`) ya no piden claves para Kairos.
+- [ ] El ledger incluye la salida del grep de usuarios de cada símbolo retirado.
+
+**Subtareas**
+- [ ] Grep de usuarios de `read_key_file`, `write_key_file` y `McpClient` y pegar la salida
+- [ ] Retirar el cliente MCP propio y las claves de `kairos.py`
+- [ ] Retirar los tests y campos asociados
+- [ ] Ajustar `references/kairos.md` y el caso de evals
+- [ ] Comprobar que los backends genéricos no cambian
+
+**Notas**: Cambio incompatible: va a la v5.0.0 (T-39). La Lente A comprueba que no se retira nada que otro backend use.
 
 ---
 
-## Fase 8 — Cierre transversal (C-07, parte final)
+## Fase 8 — Cierre transversal y migración a v5.0.0 (C-07, parte final)
 
-**Estado**: borrador · **Estimado**: 6,3h IA · **Real**: — · **Coste est.**: 36 € · **Tokens est.**: 4,52M · **Lentes**: A + B
+**Estado**: borrador · **Estimado**: 9,3h IA · **Real**: — · **Coste est.**: 53 € · **Tokens est.**: 6,67M · **Lentes**: A + B
 
-> Documentación, CHANGELOG, interop, réplica Linux y mantenimiento del ciclo: la parte de C-07 que la evaluación reparte al cierre.
+> Documentación, CHANGELOG, migración, interop, réplica Linux y mantenimiento del ciclo: la parte de C-07 que la evaluación reparte al cierre, más la guía de migración de la versión mayor.
 
 ### T-30 — Documentación, CHANGELOG EN/ES e interop de la iniciativa
 
-- **Descripción**: Documentar el cliente Kairos (diagnóstico, journal, `recertify`, hitos, registro MCP y OAuth) con su espejo EN, entradas de `[Unreleased]`/`[Sin publicar]` desde el ledger (skill `changelog-sync`) y regenerar interop. Se mide la huella de contexto por si `/setup` creció.
+- **Descripción**: Documentar el cliente Kairos (diagnóstico, journal, `recertify`, hitos, registro MCP y OAuth) con su espejo EN, entradas de `[Unreleased]`/`[Sin publicar]` desde el ledger (skill `changelog-sync`) y regenerar interop. Se mide la huella de contexto por si `/setup` creció. Menciona la v5.0.0 y la separación con `kairos-mem` v1.0.0 (la migración detallada es de T-39).
 - **Changelog**: Documentación y CHANGELOG al día con el cliente Kairos, y los tres runtimes regenerados.
 - **Estado**: borrador
 - **Tiempo humano**: est. 3,27h · real —
 - **Tiempo IA (ejec.)**: est. 2,1h · real —
 - **Supervisión**: est. 0,53h (≈25 % IA) · real —
 - **Previsión IA**: 1,39M in / 120k out tok · 11,9 €
-- **Dependencias**: T-29
+- **Dependencias**: T-29, T-39
 - **Tipo**: docs
 - **Archivos**: `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/CUSTOMIZATION.md`, `docs/FLOWS.md`, `docs/en/FLOWS.md`, `docs/TOKEN-EFFICIENCY.md`, `docs/en/TOKEN-EFFICIENCY.md`, `docs/agents/CONTRACTS.md`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
 - **Cubre (tests)**: —
@@ -1153,23 +1186,54 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 
 **Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions).
 
+### T-39 — Migración a la v5.0.0: CHANGELOG de cambios incompatibles, guía ES y EN y detección de la configuración antigua en `/doctor`
+
+- **Descripción**: Es un cambio incompatible (custom-agents v5.0.0 con `kairos-mem` v1.0.0). Se escribe la nota en la sección de cambios incompatibles del CHANGELOG (EN y ES), una guía de migración en ES y EN (instalar `kairos-mem`, `kairos-mem login`, quitar `read_key_file` y `write_key_file`, qué pasa con las sesiones) y `/doctor` detecta una configuración antigua con `read_key_file` o `write_key_file` y dice qué hacer. El bump de versión lo hace `python3 scripts/release.py 5.0.0`, no esta tarea.
+- **Changelog**: La versión 5.0.0 separa Kairos en el plugin `kairos-mem`: la guía de migración explica los pasos y `/doctor` detecta la configuración antigua.
+- **Estado**: borrador
+- **Tiempo humano**: est. 4,67h · real —
+- **Tiempo IA (ejec.)**: est. 3h · real —
+- **Supervisión**: est. 0,75h (≈25 % IA) · real —
+- **Previsión IA**: 1,98M in / 172k out tok · 17 €
+- **Dependencias**: T-38
+- **Tipo**: docs
+- **Archivos**: `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/MIGRATION-5.0.md`, `docs/en/MIGRATION-5.0.md`, `docs/README.md`, `docs/en/README.md`, `agent-kits/shared/doctor.py`, `skills/knowledge-services/backends/kairos.py`, `agent-kits/shared/test_doctor_config_antigua_kairos.py`
+- **Cubre (tests)**: `agent-kits/shared/test_doctor_config_antigua_kairos.py`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_doctor_config_antigua_kairos.py` → todos en verde: configuración con `read_key_file` → aviso con el remedio; sin ella → sin aviso
+  - `grep -n "5.0.0" CHANGELOG.md CHANGELOG.es.md docs/MIGRATION-5.0.md docs/en/MIGRATION-5.0.md` → aparece en los cuatro
+  - `python scripts/lint_plugin.py` → 0 errores
+
+**Criterios de aceptación**
+- [ ] [GWT] Migración — Dado un `taxonomy.json` con `read_key_file` o `write_key_file` de Kairos, Cuando corre `/doctor`, Entonces avisa de que es una configuración antigua y dice que debe instalar `kairos-mem` y ejecutar `kairos-mem login`.
+- [ ] La nota de cambios incompatibles figura en `CHANGELOG.md` y `CHANGELOG.es.md`.
+- [ ] La guía de migración existe en ES y EN y está enlazada desde los índices de `docs/`.
+
+**Subtareas**
+- [ ] RED: `/doctor` con configuración antigua
+- [ ] Detección y remedio
+- [ ] CHANGELOG (cambios incompatibles) EN y ES
+- [ ] Guía de migración ES y EN
+
+**Notas**: La versión 5.0.0 la publica `release.py` (mueve `[Unreleased]`, sube los 5 manifiestos y regenera interop); esta tarea solo deja la documentación y la detección listas.
+
 ---
 
-## Fase 9 — Validación contra `kairos-mem` publicado (C-08, externa)
+## Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa)
 
 **Estado**: borrador · **Estimado**: 3h IA · **Real**: — · **Coste est.**: 17 € · **Tokens est.**: 2,15M · **Lentes**: A + B + **C** · **BLOQUEADA por K4 (externa)**
 
-> Pendiente externo: bloqueada hasta que `kairos-mem` publique su primera versión y la imagen del servidor de Kairos esté fijada por digest; NO bloquea el cierre de las fases 1-8.
+> Pendiente externo: bloqueada hasta que `kairos-mem` v1.0.0 esté publicado y la imagen del servidor de Kairos fijada por digest; NO bloquea el cierre de las fases 1-8.
 
-### T-33 — Validar contra `kairos-mem` publicado y la imagen del servidor fijada por digest — BLOQUEADA, pendiente externo
+### T-33 — Validar contra `kairos-mem` v1.0.0 publicado y la imagen del servidor fijada por digest — BLOQUEADA, pendiente externo
 
-- **Descripción**: Cuando `kairos-mem` publique su primera versión y la imagen del servidor de Kairos esté fijada por digest, repetir contra ambos reales el contrato de delegación: `version --json`, `token`, `call`, errores tipados, caducidad y diagnósticos de 401/403/Cloudflare. Los contratos pasan entonces a vendorizarse desde `kairos-mem` (evolución de T-01, sin rehacerla). Pendientes externos declarados: primera versión publicada de `kairos-mem`, digest de la imagen del servidor, valores reales de `contract` y de `expires_at`, y fecha de publicación (la confirma la sesión de `kairos-mem`). Una desviación grande se presupuesta aparte.
+- **Descripción**: Cuando `kairos-mem` publique su primera versión y la imagen del servidor de Kairos esté fijada por digest, repetir contra ambos reales el contrato de delegación: `version --json`, `token`, `call`, errores tipados, caducidad y diagnósticos de 401/403/Cloudflare. Los contratos pasan entonces a vendorizarse desde `kairos-mem` (evolución de T-01, sin rehacerla). Pendientes externos declarados: `kairos-mem` v1.0.0 publicado, digest de la imagen del servidor, valores reales de `contract` y de `expires_at`, y fecha de publicación (la confirma la sesión de `kairos-mem`). Una desviación grande se presupuesta aparte.
 - **Estado**: borrador
 - **Tiempo humano**: est. 4,8h · real —
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
 - **Previsión IA**: 1,98M in / 172k out tok · 17 €
-- **Dependencias**: primera versión publicada de `kairos-mem` y imagen del servidor de Kairos fijada por digest (externo)
+- **Dependencias**: `kairos-mem` v1.0.0 publicado e imagen del servidor de Kairos fijada por digest (externo)
 - **Tipo**: validación
 - **Archivos**: `tests/integration/kairos-it.py`, `skills/knowledge-services/backends/kairos.py`, `docs/roadmap/2026-12-16-kairos-cliente/testing/kairos-mem-validacion.md`
 - **Cubre (tests)**: —
