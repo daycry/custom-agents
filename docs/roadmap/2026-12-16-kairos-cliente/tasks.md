@@ -58,7 +58,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 ## Fase 1 — Cimientos transversales (C-07)
 
-**Estado**: en-revision · **Estimado**: 4,5h IA · **Real**: — · **Coste est.**: 26 € · **Tokens est.**: 3,23M · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 4,5h IA · **Real**: — · **Coste est.**: 26 € · **Tokens est.**: 3,23M · **Lentes**: A + B
 
 > Contratos congelados y tests de seguridad antes de tocar código: todo lo demás se apoya en ellos.
 
@@ -109,7 +109,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py (fix1)`
 
 - **Descripción**: Test reutilizable que, tras cada flujo (cliente MCP, `knowledge-sync`, `episodic-sync`, doctor y, cuando exista, OAuth), busca un valor canario (clave, token, `code_verifier`, código de dispositivo) en el repo, el journal, los logs y los mensajes de error. Test estático de que ningún fichero de `hooks/` importa ni abre conexiones de red ni importa el módulo OAuth. Test de que el cliente no envía el token a otro host ni sigue redirecciones. Los flujos OAuth se enchufan cuando existen (T-22 a T-29).
 - **Changelog**: Se comprueban automáticamente tres garantías: ningún secreto aparece en ficheros ni mensajes, los hooks no usan red y el token no sale a otro host.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 4,2h · real —
 - **Tiempo IA (ejec.)**: est. 2,7h · real —
 - **Supervisión**: est. 0,67h (≈25 % IA) · real —
@@ -1328,4 +1328,22 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py (fix1)` fal
 
 Selección (`review-lens-select`, `af5bfb6..3a3622b`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 7 Minor. Por tarea: T-01 limpia, T-02 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: Fase 1 (T-01, T-02) - Minor de T-01 corregidos; 1 Important del canario del cliente MCP en T-02 y 1 Minor al fix2 (T-01, T-02)
+
+**Veredicto del plugin**: gaps (T-02)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"fix2","estado":"pendiente","evidencia":"test_seguridad_transversal_kairos_cliente.py:243; servidor_kairos_cooperante.py:45-54 (sondas scratchpad kc/rev2/sondas)","gap":"los dos casos cliente-mcp no ejercitan ninguna herramienta: McpClient anade otro /mcp/ y pide /mcp/mcp/, el servidor responde 404 y herramientas_llamadas cuenta cualquier cuerpo sin mirar ruta ni estado; una fuga solo en lecturas no la detectaria ningun caso","grado":"Important","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix2","estado":"pendiente","evidencia":"test_seguridad_transversal_kairos_cliente.py:230","gap":"doctor-falla-la-politica fallo 1 de 7 con la maquina cargada: la prueba tarda entre 8 y 75 s frente a un timeout de 60","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R2:T-01,T-02","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"canario de secretos y servidor cooperante"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"b44adf9~1..c31b33c"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | los dos casos cliente-mcp no ejercitan ninguna herramienta: McpClient anade otro /mcp/ y pide /mcp/mcp/, el servidor responde 404 y herramientas_llamadas cuenta cualquier cuerpo sin mirar ruta ni estado; una fuga solo en lecturas no la detectaria ningun caso (A) | T-02 | pendiente: fix2 | test_seguridad_transversal_kairos_cliente.py:243; servidor_kairos_cooperante.py:45-54 (sondas scratchpad kc/rev2/sondas) |
+| 2 | Minor | doctor-falla-la-politica fallo 1 de 7 con la maquina cargada: la prueba tarda entre 8 y 75 s frente a un timeout de 60 (B) | T-02 | pendiente: fix2 | test_seguridad_transversal_kairos_cliente.py:230 |
+
+Selección (`review-lens-select`, `b44adf9~1..c31b33c`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 1 Minor. Por tarea: T-01 limpia, T-02 con hallazgos.
 <!-- fin del registro de revisión -->
