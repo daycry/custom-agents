@@ -1979,7 +1979,7 @@ def _linea_backend_no_sano(cap_id, estado, detalle):
 
 def _lineas_capacidades_backend(cap_id, capacidades):
     """Convierte las capacidades declaradas por health() en filas del informe."""
-    estados = {"off": INFO, "sano": OK, "degradado": AVISO, "error": AVISO}
+    estados = {"off": INFO, "sano": OK, "degradado": AVISO, "error": AVISO, "no_aplica": INFO}
     if not isinstance(capacidades, list):
         return []
     filas = []

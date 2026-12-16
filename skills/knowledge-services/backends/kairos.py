@@ -400,6 +400,12 @@ def _fila(nombre, detalle="Sonda de solo lectura correcta", remedio=None):
             "detalle": detalle, "remedio": remedio}
 
 
+def _fila_no_aplica(nombre):
+    """Capacidad opcional desactivada por configuración: no se sondea y no cuenta como fallo."""
+    return {"nombre": nombre, "estado": "no_aplica",
+            "detalle": "Desactivada: ni `journal` ni `hitos` est\u00e1n activados", "remedio": None}
+
+
 def _remedio_sonda(sonda):
     if sonda.get("http_status") in (403, 421):
         return ("A\u00f1ade el origen exacto a MEMORY_ALLOWED_ORIGINS del .env "
@@ -505,13 +511,15 @@ def health(cfg):
         return {"estado": "error", "detalle": str(error)}
 
     args = {"project_id": cfg["project_id"]}
+    captura_activa = bool(cfg.get("journal") or cfg.get("hitos"))
     inicio_lectura = lectura.initialize()
     listado = inicio_lectura if "error" in inicio_lectura else lectura.list_tools()
     politica_lectura = listado if "error" in listado else lectura.call_tool("capture_policy", args)
     fila_lectura = _fila_sondeada("lectura", _CAPACIDADES[0][1], _herramientas(listado), politica_lectura)
     filas = [_fila_con_aviso_mcp(fila_lectura, inicio_lectura, listado, politica_lectura)]
     if escritura is None:
-        filas.extend(_fila(nombre, "Sin clave de escritura", "Configura write_key_file")
+        filas.extend(_fila_no_aplica(nombre) if nombre == "captura" and not captura_activa
+                     else _fila(nombre, "Sin clave de escritura", "Configura write_key_file")
                      for nombre, _ in _CAPACIDADES[1:])
     else:
         inicio = escritura.initialize()
@@ -522,6 +530,9 @@ def health(cfg):
         if "error" not in listado and politica.get("http_status") != 401:
             manifiesto = escritura.call_tool("document_manifest", {**args, "limit": 1})
         for nombre, requisitos in _CAPACIDADES[1:]:
+            if nombre == "captura" and not captura_activa:
+                filas.append(_fila_no_aplica(nombre))
+                continue
             sonda = manifiesto if nombre == "reconciliaci\u00f3n" else politica
             fila = _fila_sondeada(nombre, requisitos, herramientas, sonda)
             filas.append(_fila_con_aviso_mcp(fila, inicio, listado, politica, sonda))
@@ -529,9 +540,11 @@ def health(cfg):
     entrega = _fila_entrega(cfg, vencimiento)
     if entrega is not None:
         filas.append(entrega)
-    sanas = sum(fila["estado"] == "sano" for fila in filas)
-    return {"estado": "sano" if sanas == len(filas) else "degradado",
-            "detalle": f"{sanas} de {len(filas)} capacidades sanas", "capacidades": filas}
+    aplicables = [fila for fila in filas if fila["estado"] != "no_aplica"]
+    sanas = sum(fila["estado"] == "sano" for fila in aplicables)
+    no_aplican = len(filas) - len(aplicables)
+    detalle = f"{sanas} de {len(aplicables)} capacidades sanas" + (f" \u00b7 {no_aplican} no aplica" if no_aplican else "")
+    return {"estado": "sano" if sanas == len(aplicables) else "degradado", "detalle": detalle, "capacidades": filas}
 
 
 def puede_leer(cfg):

@@ -583,6 +583,10 @@ def main(argv=None):
             texto += f" · no_verificado: {verificacion['no_verificado']}"
         if verificacion.get("aviso"):
             texto += f"\naviso: {verificacion['aviso']}"
+        capacidades = [c for c in salud.get("capacidades") or [] if isinstance(c, dict)]
+        fallan = [str(c.get("nombre")) for c in capacidades if c.get("estado") not in ("sano", "no_aplica")]
+        if fallan and salud.get("estado") != "sano":
+            texto += f"\nfalla: {', '.join(fallan)}"
         print(json.dumps(salida, ensure_ascii=False, indent=2) if args.json else texto)
         return 0 if salud.get("estado") == "sano" and verificacion.get("ok") else 1
 
