@@ -3,12 +3,12 @@ design: n/a
 test-plan: n/a (sin UI)
 generacion:                # ventana compartida con tasks.md
   inicio: 2026-12-16T17:56:16Z
-  fin: 2026-12-16T18:37:53Z
+  fin: 2026-12-16T18:41:26Z
   fuente: estimado
   tokens_reales: null
   eur: null
   horas_ia: 0.1   # estimado a juicio: reloj de la ventana, sin tokens medidos (el meter degradó: sin transcripciones)
-  duracion: 42m
+  duracion: 45m
   ratio_usado: 716989.5
 ---
 
@@ -192,7 +192,7 @@ El plugin se comporta como cliente de Kairos sin centralizar nada en el servidor
 
 - **Nada se centraliza en Kairos** (spec, decisión 1): redacción, cola, curación, journal, hitos y `/doctor` siguen en el plugin (ADR-018, ADR-010).
 - **Separación limpia, versión mayor (usuario, 2026-12-16):** «la separación de custom-agents y kairos-mem no hace falta que sea compatible con versiones anteriores, vamos a hacerlo limpio y bien con una versión v5.0.0 y v1.0.0 para kairos-mem». El plugin aparte `kairos-mem` v1.0.0 lleva transporte, autenticación (login con Google), registro del MCP en los tres clientes, skills y la captura de sesiones. Se cancelan T-05, T-18, T-19, T-20, T-22..T-25, T-27 y T-28 y entran T-35..T-39.
-- **Sin modo heredado ni clave `mp_`:** el adaptador `kairos` detecta `kairos-mem` (`KAIROS_MEM_BIN`, PATH, `~/.kairos/install.json`), negocia con `kairos-mem version --json` (`{version, contract}`) y llama con `kairos-mem call <tool> --json` (cuerpo por stdin). Si no lo encuentra, error claro con el remedio «instala kairos-mem». **Criterio de seguridad:** el token no entra en el proceso del plugin; `kairos-mem token --resource <url>` solo sirve para leer `expires_at` y se descarta en el acto. Los errores tipados de `kairos-mem` (`not_logged_in`, `expired`, `resource_mismatch`, …) los traduce el adaptador y los muestra `/doctor`.
+- **Sin modo heredado ni clave `mp_`:** el adaptador `kairos` detecta `kairos-mem` (`KAIROS_MEM_BIN`, PATH, `~/.kairos/install.json`), negocia con `kairos-mem version --json` (`{"contract": "1"}`) y llama con `kairos-mem call <tool> --json` (cuerpo por stdin). Si no lo encuentra, error claro con el remedio «instala kairos-mem». **Criterio de seguridad:** el token nunca entra en el proceso del plugin; `kairos-mem token` es un comando avanzado que custom-agents no usa. Contrato CLI v1 acordado con la sesión de `kairos-mem`: salidas 0 ok, 2 `not_logged_in`, 3 `expired`, 4 `resource_mismatch`, 5 transitorio (`retry_after`), 6 `insufficient_scope`, 7 rechazo permanente (`server_code`, `http_status`), 8 incierto, 64 uso, con el error como JSON por stdout; `call` admite `--root`, `--project` y `--timeout-ms`, y `status --json --root <dir>` da `{logged_in, resource, project_id, scopes, expires_at, capture}`. La cola traduce 5 a reintento, 7 a dead-letter con motivo y 8 a incierto conciliado con `event_status`; 2, 3 y 6 dan error con remedio (`kairos-mem login`, `kairos-mem login --scope write`).
 - **Retirada de lo duplicado (T-38):** fuera del adaptador `kairos` el cliente MCP propio y `read_key_file`/`write_key_file`. **`mcp-client.py` se queda**: es genérico y lo usan otros backends; antes de retirar nada se comprueba con grep quién lo usa.
 - **Captura de sesiones solo de `kairos-mem`:** custom-agents no envía sesiones a Kairos; envía lo curado, los hitos y las relaciones (T-34, T-37).
 - **Todo lo de Kairos entra por `backends/kairos.py`**; el núcleo no nombra un backend (`test_nucleo_sin_backend_concreto.py`).
@@ -215,7 +215,7 @@ El plugin se comporta como cliente de Kairos sin centralizar nada en el servidor
 | `agent-kits/shared/journal.py` | Modificar | Filtro, resumen y depuración |
 | `agent-kits/shared/knowledge-curation.py` | Modificar | `recertify` y evidencia |
 | `agent-kits/knowledge-curator/curator-gate.py` | Modificar | Admite el recertificado y la evidencia |
-| `agent-kits/shared/doctor.py` | Modificar | Errores tipados, caducidad, captura de sesiones y configuración antigua |
+| `agent-kits/shared/doctor.py` | Modificar | Errores por código de salida, caducidad (`status`), captura de sesiones y configuración antigua |
 | `skills/knowledge-services/backends/kairos.py` | Modificar | Delegación en `kairos-mem`, errores tipados, hitos y `category` condicional; se retiran el cliente MCP propio y las claves |
 | `skills/knowledge-services/scripts/knowledge-sync.py y episodic-sync.py` | Modificar | `--check`, `--dry-run --verbose`, `--status`, aviso |
 | `commands/setup.md` | Modificar | `sesion.resumen` e `id_prefix` |
@@ -232,7 +232,7 @@ El plugin se comporta como cliente de Kairos sin centralizar nada en el servidor
 - La investigación de T-08 puede arrancar en paralelo con la Fase 2 para no retrasar F1 si hay que preguntar al usuario.
 - T-38 (retirada) va después de T-36 y T-37: no se retira lo duplicado hasta que la delegación funciona.
 - **Bloqueado externamente:** T-33 (`kairos-mem` v1.0.0 publicado e imagen del servidor de Kairos fijada por digest). No bloquea el cierre de las fases 1-8; `roadmap-sync.py --cerrar` exige todas las tareas cerradas, así que el orquestador la traslada a una iniciativa propia con una cancelación autorizada y motivo al cerrar.
-- Los contratos de la CLI `kairos-mem` (`version`, `token`, `call`) los fija el usuario; se prueban con un doble local hasta que publique.
+- El contrato CLI v1 de `kairos-mem` (`version`, `status`, `call`, códigos de salida) está acordado con su sesión; se prueba con un doble local y los esquemas se vendorizarán desde `kairos-mem/contracts/cli/v1/`.
 - T-40 (marketplace, oferta de instalación en `/setup` y guarda contra dependencias duras) queda bloqueada externamente en el `ref`/`sha` hasta que exista el tag o el SHA de `kairos-mem` v1.0.0; sus adaptaciones de `release.py`, linter y tests se hacen antes con TDD.
 - La publicación de la v5.0.0 la hace `python3 scripts/release.py 5.0.0`.
 
@@ -279,6 +279,7 @@ El plugin se comporta como cliente de Kairos sin centralizar nada en el servidor
 
 | Fecha | Cambio |
 |-------|--------|
+| 2026-12-16 | Contrato CLI v1 de `kairos-mem` aceptado por su sesión: T-26 usa `status` (sin `token`), T-36 usa `call` con `--root`/`--project`/`--timeout-ms` y traduce los códigos de salida a la cola, T-37 decide por `capture` del proyecto y T-35 negocia `contract` 1 (cadena); los esquemas se vendorizarán desde `kairos-mem/contracts/cli/v1/` |
 | 2026-12-16 | Añade T-40 (`kairos-mem` en el marketplace, sin dependencia dura en `plugin.json`: el usuario descartó declararla; `/setup` ofrece instalarlo al activar Kairos y un test impide dependencias duras de un backend; bloqueada externamente en el tag o SHA) a la Fase 8 y recalcula totales |
 | 2026-12-16 | Versión mayor sin modo heredado (usuario: custom-agents v5.0.0 y `kairos-mem` v1.0.0): se cancelan T-05 y T-20; entran T-38 (retirada de lo duplicado) y T-39 (migración); T-04, T-26, T-35, T-36, T-37, T-29, T-30 y T-33 se reajustan; `mcp-client.py` se queda. Totales recalculados |
 | 2026-12-16 | Cambio de reparto (usuario, «Sí, cread kairos-mem»): se cancelan T-18, T-19, T-22..T-25, T-27 y T-28 («trasladado a kairos-mem por decisión del usuario del 2026-12-16»); entran T-35 (detección y contrato), T-36 (token y llamadas delegadas) y T-37 (sin captura duplicada); T-26, T-29 y T-33 se reconvierten. Totales recalculados |
