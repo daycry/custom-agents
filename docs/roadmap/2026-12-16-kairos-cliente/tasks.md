@@ -156,6 +156,10 @@ RED: `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py (fix1)`
 
 
 
+**Evidencia deuda (2026-12-17)** — RED `7cffd1d`, GREEN `477ee40`: `whoami` escribe en la página OEM; `private_key_dir` lo decodifica con `errors="replace"` porque solo usa el SID (ASCII). `python -m pytest -q tests/test_kairos_it_clave_privada.py` → `4 passed` (incluye un nombre con el byte 0x81 de cp850).
+
+
+
 **Notas**: Es el oráculo de los criterios de seguridad de la spec; T-29 engancha en él los flujos OAuth.
 
 ---
@@ -171,6 +175,9 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py (fix2)` fal
 
 
 RED: `tests/test_kairos_it_clave_privada.py (deuda de la Fase 1)` falló con AssertionError: private_key_dir lanza powershell.exe (~1 s en reposo, mas de 10 s con carga) · 2026-12-17.
+
+
+RED: `tests/test_kairos_it_clave_privada.py (whoami OEM)` falló con UnicodeDecodeError: 'charmap' codec can't decode byte 0x81 (whoami en cp850 decodificado como cp1252) · 2026-12-17.
 
 ## Fase 2 — Cliente MCP: User-Agent y errores (C-01, F1)
 
@@ -305,7 +312,7 @@ RED: `agent-kits/shared/test_mcp_client_clasificacion_errores.py (fix1)` falló 
 
 ## Fase 3 — `recertify` (C-03, F1)
 
-**Estado**: en-progreso · **Estimado**: 4,8h IA · **Real**: — · **Coste est.**: 27 € · **Tokens est.**: 3,44M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 4,8h IA · **Real**: — · **Coste est.**: 27 € · **Tokens est.**: 3,44M · **Lentes**: A + B + **C** (el curador es el único que decide y escribe en `approved/`)
 
 > Acotada y sin dependencias externas; toca el canon del curador (ADR-018).
 
@@ -313,14 +320,14 @@ RED: `agent-kits/shared/test_mcp_client_clasificacion_errores.py (fix1)` falló 
 
 - **Descripción**: Nueva operación `recertify` que, para un ID ya presente en `approved/` sin recibo, genera un candidato con recibo que conserva ID, ruta y cuerpo. El curador lo aprueba por la vía normal (ADR-018) y `curator-gate.py` lo admite sin `id_collision`. No se edita `approved/` a mano ni hay otra vía de reescritura.
 - **Changelog**: Una entrada aprobada antigua sin recibo se puede recertificar por la vía normal del curador, sin editar el almacén a mano.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 7,2h · real —
 - **Tiempo IA (ejec.)**: est. 3,6h · real —
 - **Supervisión**: est. 0,9h (≈25 % IA) · real —
 - **Previsión IA**: 2,37M in / 206k out tok · 20,4 €
 - **Dependencias**: ninguna
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/knowledge-curator/curator-gate.py`, `agent-kits/shared/test_knowledge_curation_recertify.py`, `docs/agents/knowledge-curator.md`
+- **Archivos**: `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/knowledge-curator/curator-gate.py`, `agent-kits/shared/test_knowledge_curation_recertify.py`, `agent-kits/shared/test_knowledge_curation_recertify_integridad.py`, `docs/agents/knowledge-curator.md`
 - **Cubre (tests)**: `agent-kits/shared/test_knowledge_curation_recertify.py`
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_knowledge_curation_recertify.py` → todos en verde; incluye que el cuerpo es idéntico byte a byte
@@ -342,10 +349,20 @@ RED: `agent-kits/shared/test_mcp_client_clasificacion_errores.py (fix1)` falló 
 - Diseño: `recertify` solo propone (`pending/`, con `recertifica_sha256`); la aprobación por `apply_decision` no publica nada: comprueba que la entrada de esa ruta sigue con esos bytes, mismo id y cuerpo, y que pasa las reglas de aprobación, retira el candidato y escribe el recibo. `propose` gana un parámetro interno `owned` para permitir el nombre ya presente en `approved/`. Un candidato normal que copia un id existente sigue dando `id_collision` (test). Reglas comunes en `knowledge-curation-rules.py` (`validar_recertificacion`); documentado en `docs/agents/knowledge-curator.md`.
 - Duda: un candidato forjado a mano con `recertifica_sha256` solo puede dar recibo a una entrada de su misma ruta cuyos bytes, id y cuerpo coinciden, pero sigue pasando por el juicio del curador (ADR-018); no hay una vía que escriba en `approved/`.
 
+**Evidencia fix1 (2026-12-17)** — RED `98a2e32`, GREEN `5f83867`:
+- C1: las comprobaciones de recibo viven ahora en el gate y en `apply` (reglas comunes `estado_de_recibos` y `errores_de_recibo`), no solo en `recertify`. `already_certified` y `changed_after_certification` bloquean en los tres. **Decisión de seguridad:** una entrada editada a mano tras su recibo no se recertifica (ni siquiera con aviso al curador): aprobar su recibo la blanquearía; la vía es revertir o proponer el contenido como entrada nueva. Documentada en `docs/agents/knowledge-curator.md`.
+- C2: el frontmatter del candidato (sin `recertifica_sha256`) debe coincidir con el de la entrada (sin `estado`): `fuentes`, `tags`, `category`, evidencia, origen y claves nuevas se rechazan en el gate y en `apply`. `propose(..., recertification=True)` no atribuye `content_origin` ni `proposed_by`: conserva los de la entrada o no pone ninguno.
+- B1: la comparación de cuerpos y el hash normalizan CRLF y BOM en los tres sitios; el candidato conserva un único final de línea. El gate sigue leyendo en modo texto (volver a binario rompía la lista negra con CRLF).
+- B2 (Minor): `hash_lf` (sin BOM, CRLF→LF) en `recertifica_sha256` y en el `target_sha256` del recibo de una recertificación (operación marcada `recertifies`); los recibos anteriores con hash crudo se aceptan (compatibilidad probada). El adaptador de Kairos compara con la misma huella (`kairos.py`: `_aprobado` y la lectura verificable), de modo que un aprobado CRLF con recibo válido se publica sin el aviso. Sin migración de recibos.
+- `python -m pytest -q agent-kits/shared/test_knowledge_curation_recertify_integridad.py agent-kits/shared/test_knowledge_curation_recertify.py` → `31 passed`; `agent-kits/shared agent-kits/knowledge-curator -k "curation or curator or recertify or knowledge_view or progress"` → `433 passed, 3 skipped` + `76 passed` tras restaurar la lectura en modo texto del gate; `skills/knowledge-services/scripts` → `795 passed, 1 skipped in 737 s`.
+
 **Notas**: Riesgo: abrir una vía para reescribir `approved/` sin el curador; lo cubren el test del cuerpo idéntico y el del gate. Patrón existente: `apply_decision` y `recover` de `knowledge-curation.py`.
 
 
 RED: `agent-kits/shared/test_knowledge_curation_recertify.py` falló con AttributeError: module has no attribute 'recertify'; argparse invalid choice: 'recertify' (12 failed, 1 passed) · 2026-12-16.
+
+
+RED: `agent-kits/shared/test_knowledge_curation_recertify_integridad.py (fix1)` falló con AssertionError: un candidato escrito a mano pasa el gate y apply para una entrada editada tras su recibo o con recibo (13 failed: recibo, frontmatter, CRLF/BOM, hash) · 2026-12-17.
 
 ### T-07 — `knowledge-sync` nombra `recertify` al avisar de una entrada sin recibo
 
@@ -376,12 +393,17 @@ RED: `agent-kits/shared/test_knowledge_curation_recertify.py` falló con Attribu
 - `python -m pytest -q skills/knowledge-services/scripts -k "kairos or sync or delivery"` → `639 passed, 1 skipped, 2 failed` en una máquina saturada; los 2 (`test_kairos_lectura.py::test_proxy_sin_json_recurre_a_local[502]`, `::test_servidor_apagado_recurre_a_local`) agotan el plazo de 9 s del subproceso por carga y pasan al repetirlos (4 passed en 5 s).
 - Fichero fuera del `Archivos` original, ya declarado arriba: `backends/kairos.py`, porque el texto del aviso vive en el adaptador (el núcleo `knowledge-sync.py` no nombra backend y no ha cambiado). Se añade una fila a `references/kairos.md`.
 
+**Evidencia fix1 (2026-12-17)** — RED `98a2e32`, GREEN `5f83867`: la huella del aprobado que el adaptador compara con su recibo ignora CRLF y BOM (B2 de T-06): `test_una_entrada_con_recibo_se_publica_con_cualquier_final_de_linea_sin_avisar[crlf|lf]` → `2 passed`; el aviso de «sin recibo válido» ya no manda a `recertify` por una simple diferencia de final de línea.
+
 **Notas**: sin notas.
 
 ---
 
 
 RED: `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py` falló con AssertionError: 'knowledge-curation.py recertify antigua' not in stderr (1 failed, 4 passed) · 2026-12-16.
+
+
+RED: `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py (fix1)` falló con AssertionError: 'sin recibo válido' con un aprobado CRLF y recibo valido (1 failed) · 2026-12-17.
 
 ## Fase 4 — Journal útil (C-02, F1)
 
