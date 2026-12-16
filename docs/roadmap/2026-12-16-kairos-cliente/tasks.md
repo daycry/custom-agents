@@ -55,7 +55,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 ## Fase 1 — Cimientos transversales (C-07)
 
-**Estado**: en-progreso · **Estimado**: 4,5h IA · **Real**: — · **Coste est.**: 26 € · **Tokens est.**: 3,23M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 4,5h IA · **Real**: — · **Coste est.**: 26 € · **Tokens est.**: 3,23M · **Lentes**: A + B
 
 > Contratos congelados y tests de seguridad antes de tocar código: todo lo demás se apoya en ellos.
 
@@ -63,7 +63,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 - **Descripción**: Congelar en el repo, con el commit de origen `6d8590b` (ya en el remoto de Kairos), las respuestas que el cliente consume: `/v1/auth/me` (`Identity`, `KeyIdentity` con `expires_at?`), el sobre de error `{"error":{"code","message"}}` (401, 403, 422, 429, 5xx), un 403 de Cloudflare con `error_code` 1010 y `event_type`. Una variante con `capabilities.features` que incluye `event_category` y otra sin ella. `kairos-it.py` gana la comprobación de esos contratos contra la pila aislada (opt-in; sin pila, omite con motivo).
 - **Changelog**: Las pruebas del plugin usan respuestas de Kairos congeladas con su commit de origen, sin red y sin deriva silenciosa.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -77,22 +77,31 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
   - `python tests/integration/kairos-it.py --fase contratos` → sin variables `KAIROS_IT_*`: exit 0 con omisión y motivo; nunca abre red
 
 **Criterios de aceptación**
-- [ ] Cada fixture lleva su commit de origen en un campo `origen`; no se vendoriza ningún commit que no esté en el remoto de Kairos.
-- [ ] Hay fixtures con y sin `capabilities.features` (`event_category`) y un `KeyIdentity` con y sin `expires_at`.
-- [ ] [GWT] Transversal — Dado que `kairos-it.py` no tiene pila aislada, Cuando se ejecuta, Entonces omite con motivo y no usa la red.
+- [x] Cada fixture lleva su commit de origen en un campo `origen`; no se vendoriza ningún commit que no esté en el remoto de Kairos.
+- [x] Hay fixtures con y sin `capabilities.features` (`event_category`) y un `KeyIdentity` con y sin `expires_at`.
+- [x] [GWT] Transversal — Dado que `kairos-it.py` no tiene pila aislada, Cuando se ejecuta, Entonces omite con motivo y no usa la red.
 
 **Subtareas**
-- [ ] Redactar las fixtures a partir del contrato publicado (sin secretos reales)
-- [ ] Test que valida forma y commit de origen de cada fixture
-- [ ] Fase `contratos` en `kairos-it.py` (el humo con `mp_` en F1 lo ejecuta quien tenga la pila aislada)
+- [x] Redactar las fixtures a partir del contrato publicado (sin secretos reales)
+- [x] Test que valida forma y commit de origen de cada fixture
+- [x] Fase `contratos` en `kairos-it.py` (el humo con `mp_` en F1 lo ejecuta quien tenga la pila aislada)
+
+**Evidencia (2026-12-16)**:
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py` → `55 passed in 4.57s`; commits RED `ce925e6` y GREEN `d233cd7`.
+- `python tests/integration/kairos-it.py --fase contratos` (sin `KAIROS_IT_*`) → `kairos-it: OMITIDO (faltan KAIROS_IT_*)`, exit 0; el test con guardia de sockets comprueba que no resuelve nombres ni conecta.
+- Regresión: `tests/test_kairos_it_harness.py` + `test_nucleo_sin_backend_concreto.py` → `59 passed in 377.79s`.
+- Origen de las fixtures: «contrato acordado con la sesión kairos el 2026-12-16 sobre `6d8590b`» (no había código de Kairos a mano). Dudas: el tipo de `actor`, el cuerpo del 403 de Cloudflare (hay variante JSON `{"error_code":1010}` y de texto `error code: 1010`) y el código del 5xx (`internal_error`) son ilustrativos; el 422 usa un código ficticio porque el conjunto es abierto. La fase `contratos` no entra en `--fase todo`.
 
 **Notas**: El humo con `mp_` contra Kairos real es a demanda (`KAIROS_IT_URL` y claves) y no bloquea el cierre.
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py` falló con ImportError: cannot import name 'contrato' from 'fixtures.kairos_contract' · 2026-12-16.
 
 ### T-02 — Tests de seguridad transversales: sin secretos, hooks sin red y host fijo
 
 - **Descripción**: Test reutilizable que, tras cada flujo (cliente MCP, `knowledge-sync`, `episodic-sync`, doctor y, cuando exista, OAuth), busca un valor canario (clave, token, `code_verifier`, código de dispositivo) en el repo, el journal, los logs y los mensajes de error. Test estático de que ningún fichero de `hooks/` importa ni abre conexiones de red ni importa el módulo OAuth. Test de que el cliente no envía el token a otro host ni sigue redirecciones. Los flujos OAuth se enchufan cuando existen (T-22 a T-29).
 - **Changelog**: Se comprueban automáticamente tres garantías: ningún secreto aparece en ficheros ni mensajes, los hooks no usan red y el token no sale a otro host.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4,2h · real —
 - **Tiempo IA (ejec.)**: est. 2,7h · real —
 - **Supervisión**: est. 0,67h (≈25 % IA) · real —
@@ -106,19 +115,27 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
   - `python -m pytest -q skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → en verde: el núcleo no nombra Kairos
 
 **Criterios de aceptación**
-- [ ] [GWT] Seguridad — Dado un valor canario como credencial, Cuando corre cada flujo, Entonces el valor no aparece en el repo, el journal, los logs ni los mensajes de error.
-- [ ] [GWT] Seguridad — Dado `hooks/`, Cuando se analiza su código, Entonces ningún hook abre red ni importa el módulo OAuth.
-- [ ] [GWT] Seguridad — Dado un servidor que redirige a otro host, Cuando el cliente envía el token, Entonces rechaza la redirección antes de enviarlo.
+- [x] [GWT] Seguridad — Dado un valor canario como credencial, Cuando corre cada flujo, Entonces el valor no aparece en el repo, el journal, los logs ni los mensajes de error.
+- [x] [GWT] Seguridad — Dado `hooks/`, Cuando se analiza su código, Entonces ningún hook abre red ni importa el módulo OAuth.
+- [x] [GWT] Seguridad — Dado un servidor que redirige a otro host, Cuando el cliente envía el token, Entonces rechaza la redirección antes de enviarlo.
 
 **Subtareas**
-- [ ] Canario y helper de búsqueda en repo, journal y logs
-- [ ] Análisis estático de `hooks/` (imports y sockets)
-- [ ] Prueba de redirección y de host distinto del `resource`
-- [ ] Gancho para los flujos OAuth posteriores
+- [x] Canario y helper de búsqueda en repo, journal y logs
+- [x] Análisis estático de `hooks/` (imports y sockets)
+- [x] Prueba de redirección y de host distinto del `resource`
+- [x] Gancho para los flujos OAuth posteriores
+
+**Evidencia (2026-12-16)**:
+- `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → `29 passed in 15.37s` (canario sin rastro en cliente MCP, `knowledge-sync` --check y publicación, `episodic-sync` y doctor; hooks sin red ni OAuth; redirección rechazada antes de enviar el token); commits RED `be73ac2` y GREEN `2369784`.
+- `python -m pytest -q skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → `11 passed in 0.35s`.
+- Los flujos ya cumplían las tres garantías (GREEN sin cambio de producto). El host distinto del `resource` sin redirección lo cubre T-04. Sin ficheros `hooks/` ni `interop/` tocados.
 
 **Notas**: Es el oráculo de los criterios de seguridad de la spec; T-29 engancha en él los flujos OAuth.
 
 ---
+
+
+RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con ModuleNotFoundError: No module named 'fixtures.secretos_canario' · 2026-12-16.
 
 ## Fase 2 — Cliente MCP: User-Agent y errores (C-01, F1)
 
