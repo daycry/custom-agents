@@ -164,7 +164,7 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py (fix2)` fal
 
 ## Fase 2 — Cliente MCP: User-Agent y errores (C-01, F1)
 
-**Estado**: borrador · **Estimado**: 4,8h IA · **Real**: — · **Coste est.**: 27 € · **Tokens est.**: 3,44M · **Lentes**: A + B + **C** (host fijo, secretos en errores)
+**Estado**: en-revision · **Estimado**: 4,8h IA · **Real**: — · **Coste est.**: 27 € · **Tokens est.**: 3,44M · **Lentes**: A + B + **C** (host fijo, secretos en errores)
 
 > Quick win: desbloquea a los proyectos detrás de Cloudflare.
 
@@ -172,7 +172,7 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py (fix2)` fal
 
 - **Descripción**: El cliente MCP envía `User-Agent: custom-agents/<versión>` en toda petición. La versión sale de una constante resuelta al importar desde el manifiesto del bundle (sin abrir ficheros en caliente desde un hook); sin manifiesto, `custom-agents/desconocida`. El servidor falso gana un modo que responde 403 a `Python-urllib` y 200 a otro agente.
 - **Changelog**: Las peticiones a Kairos ya no salen como `Python-urllib` y dejan de bloquearse tras Cloudflare.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,32h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -186,21 +186,29 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py (fix2)` fal
   - `python -m pytest -q agent-kits/shared/test_mcp_client.py` → sin regresiones
 
 **Criterios de aceptación**
-- [ ] [GWT] CA-01 — Dado un servidor que responde 403 a `Python-urllib` y 200 a otro User-Agent, Cuando el cliente MCP hace cualquier petición, Entonces envía `User-Agent: custom-agents/<versión>` y obtiene 200.
-- [ ] La versión coincide con `package.json` y no se lee ningún fichero por petición.
+- [x] [GWT] CA-01 — Dado un servidor que responde 403 a `Python-urllib` y 200 a otro User-Agent, Cuando el cliente MCP hace cualquier petición, Entonces envía `User-Agent: custom-agents/<versión>` y obtiene 200.
+- [x] La versión coincide con `package.json` y no se lee ningún fichero por petición.
 
 **Subtareas**
-- [ ] RED: test contra el servidor falso en modo Cloudflare
-- [ ] Constante de versión y cabecera
-- [ ] Variante sin manifiesto
+- [x] RED: test contra el servidor falso en modo Cloudflare
+- [x] Constante de versión y cabecera
+- [x] Variante sin manifiesto
+
+**Evidencia (2026-12-16)** — RED `ace1b5a` (compartido con T-04), GREEN `1ed307c`:
+- `python -m pytest -q agent-kits/shared/test_mcp_client_user_agent.py` → `10 passed` (toda petición lleva `User-Agent: custom-agents/<versión de package.json>` una sola vez; el servidor falso que responde 403 de proxy a `Python-urllib` deja pasar al cliente; sin manifiesto, `desconocida`; tras la primera petición no se abre ningún fichero; importar el cliente no abre ficheros).
+- `python -m pytest -q agent-kits/shared/test_mcp_client.py agent-kits/shared/test_mcp_client_errores.py agent-kits/shared/test_mcp_client_http.py` → sin regresiones (148 passed junto a T-04).
+- Desviación: la versión se resuelve **una vez en la primera petición del proceso** (`functools.cache`), no al importar: `test_backends_init` prohíbe que importar un adaptador abra ficheros y `claude_mem`/`kairos` importan este cliente. Ningún hook hace red, así que no hay lectura en un hook. `package.json` (declarado en `Archivos`) no se ha tocado.
 
 **Notas**: Patrón existente: creación de la petición en `agent-kits/shared/mcp-client.py` (`http_request`).
+
+
+RED: `agent-kits/shared/test_mcp_client_user_agent.py` falló con 22 failed con T-04: TypeError bloquea_user_agent desconocido y sin _plugin_version/_user_agent (User-Agent Python-urllib) · 2026-12-16.
 
 ### T-04 — Clasificación genérica de errores del cliente MCP: 401, 403, Cloudflare, 429, 5xx y 422, con host fijo
 
 - **Descripción**: Ampliar la tabla de clases del cliente MCP **genérico** (`agent-kits/shared/mcp-client.py`, que se queda porque lo usan otros backends como `mcp-fixture`) para distinguir 401, 403 `forbidden`, 403 de Cloudflare con `error_code` 1xxx, 429 reintentable con `Retry-After`, 5xx con entrega incierta tras escribir y 422 de código desconocido como rechazo permanente. Redirecciones y host distinto del `resource` se rechazan antes de enviar. Ningún mensaje imprime el token. El adaptador `kairos` ya no usa este cliente (v5.0.0): sus errores son los tipados de `kairos-mem` (T-36).
 - **Changelog**: El cliente MCP genérico explica los errores por su causa real (credencial, permiso, proxy, límite o rechazo permanente) y un 422 desconocido no se reintenta.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 5,54h · real —
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
@@ -215,18 +223,28 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py (fix2)` fal
   - `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → en verde: el canario no aparece en ningún error
 
 **Criterios de aceptación**
-- [ ] [GWT] CA-04 — Dado un 422 con un código no listado, Cuando se envía un evento, Entonces se marca rechazo permanente y no se reencola.
-- [ ] Un 403 `forbidden` y un 401 `unauthorized` producen clases distintas; el 403 de Cloudflare no sugiere `MEMORY_ALLOWED_ORIGINS`.
-- [ ] 429 respeta `Retry-After` y, si supera el plazo, reencola; 5xx tras una escritura queda como entrega incierta.
-- [ ] El cliente no sigue redirecciones ni envía el token a un host distinto del `resource`.
+- [x] [GWT] CA-04 — Dado un 422 con un código no listado, Cuando se envía un evento, Entonces se marca rechazo permanente y no se reencola.
+- [x] Un 403 `forbidden` y un 401 `unauthorized` producen clases distintas; el 403 de Cloudflare no sugiere `MEMORY_ALLOWED_ORIGINS`.
+- [x] 429 respeta `Retry-After` y, si supera el plazo, reencola; 5xx tras una escritura queda como entrega incierta.
+- [x] El cliente no sigue redirecciones ni envía el token a un host distinto del `resource`.
 
 **Subtareas**
-- [ ] RED: un test por fila de la tabla de errores
-- [ ] Clases y remedios genéricos en el cliente
-- [ ] Rechazo de redirección y de host distinto
-- [ ] Comprobar con grep quién usa el cliente antes de tocar su interfaz
+- [x] RED: un test por fila de la tabla de errores
+- [x] Clases y remedios genéricos en el cliente
+- [x] Rechazo de redirección y de host distinto
+- [x] Comprobar con grep quién usa el cliente antes de tocar su interfaz
+
+**Evidencia (2026-12-16)** — RED `ace1b5a`, GREEN `1ed307c`:
+- `python -m pytest -q agent-kits/shared/test_mcp_client_clasificacion_errores.py` → `26 passed` (una prueba por fila de la tabla, alimentada con las fixtures de contrato `6d8590b`: 401 `credencial_rechazada`, 403 `forbidden` con `cause: sin_permiso`, 403 de Cloudflare con `cause: bloqueado_por_proxy`, `proxy_code` y remedio sin `MEMORY_ALLOWED_ORIGINS`, 429 transitorio con `Retry-After` y `error_code`, 5xx transitorio al leer e incierto al escribir, 422 permanente con `cause: rechazo_permanente`).
+- `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py tests/test_hook_network_egress.py tests/test_kairos_it_harness.py` → `215 passed in 497.26s`; `python -m pytest -q skills/knowledge-services/scripts agent-kits/shared/test_mcp_client*.py` → `936 passed` (+1 fallo de `test_nucleo_sin_backend_concreto` por la palabra del backend en un docstring, corregido y vuelto a pasar: 11 passed).
+- Sin cambiar la interfaz: los consumidores (`kairos.py`, `_delivery.py`, `mcp_fixture`) siguen usando `status`; se añaden `cause`, `error_code` y `proxy_code`, y `status` de un 403 sigue siendo `configuracion`. Un 5xx tras escribir pasa a `incierto` (antes solo 502 y 504). El código de error solo se copia si es un token corto en minúsculas y no contiene la credencial; nunca el texto del servidor.
+- Dudas: «si supera el plazo, reencola» lo hace el motor de entrega con el `retry_after` que ya devuelve el cliente (que además difiere las llamadas siguientes); `too_many_streams` se trata como el resto de 429. El host distinto del `resource` solo es posible por redirección (el cliente no admite otra URL por llamada): la redirección se rechaza y un test comprueba que no llega nada al otro servidor.
+- RED de T-03 y T-04 en un único commit por compartir fixture y cliente; los GREEN, también.
 
 **Notas**: Lente C obligatoria (host fijo y secretos en errores). Genérico: lo usan otros backends. El conjunto de códigos 422 es abierto: todo código desconocido es permanente. Estimación anterior: 3,0 h IA base (con los textos de Kairos).
+
+
+RED: `agent-kits/shared/test_mcp_client_clasificacion_errores.py` falló con KeyError cause/error_code/proxy_code: 403 sin causa, 422 fallo en vez de permanente, 5xx sin incierto tras escribir (22 failed, 13 passed) · 2026-12-16.
 
 ### T-05 — Diagnóstico de red y permisos en `/doctor`, `--check` y `references/kairos.md`
 
