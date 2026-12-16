@@ -41,7 +41,7 @@ def private_key_dir(path):
     env = {name: value for name, value in os.environ.items() if not name.startswith("KAIROS_IT_")}
     quiet = {"env": env, "stdin": subprocess.DEVNULL, "capture_output": True, "check": True, "timeout": 30}
     # `whoami` escribe en la página OEM: solo se usa el SID (ASCII), así que un nombre con ü o É no debe romper.
-    user = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], text=True, errors="replace", **quiet).stdout
+    user = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], encoding="utf-8", errors="replace", **quiet).stdout
     sid = user.strip().split(",")[-1].strip('"')
     if not sid.startswith("S-1-"):
         raise RuntimeError("no se pudo identificar al usuario actual")
