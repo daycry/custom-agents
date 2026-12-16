@@ -15,6 +15,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 - `suite-evidence --next` muestra hasta diez casos por destino con sus últimos resultados y los reintentos disponibles. El agente de CI distingue una oscilación de un fallo repetido.
 - `report_outcomes.py --stability` agrupa observaciones por número de repeticiones y señala rutas de informe reutilizadas.
+- Las consultas de memoria reutilizan el lector y el filtro de texto sin conservar datos del proyecto entre consultas. Las citas mantienen el límite de 250 ms.
 - El panel del roadmap lee cada documento una vez por recorrido y aprovecha los estados de las tareas para calcular el progreso y la fase.
 - `suite-evidence --diagnose` identifica fallos repetidos y regresiones por destino. Inicio reutiliza los recuentos de tareas mientras el contenido siga igual.
 - El agente `ci-triage` y la skill `suite-evidence` concilian informes JUnit por plataforma y distinguen los fallos recuperados de una primera ejecución limpia.

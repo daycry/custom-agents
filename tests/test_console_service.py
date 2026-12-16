@@ -111,8 +111,50 @@ def test_memory_snapshot_retains_original_read_after_failed_refresh(memory_servi
     assert any('refresh_failed' in str(issue) for issue in result['issues'])
 
 
-def test_memory_detail_response_contains_clipped_text_and_citations_within_64_kib(memory_service, tmp_path):
+def test_memory_reuses_only_stateless_readers_and_refreshes_data(memory_service, tmp_path, monkeypatch):
     service, module = memory_service
+    helper = module.C.bundled('knowledge-view.py')
+    monkeypatch.setattr(helper, 'time', SimpleNamespace(monotonic=lambda: 0.0))
+    original = helper._load
+    loads = []
+
+    def recording(name):
+        loads.append(name)
+        return original(name)
+
+    monkeypatch.setattr(helper, '_load', recording)
+    for title in ('First', 'Second'):
+        memory_file(tmp_path, 'docs/knowledge/adr/ADR-081.md',
+                    f'---\nid: ADR-081\nestado: aceptada\n---\n# {title}\n')
+        result = service.memory_query('fixture', {'operation': 'show', 'id': 'ADR-081'})
+        assert title in result['selected']['texto']
+        assert result['citations'] == {'status': 'ok', 'sessions': []}
+    assert loads.count('local-read.py') == loads.count('redact.py') == 1
+    assert loads.count('knowledge-find.py') == 2
+
+
+def test_memory_citations_keep_deadline_on_warm_reads(memory_service, tmp_path, monkeypatch):
+    _, module = memory_service
+    helper = module.C.bundled('knowledge-view.py')
+    now = [0.0]
+    monkeypatch.setattr(helper, 'time', SimpleNamespace(monotonic=lambda: now[0]))
+    assert helper.journal_citations(tmp_path, 'ADR-081')['status'] == 'ok'
+    reader = helper._shared('local-read.py')
+    original = reader.list_names
+
+    def slow(*args, **kwargs):
+        now[0] += helper.JOURNAL_MAX_SECONDS
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(reader, 'list_names', slow)
+    assert helper.journal_citations(tmp_path, 'ADR-081') == {'status': 'incomplete', 'sessions': []}
+
+
+def test_memory_detail_response_contains_clipped_text_and_citations_within_64_kib(memory_service, tmp_path, monkeypatch):
+    service, module = memory_service
+    # Exercise the byte limit independently of the journal's real-time deadline.
+    helper = module.C.bundled('knowledge-view.py')
+    monkeypatch.setattr(helper, 'time', SimpleNamespace(monotonic=lambda: 0.0))
     identifier = 'ADR-081'
     body = '🧪á' * (32 * 1024)
     memory_file(tmp_path, 'docs/knowledge/adr/ADR-081.md',

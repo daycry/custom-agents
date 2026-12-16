@@ -4,6 +4,7 @@
 Trusted sibling readers/parsers remain the authority. Journal reads only project
 exact citations; this module never loads project code, adapters or cache indexes.
 """
+from functools import lru_cache
 import hashlib
 import importlib.util
 import json
@@ -38,6 +39,14 @@ def _load(filename):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+@lru_cache(maxsize=2)
+def _shared(filename):
+    """Reuse stateless bundled code only. Readers still open every project file anew."""
+    if filename not in ('local-read.py', 'redact.py'):
+        raise ValueError('stateful_helper')
+    return _load(filename)
 
 
 def _unique_object(pairs):
@@ -92,7 +101,7 @@ def snapshot(root, *, include_digests=False, deadline=None):
         return False
 
     if expired(): return result([], issues)
-    reader = _load('local-read.py')
+    reader = _shared('local-read.py')
 
     def exhausted():
         if expired(): return True
@@ -258,8 +267,8 @@ def journal_citations(root, identifier, *, max_files=JOURNAL_MAX_FILES, max_byte
         return result
     deadline = time.monotonic() + JOURNAL_MAX_SECONDS
     try:
-        reader = _load('local-read.py')
-        redactor = _load('redact.py')
+        reader = _shared('local-read.py')
+        redactor = _shared('redact.py')
         if time.monotonic() >= deadline:
             return result
         listing = reader.list_names(root, JOURNAL_PATH, max_entries=MAX_SCAN,
@@ -327,7 +336,7 @@ def query(root, operation='search', text='', id='', area='', tipo='', limit=10, 
         return data
     try:
         find = _load('knowledge-find.py')
-        redactor = _load('redact.py')
+        redactor = _shared('redact.py')
         snap = snapshot(root)
         entries = find.parsear_corpus(snap['files'])
     except Exception:
