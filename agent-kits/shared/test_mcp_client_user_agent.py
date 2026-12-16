@@ -60,7 +60,7 @@ def test_http_request_sin_user_agent_declarado_envia_el_propio(mcp_client, mcp_s
 
 
 def test_la_version_del_user_agent_coincide_con_package_json(mcp_client):
-    assert mcp_client._USER_AGENT == ESPERADO
+    assert mcp_client._user_agent() == ESPERADO
 
 
 def test_sin_manifiesto_la_version_es_desconocida(mcp_client, tmp_path):
@@ -78,9 +78,10 @@ def test_sin_package_json_se_usa_el_manifiesto_del_plugin(mcp_client, tmp_path):
     assert mcp_client._plugin_version(tmp_path) == "9.8.7"
 
 
-def test_enviar_una_peticion_no_abre_ficheros(mcp_client, mcp_server, monkeypatch):
+def test_tras_la_primera_peticion_enviar_otra_no_abre_ficheros(mcp_client, mcp_server, monkeypatch):
     with mcp_server(tools=TOOLS, script={TOOL: [{"result": TOOL_RESULT}]}) as server:
         client = client_for(mcp_client, server)
+        client.initialize()  # la primera petición del proceso resuelve la versión una vez
         abiertos = []
         real = builtins.open
 
@@ -90,8 +91,25 @@ def test_enviar_una_peticion_no_abre_ficheros(mcp_client, mcp_server, monkeypatc
 
         monkeypatch.setattr(builtins, "open", espia)
         monkeypatch.setattr(Path, "read_text", lambda *a, **k: abiertos.append(a) or "")
-        client.initialize()
+        client.list_tools()
         client.call_tool(TOOL, {})
 
     assert abiertos == []
     assert requests_for(server, "tools/call")
+
+
+def test_importar_el_cliente_no_abre_ficheros(monkeypatch):
+    import importlib.util
+    abiertos = []
+    real = builtins.open
+
+    def espia(archivo, *args, **kwargs):
+        abiertos.append(archivo)
+        return real(archivo, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", espia)
+    monkeypatch.setattr(Path, "read_text", lambda *a, **k: abiertos.append(a) or "")
+    spec = importlib.util.spec_from_file_location("mcp_client_import_sin_ficheros", ROOT / "agent-kits/shared/mcp-client.py")
+    spec.loader.exec_module(importlib.util.module_from_spec(spec))
+
+    assert abiertos == []

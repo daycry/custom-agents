@@ -125,12 +125,12 @@ def test_un_422_sin_sobre_tambien_es_permanente(mcp_client, mcp_server):
 ])
 def test_ninguna_clase_de_error_devuelve_la_credencial_ni_el_texto_del_servidor(
         mcp_client, mcp_server, estado, cabeceras):
-    cuerpo = {"error": {"code": "forbidden", "message": f"rechazada {BEARER}"}, "detalle": BEARER}
+    cuerpo = {"error": {"code": "forbidden", "message": f"texto-libre-del-servidor {BEARER}"}, "detalle": BEARER}
     for write in (False, True):
         resultado, _, _ = llamar(mcp_client, mcp_server, {"status": estado, "headers": cabeceras,
                                                           "body": json.dumps(cuerpo)}, write=write)
         assert BEARER not in repr(resultado)
-        assert "rechazada" not in repr(resultado)
+        assert "texto-libre-del-servidor" not in repr(resultado)
 
 
 def test_un_codigo_de_error_con_la_credencial_dentro_no_se_copia_al_resultado(mcp_client, mcp_server):
