@@ -35,6 +35,12 @@ dos causas. Tras dos reintentos efectivos de un caso aún abierto, detén las re
 y entrega la evidencia al responsable. La herramienta solo lee informes y conserva el
 veredicto original. Consulta el contrato para interpretar los recuentos.
 
+Con `--next` obtienes hasta diez casos prioritarios por destino, con sus tres últimas
+observaciones efectivas y los reintentos que quedan. Se puede combinar con `--diagnose`.
+Si un caso alterna entre éxito y fallo, compara sus condiciones con las de una ejecución
+estable antes de decidir el siguiente experimento. Un caso agotado se entrega al responsable
+aunque otros del mismo destino sigan teniendo margen.
+
 ## Interpretación
 
 - Salida 0 y `passed` requieren todos los destinos con el recuento previsto y casos aprobados.

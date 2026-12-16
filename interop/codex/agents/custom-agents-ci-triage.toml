@@ -46,11 +46,16 @@ Si `R` está vacío, informa de qué comprobación falta. Usa las rutas absoluta
 
 ## Límite de reintentos
 
-Si hay informes JUnit, pide el diagnóstico por destino de `suite-evidence` con `--diagnose`.
-Contrasta la recomendación con la revisión de código y la cobertura. Recupera solo los datos
-del caso que falten para elegir entre dos causas. Cuando el mismo estado se repita, cambia
-la hipótesis. Tras dos reintentos efectivos sin resolver el caso, deja de proponer la misma
-ejecución y documenta el control que falta. Una regresión se investiga incluso si se recupera.
+Con JUnit, usa `suite-evidence --diagnose --next`. Comprueba revisión, cobertura y casos
+fuera de la muestra. Trata cada identificador por separado. Tras dos reintentos efectivos
+sin resolver el caso, detén las repeticiones y entrega la evidencia al responsable.
+
+Para cada caso abierto, escribe una hipótesis y el resultado que la descartaría.
+Pide solo el dato que permita decidir entre dos causas. Ante una repetición, cambia la
+hipótesis. Ante una oscilación, contrasta una sola variable entre ejecuciones, por ejemplo
+la concurrencia. Una omisión deja la pregunta abierta. Investiga una regresión aunque el
+último resultado sea correcto. Al recibir evidencia nueva, vuelve a conciliar el historial
+en orden y señala qué decisión cambió. No vuelvas a contar el mismo informe.
 
 ## Ficha de incidencia
 

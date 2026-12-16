@@ -309,8 +309,7 @@ def _scan_rec_base(name, path, r):
     }
 
 
-def _scan_leer_spec(rec, spec_p):
-    t = open(spec_p, encoding="utf-8", errors="replace").read()
+def _scan_leer_spec(rec, t):
     fm = parse_frontmatter(t)
     rec["spec_estado"] = fm.get("estado")
     rec["descripcion"] = fm.get("descripcion")
@@ -321,8 +320,7 @@ def _scan_leer_spec(rec, spec_p):
         rec["titulo"] = hm.group(1).strip()
 
 
-def _scan_leer_eval(rec, eval_p):
-    t = open(eval_p, encoding="utf-8", errors="replace").read()
+def _scan_leer_eval(rec, t):
     # Dos familias de etiquetas: histórica (Coste / Esfuerzo humano) y nueva (Tiempo humano /
     # Coste humano a N EUR/h / Coste humano (N EUR/h)). Sin fila «Estado» → `estado:` del frontmatter.
     rec["eval_estado"] = table_value(t, "Estado") or parse_frontmatter(t).get("estado")
@@ -348,15 +346,15 @@ def _scan_leer_eval(rec, eval_p):
     rec["multiplicador"] = table_value(t, "Multiplicador productividad")
 
 
-def _scan_leer_tasks(rec, tasks_p):
-    tasks_text = open(tasks_p, encoding="utf-8", errors="replace").read()
+def _scan_leer_tasks(rec, tasks_text):
     rec["progreso"] = parse_progress_totals(tasks_text)
     rec["ledger_estado"] = parse_frontmatter(tasks_text).get("estado") or table_value(tasks_text, "Estado")
-    rec["tareas"] = contar_tareas(tasks_text)
+    states = _task_states(tasks_text)
+    rec["tareas"] = _count_states(states)
     # T-43: un ledger sin `### T-XX` (checklist heredada, `- [x] C-01 …`) no permite derivar la fase: ni «vía rápida»
     # ni «planificada» por un 0/0. Marca interna: `_scan_una` la cambia por `ledger_sin_tareas: true` (clave aditiva,
     # solo cuando aplica: el `--json` de los demás no cambia).
-    rec["_derivable"] = bool((_ESTADOS_TAREAS or _estados_locales)(tasks_text))
+    rec["_derivable"] = bool(states)
     # Vía rápida: o no hay spec, o el propio ledger la DECLARA en su fila Plan
     # («| **Plan** | n/a — **vía rápida** …»). Lo segundo cubre las vías rápidas
     # que nacen de una spec de backlog, que sí tienen spec.md.
@@ -373,16 +371,26 @@ def _scan_leer_tasks(rec, tasks_p):
                 rec["titulo"] = hm.group(1).strip()
 
 
-def _scan_generacion(r):
-    """Coste de proceso (bloque `generacion:` de cada artefacto, si existe)."""
-    gen = {}
-    for label, p in (("spec", r["spec"]), ("eval", r["eval"]), ("design", r["design"]),
-                     ("plan", r["plan"]), ("tasks", r["tasks"])):
-        if os.path.exists(p):
-            g = parse_generacion(open(p, encoding="utf-8", errors="replace").read())
-            if g:
-                gen[label] = g
-    return gen or None
+def _scan_artifacts(rec, paths):
+    """Derive the view and generation costs from the same read of each artifact."""
+    generation = {}
+    for label in ("spec", "eval", "design", "plan", "tasks"):
+        if not rec["has_" + label]:
+            continue
+        with open(paths[label], encoding="utf-8", errors="replace") as stream:
+            text = stream.read()
+        if label == "spec":
+            _scan_leer_spec(rec, text)
+        elif label == "eval":
+            _scan_leer_eval(rec, text)
+        elif label == "design":
+            rec["design_estado"] = parse_frontmatter(text).get("estado")
+        elif label == "tasks":
+            _scan_leer_tasks(rec, text)
+        cost = parse_generacion(text)
+        if cost:
+            generation[label] = cost
+    rec["generacion"] = generation or None
 
 
 def _load_parse_ledger():
@@ -420,12 +428,18 @@ def _estados_locales(text):
     return estados
 
 
-def contar_tareas(text):
-    """{completadas, abiertas, iniciadas, total} de las `### T-XX` del ledger (total sin las canceladas)."""
+def _task_states(text):
     if _ESTADOS_TAREAS is not None:
-        estados = [e or "borrador" for e in _ESTADOS_TAREAS(text)]
-    else:
-        estados = _estados_locales(text)
+        return [state or "borrador" for state in _ESTADOS_TAREAS(text)]
+    return _estados_locales(text)
+
+
+def contar_tareas(text):
+    """Cuenta las tareas del ledger excluyendo las canceladas del total."""
+    return _count_states(_task_states(text))
+
+
+def _count_states(estados):
     vivas = [e for e in estados if e != "cancelado"]
     return {"completadas": vivas.count("completado"), "total": len(vivas),
             "abiertas": sum(e != "completado" for e in vivas),
@@ -465,20 +479,10 @@ def _scan_una(path):
     """Registro de una carpeta de iniciativa, o None si no lo es."""
     name = os.path.basename(path)
     r = _scan_rutas(path)
-    if not (os.path.exists(r["spec"]) or os.path.exists(r["eval"]) or os.path.exists(r["tasks"])):
-        return None  # no es carpeta de iniciativa (la vía rápida solo trae tasks.md)
-
     rec = _scan_rec_base(name, path, r)
-    if rec["has_spec"]:
-        _scan_leer_spec(rec, r["spec"])
-    if rec["has_eval"]:
-        _scan_leer_eval(rec, r["eval"])
-    if rec["has_design"]:
-        fm = parse_frontmatter(open(r["design"], encoding="utf-8", errors="replace").read())
-        rec["design_estado"] = fm.get("estado")   # borrador | aprobado | obsoleto
-    if rec["has_tasks"]:
-        _scan_leer_tasks(rec, r["tasks"])
-    rec["generacion"] = _scan_generacion(r)
+    if not (rec["has_spec"] or rec["has_eval"] or rec["has_tasks"]):
+        return None
+    _scan_artifacts(rec, r)
     rec["fase"] = _scan_fase(rec)
     if rec.pop("_derivable", True) is False:
         rec["ledger_sin_tareas"] = True

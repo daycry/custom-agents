@@ -51,3 +51,38 @@ No vuelvas a pasar el mismo informe para representar otra ejecución.
 
 Los recuentos se pueden solapar. Cada destino conserva su propio historial.
 La herramienta nunca ejecuta pruebas ni cambia las condiciones de aprobación.
+
+
+## Siguiente comprobación por caso
+
+```text
+python scripts/suite_evidence.py --expect win=3 --report win=base.xml --retry win=segunda.xml --diagnose --next
+```
+
+`--next` agrega `next_steps` sin modificar las decisiones globales ni ejecutar acciones.
+`coverage_delta` resta la cantidad esperada a la observada en el informe inicial. Un valor
+negativo indica casos ausentes y uno positivo indica que la colección supera lo previsto.
+`total` cuenta casos que requieren atención. `cases` muestra hasta diez y `omitted` cuenta
+los que quedan fuera de la muestra. Si hay casos sin identificar por falta de informe, la
+diferencia se refleja solo en la cobertura.
+
+Cada entrada incluye el identificador abreviado, el estado conciliado, la acción, el patrón,
+los reintentos efectivos y el margen hasta el límite de dos. El margen indica el límite,
+sin autorizar ejecuciones. `recent` conserva como máximo tres resultados efectivos, incluido
+el inicial cuando corresponde. La omisión cuenta para la cobertura y no sustituye un
+resultado previo en la secuencia de observaciones efectivas.
+
+| Patrón | Pregunta que orienta la siguiente comprobación |
+|---|---|
+| `oscillation` | Al volver al primer estado tras otro distinto, ¿qué condición vuelve a coincidir? |
+| `repeated` | ¿Qué hipótesis alternativa se puede descartar con una prueba diferente? |
+| `changed` | ¿Qué varió entre los dos últimos resultados? |
+| `insufficient` | ¿Falta evidencia del caso o solo se ha observado una vez? |
+
+Primero aparecen los casos abiertos con el presupuesto agotado. Después se priorizan
+regresiones, repeticiones, otros fallos, omisiones y recuperaciones. Los empates se ordenan
+por identificador. Una regresión mantiene su prioridad aunque el último resultado sea
+correcto. Una secuencia éxito, omisión y fallo sigue contando como regresión.
+El diagnóstico por destino puede pedir investigar una regresión al mismo tiempo que un
+caso concreto exige dejar de repetirlo. La investigación puede continuar con los informes
+ya disponibles.

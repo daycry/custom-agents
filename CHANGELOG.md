@@ -13,6 +13,9 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Added
 
+- `suite-evidence --next` shows up to ten cases per target with their recent outcomes and remaining retries. The CI triage agent distinguishes an oscillation from a repeated failure.
+- `report_outcomes.py --stability` groups observations by repetition count and flags reused report paths.
+- The roadmap dashboard reads each artifact once per scan and reuses the task states for progress and phase detection.
 - `suite-evidence --diagnose` identifies repeated failures and regressions by target. The home view reuses ledger counts while the contents remain unchanged.
 - The `ci-triage` agent and `suite-evidence` skill reconcile local JUnit results across platforms and distinguish recovered failures from clean runs.
 - Optional Claude Mem notes and milestones, plus Kwipu exports with a manifest and source checks before and after queries. Both adapters require explicit activation.

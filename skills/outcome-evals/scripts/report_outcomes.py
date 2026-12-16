@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Summarize bounded JUnit execution artifacts; never execute tests or approve QA."""
 import argparse
+from collections import Counter, defaultdict
 import importlib.util
 import json
 import math
@@ -117,7 +118,33 @@ def _run(entry, root):
     return {**{key: entry[key] for key in ('id', 'case', 'variant', 'revision', 'fixture_sha256', 'conditions', 'result')}, 'outcome': outcome, 'checks': counts, 'measurements': measurements}
 
 
-def summarize(path):
+def _stability(runs):
+    """Count observed successes at each actual repetition count, without resampling."""
+    groups = defaultdict(list)
+    paths = Counter(Path(run['result']) for run in runs)
+    for run in runs:
+        signature = tuple(run[field] for field in ('variant', 'case', 'fixture_sha256', 'conditions', 'revision'))
+        groups[signature].append(run)
+    by_variant = defaultdict(dict)
+    ambiguous = Counter()
+    for (variant, *_), group in groups.items():
+        buckets = by_variant[variant]
+        if any(paths[Path(run['result'])] > 1 for run in group):
+            ambiguous[variant] += 1
+            continue
+        k = len(group)
+        bucket = buckets.setdefault(k, {'k': k, 'cases': 0, 'at_least_one_pass': 0, 'all_pass': 0, 'mixed': 0})
+        passed = sum(run['outcome'] == 'pass' for run in group)
+        bucket['cases'] += 1
+        bucket['at_least_one_pass'] += int(passed > 0)
+        bucket['all_pass'] += int(passed == k)
+        bucket['mixed'] += int(0 < passed < k)
+    return {variant: {'by_k': [buckets[k] for k in sorted(buckets)],
+                      'ambiguous_groups': ambiguous[variant]}
+            for variant, buckets in sorted(by_variant.items())}
+
+
+def summarize(path, *, stability=False):
     path = Path(path).absolute()
     data = json.loads(_read(path))
     if not isinstance(data, dict) or set(data) != {'version', 'runs'} or type(data['version']) is not int or data['version'] != 1 or not isinstance(data['runs'], list) or not 1 <= len(data['runs']) <= MAX_RUNS:
@@ -132,7 +159,10 @@ def summarize(path):
         signature = (run['case'], run['fixture_sha256'], run['conditions'])
         signatures[signature] = signatures.get(signature, 0) + 1
     comparable = len(conditions) >= 2 and all(value == next(iter(conditions.values())) for value in conditions.values())
-    return {'version': 1, 'evidence': 'junit execution artifacts; metadata and measurements reported by producer', 'selection_only': False, 'qa_approval': False, 'comparable': comparable, 'runs': runs, 'variants': dict(sorted(variants.items()))}
+    result = {'version': 1, 'evidence': 'junit execution artifacts; metadata and measurements reported by producer', 'selection_only': False, 'qa_approval': False, 'comparable': comparable, 'runs': runs, 'variants': dict(sorted(variants.items()))}
+    if stability:
+        result['stability'] = _stability(runs)
+    return result
 
 
 def _redact(value):
@@ -162,9 +192,10 @@ def _redact(value):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('manifest', type=Path)
+    parser.add_argument('--stability', action='store_true', help='Group repeated observations by actual sample size')
     args = parser.parse_args(argv)
     try:
-        print(json.dumps(_redact(summarize(args.manifest)), ensure_ascii=False))
+        print(json.dumps(_redact(summarize(args.manifest, stability=args.stability)), ensure_ascii=False))
         return 0
     except (OSError, ValueError, UnicodeError, RecursionError):
         print('outcome report unavailable: check manifest, evidence and bundled redactor', file=sys.stderr)

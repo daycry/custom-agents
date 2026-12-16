@@ -41,4 +41,4 @@ training-data-services a posteriori (Gold solo humano); no dupliques ese export.
 | [Calidad de una entrega](references/delivery-quality.md) | Solo al valorar si una respuesta, informe o explicación sirve a lo pedido (rúbrica auxiliar, no QA) |
 | [Baselines de rendimiento](references/performance-baselines.md) | Solo al medir latencia, Web Vitals, build o frescura antes y después |
 | [Optimización medida](references/measured-optimization.md) | Solo al probar variantes de una operación contra un baseline dentro de un presupuesto |
-| `scripts/report_outcomes.py` | Agregar JUnit existente con runs/condiciones y métricas declaradas; no ejecutar ni aprobar QA |
+| `scripts/report_outcomes.py` | Agregar JUnit existente. Con `--stability`, separar los casos que pasan alguna vez de los que pasan siempre, por número real de repeticiones. |

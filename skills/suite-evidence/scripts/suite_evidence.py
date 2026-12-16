@@ -4,6 +4,7 @@
 import argparse
 from collections import Counter
 import hashlib
+import heapq
 import json
 from pathlib import Path
 import re
@@ -100,17 +101,62 @@ class RetryHistory:
         self.attempts = Counter()
         self.repeated = set()
         self.regressions = set()
+        self.recent = {}
 
     def observe(self, key, previous, outcome):
+        # The verdict tracks skips, but a skip is not an observation of behaviour.
+        if key not in self.recent:
+            self.recent[key] = () if previous == 'skipped' else (previous,)
         if outcome == 'skipped':
             return
         self.attempts[key] += 1
         self.repeated.discard(key)
-        if outcome in FAILURES:
-            if previous == outcome:
+        trail = self.recent[key]
+        if outcome in FAILURES and trail:
+            if trail[-1] == outcome:
                 self.repeated.add(key)
-            if previous in ('passed', 'recovered'):
+            if trail[-1] == 'passed':
                 self.regressions.add(key)
+        self.recent[key] = (*trail[-2:], outcome)
+
+    def next_steps(self, current, expected):
+        """One bounded queue per target. Never schedule tests or change a verdict."""
+        def candidates():
+            for key, status in current.items():
+                if status == 'passed':
+                    continue
+                if status in FAILURES and self.attempts[key] >= 2:
+                    yield 0, key, 'stop_retrying'
+                elif key in self.regressions:
+                    yield 1, key, 'inspect_regression'
+                elif key in self.repeated:
+                    yield 2, key, 'change_hypothesis'
+                elif status in FAILURES:
+                    yield 3, key, 'isolate_failure'
+                elif status == 'skipped':
+                    yield 4, key, 'complete_evidence'
+                else:
+                    yield 5, key, 'verify_recovery'
+
+        total = sum(status != 'passed' for status in current.values())
+        cases = []
+        for _, key, action in heapq.nsmallest(10, candidates()):
+            status = current[key]
+            recent = self.recent.get(key, () if status == 'skipped' else (status,))
+            if len(recent) == 3 and recent[0] == recent[2] != recent[1]:
+                pattern = 'oscillation'
+            elif len(recent) >= 2 and recent[-1] == recent[-2]:
+                pattern = 'repeated'
+            elif len(recent) >= 2:
+                pattern = 'changed'
+            else:
+                pattern = 'insufficient'
+            attempts = self.attempts[key]
+            cases.append({'id': key, 'status': status, 'action': action, 'pattern': pattern,
+                          'attempts': attempts, 'remaining': max(0, 2 - attempts),
+                          'recent': list(recent)})
+        return {'cases': cases, 'total': total, 'omitted': total - len(cases),
+                'coverage_delta': len(current) - expected}
 
     def guidance(self, target, opened):
         exhausted = sum(self.attempts[key] >= 2 for key in opened)
@@ -138,7 +184,7 @@ def summarize(args):
 
     budget = 32 * 1024 * 1024
     states = {label: {} for label in targets}
-    histories = {label: RetryHistory() for label in targets} if args.diagnose else {}
+    histories = {label: RetryHistory() for label in targets} if args.diagnose or args.next_steps else {}
     ever_failed = {label: set() for label in targets}
     for retry, values in ((False, args.report), (True, args.retry)):
         for label, path in pairs(values):
@@ -176,8 +222,10 @@ def summarize(args):
             status = 'recovered'
         target.update({k: counts[k] for k in ('passed', 'recovered', 'skipped', 'failed', 'errors')})
         target.update(status=status, total=len(current), open_ids=opened[:50])
-        if histories:
+        if args.diagnose:
             target['diagnosis'] = histories[label].guidance(target, opened)
+        if args.next_steps:
+            target['next_steps'] = histories[label].next_steps(current, target['expected'])
     status = max((t['status'] for t in targets.values()), key=priorities.index)
     return {'version': 1, 'status': status, 'targets': targets}
 
@@ -190,6 +238,8 @@ class Parser(argparse.ArgumentParser):
 def main(argv=None):
     parser = Parser(description=__doc__, allow_abbrev=False)
     parser.add_argument('--diagnose', action='store_true', help='Suggest a bounded next step per target')
+    parser.add_argument('--next', dest='next_steps', action='store_true',
+                        help='Show up to ten prioritised case decisions per target')
     parser.add_argument('--expect', metavar='TARGET=COUNT', action='append', required=True)
     parser.add_argument('--report', metavar='TARGET=XML', action='append', default=[])
     parser.add_argument('--retry', metavar='TARGET=XML', action='append', default=[])

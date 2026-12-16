@@ -116,3 +116,37 @@ def test_extreme_measurement_is_rejected_without_overflow(tmp_path):
     path = make_run(tmp_path, measurements={'source': 'manual', 'tokens': 10 ** 400, 'duration_seconds': None, 'cost_eur': None})
     with pytest.raises(ValueError):
         report.summarize(path)
+
+
+def test_stability_groups_by_revision_conditions_fixture_and_attempt_count(tmp_path):
+    path = make_run(tmp_path)
+    row = json.loads(path.read_text(encoding="utf-8"))["runs"][0]
+    runs = []
+    for i, (case, status) in enumerate([('mixed', ''), ('mixed', '<skipped/>'), ('clean', ''),
+                                        ('clean', ''), ('broken', '<error/>'), ('mixed', '')]):
+        f = f'run{i}.xml'
+        (tmp_path / f).write_text(f'<testsuite><testcase>{status}</testcase></testsuite>', encoding='utf-8')
+        runs.append(dict(row, id=f'r{i}', case=case, result=f, revision=('b' if i == 5 else 'a') * 40))
+    path.write_text(json.dumps({'version': 1, 'runs': runs}), encoding='utf-8')
+    base = report.summarize(path)
+    measured = report.summarize(path, stability=True)
+    stats = measured.pop('stability')['baseline']
+    assert measured == base
+    assert stats['by_k'] == [
+        {'k': 1, 'cases': 2, 'at_least_one_pass': 1, 'all_pass': 1, 'mixed': 0},
+        {'k': 2, 'cases': 2, 'at_least_one_pass': 2, 'all_pass': 1, 'mixed': 1},
+    ]
+    assert stats['ambiguous_groups'] == 0
+    runs[1]['result'] = runs[0]['result']
+    path.write_text(json.dumps({'version': 1, 'runs': runs}), encoding='utf-8')
+    stats = report.summarize(path, stability=True)['stability']['baseline']
+    assert stats['ambiguous_groups'] == 1 and stats['by_k'][1]['cases'] == 1
+
+
+def test_stability_cli_counts_invalid_evidence_without_treating_it_as_a_pass(tmp_path, capsys):
+    path = make_run(tmp_path, xml='<broken')
+    assert report.main([str(path), '--stability']) == 0
+    result = json.loads(capsys.readouterr().out)
+    bucket, = result['stability']['baseline']['by_k']
+    assert bucket['cases'] == 1 and bucket['at_least_one_pass'] == bucket['all_pass'] == 0
+    assert result['runs'][0]['outcome'] == 'error' and not result['qa_approval']
