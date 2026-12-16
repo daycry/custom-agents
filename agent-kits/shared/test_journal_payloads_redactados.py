@@ -19,7 +19,7 @@ sys.path.insert(0, str(AQUI))
 from fixtures import oraculo_privacidad as privacidad  # noqa: E402
 
 FICHEROS = sorted(MUESTRAS.glob("*.json"))
-RUTA_REAL = re.compile(r"[A-Za-z]:[\\/]|/Users/(?!\.\.\.)|/home/\w|\\Users\\|OneDrive|@\w+\.\w+")
+RUTA_REAL = re.compile(r"(?<![A-Za-z])[A-Za-z]:[\\/]|/Users/(?!\.\.\.)|/home/\w|\\Users\\|OneDrive|@\w+\.\w+")
 
 
 def cargar(ruta):
@@ -85,10 +85,11 @@ def test_los_parsers_actuales_leen_el_identificador_de_sesion_de_cada_muestra(ru
     assert captura._session_id(payload) == payload["session_id"]
 
 
-def test_la_informacion_de_la_investigacion_cita_cada_caso_con_su_marca_o_su_ausencia():
-    informe = (AQUI.parents[1] / "docs/roadmap/2026-12-16-kairos-cliente/testing/journal-payload-investigacion.md")
-    texto = informe.read_text(encoding="utf-8")
+def test_el_ledger_cita_cada_caso_con_su_marca_o_su_ausencia_y_las_opciones():
+    ledger = AQUI.parents[1] / "docs/roadmap/2026-12-16-kairos-cliente/tasks.md"
+    texto = ledger.read_text(encoding="utf-8")
+    seccion = texto[texto.index("### T-08 "):texto.index("### T-09 ")]
 
     for caso in ("Subagente", "Petición interna", "Turno sin cambios"):
-        assert re.search(rf"^\|\s*{caso}", texto, re.MULTILINE), caso
-    assert "agent_id" in texto and "sin marca documentada" in texto
+        assert re.search(rf"^\|\s*{caso}", seccion, re.MULTILINE), caso
+    assert "agent_id" in seccion and "sin marca documentada" in seccion and "Opciones" in seccion

@@ -1,0 +1,23 @@
+{
+  "origen": {
+    "real": false,
+    "tipo": "ejemplo-literal-de-la-documentacion",
+    "fuente": "https://code.claude.com/docs/en/hooks#sessionend-input",
+    "consultada": "2026-12-17",
+    "nota": "SessionEnd solo trae los campos comunes y `reason`: ninguna marca de subagente, de petición interna ni de cambios."
+  },
+  "runtime": "claude",
+  "evento": "SessionEnd",
+  "caso": "principal",
+  "marca": {
+    "campo": "agent_id",
+    "presente": false
+  },
+  "payload": {
+    "session_id": "abc123",
+    "transcript_path": "<RUTA-REDACTADA>/00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+    "cwd": "<RUTA-REDACTADA>",
+    "hook_event_name": "SessionEnd",
+    "reason": "other"
+  }
+}

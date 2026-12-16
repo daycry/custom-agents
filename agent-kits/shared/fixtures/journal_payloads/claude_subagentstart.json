@@ -1,0 +1,24 @@
+{
+  "origen": {
+    "real": false,
+    "tipo": "ejemplo-literal-de-la-documentacion",
+    "fuente": "https://code.claude.com/docs/en/hooks#subagentstart-input",
+    "consultada": "2026-12-17",
+    "nota": "Campos y valores de la documentación; rutas sustituidas por marcadores."
+  },
+  "runtime": "claude",
+  "evento": "SubagentStart",
+  "caso": "subagente",
+  "marca": {
+    "campo": "agent_id",
+    "presente": true
+  },
+  "payload": {
+    "session_id": "abc123",
+    "transcript_path": "<RUTA-REDACTADA>/00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl",
+    "cwd": "<RUTA-REDACTADA>",
+    "hook_event_name": "SubagentStart",
+    "agent_id": "agent-abc123",
+    "agent_type": "Explore"
+  }
+}
