@@ -1315,6 +1315,8 @@ RED: `agent-kits/shared/test_journal_payloads_redactados.py` falló con Assertio
 - [ ] Prueba del instalador
 - [ ] Revisión final de la iniciativa
 
+**Deuda recibida (revisión intento 2 de la Fase 3, 2026-12-17)**: (1) un CR suelto en el cuerpo hace divergir el gate (modo texto) y `apply` (solo CRLF) en una recertificación; unificar la normalización. (2) El adaptador `kairos` solo acepta la huella normalizada y el curador también la cruda: alinear la aceptación (hoy latente). (3) El frontmatter del candidato de recertificación se compara ya parseado: rechazar claves duplicadas y comentarios, o comparar el texto canónico del frontmatter (CWE-436). Sondas en el scratchpad `kc/f3rev2/probes/`.
+
 **Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions).
 
 ### T-39 — Migración a la v5.0.0: CHANGELOG de cambios incompatibles, guía ES y EN y detección de la configuración antigua en `/doctor`
