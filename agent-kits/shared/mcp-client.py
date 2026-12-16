@@ -59,19 +59,24 @@ _HTTP_REMEDIES = {
 }
 
 
+# Only the bundle's own manifests count, recognised by their `name`: a project can have its own package.json.
+_OWN_MANIFESTS = (("package.json", "@daycry/custom-agents"), (".claude-plugin/plugin.json", "custom-agents"),
+                  (".codex-plugin/plugin.json", "custom-agents"))
+
+
 def _plugin_version(root):
-    """Version of the bundle, read once at import from its manifest; `desconocida` without one."""
-    for relative in ("package.json", ".claude-plugin/plugin.json"):
+    """Version of the bundle, read from its own manifest; `desconocida` without one."""
+    for relative, name in _OWN_MANIFESTS:
         try:
             manifest = json.loads((Path(root) / relative).read_text(encoding="utf-8"))
         except (OSError, ValueError, RecursionError):
             continue
-        version = manifest.get("version") if isinstance(manifest, dict) else None
+        if not isinstance(manifest, dict) or manifest.get("name") != name:
+            continue
+        version = manifest.get("version")
         if isinstance(version, str) and re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,63}", version):
             return version
     return "desconocida"
-
-
 
 
 @cache
@@ -80,7 +85,8 @@ def _user_agent():
     return f"custom-agents/{_plugin_version(Path(__file__).resolve().parents[2])}"
 
 
-_ERROR_CODE = re.compile(r"[a-z][a-z0-9_.-]{0,63}")
+_ERROR_CODE = re.compile(r"[a-z_]{1,40}")
+_FRAGMENT = 6
 _CLOUDFLARE_TEXT = re.compile(rb"error code:\s*(1[0-9]{3})\b", re.IGNORECASE)
 
 
@@ -389,15 +395,24 @@ def _http_retry_after(headers):
     return max(1, min(seconds, _MAX_RETRY_AFTER))
 
 
-def _error_details(body, mask):
-    """Return the service error code and the proxy error code found in a small response body.
+def _shares_fragment(code, secret):
+    """Whether `code` repeats a run of the credential, in any case."""
+    if not secret:
+        return False
+    lowered, text = secret.lower(), code.lower()
+    return any(lowered[i:i + _FRAGMENT] in text for i in range(max(len(lowered) - _FRAGMENT + 1, 0)))
 
-    Only a short lowercase token is ever kept: the server text and anything
-    that carries the credential are dropped.
+
+def _error_details(body, mask, secret=None):
+    """Return the service error code, the proxy error code and whether the body is a service error envelope.
+
+    Only a short `[a-z_]` token is ever kept: the server text and anything
+    that carries a piece of the credential are dropped.
     """
     if not isinstance(body, (bytes, bytearray)) or not body or len(body) > _TOOL_ERROR_MATCH_LIMIT:
-        return None, None
+        return None, None, False
     code = proxy = None
+    envelope = False
     try:
         payload = json.loads(body)
     except (ValueError, RecursionError):
@@ -406,20 +421,23 @@ def _error_details(body, mask):
         proxy = int(found[1]) if found else None
     if isinstance(payload, dict):
         error = payload.get("error")
-        if isinstance(error, dict) and isinstance(error.get("code"), str):
+        envelope = isinstance(error, dict)
+        if envelope and isinstance(error.get("code"), str):
             code = error["code"]
         number = payload.get("error_code")
         if type(number) is int and 1000 <= number < 2000:
             proxy = number
-    if code is not None and not (_ERROR_CODE.fullmatch(code) and (mask is None or mask.search(code) is None)):
+    if code is not None and not (_ERROR_CODE.fullmatch(code) and (mask is None or mask.search(code) is None)
+                                 and not _shares_fragment(code, secret)):
         code = None
-    return code, proxy
+    return code, proxy, envelope
 
 
-def _http_failure(status, headers, *, write, body=b"", mask=None):
+def _http_failure(status, headers, *, write, body=b"", mask=None, secret=None):
     error = "redirect" if status in _REDIRECT_CODES else "http_error"
     classification = _HTTP_ERROR_CLASSES.get(status, "configuracion" if error == "redirect" else "fallo")
-    if status == 422:
+    if status == 422 and write:
+        # The server rejected an event before storing it: resending the same bytes cannot succeed.
         classification = "permanente"
     elif 500 <= status <= 599:
         classification = "incierto" if write else "transitorio"
@@ -428,20 +446,19 @@ def _http_failure(status, headers, *, write, body=b"", mask=None):
         outcome["remedy"] = _HTTP_REMEDIES[status]
     if status == 429:
         outcome["retry_after"] = _http_retry_after(headers)
-    code, proxy = _error_details(body, mask)
+    code, proxy, envelope = _error_details(body, mask, secret)
     if code is not None:
         outcome["error_code"] = code
-    if status == 422:
+    if status == 422 and write:
         outcome["cause"] = "rechazo_permanente"
     if status == 403:
-        behind_proxy = proxy is not None or str(headers.get("Server", "")).strip().lower() == "cloudflare"
-        if behind_proxy:
+        # A proxy error page has no service envelope: a `Server: cloudflare` header alone proves nothing,
+        # because the proxy puts it on every response, including the service's own 403.
+        if proxy is not None and not envelope:
             outcome["cause"] = "bloqueado_por_proxy"
-            label = f"Cloudflare {proxy}" if proxy is not None else "Cloudflare"
-            if proxy is not None:
-                outcome["proxy_code"] = proxy
-            outcome["remedy"] = (f"un proxy o CDN bloquea la petición ({label}): revisa sus reglas de acceso "
-                                 "y el agente de usuario permitido; la credencial no es la causa")
+            outcome["proxy_code"] = proxy
+            outcome["remedy"] = (f"un proxy o CDN bloquea la petición (Cloudflare {proxy}): revisa sus reglas de "
+                                 "acceso y el agente de usuario permitido; la credencial no es la causa")
         elif code == "forbidden":
             outcome["cause"] = "sin_permiso"
     return outcome
@@ -545,7 +562,8 @@ class McpClient:
     def _rpc_outcome(self, response, headers, message, *, write, notification):
         status = response.get("http_status", response["status"])
         if isinstance(status, int) and not 200 <= status < 300:
-            return _http_failure(status, headers, write=write, body=response.get("body"), mask=self._bearer_mask)
+            return _http_failure(status, headers, write=write, body=response.get("body"), mask=self._bearer_mask,
+                                  secret=self._bearer)
         if "error" in response:
             return _failure(response["error"], response["status"], response.get("http_status"))
         if notification and not response["body"]:

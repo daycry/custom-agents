@@ -101,7 +101,7 @@ def test_un_500_con_el_sobre_de_error_conserva_su_codigo_sin_el_mensaje(mcp_clie
     assert "mensaje ficticio" not in repr(resultado)
 
 
-@pytest.mark.parametrize("write", [False, True])
+@pytest.mark.parametrize("write", [True])
 def test_un_422_con_un_codigo_desconocido_es_un_rechazo_permanente_que_no_se_reencola(
         mcp_client, mcp_server, write):
     resultado, servidor, _ = llamar(

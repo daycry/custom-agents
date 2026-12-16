@@ -35,22 +35,16 @@ def private_key_dir(path):
         path.mkdir(mode=0o700)
         return
 
-    # Los ficheros heredarán esta ACL. El directorio aún no contiene claves.
+    # Los ficheros heredarán esta ACL. El directorio aún no contiene claves. `icacls` tarda decenas de
+    # milisegundos; PowerShell tardaba ~1 s en reposo y más de 10 s con la máquina cargada.
     path.mkdir()
     env = {name: value for name, value in os.environ.items() if not name.startswith("KAIROS_IT_")}
-    env["KAIROS_KEY_DIR"] = str(path)
-    subprocess.run(
-        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", """
-        $ErrorActionPreference = 'Stop'
-        $user = [Security.Principal.WindowsIdentity]::GetCurrent().User
-        $acl = New-Object Security.AccessControl.DirectorySecurity
-        $acl.SetAccessRuleProtection($true, $false)
-        $rule = [Security.AccessControl.FileSystemAccessRule]::new(
-            $user, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
-        $acl.AddAccessRule($rule)
-        [IO.DirectoryInfo]::new($env:KAIROS_KEY_DIR).SetAccessControl($acl)
-        """], env=env, stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=10,
-    )
+    quiet = {"env": env, "stdin": subprocess.DEVNULL, "capture_output": True, "check": True, "timeout": 30}
+    user = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], text=True, **quiet).stdout
+    sid = user.strip().split(",")[-1].strip('"')
+    if not sid.startswith("S-1-"):
+        raise RuntimeError("no se pudo identificar al usuario actual")
+    subprocess.run(["icacls", str(path), "/inheritance:r", "/grant:r", f"*{sid}:(OI)(CI)F"], **quiet)
 
 
 def prepare_project(root, key_dir, base_url, project, keys, nonce, phase):
