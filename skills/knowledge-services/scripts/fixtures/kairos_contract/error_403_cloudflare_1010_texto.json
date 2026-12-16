@@ -4,6 +4,9 @@
     "repositorio": "kairos",
     "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
   },
+  "ilustrativo": [
+    "El cuerpo de texto `error code: 1010` es ilustrativo: variante supuesta de Cloudflare, no un campo del contrato de Kairos."
+  ],
   "peticion": {
     "metodo": "GET",
     "ruta": "/v1/auth/me"

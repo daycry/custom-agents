@@ -4,6 +4,9 @@
     "repositorio": "kairos",
     "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
   },
+  "ilustrativo": [
+    "El tipo del campo `actor` (aquí un texto) es ilustrativo: el contrato recibido no lo fija."
+  ],
   "peticion": {
     "metodo": "GET",
     "ruta": "/v1/auth/me"

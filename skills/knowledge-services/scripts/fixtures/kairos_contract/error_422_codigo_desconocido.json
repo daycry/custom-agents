@@ -4,6 +4,9 @@
     "repositorio": "kairos",
     "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
   },
+  "ilustrativo": [
+    "El código `codigo_desconocido_ficticio` es ilustrativo: el conjunto de códigos 422 es abierto."
+  ],
   "peticion": {
     "metodo": "POST",
     "ruta": "/mcp/"

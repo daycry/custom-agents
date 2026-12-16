@@ -4,6 +4,9 @@
     "repositorio": "kairos",
     "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
   },
+  "ilustrativo": [
+    "El código `internal_error` es ilustrativo: el contrato recibido no fija el código de un 5xx (conjunto abierto)."
+  ],
   "peticion": {
     "metodo": "POST",
     "ruta": "/mcp/"

@@ -12,6 +12,7 @@ ACCIONES = frozenset({"account.password", "account.sessions", "projects.create",
 # 422 y 5xx son abiertos: cualquier código textual es válido.
 CODIGOS = {401: {"unauthorized"}, 403: {"forbidden"}, 404: {"not_found"}, 409: {"conflict"},
            429: {"rate_limited", "quota_exceeded", "too_many_streams"}}
+CAMPOS_ADITIVOS = frozenset({"key.project_ids", "key.scopes", "capabilities.features"})
 _IDENTITY = {"actor", "csrf_token", "key", "capabilities"}
 _KEY = {"id", "name", "prefix", "expires_at", "project_ids", "scopes"}
 _CAPABILITIES = {"actions", "delegate", "delegate_keys", "features"}
@@ -43,17 +44,30 @@ def validar_origen(fixture):
     _exigir(_texto(origen.get("procedencia")), "el origen no declara su procedencia")
 
 
+def _presente(objeto, campo):
+    """Un opcional con `null` cuenta como ausente."""
+    return objeto.get(campo) is not None
+
+
+def _lista_de_textos(valor, campo):
+    _exigir(isinstance(valor, list) and all(_texto(x) for x in valor), f"{campo} no es una lista de textos")
+
+
 def validar_identidad(cuerpo):
     _solo(cuerpo, _IDENTITY, "Identity")
-    _exigir("actor" in cuerpo and cuerpo["actor"] not in (None, "", {}), "Identity sin actor")
+    actor = cuerpo.get("actor")
+    _exigir(_texto(actor) or (isinstance(actor, dict) and bool(actor)), "Identity sin actor (texto u objeto)")
     _exigir(_texto(cuerpo.get("csrf_token")), "Identity sin csrf_token")
-    if "key" in cuerpo:
+    if _presente(cuerpo, "key"):
         clave = cuerpo["key"]
         _solo(clave, _KEY, "KeyIdentity")
         for campo in ("id", "name", "prefix"):
             _exigir(_texto(clave.get(campo)), f"KeyIdentity sin {campo}")
-        _exigir("expires_at" not in clave or _texto(clave["expires_at"]), "expires_at no es un texto")
-    if "capabilities" in cuerpo:
+        _exigir(not _presente(clave, "expires_at") or _texto(clave["expires_at"]), "expires_at no es un texto")
+        for campo in ("project_ids", "scopes"):
+            if _presente(clave, campo):
+                _lista_de_textos(clave[campo], f"key.{campo}")
+    if _presente(cuerpo, "capabilities"):
         capacidades = cuerpo["capabilities"]
         _solo(capacidades, _CAPABILITIES, "Capabilities")
         acciones = capacidades.get("actions")
@@ -62,9 +76,8 @@ def validar_identidad(cuerpo):
         _exigir(not fuera, f"actions fuera del conjunto cerrado: {', '.join(fuera)}")
         for campo in ("delegate", "delegate_keys"):
             _exigir(isinstance(capacidades.get(campo), bool), f"{campo} no es booleano")
-        if "features" in capacidades:
-            _exigir(isinstance(capacidades["features"], list)
-                    and all(_texto(f) for f in capacidades["features"]), "features no es una lista de textos")
+        if _presente(capacidades, "features"):
+            _lista_de_textos(capacidades["features"], "capabilities.features")
 
 
 def _cabecera(cabeceras, nombre):
@@ -93,4 +106,4 @@ def validar_error(status, cuerpo, cabeceras):
     espera = _cabecera(cabeceras, "retry-after")
     _exigir(espera is None or re.fullmatch(r"\d+", str(espera)), "Retry-After no son segundos")
     if status == 429:
-        _exigir(espera is not None or "retry_after" in error, "un 429 sin Retry-After ni retry_after")
+        _exigir(espera is not None, "un 429 sin la cabecera Retry-After")

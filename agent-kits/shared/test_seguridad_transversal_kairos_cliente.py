@@ -71,6 +71,17 @@ def importa_red(codigo_python):
     return None
 
 
+def codigo_sin_docstrings(codigo_python):
+    arbol = ast.parse(codigo_python)
+    for nodo in ast.walk(arbol):
+        cuerpo = getattr(nodo, "body", None)
+        if isinstance(cuerpo, list) and cuerpo and isinstance(cuerpo[0], ast.Expr) \
+                and isinstance(getattr(cuerpo[0], "value", None), ast.Constant) \
+                and isinstance(cuerpo[0].value.value, str):
+            cuerpo[0].value.value = ""
+    return ast.unparse(arbol)
+
+
 def ficheros_de_hooks():
     return sorted(p for p in (RAIZ / "hooks").rglob("*")
                   if p.is_file() and p.suffix in {".py", ".sh", ".js", ".mjs"})
@@ -112,30 +123,13 @@ def test_hooks_json_no_declara_ordenes_de_red_ni_del_modulo_oauth():
         assert not _ORDEN_DE_RED.search(orden)
 
 
-def indice_de_scripts():
-    """Nombre de fichero -> rutas de los scripts que un hook puede ejecutar (no tests)."""
-    raices = [RAIZ / "hooks", RAIZ / "scripts", *(RAIZ / "agent-kits").glob("*"),
-              *(RAIZ / "skills").glob("*/scripts")]
-    indice = {}
-    for raiz in raices:
-        for ruta in raiz.glob("*"):
-            if ruta.suffix in {".py", ".sh"} and not ruta.name.startswith("test_"):
-                indice.setdefault(ruta.name, []).append(ruta)
-    return indice
-
-
 def scripts_alcanzables_desde_los_hooks():
-    indice = indice_de_scripts()
-    pendientes = [*ficheros_de_hooks(), RAIZ / "hooks/hooks.json"]
-    vistos = set()
-    while pendientes:
-        ruta = pendientes.pop()
-        if ruta in vistos:
-            continue
-        vistos.add(ruta)
-        for nombre in re.findall(r"[\w][\w.-]*\.(?:py|sh)\b", ruta.read_text(encoding="utf-8", errors="replace")):
-            pendientes.extend(indice.get(nombre, []))
-    return sorted(vistos - {RAIZ / "hooks/hooks.json"} - set(ficheros_de_hooks()))
+    """Cierre transitivo de lo que ejecutan los hooks, con el recorrido que ya usa la suite de egreso."""
+    egreso = cargar(RAIZ / "tests/test_hook_network_egress.py", "egreso_hooks_seguridad")
+    alcanzables, _ = egreso._recorrido_hooks()
+    propios = {p.relative_to(RAIZ).as_posix() for p in ficheros_de_hooks()}
+    return sorted(RAIZ / ruta for ruta in alcanzables
+                  if ruta not in propios and ruta.endswith((".py", ".sh")) and (RAIZ / ruta).is_file())
 
 
 def test_los_hooks_ejecutan_scripts_de_otras_carpetas_que_tambien_se_analizan():
@@ -146,11 +140,13 @@ def test_los_hooks_ejecutan_scripts_de_otras_carpetas_que_tambien_se_analizan():
 @pytest.mark.parametrize("ruta", scripts_alcanzables_desde_los_hooks(), ids=lambda p: p.name)
 def test_ningun_script_que_ejecutan_los_hooks_abre_red_ni_usa_oauth_ni_el_cliente_mcp(ruta):
     texto = ruta.read_text(encoding="utf-8", errors="replace")
+    codigo = sin_comentarios(texto)
     if ruta.suffix == ".py":
         assert importa_red(texto) is None, f"{ruta.name} importa un módulo de red"
+        codigo = codigo_sin_docstrings(texto)
     assert not re.search(r"oauth|mcp-client|mcp_client|knowledge-sync|episodic-sync",
-                         sin_comentarios(texto), re.IGNORECASE), f"{ruta.name} cita el cliente de red"
-    assert not _ORDEN_DE_RED.search(sin_comentarios(texto)), f"{ruta.name} invoca un binario de red"
+                         codigo, re.IGNORECASE), f"{ruta.name} cita el cliente de red"
+    assert not _ORDEN_DE_RED.search(codigo), f"{ruta.name} invoca un binario de red"
 
 
 # --- el token no sale a otro host -----------------------------------------------------
@@ -327,14 +323,17 @@ def test_la_credencial_no_aparece_en_salidas_ni_en_ficheros_aunque_falle_la_oper
     assert rastros(CANARIOS.values(), salidas=salidas, carpetas=carpetas) == []
 
 
-@pytest.mark.parametrize("fallos", [{"remember": ERROR_DE_HERRAMIENTA}, {"remember": ERROR_HTTP_500}],
-                         ids=["error-de-herramienta", "http-500"])
-def test_una_entrega_fallida_deja_su_intento_en_la_cola_sin_la_credencial(fallos, arnes, cliente, tmp_path):
+@pytest.mark.parametrize("fallos,rastro_de_la_cola", [
+    pytest.param({"remember": ERROR_DE_HERRAMIENTA}, "dead-letter/*.causa.json", id="error-de-herramienta-va-a-dead-letter"),
+    pytest.param({"remember": ERROR_HTTP_500}, "outbox/*.intentos", id="http-500-se-reintenta-con-su-contador"),
+])
+def test_una_entrega_fallida_deja_su_rastro_en_la_cola_sin_la_credencial(
+        fallos, rastro_de_la_cola, arnes, cliente, tmp_path):
     with servidor_cooperante(credencial=CLAVE, proyecto=PROYECTO, fallos=fallos) as servidor:
         salidas, (raiz,) = flujo_episodic_sync(arnes, cliente, tmp_path, servidor)
-    intentos = [p for p in raiz.rglob("*.intentos")]
-    assert intentos, "la entrega fallida no dejó ningún fichero de intentos que comprobar"
-    assert rastros(CANARIOS.values(), carpetas=[raiz]) == []
+    ficheros = list((raiz / ".claude/knowledge-services/_delivery").rglob(rastro_de_la_cola))
+    assert ficheros, f"la entrega fallida no dejó {rastro_de_la_cola} que comprobar"
+    assert rastros(CANARIOS.values(), salidas=salidas, carpetas=[raiz]) == []
 
 
 def test_la_sesion_sembrada_llega_al_servidor_y_queda_en_el_journal(arnes, cliente, tmp_path):
