@@ -72,10 +72,39 @@ def test_un_manifiesto_ilegible_no_rompe_la_importacion(mcp_client, tmp_path):
     assert mcp_client._plugin_version(tmp_path) == "desconocida"
 
 
-def test_sin_package_json_se_usa_el_manifiesto_del_plugin(mcp_client, tmp_path):
-    (tmp_path / ".claude-plugin").mkdir()
-    (tmp_path / ".claude-plugin" / "plugin.json").write_text('{"version": "9.8.7"}', encoding="utf-8")
+def escribir(raiz, relativo, **campos):
+    ruta = raiz / relativo
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps(campos), encoding="utf-8")
+
+
+@pytest.mark.parametrize("relativo", [".claude-plugin/plugin.json", ".codex-plugin/plugin.json"])
+def test_sin_package_json_se_usa_el_manifiesto_del_plugin_de_cada_runtime(mcp_client, tmp_path, relativo):
+    escribir(tmp_path, relativo, name="custom-agents", version="9.8.7")
     assert mcp_client._plugin_version(tmp_path) == "9.8.7"
+
+
+def test_la_instalacion_npx_para_codex_solo_trae_el_manifiesto_de_codex(mcp_client, tmp_path):
+    escribir(tmp_path, ".codex-plugin/plugin.json", name="custom-agents", version="4.2.0")
+    assert not (tmp_path / "package.json").exists()
+    assert mcp_client._plugin_version(tmp_path) == "4.2.0"
+
+
+def test_el_package_json_de_un_proyecto_ajeno_no_aporta_su_version(mcp_client, tmp_path):
+    escribir(tmp_path, "package.json", name="mi-aplicacion", version="0.0.1-interno")
+    assert mcp_client._plugin_version(tmp_path) == "desconocida"
+
+
+def test_un_manifiesto_con_otro_nombre_no_aporta_su_version_y_se_usa_el_siguiente(mcp_client, tmp_path):
+    escribir(tmp_path, "package.json", name="mi-aplicacion", version="0.0.1-interno")
+    escribir(tmp_path, ".claude-plugin/plugin.json", name="otro-plugin", version="7.7.7")
+    escribir(tmp_path, ".codex-plugin/plugin.json", name="custom-agents", version="4.2.0")
+    assert mcp_client._plugin_version(tmp_path) == "4.2.0"
+
+
+def test_el_package_json_del_propio_bundle_se_reconoce_por_su_nombre(mcp_client, tmp_path):
+    escribir(tmp_path, "package.json", name="@daycry/custom-agents", version="3.2.1")
+    assert mcp_client._plugin_version(tmp_path) == "3.2.1"
 
 
 def test_tras_la_primera_peticion_enviar_otra_no_abre_ficheros(mcp_client, mcp_server, monkeypatch):

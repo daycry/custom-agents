@@ -174,3 +174,94 @@ def test_el_cliente_solo_envia_al_host_del_resource_en_todas_sus_llamadas(mcp_cl
         client.call_tool(TOOL, {"url": "http://otro.example/x"}, write=True)
 
     assert destinos and set(destinos) == {f"http://127.0.0.1:{server.port}/mcp/"}
+
+
+def test_un_403_forbidden_del_servidor_detras_de_cloudflare_sigue_siendo_falta_de_permiso(mcp_client, mcp_server):
+    cabeceras = {"Server": "cloudflare", "CF-RAY": "8a1b2c3d4e5f-MAD", "Content-Type": "application/json"}
+    cuerpo = json.dumps({"error": {"code": "forbidden", "message": "m"}})
+
+    resultado, _, _ = llamar(mcp_client, mcp_server, {"status": 403, "headers": cabeceras, "body": cuerpo})
+
+    assert resultado["cause"] == "sin_permiso" and resultado["error_code"] == "forbidden"
+    assert "proxy_code" not in resultado and "proxy" not in resultado.get("remedy", "")
+
+
+def test_un_403_con_server_cloudflare_pero_sin_cuerpo_reconocible_no_se_declara_bloqueo_del_proxy(
+        mcp_client, mcp_server):
+    resultado, _, _ = llamar(mcp_client, mcp_server, {
+        "status": 403, "headers": {"Server": "cloudflare", "CF-RAY": "x"}, "body": b"<html>Forbidden</html>"})
+
+    assert resultado["status"] == "configuracion" and "cause" not in resultado
+
+
+def test_un_403_de_cloudflare_con_la_pagina_de_error_se_declara_bloqueo_aunque_falte_su_cabecera(
+        mcp_client, mcp_server):
+    resultado, _, _ = llamar(mcp_client, mcp_server, {"status": 403, "body": b"<html>error code: 1020</html>"})
+
+    assert resultado["cause"] == "bloqueado_por_proxy" and resultado["proxy_code"] == 1020
+
+
+def test_un_422_al_leer_conserva_su_clase_anterior_y_solo_al_enviar_un_evento_es_permanente(
+        mcp_client, mcp_server):
+    lectura, _, _ = llamar(mcp_client, mcp_server, accion("error_422_codigo_desconocido"), write=False)
+    escritura, _, _ = llamar(mcp_client, mcp_server, accion("error_422_codigo_desconocido"), write=True)
+
+    assert lectura["status"] == "fallo" and "cause" not in lectura
+    assert escritura["status"] == "permanente" and escritura["cause"] == "rechazo_permanente"
+
+
+@pytest.mark.parametrize("codigo,se_conserva", [
+    ("forbidden", True), ("rate_limited", True), ("a" * 40, True),
+    ("a" * 41, False), ("hay_digitos_123", False), ("con-guion", False), ("Mayusculas", False),
+    ("a" * 64, False), ("0123456789abcdef" * 4, False), ("", False),
+])
+def test_el_codigo_de_error_solo_se_copia_con_la_forma_de_un_codigo(mcp_client, mcp_server, codigo, se_conserva):
+    cuerpo = json.dumps({"error": {"code": codigo, "message": "m"}})
+    resultado, _, _ = llamar(mcp_client, mcp_server, {"status": 422, "body": cuerpo}, write=True)
+
+    assert ("error_code" in resultado) is se_conserva
+    assert resultado.get("error_code", codigo) == codigo
+
+
+def test_un_codigo_de_error_nunca_contiene_un_fragmento_de_la_credencial(mcp_client, mcp_server):
+    fragmento = "bearer"  # BEARER = test-mcp-bearer-672914
+    assert fragmento in BEARER
+    cuerpo = json.dumps({"error": {"code": f"rechazo_{fragmento}_x", "message": "m"}})
+    resultado, _, _ = llamar(mcp_client, mcp_server, {"status": 422, "body": cuerpo}, write=True)
+
+    assert "error_code" not in resultado and fragmento not in repr(resultado)
+
+
+CABECERAS_CLOUDFLARE = {"Server": "cloudflare", "CF-RAY": "8a1b2c3d4e5f-MAD"}
+
+
+def test_la_clasificacion_directa_de_un_403_forbidden_con_cabeceras_de_cloudflare_es_falta_de_permiso(mcp_client):
+    cuerpo = json.dumps({"error": {"code": "forbidden", "message": "m"}}).encode()
+
+    resultado = mcp_client._http_failure(403, CABECERAS_CLOUDFLARE, write=False, body=cuerpo)
+
+    assert resultado["cause"] == "sin_permiso" and "proxy_code" not in resultado
+    assert "proxy" not in resultado.get("remedy", "")
+
+
+@pytest.mark.parametrize("cuerpo", [b"<html>Forbidden</html>", b"", b'{"otro": 1}'])
+def test_la_clasificacion_directa_con_server_cloudflare_y_sin_cuerpo_reconocible_no_declara_bloqueo(
+        mcp_client, cuerpo):
+    resultado = mcp_client._http_failure(403, CABECERAS_CLOUDFLARE, write=False, body=cuerpo)
+
+    assert "cause" not in resultado and "proxy_code" not in resultado
+
+
+@pytest.mark.parametrize("cuerpo", [b'{"error_code": 1010}', b"error code: 1020", b"<html>... error code: 1015 ...</html>"])
+def test_la_clasificacion_directa_de_la_pagina_de_error_de_cloudflare_es_bloqueo_del_proxy(mcp_client, cuerpo):
+    resultado = mcp_client._http_failure(403, {}, write=False, body=cuerpo)
+
+    assert resultado["cause"] == "bloqueado_por_proxy" and 1000 <= resultado["proxy_code"] < 2000
+
+
+def test_un_cuerpo_con_el_json_de_error_del_servicio_y_un_error_code_de_cloudflare_es_del_servicio(mcp_client):
+    cuerpo = json.dumps({"error": {"code": "forbidden", "message": "m"}, "error_code": 1010}).encode()
+
+    resultado = mcp_client._http_failure(403, CABECERAS_CLOUDFLARE, write=False, body=cuerpo)
+
+    assert resultado["cause"] == "sin_permiso"
