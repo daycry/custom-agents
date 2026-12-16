@@ -58,7 +58,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 ## Fase 1 — Cimientos transversales (C-07)
 
-**Estado**: en-revision · **Estimado**: 4,5h IA · **Real**: — · **Coste est.**: 26 € · **Tokens est.**: 3,23M · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 4,5h IA · **Real**: — · **Coste est.**: 26 € · **Tokens est.**: 3,23M · **Lentes**: A + B
 
 > Contratos congelados y tests de seguridad antes de tocar código: todo lo demás se apoya en ellos.
 
@@ -104,7 +104,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py` falló
 
 - **Descripción**: Test reutilizable que, tras cada flujo (cliente MCP, `knowledge-sync`, `episodic-sync`, doctor y, cuando exista, OAuth), busca un valor canario (clave, token, `code_verifier`, código de dispositivo) en el repo, el journal, los logs y los mensajes de error. Test estático de que ningún fichero de `hooks/` importa ni abre conexiones de red ni importa el módulo OAuth. Test de que el cliente no envía el token a otro host ni sigue redirecciones. Los flujos OAuth se enchufan cuando existen (T-22 a T-29).
 - **Changelog**: Se comprueban automáticamente tres garantías: ningún secreto aparece en ficheros ni mensajes, los hooks no usan red y el token no sale a otro host.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 4,2h · real —
 - **Tiempo IA (ejec.)**: est. 2,7h · real —
 - **Supervisión**: est. 0,67h (≈25 % IA) · real —
@@ -1252,3 +1252,27 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 - [ ] Corregir diferencias con el doble
 
 **Notas**: BLOQUEADA externamente: no se implementa en este ciclo. Antes «Validación con Kairos real de F4 (K4)». `roadmap-sync.py --cerrar` exige todas las tareas cerradas, así que al cerrar F1-F8 el orquestador la traslada a una iniciativa propia con una cancelación autorizada y motivo explícito (decisión del usuario). Lente C obligatoria al corregir la delegación.
+
+## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02) - 1 Important del canario de T-02 y 6 Minor al fix1; Lente C sin hallazgos (T-01, T-02)
+
+**Veredicto del plugin**: gaps (T-02)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"test_seguridad_transversal_kairos_cliente.py:178-184,216-229 (sondas scratchpad kc/rev1)","gap":"el canario solo prueba el primer fallo: el servidor falso hace fallar todas las herramientas y los flujos cortan en capture_policy, asi que publish_document y remember nunca se llaman ni se escribe journal","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix1","estado":"pendiente","evidencia":"contrato.py:50-58","gap":"el validador rechaza null en los opcionales expires_at, key, capabilities y features","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1","estado":"pendiente","evidencia":"contrato.py:16,48,95-96","gap":"project_ids y scopes sin comprobacion de tipo; actor falso o lista pasa; un 429 sin cabecera Retry-After pasa","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1","estado":"pendiente","evidencia":"test_kairos_contrato_fixtures.py:116-120","gap":"el test de codigos no compara codigos_error ni campos_opcionales_aditivos del JSON congelado con las constantes del validador","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1","estado":"pendiente","evidencia":"test_seguridad_transversal_kairos_cliente.py:254","gap":"el flujo doctor esta exento de comprobar que usa la credencial","grado":"Minor","id":"H5","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix1","estado":"pendiente","evidencia":"test_seguridad_transversal_kairos_cliente.py:75-92","gap":"el analisis de hooks no sigue los scripts que ejecutan (journal, knowledge-find, progress-report)","grado":"Minor","id":"H6","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix1","estado":"pendiente","evidencia":"error_500_interno.json:18; error_403_cloudflare_1010_json.json:21","gap":"internal_error y los cuerpos del 403 de Cloudflare no estan marcados como ilustrativos en las fixtures","grado":"Minor","id":"H7","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"la base correcta de la puerta es 84ad167, tras los commits de PM; con ella sale 0","estado":"rebatido","evidencia":"scope-check --base 84ad167 exit 0","gap":"scope-check con base af5bfb6 sale 1 por los artefactos de PM de la propia iniciativa","grado":"Minor","id":"H8","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R1:T-01,T-02","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"canario de secretos y fixtures de contrato con forma de credencial"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"af5bfb6..3a3622b"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | el canario solo prueba el primer fallo: el servidor falso hace fallar todas las herramientas y los flujos cortan en capture_policy, asi que publish_document y remember nunca se llaman ni se escribe journal (B) | T-02 | pendiente: fix1 | test_seguridad_transversal_kairos_cliente.py:178-184,216-229 (sondas scratchpad kc/rev1) |
+| 2 | Minor | el validador rechaza null en los opcionales expires_at, key, capabilities y features (B) | T-01 | pendiente: fix1 | contrato.py:50-58 |
+| 3 | Minor | project_ids y scopes sin comprobacion de tipo; actor falso o lista pasa; un 429 sin cabecera Retry-After pasa (B) | T-01 | pendiente: fix1 | contrato.py:16,48,95-96 |
+| 4 | Minor | el test de codigos no compara codigos_error ni campos_opcionales_aditivos del JSON congelado con las constantes del validador (B) | T-01 | pendiente: fix1 | test_kairos_contrato_fixtures.py:116-120 |
+| 5 | Minor | el flujo doctor esta exento de comprobar que usa la credencial (B) | T-02 | pendiente: fix1 | test_seguridad_transversal_kairos_cliente.py:254 |
+| 6 | Minor | el analisis de hooks no sigue los scripts que ejecutan (journal, knowledge-find, progress-report) (B) | T-02 | pendiente: fix1 | test_seguridad_transversal_kairos_cliente.py:75-92 |
+| 7 | Minor | internal_error y los cuerpos del 403 de Cloudflare no estan marcados como ilustrativos en las fixtures (A) | T-01 | pendiente: fix1 | error_500_interno.json:18; error_403_cloudflare_1010_json.json:21 |
+| 8 | Minor | scope-check con base af5bfb6 sale 1 por los artefactos de PM de la propia iniciativa (A) | T-01 | descartado (rebatido): la base correcta de la puerta es 84ad167, tras los commits de PM; con ella sale 0 | scope-check --base 84ad167 exit 0 |
+
+Selección (`review-lens-select`, `af5bfb6..3a3622b`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 7 Minor. Por tarea: T-01 limpia, T-02 con hallazgos.
+<!-- fin del registro de revisión -->
