@@ -30,6 +30,10 @@ Subcomandos (exit 0 SIEMPRE salvo error de uso → 2; la bitácora nunca bloquea
       (`sha256(session_id·reason·sequence·schema_version)[:16]`, sin texto de conversación). Sin
       `session_id`, con `sesion.journal: false`, sin rastro del plugin o sin `outbox.py` disponible
       → no escribe nada, exit 0 igualmente.
+  depurar [--root DIR] [--apply] [--json]
+      Lista las entradas basura (de a lo sumo un turno, sin ficheros tocados, decisiones ni pendientes y con resumen
+      determinista) y SOLO las borra con `--apply` (regenerando el índice); conserva las de resumen real. Sin
+      `--apply` no borra nada (exit 0).
   replay [--root DIR] [--budget-ms N] [--max N]
       Reclama envelopes pendientes de la outbox (`outbox/` → `processing/`, exclusivo entre dos
       procesos) y los materializa con `escribir_sesion` — mismo camino que antes: git, estado de la
@@ -2480,6 +2484,55 @@ def _motivo_de_descarte(root, session_id, e):
     return MOTIVO_SIN_CAMBIOS
 
 
+def _es_basura(e, texto):
+    """¿Una entrada YA escrita es basura? La misma regla que descarta una sesión al materializar, leída de su frontmatter:
+    hecha por el hook o por `recover`, de resumen determinista, de a lo sumo un turno, sin ficheros tocados (salvo el
+    estado del propio plugin), tareas, marcadores, decisiones, pendientes ni continuidad, y sin el aviso de que git no
+    estaba disponible (entonces no se sabe si hubo cambios)."""
+    if e.get("fuente") not in ("hook", "recover") or e.get("resumen_por", "determinista") != "determinista":
+        return False
+    if _entero(e.get("turnos")) > 1 or _lista(e.get("decisiones")) or _lista(e.get("pendientes")):
+        return False
+    if _lista(e.get("tareas_cambiadas")) or _lista(e.get("marcadores_cerrados")):
+        return False
+    if any(k in e for k in CONTINUIDAD_ESCALARES + CONTINUIDAD_LISTAS):
+        return False
+    if any(not _es_estado_del_plugin(str(f).rsplit(" (", 1)[0]) for f in _lista(e.get("ficheros_tocados"))):
+        return False
+    return "git no disponible" not in texto
+
+
+def depurar(root, apply=False):
+    """Lista las entradas basura del journal y, solo con `apply`, las borra y regenera el índice. Solo toca ficheros
+    de entrada de `docs/knowledge/journal/` (nunca el README ni lo que no parsea como entrada, ni enlaces)."""
+    candidatas, conservadas = [], 0
+    carpeta = os.path.realpath(journal_dir(root))
+    for e in entradas(root):
+        ruta = e["_path"]
+        try:
+            texto = open(ruta, encoding="utf-8", errors="replace").read()
+        except OSError:
+            conservadas += 1
+            continue
+        if _es_basura(e, texto) and os.path.dirname(os.path.realpath(ruta)) == carpeta and not os.path.islink(ruta):
+            candidatas.append({"fichero": os.path.relpath(ruta, root).replace("\\", "/"), "fecha": e["fecha"],
+                               "session_id": e["session_id"], "motivo": MOTIVO_SIN_CAMBIOS, "_ruta": ruta})
+        else:
+            conservadas += 1
+    borradas = []
+    if apply:
+        for c in candidatas:
+            try:
+                os.remove(c["_ruta"])
+                borradas.append({k: v for k, v in c.items() if k != "_ruta"})
+            except OSError:
+                conservadas += 1
+        if borradas:
+            index(root)
+    return {"apply": bool(apply), "candidatas": [{k: v for k, v in c.items() if k != "_ruta"} for c in candidatas],
+            "borradas": borradas, "conservadas": conservadas}
+
+
 def _contar_descarte(resumen, session_id, motivo):
     resumen["descartadas"] = resumen.get("descartadas", 0) + 1
     resumen.setdefault("motivos_descartadas", []).append({"session_id": _sid_seguro(session_id), "motivo": motivo})
@@ -2700,6 +2753,25 @@ def cmd_purge(a):
     return 0
 
 
+def cmd_depurar(a):
+    """Sin `--apply` solo lista (exit 0): borrar es una decisión explícita."""
+    r = depurar(a.root, apply=a.apply)
+    if a.json:
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        return 0
+    if r["borradas"]:
+        print(f"journal: {len(r['borradas'])} entrada(s) basura borradas; {r['conservadas']} conservadas")
+    elif not r["candidatas"]:
+        print(f"journal: ninguna candidata a depurar; {r['conservadas']} entrada(s) conservadas")
+    else:
+        print(f"journal: {len(r['candidatas'])} candidata(s) a depurar (sin cambios, a lo sumo un turno); "
+              f"{r['conservadas']} se conservan")
+        for c in r["candidatas"]:
+            print(f"  {c['fichero']}")
+        print("No se ha borrado nada: ejecuta `journal.py depurar --apply` para borrarlas.")
+    return 0
+
+
 def cmd_status(a):
     st = status(a.root)
     print(json.dumps(st, ensure_ascii=False, indent=2) if a.json else render_status(st))
@@ -2841,6 +2913,12 @@ def main(argv=None):
                     help="máximo de huérfanas a recuperar en esta llamada; default 0 = sin tope "
                          "(el tope de 3 es el que usa SessionStart vía `replay --con-recover`, gap 91)")
     sp.set_defaults(fn=cmd_recover)
+
+    sp = sub.add_parser("depurar", help="lista las entradas basura del journal (sin cambios, a lo sumo un turno); solo las borra con --apply")
+    comunes(sp)
+    sp.add_argument("--apply", action="store_true", help="borra las candidatas y regenera el índice; sin esto solo lista")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(fn=cmd_depurar)
 
     sp = sub.add_parser("purge", help="borra TODO el árbol de la cola (outbox/processing/done/dead-letter); requiere --confirm")
     comunes(sp)
