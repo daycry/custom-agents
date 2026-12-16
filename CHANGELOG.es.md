@@ -11,6 +11,8 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+## [4.2.0] - 2026-12-16
+
 ### Añadido
 
 - Inicio reutiliza los totales numéricos de hasta 128 documentos por contenido. El agente de CI compara casos abiertos entre destinos con `suite-evidence --compare`.
@@ -1571,6 +1573,7 @@ Adopción de las mejores prácticas de las colecciones top de agentes (coleccion
 
 Versiones anteriores a la introducción de este changelog: bundle con los agentes `nemesis`, `evaluator`, `planner`, `pdfy` y `qa`, y las skills compartidas `cybersecurity` y `to-pdf`. Empaquetado como plugin + marketplace.
 
+[4.2.0]: https://github.com/daycry/custom-agents/releases/tag/v4.2.0
 [4.1.0]: https://github.com/daycry/custom-agents/releases/tag/v4.1.0
 [4.0.0]: https://github.com/daycry/custom-agents/releases/tag/v4.0.0
 [3.3.0]: https://github.com/daycry/custom-agents/releases/tag/v3.3.0
