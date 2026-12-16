@@ -41,7 +41,7 @@ memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
    `knowledge-sync.py --backend <id> --root . --dry-run` antes de ejecutar la
    publicación autorizada y verifica el resultado con `--check`. Para episodios,
    usa `episodic-sync.py --backend <id> --root . --dry-run` para contar las fuentes
-   locales y `--status` para consultar la entrega y los cierres sin hito registrado.
+   locales, `--dry-run --verbose` para ver, sin red ni escritura en la cola, el título, el extracto saneado y el motivo del envío o del descarte de cada sesión e hito, y `--status` para consultar la entrega y los cierres sin hito registrado.
    El envío episódico se puede ejecutar explícitamente o desde el cierre de
    `/dev-cycle` y `/retro` con la captura configurada.
 

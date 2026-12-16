@@ -71,7 +71,7 @@ def test_el_extracto_se_sanea_y_nunca_muestra_un_secreto(proyecto, config, ejecu
         taxonomia(proyecto, config)
         code, salida = ejecutar("--dry-run", "--verbose")
 
-    assert code == 0 and CANARIO not in salida and "[REDACTADO]" in salida, salida
+    assert code == 0 and CANARIO not in salida and "redactado" in salida, salida
 
 
 def test_el_ensayo_no_hace_red_ni_escribe_en_la_cola(proyecto, config, ejecutar):

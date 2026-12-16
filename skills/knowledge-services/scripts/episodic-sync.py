@@ -121,6 +121,30 @@ def _hitos(raiz, lector, lint, *, status=False):
             yield {**base, **hito}
 
 
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def _breve(texto, redactar, limite):
+    """Texto de una línea, redactado y acotado: lo que `--verbose` enseña de un episodio (nunca un secreto)."""
+    limpio = _CONTROL_RE.sub(" ", redactar(str(texto or "")))
+    limpio = " ".join(limpio.split())
+    return limpio if len(limpio) <= limite else limpio[:limite - 1].rstrip() + "…"
+
+
+def _linea_verbosa(episodio, explicar, cfg, redactar):
+    sesion = episodio.get("tipo") == "sesion"
+    titulo = f"Sesión {episodio.get('session_id')}" if sesion else episodio.get("title")
+    extracto = episodio.get("resumen") if sesion else episodio.get("content")
+    if callable(explicar):
+        veredicto = explicar(episodio, cfg)
+        accion = ("se enviará" if veredicto.get("accion") == "enviar" else "descartado")
+        decision = f"{accion}: {veredicto.get('motivo')}"
+    else:
+        decision = "sin explicación del adaptador"
+    return (f"  [{episodio.get('tipo')}] {_breve(titulo, redactar, 80)} — {_breve(extracto, redactar, 120)} "
+            f"→ {decision}")
+
+
 def _informar_estado(raiz, cfg, adaptador, lector, lint, sanear):
     for tarea in _hitos(raiz, lector, lint, status=True):
         print(f"episodic-sync: tarea cerrada sin hito registrado · {sanear(tarea)}")
@@ -176,7 +200,11 @@ def main(argv=None):
     modos = parser.add_mutually_exclusive_group()
     modos.add_argument("--dry-run", action="store_true", help="muestra los episodios locales disponibles")
     modos.add_argument("--status", action="store_true", help="informa del estado local y de cierres sin hito")
+    parser.add_argument("--verbose", action="store_true",
+                        help="con --dry-run: título, extracto saneado y motivo del envío o del descarte de cada episodio")
     args = parser.parse_args(argv)
+    if args.verbose and not args.dry_run:
+        parser.error("--verbose solo se admite con --dry-run")
     raiz = Path(args.root).resolve()
     sync = _cargar_sync()
 
@@ -213,18 +241,23 @@ def main(argv=None):
         if args.status:
             return _informar_estado(raiz, cfg, adaptador, lector, lint, sync._sanear_causa)
 
-        def episodios():
-            if cfg.get("journal", True):
+        def episodios(todos=False):
+            if todos or cfg.get("journal", True):
                 journal = cargar(Path(sync.SHARED) / "journal.py")
                 yield from _sesiones(raiz, journal)
-            if cfg.get("hitos", True):
+            if todos or cfg.get("hitos", True):
                 yield from _hitos(raiz, lector, lint)
 
         if args.dry_run:
             sesiones = hitos = 0
-            for episodio in episodios():
+            explicar = getattr(adaptador, "motivo_episodio", None) if args.verbose else None
+            redactar = cargar(Path(sync.SHARED) / "redact.py").redactar if args.verbose else None
+            # Con --verbose se listan también los episodios que un interruptor deja fuera, para explicar su descarte.
+            for episodio in episodios(todos=args.verbose):
                 sesiones += episodio["tipo"] == "sesion"
                 hitos += episodio["tipo"] == "hito"
+                if args.verbose:
+                    print(_linea_verbosa(episodio, explicar, cfg, redactar))
             print(f"episodic-sync: {sesiones} entradas de sesión y {hitos} hitos disponibles")
             return 0
         return _sincronizar(capturar, adaptador, cfg, episodios(), sync._sanear_causa)

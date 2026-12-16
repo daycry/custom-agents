@@ -1712,6 +1712,37 @@ def capturar(episodios, cfg):
     return {"ok": not fallos, "encolados": encolados, "fallos": fallos}
 
 
+def motivo_episodio(episodio, cfg):
+    """Qu\u00e9 har\u00eda `capturar` con el episodio, sin escribir ni conectar: `{accion, motivo}`.
+
+    `accion` es `enviar` o `descartar`. Replica el orden de decisi\u00f3n de `capturar` y solo lee la cola
+    (`contiene` no lista ni lee sobres)."""
+    if not isinstance(episodio, dict) or episodio.get("tipo") not in ("sesion", "hito"):
+        return {"accion": "descartar", "motivo": "episodio inv\u00e1lido: se esperaba una sesi\u00f3n o un hito"}
+    sesion = episodio["tipo"] == "sesion"
+    if not cfg.get("journal" if sesion else "hitos", False):
+        return {"accion": "descartar", "motivo": "journal desactivado" if sesion else "hitos desactivados"}
+    if not sesion:
+        origen = episodio.get("origen")
+        if not isinstance(origen, str) or origen not in _HITOS:
+            return {"accion": "descartar", "motivo": "clase de hito desconocida"}
+        if origen == "tarea" and episodio.get("estado") != "completado":
+            return {"accion": "descartar", "motivo": "tarea no completada"}
+    try:
+        _validar_proyecto(cfg.get("project_id"))
+        identidad, _ = _identidades_episodicas(episodio, cfg["project_id"], sesion)
+        for campo in _campos_identidad_episodica(episodio, sesion):
+            _identificador_episodico(episodio[campo], f"/{campo}")
+    except (_EpisodioInvalido, ValueError, KeyError) as error:
+        return {"accion": "descartar", "motivo": f"episodio inv\u00e1lido: {error}"}
+    cola = _cola_episodica(Path(cfg.get("_root", ".")).resolve(), cfg)
+    if _motor_entrega().contiene(cola, _clave_entrega(identidad, 1, "remember")):
+        return {"accion": "descartar", "motivo": "ya est\u00e1 en la cola"}
+    if not sesion and _contenido_hito(episodio) is None:
+        return {"accion": "descartar", "motivo": "sin contenido"}
+    return {"accion": "enviar", "motivo": "nuevo en la cola"}
+
+
 def politica_captura(cfg):
     """Sondea con la clave de escritura y distingue denegación de fallo de la sonda."""
     if not cfg.get("write_key_file"):
