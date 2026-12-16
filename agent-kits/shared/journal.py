@@ -1733,6 +1733,7 @@ def draft(root, session_id=None, transcript=None, reason=None, enrich=None, capt
     continuidad = continuidad_de(enr, avisos)
     return {
         **({"continuidad": continuidad} if continuidad else {}),   # solo si el --enrich declaró alguno (D-085)
+        **({"tramo_previo": True} if previa else {}),              # la sesión ya tiene entrada: nunca se descarta
         "fecha": fecha,
         "session_id": session_id or "manual",
         "reason": reason or "manual",
@@ -2428,8 +2429,10 @@ def escribir_sesion(root, session_id, reason=None, transcript=None, fuente="hook
         motivo = _motivo_de_descarte(root, e.get("session_id") or session_id, e)
         if motivo:
             e["descartada"] = motivo
-            _retirar_tras_confirmar(root, e.get("session_id") or session_id, e)   # su estado no debe quedar en .claude/
+            # El estado de la sesión se CONSERVA: si se reanuda, el tramo siguiente suma sus turnos a los de este.
+            # La retención del estado de captura y `recover` lo limpian cuando nadie la reanuda.
             return None, e
+    e.pop("tramo_previo", None)
     e.setdefault("materializado_en", _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     e.setdefault("derivados_en", "replay" if fuente == "hook" else fuente)
     manual = set(e.get("manual") or [])
@@ -2469,7 +2472,11 @@ def _motivo_de_descarte(root, session_id, e):
     petición interna de una app, que llega como sesión corta sin cambios). Ante la duda se conserva: sin git no se
     sabe si hubo cambios (el aviso «git no disponible» ya queda en la entrada), una sesión con entrada previa o
     reanudada, o con un resumen manual, no se descarta."""
-    if _entero(e.get("turnos")) > 1 or e.get("manual"):
+    if _dev_sesion(root).get("captura") is False:
+        # Con la captura apagada nadie registra los turnos: «0 turnos» no es un dato, es ausencia. Se conserva y se dice.
+        e.setdefault("avisos", []).append("conservada: captura apagada, no se conoce el número de turnos")
+        return None
+    if _entero(e.get("turnos")) > 1 or e.get("manual") or e.get("tramo_previo"):
         return None
     if any(not _es_estado_del_plugin(f.get("path", "")) for f in e.get("ficheros_tocados") or []):
         return None
@@ -2479,8 +2486,6 @@ def _motivo_de_descarte(root, session_id, e):
         return None
     if any("git no disponible" in str(a) for a in e.get("avisos") or []):
         return None
-    if _entrada_de_sesion(root, session_id) is not None:
-        return None
     return MOTIVO_SIN_CAMBIOS
 
 
@@ -2489,7 +2494,8 @@ def _es_basura(e, texto):
     hecha por el hook o por `recover`, de resumen determinista, de a lo sumo un turno, sin ficheros tocados (salvo el
     estado del propio plugin), tareas, marcadores, decisiones, pendientes ni continuidad, y sin el aviso de que git no
     estaba disponible (entonces no se sabe si hubo cambios)."""
-    if e.get("fuente") not in ("hook", "recover") or e.get("resumen_por", "determinista") != "determinista":
+    # Un campo ausente NO es 0: una entrada del formato anterior (sin `turnos` o sin `resumen_por`) no se demuestra basura.
+    if e.get("fuente") not in ("hook", "recover") or "turnos" not in e or e.get("resumen_por") != "determinista":
         return False
     if _entero(e.get("turnos")) > 1 or _lista(e.get("decisiones")) or _lista(e.get("pendientes")):
         return False
@@ -2507,6 +2513,7 @@ def depurar(root, apply=False):
     de entrada de `docs/knowledge/journal/` (nunca el README ni lo que no parsea como entrada, ni enlaces)."""
     candidatas, conservadas = [], 0
     carpeta = os.path.realpath(journal_dir(root))
+    turnos_fiables = _dev_sesion(root).get("captura") is not False
     for e in entradas(root):
         ruta = e["_path"]
         try:
@@ -2514,7 +2521,8 @@ def depurar(root, apply=False):
         except OSError:
             conservadas += 1
             continue
-        if _es_basura(e, texto) and os.path.dirname(os.path.realpath(ruta)) == carpeta and not os.path.islink(ruta):
+        if (turnos_fiables and _es_basura(e, texto) and os.path.dirname(os.path.realpath(ruta)) == carpeta
+                and not os.path.islink(ruta)):
             candidatas.append({"fichero": os.path.relpath(ruta, root).replace("\\", "/"), "fecha": e["fecha"],
                                "session_id": e["session_id"], "motivo": MOTIVO_SIN_CAMBIOS, "_ruta": ruta})
         else:
