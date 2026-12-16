@@ -409,7 +409,7 @@ RED: `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py (
 
 ## Fase 4 — Journal útil (C-02, F1)
 
-**Estado**: en-progreso · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B
 
 > Empieza por la investigación con evidencia; si no hay marca fiable, se decide con el usuario antes de filtrar.
 
@@ -430,7 +430,7 @@ RED: `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py (
   - `python -m pytest -q agent-kits/shared/test_journal_payloads_redactados.py` → las muestras guardadas están redactadas y las leen los parsers actuales
 
 **Criterios de aceptación**
-- [ ] Informe de investigación con la marca del payload que distingue subagente, petición interna y sesión de un turno sin cambios, con muestras redactadas y la fuente.
+- [x] Informe de investigación con la marca del payload que distingue subagente, petición interna y sesión de un turno sin cambios, con muestras redactadas y la fuente. *(El informe vive en la evidencia de esta tarea porque `testing/` es de qa; las muestras se construyen desde la documentación oficial, no son sesiones reales.)*
 - [x] Decisión explícita por caso: marca fiable → filtra; sin marca → se conserva (la spec: no perder memoria) y se pregunta al usuario.
 
 **Subtareas**
@@ -469,7 +469,7 @@ RED: `agent-kits/shared/test_journal_payloads_redactados.py` falló con Assertio
 
 - **Descripción**: `journal.py` no crea entrada para una sesión de subagente, una petición interna de la app o un turno sin cambios en el repo, con las marcas halladas en T-08. Ante la duda la sesión se conserva y se registra el motivo. El filtro no abre red ni git en el camino caliente y cabe en el presupuesto de `SessionEnd`.
 - **Changelog**: El journal deja de llenarse de sesiones de subagentes, peticiones internas y turnos sin cambios.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 6h · real —
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
@@ -501,10 +501,18 @@ RED: `agent-kits/shared/test_journal_payloads_redactados.py` falló con Assertio
 - Plazo de `SessionEnd` (Windows): `scripts/bench-session-end.py --iterations 40` con el código anterior y el nuevo, alternados cinco veces en la misma máquina saturada: p50 mediana ≈139 ms antes y ≈108 ms después (ruido de ±50 %, sin diferencia atribuible); el filtro añade una comprobación de un campo del payload. En esta máquina cargada ambos superan los 100 ms del umbral de CI (CA-02); no se ha comparado en el runner de referencia.
 - Dudas: una sesión de un turno cuyo trabajo ya se comiteó antes del cierre aparece sin cambios y se descarta; el criterio de «turno sin cambios» es el que eligió el usuario. Cambios fuera del `Archivos` original: `journal-prompt.py` (captura de turnos) y `agent-kits/shared/test_journal.py` (una prueba que cerraba una sesión sin cambios ahora crea un cambio), declarados aquí.
 
+**Evidencia fix1 (2026-12-17)** — RED `091aee9`, GREEN `f78de9e`:
+- Important: con `sesion.captura: false` nadie registra los turnos y «0 turnos» no es un dato: la sesión se conserva y la entrada dice «conservada: captura apagada, no se conoce el número de turnos».
+- Minor: una sesión reanudada cuenta los turnos de todos sus tramos (el estado de una sesión descartada se conserva hasta que la retención o `recover` lo limpian, así un segundo tramo suma al primero) y el descarte reutiliza el `previa` que ya calculó `draft` (una sola lectura del journal, con test).
+- `python -m pytest -q agent-kits/shared/test_journal_filtro_de_sesiones.py` → `21 passed`; `agent-kits/shared -k journal` → `476 passed, 11 skipped`.
+
 **Notas**: `journal.py` tiene ~2.850 líneas y en Windows la captura ya roza su presupuesto: medir el coste del filtro.
 
 
 RED: `agent-kits/shared/test_journal_filtro_de_sesiones.py` falló con AssertionError: un turno y un cierre con agent_id dejan estado y envelope; una sesion corta sin cambios deja entrada (7 failed) · 2026-12-17.
+
+
+RED: `agent-kits/shared/test_journal_filtro_de_sesiones.py (fix1)` falló con AssertionError: con la captura apagada se descarta una sesion de 5 turnos; una sesion reanudada se queda en 0 entradas; el descarte repite el escaneo (4 failed) · 2026-12-17.
 
 ### T-10 — Resumen determinista de sesiones sin iniciativa que no cita el turno
 
@@ -534,6 +542,8 @@ RED: `agent-kits/shared/test_journal_filtro_de_sesiones.py` falló con Assertion
 - Sin iniciativa: «Sesión sin iniciativa: N turno(s), ficheros tocados: a, b, c (+k más)»; con iniciativa: «Sesión sobre X: N turno(s), K decisión(es), M pendiente(s)». Las decisiones y pendientes extraídos son citas del turno: se cuentan y nunca se copian (decisión del usuario: el resumen determinista nunca es una cita). Un turno `<private>` no aporta nada.
 - `python -m pytest -q agent-kits/shared/test_journal_resumen_sin_cita.py` → `12 passed` (busca el texto distintivo del turno en el resumen: no aparece, con y sin iniciativa). Se actualizaron dos pruebas de `test_journal.py` y el golden `tests/fixtures/session-context-golden.json`, que esperaban la cita.
 
+**Evidencia fix1 (2026-12-17)** — `docs/observability.md` y `docs/en/observability.md` ya no dicen que el resumen lleva «la primera decisión»: describen el resumen actual (recuentos y ficheros, nunca una cita del turno). Commit `f78de9e`.
+
 **Notas**: sin notas.
 
 
@@ -543,7 +553,7 @@ RED: `agent-kits/shared/test_journal_resumen_sin_cita.py` falló con AssertionEr
 
 - **Descripción**: Subcomando de `journal.py` que lista las entradas candidatas a basura (sin resumen real) y solo las borra con `--apply`, conservando las de resumen real.
 - **Changelog**: Hay un comando para listar y, solo si se confirma con `--apply`, depurar las entradas basura del journal.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Supervisión**: est. 0,38h (≈25 % IA) · real —
@@ -567,10 +577,17 @@ RED: `agent-kits/shared/test_journal_resumen_sin_cita.py` falló con AssertionEr
 - `journal.py depurar [--apply] [--json]`: lista las entradas basura (hechas por el hook o `recover`, de resumen determinista, de a lo sumo un turno, sin ficheros tocados, tareas, marcadores, decisiones, pendientes ni continuidad, y sin el aviso de falta de git) y solo con `--apply` las borra y regenera el índice; conserva las de resumen real, por IA, manuales y las ajenas al formato. Documentado en `docs/observability.md` y `docs/en/observability.md`.
 - `python -m pytest -q agent-kits/shared/test_journal_depuracion.py` → `9 passed` (sin `--apply` no borra nada).
 
+**Evidencia fix1 (2026-12-17)** — RED `091aee9`, GREEN `f78de9e`:
+- Important: un campo ausente no es 0. `depurar` solo considera candidata una entrada con `turnos` y `resumen_por: determinista` presentes (las del formato anterior, v1.16.0 a v1.17.1, no los tienen y no se tocan aunque tengan un resumen real); con `sesion.captura: false` ningún recuento de turnos es fiable y no hay candidatas; un resumen manual, por IA o enriquecido no se borra nunca.
+- `python -m pytest -q agent-kits/shared/test_journal_depuracion.py` → `14 passed`.
+
 **Notas**: sin notas.
 
 
 RED: `agent-kits/shared/test_journal_depuracion.py` falló con journal.py: error: argument cmd: invalid choice: 'depurar' · 2026-12-17.
+
+
+RED: `agent-kits/shared/test_journal_depuracion.py (fix1)` falló con AssertionError: depurar --apply borra una entrada del formato anterior sin turnos ni resumen_por (4 failed) · 2026-12-17.
 
 ### T-12 — `/setup` explica `sesion.resumen: true`
 
