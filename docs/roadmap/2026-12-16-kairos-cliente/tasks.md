@@ -46,9 +46,9 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 7 — Llamadas, errores tipados, retirada de lo duplicado y captura única vía `kairos-mem` (C-06, F4) | 0 | 11 | 0% | 0 / 26h | 0 / 13,8h | 0 / 3,45h | 0 / 9,89M |
 | Fase 8 — Cierre transversal y migración a v5.0.0 (C-07, parte final) | 0 | 5 | 0% | 0 / 21h | 0 / 13,5h | 0 / 3,38h | 0 / 9,68M |
 | Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 0 | 1 | 0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
-| **TOTAL** | **0** | **40** | **0%** | **0 / 130,3h** | **0 / 73,2h** | **0 / 18,3h** | **0 / 52,48M** |
+| **TOTAL** | **2** | **40** | **5.0%** | **0 / 130,3h** | **0 / 73,2h** | **0 / 18,3h** | **0 / 52,48M** |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
-| Fase 1 — Cimientos transversales (C-07) | 0 | 2 | 0% | 0 / 7h | 0 / 4,5h | 0 / 1,12h | 0 / 3,23M |
+| Fase 1 — Cimientos transversales (C-07) | 2 | 2 | 100.0% | 0 / 7h | 0 / 4,5h | 0 / 1,12h | 0 / 3,23M |
 
 > **Imputación externa opcional.** El adaptador elegido recibe las mediciones disponibles y aplica su contrato de jornada, supervisión e idempotencia. No inventes tiempo real ni recalcules horas fuera de su dueño; sin integración los datos permanecen locales.
 
@@ -58,7 +58,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 ## Fase 1 — Cimientos transversales (C-07)
 
-**Estado**: en-revision · **Estimado**: 4,5h IA · **Real**: — · **Coste est.**: 26 € · **Tokens est.**: 3,23M · **Lentes**: A + B
+**Estado**: completado · **Estimado**: 4,5h IA · **Real**: — · **Coste est.**: 26 € · **Tokens est.**: 3,23M · **Lentes**: A + B
 
 > Contratos congelados y tests de seguridad antes de tocar código: todo lo demás se apoya en ellos.
 
@@ -66,7 +66,8 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 - **Descripción**: Congelar en el repo, con el commit de origen `6d8590b` (ya en el remoto de Kairos), las respuestas que el cliente consume: `/v1/auth/me` (`Identity`, `KeyIdentity` con `expires_at?`), el sobre de error `{"error":{"code","message"}}` (401, 403, 422, 429, 5xx), un 403 de Cloudflare con `error_code` 1010 y `event_type`. Una variante con `capabilities.features` que incluye `event_category` y otra sin ella. `kairos-it.py` gana la comprobación de esos contratos contra la pila aislada (opt-in; sin pila, omite con motivo).
 - **Changelog**: Las pruebas del plugin usan respuestas de Kairos congeladas con su commit de origen, sin red y sin deriva silenciosa.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-16
 - **Tiempo humano**: est. 2,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -109,7 +110,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py (fix1)`
 
 - **Descripción**: Test reutilizable que, tras cada flujo (cliente MCP, `knowledge-sync`, `episodic-sync`, doctor y, cuando exista, OAuth), busca un valor canario (clave, token, `code_verifier`, código de dispositivo) en el repo, el journal, los logs y los mensajes de error. Test estático de que ningún fichero de `hooks/` importa ni abre conexiones de red ni importa el módulo OAuth. Test de que el cliente no envía el token a otro host ni sigue redirecciones. Los flujos OAuth se enchufan cuando existen (T-22 a T-29).
 - **Changelog**: Se comprueban automáticamente tres garantías: ningún secreto aparece en ficheros ni mensajes, los hooks no usan red y el token no sale a otro host.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-16
 - **Tiempo humano**: est. 4,2h · real —
 - **Tiempo IA (ejec.)**: est. 2,7h · real —
 - **Supervisión**: est. 0,67h (≈25 % IA) · real —
@@ -1411,4 +1413,21 @@ Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `c31b33c..43eea2b`): C marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 4 Minor. Por tarea: T-03 limpia, T-04 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: Fase 1 (T-01, T-02) - fix2 verificado; 0 Critical ni Important; 1 Minor de estabilidad del arnes a deuda (T-01, T-02)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"deuda con destino el fix1 de la Fase 2 (T-04)","estado":"deuda","evidencia":"tests/integration/kairos-it.py:52 (instantaneas scratchpad kc/rev3, run3 y run4)","gap":"con la maquina cargada, el arnes que prepara el directorio de claves agota el timeout de 10 s de PowerShell para la ACL y el caso del canario falla en preparacion","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R3:T-01,T-02","intento":3,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"canario de secretos y servidor cooperante"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"1ea8cb4~1..b2e15c3"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | con la maquina cargada, el arnes que prepara el directorio de claves agota el timeout de 10 s de PowerShell para la ACL y el caso del canario falla en preparacion (B) | T-02 | deuda aceptada: deuda con destino el fix1 de la Fase 2 (T-04) | tests/integration/kairos-it.py:52 (instantaneas scratchpad kc/rev3, run3 y run4) |
+
+Selección (`review-lens-select`, `1ea8cb4~1..b2e15c3`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-01 limpia, T-02 limpia.
 <!-- fin del registro de revisión -->
