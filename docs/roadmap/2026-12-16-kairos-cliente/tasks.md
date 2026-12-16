@@ -58,7 +58,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 ## Fase 1 — Cimientos transversales (C-07)
 
-**Estado**: en-progreso · **Estimado**: 4,5h IA · **Real**: — · **Coste est.**: 26 € · **Tokens est.**: 3,23M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 4,5h IA · **Real**: — · **Coste est.**: 26 € · **Tokens est.**: 3,23M · **Lentes**: A + B
 
 > Contratos congelados y tests de seguridad antes de tocar código: todo lo demás se apoya en ellos.
 
@@ -109,7 +109,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py (fix1)`
 
 - **Descripción**: Test reutilizable que, tras cada flujo (cliente MCP, `knowledge-sync`, `episodic-sync`, doctor y, cuando exista, OAuth), busca un valor canario (clave, token, `code_verifier`, código de dispositivo) en el repo, el journal, los logs y los mensajes de error. Test estático de que ningún fichero de `hooks/` importa ni abre conexiones de red ni importa el módulo OAuth. Test de que el cliente no envía el token a otro host ni sigue redirecciones. Los flujos OAuth se enchufan cuando existen (T-22 a T-29).
 - **Changelog**: Se comprueban automáticamente tres garantías: ningún secreto aparece en ficheros ni mensajes, los hooks no usan red y el token no sale a otro host.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4,2h · real —
 - **Tiempo IA (ejec.)**: est. 2,7h · real —
 - **Supervisión**: est. 0,67h (≈25 % IA) · real —
@@ -143,6 +143,12 @@ RED: `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py (fix1)`
 - Los hooks se analizan con su cierre transitivo (recorrido de `tests/test_hook_network_egress.py`: journal, knowledge-find, progress-report…), sin red, sin OAuth ni cliente MCP.
 - `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → `76 passed in 70.54s`.
 
+**Evidencia fix2 (2026-12-16)** — commits RED `1ea8cb4` y GREEN `b2e15c3`:
+- Important: el flujo `cliente-mcp` pedía `/mcp/mcp/` (el cliente ya añade `/mcp/`) y el servidor respondía 404, así que nunca llegaba a `search` ni `remember`. Ahora usa la URL base y el servidor cooperante cuenta solo las herramientas despachadas (`llamadas`) y anota en `rechazadas` toda petición que el transporte rechaza (ruta, credencial o cabeceras); cada caso exige `rechazadas == []`. Hay un test de que la URL antigua queda como `("/mcp/mcp/", 404)` y no cuenta.
+- Casos nuevos: fuga solo en lectura (`search`) y la mutación del oráculo (sin `_without_bearer` el caso de fuga en lectura encuentra el canario en la salida de `search`).
+- Minor (timeout de `/doctor`): la causa es que `/doctor` consulta el estado nativo de Codex con un helper de Node (~2 s en reposo, hasta 10 s de tope y más con la máquina cargada) cuando existe `~/.codex`. El flujo del canario corre ahora con `HOME`, `USERPROFILE` y `CODEX_HOME` en un directorio temporal, sin ese helper; `/doctor` pasa a 2-4 s con el proyecto incluido. No se sube el timeout de 60 s. Sin RED propio: el aislamiento vive en el propio test.
+- `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → `81 passed in 53.10s`.
+
 **Notas**: Es el oráculo de los criterios de seguridad de la spec; T-29 engancha en él los flujos OAuth.
 
 ---
@@ -152,6 +158,9 @@ RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con
 
 
 RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py (fix1)` falló con ModuleNotFoundError: No module named 'fixtures.servidor_kairos_cooperante' · 2026-12-16.
+
+
+RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py (fix2)` falló con AttributeError: '_FixtureServer' object has no attribute 'rechazadas' (5 failed: cliente-mcp con la URL base correcta y servidor que cuenta solo llamadas validas) · 2026-12-16.
 
 ## Fase 2 — Cliente MCP: User-Agent y errores (C-01, F1)
 
