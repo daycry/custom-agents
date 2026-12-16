@@ -161,14 +161,27 @@ Todas las operaciones del servicio devuelven `(resultado, código)` con `status`
   modificada no se elimina y fallo queda pendiente visible.
 
 - `recertify(root, id)`: CLI `recertify <id>`. Para una entrada ya en `approved/` **sin recibo** (anterior
-  a los recibos) propone un candidato en `pending/` con el mismo id, nombre y cuerpo (idéntico byte a byte),
-  sin `estado` y con `recertifica_sha256: <sha de la entrada aprobada>`. El curador lo juzga por la vía
-  normal: `curator-gate.py` no da colisión de id ni de nombre (la entrada aprobada de esa ruta es la que se
-  recertifica) y `apply approve` no escribe `approved/`: comprueba que sigue con esos bytes, que el cuerpo
-  coincide y que pasa las reglas de aprobación, retira el candidato y deja el recibo. No admite metadatos ni
-  `--replacement-stdin`. Se rechaza con `not_found` (id inexistente), `already_certified` (ya tiene recibo),
-  `changed_after_certification` (editada tras su recibo) y `recertify_body_changed` (la redacción cambiaría
-  el cuerpo). Sin esta operación no hay otra vía para dar recibo a una entrada antigua.
+  a los recibos) propone un candidato en `pending/` con el mismo id, nombre, cuerpo y frontmatter (salvo
+  `estado`, que se retira, y `recertifica_sha256: <hash de la entrada>`, que se añade). Conserva el
+  `content_origin` y el `proposed_by` de la entrada; si no los declara, no se los atribuye. El curador lo
+  juzga por la vía normal: `curator-gate.py` no da colisión de id ni de nombre y `apply approve` no escribe
+  `approved/`: comprueba que la entrada sigue con esos bytes, que id, cuerpo y frontmatter certificable
+  (`fuentes`, `tags`, `category`, evidencia, origen…) coinciden y que pasa las reglas de aprobación, retira el
+  candidato y deja el recibo. No admite metadatos ni `--replacement-stdin`.
+  - **Quién decide.** Las comprobaciones viven en el gate y en `apply`, no en `recertify`: un candidato escrito
+    a mano con `recertifica_sha256` pasa por las mismas puertas. `already_certified` (la entrada ya tiene recibo:
+    no hay segundo recibo) y `changed_after_certification` (la entrada se editó fuera del servicio tras su
+    recibo) bloquean en los tres sitios.
+  - **Decisión de seguridad.** Una entrada editada a mano tras su recibo **no se recertifica**, ni siquiera con
+    una señal para el curador: aprobar su recibo la blanquearía y el diff lo vería quien ya confía en el
+    servicio. La vía correcta es revertir la edición o proponer el contenido como entrada nueva por `propose`.
+    Un cambio de metadatos certificables en una recertificación también va por la propuesta normal.
+  - **Final de línea y BOM.** El hash de una recertificación (`recertifica_sha256` y el `target_sha256` de su
+    recibo) ignora CRLF frente a LF y el BOM, para que un recibo sobreviva a `autocrlf`. Los recibos
+    anteriores guardan el hash de los bytes crudos y siguen valiendo: se aceptan ambas formas. El adaptador de
+    Kairos compara con la misma huella normalizada.
+  - Otros rechazos: `not_found` (id inexistente) y `recertify_body_changed` (la redacción cambiaría el cuerpo).
+    Sin esta operación no hay otra vía para dar recibo a una entrada antigua.
 
 Sólo `approve` admite `replacement_text` (CLI `--replacement-stdin`): una corrección final
 redactada y validada, conservando el original y ambos hashes en la intención. No edita

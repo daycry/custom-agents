@@ -251,23 +251,64 @@ def validar_aprobacion(fm, cuerpo, categoria, config, fichero, niveles_por_defec
     return errores
 
 
+def hash_lf(raw):
+    """sha256 of an entry that ignores the line ending and the BOM, so a receipt survives `autocrlf`."""
+    datos = raw[3:] if raw.startswith(b"\xef\xbb\xbf") else raw
+    return hashlib.sha256(datos.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def estado_de_recibos(registros, relativa, raw):
+    """`exact` if a complete receipt vouches the bytes of `relativa`, `changed` if one vouches other bytes, else None.
+
+    A receipt written before `hash_lf` holds the hash of the raw bytes: both forms are accepted.
+    """
+    validos = {hashlib.sha256(raw).hexdigest(), hash_lf(raw)}
+    estado = None
+    for registro in registros:
+        if isinstance(registro, dict) and registro.get("status") == "complete" and registro.get("target") == relativa:
+            if registro.get("target_sha256") in validos:
+                return "exact"
+            estado = "changed"
+    return estado
+
+
+def errores_de_recibo(estado, fichero):
+    """Errores que bloquean la recertificacion segun el estado del recibo de la entrada; los comparten gate y apply."""
+    if estado == "exact":
+        return "already_certified", [_error("la entrada aprobada ya tiene recibo: no hay nada que recertificar",
+                                            fichero, RECERTIFICA)]
+    if estado == "changed":
+        return "changed_after_certification", [_error(
+            "la entrada aprobada se editó fuera del servicio tras su certificación: no se recertifica en silencio; "
+            "revierte la edición o propón el contenido como entrada nueva por la vía normal", fichero, RECERTIFICA)]
+    return None, []
+
+
 def validar_recertificacion(fm, cuerpo, raw_aprobado, fm_aprobado, cuerpo_aprobado, fichero):
     """Errores de un candidato que recertifica una entrada YA aprobada, sin cambiarla.
 
-    La recertificacion solo concede un recibo: la entrada aprobada debe seguir con los mismos bytes que el
-    candidato declaró (`recertifica_sha256`), con el mismo `id` y con un cuerpo idéntico al del candidato.
+    La recertificacion solo concede un recibo: la entrada aprobada debe seguir con los mismos bytes (salvo el final
+    de línea y el BOM) que el candidato declaró, con el mismo `id`, el mismo cuerpo y el mismo frontmatter
+    certificable (`fuentes`, `tags`, `category`, origen y demás): cualquier cambio va por la propuesta normal.
     """
     errores = []
     declarado = str(fm.get(RECERTIFICA) or "")
     if not re.fullmatch(r"[a-f0-9]{64}", declarado):
         errores.append(_error(f"`{RECERTIFICA}` no es un sha256 hexadecimal", fichero, RECERTIFICA))
-    elif hashlib.sha256(raw_aprobado).hexdigest() != declarado:
+    elif hash_lf(raw_aprobado) != declarado:
         errores.append(_error("la entrada aprobada cambió desde que se propuso la recertificación: "
                               "propón otra con `knowledge-curation.py recertify <id>`", fichero, RECERTIFICA))
     if not fm.get("id") or fm.get("id") != fm_aprobado.get("id"):
         errores.append(_error("el `id` del candidato no es el de la entrada aprobada que recertifica", fichero, "id"))
-    if cuerpo != cuerpo_aprobado:
+    if cuerpo.replace("\r\n", "\n") != cuerpo_aprobado.replace("\r\n", "\n"):
         errores.append(_error("el cuerpo del candidato no es idéntico al de la entrada aprobada", fichero, "$"))
+    propios = {k: v for k, v in fm.items() if k != RECERTIFICA}
+    aprobados = {k: v for k, v in fm_aprobado.items() if k != "estado"}
+    distintos = sorted(k for k in set(propios) | set(aprobados) if propios.get(k) != aprobados.get(k))
+    if distintos:
+        errores.append(_error("el frontmatter del candidato no coincide con el de la entrada aprobada (campos: "
+                              + ", ".join(distintos) + "): un cambio de metadatos va por la propuesta normal",
+                              fichero, distintos[0]))
     return errores
 
 

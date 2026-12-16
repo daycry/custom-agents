@@ -136,6 +136,7 @@ def cargar_candidato(ruta, ki):
     if not os.path.isfile(ruta):
         return {}, "", _error(f"no existe el candidato `{ruta}`", ruta, "$")
     try:
+        # Modo texto: CRLF llega como LF. La recertificacion compara cuerpos normalizados a LF por ambos lados.
         with open(ruta, "r", encoding="utf-8-sig") as f:
             texto = f.read()
     except OSError as e:
@@ -172,7 +173,24 @@ def detectar_denylist(*args, **kwargs):
     return _rules().detectar_denylist(*args, **kwargs)
 
 
-def _colision_de_recertificacion(ki, fichero, fm, cuerpo, ruta_destino, indice):
+def _registros_de_recibos(root):
+    """Los recibos de curacion legibles del proyecto (solo lectura); uno ilegible no avala nada."""
+    carpeta = os.path.join(root or ".", "docs", "knowledge", "candidates", ".curation", "receipts")
+    registros = []
+    try:
+        nombres = sorted(n for n in os.listdir(carpeta) if n.endswith(".json"))
+    except OSError:
+        return registros
+    for nombre in nombres[:4096]:
+        try:
+            with open(os.path.join(carpeta, nombre), "rb") as f:
+                registros.append(json.loads(f.read(1024 * 1024).decode("utf-8-sig")))
+        except (OSError, ValueError):
+            continue
+    return registros
+
+
+def _colision_de_recertificacion(ki, fichero, fm, cuerpo, ruta_destino, indice, root=None):
     """Errores de un candidato de recertificacion: la entrada aprobada debe existir en la ruta de destino."""
     if not os.path.isfile(ruta_destino):
         return [_error(f"no existe la entrada aprobada `{ruta_destino}` que el candidato dice recertificar",
@@ -185,6 +203,11 @@ def _colision_de_recertificacion(ki, fichero, fm, cuerpo, ruta_destino, indice):
         return [_error(f"no se pudo leer la entrada aprobada: {e}", ruta_destino, "$")]
     fm_aprobado = ki._frontmatter(texto)  # noqa: SLF001
     cuerpo_aprobado = ki._FRONTMATTER_RE.sub("", texto, count=1)  # noqa: SLF001
+    relativa = os.path.relpath(ruta_destino, root or ".").replace("\\", "/")
+    _, errores_recibo = _rules().errores_de_recibo(
+        _rules().estado_de_recibos(_registros_de_recibos(root), relativa, raw), fichero)
+    if errores_recibo:
+        return errores_recibo
     errores = _rules().validar_recertificacion(fm, cuerpo if cuerpo is not None else "", raw,
                                                fm_aprobado, cuerpo_aprobado, fichero)
     otro = indice.get(fm.get("id"))
@@ -221,7 +244,7 @@ def detectar_colision(ki, root, categoria, fichero, fm, id_override=None, cuerpo
     if _rules().RECERTIFICA in fm:
         # Recertificacion (`knowledge-curation.py recertify`): solo concede un recibo a la entrada aprobada
         # que YA vive en la ruta de destino, con los mismos bytes, id y cuerpo. No hay colision que resolver.
-        return _colision_de_recertificacion(ki, fichero, fm, cuerpo, ruta_destino, indice), avisos
+        return _colision_de_recertificacion(ki, fichero, fm, cuerpo, ruta_destino, indice, root), avisos
     if id_candidato:
         if id_candidato in indice:
             errores.append(_error(

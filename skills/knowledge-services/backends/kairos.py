@@ -649,10 +649,18 @@ def _aviso_documental(entrada, causa):
     print(f"Publicación documental · {nombre}: {causa.replace('{id}', nombre)}", file=sys.stderr)
 
 
+def _huella_lf(texto):
+    """Huella de un aprobado que ignora el final de línea y el BOM, como la de su recibo."""
+    return sha256(texto.replace("\r\n", "\n").encode("utf-8")).hexdigest()
+
+
 def _aprobado(raiz, ruta):
     lector = _motor_entrega()._cargar_compartido("local-read")
     if isinstance(ruta, str) and ruta.startswith(_APROBADO):
-        return lector.read_text(raiz, ruta, max_bytes=_MAX_APROBADO, include_digest=True)
+        lectura = lector.read_text(raiz, ruta, max_bytes=_MAX_APROBADO, include_digest=True)
+        if lectura.get("status") == "ok":
+            lectura["sha256"] = _huella_lf(lectura["text"])
+        return lectura
     return {"status": "invalid_path"}
 
 
@@ -2255,7 +2263,7 @@ def _entradas_verificables(raiz, cfg, *, con_huellas=False, cache=None):
             if (resultado["status"] != "ok" or resultado["identity"] != identidad
                     or resultado["generation"][:len(generacion)] != generacion):
                 raise OSError("No se pudo leer el aprobado completo")
-            huella = resultado["sha256"]
+            huella = _huella_lf(resultado["text"])
             if firma is None:
                 # Sin ChangeTime, solo los bytes de esta lectura validan la instantánea.
                 firma = _firma_documental(identidad, (*resultado["generation"], huella))
