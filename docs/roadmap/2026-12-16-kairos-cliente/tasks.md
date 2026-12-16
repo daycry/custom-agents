@@ -409,7 +409,7 @@ RED: `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py (
 
 ## Fase 4 — Journal útil (C-02, F1)
 
-**Estado**: en-revision · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B
 
 > Empieza por la investigación con evidencia; si no hay marca fiable, se decide con el usuario antes de filtrar.
 
@@ -469,7 +469,7 @@ RED: `agent-kits/shared/test_journal_payloads_redactados.py` falló con Assertio
 
 - **Descripción**: `journal.py` no crea entrada para una sesión de subagente, una petición interna de la app o un turno sin cambios en el repo, con las marcas halladas en T-08. Ante la duda la sesión se conserva y se registra el motivo. El filtro no abre red ni git en el camino caliente y cabe en el presupuesto de `SessionEnd`.
 - **Changelog**: El journal deja de llenarse de sesiones de subagentes, peticiones internas y turnos sin cambios.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6h · real —
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
@@ -543,7 +543,7 @@ RED: `agent-kits/shared/test_journal_resumen_sin_cita.py` falló con AssertionEr
 
 - **Descripción**: Subcomando de `journal.py` que lista las entradas candidatas a basura (sin resumen real) y solo las borra con `--apply`, conservando las de resumen real.
 - **Changelog**: Hay un comando para listar y, solo si se confirma con `--apply`, depurar las entradas basura del journal.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Supervisión**: est. 0,38h (≈25 % IA) · real —
@@ -1588,4 +1588,26 @@ Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `427b4e8..ec4ac43`): C marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-06 limpia, T-07 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 1: Fase 4 (T-08 a T-12) - 2 Important en T-09 y T-11 y 4 Minor al fix1; Lente C sin hallazgos (T-08, T-09, T-10, T-11, T-12)
+
+**Veredicto del plugin**: gaps (T-09, T-11)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-08","T-09","T-10","T-11","T-12"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:2473,1719 (sonda scratchpad kc/f4rev1/probe)","gap":"sin turnos capturados (sesion.captura false) una sesion de varios turnos con el trabajo ya comiteado se toma como a lo sumo un turno y se descarta; contradice ante la duda se conserva","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-09"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:2489,2491 (sonda probe2)","gap":"depurar --apply borra entradas del formato anterior (v1.16.0-v1.17.1, sin turnos ni resumen_por) que tienen resumen real, porque trata los campos ausentes como 0; incumple CA-07","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-11"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:2444-2448","gap":"la regla de mas de un turno se evalua por tramo de la sesion: una sesion reanudada de 2 turnos con un cierre entre medias queda con 0 entradas","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-09"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:2483 frente a 1702","gap":"el descarte repite un escaneo completo del journal que ya hizo draft (unos 4 s con 100 entradas en maquina cargada), solo en replay y recover","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-09"]},{"correccion":"fix1","estado":"pendiente","evidencia":"docs/observability.md:181; docs/en/observability.md:182","gap":"observability ES y EN siguen diciendo que el resumen lleva la primera decision, contradiciendo la misma fila","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-10"]},{"correccion":"fix1: marcar con nota o reformular el criterio","estado":"pendiente","evidencia":"tasks.md bloque T-08","gap":"el criterio 1 de T-08 sigue sin marcar: el informe en testing no existe (lo reserva la guardia a qa) y las muestras no son reales; la evidencia del ledger lo cubre","grado":"Minor","id":"H6","origen":["A"],"reclasificado_desde":null,"tareas":["T-08"]}],"id":"R1:T-08,T-09,T-10,T-11,T-12","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-08":"limpia","T-09":"con-hallazgos","T-10":"limpia","T-11":"con-hallazgos","T-12":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"hooks del journal: privacidad y egress"},"D":{"marcada":false,"motivo":"sin motivos por ruta; la lente B midio el escaneo de descartes"},"rango":"ec4ac43..e0f042c"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | sin turnos capturados (sesion.captura false) una sesion de varios turnos con el trabajo ya comiteado se toma como a lo sumo un turno y se descarta; contradice ante la duda se conserva (B) | T-09 | pendiente: fix1 | agent-kits/shared/journal.py:2473,1719 (sonda scratchpad kc/f4rev1/probe) |
+| 2 | Important | depurar --apply borra entradas del formato anterior (v1.16.0-v1.17.1, sin turnos ni resumen_por) que tienen resumen real, porque trata los campos ausentes como 0; incumple CA-07 (B) | T-11 | pendiente: fix1 | agent-kits/shared/journal.py:2489,2491 (sonda probe2) |
+| 3 | Minor | la regla de mas de un turno se evalua por tramo de la sesion: una sesion reanudada de 2 turnos con un cierre entre medias queda con 0 entradas (B) | T-09 | pendiente: fix1 | agent-kits/shared/journal.py:2444-2448 |
+| 4 | Minor | el descarte repite un escaneo completo del journal que ya hizo draft (unos 4 s con 100 entradas en maquina cargada), solo en replay y recover (B) | T-09 | pendiente: fix1 | agent-kits/shared/journal.py:2483 frente a 1702 |
+| 5 | Minor | observability ES y EN siguen diciendo que el resumen lleva la primera decision, contradiciendo la misma fila (A) | T-10 | pendiente: fix1 | docs/observability.md:181; docs/en/observability.md:182 |
+| 6 | Minor | el criterio 1 de T-08 sigue sin marcar: el informe en testing no existe (lo reserva la guardia a qa) y las muestras no son reales; la evidencia del ledger lo cubre (A) | T-08 | pendiente: fix1: marcar con nota o reformular el criterio | tasks.md bloque T-08 |
+
+Selección (`review-lens-select`, `ec4ac43..e0f042c`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 2 Important, 4 Minor. Por tarea: T-08 limpia, T-09 con hallazgos, T-10 limpia, T-11 con hallazgos, T-12 limpia.
 <!-- fin del registro de revisión -->
