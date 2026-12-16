@@ -81,7 +81,7 @@ R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT"
      ```bash
      python3 "$SHAREDKIT/knowledge-schema.py" --setup-id-prefix --root . [--id-prefix <nombre>] [--aplicar]   # JSON: propuesta, avisos, escrito; exit 0/2
      ```
-     Muestra tal cual los `avisos` del JSON, si los hay: nunca bloquean.
+     Muestra tal cual los `avisos` del JSON, si los hay: nunca bloquean. Si `approved/` ya tiene entradas, la propuesta es el prefijo dominante de sus `id` (campo `dominante` del JSON: prefijo, entradas y total) en vez del nombre de la carpeta, y el script avisa de la discrepancia cuando `taxonomy.json` o el nombre elegido difieren de él: enséñasela al usuario antes de guardar.
    - Si se está configurando un backend, omite `--aplicar` y guarda en una sola escritura la propuesta validada y los cambios de taxonomía confirmados por el usuario.
    - **Antes de la primera sincronización de un backend enchufado**, si su adaptador implementa `estado_grupo`, revisa primero si el estado local indica que el destino ya trae contenido de otro origen. La consulta al servidor es opt-in y solo para el backend con destino loopback que el usuario autorice. Si no responde, muestra «no verificado». El aviso es informativo (exit 0).
      ```bash
