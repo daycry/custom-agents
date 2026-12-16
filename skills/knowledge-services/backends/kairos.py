@@ -49,6 +49,8 @@ _LECTURAS_VERIFICACION = 8
 _PLAZO_DRENAJE_DOCUMENTAL_MS = 40_000
 _MAX_REGISTROS_DOCUMENTALES = 50
 _REAPROBAR = "Vuelve a aprobar la entrada con knowledge-curator"
+_SIN_RECIBO = ("La entrada sigue en local sin recibo válido. Si es anterior a los recibos, recertifícala con "
+               "`knowledge-curation.py recertify {id}`; si se editó tras aprobarla, " + _REAPROBAR[0].lower() + _REAPROBAR[1:])
 _RECONSTRUIR = "Ejecuta knowledge-sync.py --backend <id> --rebuild"
 _IGUALDAD_PARCIAL = "Igualdad parcial por source_sha256 (solo content)"
 _ADOPCION = "revocar_sin_atribucion"
@@ -644,7 +646,7 @@ def _aviso_documental(entrada, causa):
         nombre = redactor.redactar_para(str(entrada.get("id", "")), _MARCADOR)
     except redactor.RedaccionInvalida:
         nombre = _MARCADOR
-    print(f"Publicación documental · {nombre}: {causa}", file=sys.stderr)
+    print(f"Publicación documental · {nombre}: {causa.replace('{id}', nombre)}", file=sys.stderr)
 
 
 def _aprobado(raiz, ruta):
@@ -1326,7 +1328,7 @@ def _aprobaciones_documentales(entries, raiz_declarada):
     for entrada, ruta, huella in aprobadas:
         operacion = recibos.get((ruta, huella))
         if operacion is None:
-            _aviso_documental(entrada, f"La entrada sigue en local sin recibo válido. {_REAPROBAR}")
+            _aviso_documental(entrada, _SIN_RECIBO)
         else:
             yield entrada, ruta, huella, operacion
 
@@ -2302,7 +2304,7 @@ def _proyeccion_documental(entries, huellas, recibos, cola, proyecto, remotos, f
         ruta, huella = huellas[entrada["ruta"]]
         operacion = recibos.get((ruta, huella))
         if operacion is None:
-            _aviso_documental(entrada, f"La entrada sigue en local sin recibo válido. {_REAPROBAR}")
+            _aviso_documental(entrada, _SIN_RECIBO)
             continue
         id_local = entrada["id"]
         local, _, _ = _generacion_documental(cola, proyecto, id_local, archivos=archivos)

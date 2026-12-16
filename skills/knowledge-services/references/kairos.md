@@ -54,6 +54,7 @@ memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
 | Captura apagada o denegada | Pide al administrador habilitar la captura del proyecto y comprueba el permiso `write` en la clave y en su propietario. |
 | Rechazo de origen o aviso de URL heredada | Comprueba el origen permitido por el servicio MCP y la ruta que resulta de `base_url` y `base_url_is_endpoint`. Si hay proxy, conserva el `Host` original. |
 | Herramienta ausente o esquema incompatible | Revisa la versión y las herramientas que anuncia el servidor MCP para esa capacidad. |
+| «La entrada sigue en local sin recibo válido» | Si la entrada se aprobó antes de que existieran los recibos, ejecuta `knowledge-curation.py recertify <id>` y haz que el curador apruebe el candidato: no cambia la entrada, solo le da recibo. Si se editó después de aprobarla, vuelve a aprobarla con `knowledge-curator`. |
 | Entrega pendiente o estado local parcial | Consulta el worker del servicio y revisa los permisos y el estado de la cola local según el remedio mostrado. |
 
 El [contrato del adaptador](../backends/README.md) describe la cola local, los fallos
