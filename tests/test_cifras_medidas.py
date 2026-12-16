@@ -136,7 +136,8 @@ GLOBS_HISTORICOS = ("docs/knowledge/**/*.md", "docs/roadmap/**/*.md")
 # ledgers del repo no lo declaran y la guarda fallaba ABIERTA justo donde más marcas hay).
 RE_ESTADO_ABIERTO = re.compile(r"^estado:\s*(borrador|en-progreso|aprobada|propuesta)\b", re.M)
 
-RE_MARCA = re.compile(r"<!--m:([^>]*?)-->")
+# A literal opener in a grep example cannot consume the next HTML comment.
+RE_MARCA = re.compile(r"<!--m:([^<>]*?)-->")
 RE_FECHADA = re.compile(r"<!--m@(\d{4}-\d{2}-\d{2}):([^>]*?)-->")
 RE_VALVULA_RETIRADA = re.compile(r"<!--m\?:([^>]*?)-->")
 RE_PAR = re.compile(r"^([a-z0-9_]+)=(-?\d+)$")
@@ -437,3 +438,8 @@ def test_el_corpus_base_se_mide_sobre_copias_fijas():
     faltan = [n for _f, n in CORPUS_BASE if not os.path.isfile(os.path.join(COPIAS, n, "tasks.md"))]
     assert not faltan, f"faltan las copias fijas del corpus base: {faltan}"
     assert MEDIDO["base_ledgers"] == len(CORPUS_BASE) == 13
+
+
+def test_una_apertura_literal_no_consume_la_marca_siguiente():
+    texto = "$ grep '<!--m:' archivo\nEjemplo `<!--m:clave=valor-->`\nReal <!--m:total=7-->"
+    assert [m[1] for m in RE_MARCA.finditer(texto) if not en_tramo_de_codigo(texto, m.start())] == ['total=7']

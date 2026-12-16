@@ -1821,6 +1821,10 @@ def _fallo_documental(respuesta, herramienta, *, escritura=False):
     if error in ("destination_rejected", "redirect"):
         estado = "configuracion"
     if escritura:
+        if http == 422 and error == "http_error":
+            # El servidor rechaza la entrada antes de persistirla. No repetir los mismos bytes.
+            return {**resultado, "status": "permanente",
+                    "causa": "Kairos rechazó la entrada (HTTP 422). Corrige el contenido y revisa la política de privacidad."}
         if mensaje == prefijo + "Conflicting event or version":
             return {"status": "incierto", "error_code": "conflict"}
         if (http in (502, 503, 504) or mensaje == prefijo + "Memory service temporarily unavailable"

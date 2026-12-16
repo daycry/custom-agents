@@ -55,6 +55,8 @@ LISTA_BLANCA = {
         "testing/: la línea base `testing/scenario-before.json` de la medición de tokens",
     ("tests/test_token_estimates.py", "2026-11-04-token-efficiency"):
         "testing/: los ficheros de estimación de `testing/` que el script de auditoría regenera",
+    ("tests/test_console_encoding.py", "2026-12-09-memoria-visible"):
+        "testing/: verifica la salida UTF-8 de ab/pilot.py --help sin abrir sesiones ni leer el ledger",
     ("tests/test_console_encoding.py", "2026-11-04-token-efficiency"):
         "testing/: arranca el script `testing/audit-token-estimates.py` para vigilar su salida UTF-8",
     ("tests/test_cifras_medidas.py", "2026-09-04-changelog-brief"):

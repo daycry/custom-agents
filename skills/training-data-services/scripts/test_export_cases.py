@@ -1140,6 +1140,7 @@ HOSTILES = {"barras": ("", "/"), "invertidas": ("", "\\"), "unidad": ("C:", "\\"
 
 
 @pytest.mark.parametrize("hostil", sorted(HOSTILES))
+@pytest.mark.serie  # Wall-clock budget, measured without xdist contention.
 def test_hostile_two_megabyte_inputs_are_anonymized_in_linear_time(ec, hostil):
     import time
     cabeza, trozo = HOSTILES[hostil]
@@ -1258,6 +1259,7 @@ HOSTILES_FIX4 = {"unidad-barras": ("C:", "/"), "users-tras-unidad": ("C:\\Users"
 
 
 @pytest.mark.parametrize("hostil", sorted(HOSTILES_FIX4))
+@pytest.mark.serie  # Wall-clock budget, measured without xdist contention.
 def test_runs_of_separators_two_megabytes_long_are_anonymized_in_linear_time(ec, hostil):
     import time
     cabeza, trozo = HOSTILES_FIX4[hostil]

@@ -228,6 +228,8 @@ excluido es lo que se quería excluir; el gap aparece si ahí sale código sin d
 
 ## Memoria técnica del proyecto
 
+`knowledge-find.py --fichero src/ejemplo.py --json` busca fuentes explícitas del proyecto en entradas aprobadas vigentes. Repite `--fichero` para varias rutas. La búsqueda es local e incompatible con `--intent`. El brief alterna aciertos por fichero y por área, sin repetir ID y con 2.400 caracteres como máximo. Al iniciar sesión, cada línea distingue memoria heredada y aprobada e indica la fecha de aprobación cuando consta.
+
 Consulta memoria pertinente con `agent-kits/shared/knowledge-check.md`: legado aceptado y
 approved conservan estados/autoridad; propuestas no se aplican como doctrina. Una ambigüedad resuelta que cruza el umbral se propone con decisión y evidencia del código.
 Usa `agent-kits/shared/knowledge-curation.py propose --root <proyecto> --filename <nombre.md>

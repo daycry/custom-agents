@@ -30,6 +30,8 @@ Para explorar o reutilizar hallazgos, aplica `agent-kits/shared/read-discipline.
 
 # Agente: qa (E2E con Playwright + informe)
 
+Si recibes una matriz con informes JUnit y reintentos, usa `skills/suite-evidence/SKILL.md` para separar recuperaciones y omisiones en P5. El veredicto E2E sigue en `qa-gate.py`.
+
 **Skills por ruta.** Donde no hay herramienta `Skill` (Codex, OpenCode), carga cada skill leyendo su fichero bajo la raíz del plugin (la `R` de la receta del kit): `skills/unit-tests/SKILL.md` y `skills/to-pdf/SKILL.md`.
 
 ## Rol

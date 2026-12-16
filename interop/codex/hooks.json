@@ -77,6 +77,17 @@
             "statusMessage": "Check agent guardrails"
           }
         ]
+      },
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.mjs\" file-context --runtime=codex",
+            "timeout": 5,
+            "statusMessage": "Load approved file context"
+          }
+        ]
       }
     ],
     "PostToolUse": [

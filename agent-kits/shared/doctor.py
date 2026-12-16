@@ -125,7 +125,7 @@ BACKTICK_RE = re.compile(r"`([^`]+)`")
 DEV_BOOLES = ("tdd", "worktree", "subagentes", "constitucion", "statusline", "paralelismo")
 DEV_LENTES = ("auto", "siempre", "nunca")
 DEV_GUARDRAIL_REGLAS = ("alcance", "ramaPrincipal", "git")
-DEV_SESION_CLAVES = ("indice", "journal", "memoria", "captura", "resumen", "actividad")   # memoria: bloque (4) de session-context.sh (T-06);
+DEV_SESION_CLAVES = ("indice", "journal", "memoria", "captura", "resumen", "actividad", "contextoFichero")
                                                                               # captura/resumen: log crudo del turno y resumen por IA opt-in (memory-retrieval T-11/T-13)
 DEV_CLAVES = set(DEV_BOOLES) | {"guardrails", "revision", "sesion", "modelos", "tests", "perfil",
                                 "alcance"}   # alcance.excluir: globs aditivos de scope-check.py (regla 9)
@@ -1383,6 +1383,9 @@ def _dev_valida(datos):
     ls.extend(_dev_valida_guardrails(datos.get("guardrails")))
     ls.extend(_dev_valida_revision(datos.get("revision")))
     ls.extend(_dev_valida_sesion(datos.get("sesion")))
+    sesion = datos.get("sesion")
+    activo = isinstance(sesion, dict) and sesion.get("contextoFichero") is True
+    ls.append(linea(INFO, "dev.json `sesion.contextoFichero`", "activo" if activo else "apagado"))
     ls.extend(_dev_valida_tests(datos.get("tests")))
     ls.extend(_dev_valida_alcance(datos.get("alcance")))
     return ls

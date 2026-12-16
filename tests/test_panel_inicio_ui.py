@@ -404,9 +404,10 @@ ACTIVIDAD_EXTRA = r'''
 ids.main=new El('main');
 const seccion=()=>walk(ids.main,n=>n.attrs.id==='inicio-actividad'||n.id==='inicio-actividad')[0];
 const textoActividad=()=>seccion().textContent;
+const reciente={key16:'a1'.repeat(8),runtime:'claude',role:'implementer',scope:'subagent',tool:'Edit',tarea:'panel/T-07',resultado:'ok',observed_at:1000,edad_s:12};
 const actividad=(o={})=>({schema_version:1,status:'ok',reason:null,collection_complete:false,recortado:0,descartados_por_tamano:0,eventos:2,runs:[],
-  recientes:[{key16:'a1'.repeat(8),runtime:'claude',role:'implementer',scope:'subagent',tool:'Edit',tarea:'panel/T-07',observed_at:1000,edad_s:12},
-             {key16:'b2'.repeat(8),runtime:'codex',role:null,scope:'session',tool:'Bash',tarea:null,observed_at:990,edad_s:125}],...o});
+  recientes:[reciente,
+             {key16:'b2'.repeat(8),runtime:'codex',role:null,scope:'session',tool:'Bash',tarea:null,resultado:null,observed_at:990,edad_s:125}],...o});
 const pedidos=url=>requests.map((r,i)=>[r,i]).filter(([r])=>r.url===url);
 const responderA=async(url,data)=>{const p=pedidos(url);assert.ok(p.length,'sin pedido a '+url);await respond(data,p.at(-1)[1]);};
 '''
@@ -436,6 +437,29 @@ await responderA('api/actividad-runs',{schema_version:1,status:'unavailable',rea
 const t=textoActividad();
 assert.ok(t.includes('Actividad desactivada'));assert.ok(t.includes('"sesion": {"actividad": true}')&&t.includes('.claude/dev.json'));
 assert.ok(!t.includes('TEXTO-DEL-SERVIDOR'));assert.equal(walk(seccion(),n=>n.tagName==='li').length,0);
+''', datos=_servido(), extra=ACTIVIDAD_EXTRA)
+
+
+def test_servido_muestra_eventos_con_resultado_ok_error_o_nulo(tmp_path):
+    _correr(tmp_path, '''
+await settle();
+const recientes=['ok','error',null].map((resultado,i)=>({...reciente,key16:String(i+1).repeat(16),tool:'Herramienta-'+i,resultado}));
+await responderA('api/actividad-runs',actividad({eventos:recientes.length,recientes}));
+const filas=walk(seccion(),n=>n.tagName==='li');
+assert.deepEqual(filas.map(fila=>fila.textContent.match(/Herramienta-\\d/)?.[0]),recientes.map(fila=>fila.tool));
+''', datos=_servido(), extra=ACTIVIDAD_EXTRA)
+
+
+def test_servido_rechaza_resultado_invalido_o_fila_fuera_del_contrato(tmp_path):
+    _correr(tmp_path, '''
+await settle();
+const {resultado,...sinResultado}=reciente;
+for(const fila of [sinResultado,{...reciente,resultado:'started'},{...reciente,resultado:0},{...reciente,extra:true}]){
+  await responderA('api/actividad-runs',actividad({recientes:[fila]}));
+  assert.equal(walk(seccion(),n=>n.tagName==='li').length,0,JSON.stringify(fila));
+  assert.match(textoActividad(),/No se pudo leer la actividad/);
+  fire(5000);await settle();
+}
 ''', datos=_servido(), extra=ACTIVIDAD_EXTRA)
 
 

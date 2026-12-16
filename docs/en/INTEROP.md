@@ -566,3 +566,7 @@ runtime and inventory roots to the brief; extension references occupy at most
 adopt project pieces (cancelled on 2026-10-27, see [specialization](SPECIALIZATION.md)).
 
 The task brief caps design at 1,600 characters, review gaps at 1,600 and verification at 800. It includes the selected design only for matching task paths and links historical execution evidence to the ledger. Current requirements, decision notes and acceptance criteria remain complete. Optional sections share the remaining global budget before persona allocation. If the protected minimum exceeds 10,000 characters, the generator reports its exact size; split the task before delegation. Memory and persona limits and the return contract retain their existing rules.
+
+## Optional file context
+
+Claude Code uses structured reads and edits. Codex uses the file headers in `apply_patch`. OpenCode has no verified context channel in the current `tool.execute.before` adapter, so this event is a no-op. The task brief works across all three. Shell commands never supply paths.

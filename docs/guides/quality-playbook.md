@@ -134,6 +134,7 @@ Un comando coordina un recorrido, como `dev-cycle`. Un agente asume una responsa
 | `stack-practices` | Aplicar criterios del stack y de su versión mínima |
 | `tdd` | Observar el test rojo antes del código cuando ese método esté activado |
 | `unit-tests` | Verificar estrategia y cobertura con herramientas reales |
+| `suite-evidence` | Separar fallos iniciales, recuperaciones y omisiones en informes JUnit locales. El agente `ci-triage` propone qué repetir si los entornos discrepan |
 | `adversarial-review` | Coordinar lentes independientes sobre el cambio |
 | `frontend-quality` | Comprobar teclado, estados, foco y rendimiento de interfaz |
 | `api-contract` | Validar specs OpenAPI y detectar cambios incompatibles entre versiones |

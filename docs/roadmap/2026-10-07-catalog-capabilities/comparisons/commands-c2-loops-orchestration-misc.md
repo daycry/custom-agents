@@ -113,7 +113,7 @@ y el panel servido de `/plugin-catalog`, con actividad opt-in (`sesion.actividad
 sigue vivo?» → ninguna vista lo prueba: proceso vivo es un handle confirmado
 (`persistent-workflows.md:64-66`).
 
-**Comparación.** La CLI se descarga y ejecuta con `npx --package ecc-universal` (l.14) y lee las
+**Comparación.** La CLI se descarga y ejecuta con un paquete temporal de npm (l.14) y lee las
 transcripciones de **todos** los proyectos bajo `~/.claude/projects/**` (l.17-19). «Estimated
 time/cost drift» (l.30) no dice con qué se mide; el plugin mide con `usage-meter.py`. Lo honesto:
 las instantáneas no controlan ni cortan llamadas (l.71-72), igual que «Actividad caducable».

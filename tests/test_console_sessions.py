@@ -57,7 +57,7 @@ def test_connecting_sessions_reserve_the_global_connection_budget(tmp_path):
     manager=load('console_sessions.py').SessionManager({'one':workspace},factory=blocked_factory)
     try:
         for index in range(8):manager.create('one','codex','Session '+str(index),format(index,'032x'))
-        with pytest.raises(ValueError,match='session_budget'):
+        with pytest.raises(ValueError,match='session_connections'):
             manager.create('one','codex','Overflow',format(9,'032x'))
     finally:release.set();manager.close()
 
@@ -256,3 +256,54 @@ def test_pipe_admission_without_native_activity_is_queued_not_running(manager):
     deadline=time.monotonic()+2
     while m.get('one',s['id'])['status']=='sending' and time.monotonic()<deadline:time.sleep(.01)
     assert m.get('one',s['id'])['status']=='queued'
+
+
+def fill_registry(manager,count=128,workspace='one'):
+    session_class=load('console_sessions.py').Session
+    for index in range(count):
+        record=session_class(workspace,'codex','Registered '+str(index),format(index+1000,'032x'))
+        manager.sessions[record.id]=record
+
+
+def test_a_full_registry_answers_its_own_code_even_with_connections_to_spare(manager):
+    m,_=manager;fill_registry(m)
+    with pytest.raises(ValueError,match='session_registry_full'):
+        m.create('one','codex','One more',format(5,'032x'))
+
+
+def test_eight_busy_connections_answer_the_connections_code_with_a_registry_to_spare(tmp_path):
+    import threading
+    w=load('console_workspaces.py');workspace=w.Workspace('one','One',tmp_path,('codex',))
+    release=threading.Event()
+    def blocked(*args):
+        release.wait(timeout=5);return Driver(*args)
+    m=load('console_sessions.py').SessionManager({'one':workspace},factory=blocked)
+    try:
+        for index in range(8):m.create('one','codex','Busy '+str(index),format(index,'032x'))
+        with pytest.raises(ValueError,match='session_connections'):
+            m.create('one','codex','Overflow',format(99,'032x'))
+        assert len(m.sessions)==8
+    finally:release.set();m.close()
+
+
+def test_resuming_with_eight_connections_open_answers_the_connections_code(manager):
+    m,_=manager
+    first=ready(m)
+    for index in range(7):
+        m.create('one','codex','Extra '+str(index),format(index+10,'032x'))
+    deadline=time.monotonic()+3
+    while sum(s.status=='idle' for s in m.sessions.values())<8 and time.monotonic()<deadline:time.sleep(.01)
+    parked=m.sessions[first['id']];parked.status='disconnected';parked.driver=None
+    parked.native_id='native-one'
+    m.create('one','codex','Replacement',format(77,'032x'))
+    with pytest.raises(ValueError,match='session_connections'):
+        m.resume('one',first['id'])
+
+
+def test_a_conversation_at_its_limit_of_sends_answers_the_turn_code_and_keeps_its_limit(manager):
+    m,_=manager;s=ready(m)
+    session=m.sessions[s['id']]
+    session.sent={format(index,'032x'):'x' for index in range(256)}
+    with pytest.raises(ValueError,match='turn_budget'):
+        m.send('one',s['id'],'otro',format(999,'032x'))
+    assert len(session.sent)==256

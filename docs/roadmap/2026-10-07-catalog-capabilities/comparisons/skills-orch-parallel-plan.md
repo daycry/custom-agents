@@ -106,6 +106,6 @@ significado, así que no es determinista.
 | `port` dispara `impl` y `migration`; `migration` dispara `migration` y `db` | Con la regla «primaria = primera de la tabla», un «port» nunca recibe la cadena de migración |
 | El ejemplo 1 combina `impl + security + db` | Las reglas 2 y 3 solo definen pares; la cadena de cuatro sale de combinarlas sin regla |
 | «Los nombres sin prefijo fuerzan coincidencia difusa, que falla de forma intermitente en llamadas paralelas» | Afirmación sin evidencia en la pieza |
-| Detecta la forma de instalación por la existencia de `plugins/marketplaces/ecc/` | Depende de la ruta interna de un marketplace concreto |
+| Detecta la forma de instalación por la existencia de `plugins/marketplaces/<paquete>/` | Depende de la ruta interna de un marketplace concreto |
 
 **Sin destino.**

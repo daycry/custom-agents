@@ -355,20 +355,21 @@ def evaluate(payload, runtime, project_dir, *, roles=None, cfg=None, branch_fn=N
         if not operations:
             return _result(role)
         evaluator = _evaluator()
-        branch_unavailable, queried, branch = False, False, None
+        branch_unavailable, branches = False, {}
 
         def query(directory):
-            nonlocal branch_unavailable, queried, branch
-            if not queried:
+            # Una consulta por repositorio: decide juzga cada fichero con la rama del repositorio que lo contiene.
+            nonlocal branch_unavailable
+            if directory not in branches:
                 if branch_fn is not None:
                     branch = branch_fn(directory)
                 else:
                     # fix16 (gap 9): la rama se lee de `.git/HEAD` (0,8 ms; con 12 bucles de CPU 47 ms) y solo se recurre a `git` (tope 0,5 s) si no es concluyente
                     barata = getattr(evaluator, "rama_barata", None)
                     branch = barata(directory, timeout=0.5) if barata else evaluator.current_branch(directory, timeout=0.5)
-                queried = True
-                branch_unavailable = branch is None
-            return branch
+                branches[directory] = branch
+                branch_unavailable = branch_unavailable or branch is None
+            return branches[directory]
 
         for operation in operations:
             reason = evaluator.decide(operation, project_dir, cfg=cfg, branch_fn=query, agent=role)

@@ -61,9 +61,22 @@ sí misma que el productor haya mantenido esas condiciones.
 Publica denominador, casos y repeticiones, distribución y fallos de cada variante.
 Para expresar fiabilidad con k repeticiones por caso: pass@k es la fracción de
 casos con al menos un pass en sus k runs; pass^k, la de casos con pass en los k.
-Un run error o not-run no es pass. El script no las calcula: se derivan de sus
-outcomes por caso y se publican con k, casos y fallos, nunca contra un umbral
-(«pass@3 > 90 %») sin base en este corpus.
+Una ejecución con error u omitida cuenta en k y no aporta un acierto.
+
+```text
+python scripts/report_outcomes.py manifest.json --stability
+```
+
+La clave `stability` agrupa por variante, caso, huella de los datos, condiciones y revisión.
+Cada fila de `by_k` separa los grupos con el mismo número de ejecuciones. Divide
+`at_least_one_pass` y `all_pass` por `cases` para obtener las dos fracciones observadas.
+`mixed` cuenta grupos con aciertos y resultados distintos de un acierto. Por ejemplo,
+un caso que pasa una vez de dos contribuye a la primera fracción y a `mixed`.
+Los grupos que comparten una ruta de informe quedan fuera de esas fracciones y se cuentan
+en `ambiguous_groups`. Usa un fichero por ejecución. Dos copias del mismo informe pueden
+tener rutas distintas, así que verifica también la procedencia. Compara solo grupos
+equivalentes con el mismo k. No extrapoles a repeticiones que no se ejecutaron.
+
 La conclusión debe explicar qué cambió y en qué condiciones; no generalices de
 tres fixtures a todo el catálogo. Si no hay sesiones comparables, publica el
 protocolo y sus checks como preparados, sin anunciar una mejora de agentes.

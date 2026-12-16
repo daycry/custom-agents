@@ -58,7 +58,7 @@ class Service:
     def __init__(self,workspaces,sessions=None):
         self.workspaces=workspaces;self.sessions=sessions or SESSIONS.SessionManager(workspaces)
         self.reads=SNAPSHOTS.Snapshots()
-        self.discovery_reads=SNAPSHOTS.Snapshots()
+        self.discovery_reads=SNAPSHOTS.Snapshots();self.title_cache={};self.native_good={}
         self.discovery_lock=threading.RLock();self.discovery_peers=set();self.closing=False
         # H-33/H-34 (T-15): discovery spacing per workspace and a short cache of installed runtimes.
         self.native_age={};self.native_last={};self.runtime_rows={}
@@ -68,14 +68,14 @@ class Service:
         workspace=self.workspaces[ident];workspace.validate();return workspace
     def public(self,workspace,value):
         return DATA._scrubbed(value,lambda text:C.scrub(text,workspace.root))
-    def snapshot(self,workspace,kind,compute,pending,max_age):
+    def snapshot(self,workspace,kind,compute,pending,max_age,force=False):
         def scoped():
             workspace.validate();value=compute();workspace.validate();return value
-        return self.reads.get((workspace.id,kind),scoped,pending,max_age=max_age)
+        return self.reads.get((workspace.id,kind),scoped,pending,max_age=max_age,force=force)
     def plans(self,ident):
         workspace=self.workspace(ident)
         return self.snapshot(workspace,'plans',lambda:self.public(workspace,DATA.cartera(workspace.root)),
-                             {'status':'calculating','complete':False,'iniciativas':[],'totales':{}},5)
+                             {'status':'calculating','complete':False,'iniciativas':[],'totales':{}},2)
     def ledger_signature(self,workspace,plan):
         """Ledger signature of `plan`, or None when there is none to validate against (unresolved id, unreadable
         or failed): then nothing is served from nor stored in the cache."""
@@ -180,21 +180,94 @@ class Service:
         workspace=self.workspace(ident)
         def compute():
             value=DATA._scrub_memoria(DATA.memoria(workspace.root),lambda text:C.scrub(text,workspace.root))
+            for entry in value['entradas']:
+                if entry['origen']=='proyecto':
+                    entry['origen']='legacy'
             return DATA.ajustar_memoria(value,240*1024)
-        return self.snapshot(workspace,'memory',compute,{'status':'calculating','complete':False,'entradas':[]},10)
+        value=self.snapshot(workspace,'memory',compute,
+                            {'status':'calculating','complete':False,'entradas':[],'observed_at':None,'issues':[]},10)
+        if value['freshness']['state']=='refresh_failed' or value['freshness'].get('after_failure'):
+            value['issues'].append({'status':'refresh_failed'})
+        return value
     def memory_query(self,ident,payload):
         workspace=self.workspace(ident);helper=C.bundled('knowledge-view.py')
         C.need(type(payload) is dict and set(payload)<= {'operation','text','id','area','tipo','limit'} and helper.valid_request(**payload),'invalid_memory_query')
-        return self.public(workspace,helper.query(workspace.root,**payload))
+        value=self.public(workspace,helper.query(workspace.root,**payload))
+        available=value['status']!='unavailable'
+        value['freshness']={'state':'current' if available else 'unavailable','age_seconds':0 if available else None}
+        citations=value.get('citations')
+        if citations:
+            sessions=citations['sessions']
+            citations['sessions']=[row for row in sessions if C.scrub(row['session_id'],workspace.root)==row['session_id']]
+            if len(citations['sessions'])!=len(sessions):
+                citations['status']='incomplete'
+        workspace.validate()
+        return helper.bound_output(value,C.encoded)
     def activity(self,ident):
         workspace=self.workspace(ident)
         history,reason=DATA.activity_history(workspace.root)
         value=DATA.actividad_runs(history,now=time.time()) if history is not None else DATA._unavailable_history(reason)
         try:
-            value['task_transitions']=C.bundled('agent-activity-store.py').task_transitions(workspace.root)
-        except (OSError, ImportError, C.ConsoleError):
-            value['task_transitions']=[]
+            state=C.bundled('agent-activity-store.py').task_transitions_state(workspace.root)
+        except (OSError, ImportError, C.ConsoleError, AttributeError):
+            state={'status':'unreadable','transitions':[],'plans':{}}
+        value['task_transitions']=self.resolve_transitions(workspace,state['transitions'],state['plans'])
+        value['task_transitions_status']=state['status']
         return DATA._scrub_history(value,lambda text:C.scrub(text,workspace.root))
+    def resolve_transitions(self,workspace,rows,index):
+        """Names the plan of each transition inside THIS workspace: the index slug when its folder exists, else the single
+        folder whose SHA-256[:16] matches; zero or several folders are `sin_identificar`, never an approximation."""
+        unknown={'plan_estado':'sin_identificar','plan_id':None,'iniciativa':None,'titulo':None}
+        if not rows:return rows
+        try:
+            reader=C.bundled('local-read.py')
+            listing=reader.list_names(workspace.root,'docs/roadmap',max_entries=DATA.MAX_NOMBRES)
+            folders=listing['names'] if listing['status'] in ('ok','incomplete') else []
+        except Exception:folders=[]   # noqa: BLE001 - without the listing no plan is guessed
+        by_hash={}
+        for name in folders:by_hash.setdefault(DATA._id16(name),[]).append(name)
+        shown=len(rows)-self.TRANSITIONS_SHOWN   # the console shows the newest rows only: older ones get no title
+        plans={}
+        projection={}
+        def plan_of(digest):
+            if digest not in plans:
+                slug=index.get(digest) if index.get(digest) in by_hash.get(digest,()) else None
+                if slug is None and len(by_hash.get(digest,()))==1:slug=by_hash[digest][0]
+                plans[digest]=slug
+            return plans[digest]
+        result=[]
+        for position,row in enumerate(rows):
+            slug=plan_of(row['plan'])
+            if slug is None:result.append({**row,**unknown});continue
+            titles=self.task_titles(workspace,slug,row['plan'],reader,projection) if position>=shown else {}
+            title=titles.get(row['task'])
+            result.append({**row,'plan_estado':'resuelto','plan_id':row['plan'],'iniciativa':C.scrub(slug,workspace.root),
+                           'titulo':C.scrub(title,workspace.root) if type(title) is str else None})
+        return result
+    TRANSITIONS_SHOWN=20;TITLE_CACHE_MAX=64
+    def task_titles(self,workspace,slug,digest,reader,projection):
+        """Task titles of one plan, kept until its tasks.md changes (size and mtime): a poll never projects an unchanged ledger."""
+        try:
+            info=(workspace.root/'docs'/'roadmap'/slug/'tasks.md').stat();signature=(info.st_mtime_ns,info.st_size)
+        except OSError:return {}
+        key=(workspace.id,digest)
+        with self.discovery_lock:hit=self.title_cache.get(key)
+        if hit is not None and hit[0]==signature:return hit[1]
+        try:
+            # resolve_transitions already listed the portfolio and verified the slug's identity.
+            # Validate the selected directory without enumerating the entire portfolio again.
+            directory=reader.list_names(workspace.root,'docs/roadmap/'+slug,max_entries=1)
+            if directory['status'] not in ('ok','incomplete'):return {}
+            if 'view' not in projection:projection['view']=DATA._load_ledger_view()
+            view=projection['view'].leer(workspace.root/'docs'/'roadmap'/slug)
+            plan=DATA._plan_de(digest,slug,view)
+            if plan['status'] not in ('ok','partial'):return {}
+            titles={task['id']:task['titulo'] for task in plan.get('tareas') or ()} if plan else {}
+        except Exception:return {}   # noqa: BLE001 - the title is a convenience; the plan is still identified
+        with self.discovery_lock:
+            if len(self.title_cache)>=self.TITLE_CACHE_MAX and key not in self.title_cache:self.title_cache.clear()
+            self.title_cache[key]=(signature,titles)
+        return titles
     def activity_run(self,ident,key16):
         workspace=self.workspace(ident)
         C.need(type(key16) is str and re.fullmatch('[a-f0-9]{16}',key16),'activity_run_not_found',404)
@@ -224,6 +297,14 @@ class Service:
                     with owner.discovery_lock:owner.discovery_peers.discard(self)
         return OwnedPeer(*args,**kwargs)
     NATIVE_MIN_AGE=15;NATIVE_MAX_AGE=120;RUNTIMES_MAX_AGE=30
+    @staticmethod
+    def reading_time(good,row):
+        """`observed_at` is the time of the last GOOD reading: a provider that failed now keeps the earlier one (or none)."""
+        runtime=row['runtime']
+        if row.get('status') in ('ok','partial') and row.get('observed_at'):good[runtime]=row['observed_at']
+        elif runtime in good:row['observed_at']=good[runtime]
+        else:row.pop('observed_at',None)
+        return row
     def native_sessions(self,ident,discover=True):
         """External sessions of the three runtimes (H-33, T-15). Discovery starts their CLIs, so only the
         Sessions view asks for it; elsewhere (`discover=False`) the last observation is served, or an empty
@@ -233,23 +314,24 @@ class Service:
         if not discover:
             return self.discovery_reads.peek((ident,'native'),{'status':'not_requested','complete':False,'sessions':[],'providers':[]})
         def compute():
-            workspace.validate();providers=[];rows=[];complete=True
+            workspace.validate();providers=[];rows=[];complete=True;good=self.native_good.setdefault(ident,{})
             for runtime in workspace.runtimes:
                 if runtime=='codex':
                     value=C.sibling('console_codex.py').discover(workspace,peer_factory=self.native_peer)
                     rows.extend(value['sessions']);complete=complete and value['complete']
-                    providers.append({k:v for k,v in dict(value,runtime=runtime).items() if k!='sessions'})
+                    providers.append(self.reading_time(good,{k:v for k,v in dict(value,runtime=runtime).items() if k!='sessions'}))
                 elif runtime in ('claude-code','opencode'):
                     module=C.sibling('console_claude.py' if runtime=='claude-code' else 'console_opencode.py')
                     value=module.discover(workspace,process_factory=self.native_command if runtime=='claude-code' else self.native_process)
                     rows.extend(value['sessions']);complete=complete and value['complete']
-                    providers.append({k:v for k,v in dict(value,runtime=runtime).items() if k!='sessions'})
+                    providers.append(self.reading_time(good,{k:v for k,v in dict(value,runtime=runtime).items() if k!='sessions'}))
                 else:
                     complete=False
                     providers.append({'runtime':runtime,'status':'unsupported','complete':False,'reason':'external_discovery_not_supported'})
             workspace.validate()
             value={'status':'ok' if complete else 'partial','complete':complete,'sessions':rows,'providers':providers}
-            raw=C.encoded(value)
+            # The hour a provider observed its threads changes on every read; only the threads decide a change.
+            raw=C.encoded({**value,'providers':[{k:v for k,v in row.items() if k!='observed_at'} for row in providers]})
             with self.discovery_lock:
                 same=self.native_last.get(ident)==raw;self.native_last[ident]=raw
                 age=self.native_age.get(ident,self.NATIVE_MIN_AGE)
@@ -261,7 +343,7 @@ class Service:
     def integrations(self,ident):
         workspace=self.workspace(ident);route=C.bundled('integration-route.py').route(workspace.root)
         config=C.bundled('local-read.py').read_bytes(workspace.root,'.claude/knowledge-services/taxonomy.json',max_bytes=65536)
-        services=[]
+        services=[];memory_status=config['status']
         if config['status']=='ok':
             try:
                 data=C.json_load(config['data'])
@@ -282,7 +364,42 @@ class Service:
                 if malformed:services.append({'status':'invalid_configuration'})
             except Exception:services=[{'status':'invalid_configuration'}]
         elif config['status']!='not_found':services=[{'status':'invalid_configuration'}]
-        return {'integrations':route,'memory_services':services,'source':'project_declarations','execution':'not_run'}
+        return {'integrations':route,'memory_services':services,'source':'project_declarations','execution':'not_run',
+                'estado':self.integration_state(workspace,route,services,memory_status)}
+    INTEGRATIONS_FILE='.claude/integrations.json';MEMORY_FILE='.claude/knowledge-services/taxonomy.json'
+    LEGACY_FILES=('.claude/jira.json','.claude/confluence.json')
+    def integration_state(self,workspace,route,services,memory_status):
+        """One of four names for what the project declares, and the files really read (fixed relative paths, never taken from data)."""
+        reader=C.bundled('local-read.py')
+        def probe(path):return reader.read_bytes(workspace.root,path,max_bytes=65536)
+        read=[];failed=[];empty=False
+        config=probe(self.INTEGRATIONS_FILE)
+        status=route.get('status')
+        if config['status']!='not_found':
+            read.append(self.INTEGRATIONS_FILE)
+            if status in ('invalid','unavailable') and route.get('source')==self.INTEGRATIONS_FILE:failed.append(self.INTEGRATIONS_FILE)
+            elif config['status']=='ok' and status=='disabled':
+                try:empty=C.json_load(config['data']).get('bindings')==[]
+                except Exception:empty=False
+        else:
+            broken={'.claude/'+row.get('source','')+'.json' for row in route.get('diagnostics') or () if row.get('code')=='invalid_legacy_configuration'}
+            for path in self.LEGACY_FILES:
+                if probe(path)['status']!='not_found':
+                    read.append(path)
+                    if path in broken:failed.append(path)
+        rows=[row for row in services if row.get('id')]
+        if memory_status!='not_found':
+            read.append(self.MEMORY_FILE)
+            if memory_status!='ok' or any(row.get('status')=='invalid_configuration' for row in services):failed.append(self.MEMORY_FILE)
+        if not failed and status in ('invalid','unavailable'):failed.append(self.INTEGRATIONS_FILE)   # an unreadable route with no named file: the declaration itself
+        if failed:state='ilegible'
+        else:
+            active=bool(route.get('bindings')) or any(row.get('enabled') for row in rows)
+            declared=bool(read) and not (empty and not rows)
+            state='configurados' if active else 'desactivados' if declared else 'sin_servicios'
+        files=failed if state=='ilegible' else read
+        return {'estado':state,'archivo':', '.join(files) or None,'archivos':files,
+                'valida':False if state=='ilegible' else (None if state=='sin_servicios' else status!='partial'),'conexion':'sin_comprobar'}
     def runtimes(self,ident):
         """Installed runtimes (H-34, T-15): looking up the executables costs ~600 ms; the rows are kept for
         `RUNTIMES_MAX_AGE` seconds. The session-state error is always current."""
@@ -302,16 +419,34 @@ class Service:
                          'limits':['Native policies apply','Advanced forms may require the native application']})
         with self.discovery_lock:self.runtime_rows[ident]=(now,rows)
         return {'runtimes':[dict(row) for row in rows],'session_state_error':self.sessions.errors.get(ident)}
-    def catalog(self,ident):
+    def catalog(self,ident,force=False):
         workspace=self.workspace(ident)
         def compute():
             # sibling() creates a fresh module namespace, including its scrubber.
             # No other project's reader waits on this builder's local globals.
             builder=C.sibling('build_panel.py')
-            return builder.build_inventory(C.BUNDLE,project=str(workspace.root),cwd=str(workspace.root),include_user=False,
-                                           scrub=lambda text:C.scrub(text,workspace.root))
+            value=builder.build_inventory(C.BUNDLE,project=str(workspace.root),cwd=str(workspace.root),include_user=False,
+                                          scrub=lambda text:C.scrub(text,workspace.root))
+            return self.with_conflict_origins(value)
         return self.snapshot(workspace,'catalog',compute,{'status':'calculating','complete':False,
-                             'agents':[],'skills':[],'commands':[]},60)
+                             'agents':[],'skills':[],'commands':[]},60,force=force)
+    @staticmethod
+    def with_conflict_origins(value):
+        """Adds `procedencias` (scope, environment, relative source) of EVERY piece in each name conflict; no key is renamed."""
+        extensions=value.get('extensions') if type(value) is dict else None
+        if type(extensions) is not dict:return value
+        pieces={piece.get('id'):piece for piece in extensions.get('pieces') or () if type(piece) is dict}
+        for conflict in extensions.get('conflicts') or ():
+            if type(conflict) is not dict:continue
+            origins=[]
+            if conflict.get('bundled_source'):
+                origins.append({'ambito':'bundle','entorno':conflict.get('runtime') or 'desconocido','fuente':conflict['bundled_source']})
+            for ident in conflict.get('ids') or ():
+                piece=pieces.get(ident,{})
+                origins.append({'ambito':'bundle' if piece.get('scope')=='bundle' else 'project','entorno':piece.get('runtime') or conflict.get('runtime') or 'desconocido',
+                                'fuente':piece.get('source') or 'desconocida'})
+            conflict['procedencias']=origins
+        return value
     def close(self):
         with self.discovery_lock:self.closing=True;peers=list(self.discovery_peers)
         for peer in peers:peer.close()

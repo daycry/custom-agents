@@ -154,10 +154,13 @@ def _frontmatter(raw):
     lines = raw.splitlines()
     if not lines or lines[0] != '---':
         raise ValueError('frontmatter required')
-    end = next((i for i, line in enumerate(lines[1:], 1) if line == '---'), None)
-    if end is None:
-        raise ValueError('unclosed frontmatter')
-    return lines[1:end]
+    try:
+        end = lines.index('---', 1)
+    except ValueError:
+        raise ValueError('unclosed frontmatter') from None
+    del lines[end:]
+    del lines[0]
+    return lines
 
 
 def _policy_child(policy, key, line, child):
@@ -191,10 +194,12 @@ _FRONTMATTER_LINE = re.compile(r'^(?:[A-Za-z_][\w.-]*[ ]*:|- |-$)')
 _METADATA_KEY = re.compile(r'^(name|description|model|tools|permission):\s*(.*)$')
 
 
-def _metadata(raw, *, ignore_name=False):
+def _metadata(raw, *, ignore_name=False, lines=None):
     result, key, child = {}, None, None
     description_parts = []
-    for line in _frontmatter(raw):
+    if lines is None:
+        lines = _frontmatter(raw)
+    for line in lines:
         stripped = line.strip()
         if not stripped or stripped[0] == '#':
             continue
@@ -243,11 +248,12 @@ def _metadata(raw, *, ignore_name=False):
     return result
 
 
-def _agent_servers(raw):
+def _agent_servers(raw, *, lines=None):
     """Read only public MCP identity/transport from a Claude agent's YAML list."""
     servers, active, seen, current, property_indent = [], False, False, None, None
     entry_indent = None
-    lines = _frontmatter(raw)
+    if lines is None:
+        lines = _frontmatter(raw)
     if 'mcpServers:' not in raw:
         return servers   # no declaration anywhere: nothing to scan line by line
     for line in lines:
@@ -597,6 +603,7 @@ class Inventory:
                     else:
                         continue
                 raw = self.read(path).decode('utf-8-sig')
+                lines = None
                 extra = {}
                 if kind in ('persona','tool-source'):
                     metadata = {'name': path.stem}
@@ -608,7 +615,8 @@ class Inventory:
                 else:
                     optional = runtime == 'claude-code' and kind in ('skill', 'command')
                     file_named = kind == 'command' or runtime == 'opencode' and kind == 'agent'
-                    metadata = {} if optional and raw.partition('\n')[0].rstrip('\r') != '---' else _metadata(raw, ignore_name=file_named)
+                    lines = [] if optional and raw.partition('\n')[0].rstrip('\r') != '---' else _frontmatter(raw)
+                    metadata = _metadata(raw, lines=lines, ignore_name=file_named)
                     if optional:
                         metadata.setdefault('name', path.parent.name if kind == 'skill' else path.stem)
                     if runtime == 'opencode' and kind == 'skill':
@@ -621,7 +629,7 @@ class Inventory:
                 if extension == '.toml':
                     self.servers(base, scope, path, runtime, data.get('mcp_servers', {}), 'mcp_servers', owner_agent=metadata['name'])
                 if runtime == 'claude-code' and kind == 'agent':
-                    for name, server, declaration in _agent_servers(raw):
+                    for name, server, declaration in _agent_servers(raw, lines=lines):
                         self.servers(base, scope, path, runtime, {name: server}, 'mcpServers',
                                      owner_agent=metadata['name'], declaration=declaration)
             except (OSError, ValueError, UnicodeError, RecursionError):

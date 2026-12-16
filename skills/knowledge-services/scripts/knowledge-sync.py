@@ -481,7 +481,7 @@ def main(argv=None):
         print(f"knowledge-sync: backend `{args.backend}` no declara `type` en taxonomy.json", file=sys.stderr)
         return 2
     cfg = dict(decl.get("config") or {})
-    cfg["_root"] = os.path.abspath(args.root)  # gap 88: export_dir se resuelve contra esto, nunca CWD
+    cfg["_root"] = os.path.abspath(args.root)  # Los destinos relativos se resuelven contra el proyecto, nunca contra el CWD.
 
     if args.propose_config:
         # Gap #36 (CA-13): la propuesta de configuracion no tenia ningun llamador -esta es su

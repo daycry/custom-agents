@@ -1,0 +1,35 @@
+{
+  "target": "skill:suite-evidence",
+  "cases": [
+    {
+      "id": "suite-evidence-literal",
+      "prompt": "concilia estos JUnit",
+      "trigger": "literal",
+      "expect": {
+        "activates": true,
+        "mentions": [
+          "suite_evidence.py"
+        ]
+      }
+    },
+    {
+      "id": "suite-evidence-parafrasis",
+      "prompt": "Tengo los XML de dos sistemas y sus reintentos parciales. Calcula qué pruebas siguen fallando.",
+      "trigger": "parafrasis",
+      "expect": {
+        "activates": true,
+        "mentions": [
+          "suite_evidence.py"
+        ]
+      }
+    },
+    {
+      "id": "suite-evidence-negativo",
+      "prompt": "Mide la cobertura global de tests del proyecto.",
+      "expect": {
+        "activates": false,
+        "redirect": "skill:unit-tests"
+      }
+    }
+  ]
+}

@@ -11,6 +11,47 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Añadido
+
+- Inicio reutiliza los totales numéricos de hasta 128 documentos por contenido. El agente de CI compara casos abiertos entre destinos con `suite-evidence --compare`.
+
+- `suite-evidence --next` muestra hasta diez casos por destino con sus últimos resultados y los reintentos disponibles. El agente de CI distingue una oscilación de un fallo repetido.
+- `report_outcomes.py --stability` agrupa observaciones por número de repeticiones y señala rutas de informe reutilizadas.
+- Las consultas de memoria reutilizan el lector y el filtro de texto sin conservar datos del proyecto entre consultas. Las citas mantienen el límite de 250 ms.
+- El panel del roadmap lee cada documento una vez por recorrido y aprovecha los estados de las tareas para calcular el progreso y la fase.
+- `suite-evidence --diagnose` identifica fallos repetidos y regresiones por destino. Inicio reutiliza los recuentos de tareas mientras el contenido siga igual.
+- El agente `ci-triage` y la skill `suite-evidence` concilian informes JUnit por plataforma y distinguen los fallos recuperados de una primera ejecución limpia.
+- Claude Mem permite publicar notas y cierres opcionales. Kwipu exporta aprobados con manifiesto y valida las fuentes antes y después de consultar. Ambos requieren activación explícita.
+
+- La consola muestra el origen de la memoria, los cambios de estado de tareas y las integraciones. La lista de sesiones conserva el foco del teclado y la ayuda cubre cinco objetivos frecuentes.
+- Consulta local con `knowledge-find.py --fichero`, aciertos por archivo en el brief y contexto opcional para Claude Code y Codex, apagado por defecto.
+
+### Fixed — iniciativa `kwipu-metadata` (2026-11-02)
+
+- Kwipu conserva los títulos y etiquetas del conocimiento aprobado.
+
+### Fixed — iniciativa `session-visibility` (2026-11-02)
+
+- La consola descubre sesiones de Codex del proyecto.
+- La consola distingue las sesiones externas de las conexiones controlables.
+- El detalle muestra duración, tokens, coste y procedencia cuando están disponibles.
+
+### Fixed — iniciativa `knowledge-verification` (2026-11-03)
+
+- La verificación del conocimiento informa de hashes ausentes y discrepancias entre fragmentos.
+
+### Fixed — iniciativa `guardrail-rama-del-worktree` (2026-12-14)
+
+- La comprobación de rama usa el repositorio de cada fichero y distingue la rama del worktree de la del checkout principal.
+
+### Corregido
+
+- Inicio descuenta el tiempo de respuesta del intervalo de sondeo y omite los turnos perdidos. `console_measure.py --compare-home` mide el efecto de la caché de cartera en un proyecto temporal.
+- La consola mejora el contraste de textos y botones en ambos temas. El inventario lee una sola vez la cabecera de cada agente, también cuando declara servidores MCP.
+- Inicio evita la segunda carga al arrancar. Consulta la cartera cada dos segundos, las sesiones cada cuatro y los inventarios cada ocho. Actualizar renueva las cuatro fuentes. El contexto por fichero evita releer el corpus para rutas ya mostradas en la sesión.
+- Al comprobar una edición en un worktree se usa la rama Git de ese directorio.
+- Un rechazo HTTP 422 de Kairos al escribir requiere corregir la entrada antes del reenvío.
+
 ## [4.1.0] - 2026-12-14
 
 ### Changed — iniciativa `kairos-memory` (2026-11-26)

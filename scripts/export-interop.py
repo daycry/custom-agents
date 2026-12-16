@@ -397,6 +397,7 @@ _COMANDOS_SHELL_TRADUCIBLES = ("bash", "sh")
 _HOOK_RUNTIME_TARGETS = {
     "native-guardrail": "Check agent guardrails",
     "agent-activity": "Record agent activity",
+    "file-context": "Load approved file context",
     "session-context.sh": "Load session context",
     "session-journal.sh": "Queue session journal",
     "user-prompt-capture.sh": "Capture user prompt",
@@ -500,7 +501,8 @@ def codex_hooks_json(root):
             elif evento == "PostToolUse":
                 ng["matcher"] = "^apply_patch$"
             elif evento == "PreToolUse":
-                ng["matcher"] = "^(Bash|apply_patch|PowerShell)$"
+                files = any(" file-context " in h.get("command", "") for h in g.get("hooks", []))
+                ng["matcher"] = "^apply_patch$" if files else "^(Bash|apply_patch|PowerShell)$"
             elif "matcher" in g:
                 ng["matcher"] = g["matcher"]
             ng["hooks"] = [_hook_a_shell_form(h, evento) for h in g.get("hooks", [])]
@@ -953,17 +955,26 @@ def escribir(root, plan, quiet=False):
              and all(p not in ('', '.', '..') for p in rel.split('/')), 'unsafe_export_path')
         path = base / rel
         need(path.is_relative_to(base), 'unsafe_export_path')
-        for parent in reversed(path.parent.parents):
-            if os.path.lexists(parent):io.dirs(parent)
-        if os.path.lexists(path.parent):io.dirs(path.parent)
-        identity = None;mode = None
-        if os.path.lexists(path):
-            _, identity = io.read(path, 2*1024*1024)
-            mode = stat.S_IMODE(path.stat().st_mode)
         raw = content.encode('utf8')
         need(len(raw) <= 2*1024*1024, 'export_budget')
-        prepared.append((path, raw, identity, mode))
-    for path, raw, identity, mode in prepared:
+        identity = mode = previous = None
+        if os.path.lexists(path):
+            # StateIO.read already validates the entire parent chain.
+            previous, identity = io.read(path, 2*1024*1024)
+            mode = stat.S_IMODE(path.stat().st_mode)
+        else:
+            parent = path.parent
+            while parent != base and not os.path.lexists(parent):
+                parent = parent.parent
+            io.dirs(parent)
+        prepared.append((path, raw, identity, mode, previous == raw))
+    written = 0
+    for path, raw, identity, mode, unchanged in prepared:
+        if unchanged:
+            # Recheck after preflight, including the case of a concurrent edit.
+            io.dirs(path.parent)
+            need(io.file(path) == identity, 'unsafe_state')
+            continue
         missing = [];parent = path.parent
         while not os.path.lexists(parent):
             missing.append(parent);parent = parent.parent
@@ -971,12 +982,13 @@ def escribir(root, plan, quiet=False):
         for directory in reversed(missing):
             directory.mkdir(exist_ok=True);io.dirs(directory)
         io.write(path, raw, time.monotonic()+10, expected=identity, mode=mode)
+        written += 1
     for relative in obsoletos(root, plan):
         path = os.path.join(root, relative.replace('/', os.sep))
         need(_regular_export_path(root, path), 'unsafe_obsolete_export')
         os.unlink(path)
     if not quiet:
-        print('export-interop: %d ficheros escritos (codex + opencode)' % len(plan))
+        print('export-interop: %d ficheros escritos, %d sin cambios (codex + opencode)' % (written, len(plan) - written))
     return 0
 
 

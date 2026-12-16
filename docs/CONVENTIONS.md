@@ -217,6 +217,8 @@ El avance de un plan se registra en **un único sitio**: `docs/roadmap/<fecha>-<
 
 ## 9. Ficheros de config/estado en `.claude/` del proyecto consumidor
 
+`dev.json` admite el booleano `sesion.contextoFichero`, apagado por defecto. Al activarlo aporta hasta tres entradas aprobadas por llamada, 800 caracteres por evento y 4.000 por sesión. Los ficheros locales `.claude/file-context-*.json` guardan huellas y un contador de caracteres. Exclúyelos de Git junto a `.claude/file-context-lock/`.
+
 Cada skill guarda su config (decisiones del usuario) y su estado (memoria de máquina) en
 `.claude/` del proyecto. Mapa único — quién escribe qué y cómo se recupera si se pierde:
 

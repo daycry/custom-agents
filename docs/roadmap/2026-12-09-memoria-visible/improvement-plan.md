@@ -23,7 +23,7 @@ generacion:
 | | |
 |---|---|
 | **Fecha** | 2026-12-10 |
-| **Estado** | borrador |
+| **Estado** | en-progreso |
 | **Tipo** | Nueva Funcionalidad |
 | **Prioridad** | Media |
 | **Solicitante** | Usuario (dueño del plugin) |
@@ -164,8 +164,8 @@ Se planifican juntas dos iniciativas aprobadas y evaluadas que comparten la cons
 - [x] **Criterios de éxito / métricas** acordados (CA-01..CA-22 y CA-01..CA-32, 43 `[GWT]`)
 - [x] **Accesos y credenciales** necesarios (ninguno; consola en `127.0.0.1`)
 - [x] **Entornos** disponibles (local; Playwright solo local; `python:3.11-slim` para la suite)
-- [ ] **Stakeholders** y disponibilidad: una persona con Windows y NVDA para T-30; el usuario confirma la regla del A/B (T-42)
-- [ ] **Dependencias externas** mapeadas pero no cumplidas: kairos-memory sigue en curso (ver Dependencias)
+- [ ] **Stakeholders** y disponibilidad: una persona con Windows y NVDA para T-30; la regla del A/B de T-42 fue confirmada el 15 de diciembre
+- [x] **Dependencias externas** verificadas con Kairos 4.1.0 integrado en la base de trabajo
 - [x] **Restricciones** conocidas (hooks que informan con exit 0, núcleo sin backends, multi-runtime, bilingüe, sin rutas absolutas)
 - [x] **Tarifa/hora y supuestos de coste** confirmados (`rates.json`; Codex ⚠️ verificar)
 
@@ -229,7 +229,7 @@ Se planifican juntas dos iniciativas aprobadas y evaluadas que comparten la cons
 - [ ] `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-12-09-memoria-visible/tasks.md` → exit 0 y todas las tareas `completado` con su `Verificación` ejecutada.
 - [ ] Suite completa verde en Windows y en `python:3.11-slim`; `export-interop.py --check`, `lint_plugin.py` y `evals/check.py` en verde.
 - [ ] Seguridad de la consola intacta (`tests/test_control_center_http.py`, `tests/test_panel_privacy.py`) y sin rutas absolutas ni datos personales.
-- [ ] La cifra de medición y la decisión sobre E3b están publicadas, y la decisión del A/B aplica la regla escrita antes de ejecutar.
+- [x] La cifra de medición y la decisión sobre E3b están publicadas, y la decisión del A/B aplica la regla escrita antes de ejecutar.
 
 ---
 
@@ -266,10 +266,10 @@ Se planifican juntas dos iniciativas aprobadas y evaluadas que comparten la cons
 | Fecha | Cambio | Autor |
 |-------|--------|-------|
 | 2026-12-10 | Creación del plan conjunto: 11 fases y 48 tareas; kairos-memory declarada como puerta de las Fases 8-11 | planner |
+| 2026-12-15 | T-32 y T-36 verificadas sobre Kairos 4.1.0 integrado. Se añaden file-context.py, su launcher, pruebas y extractor. P-01 confirmado. El piloto autorizado no justifica T-44 persistente. | Codex |
 
 ---
 
 ## Siguiente paso
 
-Con el **OK del plan** del usuario (puerta de control), el agente **`implementer`** lo ejecuta fase a fase sobre una rama, marcando `tasks.md` como **ledger canónico** (checkbox + estado por tarea). Las Fases 1-7 pueden empezar ya; las Fases 8-11 esperan al cierre de kairos-memory. Al terminar, handoff a `qa` (con el `test-plan.md`) y cierre con `documenter`.
-
+Consultar el [registro actualizado](tasks.md). Quedan pendientes las validaciones humanas y el cierre de pruebas. El contexto por fichero sigue siendo opcional tras el [piloto](testing/ab/informe.md).

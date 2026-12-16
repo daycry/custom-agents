@@ -36,3 +36,34 @@ def test_the_chat_is_a_polite_live_region_and_pending_requests_are_announced():
     assert 'aria-live="polite"' in re.search(r'<div id="chat-live"[^>]*>', html)[0]
     requests = re.search(r'<div id="chat-requests"[^>]*>', html)[0]
     assert 'aria-live="polite"' in requests
+
+
+def test_execution_detail_shares_the_focus_helper_with_other_views():
+    context = (ASSETS / 'console-context.js').read_text(encoding='utf-8')
+    assert re.search(r'import\s*\{[^}]*\bfocusById\b[^}]*\}\s*from\s*[\'"]\./console-dom\.js[\'"]', context)
+
+
+def messages():
+    source = (ASSETS / 'control-center.js').read_text(encoding='utf-8')
+    block = source[source.index('const errors={'):]
+    block = block[:block.index('\n\nconst ')]
+    return dict(re.findall(r"^\s*([a-z_0-9]+):'((?:[^'\\]|\\.)*)'", block, re.M))
+
+
+def test_the_three_budget_messages_are_exact_and_the_generic_budget_code_is_gone():
+    found = messages()
+    assert found['session_connections'] == 'Hay ocho conexiones ocupadas. Cierra una conexión propia disponible.'
+    assert found['session_registry_full'] == ('Este proyecto ha alcanzado el límite de sesiones registradas. '
+                                              'Consulta al operador.')
+    assert found['turn_budget'] == ('Esta conversación ha alcanzado su límite de envíos. '
+                                    'Abre otra sesión para el siguiente objetivo.')
+    assert 'session_budget' not in found
+    server = ''.join(path.read_text(encoding='utf-8') for path in (ROOT / 'skills/plugin-panel/scripts').glob('*.py'))
+    assert "'session_budget'" not in server
+
+
+def test_no_interface_text_uses_the_internal_words_common_port_or_core():
+    for name in ('console-context.js', 'control-center.html', 'console-sessions.js', 'console-plans.js'):
+        text = (ASSETS / name).read_text(encoding='utf-8')
+        assert 'puerto común' not in text, name
+        assert not re.search(r'\bcore\b', text, re.I), name

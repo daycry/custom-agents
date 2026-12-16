@@ -375,7 +375,7 @@ def test_todos_los_agentes_y_los_comandos_del_ciclo_siempre_visibles():
     agentes = lineas[lineas.index("Agentes:") + 1:]
     nombres = {l.split(" — ", 1)[0] for l in agentes if " — " in l}
     esperados = {f[:-3] for f in os.listdir(REPO / "agents") if f.endswith(".md")}
-    assert len(esperados) == 10 and nombres == esperados, (nombres, esperados)
+    assert len(esperados) == 11 and "ci-triage" in esperados and nombres == esperados, (nombres, esperados)
     for cmd in ("/setup", "/dev-cycle", "/pm-cycle", "/work-resume"):
         assert any(l.startswith(cmd + " ") or l.startswith(cmd + " —") for l in lineas), cmd
     assert idx["chars"] <= si.LIMITE_CHARS and idx["n_lineas"] <= si.LIMITE_LINEAS
@@ -384,7 +384,7 @@ def test_todos_los_agentes_y_los_comandos_del_ciclo_siempre_visibles():
 
 def test_rama_proporcional_conserva_agentes_y_comandos_del_ciclo():
     """A-M3 (revisión fase 2 intento 2): con tantos agentes que la cuota fija no cabe, el reparto
-    proporcional sigue mostrando los 10 agentes del plugin y los comandos clave."""
+    proporcional sigue mostrando los 11 agentes del plugin y los comandos clave."""
     reales = list(si.PRIORIDAD["agent"])
     ps = [("agent", n, "Rol del plugin.", "", "") for n in reales]
     ps += [("agent", f"zz-extra-{i:02d}", "Agente extra.", "", "") for i in range(40)]

@@ -45,6 +45,11 @@ def test_statistics_exclude_warmup(bench, monkeypatch):
     assert all(not project.exists() for project in calls)
 
 
+def test_file_context_has_two_modes(bench):
+    cases = [row for row in bench.benchmark_cases(ROOT) if row["hook"] == "file-context"]
+    assert [row["activo"] for row in cases] == [False, True]
+
+
 def test_all_registrations_have_payloads_for_each_runtime(bench, tmp_path):
     cases = bench.registered_hooks(ROOT)
     assert {case["evento"] for case in cases} >= {"PreToolUse", "SessionStart", "SessionEnd"}
@@ -218,7 +223,7 @@ def test_fail_fast_retains_first_failure_and_reports_incomplete_inventory(bench,
     assert len(calls) == 1
     assert report["estado"] == "FALLO" and report["linea_base"] is False
     assert report["casos_ejecutados"] == 1
-    assert report["casos_previstos"] == len(bench.registered_hooks(ROOT)) * len(bench.RUNTIMES)
+    assert report["casos_previstos"] == len(bench.benchmark_cases(ROOT)) * len(bench.RUNTIMES)
     assert report["hooks"][0]["muestras_ms"] == [20]
     assert report["hooks"][0]["fallo"] == "cleanup timeout"
     assert f"Casos ejecutados: 1/{report['casos_previstos']}" in bench.markdown(report)

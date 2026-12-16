@@ -117,7 +117,7 @@ cae en el día anterior.
 
 **Destino:** **ya integrado** en `usage-meter.py` (D-086). Sin destino nuevo.
 
-## C010 — ecc-guide
+## C010 — Guía del catálogo
 
 `3.166 bytes/93 líneas` · tools/model: no declara. Mapa conversacional del
 catálogo leído en vivo, con búsqueda `find:` y consulta por pieza.

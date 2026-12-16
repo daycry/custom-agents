@@ -7,7 +7,9 @@ export function createPlans(app){
  const group=row=>row.tareas&&row.tareas.total>0?(row.tareas.completadas===row.tareas.total?'done':'active'):'draft'
  function clear(){detailData=null;detailSignature='';detailTab='board';phase='all';taskSequence++;taskContext=null;commentRequest=null;$('plan-detail').replaceChildren();$('plans-content').replaceChildren();$('task-content').replaceChildren();$('task-comments').replaceChildren();$('comment-input').value='';$('comment-submit').disabled=true}
  async function portfolio(){
-  const data=await app.api('plans');state.portfolio=data;app.observed(data.observed_at);return data
+  const data=await app.api('plans');state.portfolio=data
+  app.observed('portfolio',data.status==='unavailable'?undefined:data.observed_at)
+  return data
  }
  function card(row){
   const node=el('article',undefined,'plan-card'),top=el('div',undefined,'plan-card-top')
@@ -120,8 +122,9 @@ export function createPlans(app){
   if(!state.plan)return
   const selected=state.plan,value=await app.api('plans/'+selected)
   if(state.view!=='plan'||selected!==state.plan)return
-  app.observed(value.observed_at)
-  if(!Array.isArray(value.tareas)){empty($('plan-detail'),'Este registro no se puede mostrar.','Revisa el plan o solicita un diagnóstico desde una sesión.','board');return}
+  const readable=Array.isArray(value.tareas)
+  app.observed('plan',readable?value.observed_at:undefined)
+  if(!readable){empty($('plan-detail'),'Este registro no se puede mostrar.','Revisa el plan o solicita un diagnóstico desde una sesión.','board');return}
   const signature=JSON.stringify([value.tareas,value.status,value.complete,selected])
   detailData=value
   if(signature===detailSignature)return
@@ -145,7 +148,14 @@ export function createPlans(app){
   $('task-id').textContent=id;$('task-title').textContent='Leyendo la tarea…';$('comment-error').textContent=''
   $('comment-input').value=drafts.get(workspace+':'+plan+':'+id)||''
   loading($('task-content'));$('task-comments').replaceChildren();app.openDialog('task-dialog')
-  const [value,comments]=await Promise.all([app.api('plans/'+plan+'/tasks/'+id),app.api('plans/'+plan+'/tasks/'+id+'/comments')])
+  let value,comments
+  try{[value,comments]=await Promise.all([app.api('plans/'+plan+'/tasks/'+id),app.api('plans/'+plan+'/tasks/'+id+'/comments')])}
+  catch(error){
+   if(error instanceof app.Stale||serial!==taskSequence)return
+   $('task-title').textContent='No se pudo leer la tarea'
+   $('task-content').replaceChildren(el('p',app.explain(error),'notice warning'))
+   return
+  }
   if(serial!==taskSequence||state.plan!==plan||workspace!==state.workspace)return
   const task=value.tarea;$('task-title').textContent=task.titulo
   const root=$('task-content');root.replaceChildren(badge(task.estado_tarea),el('p',task.descripcion||'Sin descripción registrada.','task-description'))

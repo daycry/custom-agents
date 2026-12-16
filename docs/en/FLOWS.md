@@ -93,6 +93,8 @@ flowchart LR
 
 ## Local memory, documentary reads and AST context
 
+`knowledge-find.py --fichero src/example.py --json` matches explicit project sources in current approved entries. Repeat `--fichero` for multiple paths. The lookup stays local and rejects `--intent`. The task brief alternates file matches and area results, deduplicated by ID within 2,400 characters. Session startup identifies inherited and approved entries and gives the approval date when available.
+
 `knowledge-find.py` retrieves local memory without Docker. An explicit `--intent`
 can request an authorized read from a backend the project plugs in.
 The router requires backend, `read.enabled`, intent, a complete canonical corpus,

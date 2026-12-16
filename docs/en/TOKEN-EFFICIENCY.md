@@ -174,6 +174,8 @@ With auditoria-astra T-14's structured review record and its fix1 (the record ke
 
 With auditoria-astra T-10, every recipe consults the injected `SHAREDKIT` line before the `find` through the single preamble in `agent-kits/shared/kit-resolution.md` (3,371 characters, read only to write or review a recipe). The check adds 65 characters per recipe to the 33 pieces that lacked it and removes 41 from the 10 agents and `capability-check.md`, which move to the same short form. Six recipes repeated within one skill or reference are merged and the kit README cites the fragment instead of copying it: the 33 pieces shrink by 51 characters in total (+244 in entry files, −295 in references). `commands/doctor.md` stands at 5,310, `skills/adversarial-review/SKILL.md` at 17,103, `agents/implementer.md` at 15,615 and the `capability-check.md` core at 1,938; the quick-path saving moves to 7,710.
 
+The current `context-footprint.py` measurement for `agents/implementer.md` is 15,546 characters with LF line endings.
+
 The episodic sync note brings `commands/dev-cycle.md` to 22,963 characters. The estimated quick-path saving is now 7,697 tokens.
 
 ## Tool results and handoffs
@@ -188,3 +190,9 @@ Owners: [read discipline](../../agent-kits/shared/read-discipline.md),
 [output discipline](../../agent-kits/shared/output-discipline.md),
 [observability](observability.md). Implementation evidence:
 [roadmap](../roadmap/2026-11-04-token-efficiency/tasks.md).
+
+## File context pilot · 15 December 2026
+
+The [Astra 6.3 pilot](../roadmap/2026-12-09-memoria-visible/testing/ab/informe.md) recorded 305,470 tokens with context off and 305,857 with context on (+0.127%). Both arms passed 12 of 12 checks. Codex p95 reached 4,787 ms with the hook enabled. It remains off by default. Billing and long-term impact were not measured.
+
+Separately, `python scripts/bench-hooks.py --tokens-only --json` estimates fixed size from character counts divided by four. Descriptions and index total an estimated 6,089 tokens for Claude Code, 6,081 for Codex and 6,118 for OpenCode in this revision.

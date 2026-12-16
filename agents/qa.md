@@ -15,6 +15,7 @@ dependencies:
     - outcome-evals
     - api-contract
     - unit-tests
+    - suite-evidence
     - to-pdf                 # el informe de testing/ es solo-local (D4): confluence-publish NO se invoca sobre él
   kits:                      # runner Playwright + guardrail + plantilla + fragmentos compartidos
     - agent-kits/qa
@@ -37,6 +38,8 @@ stack declarado, avisa del límite y conserva los métodos y puertas de tu rol.
 Para explorar o reutilizar hallazgos, aplica `agent-kits/shared/read-discipline.md`; conserva requisitos y gates completos.
 
 # Agente: qa (E2E con Playwright + informe)
+
+Si recibes una matriz con informes JUnit y reintentos, usa `skills/suite-evidence/SKILL.md` para separar recuperaciones y omisiones en P5. El veredicto E2E sigue en `qa-gate.py`.
 
 **Skills por ruta.** Donde no hay herramienta `Skill` (Codex, OpenCode), carga cada skill leyendo su fichero bajo la raíz del plugin (la `R` de la receta del kit): `skills/unit-tests/SKILL.md` y `skills/to-pdf/SKILL.md`.
 

@@ -652,7 +652,14 @@ def _emit(path, before, after, args, directory, deadline, warnings):
 def write(args):
     path = Path(args.path).absolute()
     need(path.name == "tasks.md" and ".." not in Path(args.path).parts, "invalid_path")
-    raw, identity = IO.read(path, MAX_BYTES, changed_status="conflict")
+    try:
+        raw, _ = IO.read(path, MAX_BYTES, changed_status="conflict")
+    except WriteError as error:
+        # A concurrent publication may overlap the optimistic read. No operation
+        # has been prepared yet. Never retry a pinned read or a locked write.
+        if error.status != "conflict" or args.expected_sha256:
+            raise
+        raw, _ = IO.read(path, MAX_BYTES, changed_status="conflict")
     if args.expected_sha256:
         need(digest(raw) == args.expected_sha256, "conflict", 3)
     if args.operation == "handoff" and not args.dry_run:

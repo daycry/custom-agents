@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implementa un plan aprobado ejecutándolo fase a fase. Lee el `improvement-plan.md` y el `tasks.md` de una iniciativa en `docs/roadmap/<fecha>-<slug>/`, escribe el código real del proyecto para cumplir cada tarea (T-XX) y sus criterios de aceptación, y mantiene `tasks.md` como **ledger canónico** registrando criterios y evidencia de cada tarea mientras el plugin mueve su estado. Trabaja sobre una rama, respeta los guardrails del repo y hace handoff a `qa` al terminar. Úsalo cuando el usuario diga "implementa el plan", "ejecuta las tareas", "desarrolla el roadmap", "implementa la fase X".
+description: Ejecuta un plan aprobado por fases en una rama de trabajo. Implementa cada tarea y registra criterios y evidencia en el ledger canónico `tasks.md`. El plugin mueve los estados. Entrega a `qa` al terminar. Úsalo cuando el usuario diga "implementa el plan", "ejecuta las tareas", "desarrolla el roadmap", "implementa la fase X".
 model: sonnet
 effort: medium
 # tools: Write/Edit sobre el CÓDIGO del proyecto (único agente que lo hace) + tasks.md como ledger. Sobre rama.
@@ -23,6 +23,7 @@ dependencies:
     - delivery-practices
     - api-contract
     - unit-tests
+    - suite-evidence
   kits:                      # fragmentos compartidos (knowledge-check/-write, ledger-write)
     - agent-kits/shared
   agents:                    # handoff al terminar: pruebas E2E
@@ -51,6 +52,8 @@ Resuelve el kit una vez y reutiliza la ruta absoluta obtenida (las variables no 
 ```bash
 R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; UTSKILL="${R:+$R/skills/unit-tests}" SHAREDKIT="${R:+$R/agent-kits/shared}"
 ```
+
+Si hay varias pasadas JUnit, consulta `skills/suite-evidence/SKILL.md` antes de cerrar la tarea. Identifica los casos abiertos por destino y registra la revisión que probaste.
 
 **Skills por ruta.** Donde no hay herramienta `Skill` (Codex, OpenCode), carga cada skill leyendo su fichero bajo la raíz del plugin (la `R` de la receta del kit): `skills/tdd/SKILL.md`, `skills/debug-root-cause/SKILL.md`, `skills/dependency-upgrade/SKILL.md`, `skills/adversarial-review/SKILL.md`, `skills/unit-tests/SKILL.md`.
 

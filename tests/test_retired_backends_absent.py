@@ -61,13 +61,25 @@ def _ficheros_vivos(root=ROOT):
         return sorted(r for r in rutas if not r.startswith(".claude/") or r in _CLAUDE_VERSIONADO_SIN_GIT)
 
 
+# El plan memoria-adaptadores admite la nueva proyeccion solo en estos puntos.
+PROYECCION_OPCIONAL = {
+    "skills/knowledge-services/backends/kwipu.py",
+    "skills/knowledge-services/backends/README.md",
+    "skills/knowledge-services/scripts/test_optional_projections.py",
+    "skills/knowledge-services/scripts/test_backends_init.py",
+    "skills/knowledge-services/references/kwipu.md",
+    "tests/integration/kwipu-it.py",
+}
+
+
 def _nombra_retirados(ruta):
     try:
         with open(os.path.join(ROOT, ruta), "rb") as f:
             datos = f.read()
     except OSError:          # borrado en el arbol de trabajo pero aun en el indice
         return False
-    return bool(PATRON.search(datos.decode("utf-8", "replace")))
+    patron = re.compile(r"graphiti|markdown[-_]export", re.I) if ruta in PROYECCION_OPCIONAL else PATRON
+    return bool(patron.search(datos.decode("utf-8", "replace")))
 
 
 def test_ningun_fichero_vivo_nombra_los_backends_retirados():

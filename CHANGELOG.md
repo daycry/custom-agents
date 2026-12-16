@@ -11,6 +11,47 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Added
+
+- Home reuses numeric summaries for up to 128 document contents. CI triage compares open cases across targets with `suite-evidence --compare`.
+
+- `suite-evidence --next` shows up to ten cases per target with their recent outcomes and remaining retries. The CI triage agent distinguishes an oscillation from a repeated failure.
+- `report_outcomes.py --stability` groups observations by repetition count and flags reused report paths.
+- Memory queries reuse the reader and text filter without retaining project data between calls. Citation scans keep their 250 ms limit.
+- The roadmap dashboard reads each artifact once per scan and reuses the task states for progress and phase detection.
+- `suite-evidence --diagnose` identifies repeated failures and regressions by target. The home view reuses ledger counts while the contents remain unchanged.
+- The `ci-triage` agent and `suite-evidence` skill reconcile local JUnit results across platforms and distinguish recovered failures from clean runs.
+- Optional Claude Mem notes and milestones, plus Kwipu exports with a manifest and source checks before and after queries. Both adapters require explicit activation.
+
+- The console shows memory provenance, task transitions and integration status. The session list preserves keyboard focus and the help dialog covers five common goals.
+- Local file lookup with `knowledge-find.py --fichero`, task brief matches and an optional file context hook for Claude Code and Codex. The hook is off by default.
+
+### Fixed — initiative `kwipu-metadata` (2026-11-02)
+
+- Kwipu preserves the titles and tags of approved entries.
+
+### Fixed — initiative `session-visibility` (2026-11-02)
+
+- The console discovers Codex sessions for the project.
+- External sessions are listed separately from controllable connections.
+- Run details show duration, tokens, cost and sources when available.
+
+### Fixed — initiative `knowledge-verification` (2026-11-03)
+
+- Knowledge verification reports missing hashes and mismatched chunks.
+
+### Fixed — initiative `guardrail-rama-del-worktree` (2026-12-14)
+
+- Branch checks now use the repository of each file and distinguish the worktree branch from the main checkout.
+
+### Fixed
+
+- Home includes request time in its polling period and skips missed polls. `console_measure.py --compare-home` isolates the portfolio cache delay on a local fixture.
+- Both console themes improve text and button contrast. Agent discovery reads each Markdown header once, including agents with MCP declarations.
+- Home skips duplicate startup reads. Plans refresh every two seconds, sessions every four and inventories every eight. Manual refresh reads all four sources. File context skips corpus reads for paths already shown in the session.
+- A worktree uses its own Git branch when checking whether an edit belongs to the project.
+- A Kairos HTTP 422 write rejection now requests corrected input before resubmission.
+
 ## [4.1.0] - 2026-12-14
 
 ### Changed — `kairos-memory` initiative (2026-11-26)

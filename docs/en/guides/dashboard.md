@@ -47,6 +47,11 @@ search; Escape closes dialogs. Controls have labels and visible keyboard focus,
 and the interface adapts to narrow screens. An absent measurement remains
 unconfirmed instead of becoming a convenient zero.
 
+On **Home**, the console checks plans every two seconds, sessions every four
+seconds and inventories every eight seconds. Polling pauses while the tab is
+hidden or a dialog is open. **Refresh view** requests all four sources immediately.
+If a response takes longer, the console skips missed polls to avoid bursts.
+
 ## W-23. Prepare the shared console and register projects
 
 **Situation:** the department lead wants to consult Portal and Billing together.
@@ -295,3 +300,5 @@ flowchart TD
 [Memory workflows](memory.md) explain Graphify and external-service recovery.
 The [console startup contract](../../../skills/plugin-panel/references/control-center.md)
 provides the registry JSON, direct startup, resource budgets and protocol limits.
+
+The [console guide](console.md) explains, section by section, what each view answers, where to look first and where its data comes from, with a glossary.

@@ -68,7 +68,11 @@ for(const view of definitions)test(view.id+' '+(view.mode||'metadata')+': remote
   // termine con codigo 0 y el resultado del fixture; las aserciones sobre el producto (`injected`, `literal`, `dest`) no cambian.
   let run,match
   for(let attempt=0;attempt<3;attempt++) {
-   run=spawnSync(browser,['--headless=new','--disable-gpu','--disable-extensions','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND','--user-data-dir='+join(temp,'profile'),'--dump-dom','--virtual-time-budget=1500',pathToFileURL(path).href],{encoding:'utf8',timeout:30000,windowsHide:true})
+   const url=pathToFileURL(path).href
+   const options={encoding:'utf8',timeout:30000,windowsHide:true}
+   run=process.env.CUSTOM_AGENTS_TEST_BROWSER_DRIVER==='playwright'
+    ? spawnSync(process.execPath,[join(root,'tests','fixture-browser-worker.mjs'),browser,url],options)
+    : spawnSync(browser,['--headless=new','--disable-gpu','--disable-extensions','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND','--user-data-dir='+join(temp,'profile'),'--dump-dom','--virtual-time-budget=1500',url],options)
    match=run.status===0 && run.stdout.match(/<pre id="fixture-result">([\s\S]*?)<\/pre>/)
    if(match)break
   }

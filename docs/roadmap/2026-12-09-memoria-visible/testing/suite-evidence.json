@@ -1,0 +1,44 @@
+{
+  "status": "passed",
+  "targets": {
+    "linux": {
+      "errors": 0,
+      "expected": 16,
+      "failed": 0,
+      "open_ids": [],
+      "passed": 16,
+      "recovered": 0,
+      "reports": [
+        {
+          "counts": {
+            "passed": 16
+          },
+          "sha256": "fb0e53a957810afd2473e3ecfe988514334a5925f6cfcfe503447d44440563ff"
+        }
+      ],
+      "skipped": 0,
+      "status": "passed",
+      "total": 16
+    },
+    "windows": {
+      "errors": 0,
+      "expected": 16,
+      "failed": 0,
+      "open_ids": [],
+      "passed": 16,
+      "recovered": 0,
+      "reports": [
+        {
+          "counts": {
+            "passed": 16
+          },
+          "sha256": "9b04dc247076f9956774c134cff3b5cd7d382a2a64a31e6eba8439807d792ff4"
+        }
+      ],
+      "skipped": 0,
+      "status": "passed",
+      "total": 16
+    }
+  },
+  "version": 1
+}

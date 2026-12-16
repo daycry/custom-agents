@@ -574,3 +574,7 @@ comparten el margen auxiliar. El plugin no genera ni adopta piezas de proyecto
 (se canceló el 2026-10-27, ver [especialización](SPECIALIZATION.md)).
 
 El brief acota diseño a 1.600 caracteres, gaps a 1.600 y verificación a 800. Incluye el diseño elegido para las rutas coincidentes de la tarea y enlaza las evidencias históricas al ledger. Conserva completos los requisitos, las notas de decisión y los criterios de aceptación. Las secciones auxiliares comparten el margen global antes de asignar la persona. Si el mínimo protegido supera 10.000 caracteres, informa de su tamaño exacto: hay que dividir la tarea antes de delegarla. Memoria, persona y contrato de retorno conservan sus reglas existentes.
+
+## Contexto opcional por fichero
+
+Claude Code usa lecturas y ediciones estructuradas. Codex usa las cabeceras de fichero de `apply_patch`. OpenCode queda **sin canal: no-op** en el adaptador actual de `tool.execute.before`. El brief funciona en los tres entornos. Nunca se extraen rutas de comandos de terminal.

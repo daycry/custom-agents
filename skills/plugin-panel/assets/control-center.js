@@ -27,7 +27,9 @@ const errors={
  version_changed:'Las notas cambiaron. Se conserva tu texto; actualiza antes de guardarlo.',
  request_conflict:'Esta petición ya se utilizó con otro contenido. Comprueba lo que se recibió.',
  session_state_unavailable:'El registro de sesiones necesita revisión; no se sobrescribirá.',
- session_budget:'Has alcanzado el límite de sesiones de esta consola. Desconecta las que no necesites.',
+ session_connections:'Hay ocho conexiones ocupadas. Cierra una conexión propia disponible.',
+ session_registry_full:'Este proyecto ha alcanzado el límite de sesiones registradas. Consulta al operador.',
+ turn_budget:'Esta conversación ha alcanzado su límite de envíos. Abre otra sesión para el siguiente objetivo.',
  delivery_uncertain:'No se ha podido confirmar el envío. Comprueba la sesión antes de repetir.',
  decision_uncertain:'No se ha confirmado la respuesta. Comprueba el estado en el entorno nativo.',
  native_request_failed:'El entorno nativo rechazó la operación. Revisa su autenticación y compatibilidad.',
@@ -91,9 +93,21 @@ app.api=(tail,options={})=>{
  if(!state.workspace)throw new Stale()
  return fetchJSON('/api/workspaces/'+encodeURIComponent(state.workspace)+'/'+tail,options)
 }
-app.observed=value=>{if(value)$('last-observed').textContent='Última observación · '+new Date(value).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+const observationByView={
+ overview:['portfolio','Cartera leída a las '],
+ plans:['portfolio','Cartera leída a las '],
+ plan:['plan','Plan leído a las '],
+ memory:['memory','Memoria leída a las '],
+}
+app.observed=(source,value)=>{
+ const [expected,label]=observationByView[state.view]||[]
+ if(source!==undefined&&source!==expected)return
+ const date=new Date(value??NaN)
+ $('last-observed').textContent=Number.isNaN(date.getTime())?'':
+  label+date.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit',second:'2-digit'})
+}
 app.openDialog=id=>{const node=$(id);node.returnFocus=document.activeElement;if(!node.open)node.showModal()}
-app.closeDialog=id=>{if($(id).open)$(id).close()}
+app.closeDialog=(id,{returnFocus=true}={})=>{const node=$(id);if(node.open){node.skipReturnFocus=!returnFocus;node.close()}}   // the close event is asynchronous: a caller that navigates opts out of the focus return
 app.sessions=createSessions(app)
 app.plans=createPlans(app)
 app.context=createContext(app)
@@ -118,6 +132,7 @@ app.navigate=async(view,{plan=null,session=null,focus=true}={})=>{
  $('view-kicker').textContent=kicker;$('view-title').textContent=title;$('view-description').textContent=description
  $('breadcrumb-view').textContent=breadcrumb
  document.title=breadcrumb+' · custom-agents'
+ app.observed()
  app.notice('')
  if(mobileDialog.open)mobileDialog.close()
  route()
@@ -126,12 +141,14 @@ app.navigate=async(view,{plan=null,session=null,focus=true}={})=>{
  await refresh()
 }
 let refreshing=false
-async function refresh(){
+async function refresh(automatic=false){
  if(!state.ready)return
  const navigation=state.navigation
  try{
   switch(state.view){
-   case 'overview':await app.context.overview();break
+   case 'overview':
+    await app.context.overview(automatic===true)
+    break
    case 'sessions':await app.sessions.refresh();break
    case 'plans':await app.plans.load();break
    case 'plan':await app.plans.detail();break
@@ -156,7 +173,6 @@ async function chooseWorkspace(id,{view=null,plan=null}={}){
  const idea=ideaDrafts.get(id)
  $('idea-name').value=idea?.title||'';$('idea-goal').value=idea?.goal||''
  $('session-search').value='';$('plan-search').value='';$('plan-filter').value='all'
- $('last-observed').textContent='Esperando datos de este proyecto'
  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()
  const workspace=state.workspaces.find(w=>w.id===id)
  $('workspace-select').value=id;$('breadcrumb-project').textContent=workspace.name;$('workspace-avatar').textContent=workspace.name.slice(0,1).toUpperCase()
@@ -273,6 +289,7 @@ mobileDialog.addEventListener('close',()=>{$('mobile-menu').setAttribute('aria-e
 document.querySelectorAll('.dialog-close').forEach(node=>node.addEventListener('click',()=>node.closest('dialog').close()))
 document.querySelectorAll('dialog.dialog').forEach(node=>node.addEventListener('close',()=>{
  const target=node.returnFocus
+ if(node.skipReturnFocus){node.skipReturnFocus=false;return}
  if(target?.isConnected&&!target.closest('[hidden]'))target.focus({preventScroll:true})
 }))
 document.querySelectorAll('[data-view]').forEach(node=>node.addEventListener('click',app.safe(()=>app.navigate(node.dataset.view))))
@@ -280,6 +297,21 @@ $('workspace-select').addEventListener('change',app.safe(event=>chooseWorkspace(
 $('new-session-button').addEventListener('click',app.safe(()=>app.newSession()))
 $('session-add').addEventListener('click',app.safe(()=>app.newSession()))
 $('new-plan-button').addEventListener('click',()=>app.openDialog('idea-dialog'))
+const helpGoals=[
+ ['Continuar una conversación','sessions','Retoma la sesión del portal y pide el siguiente paso de la tarea.'],
+ ['Comprobar una operación','activity','Mira qué hizo un agente, con qué herramienta y si terminó bien.'],
+ ['Buscar una decisión','memory','Busca «caché» y abre el detalle: verás quién la aprobó, cuándo y qué la sustituye.'],
+ ['Ver servicios configurados','integrations','Comprueba qué servicios declara el proyecto y si están activos.'],
+ ['Encontrar un procedimiento','catalog','Filtra por ámbito o tipo y prepara el mensaje para usar una skill.'],
+]
+{
+ const list=$('help-goals');list.replaceChildren()
+ for(const [title,view,example] of helpGoals){
+  const item=el('li');item.append(el('strong',title),el('p',example,'muted'),
+   button('Ir a la sección',app.safe(async()=>{app.closeDialog('help-dialog',{returnFocus:false});await app.navigate(view)}),'secondary','arrow'))
+  list.append(item)
+ }
+}
 $('help-button').addEventListener('click',()=>app.openDialog('help-dialog'))
 $('refresh-button').addEventListener('click',app.safe(refresh))
 $('theme-button').addEventListener('click',()=>{
@@ -293,7 +325,7 @@ function palette(){
   ...Object.entries(titles).filter(([id])=>id!=='plan').map(([id,value])=>[value[3],()=>app.navigate(id),'arrow']),
   ...state.workspaces.map(w=>['Proyecto · '+w.name,()=>chooseWorkspace(w.id),'grid'])]
  for(const [label,fn,symbol] of actions.filter(a=>a[0].toLowerCase().includes(query)).slice(0,14)){
-  const item=button(label,app.safe(async()=>{app.closeDialog('palette-dialog');await fn()}),'quiet',symbol)
+  const item=button(label,app.safe(async()=>{app.closeDialog('palette-dialog',{returnFocus:false});await fn()}),'quiet',symbol)
   item.className='palette-item';root.append(item)
  }
 }
@@ -324,11 +356,17 @@ async function boot(){
  }catch(error){gate();$('auth-message').textContent=app.explain(error)}
  finally{state.booting=false}
 }
+const pollMs=2000
 async function poll(){
+ let delay=pollMs
  if(state.ready&&!document.hidden&&!refreshing&&!document.querySelector('dialog[open]')){
-  refreshing=true;try{await refresh()}finally{refreshing=false}
+  const home=state.view==='overview',started=performance.now(),navigation=state.navigation
+  refreshing=true;try{await refresh(true)}finally{refreshing=false}
+  // Count response time towards the Home period. Never replay missed ticks.
+  if(home&&state.navigation===navigation)delay=Math.ceil(pollMs-(performance.now()-started)%pollMs)
  }
- setTimeout(poll,2000)
+ setTimeout(poll,delay)
 }
-await boot();poll()
+await boot()
+setTimeout(poll,pollMs)
 

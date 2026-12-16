@@ -217,6 +217,8 @@ A plan's progress is recorded in **a single place**: `docs/roadmap/<fecha>-<slug
 
 ## 9. Config/state files in the consuming project's `.claude/`
 
+`dev.json` accepts the boolean `sesion.contextoFichero` (default `false`). An explicit opt-in adds up to three approved entries per call, 800 characters per event and 4,000 per session. The local `.claude/file-context-*.json` files store hashes and a character count. Ignore these files and `.claude/file-context-lock/` in Git.
+
 Each skill stores its config (user decisions) and its state (machine memory) in the project's
 `.claude/`. Single map — who writes what and how to recover it if lost:
 

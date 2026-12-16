@@ -138,3 +138,43 @@ def test_ledger_sin_tareas_txx_conserva_el_estado_que_declara_y_avisa(tmp_path, 
     (tmp_path / "b").mkdir()
     otra = _iniciativa(tmp_path / "b", spec=SPEC, plan=PLAN, tasks=_ledger("borrador", ("borrador",)))
     assert "ledger_sin_tareas" not in otra
+
+
+def test_scan_reads_each_artifact_and_task_states_once(tmp_path, monkeypatch):
+    folder = tmp_path / "2026-01-02-demo"
+    folder.mkdir()
+    contents = {"spec.md": SPEC, "tasks.md": _ledger("en-progreso", ["cancelado"]),
+                "evaluation.md": EVAL, "improvement-plan.md": "# Plan", "design.md": SPEC}
+    for name, body in contents.items():
+        (folder / name).write_text(body, encoding="utf-8")
+    opened, parsed = [], []
+    def counted(path, *args, **kwargs):
+        opened.append(os.path.basename(path))
+        return open(path, *args, **kwargs)
+    parse = bd._ESTADOS_TAREAS
+    monkeypatch.setattr(bd, "open", counted, raising=False)
+    monkeypatch.setattr(bd, "_ESTADOS_TAREAS", lambda text: (parsed.append(text), parse(text))[1])
+    row = bd._scan_una(str(folder))
+    assert "ledger_sin_tareas" not in row
+    assert row["tareas"]["total"] == 0
+    assert sorted(opened) == sorted(contents)
+    assert parsed == [contents["tasks.md"]]
+    (folder / "tasks.md").write_text(_ledger("completado", ["completado"]), encoding="utf-8")
+    assert bd._scan_una(str(folder))["tareas"]["completadas"] == 1
+
+
+def test_summary_uses_content_not_filename_and_isolates_results(monkeypatch):
+    calls = []
+    original = bd._ESTADOS_TAREAS
+
+    def counted(text):
+        calls.append(1)
+        return original(text)
+
+    monkeypatch.setattr(bd, '_ESTADOS_TAREAS', counted)
+    text = _ledger('en-progreso', ['completado'])
+    first = bd._task_summary(text)
+    first[1]['total'] = 99
+    assert bd._task_summary(text)[1]['total'] == 1
+    assert bd._task_summary(text.replace('completado', 'cancelado'))[1]['total'] == 0
+    assert calls == [1, 1]

@@ -1,0 +1,365 @@
+{
+  "version": 1,
+  "runs": [
+    {
+      "id": "brief-off-1",
+      "case": "brief",
+      "variant": "off",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "45ae2c797e7c14e193a93d0646651bef9911fa19c48d24c5513975458e0371a3",
+      "result": "brief-off-1.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25426,
+        "duration_seconds": 57.361,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "brief-on-1",
+      "case": "brief",
+      "variant": "on",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "45ae2c797e7c14e193a93d0646651bef9911fa19c48d24c5513975458e0371a3",
+      "result": "brief-on-1.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25511,
+        "duration_seconds": 47.804,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "activity-off-1",
+      "case": "activity",
+      "variant": "off",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "2a9a1676e28e2f9fe6c0116be03b8cb3d6daa3a7865cc51cc60f7c847e78233e",
+      "result": "activity-off-1.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25487,
+        "duration_seconds": 67.728,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "activity-on-1",
+      "case": "activity",
+      "variant": "on",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "2a9a1676e28e2f9fe6c0116be03b8cb3d6daa3a7865cc51cc60f7c847e78233e",
+      "result": "activity-on-1.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25486,
+        "duration_seconds": 55.523,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "signal-off-1",
+      "case": "signal",
+      "variant": "off",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "87990a679cc628ae39c8aea9b36b4d458b156509ddd2d7c9f24bac111fb7c62f",
+      "result": "signal-off-1.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25487,
+        "duration_seconds": 59.555,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "signal-on-1",
+      "case": "signal",
+      "variant": "on",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "87990a679cc628ae39c8aea9b36b4d458b156509ddd2d7c9f24bac111fb7c62f",
+      "result": "signal-on-1.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25501,
+        "duration_seconds": 41.219,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "cleanup-off-1",
+      "case": "cleanup",
+      "variant": "off",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "d983239ecba3b7e5911e2e90ec23df65ce4206e45b2bbbea5c27dd1d0239e0b8",
+      "result": "cleanup-off-1.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25477,
+        "duration_seconds": 48.628,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "cleanup-on-1",
+      "case": "cleanup",
+      "variant": "on",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "d983239ecba3b7e5911e2e90ec23df65ce4206e45b2bbbea5c27dd1d0239e0b8",
+      "result": "cleanup-on-1.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25479,
+        "duration_seconds": 42.686,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "lock-off-1",
+      "case": "lock",
+      "variant": "off",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "42b530883c6c8a1150fdeb7e9ffdc528d98b53961654ecb04c38bd6b85f58b6d",
+      "result": "lock-off-1.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25413,
+        "duration_seconds": 29.627,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "lock-on-1",
+      "case": "lock",
+      "variant": "on",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "42b530883c6c8a1150fdeb7e9ffdc528d98b53961654ecb04c38bd6b85f58b6d",
+      "result": "lock-on-1.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25448,
+        "duration_seconds": 47.958,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "options-off-1",
+      "case": "options",
+      "variant": "off",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "a217152e3a2eadc2e46e96e69940bf1def35be53f2f1858f6196119e9f077acb",
+      "result": "options-off-1.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25429,
+        "duration_seconds": 43.792,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "options-on-1",
+      "case": "options",
+      "variant": "on",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "a217152e3a2eadc2e46e96e69940bf1def35be53f2f1858f6196119e9f077acb",
+      "result": "options-on-1.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25518,
+        "duration_seconds": 39.117,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "brief-on-2",
+      "case": "brief",
+      "variant": "on",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "45ae2c797e7c14e193a93d0646651bef9911fa19c48d24c5513975458e0371a3",
+      "result": "brief-on-2.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25504,
+        "duration_seconds": 58.553,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "brief-off-2",
+      "case": "brief",
+      "variant": "off",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "45ae2c797e7c14e193a93d0646651bef9911fa19c48d24c5513975458e0371a3",
+      "result": "brief-off-2.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25424,
+        "duration_seconds": 59.358,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "activity-on-2",
+      "case": "activity",
+      "variant": "on",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "2a9a1676e28e2f9fe6c0116be03b8cb3d6daa3a7865cc51cc60f7c847e78233e",
+      "result": "activity-on-2.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25483,
+        "duration_seconds": 60.234,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "activity-off-2",
+      "case": "activity",
+      "variant": "off",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "2a9a1676e28e2f9fe6c0116be03b8cb3d6daa3a7865cc51cc60f7c847e78233e",
+      "result": "activity-off-2.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25522,
+        "duration_seconds": 54.739,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "signal-on-2",
+      "case": "signal",
+      "variant": "on",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "87990a679cc628ae39c8aea9b36b4d458b156509ddd2d7c9f24bac111fb7c62f",
+      "result": "signal-on-2.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25475,
+        "duration_seconds": 51.436,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "signal-off-2",
+      "case": "signal",
+      "variant": "off",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "87990a679cc628ae39c8aea9b36b4d458b156509ddd2d7c9f24bac111fb7c62f",
+      "result": "signal-off-2.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25455,
+        "duration_seconds": 53.611,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "cleanup-on-2",
+      "case": "cleanup",
+      "variant": "on",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "d983239ecba3b7e5911e2e90ec23df65ce4206e45b2bbbea5c27dd1d0239e0b8",
+      "result": "cleanup-on-2.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25492,
+        "duration_seconds": 51.409,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "cleanup-off-2",
+      "case": "cleanup",
+      "variant": "off",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "d983239ecba3b7e5911e2e90ec23df65ce4206e45b2bbbea5c27dd1d0239e0b8",
+      "result": "cleanup-off-2.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25465,
+        "duration_seconds": 53.686,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "lock-on-2",
+      "case": "lock",
+      "variant": "on",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "42b530883c6c8a1150fdeb7e9ffdc528d98b53961654ecb04c38bd6b85f58b6d",
+      "result": "lock-on-2.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25442,
+        "duration_seconds": 52.726,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "lock-off-2",
+      "case": "lock",
+      "variant": "off",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "42b530883c6c8a1150fdeb7e9ffdc528d98b53961654ecb04c38bd6b85f58b6d",
+      "result": "lock-off-2.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25411,
+        "duration_seconds": 50.355,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "options-on-2",
+      "case": "options",
+      "variant": "on",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "a217152e3a2eadc2e46e96e69940bf1def35be53f2f1858f6196119e9f077acb",
+      "result": "options-on-2.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25518,
+        "duration_seconds": 34.192,
+        "cost_eur": null
+      }
+    },
+    {
+      "id": "options-off-2",
+      "case": "options",
+      "variant": "off",
+      "revision": "10c0bdafc230ad6d120cbe2582128140b5fbc5d4",
+      "conditions": "gpt-6.3-astra",
+      "fixture_sha256": "a217152e3a2eadc2e46e96e69940bf1def35be53f2f1858f6196119e9f077acb",
+      "result": "options-off-2.xml",
+      "measurements": {
+        "source": "runner",
+        "tokens": 25474,
+        "duration_seconds": 28.433,
+        "cost_eur": null
+      }
+    }
+  ]
+}

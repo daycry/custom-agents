@@ -10,7 +10,7 @@
 - Los perfiles filtrarán solo modos que realmente soporten la selección. Las instalaciones nativas completas se describen como completas; no se modifica una caché compartida para simular selección por proyecto.
 - Las pruebas de integración usan directorios/variables/transportes propios, sin cambiar cuentas reales ni invocar servicios externos.
 
-Investigación de referencia: ECC, repositorio affaan-m/ECC, revisión b38be6a7f6350964d59328b52f0624e1d1d552d1; manifiestos de módulos/perfiles y skill-adaptation-policy. Es evidencia de modularidad/instalación, no prueba de DDD. El diseño de puertos/adaptadores se aplica a las responsabilidades existentes, sin duplicar el parser del ledger ni crear otro motor de permisos.
+La instalación modular separa los perfiles de las decisiones de diseño del dominio. Los puertos y adaptadores reutilizan el lector del registro de tareas y el motor de permisos actuales.
 
 ## Selección concreta
 

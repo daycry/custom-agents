@@ -1,0 +1,35 @@
+{
+  "target": "agent:ci-triage",
+  "cases": [
+    {
+      "id": "ci-triage-literal",
+      "prompt": "diagnostica esta matriz de CI",
+      "trigger": "literal",
+      "expect": {
+        "activates": true,
+        "mentions": [
+          "ficha de incidencia"
+        ]
+      }
+    },
+    {
+      "id": "ci-triage-parafrasis",
+      "prompt": "La compilación del mismo commit tiene resultados contradictorios entre dos runners. Prioriza incidentes y dime qué repetir.",
+      "trigger": "parafrasis",
+      "expect": {
+        "activates": true,
+        "mentions": [
+          "ficha de incidencia"
+        ]
+      }
+    },
+    {
+      "id": "ci-triage-negativo",
+      "prompt": "Ejecuta el recorrido de la interfaz con Playwright en local.",
+      "expect": {
+        "activates": false,
+        "redirect": "agent:qa"
+      }
+    }
+  ]
+}

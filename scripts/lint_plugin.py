@@ -183,6 +183,7 @@ STEMS_PLACEHOLDER = {"x", "test_x"}
 # la documentación. `/doctor`, `/retro`… sí son nuestros y NO van aquí.
 COMANDOS_TOLERADOS = {
     "clear", "agents", "reload-plugins", "help", "config", "skill", "skills", "statusline",  # nativos
+    "hooks", "usage", "status", "context", "model", "effort", "compact", "mcp", "fast", "fork",
     "exit", "resume",                                                              # nativos (sesión)
     "plugin",                                                                      # nativo
     "algo", "nombre", "comando", "x",                                              # comodines
@@ -298,6 +299,8 @@ def lee_stdin(src):
     con snippet «leería» stdin y el criterio se volvería circular. Excluir la sentencia entera sería
     peor que circular: apagaría la detección en todo el cuerpo de la función que alojase el snippet.
     """
+    if isinstance(src, str) and src.isascii() and not any(s in src for s in ("stdin", "input", "FileInput")):
+        return False
     try:
         arbol = ast.parse(src)
     except (SyntaxError, ValueError):
@@ -369,24 +372,32 @@ def subprocess_sin_encoding(src):
     invocador indirecto (`runner(cmd, capture_output=True, text=True, …)` de `evals/run.py`).
     `[]` si el fichero no es Python parseable.
     """
+    # Python normaliza los identificadores. Mantener el análisis completo si
+    # una grafía compatible podría convertirse en un nombre conocido.
+    if isinstance(src, str) and "subprocess" not in src and "capture_output" not in src:
+        import unicodedata
+        if unicodedata.is_normalized("NFKC", src):
+            return []
     try:
         arbol = ast.parse(src)
     except (SyntaxError, ValueError):
         return []
     alias = {"subprocess"}
     directos = set()
+    llamadas = []
     for n in ast.walk(arbol):
-        if isinstance(n, ast.Import):
+        if isinstance(n, ast.Call):
+            llamadas.append(n)
+        elif isinstance(n, ast.Import):
             for a in n.names:
                 if a.name == "subprocess":
                     alias.add(a.asname or "subprocess")
         elif isinstance(n, ast.ImportFrom) and n.module == "subprocess":
             for a in n.names:
                 directos.add(a.asname or a.name)
+    # Un alias puede importarse después de definir la función que lo usa.
     fuera = []
-    for n in ast.walk(arbol):
-        if not isinstance(n, ast.Call):
-            continue
+    for n in llamadas:
         f = n.func
         es = ((isinstance(f, ast.Attribute) and f.attr in SUBPROCESS_FUNCS
                and isinstance(f.value, ast.Name) and f.value.id in alias)
@@ -667,6 +678,12 @@ def _lint_ciclos_agentes(dep_graph):
 def _lint_namespacing(commands_dir, skills_dir):
     """Nombres genéricos en commands/skills (warning, riesgo de colisión sin namespace de plugin)."""
     warnings = []
+    manifest = os.path.join(os.path.dirname(commands_dir), ".claude-plugin", "plugin.json")
+    try:
+        plugin = json.loads(_leer(manifest)[1] or "{}")
+    except ValueError:
+        plugin = {}
+    namespace = plugin.get("name") if isinstance(plugin, dict) else None
     for d, kind, get_names in (
         (commands_dir, "command", lambda dd: [f[:-3] for f in os.listdir(dd) if f.endswith(".md")]),
         (skills_dir, "skill", lambda dd: [x for x in os.listdir(dd) if os.path.isdir(os.path.join(dd, x))]),
@@ -675,6 +692,10 @@ def _lint_namespacing(commands_dir, skills_dir):
             continue
         for nm in sorted(get_names(d)):
             if nombre_generico(nm, kind):
+                if kind == "command" and isinstance(namespace, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]*", namespace):
+                    body = _leer(os.path.join(d, nm + ".md"))[1] or ""
+                    if f"`/{namespace}:{nm}`" in body:
+                        continue
                 warnings.append(
                     f"{kind} `{nm}`: nombre genérico — sin instalar como plugin (namespace `custom-agents:`) "
                     f"puede chocar con otro `.claude/`. Ok si se usa como plugin.")

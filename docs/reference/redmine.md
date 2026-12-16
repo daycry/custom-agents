@@ -24,7 +24,7 @@ del plugin equivalen automáticamente a un tracker, versión o proyecto Redmine.
 ## W-13. Añadir el adaptador Redmine del proyecto
 
 **Participantes:** responsable de área y equipo administrador/técnico.
-**Comandos:** `/setup` y `/work-context`; no hay comando obligatorio `/redmine`.
+**Comandos** · Usa `/setup` y `/work-context` con la integración Redmine del proyecto.
 **Skill de proyecto:** `project-redmine`. **Tools:** las que exponga el conector
 seleccionado, descubiertas en la sesión. **Core:** no se modifica.
 

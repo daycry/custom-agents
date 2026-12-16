@@ -1,0 +1,127 @@
+{
+  "commit": "5e09fe19d34df489c3ce6b92c3039af876b0e26c",
+  "arbol_con_cambios": false,
+  "fecha": "2026-12-15",
+  "entorno": {
+    "sistema": "Windows 10.0.26300",
+    "python": "3.13.0",
+    "fixture": "directorio temporal del sistema",
+    "servidor": "127.0.0.1"
+  },
+  "fuente": "medido",
+  "repeticiones": 10,
+  "muestras_por_pasada": 2,
+  "intervalo_sondeo_s": 2,
+  "vistas": {
+    "inicio": {
+      "mediana_ms": 8562.861,
+      "p95_ms": 8862.988,
+      "maximo_ms": 18869.734,
+      "peticiones_por_minuto": 120.0,
+      "bytes_por_minuto": 68790.0
+    },
+    "plan": {
+      "mediana_ms": 137.511,
+      "p95_ms": 238.689,
+      "maximo_ms": 355.73,
+      "peticiones_por_minuto": 30.0,
+      "bytes_por_minuto": 14200.5
+    },
+    "actividad": {
+      "mediana_ms": 268.626,
+      "p95_ms": 438.664,
+      "maximo_ms": 548.528,
+      "peticiones_por_minuto": 60.0,
+      "bytes_por_minuto": 118956.0
+    },
+    "memoria": {
+      "con_cache": {
+        "mediana_ms": 12120.615,
+        "p95_ms": 12257.599,
+        "maximo_ms": 12258.379,
+        "peticiones_por_minuto": 30.0,
+        "bytes_por_minuto": 25492.5
+      },
+      "sin_cache": {
+        "mediana_ms": 2027.565,
+        "p95_ms": 2206.856,
+        "maximo_ms": 2213.55,
+        "peticiones_por_minuto": 30.0,
+        "bytes_por_minuto": 25584.0
+      }
+    }
+  },
+  "intercalado": "Cada ronda recorre Inicio, Plan, Actividad y ambos modos de Memoria. El orden de Memoria se invierte entre pasadas consecutivas.",
+  "dispersion": {
+    "metodo": "M\u00e1ximo menos m\u00ednimo de las medianas de cada pasada, por vista o modo.",
+    "medianas_por_pasada_ms": {
+      "inicio": [
+        8536.69,
+        13743.573,
+        7918.529,
+        8796.021,
+        7932.085,
+        7976.183,
+        8608.385,
+        7756.603,
+        8457.612,
+        8433.121
+      ],
+      "plan": [
+        233.412,
+        115.279,
+        137.924,
+        167.777,
+        178.199,
+        141.995,
+        149.649,
+        221.671,
+        89.173,
+        88.437
+      ],
+      "actividad": [
+        261.583,
+        242.921,
+        493.596,
+        237.074,
+        362.357,
+        239.759,
+        178.115,
+        289.581,
+        219.407,
+        285.564
+      ],
+      "memoria_con_cache": [
+        12087.348,
+        12113.178,
+        12231.796,
+        12183.404,
+        12104.467,
+        12176.856,
+        12189.143,
+        12193.303,
+        12113.558,
+        12107.217
+      ],
+      "memoria_sin_cache": [
+        2025.226,
+        2016.609,
+        2053.585,
+        2111.664,
+        2071.121,
+        2120.505,
+        2030.64,
+        2023.399,
+        2026.856,
+        2039.752
+      ]
+    },
+    "rango_ms": {
+      "inicio": 5986.97,
+      "plan": 144.975,
+      "actividad": 315.481,
+      "memoria_con_cache": 144.448,
+      "memoria_sin_cache": 103.897
+    }
+  }
+}

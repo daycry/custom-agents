@@ -380,6 +380,12 @@ def test_dev_json_alcance_excluir_es_vocabulario_conocido(tmp_path):
     assert not lineas(inf4, doctor.ERROR)
 
 
+@pytest.mark.parametrize("sesion,estado", [({}, "apagado"), ({"contextoFichero": True}, "activo")])
+def test_contexto_fichero_local(tmp_path, sesion, estado):
+    inf = diag(proyecto(tmp_path, dev__json={"sesion": sesion}))
+    assert any("contextoFichero" in l["que"] and estado in str(l) for l in lineas(inf, doctor.INFO))
+
+
 def test_dev_json_sesion_memoria_es_vocabulario_conocido(tmp_path):
     """`sesion.memoria` (opt-out del bloque de memoria de `session-context.sh`, memory-retrieval T-06) NO
     debe salir como clave desconocida; un valor no booleano sí es ❌."""
@@ -1339,9 +1345,11 @@ def test_la_misma_carpeta_por_un_enlace_casa(tmp_path, monkeypatch):
     cfg = _cfg_vacio(tmp_path, monkeypatch)
     proj = proyecto(tmp_path)
     # lo que se afirma SIEMPRE (no necesita privilegios): resolver no puede romper nada
-    assert doctor._ruta_real("") == os.path.abspath("")
+    # En Windows TEMP puede usar un alias 8.3 que realpath expande al nombre largo.
+    actual = doctor._ruta_real("")
+    assert os.path.isabs(actual) and os.path.samefile(actual, os.getcwd())
     inexistente = str(tmp_path / "no-existe")
-    assert doctor._ruta_real(inexistente) == os.path.abspath(inexistente), "caida al valor original"
+    assert doctor._ruta_real(inexistente) == os.path.join(os.path.realpath(tmp_path), "no-existe")
     assert doctor._misma_ruta(str(proj) + os.sep, str(proj))
 
     enlace = tmp_path / "enlace"

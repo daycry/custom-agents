@@ -222,3 +222,7 @@ local con su motivo; estos límites no activan consultas externas.
   carpeta (un `.md` por entrada y un `manifest.json` con diario) y sirve de adaptador de referencia
   para las suites del marco (`test_knowledge_sync_replay.py`, `test_backend_verification.py`). Vive en
   `scripts/fixtures/` y se carga por `directorios`/`--backends-dir`, nunca desde `backends/`.
+
+## Adaptadores opcionales
+
+Consulta las guías de [Claude Mem](../references/claude-mem.md) y [Kwipu](../references/kwipu.md) para configurar la publicación, la lectura y las pruebas locales. Ambos destinos requieren activación explícita. El estado de entrega se guarda en `.claude/knowledge-services/_delivery/` dentro del proyecto. Mantén ese directorio fuera del control de versiones.

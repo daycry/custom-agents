@@ -11,6 +11,7 @@
     {"id":"api-contract","roles":["analyst","architect","planner","implementer","reviewer","qa"],"stacks":[],"areas":["api"]},
     {"id":"dependency-upgrade","roles":["analyst","evaluator","planner"],"stacks":[],"areas":["dependencies"]},
     {"id":"cybersecurity","roles":["reviewer","nemesis"],"stacks":[],"areas":["security"]},
+    {"id":"suite-evidence","roles":["implementer","qa","ci-triage"],"stacks":[],"areas":["testing"]},
     {"id":"unit-tests","roles":["implementer","qa"],"stacks":[],"areas":["testing"]},
     {"id":"code-health","roles":["evaluator","planner","reviewer"],"stacks":[],"areas":["performance","catalog"]},
     {"id":"knowledge-services","roles":["knowledge-curator","documenter","architect"],"stacks":[],"areas":["memory"]},

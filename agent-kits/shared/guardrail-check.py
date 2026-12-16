@@ -3119,6 +3119,73 @@ def _analiza_segmento(crudo, branch, _depth, _env, _xargs, base_cambiada, incomp
 
 
 # --------------------------------------------------------------- decisión ----
+_NO_CLASIFICABLE = object()   # forma de ruta que la guardia no sabe atribuir a un repositorio: se deniega
+_UNIDAD = re.compile(r"[A-Za-z]:(?:/|$)")
+
+
+def _forma_local(rel):
+    r"""Forma clasificable de `rel` por LISTA BLANCA, o None si no la tiene (la escritura se deniega).
+
+    POSIX: la ruta tal cual; una doble barra inicial es una ruta absoluta (el kernel la resuelve como `/`).
+    Windows, solo tres formas: con letra de unidad, relativa sin prefijo, o un prefijo de dispositivo
+    (`\\?\`, `\\.\`, o el `//` que deja `normpath`) seguido de una unidad. Toda UNC (de red o de loopback,
+    también tras `UNC\`) queda fuera sin tocar la red: la guardia no puede saber su rama. Cualquier otra forma
+    local (volumen por GUID, `GLOBALROOT`, raíz de la unidad actual) solo vale si `realpath` la lleva a una unidad."""
+    if os.name != "nt":
+        return "/" + rel.lstrip("/") if rel.startswith("//") else rel
+    s = rel.replace("\\", "/")
+    if _UNIDAD.match(s) or not s.startswith("/"):
+        return s
+    dispositivo = s.startswith(("//?/", "//./"))
+    resto = s[4:] if dispositivo else s[2:] if s.startswith("//") else None
+    if resto is not None:
+        if _UNIDAD.match(resto):
+            return resto
+        if not dispositivo or resto.split("/", 1)[0].lower() == "unc":
+            return None   # UNC: `//host/…`, `//UNC/…` tras normpath, `//?/UNC/…`, `//./UNC/…`
+    try:
+        real = os.path.realpath(rel).replace("\\", "/")
+    except (OSError, ValueError):
+        return None
+    if real.startswith("//?/"):
+        real = real[4:]
+    return real if _UNIDAD.match(real) else None
+
+
+def _repositorio_externo(rel, project_dir):
+    """Raíz del repositorio git (directorio con `.git`, fichero o carpeta) que contiene `rel` cuando su ruta REAL
+    está fuera del proyecto; None si decide la rama del proyecto; `_NO_CLASIFICABLE` si la forma de la ruta no
+    permite saberlo (se deniega: ver `_forma_local`).
+
+    La ruta se resuelve contra el proyecto (`..` incluido) y se canonicaliza con `realpath`, que deshace junctions,
+    symlinks, nombres cortos 8.3 y el prefijo de ruta larga: un alias del propio proyecto nunca cuenta como externo,
+    ni se para en un `.git` anidado dentro del proyecto. Una ruta UNC no se recorre (sería E/S de red en el hook).
+    El fichero no tiene que existir: se sube desde su directorio hasta la raíz del disco."""
+    if not project_dir or not isinstance(rel, str) or not rel:
+        return None
+    local = _forma_local(rel)
+    if local is None:
+        return _NO_CLASIFICABLE
+    try:
+        candidato = local if os.path.isabs(local) else os.path.join(project_dir, local)
+        real = os.path.normcase(os.path.realpath(candidato))
+        proyecto = os.path.normcase(os.path.realpath(project_dir))
+    except (OSError, ValueError):
+        return None
+    if real == proyecto or real.startswith(proyecto.rstrip(os.sep) + os.sep):
+        return None   # dentro del proyecto, aunque el proyecto viva en una ruta de red: decide su rama
+    if real.replace("\\", "/").startswith("//"):
+        return _NO_CLASIFICABLE   # fuera del proyecto y en red (o unidad de red mapeada): su rama no se consulta
+    d = os.path.dirname(real)
+    while True:
+        if os.path.exists(os.path.join(d, ".git")):
+            return d
+        padre = os.path.dirname(d)
+        if padre == d:
+            return None
+        d = padre
+
+
 def decide(payload, project_dir, cfg=None, branch=None, branch_fn=None, agent="implementer"):
     """Devuelve la razón de deny (str) o None. Pura salvo `branch_fn` (inyectable en tests).
     `agent`: `implementer` (default) o `architect` (alcance propio; sin regla ramaPrincipal)."""
@@ -3137,12 +3204,31 @@ def decide(payload, project_dir, cfg=None, branch=None, branch_fn=None, agent="i
         if agent == "architect":
             return None
         if cfg.get("ramaPrincipal", True) and rels:
-            if branch is None and branch_fn is not None:
-                branch = branch_fn(project_dir)
-            if branch in MAIN_BRANCHES:
-                fuera = [r for r in rels if not es_ledger(r)]
-                if fuera:
-                    return (f"estás en «{branch}» y vas a escribir «{fuera[0]}»: trabaja en una rama "
+            # Cada fichero se juzga con la rama del repositorio que lo contiene: un worktree en rama de trabajo no
+            # depende del checkout principal, y un repositorio ajeno en `main` no pasa por estar el proyecto en una rama.
+            # Dentro del proyecto, con ruta relativa o fuera de todo repositorio decide la rama del proyecto.
+            ramas = {}
+            for rel in rels:
+                if es_ledger(rel):
+                    continue
+                raiz = _repositorio_externo(rel, project_dir) if branch_fn is not None else None
+                if raiz is _NO_CLASIFICABLE:
+                    return (f"no se puede saber en qué rama cae «{rel}» (ruta de red o forma de ruta no reconocida): "
+                            f"escribe con una ruta local del proyecto o de su worktree — P2 del implementer.")
+                if raiz is None:
+                    if branch is None and branch_fn is not None:
+                        branch = branch_fn(project_dir)
+                    rama = branch
+                else:
+                    if raiz not in ramas:
+                        ramas[raiz] = branch_fn(raiz)
+                    rama = ramas[raiz]
+                    if rama is None:   # rama ilegible de un repositorio externo: nunca abre más que la del proyecto
+                        if branch is None:
+                            branch = branch_fn(project_dir)
+                        rama = branch
+                if rama in MAIN_BRANCHES:
+                    return (f"estás en «{rama}» y vas a escribir «{rel}»: trabaja en una rama "
                             f"(feature/<slug>) — P2 del implementer. Crea la rama (`git checkout -b feature/<slug>`) "
                             f"y repite la edición; el ledger tasks.md sí puede tocarse aquí.")
         return None

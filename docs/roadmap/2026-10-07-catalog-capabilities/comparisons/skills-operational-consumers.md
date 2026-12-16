@@ -27,7 +27,7 @@ Evidencia con hashes y referencias por skill:
 
 Fuera de alcance: `scripts/lib/agent-tools.js`, que solo lo importa el adaptador
 Gemini para agentes, y el resto de `scripts/lib/install/*` que no resuelve skills.
-La skill solo-Codex `.agents/skills/ecc-conventions/`, que no está entre las 293,
+La skill solo-Codex `.agents/skills/convenciones de proyecto/`, que no está entre las 293,
 queda anotada pero sin ficha.
 
 ## Ficheros leídos
@@ -63,7 +63,7 @@ parciales o por grep, con el rango anotado. Los hashes están en el JSON.
 | `scripts/lib/install-targets/claude-project.js` | 3.304 | 114 | parcial: mapeo de skills/ a skills/ plano (grep) |
 | `scripts/lib/install-targets/antigravity-project.js` | 3.847 | 121 | parcial: prefijos soportados y destino de skills (grep) |
 | `scripts/lib/install-targets/kimi-project.js` | 3.603 | 109 | parcial: 80-95 (copia .agents/skills) |
-| `scripts/lib/install/claude-skill-migration.js` | 13.271 | 417 | parcial: 85-130 y 215-232 (skills/ecc/<n> a skills/<n>, propiedad por install-state) |
+| `scripts/lib/install/claude-skill-migration.js` | 13.271 | 417 | parcial: 85-130 y 215-232 (skills/<prefijo>/<n> a skills/<n>, propiedad por install-state) |
 | `scripts/lib/install/link-rewrite.js` | 6.043 | 167 | parcial: 1-30 (reescritura de enlaces inline) |
 | `scripts/lib/context-profile-support.js` | 9.874 | 214 | parcial: TARGETS, normalizeMetadataText, isExcludedResource, validateRelativePath, validateTarget |
 | `scripts/lib/context-selection.js` | 16.376 | 273 | parcial: 1-35 y uso de triggers |
@@ -75,7 +75,7 @@ parciales o por grep, con el rango anotado. Los hashes están en el JSON.
 | `scripts/codex/legacy-sync-state.js` | 2.084 | 66 | grep: sin referencias a skills |
 | `scripts/codex/merge-codex-config.js` | 9.526 | 317 | grep: sin referencias a skills |
 | `scripts/codex/merge-mcp-config.js` | 13.013 | 352 | grep: sin referencias a skills |
-| `scripts/sync-ecc-to-codex.sh` | 19.715 | 608 | parcial: 330-360 y grep de skill (no sincroniza skills) |
+| `sincronizador de Codex` | 19.715 | 608 | parcial: 330-360 y grep de skill (no sincroniza skills) |
 | `scripts/ci/validate-skills.js` | 13.122 | 387 | parcial: 1-35 y 200-387 (reglas de frontmatter) |
 | `.agents/skills/tdd-workflow/agents/openai.yaml` | 268 | 7 | completo |
 | `.agents/skills/tdd-workflow/SKILL.md` | 13.202 | 467 | parcial: frontmatter y comparación de cuerpo con skills/tdd-workflow |
@@ -108,21 +108,21 @@ parciales o por grep, con el rango anotado. Los hashes están en el JSON.
   - 16 skills que `scripts/codex/check-codex-global-state.sh:139-156` exige en
     `~/.agents/skills`.
   - 155 en `agent.yaml`.
-  - `scripts/sync-ecc-to-codex.sh:341-343` no sincroniza skills.
+  - `sincronizador de Codex:341-343` no sincroniza skills.
 - **Contexto.** `skill-triggers@1` aporta disparadores curados a mano a 32 skills.
   Un router BM25F local los pondera con 2,5 (`context-retrieval.js:23`). `lean@1`
-  fija un núcleo de tres skills (`configure-ecc`, `context-budget`, `ecc-guide`);
+  fija un núcleo de tres skills (`configuración del catálogo`, `context-budget`, `guía del catálogo`);
   el resto queda enrutado, con un tope bloqueante de 8.000 tokens estimados para
   los metadatos de descubrimiento (`context-profiles.js:73-128`).
 - **pi-core.** De las 293 skills, 123 están en `include`. Las 170 de `exclude`
   llevan cada una su motivo: red o SaaS, mecánica exclusiva de Claude Code, nicho
-  o seguridad ofensiva. Hay un renombrado (`council` → `ecc-council`). El
+  o seguridad ofensiva. Los nombres con prefijo se expresan mediante etiquetas funcionales. Hay un renombrado (`council` → `consejo con prefijo`). El
   generador falla si una skill no está clasificada (`build-pi-core.js:56-77`).
 - **Generadores.** `build-opencode.js` solo compila TypeScript.
   `gemini-adapt-agents.js` solo toca agentes: mapea herramientas y quita `color`.
   `install-plan.js`/`install-apply.js`/`catalog.js` resuelven módulos y no
   transforman el contenido. Los instaladores Claude aplanan `skills/<n>` y
-  migran el formato antiguo `skills/ecc/<n>`. Una carpeta plana que no está
+  migran el formato antiguo `skills/<prefijo>/<n>`. Una carpeta plana que no está
   registrada en install-state se considera del usuario y se omite con aviso
   (`claude-skill-migration.js:219-231`). El único generador que transforma
   skills es `build-pi-core.js`.
@@ -160,17 +160,17 @@ núcleo eager.
 | S040 | `codebase-onboarding` | include | — | [navigation-quality-data](skills-navigation-quality-data.md) | se mantiene |
 | S041 | `codehealth-mcp` | exclude | — | [navigation-quality-data](skills-navigation-quality-data.md) | se mantiene |
 | S046 | `config-gc` | exclude | — | [strategy-configuration-context](skills-strategy-configuration-context.md) | se mantiene |
-| S047 | `configure-ecc` | exclude | lean@1 | [strategy-configuration-context](skills-strategy-configuration-context.md) | se mantiene |
+| S047 | `configuración del catálogo` | exclude | lean@1 | [strategy-configuration-context](skills-strategy-configuration-context.md) | se mantiene |
 | S051 | `context-budget` | exclude | lean@1 | [strategy-configuration-context](skills-strategy-configuration-context.md) | se mantiene |
 | S053 | `continuous-learning` | exclude | componente | [session-learning-memory](skills-session-learning-memory.md) | se mantiene |
 | S054 | `continuous-learning-v2` | exclude | — | [session-learning-memory](skills-session-learning-memory.md) | se mantiene |
-| S058 | `council` | include | pi: ecc-council | [contracts-costs-decisions](skills-contracts-costs-decisions.md) | se mantiene |
+| S058 | `council` | include | pi: consejo con prefijo | [contracts-costs-decisions](skills-contracts-costs-decisions.md) | se mantiene |
 | S059 | `council-multi-model` | exclude | — | [contracts-costs-decisions](skills-contracts-costs-decisions.md) | se mantiene |
 | S074 | `delivery-gate` | exclude | — | [contract-security-delivery](skills-contract-security-delivery.md) | se mantiene |
 | S077 | `dev-team` | include | — | [deployment-design-collaboration](skills-deployment-design-collaboration.md) | se mantiene |
 | S088 | `e2e-testing` | include | Codex, Codex req., OpenCode instr. | [dotnet-harness-e2e](skills-dotnet-harness-e2e.md) | se mantiene |
-| S089 | `ecc-guide` | exclude | lean@1 | [catalog-self-ops-domains](skills-catalog-self-ops-domains.md) | se mantiene |
-| S090 | `ecc-recipes` | exclude | — | [catalog-self-ops-domains](skills-catalog-self-ops-domains.md) | se mantiene |
+| S089 | `guía del catálogo` | exclude | lean@1 | [catalog-self-ops-domains](skills-catalog-self-ops-domains.md) | se mantiene |
+| S090 | `ejemplos de uso` | exclude | — | [catalog-self-ops-domains](skills-catalog-self-ops-domains.md) | se mantiene |
 | S095 | `error-handling` | include | disparadores 11 | [errors-evals-providers](skills-errors-evals-providers.md) | se mantiene |
 | S097 | `eval-harness` | exclude | Codex, Codex req., OpenCode instr., componente | [errors-evals-providers](skills-errors-evals-providers.md) | se mantiene |
 | S114 | `git-workflow` | include | disparadores 7 | [git-github-workspace](skills-git-github-workspace.md) | **revisar** |
@@ -326,7 +326,7 @@ cambio, instala ambas skills en el consumidor en todos sus perfiles.
   fuente; ninguna superficie añade un consumidor que cambie el dueño fijado.
 - **S053.** La propia fuente marca la v1 como legado
   (`install-components.json:506`), igual que «eliminar la segunda vía».
-- **S058.** pi-core la renombra `ecc-council` por colisión genérica
+- **S058.** pi-core la renombra `consejo con prefijo` por colisión genérica
   (`pi-core.json:159-161`); el destino `decision-review` no colisiona.
 - **S205.** pi-core la excluye por ser exclusiva de Claude Code, pero se publica
   para Codex con `openai.yaml`. La contradicción es de la fuente; el destino

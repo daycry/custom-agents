@@ -340,6 +340,25 @@ def test_opencode_exporta_paquete_nativo_y_config_sin_instructions():
     assert 'instructions' not in config
 
 
+def test_exportacion_omite_escrituras_identicas_y_repara_cambios(tmp_path, monkeypatch):
+    plan = {'interop/codex/hooks.json': '{}\n', 'interop/opencode/opencode.json': '{}\n'}
+    assert MOD.escribir(str(tmp_path), plan, quiet=True) == 0
+    writes = []
+    replace = MOD.os.replace
+
+    def observe(src, dest, *args, **kwargs):
+        writes.append(dest.name)
+        return replace(src, dest, *args, **kwargs)
+
+    monkeypatch.setattr(MOD.os, 'replace', observe)
+    assert MOD.escribir(str(tmp_path), plan, quiet=True) == 0
+    assert writes == []
+    (tmp_path / 'interop/codex/hooks.json').write_bytes(b'changed')
+    assert MOD.escribir(str(tmp_path), plan, quiet=True) == 0
+    assert writes == ['hooks.json']
+    assert MOD.comprobar(str(tmp_path), plan) == 0
+
+
 def test_exportacion_detecta_artefactos_ausentes_y_modificados(tmp_path, capsys):
     plan = {'interop/codex/hooks.json': '{"hooks": {}}\n', 'interop/opencode/opencode.json': '{}\n'}
     assert MOD.escribir(str(tmp_path), plan, quiet=True) == 0

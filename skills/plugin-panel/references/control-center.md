@@ -211,3 +211,5 @@ o autenticar queda indisponible y las vistas locales pueden seguir utilizándose
 El generador `build_panel.py --export/--json` continúa como inventario compartible
 de sólo lectura. Su antiguo `--serve` informativo se describe en
 [Inventario y exportación](static-panel.md); no es el punto de entrada operativo.
+
+Guía de uso por sección y glosario: [guía de la consola](../../../docs/guides/console.md).

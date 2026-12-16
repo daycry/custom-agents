@@ -29,12 +29,12 @@ def test_adaptador_de_prueba_carga_por_directorios_extra():
 
 
 def test_backends_solo_incluye_el_cargador_y_los_adaptadores_aprobados(monkeypatch):
-    """La spec incluye Kairos y el tipo de prueba se carga solo desde fixtures."""
+    """El tipo de prueba se carga solo desde fixtures."""
     ficheros = sorted(n for n in os.listdir(BACKENDS_DIR) if n.endswith(".py"))
     adaptadores = [nombre for nombre in ficheros if not nombre.startswith("_")]
     privados = [nombre for nombre in ficheros if nombre.startswith("_")]
-    assert adaptadores == ["kairos.py"]
-    assert privados == ["__init__.py", "_delivery.py"]
+    assert adaptadores == ["claude_mem.py", "kairos.py", "kwipu.py"]
+    assert privados == ["__init__.py", "_delivery.py", "_projection.py"]
 
     intentos = []
 
@@ -48,9 +48,11 @@ def test_backends_solo_incluye_el_cargador_y_los_adaptadores_aprobados(monkeypat
                        "socket.gethostbyname", "socket.gethostbyname_ex", "socket.socket.__init__",
                        "socket.socket.connect", "socket.socket.connect_ex"):
             guardia.setattr(acceso, bloquear)
-        adaptador = binit.cargar_adaptador("kairos", directorios=[BACKENDS_DIR])
+        for archivo in adaptadores:
+            tipo = archivo[:-3].replace("_", "-")
+            adaptador = binit.cargar_adaptador(tipo, directorios=[BACKENDS_DIR])
+            assert adaptador.__file__ == os.path.join(BACKENDS_DIR, archivo)
     assert not intentos
-    assert adaptador.__file__ == os.path.join(BACKENDS_DIR, "kairos.py")
 
     with pytest.raises(binit.AdaptadorNoDisponible, match="no se encontró"):
         binit.cargar_adaptador("adaptador-prueba", directorios=[BACKENDS_DIR])

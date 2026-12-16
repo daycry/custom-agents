@@ -146,7 +146,7 @@ Journal (`commands/doctor.md:85`). (−) «busca qué sabemos de la caché» →
 o el panel servido, no un estado.
 
 **Comparación.** Defecto de seguridad: la l.21 ejecuta un `node -e` que hace `require` del primer
-`scripts/lib/resolve-ecc-root` que encuentre recorriendo varios directorios de `~/.claude/plugins`,
+localizador de raíz del paquete que encuentre recorriendo varios directorios de `~/.claude/plugins`,
 incluida la caché de plugins. Carga y ejecuta código del primer candidato, sin comprobar su
 procedencia. La confianza mostrada como barra (l.52-57) no es una medida.
 

@@ -142,6 +142,8 @@ def lee_stdin(src):
     con snippet «leería» stdin y el criterio se volvería circular. Excluir la sentencia entera sería
     peor que circular: apagaría la detección en todo el cuerpo de la función que alojase el snippet.
     """
+    if isinstance(src, str) and src.isascii() and not any(s in src for s in ("stdin", "input", "FileInput")):
+        return False
     try:
         arbol = ast.parse(src)
     except (SyntaxError, ValueError):
@@ -213,24 +215,32 @@ def subprocess_sin_encoding(src):
     invocador indirecto (`runner(cmd, capture_output=True, text=True, …)` de `evals/run.py`).
     `[]` si el fichero no es Python parseable.
     """
+    # Python normaliza los identificadores. Mantener el análisis completo si
+    # una grafía compatible podría convertirse en un nombre conocido.
+    if isinstance(src, str) and "subprocess" not in src and "capture_output" not in src:
+        import unicodedata
+        if unicodedata.is_normalized("NFKC", src):
+            return []
     try:
         arbol = ast.parse(src)
     except (SyntaxError, ValueError):
         return []
     alias = {"subprocess"}
     directos = set()
+    llamadas = []
     for n in ast.walk(arbol):
-        if isinstance(n, ast.Import):
+        if isinstance(n, ast.Call):
+            llamadas.append(n)
+        elif isinstance(n, ast.Import):
             for a in n.names:
                 if a.name == "subprocess":
                     alias.add(a.asname or "subprocess")
         elif isinstance(n, ast.ImportFrom) and n.module == "subprocess":
             for a in n.names:
                 directos.add(a.asname or a.name)
+    # Un alias puede importarse después de definir la función que lo usa.
     fuera = []
-    for n in ast.walk(arbol):
-        if not isinstance(n, ast.Call):
-            continue
+    for n in llamadas:
         f = n.func
         es = ((isinstance(f, ast.Attribute) and f.attr in SUBPROCESS_FUNCS
                and isinstance(f.value, ast.Name) and f.value.id in alias)
@@ -423,6 +433,14 @@ def _modos():
             [('import module without CLI', lambda w: [], (0,), None)],
         'tests/console_fixture_server.py':
             [('describe real fixture labels without starting a server', lambda w: ['--describe'], (0,), None)],
+        'agent-kits/shared/file-context.py':
+            [('ayuda de edición', lambda w: ['--help'], (0,), None)],
+        'skills/suite-evidence/scripts/suite_evidence.py':
+            [('ayuda de conciliación', lambda w: ['--help'], (0,), None)],
+        'skills/outcome-evals/scripts/pilot_extract.py':
+            [('ayuda de revisión', lambda w: ['--help'], (0,), None)],
+        'docs/roadmap/2026-12-09-memoria-visible/testing/ab/pilot.py':
+            [('ayuda sin abrir sesiones', lambda w: ['--help'], (0,), None)],
         'hooks/session-context.py':
             [('contexto UTF-8', lambda w: ['--root', os.path.join(w, 'session-context')], (0,),
               '{"source":"startup","session_id":"console-context"}')],
@@ -1178,6 +1196,24 @@ def _bloque_compartido(ruta):
     ini = src.index("# --8<-- criterio de consola COMPARTIDO")
     fin = src.index("# --8<-- fin del criterio de consola COMPARTIDO")
     return src[ini:fin]
+
+
+def test_subprocess_una_pasada_y_alias_posteriores(monkeypatch):
+    visits = []
+    walk = ast.walk
+
+    def counted(tree):
+        visits.append(tree)
+        return walk(tree)
+
+    monkeypatch.setattr(ast, "walk", counted)
+    source = "def f():\n    return runner(['cmd'], text=True)\nfrom subprocess import run as runner"
+    assert subprocess_sin_encoding(source) == [2]
+    assert len(visits) == 1
+    assert subprocess_sin_encoding("runner(cmd, capture_output=True, text=True)") == [1]
+    assert subprocess_sin_encoding("ｓｕｂｐｒｏｃｅｓｓ.run(cmd, text=True)") == [1]
+    assert subprocess_sin_encoding("runner(cmd, ｃａｐｔｕｒｅ_ｏｕｔｐｕｔ=True, text=True)") == [1]
+    assert lee_stdin("x = fileinput.FileInput()")
 
 
 def test_linter_y_suite_replican_el_mismo_bloque():

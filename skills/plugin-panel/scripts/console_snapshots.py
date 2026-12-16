@@ -11,22 +11,33 @@ class Snapshots:
     def __init__(self,clock=None):
         self.clock=clock or time.monotonic
         self.lock=threading.RLock();self.rows={};self.threads=set();self.closed=False
-    def get(self,key,compute,pending,*,max_age):
+    FORCE_MIN_INTERVAL=2.0   # a forced recompute never runs more often than this, and still obeys the thread cap
+    def get(self,key,compute,pending,*,max_age,force=False):
         with self.lock:
             C.need(not self.closed,'console_closed',503)
             if key not in self.rows:
                 C.need(len(self.rows)<96,'snapshot_budget',429)
                 self.rows[key]={'value':None,'built':None,'attempted':None,'active':False,'failed':False}
             row=self.rows[key];now=self.clock()
-            due=row['attempted'] is None or now-row['attempted']>=max_age
+            due=row['attempted'] is None or now-row['attempted']>=(min(max_age,self.FORCE_MIN_INTERVAL) if force else max_age)
+            refresh = None
             if due and not row['active'] and len(self.threads)<4:
                 row['active']=True;row['attempted']=now
                 thread=threading.Thread(target=self._refresh,args=(row,compute),daemon=True)
                 self.threads.add(thread);thread.start()
+                # Only the caller that starts a warm portfolio refresh can wait.
+                # Other views, cold loads and concurrent readers stay nonblocking.
+                if key[1]=='plans' and row['value'] is not None and row['active']:
+                    refresh = thread
+        if refresh is not None:
+            refresh.join(timeout=.3)
+        with self.lock:
+            C.need(not self.closed,'console_closed',503)
             value=C.json_load(row['value']) if row['value'] is not None else dict(pending)
             state='refreshing' if row['active'] else 'refresh_failed' if row['failed'] else 'current' if row['value'] is not None else 'waiting'
             age=None if row['built'] is None else max(0,round(now-row['built'],1))
             value['freshness']={'state':state,'age_seconds':age}
+            if row['failed'] and row['active']:value['freshness']['after_failure']=True   # the retry keeps the failure notice
             if row['failed']:
                 value['complete']=False
                 value['status']='partial' if row['value'] is not None else 'unavailable'

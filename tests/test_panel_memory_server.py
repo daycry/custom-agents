@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 import socket
 import threading
-import time
 import types
 
 import pytest
@@ -136,19 +135,37 @@ def test_duplicate_length_rejected_before_reader(memory_server):
     assert b'400' in raw and server.test_calls == []
 
 
-def test_accumulated_body_deadline_rejects_dribbling_without_query(memory_server, monkeypatch):
-    server = memory_server
-    monkeypatch.setattr(server.test_service, 'BODY_TIMEOUT', 0.12, raising=False)
-    with socket.create_connection(('127.0.0.1', server.server_port), timeout=1) as sock:
-        start = time.monotonic()
-        sock.sendall(('POST ' + server.access_prefix + 'api/memory HTTP/1.1\r\n'
-            + f'Host: 127.0.0.1:{server.server_port}\r\nContent-Type: application/json\r\n'
-            + 'Content-Length: 10\r\n\r\n{').encode())
-        time.sleep(0.08)
-        sock.sendall(b' ')
-        raw = sock.recv(4096)
-    assert b'400' in raw and time.monotonic() - start < 0.8
-    assert server.test_calls == []
+@pytest.mark.parametrize('seconds_per_chunk, expected', [(1, 200), (2, 400)])
+def test_accumulated_body_deadline(memory_server, monkeypatch, seconds_per_chunk, expected):
+    # Deliver a complete request over HTTP. Advance only the handler clock so the
+    # outcome never depends on scheduling a second client write before a TCP close.
+    service = memory_server.test_service
+    original = service.PanelHandler._do_post
+    now = [100.0]
+    timeouts = []
+    monkeypatch.setattr(service, 'BODY_TIMEOUT', 3)
+    monkeypatch.setattr(service, 'time', types.SimpleNamespace(monotonic=lambda: now[0]))
+
+    def split_body(handler):
+        stream = handler.rfile
+
+        def read1(size):
+            timeouts.append(handler.connection.gettimeout())
+            data = stream.read(1 if len(timeouts) == 1 else size)
+            now[0] += seconds_per_chunk
+            return data
+
+        handler.rfile = types.SimpleNamespace(read1=read1)
+        try:
+            return original(handler)
+        finally:
+            handler.rfile = stream
+
+    monkeypatch.setattr(service.PanelHandler, '_do_post', split_body)
+    payload = {'operation': 'search', 'text': 'routing'}
+    assert send(memory_server, payload)[0] == expected
+    assert timeouts == [3, 3 - seconds_per_chunk]
+    assert memory_server.test_calls == ([payload] if expected == 200 else [])
 
 
 @pytest.mark.parametrize('operation', ['search', 'show', 'related'])

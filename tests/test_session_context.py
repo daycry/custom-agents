@@ -360,6 +360,35 @@ def test_memoria_consulta_primero_la_iniciativa_en_curso(tmp_path):
     assert 'fuera: cerrada' in text
 
 
+def test_memoria_con_origen_y_fecha(tmp_path):
+    def progress(_args):
+        print(json.dumps({'activas': [{'slug': 'demo', 'path': 'missing/tasks.md'}]}))
+        return 0
+    def knowledge(_args):
+        print(json.dumps({'aciertos': [
+            {'id': 'uno', 'linea': 'primera', 'ruta': 'docs/knowledge/approved/adr/uno.md',
+             'fecha_aprobacion': '2026-12-01'},
+            {'id': 'dos', 'linea': 'segunda', 'ruta': 'docs/knowledge/adr/dos.md'}]}))
+        return 0
+    text = native_module()._memory(SimpleNamespace(main=knowledge), SimpleNamespace(main=progress), str(tmp_path))
+    assert any("primera" in line and "aprobada" in line and "2026-12-01" in line for line in text.splitlines())
+    assert any("segunda" in line and "heredada" in line for line in text.splitlines())
+    assert len(text) <= 1200
+
+
+def test_memoria_titulos_largos_conserva_un_acierto(tmp_path):
+    def progress(_args):
+        print(json.dumps({'activas': [{'slug': f'demo{i}', 'path': 'missing/tasks.md'} for i in range(3)]}))
+        return 0
+    def knowledge(_args):
+        print(json.dumps({'aciertos': [{'id': f'ADR-{i:03d}', 'linea': 'x' * 120,
+            'ruta': 'docs/knowledge/approved/adr/uno.md', 'fecha_aprobacion': '2026-12-01'} for i in range(10)]}))
+        return 0
+    data = SimpleNamespace(main=progress, titulo_ledger=lambda *_: 'Y' * 302)
+    text = native_module()._memory(SimpleNamespace(main=knowledge), data, str(tmp_path))
+    assert 'aprobada' in text and 'más' in text and len(text) <= 1200
+
+
 def test_pie_de_memoria_sin_ruta_absoluta(tmp_path):
     module = native_module()
     def progress(_args):

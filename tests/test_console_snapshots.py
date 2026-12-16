@@ -64,3 +64,24 @@ def test_global_background_budget_does_not_queue_unbounded_reads():
         wait_for(lambda:len(calls)==4)
         assert len(calls)==4
     finally:release.set();cache.close()
+
+def test_first_warm_poll_sees_fast_refresh_but_never_waits_for_a_slow_read():
+    clock = [0]
+    cache = api().Snapshots(clock=lambda:clock[0])
+    unblock = threading.Event()
+    key = ('demo','plans')
+    def read(value):
+        return cache.get(key, lambda:{'status':'ok','value':value}, {}, max_age=4)
+    try:
+        read(1)
+        wait_for(lambda:read(1).get('value') == 1)
+        clock[0] = 4
+        assert read(2)['value'] == 2
+        clock[0] = 8
+        start = time.monotonic()
+        old = cache.get(key, lambda:unblock.wait(4), {}, max_age=4)
+        assert old['value'] == 2 and old['freshness']['state'] == 'refreshing'
+        assert time.monotonic() - start < .5
+    finally:
+        unblock.set()
+        cache.close()

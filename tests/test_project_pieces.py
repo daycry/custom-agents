@@ -1030,3 +1030,22 @@ def test_claves_desconocidas_y_listas_sin_sangrar_no_avisan(reader, locations):
         '---\nname: y\ndescription: Util\nargument-hint: <x>\nallowed-tools:\n- Bash\n---\nbody\n')
     result = reader.discover(project, home=home)
     assert result['warnings'] == [] and not result['partial'], result
+
+
+@pytest.mark.parametrize('declaration', ['', 'mcpServers: [ledger]\n'])
+def test_agent_frontmatter_is_split_once_per_file(reader, locations, monkeypatch, declaration):
+    project, home = locations
+    raw = '---\nname: billing\ndescription: |\n' + ' details\n' * 1000 + declaration + '---\nbody'
+    put(project, '.claude/agents/billing.md', raw)
+    original = reader._frontmatter
+    calls = []
+
+    def counted(text):
+        calls.append(len(text))
+        return original(text)
+
+    monkeypatch.setattr(reader, '_frontmatter', counted)
+    result = reader.discover(project, home=home, runtime='claude-code')
+    assert not result['partial']
+    assert [row['name'] for row in result['pieces'] if row['kind'] == 'mcp'] == (['ledger'] if declaration else [])
+    assert calls == [len(raw)]
