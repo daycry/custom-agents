@@ -11,7 +11,7 @@ test-plan: n/a (sin UI nueva)
 
 Ledger canónico.
 
-El usuario autoriza adoptar el modelo modular de ECC, con criterio de utilidad, evitando incorporar propuestas solo para ampliar el catálogo. Jira/Confluence pasan a ser integraciones opcionales. Cada proyecto puede elegir Redmine, una wiki u otros proveedores mediante herramientas y extensiones propias. Se exige robustez, compatibilidad y separación verificable para múltiples proyectos/usuarios.
+El usuario autoriza adoptar un modelo modular, con criterio de utilidad, evitando incorporar propuestas solo para ampliar el catálogo. Jira/Confluence pasan a ser integraciones opcionales. Cada proyecto puede elegir Redmine, una wiki u otros proveedores mediante herramientas y extensiones propias. Se exige robustez, compatibilidad y separación verificable para múltiples proyectos/usuarios.
 
 Ampliación autorizada: el usuario permite cambios incompatibles en una versión mayor y pide documentación extensa de workflows del core, Atlassian/Redmine, tareas/fases/comentarios/estados y personalización de personas, agentes, skills, tools y MCP. No se exige conservar contratos obsoletos a costa del diseño; cualquier compatibilidad conservada será explícita y comprobada.
 
@@ -38,7 +38,7 @@ Base de esta continuación: `707d4ad67c89dca5f74d564ca7be18b2b8ee2e16`. Se prese
 - **Verificación**: `lectura de contratos y matriz; ledger-lint exit 0` → exit 0.
 
 **Criterios de aceptación**
-- [x] Cada decisión conserva motivo, dueño y evidencia; no se presenta a ECC como DDD ni selección lógica como instalación física.
+- [x] Cada decisión conserva motivo, dueño y evidencia. Se distinguen el diseño de dominio, la selección lógica de módulos y la instalación física.
 
 ### T-02 — Catálogo y selección determinista de módulos
 

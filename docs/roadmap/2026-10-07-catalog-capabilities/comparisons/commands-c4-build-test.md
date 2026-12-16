@@ -31,7 +31,7 @@ cobertura por capa ya se resolvieron: el umbral es del proyecto
 
 `1.909 bytes/52 líneas` · tools: no declara · model: no declara. Entrada manual
 al formateador que la fuente ejecuta como hook `PostToolUse`: Biome/Prettier,
-`gofmt` o `ruff format` sobre un fichero; `ECC_QUALITY_GATE_FIX=true` aplica el formato.
+`gofmt` o `ruff format` sobre un fichero; el modo de corrección aplica el formato.
 
 - **Artefactos:** el fichero reformateado (con FIX). Dueño propio: `implementer`, dentro de su tarea.
 - **Despacho:** un script de hook alimentado con JSON por stdin.

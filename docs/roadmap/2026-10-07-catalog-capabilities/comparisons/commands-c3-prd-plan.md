@@ -32,7 +32,7 @@ veredicto, aplica cambios y repite hasta aprobar.
 
 - **Artefactos y dueño propio:** edición del plan → `planner` (contenido); recibo de
   la decisión → `agent-kits/shared/plan-review.py` (estado en `.claude/plan-review`).
-- **Despacho:** CLI `ecc-plan-canvas open|await|end`.
+- **Despacho:** CLI de planificación con las operaciones `open`, `await` y `end`.
 - **Escenario positivo:** «quiero revisar el plan en el navegador» → `/dev-cycle`
   Fase 2-b, revisión visual (`commands/dev-cycle.md:98-101`).
 - **Escenario negativo:** «sigue con el plan» con el OK ya dado en la conversación →

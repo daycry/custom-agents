@@ -71,7 +71,7 @@ herramienta:
 
 | La pieza | El plugin |
 |---|---|
-| `npx ecc-agentshield` sin versión, y marca `npx -y` sin fijar como riesgo | Contradicción; además es código de terceros sin revisar |
+| ejecución del paquete de revisión sin versión, y marca `npx -y` sin fijar como riesgo | Contradicción; además es código de terceros sin revisar |
 | `--fix` reescribe la configuración | Una auditoría no modifica; los arreglos se proponen |
 | `--opus` envía la configuración a una API con clave | Salida de datos del proyecto sin opt-in explícito |
 | Nota A–F como resultado | Una puntuación no es veredicto; hallazgos con evidencia |

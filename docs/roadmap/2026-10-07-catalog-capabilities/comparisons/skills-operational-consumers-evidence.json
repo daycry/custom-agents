@@ -1,4 +1,5 @@
 {
+ "display_note": "Algunas rutas y nombres se muestran como etiquetas funcionales. Las huellas identifican los ficheros originales.",
  "version": 1,
  "checked_at": "2026-10-13",
  "source_code_executed": false,
@@ -191,7 +192,7 @@
    "sha256": "38d217536d66daf75b4e052c3ebc23c0b69da53ed2fa0559984d383a05af34e3",
    "bytes": 13271,
    "lines": 417,
-   "reading_scope": "parcial: 85-130 y 215-232 (skills/ecc/<n> a skills/<n>, propiedad por install-state)"
+   "reading_scope": "parcial: 85-130 y 215-232 (skills/<prefijo>/<n> a skills/<n>, propiedad por install-state)"
   },
   {
    "path": "scripts/lib/install/link-rewrite.js",
@@ -271,7 +272,7 @@
    "reading_scope": "grep: sin referencias a skills"
   },
   {
-   "path": "scripts/sync-ecc-to-codex.sh",
+   "path": "sincronizador de Codex",
    "sha256": "d8ca312ba9ed6229fd64285806b855faf22133e48b09998b1bda54d11bdde6e2",
    "bytes": 19715,
    "lines": 608,
@@ -495,7 +496,7 @@
     "profile:research",
     "profile:full",
     "defaultInstall:true",
-    "pi-core:exclude: ECC install planner over the full ECC catalog; not portable",
+    "pi-core:exclude: catalog install planner over the full catalog; not portable",
     "context-profile:full@1:eager",
     "codex:.agents/skills+openai.yaml"
    ]
@@ -629,7 +630,7 @@
    "refs": [
     "module:operator-workflows",
     "profile:full",
-    "pi-core:exclude: ECC ops audit of hooks/connectors/MCP surfaces",
+    "pi-core:exclude: catalog ops audit of hooks/connectors/MCP surfaces",
     "context-profile:full@1:eager"
    ]
   },
@@ -970,7 +971,7 @@
    ]
   },
   "S047": {
-   "name": "configure-ecc",
+   "name": "configuración del catálogo",
    "refs": [
     "module:workflow-quality",
     "profile:minimal",
@@ -981,7 +982,7 @@
     "profile:research",
     "profile:full",
     "defaultInstall:true",
-    "pi-core:exclude: ECC-specific setup wizard",
+    "pi-core:exclude: installation-specific setup wizard",
     "context-profile:lean@1:eager+required",
     "context-profile:full@1:eager+required",
     "agent.yaml:skills"
@@ -1127,7 +1128,7 @@
     "profile:full",
     "defaultInstall:true",
     "pi-core:include",
-    "pi-core:rename:ecc-council",
+    "pi-core:rename:consejo con prefijo",
     "context-profile:full@1:eager"
    ]
   },
@@ -1479,7 +1480,7 @@
    ]
   },
   "S089": {
-   "name": "ecc-guide",
+   "name": "guía del catálogo",
    "refs": [
     "module:workflow-quality",
     "profile:minimal",
@@ -1490,13 +1491,13 @@
     "profile:research",
     "profile:full",
     "defaultInstall:true",
-    "pi-core:exclude: ECC repository self-reference",
+    "pi-core:exclude: catalog repository self-reference",
     "context-profile:lean@1:eager+required",
     "context-profile:full@1:eager+required"
    ]
   },
   "S090": {
-   "name": "ecc-recipes",
+   "name": "ejemplos de uso",
    "refs": [
     "module:workflow-quality",
     "profile:minimal",
@@ -1507,16 +1508,16 @@
     "profile:research",
     "profile:full",
     "defaultInstall:true",
-    "pi-core:exclude: ECC command catalog self-reference",
+    "pi-core:exclude: catalog command catalog self-reference",
     "context-profile:full@1:eager"
    ]
   },
   "S091": {
-   "name": "ecc-tools-cost-audit",
+   "name": "revisión de costes",
    "refs": [
     "module:operator-workflows",
     "profile:full",
-    "pi-core:exclude: ECC Tools commercial billing/ops",
+    "pi-core:exclude: catalog Tools commercial billing/ops",
     "context-profile:full@1:eager"
    ]
   },
@@ -1697,7 +1698,7 @@
     "module:framework-language",
     "profile:developer",
     "profile:full",
-    "pi-core:exclude: ECC-specific design direction",
+    "pi-core:exclude: installation-specific design direction",
     "context-profile:full@1:eager"
    ]
   },
@@ -1841,7 +1842,7 @@
     "profile:research",
     "profile:full",
     "defaultInstall:true",
-    "pi-core:exclude: ECC learning-log workflow",
+    "pi-core:exclude: catalog learning-log workflow",
     "context-profile:full@1:eager"
    ]
   },
@@ -2514,7 +2515,7 @@
    "refs": [
     "module:agentic-patterns",
     "profile:full",
-    "pi-core:exclude: ECC product-specific REPL",
+    "pi-core:exclude: catalog product-specific REPL",
     "context-profile:full@1:eager",
     "agent.yaml:skills"
    ]
@@ -2641,7 +2642,7 @@
    "refs": [
     "module:operator-desk-patterns",
     "profile:full",
-    "pi-core:exclude: ECC ops approval contract",
+    "pi-core:exclude: catalog ops approval contract",
     "context-profile:full@1:eager"
    ]
   },
@@ -2766,7 +2767,7 @@
    "refs": [
     "module:agentic-patterns",
     "profile:full",
-    "pi-core:exclude: ECC orchestration prompt generator over the full catalog",
+    "pi-core:exclude: catalog orchestration prompt generator over the full catalog",
     "context-profile:full@1:eager",
     "agent.yaml:skills"
    ]
@@ -2896,7 +2897,7 @@
    "refs": [
     "module:agentic-patterns",
     "profile:full",
-    "pi-core:exclude: ECC command/agent catalog self-reference",
+    "pi-core:exclude: catalog command/agent catalog self-reference",
     "context-profile:full@1:eager",
     "agent.yaml:skills"
    ]
@@ -3125,7 +3126,7 @@
     "module:research-apis",
     "profile:research",
     "profile:full",
-    "pi-core:exclude: ECC ops research workflow with network enrichment",
+    "pi-core:exclude: catalog ops research workflow with network enrichment",
     "context-profile:full@1:eager"
    ]
   },
@@ -3576,7 +3577,7 @@
    "refs": [
     "module:devops-infra",
     "profile:full",
-    "pi-core:exclude: ECC harness utility, not engineering content",
+    "pi-core:exclude: catalog harness utility, not engineering content",
     "context-profile:full@1:eager"
    ]
   },
@@ -3585,7 +3586,7 @@
    "refs": [
     "module:operator-workflows",
     "profile:full",
-    "pi-core:exclude: ECC ops workflow",
+    "pi-core:exclude: catalog ops workflow",
     "context-profile:full@1:eager"
    ]
   },
@@ -3649,7 +3650,7 @@
     "profile:research",
     "profile:full",
     "component:skill:unified-memory",
-    "pi-core:exclude: ECC memory vault (session save/resume family)",
+    "pi-core:exclude: catalog memory vault (session save/resume family)",
     "context-profile:full@1:eager",
     "codex:.agents/skills+openai.yaml",
     "cursor:.cursor/skills",
@@ -3661,7 +3662,7 @@
    "refs": [
     "module:operator-workflows",
     "profile:full",
-    "pi-core:exclude: ECC notifications ops",
+    "pi-core:exclude: catalog notifications ops",
     "context-profile:full@1:eager"
    ]
   },
@@ -3761,7 +3762,7 @@
    "refs": [
     "module:operator-workflows",
     "profile:full",
-    "pi-core:exclude: ECC harness surface audit",
+    "pi-core:exclude: catalog harness surface audit",
     "context-profile:full@1:eager"
    ]
   },

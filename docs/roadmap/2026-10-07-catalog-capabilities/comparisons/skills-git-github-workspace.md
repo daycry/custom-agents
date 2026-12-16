@@ -2,7 +2,7 @@
 
 Revisión fijada: `ef648e01899ba3e8dc6371642deaaf64b4477775`.
 Tres cuerpos completos y un recurso: **24.246 bytes/974 líneas** más
-`references/ecc-release-checklist.md` de S115. S113, S116 y S117 quedan para el
+la lista de publicación de S115. S113, S116 y S117 quedan para el
 bloque siguiente. [git-github-workspace-reading-evidence.json](git-github-workspace-reading-evidence.json).
 Nada se ejecutó ni se integró. Propuestas para T-08.
 

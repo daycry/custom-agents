@@ -16,9 +16,9 @@ el tercer bucle `/specialize` (contrato F2, todavía no en el árbol) y
 
 ## C086 — security-scan
 
-`2.757 bytes/92 líneas` · frontmatter: `agent: ecc:security-reviewer`,
-`subtask: true` · model: no declara. Ejecuta AgentShield (`npx ecc-agentshield
-scan`) sobre `.claude/`, hooks, MCP, permisos y secretos; con `--fix` aplica los
+`2.757 bytes/92 líneas` · frontmatter: revisor de seguridad con espacio de nombres,
+`subtask: true` · model: no declara. Ejecuta AgentShield (ejecución mediante npm)
+sobre `.claude/`, hooks, MCP, permisos y secretos; con `--fix` aplica los
 arreglos marcados como seguros; devuelve nota, recuentos y orden de remediación.
 
 - **Artefactos:** informe en conversación y, con `--fix`, cambios en la configuración. Dueño propio: el informe es de `nemesis`, que solo escribe en `docs/security-scan/**` y no toca lo auditado (`agents/nemesis.md:12`, `:188`).
@@ -35,7 +35,7 @@ is not a finding» (`:60`). Lo propio del comando:
 
 | Línea | Problema |
 |---|---|
-| :25 | `npx ecc-agentshield` sin versión: el mismo riesgo que la referencia propia marca en `:66` |
+| :25 | ejecución del paquete de revisión sin versión: el mismo riesgo que la referencia propia marca en `:66` |
 | :18, :56 | `--fix` modifica la configuración auditada; una auditoría propone, no corrige |
 | :63 | «Security grade and score» como primer resultado |
 | :75 | Acción de CI por etiqueta móvil (`@v1`), no por digest |
@@ -127,7 +127,7 @@ hasta tener observación opt-in compatible, y no declarar salud por inventario.
 (`skills/capability-audit/SKILL.md:26`) y S257 (`skill-stocktake`) quedó sin
 destino. Añadido aquí: el bloque `node -e` repetido tres veces (C090:16, :23, :30)
 recorre la caché de plugins y ejecuta con `require` el primer
-`scripts/lib/resolve-ecc-root` que encuentre por nombre de carpeta; si nada casa,
+localizador de raíz del paquete que encuentre por nombre de carpeta; si nada casa,
 devuelve `~/.claude` y lanza `~/.claude/scripts/skills-health.js`.
 
 Escenarios: **positivo** «¿qué piezas se solapan o han quedado obsoletas?» →
