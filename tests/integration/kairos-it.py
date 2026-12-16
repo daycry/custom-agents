@@ -362,6 +362,51 @@ def check_episodes(root, taxonomy, slug):
     return 3 + worker
 
 
+def check_contracts(url, read_key):
+    """Compara `/v1/auth/me` y el sobre de error de la pila con las fixtures congeladas."""
+    from importlib.util import module_from_spec, spec_from_file_location
+    shared = ROOT / "agent-kits/shared/mcp-client.py"
+    spec = spec_from_file_location("kairos_it_mcp_client", shared)
+    client = module_from_spec(spec)
+    spec.loader.exec_module(client)
+    sys.path.insert(0, str(ROOT / "skills/knowledge-services/scripts"))
+    from fixtures.kairos_contract import contrato
+
+    parts = urlsplit(url)
+    origin = f"{parts.scheme}://{parts.netloc}"
+    remote = os.environ.get("KAIROS_IT_ALLOW_REMOTE") == "1"
+
+    def ask(key):
+        return client.http_request(f"{origin}/v1/auth/me", method="GET", allow_remote=remote,
+                                   headers={"Authorization": f"Bearer {key}", "Accept": "application/json"})
+
+    def body(response, check):
+        if response.get("status") not in (200, 401) and "http_status" not in response:
+            raise CheckFailed(check, f"la petición no obtuvo respuesta ({response.get('error', 'sin detalle')})")
+        try:
+            return json.loads(response.get("body", b"")) if response.get("body") else None
+        except ValueError:
+            raise CheckFailed(check, "el cuerpo no es JSON") from None
+
+    identity = ask(read_key)
+    if identity.get("status") != 200:
+        raise CheckFailed("contrato identidad", f"GET /v1/auth/me no respondió 200 ({identity.get('http_status', identity.get('status'))})")
+    try:
+        contrato.validar_identidad(body(identity, "contrato identidad"))
+    except contrato.ContratoInvalido as error:
+        raise CheckFailed("contrato identidad", str(error)) from None
+
+    rejected = ask("mp_clave-invalida-del-arnes")
+    status = rejected.get("http_status", rejected.get("status"))
+    if status != 401:
+        raise CheckFailed("contrato error", f"una clave inválida debía dar 401 y dio {status}")
+    try:
+        contrato.validar_error(401, body({**rejected, "status": 401}, "contrato error"), rejected.get("headers"))
+    except contrato.ContratoInvalido as error:
+        raise CheckFailed("contrato error", str(error)) from None
+    return 2
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, epilog=(
         "Configura KAIROS_IT_URL (origen para /mcp/ o URL completa del endpoint MCP), "
@@ -375,7 +420,7 @@ def main():
         "Declara el worker en marcha con KAIROS_IT_WORKER=1."
     ))
     checks = {"lectura": check_read, "publicacion": check_publication, "episodica": check_episodes}
-    parser.add_argument("--fase", choices=(*checks, "todo"), required=True)
+    parser.add_argument("--fase", choices=(*checks, "contratos", "todo"), required=True)
     phase = parser.parse_args().fase
 
     url, project, read_key, write_key = (os.environ.get(name, "").strip() for name in REQUIRED_ENV)
@@ -384,6 +429,18 @@ def main():
         return 0
 
     keys = (read_key, write_key)
+    if phase == "contratos":
+        try:
+            checked = check_contracts(url, read_key)
+        except CheckFailed as error:
+            reason = re.sub("|".join(map(re.escape, sorted(keys, key=len, reverse=True))), "[REDACTADO]", str(error))
+            print(f"kairos-it: FALLO {error.check}: {' '.join(reason.split())}")
+            return 1
+        except Exception:
+            print("kairos-it: FALLO arnés: no se pudo ejecutar la fase contratos")
+            return 1
+        print(f"kairos-it: OK {checked} comprobaciones")
+        return 0
     nonce = os.environ.get("KAIROS_IT_NONCE") or uuid4().hex
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", nonce) or any(key in nonce for key in keys):
         print("kairos-it: FALLO requisito: KAIROS_IT_NONCE no es válido")
