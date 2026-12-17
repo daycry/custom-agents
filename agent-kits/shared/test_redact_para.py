@@ -178,8 +178,7 @@ _SOBRE_REDACCION = frozenset((
 ))
 
 def _casos_del_corpus():
-    for caso in _CONTRATO_PRIVACIDAD["cases"]:
-        yield pytest.param(caso, id=caso["id"])
+    return [pytest.param(caso, id=caso["id"]) for caso in _CONTRATO_PRIVACIDAD["cases"]]
 
 
 def test_la_lista_de_excepciones_solo_nombra_casos_del_corpus():
@@ -1051,7 +1050,7 @@ def test_estructura_oraculo_valores_no_texto_bajo_nombre_de_secreto(valor):
 @pytest.mark.parametrize("texto,esperado", [
     ("(token=abcd)", "(token=[REDACTADO]"),
     ("password=hunter2.", "password=[REDACTADO]"),
-    ("token: ${TOKEN}x", "token: [REDACTADO]}x"),
+    ("token: ${TOKEN}x", "token: [REDACTADO]"),   # la llave de un ${NOMBRE} no termina el valor (servidor 9881e52)
     ("password=hunter2&user=x", "password=[REDACTADO]&user=x"),
     ("password=hunter2\nsigue", "password=[REDACTADO]\nsigue"),
     ("a={password=hunter2} b", "a={password=[REDACTADO]} b"),

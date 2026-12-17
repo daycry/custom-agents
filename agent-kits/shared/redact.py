@@ -500,15 +500,15 @@ _CAMEL_RE = re.compile(r"([a-z0-9])([A-Z])")
 #  2. detrás de `\`: comilla opcional sin barras y primer carácter `[A-Za-z_]` o `\uXXXX` con UNA barra;
 #     así cada posición de la racha se descarta en O(1) y el nombre (y el final) son los del servidor.
 _NOMBRE_CUERPO = r"""(?:[A-Za-z0-9_.-]|\\+u[0-9a-fA-F]{4}){0,127}"""
-_NOMBRE_FIN = r"""(?:\\*["'])?\s*(?:=>|%3[dD]|[:=：＝])\s*"""
+_NOMBRE_FIN = r"""(?:\\*["'])?\s*(?:\+(?==))?(?:=>|%3[dD]|[:=：＝﹦])\s*"""
 # El espacio Unicode se reconoce con \s o isspace. CR y LF separan las líneas YAML.
 _ESPACIO_HORIZONTAL = r"[^\S\r\n]"
 # En la vista que separa por LF, un CR aislado todavía pertenece a su línea.
 _ESPACIO_EN_LINEA_LF = r"[^\S\n]"
 _ESPACIOS_EN_LINEA_LF_RE = re.compile(_ESPACIO_EN_LINEA_LF + "*")
 _ESPACIO_DE_ENVIO_RE = re.compile(r"[^\S \t\r\n]")
-_SEPARADOR_ASIGNACION_RE = re.compile(r"[:=：＝]|%3[dD]")
-_NOMBRE_ANCHO_RE = re.compile(r"(?<![Ａ-Ｚａ-ｚ０-９＿．－])([Ａ-Ｚａ-ｚ０-９＿．－]+)\s*[=:＝：]\s*")
+_SEPARADOR_ASIGNACION_RE = re.compile(r"[:=：＝﹦]|%3[dD]")
+_NOMBRE_ANCHO_RE = re.compile(r"(?<![Ａ-Ｚａ-ｚ０-９＿．－])([Ａ-Ｚａ-ｚ０-９＿．－]+)\s*[=:＝：﹦]\s*")
 _NOMBRE_ANCHO_TRAD = {i: i - 0xfee0 for i in range(0xff01, 0xff5f)}
 _FLAGS_SECRETOS_RE = re.compile(
     r"""(?<![^\s"';({])(?:--(?P<largo>[A-Za-z_][A-Za-z0-9_.-]{2,127})(?:=\s*|"""
@@ -953,9 +953,21 @@ def _fin_entrecomillado(texto, inicio, barras, comilla):
         fin += 1
 
 
+_MARCADOR_ABIERTO_RE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*")
+
+
 def _fin_sin_comillas(texto, inicio):
     """Localiza el delimitador del valor sin dejar una comilla escapada suelta."""
-    corte = _FIN_VALOR_RE.search(texto, inicio)
+    desde = inicio
+    while True:
+        corte = _FIN_VALOR_RE.search(texto, desde)
+        if corte is not None and corte[0] == "}":
+            # La llave que cierra un `${NOMBRE}` dentro del valor no lo termina (`DB_PASS=${P}cola`).
+            apertura = texto.rfind("${", inicio, corte.start())
+            if apertura >= 0 and _MARCADOR_ABIERTO_RE.fullmatch(texto, apertura, corte.start()):
+                desde = corte.end()
+                continue
+        break
     if corte is None:
         return len(texto)
     if corte[0] == ")" and corte.end() == len(texto):
@@ -1525,6 +1537,97 @@ def _nombres_para(texto):
     return merge(nombres, anchos)
 
 
+_NOMBRE_FORMA = r"(?P<name>[A-Za-z_][A-Za-z0-9_.-]{2,127})"
+# os.environ['NOMBRE'] = v, process.env["NOMBRE"] = v, ENV['NOMBRE'] = v, y `+= v`.
+_FORMA_INDICE_RE = re.compile(r"""\[[ \t]*(?P<quote>["'])""" + _NOMBRE_FORMA + r"""(?P=quote)[ \t]*\][ \t]*\+?=(?![=~])[ \t]*""")
+# setenv('NOMBRE', 'v'), os.Setenv, putenv, env::set_var, SetEnvironmentVariable, setdefault y System.setProperty.
+_FORMA_LLAMADA_RE = re.compile(
+    r"""(?<![A-Za-z0-9_])(?:setenv|putenv|set_var|SetEnvironmentVariable|setdefault|setProperty)[ \t]*\([ \t]*"""
+    r"""(?P<quote>["'])""" + _NOMBRE_FORMA + r"""(?P=quote)[ \t]*,[ \t]*(?=["'])""", re.IGNORECASE | re.ASCII)
+# set NOMBRE v (cmd y fish, con banderas cortas o largas) y setenv NOMBRE v (csh) al empezar una orden; solo
+# nombres de entorno en mayúsculas, para que la prosa conserve sus palabras.
+_FORMA_SET_RE = re.compile(
+    r"(?:^|(?<=[\r\n;&|(]))[ \t]*(?:set|setenv)(?:[ \t]+--?[A-Za-z][A-Za-z-]*)*[ \t]+"
+    r"(?P<name>[A-Z_][A-Z0-9_]{2,127})[ \t]+(?=[^ \t\r\n=])")
+# Set-Item -Path Env:NOMBRE -Value v y New-Item Env:NOMBRE v (PowerShell).
+_FORMA_ENV_ITEM_RE = re.compile(
+    r"""(?<![A-Za-z0-9_-])(?:Set|New)-Item[ \t]+(?:-(?:Path|LiteralPath)[ \t]+)?(?P<quote>["']?)Env:"""
+    + _NOMBRE_FORMA + r"""(?P=quote)[ \t]+(?:-Value[ \t]+)?(?=[^ \t\r\n])""", re.IGNORECASE | re.ASCII)
+# <add key="NOMBRE" value="v"/> y <param name="NOMBRE" value="v"/>.
+_FORMA_XML_AJUSTE_RE = re.compile(
+    r"""(?<![A-Za-z0-9_:.-])(?:key|name)[ \t\r\n]*=[ \t\r\n]*(?P<quote>["'])""" + _NOMBRE_FORMA
+    + r"""(?P=quote)[ \t\r\n]+value[ \t\r\n]*=[ \t\r\n]*(?=["'])""", re.IGNORECASE | re.ASCII)
+# <NOMBRE>v</NOMBRE> y <ns:NOMBRE>v</ns:NOMBRE>: un elemento cuyo texto llega hasta su propia etiqueta de cierre.
+_FORMA_XML_ELEMENTO_RE = re.compile(
+    r"<(?P<prefix>(?:[A-Za-z_][A-Za-z0-9_.-]{0,63}:)?)" + _NOMBRE_FORMA
+    + r"(?:[ \t\r\n][^<>]*)?(?<!/)>(?=[^<]*</(?P=prefix)(?P=name)[ \t\r\n]*>)")
+# <property name="NOMBRE">v</property>, <entry key="NOMBRE">v</entry> y <add value="v" key="NOMBRE"/>.
+_XML_ETIQUETA_RE = re.compile(r"<(?P<tag>[A-Za-z_][A-Za-z0-9_.:-]{0,127})[ \t\r\n](?P<attributes>[^<>]*)>")
+_XML_ATRIBUTO_CLAVE_RE = re.compile(
+    r"""(?<![A-Za-z0-9_:.-])(?:key|name)[ \t\r\n]*=[ \t\r\n]*(?P<quote>["'])""" + _NOMBRE_FORMA + r"""(?P=quote)""",
+    re.IGNORECASE | re.ASCII)
+_XML_ATRIBUTO_VALOR_RE = re.compile(r"""(?<![A-Za-z0-9_:.-])value[ \t\r\n]*=[ \t\r\n]*(?=["'])""", re.IGNORECASE | re.ASCII)
+_XML_FIN_CIERRE_RE = re.compile(r"[ \t\r\n]*>")
+
+
+def _formas_xml_con_atributos(texto):
+    """El texto de un elemento nombrado por su atributo `key`/`name`, y un atributo `value` anterior a esa clave."""
+    for etiqueta in _XML_ETIQUETA_RE.finditer(texto):
+        desplazamiento = etiqueta.start("attributes")
+        atributos = etiqueta["attributes"]
+        valor = cerrada = None
+        for atributo in _XML_ATRIBUTO_CLAVE_RE.finditer(atributos):
+            desde, hasta = atributo.start("name") + desplazamiento, atributo.end("name") + desplazamiento
+            if cerrada is None:
+                valor = _XML_ATRIBUTO_VALOR_RE.search(atributos, 0, atributo.start())
+                siguiente = texto.find("<", etiqueta.end())
+                nombre = etiqueta["tag"]
+                cerrada = bool(not atributos.endswith("/") and siguiente >= 0 and texto.startswith("/", siguiente + 1)
+                               and texto.startswith(nombre, siguiente + 2)
+                               and _XML_FIN_CIERRE_RE.match(texto, siguiente + 2 + len(nombre)))
+            if valor is not None and valor.start() < atributo.start():
+                # El valor va primero: se lee como el valor de la clave que le sigue.
+                yield valor.start() + desplazamiento, desde, hasta, valor.end() + desplazamiento, "="
+            if cerrada:
+                yield etiqueta.end() - 1, desde, hasta, etiqueta.end(), ">"
+
+
+def _formas_con_nombre(texto):
+    """Nombres cuyo valor sigue a una llamada, un índice, una orden de shell o XML: `(comienzo, inicio, desde, hasta, operador)`."""
+    formas = []
+    patrones = []
+    if "[" in texto:
+        patrones.append(_FORMA_INDICE_RE)
+    if "(" in texto:
+        patrones.append(_FORMA_LLAMADA_RE)
+    if "=" in texto:
+        patrones.append(_FORMA_XML_AJUSTE_RE)
+    for patron in patrones:
+        for m in patron.finditer(texto):
+            formas.append((m.start("quote"), m.end(), m.start("name"), m.end("name"), "="))
+    if "set" in texto:
+        for m in _FORMA_SET_RE.finditer(texto):
+            formas.append((m.start("name"), m.end(), m.start("name"), m.end("name"), "="))
+    if ":" in texto:
+        for m in _FORMA_ENV_ITEM_RE.finditer(texto):
+            formas.append((m.start("name"), m.end(), m.start("name"), m.end("name"), "="))
+    if "</" in texto:
+        for m in _FORMA_XML_ELEMENTO_RE.finditer(texto):
+            formas.append((m.start(), m.end(), m.start("name"), m.end("name"), ">"))
+    if "<" in texto and "=" in texto:
+        for comienzo, desde, hasta, inicio, operador in _formas_xml_con_atributos(texto):
+            formas.append((comienzo, inicio, desde, hasta, operador))
+    formas.sort(key=lambda forma: forma[0])
+    return formas
+
+
+def _nombres_con_formas_para(texto):
+    """Los nombres de `_nombres_para` y las formas con nombre, en orden de comienzo, con su operador (`""`, `=` o `>`)."""
+    base = ((*nombre, "") for nombre in _nombres_para(texto))
+    formas = _formas_con_nombre(texto)
+    return merge(base, formas, key=lambda nombre: nombre[0]) if formas else base
+
+
 def _redactar_secuencias_yaml(texto, marcador):
     if "-" not in texto or not _YAML_BREAK.search(texto) or not _POSIBLE_SECUENCIA_YAML_RE.search(texto):
         return texto
@@ -1590,7 +1693,7 @@ def _asignaciones_para(texto, marcador):
     """Sustituye por el marcador cada valor de una asignación sensible."""
     partes, posicion = [], 0
     lineas = _LineasYaml(texto)
-    for comienzo, inicio, desde_nombre, hasta_nombre in _nombres_para(texto):
+    for comienzo, inicio, desde_nombre, hasta_nombre, operador in _nombres_con_formas_para(texto):
         if comienzo < posicion:
             continue
         nombre = texto[desde_nombre:hasta_nombre]
@@ -1598,6 +1701,17 @@ def _asignaciones_para(texto, marcador):
         es_java = nombre.startswith("D") and texto[comienzo] == "-"
         if not (_es_nombre_normalizado_secreto(nombre_normalizado)
                 or es_java and es_nombre_secreto(nombre[1:])):
+            continue
+        if operador == ">":
+            # El texto de un elemento XML con nombre de secreto, hasta su etiqueta de cierre: solo lo salva ser
+            # entero un valor seguro (o un booleano de un `*_pass`).
+            fin = texto.find("<", inicio)
+            valor = texto[inicio:fin]
+            es_pass = nombre_normalizado.lower().endswith("_pass")
+            if (fin > inicio and valor.strip(_ASCII_SPACE) and not _es_valor_seguro(valor, marcador)
+                    and not (es_pass and valor.lower() in ("true", "false"))):
+                partes.extend((texto[posicion:inicio], marcador))
+                posicion = fin
             continue
         separador = texto[hasta_nombre:inicio].rstrip()
         fin_cabecera = inicio
