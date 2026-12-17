@@ -1505,7 +1505,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - **Previsión IA**: 792k in / 69k out tok · 6,8 €
 - **Dependencias**: T-30
 - **Tipo**: test
-- **Archivos**: `tests/`, `evals/`, `scripts/`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_ledger_write_hitos.py`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `tests/test_suite_evidence.py`
+- **Archivos**: `tests/`, `evals/`, `scripts/`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_ledger_write_hitos.py`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `tests/test_suite_evidence.py`, `agent-kits/shared/redact.py`, `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/privacy-client-copy.mjs`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python scripts/lint_plugin.py && python evals/check.py` → 0 errores y evals en verde
@@ -1527,6 +1527,14 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 
 **Réplica de CI (2026-12-17):** `test_ledger_write_hitos.py` admite el exit 4 documentado de cerrojo ocupado y reintenta (causa reproducida en `t23m:ci` con la máquina saturada: `state_busy`, sin línea perdida); `docs/guides/memory.md` y su espejo EN quedan como estaban porque el manual operativo en PDF depende de esa guía (`check-handbook.py` falló con `source_changed`); `tests/test_suite_evidence.py` recibe solo el nombre por conducta que ya tiene master.
+
+**Decisión de redacción (2026-12-17, coordinador):** el gap de los 32 casos del corpus `9881e52` se resuelve en el cliente, no en el servidor, porque el journal local, la outbox y la dead-letter guardan el texto antes de que llegue a Kairos. Se revendorizan el oráculo del servidor y el cliente de privacidad a `9881e52` (sha256 del servidor sobre LF `db18cd40fa324a336be167d6b3b1958f5407f1048535595ac4aa05ec5d1e9308`, de los bytes de origen `d64fbb493556bdef57e06118f4552e295b248f4d81be3d2e52b614ba388ffe21`; cliente `fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b`, calculados aquí) y se porta a `agent-kits/shared/redact.py` la semántica de `redactar_para`: nombres sin separador (`os.environ[...] =`, `setenv(...)`, `set NOMBRE v`, `Set-Item Env:`), elementos y atributos XML, `+=`, el signo igual pequeño U+FE66 y la llave de cierre de un `${NOMBRE}` dentro del valor. RED `1db2eec` (32 fallos), GREEN `cb6f68e`; el vendorizado, RED `0095697` y GREEN `6f9d0cf`. Un caso antiguo (`token: ${TOKEN}x`) esperaba la semántica anterior del servidor y se actualiza a `token: [REDACTADO]`.
+**Los 38 casos de sobre-redacción** (pedir conservar un texto que el cliente quita) se quedan en la lista con su motivo: ninguno quita prosa sin parecido a un secreto. Son valores con forma de clave o nombre de secreto, placeholders dentro de un contexto de secreto (`--user=alice:${PW}`, `Basic [REDACTED]`) y comentarios, anclas y etiquetas dentro del bloque YAML de un secreto, donde puede esconderse el propio valor. Quedan como posible ajuste fino los 6 de placeholders y los 4 de comentarios o anclas YAML, si se quiere conservarlos.
+
+**Evidencia — corpus de redacción entero (2026-12-17)** — RED `1db2eec`, GREEN `cb6f68e`:
+- `test_redact_para.py` recorre ahora los 715 casos con `redactar_para`: 710 cumplen (los 32 nuevos incluidos), 5 se saltan (`client_pending: kairos-mem`, recuento fijado en 5) y los 38 de sobre-redacción conservan `must_remove` con `must_keep` relajado y su motivo. Un caso nuevo que no esté cubierto ni excluido falla.
+- Suites: `agent-kits/shared/test_redact_para.py`, `test_redact.py`, `test_seguridad_transversal_kairos_cliente.py` y `tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` → `2603 passed, 10 skipped` y 1 fallo, el de `token: ${TOKEN}x`, cuyo esperado era la semántica anterior del servidor (corregido). Con eso, más `test_console_encoding.py`, `test_copias_declaradas.py`, `test_panel_privacy.py`, `test_knowledge_services.py` y `test_journal_payloads_redactados.py`: `1601 passed`. El coste lineal sigue en verde.
+
 
 **Notas**: Añadidos a `Archivos` (2026-12-17, a petición del coordinador) los ficheros del corpus de redacción de Kairos: puerta final de suites; la copia vendorizada de `docs/contracts/redaction-cases.json` se actualiza al commit `9881e52` de la rama de identidad de Kairos, con su hash registrado junto a la copia y en el test.
 
