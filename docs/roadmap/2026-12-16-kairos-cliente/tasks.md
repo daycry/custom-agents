@@ -409,7 +409,7 @@ RED: `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py (
 
 ## Fase 4 — Journal útil (C-02, F1)
 
-**Estado**: en-progreso · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B
 
 > Empieza por la investigación con evidencia; si no hay marca fiable, se decide con el usuario antes de filtrar.
 
@@ -476,7 +476,7 @@ RED: `agent-kits/shared/test_journal_payloads_redactados.py` falló con Assertio
 - **Previsión IA**: 1,98M in / 172k out tok · 17 €
 - **Dependencias**: T-08
 - **Tipo**: hooks
-- **Archivos**: `agent-kits/shared/journal.py`, `agent-kits/shared/journal-capture.py`, `agent-kits/shared/journal-prompt.py`, `agent-kits/shared/test_journal.py`, `hooks/session-context.py`, `agent-kits/shared/test_journal_filtro_de_sesiones.py`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Archivos**: `agent-kits/shared/journal.py`, `agent-kits/shared/journal-capture.py`, `agent-kits/shared/journal-prompt.py`, `agent-kits/shared/test_journal.py`, `hooks/session-context.py`, `agent-kits/shared/test_journal_filtro_de_sesiones.py`, `docs/observability.md`, `docs/en/observability.md`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
 - **Cubre (tests)**: `agent-kits/shared/test_journal_filtro_de_sesiones.py`
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_journal_filtro_de_sesiones.py` → todos en verde, con payloads redactados de T-08
@@ -506,6 +506,12 @@ RED: `agent-kits/shared/test_journal_payloads_redactados.py` falló con Assertio
 - Minor: una sesión reanudada cuenta los turnos de todos sus tramos (el estado de una sesión descartada se conserva hasta que la retención o `recover` lo limpian, así un segundo tramo suma al primero) y el descarte reutiliza el `previa` que ya calculó `draft` (una sola lectura del journal, con test).
 - `python -m pytest -q agent-kits/shared/test_journal_filtro_de_sesiones.py` → `21 passed`; `agent-kits/shared -k journal` → `476 passed, 11 skipped`.
 
+**Evidencia fix2 (2026-12-17)** — RED `2a6e34f`, GREEN `6dddfab`:
+- H2: `replay` purga los logs vencidos (`_purgar_logs`, más de 30 días) **antes** de `purgar_antiguos` de `done/`, así un log de sesión descartada nunca sobrevive a su envelope ni lo toma `recover` por huérfano; un log reciente se conserva para poder reanudar la sesión.
+- H4: `entradas()` memoriza el parseo por firma del fichero (inodo, `mtime_ns`, tamaño; solo ficheros regulares), de modo que `draft` y `write` ya no reparsean el journal dos veces y una entrada reescrita se ve en la lectura siguiente. Con 6 entradas previas, antes 19 parseos para 7 ficheros distintos, ahora ninguno repetido. Medida con 200 entradas (equipo cargado): dos búsquedas de `_entrada_de_sesion` 0,57 s en total y `draft`+`write` 2,19 s tras el cambio; el valor de antes no se pudo medir con limpieza porque la construcción de las 200 entradas, que rescanea el journal en cada escritura, no terminó en 15 minutos con el código anterior (se cortó por tiempo).
+- H3: ver T-11.
+- `python -m pytest -q agent-kits/shared/test_journal_filtro_de_sesiones.py` → verde (`46 passed` con `test_journal_depuracion.py`).
+
 **Notas**: `journal.py` tiene ~2.850 líneas y en Windows la captura ya roza su presupuesto: medir el coste del filtro.
 
 
@@ -513,6 +519,9 @@ RED: `agent-kits/shared/test_journal_filtro_de_sesiones.py` falló con Assertion
 
 
 RED: `agent-kits/shared/test_journal_filtro_de_sesiones.py (fix1)` falló con AssertionError: con la captura apagada se descarta una sesion de 5 turnos; una sesion reanudada se queda en 0 entradas; el descarte repite el escaneo (4 failed) · 2026-12-17.
+
+
+RED: `agent-kits/shared/test_journal_filtro_de_sesiones.py` falló con 3 failed (el log de una sesión descartada sobrevive a su envelope y recover lo resucita; 19 parseos para 7 ficheros) · 2026-12-17.
 
 ### T-10 — Resumen determinista de sesiones sin iniciativa que no cita el turno
 
@@ -553,7 +562,7 @@ RED: `agent-kits/shared/test_journal_resumen_sin_cita.py` falló con AssertionEr
 
 - **Descripción**: Subcomando de `journal.py` que lista las entradas candidatas a basura (sin resumen real) y solo las borra con `--apply`, conservando las de resumen real.
 - **Changelog**: Hay un comando para listar y, solo si se confirma con `--apply`, depurar las entradas basura del journal.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Supervisión**: est. 0,38h (≈25 % IA) · real —
@@ -581,6 +590,11 @@ RED: `agent-kits/shared/test_journal_resumen_sin_cita.py` falló con AssertionEr
 - Important: un campo ausente no es 0. `depurar` solo considera candidata una entrada con `turnos` y `resumen_por: determinista` presentes (las del formato anterior, v1.16.0 a v1.17.1, no los tienen y no se tocan aunque tengan un resumen real); con `sesion.captura: false` ningún recuento de turnos es fiable y no hay candidatas; un resumen manual, por IA o enriquecido no se borra nunca.
 - `python -m pytest -q agent-kits/shared/test_journal_depuracion.py` → `14 passed`.
 
+**Evidencia fix2 (2026-12-17)** — RED `18a2889`, GREEN `6dddfab`:
+- H1 (Important): `depurar` ya no lee `sesion.captura`; `_es_basura` decide con lo que lleva escrito la entrada y descarta cualquier entrada con una viñeta «conservada: …» en `## Avisos` (`MARCA_CONSERVADA`, la misma constante con la que `_motivo_de_descarte` la escribe). Se sustituye la prueba que conservaba todo con la captura apagada por cinco que fijan la conducta nueva (entrada conservada + captura reactivada, resultado igual con `false`/`true`/ausente, marca en cualquier posición y con cualquier motivo, entrada sin marca sí se depura).
+- H3: `docs/observability.md` y `docs/en/observability.md` recogen que `depurar` no toca el formato anterior ni lo conservado por duda y que decide con la propia entrada.
+- `python -m pytest -q agent-kits/shared/test_journal_depuracion.py` → verde (con `test_journal_filtro_de_sesiones.py`: `46 passed`).
+
 **Notas**: sin notas.
 
 
@@ -588,6 +602,9 @@ RED: `agent-kits/shared/test_journal_depuracion.py` falló con journal.py: error
 
 
 RED: `agent-kits/shared/test_journal_depuracion.py (fix1)` falló con AssertionError: depurar --apply borra una entrada del formato anterior sin turnos ni resumen_por (4 failed) · 2026-12-17.
+
+
+RED: `agent-kits/shared/test_journal_depuracion.py` falló con 7 failed (depurar borra una entrada conservada con la captura apagada al reactivarla y decide con la configuración de ahora) · 2026-12-17.
 
 ### T-12 — `/setup` explica `sesion.resumen: true`
 
@@ -622,7 +639,7 @@ RED: `agent-kits/shared/test_journal_depuracion.py (fix1)` falló con AssertionE
 
 ## Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2)
 
-**Estado**: borrador · **Estimado**: 14,4h IA · **Real**: — · **Coste est.**: 82 € · **Tokens est.**: 10,32M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 14,4h IA · **Real**: — · **Coste est.**: 82 € · **Tokens est.**: 10,32M · **Lentes**: A + B
 
 > Cinco mejoras pequeñas sobre `kairos.py` más las relaciones deterministas de los hitos; `event_id` inmutable.
 
@@ -630,14 +647,14 @@ RED: `agent-kits/shared/test_journal_depuracion.py (fix1)` falló con AssertionE
 
 - **Descripción**: `/setup` calcula el prefijo de ID dominante en `approved/` y lo propone en lugar del de `taxonomy.json`, avisando de la discrepancia.
 - **Changelog**: `/setup` propone el prefijo de ID que ya usa la memoria aprobada y avisa si difiere del configurado.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Supervisión**: est. 0,38h (≈25 % IA) · real —
 - **Previsión IA**: 989k in / 86k out tok · 8,5 €
 - **Dependencias**: T-04
 - **Tipo**: backend
-- **Archivos**: `commands/setup.md`, `agent-kits/shared/backend-config.py`, `skills/knowledge-services/scripts/test_id_prefix_dominante.py`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Archivos**: `commands/setup.md`, `agent-kits/shared/knowledge-schema.py`, `skills/knowledge-services/scripts/test_id_prefix_dominante.py`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
 - **Cubre (tests)**: `skills/knowledge-services/scripts/test_id_prefix_dominante.py`
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_id_prefix_dominante.py` → todos en verde
@@ -651,20 +668,28 @@ RED: `agent-kits/shared/test_journal_depuracion.py (fix1)` falló con AssertionE
 - [ ] Cálculo del dominante
 - [ ] Texto en `/setup`
 
+**Evidencia (2026-12-17)** — RED `8659a62`, GREEN `500412b`:
+- `agent-kits/shared/knowledge-schema.py` calcula el prefijo dominante de `approved/` (ya no existe `backend-config.py` en esa ruta: el `Archivos` se corrige) y `commands/setup.md` lo propone y avisa de la discrepancia; `interop/**` regenerado.
+- `python -m pytest -q skills/knowledge-services/scripts/test_id_prefix_dominante.py` → `12 passed`.
+- `python scripts/export-interop.py --check` → `export-interop --check: 86 ficheros al día`.
+
 **Notas**: sin notas.
+
+
+RED: `skills/knowledge-services/scripts/test_id_prefix_dominante.py` falló con 6 failed, 6 passed (el dominante de approved/ no se propone ni se avisa de la discrepancia; instantánea del código anterior a 8659a62) · 2026-12-17.
 
 ### T-14 — `--check` con capacidades opcionales «no aplica»
 
 - **Descripción**: Con una capacidad opcional desactivada y el resto sano, `--check` la cuenta como «no aplica», sale con 0 y nombra la que falla si la hay.
 - **Changelog**: `--check` ya no falla por capacidades opcionales desactivadas y nombra la que realmente falla.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Supervisión**: est. 0,38h (≈25 % IA) · real —
 - **Previsión IA**: 989k in / 86k out tok · 8,5 €
 - **Dependencias**: T-04
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/scripts/knowledge-sync.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_check_no_aplica.py`
+- **Archivos**: `skills/knowledge-services/scripts/knowledge-sync.py`, `skills/knowledge-services/backends/kairos.py`, `agent-kits/shared/doctor.py`, `skills/knowledge-services/scripts/test_check_no_aplica.py`
 - **Cubre (tests)**: `skills/knowledge-services/scripts/test_check_no_aplica.py`
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_check_no_aplica.py` → todos en verde
@@ -676,13 +701,20 @@ RED: `agent-kits/shared/test_journal_depuracion.py (fix1)` falló con AssertionE
 - [ ] RED: capacidad desactivada y capacidad rota
 - [ ] Estado «no aplica» y salida
 
+**Evidencia (2026-12-17)** — RED `5623808`, GREEN `cc26d28`:
+- `kairos.py` marca `no_aplica` la capacidad desactivada, `knowledge-sync.py --check` no la cuenta como fallo y nombra la que falla; `agent-kits/shared/doctor.py` (añadido al `Archivos`) entiende el estado.
+- `python -m pytest -q skills/knowledge-services/scripts/test_check_no_aplica.py` → `5 passed`.
+
 **Notas**: sin notas.
+
+
+RED: `skills/knowledge-services/scripts/test_check_no_aplica.py` falló con 1 failed, 4 errors (--check cuenta la capacidad desactivada como fallo; instantánea anterior a 5623808) · 2026-12-17.
 
 ### T-15 — `episodic-sync --dry-run --verbose` con título, extracto y motivo
 
 - **Descripción**: `episodic-sync --dry-run --verbose` muestra por cada hito título, extracto saneado (sin secretos) y motivo del descarte o del envío.
 - **Changelog**: El modo de ensayo del envío episódico explica por qué cada hito se envía o se descarta.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,36h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -703,13 +735,20 @@ RED: `agent-kits/shared/test_journal_depuracion.py (fix1)` falló con AssertionE
 - [ ] Salida verbosa
 - [ ] Saneado del extracto con `redact.py`
 
+**Evidencia (2026-12-17)** — RED `60b9ef2`, GREEN `072c0bb`:
+- `episodic-sync.py --dry-run --verbose` imprime por episodio título, extracto saneado con `redact.py` y motivo (`motivo_episodio` del adaptador, sin red ni escritura en la cola).
+- `python -m pytest -q skills/knowledge-services/scripts/test_episodic_dry_run_verbose.py` → `8 passed` (incl. el extracto saneado y que el ensayo no escribe en la cola).
+
 **Notas**: sin notas.
+
+
+RED: `skills/knowledge-services/scripts/test_episodic_dry_run_verbose.py` falló con 6 failed, 2 passed (--verbose no existe: sin título, extracto ni motivo; instantánea anterior a 60b9ef2) · 2026-12-17.
 
 ### T-16 — Hitos con título «<iniciativa> · Diseño: <título>», etiquetas y `category` condicional
 
 - **Descripción**: El evento de un hito de diseño lleva el título «<iniciativa> · Diseño: <título>» y etiquetas `iniciativa:`, `artefacto:`, `categoria:`. Lección → `learning`, decisión → `note`. `category` solo se envía si `capabilities.features` incluye `event_category`. El `event_id` de un hito no cambia entre ejecuciones.
 - **Changelog**: Los hitos llegan a Kairos con un título legible, etiquetas por iniciativa y la categoría que corresponde.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4,48h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -732,13 +771,22 @@ RED: `agent-kits/shared/test_journal_depuracion.py (fix1)` falló con AssertionE
 - [ ] Mapeo lección/decisión
 - [ ] Test de `event_id` estable
 
+**Evidencia (2026-12-17)** — RED `c4eb526`, GREEN `8808d03`:
+- Título «<iniciativa> · Diseño|Evaluación|Retro: <título>», etiquetas `iniciativa:`/`artefacto:`/`categoria:` en `payload.tags`, `learning` para la lección y `note` para la decisión; `event_id` independiente de título y etiquetas.
+- **Ubicación de `category` (duda):** `kairos.py` la escribe en `payload.category`, junto a `payload.tags`, y solo si `features` incluye `event_category`. Las fixtures del contrato (`6d8590b`) fijan el `event_type` cerrado y la capacidad `event_category`, pero **no** dónde va `category` en el evento; no hay otra fuente local para confirmarlo. Hoy ningún servidor anuncia `event_category`, así que en la práctica solo viajan las etiquetas. Queda anotado en `references/kairos.md` y **pendiente de confirmar con Kairos** antes de que un servidor la anuncie.
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py` → `10 passed` (con y sin `event_category`).
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_episodios.py` → `127 passed` (sin regresiones).
+
 **Notas**: Riesgo: cambiar el `event_id` de hitos ya enviados rompería la idempotencia en Kairos.
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py` falló con 6 failed, 4 passed (sin título por iniciativa, etiquetas ni category condicional; instantánea anterior a c4eb526) · 2026-12-17.
 
 ### T-17 — Carpeta `docs/knowledge/evidence/<fecha>-<slug>/` con redacción
 
 - **Descripción**: El curador acepta como fuente un fichero de `docs/knowledge/evidence/<fecha>-<slug>/`, lo redacta antes de aceptarlo y nunca copia el original sin redactar.
 - **Changelog**: Las evidencias de la memoria pueden vivir en una carpeta propia y se redactan antes de aceptarse.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,36h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -758,20 +806,27 @@ RED: `agent-kits/shared/test_journal_depuracion.py (fix1)` falló con AssertionE
 - [ ] Ruta aceptada y redacción
 - [ ] `curator-gate.py` admite la fuente
 
+**Evidencia (2026-12-17)** — RED `c91560d`, GREEN `5253de4`:
+- `knowledge-curation-rules.py` fija la forma de la fuente (`docs/knowledge/evidence/<AAAA-MM-DD>-<slug>/<fichero>`, un nivel, sin `..`) y la valida en `validar_aprobacion` (gate y servicio); el gate comprueba que exista y avisa de que se redactará; `knowledge-curation.py` lee cada evidencia al aprobar (acotada a `MAX_BYTES`, UTF-8), la redacta con `redact.py` y guarda en el registro de la operación solo la ruta, el hash del original, el texto redactado y si cambió algo. El original no se copia ni se toca. Un fallo de lectura, tamaño o codificación da `invalid_evidence_source`.
+- `python -m pytest -q agent-kits/shared/test_evidencia_carpeta_redaccion.py` → `15 passed` (canario: no queda rastro fuera del original).
+
 **Notas**: Cierre de fase: réplica Linux y revisión antes de la Fase 6.
+
+
+RED: `agent-kits/shared/test_evidencia_carpeta_redaccion.py` falló con 13 failed, 2 passed (el gate y el curador no aceptan la carpeta de evidencia ni la redactan) · 2026-12-17.
 
 ### T-34 — Relaciones deterministas en la proyección episódica y traducción a `facts` en el adaptador `kairos`
 
 - **Descripción**: El núcleo genera, sin LLM, la lista `relaciones: [{sujeto, predicado, objeto, evidencia}]` leída del ledger y de los frontmatter: iniciativa `tiene_tarea` T-XX; T-XX `toca` fichero (campo `Archivos`); hito `pertenece_a` iniciativa; iniciativa `tiene_artefacto` spec, design, plan o retro; lección o decisión aprobada `se_apoya_en` fuente (campo `fuentes`); ADR `afecta_a` pieza, solo si el ADR lo declara de forma estructurada. La lista de predicados es cerrada y versionada, y coincide con la del CA-70 de la spec `identity-oauth` de Kairos (commit `6148188`, rama `feat/oauth-identity`). `evidencia` es una línea literal que el plugin incluye en el `content` del episodio. El adaptador `kairos` la traduce a `facts` (`subject`, `predicate`, `object`, `evidence_quote`) con los límites de `_LIMITES_HECHO`, tope de 30 con prioridad de las relaciones de la iniciativa sobre las de fichero y redacción de secretos; los demás adaptadores la ignoran. `/doctor` avisa, de forma aditiva y opcional, si `capabilities.features` indica que el proyecto no proyecta hechos (`temporal_projection`, CA-71 de Kairos). El núcleo no nombra ningún backend.
 - **Changelog**: Los hitos enviados a la memoria incluyen relaciones deterministas (iniciativa, tarea, fichero, artefacto, fuente) que Kairos convierte en hechos, y `/doctor` avisa si el proyecto no los proyecta.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 10,08h · real —
 - **Tiempo IA (ejec.)**: est. 5,4h · real —
 - **Supervisión**: est. 1,35h (≈25 % IA) · real —
 - **Previsión IA**: 3,56M in / 310k out tok · 30,6 €
 - **Dependencias**: T-16
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_episodic_relaciones.py`, `skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py`, `agent-kits/shared/capabilities.py`, `agent-kits/shared/doctor.py`, `tests/integration/kairos-it.py`, `skills/knowledge-services/references/kairos.md`
+- **Archivos**: `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/scripts/knowledge-sync.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_episodic_relaciones.py`, `skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py`, `agent-kits/shared/capabilities.py`, `agent-kits/shared/doctor.py`, `tests/integration/kairos-it.py`, `skills/knowledge-services/references/kairos.md`
 - **Cubre (tests)**: `skills/knowledge-services/scripts/test_episodic_relaciones.py`, `skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py`
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_episodic_relaciones.py` → todos en verde: un caso por predicado, lista de predicados cerrada y versionada, sin LLM y misma salida en dos ejecuciones
@@ -794,9 +849,26 @@ RED: `agent-kits/shared/test_journal_depuracion.py (fix1)` falló con AssertionE
 - [ ] Aviso aditivo en `/doctor` con fixture con y sin `temporal_projection`
 - [ ] Casos en `kairos-it.py` y fila en `references/kairos.md`
 
+**Evidencia (2026-12-17)** — RED `4bed373` y `9383953`, GREEN `090d7fb`:
+- `skills/knowledge-services/scripts/episodic_relations.py` (núcleo, sin backend, red ni procesos): `PREDICADOS` cerrados y versionados (`VERSION_PREDICADOS = 1`), `relacion()` rechaza un predicado fuera de la lista y una evidencia vacía o de varias líneas; `relaciones_del_hito` lee el ledger y los frontmatter (`tiene_tarea`, `toca`, `pertenece_a`, `tiene_artefacto`, `se_apoya_en`, `afecta_a` solo con `afecta_a:` estructurado en un ADR). `episodic-sync.py` las adjunta al hito (`relaciones`); `evidencia` es una línea de la fuente (o un fragmento literal de ella de hasta 300 caracteres, centrado en el fichero cuando la lista `Archivos` es larga).
+- `kairos.py` traduce a `payload.facts` (hasta 30; primero las de la iniciativa, al final las de fichero; límites de `_LIMITES_HECHO`; secretos redactados) y añade al `content` una sección «Relaciones:» con las citas, de modo que cada `evidence_quote` figura literal; ignora predicados fuera de la lista (`_PREDICADOS_HECHO`, comprobado contra el núcleo). Los demás adaptadores las ignoran (`claude_mem` produce lo mismo con y sin ellas).
+- `/doctor`: con `features` declarado sin `temporal_projection`, `health()` añade la fila `hechos` con estado `aviso` (aditivo: no cuenta como fallo ni como «no aplica»; sin `features` o con la capacidad, no hay fila). `doctor.py` y `knowledge-sync.py --check` conocen el estado `aviso` (el segundo, añadido al `Archivos`).
+- Fase `hechos` en `tests/integration/kairos-it.py`: sin pila aislada, exit 0 con «OMITIDO»; con pila comprueba la entrega y el recibo del evento con relaciones. **No** lee la proyección temporal (el cliente no tiene esa lectura y exige un servidor con `temporal_projection`): queda para la validación contra el servidor real (T-33). Fila en `references/kairos.md`.
+- **Pendiente externo:** los predicados son los de CA-70 según el encargo, sin vendorizar el contrato de Kairos (`6148188` no está en su remoto).
+- `python -m pytest -q skills/knowledge-services/scripts/test_episodic_relaciones.py` → `18 passed`.
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py` → `18 passed`.
+- `python -m pytest -q skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → `11 passed`.
+- `python tests/integration/kairos-it.py --fase hechos` → `kairos-it: OMITIDO (faltan KAIROS_IT_*)`, exit 0.
+
 **Notas**: Acordada con Kairos y dentro del objetivo del usuario; entra en F2 (hitos). Estimación del coordinador: 1 a 1,5 días con TDD y revisión (aquí 4,5 h IA base ≈ 8,4 h humanas base). Dependencia externa de contrato: predicados de CA-70 y `temporal_projection` de CA-71 en la rama `feat/oauth-identity` de Kairos (commit `6148188`); si aún no está en su remoto, la fixture se marca provisional y no se vendoriza un commit no publicado.
 
 ---
+
+
+RED: `skills/knowledge-services/scripts/test_episodic_relaciones.py` falló con 1 failed, 17 errors (falta episodic_relations.py) y test_kairos_hechos_desde_relaciones.py: 9 failed, 5 passed (el adaptador no traduce relaciones a facts) · 2026-12-17.
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py::test_con_features_sin_temporal_projection_avisa_sin_degradar_la_salud` falló con 2 failed (health no añade la fila hechos con estado aviso y doctor no conoce ese estado) · 2026-12-17.
 
 ## Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3)
 
