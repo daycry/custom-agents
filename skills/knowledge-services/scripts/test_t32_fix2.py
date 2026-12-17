@@ -160,16 +160,21 @@ def test_toca_sigue_rechazando_lo_que_no_es_una_ruta_relativa_del_repo(raiz, mod
     "ver C:\\Users\\Juan persona\\datos", "ver \\\\srv\\home\\persona\\x", "ver file:///home/persona/x", "ver /home/persona/x",
     "a,/home/persona/x", "ver ~/persona/x", "ver ~persona", "ver D:datos", "ver //srv/x", "ver $HOME/x", "ver %USERPROFILE%\\x",
     "ver \\Users\\persona\\x", "ver ../../etc/passwd", "ver docs/../../x"])
-def test_una_cita_con_forma_de_ruta_que_no_es_del_repo_descarta_la_relacion_entera(raiz, modulos, cita):
-    memoria = raiz / "docs/knowledge/approved/lessons/LES-001-demo.md"
-    memoria.write_text(memoria.read_text(encoding="utf-8").replace(
-        "fuentes: [docs/roadmap/2026-12-01-demo/retro.md]", f"fuentes: [docs/roadmap/2026-12-01-demo/retro.md]\nnota: {cita}"),
-        encoding="utf-8")
-    ledger = raiz / CARPETA / "tasks.md"
-    ledger.write_text(ledger.read_text(encoding="utf-8").replace(
-        "- **Descripción**: Hace lo primero.", f"- **Descripción**: Hace lo primero. {cita}"), encoding="utf-8")
-    todos = hitos(raiz, modulos)
-    assert "persona" not in json.dumps(todos) and "Juan" not in json.dumps(todos)
+def test_una_cita_con_forma_de_ruta_que_no_es_del_repo_descarta_la_relacion_entera(modulos, cita, monkeypatch):
+    rel = modulos["rel"]
+    relaciones = [rel.relacion("a", "se_apoya_en", "b", f"linea {cita}"), rel.relacion("a", "se_apoya_en", "c", "linea limpia")]
+    monkeypatch.setattr(rel, "_tarea", lambda *a, **k: relaciones)
+    hito = {"slug": "2026-12-01-demo", "origen": "tarea", "tarea": "T-01"}
+    salida = rel.relaciones_del_hito(hito, texto_ledger="", leer=None, memorias=[])
+    assert [r["objeto"] for r in salida] == ["c"]
+
+
+@pytest.mark.parametrize("cita", ["ver C:\\Users\\Juan persona\\datos", "ver /home/persona/x", "a,/home/persona/x", "ver ~persona"])
+def test_un_toca_con_cita_insegura_conserva_la_relacion_con_una_evidencia_construida_desde_la_ruta_admitida(raiz, modulos, cita):
+    _ledger_con_archivos(raiz, f"- **Archivos**: `skills/uno/uno.py` ({cita})")
+    hito = del_hito(hitos(raiz, modulos), origen="tarea", tarea="T-01")
+    assert triples(hito, "toca") == [(f"{INICIATIVA}#T-01", "toca", "skills/uno/uno.py")]
+    assert "persona" not in json.dumps(hito["relaciones"]) and "Juan" not in json.dumps(hito["relaciones"])
 
 
 def test_una_cita_con_rutas_del_repo_y_texto_normal_sobrevive(raiz, modulos):

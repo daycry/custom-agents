@@ -16,29 +16,13 @@ _ARCHIVOS = re.compile(r"^\s*-\s*\*\*Archivos\*\*\s*:(.*)$")
 _TITULO = re.compile(r"^#\s+\S")
 _MAX_MEMORIA = 64 * 1024
 _ABSOLUTA = re.compile(r"^(?:[A-Za-z]:[\\/]|[\\/]|~)")
-_VAR_ENTORNO = re.compile(r"\$\{?[A-Za-z_]|%[A-Za-z_][^%\s]*%")
-_RUTA_EN_TEXTO = re.compile(r"(?:^|[\s(\[\"'=:])(?:[A-Za-z]:[\\/]|/[\w.~-]+/|~[/\\])")
-
-
-_NO_ESPACIO = r"[^\s`'\")]*"
-_PATRONES_RUTA = tuple(re.compile(patron) for patron in (
-    r"\\\\[^\s\\/`'\"]+[\\/]" + _NO_ESPACIO,                       # UNC: \\srv\home\persona
-    r"file:/{1,3}" + _NO_ESPACIO,                                         # file:///home/persona
-    r"[A-Za-z]:[\\/]" + _NO_ESPACIO,                                      # C:\Users\persona
-    r"(?<![\w\\])\\[\w.~$@+-]+\\" + _NO_ESPACIO,                       # \Users\persona sin unidad
-    r"(?<![\w.:/\\-])/(?:[\w.~@+-]+/)+[\w.~@+-]*",                      # /home/persona/x
-    r"(?<![\w])~[/\\]" + _NO_ESPACIO,                                    # ~/x
-    r"\$\{?[A-Za-z_]\w*\}?[/\\]" + _NO_ESPACIO,                          # $HOME/x
-    r"%[A-Za-z_]\w*%[/\\]?" + _NO_ESPACIO,                               # %USERPROFILE%\x
-))
-_RUTA_REPO = re.compile(r"[A-Za-z0-9_@+.*-]+(?:/[A-Za-z0-9_@+.*-]+)*")
-
-
-def sin_rutas(texto):
-    """Sustituye por `[RUTA]` toda secuencia con forma de ruta absoluta, UNC, URI de fichero o del home."""
-    for patron in _PATRONES_RUTA:
-        texto = patron.sub("[RUTA]", texto)
-    return texto
+# Lista blanca de una ruta del repo: letras Unicode, cifras, espacios, `_ . , @ + - * [ ] ( ) $` dentro de un segmento.
+_SEGMENTO = r"[\w .,@+\-\[\]()$*]+"
+_RUTA_REPO = re.compile(rf"{_SEGMENTO}(?:/{_SEGMENTO})*")
+_UNIDAD = re.compile(r"[A-Za-z]:")
+_VAR_PORCIENTO = re.compile(r"%[^%/\s]+%")
+_SEPARADORES_DE_CITA = re.compile(r"[\s`'\",;]+")
+_PUNTUACION_BORDE = "([{<)]}>.:!?"
 
 
 def es_absoluta(ruta):
@@ -66,7 +50,7 @@ def relacion(sujeto, predicado, objeto, evidencia):
             raise ValueError("sujeto, objeto y evidencia son texto no vacio")
     if "\n" in evidencia or "\r" in evidencia:
         raise ValueError("la evidencia es una sola linea")
-    return {"sujeto": sujeto, "predicado": predicado, "objeto": objeto, "evidencia": sin_rutas(evidencia)}
+    return {"sujeto": sujeto, "predicado": predicado, "objeto": objeto, "evidencia": evidencia}
 
 
 def _linea_con(texto, fragmento):
@@ -105,18 +89,47 @@ def _relativa(ruta, raiz):
 
 
 def _destino_permitido(destino):
-    """Lista blanca: solo rutas relativas al repo con caracteres de ruta normales; lo demás se descarta."""
-    return destino if destino and _RUTA_REPO.fullmatch(destino) else None
+    """Lista blanca fail-closed: SOLO una ruta relativa al repo con caracteres de ruta admitidos; todo lo demás, None.
+
+    Se rechazan la raíz, la unidad (también `C:` sin barra), `~` y `$` al inicio, `${`, `%VAR%`, `..`, `:` y `\\`."""
+    if not isinstance(destino, str) or not destino or destino != destino.strip():
+        return None
+    if (destino[0] in "/~$" or _UNIDAD.match(destino) or "${" in destino or _VAR_PORCIENTO.search(destino)
+            or ":" in destino or "\\" in destino):
+        return None
+    if not _RUTA_REPO.fullmatch(destino):
+        return None
+    for segmento in destino.split("/"):
+        if not segmento.strip(" .") or segmento in (".", ".."):
+            return None
+    return destino
 
 
 def _destino(fichero, raiz):
-    """Ruta del repo que se envia: sin `..` que escape, sin variables de entorno y nunca absoluta ajena."""
-    if _VAR_ENTORNO.search(fichero):
-        return None
+    """Ruta del repo que se envia: relativa, normalizada y de la lista blanca; nunca absoluta ajena ni con `..` que escape."""
     if es_absoluta(fichero):
         return _destino_permitido(_relativa(fichero, raiz))
     limpia = posixpath.normpath(fichero.strip().replace("\\", "/"))
     return _destino_permitido(None if limpia in (".", "..") or limpia.startswith("../") else limpia)
+
+
+def _con_forma_de_ruta(token):
+    return ("/" in token or "\\" in token or "//" in token or "file:" in token.lower()
+            or bool(re.match(r"~.", token)) or bool(_UNIDAD.match(token)))
+
+
+def evidencia_segura(texto):
+    """True si ninguna secuencia de la cita con forma de ruta deja de ser exactamente una ruta del repo admitida.
+
+    Fail-closed: `C:\\Users\\Juan persona\\datos`, `/home/x`, `~/x`, `~x`, `D:x`, `file:`, `//srv`, `$HOME/x` o `..`
+    hacen que la relación se descarte entera; no se redacta a medias."""
+    for token in _SEPARADORES_DE_CITA.split(texto):
+        token = token.strip(_PUNTUACION_BORDE)
+        if not token or not _con_forma_de_ruta(token) or not token.strip("/\\"):
+            continue
+        if _destino_permitido(token) != token:
+            return False
+    return True
 
 
 def _tarea(hito, ini, texto_ledger, raiz=None):
@@ -130,22 +143,15 @@ def _tarea(hito, ini, texto_ledger, raiz=None):
     for linea in bloque:
         encontrada = _ARCHIVOS.match(linea)
         if encontrada:
-            vistos, hay_absolutas = [], False
-            ficheros = re.findall(r"`([^`]+)`", encontrada.group(1))
-            for fichero in ficheros:
-                hay_absolutas = hay_absolutas or es_absoluta(fichero)
-            # Una ruta absoluta o una variable de entorno fuera de las comillas tambien viajaria en la cita literal.
-            fuera = re.sub(r"`[^`]*`", " ", linea)
-            hay_absolutas = hay_absolutas or bool(_RUTA_EN_TEXTO.search(fuera) or _VAR_ENTORNO.search(linea)
-                                                  or sin_rutas(linea) != linea)
-            for fichero in ficheros:
+            vistos = []
+            for fichero in re.findall(r"`([^`]+)`", encontrada.group(1)):
                 destino = _destino(fichero, raiz)
                 if destino is None or destino in vistos:
                     continue
                 vistos.append(destino)
-                # Con una ruta absoluta en la linea, la cita literal la arrastraria: se sintetiza sin ella.
-                evidencia = (f"- **Archivos**: `{destino}`" if hay_absolutas or destino != fichero
-                             else _ventana(linea, fichero))
+                # La cita literal solo viaja si es segura; si no, se construye desde la ruta ya admitida.
+                literal = _ventana(linea, fichero)
+                evidencia = literal if destino == fichero and evidencia_segura(literal) else f"- **Archivos**: `{destino}`"
                 relaciones.append(relacion(sujeto, "toca", destino, evidencia))
             break
     return relaciones
@@ -223,7 +229,9 @@ def relaciones_del_hito(hito, *, texto_ledger, leer, memorias, raiz=None):
         return []
     ini = iniciativa_de(slug)
     if hito.get("origen") == "tarea":
-        return _tarea(hito, ini, texto_ledger, raiz)
-    if isinstance(hito.get("artefacto"), str):
-        return _artefacto(hito, slug, ini, texto_ledger, leer, memorias)
-    return []
+        relaciones = _tarea(hito, ini, texto_ledger, raiz)
+    elif isinstance(hito.get("artefacto"), str):
+        relaciones = _artefacto(hito, slug, ini, texto_ledger, leer, memorias)
+    else:
+        return []
+    return [r for r in relaciones if evidencia_segura(r["evidencia"])]

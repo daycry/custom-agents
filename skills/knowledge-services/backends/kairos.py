@@ -101,6 +101,8 @@ def _informar_plazo_documental(resultado, *, campo="detalle"):
 # --- kairos-mem: detección y negociación del contrato (CLI v1 de kairos-mem) ---
 # Todo lo que va a Kairos lo hace kairos-mem. No hay modo heredado ni claves `mp_`, y el adaptador no lee
 # credenciales: del install.json solo toma la ruta del binario.
+_RE_VERSION = re.compile(r"[0-9]{1,4}(?:\.[0-9]{1,4}){0,3}(?:[-+][0-9A-Za-z.-]{1,32})?")
+_RE_CONTRATO = re.compile(r"[0-9]{1,3}")
 _MEM_CLI = "1"
 _MEM_MEMORIA = "1"
 _MEM_PLAZO_S = 10
@@ -121,11 +123,12 @@ def _es_fichero(ruta):
 
 
 
-def _clase_ejecutable(ruta):
-    """Lista blanca: "node" (.mjs/.cjs/.js), "directo" (.exe o sin extensión) o "shim" (.cmd/.bat); None si no.
+def _clase_nombre(nombre, recortar):
+    """Clase de un NOMBRE de fichero: "node" (.mjs/.cjs/.js), "directo" (.exe o sin extensión), "shim" (.cmd/.bat) o None.
 
-    Windows ignora los espacios y puntos finales del nombre, así que se quitan antes de mirar la extensión."""
-    nombre = str(ruta).replace("\\", "/").rsplit("/", 1)[-1].rstrip(" .")
+    Con `recortar` se quitan antes los espacios y puntos finales, que Windows ignora."""
+    if recortar:
+        nombre = nombre.rstrip(" .")
     extension = os.path.splitext(nombre)[1].lower()
     if extension in (".mjs", ".cjs", ".js"):
         return "node"
@@ -134,26 +137,53 @@ def _clase_ejecutable(ruta):
     return "directo" if extension in ("", ".exe") else None
 
 
-def _ejecutable_real(ruta):
-    """(ruta real, clase): se resuelve de forma estricta y se clasifica el nombre FINAL resuelto.
+def _clase_ejecutable(ruta):
+    return _clase_nombre(str(ruta).replace("\\", "/").rsplit("/", 1)[-1], True)
 
-    Así `kairos-mem.cmd\\.`, los espacios y puntos finales o los enlaces y `..` no esquivan la lista blanca, y lo que
-    se lanza es exactamente lo que se clasificó. `(None, None)` si no es un fichero existente."""
+
+_MOTIVOS = {
+    "no_existe": "no existe",
+    "no_resoluble": "ruta no resoluble (enlace roto, bucle de enlaces o sin acceso)",
+    "no_fichero": "no es un fichero",
+    "extension": "su extensión no está permitida (solo `.mjs`, `.cjs`, `.js`, `.exe` o sin extensión)",
+    "nombre": ("su nombre no se puede lanzar tal cual (acaba en punto, espacio o separador, o su extensión cambia "
+               "al resolverse el enlace)"),
+}
+
+
+def _inspeccionar(ruta):
+    """(lanzar, real, clase, motivo): clasifica sobre la ruta RESUELTA y lanza la ORIGINAL normalizada.
+
+    Se resuelve de forma estricta y se clasifica el nombre final resuelto; la ruta que se lanza es la original (así
+    los lanzadores que eligen el programa por su nombre de invocación, como Volta o snap, siguen funcionando), pero
+    solo si su propio nombre, sin quitarle nada, clasifica igual y no acaba en punto, espacio o separador:
+    `kairos-mem.cmd\\.` se rechaza. `motivo` es None si se puede lanzar."""
+    original = str(ruta)
+    if not os.path.lexists(original):
+        return None, None, None, "no_existe"
     try:
-        real = Path(ruta).resolve(strict=True)
+        real = Path(original).resolve(strict=True)
         if not real.is_file():
-            return None, None
+            return None, str(real), None, "no_fichero"
     except (OSError, RuntimeError, ValueError):
-        return None, None
-    return str(real), _clase_ejecutable(real.name)
+        return None, None, None, "no_resoluble"
+    clase = _clase_nombre(real.name, True)
+    if clase is None:
+        return None, str(real), None, "extension"
+    propio = original.replace("\\", "/").rsplit("/", 1)[-1]
+    if original[-1:] in (" ", ".", "/", "\\") or _clase_nombre(propio, False) != clase:
+        return None, str(real), clase, "nombre"
+    return os.path.normpath(original), str(real), clase, None
 
 
 def _nodo_resuelto(nodo):
-    """Ruta real de un `node` absoluto, existente y directo (nunca un shim ni un script); None si no."""
+    """Ruta (la original normalizada) de un `node` absoluto y lanzable de forma directa; None si no sirve."""
     if not isinstance(nodo, str) or not Path(nodo).is_absolute():
         return None
-    real, clase = _ejecutable_real(nodo)
-    return real if clase == "directo" else None
+    lanzar, _, clase, motivo = _inspeccionar(nodo)
+    return lanzar if motivo is None and clase == "directo" else None
+
+
 _REMEDIO_MJS = "configura KAIROS_MEM_BIN con la ruta absoluta del .mjs de kairos-mem"
 
 
@@ -175,41 +205,46 @@ def _mjs_del_shim(ruta):
         candidato.relative_to(paquete)
     except (OSError, ValueError, RuntimeError):
         return None
-    return str(candidato) if candidato.is_file() and _clase_ejecutable(candidato.name) == "node" else None
+    return str(candidato) if candidato.is_file() and _clase_nombre(candidato.name, True) == "node" else None
 
 
 def _candidato_mem(ruta, origen, nodo=None):
-    """{ruta, origen} utilizable o None: un `.cmd`/`.bat` nunca se lanza, se sustituye por su `.mjs`."""
-    real, clase = _ejecutable_real(ruta)
-    if real is None or clase is None:
-        return None
+    """((hallado | None), (motivo | None)): un `.cmd`/`.bat` nunca se lanza, se sustituye por su `.mjs`.
+
+    Sin motivo y sin hallado es que la ruta no existe (lo normal al recorrer el PATH)."""
+    lanzar, real, clase, motivo = _inspeccionar(ruta)
+    if motivo == "no_existe":
+        return None, None
+    if motivo is not None:
+        return None, f"{ruta}: {_MOTIVOS[motivo]}"
     if clase == "shim":
-        real = _mjs_del_shim(real)
-        if real is None:
-            return None
-    hallado = {"ruta": real, "origen": origen}
+        lanzar = _mjs_del_shim(real)
+        if lanzar is None:
+            return None, f"{ruta}: shim `.cmd` o `.bat` sin el `.mjs` de kairos-mem resoluble junto a él"
+    hallado = {"ruta": lanzar, "origen": origen}
     if nodo:
         hallado["nodo"] = nodo
-    return hallado
+    return hallado, None
 
 
-def localizar_kairos_mem(env=None, home=None):
+def localizar_kairos_mem(env=None, home=None, diagnostico=None):
     """`KAIROS_MEM_BIN` → PATH → `bin` de `~/.kairos/install.json`; devuelve {ruta, origen[, nodo]} o None.
 
-    `KAIROS_MEM_BIN` no cae al resto (si no sirve, error con el remedio); un candidato del PATH o de
-    `install.json` que no se pueda resolver se descarta y se pasa al siguiente."""
+    `KAIROS_MEM_BIN` no cae al resto (si no sirve, error con el remedio); un candidato del PATH o de `install.json`
+    que existe pero no se puede usar se descarta y se pasa al siguiente, y el motivo queda en `diagnostico`."""
+    diagnostico = [] if diagnostico is None else diagnostico
     env = os.environ if env is None else env
     explicita = env.get("KAIROS_MEM_BIN")
     if explicita:
         if not Path(explicita).is_absolute():
             raise KairosMemError("KAIROS_MEM_BIN debe ser una ruta absoluta; " + _REMEDIO_MJS)
-        if not _es_fichero(explicita):
+        hallado, motivo = _candidato_mem(explicita, "env")
+        if hallado:
+            return hallado
+        if motivo is None:
+            diagnostico.append(f"KAIROS_MEM_BIN apunta a {explicita}, que no existe")
             return None
-        hallado = _candidato_mem(explicita, "env")
-        if hallado is None:
-            raise KairosMemError(f"KAIROS_MEM_BIN apunta a un fichero que no se lanza (un shim `.cmd` o `.bat` u otra "
-                                 f"extensión): {_REMEDIO_MJS}")
-        return hallado
+        raise KairosMemError(f"KAIROS_MEM_BIN no se puede usar: {motivo}; {_REMEDIO_MJS}")
     if os.name == "nt":
         extensiones = [e.lower() for e in (env.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(";") if e]
         nombres = ["kairos-mem" + e for e in extensiones]
@@ -218,9 +253,11 @@ def localizar_kairos_mem(env=None, home=None):
     for carpeta in (env.get("PATH") or env.get("Path") or "").split(os.pathsep):
         # Una entrada vacía o relativa del PATH es el directorio actual: nunca se ejecuta nada desde ahí.
         for nombre in nombres if carpeta and Path(carpeta).is_absolute() else ():
-            hallado = _candidato_mem(Path(carpeta) / nombre, "path")
+            hallado, motivo = _candidato_mem(Path(carpeta) / nombre, "path")
             if hallado:
                 return hallado
+            if motivo:
+                diagnostico.append(f"se descartó {motivo}")
     try:
         base = Path(home) if home is not None else Path.home() / ".kairos"
         registro = json.loads((base / "install.json").read_text(encoding="utf-8"))
@@ -228,21 +265,26 @@ def localizar_kairos_mem(env=None, home=None):
     except (OSError, ValueError, AttributeError):
         return None
     if isinstance(binario, str) and Path(binario).is_absolute():
-        return _candidato_mem(binario, "install", _nodo_resuelto(nodo))
+        hallado, motivo = _candidato_mem(binario, "install", _nodo_resuelto(nodo))
+        if hallado:
+            return hallado
+        if motivo:
+            diagnostico.append(f"se descartó {motivo}")
     return None
 
 
 def _resolver_node(env):
-    """Busca `node` solo en directorios absolutos del PATH: nunca en el directorio actual (CWE-427)."""
+    """Busca `node` solo en directorios absolutos del PATH (nunca en el directorio actual, CWE-427) y lo devuelve
+    por su ruta original normalizada, la misma que se lanza."""
     path = env.get("PATH") or env.get("Path") or os.environ.get("PATH") or ""
     nombres = ["node.exe"] if os.name == "nt" else ["node"]
     for carpeta in path.split(os.pathsep):
         if not carpeta or not Path(carpeta).is_absolute():
             continue
         for nombre in nombres:
-            real, clase = _ejecutable_real(Path(carpeta) / nombre)
-            if real is not None and clase == "directo" and os.access(real, os.X_OK):
-                return real
+            lanzar, real, clase, motivo = _inspeccionar(Path(carpeta) / nombre)
+            if motivo is None and clase == "directo" and os.access(real, os.X_OK):
+                return lanzar
     return None
 
 
@@ -289,28 +331,28 @@ def _lanzar_con_plazo(orden, entrada, env, plazo_s):
         try:
             proceso.communicate(timeout=2)
         except (subprocess.TimeoutExpired, OSError, ValueError):
-            for tuberia in (proceso.stdin, proceso.stdout, proceso.stderr):
-                try:
-                    tuberia and tuberia.close()
-                except OSError:
-                    pass
+            # No se cierran las tuberías a mano: en Windows `close()` espera al hilo lector, que sigue bloqueado hasta
+            # el EOF, y se colgaría. Muerto el árbol, el EOF llega solo y el recolector las libera.
+            pass
         return None
     return proceso.returncode, salida
 
 
 def _lanzador_kairos_mem(ruta, env, nodo=None):
-    """Un `.mjs`, `.cjs` o `.js` se lanza con Node; cualquier otro fichero, tal cual. Nunca un `.cmd`/`.bat`."""
-    real, clase = _ejecutable_real(ruta)
-    if clase not in ("node", "directo"):
-        raise KairosMemError("kairos-mem solo se lanza si es un fichero que existe y es un script de Node o un "
-                             "ejecutable, nunca un shim `.cmd` o `.bat` ni otra extensión: " + _REMEDIO_MJS)
+    """Un `.mjs`, `.cjs` o `.js` se lanza con Node; un `.exe` o un fichero sin extensión, tal cual. Nunca un `.cmd`/`.bat`.
+
+    Se lanza la ruta original normalizada, no el destino de un enlace (véase `_inspeccionar`)."""
+    lanzar, _, clase, motivo = _inspeccionar(ruta)
+    if motivo is not None or clase not in ("node", "directo"):
+        causa = _MOTIVOS.get(motivo, "es un shim `.cmd` o `.bat`, que no se ejecuta")
+        raise KairosMemError(f"kairos-mem no se lanza: {ruta}: {causa}; {_REMEDIO_MJS}")
     if clase == "node":
         nodo = _nodo_resuelto(nodo) or _resolver_node(env)
         if not nodo:
             raise KairosMemError("kairos-mem es un script de Node y no se encontró `node` en el PATH; "
                                  "instala Node.js 18 o superior")
-        return [nodo, real]
-    return [real]
+        return [nodo, lanzar]
+    return [lanzar]
 
 
 def negociar_kairos_mem(env=None, home=None, *, deadline_at=None):
@@ -318,9 +360,11 @@ def negociar_kairos_mem(env=None, home=None, *, deadline_at=None):
 
     Sin `contracts.memory` compatible la memoria de sesión queda no disponible con un aviso (no bloquea)."""
     env = dict(os.environ if env is None else env)
-    hallado = localizar_kairos_mem(env, home)
+    diagnostico = []
+    hallado = localizar_kairos_mem(env, home, diagnostico)
     if hallado is None:
-        raise KairosMemError("kairos-mem no está disponible: " + _MEM_INSTALAR)
+        raise KairosMemError("kairos-mem no está disponible: " + _MEM_INSTALAR
+                             + ("; " + "; ".join(diagnostico) if diagnostico else ""))
     plazo = _MEM_PLAZO_S if deadline_at is None else min(_MEM_PLAZO_S, deadline_at - time.monotonic())
     sin_respuesta = "kairos-mem no respondió a `version --json` ({}); reinstálalo o actualiza kairos-mem"
     if plazo <= 0:
@@ -339,16 +383,24 @@ def negociar_kairos_mem(env=None, home=None, *, deadline_at=None):
                              "reinstálalo o actualiza kairos-mem")
     contratos = datos.get("contracts") if isinstance(datos.get("contracts"), dict) else {}
     cli = contratos.get("cli", datos.get("contract"))
+    if not isinstance(cli, str) or not _RE_CONTRATO.fullmatch(cli):
+        raise KairosMemError("kairos-mem declara un contrato de CLI no válido: actualiza kairos-mem")
     if cli != _MEM_CLI:
         raise KairosMemError(f"kairos-mem usa el contrato de CLI {cli!r} y este plugin entiende {_MEM_CLI!r}: "
                              "actualiza kairos-mem (o este plugin)")
     memoria = contratos.get("memory")
+    memoria_invalida = memoria is not None and not (isinstance(memoria, str) and _RE_CONTRATO.fullmatch(memoria))
+    memoria = None if memoria_invalida else memoria
+    version = datos.get("version")
+    version_no_valida = version is not None and not (isinstance(version, str) and _RE_VERSION.fullmatch(version))
+    version = None if version_no_valida else version
     avisos = []
     if memoria != _MEM_MEMORIA:
-        avisos.append("La memoria de sesión no está disponible: kairos-mem no declara contracts.memory "
-                      f"{_MEM_MEMORIA!r}; actualiza kairos-mem. El resto del adaptador sigue funcionando")
+        avisos.append("La memoria de sesión no está disponible: kairos-mem no declara un contracts.memory "
+                      f"{'válido y ' if memoria_invalida else ''}compatible ({_MEM_MEMORIA!r}); actualiza kairos-mem. "
+                      "El resto del adaptador sigue funcionando")
     return {"ruta": lanzador[-1], "nodo": lanzador[0] if len(lanzador) == 2 else None,
-            "origen": hallado["origen"], "version": datos.get("version"),
+            "origen": hallado["origen"], "version": version, "version_no_valida": version_no_valida,
             "cli": cli, "memory": memoria, "contratos": {"cli": cli, "memory": memoria} if memoria else {"cli": cli},
             "memoria_sesion": memoria == _MEM_MEMORIA, "avisos": avisos}
 
@@ -994,7 +1046,8 @@ def _health_kairos_mem(cfg):
         fila = _fila("kairos-mem", str(error), str(error))
         return {"estado": "degradado", "detalle": "kairos-mem no est\u00e1 listo", "capacidades": [fila]}
     contratos = " \u00b7 ".join(f"{clave} {valor}" for clave, valor in negociado["contratos"].items())
-    version = f" (kairos-mem {negociado['version']})" if negociado.get("version") else ""
+    version = (f" (kairos-mem {negociado['version']})" if negociado.get("version")
+               else " (versión no válida)" if negociado.get("version_no_valida") else "")
     estado_mem = _fila("kairos-mem", f"Contratos {contratos}{version}")
     avisos = [estado_mem] + [_fila_aviso("memoria de sesi\u00f3n", texto) for texto in negociado["avisos"]]
     if "error" in respuesta:
@@ -2239,9 +2292,28 @@ def _etiquetas_del_hito(episodio):
     return [f"iniciativa:{iniciativa}"[:100], f"artefacto:{artefacto}"[:100], f"categoria:{categoria}"], categoria
 
 
-_CITA_CON_RUTA = re.compile(
-    r"\\\\[^\s\\/]+[\\/]|file:/|[A-Za-z]:[\\/]|(?<![\w\\])\\[\w.~$@+-]+\\|(?<![\w.:/\\-])/[\w.~@+-]+/|~[/\\]|"
-    r"\$\{?[A-Za-z_]\w*\}?[/\\]|%[A-Za-z_]\w*%")
+_SEGMENTO_CITA = r"[\w .,@+\-\[\]()$*]+"
+_RUTA_REPO_CITA = re.compile(rf"{_SEGMENTO_CITA}(?:/{_SEGMENTO_CITA})*")
+_SEPARADORES_CITA = re.compile(r"[\s`'\",;]+")
+
+
+def _cita_segura(cita):
+    """Defensa en profundidad: ninguna secuencia con forma de ruta que no sea una ruta del repo admitida (fail-closed)."""
+    for token in _SEPARADORES_CITA.split(cita):
+        token = token.strip("([{<)]}>.:!?")
+        if not token or not token.strip("/\\"):
+            continue
+        con_forma = ("/" in token or "\\" in token or "file:" in token.lower() or re.match(r"~.", token)
+                     or re.match(r"[A-Za-z]:", token))
+        if not con_forma:
+            continue
+        if (token[0] in "/~$" or re.match(r"[A-Za-z]:", token) or "${" in token or re.search(r"%[^%/\s]+%", token)
+                or ":" in token or "\\" in token or not _RUTA_REPO_CITA.fullmatch(token)
+                or any(not parte.strip(" .") or parte in (".", "..") for parte in token.split("/"))):
+            return False
+    return True
+
+
 _INVISIBLES_INICIALES = re.compile(r"^[\s\x00-\x1f\x7f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+")
 
 
@@ -2264,7 +2336,7 @@ def _hechos_de_relaciones(episodio, existentes, espacio):
         valores = [r.get("sujeto"), r.get("objeto"), r.get("evidencia")]
         if not all(isinstance(v, str) and v.strip() for v in valores) or "\n" in valores[2] or "\r" in valores[2]:
             continue
-        if _CITA_CON_RUTA.search(valores[2]):
+        if not _cita_segura(valores[2]):
             continue                                                        # CWE-200: la cita no lleva rutas personales
         if _RUTA_ABSOLUTA.match(_sin_invisibles(r["sujeto"])) or _RUTA_ABSOLUTA.match(_sin_invisibles(r["objeto"])):
             continue                                                        # CWE-200: ni rutas absolutas ni del home

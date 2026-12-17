@@ -75,9 +75,9 @@ def test_node_com_no_es_un_node_valido(kairos, tmp_path):
     assert kairos._resolver_node({"PATH": str(carpeta)}) is None
 
 
-def test_el_node_resuelto_es_la_ruta_real_de_un_ejecutable_directo(kairos):
+def test_el_node_se_devuelve_por_su_ruta_original_normalizada_y_es_un_ejecutable_directo(kairos):
     nodo = kairos._resolver_node(_entorno())
-    assert nodo is not None and Path(nodo) == Path(nodo).resolve(strict=True)
+    assert nodo is not None and os.path.samefile(nodo, shutil.which("node")) and os.path.normpath(nodo) == nodo
 
 
 def test_ejecutar_reutiliza_el_binario_negociado_y_no_vuelve_a_localizar(kairos, tmp_path, monkeypatch):

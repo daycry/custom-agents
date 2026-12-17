@@ -332,7 +332,7 @@ def test_install_json_con_node_absoluto_lo_aporta_y_sin_el_se_resuelve_sin_el_cw
     home.mkdir()
     (home / "install.json").write_text(_json.dumps({"bin": str(mjs), "node": nodo, "version": "1.0.0"}), encoding="utf-8")
     env = _entorno(tmp_path)
-    assert kairos.localizar_kairos_mem(env, home)["nodo"] == str(Path(nodo).resolve())
+    assert kairos.localizar_kairos_mem(env, home)["nodo"] == os.path.normpath(nodo)
     (home / "install.json").write_text(_json.dumps({"bin": str(mjs), "node": "relativo/node"}), encoding="utf-8")
     assert "nodo" not in kairos.localizar_kairos_mem(env, home)
     assert kairos.negociar_kairos_mem(env, home)["cli"] == "1"
