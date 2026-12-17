@@ -1333,7 +1333,7 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 - **Revisión**: Lente C (seguridad) obligatoria
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → todos en verde con los flujos de `kairos-mem` incluidos
-  - `python agent-kits/shared/review-lens-select.py --help` → exit 0; la Lente C se activa por las rutas de credenciales y tokens (selección anotada en el ledger)
+  - `python skills/adversarial-review/scripts/review-lens-select.py --help` → exit 0; la Lente C se activa por las rutas de credenciales y tokens (selección anotada en el ledger)
 
 **Criterios de aceptación**
 - [x] Seguridad — Ningún secreto (clave, secreto canario del doble, stdin de `call`) aparece en repo, journal, logs ni errores tras detección, `status` y llamada.
@@ -1352,6 +1352,15 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 - Hallazgo sin corregir: con el `/doctor` por defecto la fila del backend sale «no comprobado» en esta máquina porque dos arranques de Node (`version` y `status`) no caben en el tope de 2,5 s; es del `/doctor`, no una fuga. Queda como observación para la revisión.
 - Suite `skills/knowledge-services/scripts` → `1008 passed, 1 skipped`; subconjunto nuevo de seguridad → `63 passed`.
 - Pendiente: la ronda de Lente C de contexto fresco y su corrección (la lanza el coordinador).
+
+**Evidencia fix1 (2026-12-17)** — RED `a599329`, GREEN `abb660a`:
+- `version` y `contracts.cli`/`contracts.memory` de `version --json` se validan con un patrón estricto (versión numérica con sufijo corto; contratos de 1 a 3 dígitos) antes de mostrarse. Si no casan: error «contrato de CLI no válido» sin repetir el valor, y la salud, `/doctor` y `--check` dicen «versión no válida». El canario va dentro de `version` y de `contracts` (flujo `mem-version-con-canario`, y en `/doctor` y `--check`).
+- El canario compara contra cada elemento de `argv` y contra el stdin en crudo (`_comprobar_llamadas`), no contra `json.dumps`. Con la mutación «meter `--home str(Path.home())` en argv» y con un secreto en el stdin, la comprobación se pone en rojo (test propio).
+- El espía de ficheros cubre `open`, `io.open`, `os.open` y los métodos de `Path`; con la mutación de leer `tokens/` por cada una de esas vías se pone en rojo (test parametrizado).
+- Verificación corregida: `python skills/adversarial-review/scripts/review-lens-select.py --help` → exit 0; salida: `usage: review-lens-select.py [-h] [--base BASE] [--files [FILES ...]] [--json] [--root ROOT]` con `--base`, `--files`, `--json` y `--root`.
+- `scope-check --base 4db7149` → exit 0 (`sin fuera de alcance`).
+
+- Suites: Windows, `test_t32_fix*.py`, `test_deuda_t32.py`, `test_kairos_mem_*.py`, `test_caducidad_credencial_aviso.py`, `test_episodic_relaciones.py` y `test_kairos_hechos_desde_relaciones.py` → `268 passed, 4 skipped`; seguridad (canario, mutaciones, espía, flujos de `kairos-mem`) → `70 passed`. En `python:3.11-slim` (Linux) la pasada completa de `skills/knowledge-services/scripts`, curación, seguridad y `/doctor` da 65 fallos de entorno del contenedor, y el CONJUNTO de fallos es idéntico en el árbol anterior (`4db7149`) y en este: ninguno es nuevo. Curación y curador en Linux → `211 passed`.
 
 **Notas**: Replanificada el 2026-12-17: sin dependencia de T-37 ni de T-38 (canceladas, pasan a `memoria-proveedor`). Reconvertida de «Lente C final de F4 y no-fuga de los flujos OAuth». Cierre de fase: réplica Linux y revisión antes de la Fase 8.
 
@@ -1593,6 +1602,14 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - Regresión de `recertify`: `knowledge-curation-rules.lineas_frontmatter` corta solo por `\n` y se usa en `recertify` y en la comparación canónica, así que una recertificación legítima con U+2028, U+0085, `\x0c` u otros separadores en un valor se aprueba sin alterar el valor.
 - CWE-200: `toca` solo acepta, por lista blanca, rutas relativas al repo con caracteres `[A-Za-z0-9_@+.*-]` separados por `/` (las absolutas del propio repo se relativizan antes); la cita pasa por `sin_rutas`, que sustituye por `[RUTA]` cualquier ruta absoluta, UNC, URI de fichero, del home, sin unidad o con variable de entorno, y el adaptador descarta además cualquier cita con esa forma.
 - Test intermitente: se mantiene el reloj inyectado, y como `@pytest.mark.serie` hace que el fixture devuelva el reloj real (sin `advance`), no se le puede devolver. La cota real era de 6 s frente a 8 s del servidor, margen escaso bajo carga: ahora el servidor bloquea 30 s y la cota es de 15 s, que discrimina un cliente sin plazo y tolera una máquina cargada.
+
+**Evidencia fix2 (2026-12-17)** — RED `a599329`, GREEN `abb660a`:
+- **Important:** `_inspeccionar` resuelve de forma estricta, clasifica el nombre FINAL resuelto y lanza la ruta ORIGINAL normalizada solo si su propio nombre, sin quitarle nada, clasifica igual y no acaba en `.`, espacio o separador. `x.cmd\.` sigue rechazado y un enlace `kairos-mem` hacia un lanzador que mira `argv[0]` (Volta, snap) funciona. Igual para `node` (`_resolver_node`, `_nodo_resuelto`). Prueba en Linux con un enlace simbólico hacia un lanzador de `sh` que falla si se le llama por su nombre real; la sonda `linux_symlink.py` en `python:3.11-slim` da `OK /opt/bin/kairos-mem 1`, y los ficheros `test_t32_fix2.py`, `test_t32_fix1.py` y `test_deuda_t32.py` dan `150 passed, 11 skipped` en ese contenedor.
+- **Minor 2:** el RED del rechazo comprueba el mensaje («no se puede lanzar tal cual»), no solo que falle. **Minor 3:** las pruebas de «mata el árbol» exigen el centinela del nieto (si no arrancó, fallan) y usan plazos de 8 s para que arranque antes del corte. **Minor 4:** una ruta no resoluble da su propio mensaje («ruta no resoluble»), distinto del de shim, y un candidato del PATH o de `install.json` descartado queda en el error («se descartó …»).
+- **Minor 5:** `toca` admite letras Unicode, espacios, `[]`, `()`, `$` dentro de un segmento, `+`, `,`, `@` y `-` (`app/[slug]/page.tsx`, `app/(auth)/x.tsx`, `routes/$id.tsx`, `docs/guía.md`, `mi fichero.md`) y rechaza raíz, unidad (también `C:`), `~` y `$` al inicio, `${`, `%VAR%`, `..` que escape, `:` y `\`.
+- **Minor 6:** la cita es fail-closed (`evidencia_segura` en el núcleo y `_cita_segura` en el adaptador): cualquier secuencia con forma de ruta (`/`, `\`, `~x`, `X:`, `file:`, `//`) que no sea exactamente una ruta del repo admitida descarta la relación entera; se acabó la redacción a medias (`C:\Users\Juan persona\datos`). Para `toca`, si la línea citada no es segura, la evidencia se construye desde la ruta ya admitida (`- **Archivos**: `ruta``), porque la propia ruta ya pasó la lista blanca.
+- Además: se quita el cierre manual de las tuberías tras matar el árbol (en Windows `close()` espera al hilo lector y podía colgarse), que apareció al hacer que las pruebas lancen de verdad al nieto.
+- Pruebas y `scope-check --base 4db7149` → exit 0 (`sin fuera de alcance`).
 
 **Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions).
 
