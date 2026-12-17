@@ -1498,14 +1498,14 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 - **Descripción**: Replicar `ci.yml` en `python:3.11-slim` (normalizando CRLF con `git -c core.autocrlf=false archive`) y correr linter, evals y suites. Ningún rojo «de siempre» se acepta: se investiga y se arregla. El mismo método se aplica al cierre de cada fase.
 - **Changelog**: La iniciativa pasa la integración continua en Linux antes de publicarse.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 1,87h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real —
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
 - **Previsión IA**: 792k in / 69k out tok · 6,8 €
 - **Dependencias**: T-30
 - **Tipo**: test
-- **Archivos**: `tests/`, `evals/`, `scripts/`
+- **Archivos**: `tests/`, `evals/`, `scripts/`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python scripts/lint_plugin.py && python evals/check.py` → 0 errores y evals en verde
@@ -1520,7 +1520,10 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - [ ] Investigar cualquier rojo
 - [ ] Comparar conjuntos, no cuentas, con los fallos conocidos de Windows
 
-**Notas**: sin notas.
+**Notas**: Añadidos a `Archivos` (2026-12-17, a petición del coordinador) los ficheros del corpus de redacción de Kairos: puerta final de suites; la copia vendorizada de `docs/contracts/redaction-cases.json` se actualiza al commit `9881e52` de la rama de identidad de Kairos, con su hash registrado junto a la copia y en el test.
+
+
+RED: `agent-kits/shared/test_redact_para.py` falló con corpus de redaccion 9881e52: 3 failed (hash y commit de la copia, los 5 casos pendientes de kairos-mem y el recuento de saltados aun no existen en la copia vendorizada) · 2026-12-17.
 
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 

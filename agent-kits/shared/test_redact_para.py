@@ -73,12 +73,51 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
     assert set(copias) == {"privacy-client-copy.mjs", _CONTRATO.name}
     for nombre, sha256 in {
         "privacy-client-copy.mjs": "e5ee6d78240d7641a285d6aa6d2dc6c1dd45e08c01ebc08aabdd1840a1c827ba",
-        _CONTRATO.name: "459f787eced6a40e8e931740b2e2d0b0f0282a36b0033a016e08cccd34c9b825",
+        _CONTRATO.name: "76a1f0510c744d6a187759c9591080dc8b6c6538fa34c0d6ebd08d44b2ede353",
     }.items():
         assert _sha256_lf(FIXTURES / nombre) == copias[nombre]["sha256"] == sha256
         assert copias[nombre]["sha256_bytes_origen"] == sha256
     assert _CONTRATO_PRIVACIDAD["schema"] == "kairos/redaction-cases/v2"
-    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"])
+    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"]) == 715
+    assert copias[_CONTRATO.name]["commit"] == "9881e5229b4a1f8bc90f104ede23e53cd1820c03"
+    assert copias[_CONTRATO.name]["ultimo_cambio_del_fichero"] == "9881e52"
+
+
+# ---- `<private>` sin cerrar: el corpus lo descarta hasta el final y marca el caso con `client_pending` ------------
+_PENDIENTES = [caso for caso in _CONTRATO_PRIVACIDAD["cases"] if "client_pending" in caso]
+_IDS_PENDIENTES = ["private-unclosed-to-end", "private-unclosed-only-tag", "private-closed-then-unclosed",
+                   "private-nested-unclosed-inner-closed", "private-unclosed-in-json-string"]
+
+
+def _cumple_el_corpus(caso):
+    """True si `redactar_para` cumple el caso tal como lo pide el corpus; False si no lo trata (<private> sin cerrar)."""
+    try:
+        salida = redact.redactar_para(caso["input"], MARCA)
+    except redact.RedaccionInvalida:
+        return False
+    return (all(fragmento not in salida for fragmento in caso["must_remove"])
+            and all(fragmento in salida for fragmento in caso["must_keep"]))
+
+
+def test_el_corpus_marca_exactamente_5_casos_pendientes_y_solo_de_kairos_mem():
+    assert [caso["id"] for caso in _PENDIENTES] == _IDS_PENDIENTES
+    assert {caso["client_pending"] for caso in _PENDIENTES} == {"kairos-mem"}
+
+
+@pytest.mark.parametrize("caso", _PENDIENTES, ids=lambda caso: caso["id"])
+def test_private_sin_cerrar_se_cumple_o_se_salta_solo_si_el_cliente_pendiente_no_es_custom_agents(caso):
+    if _cumple_el_corpus(caso):
+        return                                                    # si `redact.py` ya lo implementa, lo cumple
+    if caso["client_pending"] != "custom-agents":
+        pytest.skip(f"`<private>` sin cerrar lo implementa {caso['client_pending']} (captura del journal)")
+    pytest.fail("el corpus pide este caso a custom-agents y `redact.py` no lo cumple")
+
+
+def test_los_saltados_son_exactamente_5_y_nada_mas_se_puede_saltar():
+    saltados = [caso["id"] for caso in _PENDIENTES if not _cumple_el_corpus(caso) and caso["client_pending"] != "custom-agents"]
+    assert len(saltados) == 5 and saltados == _IDS_PENDIENTES
+    # Ningún otro caso del corpus lleva la marca ni se puede saltar: solo `client_pending` lo permite.
+    assert [caso["id"] for caso in _CONTRATO_PRIVACIDAD["cases"] if "client_pending" in caso] == _IDS_PENDIENTES
 
 
 @pytest.mark.parametrize("caso_id", [
