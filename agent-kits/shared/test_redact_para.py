@@ -85,8 +85,27 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
 
 # ---- `<private>` sin cerrar: el corpus lo descarta hasta el final y marca el caso con `client_pending` ------------
 _PENDIENTES = [caso for caso in _CONTRATO_PRIVACIDAD["cases"] if "client_pending" in caso]
+# Desde el commit 5443126 del corpus (T-31 fix1) el contrato marca 28 casos con `client_pending: kairos-mem`:
+# - 14 de `<private>` (bloque sin cerrar, etiqueta cortada, bloque dentro de un secreto...), que implementa kairos-mem en
+#   la captura del journal y que este cliente NO trata: se saltan;
+# - 14 de asignaciones con nombre pegadas a otra, XML y separadores Unicode, que Kairos aun no tenia en su propio cliente
+#   y que ESTE cliente si cumple: no se pueden saltar (`test_los_pendientes_con_nombre_los_cumple_este_cliente`).
 _IDS_PENDIENTES = ["private-unclosed-to-end", "private-unclosed-only-tag", "private-closed-then-unclosed",
-                   "private-nested-unclosed-inner-closed", "private-unclosed-in-json-string"]
+                   "private-nested-unclosed-inner-closed", "private-unclosed-in-json-string",
+                   "private-block-across-json-strings", "private-unclosed-hides-later-json-array-values",
+                   "private-unclosed-hides-later-json-members", "private-tag-cut-at-the-end",
+                   "private-tag-cut-with-spaces-at-the-end", "private-tag-cut-in-json-string",
+                   "private-block-opened-inside-a-secret-json-member",
+                   "private-block-opened-inside-a-curl-password-argument",
+                   "private-block-after-duplicate-json-members-in-document-order"]
+_IDS_PENDIENTES_CON_NOMBRE = [
+    "named-setter-value-swallows-next-assignment-quoted", "named-setter-value-swallows-next-assignment-yaml",
+    "named-indexed-value-swallows-next-assignment", "named-env-item-value-swallows-next-assignment",
+    "named-placeholder-glued-to-next-assignment", "named-plain-value-swallows-next-assignment",
+    "named-xml-setting-with-attribute-between-key-and-value", "named-xml-element-cdata",
+    "named-xml-property-with-nested-value-element", "named-env-item-backslash-path",
+    "named-indexed-small-equals-sign-spaced", "named-indexed-full-width-equals-sign",
+    "named-setter-lower-case-name-after-a-flag", "named-xml-self-closed-key-then-text"]
 
 
 def _cumple_el_corpus(caso):
@@ -99,9 +118,17 @@ def _cumple_el_corpus(caso):
             and all(fragmento in salida for fragmento in caso["must_keep"]))
 
 
-def test_el_corpus_marca_exactamente_5_casos_pendientes_y_solo_de_kairos_mem():
-    assert [caso["id"] for caso in _PENDIENTES] == _IDS_PENDIENTES
+def test_el_corpus_marca_exactamente_28_casos_pendientes_y_solo_de_kairos_mem():
+    assert [caso["id"] for caso in _PENDIENTES if caso["id"].startswith("private-")] == _IDS_PENDIENTES
+    assert [caso["id"] for caso in _PENDIENTES if not caso["id"].startswith("private-")] == _IDS_PENDIENTES_CON_NOMBRE
+    assert len(_PENDIENTES) == 28
     assert {caso["client_pending"] for caso in _PENDIENTES} == {"kairos-mem"}
+
+
+@pytest.mark.parametrize("caso_id", _IDS_PENDIENTES_CON_NOMBRE)
+def test_los_pendientes_con_nombre_los_cumple_este_cliente(caso_id):
+    """Marcados `client_pending` por el cliente de Kairos, pero con asignaciones que `redact.py` SI trata: no se saltan."""
+    assert _cumple_el_corpus(_CASOS_CONTRATO[caso_id]), caso_id
 
 
 @pytest.mark.parametrize("caso", _PENDIENTES, ids=lambda caso: caso["id"])
@@ -113,11 +140,51 @@ def test_private_sin_cerrar_se_cumple_o_se_salta_solo_si_el_cliente_pendiente_no
     pytest.fail("el corpus pide este caso a custom-agents y `redact.py` no lo cumple")
 
 
-def test_los_saltados_son_exactamente_5_y_nada_mas_se_puede_saltar():
+def test_los_saltados_son_exactamente_14_de_private_y_nada_mas_se_puede_saltar():
     saltados = [caso["id"] for caso in _PENDIENTES if not _cumple_el_corpus(caso) and caso["client_pending"] != "custom-agents"]
-    assert len(saltados) == 5 and saltados == _IDS_PENDIENTES
+    assert len(saltados) == 14 and saltados == _IDS_PENDIENTES
     # Ningún otro caso del corpus lleva la marca ni se puede saltar: solo `client_pending` lo permite.
-    assert [caso["id"] for caso in _CONTRATO_PRIVACIDAD["cases"] if "client_pending" in caso] == _IDS_PENDIENTES
+    assert sorted(caso["id"] for caso in _CONTRATO_PRIVACIDAD["cases"] if "client_pending" in caso) == sorted(
+        _IDS_PENDIENTES + _IDS_PENDIENTES_CON_NOMBRE)
+
+
+# ---- `payload_cases` (sección opcional del corpus): payloads completos, con sus campos y su `structured` -------------
+# `redactar_estructura_para` redacta CADA cadena de un payload por separado; lo que piden estos casos es mayormente la semántica
+# de un `<private>` abierto que oculta TODO lo posterior del payload (título, contenido, evidencia, tags, facts), y eso lo
+# implementa kairos-mem. Aquí se cumple lo que este cliente trata (un payload sin bloque, uno con el bloque cerrado, y los dos
+# que el servidor RECHAZA: este cliente también) y el resto se salta con su motivo, con la lista cerrada.
+_PAYLOADS = _CONTRATO_PRIVACIDAD["payload_cases"]
+_IDS_PAYLOADS_SALTADOS = [
+    "payload-open-block-in-title-hides-every-later-field", "payload-open-block-in-the-middle-keeps-what-precedes-it",
+    "payload-block-in-evidence-hides-tags-and-facts", "payload-block-opened-inside-a-secret-json-member",
+    "payload-block-opened-inside-a-curl-password-argument", "payload-tag-cut-at-the-end-of-the-title-hides-the-content",
+    "payload-duplicate-json-members-follow-document-order", "payload-open-block-hides-the-strings-of-structured",
+    "payload-open-block-in-the-facts-reaches-structured"]
+
+
+def _cumple_el_payload(caso):
+    try:
+        limpio = redact.redactar_estructura_para(caso["payload"], MARCA)
+    except redact.RedaccionInvalida:
+        return "error" in caso
+    if "error" in caso:
+        return False
+    texto = json.dumps(limpio, ensure_ascii=False)
+    return all(fragmento not in texto for fragmento in caso["must_remove"])
+
+
+def test_el_corpus_trae_13_payloads_todos_de_kairos_mem():
+    assert len(_PAYLOADS) == 13 and {caso["client_pending"] for caso in _PAYLOADS} == {"kairos-mem"}
+
+
+def test_los_payloads_saltados_son_exactamente_los_de_bloque_abierto():
+    assert [caso["id"] for caso in _PAYLOADS if not _cumple_el_payload(caso)] == _IDS_PAYLOADS_SALTADOS
+
+
+@pytest.mark.parametrize("caso", _PAYLOADS, ids=lambda caso: caso["id"])
+def test_payload_cases_se_cumplen_o_se_saltan_solo_por_el_bloque_abierto_de_kairos_mem(caso):
+    if not _cumple_el_payload(caso):
+        pytest.skip("el `<private>` abierto que oculta lo posterior del payload lo implementa kairos-mem")
 
 
 # ---- El corpus ENTERO: nada queda fuera sin decirlo --------------------------------------------------------------

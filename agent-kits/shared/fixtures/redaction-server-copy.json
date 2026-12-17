@@ -24,7 +24,7 @@
       "ultimo_cambio_del_fichero": "cf4f09b",
       "sha256": "0980e326c1e6ab2bc50c2b2420db88246cacd3b4a9768433bb32493ca712bc0a",
       "sha256_bytes_origen": "0980e326c1e6ab2bc50c2b2420db88246cacd3b4a9768433bb32493ca712bc0a",
-      "nota": "715 casos; 5 de `<private>` sin cerrar llevan `client_pending: kairos-mem` (los implementa kairos-mem en la captura del journal)"
+      "nota": "744 casos y 13 `payload_cases`; 14 casos de `<private>` y 9 payloads de bloque abierto los implementa kairos-mem; otros 14 llevan `client_pending` por el cliente de Kairos y este cliente los cumple"
     }
   }
 }

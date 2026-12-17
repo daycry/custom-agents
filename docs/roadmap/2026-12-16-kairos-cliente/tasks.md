@@ -1457,7 +1457,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - **Verificación**:
   - `python scripts/export-interop.py --check` → exit 0
   - `python scripts/lint_plugin.py` → 0 errores
-  - `python -m pytest -q tests/test_context_footprint.py tests/test_source_snapshot.py tests/test_skill_size.py` → en verde
+  - `python -m pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py tests/test_skill_size.py` → en verde
 
 **Criterios de aceptación**
 - [x] Las piezas nuevas sirven a Claude Code, Codex y OpenCode; `export-interop.py --check` en verde. — no hay piezas nuevas de `agents/`, `commands/` ni `hooks/` en este cambio; `--check` en verde.
@@ -1479,6 +1479,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 **Notas**: Replanificada el 2026-12-17: absorbe la parte de T-39 que solo concierne a `kairos-cliente` (el CHANGELOG de lo ya hecho); sin cambio de presupuesto.
 
+**Evidencia fix1 (2026-12-18):** las rutas de la Verificación apuntaban a `tests/`, pero `test_context_footprint.py` y `test_source_snapshot.py` viven en `agent-kits/shared/`. Corregida: `python -m pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py tests/test_skill_size.py` → `84 passed, 1 skipped`.
+
 ### T-31 — Réplica de `ci.yml` en Linux y puerta final de suites
 
 - **Descripción**: Replicar `ci.yml` en `python:3.11-slim` (normalizando CRLF con `git -c core.autocrlf=false archive`) y correr linter, evals y suites. Ningún rojo «de siempre» se acepta: se investiga y se arregla. El mismo método se aplica al cierre de cada fase.
@@ -1490,7 +1492,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - **Previsión IA**: 792k in / 69k out tok · 6,8 €
 - **Dependencias**: T-30
 - **Tipo**: test
-- **Archivos**: `tests/`, `evals/`, `scripts/`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_ledger_write_hitos.py`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `tests/test_suite_evidence.py`, `agent-kits/shared/redact.py`, `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/privacy-client-copy.mjs`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/test_ledger_write_cancelacion.py`
+- **Archivos**: `tests/`, `evals/`, `scripts/`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_ledger_write_hitos.py`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `tests/test_suite_evidence.py`, `agent-kits/shared/redact.py`, `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/privacy-client-copy.mjs`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/test_ledger_write_cancelacion.py`, `agent-kits/shared/test_redact_cabecera_sensible_anidada.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python scripts/lint_plugin.py && python evals/check.py` → 0 errores y evals en verde
@@ -1539,6 +1541,15 @@ RED: `agent-kits/shared/test_redact_cabecera_sensible_anidada.py` falló con 22 
 
 RED: `agent-kits/shared/test_redact_para.py (corpus, oraculo y cliente revendorizados a 5443126)` falló con 2 failed: el corpus pasa de 5 a 28 casos con client_pending (14 son private-* de kairos-mem y 14 named-* que este cliente cumple) y de 715 a 744 casos mas 13 payload_cases · 2026-12-17.
 
+**Evidencia fix1 (2026-12-18)** — RED `8cd5c4e` y `cda630f`, GREEN `28247c1` y el commit de la revendorización:
+- **Important (CWE-532):** un valor sin comillas ya no absorbe la cabecera de otra asignación sensible. Regla general en `_asignaciones_para`: el valor sin comillas se acorta en la cabecera de la SIGUIENTE asignación sensible (índice precalculado una sola vez, `_siguientes_sensibles`, y `_fin_sin_comillas(..., tope)` que no recorre el resto del texto), y esa cabecera se analiza sola. Las 5 reproducciones y el caso genérico antiguo `DB_PASS=token: x` son casos de test; ninguna salida contiene `hunter2xyz`. Fuzz diferencial determinista (10 exteriores x 5 nombres x 11 interiores x 6 conectores = 3 300 combinaciones) y encadenados de tres asignaciones.
+- **Minor, variantes cercanas cubiertas:** atributos entre `key` y `value` de `<add>` (`xdt:Transform`), `<password><![CDATA[…]]></password>` (también CDATA sin cerrar), `<property name="…"><value>…</value></property>`, `Set-Item Env:\SECRET_KEY` y `Env:/`, `os.environ[…]` con `﹦` (U+FE66) y `＝` (U+FF1D), `set -x api_token v` (minúsculas solo con bandera: la prosa «set up the token later» no se toca) y `<entry key="…" />x</entry>`.
+- **Coste:** `test_el_coste_de_las_cabeceras_pegadas_es_lineal` (4 000 contra 16 000 repeticiones, 4 formas); a 5 000, 10 000 y 20 000 repeticiones `password=${PW}api_key=` tarda 0,20 s, 0,39 s y 0,92 s (CPU) y `set -x API_TOKEN password=` 0,28 s, 0,75 s y 1,39 s. Una primera versión rehacía la búsqueda del fin del valor por cada nombre y era cuadrática (no terminaba a 20 000); el tope lo resuelve. Los casos `assignment`/`prefixed_assignment` de `test_redact.py` siguen en verde.
+- **Revendorización a Kairos `5443126`** (solo lectura con `git show 5443126:<ruta>`; sin rutas de su repo en nada versionado): corpus `docs/contracts/redaction-cases.json` sha256 `0980e326c1e6ab2bc50c2b2420db88246cacd3b4a9768433bb32493ca712bc0a` (744 casos y 13 `payload_cases`; antes 715); oráculo `server/memory_platform/privacy.py` sha256 de los bytes del origen `4bde952193e7431890b57de1f42814af826068dfe98506d2f0ed36d0fdb3d7aa` y con finales de línea LF `378fcbeca5ae73455199ecf59056820dfb3ab19cc4f965475e95dffd959169f1`; cliente `client/lib/privacy.mjs` sin cambios desde `6a13203` (sha256 `fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b`). Los 29 casos nuevos son esperados del corpus: 13 de `<private>` (los 9 marcados `client_pending` se saltan por ser de kairos-mem y los otros 4 los cumple este cliente) y 16 `named-*` que este cliente cumple (10 con salida idéntica a la esperada y 6 con el mismo contrato `must_remove`/`must_keep` pero dejando la cabecera anidada visible, `API_TOKEN password="[REDACTED]"`, en lugar de sobre-redactarla; no redacta de más).
+- **Lista de sobre-redacción:** sigue en 38; ninguno de los 38 cumple ya `must_keep` con el oráculo nuevo, así que ninguno se quita ni se añade ninguno.
+- **Casos pendientes:** cambia el número. Con `5443126` hay 28 casos con `client_pending: kairos-mem` (antes 5): 14 de `<private>` (sin cerrar, etiqueta cortada, bloque dentro de un secreto…), que se saltan porque los implementa kairos-mem, y 14 `named-*` que este cliente SÍ cumple y que ya no se pueden saltar (`test_los_pendientes_con_nombre_los_cumple_este_cliente`). `payload_cases` (13, todos kairos-mem) se cubren con `redactar_estructura_para`: se cumplen 4 (un payload sin bloque, uno con el bloque cerrado y los 2 que el servidor rechaza, que este cliente también rechaza) y se saltan 9, la lista cerrada de los de bloque abierto; `test_los_payloads_saltados_son_exactamente_los_de_bloque_abierto` fija esa lista.
+- Suites: `test_redact_para.py` (corpus entero con el oráculo nuevo), `test_redact.py`, `test_redact_cabecera_sensible_anidada.py` (29 pasan; 22 fallaban antes): `3382 passed, 44 skipped` con doctor, diagnostic-report y panel.
+
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.
@@ -1549,7 +1560,7 @@ RED: `agent-kits/shared/test_redact_para.py (corpus, oraculo y cliente revendori
 - **Previsión IA**: 1,98M in / 172k out tok · 17 €
 - **Dependencias**: T-30
 - **Tipo**: devops
-- **Archivos**: `docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, `install/`, `tests/`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_lanzamiento_seguro_y_relaciones.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_kairos_recibo_con_huella_cruda.py`, `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/knowledge-curator/curator-gate.py`, `agent-kits/shared/test_knowledge_curation_recertify_texto_y_separadores.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`, `skills/knowledge-services/scripts/test_kairos_ruta_resuelta_y_toca_por_lista_blanca.py`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/scripts/test_kairos_enlaces_diagnosticos_y_cita_fail_closed.py`, `skills/knowledge-services/scripts/test_kairos_ventana_hogar_y_doctor.py`, `agent-kits/shared/test_knowledge_curation_recertify_t32.py`, `skills/knowledge-services/scripts/test_deuda_t32.py`, `skills/knowledge-services/scripts/test_deuda_t32_recibos.py`, `skills/knowledge-services/scripts/test_t32_fix1.py`, `skills/knowledge-services/scripts/test_t32_fix2.py`, `skills/knowledge-services/scripts/test_t32_fix3.py`
+- **Archivos**: `docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, `install/`, `tests/`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_lanzamiento_seguro_y_relaciones.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_kairos_recibo_con_huella_cruda.py`, `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/knowledge-curator/curator-gate.py`, `agent-kits/shared/test_knowledge_curation_recertify_texto_y_separadores.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`, `skills/knowledge-services/scripts/test_kairos_ruta_resuelta_y_toca_por_lista_blanca.py`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/scripts/test_kairos_enlaces_diagnosticos_y_cita_fail_closed.py`, `skills/knowledge-services/scripts/test_kairos_ventana_hogar_y_doctor.py`, `agent-kits/shared/test_knowledge_curation_recertify_t32.py`, `skills/knowledge-services/scripts/test_deuda_t32.py`, `skills/knowledge-services/scripts/test_deuda_t32_recibos.py`, `skills/knowledge-services/scripts/test_t32_fix1.py`, `skills/knowledge-services/scripts/test_t32_fix2.py`, `skills/knowledge-services/scripts/test_t32_fix3.py`, `agent-kits/shared/test_doctor.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-12-16-kairos-cliente/tasks.md` → exit 0 y sin aviso de tamaño
@@ -1633,6 +1644,12 @@ RED: `skills/knowledge-services/scripts/test_kairos_ventana_hogar_y_doctor.py` f
 
 
 RED: `agent-kits/shared/test_doctor.py::test_panel_json_con_la_raiz_bajo_el_hogar_conserva_el_alcance_del_proyecto_real` falló con scope_mismatch: la proyeccion del panel salia del informe ya anonimizado y el scope_key se calculaba sobre ~/proyecto · 2026-12-17.
+
+**Evidencia fix5 — último intento del ciclo 2 (2026-12-18)** — RED `8cd5c4e`, GREEN `28247c1`:
+- **Important:** `--panel-json` proyecta ahora desde el informe CRUDO (`projection.project(crudo)`), no desde el ya anonimizado: el `scope_key` es un hash de la raíz REAL y `consume(report, project=<raíz>)` ya no da `scope_mismatch` en un proyecto dentro del hogar. `--json` y Markdown siguen pasando por `abreviar_hogar`, y la salida del panel sigue sin la ruta del hogar (la proyección filtra por lista blanca y la salida pasa por `redactar`).
+- Test RED `test_doctor.py::test_panel_json_con_la_raiz_bajo_el_hogar_conserva_el_alcance_del_proyecto_real` (raíz bajo un HOME ficticio): falló con `scope_mismatch`; en verde con el arreglo, y afirma que ni el hogar ni su nombre están en la salida.
+- **Minor:** la entrada de `test_se_lanza_la_ruta_original_normalizada_sin_rodeos` se construye como cadena (`str(tmp_path/"b") + os.sep + "." + os.sep + "kairos-mem.mjs"`) y afirma `"." + os.sep in rodeo` antes de comparar. Mutante demostrado: con `_inspeccionar` devolviendo `original` en vez de `os.path.normpath(original)` el test falla (`1 failed, 1 passed`); restaurado, `2 passed`.
+- Suites: `test_doctor.py`, `test_diagnostic_report.py`, `test_redact*.py`, `test_seguridad_transversal_kairos_cliente.py` y las del panel (`skills/plugin-panel/scripts/test_*.py`) más la ruta resuelta: `3382 passed, 44 skipped`.
 
 ### T-39 — Migración a la v5.0.0: CHANGELOG de cambios incompatibles, guía ES y EN y detección de la configuración antigua en `/doctor`
 
