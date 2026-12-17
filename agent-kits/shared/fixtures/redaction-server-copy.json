@@ -19,9 +19,11 @@
     },
     "redaction-cases-copy.json": {
       "origen": "repo knowledge-graphs, `docs/contracts/redaction-cases.json`",
-      "ultimo_cambio_del_fichero": "a24d937",
-      "sha256": "459f787eced6a40e8e931740b2e2d0b0f0282a36b0033a016e08cccd34c9b825",
-      "sha256_bytes_origen": "459f787eced6a40e8e931740b2e2d0b0f0282a36b0033a016e08cccd34c9b825"
+      "commit": "9881e5229b4a1f8bc90f104ede23e53cd1820c03",
+      "ultimo_cambio_del_fichero": "9881e52",
+      "sha256": "76a1f0510c744d6a187759c9591080dc8b6c6538fa34c0d6ebd08d44b2ede353",
+      "sha256_bytes_origen": "76a1f0510c744d6a187759c9591080dc8b6c6538fa34c0d6ebd08d44b2ede353",
+      "nota": "715 casos; 5 de `<private>` sin cerrar llevan `client_pending: kairos-mem` (los implementa kairos-mem en la captura del journal)"
     }
   }
 }
