@@ -1298,12 +1298,12 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 **Criterios de aceptación**
 - [x] Seguridad — Ningún secreto (clave, secreto canario del doble, stdin de `call`) aparece en repo, journal, logs ni errores tras detección, `status` y llamada.
 - [x] El adaptador no abre ningún fichero de credenciales de `kairos-mem` (solo `~/.kairos/install.json` para localizar el binario).
-- [ ] Lente C sin Critical/Important abiertos.
+- [x] Lente C sin Critical/Important abiertos. — intento 2 limpio (`d7b1231`).
 
 **Subtareas**
 - [x] Enganchar los flujos de `kairos-mem` al canario
-- [ ] Lente C de contexto fresco
-- [ ] Corregir Critical/Important
+- [x] Lente C de contexto fresco — intentos 1 (`c10161e`) y 2 (`d7b1231`).
+- [x] Corregir Critical/Important — no hubo ninguno; los Minor se corrigieron en el fix1.
 
 **Evidencia (2026-12-17)** — RED `d1082dc`, GREEN `7188ddd`:
 - `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` engancha los flujos de `kairos-mem` al canario, con el doble de la CLI en Node: detección y negociación, `status` y salud, `call` con cada código de salida (2, 3, 4, 5, 6, 7, 8 y 64), `/doctor`, `--check` y la captura episódica real por `episodic-sync` (rechazo 422, transitorio 429, incierto y sin sesión). El doble emite canarios en `message`, en el stderr, en `server_code`, en `status` (`token`, `access_token`, `project_id`) y en el `version`, y el hogar del usuario trae un almacén de credenciales con canarios.
@@ -1321,6 +1321,8 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 - `scope-check --base 4db7149` → exit 0 (`sin fuera de alcance`).
 
 - Suites: Windows, `test_t32_fix*.py`, `test_deuda_t32.py`, `test_kairos_mem_*.py`, `test_caducidad_credencial_aviso.py`, `test_episodic_relaciones.py` y `test_kairos_hechos_desde_relaciones.py` → `268 passed, 4 skipped`; seguridad (canario, mutaciones, espía, flujos de `kairos-mem`) → `70 passed`. En `python:3.11-slim` (Linux) la pasada completa de `skills/knowledge-services/scripts`, curación, seguridad y `/doctor` da 65 fallos de entorno del contenedor, y el CONJUNTO de fallos es idéntico en el árbol anterior (`4db7149`) y en este: ninguno es nuevo. Curación y curador en Linux → `211 passed`.
+
+**Cierre de la revisión (2026-12-17):** Lente C de contexto fresco hecha en el intento 1 (`c10161e`: 0 Critical ni Important, 4 Minor corregidos en el fix1) y en el intento 2 (`d7b1231`: limpio, 1 Minor a deuda de T-32, resuelto en el fix3 de T-32: el canario compara contra los valores decodificados de cada campo, no contra `json.dumps`, y así salió y se corrigió que `/doctor` repetía el hogar). No hubo Critical ni Important que corregir.
 
 **Notas**: Replanificada el 2026-12-17: sin dependencia de T-37 ni de T-38 (canceladas, pasan a `memoria-proveedor`). Reconvertida de «Lente C final de F4 y no-fuga de los flujos OAuth». Cierre de fase: réplica Linux y revisión antes de la Fase 8.
 
@@ -1570,6 +1572,12 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - **Minor 6:** la cita es fail-closed (`evidencia_segura` en el núcleo y `_cita_segura` en el adaptador): cualquier secuencia con forma de ruta (`/`, `\`, `~x`, `X:`, `file:`, `//`) que no sea exactamente una ruta del repo admitida descarta la relación entera; se acabó la redacción a medias (`C:\Users\Juan persona\datos`). Para `toca`, si la línea citada no es segura, la evidencia se construye desde la ruta ya admitida (`- **Archivos**: `ruta``), porque la propia ruta ya pasó la lista blanca.
 - Además: se quita el cierre manual de las tuberías tras matar el árbol (en Windows `close()` espera al hilo lector y podía colgarse), que apareció al hacer que las pruebas lancen de verdad al nieto.
 - Pruebas y `scope-check --base 4db7149` → exit 0 (`sin fuera de alcance`).
+
+**Evidencia fix3 — ciclo nuevo (2026-12-17)** — RED `aef1cd1`, GREEN `643f4b7`:
+- **Important (CWE-200):** `_ventana` valida la línea ENTERA antes de recortar y devuelve `None` si no es segura; una línea insegura no se recorta nunca. Los llamadores usan la evidencia sintetizada desde la ruta admitida (`toca`) o una de reserva. Pruebas con una línea de Archivos de más de 300 caracteres y una ruta ajena (`/home/…`, `C:/Users/…`, `D:\Users\…`) antes del corte, en el núcleo y en el adaptador.
+- **Minor:** el diagnóstico de un candidato descartado nombra el origen (`KAIROS_MEM_BIN`, `PATH`, `install.json`) y sustituye el hogar por `~` (`_abreviar_hogar`) en la salud, `/doctor`, `--check` y los errores. Se rechazan las rutas originales con componentes `..` antes de normalizar. El test del plazo total ahora tiene un plazo total (8 s) claramente menor que el de la llamada (30 s) y un test del mutante que ignora `deadline_at` que exige que tarde.
+- **De la CI:** `/doctor` muestra `~` en lugar del hogar en las filas del informe (`abreviar_hogar`, aplicado solo a `que`, `detalle` y `arreglo` y no a `--panel-json`; los consumidores del informe son los tests de doctor y el `--json`, que siguen verdes). `episodic_relations.py` reconfigura los streams al arrancar y el linter ya no avisa.
+- Resultado de las suites: Windows: `test_t32_fix1/2/3`, `test_deuda_t32`, `test_kairos_mem_deteccion`, `test_episodic_relaciones` y `test_kairos_hechos_desde_relaciones` → `243 passed, 4 skipped` (y el fix1 corregido: 6 passed); seguridad transversal y `/doctor` → `437 passed, 1 skipped`. Réplica fiel en `t23m:ci` lanzada al cerrar (ver el resumen).
 
 **Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions).
 
