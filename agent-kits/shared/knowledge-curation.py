@@ -520,7 +520,7 @@ def _evidence(root, raw):
     """Registros de las fuentes de `docs/knowledge/evidence/<fecha>-<slug>/` de la entrada final: ruta, hash del
     original, texto REDACTADO y si la redaccion cambio algo. El original no se copia ni se modifica."""
     rules = _module('knowledge-curation-rules.py')
-    paths, errors = rules.fuentes_de_evidencia(_payload(raw.decode('utf-8'))[1].get('fuentes'))
+    paths, errors = rules.fuentes_de_evidencia(_payload(raw.decode('utf-8-sig'))[1].get('fuentes'))
     if errors:
         raise _Failure('invalid_evidence_source', 1, errors)
     records = []
