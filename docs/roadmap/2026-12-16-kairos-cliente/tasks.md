@@ -1211,7 +1211,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 
 - **Descripción**: `/doctor` avisa ⚠ a 14 días o menos de la caducidad y ❌ al caducar, con el `expires_at` de `kairos-mem status --json --root <dir>` (`{logged_in, resource, project_id, scopes, expires_at, capture}`). No usa `token`: el token nunca entra en el plugin. Sin `expires_at` no avisa; con `logged_in: false` o exit 2/3 el remedio es `kairos-mem login`.
 - **Changelog**: `/doctor` avisa 14 días antes de que caduque la credencial de Kairos y dice cómo reconectar.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real —
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
@@ -1225,13 +1225,18 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
   - `python -m pytest -q skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` → todos en verde, incl. `expired`, `logged_in: false` y `expires_at` ausente → sin aviso de caducidad
 
 **Criterios de aceptación**
-- [ ] [GWT] CA-20 — Dado un `expires_at` a 14 días o menos devuelto por `kairos-mem status`, Cuando corre `/doctor`, Entonces avisa de la caducidad y el remedio es `kairos-mem login`.
-- [ ] Un `status` sin `expires_at` no es un error ni genera aviso, y el adaptador nunca llama a `kairos-mem token`.
+- [x] [GWT] CA-20 — Dado un `expires_at` a 14 días o menos devuelto por `kairos-mem status`, Cuando corre `/doctor`, Entonces avisa de la caducidad y el remedio es `kairos-mem login`.
+- [x] Un `status` sin `expires_at` no es un error ni genera aviso, y el adaptador nunca llama a `kairos-mem token`.
 
 **Subtareas**
-- [ ] RED: expires_at a 14 días, ya caducado, no logueado y ausente (doble del contrato v1)
-- [ ] Aviso y estado en `/doctor`
-- [ ] Remedio con `kairos-mem login`
+- [x] RED: expires_at a 14 días, ya caducado, no logueado y ausente (doble del contrato v1)
+- [x] Aviso y estado en `/doctor`
+- [x] Remedio con `kairos-mem login`
+
+**Evidencia (2026-12-17)** — RED `51efe9d`, GREEN `a171e8e`:
+- `kairos.py` lee el `expires_at` de `kairos-mem status --json --root` en `health()`: fila `credencial` en aviso con 14 días o menos (con los días y el remedio `kairos-mem login`), en `error` si ya caducó, y nada si falta o es ilegible; con `logged_in: false` o exit 2/3 el remedio es `kairos-mem login` y no hay aviso de caducidad. Solo se usa `status`, nunca `token`.
+- `agent-kits/shared/doctor.py`: el estado `error` de una fila de capacidad se pinta ❌ (antes salía ⚠️).
+- `python -m pytest -q skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` → `8 passed`; con `test_kairos_doctor.py`, `test_check_no_aplica.py` y `test_kairos_mem_delegacion.py`: `51 passed`; `agent-kits/shared/test_doctor*.py` → `287 passed, 1 skipped`.
 
 **Notas**: Revisada el 2026-12-17: depende solo de `status` (no de la captura ni del journal). Estimación anterior: 1,5 h IA base (con la vía `/v1/auth/me` de las claves `mp_`, retirada).
 
