@@ -12,7 +12,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from hashlib import sha256
 from itertools import count
@@ -864,6 +864,7 @@ def _health_kairos_mem(cfg):
         return {"estado": "degradado", "detalle": "Sin sesi\u00f3n de Kairos",
                 "capacidades": [_fila("sesi\u00f3n", "Sin sesi\u00f3n de Kairos", _LOGIN), *avisos]}
     permisos = set(datos.get("permissions") or [])
+    caducidad = _fila_caducidad(datos)
     captura_activa = bool(cfg.get("journal") or cfg.get("hitos"))
     filas = []
     for nombre, necesario in _PERMISOS_CAPACIDAD.items():
@@ -878,6 +879,8 @@ def _health_kairos_mem(cfg):
     if isinstance(caracteristicas, dict) and not caracteristicas.get("temporal_projection"):
         filas.append(_fila_aviso("hechos", "El proyecto no proyecta hechos (sin temporal_projection)"))
     filas.extend(avisos)
+    if caducidad is not None:
+        filas.append(caducidad)
     entrega = _fila_entrega(cfg, monotonic() + 5)
     if entrega is not None:
         filas.append(entrega)
@@ -885,6 +888,34 @@ def _health_kairos_mem(cfg):
     sanas = sum(f["estado"] == "sano" for f in aplicables)
     detalle = f"{sanas} de {len(aplicables)} capacidades sanas"
     return {"estado": "sano" if sanas == len(aplicables) else "degradado", "detalle": detalle, "capacidades": filas}
+
+
+_AVISO_CADUCIDAD_DIAS = 14
+
+
+def _ahora():
+    return datetime.now(timezone.utc)
+
+
+def _fila_caducidad(datos):
+    """`expires_at` de `kairos-mem status`: aviso a 14 días o menos y error al caducar; sin dato, nada."""
+    caduca = datos.get("expires_at")
+    if not isinstance(caduca, str):
+        return None
+    try:
+        fin = datetime.fromisoformat(caduca.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if fin.tzinfo is None:
+        return None
+    restante = fin - _ahora()
+    if restante.total_seconds() <= 0:
+        return {"nombre": "credencial", "estado": "error", "detalle": "La sesi\u00f3n de Kairos caduc\u00f3",
+                "remedio": _LOGIN}
+    if restante <= timedelta(days=_AVISO_CADUCIDAD_DIAS):
+        return {"nombre": "credencial", "estado": "aviso", "remedio": _LOGIN,
+                "detalle": f"La sesi\u00f3n de Kairos caduca en {restante.days} d\u00edas"}
+    return None
 
 
 def _fila_aviso(nombre, detalle):

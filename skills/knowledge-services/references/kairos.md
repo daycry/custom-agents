@@ -83,6 +83,8 @@ Sin `read_key_file` ni `write_key_file` en la configuración, todas las llamadas
 
 Ningún secreto se escribe en el repo, el journal, los logs ni los errores: el stderr de `kairos-mem` no se copia a ninguna salida.
 
+`/doctor` avisa (⚠️) de la caducidad de la sesión a 14 días o menos y la marca como error (❌) al caducar, con el `expires_at` de `kairos-mem status`; el remedio es `kairos-mem login`. Sin `expires_at` no hay aviso ni error.
+
 ## Interpretar los remedios de `/doctor`
 
 | Fila o síntoma | Qué revisar |
