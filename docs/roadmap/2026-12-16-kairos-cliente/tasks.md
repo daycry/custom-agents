@@ -1321,7 +1321,7 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 
 - **Descripción**: Ronda final de revisión de seguridad (Lente C, contexto fresco) de la detección, la negociación, `status` y la llamada delegada (`call`); no cubre la captura de sesiones, que ya no es de este adaptador, y enganche de esos flujos al test canario de T-02 (el doble de la CLI emite un secreto canario en sus errores y en `status`). Cierra con 0 Critical/Important; el Minor va a deuda.
 - **Changelog**: La delegación en `kairos-mem` queda revisada por seguridad y cubierta por la prueba de que ningún secreto se filtra.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 3,6h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -1346,6 +1346,9 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 - [ ] Corregir Critical/Important
 
 **Notas**: Replanificada el 2026-12-17: sin dependencia de T-37 ni de T-38 (canceladas, pasan a `memoria-proveedor`). Reconvertida de «Lente C final de F4 y no-fuga de los flujos OAuth». Cierre de fase: réplica Linux y revisión antes de la Fase 8.
+
+
+RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con 5 failed: server_code con canario en la respuesta y la causa, project_id de status con canario en la fila de salud, y la captura episodica en modo kairos-mem sin cableado (politica, plan y apply piden write_key_file), con lo que la cola no recibe nada · 2026-12-17.
 
 ### T-36 — Llamadas con `kairos-mem call` y traducción de sus códigos de salida a la cola
 

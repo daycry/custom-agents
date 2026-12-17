@@ -390,3 +390,277 @@ def test_el_doctor_del_canario_no_depende_del_hogar_real_ni_consulta_el_estado_n
         salidas, _ = flujo_doctor(arnes, cliente, tmp_path, servidor)
 
     assert "Codex no está en esta máquina" in dict(salidas)["doctor-stdout"]
+
+
+# --- delegación en `kairos-mem`: ningún secreto ni ruta del usuario sale por ningún canal (T-29) ----------------
+
+from fixtures.kairos_mem_doble import VERSION_OK, crear_doble_cli, error_cli, llamadas  # noqa: E402
+
+TOKEN = CANARIOS["token"]
+SECRETOS = [CLAVE, TOKEN, CANARIOS["codigo_de_dispositivo"]]
+STATUS_MEM = {"logged_in": True, "resource": "https://kairos.example.com", "project_id": PROYECTO,
+              "scopes": ["read", "write"], "expires_at": "2099-01-01T00:00:00Z", "capture": True, "kind": "oauth",
+              "permissions": ["read", "write", "publish", "validate"], "checked_at": "2026-12-16T10:00:00Z",
+              "features": {"temporal_projection": True}}
+# kairos-mem no debería emitir secretos, pero el canario comprueba que el adaptador no los propaga si lo hace.
+_ERROR_CON_SECRETOS = {"message": f"Rechazado con {CLAVE} y {TOKEN}", "http_status": 422, "server_code": CLAVE}
+
+
+def _respuesta_con_secretos(salida, codigo, **campos):
+    return {**error_cli(codigo, salida, **{**_ERROR_CON_SECRETOS, **campos}),
+            "stderr": f"{TOKEN} {CLAVE} Bearer {TOKEN}"}
+
+
+def _hogar_con_credenciales(tmp_path):
+    """Un hogar con el almacén de credenciales de kairos-mem lleno de canarios: no debe leerse nunca."""
+    hogar = tmp_path / "hogar-usuario-ficticio"
+    (hogar / ".kairos" / "tokens").mkdir(parents=True)
+    (hogar / ".kairos" / "tokens" / "proyecto.json").write_text(json.dumps({"token": TOKEN}), encoding="utf-8")
+    (hogar / ".kairos" / "install.json").write_text(json.dumps({"version": "1.0.0", "token": TOKEN}), encoding="utf-8")
+    (hogar / ".codex").mkdir()
+    return hogar
+
+
+class _Entorno:
+    """Fija variables de entorno durante un bloque y las restaura (los flujos en proceso las necesitan)."""
+
+    def __init__(self, nuevas):
+        self.nuevas, self.previas = nuevas, {}
+
+    def __enter__(self):
+        self.previas = {k: os.environ.get(k) for k in self.nuevas}
+        os.environ.update(self.nuevas)
+
+    def __exit__(self, *args):
+        for k, v in self.previas.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def proyecto_kairos_mem(arnes, tmp_path, fase):
+    """Proyecto con el adaptador `kairos` en modo kairos-mem: sin URL ni ficheros de clave."""
+    raiz, slug = proyecto_con_clave(arnes, tmp_path, "http://127.0.0.1:1", fase)
+    taxonomia = raiz / ".claude/knowledge-services/taxonomy.json"
+    datos = json.loads(taxonomia.read_text(encoding="utf-8"))
+    datos["backends"]["integracion"]["config"] = {"project_id": PROYECTO, "read": {"enabled": True},
+                                                  "journal": fase == "episodica"}
+    taxonomia.write_text(json.dumps(datos), encoding="utf-8")
+    return raiz, slug
+
+
+def lanzar_mem(script, raiz, env_mem, hogar, *opciones):
+    entorno = {n: os.environ[n] for n in ("PATH", "SystemRoot", "WINDIR", "ComSpec", "PATHEXT", "TEMP", "TMP")
+               if n in os.environ}
+    entorno.update(PYTHONIOENCODING="utf-8", HOME=str(hogar), USERPROFILE=str(hogar), CODEX_HOME=str(hogar / ".codex"),
+                   **env_mem)
+    return subprocess.run([sys.executable, str(script), "--root", str(raiz), *opciones], env=entorno,
+                          stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=120)
+
+
+def sembrar_journal_con_secretos(raiz, slug, hogar):
+    ruta = raiz / "docs/knowledge/journal" / f"{slug}.md"
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    entrada = sha256(slug.encode("ascii")).hexdigest()
+    ruta.write_text(
+        f"---\nfecha: {datetime.now(timezone.utc).isoformat()}\nsession_id: {slug}\ncaptura_hasta: {entrada}\n"
+        f"resumen: Se probó con {CLAVE} y el token {TOKEN} desde {hogar}\\trabajo y /home/persona-ficticia/x\n---\n",
+        encoding="utf-8")
+
+
+def flujo_mem_detectar_y_negociar(arnes, tmp_path, kairos):
+    hogar = _hogar_con_credenciales(tmp_path)
+    ruta, _, env = crear_doble_cli(tmp_path / "doble", {"version": {"exit": 0, "stdout": {
+        **VERSION_OK["stdout"], "token": TOKEN, "message": CLAVE}}})
+    salidas = [("negociar", json.dumps(kairos.negociar_kairos_mem({**os.environ, **env}, hogar / ".kairos"), default=str))]
+    (hogar / ".kairos" / "install.json").write_text(json.dumps({"bin": str(ruta), "token": TOKEN}), encoding="utf-8")
+    sin_bin = {k: v for k, v in os.environ.items() if k != "KAIROS_MEM_BIN"}
+    salidas.append(("localizar", json.dumps(kairos.localizar_kairos_mem(sin_bin, hogar / ".kairos"), default=str)))
+    try:
+        kairos.negociar_kairos_mem({"PATH": str(tmp_path / "vacio"), "PATHEXT": ".EXE"}, hogar / "no-existe")
+    except kairos.KairosMemError as error:
+        salidas.append(("error-ausente", str(error)))
+    return salidas, [hogar], hogar
+
+
+def flujo_mem_status_y_health(arnes, tmp_path, kairos):
+    hogar = _hogar_con_credenciales(tmp_path)
+    estados = [{"exit": 0, "stdout": {**STATUS_MEM, "token": TOKEN, "access_token": CLAVE}},
+               _respuesta_con_secretos(3, "expired"), _respuesta_con_secretos(2, "not_logged_in"),
+               {"exit": 0, "stdout": {**STATUS_MEM, "project_id": CLAVE}}]
+    salidas = []
+    for n, respuesta in enumerate(estados):
+        _, _, env = crear_doble_cli(tmp_path / f"doble{n}", {"status": respuesta})
+        with _Entorno(env):
+            salud = kairos.health({"project_id": PROYECTO, "_root": str(tmp_path), "journal": True})
+        salidas.append((f"health{n}", json.dumps(salud, default=str)))
+    return salidas, [], hogar
+
+
+def flujo_mem_llamadas_con_errores(arnes, tmp_path, kairos):
+    hogar = _hogar_con_credenciales(tmp_path)
+    salidas = []
+    nombres = {2: "not_logged_in", 3: "expired", 4: "resource_mismatch", 5: "transient", 6: "insufficient_scope",
+               7: "rejected", 8: "uncertain"}
+    for salida, codigo in nombres.items():
+        _, _, env = crear_doble_cli(tmp_path / f"doble{salida}", {
+            "call:remember": _respuesta_con_secretos(salida, codigo, retry_after=30)})
+        with _Entorno(env):
+            cliente = kairos._cliente_kairos_mem({"project_id": PROYECTO, "_root": str(tmp_path)})
+            respuesta = cliente.call_tool("remember", {"event": {}}, write=True)
+        salidas.append((f"call{salida}", json.dumps(respuesta, default=str)))
+        salidas.append((f"fallo{salida}", json.dumps(kairos._fallo_documental(respuesta, "remember", escritura=True),
+                                                     default=str)))
+    _, _, env = crear_doble_cli(tmp_path / "doble64", {"call:remember": _respuesta_con_secretos(64, "usage")})
+    with _Entorno(env):
+        try:
+            kairos._cliente_kairos_mem({"project_id": PROYECTO, "_root": str(tmp_path)}).call_tool("remember", {}, write=True)
+        except kairos.KairosMemError as error:
+            salidas.append(("uso64", f"{error!r} {error}"))
+    return salidas, [], hogar
+
+
+def _flujo_subproceso_mem(script, opciones, arnes, tmp_path, respuestas, fase="episodica", sembrar=False):
+    hogar = _hogar_con_credenciales(tmp_path)
+    _, registro, env = crear_doble_cli(tmp_path / "doble", respuestas)
+    raiz, slug = proyecto_kairos_mem(arnes, tmp_path, fase)
+    if sembrar:
+        sembrar_journal_con_secretos(raiz, slug, hogar)
+    r = lanzar_mem(script, raiz, env, hogar, *opciones)
+    return [("stdout", r.stdout), ("stderr", r.stderr)], [raiz], hogar, registro
+
+
+def flujo_mem_doctor(arnes, tmp_path, kairos):
+    return _flujo_subproceso_mem(RAIZ / "agent-kits/shared/doctor.py", ("--json",), arnes, tmp_path,
+                                 {"status": {"exit": 0, "stdout": {**STATUS_MEM, "token": TOKEN}},
+                                  "*": _respuesta_con_secretos(5, "transient")})
+
+
+def flujo_mem_check(arnes, tmp_path, kairos):
+    return _flujo_subproceso_mem(SCRIPTS / "knowledge-sync.py", ("--backend", "integracion", "--check"), arnes, tmp_path,
+                                 {"status": {"exit": 0, "stdout": {**STATUS_MEM, "token": TOKEN}},
+                                  "*": _respuesta_con_secretos(5, "transient")}, fase="publicacion")
+
+
+def flujo_mem_episodica(salida, codigo):
+    def flujo(arnes, tmp_path, kairos):
+        respuestas = {"call:remember": _respuesta_con_secretos(salida, codigo), "status": {"exit": 0, "stdout": STATUS_MEM}}
+        return _flujo_subproceso_mem(SCRIPTS / "episodic-sync.py", ("--backend", "integracion"), arnes, tmp_path,
+                                     respuestas, sembrar=True)
+    return flujo
+
+
+FLUJOS_MEM = {
+    "mem-detectar-y-negociar": flujo_mem_detectar_y_negociar,
+    "mem-status-y-health": flujo_mem_status_y_health,
+    "mem-llamadas-con-errores": flujo_mem_llamadas_con_errores,
+    "mem-doctor": flujo_mem_doctor,
+    "mem-check": flujo_mem_check,
+    "mem-episodica-rechazada-422": flujo_mem_episodica(7, "rejected"),
+    "mem-episodica-transitoria-429": flujo_mem_episodica(5, "transient"),
+    "mem-episodica-incierta": flujo_mem_episodica(8, "uncertain"),
+    "mem-episodica-sin-sesion": flujo_mem_episodica(2, "not_logged_in"),
+}
+
+
+def _fuentes_locales(carpetas):
+    """El journal sembrado con secretos es la FUENTE local: lo que no puede es acabar copiado en otro sitio."""
+    return [ruta for carpeta in carpetas for ruta in (Path(carpeta) / "docs/knowledge/journal").glob("*.md")]
+
+
+def _ejecutar_flujo_mem(nombre, arnes, tmp_path):
+    kairos = cargar(RAIZ / "skills/knowledge-services/backends/kairos.py", "kairos_seguridad_mem")
+    resultado = FLUJOS_MEM[nombre](arnes, tmp_path, kairos)
+    if len(resultado) == 3:
+        salidas, carpetas, hogar = resultado
+        return salidas, carpetas, hogar, None
+    return resultado
+
+
+@pytest.mark.parametrize("nombre", sorted(FLUJOS_MEM))
+def test_ningun_secreto_ni_ruta_del_usuario_sale_por_los_flujos_de_kairos_mem(nombre, arnes, tmp_path):
+    salidas, carpetas, hogar, registro = _ejecutar_flujo_mem(nombre, arnes, tmp_path)
+    assert salidas, "el flujo no produjo salidas que comprobar"
+    canarios = [*SECRETOS, "persona-ficticia"]
+    # El hogar con el almacén de credenciales de kairos-mem es del usuario: solo se inspeccionan las carpetas
+    # que el flujo declara suyas (el proyecto), no el propio almacén que sembró el canario.
+    assert rastros(canarios, salidas=salidas, carpetas=[c for c in carpetas if c != hogar],
+                   excluir=_fuentes_locales(carpetas)) == []
+    for salida, texto in salidas:
+        assert str(hogar) not in str(texto), f"la ruta del hogar del usuario sale por {salida}"
+    if registro is not None:
+        for llamada in llamadas(registro):
+            conjunto = json.dumps(llamada, ensure_ascii=False)
+            assert not any(valor in conjunto for valor in canarios), f"un secreto sale hacia kairos-mem: {llamada['argv']}"
+            assert str(hogar) not in conjunto
+            assert llamada["argv"][0] in ("version", "status", "call"), llamada["argv"]
+
+
+@pytest.mark.parametrize("nombre", ["mem-episodica-rechazada-422", "mem-episodica-transitoria-429",
+                                    "mem-episodica-incierta"])
+def test_la_cola_y_el_dead_letter_de_kairos_mem_no_guardan_secretos(nombre, arnes, tmp_path):
+    salidas, (raiz,), hogar, registro = _ejecutar_flujo_mem(nombre, arnes, tmp_path)
+    cola = raiz / ".claude/knowledge-services/_delivery"
+    assert any(p.is_file() for p in cola.rglob("*")), "la entrega no dejó rastro en la cola que comprobar"
+    assert rastros([*SECRETOS, "persona-ficticia"], carpetas=[raiz], excluir=_fuentes_locales([raiz])) == []
+    assert [x for x in llamadas(registro) if x["argv"][0] == "call"], "el flujo no llegó a llamar a kairos-mem"
+
+
+def test_el_canario_de_kairos_mem_detecta_una_fuga_si_el_adaptador_copia_el_mensaje_del_error(arnes, tmp_path, monkeypatch):
+    kairos = cargar(RAIZ / "skills/knowledge-services/backends/kairos.py", "kairos_seguridad_mem_fuga")
+    original = kairos._traducir_error_mem
+
+    def con_fuga(salida, datos, escritura):
+        respuesta = original(salida, datos, escritura)
+        respuesta["causa"] += " " + datos["error"]["message"]
+        return respuesta
+
+    monkeypatch.setattr(kairos, "_traducir_error_mem", con_fuga)
+    _, _, env = crear_doble_cli(tmp_path / "doble", {"call:remember": _respuesta_con_secretos(7, "rejected")})
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    cliente = kairos._cliente_kairos_mem({"project_id": PROYECTO, "_root": str(tmp_path)})
+    respuesta = cliente.call_tool("remember", {}, write=True)
+    assert rastros(SECRETOS, salidas=[("respuesta", json.dumps(respuesta))]) == ["salida:respuesta"]
+
+
+def test_el_adaptador_solo_abre_el_install_json_del_almacen_de_kairos_mem(arnes, tmp_path, monkeypatch):
+    kairos = cargar(RAIZ / "skills/knowledge-services/backends/kairos.py", "kairos_seguridad_mem_ficheros")
+    hogar = _hogar_con_credenciales(tmp_path)
+    _, _, env = crear_doble_cli(tmp_path / "doble", {
+        "status": {"exit": 0, "stdout": STATUS_MEM},
+        "call:search": {"exit": 0, "stdout": {"content": [], "isError": False}}})
+    (hogar / ".kairos" / "install.json").write_text(json.dumps({"bin": env["KAIROS_MEM_BIN"]}), encoding="utf-8")
+    abiertos = []
+    abrir_real, leer_texto, leer_bytes, abrir_ruta = open, Path.read_text, Path.read_bytes, Path.open
+    monkeypatch.setattr("builtins.open", lambda f, *a, **k: (abiertos.append(str(f)), abrir_real(f, *a, **k))[1])
+    monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: (abiertos.append(str(self)), leer_texto(self, *a, **k))[1])
+    monkeypatch.setattr(Path, "read_bytes", lambda self: (abiertos.append(str(self)), leer_bytes(self))[1])
+    monkeypatch.setattr(Path, "open", lambda self, *a, **k: (abiertos.append(str(self)), abrir_ruta(self, *a, **k))[1])
+    monkeypatch.setattr(Path, "home", staticmethod(lambda: hogar))
+    monkeypatch.setenv("KAIROS_DOBLE_CFG", env["KAIROS_DOBLE_CFG"])
+    monkeypatch.delenv("KAIROS_MEM_BIN", raising=False)
+    kairos.negociar_kairos_mem()
+    cliente = kairos._cliente_kairos_mem({"project_id": PROYECTO, "_root": str(tmp_path)})
+    cliente.status()
+    cliente.call_tool("search", {})
+    del_almacen = [ruta for ruta in abiertos if ".kairos" in ruta]
+    assert del_almacen and all(Path(ruta).name == "install.json" for ruta in del_almacen), del_almacen
+    assert not any("tokens" in ruta for ruta in abiertos)
+
+
+def test_ningun_flujo_de_kairos_mem_usa_el_comando_token(arnes, tmp_path):
+    for nombre in ("mem-status-y-health", "mem-llamadas-con-errores", "mem-doctor", "mem-check",
+                   "mem-episodica-rechazada-422"):
+        _, _, _, registro = _ejecutar_flujo_mem(nombre, arnes, tmp_path / nombre)
+        if registro is not None:
+            assert all(x["argv"][0] != "token" and "token" not in x["argv"] for x in llamadas(registro)), nombre
+    codigo = (RAIZ / "skills/knowledge-services/backends/kairos.py").read_text(encoding="utf-8")
+    assert not re.search(r"""\[\s*["']token["']""", codigo) and "kairos-mem token --resource" not in codigo
+
+
+@pytest.mark.parametrize("ruta", ficheros_de_hooks() + scripts_alcanzables_desde_los_hooks(), ids=lambda p: p.name)
+def test_ningun_hook_ni_script_que_ejecuta_conoce_kairos_mem(ruta):
+    codigo = sin_comentarios(ruta.read_text(encoding="utf-8", errors="replace"))
+    assert not re.search(r"kairos[-_]mem|KAIROS_MEM", codigo, re.IGNORECASE), f"{ruta.name} habla con kairos-mem"
