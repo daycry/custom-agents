@@ -180,6 +180,19 @@ flowchart TD
    `knowledge-find.py --intent`, with the backend enabled and the intent authorized; a failure
    falls back to local search with its reason.
 
+### Kairos through `kairos-mem`
+
+With the `kairos` adapter and no `read_key_file` or `write_key_file` in its `config`, the plugin does not talk to Kairos itself: `kairos-mem`, a separate plugin, does.
+
+- **Detection.** `KAIROS_MEM_BIN` (an absolute path; if it is unusable nothing else is tried), then `kairos-mem` on the `PATH`, then the `bin` of `~/.kairos/install.json`. A `.cmd` or `.bat` is never launched: the `.mjs` of the npm package next to the shim is used instead, and if it cannot be resolved the error says what to configure. Without `kairos-mem` the error says "install kairos-mem" with the command.
+- **Contract.** `kairos-mem version --json` must declare `contracts.cli` equal to `"1"`. Without a compatible `contracts.memory`, session memory is unavailable with a notice and the rest keeps working.
+- **Calls.** `kairos-mem call <tool> --json --root --project --timeout-ms` (5 s for reads, 40 s for writes) with the body on standard input. The plugin does not use `kairos-mem token`, opens no credential files and stores none.
+- **Exit codes.** No session, expired or insufficient scope (2, 3, 6): the entry stays in the queue with the `kairos-mem login` remedy. A different project (4): configuration error, nothing is sent. Transient (5): retried honoring `retry_after`. Rejection (7): dead-letter with its reason; a 409 `conflict` is reconciled. Uncertain (8): reconciled with `event_status`, never discarded. Usage (64): a plugin error.
+- **`/doctor` and `--check`.** They show the state and contracts of `kairos-mem`, the session, the permissions, whether `project_id` matches the link, the `temporal_projection` notice and the expiry at 14 days or less.
+- **What it does not do yet.** Session capture, the journal and episodic memory move to `kairos-mem` in the `memoria-proveedor` initiative. Until then the path with `mp_` keys and the own MCP client stays.
+
+Also, `episodic-sync --status` summarizes by initiative the closed tasks that predate the milestone log and `--marcar-historico [--iniciativa <name>]` marks them as historic without touching the ledger; milestones carry deterministic relations, and `knowledge-curation.py recertify <id>` gives a receipt to an old approved entry.
+
 Commands for the administrator, run from the right project:
 
 ```powershell

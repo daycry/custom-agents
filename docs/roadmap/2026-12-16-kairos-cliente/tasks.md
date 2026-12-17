@@ -1460,14 +1460,14 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 - **Descripción**: Documentar lo que entrega esta iniciativa (diagnóstico del cliente MCP, filtro y depuración del journal, `recertify`, hitos con relaciones, detección y llamadas por `kairos-mem` y `--status`) con su espejo EN, entradas de `[Unreleased]`/`[Sin publicar]` desde el ledger (skill `changelog-sync`) y regenerar interop. Se mide la huella de contexto por si `/setup` creció. El CHANGELOG describe solo lo ya hecho aquí. La v5.0.0, la guía de migración y la retirada del transporte son de la iniciativa `memoria-proveedor` (absorbió T-38, T-39 y T-40); aquí solo se cita el reparto de la memoria del 2026-12-17 y la dependencia de `kairos-mem` (contrato CLI v1 y de memoria v1).
 - **Changelog**: Documentación y CHANGELOG al día con el cliente Kairos, y los tres runtimes regenerados.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,27h · real —
 - **Tiempo IA (ejec.)**: est. 2,1h · real —
 - **Supervisión**: est. 0,53h (≈25 % IA) · real —
 - **Previsión IA**: 1,39M in / 120k out tok · 11,9 €
 - **Dependencias**: T-29
 - **Tipo**: docs
-- **Archivos**: `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/CUSTOMIZATION.md`, `docs/FLOWS.md`, `docs/en/FLOWS.md`, `docs/TOKEN-EFFICIENCY.md`, `docs/en/TOKEN-EFFICIENCY.md`, `docs/agents/CONTRACTS.md`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Archivos**: `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/CUSTOMIZATION.md`, `docs/FLOWS.md`, `docs/en/FLOWS.md`, `docs/TOKEN-EFFICIENCY.md`, `docs/en/TOKEN-EFFICIENCY.md`, `docs/agents/CONTRACTS.md`, `interop/**` (regenerado: `commands/` o `hooks/` tocados), `docs/guides/memory.md`, `docs/en/guides/memory.md`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python scripts/export-interop.py --check` → exit 0
@@ -1475,15 +1475,22 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
   - `python -m pytest -q tests/test_context_footprint.py tests/test_source_snapshot.py tests/test_skill_size.py` → en verde
 
 **Criterios de aceptación**
-- [ ] Las piezas nuevas sirven a Claude Code, Codex y OpenCode; `export-interop.py --check` en verde.
-- [ ] `test_nucleo_sin_backend_concreto.py` sigue en verde: el núcleo no nombra Kairos.
-- [ ] CHANGELOG EN y ES con sus entradas y la doc bilingüe actualizada.
+- [x] Las piezas nuevas sirven a Claude Code, Codex y OpenCode; `export-interop.py --check` en verde. — no hay piezas nuevas de `agents/`, `commands/` ni `hooks/` en este cambio; `--check` en verde.
+- [x] `test_nucleo_sin_backend_concreto.py` sigue en verde: el núcleo no nombra Kairos.
+- [x] CHANGELOG EN y ES con sus entradas y la doc bilingüe actualizada.
 
 **Subtareas**
-- [ ] Docs y espejos EN
-- [ ] `changelog-sync`
-- [ ] Regenerar interop
-- [ ] Tests de huella y tamaño
+- [x] Docs y espejos EN
+- [x] `changelog-sync` — no aplica con el ledger abierto: entradas escritas a mano con el mismo formato
+- [x] Regenerar interop
+- [x] Tests de huella y tamaño
+
+**Evidencia (2026-12-17)** — TDD n/a: es documentación, sin comportamiento que un test pueda poner en rojo; las puertas son las comprobaciones de abajo.
+- `changelog-sync` no aplica todavía: solo trabaja con ledgers cerrados y este sigue abierto (`--check` → «sin entradas pendientes»). Las entradas se escribieron a mano, con su formato (una o dos frases, sin truncar), en `[Unreleased]` y `[Sin publicar]` de los dos CHANGELOG, sin abrir sección de versión. Cubren: cliente MCP (User-Agent y errores), `recertify`, filtro y depuración del journal (con su limitación conocida y aceptada), `/setup` y `--check`, hitos con relaciones, detección y llamadas por `kairos-mem` (con el reparto: captura de sesiones, journal y memoria episódica pasan a `kairos-mem` en `memoria-proveedor`, y el camino con claves `mp_` sigue hasta entonces), `--status` y las pruebas de no-fuga.
+- Docs: sección «Kairos mediante `kairos-mem`» en `docs/guides/memory.md` y su espejo `docs/en/guides/memory.md`, en el mismo cambio. `docs/CUSTOMIZATION.md`, `docs/FLOWS.md` y sus espejos, `docs/TOKEN-EFFICIENCY.md` y `docs/agents/CONTRACTS.md` no cambian: no hay flujo nuevo ni cambio de la disciplina de contexto, y la memoria ya vive en esa guía.
+- `python scripts/lint_plugin.py` → 0 errores y 0 avisos (sin rutas citadas inexistentes ni avisos nuevos); `python evals/check.py` → 0 errores; `python scripts/export-interop.py --check` → `86 ficheros al día` (no se tocaron agentes, comandos ni hooks: no hay nada que regenerar); `python scripts/release.py --check` → coherente en 4.1.0.
+- Pruebas: `test_context_footprint.py`, `test_source_snapshot.py`, `tests/test_skill_size.py`, `test_docs_alignment_with_code_and_shipped_paths.py`, `test_docs_pending_marker_is_scoped_to_project_docs.py`, `test_doctor_notes_in_docs.py`, `test_changelog_sync.py` y `test_nucleo_sin_backend_concreto.py` → `192 passed, 1 skipped`.
+
 
 **Notas**: Replanificada el 2026-12-17: absorbe la parte de T-39 que solo concierne a `kairos-cliente` (el CHANGELOG de lo ya hecho); sin cambio de presupuesto.
 
