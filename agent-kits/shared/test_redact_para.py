@@ -52,10 +52,10 @@ def _sha256_lf(ruta):
 
 def test_oraculo_vendorizado_entero_con_commit_y_sha256():
     assert SERVIDOR["origen"] == "repo knowledge-graphs, `server/memory_platform/privacy.py`"
-    assert SERVIDOR["commit"] == "a24d937d725e312c0f66ae69bec78cdbe424d4d1"
-    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "a24d937"
-    assert SERVIDOR["sha256_bytes_origen"] == "cd7bd0b2a1ab1159038c6c13eab806557c1eeb96da0a4aa838ac886495d50367"
-    assert SERVIDOR["sha256"] == "258edf55f948f41dfd5efc2600b98b42d26260cc7b91efd265dfec4dcc427897"
+    assert SERVIDOR["commit"] == "9881e5229b4a1f8bc90f104ede23e53cd1820c03"
+    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "9881e52"
+    assert SERVIDOR["sha256_bytes_origen"] == "d64fbb493556bdef57e06118f4552e295b248f4d81be3d2e52b614ba388ffe21"
+    assert SERVIDOR["sha256"] == "db18cd40fa324a336be167d6b3b1958f5407f1048535595ac4aa05ec5d1e9308"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", SERVIDOR["fecha"])
     assert _sha256_lf(_COPIA_ORACULO) == SERVIDOR["sha256"]
     assert {"has_sensitive", "_assignments", "_assignment_names", "_jwt_spans", "_sanitize_text"} <= set(vars(ORACULO))
@@ -72,7 +72,7 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
     copias = SERVIDOR["copias_adicionales"]
     assert set(copias) == {"privacy-client-copy.mjs", _CONTRATO.name}
     for nombre, sha256 in {
-        "privacy-client-copy.mjs": "e5ee6d78240d7641a285d6aa6d2dc6c1dd45e08c01ebc08aabdd1840a1c827ba",
+        "privacy-client-copy.mjs": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b",
         _CONTRATO.name: "76a1f0510c744d6a187759c9591080dc8b6c6538fa34c0d6ebd08d44b2ede353",
     }.items():
         assert _sha256_lf(FIXTURES / nombre) == copias[nombre]["sha256"] == sha256
