@@ -70,6 +70,8 @@ def prepare_project(root, key_dir, base_url, project, keys, nonce, phase):
         category["routing"] = {"integracion": True}
     if phase == "episodica":
         config["journal"] = True
+    if phase == "hechos":
+        config["hitos"] = True
     taxonomy.write_text(json.dumps({
         "version": 1,
         "categories": [category],
@@ -357,6 +359,54 @@ def check_episodes(root, taxonomy, slug):
     return 3 + worker
 
 
+def check_hechos(root, taxonomy, slug):
+    """Un hito con relaciones llega como `facts` aceptados por Kairos (contrato de los hechos, CA-70).
+
+    Comprueba la entrega y el recibo del evento. Leer los hechos en la proyeccion temporal exige el servidor con
+    `temporal_projection`: sin ese dato la fase se queda en el contrato de entrada y lo dice."""
+    adapter, config = load_backend(root, taxonomy)
+    policy = adapter.politica_captura(config)
+    if not policy["permitida"]:
+        raise CheckFailed("requisito", "capture_mode debe ser summary o full y la clave debe tener permiso de escritura. "
+                          + (policy["detalle"] or ""))
+    fecha = datetime.now(timezone.utc).isoformat()
+    ini = slug
+    evidencia = f"### T-01 — Tarea de integracion {slug}"
+    hito = {"tipo": "hito", "slug": slug, "origen": "tarea", "tarea": "T-01", "estado": "completado",
+            "ocurrencia": 1, "fecha": fecha, "title": "Tarea de integracion", "content": "Hito de prueba con relaciones.",
+            "relaciones": [
+                {"sujeto": ini, "predicado": "tiene_tarea", "objeto": f"{ini}#T-01", "evidencia": evidencia},
+                {"sujeto": f"{ini}#T-01", "predicado": "toca", "objeto": "skills/prueba/pieza.py",
+                 "evidencia": "- **Archivos**: `skills/prueba/pieza.py`"}]}
+    client, _ = adapter._cliente_escritura(config)
+    proyecto = config["project_id"]
+    event_id, item_id = adapter._identidades_episodicas(hito, proyecto, False)
+    event = {"project_id": proyecto, "event_id": event_id, "item_id": item_id, "version": 1,
+             "session_id": item_id, "agent_id": "custom-agents", "occurred_at": fecha, "generate": False}
+    if read_event_status(client, event) is not None:
+        raise CheckFailed("nonce", "el evento de prueba ya existe, usa un nonce nuevo")
+    worker = os.environ.get("KAIROS_IT_WORKER") == "1"
+    deadline = None
+    try:
+        resultado = adapter.capturar([hito], config)
+        if not resultado["ok"]:
+            raise CheckFailed("hechos", "el adaptador no pudo preparar el hito con relaciones")
+        adapter.drenar_episodios(config)
+        check_capture_delivery(root, adapter, config, client, event)
+        deadline = monotonic() + EVENT_STATUS_TIMEOUT
+        check_event_status(client, event, worker, deadline)
+    finally:
+        try:
+            if read_event_status(client, event, deadline=deadline) is not None:
+                cleanup_event(client, event, worker)
+        except Exception as error:
+            print(f"kairos-it: AVISO limpieza: no se pudo retirar el evento de prueba ({type(error).__name__})",
+                  file=sys.stderr)
+    print("kairos-it: AVISO hechos: entrega verificada; la lectura de la proyeccion exige `temporal_projection` "
+          "y no se comprueba aqui", file=sys.stderr)
+    return 2
+
+
 def check_contracts(url, read_key):
     """Compara `/v1/auth/me` y el sobre de error de la pila con las fixtures congeladas."""
     from importlib.util import module_from_spec, spec_from_file_location
@@ -414,7 +464,7 @@ def main():
         "por un admin y permisos del dueño de la clave de escritura. "
         "Declara el worker en marcha con KAIROS_IT_WORKER=1."
     ))
-    checks = {"lectura": check_read, "publicacion": check_publication, "episodica": check_episodes}
+    checks = {"lectura": check_read, "publicacion": check_publication, "episodica": check_episodes, "hechos": check_hechos}
     parser.add_argument("--fase", choices=(*checks, "contratos", "todo"), required=True)
     phase = parser.parse_args().fase
 

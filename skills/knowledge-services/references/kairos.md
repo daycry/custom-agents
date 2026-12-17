@@ -48,6 +48,17 @@ memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
    etiquetas `iniciativa:`, `artefacto:` y `categoria:` (en `payload.tags`), `learning` para una lección y `note`
    para una decisión. `payload.category` solo viaja si la configuración declara `features` con `event_category`;
    el `event_id` de un hito no depende del título ni de las etiquetas.
+   Ubicación de `category`: el contrato recibido no la fija; se escribe junto a `tags`, dentro de `payload`, y
+   solo si `features` la anuncia (sin esa clave del servidor no viaja y quedan las etiquetas). Pendiente de
+   confirmar con Kairos antes de que un servidor anuncie `event_category`.
+   Cada hito lleva además `relaciones` deterministas (sin modelo; predicados cerrados `tiene_tarea`, `toca`,
+   `pertenece_a`, `tiene_artefacto`, `se_apoya_en` y `afecta_a`, versión 1, la lista de CA-70): el adaptador las
+   envía como `payload.facts` (hasta 30; primero las de la iniciativa y al final las de fichero; `subject` 300,
+   `predicate` 200, `object` 2000 y `evidence_quote` 4000 caracteres, con secretos redactados) y añade al
+   `content` una sección «Relaciones:» con las citas literales. `afecta_a` solo sale de un ADR que declare
+   `afecta_a: [...]` en su frontmatter. Si la configuración declara `features` sin `temporal_projection`,
+   `/doctor` avisa de que el proyecto no proyecta hechos (no es un error). La fase `hechos` de
+   `tests/integration/kairos-it.py` comprueba la entrega; leer la proyección queda para un servidor con esa capacidad.
 
 ## Interpretar los remedios de `/doctor`
 

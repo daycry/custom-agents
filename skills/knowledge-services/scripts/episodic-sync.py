@@ -94,7 +94,9 @@ def _hitos_artefactos(lector, lint, raiz, carpeta, texto, fecha_ledger):
                    "content": contenido, "ocurrencia": 1}
 
 
-def _hitos(raiz, lector, lint, *, status=False):
+def _hitos(raiz, lector, lint, *, status=False, relaciones=None):
+    """`relaciones` = (modulo `episodic_relations`, lector de frontmatter): sin el, los hitos no llevan relaciones."""
+    memorias = None
     for ledger in sorted((raiz / ROADMAP).glob("*/tasks.md")):
         carpeta = ledger.parent.relative_to(raiz)
         texto, fecha = _lectura(lector, raiz, carpeta / "tasks.md", limite=1024 * 1024)
@@ -111,14 +113,26 @@ def _hitos(raiz, lector, lint, *, status=False):
             continue
 
         base = {"tipo": "hito", "slug": carpeta.name}
+        if relaciones and memorias is None:
+            memorias = relaciones[0].memorias_aprobadas(raiz, lector, relaciones[1])
+
+        def leer(nombre, carpeta=carpeta):
+            return _lectura(lector, raiz, carpeta / nombre, limite=100_000)[0] or ""
+
+        def con_relaciones(hito, texto=texto or "", leer=leer):
+            if relaciones:
+                hito["relaciones"] = relaciones[0].relaciones_del_hito(
+                    hito, texto_ledger=texto, leer=leer, memorias=memorias)
+            return hito
+
         for cierre in cierres:
             tarea = cierre["tarea"]
             datos = tareas.get(tarea, {})
             titulo = datos.get("titulo") or tarea
             contenido = datos.get("descripcion") or titulo
-            yield {**base, **cierre, "origen": "tarea", "title": titulo, "content": contenido}
+            yield con_relaciones({**base, **cierre, "origen": "tarea", "title": titulo, "content": contenido})
         for hito in _hitos_artefactos(lector, lint, raiz, carpeta, texto or "", fecha):
-            yield {**base, **hito}
+            yield con_relaciones({**base, **hito})
 
 
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
@@ -241,12 +255,16 @@ def main(argv=None):
         if args.status:
             return _informar_estado(raiz, cfg, adaptador, lector, lint, sync._sanear_causa)
 
+        def cargar_relaciones():
+            return (cargar(HERE / "episodic_relations.py"),
+                    cargar(Path(sync.SHARED) / "knowledge-local.py")._frontmatter)
+
         def episodios(todos=False):
             if todos or cfg.get("journal", True):
                 journal = cargar(Path(sync.SHARED) / "journal.py")
                 yield from _sesiones(raiz, journal)
             if todos or cfg.get("hitos", True):
-                yield from _hitos(raiz, lector, lint)
+                yield from _hitos(raiz, lector, lint, relaciones=cargar_relaciones())
 
         if args.dry_run:
             sesiones = hitos = 0
