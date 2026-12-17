@@ -637,11 +637,18 @@ def test_sync_concilia_5xx_despues_de_enviar(adapter, config, clock, code, run_s
     assert set(server.writes["publish_document"].__self__.records) == {(PROJECT, DOCUMENT_ID)}
 
 
-@pytest.mark.serie  # Mide el plazo de pared de un sync con el socket de escritura bloqueado.
-def test_sync_limita_la_espera_de_un_servidor_bloqueado(adapter, config, clock, sync, capsys, run_sync):
+def test_sync_limita_la_espera_de_un_servidor_bloqueado(adapter, config, clock, sync, capsys, run_sync, reloj_documental):
+    """El plazo de escritura se mide con el reloj inyectado: solo avanza cuando el servidor bloquea el envío, así que
+    la carga de la máquina no puede agotar el plazo antes de llegar a `publish_document`. La espera real sigue
+    acotada: sin el plazo, el cliente esperaría los 8 s del servidor."""
     release = Event()
+
+    def bloquear(_):
+        reloj_documental.advance(2)  # el plazo de 1 s vence mientras el socket está bloqueado
+        release.wait(8)
+
     script = {"publish_document": [{"delay": 1}]}
-    with destination(config, script=script, sleep=lambda _: release.wait(8)) as (server, cfg):
+    with destination(config, script=script, sleep=bloquear) as (server, cfg):
         root = configure_sync({**cfg, "write_timeout_ms": 1000})
         try:
             # Carga el CLI y prepara el plan antes de medir el primer envío.
@@ -649,7 +656,9 @@ def test_sync_limita_la_espera_de_un_servidor_bloqueado(adapter, config, clock, 
             assert status == 0, capsys.readouterr()
             capsys.readouterr()
             assert called_tools(server) == []
+            inicio_real = time.monotonic()
             run_sync(root, limit=3)
+            assert time.monotonic() - inicio_real < 6, "El sync esperó al servidor bloqueado más que su plazo"
             assert called_tools(server) == ["capture_policy", "document_status", "publish_document"]
             assert_deferred(adapter, root, adapter._cola_documental(root, cfg), clock, 60)
         finally:

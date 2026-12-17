@@ -1253,6 +1253,22 @@ def _leer_recibo_documental(raiz, operacion, *, carpeta=None, info=None, identid
     return _parsear_recibo_documental(lectura["text"], operacion)
 
 
+def _recibo_canonico(raiz, recibo):
+    """Un recibo con la huella de los bytes exactos del aprobado (aprobación normal) se lee con la huella LF.
+
+    Como el curador, el adaptador acepta las dos: la normalizada y la cruda de la entrada vigente."""
+    if recibo is None:
+        return None
+    ruta, huella = recibo
+    if not isinstance(ruta, str) or not ruta.startswith(_APROBADO):
+        return recibo
+    lectura = _motor_entrega()._cargar_compartido("local-read").read_text(
+        raiz, ruta, max_bytes=_MAX_APROBADO, include_digest=True)
+    if lectura.get("status") == "ok" and lectura.get("sha256") == huella:
+        return ruta, _huella_lf(lectura["text"])
+    return recibo
+
+
 def _parsear_recibo_documental(datos, operacion):
     try:
         recibo = json.loads(datos)
@@ -1348,6 +1364,15 @@ def _recibos_documentales(raiz, aprobados, fin=float("inf"), cache=None):
         if os.name == "nt":
             sellos = lector.windows_change_stamps(carpeta, _MAX_RECIBOS, comprobar)
     recibos = {}
+    crudas = {}
+
+    def cruda(ruta):
+        """Huella de los bytes exactos del aprobado: la que guarda el recibo de una aprobación normal."""
+        if ruta not in crudas:
+            lectura = lector.read_text(raiz, ruta, max_bytes=_MAX_APROBADO, include_digest=True)
+            crudas[ruta] = lectura.get("sha256") if lectura.get("status") == "ok" else None
+        return crudas[ruta]
+
     operaciones = [nombre[:-5] for nombre in listado["names"]
                    if nombre.endswith(".json") and _SHA256.fullmatch(nombre[:-5])]
     if cache is not None:
@@ -1372,8 +1397,9 @@ def _recibos_documentales(raiz, aprobados, fin=float("inf"), cache=None):
             recibo = lectura()
             if recibo:
                 ruta, huella = recibo
-                if aprobados is None or aprobados.get(ruta) == huella:
-                    recibos.setdefault((ruta, huella), operacion)
+                # Como el curador, acepta la huella normalizada (LF, sin BOM) o la de los bytes exactos.
+                if aprobados is None or aprobados.get(ruta) == huella or (ruta in aprobados and cruda(ruta) == huella):
+                    recibos.setdefault((ruta, huella if aprobados is None else aprobados[ruta]), operacion)
                     if aprobados is not None and len(recibos) == len(aprobados):
                         break
         if sellos and sellos != lector.windows_change_stamps(carpeta, _MAX_RECIBOS, comprobar):
@@ -2436,7 +2462,7 @@ def _encolar_publicaciones(ops, raiz, cola):
         with io.locked(versiones, float("inf"), initialize=True, wait=1):
             lectura = _aprobado(raiz, op["ruta"])
             if (lectura.get("sha256") != op["huella"]
-                    or _leer_recibo_documental(raiz, op["recibo"]) != (op["ruta"], op["huella"])):
+                    or _recibo_canonico(raiz, _leer_recibo_documental(raiz, op["recibo"])) != (op["ruta"], op["huella"])):
                 _aviso_documental(op, f"La entrada o su recibo cambió. {_REAPROBAR}")
                 continue
             if _tiene_lapida(cola, sobre["grupo"]):
@@ -2603,7 +2629,7 @@ def _aprobacion_persistida(registro, documento, raiz):
                       if isinstance(item, str) and item.startswith(prefijo)), None)
     if operacion is None and aprobacion is None:
         return None
-    recibo = _leer_recibo_documental(raiz, operacion)
+    recibo = _recibo_canonico(raiz, _leer_recibo_documental(raiz, operacion))
     if recibo is None:
         return False
     ruta, huella = recibo
@@ -3238,7 +3264,7 @@ def _cambios_rebuild(entries, raiz, cola, proyecto, remotos, fin):
         recibo = _leer_recibo_documental(fisica, operacion)
         if recibo is None or recibo[0] not in por_ruta:
             continue
-        ruta, huella = recibo
+        ruta, huella = _recibo_canonico(fisica, recibo)
         entrada, generacion, uri, identificador, version, confirmada = por_ruta[ruta]
         aprobado = _aprobado(fisica, ruta)
         if aprobado.get("sha256") != huella or not _coincide_entrada(entrada, ruta, aprobado["text"]):

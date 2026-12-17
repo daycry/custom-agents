@@ -203,13 +203,23 @@ def _colision_de_recertificacion(ki, fichero, fm, cuerpo, ruta_destino, indice, 
         return [_error(f"no se pudo leer la entrada aprobada: {e}", ruta_destino, "$")]
     fm_aprobado = ki._frontmatter(texto)  # noqa: SLF001
     cuerpo_aprobado = ki._FRONTMATTER_RE.sub("", texto, count=1)  # noqa: SLF001
+    # El candidato se lee con los mismos bytes y la misma decodificación que `apply` (sin traducir finales de
+    # línea): un CR suelto del cuerpo no puede dar un veredicto distinto en el gate y en la aplicación.
+    try:
+        with open(fichero, "rb") as f:
+            texto_candidato = f.read().decode("utf-8-sig")
+    except (OSError, UnicodeDecodeError) as e:
+        return [_error(f"no se pudo leer el candidato: {e}", fichero, "$")]
+    fm = ki._frontmatter(texto_candidato)  # noqa: SLF001
+    cuerpo = ki._FRONTMATTER_RE.sub("", texto_candidato, count=1)  # noqa: SLF001
     relativa = os.path.relpath(ruta_destino, root or ".").replace("\\", "/")
     _, errores_recibo = _rules().errores_de_recibo(
         _rules().estado_de_recibos(_registros_de_recibos(root), relativa, raw), fichero)
     if errores_recibo:
         return errores_recibo
     errores = _rules().validar_recertificacion(fm, cuerpo if cuerpo is not None else "", raw,
-                                               fm_aprobado, cuerpo_aprobado, fichero)
+                                               fm_aprobado, cuerpo_aprobado, fichero,
+                                               texto_candidato=texto_candidato, texto_aprobado=texto)
     otro = indice.get(fm.get("id"))
     if otro and os.path.realpath(otro["ruta"]) != os.path.realpath(ruta_destino):
         errores.append(_error(f"ya existe otra entrada aprobada con el id `{fm.get('id')}` (`{otro['ruta']}`)",

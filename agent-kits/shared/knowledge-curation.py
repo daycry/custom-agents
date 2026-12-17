@@ -429,7 +429,7 @@ def _render(fm, body):
     return rendered
 
 
-def _final_recertified(root, candidate, fm, body, config, metadata, replacement):
+def _final_recertified(root, candidate, fm, body, config, metadata, replacement, text=None):
     """Target and the UNCHANGED bytes of an approved entry that a candidate recertifies (receipt only)."""
     if metadata or replacement is not None:
         raise _Failure('recertify_forbids_changes', 2)
@@ -447,7 +447,8 @@ def _final_recertified(root, candidate, fm, body, config, metadata, replacement)
         rules.estado_de_recibos(_receipt_records(root), target, existing), candidate)
     if status:
         raise _Failure(status, 1, errors)
-    errors = rules.validar_recertificacion(fm, body, existing, existing_fm, existing_body, candidate)
+    errors = rules.validar_recertificacion(fm, body, existing, existing_fm, existing_body, candidate,
+                                           texto_candidato=text, texto_aprobado=existing_text)
     if not errors:
         errors = rules.validar_aprobacion(existing_fm, existing_body, category, config, candidate,
                                           _module('knowledge-schema.py').default_taxonomy()['evidence_levels'],
@@ -467,7 +468,7 @@ def _recertifies(data):
 def _final(root, candidate, original, config, metadata, replacement):
     text, fm, body = _payload(replacement if replacement is not None else _text(original))
     if RECERTIFY_FIELD in fm:
-        return _final_recertified(root, candidate, fm, body, config, metadata, replacement)
+        return _final_recertified(root, candidate, fm, body, config, metadata, replacement, text)
     if not isinstance(metadata, dict):
         raise _Failure('invalid_metadata', 2)
     if metadata.get('estado', 'aprobado') != 'aprobado':

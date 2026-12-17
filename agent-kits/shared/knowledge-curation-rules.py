@@ -308,7 +308,24 @@ def errores_de_recibo(estado, fichero):
     return None, []
 
 
-def validar_recertificacion(fm, cuerpo, raw_aprobado, fm_aprobado, cuerpo_aprobado, fichero):
+_BLOQUE_FM_RE = re.compile(r"^---[ \t]*\n(.*?)\n---[ \t]*\n", re.DOTALL)
+
+
+def frontmatter_canonico(texto, quitar):
+    """Líneas del frontmatter como texto (sin BOM ni finales de línea ni espacios finales) menos las claves `quitar`.
+
+    Comparar el texto y no el diccionario parseado cierra las claves duplicadas, los comentarios y las comillas
+    que se parsean igual pero se leen distinto (CWE-436)."""
+    limpio = texto.lstrip("\ufeff").replace("\r\n", "\n")
+    bloque = _BLOQUE_FM_RE.match(limpio)
+    if bloque is None:
+        return None
+    clave = re.compile(r"^\s*(?:" + "|".join(re.escape(k) for k in quitar) + r")\s*:")
+    return [linea.rstrip() for linea in bloque.group(1).split("\n") if not clave.match(linea)]
+
+
+def validar_recertificacion(fm, cuerpo, raw_aprobado, fm_aprobado, cuerpo_aprobado, fichero,
+                            texto_candidato=None, texto_aprobado=None):
     """Errores de un candidato que recertifica una entrada YA aprobada, sin cambiarla.
 
     La recertificacion solo concede un recibo: la entrada aprobada debe seguir con los mismos bytes (salvo el final
@@ -333,6 +350,13 @@ def validar_recertificacion(fm, cuerpo, raw_aprobado, fm_aprobado, cuerpo_aproba
         errores.append(_error("el frontmatter del candidato no coincide con el de la entrada aprobada (campos: "
                               + ", ".join(distintos) + "): un cambio de metadatos va por la propuesta normal",
                               fichero, distintos[0]))
+    if texto_candidato is not None and texto_aprobado is not None and not distintos:
+        del_candidato = frontmatter_canonico(texto_candidato, (RECERTIFICA,))
+        del_aprobado = frontmatter_canonico(texto_aprobado, ("estado",))
+        if del_candidato is None or del_candidato != del_aprobado:
+            errores.append(_error("el frontmatter del candidato no es, como texto, el de la entrada aprobada (claves "
+                                  "duplicadas, comentarios, comillas u otro orden): propón la recertificación con "
+                                  "`knowledge-curation.py recertify <id>`", fichero, "frontmatter"))
     return errores
 
 
