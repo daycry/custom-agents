@@ -141,7 +141,19 @@ def _clase_ejecutable(ruta):
     return _clase_nombre(str(ruta).replace("\\", "/").rsplit("/", 1)[-1], True)
 
 
+def _abreviar_hogar(texto):
+    """Sustituye el directorio personal por `~` en lo que se muestra (CWE-200): salud, `/doctor` y `--check`."""
+    texto = str(texto)
+    hogares = {h for h in (os.environ.get("USERPROFILE"), os.environ.get("HOME"), str(Path.home())) if h and len(h) > 3}
+    for hogar in sorted(hogares, key=len, reverse=True):
+        for variante in {hogar, hogar.replace("\\", "/"), hogar.replace("/", "\\")}:
+            texto = re.sub(re.escape(variante), "~", texto, flags=re.IGNORECASE if os.name == "nt" else 0)
+    return texto
+
+
+_ORIGENES = {"env": "KAIROS_MEM_BIN", "path": "PATH", "install": "install.json"}
 _MOTIVOS = {
+    "dotdot": "la ruta original contiene componentes `..` (se rechazan antes de normalizar)",
     "no_existe": "no existe",
     "no_resoluble": "ruta no resoluble (enlace roto, bucle de enlaces o sin acceso)",
     "no_fichero": "no es un fichero",
@@ -159,6 +171,8 @@ def _inspeccionar(ruta):
     solo si su propio nombre, sin quitarle nada, clasifica igual y no acaba en punto, espacio o separador:
     `kairos-mem.cmd\\.` se rechaza. `motivo` es None si se puede lanzar."""
     original = str(ruta)
+    if ".." in re.split(r"[\\/]", original):
+        return None, None, None, "dotdot"
     if not os.path.lexists(original):
         return None, None, None, "no_existe"
     try:
@@ -215,12 +229,13 @@ def _candidato_mem(ruta, origen, nodo=None):
     lanzar, real, clase, motivo = _inspeccionar(ruta)
     if motivo == "no_existe":
         return None, None
+    nombre = f"el candidato de {_ORIGENES.get(origen, origen)} ({_abreviar_hogar(ruta)})"
     if motivo is not None:
-        return None, f"{ruta}: {_MOTIVOS[motivo]}"
+        return None, f"{nombre}: {_MOTIVOS[motivo]}"
     if clase == "shim":
         lanzar = _mjs_del_shim(real)
         if lanzar is None:
-            return None, f"{ruta}: shim `.cmd` o `.bat` sin el `.mjs` de kairos-mem resoluble junto a él"
+            return None, f"{nombre}: shim `.cmd` o `.bat` sin el `.mjs` de kairos-mem resoluble junto a él"
     hallado = {"ruta": lanzar, "origen": origen}
     if nodo:
         hallado["nodo"] = nodo
@@ -242,7 +257,7 @@ def localizar_kairos_mem(env=None, home=None, diagnostico=None):
         if hallado:
             return hallado
         if motivo is None:
-            diagnostico.append(f"KAIROS_MEM_BIN apunta a {explicita}, que no existe")
+            diagnostico.append(f"KAIROS_MEM_BIN apunta a {_abreviar_hogar(explicita)}, que no existe")
             return None
         raise KairosMemError(f"KAIROS_MEM_BIN no se puede usar: {motivo}; {_REMEDIO_MJS}")
     if os.name == "nt":
@@ -345,7 +360,7 @@ def _lanzador_kairos_mem(ruta, env, nodo=None):
     lanzar, _, clase, motivo = _inspeccionar(ruta)
     if motivo is not None or clase not in ("node", "directo"):
         causa = _MOTIVOS.get(motivo, "es un shim `.cmd` o `.bat`, que no se ejecuta")
-        raise KairosMemError(f"kairos-mem no se lanza: {ruta}: {causa}; {_REMEDIO_MJS}")
+        raise KairosMemError(f"kairos-mem no se lanza: {_abreviar_hogar(ruta)}: {causa}; {_REMEDIO_MJS}")
     if clase == "node":
         nodo = _nodo_resuelto(nodo) or _resolver_node(env)
         if not nodo:

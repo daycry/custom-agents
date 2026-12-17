@@ -7,6 +7,12 @@ No nombra ningun backend: cada adaptador decide si las usa y como."""
 
 import posixpath
 import re
+import sys
+
+# Consolas y tuberías de Windows pueden arrancar con una codificación local.
+for _s in (sys.stdin, sys.stdout, sys.stderr):
+    try: _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception: pass  # noqa: BLE001 — stream sin reconfigure, ya leído o None
 
 VERSION_PREDICADOS = 1
 PREDICADOS = ("tiene_tarea", "toca", "pertenece_a", "tiene_artefacto", "se_apoya_en", "afecta_a")
@@ -35,7 +41,13 @@ def iniciativa_de(slug):
 
 
 def _ventana(linea, fragmento=None):
+    """La línea (o una ventana de 300 caracteres de ella), o None si la línea ENTERA no es segura.
+
+    Se valida entera ANTES de recortar: el corte podría caer dentro de una ruta ajena y dejar un trozo con forma de
+    ruta del repo. Una línea insegura no se recorta nunca."""
     linea = linea.strip()
+    if not evidencia_segura(linea):
+        return None
     if len(linea) <= MAX_EVIDENCIA:
         return linea
     inicio = max(0, linea.find(fragmento) - 100) if fragmento and fragmento in linea else 0
@@ -138,7 +150,7 @@ def _tarea(hito, ini, texto_ledger, raiz=None):
     cabecera, bloque = _bloque_de_tarea(texto_ledger, tarea)
     if cabecera is None:
         return []
-    evidencia = _ventana(cabecera)
+    evidencia = _ventana(cabecera) or f"### {tarea}"
     relaciones = [relacion(ini, "tiene_tarea", sujeto, evidencia), relacion(sujeto, "pertenece_a", ini, evidencia)]
     for linea in bloque:
         encontrada = _ARCHIVOS.match(linea)
@@ -151,7 +163,7 @@ def _tarea(hito, ini, texto_ledger, raiz=None):
                 vistos.append(destino)
                 # La cita literal solo viaja si es segura; si no, se construye desde la ruta ya admitida.
                 literal = _ventana(linea, fichero)
-                evidencia = literal if destino == fichero and evidencia_segura(literal) else f"- **Archivos**: `{destino}`"
+                evidencia = literal if literal and destino == fichero else f"- **Archivos**: `{destino}`"
                 relaciones.append(relacion(sujeto, "toca", destino, evidencia))
             break
     return relaciones
@@ -210,7 +222,7 @@ def _artefacto(hito, slug, ini, texto_ledger, leer, memorias):
         evidencia = _linea_con(texto_ledger, hito.get("title", "")) if hito.get("title") else None
     else:
         evidencia = _titulo_de(leer(nombre))
-    evidencia = evidencia or _ventana(str(hito.get("title") or nombre).replace("\n", " "))
+    evidencia = evidencia or _ventana(str(hito.get("title") or nombre).replace("\n", " ")) or nombre
     relaciones = [relacion(sujeto, "pertenece_a", ini, evidencia)]
     if nombre in ("design.md", "retro.md"):
         relaciones.append(relacion(ini, "tiene_artefacto", sujeto, evidencia))

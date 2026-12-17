@@ -3117,6 +3117,28 @@ def _celda(texto):
     return (texto or "—").replace("|", "\\|").replace("\n", " ").strip() or "—"
 
 
+def abreviar_hogar(inf, hogares=None):
+    """Copia del informe con el directorio personal sustituido por `~` en las FILAS (CWE-200): `/doctor` no repite el
+    hogar del usuario. Solo cambia el texto de `que`, `detalle` y `arreglo`; el resto del informe queda igual."""
+    if hogares is None:
+        hogares = [os.path.expanduser("~"), os.environ.get("USERPROFILE"), os.environ.get("HOME")]
+    hogares = sorted({h for h in hogares if h and len(h) > 3}, key=len, reverse=True)
+    variantes = []
+    for h in hogares:
+        variantes.extend({h, h.replace("\\", "/"), h.replace("/", "\\")})
+    patron = re.compile("|".join(re.escape(v) for v in sorted(set(variantes), key=len, reverse=True)),
+                        re.IGNORECASE if os.name == "nt" else 0) if variantes else None
+
+    def texto(valor):
+        return patron.sub("~", valor) if patron and isinstance(valor, str) else valor
+
+    copia = dict(inf)
+    copia["bloques"] = [dict(b, lineas=[dict(l, **{c: texto(l[c]) for c in ("que", "detalle", "arreglo") if c in l})
+                                        for l in b.get("lineas", [])]) if isinstance(b, dict) else b
+                        for b in inf.get("bloques", [])]
+    return copia
+
+
 def render_md(inf):
     plug = f"`{inf['plugin_root']}`" if inf["plugin_root"] else "no localizado"
     out = ["# `/doctor` — diagnóstico de la instalación", "",
@@ -3215,6 +3237,7 @@ def main(argv=None):
             print('doctor: portable panel report unavailable', file=sys.stderr)
             return 2
         return inf["exit"]
+    inf = abreviar_hogar(inf)
     print(json.dumps(inf, ensure_ascii=False, indent=2) if args.json else render_md(inf))
     return inf["exit"]
 

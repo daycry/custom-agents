@@ -37,10 +37,10 @@ def test_un_shim_con_una_forma_de_ruta_que_windows_normaliza_sigue_siendo_un_shi
     (tmp_path / "sub").mkdir()
     monkeypatch.setenv("KAIROS_MEM_BIN", str(shim) + sufijo)
     # Se rechaza por el nombre de la ruta original (acaba en punto, espacio o separador), no por otra causa.
-    with pytest.raises(kairos.KairosMemError, match="(?i)no se puede lanzar tal cual"):
+    with pytest.raises(kairos.KairosMemError, match=r"(?i)tal cual|componentes `\.\.`"):
         kairos.negociar_kairos_mem(dict(os.environ), tmp_path / "h")
     assert not pwned.exists()
-    with pytest.raises(kairos.KairosMemError, match="(?i)no se puede lanzar tal cual"):
+    with pytest.raises(kairos.KairosMemError, match=r"(?i)tal cual|componentes `\.\.`"):
         kairos._lanzador_kairos_mem(str(shim) + sufijo, dict(os.environ))
 
 
