@@ -457,7 +457,7 @@ def _http_failure(status, headers, *, write, body=b"", mask=None, secret=None):
         if proxy is not None and not envelope:
             outcome["cause"] = "bloqueado_por_proxy"
             outcome["proxy_code"] = proxy
-            outcome["remedy"] = (f"un proxy o CDN bloquea la petición (Cloudflare {proxy}): revisa sus reglas de "
+            outcome["remedy"] = (f"un proxy o CDN bloquea la petici\u00f3n (Cloudflare {proxy}): revisa sus reglas de "
                                  "acceso y el agente de usuario permitido; la credencial no es la causa")
         elif code == "forbidden":
             outcome["cause"] = "sin_permiso"
