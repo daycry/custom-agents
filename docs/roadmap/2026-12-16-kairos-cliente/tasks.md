@@ -2012,3 +2012,22 @@ Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 Selección (`review-lens-select`, `d645279..ccfa88b`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 4 Minor. Por tarea: T-35 limpia, T-21 limpia, T-36 limpia, T-26 limpia.
 <!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 1: T-32 - deuda verificada; 0 Critical ni Important; 3 Minor residuales al fix1 (shim con sufijo, corte de lineas en recertify, rutas personales) (T-32)
+
+Pendiente de revisión; sin veredicto.
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-32"],"hallazgos":[{"correccion":"fix1: resolver la ruta real estricta, clasificar sobre el nombre final resuelto, lanzar esa ruta y reutilizar el binario negociado","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:128,137 (sondas scratchpad kc/probe)","gap":"la lista blanca de extensiones mira el nombre sin canonicalizar la ruta: un shim con sufijo barra punto pasa como directo y cmd.exe ejecuta lo inyectado en --root; ademas _ejecutar relocaliza el binario sin renegociar (CWE-78); tercera forma de la misma clase","grado":"Minor","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-32"]},{"correccion":"fix1: el mismo criterio de corte en los dos lados","estado":"pendiente","evidencia":"agent-kits/shared/knowledge-curation.py:647; agent-kits/shared/knowledge-curation-rules.py:324","gap":"regresion: una recertificacion legitima con U+2028, U+0085 o salto de pagina en un valor del frontmatter se rechaza porque recertify corta con splitlines y la comparacion con split de salto de linea","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-32"]},{"correccion":"fix1: lista blanca de rutas relativas del repo en toca y redaccion de cualquier forma de ruta absoluta en la cita","estado":"pendiente","evidencia":"skills/knowledge-services/scripts/episodic_relations.py:20,113","gap":"siguen viajando rutas personales en evidence_quote o toca: UNC, rutas tras coma, file URI y rutas raiz sin unidad (CWE-200); clase abierta","grado":"Minor","id":"H3","origen":["C"],"reclasificado_desde":null,"tareas":["T-32"]}],"id":"R1:T-32","intento":1,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-32":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"lanzamiento de binarios, integridad del canon y rutas enviadas al servidor"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"2752bd7..d0fd310"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | la lista blanca de extensiones mira el nombre sin canonicalizar la ruta: un shim con sufijo barra punto pasa como directo y cmd.exe ejecuta lo inyectado en --root; ademas _ejecutar relocaliza el binario sin renegociar (CWE-78); tercera forma de la misma clase (C) | T-32 | pendiente: fix1: resolver la ruta real estricta, clasificar sobre el nombre final resuelto, lanzar esa ruta y reutilizar el binario negociado | skills/knowledge-services/backends/kairos.py:128,137 (sondas scratchpad kc/probe) |
+| 2 | Minor | regresion: una recertificacion legitima con U+2028, U+0085 o salto de pagina en un valor del frontmatter se rechaza porque recertify corta con splitlines y la comparacion con split de salto de linea (B) | T-32 | pendiente: fix1: el mismo criterio de corte en los dos lados | agent-kits/shared/knowledge-curation.py:647; agent-kits/shared/knowledge-curation-rules.py:324 |
+| 3 | Minor | siguen viajando rutas personales en evidence_quote o toca: UNC, rutas tras coma, file URI y rutas raiz sin unidad (CWE-200); clase abierta (C) | T-32 | pendiente: fix1: lista blanca de rutas relativas del repo en toca y redaccion de cualquier forma de ruta absoluta en la cita | skills/knowledge-services/scripts/episodic_relations.py:20,113 |
+
+Selección (`review-lens-select`, `2752bd7..d0fd310`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-32 limpia.
+<!-- fin del registro de revisión -->
