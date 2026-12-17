@@ -142,13 +142,15 @@ def _clase_ejecutable(ruta):
 
 
 def _abreviar_hogar(texto):
-    """Sustituye el directorio personal por `~` en lo que se muestra (CWE-200): salud, `/doctor` y `--check`."""
-    texto = str(texto)
-    hogares = {h for h in (os.environ.get("USERPROFILE"), os.environ.get("HOME"), str(Path.home())) if h and len(h) > 3}
-    for hogar in sorted(hogares, key=len, reverse=True):
-        for variante in {hogar, hogar.replace("\\", "/"), hogar.replace("/", "\\")}:
-            texto = re.sub(re.escape(variante), "~", texto, flags=re.IGNORECASE if os.name == "nt" else 0)
-    return texto
+    """Sustituye el directorio personal por `~` en lo que se muestra (CWE-200): salud, `/doctor`, `--check` y la causa de
+    un dead-letter. Misma función que la del `/doctor` (`redact.anonimizar`): separador o fin tras el hogar, barra final
+    normalizada, mayúsculas en Windows y forma corta 8.3."""
+    hogares = sorted({h for h in (os.environ.get("USERPROFILE"), os.environ.get("HOME"), str(Path.home()))
+                      if h and len(h.strip(" /\\")) > 3})
+    if not hogares:
+        return str(texto)
+    modulo = _motor_entrega()._cargar_compartido("redact")
+    return modulo.anonimizar(str(texto), None, modulo.hogares_con_alias(hogares), "")
 
 
 _ORIGENES = {"env": "KAIROS_MEM_BIN", "path": "PATH", "install": "install.json"}

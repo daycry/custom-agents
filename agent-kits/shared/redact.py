@@ -26,6 +26,7 @@ from bisect import bisect_left
 import hashlib
 import json
 import math
+import os
 import re
 from heapq import merge
 import sys
@@ -436,6 +437,28 @@ def anonimizar(texto, raiz, home, usuario):
     if len(usuario) >= _ANON_USUARIO_MIN:
         texto = re.sub(_ANTES_RUTA + re.escape(usuario) + r"(?![\w\-])", _marca_usuario, texto, flags=re.I)
     return texto
+
+
+def hogares_con_alias(hogares):
+    """Los hogares dados MÁS sus formas larga y corta 8.3 reales (solo Windows, por la API del sistema).
+
+    `anonimizar` es pura y solo deduce nombres cortos por heurística; aquí se añaden los que el sistema de ficheros
+    asigna de verdad (`GetShortPathNameW`/`GetLongPathNameW`), para que un hogar mostrado en cualquiera de las dos
+    formas se sustituya. Fuera de Windows, o si un nombre no existe, devuelve la lista tal cual."""
+    lista = [str(h) for h in _alias(hogares)]
+    if os.name != "nt":
+        return lista
+    import ctypes
+    extra = []
+    for ruta in lista:
+        for funcion in ("GetShortPathNameW", "GetLongPathNameW"):
+            try:
+                buffer = ctypes.create_unicode_buffer(1024)
+                if getattr(ctypes.windll.kernel32, funcion)(ruta, buffer, 1024) and buffer.value:
+                    extra.append(buffer.value)
+            except (OSError, AttributeError):
+                continue
+    return sorted(set(lista) | set(extra))
 
 
 # ---- redactar_para (kairos-memory T-01) — FUERA del bloque replicado: solo vive aquí ---------------

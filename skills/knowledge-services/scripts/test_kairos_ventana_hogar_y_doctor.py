@@ -146,6 +146,7 @@ def _informe_con_hogar(hogar):
     fila = {"estado": "aviso", "que": f"a {base}", "detalle": f"en {base} y {hogar.replace('/', os.sep)}{os.sep}.codex",
             "arreglo": f"abre {base}/settings.json"}
     return {"proyecto": f"{hogar}/proyecto", "plugin_root": f"{base}/plugins/x", "exit": 0,
+            "resumen": {"ok": 0, "aviso": 1, "error": 0, "info": 0},
             "acciones_prioritarias": {"total": 1, "limite": 5, "acciones": [dict(fila, bloque="B", linea=1)]},
             "bloques": [{"clave": "x", "titulo": f"Bloque en {hogar}", "lineas": [fila]}]}
 
@@ -215,3 +216,26 @@ def test_episodic_relations_es_una_biblioteca_solo_ascii_que_no_toca_los_streams
     datos = (Path(__file__).resolve().parent / "episodic_relations.py").read_bytes()
     assert datos.isascii(), "un fichero con no ASCII que imprime tendría que declarar su modo de arranque"
     assert b"reconfigure(" not in datos
+
+
+def _doctor_cli(tmp_path, *opciones):
+    import subprocess
+    hogar = tmp_path / "hogar-usuario-ficticio"
+    proyecto = hogar / "proyecto"
+    proyecto.mkdir(parents=True)
+    entorno = {n: os.environ[n] for n in ("PATH", "SystemRoot", "WINDIR", "ComSpec", "PATHEXT", "TEMP", "TMP") if n in os.environ}
+    entorno.update(PYTHONIOENCODING="utf-8", HOME=str(hogar), USERPROFILE=str(hogar), CODEX_HOME=str(hogar / ".codex"))
+    ejecucion = subprocess.run([sys.executable, str(RAIZ / "agent-kits/shared/doctor.py"), "--root", str(proyecto), *opciones],
+                               env=entorno, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace",
+                               timeout=300)
+    return hogar, ejecucion.stdout
+
+
+def test_el_doctor_no_muestra_el_hogar_ni_en_json_ni_en_markdown_ni_en_las_acciones(tmp_path):
+    hogar, salida_json = _doctor_cli(tmp_path / "a", "--json")
+    informe = json.loads(salida_json)
+    assert informe["acciones_prioritarias"] is not None
+    assert [h for h in _hojas(informe) if str(hogar).lower() in h.lower().replace("/", os.sep)] == []
+    assert "~" in informe["proyecto"]
+    hogar, markdown = _doctor_cli(tmp_path / "b")
+    assert str(hogar).lower() not in markdown.lower().replace("/", os.sep) and "## Acciones prioritarias" in markdown

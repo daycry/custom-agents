@@ -3117,26 +3117,40 @@ def _celda(texto):
     return (texto or "—").replace("|", "\\|").replace("\n", " ").strip() or "—"
 
 
+_REDACT = {}
+
+
+def _modulo_redact():
+    if "m" not in _REDACT:
+        spec = importlib.util.spec_from_file_location("doctor_redact_anonimizar", os.path.join(HERE, "redact.py"))
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        _REDACT["m"] = modulo
+    return _REDACT["m"]
+
+
 def abreviar_hogar(inf, hogares=None):
-    """Copia del informe con el directorio personal sustituido por `~` en las FILAS (CWE-200): `/doctor` no repite el
-    hogar del usuario. Solo cambia el texto de `que`, `detalle` y `arreglo`; el resto del informe queda igual."""
+    """ÚNICA frontera de salida de `/doctor` (CWE-200): copia del informe COMPLETO con el hogar del usuario sustituido
+    por `~` en TODAS las cadenas (filas, acciones prioritarias, proyecto, raíz del plugin, títulos...), antes de
+    serializar `--json`, el Markdown o el texto. Usa `redact.anonimizar`: exige separador o fin tras el hogar (`anabel`
+    no es `ana`), normaliza la barra final, ignora mayúsculas en Windows y cubre la forma corta 8.3."""
     if hogares is None:
         hogares = [os.path.expanduser("~"), os.environ.get("USERPROFILE"), os.environ.get("HOME")]
-    hogares = sorted({h for h in hogares if h and len(h) > 3}, key=len, reverse=True)
-    variantes = []
-    for h in hogares:
-        variantes.extend({h, h.replace("\\", "/"), h.replace("/", "\\")})
-    patron = re.compile("|".join(re.escape(v) for v in sorted(set(variantes), key=len, reverse=True)),
-                        re.IGNORECASE if os.name == "nt" else 0) if variantes else None
+    hogares = sorted({h for h in hogares if h and len(h.strip(" /\\")) > 3})
+    modulo = _modulo_redact()
+    anonimizar = modulo.anonimizar
+    hogares = modulo.hogares_con_alias(hogares) if hogares else hogares
 
-    def texto(valor):
-        return patron.sub("~", valor) if patron and isinstance(valor, str) else valor
+    def recorrer(valor):
+        if isinstance(valor, str):
+            return anonimizar(valor, None, hogares, "") if hogares else valor
+        if isinstance(valor, dict):
+            return {recorrer(k): recorrer(v) for k, v in valor.items()}
+        if isinstance(valor, (list, tuple)):
+            return [recorrer(v) for v in valor]
+        return valor
 
-    copia = dict(inf)
-    copia["bloques"] = [dict(b, lineas=[dict(l, **{c: texto(l[c]) for c in ("que", "detalle", "arreglo") if c in l})
-                                        for l in b.get("lineas", [])]) if isinstance(b, dict) else b
-                        for b in inf.get("bloques", [])]
-    return copia
+    return recorrer(inf)
 
 
 def render_md(inf):
@@ -3223,6 +3237,7 @@ def main(argv=None):
             ap.error("--probe-ollama requires --runtime codex or opencode")
         native["probe_ollama"] = args.probe_ollama
     inf = diagnostico(args.root, args.plugin_root, hoy, verbose=args.verbose, **native)
+    inf = abreviar_hogar(inf)      # la única frontera de salida: ningún campo del informe se salta la anonimización
     if args.panel_json:
         try:
             path = os.path.join(HERE, 'diagnostic-report.py')
@@ -3237,7 +3252,6 @@ def main(argv=None):
             print('doctor: portable panel report unavailable', file=sys.stderr)
             return 2
         return inf["exit"]
-    inf = abreviar_hogar(inf)
     print(json.dumps(inf, ensure_ascii=False, indent=2) if args.json else render_md(inf))
     return inf["exit"]
 
