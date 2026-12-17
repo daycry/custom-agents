@@ -989,7 +989,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_relaciones.py` falló con 
 
 - **Descripción**: `--status` resume por iniciativa las tareas cerradas anteriores al registro de hitos y ofrece marcarlas como históricas, sin listar cada tarea.
 - **Changelog**: `--status` resume por iniciativa y permite marcar lo antiguo como histórico sin listar tarea a tarea.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 3,73h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -1010,6 +1010,9 @@ RED: `skills/knowledge-services/scripts/test_episodic_relaciones.py` falló con 
 - [ ] Marca de histórico (no destructiva)
 
 **Notas**: Revisada el 2026-12-17: sin dependencia de la captura, el journal ni OAuth (solo ledger e hitos). Cierre de fase: réplica Linux y revisión (Lente C incluida) antes de la Fase 7.
+
+
+RED: `skills/knowledge-services/scripts/test_status_por_iniciativa.py` falló con 4 failed, 1 passed: --status no resume por iniciativa y --marcar-historico no existe · 2026-12-17.
 
 ### T-35 — Detección de `kairos-mem` y negociación del contrato; sin modo heredado
 
