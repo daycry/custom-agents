@@ -899,7 +899,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_relaciones.py` falló con 
 
 ## Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3)
 
-**Estado**: borrador · **Estimado**: 6,3h IA · **Real**: — · **Coste est.**: 36 € · **Tokens est.**: 4,51M · **Lentes**: A + B + **C** (el adaptador nunca lee credenciales)
+**Estado**: en-progreso · **Estimado**: 6,3h IA · **Real**: — · **Coste est.**: 36 € · **Tokens est.**: 4,51M · **Lentes**: A + B + **C** (el adaptador nunca lee credenciales)
 
 > v5.0.0 sin modo heredado: todo lo que va hacia Kairos lo hace `kairos-mem` v1.0.0 (transporte, autenticación y registro del MCP). Aquí el adaptador solo lo detecta y negocia el contrato.
 
@@ -1015,7 +1015,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_relaciones.py` falló con 
 
 - **Descripción**: En la v5.0.0 todo lo que va hacia Kairos lo hace `kairos-mem` v1.0.0. El adaptador `kairos` lo detecta en este orden: `KAIROS_MEM_BIN`, el PATH y `~/.kairos/install.json` (solo para localizar el binario). Negocia con `kairos-mem version --json`, que devuelve `contracts: {"cli": "1", "memory": "1"}` (versiones como cadenas) y expone ambas versiones; si `cli` no es `"1"`, error claro. Sin `memory` (o con otra versión) la memoria de sesión se considera **no disponible**: degradación con aviso, nunca bloqueo (la iniciativa `memoria-proveedor` la consumirá). El ejecutable puede ser `.mjs`, `.cjs` o `.js` y entonces se lanza con Node; contrato de descubrimiento de `kairos-mem` (`79a1738`): `KAIROS_MEM_BIN` → PATH → `~/.kairos/install.json`. Si no lo encuentra, o el contrato no es compatible, da un error claro con el remedio «instala kairos-mem» y **no existe modo heredado** (ni claves `mp_`). Un doble local de la CLI que sigue el contrato CLI v1 de `kairos-mem` (códigos de salida y JSON por stdout) sirve para todas las pruebas, sin red. `/doctor` lo muestra igual. Más adelante los esquemas se vendorizarán desde `kairos-mem/contracts/cli/v1/` (evolución, sin rehacer esta tarea).
 - **Changelog**: El adaptador de Kairos exige `kairos-mem`: lo detecta, comprueba su contrato y, si falta, dice cómo instalarlo.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 6,1h · real —
 - **Tiempo IA (ejec.)**: est. 3,9h · real —
 - **Supervisión**: est. 1h (≈25 % IA) · real —
@@ -1046,6 +1046,9 @@ RED: `skills/knowledge-services/scripts/test_episodic_relaciones.py` falló con 
 **Notas**: Ampliada el 2026-12-17 por el reparto de la memoria: la negociación lee `contracts` (`cli` y `memory`); sin `memory` solo se degrada la memoria de sesión. Contrato de proveedor de memoria v1 de `kairos-mem`: `contracts/memory/v1/README.md`. Lo específico de `kairos-mem` vive solo en `backends/kairos.py`. El doble cumple el contrato fijado por el usuario; los esquemas se vendorizarán desde `kairos-mem/contracts/cli/v1/` y se validarán contra v1.0.0 publicado (T-33).
 
 ---
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con 12 failed: AttributeError, el adaptador no tiene localizar_kairos_mem ni negociar_kairos_mem · 2026-12-17.
 
 ## Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4)
 
