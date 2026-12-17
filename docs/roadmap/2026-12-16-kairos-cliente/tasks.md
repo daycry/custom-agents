@@ -196,10 +196,7 @@ RED: `tests/test_kairos_it_clave_privada.py (whoami OEM)` falló con UnicodeDeco
 - [x] Constante de versión y cabecera
 - [x] Variante sin manifiesto
 
-**Evidencia (2026-12-16)** — RED `ace1b5a` (compartido con T-04), GREEN `1ed307c`:
-- `python -m pytest -q agent-kits/shared/test_mcp_client_user_agent.py` → `10 passed` (toda petición lleva `User-Agent: custom-agents/<versión de package.json>` una sola vez; el servidor falso que responde 403 de proxy a `Python-urllib` deja pasar al cliente; sin manifiesto, `desconocida`; tras la primera petición no se abre ningún fichero; importar el cliente no abre ficheros).
-- `python -m pytest -q agent-kits/shared/test_mcp_client.py agent-kits/shared/test_mcp_client_errores.py agent-kits/shared/test_mcp_client_http.py` → sin regresiones (148 passed junto a T-04).
-- Desviación: la versión se resuelve **una vez en la primera petición del proceso** (`functools.cache`), no al importar: `test_backends_init` prohíbe que importar un adaptador abra ficheros y `claude_mem`/`kairos` importan este cliente. Ningún hook hace red, así que no hay lectura en un hook. `package.json` (declarado en `Archivos`) no se ha tocado.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 **Evidencia fix1 (2026-12-17)** — RED `85dbb19`, GREEN `da4be2c`:
 - La versión del User-Agent sale solo de los manifiestos del propio bundle, reconocidos por su `name` (`package.json` `@daycry/custom-agents`, `.claude-plugin/plugin.json` y `.codex-plugin/plugin.json` `custom-agents`): una instalación npx de Codex ya no cae en `desconocida` y el `package.json` del proyecto del usuario no aporta su versión (CWE-200).
@@ -244,12 +241,7 @@ RED: `agent-kits/shared/test_mcp_client_user_agent.py (fix1)` falló con Asserti
 - [x] Rechazo de redirección y de host distinto
 - [x] Comprobar con grep quién usa el cliente antes de tocar su interfaz
 
-**Evidencia (2026-12-16)** — RED `ace1b5a`, GREEN `1ed307c`:
-- `python -m pytest -q agent-kits/shared/test_mcp_client_clasificacion_errores.py` → `26 passed` (una prueba por fila de la tabla, alimentada con las fixtures de contrato `6d8590b`: 401 `credencial_rechazada`, 403 `forbidden` con `cause: sin_permiso`, 403 de Cloudflare con `cause: bloqueado_por_proxy`, `proxy_code` y remedio sin `MEMORY_ALLOWED_ORIGINS`, 429 transitorio con `Retry-After` y `error_code`, 5xx transitorio al leer e incierto al escribir, 422 permanente con `cause: rechazo_permanente`).
-- `python -m pytest -q agent-kits/shared/test_seguridad_transversal_kairos_cliente.py tests/test_hook_network_egress.py tests/test_kairos_it_harness.py` → `215 passed in 497.26s`; `python -m pytest -q skills/knowledge-services/scripts agent-kits/shared/test_mcp_client*.py` → `936 passed` (+1 fallo de `test_nucleo_sin_backend_concreto` por la palabra del backend en un docstring, corregido y vuelto a pasar: 11 passed).
-- Sin cambiar la interfaz: los consumidores (`kairos.py`, `_delivery.py`, `mcp_fixture`) siguen usando `status`; se añaden `cause`, `error_code` y `proxy_code`, y `status` de un 403 sigue siendo `configuracion`. Un 5xx tras escribir pasa a `incierto` (antes solo 502 y 504). El código de error solo se copia si es un token corto en minúsculas y no contiene la credencial; nunca el texto del servidor.
-- Dudas: «si supera el plazo, reencola» lo hace el motor de entrega con el `retry_after` que ya devuelve el cliente (que además difiere las llamadas siguientes); `too_many_streams` se trata como el resto de 429. El host distinto del `resource` solo es posible por redirección (el cliente no admite otra URL por llamada): la redirección se rechaza y un test comprueba que no llega nada al otro servidor.
-- RED de T-03 y T-04 en un único commit por compartir fixture y cliente; los GREEN, también.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 **Evidencia fix1 (2026-12-17)** — RED `85dbb19`, GREEN `da4be2c`:
 - Important: un 403 `forbidden` del propio servicio con `Server: cloudflare` y `CF-RAY` es `sin_permiso`. El bloqueo del proxy solo se declara con un `error_code` 1xxx de Cloudflare (JSON) o su página de error («error code: 1xxx») y sin el JSON de error del servicio; la cabecera `Server` no prueba nada. Tests directos sobre `_http_failure` (el servidor falso ya añade su propio `Server`, por eso el test por HTTP solo no lo cubría).
@@ -269,6 +261,7 @@ RED: `agent-kits/shared/test_mcp_client_clasificacion_errores.py (fix1)` falló 
 - **Descripción**: `/doctor` y `knowledge-sync --check` usan la clasificación de T-04: «bloqueado por el proxy (Cloudflare <código>)», «sin permiso en el proyecto» y «credencial rechazada o caducada», cada uno con su remedio y su fila propia en `references/kairos.md`. Los textos específicos de Kairos viven solo en `backends/kairos.py`.
 - **Changelog**: `/doctor` distingue credencial rechazada, falta de permiso y bloqueo del proxy, con el remedio de cada uno.
 - **Estado**: cancelado
+- **Cerrada**: 2026-12-18
 - **Tiempo humano**: est. 0h · real —
 - **Tiempo IA (ejec.)**: est. 0h · real —
 - **Supervisión**: est. 0h (≈25 % IA) · real —
@@ -1554,6 +1547,13 @@ RED: `agent-kits/shared/test_redact_para.py (corpus, oraculo y cliente revendori
 
 RED: `agent-kits/shared/test_redact_cabecera_sensible_anidada.py` falló con 14 failed: el secreto del exterior sale cuando una cabecera sensible empieza en el valor o pegada a caracteres de nombre (12 de las 13 pegadas y el fuzz con prefijo secreto); y la forma XML con atributos intermedios es cuadratica (key=password x 4000 tarda 6 s) · 2026-12-18.
 
+**Evidencia fix2 (2026-12-18)** — RED `fcc3654`, GREEN el commit siguiente:
+- **Important (CWE-532), regresión del fix1:** `_cabecera_anidada` acortaba el valor exterior a vacío cuando la cabecera sensible empezaba en el propio valor o pegada a caracteres de nombre, y salía el secreto (`PASSWORD=SuperSecret=`). Se retira el acortamiento: el valor exterior llega a su fin natural, como en `66f4c31`, y solo cuando la cabecera quedó dentro de un valor SIN comillas ya sustituido y el valor de esa cabecera empieza fuera de lo consumido, ese valor también se sustituye (`reabierta`). Así `set -x API_TOKEN token: hunter2xyz` da `... [REDACTADO] [REDACTADO]` y `password=${PW}api_key="x"` da `password=[REDACTADO]"[REDACTADO]"`, idénticos a los esperados del corpus `5443126`. Las 13 pegadas de la revisión son casos de test (RED: 12 fallaban; la 13.ª ya pasaba), más `test_un_prefijo_secreto_pegado_a_la_cabecera_anidada_nunca_sale`: fuzz diferencial de 2 200 combinaciones (10 exteriores, 5 nombres, 11 interiores y prefijo secreto pegado con separador vacío, `-`, `.` o `_`) que exige que el prefijo, que era valor exterior, no salga. El fuzz del fix1 no anteponía `pre` con conector vacío: corregido (el cambio de `redact.py` solo cierra la salida del exterior, nunca redacta menos que `66f4c31`). Con separador vacío la palabra pegada (`PrefijoSecretopassword`) no es un nombre sensible, y de su valor entrecomillado solo se exige lo que ya cubría `66f4c31`.
+- **Important (CWE-1333):** `_FORMA_XML_AJUSTE_RE` repetía atributos intermedios sin acotar: `key="password" ` x 4 000 tardaba 6,06 s (0,11 s a 500; 0,39 s a 1 000; 1,13 s a 2 000: cuadrático). Acotada a 8 atributos entre la clave y el valor: 0,016, 0,031, 0,047 y 0,094 s. `test_el_coste_de_las_cabeceras_pegadas_es_lineal` pasa de 4 a 12 formas (`key="password" `, `<add key=... a="1" `, CDATA, `<property ...><value `, `set -x `, `Set-Item Env:`, `os.environ['A'] `, `name=... xdt:a="1" ` y las anteriores): 12 passed. Las demás regex del fix1 (`_FORMA_SET_BANDERA_RE`, `Env:`, CDATA, hijo `<value>`, índice con Unicode) están en esas 12 y son lineales.
+- **Minor 4:** `_cumple_el_payload` compara con `expect` (con `[REDACTED]` y `[PRIVATE]` normalizados al marcador) además de `must_remove`: se cumplen exactamente 4 (un payload sin bloque, uno con el bloque cerrado y los 2 rechazados) y se saltan los 9 de bloque abierto.
+- **Minor 3 (T-05 y Fase 2):** `ledger-write.py reconcile --tasks T-05` añadió `Cerrada` a la tarea cancelada (252 902 B → 252 929 B) y `ledger-archive.py --fases-cerradas --apply` archivó las Fases 1 y 2 (T-01 a T-04): 252 929 B → 235 869 B (7 % menos). El resto de fases se queda por tener tareas abiertas.
+- Suites en serie, `rc=0`: `test_redact_para.py` (corpus entero con el oráculo `5443126`), `test_redact.py`, `test_redact_cabecera_sensible_anidada.py` (51 con las 12 de coste), `test_doctor.py`, `test_diagnostic_report.py` y `test_seguridad_transversal_kairos_cliente.py`: `2284 passed, 38 skipped`.
+
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.
@@ -1654,6 +1654,8 @@ RED: `agent-kits/shared/test_doctor.py::test_panel_json_con_la_raiz_bajo_el_hoga
 - Test RED `test_doctor.py::test_panel_json_con_la_raiz_bajo_el_hogar_conserva_el_alcance_del_proyecto_real` (raíz bajo un HOME ficticio): falló con `scope_mismatch`; en verde con el arreglo, y afirma que ni el hogar ni su nombre están en la salida.
 - **Minor:** la entrada de `test_se_lanza_la_ruta_original_normalizada_sin_rodeos` se construye como cadena (`str(tmp_path/"b") + os.sep + "." + os.sep + "kairos-mem.mjs"`) y afirma `"." + os.sep in rodeo` antes de comparar. Mutante demostrado: con `_inspeccionar` devolviendo `original` en vez de `os.path.normpath(original)` el test falla (`1 failed, 1 passed`); restaurado, `2 passed`.
 - Suites: `test_doctor.py`, `test_diagnostic_report.py`, `test_redact*.py`, `test_seguridad_transversal_kairos_cliente.py` y las del panel (`skills/plugin-panel/scripts/test_*.py`) más la ruta resuelta: `3382 passed, 44 skipped`.
+
+**Evidencia fix6 (2026-12-18):** el test del panel afirma ahora `consumido['status'] == 'accepted'` en vez de `!= 'scope_mismatch'` (pasa; `test_doctor.py` en las suites de T-31, `2284 passed, 38 skipped`). El Minor de `scope_key` sin sal no se toca: `doctor` es de solo lectura y no puede guardar una sal; queda como deuda registrada por el coordinador.
 
 ### T-39 — Migración a la v5.0.0: CHANGELOG de cambios incompatibles, guía ES y EN y detección de la configuración antigua en `/doctor`
 
@@ -1758,103 +1760,6 @@ RED: `agent-kits/shared/test_doctor.py::test_panel_json_con_la_raiz_bajo_el_hoga
 - [ ] Corregir diferencias con el doble
 
 **Notas**: Alcance tras el reparto de la memoria (2026-12-17): solo detección, `version --json` y `call`; la validación del contrato de memoria es de `memoria-proveedor`. BLOQUEADA externamente: no se implementa en este ciclo. Antes «Validación con Kairos real de F4 (K4)». `roadmap-sync.py --cerrar` exige todas las tareas cerradas, así que al cerrar F1-F8 el orquestador la traslada a una iniciativa propia con una cancelación autorizada y motivo explícito (decisión del usuario). Lente C obligatoria al corregir la delegación.
-
-## Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02) - 1 Important del canario de T-02 y 6 Minor al fix1; Lente C sin hallazgos (T-01, T-02)
-
-**Veredicto del plugin**: gaps (T-02)
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"test_seguridad_transversal_kairos_cliente.py:178-184,216-229 (sondas scratchpad kc/rev1)","gap":"el canario solo prueba el primer fallo: el servidor falso hace fallar todas las herramientas y los flujos cortan en capture_policy, asi que publish_document y remember nunca se llaman ni se escribe journal","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix1","estado":"pendiente","evidencia":"contrato.py:50-58","gap":"el validador rechaza null en los opcionales expires_at, key, capabilities y features","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1","estado":"pendiente","evidencia":"contrato.py:16,48,95-96","gap":"project_ids y scopes sin comprobacion de tipo; actor falso o lista pasa; un 429 sin cabecera Retry-After pasa","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1","estado":"pendiente","evidencia":"test_kairos_contrato_fixtures.py:116-120","gap":"el test de codigos no compara codigos_error ni campos_opcionales_aditivos del JSON congelado con las constantes del validador","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1","estado":"pendiente","evidencia":"test_seguridad_transversal_kairos_cliente.py:254","gap":"el flujo doctor esta exento de comprobar que usa la credencial","grado":"Minor","id":"H5","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix1","estado":"pendiente","evidencia":"test_seguridad_transversal_kairos_cliente.py:75-92","gap":"el analisis de hooks no sigue los scripts que ejecutan (journal, knowledge-find, progress-report)","grado":"Minor","id":"H6","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix1","estado":"pendiente","evidencia":"error_500_interno.json:18; error_403_cloudflare_1010_json.json:21","gap":"internal_error y los cuerpos del 403 de Cloudflare no estan marcados como ilustrativos en las fixtures","grado":"Minor","id":"H7","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"la base correcta de la puerta es 84ad167, tras los commits de PM; con ella sale 0","estado":"rebatido","evidencia":"scope-check --base 84ad167 exit 0","gap":"scope-check con base af5bfb6 sale 1 por los artefactos de PM de la propia iniciativa","grado":"Minor","id":"H8","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R1:T-01,T-02","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"canario de secretos y fixtures de contrato con forma de credencial"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"af5bfb6..3a3622b"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | el canario solo prueba el primer fallo: el servidor falso hace fallar todas las herramientas y los flujos cortan en capture_policy, asi que publish_document y remember nunca se llaman ni se escribe journal (B) | T-02 | pendiente: fix1 | test_seguridad_transversal_kairos_cliente.py:178-184,216-229 (sondas scratchpad kc/rev1) |
-| 2 | Minor | el validador rechaza null en los opcionales expires_at, key, capabilities y features (B) | T-01 | pendiente: fix1 | contrato.py:50-58 |
-| 3 | Minor | project_ids y scopes sin comprobacion de tipo; actor falso o lista pasa; un 429 sin cabecera Retry-After pasa (B) | T-01 | pendiente: fix1 | contrato.py:16,48,95-96 |
-| 4 | Minor | el test de codigos no compara codigos_error ni campos_opcionales_aditivos del JSON congelado con las constantes del validador (B) | T-01 | pendiente: fix1 | test_kairos_contrato_fixtures.py:116-120 |
-| 5 | Minor | el flujo doctor esta exento de comprobar que usa la credencial (B) | T-02 | pendiente: fix1 | test_seguridad_transversal_kairos_cliente.py:254 |
-| 6 | Minor | el analisis de hooks no sigue los scripts que ejecutan (journal, knowledge-find, progress-report) (B) | T-02 | pendiente: fix1 | test_seguridad_transversal_kairos_cliente.py:75-92 |
-| 7 | Minor | internal_error y los cuerpos del 403 de Cloudflare no estan marcados como ilustrativos en las fixtures (A) | T-01 | pendiente: fix1 | error_500_interno.json:18; error_403_cloudflare_1010_json.json:21 |
-| 8 | Minor | scope-check con base af5bfb6 sale 1 por los artefactos de PM de la propia iniciativa (A) | T-01 | descartado (rebatido): la base correcta de la puerta es 84ad167, tras los commits de PM; con ella sale 0 | scope-check --base 84ad167 exit 0 |
-
-Selección (`review-lens-select`, `af5bfb6..3a3622b`): C marcada · D no marcada.
-Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 7 Minor. Por tarea: T-01 limpia, T-02 con hallazgos.
-<!-- fin del registro de revisión -->
-
-## Revisión de dos lentes — intento 2: Fase 1 (T-01, T-02) - Minor de T-01 corregidos; 1 Important del canario del cliente MCP en T-02 y 1 Minor al fix2 (T-01, T-02)
-
-**Veredicto del plugin**: gaps (T-02)
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"fix2","estado":"pendiente","evidencia":"test_seguridad_transversal_kairos_cliente.py:243; servidor_kairos_cooperante.py:45-54 (sondas scratchpad kc/rev2/sondas)","gap":"los dos casos cliente-mcp no ejercitan ninguna herramienta: McpClient anade otro /mcp/ y pide /mcp/mcp/, el servidor responde 404 y herramientas_llamadas cuenta cualquier cuerpo sin mirar ruta ni estado; una fuga solo en lecturas no la detectaria ningun caso","grado":"Important","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix2","estado":"pendiente","evidencia":"test_seguridad_transversal_kairos_cliente.py:230","gap":"doctor-falla-la-politica fallo 1 de 7 con la maquina cargada: la prueba tarda entre 8 y 75 s frente a un timeout de 60","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R2:T-01,T-02","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"canario de secretos y servidor cooperante"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"b44adf9~1..c31b33c"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | los dos casos cliente-mcp no ejercitan ninguna herramienta: McpClient anade otro /mcp/ y pide /mcp/mcp/, el servidor responde 404 y herramientas_llamadas cuenta cualquier cuerpo sin mirar ruta ni estado; una fuga solo en lecturas no la detectaria ningun caso (A) | T-02 | pendiente: fix2 | test_seguridad_transversal_kairos_cliente.py:243; servidor_kairos_cooperante.py:45-54 (sondas scratchpad kc/rev2/sondas) |
-| 2 | Minor | doctor-falla-la-politica fallo 1 de 7 con la maquina cargada: la prueba tarda entre 8 y 75 s frente a un timeout de 60 (B) | T-02 | pendiente: fix2 | test_seguridad_transversal_kairos_cliente.py:230 |
-
-Selección (`review-lens-select`, `b44adf9~1..c31b33c`): C marcada · D no marcada.
-Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 1 Minor. Por tarea: T-01 limpia, T-02 con hallazgos.
-<!-- fin del registro de revisión -->
-
-## Revisión de dos lentes — intento 1: Fase 2 (T-03, T-04) - 1 Important de T-04 y 4 Minor al fix1 (T-03, T-04)
-
-**Veredicto del plugin**: gaps (T-04)
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-03","T-04"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/mcp-client.py:437-446 (sonda scratchpad kc/f2rev1/probe.py)","gap":"un 403 forbidden del propio servidor detras de Cloudflare se clasifica como bloqueo del proxy: Server cloudflare va en todas las respuestas y behind_proxy se mira antes que code forbidden","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"fix1","estado":"pendiente","evidencia":"mcp-client.py:424-425; kairos.py:1986; _delivery.py:620-623","gap":"un 422 en una lectura de conciliacion pasa ahora a permanente y manda el item a dead-letter; CA-04 solo lo pide al enviar un evento","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"fix1","estado":"pendiente","evidencia":"mcp-client.py:64; install/providers.mjs:386-387","gap":"en la instalacion npx para Codex el User-Agent sale desconocida porque no se busca .codex-plugin/plugin.json","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"fix1","estado":"pendiente","evidencia":"mcp-client.py:64","gap":"el User-Agent puede llevar la version del package.json del proyecto del usuario en OpenCode con alcance de proyecto (CWE-200)","grado":"Minor","id":"H4","origen":["C"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"fix1","estado":"pendiente","evidencia":"mcp-client.py:83,413","gap":"el filtro de error_code admite 64 caracteres y solo excluye la credencial completa: pasan un hex de 64 o un fragmento de la credencial; hoy no se guarda en ningun sitio (CWE-532)","grado":"Minor","id":"H5","origen":["C"],"reclasificado_desde":null,"tareas":["T-04"]}],"id":"R1:T-03,T-04","intento":1,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-03":"limpia","T-04":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"clasificacion de errores que copia codigos del servidor y User-Agent"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"c31b33c..43eea2b"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Important | un 403 forbidden del propio servidor detras de Cloudflare se clasifica como bloqueo del proxy: Server cloudflare va en todas las respuestas y behind_proxy se mira antes que code forbidden (B) | T-04 | pendiente: fix1 | agent-kits/shared/mcp-client.py:437-446 (sonda scratchpad kc/f2rev1/probe.py) |
-| 2 | Minor | un 422 en una lectura de conciliacion pasa ahora a permanente y manda el item a dead-letter; CA-04 solo lo pide al enviar un evento (B) | T-04 | pendiente: fix1 | mcp-client.py:424-425; kairos.py:1986; _delivery.py:620-623 |
-| 3 | Minor | en la instalacion npx para Codex el User-Agent sale desconocida porque no se busca .codex-plugin/plugin.json (B) | T-03 | pendiente: fix1 | mcp-client.py:64; install/providers.mjs:386-387 |
-| 4 | Minor | el User-Agent puede llevar la version del package.json del proyecto del usuario en OpenCode con alcance de proyecto (CWE-200) (C) | T-03 | pendiente: fix1 | mcp-client.py:64 |
-| 5 | Minor | el filtro de error_code admite 64 caracteres y solo excluye la credencial completa: pasan un hex de 64 o un fragmento de la credencial; hoy no se guarda en ningun sitio (CWE-532) (C) | T-04 | pendiente: fix1 | mcp-client.py:83,413 |
-
-Selección (`review-lens-select`, `c31b33c..43eea2b`): C marcada · D no marcada.
-Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 4 Minor. Por tarea: T-03 limpia, T-04 con hallazgos.
-<!-- fin del registro de revisión -->
-
-## Revisión de dos lentes — intento 3: Fase 1 (T-01, T-02) - fix2 verificado; 0 Critical ni Important; 1 Minor de estabilidad del arnes a deuda (T-01, T-02)
-
-**Veredicto del plugin**: limpio
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"deuda con destino el fix1 de la Fase 2 (T-04)","estado":"deuda","evidencia":"tests/integration/kairos-it.py:52 (instantaneas scratchpad kc/rev3, run3 y run4)","gap":"con la maquina cargada, el arnes que prepara el directorio de claves agota el timeout de 10 s de PowerShell para la ACL y el caso del canario falla en preparacion","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R3:T-01,T-02","intento":3,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"canario de secretos y servidor cooperante"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"1ea8cb4~1..b2e15c3"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | con la maquina cargada, el arnes que prepara el directorio de claves agota el timeout de 10 s de PowerShell para la ACL y el caso del canario falla en preparacion (B) | T-02 | deuda aceptada: deuda con destino el fix1 de la Fase 2 (T-04) | tests/integration/kairos-it.py:52 (instantaneas scratchpad kc/rev3, run3 y run4) |
-
-Selección (`review-lens-select`, `1ea8cb4~1..b2e15c3`): C marcada · D no marcada.
-Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-01 limpia, T-02 limpia.
-<!-- fin del registro de revisión -->
-
-## Revisión de dos lentes — intento 2: Fase 2 (T-03, T-04) - fix1 verificado; 0 Critical ni Important; 1 Minor del arnes a deuda (T-03, T-04)
-
-**Veredicto del plugin**: limpio
-
-<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
-```revision-registro
-{"alcance":["T-03","T-04"],"hallazgos":[{"correccion":"deuda con destino el fix1 de la Fase 3 (decodificar con errors replace; solo se usa el SID ASCII)","estado":"deuda","evidencia":"tests/integration/kairos-it.py:43","gap":"la salida de whoami se decodifica con la codificacion del sistema y whoami escribe en la pagina OEM: un usuario o dominio con caracteres como la u con dieresis lanza UnicodeDecodeError en vez del error claro","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R2:T-03,T-04","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-03":"limpia","T-04":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"clasificacion de errores, filtro de error_code y ACL de claves"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"933279f..a17c377"},"version":1}
-```
-
-| # | Grado | Gap | Tarea | Corrección | Evidencia |
-|---|---|---|---|---|---|
-| 1 | Minor | la salida de whoami se decodifica con la codificacion del sistema y whoami escribe en la pagina OEM: un usuario o dominio con caracteres como la u con dieresis lanza UnicodeDecodeError en vez del error claro (B) | T-02 | deuda aceptada: deuda con destino el fix1 de la Fase 3 (decodificar con errors replace; solo se usa el SID ASCII) | tests/integration/kairos-it.py:43 |
-
-Selección (`review-lens-select`, `933279f..a17c377`): C marcada · D no marcada.
-Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-03 limpia, T-04 limpia.
-<!-- fin del registro de revisión -->
 
 ## Revisión de dos lentes — intento 1: Fase 4 (T-08 a T-12) - 2 Important en T-09 y T-11 y 4 Minor al fix1; Lente C sin hallazgos (T-08, T-09, T-10, T-11, T-12)
 
@@ -1986,6 +1891,11 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Re
 - 2026-12-17 · «Revisión de dos lentes — intento 2: Fase 6 (T-35 y T-21) - fix1 verificado en T-21; 3 Important nuevos en T-35 (negociacion sin plazo, taskkill desde el cwd, inyeccion con shim cmd) y 3 Minor al fix2 (T-35, T-21)» → [execution-history.md](execution-history.md) · SHA-256 `a76d7edb5f87613373db82d76faa142f22a7c881c9d4d8e06da47ab967165a84`
 - 2026-12-17 · «Revisión de dos lentes — intento 3: Fase 7 (T-36 y T-26) - primera revision de la fase, numerada 3 porque T-36 ya figuraba en el intento 2 de la Fase 6; 1 Important de T-36 (project_id sin comparar en la salud) y 4 Minor al fix1 (T-36, T-26)» → [execution-history.md](execution-history.md) · SHA-256 `f3a95dff3455a684efd6070e2011c37581885ea43ea74bb92675150eabf33f95`
 - 2026-12-17 · «Revisión de dos lentes — intento 4: Fases 6 y 7 (T-35, T-21, T-36 y T-26) - arreglos revisados juntos; 0 Critical ni Important; 4 Minor a deuda en el cierre transversal — ciclo 2, abierto con OK del usuario: «Sí, una sección conjunta» (T-35, T-21, T-36, T-26)» → [execution-history.md](execution-history.md) · SHA-256 `5002d5a71caef3a03e5e19dca623d3d6d19913c0efa2be6784d1a1997538259f` · veredicto final: T-21 aprobado (intento 4), T-26 aprobado (intento 4), T-35 aprobado (intento 4), T-36 aprobado (intento 4)
+- 2026-12-18 · «Revisión de dos lentes — intento 1: Fase 1 (T-01, T-02) - 1 Important del canario de T-02 y 6 Minor al fix1; Lente C sin hallazgos (T-01, T-02)» → [execution-history.md](execution-history.md) · SHA-256 `189719999f70bdbb33f7ea60646f6e2cbaa478ef4b782b6fe914459dd3c103f8`
+- 2026-12-18 · «Revisión de dos lentes — intento 2: Fase 1 (T-01, T-02) - Minor de T-01 corregidos; 1 Important del canario del cliente MCP en T-02 y 1 Minor al fix2 (T-01, T-02)» → [execution-history.md](execution-history.md) · SHA-256 `e777bab318e605b424093106a5497569cee665cd31f9a42f404a29823ba37ff6`
+- 2026-12-18 · «Revisión de dos lentes — intento 1: Fase 2 (T-03, T-04) - 1 Important de T-04 y 4 Minor al fix1 (T-03, T-04)» → [execution-history.md](execution-history.md) · SHA-256 `83e0b797c26d9ae9dffa8ef3b05b34280c47b3f546e14f6b7f6a70726da99d4c`
+- 2026-12-18 · «Revisión de dos lentes — intento 3: Fase 1 (T-01, T-02) - fix2 verificado; 0 Critical ni Important; 1 Minor de estabilidad del arnes a deuda (T-01, T-02)» → [execution-history.md](execution-history.md) · SHA-256 `ef951ad4e478f3108d5d98d66133565c2953e1e4ebe66eee7452182500a1e328` · veredicto final: T-01 aprobado (intento 3)
+- 2026-12-18 · «Revisión de dos lentes — intento 2: Fase 2 (T-03, T-04) - fix1 verificado; 0 Critical ni Important; 1 Minor del arnes a deuda (T-03, T-04)» → [execution-history.md](execution-history.md) · SHA-256 `184719599543030bfc341fe96fe30c99be0f86fede8025ca63a9a3ebefbafd68` · veredicto final: T-02 aprobado (intento 3), T-03 aprobado (intento 2), T-04 aprobado (intento 2)
 
 ## Revisión de dos lentes — intento 3: T-32 - fix2 verificado salvo la cita; 1 Important nuevo (cita validada sobre la ventana recortada) y 3 Minor; bucle agotado (T-32)
 

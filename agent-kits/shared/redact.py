@@ -956,13 +956,11 @@ def _fin_entrecomillado(texto, inicio, barras, comilla):
 _MARCADOR_ABIERTO_RE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*")
 
 
-def _fin_sin_comillas(texto, inicio, tope=None):
-    """Localiza el delimitador del valor sin dejar una comilla escapada suelta. Con `tope`, el valor no pasa de ahí
-    (la cabecera de otra asignación sensible): la búsqueda no recorre el resto del texto en cada nombre."""
-    tope = len(texto) if tope is None else tope
+def _fin_sin_comillas(texto, inicio):
+    """Localiza el delimitador del valor sin dejar una comilla escapada suelta."""
     desde = inicio
     while True:
-        corte = _FIN_VALOR_RE.search(texto, desde, tope)
+        corte = _FIN_VALOR_RE.search(texto, desde)
         if corte is not None and corte[0] == "}":
             # La llave que cierra un `${NOMBRE}` dentro del valor no lo termina (`DB_PASS=${P}cola`).
             apertura = texto.rfind("${", inicio, corte.start())
@@ -971,7 +969,7 @@ def _fin_sin_comillas(texto, inicio, tope=None):
                 continue
         break
     if corte is None:
-        return tope
+        return len(texto)
     if corte[0] == ")" and corte.end() == len(texto):
         return corte.end()
     if corte[0] not in "\"'" or corte.start() == inicio or texto[corte.start() - 1] != "\\":
@@ -981,9 +979,9 @@ def _fin_sin_comillas(texto, inicio, tope=None):
     aperturas = {}
     cursor = corte.start()
     while True:
-        corte = _FIN_VALOR_LEGADO_RE.search(texto, cursor, tope)
+        corte = _FIN_VALOR_LEGADO_RE.search(texto, cursor)
         if corte is None:
-            return tope
+            return len(texto)
         k = corte.start()
         if texto[k] not in "\"'" or k == inicio or texto[k - 1] != "\\":
             return k
@@ -1559,10 +1557,10 @@ _FORMA_SET_BANDERA_RE = re.compile(
 _FORMA_ENV_ITEM_RE = re.compile(
     r"""(?<![A-Za-z0-9_-])(?:Set|New)-Item[ \t]+(?:-(?:Path|LiteralPath)[ \t]+)?(?P<quote>["']?)Env:[\\/]?"""
     + _NOMBRE_FORMA + r"""(?P=quote)[ \t]+(?:-Value[ \t]+)?(?=[^ \t\r\n])""", re.IGNORECASE | re.ASCII)
-# <add key="NOMBRE" value="v"/> y <param name="NOMBRE" value="v"/>.
+# <add key="NOMBRE" value="v"/> y <param name="NOMBRE" value="v"/>. Hasta 8 atributos entre la clave y el valor (xdt:Transform, ...): el tope acota el coste (CWE-1333).
 _FORMA_XML_AJUSTE_RE = re.compile(
     r"""(?<![A-Za-z0-9_:.-])(?:key|name)[ \t\r\n]*=[ \t\r\n]*(?P<quote>["'])""" + _NOMBRE_FORMA
-    + r"""(?P=quote)(?:[ \t\r\n]+[A-Za-z_][A-Za-z0-9_:.-]*[ \t\r\n]*=[ \t\r\n]*(?:"[^"<>]*"|'[^'<>]*'))*"""
+    + r"""(?P=quote)(?:[ \t\r\n]+[A-Za-z_][A-Za-z0-9_:.-]*[ \t\r\n]*=[ \t\r\n]*(?:"[^"<>]*"|'[^'<>]*')){0,8}"""
     + r"""[ \t\r\n]+value[ \t\r\n]*=[ \t\r\n]*(?=["'])""", re.IGNORECASE | re.ASCII)
 # <NOMBRE>v</NOMBRE> y <ns:NOMBRE>v</ns:NOMBRE>: un elemento cuyo texto llega hasta su propia etiqueta de cierre.
 _FORMA_XML_ELEMENTO_RE = re.compile(
@@ -1712,35 +1710,21 @@ def _nombre_sensible(texto, comienzo, desde_nombre, hasta_nombre):
     return None
 
 
-def _siguientes_sensibles(texto, nombres):
-    """Para cada nombre, el índice del siguiente nombre sensible (o `len(nombres)`), calculado una sola vez."""
-    siguientes = [len(nombres)] * len(nombres)
-    proximo = len(nombres)
-    for indice in range(len(nombres) - 1, -1, -1):
-        siguientes[indice] = proximo
-        comienzo, _, desde, hasta, _ = nombres[indice]
-        if _nombre_sensible(texto, comienzo, desde, hasta) is not None:
-            proximo = indice
-    return siguientes
-
-
-def _cabecera_anidada(nombres, siguientes, indice, inicio):
-    """Comienzo de la primera asignación sensible que arranca a partir de `inicio`, o None."""
-    siguiente = siguientes[indice]
-    while siguiente < len(nombres) and nombres[siguiente][0] < inicio:
-        siguiente = siguientes[siguiente]
-    return nombres[siguiente][0] if siguiente < len(nombres) else None
-
-
 def _asignaciones_para(texto, marcador):
     """Sustituye por el marcador cada valor de una asignación sensible."""
     partes, posicion = [], 0
     lineas = _LineasYaml(texto)
-    nombres = list(_nombres_con_formas_para(texto))
-    siguientes = _siguientes_sensibles(texto, nombres)
-    for indice, (comienzo, inicio, desde_nombre, hasta_nombre, operador) in enumerate(nombres):
+    sin_comillas = None   # `(inicio, fin)` del último valor sin comillas sustituido: la zona donde puede haber cabeceras ajenas
+    for comienzo, inicio, desde_nombre, hasta_nombre, operador in _nombres_con_formas_para(texto):
+        reabierta = False
         if comienzo < posicion:
-            continue
+            # La cabecera de OTRA asignación sensible quedó dentro de un valor SIN comillas ya sustituido. Lo consumido sigue
+            # siendo lo que se redactaba antes (el valor exterior llega a su fin natural: una cabecera pegada a él es parte de
+            # su secreto), pero el valor de esa cabecera, si empieza ya fuera de lo consumido, no puede quedarse en claro.
+            if not (sin_comillas is not None and sin_comillas[0] <= comienzo and posicion == sin_comillas[1]
+                    and inicio >= posicion):
+                continue
+            reabierta = True
         nombre = texto[desde_nombre:hasta_nombre]
         nombre_normalizado = _nombre_sensible(texto, comienzo, desde_nombre, hasta_nombre)
         if nombre_normalizado is None:
@@ -1783,7 +1767,7 @@ def _asignaciones_para(texto, marcador):
                 # El separador ASCII ya basta. El relleno Unicode no forma parte del encabezado.
                 hueco_mixto = True
                 cabecera_envio = cabecera[:ancho_ascii]
-        if cabecera_envio != cabecera:
+        if cabecera_envio != cabecera and not reabierta:
             partes.extend((texto[posicion:hasta_nombre], cabecera_envio))
             posicion = fin_cabecera
         if secuencia:
@@ -1804,7 +1788,7 @@ def _asignaciones_para(texto, marcador):
         if es_pass and _PASS_BOOLEAN_RE.match(texto, inicio):
             continue
         comilla = _COMILLA_VALOR_RE.match(texto, inicio)
-        esquema = None
+        esquema = inicio_sin_comillas = None
         if nombre_normalizado.lower().endswith("authorization"):
             esquema = _BASIC_PARA_RE.match(texto, inicio) or _BEARER_PARA_RE.match(texto, inicio)
         if comilla:
@@ -1841,12 +1825,8 @@ def _asignaciones_para(texto, marcador):
         else:
             inicio_valor = esquema.end() if esquema else inicio
             seguro = _PREFIJO_SEGURO_RE.match(texto, inicio_valor) if esquema else None
-            # El "valor" sin comillas no pasa de la cabecera de OTRA asignación sensible: su secreto va detrás y no
-            # puede quedar dentro de un valor ya consumido. Este valor se acorta hasta esa cabecera, que se analiza sola.
-            anidada = _cabecera_anidada(nombres, siguientes, indice, inicio_valor)
-            fin = seguro.end() if seguro else _fin_sin_comillas(texto, inicio_valor, anidada)
-            if anidada is not None and fin > anidada:
-                fin = anidada
+            fin = seguro.end() if seguro else _fin_sin_comillas(texto, inicio_valor)
+            inicio_sin_comillas = inicio_valor
             if esquema and esquema.re is _BASIC_PARA_RE and fin > inicio_valor:
                 while texto[fin - 1] != "=" and (continuacion := _BASIC_CONTINUACION_RE.match(texto, fin)):
                     sangria, cuerpo = continuacion.groups()
@@ -1857,6 +1837,7 @@ def _asignaciones_para(texto, marcador):
             continue
         partes.extend((texto[posicion:inicio], marcador))
         posicion = fin
+        sin_comillas = (inicio_sin_comillas, fin) if inicio_sin_comillas is not None else None
     partes.append(texto[posicion:])
     return "".join(partes)
 
