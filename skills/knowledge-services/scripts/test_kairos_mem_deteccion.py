@@ -168,13 +168,13 @@ def _vivo(pid):
 @pytest.mark.skipif(os.name != "nt", reason="Windows busca el ejecutable en el directorio actual")
 def test_node_no_se_resuelve_desde_el_directorio_actual(kairos, tmp_path, monkeypatch):
     monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
+    ruta = crear_doble(tmp_path / "ok", "kairos-mem.mjs", OK)
+    env = _entorno(tmp_path, KAIROS_MEM_BIN=str(ruta), PATHEXT=".COM;.EXE;.BAT;.CMD")  # antes de plantar node.bat
     sembrado = tmp_path / "repo"
     sembrado.mkdir()
     prueba = sembrado / "pwned.txt"
     (sembrado / "node.bat").write_text(f'@echo off\r\necho x> "{prueba}"\r\n', encoding="utf-8")
-    ruta = crear_doble(tmp_path / "ok", "kairos-mem.mjs", OK)
     monkeypatch.chdir(sembrado)
-    env = _entorno(tmp_path, KAIROS_MEM_BIN=str(ruta), PATHEXT=".COM;.EXE;.BAT;.CMD")
     estado = kairos.negociar_kairos_mem(env, tmp_path / "h")
     assert estado["cli"] == "1" and not prueba.exists()
     sin_path = {"KAIROS_MEM_BIN": str(ruta), "PATHEXT": ".COM;.EXE;.BAT;.CMD"}

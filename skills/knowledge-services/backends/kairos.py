@@ -119,12 +119,62 @@ def _es_fichero(ruta):
         return False
 
 
+_SCRIPT_NODE = re.compile(r"\.(mjs|cjs|js)$", re.IGNORECASE)
+_SHIM = re.compile(r"\.(cmd|bat)$", re.IGNORECASE)
+_REMEDIO_MJS = "configura KAIROS_MEM_BIN con la ruta absoluta del .mjs de kairos-mem"
+
+
+def _mjs_del_shim(ruta):
+    """El `.mjs` real de un shim `.cmd`/`.bat` de npm, sin ejecutar el shim; None si no se puede resolver.
+
+    Busca `node_modules/@daycry/kairos-mem` junto al shim, lee su `bin` y exige que quede dentro del paquete."""
+    try:
+        paquete = (Path(ruta).parent / "node_modules" / "@daycry" / "kairos-mem").resolve(strict=True)
+        try:
+            bin_ = json.loads((paquete / "package.json").read_text(encoding="utf-8")).get("bin")
+        except (OSError, ValueError, AttributeError):
+            bin_ = None
+        if isinstance(bin_, dict):
+            bin_ = bin_.get("kairos-mem")
+        if bin_ is not None and not isinstance(bin_, str):
+            return None
+        candidato = (paquete / (bin_ or "bin/kairos-mem.mjs")).resolve(strict=True)
+        candidato.relative_to(paquete)
+    except (OSError, ValueError, RuntimeError):
+        return None
+    return str(candidato) if candidato.is_file() and _SCRIPT_NODE.search(candidato.name) else None
+
+
+def _candidato_mem(ruta, origen, nodo=None):
+    """{ruta, origen} utilizable o None: un `.cmd`/`.bat` nunca se lanza, se sustituye por su `.mjs`."""
+    if not _es_fichero(ruta):
+        return None
+    if _SHIM.search(str(ruta)):
+        ruta = _mjs_del_shim(ruta)
+        if ruta is None:
+            return None
+    hallado = {"ruta": str(ruta), "origen": origen}
+    if nodo:
+        hallado["nodo"] = nodo
+    return hallado
+
+
 def localizar_kairos_mem(env=None, home=None):
-    """`KAIROS_MEM_BIN` → PATH → `bin` de `~/.kairos/install.json`; devuelve {ruta, origen} o None."""
+    """`KAIROS_MEM_BIN` → PATH → `bin` de `~/.kairos/install.json`; devuelve {ruta, origen[, nodo]} o None.
+
+    `KAIROS_MEM_BIN` no cae al resto (si no sirve, error con el remedio); un candidato del PATH o de
+    `install.json` que no se pueda resolver se descarta y se pasa al siguiente."""
     env = os.environ if env is None else env
     explicita = env.get("KAIROS_MEM_BIN")
     if explicita:
-        return {"ruta": explicita, "origen": "env"} if _es_fichero(explicita) else None
+        if not Path(explicita).is_absolute():
+            raise KairosMemError("KAIROS_MEM_BIN debe ser una ruta absoluta; " + _REMEDIO_MJS)
+        if not _es_fichero(explicita):
+            return None
+        hallado = _candidato_mem(explicita, "env")
+        if hallado is None:
+            raise KairosMemError(f"KAIROS_MEM_BIN apunta a un shim `.cmd` o `.bat` que no se ejecuta: {_REMEDIO_MJS}")
+        return hallado
     if os.name == "nt":
         extensiones = [e.lower() for e in (env.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(";") if e]
         nombres = ["kairos-mem" + e for e in extensiones]
@@ -133,16 +183,18 @@ def localizar_kairos_mem(env=None, home=None):
     for carpeta in (env.get("PATH") or env.get("Path") or "").split(os.pathsep):
         # Una entrada vacía o relativa del PATH es el directorio actual: nunca se ejecuta nada desde ahí.
         for nombre in nombres if carpeta and Path(carpeta).is_absolute() else ():
-            candidato = Path(carpeta) / nombre
-            if _es_fichero(candidato):
-                return {"ruta": str(candidato), "origen": "path"}
+            hallado = _candidato_mem(Path(carpeta) / nombre, "path")
+            if hallado:
+                return hallado
     try:
         base = Path(home) if home is not None else Path.home() / ".kairos"
-        binario = json.loads((base / "install.json").read_text(encoding="utf-8")).get("bin")
+        registro = json.loads((base / "install.json").read_text(encoding="utf-8"))
+        binario, nodo = registro.get("bin"), registro.get("node")
     except (OSError, ValueError, AttributeError):
         return None
-    if isinstance(binario, str) and Path(binario).is_absolute() and _es_fichero(binario):
-        return {"ruta": binario, "origen": "install"}
+    if isinstance(binario, str) and Path(binario).is_absolute():
+        nodo = nodo if isinstance(nodo, str) and Path(nodo).is_absolute() and _es_fichero(nodo) else None
+        return _candidato_mem(binario, "install", nodo)
     return None
 
 
@@ -160,12 +212,20 @@ def _resolver_node(env):
     return None
 
 
+def _ruta_taskkill():
+    """`taskkill.exe` por su ruta absoluta de System32: nunca se resuelve desde el directorio actual (CWE-427)."""
+    ruta = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe")
+    return ruta if os.path.isfile(ruta) else None
+
+
 def _matar_arbol(proceso):
-    """Mata el proceso y sus descendientes: un shim `.cmd` deja a `node` vivo con las tuberías heredadas."""
+    """Mata el proceso y sus descendientes: un `node` nieto mantiene las tuberías heredadas."""
     try:
         if os.name == "nt":
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proceso.pid)], capture_output=True,
-                           stdin=subprocess.DEVNULL, timeout=10)
+            taskkill = _ruta_taskkill()
+            if taskkill:
+                subprocess.run([taskkill, "/T", "/F", "/PID", str(proceso.pid)], capture_output=True,
+                               stdin=subprocess.DEVNULL, timeout=10)
         else:
             import signal
             os.killpg(proceso.pid, signal.SIGKILL)
@@ -177,10 +237,39 @@ def _matar_arbol(proceso):
         pass
 
 
-def _lanzador_kairos_mem(ruta, env):
-    """Un `.mjs`, `.cjs` o `.js` se lanza con Node; cualquier otro fichero, tal cual (nunca con shell)."""
-    if re.search(r"\.(mjs|cjs|js)$", str(ruta), re.IGNORECASE):
-        nodo = _resolver_node(env)
+def _lanzar_con_plazo(orden, entrada, env, plazo_s):
+    """ÚNICO lanzador de kairos-mem: sin shell, grupo propio y plazo duro que mata el árbol entero.
+
+    Devuelve (código, stdout) o None si venció el plazo; OSError si no se pudo arrancar."""
+    opciones = {"stdin": subprocess.PIPE if entrada is not None else subprocess.DEVNULL,
+                "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "env": env}
+    if os.name == "nt":
+        opciones["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+    else:
+        opciones["start_new_session"] = True
+    proceso = subprocess.Popen(orden, **opciones)
+    try:
+        salida, _ = proceso.communicate(entrada, timeout=max(plazo_s, 0.001))
+    except subprocess.TimeoutExpired:
+        _matar_arbol(proceso)
+        try:
+            proceso.communicate(timeout=2)
+        except (subprocess.TimeoutExpired, OSError, ValueError):
+            for tuberia in (proceso.stdin, proceso.stdout, proceso.stderr):
+                try:
+                    tuberia and tuberia.close()
+                except OSError:
+                    pass
+        return None
+    return proceso.returncode, salida
+
+
+def _lanzador_kairos_mem(ruta, env, nodo=None):
+    """Un `.mjs`, `.cjs` o `.js` se lanza con Node; cualquier otro fichero, tal cual. Nunca un `.cmd`/`.bat`."""
+    if _SHIM.search(str(ruta)):
+        raise KairosMemError("kairos-mem no se lanza a través de `cmd.exe`: " + _REMEDIO_MJS)
+    if _SCRIPT_NODE.search(str(ruta)):
+        nodo = nodo or _resolver_node(env)
         if not nodo:
             raise KairosMemError("kairos-mem es un script de Node y no se encontró `node` en el PATH; "
                                  "instala Node.js 18 o superior")
@@ -188,7 +277,7 @@ def _lanzador_kairos_mem(ruta, env):
     return [str(ruta)]
 
 
-def negociar_kairos_mem(env=None, home=None):
+def negociar_kairos_mem(env=None, home=None, *, deadline_at=None):
     """Localiza kairos-mem y negocia `version --json`; lanza KairosMemError con el remedio si no sirve.
 
     Sin `contracts.memory` compatible la memoria de sesión queda no disponible con un aviso (no bloquea)."""
@@ -196,15 +285,21 @@ def negociar_kairos_mem(env=None, home=None):
     hallado = localizar_kairos_mem(env, home)
     if hallado is None:
         raise KairosMemError("kairos-mem no está disponible: " + _MEM_INSTALAR)
+    plazo = _MEM_PLAZO_S if deadline_at is None else min(_MEM_PLAZO_S, deadline_at - time.monotonic())
+    sin_respuesta = "kairos-mem no respondió a `version --json` ({}); reinstálalo o actualiza kairos-mem"
+    if plazo <= 0:
+        raise KairosMemError(sin_respuesta.format("plazo agotado"))
     try:
-        resultado = subprocess.run(_lanzador_kairos_mem(hallado["ruta"], env) + ["version", "--json"],
-                                   capture_output=True, stdin=subprocess.DEVNULL, env=env, timeout=_MEM_PLAZO_S)
-        datos = json.loads(resultado.stdout.decode("utf-8", errors="replace"))
-    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
-        raise KairosMemError(f"kairos-mem no respondió a `version --json` ({type(exc).__name__}); "
-                             "reinstálalo o actualiza kairos-mem") from None
-    if resultado.returncode != 0 or not isinstance(datos, dict):
-        raise KairosMemError(f"`kairos-mem version --json` salió con código {resultado.returncode}; "
+        orden = _lanzador_kairos_mem(hallado["ruta"], env, hallado.get("nodo")) + ["version", "--json"]
+        hecho = _lanzar_con_plazo(orden, None, env, plazo)
+        if hecho is None:
+            raise KairosMemError(sin_respuesta.format("plazo agotado"))
+        codigo, salida = hecho
+        datos = json.loads(salida.decode("utf-8", errors="replace"))
+    except (OSError, ValueError) as exc:
+        raise KairosMemError(sin_respuesta.format(type(exc).__name__)) from None
+    if codigo != 0 or not isinstance(datos, dict):
+        raise KairosMemError(f"`kairos-mem version --json` salió con código {codigo}; "
                              "reinstálalo o actualiza kairos-mem")
     contratos = datos.get("contracts") if isinstance(datos.get("contracts"), dict) else {}
     cli = contratos.get("cli", datos.get("contract"))
@@ -272,8 +367,8 @@ def _traducir_error_mem(salida, datos, escritura):
     if codigo == "transient":
         espera = detalle.get("retry_after")
         extra = {"http_status": http} if http else {}
-        if type(espera) in (int, float) and 0 <= espera < 86_400:
-            extra["retry_after"] = max(1, int(-(-espera // 1)))
+        if type(espera) in (int, float) and espera >= 0:
+            extra["retry_after"] = min(86_400, max(1, int(-(-espera // 1))))
         return _fallo_mem(codigo, "transitorio", "Kairos no está disponible ahora; se reintentará", **extra)
     if codigo == "rejected":
         servidor = detalle.get("server_code")
@@ -320,44 +415,40 @@ class ClienteKairosMem:
     # El plazo lo impone kairos-mem con --timeout-ms; esto solo protege de un proceso que no responde.
     holgura_s = 10
 
-    def __init__(self, raiz, proyecto, *, plazo_lectura_ms=_PLAZO_LECTURA_MS, plazo_escritura_ms=_PLAZO_ESCRITURA_MS):
+    def __init__(self, raiz, proyecto, *, plazo_lectura_ms=_PLAZO_LECTURA_MS, plazo_escritura_ms=_PLAZO_ESCRITURA_MS,
+                 deadline_at=None):
         self._raiz, self._proyecto = str(raiz), proyecto
         self._plazos = (plazo_lectura_ms, plazo_escritura_ms)
+        self._deadline_at = deadline_at
+
+    def _plazo_ms(self, ms):
+        """El plazo de la llamada, recortado al plazo total de la lectura; None si ya venció."""
+        if self._deadline_at is None:
+            return ms
+        restante = (self._deadline_at - time.monotonic()) * 1000
+        return None if restante < 1 else int(min(ms, restante))
 
     def _ejecutar(self, argumentos, entrada, ms, escritura):
         env = dict(os.environ)
         hallado = localizar_kairos_mem(env)
         if hallado is None:
             raise KairosMemError("kairos-mem no está disponible: " + _MEM_INSTALAR)
-        orden = _lanzador_kairos_mem(hallado["ruta"], env) + argumentos
-        opciones = {"stdin": subprocess.PIPE if entrada is not None else subprocess.DEVNULL,
-                    "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "env": env}
-        if os.name == "nt":
-            opciones["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
-        else:
-            opciones["start_new_session"] = True
+        ms = self._plazo_ms(ms)
+        if ms is None:
+            return _fallo_mem("timeout", "incierto" if escritura else "transitorio", "El plazo total ya venció")
+        orden = _lanzador_kairos_mem(hallado["ruta"], env, hallado.get("nodo")) + argumentos(ms)
         try:
-            proceso = subprocess.Popen(orden, **opciones)
+            hecho = _lanzar_con_plazo(orden, entrada, env, ms / 1000 + self.holgura_s)
         except OSError:
             raise KairosMemError("No se pudo ejecutar kairos-mem; reinstálalo o comprueba KAIROS_MEM_BIN") from None
-        try:
-            salida, _ = proceso.communicate(entrada, timeout=ms / 1000 + self.holgura_s)
-        except subprocess.TimeoutExpired:
-            _matar_arbol(proceso)
-            try:
-                proceso.communicate(timeout=2)
-            except (subprocess.TimeoutExpired, OSError, ValueError):
-                for tuberia in (proceso.stdin, proceso.stdout, proceso.stderr):
-                    try:
-                        tuberia and tuberia.close()
-                    except OSError:
-                        pass
+        if hecho is None:
             return _fallo_mem("timeout", "incierto" if escritura else "transitorio", "kairos-mem excedió el plazo")
+        codigo, salida = hecho
         try:
             datos = json.loads(salida.decode("utf-8", errors="replace"))
         except (ValueError, RecursionError):
             datos = None
-        return proceso.returncode, datos
+        return codigo, datos
 
     def call_tool(self, nombre, argumentos, *, write=False):
         ms = self._plazos[1 if write else 0]
@@ -365,8 +456,8 @@ class ClienteKairosMem:
             cuerpo = json.dumps(argumentos, ensure_ascii=False, allow_nan=False).encode("utf-8")
         except (TypeError, ValueError, RecursionError):
             return _fallo_mem("invalid_request", "permanente", "La solicitud no es JSON válido")
-        resultado = self._ejecutar(["call", nombre, "--json", "--root", self._raiz, "--project", self._proyecto,
-                                    "--timeout-ms", str(ms)], cuerpo, ms, write)
+        resultado = self._ejecutar(lambda plazo: ["call", nombre, "--json", "--root", self._raiz, "--project",
+                                                  self._proyecto, "--timeout-ms", str(plazo)], cuerpo, ms, write)
         if isinstance(resultado, dict):
             return resultado
         salida, datos = resultado
@@ -380,7 +471,7 @@ class ClienteKairosMem:
 
     def status(self):
         """`kairos-mem status --json --root <dir>`: {"datos": {...}} o el mismo error traducido."""
-        resultado = self._ejecutar(["status", "--json", "--root", self._raiz], None, self._plazos[0], False)
+        resultado = self._ejecutar(lambda plazo: ["status", "--json", "--root", self._raiz], None, self._plazos[0], False)
         if isinstance(resultado, dict):
             return resultado
         salida, datos = resultado
@@ -393,7 +484,7 @@ class ClienteKairosMem:
 _NEGOCIADOS = {}
 
 
-def _negociado_en_arranque():
+def _negociado_en_arranque(deadline_at=None):
     """Negocia el contrato una vez por binario; sin kairos-mem o con otro contrato, lanza KairosMemError."""
     hallado = localizar_kairos_mem()
     if hallado is None:
@@ -403,22 +494,24 @@ def _negociado_en_arranque():
     except OSError:
         firma = (hallado["ruta"], None)
     if firma not in _NEGOCIADOS:
-        _NEGOCIADOS[firma] = negociar_kairos_mem()
+        _NEGOCIADOS[firma] = negociar_kairos_mem(deadline_at=deadline_at)
     return _NEGOCIADOS[firma]
 
 
-def _cliente_kairos_mem(cfg, *, negociar=True):
+def _cliente_kairos_mem(cfg, *, negociar=True, deadline_at=None):
     proyecto = cfg.get("project_id")
     _validar_proyecto(proyecto)
+    limite = deadline_at if deadline_at is not None else cfg.get("_deadline_at")
     if negociar:
-        _negociado_en_arranque()
+        _negociado_en_arranque(limite)
     lectura = cfg.get("timeout_ms", _PLAZO_LECTURA_MS)
     escritura = cfg.get("write_timeout_ms", _PLAZO_ESCRITURA_MS)
     if any(type(ms) not in (int, float) or not 0 < ms < float("inf") for ms in (lectura, escritura)):
         raise ValueError("`timeout_ms` y `write_timeout_ms` deben ser plazos positivos")
     return ClienteKairosMem(Path(cfg.get("_root", ".")).resolve(), proyecto,
                             plazo_lectura_ms=int(min(lectura, _PLAZO_LECTURA_MS)),
-                            plazo_escritura_ms=int(min(escritura, _PLAZO_ESCRITURA_MS)))
+                            plazo_escritura_ms=int(min(escritura, _PLAZO_ESCRITURA_MS)),
+                            deadline_at=limite)
 
 
 @lru_cache(maxsize=1)
@@ -704,7 +797,9 @@ def _clientes(cfg, inicio, *, solo_lectura=False):
     if not isinstance(cfg, dict):
         raise ValueError("La configuraci\u00f3n debe ser un objeto")
     if _modo_mem(cfg):
-        cliente = _cliente_kairos_mem(cfg)
+        limite = (_vencimiento_lectura(cfg, inicio) if solo_lectura
+                  else min(inicio + _plazo(cfg, "health"), cfg.get("_deadline_at", float("inf"))))
+        cliente = _cliente_kairos_mem(cfg, deadline_at=limite)
         return cliente, (None if solo_lectura else cliente)
     proyecto = cfg.get("project_id")
     _validar_proyecto(proyecto)
@@ -846,7 +941,7 @@ _PERMISOS_CAPACIDAD = {"lectura": "read", "publicaci\u00f3n": "publish", "revoca
 def _health_kairos_mem(cfg):
     """Salud desde `kairos-mem status --json`: sesi\u00f3n, permisos del proyecto y capacidad `temporal_projection`."""
     try:
-        negociado = negociar_kairos_mem()
+        negociado = negociar_kairos_mem(deadline_at=cfg.get("_deadline_at"))
         respuesta = _cliente_kairos_mem(cfg, negociar=False).status()
     except (KairosMemError, ValueError) as error:
         fila = _fila("kairos-mem", str(error), str(error))
@@ -863,6 +958,14 @@ def _health_kairos_mem(cfg):
     if datos.get("logged_in") is False:
         return {"estado": "degradado", "detalle": "Sin sesi\u00f3n de Kairos",
                 "capacidades": [_fila("sesi\u00f3n", "Sin sesi\u00f3n de Kairos", _LOGIN), *avisos]}
+    proyecto_status = datos.get("project_id") if "project_id" in datos else cfg["project_id"]
+    if proyecto_status != cfg["project_id"]:
+        enlace = (f"el enlace de kairos-mem apunta a {proyecto_status!r}" if isinstance(proyecto_status, str)
+                  else "este directorio no tiene enlace de kairos-mem")
+        remedio = f"Ejecuta `kairos-mem link {cfg['project_id']}` en este proyecto o corrige `project_id`"
+        return {"estado": "degradado", "detalle": f"El `project_id` configurado no coincide: {enlace}",
+                "capacidades": [_fila("proyecto", f"{enlace}; la configuraci\u00f3n usa {cfg['project_id']!r}", remedio),
+                                *avisos]}
     permisos = set(datos.get("permissions") or [])
     caducidad = _fila_caducidad(datos)
     captura_activa = bool(cfg.get("journal") or cfg.get("hitos"))
@@ -876,7 +979,8 @@ def _health_kairos_mem(cfg):
             filas.append(_fila(nombre, "El acceso actual no cubre esta capacidad",
                                _LOGIN_ESCRITURA if necesario == "write" else "Pide acceso al proyecto en Kairos"))
     caracteristicas = datos.get("features")
-    if isinstance(caracteristicas, dict) and not caracteristicas.get("temporal_projection"):
+    if (isinstance(caracteristicas, dict) and caracteristicas.get("temporal_projection", False) is not None
+            and not caracteristicas.get("temporal_projection")):
         filas.append(_fila_aviso("hechos", "El proyecto no proyecta hechos (sin temporal_projection)"))
     filas.extend(avisos)
     if caducidad is not None:
@@ -910,7 +1014,7 @@ def _fila_caducidad(datos):
         return None
     restante = fin - _ahora()
     if restante.total_seconds() <= 0:
-        return {"nombre": "credencial", "estado": "error", "detalle": "La sesi\u00f3n de Kairos caduc\u00f3",
+        return {"nombre": "credencial", "estado": "degradado", "detalle": "La sesi\u00f3n de Kairos caduc\u00f3",
                 "remedio": _LOGIN}
     if restante <= timedelta(days=_AVISO_CADUCIDAD_DIAS):
         return {"nombre": "credencial", "estado": "aviso", "remedio": _LOGIN,
@@ -2398,6 +2502,9 @@ def _fallo_documental(respuesta, herramienta, *, escritura=False):
     if error in ("destination_rejected", "redirect"):
         estado = "configuracion"
     if escritura:
+        if error == "rejected" and http == 409 and respuesta.get("server_code") == "conflict":
+            # Igual que el conflicto de la vía MCP: el motor concilia con `estado_remoto` en vez de descartar.
+            return {"status": "incierto", "error_code": "conflict"}
         if http == 422 and error == "http_error":
             # El servidor rechaza la entrada antes de persistirla. No repetir los mismos bytes.
             return {**resultado, "status": "permanente",
