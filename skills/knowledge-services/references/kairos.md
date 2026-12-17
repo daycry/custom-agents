@@ -61,6 +61,12 @@ memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
    (T-35/T-37): `features` no es una clave de configuración local y no se lee aquí. La fase `hechos` de
    `tests/integration/kairos-it.py` comprueba la entrega; leer la proyección queda para un servidor con esa capacidad.
 
+## Detectar `kairos-mem`
+
+Todo lo que va hacia Kairos pasa por `kairos-mem` (plugin aparte, v1.0.0); este adaptador no guarda credenciales ni existe un modo heredado con clave `mp_`. Lo localiza en este orden y se queda con el primero que existe: `KAIROS_MEM_BIN` (si está fijada y no existe, no se mira lo demás), `kairos-mem` en el PATH y el `bin` de `~/.kairos/install.json` (solo la ruta). Un `.mjs`, `.cjs` o `.js` se lanza con Node y sin shell.
+
+Después ejecuta `kairos-mem version --json`: exige `contracts.cli` igual a `"1"` (si no, error con el remedio de actualizar `kairos-mem`) y expone `contracts.memory`. Sin `memory` compatible, la memoria de sesión queda no disponible con un aviso y el resto del adaptador sigue. Si `kairos-mem` no está, el error dice «instala kairos-mem» con el comando.
+
 ## Interpretar los remedios de `/doctor`
 
 | Fila o síntoma | Qué revisar |

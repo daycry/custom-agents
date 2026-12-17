@@ -5,7 +5,9 @@ import ipaddress
 import json
 import os
 import re
+import shutil
 import stat
+import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -94,6 +96,97 @@ def _informar_plazo_documental(resultado, *, campo="detalle"):
         resultado["estado"] = "incompleto"
         resultado[campo] = (str(error) if campo == "no_verificado"
                             else "Plazo documental agotado. Vuelve a ejecutar la operación para reanudarla")
+
+
+# --- kairos-mem: detección y negociación del contrato (CLI v1 de kairos-mem) ---
+# Todo lo que va a Kairos lo hace kairos-mem. No hay modo heredado ni claves `mp_`, y el adaptador no lee
+# credenciales: del install.json solo toma la ruta del binario.
+_MEM_CLI = "1"
+_MEM_MEMORIA = "1"
+_MEM_PLAZO_S = 10
+_MEM_INSTALAR = ("instala kairos-mem: /plugin marketplace add daycry/kairos-mem y /plugin install kairos-mem "
+                 "(en Codex u OpenCode, instala el plugin kairos-mem); también puedes fijar KAIROS_MEM_BIN")
+
+
+class KairosMemError(RuntimeError):
+    """kairos-mem falta o su contrato no es compatible; el mensaje incluye el remedio."""
+
+
+def _es_fichero(ruta):
+    try:
+        return Path(ruta).is_file()
+    except OSError:
+        return False
+
+
+def localizar_kairos_mem(env=None, home=None):
+    """`KAIROS_MEM_BIN` → PATH → `bin` de `~/.kairos/install.json`; devuelve {ruta, origen} o None."""
+    env = os.environ if env is None else env
+    explicita = env.get("KAIROS_MEM_BIN")
+    if explicita:
+        return {"ruta": explicita, "origen": "env"} if _es_fichero(explicita) else None
+    if os.name == "nt":
+        extensiones = [e.lower() for e in (env.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(";") if e]
+        nombres = ["kairos-mem" + e for e in extensiones]
+    else:
+        nombres = ["kairos-mem"]
+    for carpeta in (env.get("PATH") or env.get("Path") or "").split(os.pathsep):
+        for nombre in nombres if carpeta else ():
+            candidato = Path(carpeta) / nombre
+            if _es_fichero(candidato):
+                return {"ruta": str(candidato), "origen": "path"}
+    try:
+        base = Path(home) if home is not None else Path.home() / ".kairos"
+        binario = json.loads((base / "install.json").read_text(encoding="utf-8")).get("bin")
+    except (OSError, ValueError, AttributeError):
+        return None
+    if isinstance(binario, str) and Path(binario).is_absolute() and _es_fichero(binario):
+        return {"ruta": binario, "origen": "install"}
+    return None
+
+
+def _lanzador_kairos_mem(ruta, env):
+    """Un `.mjs`, `.cjs` o `.js` se lanza con Node; cualquier otro fichero, tal cual (nunca con shell)."""
+    if re.search(r"\.(mjs|cjs|js)$", str(ruta), re.IGNORECASE):
+        nodo = shutil.which("node", path=env.get("PATH") or env.get("Path"))
+        if not nodo:
+            raise KairosMemError("kairos-mem es un script de Node y no se encontró `node` en el PATH; "
+                                 "instala Node.js 18 o superior")
+        return [nodo, str(ruta)]
+    return [str(ruta)]
+
+
+def negociar_kairos_mem(env=None, home=None):
+    """Localiza kairos-mem y negocia `version --json`; lanza KairosMemError con el remedio si no sirve.
+
+    Sin `contracts.memory` compatible la memoria de sesión queda no disponible con un aviso (no bloquea)."""
+    env = dict(os.environ if env is None else env)
+    hallado = localizar_kairos_mem(env, home)
+    if hallado is None:
+        raise KairosMemError("kairos-mem no está disponible: " + _MEM_INSTALAR)
+    try:
+        resultado = subprocess.run(_lanzador_kairos_mem(hallado["ruta"], env) + ["version", "--json"],
+                                   capture_output=True, stdin=subprocess.DEVNULL, env=env, timeout=_MEM_PLAZO_S)
+        datos = json.loads(resultado.stdout.decode("utf-8", errors="replace"))
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        raise KairosMemError(f"kairos-mem no respondió a `version --json` ({type(exc).__name__}); "
+                             "reinstálalo o actualiza kairos-mem") from None
+    if resultado.returncode != 0 or not isinstance(datos, dict):
+        raise KairosMemError(f"`kairos-mem version --json` salió con código {resultado.returncode}; "
+                             "reinstálalo o actualiza kairos-mem")
+    contratos = datos.get("contracts") if isinstance(datos.get("contracts"), dict) else {}
+    cli = contratos.get("cli", datos.get("contract"))
+    if cli != _MEM_CLI:
+        raise KairosMemError(f"kairos-mem usa el contrato de CLI {cli!r} y este plugin entiende {_MEM_CLI!r}: "
+                             "actualiza kairos-mem (o este plugin)")
+    memoria = contratos.get("memory")
+    avisos = []
+    if memoria != _MEM_MEMORIA:
+        avisos.append("La memoria de sesión no está disponible: kairos-mem no declara contracts.memory "
+                      f"{_MEM_MEMORIA!r}; actualiza kairos-mem. El resto del adaptador sigue funcionando")
+    return {"ruta": hallado["ruta"], "origen": hallado["origen"], "version": datos.get("version"),
+            "cli": cli, "memory": memoria, "contratos": {"cli": cli, "memory": memoria} if memoria else {"cli": cli},
+            "memoria_sesion": memoria == _MEM_MEMORIA, "avisos": avisos}
 
 
 @lru_cache(maxsize=1)
