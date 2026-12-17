@@ -1533,6 +1533,9 @@ RED: `agent-kits/shared/test_redact_para.py` falló con corpus de redaccion 9881
 
 RED: `agent-kits/shared/test_redact_para.py` falló con corpus de redaccion entero con el oraculo en 9881e52: 32 failed (named-env-*, named-xml-*, named-unicode-small-equals*, named-placeholder-*; el secreto sale tal cual), 679 passed, 5 skipped (client_pending de kairos-mem) · 2026-12-17.
 
+
+RED: `agent-kits/shared/test_redact_cabecera_sensible_anidada.py` falló con 22 failed, 7 passed: el secreto de una asignacion sensible pegada tras otra (hunter2xyz) salia en las 6 reproducciones y en 15 variantes · 2026-12-17.
+
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.
@@ -1624,6 +1627,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_ventana_hogar_y_doctor.py` f
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_ventana_hogar_y_doctor.py` falló con fix4 (ciclo 2): 6 failed (el doctor solo anonimiza las filas y no las acciones, proyecto ni plugin_root; el hogar sin separador, con barra final o en forma corta 8.3 no se trata; el adaptador abrevia con otra regla) · 2026-12-17.
+
+
+RED: `agent-kits/shared/test_doctor.py::test_panel_json_con_la_raiz_bajo_el_hogar_conserva_el_alcance_del_proyecto_real` falló con scope_mismatch: la proyeccion del panel salia del informe ya anonimizado y el scope_key se calculaba sobre ~/proyecto · 2026-12-17.
 
 ### T-39 — Migración a la v5.0.0: CHANGELOG de cambios incompatibles, guía ES y EN y detección de la configuración antigua en `/doctor`
 

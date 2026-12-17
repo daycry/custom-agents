@@ -47,6 +47,28 @@ def test_panel_json_is_explicit_and_uses_portable_contract(monkeypatch, tmp_path
     assert 'SECRET' not in output and 'PRIVATE' not in output and str(tmp_path) not in output
 
 
+def test_panel_json_con_la_raiz_bajo_el_hogar_conserva_el_alcance_del_proyecto_real(monkeypatch, tmp_path, capsys):
+    """La proyeccion del panel sale del informe CRUDO: el `scope_key` es un hash de la raiz real, asi que
+    `consume(project=raiz)` no da `scope_mismatch` aunque el proyecto cuelgue del hogar; la salida no lleva el hogar."""
+    hogar = tmp_path / "hogar-ficticio"
+    proyecto = hogar / "proyecto"
+    proyecto.mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(hogar))
+    monkeypatch.setenv("USERPROFILE", str(hogar))
+    fuente = {'proyecto': str(proyecto), 'bloques': [{'clave': 'plugin', 'titulo': 'T',
+              'lineas': [{'estado': 'ok', 'que': 'registro en Codex', 'detalle': '', 'arreglo': ''}]}],
+              'acciones_prioritarias': {'acciones': []}, 'exit': 0}
+    monkeypatch.setattr(doctor, 'diagnostico', lambda *a, **k: fuente)
+    assert doctor.main(['--root', str(proyecto), '--panel-json']) == 0
+    salida = capsys.readouterr().out
+    assert str(hogar) not in salida and hogar.name not in salida
+    spec_r = importlib.util.spec_from_file_location('diagnostic_report_t', os.path.join(HERE, 'diagnostic-report.py'))
+    reporte = importlib.util.module_from_spec(spec_r)
+    spec_r.loader.exec_module(reporte)
+    consumido = reporte.consume(json.loads(salida), project=str(proyecto))
+    assert consumido.get('status') != 'scope_mismatch', consumido
+
+
 def test_json_modes_are_mutually_exclusive(tmp_path):
     with pytest.raises(SystemExit) as result:
         doctor.main(['--root', str(tmp_path), '--json', '--panel-json'])
