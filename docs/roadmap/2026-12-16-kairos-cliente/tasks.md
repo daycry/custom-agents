@@ -1546,7 +1546,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
   - `python -m pytest -q tests -k install` → en verde
 
 **Criterios de aceptación**
-- [x] El ledger queda por debajo del aviso de tamaño. — diferido: se cumple al archivar al cerrar la iniciativa (paso de T-31 o del cierre), por decisión del coordinador.
+- [ ] El ledger queda por debajo del aviso de tamaño. — se cumple al archivar en el cierre de la iniciativa (paso de T-31 o del cierre).
 - [x] El instalador despliega las piezas nuevas en los tres runtimes. — la iniciativa no añade piezas (solo modifica `commands/setup.md`, ya traducido); ver «Evidencia final».
 
 **Subtareas**
