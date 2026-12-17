@@ -2048,3 +2048,23 @@ Pendiente de revisión; sin veredicto.
 Selección (`review-lens-select`, `2752bd7..d0fd310`): C marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-32 limpia.
 <!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 1: T-29 - ronda final de seguridad de la delegacion; 0 Critical ni Important; 4 Minor del canario al fix1 (T-29)
+
+Pendiente de revisión; sin veredicto.
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-29"],"hallazgos":[{"correccion":"fix1: validar version y cli con un patron estricto y redactar; canario dentro de version","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:343,997 (sonda probe/test_probe_version.py)","gap":"version y contracts.cli de version --json se repiten en health, doctor y check sin validar el formato ni redactar; el doble mete los canarios en claves extra y no en version (CWE-200)","grado":"Minor","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-29"]},{"correccion":"fix1: comparar contra cada elemento de argv y el stdin en crudo","estado":"pendiente","evidencia":"agent-kits/shared/test_seguridad_transversal_kairos_cliente.py:600 (mutacion M2)","gap":"en Windows el canario no ve la ruta del hogar en argv ni en stdin porque compara contra json.dumps, que duplica las barras; la mutacion que mete el home en argv sigue en verde (CWE-200)","grado":"Minor","id":"H2","origen":["C"],"reclasificado_desde":null,"tareas":["T-29"]},{"correccion":"fix1: espiar tambien io.open y os.open","estado":"pendiente","evidencia":"agent-kits/shared/test_seguridad_transversal_kairos_cliente.py:641-644 (mutacion M3b)","gap":"el espia de ficheros solo cubre builtins.open y Path: leer tokens con io.open u os.open pasa en verde (CWE-522)","grado":"Minor","id":"H3","origen":["C"],"reclasificado_desde":null,"tareas":["T-29"]},{"correccion":"fix1: ruta skills/adversarial-review/scripts/review-lens-select.py con su salida","estado":"pendiente","evidencia":"docs/roadmap/2026-12-16-kairos-cliente/tasks.md:1336","gap":"la Verificacion cita agent-kits/shared/review-lens-select.py, que no existe, y falta la seleccion de lentes pegada","grado":"Minor","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-29"]}],"id":"R1:T-29","intento":1,"lentes":{"A":"hallazgos","B":"sin-hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-29":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"ronda final de seguridad de toda la delegacion en kairos-mem"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"d1082dc~1..7188ddd"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | version y contracts.cli de version --json se repiten en health, doctor y check sin validar el formato ni redactar; el doble mete los canarios en claves extra y no en version (CWE-200) (C) | T-29 | pendiente: fix1: validar version y cli con un patron estricto y redactar; canario dentro de version | skills/knowledge-services/backends/kairos.py:343,997 (sonda probe/test_probe_version.py) |
+| 2 | Minor | en Windows el canario no ve la ruta del hogar en argv ni en stdin porque compara contra json.dumps, que duplica las barras; la mutacion que mete el home en argv sigue en verde (CWE-200) (C) | T-29 | pendiente: fix1: comparar contra cada elemento de argv y el stdin en crudo | agent-kits/shared/test_seguridad_transversal_kairos_cliente.py:600 (mutacion M2) |
+| 3 | Minor | el espia de ficheros solo cubre builtins.open y Path: leer tokens con io.open u os.open pasa en verde (CWE-522) (C) | T-29 | pendiente: fix1: espiar tambien io.open y os.open | agent-kits/shared/test_seguridad_transversal_kairos_cliente.py:641-644 (mutacion M3b) |
+| 4 | Minor | la Verificacion cita agent-kits/shared/review-lens-select.py, que no existe, y falta la seleccion de lentes pegada (A) | T-29 | pendiente: fix1: ruta skills/adversarial-review/scripts/review-lens-select.py con su salida | docs/roadmap/2026-12-16-kairos-cliente/tasks.md:1336 |
+
+Selección (`review-lens-select`, `d1082dc~1..7188ddd`): C marcada · D no marcada.
+Lentes: A con hallazgos · B sin hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 4 Minor. Por tarea: T-29 limpia.
+<!-- fin del registro de revisión -->
