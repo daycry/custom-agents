@@ -45,9 +45,8 @@ def test_un_shim_con_una_forma_de_ruta_que_windows_normaliza_sigue_siendo_un_shi
 
 
 def test_se_lanza_la_ruta_original_normalizada_sin_rodeos(kairos, tmp_path, monkeypatch):
-    (tmp_path / "a").mkdir()
     mjs = crear_doble(tmp_path / "b", "kairos-mem.mjs", OK)
-    rodeo = str(tmp_path / "a" / ".." / "b" / "kairos-mem.mjs")
+    rodeo = str(tmp_path / "b" / "." / "kairos-mem.mjs")
     lanzadas = []
     real = kairos._lanzar_con_plazo
     monkeypatch.setattr(kairos, "_lanzar_con_plazo", lambda orden, *a, **k: (lanzadas.append(orden), real(orden, *a, **k))[1])

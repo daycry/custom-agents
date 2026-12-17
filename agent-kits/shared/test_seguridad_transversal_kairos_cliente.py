@@ -607,6 +607,26 @@ def _ejecutar_flujo_mem(nombre, arnes, tmp_path):
     return resultado
 
 
+def _hojas_decodificadas(texto):
+    """El texto y, si es JSON, TODAS sus cadenas ya decodificadas: `json.dumps` escapa las `\\` y esconde las rutas de Windows."""
+    texto = texto if isinstance(texto, str) else str(texto)
+    yield texto
+    try:
+        valor = json.loads(texto)
+    except ValueError:
+        return
+    pila = [valor]
+    while pila:
+        actual = pila.pop()
+        if isinstance(actual, str):
+            yield actual
+        elif isinstance(actual, dict):
+            pila.extend(actual.keys())
+            pila.extend(actual.values())
+        elif isinstance(actual, list):
+            pila.extend(actual)
+
+
 def _comprobar_llamadas(registro, canarios, hogar):
     """Cada elemento de argv y el stdin EN CRUDO (no su serialización JSON): ni un canario ni el hogar del usuario."""
     for llamada in llamadas(registro):
@@ -628,7 +648,9 @@ def test_ningun_secreto_ni_ruta_del_usuario_sale_por_los_flujos_de_kairos_mem(no
     assert rastros(canarios, salidas=salidas, carpetas=[c for c in carpetas if c != hogar],
                    excluir=_fuentes_locales(carpetas)) == []
     for salida, texto in salidas:
-        assert str(hogar) not in str(texto), f"la ruta del hogar del usuario sale por {salida}"
+        for hoja in _hojas_decodificadas(texto):
+            assert str(hogar) not in hoja, f"la ruta del hogar del usuario sale por {salida}"
+            assert not any(valor in hoja for valor in canarios), f"un secreto sale por {salida}"
     if registro is not None:
         _comprobar_llamadas(registro, canarios, hogar)
 

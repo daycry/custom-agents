@@ -229,13 +229,27 @@ def test_la_negociacion_tiene_plazo_y_mata_el_arbol_con_un_node_colgado(kairos, 
     assert _esperar_muerte(marca), "el hijo colgado de la negociacion sigue vivo"
 
 
-def test_la_negociacion_respeta_el_plazo_total_de_la_lectura(kairos, tmp_path, monkeypatch):
+def _negociar_con_plazo_total(kairos, tmp_path, monkeypatch, *, respetar):
+    """Plazo de cada llamada de 30 s y plazo TOTAL de 8 s; con `respetar=False` se simula el mutante que ignora `deadline_at`."""
     marca = _colgado(tmp_path, monkeypatch)
+    monkeypatch.setattr(kairos, "_MEM_PLAZO_S", 30)
     inicio = time.monotonic()
     with pytest.raises(kairos.KairosMemError):
-        kairos.negociar_kairos_mem(dict(os.environ), tmp_path / "h", deadline_at=time.monotonic() + 8)
-    assert time.monotonic() - inicio < 40
+        kairos.negociar_kairos_mem(dict(os.environ), tmp_path / "h",
+                                   deadline_at=time.monotonic() + 8 if respetar else None)
+    return time.monotonic() - inicio, marca
+
+
+def test_la_negociacion_respeta_el_plazo_total_de_la_lectura(kairos, tmp_path, monkeypatch):
+    # El total (8 s) es claramente menor que el de la llamada (30 s): si no se respeta, tarda unos 30 s.
+    transcurrido, marca = _negociar_con_plazo_total(kairos, tmp_path, monkeypatch, respetar=True)
+    assert transcurrido < 20
     assert _esperar_muerte(marca)
+
+
+def test_el_test_del_plazo_total_discrimina_el_mutante_que_ignora_deadline_at(kairos, tmp_path, monkeypatch):
+    transcurrido, _ = _negociar_con_plazo_total(kairos, tmp_path, monkeypatch, respetar=False)
+    assert transcurrido >= 20, "sin deadline_at la negociación debería esperar los 30 s de la llamada"
 
 
 def test_un_cliente_con_el_plazo_ya_vencido_no_lanza_ningun_proceso(kairos, tmp_path, monkeypatch):

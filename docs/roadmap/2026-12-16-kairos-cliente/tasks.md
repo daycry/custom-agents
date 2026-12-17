@@ -1522,7 +1522,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - **Previsión IA**: 1,98M in / 172k out tok · 17 €
 - **Dependencias**: T-30
 - **Tipo**: devops
-- **Archivos**: `docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, `install/`, `tests/`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_deuda_t32.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_deuda_t32_recibos.py`, `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/knowledge-curator/curator-gate.py`, `agent-kits/shared/test_knowledge_curation_recertify_t32.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`, `skills/knowledge-services/scripts/test_t32_fix1.py`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/scripts/test_t32_fix2.py`
+- **Archivos**: `docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, `install/`, `tests/`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_deuda_t32.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_deuda_t32_recibos.py`, `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/knowledge-curator/curator-gate.py`, `agent-kits/shared/test_knowledge_curation_recertify_t32.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`, `skills/knowledge-services/scripts/test_t32_fix1.py`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/scripts/test_t32_fix2.py`, `skills/knowledge-services/scripts/test_t32_fix3.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-12-16-kairos-cliente/tasks.md` → exit 0 y sin aviso de tamaño
@@ -1584,6 +1584,9 @@ RED: `skills/knowledge-services/scripts/test_t32_fix1.py` falló con fix1: 33 fa
 
 
 RED: `skills/knowledge-services/scripts/test_t32_fix2.py` falló con fix2: 33 failed (rechazo por el nombre de la ruta original, diagnosticos de candidatos descartados, toca con letras Unicode, espacios, corchetes, parentesis y signo dolar, y cita fail-closed con rutas fuera del repo) · 2026-12-17.
+
+
+RED: `skills/knowledge-services/scripts/test_t32_fix3.py` falló con fix3 (ciclo nuevo): 8 failed (la ventana de 300 caracteres recorta una linea insegura, el diagnostico de candidatos descartados repite el hogar, rutas con .. no se rechazan, doctor no abrevia el hogar y episodic_relations no reconfigura los streams); el test del plazo total ahora discrimina al mutante · 2026-12-17.
 
 ### T-39 — Migración a la v5.0.0: CHANGELOG de cambios incompatibles, guía ES y EN y detección de la configuración antigua en `/doctor`
 
