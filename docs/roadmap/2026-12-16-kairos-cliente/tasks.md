@@ -1505,7 +1505,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - **Previsión IA**: 792k in / 69k out tok · 6,8 €
 - **Dependencias**: T-30
 - **Tipo**: test
-- **Archivos**: `tests/`, `evals/`, `scripts/`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_ledger_write_hitos.py`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `tests/test_suite_evidence.py`, `agent-kits/shared/redact.py`, `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/privacy-client-copy.mjs`
+- **Archivos**: `tests/`, `evals/`, `scripts/`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_ledger_write_hitos.py`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `tests/test_suite_evidence.py`, `agent-kits/shared/redact.py`, `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/privacy-client-copy.mjs`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/test_ledger_write_cancelacion.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python scripts/lint_plugin.py && python evals/check.py` → 0 errores y evals en verde
@@ -1535,6 +1535,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - `test_redact_para.py` recorre ahora los 715 casos con `redactar_para`: 710 cumplen (los 32 nuevos incluidos), 5 se saltan (`client_pending: kairos-mem`, recuento fijado en 5) y los 38 de sobre-redacción conservan `must_remove` con `must_keep` relajado y su motivo. Un caso nuevo que no esté cubierto ni excluido falla.
 - Suites: `agent-kits/shared/test_redact_para.py`, `test_redact.py`, `test_seguridad_transversal_kairos_cliente.py` y `tests/test_redact_corpus_de_no_regresion_y_coste_lineal.py` → `2603 passed, 10 skipped` y 1 fallo, el de `token: ${TOKEN}x`, cuyo esperado era la semántica anterior del servidor (corregido). Con eso, más `test_console_encoding.py`, `test_copias_declaradas.py`, `test_panel_privacy.py`, `test_knowledge_services.py` y `test_journal_payloads_redactados.py`: `1601 passed`. El coste lineal sigue en verde.
 
+
+RED: `agent-kits/shared/test_ledger_write_cancelacion.py` falló con 2 failed, 4 passed (`state cancelado` y `reconcile` no escriben `Cerrada` en una tarea cancelada; el archivador la exige) · 2026-12-17.
 
 **Notas**: Añadidos a `Archivos` (2026-12-17, a petición del coordinador) los ficheros del corpus de redacción de Kairos: puerta final de suites; la copia vendorizada de `docs/contracts/redaction-cases.json` se actualiza al commit `9881e52` de la rama de identidad de Kairos, con su hash registrado junto a la copia y en el test.
 
