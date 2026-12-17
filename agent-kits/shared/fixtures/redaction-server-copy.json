@@ -1,10 +1,10 @@
 {
   "origen": "repo knowledge-graphs, `server/memory_platform/privacy.py`",
-  "commit": "9881e5229b4a1f8bc90f104ede23e53cd1820c03",
-  "ultimo_cambio_de_redaccion": "9881e52",
-  "ultimo_cambio_del_fichero": "9881e52",
-  "sha256": "db18cd40fa324a336be167d6b3b1958f5407f1048535595ac4aa05ec5d1e9308",
-  "sha256_bytes_origen": "d64fbb493556bdef57e06118f4552e295b248f4d81be3d2e52b614ba388ffe21",
+  "commit": "544312686dded5763179d9a5916235fae492028e",
+  "ultimo_cambio_de_redaccion": "cf4f09b",
+  "ultimo_cambio_del_fichero": "cf4f09b",
+  "sha256": "378fcbeca5ae73455199ecf59056820dfb3ab19cc4f965475e95dffd959169f1",
+  "sha256_bytes_origen": "4bde952193e7431890b57de1f42814af826068dfe98506d2f0ed36d0fdb3d7aa",
   "sha256_sobre": "bytes del blob Git de origen con los finales de linea normalizados a LF",
   "copia": "privacy-oracle-copy.py",
   "fecha": "2026-12-17",
@@ -13,17 +13,17 @@
   "copias_adicionales": {
     "privacy-client-copy.mjs": {
       "origen": "repo knowledge-graphs, `client/lib/privacy.mjs`",
-      "commit": "9881e5229b4a1f8bc90f104ede23e53cd1820c03",
+      "commit": "544312686dded5763179d9a5916235fae492028e",
       "ultimo_cambio_del_fichero": "6a13203",
       "sha256": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b",
       "sha256_bytes_origen": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b"
     },
     "redaction-cases-copy.json": {
       "origen": "repo knowledge-graphs, `docs/contracts/redaction-cases.json`",
-      "commit": "9881e5229b4a1f8bc90f104ede23e53cd1820c03",
-      "ultimo_cambio_del_fichero": "9881e52",
-      "sha256": "76a1f0510c744d6a187759c9591080dc8b6c6538fa34c0d6ebd08d44b2ede353",
-      "sha256_bytes_origen": "76a1f0510c744d6a187759c9591080dc8b6c6538fa34c0d6ebd08d44b2ede353",
+      "commit": "544312686dded5763179d9a5916235fae492028e",
+      "ultimo_cambio_del_fichero": "cf4f09b",
+      "sha256": "0980e326c1e6ab2bc50c2b2420db88246cacd3b4a9768433bb32493ca712bc0a",
+      "sha256_bytes_origen": "0980e326c1e6ab2bc50c2b2420db88246cacd3b4a9768433bb32493ca712bc0a",
       "nota": "715 casos; 5 de `<private>` sin cerrar llevan `client_pending: kairos-mem` (los implementa kairos-mem en la captura del journal)"
     }
   }

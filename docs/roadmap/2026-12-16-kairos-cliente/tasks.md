@@ -1536,6 +1536,9 @@ RED: `agent-kits/shared/test_redact_para.py` falló con corpus de redaccion ente
 
 RED: `agent-kits/shared/test_redact_cabecera_sensible_anidada.py` falló con 22 failed, 7 passed: el secreto de una asignacion sensible pegada tras otra (hunter2xyz) salia en las 6 reproducciones y en 15 variantes · 2026-12-17.
 
+
+RED: `agent-kits/shared/test_redact_para.py (corpus, oraculo y cliente revendorizados a 5443126)` falló con 2 failed: el corpus pasa de 5 a 28 casos con client_pending (14 son private-* de kairos-mem y 14 named-* que este cliente cumple) y de 715 a 744 casos mas 13 payload_cases · 2026-12-17.
+
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.

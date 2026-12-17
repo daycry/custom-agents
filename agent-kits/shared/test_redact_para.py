@@ -52,10 +52,10 @@ def _sha256_lf(ruta):
 
 def test_oraculo_vendorizado_entero_con_commit_y_sha256():
     assert SERVIDOR["origen"] == "repo knowledge-graphs, `server/memory_platform/privacy.py`"
-    assert SERVIDOR["commit"] == "9881e5229b4a1f8bc90f104ede23e53cd1820c03"
-    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "9881e52"
-    assert SERVIDOR["sha256_bytes_origen"] == "d64fbb493556bdef57e06118f4552e295b248f4d81be3d2e52b614ba388ffe21"
-    assert SERVIDOR["sha256"] == "db18cd40fa324a336be167d6b3b1958f5407f1048535595ac4aa05ec5d1e9308"
+    assert SERVIDOR["commit"] == "544312686dded5763179d9a5916235fae492028e"
+    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "cf4f09b"
+    assert SERVIDOR["sha256_bytes_origen"] == "4bde952193e7431890b57de1f42814af826068dfe98506d2f0ed36d0fdb3d7aa"
+    assert SERVIDOR["sha256"] == "378fcbeca5ae73455199ecf59056820dfb3ab19cc4f965475e95dffd959169f1"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", SERVIDOR["fecha"])
     assert _sha256_lf(_COPIA_ORACULO) == SERVIDOR["sha256"]
     assert {"has_sensitive", "_assignments", "_assignment_names", "_jwt_spans", "_sanitize_text"} <= set(vars(ORACULO))
@@ -73,14 +73,14 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
     assert set(copias) == {"privacy-client-copy.mjs", _CONTRATO.name}
     for nombre, sha256 in {
         "privacy-client-copy.mjs": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b",
-        _CONTRATO.name: "76a1f0510c744d6a187759c9591080dc8b6c6538fa34c0d6ebd08d44b2ede353",
+        _CONTRATO.name: "0980e326c1e6ab2bc50c2b2420db88246cacd3b4a9768433bb32493ca712bc0a",
     }.items():
         assert _sha256_lf(FIXTURES / nombre) == copias[nombre]["sha256"] == sha256
         assert copias[nombre]["sha256_bytes_origen"] == sha256
     assert _CONTRATO_PRIVACIDAD["schema"] == "kairos/redaction-cases/v2"
-    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"]) == 715
-    assert copias[_CONTRATO.name]["commit"] == "9881e5229b4a1f8bc90f104ede23e53cd1820c03"
-    assert copias[_CONTRATO.name]["ultimo_cambio_del_fichero"] == "9881e52"
+    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"]) == 744
+    assert copias[_CONTRATO.name]["commit"] == "544312686dded5763179d9a5916235fae492028e"
+    assert copias[_CONTRATO.name]["ultimo_cambio_del_fichero"] == "cf4f09b"
 
 
 # ---- `<private>` sin cerrar: el corpus lo descarta hasta el final y marca el caso con `client_pending` ------------
