@@ -198,3 +198,170 @@ SHA-256 del bloque: `543e34c90704589c12e06cc0ccd64c143801943df5d9fd4aa22b5df5e5c
 - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py` → `18 passed`.
 - `python -m pytest -q skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → `11 passed`.
 - `python tests/integration/kairos-it.py --fase hechos` → `kairos-it: OMITIDO (faltan KAIROS_IT_*)`, exit 0.
+
+## Archivado 2026-12-17 — Revisión de dos lentes — intento 1: Fase 6 (T-35 y T-21) - 4 Important y 3 Minor al fix1 (T-35, T-21) (bytes sin cambios)
+
+SHA-256 del bloque: `211350a2be57dc5c53a56d662c10251897db683a002a1aace8e70fd3298c5e87`.
+
+## Revisión de dos lentes — intento 1: Fase 6 (T-35 y T-21) - 4 Important y 3 Minor al fix1 (T-35, T-21)
+
+**Veredicto del plugin**: gaps (T-21, T-35)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-35","T-21"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:159","gap":"nadie llama a negociar_kairos_mem al arrancar el adaptador: con kairos activo y sin kairos-mem no hay error de instalacion ni fila en /doctor, aunque el criterio esta marcado; el pase a T-36 no tiene criterio que lo recoja","grado":"Important","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-35"]},{"correccion":"fix1: matar el arbol de procesos y no esperar tuberias heredadas","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:168 (sonda probe_cmd.py del revisor)","gap":"con un shim .cmd en Windows el plazo no se cumple: se mata cmd.exe pero el nieto node mantiene las tuberias y communicate se bloquea; queda un node huerfano","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-35"]},{"correccion":"fix1: resolver node sin el directorio actual","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:151 (sonda probe_cwd.py)","gap":"en Windows shutil.which busca node primero en el directorio actual: un node.bat en la raiz del repo se ejecuta al lanzar un .mjs legitimo (CWE-427)","grado":"Important","id":"H3","origen":["C"],"reclasificado_desde":null,"tareas":["T-35"]},{"correccion":"fix1","estado":"pendiente","evidencia":"ledger T-35","gap":"el criterio de ausencia esta marcado sin estar conectado; se resuelve con el primer Important","grado":"Minor","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-35"]},{"correccion":"fix1","estado":"pendiente","evidencia":"skills/knowledge-services/scripts/episodic-sync.py:160,107-110 (sonda test_zz_sonda_f6.py)","gap":"la marca de historico solo cubre iniciativas sin ningun hito y _hitos no consulta historico.json: una iniciativa con un hito sigue listando sus tareas sin hito y las ya marcadas vuelven a salir al cerrar otra con hito","grado":"Important","id":"H5","origen":["B"],"reclasificado_desde":null,"tareas":["T-21"]},{"correccion":"fix1: usar la escritura atomica de ledger-write","estado":"pendiente","evidencia":"skills/knowledge-services/scripts/episodic-sync.py:176-179","gap":"historico.json.tmp con nombre fijo, write_text sin O_NOFOLLOW ni bloqueo: un symlink en el repo trunca el destino y dos ejecuciones a la vez lanzan FileNotFoundError (CWE-59)","grado":"Minor","id":"H6","origen":["C"],"reclasificado_desde":null,"tareas":["T-21"]},{"correccion":"fix1: avisar y salir con error de uso","estado":"pendiente","evidencia":"skills/knowledge-services/scripts/episodic-sync.py:157,183","gap":"--iniciativa con un nombre inexistente responde nada que marcar con exit 0","grado":"Minor","id":"H7","origen":["B"],"reclasificado_desde":null,"tareas":["T-21"]}],"id":"R1:T-35,T-21","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-21":"con-hallazgos","T-35":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"lanzamiento de un ejecutable externo descubierto por PATH e install.json"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"77f5c6c..9f2fbb4"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | nadie llama a negociar_kairos_mem al arrancar el adaptador: con kairos activo y sin kairos-mem no hay error de instalacion ni fila en /doctor, aunque el criterio esta marcado; el pase a T-36 no tiene criterio que lo recoja (A) | T-35 | pendiente: fix1 | skills/knowledge-services/backends/kairos.py:159 |
+| 2 | Important | con un shim .cmd en Windows el plazo no se cumple: se mata cmd.exe pero el nieto node mantiene las tuberias y communicate se bloquea; queda un node huerfano (B) | T-35 | pendiente: fix1: matar el arbol de procesos y no esperar tuberias heredadas | skills/knowledge-services/backends/kairos.py:168 (sonda probe_cmd.py del revisor) |
+| 3 | Important | en Windows shutil.which busca node primero en el directorio actual: un node.bat en la raiz del repo se ejecuta al lanzar un .mjs legitimo (CWE-427) (C) | T-35 | pendiente: fix1: resolver node sin el directorio actual | skills/knowledge-services/backends/kairos.py:151 (sonda probe_cwd.py) |
+| 4 | Minor | el criterio de ausencia esta marcado sin estar conectado; se resuelve con el primer Important (A) | T-35 | pendiente: fix1 | ledger T-35 |
+| 5 | Important | la marca de historico solo cubre iniciativas sin ningun hito y _hitos no consulta historico.json: una iniciativa con un hito sigue listando sus tareas sin hito y las ya marcadas vuelven a salir al cerrar otra con hito (B) | T-21 | pendiente: fix1 | skills/knowledge-services/scripts/episodic-sync.py:160,107-110 (sonda test_zz_sonda_f6.py) |
+| 6 | Minor | historico.json.tmp con nombre fijo, write_text sin O_NOFOLLOW ni bloqueo: un symlink en el repo trunca el destino y dos ejecuciones a la vez lanzan FileNotFoundError (CWE-59) (C) | T-21 | pendiente: fix1: usar la escritura atomica de ledger-write | skills/knowledge-services/scripts/episodic-sync.py:176-179 |
+| 7 | Minor | --iniciativa con un nombre inexistente responde nada que marcar con exit 0 (B) | T-21 | pendiente: fix1: avisar y salir con error de uso | skills/knowledge-services/scripts/episodic-sync.py:157,183 |
+
+Selección (`review-lens-select`, `77f5c6c..9f2fbb4`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 4 Important, 3 Minor. Por tarea: T-35 con hallazgos, T-21 con hallazgos.
+<!-- fin del registro de revisión -->
+
+
+## Archivado 2026-12-17 — Revisión de dos lentes — intento 2: Fase 6 (T-35 y T-21) - fix1 verificado en T-21; 3 Important nuevos en T-35 (negociacion sin plazo, taskkill desde el cwd, inyeccion con shim cmd) y 3 Minor al fix2 (T-35, T-21) (bytes sin cambios)
+
+SHA-256 del bloque: `a76d7edb5f87613373db82d76faa142f22a7c881c9d4d8e06da47ab967165a84`.
+
+## Revisión de dos lentes — intento 2: Fase 6 (T-35 y T-21) - fix1 verificado en T-21; 3 Important nuevos en T-35 (negociacion sin plazo, taskkill desde el cwd, inyeccion con shim cmd) y 3 Minor al fix2 (T-35, T-21)
+
+**Veredicto del plugin**: gaps (T-35)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-35","T-21"],"hallazgos":[{"correccion":"fix2: un unico lanzador con plazo y muerte del arbol para negociar y para ejecutar","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:200 (llamada desde 406 y 849; sonda probe_cmd.py hang)","gap":"la negociacion usa subprocess.run sin matar el arbol: con un shim cmd y un node colgado se queda en communicate para siempre; afecta a consultar, drenaje y doctor y no respeta el deadline de la lectura","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-35"]},{"correccion":"fix2: ruta absoluta bajo SystemRoot System32","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:167","gap":"taskkill se resuelve desde el directorio actual: un taskkill.exe plantado en la raiz del repo se ejecuta al vencer el plazo (CWE-427)","grado":"Important","id":"H2","origen":["C"],"reclasificado_desde":null,"tareas":["T-35"]},{"correccion":"fix2: no lanzar .cmd o .bat; resolver el script de node que envuelve el shim o exigir un ejecutable o .mjs","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:188,340","gap":"un shim .cmd se lanza a traves de cmd.exe sin escapar metacaracteres: un --root con & ejecuto whoami (CWE-78); el docstring dice nunca con shell","grado":"Important","id":"H3","origen":["C"],"reclasificado_desde":null,"tareas":["T-35","T-36"]},{"correccion":"fix2: monkeypatch.delenv de esa variable y corregir el motivo en el ledger","estado":"pendiente","evidencia":"skills/knowledge-services/scripts/test_kairos_mem_deteccion.py:195","gap":"el RED de la guarda de node en el cwd pasaba por la variable NoDefaultCurrentDirectoryInExePath del entorno, no por Python 3.13; el test no prueba nada","grado":"Minor","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-35"]},{"correccion":"fix2: exigir ruta absoluta","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:125-126","gap":"KAIROS_MEM_BIN relativo se resuelve contra el directorio actual y se ejecuta, mientras install.json exige ruta absoluta (CWE-427)","grado":"Minor","id":"H5","origen":["C"],"reclasificado_desde":null,"tareas":["T-35"]},{"correccion":"fix2: acotar los criterios al modo kairos-mem y anotar la retirada como deuda de memoria-proveedor","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:242-244; ledger T-35","gap":"con read_key_file o write_key_file sigue el modo heredado de claves mp_ y dos criterios de T-35 marcados son falsos en ese caso; la retirada se movio a memoria-proveedor","grado":"Minor","id":"H6","origen":["A"],"reclasificado_desde":null,"tareas":["T-35"]}],"id":"R2:T-35,T-21","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-21":"limpia","T-35":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"lanzamiento de binarios externos y muerte del arbol de procesos"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"5a4ee63~1..92786e6"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | la negociacion usa subprocess.run sin matar el arbol: con un shim cmd y un node colgado se queda en communicate para siempre; afecta a consultar, drenaje y doctor y no respeta el deadline de la lectura (B) | T-35 | pendiente: fix2: un unico lanzador con plazo y muerte del arbol para negociar y para ejecutar | skills/knowledge-services/backends/kairos.py:200 (llamada desde 406 y 849; sonda probe_cmd.py hang) |
+| 2 | Important | taskkill se resuelve desde el directorio actual: un taskkill.exe plantado en la raiz del repo se ejecuta al vencer el plazo (CWE-427) (C) | T-35 | pendiente: fix2: ruta absoluta bajo SystemRoot System32 | skills/knowledge-services/backends/kairos.py:167 |
+| 3 | Important | un shim .cmd se lanza a traves de cmd.exe sin escapar metacaracteres: un --root con & ejecuto whoami (CWE-78); el docstring dice nunca con shell (C) | T-35, T-36 | pendiente: fix2: no lanzar .cmd o .bat; resolver el script de node que envuelve el shim o exigir un ejecutable o .mjs | skills/knowledge-services/backends/kairos.py:188,340 |
+| 4 | Minor | el RED de la guarda de node en el cwd pasaba por la variable NoDefaultCurrentDirectoryInExePath del entorno, no por Python 3.13; el test no prueba nada (A) | T-35 | pendiente: fix2: monkeypatch.delenv de esa variable y corregir el motivo en el ledger | skills/knowledge-services/scripts/test_kairos_mem_deteccion.py:195 |
+| 5 | Minor | KAIROS_MEM_BIN relativo se resuelve contra el directorio actual y se ejecuta, mientras install.json exige ruta absoluta (CWE-427) (C) | T-35 | pendiente: fix2: exigir ruta absoluta | skills/knowledge-services/backends/kairos.py:125-126 |
+| 6 | Minor | con read_key_file o write_key_file sigue el modo heredado de claves mp_ y dos criterios de T-35 marcados son falsos en ese caso; la retirada se movio a memoria-proveedor (A) | T-35 | pendiente: fix2: acotar los criterios al modo kairos-mem y anotar la retirada como deuda de memoria-proveedor | skills/knowledge-services/backends/kairos.py:242-244; ledger T-35 |
+
+Selección (`review-lens-select`, `5a4ee63~1..92786e6`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 3 Important, 3 Minor. Por tarea: T-35 con hallazgos, T-21 limpia.
+<!-- fin del registro de revisión -->
+
+
+## Archivado 2026-12-17 — Revisión de dos lentes — intento 3: Fase 7 (T-36 y T-26) - primera revision de la fase, numerada 3 porque T-36 ya figuraba en el intento 2 de la Fase 6; 1 Important de T-36 (project_id sin comparar en la salud) y 4 Minor al fix1 (T-36, T-26) (bytes sin cambios)
+
+SHA-256 del bloque: `f3a95dff3455a684efd6070e2011c37581885ea43ea74bb92675150eabf33f95`.
+
+## Revisión de dos lentes — intento 3: Fase 7 (T-36 y T-26) - primera revision de la fase, numerada 3 porque T-36 ya figuraba en el intento 2 de la Fase 6; 1 Important de T-36 (project_id sin comparar en la salud) y 4 Minor al fix1 (T-36, T-26)
+
+**Veredicto del plugin**: gaps (T-36)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-36","T-26"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:862-866 (sonda MISMATCH de f7rev1-probe)","gap":"la salud no compara el project_id de status con el de la configuracion: con el enlace a otro proyecto doctor dice sano mientras toda llamada sale con exit 4 y la cola queda en configuracion sin diagnostico","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-36"]},{"correccion":"fix1: doble conforme al contrato y aviso, no error","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:911-913; agent-kits/shared/doctor.py:1971-1982","gap":"con el contrato real una sesion caducada da logged_in false y expires_at null, asi que el error al caducar no llega nunca; el test usa un doble que viola el contrato y el error contradice la politica de doctor de no salir con exit 1 por un backend externo","grado":"Minor","id":"H2","origen":["A"],"reclasificado_desde":null,"tareas":["T-26"]},{"correccion":"fix1","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:879 (sonda TPNULL)","gap":"temporal_projection null, que segun el esquema significa no informado, se trata como no proyecta hechos y avisa","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-36"]},{"correccion":"fix1: acotar al maximo admitido","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:275 (sonda RA)","gap":"un retry_after de 86400 s o mas se descarta en vez de acotarse y se reintenta cada 60 s","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-36"]},{"correccion":"fix1: 409 conflict pasa por la conciliacion como en la via MCP","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:279-287; skills/knowledge-services/backends/_delivery.py:588-593","gap":"un exit 7 con 409 conflict va a dead-letter sin la conciliacion de conflicto: un remember cortado con exit 8 y reenviado acaba en dead-letter aunque llego","grado":"Minor","id":"H5","origen":["B"],"reclasificado_desde":null,"tareas":["T-36"]}],"id":"R3:T-36,T-26","intento":3,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-26":"limpia","T-36":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"salida de un binario externo hacia cola, logs y doctor"},"D":{"marcada":false,"motivo":"status solo desde health, sin N+1"},"rango":"0ac6233..445e993"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | la salud no compara el project_id de status con el de la configuracion: con el enlace a otro proyecto doctor dice sano mientras toda llamada sale con exit 4 y la cola queda en configuracion sin diagnostico (B) | T-36 | pendiente: fix1 | skills/knowledge-services/backends/kairos.py:862-866 (sonda MISMATCH de f7rev1-probe) |
+| 2 | Minor | con el contrato real una sesion caducada da logged_in false y expires_at null, asi que el error al caducar no llega nunca; el test usa un doble que viola el contrato y el error contradice la politica de doctor de no salir con exit 1 por un backend externo (A) | T-26 | pendiente: fix1: doble conforme al contrato y aviso, no error | skills/knowledge-services/backends/kairos.py:911-913; agent-kits/shared/doctor.py:1971-1982 |
+| 3 | Minor | temporal_projection null, que segun el esquema significa no informado, se trata como no proyecta hechos y avisa (B) | T-36 | pendiente: fix1 | skills/knowledge-services/backends/kairos.py:879 (sonda TPNULL) |
+| 4 | Minor | un retry_after de 86400 s o mas se descarta en vez de acotarse y se reintenta cada 60 s (B) | T-36 | pendiente: fix1: acotar al maximo admitido | skills/knowledge-services/backends/kairos.py:275 (sonda RA) |
+| 5 | Minor | un exit 7 con 409 conflict va a dead-letter sin la conciliacion de conflicto: un remember cortado con exit 8 y reenviado acaba en dead-letter aunque llego (B) | T-36 | pendiente: fix1: 409 conflict pasa por la conciliacion como en la via MCP | skills/knowledge-services/backends/kairos.py:279-287; skills/knowledge-services/backends/_delivery.py:588-593 |
+
+Selección (`review-lens-select`, `0ac6233..445e993`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 4 Minor. Por tarea: T-36 con hallazgos, T-26 limpia.
+<!-- fin del registro de revisión -->
+
+
+## Archivado 2026-12-17 — Revisión de dos lentes — intento 4: Fases 6 y 7 (T-35, T-21, T-36 y T-26) - arreglos revisados juntos; 0 Critical ni Important; 4 Minor a deuda en el cierre transversal — ciclo 2, abierto con OK del usuario: «Sí, una sección conjunta» (T-35, T-21, T-36, T-26) (bytes sin cambios)
+
+SHA-256 del bloque: `5002d5a71caef3a03e5e19dca623d3d6d19913c0efa2be6784d1a1997538259f`.
+
+## Revisión de dos lentes — intento 4: Fases 6 y 7 (T-35, T-21, T-36 y T-26) - arreglos revisados juntos; 0 Critical ni Important; 4 Minor a deuda en el cierre transversal — ciclo 2, abierto con OK del usuario: «Sí, una sección conjunta» (T-35, T-21, T-36, T-26)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-35","T-21","T-36","T-26"],"hallazgos":[{"correccion":"deuda con destino T-32, prioridad alta: aplicar el filtro de shims tambien a node","estado":"deuda","evidencia":"skills/knowledge-services/backends/kairos.py:196,269-273 (sonda f67probe/probe_f67c.py)","gap":"el node de install.json no pasa por el filtro de shims: con node apuntando a un .cmd y un --root con & se ejecuta la orden inyectada (CWE-78); exige un install.json que el instalador nunca escribe","grado":"Minor","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-35"]},{"correccion":"deuda con destino T-32, prioridad alta: normalizar espacios y puntos finales antes de clasificar la extension","estado":"deuda","evidencia":"skills/knowledge-services/backends/kairos.py:122,152,269 (sonda f67probe/probe_f67c.py)","gap":"_SHIM no reconoce .cmd con espacio o punto final, que Windows ignora: KAIROS_MEM_BIN o bin con x.cmd seguido de espacio permite la inyeccion (CWE-78); precondicion de configuracion del usuario","grado":"Minor","id":"H2","origen":["C"],"reclasificado_desde":null,"tareas":["T-35"]},{"correccion":"deuda con destino T-32: corregir el texto de la Descripcion","estado":"deuda","evidencia":"docs/roadmap/2026-12-16-kairos-cliente/tasks.md:1222; skills/knowledge-services/backends/kairos.py:1017","gap":"la Descripcion de T-26 sigue diciendo error al caducar, pero tras revertir doctor.py una sesion caducada sale degradada con aviso","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-26"]},{"correccion":"deuda con destino T-32: descartar no finitos antes de acotar","estado":"deuda","evidencia":"skills/knowledge-services/backends/kairos.py:370-371","gap":"regresion del acotado: un retry_after infinito lanza ValueError al redondear en vez de devolver transitorio; un kairos-mem conforme no lo emite","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-36"]}],"id":"R4:T-35,T-21,T-36,T-26","intento":4,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-21":"limpia","T-26":"limpia","T-35":"limpia","T-36":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"lanzamiento de binarios externos, shims de Windows y salida hacia cola y doctor"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"d645279..ccfa88b"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | el node de install.json no pasa por el filtro de shims: con node apuntando a un .cmd y un --root con & se ejecuta la orden inyectada (CWE-78); exige un install.json que el instalador nunca escribe (C) | T-35 | deuda aceptada: deuda con destino T-32, prioridad alta: aplicar el filtro de shims tambien a node | skills/knowledge-services/backends/kairos.py:196,269-273 (sonda f67probe/probe_f67c.py) |
+| 2 | Minor | _SHIM no reconoce .cmd con espacio o punto final, que Windows ignora: KAIROS_MEM_BIN o bin con x.cmd seguido de espacio permite la inyeccion (CWE-78); precondicion de configuracion del usuario (C) | T-35 | deuda aceptada: deuda con destino T-32, prioridad alta: normalizar espacios y puntos finales antes de clasificar la extension | skills/knowledge-services/backends/kairos.py:122,152,269 (sonda f67probe/probe_f67c.py) |
+| 3 | Minor | la Descripcion de T-26 sigue diciendo error al caducar, pero tras revertir doctor.py una sesion caducada sale degradada con aviso (A) | T-26 | deuda aceptada: deuda con destino T-32: corregir el texto de la Descripcion | docs/roadmap/2026-12-16-kairos-cliente/tasks.md:1222; skills/knowledge-services/backends/kairos.py:1017 |
+| 4 | Minor | regresion del acotado: un retry_after infinito lanza ValueError al redondear en vez de devolver transitorio; un kairos-mem conforme no lo emite (B) | T-36 | deuda aceptada: deuda con destino T-32: descartar no finitos antes de acotar | skills/knowledge-services/backends/kairos.py:370-371 |
+
+Selección (`review-lens-select`, `d645279..ccfa88b`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 4 Minor. Por tarea: T-35 limpia, T-21 limpia, T-36 limpia, T-26 limpia.
+<!-- fin del registro de revisión -->
+
+
+## Archivado 2026-12-17 — T-21 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `3e8e35a8f51a839da1d65ebf8fe97a4154b1f50abcf83e1d08ef9f0053b5c64b`.
+
+**Evidencia (2026-12-17)** — RED `b8e29c1`, GREEN `6cbf5f1`:
+- `episodic-sync.py --status` resume por iniciativa las tareas cerradas sin registro de hitos («N tareas cerradas anteriores al registro de hitos») sin listarlas y ofrece `--marcar-historico [--iniciativa <slug>]`; esa marca escribe solo `.ledger-write/historico.json` (idempotente, ids), sin tocar `tasks.md` ni `hitos.jsonl`; una tarea cerrada después vuelve al resumen. Con registro de hitos se siguen listando las tareas sin hito una a una (comportamiento previo).
+- `knowledge-sync.py` de `Archivos` no hizo falta: el `--status` vive en `episodic-sync.py`.
+- `python -m pytest -q skills/knowledge-services/scripts/test_status_por_iniciativa.py` → `5 passed`; con `test_episodic_sync.py`, `test_episodic_dry_run_verbose.py`, `test_episodic_relaciones.py` y `test_nucleo_sin_backend_concreto.py`: `82 passed`.
+
+## Archivado 2026-12-17 — T-35 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `7d28c14b5b0f4bdda9c64237b0881edf13bf8f785ce431718ba9bf5e22d73543`.
+
+**Evidencia (2026-12-17)** — RED `f3e2c4a`, GREEN `19a9d96`:
+- `kairos.py`: `localizar_kairos_mem` (`KAIROS_MEM_BIN` → PATH → `bin` de `install.json`, solo la ruta; un `KAIROS_MEM_BIN` inexistente no cae al resto, como en `kairos-mem`), `_lanzador_kairos_mem` (`.mjs/.cjs/.js` con Node, sin shell) y `negociar_kairos_mem` (`version --json`: exige `contracts.cli == "1"`, expone `cli` y `memory`; sin `memory` compatible, `memoria_sesion: false` con aviso; ausente o incompatible → `KairosMemError` con «instala kairos-mem» y los comandos, o «actualiza kairos-mem»). Sin modo heredado ni lectura de credenciales.
+- Doble de la CLI en Node: `scripts/fixtures/kairos_mem_doble.py` (probado con `.mjs`, `.cjs` y `.js`). Referencia en `references/kairos.md`.
+- Decisión: la fila de `/doctor` no se añade aquí porque `health()` sigue sondeando por MCP hasta T-36 (que lo sustituye y ya trae `agent-kits/shared/doctor.py` en su `Archivos`); queda para T-36.
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` → `13 passed`.
+- `python -m pytest -q skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → `11 passed` (ambos juntos: `24 passed`).
+
+## Archivado 2026-12-17 — T-35 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `d1236e7577577b1d5e84820685ca07b342663915568868ad6eaaf9e45f5f0def`.
+
+**Evidencia fix1 (2026-12-17)** — RED `5a4ee63`, GREEN `92786e6`:
+- Importante 1: la detección queda conectada. `_cliente_kairos_mem` negocia una vez por binario (`_negociado_en_arranque`) y todo cliente (`_cliente_escritura`, `_clientes`, `consultar`) falla con «instala kairos-mem…» o «actualiza kairos-mem…»; `health()`/`--check` añaden la fila `kairos-mem` con el estado y los contratos (`cli 1 · memory 1`), y degradada con el remedio si falta o es incompatible. `doctor.py` no cambia: pinta las filas de `health()`.
+- Importante 2: `_ejecutar` usa `Popen` con grupo propio (`CREATE_NEW_PROCESS_GROUP` o `start_new_session`), y al vencer el plazo `taskkill /T /F` o `killpg` mata el árbol y no espera sin límite a las tuberías heredadas. Prueba con un shim `.cmd` (o `sh`) que lanza un `node` colgado: vuelve con `transitorio` y el hijo muere.
+- Importante 3: `_resolver_node` recorre solo directorios absolutos del PATH (nunca el actual ni entradas vacías o relativas), y `localizar_kairos_mem` salta las entradas relativas. **Corrección (fix2):** el motivo de que la prueba del `node.bat` plantado no diera rojo no era Python 3.13, sino que la variable `NoDefaultCurrentDirectoryInExePath` estaba definida en el entorno; la prueba ya la quita con `monkeypatch.delenv` y vuelve a ser una guarda real.
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` → `17 passed`; suite completa de `skills/knowledge-services/scripts` y `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → `1007 passed, 1 skipped`.
+
+## Archivado 2026-12-17 — T-26 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `03bd42d8e8da45fc84ed365f1f3d7c55c228813e6d2102816fcb4d3112feba25`.
+
+**Evidencia (2026-12-17)** — RED `51efe9d`, GREEN `a171e8e`:
+- `kairos.py` lee el `expires_at` de `kairos-mem status --json --root` en `health()`: fila `credencial` en aviso con 14 días o menos (con los días y el remedio `kairos-mem login`), en `error` si ya caducó, y nada si falta o es ilegible; con `logged_in: false` o exit 2/3 el remedio es `kairos-mem login` y no hay aviso de caducidad. Solo se usa `status`, nunca `token`.
+- `agent-kits/shared/doctor.py`: el estado `error` de una fila de capacidad se pinta ❌ (antes salía ⚠️).
+- `python -m pytest -q skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` → `8 passed`; con `test_kairos_doctor.py`, `test_check_no_aplica.py` y `test_kairos_mem_delegacion.py`: `51 passed`; `agent-kits/shared/test_doctor*.py` → `287 passed, 1 skipped`.
+
+## Archivado 2026-12-17 — T-29 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `199c1bd97a922f993def133562f3aca7031629e8533fa80392977ffd34096513`.
+
+**Evidencia (2026-12-17)** — RED `d1082dc`, GREEN `7188ddd`:
+- `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` engancha los flujos de `kairos-mem` al canario, con el doble de la CLI en Node: detección y negociación, `status` y salud, `call` con cada código de salida (2, 3, 4, 5, 6, 7, 8 y 64), `/doctor`, `--check` y la captura episódica real por `episodic-sync` (rechazo 422, transitorio 429, incierto y sin sesión). El doble emite canarios en `message`, en el stderr, en `server_code`, en `status` (`token`, `access_token`, `project_id`) y en el `version`, y el hogar del usuario trae un almacén de credenciales con canarios.
+- Comprueba que ningún secreto ni ruta del usuario sale por los argumentos de `kairos-mem`, el stdin de `call`, la cola, el dead-letter, los logs, la salida de `/doctor` y de `--check` ni los mensajes de error; que el adaptador solo abre el `install.json` del almacén (nunca `tokens/`), que ningún flujo usa `token`, y que ningún hook ni script que ejecutan conocen `kairos-mem`. Un caso de control demuestra que el canario detecta una fuga si el adaptador copia el `message`.
+- Fallos reales que encontró y se corrigieron: `server_code` con un secreto salía en la respuesta y en la causa (ahora lista blanca `[a-z_]` y redacción); la fila de salud repetía el `project_id` de `status` (ya no lo repite); y la captura episódica en modo `kairos-mem` no estaba cableada (`plan`, `apply` y `politica_captura` pedían `write_key_file`, así que `episodic-sync` quedaba «sin clave de escritura» y la cola no recibía nada). Ahora `_puede_escribir` cubre el modo `kairos-mem`.
+- Hallazgo sin corregir: con el `/doctor` por defecto la fila del backend sale «no comprobado» en esta máquina porque dos arranques de Node (`version` y `status`) no caben en el tope de 2,5 s; es del `/doctor`, no una fuga. Queda como observación para la revisión.
+- Suite `skills/knowledge-services/scripts` → `1008 passed, 1 skipped`; subconjunto nuevo de seguridad → `63 passed`.
+- Pendiente: la ronda de Lente C de contexto fresco y su corrección (la lanza el coordinador).
+
+## Archivado 2026-12-17 — T-36 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `36c51d13b44ee3e8bd9413035dfb9637939a6a5466afdfab866bfd2bc65424e8`.
+
+**Evidencia (2026-12-17)** — RED `331f432`, GREEN `ac824dc`:
+- `kairos.py`: `ClienteKairosMem.call_tool` ejecuta `kairos-mem call <tool> --json --root --project --timeout-ms` (5 s lectura, 40 s escritura) con el cuerpo por stdin y sin shell; no usa `token`, no lee credenciales y no importa `mcp-client.py` (`_recursos_mcp` ya no se usa en esa ruta: los tres límites de cuerpo son `_LIMITE_CUERPO`). Traducción: 0 → resultado (un `isError` conserva las reglas de `errores.json`); 2, 3, 6 y 4 → `configuracion` (se queda en la cola, aplazada con backoff, remedio `kairos-mem login` o `login --scope write`); 5 → `transitorio` con `retry_after`; 7 → `permanente` con `http_status` y `server_code`; 8 → `incierto`; 64 → `KairosMemError`; plazo agotado → `incierto` en escritura y `transitorio` en lectura.
+- Salud desde `kairos-mem status --json --root`: permisos por capacidad, sesión con remedio de login y fila `hechos` (aviso) solo si `features` declara y no trae `temporal_projection` (criterio movido de T-34).
+- **Decisión:** el modo de `kairos-mem` se elige cuando la configuración no trae `read_key_file` ni `write_key_file` (`validar_config` y `campos_config` ya no piden URL ni claves en ese caso). El camino con claves y cliente MCP sigue en el fichero porque los tests heredados lo cubren; su retirada (T-38) pasó a `memoria-proveedor`.
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` → `21 passed`; `test_delivery.py` y `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` en la suite completa: `1007 passed, 1 skipped`.
