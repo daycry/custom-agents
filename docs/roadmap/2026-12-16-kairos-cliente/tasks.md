@@ -1025,6 +1025,9 @@ RED: `skills/knowledge-services/scripts/test_episodic_relaciones.py` falló con 
 
 RED: `skills/knowledge-services/scripts/test_status_por_iniciativa.py` falló con 4 failed, 1 passed: --status no resume por iniciativa y --marcar-historico no existe · 2026-12-17.
 
+
+RED: `skills/knowledge-services/scripts/test_status_por_iniciativa.py` falló con fix1 de la Fase 6: 3 failed (historico parcial con hitos previos, iniciativa inexistente con exit 0, temporal de nombre fijo) · 2026-12-17.
+
 ### T-35 — Detección de `kairos-mem` y negociación del contrato; sin modo heredado
 
 - **Descripción**: En la v5.0.0 todo lo que va hacia Kairos lo hace `kairos-mem` v1.0.0. El adaptador `kairos` lo detecta en este orden: `KAIROS_MEM_BIN`, el PATH y `~/.kairos/install.json` (solo para localizar el binario). Negocia con `kairos-mem version --json`, que devuelve `contracts: {"cli": "1", "memory": "1"}` (versiones como cadenas) y expone ambas versiones; si `cli` no es `"1"`, error claro. Sin `memory` (o con otra versión) la memoria de sesión se considera **no disponible**: degradación con aviso, nunca bloqueo (la iniciativa `memoria-proveedor` la consumirá). El ejecutable puede ser `.mjs`, `.cjs` o `.js` y entonces se lanza con Node; contrato de descubrimiento de `kairos-mem` (`79a1738`): `KAIROS_MEM_BIN` → PATH → `~/.kairos/install.json`. Si no lo encuentra, o el contrato no es compatible, da un error claro con el remedio «instala kairos-mem» y **no existe modo heredado** (ni claves `mp_`). Un doble local de la CLI que sigue el contrato CLI v1 de `kairos-mem` (códigos de salida y JSON por stdout) sirve para todas las pruebas, sin red. `/doctor` lo muestra igual. Más adelante los esquemas se vendorizarán desde `kairos-mem/contracts/cli/v1/` (evolución, sin rehacer esta tarea).
@@ -1070,6 +1073,9 @@ RED: `skills/knowledge-services/scripts/test_status_por_iniciativa.py` falló co
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con 12 failed: AttributeError, el adaptador no tiene localizar_kairos_mem ni negociar_kairos_mem · 2026-12-17.
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con fix1 de la Fase 6: 4 failed (error de arranque sin kairos-mem, fila con versiones, contrato incompatible y plazo con shim cmd y nieto colgado); la prueba del node.bat plantado pasa en este Python y queda como guarda · 2026-12-17.
 
 ## Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4)
 

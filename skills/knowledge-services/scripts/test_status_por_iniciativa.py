@@ -93,3 +93,38 @@ def test_una_tarea_cerrada_despues_de_marcar_vuelve_al_resumen(estado, proyecto)
     _, salida = estado("--status")
     assert "1 tareas cerradas anteriores al registro de hitos" in salida
     assert "2 tareas marcadas como históricas" in salida
+
+
+def test_lo_marcado_deja_de_listarse_aunque_la_iniciativa_tenga_otros_hitos(estado, proyecto):
+    carpeta = _iniciativa(proyecto, "2026-04-mixta", 3, con_registro=True)
+    registro = carpeta / ".ledger-write/hitos.jsonl"
+    registro.write_text(registro.read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8")
+    _, salida = estado("--status")
+    assert "2026-04-mixta/T-02" in salida and "2026-04-mixta/T-03" in salida
+    codigo, salida = estado("--marcar-historico", "--iniciativa", "2026-04-mixta")
+    assert codigo == 0 and "2 tareas marcadas como históricas" in salida
+    _, salida = estado("--status")
+    assert "T-02" not in salida and "T-03" not in salida and "2 tareas marcadas como históricas" in salida
+    ledger = carpeta / "tasks.md"
+    ledger.write_text(ledger.read_text(encoding="utf-8") + "\n### T-04 — Nueva\n\n- **Estado**: completado\n",
+                      encoding="utf-8")
+    _, salida = estado("--status")
+    assert "2026-04-mixta/T-04" in salida and "T-02" not in salida
+
+
+def test_una_iniciativa_inexistente_es_un_error_de_uso(estado, proyecto):
+    _iniciativa(proyecto, "2026-01-vieja", 1)
+    with pytest.raises(SystemExit) as salida:
+        estado("--marcar-historico", "--iniciativa", "no-existe")
+    assert salida.value.code == 2
+    with pytest.raises(SystemExit):
+        estado("--marcar-historico", "--iniciativa", "../fuera")
+
+
+def test_la_marca_no_usa_un_temporal_de_nombre_fijo(estado, proyecto):
+    carpeta = _iniciativa(proyecto, "2026-01-vieja", 2)
+    ocupado = carpeta / ".ledger-write/historico.json.tmp"
+    ocupado.mkdir()
+    codigo, salida = estado("--marcar-historico")
+    assert codigo == 0, salida
+    assert ocupado.is_dir() and json.loads((carpeta / ".ledger-write/historico.json").read_text())["tareas"] == ["T-01", "T-02"]
