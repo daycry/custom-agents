@@ -43,12 +43,12 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 2 — Cliente MCP: User-Agent y errores (C-01, F1) | 2 | 3 | 66.7% | 0 / 8,9h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
 | Fase 3 — `recertify` (C-03, F1) | 2 | 2 | 100.0% | 0 / 9,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
 | Fase 4 — Journal útil (C-02, F1) | 0 | 5 | 0% | 0 / 16,8h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
-| Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2) | 0 | 6 | 0% | 0 / 26,9h | 0 / 14,4h | 0 / 3,6h | 0 / 10,32M |
+| Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2) | 6 | 6 | 100.0% | 0 / 26,9h | 0 / 14,4h | 0 / 3,6h | 0 / 10,32M |
 | Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3) | 0 | 5 | 0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,6h | 0 / 4,51M |
 | Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4) | 0 | 11 | 0% | 0 / 15,6h | 0 / 7,8h | 0 / 1,95h | 0 / 5,59M |
 | Fase 8 — Cierre transversal (C-07, parte final) | 0 | 5 | 0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,58h | 0 / 4,52M |
 | Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 0 | 1 | 0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
-| **TOTAL** | **6** | **40** | **15.0%** | **0 / 109,2h** | **0 / 60,3h** | **0 / 15,1h** | **0 / 43,22M** |
+| **TOTAL** | **12** | **40** | **30.0%** | **0 / 109,2h** | **0 / 60,3h** | **0 / 15,1h** | **0 / 43,22M** |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Cimientos transversales (C-07) | 2 | 2 | 100.0% | 0 / 7h | 0 / 4,5h | 0 / 1,12h | 0 / 3,23M |
 
@@ -641,7 +641,7 @@ RED: `agent-kits/shared/test_journal_depuracion.py` falló con 7 failed (depurar
 
 ## Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2)
 
-**Estado**: en-revision · **Estimado**: 14,4h IA · **Real**: — · **Coste est.**: 82 € · **Tokens est.**: 10,32M · **Lentes**: A + B
+**Estado**: completado · **Estimado**: 14,4h IA · **Real**: — · **Coste est.**: 82 € · **Tokens est.**: 10,32M · **Lentes**: A + B
 
 > Cinco mejoras pequeñas sobre `kairos.py` más las relaciones deterministas de los hitos; `event_id` inmutable.
 
@@ -649,7 +649,8 @@ RED: `agent-kits/shared/test_journal_depuracion.py` falló con 7 failed (depurar
 
 - **Descripción**: `/setup` calcula el prefijo de ID dominante en `approved/` y lo propone en lugar del de `taxonomy.json`, avisando de la discrepancia.
 - **Changelog**: `/setup` propone el prefijo de ID que ya usa la memoria aprobada y avisa si difiere del configurado.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-17
 - **Tiempo humano**: est. 2,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Supervisión**: est. 0,38h (≈25 % IA) · real —
@@ -684,7 +685,8 @@ RED: `skills/knowledge-services/scripts/test_id_prefix_dominante.py` falló con 
 
 - **Descripción**: Con una capacidad opcional desactivada y el resto sano, `--check` la cuenta como «no aplica», sale con 0 y nombra la que falla si la hay.
 - **Changelog**: `--check` ya no falla por capacidades opcionales desactivadas y nombra la que realmente falla.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-17
 - **Tiempo humano**: est. 2,8h · real —
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Supervisión**: est. 0,38h (≈25 % IA) · real —
@@ -716,7 +718,8 @@ RED: `skills/knowledge-services/scripts/test_check_no_aplica.py` falló con 1 fa
 
 - **Descripción**: `episodic-sync --dry-run --verbose` muestra por cada hito título, extracto saneado (sin secretos) y motivo del descarte o del envío.
 - **Changelog**: El modo de ensayo del envío episódico explica por qué cada hito se envía o se descarta.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-17
 - **Tiempo humano**: est. 3,36h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -750,7 +753,8 @@ RED: `skills/knowledge-services/scripts/test_episodic_dry_run_verbose.py` falló
 
 - **Descripción**: El evento de un hito de diseño lleva el título «<iniciativa> · Diseño: <título>» y etiquetas `iniciativa:`, `artefacto:`, `categoria:`. Lección → `learning`, decisión → `note`. `category` solo se envía si `capabilities.features` incluye `event_category`. El `event_id` de un hito no cambia entre ejecuciones.
 - **Changelog**: Los hitos llegan a Kairos con un título legible, etiquetas por iniciativa y la categoría que corresponde.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-17
 - **Tiempo humano**: est. 4,48h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -795,7 +799,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py` f
 
 - **Descripción**: El curador acepta como fuente un fichero de `docs/knowledge/evidence/<fecha>-<slug>/`, lo redacta antes de aceptarlo y nunca copia el original sin redactar.
 - **Changelog**: Las evidencias de la memoria pueden vivir en una carpeta propia y se redactan antes de aceptarse.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-17
 - **Tiempo humano**: est. 3,36h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -835,7 +840,8 @@ RED: `skills/confluence-publish/scripts/test_memory_curation_scope.py` falló co
 
 - **Descripción**: El núcleo genera, sin LLM, la lista `relaciones: [{sujeto, predicado, objeto, evidencia}]` leída del ledger y de los frontmatter: iniciativa `tiene_tarea` T-XX; T-XX `toca` fichero (campo `Archivos`); hito `pertenece_a` iniciativa; iniciativa `tiene_artefacto` spec, design, plan o retro; lección o decisión aprobada `se_apoya_en` fuente (campo `fuentes`); ADR `afecta_a` pieza, solo si el ADR lo declara de forma estructurada. La lista de predicados es cerrada y versionada, y coincide con la del CA-70 de la spec `identity-oauth` de Kairos (commit `6148188`, rama `feat/oauth-identity`). `evidencia` es una línea literal que el plugin incluye en el `content` del episodio. El adaptador `kairos` la traduce a `facts` (`subject`, `predicate`, `object`, `evidence_quote`) con los límites de `_LIMITES_HECHO`, tope de 30 con prioridad de las relaciones de la iniciativa sobre las de fichero y redacción de secretos; los demás adaptadores la ignoran. `/doctor` avisa, de forma aditiva y opcional, si `capabilities.features` indica que el proyecto no proyecta hechos (`temporal_projection`, CA-71 de Kairos). El núcleo no nombra ningún backend.
 - **Changelog**: Los hitos enviados a la memoria incluyen relaciones deterministas (iniciativa, tarea, fichero, artefacto, fuente) que Kairos convierte en hechos, y `/doctor` avisa si el proyecto no los proyecta.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-17
 - **Tiempo humano**: est. 10,08h · real —
 - **Tiempo IA (ejec.)**: est. 5,4h · real —
 - **Supervisión**: est. 1,35h (≈25 % IA) · real —
@@ -1814,7 +1820,7 @@ Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 ## Revisión de dos lentes — intento 2: Fase 5 (T-13 a T-17 y T-34) - fix1 verificado; 0 Critical ni Important; 4 Minor a deuda del cierre transversal (T-13, T-14, T-15, T-16, T-17, T-34)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: limpio
 
 <!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
 ```revision-registro
