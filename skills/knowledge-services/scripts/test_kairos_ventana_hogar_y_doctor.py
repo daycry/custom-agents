@@ -74,16 +74,24 @@ def test_ventana_devuelve_none_para_una_linea_insegura_y_recorta_una_segura(modu
 
 # --- 2. Diagnósticos sin el hogar: origen nombrado y `~` ---
 
-def _hogar_con_shim_sin_mjs(tmp_path):
+def _hogar_con_candidato_no_utilizable(tmp_path):
+    """Un candidato del PATH que existe pero no sirve, en cada plataforma: en Windows un shim sin `.mjs` resoluble; en
+    POSIX, donde solo se busca `kairos-mem`, un enlace roto."""
     hogar = tmp_path / "hogar-usuario-ficticio"
     npm = hogar / "AppData" / "Roaming" / "npm"
     npm.mkdir(parents=True)
-    (npm / "kairos-mem.cmd").write_text("@echo off\r\n", encoding="utf-8")
+    if os.name == "nt":
+        (npm / "kairos-mem.cmd").write_text("@echo off\r\n", encoding="utf-8")
+    else:
+        try:
+            (npm / "kairos-mem").symlink_to(npm / "no-existe")
+        except OSError:
+            pytest.skip("sin permiso para crear enlaces simbólicos")
     return hogar, npm
 
 
 def test_el_diagnostico_de_un_candidato_descartado_nombra_el_origen_y_abrevia_el_hogar(kairos, tmp_path, monkeypatch):
-    hogar, npm = _hogar_con_shim_sin_mjs(tmp_path)
+    hogar, npm = _hogar_con_candidato_no_utilizable(tmp_path)
     monkeypatch.delenv("KAIROS_MEM_BIN", raising=False)
     for variable in ("USERPROFILE", "HOME"):
         monkeypatch.setenv(variable, str(hogar))
@@ -91,7 +99,7 @@ def test_el_diagnostico_de_un_candidato_descartado_nombra_el_origen_y_abrevia_el
     diagnostico = []
     assert kairos.localizar_kairos_mem(env, tmp_path / "sin-install", diagnostico=diagnostico) is None
     texto = " ".join(diagnostico)
-    assert "PATH" in texto and str(hogar) not in texto and "~" in texto
+    assert diagnostico and "PATH" in texto and str(hogar) not in texto and "~" in texto
     salud = kairos.health({"project_id": "mi-proyecto", "_root": str(tmp_path)})
     assert all(str(hogar) not in hoja for hoja in _hojas(salud))
 
@@ -131,6 +139,65 @@ def _doctor():
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     return modulo
+
+
+def _informe_con_hogar(hogar):
+    base = f"{hogar}/.claude"
+    fila = {"estado": "aviso", "que": f"a {base}", "detalle": f"en {base} y {hogar.replace('/', os.sep)}{os.sep}.codex",
+            "arreglo": f"abre {base}/settings.json"}
+    return {"proyecto": f"{hogar}/proyecto", "plugin_root": f"{base}/plugins/x", "exit": 0,
+            "acciones_prioritarias": {"total": 1, "limite": 5, "acciones": [dict(fila, bloque="B", linea=1)]},
+            "bloques": [{"clave": "x", "titulo": f"Bloque en {hogar}", "lineas": [fila]}]}
+
+
+def test_doctor_anonimiza_todo_el_informe_en_una_sola_frontera_sin_dejar_campos_fuera(tmp_path):
+    doctor = _doctor()
+    hogar = (tmp_path / "hogar-usuario-ficticio").as_posix()
+    salida = doctor.abreviar_hogar(_informe_con_hogar(hogar), [hogar])
+    assert [h for h in _hojas(salida) if "hogar-usuario-ficticio" in h] == []
+    acciones = salida["acciones_prioritarias"]["acciones"][0]
+    assert all("~" in acciones[c] for c in ("que", "detalle", "arreglo"))
+    assert "~" in salida["proyecto"] and "~" in salida["plugin_root"]
+    assert salida["exit"] == 0 and salida["acciones_prioritarias"]["total"] == 1
+    assert "hogar-usuario-ficticio" not in doctor.render_md(salida)
+
+
+@pytest.mark.parametrize("hogar_configurado", ["{h}", "{h}/", "{h}\\"])
+def test_el_hogar_se_sustituye_solo_si_va_seguido_de_separador_o_del_fin_y_se_normaliza_la_barra_final(tmp_path, hogar_configurado):
+    doctor = _doctor()
+    hogar = (tmp_path / "ana").as_posix()
+    vecino = (tmp_path / "anabel").as_posix()
+    informe = {"bloques": [{"lineas": [{"que": "q", "arreglo": "", "detalle": f"{hogar}/x {hogar} {vecino}/y {hogar}"}]}]}
+    detalle = doctor.abreviar_hogar(informe, [hogar_configurado.format(h=hogar)])["bloques"][0]["lineas"][0]["detalle"]
+    assert detalle == f"~/x ~ {vecino}/y ~"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="los nombres cortos 8.3 son de Windows")
+def test_la_forma_corta_8_3_del_hogar_tambien_se_sustituye_en_el_doctor_y_en_el_adaptador(tmp_path, monkeypatch, kairos):
+    import ctypes
+    largo = tmp_path / "hogar-usuario-con-nombre-largo"
+    largo.mkdir()
+    buffer = ctypes.create_unicode_buffer(500)
+    ctypes.windll.kernel32.GetShortPathNameW(str(largo), buffer, 500)
+    corto = buffer.value
+    if not corto or corto.lower() == str(largo).lower():
+        pytest.skip("este volumen no genera nombres cortos")
+    doctor = _doctor()
+    informe = {"bloques": [{"lineas": [{"que": "q", "arreglo": "", "detalle": f"en {corto}\\.claude y {largo}\\.codex"}]}]}
+    detalle = doctor.abreviar_hogar(informe, [str(largo)])["bloques"][0]["lineas"][0]["detalle"]
+    assert corto.lower() not in detalle.lower() and str(largo).lower() not in detalle.lower()
+    for variable in ("USERPROFILE", "HOME"):
+        monkeypatch.setenv(variable, str(largo))
+    texto = kairos._abreviar_hogar(f"causa en {corto}\\x y {largo}\\y")
+    assert corto.lower() not in texto.lower() and str(largo).lower() not in texto.lower() and "~" in texto
+
+
+def test_el_adaptador_abrevia_con_la_misma_regla_de_separador_y_barra_final(tmp_path, monkeypatch, kairos):
+    hogar = (tmp_path / "ana").as_posix()
+    vecino = (tmp_path / "anabel").as_posix()
+    monkeypatch.setenv("USERPROFILE", hogar + "/")
+    monkeypatch.setenv("HOME", hogar + "/")
+    assert kairos._abreviar_hogar(f"{hogar}/x {vecino}/y {hogar}") == f"~/x {vecino}/y ~"
 
 
 def test_doctor_abrevia_el_hogar_en_las_filas_del_informe(tmp_path):

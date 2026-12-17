@@ -1613,6 +1613,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_enlaces_diagnosticos_y_cita_
 
 RED: `skills/knowledge-services/scripts/test_kairos_ventana_hogar_y_doctor.py` falló con fix3 (ciclo nuevo): 8 failed (la ventana de 300 caracteres recorta una linea insegura, el diagnostico de candidatos descartados repite el hogar, rutas con .. no se rechazan, doctor no abrevia el hogar y episodic_relations no reconfigura los streams); el test del plazo total ahora discrimina al mutante · 2026-12-17.
 
+
+RED: `skills/knowledge-services/scripts/test_kairos_ventana_hogar_y_doctor.py` falló con fix4 (ciclo 2): 6 failed (el doctor solo anonimiza las filas y no las acciones, proyecto ni plugin_root; el hogar sin separador, con barra final o en forma corta 8.3 no se trata; el adaptador abrevia con otra regla) · 2026-12-17.
+
 ### T-39 — Migración a la v5.0.0: CHANGELOG de cambios incompatibles, guía ES y EN y detección de la configuración antigua en `/doctor`
 
 - **Descripción**: Es un cambio incompatible (custom-agents v5.0.0 con `kairos-mem` v1.0.0). Se escribe la nota en la sección de cambios incompatibles del CHANGELOG (EN y ES), una guía de migración en ES y EN (instalar `kairos-mem`, `kairos-mem login`, quitar `read_key_file` y `write_key_file`, qué pasa con las sesiones) y `/doctor` detecta una configuración antigua con `read_key_file` o `write_key_file` y dice qué hacer. El bump de versión lo hace `python3 scripts/release.py 5.0.0`, no esta tarea.

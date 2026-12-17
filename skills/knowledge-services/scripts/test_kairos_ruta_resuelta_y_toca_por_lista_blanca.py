@@ -51,7 +51,7 @@ def test_se_lanza_la_ruta_original_normalizada_sin_rodeos(kairos, tmp_path, monk
     real = kairos._lanzar_con_plazo
     monkeypatch.setattr(kairos, "_lanzar_con_plazo", lambda orden, *a, **k: (lanzadas.append(orden), real(orden, *a, **k))[1])
     kairos.negociar_kairos_mem({**_entorno(), "KAIROS_MEM_BIN": rodeo}, tmp_path / "h")
-    assert lanzadas and os.path.samefile(lanzadas[0][-3], mjs) and not any(".." in parte for parte in lanzadas[0])
+    assert lanzadas and lanzadas[0][-3] == os.path.normpath(rodeo) == str(Path(mjs)), lanzadas
 
 
 @pytestmark_nt
