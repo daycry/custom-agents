@@ -1211,7 +1211,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 
 - **Descripción**: `/doctor` avisa ⚠ a 14 días o menos de la caducidad y ❌ al caducar, con el `expires_at` de `kairos-mem status --json --root <dir>` (`{logged_in, resource, project_id, scopes, expires_at, capture}`). No usa `token`: el token nunca entra en el plugin. Sin `expires_at` no avisa; con `logged_in: false` o exit 2/3 el remedio es `kairos-mem login`.
 - **Changelog**: `/doctor` avisa 14 días antes de que caduque la credencial de Kairos y dice cómo reconectar.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real —
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
@@ -1234,6 +1234,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 - [ ] Remedio con `kairos-mem login`
 
 **Notas**: Revisada el 2026-12-17: depende solo de `status` (no de la captura ni del journal). Estimación anterior: 1,5 h IA base (con la vía `/v1/auth/me` de las claves `mp_`, retirada).
+
+
+RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` falló con 8 failed: AttributeError, el adaptador no tiene _ahora ni fila credencial y doctor pinta el estado error como aviso · 2026-12-17.
 
 ### T-27 — Diagnóstico del 401 con `WWW-Authenticate` distinto del 401 de clave
 
