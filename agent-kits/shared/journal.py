@@ -654,6 +654,10 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
                 resumen["candidatas"] += sub["candidatas"]
                 resumen["avisos"].extend(sub["avisos"])
         with contextlib.suppress(Exception):
+            # Los logs vencidos se purgan ANTES que los envelopes de `done/`: un log de sesion descartada que sobreviviera
+            # a su envelope parecia huerfano y `recover` lo materializaria con el arbol de otra sesion (fix2 de T-09).
+            _purgar_logs(os.path.join(root, LOG_DIR_REL))
+        with contextlib.suppress(Exception):
             ob.purgar_antiguos(dir_, "done", LOG_RETENCION_DIAS)       # gap 22/33: done/ no crece para siempre
         with contextlib.suppress(Exception):
             ob.limpiar_tmp_huerfanos(dir_)                            # gap 3/13/35: temporales huérfanos
@@ -1915,6 +1919,36 @@ def journal_dir(root):
     return os.path.join(root, JOURNAL_REL)
 
 
+_CACHE_ENTRADAS = {}
+_CACHE_ENTRADAS_MAX = 4096
+
+
+def _firma_de_entrada(path):
+    """`(inodo, mtime_ns, tamano)` de un fichero regular; None si no lo es o no se puede leer (entonces no se cachea).
+    Una entrada reescrita (la escritura reemplaza el fichero) cambia de firma, asi que la cache nunca la sirve vieja."""
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return None
+    return (info.st_ino, info.st_mtime_ns, info.st_size) if stat.S_ISREG(info.st_mode) else None
+
+
+def _parse_entry_cacheado(path, strict):
+    """`parse_entry` con memoria por firma: draft y write recorren el journal una vez cada uno y con cientos de
+    entradas cada recorrido repetia el parseo de todas. La firma se toma ANTES de leer: si el fichero cambia
+    entre medias, la siguiente lectura ve otra firma y lo vuelve a parsear."""
+    firma = _firma_de_entrada(path)
+    previo = _CACHE_ENTRADAS.get(path)
+    if firma is not None and previo is not None and previo[0] == firma:
+        return {k: list(v) if isinstance(v, list) else v for k, v in previo[1].items()}
+    e = parse_entry(path, strict=True) if strict else parse_entry(path)
+    if e is not None and firma is not None:
+        if len(_CACHE_ENTRADAS) >= _CACHE_ENTRADAS_MAX:
+            _CACHE_ENTRADAS.clear()
+        _CACHE_ENTRADAS[path] = (firma, {k: list(v) if isinstance(v, list) else v for k, v in e.items()})
+    return e
+
+
 def entradas(root, *, strict=False):
     """Entradas ordenadas por (fecha, mtime): la última es la más reciente."""
     d = journal_dir(root)
@@ -1927,7 +1961,7 @@ def entradas(root, *, strict=False):
         if not fn.endswith(".md") or fn == "README.md":
             continue
         p = os.path.join(d, fn)
-        e = parse_entry(p, strict=True) if strict else parse_entry(p)
+        e = _parse_entry_cacheado(p, strict)
         if e:
             try:
                 e["_mtime"] = os.stat(p).st_mtime
@@ -2456,6 +2490,9 @@ def escribir_sesion(root, session_id, reason=None, transcript=None, fuente="hook
 
 
 MOTIVO_SIN_CAMBIOS = "sin_cambios_y_a_lo_sumo_un_turno"
+# Una entrada que se conservo por duda lo lleva escrito en `avisos` con este prefijo; `depurar` lo respeta siempre.
+MARCA_CONSERVADA = "conservada:"
+_MARCA_CONSERVADA_RE = re.compile(r"^[ \t]*[-*][ \t]+" + MARCA_CONSERVADA, re.I | re.M)   # viñeta de «## Avisos»
 
 
 def _es_estado_del_plugin(path):
@@ -2474,7 +2511,7 @@ def _motivo_de_descarte(root, session_id, e):
     reanudada, o con un resumen manual, no se descarta."""
     if _dev_sesion(root).get("captura") is False:
         # Con la captura apagada nadie registra los turnos: «0 turnos» no es un dato, es ausencia. Se conserva y se dice.
-        e.setdefault("avisos", []).append("conservada: captura apagada, no se conoce el número de turnos")
+        e.setdefault("avisos", []).append(MARCA_CONSERVADA + " captura apagada, no se conoce el número de turnos")
         return None
     if _entero(e.get("turnos")) > 1 or e.get("manual") or e.get("tramo_previo"):
         return None
@@ -2495,6 +2532,10 @@ def _es_basura(e, texto):
     estado del propio plugin), tareas, marcadores, decisiones, pendientes ni continuidad, y sin el aviso de que git no
     estaba disponible (entonces no se sabe si hubo cambios)."""
     # Un campo ausente NO es 0: una entrada del formato anterior (sin `turnos` o sin `resumen_por`) no se demuestra basura.
+    # Se decide con lo que lleva escrito la propia entrada, nunca con la configuracion de ahora: una entrada
+    # conservada por duda (p. ej. con la captura apagada) lleva su marca y no es candidata aunque luego cambie.
+    if _MARCA_CONSERVADA_RE.search(texto):
+        return False
     if e.get("fuente") not in ("hook", "recover") or "turnos" not in e or e.get("resumen_por") != "determinista":
         return False
     if _entero(e.get("turnos")) > 1 or _lista(e.get("decisiones")) or _lista(e.get("pendientes")):
@@ -2513,7 +2554,6 @@ def depurar(root, apply=False):
     de entrada de `docs/knowledge/journal/` (nunca el README ni lo que no parsea como entrada, ni enlaces)."""
     candidatas, conservadas = [], 0
     carpeta = os.path.realpath(journal_dir(root))
-    turnos_fiables = _dev_sesion(root).get("captura") is not False
     for e in entradas(root):
         ruta = e["_path"]
         try:
@@ -2521,7 +2561,7 @@ def depurar(root, apply=False):
         except OSError:
             conservadas += 1
             continue
-        if (turnos_fiables and _es_basura(e, texto) and os.path.dirname(os.path.realpath(ruta)) == carpeta
+        if (_es_basura(e, texto) and os.path.dirname(os.path.realpath(ruta)) == carpeta
                 and not os.path.islink(ruta)):
             candidatas.append({"fichero": os.path.relpath(ruta, root).replace("\\", "/"), "fecha": e["fecha"],
                                "session_id": e["session_id"], "motivo": MOTIVO_SIN_CAMBIOS, "_ruta": ruta})
