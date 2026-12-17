@@ -663,7 +663,7 @@ RED: `agent-kits/shared/test_journal_depuracion.py` falló con 7 failed (depurar
   - `python scripts/export-interop.py --check` → exit 0
 
 **Criterios de aceptación**
-- [ ] [GWT] CA-09 — Dado `approved/` con prefijo dominante distinto del de `taxonomy.json`, Cuando se ejecuta `/setup`, Entonces propone el dominante y avisa de la discrepancia.
+- [x] [GWT] CA-09 — Dado `approved/` con prefijo dominante distinto del de `taxonomy.json`, Cuando se ejecuta `/setup`, Entonces propone el dominante y avisa de la discrepancia. — verificado: ver «Evidencia» (commits 500412b)
 
 **Subtareas**
 - [ ] RED: `approved/` con prefijo dominante distinto
@@ -697,7 +697,7 @@ RED: `skills/knowledge-services/scripts/test_id_prefix_dominante.py` falló con 
   - `python -m pytest -q skills/knowledge-services/scripts/test_check_no_aplica.py` → todos en verde
 
 **Criterios de aceptación**
-- [ ] [GWT] CA-10 — Dado una capacidad opcional desactivada y el resto sano, Cuando se ejecuta `--check`, Entonces la cuenta como «no aplica», sale con 0 y nombra la capacidad que falla si la hay.
+- [x] [GWT] CA-10 — Dado una capacidad opcional desactivada y el resto sano, Cuando se ejecuta `--check`, Entonces la cuenta como «no aplica», sale con 0 y nombra la capacidad que falla si la hay. — verificado: ver «Evidencia» (commits cc26d28)
 
 **Subtareas**
 - [ ] RED: capacidad desactivada y capacidad rota
@@ -729,8 +729,8 @@ RED: `skills/knowledge-services/scripts/test_check_no_aplica.py` falló con 1 fa
   - `python -m pytest -q skills/knowledge-services/scripts/test_episodic_dry_run_verbose.py` → todos en verde, incl. extracto saneado
 
 **Criterios de aceptación**
-- [ ] [GWT] CA-11 — Dado hitos descartados, Cuando se ejecuta `episodic-sync --dry-run --verbose`, Entonces cada hito sale con título, extracto saneado y motivo del descarte o del envío.
-- [ ] El ensayo no hace red ni escribe en la cola.
+- [x] [GWT] CA-11 — Dado hitos descartados, Cuando se ejecuta `episodic-sync --dry-run --verbose`, Entonces cada hito sale con título, extracto saneado y motivo del descarte o del envío. — verificado: ver «Evidencia» (commits 072c0bb)
+- [x] El ensayo no hace red ni escribe en la cola. — verificado: ver «Evidencia» (commits 072c0bb)
 
 **Subtareas**
 - [ ] RED: hitos descartados y enviados
@@ -764,8 +764,8 @@ RED: `skills/knowledge-services/scripts/test_episodic_dry_run_verbose.py` falló
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_episodios.py` → sin regresiones
 
 **Criterios de aceptación**
-- [ ] [GWT] CA-12 — Dado un hito de diseño, Cuando se prepara el evento, Entonces el título es «<iniciativa> · Diseño: <título>», lleva etiquetas `iniciativa:`, `artefacto:`, `categoria:`; lección → `learning`, decisión → `note`; `category` solo si `capabilities.features` incluye `event_category`.
-- [ ] Idempotencia: el `event_id` de un hito no cambia entre ejecuciones (test).
+- [x] [GWT] CA-12 — Dado un hito de diseño, Cuando se prepara el evento, Entonces el título es «<iniciativa> · Diseño: <título>», lleva etiquetas `iniciativa:`, `artefacto:`, `categoria:`; lección → `learning`, decisión → `note`; `category` solo si `capabilities.features` incluye `event_category`. — verificado: ver «Evidencia» (commits 8808d03)
+- [x] Idempotencia: el `event_id` de un hito no cambia entre ejecuciones (test). — verificado: ver «Evidencia» (commits 8808d03)
 
 **Subtareas**
 - [ ] RED: evento de hito con y sin `features`
@@ -808,7 +808,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py` f
   - `python -m pytest -q agent-kits/shared/test_evidencia_carpeta_redaccion.py` → todos en verde
 
 **Criterios de aceptación**
-- [ ] [GWT] CA-13 — Dado un fichero en `docs/knowledge/evidence/<fecha>-<slug>/` con un secreto, Cuando el curador lo usa como fuente, Entonces la evidencia se acepta con el secreto redactado y el original no se copia sin redactar.
+- [x] [GWT] CA-13 — Dado un fichero en `docs/knowledge/evidence/<fecha>-<slug>/` con un secreto, Cuando el curador lo usa como fuente, Entonces la evidencia se acepta con el secreto redactado y el original no se copia sin redactar. — verificado: ver «Evidencia» (commits 5253de4)
 
 **Subtareas**
 - [ ] RED: evidencia con un secreto canario
@@ -851,12 +851,12 @@ RED: `skills/confluence-publish/scripts/test_memory_curation_scope.py` falló co
   - `python tests/integration/kairos-it.py --fase hechos` → sin pila aislada: exit 0 con omisión y motivo; con pila, los hechos aparecen en la proyección
 
 **Criterios de aceptación**
-- [ ] [GWT] Relaciones — Dado un ledger y los frontmatter de una iniciativa, Cuando se prepara la proyección episódica, Entonces `relaciones` contiene `tiene_tarea`, `toca`, `pertenece_a`, `tiene_artefacto`, `se_apoya_en` y, solo con declaración estructurada, `afecta_a`, sin usar un modelo.
-- [ ] La lista de predicados es cerrada, versionada y coincide con la del CA-70 de Kairos (`6148188`); un predicado fuera de la lista se rechaza.
-- [ ] `evidencia` es una línea literal que figura en el `content` del episodio.
-- [ ] [GWT] Hechos — Dado un episodio con más de 30 relaciones, Cuando el adaptador `kairos` lo traduce, Entonces envía como máximo 30 `facts`, con prioridad para las de iniciativa sobre las de fichero, dentro de `_LIMITES_HECHO` y con los secretos redactados.
-- [ ] [GWT] Capacidad — Dado `capabilities.features` sin `temporal_projection`, Cuando corre `/doctor`, Entonces avisa de que el proyecto no proyecta hechos; con la capacidad o sin `features`, no avisa y no es un error (CA-71 de Kairos).
-- [ ] Casos nuevos en `tests/integration/kairos-it.py` (fase `hechos`) para el contrato de los hechos.
+- [x] [GWT] Relaciones — Dado un ledger y los frontmatter de una iniciativa, Cuando se prepara la proyección episódica, Entonces `relaciones` contiene `tiene_tarea`, `toca`, `pertenece_a`, `tiene_artefacto`, `se_apoya_en` y, solo con declaración estructurada, `afecta_a`, sin usar un modelo. — verificado: ver «Evidencia» (commits 090d7fb y 7df4efb)
+- [x] La lista de predicados es cerrada, versionada y coincide con la del CA-70 de Kairos (`6148188`); un predicado fuera de la lista se rechaza. — verificado: ver «Evidencia» (commits 090d7fb y 7df4efb)
+- [x] `evidencia` es una línea literal que figura en el `content` del episodio. — verificado: ver «Evidencia» (commits 090d7fb y 7df4efb)
+- [x] [GWT] Hechos — Dado un episodio con más de 30 relaciones, Cuando el adaptador `kairos` lo traduce, Entonces envía como máximo 30 `facts`, con prioridad para las de iniciativa sobre las de fichero, dentro de `_LIMITES_HECHO` y con los secretos redactados. — verificado: ver «Evidencia» (commits 090d7fb y 7df4efb)
+- [x] [movido a T-36 por la replanificación: el aviso sale de `features.temporal_projection` de `kairos-mem status --json`, no de una clave local; ver T-36] [GWT] Capacidad — Dado `capabilities.features` sin `temporal_projection`, Cuando corre `/doctor`, Entonces avisa de que el proyecto no proyecta hechos; con la capacidad o sin `features`, no avisa y no es un error (CA-71 de Kairos).
+- [x] Casos nuevos en `tests/integration/kairos-it.py` (fase `hechos`) para el contrato de los hechos. — verificado: ver «Evidencia» (commits 090d7fb y 7df4efb)
 
 **Subtareas**
 - [ ] RED: un test por predicado y por regla de priorización
@@ -1303,6 +1303,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 - [ ] [GWT] Cola — Dado un exit 5 con `retry_after`, 7 con `server_code` y `http_status`, u 8, Cuando el adaptador lo traduce, Entonces 5 se reintenta, 7 va a dead-letter con su motivo y 8 queda incierto y se concilia con `event_status`, sin descartarse nunca.
 - [ ] [GWT] Errores con remedio — Dado exit 2, 3 o 6, Cuando el adaptador lo traduce, Entonces el mensaje y `/doctor` muestran `kairos-mem login` o `kairos-mem login --scope write` y no se reintenta.
 - [ ] [GWT] Proyecto distinto — Dado un `--project` que no coincide, Cuando el doble responde exit 4, Entonces no se ha enviado nada y se explica el error.
+- [ ] [GWT] Capacidad (movido desde T-34) — Dado `kairos-mem status --json` con `features` sin `temporal_projection`, Cuando corre `/doctor`, Entonces avisa de que el proyecto no proyecta hechos; con la capacidad, o sin `features`, no avisa y no es un error (CA-71 de Kairos).
 - [ ] Ningún secreto se escribe en repo, journal, logs ni errores, el adaptador no abre ficheros de credenciales, no llama a `kairos-mem token` y no importa `mcp-client.py`.
 
 **Subtareas**
@@ -1469,6 +1470,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 - [ ] Revisión final de la iniciativa
 
 **Deuda recibida (revisión intento 2 de la Fase 3, 2026-12-17)**: (1) un CR suelto en el cuerpo hace divergir el gate (modo texto) y `apply` (solo CRLF) en una recertificación; unificar la normalización. (2) El adaptador `kairos` solo acepta la huella normalizada y el curador también la cruda: alinear la aceptación (hoy latente). (3) El frontmatter del candidato de recertificación se compara ya parseado: rechazar claves duplicadas y comentarios, o comparar el texto canónico del frontmatter (CWE-436). Sondas en el scratchpad `kc/f3rev2/probes/`.
+
+**Deuda recibida (revisión intento 2 de la Fase 5, 2026-12-17; 4 Minor de T-34)**: (1) **prioridad alta, regresión**: una `category` en forma de lista tumba la sincronización con TypeError y además se ignora la clave `categoria` (`episodic_relations.py:132`; `curator-gate.py:308`); (2) `_relativa` no normaliza `..` y las rutas con `$HOME` o `%USERPROFILE%` se envían tal cual (`episodic_relations.py:75-80`); (3) el filtro del adaptador comprueba el texto antes de `strip()` (`kairos.py:1659` frente a `:1668`); (4) una ruta absoluta fuera de las comillas invertidas viaja en `evidence_quote` (`episodic_relations.py:104`).
 
 **Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions).
 
