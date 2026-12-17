@@ -174,22 +174,15 @@ def test_sin_features_declaradas_no_hay_aviso_de_hechos_y_la_salud_no_cambia(son
     assert fila_hechos(informe) is None and informe["estado"] == "sano"
 
 
-def test_con_features_sin_temporal_projection_avisa_sin_degradar_la_salud(sondear, config):
-    config["features"] = ["event_category"]
+def test_una_clave_local_features_no_produce_aviso_de_hechos(sondear, config):
+    # `features` no es una clave de configuracion declarada: el aviso de `temporal_projection` llegara del estado de
+    # `kairos-mem` (T-35), no de un fichero local.
+    for valor in (["event_category"], ["otra"], [], "temporal_projection"):
+        config["features"] = valor
 
-    informe, _ = sondear(proyectar=lambda i: i)
+        informe, _ = sondear(proyectar=lambda i: i)
 
-    fila = fila_hechos(informe)
-    assert fila["estado"] == "aviso" and "hechos" in fila["detalle"].casefold() and "temporal_projection" in fila["detalle"]
-    assert informe["estado"] == "sano" and "no aplica" not in informe["detalle"]
-
-
-def test_con_temporal_projection_no_hay_aviso_de_hechos(sondear, config):
-    config["features"] = ["event_category", "temporal_projection"]
-
-    informe, _ = sondear(proyectar=lambda i: i)
-
-    assert fila_hechos(informe) is None and informe["estado"] == "sano"
+        assert fila_hechos(informe) is None and informe["estado"] == "sano", valor
 
 
 def test_doctor_pinta_el_aviso_de_hechos_como_aviso_y_no_como_error():
@@ -199,3 +192,36 @@ def test_doctor_pinta_el_aviso_de_hechos_como_aviso_y_no_como_error():
         {"nombre": "hechos", "estado": "aviso", "detalle": "No proyecta hechos", "remedio": "Activa temporal_projection"}])
 
     assert fila["estado"] == doctor.AVISO and "desconocido" not in fila["detalle"] and fila["detalle"] == "No proyecta hechos"
+
+
+# --- fix1 de la Fase 5: tope del contenido y rutas absolutas ---
+
+def test_un_hito_cerca_del_tope_de_contenido_se_envia_sin_las_relaciones_que_no_caben(adapter, cfg, milestones):
+    relleno = "x" * (100_000 - 40)
+    episodio = {**tarea(milestones), "content": relleno, "relaciones": tres_relaciones()}
+
+    (evento,) = captured(adapter, [episodio], cfg)
+
+    contenido = evento["payload"]["content"]
+    assert len(contenido) <= 100_000 and contenido.startswith(relleno)
+    assert all(f["evidence_quote"] in contenido for f in evento["payload"].get("facts", []))
+
+
+def test_un_hito_con_espacio_justo_conserva_las_relaciones_que_caben(adapter, cfg, milestones):
+    corta = rel(INICIATIVA, "tiene_tarea", f"{INICIATIVA}#T-01", "### T-01")
+    larga = rel(f"{INICIATIVA}#T-01", "toca", "skills/uno/uno.py", "- **Archivos**: " + "y" * 500)
+    episodio = {**tarea(milestones), "content": "x" * (100_000 - 60), "relaciones": [larga, corta]}
+
+    facts, contenido = hechos(adapter, cfg, episodio)
+
+    assert [f["predicate"] for f in facts] == ["tiene_tarea"] and len(contenido) <= 100_000
+
+
+@pytest.mark.parametrize("ruta", ["/home/persona/proyecto/src/a.py", "C:/Users/persona/proyecto/src/a.py",
+                                   "C:\\Users\\persona\\a.py", "~/proyecto/a.py", "\\\\servidor\\recurso\\a.py"])
+def test_una_relacion_con_una_ruta_absoluta_o_del_home_no_se_envia(adapter, cfg, milestones, ruta):
+    relaciones = tres_relaciones() + [rel(f"{INICIATIVA}#T-01", "toca", ruta, f"- **Archivos**: `{ruta}`")]
+
+    facts, contenido = hechos(adapter, cfg, con_relaciones(milestones, relaciones))
+
+    assert len(facts) == 3 and "persona" not in contenido and "servidor" not in contenido

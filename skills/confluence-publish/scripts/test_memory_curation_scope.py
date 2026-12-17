@@ -17,7 +17,7 @@ def load_scope():
 
 @pytest.mark.parametrize('private', [
     'candidates/pending', 'candidates/needs_changes', 'candidates/rejected',
-    'journal', 'CaNdIdAtEs/PENDING', 'JoUrNaL',
+    'journal', 'CaNdIdAtEs/PENDING', 'JoUrNaL', 'evidence/2026-12-10-demo', 'EVIDENCE/2026-12-10-demo',
 ])
 def test_uncurated_memory_excluded_even_with_explicit_include(tmp_path, private):
     scope = load_scope()
@@ -40,7 +40,7 @@ def test_uncurated_memory_excluded_even_with_explicit_include(tmp_path, private)
 def test_staging_preserves_approved_and_omits_candidates_journal(tmp_path):
     scope = load_scope()
     originals = {}
-    for name in ('candidates/pending', 'candidates/rejected', 'journal', 'approved/gotchas'):
+    for name in ('candidates/pending', 'candidates/rejected', 'journal', 'evidence/2026-12-10-demo', 'approved/gotchas'):
         path = tmp_path / 'docs/knowledge' / name / 'entry.md'
         path.parent.mkdir(parents=True)
         path.write_text(name, encoding='utf-8')
@@ -55,4 +55,5 @@ def test_staging_preserves_approved_and_omits_candidates_journal(tmp_path):
     assert (staged / 'approved/gotchas/entry.md').read_bytes() == b'approved/gotchas'
     assert not (staged / 'candidates').exists()
     assert not (staged / 'journal').exists()
+    assert not (staged / 'evidence').exists()
     assert all(path.read_bytes() == raw for path, raw in originals.items())

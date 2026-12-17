@@ -119,9 +119,9 @@ def modulos():
     }
 
 
-def hitos(raiz, modulos):
+def hitos(raiz, modulos, categorias=("LESSON", "ADR")):
     return list(modulos["cli"]._hitos(raiz, modulos["lector"], modulos["lint"],
-                                      relaciones=(modulos["rel"], modulos["frontmatter"])))
+                                      relaciones=(modulos["rel"], modulos["frontmatter"], set(categorias))))
 
 
 def del_hito(todos, **campos):
@@ -250,3 +250,51 @@ def test_el_generador_no_usa_modelo_ni_red_ni_procesos():
 
     for prohibido in ("import socket", "import subprocess", "urllib", "http.client", "anthropic", "openai"):
         assert prohibido not in fuente, prohibido
+
+
+# --- fix1 de la Fase 5: rutas del repo y routing por categoria ---
+
+@pytest.mark.parametrize("ruta", ["/home/persona/otro/a.py", "C:/Users/persona/otro/a.py", "~/otro/a.py"])
+def test_un_toca_con_ruta_absoluta_o_del_home_se_descarta_con_su_evidencia(raiz, modulos, ruta):
+    ledger = raiz / CARPETA / "tasks.md"
+    ledger.write_text(ledger.read_text(encoding="utf-8").replace(
+        "- **Archivos**: `skills/uno/uno.py`, `skills/dos/dos.py`",
+        f"- **Archivos**: `skills/uno/uno.py`, `{ruta}`"), encoding="utf-8")
+
+    hito = del_hito(hitos(raiz, modulos), origen="tarea", tarea="T-01")
+
+    assert triples(hito, "toca") == [(f"{INICIATIVA}#T-01", "toca", "skills/uno/uno.py")]
+    assert "persona" not in json.dumps(hito["relaciones"])
+
+
+def test_una_ruta_absoluta_dentro_del_repo_se_envia_relativa_sin_dejar_el_prefijo_en_la_evidencia(raiz, modulos):
+    ledger = raiz / CARPETA / "tasks.md"
+    absoluta = (raiz / "skills/uno/uno.py").as_posix()
+    ledger.write_text(ledger.read_text(encoding="utf-8").replace("`skills/uno/uno.py`", f"`{absoluta}`"),
+                      encoding="utf-8")
+
+    hito = del_hito(hitos(raiz, modulos), origen="tarea", tarea="T-01")
+
+    assert (f"{INICIATIVA}#T-01", "toca", "skills/uno/uno.py") in triples(hito)
+    assert absoluta not in json.dumps(hito["relaciones"]) and raiz.as_posix() not in json.dumps(hito["relaciones"])
+
+
+def test_solo_salen_relaciones_de_las_categorias_enrutadas_al_backend(raiz, modulos):
+    solo_lecciones = del_hito(hitos(raiz, modulos, categorias=("LESSON",)), origen="retro")
+    design = del_hito(hitos(raiz, modulos, categorias=("LESSON",)), artefacto="design.md")
+
+    assert triples(solo_lecciones, "se_apoya_en") == [("LES-001", "se_apoya_en", f"{CARPETA}/retro.md")]
+    assert triples(design, "se_apoya_en") == [] and triples(design, "afecta_a") == []
+
+
+def test_sin_categorias_enrutadas_no_sale_ninguna_relacion_de_memoria(raiz, modulos):
+    todos = hitos(raiz, modulos, categorias=())
+
+    assert all(r["predicado"] not in ("se_apoya_en", "afecta_a") for h in todos for r in h["relaciones"])
+
+
+def test_sin_indicar_categorias_no_sale_ninguna_relacion_de_memoria_fail_closed(raiz, modulos):
+    todos = list(modulos["cli"]._hitos(raiz, modulos["lector"], modulos["lint"],
+                                       relaciones=(modulos["rel"], modulos["frontmatter"])))
+
+    assert todos and all(r["predicado"] not in ("se_apoya_en", "afecta_a") for h in todos for r in h["relaciones"])

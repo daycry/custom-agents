@@ -51,17 +51,19 @@ def test_una_leccion_es_learning_y_una_decision_es_note_con_su_categoria(adapter
     assert decision["event_type"] == "note" and "categoria:decision" in decision["payload"]["tags"]
 
 
-def test_la_categoria_no_viaja_sin_event_category(adapter, cfg, milestones):
+def test_la_categoria_viaja_siempre_en_payload_category(adapter, cfg, milestones):
     sin_features = evento(adapter, cfg, diseno(milestones))
     otras = evento(adapter, variante(cfg, "b", features=["otra"]), diseno(milestones))
+    texto = evento(adapter, variante(cfg, "t", features="event_category"), diseno(milestones))
 
-    assert "category" not in sin_features["payload"] and "category" not in otras["payload"]
+    assert sin_features["payload"]["category"] == otras["payload"]["category"] == "decision"
+    assert texto["payload"]["category"] == "decision"
 
 
-def test_la_categoria_viaja_solo_si_las_features_anuncian_event_category(adapter, cfg, milestones):
-    con = evento(adapter, variante(cfg, "c", features=["event_category"]), diseno(milestones))
+def test_una_leccion_lleva_su_categoria_sin_depender_de_ninguna_clave_de_configuracion(adapter, cfg, milestones):
+    leccion = evento(adapter, cfg, retro(milestones))
 
-    assert con["payload"]["category"] == "decision"
+    assert leccion["payload"]["category"] == "leccion" and leccion["event_type"] == "learning"
 
 
 def test_el_event_id_de_un_hito_no_cambia_con_el_titulo_ni_con_la_categoria(adapter, cfg, milestones):
