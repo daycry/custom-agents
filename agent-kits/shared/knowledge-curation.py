@@ -516,6 +516,27 @@ def _final(root, candidate, original, config, metadata, replacement):
     return target, rendered.encode('utf-8')
 
 
+def _evidence(root, raw):
+    """Registros de las fuentes de `docs/knowledge/evidence/<fecha>-<slug>/` de la entrada final: ruta, hash del
+    original, texto REDACTADO y si la redaccion cambio algo. El original no se copia ni se modifica."""
+    rules = _module('knowledge-curation-rules.py')
+    paths, errors = rules.fuentes_de_evidencia(_payload(raw.decode('utf-8'))[1].get('fuentes'))
+    if errors:
+        raise _Failure('invalid_evidence_source', 1, errors)
+    records = []
+    for path in paths:
+        try:
+            observed = _read(root, path)
+            text = _text(observed['data'])
+        except _Failure as exc:
+            raise _Failure('invalid_evidence_source', 1, [rules._error(
+                f'la evidencia `{path}` no se puede usar ({exc.status})', path, 'fuentes')]) from None
+        redacted = _module('redact.py').redactar(text)
+        records.append({'ruta': path, 'sha256': observed['sha256'], 'redactada': redacted,
+                        'cambios': redacted != text})
+    return records
+
+
 def _checkpoint(stage, operation):
     """No-op boundary used by interruption drills; never a model/tool callback."""
 
@@ -747,8 +768,10 @@ def apply_decision(root, candidate, decision, *, expected_sha256, metadata=None,
             if observed['sha256'] != expected_sha256:
                 raise _Failure('changed_source')
             config, policy_hash = _policy(root)
+            evidence = []
             if decision == 'approve':
                 target, raw = _final(root, candidate, observed['data'], config, metadata or {}, replacement_text)
+                evidence = _evidence(root, raw)
             else:
                 target = BASE + '/' + ('rejected' if decision == 'reject' else 'needs_changes') + '/' + Path(candidate).name
                 raw = _module('redact.py').redactar(_text(observed['data'])).encode('utf-8')
@@ -785,6 +808,8 @@ def apply_decision(root, candidate, decision, *, expected_sha256, metadata=None,
             core['metadata'] = json.loads(core['metadata'])
             if recertifies:
                 core['recertifies'] = True
+            if evidence:
+                core['evidence'] = evidence
             record_staged, relative, record_identity, operation, record = _prepare_record(root, operation_directory, core, operation=True)
             operation_id = operation['operation_id']
             _publish_stage(root, record_staged, relative, record_identity, _hash(record))

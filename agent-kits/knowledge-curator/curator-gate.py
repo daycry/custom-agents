@@ -349,6 +349,14 @@ def evaluar(ruta_candidato, decision, category_override=None, root=None, id_over
             f"`category` viene de --category (`{categoria['key']}`) y no está en el frontmatter "
             f"del candidato: escríbela en el fichero al mover a `approved/` (P4)",
             ruta_candidato, "category"))
+    for ruta_evidencia in _rules().fuentes_de_evidencia(fm.get("fuentes"), ruta_candidato)[0]:
+        # La carpeta de evidencia es una fuente: debe existir y se REDACTA antes de aceptarla; el original
+        # no se copia (lo hace `knowledge-curation.py` al aprobar, con el mismo `redact.py`).
+        if os.path.isfile(os.path.join(root or ".", ruta_evidencia)):
+            avisos.append(_error(f"la evidencia `{ruta_evidencia}` se redactara antes de aceptarla; el original no se copia",
+                                  ruta_candidato, "fuentes"))
+        else:
+            errores.append(_error(f"la evidencia `{ruta_evidencia}` no existe en `{root or '.'}`", ruta_candidato, "fuentes"))
     veredicto = {"decision": decision, "categoria": categoria["key"], "errores": errores, "avisos": avisos}
     return veredicto, (1 if errores else 0)
 

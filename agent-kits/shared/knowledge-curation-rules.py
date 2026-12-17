@@ -15,6 +15,28 @@ RECERTIFICA = "recertifica_sha256"
 def _error(mensaje, fichero, campo):
     return {"mensaje": mensaje, "fichero": fichero, "campo": campo}
 
+
+EVIDENCIA_BASE = "docs/knowledge/evidence/"
+_EVIDENCIA_RE = re.compile(r"^docs/knowledge/evidence/[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9][a-z0-9-]*/[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def fuentes_de_evidencia(fuentes, fichero="$"):
+    """(rutas, errores) de las `fuentes` que viven bajo `docs/knowledge/evidence/`. Esa carpeta solo
+    admite `<fecha>-<slug>/<fichero>`, un nivel, sin `..`; cualquier otra forma bajo ella es un error.
+    Pura: no toca el disco (existencia, tamano y codificacion los comprueban el gate y el servicio)."""
+    rutas, errores = [], []
+    for fuente in fuentes if isinstance(fuentes, list) else []:
+        if not isinstance(fuente, str) or not fuente.replace("\\", "/").lstrip("./").startswith(EVIDENCIA_BASE.rstrip("/")):
+            continue
+        if _EVIDENCIA_RE.match(fuente) and ".." not in fuente:
+            if fuente not in rutas:
+                rutas.append(fuente)
+        else:
+            errores.append(_error(
+                f"la fuente `{fuente}` no es una evidencia valida: bajo `{EVIDENCIA_BASE}` solo se admite "
+                f"`<AAAA-MM-DD>-<slug>/<fichero>` (un nivel, sin `..`)", fichero, "fuentes"))
+    return rutas, errores
+
 def _categoria_por_clave(config, clave):
     for cat in config.get("categories") or []:
         if cat.get("key") == clave:
@@ -229,6 +251,8 @@ def validar_aprobacion(fm, cuerpo, categoria, config, fichero, niveles_por_defec
         # gap 52: diagnostico distinto de "falta" cuando el campo SI esta pero no es la forma
         # esperada (mismo criterio que `knowledge-index._validar_frontmatter_forma`).
         errores.append(_error("`fuentes` declarado pero no es una lista no vacia", fichero, "fuentes"))
+    else:
+        errores.extend(fuentes_de_evidencia(fuentes, fichero)[1])
 
     tags = fm.get("tags")
     if "tags" not in fm:
