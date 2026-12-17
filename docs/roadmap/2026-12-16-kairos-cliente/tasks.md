@@ -44,11 +44,11 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 3 — `recertify` (C-03, F1) | 2 | 2 | 100.0% | 0 / 9,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
 | Fase 4 — Journal útil (C-02, F1) | 0 | 5 | 0% | 0 / 16,8h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
 | Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2) | 6 | 6 | 100.0% | 0 / 26,9h | 0 / 14,4h | 0 / 3,6h | 0 / 10,32M |
-| Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3) | 0 | 5 | 0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,6h | 0 / 4,51M |
-| Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4) | 0 | 11 | 0% | 0 / 15,6h | 0 / 7,8h | 0 / 1,95h | 0 / 5,59M |
+| Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3) | 2 | 5 | 40.0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,6h | 0 / 4,51M |
+| Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4) | 2 | 11 | 18.2% | 0 / 15,6h | 0 / 7,8h | 0 / 1,95h | 0 / 5,59M |
 | Fase 8 — Cierre transversal (C-07, parte final) | 0 | 5 | 0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,58h | 0 / 4,52M |
 | Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 0 | 1 | 0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
-| **TOTAL** | **12** | **40** | **30.0%** | **0 / 109,2h** | **0 / 60,3h** | **0 / 15,1h** | **0 / 43,22M** |
+| **TOTAL** | **16** | **40** | **40.0%** | **0 / 109,2h** | **0 / 60,3h** | **0 / 15,1h** | **0 / 43,22M** |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Cimientos transversales (C-07) | 2 | 2 | 100.0% | 0 / 7h | 0 / 4,5h | 0 / 1,12h | 0 / 3,23M |
 
@@ -905,7 +905,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_relaciones.py` falló con 
 
 ## Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3)
 
-**Estado**: en-progreso · **Estimado**: 6,3h IA · **Real**: — · **Coste est.**: 36 € · **Tokens est.**: 4,51M · **Lentes**: A + B + **C** (el adaptador nunca lee credenciales)
+**Estado**: completado · **Estimado**: 6,3h IA · **Real**: — · **Coste est.**: 36 € · **Tokens est.**: 4,51M · **Lentes**: A + B + **C** (el adaptador nunca lee credenciales)
 
 > v5.0.0 sin modo heredado: todo lo que va hacia Kairos lo hace `kairos-mem` v1.0.0 (transporte, autenticación y registro del MCP). Aquí el adaptador solo lo detecta y negocia el contrato.
 
@@ -995,7 +995,8 @@ RED: `skills/knowledge-services/scripts/test_episodic_relaciones.py` falló con 
 
 - **Descripción**: `--status` resume por iniciativa las tareas cerradas anteriores al registro de hitos y ofrece marcarlas como históricas, sin listar cada tarea.
 - **Changelog**: `--status` resume por iniciativa y permite marcar lo antiguo como histórico sin listar tarea a tarea.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-17
 - **Tiempo humano**: est. 3,73h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -1038,7 +1039,8 @@ RED: `skills/knowledge-services/scripts/test_status_por_iniciativa.py` falló co
 
 - **Descripción**: En la v5.0.0 todo lo que va hacia Kairos lo hace `kairos-mem` v1.0.0. El adaptador `kairos` lo detecta en este orden: `KAIROS_MEM_BIN`, el PATH y `~/.kairos/install.json` (solo para localizar el binario). Negocia con `kairos-mem version --json`, que devuelve `contracts: {"cli": "1", "memory": "1"}` (versiones como cadenas) y expone ambas versiones; si `cli` no es `"1"`, error claro. Sin `memory` (o con otra versión) la memoria de sesión se considera **no disponible**: degradación con aviso, nunca bloqueo (la iniciativa `memoria-proveedor` la consumirá). El ejecutable puede ser `.mjs`, `.cjs` o `.js` y entonces se lanza con Node; contrato de descubrimiento de `kairos-mem` (`79a1738`): `KAIROS_MEM_BIN` → PATH → `~/.kairos/install.json`. Si no lo encuentra, o el contrato no es compatible, da un error claro con el remedio «instala kairos-mem» y **no existe modo heredado** (ni claves `mp_`). Un doble local de la CLI que sigue el contrato CLI v1 de `kairos-mem` (códigos de salida y JSON por stdout) sirve para todas las pruebas, sin red. `/doctor` lo muestra igual. Más adelante los esquemas se vendorizarán desde `kairos-mem/contracts/cli/v1/` (evolución, sin rehacer esta tarea).
 - **Changelog**: El adaptador de Kairos exige `kairos-mem`: lo detecta, comprueba su contrato y, si falta, dice cómo instalarlo.
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-17
 - **Tiempo humano**: est. 6,1h · real —
 - **Tiempo IA (ejec.)**: est. 3,9h · real —
 - **Supervisión**: est. 1h (≈25 % IA) · real —
@@ -1221,7 +1223,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 
 - **Descripción**: `/doctor` avisa ⚠ a 14 días o menos de la caducidad y ❌ al caducar, con el `expires_at` de `kairos-mem status --json --root <dir>` (`{logged_in, resource, project_id, scopes, expires_at, capture}`). No usa `token`: el token nunca entra en el plugin. Sin `expires_at` no avisa; con `logged_in: false` o exit 2/3 el remedio es `kairos-mem login`.
 - **Changelog**: `/doctor` avisa 14 días antes de que caduque la credencial de Kairos y dice cómo reconectar.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-17
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real —
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
@@ -1348,7 +1351,8 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 
 - **Descripción**: El adaptador `kairos` hace todas sus llamadas con `kairos-mem call <tool> --json` con el cuerpo por stdin y con `--root`, `--project` (si no coincide, exit 4 sin enviar nada) y `--timeout-ms` (5 s en lectura, 40 s en escritura). El token nunca entra en el proceso del plugin: `kairos-mem token` es un comando avanzado que custom-agents **no usa**. No hay `mcp-client.py` propio ni lectura de ficheros de credenciales. Contrato CLI v1 de `kairos-mem` (acordado con su sesión): salidas 0 ok · 2 `not_logged_in` · 3 `expired` · 4 `resource_mismatch` · 5 transitorio (con `retry_after`) · 6 `insufficient_scope` · 7 rechazo permanente (con `server_code` y `http_status`) · 8 incierto · 64 uso; el error va como JSON por stdout. Traducción a la cola de entrega: **5** se reintenta respetando `retry_after`; **7** va a dead-letter con su motivo (`server_code`, `http_status`); **8** queda incierto y se concilia con `event_status`, sin descartarse nunca; **2**, **3** y **6** dan un error con el remedio (`kairos-mem login` o `kairos-mem login --scope write`); **4** y **64** son errores de configuración o de uso. `/doctor` los muestra (sustituye a los diagnósticos de 401, 403 y Cloudflare del adaptador, T-05).
 - **Changelog**: Las llamadas a Kairos pasan solo por `kairos-mem` y cada código de salida tiene su comportamiento: reintentar, descartar con motivo, conciliar o explicar el remedio.
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-17
 - **Tiempo humano**: est. 9,6h · real —
 - **Tiempo IA (ejec.)**: est. 4,8h · real —
 - **Supervisión**: est. 1,2h (≈25 % IA) · real —
@@ -1962,4 +1966,24 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `0ac6233..445e993`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 4 Minor. Por tarea: T-36 con hallazgos, T-26 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 4: Fases 6 y 7 (T-35, T-21, T-36 y T-26) - arreglos revisados juntos; 0 Critical ni Important; 4 Minor a deuda en el cierre transversal — ciclo 2, abierto con OK del usuario: «Sí, una sección conjunta» (T-35, T-21, T-36, T-26)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-35","T-21","T-36","T-26"],"hallazgos":[{"correccion":"deuda con destino T-32, prioridad alta: aplicar el filtro de shims tambien a node","estado":"deuda","evidencia":"skills/knowledge-services/backends/kairos.py:196,269-273 (sonda f67probe/probe_f67c.py)","gap":"el node de install.json no pasa por el filtro de shims: con node apuntando a un .cmd y un --root con & se ejecuta la orden inyectada (CWE-78); exige un install.json que el instalador nunca escribe","grado":"Minor","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-35"]},{"correccion":"deuda con destino T-32, prioridad alta: normalizar espacios y puntos finales antes de clasificar la extension","estado":"deuda","evidencia":"skills/knowledge-services/backends/kairos.py:122,152,269 (sonda f67probe/probe_f67c.py)","gap":"_SHIM no reconoce .cmd con espacio o punto final, que Windows ignora: KAIROS_MEM_BIN o bin con x.cmd seguido de espacio permite la inyeccion (CWE-78); precondicion de configuracion del usuario","grado":"Minor","id":"H2","origen":["C"],"reclasificado_desde":null,"tareas":["T-35"]},{"correccion":"deuda con destino T-32: corregir el texto de la Descripcion","estado":"deuda","evidencia":"docs/roadmap/2026-12-16-kairos-cliente/tasks.md:1222; skills/knowledge-services/backends/kairos.py:1017","gap":"la Descripcion de T-26 sigue diciendo error al caducar, pero tras revertir doctor.py una sesion caducada sale degradada con aviso","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-26"]},{"correccion":"deuda con destino T-32: descartar no finitos antes de acotar","estado":"deuda","evidencia":"skills/knowledge-services/backends/kairos.py:370-371","gap":"regresion del acotado: un retry_after infinito lanza ValueError al redondear en vez de devolver transitorio; un kairos-mem conforme no lo emite","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-36"]}],"id":"R4:T-35,T-21,T-36,T-26","intento":4,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-21":"limpia","T-26":"limpia","T-35":"limpia","T-36":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"lanzamiento de binarios externos, shims de Windows y salida hacia cola y doctor"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"d645279..ccfa88b"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | el node de install.json no pasa por el filtro de shims: con node apuntando a un .cmd y un --root con & se ejecuta la orden inyectada (CWE-78); exige un install.json que el instalador nunca escribe (C) | T-35 | deuda aceptada: deuda con destino T-32, prioridad alta: aplicar el filtro de shims tambien a node | skills/knowledge-services/backends/kairos.py:196,269-273 (sonda f67probe/probe_f67c.py) |
+| 2 | Minor | _SHIM no reconoce .cmd con espacio o punto final, que Windows ignora: KAIROS_MEM_BIN o bin con x.cmd seguido de espacio permite la inyeccion (CWE-78); precondicion de configuracion del usuario (C) | T-35 | deuda aceptada: deuda con destino T-32, prioridad alta: normalizar espacios y puntos finales antes de clasificar la extension | skills/knowledge-services/backends/kairos.py:122,152,269 (sonda f67probe/probe_f67c.py) |
+| 3 | Minor | la Descripcion de T-26 sigue diciendo error al caducar, pero tras revertir doctor.py una sesion caducada sale degradada con aviso (A) | T-26 | deuda aceptada: deuda con destino T-32: corregir el texto de la Descripcion | docs/roadmap/2026-12-16-kairos-cliente/tasks.md:1222; skills/knowledge-services/backends/kairos.py:1017 |
+| 4 | Minor | regresion del acotado: un retry_after infinito lanza ValueError al redondear en vez de devolver transitorio; un kairos-mem conforme no lo emite (B) | T-36 | deuda aceptada: deuda con destino T-32: descartar no finitos antes de acotar | skills/knowledge-services/backends/kairos.py:370-371 |
+
+Selección (`review-lens-select`, `d645279..ccfa88b`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 4 Minor. Por tarea: T-35 limpia, T-21 limpia, T-36 limpia, T-26 limpia.
 <!-- fin del registro de revisión -->
