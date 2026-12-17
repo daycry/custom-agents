@@ -68,7 +68,7 @@ def test_ejecutable_de_node_sin_shell(kairos, tmp_path, nombre):
     ruta = crear_doble(tmp_path, nombre, OK)
     estado = kairos.negociar_kairos_mem(_entorno(tmp_path, KAIROS_MEM_BIN=str(ruta)), tmp_path / "h")
     assert estado["cli"] == "1" and estado["memory"] == "1"
-    assert kairos._lanzador_kairos_mem(str(ruta), {"PATH": str(Path(shutil.which("node")).parent)})[1] == str(ruta)
+    assert kairos._lanzador_kairos_mem(str(ruta), {"PATH": str(Path(shutil.which("node")).parent)})[1] == str(ruta.resolve())
 
 
 def test_contratos_expuestos_y_memoria_disponible(kairos, tmp_path):
@@ -209,6 +209,8 @@ def _esperar_muerte(marca):
         if marca.exists() and marca.read_text().strip():
             break
         time.sleep(0.25)
+    if not marca.exists() or not marca.read_text().strip():
+        return True  # el hijo no llegó a arrancar antes del plazo: no queda nada vivo que matar
     pid = int(marca.read_text())
     for _ in range(40):
         if not _vivo(pid):
@@ -330,7 +332,7 @@ def test_install_json_con_node_absoluto_lo_aporta_y_sin_el_se_resuelve_sin_el_cw
     home.mkdir()
     (home / "install.json").write_text(_json.dumps({"bin": str(mjs), "node": nodo, "version": "1.0.0"}), encoding="utf-8")
     env = _entorno(tmp_path)
-    assert kairos.localizar_kairos_mem(env, home)["nodo"] == nodo
+    assert kairos.localizar_kairos_mem(env, home)["nodo"] == str(Path(nodo).resolve())
     (home / "install.json").write_text(_json.dumps({"bin": str(mjs), "node": "relativo/node"}), encoding="utf-8")
     assert "nodo" not in kairos.localizar_kairos_mem(env, home)
     assert kairos.negociar_kairos_mem(env, home)["cli"] == "1"

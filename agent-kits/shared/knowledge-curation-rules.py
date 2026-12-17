@@ -311,6 +311,16 @@ def errores_de_recibo(estado, fichero):
 _BLOQUE_FM_RE = re.compile(r"^---[ \t]*\n(.*?)\n---[ \t]*\n", re.DOTALL)
 
 
+def lineas_frontmatter(bloque):
+    """Líneas de un bloque de frontmatter cortando SOLO por `\\n` (y `\\r\\n`): nunca por U+2028, U+0085 o `\\x0c`.
+
+    El mismo criterio sirve a `recertify` (que construye el candidato) y a la comparación (que lo valida)."""
+    lineas = bloque.replace("\r\n", "\n").split("\n")
+    if lineas and lineas[-1].endswith("\r"):
+        lineas[-1] = lineas[-1][:-1]
+    return lineas
+
+
 def frontmatter_canonico(texto, quitar):
     """Líneas del frontmatter como texto (sin BOM ni finales de línea ni espacios finales) menos las claves `quitar`.
 
@@ -321,7 +331,7 @@ def frontmatter_canonico(texto, quitar):
     if bloque is None:
         return None
     clave = re.compile(r"^\s*(?:" + "|".join(re.escape(k) for k in quitar) + r")\s*:")
-    return [linea.rstrip() for linea in bloque.group(1).split("\n") if not clave.match(linea)]
+    return [linea.rstrip() for linea in lineas_frontmatter(bloque.group(1)) if not clave.match(linea)]
 
 
 def validar_recertificacion(fm, cuerpo, raw_aprobado, fm_aprobado, cuerpo_aprobado, fichero,

@@ -112,6 +112,7 @@ def test_solo_se_lanza_lo_de_la_lista_blanca(kairos, tmp_path, nombre):
 
 @pytest.mark.parametrize("nombre", ["kairos-mem.mjs", "kairos-mem.cjs", "kairos-mem.js", "kairos-mem.mjs.", "kairos-mem.mjs "])
 def test_los_scripts_de_node_se_lanzan_con_node_aunque_acaben_en_espacio_o_punto(kairos, tmp_path, nombre):
+    (tmp_path / nombre).write_text("x", encoding="utf-8")
     orden = kairos._lanzador_kairos_mem(str(tmp_path / nombre), dict(os.environ))
     assert len(orden) == 2 and Path(orden[0]).stem.lower() == "node"
 
@@ -137,7 +138,7 @@ def test_el_node_de_install_json_si_es_un_exe_absoluto_existente_se_usa(kairos, 
     home = tmp_path / "home"
     home.mkdir()
     (home / "install.json").write_text(json.dumps({"bin": str(mjs), "node": nodo}), encoding="utf-8")
-    assert kairos.localizar_kairos_mem(_entorno(tmp_path), home)["nodo"] == nodo
+    assert kairos.localizar_kairos_mem(_entorno(tmp_path), home)["nodo"] == str(Path(nodo).resolve())
 
 
 # --- retry_after no finito ---

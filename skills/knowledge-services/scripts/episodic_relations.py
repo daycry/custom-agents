@@ -20,6 +20,27 @@ _VAR_ENTORNO = re.compile(r"\$\{?[A-Za-z_]|%[A-Za-z_][^%\s]*%")
 _RUTA_EN_TEXTO = re.compile(r"(?:^|[\s(\[\"'=:])(?:[A-Za-z]:[\\/]|/[\w.~-]+/|~[/\\])")
 
 
+_NO_ESPACIO = r"[^\s`'\")]*"
+_PATRONES_RUTA = tuple(re.compile(patron) for patron in (
+    r"\\\\[^\s\\/`'\"]+[\\/]" + _NO_ESPACIO,                       # UNC: \\srv\home\persona
+    r"file:/{1,3}" + _NO_ESPACIO,                                         # file:///home/persona
+    r"[A-Za-z]:[\\/]" + _NO_ESPACIO,                                      # C:\Users\persona
+    r"(?<![\w\\])\\[\w.~$@+-]+\\" + _NO_ESPACIO,                       # \Users\persona sin unidad
+    r"(?<![\w.:/\\-])/(?:[\w.~@+-]+/)+[\w.~@+-]*",                      # /home/persona/x
+    r"(?<![\w])~[/\\]" + _NO_ESPACIO,                                    # ~/x
+    r"\$\{?[A-Za-z_]\w*\}?[/\\]" + _NO_ESPACIO,                          # $HOME/x
+    r"%[A-Za-z_]\w*%[/\\]?" + _NO_ESPACIO,                               # %USERPROFILE%\x
+))
+_RUTA_REPO = re.compile(r"[A-Za-z0-9_@+.*-]+(?:/[A-Za-z0-9_@+.*-]+)*")
+
+
+def sin_rutas(texto):
+    """Sustituye por `[RUTA]` toda secuencia con forma de ruta absoluta, UNC, URI de fichero o del home."""
+    for patron in _PATRONES_RUTA:
+        texto = patron.sub("[RUTA]", texto)
+    return texto
+
+
 def es_absoluta(ruta):
     """Ruta absoluta, de red o del home: nunca sale del repositorio."""
     return isinstance(ruta, str) and bool(_ABSOLUTA.match(ruta.strip()))
@@ -45,7 +66,7 @@ def relacion(sujeto, predicado, objeto, evidencia):
             raise ValueError("sujeto, objeto y evidencia son texto no vacio")
     if "\n" in evidencia or "\r" in evidencia:
         raise ValueError("la evidencia es una sola linea")
-    return {"sujeto": sujeto, "predicado": predicado, "objeto": objeto, "evidencia": evidencia}
+    return {"sujeto": sujeto, "predicado": predicado, "objeto": objeto, "evidencia": sin_rutas(evidencia)}
 
 
 def _linea_con(texto, fragmento):
@@ -83,14 +104,19 @@ def _relativa(ruta, raiz):
     return limpia[len(base):] if limpia.startswith(base) and len(limpia) > len(base) else None
 
 
+def _destino_permitido(destino):
+    """Lista blanca: solo rutas relativas al repo con caracteres de ruta normales; lo demás se descarta."""
+    return destino if destino and _RUTA_REPO.fullmatch(destino) else None
+
+
 def _destino(fichero, raiz):
     """Ruta del repo que se envia: sin `..` que escape, sin variables de entorno y nunca absoluta ajena."""
     if _VAR_ENTORNO.search(fichero):
         return None
     if es_absoluta(fichero):
-        return _relativa(fichero, raiz)
+        return _destino_permitido(_relativa(fichero, raiz))
     limpia = posixpath.normpath(fichero.strip().replace("\\", "/"))
-    return None if limpia in (".", "..") or limpia.startswith("../") or limpia.startswith("/") else limpia
+    return _destino_permitido(None if limpia in (".", "..") or limpia.startswith("../") else limpia)
 
 
 def _tarea(hito, ini, texto_ledger, raiz=None):
@@ -110,7 +136,8 @@ def _tarea(hito, ini, texto_ledger, raiz=None):
                 hay_absolutas = hay_absolutas or es_absoluta(fichero)
             # Una ruta absoluta o una variable de entorno fuera de las comillas tambien viajaria en la cita literal.
             fuera = re.sub(r"`[^`]*`", " ", linea)
-            hay_absolutas = hay_absolutas or bool(_RUTA_EN_TEXTO.search(fuera) or _VAR_ENTORNO.search(linea))
+            hay_absolutas = hay_absolutas or bool(_RUTA_EN_TEXTO.search(fuera) or _VAR_ENTORNO.search(linea)
+                                                  or sin_rutas(linea) != linea)
             for fichero in ficheros:
                 destino = _destino(fichero, raiz)
                 if destino is None or destino in vistos:

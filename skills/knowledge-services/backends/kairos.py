@@ -134,10 +134,26 @@ def _clase_ejecutable(ruta):
     return "directo" if extension in ("", ".exe") else None
 
 
-def _nodo_valido(nodo):
-    """Ruta absoluta y existente de un ejecutable directo (nunca un shim ni un script)."""
-    return (isinstance(nodo, str) and Path(nodo).is_absolute() and _es_fichero(nodo)
-            and _clase_ejecutable(nodo) == "directo")
+def _ejecutable_real(ruta):
+    """(ruta real, clase): se resuelve de forma estricta y se clasifica el nombre FINAL resuelto.
+
+    Así `kairos-mem.cmd\\.`, los espacios y puntos finales o los enlaces y `..` no esquivan la lista blanca, y lo que
+    se lanza es exactamente lo que se clasificó. `(None, None)` si no es un fichero existente."""
+    try:
+        real = Path(ruta).resolve(strict=True)
+        if not real.is_file():
+            return None, None
+    except (OSError, RuntimeError, ValueError):
+        return None, None
+    return str(real), _clase_ejecutable(real.name)
+
+
+def _nodo_resuelto(nodo):
+    """Ruta real de un `node` absoluto, existente y directo (nunca un shim ni un script); None si no."""
+    if not isinstance(nodo, str) or not Path(nodo).is_absolute():
+        return None
+    real, clase = _ejecutable_real(nodo)
+    return real if clase == "directo" else None
 _REMEDIO_MJS = "configura KAIROS_MEM_BIN con la ruta absoluta del .mjs de kairos-mem"
 
 
@@ -164,16 +180,14 @@ def _mjs_del_shim(ruta):
 
 def _candidato_mem(ruta, origen, nodo=None):
     """{ruta, origen} utilizable o None: un `.cmd`/`.bat` nunca se lanza, se sustituye por su `.mjs`."""
-    if not _es_fichero(ruta):
-        return None
-    clase = _clase_ejecutable(ruta)
-    if clase is None:
+    real, clase = _ejecutable_real(ruta)
+    if real is None or clase is None:
         return None
     if clase == "shim":
-        ruta = _mjs_del_shim(ruta)
-        if ruta is None:
+        real = _mjs_del_shim(real)
+        if real is None:
             return None
-    hallado = {"ruta": str(ruta), "origen": origen}
+    hallado = {"ruta": real, "origen": origen}
     if nodo:
         hallado["nodo"] = nodo
     return hallado
@@ -214,22 +228,21 @@ def localizar_kairos_mem(env=None, home=None):
     except (OSError, ValueError, AttributeError):
         return None
     if isinstance(binario, str) and Path(binario).is_absolute():
-        nodo = nodo if _nodo_valido(nodo) else None
-        return _candidato_mem(binario, "install", nodo)
+        return _candidato_mem(binario, "install", _nodo_resuelto(nodo))
     return None
 
 
 def _resolver_node(env):
     """Busca `node` solo en directorios absolutos del PATH: nunca en el directorio actual (CWE-427)."""
     path = env.get("PATH") or env.get("Path") or os.environ.get("PATH") or ""
-    nombres = ["node.exe", "node.com"] if os.name == "nt" else ["node"]
+    nombres = ["node.exe"] if os.name == "nt" else ["node"]
     for carpeta in path.split(os.pathsep):
         if not carpeta or not Path(carpeta).is_absolute():
             continue
         for nombre in nombres:
-            candidato = Path(carpeta) / nombre
-            if candidato.is_file() and os.access(candidato, os.X_OK):
-                return str(candidato)
+            real, clase = _ejecutable_real(Path(carpeta) / nombre)
+            if real is not None and clase == "directo" and os.access(real, os.X_OK):
+                return real
     return None
 
 
@@ -287,18 +300,17 @@ def _lanzar_con_plazo(orden, entrada, env, plazo_s):
 
 def _lanzador_kairos_mem(ruta, env, nodo=None):
     """Un `.mjs`, `.cjs` o `.js` se lanza con Node; cualquier otro fichero, tal cual. Nunca un `.cmd`/`.bat`."""
-    clase = _clase_ejecutable(ruta)
+    real, clase = _ejecutable_real(ruta)
     if clase not in ("node", "directo"):
-        raise KairosMemError("kairos-mem solo se lanza si es un script de Node o un ejecutable, nunca un shim "
-                             "`.cmd` o `.bat` ni otra extensión: " + _REMEDIO_MJS)
+        raise KairosMemError("kairos-mem solo se lanza si es un fichero que existe y es un script de Node o un "
+                             "ejecutable, nunca un shim `.cmd` o `.bat` ni otra extensión: " + _REMEDIO_MJS)
     if clase == "node":
-        nodo = nodo if _nodo_valido(nodo) else None
-        nodo = nodo or _resolver_node(env)
+        nodo = _nodo_resuelto(nodo) or _resolver_node(env)
         if not nodo:
             raise KairosMemError("kairos-mem es un script de Node y no se encontró `node` en el PATH; "
                                  "instala Node.js 18 o superior")
-        return [nodo, str(ruta)]
-    return [str(ruta)]
+        return [nodo, real]
+    return [real]
 
 
 def negociar_kairos_mem(env=None, home=None, *, deadline_at=None):
@@ -314,8 +326,8 @@ def negociar_kairos_mem(env=None, home=None, *, deadline_at=None):
     if plazo <= 0:
         raise KairosMemError(sin_respuesta.format("plazo agotado"))
     try:
-        orden = _lanzador_kairos_mem(hallado["ruta"], env, hallado.get("nodo")) + ["version", "--json"]
-        hecho = _lanzar_con_plazo(orden, None, env, plazo)
+        lanzador = _lanzador_kairos_mem(hallado["ruta"], env, hallado.get("nodo"))
+        hecho = _lanzar_con_plazo(lanzador + ["version", "--json"], None, env, plazo)
         if hecho is None:
             raise KairosMemError(sin_respuesta.format("plazo agotado"))
         codigo, salida = hecho
@@ -335,7 +347,8 @@ def negociar_kairos_mem(env=None, home=None, *, deadline_at=None):
     if memoria != _MEM_MEMORIA:
         avisos.append("La memoria de sesión no está disponible: kairos-mem no declara contracts.memory "
                       f"{_MEM_MEMORIA!r}; actualiza kairos-mem. El resto del adaptador sigue funcionando")
-    return {"ruta": hallado["ruta"], "origen": hallado["origen"], "version": datos.get("version"),
+    return {"ruta": lanzador[-1], "nodo": lanzador[0] if len(lanzador) == 2 else None,
+            "origen": hallado["origen"], "version": datos.get("version"),
             "cli": cli, "memory": memoria, "contratos": {"cli": cli, "memory": memoria} if memoria else {"cli": cli},
             "memoria_sesion": memoria == _MEM_MEMORIA, "avisos": avisos}
 
@@ -447,7 +460,8 @@ class ClienteKairosMem:
     holgura_s = 10
 
     def __init__(self, raiz, proyecto, *, plazo_lectura_ms=_PLAZO_LECTURA_MS, plazo_escritura_ms=_PLAZO_ESCRITURA_MS,
-                 deadline_at=None):
+                 deadline_at=None, binario=None):
+        self._binario = binario  # {ruta, nodo} ya resueltos y negociados: no se vuelve a localizar sin renegociar
         self._raiz, self._proyecto = str(raiz), proyecto
         self._plazos = (plazo_lectura_ms, plazo_escritura_ms)
         self._deadline_at = deadline_at
@@ -461,7 +475,7 @@ class ClienteKairosMem:
 
     def _ejecutar(self, argumentos, entrada, ms, escritura):
         env = dict(os.environ)
-        hallado = localizar_kairos_mem(env)
+        hallado = self._binario or localizar_kairos_mem(env)
         if hallado is None:
             raise KairosMemError("kairos-mem no está disponible: " + _MEM_INSTALAR)
         ms = self._plazo_ms(ms)
@@ -529,12 +543,13 @@ def _negociado_en_arranque(deadline_at=None):
     return _NEGOCIADOS[firma]
 
 
-def _cliente_kairos_mem(cfg, *, negociar=True, deadline_at=None):
+def _cliente_kairos_mem(cfg, *, negociar=True, deadline_at=None, binario=None):
     proyecto = cfg.get("project_id")
     _validar_proyecto(proyecto)
     limite = deadline_at if deadline_at is not None else cfg.get("_deadline_at")
     if negociar:
-        _negociado_en_arranque(limite)
+        negociado = _negociado_en_arranque(limite)
+        binario = {"ruta": negociado["ruta"], "nodo": negociado.get("nodo")}
     lectura = cfg.get("timeout_ms", _PLAZO_LECTURA_MS)
     escritura = cfg.get("write_timeout_ms", _PLAZO_ESCRITURA_MS)
     if any(type(ms) not in (int, float) or not 0 < ms < float("inf") for ms in (lectura, escritura)):
@@ -542,7 +557,7 @@ def _cliente_kairos_mem(cfg, *, negociar=True, deadline_at=None):
     return ClienteKairosMem(Path(cfg.get("_root", ".")).resolve(), proyecto,
                             plazo_lectura_ms=int(min(lectura, _PLAZO_LECTURA_MS)),
                             plazo_escritura_ms=int(min(escritura, _PLAZO_ESCRITURA_MS)),
-                            deadline_at=limite)
+                            deadline_at=limite, binario=binario)
 
 
 @lru_cache(maxsize=1)
@@ -973,7 +988,8 @@ def _health_kairos_mem(cfg):
     """Salud desde `kairos-mem status --json`: sesi\u00f3n, permisos del proyecto y capacidad `temporal_projection`."""
     try:
         negociado = negociar_kairos_mem(deadline_at=cfg.get("_deadline_at"))
-        respuesta = _cliente_kairos_mem(cfg, negociar=False).status()
+        respuesta = _cliente_kairos_mem(cfg, negociar=False,
+                                        binario={"ruta": negociado["ruta"], "nodo": negociado.get("nodo")}).status()
     except (KairosMemError, ValueError) as error:
         fila = _fila("kairos-mem", str(error), str(error))
         return {"estado": "degradado", "detalle": "kairos-mem no est\u00e1 listo", "capacidades": [fila]}
@@ -2223,6 +2239,9 @@ def _etiquetas_del_hito(episodio):
     return [f"iniciativa:{iniciativa}"[:100], f"artefacto:{artefacto}"[:100], f"categoria:{categoria}"], categoria
 
 
+_CITA_CON_RUTA = re.compile(
+    r"\\\\[^\s\\/]+[\\/]|file:/|[A-Za-z]:[\\/]|(?<![\w\\])\\[\w.~$@+-]+\\|(?<![\w.:/\\-])/[\w.~@+-]+/|~[/\\]|"
+    r"\$\{?[A-Za-z_]\w*\}?[/\\]|%[A-Za-z_]\w*%")
 _INVISIBLES_INICIALES = re.compile(r"^[\s\x00-\x1f\x7f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+")
 
 
@@ -2245,6 +2264,8 @@ def _hechos_de_relaciones(episodio, existentes, espacio):
         valores = [r.get("sujeto"), r.get("objeto"), r.get("evidencia")]
         if not all(isinstance(v, str) and v.strip() for v in valores) or "\n" in valores[2] or "\r" in valores[2]:
             continue
+        if _CITA_CON_RUTA.search(valores[2]):
+            continue                                                        # CWE-200: la cita no lleva rutas personales
         if _RUTA_ABSOLUTA.match(_sin_invisibles(r["sujeto"])) or _RUTA_ABSOLUTA.match(_sin_invisibles(r["objeto"])):
             continue                                                        # CWE-200: ni rutas absolutas ni del home
         rango = 2 if r["predicado"] == "toca" else 0 if iniciativa in (r["sujeto"], r["objeto"]) else 1

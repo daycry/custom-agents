@@ -644,7 +644,7 @@ def recertify(root, entry_id):
         text = _text(raw)
         match = local._FRONTMATTER_RE.match(text)
         eol = '\r\n' if '\r\n' in text else '\n'
-        lines = [line for line in match.group(1).splitlines() if not re.match(r'estado\s*:', line)]
+        lines = [line for line in rules.lineas_frontmatter(match.group(1)) if not re.match(r'estado\s*:', line)]
         lines.append(RECERTIFY_FIELD + ': ' + rules.hash_lf(raw))
         closing = '\r' if match.group(1).endswith('\r') else ''
         candidate = '---' + eol + eol.join(lines) + closing + text[match.end(1):]

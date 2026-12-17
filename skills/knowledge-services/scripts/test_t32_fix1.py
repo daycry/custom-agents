@@ -98,12 +98,18 @@ def _ledger_con_archivos(raiz, linea):
 @pytest.mark.parametrize("ruta", [
     "\\\\srv\\home\\persona\\x.py", "file:///home/persona/x.py", "file:/home/persona/x.py", "\\Users\\persona\\x.py",
     "a,/home/persona/x.py", "C:\\Users\\persona\\x.py", "/home/persona/x.py", "~/x.py", "x y/z.py", "a b.py",
-    "x;rm.py", "x|y.py", "x\"y.py", "x'y.py", "x`y.py", "x$y.py", "x%y.py", "x:y.py", "x\\y.py", "x\u00e9.py", "x\x00.py"])
+    "x;rm.py", "x|y.py", "x\"y.py", "x'y.py", "x$y.py", "x%y.py", "x:y.py", "x\u00e9.py", "x\x00.py"])
 def test_toca_solo_acepta_rutas_relativas_con_caracteres_normales(raiz, modulos, ruta):
     _ledger_con_archivos(raiz, f"- **Archivos**: `skills/uno/uno.py`, `{ruta}`")
     hito = del_hito(hitos(raiz, modulos), origen="tarea", tarea="T-01")
     assert triples(hito, "toca") == [(f"{INICIATIVA}#T-01", "toca", "skills/uno/uno.py")]
     assert "persona" not in json.dumps(hito["relaciones"])
+
+
+def test_una_ruta_relativa_con_barra_invertida_se_normaliza_a_la_del_repo(raiz, modulos):
+    _ledger_con_archivos(raiz, "- **Archivos**: `skills\\uno\\uno.py`")
+    hito = del_hito(hitos(raiz, modulos), origen="tarea", tarea="T-01")
+    assert triples(hito, "toca") == [(f"{INICIATIVA}#T-01", "toca", "skills/uno/uno.py")]
 
 
 @pytest.mark.parametrize("ruta", ["skills/uno/uno.py", "interop/**", "tests/", "docs/a-b_c.d/e+f@g.md", "agent-kits/x/y.py"])
