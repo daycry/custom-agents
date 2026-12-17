@@ -1073,7 +1073,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 
 ## Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4)
 
-**Estado**: borrador · **Estimado**: 7,8h IA · **Real**: — · **Coste est.**: 44 € · **Tokens est.**: 5,59M · **Lentes**: A + B + **C** (obligatoria: tokens y credenciales)
+**Estado**: en-progreso · **Estimado**: 7,8h IA · **Real**: — · **Coste est.**: 44 € · **Tokens est.**: 5,59M · **Lentes**: A + B + **C** (obligatoria: tokens y credenciales)
 
 > El adaptador `kairos` llama solo con `kairos-mem call` y traduce sus errores tipados. La retirada de lo duplicado (T-38) y la captura de sesiones (T-37) pasan a `memoria-proveedor` (reparto de la memoria, 2026-12-17); `mcp-client.py` se queda porque lo usan otros backends.
 
@@ -1305,7 +1305,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 
 - **Descripción**: El adaptador `kairos` hace todas sus llamadas con `kairos-mem call <tool> --json` con el cuerpo por stdin y con `--root`, `--project` (si no coincide, exit 4 sin enviar nada) y `--timeout-ms` (5 s en lectura, 40 s en escritura). El token nunca entra en el proceso del plugin: `kairos-mem token` es un comando avanzado que custom-agents **no usa**. No hay `mcp-client.py` propio ni lectura de ficheros de credenciales. Contrato CLI v1 de `kairos-mem` (acordado con su sesión): salidas 0 ok · 2 `not_logged_in` · 3 `expired` · 4 `resource_mismatch` · 5 transitorio (con `retry_after`) · 6 `insufficient_scope` · 7 rechazo permanente (con `server_code` y `http_status`) · 8 incierto · 64 uso; el error va como JSON por stdout. Traducción a la cola de entrega: **5** se reintenta respetando `retry_after`; **7** va a dead-letter con su motivo (`server_code`, `http_status`); **8** queda incierto y se concilia con `event_status`, sin descartarse nunca; **2**, **3** y **6** dan un error con el remedio (`kairos-mem login` o `kairos-mem login --scope write`); **4** y **64** son errores de configuración o de uso. `/doctor` los muestra (sustituye a los diagnósticos de 401, 403 y Cloudflare del adaptador, T-05).
 - **Changelog**: Las llamadas a Kairos pasan solo por `kairos-mem` y cada código de salida tiene su comportamiento: reintentar, descartar con motivo, conciliar o explicar el remedio.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 9,6h · real —
 - **Tiempo IA (ejec.)**: est. 4,8h · real —
 - **Supervisión**: est. 1,2h (≈25 % IA) · real —
@@ -1335,6 +1335,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 - [ ] Criterio de seguridad en `references/kairos.md`
 
 **Notas**: Revisada el 2026-12-17: sin dependencia de T-37 (cancelada). Lente C obligatoria. Reemplaza al cliente OAuth propio (T-22..T-25, T-27, T-28) y a los diagnósticos de red del adaptador (T-05), cancelados. Sin respaldo: la v5.0.0 elimina el modo con clave `mp_`. El doble de la CLI sigue el contrato v1 acordado con la sesión de `kairos-mem`.
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló con 20 failed: AttributeError, el adaptador no tiene _cliente_kairos_mem y health no usa kairos-mem status · 2026-12-17.
 
 ### T-37 — Captura de sesiones según `kairos-mem status` (`capture`) en el proyecto, y `/doctor` lo explica
 
