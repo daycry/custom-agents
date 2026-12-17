@@ -56,3 +56,17 @@ def test_una_recertificacion_legitima_con_crlf_sigue_aprobandose(service, root, 
     _, codigo_gate = gate.evaluar(str(root / propuesta["ruta"]), "approve", root=str(root))
     _, codigo_apply = _aprobar(service, root, propuesta["ruta"])
     assert codigo_gate == 0 and codigo_apply == 0
+
+
+@pytest.mark.parametrize("caracter", ["\u2028", "\u0085", "\x0c", "\x1c", "\u2029", "\x0b"],
+                         ids=["u2028", "u0085", "ff", "fs", "u2029", "vt"])
+def test_una_recertificacion_legitima_con_separadores_unicode_en_un_valor_se_aprueba(service, root, gate, caracter):
+    texto = LEGACY.replace("tags: [area:testing]", f"tags: [area:testing]\nnota: antes{caracter}despues")
+    _poner(root, texto.encode("utf-8"))
+    propuesta, codigo = service.recertify(str(root), ID)
+    assert codigo == 0, propuesta
+    candidato = (root / propuesta["ruta"]).read_text(encoding="utf-8")
+    assert f"nota: antes{caracter}despues" in candidato, "recertify no debe cortar el valor ni alterarlo"
+    veredicto, codigo_gate = gate.evaluar(str(root / propuesta["ruta"]), "approve", root=str(root))
+    _, codigo_apply = _aprobar(service, root, propuesta["ruta"])
+    assert codigo_gate == 0 and codigo_apply == 0, veredicto["errores"]

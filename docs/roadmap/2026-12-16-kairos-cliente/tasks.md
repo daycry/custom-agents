@@ -1542,7 +1542,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - **Previsión IA**: 1,98M in / 172k out tok · 17 €
 - **Dependencias**: T-30
 - **Tipo**: devops
-- **Archivos**: `docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, `install/`, `tests/`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_deuda_t32.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_deuda_t32_recibos.py`, `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/knowledge-curator/curator-gate.py`, `agent-kits/shared/test_knowledge_curation_recertify_t32.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`
+- **Archivos**: `docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, `install/`, `tests/`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_deuda_t32.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_deuda_t32_recibos.py`, `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/knowledge-curator/curator-gate.py`, `agent-kits/shared/test_knowledge_curation_recertify_t32.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`, `skills/knowledge-services/scripts/test_t32_fix1.py`, `skills/knowledge-services/scripts/episodic_relations.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-12-16-kairos-cliente/tasks.md` → exit 0 y sin aviso de tamaño
@@ -1584,6 +1584,9 @@ RED: `skills/knowledge-services/scripts/test_deuda_t32.py` falló con 41 failed,
 
 
 RED: `agent-kits/shared/test_knowledge_curation_recertify_t32.py` falló con fase 3: 7 failed en total (CR suelto con veredicto distinto en gate y apply, frontmatter con comentario, duplicado o comillas aceptado, recibo con huella cruda de entrada CRLF o con BOM sin reconocer en el adaptador) · 2026-12-17.
+
+
+RED: `skills/knowledge-services/scripts/test_t32_fix1.py` falló con fix1: 33 failed (forma normalizable cmd con barra y punto, node resuelto, binario negociado reutilizado, toca por lista blanca, cita con rutas UNC, file y sin unidad, y recertify con separadores unicode en un valor) · 2026-12-17.
 
 ### T-39 — Migración a la v5.0.0: CHANGELOG de cambios incompatibles, guía ES y EN y detección de la configuración antigua en `/doctor`
 
