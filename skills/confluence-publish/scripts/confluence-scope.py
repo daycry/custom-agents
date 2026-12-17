@@ -82,7 +82,7 @@ DEFAULT_ASSET = SCRIPT_DIR.parent / "assets" / "confluence.example.json"
 # Exclusión NO negociable, SIEMPRE activa aunque falte de la config del
 # proyecto: staging no se anida; candidates y journal no se publican.
 ALWAYS_EXCLUDE = ["docs/confluence/**", "docs/knowledge/candidates/**",
-                  "docs/knowledge/journal/**", "docs/security-scan/**"]
+                  "docs/knowledge/journal/**", "docs/knowledge/evidence/**", "docs/security-scan/**"]
 
 # Nombre RESERVADO del fichero de aviso del staging. Nunca es un fichero
 # canónico real: se excluye del alcance en CUALQUIER carpeta bajo docs/ (no

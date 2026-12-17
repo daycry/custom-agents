@@ -66,6 +66,8 @@ _FECHAS_HECHO = ("valid_from", "valid_until")
 _VERSION_PREDICADOS = 1
 _PREDICADOS_HECHO = ("tiene_tarea", "toca", "pertenece_a", "tiene_artefacto", "se_apoya_en", "afecta_a")
 _MAX_HECHOS = 30
+_ENCABEZADO_RELACIONES = "\n\nRelaciones:\n"
+_RUTA_ABSOLUTA = re.compile(r"^[ \t]*(?:[A-Za-z]:[\\/]|[\\/]|~)")   # absoluta, de red o del home: nunca sale del repo
 # Perfil RFC 3339 del servidor: también admite minutos sin segundos, coma y offset compacto.
 _FECHA_RFC3339 = re.compile(
     r"(?P<dia>[0-9]{4}-[0-9]{2}-[0-9]{2})[Tt ](?P<hora>[0-9]{2}:[0-9]{2})"
@@ -547,12 +549,8 @@ def health(cfg):
     aplicables = [fila for fila in filas if fila["estado"] not in ("no_aplica", "aviso")]
     sanas = sum(fila["estado"] == "sano" for fila in aplicables)
     no_aplican = sum(fila["estado"] == "no_aplica" for fila in filas)
-    features = cfg.get("features")
-    if isinstance(features, list) and "temporal_projection" not in features:
-        # Aditivo y opcional (CA-71): solo si la configuracion declara `features`; no cuenta como fallo.
-        filas.append({"nombre": "hechos", "estado": "aviso", "remedio": "No es un error: activa la proyecci\u00f3n temporal en el proyecto si quieres consultar los hechos",
-                      "detalle": "El proyecto no proyecta hechos: `features` no incluye `temporal_projection`, "
-                                 "as\u00ed que las relaciones de los hitos no se consultar\u00e1n como hechos"})
+    # El aviso de CA-71 (`temporal_projection` ausente de `features`) lo dara el estado de `kairos-mem` (T-35, T-37);
+    # `features` no es una clave de configuracion local y aqui no se lee. El estado `aviso` de las filas ya existe.
     detalle = f"{sanas} de {len(aplicables)} capacidades sanas" + (f" \u00b7 {no_aplican} no aplica" if no_aplican else "")
     return {"estado": "sano" if sanas == len(aplicables) else "degradado", "detalle": detalle, "capacidades": filas}
 
@@ -1644,8 +1642,8 @@ def _etiquetas_del_hito(episodio):
     return [f"iniciativa:{iniciativa}"[:100], f"artefacto:{artefacto}"[:100], f"categoria:{categoria}"], categoria
 
 
-def _hechos_de_relaciones(episodio, existentes):
-    """(hechos, lineas) de las `relaciones` del hito: hasta 30 en total, las de la iniciativa primero y las de fichero
+def _hechos_de_relaciones(episodio, existentes, espacio):
+    """(hechos, lineas) de las `relaciones` del hito que caben en `espacio` caracteres del `content`: hasta 30 en total, las de la iniciativa primero y las de fichero
     (`toca`) al final. Cada cita es una linea redactada que se anade al `content`, asi que figura literal en el."""
     relaciones = episodio.get("relaciones")
     if not isinstance(relaciones, list) or not relaciones:
@@ -1658,6 +1656,8 @@ def _hechos_de_relaciones(episodio, existentes):
         valores = [r.get("sujeto"), r.get("objeto"), r.get("evidencia")]
         if not all(isinstance(v, str) and v.strip() for v in valores) or "\n" in valores[2] or "\r" in valores[2]:
             continue
+        if _RUTA_ABSOLUTA.match(r["sujeto"]) or _RUTA_ABSOLUTA.match(r["objeto"]):
+            continue                                                        # CWE-200: ni rutas absolutas ni del home
         rango = 2 if r["predicado"] == "toca" else 0 if iniciativa in (r["sujeto"], r["objeto"]) else 1
         candidatas.append((rango, r))
     candidatas.sort(key=lambda par: par[0])
@@ -1672,14 +1672,19 @@ def _hechos_de_relaciones(episodio, existentes):
         clave = tuple(hecho.values())
         if not all(hecho.values()) or clave in vistos:
             continue
+        nueva = hecho["evidence_quote"] not in lineas
+        coste = (len(hecho["evidence_quote"]) + 1 if nueva else 0) + (0 if lineas else len(_ENCABEZADO_RELACIONES))
+        if coste > espacio:
+            continue                                                        # no cabe: el hito sale con menos relaciones
+        espacio -= coste
         vistos.add(clave)
         hechos.append(hecho)
-        if hecho["evidence_quote"] not in lineas:
+        if nueva:
             lineas.append(hecho["evidence_quote"])
     return hechos, lineas
 
 
-def _payload_episodico(episodio, sesion, contenido, features=()):
+def _payload_episodico(episodio, sesion, contenido):
     titulo = f"Sesión {episodio['fecha']}" if sesion else episodio.get("artefacto", episodio.get("tarea"))
     titulo_hito = None if sesion else _titulo_del_hito(episodio, contenido)
     base = {"title": titulo_hito or episodio.get("title", titulo), "content": contenido,
@@ -1692,9 +1697,9 @@ def _payload_episodico(episodio, sesion, contenido, features=()):
         base["facts"] = _redactar_episodio(episodio["facts"], "/payload/facts")
     if not sesion:
         previos = base.get("facts") if isinstance(base.get("facts"), list) else []
-        hechos, lineas = _hechos_de_relaciones(episodio, previos)
+        hechos, lineas = _hechos_de_relaciones(episodio, previos, 100_000 - len(base["content"]))
         if hechos:
-            base["content"] = _texto_episodico(base["content"] + "\n\nRelaciones:\n" + "\n".join(lineas),
+            base["content"] = _texto_episodico(base["content"] + _ENCABEZADO_RELACIONES + "\n".join(lineas),
                                                "/payload/content", 0, 100_000)
             base["facts"] = previos + hechos
     _validar_hechos_episodicos(base)
@@ -1716,12 +1721,11 @@ def _payload_episodico(episodio, sesion, contenido, features=()):
     if etiquetas:
         payload["tags"] = [_texto_episodico(_redactar_episodio(e, "/payload/tags"), "/payload/tags", 1, 100)
                            for e in etiquetas]
-        if "event_category" in features:
-            payload["category"] = categoria
+        payload["category"] = categoria   # `payload.category` (cadena de hasta 200), confirmado por Kairos; sin condicion
     return payload
 
 
-def _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido, clave, features=()):
+def _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido, clave):
     if "fields" in episodio:
         raise _EpisodioInvalido("/fields", "Campo ajeno a un evento episódico")
     fecha = episodio.get("fecha")
@@ -1731,7 +1735,7 @@ def _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido, c
               "agent_id": _identificador_episodico(episodio.get("agent_id", "custom-agents"), "/agent_id"),
               "event_type": "summary" if sesion else _HITOS[episodio["origen"]][0],
               "occurred_at": fecha, "generate": False,
-              "payload": _payload_episodico(episodio, sesion, contenido, features)}
+              "payload": _payload_episodico(episodio, sesion, contenido)}
     try:
         cuerpo = json.dumps(_mensaje_mcp(clave, "remember", {"event": evento}), ensure_ascii=False,
                             sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
@@ -1790,8 +1794,7 @@ def capturar(episodios, cfg):
             contenido = episodio.get("resumen") if sesion else _contenido_hito(episodio)
             if not sesion and contenido is None:
                 continue
-            sobre = _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido, clave,
-                                     cfg.get("features") or ())
+            sobre = _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido, clave)
         except _EpisodioInvalido as error:
             fallo = error
         if not preparada:

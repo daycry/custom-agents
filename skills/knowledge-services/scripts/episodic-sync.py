@@ -114,7 +114,8 @@ def _hitos(raiz, lector, lint, *, status=False, relaciones=None):
 
         base = {"tipo": "hito", "slug": carpeta.name}
         if relaciones and memorias is None:
-            memorias = relaciones[0].memorias_aprobadas(raiz, lector, relaciones[1])
+            memorias = relaciones[0].memorias_aprobadas(raiz, lector, relaciones[1],
+                                                        relaciones[2] if len(relaciones) > 2 else None)
 
         def leer(nombre, carpeta=carpeta):
             return _lectura(lector, raiz, carpeta / nombre, limite=100_000)[0] or ""
@@ -122,7 +123,7 @@ def _hitos(raiz, lector, lint, *, status=False, relaciones=None):
         def con_relaciones(hito, texto=texto or "", leer=leer):
             if relaciones:
                 hito["relaciones"] = relaciones[0].relaciones_del_hito(
-                    hito, texto_ledger=texto, leer=leer, memorias=memorias)
+                    hito, texto_ledger=texto, leer=leer, memorias=memorias, raiz=raiz)
             return hito
 
         for cierre in cierres:
@@ -256,8 +257,11 @@ def main(argv=None):
             return _informar_estado(raiz, cfg, adaptador, lector, lint, sync._sanear_causa)
 
         def cargar_relaciones():
+            # Solo las categorias enrutadas a este backend aportan relaciones de memoria (fail-closed, CWE-200).
+            enrutadas = {c.get("key") for c in taxonomia.get("categories") or []
+                         if (c.get("routing") or {}).get(args.backend) in (True, "summary")}
             return (cargar(HERE / "episodic_relations.py"),
-                    cargar(Path(sync.SHARED) / "knowledge-local.py")._frontmatter)
+                    cargar(Path(sync.SHARED) / "knowledge-local.py")._frontmatter, enrutadas)
 
         def episodios(todos=False):
             if todos or cfg.get("journal", True):

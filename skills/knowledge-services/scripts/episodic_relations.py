@@ -14,6 +14,12 @@ _FECHA = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-")
 _ARCHIVOS = re.compile(r"^\s*-\s*\*\*Archivos\*\*\s*:(.*)$")
 _TITULO = re.compile(r"^#\s+\S")
 _MAX_MEMORIA = 64 * 1024
+_ABSOLUTA = re.compile(r"^(?:[A-Za-z]:[\\/]|[\\/]|~)")
+
+
+def es_absoluta(ruta):
+    """Ruta absoluta, de red o del home: nunca sale del repositorio."""
+    return isinstance(ruta, str) and bool(_ABSOLUTA.match(ruta.strip()))
 
 
 def iniciativa_de(slug):
@@ -65,7 +71,16 @@ def _bloque_de_tarea(texto_ledger, tarea):
     return cabecera, bloque
 
 
-def _tarea(hito, ini, texto_ledger):
+def _relativa(ruta, raiz):
+    """Ruta relativa al repo si la absoluta cae dentro de el; None si es absoluta ajena o del home."""
+    if raiz is None or ruta.strip().startswith("~"):
+        return None
+    base = str(raiz).replace("\\", "/").rstrip("/") + "/"
+    limpia = ruta.strip().replace("\\", "/")
+    return limpia[len(base):] if limpia.startswith(base) and len(limpia) > len(base) else None
+
+
+def _tarea(hito, ini, texto_ledger, raiz=None):
     tarea = hito["tarea"]
     sujeto = f"{ini}#{tarea}"
     cabecera, bloque = _bloque_de_tarea(texto_ledger, tarea)
@@ -76,11 +91,19 @@ def _tarea(hito, ini, texto_ledger):
     for linea in bloque:
         encontrada = _ARCHIVOS.match(linea)
         if encontrada:
-            vistos = []
-            for fichero in re.findall(r"`([^`]+)`", encontrada.group(1)):
-                if fichero not in vistos:
-                    vistos.append(fichero)
-                    relaciones.append(relacion(sujeto, "toca", fichero, _ventana(linea, fichero)))
+            vistos, hay_absolutas = [], False
+            ficheros = re.findall(r"`([^`]+)`", encontrada.group(1))
+            for fichero in ficheros:
+                hay_absolutas = hay_absolutas or es_absoluta(fichero)
+            for fichero in ficheros:
+                destino = _relativa(fichero, raiz) if es_absoluta(fichero) else fichero
+                if destino is None or destino in vistos:
+                    continue
+                vistos.append(destino)
+                # Con una ruta absoluta en la linea, la cita literal la arrastraria: se sintetiza sin ella.
+                evidencia = (f"- **Archivos**: `{destino}`" if hay_absolutas or destino != fichero
+                             else _ventana(linea, fichero))
+                relaciones.append(relacion(sujeto, "toca", destino, evidencia))
             break
     return relaciones
 
@@ -93,9 +116,12 @@ def _es_adr(ruta, fm):
     return "/adr/" in ruta or str(fm.get("id", "")).startswith("ADR")
 
 
-def memorias_aprobadas(raiz, lector, frontmatter):
-    """Entradas de `docs/knowledge/approved/` con `fuentes`: lectura acotada, en orden de ruta."""
+def memorias_aprobadas(raiz, lector, frontmatter, categorias=None):
+    """Entradas de `docs/knowledge/approved/` con `fuentes` y de una categoria enrutada al backend (`categorias`:
+    claves de `taxonomy.json` con `routing` activo). Sin `categorias` no sale ninguna: fail-closed (CWE-200)."""
     salida = []
+    if not categorias:
+        return salida
     for ruta in sorted((raiz / "docs/knowledge/approved").glob("**/*.md")):
         relativa = ruta.relative_to(raiz).as_posix()
         leido = lector.read_text(raiz, relativa, max_bytes=_MAX_MEMORIA)
@@ -103,7 +129,7 @@ def memorias_aprobadas(raiz, lector, frontmatter):
             continue
         texto = leido["text"].replace("\r\n", "\n")
         fm = frontmatter(texto)
-        if _memoria(fm, texto) and isinstance(fm.get("fuentes"), list):
+        if fm.get("category") in categorias and _memoria(fm, texto) and isinstance(fm.get("fuentes"), list):
             salida.append({"ruta": relativa, "texto": texto, "fm": fm})
     return salida
 
@@ -146,14 +172,14 @@ def _artefacto(hito, slug, ini, texto_ledger, leer, memorias):
     return relaciones + _apoyos(slug, nombre, memorias)
 
 
-def relaciones_del_hito(hito, *, texto_ledger, leer, memorias):
+def relaciones_del_hito(hito, *, texto_ledger, leer, memorias, raiz=None):
     """Relaciones de un hito (`tarea`, `veredicto`, `decision` o `retro`); lista vacia si no hay de que leer."""
     slug = hito.get("slug")
     if not isinstance(slug, str) or not slug:
         return []
     ini = iniciativa_de(slug)
     if hito.get("origen") == "tarea":
-        return _tarea(hito, ini, texto_ledger)
+        return _tarea(hito, ini, texto_ledger, raiz)
     if isinstance(hito.get("artefacto"), str):
         return _artefacto(hito, slug, ini, texto_ledger, leer, memorias)
     return []
