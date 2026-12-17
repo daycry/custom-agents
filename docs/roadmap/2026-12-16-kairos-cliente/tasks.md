@@ -1054,10 +1054,10 @@ RED: `skills/knowledge-services/scripts/test_status_por_iniciativa.py` falló co
 **Criterios de aceptación**
 - [x] [GWT] Detección — Dado `KAIROS_MEM_BIN`, un binario en el PATH y `~/.kairos/install.json`, Cuando el adaptador busca `kairos-mem`, Entonces usa ese orden y el primero que existe.
 - [x] [GWT] Contrato — Dado `kairos-mem version --json` con un `contracts.cli` distinto de `"1"`, Cuando el adaptador negocia, Entonces falla con un error claro y el remedio de actualizar `kairos-mem`.
-- [x] [GWT] Ausencia — Dado que `kairos-mem` no está, Cuando el adaptador arranca, Entonces da el error «instala kairos-mem» con el comando de instalación y no hay modo heredado.
+- [x] [GWT] Ausencia — Dado que `kairos-mem` no está, Cuando el adaptador arranca, Entonces da el error «instala kairos-mem» con el comando de instalación y no hay modo heredado. — acotado: vale para el modo kairos-mem; el camino con claves y cliente MCP lo retira `memoria-proveedor` (T-38).
 - [x] [GWT] Negociación de contratos — Dado `version --json` con `contracts: {"cli": "1", "memory": "1"}`, Cuando el adaptador negocia, Entonces expone las dos versiones; y sin `memory`, Entonces la memoria de sesión queda no disponible con un aviso y el resto del adaptador sigue funcionando.
 - [x] [GWT] Ejecutable de Node — Dado un `KAIROS_MEM_BIN` con extensión `.mjs`, `.cjs` o `.js`, Cuando el adaptador lo lanza, Entonces lo ejecuta con Node y sin shell.
-- [x] El adaptador no lee ningún fichero de credenciales; del `install.json` solo toma la ruta del binario.
+- [x] El adaptador no lee ningún fichero de credenciales; del `install.json` solo toma la ruta del binario (y, si es absoluta y existe, la de `node`). — acotado: modo kairos-mem; el camino con claves lo retira `memoria-proveedor` (T-38).
 
 **Subtareas**
 - [x] RED: orden de detección y ausencia con el doble de la CLI
@@ -1076,8 +1076,15 @@ RED: `skills/knowledge-services/scripts/test_status_por_iniciativa.py` falló co
 **Evidencia fix1 (2026-12-17)** — RED `5a4ee63`, GREEN `92786e6`:
 - Importante 1: la detección queda conectada. `_cliente_kairos_mem` negocia una vez por binario (`_negociado_en_arranque`) y todo cliente (`_cliente_escritura`, `_clientes`, `consultar`) falla con «instala kairos-mem…» o «actualiza kairos-mem…»; `health()`/`--check` añaden la fila `kairos-mem` con el estado y los contratos (`cli 1 · memory 1`), y degradada con el remedio si falta o es incompatible. `doctor.py` no cambia: pinta las filas de `health()`.
 - Importante 2: `_ejecutar` usa `Popen` con grupo propio (`CREATE_NEW_PROCESS_GROUP` o `start_new_session`), y al vencer el plazo `taskkill /T /F` o `killpg` mata el árbol y no espera sin límite a las tuberías heredadas. Prueba con un shim `.cmd` (o `sh`) que lanza un `node` colgado: vuelve con `transitorio` y el hijo muere.
-- Importante 3: `_resolver_node` recorre solo directorios absolutos del PATH (nunca el actual ni entradas vacías o relativas), y `localizar_kairos_mem` salta las entradas relativas. **Nota honesta:** con este Python (3.13) `shutil.which(path=...)` ya no mira el cwd, así que la prueba del `node.bat` plantado no daba rojo antes del fix; queda como guarda.
+- Importante 3: `_resolver_node` recorre solo directorios absolutos del PATH (nunca el actual ni entradas vacías o relativas), y `localizar_kairos_mem` salta las entradas relativas. **Corrección (fix2):** el motivo de que la prueba del `node.bat` plantado no diera rojo no era Python 3.13, sino que la variable `NoDefaultCurrentDirectoryInExePath` estaba definida en el entorno; la prueba ya la quita con `monkeypatch.delenv` y vuelve a ser una guarda real.
 - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` → `17 passed`; suite completa de `skills/knowledge-services/scripts` y `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → `1007 passed, 1 skipped`.
+
+**Evidencia fix2 (2026-12-17)** — RED `66a8808`, GREEN `710ca0f`:
+- Un único lanzador `_lanzar_con_plazo` (sin shell, grupo propio, plazo duro, muerte del árbol) sirve a la negociación y a `_ejecutar`; la negociación respeta `_MEM_PLAZO_S` y el `_deadline_at` de la lectura, y un cliente con el plazo vencido no lanza nada.
+- `taskkill` se lanza por `%SystemRoot%\System32\taskkill.exe` (si no existe, solo `kill`). Un `.cmd` o `.bat` nunca se lanza: se sustituye por el `.mjs` de `node_modules/@daycry/kairos-mem` junto al shim (`bin` en cadena u objeto, dentro del paquete); sin resolver, un candidato del PATH o de `install.json` se descarta y `KAIROS_MEM_BIN` da «configura KAIROS_MEM_BIN con la ruta absoluta del .mjs de kairos-mem». Prueba con `--root` que contiene `&`.
+- `install.json` puede traer `node` (ruta absoluta existente); sin él, Node se resuelve sin el cwd. `KAIROS_MEM_BIN` relativo se rechaza.
+- Criterios de ausencia y de `install.json` acotados al modo kairos-mem, con la retirada del camino con claves anotada hacia `memoria-proveedor` (T-38).
+Suite: `skills/knowledge-services/scripts`, `agent-kits/shared/test_doctor*.py` y `test_seguridad_transversal_kairos_cliente.py` → `1318 passed, 2 skipped, 8 subtests passed`.
 
 **Notas**: Ampliada el 2026-12-17 por el reparto de la memoria: la negociación lee `contracts` (`cli` y `memory`); sin `memory` solo se degrada la memoria de sesión. Contrato de proveedor de memoria v1 de `kairos-mem`: `contracts/memory/v1/README.md`. Lo específico de `kairos-mem` vive solo en `backends/kairos.py`. El doble cumple el contrato fijado por el usuario; los esquemas se vendorizarán desde `kairos-mem/contracts/cli/v1/` y se validarán contra v1.0.0 publicado (T-33).
 
@@ -1241,6 +1248,10 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 - `agent-kits/shared/doctor.py`: el estado `error` de una fila de capacidad se pinta ❌ (antes salía ⚠️).
 - `python -m pytest -q skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` → `8 passed`; con `test_kairos_doctor.py`, `test_check_no_aplica.py` y `test_kairos_mem_delegacion.py`: `51 passed`; `agent-kits/shared/test_doctor*.py` → `287 passed, 1 skipped`.
 
+**Evidencia fix1 de la Fase 7 (2026-12-17)** — RED `66a8808`, GREEN `710ca0f`:
+- Según el contrato, una sesión caducada llega como `logged_in: false` y `expires_at: null`: fila `sesión` degradada con `kairos-mem login`. Un `expires_at` vencido con sesión activa sale degradado (⚠️), nunca como error; se revierte el cambio de `doctor.py` (`error` vuelve a pintarse ⚠️) para que un backend externo no haga salir `/doctor` con exit 1.
+Suite: `skills/knowledge-services/scripts`, `agent-kits/shared/test_doctor*.py` y `test_seguridad_transversal_kairos_cliente.py` → `1318 passed, 2 skipped, 8 subtests passed`.
+
 **Notas**: Revisada el 2026-12-17: depende solo de `status` (no de la captura ni del journal). Estimación anterior: 1,5 h IA base (con la vía `/v1/auth/me` de las claves `mp_`, retirada).
 
 
@@ -1371,6 +1382,11 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 - Salud desde `kairos-mem status --json --root`: permisos por capacidad, sesión con remedio de login y fila `hechos` (aviso) solo si `features` declara y no trae `temporal_projection` (criterio movido de T-34).
 - **Decisión:** el modo de `kairos-mem` se elige cuando la configuración no trae `read_key_file` ni `write_key_file` (`validar_config` y `campos_config` ya no piden URL ni claves en ese caso). El camino con claves y cliente MCP sigue en el fichero porque los tests heredados lo cubren; su retirada (T-38) pasó a `memoria-proveedor`.
 - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` → `21 passed`; `test_delivery.py` y `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` en la suite completa: `1007 passed, 1 skipped`.
+
+**Evidencia fix1 de la Fase 7 (2026-12-17)** — RED `66a8808`, GREEN `710ca0f`:
+- La salud compara el `project_id` de `status` con el configurado (también `null`): fila `proyecto` degradada con `kairos-mem link <id>`, y `--check` no sale sano. (Se usa `degradado` y no `aviso` porque `aviso` no cuenta en el estado global; `doctor.py` lo pinta ⚠️.)
+- Exit 7 con 409 y `server_code: conflict` devuelve `incierto` con `error_code: conflict` (la conciliación del motor, como en la vía MCP); `retry_after` de un día o más se acota a 86 400 s; `temporal_projection: null` es «no informado» y no avisa.
+Suite: `skills/knowledge-services/scripts`, `agent-kits/shared/test_doctor*.py` y `test_seguridad_transversal_kairos_cliente.py` → `1318 passed, 2 skipped, 8 subtests passed`.
 
 **Notas**: Revisada el 2026-12-17: sin dependencia de T-37 (cancelada). Lente C obligatoria. Reemplaza al cliente OAuth propio (T-22..T-25, T-27, T-28) y a los diagnósticos de red del adaptador (T-05), cancelados. Sin respaldo: la v5.0.0 elimina el modo con clave `mp_`. El doble de la CLI sigue el contrato v1 acordado con la sesión de `kairos-mem`.
 
