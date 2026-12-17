@@ -492,7 +492,7 @@ def main():
         return 1
     print(f"kairos-it: nonce={nonce}", flush=True)
 
-    phases = checks if phase == "todo" else (phase,)
+    phases = ("lectura", "publicacion", "episodica") if phase == "todo" else (phase,)  # `hechos` se pide por separado
     checked = 0
     for current in phases:
         prefix = f"{current} " if phase == "todo" else ""
