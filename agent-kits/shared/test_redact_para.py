@@ -177,59 +177,13 @@ _SOBRE_REDACCION = frozenset((
     "yaml-sequence-form-feed-is-not-indentation",
 ))
 
-# Familias NUEVAS del corpus 9881e52 que la redacción del cliente todavía NO implementa (el secreto sale tal cual): entornos
-# con setter (`os.environ[...] =`, `setenv`, `set VAR valor`, `Set-Item Env:`...), elementos y atributos XML (`<add key= value=>`,
-# `<password>...</password>`), el signo igual pequeño Unicode y los prefijos placeholder dentro del valor. Se marcan `xfail`
-# estricto: no se saltan sin avisar y, cuando se implementen, el test avisa para sacarlos de la lista. Hace falta una
-# decisión (implementarlas aquí o confirmar que las cubre el servidor) antes de cerrar la puerta de redacción.
-_BRECHA_NUEVA = frozenset((
-    "named-env-python-environ",
-    "named-env-bracket-double-quotes",
-    "named-env-setenv-call",
-    "named-env-go-setenv",
-    "named-env-powershell-set-environment-variable",
-    "named-env-set-with-space",
-    "named-env-fish-set-flags",
-    "named-env-csh-setenv",
-    "named-env-set-after-command-separator",
-    "named-xml-add-key-value",
-    "named-xml-param-name-value",
-    "named-xml-element",
-    "named-xml-element-among-siblings",
-    "named-env-python-setdefault",
-    "named-env-python-putenv",
-    "named-env-rust-set-var",
-    "named-xml-property-name-element",
-    "named-xml-entry-key-element",
-    "named-xml-value-before-key",
-    "named-xml-namespaced-element",
-    "named-xml-element-placeholder-prefix",
-    "named-env-java-set-property",
-    "named-env-fish-set-export",
-    "named-env-powershell-set-item",
-    "named-env-powershell-set-item-positional",
-    "named-env-index-append",
-    "named-env-append-assignment",
-    "named-unicode-small-equals",
-    "named-placeholder-prefix-value",
-    "named-placeholder-inside-value",
-    "named-env-set-placeholder-prefix",
-    "named-unicode-small-equals-basic",
-))
-
-
 def _casos_del_corpus():
     for caso in _CONTRATO_PRIVACIDAD["cases"]:
-        marcas = []
-        if caso["id"] in _BRECHA_NUEVA:
-            marcas.append(pytest.mark.xfail(strict=True, reason="familia nueva del corpus sin implementar en el cliente"))
-        yield pytest.param(caso, id=caso["id"], marks=marcas)
+        yield pytest.param(caso, id=caso["id"])
 
 
-def test_las_listas_de_excepciones_solo_nombran_casos_del_corpus_y_no_se_solapan():
-    assert _SOBRE_REDACCION <= set(_CASOS_CONTRATO) and _BRECHA_NUEVA <= set(_CASOS_CONTRATO)
-    assert not (_SOBRE_REDACCION & _BRECHA_NUEVA)
-    assert (len(_SOBRE_REDACCION), len(_BRECHA_NUEVA)) == (38, 32)
+def test_la_lista_de_excepciones_solo_nombra_casos_del_corpus():
+    assert _SOBRE_REDACCION <= set(_CASOS_CONTRATO) and len(_SOBRE_REDACCION) == 38
 
 
 @pytest.mark.parametrize("caso", _casos_del_corpus())

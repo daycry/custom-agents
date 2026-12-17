@@ -1533,6 +1533,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 RED: `agent-kits/shared/test_redact_para.py` falló con corpus de redaccion 9881e52: 3 failed (hash y commit de la copia, los 5 casos pendientes de kairos-mem y el recuento de saltados aun no existen en la copia vendorizada) · 2026-12-17.
 
+
+RED: `agent-kits/shared/test_redact_para.py` falló con corpus de redaccion entero con el oraculo en 9881e52: 32 failed (named-env-*, named-xml-*, named-unicode-small-equals*, named-placeholder-*; el secreto sale tal cual), 679 passed, 5 skipped (client_pending de kairos-mem) · 2026-12-17.
+
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.
