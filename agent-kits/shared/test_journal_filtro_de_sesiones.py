@@ -253,3 +253,92 @@ def test_el_descarte_no_repite_el_escaneo_completo_del_journal(tmp_path, monkeyp
     resultado = materializar(proj)
 
     assert resultado["descartadas"] == 1 and len(llamadas) == 1, llamadas
+
+
+# --- fix2 de la Fase 4: el log de una sesion descartada y la busqueda de la entrada previa ----------------------
+
+def test_al_purgar_el_envelope_de_una_sesion_descartada_se_purga_tambien_su_log(tmp_path):
+    import time
+    proj, _ = proyecto(tmp_path)
+    turno(proj, sid="app")
+    cierre(proj, sid="app")
+    assert materializar(proj)["descartadas"] == 1
+    log = ensure_log(proj, "app")
+    assert log.exists(), "el log se conserva mientras la sesion pueda reanudarse"
+    viejo = time.time() - 40 * 86400
+    os.utime(log, (viejo, viejo))
+    for manifiesto in proj.rglob("done/*.manifest.json"):
+        datos = json.loads(manifiesto.read_text(encoding="utf-8"))
+        datos["completado_en"] = "2000-01-01T00:00:00Z"
+        manifiesto.write_text(json.dumps(datos), encoding="utf-8")
+
+    materializar(proj)
+
+    assert not log.exists() and not list(proj.rglob("done/*.json"))
+
+
+def test_una_sesion_descartada_cuyo_envelope_se_purgo_no_resucita_con_el_arbol_sucio_de_otra(tmp_path):
+    import time
+    proj, _ = proyecto(tmp_path)
+    turno(proj, sid="app")
+    cierre(proj, sid="app")
+    materializar(proj)
+    viejo = time.time() - 40 * 86400
+    os.utime(ensure_log(proj, "app"), (viejo, viejo))
+    for manifiesto in proj.rglob("done/*.manifest.json"):
+        datos = json.loads(manifiesto.read_text(encoding="utf-8"))
+        datos["completado_en"] = "2000-01-01T00:00:00Z"
+        manifiesto.write_text(json.dumps(datos), encoding="utf-8")
+    materializar(proj)
+    (proj / "otro.txt").write_text("cambio de otra sesion", encoding="utf-8")
+
+    journal.recover(str(proj), ventana_min=0)
+
+    assert journal.entradas(str(proj)) == []
+
+
+def test_un_log_reciente_de_una_sesion_descartada_se_conserva_para_poder_reanudarla(tmp_path):
+    proj, _ = proyecto(tmp_path)
+    turno(proj, sid="app")
+    cierre(proj, sid="app")
+    materializar(proj)
+
+    materializar(proj)
+
+    assert ensure_log(proj, "app").exists()
+
+
+def test_materializar_una_sesion_no_vuelve_a_leer_las_entradas_que_ya_leyo(tmp_path, monkeypatch):
+    proj, _ = proyecto(tmp_path)
+    for n in range(6):
+        journal.write(str(proj), {"fecha": "2026-12-10", "session_id": f"previa-{n}", "reason": "other",
+                                  "iniciativa": "demo", "resumen": f"Sesión {n}", "resumen_por": "determinista",
+                                  "turnos": 3, "decisiones": [], "pendientes": [], "tareas_cambiadas": [],
+                                  "marcadores_cerrados": [], "avisos": [],
+                                  "ficheros_tocados": [{"path": "src/app.py", "cambio": "M"}]}, "hook")
+    (proj / "src" / "app.py").write_text("print(2)\n", encoding="utf-8")
+    for n in range(2):
+        turno(proj, sid="nueva", texto=f"turno {n}")
+    cierre(proj, sid="nueva")
+    lecturas = []
+    real = journal.parse_entry
+    monkeypatch.setattr(journal, "parse_entry", lambda *a, **k: lecturas.append(a) or real(*a, **k))
+
+    materializar(proj)
+
+    leidas = [Path(a[0]).name for a in lecturas]
+    assert len(leidas) == len(set(leidas)), leidas
+
+
+def test_una_entrada_reescrita_se_ve_en_la_lectura_siguiente(tmp_path):
+    proj, _ = proyecto(tmp_path)
+    base = {"fecha": "2026-12-10", "session_id": "s1", "reason": "other", "iniciativa": "demo", "turnos": 3,
+            "resumen_por": "determinista", "decisiones": [], "pendientes": [], "tareas_cambiadas": [],
+            "marcadores_cerrados": [], "avisos": [], "ficheros_tocados": [{"path": "src/app.py", "cambio": "M"}]}
+    journal.write(str(proj), {**base, "resumen": "Primero"}, "hook")
+    assert journal.entradas(str(proj))[0]["resumen"] == "Primero"
+
+    journal.write(str(proj), {**base, "resumen": "Segundo, mas largo que el primero"}, "hook")
+
+    assert [e["resumen"] for e in journal.entradas(str(proj))] == ["Segundo, mas largo que el primero"]
+
