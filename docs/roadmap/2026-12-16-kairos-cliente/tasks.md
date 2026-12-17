@@ -1221,7 +1221,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 
 ### T-26 — Aviso de caducidad a 14 días con el `expires_at` de `kairos-mem status`
 
-- **Descripción**: `/doctor` avisa ⚠ a 14 días o menos de la caducidad y ❌ al caducar, con el `expires_at` de `kairos-mem status --json --root <dir>` (`{logged_in, resource, project_id, scopes, expires_at, capture}`). No usa `token`: el token nunca entra en el plugin. Sin `expires_at` no avisa; con `logged_in: false` o exit 2/3 el remedio es `kairos-mem login`.
+- **Descripción**: `/doctor` avisa ⚠ a 14 días o menos de la caducidad y, al caducar, la sesión sale degradada (⚠, con `kairos-mem login`; nunca como error, para que un backend externo no haga salir `/doctor` con exit 1; texto corregido en el fix1 de la Fase 7), con el `expires_at` de `kairos-mem status --json --root <dir>` (`{logged_in, resource, project_id, scopes, expires_at, capture}`). No usa `token`: el token nunca entra en el plugin. Sin `expires_at` no avisa; con `logged_in: false` o exit 2/3 el remedio es `kairos-mem login`.
 - **Changelog**: `/doctor` avisa 14 días antes de que caduque la credencial de Kairos y dice cómo reconectar.
 - **Estado**: completado
 - **Cerrada**: 2026-12-17
@@ -1557,6 +1557,14 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 **Deuda recibida (revisión intento 2 de la Fase 3, 2026-12-17)**: (1) un CR suelto en el cuerpo hace divergir el gate (modo texto) y `apply` (solo CRLF) en una recertificación; unificar la normalización. (2) El adaptador `kairos` solo acepta la huella normalizada y el curador también la cruda: alinear la aceptación (hoy latente). (3) El frontmatter del candidato de recertificación se compara ya parseado: rechazar claves duplicadas y comentarios, o comparar el texto canónico del frontmatter (CWE-436). Sondas en el scratchpad `kc/f3rev2/probes/`.
 
 **Deuda recibida (revisión intento 2 de la Fase 5, 2026-12-17; 4 Minor de T-34)**: (1) **prioridad alta, regresión**: una `category` en forma de lista tumba la sincronización con TypeError y además se ignora la clave `categoria` (`episodic_relations.py:132`; `curator-gate.py:308`); (2) `_relativa` no normaliza `..` y las rutas con `$HOME` o `%USERPROFILE%` se envían tal cual (`episodic_relations.py:75-80`); (3) el filtro del adaptador comprueba el texto antes de `strip()` (`kairos.py:1659` frente a `:1668`); (4) una ruta absoluta fuera de las comillas invertidas viaja en `evidence_quote` (`episodic_relations.py:104`).
+
+**Evidencia parcial (2026-12-17)** — RED `de75e50`, GREEN `ac9e07a`:
+- Regresión de `category`: una `category` que no es texto ya no tumba la sincronización (`episodic_relations.py`) y la clave `categoria` cuenta como `category`, igual que en `curator-gate.py`.
+- CWE-78 (kairos-mem): lista blanca `_clase_ejecutable` (`.mjs/.cjs/.js` → Node; `.exe` o sin extensión → directo; `.cmd/.bat` → shim; el resto, rechazado), con los espacios y puntos finales quitados antes de mirar la extensión (Windows los ignora). El `node` de `install.json` solo vale si es absoluto, existe y es un ejecutable directo.
+- Otras: `retry_after` no finito (`Infinity`, `NaN`, `1e999`) se descarta sin lanzar; `toca` descarta `..` que escapan y variables de entorno (`$HOME`, `%USERPROFILE%`) y normaliza los `..` internos; una ruta absoluta fuera de las comillas ya no viaja en la `evidence_quote`; el filtro del adaptador quita BOM, marcas de dirección y controles antes de mirar si la ruta es absoluta. La Descripción de T-26 ya no dice «❌ al caducar».
+- `python -m pytest -q skills/knowledge-services/scripts/test_deuda_t32.py` → `55 passed`. Suite completa (`skills/knowledge-services/scripts`, `agent-kits/shared/test_doctor*.py`, `test_seguridad_transversal_kairos_cliente.py`) → `1372 passed, 2 skipped`; una pasada dio rojo intermitente en `test_kairos_entrega_documental.py::test_sync_limita_la_espera_de_un_servidor_bloqueado` (timing bajo carga, 17 min de suite) y pasó 4 veces seguidas después, también el fichero entero (`68 passed`).
+- **Pendiente en T-32** (sigue `en-progreso`): la deuda de la Fase 3 (CR suelto en el cuerpo, huella cruda del curador frente a la normalizada del adaptador, frontmatter de la recertificación comparado ya parseado), que es un cambio en `knowledge-curation.py` y su gate; la prueba del instalador; y archivar el ledger (`ledger-archive.py` dice «nada que archivar» mientras haya tareas sin cerrar, así que solo procede al cerrar la iniciativa).
+
 
 **Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions).
 
