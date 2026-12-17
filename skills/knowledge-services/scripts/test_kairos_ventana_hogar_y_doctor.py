@@ -144,6 +144,7 @@ def test_doctor_abrevia_el_hogar_en_las_filas_del_informe(tmp_path):
     assert salida["exit"] == 0 and salida["proyecto"] == "/p"
 
 
-def test_episodic_relations_reconfigura_los_streams_al_arrancar():
-    texto = (Path(__file__).resolve().parent / "episodic_relations.py").read_text(encoding="utf-8")
-    assert "reconfigure(encoding=" in texto.split("\ndef ")[0]
+def test_episodic_relations_es_una_biblioteca_solo_ascii_que_no_toca_los_streams():
+    datos = (Path(__file__).resolve().parent / "episodic_relations.py").read_bytes()
+    assert datos.isascii(), "un fichero con no ASCII que imprime tendría que declarar su modo de arranque"
+    assert b"reconfigure(" not in datos

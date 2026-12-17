@@ -7,12 +7,6 @@ No nombra ningun backend: cada adaptador decide si las usa y como."""
 
 import posixpath
 import re
-import sys
-
-# Consolas y tuberías de Windows pueden arrancar con una codificación local.
-for _s in (sys.stdin, sys.stdout, sys.stderr):
-    try: _s.reconfigure(encoding="utf-8", errors="replace")
-    except Exception: pass  # noqa: BLE001 — stream sin reconfigure, ya leído o None
 
 VERSION_PREDICADOS = 1
 PREDICADOS = ("tiene_tarea", "toca", "pertenece_a", "tiene_artefacto", "se_apoya_en", "afecta_a")
@@ -41,10 +35,10 @@ def iniciativa_de(slug):
 
 
 def _ventana(linea, fragmento=None):
-    """La línea (o una ventana de 300 caracteres de ella), o None si la línea ENTERA no es segura.
+    """La linea (o una ventana de 300 caracteres de ella), o None si la linea ENTERA no es segura.
 
-    Se valida entera ANTES de recortar: el corte podría caer dentro de una ruta ajena y dejar un trozo con forma de
-    ruta del repo. Una línea insegura no se recorta nunca."""
+    Se valida entera ANTES de recortar: el corte podria caer dentro de una ruta ajena y dejar un trozo con forma de
+    ruta del repo. Una linea insegura no se recorta nunca."""
     linea = linea.strip()
     if not evidencia_segura(linea):
         return None
@@ -101,9 +95,9 @@ def _relativa(ruta, raiz):
 
 
 def _destino_permitido(destino):
-    """Lista blanca fail-closed: SOLO una ruta relativa al repo con caracteres de ruta admitidos; todo lo demás, None.
+    """Lista blanca fail-closed: SOLO una ruta relativa al repo con caracteres de ruta admitidos; todo lo demas, None.
 
-    Se rechazan la raíz, la unidad (también `C:` sin barra), `~` y `$` al inicio, `${`, `%VAR%`, `..`, `:` y `\\`."""
+    Se rechazan la raiz, la unidad (tambien `C:` sin barra), `~` y `$` al inicio, `${`, `%VAR%`, `..`, `:` y `\\`."""
     if not isinstance(destino, str) or not destino or destino != destino.strip():
         return None
     if (destino[0] in "/~$" or _UNIDAD.match(destino) or "${" in destino or _VAR_PORCIENTO.search(destino)
@@ -134,7 +128,7 @@ def evidencia_segura(texto):
     """True si ninguna secuencia de la cita con forma de ruta deja de ser exactamente una ruta del repo admitida.
 
     Fail-closed: `C:\\Users\\Juan persona\\datos`, `/home/x`, `~/x`, `~x`, `D:x`, `file:`, `//srv`, `$HOME/x` o `..`
-    hacen que la relación se descarte entera; no se redacta a medias."""
+    hacen que la relacion se descarte entera; no se redacta a medias."""
     for token in _SEPARADORES_DE_CITA.split(texto):
         token = token.strip(_PUNTUACION_BORDE)
         if not token or not _con_forma_de_ruta(token) or not token.strip("/\\"):

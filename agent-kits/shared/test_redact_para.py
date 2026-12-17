@@ -120,6 +120,133 @@ def test_los_saltados_son_exactamente_5_y_nada_mas_se_puede_saltar():
     assert [caso["id"] for caso in _CONTRATO_PRIVACIDAD["cases"] if "client_pending" in caso] == _IDS_PENDIENTES
 
 
+# ---- El corpus ENTERO: nada queda fuera sin decirlo --------------------------------------------------------------
+# Cada caso del corpus se comprueba con `redactar_para`: lo pactado en `must_remove` desaparece, `must_keep` se conserva, el
+# resultado es estable (redactar dos veces no cambia nada) y un caso con `error` lo lanza. Las únicas excepciones son
+# estas listas, y un caso nuevo que no esté ni cubierto ni en ellas falla.
+
+# El cliente REDACTA DE MÁS que el servidor (es un superconjunto, lo que protege): estos casos piden conservar un texto que el
+# cliente prefiere quitar. `must_remove` sigue exigiéndose; solo se relaja `must_keep`. Decisión de contrato pendiente de
+# confirmar con Kairos si algún día debe conservarlos.
+_SOBRE_REDACCION = frozenset((
+    # casos sueltos de sobre-redacción
+    "json-shadow-stable-text-utf8-bound",
+    "escaped-letter-remains-part-of-name",
+    "entropy-key-keeps-bom",
+    "trailing-escaped-quote",
+    "entropy-no-context",
+    # placeholders en curl
+    "curl-argv-placeholder",
+    "curl-password-placeholder",
+    "curl-password-plain-placeholder",
+    # placeholders YAML
+    "yaml-placeholder-block",
+    # claves cortas con prefijo conocido
+    "sk-live-short",
+    "sk-test-short",
+    "rk-live-short",
+    "glpat-short",
+    "openai-31",
+    "openai-word-boundary",
+    # placeholders en Basic
+    "basic-placeholder-idempotent",
+    "basic-placeholder-with-comma",
+    # espacios Unicode como separador (U+001C a U+00A0)
+    "assignment-space-u001c",
+    "curl-option-space-u001c",
+    "assignment-space-u001d",
+    "curl-option-space-u001d",
+    "assignment-space-u001e",
+    "curl-option-space-u001e",
+    "assignment-space-u001f",
+    "curl-option-space-u001f",
+    "assignment-space-u0085",
+    "curl-option-space-u0085",
+    "assignment-space-u00a0",
+    "curl-option-space-u00a0",
+    # sufijos no ASCII del secreto
+    "non-ascii-secret-suffix-json",
+    "non-ascii-known-secret-json",
+    # secuencias YAML con líneas vacías, comentarios o anclas
+    "yaml-sequence-blank-and-comment-lines",
+    "yaml-sequence-after-anchor-and-tag",
+    "yaml-sequence-comment-after-empty-last-item",
+    "yaml-sequence-field-anchor-before-items",
+    "yaml-sequence-property-then-blanks",
+    "yaml-sequence-comment-on-the-next-line",
+    "yaml-sequence-form-feed-is-not-indentation",
+))
+
+# Familias NUEVAS del corpus 9881e52 que la redacción del cliente todavía NO implementa (el secreto sale tal cual): entornos
+# con setter (`os.environ[...] =`, `setenv`, `set VAR valor`, `Set-Item Env:`...), elementos y atributos XML (`<add key= value=>`,
+# `<password>...</password>`), el signo igual pequeño Unicode y los prefijos placeholder dentro del valor. Se marcan `xfail`
+# estricto: no se saltan sin avisar y, cuando se implementen, el test avisa para sacarlos de la lista. Hace falta una
+# decisión (implementarlas aquí o confirmar que las cubre el servidor) antes de cerrar la puerta de redacción.
+_BRECHA_NUEVA = frozenset((
+    "named-env-python-environ",
+    "named-env-bracket-double-quotes",
+    "named-env-setenv-call",
+    "named-env-go-setenv",
+    "named-env-powershell-set-environment-variable",
+    "named-env-set-with-space",
+    "named-env-fish-set-flags",
+    "named-env-csh-setenv",
+    "named-env-set-after-command-separator",
+    "named-xml-add-key-value",
+    "named-xml-param-name-value",
+    "named-xml-element",
+    "named-xml-element-among-siblings",
+    "named-env-python-setdefault",
+    "named-env-python-putenv",
+    "named-env-rust-set-var",
+    "named-xml-property-name-element",
+    "named-xml-entry-key-element",
+    "named-xml-value-before-key",
+    "named-xml-namespaced-element",
+    "named-xml-element-placeholder-prefix",
+    "named-env-java-set-property",
+    "named-env-fish-set-export",
+    "named-env-powershell-set-item",
+    "named-env-powershell-set-item-positional",
+    "named-env-index-append",
+    "named-env-append-assignment",
+    "named-unicode-small-equals",
+    "named-placeholder-prefix-value",
+    "named-placeholder-inside-value",
+    "named-env-set-placeholder-prefix",
+    "named-unicode-small-equals-basic",
+))
+
+
+def _casos_del_corpus():
+    for caso in _CONTRATO_PRIVACIDAD["cases"]:
+        marcas = []
+        if caso["id"] in _BRECHA_NUEVA:
+            marcas.append(pytest.mark.xfail(strict=True, reason="familia nueva del corpus sin implementar en el cliente"))
+        yield pytest.param(caso, id=caso["id"], marks=marcas)
+
+
+def test_las_listas_de_excepciones_solo_nombran_casos_del_corpus_y_no_se_solapan():
+    assert _SOBRE_REDACCION <= set(_CASOS_CONTRATO) and _BRECHA_NUEVA <= set(_CASOS_CONTRATO)
+    assert not (_SOBRE_REDACCION & _BRECHA_NUEVA)
+    assert (len(_SOBRE_REDACCION), len(_BRECHA_NUEVA)) == (38, 32)
+
+
+@pytest.mark.parametrize("caso", _casos_del_corpus())
+def test_corpus_entero_con_redactar_para(caso):
+    if "client_pending" in caso and caso["client_pending"] != "custom-agents" and not _cumple_el_corpus(caso):
+        pytest.skip(f"lo implementa {caso['client_pending']}")
+    if "error" in caso:
+        with pytest.raises(redact.RedaccionInvalida):
+            redact.redactar_para(caso["input"], MARCA)
+        return
+    salida = redact.redactar_para(caso["input"], MARCA)
+    assert all(fragmento not in salida for fragmento in caso["must_remove"]), salida
+    if caso["id"] not in _SOBRE_REDACCION:
+        assert all(fragmento in salida for fragmento in caso["must_keep"]), salida
+    assert redact.redactar_para(salida, MARCA) == salida, salida
+
+
 @pytest.mark.parametrize("caso_id", [
     "yaml-plain-continuation-after-first-line-text",
     "entropy-yaml-block",

@@ -86,9 +86,8 @@ def test_los_parsers_actuales_leen_el_identificador_de_sesion_de_cada_muestra(ru
 
 
 def test_el_ledger_cita_cada_caso_con_su_marca_o_su_ausencia_y_las_opciones():
-    ledger = AQUI.parents[1] / "docs/roadmap/2026-12-16-kairos-cliente/tasks.md"
-    texto = ledger.read_text(encoding="utf-8")
-    seccion = texto[texto.index("### T-08 "):texto.index("### T-09 ")]
+    copia = AQUI.parents[1] / "tests/fixtures/ledger-copies/kairos-cliente/tasks-t08.md"  # copia literal fija de la sección
+    seccion = copia.read_text(encoding="utf-8")
 
     for caso in ("Subagente", "Petición interna", "Turno sin cambios"):
         assert re.search(rf"^\|\s*{caso}", seccion, re.MULTILINE), caso

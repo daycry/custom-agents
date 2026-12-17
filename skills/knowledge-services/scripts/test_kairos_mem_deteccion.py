@@ -156,7 +156,8 @@ def test_un_contrato_cli_incompatible_degrada_la_fila_con_el_remedio(kairos, tmp
 
 def _vivo(pid):
     if os.name == "nt":
-        salida = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+        salida = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
+                                encoding="utf-8", errors="replace").stdout
         return str(pid) in salida
     try:
         os.kill(pid, 0)
