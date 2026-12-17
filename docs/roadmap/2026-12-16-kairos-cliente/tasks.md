@@ -666,9 +666,9 @@ RED: `agent-kits/shared/test_journal_depuracion.py` falló con 7 failed (depurar
 - [x] [GWT] CA-09 — Dado `approved/` con prefijo dominante distinto del de `taxonomy.json`, Cuando se ejecuta `/setup`, Entonces propone el dominante y avisa de la discrepancia. — verificado: ver «Evidencia» (commits 500412b)
 
 **Subtareas**
-- [ ] RED: `approved/` con prefijo dominante distinto
-- [ ] Cálculo del dominante
-- [ ] Texto en `/setup`
+- [x] RED: `approved/` con prefijo dominante distinto
+- [x] Cálculo del dominante
+- [x] Texto en `/setup`
 
 **Evidencia (2026-12-17)** — RED `8659a62`, GREEN `500412b`:
 - `agent-kits/shared/knowledge-schema.py` calcula el prefijo dominante de `approved/` (ya no existe `backend-config.py` en esa ruta: el `Archivos` se corrige) y `commands/setup.md` lo propone y avisa de la discrepancia; `interop/**` regenerado.
@@ -700,8 +700,8 @@ RED: `skills/knowledge-services/scripts/test_id_prefix_dominante.py` falló con 
 - [x] [GWT] CA-10 — Dado una capacidad opcional desactivada y el resto sano, Cuando se ejecuta `--check`, Entonces la cuenta como «no aplica», sale con 0 y nombra la capacidad que falla si la hay. — verificado: ver «Evidencia» (commits cc26d28)
 
 **Subtareas**
-- [ ] RED: capacidad desactivada y capacidad rota
-- [ ] Estado «no aplica» y salida
+- [x] RED: capacidad desactivada y capacidad rota
+- [x] Estado «no aplica» y salida
 
 **Evidencia (2026-12-17)** — RED `5623808`, GREEN `cc26d28`:
 - `kairos.py` marca `no_aplica` la capacidad desactivada, `knowledge-sync.py --check` no la cuenta como fallo y nombra la que falla; `agent-kits/shared/doctor.py` (añadido al `Archivos`) entiende el estado.
@@ -733,9 +733,9 @@ RED: `skills/knowledge-services/scripts/test_check_no_aplica.py` falló con 1 fa
 - [x] El ensayo no hace red ni escribe en la cola. — verificado: ver «Evidencia» (commits 072c0bb)
 
 **Subtareas**
-- [ ] RED: hitos descartados y enviados
-- [ ] Salida verbosa
-- [ ] Saneado del extracto con `redact.py`
+- [x] RED: hitos descartados y enviados
+- [x] Salida verbosa
+- [x] Saneado del extracto con `redact.py`
 
 **Evidencia (2026-12-17)** — RED `60b9ef2`, GREEN `072c0bb`:
 - `episodic-sync.py --dry-run --verbose` imprime por episodio título, extracto saneado con `redact.py` y motivo (`motivo_episodio` del adaptador, sin red ni escritura en la cola).
@@ -768,10 +768,10 @@ RED: `skills/knowledge-services/scripts/test_episodic_dry_run_verbose.py` falló
 - [x] Idempotencia: el `event_id` de un hito no cambia entre ejecuciones (test). — verificado: ver «Evidencia» (commits 8808d03)
 
 **Subtareas**
-- [ ] RED: evento de hito con y sin `features`
-- [ ] Título y etiquetas
-- [ ] Mapeo lección/decisión
-- [ ] Test de `event_id` estable
+- [x] RED: evento de hito con y sin `features`
+- [x] Título y etiquetas
+- [x] Mapeo lección/decisión
+- [x] Test de `event_id` estable
 
 **Evidencia (2026-12-17)** — RED `c4eb526`, GREEN `8808d03`:
 - Título «<iniciativa> · Diseño|Evaluación|Retro: <título>», etiquetas `iniciativa:`/`artefacto:`/`categoria:` en `payload.tags`, `learning` para la lección y `note` para la decisión; `event_id` independiente de título y etiquetas.
@@ -811,9 +811,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py` f
 - [x] [GWT] CA-13 — Dado un fichero en `docs/knowledge/evidence/<fecha>-<slug>/` con un secreto, Cuando el curador lo usa como fuente, Entonces la evidencia se acepta con el secreto redactado y el original no se copia sin redactar. — verificado: ver «Evidencia» (commits 5253de4)
 
 **Subtareas**
-- [ ] RED: evidencia con un secreto canario
-- [ ] Ruta aceptada y redacción
-- [ ] `curator-gate.py` admite la fuente
+- [x] RED: evidencia con un secreto canario
+- [x] Ruta aceptada y redacción
+- [x] `curator-gate.py` admite la fuente
 
 **Evidencia (2026-12-17)** — RED `c91560d`, GREEN `5253de4`:
 - `knowledge-curation-rules.py` fija la forma de la fuente (`docs/knowledge/evidence/<AAAA-MM-DD>-<slug>/<fichero>`, un nivel, sin `..`) y la valida en `validar_aprobacion` (gate y servicio); el gate comprueba que exista y avisa de que se redactará; `knowledge-curation.py` lee cada evidencia al aprobar (acotada a `MAX_BYTES`, UTF-8), la redacta con `redact.py` y guarda en el registro de la operación solo la ruta, el hash del original, el texto redactado y si cambió algo. El original no se copia ni se toca. Un fallo de lectura, tamaño o codificación da `invalid_evidence_source`.
@@ -859,11 +859,11 @@ RED: `skills/confluence-publish/scripts/test_memory_curation_scope.py` falló co
 - [x] Casos nuevos en `tests/integration/kairos-it.py` (fase `hechos`) para el contrato de los hechos. — verificado: ver «Evidencia» (commits 090d7fb y 7df4efb)
 
 **Subtareas**
-- [ ] RED: un test por predicado y por regla de priorización
-- [ ] Generador neutro en el núcleo (lista de predicados versionada)
-- [ ] Traducción a `facts` en `kairos.py`
-- [ ] Aviso aditivo en `/doctor` con fixture con y sin `temporal_projection`
-- [ ] Casos en `kairos-it.py` y fila en `references/kairos.md`
+- [x] RED: un test por predicado y por regla de priorización
+- [x] Generador neutro en el núcleo (lista de predicados versionada)
+- [x] Traducción a `facts` en `kairos.py`
+- [x] Aviso aditivo en `/doctor` con fixture con y sin `temporal_projection` — movido a T-36 por la replanificación (el aviso sale de `kairos-mem status --json`)
+- [x] Casos en `kairos-it.py` y fila en `references/kairos.md`
 
 **Evidencia (2026-12-17)** — RED `4bed373` y `9383953`, GREEN `090d7fb`:
 - `skills/knowledge-services/scripts/episodic_relations.py` (núcleo, sin backend, red ni procesos): `PREDICADOS` cerrados y versionados (`VERSION_PREDICADOS = 1`), `relacion()` rechaza un predicado fuera de la lista y una evidencia vacía o de varias líneas; `relaciones_del_hito` lee el ledger y los frontmatter (`tiene_tarea`, `toca`, `pertenece_a`, `tiene_artefacto`, `se_apoya_en`, `afecta_a` solo con `afecta_a:` estructurado en un ADR). `episodic-sync.py` las adjunta al hito (`relaciones`); `evidencia` es una línea de la fuente (o un fragmento literal de ella de hasta 300 caracteres, centrado en el fichero cuando la lista `Archivos` es larga).
