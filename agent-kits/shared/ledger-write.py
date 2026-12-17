@@ -187,7 +187,7 @@ def set_states(text, parsed, changes, *, close=False):
         # T-02: `Cerrada` is the date of the CURRENT close. A close (verdict/reconcile) writes today's
         # date over any earlier one; reopening removes it. Earlier closes stay in the review sections.
         closed = [j for j in range(start, stop) if CERRADA_FIELD.match(clean[j])]
-        if close and state == "completado":
+        if close and state in ("completado", "cancelado"):
             date = datetime.date.today().isoformat()
             if closed:
                 lines[closed[0]] = re.sub(r"(:)[^\n]*", r"\1 " + date, lines[closed[0]], count=1)
@@ -308,7 +308,26 @@ def lens_evidence(section, task, decision):
     return decision["fuente"] == "archivo" or (record is not None and task in record["alcance"])
 
 
+def close_cancelled(text, known, tasks):
+    """Añade `Cerrada` (hoy) a las tareas ya canceladas que no la tienen: los ledgers anteriores a que `state` la escribiera."""
+    pending = [task for task in tasks if known[task]["estado"] == "cancelado"]
+    if not pending:
+        return text
+    clean = LINT.sin_vallas(text).split("\n")
+    lines = _source_lines(text)
+    today = datetime.date.today().isoformat()
+    for task in pending:
+        start, stop, _ = task_range(text, task, clean)
+        if any(CERRADA_FIELD.match(clean[j]) for j in range(start, stop)):
+            continue
+        hits = [i for i in range(start, stop) if TASK_STATE_FIELD.match(clean[i])]
+        need(len(hits) == 1, "ambiguous_state", 1)
+        lines[hits[0]] = lines[hits[0]].rstrip("\n") + f"\n- **Cerrada**: {today}\n"
+    return "".join(lines)
+
+
 def reconcile(text, parsed, known, tasks, path, notes):
+    text = close_cancelled(text, known, tasks)
     latest = LINT.latest_reviews(LINT.secciones_revision(text))
     decided = decide(text, path)
     changes = {}
@@ -444,7 +463,8 @@ def transform(text, parsed, args):
                              for section in LINT.secciones_revision(text)),
                      "review_open", 1, STATE_REVIEW_OPEN)
                 args.notes.append(f"{args.task}: {STATE_MANUAL_CLOSE}")
-            return set_states(text, parsed, {args.task: args.state})
+            # `cancelado` cierra la tarea como `completado`: el archivador exige `Cerrada` en las dos.
+            return set_states(text, parsed, {args.task: args.state}, close=args.state == "cancelado")
         start, stop, clean = task_range(text, args.task)
         lines = _source_lines(text)
         single_line(args.test, 512)
