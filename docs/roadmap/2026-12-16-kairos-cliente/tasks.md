@@ -1543,7 +1543,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 4,67h · real —
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
@@ -2067,4 +2067,26 @@ Pendiente de revisión; sin veredicto.
 
 Selección (`review-lens-select`, `d1082dc~1..7188ddd`): C marcada · D no marcada.
 Lentes: A con hallazgos · B sin hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 4 Minor. Por tarea: T-29 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-32 - fix1 verificado en recertify, toca y lanzamiento; 1 Important nuevo (se lanza el destino del enlace) y 5 Minor al fix2 (T-32)
+
+**Veredicto del plugin**: gaps (T-32)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-32"],"hallazgos":[{"correccion":"fix2: clasificar sobre la ruta resuelta pero lanzar la ruta original normalizada cuando su propio nombre clasifica igual y no lleva sufijos de punto, espacio o separador","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:143,245,312 (sonda probe/linux_symlink.py en python:3.11-slim)","gap":"se lanza el destino resuelto del enlace y no el enlace: los lanzadores que eligen programa por su nombre de invocacion, como Volta o snap, dejan de funcionar y kairos-mem falla con JSONDecodeError","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-32"]},{"correccion":"fix2","estado":"pendiente","evidencia":"skills/knowledge-services/scripts/test_t32_fix1.py:33","gap":"el RED principal del punto 1 pasa con el codigo anterior porque solo exige error y que no se cree pwned; no comprueba la clase del candidato ni el mensaje","grado":"Minor","id":"H2","origen":["A"],"reclasificado_desde":null,"tareas":["T-32"]},{"correccion":"fix2: exigir que el hijo llegue a arrancar","estado":"pendiente","evidencia":"skills/knowledge-services/scripts/test_kairos_mem_deteccion.py:212-213","gap":"las pruebas de muerte del arbol pasan aunque no se lance nada: un mutante con OSError en el lanzador da verde","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-32"]},{"correccion":"fix2: diagnostico propio de ruta no resoluble","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:143,210","gap":"si resolve estricto falla con OSError el diagnostico dice que es un shim .cmd y desde el PATH se descarta sin aviso","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-32"]},{"correccion":"fix2: ampliar los caracteres permitidos sin admitir raices, unidades, home ni sintaxis de variable","estado":"pendiente","evidencia":"skills/knowledge-services/scripts/episodic_relations.py:34","gap":"la lista blanca de toca descarta rutas legitimas con corchetes, parentesis, dolar intermedio, acentos o espacios","grado":"Minor","id":"H5","origen":["B"],"reclasificado_desde":null,"tareas":["T-32"]},{"correccion":"fix2: lista blanca, la relacion se descarta si la cita contiene cualquier secuencia con forma de ruta que no sea una ruta del repo admitida","estado":"pendiente","evidencia":"skills/knowledge-services/scripts/episodic_relations.py:24-40,69; skills/knowledge-services/backends/kairos.py:2242","gap":"la cita sigue con lista de formas prohibidas: UNC tras parentesis, ~usuario y unidad sin barra pasan, y una ruta con espacios se redacta solo hasta el espacio (CWE-200); clase abierta","grado":"Minor","id":"H6","origen":["C"],"reclasificado_desde":null,"tareas":["T-32"]}],"id":"R2:T-32","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-32":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"lanzamiento de binarios y rutas enviadas al servidor"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"d6ff279~1..c8b42e7"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | se lanza el destino resuelto del enlace y no el enlace: los lanzadores que eligen programa por su nombre de invocacion, como Volta o snap, dejan de funcionar y kairos-mem falla con JSONDecodeError (B) | T-32 | pendiente: fix2: clasificar sobre la ruta resuelta pero lanzar la ruta original normalizada cuando su propio nombre clasifica igual y no lleva sufijos de punto, espacio o separador | skills/knowledge-services/backends/kairos.py:143,245,312 (sonda probe/linux_symlink.py en python:3.11-slim) |
+| 2 | Minor | el RED principal del punto 1 pasa con el codigo anterior porque solo exige error y que no se cree pwned; no comprueba la clase del candidato ni el mensaje (A) | T-32 | pendiente: fix2 | skills/knowledge-services/scripts/test_t32_fix1.py:33 |
+| 3 | Minor | las pruebas de muerte del arbol pasan aunque no se lance nada: un mutante con OSError en el lanzador da verde (A) | T-32 | pendiente: fix2: exigir que el hijo llegue a arrancar | skills/knowledge-services/scripts/test_kairos_mem_deteccion.py:212-213 |
+| 4 | Minor | si resolve estricto falla con OSError el diagnostico dice que es un shim .cmd y desde el PATH se descarta sin aviso (B) | T-32 | pendiente: fix2: diagnostico propio de ruta no resoluble | skills/knowledge-services/backends/kairos.py:143,210 |
+| 5 | Minor | la lista blanca de toca descarta rutas legitimas con corchetes, parentesis, dolar intermedio, acentos o espacios (B) | T-32 | pendiente: fix2: ampliar los caracteres permitidos sin admitir raices, unidades, home ni sintaxis de variable | skills/knowledge-services/scripts/episodic_relations.py:34 |
+| 6 | Minor | la cita sigue con lista de formas prohibidas: UNC tras parentesis, ~usuario y unidad sin barra pasan, y una ruta con espacios se redacta solo hasta el espacio (CWE-200); clase abierta (C) | T-32 | pendiente: fix2: lista blanca, la relacion se descarta si la cita contiene cualquier secuencia con forma de ruta que no sea una ruta del repo admitida | skills/knowledge-services/scripts/episodic_relations.py:24-40,69; skills/knowledge-services/backends/kairos.py:2242 |
+
+Selección (`review-lens-select`, `d6ff279~1..c8b42e7`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 5 Minor. Por tarea: T-32 con hallazgos.
 <!-- fin del registro de revisión -->
