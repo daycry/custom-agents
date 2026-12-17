@@ -3237,6 +3237,7 @@ def main(argv=None):
             ap.error("--probe-ollama requires --runtime codex or opencode")
         native["probe_ollama"] = args.probe_ollama
     inf = diagnostico(args.root, args.plugin_root, hoy, verbose=args.verbose, **native)
+    crudo = inf                     # la proyección del panel sale de aquí: su `scope_key` es un hash de la raíz REAL
     inf = abreviar_hogar(inf)      # la única frontera de salida: ningún campo del informe se salta la anonimización
     if args.panel_json:
         try:
@@ -3247,7 +3248,7 @@ def main(argv=None):
             redact_spec = importlib.util.spec_from_file_location('doctor_panel_redact', os.path.join(HERE, 'redact.py'))
             redactor = importlib.util.module_from_spec(redact_spec)
             redact_spec.loader.exec_module(redactor)
-            print(redactor.redactar(json.dumps(projection.project(inf), ensure_ascii=False, indent=2)))
+            print(redactor.redactar(json.dumps(projection.project(crudo), ensure_ascii=False, indent=2)))
         except (OSError, ValueError, TypeError, KeyError, ImportError, AttributeError, SyntaxError):
             print('doctor: portable panel report unavailable', file=sys.stderr)
             return 2

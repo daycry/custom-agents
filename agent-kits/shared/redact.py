@@ -956,11 +956,13 @@ def _fin_entrecomillado(texto, inicio, barras, comilla):
 _MARCADOR_ABIERTO_RE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*")
 
 
-def _fin_sin_comillas(texto, inicio):
-    """Localiza el delimitador del valor sin dejar una comilla escapada suelta."""
+def _fin_sin_comillas(texto, inicio, tope=None):
+    """Localiza el delimitador del valor sin dejar una comilla escapada suelta. Con `tope`, el valor no pasa de ahí
+    (la cabecera de otra asignación sensible): la búsqueda no recorre el resto del texto en cada nombre."""
+    tope = len(texto) if tope is None else tope
     desde = inicio
     while True:
-        corte = _FIN_VALOR_RE.search(texto, desde)
+        corte = _FIN_VALOR_RE.search(texto, desde, tope)
         if corte is not None and corte[0] == "}":
             # La llave que cierra un `${NOMBRE}` dentro del valor no lo termina (`DB_PASS=${P}cola`).
             apertura = texto.rfind("${", inicio, corte.start())
@@ -969,7 +971,7 @@ def _fin_sin_comillas(texto, inicio):
                 continue
         break
     if corte is None:
-        return len(texto)
+        return tope
     if corte[0] == ")" and corte.end() == len(texto):
         return corte.end()
     if corte[0] not in "\"'" or corte.start() == inicio or texto[corte.start() - 1] != "\\":
@@ -979,9 +981,9 @@ def _fin_sin_comillas(texto, inicio):
     aperturas = {}
     cursor = corte.start()
     while True:
-        corte = _FIN_VALOR_LEGADO_RE.search(texto, cursor)
+        corte = _FIN_VALOR_LEGADO_RE.search(texto, cursor, tope)
         if corte is None:
-            return len(texto)
+            return tope
         k = corte.start()
         if texto[k] not in "\"'" or k == inicio or texto[k - 1] != "\\":
             return k
@@ -1539,7 +1541,7 @@ def _nombres_para(texto):
 
 _NOMBRE_FORMA = r"(?P<name>[A-Za-z_][A-Za-z0-9_.-]{2,127})"
 # os.environ['NOMBRE'] = v, process.env["NOMBRE"] = v, ENV['NOMBRE'] = v, y `+= v`.
-_FORMA_INDICE_RE = re.compile(r"""\[[ \t]*(?P<quote>["'])""" + _NOMBRE_FORMA + r"""(?P=quote)[ \t]*\][ \t]*\+?=(?![=~])[ \t]*""")
+_FORMA_INDICE_RE = re.compile(r"""\[[ \t]*(?P<quote>["'])""" + _NOMBRE_FORMA + r"""(?P=quote)[ \t]*\][ \t]*\+?[=\uFE66\uFF1D](?![=~])[ \t]*""")
 # setenv('NOMBRE', 'v'), os.Setenv, putenv, env::set_var, SetEnvironmentVariable, setdefault y System.setProperty.
 _FORMA_LLAMADA_RE = re.compile(
     r"""(?<![A-Za-z0-9_])(?:setenv|putenv|set_var|SetEnvironmentVariable|setdefault|setProperty)[ \t]*\([ \t]*"""
@@ -1549,18 +1551,23 @@ _FORMA_LLAMADA_RE = re.compile(
 _FORMA_SET_RE = re.compile(
     r"(?:^|(?<=[\r\n;&|(]))[ \t]*(?:set|setenv)(?:[ \t]+--?[A-Za-z][A-Za-z-]*)*[ \t]+"
     r"(?P<name>[A-Z_][A-Z0-9_]{2,127})[ \t]+(?=[^ \t\r\n=])")
+# set -x nombre v (fish): con al menos una bandera el nombre puede ir en minúsculas (`set -x api_token v`).
+_FORMA_SET_BANDERA_RE = re.compile(
+    r"(?:^|(?<=[\r\n;&|(]))[ \t]*(?:set|setenv)(?:[ \t]+--?[A-Za-z][A-Za-z-]*)+[ \t]+"
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_]{2,127})[ \t]+(?=[^ \t\r\n=])")
 # Set-Item -Path Env:NOMBRE -Value v y New-Item Env:NOMBRE v (PowerShell).
 _FORMA_ENV_ITEM_RE = re.compile(
-    r"""(?<![A-Za-z0-9_-])(?:Set|New)-Item[ \t]+(?:-(?:Path|LiteralPath)[ \t]+)?(?P<quote>["']?)Env:"""
+    r"""(?<![A-Za-z0-9_-])(?:Set|New)-Item[ \t]+(?:-(?:Path|LiteralPath)[ \t]+)?(?P<quote>["']?)Env:[\\/]?"""
     + _NOMBRE_FORMA + r"""(?P=quote)[ \t]+(?:-Value[ \t]+)?(?=[^ \t\r\n])""", re.IGNORECASE | re.ASCII)
 # <add key="NOMBRE" value="v"/> y <param name="NOMBRE" value="v"/>.
 _FORMA_XML_AJUSTE_RE = re.compile(
     r"""(?<![A-Za-z0-9_:.-])(?:key|name)[ \t\r\n]*=[ \t\r\n]*(?P<quote>["'])""" + _NOMBRE_FORMA
-    + r"""(?P=quote)[ \t\r\n]+value[ \t\r\n]*=[ \t\r\n]*(?=["'])""", re.IGNORECASE | re.ASCII)
+    + r"""(?P=quote)(?:[ \t\r\n]+[A-Za-z_][A-Za-z0-9_:.-]*[ \t\r\n]*=[ \t\r\n]*(?:"[^"<>]*"|'[^'<>]*'))*"""
+    + r"""[ \t\r\n]+value[ \t\r\n]*=[ \t\r\n]*(?=["'])""", re.IGNORECASE | re.ASCII)
 # <NOMBRE>v</NOMBRE> y <ns:NOMBRE>v</ns:NOMBRE>: un elemento cuyo texto llega hasta su propia etiqueta de cierre.
 _FORMA_XML_ELEMENTO_RE = re.compile(
     r"<(?P<prefix>(?:[A-Za-z_][A-Za-z0-9_.-]{0,63}:)?)" + _NOMBRE_FORMA
-    + r"(?:[ \t\r\n][^<>]*)?(?<!/)>(?=[^<]*</(?P=prefix)(?P=name)[ \t\r\n]*>)")
+    + r"(?:[ \t\r\n][^<>]*)?(?<!/)>(?=<!\[CDATA\[|[^<]*</(?P=prefix)(?P=name)[ \t\r\n]*>)")
 # <property name="NOMBRE">v</property>, <entry key="NOMBRE">v</entry> y <add value="v" key="NOMBRE"/>.
 _XML_ETIQUETA_RE = re.compile(r"<(?P<tag>[A-Za-z_][A-Za-z0-9_.:-]{0,127})[ \t\r\n](?P<attributes>[^<>]*)>")
 _XML_ATRIBUTO_CLAVE_RE = re.compile(
@@ -1568,6 +1575,7 @@ _XML_ATRIBUTO_CLAVE_RE = re.compile(
     re.IGNORECASE | re.ASCII)
 _XML_ATRIBUTO_VALOR_RE = re.compile(r"""(?<![A-Za-z0-9_:.-])value[ \t\r\n]*=[ \t\r\n]*(?=["'])""", re.IGNORECASE | re.ASCII)
 _XML_FIN_CIERRE_RE = re.compile(r"[ \t\r\n]*>")
+_XML_HIJO_VALOR_RE = re.compile(r"[ \t\r\n]*<value(?:[ \t\r\n][^<>/]*)?>", re.IGNORECASE | re.ASCII)
 
 
 def _formas_xml_con_atributos(texto):
@@ -1582,14 +1590,18 @@ def _formas_xml_con_atributos(texto):
                 valor = _XML_ATRIBUTO_VALOR_RE.search(atributos, 0, atributo.start())
                 siguiente = texto.find("<", etiqueta.end())
                 nombre = etiqueta["tag"]
-                cerrada = bool(not atributos.endswith("/") and siguiente >= 0 and texto.startswith("/", siguiente + 1)
+                cerrada = bool(siguiente >= 0 and texto.startswith("/", siguiente + 1)
                                and texto.startswith(nombre, siguiente + 2)
                                and _XML_FIN_CIERRE_RE.match(texto, siguiente + 2 + len(nombre)))
+                # `<property name="n"><value>v</value></property>`: el valor es el texto del hijo `<value>`.
+                hijo = None if cerrada or atributos.endswith("/") else _XML_HIJO_VALOR_RE.match(texto, etiqueta.end())
             if valor is not None and valor.start() < atributo.start():
                 # El valor va primero: se lee como el valor de la clave que le sigue.
                 yield valor.start() + desplazamiento, desde, hasta, valor.end() + desplazamiento, "="
             if cerrada:
                 yield etiqueta.end() - 1, desde, hasta, etiqueta.end(), ">"
+            elif hijo:
+                yield hijo.end() - 1, desde, hasta, hijo.end(), ">"
 
 
 def _formas_con_nombre(texto):
@@ -1606,12 +1618,13 @@ def _formas_con_nombre(texto):
         for m in patron.finditer(texto):
             formas.append((m.start("quote"), m.end(), m.start("name"), m.end("name"), "="))
     if "set" in texto:
-        for m in _FORMA_SET_RE.finditer(texto):
-            formas.append((m.start("name"), m.end(), m.start("name"), m.end("name"), "="))
+        for patron in (_FORMA_SET_RE, _FORMA_SET_BANDERA_RE):
+            for m in patron.finditer(texto):
+                formas.append((m.start("name"), m.end(), m.start("name"), m.end("name"), "="))
     if ":" in texto:
         for m in _FORMA_ENV_ITEM_RE.finditer(texto):
             formas.append((m.start("name"), m.end(), m.start("name"), m.end("name"), "="))
-    if "</" in texto:
+    if "</" in texto or "<![CDATA[" in texto:
         for m in _FORMA_XML_ELEMENTO_RE.finditer(texto):
             formas.append((m.start(), m.end(), m.start("name"), m.end("name"), ">"))
     if "<" in texto and "=" in texto:
@@ -1689,23 +1702,59 @@ def _es_null_json(texto, nombre, valor, marcador):
     return anterior >= 0 and (texto[anterior] in "{," or texto.endswith(marcador, 0, anterior + 1))
 
 
+def _nombre_sensible(texto, comienzo, desde_nombre, hasta_nombre):
+    """Si el nombre hallado en `texto` es el de un secreto; devuelve el nombre normalizado o None."""
+    nombre = texto[desde_nombre:hasta_nombre]
+    normalizado = _normalizar_nombre_secreto(nombre)
+    es_java = nombre.startswith("D") and texto[comienzo] == "-"
+    if _es_nombre_normalizado_secreto(normalizado) or es_java and es_nombre_secreto(nombre[1:]):
+        return normalizado
+    return None
+
+
+def _siguientes_sensibles(texto, nombres):
+    """Para cada nombre, el índice del siguiente nombre sensible (o `len(nombres)`), calculado una sola vez."""
+    siguientes = [len(nombres)] * len(nombres)
+    proximo = len(nombres)
+    for indice in range(len(nombres) - 1, -1, -1):
+        siguientes[indice] = proximo
+        comienzo, _, desde, hasta, _ = nombres[indice]
+        if _nombre_sensible(texto, comienzo, desde, hasta) is not None:
+            proximo = indice
+    return siguientes
+
+
+def _cabecera_anidada(nombres, siguientes, indice, inicio):
+    """Comienzo de la primera asignación sensible que arranca a partir de `inicio`, o None."""
+    siguiente = siguientes[indice]
+    while siguiente < len(nombres) and nombres[siguiente][0] < inicio:
+        siguiente = siguientes[siguiente]
+    return nombres[siguiente][0] if siguiente < len(nombres) else None
+
+
 def _asignaciones_para(texto, marcador):
     """Sustituye por el marcador cada valor de una asignación sensible."""
     partes, posicion = [], 0
     lineas = _LineasYaml(texto)
-    for comienzo, inicio, desde_nombre, hasta_nombre, operador in _nombres_con_formas_para(texto):
+    nombres = list(_nombres_con_formas_para(texto))
+    siguientes = _siguientes_sensibles(texto, nombres)
+    for indice, (comienzo, inicio, desde_nombre, hasta_nombre, operador) in enumerate(nombres):
         if comienzo < posicion:
             continue
         nombre = texto[desde_nombre:hasta_nombre]
-        nombre_normalizado = _normalizar_nombre_secreto(nombre)
-        es_java = nombre.startswith("D") and texto[comienzo] == "-"
-        if not (_es_nombre_normalizado_secreto(nombre_normalizado)
-                or es_java and es_nombre_secreto(nombre[1:])):
+        nombre_normalizado = _nombre_sensible(texto, comienzo, desde_nombre, hasta_nombre)
+        if nombre_normalizado is None:
             continue
         if operador == ">":
             # El texto de un elemento XML con nombre de secreto, hasta su etiqueta de cierre: solo lo salva ser
             # entero un valor seguro (o un booleano de un `*_pass`).
-            fin = texto.find("<", inicio)
+            if texto.startswith("<![CDATA[", inicio):
+                # El contenido de una sección CDATA es el valor; sin cierre, todo el resto lo es.
+                inicio += 9
+                fin = texto.find("]]>", inicio)
+                fin = len(texto) if fin < 0 else fin
+            else:
+                fin = texto.find("<", inicio)
             valor = texto[inicio:fin]
             es_pass = nombre_normalizado.lower().endswith("_pass")
             if (fin > inicio and valor.strip(_ASCII_SPACE) and not _es_valor_seguro(valor, marcador)
@@ -1792,7 +1841,12 @@ def _asignaciones_para(texto, marcador):
         else:
             inicio_valor = esquema.end() if esquema else inicio
             seguro = _PREFIJO_SEGURO_RE.match(texto, inicio_valor) if esquema else None
-            fin = seguro.end() if seguro else _fin_sin_comillas(texto, inicio_valor)
+            # El "valor" sin comillas no pasa de la cabecera de OTRA asignación sensible: su secreto va detrás y no
+            # puede quedar dentro de un valor ya consumido. Este valor se acorta hasta esa cabecera, que se analiza sola.
+            anidada = _cabecera_anidada(nombres, siguientes, indice, inicio_valor)
+            fin = seguro.end() if seguro else _fin_sin_comillas(texto, inicio_valor, anidada)
+            if anidada is not None and fin > anidada:
+                fin = anidada
             if esquema and esquema.re is _BASIC_PARA_RE and fin > inicio_valor:
                 while texto[fin - 1] != "=" and (continuacion := _BASIC_CONTINUACION_RE.match(texto, fin)):
                     sangria, cuerpo = continuacion.groups()
