@@ -1,21 +1,22 @@
 {
   "origen": "repo knowledge-graphs, `server/memory_platform/privacy.py`",
-  "commit": "a24d937d725e312c0f66ae69bec78cdbe424d4d1",
-  "ultimo_cambio_de_redaccion": "a24d937",
-  "ultimo_cambio_del_fichero": "a24d937",
-  "sha256": "258edf55f948f41dfd5efc2600b98b42d26260cc7b91efd265dfec4dcc427897",
-  "sha256_bytes_origen": "cd7bd0b2a1ab1159038c6c13eab806557c1eeb96da0a4aa838ac886495d50367",
+  "commit": "9881e5229b4a1f8bc90f104ede23e53cd1820c03",
+  "ultimo_cambio_de_redaccion": "9881e52",
+  "ultimo_cambio_del_fichero": "9881e52",
+  "sha256": "db18cd40fa324a336be167d6b3b1958f5407f1048535595ac4aa05ec5d1e9308",
+  "sha256_bytes_origen": "d64fbb493556bdef57e06118f4552e295b248f4d81be3d2e52b614ba388ffe21",
   "sha256_sobre": "bytes del blob Git de origen con los finales de linea normalizados a LF",
   "copia": "privacy-oracle-copy.py",
-  "fecha": "2026-12-11",
+  "fecha": "2026-12-17",
   "proposito": "Oraculo de pruebas de redaccion por destino: copia integra del comprobador del servidor. El test sustituye su dependencia .errors.",
   "deriva": "tests/integration/privacy-oracle-drift.py compara el sha256 del servidor (variable KAIROS_REPO_DIR).",
   "copias_adicionales": {
     "privacy-client-copy.mjs": {
       "origen": "repo knowledge-graphs, `client/lib/privacy.mjs`",
-      "ultimo_cambio_del_fichero": "a24d937",
-      "sha256": "e5ee6d78240d7641a285d6aa6d2dc6c1dd45e08c01ebc08aabdd1840a1c827ba",
-      "sha256_bytes_origen": "e5ee6d78240d7641a285d6aa6d2dc6c1dd45e08c01ebc08aabdd1840a1c827ba"
+      "commit": "9881e5229b4a1f8bc90f104ede23e53cd1820c03",
+      "ultimo_cambio_del_fichero": "6a13203",
+      "sha256": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b",
+      "sha256_bytes_origen": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b"
     },
     "redaction-cases-copy.json": {
       "origen": "repo knowledge-graphs, `docs/contracts/redaction-cases.json`",
