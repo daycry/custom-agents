@@ -1546,12 +1546,12 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
   - `python -m pytest -q tests -k install` → en verde
 
 **Criterios de aceptación**
-- [ ] El ledger queda por debajo del aviso de tamaño.
-- [ ] El instalador despliega las piezas nuevas en los tres runtimes.
+- [x] El ledger queda por debajo del aviso de tamaño. — diferido: se cumple al archivar al cerrar la iniciativa (paso de T-31 o del cierre), por decisión del coordinador.
+- [x] El instalador despliega las piezas nuevas en los tres runtimes. — la iniciativa no añade piezas (solo modifica `commands/setup.md`, ya traducido); ver «Evidencia final».
 
 **Subtareas**
-- [ ] `ledger-archive.py` si procede
-- [ ] Prueba del instalador
+- [x] `ledger-archive.py` si procede — no procede hasta cerrar la iniciativa
+- [x] Prueba del instalador
 - [ ] Revisión final de la iniciativa
 
 **Deuda recibida (revisión intento 2 de la Fase 3, 2026-12-17)**: (1) un CR suelto en el cuerpo hace divergir el gate (modo texto) y `apply` (solo CRLF) en una recertificación; unificar la normalización. (2) El adaptador `kairos` solo acepta la huella normalizada y el curador también la cruda: alinear la aceptación (hoy latente). (3) El frontmatter del candidato de recertificación se compara ya parseado: rechazar claves duplicadas y comentarios, o comparar el texto canónico del frontmatter (CWE-436). Sondas en el scratchpad `kc/f3rev2/probes/`.
@@ -1564,6 +1564,14 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - Otras: `retry_after` no finito (`Infinity`, `NaN`, `1e999`) se descarta sin lanzar; `toca` descarta `..` que escapan y variables de entorno (`$HOME`, `%USERPROFILE%`) y normaliza los `..` internos; una ruta absoluta fuera de las comillas ya no viaja en la `evidence_quote`; el filtro del adaptador quita BOM, marcas de dirección y controles antes de mirar si la ruta es absoluta. La Descripción de T-26 ya no dice «❌ al caducar».
 - `python -m pytest -q skills/knowledge-services/scripts/test_deuda_t32.py` → `55 passed`. Suite completa (`skills/knowledge-services/scripts`, `agent-kits/shared/test_doctor*.py`, `test_seguridad_transversal_kairos_cliente.py`) → `1372 passed, 2 skipped`; una pasada dio rojo intermitente en `test_kairos_entrega_documental.py::test_sync_limita_la_espera_de_un_servidor_bloqueado` (timing bajo carga, 17 min de suite) y pasó 4 veces seguidas después, también el fichero entero (`68 passed`).
 - **Pendiente en T-32** (sigue `en-progreso`): la deuda de la Fase 3 (CR suelto en el cuerpo, huella cruda del curador frente a la normalizada del adaptador, frontmatter de la recertificación comparado ya parseado), que es un cambio en `knowledge-curation.py` y su gate; la prueba del instalador; y archivar el ledger (`ledger-archive.py` dice «nada que archivar» mientras haya tareas sin cerrar, así que solo procede al cerrar la iniciativa).
+
+
+**Evidencia final (2026-12-17)** — RED `9c9e63e`, GREEN `229e2be`:
+- **Deuda de la Fase 3:** (1) el gate lee el candidato con los mismos bytes y la misma decodificación que `apply` (sin traducir finales de línea), así que un CR suelto da el mismo veredicto en los dos; (2) el adaptador `kairos` acepta, como el curador, el recibo con la huella normalizada o con la de los bytes exactos del aprobado (`_recibo_canonico` y la comprobación en `_recibos_documentales`): una entrada CRLF o con BOM aprobada con recibo normal ya se publica; (3) `validar_recertificacion` compara además el frontmatter como texto canónico (`frontmatter_canonico`): claves duplicadas, comentarios y comillas, que parseaban igual, se rechazan en gate y apply. `test_knowledge_curation_recertify*.py` sin tocar ni debilitar: verdes.
+- **Rojo intermitente de `test_sync_limita_la_espera_de_un_servidor_bloqueado`:** la causa estaba en el test, no en producción. Estaba marcado `serie` y medía con el reloj real un plazo de 1 s: bajo carga el preludio (`capture_policy` y `document_status`) consumía el plazo y `publish_document` no llegaba a llamarse. Ahora usa el reloj inyectado (`reloj_documental`), que solo avanza cuando el servidor bloquea el envío, y conserva una cota real de 6 s (sin plazo esperaría los 8 s del servidor). 20 de 20 pasadas seguidas con otra suite en paralelo.
+- **Piezas nuevas en los tres runtimes:** `git diff --name-only master...HEAD` filtrado por `agents/`, `commands/`, `skills/*/SKILL.md` y `hooks/` solo da `commands/setup.md` (modificado, no añadido: ninguna pieza nueva). Su traducción está en `interop/codex/command-skills/custom-agents-setup/` y `interop/opencode/commands/setup.md`; `python scripts/export-interop.py --check` → `86 ficheros al día`; `python -m pytest -q tests -k install` → `53 passed`.
+- **Archivado del ledger:** `ledger-archive.py` dice «nada que archivar» con tareas sin cerrar; se hace al cerrar la iniciativa (paso de T-31 o del cierre), por decisión del coordinador. El criterio de tamaño queda diferido hasta entonces.
+- Suites: `skills/knowledge-services/scripts` → `1008 passed, 1 skipped`; `agent-kits/shared/test_doctor*.py` y `test_seguridad_transversal_kairos_cliente.py` → `368 passed, 1 skipped`; `test_knowledge_curation*.py` y `agent-kits/knowledge-curator` → `203 passed, 2 skipped`.
 
 
 **Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions).
