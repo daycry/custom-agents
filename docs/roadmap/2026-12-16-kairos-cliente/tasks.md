@@ -46,9 +46,9 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2) | 6 | 6 | 100.0% | 0 / 26,9h | 0 / 14,4h | 0 / 3,6h | 0 / 10,32M |
 | Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3) | 2 | 5 | 40.0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,6h | 0 / 4,51M |
 | Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4) | 3 | 11 | 27.3% | 0 / 15,6h | 0 / 7,8h | 0 / 1,95h | 0 / 5,59M |
-| Fase 8 — Cierre transversal (C-07, parte final) | 0 | 5 | 0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,58h | 0 / 4,52M |
+| Fase 8 — Cierre transversal (C-07, parte final) | 1 | 5 | 20.0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,58h | 0 / 4,52M |
 | Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 0 | 1 | 0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
-| **TOTAL** | **17** | **40** | **42.5%** | **0 / 109,2h** | **0 / 60,3h** | **0 / 15,1h** | **0 / 43,22M** |
+| **TOTAL** | **18** | **40** | **45.0%** | **0 / 109,2h** | **0 / 60,3h** | **0 / 15,1h** | **0 / 43,22M** |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Cimientos transversales (C-07) | 2 | 2 | 100.0% | 0 / 7h | 0 / 4,5h | 0 / 1,12h | 0 / 3,23M |
 
@@ -1445,7 +1445,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 - **Descripción**: Documentar lo que entrega esta iniciativa (diagnóstico del cliente MCP, filtro y depuración del journal, `recertify`, hitos con relaciones, detección y llamadas por `kairos-mem` y `--status`) con su espejo EN, entradas de `[Unreleased]`/`[Sin publicar]` desde el ledger (skill `changelog-sync`) y regenerar interop. Se mide la huella de contexto por si `/setup` creció. El CHANGELOG describe solo lo ya hecho aquí. La v5.0.0, la guía de migración y la retirada del transporte son de la iniciativa `memoria-proveedor` (absorbió T-38, T-39 y T-40); aquí solo se cita el reparto de la memoria del 2026-12-17 y la dependencia de `kairos-mem` (contrato CLI v1 y de memoria v1).
 - **Changelog**: Documentación y CHANGELOG al día con el cliente Kairos, y los tres runtimes regenerados.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-18
 - **Tiempo humano**: est. 3,27h · real —
 - **Tiempo IA (ejec.)**: est. 2,1h · real —
 - **Supervisión**: est. 0,53h (≈25 % IA) · real —
@@ -1553,7 +1554,7 @@ RED: `agent-kits/shared/test_redact_para.py (corpus, oraculo y cliente revendori
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4,67h · real —
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
@@ -2078,3 +2079,38 @@ Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 Selección (`review-lens-select`, `2645ec5..66f4c31`): C marcada · D no marcada.
 Lentes: A con hallazgos · B sin hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-30 limpia, T-31 con hallazgos.
 <!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 6: T-32 - fix5 corrige el Important del panel y la asercion con punto; 0 Critical ni Important, 2 Minor (asercion debil del alcance y scope_key sin sal) - ultimo intento del ciclo 2 (T-32)
+
+Pendiente de revisión; sin veredicto.
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-32"],"hallazgos":[{"correccion":"afirmar status accepted","estado":"pendiente","evidencia":"agent-kits/shared/test_doctor.py:69","gap":"la asercion del test nuevo del panel solo exige distinto de scope_mismatch y pasaria con incompatible o scope_unbound","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-32"]},{"correccion":"HMAC con sal local o id de alcance aleatorio persistido","estado":"pendiente","evidencia":"agent-kits/shared/doctor.py:3240,3251; agent-kits/shared/diagnostic-report.py:35-38","gap":"--panel-json publica scope_key como sha256 sin sal de la raiz real, que contiene el usuario y es adivinable por diccionario (CWE-760)","grado":"Minor","id":"H2","origen":["C"],"reclasificado_desde":null,"tareas":["T-32"]}],"id":"R6:T-32","intento":6,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-32":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"marcada a mano: el diff toca la redaccion de secretos y la anonimizacion de rutas personales"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"66f4c31..bea9c2d"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | la asercion del test nuevo del panel solo exige distinto de scope_mismatch y pasaria con incompatible o scope_unbound (B) | T-32 | pendiente: afirmar status accepted | agent-kits/shared/test_doctor.py:69 |
+| 2 | Minor | --panel-json publica scope_key como sha256 sin sal de la raiz real, que contiene el usuario y es adivinable por diccionario (CWE-760) (C) | T-32 | pendiente: HMAC con sal local o id de alcance aleatorio persistido | agent-kits/shared/doctor.py:3240,3251; agent-kits/shared/diagnostic-report.py:35-38 |
+
+Selección (`review-lens-select`, `66f4c31..bea9c2d`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-32 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-30 - rutas de la Verificacion corregidas; sin hallazgos (T-30)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-30"],"hallazgos":[],"id":"R2:T-30","intento":2,"lentes":{"A":"sin-hallazgos","B":"sin-hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-30":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"marcada a mano: el diff toca la redaccion de secretos y la anonimizacion de rutas personales"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"66f4c31..bea9c2d"},"version":1}
+```
+
+Selección (`review-lens-select`, `66f4c31..bea9c2d`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 0 Minor. Por tarea: T-30 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-31 - fix1 corrige la cabecera absorbida y las variantes; 2 Important nuevos (regresion con cabecera pegada al valor y ReDoS en la forma XML) y 2 Minor (T-31)
+
+**Veredicto del plugin**: gaps (T-31)
