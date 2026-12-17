@@ -2015,3 +2015,40 @@ Lentes: A sin hallazgos · B sin hallazgos · C con hallazgos · D no aplica. Re
 Selección (`review-lens-select`, `d7b1231..2645ec5`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 2 Important, 4 Minor. Por tarea: T-32 con hallazgos.
 <!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 5: T-32 - fix4 corrige 5 de los 6 hallazgos del intento 4; 1 Important nuevo (el panel pierde el alcance por anonimizar antes de proyectar) y el Minor de la asercion con punto sigue - ciclo 2 (T-32)
+
+**Veredicto del plugin**: gaps (T-32)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-32"],"hallazgos":[{"correccion":"fix5: proyectar el panel desde el informe crudo y anonimizar solo --json y Markdown; test con la raiz bajo HOME sin scope_mismatch","estado":"pendiente","evidencia":"agent-kits/shared/doctor.py:3240; agent-kits/shared/diagnostic-report.py:81,146","gap":"regresion del fix4: abreviar_hogar corre antes de --panel-json, la proyeccion calcula scope_key sobre ~/proyecto y consume con la raiz real devuelve scope_mismatch en todo proyecto dentro del hogar","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-32"]},{"correccion":"fix5: construir la entrada como cadena con el punto y afirmar que lo lleva antes de comparar","estado":"pendiente","evidencia":"skills/knowledge-services/scripts/test_kairos_ruta_resuelta_y_toca_por_lista_blanca.py:47,54","gap":"el hallazgo 6 del intento 4 sigue: pathlib quita el punto al construir la ruta, la entrada nunca lleva /./ y la asercion queda vacia","grado":"Minor","id":"H2","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-32"]}],"id":"R5:T-32","intento":5,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-32":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"marcada a mano: el diff toca la redaccion de secretos y la anonimizacion de rutas personales"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"2645ec5..66f4c31"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | regresion del fix4: abreviar_hogar corre antes de --panel-json, la proyeccion calcula scope_key sobre ~/proyecto y consume con la raiz real devuelve scope_mismatch en todo proyecto dentro del hogar (B) | T-32 | pendiente: fix5: proyectar el panel desde el informe crudo y anonimizar solo --json y Markdown; test con la raiz bajo HOME sin scope_mismatch | agent-kits/shared/doctor.py:3240; agent-kits/shared/diagnostic-report.py:81,146 |
+| 2 | Minor | el hallazgo 6 del intento 4 sigue: pathlib quita el punto al construir la ruta, la entrada nunca lleva /./ y la asercion queda vacia (A, B) | T-32 | pendiente: fix5: construir la entrada como cadena con el punto y afirmar que lo lleva antes de comparar | skills/knowledge-services/scripts/test_kairos_ruta_resuelta_y_toca_por_lista_blanca.py:47,54 |
+
+Selección (`review-lens-select`, `2645ec5..66f4c31`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 1 Minor. Por tarea: T-32 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 1: T-30 y T-31 - corpus 9881e52 y revendorizacion correctos y sin ReDoS; 1 Important (las formas nuevas dejan salir el secreto de una asignacion pegada) y 2 Minor (T-30, T-31)
+
+**Veredicto del plugin**: gaps (T-31)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-30","T-31"],"hallazgos":[{"correccion":"fix1: no saltar un nombre sensible cuyo valor acaba despues de la posicion; casos de regresion con las 5 reproducciones y aviso a Kairos para su corpus","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:1697,1542-1563,1624,959-968","gap":"las formas nuevas set, Set-Item Env, os.environ y la llave de placeholder absorben la cabecera de otra asignacion sensible y su secreto sale, cuando la base lo redactaba (CWE-532); el oraculo 9881e52 hace lo mismo","grado":"Important","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-31"]},{"correccion":"fix1: cubrirlas en el cliente, sobre-redactar es aceptable, y proponerlas al corpus de Kairos","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:503,1542,1553,1557-1563","gap":"variantes cercanas que salen en base y en HEAD: atributo entre key y value, CDATA, value de Spring, Set-Item Env con barra, os.environ con signo igual pequeno o de ancho completo (CWE-532)","grado":"Minor","id":"H2","origen":["C"],"reclasificado_desde":null,"tareas":["T-31"]},{"correccion":"fix1: corregir las rutas de la Verificacion","estado":"pendiente","evidencia":"docs/roadmap/2026-12-16-kairos-cliente/tasks.md:1475","gap":"la Verificacion cita tests/test_context_footprint.py y tests/test_source_snapshot.py, que viven en agent-kits/shared, y el comando literal no corre ningun test","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-30"]}],"id":"R1:T-30,T-31","intento":1,"lentes":{"A":"hallazgos","B":"sin-hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-30":"limpia","T-31":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"marcada a mano: el diff toca la redaccion de secretos y la anonimizacion de rutas personales"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"2645ec5..66f4c31"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | las formas nuevas set, Set-Item Env, os.environ y la llave de placeholder absorben la cabecera de otra asignacion sensible y su secreto sale, cuando la base lo redactaba (CWE-532); el oraculo 9881e52 hace lo mismo (C) | T-31 | pendiente: fix1: no saltar un nombre sensible cuyo valor acaba despues de la posicion; casos de regresion con las 5 reproducciones y aviso a Kairos para su corpus | agent-kits/shared/redact.py:1697,1542-1563,1624,959-968 |
+| 2 | Minor | variantes cercanas que salen en base y en HEAD: atributo entre key y value, CDATA, value de Spring, Set-Item Env con barra, os.environ con signo igual pequeno o de ancho completo (CWE-532) (C) | T-31 | pendiente: fix1: cubrirlas en el cliente, sobre-redactar es aceptable, y proponerlas al corpus de Kairos | agent-kits/shared/redact.py:503,1542,1553,1557-1563 |
+| 3 | Minor | la Verificacion cita tests/test_context_footprint.py y tests/test_source_snapshot.py, que viven en agent-kits/shared, y el comando literal no corre ningun test (A) | T-30 | pendiente: fix1: corregir las rutas de la Verificacion | docs/roadmap/2026-12-16-kairos-cliente/tasks.md:1475 |
+
+Selección (`review-lens-select`, `2645ec5..66f4c31`): C marcada · D no marcada.
+Lentes: A con hallazgos · B sin hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-30 limpia, T-31 con hallazgos.
+<!-- fin del registro de revisión -->
