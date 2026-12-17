@@ -66,7 +66,7 @@ def test_panel_json_con_la_raiz_bajo_el_hogar_conserva_el_alcance_del_proyecto_r
     reporte = importlib.util.module_from_spec(spec_r)
     spec_r.loader.exec_module(reporte)
     consumido = reporte.consume(json.loads(salida), project=str(proyecto))
-    assert consumido.get('status') != 'scope_mismatch', consumido
+    assert consumido['status'] == 'accepted', consumido
 
 
 def test_json_modes_are_mutually_exclusive(tmp_path):

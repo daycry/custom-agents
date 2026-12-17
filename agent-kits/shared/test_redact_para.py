@@ -169,8 +169,11 @@ def _cumple_el_payload(caso):
         return "error" in caso
     if "error" in caso:
         return False
+    # Se compara con lo que el corpus espera, con `[REDACTED]` y `[PRIVATE]` normalizados al marcador de este cliente:
+    # un caso sin `must_remove` no se da por cumplido sin comprobar nada.
+    esperado = json.loads(json.dumps(caso["expect"], ensure_ascii=False).replace("[REDACTED]", MARCA).replace("[PRIVATE]", MARCA))
     texto = json.dumps(limpio, ensure_ascii=False)
-    return all(fragmento not in texto for fragmento in caso["must_remove"])
+    return limpio == esperado and all(fragmento not in texto for fragmento in caso["must_remove"])
 
 
 def test_el_corpus_trae_13_payloads_todos_de_kairos_mem():

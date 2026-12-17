@@ -1551,6 +1551,9 @@ RED: `agent-kits/shared/test_redact_para.py (corpus, oraculo y cliente revendori
 - **Casos pendientes:** cambia el número. Con `5443126` hay 28 casos con `client_pending: kairos-mem` (antes 5): 14 de `<private>` (sin cerrar, etiqueta cortada, bloque dentro de un secreto…), que se saltan porque los implementa kairos-mem, y 14 `named-*` que este cliente SÍ cumple y que ya no se pueden saltar (`test_los_pendientes_con_nombre_los_cumple_este_cliente`). `payload_cases` (13, todos kairos-mem) se cubren con `redactar_estructura_para`: se cumplen 4 (un payload sin bloque, uno con el bloque cerrado y los 2 que el servidor rechaza, que este cliente también rechaza) y se saltan 9, la lista cerrada de los de bloque abierto; `test_los_payloads_saltados_son_exactamente_los_de_bloque_abierto` fija esa lista.
 - Suites: `test_redact_para.py` (corpus entero con el oráculo nuevo), `test_redact.py`, `test_redact_cabecera_sensible_anidada.py` (29 pasan; 22 fallaban antes): `3382 passed, 44 skipped` con doctor, diagnostic-report y panel.
 
+
+RED: `agent-kits/shared/test_redact_cabecera_sensible_anidada.py` falló con 14 failed: el secreto del exterior sale cuando una cabecera sensible empieza en el valor o pegada a caracteres de nombre (12 de las 13 pegadas y el fuzz con prefijo secreto); y la forma XML con atributos intermedios es cuadratica (key=password x 4000 tarda 6 s) · 2026-12-18.
+
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.

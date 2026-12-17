@@ -62,9 +62,35 @@ def test_el_secreto_no_sale_en_ninguna_forma_pegada_ni_cercana(texto):
     assert MARCADOR in salida
 
 
-def test_la_cabecera_anidada_se_conserva_y_solo_se_sustituye_el_valor():
-    assert limpio('set -x API_TOKEN token: hunter2xyz') == 'set -x API_TOKEN token: ' + MARCADOR
-    assert limpio('password=${PW}api_key="hunter2xyz"') == 'password=${PW}api_key="' + MARCADOR + '"'
+def test_el_valor_exterior_se_sustituye_entero_y_el_secreto_anidado_tambien():
+    # Como el servidor (corpus 5443126): el exterior llega a su fin natural y el valor de la cabecera anidada se analiza aparte.
+    assert limpio('set -x API_TOKEN token: hunter2xyz') == 'set -x API_TOKEN ' + MARCADOR + ' ' + MARCADOR
+    assert limpio('password=${PW}api_key="hunter2xyz"') == 'password=' + MARCADOR + '"' + MARCADOR + '"'
+    assert limpio('DB_PASS=token: hunter2xyz') == 'DB_PASS=' + MARCADOR + ' ' + MARCADOR
+
+
+# fix2: una cabecera que empieza en el valor, o pegada a caracteres de nombre, es parte del SECRETO del exterior.
+PEGADAS = [
+    ("PASSWORD=SuperSecret=", ["SuperSecret"]),
+    ("export GITHUB_TOKEN=ghx_Abcdef123456MySecret=", ["Abcdef123456MySecret"]),
+    ("auth_token=AbCdEf123Token=", ["AbCdEf123"]),
+    ("DB_PASS=p4ss-key=", ["p4ss"]),
+    ("DB_PASS=a1b2c3d4e5_token= more", ["a1b2c3d4e5"]),
+    ("password: Winter2024-pass:x", ["Winter2024"]),
+    ("SECRET_KEY=django-insecure-abc123secret_key=zz", ["django-insecure", "abc123"]),
+    ("SESSION_SECRET=Zm9vYmFyYmF6apiKey=", ["Zm9vYmFyYmF6"]),
+    ("PASSWORD=Sup3rS3cret.password=changeme", ["Sup3rS3cret"]),
+    ("API_KEY=x9Kq2LmZpA8_token=", ["x9Kq2LmZpA8"]),
+    ("export DB_PASSWORD=R3dis_Pass:2024", ["R3dis"]),
+    ("password=hunter2xyz.token=abc", ["hunter2xyz"]),
+    ("password=p@ss.w0rd_secret=[REDACTED]", ["p@ss"]),
+]
+
+
+@pytest.mark.parametrize("texto,secretos", PEGADAS, ids=[caso[0] for caso in PEGADAS])
+def test_una_cabecera_pegada_al_valor_no_deja_salir_el_secreto_del_exterior(texto, secretos):
+    salida = limpio(texto)
+    assert not [secreto for secreto in secretos if secreto in salida], salida
 
 
 def test_un_valor_sin_comillas_que_no_contiene_otra_cabecera_se_sigue_sustituyendo_entero():
@@ -102,6 +128,22 @@ def test_para_cualquier_asignacion_sensible_pegada_tras_otra_el_secreto_nunca_sa
     assert not fallos, fallos[:5]
 
 
+PREFIJOS_SECRETOS = ["", "-", ".", "_"]
+
+
+def test_un_prefijo_secreto_pegado_a_la_cabecera_anidada_nunca_sale():
+    """Diferencial contra el comportamiento que ya redactaba (66f4c31): un valor sin comillas llegaba a su fin natural, así que
+    el prefijo secreto pegado a otra cabecera (separador vacío, `-`, `.` o `_`) no puede salir por ver una cabecera dentro."""
+    fallos = []
+    for exterior, nombre, interior, union in itertools.product(EXTERIORES, NOMBRES_EXTERIORES, INTERIORES, PREFIJOS_SECRETOS):
+        valor = "PrefijoSecreto" + union + interior.format(s=SECRETO)
+        texto = exterior.format(n=nombre, v=valor)
+        salida = limpio(texto)
+        if "PrefijoSecreto" in salida or SECRETO in salida:
+            fallos.append((texto, salida))
+    assert not fallos, fallos[:5]
+
+
 def test_tres_asignaciones_encadenadas_dejan_los_tres_valores_fuera():
     for texto in ('set -x API_TOKEN password="s1xxxxxx"api_key="s2xxxxxx"secret=s3xxxxxx',
                   'DB_PASS=token: s1xxxxxx secret: s2xxxxxx password=s3xxxxxx'):
@@ -120,7 +162,11 @@ def _cpu(texto):
 
 
 @pytest.mark.serie
-@pytest.mark.parametrize("base", ["password=${PW}api_key=", "set -x API_TOKEN password=", "DB_TOKEN=", "token="])
+@pytest.mark.parametrize("base", [
+    "password=${PW}api_key=", "set -x API_TOKEN password=", "DB_TOKEN=", "token=",
+    'key="password" ',                                      # `_FORMA_XML_AJUSTE_RE`: atributos intermedios sin acotar (CWE-1333)
+    '<add key="password" a="1" ', '<password><![CDATA[', '<property name="password"><value ', "set -x ",
+    "Set-Item Env:", "os.environ['A'] ", 'name="password" xdt:a="1" '])
 def test_el_coste_de_las_cabeceras_pegadas_es_lineal(base):
     chico, grande = _cpu(base * 4000), _cpu(base * 16000)
     # x4 de entrada: lineal da ~4; cuadratico, ~16. Con suelo de 50 ms y margen amplio para una maquina cargada.
