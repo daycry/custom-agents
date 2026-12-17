@@ -460,12 +460,13 @@ def lanzar_mem(script, raiz, env_mem, hogar, *opciones):
 
 
 def sembrar_journal_con_secretos(raiz, slug, hogar):
+    """Un journal con credenciales en formato `Bearer …`, que la redacción compartida sí reconoce."""
     ruta = raiz / "docs/knowledge/journal" / f"{slug}.md"
     ruta.parent.mkdir(parents=True, exist_ok=True)
     entrada = sha256(slug.encode("ascii")).hexdigest()
     ruta.write_text(
         f"---\nfecha: {datetime.now(timezone.utc).isoformat()}\nsession_id: {slug}\ncaptura_hasta: {entrada}\n"
-        f"resumen: Se probó con {CLAVE} y el token {TOKEN} desde {hogar}\\trabajo y /home/persona-ficticia/x\n---\n",
+        f"resumen: Se probó con Authorization: Bearer {CLAVE} y luego Bearer {TOKEN} en el proyecto\n---\n",
         encoding="utf-8")
 
 
@@ -545,7 +546,10 @@ def flujo_mem_check(arnes, tmp_path, kairos):
 
 def flujo_mem_episodica(salida, codigo):
     def flujo(arnes, tmp_path, kairos):
-        respuestas = {"call:remember": _respuesta_con_secretos(salida, codigo), "status": {"exit": 0, "stdout": STATUS_MEM}}
+        politica = {"content": [{"type": "text", "text": "{}"}], "isError": False, "structuredContent": {
+            "project_id": PROYECTO, "capture_mode": "summary", "capture_allowed": True}}
+        respuestas = {"call:remember": _respuesta_con_secretos(salida, codigo), "call:capture_policy": {
+            "exit": 0, "stdout": politica}, "status": {"exit": 0, "stdout": STATUS_MEM}}
         return _flujo_subproceso_mem(SCRIPTS / "episodic-sync.py", ("--backend", "integracion"), arnes, tmp_path,
                                      respuestas, sembrar=True)
     return flujo

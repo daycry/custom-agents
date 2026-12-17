@@ -355,7 +355,12 @@ _DEFINITIVOS_MEM = {"not_logged_in": (_LOGIN, "No hay sesión de Kairos para est
                     "insufficient_scope": (_LOGIN_ESCRITURA, "El acceso de kairos-mem no permite esta operación"),
                     "resource_mismatch": ("Corrige `project_id` o el enlace `.kairos/project.json`",
                                           "El proyecto configurado no coincide con el enlace de kairos-mem; no se envió nada")}
-_SERVER_CODE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
+_SERVER_CODE = re.compile(r"[a-z]+(?:_[a-z]+){0,5}")                 # forbidden, not_found, validation_error...
+
+
+def _puede_escribir(cfg):
+    """Con kairos-mem escribe la propia CLI (no hay clave de escritura local); con claves, solo si hay `write_key_file`."""
+    return _modo_mem(cfg) or bool(cfg.get("write_key_file"))
 
 
 def _modo_mem(cfg):
@@ -397,6 +402,8 @@ def _traducir_error_mem(salida, datos, escritura):
     if codigo == "rejected":
         servidor = detalle.get("server_code")
         servidor = servidor if isinstance(servidor, str) and _SERVER_CODE.fullmatch(servidor) else None
+        if servidor is not None and _motor_entrega()._cargar_compartido("redact").redactar(servidor) != servidor:
+            servidor = None                                                 # un código que parece un secreto no sale
         partes = ", ".join(x for x in ((f"HTTP {http}" if http else None), servidor) if x)
         extra = {"http_status": http} if http else {}
         if servidor:
@@ -984,7 +991,7 @@ def _health_kairos_mem(cfg):
                 "capacidades": [_fila("sesi\u00f3n", "Sin sesi\u00f3n de Kairos", _LOGIN), *avisos]}
     proyecto_status = datos.get("project_id") if "project_id" in datos else cfg["project_id"]
     if proyecto_status != cfg["project_id"]:
-        enlace = (f"el enlace de kairos-mem apunta a {proyecto_status!r}" if isinstance(proyecto_status, str)
+        enlace = ("el enlace de kairos-mem apunta a otro proyecto" if isinstance(proyecto_status, str)
                   else "este directorio no tiene enlace de kairos-mem")
         remedio = f"Ejecuta `kairos-mem link {cfg['project_id']}` en este proyecto o corrige `project_id`"
         return {"estado": "degradado", "detalle": f"El `project_id` configurado no coincide: {enlace}",
@@ -1938,7 +1945,7 @@ def _aprobaciones_documentales(entries, raiz_declarada):
 
 def plan(entries, cfg):
     """Prepara los cuerpos inmutables de entradas ya enrutadas, con sus recibos."""
-    if not cfg.get("write_key_file"):
+    if not _puede_escribir(cfg):
         return []
     raiz = Path(os.path.abspath(cfg.get("_root", ".")))
     proyecto = cfg["project_id"]
@@ -1963,9 +1970,9 @@ def apply(ops, cfg):
     ) for op in ops):
         return {"ok": False, "aplicados": [], "estado": "no_implementado",
                 "detalle": "Operaci\u00f3n no implementada todav\u00eda"}
-    if not ops and not cfg.get("write_key_file"):
+    if not ops and not _puede_escribir(cfg):
         return {"ok": True, "aplicados": [], "estado": "sin_cambios"}
-    if not cfg.get("write_key_file"):
+    if not _puede_escribir(cfg):
         return {"ok": False, "aplicados": [], "estado": "configuracion", "detalle": "Falta la clave de escritura"}
     raiz = Path(cfg.get("_root", ".")).resolve()
     proyecto = cfg["project_id"]
@@ -2424,7 +2431,7 @@ def motivo_episodio(episodio, cfg):
 
 def politica_captura(cfg):
     """Sondea con la clave de escritura y distingue denegación de fallo de la sonda."""
-    if not cfg.get("write_key_file"):
+    if not _puede_escribir(cfg):
         return {"permitida": False, "detalle": "Sin clave de escritura"}
     try:
         cliente, _ = _cliente_escritura(_config_documental(cfg, escritura=True))
