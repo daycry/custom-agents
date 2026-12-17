@@ -67,6 +67,22 @@ Todo lo que va hacia Kairos pasa por `kairos-mem` (plugin aparte, v1.0.0); este 
 
 Después ejecuta `kairos-mem version --json`: exige `contracts.cli` igual a `"1"` (si no, error con el remedio de actualizar `kairos-mem`) y expone `contracts.memory`. Sin `memory` compatible, la memoria de sesión queda no disponible con un aviso y el resto del adaptador sigue. Si `kairos-mem` no está, el error dice «instala kairos-mem» con el comando.
 
+## Llamadas con `kairos-mem call` y sus códigos de salida
+
+Sin `read_key_file` ni `write_key_file` en la configuración, todas las llamadas del adaptador son `kairos-mem call <herramienta> --json --root <proyecto> --project <id> --timeout-ms <5000 lectura | 40000 escritura>`, con los argumentos por stdin. El token nunca entra en este proceso: no se usa `kairos-mem token`, no se leen ficheros de credenciales y no se importa el cliente MCP propio. El estado de la sesión sale de `kairos-mem status --json --root <proyecto>` (permisos, `features.temporal_projection`).
+
+| Salida | Qué hace el adaptador |
+|---|---|
+| 0 | Resultado de la herramienta; un `isError` conserva las reglas de estado de `errores.json` |
+| 2, 3, 6 | Se queda en la cola, aplazada con backoff, y el remedio nombra `kairos-mem login` o `kairos-mem login --scope write` |
+| 4 | Configuración: el proyecto no coincide con el enlace y no se envió nada |
+| 5 | Se reintenta respetando `retry_after` |
+| 7 | Dead-letter con `http_status` y `server_code` |
+| 8 | Incierta: se reintenta con el mismo `event_id` y se concilia con `event_status`, nunca se descarta |
+| 64 | Error del plugin: falla en alto |
+
+Ningún secreto se escribe en el repo, el journal, los logs ni los errores: el stderr de `kairos-mem` no se copia a ninguna salida.
+
 ## Interpretar los remedios de `/doctor`
 
 | Fila o síntoma | Qué revisar |

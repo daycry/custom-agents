@@ -189,6 +189,166 @@ def negociar_kairos_mem(env=None, home=None):
             "memoria_sesion": memoria == _MEM_MEMORIA, "avisos": avisos}
 
 
+# --- Llamadas con `kairos-mem call` y traducción de sus códigos de salida (CLI v1) ---
+# El token nunca entra en este proceso: no se usa `kairos-mem token`, no se leen ficheros de credenciales
+# y no se importa el cliente MCP propio. Lo que no se puede enviar se queda en la cola con su remedio.
+_LIMITE_CUERPO = 262_144
+_PLAZO_LECTURA_MS = 5_000
+_PLAZO_ESCRITURA_MS = 40_000
+_LOGIN = "Ejecuta `kairos-mem login`"
+_LOGIN_ESCRITURA = "Ejecuta `kairos-mem login --scope write`"
+_CODIGOS_MEM = {2: "not_logged_in", 3: "expired", 4: "resource_mismatch", 5: "transient",
+                6: "insufficient_scope", 7: "rejected", 8: "uncertain", 64: "usage"}
+_DEFINITIVOS_MEM = {"not_logged_in": (_LOGIN, "No hay sesión de Kairos para este proyecto"),
+                    "expired": (_LOGIN, "La sesión de Kairos caducó o fue revocada"),
+                    "insufficient_scope": (_LOGIN_ESCRITURA, "El acceso de kairos-mem no permite esta operación"),
+                    "resource_mismatch": ("Corrige `project_id` o el enlace `.kairos/project.json`",
+                                          "El proyecto configurado no coincide con el enlace de kairos-mem; no se envió nada")}
+_SERVER_CODE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
+
+
+def _modo_mem(cfg):
+    """Sin ficheros de clave en la configuración, todo va por kairos-mem (no hay modo heredado nuevo)."""
+    return isinstance(cfg, dict) and "read_key_file" not in cfg and "write_key_file" not in cfg
+
+
+@lru_cache(maxsize=1)
+def _reglas_errores_herramienta():
+    ruta = Path(__file__).resolve().parent / "kairos_assets" / "errores.json"
+    return tuple(json.loads(ruta.read_text(encoding="utf-8"))["rules"])
+
+
+def _fallo_mem(error, estado, causa, **extra):
+    return {"untrusted": True, "error": error, "status": estado, "causa": causa, **extra}
+
+
+def _entero_o_none(valor, minimo, maximo):
+    return valor if type(valor) is int and minimo <= valor <= maximo else None
+
+
+def _traducir_error_mem(salida, datos, escritura):
+    codigo = _CODIGOS_MEM.get(salida)
+    detalle = datos.get("error") if isinstance(datos, dict) and isinstance(datos.get("error"), dict) else {}
+    if codigo is None or detalle.get("code") not in (None, codigo):
+        codigo = detalle.get("code") if detalle.get("code") in _CODIGOS_MEM.values() else None
+    if codigo == "usage" or (codigo is None and salida == 64):
+        raise KairosMemError("kairos-mem rechazó los argumentos de la llamada (error de uso del plugin)")
+    if codigo in _DEFINITIVOS_MEM:
+        remedio, motivo = _DEFINITIVOS_MEM[codigo]
+        return _fallo_mem(codigo, "configuracion", f"{motivo}. {remedio}", remedio=remedio)
+    http = _entero_o_none(detalle.get("http_status"), 100, 599)
+    if codigo == "transient":
+        espera = detalle.get("retry_after")
+        extra = {"http_status": http} if http else {}
+        if type(espera) in (int, float) and 0 <= espera < 86_400:
+            extra["retry_after"] = max(1, int(-(-espera // 1)))
+        return _fallo_mem(codigo, "transitorio", "Kairos no está disponible ahora; se reintentará", **extra)
+    if codigo == "rejected":
+        servidor = detalle.get("server_code")
+        servidor = servidor if isinstance(servidor, str) and _SERVER_CODE.fullmatch(servidor) else None
+        partes = ", ".join(x for x in ((f"HTTP {http}" if http else None), servidor) if x)
+        extra = {"http_status": http} if http else {}
+        if servidor:
+            extra["server_code"] = servidor
+        return _fallo_mem(codigo, "permanente",
+                          f"Kairos rechazó la entrada ({partes or 'sin detalle'}). Corrige el contenido o comprueba que el "
+                          "acceso llega al proyecto", **extra)
+    if codigo == "uncertain":
+        return _fallo_mem(codigo, "incierto", "La escritura se cortó tras enviarse; se concilia con event_status")
+    # Salida desconocida o sin JSON: una escritura nunca se descarta; una lectura se puede repetir.
+    return _fallo_mem("transport_error", "incierto" if escritura else "transitorio",
+                      f"kairos-mem terminó con un código inesperado ({salida})")
+
+
+def _traducir_resultado_mem(resultado):
+    if not isinstance(resultado, dict) or type(resultado.get("isError", False)) is not bool:
+        return _fallo_mem("invalid_response", "transitorio", "Respuesta de kairos-mem no válida")
+    if not resultado.get("isError"):
+        return {"untrusted": True, "result": resultado, "http_status": 200}
+    fallo = _fallo_mem("tool_error", "permanente", "La herramienta de Kairos devolvió un error", http_status=200)
+    contenido = resultado.get("content")
+    if isinstance(contenido, list) and len(contenido) == 1 and isinstance(contenido[0], dict) \
+            and isinstance(contenido[0].get("text"), str) and len(contenido[0]["text"]) <= 4096:
+        texto = contenido[0]["text"]
+        fallo["message"] = texto
+        for regla in _reglas_errores_herramienta():
+            coincide = re.fullmatch(regla["pattern"], texto)
+            if coincide:
+                fallo["status"] = regla["status"]
+                espera = coincide.groupdict().get("retry_after")
+                if espera:
+                    fallo["retry_after"] = int(espera)
+                break
+    return fallo
+
+
+class ClienteKairosMem:
+    """Misma interfaz que el cliente MCP (`call_tool`), pero ejecutando `kairos-mem call` sin shell."""
+
+    # El plazo lo impone kairos-mem con --timeout-ms; esto solo protege de un proceso que no responde.
+    holgura_s = 10
+
+    def __init__(self, raiz, proyecto, *, plazo_lectura_ms=_PLAZO_LECTURA_MS, plazo_escritura_ms=_PLAZO_ESCRITURA_MS):
+        self._raiz, self._proyecto = str(raiz), proyecto
+        self._plazos = (plazo_lectura_ms, plazo_escritura_ms)
+
+    def _ejecutar(self, argumentos, entrada, ms, escritura):
+        env = dict(os.environ)
+        hallado = localizar_kairos_mem(env)
+        if hallado is None:
+            raise KairosMemError("kairos-mem no está disponible: " + _MEM_INSTALAR)
+        orden = _lanzador_kairos_mem(hallado["ruta"], env) + argumentos
+        try:
+            hecho = subprocess.run(orden, input=entrada, capture_output=True, env=env, timeout=ms / 1000 + self.holgura_s)
+        except subprocess.TimeoutExpired:
+            return _fallo_mem("timeout", "incierto" if escritura else "transitorio", "kairos-mem excedió el plazo")
+        except OSError:
+            raise KairosMemError("No se pudo ejecutar kairos-mem; reinstálalo o comprueba KAIROS_MEM_BIN") from None
+        try:
+            datos = json.loads(hecho.stdout.decode("utf-8", errors="replace"))
+        except (ValueError, RecursionError):
+            datos = None
+        return hecho.returncode, datos
+
+    def call_tool(self, nombre, argumentos, *, write=False):
+        ms = self._plazos[1 if write else 0]
+        try:
+            cuerpo = json.dumps(argumentos, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        except (TypeError, ValueError, RecursionError):
+            return _fallo_mem("invalid_request", "permanente", "La solicitud no es JSON válido")
+        resultado = self._ejecutar(["call", nombre, "--json", "--root", self._raiz, "--project", self._proyecto,
+                                    "--timeout-ms", str(ms)], cuerpo, ms, write)
+        if isinstance(resultado, dict):
+            return resultado
+        salida, datos = resultado
+        if salida == 0:
+            return _traducir_resultado_mem(datos)
+        return _traducir_error_mem(salida, datos, write)
+
+    def status(self):
+        """`kairos-mem status --json --root <dir>`: {"datos": {...}} o el mismo error traducido."""
+        resultado = self._ejecutar(["status", "--json", "--root", self._raiz], None, self._plazos[0], False)
+        if isinstance(resultado, dict):
+            return resultado
+        salida, datos = resultado
+        if salida == 0 and isinstance(datos, dict):
+            return {"datos": datos}
+        return _traducir_error_mem(salida, datos, False) if salida else _fallo_mem(
+            "invalid_response", "transitorio", "Respuesta de status no válida")
+
+
+def _cliente_kairos_mem(cfg):
+    proyecto = cfg.get("project_id")
+    _validar_proyecto(proyecto)
+    lectura = cfg.get("timeout_ms", _PLAZO_LECTURA_MS)
+    escritura = cfg.get("write_timeout_ms", _PLAZO_ESCRITURA_MS)
+    if any(type(ms) not in (int, float) or not 0 < ms < float("inf") for ms in (lectura, escritura)):
+        raise ValueError("`timeout_ms` y `write_timeout_ms` deben ser plazos positivos")
+    return ClienteKairosMem(Path(cfg.get("_root", ".")).resolve(), proyecto,
+                            plazo_lectura_ms=int(min(lectura, _PLAZO_LECTURA_MS)),
+                            plazo_escritura_ms=int(min(escritura, _PLAZO_ESCRITURA_MS)))
+
+
 @lru_cache(maxsize=1)
 def _recursos_mcp():
     directorio = Path(__file__).resolve().parent
@@ -343,8 +503,8 @@ def _leer_clave(cfg, campo, raiz):
 def campos_config():
     """Campos que se pueden solicitar sin leer claves ni conectar al servidor."""
     return [
-        {"nombre": "base_url", "tipo": "string", "secreto": False, "requerido": True,
-         "ayuda": "URL base del servicio o URL del endpoint MCP con base_url_is_endpoint=true. "
+        {"nombre": "base_url", "tipo": "string", "secreto": False, "requerido": False,
+         "ayuda": "Solo para el modo con claves propias (sin kairos-mem). URL base del servicio o URL del endpoint MCP con base_url_is_endpoint=true. "
                   "En modo base, un sufijo /mcp o /mcp/ se normaliza a /mcp/. "
                   "Usa una IP privada o localhost para un destino local."},
         {"nombre": "base_url_is_endpoint", "tipo": "boolean", "secreto": False, "predeterminado": False,
@@ -354,8 +514,8 @@ def campos_config():
          "ayuda": "Autoriza un destino remoto, que requiere HTTPS."},
         {"nombre": "project_id", "tipo": "string", "secreto": False, "requerido": True,
          "ayuda": "ID del proyecto, hasta 64 letras min\u00fasculas, d\u00edgitos, guiones o guiones bajos."},
-        {"nombre": "read_key_file", "tipo": "string", "secreto": True, "requerido": True,
-         "ayuda": "Ruta al fichero privado de la clave de lectura, fuera del proyecto."},
+        {"nombre": "read_key_file", "tipo": "string", "secreto": True, "requerido": False,
+         "ayuda": "Solo para el modo con claves propias (sin kairos-mem). Ruta al fichero privado de la clave de lectura, fuera del proyecto."},
         {"nombre": "write_key_file", "tipo": "string", "secreto": True, "requerido": False,
          "ayuda": "Ruta al fichero privado de la clave de escritura, fuera del proyecto. Opcional para solo lectura."},
         {"nombre": "journal", "tipo": "boolean", "secreto": False, "predeterminado": False,
@@ -402,6 +562,12 @@ def validar_config(cfg, raiz):
     for campo in ("allow_remote", "base_url_is_endpoint", "journal", "hitos"):
         if type(cfg.get(campo, False)) is not bool:
             errores.append(f"`{campo}` debe ser booleano")
+    if _modo_mem(cfg):
+        try:
+            _validar_proyecto(cfg.get("project_id"))
+        except ValueError as error:
+            errores.append(str(error))
+        return errores
     tiene_escritura = "write_key_file" in cfg
     try:
         _identidades_adoptadas(cfg)
@@ -598,8 +764,59 @@ def _fila_entrega(cfg, vencimiento):
     return None
 
 
+_PERMISOS_CAPACIDAD = {"lectura": "read", "publicaci\u00f3n": "publish", "revocaci\u00f3n": "publish",
+                       "reconciliaci\u00f3n": "read", "captura": "write"}
+
+
+def _health_kairos_mem(cfg):
+    """Salud desde `kairos-mem status --json`: sesi\u00f3n, permisos del proyecto y capacidad `temporal_projection`."""
+    try:
+        negociado = negociar_kairos_mem()
+        respuesta = _cliente_kairos_mem(cfg).status()
+    except (KairosMemError, ValueError) as error:
+        fila = _fila("kairos-mem", str(error), str(error))
+        return {"estado": "degradado", "detalle": "kairos-mem no est\u00e1 listo", "capacidades": [fila]}
+    avisos = [_fila_aviso("memoria de sesi\u00f3n", texto) for texto in negociado["avisos"]]
+    if "error" in respuesta:
+        remedio = respuesta.get("remedio") or respuesta["causa"]
+        return {"estado": "degradado", "detalle": respuesta["causa"],
+                "capacidades": [_fila("sesi\u00f3n", respuesta["causa"], remedio), *avisos]}
+    datos = respuesta["datos"]
+    if datos.get("logged_in") is False:
+        return {"estado": "degradado", "detalle": "Sin sesi\u00f3n de Kairos",
+                "capacidades": [_fila("sesi\u00f3n", "Sin sesi\u00f3n de Kairos", _LOGIN), *avisos]}
+    permisos = set(datos.get("permissions") or [])
+    captura_activa = bool(cfg.get("journal") or cfg.get("hitos"))
+    filas = []
+    for nombre, necesario in _PERMISOS_CAPACIDAD.items():
+        if nombre == "captura" and not captura_activa:
+            filas.append(_fila_no_aplica(nombre))
+        elif necesario in permisos and (nombre != "captura" or datos.get("capture") is not False):
+            filas.append(_fila(nombre, "Permiso confirmado por kairos-mem status"))
+        else:
+            filas.append(_fila(nombre, "El acceso actual no cubre esta capacidad",
+                               _LOGIN_ESCRITURA if necesario == "write" else "Pide acceso al proyecto en Kairos"))
+    caracteristicas = datos.get("features")
+    if isinstance(caracteristicas, dict) and not caracteristicas.get("temporal_projection"):
+        filas.append(_fila_aviso("hechos", "El proyecto no proyecta hechos (sin temporal_projection)"))
+    filas.extend(avisos)
+    entrega = _fila_entrega(cfg, monotonic() + 5)
+    if entrega is not None:
+        filas.append(entrega)
+    aplicables = [f for f in filas if f["estado"] not in ("no_aplica", "aviso")]
+    sanas = sum(f["estado"] == "sano" for f in aplicables)
+    detalle = f"{sanas} de {len(aplicables)} capacidades sanas"
+    return {"estado": "sano" if sanas == len(aplicables) else "degradado", "detalle": detalle, "capacidades": filas}
+
+
+def _fila_aviso(nombre, detalle):
+    return {"nombre": nombre, "estado": "aviso", "detalle": detalle, "remedio": None}
+
+
 def health(cfg):
     """Sondea las capacidades con sus propias credenciales y un plazo total."""
+    if _modo_mem(cfg):
+        return _health_kairos_mem(cfg)
     try:
         inicio_salud = monotonic()
         lectura, escritura = _clientes(cfg, inicio_salud)
@@ -659,6 +876,8 @@ def _fallo_lectura(motivo):
 
 
 def _motivo_mcp(respuesta):
+    if respuesta.get("causa"):
+        return respuesta["causa"]
     codigo = respuesta.get("http_status")
     if respuesta.get("remedy"):
         return f"HTTP {codigo}: {respuesta['remedy']}"
@@ -1415,8 +1634,7 @@ def _plan_documental(entrada, cola, proyecto, ruta, huella, operacion):
     except UnicodeError:
         _aviso_documental(entrada, "Fallo permanente: el cuerpo HTTP no es UTF-8 válido")
         return None
-    mcp, _ = _recursos_mcp()
-    if len(cuerpo) > mcp._REQUEST_LIMIT:
+    if len(cuerpo) > _LIMITE_CUERPO:
         _aviso_documental(entrada, "Fallo permanente: el cuerpo HTTP supera 262.144 bytes")
         return None
     return {
@@ -1834,9 +2052,8 @@ def _sobre_episodico(episodio, proyecto, sesion, event_id, item_id, contenido, c
                             sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
     except (TypeError, ValueError):
         raise _EpisodioInvalido("/payload", "El evento no se pudo serializar como JSON UTF-8") from None
-    mcp, _ = _recursos_mcp()
-    if len(cuerpo) > mcp._REQUEST_LIMIT:
-        raise _EpisodioInvalido("/payload", f"El cuerpo HTTP supera {mcp._REQUEST_LIMIT} bytes")
+    if len(cuerpo) > _LIMITE_CUERPO:
+        raise _EpisodioInvalido("/payload", f"El cuerpo HTTP supera {_LIMITE_CUERPO} bytes")
     return {"grupo": item_id, "event_id": event_id, "orden": 1, "operacion": "remember",
                    "revision": sha256(cuerpo).hexdigest(), "cuerpo": cuerpo.decode("utf-8")}
 
@@ -2038,6 +2255,9 @@ def _drenar_cola(cola, cfg, *, sonda=None, solo_conciliar=False):
 def _cliente_escritura(cfg):
     proyecto = cfg.get("project_id")
     _validar_proyecto(proyecto)
+    if _modo_mem(cfg):
+        cliente = _cliente_kairos_mem(cfg)
+        return cliente, sha256(f"kairos-mem:{proyecto}".encode("ascii")).hexdigest()
     remota = cfg.get("allow_remote", False)
     if type(remota) is not bool:
         raise ValueError("`allow_remote` debe ser booleano")
@@ -2091,8 +2311,7 @@ def _id_del_sobre(registro):
 
 def _leer_sobre_mcp(registro, herramienta):
     cuerpo = registro["cuerpo"].encode("utf-8")
-    mcp, _ = _recursos_mcp()
-    if len(cuerpo) > mcp._REQUEST_LIMIT:
+    if len(cuerpo) > _LIMITE_CUERPO:
         raise ValueError
     mensaje = json.loads(cuerpo)
     if (mensaje["jsonrpc"] != "2.0" or type(mensaje["id"]) is not int or mensaje["method"] != "tools/call"
@@ -2355,6 +2574,9 @@ def enviar(registro, cfg):
 
 
 def _enviar_sobre(cliente, cfg, cuerpo, mensaje):
+    if isinstance(cliente, ClienteKairosMem):
+        parametros = mensaje["params"]
+        return cliente.call_tool(parametros["name"], parametros["arguments"], write=True)
     mcp, _ = _recursos_mcp()
     # La capa HTTP pública permite enviar el mismo JSON-RPC sin serializarlo otra vez.
     respuesta = mcp.http_request(

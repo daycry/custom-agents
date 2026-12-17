@@ -106,7 +106,8 @@ def test_una_escritura_incierta_nunca_se_descarta_y_se_concilia(kairos, doble, t
     assert kairos._fallo_documental(respuesta, "remember", escritura=True)["status"] == "incierto"
 
 
-def test_un_plazo_agotado_en_escritura_es_incierto_y_en_lectura_transitorio(kairos, doble, tmp_path):
+def test_un_plazo_agotado_en_escritura_es_incierto_y_en_lectura_transitorio(kairos, doble, tmp_path, monkeypatch):
+    monkeypatch.setattr(kairos.ClienteKairosMem, "holgura_s", 1)
     doble({"call:remember": {"colgar": True, "exit": 0, "stdout": {}}, "call:search": {"colgar": True, "exit": 0, "stdout": {}}})
     cliente = _cliente(kairos, tmp_path, timeout_ms=300, write_timeout_ms=300)
     assert kairos._fallo_documental(cliente.call_tool("remember", {}, write=True), "remember", escritura=True)["status"] == "incierto"
@@ -185,3 +186,10 @@ def test_doctor_muestra_el_remedio_cuando_status_sale_con_exit_2(kairos, doble, 
     doble({"status": error_cli("not_logged_in", 2)})
     salud = kairos.health(_cfg(tmp_path))
     assert salud["estado"] != "sano" and "kairos-mem login" in json.dumps(salud, ensure_ascii=False)
+
+
+def test_la_configuracion_con_kairos_mem_no_pide_url_ni_ficheros_de_clave(kairos, tmp_path):
+    assert kairos.validar_config({"project_id": PROYECTO, "journal": True, "hitos": True}, tmp_path) == []
+    assert kairos.validar_config({"project_id": "Mal Id"}, tmp_path) != []
+    campos = {c["nombre"]: c for c in kairos.campos_config()}
+    assert not campos["base_url"]["requerido"] and not campos["read_key_file"]["requerido"]
