@@ -1520,6 +1520,12 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - [ ] Investigar cualquier rojo
 - [ ] Comparar conjuntos, no cuentas, con los fallos conocidos de Windows
 
+**Evidencia — corpus de redacción de Kairos (2026-12-17)** — RED `1de5378`, GREEN `e3552b8`:
+- La copia `agent-kits/shared/fixtures/redaction-cases-copy.json` es ahora `docs/contracts/redaction-cases.json` de la rama de identidad de Kairos en el commit `9881e5229b4a1f8bc90f104ede23e53cd1820c03` (obtenido de su repositorio, que solo se lee), con sha256 `76a1f0510c744d6a187759c9591080dc8b6c6538fa34c0d6ebd08d44b2ede353` calculado aquí y coincidente con el esperado. Trae 715 casos (640 antes). Commit y hash quedan registrados en `redaction-server-copy.json` y en `test_copias_del_cliente_y_del_contrato_con_sha256`.
+- Los 5 casos nuevos de `<private>` sin cerrar llevan `client_pending: kairos-mem`. `redact.py` no los implementa (`redactar_para` lanza `RedaccionInvalida` por etiquetas sin emparejar), así que `test_redact_para.py` los salta **solo** si `client_pending` no es `custom-agents`, y solo si `redactar_para` no los cumple todavía (si un día los implementa, se cumplen). Un test fija que los saltados son exactamente esos 5 y que ningún otro caso lleva la marca. `<private>` se lleva en la captura del journal, que pasa a kairos-mem: no se añade a `redact.py`.
+- `python -m pytest -q agent-kits/shared/test_redact_para.py agent-kits/shared/test_redact.py agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → `1190 passed, 5 skipped` (los 5 son los pendientes).
+
+
 **Notas**: Añadidos a `Archivos` (2026-12-17, a petición del coordinador) los ficheros del corpus de redacción de Kairos: puerta final de suites; la copia vendorizada de `docs/contracts/redaction-cases.json` se actualiza al commit `9881e52` de la rama de identidad de Kairos, con su hash registrado junto a la copia y en el test.
 
 
