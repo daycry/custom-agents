@@ -189,19 +189,6 @@ flowchart TD
    `knowledge-find.py --intent`, con backend habilitado e intent autorizado; un fallo vuelve a
    la búsqueda local con su motivo.
 
-### Kairos mediante `kairos-mem`
-
-Con el adaptador `kairos` y sin `read_key_file` ni `write_key_file` en su `config`, el plugin no habla con Kairos: lo hace `kairos-mem`, un plugin aparte.
-
-- **Detección.** `KAIROS_MEM_BIN` (ruta absoluta; si no sirve, no se mira lo demás), después `kairos-mem` en el `PATH` y después el `bin` de `~/.kairos/install.json`. Un `.cmd` o `.bat` nunca se lanza: se usa el `.mjs` del paquete de npm junto al shim, y si no se puede resolver, el error dice qué configurar. Sin `kairos-mem`, el error dice «instala kairos-mem» con el comando.
-- **Contrato.** `kairos-mem version --json` debe declarar `contracts.cli` igual a `"1"`. Sin un `contracts.memory` compatible, la memoria de sesión queda no disponible con un aviso y el resto sigue funcionando.
-- **Llamadas.** `kairos-mem call <herramienta> --json --root --project --timeout-ms` (5 s de lectura, 40 s de escritura) con el cuerpo por la entrada estándar. El plugin no usa `kairos-mem token`, no abre ficheros de credenciales y no guarda ninguna.
-- **Códigos de salida.** Sin sesión, caducada o sin permiso (2, 3, 6): la entrada se queda en la cola con el remedio `kairos-mem login`. Proyecto distinto (4): error de configuración, sin enviar nada. Transitorio (5): se reintenta respetando `retry_after`. Rechazo (7): dead-letter con su motivo; un 409 `conflict` se concilia. Incierto (8): se concilia con `event_status`, nunca se descarta. Uso (64): error del plugin.
-- **`/doctor` y `--check`.** Muestran el estado y los contratos de `kairos-mem`, la sesión, los permisos, si el `project_id` coincide con el enlace, el aviso de `temporal_projection` y la caducidad a 14 días o menos.
-- **Qué no hace todavía.** La captura de sesiones, el journal y la memoria episódica pasan a `kairos-mem` en la iniciativa `memoria-proveedor`. Hasta entonces sigue el camino con claves `mp_` y el cliente MCP propio.
-
-Además, `episodic-sync --status` resume por iniciativa las tareas cerradas anteriores al registro de hitos y `--marcar-historico [--iniciativa <nombre>]` las marca como históricas sin tocar el ledger; los hitos llevan relaciones deterministas, y `knowledge-curation.py recertify <id>` da recibo a una entrada aprobada antigua.
-
 Comandos para quien administra; se ejecutan desde el proyecto adecuado:
 
 ```powershell
