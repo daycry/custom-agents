@@ -1505,7 +1505,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - **Previsión IA**: 792k in / 69k out tok · 6,8 €
 - **Dependencias**: T-30
 - **Tipo**: test
-- **Archivos**: `tests/`, `evals/`, `scripts/`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`
+- **Archivos**: `tests/`, `evals/`, `scripts/`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_ledger_write_hitos.py`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `tests/test_suite_evidence.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python scripts/lint_plugin.py && python evals/check.py` → 0 errores y evals en verde
@@ -1526,6 +1526,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - `python -m pytest -q agent-kits/shared/test_redact_para.py agent-kits/shared/test_redact.py agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` → `1190 passed, 5 skipped` (los 5 son los pendientes).
 
 
+**Réplica de CI (2026-12-17):** `test_ledger_write_hitos.py` admite el exit 4 documentado de cerrojo ocupado y reintenta (causa reproducida en `t23m:ci` con la máquina saturada: `state_busy`, sin línea perdida); `docs/guides/memory.md` y su espejo EN quedan como estaban porque el manual operativo en PDF depende de esa guía (`check-handbook.py` falló con `source_changed`); `tests/test_suite_evidence.py` recibe solo el nombre por conducta que ya tiene master.
+
 **Notas**: Añadidos a `Archivos` (2026-12-17, a petición del coordinador) los ficheros del corpus de redacción de Kairos: puerta final de suites; la copia vendorizada de `docs/contracts/redaction-cases.json` se actualiza al commit `9881e52` de la rama de identidad de Kairos, con su hash registrado junto a la copia y en el test.
 
 
@@ -1541,7 +1543,7 @@ RED: `agent-kits/shared/test_redact_para.py` falló con corpus de redaccion 9881
 - **Previsión IA**: 1,98M in / 172k out tok · 17 €
 - **Dependencias**: T-30
 - **Tipo**: devops
-- **Archivos**: `docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, `install/`, `tests/`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_lanzamiento_seguro_y_relaciones.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_kairos_recibo_con_huella_cruda.py`, `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/knowledge-curator/curator-gate.py`, `agent-kits/shared/test_knowledge_curation_recertify_texto_y_separadores.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`, `skills/knowledge-services/scripts/test_kairos_ruta_resuelta_y_toca_por_lista_blanca.py`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/scripts/test_kairos_enlaces_diagnosticos_y_cita_fail_closed.py`, `skills/knowledge-services/scripts/test_kairos_ventana_hogar_y_doctor.py`
+- **Archivos**: `docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, `install/`, `tests/`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_lanzamiento_seguro_y_relaciones.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_kairos_recibo_con_huella_cruda.py`, `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/knowledge-curator/curator-gate.py`, `agent-kits/shared/test_knowledge_curation_recertify_texto_y_separadores.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`, `skills/knowledge-services/scripts/test_kairos_ruta_resuelta_y_toca_por_lista_blanca.py`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/scripts/test_kairos_enlaces_diagnosticos_y_cita_fail_closed.py`, `skills/knowledge-services/scripts/test_kairos_ventana_hogar_y_doctor.py`, `agent-kits/shared/test_knowledge_curation_recertify_t32.py`, `skills/knowledge-services/scripts/test_deuda_t32.py`, `skills/knowledge-services/scripts/test_deuda_t32_recibos.py`, `skills/knowledge-services/scripts/test_t32_fix1.py`, `skills/knowledge-services/scripts/test_t32_fix2.py`, `skills/knowledge-services/scripts/test_t32_fix3.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-12-16-kairos-cliente/tasks.md` → exit 0 y sin aviso de tamaño
@@ -1595,6 +1597,13 @@ RED: `agent-kits/shared/test_redact_para.py` falló con corpus de redaccion 9881
 - **Minor:** el diagnóstico de un candidato descartado nombra el origen (`KAIROS_MEM_BIN`, `PATH`, `install.json`) y sustituye el hogar por `~` (`_abreviar_hogar`) en la salud, `/doctor`, `--check` y los errores. Se rechazan las rutas originales con componentes `..` antes de normalizar. El test del plazo total ahora tiene un plazo total (8 s) claramente menor que el de la llamada (30 s) y un test del mutante que ignora `deadline_at` que exige que tarde.
 - **De la CI:** `/doctor` muestra `~` en lugar del hogar en las filas del informe (`abreviar_hogar`, aplicado solo a `que`, `detalle` y `arreglo` y no a `--panel-json`; los consumidores del informe son los tests de doctor y el `--json`, que siguen verdes). `episodic_relations.py` reconfigura los streams al arrancar y el linter ya no avisa.
 - Resultado de las suites: Windows: `test_t32_fix1/2/3`, `test_deuda_t32`, `test_kairos_mem_deteccion`, `test_episodic_relaciones` y `test_kairos_hechos_desde_relaciones` → `243 passed, 4 skipped` (y el fix1 corregido: 6 passed); seguridad transversal y `/doctor` → `437 passed, 1 skipped`. Réplica fiel en `t23m:ci` lanzada al cerrar (ver el resumen).
+
+**Evidencia fix4 — ciclo 2, intento 5 (2026-12-17)** — RED `1240727`, GREEN `26c2caf`:
+- **Important:** el fixture del diagnóstico es por plataforma (Windows: shim sin `.mjs`; POSIX: enlace roto `kairos-mem`), así que la prueba se ejerce en los dos y falla si el diagnóstico queda vacío.
+- **Important (CWE-200):** `doctor.abreviar_hogar` es la ÚNICA frontera de salida: recorre TODAS las cadenas del informe (filas, `acciones_prioritarias`, `proyecto`, `plugin_root`, títulos) con `redact.anonimizar` y se aplica una sola vez, justo tras `diagnostico(...)` y antes de serializar `--json`, el Markdown o el texto; ningún campo puede saltársela. La prueba recorre todas las hojas del `--json` y todo el Markdown con el hogar real del proceso y el proyecto dentro de él.
+- **Minor:** el hogar se sustituye solo con separador o fin detrás (`anabel` no es `ana`), con la barra final normalizada y con su forma corta 8.3 real (`redact.hogares_con_alias`: `GetShortPathNameW`/`GetLongPathNameW` en Windows; `anonimizar` sigue pura). El adaptador `kairos._abreviar_hogar` usa la misma función compartida, así que la `causa` del dead-letter tampoco lleva el nombre corto. La aserción de la ruta lanzada con `b/./` compara contra la ruta exacta.
+
+**Renombrados (2026-12-17):** los seis ficheros de prueba de T-32 cuyo nombre contaba su historia pasaron a nombres por conducta (`test_kairos_*` y `test_knowledge_curation_recertify_texto_y_separadores.py`) porque `test_test_names_by_behaviour.py` falla con nombres como `t32` o `fix`; los nombres antiguos quedan en `Archivos` solo para que `scope-check` reconozca las bajas.
 
 **Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions).
 
