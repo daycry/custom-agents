@@ -1103,7 +1103,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 
 ## Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4)
 
-**Estado**: en-progreso · **Estimado**: 7,8h IA · **Real**: — · **Coste est.**: 44 € · **Tokens est.**: 5,59M · **Lentes**: A + B + **C** (obligatoria: tokens y credenciales)
+**Estado**: en-revision · **Estimado**: 7,8h IA · **Real**: — · **Coste est.**: 44 € · **Tokens est.**: 5,59M · **Lentes**: A + B + **C** (obligatoria: tokens y credenciales)
 
 > El adaptador `kairos` llama solo con `kairos-mem call` y traduce sus errores tipados. La retirada de lo duplicado (T-38) y la captura de sesiones (T-37) pasan a `memoria-proveedor` (reparto de la memoria, 2026-12-17); `mcp-client.py` se queda porque lo usan otros backends.
 
@@ -1321,7 +1321,7 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 
 - **Descripción**: Ronda final de revisión de seguridad (Lente C, contexto fresco) de la detección, la negociación, `status` y la llamada delegada (`call`); no cubre la captura de sesiones, que ya no es de este adaptador, y enganche de esos flujos al test canario de T-02 (el doble de la CLI emite un secreto canario en sus errores y en `status`). Cierra con 0 Critical/Important; el Minor va a deuda.
 - **Changelog**: La delegación en `kairos-mem` queda revisada por seguridad y cubierta por la prueba de que ningún secreto se filtra.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,6h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -1336,14 +1336,22 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
   - `python agent-kits/shared/review-lens-select.py --help` → exit 0; la Lente C se activa por las rutas de credenciales y tokens (selección anotada en el ledger)
 
 **Criterios de aceptación**
-- [ ] Seguridad — Ningún secreto (clave, secreto canario del doble, stdin de `call`) aparece en repo, journal, logs ni errores tras detección, `status` y llamada.
-- [ ] El adaptador no abre ningún fichero de credenciales de `kairos-mem` (solo `~/.kairos/install.json` para localizar el binario).
+- [x] Seguridad — Ningún secreto (clave, secreto canario del doble, stdin de `call`) aparece en repo, journal, logs ni errores tras detección, `status` y llamada.
+- [x] El adaptador no abre ningún fichero de credenciales de `kairos-mem` (solo `~/.kairos/install.json` para localizar el binario).
 - [ ] Lente C sin Critical/Important abiertos.
 
 **Subtareas**
-- [ ] Enganchar los flujos de `kairos-mem` al canario
+- [x] Enganchar los flujos de `kairos-mem` al canario
 - [ ] Lente C de contexto fresco
 - [ ] Corregir Critical/Important
+
+**Evidencia (2026-12-17)** — RED `d1082dc`, GREEN `7188ddd`:
+- `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` engancha los flujos de `kairos-mem` al canario, con el doble de la CLI en Node: detección y negociación, `status` y salud, `call` con cada código de salida (2, 3, 4, 5, 6, 7, 8 y 64), `/doctor`, `--check` y la captura episódica real por `episodic-sync` (rechazo 422, transitorio 429, incierto y sin sesión). El doble emite canarios en `message`, en el stderr, en `server_code`, en `status` (`token`, `access_token`, `project_id`) y en el `version`, y el hogar del usuario trae un almacén de credenciales con canarios.
+- Comprueba que ningún secreto ni ruta del usuario sale por los argumentos de `kairos-mem`, el stdin de `call`, la cola, el dead-letter, los logs, la salida de `/doctor` y de `--check` ni los mensajes de error; que el adaptador solo abre el `install.json` del almacén (nunca `tokens/`), que ningún flujo usa `token`, y que ningún hook ni script que ejecutan conocen `kairos-mem`. Un caso de control demuestra que el canario detecta una fuga si el adaptador copia el `message`.
+- Fallos reales que encontró y se corrigieron: `server_code` con un secreto salía en la respuesta y en la causa (ahora lista blanca `[a-z_]` y redacción); la fila de salud repetía el `project_id` de `status` (ya no lo repite); y la captura episódica en modo `kairos-mem` no estaba cableada (`plan`, `apply` y `politica_captura` pedían `write_key_file`, así que `episodic-sync` quedaba «sin clave de escritura» y la cola no recibía nada). Ahora `_puede_escribir` cubre el modo `kairos-mem`.
+- Hallazgo sin corregir: con el `/doctor` por defecto la fila del backend sale «no comprobado» en esta máquina porque dos arranques de Node (`version` y `status`) no caben en el tope de 2,5 s; es del `/doctor`, no una fuga. Queda como observación para la revisión.
+- Suite `skills/knowledge-services/scripts` → `1008 passed, 1 skipped`; subconjunto nuevo de seguridad → `63 passed`.
+- Pendiente: la ronda de Lente C de contexto fresco y su corrección (la lanza el coordinador).
 
 **Notas**: Replanificada el 2026-12-17: sin dependencia de T-37 ni de T-38 (canceladas, pasan a `memoria-proveedor`). Reconvertida de «Lente C final de F4 y no-fuga de los flujos OAuth». Cierre de fase: réplica Linux y revisión antes de la Fase 8.
 
@@ -1576,6 +1584,12 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - **Archivado del ledger:** `ledger-archive.py` dice «nada que archivar» con tareas sin cerrar; se hace al cerrar la iniciativa (paso de T-31 o del cierre), por decisión del coordinador. El criterio de tamaño queda diferido hasta entonces.
 - Suites: `skills/knowledge-services/scripts` → `1008 passed, 1 skipped`; `agent-kits/shared/test_doctor*.py` y `test_seguridad_transversal_kairos_cliente.py` → `368 passed, 1 skipped`; `test_knowledge_curation*.py` y `agent-kits/knowledge-curator` → `203 passed, 2 skipped`.
 
+
+**Evidencia fix1 (2026-12-17)** — RED `d6ff279`, GREEN `c8b42e7`:
+- CWE-78, tercera forma: `_ejecutable_real` resuelve la ruta de forma estricta y clasifica el nombre FINAL resuelto (sin espacios ni puntos finales), y `_lanzador_kairos_mem` lanza esa ruta resuelta y no la original; así `kairos-mem.cmd\.` y sus variantes se tratan como shim. Lo mismo para `node` (`_nodo_resuelto`), y `_resolver_node` ya no acepta `node.com`. `_ejecutar` reutiliza el binario y el `node` resueltos en la negociación (`binario`) y no vuelve a localizar.
+- Regresión de `recertify`: `knowledge-curation-rules.lineas_frontmatter` corta solo por `\n` y se usa en `recertify` y en la comparación canónica, así que una recertificación legítima con U+2028, U+0085, `\x0c` u otros separadores en un valor se aprueba sin alterar el valor.
+- CWE-200: `toca` solo acepta, por lista blanca, rutas relativas al repo con caracteres `[A-Za-z0-9_@+.*-]` separados por `/` (las absolutas del propio repo se relativizan antes); la cita pasa por `sin_rutas`, que sustituye por `[RUTA]` cualquier ruta absoluta, UNC, URI de fichero, del home, sin unidad o con variable de entorno, y el adaptador descarta además cualquier cita con esa forma.
+- Test intermitente: se mantiene el reloj inyectado, y como `@pytest.mark.serie` hace que el fixture devuelva el reloj real (sin `advance`), no se le puede devolver. La cota real era de 6 s frente a 8 s del servidor, margen escaso bajo carga: ahora el servidor bloquea 30 s y la cota es de 15 s, que discrimina un cliente sin plazo y tolera una máquina cargada.
 
 **Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions).
 
