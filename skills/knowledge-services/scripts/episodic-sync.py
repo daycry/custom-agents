@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import time
 
 
 # Consolas y tuberías de Windows pueden arrancar con una codificación local.
@@ -94,7 +95,7 @@ def _hitos_artefactos(lector, lint, raiz, carpeta, texto, fecha_ledger):
                    "content": contenido, "ocurrencia": 1}
 
 
-def _hitos(raiz, lector, lint, *, status=False, relaciones=None):
+def _hitos(raiz, lector, lint, *, relaciones=None):
     """`relaciones` = (modulo `episodic_relations`, lector de frontmatter): sin el, los hitos no llevan relaciones."""
     memorias = None
     for ledger in sorted((raiz / ROADMAP).glob("*/tasks.md")):
@@ -103,15 +104,6 @@ def _hitos(raiz, lector, lint, *, status=False, relaciones=None):
         tareas = {t["id"]: t for t in lint.parse_ledger(texto or "")["tareas"]}
         log, _ = _lectura(lector, raiz, carpeta / ".ledger-write/hitos.jsonl", limite=8 * 1024 * 1024)
         cierres = list(_cierres(log or ""))
-        if status:
-            if not log:
-                continue  # sin registro de hitos: lo resume _anteriores_al_registro
-            registrados = {cierre["tarea"] for cierre in cierres}
-            for tarea, datos in tareas.items():
-                if datos["estado"] == "completado" and tarea not in registrados:
-                    yield f"{carpeta.name}/{tarea}"
-            continue
-
         base = {"tipo": "hito", "slug": carpeta.name}
         if relaciones and memorias is None:
             memorias = relaciones[0].memorias_aprobadas(raiz, lector, relaciones[1],
@@ -150,36 +142,82 @@ def _marcadas(lector, raiz, carpeta):
     return {t for t in tareas or [] if isinstance(t, str)}
 
 
-def _anteriores_al_registro(raiz, lector, lint, iniciativa=None):
-    """(slug, carpeta, sin marcar, marcadas) de las iniciativas con tareas cerradas y sin registro de hitos."""
+def _sin_hito(raiz, lector, lint, iniciativa=None):
+    """(slug, carpeta, con_registro, sin marcar, marcadas): tareas cerradas sin hito de cada iniciativa.
+
+    Lo marcado como histórico (`historico.json`) se aparta aunque la iniciativa tenga otros hitos."""
     for ledger in sorted((raiz / ROADMAP).glob("*/tasks.md")):
         carpeta = ledger.parent.relative_to(raiz)
         if iniciativa and carpeta.name != iniciativa:
             continue
         log, _ = _lectura(lector, raiz, carpeta / ".ledger-write/hitos.jsonl", limite=8 * 1024 * 1024)
-        if log is None or log:
-            continue  # con registro de hitos, las tareas sin hito se listan una a una (_hitos)
+        if log is None:
+            continue
         texto, _ = _lectura(lector, raiz, carpeta / "tasks.md", limite=1024 * 1024)
+        registrados = {cierre["tarea"] for cierre in _cierres(log)}
         cerradas = {t["id"] for t in lint.parse_ledger(texto or "")["tareas"] if t["estado"] == "completado"}
-        marcadas = cerradas & _marcadas(lector, raiz, carpeta)
-        if cerradas:
-            yield carpeta.name, carpeta, sorted(cerradas - marcadas), sorted(marcadas)
+        pendientes = cerradas - registrados
+        marcadas = pendientes & _marcadas(lector, raiz, carpeta)
+        if pendientes:
+            yield carpeta.name, carpeta, bool(log), sorted(pendientes - marcadas), sorted(marcadas)
 
 
-def _marcar_historico(raiz, lector, lint, sanear, iniciativa=None):
-    marcadas_ahora = 0
-    for slug, carpeta, sin_marcar, marcadas in _anteriores_al_registro(raiz, lector, lint, iniciativa):
+def _escribir_historico(raiz, carpeta, tareas, shared):
+    """Lectura-modificación-escritura atómica y bajo bloqueo de `historico.json` (sin temporal de nombre fijo)."""
+    lector = _cargar_modulo(Path(shared) / "local-read.py", "episodic_sync_local_read")
+    estado = _cargar_modulo(Path(shared) / "local-state.py", "episodic_sync_local_state")
+
+    def necesita(condicion, motivo):
+        if not condicion:
+            raise OSError(f"estado local no seguro ({motivo})")
+
+    def plazo(limite):
+        necesita(time.monotonic() < limite, "plazo")
+
+    io = estado.StateIO(lector, necesita, plazo, maximum=256 * 1024)
+    limite = time.monotonic() + 10
+    carpeta_estado = raiz / carpeta / ".ledger-write"
+    carpeta_estado.mkdir(parents=True, exist_ok=True)
+    with io.locked(carpeta_estado, limite, True, wait=2):
+        destino = carpeta_estado / "historico.json"
+        try:
+            esperado = io.file(destino)
+            previas = _tareas_del_historico(io.read(destino, 256 * 1024)[0])
+        except FileNotFoundError:
+            esperado, previas = None, set()
+        crudo = (json.dumps({"version": 1, "tareas": sorted(previas | set(tareas))}, indent=2) + "\n").encode("utf-8")
+        io.write(destino, crudo, limite, expected=esperado)
+
+
+def _tareas_del_historico(crudo):
+    try:
+        datos = json.loads(crudo.decode("utf-8"))
+    except (ValueError, UnicodeError, RecursionError):
+        return set()
+    tareas = datos.get("tareas") if isinstance(datos, dict) else None
+    return {t for t in tareas or [] if isinstance(t, str)}
+
+
+def _cargar_modulo(ruta, nombre):
+    spec = importlib.util.spec_from_file_location(nombre, ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def _marcar_historico(raiz, lector, lint, sanear, shared, iniciativa=None):
+    total = 0
+    for slug, carpeta, _, sin_marcar, _ in _sin_hito(raiz, lector, lint, iniciativa):
         if not sin_marcar:
             continue
-        destino = raiz / carpeta / HISTORICO
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        temporal = destino.with_name(destino.name + ".tmp")
-        temporal.write_text(json.dumps({"version": 1, "tareas": sorted({*marcadas, *sin_marcar})}, indent=2) + "\n",
-                            encoding="utf-8")
-        temporal.replace(destino)
-        marcadas_ahora += len(sin_marcar)
+        try:
+            _escribir_historico(raiz, carpeta, sin_marcar, shared)
+        except OSError as error:
+            print(f"episodic-sync: no se pudo marcar {sanear(slug)} como histórica ({sanear(error)})", file=sys.stderr)
+            return 1
+        total += len(sin_marcar)
         print(f"episodic-sync: {sanear(slug)} · {len(sin_marcar)} tareas marcadas como históricas")
-    if not marcadas_ahora:
+    if not total:
         print("episodic-sync: nada que marcar como histórico")
     return 0
 
@@ -209,14 +247,15 @@ def _linea_verbosa(episodio, explicar, cfg, redactar):
 
 
 def _informar_estado(raiz, cfg, adaptador, lector, lint, sanear):
-    for slug, _, sin_marcar, marcadas in _anteriores_al_registro(raiz, lector, lint):
-        if sin_marcar:
+    for slug, _, con_registro, sin_marcar, marcadas in _sin_hito(raiz, lector, lint):
+        if sin_marcar and not con_registro:
             print(f"episodic-sync: {sanear(slug)} · {len(sin_marcar)} tareas cerradas anteriores al registro de hitos "
                   f"(márcalas como históricas con --marcar-historico --iniciativa {sanear(slug)})")
+        elif sin_marcar:
+            for tarea in sin_marcar:
+                print(f"episodic-sync: tarea cerrada sin hito registrado · {sanear(slug)}/{sanear(tarea)}")
         if marcadas:
             print(f"episodic-sync: {sanear(slug)} · {len(marcadas)} tareas marcadas como históricas")
-    for tarea in _hitos(raiz, lector, lint, status=True):
-        print(f"episodic-sync: tarea cerrada sin hito registrado · {sanear(tarea)}")
     consultar = getattr(adaptador, "estado_episodico", None)
     if callable(consultar):
         estado = consultar(cfg)
@@ -280,6 +319,9 @@ def main(argv=None):
     if args.iniciativa and not args.marcar_historico:
         parser.error("--iniciativa solo se admite con --marcar-historico")
     raiz = Path(args.root).resolve()
+    if args.iniciativa and (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.iniciativa)
+                            or not (raiz / ROADMAP / args.iniciativa / "tasks.md").is_file()):
+        parser.error(f"--iniciativa: no existe `docs/roadmap/{args.iniciativa}` con un `tasks.md`")
     sync = _cargar_sync()
 
     def cargar(ruta):
@@ -313,7 +355,7 @@ def main(argv=None):
         lector = cargar(Path(sync.SHARED) / "local-read.py")
         lint = cargar(Path(sync.SHARED) / "ledger-lint.py")
         if args.marcar_historico:
-            return _marcar_historico(raiz, lector, lint, sync._sanear_causa, args.iniciativa)
+            return _marcar_historico(raiz, lector, lint, sync._sanear_causa, sync.SHARED, args.iniciativa)
         if args.status:
             return _informar_estado(raiz, cfg, adaptador, lector, lint, sync._sanear_causa)
 

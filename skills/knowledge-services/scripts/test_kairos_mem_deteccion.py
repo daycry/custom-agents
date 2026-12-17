@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
-from kairos_mem_doble import crear_doble  # noqa: E402
+from kairos_mem_doble import crear_doble, crear_doble_cli  # noqa: E402
 from test_backends_init import binit  # noqa: E402
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="requiere Node")
@@ -135,8 +135,9 @@ def test_sin_kairos_mem_el_adaptador_da_el_error_claro_en_arranque_lectura_y_doc
 
 
 def test_la_fila_de_doctor_muestra_el_estado_y_las_versiones_de_los_contratos(kairos, tmp_path, monkeypatch):
-    ruta = crear_doble(tmp_path / "ok", contracts=OK)
-    monkeypatch.setenv("KAIROS_MEM_BIN", str(ruta))
+    _, _, env = crear_doble_cli(tmp_path / "ok", {"status": {"exit": 0, "stdout": {"logged_in": True, "permissions": ["read"]}}})
+    monkeypatch.setenv("KAIROS_MEM_BIN", env["KAIROS_MEM_BIN"])
+    monkeypatch.setenv("KAIROS_DOBLE_CFG", env["KAIROS_DOBLE_CFG"])
     salud = kairos.health({"project_id": "mi-proyecto", "_root": str(tmp_path)})
     fila = _fila(salud, "kairos-mem")
     assert fila["estado"] == "sano" and "cli 1" in fila["detalle"] and "memory 1" in fila["detalle"]

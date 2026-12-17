@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
-from kairos_mem_doble import crear_doble_cli, error_cli, llamadas  # noqa: E402
+from kairos_mem_doble import crear_doble_cli, error_cli, llamadas as _llamadas  # noqa: E402
 from test_backends_init import binit  # noqa: E402
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="requiere Node")
@@ -14,6 +14,11 @@ CANARIO = "mpo_canario_no_debe_salir_" + "x" * 12
 PROYECTO = "mi-proyecto"
 OK_BUSQUEDA = {"exit": 0, "stdout": {"content": [{"type": "text", "text": "{}"}],
                                       "structuredContent": {"items": []}, "isError": False}}
+
+
+def llamadas(registro):
+    """Solo las llamadas `call`: la negociación de `version` del arranque no cuenta."""
+    return [x for x in _llamadas(registro) if x["argv"][0] != "version"]
 
 
 @pytest.fixture
