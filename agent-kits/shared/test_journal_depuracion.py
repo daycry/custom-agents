@@ -168,14 +168,58 @@ def test_una_entrada_a_la_que_le_falta_uno_de_los_dos_campos_no_es_candidata(tmp
     assert depurar(proj, "--apply")["borradas"] == [] and ruta.exists()
 
 
-def test_con_la_captura_apagada_los_turnos_no_son_fiables_y_no_se_borra_nada(tmp_path):
+CONSERVADA = "conservada: captura apagada, no se conoce el número de turnos"
+
+
+def captura(proj, valor):
+    (proj / ".claude" / "dev.json").write_text(json.dumps({"sesion": {"captura": valor}}), encoding="utf-8")
+
+
+def test_una_entrada_conservada_con_la_captura_apagada_no_se_borra_al_reactivarla(tmp_path):
     proj, _ = proyecto(tmp_path)
-    ruta = entrada(proj, "sin-turnos", turnos=0)
-    (proj / ".claude" / "dev.json").write_text(json.dumps({"sesion": {"captura": False}}), encoding="utf-8")
+    ruta = entrada(proj, "conservada", turnos=0, avisos=[CONSERVADA])
+    captura(proj, True)
 
     resultado = depurar(proj, "--apply")
 
-    assert resultado["candidatas"] == [] and ruta.exists()
+    assert resultado["candidatas"] == [] and resultado["borradas"] == [] and ruta.exists()
+
+
+def test_la_decision_de_depurar_no_depende_de_la_configuracion_de_ahora(tmp_path):
+    proj, _ = proyecto(tmp_path)
+    ruta = entrada(proj, "conservada", turnos=0, avisos=[CONSERVADA])
+    basura = entrada(proj, "basura", turnos=0)
+
+    resultados = []
+    for valor in (False, True, None):
+        captura(proj, valor)
+        resultados.append(sorted(c["session_id"] for c in depurar(proj)["candidatas"]))
+
+    assert resultados == [["basura"]] * 3 and ruta.exists() and basura.exists()
+
+
+@pytest.mark.parametrize("aviso", [CONSERVADA, "conservada: tramo previo de una sesión reanudada",
+                                   "Conservada: motivo futuro cualquiera"])
+def test_cualquier_marca_de_conservada_por_duda_excluye_la_entrada(tmp_path, aviso):
+    proj, _ = proyecto(tmp_path)
+    ruta = entrada(proj, "marcada", turnos=0, avisos=[aviso])
+
+    assert depurar(proj, "--apply")["borradas"] == [] and ruta.exists()
+
+
+def test_la_marca_de_conservada_se_lee_de_la_entrada_aunque_no_sea_el_primer_aviso(tmp_path):
+    proj, _ = proyecto(tmp_path)
+    ruta = entrada(proj, "marcada", turnos=0, avisos=["otro aviso", CONSERVADA])
+
+    assert depurar(proj, "--apply")["borradas"] == [] and ruta.exists()
+
+
+def test_una_entrada_basura_sin_marca_se_depura_con_la_captura_apagada_si_ella_dice_que_es_basura(tmp_path):
+    proj, _ = proyecto(tmp_path)
+    ruta = entrada(proj, "sin-marca", turnos=0)
+    captura(proj, False)
+
+    assert [c["session_id"] for c in depurar(proj, "--apply")["borradas"]] == ["sin-marca"] and not ruta.exists()
 
 
 def test_un_resumen_manual_o_enriquecido_nunca_se_borra(tmp_path):
