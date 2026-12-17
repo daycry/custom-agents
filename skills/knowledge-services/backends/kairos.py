@@ -119,8 +119,25 @@ def _es_fichero(ruta):
         return False
 
 
-_SCRIPT_NODE = re.compile(r"\.(mjs|cjs|js)$", re.IGNORECASE)
-_SHIM = re.compile(r"\.(cmd|bat)$", re.IGNORECASE)
+
+
+def _clase_ejecutable(ruta):
+    """Lista blanca: "node" (.mjs/.cjs/.js), "directo" (.exe o sin extensión) o "shim" (.cmd/.bat); None si no.
+
+    Windows ignora los espacios y puntos finales del nombre, así que se quitan antes de mirar la extensión."""
+    nombre = str(ruta).replace("\\", "/").rsplit("/", 1)[-1].rstrip(" .")
+    extension = os.path.splitext(nombre)[1].lower()
+    if extension in (".mjs", ".cjs", ".js"):
+        return "node"
+    if extension in (".cmd", ".bat"):
+        return "shim"
+    return "directo" if extension in ("", ".exe") else None
+
+
+def _nodo_valido(nodo):
+    """Ruta absoluta y existente de un ejecutable directo (nunca un shim ni un script)."""
+    return (isinstance(nodo, str) and Path(nodo).is_absolute() and _es_fichero(nodo)
+            and _clase_ejecutable(nodo) == "directo")
 _REMEDIO_MJS = "configura KAIROS_MEM_BIN con la ruta absoluta del .mjs de kairos-mem"
 
 
@@ -142,14 +159,17 @@ def _mjs_del_shim(ruta):
         candidato.relative_to(paquete)
     except (OSError, ValueError, RuntimeError):
         return None
-    return str(candidato) if candidato.is_file() and _SCRIPT_NODE.search(candidato.name) else None
+    return str(candidato) if candidato.is_file() and _clase_ejecutable(candidato.name) == "node" else None
 
 
 def _candidato_mem(ruta, origen, nodo=None):
     """{ruta, origen} utilizable o None: un `.cmd`/`.bat` nunca se lanza, se sustituye por su `.mjs`."""
     if not _es_fichero(ruta):
         return None
-    if _SHIM.search(str(ruta)):
+    clase = _clase_ejecutable(ruta)
+    if clase is None:
+        return None
+    if clase == "shim":
         ruta = _mjs_del_shim(ruta)
         if ruta is None:
             return None
@@ -173,7 +193,8 @@ def localizar_kairos_mem(env=None, home=None):
             return None
         hallado = _candidato_mem(explicita, "env")
         if hallado is None:
-            raise KairosMemError(f"KAIROS_MEM_BIN apunta a un shim `.cmd` o `.bat` que no se ejecuta: {_REMEDIO_MJS}")
+            raise KairosMemError(f"KAIROS_MEM_BIN apunta a un fichero que no se lanza (un shim `.cmd` o `.bat` u otra "
+                                 f"extensión): {_REMEDIO_MJS}")
         return hallado
     if os.name == "nt":
         extensiones = [e.lower() for e in (env.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(";") if e]
@@ -193,7 +214,7 @@ def localizar_kairos_mem(env=None, home=None):
     except (OSError, ValueError, AttributeError):
         return None
     if isinstance(binario, str) and Path(binario).is_absolute():
-        nodo = nodo if isinstance(nodo, str) and Path(nodo).is_absolute() and _es_fichero(nodo) else None
+        nodo = nodo if _nodo_valido(nodo) else None
         return _candidato_mem(binario, "install", nodo)
     return None
 
@@ -266,9 +287,12 @@ def _lanzar_con_plazo(orden, entrada, env, plazo_s):
 
 def _lanzador_kairos_mem(ruta, env, nodo=None):
     """Un `.mjs`, `.cjs` o `.js` se lanza con Node; cualquier otro fichero, tal cual. Nunca un `.cmd`/`.bat`."""
-    if _SHIM.search(str(ruta)):
-        raise KairosMemError("kairos-mem no se lanza a través de `cmd.exe`: " + _REMEDIO_MJS)
-    if _SCRIPT_NODE.search(str(ruta)):
+    clase = _clase_ejecutable(ruta)
+    if clase not in ("node", "directo"):
+        raise KairosMemError("kairos-mem solo se lanza si es un script de Node o un ejecutable, nunca un shim "
+                             "`.cmd` o `.bat` ni otra extensión: " + _REMEDIO_MJS)
+    if clase == "node":
+        nodo = nodo if _nodo_valido(nodo) else None
         nodo = nodo or _resolver_node(env)
         if not nodo:
             raise KairosMemError("kairos-mem es un script de Node y no se encontró `node` en el PATH; "
@@ -367,7 +391,7 @@ def _traducir_error_mem(salida, datos, escritura):
     if codigo == "transient":
         espera = detalle.get("retry_after")
         extra = {"http_status": http} if http else {}
-        if type(espera) in (int, float) and espera >= 0:
+        if type(espera) in (int, float) and 0 <= espera < float("inf"):
             extra["retry_after"] = min(86_400, max(1, int(-(-espera // 1))))
         return _fallo_mem(codigo, "transitorio", "Kairos no está disponible ahora; se reintentará", **extra)
     if codigo == "rejected":
@@ -2166,6 +2190,14 @@ def _etiquetas_del_hito(episodio):
     return [f"iniciativa:{iniciativa}"[:100], f"artefacto:{artefacto}"[:100], f"categoria:{categoria}"], categoria
 
 
+_INVISIBLES_INICIALES = re.compile(r"^[\s\x00-\x1f\x7f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+")
+
+
+def _sin_invisibles(texto):
+    """Quita lo que `strip()` no ve (BOM, marcas de dirección, controles) antes de mirar si la ruta es absoluta."""
+    return _INVISIBLES_INICIALES.sub("", texto)
+
+
 def _hechos_de_relaciones(episodio, existentes, espacio):
     """(hechos, lineas) de las `relaciones` del hito que caben en `espacio` caracteres del `content`: hasta 30 en total, las de la iniciativa primero y las de fichero
     (`toca`) al final. Cada cita es una linea redactada que se anade al `content`, asi que figura literal en el."""
@@ -2180,7 +2212,7 @@ def _hechos_de_relaciones(episodio, existentes, espacio):
         valores = [r.get("sujeto"), r.get("objeto"), r.get("evidencia")]
         if not all(isinstance(v, str) and v.strip() for v in valores) or "\n" in valores[2] or "\r" in valores[2]:
             continue
-        if _RUTA_ABSOLUTA.match(r["sujeto"]) or _RUTA_ABSOLUTA.match(r["objeto"]):
+        if _RUTA_ABSOLUTA.match(_sin_invisibles(r["sujeto"])) or _RUTA_ABSOLUTA.match(_sin_invisibles(r["objeto"])):
             continue                                                        # CWE-200: ni rutas absolutas ni del home
         rango = 2 if r["predicado"] == "toca" else 0 if iniciativa in (r["sujeto"], r["objeto"]) else 1
         candidatas.append((rango, r))

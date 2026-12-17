@@ -5,6 +5,7 @@ Lee el ledger y los frontmatter de la iniciativa y devuelve, por hito, una lista
 `evidencia` es una linea (o un fragmento literal de una linea) de la fuente, de 300 caracteres como maximo.
 No nombra ningun backend: cada adaptador decide si las usa y como."""
 
+import posixpath
 import re
 
 VERSION_PREDICADOS = 1
@@ -15,6 +16,8 @@ _ARCHIVOS = re.compile(r"^\s*-\s*\*\*Archivos\*\*\s*:(.*)$")
 _TITULO = re.compile(r"^#\s+\S")
 _MAX_MEMORIA = 64 * 1024
 _ABSOLUTA = re.compile(r"^(?:[A-Za-z]:[\\/]|[\\/]|~)")
+_VAR_ENTORNO = re.compile(r"\$\{?[A-Za-z_]|%[A-Za-z_][^%\s]*%")
+_RUTA_EN_TEXTO = re.compile(r"(?:^|[\s(\[\"'=:])(?:[A-Za-z]:[\\/]|/[\w.~-]+/|~[/\\])")
 
 
 def es_absoluta(ruta):
@@ -76,8 +79,18 @@ def _relativa(ruta, raiz):
     if raiz is None or ruta.strip().startswith("~"):
         return None
     base = str(raiz).replace("\\", "/").rstrip("/") + "/"
-    limpia = ruta.strip().replace("\\", "/")
+    limpia = posixpath.normpath(ruta.strip().replace("\\", "/"))
     return limpia[len(base):] if limpia.startswith(base) and len(limpia) > len(base) else None
+
+
+def _destino(fichero, raiz):
+    """Ruta del repo que se envia: sin `..` que escape, sin variables de entorno y nunca absoluta ajena."""
+    if _VAR_ENTORNO.search(fichero):
+        return None
+    if es_absoluta(fichero):
+        return _relativa(fichero, raiz)
+    limpia = posixpath.normpath(fichero.strip().replace("\\", "/"))
+    return None if limpia in (".", "..") or limpia.startswith("../") or limpia.startswith("/") else limpia
 
 
 def _tarea(hito, ini, texto_ledger, raiz=None):
@@ -95,8 +108,11 @@ def _tarea(hito, ini, texto_ledger, raiz=None):
             ficheros = re.findall(r"`([^`]+)`", encontrada.group(1))
             for fichero in ficheros:
                 hay_absolutas = hay_absolutas or es_absoluta(fichero)
+            # Una ruta absoluta o una variable de entorno fuera de las comillas tambien viajaria en la cita literal.
+            fuera = re.sub(r"`[^`]*`", " ", linea)
+            hay_absolutas = hay_absolutas or bool(_RUTA_EN_TEXTO.search(fuera) or _VAR_ENTORNO.search(linea))
             for fichero in ficheros:
-                destino = _relativa(fichero, raiz) if es_absoluta(fichero) else fichero
+                destino = _destino(fichero, raiz)
                 if destino is None or destino in vistos:
                     continue
                 vistos.append(destino)
@@ -129,7 +145,8 @@ def memorias_aprobadas(raiz, lector, frontmatter, categorias=None):
             continue
         texto = leido["text"].replace("\r\n", "\n")
         fm = frontmatter(texto)
-        if fm.get("category") in categorias and _memoria(fm, texto) and isinstance(fm.get("fuentes"), list):
+        categoria = next((v for v in (fm.get("category"), fm.get("categoria")) if isinstance(v, str) and v), None)
+        if categoria in categorias and _memoria(fm, texto) and isinstance(fm.get("fuentes"), list):
             salida.append({"ruta": relativa, "texto": texto, "fm": fm})
     return salida
 
