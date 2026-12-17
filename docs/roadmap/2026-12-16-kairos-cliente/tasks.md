@@ -409,7 +409,7 @@ RED: `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py (
 
 ## Fase 4 — Journal útil (C-02, F1)
 
-**Estado**: en-revision · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B
 
 > Empieza por la investigación con evidencia; si no hay marca fiable, se decide con el usuario antes de filtrar.
 
@@ -562,7 +562,7 @@ RED: `agent-kits/shared/test_journal_resumen_sin_cita.py` falló con AssertionEr
 
 - **Descripción**: Subcomando de `journal.py` que lista las entradas candidatas a basura (sin resumen real) y solo las borra con `--apply`, conservando las de resumen real.
 - **Changelog**: Hay un comando para listar y, solo si se confirma con `--apply`, depurar las entradas basura del journal.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Supervisión**: est. 0,38h (≈25 % IA) · real —
@@ -1767,4 +1767,21 @@ Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `e0f042c..be1b577`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 2 Important, 5 Minor. Por tarea: T-13 limpia, T-14 limpia, T-15 limpia, T-16 con hallazgos, T-17 con hallazgos, T-34 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: Fase 4 (T-08 a T-12) - fix2 verificado; 1 Important de depurar en T-11 aceptado como deuda porque el journal pasa a kairos-mem (T-08, T-09, T-10, T-11, T-12)
+
+**Veredicto del plugin**: gaps (T-11)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-08","T-09","T-10","T-11","T-12"],"hallazgos":[{"correccion":"a cerrar como deuda: el journal entero, depurar incluido, pasa a kairos-mem segun el reparto de la memoria del 2026-12-17 (respuesta literal: pasa a kairos-mem como bien te ha dicho kairos); custom-agents lo retira en la v5.0.0 y el filtrado del journal viejo lo hace el importador de kairos-mem","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:2537-2540,2462,2879 (sonda scratchpad kc/f4rev3/probe/legacy.py)","gap":"al quitar sesion.captura de depurar se relaja la puerta para las entradas sin marca: las escritas con la captura apagada por v4.2.0 o antes, y las de write --draft, pasan a candidatas y --apply las borra; tercera aparicion de la misma clase","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-11"]}],"id":"R3:T-08,T-09,T-10,T-11,T-12","intento":3,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-08":"limpia","T-09":"limpia","T-10":"limpia","T-11":"con-hallazgos","T-12":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"hooks del journal: privacidad y egress"},"D":{"marcada":false,"motivo":"la cache por firma la midio la lente B"},"rango":"18a2889~1..6dddfab"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | al quitar sesion.captura de depurar se relaja la puerta para las entradas sin marca: las escritas con la captura apagada por v4.2.0 o antes, y las de write --draft, pasan a candidatas y --apply las borra; tercera aparicion de la misma clase (B) | T-11 | pendiente: a cerrar como deuda: el journal entero, depurar incluido, pasa a kairos-mem segun el reparto de la memoria del 2026-12-17 (respuesta literal: pasa a kairos-mem como bien te ha dicho kairos); custom-agents lo retira en la v5.0.0 y el filtrado del journal viejo lo hace el importador de kairos-mem | agent-kits/shared/journal.py:2537-2540,2462,2879 (sonda scratchpad kc/f4rev3/probe/legacy.py) |
+
+Selección (`review-lens-select`, `18a2889~1..6dddfab`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 0 Minor. Por tarea: T-08 limpia, T-09 limpia, T-10 limpia, T-11 con hallazgos, T-12 limpia.
 <!-- fin del registro de revisión -->
