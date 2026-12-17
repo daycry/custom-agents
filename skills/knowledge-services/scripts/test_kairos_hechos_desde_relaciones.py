@@ -155,3 +155,47 @@ def test_otro_adaptador_ignora_las_relaciones_de_un_hito(milestones):
     claude_mem.capturar([con_relaciones(milestones, tres_relaciones())], configuracion)
 
     assert enviados[0] == enviados[1]
+
+
+# --- /doctor: aviso aditivo si el proyecto no proyecta hechos (`temporal_projection`) ---
+
+from test_kairos_doctor import sondear  # noqa: E402,F401
+from test_kairos_salud import adapter_module, capacities, config  # noqa: E402,F401
+from test_delivery import motor, outbox, registro, reloj, sembrar  # noqa: E402,F401
+
+
+def fila_hechos(informe):
+    return next((f for f in informe["capacidades"] if f["nombre"] == "hechos"), None)
+
+
+def test_sin_features_declaradas_no_hay_aviso_de_hechos_y_la_salud_no_cambia(sondear, config):
+    informe, _ = sondear(proyectar=lambda i: i)
+
+    assert fila_hechos(informe) is None and informe["estado"] == "sano"
+
+
+def test_con_features_sin_temporal_projection_avisa_sin_degradar_la_salud(sondear, config):
+    config["features"] = ["event_category"]
+
+    informe, _ = sondear(proyectar=lambda i: i)
+
+    fila = fila_hechos(informe)
+    assert fila["estado"] == "aviso" and "hechos" in fila["detalle"].casefold() and "temporal_projection" in fila["detalle"]
+    assert informe["estado"] == "sano" and "no aplica" not in informe["detalle"]
+
+
+def test_con_temporal_projection_no_hay_aviso_de_hechos(sondear, config):
+    config["features"] = ["event_category", "temporal_projection"]
+
+    informe, _ = sondear(proyectar=lambda i: i)
+
+    assert fila_hechos(informe) is None and informe["estado"] == "sano"
+
+
+def test_doctor_pinta_el_aviso_de_hechos_como_aviso_y_no_como_error():
+    doctor = load_module("doctor_hechos", HERE.parents[2] / "agent-kits" / "shared" / "doctor.py")
+
+    (fila,) = doctor._lineas_capacidades_backend("memoria", [
+        {"nombre": "hechos", "estado": "aviso", "detalle": "No proyecta hechos", "remedio": "Activa temporal_projection"}])
+
+    assert fila["estado"] == doctor.AVISO and "desconocido" not in fila["detalle"] and fila["detalle"] == "No proyecta hechos"
