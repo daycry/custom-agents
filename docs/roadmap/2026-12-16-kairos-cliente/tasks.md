@@ -639,7 +639,7 @@ RED: `agent-kits/shared/test_journal_depuracion.py` falló con 7 failed (depurar
 
 ## Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2)
 
-**Estado**: en-progreso · **Estimado**: 14,4h IA · **Real**: — · **Coste est.**: 82 € · **Tokens est.**: 10,32M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 14,4h IA · **Real**: — · **Coste est.**: 82 € · **Tokens est.**: 10,32M · **Lentes**: A + B
 
 > Cinco mejoras pequeñas sobre `kairos.py` más las relaciones deterministas de los hitos; `event_id` inmutable.
 
@@ -748,7 +748,7 @@ RED: `skills/knowledge-services/scripts/test_episodic_dry_run_verbose.py` falló
 
 - **Descripción**: El evento de un hito de diseño lleva el título «<iniciativa> · Diseño: <título>» y etiquetas `iniciativa:`, `artefacto:`, `categoria:`. Lección → `learning`, decisión → `note`. `category` solo se envía si `capabilities.features` incluye `event_category`. El `event_id` de un hito no cambia entre ejecuciones.
 - **Changelog**: Los hitos llegan a Kairos con un título legible, etiquetas por iniciativa y la categoría que corresponde.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4,48h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -777,23 +777,30 @@ RED: `skills/knowledge-services/scripts/test_episodic_dry_run_verbose.py` falló
 - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py` → `10 passed` (con y sin `event_category`).
 - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_episodios.py` → `127 passed` (sin regresiones).
 
+**Evidencia fix1 (2026-12-17)** — RED `73e0b42`, GREEN `7df4efb`:
+- Kairos confirmó (Payload de su `origin/main`): `category` va en `payload.category`, cadena opcional de hasta 200 caracteres, aceptada por el servidor 0.4.x; **no existe `features.event_category`**. `kairos.py` la envía siempre, sin condición, y ya no lee `features` (se retira `features` de `_payload_episodico`, `_sobre_episodico` y `capturar`). Queda sin efecto la duda de ubicación de la evidencia anterior.
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py` → verde (la categoría viaja con y sin `features`, también con un texto en `features`; la lección es `learning` con `leccion`).
+
 **Notas**: Riesgo: cambiar el `event_id` de hitos ya enviados rompería la idempotencia en Kairos.
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py` falló con 6 failed, 4 passed (sin título por iniciativa, etiquetas ni category condicional; instantánea anterior a c4eb526) · 2026-12-17.
 
+
+RED: `skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py` falló con 2 failed (category no viaja sin features.event_category, que no existe) · 2026-12-17.
+
 ### T-17 — Carpeta `docs/knowledge/evidence/<fecha>-<slug>/` con redacción
 
 - **Descripción**: El curador acepta como fuente un fichero de `docs/knowledge/evidence/<fecha>-<slug>/`, lo redacta antes de aceptarlo y nunca copia el original sin redactar.
 - **Changelog**: Las evidencias de la memoria pueden vivir en una carpeta propia y se redactan antes de aceptarse.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,36h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
 - **Previsión IA**: 1,19M in / 103k out tok · 10,2 €
 - **Dependencias**: T-06
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/shared/redact.py`, `agent-kits/shared/test_evidencia_carpeta_redaccion.py`, `agent-kits/knowledge-curator/curator-gate.py`
+- **Archivos**: `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/shared/redact.py`, `agent-kits/shared/test_evidencia_carpeta_redaccion.py`, `agent-kits/knowledge-curator/curator-gate.py`, `skills/confluence-publish/scripts/confluence-scope.py`, `skills/confluence-publish/scripts/test_memory_curation_scope.py`, `skills/confluence-publish/assets/confluence.example.json`
 - **Cubre (tests)**: `agent-kits/shared/test_evidencia_carpeta_redaccion.py`
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_evidencia_carpeta_redaccion.py` → todos en verde
@@ -810,23 +817,30 @@ RED: `skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py` f
 - `knowledge-curation-rules.py` fija la forma de la fuente (`docs/knowledge/evidence/<AAAA-MM-DD>-<slug>/<fichero>`, un nivel, sin `..`) y la valida en `validar_aprobacion` (gate y servicio); el gate comprueba que exista y avisa de que se redactará; `knowledge-curation.py` lee cada evidencia al aprobar (acotada a `MAX_BYTES`, UTF-8), la redacta con `redact.py` y guarda en el registro de la operación solo la ruta, el hash del original, el texto redactado y si cambió algo. El original no se copia ni se toca. Un fallo de lectura, tamaño o codificación da `invalid_evidence_source`.
 - `python -m pytest -q agent-kits/shared/test_evidencia_carpeta_redaccion.py` → `15 passed` (canario: no queda rastro fuera del original).
 
+**Evidencia fix1 (2026-12-17)** — RED `73e0b42`, GREEN `7df4efb`:
+- `docs/knowledge/evidence/**` entra en `ALWAYS_EXCLUDE` de `confluence-scope.py` (como `docs/security-scan/**`, también con mayúsculas) y en el `exclude` y el comentario de `confluence.example.json`: con `include: **/*.md` el original sin redactar ya no se publica (CWE-200/538). Otros exportadores revisados: `knowledge-portability.py` solo codifica `approved/`; `training-data-services` (`export-cases.py`) solo lee `docs/roadmap/` y el journal; el panel y la consola solo leen `approved/`, `candidates/` y `journal/`. Ninguno recoge la carpeta.
+- `python -m pytest -q skills/confluence-publish tests/test_confluence_scope.py` → verde, con `evidence/2026-12-10-demo` en la prueba de exclusión y en la del staging.
+
 **Notas**: Cierre de fase: réplica Linux y revisión antes de la Fase 6.
 
 
 RED: `agent-kits/shared/test_evidencia_carpeta_redaccion.py` falló con 13 failed, 2 passed (el gate y el curador no aceptan la carpeta de evidencia ni la redactan) · 2026-12-17.
 
+
+RED: `skills/confluence-publish/scripts/test_memory_curation_scope.py` falló con 3 failed (docs/knowledge/evidence/** se publica con include **/*.md) · 2026-12-17.
+
 ### T-34 — Relaciones deterministas en la proyección episódica y traducción a `facts` en el adaptador `kairos`
 
 - **Descripción**: El núcleo genera, sin LLM, la lista `relaciones: [{sujeto, predicado, objeto, evidencia}]` leída del ledger y de los frontmatter: iniciativa `tiene_tarea` T-XX; T-XX `toca` fichero (campo `Archivos`); hito `pertenece_a` iniciativa; iniciativa `tiene_artefacto` spec, design, plan o retro; lección o decisión aprobada `se_apoya_en` fuente (campo `fuentes`); ADR `afecta_a` pieza, solo si el ADR lo declara de forma estructurada. La lista de predicados es cerrada y versionada, y coincide con la del CA-70 de la spec `identity-oauth` de Kairos (commit `6148188`, rama `feat/oauth-identity`). `evidencia` es una línea literal que el plugin incluye en el `content` del episodio. El adaptador `kairos` la traduce a `facts` (`subject`, `predicate`, `object`, `evidence_quote`) con los límites de `_LIMITES_HECHO`, tope de 30 con prioridad de las relaciones de la iniciativa sobre las de fichero y redacción de secretos; los demás adaptadores la ignoran. `/doctor` avisa, de forma aditiva y opcional, si `capabilities.features` indica que el proyecto no proyecta hechos (`temporal_projection`, CA-71 de Kairos). El núcleo no nombra ningún backend.
 - **Changelog**: Los hitos enviados a la memoria incluyen relaciones deterministas (iniciativa, tarea, fichero, artefacto, fuente) que Kairos convierte en hechos, y `/doctor` avisa si el proyecto no los proyecta.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 10,08h · real —
 - **Tiempo IA (ejec.)**: est. 5,4h · real —
 - **Supervisión**: est. 1,35h (≈25 % IA) · real —
 - **Previsión IA**: 3,56M in / 310k out tok · 30,6 €
 - **Dependencias**: T-16
 - **Tipo**: backend
-- **Archivos**: `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/scripts/knowledge-sync.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_episodic_relaciones.py`, `skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py`, `agent-kits/shared/capabilities.py`, `agent-kits/shared/doctor.py`, `tests/integration/kairos-it.py`, `skills/knowledge-services/references/kairos.md`
+- **Archivos**: `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/scripts/episodic-sync.py`, `skills/knowledge-services/scripts/knowledge-sync.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_episodic_relaciones.py`, `skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py`, `agent-kits/shared/capabilities.py`, `agent-kits/shared/doctor.py`, `tests/integration/kairos-it.py`, `skills/knowledge-services/references/kairos.md`
 - **Cubre (tests)**: `skills/knowledge-services/scripts/test_episodic_relaciones.py`, `skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py`
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_episodic_relaciones.py` → todos en verde: un caso por predicado, lista de predicados cerrada y versionada, sin LLM y misma salida en dos ejecuciones
@@ -860,6 +874,14 @@ RED: `agent-kits/shared/test_evidencia_carpeta_redaccion.py` falló con 13 faile
 - `python -m pytest -q skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → `11 passed`.
 - `python tests/integration/kairos-it.py --fase hechos` → `kairos-it: OMITIDO (faltan KAIROS_IT_*)`, exit 0.
 
+**Evidencia fix1 (2026-12-17)** — RED `73e0b42`, GREEN `7df4efb`:
+- H1: se **retira** la lectura de la clave local `features` (`kairos.py`) y con ella la fila `hechos` de `health()`; el aviso de `temporal_projection` queda como **dependencia de T-35/T-37** (vendrá de `features.temporal_projection` en `kairos-mem status --json`). El estado `aviso` que entienden `doctor.py` y `knowledge-sync.py --check` se conserva para ese uso. Prueba nueva: una clave `features` local, del tipo que sea, no produce aviso ni cambia la salud.
+- Tope: el adaptador calcula el espacio que deja el `content` (100.000) y solo añade las relaciones que caben, hasta ninguna; el hito ya no falla.
+- Rutas: el núcleo envía `toca` relativo al repo (una absoluta dentro del repo se relativiza, la absoluta ajena o del home se descarta) y sintetiza la evidencia sin la ruta absoluta; el adaptador descarta además cualquier relación cuyo sujeto u objeto sea absoluto, de red o del home.
+- Routing: `memorias_aprobadas` solo recoge entradas cuya `category` tenga `routing` activo hacia el backend (`true` o `summary`, tomado de `taxonomy.json` en `episodic-sync.py`); sin categorías indicadas no sale ninguna (fail-closed).
+- `episodic_relations.py` añadido a `NUCLEO` de `test_nucleo_sin_backend_concreto.py`.
+- `python -m pytest -q skills/knowledge-services/scripts/test_episodic_relaciones.py skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → verde.
+
 **Notas**: Acordada con Kairos y dentro del objetivo del usuario; entra en F2 (hitos). Estimación del coordinador: 1 a 1,5 días con TDD y revisión (aquí 4,5 h IA base ≈ 8,4 h humanas base). Dependencia externa de contrato: predicados de CA-70 y `temporal_projection` de CA-71 en la rama `feat/oauth-identity` de Kairos (commit `6148188`); si aún no está en su remoto, la fixture se marca provisional y no se vendoriza un commit no publicado.
 
 ---
@@ -869,6 +891,9 @@ RED: `skills/knowledge-services/scripts/test_episodic_relaciones.py` falló con 
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py::test_con_features_sin_temporal_projection_avisa_sin_degradar_la_salud` falló con 2 failed (health no añade la fila hechos con estado aviso y doctor no conoce ese estado) · 2026-12-17.
+
+
+RED: `skills/knowledge-services/scripts/test_episodic_relaciones.py` falló con 7 failed (toca con ruta absoluta, routing por categoria) y test_kairos_hechos_desde_relaciones.py: 8 failed (tope del contenido, rutas absolutas, features local) · 2026-12-17.
 
 ## Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3)
 
