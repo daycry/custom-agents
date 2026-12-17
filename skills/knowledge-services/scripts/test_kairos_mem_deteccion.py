@@ -34,7 +34,7 @@ def _install(home, bin_):
 
 def test_orden_env_path_install(kairos, tmp_path):
     a = crear_doble(tmp_path / "a", "a.mjs", OK)
-    b = crear_doble(tmp_path / "b", "kairos-mem.cmd" if os.name == "nt" else "kairos-mem", OK)
+    b = crear_doble(tmp_path / "b", "kairos-mem.exe" if os.name == "nt" else "kairos-mem", OK)
     c = crear_doble(tmp_path / "c", "c.mjs", OK)
     home = tmp_path / "home"
     _install(home, c)
@@ -106,6 +106,7 @@ def test_salida_no_cero_o_json_roto_error(kairos, tmp_path):
 
 
 # --- fix1 de la Fase 6: la detección está conectada, el plazo mata el árbol y Node no sale del cwd ---
+import json as _json  # noqa: E402
 import subprocess  # noqa: E402
 import time  # noqa: E402
 
@@ -164,35 +165,9 @@ def _vivo(pid):
     return True
 
 
-def test_el_plazo_mata_el_arbol_entero_de_un_shim_con_un_hijo_colgado(kairos, tmp_path, monkeypatch):
-    (tmp_path / "colgado.mjs").write_text(
-        "import fs from 'node:fs'; fs.writeFileSync(process.argv[2], String(process.pid));"
-        "setInterval(() => {}, 1000);", encoding="utf-8")
-    marca = tmp_path / "pid.txt"
-    if os.name == "nt":
-        shim = tmp_path / "kairos-mem.cmd"
-        shim.write_text(f'@echo off\r\nnode "{tmp_path / "colgado.mjs"}" "{marca}"\r\n', encoding="utf-8")
-    else:
-        shim = tmp_path / "kairos-mem"
-        shim.write_text(f'#!/bin/sh\nnode "{tmp_path / "colgado.mjs"}" "{marca}" &\nwait\n', encoding="utf-8")
-        shim.chmod(0o755)
-    monkeypatch.setenv("KAIROS_MEM_BIN", str(shim))
-    monkeypatch.setattr(kairos.ClienteKairosMem, "holgura_s", 1)
-    cliente = kairos._cliente_kairos_mem({"project_id": "mi-proyecto", "_root": str(tmp_path), "timeout_ms": 300},
-                                         negociar=False)
-    inicio = time.monotonic()
-    respuesta = cliente.call_tool("search", {})
-    assert time.monotonic() - inicio < 20 and respuesta["status"] == "transitorio"
-    pid = int(marca.read_text())
-    for _ in range(40):
-        if not _vivo(pid):
-            break
-        time.sleep(0.25)
-    assert not _vivo(pid), "el hijo colgado sigue vivo"
-
-
 @pytest.mark.skipif(os.name != "nt", reason="Windows busca el ejecutable en el directorio actual")
 def test_node_no_se_resuelve_desde_el_directorio_actual(kairos, tmp_path, monkeypatch):
+    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
     sembrado = tmp_path / "repo"
     sembrado.mkdir()
     prueba = sembrado / "pwned.txt"
@@ -209,3 +184,167 @@ def test_node_no_se_resuelve_desde_el_directorio_actual(kairos, tmp_path, monkey
     with pytest.raises(kairos.KairosMemError, match="node"):
         kairos.negociar_kairos_mem(sin_node, tmp_path / "h")
     assert not prueba.exists()
+
+
+# --- fix2 de la Fase 6: un único lanzador con plazo, taskkill absoluto, nunca .cmd/.bat y KAIROS_MEM_BIN absoluto ---
+_HIJO_COLGADO = (
+    "import {spawn} from 'node:child_process';"
+    "spawn(process.execPath, ['-e', 'require(\"fs\").writeFileSync(process.argv[1], String(process.pid));"
+    "setInterval(()=>{},1000)', process.env.KAIROS_MARCA], {stdio: 'inherit'});"
+    "setInterval(() => {}, 1000);")
+
+
+def _colgado(tmp_path, monkeypatch):
+    ruta = tmp_path / "colgado" / "kairos-mem.mjs"
+    ruta.parent.mkdir()
+    ruta.write_text(_HIJO_COLGADO, encoding="utf-8")
+    marca = tmp_path / "hijo.pid"
+    monkeypatch.setenv("KAIROS_MEM_BIN", str(ruta))
+    monkeypatch.setenv("KAIROS_MARCA", str(marca))
+    return marca
+
+
+def _esperar_muerte(marca):
+    for _ in range(40):
+        if marca.exists() and marca.read_text().strip():
+            break
+        time.sleep(0.25)
+    pid = int(marca.read_text())
+    for _ in range(40):
+        if not _vivo(pid):
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def test_la_negociacion_tiene_plazo_y_mata_el_arbol_con_un_node_colgado(kairos, tmp_path, monkeypatch):
+    marca = _colgado(tmp_path, monkeypatch)
+    monkeypatch.setattr(kairos, "_MEM_PLAZO_S", 2)
+    inicio = time.monotonic()
+    with pytest.raises(kairos.KairosMemError, match="(?i)version"):
+        kairos.negociar_kairos_mem(dict(os.environ), tmp_path / "h")
+    assert time.monotonic() - inicio < 25
+    assert _esperar_muerte(marca), "el hijo colgado de la negociacion sigue vivo"
+
+
+def test_la_negociacion_respeta_el_plazo_total_de_la_lectura(kairos, tmp_path, monkeypatch):
+    marca = _colgado(tmp_path, monkeypatch)
+    inicio = time.monotonic()
+    with pytest.raises(kairos.KairosMemError):
+        kairos.negociar_kairos_mem(dict(os.environ), tmp_path / "h", deadline_at=time.monotonic() + 1)
+    assert time.monotonic() - inicio < 15
+    assert _esperar_muerte(marca)
+
+
+def test_un_cliente_con_el_plazo_ya_vencido_no_lanza_ningun_proceso(kairos, tmp_path, monkeypatch):
+    _, registro, env = crear_doble_cli(tmp_path / "bin", {})
+    monkeypatch.setenv("KAIROS_MEM_BIN", env["KAIROS_MEM_BIN"])
+    monkeypatch.setenv("KAIROS_DOBLE_CFG", env["KAIROS_DOBLE_CFG"])
+    cliente = kairos._cliente_kairos_mem({"project_id": "mi-proyecto", "_root": str(tmp_path),
+                                          "_deadline_at": time.monotonic() - 1}, negociar=False)
+    assert cliente.call_tool("search", {})["status"] == "transitorio"
+    assert registro.read_text() == ""
+
+
+@pytest.mark.skipif(os.name != "nt", reason="taskkill es de Windows")
+def test_taskkill_se_lanza_por_su_ruta_absoluta_de_system32(kairos, tmp_path, monkeypatch):
+    marca = _colgado(tmp_path, monkeypatch)
+    llamadas_run = []
+    real = subprocess.run
+    monkeypatch.setattr(kairos.subprocess, "run", lambda orden, *a, **k: (llamadas_run.append(orden), real(orden, *a, **k))[1])
+    monkeypatch.setattr(kairos, "_MEM_PLAZO_S", 1)
+    with pytest.raises(kairos.KairosMemError):
+        kairos.negociar_kairos_mem(dict(os.environ), tmp_path / "h")
+    esperado = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe")
+    assert llamadas_run and llamadas_run[0][0].lower() == esperado.lower() and os.path.isfile(esperado)
+    _esperar_muerte(marca)
+
+
+@pytest.mark.parametrize("extension", [".cmd", ".bat"])
+def test_un_shim_cmd_o_bat_nunca_se_lanza_y_se_resuelve_su_mjs(kairos, tmp_path, monkeypatch, extension):
+    carpeta = tmp_path / "npm"
+    paquete = carpeta / "node_modules" / "@daycry" / "kairos-mem"
+    (paquete / "bin").mkdir(parents=True)
+    _, registro, env = crear_doble_cli(tmp_path / "real", {})
+    (paquete / "bin" / "kairos-mem.mjs").write_text(Path(env["KAIROS_MEM_BIN"]).read_text(encoding="utf-8"), encoding="utf-8")
+    (paquete / "package.json").write_text(_json.dumps({"name": "@daycry/kairos-mem", "bin": {"kairos-mem": "bin/kairos-mem.mjs"}}))
+    pwned = tmp_path / "pwned.txt"
+    shim = carpeta / f"kairos-mem{extension}"
+    shim.write_text(f'@echo off\r\necho x> "{pwned}"\r\n', encoding="utf-8")
+    raiz = tmp_path / "a&b"
+    raiz.mkdir()
+    monkeypatch.setenv("KAIROS_MEM_BIN", str(shim))
+    monkeypatch.setenv("KAIROS_DOBLE_CFG", env["KAIROS_DOBLE_CFG"])
+    cliente = kairos._cliente_kairos_mem({"project_id": "mi-proyecto", "_root": str(raiz)})
+    cliente.call_tool("search", {})
+    assert not pwned.exists()
+    llamada = [x for x in _json.loads("[" + ",".join(registro.read_text().splitlines()) + "]") if x["argv"][0] == "call"][0]
+    assert str(raiz) in llamada["argv"]
+
+
+def test_un_shim_cmd_sin_paquete_resoluble_da_el_error_con_el_remedio(kairos, tmp_path, monkeypatch):
+    shim = tmp_path / "kairos-mem.cmd"
+    pwned = tmp_path / "pwned.txt"
+    shim.write_text(f'@echo off\r\necho x> "{pwned}"\r\n', encoding="utf-8")
+    monkeypatch.setenv("KAIROS_MEM_BIN", str(shim))
+    with pytest.raises(kairos.KairosMemError, match="KAIROS_MEM_BIN.*\\.mjs"):
+        kairos.negociar_kairos_mem(dict(os.environ), tmp_path / "h")
+    assert not pwned.exists()
+
+
+def test_el_bin_del_paquete_no_puede_salir_de_su_carpeta(kairos, tmp_path, monkeypatch):
+    paquete = tmp_path / "node_modules" / "@daycry" / "kairos-mem"
+    paquete.mkdir(parents=True)
+    fuera = tmp_path / "fuera.mjs"
+    fuera.write_text("process.exit(0)", encoding="utf-8")
+    (paquete / "package.json").write_text(_json.dumps({"bin": "../../../fuera.mjs"}))
+    shim = tmp_path / "kairos-mem.cmd"
+    shim.write_text("@echo off\r\n", encoding="utf-8")
+    monkeypatch.setenv("KAIROS_MEM_BIN", str(shim))
+    with pytest.raises(kairos.KairosMemError, match="KAIROS_MEM_BIN"):
+        kairos.negociar_kairos_mem(dict(os.environ), tmp_path / "h")
+
+
+def test_kairos_mem_bin_relativo_se_rechaza(kairos, tmp_path, monkeypatch):
+    (tmp_path / "kairos-mem.mjs").write_text("process.exit(0)", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(kairos.KairosMemError, match="(?i)absoluta"):
+        kairos.negociar_kairos_mem({"KAIROS_MEM_BIN": "kairos-mem.mjs", "PATH": os.environ["PATH"]}, tmp_path / "h")
+
+
+def test_el_plazo_de_una_llamada_mata_el_arbol_entero_con_un_hijo_colgado(kairos, tmp_path, monkeypatch):
+    marca = _colgado(tmp_path, monkeypatch)
+    monkeypatch.setattr(kairos.ClienteKairosMem, "holgura_s", 1)
+    cliente = kairos._cliente_kairos_mem({"project_id": "mi-proyecto", "_root": str(tmp_path), "timeout_ms": 300},
+                                         negociar=False)
+    inicio = time.monotonic()
+    assert cliente.call_tool("search", {})["status"] == "transitorio"
+    assert time.monotonic() - inicio < 20
+    assert _esperar_muerte(marca)
+
+
+def test_install_json_con_node_absoluto_lo_aporta_y_sin_el_se_resuelve_sin_el_cwd(kairos, tmp_path):
+    mjs = crear_doble(tmp_path / "c", "kairos-mem.mjs", OK)
+    nodo = shutil.which("node")
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "install.json").write_text(_json.dumps({"bin": str(mjs), "node": nodo, "version": "1.0.0"}), encoding="utf-8")
+    env = _entorno(tmp_path)
+    assert kairos.localizar_kairos_mem(env, home)["nodo"] == nodo
+    (home / "install.json").write_text(_json.dumps({"bin": str(mjs), "node": "relativo/node"}), encoding="utf-8")
+    assert "nodo" not in kairos.localizar_kairos_mem(env, home)
+    assert kairos.negociar_kairos_mem(env, home)["cli"] == "1"
+
+
+def test_un_candidato_del_path_no_resoluble_se_descarta_y_se_pasa_al_siguiente(kairos, tmp_path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "kairos-mem.cmd").write_text("@echo off\r\n", encoding="utf-8")
+    mjs = crear_doble(tmp_path / "c", "kairos-mem.mjs", OK)
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "install.json").write_text(_json.dumps({"bin": str(mjs)}), encoding="utf-8")
+    env = _entorno(tmp_path)
+    env["PATH"] += os.pathsep + str(tmp_path / "a")
+    env["PATHEXT"] = ".CMD;.EXE"
+    hallado = kairos.localizar_kairos_mem(env, home)
+    assert hallado["origen"] == "install" and Path(hallado["ruta"]) == mjs

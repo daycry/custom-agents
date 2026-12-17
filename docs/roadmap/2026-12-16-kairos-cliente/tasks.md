@@ -1089,6 +1089,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 
 RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con fix1 de la Fase 6: 4 failed (error de arranque sin kairos-mem, fila con versiones, contrato incompatible y plazo con shim cmd y nieto colgado); la prueba del node.bat plantado pasa en este Python y queda como guarda · 2026-12-17.
 
+
+RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con fix2 de la Fase 6: 11 failed (negociacion sin plazo total, cliente con plazo vencido, taskkill por ruta absoluta, shim cmd/bat nunca se lanza, KAIROS_MEM_BIN absoluto, install.json con node, y el node.bat plantado con NoDefaultCurrentDirectoryInExePath sin definir) · 2026-12-17.
+
 ## Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4)
 
 **Estado**: en-progreso · **Estimado**: 7,8h IA · **Real**: — · **Coste est.**: 44 € · **Tokens est.**: 5,59M · **Lentes**: A + B + **C** (obligatoria: tokens y credenciales)
@@ -1243,6 +1246,9 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_deteccion.py` falló con
 
 RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` falló con 8 failed: AttributeError, el adaptador no tiene _ahora ni fila credencial y doctor pinta el estado error como aviso · 2026-12-17.
 
+
+RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` falló con fix1 de la Fase 7: 1 failed (un expires_at vencido sale como error y no como aviso degradado) · 2026-12-17.
+
 ### T-27 — Diagnóstico del 401 con `WWW-Authenticate` distinto del 401 de clave
 
 - **Descripción**: Un 401 con `WWW-Authenticate` se diagnostica como «este endpoint usa OAuth; para procesos sin cabeza usa `/setup` o una clave», distinto del 401 de clave rechazada.
@@ -1370,6 +1376,9 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 
 
 RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló con 20 failed: AttributeError, el adaptador no tiene _cliente_kairos_mem y health no usa kairos-mem status · 2026-12-17.
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló con fix1 de la Fase 7: 4 failed (409 conflict sin conciliacion, retry_after de un dia descartado, project_id de status sin comparar, temporal_projection null avisa) · 2026-12-17.
 
 ### T-37 — Captura de sesiones según `kairos-mem status` (`capture`) en el proyecto, y `/doctor` lo explica
 

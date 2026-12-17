@@ -99,10 +99,10 @@ def test_un_transitorio_se_reintenta_respetando_retry_after(kairos, doble, tmp_p
 
 
 def test_un_rechazo_permanente_va_a_dead_letter_con_su_motivo(kairos, doble, tmp_path):
-    doble({"call:remember": error_cli("rejected", 7, http_status=409, server_code="conflict")})
+    doble({"call:remember": error_cli("rejected", 7, http_status=422, server_code="validation_error")})
     respuesta = _cliente(kairos, tmp_path).call_tool("remember", {}, write=True)
     fallo = kairos._fallo_documental(respuesta, "remember", escritura=True)
-    assert fallo["status"] == "permanente" and "409" in fallo["causa"] and "conflict" in fallo["causa"]
+    assert fallo["status"] == "permanente" and "422" in fallo["causa"] and "validation_error" in fallo["causa"]
 
 
 def test_una_escritura_incierta_nunca_se_descarta_y_se_concilia(kairos, doble, tmp_path):
@@ -198,3 +198,30 @@ def test_la_configuracion_con_kairos_mem_no_pide_url_ni_ficheros_de_clave(kairos
     assert kairos.validar_config({"project_id": "Mal Id"}, tmp_path) != []
     campos = {c["nombre"]: c for c in kairos.campos_config()}
     assert not campos["base_url"]["requerido"] and not campos["read_key_file"]["requerido"]
+
+
+def test_un_409_conflict_pasa_por_la_conciliacion_de_conflicto_como_en_la_via_mcp(kairos, doble, tmp_path):
+    doble({"call:remember": error_cli("rejected", 7, http_status=409, server_code="conflict")})
+    respuesta = _cliente(kairos, tmp_path).call_tool("remember", {}, write=True)
+    assert kairos._fallo_documental(respuesta, "remember", escritura=True) == {"status": "incierto", "error_code": "conflict"}
+
+
+def test_un_retry_after_de_un_dia_o_mas_se_acota_en_lugar_de_descartarse(kairos, doble, tmp_path):
+    doble({"call:remember": error_cli("transient", 5, http_status=429, retry_after=90000)})
+    respuesta = _cliente(kairos, tmp_path).call_tool("remember", {}, write=True)
+    assert respuesta["retry_after"] == 86400
+
+
+def test_la_salud_avisa_si_el_project_id_de_status_no_es_el_configurado(kairos, doble, tmp_path):
+    for otro in ("otro-proyecto", None):
+        doble({"status": {"exit": 0, "stdout": {**STATUS, "project_id": otro}}})
+        salud = kairos.health(_cfg(tmp_path))
+        fila = _fila(salud, "proyecto")
+        assert fila["estado"] == "degradado" and "kairos-mem link" in fila["remedio"] and PROYECTO in fila["remedio"]
+        assert salud["estado"] != "sano"
+
+
+def test_temporal_projection_null_es_no_informado_y_no_avisa(kairos, doble, tmp_path):
+    doble({"status": {"exit": 0, "stdout": {**STATUS, "features": {"fact_predicates": 1, "temporal_projection": None}}}})
+    salud = kairos.health(_cfg(tmp_path))
+    assert _fila(salud, "hechos") is None and salud["estado"] == "sano"
