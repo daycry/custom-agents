@@ -209,8 +209,8 @@ def _esperar_muerte(marca):
         if marca.exists() and marca.read_text().strip():
             break
         time.sleep(0.25)
-    if not marca.exists() or not marca.read_text().strip():
-        return True  # el hijo no llegó a arrancar antes del plazo: no queda nada vivo que matar
+    # El centinela lo escribe el nieto al empezar: si no existe, la prueba no ha lanzado nada y no demuestra nada.
+    assert marca.exists() and marca.read_text().strip(), "el hijo colgado no llegó a arrancar: la prueba no prueba nada"
     pid = int(marca.read_text())
     for _ in range(40):
         if not _vivo(pid):
@@ -221,11 +221,11 @@ def _esperar_muerte(marca):
 
 def test_la_negociacion_tiene_plazo_y_mata_el_arbol_con_un_node_colgado(kairos, tmp_path, monkeypatch):
     marca = _colgado(tmp_path, monkeypatch)
-    monkeypatch.setattr(kairos, "_MEM_PLAZO_S", 2)
+    monkeypatch.setattr(kairos, "_MEM_PLAZO_S", 8)   # holgado: el nieto tiene que haber arrancado antes del corte
     inicio = time.monotonic()
     with pytest.raises(kairos.KairosMemError, match="(?i)version"):
         kairos.negociar_kairos_mem(dict(os.environ), tmp_path / "h")
-    assert time.monotonic() - inicio < 25
+    assert time.monotonic() - inicio < 40
     assert _esperar_muerte(marca), "el hijo colgado de la negociacion sigue vivo"
 
 
@@ -233,8 +233,8 @@ def test_la_negociacion_respeta_el_plazo_total_de_la_lectura(kairos, tmp_path, m
     marca = _colgado(tmp_path, monkeypatch)
     inicio = time.monotonic()
     with pytest.raises(kairos.KairosMemError):
-        kairos.negociar_kairos_mem(dict(os.environ), tmp_path / "h", deadline_at=time.monotonic() + 1)
-    assert time.monotonic() - inicio < 15
+        kairos.negociar_kairos_mem(dict(os.environ), tmp_path / "h", deadline_at=time.monotonic() + 8)
+    assert time.monotonic() - inicio < 40
     assert _esperar_muerte(marca)
 
 
@@ -254,12 +254,12 @@ def test_taskkill_se_lanza_por_su_ruta_absoluta_de_system32(kairos, tmp_path, mo
     llamadas_run = []
     real = subprocess.run
     monkeypatch.setattr(kairos.subprocess, "run", lambda orden, *a, **k: (llamadas_run.append(orden), real(orden, *a, **k))[1])
-    monkeypatch.setattr(kairos, "_MEM_PLAZO_S", 1)
+    monkeypatch.setattr(kairos, "_MEM_PLAZO_S", 8)
     with pytest.raises(kairos.KairosMemError):
         kairos.negociar_kairos_mem(dict(os.environ), tmp_path / "h")
     esperado = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe")
     assert llamadas_run and llamadas_run[0][0].lower() == esperado.lower() and os.path.isfile(esperado)
-    _esperar_muerte(marca)
+    assert _esperar_muerte(marca)
 
 
 @pytest.mark.parametrize("extension", [".cmd", ".bat"])
@@ -316,12 +316,12 @@ def test_kairos_mem_bin_relativo_se_rechaza(kairos, tmp_path, monkeypatch):
 
 def test_el_plazo_de_una_llamada_mata_el_arbol_entero_con_un_hijo_colgado(kairos, tmp_path, monkeypatch):
     marca = _colgado(tmp_path, monkeypatch)
-    monkeypatch.setattr(kairos.ClienteKairosMem, "holgura_s", 1)
-    cliente = kairos._cliente_kairos_mem({"project_id": "mi-proyecto", "_root": str(tmp_path), "timeout_ms": 300},
+    monkeypatch.setattr(kairos.ClienteKairosMem, "holgura_s", 3)
+    cliente = kairos._cliente_kairos_mem({"project_id": "mi-proyecto", "_root": str(tmp_path), "timeout_ms": 5000},
                                          negociar=False)
     inicio = time.monotonic()
     assert cliente.call_tool("search", {})["status"] == "transitorio"
-    assert time.monotonic() - inicio < 20
+    assert time.monotonic() - inicio < 40
     assert _esperar_muerte(marca)
 
 

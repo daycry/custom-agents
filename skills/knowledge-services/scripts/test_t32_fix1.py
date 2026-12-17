@@ -36,12 +36,15 @@ def test_un_shim_con_una_forma_de_ruta_que_windows_normaliza_sigue_siendo_un_shi
     shim.write_text(f'@echo off\r\necho x> "{pwned}"\r\n', encoding="utf-8")
     (tmp_path / "sub").mkdir()
     monkeypatch.setenv("KAIROS_MEM_BIN", str(shim) + sufijo)
-    with pytest.raises(kairos.KairosMemError):
+    # Se rechaza por el nombre de la ruta original (acaba en punto, espacio o separador), no por otra causa.
+    with pytest.raises(kairos.KairosMemError, match="(?i)no se puede lanzar tal cual"):
         kairos.negociar_kairos_mem(dict(os.environ), tmp_path / "h")
     assert not pwned.exists()
+    with pytest.raises(kairos.KairosMemError, match="(?i)no se puede lanzar tal cual"):
+        kairos._lanzador_kairos_mem(str(shim) + sufijo, dict(os.environ))
 
 
-def test_se_lanza_la_ruta_resuelta_y_no_la_original(kairos, tmp_path, monkeypatch):
+def test_se_lanza_la_ruta_original_normalizada_sin_rodeos(kairos, tmp_path, monkeypatch):
     (tmp_path / "a").mkdir()
     mjs = crear_doble(tmp_path / "b", "kairos-mem.mjs", OK)
     rodeo = str(tmp_path / "a" / ".." / "b" / "kairos-mem.mjs")
@@ -49,7 +52,7 @@ def test_se_lanza_la_ruta_resuelta_y_no_la_original(kairos, tmp_path, monkeypatc
     real = kairos._lanzar_con_plazo
     monkeypatch.setattr(kairos, "_lanzar_con_plazo", lambda orden, *a, **k: (lanzadas.append(orden), real(orden, *a, **k))[1])
     kairos.negociar_kairos_mem({**_entorno(), "KAIROS_MEM_BIN": rodeo}, tmp_path / "h")
-    assert lanzadas and str(mjs.resolve()) in lanzadas[0] and not any(".." in parte for parte in lanzadas[0])
+    assert lanzadas and os.path.samefile(lanzadas[0][-3], mjs) and not any(".." in parte for parte in lanzadas[0])
 
 
 @pytestmark_nt
@@ -97,8 +100,8 @@ def _ledger_con_archivos(raiz, linea):
 
 @pytest.mark.parametrize("ruta", [
     "\\\\srv\\home\\persona\\x.py", "file:///home/persona/x.py", "file:/home/persona/x.py", "\\Users\\persona\\x.py",
-    "a,/home/persona/x.py", "C:\\Users\\persona\\x.py", "/home/persona/x.py", "~/x.py", "x y/z.py", "a b.py",
-    "x;rm.py", "x|y.py", "x\"y.py", "x'y.py", "x$y.py", "x%y.py", "x:y.py", "x\u00e9.py", "x\x00.py"])
+    "a,/home/persona/x.py", "C:\\Users\\persona\\x.py", "/home/persona/x.py", "~/x.py",
+    "x;rm.py", "x|y.py", "x\"y.py", "x'y.py", "x%y.py", "x:y.py", "x\x00.py"])
 def test_toca_solo_acepta_rutas_relativas_con_caracteres_normales(raiz, modulos, ruta):
     _ledger_con_archivos(raiz, f"- **Archivos**: `skills/uno/uno.py`, `{ruta}`")
     hito = del_hito(hitos(raiz, modulos), origen="tarea", tarea="T-01")

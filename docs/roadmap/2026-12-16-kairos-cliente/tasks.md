@@ -1358,6 +1358,9 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 
 RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con 5 failed: server_code con canario en la respuesta y la causa, project_id de status con canario en la fila de salud, y la captura episodica en modo kairos-mem sin cableado (politica, plan y apply piden write_key_file), con lo que la cola no recibe nada · 2026-12-17.
 
+
+RED: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py` falló con fix1: 1 failed (la version y contracts.cli con un canario dentro se repiten en la negociacion, la salud, doctor y check); el espia de ficheros y las mutaciones de argv y stdin se anaden y se verifican en rojo · 2026-12-17.
+
 ### T-36 — Llamadas con `kairos-mem call` y traducción de sus códigos de salida a la cola
 
 - **Descripción**: El adaptador `kairos` hace todas sus llamadas con `kairos-mem call <tool> --json` con el cuerpo por stdin y con `--root`, `--project` (si no coincide, exit 4 sin enviar nada) y `--timeout-ms` (5 s en lectura, 40 s en escritura). El token nunca entra en el proceso del plugin: `kairos-mem token` es un comando avanzado que custom-agents **no usa**. No hay `mcp-client.py` propio ni lectura de ficheros de credenciales. Contrato CLI v1 de `kairos-mem` (acordado con su sesión): salidas 0 ok · 2 `not_logged_in` · 3 `expired` · 4 `resource_mismatch` · 5 transitorio (con `retry_after`) · 6 `insufficient_scope` · 7 rechazo permanente (con `server_code` y `http_status`) · 8 incierto · 64 uso; el error va como JSON por stdout. Traducción a la cola de entrega: **5** se reintenta respetando `retry_after`; **7** va a dead-letter con su motivo (`server_code`, `http_status`); **8** queda incierto y se concilia con `event_status`, sin descartarse nunca; **2**, **3** y **6** dan un error con el remedio (`kairos-mem login` o `kairos-mem login --scope write`); **4** y **64** son errores de configuración o de uso. `/doctor` los muestra (sustituye a los diagnósticos de 401, 403 y Cloudflare del adaptador, T-05).
@@ -1550,7 +1553,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - **Previsión IA**: 1,98M in / 172k out tok · 17 €
 - **Dependencias**: T-30
 - **Tipo**: devops
-- **Archivos**: `docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, `install/`, `tests/`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_deuda_t32.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_deuda_t32_recibos.py`, `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/knowledge-curator/curator-gate.py`, `agent-kits/shared/test_knowledge_curation_recertify_t32.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`, `skills/knowledge-services/scripts/test_t32_fix1.py`, `skills/knowledge-services/scripts/episodic_relations.py`
+- **Archivos**: `docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, `install/`, `tests/`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_deuda_t32.py`, `skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py`, `skills/knowledge-services/scripts/test_deuda_t32_recibos.py`, `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-curation-rules.py`, `agent-kits/knowledge-curator/curator-gate.py`, `agent-kits/shared/test_knowledge_curation_recertify_t32.py`, `skills/knowledge-services/scripts/test_kairos_entrega_documental.py`, `skills/knowledge-services/scripts/test_t32_fix1.py`, `skills/knowledge-services/scripts/episodic_relations.py`, `skills/knowledge-services/scripts/test_t32_fix2.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-12-16-kairos-cliente/tasks.md` → exit 0 y sin aviso de tamaño
@@ -1601,6 +1604,9 @@ RED: `agent-kits/shared/test_knowledge_curation_recertify_t32.py` falló con fas
 
 
 RED: `skills/knowledge-services/scripts/test_t32_fix1.py` falló con fix1: 33 failed (forma normalizable cmd con barra y punto, node resuelto, binario negociado reutilizado, toca por lista blanca, cita con rutas UNC, file y sin unidad, y recertify con separadores unicode en un valor) · 2026-12-17.
+
+
+RED: `skills/knowledge-services/scripts/test_t32_fix2.py` falló con fix2: 33 failed (rechazo por el nombre de la ruta original, diagnosticos de candidatos descartados, toca con letras Unicode, espacios, corchetes, parentesis y signo dolar, y cita fail-closed con rutas fuera del repo) · 2026-12-17.
 
 ### T-39 — Migración a la v5.0.0: CHANGELOG de cambios incompatibles, guía ES y EN y detección de la configuración antigua en `/doctor`
 

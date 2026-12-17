@@ -470,6 +470,27 @@ def sembrar_journal_con_secretos(raiz, slug, hogar):
         encoding="utf-8")
 
 
+def flujo_mem_version_con_canario(arnes, tmp_path, kairos):
+    """El canario va DENTRO de `version` y de `contracts`, no en claves extra: no puede mostrarse en ninguna salida."""
+    hogar = _hogar_con_credenciales(tmp_path)
+    salidas = []
+    casos = {"version": {"version": CLAVE, "contract": "1", "contracts": {"cli": "1", "memory": "1"}},
+             "contrato-cli": {"version": "1.0.0", "contract": "1", "contracts": {"cli": TOKEN, "memory": "1"}},
+             "contrato-memoria": {"version": "1.0.0", "contract": "1", "contracts": {"cli": "1", "memory": CLAVE}}}
+    for nombre, cuerpo in casos.items():
+        _, _, env = crear_doble_cli(tmp_path / f"doble-{nombre}", {
+            "version": {"exit": 0, "stdout": cuerpo}, "status": {"exit": 0, "stdout": STATUS_MEM}})
+        with _Entorno(env):
+            try:
+                salidas.append((f"negociar-{nombre}", json.dumps(kairos.negociar_kairos_mem(dict(os.environ), hogar / ".kairos"),
+                                                                 default=str)))
+            except kairos.KairosMemError as error:
+                salidas.append((f"error-{nombre}", f"{error!r} {error}"))
+            salidas.append((f"health-{nombre}", json.dumps(kairos.health({"project_id": PROYECTO, "_root": str(tmp_path)}),
+                                                          default=str)))
+    return salidas, [], hogar
+
+
 def flujo_mem_detectar_y_negociar(arnes, tmp_path, kairos):
     hogar = _hogar_con_credenciales(tmp_path)
     ruta, _, env = crear_doble_cli(tmp_path / "doble", {"version": {"exit": 0, "stdout": {
@@ -532,15 +553,18 @@ def _flujo_subproceso_mem(script, opciones, arnes, tmp_path, respuestas, fase="e
     return [("stdout", r.stdout), ("stderr", r.stderr)], [raiz], hogar, registro
 
 
+_VERSION_CON_CANARIO = {"exit": 0, "stdout": {"version": CLAVE, "contract": "1", "contracts": {"cli": "1", "memory": "1"}}}
+
+
 def flujo_mem_doctor(arnes, tmp_path, kairos):
     return _flujo_subproceso_mem(RAIZ / "agent-kits/shared/doctor.py", ("--json",), arnes, tmp_path,
-                                 {"status": {"exit": 0, "stdout": {**STATUS_MEM, "token": TOKEN}},
+                                 {"version": _VERSION_CON_CANARIO, "status": {"exit": 0, "stdout": {**STATUS_MEM, "token": TOKEN}},
                                   "*": _respuesta_con_secretos(5, "transient")})
 
 
 def flujo_mem_check(arnes, tmp_path, kairos):
     return _flujo_subproceso_mem(SCRIPTS / "knowledge-sync.py", ("--backend", "integracion", "--check"), arnes, tmp_path,
-                                 {"status": {"exit": 0, "stdout": {**STATUS_MEM, "token": TOKEN}},
+                                 {"version": _VERSION_CON_CANARIO, "status": {"exit": 0, "stdout": {**STATUS_MEM, "token": TOKEN}},
                                   "*": _respuesta_con_secretos(5, "transient")}, fase="publicacion")
 
 
@@ -557,6 +581,7 @@ def flujo_mem_episodica(salida, codigo):
 
 FLUJOS_MEM = {
     "mem-detectar-y-negociar": flujo_mem_detectar_y_negociar,
+    "mem-version-con-canario": flujo_mem_version_con_canario,
     "mem-status-y-health": flujo_mem_status_y_health,
     "mem-llamadas-con-errores": flujo_mem_llamadas_con_errores,
     "mem-doctor": flujo_mem_doctor,
@@ -582,6 +607,17 @@ def _ejecutar_flujo_mem(nombre, arnes, tmp_path):
     return resultado
 
 
+def _comprobar_llamadas(registro, canarios, hogar):
+    """Cada elemento de argv y el stdin EN CRUDO (no su serialización JSON): ni un canario ni el hogar del usuario."""
+    for llamada in llamadas(registro):
+        for argumento in llamada["argv"]:
+            assert not any(valor in argumento for valor in canarios), f"un secreto sale en argv: {argumento!r}"
+            assert str(hogar) not in argumento, f"el hogar del usuario sale en argv: {argumento!r}"
+        assert not any(valor in llamada["stdin"] for valor in canarios), "un secreto sale por el stdin"
+        assert str(hogar) not in llamada["stdin"], "el hogar del usuario sale por el stdin"
+        assert llamada["argv"][0] in ("version", "status", "call"), llamada["argv"]
+
+
 @pytest.mark.parametrize("nombre", sorted(FLUJOS_MEM))
 def test_ningun_secreto_ni_ruta_del_usuario_sale_por_los_flujos_de_kairos_mem(nombre, arnes, tmp_path):
     salidas, carpetas, hogar, registro = _ejecutar_flujo_mem(nombre, arnes, tmp_path)
@@ -594,11 +630,7 @@ def test_ningun_secreto_ni_ruta_del_usuario_sale_por_los_flujos_de_kairos_mem(no
     for salida, texto in salidas:
         assert str(hogar) not in str(texto), f"la ruta del hogar del usuario sale por {salida}"
     if registro is not None:
-        for llamada in llamadas(registro):
-            conjunto = json.dumps(llamada, ensure_ascii=False)
-            assert not any(valor in conjunto for valor in canarios), f"un secreto sale hacia kairos-mem: {llamada['argv']}"
-            assert str(hogar) not in conjunto
-            assert llamada["argv"][0] in ("version", "status", "call"), llamada["argv"]
+        _comprobar_llamadas(registro, canarios, hogar)
 
 
 @pytest.mark.parametrize("nombre", ["mem-episodica-rechazada-422", "mem-episodica-transitoria-429",
@@ -609,6 +641,29 @@ def test_la_cola_y_el_dead_letter_de_kairos_mem_no_guardan_secretos(nombre, arne
     assert any(p.is_file() for p in cola.rglob("*")), "la entrega no dejó rastro en la cola que comprobar"
     assert rastros([*SECRETOS, "persona-ficticia"], carpetas=[raiz], excluir=_fuentes_locales([raiz])) == []
     assert [x for x in llamadas(registro) if x["argv"][0] == "call"], "el flujo no llegó a llamar a kairos-mem"
+
+
+def test_el_canario_se_pone_en_rojo_si_se_mete_el_hogar_en_argv_o_un_secreto_en_el_stdin(arnes, tmp_path, monkeypatch):
+    kairos = cargar(RAIZ / "skills/knowledge-services/backends/kairos.py", "kairos_seguridad_mem_mutacion_argv")
+    hogar = _hogar_con_credenciales(tmp_path)
+    registro, env = None, None
+    _, registro, env = crear_doble_cli(tmp_path / "doble", {"*": {"exit": 0, "stdout": {"content": [], "isError": False}}})
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(Path, "home", staticmethod(lambda: hogar))
+    original = kairos._lanzar_con_plazo
+    monkeypatch.setattr(kairos, "_lanzar_con_plazo", lambda orden, *a, **k: original(orden + ["--home", str(Path.home())], *a, **k))
+    cliente = kairos._cliente_kairos_mem({"project_id": PROYECTO, "_root": str(tmp_path)})
+    cliente.call_tool("search", {})
+    with pytest.raises(AssertionError, match="hogar"):
+        _comprobar_llamadas(registro, [*SECRETOS, "persona-ficticia"], hogar)
+    monkeypatch.setattr(kairos, "_lanzar_con_plazo", original)
+    _, registro2, env2 = crear_doble_cli(tmp_path / "doble2", {"*": {"exit": 0, "stdout": {"content": [], "isError": False}}})
+    for k, v in env2.items():
+        monkeypatch.setenv(k, v)
+    kairos._cliente_kairos_mem({"project_id": PROYECTO, "_root": str(tmp_path)}).call_tool("remember", {"nota": CLAVE}, write=True)
+    with pytest.raises(AssertionError, match="stdin"):
+        _comprobar_llamadas(registro2, [*SECRETOS, "persona-ficticia"], hogar)
 
 
 def test_el_canario_de_kairos_mem_detecta_una_fuga_si_el_adaptador_copia_el_mensaje_del_error(arnes, tmp_path, monkeypatch):
@@ -629,6 +684,32 @@ def test_el_canario_de_kairos_mem_detecta_una_fuga_si_el_adaptador_copia_el_mens
     assert rastros(SECRETOS, salidas=[("respuesta", json.dumps(respuesta))]) == ["salida:respuesta"]
 
 
+def _espiar_ficheros(monkeypatch):
+    """Registra todo lo que se abre por `open`, `io.open`, `os.open` y los métodos de `Path`."""
+    import io
+    abiertos = []
+    abrir_real, abrir_io, abrir_os = open, io.open, os.open
+    leer_texto, leer_bytes, abrir_ruta = Path.read_text, Path.read_bytes, Path.open
+
+    def anotar(ruta):
+        if isinstance(ruta, (str, bytes, os.PathLike)):
+            abiertos.append(os.fsdecode(ruta))
+
+    monkeypatch.setattr("builtins.open", lambda f, *a, **k: (anotar(f), abrir_real(f, *a, **k))[1])
+    monkeypatch.setattr(io, "open", lambda f, *a, **k: (anotar(f), abrir_io(f, *a, **k))[1])
+    monkeypatch.setattr(os, "open", lambda f, *a, **k: (anotar(f), abrir_os(f, *a, **k))[1])
+    monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: (anotar(self), leer_texto(self, *a, **k))[1])
+    monkeypatch.setattr(Path, "read_bytes", lambda self: (anotar(self), leer_bytes(self))[1])
+    monkeypatch.setattr(Path, "open", lambda self, *a, **k: (anotar(self), abrir_ruta(self, *a, **k))[1])
+    return abiertos
+
+
+def _comprobar_almacen(abiertos):
+    del_almacen = [ruta for ruta in abiertos if ".kairos" in ruta]
+    assert del_almacen and all(Path(ruta).name == "install.json" for ruta in del_almacen), del_almacen
+    assert not any("tokens" in ruta for ruta in abiertos), "se abrió el almacén de credenciales"
+
+
 def test_el_adaptador_solo_abre_el_install_json_del_almacen_de_kairos_mem(arnes, tmp_path, monkeypatch):
     kairos = cargar(RAIZ / "skills/knowledge-services/backends/kairos.py", "kairos_seguridad_mem_ficheros")
     hogar = _hogar_con_credenciales(tmp_path)
@@ -636,12 +717,7 @@ def test_el_adaptador_solo_abre_el_install_json_del_almacen_de_kairos_mem(arnes,
         "status": {"exit": 0, "stdout": STATUS_MEM},
         "call:search": {"exit": 0, "stdout": {"content": [], "isError": False}}})
     (hogar / ".kairos" / "install.json").write_text(json.dumps({"bin": env["KAIROS_MEM_BIN"]}), encoding="utf-8")
-    abiertos = []
-    abrir_real, leer_texto, leer_bytes, abrir_ruta = open, Path.read_text, Path.read_bytes, Path.open
-    monkeypatch.setattr("builtins.open", lambda f, *a, **k: (abiertos.append(str(f)), abrir_real(f, *a, **k))[1])
-    monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: (abiertos.append(str(self)), leer_texto(self, *a, **k))[1])
-    monkeypatch.setattr(Path, "read_bytes", lambda self: (abiertos.append(str(self)), leer_bytes(self))[1])
-    monkeypatch.setattr(Path, "open", lambda self, *a, **k: (abiertos.append(str(self)), abrir_ruta(self, *a, **k))[1])
+    abiertos = _espiar_ficheros(monkeypatch)
     monkeypatch.setattr(Path, "home", staticmethod(lambda: hogar))
     monkeypatch.setenv("KAIROS_DOBLE_CFG", env["KAIROS_DOBLE_CFG"])
     monkeypatch.delenv("KAIROS_MEM_BIN", raising=False)
@@ -649,9 +725,26 @@ def test_el_adaptador_solo_abre_el_install_json_del_almacen_de_kairos_mem(arnes,
     cliente = kairos._cliente_kairos_mem({"project_id": PROYECTO, "_root": str(tmp_path)})
     cliente.status()
     cliente.call_tool("search", {})
-    del_almacen = [ruta for ruta in abiertos if ".kairos" in ruta]
-    assert del_almacen and all(Path(ruta).name == "install.json" for ruta in del_almacen), del_almacen
-    assert not any("tokens" in ruta for ruta in abiertos)
+    _comprobar_almacen(abiertos)
+
+
+@pytest.mark.parametrize("via", ["io.open", "os.open", "open", "Path.read_text"])
+def test_el_espia_de_ficheros_se_pone_en_rojo_si_se_lee_el_almacen_de_credenciales(tmp_path, monkeypatch, via):
+    import io
+    hogar = _hogar_con_credenciales(tmp_path)
+    token = hogar / ".kairos" / "tokens" / "proyecto.json"
+    abiertos = _espiar_ficheros(monkeypatch)
+    (hogar / ".kairos" / "install.json").read_text(encoding="utf-8")
+    if via == "io.open":
+        io.open(token, "rb").close()
+    elif via == "os.open":
+        os.close(os.open(token, os.O_RDONLY))
+    elif via == "open":
+        open(token, "rb").close()
+    else:
+        token.read_text(encoding="utf-8")
+    with pytest.raises(AssertionError):
+        _comprobar_almacen(abiertos)
 
 
 def test_ningun_flujo_de_kairos_mem_usa_el_comando_token(arnes, tmp_path):
