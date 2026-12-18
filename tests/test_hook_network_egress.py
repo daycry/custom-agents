@@ -193,6 +193,33 @@ _EGRESS_OPT_IN_DECLARADO = {
         "decision": "ADR-010 revisado / ADR-013; design.md, enmienda fix2 Fase 4",
     },
 }
+# Excepcion NOMINAL al escaneo TEXTUAL (no al del AST): `redact_comprobador.py` es la copia vendorizada del comprobador de privacidad
+# del servidor de memoria; sus regex reconocen `curl ...` en el texto que analizan, pero no lanza nada. Solo vale para ESTE fichero,
+# mientras (a) su sha256 con LF sea el de `fixtures/redaction-server-copy.json` y (b) su AST no importe ningun modulo de red o de
+# procesos ni llame a `os.system`/`os.popen`: si cambia o aparece una, la excepcion deja de aplicarse y la puerta se pone roja.
+_COPIA_VENDORIZADA_SIN_RED = "agent-kits/shared/redact_comprobador.py"
+_MODULOS_QUE_LA_COPIA_NO_PUEDE_IMPORTAR = ("socket", "urllib", "http", "httpx", "requests", "aiohttp", "ssl", "ftplib",
+                                           "smtplib", "telnetlib", "subprocess", "multiprocessing", "asyncio")
+
+
+def _copia_vendorizada_problemas(texto):
+    """Lo que ROMPE la excepcion de la copia vendorizada del comprobador (vacio = se sostiene)."""
+    problemas = []
+    esperado = json.load(open(os.path.join(SHARED, "fixtures", "redaction-server-copy.json"), encoding="utf-8"))["sha256"]
+    if hashlib.sha256(texto.replace("\r\n", "\n").encode("utf-8")).hexdigest() != esperado:
+        problemas.append("su sha256 ya no es el fijado en `fixtures/redaction-server-copy.json`")
+    for nodo in ast.walk(ast.parse(texto)):
+        nombres = []
+        if isinstance(nodo, ast.Import):
+            nombres = [a.name for a in nodo.names]
+        elif isinstance(nodo, ast.ImportFrom) and nodo.module:
+            nombres = [nodo.module]
+        elif isinstance(nodo, ast.Call) and _nombre_llamada(nodo) in ("__import__", "import_module", "system", "popen"):
+            problemas.append("llama a %s" % _nombre_llamada(nodo))
+        problemas += ["importa %s" % n for n in nombres if n.split(".")[0] in _MODULOS_QUE_LA_COPIA_NO_PUEDE_IMPORTAR]
+    return problemas
+
+
 _FLAGS_QUE_CARGAN_ADAPTADOR = ("--intent", "--backends-dir")
 _SCRIPTS_CON_RED = ("knowledge-sync.py", "capabilities.py")
 
@@ -822,7 +849,9 @@ def _ofensores_de_red(root=ROOT, excepciones=None):
         texto = _codigo_red_python(ruta, texto)
         bajo = texto.lower()
         propios = []
-        for termino in _TERMINOS_RED:
+        escaneo_textual = not (etiqueta == _COPIA_VENDORIZADA_SIN_RED and ruta
+                               and not _copia_vendorizada_problemas(_texto(ruta)))
+        for termino in _TERMINOS_RED if escaneo_textual else ():
             if termino in bajo:
                 propios.append(termino)
         modulos = _modulos_importados(ruta) if ruta else set()
@@ -1103,6 +1132,22 @@ def test_el_egress_del_journal_es_una_excepcion_nominal_y_condicionada():
     assert [o for o in crudos if o[0] != "agent-kits/shared/journal.py"] == [], crudos
     real = _texto(os.path.join(SHARED, "journal.py"))
     assert _egress_del_journal_sin_condicion(real) == [], _egress_del_journal_sin_condicion(real)
+
+
+def test_la_copia_vendorizada_del_comprobador_esta_exenta_solo_del_escaneo_textual_y_se_sostiene():
+    real = _texto(os.path.join(SHARED, "redact_comprobador.py"))
+    assert _copia_vendorizada_problemas(real) == []
+    # sin la excepcion el detector textual SI ve `curl ` en sus regex: la exencion es real y nominal
+    assert "curl " in _TERMINOS_RED and "curl " in real.lower()
+    assert [o for o in _ofensores_de_red(ROOT, excepciones={}) if o[0] == _COPIA_VENDORIZADA_SIN_RED] == []
+
+
+def test_la_copia_vendorizada_con_un_import_de_red_o_distinta_del_original_pierde_la_excepcion():
+    real = _texto(os.path.join(SHARED, "redact_comprobador.py"))
+    assert any("importa socket" in p for p in _copia_vendorizada_problemas("import socket\n" + real))
+    assert any("importa subprocess" in p for p in _copia_vendorizada_problemas(real + "\nfrom subprocess import run\n"))
+    assert any("llama a system" in p for p in _copia_vendorizada_problemas(real + "\nimport os\nos.system('x')\n"))
+    assert any("sha256" in p for p in _copia_vendorizada_problemas(real + "\n# cambio\n"))
 
 
 def test_journal_sin_la_condicion_sesion_resumen_rompe_la_excepcion():

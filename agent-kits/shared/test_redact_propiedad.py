@@ -158,13 +158,12 @@ def corpus():
 
 @pytest.fixture(scope="module")
 def fuzz():
-    inicio = time.perf_counter()
+    """Calcula el fuzz y guarda el CPU que costó (`time.process_time()`: no depende de cuántos procesos comparten la máquina)."""
+    inicio = time.process_time()
     casos = []
     for texto, secretos in _casos_fuzz():
         casos.append((texto, secretos, _salida(redact, texto), _salida(referencia, texto)))
-    duracion = time.perf_counter() - inicio
-    assert duracion < LIMITE_SEGUNDOS, f"el fuzz de {TAMANO} casos tardó {duracion:.1f} s (límite {LIMITE_SEGUNDOS} s)"
-    return casos
+    return casos, time.process_time() - inicio
 
 
 def test_el_corpus_v2_trae_los_casos_y_los_payloads_pactados():
@@ -184,8 +183,12 @@ def test_a_corpus_lo_que_el_servidor_detecta_en_la_entrada_ya_no_se_detecta_en_l
     assert not fugas, (len(fugas), fugas[:8])
 
 
+def test_el_fuzz_cuesta_menos_de_60_s_de_cpu(fuzz):
+    assert fuzz[1] < LIMITE_SEGUNDOS, f"el fuzz de {TAMANO} casos costó {fuzz[1]:.1f} s de CPU (límite {LIMITE_SEGUNDOS} s)"
+
+
 def test_a_fuzz_lo_que_el_servidor_detecta_en_la_entrada_ya_no_se_detecta_en_la_salida(fuzz):
-    detectadas = [(texto, salida) for texto, _, salida, _ in fuzz if oraculo_detecta(texto)]
+    detectadas = [(texto, salida) for texto, _, salida, _ in fuzz[0] if oraculo_detecta(texto)]
     assert len(detectadas) > TAMANO // 2, "el fuzz tiene que generar sobre todo entradas con secretos"
     fugas = [(texto, salida) for texto, salida in detectadas if salida is not None and oraculo_detecta(salida)]
     assert not fugas, (len(fugas), fugas[:5])
@@ -203,7 +206,7 @@ def test_b_corpus_ningun_fragmento_que_la_referencia_quitaba_aparece_ahora(corpu
 
 def test_b_fuzz_ningun_secreto_que_la_referencia_quitaba_aparece_ahora(fuzz):
     fugas = []
-    for texto, secretos, ahora, antes in fuzz:
+    for texto, secretos, ahora, antes in fuzz[0]:
         if antes is None or ahora is None:
             continue
         fugas += [(texto, s) for s in secretos if s not in antes and s in ahora]
