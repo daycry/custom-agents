@@ -124,7 +124,7 @@ def test_i3b_ninguna_salida_se_salta_la_red_si_el_texto_a_comprobar_supera_el_to
     assert len(reproduccion) <= tope
     with pytest.raises(redact.RedaccionInvalida) as error:
         redact.redactar_para(reproduccion, MARCA)
-    assert error.value.codigo == "texto_excede"
+    assert error.value.codigo in ("texto_excede", "invalid_capture_text")      # o lo rechaza el propio servidor (regla i)
 
 
 def test_i3b_un_texto_bajo_el_tope_que_crece_justo_por_encima_falla_cerrado():
@@ -133,7 +133,7 @@ def test_i3b_un_texto_bajo_el_tope_que_crece_justo_por_encima_falla_cerrado():
     assert len(texto) <= tope
     with pytest.raises(redact.RedaccionInvalida) as error:
         redact.redactar_para(texto, MARCA)
-    assert error.value.codigo == "texto_excede"
+    assert error.value.codigo in ("texto_excede", "invalid_capture_text")
 
 
 def test_i3b_los_llamantes_directos_ven_un_valueerror_y_degradan_con_aviso():
@@ -155,7 +155,7 @@ def test_i3b_los_llamantes_directos_ven_un_valueerror_y_degradan_con_aviso():
     crece = "api_key=ab " * ((1045025 - 25) // 11) + "\nENV API_TOKEN hunter2xyz"
     with pytest.raises(ValueError) as error:
         proyeccion.clean(crece)
-    assert getattr(error.value, "codigo", None) == "texto_excede"
+    assert getattr(error.value, "codigo", None) in ("texto_excede", "invalid_capture_text")
 
 
 # ---- I4: un `<private>` sin cerrar dentro de un valor secreto falla cerrado --------------------------------------------------
@@ -217,7 +217,7 @@ def test_regla_ii_lo_que_el_servidor_acepta_sin_ocultar_nada_no_falla_cerrado(te
 
 
 @pytest.mark.parametrize("texto", [
-    'passphrase=X-Api-Key: "hunter2xyz', 'password="abc', "token='sin cierre", 'api_key=abc"def',
+    'passphrase=X-Api-Key: "hunter2xyz', 'password="abc', "token='sin cierre", 'api_key="abc def',
 ])
 def test_regla_i_lo_que_el_servidor_rechaza_en_la_entrada_falla_cerrado_con_su_mismo_codigo(texto):
     comprobador = redact._comprobador()

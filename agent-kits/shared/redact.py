@@ -1600,9 +1600,7 @@ def _fin_de_los_atributos(texto, cierres, desde):
 
 def _corta_la_serie(texto, desde, hasta):
     """Dos atributos entrecomillados siguen en la misma serie si entre ellos solo hay espacio, otros atributos (`a=1`, `/`) o una
-    comilla prematura: nada de `<` ni `>` (otra etiqueta) y a lo sumo 200 caracteres."""
-    if hasta - desde > 200:
-        return True
+    comilla prematura: nada de `<` ni `>` (otra etiqueta), a cualquier distancia."""
     hueco = texto[desde:hasta]
     return "<" in hueco or ">" in hueco
 
@@ -1662,6 +1660,39 @@ def _formas_xml_en_serie(texto):
                         yield final - 1, desde, hasta, final, ("x", fin)
 
 
+def _formas_xml_por_cercania(texto):
+    """Como `_formas_xml_en_serie`, pero sin leer todos los atributos: busca las claves `key=`/`name=` secretas y los `value=` por
+    separado y empareja cada clave con el valor más cercano, antes o después, SI entre los dos no hay `<` ni `>` (misma etiqueta). No
+    depende de que las comillas de los demás atributos tengan pareja ni de su forma (`x=1`). Lineal: una pasada por tipo y `bisect`."""
+    valores = [m for m in _XML_ATRIBUTO_VALOR_RE.finditer(texto)]
+    if not valores:
+        return
+    posiciones = [m.start() for m in valores]
+    angulos = [m.start() for m in re.finditer("[<>]", texto)]
+    usados = set()
+
+    def misma_etiqueta(desde, hasta):
+        k = bisect_left(angulos, desde)
+        return k >= len(angulos) or angulos[k] >= hasta
+
+    for clave in _XML_ATRIBUTO_CLAVE_RE.finditer(texto):
+        desde, hasta = clave.start("name"), clave.end("name")
+        if _nombre_sensible(texto, clave.start("quote"), desde, hasta) is None:
+            continue
+        siguiente = bisect_left(posiciones, clave.end())
+        anterior = bisect_left(posiciones, clave.start()) - 1
+        opciones = []
+        if siguiente < len(valores):
+            opciones.append((siguiente, clave.end(), valores[siguiente].start(), clave.start("quote")))
+        if anterior >= 0:
+            opciones.append((anterior, valores[anterior].end(), clave.start(), valores[anterior].start()))
+        for indice, a, b, comienzo in opciones:
+            if indice in usados or not misma_etiqueta(a, b):
+                continue
+            usados.add(indice)
+            yield comienzo, desde, hasta, valores[indice].end(), "="
+
+
 def _formas_xml_con_atributos(texto):
     """El texto de un elemento nombrado por su atributo `key`/`name`: `<entry key="n"/>texto</entry>`, `<password key="n">texto
     </password>` y `<property name="n"><value>texto</value></property>`. Una forma por etiqueta, para su primera clave secreta."""
@@ -1708,8 +1739,9 @@ def _formas_con_nombre(texto):
         for m in _FORMA_XML_ELEMENTO_RE.finditer(texto):
             formas.append((m.start(), m.end(), m.start("name"), m.end("name"), ">"))
     if "=" in texto:
-        for comienzo, desde, hasta, inicio, operador in _formas_xml_en_serie(texto):
-            formas.append((comienzo, inicio, desde, hasta, operador))
+        for generador in (_formas_xml_en_serie, _formas_xml_por_cercania):
+            for comienzo, desde, hasta, inicio, operador in generador(texto):
+                formas.append((comienzo, inicio, desde, hasta, operador))
         if "<" in texto:
             for comienzo, desde, hasta, inicio, operador in _formas_xml_con_atributos(texto):
                 formas.append((comienzo, inicio, desde, hasta, operador))
@@ -1825,6 +1857,11 @@ def _fin_sustitucion(texto, sustitucion, faltan):
     return fin
 
 
+def _clave_sin_cierre(barras, comilla, triple):
+    """La clave UNICA de la cache de comillas sin cierre: las barras que la preceden y su delimitador (`\"\"\"` si es triple)."""
+    return barras, comilla * (3 if triple else 1)
+
+
 def _fin_cadena_pegada(texto, inicio, fin, sin_cierre):
     """Dónde acaba la cadena pegada a un valor sin comillas, para la comilla que está en `fin`: hasta su comilla de cierre.
 
@@ -1833,7 +1870,7 @@ def _fin_cadena_pegada(texto, inicio, fin, sin_cierre):
     apertura = _APERTURA_COMILLA_RE.match(texto, max(inicio, _inicio_barras(texto, fin)))
     barras, comilla = apertura.groups()
     triple = not barras and texto.startswith(comilla * 2, apertura.end())
-    clave = (len(barras), comilla * (3 if triple else 1))
+    clave = _clave_sin_cierre(len(barras), comilla, triple)
     cierre = -1
     if clave not in sin_cierre:
         if triple:
@@ -1892,11 +1929,12 @@ def _valor_tras_esquema_fuera(texto, inicio, posicion, nombre_normalizado):
 def _comilla_cierra(texto, comilla, sin_cierre):
     """Si la comilla que abre un valor tiene su cierre (sin lanzar): una cabecera reabierta no puede fallar por una comilla suelta."""
     barras, delimitador = len(comilla.group(1)), comilla.group(2)
-    clave = (barras, delimitador)
+    inicio = comilla.end()
+    triple = not barras and texto.startswith(delimitador * 2, inicio)
+    clave = _clave_sin_cierre(barras, delimitador, triple)
     if clave in sin_cierre:
         return False
-    inicio = comilla.end()
-    if not barras and texto.startswith(delimitador * 2, inicio):
+    if triple:
         cierra = texto.find(delimitador * 3, inicio + 2) >= 0
     else:
         try:
@@ -1942,8 +1980,6 @@ def _asignaciones_para(texto, marcador):
         if operador == ">":
             # El texto de un elemento XML con nombre de secreto, hasta su etiqueta de cierre: solo lo salva ser
             # entero un valor seguro (o un booleano de un `*_pass`).
-            if reabierta:
-                inicio = max(inicio, posicion)
             if texto.startswith("<![CDATA[", inicio):
                 # El contenido de una sección CDATA es el valor; sin cierre, todo el resto lo es.
                 inicio += 9
@@ -1951,6 +1987,11 @@ def _asignaciones_para(texto, marcador):
                 fin = len(texto) if fin < 0 else fin
             else:
                 fin = texto.find("<", inicio)
+            if reabierta and inicio < posicion:
+                # Su texto empieza dentro de lo ya sustituido: solo importa lo que llega más allá (el fin se mide desde SU inicio).
+                if fin <= posicion:
+                    continue
+                inicio = posicion
             valor = texto[inicio:fin]
             es_pass = nombre_normalizado.lower().endswith("_pass")
             if (fin > inicio and valor.strip(_ASCII_SPACE) and not _es_valor_seguro(valor, marcador)
@@ -2002,8 +2043,8 @@ def _asignaciones_para(texto, marcador):
         comilla = _COMILLA_VALOR_RE.match(texto, inicio)
         if reabierta and inicio < posicion and (comilla or texto.startswith(("[", "{"), inicio)):
             continue        # un valor entrecomillado o un contenedor que empieza dentro de lo ya sustituido va entero en ello
-        if reabierta and comilla and not _comilla_cierra(texto, comilla, sin_cierre):
-            continue        # una comilla suelta dentro de lo ya sustituido no abre un valor: no se falla por ella
+        if reabierta and comilla and inicio < posicion and not _comilla_cierra(texto, comilla, sin_cierre):
+            continue        # una comilla suelta DENTRO de lo ya sustituido no abre un valor; fuera de ello falla cerrado como siempre
         esquema = inicio_sin_comillas = None
         if nombre_normalizado.lower().endswith("authorization"):
             esquema = _BASIC_PARA_RE.match(texto, inicio) or _BEARER_PARA_RE.match(texto, inicio)
@@ -2266,18 +2307,90 @@ def _crudo_para(texto, marcador):
 
 
 def _validar_entrada(texto, marcador):
-    """Lo que se decide sobre la entrada ORIGINAL, antes de redactar nada: un texto mayor que el tope del comprobador del servidor
-    (que no se puede comprobar contra él) y un `<private>` sin cerrar o desparejado, que una redacción de valor secreto se
-    comería junto con la etiqueta dejando salir todo lo posterior. En los dos casos se falla cerrado."""
+    """Lo que se decide sobre la entrada ORIGINAL de un texto, antes de redactar nada: su tamaño (un texto mayor que el tope del
+    comprobador del servidor no se puede comprobar contra él) y el comprobador del servidor mismo (`_comprobar_en_el_servidor`)."""
     if len(texto) > _comprobador().MAX_TEXT:
         raise RedaccionInvalida("texto_excede", "el texto supera el tamaño que el servidor puede comprobar")
+
+
+_ORDEN_DEL_ENVIO = ("title", "content", "problem", "correction", "evidence", "tags", "facts")
+_CAMPOS_DE_UN_HECHO = ("subject", "predicate", "object", "evidence_quote")
+_CODIGOS_PROPIOS = {"invalid_private_block": "bloque_privado", "invalid_private_key_block": "pem_incompleto"}
+
+
+def _serializado(valor):
     try:
-        _privados_para(texto, marcador)
-    except RedaccionInvalida:
-        # En un JSON la etiqueta puede estar partida entre una clave y un valor (`"\u003cprivate>"`): lo decide el recorrido de la
-        # estructura (`_validar_privados_en_estructura`), que mira cada cadena ya decodificada.
-        if _decodificar_json(texto) is None:
-            raise
+        return json.dumps(valor, ensure_ascii=False)
+    except (TypeError, ValueError):
+        return None             # lo no serializable lo rechaza después `preparar_envio`/`_visitar` con su propia excepción
+
+
+def _cadenas_para_el_servidor(valor):
+    """Las cadenas de un envío en el orden y la forma en que el servidor las recibe: una cadena tal cual; los campos del envío
+    (título, contenido, problema, corrección, evidencia, etiquetas y hechos) uno a uno; y todo lo demás (`structured`, metadatos)
+    serializado como JSON, que es como llega."""
+    if isinstance(valor, str):
+        yield valor
+    elif isinstance(valor, dict):
+        claves = [k for k in _ORDEN_DEL_ENVIO if k in valor] + [k for k in valor if k not in _ORDEN_DEL_ENVIO]
+        for clave in claves:
+            hijo = valor[clave]
+            if isinstance(hijo, str):
+                yield hijo
+            elif clave == "facts" and isinstance(hijo, list):
+                for hecho in hijo:
+                    if isinstance(hecho, dict):
+                        for campo in _CAMPOS_DE_UN_HECHO:
+                            if isinstance(hecho.get(campo), str):
+                                yield hecho[campo]
+                        resto = {k: v for k, v in hecho.items() if k not in _CAMPOS_DE_UN_HECHO}
+                        texto = _serializado(resto) if resto else None
+                    else:
+                        texto = hecho if isinstance(hecho, str) else _serializado(hecho)
+                    if texto:
+                        yield texto
+            elif clave in ("evidence", "tags") and isinstance(hijo, (list, tuple)):
+                for elemento in hijo:
+                    texto = elemento if isinstance(elemento, str) else _serializado(elemento)
+                    if texto:
+                        yield texto
+            else:
+                texto = _serializado(hijo)
+                if texto:
+                    yield texto
+    elif isinstance(valor, (list, tuple)):
+        for elemento in valor:
+            texto = elemento if isinstance(elemento, str) else _serializado(elemento)
+            if texto:
+                yield texto
+    else:
+        texto = _serializado(valor)
+        if texto:
+            yield texto
+
+
+def _comprobar_en_el_servidor(valor):
+    """Regla estructural sobre la entrada ORIGINAL de TODA ruta de envío, con el comprobador del servidor vendorizado y su propia
+    lógica (decodificación JSON, `\\u003c`, anidamiento, claves, argv de curl, miembros secretos):
+    (i) lo que el servidor RECHAZA se rechaza aquí con su mismo código (lo traduce a su nombre solo el de los bloques privados y PEM);
+    (ii) un `<private>` sin cerrar que el servidor trataría como bloque oculto hasta el final falla cerrado con `bloque_privado`.
+    Lo que el servidor acepta sin ocultar nada pasa."""
+    comprobador = _comprobador()
+    alcance = comprobador._PrivateScope()
+    ficha = comprobador._SCOPE.set(alcance)
+    try:
+        for cadena in _cadenas_para_el_servidor(valor):
+            if len(cadena) > comprobador.MAX_TEXT:
+                raise RedaccionInvalida("texto_excede", "el texto supera el tamaño que el servidor puede comprobar")
+            comprobador._sanitize_text(cadena)
+    except _ErrorDelComprobador as exc:
+        raise RedaccionInvalida(_CODIGOS_PROPIOS.get(exc.code, exc.code), str(exc)) from exc
+    except (RecursionError, ValueError) as exc:
+        raise RedaccionInvalida("comprobador_rechaza", "el comprobador de privacidad no puede analizar el texto") from exc
+    finally:
+        comprobador._SCOPE.reset(ficha)
+    if alcance.hidden:
+        raise RedaccionInvalida("bloque_privado", "un bloque <private> sin cerrar oculta el resto del texto")
 
 
 def _texto_para(texto, marcador, anidamiento):
@@ -2336,6 +2449,9 @@ def _comprobador():
     return _COMPROBADOR
 
 
+_PASADAS_DE_LA_RED = 64
+
+
 def _red_de_seguridad(texto, marcador):
     """El texto saneado por el comprobador del servidor si aún detecta algo en `texto`; si no, `texto` tal cual."""
     comprobador = _comprobador()
@@ -2343,40 +2459,22 @@ def _red_de_seguridad(texto, marcador):
         # Ninguna salida se salta la red: si el texto que iría al comprobador (el original, o uno que cabía y CRECE al sustituir cada
         # valor por el marcador) pasa de su tope, que cuenta caracteres como `len(texto)`, se falla cerrado.
         raise RedaccionInvalida("texto_excede", "el texto supera el tamaño que el servidor puede comprobar")
-    try:
-        limpio, detectado = comprobador._sanitize_text(texto)
-    except _ErrorDelComprobador as exc:
-        raise RedaccionInvalida(exc.code, str(exc)) from exc
-    except (RecursionError, ValueError) as exc:
-        raise RedaccionInvalida("comprobador_rechaza", "el comprobador de privacidad no puede analizar el texto") from exc
-    if not detectado:
+    trabajo, cambiado = texto, False
+    for _ in range(_PASADAS_DE_LA_RED):
+        try:
+            limpio, detectado = comprobador._sanitize_text(trabajo)
+        except _ErrorDelComprobador as exc:
+            raise RedaccionInvalida(exc.code, str(exc)) from exc
+        except (RecursionError, ValueError) as exc:
+            raise RedaccionInvalida("comprobador_rechaza", "el comprobador de privacidad no puede analizar el texto") from exc
+        if not detectado:
+            break
+        trabajo, cambiado = limpio, True          # el servidor puede ir sustituyendo una palabra por pasada (`ENV NOMBRE a b c`)
+    else:
+        raise RedaccionInvalida("redaccion_inestable", "el comprobador de privacidad no deja de encontrar valores")
+    if not cambiado:
         return texto
-    return limpio.replace(comprobador.REDACTED, marcador).replace(comprobador.PRIVATE, marcador)
-
-
-def _validar_privados_en_estructura(valor, marcador):
-    """Todo `<private>` sin cerrar o desparejado que haya en una estructura JSON, también en los valores de miembros secretos
-    (que la redacción sustituiría sin mirarlos) y en el JSON anidado que llevan sus cadenas: se falla cerrado con `bloque_privado`."""
-    pendientes, nodos = [(valor, 0)], 0
-    while pendientes:
-        actual, nivel = pendientes.pop()
-        nodos += 1
-        _comprobar_limites(nodos, nivel)
-        if isinstance(actual, str):
-            _privados_para(actual, marcador)
-            interior = _decodificar_json(actual)
-            if interior is not None and nivel < _JSON_ANIDAMIENTO_MAX:
-                pendientes.append((interior, nivel + 1))
-        elif isinstance(actual, dict):
-            miembros = actual.items()
-            if isinstance(actual, _ObjetoJSON):
-                miembros = (*actual.duplicados, *miembros)
-            for clave, hijo in miembros:
-                if isinstance(clave, str):
-                    _privados_para(clave, marcador)
-                pendientes.append((hijo, nivel + 1))
-        elif isinstance(actual, (list, tuple)):
-            pendientes.extend((hijo, nivel + 1) for hijo in actual)
+    return trabajo.replace(comprobador.REDACTED, marcador).replace(comprobador.PRIVATE, marcador)
 
 
 def _pasada_para(texto, marcador, anidamiento):
@@ -2384,7 +2482,6 @@ def _pasada_para(texto, marcador, anidamiento):
     decodificado = _decodificar_json(texto)
     if decodificado is None:
         return _crudo_para(_privados_para(texto, marcador), marcador)
-    _validar_privados_en_estructura(decodificado, marcador)
     recorrido = _Recorrido(marcador)
     limpio = _visitar(decodificado, recorrido, 0, anidamiento + 1)
     if recorrido.cambiado:
@@ -2422,6 +2519,7 @@ def redactar_para(texto, marcador):
     _validar_marcador(marcador)
     texto = str(texto)
     _validar_entrada(texto, marcador)
+    _comprobar_en_el_servidor(texto)
     _validar_reescaneo(texto)
     limpio = _texto_para(texto, marcador, 0)
     if limpio != texto:
@@ -2612,6 +2710,7 @@ def redactar_estructura_para(obj, marcador):
     redacta. No muta la entrada y es determinista. Lanza `RedaccionInvalida` si pasa los topes de
     nodos, profundidad o reescaneo o si un texto no se puede redactar sin riesgo."""
     _validar_marcador(marcador)
+    _comprobar_en_el_servidor(obj)
     _validar_reescaneo(obj, acotar_texto=True)
     limpio = _visitar(obj, _Recorrido(marcador), 0, 0)
     _validar_reescaneo(limpio, acotar_texto=True)

@@ -1486,7 +1486,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - **Previsión IA**: 792k in / 69k out tok · 6,8 €
 - **Dependencias**: T-30
 - **Tipo**: test
-- **Archivos**: `tests/`, `evals/`, `scripts/`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_ledger_write_hitos.py`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `tests/test_suite_evidence.py`, `agent-kits/shared/redact.py`, `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/privacy-client-copy.mjs`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/test_ledger_write_cancelacion.py`, `agent-kits/shared/test_redact_cabecera_sensible_anidada.py`, `agent-kits/shared/redact_comprobador.py`, `agent-kits/shared/test_redact_propiedad.py`, `agent-kits/shared/test_redact_cierre_de_clase.py`, `agent-kits/shared/fixtures/redact-referencia-66f4c31.py`, `agent-kits/shared/fixtures/redact-referencia-66f4c31.json`, `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py`
+- **Archivos**: `tests/`, `evals/`, `scripts/`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_ledger_write_hitos.py`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `tests/test_suite_evidence.py`, `agent-kits/shared/redact.py`, `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/privacy-client-copy.mjs`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/test_ledger_write_cancelacion.py`, `agent-kits/shared/test_redact_cabecera_sensible_anidada.py`, `agent-kits/shared/redact_comprobador.py`, `agent-kits/shared/test_redact_propiedad.py`, `agent-kits/shared/test_redact_cierre_de_clase.py`, `agent-kits/shared/fixtures/redact-referencia-66f4c31.py`, `agent-kits/shared/fixtures/redact-referencia-66f4c31.json`, `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py`, `agent-kits/shared/redact.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python scripts/lint_plugin.py && python evals/check.py` → 0 errores y evals en verde
@@ -1501,6 +1501,12 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - [ ] Investigar cualquier rojo
 - [ ] Comparar conjuntos, no cuentas, con los fallos conocidos de Windows
 
+- **Notas** (completo en `2558d86:<ledger>`): `Archivos` ampliado (2026-12-17, a peticion del coordinador) con los ficheros del corpus de redaccion de Kairos; el corpus vendorizado sigue al commit de su rama de identidad, con su hash junto a la copia y en el test.
+- **Decision de redaccion (2026-12-17, coordinador)**: el gap de los 32 casos del corpus `9881e52` se resuelve en el CLIENTE: journal local, outbox y dead-letter guardan el texto antes de llegar a Kairos. RED `1db2eec`, GREEN `cb6f68e`; completo en `2558d86`.
+- **Los 38 casos de sobre-redaccion** quedan en lista con su motivo: ninguno quita prosa sin parecido a un secreto (valores con forma de clave, placeholders en contexto de secreto, comentarios y anclas YAML). Siguen en 38 con `5443126` y `25aa40a`. Completo en `2558d86`.
+- **Decision de vendorizar el comprobador (2026-12-18, a revisar)**: `redact_comprobador.py` copia byte a byte el comprobador del servidor (sha256 fijado) como red de seguridad y, desde el intento 5, como regla sobre la entrada original. GREEN `13db8f5`; completo en `2558d86`.
+- **Replica de CI (2026-12-17)**: `docs/guides/memory.md` y su espejo EN quedan como estaban (el manual PDF depende de esa guia: `check-handbook` fallo con `source_changed`); `test_ledger_write_hitos` reintenta el exit 4 documentado. Completo en `2558d86`.
+
 - **Evidencia (corpus de redacción de Kairos 9881e52, 2026-12-17, superada)**: RED `1de5378`, GREEN `e3552b8`; `git show 2558d86:<ledger>`.
 
 - **Evidencia (corpus de redacción entero, 2026-12-17, superada)**: RED `1db2eec`, GREEN `cb6f68e`; `git show 2558d86:<ledger>`.
@@ -1512,42 +1518,41 @@ RED: `agent-kits/shared/test_ledger_write_cancelacion.py` falló con 2 failed, 4
 RED: `agent-kits/shared/test_redact_para.py` falló con corpus de redaccion 9881e52: 3 failed (hash y commit de la copia, los 5 casos pendientes de kairos-mem y el recuento de saltados aun no existen en la copia vendorizada) · 2026-12-17.
 
 
-RED: `agent-kits/shared/test_redact_para.py` falló con corpus de redaccion entero con el oraculo en 9881e52: 32 failed (named-env-*, named-xml-*, named-unicode-small (…) · 2026-12-17.
+RED: `agent-kits/shared/test_redact_para.py` falló con corpus de redaccion entero con el oraculo en 9881e52: 32 failed (named-env-*, named-xml-*, named-unicode-small (…; completo en `814d80c`) · 2026-12-17.
 
 
 RED: `agent-kits/shared/test_redact_cabecera_sensible_anidada.py` falló con 22 failed, 7 passed: el secreto de una asignacion sensible pegada tras otra (hunter2xyz) salia en las 6 reproducciones y en 15 variantes · 2026-12-17.
 
 
-RED: `agent-kits/shared/test_redact_para.py (corpus, oraculo y cliente revendorizados a 5443126)` falló con 2 failed: el corpus pasa de 5 a 28 casos con client_pending (14 son private-* de kairos-mem y 14 named-* que e (…) · 2026-12-17.
+RED: `agent-kits/shared/test_redact_para.py (corpus, oraculo y cliente revendorizados a 5443126)` falló con 2 failed: el corpus pasa de 5 a 28 casos con client_pending (14 son private-* de kairos-mem y 14 named-* que e (…; completo en `814d80c`) · 2026-12-17.
 
 - **Evidencia (fix1, 2026-12-18, superada)**: RED `8cd5c4e` y `cda630f`, GREEN `28247c1`; `git show 2558d86:<ledger>`.
 
-RED: `agent-kits/shared/test_redact_cabecera_sensible_anidada.py` falló con 14 failed: el secreto del exterior sale cuando una cabecera sensible empieza en el valor o pegada a caracteres (…) · 2026-12-18.
+RED: `agent-kits/shared/test_redact_cabecera_sensible_anidada.py` falló con 14 failed: el secreto del exterior sale cuando una cabecera sensible empieza en el valor o pegada a caracteres (…; completo en `814d80c`) · 2026-12-18.
 
 - **Evidencia (fix2, 2026-12-18, superada)**: RED `fcc3654`, GREEN `4308e4f`; `git show 2558d86:<ledger>`.
 
-RED: `agent-kits/shared/test_redact_propiedad.py y test_redact_cierre_de_clase.py (corpus v2 de Kairos 25aa40a)` falló con 10 failed: 108 casos del corpus y 578 del fuzz salen del cliente aun detectados por el servidor, 51 secretos q (…) · 2026-12-18.
+RED: `agent-kits/shared/test_redact_propiedad.py y test_redact_cierre_de_clase.py (corpus v2 de Kairos 25aa40a)` falló con 10 failed: 108 casos del corpus y 578 del fuzz salen del cliente aun detectados por el servidor, 51 secretos q (…; completo en `814d80c`) · 2026-12-18.
 
 - **Evidencia (ciclo nuevo: corpus v2 25aa40a, propiedad, G1 y G2, 2026-12-18, superada)**: RED `2f94aa1`, GREEN `13db8f5` y `2558d86`; `git show 2558d86:<ledger>`.
 
-RED: `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py y test_redact_propiedad.py (familia de cabeceras reabiertas)` falló con 11 failed y el fuzz diferencial con 1121 secretos que 66f4c31 redactaba: coste cuadratico del XML (20k a 80k t (…) · 2026-12-18.
+RED: `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py y test_redact_propiedad.py (familia de cabeceras reabiertas)` falló con 11 failed y el fuzz diferencial con 1121 secretos que 66f4c31 redactaba: coste cuadratico del XML (20k a 80k t (…; completo en `814d80c`) · 2026-12-18.
 
-**Evidencia intento 4 (2026-12-18)** — RED `814d80c`, GREEN el commit siguiente:
-- **I1** (`redact.py`): el recorrido XML emparejaba cada clave con su valor y copiaba el tramo entre ambos. Ahora una pasada por serie de atributos (`_formas_xml_en_serie`: lista de `value=` y `bisect`, a lo sumo una clave secreta por valor, sin tope). `'<add '+'key="password" '*(n/15)+'value=…'`: antes 20k 0,36 s, 40k 1,59 s, 80k 5,75 s; ahora 20k 0,00 s, 40k 0,02 s, 80k 0,06 s y 160k 0,11 s (motor); `redactar_para` 0,09 a 0,53 s.
-- **I2:** una cabecera reabierta ya no se come la siguiente: se reabre también tras el esquema de `Authorization` y desde un valor entrecomillado (con la comilla comprobada antes: una suelta no falla). 2 casos diferenciales y una familia del fuzz (`_familia_reabierta`): 1121 regresiones antes, 0 ahora.
-- **I3:** (a) el motor cubre `key="password" value=…` fuera de etiqueta, `value="a<b>…"` y `note="x<y"` sin la red; (b) `texto_excede` sobre la ENTRADA original (> 1 MiB, antes de redactar; y tras crecer, ver la evidencia siguiente); los llamantes (`_projection.clean`, `knowledge-sync plan`, kairos) reciben un `ValueError` y avisan; (c) cierres del fuzz de 20 000 casos: de 321 (309 `invalid_secret_assignment` + 12 `redaccion_inestable`) a 5, todos un elemento `<SECRET>` dentro de un `value="…"` cuyo marcador deja comillas desparejadas: fallan cerrado, sin fuga.
-- **I4:** `<private>` sin cerrar en la ENTRADA (también dentro de un valor secreto, y en JSON anidado o con `\u003c`) lanza `bloque_privado` antes de redactar: los 14 casos del corpus y 15 payloads lo comprueban con la excepción (ya no se saltan) y la justificación de la lista se corrige.
-- **Minor:** mutantes de la exención de egress por el ESCANEO (otro sha256, `import socket`); nota de `redaction-server-copy.json` a 1002 casos y 21 payloads.
-- `pytest -n 4` sobre `test_redact*.py`, el canario transversal, `test_hook_network_egress.py`, las proyecciones (`test_optional_projections`, `test_backends_init`, `test_claude_mem_observations`, `test_backend_verification`, `test_nucleo_sin_backend_concreto`, `test_kairos_lanzamiento_seguro_y_relaciones`), `test_test_names_by_behaviour` y `test_npm_payload`: `2746 passed`, rc=0.
-
+- **Evidencia (intento 4, 2026-12-18, superada)**: RED `814d80c`, GREEN `4a495b4`; salida completa en `git show 4a495b4:<ledger>`.
 
 RED: `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py (texto que crece al redactar)` falló con 2 failed: un texto de 1 045 025 caracteres crece a 1 900 025 al redactar y salta la red con hunter2xyz en claro · 2026-12-18.
 
-**Evidencia I3(b) abierto (2026-12-18)** — RED `1686fa8`, GREEN el commit siguiente: la red ya no se salta nunca. Si el texto que va al comprobador pasa de su `MAX_TEXT` (caracteres, `len(texto)`, como él), `redactar_para` falla cerrado con `texto_excede` también tras crecer al redactar. Reproducción (1 045 025 caracteres): antes salía de 1 900 025 con `hunter2xyz` en claro; ahora `RedaccionInvalida texto_excede`. Tests: esa reproducción y un texto bajo el tope que crece justo por encima; `_projection.clean` lo recibe como `ValueError` (degrada con aviso). Los tests de coste YAML pasan a 64 KiB y 512 KiB.
-- `pytest -n 4` (mismas suites que el intento 4): `2748 passed`, rc=0.
-
+- **Evidencia (I3(b) abierto, 2026-12-18, superada)**: RED `1686fa8`, GREEN `395c013`; salida completa en `git show 395c013:<ledger>`.
 
 RED: `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py y test_redact_propiedad.py (propiedad c)` falló con 15 failed y 2 del fuzz: sin la regla del comprobador sobre la entrada original salen la comilla suelta tras una cabecera, el private oculto en 7 niveles, en argv de curl y en structured, la serie XML cortada a 200 caracteres y la cache de comillas triple/simple · 2026-12-18.
+
+**Evidencia intento 5 (2026-12-18)** — RED `ad6af66`, GREEN el commit siguiente:
+- **Regla estructural** (`_comprobar_en_el_servidor`, en `redactar_para` y `redactar_estructura_para`/`preparar_envio`): el comprobador vendorizado se pasa sobre la ENTRADA original en un ámbito privado propio, con las cadenas en el orden del envío y `structured` serializado. (i) lo que el servidor rechaza falla cerrado con su mismo código; (ii) `scope.hidden` (su lógica de bloque abierto: escapes `\u003c`, 16 niveles, claves, argv de curl, miembros secretos) falla con `bloque_privado`. Se retira `_validar_privados_en_estructura`.
+- Los 4 repros del I4, la comilla suelta (`passphrase=X-Api-Key: "hunter2xyz`) y el `preparar_envio` de `structured` fallan cerrado; lo que el servidor acepta sin ocultar nada pasa (test negativo). Propiedad (c) en corpus y fuzz: corpus 1002 → 14 por (ii) y 5 por (i) (casos `error` esperados); fuzz de 12 000 (antes 20 000: 600 y 604; baja por el límite de 60 s de CPU) → 353 por (ii) y 369 por (i), 0 por otra causa.
+- **XML:** `_corta_la_serie` sin tope de 200 caracteres y `_formas_xml_por_cercania` (claves y `value=` por separado, misma etiqueta si no hay `<`/`>` entre ambos, lineal): `value` antes o después a 0, 64 y 600 huecos, y sin comillas. El generador del fuzz añade atributos sin comillas, huecos de 200 a 2000 caracteres, `value` antes de `key` y una comilla sin pareja: diferencial contra `66f4c31` en 0.
+- **Comillas:** una sola clave de cache `_clave_sin_cierre` para la triple y la simple, y la comilla de una cabecera reabierta solo se salta si cae DENTRO de lo ya sustituido. Elemento `>` reabierto mide desde su inicio. La red sustituye hasta estabilizarse (64 pasadas).
+- Costes: `sig: |` y `\u0070` vuelven a 1 MiB; `- password: a` queda en 512 KiB.
+- `pytest -n 4` (`test_redact*.py`, canario transversal, egress, `test_episodic_sync` y proyecciones, nombres y payload npm): `2809 passed`, rc=0.
 
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 

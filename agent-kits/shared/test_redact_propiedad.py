@@ -27,7 +27,7 @@ from fixtures.oraculo_privacidad import FIXTURES, oraculo_detecta
 HERE = os.path.dirname(os.path.abspath(__file__))
 MARCA = "[REDACTADO]"
 SEMILLA = 20261218          # semilla fija del fuzz
-TAMANO = 20000              # casos del fuzz: unos 8 s con la maquina libre, muy por debajo de los 60 s de CI
+TAMANO = 12000              # casos del fuzz: unos 21 s de CPU con la maquina libre (con 20 000 pasaban de 35 s): margen frente a los 60 s de CI
 LIMITE_SEGUNDOS = 60
 
 
@@ -74,6 +74,14 @@ def _codigo(modulo, texto):
     except modulo.RedaccionInvalida as error:
         return error.codigo
     return None
+
+
+def _ejecutar(modulo, texto):
+    """`(salida, codigo)` de UNA llamada a `modulo.redactar_para`: la salida, o None y el codigo de la excepcion que lanza."""
+    try:
+        return modulo.redactar_para(texto, MARCA), None
+    except modulo.RedaccionInvalida as error:
+        return None, error.codigo
 
 
 def _salida(modulo, texto):
@@ -225,7 +233,8 @@ def fuzz():
     inicio = time.process_time()
     casos = []
     for texto, secretos in _casos_fuzz():
-        casos.append((texto, secretos, _salida(redact, texto), _salida(referencia, texto), _codigo(redact, texto)))
+        ahora, codigo = _ejecutar(redact, texto)
+        casos.append((texto, secretos, ahora, _salida(referencia, texto), codigo))
     return casos, time.process_time() - inicio
 
 

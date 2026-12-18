@@ -434,7 +434,8 @@ def test_valor_completo_esquema_incluido_y_valores_seguros(texto, esperado):
 def test_comilla_sin_cerrar_lanza_la_excepcion_propia(texto):
     with pytest.raises(redact.RedaccionInvalida) as exc:
         redact.redactar_para(texto, MARCA)
-    assert exc.value.codigo == "comilla_sin_cerrar"
+    # la regla (i) hace que el comprobador del servidor, que rechaza la entrada, ponga su propio codigo antes que el motor
+    assert exc.value.codigo in ("comilla_sin_cerrar", "invalid_secret_assignment")
     assert isinstance(exc.value, ValueError)
 
 
@@ -984,11 +985,15 @@ def test_cadena_json_se_redacta_como_estructura():
     assert redact.redactar_para('{ "a": 1 }', MARCA) == '{ "a": 1 }'
 
 
+# Los topes de estructura los rechaza el propio servidor (regla i) con su codigo, o el motor con el suyo.
+_CODIGOS_DE_TOPE = ("estructura_excede", "invalid_capture_text", "capture_tree_too_large")
+
+
 @pytest.mark.parametrize("valor", [_anidar("x", 17), [{"k": i} for i in range(10001)]])
 def test_tope_de_profundidad_y_nodos(valor):
     with pytest.raises(redact.RedaccionInvalida) as exc:
         redact.redactar_estructura_para(valor, MARCA)
-    assert exc.value.codigo == "estructura_excede"
+    assert exc.value.codigo in _CODIGOS_DE_TOPE
 
 
 def test_cadena_json_demasiado_anidada():
@@ -997,7 +1002,7 @@ def test_cadena_json_demasiado_anidada():
         texto = json.dumps({"v": texto})
     with pytest.raises(redact.RedaccionInvalida) as exc:
         redact.redactar_para(texto, MARCA)
-    assert exc.value.codigo == "estructura_excede"
+    assert exc.value.codigo in _CODIGOS_DE_TOPE
 
 
 def test_preparar_envio_hashea_el_cuerpo_ya_redactado():
@@ -1323,7 +1328,10 @@ def test_oraculo_sondas_de_la_revision(texto):
     except redact.RedaccionInvalida:
         return
     assert not oraculo_detecta(salida), salida
-    estructura = redact.redactar_estructura_para({"structured": {"nota": texto, texto: [texto]}}, MARCA)
+    try:
+        estructura = redact.redactar_estructura_para({"structured": {"nota": texto, texto: [texto]}}, MARCA)
+    except redact.RedaccionInvalida:
+        return                                  # el servidor rechaza la estructura: fallar cerrado es lo correcto (regla i)
     assert not oraculo_detecta(estructura), estructura  # el servidor recibe la estructura, no su forma en texto
 
 
@@ -1490,7 +1498,7 @@ def _decision_local(api, entrada):
     try:
         return True, getattr(redact, api)(entrada, MARCA)
     except redact.RedaccionInvalida as error:
-        assert error.codigo == "estructura_excede"
+        assert error.codigo in _CODIGOS_DE_TOPE
         return False, None
 
 
@@ -1676,16 +1684,17 @@ def test_coste_de_racha_de_escapes():
 
 @pytest.mark.serie
 def test_coste_y_fin_de_linea_yaml():
-    for linea in ("- password: a\n", "sig: |\n"):
-        _comprobar_coste_lineal(linea, 18)
+    _comprobar_coste_lineal("sig: |\n", 18)                                      # no crece al redactar: 1 MiB entero
+    _comprobar_coste_lineal("- password: a\n", 18, tamanos=(64 * 1024, 512 * 1024))   # crece x1,7: por debajo del tope de 1 MiB
     for entrada in ("sig: |\n  final", "password: a\n  final"):
         assert not redact.redactar_para(entrada, MARCA).endswith("\n"), repr(entrada)
 
 
-def _comprobar_coste_lineal(patron, limite_cpu, *, sin_cambios=False):
+def _comprobar_coste_lineal(patron, limite_cpu, *, sin_cambios=False, tamanos=(128 * 1024, 1024 * 1024)):
     tiempos = []
-    # 64 KiB y 512 KiB: `redactar_para` falla cerrado si el texto que crece al redactar pasa del tope de 1 MiB del comprobador
-    for tamano in (64 * 1024, 512 * 1024):
+    # `redactar_para` falla cerrado si el texto que crece al redactar pasa del tope de 1 MiB del comprobador: las formas que crecen
+    # (`- password: a`) se miden por debajo de el
+    for tamano in tamanos:
         entrada = (patron * (tamano // len(patron) + 1))[:tamano].rstrip("\n")
         salida, segundos = _mejor_de_tres(time.process_time, entrada)
         tiempos.append(segundos)
