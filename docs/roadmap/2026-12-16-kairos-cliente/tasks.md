@@ -1540,6 +1540,9 @@ RED: `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py y te
 - **Minor:** mutantes de la exención de egress por el ESCANEO (otro sha256, `import socket`); nota de `redaction-server-copy.json` a 1002 casos y 21 payloads.
 - `pytest -n 4` sobre `test_redact*.py`, el canario transversal, `test_hook_network_egress.py`, las proyecciones (`test_optional_projections`, `test_backends_init`, `test_claude_mem_observations`, `test_backend_verification`, `test_nucleo_sin_backend_concreto`, `test_kairos_lanzamiento_seguro_y_relaciones`), `test_test_names_by_behaviour` y `test_npm_payload`: `2746 passed`, rc=0.
 
+
+RED: `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py (texto que crece al redactar)` falló con 2 failed: un texto de 1 045 025 caracteres crece a 1 900 025 al redactar y salta la red con hunter2xyz en claro · 2026-12-18.
+
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.

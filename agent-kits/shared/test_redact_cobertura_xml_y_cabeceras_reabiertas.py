@@ -114,6 +114,27 @@ def test_i3b_un_texto_que_cabe_pero_crece_al_redactar_se_decide_por_el_original(
     assert "hunter2xyz" not in redact.redactar_para(texto, MARCA)
 
 
+def test_i3b_ninguna_salida_se_salta_la_red_si_el_texto_a_comprobar_supera_el_tope():
+    """Lente C: un texto que cabe en el tope pero CRECE al sustituir cada valor por el marcador pasaba sin comprobar (el tope es en
+    caracteres, `len(texto)`, como en el comprobador) y dejaba `hunter2xyz` en claro. Ahora falla cerrado en ESE punto tambien."""
+    tope = redact._comprobador().MAX_TEXT
+    n = (1045025 - 25) // 11
+    reproduccion = "api_key=ab " * n + "\nENV API_TOKEN hunter2xyz"
+    assert len(reproduccion) <= tope
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_para(reproduccion, MARCA)
+    assert error.value.codigo == "texto_excede"
+
+
+def test_i3b_un_texto_bajo_el_tope_que_crece_justo_por_encima_falla_cerrado():
+    tope = redact._comprobador().MAX_TEXT
+    texto = "a" * (tope - 20) + "\npassword=x"            # len = tope - 9: `[REDACTADO]` suma 10 caracteres y pasa del tope
+    assert len(texto) <= tope
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_para(texto, MARCA)
+    assert error.value.codigo == "texto_excede"
+
+
 def test_i3b_los_llamantes_directos_ven_un_valueerror_y_degradan_con_aviso():
     """`backends/_projection.clean` (claude-mem y Kwipu) propaga la excepcion propia, que es un `ValueError`: `knowledge-sync`
     la recoge con su aviso (`plan` del adaptador falló); kairos usa el mismo `RedaccionInvalida` en sus rutas."""
