@@ -2340,9 +2340,9 @@ def _red_de_seguridad(texto, marcador):
     """El texto saneado por el comprobador del servidor si aún detecta algo en `texto`; si no, `texto` tal cual."""
     comprobador = _comprobador()
     if len(texto) > comprobador.MAX_TEXT:
-        # El tamaño se decide sobre la ENTRADA original (`_validar_entrada` falla cerrado con `texto_excede`). Un texto que cabía y
-        # crece al sustituir los valores por el marcador ya pasó por los motores propios y el comprobador no lo puede analizar.
-        return texto
+        # Ninguna salida se salta la red: si el texto que iría al comprobador (el original, o uno que cabía y CRECE al sustituir cada
+        # valor por el marcador) pasa de su tope, que cuenta caracteres como `len(texto)`, se falla cerrado.
+        raise RedaccionInvalida("texto_excede", "el texto supera el tamaño que el servidor puede comprobar")
     try:
         limpio, detectado = comprobador._sanitize_text(texto)
     except _ErrorDelComprobador as exc:

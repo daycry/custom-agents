@@ -150,6 +150,11 @@ def test_i3b_los_llamantes_directos_ven_un_valueerror_y_degradan_con_aviso():
         proyeccion.clean("x" * (tope + 1) + " password=hunter2xyz")
     assert getattr(error.value, "codigo", None) == "texto_excede"
     assert issubclass(redact.RedaccionInvalida, ValueError)
+    # y con un texto que CABE pero crece al redactar: la misma excepcion (un `ValueError`), que `knowledge-sync` avisa y no tumba
+    crece = "api_key=ab " * ((1045025 - 25) // 11) + "\nENV API_TOKEN hunter2xyz"
+    with pytest.raises(ValueError) as error:
+        proyeccion.clean(crece)
+    assert getattr(error.value, "codigo", None) == "texto_excede"
 
 
 # ---- I4: un `<private>` sin cerrar dentro de un valor secreto falla cerrado --------------------------------------------------

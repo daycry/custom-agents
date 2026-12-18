@@ -1684,7 +1684,8 @@ def test_coste_y_fin_de_linea_yaml():
 
 def _comprobar_coste_lineal(patron, limite_cpu, *, sin_cambios=False):
     tiempos = []
-    for tamano in (128 * 1024, 1024 * 1024):
+    # 64 KiB y 512 KiB: `redactar_para` falla cerrado si el texto que crece al redactar pasa del tope de 1 MiB del comprobador
+    for tamano in (64 * 1024, 512 * 1024):
         entrada = (patron * (tamano // len(patron) + 1))[:tamano].rstrip("\n")
         salida, segundos = _mejor_de_tres(time.process_time, entrada)
         tiempos.append(segundos)
