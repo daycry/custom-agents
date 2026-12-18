@@ -86,8 +86,10 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
 
 # ---- `client_pending`: el corpus marca 217 casos que Kairos aún no cumplía en su propio cliente ----------------------
 # Este cliente los cumple todos salvo 14 de `<private>` SIN CERRAR (bloque sin cerrar, etiqueta cortada, bloque abierto dentro de
-# un secreto...): su semántica (descartar hasta el final, ocultar lo posterior del mismo capture) es de kairos-mem, y aquí un
-# `<private>` sin cerrar lanza `RedaccionInvalida` (falla cerrado). Lista CERRADA con ese único motivo.
+# un secreto...): la semántica de kairos-mem (descartar hasta el final y ocultar lo posterior) no es de este cliente, que FALLA
+# CERRADO: un `<private>` sin cerrar en la ENTRADA lanza `RedaccionInvalida("bloque_privado")` antes de redactar nada, también
+# cuando está dentro de un valor secreto (donde la redacción se lo comería con todo lo posterior). Lista CERRADA con ese único
+# motivo y comprobada: cada caso lanza esa excepción, no basta con saltarlo.
 _PENDIENTES = [caso for caso in _CONTRATO_PRIVACIDAD["cases"] if "client_pending" in caso]
 _IDS_PRIVATE_SIN_CERRAR = [
     "private-unclosed-to-end", "private-unclosed-only-tag", "private-closed-then-unclosed",
@@ -116,6 +118,13 @@ def test_el_corpus_marca_217_casos_pendientes_y_todos_de_kairos_mem():
 def test_solo_se_salta_la_lista_cerrada_de_private_sin_cerrar_y_el_resto_de_pendientes_se_cumple():
     incumplidos = [caso["id"] for caso in _PENDIENTES if "error" not in caso and not _cumple_el_corpus(caso)]
     assert incumplidos == _IDS_PRIVATE_SIN_CERRAR
+
+
+@pytest.mark.parametrize("caso_id", _IDS_PRIVATE_SIN_CERRAR)
+def test_cada_private_sin_cerrar_de_la_lista_cerrada_falla_cerrado_con_bloque_privado(caso_id):
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_para(_CASOS_CONTRATO[caso_id]["input"], MARCA)
+    assert error.value.codigo == "bloque_privado"
 
 
 # ---- `payload_cases` (sección opcional del corpus): payloads completos, con sus campos y su `structured` -------------
@@ -157,9 +166,13 @@ def test_los_payloads_saltados_son_exactamente_los_15_de_bloque_abierto():
 
 
 @pytest.mark.parametrize("caso", _PAYLOADS, ids=lambda caso: caso["id"])
-def test_payload_cases_se_cumplen_o_se_saltan_solo_por_el_bloque_abierto_de_kairos_mem(caso):
+def test_payload_cases_se_cumplen_o_fallan_cerrado_con_bloque_privado_si_traen_un_bloque_abierto(caso):
     if caso["id"] in _IDS_PAYLOADS_SALTADOS:
-        pytest.skip("el `<private>` abierto que oculta lo posterior del payload lo implementa kairos-mem")
+        # la semántica de kairos-mem (ocultar lo posterior del payload) no es de este cliente: aquí se falla cerrado
+        with pytest.raises(redact.RedaccionInvalida) as error:
+            redact.redactar_estructura_para(caso["payload"], MARCA)
+        assert error.value.codigo == "bloque_privado"
+        return
     assert _cumple_el_payload(caso), caso["id"]
 
 
@@ -231,7 +244,7 @@ def test_la_lista_de_excepciones_solo_nombra_casos_del_corpus():
 @pytest.mark.parametrize("caso", _casos_del_corpus())
 def test_corpus_entero_con_redactar_para(caso):
     if caso["id"] in _IDS_PRIVATE_SIN_CERRAR:
-        pytest.skip("`<private>` sin cerrar: lo implementa kairos-mem (lista cerrada)")
+        return          # fallan cerrado con `bloque_privado`: lo comprueba `test_cada_private_sin_cerrar_de_la_lista_cerrada...`
     if "error" in caso:
         with pytest.raises(redact.RedaccionInvalida):
             redact.redactar_para(caso["input"], MARCA)
@@ -834,7 +847,7 @@ def _mejor_de_tres(reloj, texto):
 @pytest.mark.serie
 def test_coste_de_cadena_cr_en_frio():
     tiempos = []
-    for tamano in (128 * 1024, 1024 * 1024):
+    for tamano in (128 * 1024, 1024 * 1024 - 8):
         texto = "k\r" * (tamano // 2) + ": |"
         salida, segundos = _mejor_de_tres(time.perf_counter, texto)
         tiempos.append(segundos)

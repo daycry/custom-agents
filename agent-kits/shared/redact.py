@@ -1580,57 +1580,110 @@ _XML_FIN_CIERRE_RE = re.compile(r"[ \t\r\n]*>")
 _XML_HIJO_VALOR_RE = re.compile(r"[ \t\r\n]*<value(?:[ \t\r\n][^<>/]*)?>", re.IGNORECASE | re.ASCII)
 
 
-def _resto_del_valor(atributos, valor):
-    """`(fin_del_valor_cerrado, fin_de_los_atributos)` si tras la comilla de cierre de `value="..."` sigue texto pegado (una comilla
-    prematura): el resto de los atributos es parte del valor. None si el valor está bien cerrado o sin cierre."""
-    comilla = atributos[valor.end()]
-    cierre = atributos.find(comilla, valor.end() + 1)
-    if cierre < 0 or cierre + 1 >= len(atributos) or atributos[cierre + 1] in " \t\r\n/":
+_XML_ATRIBUTO_RE = re.compile(
+    r"""(?<![A-Za-z0-9_:.-])(?P<nombre>[A-Za-z_][A-Za-z0-9_:.-]*)[ \t\r\n]*=[ \t\r\n]*(?P<valor>"[^"]*"|'[^']*')""", re.ASCII)
+_XML_NOMBRE_DE_CLAVE_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]{2,127}", re.ASCII)
+
+
+def _fin_de_los_atributos(texto, cierres, desde):
+    """Dónde acaba la lista de atributos que sigue a `desde`: el `>` siguiente, sin los espacios ni la `/` de un cierre `/>`."""
+    k = bisect_left(cierres, desde)
+    if k >= len(cierres):
         return None
-    fin = len(atributos.rstrip(" \t\r\n"))
-    if atributos[:fin].endswith("/"):
+    fin = cierres[k]
+    while fin > desde and texto[fin - 1] in " \t\r\n":
         fin -= 1
-    return (cierre, fin) if fin > cierre + 1 else None
+    if fin > desde and texto[fin - 1] == "/":
+        fin -= 1
+    return fin
+
+
+def _corta_la_serie(texto, desde, hasta):
+    """Dos atributos entrecomillados siguen en la misma serie si entre ellos solo hay espacio, otros atributos (`a=1`, `/`) o una
+    comilla prematura: nada de `<` ni `>` (otra etiqueta) y a lo sumo 200 caracteres."""
+    if hasta - desde > 200:
+        return True
+    hueco = texto[desde:hasta]
+    return "<" in hueco or ">" in hueco
+
+
+def _formas_xml_en_serie(texto):
+    """`key="NOMBRE"`/`name="NOMBRE"` con su `value="..."`, antes o después, dentro de una MISMA serie de atributos entrecomillados:
+    también fuera de una etiqueta o con `<` y `>` dentro de otros valores. Una sola pasada lineal: cada atributo se lee una vez y
+    cada valor se empareja con a lo sumo una clave secreta (no se recorre el tramo entre ambos por cada clave)."""
+    anterior = None
+    serie = []
+    series = []
+    for token in _XML_ATRIBUTO_RE.finditer(texto):
+        if anterior is not None and _corta_la_serie(texto, anterior.end(), token.start()):
+            series.append(serie)
+            serie = []
+        serie.append(token)
+        anterior = token
+    if serie:
+        series.append(serie)
+    cierres = None
+    for serie in series:
+        valores = [tk for tk in serie if tk["nombre"].lower() == "value"]
+        if not valores:
+            continue
+        posiciones = [tk.start() for tk in valores]
+        usados, con_resto = set(), set()
+        for clave in serie:
+            if clave["nombre"].lower() not in ("key", "name"):
+                continue
+            desde, hasta = clave.start("valor") + 1, clave.end("valor") - 1
+            if not _XML_NOMBRE_DE_CLAVE_RE.fullmatch(texto, desde, hasta):
+                continue
+            if _nombre_sensible(texto, clave.start("valor"), desde, hasta) is None:
+                continue
+            candidatos = []
+            siguiente = bisect_left(posiciones, clave.end())
+            if siguiente < len(valores):
+                candidatos.append((siguiente, clave.start("valor")))
+            if posiciones[0] < clave.start():
+                candidatos.append((0, valores[0].start("nombre")))
+            for indice, comienzo in candidatos:
+                if indice in usados:
+                    continue
+                usados.add(indice)
+                valor = valores[indice]
+                yield comienzo, desde, hasta, valor.start("valor"), "="
+                final = valor.end()
+                if indice not in con_resto and final < len(texto) and texto[final] not in " \t\r\n/>":
+                    # una comilla prematura: el resto de los atributos es parte del valor
+                    con_resto.add(indice)
+                    if cierres is None:
+                        cierres = [m.start() for m in re.finditer(">", texto)]
+                    fin = _fin_de_los_atributos(texto, cierres, final)
+                    if fin is not None and fin > final + 1 and texto[fin - 1] == valor["valor"][0]:
+                        fin -= 1            # la comilla que cierra el atributo se queda: las comillas siguen emparejadas
+                    if fin is not None and fin > final:
+                        yield final - 1, desde, hasta, final, ("x", fin)
 
 
 def _formas_xml_con_atributos(texto):
-    """El texto de un elemento nombrado por su atributo `key`/`name`, y el atributo `value` de la misma etiqueta, antes o después de
-    esa clave, con cualquier número de atributos entre medias: una sola pasada lineal por etiqueta."""
+    """El texto de un elemento nombrado por su atributo `key`/`name`: `<entry key="n"/>texto</entry>`, `<password key="n">texto
+    </password>` y `<property name="n"><value>texto</value></property>`. Una forma por etiqueta, para su primera clave secreta."""
     for etiqueta in _XML_ETIQUETA_RE.finditer(texto):
         desplazamiento = etiqueta.start("attributes")
         atributos = etiqueta["attributes"]
-        valor = cerrada = valores = posiciones = None
         for atributo in _XML_ATRIBUTO_CLAVE_RE.finditer(atributos):
             desde, hasta = atributo.start("name") + desplazamiento, atributo.end("name") + desplazamiento
-            if valores is None:
-                valores = list(_XML_ATRIBUTO_VALOR_RE.finditer(atributos))
-                posiciones = [v.start() for v in valores]
-            siguiente = bisect_left(posiciones, atributo.end())
-            if siguiente < len(valores):
-                posterior = valores[siguiente]
-                yield atributo.start("quote") + desplazamiento, desde, hasta, posterior.end() + desplazamiento, "="
-                resto = _resto_del_valor(atributos, posterior)
-                if resto:
-                    yield resto[0] + desplazamiento, desde, hasta, resto[0] + 1 + desplazamiento, ("x", resto[1] + desplazamiento)
-            if cerrada is None:
-                valor = _XML_ATRIBUTO_VALOR_RE.search(atributos, 0, atributo.start())
-                siguiente = texto.find("<", etiqueta.end())
-                nombre = etiqueta["tag"]
-                cerrada = bool(siguiente >= 0 and texto.startswith("/", siguiente + 1)
-                               and texto.startswith(nombre, siguiente + 2)
-                               and _XML_FIN_CIERRE_RE.match(texto, siguiente + 2 + len(nombre)))
-                # `<property name="n"><value>v</value></property>`: el valor es el texto del hijo `<value>`.
-                hijo = None if cerrada or atributos.endswith("/") else _XML_HIJO_VALOR_RE.match(texto, etiqueta.end())
-            if valor is not None and valor.start() < atributo.start():
-                # El valor va primero: se lee como el valor de la clave que le sigue.
-                yield valor.start() + desplazamiento, desde, hasta, valor.end() + desplazamiento, "="
-                resto = _resto_del_valor(atributos, valor)
-                if resto:
-                    yield resto[0] + desplazamiento, desde, hasta, resto[0] + 1 + desplazamiento, ("x", resto[1] + desplazamiento)
+            if _nombre_sensible(texto, desde - 1, desde, hasta) is None:
+                continue
+            siguiente = texto.find("<", etiqueta.end())
+            nombre = etiqueta["tag"]
+            cerrada = bool(siguiente >= 0 and texto.startswith("/", siguiente + 1)
+                           and texto.startswith(nombre, siguiente + 2)
+                           and _XML_FIN_CIERRE_RE.match(texto, siguiente + 2 + len(nombre)))
+            # `<property name="n"><value>v</value></property>`: el valor es el texto del hijo `<value>`.
+            hijo = None if cerrada or atributos.endswith("/") else _XML_HIJO_VALOR_RE.match(texto, etiqueta.end())
             if cerrada:
                 yield etiqueta.end() - 1, desde, hasta, etiqueta.end(), ">"
             elif hijo:
                 yield hijo.end() - 1, desde, hasta, hijo.end(), ">"
+            break
 
 
 def _formas_con_nombre(texto):
@@ -1654,9 +1707,12 @@ def _formas_con_nombre(texto):
     if "</" in texto or "<![CDATA[" in texto:
         for m in _FORMA_XML_ELEMENTO_RE.finditer(texto):
             formas.append((m.start(), m.end(), m.start("name"), m.end("name"), ">"))
-    if "<" in texto and "=" in texto:
-        for comienzo, desde, hasta, inicio, operador in _formas_xml_con_atributos(texto):
+    if "=" in texto:
+        for comienzo, desde, hasta, inicio, operador in _formas_xml_en_serie(texto):
             formas.append((comienzo, inicio, desde, hasta, operador))
+        if "<" in texto:
+            for comienzo, desde, hasta, inicio, operador in _formas_xml_con_atributos(texto):
+                formas.append((comienzo, inicio, desde, hasta, operador))
     formas.sort(key=lambda forma: forma[0])
     return formas
 
@@ -1825,32 +1881,63 @@ def _extender_valor_pegado(texto, inicio, fin, faltan, sin_cierre):
         return fin
 
 
+def _valor_tras_esquema_fuera(texto, inicio, posicion, nombre_normalizado):
+    """Una cabecera `Authorization` dentro de lo ya sustituido cuyo valor, tras su esquema (`Basic `, `Bearer `, `Token `), empieza fuera."""
+    if inicio >= posicion or not nombre_normalizado.lower().endswith("authorization"):
+        return False
+    esquema = _BASIC_PARA_RE.match(texto, inicio) or _BEARER_PARA_RE.match(texto, inicio)
+    return esquema is not None and esquema.end() >= posicion
+
+
+def _comilla_cierra(texto, comilla, sin_cierre):
+    """Si la comilla que abre un valor tiene su cierre (sin lanzar): una cabecera reabierta no puede fallar por una comilla suelta."""
+    barras, delimitador = len(comilla.group(1)), comilla.group(2)
+    clave = (barras, delimitador)
+    if clave in sin_cierre:
+        return False
+    inicio = comilla.end()
+    if not barras and texto.startswith(delimitador * 2, inicio):
+        cierra = texto.find(delimitador * 3, inicio + 2) >= 0
+    else:
+        try:
+            _fin_entrecomillado(texto, inicio, barras, delimitador)
+            cierra = True
+        except RedaccionInvalida:
+            cierra = False
+    if not cierra:
+        sin_cierre.add(clave)
+    return cierra
+
+
 def _asignaciones_para(texto, marcador):
     """Sustituye por el marcador cada valor de una asignación sensible."""
     partes, posicion = [], 0
     lineas = _LineasYaml(texto)
-    sin_comillas = None   # `(inicio, fin)` del último valor sin comillas sustituido: la zona donde puede haber cabeceras ajenas
+    zona = None   # `(inicio, fin)` del último valor sustituido: la zona donde puede haber cabeceras ajenas
     faltan, sin_cierre = {}, set()      # sustituciones de comando y comillas sin cierre ya vistas: cada una se busca una vez
     for comienzo, inicio, desde_nombre, hasta_nombre, operador in _nombres_con_formas_para(texto):
         reabierta = False
+        inicio_entrada = inicio
         if comienzo < posicion:
-            # La cabecera de OTRA asignación sensible quedó dentro de un valor SIN comillas ya sustituido. Lo consumido sigue
-            # siendo lo que se redactaba antes (el valor exterior llega a su fin natural: una cabecera pegada a él es parte de
-            # su secreto), pero el valor de esa cabecera, si empieza ya fuera de lo consumido, no puede quedarse en claro.
-            if not (sin_comillas is not None and sin_comillas[0] <= comienzo and posicion == sin_comillas[1]
-                    and (inicio >= posicion or operador == ">" or isinstance(operador, tuple))):
+            # La cabecera de OTRA asignación sensible quedó dentro de un valor ya sustituido. Lo consumido sigue siendo lo que se
+            # redactaba antes (el valor exterior llega a su fin natural: una cabecera pegada a él es parte de su secreto), pero
+            # el valor de esa cabecera, si empieza ya fuera de lo consumido, no puede quedarse en claro.
+            if not (zona is not None and zona[0] <= comienzo and posicion == zona[1]):
                 continue
             reabierta = True
         nombre = texto[desde_nombre:hasta_nombre]
         nombre_normalizado = _nombre_sensible(texto, comienzo, desde_nombre, hasta_nombre)
         if nombre_normalizado is None:
             continue
+        if reabierta and not (inicio >= posicion or operador == ">" or isinstance(operador, tuple)
+                              or _valor_tras_esquema_fuera(texto, inicio, posicion, nombre_normalizado)):
+            continue
         if isinstance(operador, tuple):
             # Resto de un `value="..."` con una comilla prematura: todo hasta el final de los atributos es el valor.
             if operador[1] > max(inicio, posicion) and not _es_valor_seguro(texto[max(inicio, posicion):operador[1]], marcador):
                 partes.extend((texto[posicion:max(inicio, posicion)], marcador))
                 posicion = operador[1]
-                sin_comillas = None
+                zona = (inicio_entrada, posicion)
             continue
         if operador == ">":
             # El texto de un elemento XML con nombre de secreto, hasta su etiqueta de cierre: solo lo salva ser
@@ -1915,6 +2002,8 @@ def _asignaciones_para(texto, marcador):
         comilla = _COMILLA_VALOR_RE.match(texto, inicio)
         if reabierta and inicio < posicion and (comilla or texto.startswith(("[", "{"), inicio)):
             continue        # un valor entrecomillado o un contenedor que empieza dentro de lo ya sustituido va entero en ello
+        if reabierta and comilla and not _comilla_cierra(texto, comilla, sin_cierre):
+            continue        # una comilla suelta dentro de lo ya sustituido no abre un valor: no se falla por ella
         esquema = inicio_sin_comillas = None
         if nombre_normalizado.lower().endswith("authorization"):
             esquema = _BASIC_PARA_RE.match(texto, inicio) or _BEARER_PARA_RE.match(texto, inicio)
@@ -1967,7 +2056,7 @@ def _asignaciones_para(texto, marcador):
             continue
         partes.extend((texto[posicion:desde_valor], marcador))
         posicion = fin
-        sin_comillas = (inicio_sin_comillas, fin) if inicio_sin_comillas is not None else None
+        zona = (inicio_entrada, fin)
     partes.append(texto[posicion:])
     return "".join(partes)
 
@@ -2176,6 +2265,21 @@ def _crudo_para(texto, marcador):
     return _entropia_para(texto, marcador)
 
 
+def _validar_entrada(texto, marcador):
+    """Lo que se decide sobre la entrada ORIGINAL, antes de redactar nada: un texto mayor que el tope del comprobador del servidor
+    (que no se puede comprobar contra él) y un `<private>` sin cerrar o desparejado, que una redacción de valor secreto se
+    comería junto con la etiqueta dejando salir todo lo posterior. En los dos casos se falla cerrado."""
+    if len(texto) > _comprobador().MAX_TEXT:
+        raise RedaccionInvalida("texto_excede", "el texto supera el tamaño que el servidor puede comprobar")
+    try:
+        _privados_para(texto, marcador)
+    except RedaccionInvalida:
+        # En un JSON la etiqueta puede estar partida entre una clave y un valor (`"\u003cprivate>"`): lo decide el recorrido de la
+        # estructura (`_validar_privados_en_estructura`), que mira cada cadena ya decodificada.
+        if _decodificar_json(texto) is None:
+            raise
+
+
 def _texto_para(texto, marcador, anidamiento):
     """Repite la redacción hasta que el texto se estabiliza, con un tope fijo de pasadas.
 
@@ -2183,6 +2287,7 @@ def _texto_para(texto, marcador, anidamiento):
     texto saneado y se vuelven a pasar los motores propios (cierra la CLASE de fugas, no una forma)."""
     if anidamiento > _JSON_ANIDAMIENTO_MAX:
         raise RedaccionInvalida("estructura_excede", "texto JSON anidado más allá del tope")
+    _validar_entrada(texto, marcador)
     for _ in range(_PASADAS_MAX):
         nuevo = _pasada_para(texto, marcador, anidamiento)
         if nuevo == texto:
@@ -2235,7 +2340,9 @@ def _red_de_seguridad(texto, marcador):
     """El texto saneado por el comprobador del servidor si aún detecta algo en `texto`; si no, `texto` tal cual."""
     comprobador = _comprobador()
     if len(texto) > comprobador.MAX_TEXT:
-        return texto        # el servidor rechazaría un texto de ese tamaño: no hay nada que comprobar contra él
+        # El tamaño se decide sobre la ENTRADA original (`_validar_entrada` falla cerrado con `texto_excede`). Un texto que cabía y
+        # crece al sustituir los valores por el marcador ya pasó por los motores propios y el comprobador no lo puede analizar.
+        return texto
     try:
         limpio, detectado = comprobador._sanitize_text(texto)
     except _ErrorDelComprobador as exc:
@@ -2247,11 +2354,37 @@ def _red_de_seguridad(texto, marcador):
     return limpio.replace(comprobador.REDACTED, marcador).replace(comprobador.PRIVATE, marcador)
 
 
+def _validar_privados_en_estructura(valor, marcador):
+    """Todo `<private>` sin cerrar o desparejado que haya en una estructura JSON, también en los valores de miembros secretos
+    (que la redacción sustituiría sin mirarlos) y en el JSON anidado que llevan sus cadenas: se falla cerrado con `bloque_privado`."""
+    pendientes, nodos = [(valor, 0)], 0
+    while pendientes:
+        actual, nivel = pendientes.pop()
+        nodos += 1
+        _comprobar_limites(nodos, nivel)
+        if isinstance(actual, str):
+            _privados_para(actual, marcador)
+            interior = _decodificar_json(actual)
+            if interior is not None and nivel < _JSON_ANIDAMIENTO_MAX:
+                pendientes.append((interior, nivel + 1))
+        elif isinstance(actual, dict):
+            miembros = actual.items()
+            if isinstance(actual, _ObjetoJSON):
+                miembros = (*actual.duplicados, *miembros)
+            for clave, hijo in miembros:
+                if isinstance(clave, str):
+                    _privados_para(clave, marcador)
+                pendientes.append((hijo, nivel + 1))
+        elif isinstance(actual, (list, tuple)):
+            pendientes.extend((hijo, nivel + 1) for hijo in actual)
+
+
 def _pasada_para(texto, marcador, anidamiento):
     """Redacta el JSON como estructura y comprueba su representación cruda cuando corresponde."""
     decodificado = _decodificar_json(texto)
     if decodificado is None:
         return _crudo_para(_privados_para(texto, marcador), marcador)
+    _validar_privados_en_estructura(decodificado, marcador)
     recorrido = _Recorrido(marcador)
     limpio = _visitar(decodificado, recorrido, 0, anidamiento + 1)
     if recorrido.cambiado:
@@ -2288,6 +2421,7 @@ def redactar_para(texto, marcador):
     o reescaneo: nunca devuelve texto parcial."""
     _validar_marcador(marcador)
     texto = str(texto)
+    _validar_entrada(texto, marcador)
     _validar_reescaneo(texto)
     limpio = _texto_para(texto, marcador, 0)
     if limpio != texto:

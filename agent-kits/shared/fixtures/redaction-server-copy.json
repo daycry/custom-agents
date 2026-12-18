@@ -24,7 +24,7 @@
       "ultimo_cambio_del_fichero": "df6eb90",
       "sha256": "5f7d432c25178f2e33b77fcff620a5fcd8999e83e81bebba0e7f502b799c7aa5",
       "sha256_bytes_origen": "5f7d432c25178f2e33b77fcff620a5fcd8999e83e81bebba0e7f502b799c7aa5",
-      "nota": "744 casos y 13 `payload_cases`; 14 casos de `<private>` y 9 payloads de bloque abierto los implementa kairos-mem; otros 14 llevan `client_pending` por el cliente de Kairos y este cliente los cumple"
+      "nota": "1002 casos y 21 `payload_cases` (commit 25aa40a); 217 casos llevan `client_pending: kairos-mem`: este cliente cumple 203 y falla cerrado con `bloque_privado` en los 14 de `<private>` sin cerrar; de los 21 payloads, 15 con bloque abierto fallan cerrado"
     }
   }
 }

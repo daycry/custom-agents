@@ -80,7 +80,14 @@ def test_i2_lo_que_la_referencia_redactaba_tras_una_cabecera_reabierta_no_sale_a
 def test_i3a_el_motor_solo_redacta_el_valor_de_una_clave_secreta_en_xml(texto):
     salida = motor(texto)
     assert "hunter2xyz" not in salida and MARCA in salida, salida
+
+
+@pytest.mark.parametrize("texto", [
+    'key="password" value="hunter2xyz"', '<add key="password" value="a<b>hunter2xyz"/>',
+    '<add key="password" value="hunter2xyz" note="x<y"/>'])
+def test_i3a_lo_que_la_referencia_redactaba_en_xml_sigue_redactado(texto):
     assert "hunter2xyz" not in referencia._asignaciones_para(texto, MARCA)
+    assert "hunter2xyz" not in motor(texto)
 
 
 @pytest.mark.parametrize("texto", [

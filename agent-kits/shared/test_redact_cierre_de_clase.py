@@ -78,7 +78,7 @@ def test_minor_una_comilla_prematura_dentro_de_value_deja_analizar_el_resto_del_
 
 
 def test_minor_con_una_cabecera_reabierta_el_hueco_mixto_conserva_el_tramo_anterior_al_marcador():
-    # `--password` queda dentro del valor sin comillas de `A_TOKEN`; su relleno Unicode mixto y la comilla sin cierre llevan a la
-    # rama del hueco mixto, que antes tiraba el tramo entre las dos redacciones.
+    # `--password` queda dentro del valor sin comillas de `A_TOKEN`; su relleno Unicode mixto y una comilla suelta, sin cierre, ya no
+    # se reabren: no fallan ni tiran el tramo entre las dos redacciones (el hueco se conserva y la comilla no abre ningun valor).
     salida = motor('set -x A_TOKEN --password \u2003"')
-    assert salida == 'set -x A_TOKEN [REDACTADO] \u2003[REDACTADO]"', salida
+    assert salida == 'set -x A_TOKEN [REDACTADO] \u2003"', salida
