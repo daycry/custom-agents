@@ -5,6 +5,7 @@ Approved sources are reviewed, never silently rewritten by this module.
 """
 import copy
 from collections import Counter
+from itertools import islice
 from bisect import bisect_left
 from heapq import merge
 from operator import itemgetter
@@ -73,18 +74,18 @@ _CURL_CLEAN_PASSWORD = re.compile(
     r'''\[(?:REDACTED|REDACTADO)\](?=\\|$|[ \t\r\n\f\v"';&|<>])''', re.IGNORECASE | re.ASCII,
 )
 _NUMERIC_USER = re.compile(r'[0-9]+:[0-9]+\Z')
-_BASIC_SCHEME = re.compile(r'Basic[ \t]+', re.IGNORECASE | re.ASCII)
+_BASIC_SCHEME = re.compile(r'(?:Basic|Bearer|Token)[ \t]+', re.IGNORECASE | re.ASCII)
 _BASIC_VALUE = re.compile(r'''[A-Za-z0-9+/]+={0,2}(?=$|[ \t\r\n\f\v,;&}\]"'])''')
 # A continuation has a full base64 quantum and an indentation or padding signal.
 _BASIC_CONTINUATION = re.compile(r'(?:\r\n|[\r\n])([ \t]*)([A-Za-z0-9+/]{8,}={0,2})(?=[ \t]*(?:[\r\n]|$))')
 _JWT_PREFIX = re.compile('eyJ')
 _JWT_RUN = re.compile(r'[A-Za-z0-9_-]*')
 _JWT_TAIL = re.compile(r'\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}')
-_SECRET_NAME=re.compile(r'(?:^|_)(?:password|passwd|pwd|passphrase|secret|token|credentials?|api_?key|access_?key(?:_id)?|secret_access_key|access_token|client_secret|private_key|connection_string|authorization|cookie|dsn)$|^pgpassword$',re.IGNORECASE | re.ASCII)
+_SECRET_NAME=re.compile(r'^_auth$|(?:^|_)(?:password|passwd|pwd|passphrase|secret|token|credentials?|api_?key|access_?key(?:_id)?|secret_access_key|access_token|client_secret|private_key|connection_string|authorization|cookie|dsn)$|^pgpassword$',re.IGNORECASE | re.ASCII)
 _NAME_INITIAL = frozenset(_SCHEME_LETTERS + '_')
 _NAME_CHARS = _NAME_INITIAL | frozenset('0123456789.-')
 _FLAG_ASSIGNMENT = re.compile(
-    r'(?<![^ \t\r\n\f\v"\';({])(?P<dash>--?)(?P<name>[A-Za-z_][A-Za-z0-9_.-]{2,127})'
+    r'(?<![^ \t\r\n\f\v"\';({=])(?P<dash>--?)(?P<name>[A-Za-z_][A-Za-z0-9_.-]{2,127})'
     r'(?:(?P<equals>=)|[ \t]+(?=[^=\s]))', re.ASCII,
 )
 _DEFAULT_ASSIGNMENT = re.compile(r'\$\{[A-Za-z_][A-Za-z0-9_]*:-(?P<name>[A-Za-z_][A-Za-z0-9_.-]{2,127})=')
@@ -95,34 +96,90 @@ _HEX_CHARS = frozenset('0123456789abcdefABCDEF')
 # U+FF1A) and the small equals sign (U+FE66) act as a plain equals sign, and
 # += appends a value as = assigns it.
 _ASSIGNMENT_SEPARATOR = re.compile(
-    r'''[A-Za-z0-9_.'"-][ \t\r\n\f\v\u00a0\u202f\u3000]*(?:\+(?==))?(=>|[=:\uff1d\uff1a\ufe66])'''
-    r'''[ \t\r\n\f\v\u00a0\u202f\u3000]*''')
+    r'''[A-Za-z0-9_.'"-][ \t\r\n\f\v\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]*(?:\+(?==))?(=>|[=:\uff1d\uff1a\ufe66])'''
+    r'''[ \t\r\n\f\v\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]*''')
 _WIDE_SEPARATORS = {'\uff1d': '=', '\uff1a': '=', '\ufe66': '='}
 # Named forms without a separator after the name. Each one yields the same
 # tuple as an assignment, so the value rules (quotes, placeholders) still apply.
 _FORM_NAME = r'(?P<name>[A-Za-z_][A-Za-z0-9_.-]{2,127})'
 # os.environ['NAME'] = v, process.env["NAME"] = v, ENV['NAME'] = v, and += v.
 _INDEXED_ASSIGNMENT = re.compile(
-    r'''\[[ \t]*(?P<quote>["'])''' + _FORM_NAME + r'''(?P=quote)[ \t]*\][ \t\u00a0\u202f\u3000]*\+?[=\uff1d\ufe66](?![=~])[ \t\u00a0\u202f\u3000]*''')
+    r'''\[[ \t]*(?P<quote>["'])''' + _FORM_NAME + r'''(?P=quote)[ \t]*\][ \t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]*(?:\+|\|\||&&)?[=\uff1d\ufe66](?![=~])[ \t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]*''')
 # setenv('NAME', 'v'), os.Setenv, putenv, env::set_var, SetEnvironmentVariable,
 # setdefault and System.setProperty.
 _SETTER_CALL = re.compile(
-    r'''(?<![A-Za-z0-9_])(?:setenv|putenv|set_var|SetEnvironmentVariable|setdefault|setProperty)[ \t]*\([ \t]*'''
+    r'''(?<![A-Za-z0-9_])(?:ENV\.(?:store|fetch)|environ\.get|getenv|setenv|putenv|set_var|SetEnvironmentVariable|setdefault|setProperty)[ \t]*\([ \t]*'''
     r'''(?P<quote>["'])''' + _FORM_NAME + r'''(?P=quote)[ \t]*,[ \t]*(?=["'])''',
     re.IGNORECASE | re.ASCII,
 )
-# set NAME v (cmd, fish with short or long flags) and setenv NAME v (csh) at
-# the start of a command. Only upper-case environment names, so prose keeps its words.
+# set NAME v (cmd, fish with short or long flags), SET NAME v (cmd) and setenv NAME v (csh) at the start of a
+# command. `set` takes only an upper-case environment name without a flag, so that prose keeps its words.
 _SHELL_SET = re.compile(
-    r'(?:^|(?<=[\r\n;&|(]))[ \t]*(?:set|setenv)(?P<flags>(?:[ \t]+--?[A-Za-z][A-Za-z-]*)*)[ \t]+'
+    r'(?:^|(?<=[\r\n;&|(]))[ \t]*(?P<command>set|setenv|setx|SET|SETENV|SETX)(?P<flags>(?:[ \t]+--?[A-Za-z][A-Za-z-]*)*)[ \t]+'
     r'(?P<name>[A-Za-z_][A-Za-z0-9_]{2,127})[ \t]+(?=[^ \t\r\n=])'
 )
+# SET NAME=a b (cmd): the value is the rest of the line, or up to & or |.
+_CMD_SET = re.compile(
+    r'(?:^|(?<=[\r\n&(]))[ \t]*(?:set|SET)[ \t]+(?:/[Aa][ \t]+)?(?P<name>[A-Za-z_][A-Za-z0-9_]{2,127})=(?=[^\r\n])'
+)
+_CMD_END = re.compile(r'[\r\n&|]')
+_LINE_END_CHARS = re.compile(r'[\r\n]')
+# A .pgpass line, host:port:database:user:password, whose password is the rest of the line.
+_PGPASS = re.compile(
+    r'(?:^|(?<=[\r\n]))[ \t]*(?P<name>(?=[^:\s]*[A-Za-z*.])[^:\s]+:(?:[0-9]+|\*):[^:\s]+:[^:\s]+):(?=[^\r\n])'
+)
+# A .netrc entry: machine HOST or default, with login, account and port, and its password.
+_NETRC = re.compile(
+    r'(?:^|(?<=[ \t\r\n]))(?:machine[ \t]+\S+|default(?=[ \t\r\n]+(?:login|account)\b))'
+    r'(?:[ \t\r\n]+(?:login|account|port)[ \t\r\n]+\S+)*[ \t\r\n]+(?P<name>password)[ \t\r\n]+(?=\S)'
+)
+# npm config set //registry/:_authToken v, yarn config set npmAuthToken v and aws configure set aws_secret_access_key v.
+_CONFIG_SET = re.compile(
+    r'(?<![A-Za-z0-9_-])(?:(?:npm|yarn|pnpm)[ \t]+config|aws[ \t]+configure)[ \t]+set[ \t]+(?:--?[A-Za-z-]+[ \t]+)*'
+    r'(?:[^\s=]*[:/])?(?P<name>[A-Za-z_][A-Za-z0-9_.-]{2,127})[ \t]+(?=[^ \t\r\n=])'
+)
+# openssl -pass pass:v, -passin pass:v and -passout pass:v.
+_OPENSSL_PASS = re.compile(r'''(?<![A-Za-z0-9_-])(?P<name>-pass(?:in|out)?)[ \t]+["']?pass:''')
+# Commands that take the password in a flag: sshpass -p v, docker login -p v and mysql -pv.
+_PASSWORD_FLAG = re.compile(
+    r'''(?<![A-Za-z0-9_-])(?:sshpass|(?:docker|podman)[ \t]+login)(?![A-Za-z0-9_-])[^\r\n;&|]{0,512}?(?P<name>[ \t]-p)[ \t]+(?=[^ \t\r\n-])'''
+    r'''|(?<![A-Za-z0-9_-])mysql(?:admin|dump)?(?![A-Za-z0-9_-])[^\r\n;&|]{0,512}?(?P<name2>[ \t]-p)(?=[^ \t\r\n])''',
+)
+# ENV NAME value and ARG NAME value (Dockerfile): the rest of the line is the value.
+_DOCKER_ENV = re.compile(
+    r'(?:^|(?<=[\r\n]))[ \t]*(?i:ENV|ARG)[ \t]+(?P<name>[A-Za-z_][A-Za-z0-9_]{2,127})[ \t]+(?=[^= \t\r\n])'
+)
+# ENV.fetch("NAME") { "v" } and ENV.fetch('NAME') do "v" end (Ruby): the default is a value.
+_ENV_FETCH_BLOCK = re.compile(
+    r'''(?<![A-Za-z0-9_])ENV\.fetch[ \t]*\([ \t]*(?P<quote>["'])''' + _FORM_NAME
+    + r'''(?P=quote)[ \t]*\)[ \t]*(?:\{|do\b)[ \t\r\n]*(?:\|[^|\r\n]*\|[ \t\r\n]*)?(?=["'])''',
+    re.ASCII,
+)
+# A command substitution inside an unquoted value.
+_SUBSTITUTION = re.compile(r'\$\(|`')
+_SUBSTITUTION_TOKEN = re.compile(r'''"(?:[^"\\]|\\.)*"|'[^']*'|\\.|[()]''', re.DOTALL)
 # Set-Item -Path Env:NAME -Value v and New-Item Env:NAME v (PowerShell).
 _ENV_ITEM = re.compile(
-    r'''(?<![A-Za-z0-9_-])(?:Set|New)-Item[ \t]+(?:-(?:Path|LiteralPath)[ \t]+)?(?P<quote>["']?)Env:\\?'''
+    r'''(?<![A-Za-z0-9_-])(?:Set|New|Add)-(?:Item|Content)[ \t]+(?:-(?:Path|LiteralPath)[ \t]+)?(?P<quote>["']?)Env:[\\/]?'''
     + _FORM_NAME + r'''(?P=quote)[ \t]+(?:-Value[ \t]+)?(?=[^ \t\r\n])''',
     re.IGNORECASE | re.ASCII,
 )
+# Set-Item -Value v -Path Env:NAME: the value comes first, and the match ends where it begins.
+_ENV_ITEM_VALUE_FIRST = re.compile(
+    r'''(?<![A-Za-z0-9_-])(?:Set|New|Add)-(?:Item|Content)[ \t]+(?:-Force[ \t]+)*-Value[ \t]+'''
+    r'''(?=(?:"[^"\r\n]*"|'[^'\r\n]*'|[^ \t\r\n"']+)[ \t]+-(?:Path|LiteralPath)[ \t]+["']?Env:[\\/]?'''
+    + _FORM_NAME + r''')''',
+    re.IGNORECASE | re.ASCII,
+)
+# ${env:NAME} = v (PowerShell).
+_BRACED_ENV = re.compile(
+    r'''\$\{env:''' + _FORM_NAME + r'''\}[ \t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]*\+?=(?![=~])'''
+    r'''[ \t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]*''',
+    re.IGNORECASE | re.ASCII,
+)
+# The words of a fish list after `set -x NAME`: every one is an element.
+_SET_WORD = re.compile(r'''"(?:[^"\\\r\n]|\\.)*"?|'[^'\r\n]*'?|[^ \t\r\n;&|"']+''')
+_SET_GAP = re.compile(r'[ \t]+')
 # <add key="NAME" value="v"/> and <param name="NAME" value="v"/>.
 _XML_SETTING = re.compile(
     r'''(?<![A-Za-z0-9_:.-])(?:key|name)[ \t\r\n]*=[ \t\r\n]*(?P<quote>["'])''' + _FORM_NAME
@@ -130,21 +187,38 @@ _XML_SETTING = re.compile(
     + r'''[ \t\r\n]+value[ \t\r\n]*=[ \t\r\n]*(?=["'])''',
     re.IGNORECASE | re.ASCII,
 )
+# Comments between a start tag and its text.
+_XML_COMMENTS = r'(?:[ \t\r\n]*<!--[^<>]{0,256}-->)*'
+_XML_COMMENTS_RUN = re.compile(r'(?:[ \t\r\n]*<!--[^<>]{0,256}-->)+')
 # <NAME>v</NAME> and <ns:NAME>v</ns:NAME>: an element whose text runs straight
 # to its own closing tag.
 _XML_ELEMENT = re.compile(
     r'<(?P<prefix>(?:[A-Za-z_][A-Za-z0-9_.-]{0,63}:)?)' + _FORM_NAME
-    + r'(?:[ \t\r\n][^<>]*)?(?<!/)>(?=<!\[CDATA\[|[^<]*</(?P=prefix)(?P=name)[ \t\r\n]*>)')
+    + r'(?:[ \t\r\n][^<>]*)?(?<!/)>(?=' + _XML_COMMENTS + r'[ \t\r\n]*<!\[CDATA\[|' + _XML_COMMENTS
+    + r'[^<]*(?:<!--[^<>]{0,256}-->[^<]*)*</(?P=prefix)(?P=name)[ \t\r\n]*>)')
 # <property name="NAME">v</property>, <entry key="NAME">v</entry> and
 # <add value="v" key="NAME"/>: a start tag with attributes, read one tag at a time.
 _XML_START_TAG = re.compile(r'<(?P<tag>[A-Za-z_][A-Za-z0-9_.:-]{0,127})[ \t\r\n](?P<attributes>[^<>]*)>')
-_XML_KEY_ATTRIBUTE = re.compile(
-    r'''(?<![A-Za-z0-9_:.-])(?:key|name)[ \t\r\n]*=[ \t\r\n]*(?P<quote>["'])''' + _FORM_NAME + r'''(?P=quote)''',
-    re.IGNORECASE | re.ASCII,
+_XML_KEY_HINT = re.compile(r'(?:key|name|property)[ \t\r\n]*=', re.IGNORECASE | re.ASCII)
+_XML_KEY_VALUE = re.compile(r'(?:[A-Za-z_][A-Za-z0-9_.-]*:)?' + _FORM_NAME, re.ASCII)
+# One attribute of a start tag: its name and its value, quoted or not (up to white space or the end of the tag).
+_XML_ATTRIBUTE = re.compile(
+    r'''(?P<name>[A-Za-z_][A-Za-z0-9_:.-]*)(?:[ \t\r\n]*=[ \t\r\n]*(?P<value>"[^"]*"|'[^']*'|[^ \t\r\n"']+?(?=/?(?:[ \t\r\n]|\Z))))?''',
+    re.ASCII,
 )
-_XML_VALUE_ATTRIBUTE = re.compile(r'''(?<![A-Za-z0-9_:.-])value[ \t\r\n]*=[ \t\r\n]*(?=["'])''', re.IGNORECASE | re.ASCII)
-_XML_CLOSE_END = re.compile(r'[ \t\r\n]*>')
-_XML_INNER_START = re.compile(r'[ \t\r\n]*<[A-Za-z_][A-Za-z0-9_.:-]{0,127}(?:[ \t\r\n][^<>]*)?(?<!/)>')
+# An unquoted attribute value in the text: up to white space, or the > of the tag with its / before it.
+_XML_UNQUOTED = re.compile(r'''[^ \t\r\n"'<>]+?(?=/?(?:[ \t\r\n>]|\Z))''')
+# The next piece of markup inside an element: a closing tag, a start tag (maybe self-closing), a comment or CDATA.
+_XML_TOKEN = re.compile(
+    r'<(?:/[ \t\r\n]*(?P<closing>[A-Za-z_][A-Za-z0-9_.:-]{0,127})[ \t\r\n]*>'
+    r'|(?P<opening>[A-Za-z_][A-Za-z0-9_.:-]{0,127})(?:[ \t\r\n][^<>]*|/)?>'
+    r'|(?P<comment>!--)|!\[CDATA\[)')
+_XML_SPACE = re.compile(r'[ \t\r\n]*')
+_NOT_BLANK = re.compile(r'[^ \t\r\n]')
+# HTML elements without content: a start tag with a key attribute does not open a text of its own, and the next
+# element is its sibling. (A closing tag of the same name right after the text still counts, as in <param name=x>v</param>.)
+_HTML_VOID = frozenset(('area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'))
+_XML_WALK = 12  # tokens read inside an element named by an attribute
 _NAMED_SECRET_SUFFIX = re.compile(r'_(?:key|pass)\Z', re.IGNORECASE | re.ASCII)
 _NON_SECRET_KEYS = frozenset(name + '_key' for name in (
     'public', 'cache', 'partition', 'foreign', 'idempotency', 'primary',
@@ -154,11 +228,17 @@ _ASCII_SPACE = ' \t\r\n\f\v'
 _PASS_SUFFIX = re.compile(r'_pass\Z', re.IGNORECASE | re.ASCII)
 _PASS_BOOLEAN = re.compile(r'(?:true|false)(?=\Z|[ \t\r\n\f\v;,)}\]&])', re.IGNORECASE | re.ASCII)
 _SAFE_VALUE=re.compile(r'^(?:\[(?:REDACTED|REDACTADO)\]|REDACTED|REDACTADO|changeme|replace[_ -]?me|example-placeholder-value|<(?:REDACTED|SECRET|PASSWORD|TOKEN|API_KEY|YOUR_[A-Z_]+)>|\$\{[A-Za-z_][A-Za-z0-9_]*\})$',re.IGNORECASE | re.ASCII)
+# A placeholder is the whole value: the end of the text, a separator or a closing quote follows it. Text after it
+# belongs to the value, so `[REDACTED]hunter2xyz` is a value.
 _ASSIGNMENT_PLACEHOLDER = re.compile(
-    r"""\[(?:REDACTED|REDACTADO)\]|\$\{[A-Za-z_][A-Za-z0-9_]*\}(?=$|[ \t\r\n\f\v,;)&}\]"']|\\+["'])""",
+    r"""(?:\[(?:REDACTED|REDACTADO)\]|\$\{[A-Za-z_][A-Za-z0-9_]*\})(?=$|[ \t\r\n\f\v,;)&}\]<>"']|\\+["']|\\[nrtfv])""",
     re.IGNORECASE | re.ASCII,
 )
 _ASSIGNMENT_QUOTE = re.compile(r"""(\\*)(["'])""")
+_MARKER_OPEN = re.compile(r'\[(?:REDACTED|REDACTADO)', re.IGNORECASE | re.ASCII)
+# What can follow a quote that closes an outer string. Any other character means that the quote opens a string
+# glued to the value, after a prefix, a placeholder or text: `f"x"`, `${X}"x"`, `abc"x"`.
+_QUOTE_CLOSERS = frozenset(_ASCII_SPACE + ',;&}])>|:<\\')
 _PLACEHOLDER_OPEN = re.compile(r'\$\{[A-Za-z_][A-Za-z0-9_]*')
 _ASSIGNMENT_END = re.compile(r"""[ \t\r\n\f\v;,)&}\]"']""")
 _QUOTED_NAME_AHEAD = re.compile(
@@ -377,17 +457,48 @@ def _named_forms(text):
         for match in pattern.finditer(text):
             forms.append((match.start('quote'), match.start('name'), match.end('name'),
                           match.end(), separator, None))
-    if 'set' in text:
+    if 'set' in text or 'SET' in text:
         for match in _SHELL_SET.finditer(text):
-            if not match['flags'] and not match['name'].isupper():
+            if (not match['flags'] and not match['name'].isupper()
+                    and match['command'] not in ('setenv', 'SETENV', 'setx', 'SETX', 'SET')):
                 continue  # without a flag only an upper-case name, so that prose keeps its words
-            forms.append((match.start('name'), match.start('name'), match.end('name'),
-                          match.end(), '=', None))
+            forms.extend(_word_list_forms(text, match))
+    if 'SET' in text or 'set' in text:
+        for match in _CMD_SET.finditer(text):
+            if _secret_name(_normalize_name(match['name'])):
+                forms.append((match.start('name') - 1, match.start('name'), match.end('name'), match.end(), 'm', None))
+    if text.count(':') >= 4:
+        for match in _PGPASS.finditer(text):
+            forms.append((match.start('name'), match.start('name'), match.end('name'), match.end(), 'l', 'password'))
+    if 'password' in text:
+        for match in _NETRC.finditer(text):
+            forms.append((match.start('name'), match.start('name'), match.end('name'), match.end(), '=', None))
+    if 'set' in text:
+        for match in _CONFIG_SET.finditer(text):
+            forms.append((match.start('name'), match.start('name'), match.end('name'), match.end(), '=', None))
+    if '-pass' in text:
+        for match in _OPENSSL_PASS.finditer(text):
+            forms.append((match.start('name'), match.start('name'), match.end('name'), match.end(), '=', 'password'))
+    if '-p' in text:
+        for match in _PASSWORD_FLAG.finditer(text):
+            span = match.span('name') if match['name'] else match.span('name2')
+            forms.append((span[0], span[0], span[1], match.end(), '=', 'password'))
+    if 'ENV' in text or 'ARG' in text or 'env' in text or 'arg' in text:
+        for match in _DOCKER_ENV.finditer(text):
+            forms.extend(_word_list_forms(text, match))
+    if 'fetch' in text:
+        for match in _ENV_FETCH_BLOCK.finditer(text):
+            forms.append((match.start('quote'), match.start('name'), match.end('name'), match.end(), '=', None))
     if ':' in text:
         for match in _ENV_ITEM.finditer(text):
             forms.append((match.start('name'), match.start('name'), match.end('name'),
                           match.end(), '=', None))
-    if '</' in text:
+        for match in _ENV_ITEM_VALUE_FIRST.finditer(text):
+            forms.append((match.end(), match.start('name'), match.end('name'), match.end(), '=', None))
+    if '${' in text:
+        for match in _BRACED_ENV.finditer(text):
+            forms.append((match.start(), match.start('name'), match.end('name'), match.end(), '=', None))
+    if '</' in text or '<![CDATA[' in text:
         for match in _XML_ELEMENT.finditer(text):
             forms.append((match.start(), match.start('name'), match.end('name'),
                           match.end(), '>', None))
@@ -397,33 +508,155 @@ def _named_forms(text):
     return forms
 
 
+def _find_once(text, needle, start, missing):
+    """text.find that remembers where a needle is missing from, so that unclosed markup is searched for once."""
+    if start >= missing.get(needle, len(text) + 1):
+        return -1
+    index = text.find(needle, start)
+    if index < 0:
+        missing[needle] = start
+    return index
+
+
+def _xml_content_texts(text, position, name, missing, require_close=False):
+    """Where the pieces of text begin inside the element whose start tag ends at position.
+
+    They are its own text and the text of what it holds (elements, CDATA), read up to its closing tag or the end of
+    the text, so a text that is only the next sibling is not inside. A closing tag of a name that is not open here
+    means that the start tag held nothing, and the result is empty. The first _XML_WALK tokens are read. With
+    require_close (a self-closed or empty tag, whose text can only be what precedes its closing tag) the element has to
+    close.
+    """
+    if require_close and _find_once(text, '</' + name, position, missing) < 0:
+        return []
+    found = []
+    closed = False
+    names = [name]
+    for _ in range(_XML_WALK):
+        mark = text.find('<', position)
+        if _NOT_BLANK.search(text, position, mark if mark >= 0 else len(text)):
+            found.append(position)
+        if mark < 0:
+            break
+        token = _XML_TOKEN.match(text, mark)
+        if not token:
+            break
+        if token['closing'] is not None:
+            index = len(names) - 1
+            while index >= 0 and names[index] != token['closing']:
+                index -= 1
+            if index < 0:
+                return []
+            del names[index:]
+            if not names:
+                closed = True
+                break
+        elif token['opening']:
+            if not token[0].endswith('/>') and token['opening'].lower() not in _HTML_VOID:
+                names.append(token['opening'])
+        elif token['comment']:
+            close = _find_once(text, '-->', token.end(), missing)
+            if close < 0:
+                break
+            position = close + 3
+            continue
+        else:
+            found.append(mark)
+            close = _find_once(text, ']]>', token.end(), missing)
+            if close < 0:
+                break
+            position = close + 3
+            continue
+        position = token.end()
+    return found if closed or not require_close else []
+
+
+def _word_list_forms(text, match):
+    """The forms of `set NAME a b`: the first word, and the others when the name is secret (fish lists, Dockerfile ENV)."""
+    name_start, name_end = match.span('name')
+    yield name_start, name_start, name_end, match.end(), '=', None
+    if _secret_name(_normalize_name(match['name'])):
+        for item in _set_list_items(text, match.end()):
+            yield item, name_start, name_end, item, '=', None
+
+
+def _substitution_end(text, substitution, missing):
+    """Where the command substitution that starts at the match ends, or -1 if it never closes."""
+    start = substitution.end()
+    if start >= missing.get(substitution[0], len(text) + 1):
+        return -1
+    if substitution[0] == '`':
+        end = text.find('`', start)
+        end = end + 1 if end >= 0 else -1
+    else:
+        depth = 1
+        end = -1
+        for token in _SUBSTITUTION_TOKEN.finditer(text, start):
+            if token[0] in '()':
+                depth += 1 if token[0] == '(' else -1
+                if not depth:
+                    end = token.end()
+                    break
+    if end < 0:
+        missing[substitution[0]] = start
+    return end
+
+
+def _set_list_items(text, position):
+    """Where the words after the first one of a `set` command begin, up to the end of the command."""
+    word = _SET_WORD.match(text, position)
+    while word:
+        gap = _SET_GAP.match(text, word.end())
+        word = _SET_WORD.match(text, gap.end()) if gap else None
+        if word and not text.startswith('#', word.start()):
+            yield word.start()
+        else:
+            return
+
+
 def _xml_attribute_forms(text):
-    """The text of an element named by its key or name attribute, and a value attribute before that key."""
+    """The text of an element named by its key, name or property attribute, and its value attributes."""
+    missing = {}
     for tag in _XML_START_TAG.finditer(text):
-        offset = tag.start('attributes')
-        # Tags do not overlap, so each attribute list is read once.
         attributes = tag['attributes']
-        value = closed = None
-        for attribute in _XML_KEY_ATTRIBUTE.finditer(attributes):
-            name_start, name_end = attribute.start('name') + offset, attribute.end('name') + offset
-            if closed is None:
-                value = _XML_VALUE_ATTRIBUTE.search(attributes, 0, attribute.start())
-                following = text.find('<', tag.end())
-                name = tag['tag']
-                # A self-closing tag has no text of its own: only what touches it, up to a closing tag of its name.
-                closed = bool(following >= 0 and (not attributes.endswith('/') or (
-                              following > tag.end() and text[tag.end()] not in _ASCII_SPACE))
-                              and text.startswith('/', following + 1) and text.startswith(name, following + 2)
-                              and _XML_CLOSE_END.match(text, following + 2 + len(name)))
-            if value is not None and value.start() < attribute.start():
-                # The value comes first, so it is read as the value of the key after it.
-                yield value.start() + offset, name_start, name_end, value.end() + offset, '=', None
-            if closed:
-                # After the tag, so a value attribute before the key is read first.
-                yield tag.end() - 1, name_start, name_end, tag.end(), '>', None
-            elif not attributes.endswith('/') and (inner := _XML_INNER_START.match(text, tag.end())):
-                # <property name="NAME"><value>v</value></property>: the text of the element inside.
-                yield tag.end() - 1, name_start, name_end, inner.end(), '>', None
+        if not _XML_KEY_HINT.search(attributes):
+            continue
+        # Tags do not overlap, so each attribute list is read once.
+        offset = tag.start('attributes')
+        name = tag['tag']
+        meta = name.lower() == 'meta'
+        tokens = list(islice(_XML_ATTRIBUTE.finditer(attributes), 64))
+        # The value attributes, before or after the key: value=, and content= of a <meta>.
+        values = [token for token in tokens if token['value'] is not None and (
+            token['name'].lower() == 'value' or (meta and token['name'].lower() == 'content'))]
+        texts = None
+        for token in tokens:
+            attribute = token['name'].lower()
+            raw = token['value']
+            if raw is None or attribute not in ('key', 'name', 'property') or (attribute == 'property' and not meta):
+                continue
+            quoted = raw[0] in _NAME_QUOTES
+            key = _XML_KEY_VALUE.fullmatch(raw[1:-1] if quoted else raw)
+            if not key:
+                continue
+            base = token.start('value') + offset + quoted
+            name_start, name_end = base + key.start('name'), base + key.end('name')
+            if texts is None:
+                if attributes.endswith('/') or name.lower() in _HTML_VOID:
+                    # No content of its own: the text up to a closing tag of its name, or the text that touches a
+                    # self-closed tag.
+                    texts = _xml_content_texts(text, tag.end(), name, missing, True)
+                    if (not texts and attributes.endswith('/') and tag.end() < len(text)
+                            and text[tag.end()] not in ' \t\r\n<'):
+                        texts = [tag.end()]
+                else:
+                    # <entry key="NAME">v</entry>, <property name="NAME"><value>v</value></property>, CDATA, a list of values.
+                    texts = _xml_content_texts(text, tag.end(), name, missing)
+            for value in values:
+                begin = value.start('value') + offset
+                yield begin, name_start, name_end, begin, '=' if text[begin] in _NAME_QUOTES else 'a', None
+            for begin in texts:
+                yield begin, name_start, name_end, begin, '>', None
 
 
 def _is_json_member(text, match_start, name_start, name_end, separator):
@@ -782,6 +1015,7 @@ def _assignments(text):
     position=0; parts=[]; changed=False
     public_names = set()
     unclosed = set()
+    substitution_missing = {}
     cdata_missing = False
     plain = (0, 0)  # the span of the last unquoted value this scan redacted
     lines = _YamlLines(text)
@@ -810,11 +1044,38 @@ def _assignments(text):
         pass_name = _PASS_SUFFIX.search(normalized)
         end = begin
         replacement = REDACTED
+        if separator in ('l', 'm'):
+            # The rest of the line (a .pgpass password, a cmd SET value, which also ends at & or |).
+            stop = (_LINE_END_CHARS if separator == 'l' else _CMD_END).search(text, begin)
+            end = stop.start() if stop else len(text)
+            while end > begin and text[end - 1] in ' \t':
+                end -= 1
+            if end > begin and not _SAFE_VALUE.fullmatch(text[begin:end]):
+                parts.extend([text[position:begin], REDACTED])
+                position = end
+                changed = True
+            continue
+        if separator == 'a':
+            # An unquoted attribute value, up to white space or the end of the tag.
+            found = _XML_UNQUOTED.match(text, begin)
+            end = found.end() if found else begin
+            value = text[begin:end]
+            if value and not _SAFE_VALUE.fullmatch(value) and not (pass_name and value.lower() in ('true', 'false')):
+                parts.extend([text[position:begin], REDACTED])
+                position = end
+                changed = True
+            continue
         if separator == '>':
             # The text of an XML element with a secret name, up to its closing
             # tag. Only a placeholder for the whole text keeps it.
-            if text.startswith('<![CDATA[', begin):
-                begin += 9
+            comments = _XML_COMMENTS_RUN.match(text, begin)
+            if comments:
+                begin = comments.end()
+            cdata = _XML_SPACE.match(text, begin).end()
+            if cdata < len(text) and text[cdata] != '<':
+                begin = cdata
+            if text.startswith('<![CDATA[', cdata):
+                begin = cdata + 9
                 end = -1 if cdata_missing else text.find(']]>', begin)
                 cdata_missing = end < 0
             else:
@@ -830,14 +1091,15 @@ def _assignments(text):
                 position = end
                 changed = True
             continue
-        if _ASSIGNMENT_PLACEHOLDER.match(text, begin):
+        if _clean_placeholder(text, begin):
             continue
         basic_password = None
         if separator in ':=' and name.lower() == 'authorization':
             scheme = _BASIC_SCHEME.match(text, begin)
-            if scheme and _ASSIGNMENT_PLACEHOLDER.match(text, scheme.end()):
+            if scheme and _clean_placeholder(text, scheme.end()):
                 continue
-            credentials = _BASIC_VALUE.match(text, scheme.end()) if scheme and separator == ':' else None
+            credentials = (_BASIC_VALUE.match(text, scheme.end())
+                           if scheme and separator == ':' and scheme[0][:5].lower() == 'basic' else None)
             if credentials:
                 parts.extend([text[position:credentials.start()], REDACTED])
                 position = _basic_end(text, credentials)
@@ -849,7 +1111,7 @@ def _assignments(text):
         yaml = separator == ':'
         if yaml and (property_prefix := _YAML_PROPERTY.match(text, begin)):
             begin = property_prefix.end()
-            if _ASSIGNMENT_PLACEHOLDER.match(text, begin):
+            if _clean_placeholder(text, begin):
                 continue
         block = _yaml_secret_block(text, match_start, begin) if yaml else None
         if block:
@@ -891,7 +1153,7 @@ def _assignments(text):
         if yaml and (dash := _YAML_SAME_LINE_ITEM.match(text, begin)) and not _YAML_BREAK.search(text, name_end, begin):
             # A dash and a space after the name start an item value on the same line.
             begin = dash.end()
-            if _ASSIGNMENT_PLACEHOLDER.match(text, begin):
+            if _clean_placeholder(text, begin):
                 continue
         quote = _ASSIGNMENT_QUOTE.match(text, begin)
         if quote:
@@ -901,7 +1163,7 @@ def _assignments(text):
                     raise MemoryError('invalid_secret_assignment','Secret assignments must have balanced quotes',422)
                 begin = quote.end()
                 quote = None
-                if _ASSIGNMENT_PLACEHOLDER.match(text, begin):
+                if _clean_placeholder(text, begin):
                     continue
             else:
                 begin = quote.end() + (2 if not quote[1] and text.startswith(quote[2] * 2, quote.end()) else 0)
@@ -916,7 +1178,9 @@ def _assignments(text):
             if escaped_space and text.startswith(('[', '{'), escaped_space.end()):
                 # Inside a string, escaped line breaks can separate a name from its list or object.
                 begin = escaped_space.end()
-            if text.startswith(('[', '{'), begin):
+                if _clean_placeholder(text, begin):
+                    continue
+            if text.startswith(('[', '{'), begin) and not _MARKER_OPEN.match(text, begin):
                 # A list or object value is redacted whole, up to its balanced closer.
                 container = True
                 level = name_start - 1 - _backslash_start(text, name_start - 1) if text[name_start - 1:name_start] == '"' else 0
@@ -931,19 +1195,38 @@ def _assignments(text):
                 while True:
                     stop = _ASSIGNMENT_END.search(text, search)
                     end = stop.start() if stop else len(text)
-                    # The closing brace of a ${NAME} placeholder inside the value does not end it.
-                    opener = text.rfind('${', search, end) if stop and stop[0] == '}' else -1
-                    if opener < 0 or not _PLACEHOLDER_OPEN.fullmatch(text, opener, end):
+                    substitution = _SUBSTITUTION.search(text, search, end)
+                    if substitution:
+                        closed = _substitution_end(text, substitution, substitution_missing)
+                        if closed >= 0:
+                            # $(cat file) and `cat file` are part of the value, with the text glued after them.
+                            search = closed
+                            continue
+                        # A substitution that never closes runs to the end of the line.
+                        line = _YAML_BREAK.search(text, substitution.end())
+                        end = line.start() if line else len(text)
                         break
-                    search = end + 1
-                if stop and stop[0] in _NAME_QUOTES:
-                    if _QUOTED_NAME_AHEAD.match(text, end):
-                        key_start = _backslash_start(text, end)
-                        if key_start > begin and text[key_start - 1] in '{[':
-                            key_start -= 1
-                        end = max(begin, key_start)
-                    elif end + 1 == len(text) or text[end + 1] in _ASCII_SPACE or text[end + 1] in ',;&}]':
-                        end = max(begin, _backslash_start(text, end))
+                    if stop and stop[0] in '}]':
+                        # The closing brace of a ${NAME} placeholder or the bracket of a marker inside the value does not end it.
+                        opener = text.rfind('${' if stop[0] == '}' else '[', search, end)
+                        if opener >= 0 and (_PLACEHOLDER_OPEN if stop[0] == '}' else _MARKER_OPEN).fullmatch(text, opener, end):
+                            search = end + 1
+                            continue
+                    elif stop and stop[0] in _NAME_QUOTES:
+                        if _QUOTED_NAME_AHEAD.match(text, end):
+                            key_start = _backslash_start(text, end)
+                            if key_start > begin and text[key_start - 1] in '{[':
+                                key_start -= 1
+                            end = max(begin, key_start)
+                        elif end + 1 == len(text) or text[end + 1] in _QUOTE_CLOSERS:
+                            end = max(begin, _backslash_start(text, end))
+                        else:
+                            # A string glued to the value, after a prefix, a placeholder or text: the value runs to its closing quote.
+                            pasted = _pasted_string_end(text, begin, end, unclosed)
+                            if pasted is not None:
+                                search = end = pasted
+                                continue
+                    break
                 plain = (begin, end)
         if end <= begin or _SAFE_VALUE.fullmatch(text[begin:end]):
             continue
@@ -977,6 +1260,41 @@ def _assignment_quote_end(text, opener, unclosed):
                 return closing - width
         unclosed.add(key)
     return -1
+
+
+def _opens_pasted_string(text, position):
+    """Whether position holds a quote, with its backslashes, that opens a string glued to what precedes it."""
+    quote = _ASSIGNMENT_QUOTE.match(text, position)
+    return bool(quote) and quote.end() < len(text) and text[quote.end()] not in _QUOTE_CLOSERS
+
+
+def _clean_placeholder(text, position):
+    """A placeholder that is the whole value: no string follows it glued to it.
+
+    A quote after our own marker is where an earlier redaction of the same text stopped (the value ended at an
+    escaped quote), so the rescan of that text does not read it as a string glued to the marker.
+    """
+    match = _ASSIGNMENT_PLACEHOLDER.match(text, position)
+    if match and match[0].upper() != REDACTED.upper() and _opens_pasted_string(text, match.end()):
+        return None
+    return match
+
+
+def _pasted_string_end(text, begin, end, unclosed):
+    """Where the string glued to an unquoted value ends, for the quote at end (its backslashes start after begin).
+
+    The value goes up to the closing quote. A plain quote that never closes leaves the value to the next separator.
+    An escaped quote that never closes is the end of an outer string, not the start of one: None, the value stops there.
+    """
+    opener = _ASSIGNMENT_QUOTE.match(text, max(begin, _backslash_start(text, end)))
+    closing = _assignment_quote_end(text, opener, unclosed)
+    if closing >= 0:
+        slashes, quote = opener.groups()
+        return closing + (3 if not slashes and text.startswith(quote * 2, opener.end()) else len(slashes) + 1)
+    if opener[1]:
+        return None
+    stop = _ASSIGNMENT_END.search(text, opener.end())
+    return stop.start() if stop else len(text)
 
 
 def _quote_positions(text, delimiter, start):
@@ -1425,6 +1743,8 @@ def _sanitize_key(key, nesting=0, budget=None):
         # Token-bearing property names lose the entire name. Still check the
         # decoded scan budget, including any serialized descendants of the key.
         _sanitize_text(key, nesting, budget, budget_only=True)
+        # A `<private>` left open inside the name hides what follows it, as in a redacted value.
+        _open_in_redacted(key)
         return REDACTED, True
     return _sanitize_text(key, nesting, budget, tokens_checked=True)
 
@@ -1463,8 +1783,15 @@ def _open_in_redacted(value):
                 _, _, opened = _strip_private(current)
                 if opened:
                     scope.hidden = scope.stripped = True
+            if _JSON_TEXT_START.match(current):
+                # A string that holds JSON: its own strings escape what the raw text does not show (\u003c).
+                try:
+                    pending.append((json.loads(current, parse_int=_json_integer), depth + 1))
+                except (ValueError, RecursionError):
+                    pass
         elif isinstance(current, dict):
-            pending.extend((child, depth + 1) for child in reversed(list(current.values())))
+            members = [part for pair in current.items() for part in pair]
+            pending.extend((child, depth + 1) for child in reversed(members))
         elif isinstance(current, list):
             pending.extend((child, depth + 1) for child in reversed(current))
 
@@ -1512,8 +1839,12 @@ def _json_clean(value, nesting, budget, budget_only, *, redact_keys=False):
             for position, (key, child) in enumerate(pairs):
                 if last[key] != position:
                     # A shadowed member is visited where the document has it; if any value changes, the emitted
-                    # object uses the last value of each name.
-                    _sanitize_text(key, nesting, budget, budget_only=True)
+                    # object uses the last value of each name. Its name is read as the last one is, so a `<private>`
+                    # left open there opens the block at the first member.
+                    if redact_keys and not budget_only:
+                        _sanitize_key(key, nesting, budget)
+                    else:
+                        _sanitize_text(key, nesting, budget, budget_only=True)
                     visit_member(key, child, depth)
                     continue
                 if redact_keys and not budget_only:
@@ -1769,6 +2100,9 @@ def sanitize_payload(payload, *, scanned=None, scanned_keys=None, report=None):
     metadata = {key: value for key, value in result.items()
                 if key not in (*text_fields, *list_fields, 'facts', 'source')}
     if metadata:
+        # The answer is not used on purpose: these values are kept as they come (a sensitive string in `structured` is
+        # not an error). The walk is for what it raises: the bounds of the tree and of the scan, and a malformed or
+        # stray private tag, which rejects the capture.
         has_sensitive(metadata, scanned=scanned, scanned_keys=scanned_keys)
     return result,changed
 

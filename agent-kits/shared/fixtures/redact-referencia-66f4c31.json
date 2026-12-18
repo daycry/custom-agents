@@ -1,0 +1,8 @@
+{
+  "origen": "agent-kits/shared/redact.py de este repositorio en el commit 66f4c31",
+  "commit": "66f4c31b726a459cea63e0ddbf70fa9eadff5703",
+  "copia": "redact-referencia-66f4c31.py",
+  "sha256": "bf5de9ee8112adf786370f5052bcdc6d2d3f13c38e0af4c808c32b19130151f0",
+  "sha256_sobre": "bytes del blob Git con los finales de linea normalizados a LF",
+  "proposito": "Referencia del diferencial de test_redact_propiedad.py: ningun secreto que esta version redactaba puede aparecer en la salida actual."
+}

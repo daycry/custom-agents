@@ -1554,6 +1554,9 @@ RED: `agent-kits/shared/test_redact_cabecera_sensible_anidada.py` falló con 14 
 - **Minor 3 (T-05 y Fase 2):** `ledger-write.py reconcile --tasks T-05` añadió `Cerrada` a la tarea cancelada (252 902 B → 252 929 B) y `ledger-archive.py --fases-cerradas --apply` archivó las Fases 1 y 2 (T-01 a T-04): 252 929 B → 235 869 B (7 % menos). El resto de fases se queda por tener tareas abiertas.
 - Suites en serie, `rc=0`: `test_redact_para.py` (corpus entero con el oráculo `5443126`), `test_redact.py`, `test_redact_cabecera_sensible_anidada.py` (51 con las 12 de coste), `test_doctor.py`, `test_diagnostic_report.py` y `test_seguridad_transversal_kairos_cliente.py`: `2284 passed, 38 skipped`.
 
+
+RED: `agent-kits/shared/test_redact_propiedad.py y test_redact_cierre_de_clase.py (corpus v2 de Kairos 25aa40a)` falló con 10 failed: 108 casos del corpus y 578 del fuzz salen del cliente aun detectados por el servidor, 51 secretos que 66f4c31 redactaba aparecen en la salida, y G1 (llave de ${X} en la via legado), G2 (tope de 8 atributos XML) y 3 Minor · 2026-12-18.
+
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.
