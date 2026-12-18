@@ -52,10 +52,10 @@ def _sha256_lf(ruta):
 
 def test_oraculo_vendorizado_entero_con_commit_y_sha256():
     assert SERVIDOR["origen"] == "repo knowledge-graphs, `server/memory_platform/privacy.py`"
-    assert SERVIDOR["commit"] == "544312686dded5763179d9a5916235fae492028e"
-    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "cf4f09b"
-    assert SERVIDOR["sha256_bytes_origen"] == "4bde952193e7431890b57de1f42814af826068dfe98506d2f0ed36d0fdb3d7aa"
-    assert SERVIDOR["sha256"] == "378fcbeca5ae73455199ecf59056820dfb3ab19cc4f965475e95dffd959169f1"
+    assert SERVIDOR["commit"] == "25aa40a56055affb39943e2f931b6727cdcfc988"
+    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "df6eb90"
+    assert SERVIDOR["sha256_bytes_origen"] == "0df10e684d039dd7d17daeddadd44e62403ec1578a2bb167f443c6639bf71924"
+    assert SERVIDOR["sha256"] == "6ee362308d30f97477ba3586cf4c4bf17943a4ab07dd8317c9ffd05f1bbf35aa"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", SERVIDOR["fecha"])
     assert _sha256_lf(_COPIA_ORACULO) == SERVIDOR["sha256"]
     assert {"has_sensitive", "_assignments", "_assignment_names", "_jwt_spans", "_sanitize_text"} <= set(vars(ORACULO))
@@ -73,43 +73,32 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
     assert set(copias) == {"privacy-client-copy.mjs", _CONTRATO.name}
     for nombre, sha256 in {
         "privacy-client-copy.mjs": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b",
-        _CONTRATO.name: "0980e326c1e6ab2bc50c2b2420db88246cacd3b4a9768433bb32493ca712bc0a",
+        _CONTRATO.name: "5f7d432c25178f2e33b77fcff620a5fcd8999e83e81bebba0e7f502b799c7aa5",
     }.items():
         assert _sha256_lf(FIXTURES / nombre) == copias[nombre]["sha256"] == sha256
         assert copias[nombre]["sha256_bytes_origen"] == sha256
     assert _CONTRATO_PRIVACIDAD["schema"] == "kairos/redaction-cases/v2"
-    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"]) == 744
-    assert copias[_CONTRATO.name]["commit"] == "544312686dded5763179d9a5916235fae492028e"
-    assert copias[_CONTRATO.name]["ultimo_cambio_del_fichero"] == "cf4f09b"
+    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"]) == 1002
+    assert copias[_CONTRATO.name]["commit"] == "25aa40a56055affb39943e2f931b6727cdcfc988"
+    assert copias[_CONTRATO.name]["ultimo_cambio_del_fichero"] == "df6eb90"
 
 
-# ---- `<private>` sin cerrar: el corpus lo descarta hasta el final y marca el caso con `client_pending` ------------
+# ---- `client_pending`: el corpus marca 217 casos que Kairos aún no cumplía en su propio cliente ----------------------
+# Este cliente los cumple todos salvo 14 de `<private>` SIN CERRAR (bloque sin cerrar, etiqueta cortada, bloque abierto dentro de
+# un secreto...): su semántica (descartar hasta el final, ocultar lo posterior del mismo capture) es de kairos-mem, y aquí un
+# `<private>` sin cerrar lanza `RedaccionInvalida` (falla cerrado). Lista CERRADA con ese único motivo.
 _PENDIENTES = [caso for caso in _CONTRATO_PRIVACIDAD["cases"] if "client_pending" in caso]
-# Desde el commit 5443126 del corpus (T-31 fix1) el contrato marca 28 casos con `client_pending: kairos-mem`:
-# - 14 de `<private>` (bloque sin cerrar, etiqueta cortada, bloque dentro de un secreto...), que implementa kairos-mem en
-#   la captura del journal y que este cliente NO trata: se saltan;
-# - 14 de asignaciones con nombre pegadas a otra, XML y separadores Unicode, que Kairos aun no tenia en su propio cliente
-#   y que ESTE cliente si cumple: no se pueden saltar (`test_los_pendientes_con_nombre_los_cumple_este_cliente`).
-_IDS_PENDIENTES = ["private-unclosed-to-end", "private-unclosed-only-tag", "private-closed-then-unclosed",
-                   "private-nested-unclosed-inner-closed", "private-unclosed-in-json-string",
-                   "private-block-across-json-strings", "private-unclosed-hides-later-json-array-values",
-                   "private-unclosed-hides-later-json-members", "private-tag-cut-at-the-end",
-                   "private-tag-cut-with-spaces-at-the-end", "private-tag-cut-in-json-string",
-                   "private-block-opened-inside-a-secret-json-member",
-                   "private-block-opened-inside-a-curl-password-argument",
-                   "private-block-after-duplicate-json-members-in-document-order"]
-_IDS_PENDIENTES_CON_NOMBRE = [
-    "named-setter-value-swallows-next-assignment-quoted", "named-setter-value-swallows-next-assignment-yaml",
-    "named-indexed-value-swallows-next-assignment", "named-env-item-value-swallows-next-assignment",
-    "named-placeholder-glued-to-next-assignment", "named-plain-value-swallows-next-assignment",
-    "named-xml-setting-with-attribute-between-key-and-value", "named-xml-element-cdata",
-    "named-xml-property-with-nested-value-element", "named-env-item-backslash-path",
-    "named-indexed-small-equals-sign-spaced", "named-indexed-full-width-equals-sign",
-    "named-setter-lower-case-name-after-a-flag", "named-xml-self-closed-key-then-text"]
+_IDS_PRIVATE_SIN_CERRAR = [
+    "private-unclosed-to-end", "private-unclosed-only-tag", "private-closed-then-unclosed",
+    "private-nested-unclosed-inner-closed", "private-unclosed-in-json-string", "private-block-across-json-strings",
+    "private-unclosed-hides-later-json-array-values", "private-unclosed-hides-later-json-members",
+    "private-tag-cut-at-the-end", "private-tag-cut-with-spaces-at-the-end", "private-tag-cut-in-json-string",
+    "private-block-opened-inside-a-secret-json-member", "private-block-opened-inside-a-curl-password-argument",
+    "private-block-after-duplicate-json-members-in-document-order"]
 
 
 def _cumple_el_corpus(caso):
-    """True si `redactar_para` cumple el caso tal como lo pide el corpus; False si no lo trata (<private> sin cerrar)."""
+    """True si `redactar_para` cumple el caso tal como lo pide el corpus."""
     try:
         salida = redact.redactar_para(caso["input"], MARCA)
     except redact.RedaccionInvalida:
@@ -118,48 +107,31 @@ def _cumple_el_corpus(caso):
             and all(fragmento in salida for fragmento in caso["must_keep"]))
 
 
-def test_el_corpus_marca_exactamente_28_casos_pendientes_y_solo_de_kairos_mem():
-    assert [caso["id"] for caso in _PENDIENTES if caso["id"].startswith("private-")] == _IDS_PENDIENTES
-    assert [caso["id"] for caso in _PENDIENTES if not caso["id"].startswith("private-")] == _IDS_PENDIENTES_CON_NOMBRE
-    assert len(_PENDIENTES) == 28
+def test_el_corpus_marca_217_casos_pendientes_y_todos_de_kairos_mem():
+    assert len(_PENDIENTES) == 217
     assert {caso["client_pending"] for caso in _PENDIENTES} == {"kairos-mem"}
 
 
-@pytest.mark.parametrize("caso_id", _IDS_PENDIENTES_CON_NOMBRE)
-def test_los_pendientes_con_nombre_los_cumple_este_cliente(caso_id):
-    """Marcados `client_pending` por el cliente de Kairos, pero con asignaciones que `redact.py` SI trata: no se saltan."""
-    assert _cumple_el_corpus(_CASOS_CONTRATO[caso_id]), caso_id
-
-
-@pytest.mark.parametrize("caso", _PENDIENTES, ids=lambda caso: caso["id"])
-def test_private_sin_cerrar_se_cumple_o_se_salta_solo_si_el_cliente_pendiente_no_es_custom_agents(caso):
-    if _cumple_el_corpus(caso):
-        return                                                    # si `redact.py` ya lo implementa, lo cumple
-    if caso["client_pending"] != "custom-agents":
-        pytest.skip(f"`<private>` sin cerrar lo implementa {caso['client_pending']} (captura del journal)")
-    pytest.fail("el corpus pide este caso a custom-agents y `redact.py` no lo cumple")
-
-
-def test_los_saltados_son_exactamente_14_de_private_y_nada_mas_se_puede_saltar():
-    saltados = [caso["id"] for caso in _PENDIENTES if not _cumple_el_corpus(caso) and caso["client_pending"] != "custom-agents"]
-    assert len(saltados) == 14 and saltados == _IDS_PENDIENTES
-    # Ningún otro caso del corpus lleva la marca ni se puede saltar: solo `client_pending` lo permite.
-    assert sorted(caso["id"] for caso in _CONTRATO_PRIVACIDAD["cases"] if "client_pending" in caso) == sorted(
-        _IDS_PENDIENTES + _IDS_PENDIENTES_CON_NOMBRE)
+def test_solo_se_salta_la_lista_cerrada_de_private_sin_cerrar_y_el_resto_de_pendientes_se_cumple():
+    incumplidos = [caso["id"] for caso in _PENDIENTES if "error" not in caso and not _cumple_el_corpus(caso)]
+    assert incumplidos == _IDS_PRIVATE_SIN_CERRAR
 
 
 # ---- `payload_cases` (sección opcional del corpus): payloads completos, con sus campos y su `structured` -------------
-# `redactar_estructura_para` redacta CADA cadena de un payload por separado; lo que piden estos casos es mayormente la semántica
-# de un `<private>` abierto que oculta TODO lo posterior del payload (título, contenido, evidencia, tags, facts), y eso lo
-# implementa kairos-mem. Aquí se cumple lo que este cliente trata (un payload sin bloque, uno con el bloque cerrado, y los dos
-# que el servidor RECHAZA: este cliente también) y el resto se salta con su motivo, con la lista cerrada.
+# `redactar_estructura_para` redacta CADA cadena por separado y NO propaga un `<private>` abierto a lo posterior del payload
+# (título, contenido, evidencia, tags, facts, structured, en orden de documento) y aquí un `<private>` sin cerrar lanza: esa semántica de payload es de kairos-mem.
+# Lista CERRADA de los 15 que la piden, con ese único motivo; el resto se cumple (comparando con `expect`, con `[REDACTED]` y
+# `[PRIVATE]` normalizados al marcador) y los 2 que el servidor rechaza también los rechaza este cliente.
 _PAYLOADS = _CONTRATO_PRIVACIDAD["payload_cases"]
 _IDS_PAYLOADS_SALTADOS = [
     "payload-open-block-in-title-hides-every-later-field", "payload-open-block-in-the-middle-keeps-what-precedes-it",
     "payload-block-in-evidence-hides-tags-and-facts", "payload-block-opened-inside-a-secret-json-member",
     "payload-block-opened-inside-a-curl-password-argument", "payload-tag-cut-at-the-end-of-the-title-hides-the-content",
     "payload-duplicate-json-members-follow-document-order", "payload-open-block-hides-the-strings-of-structured",
-    "payload-open-block-in-the-facts-reaches-structured"]
+    "payload-open-block-in-the-facts-reaches-structured", "payload-key-with-a-token-opens-the-block",
+    "payload-first-of-two-equal-keys-opens-the-block", "payload-block-opened-inside-the-json-text-of-a-secret-member",
+    "payload-structured-keeps-keys-and-numbers-after-an-open-block",
+    "payload-first-of-two-equal-token-keys-opens-the-block", "payload-block-opened-two-json-texts-deep-in-a-secret-member"]
 
 
 def _cumple_el_payload(caso):
@@ -169,25 +141,25 @@ def _cumple_el_payload(caso):
         return "error" in caso
     if "error" in caso:
         return False
-    # Se compara con lo que el corpus espera, con `[REDACTED]` y `[PRIVATE]` normalizados al marcador de este cliente:
-    # un caso sin `must_remove` no se da por cumplido sin comprobar nada.
     esperado = json.loads(json.dumps(caso["expect"], ensure_ascii=False).replace("[REDACTED]", MARCA).replace("[PRIVATE]", MARCA))
     texto = json.dumps(limpio, ensure_ascii=False)
     return limpio == esperado and all(fragmento not in texto for fragmento in caso["must_remove"])
 
 
-def test_el_corpus_trae_13_payloads_todos_de_kairos_mem():
-    assert len(_PAYLOADS) == 13 and {caso["client_pending"] for caso in _PAYLOADS} == {"kairos-mem"}
+def test_el_corpus_trae_21_payloads_todos_de_kairos_mem():
+    assert len(_PAYLOADS) == 21 and {caso["client_pending"] for caso in _PAYLOADS} == {"kairos-mem"}
 
 
-def test_los_payloads_saltados_son_exactamente_los_de_bloque_abierto():
-    assert [caso["id"] for caso in _PAYLOADS if not _cumple_el_payload(caso)] == _IDS_PAYLOADS_SALTADOS
+def test_los_payloads_saltados_son_exactamente_los_15_de_bloque_abierto():
+    assert sorted(caso["id"] for caso in _PAYLOADS if not _cumple_el_payload(caso)) == sorted(_IDS_PAYLOADS_SALTADOS)
+    assert len(_IDS_PAYLOADS_SALTADOS) == 15
 
 
 @pytest.mark.parametrize("caso", _PAYLOADS, ids=lambda caso: caso["id"])
 def test_payload_cases_se_cumplen_o_se_saltan_solo_por_el_bloque_abierto_de_kairos_mem(caso):
-    if not _cumple_el_payload(caso):
+    if caso["id"] in _IDS_PAYLOADS_SALTADOS:
         pytest.skip("el `<private>` abierto que oculta lo posterior del payload lo implementa kairos-mem")
+    assert _cumple_el_payload(caso), caso["id"]
 
 
 # ---- El corpus ENTERO: nada queda fuera sin decirlo --------------------------------------------------------------
@@ -201,9 +173,10 @@ def test_payload_cases_se_cumplen_o_se_saltan_solo_por_el_bloque_abierto_de_kair
 _SOBRE_REDACCION = frozenset((
     # casos sueltos de sobre-redacción
     "json-shadow-stable-text-utf8-bound",
+    "trailing-escaped-quote",
+    "yaml-sequence-form-feed-is-not-indentation",
     "escaped-letter-remains-part-of-name",
     "entropy-key-keeps-bom",
-    "trailing-escaped-quote",
     "entropy-no-context",
     # placeholders en curl
     "curl-argv-placeholder",
@@ -244,7 +217,6 @@ _SOBRE_REDACCION = frozenset((
     "yaml-sequence-field-anchor-before-items",
     "yaml-sequence-property-then-blanks",
     "yaml-sequence-comment-on-the-next-line",
-    "yaml-sequence-form-feed-is-not-indentation",
 ))
 
 def _casos_del_corpus():
@@ -257,8 +229,8 @@ def test_la_lista_de_excepciones_solo_nombra_casos_del_corpus():
 
 @pytest.mark.parametrize("caso", _casos_del_corpus())
 def test_corpus_entero_con_redactar_para(caso):
-    if "client_pending" in caso and caso["client_pending"] != "custom-agents" and not _cumple_el_corpus(caso):
-        pytest.skip(f"lo implementa {caso['client_pending']}")
+    if caso["id"] in _IDS_PRIVATE_SIN_CERRAR:
+        pytest.skip("`<private>` sin cerrar: lo implementa kairos-mem (lista cerrada)")
     if "error" in caso:
         with pytest.raises(redact.RedaccionInvalida):
             redact.redactar_para(caso["input"], MARCA)

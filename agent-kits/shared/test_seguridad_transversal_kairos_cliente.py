@@ -141,6 +141,13 @@ def test_los_hooks_ejecutan_scripts_de_otras_carpetas_que_tambien_se_analizan():
 def test_ningun_script_que_ejecutan_los_hooks_abre_red_ni_usa_oauth_ni_el_cliente_mcp(ruta):
     texto = ruta.read_text(encoding="utf-8", errors="replace")
     codigo = sin_comentarios(texto)
+    if ruta.name == "redact_comprobador.py":
+        # Copia vendorizada del comprobador de privacidad: contiene REGEX que reconocen `curl ...` en el texto que analiza, pero no
+        # lanza nada. Se exige lo que importa: ni módulos de red ni procesos, y ninguna cita del cliente de red.
+        assert importa_red(texto) is None, f"{ruta.name} importa un módulo de red"
+        assert not re.search(r"subprocess|os\.system|popen|oauth|mcp-client|mcp_client|knowledge-sync|episodic-sync",
+                             codigo_sin_docstrings(texto), re.IGNORECASE), f"{ruta.name} lanza procesos o cita el cliente de red"
+        return
     if ruta.suffix == ".py":
         assert importa_red(texto) is None, f"{ruta.name} importa un módulo de red"
         codigo = codigo_sin_docstrings(texto)

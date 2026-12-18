@@ -65,7 +65,8 @@ def test_el_secreto_no_sale_en_ninguna_forma_pegada_ni_cercana(texto):
 def test_el_valor_exterior_se_sustituye_entero_y_el_secreto_anidado_tambien():
     # Como el servidor (corpus 5443126): el exterior llega a su fin natural y el valor de la cabecera anidada se analiza aparte.
     assert limpio('set -x API_TOKEN token: hunter2xyz') == 'set -x API_TOKEN ' + MARCADOR + ' ' + MARCADOR
-    assert limpio('password=${PW}api_key="hunter2xyz"') == 'password=' + MARCADOR + '"' + MARCADOR + '"'
+    # una cadena pegada al valor forma parte de él (como en el corpus `pasted-*`): todo hasta el separador sale
+    assert limpio('password=${PW}api_key="hunter2xyz"') == 'password=' + MARCADOR
     assert limpio('DB_PASS=token: hunter2xyz') == 'DB_PASS=' + MARCADOR + ' ' + MARCADOR
 
 
@@ -170,7 +171,8 @@ def _cpu(texto):
     "password=${PW}api_key=", "set -x API_TOKEN password=", "DB_TOKEN=", "token=",
     'key="password" ',                                      # `_FORMA_XML_AJUSTE_RE`: atributos intermedios sin acotar (CWE-1333)
     '<add key="password" a="1" ', '<password><![CDATA[', '<property name="password"><value ', "set -x ",
-    "Set-Item Env:", "os.environ['A'] ", 'name="password" xdt:a="1" '])
+    "Set-Item Env:", "os.environ['A'] ", 'name="password" xdt:a="1" ',
+    "password=$(cat ", 'password=a"b ', 'password=${X}a"b"c', "password=`x "])    # sustitución de comando y cadena pegada
 def test_el_coste_de_las_cabeceras_pegadas_es_lineal(base):
     chico, grande = _cpu(base * 4000), _cpu(base * 16000)
     # x4 de entrada: lineal da ~4; cuadratico, ~16. Con suelo de 50 ms y margen amplio para una maquina cargada.

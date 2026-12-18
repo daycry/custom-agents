@@ -511,7 +511,7 @@ _SEPARADOR_ASIGNACION_RE = re.compile(r"[:=：＝﹦]|%3[dD]")
 _NOMBRE_ANCHO_RE = re.compile(r"(?<![Ａ-Ｚａ-ｚ０-９＿．－])([Ａ-Ｚａ-ｚ０-９＿．－]+)\s*[=:＝：﹦]\s*")
 _NOMBRE_ANCHO_TRAD = {i: i - 0xfee0 for i in range(0xff01, 0xff5f)}
 _FLAGS_SECRETOS_RE = re.compile(
-    r"""(?<![^\s"';({])(?:--(?P<largo>[A-Za-z_][A-Za-z0-9_.-]{2,127})(?:=\s*|"""
+    r"""(?<![^\s"';({=])(?:--(?P<largo>[A-Za-z_][A-Za-z0-9_.-]{2,127})(?:=\s*|"""
     + _ESPACIO_HORIZONTAL + r"""+(?=[^=\s])|[ \t]+(?=[^= \t\r\n\f\v]))|-(?P<corto>[A-Za-z_][A-Za-z0-9_.-]{2,127})=\s*)"""
     r"""|\$\{[A-Za-z_][A-Za-z0-9_]*:-(?P<defecto>[A-Za-z_][A-Za-z0-9_.-]{2,127})=\s*""")
 _POSIBLE_FLAG_RE = re.compile(r"-[-A-Za-z_]")
@@ -538,7 +538,7 @@ _TRAS_MARCADOR_RE = re.compile(r"""$|[ \t\r\n\f\v,;)&}\]"']""")
 _ESCALAR_JSON_SEGURO_RE = re.compile(r"null(?=[ \t\r\n]*[,}])")
 _PASS_BOOLEAN_RE = re.compile(r"""(?:true|false)(?=$|[ \t\r\n\f\v;,)&}\]])""", re.I | re.ASCII)
 _BASIC_PARA_RE = re.compile(r"Basic[ \t]+", re.I | re.ASCII)
-_BEARER_PARA_RE = re.compile(r"Bearer[ \t]+", re.I | re.ASCII)
+_BEARER_PARA_RE = re.compile(r"(?:Bearer|Token)[ \t]+", re.I | re.ASCII)
 _BASIC_CONTINUACION_RE = re.compile(r"(?:\r\n|[\r\n])([ \t]*)([A-Za-z0-9+/]{8,}={0,2})(?=[ \t]*(?:[\r\n]|$))")
 _FIN_LINEA_RE = re.compile(r"\r?\n")
 _CLAVE_YAML_FIN = rf"""(?:\\*["'\x60])?{_ESPACIO_EN_LINEA_LF}*(?::{_ESPACIO_EN_LINEA_LF}*|\Z)"""
@@ -956,17 +956,23 @@ def _fin_entrecomillado(texto, inicio, barras, comilla):
 _MARCADOR_ABIERTO_RE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*")
 
 
+def _llave_de_marcador(texto, inicio, corte):
+    """True si `corte` es la `}` que cierra un `${NOMBRE}` abierto dentro del valor (`DB_PASS=${P}cola`): no lo termina."""
+    if corte[0] != "}":
+        return False
+    apertura = texto.rfind("${", inicio, corte.start())
+    return apertura >= 0 and _MARCADOR_ABIERTO_RE.fullmatch(texto, apertura, corte.start()) is not None
+
+
 def _fin_sin_comillas(texto, inicio):
     """Localiza el delimitador del valor sin dejar una comilla escapada suelta."""
     desde = inicio
     while True:
         corte = _FIN_VALOR_RE.search(texto, desde)
-        if corte is not None and corte[0] == "}":
+        if corte is not None and _llave_de_marcador(texto, inicio, corte):
             # La llave que cierra un `${NOMBRE}` dentro del valor no lo termina (`DB_PASS=${P}cola`).
-            apertura = texto.rfind("${", inicio, corte.start())
-            if apertura >= 0 and _MARCADOR_ABIERTO_RE.fullmatch(texto, apertura, corte.start()):
-                desde = corte.end()
-                continue
+            desde = corte.end()
+            continue
         break
     if corte is None:
         return len(texto)
@@ -982,6 +988,9 @@ def _fin_sin_comillas(texto, inicio):
         corte = _FIN_VALOR_LEGADO_RE.search(texto, cursor)
         if corte is None:
             return len(texto)
+        if _llave_de_marcador(texto, inicio, corte):      # G1: la vía legado también salta la llave de `${X}`
+            cursor = corte.end()
+            continue
         k = corte.start()
         if texto[k] not in "\"'" or k == inicio or texto[k - 1] != "\\":
             return k
@@ -1557,11 +1566,6 @@ _FORMA_SET_BANDERA_RE = re.compile(
 _FORMA_ENV_ITEM_RE = re.compile(
     r"""(?<![A-Za-z0-9_-])(?:Set|New)-Item[ \t]+(?:-(?:Path|LiteralPath)[ \t]+)?(?P<quote>["']?)Env:[\\/]?"""
     + _NOMBRE_FORMA + r"""(?P=quote)[ \t]+(?:-Value[ \t]+)?(?=[^ \t\r\n])""", re.IGNORECASE | re.ASCII)
-# <add key="NOMBRE" value="v"/> y <param name="NOMBRE" value="v"/>. Hasta 8 atributos entre la clave y el valor (xdt:Transform, ...): el tope acota el coste (CWE-1333).
-_FORMA_XML_AJUSTE_RE = re.compile(
-    r"""(?<![A-Za-z0-9_:.-])(?:key|name)[ \t\r\n]*=[ \t\r\n]*(?P<quote>["'])""" + _NOMBRE_FORMA
-    + r"""(?P=quote)(?:[ \t\r\n]+[A-Za-z_][A-Za-z0-9_:.-]*[ \t\r\n]*=[ \t\r\n]*(?:"[^"<>]*"|'[^'<>]*')){0,8}"""
-    + r"""[ \t\r\n]+value[ \t\r\n]*=[ \t\r\n]*(?=["'])""", re.IGNORECASE | re.ASCII)
 # <NOMBRE>v</NOMBRE> y <ns:NOMBRE>v</ns:NOMBRE>: un elemento cuyo texto llega hasta su propia etiqueta de cierre.
 _FORMA_XML_ELEMENTO_RE = re.compile(
     r"<(?P<prefix>(?:[A-Za-z_][A-Za-z0-9_.-]{0,63}:)?)" + _NOMBRE_FORMA
@@ -1576,14 +1580,38 @@ _XML_FIN_CIERRE_RE = re.compile(r"[ \t\r\n]*>")
 _XML_HIJO_VALOR_RE = re.compile(r"[ \t\r\n]*<value(?:[ \t\r\n][^<>/]*)?>", re.IGNORECASE | re.ASCII)
 
 
+def _resto_del_valor(atributos, valor):
+    """`(fin_del_valor_cerrado, fin_de_los_atributos)` si tras la comilla de cierre de `value="..."` sigue texto pegado (una comilla
+    prematura): el resto de los atributos es parte del valor. None si el valor está bien cerrado o sin cierre."""
+    comilla = atributos[valor.end()]
+    cierre = atributos.find(comilla, valor.end() + 1)
+    if cierre < 0 or cierre + 1 >= len(atributos) or atributos[cierre + 1] in " \t\r\n/":
+        return None
+    fin = len(atributos.rstrip(" \t\r\n"))
+    if atributos[:fin].endswith("/"):
+        fin -= 1
+    return (cierre, fin) if fin > cierre + 1 else None
+
+
 def _formas_xml_con_atributos(texto):
-    """El texto de un elemento nombrado por su atributo `key`/`name`, y un atributo `value` anterior a esa clave."""
+    """El texto de un elemento nombrado por su atributo `key`/`name`, y el atributo `value` de la misma etiqueta, antes o después de
+    esa clave, con cualquier número de atributos entre medias: una sola pasada lineal por etiqueta."""
     for etiqueta in _XML_ETIQUETA_RE.finditer(texto):
         desplazamiento = etiqueta.start("attributes")
         atributos = etiqueta["attributes"]
-        valor = cerrada = None
+        valor = cerrada = valores = posiciones = None
         for atributo in _XML_ATRIBUTO_CLAVE_RE.finditer(atributos):
             desde, hasta = atributo.start("name") + desplazamiento, atributo.end("name") + desplazamiento
+            if valores is None:
+                valores = list(_XML_ATRIBUTO_VALOR_RE.finditer(atributos))
+                posiciones = [v.start() for v in valores]
+            siguiente = bisect_left(posiciones, atributo.end())
+            if siguiente < len(valores):
+                posterior = valores[siguiente]
+                yield atributo.start("quote") + desplazamiento, desde, hasta, posterior.end() + desplazamiento, "="
+                resto = _resto_del_valor(atributos, posterior)
+                if resto:
+                    yield resto[0] + desplazamiento, desde, hasta, resto[0] + 1 + desplazamiento, ("x", resto[1] + desplazamiento)
             if cerrada is None:
                 valor = _XML_ATRIBUTO_VALOR_RE.search(atributos, 0, atributo.start())
                 siguiente = texto.find("<", etiqueta.end())
@@ -1596,6 +1624,9 @@ def _formas_xml_con_atributos(texto):
             if valor is not None and valor.start() < atributo.start():
                 # El valor va primero: se lee como el valor de la clave que le sigue.
                 yield valor.start() + desplazamiento, desde, hasta, valor.end() + desplazamiento, "="
+                resto = _resto_del_valor(atributos, valor)
+                if resto:
+                    yield resto[0] + desplazamiento, desde, hasta, resto[0] + 1 + desplazamiento, ("x", resto[1] + desplazamiento)
             if cerrada:
                 yield etiqueta.end() - 1, desde, hasta, etiqueta.end(), ">"
             elif hijo:
@@ -1610,8 +1641,6 @@ def _formas_con_nombre(texto):
         patrones.append(_FORMA_INDICE_RE)
     if "(" in texto:
         patrones.append(_FORMA_LLAMADA_RE)
-    if "=" in texto:
-        patrones.append(_FORMA_XML_AJUSTE_RE)
     for patron in patrones:
         for m in patron.finditer(texto):
             formas.append((m.start("quote"), m.end(), m.start("name"), m.end("name"), "="))
@@ -1710,11 +1739,98 @@ def _nombre_sensible(texto, comienzo, desde_nombre, hasta_nombre):
     return None
 
 
+# ---- el valor sin comillas con una sustitución de comando o una cadena pegada (`password=$(cat x)tail`, `password=abc"tail"`) ------
+_SUSTITUCION_RE = re.compile(r"\$\(|`")
+_TOKEN_SUSTITUCION_RE = re.compile(r"""\"(?:[^"\\]|\\.)*"|'[^']*'|\\.|[()]""", re.DOTALL)
+_NOMBRE_ENTRECOMILLADO_DELANTE_RE = re.compile(
+    r"""["'](?:[A-Za-z0-9_.-]|\\+u[0-9a-fA-F]{4}){3,128}\\*["'][ \t\r\n\f\v]*(?:=>|[=:])""")
+_CIERRES_DE_COMILLA = frozenset(" \t\r\n\f\v,;&}])>|:<\\")
+_APERTURA_COMILLA_RE = re.compile(r"""(\\*)(["'])""")
+
+
+def _fin_sustitucion(texto, sustitucion, faltan):
+    """Dónde acaba la sustitución de comando que empieza en `sustitucion` (`$(...)` o una pareja de comillas inversas), o -1."""
+    inicio = sustitucion.end()
+    if inicio >= faltan.get(sustitucion[0], len(texto) + 1):
+        return -1
+    if sustitucion[0] == "`":
+        fin = texto.find("`", inicio)
+        fin = fin + 1 if fin >= 0 else -1
+    else:
+        nivel, fin = 1, -1
+        for token in _TOKEN_SUSTITUCION_RE.finditer(texto, inicio):
+            if token[0] in "()":
+                nivel += 1 if token[0] == "(" else -1
+                if not nivel:
+                    fin = token.end()
+                    break
+    if fin < 0:
+        faltan[sustitucion[0]] = inicio
+    return fin
+
+
+def _fin_cadena_pegada(texto, inicio, fin, sin_cierre):
+    """Dónde acaba la cadena pegada a un valor sin comillas, para la comilla que está en `fin`: hasta su comilla de cierre.
+
+    Una comilla simple sin cierre deja el valor hasta el siguiente separador; una escapada sin cierre es el final de otra cadena
+    exterior y no abre ninguna: None, el valor se queda donde estaba."""
+    apertura = _APERTURA_COMILLA_RE.match(texto, max(inicio, _inicio_barras(texto, fin)))
+    barras, comilla = apertura.groups()
+    triple = not barras and texto.startswith(comilla * 2, apertura.end())
+    clave = (len(barras), comilla * (3 if triple else 1))
+    cierre = -1
+    if clave not in sin_cierre:
+        if triple:
+            cierre = texto.find(comilla * 3, apertura.end() + 2)
+        else:
+            try:
+                cierre = _fin_entrecomillado(texto, apertura.end(), len(barras), comilla)
+            except RedaccionInvalida:
+                cierre = -1
+        if cierre < 0:
+            sin_cierre.add(clave)
+    if cierre >= 0:
+        return cierre + (3 if triple else len(barras) + 1)
+    if barras:
+        return None
+    parada = _FIN_VALOR_RE.search(texto, apertura.end())
+    return parada.start() if parada else len(texto)
+
+
+def _extender_valor_pegado(texto, inicio, fin, faltan, sin_cierre):
+    """El fin de un valor sin comillas cuando lleva una sustitución de comando o una cadena pegada: sigue hasta el separador
+    que viene detrás (`password=$(cat x)tail`, `password=abc"tail" next`)."""
+    busqueda = inicio
+    while True:
+        sustitucion = _SUSTITUCION_RE.search(texto, busqueda, fin)
+        if sustitucion:
+            cerrada = _fin_sustitucion(texto, sustitucion, faltan)
+            if cerrada >= 0:
+                busqueda = cerrada
+                fin = _fin_sin_comillas(texto, cerrada)
+                continue
+            # Una sustitución que no cierra llega hasta el final de la línea.
+            linea = _FIN_LINEA_RE.search(texto, sustitucion.end())
+            return linea.start() if linea else len(texto)
+        if fin < len(texto) and texto[fin] in "\"'":
+            if _NOMBRE_ENTRECOMILLADO_DELANTE_RE.match(texto, fin):
+                return fin
+            if fin + 1 == len(texto) or texto[fin + 1] in _CIERRES_DE_COMILLA:
+                return fin
+            pegado = _fin_cadena_pegada(texto, inicio, fin, sin_cierre)
+            if pegado is not None:
+                busqueda = pegado
+                fin = _fin_sin_comillas(texto, pegado)
+                continue
+        return fin
+
+
 def _asignaciones_para(texto, marcador):
     """Sustituye por el marcador cada valor de una asignación sensible."""
     partes, posicion = [], 0
     lineas = _LineasYaml(texto)
     sin_comillas = None   # `(inicio, fin)` del último valor sin comillas sustituido: la zona donde puede haber cabeceras ajenas
+    faltan, sin_cierre = {}, set()      # sustituciones de comando y comillas sin cierre ya vistas: cada una se busca una vez
     for comienzo, inicio, desde_nombre, hasta_nombre, operador in _nombres_con_formas_para(texto):
         reabierta = False
         if comienzo < posicion:
@@ -1722,16 +1838,25 @@ def _asignaciones_para(texto, marcador):
             # siendo lo que se redactaba antes (el valor exterior llega a su fin natural: una cabecera pegada a él es parte de
             # su secreto), pero el valor de esa cabecera, si empieza ya fuera de lo consumido, no puede quedarse en claro.
             if not (sin_comillas is not None and sin_comillas[0] <= comienzo and posicion == sin_comillas[1]
-                    and inicio >= posicion):
+                    and (inicio >= posicion or operador == ">" or isinstance(operador, tuple))):
                 continue
             reabierta = True
         nombre = texto[desde_nombre:hasta_nombre]
         nombre_normalizado = _nombre_sensible(texto, comienzo, desde_nombre, hasta_nombre)
         if nombre_normalizado is None:
             continue
+        if isinstance(operador, tuple):
+            # Resto de un `value="..."` con una comilla prematura: todo hasta el final de los atributos es el valor.
+            if operador[1] > max(inicio, posicion) and not _es_valor_seguro(texto[max(inicio, posicion):operador[1]], marcador):
+                partes.extend((texto[posicion:max(inicio, posicion)], marcador))
+                posicion = operador[1]
+                sin_comillas = None
+            continue
         if operador == ">":
             # El texto de un elemento XML con nombre de secreto, hasta su etiqueta de cierre: solo lo salva ser
             # entero un valor seguro (o un booleano de un `*_pass`).
+            if reabierta:
+                inicio = max(inicio, posicion)
             if texto.startswith("<![CDATA[", inicio):
                 # El contenido de una sección CDATA es el valor; sin cierre, todo el resto lo es.
                 inicio += 9
@@ -1788,6 +1913,8 @@ def _asignaciones_para(texto, marcador):
         if es_pass and _PASS_BOOLEAN_RE.match(texto, inicio):
             continue
         comilla = _COMILLA_VALOR_RE.match(texto, inicio)
+        if reabierta and inicio < posicion and (comilla or texto.startswith(("[", "{"), inicio)):
+            continue        # un valor entrecomillado o un contenedor que empieza dentro de lo ya sustituido va entero en ello
         esquema = inicio_sin_comillas = None
         if nombre_normalizado.lower().endswith("authorization"):
             esquema = _BASIC_PARA_RE.match(texto, inicio) or _BEARER_PARA_RE.match(texto, inicio)
@@ -1806,7 +1933,7 @@ def _asignaciones_para(texto, marcador):
                 except RedaccionInvalida:
                     if hueco_mixto and texto[inicio:inicio + 1] in ("", "\r", "\n", ",", "}", "]", ")", ";", "&"):
                         # Una comilla final tras el relleno cierra el contexto, no abre otro valor.
-                        partes.append(marcador)
+                        partes.extend((texto[posicion:comilla.start()], marcador))
                         posicion = comilla.start()
                         continue
                     if not separador.endswith("=>"):
@@ -1826,6 +1953,8 @@ def _asignaciones_para(texto, marcador):
             inicio_valor = esquema.end() if esquema else inicio
             seguro = _PREFIJO_SEGURO_RE.match(texto, inicio_valor) if esquema else None
             fin = seguro.end() if seguro else _fin_sin_comillas(texto, inicio_valor)
+            if not seguro:
+                fin = _extender_valor_pegado(texto, inicio_valor, fin, faltan, sin_cierre)
             inicio_sin_comillas = inicio_valor
             if esquema and esquema.re is _BASIC_PARA_RE and fin > inicio_valor:
                 while texto[fin - 1] != "=" and (continuacion := _BASIC_CONTINUACION_RE.match(texto, fin)):
@@ -1833,9 +1962,10 @@ def _asignaciones_para(texto, marcador):
                     if len(cuerpo) % 4 or (not sangria and not cuerpo.endswith("=")):
                         break
                     fin = continuacion.end()
-        if fin <= inicio or _es_valor_seguro(texto[inicio:fin], marcador):
+        desde_valor = max(inicio, posicion)
+        if fin <= desde_valor or _es_valor_seguro(texto[inicio:fin], marcador):
             continue
-        partes.extend((texto[posicion:inicio], marcador))
+        partes.extend((texto[posicion:desde_valor], marcador))
         posicion = fin
         sin_comillas = (inicio_sin_comillas, fin) if inicio_sin_comillas is not None else None
     partes.append(texto[posicion:])
@@ -1966,7 +2096,7 @@ def _entropia_para(texto, marcador):
         if referencia and referencia.start() <= m.start() and m.end() <= referencia.end():
             continue
         antes = (cola + texto[max(posicion, m.start() - _ENTROPIA_VENTANA):m.start()])[-_ENTROPIA_VENTANA:]
-        ventana = antes[antes.rfind("\n") + 1:]
+        ventana = antes[antes.rfind("\n") + 1:].replace(marcador, " ")      # el marcador no es una palabra de contexto
         if _ENTROPIA_CONTEXTO_RE.search(ventana) and _parece_clave(m.group()):
             partes.extend((texto[posicion:m.start()], marcador))
             cola = (antes + marcador)[-_ENTROPIA_VENTANA:]
@@ -2047,18 +2177,74 @@ def _crudo_para(texto, marcador):
 
 
 def _texto_para(texto, marcador, anidamiento):
-    """Repite la redacción hasta que el texto se estabiliza, con un tope fijo de pasadas."""
+    """Repite la redacción hasta que el texto se estabiliza, con un tope fijo de pasadas.
+
+    Cuando el texto es estable pasa por el comprobador vendorizado del servidor: si detecta algo se usa su
+    texto saneado y se vuelven a pasar los motores propios (cierra la CLASE de fugas, no una forma)."""
     if anidamiento > _JSON_ANIDAMIENTO_MAX:
         raise RedaccionInvalida("estructura_excede", "texto JSON anidado más allá del tope")
     for _ in range(_PASADAS_MAX):
         nuevo = _pasada_para(texto, marcador, anidamiento)
         if nuevo == texto:
-            return nuevo
+            nuevo = _red_de_seguridad(texto, marcador)
+            if nuevo == texto:
+                return texto
         texto = nuevo
     raise RedaccionInvalida("redaccion_inestable", "el texto no se estabiliza al redactarlo")
 
 
-_PASADAS_MAX = 4
+_PASADAS_MAX = 6
+
+# ---- red de seguridad: el comprobador de privacidad del servidor de memoria, vendorizado ------------------------------------
+# `redact_comprobador.py` es una copia byte a byte (finales de línea LF) del comprobador del servidor, fijada por su sha256 en
+# `fixtures/redaction-server-copy.json` y vigilada por `test_redact_propiedad.py`. Su única dependencia (`.errors.MemoryError`) se
+# sustituye por una excepción propia. Garantiza la propiedad: lo que el servidor detecta en la entrada ya no se detecta en la salida,
+# así que el servidor nunca reescribe lo que este cliente envió (la reescritura cambiaría el hash y chocaría al reintentar).
+_COMPROBADOR = None
+
+
+class _ErrorDelComprobador(Exception):
+    def __init__(self, code, message, status_code=400):
+        super().__init__(message)
+        self.code = code
+
+
+def _comprobador():
+    global _COMPROBADOR
+    if _COMPROBADOR is None:
+        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "redact_comprobador.py")
+        try:
+            import importlib.util
+            import types
+            paquete = types.ModuleType("redact_comprobador_paquete")
+            paquete.__path__ = []
+            errores = types.ModuleType("redact_comprobador_paquete.errors")
+            errores.MemoryError = _ErrorDelComprobador
+            sys.modules[paquete.__name__] = paquete
+            sys.modules[errores.__name__] = errores
+            spec = importlib.util.spec_from_file_location("redact_comprobador_paquete.privacy", ruta)
+            modulo = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(modulo)
+        except (OSError, ImportError, SyntaxError, AttributeError) as exc:
+            raise RedaccionInvalida("comprobador_ausente", f"falta el comprobador de privacidad vendorizado: {exc}") from exc
+        _COMPROBADOR = modulo
+    return _COMPROBADOR
+
+
+def _red_de_seguridad(texto, marcador):
+    """El texto saneado por el comprobador del servidor si aún detecta algo en `texto`; si no, `texto` tal cual."""
+    comprobador = _comprobador()
+    if len(texto) > comprobador.MAX_TEXT:
+        return texto        # el servidor rechazaría un texto de ese tamaño: no hay nada que comprobar contra él
+    try:
+        limpio, detectado = comprobador._sanitize_text(texto)
+    except _ErrorDelComprobador as exc:
+        raise RedaccionInvalida(exc.code, str(exc)) from exc
+    except (RecursionError, ValueError) as exc:
+        raise RedaccionInvalida("comprobador_rechaza", "el comprobador de privacidad no puede analizar el texto") from exc
+    if not detectado:
+        return texto
+    return limpio.replace(comprobador.REDACTED, marcador).replace(comprobador.PRIVATE, marcador)
 
 
 def _pasada_para(texto, marcador, anidamiento):

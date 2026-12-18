@@ -213,3 +213,39 @@ def test_b_fuzz_ningun_secreto_que_la_referencia_quitaba_aparece_ahora(fuzz):
 def test_el_fuzz_es_determinista_y_no_se_vuelve_trivial():
     assert _casos_fuzz() == _casos_fuzz()
     assert len({texto for texto, _ in _casos_fuzz()}) > TAMANO * 0.9
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# El comprobador del servidor vendorizado en `redact_comprobador.py` (la red de seguridad)
+# ---------------------------------------------------------------------------------------------------------------------
+def test_el_comprobador_vendorizado_es_la_copia_fijada_del_servidor():
+    from fixtures.oraculo_privacidad import SERVIDOR
+    contenido = (pathlib_ruta("redact_comprobador.py")).read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(contenido).hexdigest() == SERVIDOR["sha256"]
+
+
+def pathlib_ruta(nombre):
+    import pathlib
+    return pathlib.Path(HERE) / nombre
+
+
+@pytest.mark.parametrize("texto", [
+    "localhost:5432:app:dbuser:hunter2xyz",                  # .pgpass
+    "machine host login u password hunter2xyz",              # .netrc
+    "docker login -u u -p hunter2xyz",
+    "ENV DB_PASS hunter2xyz",
+    "<meta name=\"csrf-token\" content=\"hunter2xyz\">",
+])
+def test_la_red_de_seguridad_cierra_lo_que_el_motor_propio_deja_pasar(texto):
+    """El motor de asignaciones solo no cubre estas formas; con la red, la salida deja de detectarse y no lleva el secreto."""
+    assert "hunter2xyz" in redact._asignaciones_para(texto, MARCA) or oraculo_detecta(redact._asignaciones_para(texto, MARCA))
+    salida = redact.redactar_para(texto, MARCA)
+    assert not oraculo_detecta(salida) and "hunter2xyz" not in salida, salida
+
+
+def test_sin_el_comprobador_vendorizado_el_cliente_falla_cerrado(monkeypatch):
+    monkeypatch.setattr(redact, "_COMPROBADOR", None)
+    monkeypatch.setitem(redact.__dict__, "__file__", os.path.join(HERE, "no-existe", "redact.py"))
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_para("password=hunter2xyz", MARCA)
+    assert error.value.codigo == "comprobador_ausente"
