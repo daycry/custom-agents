@@ -1988,3 +1988,36 @@ def test_activity_unrelated_namespace_declaration_keeps_local_quiet_data(tmp_pat
 
 # ====================================================================== auditoría 2026-11-09 (H-5)
 
+
+def _repo_con_copia_vendorizada(tmp_path, texto):
+    """Un arbol de hooks que alcanza `redact_comprobador.py` con el `texto` dado."""
+    return _repo_minimo(tmp_path, hooks_json=_hook_que_lanza(_COPIA_VENDORIZADA_SIN_RED),
+                        ficheros={_COPIA_VENDORIZADA_SIN_RED: texto})
+
+
+def _ofensores_de_la_copia(root):
+    return sorted({m for e, m in _ofensores_de_red(root) if e == _COPIA_VENDORIZADA_SIN_RED})
+
+
+@pytest.mark.parametrize("alteracion,esperado", [
+    ("original", []),
+    ("import socket\n", ["import socket"]),
+    ("sha", ["curl "]),
+], ids=["original", "import-de-red", "otro-sha256"])
+def test_el_escaneo_de_egress_pierde_la_excepcion_de_la_copia_vendorizada_si_cambia(tmp_path, alteracion, esperado):
+    """Minor 1: el mutante se ejecuta por el ESCANEO (`_ofensores_de_red` sobre un arbol de hooks con la copia alterada), no solo por
+    `_copia_vendorizada_problemas`: una exencion incondicional no sobrevive."""
+    real = _texto(os.path.join(SHARED, "redact_comprobador.py")).replace("\r\n", "\n")
+    if alteracion == "original":
+        texto = real
+    elif alteracion == "sha":
+        texto = real + "\n# cambio que rompe el sha256 fijado\n"
+    else:
+        texto = alteracion + real
+    ofensores = _ofensores_de_la_copia(_repo_con_copia_vendorizada(tmp_path, texto))
+    for motivo in esperado:
+        assert motivo in ofensores, (alteracion, ofensores)
+    if not esperado:
+        assert ofensores == [], ofensores
+
+

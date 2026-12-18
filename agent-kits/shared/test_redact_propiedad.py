@@ -134,8 +134,30 @@ def _asignacion(rng, nombre, valor):
     return f"{nombre}: {valor}"
 
 
+CABECERAS = ["Authorization", "X-Api-Key", "passphrase", "password", "token", "Cookie", "client_secret"]
+
+
+def _familia_reabierta(rng):
+    """Intento 4 (I2): una cabecera repetida, o una cabecera con un valor entrecomillado, seguida de otra asignación. La cabecera
+    reabierta no puede consumir el nombre de la asignación siguiente ni dejar su secreto."""
+    cabecera, secreto = rng.choice(CABECERAS), _secreto(rng)
+    forma = rng.randrange(5)
+    if forma == 0:
+        return f"--{cabecera} {cabecera} = {cabecera.lower()}=Basic `x`{secreto}", [secreto]
+    if forma == 1:
+        return f'{rng.choice(NOMBRES)}={cabecera}: "client-secret"{rng.choice(SEPARADORES)}{secreto}', [secreto]
+    if forma == 2:
+        return f"{cabecera}: {cabecera} {cabecera}={secreto}", [secreto]
+    if forma == 3:
+        return f'--{cabecera}="{rng.choice(NOMBRES)}" {rng.choice(NOMBRES)}{rng.choice(SEPARADORES)}{secreto}', [secreto]
+    return f"{cabecera}={cabecera} {cabecera} {rng.choice(NOMBRES)}{rng.choice(SEPARADORES)}{secreto}", [secreto]
+
+
 def generar(rng):
-    """`(texto, secretos)`: el secreto conocido, hasta 4 niveles de anidamiento y prefijos pegados."""
+    """`(texto, secretos)`: el secreto conocido, hasta 4 niveles de anidamiento y prefijos pegados; una de cada cuatro es de la
+    familia de cabeceras reabiertas."""
+    if rng.random() < 0.25:
+        return _familia_reabierta(rng)
     secreto = _secreto(rng)
     texto = _valor(rng, secreto)
     secretos = [secreto]

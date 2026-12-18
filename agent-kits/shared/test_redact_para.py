@@ -81,6 +81,7 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
     assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"]) == 1002
     assert copias[_CONTRATO.name]["commit"] == "25aa40a56055affb39943e2f931b6727cdcfc988"
     assert copias[_CONTRATO.name]["ultimo_cambio_del_fichero"] == "df6eb90"
+    assert "1002 casos" in copias[_CONTRATO.name]["nota"] and "21 `payload_cases`" in copias[_CONTRATO.name]["nota"]
 
 
 # ---- `client_pending`: el corpus marca 217 casos que Kairos aún no cumplía en su propio cliente ----------------------
