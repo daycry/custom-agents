@@ -52,6 +52,30 @@ def test_la_referencia_es_la_copia_fijada_con_su_sha256():
     assert _META["commit"].startswith("66f4c31")
 
 
+def _servidor_rechaza(texto):
+    """Lo que el servidor haria con la entrada: su error (rechazo) o si oculta hasta el final un `<private>` sin cerrar."""
+    from fixtures.oraculo_privacidad import ORACULO, OraculoRechaza
+    alcance = ORACULO._PrivateScope()
+    ficha = ORACULO._SCOPE.set(alcance)
+    try:
+        ORACULO._sanitize_text(texto)
+    except OraculoRechaza as rechazo:
+        return rechazo.code, False
+    except (RecursionError, ValueError):
+        return "comprobador_rechaza", False
+    finally:
+        ORACULO._SCOPE.reset(ficha)
+    return None, alcance.hidden
+
+
+def _codigo(modulo, texto):
+    try:
+        modulo.redactar_para(texto, MARCA)
+    except modulo.RedaccionInvalida as error:
+        return error.codigo
+    return None
+
+
 def _salida(modulo, texto):
     """La salida de `modulo.redactar_para`, o None si la rechaza (fallar cerrado no es una fuga)."""
     try:
@@ -97,7 +121,16 @@ def _valor(rng, secreto):
 
 
 def _atributos(rng):
-    return "".join(f' a{i}="{rng.randint(0, 99)}"' for i in range(rng.randint(0, 20)))
+    """0 a 20 atributos entrecomillados; y, a veces, sin comillas (`x=1`), un hueco de 200 a 2000 caracteres o un atributo anterior
+    con una comilla sin pareja."""
+    partes = [f' a{i}="{rng.randint(0, 99)}"' for i in range(rng.randint(0, 20))]
+    if rng.random() < 0.3:
+        partes.insert(rng.randint(0, len(partes)), " x=1 y=2")
+    if rng.random() < 0.15:
+        partes.insert(rng.randint(0, len(partes)), " pad=1" * rng.randint(34, 340))        # 200 a 2000 caracteres
+    if rng.random() < 0.1:
+        partes.insert(0, ' roto="sin pareja')
+    return "".join(partes)
 
 
 def _asignacion(rng, nombre, valor):
@@ -124,6 +157,8 @@ def _asignacion(rng, nombre, valor):
     if forma == 8:
         return f"--{nombre} {valor}"
     if forma == 9:
+        if rng.random() < 0.4:                                                    # `value` ANTES de `key`
+            return f'<add value="{valor}"{_atributos(rng)} key="{nombre}"/>'
         return f'<add key="{nombre}"{_atributos(rng)} value="{valor}"/>'
     if forma == 10:
         return f"<{mayus}>{valor}</{mayus}>"
@@ -141,7 +176,13 @@ def _familia_reabierta(rng):
     """Intento 4 (I2): una cabecera repetida, o una cabecera con un valor entrecomillado, seguida de otra asignación. La cabecera
     reabierta no puede consumir el nombre de la asignación siguiente ni dejar su secreto."""
     cabecera, secreto = rng.choice(CABECERAS), _secreto(rng)
-    forma = rng.randrange(5)
+    forma = rng.randrange(8)
+    if forma == 5:                      # una comilla sin cerrar tras una cabecera: el servidor rechaza la entrada (regla i)
+        return f'{rng.choice(NOMBRES)}={cabecera}: "{secreto}', [secreto]
+    if forma == 6:                      # un `<private>` sin cerrar tras una cabecera: el servidor lo oculta hasta el final (regla ii)
+        return f"{cabecera}: x <private> {secreto}", [secreto]
+    if forma == 7:                      # un `<private>` cerrado: el servidor lo acepta sin ocultar nada
+        return f"{cabecera}: <private>y</private> {rng.choice(NOMBRES)}={secreto}", [secreto]
     if forma == 0:
         return f"--{cabecera} {cabecera} = {cabecera.lower()}=Basic `x`{secreto}", [secreto]
     if forma == 1:
@@ -184,7 +225,7 @@ def fuzz():
     inicio = time.process_time()
     casos = []
     for texto, secretos in _casos_fuzz():
-        casos.append((texto, secretos, _salida(redact, texto), _salida(referencia, texto)))
+        casos.append((texto, secretos, _salida(redact, texto), _salida(referencia, texto), _codigo(redact, texto)))
     return casos, time.process_time() - inicio
 
 
@@ -210,7 +251,7 @@ def test_el_fuzz_cuesta_menos_de_60_s_de_cpu(fuzz):
 
 
 def test_a_fuzz_lo_que_el_servidor_detecta_en_la_entrada_ya_no_se_detecta_en_la_salida(fuzz):
-    detectadas = [(texto, salida) for texto, _, salida, _ in fuzz[0] if oraculo_detecta(texto)]
+    detectadas = [(texto, salida) for texto, _, salida, _, _ in fuzz[0] if oraculo_detecta(texto)]
     assert len(detectadas) > TAMANO // 2, "el fuzz tiene que generar sobre todo entradas con secretos"
     fugas = [(texto, salida) for texto, salida in detectadas if salida is not None and oraculo_detecta(salida)]
     assert not fugas, (len(fugas), fugas[:5])
@@ -228,7 +269,7 @@ def test_b_corpus_ningun_fragmento_que_la_referencia_quitaba_aparece_ahora(corpu
 
 def test_b_fuzz_ningun_secreto_que_la_referencia_quitaba_aparece_ahora(fuzz):
     fugas = []
-    for texto, secretos, ahora, antes in fuzz[0]:
+    for texto, secretos, ahora, antes, _ in fuzz[0]:
         if antes is None or ahora is None:
             continue
         fugas += [(texto, s) for s in secretos if s not in antes and s in ahora]
@@ -274,3 +315,37 @@ def test_sin_el_comprobador_vendorizado_el_cliente_falla_cerrado(monkeypatch):
     with pytest.raises(redact.RedaccionInvalida) as error:
         redact.redactar_para("password=hunter2xyz", MARCA)
     assert error.value.codigo == "comprobador_ausente"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Propiedad (c), regla estructural: el comprobador del servidor sobre la entrada ORIGINAL
+# ---------------------------------------------------------------------------------------------------------------------
+def test_c_corpus_si_el_servidor_rechaza_u_oculta_la_entrada_redactar_para_falla_cerrado_y_solo_entonces(corpus):
+    incumplidos, de_mas = [], []
+    for caso in corpus:
+        rechazo, oculta = _servidor_rechaza(caso["input"])
+        codigo = _codigo(redact, caso["input"])
+        if (rechazo or oculta) and codigo is None:
+            incumplidos.append((caso["id"], rechazo, oculta))
+        if codigo in (rechazo, "bloque_privado") and not (rechazo or oculta) and codigo is not None:
+            de_mas.append((caso["id"], codigo))
+    assert not incumplidos, incumplidos[:8]
+    assert not de_mas, de_mas[:8]
+
+
+def test_c_fuzz_si_el_servidor_rechaza_u_oculta_la_entrada_redactar_para_falla_cerrado_y_solo_entonces(fuzz):
+    incumplidos, de_mas = [], []
+    for texto, _, _, _, codigo in fuzz[0]:
+        rechazo, oculta = _servidor_rechaza(texto)
+        if (rechazo or oculta) and codigo is None:
+            incumplidos.append((texto[:120], rechazo, oculta))
+        # falla cerrado por la regla (i) o (ii) solo si el servidor rechaza u oculta: nunca algo que acepta sin ocultar nada
+        if codigo in ("bloque_privado",) and not oculta and rechazo is None:
+            de_mas.append((texto[:120], codigo))
+    assert not incumplidos, (len(incumplidos), incumplidos[:5])
+    assert not de_mas, (len(de_mas), de_mas[:5])
+
+
+def test_c_el_fuzz_tiene_entradas_rechazadas_u_ocultas_por_el_servidor_y_otras_que_acepta(fuzz):
+    estados = [bool(_servidor_rechaza(texto)[0] or _servidor_rechaza(texto)[1]) for texto, *_ in fuzz[0][:2000]]
+    assert any(estados) and not all(estados)

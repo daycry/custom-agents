@@ -5,6 +5,7 @@ motor propio SIN la red de seguridad, tope de tamano del comprobador y `<private
 El motor propio se prueba con `_asignaciones_para` (sin la red), y las propiedades publicas con `redactar_para`.
 """
 import importlib.util
+import json
 import os
 import sys
 import time
@@ -169,6 +170,102 @@ def test_i4_un_private_sin_cerrar_en_la_entrada_falla_cerrado_con_bloque_privado
     with pytest.raises(redact.RedaccionInvalida) as error:
         redact.redactar_para(texto, MARCA)
     assert error.value.codigo == "bloque_privado"
+
+
+# ---- intento 5: la regla estructural (comprobador del servidor sobre la entrada ORIGINAL) y las clases que cierra --------------------
+def _json_con_private_codificado():
+    """El JSON de una cadena, con la etiqueta como `\\u003c`: solo existe tras decodificar."""
+    return json.dumps({"x": "<private>q"}).replace("<", "\\u003c")
+
+
+def _siete_niveles():
+    base = {"password": _json_con_private_codificado(), "note": "AFTERSECRETTEXT"}
+    for k in range(7):
+        base = {"k%d" % k: base}
+    return json.dumps(base)
+
+
+@pytest.mark.parametrize("texto", [
+    _siete_niveles(),
+    json.dumps(["curl", "-u", "user:" + _json_con_private_codificado(), "AFTERSECRETTEXT"]),
+    json.dumps({"api_key": "<private> rest", "b": "AFTERSECRETTEXT"}),
+    json.dumps({"api_key<private>": 1, "b": "AFTERSECRETTEXT"}).replace("<", "\\u003c"),
+], ids=["siete-niveles", "curl-argv", "miembro-secreto", "clave-con-token"])
+def test_regla_ii_un_private_sin_cerrar_que_el_servidor_oculta_hasta_el_final_falla_cerrado(texto):
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_para(texto, MARCA)
+    assert error.value.codigo == "bloque_privado", error.value.codigo
+
+
+def test_regla_ii_preparar_envio_con_un_private_abierto_en_structured_falla_cerrado():
+    carga = {"content": "x", "structured": {"api_key": "<private> rest"}, "evidence": ["later hunter2xyz"]}
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.preparar_envio(carga, MARCA)
+    assert error.value.codigo == "bloque_privado"
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_estructura_para(carga, MARCA)
+    assert error.value.codigo == "bloque_privado"
+
+
+@pytest.mark.parametrize("texto", [
+    "password=abc <private>x</private> fin", '{"a":"b","c":[1,2,{"d":"e"}]}', "sin secretos ni etiquetas",
+    "texto con <private>un bloque</private> cerrado y password=Sup3rS3cr3t!", '{"note":"<private>a</private> y despues"}',
+])
+def test_regla_ii_lo_que_el_servidor_acepta_sin_ocultar_nada_no_falla_cerrado(texto):
+    assert isinstance(redact.redactar_para(texto, MARCA), str)
+    assert isinstance(redact.redactar_estructura_para({"content": texto, "structured": {"k": "v"}}, MARCA), dict)
+
+
+@pytest.mark.parametrize("texto", [
+    'passphrase=X-Api-Key: "hunter2xyz', 'password="abc', "token='sin cierre", 'api_key=abc"def',
+])
+def test_regla_i_lo_que_el_servidor_rechaza_en_la_entrada_falla_cerrado_con_su_mismo_codigo(texto):
+    comprobador = redact._comprobador()
+    with pytest.raises(Exception) as rechazo:
+        comprobador._sanitize_text(texto)
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_para(texto, MARCA)
+    assert error.value.codigo == rechazo.value.code, (error.value.codigo, rechazo.value.code)
+
+
+# ---- XML: la serie llega hasta el `>` de su etiqueta, sin tope de caracteres ------------------------------------------------------
+@pytest.mark.parametrize("relleno", [0, 64, 600])
+@pytest.mark.parametrize("forma", ["valor-primero", "clave-primero", "sin-comillas"])
+def test_la_clave_y_el_valor_se_emparejan_dentro_de_la_etiqueta_a_cualquier_distancia(forma, relleno):
+    huecos = "x=1 " * relleno
+    if forma == "valor-primero":
+        texto = '<add value="hunter2abcXYZ" ' + huecos + 'key="password"/>'
+    elif forma == "clave-primero":
+        texto = '<add key="password" ' + huecos + 'value="hunter2abcXYZ"/>'
+    else:
+        texto = '<add key="password" ' + 'a="1" ' + huecos + 'b=2 value="hunter2abcXYZ"/>'
+    assert "hunter2abcXYZ" not in motor(texto), (forma, relleno)
+    assert "hunter2abcXYZ" not in redact.redactar_para(texto, MARCA)
+
+
+def test_dos_etiquetas_no_se_emparejan_entre_si():
+    texto = '<add key="password" a="1"/><add value="publico" a="2"/>'
+    assert "publico" in motor(texto)
+
+
+# ---- una sola clave de cache para las comillas sin cierre (triple frente a simple) -------------------------------------------------
+def test_una_comilla_triple_sin_cierre_no_marca_como_sin_cierre_a_la_simple():
+    texto = 'passphrase=X-Api-Key: """nocierre password=abc"sec retQv5NU2mJ5" end'
+    try:
+        salida = motor(texto)
+    except redact.RedaccionInvalida:
+        salida = ""                         # fallar cerrado tampoco deja salir nada
+    assert "retQv5NU2mJ5" not in salida, salida
+    try:
+        salida = redact.redactar_para(texto, MARCA)
+    except redact.RedaccionInvalida:
+        salida = ""
+    assert "retQv5NU2mJ5" not in salida
+
+
+def test_la_clave_de_cache_de_comillas_distingue_triple_de_simple_y_es_una_sola():
+    assert redact._clave_sin_cierre(0, '"', True) != redact._clave_sin_cierre(0, '"', False)
+    assert redact._clave_sin_cierre(2, "'", False) == (2, "'")
 
 
 def test_i4_un_private_cerrado_dentro_de_un_secreto_no_falla():

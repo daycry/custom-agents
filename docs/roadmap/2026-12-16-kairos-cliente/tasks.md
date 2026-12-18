@@ -1546,6 +1546,9 @@ RED: `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py (tex
 **Evidencia I3(b) abierto (2026-12-18)** — RED `1686fa8`, GREEN el commit siguiente: la red ya no se salta nunca. Si el texto que va al comprobador pasa de su `MAX_TEXT` (caracteres, `len(texto)`, como él), `redactar_para` falla cerrado con `texto_excede` también tras crecer al redactar. Reproducción (1 045 025 caracteres): antes salía de 1 900 025 con `hunter2xyz` en claro; ahora `RedaccionInvalida texto_excede`. Tests: esa reproducción y un texto bajo el tope que crece justo por encima; `_projection.clean` lo recibe como `ValueError` (degrada con aviso). Los tests de coste YAML pasan a 64 KiB y 512 KiB.
 - `pytest -n 4` (mismas suites que el intento 4): `2748 passed`, rc=0.
 
+
+RED: `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py y test_redact_propiedad.py (propiedad c)` falló con 15 failed y 2 del fuzz: sin la regla del comprobador sobre la entrada original salen la comilla suelta tras una cabecera, el private oculto en 7 niveles, en argv de curl y en structured, la serie XML cortada a 200 caracteres y la cache de comillas triple/simple · 2026-12-18.
+
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.
