@@ -900,6 +900,7 @@ def _tokens_para(texto, marcador):
     return texto
 
 
+_MYSQL_RE = re.compile(r"mysql|mariadb", re.I)
 _PROGRAMA_CANDIDATO_RE = re.compile(r"curl|mysql|mariadb", re.I)
 
 
@@ -919,6 +920,19 @@ def _argumentos_para(texto, marcador):
     _trocear(texto, 0, 0, cambios)
     if "'" in texto or '"' in texto:
         _trocear(texto, 0, 0, cambios, trozo=_TROZO_LITERAL_RE)
+    # En un comando entrecomillado, la contraseña puede incluir espacios, $(...) y piezas pegadas.
+    if "-p" in texto and _MYSQL_RE.search(texto):
+        servidor = _comprobador()
+        for _, _, _, inicio, forma, _ in servidor._named_forms(texto):
+            if not isinstance(forma, str) or forma[:2] not in ("mp", "mq"):
+                continue
+            fin = servidor._mysql_value_end(texto, inicio, forma[2:])
+            if forma.startswith("mq"):
+                cierre = texto.find(forma[2:], inicio, inicio + servidor._WINDOW)
+                if cierre >= 0 and not servidor._crosses_line(texto, inicio, cierre):
+                    fin = max(fin, cierre)
+            if fin > inicio and not _es_valor_seguro(texto[inicio:fin], marcador):
+                cambios.append((inicio, fin))
     if not cambios:
         return texto
     partes, cursor = [], 0
@@ -969,6 +983,9 @@ def _fin_sin_comillas(texto, inicio):
     desde = inicio
     while True:
         corte = _FIN_VALOR_RE.search(texto, desde)
+        if corte and corte[0] in " \t" and (corte.start() - _inicio_barras(texto, corte.start())) % 2:
+            desde = corte.end()
+            continue
         if corte is not None and _llave_de_marcador(texto, inicio, corte):
             # La llave que cierra un `${NOMBRE}` dentro del valor no lo termina (`DB_PASS=${P}cola`).
             desde = corte.end()
@@ -1565,7 +1582,7 @@ _FORMA_SET_BANDERA_RE = re.compile(
 # Set-Item -Path Env:NOMBRE -Value v y New-Item Env:NOMBRE v (PowerShell).
 _FORMA_ENV_ITEM_RE = re.compile(
     r"""(?<![A-Za-z0-9_-])(?:Set|New)-Item[ \t]+(?:-(?:Path|LiteralPath)[ \t]+)?(?P<quote>["']?)Env:[\\/]?"""
-    + _NOMBRE_FORMA + r"""(?P=quote)[ \t]+(?:-Value[ \t]+)?(?=[^ \t\r\n])""", re.IGNORECASE | re.ASCII)
+    + _NOMBRE_FORMA + r"""(?P=quote)[ \t]+(?:-Value:?[ \t]+)?(?=[^ \t\r\n])""", re.IGNORECASE | re.ASCII)
 # <NOMBRE>v</NOMBRE> y <ns:NOMBRE>v</ns:NOMBRE>: un elemento cuyo texto llega hasta su propia etiqueta de cierre.
 _FORMA_XML_ELEMENTO_RE = re.compile(
     r"<(?P<prefix>(?:[A-Za-z_][A-Za-z0-9_.-]{0,63}:)?)" + _NOMBRE_FORMA
@@ -1886,7 +1903,7 @@ def _fin_cadena_pegada(texto, inicio, fin, sin_cierre):
         return cierre + (3 if triple else len(barras) + 1)
     if barras:
         return None
-    parada = _FIN_VALOR_RE.search(texto, apertura.end())
+    parada = _comprobador()._FIELD_END.search(texto, apertura.end())
     return parada.start() if parada else len(texto)
 
 
@@ -2047,7 +2064,14 @@ def _asignaciones_para(texto, marcador):
             continue        # una comilla suelta DENTRO de lo ya sustituido no abre un valor; fuera de ello falla cerrado como siempre
         esquema = inicio_sin_comillas = None
         if nombre_normalizado.lower().endswith("authorization"):
-            esquema = _BASIC_PARA_RE.match(texto, inicio) or _BEARER_PARA_RE.match(texto, inicio)
+            esquema = _BASIC_PARA_RE.match(texto, inicio) or _comprobador()._BASIC_SCHEME.match(texto, inicio)
+            if esquema and esquema[0].strip().lower() in _comprobador()._LINE_SCHEMES:
+                corte = _FIN_LINEA_RE.search(texto, esquema.end())
+                fin = corte.start() if corte else len(texto)
+                partes.extend((texto[posicion:max(inicio, posicion)], marcador))
+                posicion = fin
+                zona = (inicio_entrada, fin)
+                continue
         if comilla:
             barras = len(comilla.group(1))
             inicio = comilla.end()
@@ -2085,6 +2109,8 @@ def _asignaciones_para(texto, marcador):
             fin = seguro.end() if seguro else _fin_sin_comillas(texto, inicio_valor)
             if not seguro:
                 fin = _extender_valor_pegado(texto, inicio_valor, fin, faltan, sin_cierre)
+            if texto[fin:fin + 1] in (",", ";") and not reabierta:
+                fin = max(fin, _comprobador()._line_value_end(texto, desde_nombre, inicio, separador.strip()))
             inicio_sin_comillas = inicio_valor
             if esquema and esquema.re is _BASIC_PARA_RE and fin > inicio_valor:
                 while texto[fin - 1] != "=" and (continuacion := _BASIC_CONTINUACION_RE.match(texto, fin)):
@@ -2097,7 +2123,13 @@ def _asignaciones_para(texto, marcador):
             continue
         partes.extend((texto[posicion:desde_valor], marcador))
         posicion = fin
-        zona = (inicio_entrada, fin)
+        if comilla and not barras and not operador and separador.strip() == "=":
+            cierre = fin + (3 if inicio == comilla.end() + 2 else 1)
+            siguiente = texto[cierre:cierre + 1]
+            if siguiente and (siguiente.isalnum() or siguiente in "_\"'$"):
+                partes.append(texto[fin:cierre])
+                posicion = _comprobador()._shell_word_end(texto, cierre)
+        zona = (inicio_entrada, posicion)
     partes.append(texto[posicion:])
     return "".join(partes)
 
@@ -2318,55 +2350,47 @@ _CAMPOS_DE_UN_HECHO = ("subject", "predicate", "object", "evidence_quote")
 _CODIGOS_PROPIOS = {"invalid_private_block": "bloque_privado", "invalid_private_key_block": "pem_incompleto"}
 
 
-def _serializado(valor):
-    try:
-        return json.dumps(valor, ensure_ascii=False)
-    except (TypeError, ValueError):
-        return None             # lo no serializable lo rechaza después `preparar_envio`/`_visitar` con su propia excepción
+def _validar_arbol(valor):
+    """Acota incluso los hijos secretos antes de escanear o copiar cualquier contenedor."""
+    pendientes = [(valor, 0)]
+    nodos = 0
+    while pendientes:
+        actual, profundidad = pendientes.pop()
+        nodos += 1
+        _comprobar_limites(nodos, profundidad)
+        if isinstance(actual, (dict, list, tuple)) and actual:
+            _comprobar_limites(nodos + len(pendientes) + len(actual), profundidad + 1)
+            hijos = actual.values() if isinstance(actual, dict) else actual
+            pendientes.extend((hijo, profundidad + 1) for hijo in hijos)
 
 
-def _cadenas_para_el_servidor(valor):
-    """Las cadenas de un envío en el orden y la forma en que el servidor las recibe: una cadena tal cual; los campos del envío
-    (título, contenido, problema, corrección, evidencia, etiquetas y hechos) uno a uno; y todo lo demás (`structured`, metadatos)
-    serializado como JSON, que es como llega."""
+def _comprobar_cadenas(valor, comprobador, orden=()):
+    """Escanea cada cadena con su presupuesto, compartiendo solo el ámbito de bloques privados."""
     if isinstance(valor, str):
-        yield valor
+        _validar_entrada(valor, None)
+        return comprobador._sanitize_text(valor)
     elif isinstance(valor, dict):
-        claves = [k for k in _ORDEN_DEL_ENVIO if k in valor] + [k for k in valor if k not in _ORDEN_DEL_ENVIO]
+        claves = [k for k in orden if k in valor] + [k for k in valor if k not in orden]
         for clave in claves:
+            nombre = str(clave)
+            _validar_entrada(nombre, None)
+            comprobador._sanitize_key(nombre)
             hijo = valor[clave]
-            if isinstance(hijo, str):
-                yield hijo
-            elif clave == "facts" and isinstance(hijo, list):
-                for hecho in hijo:
-                    if isinstance(hecho, dict):
-                        for campo in _CAMPOS_DE_UN_HECHO:
-                            if isinstance(hecho.get(campo), str):
-                                yield hecho[campo]
-                        resto = {k: v for k, v in hecho.items() if k not in _CAMPOS_DE_UN_HECHO}
-                        texto = _serializado(resto) if resto else None
-                    else:
-                        texto = hecho if isinstance(hecho, str) else _serializado(hecho)
-                    if texto:
-                        yield texto
-            elif clave in ("evidence", "tags") and isinstance(hijo, (list, tuple)):
-                for elemento in hijo:
-                    texto = elemento if isinstance(elemento, str) else _serializado(elemento)
-                    if texto:
-                        yield texto
+            if comprobador._secret_member(nombre, hijo) or comprobador._entropy_member(nombre, hijo):
+                comprobador._open_in_redacted(hijo)
             else:
-                texto = _serializado(hijo)
-                if texto:
-                    yield texto
+                _comprobar_cadenas(hijo, comprobador, _CAMPOS_DE_UN_HECHO if clave == "facts" else ())
     elif isinstance(valor, (list, tuple)):
-        for elemento in valor:
-            texto = elemento if isinstance(elemento, str) else _serializado(elemento)
-            if texto:
-                yield texto
-    else:
-        texto = _serializado(valor)
-        if texto:
-            yield texto
+        inicio = comprobador._curl_argument_start(valor)
+        secretos = {} if inicio is None else {
+            i: pos for i, pos, _ in comprobador._curl_arg_passwords(enumerate(valor[inicio:], inicio))}
+        for i, hijo in enumerate(valor):
+            if i in secretos:
+                _validar_entrada(hijo, None)
+                comprobador._sanitize_text(hijo, budget_only=True)
+                comprobador._open_in_redacted(hijo[secretos[i]:])
+            else:
+                _comprobar_cadenas(hijo, comprobador, orden)
 
 
 def _comprobar_en_el_servidor(valor):
@@ -2379,10 +2403,9 @@ def _comprobar_en_el_servidor(valor):
     alcance = comprobador._PrivateScope()
     ficha = comprobador._SCOPE.set(alcance)
     try:
-        for cadena in _cadenas_para_el_servidor(valor):
-            if len(cadena) > comprobador.MAX_TEXT:
-                raise RedaccionInvalida("texto_excede", "el texto supera el tamaño que el servidor puede comprobar")
-            comprobador._sanitize_text(cadena)
+        resultado = _comprobar_cadenas(valor, comprobador, _ORDEN_DEL_ENVIO if isinstance(valor, dict) else ())
+    except RedaccionInvalida:
+        raise
     except _ErrorDelComprobador as exc:
         raise RedaccionInvalida(_CODIGOS_PROPIOS.get(exc.code, exc.code), str(exc)) from exc
     except (RecursionError, ValueError) as exc:
@@ -2391,9 +2414,10 @@ def _comprobar_en_el_servidor(valor):
         comprobador._SCOPE.reset(ficha)
     if alcance.hidden:
         raise RedaccionInvalida("bloque_privado", "un bloque <private> sin cerrar oculta el resto del texto")
+    return resultado
 
 
-def _texto_para(texto, marcador, anidamiento):
+def _texto_para(texto, marcador, anidamiento, *, previa=None):
     """Repite la redacción hasta que el texto se estabiliza, con un tope fijo de pasadas.
 
     Cuando el texto es estable pasa por el comprobador vendorizado del servidor: si detecta algo se usa su
@@ -2404,9 +2428,11 @@ def _texto_para(texto, marcador, anidamiento):
     for _ in range(_PASADAS_MAX):
         nuevo = _pasada_para(texto, marcador, anidamiento)
         if nuevo == texto:
-            nuevo = _red_de_seguridad(texto, marcador)
+            nuevo = _red_de_seguridad(texto, marcador, previa)
             if nuevo == texto:
                 return texto
+        # Solo el original idéntico puede reutilizar la primera pasada del comprobador.
+        previa = None
         texto = nuevo
     raise RedaccionInvalida("redaccion_inestable", "el texto no se estabiliza al redactarlo")
 
@@ -2452,23 +2478,30 @@ def _comprobador():
 _PASADAS_DE_LA_RED = 64
 
 
-def _red_de_seguridad(texto, marcador):
+def _red_de_seguridad(texto, marcador, previa=None):
     """El texto saneado por el comprobador del servidor si aún detecta algo en `texto`; si no, `texto` tal cual."""
     comprobador = _comprobador()
     if len(texto) > comprobador.MAX_TEXT:
         # Ninguna salida se salta la red: si el texto que iría al comprobador (el original, o uno que cabía y CRECE al sustituir cada
         # valor por el marcador) pasa de su tope, que cuenta caracteres como `len(texto)`, se falla cerrado.
         raise RedaccionInvalida("texto_excede", "el texto supera el tamaño que el servidor puede comprobar")
+    # Solo cuenta el texto pendiente de sanear. El marcador puede ser mayor que el secreto.
+    def pendiente(cadena):
+        return len(cadena.replace(comprobador.REDACTED, "").replace(comprobador.PRIVATE, ""))
+
     trabajo, cambiado = texto, False
     for _ in range(_PASADAS_DE_LA_RED):
         try:
-            limpio, detectado = comprobador._sanitize_text(trabajo)
+            limpio, detectado = previa if previa is not None else comprobador._sanitize_text(trabajo)
+            previa = None
         except _ErrorDelComprobador as exc:
             raise RedaccionInvalida(exc.code, str(exc)) from exc
         except (RecursionError, ValueError) as exc:
             raise RedaccionInvalida("comprobador_rechaza", "el comprobador de privacidad no puede analizar el texto") from exc
         if not detectado:
             break
+        if len(limpio) > comprobador.MAX_TEXT or pendiente(limpio) >= pendiente(trabajo):
+            raise RedaccionInvalida("redaccion_inestable", "la red no converge dentro del límite del comprobador")
         trabajo, cambiado = limpio, True          # el servidor puede ir sustituyendo una palabra por pasada (`ENV NOMBRE a b c`)
     else:
         raise RedaccionInvalida("redaccion_inestable", "el comprobador de privacidad no deja de encontrar valores")
@@ -2519,9 +2552,9 @@ def redactar_para(texto, marcador):
     _validar_marcador(marcador)
     texto = str(texto)
     _validar_entrada(texto, marcador)
-    _comprobar_en_el_servidor(texto)
+    previa = _comprobar_en_el_servidor(texto)
     _validar_reescaneo(texto)
-    limpio = _texto_para(texto, marcador, 0)
+    limpio = _texto_para(texto, marcador, 0, previa=previa)
     if limpio != texto:
         _validar_reescaneo(limpio)
     return limpio
@@ -2624,7 +2657,7 @@ class _Recorrido:
 
 def _ocultar_miembro(clave, hijo, marcador):
     nombre = _normalizar_nombre_secreto(clave)
-    if not (_NOMBRE_SECRETO_RE.search(nombre) and nombre.lower() not in _NOMBRES_NO_SECRETOS):
+    if nombre.lower() != "_auth" and not (_NOMBRE_SECRETO_RE.search(nombre) and nombre.lower() not in _NOMBRES_NO_SECRETOS):
         return False
     if hijo is None or hijo == "":
         return False
@@ -2710,6 +2743,7 @@ def redactar_estructura_para(obj, marcador):
     redacta. No muta la entrada y es determinista. Lanza `RedaccionInvalida` si pasa los topes de
     nodos, profundidad o reescaneo o si un texto no se puede redactar sin riesgo."""
     _validar_marcador(marcador)
+    _validar_arbol(obj)
     _comprobar_en_el_servidor(obj)
     _validar_reescaneo(obj, acotar_texto=True)
     limpio = _visitar(obj, _Recorrido(marcador), 0, 0)

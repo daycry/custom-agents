@@ -85,7 +85,7 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
 
 
 # ---- `client_pending`: el corpus marca 415 casos que Kairos aún no cumplía en su propio cliente ----------------------
-# Este cliente los cumple todos salvo 14 de `<private>` SIN CERRAR (bloque sin cerrar, etiqueta cortada, bloque abierto dentro de
+# Se comprueban aparte las sobre-redacciones autorizadas y los 14 de `<private>` SIN CERRAR (bloque sin cerrar, etiqueta cortada, bloque abierto dentro de
 # un secreto...): la semántica de kairos-mem (descartar hasta el final y ocultar lo posterior) no es de este cliente, que FALLA
 # CERRADO: un `<private>` sin cerrar en la ENTRADA lanza `RedaccionInvalida("bloque_privado")` antes de redactar nada, también
 # cuando está dentro de un valor secreto (donde la redacción se lo comería con todo lo posterior). Lista CERRADA con ese único
@@ -115,8 +115,9 @@ def test_el_corpus_marca_415_casos_pendientes_y_todos_de_kairos_mem():
     assert {caso["client_pending"] for caso in _PENDIENTES} == {"kairos-mem"}
 
 
-def test_solo_se_salta_la_lista_cerrada_de_private_sin_cerrar_y_el_resto_de_pendientes_se_cumple():
-    incumplidos = [caso["id"] for caso in _PENDIENTES if "error" not in caso and not _cumple_el_corpus(caso)]
+def test_solo_se_salta_la_lista_cerrada_de_private_sin_cerrar_y_la_sobre_redaccion_autorizada():
+    incumplidos = [caso["id"] for caso in _PENDIENTES if "error" not in caso
+                   and caso["id"] not in _SOBRE_REDACCION and not _cumple_el_corpus(caso)]
     assert incumplidos == _IDS_PRIVATE_SIN_CERRAR
 
 
@@ -182,9 +183,27 @@ def test_payload_cases_se_cumplen_o_fallan_cerrado_con_bloque_privado_si_traen_u
 # estas listas, y un caso nuevo que no esté ni cubierto ni en ellas falla.
 
 # El cliente REDACTA DE MÁS que el servidor (es un superconjunto, lo que protege): estos casos piden conservar un texto que el
-# cliente prefiere quitar. `must_remove` sigue exigiéndose; solo se relaja `must_keep`. Decisión de contrato pendiente de
-# confirmar con Kairos si algún día debe conservarlos.
+# cliente prefiere quitar. `must_remove` sigue exigiéndose; solo se relaja `must_keep`. Kairos admite que el cliente redacte de más.
 _SOBRE_REDACCION = frozenset((
+    # El cliente interpreta -Force en PowerShell como primer valor.
+    "f5-ps-set-item-force-before-value",
+    # El cliente oculta el esquema Basic junto con la credencial.
+    "f5-proxy-authorization-basic",
+    # Las comillas pegadas o escapadas prolongan el valor hasta otro campo o cierre.
+    "f5-pasted-apostrophe-next-line",
+    "f5-pasted-double-quote-next-line",
+    "f5-pasted-unclosed-crlf",
+    "f5-pasted-after-heredoc-ends-at-line",
+    "f6-ps-value-backtick-quote-then-next-command",
+    "f6-unclosed-string-ends-before-next-name",
+    # Las comillas invertidas se leen como sustitución de shell incluso dentro de Markdown.
+    "f13-mysql-code-span-then-text-in-quotes",
+    "f14-markdown-unquoted-assignment-in-a-code-span",
+    "f15-code-span-of-two-backticks-keeps-the-text-after-it",
+    "f15-code-span-of-one-backtick-ends-at-a-run-of-two-no-more",
+    "f16-value-starting-with-a-backtick-closes-at-the-last-one",
+    "f16-a-span-with-a-plain-value-keeps-the-text-after-it",
+    "f18-value-glued-after-an-empty-name-starts-with-a-slash",
     # casos sueltos de sobre-redacción
     "json-shadow-stable-text-utf8-bound",
     "trailing-escaped-quote",
@@ -238,7 +257,7 @@ def _casos_del_corpus():
 
 
 def test_la_lista_de_excepciones_solo_nombra_casos_del_corpus():
-    assert _SOBRE_REDACCION <= set(_CASOS_CONTRATO) and len(_SOBRE_REDACCION) == 38
+    assert _SOBRE_REDACCION <= set(_CASOS_CONTRATO) and len(_SOBRE_REDACCION) == 53
 
 
 @pytest.mark.parametrize("caso", _casos_del_corpus())

@@ -1486,7 +1486,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 - **Previsión IA**: 792k in / 69k out tok · 6,8 €
 - **Dependencias**: T-30
 - **Tipo**: test
-- **Archivos**: `tests/`, `evals/`, `scripts/`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_ledger_write_hitos.py`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `tests/test_suite_evidence.py`, `agent-kits/shared/redact.py`, `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/privacy-client-copy.mjs`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/test_ledger_write_cancelacion.py`, `agent-kits/shared/test_redact_cabecera_sensible_anidada.py`, `agent-kits/shared/redact_comprobador.py`, `agent-kits/shared/test_redact_propiedad.py`, `agent-kits/shared/test_redact_cierre_de_clase.py`, `agent-kits/shared/fixtures/redact-referencia-66f4c31.py`, `agent-kits/shared/fixtures/redact-referencia-66f4c31.json`, `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py`, `agent-kits/shared/redact.py`
+- **Archivos**: `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py`, `tests/`, `evals/`, `scripts/`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_ledger_write_hitos.py`, `docs/guides/memory.md`, `docs/en/guides/memory.md`, `tests/test_suite_evidence.py`, `agent-kits/shared/redact.py`, `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/privacy-client-copy.mjs`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/test_ledger_write_cancelacion.py`, `agent-kits/shared/test_redact_cabecera_sensible_anidada.py`, `agent-kits/shared/redact_comprobador.py`, `agent-kits/shared/test_redact_propiedad.py`, `agent-kits/shared/test_redact_cierre_de_clase.py`, `agent-kits/shared/fixtures/redact-referencia-66f4c31.py`, `agent-kits/shared/fixtures/redact-referencia-66f4c31.json`, `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py`, `agent-kits/shared/redact.py`
 - **Cubre (tests)**: —
 - **Verificación**:
   - `python scripts/lint_plugin.py && python evals/check.py` → 0 errores y evals en verde
@@ -1556,6 +1556,9 @@ RED: `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py y te
 
 RED: `test_redact_para.py::test_previa_*`, copias y `test_redact_propiedad.py::test_el_corpus_v2_trae_*` fallaron con 15 failed en 143,10 s · 2026-12-21. Claves y argv sin excepción, nodos 4,25 s CPU, profundidad tardía, texto_excede envuelto, dos campos rechazados, red 77,344 s CPU, _auth visible y corpus de 1002 en vez de 1241.
 
+- **Ciclo 3 (2026-12-21)**. RED `ba28f08c`. Kairos admite sobre-redacción. En `deb9f62` hay 1169 salidas conformes, 5 errores previstos, 14 cierres por bloque abierto y 53 sobre-redacciones (15 nuevas). Se corrigieron 19 casos con fragmentos visibles. En 21 payloads hay 4 salidas, 2 rechazos previstos y 15 cierres por bloque abierto.
+- **Archivos ampliados**. El test transversal distingue dos literales OAuth del detector HTTP, con SHA fijado y control de imports.
+
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.
@@ -1585,20 +1588,20 @@ RED: `test_redact_para.py::test_previa_*`, copias y `test_redact_propiedad.py::t
 
 **Deuda recibida (revisión intento 2 de la Fase 5, 2026-12-17; 4 Minor de T-34)**: (1) **prioridad alta, regresión**: una `category` en forma de lista tumba la sincronización con TypeError y además se ignora la clave `categoria` (`episodic_relations.py:132`; `curator-gate.py:308`); (2) `_relativa` no normaliza `..` y las rutas con `$HOME` o `%USERPROFILE%` se envían tal cual (`episodic_relations.py:75-80`); (3) el filtro del adaptador comprueba el texto antes de `strip()` (`kairos.py:1659` frente a `:1668`); (4) una ruta absoluta fuera de las comillas invertidas viaja en `evidence_quote` (`episodic_relations.py:104`).
 
-- **Evidencia (parcial, superada)**: RED de75e50, GREEN ac9e07a. Salida en `git show 66e8a88:<ledger>`, L1586-1591.
+- **Evidencia (parcial, superada)**: RED de75e50, GREEN ac9e07a. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1586-1591.
 
 
-- **Evidencia (final, superada)**: RED 9c9e63e, GREEN 229e2be. Salida en `git show 66e8a88:<ledger>`, L1594-1599.
+- **Evidencia (final, superada)**: RED 9c9e63e, GREEN 229e2be. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1594-1599.
 - **Archivado del ledger:** `ledger-archive.py` dice «nada que archivar» con tareas sin cerrar; se hace al cerrar la iniciativa (paso de T-31 o del cierre), por decisión del coordinador. El criterio de tamaño queda diferido hasta entonces.
 
 
-- **Evidencia (fix1, superada)**: RED d6ff279, GREEN c8b42e7. Salida en `git show 66e8a88:<ledger>`, L1602-1606.
+- **Evidencia (fix1, superada)**: RED d6ff279, GREEN c8b42e7. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1602-1606.
 
-- **Evidencia (fix2, superada)**: RED a599329, GREEN abb660a. Salida en `git show 66e8a88:<ledger>`, L1608-1614.
+- **Evidencia (fix2, superada)**: RED a599329, GREEN abb660a. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1608-1614.
 
-- **Evidencia (fix3 — ciclo nuevo, superada)**: RED aef1cd1, GREEN 643f4b7. Salida en `git show 66e8a88:<ledger>`, L1616-1620.
+- **Evidencia (fix3 — ciclo nuevo, superada)**: RED aef1cd1, GREEN 643f4b7. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1616-1620.
 
-- **Evidencia (fix4 — ciclo 2, intento 5, superada)**: RED 1240727, GREEN 26c2caf. Salida en `git show 66e8a88:<ledger>`, L1622-1625.
+- **Evidencia (fix4 — ciclo 2, intento 5, superada)**: RED 1240727, GREEN 26c2caf. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1622-1625.
 
 **Renombrados (2026-12-17):** los seis ficheros de prueba de T-32 cuyo nombre contaba su historia pasaron a nombres por conducta (`test_kairos_*` y `test_knowledge_curation_recertify_texto_y_separadores.py`) porque `test_test_names_by_behaviour.py` falla con nombres como `t32` o `fix`; los nombres antiguos quedan en `Archivos` solo para que `scope-check` reconozca las bajas.
 
@@ -1625,7 +1628,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_ventana_hogar_y_doctor.py` f
 
 RED: `agent-kits/shared/test_doctor.py::test_panel_json_con_la_raiz_bajo_el_hogar_conserva_el_alcance_del_proyecto_real` falló con scope_mismatch: la proyeccion del panel salia del informe ya anonimizado y el scope_key se calculaba sobre ~/proyecto · 2026-12-17.
 
-- **Evidencia (fix5 — último intento del ciclo 2, superada)**: RED 8cd5c4e, GREEN 28247c1. Salida en `git show 66e8a88:<ledger>`, L1652-1656.
+- **Evidencia (fix5 — último intento del ciclo 2, superada)**: RED 8cd5c4e, GREEN 28247c1. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1652-1656.
 
 **Evidencia fix6 (2026-12-18):** el test del panel afirma ahora `consumido['status'] == 'accepted'` en vez de `!= 'scope_mismatch'` (pasa; `test_doctor.py` en las suites de T-31, `2284 passed, 38 skipped`). El Minor de `scope_key` sin sal no se toca: `doctor` es de solo lectura y no puede guardar una sal; queda como deuda registrada por el coordinador.
 

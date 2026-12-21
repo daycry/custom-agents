@@ -1,30 +1,30 @@
 {
   "origen": "repo knowledge-graphs, `server/memory_platform/privacy.py`",
-  "commit": "25aa40a56055affb39943e2f931b6727cdcfc988",
-  "ultimo_cambio_de_redaccion": "df6eb90",
-  "ultimo_cambio_del_fichero": "df6eb90",
-  "sha256": "6ee362308d30f97477ba3586cf4c4bf17943a4ab07dd8317c9ffd05f1bbf35aa",
-  "sha256_bytes_origen": "0df10e684d039dd7d17daeddadd44e62403ec1578a2bb167f443c6639bf71924",
+  "commit": "deb9f625e3303c51928a7f080d926df6776c3d20",
+  "ultimo_cambio_de_redaccion": "610fae7",
+  "ultimo_cambio_del_fichero": "610fae7",
+  "sha256": "0afc3866f5b19fdac00a520a3116ea3e2cc7dcc49f16932f5ca70db4de7d9d4c",
+  "sha256_bytes_origen": "3e5a56892b23f2c58ebda733227b665c6bd72861dfa0d6f632820a68260dad80",
   "sha256_sobre": "bytes del blob Git de origen con los finales de linea normalizados a LF",
   "copia": "privacy-oracle-copy.py",
-  "fecha": "2026-12-17",
+  "fecha": "2026-12-21",
   "proposito": "Oraculo de pruebas de redaccion por destino: copia integra del comprobador del servidor. El test sustituye su dependencia .errors.",
   "deriva": "tests/integration/privacy-oracle-drift.py compara el sha256 del servidor (variable KAIROS_REPO_DIR).",
   "copias_adicionales": {
     "privacy-client-copy.mjs": {
       "origen": "repo knowledge-graphs, `client/lib/privacy.mjs`",
-      "commit": "25aa40a56055affb39943e2f931b6727cdcfc988",
+      "commit": "deb9f625e3303c51928a7f080d926df6776c3d20",
       "ultimo_cambio_del_fichero": "6a13203",
       "sha256": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b",
       "sha256_bytes_origen": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b"
     },
     "redaction-cases-copy.json": {
       "origen": "repo knowledge-graphs, `docs/contracts/redaction-cases.json`",
-      "commit": "25aa40a56055affb39943e2f931b6727cdcfc988",
-      "ultimo_cambio_del_fichero": "df6eb90",
-      "sha256": "5f7d432c25178f2e33b77fcff620a5fcd8999e83e81bebba0e7f502b799c7aa5",
-      "sha256_bytes_origen": "5f7d432c25178f2e33b77fcff620a5fcd8999e83e81bebba0e7f502b799c7aa5",
-      "nota": "1002 casos y 21 `payload_cases` (commit 25aa40a); 217 casos llevan `client_pending: kairos-mem`: este cliente cumple 203 y falla cerrado con `bloque_privado` en los 14 de `<private>` sin cerrar; de los 21 payloads, 15 con bloque abierto fallan cerrado"
+      "commit": "deb9f625e3303c51928a7f080d926df6776c3d20",
+      "ultimo_cambio_del_fichero": "610fae7",
+      "sha256": "9facd459a11a442ee58c4b03d8726bde8ae35df589c44d4e43f520a66ebf0ea5",
+      "sha256_bytes_origen": "9facd459a11a442ee58c4b03d8726bde8ae35df589c44d4e43f520a66ebf0ea5",
+      "nota": "1241 casos y 21 `payload_cases` (commit deb9f62). 1169 salidas conformes, 5 errores previstos, 14 cierres por bloque privado abierto y 53 sobre-redacciones. De los 415 pendientes de kairos-mem, 386 conformes, 14 cierres y 15 sobre-redacciones. En payloads, 4 salidas conformes, 2 rechazos previstos y 15 cierres por bloque abierto."
     }
   }
 }

@@ -145,8 +145,14 @@ def test_ningun_script_que_ejecutan_los_hooks_abre_red_ni_usa_oauth_ni_el_client
         # Copia vendorizada del comprobador de privacidad: contiene REGEX que reconocen `curl ...` en el texto que analiza, pero no
         # lanza nada. Se exige lo que importa: ni módulos de red ni procesos, y ninguna cita del cliente de red.
         assert importa_red(texto) is None, f"{ruta.name} importa un módulo de red"
+        # El comprobador reconoce OAuth como esquema HTTP en dos constantes de detección.
+        # Solo se excluyen esos literales de la copia fijada, nunca los imports ni las llamadas.
+        meta = json.loads((ruta.parent / "fixtures/redaction-server-copy.json").read_text(encoding="utf-8"))
+        assert sha256(texto.encode("utf-8")).hexdigest() == meta["sha256"]
+        codigo = codigo_sin_docstrings(texto).replace("Hawk|OAuth|SharedKeyLite", "Hawk|SharedKeyLite")
+        codigo = codigo.replace("'hawk', 'oauth', 'aws4-hmac-sha256'", "'hawk', 'aws4-hmac-sha256'")
         assert not re.search(r"subprocess|os\.system|popen|oauth|mcp-client|mcp_client|knowledge-sync|episodic-sync",
-                             codigo_sin_docstrings(texto), re.IGNORECASE), f"{ruta.name} lanza procesos o cita el cliente de red"
+                             codigo, re.IGNORECASE), f"{ruta.name} lanza procesos o cita el cliente de red"
         return
     if ruta.suffix == ".py":
         assert importa_red(texto) is None, f"{ruta.name} importa un módulo de red"
