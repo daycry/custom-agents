@@ -575,6 +575,7 @@ RED: `agent-kits/shared/test_journal_depuracion.py (fix1)` falló con AssertionE
 
 
 RED: `agent-kits/shared/test_journal_depuracion.py` falló con 7 failed (depurar borra una entrada conservada con la captura apagada al reactivarla y decide con la configuración de ahora) · 2026-12-17.
+RED: `agent-kits/shared/test_journal_depuracion.py` falló con 3 failed, 15 passed in 36.55s (CLI --apply borra candidatas y devuelve 0 != 2, depurar(apply=True) DID NOT RAISE TypeError y el texto sigue sugiriendo --apply) · 2026-12-21.
 
 ### T-12 — `/setup` explica `sesion.resumen: true`
 

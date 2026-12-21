@@ -1,4 +1,4 @@
-"""`journal.py depurar`: lista las entradas basura del journal y solo las borra con `--apply`."""
+"""journal.py depurar lista las candidatas sin modificar el journal."""
 
 import json
 import os
@@ -23,9 +23,15 @@ def entrada(proj, sid, *, fuente="hook", resumen_por="determinista", turnos=0, d
     return Path(ruta)
 
 
-def depurar(proj, *args):
-    r = subprocess.run([sys.executable, SCRIPT, "depurar", "--root", str(proj), "--json", *args], capture_output=True,
-                       text=True, encoding="utf-8", errors="replace", timeout=90)
+def ejecutar_depurar(proj, *args):
+    return subprocess.run(
+        [sys.executable, SCRIPT, "depurar", "--root", str(proj), *args],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
+    )
+
+
+def depurar(proj):
+    r = ejecutar_depurar(proj, "--json")
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 
@@ -53,44 +59,37 @@ def diario(tmp_path):
 BASURA = {"basura-sin-turnos", "basura-un-turno"}
 
 
-def test_sin_apply_lista_las_candidatas_y_no_borra_nada(diario):
+def contenido_journal(proj):
+    carpeta = proj / "docs/knowledge/journal"
+    return {ruta.name: ruta.read_bytes() for ruta in carpeta.iterdir() if ruta.is_file()}
+
+
+def test_json_lista_candidatas_y_cuenta_conservadas_sin_modificar_el_journal(diario):
     proj, ficheros = diario
+    antes = contenido_journal(proj)
 
     resultado = depurar(proj)
 
     assert {c["session_id"] for c in resultado["candidatas"]} == BASURA
-    assert resultado["borradas"] == [] and resultado["apply"] is False
-    assert all(ruta.exists() for ruta in ficheros.values())
+    assert resultado["conservadas"] == len(ficheros) - len(BASURA)
+    assert contenido_journal(proj) == antes
 
 
-def test_con_apply_borra_solo_las_candidatas_y_conserva_las_de_resumen_real(diario):
+def test_la_cli_rechaza_apply_sin_borrar_entradas(diario):
     proj, ficheros = diario
 
-    resultado = depurar(proj, "--apply")
+    r = ejecutar_depurar(proj, "--apply")
 
-    assert {b["session_id"] for b in resultado["borradas"]} == BASURA
-    for sid, ruta in ficheros.items():
-        assert ruta.exists() is (sid not in BASURA), sid
-
-
-def test_con_apply_el_indice_deja_de_listar_lo_borrado(diario):
-    proj, ficheros = diario
-
-    depurar(proj, "--apply")
-
-    indice = (proj / "docs/knowledge/journal/README.md").read_text(encoding="utf-8")
-    for sid in BASURA:
-        assert ficheros[sid].name not in indice
-    assert ficheros["real-con-ficheros"].name in indice
+    ausentes = {sid for sid, ruta in ficheros.items() if not ruta.exists()}
+    assert (r.returncode, ausentes) == (2, set())
+    assert "--apply" in r.stderr
 
 
-def test_depurar_dos_veces_con_apply_no_encuentra_mas(diario):
+def test_depurar_no_acepta_el_argumento_apply(diario):
     proj, _ = diario
-    depurar(proj, "--apply")
 
-    segunda = depurar(proj, "--apply")
-
-    assert segunda["candidatas"] == [] and segunda["borradas"] == []
+    with pytest.raises(TypeError, match="apply"):
+        journal.depurar(str(proj), apply=True)
 
 
 def test_cada_candidata_dice_su_fichero_su_fecha_y_el_motivo(diario):
@@ -103,26 +102,23 @@ def test_cada_candidata_dice_su_fichero_su_fecha_y_el_motivo(diario):
     assert not os.path.isabs(candidata["fichero"])
 
 
-def test_la_salida_de_texto_explica_como_confirmar_y_no_borra(diario):
-    proj, ficheros = diario
-
-    r = subprocess.run([sys.executable, SCRIPT, "depurar", "--root", str(proj)], capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", timeout=90)
-
-    assert r.returncode == 0 and "--apply" in r.stdout and "2 candidata" in r.stdout
-    assert all(ruta.exists() for ruta in ficheros.values())
-
-
-def test_el_resultado_conserva_el_recuento_de_lo_que_se_queda(diario):
+def test_la_salida_atribuye_el_borrado_a_kairos_mem_sin_sugerir_apply(diario):
     proj, _ = diario
+    antes = contenido_journal(proj)
 
-    assert depurar(proj)["conservadas"] == 8
+    r = ejecutar_depurar(proj)
+
+    assert r.returncode == 0, r.stderr
+    assert "2 candidata" in r.stdout
+    assert contenido_journal(proj) == antes
+    assert "--apply" not in r.stdout
+    assert "kairos-mem" in r.stdout and "borr" in r.stdout.lower()
 
 
 def test_un_journal_sin_entradas_no_falla(tmp_path):
     proj, _ = proyecto(tmp_path)
 
-    assert depurar(proj, "--apply")["candidatas"] == []
+    assert depurar(proj)["candidatas"] == []
 
 
 def test_no_toca_ficheros_que_no_son_entradas(diario):
@@ -130,12 +126,12 @@ def test_no_toca_ficheros_que_no_son_entradas(diario):
     ajeno = proj / "docs/knowledge/journal/notas-ajenas.md"
     ajeno.write_text("# Notas a mano\n\nNo es una entrada del journal.\n", encoding="utf-8")
 
-    depurar(proj, "--apply")
+    depurar(proj)
 
     assert ajeno.exists()
 
 
-# --- fix1: un campo ausente no es 0 ----------------------------------------------------------------------
+# --- Un campo ausente no es 0 ----------------------------------------------------------------------
 
 LEGADA = ("---\nfecha: 2026-09-05\nsession_id: legada-1\niniciativa: demo\nreason: other\n"
           'resumen: "Migramos la cola a SQLite y descartamos Redis por el coste"\nfuente: hook\n---\n\n'
@@ -154,8 +150,7 @@ def test_una_entrada_del_formato_anterior_sin_turnos_ni_resumen_por_no_es_candid
     proj, _ = proyecto(tmp_path)
     ruta = legada(proj)
 
-    assert depurar(proj)["candidatas"] == []
-    assert depurar(proj, "--apply")["borradas"] == [] and ruta.exists()
+    assert depurar(proj)["candidatas"] == [] and ruta.exists()
 
 
 @pytest.mark.parametrize("quitar", ["turnos", "resumen_por"])
@@ -165,7 +160,7 @@ def test_una_entrada_a_la_que_le_falta_uno_de_los_dos_campos_no_es_candidata(tmp
     texto = "\n".join(l for l in ruta.read_text(encoding="utf-8").splitlines() if not l.startswith(quitar + ":"))
     ruta.write_text(texto + "\n", encoding="utf-8")
 
-    assert depurar(proj, "--apply")["borradas"] == [] and ruta.exists()
+    assert depurar(proj)["candidatas"] == [] and ruta.exists()
 
 
 CONSERVADA = "conservada: captura apagada, no se conoce el número de turnos"
@@ -180,9 +175,9 @@ def test_una_entrada_conservada_con_la_captura_apagada_no_se_borra_al_reactivarl
     ruta = entrada(proj, "conservada", turnos=0, avisos=[CONSERVADA])
     captura(proj, True)
 
-    resultado = depurar(proj, "--apply")
+    resultado = depurar(proj)
 
-    assert resultado["candidatas"] == [] and resultado["borradas"] == [] and ruta.exists()
+    assert resultado["candidatas"] == [] and ruta.exists()
 
 
 def test_la_decision_de_depurar_no_depende_de_la_configuracion_de_ahora(tmp_path):
@@ -204,26 +199,26 @@ def test_cualquier_marca_de_conservada_por_duda_excluye_la_entrada(tmp_path, avi
     proj, _ = proyecto(tmp_path)
     ruta = entrada(proj, "marcada", turnos=0, avisos=[aviso])
 
-    assert depurar(proj, "--apply")["borradas"] == [] and ruta.exists()
+    assert depurar(proj)["candidatas"] == [] and ruta.exists()
 
 
 def test_la_marca_de_conservada_se_lee_de_la_entrada_aunque_no_sea_el_primer_aviso(tmp_path):
     proj, _ = proyecto(tmp_path)
     ruta = entrada(proj, "marcada", turnos=0, avisos=["otro aviso", CONSERVADA])
 
-    assert depurar(proj, "--apply")["borradas"] == [] and ruta.exists()
+    assert depurar(proj)["candidatas"] == [] and ruta.exists()
 
 
-def test_una_entrada_basura_sin_marca_se_depura_con_la_captura_apagada_si_ella_dice_que_es_basura(tmp_path):
+def test_la_entrada_sin_marca_se_lista_y_se_conserva_con_la_captura_apagada(tmp_path):
     proj, _ = proyecto(tmp_path)
     ruta = entrada(proj, "sin-marca", turnos=0)
     captura(proj, False)
 
-    assert [c["session_id"] for c in depurar(proj, "--apply")["borradas"]] == ["sin-marca"] and not ruta.exists()
+    assert [c["session_id"] for c in depurar(proj)["candidatas"]] == ["sin-marca"] and ruta.exists()
 
 
 def test_un_resumen_manual_o_enriquecido_nunca_se_borra(tmp_path):
     proj, _ = proyecto(tmp_path)
     manual = entrada(proj, "manual", resumen_por="manual", turnos=0, resumen="Resumen escrito a mano")
 
-    assert depurar(proj, "--apply")["borradas"] == [] and manual.exists()
+    assert depurar(proj)["candidatas"] == [] and manual.exists()
