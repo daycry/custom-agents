@@ -52,10 +52,10 @@ def _sha256_lf(ruta):
 
 def test_oraculo_vendorizado_entero_con_commit_y_sha256():
     assert SERVIDOR["origen"] == "repo knowledge-graphs, `server/memory_platform/privacy.py`"
-    assert SERVIDOR["commit"] == "25aa40a56055affb39943e2f931b6727cdcfc988"
-    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "df6eb90"
-    assert SERVIDOR["sha256_bytes_origen"] == "0df10e684d039dd7d17daeddadd44e62403ec1578a2bb167f443c6639bf71924"
-    assert SERVIDOR["sha256"] == "6ee362308d30f97477ba3586cf4c4bf17943a4ab07dd8317c9ffd05f1bbf35aa"
+    assert SERVIDOR["commit"] == "deb9f625e3303c51928a7f080d926df6776c3d20"
+    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "610fae7"
+    assert SERVIDOR["sha256_bytes_origen"] == "3e5a56892b23f2c58ebda733227b665c6bd72861dfa0d6f632820a68260dad80"
+    assert SERVIDOR["sha256"] == "0afc3866f5b19fdac00a520a3116ea3e2cc7dcc49f16932f5ca70db4de7d9d4c"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", SERVIDOR["fecha"])
     assert _sha256_lf(_COPIA_ORACULO) == SERVIDOR["sha256"]
     assert {"has_sensitive", "_assignments", "_assignment_names", "_jwt_spans", "_sanitize_text"} <= set(vars(ORACULO))
@@ -73,18 +73,18 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
     assert set(copias) == {"privacy-client-copy.mjs", _CONTRATO.name}
     for nombre, sha256 in {
         "privacy-client-copy.mjs": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b",
-        _CONTRATO.name: "5f7d432c25178f2e33b77fcff620a5fcd8999e83e81bebba0e7f502b799c7aa5",
+        _CONTRATO.name: "9facd459a11a442ee58c4b03d8726bde8ae35df589c44d4e43f520a66ebf0ea5",
     }.items():
         assert _sha256_lf(FIXTURES / nombre) == copias[nombre]["sha256"] == sha256
         assert copias[nombre]["sha256_bytes_origen"] == sha256
     assert _CONTRATO_PRIVACIDAD["schema"] == "kairos/redaction-cases/v2"
-    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"]) == 1002
-    assert copias[_CONTRATO.name]["commit"] == "25aa40a56055affb39943e2f931b6727cdcfc988"
-    assert copias[_CONTRATO.name]["ultimo_cambio_del_fichero"] == "df6eb90"
-    assert "1002 casos" in copias[_CONTRATO.name]["nota"] and "21 `payload_cases`" in copias[_CONTRATO.name]["nota"]
+    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"]) == 1241
+    assert copias[_CONTRATO.name]["commit"] == "deb9f625e3303c51928a7f080d926df6776c3d20"
+    assert copias[_CONTRATO.name]["ultimo_cambio_del_fichero"] == "610fae7"
+    assert "1241 casos" in copias[_CONTRATO.name]["nota"] and "21 `payload_cases`" in copias[_CONTRATO.name]["nota"]
 
 
-# ---- `client_pending`: el corpus marca 217 casos que Kairos aún no cumplía en su propio cliente ----------------------
+# ---- `client_pending`: el corpus marca 415 casos que Kairos aún no cumplía en su propio cliente ----------------------
 # Este cliente los cumple todos salvo 14 de `<private>` SIN CERRAR (bloque sin cerrar, etiqueta cortada, bloque abierto dentro de
 # un secreto...): la semántica de kairos-mem (descartar hasta el final y ocultar lo posterior) no es de este cliente, que FALLA
 # CERRADO: un `<private>` sin cerrar en la ENTRADA lanza `RedaccionInvalida("bloque_privado")` antes de redactar nada, también
@@ -110,8 +110,8 @@ def _cumple_el_corpus(caso):
             and all(fragmento in salida for fragmento in caso["must_keep"]))
 
 
-def test_el_corpus_marca_217_casos_pendientes_y_todos_de_kairos_mem():
-    assert len(_PENDIENTES) == 217
+def test_el_corpus_marca_415_casos_pendientes_y_todos_de_kairos_mem():
+    assert len(_PENDIENTES) == 415
     assert {caso["client_pending"] for caso in _PENDIENTES} == {"kairos-mem"}
 
 
@@ -1751,3 +1751,64 @@ def test_opcion_con_espacio_ascii_y_unicode(espacio, cola):
     cuerpo, _ = redact.preparar_envio({"structured": {"argv": [entrada]}}, MARCA)
     assert json.loads(cuerpo)["structured"]["argv"] == [esperado]
     assert not oraculo_detecta(json.loads(cuerpo))
+
+
+@pytest.mark.parametrize("obj", [
+    {"ghp_AbCdEfGhIjKlMnOpQrStUvWxYz012345 <private>q": "v", "z": "AFTERSECRETTEXT"},
+    *[{campo: ["curl", "-u", r'user:{"x": "\u003cprivate>q"}', "AFTERSECRETTEXT"]}
+      for campo in ("facts", "evidence", "tags")],
+])
+def test_previa_claves_y_argv(obj):
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_estructura_para(obj, MARCA)
+    assert error.value.codigo == "bloque_privado"
+
+
+def test_previa_coste_nodos():
+    obj = ["password=abc x"] * 100_000
+    inicio = time.process_time()
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_estructura_para(obj, MARCA)
+    cpu = time.process_time() - inicio
+    print("nodos CPU", cpu)
+    assert error.value.codigo == "estructura_excede"
+    assert cpu < 0.5
+
+
+def test_previa_profundidad_antes_de_escanear():
+    obj = "<private>q"
+    for _ in range(17):
+        obj = [obj]
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_estructura_para(obj, MARCA)
+    assert error.value.codigo == "estructura_excede"
+
+
+def test_previa_preserva_texto_excede():
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_estructura_para({"content": "x" * 1_048_577}, MARCA)
+    assert error.value.codigo == "texto_excede"
+
+
+def test_previa_tope_por_cadena():
+    obj = {"structured": {"a": "x" * 619_000, "b": "y" * 619_000}}
+    assert not ORACULO.has_sensitive(obj)
+    assert redact.redactar_estructura_para(obj, MARCA) == obj
+
+
+def test_previa_coste_red_sin_progreso():
+    atributos = "".join(f' a{i}="1"' for i in range(90_000))
+    texto = f'ENV PASSWORD pre<add value="v"{atributos} key="k"/>'
+    inicio = time.process_time()
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_para(texto, MARCA)
+    cpu = time.process_time() - inicio
+    print("red CPU", cpu)
+    assert error.value.codigo == "redaccion_inestable"
+    assert cpu < 15
+
+
+@pytest.mark.parametrize("valor", ["abc", ["abc"], 123, {"x": "abc"}])
+def test_previa_auth_npm(valor):
+    obj = {"structured": {"_auth": valor}}
+    assert redact.redactar_estructura_para(obj, MARCA) == {"structured": {"_auth": MARCA}}
