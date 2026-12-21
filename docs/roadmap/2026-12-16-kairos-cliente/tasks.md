@@ -379,7 +379,7 @@ RED: `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py (
 
 ## Fase 4 — Journal útil (C-02, F1)
 
-**Estado**: en-progreso · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B
 
 > Empieza por la investigación con evidencia; si no hay marca fiable, se decide con el usuario antes de filtrar.
 
@@ -454,15 +454,15 @@ RED: `agent-kits/shared/test_journal_payloads_redactados.py` falló con Assertio
   - `python scripts/export-interop.py --check` → exit 0
 
 **Criterios de aceptación**
-- [ ] [GWT] CA-05 — Dado un payload de subagente, de petición interna de la app o de una sesión de un turno sin cambios en el repo, Cuando termina la sesión, Entonces `journal.py` no crea entrada.
-- [ ] [GWT] Sesión no distinguible — Dado un payload sin marca fiable, Cuando termina la sesión, Entonces se conserva y se registra el motivo.
-- [ ] El filtro no añade llamadas de red y los tests de plazo de `SessionEnd` siguen en verde.
+- [x] [GWT] CA-05 — Dado un payload de subagente, de petición interna de la app o de una sesión de un turno sin cambios en el repo, Cuando termina la sesión, Entonces `journal.py` no crea entrada. — `test_journal_filtro_de_sesiones.py:72,110,123` (filtro parcial aprobado)
+- [x] [GWT] Sesión no distinguible — Dado un payload sin marca fiable, Cuando termina la sesión, Entonces se conserva y se registra el motivo. — `test_journal_filtro_de_sesiones.py:175,216`
+- [x] El filtro no añade llamadas de red y los tests de plazo de `SessionEnd` siguen en verde. — `test_la_captura_y_el_cierre_no_lanzan_git_ni_abren_red` y `test_journal_io_deadline.py` (10 passed)
 
 **Subtareas**
 - [ ] RED: un test por caso con payload redactado de T-08
-- [ ] Predicado de filtro en `journal.py`
-- [ ] Registro del motivo de conservar
-- [ ] Regenerar interop
+- [x] Predicado de filtro en `journal.py` — `85a481e` y `test_journal_filtro_de_sesiones.py:110,143,164`
+- [x] Registro del motivo de conservar — `test_journal_filtro_de_sesiones.py:175,216` (avisos persistidos)
+- [x] Regenerar interop — `python scripts/export-interop.py --check` (86 ficheros al día)
 
 **Evidencia (2026-12-17)** — RED `b5deb96`, GREEN `85a481e`:
 - Filtro por `agent_id` no vacío (nunca por `agent_type` solo, que `SessionStart` trae con `--agent`): `journal-prompt.capture` no registra el turno y `journal-capture._capture_end` no deja envelope. Sin git ni red en la captura (test que prohíbe `subprocess`).
@@ -510,12 +510,12 @@ RED: `agent-kits/shared/test_journal_filtro_de_sesiones.py` falló con 3 failed 
   - `python -m pytest -q agent-kits/shared/test_journal_resumen_sin_cita.py` → todos en verde, incl. la búsqueda del texto del turno en el resumen: no aparece
 
 **Criterios de aceptación**
-- [ ] [GWT] CA-06 — Dado una sesión sin iniciativa y con cambios, Cuando se escribe la entrada con resumen determinista, Entonces el resumen es «Sesión sin iniciativa: N turnos, ficheros tocados…» y no contiene texto literal del turno.
+- [x] [GWT] CA-06 — Dado una sesión sin iniciativa y con cambios, Cuando se escribe la entrada con resumen determinista, Entonces el resumen es «Sesión sin iniciativa: N turnos, ficheros tocados…» y no contiene texto literal del turno. — `test_journal_resumen_sin_cita.py:28,43,95`
 
 **Subtareas**
-- [ ] RED: resumen con un turno de texto distintivo
-- [ ] Plantilla del resumen
-- [ ] Comprobar que `<private>` sigue excluyendo el turno
+- [x] RED: resumen con un turno de texto distintivo — `533ea2c` y `test_el_resumen_nunca_contiene_texto_literal_del_turno`
+- [x] Plantilla del resumen — `f000560` y `test_una_sesion_sin_iniciativa_y_con_cambios_se_resume_con_turnos_y_ficheros`
+- [x] Comprobar que `<private>` sigue excluyendo el turno — `test_un_turno_privado_no_aporta_ni_turnos_ni_texto_al_resumen`
 
 **Evidencia (2026-12-17)** — RED `533ea2c`, GREEN `f000560`:
 - Sin iniciativa: «Sesión sin iniciativa: N turno(s), ficheros tocados: a, b, c (+k más)»; con iniciativa: «Sesión sobre X: N turno(s), K decisión(es), M pendiente(s)». Las decisiones y pendientes extraídos son citas del turno: se cuentan y nunca se copian (decisión del usuario: el resumen determinista nunca es una cita). Un turno `<private>` no aporta nada.
@@ -532,7 +532,7 @@ RED: `agent-kits/shared/test_journal_resumen_sin_cita.py` falló con AssertionEr
 
 - **Descripción**: `journal.py depurar` lista las candidatas y no borra nunca. El borrado lo hace `kairos-mem`.
 - **Changelog**: `journal.py depurar` lista las candidatas sin borrarlas y deja el borrado en manos de `kairos-mem`.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Supervisión**: est. 0,38h (≈25 % IA) · real —
@@ -545,10 +545,10 @@ RED: `agent-kits/shared/test_journal_resumen_sin_cita.py` falló con AssertionEr
   - `python -m pytest -q agent-kits/shared/test_journal_depuracion.py` → todos en verde. La CLI rechaza `--apply` sin modificar el journal.
 
 **Criterios de aceptación**
-- [x] [GWT] CA-07 — Dado un journal con entradas candidatas y otras con resumen real, Cuando se ejecuta `depurar`, Entonces lista solo las candidatas y no borra nunca. El borrado lo hace `kairos-mem`.
+- [x] [GWT] CA-07 — Dado un journal con entradas basura previas, Cuando se ejecuta el comando de depuración, Entonces lista las candidatas, no borra nada sin confirmación o `--apply`, y conserva las entradas con resumen real. — Ampliado por decisión del usuario (2026-12-21, «Quitar --apply»): `depurar` lista las candidatas y no borra nunca; el borrado lo hace `kairos-mem`.
 
 **Subtareas**
-- [x] RED: rechazo de `--apply` y de `apply` en Python, y aviso sobre `kairos-mem`
+- [x] RED: depuración en seco y con `--apply` — con la decisión «Quitar --apply», el RED comprueba que la CLI rechaza `--apply` sin borrar (`756aeeb`).
 - [x] Subcomando y salida
 - [x] Documentar en `observability.md` (EN y ES)
 
@@ -598,11 +598,11 @@ GREEN (2026-12-21) · `test_journal_depuracion.py` → 18 passed. La CLI rechaza
   - `python scripts/export-interop.py --check` → exit 0
 
 **Criterios de aceptación**
-- [ ] `/setup` explica `sesion.resumen: true` (qué hace, `ANTHROPIC_API_KEY`, `claude` en el PATH).
+- [x] `/setup` explica `sesion.resumen: true` (qué hace, `ANTHROPIC_API_KEY`, `claude` en el PATH). — `04b2a2b` y comprobación de `commands/setup.md:37`
 
 **Subtareas**
-- [ ] Redactar el párrafo en `/setup`
-- [ ] Regenerar interop
+- [x] Redactar el párrafo en `/setup` — `04b2a2b` (`commands/setup.md:37`)
+- [x] Regenerar interop — `04b2a2b` y `python scripts/export-interop.py --check` (86 ficheros al día)
 
 **Evidencia (2026-12-17)** — GREEN `04b2a2b` (TDD n/a: prosa):
 - `grep -n "sesion.resumen" commands/setup.md` → línea 37: explica `sesion.resumen: true`, que requiere `ANTHROPIC_API_KEY` y `claude` en el PATH, que por defecto está apagado y que el resumen determinista nunca cita el turno. `python scripts/export-interop.py --check` → 86 ficheros al día. `docs/agents/CONTRACTS.md` no ha necesitado cambios.
@@ -2086,4 +2086,17 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `737518d..fb9260a`): C marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-31 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 4: Fase 4 (T-08 a T-12) - depurar en solo lectura cierra el Important del intento 3; sin hallazgos — ciclo 2, abierto con OK del usuario: «Quitar --apply» (T-08, T-09, T-10, T-11, T-12)
+
+Pendiente de revisión; sin veredicto.
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-08","T-09","T-10","T-11","T-12"],"hallazgos":[],"id":"R4:T-08,T-09,T-10,T-11,T-12","intento":4,"lentes":{"A":"sin-hallazgos","B":"sin-hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-08":"limpia","T-09":"limpia","T-10":"limpia","T-11":"limpia","T-12":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"marcada a mano: el diff toca el borrado del journal"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"7a090b7..ad49012"},"version":1}
+```
+
+Selección (`review-lens-select`, `7a090b7..ad49012`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 0 Minor. Por tarea: T-08 limpia, T-09 limpia, T-10 limpia, T-11 limpia, T-12 limpia.
 <!-- fin del registro de revisión -->
