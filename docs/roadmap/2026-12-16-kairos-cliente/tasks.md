@@ -1430,7 +1430,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 ## Fase 8 — Cierre transversal (C-07, parte final)
 
-**Estado**: en-revision · **Estimado**: 6,3h IA · **Real**: — · **Coste est.**: 36 € · **Tokens est.**: 4,52M · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 6,3h IA · **Real**: — · **Coste est.**: 36 € · **Tokens est.**: 4,52M · **Lentes**: A + B
 
 > Documentación, CHANGELOG, interop, réplica Linux y mantenimiento del ciclo: la parte de C-07 que la evaluación reparte al cierre. La migración a la v5.0.0 y el marketplace pasan a `memoria-proveedor`.
 
@@ -1479,7 +1479,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 - **Descripción**: Replicar `ci.yml` en `python:3.11-slim` (normalizando CRLF con `git -c core.autocrlf=false archive`) y correr linter, evals y suites. Ningún rojo «de siempre» se acepta: se investiga y se arregla. El mismo método se aplica al cierre de cada fase.
 - **Changelog**: La iniciativa pasa la integración continua en Linux antes de publicarse.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tiempo humano**: est. 1,87h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real —
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
@@ -2107,4 +2107,25 @@ Pendiente de revisión; sin veredicto.
 
 Selección (`review-lens-select`, `7b2fe18..4f30530`): C marcada · D no marcada.
 Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 6 Minor. Por tarea: T-31 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 7: T-31 ciclo 3 - corpus deb9f62 y 6 Minor cerrados; 2 Important que fallan cerrado (corte temprano de la red, suite de codificacion) y 3 Minor — ciclo 3, abierto con OK del usuario: «Revendorizar y ciclo nuevo» (T-31)
+
+**Veredicto del plugin**: gaps (T-31)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-31"],"hallazgos":[{"correccion":"medir el progreso por lo detectado o por cambio de texto, no por caracteres sin marcador; casos de marcadores contiguos y bloques cerrados seguidos","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:2489-2504","gap":"el corte temprano de la red mide el progreso como caracteres sin marcador; si una pasada del servidor solo fusiona marcadores contiguos no baja y salta redaccion_inestable en entradas que antes convergian y el servidor acepta sin ocultar (password con dos bloques private cerrados seguidos o dos marcadores seguidos); falla cerrado sin fuga pero rechaza texto ya redactado de journal y outbox","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-31"]},{"correccion":"exencion nominal por ruta y sha256 fijado en el bloque compartido es_pieza, replicada literal en el linter y en el test; la copia no se edita","estado":"pendiente","evidencia":"agent-kits/shared/redact_comprobador.py; tests/test_console_encoding.py:817-829","gap":"la copia revendorizada del comprobador contiene caracteres no ASCII y tests/test_console_encoding.py falla 8 tests sobre ella (8 failed, 796 passed): una suite de CI en rojo, no solo un aviso del linter","grado":"Important","id":"H2","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-31"]},{"correccion":"normalizar tuplas a listas antes de la comprobacion previa","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:2380","gap":"un private sin cerrar dentro de una tupla que es valor de una clave secreta ya no falla cerrado, porque la comprobacion cadena a cadena delega en el recorrido del servidor que solo mira dict y list; el secreto se redacta pero las cadenas posteriores salen (CWE-693)","grado":"Minor","id":"H3","origen":["C"],"reclasificado_desde":null,"tareas":["T-31"]},{"correccion":"citar 04fd6a3 y 1a630a3","estado":"pendiente","evidencia":"docs/roadmap/2026-12-16-kairos-cliente/tasks.md:1559,1562","gap":"el ledger cita como RED y GREEN los commits del repo auxiliar de Codex, que no estan en la rama (los reales son 04fd6a3 y 1a630a3)","grado":"Minor","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-31"]},{"correccion":"sacar el caso de la lista y corregir los recuentos en test, fixture y ledger","estado":"pendiente","evidencia":"agent-kits/shared/test_redact_para.py:197,260; agent-kits/shared/fixtures/redaction-server-copy.json:27","gap":"recuentos inexactos: un caso de PowerShell esta en la lista de sobre-redaccion pero ya cumple must_keep (52 y 1170, no 53 y 1169) y la nota sigue diciendo 38 casos","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-31"]}],"id":"R7:T-31","intento":7,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-31":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"marcada a mano: el diff toca la redaccion de secretos"},"D":{"marcada":false,"motivo":"el coste lo midieron B y C"},"rango":"66e8a88..1ad036a"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | el corte temprano de la red mide el progreso como caracteres sin marcador; si una pasada del servidor solo fusiona marcadores contiguos no baja y salta redaccion_inestable en entradas que antes convergian y el servidor acepta sin ocultar (password con dos bloques private cerrados seguidos o dos marcadores seguidos); falla cerrado sin fuga pero rechaza texto ya redactado de journal y outbox (B) | T-31 | pendiente: medir el progreso por lo detectado o por cambio de texto, no por caracteres sin marcador; casos de marcadores contiguos y bloques cerrados seguidos | agent-kits/shared/redact.py:2489-2504 |
+| 2 | Important | la copia revendorizada del comprobador contiene caracteres no ASCII y tests/test_console_encoding.py falla 8 tests sobre ella (8 failed, 796 passed): una suite de CI en rojo, no solo un aviso del linter (A, B) | T-31 | pendiente: exencion nominal por ruta y sha256 fijado en el bloque compartido es_pieza, replicada literal en el linter y en el test; la copia no se edita | agent-kits/shared/redact_comprobador.py; tests/test_console_encoding.py:817-829 |
+| 3 | Minor | un private sin cerrar dentro de una tupla que es valor de una clave secreta ya no falla cerrado, porque la comprobacion cadena a cadena delega en el recorrido del servidor que solo mira dict y list; el secreto se redacta pero las cadenas posteriores salen (CWE-693) (C) | T-31 | pendiente: normalizar tuplas a listas antes de la comprobacion previa | agent-kits/shared/redact.py:2380 |
+| 4 | Minor | el ledger cita como RED y GREEN los commits del repo auxiliar de Codex, que no estan en la rama (los reales son 04fd6a3 y 1a630a3) (A) | T-31 | pendiente: citar 04fd6a3 y 1a630a3 | docs/roadmap/2026-12-16-kairos-cliente/tasks.md:1559,1562 |
+| 5 | Minor | recuentos inexactos: un caso de PowerShell esta en la lista de sobre-redaccion pero ya cumple must_keep (52 y 1170, no 53 y 1169) y la nota sigue diciendo 38 casos (A) | T-31 | pendiente: sacar el caso de la lista y corregir los recuentos en test, fixture y ledger | agent-kits/shared/test_redact_para.py:197,260; agent-kits/shared/fixtures/redaction-server-copy.json:27 |
+
+Selección (`review-lens-select`, `66e8a88..1ad036a`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 2 Important, 3 Minor. Por tarea: T-31 con hallazgos.
 <!-- fin del registro de revisión -->
