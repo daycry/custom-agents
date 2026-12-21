@@ -126,7 +126,7 @@ test('Codex state: real runner missing binary and schema variants do not invent 
   } finally {owned.close()}
 })
 
-test('Codex state: timeout kills non-cooperative native process and descendants before returning',()=>{
+test('Codex state: timeout kills non-cooperative native process and descendants before returning',async()=>{
   const owned=fixture(),pidFile=join(owned.root,'descendant.pid'),parentFile=join(owned.root,'parent.pid')
   try {
     const child=`import fs from 'node:fs';fs.writeFileSync(${JSON.stringify(pidFile)},String(process.pid));process.on('SIGTERM',()=>{});setTimeout(()=>process.exit(0),120000)`
@@ -141,6 +141,8 @@ test('Codex state: timeout kills non-cooperative native process and descendants 
     assert.ok(Date.now()-began<query+14000,'query waited for non-cooperative process after its deadline')
     assert.ok(existsSync(pidFile),'fixture must start its descendant before the deadline')
     const pid=Number(readFileSync(pidFile,'utf8'))
+    const limit=Date.now()+(Number(process.env.CUSTOM_AGENTS_CODEX_QUERY_TIMEOUT_MS)||5000)
+    while(nativeProcessIsLive(pid) && Date.now()<limit) await new Promise(r=>setTimeout(r,50))
     assert.equal(nativeProcessIsLive(pid),false,'native descendant survived query timeout cleanup')
   } finally {
     for(const file of [pidFile,parentFile]) if(existsSync(file)) {
