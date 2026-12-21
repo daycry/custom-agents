@@ -1559,6 +1559,9 @@ RED: `test_redact_para.py::test_previa_*`, copias y `test_redact_propiedad.py::t
 - **Ciclo 3 (2026-12-21)**. RED `ba28f08c`. Kairos admite sobre-redacción. En `deb9f62` hay 1169 salidas conformes, 5 errores previstos, 14 cierres por bloque abierto y 53 sobre-redacciones (15 nuevas). Se corrigieron 19 casos con fragmentos visibles. En 21 payloads hay 4 salidas, 2 rechazos previstos y 15 cierres por bloque abierto.
 - **Archivos ampliados**. El test transversal distingue dos literales OAuth del detector HTTP, con SHA fijado y control de imports.
 
+- **GREEN de redacción** `9a68e14d` (commits en bundle local por índice sin escritura). Clave y argv → bloque_privado, topes antes de escanear (4,25 → <0,01 s CPU), texto_excede intacto, 2 × 619k aceptados, XML → redaccion_inestable (77,344 → 7,859 s CPU), _auth oculto en los cuatro tipos. 15/15 verdes.
+- Redacción (a/b/c) y egreso 2563 passed. Total -n 4 rc 1 con 3442 passed, 5 skipped, 289 failed y 111 errors en transversal y knowledge-services (WinError 5 en ACL, entre otros). Temporales con ACL heredada. Ledger 0 incoherencias, alcance 9/9, lint e interop rc 0. Puerta integral pendiente.
+
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.
