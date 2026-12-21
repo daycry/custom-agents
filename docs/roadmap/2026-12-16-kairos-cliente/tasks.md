@@ -1430,7 +1430,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 ## Fase 8 — Cierre transversal (C-07, parte final)
 
-**Estado**: en-progreso · **Estimado**: 6,3h IA · **Real**: — · **Coste est.**: 36 € · **Tokens est.**: 4,52M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 6,3h IA · **Real**: — · **Coste est.**: 36 € · **Tokens est.**: 4,52M · **Lentes**: A + B
 
 > Documentación, CHANGELOG, interop, réplica Linux y mantenimiento del ciclo: la parte de C-07 que la evaluación reparte al cierre. La migración a la v5.0.0 y el marketplace pasan a `memoria-proveedor`.
 
@@ -1479,7 +1479,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 - **Descripción**: Replicar `ci.yml` en `python:3.11-slim` (normalizando CRLF con `git -c core.autocrlf=false archive`) y correr linter, evals y suites. Ningún rojo «de siempre» se acepta: se investiga y se arregla. El mismo método se aplica al cierre de cada fase.
 - **Changelog**: La iniciativa pasa la integración continua en Linux antes de publicarse.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 1,87h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real —
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
@@ -2107,4 +2107,26 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `cff96b3..395c013`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 4 Important, 2 Minor. Por tarea: T-31 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 6: T-31 ciclo 2 - intento 5 corregido y clase cerrada; 0 Critical, 0 Important y 6 Minor del lado seguro (T-31)
+
+Pendiente de revisión; sin veredicto.
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-31"],"hallazgos":[{"correccion":"comprobar las claves de primer nivel y las listas como argv igual que el resto","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:2335,2340-2356","gap":"la comprobacion previa trata cualquier dict de redactar_estructura_para como payload raiz: no mira sus claves de primer nivel y parte por elementos las listas de facts, evidence y tags, asi que un private sin cerrar ahi pasa por la API publica; no se alcanza desde las vias de Kairos y el servidor tampoco lo oculta (CWE-359)","grado":"Minor","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-31"]},{"correccion":"aplicar los topes de nodos y profundidad antes de la comprobacion previa","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:2713-2714","gap":"la comprobacion previa recorre y serializa la estructura entera antes de aplicar los topes de nodos y profundidad: una lista de 100 000 elementos tarda 5 s en vez de 0,03 s antes de fallar cerrado (CWE-400)","grado":"Minor","id":"H2","origen":["C"],"reclasificado_desde":null,"tareas":["T-31"]},{"correccion":"dejar pasar RedaccionInvalida sin envolverla","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:2384,2388","gap":"texto_excede lanzado dentro de la comprobacion previa lo recaptura el except de ValueError y sale como comprobador_rechaza; sin fuga","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-31"]},{"correccion":"comprobar cada cadena por separado como hace el servidor","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:2358","gap":"structured, el resto de un hecho y los metadatos se comprueban como una sola cadena JSON y no cadena a cadena como el servidor: dos campos de 619k o un JSON anidado 8 veces fallan cerrado cuando el servidor los acepta; hoy no se alcanza desde kairos","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-31"]},{"correccion":"cortar antes el bucle cuando una pasada no reduce lo detectado","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:2452,2464-2475","gap":"las 64 pasadas de la red multiplican el peor caso: una linea de unos 979k caracteres tarda 69 s de CPU en acabar en redaccion_inestable frente a 11 s antes","grado":"Minor","id":"H5","origen":["B"],"reclasificado_desde":null,"tareas":["T-31"]},{"correccion":"tratar _auth como clave secreta en la via de estructuras","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:2713","gap":"previo, no lo introduce el diff: redactar_estructura_para deja en claro el valor de una clave _auth de npm dentro de structured, y el servidor no sanea structured (CWE-312)","grado":"Minor","id":"H6","origen":["C"],"reclasificado_desde":null,"tareas":["T-31"]}],"id":"R6:T-31","intento":6,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-31":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"marcada a mano: el diff toca la redaccion de secretos"},"D":{"marcada":false,"motivo":"el coste lo midieron B y C"},"rango":"7b2fe18..4f30530"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | la comprobacion previa trata cualquier dict de redactar_estructura_para como payload raiz: no mira sus claves de primer nivel y parte por elementos las listas de facts, evidence y tags, asi que un private sin cerrar ahi pasa por la API publica; no se alcanza desde las vias de Kairos y el servidor tampoco lo oculta (CWE-359) (C) | T-31 | pendiente: comprobar las claves de primer nivel y las listas como argv igual que el resto | agent-kits/shared/redact.py:2335,2340-2356 |
+| 2 | Minor | la comprobacion previa recorre y serializa la estructura entera antes de aplicar los topes de nodos y profundidad: una lista de 100 000 elementos tarda 5 s en vez de 0,03 s antes de fallar cerrado (CWE-400) (C) | T-31 | pendiente: aplicar los topes de nodos y profundidad antes de la comprobacion previa | agent-kits/shared/redact.py:2713-2714 |
+| 3 | Minor | texto_excede lanzado dentro de la comprobacion previa lo recaptura el except de ValueError y sale como comprobador_rechaza; sin fuga (B) | T-31 | pendiente: dejar pasar RedaccionInvalida sin envolverla | agent-kits/shared/redact.py:2384,2388 |
+| 4 | Minor | structured, el resto de un hecho y los metadatos se comprueban como una sola cadena JSON y no cadena a cadena como el servidor: dos campos de 619k o un JSON anidado 8 veces fallan cerrado cuando el servidor los acepta; hoy no se alcanza desde kairos (B) | T-31 | pendiente: comprobar cada cadena por separado como hace el servidor | agent-kits/shared/redact.py:2358 |
+| 5 | Minor | las 64 pasadas de la red multiplican el peor caso: una linea de unos 979k caracteres tarda 69 s de CPU en acabar en redaccion_inestable frente a 11 s antes (B) | T-31 | pendiente: cortar antes el bucle cuando una pasada no reduce lo detectado | agent-kits/shared/redact.py:2452,2464-2475 |
+| 6 | Minor | previo, no lo introduce el diff: redactar_estructura_para deja en claro el valor de una clave _auth de npm dentro de structured, y el servidor no sanea structured (CWE-312) (C) | T-31 | pendiente: tratar _auth como clave secreta en la via de estructuras | agent-kits/shared/redact.py:2713 |
+
+Selección (`review-lens-select`, `7b2fe18..4f30530`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 6 Minor. Por tarea: T-31 limpia.
 <!-- fin del registro de revisión -->
