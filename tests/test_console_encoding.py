@@ -57,15 +57,29 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONSOLE_MARK = 'reconfigure(encoding="utf-8", errors="replace")'
 
 
-def es_pieza(rel):
+def es_pieza(rel, root=None):
     """¿`rel` es una pieza del plugin a la que aplican las reglas de consola (CONVENTIONS 8)?
 
     Fuera del criterio, y solo esto:
       - las suites: basename que empieza por `test_` (no imprimen a la consola de nadie);
       - cualquier ruta con un segmento de directorio `fixtures`: es código del proyecto CONSUMIDOR
-        simulado (lo que ejecutan los evals), no una pieza nuestra, y su salida no es nuestra.
+        simulado (lo que ejecutan los evals), no una pieza nuestra, y su salida no es nuestra;
+      - el comprobador vendorizado, solo si coincide con el SHA-256 LF de su ficha.
     """
     partes = rel.replace("\\", "/").split("/")
+    if partes == ["agent-kits", "shared", "redact_comprobador.py"]:
+        import hashlib
+        from pathlib import Path
+
+        base = Path(root) if root is not None else Path(__file__).resolve().parents[1]
+        copia = base.joinpath(*partes)
+        try:
+            ficha = copia.parent / "fixtures" / "redaction-server-copy.json"
+            esperado = json.loads(ficha.read_text(encoding="utf-8"))["sha256"]
+            contenido = copia.read_bytes().replace(b"\r\n", b"\n")
+        except (OSError, ValueError, KeyError, TypeError):
+            return True
+        return hashlib.sha256(contenido).hexdigest() != esperado
     return not partes[-1].startswith("test_") and "fixtures" not in partes[:-1]
 
 
@@ -276,7 +290,7 @@ def versionados(root):
     if r.returncode != 0:
         return None
     rels = [x for x in r.stdout.decode("utf-8", "replace").split("\0") if x]
-    return sorted(rel for rel in rels if es_pieza(rel))
+    return sorted(rel for rel in rels if es_pieza(rel, root))
 
 
 def _no_ascii(path):
@@ -1107,7 +1121,7 @@ def test_el_descubridor_encuentra_los_scripts_conocidos():
     assert not any(ord(c) > 127 for c in cuerpo), (
         "el cuerpo de pick_asset.py debe seguir siendo ASCII puro: es lo que hace de este caso la "
         "prueba de que el criterio no puede depender del fuente")
-    # El criterio no tiene lista de excluidos: `es_pieza` saca por FORMA (basename `test_*`, o
+    # Además de la copia fijada por SHA, `es_pieza` saca por FORMA (basename `test_*`, o
     # cualquier segmento `fixtures`), así que un fixture nuevo bajo otro `…/fixtures/` también queda
     # fuera — antes solo estaba fuera la ruta hardcodeada `evals/fixtures/project/src/app.py` (T-04).
     assert "evals/fixtures/project/src/app.py" not in SCRIPTS, "el fixture del proyecto ajeno queda fuera"

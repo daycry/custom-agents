@@ -214,15 +214,29 @@ _DOC_EXCLUIDO = ("docs/roadmap/", "docs/examples/") + PREFIJOS_MEMORIA_LOCAL
 CONSOLE_MARK = 'reconfigure(encoding="utf-8", errors="replace")'
 
 
-def es_pieza(rel):
+def es_pieza(rel, root=None):
     """¿`rel` es una pieza del plugin a la que aplican las reglas de consola (CONVENTIONS 8)?
 
     Fuera del criterio, y solo esto:
       - las suites: basename que empieza por `test_` (no imprimen a la consola de nadie);
       - cualquier ruta con un segmento de directorio `fixtures`: es código del proyecto CONSUMIDOR
-        simulado (lo que ejecutan los evals), no una pieza nuestra, y su salida no es nuestra.
+        simulado (lo que ejecutan los evals), no una pieza nuestra, y su salida no es nuestra;
+      - el comprobador vendorizado, solo si coincide con el SHA-256 LF de su ficha.
     """
     partes = rel.replace("\\", "/").split("/")
+    if partes == ["agent-kits", "shared", "redact_comprobador.py"]:
+        import hashlib
+        from pathlib import Path
+
+        base = Path(root) if root is not None else Path(__file__).resolve().parents[1]
+        copia = base.joinpath(*partes)
+        try:
+            ficha = copia.parent / "fixtures" / "redaction-server-copy.json"
+            esperado = json.loads(ficha.read_text(encoding="utf-8"))["sha256"]
+            contenido = copia.read_bytes().replace(b"\r\n", b"\n")
+        except (OSError, ValueError, KeyError, TypeError):
+            return True
+        return hashlib.sha256(contenido).hexdigest() != esperado
     return not partes[-1].startswith("test_") and "fixtures" not in partes[:-1]
 
 
@@ -934,7 +948,7 @@ def _py_del_plugin(root):
                 continue
             p = os.path.join(dp, f)
             rel = os.path.relpath(p, root).replace(os.sep, "/")
-            if es_pieza(rel):
+            if es_pieza(rel, root):
                 out.append((p, rel))
     return sorted(out, key=lambda t: t[1])
 

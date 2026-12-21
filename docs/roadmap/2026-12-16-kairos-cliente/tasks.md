@@ -1503,66 +1503,28 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 - **Notas** (completo en `2558d86:<ledger>`): `Archivos` ampliado (2026-12-17, a peticion del coordinador) con los ficheros del corpus de redaccion de Kairos; el corpus vendorizado sigue al commit de su rama de identidad, con su hash junto a la copia y en el test.
 - **Decision de redaccion (2026-12-17, coordinador)**: el gap de los 32 casos del corpus `9881e52` se resuelve en el CLIENTE: journal local, outbox y dead-letter guardan el texto antes de llegar a Kairos. RED `1db2eec`, GREEN `cb6f68e`; completo en `2558d86`.
-- **Los 38 casos de sobre-redaccion** quedan en lista con su motivo: ninguno quita prosa sin parecido a un secreto (valores con forma de clave, placeholders en contexto de secreto, comentarios y anclas YAML). Siguen en 38 con `5443126` y `25aa40a`. Completo en `2558d86`.
+- **Los 52 casos de sobre-redacción** de `deb9f62` se justifican en la lista cerrada (38 en `25aa40a`, detalle en `2558d86`).
 - **Decision de vendorizar el comprobador (2026-12-18, a revisar)**: `redact_comprobador.py` copia byte a byte el comprobador del servidor (sha256 fijado) como red de seguridad y, desde el intento 5, como regla sobre la entrada original. GREEN `13db8f5`; completo en `2558d86`.
 - **Replica de CI (2026-12-17)**: `docs/guides/memory.md` y su espejo EN quedan como estaban (el manual PDF depende de esa guia: `check-handbook` fallo con `source_changed`); `test_ledger_write_hitos` reintenta el exit 4 documentado. Completo en `2558d86`.
 
-- **Evidencia (corpus de redacción de Kairos 9881e52, 2026-12-17, superada)**: RED `1de5378`, GREEN `e3552b8`; `git show 2558d86:<ledger>`.
-
-- **Evidencia (corpus de redacción entero, 2026-12-17, superada)**: RED `1db2eec`, GREEN `cb6f68e`; `git show 2558d86:<ledger>`.
-
-RED: `agent-kits/shared/test_ledger_write_cancelacion.py` falló con 2 failed, 4 passed (`state cancelado` y `reconcile` no escriben `Cerrada` en una tarea cancelada; el archivador la exige) · 2026-12-17.
-
-- **Evidencia (plugin: Cerrada en las canceladas, 2026-12-17, superada)**: RED `1d35443`, GREEN `842a2eb`; `git show 2558d86:<ledger>`.
-
-RED: `agent-kits/shared/test_redact_para.py` falló con corpus de redaccion 9881e52: 3 failed (hash y commit de la copia, los 5 casos pendientes de kairos-mem y el recuento de saltados aun no existen en la copia vendorizada) · 2026-12-17.
-
-
-RED: `agent-kits/shared/test_redact_para.py` falló con corpus de redaccion entero con el oraculo en 9881e52: 32 failed (named-env-*, named-xml-*, named-unicode-small (…; completo en `814d80c`) · 2026-12-17.
-
-
-RED: `agent-kits/shared/test_redact_cabecera_sensible_anidada.py` falló con 22 failed, 7 passed: el secreto de una asignacion sensible pegada tras otra (hunter2xyz) salia en las 6 reproducciones y en 15 variantes · 2026-12-17.
-
-
-RED: `agent-kits/shared/test_redact_para.py (corpus, oraculo y cliente revendorizados a 5443126)` falló con 2 failed: el corpus pasa de 5 a 28 casos con client_pending (14 son private-* de kairos-mem y 14 named-* que e (…; completo en `814d80c`) · 2026-12-17.
-
-- **Evidencia (fix1, 2026-12-18, superada)**: RED `8cd5c4e` y `cda630f`, GREEN `28247c1`; `git show 2558d86:<ledger>`.
-
-RED: `agent-kits/shared/test_redact_cabecera_sensible_anidada.py` falló con 14 failed: el secreto del exterior sale cuando una cabecera sensible empieza en el valor o pegada a caracteres (…; completo en `814d80c`) · 2026-12-18.
-
-- **Evidencia (fix2, 2026-12-18, superada)**: RED `fcc3654`, GREEN `4308e4f`; `git show 2558d86:<ledger>`.
-
-RED: `agent-kits/shared/test_redact_propiedad.py y test_redact_cierre_de_clase.py (corpus v2 de Kairos 25aa40a)` falló con 10 failed: 108 casos del corpus y 578 del fuzz salen del cliente aun detectados por el servidor, 51 secretos q (…; completo en `814d80c`) · 2026-12-18.
-
-- **Evidencia (ciclo nuevo: corpus v2 25aa40a, propiedad, G1 y G2, 2026-12-18, superada)**: RED `2f94aa1`, GREEN `13db8f5` y `2558d86`; `git show 2558d86:<ledger>`.
-
-RED: `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py y test_redact_propiedad.py (familia de cabeceras reabiertas)` falló con 11 failed y el fuzz diferencial con 1121 secretos que 66f4c31 redactaba: coste cuadratico del XML (20k a 80k t (…; completo en `814d80c`) · 2026-12-18.
-
-- **Evidencia (intento 4, 2026-12-18, superada)**: RED `814d80c`, GREEN `4a495b4`; salida completa en `git show 4a495b4:<ledger>`.
-
-RED: `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py (texto que crece al redactar)` falló con 2 failed: un texto de 1 045 025 caracteres crece a 1 900 025 al redactar y salta la red con hunter2xyz en claro · 2026-12-18.
-
-- **Evidencia (I3(b) abierto, 2026-12-18, superada)**: RED `1686fa8`, GREEN `395c013`; salida completa en `git show 395c013:<ledger>`.
-
-RED: `agent-kits/shared/test_redact_cobertura_xml_y_cabeceras_reabiertas.py y test_redact_propiedad.py (propiedad c)` falló con 15 failed y 2 del fuzz: sin la regla del comprobador sobre la entrada original salen la comilla suelta tras una cabecera, el private oculto en 7 niveles, en argv de curl y en structured, la serie XML cortada a 200 caracteres y la cache de comillas triple/simple · 2026-12-18.
-
-**Evidencia intento 5 (2026-12-18)** — RED `ad6af66`, GREEN el commit siguiente:
-- **Regla estructural** (`_comprobar_en_el_servidor`, en `redactar_para` y `redactar_estructura_para`/`preparar_envio`): el comprobador vendorizado se pasa sobre la ENTRADA original en un ámbito privado propio, con las cadenas en el orden del envío y `structured` serializado. (i) lo que el servidor rechaza falla cerrado con su mismo código; (ii) `scope.hidden` (su lógica de bloque abierto: escapes `\u003c`, 16 niveles, claves, argv de curl, miembros secretos) falla con `bloque_privado`. Se retira `_validar_privados_en_estructura`.
-- Los 4 repros del I4, la comilla suelta (`passphrase=X-Api-Key: "hunter2xyz`) y el `preparar_envio` de `structured` fallan cerrado; lo que el servidor acepta sin ocultar nada pasa (test negativo). Propiedad (c) en corpus y fuzz: corpus 1002 → 14 por (ii) y 5 por (i) (casos `error` esperados); fuzz de 12 000 (antes 20 000: 600 y 604; baja por el límite de 60 s de CPU) → 353 por (ii) y 369 por (i), 0 por otra causa.
-- **XML:** `_corta_la_serie` sin tope de 200 caracteres y `_formas_xml_por_cercania` (claves y `value=` por separado, misma etiqueta si no hay `<`/`>` entre ambos, lineal): `value` antes o después a 0, 64 y 600 huecos, y sin comillas. El generador del fuzz añade atributos sin comillas, huecos de 200 a 2000 caracteres, `value` antes de `key` y una comilla sin pareja: diferencial contra `66f4c31` en 0.
-- **Comillas:** una sola clave de cache `_clave_sin_cierre` para la triple y la simple, y la comilla de una cabecera reabierta solo se salta si cae DENTRO de lo ya sustituido. Elemento `>` reabierto mide desde su inicio. La red sustituye hasta estabilizarse (64 pasadas).
-- Costes: `sig: |` y `\u0070` vuelven a 1 MiB; `- password: a` queda en 512 KiB.
-- `pytest -n 4` (`test_redact*.py`, canario transversal, egress, `test_episodic_sync` y proyecciones, nombres y payload npm): `2809 passed`, rc=0.
+- RED → GREEN (17–18 dic., detalle en `2558d86`): corpus `1de5378` → `e3552b8`, `1db2eec` → `cb6f68e`. Canceladas `1d35443` → `842a2eb`.
+- Cabeceras y corpus, RED → GREEN: `8cd5c4e` y `cda630f` → `28247c1`, `fcc3654` → `4308e4f`. Propiedad v2 `2f94aa1` → `13db8f5` y `2558d86`.
+- XML lineal y cabeceras `814d80c` → `4a495b4`. Cierre por crecimiento sobre el tope `1686fa8` → `395c013`.
+- Intento 5, RED `ad6af66` → GREEN `4f30530`. Comprobación original, propiedad (c), XML sin corte y caché de comillas. 2809 passed, rc 0.
 
 RED: `test_redact_para.py::test_previa_*`, copias y `test_redact_propiedad.py::test_el_corpus_v2_trae_*` fallaron con 15 failed en 143,10 s · 2026-12-21. Claves y argv sin excepción, nodos 4,25 s CPU, profundidad tardía, texto_excede envuelto, dos campos rechazados, red 77,344 s CPU, _auth visible y corpus de 1002 en vez de 1241.
 
-- **Ciclo 3 (2026-12-21)**. RED `ba28f08c`. Kairos admite sobre-redacción. En `deb9f62` hay 1169 salidas conformes, 5 errores previstos, 14 cierres por bloque abierto y 53 sobre-redacciones (15 nuevas). Se corrigieron 19 casos con fragmentos visibles. En 21 payloads hay 4 salidas, 2 rechazos previstos y 15 cierres por bloque abierto.
+- **Ciclo 3 (2026-12-21)**. RED `04fd6a3`. Kairos admite sobre-redacción. En `deb9f62` hay 1170 salidas conformes, 5 errores previstos, 14 cierres por bloque abierto y 52 sobre-redacciones (14 nuevas). Se corrigieron 19 casos con fragmentos visibles. En 21 payloads hay 4 salidas, 2 rechazos previstos y 15 cierres por bloque abierto.
 - **Archivos ampliados**. El test transversal distingue dos literales OAuth del detector HTTP, con SHA fijado y control de imports.
 
-- **GREEN de redacción** `9a68e14d` (commits en bundle local por índice sin escritura). Clave y argv → bloque_privado, topes antes de escanear (4,25 → <0,01 s CPU), texto_excede intacto, 2 × 619k aceptados, XML → redaccion_inestable (77,344 → 7,859 s CPU), _auth oculto en los cuatro tipos. 15/15 verdes.
+- **GREEN de redacción** `1a630a3`. Clave y argv → bloque_privado, topes antes de escanear (4,25 → <0,01 s CPU), texto_excede intacto, 2 × 619k aceptados, XML → redaccion_inestable (77,344 → 7,859 s CPU), _auth oculto en los cuatro tipos. 15/15 verdes.
 - Redacción (a/b/c) y egreso 2563 passed. Total -n 4 rc 1 con 3442 passed, 5 skipped, 289 failed y 111 errors en transversal y knowledge-services (WinError 5 en ACL, entre otros). Temporales con ACL heredada. Ledger 0 incoherencias, alcance 9/9, lint e interop rc 0. Puerta integral pendiente.
 
 RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion por sha y test_la_lista_de_excepciones (ciclo 3, 2026-12-21) → 8 failed, rc 1. Cuatro fusiones y fuzz con redaccion_inestable, tupla sin rechazo, copia incluida y 53 excepciones en vez de 52.
+- **Fix1 del ciclo 3** (RED `11bdd97`, revisión `737518d`). El corte compara el texto completo. Convergen las cuatro fusiones y el fuzz (c). XML de 978930 caracteres, 90000 atributos → redaccion_inestable en 5,344 s CPU (<15).
+- Consola: solo se exime la ruta del comprobador con SHA-256 LF fijado. El mutante vuelve al control. Tuplas normalizadas antes del escaneo → bloque_privado.
+- Corregidos los SHA del ciclo 3 y el recuento de PowerShell (1170 conformes, 52 sobre-redacciones). Regresiones y coste: 9 passed, rc 0.
+- Fix1 sobre `11bdd97`: pytest -n 4 → 3491 passed, 27 failed (rc 1). 24 de transversal por icacls y 3 de captura nativa por spawn EPERM (consola aislada 794 passed, 3 failed). Lint 0 errores/avisos, interop 86 al día, evals 235 casos, ledger 0 incoherencias y alcance 7/7 sobre `737518d`. Puerta integral pendiente.
 
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
@@ -1593,47 +1555,16 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 
 **Deuda recibida (revisión intento 2 de la Fase 5, 2026-12-17; 4 Minor de T-34)**: (1) **prioridad alta, regresión**: una `category` en forma de lista tumba la sincronización con TypeError y además se ignora la clave `categoria` (`episodic_relations.py:132`; `curator-gate.py:308`); (2) `_relativa` no normaliza `..` y las rutas con `$HOME` o `%USERPROFILE%` se envían tal cual (`episodic_relations.py:75-80`); (3) el filtro del adaptador comprueba el texto antes de `strip()` (`kairos.py:1659` frente a `:1668`); (4) una ruta absoluta fuera de las comillas invertidas viaja en `evidence_quote` (`episodic_relations.py:104`).
 
-- **Evidencia (parcial, superada)**: RED de75e50, GREEN ac9e07a. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1586-1591.
+- Evidencia superada, RED → GREEN (`66e8a88`): lanzamiento `de75e50` → `ac9e07a`, recertificación `9c9e63e` → `229e2be`.
 
-
-- **Evidencia (final, superada)**: RED 9c9e63e, GREEN 229e2be. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1594-1599.
 - **Archivado del ledger:** `ledger-archive.py` dice «nada que archivar» con tareas sin cerrar; se hace al cerrar la iniciativa (paso de T-31 o del cierre), por decisión del coordinador. El criterio de tamaño queda diferido hasta entonces.
 
-
-- **Evidencia (fix1, superada)**: RED d6ff279, GREEN c8b42e7. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1602-1606.
-
-- **Evidencia (fix2, superada)**: RED a599329, GREEN abb660a. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1608-1614.
-
-- **Evidencia (fix3 — ciclo nuevo, superada)**: RED aef1cd1, GREEN 643f4b7. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1616-1620.
-
-- **Evidencia (fix4 — ciclo 2, intento 5, superada)**: RED 1240727, GREEN 26c2caf. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1622-1625.
+- Fix1–4, RED → GREEN (`66e8a88`): `d6ff279` → `c8b42e7`, `a599329` → `abb660a`, `aef1cd1` → `643f4b7`, `1240727` → `26c2caf`.
 
 **Renombrados (2026-12-17):** los seis ficheros de prueba de T-32 cuyo nombre contaba su historia pasaron a nombres por conducta (`test_kairos_*` y `test_knowledge_curation_recertify_texto_y_separadores.py`) porque `test_test_names_by_behaviour.py` falla con nombres como `t32` o `fix`; los nombres antiguos quedan en `Archivos` solo para que `scope-check` reconozca las bajas.
 
 **Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions).
-
-
-RED: `skills/knowledge-services/scripts/test_kairos_lanzamiento_seguro_y_relaciones.py` falló con 41 failed, 14 passed: category en lista, rutas con .. y variables, evidencia con ruta absoluta, strip antes del filtro, shim cmd con espacio o punto, lista blanca de extensiones, node de install.json y retry_after no finito · 2026-12-17.
-
-
-RED: `agent-kits/shared/test_knowledge_curation_recertify_texto_y_separadores.py` falló con fase 3: 7 failed en total (CR suelto con veredicto distinto en gate y apply, frontmatter con comentario, duplicado o comillas aceptado, recibo con huella cruda de entrada CRLF o con BOM sin reconocer en el adaptador) · 2026-12-17.
-
-
-RED: `skills/knowledge-services/scripts/test_kairos_ruta_resuelta_y_toca_por_lista_blanca.py` falló con fix1: 33 failed (forma normalizable cmd con barra y punto, node resuelto, binario negociado reutilizado, toca por lista blanca, cita con rutas UNC, file y sin unidad, y recertify con separadores unicode en un valor) · 2026-12-17.
-
-
-RED: `skills/knowledge-services/scripts/test_kairos_enlaces_diagnosticos_y_cita_fail_closed.py` falló con fix2: 33 failed (rechazo por el nombre de la ruta original, diagnosticos de candidatos descartados, toca con letras Unicode, espacios, corchetes, parentesis y signo dolar, y cita fail-closed con rutas fuera del repo) · 2026-12-17.
-
-
-RED: `skills/knowledge-services/scripts/test_kairos_ventana_hogar_y_doctor.py` falló con fix3 (ciclo nuevo): 8 failed (la ventana de 300 caracteres recorta una linea insegura, el diagnostico de candidatos descartados repite el hogar, rutas con .. no se rechazan, doctor no abrevia el hogar y episodic_relations no reconfigura los streams); el test del plazo total ahora discrimina al mutante · 2026-12-17.
-
-
-RED: `skills/knowledge-services/scripts/test_kairos_ventana_hogar_y_doctor.py` falló con fix4 (ciclo 2): 6 failed (el doctor solo anonimiza las filas y no las acciones, proyecto ni plugin_root; el hogar sin separador, con barra final o en forma corta 8.3 no se trata; el adaptador abrevia con otra regla) · 2026-12-17.
-
-
-RED: `agent-kits/shared/test_doctor.py::test_panel_json_con_la_raiz_bajo_el_hogar_conserva_el_alcance_del_proyecto_real` falló con scope_mismatch: la proyeccion del panel salia del informe ya anonimizado y el scope_key se calculaba sobre ~/proyecto · 2026-12-17.
-
-- **Evidencia (fix5 — último intento del ciclo 2, superada)**: RED 8cd5c4e, GREEN 28247c1. Salida en `git show 66e8a88:docs/roadmap/2026-12-16-kairos-cliente/tasks.md`, L1652-1656.
+- RED: pruebas de lanzamiento, recertificación, rutas, enlaces, ventana y panel (41/7/33/33/8/6 fallos y scope_mismatch). Detalles en `11bdd97` L1616–1636. Fix5 `8cd5c4e` → `28247c1`.
 
 **Evidencia fix6 (2026-12-18):** el test del panel afirma ahora `consumido['status'] == 'accepted'` en vez de `!= 'scope_mismatch'` (pasa; `test_doctor.py` en las suites de T-31, `2284 passed, 38 skipped`). El Minor de `scope_key` sin sal no se toca: `doctor` es de solo lectura y no puede guardar una sal; queda como deuda registrada por el coordinador.
 

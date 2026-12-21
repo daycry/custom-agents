@@ -85,7 +85,8 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
 
 
 # ---- `client_pending`: el corpus marca 415 casos que Kairos aún no cumplía en su propio cliente ----------------------
-# Se comprueban aparte las sobre-redacciones autorizadas y los 14 de `<private>` SIN CERRAR (bloque sin cerrar, etiqueta cortada, bloque abierto dentro de
+# Hay 1170 salidas conformes y 5 errores previstos.
+# Se comprueban aparte las 52 sobre-redacciones autorizadas y los 14 de `<private>` SIN CERRAR (bloque sin cerrar, etiqueta cortada, bloque abierto dentro de
 # un secreto...): la semántica de kairos-mem (descartar hasta el final y ocultar lo posterior) no es de este cliente, que FALLA
 # CERRADO: un `<private>` sin cerrar en la ENTRADA lanza `RedaccionInvalida("bloque_privado")` antes de redactar nada, también
 # cuando está dentro de un valor secreto (donde la redacción se lo comería con todo lo posterior). Lista CERRADA con ese único
@@ -194,7 +195,6 @@ _SOBRE_REDACCION = frozenset((
     "f5-pasted-double-quote-next-line",
     "f5-pasted-unclosed-crlf",
     "f5-pasted-after-heredoc-ends-at-line",
-    "f6-ps-value-backtick-quote-then-next-command",
     "f6-unclosed-string-ends-before-next-name",
     # Las comillas invertidas se leen como sustitución de shell incluso dentro de Markdown.
     "f13-mysql-code-span-then-text-in-quotes",

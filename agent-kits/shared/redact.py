@@ -2364,6 +2364,15 @@ def _validar_arbol(valor):
             pendientes.extend((hijo, profundidad + 1) for hijo in hijos)
 
 
+def _normalizar_tuplas(valor):
+    """El comprobador solo recorre listas y diccionarios dentro de miembros secretos."""
+    if isinstance(valor, dict):
+        return {k: _normalizar_tuplas(v) for k, v in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return [_normalizar_tuplas(v) for v in valor]
+    return valor
+
+
 def _comprobar_cadenas(valor, comprobador, orden=()):
     """Escanea cada cadena con su presupuesto, compartiendo solo el ámbito de bloques privados."""
     if isinstance(valor, str):
@@ -2485,10 +2494,8 @@ def _red_de_seguridad(texto, marcador, previa=None):
         # Ninguna salida se salta la red: si el texto que iría al comprobador (el original, o uno que cabía y CRECE al sustituir cada
         # valor por el marcador) pasa de su tope, que cuenta caracteres como `len(texto)`, se falla cerrado.
         raise RedaccionInvalida("texto_excede", "el texto supera el tamaño que el servidor puede comprobar")
-    # Solo cuenta el texto pendiente de sanear. El marcador puede ser mayor que el secreto.
-    def pendiente(cadena):
-        return len(cadena.replace(comprobador.REDACTED, "").replace(comprobador.PRIVATE, ""))
-
+    # Fusionar marcadores también es progreso. Si aún detecta algo y devuelve
+    # el mismo texto, repetir la comprobación no puede resolverlo.
     trabajo, cambiado = texto, False
     for _ in range(_PASADAS_DE_LA_RED):
         try:
@@ -2500,7 +2507,7 @@ def _red_de_seguridad(texto, marcador, previa=None):
             raise RedaccionInvalida("comprobador_rechaza", "el comprobador de privacidad no puede analizar el texto") from exc
         if not detectado:
             break
-        if len(limpio) > comprobador.MAX_TEXT or pendiente(limpio) >= pendiente(trabajo):
+        if len(limpio) > comprobador.MAX_TEXT or limpio == trabajo:
             raise RedaccionInvalida("redaccion_inestable", "la red no converge dentro del límite del comprobador")
         trabajo, cambiado = limpio, True          # el servidor puede ir sustituyendo una palabra por pasada (`ENV NOMBRE a b c`)
     else:
@@ -2744,6 +2751,7 @@ def redactar_estructura_para(obj, marcador):
     nodos, profundidad o reescaneo o si un texto no se puede redactar sin riesgo."""
     _validar_marcador(marcador)
     _validar_arbol(obj)
+    obj = _normalizar_tuplas(obj)
     _comprobar_en_el_servidor(obj)
     _validar_reescaneo(obj, acotar_texto=True)
     limpio = _visitar(obj, _Recorrido(marcador), 0, 0)

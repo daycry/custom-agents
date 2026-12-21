@@ -24,7 +24,7 @@
       "ultimo_cambio_del_fichero": "610fae7",
       "sha256": "9facd459a11a442ee58c4b03d8726bde8ae35df589c44d4e43f520a66ebf0ea5",
       "sha256_bytes_origen": "9facd459a11a442ee58c4b03d8726bde8ae35df589c44d4e43f520a66ebf0ea5",
-      "nota": "1241 casos y 21 `payload_cases` (commit deb9f62). 1169 salidas conformes, 5 errores previstos, 14 cierres por bloque privado abierto y 53 sobre-redacciones. De los 415 pendientes de kairos-mem, 386 conformes, 14 cierres y 15 sobre-redacciones. En payloads, 4 salidas conformes, 2 rechazos previstos y 15 cierres por bloque abierto."
+      "nota": "1241 casos y 21 `payload_cases` (commit deb9f62). 1170 salidas conformes, 5 errores previstos, 14 cierres por bloque privado abierto y 52 sobre-redacciones. De los 415 pendientes de kairos-mem, 387 conformes, 14 cierres y 14 sobre-redacciones. En payloads, 4 salidas conformes, 2 rechazos previstos y 15 cierres por bloque abierto."
     }
   }
 }
