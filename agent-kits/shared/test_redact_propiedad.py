@@ -358,3 +358,13 @@ def test_c_fuzz_si_el_servidor_rechaza_u_oculta_la_entrada_redactar_para_falla_c
 def test_c_el_fuzz_tiene_entradas_rechazadas_u_ocultas_por_el_servidor_y_otras_que_acepta(fuzz):
     estados = [bool(_servidor_rechaza(texto)[0] or _servidor_rechaza(texto)[1]) for texto, *_ in fuzz[0][:2000]]
     assert any(estados) and not all(estados)
+
+
+def test_c_fuzz_marcadores_y_bloques_private_contiguos():
+    rng = random.Random(SEMILLA)
+    for _ in range(256):
+        partes = [rng.choice([MARCA, f"<private>{_secreto(rng)}</private>"]) for _ in range(rng.randint(2, 8))]
+        texto = "password=" + "".join(partes)
+        texto = rng.choice([texto, texto + " tail", json.dumps({"note": texto})])
+        rechazo, oculta = _servidor_rechaza(texto)
+        assert bool(_codigo(redact, texto)) == bool(rechazo or oculta), texto

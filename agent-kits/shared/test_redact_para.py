@@ -257,7 +257,8 @@ def _casos_del_corpus():
 
 
 def test_la_lista_de_excepciones_solo_nombra_casos_del_corpus():
-    assert _SOBRE_REDACCION <= set(_CASOS_CONTRATO) and len(_SOBRE_REDACCION) == 53
+    assert _SOBRE_REDACCION <= set(_CASOS_CONTRATO) and len(_SOBRE_REDACCION) == 52
+    assert not [nombre for nombre in _SOBRE_REDACCION if _cumple_el_corpus(_CASOS_CONTRATO[nombre])]
 
 
 @pytest.mark.parametrize("caso", _casos_del_corpus())
@@ -1831,3 +1832,24 @@ def test_previa_coste_red_sin_progreso():
 def test_previa_auth_npm(valor):
     obj = {"structured": {"_auth": valor}}
     assert redact.redactar_estructura_para(obj, MARCA) == {"structured": {"_auth": MARCA}}
+
+
+@pytest.mark.parametrize("texto, esperado", [
+    ("password=<private>a</private><private>b</private> tail", "password=[REDACTADO] tail"),
+    ("password=[REDACTADO][REDACTADO] tail", "password=[REDACTADO] tail"),
+    ('{"note":"password=[REDACTADO][REDACTADO]"}', '{"note":"password=[REDACTADO]"}'),
+])
+def test_marcadores_contiguos_convergen_sin_redaccion_inestable(texto, esperado):
+    assert redact.redactar_para(texto, MARCA) == esperado
+
+
+def test_marcadores_contiguos_en_estructura_convergen():
+    obj = {"content": "password=[REDACTADO][REDACTADO] tail"}
+    assert redact.redactar_estructura_para(obj, MARCA) == {"content": "password=[REDACTADO] tail"}
+
+
+def test_private_sin_cerrar_en_tupla_de_clave_secreta_falla_cerrado():
+    obj = {"content": "c", "structured": {"password": ("<private>nota",), "after": "datos"}}
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.preparar_envio(obj, MARCA)
+    assert error.value.codigo == "bloque_privado"

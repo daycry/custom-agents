@@ -1633,3 +1633,21 @@ def test_commit_selection_emite_veredicto_ascii_sin_payload(encoding, taller):
     assert result.returncode in exits
     assert result.stderr == b''
     assert result.stdout == b'{"valido":false,"motivos":[{"code":"invalid_snapshot"}]}\n'
+
+
+def test_exencion_solo_para_el_comprobador_fijado_por_sha(tmp_path, monkeypatch):
+    from pathlib import Path
+    rel = "agent-kits/shared/redact_comprobador.py"
+    copia = tmp_path / rel
+    ficha = copia.parent / "fixtures/redaction-server-copy.json"
+    ficha.parent.mkdir(parents=True)
+    shutil.copyfile(Path(ROOT) / rel, copia)
+    shutil.copyfile(Path(ROOT) / ficha.relative_to(tmp_path), ficha)
+    otro = "scripts/redact_comprobador.py"
+    (tmp_path / "scripts").mkdir()
+    shutil.copyfile(copia, tmp_path / otro)
+    listado = subprocess.CompletedProcess([], 0, (rel + "\0" + otro + "\0").encode())
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: listado)
+    assert versionados(tmp_path) == [otro]
+    copia.write_bytes(copia.read_bytes() + b"# mutante\n")
+    assert versionados(tmp_path) == [rel, otro]
