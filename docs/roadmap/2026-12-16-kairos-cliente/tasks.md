@@ -46,9 +46,9 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2) | 6 | 6 | 100.0% | 0 / 26,9h | 0 / 14,4h | 0 / 3,6h | 0 / 10,32M |
 | Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3) | 2 | 5 | 40.0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,6h | 0 / 4,51M |
 | Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4) | 3 | 11 | 27.3% | 0 / 15,6h | 0 / 7,8h | 0 / 1,95h | 0 / 5,59M |
-| Fase 8 — Cierre transversal (C-07, parte final) | 1 | 5 | 20.0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,58h | 0 / 4,52M |
+| Fase 8 — Cierre transversal (C-07, parte final) | 2 | 5 | 40.0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,58h | 0 / 4,52M |
 | Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 0 | 1 | 0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
-| **TOTAL** | **18** | **40** | **45.0%** | **0 / 109,2h** | **0 / 60,3h** | **0 / 15,1h** | **0 / 43,22M** |
+| **TOTAL** | **19** | **40** | **47.5%** | **0 / 109,2h** | **0 / 60,3h** | **0 / 15,1h** | **0 / 43,22M** |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Cimientos transversales (C-07) | 2 | 2 | 100.0% | 0 / 7h | 0 / 4,5h | 0 / 1,12h | 0 / 3,23M |
 
@@ -1479,7 +1479,8 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 - **Descripción**: Replicar `ci.yml` en `python:3.11-slim` (normalizando CRLF con `git -c core.autocrlf=false archive`) y correr linter, evals y suites. Ningún rojo «de siempre» se acepta: se investiga y se arregla. El mismo método se aplica al cierre de cada fase.
 - **Changelog**: La iniciativa pasa la integración continua en Linux antes de publicarse.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-21
 - **Tiempo humano**: est. 1,87h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real —
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
@@ -2068,7 +2069,7 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Re
 
 ## Revisión de dos lentes — intento 8: T-31 ciclo 3 - intento 7 corregido; 0 Critical, 0 Important y 1 Minor previo a deuda (T-31)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: limpio
 
 <!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
 ```revision-registro
