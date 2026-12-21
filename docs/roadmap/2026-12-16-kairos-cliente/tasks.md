@@ -1430,7 +1430,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 ## Fase 8 — Cierre transversal (C-07, parte final)
 
-**Estado**: en-progreso · **Estimado**: 6,3h IA · **Real**: — · **Coste est.**: 36 € · **Tokens est.**: 4,52M · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 6,3h IA · **Real**: — · **Coste est.**: 36 € · **Tokens est.**: 4,52M · **Lentes**: A + B
 
 > Documentación, CHANGELOG, interop, réplica Linux y mantenimiento del ciclo: la parte de C-07 que la evaluación reparte al cierre. La migración a la v5.0.0 y el marketplace pasan a `memoria-proveedor`.
 
@@ -1479,7 +1479,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 - **Descripción**: Replicar `ci.yml` en `python:3.11-slim` (normalizando CRLF con `git -c core.autocrlf=false archive`) y correr linter, evals y suites. Ningún rojo «de siempre» se acepta: se investiga y se arregla. El mismo método se aplica al cierre de cada fase.
 - **Changelog**: La iniciativa pasa la integración continua en Linux antes de publicarse.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 1,87h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real —
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
@@ -2061,4 +2061,21 @@ Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `66e8a88..1ad036a`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 2 Important, 3 Minor. Por tarea: T-31 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 8: T-31 ciclo 3 - intento 7 corregido; 0 Critical, 0 Important y 1 Minor previo a deuda (T-31)
+
+Pendiente de revisión; sin veredicto.
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-31"],"hallazgos":[{"correccion":"deuda para memoria-proveedor: lista blanca de tipos en _validar_arbol que rechace todo contenedor que no sea dict, list, tuple o str","estado":"deuda","evidencia":"agent-kits/shared/redact.py:2361,2367-2373","gap":"previo al diff y no alcanzable desde Kairos (entradas que salen de JSON): un private sin cerrar dentro de un set, frozenset, UserList o MappingProxyType como valor de una clave secreta no falla cerrado, y redactar_estructura_para devuelve sin redactar las cadenas de un set o una UserList (preparar_envio si falla cerrado con no_serializable)","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-31"]}],"id":"R8:T-31","intento":8,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-31":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"marcada a mano: el diff toca la redaccion de secretos"},"D":{"marcada":false,"motivo":"el coste lo midieron B y C"},"rango":"737518d..fb9260a"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | previo al diff y no alcanzable desde Kairos (entradas que salen de JSON): un private sin cerrar dentro de un set, frozenset, UserList o MappingProxyType como valor de una clave secreta no falla cerrado, y redactar_estructura_para devuelve sin redactar las cadenas de un set o una UserList (preparar_envio si falla cerrado con no_serializable) (B) | T-31 | deuda aceptada: deuda para memoria-proveedor: lista blanca de tipos en _validar_arbol que rechace todo contenedor que no sea dict, list, tuple o str | agent-kits/shared/redact.py:2361,2367-2373 |
+
+Selección (`review-lens-select`, `737518d..fb9260a`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-31 limpia.
 <!-- fin del registro de revisión -->
