@@ -1,9 +1,4 @@
-"""Payloads de hooks de la investigación del journal: redactados, con su fuente y legibles por los parsers actuales.
-
-Las muestras NO son sesiones reales: se construyen con los ejemplos y las tablas de campos de la documentación
-oficial de cada runtime y cada una declara su origen. No hay muestra de la petición interna de una app ni de un
-turno sin cambios porque la documentación no describe ninguna marca para ellos.
-"""
+"""Hooks del journal redactados, de documentación oficial y sesiones controladas de Claude Code."""
 
 import importlib.util
 import json
@@ -19,7 +14,42 @@ sys.path.insert(0, str(AQUI))
 from fixtures import oraculo_privacidad as privacidad  # noqa: E402
 
 FICHEROS = sorted(MUESTRAS.glob("*.json"))
-RUTA_REAL = re.compile(r"(?<![A-Za-z])[A-Za-z]:[\\/]|/Users/(?!\.\.\.)|/home/\w|\\Users\\|OneDrive|@\w+\.\w+")
+# Patrones genericos de datos locales. El nombre del usuario que ejecuta la suite se toma del entorno en tiempo de
+# ejecucion, para que ningun identificador personal quede escrito en el repo.
+_USUARIO = re.escape(Path.home().name) if len(Path.home().name) >= 3 else r"(?!x)x"
+DATOS_LOCALES = re.compile(
+    r"(?<!\w)[a-z]:[\\/]|\\\\|(?<![\w:/<])/(?!/)|onedrive|appdata|hook-probe|@\w+\.\w+|" + _USUARIO,
+    re.I,
+)
+IDS = {
+    "session_id": {"abc123"} | {f"00000000-0000-4000-8000-{i:012}" for i in range(1, 4)},
+    "prompt_id": {f"10000000-0000-4000-8000-{i:012}" for i in range(1, 5)},
+    "agent_id": {"agent-abc123", "a0000000000000001"},
+    "turn_id": {"turn-abc123"},
+    "id": {"a0000000000000001"},
+}
+
+
+def comprobar_redaccion(valor):
+    if isinstance(valor, dict):
+        for clave, dato in valor.items():
+            assert clave.lower() not in {"user", "username", "user_name"}
+            if clave == "id" or clave.endswith("_id"):
+                assert dato in IDS[clave]
+                continue
+            if clave in {"cwd", "transcript_path", "agent_transcript_path", "scratchpad_dir"}:
+                assert dato == "<RUTA-REDACTADA>"
+            comprobar_redaccion(dato)
+    elif isinstance(valor, list):
+        for dato in valor:
+            comprobar_redaccion(dato)
+    elif isinstance(valor, str):
+        assert not DATOS_LOCALES.search(valor)
+        assert not re.search(r"(?i)\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", valor)
+        if "<task-notification>" in valor:
+            assert "<task-id>a0000000000000001</task-id>" in valor
+            assert "<tool-use-id>toolu_" + "0" * 24 + "</tool-use-id>" in valor
+            assert "<output-file><RUTA-REDACTADA></output-file>" in valor
 
 
 def cargar(ruta):
@@ -34,16 +64,39 @@ def modulo(nombre, fichero):
 
 
 def test_hay_muestras_de_claude_y_de_codex_para_cada_evento_investigado():
-    cubiertos = {(cargar(f)["runtime"], cargar(f)["evento"]) for f in FICHEROS}
+    cubiertos = {(cargar(f)["runtime"], cargar(f)["evento"]) for f in FICHEROS if not cargar(f)["origen"]["real"]}
     esperados = {("claude", "UserPromptSubmit"), ("claude", "SessionStart"), ("claude", "SessionEnd"),
                  ("claude", "SubagentStart"), ("codex", "UserPromptSubmit"), ("codex", "SubagentStart")}
     assert esperados <= cubiertos, esperados - cubiertos
 
 
+@pytest.mark.parametrize("numero", [1, 2, 3])
+def test_cada_captura_conserva_los_eventos_y_la_identidad_de_la_sesion(numero):
+    eventos = ["sessionstart", "userpromptsubmit", "stop", "sessionend"]
+    if numero == 2:
+        eventos.extend(["subagentstop", "userpromptsubmit_2", "stop_2"])
+    capturas = {e: cargar(MUESTRAS / f"claude_real_{numero}_{e}.json") for e in eventos}
+
+    for evento, captura in capturas.items():
+        assert captura["evento"].lower() == evento.removesuffix("_2")
+        assert captura["payload"]["session_id"] == f"00000000-0000-4000-8000-{numero:012}"
+    if numero == 2:
+        agente = capturas["subagentstop"]["payload"]
+        assert agente["agent_id"] == agente["background_tasks"][0]["id"]
+        assert agente["agent_type"] == "general-purpose"
+
+
 @pytest.mark.parametrize("ruta", FICHEROS, ids=lambda p: p.stem)
-def test_cada_muestra_declara_su_fuente_oficial_y_que_no_es_una_sesion_real(ruta):
+def test_cada_muestra_declara_su_procedencia(ruta):
     origen = cargar(ruta)["origen"]
 
+    if ruta.stem.startswith("claude_real_"):
+        assert origen["real"] is True
+        assert origen["tipo"] == "captura-controlada"
+        assert origen["consultada"] == "2026-12-21"
+        assert origen["fuente"] == ("sesiones controladas con `claude -p` en un perfil de prueba limpio, "
+                                    "Claude Code 2.1.353, 2026-12-21")
+        return
     assert origen["real"] is False
     assert re.fullmatch(r"https://[^ ]+", origen["fuente"])
     assert origen["consultada"] == "2026-12-17"
@@ -54,7 +107,7 @@ def test_cada_muestra_declara_su_fuente_oficial_y_que_no_es_una_sesion_real(ruta
 def test_ninguna_muestra_lleva_rutas_locales_correos_ni_secretos(ruta):
     texto = ruta.read_text(encoding="utf-8")
 
-    assert not RUTA_REAL.search(texto), RUTA_REAL.search(texto).group(0)
+    comprobar_redaccion(cargar(ruta))
     assert not privacidad.oraculo_detecta(texto)
 
 
@@ -64,6 +117,7 @@ def test_la_marca_declarada_coincide_con_los_campos_del_payload(ruta):
     payload = muestra["payload"]
 
     assert payload["hook_event_name"] == muestra["evento"]
+    assert muestra["marca"] == {"campo": "agent_id", "presente": "agent_id" in payload}
     if muestra["caso"] == "subagente":
         assert payload.get("agent_id") and payload.get("agent_type")
     if muestra["caso"] == "principal":

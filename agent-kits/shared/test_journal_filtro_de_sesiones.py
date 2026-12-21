@@ -25,18 +25,22 @@ def muestra(nombre, proj, **cambios):
     return payload
 
 
-def turno(proj, sid="s1", texto="Pregunta de prueba sin importancia", **extra):
-    return journal.capture(str(proj), {"hook_event_name": "UserPromptSubmit", "session_id": sid, "prompt": texto,
-                                       "cwd": str(proj), **extra})
+SIN_CAMBIOS = "claude_real_1"
+CON_CAMBIOS = "claude_real_3"
+SID = "00000000-0000-4000-8000-000000000001"
 
 
-def cierre(proj, sid="s1", **extra):
-    payload = {"hook_event_name": "SessionEnd", "session_id": sid, "reason": "other", "cwd": str(proj),
-               "transcript_path": str(proj / "no-existe.jsonl"), **extra}
-    return journal.capture_end(str(proj), payload)
+def turno(proj, texto=None, sesion=SIN_CAMBIOS, **extra):
+    if texto is not None:
+        extra["prompt"] = texto
+    return journal.capture(str(proj), muestra(f"{sesion}_userpromptsubmit", proj, **extra))
 
 
-def ensure_log(proj, sid="s1"):
+def cierre(proj, sesion=SIN_CAMBIOS, **extra):
+    return journal.capture_end(str(proj), muestra(f"{sesion}_sessionend", proj, **extra))
+
+
+def ensure_log(proj, sid=SID):
     return Path(journal.log_path(str(proj), sid))
 
 
@@ -45,8 +49,9 @@ def ensure_log(proj, sid="s1"):
 def test_un_turno_dentro_de_un_subagente_no_se_registra(tmp_path):
     proj, _ = proyecto(tmp_path)
 
-    assert turno(proj, agent_id="agent-abc123", agent_type="Explore") is None
-    assert not ensure_log(proj).exists()
+    payload = muestra("claude_userpromptsubmit_en_subagente", proj)
+    assert journal.capture(str(proj), payload) is None
+    assert not ensure_log(proj, payload["session_id"]).exists()
 
 
 def test_el_mismo_turno_fuera_de_un_subagente_si_se_registra(tmp_path):
@@ -72,7 +77,8 @@ def test_un_agent_id_vacio_o_que_no_es_texto_no_cuenta_como_marca(tmp_path, agen
 def test_el_cierre_de_un_subagente_no_deja_envelope(tmp_path):
     proj, _ = proyecto(tmp_path)
 
-    assert cierre(proj, agent_id="agent-abc123", agent_type="Explore") is None
+    payload = muestra("claude_real_2_subagentstop", proj)
+    assert journal.capture_end(str(proj), payload) is None
     assert outbox_pendientes(proj) == []
 
 
@@ -109,8 +115,8 @@ def materializar(proj):
 
 def test_una_sesion_de_un_turno_sin_ficheros_tocados_no_crea_entrada_y_se_completa_su_cierre(tmp_path):
     proj, _ = proyecto(tmp_path)
-    turno(proj)
-    cierre(proj)
+    assert turno(proj) is not None
+    assert cierre(proj) is not None
 
     resultado = materializar(proj)
 
@@ -120,9 +126,10 @@ def test_una_sesion_de_un_turno_sin_ficheros_tocados_no_crea_entrada_y_se_comple
     assert ensure_log(proj).exists(), "el estado se conserva para contar los turnos de un tramo posterior"
 
 
-def test_una_sesion_sin_turnos_ni_cambios_la_peticion_interna_de_la_app_tampoco_crea_entrada(tmp_path):
+def test_una_peticion_interna_sin_turnos_ni_cambios_no_crea_entrada(tmp_path):
     proj, _ = proyecto(tmp_path)
-    cierre(proj)
+    # Sin marca específica de la app, se reproduce solo el cierre documentado.
+    assert journal.capture_end(str(proj), muestra("claude_sessionend_principal", proj)) is not None
 
     resultado = materializar(proj)
 
@@ -136,15 +143,15 @@ def test_el_motivo_de_cada_descarte_queda_en_el_resultado_sin_texto_del_turno(tm
 
     resultado = materializar(proj)
 
-    assert resultado["motivos_descartadas"] == [{"session_id": "s1", "motivo": "sin_cambios_y_a_lo_sumo_un_turno"}]
+    assert resultado["motivos_descartadas"] == [{"session_id": SID, "motivo": "sin_cambios_y_a_lo_sumo_un_turno"}]
     assert "TEXTO-DISTINTIVO" not in json.dumps(resultado)
 
 
 def test_una_sesion_de_un_turno_con_un_fichero_tocado_se_conserva(tmp_path):
-    proj, led = proyecto(tmp_path)
-    cambia_tarea(led)
-    turno(proj)
-    cierre(proj)
+    proj, _ = proyecto(tmp_path)
+    assert turno(proj, sesion=CON_CAMBIOS) is not None
+    (proj / "nota.txt").write_text("prueba", encoding="utf-8")
+    assert cierre(proj, sesion=CON_CAMBIOS) is not None
 
     resultado = materializar(proj)
 
@@ -260,8 +267,8 @@ def test_el_descarte_no_repite_el_escaneo_completo_del_journal(tmp_path, monkeyp
 def test_al_purgar_el_envelope_de_una_sesion_descartada_se_purga_tambien_su_log(tmp_path):
     import time
     proj, _ = proyecto(tmp_path)
-    turno(proj, sid="app")
-    cierre(proj, sid="app")
+    turno(proj, session_id="app")
+    cierre(proj, session_id="app")
     assert materializar(proj)["descartadas"] == 1
     log = ensure_log(proj, "app")
     assert log.exists(), "el log se conserva mientras la sesion pueda reanudarse"
@@ -280,8 +287,8 @@ def test_al_purgar_el_envelope_de_una_sesion_descartada_se_purga_tambien_su_log(
 def test_una_sesion_descartada_cuyo_envelope_se_purgo_no_resucita_con_el_arbol_sucio_de_otra(tmp_path):
     import time
     proj, _ = proyecto(tmp_path)
-    turno(proj, sid="app")
-    cierre(proj, sid="app")
+    turno(proj, session_id="app")
+    cierre(proj, session_id="app")
     materializar(proj)
     viejo = time.time() - 40 * 86400
     os.utime(ensure_log(proj, "app"), (viejo, viejo))
@@ -299,8 +306,8 @@ def test_una_sesion_descartada_cuyo_envelope_se_purgo_no_resucita_con_el_arbol_s
 
 def test_un_log_reciente_de_una_sesion_descartada_se_conserva_para_poder_reanudarla(tmp_path):
     proj, _ = proyecto(tmp_path)
-    turno(proj, sid="app")
-    cierre(proj, sid="app")
+    turno(proj, session_id="app")
+    cierre(proj, session_id="app")
     materializar(proj)
 
     materializar(proj)
@@ -318,8 +325,8 @@ def test_materializar_una_sesion_no_vuelve_a_leer_las_entradas_que_ya_leyo(tmp_p
                                   "ficheros_tocados": [{"path": "src/app.py", "cambio": "M"}]}, "hook")
     (proj / "src" / "app.py").write_text("print(2)\n", encoding="utf-8")
     for n in range(2):
-        turno(proj, sid="nueva", texto=f"turno {n}")
-    cierre(proj, sid="nueva")
+        turno(proj, session_id="nueva", texto=f"turno {n}")
+    cierre(proj, session_id="nueva")
     lecturas = []
     real = journal.parse_entry
     monkeypatch.setattr(journal, "parse_entry", lambda *a, **k: lecturas.append(a) or real(*a, **k))

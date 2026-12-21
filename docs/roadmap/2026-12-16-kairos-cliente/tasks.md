@@ -405,9 +405,11 @@ RED: `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py (
 
 **Subtareas**
 - [x] Leer la doc oficial de hooks de Claude Code, Codex y OpenCode
-- [ ] Extraer muestras de payload reales y redactarlas
+- [x] Extraer muestras de payload reales y redactarlas — 15 capturas en `fixtures/journal_payloads/claude_real_*.json`
 - [x] Redactar el informe y la tabla caso → marca → fuente
 - [x] Si falta una marca, avisar al orquestador y pedir decisión al usuario
+
+T-08 · 2026-12-21 · Tres sesiones limpias con `claude -p` 2.1.353 confirman `agent_id`/`agent_type` en SubagentStop. 15 payloads redactados y 8 documentales.
 
 **Evidencia (2026-12-17)** — RED `7e09c98`. **Investigación parcial: T-09 queda parada a la espera de decisión del usuario.**
 - Fuentes: documentación oficial de hooks de Claude Code (`hooks`, `env-vars`, `agent-sdk/hooks`, `sessions`) y de Codex (developers.openai.com/codex/hooks), consultadas el 2026-12-17. La de plugins de OpenCode que se pudo obtener no describe el payload de sus eventos de sesión. **No se leyó ninguna transcripción real ni el journal.** Las muestras de `agent-kits/shared/fixtures/journal_payloads/` (8) se construyen desde los ejemplos y tablas de campos de la documentación (`origen.real: false`, con fuente, fecha y rutas sustituidas por marcadores).
@@ -459,10 +461,12 @@ RED: `agent-kits/shared/test_journal_payloads_redactados.py` falló con Assertio
 - [x] El filtro no añade llamadas de red y los tests de plazo de `SessionEnd` siguen en verde. — `test_la_captura_y_el_cierre_no_lanzan_git_ni_abren_red` y `test_journal_io_deadline.py` (10 passed)
 
 **Subtareas**
-- [ ] RED: un test por caso con payload redactado de T-08
+- [x] RED: un test por caso con payload redactado de T-08 — `test_journal_filtro_de_sesiones.py` · 3 RED en `b5deb96` y control positivo verde
 - [x] Predicado de filtro en `journal.py` — `85a481e` y `test_journal_filtro_de_sesiones.py:110,143,164`
 - [x] Registro del motivo de conservar — `test_journal_filtro_de_sesiones.py:175,216` (avisos persistidos)
 - [x] Regenerar interop — `python scripts/export-interop.py --check` (86 ficheros al día)
+
+T-09 · 2026-12-21 · En `b5deb96` se encoló SubagentStop y se crearon entradas sin cambios y sin turnos (app documental). Con nota.txt se conserva. Los cuatro pasan en `3fcb8ec` con estas pruebas.
 
 **Evidencia (2026-12-17)** — RED `b5deb96`, GREEN `85a481e`:
 - Filtro por `agent_id` no vacío (nunca por `agent_type` solo, que `SessionStart` trae con `--agent`): `journal-prompt.capture` no registra el turno y `journal-capture._capture_end` no deja envelope. Sin git ni red en la captura (test que prohíbe `subprocess`).

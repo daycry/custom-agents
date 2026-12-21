@@ -1,0 +1,25 @@
+{
+  "origen": {
+    "real": true,
+    "tipo": "captura-controlada",
+    "fuente": "sesiones controladas con `claude -p` en un perfil de prueba limpio, Claude Code 2.1.353, 2026-12-21",
+    "consultada": "2026-12-21"
+  },
+  "runtime": "claude",
+  "evento": "UserPromptSubmit",
+  "caso": "principal",
+  "marca": {
+    "campo": "agent_id",
+    "presente": false
+  },
+  "payload": {
+    "session_id": "00000000-0000-4000-8000-000000000002",
+    "transcript_path": "<RUTA-REDACTADA>",
+    "cwd": "<RUTA-REDACTADA>",
+    "scratchpad_dir": "<RUTA-REDACTADA>",
+    "prompt_id": "10000000-0000-4000-8000-000000000003",
+    "permission_mode": "default",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "<task-notification>\n<task-id>a0000000000000001</task-id>\n<tool-use-id>toolu_000000000000000000000000</tool-use-id>\n<output-file><RUTA-REDACTADA></output-file>\n<status>completed</status>\n<summary>Agent \"Responder ok\" finished</summary>\n<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>\n<result>ok</result>\n<usage><subagent_tokens>32954</subagent_tokens><tool_uses>0</tool_uses><duration_ms>1421</duration_ms></usage>\n</task-notification>"
+  }
+}
