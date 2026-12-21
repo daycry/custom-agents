@@ -1493,13 +1493,13 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
   - `python -m pytest -q tests agent-kits skills` → mismo conjunto de fallos previos de Windows o menos; cero rojos en Linux
 
 **Criterios de aceptación**
-- [ ] Réplica de `ci.yml` en Linux en verde.
-- [ ] Copias `.MANUAL-COPY` al día.
+- [x] Réplica de `ci.yml` en Linux en verde. — `dca0ded` en `t23m:ci` desde `git bundle`: pytest 19844 passed/0 failed, serie 105, node 683/0, lint 0, evals 0, interop 86, bench, sintaxis, JSON y release --check en verde.
+- [x] Copias `.MANUAL-COPY` al día. — ci, headless y release idénticos a `.github/workflows`; `test_ci_manual_copy.py` 13 passed.
 
 **Subtareas**
-- [ ] Réplica en contenedor
-- [ ] Investigar cualquier rojo
-- [ ] Comparar conjuntos, no cuentas, con los fallos conocidos de Windows
+- [x] Réplica en contenedor
+- [x] Investigar cualquier rojo — 1.ª réplica (`8c44b66`): `curl` de la copia vendorizada en `test_knowledge_services` y un docstring con backend retirado → `135c488`; 2.ª: carrera del test de plazo de Codex en node (6/6 aislado) → `dca0ded`.
+- [x] Comparar conjuntos, no cuentas, con los fallos conocidos de Windows — suite completa en Windows (`dca0ded`): 8 FAILED; aislados, 7 pasan (carga, 1 h 16 min) y 1 era propio de la rama (test del bloqueo del journal con la caché de T-09 caliente en el mismo proceso; producto correcto con caché fría) → test corregido; conjunto final de fallos persistentes de Windows: vacío.
 
 - **Notas** (completo en `2558d86:<ledger>`): `Archivos` ampliado (2026-12-17, a peticion del coordinador) con los ficheros del corpus de redaccion de Kairos; el corpus vendorizado sigue al commit de su rama de identidad, con su hash junto a la copia y en el test.
 - **Decision de redaccion (2026-12-17, coordinador)**: el gap de los 32 casos del corpus `9881e52` se resuelve en el CLIENTE: journal local, outbox y dead-letter guardan el texto antes de llegar a Kairos. RED `1db2eec`, GREEN `cb6f68e`; completo en `2558d86`.
@@ -1527,6 +1527,7 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - Fix1 sobre `11bdd97`: pytest -n 4 → 3491 passed, 27 failed (rc 1). 24 de transversal por icacls y 3 de captura nativa por spawn EPERM (consola aislada 794 passed, 3 failed). Lint 0 errores/avisos, interop 86 al día, evals 235 casos, ledger 0 incoherencias y alcance 7/7 sobre `737518d`. Puerta integral pendiente.
 - CI (2026-12-21). Dos rojos de Linux corregidos en tests (solo curl en redact_comprobador.py, mutante socket y docstring de proyeccion). Windows 3.13 con permisos temporales ajustados para pytest, 97 passed en los tres ficheros y lint_plugin sin errores ni avisos (rc 0 ambos). Pendiente repetir Linux.
 - Node (2026-12-21, Windows). `node --test tests/codex-plugin-state.test.mjs` rc 1 en 3/3 por `spawn EPERM` antes de cargar el fichero. Sintaxis y 4 casos simulados de sondeo OK. Pendiente ejecución nativa.
+- Journal Windows (2026-12-21, permisos temporales ajustados). RED: entry-read materializaba 1. GREEN: el test simula un hook nuevo y verifica el reintento. Con caché caliente se materializa el sobre y el índice conserva ambas sesiones. Journal 21 passed y nombres 172 passed.
 
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
