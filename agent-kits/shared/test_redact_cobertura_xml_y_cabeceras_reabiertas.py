@@ -137,7 +137,7 @@ def test_i3b_un_texto_bajo_el_tope_que_crece_justo_por_encima_falla_cerrado():
 
 
 def test_i3b_los_llamantes_directos_ven_un_valueerror_y_degradan_con_aviso():
-    """`backends/_projection.clean` (claude-mem y Kwipu) propaga la excepcion propia, que es un `ValueError`: `knowledge-sync`
+    """`backends/_projection.clean` (adaptadores de proyección) propaga la excepcion propia, que es un `ValueError`: `knowledge-sync`
     la recoge con su aviso (`plan` del adaptador falló); kairos usa el mismo `RedaccionInvalida` en sus rutas."""
     spec = importlib.util.spec_from_file_location(
         "proyeccion_revision4", os.path.join(HERE, "..", "..", "skills", "knowledge-services", "backends", "_projection.py"))

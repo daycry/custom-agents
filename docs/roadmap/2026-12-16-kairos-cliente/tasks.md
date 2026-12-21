@@ -1525,6 +1525,7 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - Consola: solo se exime la ruta del comprobador con SHA-256 LF fijado. El mutante vuelve al control. Tuplas normalizadas antes del escaneo → bloque_privado.
 - Corregidos los SHA del ciclo 3 y el recuento de PowerShell (1170 conformes, 52 sobre-redacciones). Regresiones y coste: 9 passed, rc 0.
 - Fix1 sobre `11bdd97`: pytest -n 4 → 3491 passed, 27 failed (rc 1). 24 de transversal por icacls y 3 de captura nativa por spawn EPERM (consola aislada 794 passed, 3 failed). Lint 0 errores/avisos, interop 86 al día, evals 235 casos, ledger 0 incoherencias y alcance 7/7 sobre `737518d`. Puerta integral pendiente.
+- CI (2026-12-21). Dos rojos de Linux corregidos en tests (solo curl en redact_comprobador.py, mutante socket y docstring de proyeccion). Windows 3.13 con permisos temporales ajustados para pytest, 97 passed en los tres ficheros y lint_plugin sin errores ni avisos (rc 0 ambos). Pendiente repetir Linux.
 
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
