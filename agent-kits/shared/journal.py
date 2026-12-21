@@ -30,10 +30,9 @@ Subcomandos (exit 0 SIEMPRE salvo error de uso → 2; la bitácora nunca bloquea
       (`sha256(session_id·reason·sequence·schema_version)[:16]`, sin texto de conversación). Sin
       `session_id`, con `sesion.journal: false`, sin rastro del plugin o sin `outbox.py` disponible
       → no escribe nada, exit 0 igualmente.
-  depurar [--root DIR] [--apply] [--json]
+  depurar [--root DIR] [--json]
       Lista las entradas basura (de a lo sumo un turno, sin ficheros tocados, decisiones ni pendientes y con resumen
-      determinista) y SOLO las borra con `--apply` (regenerando el índice); conserva las de resumen real. Sin
-      `--apply` no borra nada (exit 0).
+      determinista) sin borrar nada (exit 0). El borrado lo realiza el proveedor de memoria (kairos-mem).
   replay [--root DIR] [--budget-ms N] [--max N]
       Reclama envelopes pendientes de la outbox (`outbox/` → `processing/`, exclusivo entre dos
       procesos) y los materializa con `escribir_sesion` — mismo camino que antes: git, estado de la
@@ -2549,9 +2548,8 @@ def _es_basura(e, texto):
     return "git no disponible" not in texto
 
 
-def depurar(root, apply=False):
-    """Lista las entradas basura del journal y, solo con `apply`, las borra y regenera el índice. Solo toca ficheros
-    de entrada de `docs/knowledge/journal/` (nunca el README ni lo que no parsea como entrada, ni enlaces)."""
+def depurar(root):
+    """Lista las candidatas a depuración sin modificar las entradas ni el índice."""
     candidatas, conservadas = [], 0
     carpeta = os.path.realpath(journal_dir(root))
     for e in entradas(root):
@@ -2564,21 +2562,10 @@ def depurar(root, apply=False):
         if (_es_basura(e, texto) and os.path.dirname(os.path.realpath(ruta)) == carpeta
                 and not os.path.islink(ruta)):
             candidatas.append({"fichero": os.path.relpath(ruta, root).replace("\\", "/"), "fecha": e["fecha"],
-                               "session_id": e["session_id"], "motivo": MOTIVO_SIN_CAMBIOS, "_ruta": ruta})
+                               "session_id": e["session_id"], "motivo": MOTIVO_SIN_CAMBIOS})
         else:
             conservadas += 1
-    borradas = []
-    if apply:
-        for c in candidatas:
-            try:
-                os.remove(c["_ruta"])
-                borradas.append({k: v for k, v in c.items() if k != "_ruta"})
-            except OSError:
-                conservadas += 1
-        if borradas:
-            index(root)
-    return {"apply": bool(apply), "candidatas": [{k: v for k, v in c.items() if k != "_ruta"} for c in candidatas],
-            "borradas": borradas, "conservadas": conservadas}
+    return {"candidatas": candidatas, "conservadas": conservadas}
 
 
 def _contar_descarte(resumen, session_id, motivo):
@@ -2802,21 +2789,19 @@ def cmd_purge(a):
 
 
 def cmd_depurar(a):
-    """Sin `--apply` solo lista (exit 0): borrar es una decisión explícita."""
-    r = depurar(a.root, apply=a.apply)
+    """Lista las candidatas sin modificar el journal."""
+    r = depurar(a.root)
     if a.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
         return 0
-    if r["borradas"]:
-        print(f"journal: {len(r['borradas'])} entrada(s) basura borradas; {r['conservadas']} conservadas")
-    elif not r["candidatas"]:
+    if not r["candidatas"]:
         print(f"journal: ninguna candidata a depurar; {r['conservadas']} entrada(s) conservadas")
     else:
         print(f"journal: {len(r['candidatas'])} candidata(s) a depurar (sin cambios, a lo sumo un turno); "
               f"{r['conservadas']} se conservan")
         for c in r["candidatas"]:
             print(f"  {c['fichero']}")
-        print("No se ha borrado nada: ejecuta `journal.py depurar --apply` para borrarlas.")
+    print("El borrado lo realiza el proveedor de memoria (kairos-mem).")
     return 0
 
 
@@ -2962,9 +2947,8 @@ def main(argv=None):
                          "(el tope de 3 es el que usa SessionStart vía `replay --con-recover`, gap 91)")
     sp.set_defaults(fn=cmd_recover)
 
-    sp = sub.add_parser("depurar", help="lista las entradas basura del journal (sin cambios, a lo sumo un turno); solo las borra con --apply")
+    sp = sub.add_parser("depurar", help="lista las candidatas del journal sin borrar entradas")
     comunes(sp)
-    sp.add_argument("--apply", action="store_true", help="borra las candidatas y regenera el índice; sin esto solo lista")
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(fn=cmd_depurar)
 

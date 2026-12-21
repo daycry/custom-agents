@@ -528,10 +528,10 @@ RED: `agent-kits/shared/test_journal_filtro_de_sesiones.py` falló con 3 failed 
 
 RED: `agent-kits/shared/test_journal_resumen_sin_cita.py` falló con AssertionError: el resumen cita la decision del turno y dice Sesion sobre n/a (10 failed) · 2026-12-17.
 
-### T-11 — Comando de depuración del journal con `--apply`
+### T-11 — Listado de candidatas del journal en solo lectura
 
-- **Descripción**: Subcomando de `journal.py` que lista las entradas candidatas a basura (sin resumen real) y solo las borra con `--apply`, conservando las de resumen real.
-- **Changelog**: Hay un comando para listar y, solo si se confirma con `--apply`, depurar las entradas basura del journal.
+- **Descripción**: `journal.py depurar` lista las candidatas y no borra nunca. El borrado lo hace `kairos-mem`.
+- **Changelog**: `journal.py depurar` lista las candidatas sin borrarlas y deja el borrado en manos de `kairos-mem`.
 - **Estado**: en-progreso
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
@@ -542,15 +542,17 @@ RED: `agent-kits/shared/test_journal_resumen_sin_cita.py` falló con AssertionEr
 - **Archivos**: `agent-kits/shared/journal.py`, `agent-kits/shared/test_journal_depuracion.py`, `docs/observability.md`, `docs/en/observability.md`
 - **Cubre (tests)**: `agent-kits/shared/test_journal_depuracion.py`
 - **Verificación**:
-  - `python -m pytest -q agent-kits/shared/test_journal_depuracion.py` → todos en verde: sin `--apply` no borra nada
+  - `python -m pytest -q agent-kits/shared/test_journal_depuracion.py` → todos en verde. La CLI rechaza `--apply` sin modificar el journal.
 
 **Criterios de aceptación**
-- [ ] [GWT] CA-07 — Dado un journal con entradas basura previas, Cuando se ejecuta el comando de depuración, Entonces lista las candidatas, no borra nada sin confirmación o `--apply`, y conserva las entradas con resumen real.
+- [x] [GWT] CA-07 — Dado un journal con entradas candidatas y otras con resumen real, Cuando se ejecuta `depurar`, Entonces lista solo las candidatas y no borra nunca. El borrado lo hace `kairos-mem`.
 
 **Subtareas**
-- [ ] RED: depuración en seco y con `--apply`
-- [ ] Subcomando y salida
-- [ ] Documentar en `observability.md` (EN y ES)
+- [x] RED: rechazo de `--apply` y de `apply` en Python, y aviso sobre `kairos-mem`
+- [x] Subcomando y salida
+- [x] Documentar en `observability.md` (EN y ES)
+
+Decisión del usuario (2026-12-21): «Quitar --apply»
 
 **Evidencia (2026-12-17)** — RED `570dfa1`, GREEN `5da1048`:
 - `journal.py depurar [--apply] [--json]`: lista las entradas basura (hechas por el hook o `recover`, de resumen determinista, de a lo sumo un turno, sin ficheros tocados, tareas, marcadores, decisiones, pendientes ni continuidad, y sin el aviso de falta de git) y solo con `--apply` las borra y regenera el índice; conserva las de resumen real, por IA, manuales y las ajenas al formato. Documentado en `docs/observability.md` y `docs/en/observability.md`.
@@ -576,6 +578,7 @@ RED: `agent-kits/shared/test_journal_depuracion.py (fix1)` falló con AssertionE
 
 RED: `agent-kits/shared/test_journal_depuracion.py` falló con 7 failed (depurar borra una entrada conservada con la captura apagada al reactivarla y decide con la configuración de ahora) · 2026-12-17.
 RED: `agent-kits/shared/test_journal_depuracion.py` falló con 3 failed, 15 passed in 36.55s (CLI --apply borra candidatas y devuelve 0 != 2, depurar(apply=True) DID NOT RAISE TypeError y el texto sigue sugiriendo --apply) · 2026-12-21.
+GREEN (2026-12-21) · `test_journal_depuracion.py` → 18 passed. La CLI rechaza `--apply` (rc 2), Python rechaza `apply` y el journal queda intacto. El texto atribuye el borrado a `kairos-mem`.
 
 ### T-12 — `/setup` explica `sesion.resumen: true`
 
