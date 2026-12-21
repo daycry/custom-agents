@@ -507,3 +507,138 @@ SHA-256 del bloque: `2f3ca1f406f36e25238f246b9070c71ae27b24961ca90de53204e040968
 - Sin cambiar la interfaz: los consumidores (`kairos.py`, `_delivery.py`, `mcp_fixture`) siguen usando `status`; se añaden `cause`, `error_code` y `proxy_code`, y `status` de un 403 sigue siendo `configuracion`. Un 5xx tras escribir pasa a `incierto` (antes solo 502 y 504). El código de error solo se copia si es un token corto en minúsculas y no contiene la credencial; nunca el texto del servidor.
 - Dudas: «si supera el plazo, reencola» lo hace el motor de entrega con el `retry_after` que ya devuelve el cliente (que además difiere las llamadas siguientes); `too_many_streams` se trata como el resto de 429. El host distinto del `resource` solo es posible por redirección (el cliente no admite otra URL por llamada): la redirección se rechaza y un test comprueba que no llega nada al otro servidor.
 - RED de T-03 y T-04 en un único commit por compartir fixture y cliente; los GREEN, también.
+
+## Archivado 2026-12-21 — Revisión de dos lentes — intento 1: Fase 4 (T-08 a T-12) - 2 Important en T-09 y T-11 y 4 Minor al fix1; Lente C sin hallazgos (T-08, T-09, T-10, T-11, T-12) (bytes sin cambios)
+
+SHA-256 del bloque: `7dd208d6de822a87049438c67c5310e68e5954cc9358155a896ab8b573a24269`.
+
+## Revisión de dos lentes — intento 1: Fase 4 (T-08 a T-12) - 2 Important en T-09 y T-11 y 4 Minor al fix1; Lente C sin hallazgos (T-08, T-09, T-10, T-11, T-12)
+
+**Veredicto del plugin**: gaps (T-09, T-11)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-08","T-09","T-10","T-11","T-12"],"hallazgos":[{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:2473,1719 (sonda scratchpad kc/f4rev1/probe)","gap":"sin turnos capturados (sesion.captura false) una sesion de varios turnos con el trabajo ya comiteado se toma como a lo sumo un turno y se descarta; contradice ante la duda se conserva","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-09"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:2489,2491 (sonda probe2)","gap":"depurar --apply borra entradas del formato anterior (v1.16.0-v1.17.1, sin turnos ni resumen_por) que tienen resumen real, porque trata los campos ausentes como 0; incumple CA-07","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-11"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:2444-2448","gap":"la regla de mas de un turno se evalua por tramo de la sesion: una sesion reanudada de 2 turnos con un cierre entre medias queda con 0 entradas","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-09"]},{"correccion":"fix1","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:2483 frente a 1702","gap":"el descarte repite un escaneo completo del journal que ya hizo draft (unos 4 s con 100 entradas en maquina cargada), solo en replay y recover","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-09"]},{"correccion":"fix1","estado":"pendiente","evidencia":"docs/observability.md:181; docs/en/observability.md:182","gap":"observability ES y EN siguen diciendo que el resumen lleva la primera decision, contradiciendo la misma fila","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-10"]},{"correccion":"fix1: marcar con nota o reformular el criterio","estado":"pendiente","evidencia":"tasks.md bloque T-08","gap":"el criterio 1 de T-08 sigue sin marcar: el informe en testing no existe (lo reserva la guardia a qa) y las muestras no son reales; la evidencia del ledger lo cubre","grado":"Minor","id":"H6","origen":["A"],"reclasificado_desde":null,"tareas":["T-08"]}],"id":"R1:T-08,T-09,T-10,T-11,T-12","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-08":"limpia","T-09":"con-hallazgos","T-10":"limpia","T-11":"con-hallazgos","T-12":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"hooks del journal: privacidad y egress"},"D":{"marcada":false,"motivo":"sin motivos por ruta; la lente B midio el escaneo de descartes"},"rango":"ec4ac43..e0f042c"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | sin turnos capturados (sesion.captura false) una sesion de varios turnos con el trabajo ya comiteado se toma como a lo sumo un turno y se descarta; contradice ante la duda se conserva (B) | T-09 | pendiente: fix1 | agent-kits/shared/journal.py:2473,1719 (sonda scratchpad kc/f4rev1/probe) |
+| 2 | Important | depurar --apply borra entradas del formato anterior (v1.16.0-v1.17.1, sin turnos ni resumen_por) que tienen resumen real, porque trata los campos ausentes como 0; incumple CA-07 (B) | T-11 | pendiente: fix1 | agent-kits/shared/journal.py:2489,2491 (sonda probe2) |
+| 3 | Minor | la regla de mas de un turno se evalua por tramo de la sesion: una sesion reanudada de 2 turnos con un cierre entre medias queda con 0 entradas (B) | T-09 | pendiente: fix1 | agent-kits/shared/journal.py:2444-2448 |
+| 4 | Minor | el descarte repite un escaneo completo del journal que ya hizo draft (unos 4 s con 100 entradas en maquina cargada), solo en replay y recover (B) | T-09 | pendiente: fix1 | agent-kits/shared/journal.py:2483 frente a 1702 |
+| 5 | Minor | observability ES y EN siguen diciendo que el resumen lleva la primera decision, contradiciendo la misma fila (A) | T-10 | pendiente: fix1 | docs/observability.md:181; docs/en/observability.md:182 |
+| 6 | Minor | el criterio 1 de T-08 sigue sin marcar: el informe en testing no existe (lo reserva la guardia a qa) y las muestras no son reales; la evidencia del ledger lo cubre (A) | T-08 | pendiente: fix1: marcar con nota o reformular el criterio | tasks.md bloque T-08 |
+
+Selección (`review-lens-select`, `ec4ac43..e0f042c`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 2 Important, 4 Minor. Por tarea: T-08 limpia, T-09 con hallazgos, T-10 limpia, T-11 con hallazgos, T-12 limpia.
+<!-- fin del registro de revisión -->
+
+
+## Archivado 2026-12-21 — Revisión de dos lentes — intento 2: Fase 4 (T-08 a T-12) - fix1 verificado; 1 Important de depurar en T-11 y 3 Minor al fix2 (T-08, T-09, T-10, T-11, T-12) (bytes sin cambios)
+
+SHA-256 del bloque: `09d187af379db2b52f48816431711d746c6abb0e5f4394b8d3431b835f67161a`.
+
+## Revisión de dos lentes — intento 2: Fase 4 (T-08 a T-12) - fix1 verificado; 1 Important de depurar en T-11 y 3 Minor al fix2 (T-08, T-09, T-10, T-11, T-12)
+
+**Veredicto del plugin**: gaps (T-11)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-08","T-09","T-10","T-11","T-12"],"hallazgos":[{"correccion":"fix2","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:2508,2516 (sonda scratchpad kc/f4rev2/probe/probe3.py Q1)","gap":"depurar decide con sesion.captura de ahora y no con la del momento de la entrada: una entrada conservada con la captura apagada (con su aviso escrito) se borra en cuanto se reactiva la captura; misma clase que B2","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-11"]},{"correccion":"fix2","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:2432,657 (sonda Q3)","gap":"el log de una sesion descartada se conserva; si el envelope de done se purga antes que el log, recover la toma por huerfana y la materializa con el arbol de otra sesion","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-09"]},{"correccion":"fix2","estado":"pendiente","evidencia":"docs/observability.md:89; docs/en/observability.md:89","gap":"la documentacion no recoge las excepciones nuevas: con la captura apagada se conserva y depurar no toca el formato anterior ni lo conservado con la captura apagada","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-09","T-11"]},{"correccion":"fix2","estado":"pendiente","evidencia":"agent-kits/shared/journal.py _entrada_de_sesion (sonda P8)","gap":"_entrada_de_sesion tarda 42 s con 800 entradas (28 s antes del fix) y draft y write la llaman cada uno al materializar: la busqueda se hace dos veces","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-09"]}],"id":"R2:T-08,T-09,T-10,T-11,T-12","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-08":"limpia","T-09":"limpia","T-10":"limpia","T-11":"con-hallazgos","T-12":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"hooks del journal: privacidad y egress"},"D":{"marcada":false,"motivo":"sin motivos por ruta; la lente B midio la busqueda de la entrada de sesion"},"rango":"091aee9~1..f78de9e"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | depurar decide con sesion.captura de ahora y no con la del momento de la entrada: una entrada conservada con la captura apagada (con su aviso escrito) se borra en cuanto se reactiva la captura; misma clase que B2 (B) | T-11 | pendiente: fix2 | agent-kits/shared/journal.py:2508,2516 (sonda scratchpad kc/f4rev2/probe/probe3.py Q1) |
+| 2 | Minor | el log de una sesion descartada se conserva; si el envelope de done se purga antes que el log, recover la toma por huerfana y la materializa con el arbol de otra sesion (B) | T-09 | pendiente: fix2 | agent-kits/shared/journal.py:2432,657 (sonda Q3) |
+| 3 | Minor | la documentacion no recoge las excepciones nuevas: con la captura apagada se conserva y depurar no toca el formato anterior ni lo conservado con la captura apagada (B) | T-09, T-11 | pendiente: fix2 | docs/observability.md:89; docs/en/observability.md:89 |
+| 4 | Minor | _entrada_de_sesion tarda 42 s con 800 entradas (28 s antes del fix) y draft y write la llaman cada uno al materializar: la busqueda se hace dos veces (B) | T-09 | pendiente: fix2 | agent-kits/shared/journal.py _entrada_de_sesion (sonda P8) |
+
+Selección (`review-lens-select`, `091aee9~1..f78de9e`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 3 Minor. Por tarea: T-08 limpia, T-09 limpia, T-10 limpia, T-11 con hallazgos, T-12 limpia.
+<!-- fin del registro de revisión -->
+
+
+## Archivado 2026-12-21 — Revisión de dos lentes — intento 3: Fase 4 (T-08 a T-12) - fix2 verificado; 1 Important de depurar en T-11 aceptado como deuda porque el journal pasa a kairos-mem (T-08, T-09, T-10, T-11, T-12) (bytes sin cambios)
+
+SHA-256 del bloque: `74c2b3f46f7ae06bd8eddb0c75d0e6295adc8ddae2dd2c0807d52c86912229db`.
+
+## Revisión de dos lentes — intento 3: Fase 4 (T-08 a T-12) - fix2 verificado; 1 Important de depurar en T-11 aceptado como deuda porque el journal pasa a kairos-mem (T-08, T-09, T-10, T-11, T-12)
+
+**Veredicto del plugin**: gaps (T-11)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-08","T-09","T-10","T-11","T-12"],"hallazgos":[{"correccion":"a cerrar como deuda: el journal entero, depurar incluido, pasa a kairos-mem segun el reparto de la memoria del 2026-12-17 (respuesta literal: pasa a kairos-mem como bien te ha dicho kairos); custom-agents lo retira en la v5.0.0 y el filtrado del journal viejo lo hace el importador de kairos-mem","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:2537-2540,2462,2879 (sonda scratchpad kc/f4rev3/probe/legacy.py)","gap":"al quitar sesion.captura de depurar se relaja la puerta para las entradas sin marca: las escritas con la captura apagada por v4.2.0 o antes, y las de write --draft, pasan a candidatas y --apply las borra; tercera aparicion de la misma clase","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-11"]}],"id":"R3:T-08,T-09,T-10,T-11,T-12","intento":3,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-08":"limpia","T-09":"limpia","T-10":"limpia","T-11":"con-hallazgos","T-12":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"hooks del journal: privacidad y egress"},"D":{"marcada":false,"motivo":"la cache por firma la midio la lente B"},"rango":"18a2889~1..6dddfab"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | al quitar sesion.captura de depurar se relaja la puerta para las entradas sin marca: las escritas con la captura apagada por v4.2.0 o antes, y las de write --draft, pasan a candidatas y --apply las borra; tercera aparicion de la misma clase (B) | T-11 | pendiente: a cerrar como deuda: el journal entero, depurar incluido, pasa a kairos-mem segun el reparto de la memoria del 2026-12-17 (respuesta literal: pasa a kairos-mem como bien te ha dicho kairos); custom-agents lo retira en la v5.0.0 y el filtrado del journal viejo lo hace el importador de kairos-mem | agent-kits/shared/journal.py:2537-2540,2462,2879 (sonda scratchpad kc/f4rev3/probe/legacy.py) |
+
+Selección (`review-lens-select`, `18a2889~1..6dddfab`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 0 Minor. Por tarea: T-08 limpia, T-09 limpia, T-10 limpia, T-11 con hallazgos, T-12 limpia.
+<!-- fin del registro de revisión -->
+
+
+## Archivado 2026-12-21 — Revisión de dos lentes — intento 4: Fase 4 (T-08 a T-12) - depurar en solo lectura cierra el Important del intento 3; sin hallazgos — ciclo 2, abierto con OK del usuario: «Quitar --apply» (T-08, T-09, T-10, T-11, T-12) (bytes sin cambios)
+
+SHA-256 del bloque: `424af1f5245cda4cb908c7b93fc62829d9dc03b138a954a5bdfaea718adb3eb7`.
+
+## Revisión de dos lentes — intento 4: Fase 4 (T-08 a T-12) - depurar en solo lectura cierra el Important del intento 3; sin hallazgos — ciclo 2, abierto con OK del usuario: «Quitar --apply» (T-08, T-09, T-10, T-11, T-12)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-08","T-09","T-10","T-11","T-12"],"hallazgos":[],"id":"R4:T-08,T-09,T-10,T-11,T-12","intento":4,"lentes":{"A":"sin-hallazgos","B":"sin-hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-08":"limpia","T-09":"limpia","T-10":"limpia","T-11":"limpia","T-12":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"marcada a mano: el diff toca el borrado del journal"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"7a090b7..ad49012"},"version":1}
+```
+
+Selección (`review-lens-select`, `7a090b7..ad49012`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B sin hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 0 Minor. Por tarea: T-08 limpia, T-09 limpia, T-10 limpia, T-11 limpia, T-12 limpia.
+<!-- fin del registro de revisión -->
+
+## Archivado 2026-12-21 — T-09 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `15c37eb6ffa2f71931f2d1103d245f789cf909238115840e1a182c9e2d300a1a`.
+
+**Evidencia (2026-12-17)** — RED `b5deb96`, GREEN `85a481e`:
+- Filtro por `agent_id` no vacío (nunca por `agent_type` solo, que `SessionStart` trae con `--agent`): `journal-prompt.capture` no registra el turno y `journal-capture._capture_end` no deja envelope. Sin git ni red en la captura (test que prohíbe `subprocess`).
+- Al materializar (`replay` y `recover`): una sesión de a lo sumo un turno sin ficheros tocados (sin contar el estado del propio plugin en `.claude/`), tareas cambiadas, marcadores, decisiones ni pendientes no crea entrada; su cierre se completa como `descartado` con el motivo `sin_cambios_y_a_lo_sumo_un_turno` (`descartadas` y `motivos_descartadas` en el resultado, solo cuando hay descartes, sin texto del turno) y se retira su estado. Se conserva sin git (el aviso «git no disponible» queda en la entrada), con entrada previa, con resumen manual y en la escritura manual.
+- `python -m pytest -q agent-kits/shared/test_journal_filtro_de_sesiones.py` → `18 passed`; `agent-kits/shared -k journal` → `468 passed, 11 skipped`; `tests/test_hooks_shell.py tests/test_hook_network_egress.py tests/test_session_context.py tests/test_export_interop.py` → `354 passed, 1 skipped` tras actualizar el golden; `python scripts/export-interop.py --check` → 86 ficheros al día.
+- Plazo de `SessionEnd` (Windows): `scripts/bench-session-end.py --iterations 40` con el código anterior y el nuevo, alternados cinco veces en la misma máquina saturada: p50 mediana ≈139 ms antes y ≈108 ms después (ruido de ±50 %, sin diferencia atribuible); el filtro añade una comprobación de un campo del payload. En esta máquina cargada ambos superan los 100 ms del umbral de CI (CA-02); no se ha comparado en el runner de referencia.
+- Dudas: una sesión de un turno cuyo trabajo ya se comiteó antes del cierre aparece sin cambios y se descarta; el criterio de «turno sin cambios» es el que eligió el usuario. Cambios fuera del `Archivos` original: `journal-prompt.py` (captura de turnos) y `agent-kits/shared/test_journal.py` (una prueba que cerraba una sesión sin cambios ahora crea un cambio), declarados aquí.
+
+## Archivado 2026-12-21 — T-09 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `3d0d314b20b551e0e90eda77a7eaee1f568b563491f749f7f3c7c1e80e0d922c`.
+
+**Evidencia fix1 (2026-12-17)** — RED `091aee9`, GREEN `f78de9e`:
+- Important: con `sesion.captura: false` nadie registra los turnos y «0 turnos» no es un dato: la sesión se conserva y la entrada dice «conservada: captura apagada, no se conoce el número de turnos».
+- Minor: una sesión reanudada cuenta los turnos de todos sus tramos (el estado de una sesión descartada se conserva hasta que la retención o `recover` lo limpian, así un segundo tramo suma al primero) y el descarte reutiliza el `previa` que ya calculó `draft` (una sola lectura del journal, con test).
+- `python -m pytest -q agent-kits/shared/test_journal_filtro_de_sesiones.py` → `21 passed`; `agent-kits/shared -k journal` → `476 passed, 11 skipped`.
+
+## Archivado 2026-12-21 — T-10 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `5955516243eb797288fc895fcf0ae71d65a736124cd5d063edad87eb0582a8a8`.
+
+**Evidencia (2026-12-17)** — RED `533ea2c`, GREEN `f000560`:
+- Sin iniciativa: «Sesión sin iniciativa: N turno(s), ficheros tocados: a, b, c (+k más)»; con iniciativa: «Sesión sobre X: N turno(s), K decisión(es), M pendiente(s)». Las decisiones y pendientes extraídos son citas del turno: se cuentan y nunca se copian (decisión del usuario: el resumen determinista nunca es una cita). Un turno `<private>` no aporta nada.
+- `python -m pytest -q agent-kits/shared/test_journal_resumen_sin_cita.py` → `12 passed` (busca el texto distintivo del turno en el resumen: no aparece, con y sin iniciativa). Se actualizaron dos pruebas de `test_journal.py` y el golden `tests/fixtures/session-context-golden.json`, que esperaban la cita.
+
+## Archivado 2026-12-21 — T-11 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `992f9f64b3dbb4c59c5b4df3a650d6990cdb970dadc102906f35c63896a3db0b`.
+
+**Evidencia (2026-12-17)** — RED `570dfa1`, GREEN `5da1048`:
+- `journal.py depurar [--apply] [--json]`: lista las entradas basura (hechas por el hook o `recover`, de resumen determinista, de a lo sumo un turno, sin ficheros tocados, tareas, marcadores, decisiones, pendientes ni continuidad, y sin el aviso de falta de git) y solo con `--apply` las borra y regenera el índice; conserva las de resumen real, por IA, manuales y las ajenas al formato. Documentado en `docs/observability.md` y `docs/en/observability.md`.
+- `python -m pytest -q agent-kits/shared/test_journal_depuracion.py` → `9 passed` (sin `--apply` no borra nada).
+
+## Archivado 2026-12-21 — T-11 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `e42ce27b94ace0484419c6214047f92d5285701be8446e7786bb586b1b03a49f`.
+
+**Evidencia fix1 (2026-12-17)** — RED `091aee9`, GREEN `f78de9e`:
+- Important: un campo ausente no es 0. `depurar` solo considera candidata una entrada con `turnos` y `resumen_por: determinista` presentes (las del formato anterior, v1.16.0 a v1.17.1, no los tienen y no se tocan aunque tengan un resumen real); con `sesion.captura: false` ningún recuento de turnos es fiable y no hay candidatas; un resumen manual, por IA o enriquecido no se borra nunca.
+- `python -m pytest -q agent-kits/shared/test_journal_depuracion.py` → `14 passed`.
