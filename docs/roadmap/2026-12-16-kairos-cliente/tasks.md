@@ -42,13 +42,13 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase | Completadas | Total | Progreso | H. humanas (real/est) | H. IA ejec. (real/est) | Supervisión (real/est) | Tokens (real/est) |
 | Fase 2 — Cliente MCP: User-Agent y errores (C-01, F1) | 2 | 3 | 66.7% | 0 / 8,9h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
 | Fase 3 — `recertify` (C-03, F1) | 2 | 2 | 100.0% | 0 / 9,6h | 0 / 4,8h | 0 / 1,2h | 0 / 3,44M |
-| Fase 4 — Journal útil (C-02, F1) | 0 | 5 | 0% | 0 / 16,8h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
+| Fase 4 — Journal útil (C-02, F1) | 5 | 5 | 100.0% | 0 / 16,8h | 0 / 8,4h | 0 / 2,1h | 0 / 6,02M |
 | Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2) | 6 | 6 | 100.0% | 0 / 26,9h | 0 / 14,4h | 0 / 3,6h | 0 / 10,32M |
 | Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3) | 2 | 5 | 40.0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,6h | 0 / 4,51M |
 | Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4) | 3 | 11 | 27.3% | 0 / 15,6h | 0 / 7,8h | 0 / 1,95h | 0 / 5,59M |
 | Fase 8 — Cierre transversal (C-07, parte final) | 2 | 5 | 40.0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,58h | 0 / 4,52M |
 | Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 0 | 1 | 0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
-| **TOTAL** | **19** | **40** | **47.5%** | **0 / 109,2h** | **0 / 60,3h** | **0 / 15,1h** | **0 / 43,22M** |
+| **TOTAL** | **24** | **40** | **60.0%** | **0 / 109,2h** | **0 / 60,3h** | **0 / 15,1h** | **0 / 43,22M** |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Cimientos transversales (C-07) | 2 | 2 | 100.0% | 0 / 7h | 0 / 4,5h | 0 / 1,12h | 0 / 3,23M |
 
@@ -379,14 +379,15 @@ RED: `skills/knowledge-services/scripts/test_knowledge_sync_aviso_recertify.py (
 
 ## Fase 4 — Journal útil (C-02, F1)
 
-**Estado**: en-revision · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B
+**Estado**: completado · **Estimado**: 8,4h IA · **Real**: — · **Coste est.**: 48 € · **Tokens est.**: 6,02M · **Lentes**: A + B
 
 > Empieza por la investigación con evidencia; si no hay marca fiable, se decide con el usuario antes de filtrar.
 
 ### T-08 — Investigación: qué marca del payload distingue subagente, petición interna y turno sin cambios
 
 - **Descripción**: Averiguar con evidencia qué campo del payload de `SessionEnd`/`UserPromptSubmit` (y `SessionStart`) distingue a un subagente, una petición interna de la app y una sesión de un turno sin cambios, en Claude Code y, si hay muestra, Codex y OpenCode. Fuentes: la documentación oficial de hooks de cada runtime (Context7) y muestras reales redactadas de las sesiones locales. Resultado: informe con la marca, la muestra redactada y la fuente. Si no hay marca fiable para algún caso, se detiene aquí y se decide con el usuario antes de T-09.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-21
 - **Tiempo humano**: est. 2,4h · real —
 - **Tiempo IA (ejec.)**: est. 1,2h · real —
 - **Supervisión**: est. 0,3h (≈25 % IA) · real —
@@ -441,7 +442,8 @@ RED: `agent-kits/shared/test_journal_payloads_redactados.py` falló con Assertio
 
 - **Descripción**: `journal.py` no crea entrada para una sesión de subagente, una petición interna de la app o un turno sin cambios en el repo, con las marcas halladas en T-08. Ante la duda la sesión se conserva y se registra el motivo. El filtro no abre red ni git en el camino caliente y cabe en el presupuesto de `SessionEnd`.
 - **Changelog**: El journal deja de llenarse de sesiones de subagentes, peticiones internas y turnos sin cambios.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-21
 - **Tiempo humano**: est. 6h · real —
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
@@ -501,7 +503,8 @@ RED: `agent-kits/shared/test_journal_filtro_de_sesiones.py` falló con 3 failed 
 
 - **Descripción**: Para una sesión sin iniciativa y con cambios, el resumen es «Sesión sin iniciativa: N turnos, ficheros tocados…» y nunca contiene texto literal del turno (ADR-010).
 - **Changelog**: Las sesiones sin iniciativa se resumen con datos objetivos (turnos y ficheros) y nunca con texto del turno.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-21
 - **Tiempo humano**: est. 3,6h · real —
 - **Tiempo IA (ejec.)**: est. 1,8h · real —
 - **Supervisión**: est. 0,45h (≈25 % IA) · real —
@@ -536,7 +539,8 @@ RED: `agent-kits/shared/test_journal_resumen_sin_cita.py` falló con AssertionEr
 
 - **Descripción**: `journal.py depurar` lista las candidatas y no borra nunca. El borrado lo hace `kairos-mem`.
 - **Changelog**: `journal.py depurar` lista las candidatas sin borrarlas y deja el borrado en manos de `kairos-mem`.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-21
 - **Tiempo humano**: est. 3h · real —
 - **Tiempo IA (ejec.)**: est. 1,5h · real —
 - **Supervisión**: est. 0,38h (≈25 % IA) · real —
@@ -588,7 +592,8 @@ GREEN (2026-12-21) · `test_journal_depuracion.py` → 18 passed. La CLI rechaza
 
 - **Descripción**: `/setup` explica qué hace `sesion.resumen: true`, que requiere `ANTHROPIC_API_KEY` y `claude` en el PATH, y que por defecto está apagado.
 - **Changelog**: `/setup` explica la opción de resumen por IA del journal y lo que necesita.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-21
 - **Tiempo humano**: est. 1,8h · real —
 - **Tiempo IA (ejec.)**: est. 0,9h · real —
 - **Supervisión**: est. 0,22h (≈25 % IA) · real —
@@ -2094,7 +2099,7 @@ Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 ## Revisión de dos lentes — intento 4: Fase 4 (T-08 a T-12) - depurar en solo lectura cierra el Important del intento 3; sin hallazgos — ciclo 2, abierto con OK del usuario: «Quitar --apply» (T-08, T-09, T-10, T-11, T-12)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: limpio
 
 <!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
 ```revision-registro
