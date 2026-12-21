@@ -39,7 +39,7 @@ generacion:                # ventana compartida con tasks.md
 | Coste total | **5802 €** de referencia (humano equivalente con margen + tokens 342 €) · ciclo agéntico ≈ **1105 €** | 0 € | Media (referencia) / Baja (ciclo) |
 | Tokens IA | **43,22M** facturables (in 39,78M / out 3,44M) + ≈ 519M de lectura de caché | 0 | Baja |
 | Multiplicador productividad | **×1,45** | — | — |
-| Tareas | **40** (14 canceladas, 26 vivas) | 6 hechas | — |
+| Tareas | **41** (14 canceladas, 27 vivas) | 24 hechas | — |
 
 > Hereda las cifras de la evaluación por característica (sin re-estimar) y las reparte en tareas con el mismo reparto por característica; la suma por fase cuadra con ella. El coste de referencia del cuadro de mando sale de las partidas del desglose, recalculadas tras la replanificación del 2026-12-17 (la evaluación original decía 7.646 €).
 
@@ -63,6 +63,14 @@ generacion:                # ventana compartida con tasks.md
 Horas IA base por característica tras los cambios de reparto del 2026-12-16 (con la T-34 de hitos): C-07 9 · C-01 4 · C-03 4 · C-02 7 · C-04 12 · C-05 8,25 · C-06 3,5 · C-08 2,5 = 50,25 h IA (60,3 h con margen). La evaluación original sumaba 65,5 h base. Tras la replanificación del 2026-12-17 salen T-37 y T-38 (C-06) y T-39 y T-40 (C-07), absorbidas por `memoria-proveedor`, y T-35 sube 0,25 h base (C-05) por negociar `contracts.memory`. Salen el cliente OAuth, el registro del MCP, los diagnósticos de red del adaptador y la clave de lectura (trasladados a `kairos-mem` o eliminados en la v5.0.0); entran T-34 (hitos), la delegación (T-35 y T-36). La Fase 8 recoge la parte de C-07 que la evaluación reparte al cierre.
 
 ---
+
+### Ampliación de la fase 8 aprobada el 2026-12-21
+
+Las tablas de presupuesto y tokens conservan la estimación del 2026-12-17. El ledger incluye este incremento en la fase 8 y en el total.
+
+| Tarea | Alcance | Horas IA | Tokens in / out | Coste IA |
+|---|---|---|---|---|
+| [T-41](./tasks.md#t-41--sin-captura-de-sesión-duplicada-cuando-está-kairos-mem) | Delegar la captura de sesión al detectar `kairos-mem` e indicarlo en `/doctor`. Sin él se conserva la captura actual. | 2,4 | 1,58M / 137k | 13,6 € |
 
 ## Presupuesto económico
 

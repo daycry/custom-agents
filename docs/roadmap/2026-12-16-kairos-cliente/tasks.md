@@ -46,9 +46,9 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2) | 6 | 6 | 100.0% | 0 / 26,9h | 0 / 14,4h | 0 / 3,6h | 0 / 10,32M |
 | Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3) | 2 | 5 | 40.0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,6h | 0 / 4,51M |
 | Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4) | 3 | 11 | 27.3% | 0 / 15,6h | 0 / 7,8h | 0 / 1,95h | 0 / 5,59M |
-| Fase 8 — Cierre transversal (C-07, parte final) | 2 | 5 | 40.0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,58h | 0 / 4,52M |
+| Fase 8 — Cierre transversal (C-07, parte final) | 2 | 6 | 33.3% | 0 / 13,6h | 0 / 8,7h | 0 / 2,18h | 0 / 6,24M |
 | Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 0 | 1 | 0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
-| **TOTAL** | **24** | **40** | **60.0%** | **0 / 109,2h** | **0 / 60,3h** | **0 / 15,1h** | **0 / 43,22M** |
+| **TOTAL** | **24** | **41** | **58.5%** | **0 / 113h** | **0 / 62,7h** | **0 / 15,7h** | **0 / 44,94M** |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Cimientos transversales (C-07) | 2 | 2 | 100.0% | 0 / 7h | 0 / 4,5h | 0 / 1,12h | 0 / 3,23M |
 
@@ -1427,7 +1427,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 ## Fase 8 — Cierre transversal (C-07, parte final)
 
-**Estado**: en-revision · **Estimado**: 6,3h IA · **Real**: — · **Coste est.**: 36 € · **Tokens est.**: 4,52M · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 8,7h IA · **Real**: — · **Coste est.**: 49,4 € · **Tokens est.**: 6,24M · **Lentes**: A + B
 
 > Documentación, CHANGELOG, interop, réplica Linux y mantenimiento del ciclo: la parte de C-07 que la evaluación reparte al cierre. La migración a la v5.0.0 y el marketplace pasan a `memoria-proveedor`.
 
@@ -1636,6 +1636,49 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - [ ] Docs INSTALL ES y EN
 
 **Notas**: Cancelada: el marketplace, la oferta de instalación en `/setup` y la guarda de dependencias duras pasan a la iniciativa `memoria-proveedor`, junto con la v5.0.0 y el tag o SHA de `kairos-mem`. El bloqueo externo del `ref`/`sha` se traslada con ella. Estimación anterior: 4,2 h IA con margen (23,8 €).
+
+---
+
+### T-41 — Sin captura de sesión duplicada cuando está kairos-mem
+
+- **Descripción**: Delegar turnos, cierre, reinyección y episodios de sesión al detectar `kairos-mem`. Conservar la conducta local cuando falta y mantener el conocimiento curado, los hitos y sus relaciones en custom-agents.
+- **Changelog**: Si tienes instalado kairos-mem, solo ese plugin captura la sesión y /doctor indica quién se encarga de ella.
+- **Estado**: en-progreso
+- **Tiempo humano**: est. 3,8h · real —
+- **Tiempo IA (ejec.)**: est. 2,4h · real —
+- **Supervisión**: est. 0,6h (≈25 % IA) · real —
+- **Previsión IA**: 1,58M in / 137k out tok · 13,6 €
+- **Dependencias**: T-35, T-36, T-26
+- **Tipo**: backend
+- **Archivos**: `agent-kits/shared/test_captura_delegada_en_kairos_mem.py`, `agent-kits/shared/journal-prompt.py`, `agent-kits/shared/journal-capture.py`, `hooks/session-context.py`, `skills/knowledge-services/backends/kairos.py`, `interop/**` (regenerado al cambiar hooks), `docs/roadmap/2026-12-16-kairos-cliente/improvement-plan.md`
+- **Cubre (tests)**: `agent-kits/shared/test_captura_delegada_en_kairos_mem.py`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_captura_delegada_en_kairos_mem.py` → RED observado en Windows con temporales aislados y caché desactivada, `7 failed, 6 passed in 4.82s` (exit 1). Objetivo GREEN de 13 casos en verde.
+  - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-12-16-kairos-cliente/tasks.md` → 0 incoherencias.
+  - `python scripts/export-interop.py --check` → exit 0 tras el GREEN.
+
+**Criterios de aceptación**
+- [ ] [GWT] Dado un turno válido, cuando llega UserPromptSubmit, entonces con kairos-mem se omite el registro y sin él se guarda un turno según la configuración.
+- [ ] [GWT] Dada una sesión propia, cuando llega SessionEnd, entonces con kairos-mem no queda pendiente, sobre ni entrada y sin él se conserva el sobre para materializar la entrada.
+- [ ] [GWT] Dado un journal previo, cuando SessionStart recibe startup o resume, entonces con kairos-mem se omite el resumen y sin él se reinyecta. El ledger sigue visible en ambos casos.
+- [ ] [GWT] Dada la captura episódica habilitada, cuando se sincronizan sesiones nuevas o pendientes, entonces con kairos-mem no se encolan ni se envían sesiones y sin él se mantienen la cola y la llamada a remember.
+- [ ] [GWT] Dado kairos-mem instalado, cuando se consulta /doctor, entonces aparece «captura de sesión delegada en kairos-mem».
+- [ ] La detección en hooks es local, sin red ni procesos adicionales. Se preservan los plazos, el contenido curado, los hitos y las relaciones.
+
+**Subtareas**
+- [x] Trazar las rutas reales y reproducir cada conducta con un doble local y un entorno sin instalación.
+- [ ] Compartir la detección local y cortar la captura y la reinyección sin inhibir el resto del contexto.
+- [ ] Filtrar solo sesiones nuevas y pendientes y mostrar la delegación en /doctor.
+- [ ] Verificar las pruebas vecinas, los plazos de cierre y la regeneración de interop.
+
+**Notas**: Decisión del usuario del 2026-12-21 («Sí, añádela») conforme al reparto con Kairos del 2026-12-17. T-37 sigue cancelada. Esta pasada termina en RED.
+
+- RED: `test_captura_delegada_en_kairos_mem.py::test_turno_solo_se_registra_con_captura_propia` falló con un log en vez de cero · 2026-12-21
+- RED: `test_captura_delegada_en_kairos_mem.py::test_cierre_solo_deja_sobre_de_journal_con_captura_propia` falló con un sobre en vez de cero · 2026-12-21
+- RED: `test_captura_delegada_en_kairos_mem.py::test_arranque_conserva_el_ledger_y_solo_reinyecta_el_journal_propio` falló con el resumen presente en startup y resume · 2026-12-21
+- RED: `test_captura_delegada_en_kairos_mem.py::test_solo_se_encola_el_episodio_de_sesion_con_captura_propia` falló con un episodio en vez de cero · 2026-12-21
+- RED: `test_captura_delegada_en_kairos_mem.py::test_solo_se_envia_la_sesion_ya_encolada_con_captura_propia` falló con una llamada a remember en vez de cero · 2026-12-21
+- RED: `test_captura_delegada_en_kairos_mem.py::test_doctor_informa_de_la_captura_delegada_con_kairos_mem` falló con el aviso ausente en las filas de salud · 2026-12-21
 
 ---
 
