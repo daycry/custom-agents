@@ -15,7 +15,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Añadido
 
-- La captura de sesión se delega solo si `kairos-mem` está habilitado en el runtime y perfil actuales. Con solo el CLI instalado, `custom-agents` sigue capturando. `/doctor` distingue ambos casos.
+- La captura de sesión se delega solo si `kairos-mem` está habilitado en el runtime y perfil actuales y captura en el proyecto (un repositorio git o con `.kairos/project.json` en la raíz). Con solo el CLI instalado, `custom-agents` sigue capturando. `/doctor` distingue ambos casos.
 - El cliente MCP envía un User-Agent identificable `custom-agents/<versión>` en lugar de `Python-urllib` y explica sus errores por la causa real (credencial, permiso, proxy, límite o rechazo permanente). Un 422 desconocido no se reintenta.
 - `knowledge-curation.py recertify <id>` da recibo a una entrada aprobada antigua por la vía normal del curador, sin editar el almacén a mano, y `knowledge-sync` nombra ese comando cuando avisa de una entrada sin recibo.
 - El journal de sesión deja de llenarse con sesiones de subagentes, peticiones internas de una app y turnos sin cambios, y una sesión sin iniciativa recibe un resumen determinista de recuentos y nombres de fichero. `journal.py depurar` lista las candidatas sin borrarlas y deja el borrado en manos de `kairos-mem`.

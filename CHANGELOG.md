@@ -15,7 +15,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Added
 
-- Session capture is delegated only when `kairos-mem` is enabled in the current runtime and profile. With only the CLI installed, `custom-agents` keeps capturing. `/doctor` reports both cases.
+- Session capture is delegated only when `kairos-mem` is enabled in the current runtime and profile and captures in the project (a git repository or one with `.kairos/project.json` at the root). With only the CLI installed, `custom-agents` keeps capturing. `/doctor` reports both cases.
 - The MCP client sends an identifiable `custom-agents/<version>` User-Agent instead of `Python-urllib`, and explains its errors by their real cause (credential, permission, proxy, limit or permanent rejection). An unknown 422 is not retried.
 - `knowledge-curation.py recertify <id>` gives a receipt to an old approved entry through the curator's normal path, without editing the store by hand, and `knowledge-sync` names that command when it warns about an entry without a receipt.
 - The session journal no longer fills with subagent sessions, an app's internal requests or turns without changes, and a session without an initiative gets a deterministic summary of counts and file names. `journal.py depurar` lists candidates without deleting them and leaves deletion to `kairos-mem`.

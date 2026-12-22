@@ -615,5 +615,5 @@ def test_lazy_loading_imports_only_the_services_the_project_has(tmp_path, monkey
         return real(name, filename)
     monkeypatch.setattr(module, '_load', record)
     module.compose({'session_id': 'lazy'}, root=str(tmp_path))
-    # SessionStart resuelve la presencia incluso antes del primer turno de un proyecto nuevo.
-    assert set(loaded) == expected | {'presencia'}
+    # SessionStart resuelve quién captura incluso antes del primer turno de un proyecto nuevo.
+    assert set(loaded) == expected | {'captura'}

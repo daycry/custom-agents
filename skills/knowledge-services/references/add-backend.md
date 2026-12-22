@@ -113,7 +113,7 @@ devuelves pasa después por el filtro de aciertos del router y se degrada a lo l
 Cuando hay más, elige una muestra distribuida sobre la lista ordenada por ID y
 avisa cuántos omitió.
 
-**Claves que `/doctor` añade a `cfg`.** `_root`, `health.timeout_ms` y `timeout_ms` recortados a unos segundos y
+**Claves que `/doctor` añade a `cfg`.** `_root`, `_runtime` (`claude`, `codex` u `opencode`), `health.timeout_ms` y `timeout_ms` recortados a unos segundos y
 `max_episodes` (≤ 200): la ventana de lectura de `verify()` en un diagnóstico rápido. Un adaptador que lea muchas
 entradas la respeta; si no la usa, la ignora.
 

@@ -355,6 +355,7 @@ SIN_SIMBOLOS_EN_LA_SALIDA = {
     # session-end-durable-capture T-01/T-02: módulos SIN `__main__` (los consume `journal.py` por
     # `importlib`, no tienen CLI propia) — arrancados sin argumentos no imprimen nada, ni ASCII ni
     # símbolos; entran en SCRIPTS porque su docstring/comentarios tienen no-ASCII (í, ó, «»).
+    "agent-kits/shared/captura-delegada.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
     "agent-kits/shared/outbox.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
     "agent-kits/shared/redact.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
     # session-end-durable-capture T-07: mide `journal.py capture-end` e imprime percentiles
@@ -587,6 +588,8 @@ def _modos():
         # Plan en seco (no escribe): imprime «→», «·» y cabeceras con tildes del ledger real.
         "agent-kits/shared/ledger-archive.py":
             [("plan en seco", lambda w: [os.path.dirname(L)], (0,), None)],
+        "agent-kits/shared/captura-delegada.py":
+            [("importar sin CLI", lambda w: [], (0,), None)],
         "agent-kits/shared/outbox.py":
             [("importar sin CLI", lambda w: [], (0,), None)],
         "skills/knowledge-services/backends/__init__.py":

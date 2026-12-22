@@ -14,6 +14,14 @@ entrega reutilizable (`_delivery.py`). El proyecto declara y habilita cada desti
 `taxonomy.json` y autoriza las categorías que puede publicar. Para otro servicio, sigue la guía
 [Cómo añadir un backend](../references/add-backend.md).
 
+## Plugins que capturan la sesión por su cuenta
+
+`proveedores-sesion.json` declara los plugins de memoria que capturan sesiones. Cuando uno está habilitado en el
+perfil y runtime actuales, custom-agents no captura. El detector (`agent-kits/shared/captura-delegada.py`) no conoce
+ningún nombre: para añadir un proveedor basta una entrada nueva con `id`, `plugin` (nombre en Claude Code y Codex, sin
+el marketplace), `paquete` (OpenCode), `solo_en_repositorio_git`, `enlace` (opcional: fichero de la raíz que vale en
+lugar del repositorio) y `aviso` (texto que se muestra). Si el fichero falta o no se entiende, no se delega.
+
 ## Autoridad y recuperación local
 
 El Markdown local es canónico. `knowledge-find.py` recupera ADR/GOT/LES legados y entradas

@@ -5,6 +5,7 @@
 `custom-agents` delegates capture only when `kairos-mem` is enabled in the current runtime and profile and captures in the project, that is, inside a git repository or with `.kairos/project.json` at the root.
 Claude Code requires installation and applies user, project and local project settings in that order.
 Codex reads `config.toml` with `tomllib`. OpenCode checks `plugins` and `plugin` in `opencode.json` or `opencode.jsonc` in the project and in `$XDG_CONFIG_HOME/opencode` (default `~/.config/opencode`).
+The plugins that can take over capture are declared in `skills/knowledge-services/backends/proveedores-sesion.json`.
 If the TOML reader is missing, the configuration is ambiguous or only the CLI is installed, `custom-agents` keeps capturing.
 `/doctor` identifies the owner. Disabling the `kairos-mem` journal for a project leaves delegation in place.
 While capture is delegated, existing logs and envelopes are kept without automatic replay, reinjection or forwarding.

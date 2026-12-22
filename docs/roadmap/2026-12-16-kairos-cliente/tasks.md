@@ -1642,18 +1642,18 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 ### T-41 — Sin captura de sesión duplicada cuando está kairos-mem
 
 - **Descripción**: Delegar turnos, cierre, reinyección y episodios de sesión al detectar `kairos-mem`. Conservar la conducta local cuando falta y mantener el conocimiento curado, los hitos y sus relaciones en custom-agents.
-- **Changelog**: Si tienes habilitado kairos-mem en el runtime y perfil actuales, solo ese plugin captura la sesión y /doctor indica quién se encarga de ella.
-- **Estado**: en-progreso
+- **Changelog**: Si tienes habilitado kairos-mem en el runtime y perfil actuales y trabajas en un repositorio git, solo ese plugin captura la sesión y /doctor indica quién se encarga.
+- **Estado**: en-revision
 - **Tiempo humano**: est. 3,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
 - **Previsión IA**: 1,58M in / 137k out tok · 13,6 €
 - **Dependencias**: T-35, T-36, T-26
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/test_captura_delegada_en_kairos_mem.py`, `agent-kits/shared/journal-prompt.py`, `agent-kits/shared/journal-capture.py`, `hooks/session-context.py`, `skills/knowledge-services/backends/kairos.py`, `conftest.py`, `agent-kits/shared/doctor.py`, `docs/roadmap/2026-12-16-kairos-cliente/improvement-plan.md`, `agent-kits/shared/kairos-presencia.py`, `tests/test_hook_network_egress.py`, `tests/test_session_context.py`, `docs/observability.md`, `docs/en/observability.md`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `agent-kits/shared/test_captura_delegada_en_kairos_mem.py`, `agent-kits/shared/journal-prompt.py`, `agent-kits/shared/journal-capture.py`, `hooks/session-context.py`, `skills/knowledge-services/backends/kairos.py`, `conftest.py`, `agent-kits/shared/doctor.py`, `docs/roadmap/2026-12-16-kairos-cliente/improvement-plan.md`, `agent-kits/shared/kairos-presencia.py` (renombrado), `agent-kits/shared/captura-delegada.py`, `skills/knowledge-services/backends/proveedores-sesion.json`, `skills/knowledge-services/backends/README.md`, `skills/knowledge-services/references/add-backend.md`, `agent-kits/shared/journal.py`, `agent-kits/shared/test_journal_depuracion.py`, `tests/test_kit_token_neutralised_in_consumer_text.py`, `tests/test_npm_payload.py`, `tests/test_console_encoding.py`, `tests/test_hook_network_egress.py`, `tests/test_session_context.py`, `docs/observability.md`, `docs/en/observability.md`, `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Cubre (tests)**: `agent-kits/shared/test_captura_delegada_en_kairos_mem.py`
 - **Verificación**:
-  - `python -m pytest -q agent-kits/shared/test_captura_delegada_en_kairos_mem.py` → RED de perfil registrado abajo.
+  - `python -m pytest -q agent-kits/shared/test_captura_delegada_en_kairos_mem.py` → en verde (RED abajo).
   - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-12-16-kairos-cliente/tasks.md` → 0 incoherencias.
   - `python scripts/export-interop.py --check` → exit 0 tras el GREEN.
 
@@ -1663,15 +1663,15 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - [x] [GWT] Dado un journal previo, cuando SessionStart recibe startup o resume, entonces con kairos-mem se omite el resumen y sin él se reinyecta. El ledger sigue visible en ambos casos.
 - [x] [GWT] Dada la captura episódica habilitada, cuando se sincronizan sesiones nuevas o pendientes, entonces con kairos-mem no se encolan ni se envían sesiones y sin él se mantienen la cola y la llamada a remember.
 - [x] [GWT] Dado kairos-mem instalado, cuando se consulta /doctor, entonces aparece «captura de sesión delegada en kairos-mem».
-- [ ] La detección en hooks es local, sin red ni procesos adicionales. Se preservan los plazos, el contenido curado, los hitos y las relaciones.
+- [x] La detección en hooks es local, sin red ni procesos adicionales. Se preservan los plazos, el contenido curado, los hitos y las relaciones.
 
-- **Evidencia GREEN**: Verificación de perfil en curso.
+- **Evidencia GREEN** (2026-12-22): perfil `ae12641` → `99e3b99` (26 failed → 74 passed). Repositorio git o enlace en la raíz `c6f8e55` → `867881d` (252 passed con `test_session_context.py` y egress). Detector genérico con los proveedores declarados en `proveedores-sesion.json`: `7b8f26e` → GREEN (18 failed → 219 passed; 409 y 57 más en pruebas vecinas). Coste orientativo de `delegada()`, mediana de 30 con la máquina cargada: 3-6 ms con el módulo cargado, 20 ms al cargarlo; sin `pathlib`, que sumaba 14-50 ms.
 
 **Subtareas**
 - [x] Trazar las rutas reales y reproducir cada conducta con un doble local y un entorno sin instalación.
 - [x] Compartir la detección local y cortar la captura y la reinyección sin inhibir el resto del contexto.
 - [x] Filtrar solo sesiones nuevas y pendientes y mostrar la delegación en /doctor.
-- [ ] Verificar las pruebas vecinas, los plazos de cierre y la regeneración de interop.
+- [x] Verificar las pruebas vecinas, los plazos de cierre y la regeneración de interop.
 
 **Notas**: Decisión del usuario del 2026-12-21 («Sí, añádela») conforme al reparto con Kairos del 2026-12-17. T-37 sigue cancelada. El GREEN añade el detector común, su dependencia en los controles de red y carga de servicios y los dos pares de documentos bilingües.
 

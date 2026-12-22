@@ -234,8 +234,8 @@ def compose(payload, *, runtime='claude', root=None):
         # without a project compiles skill-index alone (not the ≈6.250 lines of journal, progress and knowledge).
         # The journal queue and the prompt logs live under `.claude/` (its config too): no `.claude/`, no replay.
         has = lambda *parts: os.path.isdir(os.path.join(root, *parts))
-        presencia = _load('presencia', 'kairos-presencia.py')
-        delegada = presencia is not None and presencia.delegada(root, runtime)
+        detector = _load('captura', 'captura-delegada.py')
+        delegada = detector is not None and detector.delegada(root, runtime) is not None
         journal = _load('journal', 'journal.py') if not delegada and has('.claude') else None
         if source == 'drain':
             # OpenCode cache hit with a queued envelope: only the replay runs (oldest first), nothing is composed.

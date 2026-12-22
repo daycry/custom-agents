@@ -58,8 +58,8 @@ JIO = None if __name__ == "__main__" else _load_module('journal_capture_io', 'jo
 
 
 def captura_delegada(root):
-    presencia = _load_module("journal_presencia", "kairos-presencia.py")
-    return presencia is not None and presencia.delegada(root)
+    detector = _load_module("journal_captura_delegada", "captura-delegada.py")
+    return detector is not None and detector.delegada(root) is not None
 
 
 def _session_id(payload):

@@ -2217,7 +2217,8 @@ def bloque_capacidades(plugin_root, project, verbose=False, runtime="claude"):
     for cap in capacidades:
         entradas = _leer_backend_entries(project, cap)  # M7: una vez por capacidad
         for entrada in entradas.values():
-            if entrada and entrada.get("type") == "kairos":
+            # `_runtime` llega a todos los adaptadores, como `_root`; quien no lo usa lo ignora.
+            if isinstance(entrada, dict) and isinstance(entrada.get("config") or {}, dict):
                 entrada["config"] = dict(entrada.get("config") or {}, _runtime=runtime)
         if not any(_requiere_red(cap, e, backends_mod) for e in entradas.values()):
             resultado = _linea_capacidad(project, cap, backends_mod, backends_dir, entradas=entradas)

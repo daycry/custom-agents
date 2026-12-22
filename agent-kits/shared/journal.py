@@ -32,7 +32,7 @@ Subcomandos (exit 0 SIEMPRE salvo error de uso → 2; la bitácora nunca bloquea
       → no escribe nada, exit 0 igualmente.
   depurar [--root DIR] [--json]
       Lista las entradas basura (de a lo sumo un turno, sin ficheros tocados, decisiones ni pendientes y con resumen
-      determinista) sin borrar nada (exit 0). El borrado lo realiza el proveedor de memoria (kairos-mem).
+      determinista) sin borrar nada (exit 0). El borrado lo realiza el proveedor de memoria.
   replay [--root DIR] [--budget-ms N] [--max N]
       Reclama envelopes pendientes de la outbox (`outbox/` → `processing/`, exclusivo entre dos
       procesos) y los materializa con `escribir_sesion` — mismo camino que antes: git, estado de la
@@ -2801,7 +2801,7 @@ def cmd_depurar(a):
               f"{r['conservadas']} se conservan")
         for c in r["candidatas"]:
             print(f"  {c['fichero']}")
-    print("El borrado lo realiza el proveedor de memoria (kairos-mem).")
+    print("El borrado lo realiza el proveedor de memoria.")
     return 0
 
 
