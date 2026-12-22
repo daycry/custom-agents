@@ -11,12 +11,6 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
-### Fixed
-
-- With `kairos-mem`, `/doctor` asks for the project link before the login and gives the exact `kairos-mem setup` command, reads the permissions from the server, and no longer reports unknown permissions as missing access or milestones as broken when session capture is off. An exit code 64 names its likely causes and a daily quota only stops writes.
-
-## [4.2.0] - 2026-12-16
-
 ### Added
 
 - Session capture is delegated only when `kairos-mem` is enabled in the current runtime and profile and captures in the project (a git repository or one with `.kairos/project.json` at the root). With only the CLI installed, `custom-agents` keeps capturing. `/doctor` reports both cases.
@@ -28,6 +22,14 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 - The `kairos` adapter detects `kairos-mem` (`KAIROS_MEM_BIN`, `PATH`, `~/.kairos/install.json`), checks its CLI contract v1 and makes every call with `kairos-mem call`, and each exit code has its own behavior: retry, dead-letter with its reason, reconcile or explain the remedy. The plugin never uses `kairos-mem token` and stores no credentials; without `kairos-mem` the error says how to install it. `/doctor` and `--check` show the session, the permissions, the project and the `temporal_projection` notice, and warn 14 days before the session expires. The path with `mp_` keys and the own MCP client stays until the `memoria-proveedor` initiative, which also moves session capture and episodic memory to `kairos-mem`.
 - `episodic-sync --status` summarizes by initiative the closed tasks that predate the milestone log, and `--marcar-historico` marks them as historic without touching the ledger.
 - Automated checks prove that no secret or personal path leaves through the arguments, the standard input, the queue, the logs, `/doctor`, `--check` or the errors of `kairos-mem`, and that no hook touches the network.
+
+### Fixed
+
+- With `kairos-mem`, `/doctor` asks for the project link before the login and gives the exact `kairos-mem setup` command, reads the permissions from the server, and no longer reports unknown permissions as missing access or milestones as broken when session capture is off. An exit code 64 names its likely causes and a daily quota only stops writes.
+
+## [4.2.0] - 2026-12-16
+
+### Added
 
 - Home reuses numeric summaries for up to 128 document contents. CI triage compares open cases across targets with `suite-evidence --compare`.
 

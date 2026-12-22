@@ -11,12 +11,6 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
-### Corregido
-
-- Con `kairos-mem`, `/doctor` pide enlazar el proyecto antes de iniciar sesión y da la orden exacta `kairos-mem setup`, lee los permisos del servidor y ya no presenta permisos desconocidos como falta de acceso ni los hitos como rotos si la captura de sesiones está apagada. Una salida 64 nombra sus causas probables y la cuota diaria solo detiene las escrituras.
-
-## [4.2.0] - 2026-12-16
-
 ### Añadido
 
 - La captura de sesión se delega solo si `kairos-mem` está habilitado en el runtime y perfil actuales y captura en el proyecto (un repositorio git o con `.kairos/project.json` en la raíz). Con solo el CLI instalado, `custom-agents` sigue capturando. `/doctor` distingue ambos casos.
@@ -28,6 +22,14 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 - El adaptador `kairos` detecta `kairos-mem` (`KAIROS_MEM_BIN`, `PATH`, `~/.kairos/install.json`), comprueba su contrato de CLI v1 y hace cada llamada con `kairos-mem call`, y cada código de salida tiene su comportamiento: reintentar, dead-letter con su motivo, conciliar o explicar el remedio. El plugin no usa nunca `kairos-mem token` ni guarda credenciales; sin `kairos-mem`, el error dice cómo instalarlo. `/doctor` y `--check` muestran la sesión, los permisos, el proyecto y el aviso de `temporal_projection`, y avisan 14 días antes de que caduque la sesión. El camino con claves `mp_` y el cliente MCP propio siguen hasta la iniciativa `memoria-proveedor`, que también pasa la captura de sesiones y la memoria episódica a `kairos-mem`.
 - `episodic-sync --status` resume por iniciativa las tareas cerradas anteriores al registro de hitos, y `--marcar-historico` las marca como históricas sin tocar el ledger.
 - Comprobaciones automáticas demuestran que ningún secreto ni ruta personal sale por los argumentos, la entrada estándar, la cola, los logs, `/doctor`, `--check` ni los errores de `kairos-mem`, y que ningún hook toca la red.
+
+### Corregido
+
+- Con `kairos-mem`, `/doctor` pide enlazar el proyecto antes de iniciar sesión y da la orden exacta `kairos-mem setup`, lee los permisos del servidor y ya no presenta permisos desconocidos como falta de acceso ni los hitos como rotos si la captura de sesiones está apagada. Una salida 64 nombra sus causas probables y la cuota diaria solo detiene las escrituras.
+
+## [4.2.0] - 2026-12-16
+
+### Añadido
 
 - Inicio reutiliza los totales numéricos de hasta 128 documentos por contenido. El agente de CI compara casos abiertos entre destinos con `suite-evidence --compare`.
 
