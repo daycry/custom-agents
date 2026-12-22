@@ -52,6 +52,13 @@ def npm_payload(tmp_path_factory):
     return unpacked / "package", sandbox
 
 
+def test_the_payload_declares_the_plugins_that_capture_sessions(npm_payload):
+    package, _ = npm_payload
+    relative = "skills/knowledge-services/backends/proveedores-sesion.json"
+    declared = json.loads((package / relative).read_text(encoding="utf-8"))
+    assert [item["id"] for item in declared["proveedores"]] == ["kairos-mem"]
+
+
 def test_npm_model_projection_has_its_executable_dependency(npm_payload):
     """NPM-01: --models-config must also work outside a Git checkout."""
     package, sandbox = npm_payload

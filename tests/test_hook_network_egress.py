@@ -118,7 +118,7 @@ _CITAS_POR_NOMBRE = {
     ("hooks/run-hook.mjs", "file-context.py"): "agent-kits/shared/file-context.py",
     ("hooks/run-hook.mjs", "ledger-post.py"): "hooks/ledger-post.py",
     ("hooks/run-hook.mjs", "session-context.py"): "hooks/session-context.py",
-    ("hooks/session-context.py", "kairos-presencia.py"): "agent-kits/shared/kairos-presencia.py",
+    ("hooks/session-context.py", "captura-delegada.py"): "agent-kits/shared/captura-delegada.py",
     ("hooks/session-context.py", "journal.py"): "agent-kits/shared/journal.py",
     ("hooks/session-context.py", "skill-index.py"): "agent-kits/shared/skill-index.py",
     ("hooks/session-context.py", "progress-report.py"): "agent-kits/shared/progress-report.py",
@@ -153,7 +153,7 @@ _CARGAS_LOCALES_REVISADAS = {
     },
     "hooks/session-context.py": {
         "sha256_lf": "6631bcaeee4ed7a7955f68f655b6bd94874a3aa108e392500710e9a5db1d3bcd",   # T-41: detección local acotada, sin procesos ni red. T-35: cambia el formato y el recorte, sin cargas nuevas;  plugin-audit-2 T-24: carga perezosa (los mismos cuatro modulos, solo si existe lo que leen); revisado el diff: sin imports ni cargas nuevas y sin red; T-20 650b2c3: solo pasa --solo-cabecera al modulo ya declarado; mismas cargas locales, sin red; f4fix3 (gaps 1 y 5): modo `drain` (solo replay); token SHAREDKIT neutralizado salvo tras `$` (expansión, no asignación); el token SHAREDKIT del consumidor se neutraliza sin distinguir mayúsculas ni forma; f4fix2 (gap 1): el texto del consumidor se neutraliza (`neutralise_kit_text`), solo vale la línea del hook; f4fix1 (gaps 1 y 17): la línea «Kit activo» va entre comillas simples (CWE-78) y también con el bloque vacío; T-19 (H-45): línea «Kit activo» con la ruta local del bundle; T-13 (H-28): título y corpus de la memoria sin releer; mismas cargas locales, sin red
-        "dependencies": ("agent-kits/shared/kairos-presencia.py", "agent-kits/shared/journal.py", "agent-kits/shared/skill-index.py",
+        "dependencies": ("agent-kits/shared/captura-delegada.py", "agent-kits/shared/journal.py", "agent-kits/shared/skill-index.py",
                          "agent-kits/shared/progress-report.py", "agent-kits/shared/knowledge-find.py"),
     },
     "hooks/ledger-post.py": {
@@ -942,7 +942,7 @@ def test_unreviewed_combined_loader_change_fails_closed(tmp_path):
 
 def test_context_dependencies_are_scanned_for_egress(tmp_path):
     files = {"hooks/session-context.py": _texto(os.path.join(ROOT, "hooks", "session-context.py"))}
-    for name in ("kairos-presencia.py", "journal.py", "skill-index.py", "progress-report.py", "knowledge-find.py"):
+    for name in ("captura-delegada.py", "journal.py", "skill-index.py", "progress-report.py", "knowledge-find.py"):
         files["agent-kits/shared/" + name] = "pass\n"
     files["agent-kits/shared/knowledge-find.py"] = "import socket\n"
     root = _repo_minimo(tmp_path, hooks_json=_hook_que_lanza("hooks/session-context.py"), ficheros=files)
@@ -951,7 +951,7 @@ def test_context_dependencies_are_scanned_for_egress(tmp_path):
 
 def test_unreviewed_context_loader_change_fails_closed(tmp_path):
     files = {"hooks/session-context.py": _texto(os.path.join(ROOT, "hooks", "session-context.py")) + "\n# Unreviewed owner change\n"}
-    for name in ("kairos-presencia.py", "journal.py", "skill-index.py", "progress-report.py", "knowledge-find.py"):
+    for name in ("captura-delegada.py", "journal.py", "skill-index.py", "progress-report.py", "knowledge-find.py"):
         files["agent-kits/shared/" + name] = "pass\n"
     root = _repo_minimo(tmp_path, hooks_json=_hook_que_lanza("hooks/session-context.py"), ficheros=files)
     _reachable, unresolved = _recorrido_hooks(root)

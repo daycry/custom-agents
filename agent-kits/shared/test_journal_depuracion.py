@@ -102,7 +102,7 @@ def test_cada_candidata_dice_su_fichero_su_fecha_y_el_motivo(diario):
     assert not os.path.isabs(candidata["fichero"])
 
 
-def test_la_salida_atribuye_el_borrado_a_kairos_mem_sin_sugerir_apply(diario):
+def test_la_salida_atribuye_el_borrado_al_proveedor_de_memoria_sin_sugerir_apply(diario):
     proj, _ = diario
     antes = contenido_journal(proj)
 
@@ -112,7 +112,7 @@ def test_la_salida_atribuye_el_borrado_a_kairos_mem_sin_sugerir_apply(diario):
     assert "2 candidata" in r.stdout
     assert contenido_journal(proj) == antes
     assert "--apply" not in r.stdout
-    assert "kairos-mem" in r.stdout and "borr" in r.stdout.lower()
+    assert "proveedor de memoria" in r.stdout and "kairos" not in r.stdout.lower() and "borr" in r.stdout.lower()
 
 
 def test_un_journal_sin_entradas_no_falla(tmp_path):

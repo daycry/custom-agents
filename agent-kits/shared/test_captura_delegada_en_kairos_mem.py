@@ -342,7 +342,7 @@ def test_el_repositorio_se_reconoce_desde_una_subcarpeta_y_en_un_worktree(proyec
         (proyecto / ".git").write_text("gitdir: ../otro/.git/worktrees/demo", encoding="utf-8")
     interior = proyecto / "a/b"
     interior.mkdir(parents=True)
-    assert cargar(SHARED / "kairos-presencia.py").delegada(str(interior), "claude")
+    assert cargar(SHARED / "captura-delegada.py").delegada(str(interior), "claude")
 
 
 @pytest.mark.parametrize("ambito", ["proyecto", "usuario"])
@@ -351,6 +351,67 @@ def test_apagar_la_captura_en_kairos_mem_no_la_devuelve_a_custom_agents(proyecto
     destino = proyecto / ".kairos/project.json" if ambito == "proyecto" else tmp_path / ".kairos/config.json"
     escribir(destino, {"version": 1, "capture": "off"})
     comprobar_turno(proyecto, True)
+
+
+PROVEEDOR_FICTICIO = {"id": "memoria-ficticia", "plugin": "memoria-ficticia", "paquete": "@demo/memoria-ficticia",
+                      "solo_en_repositorio_git": True, "enlace": ".ficticia/enlace.json", "aviso": "captura delegada"}
+
+
+def detector_con(tmp_path, monkeypatch, declaracion):
+    detector = cargar(SHARED / "captura-delegada.py")
+    ruta = tmp_path / "proveedores.json"
+    if declaracion is not None:
+        ruta.write_text(declaracion if isinstance(declaracion, str) else json.dumps(declaracion), encoding="utf-8")
+    monkeypatch.setattr(detector, "DECLARACION", str(ruta))
+    return detector
+
+
+def activar_ficticio(proyecto, tmp_path, runtime):
+    clave = "memoria-ficticia@demo"
+    if runtime == "claude":
+        escribir(tmp_path / ".claude/settings.json", {"enabledPlugins": {clave: True}})
+        escribir(tmp_path / ".claude/plugins/installed_plugins.json", {"plugins": {clave: [{"scope": "user"}]}})
+    elif runtime == "codex":
+        cfg = tmp_path / ".codex/config.toml"
+        cfg.parent.mkdir()
+        cfg.write_text(f'[plugins."{clave}"]\nenabled = true', encoding="utf-8")
+    else:
+        escribir(proyecto / "opencode.json", {"plugin": ["@demo/memoria-ficticia@2.0.0"]})
+
+
+@pytest.mark.parametrize("runtime", ["claude", "codex", "opencode"])
+def test_cualquier_proveedor_declarado_recibe_la_captura_sin_cambiar_el_detector(proyecto, tmp_path, monkeypatch, runtime):
+    if runtime == "codex" and importlib.util.find_spec("tomllib") is None:
+        pytest.skip("Sin tomllib nunca se delega en Codex")
+    detector = detector_con(tmp_path, monkeypatch, {"version": 1, "proveedores": [PROVEEDOR_FICTICIO]})
+    habilitar(tmp_path / ".claude")
+    assert detector.delegada(str(proyecto), runtime) is None  # kairos-mem no está declarado aquí
+    activar_ficticio(proyecto, tmp_path, runtime)
+    assert detector.delegada(str(proyecto), runtime)["id"] == "memoria-ficticia"
+    (proyecto / ".git").rmdir()
+    assert detector.delegada(str(proyecto), runtime) is None
+    escribir(proyecto / ".ficticia/enlace.json", {})
+    assert detector.delegada(str(proyecto), runtime)["id"] == "memoria-ficticia"
+
+
+def test_un_proveedor_que_captura_en_cualquier_carpeta_no_exige_repositorio(proyecto, tmp_path, monkeypatch):
+    libre = {**PROVEEDOR_FICTICIO, "solo_en_repositorio_git": False}
+    detector = detector_con(tmp_path, monkeypatch, {"version": 1, "proveedores": [libre]})
+    activar_ficticio(proyecto, tmp_path, "claude")
+    (proyecto / ".git").rmdir()
+    assert detector.delegada(str(proyecto), "claude")["id"] == "memoria-ficticia"
+
+
+@pytest.mark.parametrize("declaracion", [
+    None, "{", "[]", {"version": 2, "proveedores": [PROVEEDOR_FICTICIO]}, {"version": 1},
+    {"version": 1, "proveedores": [PROVEEDOR_FICTICIO, {"id": "incompleto"}]},
+    {"version": 1, "proveedores": [{**PROVEEDOR_FICTICIO, "enlace": "../fuera.json"}]},
+    json.dumps({"version": 1, "proveedores": [PROVEEDOR_FICTICIO]}) + " " * 65536,
+], ids=["ausente", "invalido", "lista", "version", "sin_lista", "incompleto", "enlace_exterior", "enorme"])
+def test_una_declaracion_que_no_se_entiende_no_delega(proyecto, tmp_path, monkeypatch, declaracion):
+    detector = detector_con(tmp_path, monkeypatch, declaracion)
+    activar_ficticio(proyecto, tmp_path, "claude")
+    assert detector.delegada(str(proyecto), "claude") is None
 
 
 def test_el_hogar_del_operador_no_afecta_al_subproceso(tmp_path, monkeypatch, tmp_path_factory):
@@ -370,5 +431,5 @@ def test_el_hogar_del_operador_no_afecta_al_subproceso(tmp_path, monkeypatch, tm
     codigo = ("import os,runpy,sys; "
               "assert not any(os.getenv(k) for k in ('CLAUDE_CONFIG_DIR','CODEX_HOME','KAIROS_MEM_BIN')); "
               "assert not runpy.run_path(sys.argv[1])['delegada'](sys.argv[2], 'claude')")
-    subprocess.run([sys.executable, "-I", "-S", "-c", codigo, str(SHARED / "kairos-presencia.py"),
+    subprocess.run([sys.executable, "-I", "-S", "-c", codigo, str(SHARED / "captura-delegada.py"),
                     str(tmp_path)], check=True)

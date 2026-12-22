@@ -145,7 +145,8 @@ def test_evaluator_still_fits_its_byte_budget():
 def test_the_drain_source_runs_only_the_replay(tmp_path, monkeypatch):
     hook = _load('hooks/session-context.py', 'f4fix3_hook3')
     calls = []
-    monkeypatch.setattr(hook, '_load', lambda name, filename: type('M', (), {'main': staticmethod(lambda *a, **k: calls.append((name, a)) or 0)})())
+    monkeypatch.setattr(hook, '_load', lambda name, filename: type('M', (), {'main': staticmethod(lambda *a, **k: calls.append((name, a)) or 0),
+                                                                           'delegada': staticmethod(lambda *a: None)})())
     (tmp_path / '.claude').mkdir()   # plugin-audit-2 T-24: the drained queue lives under `.claude/` (lazy loading)
     out = hook.compose({'source': 'drain', 'session_id': 's'}, root=str(tmp_path))
     assert out == ''

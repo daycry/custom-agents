@@ -1681,6 +1681,7 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - RED: `test_captura_delegada_en_kairos_mem.py::test_solo_se_encola_el_episodio_de_sesion_con_captura_propia` falló con un episodio en vez de cero · 2026-12-21
 - RED: `test_captura_delegada_en_kairos_mem.py::test_solo_se_envia_la_sesion_ya_encolada_con_captura_propia` falló con una llamada a remember en vez de cero · 2026-12-21
 - RED: `test_fuera_de_un_repositorio_no_se_delega` (y Codex y enlace en carpeta superior) falló con `assert 0 == 1`, nadie guardaba el turno sin repositorio git (4 failed, 5 passed) · 2026-12-22
+- RED: `test_cualquier_proveedor_declarado_recibe_la_captura_sin_cambiar_el_detector` falló con `FileNotFoundError` (no existe el detector genérico) y `test_nucleo_sin_backend_concreto[doctor.py]` con `['kairos']`: el núcleo nombraba un backend (18 failed) · 2026-12-22
 - RED: `test_captura_delegada_en_kairos_mem.py::test_doctor_informa_de_la_captura_delegada_con_kairos_mem` falló con el aviso ausente en las filas de salud · 2026-12-21
 
 ---
