@@ -192,10 +192,12 @@ def _inspeccionar(ruta):
     original = str(ruta)
     if ".." in re.split(r"[\\/]", original):
         return None, None, None, "dotdot"
-    if not os.path.lexists(original):
+    # Windows ignora un separador, punto o espacio final, pero que `lexists` lo acepte depende del volumen.
+    existente = original.rstrip(" ./\\") if os.name == "nt" else original
+    if not os.path.lexists(existente):
         return None, None, None, "no_existe"
     try:
-        real = Path(original).resolve(strict=True)
+        real = Path(existente).resolve(strict=True)
         if not real.is_file():
             return None, str(real), None, "no_fichero"
     except (OSError, RuntimeError, ValueError):

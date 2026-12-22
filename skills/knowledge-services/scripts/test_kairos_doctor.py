@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from fixtures.consumidor_falso import ConsumidorFalso, identidad
+from fixtures.reloj_inspeccion import parar_reloj_de_inspeccion
 from test_delivery import PENDIENTE, motor, outbox, registro, reloj, sembrar
 from test_kairos_salud import PROJECT, READ, TOOLS, WRITE, adapter_module, capacities, config
 
@@ -30,7 +31,7 @@ def sondear(adapter_module, config, monkeypatch):
     monkeypatch.setattr(socket.socket, "sendto", bloquear_red)
 
     def ejecutar(*, http_status=None, deprecation_at=None, tool_error=None,
-                 capture_mode="full", capture_allowed=True, proyectar=capacities):
+                 capture_mode="full", capture_allowed=True, proyectar=capacities, reloj_parado=True):
         peticiones = []
         tools = [{"name": nombre, "inputSchema": {"properties": {"project_id": {"type": "string"}}}}
                  for nombre in TOOLS]
@@ -65,8 +66,11 @@ def sondear(adapter_module, config, monkeypatch):
             payload = {"jsonrpc": "2.0", "id": solicitud["id"], "result": resultado}
             return {"status": 200, "headers": cabeceras, "body": json.dumps(payload).encode("utf-8")}
 
-        monkeypatch.setattr(mcp, "http_request", responder)
-        informe = adapter_module.health({**config, "base_url": "http://127.0.0.1:1"})
+        with monkeypatch.context() as parche:
+            parche.setattr(mcp, "http_request", responder)
+            if reloj_parado:
+                parar_reloj_de_inspeccion(adapter_module, parche)
+            informe = adapter_module.health({**config, "base_url": "http://127.0.0.1:1"})
         assert not intentos
         return proyectar(informe), peticiones
 
@@ -224,7 +228,7 @@ def test_health_limita_la_inspeccion_al_tiempo_restante(
     monkeypatch.setattr(mcp.McpClient, "call_tool", llamada_con_coste)
     monkeypatch.setattr(entrega._IO, "read", lectura_con_coste)
 
-    _, peticiones = sondear(proyectar=lambda informe: informe["capacidades"])
+    _, peticiones = sondear(proyectar=lambda informe: informe["capacidades"], reloj_parado=False)
 
     assert (WRITE, "document_manifest") in peticiones
     assert len(lecturas) <= 2 and reloj.monotonic() <= 1.0, (len(lecturas), reloj.monotonic())
@@ -258,7 +262,7 @@ def test_health_informa_de_la_entrega_si_las_sondas_agotan_el_plazo(
     monkeypatch.setattr(mcp.McpClient, "call_tool", llamada_que_agota_su_plazo)
 
     inicio = reloj.monotonic()
-    filas, peticiones = sondear(proyectar=lambda informe: informe["capacidades"])
+    filas, peticiones = sondear(proyectar=lambda informe: informe["capacidades"], reloj_parado=False)
 
     assert (WRITE, "document_manifest") in peticiones
     assert reloj.monotonic() - inicio <= 1.0

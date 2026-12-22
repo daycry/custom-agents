@@ -44,6 +44,17 @@ def test_un_shim_con_una_forma_de_ruta_que_windows_normaliza_sigue_siendo_un_shi
         kairos._lanzador_kairos_mem(str(shim) + sufijo, dict(os.environ))
 
 
+@pytestmark_nt
+@pytest.mark.parametrize("sufijo", ["\\", " ", "."])
+def test_el_rechazo_por_el_nombre_no_depende_de_como_trate_el_volumen_el_sufijo(kairos, tmp_path, monkeypatch, sufijo):
+    shim = tmp_path / "kairos-mem.cmd"
+    shim.write_text("@echo off\r\n", encoding="utf-8")
+    real = os.path.lexists
+    monkeypatch.setattr(kairos.os.path, "lexists", lambda ruta: not str(ruta).endswith(sufijo) and real(ruta))
+    assert kairos._inspeccionar(str(shim) + sufijo)[3] == "nombre"
+    assert kairos._inspeccionar(str(tmp_path / "ausente.cmd") + sufijo)[3] == "no_existe"
+
+
 def test_se_lanza_la_ruta_original_normalizada_sin_rodeos(kairos, tmp_path, monkeypatch):
     mjs = crear_doble(tmp_path / "b", "kairos-mem.mjs", OK)
     # Se construye como CADENA: `pathlib` quita el `.` y el rodeo dejaria de existir en la entrada.

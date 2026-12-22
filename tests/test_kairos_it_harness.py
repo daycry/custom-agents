@@ -1,6 +1,7 @@
 """Fases del arnés contra un servidor MCP local."""
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -283,46 +284,86 @@ def test_las_claves_no_se_filtran_en_la_salida_ni_en_el_proyecto(cli, fake_mcp, 
     assert not leaks, "Clave ficticia en el proyecto"
 
 
-@pytest.fixture
-def private_windows_acl():
-    if os.name != "nt":
-        yield None
-        return
-    # Start PowerShell before the harness. Inspect the live fixture inside the
-    # request without charging interpreter startup to the local HTTP deadline.
-    env = {name: os.environ[name] for name in SYSTEM_ENV if name in os.environ}
-    process = subprocess.Popen(
-        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", """
-        $ErrorActionPreference = 'Stop'
-        $allowed = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,
-                     'S-1-5-18', 'S-1-5-32-544')
-        $null = Get-Command Get-Acl
-        $paths = [Console]::ReadLine()
-        if (!$paths) { exit 1 }
-        foreach ($path in (ConvertFrom-Json $paths)) {
-            $rules = (Get-Acl -LiteralPath $path).GetAccessRules(
-                $true, $true, [Security.Principal.SecurityIdentifier])
-            $grants = @($rules | Where-Object { $_.AccessControlType -eq 'Allow' })
-            if (!$grants -or ($grants | Where-Object { $_.IdentityReference.Value -notin $allowed })) { exit 1 }
-        }
-        """], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-    )
+def windows_grants(path):
+    """(SID del usuario, SID de cada permiso concedido); una DACL nula concede acceso a todos.
 
-    def inspect(paths):
-        payload = json.dumps([str(path) for path in dict.fromkeys(paths)], ensure_ascii=True)
-        process.communicate((payload + "\n").encode("ascii"), timeout=10)
-        return process.returncode == 0
+    Lee la ACL con la API de Windows: arrancar PowerShell para esto agotaba 10 s con la máquina cargada."""
+    import ctypes as c
+    from ctypes import wintypes as w
 
+    api, kernel = c.WinDLL("advapi32", use_last_error=True), c.WinDLL("kernel32", use_last_error=True)
+    kernel.GetCurrentProcess.restype = w.HANDLE
+    kernel.CloseHandle.argtypes = [w.HANDLE]
+    kernel.LocalFree.argtypes = [c.c_void_p]
+    api.OpenProcessToken.argtypes = [w.HANDLE, w.DWORD, c.POINTER(w.HANDLE)]
+    api.GetTokenInformation.argtypes = [w.HANDLE, c.c_int, c.c_void_p, w.DWORD, c.POINTER(w.DWORD)]
+    api.ConvertSidToStringSidW.argtypes = [c.c_void_p, c.POINTER(c.c_void_p)]
+    api.GetNamedSecurityInfoW.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD] + [c.POINTER(c.c_void_p)] * 5
+    api.GetNamedSecurityInfoW.restype = w.DWORD
+    api.GetAce.argtypes = [c.c_void_p, w.DWORD, c.POINTER(c.c_void_p)]
+
+    def check(result):
+        if not result:
+            raise c.WinError(c.get_last_error())
+
+    def text(sid):
+        value = c.c_void_p()
+        check(api.ConvertSidToStringSidW(sid, c.byref(value)))
+        try:
+            return c.wstring_at(value)
+        finally:
+            kernel.LocalFree(value)
+
+    token, size, data = w.HANDLE(), w.DWORD(), c.create_string_buffer(256)
+    check(api.OpenProcessToken(kernel.GetCurrentProcess(), 0x0008, c.byref(token)))  # TOKEN_QUERY
     try:
-        yield inspect
+        check(api.GetTokenInformation(token, 1, data, len(data), c.byref(size)))  # TokenUser
     finally:
-        if process.poll() is None:
-            process.kill()
-        process.communicate(timeout=10)
+        kernel.CloseHandle(token)
+    user = text(c.c_void_p.from_buffer(data).value)
+
+    acl, descriptor = c.c_void_p(), c.c_void_p()
+    error = api.GetNamedSecurityInfoW(str(path), 1, 4, None, None, c.byref(acl), None, c.byref(descriptor))
+    if error:
+        raise c.WinError(error)
+    try:
+        if not acl:
+            return user, ["S-1-1-0"]
+        grants = []
+        for index in range(w.WORD.from_address(acl.value + 4).value):  # ACL.AceCount
+            entry = c.c_void_p()
+            check(api.GetAce(acl, index, c.byref(entry)))
+            kind, sid = c.c_ubyte.from_address(entry.value).value, entry.value + 8
+            if kind in (5, 11):  # Permiso de objeto: antes del SID van sus indicadores y hasta dos GUID.
+                sid += 4 + 16 * bin(w.DWORD.from_address(sid).value & 3).count("1")
+            if kind in (0, 5, 9, 11):  # Los cuatro tipos que conceden acceso
+                grants.append(text(sid))
+        return user, grants
+    finally:
+        kernel.LocalFree(descriptor)
+
+
+def windows_private(path):
+    user, grants = windows_grants(path)
+    return bool(grants) and set(grants) <= {user, "S-1-5-18", "S-1-5-32-544"}
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Las ACL son de Windows")
+def test_la_comprobacion_de_privacidad_distingue_un_permiso_para_todos(tmp_path):
+    spec = importlib.util.spec_from_file_location("kairos_it_acl", HARNESS)
+    harness = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(harness)
+    folder = tmp_path / "claves"
+    harness.private_key_dir(folder)
+    key = folder / "clave"
+    key.write_text("ficticia", encoding="utf-8")
+    assert windows_private(folder) and windows_private(key)
+    subprocess.run(["icacls", str(key), "/grant", "*S-1-1-0:R"], check=True, capture_output=True, timeout=30)
+    assert not windows_private(key)
 
 
 @pytest.mark.parametrize("fail_read", [False, True], ids=["ok", "fallo"])
-def test_las_claves_son_privadas_y_se_borran_al_salir(cli, fake_mcp, fail_read, private_windows_acl):
+def test_las_claves_son_privadas_y_se_borran_al_salir(cli, fake_mcp, fail_read):
     run, scratch = cli
     observed = {}
 
@@ -340,7 +381,7 @@ def test_las_claves_son_privadas_y_se_borran_al_salir(cli, fake_mcp, fail_read, 
                 continue
             paths = tuple(path.resolve() for path in key_files.values())
             if os.name == "nt":
-                private = private_windows_acl((*paths, *(path.parent for path in paths)))
+                private = all(windows_private(path) for path in {*paths, *(path.parent for path in paths)})
             else:
                 private = all(path.stat().st_mode & 0o077 == 0 and
                               path.parent.stat().st_mode & 0o077 == 0 for path in paths)
@@ -348,7 +389,7 @@ def test_las_claves_son_privadas_y_se_borran_al_salir(cli, fake_mcp, fail_read, 
 
     with fake_mcp(fail_read=fail_read, observe=snapshot) as server:
         result = run("--fase", "lectura", port=server.port)
-    assert observed, "No se vieron los dos ficheros de clave antes de que terminara el arnés"
+    assert observed, f"No se vieron los dos ficheros de clave antes de que terminara el arnés: {result.stderr[-600:]}"
     assert all(not path.is_relative_to(observed["root"]) for path in observed["paths"])
     assert all(path.is_relative_to(scratch) for path in observed["paths"])
     assert observed["private"], "Permisos de clave o del directorio de claves demasiado amplios"
