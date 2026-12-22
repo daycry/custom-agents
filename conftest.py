@@ -23,3 +23,14 @@ if os.name == "nt":
         for name in _empty_values:
             if os.environ.get(name) == "" and not _set_variable(name, ""):
                 raise ctypes.WinError(ctypes.get_last_error())
+
+
+@pytest.fixture(autouse=True)
+def perfil_aislado(monkeypatch, tmp_path_factory):
+    """Isolate user profiles and CLI overrides in tests and their child processes."""
+    hogar = tmp_path_factory.mktemp("perfil")
+    for nombre in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(nombre, str(hogar))
+    for nombre in ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "KAIROS_MEM_BIN", "CUSTOM_AGENTS_RUNTIME",
+                   "XDG_CONFIG_HOME"):
+        monkeypatch.delenv(nombre, raising=False)

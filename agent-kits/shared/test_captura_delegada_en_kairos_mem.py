@@ -1,7 +1,8 @@
-"""La instalación de kairos-mem decide quién captura la sesión."""
+"""La activación de kairos-mem decide quién captura la sesión."""
 
 import importlib.util
 import json
+import os
 import shutil
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -35,6 +36,9 @@ def proyecto(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(raiz))
     monkeypatch.delenv("KAIROS_MEM_BIN", raising=False)
     monkeypatch.setenv("PATH", str(tmp_path / "vacio"))
+    monkeypatch.setenv("CUSTOM_AGENTS_RUNTIME", "claude")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / ".claude"))
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / ".codex"))
     return raiz
 
 
@@ -48,16 +52,59 @@ def instalar(raiz, monkeypatch):
     return registro
 
 
-@pytest.fixture(params=[True, False], ids=["con_kairos_mem", "sin_kairos_mem"])
-def delegado(request, proyecto, monkeypatch):
-    if request.param:
-        registro = instalar(proyecto, monkeypatch)
-    yield request.param
-    if request.param:
-        assert not doble.llamadas(registro), "La detección local no debe lanzar la CLI"
+PLUGIN = "kairos-mem@demo"
+
+
+def escribir(ruta, datos):
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps(datos), encoding="utf-8")
+
+
+def habilitar(perfil):
+    escribir(perfil / "settings.json", {"enabledPlugins": {PLUGIN: True}})
+    escribir(perfil / "plugins/installed_plugins.json", {"plugins": {PLUGIN: [{"scope": "user"}]}})
+
+
+@pytest.fixture(params=["habilitado", "ausente", "registro", "variable", "path", "otro_perfil",
+                        "local", "sin_instalar", "codex", "opencode", "desconocido"])
+def delegado(request, proyecto, monkeypatch, tmp_path):
+    caso = request.param
+    perfil = tmp_path / ".claude"
+    if caso in ("habilitado", "otro_perfil", "local", "sin_instalar", "desconocido"):
+        habilitar(perfil)
+    if caso == "otro_perfil":
+        monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "otro"))
+    elif caso == "local":
+        escribir(proyecto / ".claude/settings.local.json", {"enabledPlugins": {PLUGIN: False}})
+    elif caso == "sin_instalar":
+        (perfil / "plugins/installed_plugins.json").unlink()
+    elif caso in ("codex", "opencode", "desconocido"):
+        monkeypatch.setenv("CUSTOM_AGENTS_RUNTIME", caso)
+        habilitar(perfil)
+        if caso == "codex":
+            cfg = tmp_path / ".codex/config.toml"
+            cfg.parent.mkdir()
+            cfg.write_text(f'[plugins."{PLUGIN}"]\nenabled = true', encoding="utf-8")
+        elif caso == "opencode":
+            escribir(proyecto / "opencode.json", {"plugins": ["@daycry/kairos-mem@1.2.3"]})
+    elif caso in ("registro", "variable", "path"):
+        cli = tmp_path / ("kairos-mem.exe" if os.name == "nt" else "kairos-mem")
+        cli.touch(mode=0o755)
+        if caso == "registro":
+            escribir(tmp_path / ".kairos/install.json", {"bin": str(cli)})
+        elif caso == "variable":
+            monkeypatch.setenv("KAIROS_MEM_BIN", str(cli))
+        else:
+            monkeypatch.setenv("PATH", str(tmp_path))
+            monkeypatch.setenv("PATHEXT", ".EXE")
+    return caso in ("habilitado", "opencode") or (caso == "codex" and importlib.util.find_spec("tomllib") is not None)
 
 
 def test_turno_solo_se_registra_con_captura_propia(proyecto, delegado):
+    comprobar_turno(proyecto, delegado)
+
+
+def comprobar_turno(proyecto, delegado):
     turno = cargar(SHARED / "journal-prompt.py")
     turno.capture(str(proyecto), {"session_id": "demo", "prompt": "Consultar el estado del plan"})
     logs = list((proyecto / ".claude").glob("session-prompts-*.log"))
@@ -78,7 +125,7 @@ def test_cierre_solo_deja_sobre_de_journal_con_captura_propia(proyecto, delegado
 def test_arranque_conserva_el_ledger_y_solo_reinyecta_el_journal_propio(proyecto, delegado, origen):
     hooks._owned_history(proyecto, "anterior.md", "demo", "Resumen del turno anterior")
     contexto = cargar(ROOT / "hooks" / "session-context.py")
-    salida = contexto.compose({"source": origen, "session_id": "nueva"}, root=str(proyecto))
+    salida = contexto.compose({"source": origen, "session_id": "nueva"}, root=str(proyecto), runtime=os.environ["CUSTOM_AGENTS_RUNTIME"])
     texto = json.loads(salida)["hookSpecificOutput"]["additionalContext"]
     assert "Ledger canónico" in texto
     assert ("Resumen del turno anterior" in texto) is not delegado
@@ -111,7 +158,7 @@ def test_solo_se_encola_el_episodio_de_sesion_con_captura_propia(kairos, cfg, de
 def test_solo_se_envia_la_sesion_ya_encolada_con_captura_propia(kairos, cfg, proyecto, monkeypatch, instalado):
     sobre, = encolar_sesion(kairos, cfg)
     if instalado:
-        instalar(proyecto, monkeypatch)
+        habilitar(Path.home() / ".claude")
     cliente = Mock(spec=kairos.ClienteKairosMem)
     evento = json.loads(sobre["cuerpo"])["params"]["arguments"]["event"]
     recibo = {clave: evento[clave] for clave in ("event_id", "item_id", "version")}
@@ -128,11 +175,138 @@ NODE = shutil.which("node")
 
 
 @pytest.mark.skipif(not NODE, reason="El doble de la CLI requiere Node")
-def test_doctor_informa_de_la_captura_delegada_con_kairos_mem(kairos, cfg, proyecto, monkeypatch):
+@pytest.mark.parametrize("activo", [True, False])
+def test_doctor_informa_de_la_captura(kairos, cfg, proyecto, monkeypatch, activo):
+    if activo:
+        habilitar(Path.home() / ".claude")
     instalar(proyecto, monkeypatch)
     monkeypatch.setenv("PATH", str(Path(NODE).parent))
     doctor = cargar(SHARED / "doctor.py")
     salud = kairos.health(cfg)
     assert salud["estado"] == "sano", salud
     filas = doctor._lineas_capacidades_backend("memoria", salud["capacidades"])
-    assert AVISO in json.dumps(filas, ensure_ascii=False).lower()
+    aviso = AVISO if activo else "kairos-mem está instalado, pero no habilitado en este perfil: custom-agents sigue capturando"
+    assert aviso in json.dumps(filas, ensure_ascii=False).lower()
+
+
+@pytest.mark.parametrize("caso", ["ilegible", "enorme", "enlace", "lista", "invalido"])
+def test_configuracion_dudosa_conserva_turno(proyecto, tmp_path, caso, monkeypatch):
+    habilitar(tmp_path / ".claude")
+    instalar(proyecto, monkeypatch)
+    ruta = proyecto / ".claude/settings.local.json"
+    if caso == "ilegible":
+        ruta.mkdir()
+    elif caso == "enlace":
+        try:
+            ruta.symlink_to(tmp_path / "ausente")
+        except OSError as exc:
+            if getattr(exc, "winerror", None) != 1314:
+                raise
+            # Sin permiso para crear el enlace, simular el resultado de lstat del enlace roto.
+            import stat
+            original = Path.lstat
+            monkeypatch.setattr(Path, "lstat", lambda p: Mock(st_mode=stat.S_IFLNK)
+                                if p == ruta else original(p))
+    else:
+        ruta.write_bytes({"enorme": b"{}" + b" " * 65536, "lista": b"[]", "invalido": b"{"}[caso])
+    comprobar_turno(proyecto, False)
+
+
+@pytest.mark.parametrize("runtime", ["codex", "opencode"])
+def test_otro_runtime_no_delega(proyecto, tmp_path, monkeypatch, runtime):
+    habilitar(tmp_path / ".claude")
+    instalar(proyecto, monkeypatch)
+    monkeypatch.setenv("CUSTOM_AGENTS_RUNTIME", runtime)
+    comprobar_turno(proyecto, False)
+
+
+def test_opencode_respeta_el_perfil_xdg_del_instalador(proyecto, tmp_path, monkeypatch):
+    cfg = tmp_path / "xdg/opencode/opencode.json"
+    escribir(cfg, {"plugin": ["@daycry/kairos-mem"]})
+    monkeypatch.setenv("CUSTOM_AGENTS_RUNTIME", "opencode")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    comprobar_turno(proyecto, True)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "otro"))
+    comprobar_turno(proyecto, False)
+
+
+def test_claude_proyecto_habilita_solo_el_marketplace_instalado(proyecto, tmp_path):
+    perfil = tmp_path / ".claude"
+    habilitar(perfil)
+    escribir(perfil / "settings.json", {"enabledPlugins": {PLUGIN: False}})
+    ruta = proyecto / ".claude/settings.json"
+    escribir(ruta, {"enabledPlugins": {PLUGIN: True}})
+    comprobar_turno(proyecto, True)
+    escribir(ruta, {"enabledPlugins": {"kairos-mem@otro": True}})
+    comprobar_turno(proyecto, False)
+
+
+def test_opencode_usuario_jsonc(proyecto, tmp_path, monkeypatch):
+    cfg = tmp_path / ".config/opencode/opencode.jsonc"
+    cfg.parent.mkdir(parents=True)
+    cfg.write_text('{// usuario\n"plugins": ["@daycry/kairos-mem",],}', encoding="utf-8")
+    monkeypatch.setenv("CUSTOM_AGENTS_RUNTIME", "opencode")
+    comprobar_turno(proyecto, True)
+
+
+@pytest.mark.parametrize("origen", ["startup", "resume", "drain"])
+def test_delegar_conserva_el_log_y_el_sobre_sin_replay(proyecto, monkeypatch, origen):
+    cierre = cargar(SHARED / "journal-capture.py")
+    cierre.capture_end(str(proyecto), hooks.session_end(proyecto))
+    sobre, = hooks.outbox_pendientes(proyecto)
+    ruta = proyecto / ".claude/journal/outbox" / sobre
+    previo = ruta.read_bytes()
+    log = proyecto / ".claude/session-prompts-demo.log"
+    log.write_bytes(b"previo")
+    habilitar(Path.home() / ".claude")
+    cierre.capture_end(str(proyecto), hooks.session_end(proyecto))
+    contexto = cargar(ROOT / "hooks" / "session-context.py")
+    contexto.compose({"source": origen}, runtime="claude", root=str(proyecto))
+    assert log.read_bytes() == b"previo"
+    assert ruta.read_bytes() == previo
+    assert not hooks.entradas_journal(proyecto)
+
+
+def test_la_delegacion_aplaza_sesiones_y_permite_hitos(kairos, cfg, proyecto, monkeypatch):
+    sobre, = encolar_sesion(kairos, cfg)
+    habilitar(Path.home() / ".claude")
+    assert kairos.motivo_episodio({"tipo": "sesion"}, cfg)["motivo"] == AVISO
+    assert kairos.politica_captura(dict(cfg, hitos=False)) == {
+        "permitida": False, "detalle": AVISO, "conciliar": False}
+    with patch.object(kairos, "_cliente_escritura", side_effect=AssertionError):
+        for operacion in (kairos.estado_remoto, kairos.enviar):
+            assert operacion(sobre, cfg) == {"status": "delegado", "causa": AVISO}
+    hito = {"tipo": "hito", "slug": "demo", "origen": "decision", "artefacto": "design.md",
+            "ocurrencia": 1, "fecha": "2026-12-01T15:00:00Z", "title": "Diseño", "content": (DATOS / "ledger_hitos/design.md").read_text(encoding="utf-8")}
+    lote = {}
+    with patch.object(kairos._motor_entrega(), "encolar_lote", lambda cola, datos: lote.update(datos)):
+        assert kairos.capturar([hito], cfg)["ok"]
+    pendiente, = lote.values()
+    evento = json.loads(pendiente["cuerpo"])["params"]["arguments"]["event"]
+    recibo = {clave: evento[clave] for clave in ("event_id", "item_id", "version")}
+    respuesta = {"result": {"structuredContent": {**recibo, "status": "accepted"}}}
+    with patch.object(kairos, "_cliente_escritura", return_value=(Mock(), None)), \
+            patch.object(kairos, "_enviar_sobre", return_value=respuesta) as enviar:
+        assert kairos.enviar(pendiente, cfg) == {"status": "pendiente"}
+        enviar.assert_called_once()
+
+
+def test_el_hogar_del_operador_no_afecta_al_subproceso(tmp_path, monkeypatch, tmp_path_factory):
+    import subprocess
+    import sys
+
+    operador = tmp_path / "operador"
+    habilitar(operador / ".claude")
+    for nombre in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(nombre, str(operador))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(operador / ".claude"))
+    monkeypatch.setenv("CODEX_HOME", str(operador / ".codex"))
+    monkeypatch.setenv("KAIROS_MEM_BIN", str(operador / "cli.mjs"))
+    # Simula el entorno heredado justo antes de aplicar la misma fixture de la suite.
+    conftest = cargar(ROOT / "conftest.py")
+    conftest.perfil_aislado.__wrapped__(monkeypatch, tmp_path_factory)
+    codigo = ("import os,runpy,sys; "
+              "assert not any(os.getenv(k) for k in ('CLAUDE_CONFIG_DIR','CODEX_HOME','KAIROS_MEM_BIN')); "
+              "assert not runpy.run_path(sys.argv[1])['delegada'](sys.argv[2], 'claude')")
+    subprocess.run([sys.executable, "-I", "-S", "-c", codigo, str(SHARED / "kairos-presencia.py"),
+                    str(tmp_path)], check=True)
