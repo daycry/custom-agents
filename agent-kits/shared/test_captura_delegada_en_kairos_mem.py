@@ -215,9 +215,9 @@ def test_configuracion_dudosa_conserva_turno(proyecto, tmp_path, caso, monkeypat
                 raise
             # Sin permiso para crear el enlace, simular el resultado de lstat del enlace roto.
             import stat
-            original = Path.lstat
-            monkeypatch.setattr(Path, "lstat", lambda p: Mock(st_mode=stat.S_IFLNK)
-                                if p == ruta else original(p))
+            original = os.lstat
+            monkeypatch.setattr(os, "lstat", lambda p, **k: Mock(st_mode=stat.S_IFLNK)
+                                if str(p) == str(ruta) else original(p, **k))
     else:
         ruta.write_bytes({"enorme": b"{}" + b" " * 65536, "lista": b"[]", "invalido": b"{"}[caso])
     comprobar_turno(proyecto, False)

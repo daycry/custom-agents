@@ -1166,6 +1166,10 @@ def health(cfg):
         salud = _health_kairos_mem(cfg)
         if delegada:
             salud["capacidades"].append(_fila("captura de sesión", _DELEGADA))
+        elif _presencia.habilitado(cfg.get("_root"), cfg.get("_runtime")):
+            salud["capacidades"].append(_fila(
+                "captura de sesión", "kairos-mem no captura fuera de un repositorio git: "
+                "custom-agents sigue capturando"))
         elif localizar_kairos_mem():
             salud["capacidades"].append(_fila(
                 "captura de sesión", "kairos-mem está instalado, pero no habilitado en este perfil: "
