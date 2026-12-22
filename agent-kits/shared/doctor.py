@@ -1598,7 +1598,25 @@ def _iniciativas(plugin_root, project):
     return avisos + [linea(INFO, "iniciativa en progreso", a.get("linea") or a.get("slug", "")) for a in activas]
 
 
-def _journal(project, n_curadas=0):
+def _captura_de_sesion(project, runtime):
+    """Filas sobre otro plugin que captura la sesión, según la configuración: no afirman que se haya ejecutado."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("doctor_captura_delegada", os.path.join(HERE, "captura-delegada.py"))
+        detector = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(detector)
+    except (OSError, ImportError, SyntaxError):
+        return []
+    proveedor = detector.delegada(project, runtime)
+    if proveedor:
+        return [linea(INFO, "captura de sesión",
+                      f"{proveedor['aviso']}; el cierre también se guarda aquí y pasa a ser una entrada solo si ese "
+                      "plugin no capturó la sesión")]
+    return [linea(INFO, "captura de sesión", f"{habilitado['id']} no captura en esta carpeta (no está en un repositorio "
+                  "git): la captura custom-agents") for habilitado in detector.habilitados(project, runtime)]
+
+
+def _journal(project, n_curadas=0, runtime="claude"):
     """Journal (memoria EPISÓDICA). A 0 entradas CON memoria curada presente es ⚠️: la bitácora que
     prometía `memory-health` no se está escribiendo (medido en el análisis de `memory-retrieval`: 0
     entradas desde que se construyó). Sin memoria curada, ℹ️: un proyecto nuevo no está roto."""
@@ -1606,6 +1624,9 @@ def _journal(project, n_curadas=0):
     entradas = sorted(f for f in os.listdir(d) if f.endswith(".md") and f != "README.md") if os.path.isdir(d) else []
     if entradas:
         return [linea(INFO, "journal de sesión", f"{len(entradas)} entrada(s) · última `{entradas[-1]}`")]
+    externa = _captura_de_sesion(project, runtime)
+    if externa:
+        return [dict(externa[0], que="journal de sesión", detalle="sin entradas propias; " + externa[0]["detalle"])]
     if n_curadas:
         return [linea(AVISO, "journal de sesión",
                       f"0 entradas con {n_curadas} entrada(s) curada(s): la memoria episódica no se está escribiendo"
@@ -2509,12 +2530,12 @@ def _calibracion(project, hoy=None):
     return [linea(OK, que, f"última fila {ultima.isoformat()} ({dias} días) · ninguna iniciativa cerrada sin retro")]
 
 
-def bloque_memoria(plugin_root, project, hoy=None):
+def bloque_memoria(plugin_root, project, hoy=None, runtime="claude"):
     base = os.path.join(project, "docs", "knowledge")
     if not os.path.isdir(base):
         ls = [linea(INFO, "memoria técnica", "sin `docs/knowledge/` — un proyecto recién instalado nace sin memoria, y es correcto",
                     "la crea el primer registro: un ADR/gotcha/lección de una puerta de decisión, o `/retro` al cerrar una iniciativa")]
-        ls += _journal(project, 0) + _calibracion(project, hoy)
+        ls += _journal(project, 0, runtime) + _calibracion(project, hoy)
         return {"clave": "memoria", "titulo": "Memoria técnica (`docs/knowledge/`)", "lineas": ls}
     kf = _cargar_knowledge_find(plugin_root)
     curadas = _curadas(project, kf)
@@ -2531,7 +2552,7 @@ def bloque_memoria(plugin_root, project, hoy=None):
         ls = [linea(OK, "memoria curada", f"{n} entrada(s): {por_tipo['adr']} ADR · {por_tipo['gotcha']} gotcha(s) · "
                                           f"{por_tipo['leccion']} lección(es) · estados: {det_estados}")]
     ls += _indice_readme(project, n)
-    ls += _journal(project, n) + _calibracion(project, hoy)
+    ls += _journal(project, n, runtime) + _calibracion(project, hoy)
     return {"clave": "memoria", "titulo": "Memoria técnica (`docs/knowledge/`)", "lineas": ls}
 
 
@@ -2714,9 +2735,10 @@ def _presupuesto_session_end():
                  "hasta 5 s como máximo")
 
 
-def bloque_journal(plugin_root, project):
+def bloque_journal(plugin_root, project, runtime="claude"):
     return {"clave": "journal", "titulo": "Journal",
-            "lineas": _bloque_journal_lineas(plugin_root, project) + [_presupuesto_session_end()]}
+            "lineas": _bloque_journal_lineas(plugin_root, project) + _captura_de_sesion(project, runtime)
+            + [_presupuesto_session_end()]}
 
 
 # ------------------------------------------------------------------ informe
@@ -3099,8 +3121,8 @@ def diagnostico(project, plugin_root_explicito=None, hoy=None, verbose=False, ru
                bloque_configs(plugin_root, project, **({"runtime": runtime} if runtime != "claude" else {})),
                bloque_estado(plugin_root, project),
                bloque_capacidades(plugin_root, project, verbose=verbose, runtime=runtime),
-               bloque_memoria(plugin_root, project, hoy),
-               bloque_journal(plugin_root, project),
+               bloque_memoria(plugin_root, project, hoy, runtime=runtime),
+               bloque_journal(plugin_root, project, runtime=runtime),
                bloque_version(plugin_root, project)]
     if runtime != "claude":
         bloques.append(bloque_modelos_locales(project, runtime, probe_ollama=probe_ollama))

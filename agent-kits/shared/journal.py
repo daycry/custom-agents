@@ -457,6 +457,31 @@ def _contar_resultado_reencolar(ob, resumen, resultado, clave, causa_txt):
     resumen["errores"].append({"event_id": clave, "causa": causa_txt})
 
 
+CONSULTA_PLAZO_S = 5.0   # tope de una pregunta a otro plugin; bajo presupuesto, lo que quede de él si es menos
+
+
+def _preguntador(root, deadline=None):
+    """`preguntar(session_id, instante)` para una ejecución: motivo por el que otro plugin ya tiene la sesión, o None.
+
+    Con motivo borra también el log de la sesión. No carga ni lanza nada hasta la primera pregunta."""
+    consultas = []
+
+    def preguntar(session_id, instante):
+        if not session_id:
+            return None
+        if not consultas:
+            detector = _load_module("journal_captura_delegada", "captura-delegada.py")
+            consultas.append(detector and detector.Consultas(root))
+        plazo_s = CONSULTA_PLAZO_S if deadline is None else min(CONSULTA_PLAZO_S, deadline - time.monotonic())
+        motivo = consultas[0] and consultas[0].motivo(session_id, instante, plazo_s)
+        if motivo:
+            with contextlib.suppress(OSError, ValueError):
+                _reescribir_log(log_path(root, session_id), lambda _data: b"")
+        return motivo or None
+
+    return preguntar
+
+
 def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=False, reintentar_ahora=False,
           con_recover=False, current_session_id=None, ventana_min=None, source=None):
     """Reclama y materializa envelopes pendientes de la outbox (`outbox/` → `processing/` →
@@ -544,6 +569,7 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
             with contextlib.suppress(Exception):
                 resumen["liberados_backoff"] = ob.reintentar_ahora(dir_)
         _reencolar_capturas_pendientes(root, ob, dir_, resumen, inicio=inicio, budget_ms=budget_ms, max_n=max_n)   # T-39
+        preguntar = _preguntador(root, None if budget_ms is None else inicio + budget_ms / 1000.0)
         procesados = 0
         while True:
             if max_n is not None and procesados >= max_n:
@@ -579,7 +605,7 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
                 p, _e = escribir_sesion(root, sid, reason=env.get("reason"), transcript=transcript,
                                         fuente="hook", captured_at=env.get("captured_at"),
                                         ia=ia_efectiva, git_timeout=git_timeout,
-                                        iniciativa_capturada=_slug_capturado(env, resumen))
+                                        iniciativa_capturada=_slug_capturado(env, resumen), preguntar=preguntar)
                 if p is None and _e.get("descartada"):
                     try:
                         ob.completar(item, {"cierre": "descartado", "session_id": sid, "motivo": _e["descartada"]})
@@ -648,10 +674,13 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
                 # entradas para un tope declarado de 3.
                 max_n_recover = max(0, max_n - procesados) if max_n is not None else None
                 _recover_impl(root, sub, ventana_min, current_session_id, None, dry_run=False,
-                              deadline=deadline, max_n=max_n_recover, git_timeout=git_timeout, ob=ob, dir_=dir_)
+                              deadline=deadline, max_n=max_n_recover, git_timeout=git_timeout, ob=ob, dir_=dir_,
+                              preguntar=preguntar)
                 resumen["recuperadas"] += sub["recuperadas"]
                 resumen["candidatas"] += sub["candidatas"]
                 resumen["avisos"].extend(sub["avisos"])
+                for descarte in sub.get("motivos_descartadas", ()):
+                    _contar_descarte(resumen, descarte["session_id"], descarte["motivo"])
         with contextlib.suppress(Exception):
             # Los logs vencidos se purgan ANTES que los envelopes de `done/`: un log de sesion descartada que sobreviviera
             # a su envelope parecia huerfano y `recover` lo materializaria con el arbol de otra sesion (fix2 de T-09).
@@ -942,7 +971,7 @@ def _mtime_utc_iso(path):
 
 
 def _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dry_run, deadline,
-                  max_n, git_timeout, ob, dir_):
+                  max_n, git_timeout, ob, dir_, preguntar=None):
     """Núcleo de `recover` (gaps 65-69/79/80 de la revisión tramo 2), compartido por `recover()` a
     demanda y por `replay(con_recover=True)` (mismo cerrojo/presupuesto que drena la outbox). `deadline`
     (`time.monotonic()`, o `None` sin tope) y `max_n` acotan el trabajo de ESTA pasada — antes
@@ -1034,6 +1063,11 @@ def _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dr
                 # (mismo camino que sin `captured_at`), pero se avisa para que no pase inadvertido.
                 # gap 90 (seguridad): `sid` saneado, ver nota de más arriba.
                 resumen["avisos"].append(f"{_sid_seguro(sid)}: mtime del log fuera de rango de cordura; usando la fecha de hoy")
+            motivo = preguntar and preguntar(sid, captured_at)
+            if motivo:
+                _contar_descarte(resumen, sid, motivo)
+                capturados.add(sid)
+                continue
             e = draft(root, sid, None, "orphan_recovery", captured_at=captured_at, git_timeout=git_timeout)
             e["cierre"] = "recuperado_sin_cierre"
             e["derivados_en"] = "replay"                     # `recover` corre bajo el mismo cerrojo/pasada que replay
@@ -1152,7 +1186,8 @@ def recover(root, ventana_min=None, current_session_id=None, session_id=None, dr
         git_timeout = BUDGET_GIT_TIMEOUT if budget_ms else GIT_TIMEOUT       # gap 93
         max_n_efectivo = max_n if max_n else None                            # gap 91: 0 = sin tope
         _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dry_run=False,
-                      deadline=deadline, max_n=max_n_efectivo, git_timeout=git_timeout, ob=ob, dir_=dir_)
+                      deadline=deadline, max_n=max_n_efectivo, git_timeout=git_timeout, ob=ob, dir_=dir_,
+                      preguntar=_preguntador(root, deadline))
     return resumen
 
 
@@ -2445,7 +2480,7 @@ def resumen_ia(extraido, borrador, runner=None, which=None, environ=None):
 
 def escribir_sesion(root, session_id, reason=None, transcript=None, fuente="hook", enrich=None, ia="auto",
                     runner=None, which=None, environ=None, entrada=None, captured_at=None, git_timeout=GIT_TIMEOUT,
-                    iniciativa_capturada=None):
+                    iniciativa_capturada=None, preguntar=None):
     """Lo que hace el hook SessionEnd (vía `replay`, session-end-durable-capture T-04): entrada
     DETERMINISTA primero (ya está en disco aunque lo que sigue muera por timeout) y, si toca IA
     (`on`, o `auto` + dev.json `sesion.resumen: true`; `off` la desactiva siempre — `replay` bajo
@@ -2454,7 +2489,14 @@ def escribir_sesion(root, session_id, reason=None, transcript=None, fuente="hook
     `entrada` (opcional): una entrada ya construida (`write --draft`) en vez de recalcular el borrador.
     `captured_at`/`git_timeout`: ver `draft`. Confirmada la entrada determinista, retira del estado de la
     captura lo que ya integra (`captura_hasta`, T-13); si la retirada falla, `captura_hasta` evita contarlo dos
-    veces en la escritura siguiente. Devuelve (ruta | None, entrada)."""
+    veces en la escritura siguiente. Si otro plugin confirma que ya tiene la sesión no se escribe nada: `entrada`
+    lleva el motivo en `descartada`. Lo aportado a mano (`entrada` o `enrich`) solo lo tenemos aquí y no se pregunta.
+    Devuelve (ruta | None, entrada)."""
+    if entrada is None and enrich is None and proyecto_con_plugin(root):
+        instante = captured_at or _mtime_utc_iso(log_path(root, session_id)) if session_id else None
+        motivo = (preguntar or _preguntador(root))(session_id, instante)
+        if motivo:
+            return None, {"session_id": session_id, "descartada": motivo}
     e = entrada if entrada is not None else draft(root, session_id, transcript, reason, enrich,
                                                    captured_at=captured_at, git_timeout=git_timeout,
                                                    iniciativa_capturada=iniciativa_capturada)
@@ -2863,7 +2905,9 @@ def cmd_write(a):
             e["reason"] = a.reason
         p, _ = escribir_sesion(a.root, a.session_id, a.reason, None, a.fuente, None, a.ia, entrada=e)
     else:
-        p, _ = escribir_sesion(a.root, a.session_id, a.reason, a.transcript, a.fuente, a.enrich, a.ia)
+        p, e = escribir_sesion(a.root, a.session_id, a.reason, a.transcript, a.fuente, a.enrich, a.ia)
+        if p is None and e.get("descartada"):
+            print(f"journal: sin entrada: {e['descartada']}", file=sys.stderr)
     if p is None:                       # sin rastro del plugin: silencio (exit 0, sin stdout)
         return 0
     print(os.path.relpath(p, a.root).replace(os.sep, "/"))

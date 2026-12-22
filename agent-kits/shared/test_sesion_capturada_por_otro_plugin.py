@@ -3,6 +3,7 @@
 Los hooks de turno y cierre guardan siempre; la pregunta se hace al convertir lo guardado en una entrada o al
 encolar y enviar el episodio. Sin respuesta clara se conserva la nuestra: duplicar es mejor que perder."""
 
+import ast
 import json
 import os
 import shutil
@@ -109,7 +110,8 @@ def test_habilitar_el_plugin_con_la_sesion_abierta_no_pierde_ni_deja_varado_nada
     habilitar(tmp_path / ".claude")
     turno(proyecto, texto="Segundo turno")
     cierre(proyecto)
-    arrancar(proyecto)
+    for _ in range(2):   # cada arranque convierte lo que cabe en su presupuesto, al menos una sesión
+        arrancar(proyecto)
     assert len(hooks.entradas_journal(proyecto)) == 2
     assert not hooks.outbox_pendientes(proyecto)
 
@@ -262,8 +264,7 @@ def test_se_pregunta_una_vez_por_sesion_y_ejecucion(proyecto, cli):
 
 # --- episodios de sesión hacia la memoria externa ---
 
-@pytest.fixture
-def envios(kairos, monkeypatch):
+def simular_envios(kairos, monkeypatch):
     cliente = Mock(spec=kairos.ClienteKairosMem)
     cliente.call_tool.side_effect = lambda nombre, argumentos, write: {"result": {"structuredContent": {
         **{clave: argumentos["event"][clave] for clave in ("event_id", "item_id", "version")}, "status": "accepted"}}}
@@ -274,7 +275,7 @@ def envios(kairos, monkeypatch):
 @con_node
 @pytest.mark.parametrize("respuesta,llega", [(True, False), (False, True), (None, True)], ids=["si", "no", "no_se_sabe"])
 def test_solo_se_encola_y_se_envia_la_sesion_que_el_otro_plugin_no_capturo(
-        kairos, cfg, cli, envios, tmp_path, monkeypatch, respuesta, llega):
+        kairos, cfg, cli, tmp_path, monkeypatch, respuesta, llega):
     monkeypatch.delenv("CUSTOM_AGENTS_RUNTIME")   # `episodic-sync.py` se lanza desde un terminal, sin runtime
     habilitar(tmp_path / ".claude")
     cli(capturada(None))
@@ -282,7 +283,7 @@ def test_solo_se_encola_y_se_envia_la_sesion_que_el_otro_plugin_no_capturo(
     registro = cli(capturada(respuesta))
     otro = cargar(ROOT / "skills/knowledge-services/backends/kairos.py")   # otra ejecución: vuelve a preguntar
     assert len(encolar_sesion(otro, cfg)) == int(llega)
-    monkeypatch.setattr(otro, "_cliente_escritura", kairos._cliente_escritura)
+    envios = simular_envios(otro, monkeypatch)
     resultado = otro.enviar(sobre, cfg)
     assert envios.call_count == int(llega)
     assert resultado["status"] == ("pendiente" if llega else "terminal")
@@ -371,6 +372,23 @@ def test_leer_la_configuracion_de_opencode_tiene_coste_lineal(tmp_path, relleno)
 
 # --- el límite entre los hooks y el otro plugin ---
 
+def codigo_alcanzable(codigo, entrada):
+    """El texto de `entrada` y de todo lo que nombra del mismo módulo, directa o indirectamente."""
+    definidos = {}
+    for nodo in ast.parse(codigo).body:
+        for nombre in ([nodo.name] if hasattr(nodo, "name") else
+                       [n.id for n in ast.walk(nodo) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]):
+            definidos[nombre] = nodo
+    vistos, pendientes = set(), [entrada]
+    while pendientes:
+        nombre = pendientes.pop()
+        if nombre in definidos and nombre not in vistos:
+            vistos.add(nombre)
+            pendientes += [n.id for n in ast.walk(definidos[nombre]) if isinstance(n, ast.Name)]
+    assert entrada in vistos
+    return "\n".join(ast.unparse(definidos[nombre]) for nombre in sorted(vistos))
+
+
 def test_lo_que_lanzan_los_hooks_para_preguntar_no_puede_usar_la_red():
     """La consulta se elige en la declaración de proveedores: el recorrido estático de los hooks no la ve."""
     egreso = cargar(ROOT / "tests/test_hook_network_egress.py")
@@ -379,11 +397,12 @@ def test_lo_que_lanzan_los_hooks_para_preguntar_no_puede_usar_la_red():
                  if "consulta" in proveedor]
     assert consultas
     for nombre in consultas:
-        ruta = str(declaracion.with_name(nombre))
-        assert not {modulo.split(".")[0] for modulo in egreso._modulos_importados(ruta)} & {
-            "socket", "urllib", "http", "ssl", "requests", "httpx", "asyncio"}
+        ruta = str(declaracion.with_name(nombre + ".py"))
+        assert not {modulo.split(".")[0] for modulo in egreso._modulos_importados(ruta) - {"urllib.parse"}} & {
+            "socket", "urllib", "http", "ssl", "requests", "httpx", "asyncio"}   # urllib.parse solo trocea texto
         assert not egreso._egress_por_ast(ruta)
-        codigo = egreso._codigo(ruta)
+        codigo = codigo_alcanzable(egreso._codigo(ruta), "estado_de_sesion")
+        assert "'status'" in codigo and "Popen" in codigo   # el recorrido llega hasta el lanzador
         assert "--online" not in codigo and "'call'" not in codigo and "'token'" not in codigo
 
 

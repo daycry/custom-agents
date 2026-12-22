@@ -2,13 +2,16 @@
 
 **English** · [Español](../observability.md)
 
-`custom-agents` delegates capture only when `kairos-mem` is enabled in the current runtime and profile and captures in the project, that is, inside a git repository or with `.kairos/project.json` at the root.
-Claude Code requires installation and applies user, project and local project settings in that order.
+The turn and close hooks always save the session, also with `kairos-mem` installed. Duplicates are resolved later, when the journal entry is created or the session is sent to external memory: `custom-agents` asks `kairos-mem` about that session (`kairos-mem status --session-id`, no network) and discards it only if the answer is that it was already captured.
+It also discards it if `kairos-mem` has capture turned off in a project where it could capture, that is, inside a git repository or with `.kairos/project.json` at the root.
+With any other answer, or if it does not reply in time, is not installed or is an earlier version, the session is kept: a duplicate is better than a loss.
+It asks at most once per session and run, only when something is pending and within the `replay` budget (300 ms by default at startup). If Node takes longer to start on your machine, raise `sesion.journal.replay.budgetMs` in `.claude/dev.json` (up to 5000) to avoid duplicates.
+A session started without `kairos-mem` and resumed with it counts as captured: the turns before the resume are discarded with it.
+
+Having `kairos-mem` enabled in the current runtime and profile only changes what is shown: the journal summary is not repeated at startup and `/doctor` says who captures.
+Claude Code requires installation and applies user, project and local project settings in that order. Settings managed by the organization are not read.
 Codex reads `config.toml` with `tomllib`. OpenCode checks `plugins` and `plugin` in `opencode.json` or `opencode.jsonc` in the project and in `$XDG_CONFIG_HOME/opencode` (default `~/.config/opencode`).
-The plugins that can take over capture are declared in `skills/knowledge-services/backends/proveedores-sesion.json`.
-If the TOML reader is missing, the configuration is ambiguous or only the CLI is installed, `custom-agents` keeps capturing.
-`/doctor` identifies the owner. Disabling the `kairos-mem` journal for a project leaves delegation in place.
-While capture is delegated, existing logs and envelopes are kept without automatic replay, reinjection or forwarding.
+These plugins are declared in `skills/knowledge-services/backends/proveedores-sesion.json`.
 The index, ledger, curated knowledge and milestones remain available.
 
 The `SessionStart` launcher retains the `session-context.sh` identity and runs

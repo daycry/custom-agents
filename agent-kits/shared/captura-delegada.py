@@ -1,13 +1,17 @@
-"""Decide si otro plugin habilitado en el perfil activo captura la sesión en lugar de custom-agents.
+"""Otros plugins que capturan la sesión: cuál está habilitado aquí y si capturó una sesión concreta.
 
-Los plugins que capturan por su cuenta se declaran en la capa de adaptadores (`DECLARACION`); este módulo solo
-aplica la regla. Sin red ni procesos y, ante cualquier duda, sin delegar: perder una sesión es peor que duplicarla."""
+Se declaran en la capa de adaptadores (`DECLARACION`); este módulo solo aplica la regla. `delegada()` lee la
+configuración, sin procesos, y solo sirve para presentar: un plugin habilitado puede no haberse ejecutado. Lo que
+decide si una sesión se guarda o se envía es `Consultas`, que pregunta al plugin por ella y, ante cualquier duda, la
+conserva: duplicar es mejor que perder."""
 
+import importlib.util
 import json
 import os
 import re
 import stat
 import sys
+from time import monotonic
 
 for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
@@ -19,6 +23,12 @@ _unir = os.path.join
 DECLARACION = _unir(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                     "skills", "knowledge-services", "backends", "proveedores-sesion.json")
 _TEXTOS = ("id", "plugin", "paquete", "aviso")
+INSTANTE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})")
+_SESION = re.compile(r"[^-\x00][^\x00]{0,199}")   # con un guion inicial sería otra opción de la orden
+# Una cadena o un comentario sin cerrar llega hasta el final: reintentar desde cada comilla sería cuadrático.
+_CADENA = r'"[^"\\]*(?:\\.[^"\\]*)*(?:"|\\?\Z)'
+_COMENTARIOS = re.compile(_CADENA + r"|//[^\r\n]*|/\*.*?(?:\*/|\Z)", re.S)
+_COMA_SOBRANTE = re.compile(_CADENA + r"|,(?=\s*[\]}])", re.S)
 
 
 def _leer(ruta):
@@ -49,17 +59,22 @@ def _objeto(pares):
     return objeto
 
 
+def _sin_comentario(token):
+    if token[0].startswith('"'):
+        return token[0]
+    if token[0].startswith("/*") and (len(token[0]) < 4 or not token[0].endswith("*/")):
+        raise ValueError
+    return " "
+
+
 def _json(ruta):
     texto = _leer(ruta)
     if texto is None:
         return {}
     if ruta.endswith(".jsonc"):
         # Preservar cadenas (incluidas URLs) y separar tokens alrededor de comentarios.
-        cadena = r'"(?:[^"\\]|\\.)*"'
-        texto = re.sub(cadena + r'|//[^\r\n]*|/\*.*?\*/',
-                       lambda m: m[0] if m[0].startswith('"') else " ", texto, flags=re.S)
-        texto = re.sub(cadena + r'|,(?=\s*[\]}])',
-                       lambda m: m[0] if m[0].startswith('"') else "", texto)
+        texto = _COMENTARIOS.sub(_sin_comentario, texto)
+        texto = _COMA_SOBRANTE.sub(lambda m: m[0] if m[0].startswith('"') else "", texto)
     datos = json.loads(texto, object_pairs_hook=_objeto, parse_constant=_constante_invalida)
     if not isinstance(datos, dict):
         raise ValueError
@@ -79,6 +94,9 @@ def _proveedores():
         enlace = proveedor.get("enlace")
         if enlace is not None and (not isinstance(enlace, str)
                                    or not re.fullmatch(r"(?!.*\.\.)[\w.-]+(?:/[\w.-]+)*", enlace)):
+            raise ValueError
+        consulta = proveedor.get("consulta")
+        if consulta is not None and (not isinstance(consulta, str) or not re.fullmatch(r"[a-z]\w*", consulta)):
             raise ValueError
     return lista
 
@@ -118,6 +136,9 @@ def _claude(root, declarados):
 def _instalado(entradas, root):
     for entrada in entradas if isinstance(entradas, list) else ():
         if not isinstance(entrada, dict):
+            continue
+        carpeta = entrada.get("installPath")
+        if carpeta is not None and not os.path.isdir(carpeta):
             continue
         scope = entrada.get("scope")
         if scope in ("user", "managed") or (scope in ("project", "local") and entrada.get("projectPath")
@@ -199,3 +220,62 @@ def delegada(root, runtime=None):
         return next((p for p in habilitados(root, runtime) if _captura_en(root, p)), None)
     except (OSError, TypeError, ValueError):
         return None
+
+
+class Consultas:
+    """Pregunta a los plugins declarados si capturaron una sesión: una vez por sesión mientras viva el objeto.
+
+    No depende del runtime ni de qué plugin esté habilitado: basta con que su módulo de consulta encuentre a quién
+    preguntar. Si un plugin no responde, no se le vuelve a preguntar."""
+
+    def __init__(self, root):
+        self._root = os.path.abspath(root)
+        self._motivos, self._mudos, self._declarados = {}, set(), None
+
+    def motivo(self, session_id, instante, plazo_s):
+        """Por qué se descarta la sesión, o None si se conserva. `instante` es un momento suyo en RFC 3339."""
+        if not isinstance(session_id, str) or not _SESION.fullmatch(session_id):
+            return None
+        if session_id not in self._motivos:
+            instante = instante if isinstance(instante, str) and INSTANTE.fullmatch(instante) else None
+            fin = monotonic() + plazo_s
+            respuestas = (self._preguntar(proveedor, session_id, instante, fin) for proveedor in self._con_consulta())
+            self._motivos[session_id] = next(filter(None, respuestas), None)
+        return self._motivos[session_id]
+
+    def _con_consulta(self):
+        if self._declarados is None:
+            try:
+                self._declarados = [proveedor for proveedor in _proveedores() if proveedor.get("consulta")]
+            except (OSError, ValueError, RecursionError):
+                self._declarados = []
+        return self._declarados
+
+    def _preguntar(self, proveedor, session_id, instante, fin):
+        nombre, plazo_s = proveedor["id"], fin - monotonic()
+        if nombre in self._mudos or plazo_s <= 0:
+            return None
+        try:
+            estado = _modulo_de_consulta(proveedor["consulta"]).estado_de_sesion(
+                self._root, session_id, instante, plazo_s=plazo_s)
+        except Exception:  # noqa: BLE001 — la consulta es de otra capa: si falla, la sesión se conserva
+            estado = None
+        if estado is None:
+            self._mudos.add(nombre)
+            return None
+        if estado["capturada"] is True:
+            return f"sesión capturada por {nombre}"
+        # Con la captura apagada en el otro plugin no captura nadie, pero solo donde él podría capturar.
+        if estado["captura"] is False and _captura_en(self._root, proveedor):
+            return f"captura de sesión apagada en {nombre}"
+        return None
+
+
+def _modulo_de_consulta(nombre):
+    clave = "consulta_de_sesion" + nombre
+    if clave not in sys.modules:
+        spec = importlib.util.spec_from_file_location(clave, _unir(os.path.dirname(DECLARACION), f"{nombre}.py"))
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        sys.modules[clave] = modulo
+    return sys.modules[clave]

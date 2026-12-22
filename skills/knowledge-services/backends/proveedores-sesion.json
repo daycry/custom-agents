@@ -7,6 +7,7 @@
       "paquete": "@daycry/kairos-mem",
       "solo_en_repositorio_git": true,
       "enlace": ".kairos/project.json",
+      "consulta": "kairos",
       "aviso": "captura de sesión delegada en kairos-mem"
     }
   ]

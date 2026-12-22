@@ -16,11 +16,18 @@ entrega reutilizable (`_delivery.py`). El proyecto declara y habilita cada desti
 
 ## Plugins que capturan la sesión por su cuenta
 
-`proveedores-sesion.json` declara los plugins de memoria que capturan sesiones. Cuando uno está habilitado en el
-perfil y runtime actuales, custom-agents no captura. El detector (`agent-kits/shared/captura-delegada.py`) no conoce
-ningún nombre: para añadir un proveedor basta una entrada nueva con `id`, `plugin` (nombre en Claude Code y Codex, sin
-el marketplace), `paquete` (OpenCode), `solo_en_repositorio_git`, `enlace` (opcional: fichero de la raíz que vale en
-lugar del repositorio) y `aviso` (texto que se muestra). Si el fichero falta o no se entiende, no se delega.
+`proveedores-sesion.json` declara los plugins de memoria que capturan sesiones. custom-agents guarda siempre la sesión
+y, antes de convertirla en una entrada o de enviarla, pregunta al plugin si ya la capturó. El núcleo
+(`agent-kits/shared/captura-delegada.py`) no conoce ningún nombre: para añadir un proveedor basta una entrada nueva con
+`id`, `plugin` (nombre en Claude Code y Codex, sin el marketplace), `paquete` (OpenCode), `solo_en_repositorio_git`,
+`enlace` (opcional: fichero de la raíz que vale en lugar del repositorio), `aviso` (texto que se muestra) y `consulta`
+(opcional: adaptador de esta carpeta, sin `.py`).
+
+El módulo de `consulta` ofrece `estado_de_sesion(raiz, session_id, instante, *, plazo_s)`. Devuelve
+`{"capturada": True | False | None, "captura": bool}` o `None` si no hay respuesta fiable dentro del plazo. Solo
+`capturada: True` descarta la sesión, o `captura: False` donde el plugin podría capturar. Se ejecuta en el arranque de
+sesión: no puede usar la red y conviene que cargue poco. Sin `consulta`, o si el fichero no se entiende, no se descarta
+nada.
 
 ## Autoridad y recuperación local
 

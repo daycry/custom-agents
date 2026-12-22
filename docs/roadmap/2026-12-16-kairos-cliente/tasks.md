@@ -1642,7 +1642,7 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 ### T-41 — Sin captura de sesión duplicada cuando está kairos-mem
 
 - **Descripción**: Delegar turnos, cierre, reinyección y episodios de sesión al detectar `kairos-mem`. Conservar la conducta local cuando falta y mantener el conocimiento curado, los hitos y sus relaciones en custom-agents.
-- **Changelog**: Si tienes habilitado kairos-mem en el runtime y perfil actuales y trabajas en un repositorio git, solo ese plugin captura la sesión y /doctor indica quién se encarga.
+- **Changelog**: Con kairos-mem instalado, las sesiones dejan de duplicarse cuando este confirma a tiempo que las capturó; si no contesta, se conservan. /doctor indica quién captura.
 - **Estado**: en-progreso
 - **Tiempo humano**: est. 3,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
@@ -1650,20 +1650,20 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - **Previsión IA**: 1,58M in / 137k out tok · 13,6 €
 - **Dependencias**: T-35, T-36, T-26
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/test_captura_delegada_en_kairos_mem.py`, `agent-kits/shared/journal-prompt.py`, `agent-kits/shared/journal-capture.py`, `hooks/session-context.py`, `skills/knowledge-services/backends/kairos.py`, `conftest.py`, `agent-kits/shared/doctor.py`, `docs/roadmap/2026-12-16-kairos-cliente/improvement-plan.md`, `agent-kits/shared/kairos-presencia.py` (renombrado), `agent-kits/shared/captura-delegada.py`, `skills/knowledge-services/backends/proveedores-sesion.json`, `skills/knowledge-services/backends/README.md`, `skills/knowledge-services/references/add-backend.md`, `agent-kits/shared/journal.py`, `agent-kits/shared/test_journal_depuracion.py`, `tests/test_kit_token_neutralised_in_consumer_text.py`, `tests/test_npm_payload.py`, `tests/test_console_encoding.py`, `skills/knowledge-services/scripts/test_kairos_doctor.py`, `tests/test_hook_network_egress.py`, `tests/test_session_context.py`, `docs/observability.md`, `docs/en/observability.md`, `CHANGELOG.md`, `CHANGELOG.es.md`
-- **Cubre (tests)**: `agent-kits/shared/test_captura_delegada_en_kairos_mem.py`
+- **Archivos**: `agent-kits/shared/test_captura_delegada_en_kairos_mem.py`, `agent-kits/shared/journal-prompt.py`, `agent-kits/shared/journal-capture.py`, `hooks/session-context.py`, `skills/knowledge-services/backends/kairos.py`, `conftest.py`, `agent-kits/shared/doctor.py`, `docs/roadmap/2026-12-16-kairos-cliente/improvement-plan.md`, `agent-kits/shared/kairos-presencia.py` (renombrado), `agent-kits/shared/captura-delegada.py`, `skills/knowledge-services/backends/proveedores-sesion.json`, `skills/knowledge-services/backends/README.md`, `skills/knowledge-services/references/add-backend.md`, `agent-kits/shared/journal.py`, `agent-kits/shared/test_journal_depuracion.py`, `tests/test_kit_token_neutralised_in_consumer_text.py`, `tests/test_npm_payload.py`, `tests/test_console_encoding.py`, `skills/knowledge-services/scripts/test_kairos_doctor.py`, `tests/test_hook_network_egress.py`, `tests/test_session_context.py`, `docs/observability.md`, `docs/en/observability.md`, `CHANGELOG.md`, `CHANGELOG.es.md`, `agent-kits/shared/test_sesion_capturada_por_otro_plugin.py`, `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py`, `skills/knowledge-services/scripts/test_episodic_sync.py`, `skills/knowledge-services/scripts/test_kairos_salud.py`, `skills/knowledge-services/scripts/test_kairos_ruta_resuelta_y_toca_por_lista_blanca.py`, `skills/knowledge-services/scripts/fixtures/reloj_inspeccion.py`, `tests/test_kairos_it_harness.py`
+- **Cubre (tests)**: `agent-kits/shared/test_captura_delegada_en_kairos_mem.py`, `agent-kits/shared/test_sesion_capturada_por_otro_plugin.py`
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_captura_delegada_en_kairos_mem.py` → en verde (RED abajo).
   - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-12-16-kairos-cliente/tasks.md` → 0 incoherencias.
   - `python scripts/export-interop.py --check` → exit 0 tras el GREEN.
 
 **Criterios de aceptación**
-- [x] [GWT] Dado un turno válido, cuando llega UserPromptSubmit, entonces con kairos-mem se omite el registro y sin él se guarda un turno según la configuración.
-- [x] [GWT] Dada una sesión propia, cuando llega SessionEnd, entonces con kairos-mem no queda pendiente, sobre ni entrada y sin él se conserva el sobre para materializar la entrada.
+- [x] [GWT] Dado un turno válido, cuando llega UserPromptSubmit, entonces con kairos-mem se omite el registro y sin él se guarda un turno según la configuración. Ampliación fix1: el turno se guarda siempre, porque un plugin habilitado puede no ejecutarse; se omite al convertir la sesión en entrada, si kairos-mem confirma que la capturó.
+- [x] [GWT] Dada una sesión propia, cuando llega SessionEnd, entonces con kairos-mem no queda pendiente, sobre ni entrada y sin él se conserva el sobre para materializar la entrada. Ampliación fix1: el sobre se guarda siempre y se cierra como descartado, sin entrada, cuando kairos-mem responde `session_captured: true` (o tiene la captura apagada donde podría capturar). Con cualquier otra respuesta la sesión acaba en una entrada.
 - [x] [GWT] Dado un journal previo, cuando SessionStart recibe startup o resume, entonces con kairos-mem se omite el resumen y sin él se reinyecta. El ledger sigue visible en ambos casos.
-- [x] [GWT] Dada la captura episódica habilitada, cuando se sincronizan sesiones nuevas o pendientes, entonces con kairos-mem no se encolan ni se envían sesiones y sin él se mantienen la cola y la llamada a remember.
-- [x] [GWT] Dado kairos-mem instalado, cuando se consulta /doctor, entonces aparece «captura de sesión delegada en kairos-mem».
-- [x] La detección en hooks es local, sin red ni procesos adicionales. Se preservan los plazos, el contenido curado, los hitos y las relaciones.
+- [x] [GWT] Dada la captura episódica habilitada, cuando se sincronizan sesiones nuevas o pendientes, entonces con kairos-mem no se encolan ni se envían sesiones y sin él se mantienen la cola y la llamada a remember. Ampliación fix1: se decide sesión a sesión con la misma respuesta, sin depender del runtime; un sobre ya encolado de una sesión capturada se cierra como `session_captured_elsewhere`.
+- [x] [GWT] Dado kairos-mem instalado, cuando se consulta /doctor, entonces aparece «captura de sesión delegada en kairos-mem». Ampliación fix1: también sin memoria externa configurada, en el bloque de journal.
+- [x] La detección en hooks es local, sin red ni procesos adicionales. Se preservan los plazos, el contenido curado, los hitos y las relaciones. Ampliación fix1: «sin procesos adicionales» se cumple en los hooks de turno y de cierre y en un arranque sin nada pendiente. Con una sesión pendiente, el arranque lanza `kairos-mem status` una vez por sesión, sin red y dentro del presupuesto de `replay`, porque solo kairos-mem sabe si llegó a capturarla.
 
 - **Evidencia GREEN** (2026-12-22): perfil `ae12641` → `99e3b99` (26 failed → 74 passed). Repositorio git o enlace en la raíz `c6f8e55` → `867881d` (252 passed con `test_session_context.py` y egress). Detector genérico con los proveedores declarados en `proveedores-sesion.json`: `7b8f26e` → GREEN (18 failed → 219 passed; 409 y 57 más en pruebas vecinas). Inspección de la cola sin tiempo de terminar `c6f3fac` → GREEN: aviso «sin comprobar», sin degradar; un hallazgo real sigue degradando (3 failed → 36 passed). Coste orientativo de `delegada()`, mediana de 30 con la máquina cargada: 3-6 ms con el módulo cargado, 20 ms al cargarlo; sin `pathlib`, que sumaba 14-50 ms.
 
@@ -1687,10 +1687,21 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - RED fix1 (revisión, intento 1): `python -m pytest -q agent-kits/shared/test_sesion_capturada_por_otro_plugin.py agent-kits/shared/test_captura_delegada_en_kairos_mem.py`, con los hooks reales de kairos-mem 1.0.0 → `68 failed, 82 passed in 340.33s` · 2026-12-22. Por hallazgo:
   - H1 (OpenCode), H2 (Claude) y H4 (Codex): `test_con_el_plugin_habilitado_pero_sin_ejecutarse_la_sesion_acaba_en_una_entrada` falló en los tres runtimes con 0 entradas en vez de 1. H2 también en `test_habilitar_el_plugin_con_la_sesion_abierta_no_pierde_ni_deja_varado_nada`.
   - H3: `test_un_enlace_roto_del_plugin_no_pierde_la_sesion` (BOM, sin `schema` y coma sobrante) falló con 0 entradas en vez de 1.
-  - H5: `test_solo_se_encola_y_se_envia_la_sesion_que_el_otro_plugin_no_capturo` falló en sus 3 casos, sin runtime en el entorno.
+  - H5: `test_solo_se_encola_y_se_envia_la_sesion_que_el_otro_plugin_no_capturo` falló en el caso «sí», sin runtime en el entorno: se envió una sesión ya capturada (los otros dos casos fallaron por un doble mal montado en la prueba, corregido en el GREEN).
   - H6: `test_doctor_dice_quien_captura_sin_memoria_externa_configurada[True]` falló sin el aviso en el bloque de journal. H7: `test_leer_la_configuracion_de_opencode_tiene_coste_lineal` falló con comilla y con comentario sin cerrar.
   - H8: cubierto por la cola que vuelve a vaciarse en H2. H10: `test_un_plugin_registrado_sin_su_carpeta_no_se_da_por_habilitado`. H11: `test_los_registros_antiguos_se_purgan_con_el_plugin_habilitado` falló con y sin `sesion.journal: false`.
   - Hooks reales de los dos plugins: `test_con_los_hooks_reales_de_los_dos_plugins_hay_una_sola_captura[capturada]` falló con 1 entrada en vez de 0.
+- **Evidencia GREEN fix1** (2026-12-23), sobre el código final:
+  - `test_sesion_capturada_por_otro_plugin.py` y `test_captura_delegada_en_kairos_mem.py`, con los hooks reales de kairos-mem 1.0.0 → `150 passed`.
+  - Adaptadores y episodios (14 ficheros de `skills/knowledge-services/scripts`) → `559 passed, 4 skipped`. Seguridad transversal → `154 passed`.
+  - Egreso, contexto de sesión y hooks → `251 passed`. Consola, paquete npm, kit y doctor → `1107 passed, 1 skipped`.
+  - Journal (4 ficheros) → `311 passed, 11 skipped`, antes de devolver la consulta a `kairos.py`; `journal.py` no cambió después.
+  - Una tanda anterior dio rojo una vez en `test_session_context_recupera_huerfana_pasada_la_ventana`: con la máquina cargada el presupuesto de 300 ms vence y la huérfana queda para el arranque siguiente. Sola pasó 3 de 3 y en la tanda final también.
+- **Pruebas inestables corregidas** (`0afe1d6`, `22485ba`): las de salud usan un reloj propio y la de ACL no lanza PowerShell. `test_las_claves_son_privadas` aún puede fallar con carga extrema, porque vence el plazo de las sondas del arnés.
+- **Coste medido** (Windows, máquina cargada, mediana de 7 arranques completos): sin nada pendiente, 5586 ms antes y 5656 ms ahora, sin consulta. Con un sobre pendiente, 9840 ms antes, 7451 ms sin kairos-mem y 8870 ms con él; la dispersión supera la diferencia. `kairos-mem status` solo: mediana 1464 ms, mínimo 1109 ms.
+- **Límite del presupuesto**: en esa máquina, con 300 ms quedó entrada duplicada en 5 de 7 arranques, porque la consulta vence; con `budgetMs: 5000`, en 0 de 7. No se pierde ninguna sesión.
+- **Límite conocido**: una sesión empezada sin kairos-mem y reanudada con él responde `true`; los turnos anteriores a la reanudación se descartan. Documentado en observability.
+- **Solo presentación, sin corregir**: H9, los ajustes gestionados de Claude no se leen (documentado). H12, un `.git` vacío aún cuenta como repositorio para `/doctor` y para aceptar «captura apagada»; no basta para descartar una sesión sin respuesta de kairos-mem.
 
 ---
 

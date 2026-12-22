@@ -114,17 +114,8 @@ class KairosMemError(RuntimeError):
     """kairos-mem falta o su contrato no es compatible; el mensaje incluye el remedio."""
 
 
-def _es_fichero(ruta):
-    try:
-        return Path(ruta).is_file()
-    except OSError:
-        return False
-
-
-
-
 def _cargar_detector():
-    ruta = Path(__file__).resolve().parents[3] / "agent-kits/shared/captura-delegada.py"
+    ruta = Path(__file__).resolve().parents[3] / "agent-kits" / "shared" / "captura-delegada.py"
     spec = importlib.util.spec_from_file_location("captura_delegada", ruta)
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
@@ -135,9 +126,23 @@ _detector = _cargar_detector()
 
 
 def _delegada(cfg):
-    """El aviso del plugin que captura la sesión en este proyecto, o None si la captura custom-agents."""
+    """El aviso del plugin que captura la sesión en este proyecto según la configuración: solo para mostrarlo."""
     proveedor = _detector.delegada(cfg.get("_root"), cfg.get("_runtime"))
     return proveedor and proveedor["aviso"]
+
+
+_PLAZO_CONSULTA_S = 5
+
+
+@lru_cache(maxsize=4)
+def _consultas(raiz):
+    return _detector.Consultas(raiz)
+
+
+def _capturada_fuera(session_id, fecha, cfg):
+    """Por qué no se envía la sesión (la tiene otro plugin), o None. Pregunta una vez por sesión y ejecución."""
+    plazo_s = min(_PLAZO_CONSULTA_S, cfg.get("_deadline_at", float("inf")) - monotonic())
+    return _consultas(str(Path(cfg.get("_root", ".")).resolve())).motivo(session_id, fecha, plazo_s)
 
 
 def _clase_nombre(nombre, recortar):
@@ -389,6 +394,39 @@ def _lanzador_kairos_mem(ruta, env, nodo=None):
                                  "instala Node.js 18 o superior")
         return [nodo, lanzar]
     return [lanzar]
+
+
+_NADA = type(None)
+_CAMPOS_STATUS = {"logged_in": bool, "resource": (str, _NADA), "project_id": (str, _NADA), "scopes": list,
+                  "expires_at": (str, _NADA), "capture": bool, "kind": (str, _NADA), "permissions": (list, _NADA),
+                  "features": (dict, _NADA), "checked_at": (str, _NADA)}   # obligatorios en status.schema.json
+
+
+def estado_de_sesion(raiz, session_id, instante=None, *, plazo_s):
+    """`{"capturada": True | False | None, "captura": bool}` según `kairos-mem status`, sin red (nunca `--online`).
+
+    None si no hay CLI, no contesta a tiempo, sale con error (64 en una versión anterior) o su respuesta no cumple el
+    contrato CLI v1."""
+    fin, env = monotonic() + plazo_s, dict(os.environ)
+    try:
+        hallado = localizar_kairos_mem(env)
+        if hallado is None:
+            return None
+        orden = _lanzador_kairos_mem(hallado["ruta"], env, hallado.get("nodo"))
+        orden += ["status", "--json", "--root", str(raiz), "--session-id", session_id]
+        orden += ["--session-at", instante] if instante else []
+        plazo = fin - monotonic()
+        hecho = _lanzar_con_plazo(orden, None, env, plazo) if plazo > 0 else None
+        if hecho is None or hecho[0] != 0:
+            return None
+        datos = json.loads(hecho[1].decode("utf-8"))
+    except (KairosMemError, OSError, ValueError, RecursionError):
+        return None
+    if not isinstance(datos, dict) or not all(isinstance(datos.get(campo, ...), tipo)
+                                              for campo, tipo in _CAMPOS_STATUS.items()):
+        return None
+    capturada = datos.get("session_captured")
+    return {"capturada": capturada, "captura": datos["capture"]} if isinstance(capturada, (bool, _NADA)) else None
 
 
 def negociar_kairos_mem(env=None, home=None, *, deadline_at=None):
@@ -2542,7 +2580,6 @@ def capturar(episodios, cfg):
     encolados, fallos, lote = [], [], {}
     preparada = False
     motor = _motor_entrega()
-    delegada = _delegada(cfg)
     for posicion, episodio in enumerate(episodios):
         event_id = None
         fallo = None
@@ -2550,8 +2587,6 @@ def capturar(episodios, cfg):
             if not isinstance(episodio, dict) or episodio.get("tipo") not in ("sesion", "hito"):
                 raise _EpisodioInvalido("/tipo", "Se esperaba una sesión o un hito")
             sesion = episodio["tipo"] == "sesion"
-            if sesion and delegada:
-                continue
             if not cfg.get("journal" if sesion else "hitos", False):
                 continue
             if not sesion:
@@ -2566,6 +2601,8 @@ def capturar(episodios, cfg):
                 continue
             for campo in _campos_identidad_episodica(episodio, sesion):
                 _identificador_episodico(episodio[campo], f"/{campo}")
+            if sesion and _capturada_fuera(episodio.get("session_id"), episodio.get("fecha"), cfg):
+                continue
             event_id = identidad
             contenido = episodio.get("resumen") if sesion else _contenido_hito(episodio)
             if not sesion and contenido is None:
@@ -2594,8 +2631,6 @@ def motivo_episodio(episodio, cfg):
     if not isinstance(episodio, dict) or episodio.get("tipo") not in ("sesion", "hito"):
         return {"accion": "descartar", "motivo": "episodio inv\u00e1lido: se esperaba una sesi\u00f3n o un hito"}
     sesion = episodio["tipo"] == "sesion"
-    if sesion and (aviso := _delegada(cfg)):
-        return {"accion": "descartar", "motivo": aviso}
     if not cfg.get("journal" if sesion else "hitos", False):
         return {"accion": "descartar", "motivo": "journal desactivado" if sesion else "hitos desactivados"}
     if not sesion:
@@ -2614,6 +2649,8 @@ def motivo_episodio(episodio, cfg):
     cola = _cola_episodica(Path(cfg.get("_root", ".")).resolve(), cfg)
     if _motor_entrega().contiene(cola, _clave_entrega(identidad, 1, "remember")):
         return {"accion": "descartar", "motivo": "ya est\u00e1 en la cola"}
+    if sesion and (motivo := _capturada_fuera(episodio.get("session_id"), episodio.get("fecha"), cfg)):
+        return {"accion": "descartar", "motivo": motivo}
     if not sesion and _contenido_hito(episodio) is None:
         return {"accion": "descartar", "motivo": "sin contenido"}
     return {"accion": "enviar", "motivo": "nuevo en la cola"}
@@ -2621,8 +2658,6 @@ def motivo_episodio(episodio, cfg):
 
 def politica_captura(cfg):
     """Sondea con la clave de escritura y distingue denegación de fallo de la sonda."""
-    if not cfg.get("hitos") and (aviso := _delegada(cfg)):
-        return {"permitida": False, "detalle": aviso, "conciliar": False}
     if not _puede_escribir(cfg):
         return {"permitida": False, "detalle": "Sin clave de escritura"}
     try:
@@ -2943,22 +2978,8 @@ def _estado_episodico(cliente, proyecto, evento):
     return _estado_jobs(remoto.get("jobs"), recibo, canal="episódico")
 
 
-def _sesion_delegada(registro, cfg):
-    """Aviso con el que se aplaza el grupo de una sesión validada, sin recibo ni marca de envío; None si no procede."""
-    aviso = _delegada(cfg) if registro.get("operacion") == "remember" else None
-    if aviso is None:
-        return None
-    try:
-        _, _, evento = _evento_del_sobre(registro, cfg.get("project_id"))
-    except ValueError:
-        return None  # El flujo normal diagnostica la configuración o el sobre inválido.
-    return aviso if evento.get("event_type") == "summary" else None
-
-
 def estado_remoto(registro, cfg):
     """Concilia con el estado remoto que corresponde al sobre persistido."""
-    if aviso := _sesion_delegada(registro, cfg):
-        return {"status": "delegado", "causa": aviso}
     try:
         cliente, huella = _cliente_escritura(cfg)
     except ValueError as error:
@@ -3011,8 +3032,6 @@ def estado_remoto(registro, cfg):
 
 def enviar(registro, cfg):
     """Envía los bytes del sobre con la clave de escritura y conserva su ID MCP."""
-    if aviso := _sesion_delegada(registro, cfg):
-        return {"status": "delegado", "causa": aviso}
     try:
         cliente, _ = _cliente_escritura(cfg)
     except ValueError as error:
@@ -3026,6 +3045,9 @@ def enviar(registro, cfg):
     except ValueError as error:
         return {"status": "permanente", "causa": str(error)}
     if episodico:
+        if (evento.get("event_type") == "summary"
+                and _capturada_fuera(evento.get("session_id"), evento.get("occurred_at"), cfg)):
+            return {"status": "terminal", "error_code": "session_captured_elsewhere"}
         resultado = _enviar_sobre(cliente, cfg, cuerpo, mensaje)
         if "error" in resultado:
             return _fallo_documental(resultado, "remember", escritura=True)
