@@ -9,11 +9,17 @@ import re
 import shlex
 import socket
 import subprocess
+import sys
 import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
+
+# Consola Windows y tuberías (GOT-005).
+for _s in (sys.stdin, sys.stdout, sys.stderr):
+    try: _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception: pass  # noqa: BLE001 — sin reconfigure, ya leído o None (capsys, pythonw)
 
 ENV_DELEGACION = ("KAIROS_IT_URL", "KAIROS_IT_PROJECT", "KAIROS_IT_MEM_BIN", "KAIROS_IT_MEM_KEY_FILE")
 CREDENCIAL = ("KAIROS_MEM_TOKEN", "KAIROS_MEM_RESOURCE")
@@ -75,6 +81,7 @@ class Delegacion:
                                encoding="utf-8", errors="replace", timeout=60)
         self.salidas.append(hecho.stdout + hecho.stderr)
         self.exigir(hecho.returncode == 0, f"kairos-mem {argumentos[0]} salió con {hecho.returncode}", hecho.stdout)
+        return hecho.stdout
 
     def enlazar(self, url=None):
         self.cli("setup", "--url", url or self.url, "--project", self.proyecto, "--yes")
@@ -244,6 +251,14 @@ class Delegacion:
             self.exigir(respuesta.get("error") == "usage" and ".kairos/project.json" in respuesta["causa"]
                         and "KAIROS_MEM_RESOURCE" in respuesta["causa"], "no nombra las causas", respuesta)
 
+    def sesion_que_kairos_mem_no_vio(self):
+        """Sin registro de la sesión solo puede decir que no lo sabe; ningún hook ha corrido en este perfil."""
+        orden = ("status", "--json", "--session-id", f"kairos-it-{self.nonce}")
+        ahora = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        for argumentos in (orden, (*orden, "--session-at", ahora)):
+            datos = json.loads(self.cli(*argumentos))
+            self.exigir("session_captured" in datos and datos["session_captured"] is None, "no dice que no lo sabe", datos)
+
     def documento_curado(self):
         slug = f"kairos-it-{self.nonce}"
         documento = str(uuid5(NAMESPACE_URL, f"custom-agents:{self.proyecto}/{slug}#g1"))
@@ -273,9 +288,10 @@ class Delegacion:
         with socket.socket() as reservado:
             reservado.bind(("127.0.0.1", 0))
             caido = f"http://127.0.0.1:{reservado.getsockname()[1]}"
-            hito, _ = self.hito("servidor-caido")
+            hito, evento = self.hito("servidor-caido")
             with self.credencial():
                 self.exigir(self.adaptador.capturar([hito], self.cfg)["ok"], "no se encoló")
+            antes = self.cola()
             self.enlazar(caido)
             try:
                 with self.credencial(url=caido):
@@ -287,8 +303,13 @@ class Delegacion:
         self.salidas.append(json.dumps(drenaje, ensure_ascii=False, default=str))
         self.exigir(respuesta.get("status") == "transitorio", "no es transitorio", respuesta)
         self.exigir(self.fila(salud, "conexión")["estado"] == "degradado", "la salud no lo dice", salud)
+        # Los hitos anteriores también pueden seguir ahí: aceptados, a la espera de los trabajos del servidor.
         cola = self.cola()
-        self.exigir(cola["outbox"] == 1 and not cola["dead-letter"], "el sobre no sigue en la cola", cola)
+        self.exigir(antes["outbox"] and cola["outbox"] == antes["outbox"] and not cola["dead-letter"]
+                    and not cola["done"], "el sobre no sigue en la cola", [antes, cola])
+        with self.credencial():
+            self.sin_evento(evento)
+        return f"{cola['outbox']} sobres en la cola, ninguno descartado"
 
     def la_credencial_no_aparece(self):
         clave = self.clave.encode("utf-8")
@@ -316,6 +337,7 @@ COMPROBACIONES = (
     "salud_con_credencial_invalida", "salud_con_sesion", "caducidad_desde_expires_at", "lectura",
     "hito_entregado_y_repetido_sin_duplicar", "hito_con_la_captura_de_kairos_mem_apagada",
     "proyecto_distinto_no_envia_nada", "recurso_distinto_no_envia_nada", "salida_64_nombra_sus_causas",
+    "sesion_que_kairos_mem_no_vio",
     "documento_curado", "servidor_caido_conserva_el_sobre", "la_credencial_no_aparece",
 )
 

@@ -1,9 +1,9 @@
 {
   "origen": "https://github.com/daycry/kairos-mem",
   "ruta": "contracts/cli/v1",
-  "commit": "ead2de246635a89a106a7802dc095490a1115b9b",
+  "commit": "9fce5a3703de0d6c2f55dcc27feb529c0cc97e34",
+  "etiqueta": "kairos-mem--v1.0.0",
   "version": "1.0.0",
-  "notas": "Copia byte a byte de los esquemas, los codigos de salida y los ejemplos; el README del contrato no se copia. Pendiente de repetir con la etiqueta de la version publicada.",
   "sha256": {
     "call-result.schema.json": "a978a5fa5b37cba177394fb57d2f3aaace74bdf116fc53c337ca8bd46608fa90",
     "error.schema.json": "4baa0742bbfc9d834a187be8434b82517372a61476beac1c65267087724669b1",
@@ -23,7 +23,7 @@
     "examples/token.ok.json": "ca36d77aaf93f860e2eabe69c0fef01079c436f5f4de1b43647b7ccd9f0ffe28",
     "examples/version.ok.json": "dbd59157c512dc097986b2a7a9cabc8c6120e569d6d0d769af5c4e29d8571721",
     "exit-codes.json": "c0e6f8a602752acfeaba1e3d586fb94dded151993fc14a733e4f624c5351e0ea",
-    "status.schema.json": "fd5f201d4abb36a208586a9afa0539f406ad31723193099601c3a302279d0e94",
+    "status.schema.json": "338ee2b4123aae117a6b130486bd649ed23be0c846da6bb58746e8754018f7cc",
     "token.schema.json": "1002dbfd1f1e34b1fd6202b65a56040fd5ae2530f508677f6f57b9b87b86d12d",
     "version.schema.json": "1cebf863b6d2c04e8b702f8109c08e5d1c38f26436c5c47f5acfa9f382869a90"
   }

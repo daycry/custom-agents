@@ -2,7 +2,6 @@
 import json
 import shutil
 import sys
-from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -37,9 +36,30 @@ def _remedio(salud, nombre):
 
 def test_la_copia_del_contrato_es_la_publicada_por_kairos_mem():
     esperados = contrato.cargar("PROCEDENCIA.json")["sha256"]
-    reales = {ruta.relative_to(contrato.CARPETA).as_posix(): sha256(ruta.read_bytes()).hexdigest()
-              for ruta in contrato.CARPETA.rglob("*.json") if ruta.name != "PROCEDENCIA.json"}
-    assert reales == esperados
+    assert contrato.huellas(contrato.CARPETA) == esperados
+
+
+def test_repetir_la_copia_solo_cambia_la_procedencia_y_lo_que_cambie_el_origen(tmp_path):
+    clon, destino = tmp_path / "clon", tmp_path / "copia"
+    shutil.copytree(contrato.CARPETA, clon / "contracts/cli/v1", ignore=shutil.ignore_patterns("PROCEDENCIA.json"))
+    (clon / "contracts/cli/v1/token.schema.json").write_bytes(b"{}\n")
+    (clon / "package.json").write_text('{"version": "1.0.1"}', encoding="utf-8")
+    contrato.copiar(clon, "a" * 40, "kairos-mem--v1.0.1", destino)
+    ficha = json.loads((destino / "PROCEDENCIA.json").read_text(encoding="utf-8"))
+    assert (ficha["commit"], ficha["etiqueta"], ficha["version"]) == ("a" * 40, "kairos-mem--v1.0.1", "1.0.1")
+    previas = contrato.cargar("PROCEDENCIA.json")["sha256"]
+    assert contrato.huellas(destino) == ficha["sha256"]
+    assert {nombre for nombre, huella in ficha["sha256"].items() if previas.get(nombre) != huella} == {"token.schema.json"}
+
+
+@pytest.mark.parametrize("valor,valido", [(True, True), (False, True), (None, True), ("no", False)])
+def test_status_puede_decir_si_kairos_mem_capturo_la_sesion(valor, valido):
+    estado = {**EJEMPLOS["status.logged-in-capturing"]["stdout"], "session_captured": valor}
+    if valido:
+        contrato.validar_respuesta("status", 0, estado)
+    else:
+        with pytest.raises(contrato.FueraDeContrato):
+            contrato.validar_respuesta("status", 0, estado)
 
 
 def test_cada_ejemplo_del_contrato_tiene_su_traduccion_comprobada():

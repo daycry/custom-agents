@@ -11,6 +11,10 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Corregido
+
+- Con `kairos-mem`, `/doctor` pide enlazar el proyecto antes de iniciar sesión y da la orden exacta `kairos-mem setup`, lee los permisos del servidor y ya no presenta permisos desconocidos como falta de acceso ni los hitos como rotos si la captura de sesiones está apagada. Una salida 64 nombra sus causas probables y la cuota diaria solo detiene las escrituras.
+
 ## [4.2.0] - 2026-12-16
 
 ### Añadido

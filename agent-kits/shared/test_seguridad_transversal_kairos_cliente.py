@@ -703,8 +703,8 @@ def test_el_canario_de_kairos_mem_detecta_una_fuga_si_el_adaptador_copia_el_mens
     kairos = cargar(RAIZ / "skills/knowledge-services/backends/kairos.py", "kairos_seguridad_mem_fuga")
     original = kairos._traducir_error_mem
 
-    def con_fuga(salida, datos, escritura):
-        respuesta = original(salida, datos, escritura)
+    def con_fuga(salida, datos, *resto):
+        respuesta = original(salida, datos, *resto)
         respuesta["causa"] += " " + datos["error"]["message"]
         return respuesta
 

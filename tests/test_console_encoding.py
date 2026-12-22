@@ -437,6 +437,12 @@ def _modos():
             )], (0,), None)],
         "skills/knowledge-services/scripts/backend-config.py":
             [("configuration help", lambda w: ["--help"], (0,), None)],
+        "tests/integration/kairos_delegacion.py":
+            [("report an unreadable credential file", lambda w: ["-c", (
+                "import os, runpy, sys; phase = runpy.run_path(sys.argv[1]); "
+                "os.environ.update(dict.fromkeys(phase['ENV_DELEGACION'], 'missing')); "
+                "sys.exit(phase['fase_delegacion'](None, 'nonce'))"
+            )], (1,), None)],
         "tests/integration/kairos-it.py":
             [("integration prerequisites", lambda w: ["--help"], (0,), None)],
         "tests/integration/privacy-oracle-drift.py":

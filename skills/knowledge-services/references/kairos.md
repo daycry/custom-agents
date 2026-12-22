@@ -69,17 +69,21 @@ Después ejecuta `kairos-mem version --json`: exige `contracts.cli` igual a `"1"
 
 ## Llamadas con `kairos-mem call` y sus códigos de salida
 
-Sin `read_key_file` ni `write_key_file` en la configuración, todas las llamadas del adaptador son `kairos-mem call <herramienta> --json --root <proyecto> --project <id> --timeout-ms <5000 lectura | 40000 escritura>`, con los argumentos por stdin. El token nunca entra en este proceso: no se usa `kairos-mem token`, no se leen ficheros de credenciales y no se importa el cliente MCP propio. El estado de la sesión sale de `kairos-mem status --json --root <proyecto>` (permisos, `features.temporal_projection`).
+Sin `read_key_file` ni `write_key_file` en la configuración, todas las llamadas del adaptador son `kairos-mem call <herramienta> --json --root <proyecto> --project <id> --timeout-ms <5000 lectura | 40000 escritura>`, con los argumentos por stdin. El token nunca entra en este proceso: no se usa `kairos-mem token`, no se leen ficheros de credenciales y no se importa el cliente MCP propio. El estado de la sesión sale de `kairos-mem status --json --online --root <proyecto>` (permisos, `features.temporal_projection`), dentro del plazo de `/doctor`.
+
+`/doctor` mira primero el enlace, después la sesión y al final los permisos. Si Kairos no responde, lo dice en la fila «conexión» y usa lo último que supo `kairos-mem`; un permiso que nadie ha consultado aparece como «sin comprobar», no como falta de acceso.
+
+`capture: false` en `status` es una decisión del usuario: nadie captura las sesiones de ese proyecto y este plugin no la suple. Los hitos de `config.hitos` no son sesiones y se siguen enviando. `kairos-mem status --session-id <id> --session-at <fecha>` responde sin red si `kairos-mem` vio una sesión: `session_captured` es `true`, `false` o `null` (no se sabe); una versión anterior responde 64.
 
 | Salida | Qué hace el adaptador |
 |---|---|
 | 0 | Resultado de la herramienta; un `isError` conserva las reglas de estado de `errores.json` |
 | 2, 3, 6 | Se queda en la cola, aplazada con backoff, y el remedio nombra `kairos-mem login` o `kairos-mem login --scope write` |
-| 4 | Configuración: el proyecto no coincide con el enlace y no se envió nada |
-| 5 | Se reintenta respetando `retry_after` |
+| 4 | Configuración: falta el enlace, o el proyecto o la instancia no coinciden con él; no se envió nada. El remedio trae la orden `kairos-mem setup --url … --project … --yes` |
+| 5 | Se reintenta respetando `retry_after`. Con `server_code: quota_exceeded` solo se detienen las escrituras; las lecturas siguen |
 | 7 | Dead-letter con `http_status` y `server_code` |
 | 8 | Incierta: se reintenta con el mismo `event_id` y se concilia con `event_status`, nunca se descarta |
-| 64 | Error del plugin: falla en alto |
+| 64 | Configuración: el sobre sigue en la cola y el mensaje nombra las causas posibles (`.kairos/project.json` roto, solo una de `KAIROS_MEM_TOKEN` y `KAIROS_MEM_RESOURCE`, o una petición no válida) |
 
 Ningún secreto se escribe en el repo, el journal, los logs ni los errores: el stderr de `kairos-mem` no se copia a ninguna salida.
 

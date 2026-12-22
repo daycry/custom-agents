@@ -1,7 +1,14 @@
-"""Contrato CLI v1 de kairos-mem copiado de su repositorio y validador mínimo de sus esquemas, sin dependencias."""
+"""Contrato CLI v1 de kairos-mem copiado de su repositorio y validador mínimo de sus esquemas, sin dependencias.
+
+Para repetir la copia con otra versión, desde la raíz del repo y con un clon de kairos-mem:
+`python skills/knowledge-services/scripts/fixtures/kairos_mem_contrato.py <clon> <commit> <etiqueta>`.
+El README del contrato no se copia: cita rutas de su repositorio. Reescribe la carpeta y PROCEDENCIA.json, el único sitio que guarda el commit de origen."""
 import json
 import re
+import shutil
+import sys
 from datetime import datetime
+from hashlib import sha256
 from pathlib import Path
 
 CARPETA = Path(__file__).with_name("kairos_mem_cli_v1")
@@ -12,6 +19,28 @@ _TIPOS = {"object": dict, "array": list, "string": str, "boolean": bool, "intege
 
 class FueraDeContrato(ValueError):
     """La respuesta no cumple el contrato CLI v1."""
+
+
+def huellas(carpeta):
+    return {ruta.relative_to(carpeta).as_posix(): sha256(ruta.read_bytes()).hexdigest()
+            for ruta in sorted(carpeta.rglob("*.json")) if ruta.name != "PROCEDENCIA.json"}
+
+
+def copiar(clon, commit, etiqueta, destino=CARPETA):
+    """Sustituye la copia por `contracts/cli/v1` de `clon`, byte a byte, y anota de dónde sale."""
+    origen = Path(clon) / "contracts" / "cli" / "v1"
+    huellas_origen = huellas(origen)
+    if "status.schema.json" not in huellas_origen:
+        raise SystemExit("La carpeta indicada no contiene contracts/cli/v1")
+    shutil.rmtree(destino, ignore_errors=True)
+    for nombre in huellas_origen:
+        (destino / nombre).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(origen / nombre, destino / nombre)
+    ficha = {"origen": "https://github.com/daycry/kairos-mem", "ruta": "contracts/cli/v1", "commit": commit,
+             "etiqueta": etiqueta,
+             "version": json.loads((Path(clon) / "package.json").read_text(encoding="utf-8"))["version"],
+             "sha256": huellas_origen}
+    (destino / "PROCEDENCIA.json").write_bytes((json.dumps(ficha, indent=2) + "\n").encode("utf-8"))
 
 
 def cargar(nombre):
@@ -85,3 +114,7 @@ def validar_respuesta(orden, salida, stdout):
     validar(cargar("error.schema.json"), stdout)
     esperada = cargar("exit-codes.json")["errors"][stdout["error"]["code"]]
     _exigir(salida == esperada, "exit", f"{salida} no es la salida de `{stdout['error']['code']}` ({esperada})")
+
+
+if __name__ == "__main__":
+    copiar(*sys.argv[1:4])
