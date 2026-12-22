@@ -642,3 +642,212 @@ SHA-256 del bloque: `e42ce27b94ace0484419c6214047f92d5285701be8446e7786bb586b1b0
 **Evidencia fix1 (2026-12-17)** — RED `091aee9`, GREEN `f78de9e`:
 - Important: un campo ausente no es 0. `depurar` solo considera candidata una entrada con `turnos` y `resumen_por: determinista` presentes (las del formato anterior, v1.16.0 a v1.17.1, no los tienen y no se tocan aunque tengan un resumen real); con `sesion.captura: false` ningún recuento de turnos es fiable y no hay candidatas; un resumen manual, por IA o enriquecido no se borra nunca.
 - `python -m pytest -q agent-kits/shared/test_journal_depuracion.py` → `14 passed`.
+
+## Archivado 2026-12-23 — T-01 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `d41794ad96831ceef283bdd8b43331d6f0ec9ea6f7cef6cce63e02c2bf6a1757`.
+
+**Evidencia fix1 (2026-12-16)** — commits RED `b44adf9` y GREEN `588283f`: el validador acepta `null` como ausencia en `expires_at`, `key`, `capabilities` y `features`; tipa `project_ids`, `scopes` (listas de texto) y `actor` (texto u objeto); exige la cabecera `Retry-After` en un 429; las constantes se comparan con `contrato_cerrado.json`; `internal_error`, los cuerpos de Cloudflare, el código 422 y el tipo de `actor` figuran como `ilustrativo` en sus fixtures. `python -m pytest -q skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py` → `75 passed in 12.92s`; con `test_nucleo_sin_backend_concreto.py` → `86 passed in 6.68s`.
+
+## Archivado 2026-12-23 — T-02 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `63056c7dd30ccc5e52a82698f4c81caea1d19483b53be20b38a9761e5195d924`.
+
+**Evidencia deuda (2026-12-17)** — RED `7cffd1d`, GREEN `477ee40`: `whoami` escribe en la página OEM; `private_key_dir` lo decodifica con `errors="replace"` porque solo usa el SID (ASCII). `python -m pytest -q tests/test_kairos_it_clave_privada.py` → `4 passed` (incluye un nombre con el byte 0x81 de cp850).
+
+## Archivado 2026-12-23 — T-03 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `914588e6919d0b6cad13a8281b20faae56676dd42ee0bb268fb6d2c6145bbca2`.
+
+**Evidencia fix1 (2026-12-17)** — RED `85dbb19`, GREEN `da4be2c`:
+- La versión del User-Agent sale solo de los manifiestos del propio bundle, reconocidos por su `name` (`package.json` `@daycry/custom-agents`, `.claude-plugin/plugin.json` y `.codex-plugin/plugin.json` `custom-agents`): una instalación npx de Codex ya no cae en `desconocida` y el `package.json` del proyecto del usuario no aporta su versión (CWE-200).
+- `python -m pytest -q agent-kits/shared/test_mcp_client_user_agent.py` → 15 passed; con `test_mcp_client*.py` y `test_mcp_client_clasificacion_errores.py` → sin regresiones.
+
+## Archivado 2026-12-23 — T-04 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `39a48723a98c6f53d8a8eaff7018ccf1c0f1c63322f05c16ac028e024e04a818`.
+
+**Evidencia fix1 (2026-12-17)** — RED `85dbb19`, GREEN `da4be2c`:
+- Important: un 403 `forbidden` del propio servicio con `Server: cloudflare` y `CF-RAY` es `sin_permiso`. El bloqueo del proxy solo se declara con un `error_code` 1xxx de Cloudflare (JSON) o su página de error («error code: 1xxx») y sin el JSON de error del servicio; la cabecera `Server` no prueba nada. Tests directos sobre `_http_failure` (el servidor falso ya añade su propio `Server`, por eso el test por HTTP solo no lo cubría).
+- Minor: el 422 permanente (`cause: rechazo_permanente`) solo aplica al enviar un evento (`write=True`); al leer conserva su clase anterior. El `error_code` se copia solo si es `[a-z_]{1,40}` y no repite un fragmento de 6 caracteres de la credencial.
+- `python -m pytest -q agent-kits/shared/test_mcp_client_clasificacion_errores.py` → `48 passed`; la suite `knowledge-services/scripts` + `test_mcp_client*.py` + `test_seguridad_transversal_kairos_cliente.py` + `tests/test_hook_network_egress.py` + `tests/test_kairos_it_harness.py` + `tests/test_kairos_it_clave_privada.py` → `1192 passed, 1 skipped in 730 s`.
+
+## Archivado 2026-12-23 — T-06 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `ec79dc313ebd4f0eff5a24bb9d1d5c1c04d8d96cecb2bc5e92f3c803242938c7`.
+
+**Evidencia fix1 (2026-12-17)** — RED `98a2e32`, GREEN `5f83867`:
+- C1: las comprobaciones de recibo viven ahora en el gate y en `apply` (reglas comunes `estado_de_recibos` y `errores_de_recibo`), no solo en `recertify`. `already_certified` y `changed_after_certification` bloquean en los tres. **Decisión de seguridad:** una entrada editada a mano tras su recibo no se recertifica (ni siquiera con aviso al curador): aprobar su recibo la blanquearía; la vía es revertir o proponer el contenido como entrada nueva. Documentada en `docs/agents/knowledge-curator.md`.
+- C2: el frontmatter del candidato (sin `recertifica_sha256`) debe coincidir con el de la entrada (sin `estado`): `fuentes`, `tags`, `category`, evidencia, origen y claves nuevas se rechazan en el gate y en `apply`. `propose(..., recertification=True)` no atribuye `content_origin` ni `proposed_by`: conserva los de la entrada o no pone ninguno.
+- B1: la comparación de cuerpos y el hash normalizan CRLF y BOM en los tres sitios; el candidato conserva un único final de línea. El gate sigue leyendo en modo texto (volver a binario rompía la lista negra con CRLF).
+- B2 (Minor): `hash_lf` (sin BOM, CRLF→LF) en `recertifica_sha256` y en el `target_sha256` del recibo de una recertificación (operación marcada `recertifies`); los recibos anteriores con hash crudo se aceptan (compatibilidad probada). El adaptador de Kairos compara con la misma huella (`kairos.py`: `_aprobado` y la lectura verificable), de modo que un aprobado CRLF con recibo válido se publica sin el aviso. Sin migración de recibos.
+- `python -m pytest -q agent-kits/shared/test_knowledge_curation_recertify_integridad.py agent-kits/shared/test_knowledge_curation_recertify.py` → `31 passed`; `agent-kits/shared agent-kits/knowledge-curator -k "curation or curator or recertify or knowledge_view or progress"` → `433 passed, 3 skipped` + `76 passed` tras restaurar la lectura en modo texto del gate; `skills/knowledge-services/scripts` → `795 passed, 1 skipped in 737 s`.
+
+## Archivado 2026-12-23 — T-07 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `9cb142349a81073238ee6bd61acab150ea7d30d5673e897cfc0f9ad0d0159d8d`.
+
+**Evidencia fix1 (2026-12-17)** — RED `98a2e32`, GREEN `5f83867`: la huella del aprobado que el adaptador compara con su recibo ignora CRLF y BOM (B2 de T-06): `test_una_entrada_con_recibo_se_publica_con_cualquier_final_de_linea_sin_avisar[crlf|lf]` → `2 passed`; el aviso de «sin recibo válido» ya no manda a `recertify` por una simple diferencia de final de línea.
+
+## Archivado 2026-12-23 — T-08 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `e08ac4d6a1dd117476648794a4ad4cb2c2e0bf9d0b7ad48c9324b7826e9c5838`.
+
+**Evidencia (2026-12-17)** — RED `7e09c98`. **Investigación parcial: T-09 queda parada a la espera de decisión del usuario.**
+- Fuentes: documentación oficial de hooks de Claude Code (`hooks`, `env-vars`, `agent-sdk/hooks`, `sessions`) y de Codex (developers.openai.com/codex/hooks), consultadas el 2026-12-17. La de plugins de OpenCode que se pudo obtener no describe el payload de sus eventos de sesión. **No se leyó ninguna transcripción real ni el journal.** Las muestras de `agent-kits/shared/fixtures/journal_payloads/` (8) se construyen desde los ejemplos y tablas de campos de la documentación (`origen.real: false`, con fuente, fecha y rutas sustituidas por marcadores).
+- Fichero fuera de lo declarado: el informe `testing/journal-payload-investigacion.md` no se ha podido escribir (la guardia reserva `docs/roadmap/**/testing/` a qa); su contenido va en esta evidencia y el test lo comprueba aquí.
+
+| Caso | Marca en el payload | Fuente | Fiabilidad | Decisión propuesta |
+|---|---|---|---|---|
+| Subagente (Claude Code) | `agent_id` (y `agent_type`) en la entrada base de cualquier hook que se dispare dentro del subagente, `UserPromptSubmit` incluido | hooks `#common-input-fields`; `agent-sdk/hooks` («populated when the hook fires inside a subagent… available to all hook types») | Fiable. `agent_type` solo no sirve: también va en `SessionStart` si la sesión se lanzó con `--agent` | Filtrar por `agent_id` presente |
+| Subagente (Codex) | `agent_id`/`agent_type` en `SubagentStart`/`SubagentStop`; los hooks de subagente usan el `session_id` del padre; `SessionEnd` no se ejecuta para subagentes | developers.openai.com/codex/hooks | Fiable | Ignorar los eventos con `agent_id`; nada que filtrar en `SessionEnd` |
+| Subagente (OpenCode) | sin marca documentada en lo obtenido | docs de plugins de OpenCode | — | Se conserva |
+| Sesión anidada (`claude -p`, SDK) | sin marca documentada: tiene su `session_id` y su `SessionEnd` y el payload no distingue interactivo de `-p`/SDK; `cc_entrypoint` solo viaja en la petición a la API y en la telemetría | `env-vars`, `sessions`, `llm-gateway-protocol` | No fiable por payload | Se conserva |
+| Petición interna de la app | sin marca documentada: Claude Code ejecuta agentes internos (sugerencias, `/btw`) y dispara `SubagentStop` con `agent_type` vacío o el de la sesión, pero no documenta `UserPromptSubmit` ni `SessionEnd` propios | hooks `#subagentstop-input` | No hay marca | Se conserva y se pregunta al usuario |
+| Turno sin cambios | sin marca documentada en el payload: `SessionEnd` solo trae los campos comunes y `reason`; «sin cambios» es un dato del repositorio, no del payload | hooks `#sessionend-input` | Se decide con datos locales | Derivarlo de los ficheros tocados que `journal.py` ya calcula al materializar (sin red) |
+
+**Opciones para el usuario (antes de T-09):**
+1. **Filtro parcial (recomendada).** Filtrar por `agent_id` y por «sin ficheros tocados» (dato local) y conservar con el motivo registrado lo que no se distingue (petición interna, sesión anidada). Cumple CA-05 para los casos con marca y la regla de la spec «ante la duda se conserva».
+2. **Medir una marca no documentada.** Registrar en local y sin texto qué campos y variables de entorno (p. ej. `CLAUDE_CODE_ENTRYPOINT`, que no figura en la documentación oficial de variables) distinguen las peticiones internas y filtrar solo si se confirma en las versiones soportadas. Más lento y frágil ante cambios del runtime.
+3. **No filtrar por origen.** Dejar solo «sin cambios», el resumen determinista de T-10 y la depuración de T-11 para las entradas basura.
+- `python -m pytest -q agent-kits/shared/test_journal_payloads_redactados.py` → `35 passed`.
+
+**Decisión del usuario (2026-12-17):** «Filtro parcial (Recommended)»: descartar las sesiones de subagentes (`agent_id`) y las de un turno sin cambios en el repo; lo que no se puede distinguir se conserva, con el motivo registrado, y el resumen deja de copiar el texto del turno. Las peticiones internas de la app quedan como sesiones cortas sin cambios, así que en la práctica también caen. T-09 a T-12 la implementan.
+
+## Archivado 2026-12-23 — T-09 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `6157bbb18c099e5c913307503cea6060348e349753bb3dca6b72ef17c993d8e0`.
+
+**Evidencia fix2 (2026-12-17)** — RED `2a6e34f`, GREEN `6dddfab`:
+- H2: `replay` purga los logs vencidos (`_purgar_logs`, más de 30 días) **antes** de `purgar_antiguos` de `done/`, así un log de sesión descartada nunca sobrevive a su envelope ni lo toma `recover` por huérfano; un log reciente se conserva para poder reanudar la sesión.
+- H4: `entradas()` memoriza el parseo por firma del fichero (inodo, `mtime_ns`, tamaño; solo ficheros regulares), de modo que `draft` y `write` ya no reparsean el journal dos veces y una entrada reescrita se ve en la lectura siguiente. Con 6 entradas previas, antes 19 parseos para 7 ficheros distintos, ahora ninguno repetido. Medida con 200 entradas (equipo cargado): dos búsquedas de `_entrada_de_sesion` 0,57 s en total y `draft`+`write` 2,19 s tras el cambio; el valor de antes no se pudo medir con limpieza porque la construcción de las 200 entradas, que rescanea el journal en cada escritura, no terminó en 15 minutos con el código anterior (se cortó por tiempo).
+- H3: ver T-11.
+- `python -m pytest -q agent-kits/shared/test_journal_filtro_de_sesiones.py` → verde (`46 passed` con `test_journal_depuracion.py`).
+
+## Archivado 2026-12-23 — T-10 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `a0ff4f3cdacaa42b877f7e8d3464838676212f7f1283c9c9753a5acc7d4cccf1`.
+
+**Evidencia fix1 (2026-12-17)** — `docs/observability.md` y `docs/en/observability.md` ya no dicen que el resumen lleva «la primera decisión»: describen el resumen actual (recuentos y ficheros, nunca una cita del turno). Commit `f78de9e`.
+
+## Archivado 2026-12-23 — T-11 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `ffbfda14bc56ad80be4ab8a0268b27abc659fd3cc3423520c47f261e3bfd619a`.
+
+**Evidencia fix2 (2026-12-17)** — RED `18a2889`, GREEN `6dddfab`:
+- H1 (Important): `depurar` ya no lee `sesion.captura`; `_es_basura` decide con lo que lleva escrito la entrada y descarta cualquier entrada con una viñeta «conservada: …» en `## Avisos` (`MARCA_CONSERVADA`, la misma constante con la que `_motivo_de_descarte` la escribe). Se sustituye la prueba que conservaba todo con la captura apagada por cinco que fijan la conducta nueva (entrada conservada + captura reactivada, resultado igual con `false`/`true`/ausente, marca en cualquier posición y con cualquier motivo, entrada sin marca sí se depura).
+- H3: `docs/observability.md` y `docs/en/observability.md` recogen que `depurar` no toca el formato anterior ni lo conservado por duda y que decide con la propia entrada.
+- `python -m pytest -q agent-kits/shared/test_journal_depuracion.py` → verde (con `test_journal_filtro_de_sesiones.py`: `46 passed`).
+
+## Archivado 2026-12-23 — T-12 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `11af5a401421fe160ff587910b0843b9d4678b20679f1da4dfc7cdf3bbc50c07`.
+
+**Evidencia (2026-12-17)** — GREEN `04b2a2b` (TDD n/a: prosa):
+- `grep -n "sesion.resumen" commands/setup.md` → línea 37: explica `sesion.resumen: true`, que requiere `ANTHROPIC_API_KEY` y `claude` en el PATH, que por defecto está apagado y que el resumen determinista nunca cita el turno. `python scripts/export-interop.py --check` → 86 ficheros al día. `docs/agents/CONTRACTS.md` no ha necesitado cambios.
+
+## Archivado 2026-12-23 — T-13 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `dd082f5869c3793440a41b85a1d37fe59f3dcb89ee79e70e2842e5ef4022f356`.
+
+**Evidencia (2026-12-17)** — RED `8659a62`, GREEN `500412b`:
+- `agent-kits/shared/knowledge-schema.py` calcula el prefijo dominante de `approved/` (ya no existe `backend-config.py` en esa ruta: el `Archivos` se corrige) y `commands/setup.md` lo propone y avisa de la discrepancia; `interop/**` regenerado.
+- `python -m pytest -q skills/knowledge-services/scripts/test_id_prefix_dominante.py` → `12 passed`.
+- `python scripts/export-interop.py --check` → `export-interop --check: 86 ficheros al día`.
+
+## Archivado 2026-12-23 — T-14 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `a52a444d10c4f0429b72ceaacb037bc677e54b94c53561a603825bc993582eca`.
+
+**Evidencia (2026-12-17)** — RED `5623808`, GREEN `cc26d28`:
+- `kairos.py` marca `no_aplica` la capacidad desactivada, `knowledge-sync.py --check` no la cuenta como fallo y nombra la que falla; `agent-kits/shared/doctor.py` (añadido al `Archivos`) entiende el estado.
+- `python -m pytest -q skills/knowledge-services/scripts/test_check_no_aplica.py` → `5 passed`.
+
+## Archivado 2026-12-23 — T-15 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `646348f40764fc908548b8996d3c4a40f588652a4ff89bffcd9e63bf21d5bd5d`.
+
+**Evidencia (2026-12-17)** — RED `60b9ef2`, GREEN `072c0bb`:
+- `episodic-sync.py --dry-run --verbose` imprime por episodio título, extracto saneado con `redact.py` y motivo (`motivo_episodio` del adaptador, sin red ni escritura en la cola).
+- `python -m pytest -q skills/knowledge-services/scripts/test_episodic_dry_run_verbose.py` → `8 passed` (incl. el extracto saneado y que el ensayo no escribe en la cola).
+
+## Archivado 2026-12-23 — T-16 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `6771dddb4a639a2fa7841351577e073fad2b3cf766e5262bd1b90d657bf32345`.
+
+**Evidencia fix1 (2026-12-17)** — RED `73e0b42`, GREEN `7df4efb`:
+- Kairos confirmó (Payload de su `origin/main`): `category` va en `payload.category`, cadena opcional de hasta 200 caracteres, aceptada por el servidor 0.4.x; **no existe `features.event_category`**. `kairos.py` la envía siempre, sin condición, y ya no lee `features` (se retira `features` de `_payload_episodico`, `_sobre_episodico` y `capturar`). Queda sin efecto la duda de ubicación de la evidencia anterior.
+- `python -m pytest -q skills/knowledge-services/scripts/test_kairos_hitos_titulo_etiquetas.py` → verde (la categoría viaja con y sin `features`, también con un texto en `features`; la lección es `learning` con `leccion`).
+
+## Archivado 2026-12-23 — T-17 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `1569306ce64eb711a55b3b2dbbfc6cdcf03d826ab151e407fa98f90d3e902349`.
+
+**Evidencia fix1 (2026-12-17)** — RED `73e0b42`, GREEN `7df4efb`:
+- `docs/knowledge/evidence/**` entra en `ALWAYS_EXCLUDE` de `confluence-scope.py` (como `docs/security-scan/**`, también con mayúsculas) y en el `exclude` y el comentario de `confluence.example.json`: con `include: **/*.md` el original sin redactar ya no se publica (CWE-200/538). Otros exportadores revisados: `knowledge-portability.py` solo codifica `approved/`; `training-data-services` (`export-cases.py`) solo lee `docs/roadmap/` y el journal; el panel y la consola solo leen `approved/`, `candidates/` y `journal/`. Ninguno recoge la carpeta.
+- `python -m pytest -q skills/confluence-publish tests/test_confluence_scope.py` → verde, con `evidence/2026-12-10-demo` en la prueba de exclusión y en la del staging.
+
+## Archivado 2026-12-23 — T-34 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `483823764cd4b98fa79ae460e7238a740b448afb7414beccc6285f0250ca32d6`.
+
+**Evidencia fix1 (2026-12-17)** — RED `73e0b42`, GREEN `7df4efb`:
+- H1: se **retira** la lectura de la clave local `features` (`kairos.py`) y con ella la fila `hechos` de `health()`; el aviso de `temporal_projection` queda como **dependencia de T-35/T-37** (vendrá de `features.temporal_projection` en `kairos-mem status --json`). El estado `aviso` que entienden `doctor.py` y `knowledge-sync.py --check` se conserva para ese uso. Prueba nueva: una clave `features` local, del tipo que sea, no produce aviso ni cambia la salud.
+- Tope: el adaptador calcula el espacio que deja el `content` (100.000) y solo añade las relaciones que caben, hasta ninguna; el hito ya no falla.
+- Rutas: el núcleo envía `toca` relativo al repo (una absoluta dentro del repo se relativiza, la absoluta ajena o del home se descarta) y sintetiza la evidencia sin la ruta absoluta; el adaptador descarta además cualquier relación cuyo sujeto u objeto sea absoluto, de red o del home.
+- Routing: `memorias_aprobadas` solo recoge entradas cuya `category` tenga `routing` activo hacia el backend (`true` o `summary`, tomado de `taxonomy.json` en `episodic-sync.py`); sin categorías indicadas no sale ninguna (fail-closed).
+- `episodic_relations.py` añadido a `NUCLEO` de `test_nucleo_sin_backend_concreto.py`.
+- `python -m pytest -q skills/knowledge-services/scripts/test_episodic_relaciones.py skills/knowledge-services/scripts/test_kairos_hechos_desde_relaciones.py skills/knowledge-services/scripts/test_nucleo_sin_backend_concreto.py` → verde.
+
+## Archivado 2026-12-23 — T-21 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `0707e55e873d5d3f9350bbf4a90caabda261add8ad97f95e9b71b61f71c0c9a1`.
+
+**Evidencia fix1 (2026-12-17)** — RED `5a4ee63`, GREEN `92786e6`:
+- Importante 4: `_sin_hito` aparta lo marcado en `historico.json` aunque la iniciativa tenga otros hitos y también tras cerrar tareas nuevas; `--marcar-historico` marca las tareas sin hito de iniciativas con registro. Con registro se siguen listando las no marcadas una a una.
+- Minor 5: `historico.json` se escribe con `local-state.py` (`StateIO.locked` y `write`: temporal único, enlace exclusivo o sustitución atómica comprobada), sin `.tmp` de nombre fijo.
+- Minor 6: `--iniciativa` inexistente o con ruta no válida es un error de uso (exit 2).
+- `python -m pytest -q skills/knowledge-services/scripts/test_status_por_iniciativa.py` → `8 passed`; con la suite completa, `1007 passed, 1 skipped`.
+
+## Archivado 2026-12-23 — T-35 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `f161e3aad6753320268265a1a707eb7a783e05e9e7faa9fe499fffca9d6d72d9`.
+
+**Evidencia fix2 (2026-12-17)** — RED `66a8808`, GREEN `710ca0f`:
+- Un único lanzador `_lanzar_con_plazo` (sin shell, grupo propio, plazo duro, muerte del árbol) sirve a la negociación y a `_ejecutar`; la negociación respeta `_MEM_PLAZO_S` y el `_deadline_at` de la lectura, y un cliente con el plazo vencido no lanza nada.
+- `taskkill` se lanza por `%SystemRoot%\System32\taskkill.exe` (si no existe, solo `kill`). Un `.cmd` o `.bat` nunca se lanza: se sustituye por el `.mjs` de `node_modules/@daycry/kairos-mem` junto al shim (`bin` en cadena u objeto, dentro del paquete); sin resolver, un candidato del PATH o de `install.json` se descarta y `KAIROS_MEM_BIN` da «configura KAIROS_MEM_BIN con la ruta absoluta del .mjs de kairos-mem». Prueba con `--root` que contiene `&`.
+- `install.json` puede traer `node` (ruta absoluta existente); sin él, Node se resuelve sin el cwd. `KAIROS_MEM_BIN` relativo se rechaza.
+- Criterios de ausencia y de `install.json` acotados al modo kairos-mem, con la retirada del camino con claves anotada hacia `memoria-proveedor` (T-38).
+Suite: `skills/knowledge-services/scripts`, `agent-kits/shared/test_doctor*.py` y `test_seguridad_transversal_kairos_cliente.py` → `1318 passed, 2 skipped, 8 subtests passed`.
+
+## Archivado 2026-12-23 — T-26 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `db56bf3e9c948b48c1e4e05acf7aba0f8be5b6651f360048b5dac09f33b47594`.
+
+**Evidencia fix1 de la Fase 7 (2026-12-17)** — RED `66a8808`, GREEN `710ca0f`:
+- Según el contrato, una sesión caducada llega como `logged_in: false` y `expires_at: null`: fila `sesión` degradada con `kairos-mem login`. Un `expires_at` vencido con sesión activa sale degradado (⚠️), nunca como error; se revierte el cambio de `doctor.py` (`error` vuelve a pintarse ⚠️) para que un backend externo no haga salir `/doctor` con exit 1.
+Suite: `skills/knowledge-services/scripts`, `agent-kits/shared/test_doctor*.py` y `test_seguridad_transversal_kairos_cliente.py` → `1318 passed, 2 skipped, 8 subtests passed`.
+
+## Archivado 2026-12-23 — T-29 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `8a66c218d1e0e06618d657b20e3406649f22fce204869afd5c38a5381a8ec0c7`.
+
+**Evidencia fix1 (2026-12-17)** — RED `a599329`, GREEN `abb660a`:
+- `version` y `contracts.cli`/`contracts.memory` de `version --json` se validan con un patrón estricto (versión numérica con sufijo corto; contratos de 1 a 3 dígitos) antes de mostrarse. Si no casan: error «contrato de CLI no válido» sin repetir el valor, y la salud, `/doctor` y `--check` dicen «versión no válida». El canario va dentro de `version` y de `contracts` (flujo `mem-version-con-canario`, y en `/doctor` y `--check`).
+- El canario compara contra cada elemento de `argv` y contra el stdin en crudo (`_comprobar_llamadas`), no contra `json.dumps`. Con la mutación «meter `--home str(Path.home())` en argv» y con un secreto en el stdin, la comprobación se pone en rojo (test propio).
+- El espía de ficheros cubre `open`, `io.open`, `os.open` y los métodos de `Path`; con la mutación de leer `tokens/` por cada una de esas vías se pone en rojo (test parametrizado).
+- Verificación corregida: `python skills/adversarial-review/scripts/review-lens-select.py --help` → exit 0; salida: `usage: review-lens-select.py [-h] [--base BASE] [--files [FILES ...]] [--json] [--root ROOT]` con `--base`, `--files`, `--json` y `--root`.
+- `scope-check --base 4db7149` → exit 0 (`sin fuera de alcance`).
+
+- Suites: Windows, `test_t32_fix*.py`, `test_kairos_lanzamiento_seguro_y_relaciones.py`, `test_kairos_mem_*.py`, `test_caducidad_credencial_aviso.py`, `test_episodic_relaciones.py` y `test_kairos_hechos_desde_relaciones.py` → `268 passed, 4 skipped`; seguridad (canario, mutaciones, espía, flujos de `kairos-mem`) → `70 passed`. En `python:3.11-slim` (Linux) la pasada completa de `skills/knowledge-services/scripts`, curación, seguridad y `/doctor` da 65 fallos de entorno del contenedor, y el CONJUNTO de fallos es idéntico en el árbol anterior (`4db7149`) y en este: ninguno es nuevo. Curación y curador en Linux → `211 passed`.
+
+**Cierre de la revisión (2026-12-17):** Lente C de contexto fresco hecha en el intento 1 (`c10161e`: 0 Critical ni Important, 4 Minor corregidos en el fix1) y en el intento 2 (`d7b1231`: limpio, 1 Minor a deuda de T-32, resuelto en el fix3 de T-32: el canario compara contra los valores decodificados de cada campo, no contra `json.dumps`, y así salió y se corrigió que `/doctor` repetía el hogar). No hubo Critical ni Important que corregir.
+
+## Archivado 2026-12-23 — T-36 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `cc19040f36991b80ef1d281e04d3b2bf68aee3b39875907780d747b85bf9869b`.
+
+**Evidencia fix1 de la Fase 7 (2026-12-17)** — RED `66a8808`, GREEN `710ca0f`:
+- La salud compara el `project_id` de `status` con el configurado (también `null`): fila `proyecto` degradada con `kairos-mem link <id>`, y `--check` no sale sano. (Se usa `degradado` y no `aviso` porque `aviso` no cuenta en el estado global; `doctor.py` lo pinta ⚠️.)
+- Exit 7 con 409 y `server_code: conflict` devuelve `incierto` con `error_code: conflict` (la conciliación del motor, como en la vía MCP); `retry_after` de un día o más se acota a 86 400 s; `temporal_projection: null` es «no informado» y no avisa.
+Suite: `skills/knowledge-services/scripts`, `agent-kits/shared/test_doctor*.py` y `test_seguridad_transversal_kairos_cliente.py` → `1318 passed, 2 skipped, 8 subtests passed`.
