@@ -1665,7 +1665,7 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - [x] [GWT] Dado kairos-mem instalado, cuando se consulta /doctor, entonces aparece «captura de sesión delegada en kairos-mem».
 - [x] La detección en hooks es local, sin red ni procesos adicionales. Se preservan los plazos, el contenido curado, los hitos y las relaciones.
 
-- **Evidencia GREEN** (2026-12-22): perfil `ae12641` → `99e3b99` (26 failed → 74 passed). Repositorio git o enlace en la raíz `c6f8e55` → `867881d` (252 passed con `test_session_context.py` y egress). Detector genérico con los proveedores declarados en `proveedores-sesion.json`: `7b8f26e` → GREEN (18 failed → 219 passed; 409 y 57 más en pruebas vecinas). Coste orientativo de `delegada()`, mediana de 30 con la máquina cargada: 3-6 ms con el módulo cargado, 20 ms al cargarlo; sin `pathlib`, que sumaba 14-50 ms.
+- **Evidencia GREEN** (2026-12-22): perfil `ae12641` → `99e3b99` (26 failed → 74 passed). Repositorio git o enlace en la raíz `c6f8e55` → `867881d` (252 passed con `test_session_context.py` y egress). Detector genérico con los proveedores declarados en `proveedores-sesion.json`: `7b8f26e` → GREEN (18 failed → 219 passed; 409 y 57 más en pruebas vecinas). Inspección de la cola sin tiempo de terminar `c6f3fac` → GREEN: aviso «sin comprobar», sin degradar; un hallazgo real sigue degradando (3 failed → 36 passed). Coste orientativo de `delegada()`, mediana de 30 con la máquina cargada: 3-6 ms con el módulo cargado, 20 ms al cargarlo; sin `pathlib`, que sumaba 14-50 ms.
 
 **Subtareas**
 - [x] Trazar las rutas reales y reproducir cada conducta con un doble local y un entorno sin instalación.

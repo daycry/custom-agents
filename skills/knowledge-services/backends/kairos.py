@@ -1042,10 +1042,15 @@ def estado_episodico(cfg, *, deadline_at=float("inf")):
     return _motor_entrega().estado(cola, deadline_at=deadline_at)
 
 
+def _entrega_sin_comprobar():
+    """No terminar la inspección no es un fallo de la cola: avisa sin degradar el veredicto."""
+    return _fila_aviso("entrega", "Entrega local sin comprobar: no dio tiempo a inspeccionar la cola entera",
+                       "Repite el diagnóstico; si sigue igual, revisa el estado de la cola local")
+
+
 def _fila_entrega(cfg, vencimiento):
     if monotonic() >= vencimiento:
-        return _fila("entrega", "Estado local de entrega sin comprobar: plazo agotado",
-                     "Vuelve a ejecutar el diagn\u00f3stico")
+        return _entrega_sin_comprobar()
     raiz = Path(cfg.get("_root", "."))
     try:
         estados = (_motor_entrega().estado(_cola_documental(raiz, cfg), deadline_at=vencimiento),
@@ -1061,8 +1066,7 @@ def _fila_entrega(cfg, vencimiento):
     if any(estado["marcas_ilegibles"] for estado in estados):
         return _fila("entrega", "Hay marcas locales de entrega ilegibles", "Revisa el estado de la cola local")
     if any(estado["parcial"] for estado in estados):
-        return _fila("entrega", "Inspecci\u00f3n parcial de la cola local de entrega",
-                     "Revisa el estado de la cola local")
+        return _entrega_sin_comprobar()
     return None
 
 
@@ -1156,8 +1160,8 @@ def _fila_caducidad(datos):
     return None
 
 
-def _fila_aviso(nombre, detalle):
-    return {"nombre": nombre, "estado": "aviso", "detalle": detalle, "remedio": None}
+def _fila_aviso(nombre, detalle, remedio=None):
+    return {"nombre": nombre, "estado": "aviso", "detalle": detalle, "remedio": remedio}
 
 
 def health(cfg):
