@@ -267,3 +267,72 @@ def test_health_informa_de_la_entrega_si_las_sondas_agotan_el_plazo(
     fila, = filas_entrega
     assert fila["estado"] != "sano"
     assert re.search(r"pendiente|sin comprobar|no (?:se (?:pudo )?)?comprob\w*", fila["detalle"], re.I)
+
+
+@pytest.fixture
+def inspeccion(adapter_module, config, reloj, monkeypatch):
+    """La inspección de la cola usa el reloj falso; `vencer_tras` agota su plazo al terminar la función indicada."""
+    motor = adapter_module._motor_entrega()
+    inspeccionar = motor.estado
+    monkeypatch.setattr(motor, "estado", lambda cola, **kwargs: inspeccionar(cola, reloj, **kwargs))
+
+    def vencer_tras(nombre):
+        original = getattr(motor, nombre)
+
+        def con_coste(*args, **kwargs):
+            try:
+                return original(*args, **kwargs)
+            finally:
+                reloj.avanzar(1)
+
+        monkeypatch.setattr(motor, nombre, con_coste)
+
+    return motor, vencer_tras
+
+
+def comprobar_sin_tiempo(fila):
+    assert fila["estado"] == "aviso", fila
+    assert "no dio tiempo" in fila["detalle"].casefold()
+    assert "repite el diagnóstico" in fila["remedio"].casefold()
+
+
+def test_una_cola_vacia_que_no_dio_tiempo_a_inspeccionar_queda_sin_comprobar(adapter_module, config, inspeccion):
+    _, vencer_tras = inspeccion
+    assert adapter_module._fila_entrega(config, float("inf")) is None
+    vencer_tras("_pendiente_indexado")
+    comprobar_sin_tiempo(adapter_module._fila_entrega(config, float("inf")))
+
+
+def test_sin_plazo_para_empezar_la_inspeccion_la_entrega_queda_sin_comprobar(adapter_module, config):
+    comprobar_sin_tiempo(adapter_module._fila_entrega(config, float("-inf")))
+
+
+@pytest.mark.parametrize("hallazgo", ["pendiente_antigua", "marca_ilegible"])
+def test_un_hallazgo_degrada_aunque_la_inspeccion_quede_a_medias(
+    adapter_module, config, inspeccion, outbox, reloj, hallazgo,
+):
+    motor, vencer_tras = inspeccion
+    cola = adapter_module._cola_episodica(Path(config["_root"]), config)
+    cuerpo = registro()
+    if hallazgo == "pendiente_antigua":
+        motor.encolar(cola, identidad(cuerpo), cuerpo)
+        falso = ConsumidorFalso()
+        falso.programar("estado", identidad(cuerpo), PENDIENTE)
+        motor.drenar(cola, falso, {"huella_credencial": "de-prueba", "project_id": PROJECT}, reloj, 1, 5)
+        reloj.avanzar(3 * 86400)
+        vencer_tras("_pendiente_indexado")
+    else:
+        for i in range(2):
+            sobre = sembrar(outbox, cola, registro(f"entrega-{i}"), reloj)
+            marcas = cola / ".delivery"
+            marcas.mkdir(exist_ok=True)
+            (marcas / f"{sobre.stem}.pendiente").write_text("no es un instante", encoding="ascii")
+        vencer_tras("_leer_marca")
+    inspeccionada = motor.estado
+    estados = []
+    motor.estado = lambda *args, **kwargs: estados.append(inspeccionada(*args, **kwargs)) or estados[-1]
+    fila = adapter_module._fila_entrega(config, float("inf"))
+    motor.estado = inspeccionada
+    assert any(estado["parcial"] for estado in estados)
+    assert fila["estado"] == "degradado", fila
+    assert ("pendiente desde" if hallazgo == "pendiente_antigua" else "ilegibles") in fila["detalle"]

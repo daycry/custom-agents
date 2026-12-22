@@ -212,6 +212,15 @@ def test_un_retry_after_de_un_dia_o_mas_se_acota_en_lugar_de_descartarse(kairos,
     assert respuesta["retry_after"] == 86400
 
 
+def test_la_salud_sigue_sana_si_no_dio_tiempo_a_inspeccionar_la_cola(kairos, doble, tmp_path, monkeypatch):
+    doble({"status": {"exit": 0, "stdout": STATUS}})
+    estado = {"pendiente_mas_antiguo_s": None, "marcas_ilegibles": 0, "parcial": True}
+    monkeypatch.setattr(kairos._motor_entrega(), "estado", lambda *args, **kwargs: estado)
+    salud = kairos.health(_cfg(tmp_path))
+    assert salud["estado"] == "sano", salud
+    assert _fila(salud, "entrega")["estado"] == "aviso"
+
+
 def test_la_salud_avisa_si_el_project_id_de_status_no_es_el_configurado(kairos, doble, tmp_path):
     for otro in ("otro-proyecto", None):
         doble({"status": {"exit": 0, "stdout": {**STATUS, "project_id": otro}}})
