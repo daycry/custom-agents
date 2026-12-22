@@ -1711,16 +1711,26 @@ def test_coste_y_fin_de_linea_yaml():
 
 
 def _comprobar_coste_lineal(patron, limite_cpu, *, sin_cambios=False, tamanos=(128 * 1024, 1024 * 1024)):
-    tiempos = []
     # `redactar_para` falla cerrado si el texto que crece al redactar pasa del tope de 1 MiB del comprobador: las formas que crecen
     # (`- password: a`) se miden por debajo de el
-    for tamano in tamanos:
-        entrada = (patron * (tamano // len(patron) + 1))[:tamano].rstrip("\n")
-        salida, segundos = _mejor_de_tres(time.process_time, entrada)
-        tiempos.append(segundos)
+    # Measure adjacent pairs so changes in CPU speed affect both sizes. Alternate
+    # order and use the median pair by growth ratio, keeping both original limits.
+    def measure(size):
+        entrada = (patron * (size // len(patron) + 1))[:size].rstrip("\n")
+        inicio = time.process_time()
+        salida = redact.redactar_para(entrada, MARCA)
+        segundos = time.process_time() - inicio
         assert not salida.endswith("\n"), repr(patron)
         if sin_cambios:
             assert salida == entrada
+        return segundos
+
+    small, large = tamanos
+    pairs = []
+    for order in ((small, large), (large, small), (small, large)):
+        sample = {size: measure(size) for size in order}
+        pairs.append((sample[small], sample[large]))
+    tiempos = sorted(pairs, key=lambda pair: pair[1] / max(pair[0], 1e-9))[1]
     referencia, grande = tiempos
     # process_time avanza a saltos de ~15,6 ms en Windows: una referencia de 2-5 ticks
     # hace oscilar el cociente; el margen fijo es el mismo que el de la otra medida de coste.
