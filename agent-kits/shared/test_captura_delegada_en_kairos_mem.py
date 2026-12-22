@@ -190,6 +190,16 @@ def test_doctor_informa_de_la_captura(kairos, cfg, proyecto, monkeypatch, activo
     assert aviso in json.dumps(filas, ensure_ascii=False).lower()
 
 
+@pytest.mark.skipif(not NODE, reason="El doble de la CLI requiere Node")
+def test_doctor_explica_que_kairos_mem_habilitado_no_captura_fuera_de_un_repositorio(kairos, cfg, proyecto, monkeypatch):
+    habilitar(Path.home() / ".claude")
+    instalar(proyecto, monkeypatch)
+    monkeypatch.setenv("PATH", str(Path(NODE).parent))
+    (proyecto / ".git").rmdir()
+    detalles = [fila["detalle"] for fila in kairos.health(cfg)["capacidades"]]
+    assert "kairos-mem no captura fuera de un repositorio git: custom-agents sigue capturando" in detalles
+
+
 @pytest.mark.parametrize("caso", ["ilegible", "enorme", "enlace", "lista", "invalido"])
 def test_configuracion_dudosa_conserva_turno(proyecto, tmp_path, caso, monkeypatch):
     habilitar(tmp_path / ".claude")
