@@ -44,6 +44,7 @@ const enLinea = a.includes('--online') ? cfg.respuestas[clave + ' --online'] : n
 const sinPreparar = {exit: 64, stdout: {error: {code: 'usage', message: 'no response prepared'}}};
 const r = enLinea || cfg.respuestas[clave] || cfg.respuestas['*'] || sinPreparar;
 if (r.stderr) process.stderr.write(r.stderr);
+if (r.tardar_ms) await new Promise((listo) => setTimeout(listo, r.tardar_ms));
 if (r.colgar) { setTimeout(() => {}, 60000); } else {
   process.stdout.write(typeof r.stdout === 'string' ? r.stdout : JSON.stringify(r.stdout));
   process.exit(r.exit);

@@ -1630,6 +1630,7 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - **Coste medido** (Windows, máquina cargada, mediana de 7 arranques completos): sin nada pendiente, 5586 ms antes y 5656 ms ahora, sin consulta. Con un sobre pendiente, 9840 ms antes, 7451 ms sin kairos-mem y 8870 ms con él; la dispersión supera la diferencia. `kairos-mem status` solo: mediana 1464 ms, mínimo 1109 ms.
 - **Límite del presupuesto**: en esa máquina, con 300 ms quedó entrada duplicada en 5 de 7 arranques, porque la consulta vence; con `budgetMs: 5000`, en 0 de 7. No se pierde ninguna sesión.
 - **Límite conocido**: una sesión empezada sin kairos-mem y reanudada con él responde `true`; los turnos anteriores a la reanudación se descartan. Documentado en observability.
+- RED fix2 (plazo propio de la consulta): `pytest test_sesion_capturada_por_otro_plugin.py -k "presupuesto or por_delante or …"` → `9 failed, 2 passed in 33.46s`: la pregunta recibía 0,3 s en vez de 4 y con un programa de 1,5 s quedaba 1 entrada en vez de 0 · 2026-12-23
 - **Solo presentación, sin corregir**: H9, los ajustes gestionados de Claude no se leen (documentado). H12, un `.git` vacío aún cuenta como repositorio para `/doctor` y para aceptar «captura apagada»; no basta para descartar una sesión sin respuesta de kairos-mem.
 
 ---

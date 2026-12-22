@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -259,6 +260,128 @@ def test_se_pregunta_una_vez_por_sesion_y_ejecucion(proyecto, cli):
         cierre(proyecto)
     assert len(hooks.outbox_pendientes(proyecto)) == 2
     reproducir(proyecto)
+    assert len(llamadas(registro)) == 1
+
+
+# --- plazo propio de la consulta ---
+
+class OtroPlugin:
+    """Contesta a las preguntas con un reloj controlado: cada una gasta `tarda` segundos."""
+
+    def __init__(self, tarda, estado):
+        self.ahora, self.tarda, self.estado, self.plazos = 1000.0, tarda, estado, []
+
+    def estado_de_sesion(self, raiz, session_id, instante=None, *, plazo_s):
+        self.plazos.append(round(plazo_s, 3))
+        self.ahora += min(self.tarda, plazo_s)
+        return self.estado if self.tarda < plazo_s else None
+
+
+@pytest.fixture
+def otro_plugin(monkeypatch):
+    def instalar(tarda, capturada=True):
+        otro = OtroPlugin(tarda, {"capturada": capturada, "captura": True})
+        monkeypatch.setattr(time, "monotonic", lambda: otro.ahora)
+        monkeypatch.setitem(sys.modules, "consulta_de_sesionkairos", otro)
+        return otro
+
+    return instalar
+
+
+def pendientes(raiz, camino, *sesiones):
+    for sid in sesiones:
+        if camino == "huerfana":
+            huerfana(raiz, sid)
+        else:
+            turno(raiz, sid)
+            cierre(raiz, sid)
+
+
+def sin_convertir(raiz, camino):
+    if camino == "huerfana":
+        return len(list((raiz / ".claude").glob("session-prompts-*.log")))
+    return len(hooks.outbox_pendientes(raiz))
+
+
+CAMINOS = pytest.mark.parametrize("camino", ["cierre", "huerfana"])
+
+
+@CAMINOS
+def test_preguntar_no_gasta_el_presupuesto_del_replay(proyecto, otro_plugin, camino):
+    otro = otro_plugin(0.9, capturada=False)
+    pendientes(proyecto, camino, "una", "dos")
+    reproducir(proyecto, budget_ms=300, max_n=3, con_recover=True)
+    assert otro.plazos == [4.0, 3.1]
+    assert len(hooks.entradas_journal(proyecto)) == 2
+
+
+@CAMINOS
+def test_sin_dos_segundos_por_delante_la_sesion_espera_al_proximo_arranque(proyecto, otro_plugin, camino):
+    otro = otro_plugin(1.5)
+    pendientes(proyecto, camino, "una", "dos", "tres")
+    primero = reproducir(proyecto, budget_ms=300, max_n=3, con_recover=True)
+    assert otro.plazos == [4.0, 2.5]
+    assert primero["descartadas"] == 2 and sin_convertir(proyecto, camino) == 1
+    # Ni error, ni intento gastado, ni espera, ni aviso: solo queda para después.
+    assert not primero["errores"] and not primero["reintentados"] and not primero["en_backoff"] and not primero["avisos"]
+    assert not hooks.entradas_journal(proyecto)
+    assert not list((proyecto / ".claude/journal").rglob("*.intentos"))
+    segundo = reproducir(proyecto, budget_ms=300, max_n=3, con_recover=True)
+    assert segundo["descartadas"] == 1 and sin_convertir(proyecto, camino) == 0
+
+
+@CAMINOS
+def test_una_pregunta_que_vence_conserva_la_sesion_y_es_la_ultima(proyecto, otro_plugin, camino):
+    otro = otro_plugin(60)
+    pendientes(proyecto, camino, "una", "dos")
+    inicio = otro.ahora
+    reproducir(proyecto, budget_ms=300, max_n=3, con_recover=True)
+    assert len(hooks.entradas_journal(proyecto)) == 2
+    assert otro.plazos == [4.0]
+    assert otro.ahora - inicio <= 4.3   # lo que puede durar tomado el cerrojo: la consulta más el presupuesto
+
+
+@pytest.mark.parametrize("orden", ["replay", "recover"])
+def test_a_demanda_hay_cinco_segundos_por_pregunta_y_ningun_total(proyecto, otro_plugin, orden):
+    otro = otro_plugin(3)
+    pendientes(proyecto, "huerfana" if orden == "recover" else "cierre", "una", "dos", "tres")
+    if orden == "replay":
+        reproducir(proyecto)
+    else:
+        cargar(SHARED / "journal.py").recover(str(proyecto))
+    assert otro.plazos == [5.0, 5.0, 5.0]
+
+
+def test_recover_con_presupuesto_tambien_tiene_plazo_propio_para_preguntar(proyecto, otro_plugin):
+    otro = otro_plugin(1.5)
+    pendientes(proyecto, "huerfana", "una", "dos", "tres")
+    resumen = cargar(SHARED / "journal.py").recover(str(proyecto), budget_ms=300)
+    assert otro.plazos == [4.0, 2.5] and resumen["descartadas"] == 2 and not resumen["avisos"]
+
+
+def test_un_arranque_simultaneo_no_espera_a_que_termine_la_consulta(proyecto, monkeypatch):
+    """El segundo arranque encuentra el cerrojo tomado mientras el primero pregunta, y sigue."""
+    segundo = []
+
+    def estado_de_sesion(*args, **opciones):
+        segundo.append(reproducir(proyecto, budget_ms=300, max_n=3, con_recover=True))
+        return {"capturada": True, "captura": True}
+
+    monkeypatch.setitem(sys.modules, "consulta_de_sesionkairos", SimpleNamespace(estado_de_sesion=estado_de_sesion))
+    pendientes(proyecto, "cierre", SID)
+    reproducir(proyecto, budget_ms=300, max_n=3, con_recover=True)
+    assert [resumen["bloqueado"] for resumen in segundo] == [True]
+    assert not hooks.entradas_journal(proyecto)
+
+
+@con_node
+def test_con_la_configuracion_por_defecto_da_tiempo_a_un_programa_lento(proyecto, cli):
+    registro = cli({**capturada(True), "tardar_ms": 1500})
+    (proyecto / ".claude/dev.json").unlink()   # presupuesto por defecto
+    turno(proyecto)
+    cierre(proyecto)
+    arrancar(proyecto)
+    assert not hooks.entradas_journal(proyecto) and not hooks.outbox_pendientes(proyecto)
     assert len(llamadas(registro)) == 1
 
 
