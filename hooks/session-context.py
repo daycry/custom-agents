@@ -234,7 +234,9 @@ def compose(payload, *, runtime='claude', root=None):
         # without a project compiles skill-index alone (not the ≈6.250 lines of journal, progress and knowledge).
         # The journal queue and the prompt logs live under `.claude/` (its config too): no `.claude/`, no replay.
         has = lambda *parts: os.path.isdir(os.path.join(root, *parts))
-        journal = _load('journal', 'journal.py') if has('.claude') else None
+        presencia = _load('presencia', 'kairos-presencia.py')
+        delegada = presencia is not None and presencia.delegada(root, runtime)
+        journal = _load('journal', 'journal.py') if not delegada and has('.claude') else None
         if source == 'drain':
             # OpenCode cache hit with a queued envelope: only the replay runs (oldest first), nothing is composed.
             if journal is not None:
@@ -254,7 +256,7 @@ def compose(payload, *, runtime='claude', root=None):
                 parts.append(notice)
         # After the replay: it may have just written the first entries of `docs/knowledge/journal/`.
         roadmap, knowledge_dir = has('docs', 'roadmap'), has('docs', 'knowledge')
-        history = (source or 'startup') in ('startup', 'resume') and has('docs', 'knowledge', 'journal')
+        history = not delegada and (source or 'startup') in ('startup', 'resume') and has('docs', 'knowledge', 'journal')
         progress = _load('progress', 'progress-report.py') if roadmap or history else None
         knowledge = _load('knowledge', 'knowledge-find.py') if roadmap and knowledge_dir else None
         # T-20: Claude Code ya enseña su listado nativo de skills; aquí solo la cabecera del índice.

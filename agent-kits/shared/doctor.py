@@ -2178,7 +2178,7 @@ def _acepta_plazo(fn):
     return "plazo_s" in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
 
 
-def bloque_capacidades(plugin_root, project, verbose=False):
+def bloque_capacidades(plugin_root, project, verbose=False, runtime="claude"):
     cap_mod = _cargar_capabilities(plugin_root)
     if cap_mod is None:
         return {"clave": "capacidades", "titulo": "Capacidades opcionales",
@@ -2215,7 +2215,10 @@ def bloque_capacidades(plugin_root, project, verbose=False):
     ls = []
     sin_comprobar = []
     for cap in capacidades:
-        entradas = _leer_backend_entries(project, cap)                          # M7: una vez por capacidad
+        entradas = _leer_backend_entries(project, cap)  # M7: una vez por capacidad
+        for entrada in entradas.values():
+            if entrada and entrada.get("type") == "kairos":
+                entrada["config"] = dict(entrada.get("config") or {}, _runtime=runtime)
         if not any(_requiere_red(cap, e, backends_mod) for e in entradas.values()):
             resultado = _linea_capacidad(project, cap, backends_mod, backends_dir, entradas=entradas)
             ls.extend(resultado) if isinstance(resultado, list) else ls.append(resultado)
@@ -3094,7 +3097,7 @@ def diagnostico(project, plugin_root_explicito=None, hoy=None, verbose=False, ru
                bloque_plugin(plugin_root, project, plugin_root_explicito),
                bloque_configs(plugin_root, project, **({"runtime": runtime} if runtime != "claude" else {})),
                bloque_estado(plugin_root, project),
-               bloque_capacidades(plugin_root, project, verbose=verbose),
+               bloque_capacidades(plugin_root, project, verbose=verbose, runtime=runtime),
                bloque_memoria(plugin_root, project, hoy),
                bloque_journal(plugin_root, project),
                bloque_version(plugin_root, project)]

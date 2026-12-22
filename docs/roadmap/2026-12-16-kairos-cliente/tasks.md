@@ -1642,7 +1642,7 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 ### T-41 — Sin captura de sesión duplicada cuando está kairos-mem
 
 - **Descripción**: Delegar turnos, cierre, reinyección y episodios de sesión al detectar `kairos-mem`. Conservar la conducta local cuando falta y mantener el conocimiento curado, los hitos y sus relaciones en custom-agents.
-- **Changelog**: Si tienes instalado kairos-mem, solo ese plugin captura la sesión y /doctor indica quién se encarga de ella.
+- **Changelog**: Si tienes habilitado kairos-mem en el runtime y perfil actuales, solo ese plugin captura la sesión y /doctor indica quién se encarga de ella.
 - **Estado**: en-progreso
 - **Tiempo humano**: est. 3,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
@@ -1650,30 +1650,32 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - **Previsión IA**: 1,58M in / 137k out tok · 13,6 €
 - **Dependencias**: T-35, T-36, T-26
 - **Tipo**: backend
-- **Archivos**: `agent-kits/shared/test_captura_delegada_en_kairos_mem.py`, `agent-kits/shared/journal-prompt.py`, `agent-kits/shared/journal-capture.py`, `hooks/session-context.py`, `skills/knowledge-services/backends/kairos.py`, `interop/**` (regenerado al cambiar hooks), `docs/roadmap/2026-12-16-kairos-cliente/improvement-plan.md`
+- **Archivos**: `agent-kits/shared/test_captura_delegada_en_kairos_mem.py`, `agent-kits/shared/journal-prompt.py`, `agent-kits/shared/journal-capture.py`, `hooks/session-context.py`, `skills/knowledge-services/backends/kairos.py`, `conftest.py`, `agent-kits/shared/doctor.py`, `docs/roadmap/2026-12-16-kairos-cliente/improvement-plan.md`, `agent-kits/shared/kairos-presencia.py`, `tests/test_hook_network_egress.py`, `tests/test_session_context.py`, `docs/observability.md`, `docs/en/observability.md`, `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Cubre (tests)**: `agent-kits/shared/test_captura_delegada_en_kairos_mem.py`
 - **Verificación**:
-  - `python -m pytest -q agent-kits/shared/test_captura_delegada_en_kairos_mem.py` → RED observado en Windows con temporales aislados y caché desactivada, `7 failed, 6 passed in 4.82s` (exit 1). Objetivo GREEN de 13 casos en verde.
+  - `python -m pytest -q agent-kits/shared/test_captura_delegada_en_kairos_mem.py` → RED de perfil registrado abajo.
   - `python agent-kits/shared/ledger-lint.py docs/roadmap/2026-12-16-kairos-cliente/tasks.md` → 0 incoherencias.
   - `python scripts/export-interop.py --check` → exit 0 tras el GREEN.
 
 **Criterios de aceptación**
-- [ ] [GWT] Dado un turno válido, cuando llega UserPromptSubmit, entonces con kairos-mem se omite el registro y sin él se guarda un turno según la configuración.
-- [ ] [GWT] Dada una sesión propia, cuando llega SessionEnd, entonces con kairos-mem no queda pendiente, sobre ni entrada y sin él se conserva el sobre para materializar la entrada.
-- [ ] [GWT] Dado un journal previo, cuando SessionStart recibe startup o resume, entonces con kairos-mem se omite el resumen y sin él se reinyecta. El ledger sigue visible en ambos casos.
-- [ ] [GWT] Dada la captura episódica habilitada, cuando se sincronizan sesiones nuevas o pendientes, entonces con kairos-mem no se encolan ni se envían sesiones y sin él se mantienen la cola y la llamada a remember.
-- [ ] [GWT] Dado kairos-mem instalado, cuando se consulta /doctor, entonces aparece «captura de sesión delegada en kairos-mem».
+- [x] [GWT] Dado un turno válido, cuando llega UserPromptSubmit, entonces con kairos-mem se omite el registro y sin él se guarda un turno según la configuración.
+- [x] [GWT] Dada una sesión propia, cuando llega SessionEnd, entonces con kairos-mem no queda pendiente, sobre ni entrada y sin él se conserva el sobre para materializar la entrada.
+- [x] [GWT] Dado un journal previo, cuando SessionStart recibe startup o resume, entonces con kairos-mem se omite el resumen y sin él se reinyecta. El ledger sigue visible en ambos casos.
+- [x] [GWT] Dada la captura episódica habilitada, cuando se sincronizan sesiones nuevas o pendientes, entonces con kairos-mem no se encolan ni se envían sesiones y sin él se mantienen la cola y la llamada a remember.
+- [x] [GWT] Dado kairos-mem instalado, cuando se consulta /doctor, entonces aparece «captura de sesión delegada en kairos-mem».
 - [ ] La detección en hooks es local, sin red ni procesos adicionales. Se preservan los plazos, el contenido curado, los hitos y las relaciones.
+
+- **Evidencia GREEN**: Verificación de perfil en curso.
 
 **Subtareas**
 - [x] Trazar las rutas reales y reproducir cada conducta con un doble local y un entorno sin instalación.
-- [ ] Compartir la detección local y cortar la captura y la reinyección sin inhibir el resto del contexto.
-- [ ] Filtrar solo sesiones nuevas y pendientes y mostrar la delegación en /doctor.
+- [x] Compartir la detección local y cortar la captura y la reinyección sin inhibir el resto del contexto.
+- [x] Filtrar solo sesiones nuevas y pendientes y mostrar la delegación en /doctor.
 - [ ] Verificar las pruebas vecinas, los plazos de cierre y la regeneración de interop.
 
-**Notas**: Decisión del usuario del 2026-12-21 («Sí, añádela») conforme al reparto con Kairos del 2026-12-17. T-37 sigue cancelada. Esta pasada termina en RED.
+**Notas**: Decisión del usuario del 2026-12-21 («Sí, añádela») conforme al reparto con Kairos del 2026-12-17. T-37 sigue cancelada. El GREEN añade el detector común, su dependencia en los controles de red y carga de servicios y los dos pares de documentos bilingües.
 
-- RED: `test_captura_delegada_en_kairos_mem.py::test_turno_solo_se_registra_con_captura_propia` falló con un log en vez de cero · 2026-12-21
+- RED: test_turno_solo_se_registra_con_captura_propia[habilitado] falló con 1 log en vez de 0. Suite de perfil, 40 failed, 30 passed, 1 skipped · 2026-12-22
 - RED: `test_captura_delegada_en_kairos_mem.py::test_cierre_solo_deja_sobre_de_journal_con_captura_propia` falló con un sobre en vez de cero · 2026-12-21
 - RED: `test_captura_delegada_en_kairos_mem.py::test_arranque_conserva_el_ledger_y_solo_reinyecta_el_journal_propio` falló con el resumen presente en startup y resume · 2026-12-21
 - RED: `test_captura_delegada_en_kairos_mem.py::test_solo_se_encola_el_episodio_de_sesion_con_captura_propia` falló con un episodio en vez de cero · 2026-12-21

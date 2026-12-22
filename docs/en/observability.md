@@ -2,6 +2,14 @@
 
 **English** · [Español](../observability.md)
 
+`custom-agents` delegates capture only when `kairos-mem` is enabled in the current runtime and profile.
+Claude Code requires installation and applies user, project and local project settings in that order.
+Codex reads `config.toml` with `tomllib`. OpenCode checks `plugins` and `plugin` in `opencode.json` or `opencode.jsonc` in the project and in `$XDG_CONFIG_HOME/opencode` (default `~/.config/opencode`).
+If the TOML reader is missing, the configuration is ambiguous or only the CLI is installed, `custom-agents` keeps capturing.
+`/doctor` identifies the owner. Disabling the `kairos-mem` journal for a project leaves delegation in place.
+While capture is delegated, existing logs and envelopes are kept without automatic replay, reinjection or forwarding.
+The index, ledger, curated knowledge and milestones remain available.
+
 The `SessionStart` launcher retains the `session-context.sh` identity and runs
 `session-context.py` without Bash. It imports journal, index, progress and memory
 services in the same interpreter, preserves context order and limits, and forces

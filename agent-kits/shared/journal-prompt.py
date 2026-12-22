@@ -381,7 +381,7 @@ def capture(root, payload):
         return None
     if PRIVATE_TAG in prompt.lower():
         return None                                     # opt-out por turno: ni se crea, ni mtime, ni tamaño
-    if not proyecto_con_plugin(root):
+    if _politica.captura_delegada(root) or not proyecto_con_plugin(root):
         return None
     d = os.path.join(root, LOG_DIR_REL)
     if not _journal_activo(root):

@@ -123,6 +123,22 @@ def _es_fichero(ruta):
 
 
 
+def _cargar_presencia():
+    ruta = Path(__file__).resolve().parents[3] / "agent-kits/shared/kairos-presencia.py"
+    spec = importlib.util.spec_from_file_location("kairos_presencia", ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+_presencia = _cargar_presencia()
+_DELEGADA = "captura de sesión delegada en kairos-mem"
+
+
+def _delegada(cfg):
+    return _presencia.delegada(cfg.get("_root"), cfg.get("_runtime"))
+
+
 def _clase_nombre(nombre, recortar):
     """Clase de un NOMBRE de fichero: "node" (.mjs/.cjs/.js), "directo" (.exe o sin extensión), "shim" (.cmd/.bat) o None.
 
@@ -1146,7 +1162,15 @@ def _fila_aviso(nombre, detalle):
 def health(cfg):
     """Sondea las capacidades con sus propias credenciales y un plazo total."""
     if _modo_mem(cfg):
-        return _health_kairos_mem(cfg)
+        delegada = _delegada(cfg)
+        salud = _health_kairos_mem(cfg)
+        if delegada:
+            salud["capacidades"].append(_fila("captura de sesión", _DELEGADA))
+        elif localizar_kairos_mem():
+            salud["capacidades"].append(_fila(
+                "captura de sesión", "kairos-mem está instalado, pero no habilitado en este perfil: "
+                "custom-agents sigue capturando"))
+        return salud
     try:
         inicio_salud = monotonic()
         lectura, escritura = _clientes(cfg, inicio_salud)
@@ -2467,6 +2491,7 @@ def capturar(episodios, cfg):
     encolados, fallos, lote = [], [], {}
     preparada = False
     motor = _motor_entrega()
+    delegada = _delegada(cfg)
     for posicion, episodio in enumerate(episodios):
         event_id = None
         fallo = None
@@ -2474,6 +2499,8 @@ def capturar(episodios, cfg):
             if not isinstance(episodio, dict) or episodio.get("tipo") not in ("sesion", "hito"):
                 raise _EpisodioInvalido("/tipo", "Se esperaba una sesión o un hito")
             sesion = episodio["tipo"] == "sesion"
+            if sesion and delegada:
+                continue
             if not cfg.get("journal" if sesion else "hitos", False):
                 continue
             if not sesion:
@@ -2516,6 +2543,8 @@ def motivo_episodio(episodio, cfg):
     if not isinstance(episodio, dict) or episodio.get("tipo") not in ("sesion", "hito"):
         return {"accion": "descartar", "motivo": "episodio inv\u00e1lido: se esperaba una sesi\u00f3n o un hito"}
     sesion = episodio["tipo"] == "sesion"
+    if sesion and _delegada(cfg):
+        return {"accion": "descartar", "motivo": _DELEGADA}
     if not cfg.get("journal" if sesion else "hitos", False):
         return {"accion": "descartar", "motivo": "journal desactivado" if sesion else "hitos desactivados"}
     if not sesion:
@@ -2541,6 +2570,8 @@ def motivo_episodio(episodio, cfg):
 
 def politica_captura(cfg):
     """Sondea con la clave de escritura y distingue denegación de fallo de la sonda."""
+    if not cfg.get("hitos") and _delegada(cfg):
+        return {"permitida": False, "detalle": _DELEGADA, "conciliar": False}
     if not _puede_escribir(cfg):
         return {"permitida": False, "detalle": "Sin clave de escritura"}
     try:
@@ -2859,8 +2890,21 @@ def _estado_episodico(cliente, proyecto, evento):
     return _estado_jobs(remoto.get("jobs"), recibo, canal="episódico")
 
 
+def _sesion_delegada(registro, cfg):
+    """Solo aplaza el grupo de una sesión validada, sin recibo ni marca de envío."""
+    if registro.get("operacion") != "remember" or not _delegada(cfg):
+        return False
+    try:
+        _, _, evento = _evento_del_sobre(registro, cfg.get("project_id"))
+    except ValueError:
+        return False  # El flujo normal diagnostica la configuración o el sobre inválido.
+    return evento.get("event_type") == "summary"
+
+
 def estado_remoto(registro, cfg):
     """Concilia con el estado remoto que corresponde al sobre persistido."""
+    if _sesion_delegada(registro, cfg):
+        return {"status": "delegado", "causa": _DELEGADA}
     try:
         cliente, huella = _cliente_escritura(cfg)
     except ValueError as error:
@@ -2913,6 +2957,8 @@ def estado_remoto(registro, cfg):
 
 def enviar(registro, cfg):
     """Envía los bytes del sobre con la clave de escritura y conserva su ID MCP."""
+    if _sesion_delegada(registro, cfg):
+        return {"status": "delegado", "causa": _DELEGADA}
     try:
         cliente, _ = _cliente_escritura(cfg)
     except ValueError as error:

@@ -57,6 +57,11 @@ def _load_module(name, filename):
 JIO = None if __name__ == "__main__" else _load_module('journal_capture_io', 'journal-io.py')
 
 
+def captura_delegada(root):
+    presencia = _load_module("journal_presencia", "kairos-presencia.py")
+    return presencia is not None and presencia.delegada(root)
+
+
 def _session_id(payload):
     sid = payload.get("session_id") if isinstance(payload, dict) else None
     return sid[:SESSION_ID_MAX] if isinstance(sid, str) and sid.strip() else None
@@ -276,7 +281,7 @@ def _capture_end(root, payload, construido=None):
     `session_id`, `sesion.journal: false`/`{"activo": false}`, sin rastro del plugin, o
     `outbox.py` no disponible): nunca lanza, nunca bloquea el cierre de la sesión."""
     sid = _session_id(payload)
-    if sid is None or es_de_subagente(payload):
+    if sid is None or es_de_subagente(payload) or captura_delegada(root):
         return None
     if not proyecto_con_plugin(root) or not _journal_activo(root):
         return None
