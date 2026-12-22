@@ -15,3 +15,6 @@ skills/plugin-panel/assets/vendor/** -text
 
 # Pinned requirements are hashed as reviewed bytes on every checkout.
 agent-kits/nemesis/tools/wafw00f-requirements.txt text eol=lf
+
+# Contrato CLI v1 de kairos-mem (kairos-cliente T-33): copia byte a byte, su sha256 está en PROCEDENCIA.json.
+skills/knowledge-services/scripts/fixtures/kairos_mem_cli_v1/** -text

@@ -414,7 +414,7 @@ SECRETOS = [CLAVE, TOKEN, CANARIOS["codigo_de_dispositivo"]]
 STATUS_MEM = {"logged_in": True, "resource": "https://kairos.example.com", "project_id": PROYECTO,
               "scopes": ["read", "write"], "expires_at": "2099-01-01T00:00:00Z", "capture": True, "kind": "oauth",
               "permissions": ["read", "write", "publish", "validate"], "checked_at": "2026-12-16T10:00:00Z",
-              "features": {"temporal_projection": True}}
+              "features": {"server_extraction": False, "fact_predicates": 1, "temporal_projection": True}}
 # kairos-mem no debería emitir secretos, pero el canario comprueba que el adaptador no los propaga si lo hace.
 _ERROR_CON_SECRETOS = {"message": f"Rechazado con {CLAVE} y {TOKEN}", "http_status": 422, "server_code": CLAVE}
 
@@ -492,7 +492,7 @@ def flujo_mem_version_con_canario(arnes, tmp_path, kairos):
              "contrato-memoria": {"version": "1.0.0", "contract": "1", "contracts": {"cli": "1", "memory": CLAVE}}}
     for nombre, cuerpo in casos.items():
         _, _, env = crear_doble_cli(tmp_path / f"doble-{nombre}", {
-            "version": {"exit": 0, "stdout": cuerpo}, "status": {"exit": 0, "stdout": STATUS_MEM}})
+            "version": {"exit": 0, "stdout": cuerpo, "fuera_de_contrato": True}, "status": {"exit": 0, "stdout": STATUS_MEM}})
         with _Entorno(env):
             try:
                 salidas.append((f"negociar-{nombre}", json.dumps(kairos.negociar_kairos_mem(dict(os.environ), hogar / ".kairos"),
@@ -523,7 +523,7 @@ def flujo_mem_status_y_health(arnes, tmp_path, kairos):
     hogar = _hogar_con_credenciales(tmp_path)
     estados = [{"exit": 0, "stdout": {**STATUS_MEM, "token": TOKEN, "access_token": CLAVE}},
                _respuesta_con_secretos(3, "expired"), _respuesta_con_secretos(2, "not_logged_in"),
-               {"exit": 0, "stdout": {**STATUS_MEM, "project_id": CLAVE}}]
+               {"exit": 0, "stdout": {**STATUS_MEM, "project_id": CLAVE}, "fuera_de_contrato": True}]
     salidas = []
     for n, respuesta in enumerate(estados):
         _, _, env = crear_doble_cli(tmp_path / f"doble{n}", {"status": respuesta})
@@ -549,10 +549,8 @@ def flujo_mem_llamadas_con_errores(arnes, tmp_path, kairos):
                                                      default=str)))
     _, _, env = crear_doble_cli(tmp_path / "doble64", {"call:remember": _respuesta_con_secretos(64, "usage")})
     with _Entorno(env):
-        try:
-            kairos._cliente_kairos_mem({"project_id": PROYECTO, "_root": str(tmp_path)}).call_tool("remember", {}, write=True)
-        except kairos.KairosMemError as error:
-            salidas.append(("uso64", f"{error!r} {error}"))
+        cliente = kairos._cliente_kairos_mem({"project_id": PROYECTO, "_root": str(tmp_path)})
+        salidas.append(("uso64", json.dumps(cliente.call_tool("remember", {}, write=True), default=str)))
     return salidas, [], hogar
 
 
@@ -566,7 +564,7 @@ def _flujo_subproceso_mem(script, opciones, arnes, tmp_path, respuestas, fase="e
     return [("stdout", r.stdout), ("stderr", r.stderr)], [raiz], hogar, registro
 
 
-_VERSION_CON_CANARIO = {"exit": 0, "stdout": {"version": CLAVE, "contract": "1", "contracts": {"cli": "1", "memory": "1"}}}
+_VERSION_CON_CANARIO = {"fuera_de_contrato": True, "exit": 0, "stdout": {"version": CLAVE, "contract": "1", "contracts": {"cli": "1", "memory": "1"}}}
 
 
 def flujo_mem_doctor(arnes, tmp_path, kairos):

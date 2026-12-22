@@ -44,8 +44,9 @@ def proyecto(tmp_path, monkeypatch):
 
 
 def instalar(raiz, monkeypatch):
-    estado = {"logged_in": True, "project_id": "demo", "capture": True,
-              "permissions": ["read", "write", "publish", "validate"]}
+    estado = {"logged_in": True, "resource": "https://kairos.example.com", "project_id": "demo",
+              "scopes": ["read", "write"], "expires_at": None, "capture": True, "kind": "oauth",
+              "permissions": ["read", "write", "publish", "validate"], "features": None, "checked_at": None}
     _, registro, entorno = doble.crear_doble_cli(
         raiz / "bin", {"status": {"exit": 0, "stdout": estado}})
     for clave, valor in entorno.items():

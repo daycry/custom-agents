@@ -15,8 +15,7 @@ AHORA = datetime(2026, 12, 17, 12, 0, tzinfo=timezone.utc)
 
 
 def _salud(kairos, doble, tmp_path, monkeypatch, caduca_en=None, **estado):
-    datos = {**STATUS, **estado}
-    datos.pop("expires_at")
+    datos = {**STATUS, **estado, "expires_at": None}
     if caduca_en is not None:
         datos["expires_at"] = (AHORA + caduca_en).strftime("%Y-%m-%dT%H:%M:%SZ")
     registro = doble({"status": {"exit": 0, "stdout": datos}})
@@ -62,7 +61,7 @@ def test_sin_expires_at_no_hay_error_ni_aviso(kairos, doble, tmp_path, monkeypat
 
 
 def test_un_expires_at_ilegible_no_genera_aviso(kairos, doble, tmp_path, monkeypatch):
-    registro = doble({"status": {"exit": 0, "stdout": {**STATUS, "expires_at": "mañana"}}})
+    registro = doble({"status": {"exit": 0, "stdout": {**STATUS, "expires_at": "mañana"}, "fuera_de_contrato": True}})
     monkeypatch.setattr(kairos, "_ahora", lambda: AHORA)
     assert _fila(kairos.health(_cfg(tmp_path)), "credencial") is None
 

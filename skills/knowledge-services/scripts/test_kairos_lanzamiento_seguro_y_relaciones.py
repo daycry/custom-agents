@@ -154,7 +154,7 @@ def test_el_node_de_install_json_si_es_un_exe_absoluto_existente_se_usa(kairos, 
 @pytest.mark.parametrize("valor", ["Infinity", "-Infinity", "NaN", "1e999"])
 def test_un_retry_after_no_finito_se_descarta_sin_lanzar(kairos, tmp_path, monkeypatch, valor):
     cuerpo = '{"error":{"code":"transient","message":"x","http_status":429,"retry_after":%s}}' % valor
-    _, _, env = crear_doble_cli(tmp_path / "bin", {"call:remember": {"exit": 5, "stdout": cuerpo}})
+    _, _, env = crear_doble_cli(tmp_path / "bin", {"call:remember": {"exit": 5, "stdout": cuerpo, "fuera_de_contrato": True}})
     for clave, v in env.items():
         monkeypatch.setenv(clave, v)
     cliente = kairos._cliente_kairos_mem({"project_id": "mi-proyecto", "_root": str(tmp_path)})

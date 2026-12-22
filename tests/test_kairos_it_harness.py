@@ -913,3 +913,33 @@ def test_un_fallo_de_limpieza_tras_una_captura_fallida_avisa_sin_depuracion(cli,
     assert result.returncode == 1
     assert final_line(result) == "kairos-it: FALLO estado episódico: falló un trabajo del evento de prueba"
     assert re.search(r"^kairos-it: AVISO limpieza: .*evento de prueba", result.stderr, re.MULTILINE), result.stderr
+
+
+def ajustes_delegacion(tmp_path, **cambios):
+    fichero = tmp_path / "credencial.key"
+    fichero.write_text(READ_KEY, encoding="utf-8")
+    return {"KAIROS_IT_URL": "http://127.0.0.1:9", "KAIROS_IT_PROJECT": PROJECT,
+            "KAIROS_IT_MEM_BIN": str(tmp_path / "no-existe.mjs"), "KAIROS_IT_MEM_KEY_FILE": str(fichero), **cambios}
+
+
+@pytest.mark.parametrize("ausente", ["KAIROS_IT_MEM_BIN", "KAIROS_IT_MEM_KEY_FILE"])
+def test_delegacion_se_omite_si_falta_su_configuracion(cli, tmp_path, ausente):
+    run, _ = cli
+    result = run("--fase", "delegacion", settings=ajustes_delegacion(tmp_path, **{ausente: ""}))
+    assert result.returncode == 0 and "OMITIDO" in result.stdout, result.stdout + result.stderr
+
+
+def test_delegacion_no_sale_a_un_host_remoto_sin_autorizacion(cli, tmp_path):
+    run, _ = cli
+    result = run("--fase", "delegacion", settings=ajustes_delegacion(tmp_path, KAIROS_IT_URL="https://kairos.example.com"))
+    assert result.returncode == 1 and "FALLO requisito" in result.stdout, result.stdout + result.stderr
+    assert "comprobaciones" not in result.stdout
+
+
+def test_delegacion_informa_de_cada_fallo_sin_mostrar_la_credencial(cli, tmp_path):
+    run, scratch = cli
+    result = run("--fase", "delegacion", settings=ajustes_delegacion(tmp_path))
+    salida = result.stdout + result.stderr
+    assert result.returncode == 1, salida
+    assert "negociacion_de_version: FALLO" in salida and "servidor_caido_conserva_el_sobre: FALLO" in salida
+    assert READ_KEY not in salida and "credencial.key" not in salida and not list(scratch.iterdir())

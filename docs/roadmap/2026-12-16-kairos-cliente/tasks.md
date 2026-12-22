@@ -1703,7 +1703,7 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - **Previsión IA**: 1,98M in / 172k out tok · 17 €
 - **Dependencias**: `kairos-mem` v1.0.0 publicado e imagen del servidor de Kairos fijada por digest (externo)
 - **Tipo**: validación
-- **Archivos**: `tests/integration/kairos-it.py`, `skills/knowledge-services/backends/kairos.py`, `docs/roadmap/2026-12-16-kairos-cliente/testing/kairos-mem-validacion.md`
+- **Archivos**: `tests/integration/kairos-it.py`, `skills/knowledge-services/backends/kairos.py`, `docs/roadmap/2026-12-16-kairos-cliente/testing/kairos-mem-validacion.md`, `tests/integration/kairos_delegacion.py`, `tests/test_kairos_it_harness.py`, `.gitattributes`, `skills/knowledge-services/references/kairos.md`, `skills/knowledge-services/scripts/fixtures/kairos_mem_cli_v1/**`, `skills/knowledge-services/scripts/fixtures/kairos_mem_contrato.py`, `skills/knowledge-services/scripts/fixtures/kairos_mem_doble.py`, `skills/knowledge-services/scripts/test_kairos_*.py`, `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py`, `agent-kits/shared/test_captura_delegada_en_kairos_mem.py`, `agent-kits/shared/test_seguridad_transversal_kairos_cliente.py`, `CHANGELOG.md`, `CHANGELOG.es.md` (añadidos al vendorizar el contrato y corregir el doble)
 - **Cubre (tests)**: —
 - **Revisión**: Lente C (seguridad) obligatoria
 - **Verificación**:
@@ -1720,6 +1720,8 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - [ ] Corregir diferencias con el doble
 
 **Notas**: Alcance tras el reparto de la memoria (2026-12-17): solo detección, `version --json` y `call`; la validación del contrato de memoria es de `memoria-proveedor`. BLOQUEADA externamente: no se implementa en este ciclo. Antes «Validación con Kairos real de F4 (K4)». `roadmap-sync.py --cerrar` exige todas las tareas cerradas, así que al cerrar F1-F8 el orquestador la traslada a una iniciativa propia con una cancelación autorizada y motivo explícito (decisión del usuario). Lente C obligatoria al corregir la delegación.
+
+- RED: `test_kairos_mem_contrato_cli.py` falló con 23 failed, 27 passed, y `kairos-it.py --fase delegacion` contra kairos-mem 1.0.0 real con 11 FALLO de 15: `la salud no trae la fila «proyecto»` (pedía `login` sin enlace), `KairosMemError` en salida 64 · 2026-12-22
 
 ## Revisión de dos lentes — intento 1: T-32 - deuda verificada; 0 Critical ni Important; 3 Minor residuales al fix1 (shim con sufijo, corte de lineas en recertify, rutas personales) (T-32)
 

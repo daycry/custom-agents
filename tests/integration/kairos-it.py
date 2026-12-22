@@ -137,11 +137,11 @@ def prepare_approved(root, slug):
     return approved
 
 
-def run_sync(root, script_name, check, *options):
+def run_sync(root, script_name, check, *options, plazo=15):
     script = ROOT / "skills/knowledge-services/scripts" / script_name
     env = {name: value for name, value in os.environ.items() if not name.startswith("KAIROS_IT_")}
     result = subprocess.run([sys.executable, str(script), "--root", str(root), "--backend", "integracion", *options],
-                            env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+                            env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=plazo)
     if result.returncode:
         raise CheckFailed(check, f"{script_name} no pudo sincronizar la entrada de prueba")
 
@@ -219,8 +219,9 @@ def debug_event(operation, client, event, *, response=None, **outcome):
         return value
 
     endpoint = None
-    if client._url:
-        parts = urlsplit(client._url)
+    url = getattr(client, "_url", None)  # el cliente de kairos-mem no conoce la URL
+    if url:
+        parts = urlsplit(url)
         host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
         port = parts.port if parts.port is not None else (443 if parts.scheme == "https" else 80)
         endpoint = safe_text(f"{parts.scheme}://{host}:{port}{parts.path or '/'}")
@@ -462,11 +463,25 @@ def main():
         "y agotar el plazo de lectura de 5 s. "
         "Las fases que escriben eventos requieren capture_mode summary o full configurado "
         "por un admin y permisos del dueño de la clave de escritura. "
-        "Declara el worker en marcha con KAIROS_IT_WORKER=1."
+        "Declara el worker en marcha con KAIROS_IT_WORKER=1. "
+        "La fase delegacion usa KAIROS_IT_URL, KAIROS_IT_PROJECT, KAIROS_IT_MEM_BIN (ruta del CLI kairos-mem) y "
+        "KAIROS_IT_MEM_KEY_FILE (fichero con la credencial) en lugar de las claves; borra sus eventos con una lápida."
     ))
     checks = {"lectura": check_read, "publicacion": check_publication, "episodica": check_episodes, "hechos": check_hechos}
-    parser.add_argument("--fase", choices=(*checks, "contratos", "todo"), required=True)
+    parser.add_argument("--fase", choices=(*checks, "contratos", "delegacion", "todo"), required=True)
     phase = parser.parse_args().fase
+    if phase == "delegacion":
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import kairos_delegacion
+        if not all(os.environ.get(name, "").strip() for name in kairos_delegacion.ENV_DELEGACION):
+            print("kairos-it: OMITIDO (faltan KAIROS_IT_* de la fase delegacion)")
+            return 0
+        nonce = os.environ.get("KAIROS_IT_NONCE") or uuid4().hex
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", nonce):
+            print("kairos-it: FALLO requisito: KAIROS_IT_NONCE no es válido")
+            return 1
+        print(f"kairos-it: nonce={nonce}", flush=True)
+        return kairos_delegacion.fase_delegacion(sys.modules[__name__], nonce)
 
     url, project, read_key, write_key = (os.environ.get(name, "").strip() for name in REQUIRED_ENV)
     if not all((url, project, read_key, write_key)):

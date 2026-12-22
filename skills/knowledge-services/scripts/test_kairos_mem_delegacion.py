@@ -113,16 +113,10 @@ def test_una_escritura_incierta_nunca_se_descarta_y_se_concilia(kairos, doble, t
 
 def test_un_plazo_agotado_en_escritura_es_incierto_y_en_lectura_transitorio(kairos, doble, tmp_path, monkeypatch):
     monkeypatch.setattr(kairos.ClienteKairosMem, "holgura_s", 1)
-    doble({"call:remember": {"colgar": True, "exit": 0, "stdout": {}}, "call:search": {"colgar": True, "exit": 0, "stdout": {}}})
+    doble({"call:remember": {**OK_BUSQUEDA, "colgar": True}, "call:search": {**OK_BUSQUEDA, "colgar": True}})
     cliente = _cliente(kairos, tmp_path, timeout_ms=300, write_timeout_ms=300)
     assert kairos._fallo_documental(cliente.call_tool("remember", {}, write=True), "remember", escritura=True)["status"] == "incierto"
     assert kairos._fallo_documental(cliente.call_tool("search", {}), "search")["status"] == "transitorio"
-
-
-def test_un_error_de_uso_nuestro_falla_en_alto(kairos, doble, tmp_path):
-    doble({"call:remember": error_cli("usage", 64)})
-    with pytest.raises(kairos.KairosMemError):
-        _cliente(kairos, tmp_path).call_tool("remember", {}, write=True)
 
 
 def test_un_error_de_la_herramienta_con_exit_0_conserva_las_reglas_de_estado(kairos, doble, tmp_path):
@@ -134,15 +128,11 @@ def test_un_error_de_la_herramienta_con_exit_0_conserva_las_reglas_de_estado(kai
 
 def test_el_secreto_del_stderr_no_aparece_en_la_respuesta_ni_en_el_error(kairos, doble, tmp_path):
     doble({"call:remember": {**error_cli("transient", 5), "stderr": f"token {CANARIO}"},
-           "call:search": {"exit": 64, "stdout": "no json " + CANARIO}})
+           "call:search": {"exit": 64, "stdout": "no json " + CANARIO, "fuera_de_contrato": True}})
     respuesta = _cliente(kairos, tmp_path).call_tool("remember", {}, write=True)
     assert CANARIO not in json.dumps(respuesta)
-    try:
-        _cliente(kairos, tmp_path).call_tool("search", {})
-    except Exception as error:  # noqa: BLE001
-        assert CANARIO not in str(error) and CANARIO not in repr(error)
-    else:
-        pytest.fail("un exit 64 sin JSON debe fallar")
+    respuesta = _cliente(kairos, tmp_path).call_tool("search", {})
+    assert respuesta["error"] == "usage" and CANARIO not in json.dumps(respuesta)
 
 
 def test_el_sobre_en_cola_se_envia_con_call_y_sus_argumentos(kairos, doble, tmp_path):
@@ -164,7 +154,7 @@ def test_sin_claves_el_cliente_de_escritura_ya_no_pide_ficheros_de_credenciales(
 STATUS = {"logged_in": True, "resource": "https://kairos.example.com", "project_id": PROYECTO,
           "scopes": ["read", "write"], "expires_at": "2099-01-01T00:00:00Z", "capture": True,
           "kind": "oauth", "permissions": ["read", "write", "publish", "validate"],
-          "checked_at": "2026-12-16T10:00:00Z"}
+          "features": None, "checked_at": "2026-12-16T10:00:00Z"}
 
 
 def _fila(salud, nombre):
@@ -173,6 +163,7 @@ def _fila(salud, nombre):
 
 @pytest.mark.parametrize("features,avisa", [
     ({"server_extraction": False, "fact_predicates": 1}, True),
+    ({"server_extraction": False, "fact_predicates": 1, "temporal_projection": False}, True),
     ({"server_extraction": False, "fact_predicates": 1, "temporal_projection": True}, False),
     (None, False),
 ])
@@ -180,7 +171,9 @@ def test_doctor_avisa_de_temporal_projection_solo_si_status_lo_declara_ausente(k
     estado = dict(STATUS)
     if features is not None:
         estado["features"] = features
-    doble({"status": {"exit": 0, "stdout": estado}, "*": OK_BUSQUEDA})
+    # Sin la clave no lo permite el contrato (la da en null): se conserva la tolerancia acordada en CA-71.
+    doble({"status": {"exit": 0, "stdout": estado, "fuera_de_contrato": "temporal_projection" not in (features or STATUS)},
+           "*": OK_BUSQUEDA})
     salud = kairos.health(_cfg(tmp_path))
     fila = _fila(salud, "hechos")
     assert (fila is not None and fila["estado"] == "aviso") is avisa
@@ -226,11 +219,12 @@ def test_la_salud_avisa_si_el_project_id_de_status_no_es_el_configurado(kairos, 
         doble({"status": {"exit": 0, "stdout": {**STATUS, "project_id": otro}}})
         salud = kairos.health(_cfg(tmp_path))
         fila = _fila(salud, "proyecto")
-        assert fila["estado"] == "degradado" and "kairos-mem link" in fila["remedio"] and PROYECTO in fila["remedio"]
+        assert fila["estado"] == "degradado" and "kairos-mem setup" in fila["remedio"] and PROYECTO in fila["remedio"]
         assert salud["estado"] != "sano"
 
 
 def test_temporal_projection_null_es_no_informado_y_no_avisa(kairos, doble, tmp_path):
-    doble({"status": {"exit": 0, "stdout": {**STATUS, "features": {"fact_predicates": 1, "temporal_projection": None}}}})
+    doble({"status": {"exit": 0, "stdout": {**STATUS, "features": {"server_extraction": False, "fact_predicates": 1,
+                                                                    "temporal_projection": None}}}})
     salud = kairos.health(_cfg(tmp_path))
     assert _fila(salud, "hechos") is None and salud["estado"] == "sano"

@@ -1,0 +1,30 @@
+{
+  "origen": "https://github.com/daycry/kairos-mem",
+  "ruta": "contracts/cli/v1",
+  "commit": "ead2de246635a89a106a7802dc095490a1115b9b",
+  "version": "1.0.0",
+  "notas": "Copia byte a byte de los esquemas, los codigos de salida y los ejemplos; el README del contrato no se copia. Pendiente de repetir con la etiqueta de la version publicada.",
+  "sha256": {
+    "call-result.schema.json": "a978a5fa5b37cba177394fb57d2f3aaace74bdf116fc53c337ca8bd46608fa90",
+    "error.schema.json": "4baa0742bbfc9d834a187be8434b82517372a61476beac1c65267087724669b1",
+    "examples/call.ok.json": "1428364dcc4b3f028029489ce5a1319dbad101eaeda0bd41934e02bdab330cf1",
+    "examples/call.tool-error.json": "985d1889b33654db424a0bb26c4ef3a3c9b604ec16883507242bd5257093eb81",
+    "examples/error.expired.json": "02cef6bbff9dce97a6c988f28471488a73a6701b6f441458362fa25609b738c2",
+    "examples/error.insufficient-scope.json": "139f963a6de761cd25ef99776bf566dbe19c70e2f9b2a7e74fc8bd248b74238d",
+    "examples/error.not-logged-in.json": "f1289e957cfee4e8a81b372fdcbd9d6ae0cff5f76832fc066d139e9970fd0cea",
+    "examples/error.project-mismatch.json": "8599bef3711158b4e5ef2d1175dc1516b4a72f283121919bc8003b9bb85621a5",
+    "examples/error.rejected.json": "2ced04c2a8fbcf9fee9955b8db1f01ad2dc2a4806c8457e85660c458d5998c04",
+    "examples/error.transient.json": "aaf7cb530c63e084fdd361b4a73f32276d005046f73ae280fb0e530f79c77811",
+    "examples/error.uncertain.json": "1a93e469148a83b721d0e95b572fc76a311eafd014a5bc032bf97e1e48aa7f1b",
+    "examples/error.usage.json": "5d7626eb704339238d5ca72bed776a7e87e34293e672756094033becd5305c7b",
+    "examples/status.logged-in-capturing.json": "4d045ff06e26afd91e91f991016d8d74461d709d145aa82375f059910acd88fe",
+    "examples/status.not-logged-in-no-binding.json": "06403be6cac24d6a5434cdddfc5043047b8fc9f0cc5b0a18b5ef1222de560643",
+    "examples/status.project-not-in-token.json": "e25f74635fda69e91c5a38575a8311f6c101ba2403354c2f39ee0d724441e144",
+    "examples/token.ok.json": "ca36d77aaf93f860e2eabe69c0fef01079c436f5f4de1b43647b7ccd9f0ffe28",
+    "examples/version.ok.json": "dbd59157c512dc097986b2a7a9cabc8c6120e569d6d0d769af5c4e29d8571721",
+    "exit-codes.json": "c0e6f8a602752acfeaba1e3d586fb94dded151993fc14a733e4f624c5351e0ea",
+    "status.schema.json": "fd5f201d4abb36a208586a9afa0539f406ad31723193099601c3a302279d0e94",
+    "token.schema.json": "1002dbfd1f1e34b1fd6202b65a56040fd5ae2530f508677f6f57b9b87b86d12d",
+    "version.schema.json": "1cebf863b6d2c04e8b702f8109c08e5d1c38f26436c5c47f5acfa9f382869a90"
+  }
+}

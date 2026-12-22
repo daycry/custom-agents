@@ -7,11 +7,13 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
+from kairos_mem_contrato import ejemplos  # noqa: E402
 from kairos_mem_doble import crear_doble, crear_doble_cli  # noqa: E402
 from test_backends_init import binit  # noqa: E402
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="requiere Node")
 OK = {"cli": "1", "memory": "1"}
+ESTADO = {**ejemplos()["status.logged-in-capturing"]["stdout"], "project_id": "mi-proyecto"}
 
 
 @pytest.fixture
@@ -100,7 +102,7 @@ def test_ausente_error_instala_sin_modo_heredado(kairos, tmp_path):
 
 
 def test_salida_no_cero_o_json_roto_error(kairos, tmp_path):
-    malo = crear_doble(tmp_path / "m", salida=5, cuerpo={"error": "transient"})
+    malo = crear_doble(tmp_path / "m", salida=5, cuerpo={"error": "transient"}, fuera_de_contrato=True)
     with pytest.raises(kairos.KairosMemError):
         kairos.negociar_kairos_mem(_entorno(tmp_path, KAIROS_MEM_BIN=str(malo)), tmp_path / "h")
 
@@ -136,7 +138,7 @@ def test_sin_kairos_mem_el_adaptador_da_el_error_claro_en_arranque_lectura_y_doc
 
 
 def test_la_fila_de_doctor_muestra_el_estado_y_las_versiones_de_los_contratos(kairos, tmp_path, monkeypatch):
-    _, _, env = crear_doble_cli(tmp_path / "ok", {"status": {"exit": 0, "stdout": {"logged_in": True, "permissions": ["read"]}}})
+    _, _, env = crear_doble_cli(tmp_path / "ok", {"status": {"exit": 0, "stdout": {**ESTADO, "permissions": ["read"]}}})
     monkeypatch.setenv("KAIROS_MEM_BIN", env["KAIROS_MEM_BIN"])
     monkeypatch.setenv("KAIROS_DOBLE_CFG", env["KAIROS_DOBLE_CFG"])
     salud = kairos.health({"project_id": "mi-proyecto", "_root": str(tmp_path)})
