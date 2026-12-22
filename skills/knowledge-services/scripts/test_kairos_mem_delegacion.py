@@ -7,6 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 from kairos_mem_doble import crear_doble_cli, error_cli, llamadas as _llamadas  # noqa: E402
+from reloj_inspeccion import parar_reloj_de_inspeccion  # noqa: E402
 from test_backends_init import binit  # noqa: E402
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="requiere Node")
@@ -22,8 +23,10 @@ def llamadas(registro):
 
 
 @pytest.fixture
-def kairos():
-    return binit.cargar_adaptador("kairos")
+def kairos(monkeypatch):
+    adaptador = binit.cargar_adaptador("kairos")
+    parar_reloj_de_inspeccion(adaptador, monkeypatch)
+    return adaptador
 
 
 @pytest.fixture
