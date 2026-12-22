@@ -1684,6 +1684,13 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - RED: `test_cualquier_proveedor_declarado_recibe_la_captura_sin_cambiar_el_detector` falló con `FileNotFoundError` (no existe el detector genérico) y `test_nucleo_sin_backend_concreto[doctor.py]` con `['kairos']`: el núcleo nombraba un backend (18 failed) · 2026-12-22
 - RED: `test_una_cola_vacia_que_no_dio_tiempo_a_inspeccionar_queda_sin_comprobar` falló con `degradado` en vez de `aviso`: con la cola vacía y el plazo de 0,25 s vencido, `/doctor` culpaba a la cola (3 failed, 6 passed) · 2026-12-22
 - RED: `test_captura_delegada_en_kairos_mem.py::test_doctor_informa_de_la_captura_delegada_con_kairos_mem` falló con el aviso ausente en las filas de salud · 2026-12-21
+- RED fix1 (revisión, intento 1): `python -m pytest -q agent-kits/shared/test_sesion_capturada_por_otro_plugin.py agent-kits/shared/test_captura_delegada_en_kairos_mem.py`, con los hooks reales de kairos-mem 1.0.0 → `68 failed, 82 passed in 340.33s` · 2026-12-22. Por hallazgo:
+  - H1 (OpenCode), H2 (Claude) y H4 (Codex): `test_con_el_plugin_habilitado_pero_sin_ejecutarse_la_sesion_acaba_en_una_entrada` falló en los tres runtimes con 0 entradas en vez de 1. H2 también en `test_habilitar_el_plugin_con_la_sesion_abierta_no_pierde_ni_deja_varado_nada`.
+  - H3: `test_un_enlace_roto_del_plugin_no_pierde_la_sesion` (BOM, sin `schema` y coma sobrante) falló con 0 entradas en vez de 1.
+  - H5: `test_solo_se_encola_y_se_envia_la_sesion_que_el_otro_plugin_no_capturo` falló en sus 3 casos, sin runtime en el entorno.
+  - H6: `test_doctor_dice_quien_captura_sin_memoria_externa_configurada[True]` falló sin el aviso en el bloque de journal. H7: `test_leer_la_configuracion_de_opencode_tiene_coste_lineal` falló con comilla y con comentario sin cerrar.
+  - H8: cubierto por la cola que vuelve a vaciarse en H2. H10: `test_un_plugin_registrado_sin_su_carpeta_no_se_da_por_habilitado`. H11: `test_los_registros_antiguos_se_purgan_con_el_plugin_habilitado` falló con y sin `sesion.journal: false`.
+  - Hooks reales de los dos plugins: `test_con_los_hooks_reales_de_los_dos_plugins_hay_una_sola_captura[capturada]` falló con 1 entrada en vez de 0.
 
 ---
 

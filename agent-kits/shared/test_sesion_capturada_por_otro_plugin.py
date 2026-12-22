@@ -1,0 +1,420 @@
+"""Una sesión solo se descarta cuando el plugin que la captura lo confirma para ESA sesión.
+
+Los hooks de turno y cierre guardan siempre; la pregunta se hace al convertir lo guardado en una entrada o al
+encolar y enviar el episodio. Sin respuesta clara se conserva la nuestra: duplicar es mejor que perder."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+
+from test_captura_delegada_en_kairos_mem import (ACTIVACIONES, AVISO, DATOS, PLUGIN, ROOT, SHARED, cargar,  # noqa: F401
+                                                 cfg, encolar_sesion, escribir, habilitar, hooks, kairos, proyecto)
+
+sys.path.insert(0, str(DATOS))
+import kairos_mem_contrato as contrato  # noqa: E402
+from kairos_mem_doble import crear_doble_cli, error_cli, llamadas  # noqa: E402
+
+NODE = shutil.which("node")
+SID = "demo"
+STATUS = contrato.ejemplos()["status.logged-in-capturing"]["stdout"]
+con_node = pytest.mark.skipif(not NODE, reason="El doble de la CLI requiere Node")
+
+
+def capturada(valor, **campos):
+    return {"exit": 0, "stdout": {**STATUS, "session_captured": valor, **campos}}
+
+
+@pytest.fixture
+def cli(proyecto, tmp_path, monkeypatch):
+    """Instala un doble de la CLI con la respuesta dada a `status`; devuelve el registro de llamadas."""
+    escribir(proyecto / ".claude/dev.json", {"sesion": {"journal": {"replay": {"budgetMs": 5000, "max": 50}}}})
+    monkeypatch.setenv("PATH", str(Path(NODE).parent) if NODE else "")
+
+    def instalar(respuesta):
+        _, registro, entorno = crear_doble_cli(tmp_path / "bin", {"status": respuesta})
+        for clave, valor in entorno.items():
+            monkeypatch.setenv(clave, valor)
+        return registro
+
+    return instalar
+
+
+def turno(raiz, sid=SID, texto="Consultar el estado del plan"):
+    return cargar(SHARED / "journal-prompt.py").capture(str(raiz), {"session_id": sid, "prompt": texto})
+
+
+def cierre(raiz, sid=SID):
+    return cargar(SHARED / "journal-capture.py").capture_end(str(raiz), hooks.session_end(raiz, sid))
+
+
+def log(raiz, sid=SID):
+    return raiz / f".claude/session-prompts-{sid}.log"
+
+
+def reproducir(raiz, **opciones):
+    return cargar(SHARED / "journal.py").replay(str(raiz), ia="no", **opciones)
+
+
+def arrancar(raiz, runtime="claude"):
+    contexto = cargar(ROOT / "hooks" / "session-context.py")
+    return contexto.compose({"source": "startup", "session_id": "nueva"}, root=str(raiz), runtime=runtime)
+
+
+def activar(runtime, tmp_path, raiz):
+    if runtime == "codex":
+        destino = tmp_path / ".codex/config.toml"
+        destino.parent.mkdir()
+        destino.write_text(f'[plugins."{PLUGIN}"]\nenabled = true', encoding="utf-8")
+    else:
+        ACTIVACIONES[runtime](tmp_path, raiz)
+
+
+def huerfana(raiz, sid=SID):
+    """Turno registrado hace tres días y sin cierre."""
+    turno(raiz, sid)
+    antes = time.time() - 3 * 86400
+    os.utime(log(raiz, sid), (antes, antes))
+
+
+# --- no se pierde ninguna sesión que el otro plugin no capturó ---
+
+@con_node
+@pytest.mark.parametrize("respuesta", [False, None], ids=["no", "no_se_sabe"])
+@pytest.mark.parametrize("runtime", ["claude", "codex", "opencode"])
+def test_con_el_plugin_habilitado_pero_sin_ejecutarse_la_sesion_acaba_en_una_entrada(
+        proyecto, tmp_path, monkeypatch, cli, runtime, respuesta):
+    # OpenCode puede cargar un plugin con una forma que no ejecuta; Codex, uno con los hooks sin aprobar.
+    monkeypatch.setenv("CUSTOM_AGENTS_RUNTIME", runtime)
+    activar(runtime, tmp_path, proyecto)
+    cli(capturada(respuesta))
+    turno(proyecto)
+    cierre(proyecto)
+    arrancar(proyecto, runtime)
+    assert len(hooks.entradas_journal(proyecto)) == 1
+
+
+@con_node
+def test_habilitar_el_plugin_con_la_sesion_abierta_no_pierde_ni_deja_varado_nada(proyecto, tmp_path, cli):
+    cli(capturada(False))
+    turno(proyecto, "anterior")
+    cierre(proyecto, "anterior")
+    turno(proyecto)
+    habilitar(tmp_path / ".claude")
+    turno(proyecto, texto="Segundo turno")
+    cierre(proyecto)
+    arrancar(proyecto)
+    assert len(hooks.entradas_journal(proyecto)) == 2
+    assert not hooks.outbox_pendientes(proyecto)
+
+
+@con_node
+@pytest.mark.parametrize("contenido", [b"\xef\xbb\xbf{}", b"{}", b'{"schema": 1,}'],
+                         ids=["bom", "sin_schema", "coma_sobrante"])
+def test_un_enlace_roto_del_plugin_no_pierde_la_sesion(proyecto, tmp_path, cli, contenido):
+    habilitar(tmp_path / ".claude")
+    escribir(proyecto / ".kairos/project.json", {})
+    (proyecto / ".kairos/project.json").write_bytes(contenido)
+    cli(error_cli("usage", 64))
+    turno(proyecto)
+    cierre(proyecto)
+    arrancar(proyecto)
+    assert len(hooks.entradas_journal(proyecto)) == 1
+
+
+# --- qué respuestas descartan y cuáles no ---
+
+@con_node
+@pytest.mark.parametrize("camino", ["cierre", "huerfana", "manual"])
+def test_una_sesion_confirmada_no_deja_entrada_ni_estado(proyecto, cli, camino, monkeypatch, capsys):
+    monkeypatch.delenv("CUSTOM_AGENTS_RUNTIME")   # la pregunta no depende del runtime ni del perfil
+    registro = cli(capturada(True))
+    if camino == "huerfana":
+        huerfana(proyecto)
+    else:
+        turno(proyecto)
+    if camino == "manual":
+        journal = cargar(SHARED / "journal.py")
+        assert journal.main(["write", "--root", str(proyecto), "--session-id", SID]) == 0
+        salida = capsys.readouterr()
+        assert not salida.out and "kairos-mem" in salida.err
+    else:
+        if camino == "cierre":
+            cierre(proyecto)
+        resumen = reproducir(proyecto, con_recover=True)
+        assert resumen["descartadas"] == 1 and "kairos-mem" in resumen["motivos_descartadas"][0]["motivo"]
+    assert not hooks.entradas_journal(proyecto)
+    assert not log(proyecto).exists()
+    assert not hooks.outbox_pendientes(proyecto) and not hooks.outbox_pendientes(proyecto, "dead-letter")
+    if camino == "cierre":
+        manifiesto, = (proyecto / ".claude/journal/done").glob("*.manifest.json")
+        assert "kairos-mem" in manifiesto.read_text(encoding="utf-8")
+    orden, = [llamada["argv"] for llamada in llamadas(registro)]
+    assert orden[:-1] == ["status", "--json", "--root", str(proyecto), "--session-id", SID, "--session-at"]
+    assert cargar(SHARED / "captura-delegada.py").INSTANTE.fullmatch(orden[-1])
+
+
+CONSERVAN = {
+    "false": capturada(False),
+    "null": capturada(None),
+    "sin_el_campo": {"exit": 0, "stdout": STATUS},
+    "version_anterior": error_cli("usage", 64),
+    "error_con_true": {**capturada(True), "exit": 1, "fuera_de_contrato": True},
+    "valor_raro": {**capturada("true"), "fuera_de_contrato": True},
+    "numero": {**capturada(1), "fuera_de_contrato": True},
+    "sin_capture": {"exit": 0, "fuera_de_contrato": True, "stdout": {"session_captured": True}},
+    "no_es_json": {"exit": 0, "fuera_de_contrato": True, "stdout": "{"},
+    "lista": {"exit": 0, "fuera_de_contrato": True, "stdout": "[true]"},
+}
+
+
+@con_node
+@pytest.mark.parametrize("camino", ["cierre", "huerfana"])
+@pytest.mark.parametrize("caso", sorted(CONSERVAN))
+def test_cualquier_otra_respuesta_conserva_la_sesion(proyecto, tmp_path, cli, caso, camino):
+    habilitar(tmp_path / ".claude")
+    cli(CONSERVAN[caso])
+    if camino == "huerfana":
+        huerfana(proyecto)
+    else:
+        turno(proyecto)
+        cierre(proyecto)
+    reproducir(proyecto, con_recover=True)
+    assert len(hooks.entradas_journal(proyecto)) == 1
+
+
+def test_sin_la_cli_se_conserva_la_sesion(proyecto, tmp_path):
+    habilitar(tmp_path / ".claude")
+    turno(proyecto)
+    cierre(proyecto)
+    reproducir(proyecto)
+    assert len(hooks.entradas_journal(proyecto)) == 1
+
+
+@con_node
+def test_si_no_contesta_a_tiempo_se_conserva_la_sesion_y_no_se_repite_la_pregunta(proyecto, cli):
+    registro = cli({**capturada(True), "colgar": True})
+    for sid in ("una", "dos"):
+        turno(proyecto, sid)
+        cierre(proyecto, sid)
+    journal = cargar(SHARED / "journal.py")
+    journal.CONSULTA_PLAZO_S = 1.5
+    journal.replay(str(proyecto), ia="no")
+    assert len(hooks.entradas_journal(proyecto)) == 2
+    assert len(llamadas(registro)) <= 1
+
+
+@con_node
+@pytest.mark.parametrize("donde,entradas", [("repositorio", 0), ("enlace", 0), ("fuera", 1)])
+def test_la_captura_apagada_en_el_otro_plugin_solo_vale_donde_podria_capturar(proyecto, cli, donde, entradas):
+    if donde != "repositorio":
+        (proyecto / ".git").rmdir()
+    if donde == "enlace":
+        escribir(proyecto / ".kairos/project.json", {"schema": 1, "capture": "off"})
+    cli(capturada(None, capture=False))
+    turno(proyecto)
+    cierre(proyecto)
+    reproducir(proyecto)
+    assert len(hooks.entradas_journal(proyecto)) == entradas
+    assert not log(proyecto).exists()
+
+
+@con_node
+def test_un_contenido_aportado_a_mano_se_guarda_aunque_la_sesion_este_capturada(proyecto, tmp_path, cli):
+    registro = cli(capturada(True))
+    escribir(tmp_path / "mio.json", {"resumen": "Lo escribo yo"})
+    journal = cargar(SHARED / "journal.py")
+    journal.main(["write", "--root", str(proyecto), "--session-id", SID, "--enrich", str(tmp_path / "mio.json")])
+    assert len(hooks.entradas_journal(proyecto)) == 1
+    assert not llamadas(registro)
+
+
+# --- coste ---
+
+@con_node
+def test_turno_cierre_y_arranque_sin_pendientes_no_preguntan_nada(proyecto, tmp_path, cli):
+    habilitar(tmp_path / ".claude")
+    registro = cli(capturada(True))
+    arrancar(proyecto)
+    turno(proyecto)
+    cierre(proyecto)
+    cargar(SHARED / "journal.py").main(["status", "--json", "--root", str(proyecto)])
+    assert len(hooks.outbox_pendientes(proyecto)) == 1
+    assert not llamadas(registro)
+
+
+@con_node
+def test_se_pregunta_una_vez_por_sesion_y_ejecucion(proyecto, cli):
+    registro = cli(capturada(False))
+    for texto in ("Primer turno", "Segundo turno"):   # dos cierres de la misma sesión, uno por reanudación
+        turno(proyecto, texto=texto)
+        cierre(proyecto)
+    assert len(hooks.outbox_pendientes(proyecto)) == 2
+    reproducir(proyecto)
+    assert len(llamadas(registro)) == 1
+
+
+# --- episodios de sesión hacia la memoria externa ---
+
+@pytest.fixture
+def envios(kairos, monkeypatch):
+    cliente = Mock(spec=kairos.ClienteKairosMem)
+    cliente.call_tool.side_effect = lambda nombre, argumentos, write: {"result": {"structuredContent": {
+        **{clave: argumentos["event"][clave] for clave in ("event_id", "item_id", "version")}, "status": "accepted"}}}
+    monkeypatch.setattr(kairos, "_cliente_escritura", lambda cfg: (cliente, None))
+    return cliente.call_tool
+
+
+@con_node
+@pytest.mark.parametrize("respuesta,llega", [(True, False), (False, True), (None, True)], ids=["si", "no", "no_se_sabe"])
+def test_solo_se_encola_y_se_envia_la_sesion_que_el_otro_plugin_no_capturo(
+        kairos, cfg, cli, envios, tmp_path, monkeypatch, respuesta, llega):
+    monkeypatch.delenv("CUSTOM_AGENTS_RUNTIME")   # `episodic-sync.py` se lanza desde un terminal, sin runtime
+    habilitar(tmp_path / ".claude")
+    cli(capturada(None))
+    sobre, = encolar_sesion(kairos, cfg)
+    registro = cli(capturada(respuesta))
+    otro = cargar(ROOT / "skills/knowledge-services/backends/kairos.py")   # otra ejecución: vuelve a preguntar
+    assert len(encolar_sesion(otro, cfg)) == int(llega)
+    monkeypatch.setattr(otro, "_cliente_escritura", kairos._cliente_escritura)
+    resultado = otro.enviar(sobre, cfg)
+    assert envios.call_count == int(llega)
+    assert resultado["status"] == ("pendiente" if llega else "terminal")
+    assert len(llamadas(registro)) == 1   # la misma sesión al encolar y al enviar
+
+
+@con_node
+def test_el_informe_de_episodios_da_el_motivo_del_descarte(kairos, cfg, cli):
+    cli(capturada(True))
+    episodio = json.loads((DATOS / "ledger_hitos/journal.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    motivo = kairos.motivo_episodio(episodio, cfg)
+    assert motivo["accion"] == "descartar" and "kairos-mem" in motivo["motivo"]
+
+
+# --- limpieza de lo guardado ---
+
+@pytest.mark.parametrize("journal_apagado", [False, True], ids=["antiguos", "sin_journal"])
+def test_los_registros_antiguos_se_purgan_con_el_plugin_habilitado(proyecto, tmp_path, journal_apagado):
+    turno(proyecto, "vieja")
+    assert log(proyecto, "vieja").exists()
+    habilitar(tmp_path / ".claude")
+    if journal_apagado:
+        escribir(proyecto / ".claude/dev.json", {"sesion": {"journal": False}})
+    else:
+        antes = time.time() - 60 * 86400
+        os.utime(log(proyecto, "vieja"), (antes, antes))
+    turno(proyecto, "otra")
+    assert not log(proyecto, "vieja").exists()
+
+
+# --- presentación ---
+
+@pytest.mark.parametrize("activo", [True, False])
+def test_doctor_dice_quien_captura_sin_memoria_externa_configurada(proyecto, tmp_path, activo):
+    if activo:
+        habilitar(tmp_path / ".claude")
+    doctor = cargar(SHARED / "doctor.py")
+    lineas = json.dumps(doctor.bloque_journal(str(ROOT), str(proyecto)), ensure_ascii=False)
+    assert (AVISO in lineas) is activo
+    assert ("solo si" in lineas) is activo   # no promete la entrada: depende de que el otro plugin no la capture
+
+
+def test_doctor_no_da_por_averiado_un_journal_vacio_si_captura_otro_plugin(proyecto, tmp_path):
+    doctor = cargar(SHARED / "doctor.py")
+    assert doctor._journal(str(proyecto), 3)[0]["estado"] == doctor.AVISO
+    habilitar(tmp_path / ".claude")
+    assert doctor._journal(str(proyecto), 3)[0]["estado"] == doctor.INFO
+
+
+def test_doctor_avisa_de_que_el_plugin_habilitado_no_captura_fuera_de_un_repositorio(proyecto, tmp_path):
+    habilitar(tmp_path / ".claude")
+    (proyecto / ".git").rmdir()
+    lineas = json.dumps(cargar(SHARED / "doctor.py").bloque_journal(str(ROOT), str(proyecto)), ensure_ascii=False)
+    assert AVISO not in lineas and "kairos-mem no captura en esta carpeta" in lineas
+
+
+def test_un_plugin_registrado_sin_su_carpeta_no_se_da_por_habilitado(proyecto, tmp_path):
+    habilitar(tmp_path / ".claude")
+    detector = cargar(SHARED / "captura-delegada.py")
+    registro = tmp_path / ".claude/plugins/installed_plugins.json"
+    for carpeta, esperado in ((tmp_path, True), (tmp_path / "ausente", False)):
+        escribir(registro, {"plugins": {PLUGIN: [{"scope": "user", "installPath": str(carpeta)}]}})
+        assert (detector.delegada(str(proyecto), "claude") is not None) is esperado
+
+
+@pytest.mark.parametrize("relleno", ['{"a": "' + '\\"' * 40000, "{" + "/*a" * 40000], ids=["comilla", "comentario"])
+def test_leer_la_configuracion_de_opencode_tiene_coste_lineal(tmp_path, relleno):
+    detector = cargar(SHARED / "captura-delegada.py")
+    ruta = tmp_path / "opencode.jsonc"
+    tiempos = []
+    for kib in (16, 32, 64):
+        ruta.write_text(relleno[:kib * 1024], encoding="ascii")
+        muestras = []
+        for _ in range(3):
+            inicio = time.process_time_ns()
+            with pytest.raises(ValueError):
+                detector._json(str(ruta))
+            muestras.append(time.process_time_ns() - inicio)
+            if muestras[-1] > 10**9:
+                break
+        tiempos.append(min(muestras))
+    # Al cuadruplicar el tamaño, un coste lineal se multiplica por 4 y uno cuadrático por 16. El reloj de CPU de
+    # Windows avanza de 15,6 en 15,6 ms: por debajo de un paso la proporción no dice nada.
+    assert tiempos[2] <= 8 * max(tiempos[0], 15_625_000), tiempos
+
+
+# --- el límite entre los hooks y el otro plugin ---
+
+def test_lo_que_lanzan_los_hooks_para_preguntar_no_puede_usar_la_red():
+    """La consulta se elige en la declaración de proveedores: el recorrido estático de los hooks no la ve."""
+    egreso = cargar(ROOT / "tests/test_hook_network_egress.py")
+    declaracion = ROOT / "skills/knowledge-services/backends/proveedores-sesion.json"
+    consultas = [proveedor["consulta"] for proveedor in json.loads(declaracion.read_text(encoding="utf-8"))["proveedores"]
+                 if "consulta" in proveedor]
+    assert consultas
+    for nombre in consultas:
+        ruta = str(declaracion.with_name(nombre))
+        assert not {modulo.split(".")[0] for modulo in egreso._modulos_importados(ruta)} & {
+            "socket", "urllib", "http", "ssl", "requests", "httpx", "asyncio"}
+        assert not egreso._egress_por_ast(ruta)
+        codigo = egreso._codigo(ruta)
+        assert "--online" not in codigo and "'call'" not in codigo and "'token'" not in codigo
+
+
+# --- hooks reales de los dos plugins ---
+
+REAL = os.environ.get("CUSTOM_AGENTS_KAIROS_MEM_DIR")
+
+
+@con_node
+@pytest.mark.skipif(not REAL, reason="CUSTOM_AGENTS_KAIROS_MEM_DIR no apunta a una copia de kairos-mem")
+@pytest.mark.parametrize("ejecutado,entradas", [(True, 0), (False, 1)], ids=["capturada", "no_capturada"])
+def test_con_los_hooks_reales_de_los_dos_plugins_hay_una_sola_captura(proyecto, tmp_path, ejecutado, entradas):
+    binario = Path(REAL) / "bin/kairos-mem.mjs"
+    entorno = hooks.env_de(proyecto, tmp_path)
+    casa = str(tmp_path / "home")
+    entorno.update({clave: casa for clave in ("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "XDG_STATE_HOME",
+                                              "XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME")},
+                   KAIROS_MEM_BIN=str(binario), PATH=entorno["PATH"] + os.pathsep + str(Path(NODE).parent))
+    comun = {"session_id": SID, "cwd": str(proyecto), "transcript_path": str(proyecto / "no-existe.jsonl")}
+    for evento, propio, datos in (
+            ("SessionStart", None, {"source": "startup"}),
+            ("UserPromptSubmit", "user-prompt-capture.sh", {"prompt": "Consultar el estado del plan"}),
+            ("SessionEnd", "session-journal.sh", {"reason": "other"})):
+        carga = {**comun, "hook_event_name": evento, **datos}
+        if ejecutado:
+            subprocess.run([NODE, str(binario), "hook", "--runtime", "claude", "--event", evento], env=entorno,
+                           cwd=proyecto, input=json.dumps(carga), text=True, encoding="utf-8", capture_output=True,
+                           timeout=60, check=True)
+        if propio:
+            assert hooks.lanzador(propio, carga, entorno)[0] == 0
+    assert len(hooks.outbox_pendientes(proyecto)) == 1
+    codigo, _, errores = hooks.replay(proyecto, entorno)
+    assert codigo == 0, errores
+    assert len(hooks.entradas_journal(proyecto)) == entradas

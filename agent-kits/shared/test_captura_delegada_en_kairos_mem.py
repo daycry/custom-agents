@@ -1,4 +1,4 @@
-"""La activación de kairos-mem decide quién captura la sesión."""
+"""Los hooks guardan siempre; que kairos-mem esté habilitado solo decide lo que se muestra."""
 
 import importlib.util
 import json
@@ -102,23 +102,23 @@ def delegado(request, proyecto, monkeypatch, tmp_path):
     return caso in ("habilitado", "opencode") or (caso == "codex" and importlib.util.find_spec("tomllib") is not None)
 
 
-def test_turno_solo_se_registra_con_captura_propia(proyecto, delegado):
+def test_el_turno_se_registra_siempre(proyecto, delegado):
     comprobar_turno(proyecto, delegado)
 
 
 def comprobar_turno(proyecto, delegado):
+    """El detector dice quién captura y el turno queda guardado en cualquier caso."""
+    assert (cargar(SHARED / "captura-delegada.py").delegada(str(proyecto)) is not None) is delegado
     turno = cargar(SHARED / "journal-prompt.py")
     turno.capture(str(proyecto), {"session_id": "demo", "prompt": "Consultar el estado del plan"})
-    logs = list((proyecto / ".claude").glob("session-prompts-*.log"))
-    assert len(logs) == (0 if delegado else 1)
-    if logs:
-        assert json.loads(logs[0].read_text(encoding="utf-8"))
+    log, = (proyecto / ".claude").glob("session-prompts-*.log")
+    assert json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
 
 
-def test_cierre_solo_deja_sobre_de_journal_con_captura_propia(proyecto, delegado):
+def test_el_cierre_deja_siempre_su_sobre(proyecto, delegado):
     cierre = cargar(SHARED / "journal-capture.py")
     cierre.capture_end(str(proyecto), hooks.session_end(proyecto))
-    assert len(hooks.outbox_pendientes(proyecto)) == (0 if delegado else 1)
+    assert len(hooks.outbox_pendientes(proyecto)) == 1
     assert not list((proyecto / ".claude").glob("session-prompts-pendiente-*.json"))
     assert not hooks.entradas_journal(proyecto)
 
@@ -152,12 +152,12 @@ def encolar_sesion(kairos, cfg):
     return list(sobres.values())
 
 
-def test_solo_se_encola_el_episodio_de_sesion_con_captura_propia(kairos, cfg, delegado):
-    assert len(encolar_sesion(kairos, cfg)) == (0 if delegado else 1)
+def test_que_el_plugin_este_habilitado_no_basta_para_no_encolar_la_sesion(kairos, cfg, delegado):
+    assert len(encolar_sesion(kairos, cfg)) == 1
 
 
 @pytest.mark.parametrize("instalado", [True, False], ids=["con_kairos_mem", "sin_kairos_mem"])
-def test_solo_se_envia_la_sesion_ya_encolada_con_captura_propia(kairos, cfg, proyecto, monkeypatch, instalado):
+def test_que_el_plugin_este_habilitado_no_basta_para_no_enviar_la_sesion(kairos, cfg, proyecto, monkeypatch, instalado):
     sobre, = encolar_sesion(kairos, cfg)
     if instalado:
         habilitar(Path.home() / ".claude")
@@ -167,10 +167,8 @@ def test_solo_se_envia_la_sesion_ya_encolada_con_captura_propia(kairos, cfg, pro
     cliente.call_tool.return_value = {"result": {"structuredContent": {**recibo, "status": "accepted"}}}
     monkeypatch.setattr(kairos, "_cliente_escritura", lambda cfg: (cliente, None))
     resultado = kairos.enviar(sobre, cfg)
-    assert cliente.call_tool.call_count == (0 if instalado else 1)
-    if not instalado:
-        cliente.call_tool.assert_called_once_with("remember", {"event": evento}, write=True)
-        assert resultado["status"] == "pendiente"
+    cliente.call_tool.assert_called_once_with("remember", {"event": evento}, write=True)
+    assert resultado["status"] == "pendiente"
 
 
 NODE = shutil.which("node")
@@ -261,33 +259,8 @@ def test_opencode_usuario_jsonc(proyecto, tmp_path, monkeypatch):
     comprobar_turno(proyecto, True)
 
 
-@pytest.mark.parametrize("origen", ["startup", "resume", "drain"])
-def test_delegar_conserva_el_log_y_el_sobre_sin_replay(proyecto, monkeypatch, origen):
-    cierre = cargar(SHARED / "journal-capture.py")
-    cierre.capture_end(str(proyecto), hooks.session_end(proyecto))
-    sobre, = hooks.outbox_pendientes(proyecto)
-    ruta = proyecto / ".claude/journal/outbox" / sobre
-    previo = ruta.read_bytes()
-    log = proyecto / ".claude/session-prompts-demo.log"
-    log.write_bytes(b"previo")
+def test_los_hitos_se_envian_con_el_plugin_habilitado(kairos, cfg):
     habilitar(Path.home() / ".claude")
-    cierre.capture_end(str(proyecto), hooks.session_end(proyecto))
-    contexto = cargar(ROOT / "hooks" / "session-context.py")
-    contexto.compose({"source": origen}, runtime="claude", root=str(proyecto))
-    assert log.read_bytes() == b"previo"
-    assert ruta.read_bytes() == previo
-    assert not hooks.entradas_journal(proyecto)
-
-
-def test_la_delegacion_aplaza_sesiones_y_permite_hitos(kairos, cfg, proyecto, monkeypatch):
-    sobre, = encolar_sesion(kairos, cfg)
-    habilitar(Path.home() / ".claude")
-    assert kairos.motivo_episodio({"tipo": "sesion"}, cfg)["motivo"] == AVISO
-    assert kairos.politica_captura(dict(cfg, hitos=False)) == {
-        "permitida": False, "detalle": AVISO, "conciliar": False}
-    with patch.object(kairos, "_cliente_escritura", side_effect=AssertionError):
-        for operacion in (kairos.estado_remoto, kairos.enviar):
-            assert operacion(sobre, cfg) == {"status": "delegado", "causa": AVISO}
     hito = {"tipo": "hito", "slug": "demo", "origen": "decision", "artefacto": "design.md",
             "ocurrencia": 1, "fecha": "2026-12-01T15:00:00Z", "title": "Diseño", "content": (DATOS / "ledger_hitos/design.md").read_text(encoding="utf-8")}
     lote = {}
