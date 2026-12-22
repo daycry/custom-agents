@@ -30,6 +30,7 @@ doble = cargar(DATOS / "kairos_mem_doble.py")
 @pytest.fixture
 def proyecto(tmp_path, monkeypatch):
     raiz, _ = hooks.proyecto(tmp_path)
+    (raiz / ".git").mkdir()  # kairos-mem solo captura dentro de un repositorio
     for variable in ("HOME", "USERPROFILE"):
         monkeypatch.setenv(variable, str(tmp_path))
     monkeypatch.setenv("CLAUDE_PLUGIN_ROOT", str(ROOT))
@@ -289,6 +290,57 @@ def test_la_delegacion_aplaza_sesiones_y_permite_hitos(kairos, cfg, proyecto, mo
             patch.object(kairos, "_enviar_sobre", return_value=respuesta) as enviar:
         assert kairos.enviar(pendiente, cfg) == {"status": "pendiente"}
         enviar.assert_called_once()
+
+
+ACTIVACIONES = {
+    "claude": lambda perfil, raiz: habilitar(perfil / ".claude"),
+    "opencode": lambda perfil, raiz: escribir(raiz / "opencode.json", {"plugin": ["@daycry/kairos-mem"]}),
+}
+
+
+@pytest.mark.parametrize("runtime", sorted(ACTIVACIONES))
+def test_fuera_de_un_repositorio_no_se_delega(proyecto, tmp_path, monkeypatch, runtime):
+    monkeypatch.setenv("CUSTOM_AGENTS_RUNTIME", runtime)
+    ACTIVACIONES[runtime](tmp_path, proyecto)
+    (proyecto / ".git").rmdir()
+    comprobar_turno(proyecto, False)
+
+
+@pytest.mark.skipif(importlib.util.find_spec("tomllib") is None, reason="Sin tomllib nunca se delega en Codex")
+def test_codex_fuera_de_un_repositorio_no_delega(proyecto, tmp_path, monkeypatch):
+    monkeypatch.setenv("CUSTOM_AGENTS_RUNTIME", "codex")
+    cfg = tmp_path / ".codex/config.toml"
+    cfg.parent.mkdir()
+    cfg.write_text(f'[plugins."{PLUGIN}"]\nenabled = true', encoding="utf-8")
+    (proyecto / ".git").rmdir()
+    comprobar_turno(proyecto, False)
+
+
+@pytest.mark.parametrize("superior", [False, True], ids=["raiz", "carpeta_superior"])
+def test_sin_repositorio_solo_basta_el_enlace_kairos_de_la_raiz(proyecto, tmp_path, superior):
+    habilitar(tmp_path / ".claude")
+    (proyecto / ".git").rmdir()
+    escribir((proyecto.parent if superior else proyecto) / ".kairos/project.json", {"version": 1})
+    comprobar_turno(proyecto, not superior)
+
+
+@pytest.mark.parametrize("marca", ["carpeta", "fichero"])
+def test_el_repositorio_se_reconoce_desde_una_subcarpeta_y_en_un_worktree(proyecto, tmp_path, marca):
+    habilitar(tmp_path / ".claude")
+    if marca == "fichero":
+        (proyecto / ".git").rmdir()
+        (proyecto / ".git").write_text("gitdir: ../otro/.git/worktrees/demo", encoding="utf-8")
+    interior = proyecto / "a/b"
+    interior.mkdir(parents=True)
+    assert cargar(SHARED / "kairos-presencia.py").delegada(str(interior), "claude")
+
+
+@pytest.mark.parametrize("ambito", ["proyecto", "usuario"])
+def test_apagar_la_captura_en_kairos_mem_no_la_devuelve_a_custom_agents(proyecto, tmp_path, ambito):
+    habilitar(tmp_path / ".claude")
+    destino = proyecto / ".kairos/project.json" if ambito == "proyecto" else tmp_path / ".kairos/config.json"
+    escribir(destino, {"version": 1, "capture": "off"})
+    comprobar_turno(proyecto, True)
 
 
 def test_el_hogar_del_operador_no_afecta_al_subproceso(tmp_path, monkeypatch, tmp_path_factory):
