@@ -2079,3 +2079,7 @@ Selección (`review-lens-select`, `737518d..fb9260a`): C marcada · D no marcada
 Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-31 limpia.
 <!-- fin del registro de revisión -->
 
+
+## Revisión de dos lentes — intento 1: T-41: delegar por configuracion pierde sesiones; 1 Critical, 6 Important y 5 Minor (T-41)
+
+Pendiente de revisión; sin veredicto.
