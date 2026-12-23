@@ -3,10 +3,10 @@
   "edition": "2026-12-23",
   "language": "es",
   "pdf": "output/pdf/guia-resultados-calidad-custom-agents.pdf",
-  "pdf_sha256": "c271a78aa9accf49f0ef389f1787c101503ddf3c12252c2504998ecc17d5dbf1",
+  "pdf_sha256": "2a0b6a78e93a0d9f753613a43ce28822542df069d004705368cc3bdefd91d299",
   "source_hash_method": "sha256-utf8-lf",
   "sources": {
-    "docs/guides/quality-playbook.md": "cde8e40f99ca6ba834f45f9b0f1aa7f5d6773c2b0535138c339a69528dca206a"
+    "docs/guides/quality-playbook.md": "9d56f8cc5d771e4dd8b16db888ea59c8deba352076d640938477398bfc44fe0b"
   },
   "workflows": 0,
   "diagrams": [
@@ -38,7 +38,7 @@
       "source": "docs/guides/quality-playbook.md",
       "index": 5,
       "sha256": "bba850af863a3dc27d35c3981372bad952b3652d994bcc6f6d759162201edf4a",
-      "png_sha256": "58834bddef7fe7dd2ef422e3410ce0f07ff54ea06c4d8bfbbfaa68cc8954a765"
+      "png_sha256": "0ecc4637c026b379d49c5911c8ddc1890f2155727218c3b7f8159e6d78387bc8"
     }
   ],
   "renderer": "Chromium; offline resources; pre-rendered Mermaid PNG; final JavaScript disabled"

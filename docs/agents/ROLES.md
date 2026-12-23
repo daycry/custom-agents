@@ -1,5 +1,7 @@
 # Mapa de roles — un rol, un dueño
 
+[English](../en/agents/ROLES.md) · **Español**
+
 > Este fichero dice **quién decide y quién escribe**. Cómo se hablan las piezas entre sí —flags, exit codes, ficheros, marcadores y la **puerta ejecutable** de cada arista— está en [`CONTRACTS.md`](CONTRACTS.md).
 
 Matriz **pieza × responsabilidad**: quién **DECIDE** (juicio propio sobre el resultado), quién
@@ -68,7 +70,7 @@ método/ejecutor que un comando aplica a los agentes, a menor escala).
 `scripts/lint_plugin.py` avisa si dos piezas (agente/skill/comando) declaran en su `description` el
 **mismo disparador literal entrecomillado**, normalizado en minúsculas y espacios (`lint_duplicate_triggers`,
 `tests/test_lint_plugin.py`). Es un aviso, no un error: cazamos la colisión más barata (copiar un
-disparador de una pieza a otra) — los cuatro solapes de este documento usaban frases **distintas**
+disparador de una pieza a otra) — los solapes de este documento usaban frases **distintas**
 que un match literal no habría encontrado; esos los sigue cazando la revisión humana en la puerta de
 "pieza nueva" de `skills/project-extensions/references/custom-agents-repo.md`.
 

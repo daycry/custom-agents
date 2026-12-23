@@ -1,5 +1,7 @@
 # 4. Working with Redmine and a team wiki
 
+**English** · [Español](../../guides/redmine.md)
+
 The lifecycle in chapter 2 works without Jira. Redmine changes where the team sees
 tasks and how it communicates about them. **It does not change which checks make a
 delivery acceptable.** A wiki can share operating instructions; it does not replace

@@ -1,5 +1,7 @@
 # Agente: analyst (toma de requerimientos y descubrimiento)
 
+[English](../en/agents/analyst.md) · **Español**
+
 ## Propósito
 Convertir una idea o petición vaga en una **especificación aprobada**, mediante conversación. Es la
 entrada humana de la cadena: se sienta con la persona, pregunta bien y deja una `spec.md` sólida y
@@ -30,7 +32,7 @@ encadena). El analyst nunca presupuesta.
 ## Dependencias
 - Plantilla `spec.md` del kit `agent-kits/evaluator` (el checklist de descubrimiento es interno, ver arriba).
 - Handoff al agente `evaluator`.
-- Sincroniza con Confluence (opt-in) al escribir en `docs/`.
+- Documentación externa opcional al escribir en `docs/`: capacidad `docs.changed` de `project-integrations.md`.
 
 ## Encaje en la cadena
 `analyst` (QUÉ, aprobado) → `evaluator` (CUÁNTO) → `planner` (CÓMO) → `implementer` → `qa` →

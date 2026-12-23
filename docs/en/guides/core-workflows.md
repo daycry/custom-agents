@@ -1,5 +1,7 @@
 # 2. From a request to a delivery: the core workflows
 
+**English** · [Español](../../guides/core-workflows.md)
+
 Core organizes work without requiring Jira, Redmine or a wiki. Our portal example
 continues here. Every initiative has its own records and verifiable tasks. Commands
 start or consult the process in the supported runtime; they are not a substitute

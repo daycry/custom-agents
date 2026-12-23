@@ -1,5 +1,7 @@
 # 8. One shared dashboard for independent projects
 
+**English** · [Español](../../guides/dashboard.md)
+
 ## One place to start
 
 Suppose your team maintains the requests portal and a billing application. You do

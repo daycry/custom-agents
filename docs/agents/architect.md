@@ -1,5 +1,7 @@
 # Agente: architect (diseño con opciones)
 
+[English](../en/agents/architect.md) · **Español**
+
 ## Propósito
 Tomar la decisión que la cadena dejaba implícita: **cómo** se construye una iniciativa. Entre la spec
 aprobada y el plan, `architect` abre **2-3 opciones de diseño** comparadas con los mismos criterios

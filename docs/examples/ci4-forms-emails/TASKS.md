@@ -1,5 +1,7 @@
 # Checklist de Tareas — App CI4: 2 formularios + 2 emails
 
+[English](../../en/examples/ci4-forms-emails/TASKS.md) · **Español**
+
 | | |
 |---|---|
 | **Estado** | borrador |

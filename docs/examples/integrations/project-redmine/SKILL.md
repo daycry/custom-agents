@@ -5,6 +5,8 @@ description: Proyecta el plan y su progreso en el Redmine de este proyecto; úsa
 
 # Adaptador Redmine de referencia para un proyecto
 
+[English](../../../en/examples/integrations/project-redmine/SKILL.md) · **Español**
+
 Este es un contrato inicial para adaptar y probar, sin transporte incorporado.
 No declara una conexión disponible. El administrador debe elegir y verificar
 un conector y reemplazar las decisiones específicas de la instancia.

@@ -38,9 +38,10 @@ python3 scripts/release.py --check             # versions consistent + CHANGELOG
 - [ ] **Activation evals**: a new or changed piece has its `evals/cases/<kind>-<name>.json` with at
       least one `literal` positive (a phrase from the REAL `description`), one paraphrase and one
       *neighbouring* negative with `redirect`. `evals/check.py` ties the literal to the description.
-- [ ] **Docs, bilingual**: English is primary. `README.md` + `README.es.md`, `docs/<x>.md` +
-      `docs/en/<x>.md` for the key docs (README, INSTALL, CONVENTIONS, FLOWS, observability); an
-      agent gets `docs/agents/<name>.md` + a row in `docs/README.md` (+ EN). Machine-parsed tokens
+- [ ] **Docs, bilingual**: English is primary. `README.md` + `README.es.md`, every
+      `docs/<x>.md` has its mirror `docs/en/<x>.md` (all of `docs/` except `roadmap/` and
+      `knowledge/`), and both change together; `tests/test_docs_have_an_english_mirror.py` checks it.
+      An agent gets `docs/agents/<name>.md` + a row in `docs/README.md` (+ EN). Machine-parsed tokens
       (states, `generacion:`, `- **Tipo**:`) stay in Spanish in both languages.
 - [ ] **CHANGELOG**: add your entry under `## [Unreleased]` in `CHANGELOG.md` and under
       `## [Sin publicar]` in `CHANGELOG.es.md`. Do **not** create a version section — `release.py`

@@ -70,7 +70,8 @@ function documentHtml(edition,pictures,MarkdownIt,theme) {
     };
     // Never fetch even an allowlisted document's linked image/file.
     md.renderer.rules.image=(tokens,index)=>'<span class="image-label">'+escape(tokens[index].content)+'</span>';
-    let source=section.text;
+    // El enlace de cambio de idioma sirve en la web; en el PDF llevaría a un fichero que el lector no tiene.
+    let source=section.text.replace(/^\[English\]\([^)\n]*\) · \*\*Español\*\*\n\n?/m,'');
     if(!section.source.endsWith('.md'))source='```'+(section.source.endsWith('.json')?'json':'text')+'\n'+source+'\n```\n';
     const tokens=md.parse(source,{});
     for(let i=0;i<tokens.length;i++) {

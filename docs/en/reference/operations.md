@@ -2,6 +2,8 @@
 
 # 6. Operations, adoption and failure handling
 
+**English** · [Español](../../reference/operations.md)
+
 Start with a small pilot, a process owner, connector administrator and technical
 owner. Agree accounts, destinations, publication scope and write authorizations.
 Run the local lifecycle first, then one tracking/documentation integration. Test

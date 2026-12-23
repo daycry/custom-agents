@@ -1,5 +1,7 @@
 # 3. Trabajar con Jira y Confluence sin perder el control del proyecto
 
+[English](../en/guides/atlassian.md) · **Español**
+
 Jira sirve para organizar tarjetas de trabajo en un tablero. Confluence sirve para
 compartir documentos en páginas. Son dos productos distintos de Atlassian: puedes
 usar uno, los dos o ninguno. Tener acceso a Jira no implica tener acceso a Confluence.

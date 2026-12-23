@@ -1,5 +1,7 @@
 # Agente: documenter
 
+[English](../en/agents/documenter.md) · **Español**
+
 Genera y mantiene la **documentación técnica y de producto** de un proyecto, de forma
 estructurada y detallada, bajo `docs/`. Explora el repositorio y produce documentación real
 (con evidencia: rutas, clases, comandos), **derivando la estructura del propio proyecto** — no
@@ -38,7 +40,7 @@ impone nombres de carpeta.
 ## Estructura: derivada, no fija
 
 No hay carpetas obligatorias. La organización de `docs/` se **deriva de cómo está partido el
-repositorio** y de su vocabulario, respetando convenciones y docs existentes. El `docs/` del
+repositorio** y de su vocabulario, respetando convenciones y docs existentes. El `docs/` de
 un proyecto modular bien documentado sirve de **referencia de estilo y nivel de detalle**, no como
 esquema a clonar. Guía completa en `agent-kits/documenter/taxonomy.md`.
 

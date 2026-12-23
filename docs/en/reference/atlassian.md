@@ -2,6 +2,8 @@
 
 # 3. Atlassian: Jira and Confluence
 
+**English** · [Español](../../reference/atlassian.md)
+
 The optional `jira` and `confluence` modules project the core workflows from
 chapter 2. They do not change scope approval, independent review or test ownership.
 Cloud and Data Center need separately verified contracts. A project can choose a

@@ -1,5 +1,7 @@
 # 1. Qué es el producto y quién hace cada cosa
 
+[English](../en/guides/product.md) · **Español**
+
 ## Una ayuda para organizar el trabajo, no una decisión automática de negocio
 
 Imagina que un área recibe la petición «necesitamos aprobar solicitudes internas».

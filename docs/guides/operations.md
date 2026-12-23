@@ -1,5 +1,7 @@
 # 6. Empezar con el equipo y resolver problemas cotidianos
 
+[English](../en/guides/operations.md) · **Español**
+
 La mejor primera prueba es una iniciativa pequeña con un resultado que todos
 puedan reconocer. En nuestro ejemplo: resolver una solicitud con un motivo de
 rechazo y evitar una segunda decisión. El objetivo del piloto es comprobar el

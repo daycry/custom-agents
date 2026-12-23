@@ -1,5 +1,7 @@
 # Remediación de seguridad: vistas, PDF, CI y herramientas opcionales
 
+[English](../en/guides/nemesis-remediation.md) · **Español**
+
 Esta guía explica los cambios de la revisión Nemesis del 6 de noviembre de 2026. El arreglo confirmado evita que los datos de Jira o Confluence se interpreten como HTML ejecutable. Las otras tres medidas refuerzan la conversión PDF, los workflows de GitHub y la instalación opcional de herramientas de auditoría.
 
 La revisión no determina por qué npm rechazó una publicación. No se ha publicado un paquete nuevo, enviado una apelación ni cambiado los servicios de conocimiento.
