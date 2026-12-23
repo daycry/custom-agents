@@ -26,17 +26,17 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 ## Fase 1 — cifras ciertas en el panel, la consola y el índice
 
-**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — Las tareas canceladas y las revisiones resueltas dejan de contar como trabajo pendiente
 
 - **Descripción**: El panel exportado, el servido y la consola toman los recuentos y la fase de una sola fuente. Una tarea cancelada no cuenta como pendiente ni en el avance, un hallazgo cuenta como abierto solo si sigue abierto tras la última revisión de su tarea, y una iniciativa cerrada sale como cerrada aunque su ledger sea grande.
 - **Changelog**: El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
-- **Archivos**: `skills/plugin-panel/scripts/panel_data.py`, `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/console-plans.js`, `skills/plugin-panel/scripts/`, `skills/plugin-panel/assets/`, `skills/roadmap-dashboard/scripts/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/PLUGIN-PANEL.md`, `docs/en/PLUGIN-PANEL.md`
+- **Archivos**: `skills/plugin-panel/scripts/panel_data.py`, `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/console-plans.js`, `skills/plugin-panel/scripts/`, `skills/plugin-panel/assets/`, `skills/roadmap-dashboard/scripts/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/PLUGIN-PANEL.md`, `docs/en/PLUGIN-PANEL.md`, `agent-kits/shared/`
 - **Verificación**:
   - `python -m pytest -q skills/plugin-panel skills/roadmap-dashboard -k "panel or dashboard or console"` → verde.
   - `python scripts/lint_plugin.py` → sin errores.
@@ -63,23 +63,27 @@ RED: `tests/test_panel_cuenta_solo_el_trabajo_pendiente.py::test_la_consola_colo
 
 **Nota**: `Archivos` incluye además `docs/PLUGIN-PANEL.md` y su espejo, que describen estos recuentos.
 
-
 RED: `tests/test_panel_misma_cifra_o_sin_cifra.py::test_cualquier_ledger_da_la_misma_cifra_en_las_tres_superficies_o_ninguna` falló con fix1 (H1): el progreso da las cifras de la tabla de cabecera, con canceladas, en 2 de 2 presupuestos de lectura · 2026-12-23.
-
 
 RED: `tests/test_panel_misma_cifra_o_sin_cifra.py::test_cuenta_como_abierto_lo_que_dejo_la_ultima_ronda_registrada_de_cada_tarea` falló con fix1 (H2, H5): AssertionError: 2 hallazgos abiertos == 1 tras una ronda que no repite el primero, y 0 == 1 con una tarea inexistente · 2026-12-23.
 
-
 RED: `tests/test_panel_misma_cifra_o_sin_cifra.py::test_la_situacion_no_depende_de_otro_artefacto_que_no_se_puede_leer` falló con fix1 (H9): AssertionError: ['sin_datos', 'cerrada'] == ['cerrada', 'cerrada'] · 2026-12-23.
 
-
 RED: `tests/test_panel_misma_cifra_o_sin_cifra.py::test_todas_las_tareas_canceladas_es_una_iniciativa_cancelada` falló con fix1 (H10): AssertionError: 'activa' == 'cancelada' · 2026-12-23.
+
+**fix1 ejecutado (2026-12-24)**, hallazgos 1, 2, 5, 9 y 10:
+
+- El progreso lee los ledgers con el presupuesto de la cartera (8 MiB) y toma de ellos recuentos, fase y situación. Lo que no lee entero sale sin cifras (`fuente: sin_lectura`). Sobre este repositorio, 59 de 64 filas con cifra, las 59 iguales a la cartera, y 5 sin cifra por pasar de 256 KiB. Una lectura tarda entre 1,8 y 2,8 s (1,3 a 1,6 s con el presupuesto anterior), siempre en segundo plano.
+- El recuento de hallazgos vive en `ledger-view.py` (`hallazgos_abiertos`). La puerta de cierre no cambia: `ledger-lint.py` no se toca y una prueba fija que sigue viendo los dos hallazgos.
+- `pytest` de panel, consola, dashboard, roadmap, vista del ledger, progreso y documentación → `2918 passed, 15 skipped`.
+
+**Nota**: `Archivos` incluye además `agent-kits/shared/`, donde vive la vista del ledger.
 
 ### T-02 — Sin medir deja de valer cero y se retira la comparación de coste
 
 - **Descripción**: La fila «0 / X» de la plantilla se trata como falta de dato y no como 0 horas reales. Se retiran el bloque «Coste real frente al estimado» y el gráfico de coste, porque enfrentan el coste de generar los documentos con el coste humano de hacer el trabajo. Las horas se conservan.
 - **Changelog**: Las métricas del roadmap ya no toman por cero lo que no se ha medido, y el panel retira una comparación de coste que mezclaba dos cosas distintas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
@@ -111,24 +115,27 @@ RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_el_panel_y_el_informe_c
 
 **Nota**: un cero real se distingue porque lleva su procedencia, `0 (medido) / 40h`. Los datos de coste siguen en la API JSON, pero ninguna pantalla los enfrenta. `Archivos` incluye además el CHANGELOG en los dos idiomas.
 
-
 RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_un_cero_sin_procedencia_es_la_plantilla_y_uno_anotado_es_un_dato` falló con fix1 (H6): 7 formas no reconocidas, como «0 (sin medir)» o «3-5», se leen como cifra · 2026-12-23.
-
 
 RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_la_desviacion_sale_de_las_horas_que_ensena_la_fila_o_no_sale` falló con fix1 (H7): AssertionError: la fila enseña 4 / 1h y una desviación de +0% · 2026-12-23.
 
-
 RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_el_total_es_la_fila_total_del_resumen_y_no_otra_que_la_mencione` falló con fix1: KeyError: 'ia', una fila de revisión con «**total**» suplanta la fila TOTAL · 2026-12-23.
+
+**fix1 ejecutado (2026-12-24)**, hallazgos 6 y 7:
+
+- Una celda del TOTAL solo da cifra si es un número único con su unidad; el cero real solo cuenta como `0 (medido)`. La desviación usa las horas que enseña la fila y se omite si falta la estimación de una categoría medida.
+- Hallado al medir este repositorio: una fila de una tabla de revisión que decía «total» suplantaba la fila TOTAL. El lector toma ahora la primera fila que empieza por TOTAL bajo la cabecera del resumen. Con las medidas recuperadas, el total comparable pasa de 39,7 / 103,1 h a 206,6 / 168,4 h.
+- `pytest tests/test_dashboard_sin_medir_no_es_cero.py` → `34 passed`.
 
 ### T-03 — El índice del roadmap muestra las horas y el coste que existen
 
 - **Descripción**: El generador del índice escribe siempre «No estimado» y «No medido» en las filas nuevas. Pasa a tomar los datos de la evaluación y del ledger, y deja un guion si no existen. Se corrige el texto dañado de una fila y los enlaces a una carpeta no publicada.
 - **Changelog**: El índice del roadmap muestra las horas y el coste estimados cuando existen, en lugar de decir siempre que no los hay.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: —
-- **Archivos**: `agent-kits/shared/roadmap-sync.py`, `agent-kits/shared/`, `docs/roadmap/README.md`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `agent-kits/shared/roadmap-sync.py`, `agent-kits/shared/`, `docs/roadmap/README.md`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_roadmap_sync.py` → verde.
 
@@ -151,14 +158,19 @@ RED: `tests/test_roadmap_index.py::test_el_indice_no_tiene_caracteres_perdidos_p
 
 **Nota**: las filas que el generador había escrito con «No estimado» y «No medido» toman ya sus cifras. Las redactadas a mano conservan su texto. Los enlaces a `docs/knowledge/`, que no se publica, quedan como texto. `Archivos` incluye además el CHANGELOG en los dos idiomas.
 
-
 RED: `agent-kits/shared/test_roadmap_sync.py::test_la_fila_que_nacio_con_la_spec_recibe_las_cifras_cuando_llega_la_evaluacion` falló con fix1 (H3): AssertionError: ('—', '—') == ('144 h (estimado)', '7.646 € (estimado)') · 2026-12-23.
-
 
 RED: `agent-kits/shared/test_roadmap_sync.py::test_cada_cifra_va_a_la_columna_que_la_nombra_y_lo_desconocido_lleva_guion` falló con fix1 (H4): AssertionError: Coste: '144 h (estimado)' == '7.646 € (estimado)' · 2026-12-23.
 
-
 RED: `agent-kits/shared/test_roadmap_sync.py::test_un_calculo_un_rango_o_un_texto_no_dan_cifra` falló con fix1 (H8): AssertionError: ('16 h (estimado)', …) == ('—', '—') con «12-16 h» · 2026-12-23.
+
+**fix1 ejecutado (2026-12-24)**, hallazgos 3, 4 y 8:
+
+- Celda propia: contenido exactamente vacío, «—», «-», «No estimado» o «No medido», en una fila cuya identidad es, sin la marca, `<slug> — <título de un artefacto>` (o el slug en el formato con `Slug`). Todo lo demás se respeta.
+- Las cifras van a la columna que las nombra, de una lista cerrada; cualquier otra lleva guion. Horas y euros solo se aceptan como cifra única.
+- `pytest agent-kits/shared/test_roadmap_sync.py tests/test_roadmap_index.py` → `186 passed, 8 skipped`. `roadmap-sync.py docs/roadmap --check` → `0 desfase(s)`.
+
+**Nota**: `Archivos` incluye además `docs/CONVENTIONS.md` y su espejo, que explican la regla.
 
 ## Revisión de dos lentes — intento 1: T-01, T-02 y T-03 (T-01, T-02, T-03)
 

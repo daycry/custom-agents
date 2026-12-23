@@ -13,9 +13,9 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Fixed
 
-- The roadmap index shows the estimated hours and cost when they exist, instead of always saying there are none.
+- The roadmap index shows the estimated hours and cost as soon as they exist, each in its own column, instead of always saying there are none. What you wrote by hand in a row is left alone.
 - Roadmap metrics no longer treat what was never measured as zero, and the panel drops a cost comparison that mixed two different things.
-- The panel and the console no longer count cancelled tasks or resolved review findings as pending, and show closed initiatives as closed.
+- The panel and the console no longer count cancelled tasks or resolved review findings as pending, and show closed initiatives as closed. When a task ledger is too large to read, progress shows no figures instead of wrong ones.
 
 ## [5.0.2] - 2026-12-23
 

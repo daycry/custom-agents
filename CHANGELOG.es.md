@@ -13,9 +13,9 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Fixed
 
-- El índice del roadmap muestra las horas y el coste estimados cuando existen, en lugar de decir siempre que no los hay.
+- El índice del roadmap muestra las horas y el coste estimados en cuanto existen, cada uno en su columna, en lugar de decir siempre que no los hay. Lo que hayas escrito a mano en una fila no se toca.
 - Las métricas del roadmap ya no toman por cero lo que no se ha medido, y el panel retira una comparación de coste que mezclaba dos cosas distintas.
-- El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas.
+- El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas. Si un ledger es demasiado grande para leerlo, el progreso sale sin cifras en vez de con cifras equivocadas.
 
 ## [5.0.2] - 2026-12-23
 
