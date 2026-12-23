@@ -851,3 +851,19 @@ SHA-256 del bloque: `cc19040f36991b80ef1d281e04d3b2bf68aee3b39875907780d747b85bf
 - La salud compara el `project_id` de `status` con el configurado (también `null`): fila `proyecto` degradada con `kairos-mem link <id>`, y `--check` no sale sano. (Se usa `degradado` y no `aviso` porque `aviso` no cuenta en el estado global; `doctor.py` lo pinta ⚠️.)
 - Exit 7 con 409 y `server_code: conflict` devuelve `incierto` con `error_code: conflict` (la conciliación del motor, como en la vía MCP); `retry_after` de un día o más se acota a 86 400 s; `temporal_projection: null` es «no informado» y no avisa.
 Suite: `skills/knowledge-services/scripts`, `agent-kits/shared/test_doctor*.py` y `test_seguridad_transversal_kairos_cliente.py` → `1318 passed, 2 skipped, 8 subtests passed`.
+
+## Archivado 2026-12-23 — T-30 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `4bdec66d761e72ed8365eeb435600b8ece4b1461a405a2a4980593f80ee00eeb`.
+
+**Evidencia (2026-12-17)** — TDD n/a: es documentación, sin comportamiento que un test pueda poner en rojo; las puertas son las comprobaciones de abajo.
+- `changelog-sync` no aplica todavía: solo trabaja con ledgers cerrados y este sigue abierto (`--check` → «sin entradas pendientes»). Las entradas se escribieron a mano, con su formato (una o dos frases, sin truncar), en `[Unreleased]` y `[Sin publicar]` de los dos CHANGELOG, sin abrir sección de versión. Cubren: cliente MCP (User-Agent y errores), `recertify`, filtro y depuración del journal (con su limitación conocida y aceptada), `/setup` y `--check`, hitos con relaciones, detección y llamadas por `kairos-mem` (con el reparto: captura de sesiones, journal y memoria episódica pasan a `kairos-mem` en `memoria-proveedor`, y el camino con claves `mp_` sigue hasta entonces), `--status` y las pruebas de no-fuga.
+- Docs: fila de `knowledge-services` de `docs/README.md` y de su espejo `docs/en/README.md`, en el mismo cambio, con la detección por `kairos-mem` y el reparto de la memoria. La guía `docs/guides/memory.md` (fuente del manual operativo en PDF) no se toca: el PDF se regeneraría con otro paso y `check-handbook.py` fallaba con `source_changed:docs/guides/memory.md` en la réplica de CI; el detalle de `kairos-mem` vive en `skills/knowledge-services/references/kairos.md`. `docs/CUSTOMIZATION.md`, `docs/FLOWS.md` y sus espejos, `docs/TOKEN-EFFICIENCY.md` y `docs/agents/CONTRACTS.md` no cambian: no hay flujo nuevo ni cambio de la disciplina de contexto, y la memoria ya vive en esa guía.
+- `python scripts/lint_plugin.py` → 0 errores y 0 avisos (sin rutas citadas inexistentes ni avisos nuevos); `python evals/check.py` → 0 errores; `python scripts/export-interop.py --check` → `86 ficheros al día` (no se tocaron agentes, comandos ni hooks: no hay nada que regenerar); `python scripts/release.py --check` → coherente en 4.1.0.
+- Pruebas: `test_context_footprint.py`, `test_source_snapshot.py`, `tests/test_skill_size.py`, `test_docs_alignment_with_code_and_shipped_paths.py`, `test_docs_pending_marker_is_scoped_to_project_docs.py`, `test_doctor_notes_in_docs.py`, `test_changelog_sync.py` y `test_nucleo_sin_backend_concreto.py` → `192 passed, 1 skipped`.
+
+## Archivado 2026-12-23 — T-30 · Evidencia (bytes sin cambios)
+
+SHA-256 del bloque: `881f52745c9135df7c2c073eaec5597b2967bace9e6a3c79813eadcbb581ed7c`.
+
+**Evidencia fix1 (2026-12-18):** las rutas de la Verificación apuntaban a `tests/`, pero `test_context_footprint.py` y `test_source_snapshot.py` viven en `agent-kits/shared/`. Corregida: `python -m pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py tests/test_skill_size.py` → `84 passed, 1 skipped`.

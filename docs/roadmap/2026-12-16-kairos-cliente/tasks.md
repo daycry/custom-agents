@@ -46,8 +46,8 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 5 — Ergonomía del adaptador y relaciones de hitos (C-04, F2) | 6 | 6 | 100.0% | 0 / 26,9h | 0 / 14,4h | 0 / 3,6h | 0 / 10,32M |
 | Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3) | 2 | 5 | 40.0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,6h | 0 / 4,51M |
 | Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4) | 3 | 11 | 27.3% | 0 / 15,6h | 0 / 7,8h | 0 / 1,95h | 0 / 5,59M |
-| Fase 8 — Cierre transversal (C-07, parte final) | 2 | 6 | 33.3% | 0 / 13,6h | 0 / 8,7h | 0 / 2,18h | 0 / 6,24M |
-| Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 0 | 1 | 0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
+| Fase 8 — Cierre transversal (C-07, parte final) | 2 | 4 | 50.0% | 0 / 13,6h | 0 / 8,7h | 0 / 2,18h | 0 / 6,24M |
+| Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 0 | 3 | 0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
 | **TOTAL** | **24** | **41** | **58.5%** | **0 / 113h** | **0 / 62,7h** | **0 / 15,7h** | **0 / 44,94M** |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Cimientos transversales (C-07) | 2 | 2 | 100.0% | 0 / 7h | 0 / 4,5h | 0 / 1,12h | 0 / 3,23M |
@@ -1355,7 +1355,7 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 ## Fase 8 — Cierre transversal (C-07, parte final)
 
-**Estado**: en-progreso · **Estimado**: 8,7h IA · **Real**: — · **Coste est.**: 49,4 € · **Tokens est.**: 6,24M · **Lentes**: A + B
+**Estado**: completado · **Estimado**: 8,7h IA · **Real**: — · **Coste est.**: 49,4 € · **Tokens est.**: 6,24M · **Lentes**: A + B
 
 > Documentación, CHANGELOG, interop, réplica Linux y mantenimiento del ciclo: la parte de C-07 que la evaluación reparte al cierre. La migración a la v5.0.0 y el marketplace pasan a `memoria-proveedor`.
 
@@ -1391,15 +1391,10 @@ RED: `skills/knowledge-services/scripts/test_kairos_mem_delegacion.py` falló co
 
 **Notas**: Replanificada el 2026-12-17: absorbe la parte de T-39 que solo concierne a `kairos-cliente` (el CHANGELOG de lo ya hecho); sin cambio de presupuesto.
 
-**Evidencia (2026-12-17)** — TDD n/a: es documentación, sin comportamiento que un test pueda poner en rojo; las puertas son las comprobaciones de abajo.
-- `changelog-sync` no aplica todavía: solo trabaja con ledgers cerrados y este sigue abierto (`--check` → «sin entradas pendientes»). Las entradas se escribieron a mano, con su formato (una o dos frases, sin truncar), en `[Unreleased]` y `[Sin publicar]` de los dos CHANGELOG, sin abrir sección de versión. Cubren: cliente MCP (User-Agent y errores), `recertify`, filtro y depuración del journal (con su limitación conocida y aceptada), `/setup` y `--check`, hitos con relaciones, detección y llamadas por `kairos-mem` (con el reparto: captura de sesiones, journal y memoria episódica pasan a `kairos-mem` en `memoria-proveedor`, y el camino con claves `mp_` sigue hasta entonces), `--status` y las pruebas de no-fuga.
-- Docs: fila de `knowledge-services` de `docs/README.md` y de su espejo `docs/en/README.md`, en el mismo cambio, con la detección por `kairos-mem` y el reparto de la memoria. La guía `docs/guides/memory.md` (fuente del manual operativo en PDF) no se toca: el PDF se regeneraría con otro paso y `check-handbook.py` fallaba con `source_changed:docs/guides/memory.md` en la réplica de CI; el detalle de `kairos-mem` vive en `skills/knowledge-services/references/kairos.md`. `docs/CUSTOMIZATION.md`, `docs/FLOWS.md` y sus espejos, `docs/TOKEN-EFFICIENCY.md` y `docs/agents/CONTRACTS.md` no cambian: no hay flujo nuevo ni cambio de la disciplina de contexto, y la memoria ya vive en esa guía.
-- `python scripts/lint_plugin.py` → 0 errores y 0 avisos (sin rutas citadas inexistentes ni avisos nuevos); `python evals/check.py` → 0 errores; `python scripts/export-interop.py --check` → `86 ficheros al día` (no se tocaron agentes, comandos ni hooks: no hay nada que regenerar); `python scripts/release.py --check` → coherente en 4.1.0.
-- Pruebas: `test_context_footprint.py`, `test_source_snapshot.py`, `tests/test_skill_size.py`, `test_docs_alignment_with_code_and_shipped_paths.py`, `test_docs_pending_marker_is_scoped_to_project_docs.py`, `test_doctor_notes_in_docs.py`, `test_changelog_sync.py` y `test_nucleo_sin_backend_concreto.py` → `192 passed, 1 skipped`.
+**Evidencia archivada**: [execution-history.md](execution-history.md).
 
 
 
-**Evidencia fix1 (2026-12-18):** las rutas de la Verificación apuntaban a `tests/`, pero `test_context_footprint.py` y `test_source_snapshot.py` viven en `agent-kits/shared/`. Corregida: `python -m pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py tests/test_skill_size.py` → `84 passed, 1 skipped`.
 
 ### T-31 — Réplica de `ci.yml` en Linux y puerta final de suites
 
@@ -1456,6 +1451,88 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - Node (2026-12-21, Windows). `node --test tests/codex-plugin-state.test.mjs` rc 1 en 3/3 por `spawn EPERM` antes de cargar el fichero. Sintaxis y 4 casos simulados de sondeo OK. Pendiente ejecución nativa.
 - Journal Windows (2026-12-21, permisos temporales ajustados). RED: entry-read materializaba 1. GREEN: el test simula un hook nuevo y verifica el reintento. Con caché caliente se materializa el sobre y el índice conserva ambas sesiones. Journal 21 passed y nombres 172 passed.
 
+### T-39 — Migración a la v5.0.0: CHANGELOG de cambios incompatibles, guía ES y EN y detección de la configuración antigua en `/doctor`
+
+- **Descripción**: Es un cambio incompatible (custom-agents v5.0.0 con `kairos-mem` v1.0.0). Se escribe la nota en la sección de cambios incompatibles del CHANGELOG (EN y ES), una guía de migración en ES y EN (instalar `kairos-mem`, `kairos-mem login`, quitar `read_key_file` y `write_key_file`, qué pasa con las sesiones) y `/doctor` detecta una configuración antigua con `read_key_file` o `write_key_file` y dice qué hacer. El bump de versión lo hace `python3 scripts/release.py 5.0.0`, no esta tarea.
+- **Changelog**: La versión 5.0.0 separa Kairos en el plugin `kairos-mem`: la guía de migración explica los pasos y `/doctor` detecta la configuración antigua.
+- **Estado**: cancelado
+- **Cerrada**: 2026-12-17
+- **Tiempo humano**: est. 0h · real —
+- **Tiempo IA (ejec.)**: est. 0h · real —
+- **Supervisión**: est. 0h (≈25 % IA) · real —
+- **Previsión IA**: 0k in / 0k out tok · 0 €
+- **Dependencias**: T-38
+- **Tipo**: docs
+- **Archivos**: `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/MIGRATION-5.0.md`, `docs/en/MIGRATION-5.0.md`, `docs/README.md`, `docs/en/README.md`, `agent-kits/shared/doctor.py`, `skills/knowledge-services/backends/kairos.py`, `agent-kits/shared/test_doctor_config_antigua_kairos.py`
+- **Cubre (tests)**: `agent-kits/shared/test_doctor_config_antigua_kairos.py`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_doctor_config_antigua_kairos.py` → todos en verde: configuración con `read_key_file` → aviso con el remedio; sin ella → sin aviso
+  - `grep -n "5.0.0" CHANGELOG.md CHANGELOG.es.md docs/MIGRATION-5.0.md docs/en/MIGRATION-5.0.md` → aparece en los cuatro
+  - `python scripts/lint_plugin.py` → 0 errores
+
+**Criterios de aceptación**
+- [ ] [GWT] Migración — Dado un `taxonomy.json` con `read_key_file` o `write_key_file` de Kairos, Cuando corre `/doctor`, Entonces avisa de que es una configuración antigua y dice que debe instalar `kairos-mem` y ejecutar `kairos-mem login`.
+- [ ] La nota de cambios incompatibles figura en `CHANGELOG.md` y `CHANGELOG.es.md`.
+- [ ] La guía de migración existe en ES y EN y está enlazada desde los índices de `docs/`.
+
+**Subtareas**
+- [ ] RED: `/doctor` con configuración antigua
+- [ ] Detección y remedio
+- [ ] CHANGELOG (cambios incompatibles) EN y ES
+- [ ] Guía de migración ES y EN
+
+**Notas**: Cancelada: la v5.0.0 saldrá con la iniciativa `memoria-proveedor`, que es donde van la guía de migración, el CHANGELOG de cambios incompatibles y la detección de configuración antigua en `/doctor`. Lo que ya hace `kairos-cliente` queda en el CHANGELOG de T-30. Estimación anterior: 3 h IA con margen (17 €).
+
+### T-40 — `kairos-mem` en el marketplace de daycry, instalación ofrecida por `/setup` y guarda contra dependencias duras de un backend — BLOQUEADA externamente en el tag o SHA
+
+- **Descripción**: Distribución de `kairos-mem` **sin dependencia dura**: `.claude-plugin/marketplace.json` y `.agents/plugins/marketplace.json` añaden, por comodidad, una segunda entrada `kairos-mem` con `source` de tipo github `daycry/kairos-mem` y `ref`/`sha` fijados al release v1.0.0 (`kairos-mem` tiene además su propio marketplace en su repo y funciona sin custom-agents). **`.claude-plugin/plugin.json` NO declara `dependencies` de `kairos-mem`**: obligaría a instalarlo a todos los usuarios de custom-agents aunque no usen Kairos y rompería la independencia del backend. custom-agents necesita `kairos-mem` ^1.0 solo si el proyecto activa el adaptador `kairos`: cuando falta, T-35 da un error claro con el comando de instalación, `/doctor` lo muestra y `/setup` ofrece instalarlo al activar Kairos (sin instalar nada sin aceptación). Un test impide declarar en `plugin.json` una dependencia dura de un backend. Antes de editar los marketplaces se verifica en la documentación oficial de Claude Code la sintaxis de `source` github con `ref`/`sha` y los tags `kairos-mem--v1.0.0`, y se pega la cita en la evidencia. `scripts/release.py`, `scripts/lint_plugin.py` y los tests de manifiestos suponen hoy un solo plugin: se adaptan (TDD, sin esperar al tag) para que el release de custom-agents solo cambie la versión de su propia entrada y nunca la de `kairos-mem`. La parte que fija el `ref`/`sha` queda bloqueada externamente hasta que exista el tag o el SHA de `kairos-mem` v1.0.0.
+- **Changelog**: `kairos-mem` se puede instalar desde el mismo marketplace y `/setup` lo ofrece al activar Kairos, sin obligar a instalarlo a quien no use Kairos.
+- **Estado**: cancelado
+- **Cerrada**: 2026-12-17
+- **Tiempo humano**: est. 0h · real —
+- **Tiempo IA (ejec.)**: est. 0h · real —
+- **Supervisión**: est. 0h (≈25 % IA) · real —
+- **Previsión IA**: 0k in / 0k out tok · 0 €
+- **Dependencias**: T-39, T-35
+- **Tipo**: devops
+- **Archivos**: `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, `commands/setup.md`, `scripts/release.py`, `scripts/lint_plugin.py`, `tests/test_release.py`, `tests/test_manifests.py`, `tests/test_plugin_sin_dependencias_de_backend.py`, `docs/INSTALL.md`, `docs/en/INSTALL.md`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
+- **Cubre (tests)**: `tests/test_release.py`, `tests/test_manifests.py`, `tests/test_plugin_sin_dependencias_de_backend.py`
+- **Verificación**:
+  - lectura: la evidencia cita la documentación oficial de Claude Code sobre `source` github con `ref`/`sha` y los tags `kairos-mem--v1.0.0` → cita literal con fecha, antes de tocar los marketplaces
+  - `python -m pytest -q tests/test_plugin_sin_dependencias_de_backend.py` → en verde: falla si `plugin.json` declara una dependencia dura de un backend (p. ej. `kairos-mem`)
+  - `python -m pytest -q tests/test_release.py tests/test_manifests.py` → todos en verde: el release de custom-agents cambia solo la versión de su entrada y nunca la de `kairos-mem`; los dos marketplaces siguen coherentes
+  - `python scripts/lint_plugin.py` → 0 errores con dos plugins en los marketplaces
+  - `python scripts/export-interop.py --check` → exit 0 tras ajustar `/setup`
+
+**Criterios de aceptación**
+- [ ] [GWT] Sin dependencia dura — Dado `.claude-plugin/plugin.json`, Cuando se ejecuta el test de manifiestos, Entonces falla si declara una dependencia dura de un backend y pasa si no declara ninguna.
+- [ ] Los dos marketplaces tienen la entrada `kairos-mem` con `source` github `daycry/kairos-mem` y `ref`/`sha` de v1.0.0 (parte bloqueada hasta que exista el tag o el SHA).
+- [ ] `release.py` solo cambia la versión de la entrada de custom-agents; `lint_plugin.py` y los tests de manifiestos admiten varios plugins.
+- [ ] [GWT] Instalación opcional — Dado un proyecto que activa el adaptador `kairos` sin `kairos-mem`, Cuando corre `/setup`, Entonces ofrece instalarlo y no instala nada sin aceptación; T-35 da el error con el comando de instalación y `/doctor` lo muestra.
+- [ ] Los docs `INSTALL` ES y EN explican la instalación opcional y conjunta.
+
+**Subtareas**
+- [ ] Verificar y citar la documentación oficial de Claude Code (`source` github, `ref`/`sha`, tags)
+- [ ] RED: test que impide dependencias duras de un backend y tests de `release.py` y manifiestos con dos entradas
+- [ ] Adaptar `release.py`, `lint_plugin.py` y los tests
+- [ ] Oferta de instalación en `/setup` y regenerar interop
+- [ ] Añadir las entradas cuando exista el tag o el SHA (externo)
+- [ ] Docs INSTALL ES y EN
+
+**Notas**: Cancelada: el marketplace, la oferta de instalación en `/setup` y la guarda de dependencias duras pasan a la iniciativa `memoria-proveedor`, junto con la v5.0.0 y el tag o SHA de `kairos-mem`. El bloqueo externo del `ref`/`sha` se traslada con ella. Estimación anterior: 4,2 h IA con margen (23,8 €).
+
+---
+
+---
+
+## Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa)
+
+**Estado**: en-progreso · **Estimado**: 3h IA · **Real**: — · **Coste est.**: 17 € · **Tokens est.**: 2,15M · **Lentes**: A + B + **C** · **BLOQUEADA por K4 (externa)**
+
+> Pendiente externo: bloqueada hasta que `kairos-mem` v1.0.0 esté publicado y la imagen del servidor de Kairos fijada por digest; NO bloquea el cierre de las fases 1-8.
+
+> T-32 y T-41 vienen de la Fase 8 (2026-12-23): son lo único que seguía abierto en ella y se cierran con la validación real. Las cifras estimadas por fase no cambian.
+
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.
@@ -1497,76 +1574,6 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - RED: pruebas de lanzamiento, recertificación, rutas, enlaces, ventana y panel (41/7/33/33/8/6 fallos y scope_mismatch). Detalles en `11bdd97` L1616–1636. Fix5 `8cd5c4e` → `28247c1`.
 
 **Evidencia fix6 (2026-12-18):** el test del panel afirma ahora `consumido['status'] == 'accepted'` en vez de `!= 'scope_mismatch'` (pasa; `test_doctor.py` en las suites de T-31, `2284 passed, 38 skipped`). El Minor de `scope_key` sin sal no se toca: `doctor` es de solo lectura y no puede guardar una sal; queda como deuda registrada por el coordinador.
-
-### T-39 — Migración a la v5.0.0: CHANGELOG de cambios incompatibles, guía ES y EN y detección de la configuración antigua en `/doctor`
-
-- **Descripción**: Es un cambio incompatible (custom-agents v5.0.0 con `kairos-mem` v1.0.0). Se escribe la nota en la sección de cambios incompatibles del CHANGELOG (EN y ES), una guía de migración en ES y EN (instalar `kairos-mem`, `kairos-mem login`, quitar `read_key_file` y `write_key_file`, qué pasa con las sesiones) y `/doctor` detecta una configuración antigua con `read_key_file` o `write_key_file` y dice qué hacer. El bump de versión lo hace `python3 scripts/release.py 5.0.0`, no esta tarea.
-- **Changelog**: La versión 5.0.0 separa Kairos en el plugin `kairos-mem`: la guía de migración explica los pasos y `/doctor` detecta la configuración antigua.
-- **Estado**: cancelado
-- **Tiempo humano**: est. 0h · real —
-- **Tiempo IA (ejec.)**: est. 0h · real —
-- **Supervisión**: est. 0h (≈25 % IA) · real —
-- **Previsión IA**: 0k in / 0k out tok · 0 €
-- **Dependencias**: T-38
-- **Tipo**: docs
-- **Archivos**: `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/MIGRATION-5.0.md`, `docs/en/MIGRATION-5.0.md`, `docs/README.md`, `docs/en/README.md`, `agent-kits/shared/doctor.py`, `skills/knowledge-services/backends/kairos.py`, `agent-kits/shared/test_doctor_config_antigua_kairos.py`
-- **Cubre (tests)**: `agent-kits/shared/test_doctor_config_antigua_kairos.py`
-- **Verificación**:
-  - `python -m pytest -q agent-kits/shared/test_doctor_config_antigua_kairos.py` → todos en verde: configuración con `read_key_file` → aviso con el remedio; sin ella → sin aviso
-  - `grep -n "5.0.0" CHANGELOG.md CHANGELOG.es.md docs/MIGRATION-5.0.md docs/en/MIGRATION-5.0.md` → aparece en los cuatro
-  - `python scripts/lint_plugin.py` → 0 errores
-
-**Criterios de aceptación**
-- [ ] [GWT] Migración — Dado un `taxonomy.json` con `read_key_file` o `write_key_file` de Kairos, Cuando corre `/doctor`, Entonces avisa de que es una configuración antigua y dice que debe instalar `kairos-mem` y ejecutar `kairos-mem login`.
-- [ ] La nota de cambios incompatibles figura en `CHANGELOG.md` y `CHANGELOG.es.md`.
-- [ ] La guía de migración existe en ES y EN y está enlazada desde los índices de `docs/`.
-
-**Subtareas**
-- [ ] RED: `/doctor` con configuración antigua
-- [ ] Detección y remedio
-- [ ] CHANGELOG (cambios incompatibles) EN y ES
-- [ ] Guía de migración ES y EN
-
-**Notas**: Cancelada: la v5.0.0 saldrá con la iniciativa `memoria-proveedor`, que es donde van la guía de migración, el CHANGELOG de cambios incompatibles y la detección de configuración antigua en `/doctor`. Lo que ya hace `kairos-cliente` queda en el CHANGELOG de T-30. Estimación anterior: 3 h IA con margen (17 €).
-
-### T-40 — `kairos-mem` en el marketplace de daycry, instalación ofrecida por `/setup` y guarda contra dependencias duras de un backend — BLOQUEADA externamente en el tag o SHA
-
-- **Descripción**: Distribución de `kairos-mem` **sin dependencia dura**: `.claude-plugin/marketplace.json` y `.agents/plugins/marketplace.json` añaden, por comodidad, una segunda entrada `kairos-mem` con `source` de tipo github `daycry/kairos-mem` y `ref`/`sha` fijados al release v1.0.0 (`kairos-mem` tiene además su propio marketplace en su repo y funciona sin custom-agents). **`.claude-plugin/plugin.json` NO declara `dependencies` de `kairos-mem`**: obligaría a instalarlo a todos los usuarios de custom-agents aunque no usen Kairos y rompería la independencia del backend. custom-agents necesita `kairos-mem` ^1.0 solo si el proyecto activa el adaptador `kairos`: cuando falta, T-35 da un error claro con el comando de instalación, `/doctor` lo muestra y `/setup` ofrece instalarlo al activar Kairos (sin instalar nada sin aceptación). Un test impide declarar en `plugin.json` una dependencia dura de un backend. Antes de editar los marketplaces se verifica en la documentación oficial de Claude Code la sintaxis de `source` github con `ref`/`sha` y los tags `kairos-mem--v1.0.0`, y se pega la cita en la evidencia. `scripts/release.py`, `scripts/lint_plugin.py` y los tests de manifiestos suponen hoy un solo plugin: se adaptan (TDD, sin esperar al tag) para que el release de custom-agents solo cambie la versión de su propia entrada y nunca la de `kairos-mem`. La parte que fija el `ref`/`sha` queda bloqueada externamente hasta que exista el tag o el SHA de `kairos-mem` v1.0.0.
-- **Changelog**: `kairos-mem` se puede instalar desde el mismo marketplace y `/setup` lo ofrece al activar Kairos, sin obligar a instalarlo a quien no use Kairos.
-- **Estado**: cancelado
-- **Tiempo humano**: est. 0h · real —
-- **Tiempo IA (ejec.)**: est. 0h · real —
-- **Supervisión**: est. 0h (≈25 % IA) · real —
-- **Previsión IA**: 0k in / 0k out tok · 0 €
-- **Dependencias**: T-39, T-35
-- **Tipo**: devops
-- **Archivos**: `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, `commands/setup.md`, `scripts/release.py`, `scripts/lint_plugin.py`, `tests/test_release.py`, `tests/test_manifests.py`, `tests/test_plugin_sin_dependencias_de_backend.py`, `docs/INSTALL.md`, `docs/en/INSTALL.md`, `interop/**` (regenerado: `commands/` o `hooks/` tocados)
-- **Cubre (tests)**: `tests/test_release.py`, `tests/test_manifests.py`, `tests/test_plugin_sin_dependencias_de_backend.py`
-- **Verificación**:
-  - lectura: la evidencia cita la documentación oficial de Claude Code sobre `source` github con `ref`/`sha` y los tags `kairos-mem--v1.0.0` → cita literal con fecha, antes de tocar los marketplaces
-  - `python -m pytest -q tests/test_plugin_sin_dependencias_de_backend.py` → en verde: falla si `plugin.json` declara una dependencia dura de un backend (p. ej. `kairos-mem`)
-  - `python -m pytest -q tests/test_release.py tests/test_manifests.py` → todos en verde: el release de custom-agents cambia solo la versión de su entrada y nunca la de `kairos-mem`; los dos marketplaces siguen coherentes
-  - `python scripts/lint_plugin.py` → 0 errores con dos plugins en los marketplaces
-  - `python scripts/export-interop.py --check` → exit 0 tras ajustar `/setup`
-
-**Criterios de aceptación**
-- [ ] [GWT] Sin dependencia dura — Dado `.claude-plugin/plugin.json`, Cuando se ejecuta el test de manifiestos, Entonces falla si declara una dependencia dura de un backend y pasa si no declara ninguna.
-- [ ] Los dos marketplaces tienen la entrada `kairos-mem` con `source` github `daycry/kairos-mem` y `ref`/`sha` de v1.0.0 (parte bloqueada hasta que exista el tag o el SHA).
-- [ ] `release.py` solo cambia la versión de la entrada de custom-agents; `lint_plugin.py` y los tests de manifiestos admiten varios plugins.
-- [ ] [GWT] Instalación opcional — Dado un proyecto que activa el adaptador `kairos` sin `kairos-mem`, Cuando corre `/setup`, Entonces ofrece instalarlo y no instala nada sin aceptación; T-35 da el error con el comando de instalación y `/doctor` lo muestra.
-- [ ] Los docs `INSTALL` ES y EN explican la instalación opcional y conjunta.
-
-**Subtareas**
-- [ ] Verificar y citar la documentación oficial de Claude Code (`source` github, `ref`/`sha`, tags)
-- [ ] RED: test que impide dependencias duras de un backend y tests de `release.py` y manifiestos con dos entradas
-- [ ] Adaptar `release.py`, `lint_plugin.py` y los tests
-- [ ] Oferta de instalación en `/setup` y regenerar interop
-- [ ] Añadir las entradas cuando exista el tag o el SHA (externo)
-- [ ] Docs INSTALL ES y EN
-
-**Notas**: Cancelada: el marketplace, la oferta de instalación en `/setup` y la guarda de dependencias duras pasan a la iniciativa `memoria-proveedor`, junto con la v5.0.0 y el tag o SHA de `kairos-mem`. El bloqueo externo del `ref`/`sha` se traslada con ella. Estimación anterior: 4,2 h IA con margen (23,8 €).
-
----
 
 ### T-41 — Sin captura de sesión duplicada cuando está kairos-mem
 
@@ -1633,14 +1640,6 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - RED fix2 (plazo propio de la consulta): `pytest test_sesion_capturada_por_otro_plugin.py -k "presupuesto or por_delante or …"` → `9 failed, 2 passed in 33.46s`: la pregunta recibía 0,3 s en vez de 4 y con un programa de 1,5 s quedaba 1 entrada en vez de 0 · 2026-12-23
 - **Evidencia GREEN fix2** (2026-12-23): decisión del coordinador, plazo propio de 4 s por arranque y sobre en la cola si quedan menos de 2 s. `test_sesion_capturada_por_otro_plugin.py`, egreso y contexto → `233 passed, 3 failed`; journal, sobre el código final → `522 passed, 1 failed, 11 skipped` (`test_replay_con_recover_dos_procesos_concurrentes_no_duplican` espera 10 s a los hilos; sola pasó 2 de 2). Los 3 son goldens de `test_session_context.py` que vencen el presupuesto de 300 ms con la máquina cargada: con el código anterior fallan 5 de 30, y `test_session_context_recupera_huerfana_pasada_la_ventana`, 3 de 4 (1 de 4 ahora). Arranques reales con kairos-mem 1.0.0 y configuración por defecto, un sobre ya capturado: 0 duplicados de 7 (2 siguen en la cola), mediana 6879 ms frente a 6369 ms sin kairos-mem; en una serie anterior, 1 de 7.
 - **Solo presentación, sin corregir**: H9, los ajustes gestionados de Claude no se leen (documentado). H12, un `.git` vacío aún cuenta como repositorio para `/doctor` y para aceptar «captura apagada»; no basta para descartar una sesión sin respuesta de kairos-mem.
-
----
-
-## Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa)
-
-**Estado**: en-progreso · **Estimado**: 3h IA · **Real**: — · **Coste est.**: 17 € · **Tokens est.**: 2,15M · **Lentes**: A + B + **C** · **BLOQUEADA por K4 (externa)**
-
-> Pendiente externo: bloqueada hasta que `kairos-mem` v1.0.0 esté publicado y la imagen del servidor de Kairos fijada por digest; NO bloquea el cierre de las fases 1-8.
 
 ### T-33 — Validar contra `kairos-mem` v1.0.0 publicado y la imagen del servidor fijada por digest — BLOQUEADA, pendiente externo
 
