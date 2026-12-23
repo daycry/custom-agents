@@ -53,7 +53,7 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 - **Descripción**: Con `.claude/confluence.json` activo, el router declara la skill `confluence-pull`, retirada hace tiempo. La lectura es el modo pull de `confluence-publish`.
 - **Changelog**: Con la configuración antigua de Confluence, traer documentos vuelve a encontrar la herramienta correcta.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 0.5h · real —
 - **Dependencias**: —
@@ -65,6 +65,12 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 - [ ] `docs.pull` con la configuración antigua devuelve `confluence-publish`.
 - [ ] Una prueba comprueba que toda skill que declara el router existe en el paquete.
+
+
+RED: `tests/test_integration_route.py::test_legacy_confluence_reads_with_the_pull_mode_of_the_shipped_skill` falló con At index 0 diff: name 'confluence-pull' != 'confluence-publish' · 2026-12-23.
+
+
+RED: `tests/test_integration_route.py::test_every_bundled_skill_the_router_declares_ships_with_the_plugin` falló con AssertionError: assert ['confluence-pull'] == [] · 2026-12-23.
 
 ### T-03 — Las notas de cambios dejan fuera las tareas canceladas
 

@@ -78,6 +78,20 @@ def test_legacy_configuration_is_read_only_and_does_not_export_settings(tmp_path
     assert result['bindings'][0]['adapter']=={'kind':'skill','name':'jira-sync','origin':'bundle'}
     assert 'not-output' not in json.dumps(result) and config.read_bytes()==before
 
+def test_legacy_confluence_reads_with_the_pull_mode_of_the_shipped_skill(tmp_path):
+    write(tmp_path,{'enabled':True},'confluence.json')
+    result=router().route(tmp_path,operation='docs.pull')
+    assert result['status']=='declared'
+    assert [item['adapter'] for item in result['bindings']]==[{'kind':'skill','name':'confluence-publish','origin':'bundle'}]
+    assert [item['id'] for item in result['bindings']]==['legacy-confluence-pull']
+
+def test_every_bundled_skill_the_router_declares_ships_with_the_plugin(tmp_path):
+    for name in ('jira','confluence'): write(tmp_path,{'enabled':True},f'{name}.json')
+    adapters=[item['adapter'] for item in router().route(tmp_path)['bindings']]
+    assert {item['origin'] for item in adapters}=={'bundle'} and len(adapters)==3
+    skills=SCRIPT.parents[2]/'skills'
+    assert [a['name'] for a in adapters if not (skills/a['name']/'SKILL.md').is_file()]==[]
+
 def test_linked_configuration_is_not_followed(tmp_path):
     external=tmp_path/'external.json';external.write_text(json.dumps({'version':1,'bindings':[binding()]}),encoding='utf-8')
     root=tmp_path/'project';(root/'.claude').mkdir(parents=True)
