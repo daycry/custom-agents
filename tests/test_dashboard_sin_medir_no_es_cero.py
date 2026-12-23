@@ -37,12 +37,28 @@ def _iniciativa(raiz, nombre, *celdas):
 
 @pytest.mark.parametrize(('celda', 'real'), [
     ('0 / 10h', None), ('0h / 10h', None), ('0,0 / 10h', None), ('0 / 48,96M', None), ('— / 10h', None),
-    ('0 (medido) / 10h', 0.0), ('0 h (medido) / 10h', 0.0), ('0,5 / 10h', 0.5), ('0,07 (medido, iniciativa) / 10h', 0.07),
+    ('0 (sin medir) / 10h', None), ('0 (pendiente) / 10h', None), ('0min / 10h', None), ('0 (no medido) / 10h', None),
+    ('0 (estimado) / 10h', None), ('3-5 / 10h', None), ('2 + 1 / 10h', None), ('4 h aprox. / 10h', None),
+    ('0 (medido) / 10h', 0.0), ('0 h (medido) / 10h', 0.0), ('0,5 / 10h', 0.5), ('~3h (estimado) / 10h', 3.0), ('0,07 (medido, iniciativa) / 10h', 0.07),
 ])
 def test_un_cero_sin_procedencia_es_la_plantilla_y_uno_anotado_es_un_dato(celda, real):
     leido = BD.parse_progress_totals(TABLA.format(celda, celda, celda, celda))
     assert {k: v[0] for k, v in leido.items()} == dict.fromkeys(('humanas', 'ia', 'supervision', 'tokens'), real)
     assert all(v[1] for v in leido.values())                       # la estimación se conserva
+
+
+@pytest.mark.parametrize(('celda', 'tokens'), [
+    ('80k / 1.248.000', (80000.0, 1248000.0)), ('2.073k / 4M', (2073000.0, 4000000.0)), ('1,5M / 70k', (1500000.0, 70000.0)),
+    ('0 / 24.7M in + 2470k out', (None, None)), ('~81M+ / 545k', (None, 545000.0)),
+])
+def test_los_tokens_solo_se_leen_si_son_una_cifra_unica(celda, tokens):
+    assert BD.parse_progress_totals(TABLA.format('0 / 1h', '0 / 1h', '0 / 1h', celda))['tokens'] == tokens
+
+
+def test_la_desviacion_sale_de_las_horas_que_ensena_la_fila_o_no_sale(tmp_path):
+    _iniciativa(tmp_path, '2026-04-01-sin-estimar', '5 / 8h', '3 / —', '1 / 1h', '1k / 2k')
+    _, filas = _informe(tmp_path)
+    assert filas['sin-estimar'][:2] == ['4 / 1h', '—'] and filas['TOTAL'][:2] == ['—/—h', '—']
 
 
 def _informe(raiz):
