@@ -42,7 +42,7 @@ method/executor pattern that a command applies to the agents, on a smaller scale
 ## Resolved overlaps (detail in ADR-011)
 
 1. **`pdfy` (agent) vs the `to-pdf` skill** — same trigger, same result, zero added value in
-   the "agent" layer. `pdfy` was **retired**; the skill invokes itself through its own `description` for
+   the "agent" layer. `pdfy` was retired; the skill invokes itself through its own `description` for
    any agent that needs to export to PDF (`qa`, `/roadmap-brief`).
 2. **`analyst` (agent) vs `discovery` (skill)** — both produced the SAME `spec.md` with the SAME
    template and the SAME handoff; no other agent used `discovery` (it did not meet "shared
