@@ -105,7 +105,7 @@ RED: `skills/changelog-sync/scripts/test_changelog_sync.py` falló con 6 failed,
 
 - **Descripción**: `scope-check.py` y `review-lens-select.py` toman como base el `master` local. Si está atrasado respecto al remoto ya descargado, señalan ficheros que no son del cambio.
 - **Changelog**: La comprobación de alcance ya no señala ficheros ajenos cuando la copia local de la rama principal está atrasada.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —
@@ -118,3 +118,6 @@ RED: `skills/changelog-sync/scripts/test_changelog_sync.py` falló con 6 failed,
 - [ ] Con `master` local atrasado y `origin/master` al día, un fichero ya integrado no sale como fuera de alcance.
 - [ ] Con commits locales en `master` sin subir, la base no retrocede y no se pierde ningún fichero cambiado.
 - [ ] Los dos scripts eligen la misma base y la muestran. Ninguno usa la red.
+
+RED: `tests/test_diff_base_uses_the_newest_main_branch.py` falló con 6 failed, 5 passed: con la copia local atrasada, ausente o divergida, la base no es la del remoto descargado · 2026-12-23.
+
