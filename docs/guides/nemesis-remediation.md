@@ -4,8 +4,6 @@
 
 Esta guía explica los cambios de la revisión Nemesis del 6 de noviembre de 2026. El arreglo confirmado evita que los datos de Jira o Confluence se interpreten como HTML ejecutable. Las otras tres medidas refuerzan la conversión PDF, los workflows de GitHub y la instalación opcional de herramientas de auditoría.
 
-La revisión no determina por qué npm rechazó una publicación. No se ha publicado un paquete nuevo, enviado una apelación ni cambiado los servicios de conocimiento.
-
 ## Cómo se muestran los datos de Jira y Confluence
 
 Los nombres, títulos y errores se insertan como texto. Un título que contenga etiquetas HTML se ve literalmente; no crea elementos ni ejecuta eventos. La selección conserva el identificador original de la tarea o página.
@@ -44,7 +42,7 @@ Copia todos los `.mjs` de `skills/to-pdf/scripts/`, su `package.json` y `skills/
 node to-pdf.mjs documento.md --out documento.pdf
 ```
 
-Para documentos de confianza que necesitan imágenes o fuentes remotas, autoriza cada origen HTTPS concreto:
+Para documentos de confianza que necesitan imágenes o fuentes remotas, autoriza cada origen HTTPS concreto. Repite la opción si hay varios:
 
 ```bash
 node to-pdf.mjs documento.html --allow-origin https://assets.example.org
@@ -62,13 +60,15 @@ Las acciones externas están fijadas a commits completos. Actualizarlas requiere
 |---|---|
 | CI | `contents: read`; checkout sin persistir credenciales. |
 | Headless opcional | La clave de Anthropic sólo está en los dos pasos que llaman al modelo. La puerta previa conoce únicamente si existe. Claude CLI queda fijada a `2.1.311`. |
-| Release | El build usa lectura. Un job separado descarga los assets y publica con `contents: write`; no ejecuta scripts del proyecto. |
+| Release, build | Solo lectura. Prepara los archivos que se van a publicar. |
+| Release, publicación en GitHub | Un job separado descarga esos archivos y los publica con `contents: write`; no ejecuta scripts del proyecto. |
+| Release, procedencia y npm | Un job atesta el origen del paquete npm. Otro lo prepara con un script del repositorio y es el único que recibe `NPM_TOKEN`; sin ese secreto omite el paso con un aviso. Ninguno puede escribir en el repositorio. |
 
 Cada workflow tiene una copia `*.yml.MANUAL-COPY` idéntica en la raíz. No cambies una sola copia. Las pruebas comprueban la paridad y los límites de permisos. La validación estática del workflow de release no equivale a publicar una release; la de headless no equivale a gastar llamadas al modelo.
 
 ## Cómo instalar las herramientas opcionales de Nemesis
 
-No se instalan al cargar el plugin. El agente pide autorización antes de ejecutar el instalador. Las pruebas de esta iniciativa no instalan ni ejecutan herramientas externas.
+No se instalan al cargar el plugin. El agente pide autorización antes de ejecutar el instalador.
 
 Requisitos: Python 3.10 o posterior; Bash para el wrapper y los lanzadores de herramientas de scripts. Los binarios nativos pueden instalarse directamente con Python. testssl necesita Bash y OpenSSL; nikto necesita Perl; wafw00f necesita un pip operativo en el Python elegido. Las herramientas pueden necesitar otros recursos cuando se utilicen, por ejemplo bases de vulnerabilidades o plantillas: esas descargas quedan fuera de la verificación del instalador.
 
@@ -120,7 +120,7 @@ Si se interrumpe la preparación, pueden quedar directorios de versión sin lanz
 
 Las pruebas usan metadatos de Jira/Confluence y herramientas sintéticos. Las pruebas de DOM corren en Edge/Chromium con perfil temporal propio; no acreditan los permisos del host Cowork. Los tests del instalador no contactan objetivos, no instalan herramientas reales y no sustituyen una auditoría de sus upstreams. La prueba de conversión real de PDF se documenta por separado en el ledger.
 
-El estado vigente, la revisión de contexto fresco y la CI están en [el ledger de remediación](../roadmap/2026-11-06-nemesis-remediation/tasks.md). Una revisión de seguridad no garantiza ausencia de malware ni demuestra la causa de un bloqueo de npm.
+El estado, la revisión de contexto fresco y la CI están en [el ledger de remediación](../roadmap/2026-11-06-nemesis-remediation/tasks.md). Una revisión de seguridad no garantiza ausencia de malware, y esta no determina por qué npm rechazó una publicación.
 
 ## Fuentes y mantenimiento de los pins
 
