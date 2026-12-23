@@ -21,6 +21,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 - La guía de migración a la 5.0.0 avisa de que `kairos-mem login` aún no funciona con ninguna versión publicada de Kairos y de que, mientras tanto, hay que seguir con las claves `mp_`.
 - Doce páginas de guías y referencia en inglés recogen ya todo lo que explican sus versiones en español, y los dos idiomas corrigen los estados de las tareas, el orden de cierre de una iniciativa, los perfiles de módulos, el workflow de release y el contrato del adaptador de Redmine.
 - Con el fichero de configuración antiguo de Confluence, traer documentos vuelve a apuntar a la herramienta que lo hace, y no a una retirada.
+- Las notas de cambios generadas ya no incluyen tareas canceladas, y una iniciativa con todas sus tareas canceladas no genera sección.
 
 ## [5.0.1] - 2026-12-23
 

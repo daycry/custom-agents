@@ -79,7 +79,7 @@ RED: `tests/test_integration_route.py::test_every_bundled_skill_the_router_decla
 
 - **Descripción**: `changelog-sync` no lee el estado de cada tarea y publica como novedad las canceladas de una iniciativa cerrada.
 - **Changelog**: Las notas de cambios ya no incluyen tareas canceladas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 0.5h · real —
 - **Dependencias**: —
@@ -89,11 +89,17 @@ RED: `tests/test_integration_route.py::test_every_bundled_skill_the_router_decla
 
 **Criterios de aceptación**
 
-- [ ] Una tarea cancelada no genera línea en ninguno de los dos idiomas.
-- [ ] Una iniciativa cerrada con todas sus tareas canceladas no genera sección.
-
+- [x] Una tarea cancelada no genera línea en ninguno de los dos idiomas.
+- [x] Una iniciativa cerrada con todas sus tareas canceladas no genera sección.
 
 RED: `skills/changelog-sync/scripts/test_changelog_sync.py` falló con 6 failed, 85 passed: la tarea cancelada sale en los dos idiomas, decide la categoria y cuenta como deuda, y la iniciativa con todo cancelado queda pendiente · 2026-12-23.
+
+**Evidencia**
+
+- RED `5cf78f1`: `6 failed, 85 passed`. GREEN con `python -m pytest -q skills/changelog-sync` → `91 passed`.
+- Las canceladas tampoco deciden la categoría de la sección ni cuentan como deuda de resúmenes. Pedir con `--only` una iniciativa cerrada con todo cancelado sale con 0 y no escribe nada.
+- `cancelado (motivo)` también se omite, aunque `ledger-lint.py` rechaza esa forma.
+- En este repo hay 34 tareas canceladas en ledgers cerrados. Las entradas ya publicadas del CHANGELOG no se reescriben.
 
 ### T-04 — La comprobación de alcance usa el master más reciente
 
