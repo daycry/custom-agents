@@ -58,6 +58,12 @@ Configuración de Jira de ejemplo, sin credenciales:
 }
 ```
 
+| Campo | Valores | Por defecto |
+|---|---|---|
+| `granularidad` | `tarea` (una tarjeta por tarea) o `fase` (una por fase) | `tarea` |
+| `assignee` | `me` (tu cuenta) o `none` (sin asignar) | `me` |
+| `alCubrirJornada` | Qué hacer al llegar al tope diario: `preguntar`, `parar`, `seguir` o `banco` (guardar las horas) | `preguntar` |
+
 El site debe resolverse mediante el conector. Esta cadena es un ejemplo de
 configuración, no un identificador listo para publicar. Jornada, tarifas y ratio
 de supervisión proceden de la configuración económica; no se duplican como cifras
@@ -114,7 +120,7 @@ recibo real, no después de generar un JSON.
 
 | Evento y dueño | Evento interno Jira | Efecto previsto | Condición |
 |---|---|---|---|
-| `task.started`, implementer | `arrancar` | Objetivo lógico En curso | Tarea/issue mapeado; transición disponible |
+| `task.started`, implementer | `arrancar` | Objetivo lógico En curso, sin comentario | Tarea/issue mapeado; transición disponible |
 | `task.implemented`, implementer | `implementado` | Comentario de implementación y plan de worklog | Evidencia del ledger; nunca Done |
 | `review.completed`, skill de revisión | `revision` | Comentario firmado de ese intento | Veredicto y tareas del intento local |
 | `review.gaps`, skill de revisión | `gaps` | Comentario de hallazgos y reapertura prevista | Evidencia de gaps y transición permitida |
@@ -160,7 +166,8 @@ de terminal ni tiempo de espera como si fueran esfuerzo IA medido.
 La clave de evento incluye issue, evento, tareas e intento. Un evento confirmado
 no se publica de nuevo al retomar el ciclo. «Pendiente» no significa «no ocurrió»:
 antes de repetir se revisan comentarios/transiciones/worklogs en el proveedor.
-No uses `--force` para resolver un resultado que todavía es incierto.
+No uses `--force` para resolver un resultado que todavía es incierto: repite el evento
+a propósito y puede dejar un segundo comentario.
 
 ## W-11. Publicar documentación al cerrar una fase
 
@@ -182,8 +189,9 @@ de páginas con contrato comprobado. **Estado:** `.claude/confluence-state.json`
 
 La plantilla de política está en el módulo Confluence. Por defecto excluye el
 ledger y plan de ejecución, testing, material sensible y candidatos de conocimiento.
-Un resumen ejecutivo sí puede publicarse. La protección de security-scan y
-conocimiento no aprobado no se puentea añadiendo un include. Revisa el alcance
+La especificación, la evaluación, el diseño y la retrospectiva de una iniciativa sí
+pueden publicarse. La carpeta security-scan, el journal de sesión, los candidatos y las
+evidencias de conocimiento se excluyen por código: añadir un include no lo evita. Revisa el alcance
 de un proyecto real en vez de copiar una política de otro sin entenderla.
 
 La edición Markdown y el PDF entregable son productos distintos. La publicación

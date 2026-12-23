@@ -48,7 +48,8 @@ flowchart TD
    espacio por su nombre y comprueba que corresponde al área correcta. No reutilices
    una clave de ejemplo como si fuera un identificador válido.
 4. Se decide la organización de las tarjetas, la asignación inicial y el destino
-   de las páginas. La siguiente sección explica «por tarea» y «por fase».
+   de las páginas. La siguiente sección explica «por tarea» y «por fase». Una persona
+   de dominio definida en el proyecto no es una cuenta a la que asignar tarjetas.
 5. Se guardan las preferencias del proyecto. El diagnóstico comprueba que tienen
    una forma válida; eso todavía no demuestra que la cuenta pueda escribir.
 6. Se prepara una operación piloto: una tarjeta o una página claramente identificada
@@ -129,7 +130,8 @@ quiere agruparlas bajo una épica existente, se comprueba cuál es y si la relac
 está permitida. Si Jira exige un campo que falta, se resuelve antes de crear.
 
 Cuando el lote esté autorizado, se consulta el mapa de publicaciones anteriores.
-Ese mapa recuerda qué tarjeta corresponde a cada tarea o fase. Se crean las que
+Ese mapa recuerda qué tarjeta corresponde a cada tarea o fase. Que una tarjeta tenga el mismo
+título no basta para probar ese vínculo y puede exigir reconciliarla. Se crean las que
 faltan y se guardan los identificadores que Jira confirme. Al retomar el trabajo,
 el sistema puede reconocer esas tarjetas y evitar crearlas de nuevo.
 
@@ -302,6 +304,8 @@ actualización debe respetar los metadatos locales que utiliza el proyecto.
 Al terminar, el coordinador resume archivos actualizados, cambios omitidos y conflictos
 pendientes. Que el documento se haya descargado no prueba que una función del programa
 se haya implementado; el plan y sus verificaciones siguen teniendo su propio recorrido.
+Si el texto editado cambia lo que debe hacer el producto, trátalo como un cambio de
+alcance y no como una corrección editorial.
 
 Para configurar archivos, eventos, idempotencia y contratos de las herramientas,
 consulta la [referencia técnica Atlassian](../reference/atlassian.md).

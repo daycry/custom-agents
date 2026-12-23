@@ -50,7 +50,8 @@ flowchart TD
 2. **El administrador elige el acceso.** Puede ser un conector o servidor MCP: el
    puente que ofrece operaciones concretas al asistente. Revisa la instancia,
    versión, cuenta y permisos. La contraseña o clave se guarda por el mecanismo
-   seguro de ese entorno; nunca se pega en el plan ni en los comentarios.
+   seguro de ese entorno; nunca se pega en el plan ni en los comentarios. La skill
+   `research-first` puede ayudar a comparar conectores mantenidos antes de elegir uno.
 3. **El equipo técnico prepara el adaptador.** La skill `project-redmine` contiene
    las instrucciones; el binding, una declaración de configuración, indica cuándo
    usarla. `/setup` ayuda a preparar el proyecto y `/work-context` muestra las
@@ -77,7 +78,9 @@ Como resultado necesitas el destino probado, una relación de operaciones admiti
 y sus límites, y el enlace del piloto. Técnicamente se guardan el binding en
 `.claude/integrations.json`, preferencias no secretas en
 `.claude/integration-settings/redmine.json` y recibos propios en un mapa local.
-El equipo técnico encontrará el contrato y un ejemplo completo en la referencia.
+El equipo técnico encontrará el contrato en la [referencia](../reference/redmine.md), junto
+con un [ejemplo de configuración](../examples/integrations/project.json) y la
+[skill de ejemplo](../examples/integrations/project-redmine/SKILL.md).
 
 Si el acceso falla, el trabajo local puede continuar. No marques una tarjeta como
 creada porque exista una configuración. Pide revisar cuenta, permisos y proyecto.

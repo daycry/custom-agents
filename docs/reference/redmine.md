@@ -8,7 +8,7 @@ Redmine se incorpora como adaptador del proyecto. No hace falta añadir otra mar
 al core ni publicar una versión del plugin para cada organización. El mismo patrón
 sirve para una wiki propia: función, contrato, herramienta, configuración y recibos.
 
-Este ejemplo incluye una skill de referencia para implementar/adaptar, no un
+Este ejemplo incluye una [skill de referencia](../examples/integrations/project-redmine/SKILL.md) para implementar/adaptar, no un
 conector Redmine instalado ni una conexión real certificada. El administrador debe
 elegir un transporte de confianza y verificarlo en su instancia y versión.
 
@@ -26,7 +26,7 @@ del plugin equivalen automáticamente a un tracker, versión o proyecto Redmine.
 ## W-13. Añadir el adaptador Redmine del proyecto
 
 **Participantes:** responsable de área y equipo administrador/técnico.
-**Comandos** · Usa `/setup` y `/work-context` con la integración Redmine del proyecto.
+**Comandos:** usa `/setup` y `/work-context` con la integración Redmine del proyecto.
 **Skill de proyecto:** `project-redmine`. **Tools:** las que exponga el conector
 seleccionado, descubiertas en la sesión. **Core:** no se modifica.
 
@@ -70,7 +70,8 @@ ambigüedades. No copies estas cadenas directamente a `status_id`.
 |---|---|---|---|
 | `plan.export` | Ledger aprobado, tarea/fase y destino | Issue con asunto, descripción, proyecto y tracker válidos | ID devuelto/confirmado y mapa local |
 | `task.read` | Referencia de issue y campos necesarios | Lectura acotada de ese proyecto | ID, campos y fecha de consulta |
-| `task.progress` | Evento, tarea, actor y evidencia | Nota/comentario y estado permitido según política | Recibo de nota y estado observado |
+| `task.progress` | Evento, tarea, actor y evidencia | Nota y estado permitido según política | Recibo de nota y estado observado |
+| `task.comment` | Evento de revisión o QA, intento y evidencia | Nota sin cambio de estado, o con reapertura si la política lo permite | Recibo de la nota de ese intento |
 | `worklog.write` | Medición y unidad explícitas | Imputación según contrato de la instancia | Registro real y prevención de repetición |
 | `docs.publish` | Documento aprobado y revisión | Otra skill/binding de wiki, si existe | Título/ID y versión real de página |
 
@@ -92,6 +93,7 @@ La skill de proyecto complementa sus eventos, sin reemplazar a los agentes.
 | Inicio | Implementer, `task.started` | Resuelve estado de trabajo permitido | Si no puede transicionar, deja aviso sin cambiar el ledger |
 | Implementado | Implementer, `task.implemented` | Publica nota con resumen y verificación | Firma de rol, evento y tarea; no cierra el issue |
 | Revisión | Adversarial-review, `review.completed`/`review.gaps` | Nota por intento y reapertura cuando procede | No duplica el comentario del reviewer ni suplanta su identidad |
+| Tiempo de revisión | Orquestador, `review.worklog` | Imputación de ese intento, si se admite `worklog.write` | Medición real; no se deducen horas de las notas |
 | QA | QA, `task.qa-passed`/`task.qa-failed` | Nota con resultado y referencia de evidencia | No interpreta una nota como ejecución del gate |
 | Aceptación | Orquestador, `task.done` | Transición final solo con ambos veredictos | Estado permitido y recibo real; si es por fase, todas sus tareas deben cumplir |
 | Cierre de fase | Implementer, `phase.completed` | Handoff al binding de documentación | No publica evidencias crudas por defecto |
