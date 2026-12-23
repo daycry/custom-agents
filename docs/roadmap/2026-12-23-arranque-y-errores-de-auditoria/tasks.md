@@ -1,0 +1,102 @@
+---
+tasks: arranque-y-errores-de-auditoria
+descripcion: >
+  El arranque de sesión compila los mismos módulos decenas de veces, y tres scripts dan resultados equivocados: una pieza de
+  Confluence que ya no existe, tareas canceladas en las notas de cambios y avisos falsos de alcance.
+estado: en-progreso     # borrador | en-progreso | completado | cancelado
+creado: 2026-12-23
+actualizado: 2026-12-23
+flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
+changelog: Fixed
+verificacion: obligatoria # cada `### T-XX` lleva `- **Verificación**:`; ledger-lint lo exige
+test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
+---
+
+# Checklist de Tareas — arranque-y-errores-de-auditoria (vía rápida)
+
+| | |
+|---|---|
+| **Estado** | en-progreso |
+| **Fecha** | 2026-12-23 |
+| **Plan** | n/a — **vía rápida** (sin spec, evaluación ni plan; ledger ligero, verificación y revisión de dos lentes) |
+
+> **⚠️ Ledger canónico de progreso.** Este fichero es la **fuente única de verdad** del avance del cambio.
+
+- **Retro**: exenta (vía rápida)
+
+## Fase 1 — arranque más ligero y tres errores
+
+**Estado**: en-progreso · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
+
+### T-01 — El arranque de sesión compila cada módulo una sola vez
+
+- **Descripción**: Los hooks cargan módulos por ruta y crean una instancia nueva cada vez, lo que recompila el mismo fichero en cada carga. Se memoriza el código compilado por ruta y contenido dentro del proceso, sin compartir instancias ni escribir ficheros `.pyc`.
+- **Changelog**: El arranque de sesión gasta menos CPU, porque deja de compilar los mismos ficheros varias veces.
+- **Estado**: borrador
+- **Tipo**: fix
+- **Tiempo IA (ejec.)**: est. 2h · real —
+- **Dependencias**: —
+- **Archivos**: `hooks/`, `agent-kits/shared/`, `interop/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Verificación**:
+  - `python -m pytest -q tests/test_hook_processes.py` → verde.
+  - `python scripts/lint_plugin.py` → sin errores.
+
+**Criterios de aceptación**
+
+- [ ] En un arranque, ningún fichero se compila más de una vez por proceso; una prueba cuenta las compilaciones.
+- [ ] La salida del hook es la misma antes y después, en startup, resume y compact.
+- [ ] Cada carga conserva su propio estado y no se crea ningún `__pycache__` en el proyecto.
+- [ ] La medida de CPU antes y después queda en el ledger, en Windows y con el mismo método.
+- [ ] Funciona igual en Claude Code, Codex y OpenCode, y sin el supervisor de Windows.
+
+### T-02 — La configuración antigua de Confluence apunta a la pieza que existe
+
+- **Descripción**: Con `.claude/confluence.json` activo, el router declara la skill `confluence-pull`, retirada hace tiempo. La lectura es el modo pull de `confluence-publish`.
+- **Changelog**: Con la configuración antigua de Confluence, traer documentos vuelve a encontrar la herramienta correcta.
+- **Estado**: borrador
+- **Tipo**: fix
+- **Tiempo IA (ejec.)**: est. 0.5h · real —
+- **Dependencias**: —
+- **Archivos**: `agent-kits/shared/integration-route.py`, `agent-kits/shared/`, `tests/`
+- **Verificación**:
+  - `python -m pytest -q tests/test_integration_route.py` → verde.
+
+**Criterios de aceptación**
+
+- [ ] `docs.pull` con la configuración antigua devuelve `confluence-publish`.
+- [ ] Una prueba comprueba que toda skill que declara el router existe en el paquete.
+
+### T-03 — Las notas de cambios dejan fuera las tareas canceladas
+
+- **Descripción**: `changelog-sync` no lee el estado de cada tarea y publica como novedad las canceladas de una iniciativa cerrada.
+- **Changelog**: Las notas de cambios ya no incluyen tareas canceladas.
+- **Estado**: borrador
+- **Tipo**: fix
+- **Tiempo IA (ejec.)**: est. 0.5h · real —
+- **Dependencias**: —
+- **Archivos**: `skills/changelog-sync/`, `tests/`
+- **Verificación**:
+  - `python -m pytest -q skills/changelog-sync` → verde.
+
+**Criterios de aceptación**
+
+- [ ] Una tarea cancelada no genera línea en ninguno de los dos idiomas.
+- [ ] Una iniciativa cerrada con todas sus tareas canceladas no genera sección.
+
+### T-04 — La comprobación de alcance usa el master más reciente
+
+- **Descripción**: `scope-check.py` y `review-lens-select.py` toman como base el `master` local. Si está atrasado respecto al remoto ya descargado, señalan ficheros que no son del cambio.
+- **Changelog**: La comprobación de alcance ya no señala ficheros ajenos cuando la copia local de la rama principal está atrasada.
+- **Estado**: borrador
+- **Tipo**: fix
+- **Tiempo IA (ejec.)**: est. 1h · real —
+- **Dependencias**: —
+- **Archivos**: `agent-kits/shared/scope-check.py`, `skills/adversarial-review/scripts/review-lens-select.py`, `agent-kits/shared/`, `skills/adversarial-review/`, `tests/`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_scope_check.py skills/adversarial-review` → verde.
+
+**Criterios de aceptación**
+
+- [ ] Con `master` local atrasado y `origin/master` al día, un fichero ya integrado no sale como fuera de alcance.
+- [ ] Con commits locales en `master` sin subir, la base no retrocede y no se pierde ningún fichero cambiado.
+- [ ] Los dos scripts eligen la misma base y la muestran. Ninguno usa la red.
