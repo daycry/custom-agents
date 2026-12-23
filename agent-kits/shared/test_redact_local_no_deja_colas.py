@@ -6,7 +6,9 @@ Con un generador de semilla fija, para cada texto:
 (a) todo carácter secreto que ocultaba la 5.0.1 sigue oculto. La referencia es `fixtures/redact-referencia-66f4c31.py`: su
     `redactar` y las reglas que usa son las de la 5.0.1 (lo que cambió después en `redact.py` es solo del envío);
 (b) todo lo que oculta `redactar_para` lo oculta `redactar`, salvo la lista cerrada de `_exento`;
-(c) redactar dos veces da lo mismo que una.
+(c) redactar dos veces da lo mismo que una;
+(d) lo que ocultaba `redactar_para` de la referencia lo sigue ocultando el envío actual, con la misma lista: una cola sin forma
+    de secreto solo caía a veces, por la heurística de entropía.
 Los secretos se construyen en ejecución y se comparan por ventanas de su cuerpo aleatorio, no por el texto entero: así se ve
 también el trozo que queda en claro.
 """
@@ -143,6 +145,23 @@ def test_b_lo_que_oculta_el_envio_lo_oculta_la_local(casos):
 def test_c_la_segunda_pasada_no_cambia_nada(casos):
     distintos = [(texto, una) for texto, _, _ in casos for una in (redact.redactar(texto),) if redact.redactar(una) != una]
     assert not distintos, (len(distintos), distintos[:4])
+
+
+def _envio(modulo, texto):
+    try:
+        return modulo.redactar_para(texto, MARCA)
+    except modulo.RedaccionInvalida:
+        return ""                               # rechazar no es una fuga
+
+
+def test_d_lo_que_ocultaba_el_envio_sigue_oculto(casos):
+    fugas = []
+    for texto, piezas, con_nombre in casos:
+        ahora = _envio(redact, texto)
+        de_mas = _visibles(ahora, piezas) - _visibles(_envio(referencia, texto), piezas)
+        if any(not _exento(texto, piezas[k], con_nombre) for k, _ in de_mas):
+            fugas.append((texto, ahora))
+    assert not fugas, (len(fugas), fugas[:4])
 
 
 C36, C40 = "Ab1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2", "Zb1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2yZ3a"
