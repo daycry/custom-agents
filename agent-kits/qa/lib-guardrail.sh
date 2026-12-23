@@ -109,8 +109,8 @@ guardrail_canonical(){     # la URL que se pasa a las herramientas: reconstruida
   printf '%s' "$_GR_SCHEME://$_GR_AUTH$cola"
 }
 
-_guardrail_visible(){      # el objetivo rechazado, sin caracteres de control
-  printf '%s' "$1" | tr '\001-\037\177' '?'
+_guardrail_visible(){      # el objetivo rechazado, solo con ASCII imprimible
+  printf '%s' "$1" | LC_ALL=C tr '\001-\037\177-\377' '?'
 }
 
 _guardrail_bad_char(){     # 0 si hay un carácter no admitido: deja _GR_CHAR y _GR_CODE (vacío si no es ASCII)
@@ -128,7 +128,11 @@ _guardrail_bad_char(){     # 0 si hay un carácter no admitido: deja _GR_CHAR y 
 guardrail_assert(){  # exit 3 salvo que el objetivo sea local/privado
   local cual='un carácter no ASCII'
   if _guardrail_bad_char "$1"; then
-    [ -z "$_GR_CODE" ] || cual="el carácter '$(_guardrail_visible "$_GR_CHAR")'"
+    case "$_GR_CODE" in
+      '') ;;
+      %[01]?|%7F) cual='un carácter de control' ;;
+      *) cual="el carácter '$_GR_CHAR'" ;;
+    esac
     echo "GUARDRAIL: '$(_guardrail_visible "$1")' rechazada: $cual no se admite en un objetivo. No se ha evaluado el host." >&2
     echo "En la ruta o la consulta, escríbelo codificado: ${_GR_CODE:-cada byte de su UTF-8 como %XX}. Ejemplos: , -> %2C   { -> %7B   \$ -> %24" >&2
     exit 3

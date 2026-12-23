@@ -72,7 +72,7 @@ Si `ledger-lint` da incoherencias duras, repórtalo y pide que se arregle el led
 **P4. Ejecutar.**
 ```bash
 DIR="docs/roadmap/<fecha>-<slug>/testing"; mkdir -p "$DIR"
-BASE="$(bash -c '. "$1/lib-guardrail.sh" && guardrail_canonical "$2"' _ "$QAKIT" '<URL>')" &&
+BASE="$(bash -c '. "$1/lib-guardrail.sh" && guardrail_canonical "$2"' _ "$QAKIT" '<URL>')" || { echo "URL sin comprobar: no se ejecuta" >&2; exit 3; }
 ( cd "$CACHE" && QA_BASE_URL="$BASE" QA_OUT="<ruta-abs-a-$DIR>" QA_TESTS="$CACHE/tests" npx playwright test ) || true
 ```
 Recoge `raw/results.json`, capturas y trazas. Un fallo de un escenario no aborta el resto.

@@ -71,6 +71,11 @@ RED: `tests/test_active_tools_reach_only_local_hosts.py` falló con 14 failed: 1
   5. Las docs de nemesis y qa y los dos CHANGELOG dicen que la coma se rechaza también en la consulta y qué URL locales hay que codificar.
   6. `QA_BASE_URL` recibe lo que devuelve `guardrail_canonical`; una prueba ejecuta la orden de `agents/qa.md` con `npx` doblado.
 - Verificación tras el fix1, en Windows: `468 passed, 1 skipped` (pruebas del límite y suites afectadas), `lint_plugin` sin errores e interop al día.
+- **fix2** (revisión intento 2; los 3 Minor se comprobaron y son correctos). RED `4867b01` → `5 failed`: la orden de `agents/qa.md` salía con 0 si no podía comprobar la URL, el rechazo de un tabulador nombraba `?` y U+009B llegaba a la terminal. GREEN en el commit siguiente:
+  1. Si no se puede calcular la URL base (objetivo rechazado o kit ausente), la orden sale con 3, lo dice y no llama a Playwright. Un fallo de los tests sigue sin cortarla.
+  2. Para los códigos menores que 32 y el 127, el mensaje dice «un carácter de control» y conserva el `%XX`.
+  3. El objetivo rechazado se imprime solo con ASCII imprimible.
+- Verificación tras el fix2: `458 passed, 1 skipped` en Windows (pruebas del límite y suites afectadas), `lint_plugin` sin errores e interop al día; en bash 3.2 sin red, los mensajes nuevos de las dos copias son correctos y salen con 3.
 
 **Redirecciones por herramienta** (opciones contrastadas con el código o la ayuda de cada herramienta; en httpx y testssl, con copias que pueden no ser la versión fijada)
 
