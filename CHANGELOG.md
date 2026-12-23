@@ -15,6 +15,14 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 - Active security scans and end-to-end tests can no longer be pointed at a public server with an address that only looks local, such as `10.example.com` or `http://example.com/@localhost`. Only complete private addresses and well-formed local names are accepted, cloud metadata addresses are refused, and `http://[::1]:8080/` now works. A comma, braces, `$`, quotes or spaces anywhere in the URL are refused too, so some local URLs that used to work must now be percent-encoded (`,` as `%2C`); the message says how. Scans no longer follow redirects to other hosts.
 
+### Added
+
+- All published documentation is now in English and Spanish: the agent reference, the contract and role matrices, the usage guides and the examples have an English version, and each page links to the other language.
+
+### Fixed
+
+- The sample project shows the right token cost for its first feature (€4.1, not €2.2), the evaluator page lists all four priorities, and the reviewer page covers the performance lens.
+
 ## [5.0.0] - 2026-12-23
 
 ### Added — `kairos-cliente` initiative (2026-12-16)

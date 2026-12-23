@@ -1,5 +1,7 @@
 # 1. Understanding the product and who does what
 
+**English** · [Español](../../guides/product.md)
+
 ## Help organizing work and decisions
 
 A department asks for a way to approve internal requests. Several questions still

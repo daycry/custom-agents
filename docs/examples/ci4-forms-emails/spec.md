@@ -10,6 +10,8 @@ plan: ./improvement-plan.md
 
 # App CodeIgniter 4 — 2 formularios con envío de email
 
+[English](../../en/examples/ci4-forms-emails/spec.md) · **Español**
+
 > **Evaluación:** [`evaluation.md`](evaluation.md)
 > **Plan de implementación:** [`improvement-plan.md`](improvement-plan.md)
 

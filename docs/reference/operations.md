@@ -2,6 +2,8 @@
 
 # 6. Operación, adopción y resolución de incidencias
 
+[English](../en/reference/operations.md) · **Español**
+
 ## Puesta en marcha de un área
 
 El responsable elige un proyecto piloto, un objetivo pequeño y las funciones

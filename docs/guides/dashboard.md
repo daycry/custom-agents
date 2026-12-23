@@ -1,5 +1,7 @@
 # 8. Un dashboard común para trabajar en varios proyectos
 
+[English](../en/guides/dashboard.md) · **Español**
+
 ## Una sola puerta de entrada
 
 Imagina que tu equipo mantiene el portal de solicitudes y, además, una aplicación

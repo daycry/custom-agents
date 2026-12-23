@@ -1,5 +1,7 @@
 # Documentación del agente `qa`
 
+[English](../en/agents/qa.md) · **Español**
+
 Agente que **audita un plan** ejecutando sus tests E2E con **Playwright** contra la app local, captura evidencias y entrega un informe **md + pdf** con checklist manual. El veredicto verde/rojo **no es una impresión**: lo dan scripts con exit code.
 
 ```mermaid

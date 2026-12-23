@@ -24,7 +24,7 @@ Contents (everything hangs from the bundle root, which is deployed as `.claude/`
 - `commands/*.md` — orchestrator commands (`/…`).
 - `agent-kits/<agent>/` — private per-agent toolkits/templates.
 - `.claude-plugin/` — plugin and marketplace manifest (for option 3).
-- `docs/` — documentation (not loaded as code; the loader ignores it). See [`README.md`](README.md) (index), [`FLOWS.md`](FLOWS.md) (diagrams), [`CONVENTIONS.md`](CONVENTIONS.md) and [`atlassian-connector-notes.md` (Spanish)](../atlassian-connector-notes.md).
+- `docs/` — documentation (not loaded as code; the loader ignores it). See [`README.md`](README.md) (index), [`FLOWS.md`](FLOWS.md) (diagrams), [`CONVENTIONS.md`](CONVENTIONS.md) and [`atlassian-connector-notes.md`](atlassian-connector-notes.md).
 - `.github/workflows/ci.yml` — CI (tests + syntax + version consistency).
 
 Kit paths are resolved at runtime with a `find` over `$PWD/.claude` and `$HOME/.claude`, so **the agents work the same across the following three options**.
@@ -294,7 +294,7 @@ The same **official Atlassian connector (Rovo MCP)** serves three integrations, 
 opt-in** and independent: **Confluence** (`confluence-publish` uploads `docs/` and, in its pull mode,
 downloads it) and **Jira** (`jira-sync` pushes the plan to issues, logs hours and marks them *Done*; `/roadmap-live`
 reads live status). A single connector setup covers all three. Verified connector behaviors
-in [`atlassian-connector-notes.md` (Spanish)](../atlassian-connector-notes.md).
+in [`atlassian-connector-notes.md`](atlassian-connector-notes.md).
 
 The `confluence-publish` skill publishes/mirrors the documentation from `docs/` to Confluence, and the
 `planner`, `evaluator`, `qa` and `documenter` agents invoke it when writing to `docs/` (the "Sync with

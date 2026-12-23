@@ -1,5 +1,7 @@
 # Installer and integration security and recovery changes
 
+**English** · [Español](../../guides/audit-remediation.md)
+
 This guide describes the fixes following the 3.2.1 audit. npm review is independent of product tests: a package that passes its tests can still be blocked by the registry and require its appeal procedure.
 
 ## Installation ownership

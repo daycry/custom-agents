@@ -1,5 +1,7 @@
 # 2026-07-08-ci4-forms-emails
 
+[English](../../en/examples/ci4-forms-emails/evaluation.md) · **Español**
+
 > Evaluación/presupuesto de la app CI4 con 2 formularios y 2 envíos de email.
 
 | | |
@@ -78,8 +80,8 @@ La spec pide una app CI4 con dos formularios públicos (contacto y solicitud de 
 - **Descripción**: formulario público (nombre, email, mensaje) que, al validarse, envía un email de notificación al buzón del equipo.
 - **Complejidad**: Baja-Media
 - **Esfuerzo**: 10 h · confianza Alta
-- **Previsión IA**: 140k in / 40k out tok · 2,2 €
-- **Coste**: (10 h × 50 €/h) + tokens = **~502 €**
+- **Previsión IA**: 140k in / 40k out tok · 4,1 €
+- **Coste**: (10 h × 50 €/h) + tokens = **~504 €**
 - **Impacto / áreas afectadas**: `Controllers/ContactController`, `Views/contact/*`, `Views/emails/contact_notify`, `Config/Routes`, `Config/Email`
 - **Dependencias y prerequisitos**: proyecto CI4 inicializado + SMTP configurado
 - **Riesgos**: entrega de email (SPF/DKIM del dominio); mitigable con buen SMTP
@@ -104,7 +106,7 @@ La spec pide una app CI4 con dos formularios públicos (contacto y solicitud de 
 
 | # | Característica | Complejidad | Horas | Coste € | Tokens | Prioridad | Confianza |
 |---|---------------|-------------|-------|---------|--------|-----------|-----------|
-| C-01 | Contacto + email notificación | Baja-Media | 10 h | ~502 € | 180k | Media | Alta |
+| C-01 | Contacto + email notificación | Baja-Media | 10 h | ~504 € | 180k | Media | Alta |
 | C-02 | Solicitud + email confirmación | Media | 12 h | ~605 € | 210k | Media | Media |
 | | **Total** | | **22 h** | **~1.109 €** | **390k** | | |
 

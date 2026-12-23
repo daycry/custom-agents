@@ -2,6 +2,8 @@
 
 # 2. Workflows detallados del core
 
+[English](../en/reference/core-workflows.md) · **Español**
+
 Cada workflow indica quién lo inicia, quién actúa, qué necesita y qué deja. Las
 skills se activan según el trabajo; una lista de skills aplicables no implica
 precargar todas. Los agentes se despachan con los IDs reales del runtime.

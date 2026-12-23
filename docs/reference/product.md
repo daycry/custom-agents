@@ -2,6 +2,8 @@
 
 # 1. Producto, módulos y responsabilidades
 
+[English](../en/reference/product.md) · **Español**
+
 ## El problema que resuelve
 
 custom-agents organiza el trabajo asistido por IA desde una idea hasta una entrega

@@ -2,6 +2,8 @@
 
 # 4. Redmine, wiki and project providers
 
+**English** · [Español](../../reference/redmine.md)
+
 Redmine is a project adapter, without adding its brand to core. The supplied
 project skill is a reference contract to adapt and test, not an installed transport
 or certified connection. Administrators choose a trusted connector for their instance.

@@ -1,5 +1,7 @@
 # 6. Introduce the product to a team and handle everyday problems
 
+**English** · [Español](../../guides/operations.md)
+
 Start with one initiative whose result the team can recognize. Our portal must
 require a rejection reason and prevent a second decision. The pilot should check
 both the product result and whether the team can use, understand and recover the

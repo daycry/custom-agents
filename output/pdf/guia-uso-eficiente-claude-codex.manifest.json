@@ -3,10 +3,10 @@
   "edition": "2026-12-23",
   "language": "es",
   "pdf": "output/pdf/guia-uso-eficiente-claude-codex.pdf",
-  "pdf_sha256": "eb2b3649b16b7bd2ae5ef0fa1cd6b6fe3596f29c289e95c38e3ef02dcce71afe",
+  "pdf_sha256": "7a8f6d1f44b6e7d7020bd82cf5b7c91cfe603c237bdda8754b592ff4f189667a",
   "source_hash_method": "sha256-utf8-lf",
   "sources": {
-    "docs/guides/subscription-efficiency.md": "1a5f13fd6f116cf58574ec7d4a264680780edf84182ca23afcd41405f7731bd1"
+    "docs/guides/subscription-efficiency.md": "0effc88ff2162647807d0253f5f0480073e0eb330b54765719bd28b87417f40c"
   },
   "workflows": 0,
   "diagrams": [
@@ -26,7 +26,7 @@
       "source": "docs/guides/subscription-efficiency.md",
       "index": 3,
       "sha256": "2f8d51ea294c092619ea35083ad71bac949eec093d51c031c377a4334ec4b001",
-      "png_sha256": "05f052c82e0123c6d967441f859789949afa288b7e0ce15ecf659085c5d333e8"
+      "png_sha256": "92de05d2c504eb3f89c52c7f89333a77c26604267fdef79bebe2f70a21617736"
     }
   ],
   "renderer": "Chromium; offline resources; pre-rendered Mermaid PNG; final JavaScript disabled"

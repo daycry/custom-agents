@@ -1,5 +1,7 @@
 # Documentación del agente `planner`
 
+[English](../en/agents/planner.md) · **Español**
+
 Agente que convierte una petición ("quiero hacer X") — o una **spec/evaluación aprobada** — en un **plan de implementación detallado y presupuestado**. No implementa: planifica. Su salida son dos ficheros Markdown por plan, guardados en `docs/roadmap/` del proyecto.
 
 > **Coste medido:** este agente arranca/cierra `usage-meter.py` sobre su artefacto: el frontmatter `generacion:` registra los tokens REALES consumidos al producirlo (fechas = contexto · tokens = medida · horas = tokens × ratio calibrado). `/roadmap-status --metrics` lo agrega como coste de proceso.
@@ -30,7 +32,7 @@ El valor diferencial del agente es que **presupuesta** el plan en varios ejes:
 - **Tiempo** — horas humanas por tarea y por fase, con nivel de confianza (Alta/Media/Baja).
 - **Coste económico (EUR)** — `(horas × tarifa) + coste de tokens de IA`. La tarifa/hora es configurable (default `50 €/h`).
 - **Tokens de IA** — previsión de input/output por fase, con el modelo y los precios asumidos declarados como supuestos ajustables.
-- **Productividad IA (humano vs. IA)** — horas IA (ejecución) + supervisión humana → horas totales, horas ahorradas, **ahorro %**, **multiplicador ×** y FTE equivalentes. Muestra cuánto acelera el trabajo hacerlo con IA frente a a mano.
+- **Productividad IA (humano vs. IA)** — horas IA (ejecución) + supervisión humana → horas totales, horas ahorradas, **ahorro %**, **multiplicador ×** y FTE equivalentes. Muestra cuánto acelera el trabajo hacerlo con IA frente a hacerlo a mano.
 
 Los supuestos (tarifa, modelo, precio de tokens, tipo de cambio USD→EUR) quedan escritos en el propio plan, de modo que el presupuesto es recalculable si cambian los precios. Si el precio de tokens vigente no se conoce con certeza, el agente lo marca `⚠️ verificar` en lugar de inventar una cifra.
 

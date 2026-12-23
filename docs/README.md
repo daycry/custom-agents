@@ -29,7 +29,7 @@ flowchart LR
     J[("🎫 Jira · 🌐 Confluence<br/>opt-in")] -.-> ciclo
 ```
 
-**Guía de lectura:** este índice ubica cada pieza · [`FLOWS.md`](FLOWS.md) dibuja todos los flujos · [`CONVENTIONS.md`](CONVENTIONS.md) fija las reglas · cada agente tiene su doc en [`agents/`](agents/) · [`agents/ROLES.md`](agents/ROLES.md) es la matriz **un rol, un dueño** (quién decide/escribe/lee cada responsabilidad, y los solapes ya resueltos — [`ADR-011`](knowledge/adr/ADR-011-un-rol-un-dueno-agentes-retirados-y-responsabilidades-fusionadas.md)) · [`agents/CONTRACTS.md`](agents/CONTRACTS.md) es la matriz de **contratos pieza → pieza** (quién invoca a quién, con qué flags, exit codes, ficheros, marcadores y **puerta ejecutable**; las aristas E1–E42 —diez huecos verificados, la propuesta C-14 aceptada, el acoplamiento entre kits nacido en T-13 y las tres aristas E15–E17 documentadas por knowledge-services T-10— y las reglas «al tocar X regenera Y» de `CLAUDE.md` con su puerta).
+**Guía de lectura:** este índice ubica cada pieza · [`FLOWS.md`](FLOWS.md) dibuja todos los flujos · [`CONVENTIONS.md`](CONVENTIONS.md) fija las reglas · cada agente tiene su doc en [`agents/`](agents/) · [`agents/ROLES.md`](agents/ROLES.md) es la matriz **un rol, un dueño** (quién decide/escribe/lee cada responsabilidad, y los solapes ya resueltos — `ADR-011`) · [`agents/CONTRACTS.md`](agents/CONTRACTS.md) es la matriz de **contratos pieza → pieza** (quién invoca a quién, con qué flags, exit codes, ficheros, marcadores y **puerta ejecutable**; una fila por arista, y las reglas «al tocar X regenera Y» de `CLAUDE.md` con su puerta).
 
 | Carpeta del repo | Qué es | Dónde se explica |
 |---|---|---|

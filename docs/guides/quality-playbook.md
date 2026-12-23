@@ -1,5 +1,7 @@
 # Obtener resultados de calidad con custom-agents
 
+[English](../en/guides/quality-playbook.md) · **Español**
+
 Manual práctico para responsables de área, producto y equipos de trabajo. Edición: 4 de noviembre de 2026. Incluye recorridos, agentes, comandos, skills, ejemplos y criterios para comprobar el resultado. Complementa el [manual operativo](../../output/pdf/custom-agents-manual-operativo.pdf).
 
 ## 1. Qué significa aprovechar la herramienta

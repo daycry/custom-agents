@@ -1,5 +1,7 @@
 # Documentación del sistema `nemesis`
 
+[English](../en/agents/nemesis.md) · **Español**
+
 Auditoría de ciberseguridad end-to-end para Claude Code: análisis estático de código (SAST) + pentest activo local (DAST), con memoria persistente entre auditorías e informe visual por cada ejecución. Diseñado para auditar **entornos locales y propios**, nunca sistemas de terceros.
 
 ---

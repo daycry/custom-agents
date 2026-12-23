@@ -22,7 +22,7 @@ Usa `npx @daycry/custom-agents install` para elegir un runtime. Cada release lle
 
 ![Demo animada en terminal de una exportación de pedidos a CSV, desde los requisitos hasta la revisión y el estado del roadmap](docs/demo/demo.svg)
 
-La petición inicial es ilustrativa. La especificación, el presupuesto, el plan, la revisión, las comprobaciones y el roadmap se capturan del proyecto de ejemplo de pedidos. [Guion por escenas en inglés](docs/demo/video-script.md)
+La petición inicial es ilustrativa. La especificación, el presupuesto, el plan, la revisión, las comprobaciones y el roadmap se capturan del proyecto de ejemplo de pedidos. [Guion por escenas](docs/demo/video-script.md)
 
 [Flujos](docs/FLOWS.md) · [Uso y coste](docs/observability.md) · [Notas de la release](CHANGELOG.es.md) · [English](README.md)
 

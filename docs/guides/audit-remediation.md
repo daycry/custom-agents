@@ -1,5 +1,7 @@
 # Cambios de seguridad y recuperación del instalador y las integraciones
 
+[English](../en/guides/audit-remediation.md) · **Español**
+
 Esta guía describe las correcciones posteriores a la auditoría de 3.2.1. La revisión de npm es independiente de las pruebas del producto: un paquete que pasa sus tests puede quedar bloqueado por el registro y requiere su procedimiento de apelación.
 
 ## Propiedad de la instalación

@@ -1,5 +1,7 @@
 # Agente: implementer
 
+[English](../en/agents/implementer.md) · **Español**
+
 Implementa un **plan aprobado** ejecutándolo **fase a fase**. Es el eslabón entre
 `planner` y `qa`: convierte `improvement-plan.md` + `tasks.md` en **código funcionando**.
 

@@ -1,5 +1,7 @@
 # 7. Memoria: recordar lo útil y conectar herramientas opcionales
 
+[English](../en/guides/memory.md) · **Español**
+
 La memoria permite retomar decisiones y aprendizajes sin depender de que alguien
 recuerde una conversación antigua. No es un almacén de todo lo que el asistente dice.
 Se conservan piezas concretas, con fuentes, estado y versión, para poder contrastarlas.

@@ -435,6 +435,7 @@ def casos_citas_en_docs():
         _escribe(tmp, "docs/roadmap/2026-01-01-x/tasks.md", "Toco `agents/borrado.md` y `/no-existe`.\n")
         _escribe(tmp, "docs/knowledge/journal/2026-01-01-sesion.md", "Vi `agents/borrado.md`.\n")
         _escribe(tmp, "docs/examples/demo/spec.md", "El usuario escribe `/contacto`.\n")
+        _escribe(tmp, "docs/en/examples/demo/spec.md", "The user types `/contacto`.\n")
         code, out = run(tmp)
         assert code == 0, out
         assert "borrado.md" not in out and "/contacto" not in out, f"el registro no se escanea\n{out}"

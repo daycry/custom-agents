@@ -2,6 +2,8 @@
 
 # 3. Atlassian: Jira y Confluence
 
+[English](../en/reference/atlassian.md) · **Español**
+
 Este capítulo desarrolla una configuración de proyecto con los módulos opcionales
 `jira` y `confluence`. Los workflows del core siguen siendo los del capítulo 2.
 La integración añade proyecciones externas; no cambia quién aprueba el alcance,

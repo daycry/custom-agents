@@ -1,5 +1,7 @@
 # Reducir contexto sin perder verificaciones
 
+[English](en/TOKEN-EFFICIENCY.md) · **Español**
+
 El plugin limita las lecturas repetidas y el contenido que pasa de un rol al
 siguiente. No cambia modelos, precios, permisos ni puertas de calidad. Una
 instrucción más corta reduce texto disponible; el consumo de una sesión depende

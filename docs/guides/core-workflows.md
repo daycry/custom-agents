@@ -1,5 +1,7 @@
 # 2. De una petición a una entrega: los recorridos del núcleo
 
+[English](../en/guides/core-workflows.md) · **Español**
+
 El núcleo es la parte que organiza el trabajo aunque no haya una conexión con Jira,
 Redmine o una wiki. En este capítulo seguiremos el portal de solicitudes internas.
 Cada recorrido puede iniciarse con una petición en lenguaje natural; los comandos

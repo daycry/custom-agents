@@ -1,35 +1,37 @@
-# Custom Agents demo recording script
+# Guion de grabación de la demo de Custom Agents
 
-**Running time** 60 seconds · **Language** English
+[English](../en/demo/video-script.md) · **Español**
 
-Use the fictional orders fixture in [scripts/demo/fixture](../../scripts/demo/fixture). Show a clean terminal with a generic prompt. Hide account details, notifications, and local paths. Keep **Illustrative** on the opening request and **Captured output** on the six scenes reproduced from the fixture.
+**Duración** 60 segundos · **Idioma del vídeo** inglés
 
-| Time | Show | Narration or caption |
+Usa el proyecto ficticio de pedidos de [scripts/demo/fixture](../../scripts/demo/fixture). Muestra un terminal limpio con un prompt genérico. Oculta los datos de la cuenta, las notificaciones y las rutas locales. Mantén el rótulo **Illustrative** en la petición inicial y **Captured output** en las seis escenas reproducidas desde el proyecto ficticio.
+
+| Tiempo | Qué se muestra | Narración o rótulo (en inglés en el vídeo) |
 |---|---|---|
-| 00–07 | `/custom-agents:pm-cycle Add CSV export for orders` | “Start with a small request for a CSV export.” |
-| 07–15 | Acceptance criteria in `spec.md` | “Agree on the header order and preserve commas and quotes in notes.” |
-| 15–25 | Budget table and go verdict in `evaluation.md` | “Estimate hours, euros, and tokens so the owner can decide whether to proceed.” |
-| 25–34 | Approved plan and initial task states | “Approve the plan and record the export and review as separate tasks.” |
-| 34–43 | The gap and verdict in the first review | “The review calls for a round-trip check on the quoted field.” |
-| 43–54 | Review follow-up, actual CSV check, and ledger lint exit status | “The CSV reader recovers the original note. The ledger check also passes.” |
-| 54–60 | The initiative row from `/custom-agents:roadmap-status` | “The roadmap reads the task ledger and shows two of two tasks complete.” |
+| 00–07 | `/custom-agents:pm-cycle Add CSV export for orders` | «Empieza con una petición pequeña: exportar a CSV.» |
+| 07–15 | Criterios de aceptación en `spec.md` | «Acuerda el orden de la cabecera y conserva las comas y las comillas de las notas.» |
+| 15–25 | Tabla de presupuesto y veredicto go en `evaluation.md` | «Estima horas, euros y tokens para que el responsable decida si sigue adelante.» |
+| 25–34 | Plan aprobado y estados iniciales de las tareas | «Aprueba el plan y registra la exportación y la revisión como tareas separadas.» |
+| 34–43 | El gap y el veredicto de la primera revisión | «La revisión pide comprobar el campo entrecomillado leyéndolo de vuelta.» |
+| 43–54 | Seguimiento de la revisión, comprobación real del CSV y código de salida del linter del ledger | «El lector de CSV recupera la nota original. La comprobación del ledger también pasa.» |
+| 54–60 | La fila de la iniciativa en `/custom-agents:roadmap-status` | «El roadmap lee el ledger de tareas y muestra dos de dos tareas completas.» |
 
-Review the recording, captions, and metadata before sharing. The CSV and helper output can be captured without starting a model or contacting a service.
+Revisa la grabación, los rótulos y los metadatos antes de compartirla. El CSV y la salida de los scripts se pueden capturar sin arrancar un modelo ni contactar con ningún servicio.
 
-## Reproduce the SVG locally
+## Reproducir el SVG en local
 
-Run these commands from the repository root using Python:
+Ejecuta estas órdenes desde la raíz del repositorio con Python:
 
 ```sh
 python scripts/demo/capture.py
 python scripts/demo/render_terminal_svg.py scripts/demo/demo-script.json -o docs/demo/demo.svg
 ```
 
-The [source transcript](../../scripts/demo/demo-script.json) includes fixture excerpts, the CSV check output, and the initiative title and counts read from the dashboard's JSON. The capture script and VHS tape add `ledger-lint exit status: 0` after a successful run. The linter writes its own summary in Spanish, which the scene omits.
+La [transcripción de origen](../../scripts/demo/demo-script.json) incluye fragmentos del proyecto ficticio, la salida de la comprobación del CSV y el título y los totales de la iniciativa, leídos del JSON del dashboard. El script de captura y la cinta de VHS añaden `ledger-lint exit status: 0` después de una ejecución correcta. El linter escribe su propio resumen en español, que la escena omite.
 
-## Regenerate the video
+## Regenerar el vídeo
 
-Run from the repository root with Python, Bash, VHS, ttyd, and FFmpeg available. On Windows, use Bash from Git for Windows and install the recording tools with WinGet.
+Ejecuta desde la raíz del repositorio, con Python, Bash, VHS, ttyd y FFmpeg disponibles. En Windows, usa el Bash de Git for Windows e instala las herramientas de grabación con WinGet.
 
 ```powershell
 winget install --id charmbracelet.vhs -e
@@ -37,10 +39,10 @@ winget install --id tsl0922.ttyd -e
 winget install --id Gyan.FFmpeg.Essentials -e
 ```
 
-On macOS or Linux, use `brew install vhs` or install VHS, ttyd, and FFmpeg from your distribution's packages. VHS uses Chrome or Chromium to render the terminal. If the recording tools are outside `PATH`, set `DEMO_TOOLS_PATH` to their directories, separated by `;` on Windows or `:` on macOS and Linux. [VHS installation instructions](https://github.com/charmbracelet/vhs#installation)
+En macOS o Linux, usa `brew install vhs` o instala VHS, ttyd y FFmpeg desde los paquetes de tu distribución. VHS usa Chrome o Chromium para dibujar el terminal. Si las herramientas de grabación no están en el `PATH`, define `DEMO_TOOLS_PATH` con sus carpetas, separadas por `;` en Windows o por `:` en macOS y Linux. [Instrucciones de instalación de VHS](https://github.com/charmbracelet/vhs#installation)
 
 ```sh
 python scripts/demo/record.py
 ```
 
-The recorder runs [the tape](demo.tape) in a temporary copy of the fixture and saves `custom-agents-demo.mp4` and `custom-agents-demo.gif` under `dist/demo/`. VHS keeps access to the caller's profile for its browser and launches Bash without startup files. While the recording is hidden, the tape assigns the shell a temporary home and sets a generic prompt. Git ignores `dist/demo/`. The recorder checks that both files exist, that the GIF is nonempty, and that the MP4 is larger than 100 KB and smaller than 20 MB before publishing the files locally.
+El grabador ejecuta [la cinta](demo.tape) en una copia temporal del proyecto ficticio y guarda `custom-agents-demo.mp4` y `custom-agents-demo.gif` en `dist/demo/`. VHS conserva el acceso al perfil de quien lo lanza para usar su navegador, y arranca Bash sin ficheros de inicio. Mientras la grabación está oculta, la cinta asigna al shell una carpeta personal temporal y pone un prompt genérico. Git ignora `dist/demo/`. Antes de publicar los ficheros en local, el grabador comprueba que existen los dos, que el GIF no está vacío y que el MP4 pesa más de 100 KB y menos de 20 MB.
