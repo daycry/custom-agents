@@ -22,6 +22,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 - Doce páginas de guías y referencia en inglés recogen ya todo lo que explican sus versiones en español, y los dos idiomas corrigen los estados de las tareas, el orden de cierre de una iniciativa, los perfiles de módulos, el workflow de release y el contrato del adaptador de Redmine.
 - Con el fichero de configuración antiguo de Confluence, traer documentos vuelve a apuntar a la herramienta que lo hace, y no a una retirada.
 - Las notas de cambios generadas ya no incluyen tareas canceladas, y una iniciativa con todas sus tareas canceladas no genera sección.
+- La comprobación de alcance y el selector de lentes ya no señalan ficheros que ya están integrados cuando tu rama principal local va por detrás de la copia remota descargada.
 
 ## [5.0.1] - 2026-12-23
 

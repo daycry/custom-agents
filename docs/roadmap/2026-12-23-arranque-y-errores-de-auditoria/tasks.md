@@ -105,7 +105,7 @@ RED: `skills/changelog-sync/scripts/test_changelog_sync.py` falló con 6 failed,
 
 - **Descripción**: `scope-check.py` y `review-lens-select.py` toman como base el `master` local. Si está atrasado respecto al remoto ya descargado, señalan ficheros que no son del cambio.
 - **Changelog**: La comprobación de alcance ya no señala ficheros ajenos cuando la copia local de la rama principal está atrasada.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —
@@ -115,9 +115,18 @@ RED: `skills/changelog-sync/scripts/test_changelog_sync.py` falló con 6 failed,
 
 **Criterios de aceptación**
 
-- [ ] Con `master` local atrasado y `origin/master` al día, un fichero ya integrado no sale como fuera de alcance.
-- [ ] Con commits locales en `master` sin subir, la base no retrocede y no se pierde ningún fichero cambiado.
-- [ ] Los dos scripts eligen la misma base y la muestran. Ninguno usa la red.
+- [x] Con `master` local atrasado y `origin/master` al día, un fichero ya integrado no sale como fuera de alcance.
+- [x] Con commits locales en `master` sin subir, la base no retrocede y no se pierde ningún fichero cambiado.
+- [x] Los dos scripts eligen la misma base y la muestran. Ninguno usa la red.
 
 RED: `tests/test_diff_base_uses_the_newest_main_branch.py` falló con 6 failed, 5 passed: con la copia local atrasada, ausente o divergida, la base no es la del remoto descargado · 2026-12-23.
 
+**Evidencia**
+
+- RED `9a079fa`: `6 failed, 5 passed`. GREEN: `167 passed, 2 skipped, 27 subtests passed` con la prueba nueva, las de `scope-check`, `adversarial-review`, `coverage-check`, selección de commits y copias declaradas.
+- Regla: se comparan el merge-base de `HEAD` con la rama principal local y con la remota a la que sigue (sin seguimiento, `origin/<rama>`). Gana el más reciente, y la base mostrada dice de qué copia sale.
+- Divergencia: si la rama partió de una de las dos copias, la base es esa. Si contiene las dos, ninguna base es más reciente y manda la remota: los ficheros de los commits locales sin subir cuentan como cambiados, porque irían en la misma PR. La descripción lo avisa.
+- Si falta una de las dos copias, vale la otra. Sin ninguna, todo sigue como antes: `scope-check` sale con 2 y `review-lens-select` avisa.
+- Con la rama principal puesta, la base sigue siendo `HEAD`, como antes: solo cuentan los cambios sin comitear.
+- Sin red: las pruebas borran la carpeta que hace de remoto antes de ejecutar los scripts, y estos solo usan `rev-parse`, `for-each-ref` y `merge-base`.
+- La función está repetida en los dos scripts, porque la skill puede instalarse sin el kit. Está declarada en `copias.json` y `tests/test_copias_declaradas.py` exige que las dos copias sean iguales.

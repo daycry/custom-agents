@@ -227,6 +227,25 @@
       "guardarrail_previo": "ninguno (este es el hueco que cierra ADR-016)"
     },
     {
+      "id": "base_rama_principal",
+      "mecanismo": "D",
+      "que_es": "Merge-base mas reciente de HEAD con la rama principal (local o su remota ya descargada, sin red): la puerta de alcance y el selector de lentes tienen que mirar el mismo diff, y la skill puede instalarse sin este kit.",
+      "canonico": "agent-kits/shared/scope-check.py",
+      "copias": [
+        {
+          "ruta": "agent-kits/shared/scope-check.py",
+          "inicio": "# --8<-- base del diff (rama principal más reciente) — REPLICADO LITERAL en agent-kits/shared/scope-check.py y",
+          "fin": "# --8<-- fin base del diff (rama principal más reciente)"
+        },
+        {
+          "ruta": "skills/adversarial-review/scripts/review-lens-select.py",
+          "inicio": "# --8<-- base del diff (rama principal más reciente) — REPLICADO LITERAL en agent-kits/shared/scope-check.py y",
+          "fin": "# --8<-- fin base del diff (rama principal más reciente)"
+        }
+      ],
+      "guardarrail_previo": "tests/test_diff_base_uses_the_newest_main_branch.py ejecuta los dos scripts sobre el mismo repo y exige la misma base"
+    },
+    {
       "id": "piezas_del_repo",
       "mecanismo": "C",
       "que_es": "Lectura de las piezas del repo (skill:/command:/agent: -> description) desde los frontmatters reales; el linter la carga de evals/check.py y guarda este respaldo para cuando esa carpeta no viaja.",

@@ -10,7 +10,8 @@ Important sin gastar revisores.)
 Qué hace:
   1. Ficheros cambiados = `git diff --name-only <base> HEAD` ∪ `git status --porcelain`
      (comiteado + staged + sin comitear + sin seguimiento).
-     base: `--base <ref>`; si no, merge-base con `main`/`master` (el que exista); si la rama
+     base: `--base <ref>`; si no, el merge-base más reciente con `main`/`master` (el que exista),
+     mirando la copia local y la remota ya descargada (`base_rama_principal`, sin red); si la rama
      actual ES la principal, base = HEAD (solo cambios sin comitear); si nada de eso → exit 2
      con mensaje (hay que pasar `--base`).
   2. Alcance declarado = campos `- **Archivos**:` de TODAS las tareas del ledger `tasks.md`
@@ -279,6 +280,54 @@ def motivo_sin_repo(path):
     return "esto no es un repositorio git"
 
 
+# --8<-- base del diff (rama principal más reciente) — REPLICADO LITERAL en agent-kits/shared/scope-check.py y
+# skills/adversarial-review/scripts/review-lens-select.py: las dos puertas miran el MISMO diff.
+# DECLARADO en agent-kits/shared/copias.json (ADR-016): no lo edites en una sola.
+def base_rama_principal(root):
+    """(commit, descripción) del merge-base MÁS RECIENTE de HEAD con la rama principal, o None si no existe.
+
+    Candidatas: la rama principal local y la remota a la que sigue (sin seguimiento, `origin/<rama>`), tal
+    como estén ya descargadas: aquí nunca se usa la red. Una copia local atrasada señalaba como ajenos
+    ficheros ya integrados; una local con commits sin subir sigue mandando si la rama partió de ella. Si la
+    rama contiene dos copias que han divergido, ninguna base es más reciente: manda la remota, porque los
+    commits locales sin subir irían en la misma PR y sus ficheros deben contar."""
+    def lee(*args):
+        r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace")
+        return r.stdout.strip() if r.returncode == 0 else ""
+
+    def existe(ref):
+        return bool(lee("rev-parse", "--verify", "--quiet", ref + "^{commit}"))
+
+    refs = []
+    for rama in MAIN_BRANCHES:                       # la local decide qué nombre es la principal
+        if existe(f"refs/heads/{rama}"):
+            sigue = lee("for-each-ref", "--format=%(upstream)", f"refs/heads/{rama}")
+            if not (sigue.startswith("refs/remotes/") and sigue.rsplit("/", 1)[-1] in MAIN_BRANCHES):
+                sigue = f"refs/remotes/origin/{rama}"
+            refs = [f"refs/heads/{rama}", sigue]
+            break
+    else:
+        refs = [f"refs/remotes/origin/{rama}" for rama in MAIN_BRANCHES
+                if existe(f"refs/remotes/origin/{rama}")][:1]
+    if not refs:
+        return None
+    bases = [(ref.split("/", 2)[2], lee("merge-base", ref, "HEAD")) for ref in refs if existe(ref)]
+    bases = [par for par in bases if par[1]]         # sin historia común con HEAD no hay base
+    if not bases:
+        raise RuntimeError(f"HEAD no comparte historia con la rama principal ({refs[0].split('/', 2)[2]}) "
+                           f"— pasa `--base <ref>`")
+    nota, (nombre, base) = "", bases[0]
+    if len(bases) == 2 and bases[1][1] != base:
+        comun = lee("merge-base", base, bases[1][1])
+        if comun != bases[1][1]:                     # la remota no es anterior a la local
+            if comun != base:
+                nota = f"; {nombre} y {bases[1][0]} han divergido"
+            nombre, base = bases[1]
+    return base, f"merge-base {nombre}…HEAD ({base[:8]}{nota})"
+# --8<-- fin base del diff (rama principal más reciente)
+
+
 def resolver_base(root, base):
     """Devuelve (ref, descripción) o lanza RuntimeError con mensaje claro."""
     if base:
@@ -287,11 +336,9 @@ def resolver_base(root, base):
     actual = git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
     if actual in MAIN_BRANCHES:
         return "HEAD", f"HEAD (rama principal «{actual}»: solo cambios sin comitear)"
-    for b in MAIN_BRANCHES:
-        if subprocess.run(["git", "rev-parse", "--verify", "--quiet", b], cwd=root,
-                          capture_output=True).returncode == 0:
-            mb = git(root, "merge-base", b, "HEAD").strip()
-            return mb, f"merge-base {b}…HEAD ({mb[:8]})"
+    principal = base_rama_principal(root)
+    if principal:
+        return principal
     raise RuntimeError(
         f"no hay base clara: la rama «{actual}» no es main/master y no existe ninguna de las dos "
         f"en el repo — pasa `--base <ref>` (p. ej. el commit desde el que partió la rama).")

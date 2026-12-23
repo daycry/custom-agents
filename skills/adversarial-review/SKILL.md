@@ -39,7 +39,8 @@ R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT"
 | **Sin plan** (a demanda: «revísame este diff», «revisión de la rama», «revisa el PR 123») | rama o rango `<base>..HEAD` (si no lo dan, pregunta la base o usa merge-base con `main`/`master`), más el **objetivo declarado por el usuario**. **PR remoto:** con un número entero (o el que sale de la URL) y `gh` respondiendo, base y head salen de `gh pr view <n> --json baseRefName,headRefOid`; el diff es `git diff <base>...<headRefOid>`, se anota el SHA en la salida y los tests de evidencia corren en un worktree de ese SHA (tráelo con `git fetch origin pull/<n>/head` y comprueba que coincide), nunca en la rama local. Sin `gh` o sin acceso, pregunta la base. Publicar el veredicto en el PR es un efecto externo (`skills/delivery-practices/references/delivery-tools.md`, «Efectos externos»): se muestra y solo se publica con OK explícito del usuario, nunca como aprobación automática | el objetivo declarado + los mensajes de commit del rango; sin criterios formales, la Lente A emite ✓/✗ por **objetivo** (uno por commit o por el objetivo único) |
 
 En ambos modos el diff es `git diff <base>...HEAD` ∪ cambios sin comitear (PR remoto: `<headRefOid>`, sin cambios
-locales). Sin git → revisa los ficheros que el usuario indique y dilo (la puerta de alcance no aplica).
+locales). Sin git → revisa los ficheros que el usuario indique y dilo (la puerta de alcance no aplica). Sin `--base`, los dos scripts parten del
+merge-base más reciente entre la rama principal local y su remota ya descargada; no descargan nada.
 
 ## Proceso
 
